@@ -85,7 +85,12 @@ class PhoneMediaSource(private val rowSource: MediaRowSource) {
      * 逐条列出来本机实测有 27472 个，既选不过来，也会让选择页在组合时卡死（实测 ANR）。
      */
     fun folders(): List<PhoneFolder> {
-        val grouped = allRows().groupBy { groupKeyOf(it.relativePath) }
+        val grouped = allRows()
+            .groupBy { groupKeyOf(it.relativePath) }
+            // 归并键为空 = 这条记录没有 RELATIVE_PATH。它不对应任何文件夹，而且空串当范围前缀
+            // 会匹配整个库 —— 列出来让人勾，等于"勾了没勾都一样"，是纯误导。这类记录留在库里，
+            // 按"范围外"处理（永不参与镜像删除）。
+            .filterKeys { it.isNotEmpty() }
         return grouped.entries
             .sortedBy { it.key }
             .map { (path, rows) ->

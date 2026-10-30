@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,8 +39,8 @@ import kotlinx.coroutines.launch
 /**
  * 全屏查看。
  *
- * 先用网格里已经解出来的那张（立刻有画面），再按需拉原图 —— 隔离区里一张 12 MB 的照片，
- * 点开就整份下载会让人以为"点了没反应"。
+ * 先用网格里已经解出来的那张顶着（立刻有画面），同时自己把原图拉回来替换 ——
+ * 隔离区里一张 12 MB 的照片，只给一个"加载原图"按钮的话，点开就是一片黑，像"打不开"。
  *
  * 视频用 `VideoView` 直接播远端地址（极空间支持 Range，不会整段下载后才开始）。
  * 它必须放在 `AndroidView` 里，且要显式放开触摸，否则会把 Dialog 的点击吞掉。
@@ -55,12 +56,26 @@ fun MediaViewerOverlay(
     loadOriginal: (suspend () -> Bitmap?)? = null,
     onDismiss: () -> Unit
 ) {
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var full by remember(title) { mutableStateOf<Bitmap?>(null) }
     var loading by remember(title) { mutableStateOf(false) }
     var failed by remember(title) { mutableStateOf(false) }
     var videoError by remember(title) { mutableStateOf<String?>(null) }
+    val needsOriginal = loadOriginal != null && videoUrl == null && localUri == null && !isVideoName(title)
+
+    suspend fun fetchOriginal() {
+        val loader = loadOriginal ?: return
+        loading = true
+        val bitmap = loader()
+        loading = false
+        failed = bitmap == null
+        bitmap?.let { full = it }
+    }
+
+    // 点开就自己拉原图。之前要再点一次"加载原图"才有画面，看起来就是"图片打不开"。
+    LaunchedEffect(title) {
+        if (needsOriginal) fetchOriginal()
+    }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(
@@ -118,24 +133,12 @@ fun MediaViewerOverlay(
                     Text("视频打不开：$it", color = Color(0xFFFF6B6B), fontSize = 12.sp, maxLines = 2)
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (loadOriginal != null && full == null && videoUrl == null && !isVideoName(title)) {
-                        TextButton(
-                            onClick = {
-                                if (loading) return@TextButton
-                                loading = true
-                                scope.launch {
-                                    val bitmap = loadOriginal()
-                                    loading = false
-                                    failed = bitmap == null
-                                    full = bitmap
-                                }
+                    if (needsOriginal) {
+                        when {
+                            loading -> Text("正在加载原图…", color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp)
+                            failed -> TextButton(onClick = { scope.launch { fetchOriginal() } }) {
+                                Text("原图加载失败，点此重试", color = Color(0xFFFF6B6B), fontSize = 13.sp)
                             }
-                        ) {
-                            Text(
-                                if (loading) "加载原图…" else if (failed) "原图加载失败" else "加载原图",
-                                color = Color(0xFF64B5F6),
-                                fontSize = 13.sp
-                            )
                         }
                     }
                     TextButton(onClick = onDismiss) {

@@ -16,6 +16,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,9 +30,11 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.CloudDone
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.runtime.LaunchedEffect
@@ -424,6 +427,7 @@ private fun FolderPickerDialog(
     var draft by remember(folders) { mutableStateOf(selected) }
     val isDarkTheme = LocalIsDarkTheme.current
     val backgroundColor = if (isDarkTheme) Color.Black else Color(0xFFF2F2F7)
+    val cardColor = if (isDarkTheme) Color(0xFF1C1C1E) else Color.White
 
     // 用整页而不是 AlertDialog：一是与其余页面同一种外壳（返回箭头 + 居中标题 + 右上确定），
     // 二是弹窗高度受限时列表会被裁掉（实测只看得见五六行，几百个文件夹根本翻不完）。
@@ -459,18 +463,19 @@ private fun FolderPickerDialog(
                 ) { Text("确定", color = Color(0xFF0A84FF), fontWeight = FontWeight.Bold) }
             }
 
-            Text(
-                if (draft.isEmpty()) "当前：全部文件夹（不勾选也等于全部）" else "已选 ${draft.size} 个文件夹",
-                style = MaterialTheme.typography.bodySmall,
-                color = secondaryTextColor,
-                modifier = Modifier.padding(horizontal = 16.dp)
-            )
+            SectionHeader("备份范围", textColor)
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                Text(
+                    if (draft.isEmpty()) "全部 ${folders.size} 个文件夹（不勾选 = 全部）" else "已选 ${draft.size} / ${folders.size} 个文件夹",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = secondaryTextColor
+                )
+                Box(Modifier.weight(1f))
                 Text(
                     "全选",
                     color = Color(0xFF0A84FF),
@@ -484,8 +489,6 @@ private fun FolderPickerDialog(
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.clickable { draft = emptySet() }
                 )
-                Box(Modifier.weight(1f))
-                Text("${folders.size} 个文件夹", color = secondaryTextColor, style = MaterialTheme.typography.bodySmall)
             }
 
             when {
@@ -501,50 +504,100 @@ private fun FolderPickerDialog(
                     color = secondaryTextColor,
                     modifier = Modifier.padding(16.dp)
                 )
-                else -> androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f)) {
-                    items(folders, key = { it.relativePath }) { folder ->
+                else -> androidx.compose.foundation.lazy.LazyColumn(
+                    // 卡片外壳与设置页的 SettingsGroup 一致。
+                    // 底部留白是独立的：弹窗窗口里 navigationBarsPadding 实测拿不到手势条高度，
+                    // 只靠它的话最后一行会被手势条压住 —— 也就是"名字显示不全"。
+                    Modifier
+                        .weight(1f)
+                        .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp)
+                        .navigationBarsPadding()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(cardColor),
+                    contentPadding = PaddingValues(bottom = PICKER_BOTTOM_CLEARANCE)
+                ) {
+                    itemsIndexed(folders, key = { _, folder -> folder.relativePath }) { index, folder ->
                         val checked = folder.relativePath in draft
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    draft = if (checked) draft - folder.relativePath else draft + folder.relativePath
-                                }
-                                .padding(horizontal = 16.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                        FolderRow(
+                            title = folderName(folder.relativePath),
+                            subtitle = folderParent(folder.relativePath) + " · " + folder.itemCount + " 项" +
+                                if (folder.hasVideo) " · 含视频" else "",
+                            checked = checked,
+                            textColor = textColor,
+                            secondaryTextColor = secondaryTextColor
                         ) {
-                            Checkbox(
-                                checked = checked,
-                                onCheckedChange = { on ->
-                                    draft = if (on) draft + folder.relativePath else draft - folder.relativePath
-                                }
-                            )
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    shortFolder(folder.relativePath),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = textColor,
-                                    maxLines = 1
-                                )
-                                Text(
-                                    "${folder.itemCount} 项" + if (folder.hasVideo) "　·　含视频" else "",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = secondaryTextColor
-                                )
-                            }
+                            draft = if (checked) draft - folder.relativePath else draft + folder.relativePath
                         }
+                        if (index != folders.lastIndex) Divider(isDarkTheme)
                     }
                 }
             }
-
-            Spacer(Modifier.height(12.dp).navigationBarsPadding())
         }
     }
 }
 
-private fun shortFolder(path: String): String {
-    val parts = path.trimEnd('/').split('/')
-    return if (parts.size <= 2) path.trimEnd('/') else "…/" + parts.takeLast(2).joinToString("/")
+/** 设置页每一行都是"标题 + 次级说明"，这里照搬：标题只放最后一段，父路径放说明里。 */
+@Composable
+private fun FolderRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    textColor: Color,
+    secondaryTextColor: Color,
+    onClick: () -> Unit
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(if (checked) Color(0xFF0A84FF).copy(alpha = 0.10f) else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(
+            Modifier
+                .size(32.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(Color(0xFF0A84FF).copy(alpha = 0.15f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Outlined.Folder, contentDescription = null, tint = Color(0xFF0A84FF), modifier = Modifier.size(20.dp))
+        }
+        Column(Modifier.weight(1f)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                color = textColor,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+            )
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = secondaryTextColor,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+            )
+        }
+        if (checked) {
+            Icon(
+                Icons.Filled.Check,
+                contentDescription = "已选中",
+                tint = Color(0xFF0A84FF),
+                modifier = Modifier.size(22.dp)
+            )
+        }
+    }
+}
+
+/** 只取最后一段当标题：整条路径塞一行必然被截断，而人认文件夹靠的就是最后那个名字。 */
+private fun folderName(path: String): String = path.trimEnd('/').substringAfterLast('/')
+
+/** 父路径放在说明行里 —— 同名的 Camera 有很多个，得能分清是哪个父目录下的。 */
+private fun folderParent(path: String): String {
+    val parent = path.trimEnd('/').substringBeforeLast('/', missingDelimiterValue = "")
+    return parent.ifEmpty { "根目录" }
 }
 
 private fun percent(rate: Float): String = "${(rate * 100).roundToInt()}%"
@@ -813,14 +866,16 @@ private enum class BacklogTab { NAS_ONLY, PHONE_ONLY, SIZE_MISMATCH }
 
 @Composable
 private fun BacklogTabChip(label: String, active: Boolean, textColor: Color, onClick: () -> Unit) {
+    // 选中态原来是"淡蓝底 + 深色字"，深色模式下底和卡片几乎同色，字又是近黑的 —— 整颗按钮消失。
+    // 现在选中 = 实心强调色 + 白字，未选中 = 中性灰底 + 正文色，两种主题下都读得出来。
     Text(
         text = label,
         fontSize = 13.sp,
-        fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
-        color = if (active) Color(0xFF1C1C1E) else textColor,
+        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+        color = if (active) Color.White else textColor,
         modifier = Modifier
             .clip(RoundedCornerShape(9.dp))
-            .background(if (active) Color(0xFF0A84FF).copy(alpha = 0.16f) else Color(0xFF8E8E93).copy(alpha = 0.14f))
+            .background(if (active) Color(0xFF0A84FF) else Color(0xFF8E8E93).copy(alpha = 0.18f))
             .clickable { onClick() }
             .padding(horizontal = 12.dp, vertical = 7.dp)
     )
@@ -899,7 +954,10 @@ private fun SizeMismatchSection(
         mode = mode,
         selected = picked,
         selectionMode = selectionMode,
-        onDragSelect = { id -> picked = picked + id },
+        onSelect = { id ->
+            selectionMode = true
+            picked = picked + id
+        },
         onToggle = { id ->
             selectionMode = true
             picked = if (id in picked) picked - id else picked + id
@@ -929,7 +987,7 @@ private fun SizeMismatchSection(
         MediaViewerOverlay(
             title = item.displayName,
             subtitle = "NAS ${formatBytes(item.nasSizeBytes ?: 0L)} ↔ 手机 ${formatBytes(item.phoneSizeBytes ?: 0L)}",
-            preview = null,
+            preview = rememberCachedThumbnail(path, vm),
             videoUrl = if (path != null && item.isVideo) vm.urlFor(path) else null,
             videoAuthHeader = vm.authHeader(),
             loadOriginal = if (path != null && !item.isVideo) {
@@ -1051,7 +1109,10 @@ private fun NasBacklogSection(
         mode = mode,
         selected = picked,
         selectionMode = selectionMode,
-        onDragSelect = { id -> picked = picked + id },
+        onSelect = { id ->
+            selectionMode = true
+            picked = picked + id
+        },
         onToggle = { id ->
             selectionMode = true
             picked = if (id in picked) picked - id else picked + id
@@ -1075,7 +1136,7 @@ private fun NasBacklogSection(
         MediaViewerOverlay(
             title = item.identity.key.substringBeforeLast('@'),
             subtitle = path?.trimEnd('/')?.split('/')?.takeLast(2)?.joinToString("/").orEmpty(),
-            preview = null,
+            preview = rememberCachedThumbnail(path, vm),
             videoUrl = if (path != null && isVideoName(item.identity.key)) vm.urlFor(path) else null,
             videoAuthHeader = vm.authHeader(),
             loadOriginal = if (path != null && !isVideoName(item.identity.key)) {
@@ -1210,7 +1271,10 @@ private fun PhoneOnlySection(
         mode = mode,
         selected = picked,
         selectionMode = selectionMode,
-        onDragSelect = { id -> picked = picked + id },
+        onSelect = { id ->
+            selectionMode = true
+            picked = picked + id
+        },
         onToggle = {
             id ->
             selectionMode = true
@@ -1262,6 +1326,22 @@ private fun blockReason(block: BacklogBlock): String = when (block) {
 }
 private const val REQUEST_TRASH_CONSENT = 4021
 
+/** 网格缩略图的解码目标尺寸。查看器取首帧时必须用同一档，否则缓存键对不上。 */
+private const val THUMB_TARGET_DP = 220
+
+/** 文件夹列表末尾的留白，让最后一行能滚到手势条上方。 */
+private val PICKER_BOTTOM_CLEARANCE = 48.dp
+
+/**
+ * 查看器点开的第一帧：网格里刚解出来的那张。读不到就返回 null，让它直接从原图开始 ——
+ * 这一格只是"立刻有画面"，不参与任何判断。
+ */
+@Composable
+private fun rememberCachedThumbnail(path: String?, vm: NasSyncViewModel): android.graphics.Bitmap? {
+    val targetPx = with(androidx.compose.ui.platform.LocalDensity.current) { THUMB_TARGET_DP.dp.toPx().toInt() }
+    return remember(path) { path?.let { cachedThumbnail(vm.urlFor(it), targetPx) } }
+}
+
 
 /**
  * NAS 独有清单的缩略图。与隔离区共用同一套取图逻辑（远端字节 + 降采样 + 字节计量缓存），
@@ -1275,7 +1355,7 @@ private fun RemoteNasThumbnail(
     modifier: Modifier
 ) {
     val isVideo = isVideoName(displayName)
-    val targetPx = with(androidx.compose.ui.platform.LocalDensity.current) { 220.dp.toPx().toInt() }
+    val targetPx = with(androidx.compose.ui.platform.LocalDensity.current) { THUMB_TARGET_DP.dp.toPx().toInt() }
     var frame by remember(path) { mutableStateOf<android.graphics.Bitmap?>(null) }
 
     LaunchedEffect(path) {

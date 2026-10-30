@@ -229,7 +229,10 @@ fun QuarantineScreen(onBack: () -> Unit) {
                     mode = mode,
                     selected = selected,
                     selectionMode = selectionMode,
-                    onDragSelect = { id -> selected = selected + id },
+                    onSelect = { id ->
+                        selectionMode = true
+                        selected = selected + id
+                    },
                     onToggle = { id ->
                         selectionMode = true
                         selected = if (id in selected) selected - id else selected + id

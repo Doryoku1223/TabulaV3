@@ -1,10 +1,10 @@
 package com.liangqing.photos.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,13 +17,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -31,25 +29,33 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * 隔离区与手机独有清单共用的浏览视图。
+ * 隔离区、NAS 独有、手机独有共用的浏览视图。
  *
- * 两边原来是两套完全不同、都很简陋的列表；这里抽成一份，保证"网格 / 列表 + 多选"
- * 在两边表现一致 —— 用户不该为了同一件事学两种操作。
+ * 这几处原来是各自一套、都很简陋的列表；这里抽成一份，保证"网格 / 列表 + 多选 + 拖选"
+ * 处处一致 —— 用户不该为了同一件事学两种操作。
  */
 enum class MediaViewMode { GRID, LIST }
 
@@ -67,16 +73,23 @@ fun MediaBrowser(
     items: List<BrowserItem>,
     mode: MediaViewMode,
     selected: Set<String>,
+    /**
+     * 单击/长按的勾选。**必须是切换**：选择模式下单击已勾选的项要能取消。
+     * 长按不走这里，见 [onSelect]。
+     */
     onToggle: (String) -> Unit,
-    /** 单击 = 打开大图；长按 = 进入选择模式并勾选（与系统相册一致）。 */
+    /** 单击 = 打开大图；长按 = 勾选（与系统相册一致）。 */
     onOpen: (String) -> Unit = {},
     /**
      * 选择模式。为真时**单击即勾选**，不再需要长按 —— 几百张的清单里
      * "每一项都要长按"是无法接受的节奏。长按任意一张进入该模式。
      */
     selectionMode: Boolean = false,
-    /** 选择模式下按下并滑过就连续勾选（拖选）。 */
-    onDragSelect: (String) -> Unit = {},
+    /**
+     * 勾上这一项（**幂等**，不做切换）。长按和拖选都走这里：
+     * 长按时格子的 `onLongClick` 与父层拖选会同时触发同一个起点，只有幂等才不会互相抵消。
+     */
+    onSelect: (String) -> Unit = {},
     tileColor: Color,
     textColor: Color,
     secondaryTextColor: Color,
@@ -84,135 +97,188 @@ fun MediaBrowser(
     thumbnail: @Composable (BrowserItem, Modifier) -> Unit
 ) {
     val gridState = rememberLazyGridState()
-    val density = LocalDensity.current
-    val paddingPx = with(density) { 12.dp.toPx() }
-    val spacingPx = with(density) { 8.dp.toPx() }
-    val columns = 3
-    var dragVisited by remember { mutableStateOf(emptySet<Int>()) }
+    val listState = rememberLazyListState()
+    val slackPx = with(LocalDensity.current) { 6.dp.toPx() }
 
-    /** 把视口内坐标换算成 items 的索引；网格的首项与滚动偏移都来自 LazyGridState。 */
-    fun indexAt(x: Float, y: Float, viewportWidth: Float): Int? {
-        val first = gridState.firstVisibleItemIndex
-        val offset = gridState.firstVisibleItemScrollOffset.toFloat()
-        return DragSelectHitTest.indexAt(
-            x = x, y = y,
-            viewportWidth = viewportWidth,
-            columns = columns,
-            paddingPx = paddingPx,
-            spacingPx = spacingPx,
-            firstVisibleIndex = first,
-            firstVisibleOffset = offset,
-            itemCount = items.size
-        )
+    // 手势协程里要读最新的回调与清单，但**不能**把它们（尤其 selectionMode）当 pointerInput 的 key：
+    // 长按刚把 selectionMode 置真时重启协程，这一次手势就断了 —— 拖选恰好从第一下开始失效。
+    val currentItems by rememberUpdatedState(items)
+    val selectState by rememberUpdatedState(onSelect)
+    var dragVisited by remember(items) { mutableStateOf(emptySet<Int>()) }
+
+    fun dragStart(index: Int?) {
+        dragVisited = if (index == null) emptySet() else setOf(index)
+        index?.let { currentItems.getOrNull(it)?.let { item -> selectState(item.id) } }
+    }
+
+    fun dragMove(index: Int?) {
+        if (index == null || index in dragVisited) return
+        dragVisited = dragVisited + index
+        currentItems.getOrNull(index)?.let { item -> selectState(item.id) }
     }
 
     when (mode) {
-        MediaViewMode.GRID -> LazyVerticalGrid(
-            columns = GridCells.Fixed(columns),
-            contentPadding = PaddingValues(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            state = gridState,
-            modifier = modifier
-                .fillMaxSize()
-                // 拖选：只有"已在选择模式"时才接管长按后的拖动，
-                // 否则会和网格自身的滚动抢手势。
-                .pointerInput(selectionMode, items, columns) {
-                    val viewportWidth = size.width.toFloat()
-                    if (!selectionMode) return@pointerInput
-                    detectDragGesturesAfterLongPress(
-                        onDragStart = { offset ->
-                            dragVisited = emptySet()
-                            indexAt(offset.x, offset.y, viewportWidth)?.let { index ->
-                                dragVisited = setOf(index)
-                                items.getOrNull(index)?.let { onDragSelect(it.id) }
-                            }
-                        },
-                        onDrag = { change, _ ->
-                            change.consume()
-                            indexAt(change.position.x, change.position.y, viewportWidth)?.let { index ->
-                                // 同一次拖动里每格只触发一次，避免反复切换勾选状态。
-                                if (index !in dragVisited) {
-                                    dragVisited = dragVisited + index
-                                    items.getOrNull(index)?.let { onDragSelect(it.id) }
-                                }
-                            }
-                        },
-                        onDragEnd = { dragVisited = emptySet() },
-                        onDragCancel = { dragVisited = emptySet() }
+        MediaViewMode.GRID -> {
+            /** 命中判定直接用 LazyGrid 自己算好的可见项矩形：格子尺寸由内容缩放决定，
+             *  自己用内边距/间距反推迟早会差半格。 */
+            fun hit(pos: Offset): Int? = DragSelectHitTest.indexAt(
+                x = pos.x,
+                y = pos.y,
+                cells = gridState.layoutInfo.visibleItemsInfo.map { info ->
+                    CellBounds(
+                        index = info.index,
+                        left = info.offset.x.toFloat(),
+                        top = info.offset.y.toFloat(),
+                        right = (info.offset.x + info.size.width).toFloat(),
+                        bottom = (info.offset.y + info.size.height).toFloat()
                     )
-                }
-        ) {
-            items(items, key = { it.id }) { item ->
-                val isSelected = item.id in selected
-                Box(
-                    Modifier
-                        .aspectRatio(1f)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(tileColor)
-                        .combinedClickable(
-                            onClick = { if (selectionMode) onToggle(item.id) else onOpen(item.id) },
-                            onLongClick = { onToggle(item.id) }
-                        )
-                ) {
-                    thumbnail(item, Modifier.fillMaxSize())
-                    if (item.isVideo) {
-                        Text(
-                            "▶",
-                            color = Color.White,
-                            fontSize = 18.sp,
-                            modifier = Modifier
-                                .align(Alignment.Center)
-                                .background(Color.Black.copy(alpha = 0.35f), CircleShape)
-                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                },
+                slackPx = slackPx
+            )
+
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(3),
+                contentPadding = PaddingValues(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                state = gridState,
+                modifier = modifier
+                    .fillMaxSize()
+                    .pointerInput(Unit) {
+                        detectSelectionDrag(
+                            onStart = { dragStart(hit(it)) },
+                            onDrag = { dragMove(hit(it)) },
+                            onEnd = { dragVisited = emptySet() }
                         )
                     }
-                    SelectionBadge(isSelected, Modifier.align(Alignment.TopEnd).padding(6.dp))
+            ) {
+                items(items, key = { it.id }) { item ->
+                    val isSelected = item.id in selected
+                    Box(
+                        Modifier
+                            .aspectRatio(1f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(tileColor)
+                            .combinedClickable(
+                                onClick = { if (selectionMode) onToggle(item.id) else onOpen(item.id) },
+                                onLongClick = { onSelect(item.id) }
+                            )
+                    ) {
+                        thumbnail(item, Modifier.fillMaxSize())
+                        if (item.isVideo) {
+                            Text(
+                                "▶",
+                                color = Color.White,
+                                fontSize = 18.sp,
+                                modifier = Modifier
+                                    .align(Alignment.Center)
+                                    .background(Color.Black.copy(alpha = 0.35f), CircleShape)
+                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                        SelectionBadge(isSelected, Modifier.align(Alignment.TopEnd).padding(6.dp))
+                    }
                 }
             }
         }
 
-        MediaViewMode.LIST -> LazyColumn(
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = modifier.fillMaxSize()
-        ) {
-            items(items, key = { it.id }) { item ->
-                val isSelected = item.id in selected
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(tileColor)
-                        .combinedClickable(
-                            onClick = { if (selectionMode) onToggle(item.id) else onOpen(item.id) },
-                            onLongClick = { onToggle(item.id) }
-                        )
-                        .padding(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    thumbnail(item, Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            item.title,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = textColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            item.subtitle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = secondaryTextColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+        MediaViewMode.LIST -> {
+            fun hit(pos: Offset): Int? = listState.layoutInfo.visibleItemsInfo
+                .firstOrNull { pos.y >= it.offset && pos.y <= it.offset + it.size }
+                ?.index
+
+            LazyColumn(
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                state = listState,
+                modifier = modifier
+                    .fillMaxSize()
+                    .pointerInput(Unit) {
+                        detectSelectionDrag(
+                            onStart = { dragStart(hit(it)) },
+                            onDrag = { dragMove(hit(it)) },
+                            onEnd = { dragVisited = emptySet() }
                         )
                     }
-                    SelectionBadge(isSelected, Modifier)
+            ) {
+                items(items, key = { it.id }) { item ->
+                    val isSelected = item.id in selected
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(tileColor)
+                            .combinedClickable(
+                                onClick = { if (selectionMode) onToggle(item.id) else onOpen(item.id) },
+                                onLongClick = { onSelect(item.id) }
+                            )
+                            .padding(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        thumbnail(item, Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                item.title,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = textColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                item.subtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = secondaryTextColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        SelectionBadge(isSelected, Modifier)
+                    }
                 }
             }
         }
+    }
+}
+
+/**
+ * 长按后拖选。
+ *
+ * 必须在 **Initial 阶段**看事件：格子自己的 `combinedClickable` 会在 Main 阶段把长按吃掉，
+ * 父层用常规的 `detectDragGesturesAfterLongPress` 永远等不到，这就是"拖不动"的根因。
+ * 走 Initial，事件还没到格子，长按判定就已经完成；之后把移动 consume 掉，网格也不会跟着滚。
+ */
+private suspend fun PointerInputScope.detectSelectionDrag(
+    onStart: (Offset) -> Unit,
+    onDrag: (Offset) -> Unit,
+    onEnd: () -> Unit
+) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+
+        // 超时前抬起或滑动 = 不是长按，老老实实让网格滚动。
+        val interrupted = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                if (change.changedToUpIgnoreConsumed()) break
+                if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) break
+            }
+            true
+        }
+        if (interrupted != null) return@awaitEachGesture
+
+        onStart(down.position)
+        while (true) {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+            if (change.changedToUpIgnoreConsumed()) break
+            change.consume()
+            // consume 之后 positionChange() 恒为 Zero（它默认忽略已消费的事件），
+            // 所以这里不再用它做判据 —— 每格只勾一次由 dragVisited 保证。
+            onDrag(change.position)
+        }
+        onEnd()
     }
 }
 
@@ -274,7 +340,7 @@ fun SelectionBar(
     }
 }
 
-/** 宫格 / 列表切换。两个界面共用一份，避免同一件事有两种样子。 */
+/** 宫格 / 列表切换。两边共用一份，避免同一件事有两种样子。 */
 @Composable
 fun ViewModeToggle(current: MediaViewMode, textColor: Color, onChange: (MediaViewMode) -> Unit) {
     Row(

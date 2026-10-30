@@ -36,6 +36,10 @@ private object ThumbCache {
         "$targetPx|${if (prefixOnly) "p" else "f"}|$url"
 }
 
+/** 网格里已经解出来的那张，按同样的尺寸键取回来 —— 查看器点开的第一帧不用再等网络。 */
+internal fun cachedThumbnail(url: String, targetPx: Int): Bitmap? =
+    ThumbCache.get(url, targetPx, prefixOnly = false) ?: ThumbCache.get(url, targetPx, prefixOnly = true)
+
 /** 同时最多几个远端取图。网格一屏会组合十几格，不限流会互相把带宽和连接池挤死。 */
 private val fetchGate = Semaphore(4)
 

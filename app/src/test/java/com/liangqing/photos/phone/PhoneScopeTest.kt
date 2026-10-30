@@ -97,4 +97,17 @@ class PhoneScopeTest {
         assertEquals("DCIM/Camera/", PhoneMediaSource.groupKeyOf("DCIM/Camera/"))
         assertEquals("Download/", PhoneMediaSource.groupKeyOf("Download/"))
     }
+
+    /**
+     * 没有 RELATIVE_PATH 的记录不能被列成一个"文件夹"：空串当初缀会匹配整个库，
+     * 勾了它看起来像缩小了范围，实际上一条都没排除。
+     */
+    @Test
+    fun rowsWithoutRelativePathDoNotBecomeAFolder() {
+        val source = PhoneMediaSource(FakeSource(rows + row("orphan.jpg", "")))
+        val folders = source.folders()
+        assertTrue("不能出现空路径的条目", folders.none { it.relativePath.isEmpty() })
+        assertEquals(4, folders.size)
+        assertEquals("这些记录仍然在库里、仍然会参与扫描", 8, source.snapshot().rowsRead)
+    }
 }
