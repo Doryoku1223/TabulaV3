@@ -9,7 +9,9 @@ data class QuarantinedItem(
     val originalPath: NasPath,
     val month: String,
     val displayName: String,
-    val sizeBytes: Long?
+    val sizeBytes: Long?,
+    /** 搬进隔离区的时间（NAS 上的修改时间，毫秒）；拿不到为 null。 */
+    val lastModifiedMillis: Long? = null
 )
 
 data class QuarantineListing(
@@ -44,13 +46,13 @@ class QuarantineRepository(
 
         val scan = NasScanner(client).scan(listOf(quarantineRoot))
         val items = scan.identities.flatMap { (identity, paths) ->
-            paths.mapNotNull { path -> toQuarantinedItem(identity, path) }
+            paths.mapNotNull { path -> toQuarantinedItem(identity, path, scan.lastModifiedByIdentity[identity]) }
         }.sortedWith(compareBy<QuarantinedItem> { it.month }.thenBy { it.path.value })
 
         return QuarantineListing(items, scan.incompleteBecause)
     }
 
-    private fun toQuarantinedItem(identity: Identity, path: String): QuarantinedItem? {
+    private fun toQuarantinedItem(identity: Identity, path: String, modifiedMillis: Long?): QuarantinedItem? {
         val nasPath = NasPath.of(path)
         val original = QuarantinePaths.originalOf(nasPath, photosRoot, quarantineRoot) ?: return null
         return QuarantinedItem(
@@ -58,7 +60,8 @@ class QuarantineRepository(
             originalPath = original,
             month = QuarantinePaths.monthOf(nasPath, quarantineRoot).orEmpty(),
             displayName = nasPath.name,
-            sizeBytes = Identities.sizeBytesOf(identity)
+            sizeBytes = Identities.sizeBytesOf(identity),
+            lastModifiedMillis = modifiedMillis
         )
     }
 

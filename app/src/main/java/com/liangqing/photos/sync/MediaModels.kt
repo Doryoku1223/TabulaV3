@@ -11,7 +11,9 @@ data class PhoneEntry(
     val relativePath: String,
     val mediaType: MediaType,
     val isLocalEntity: Boolean,
-    val isTrashed: Boolean
+    val isTrashed: Boolean,
+    /** 拍摄时间（毫秒）；取不到就是 null，界面归入"时间未知"。 */
+    val dateTakenMillis: Long? = null
 )
 
 data class NasEntry(

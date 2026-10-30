@@ -73,7 +73,8 @@ class SyncCoordinator(
             scanRun = ScanRun(scanId, complete = problems.isEmpty()),
             nasPathsByIdentity = nasScan.identities,
             phoneByIdentity = phoneSnapshot.entriesByIdentity,
-            phoneOutOfScopeIdentities = phoneSnapshot.outOfScopeIdentities
+            phoneOutOfScopeIdentities = phoneSnapshot.outOfScopeIdentities,
+            nasLastModifiedByIdentity = nasScan.lastModifiedByIdentity
         )
 
         index.finishScan(scanId, now(), observed.scanRun.complete, problems)

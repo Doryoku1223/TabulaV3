@@ -10,6 +10,11 @@ import kotlinx.coroutines.sync.withPermit
 
 data class NasScanResult(
     val identities: Map<Identity, Set<String>>,
+    /**
+     * 每个身份在 NAS 上最晚的修改时间（毫秒）。只给"按新旧筛选"用，不参与身份键、不参与同步判断。
+     * 拿不到时间的身份不会出现在这里 —— 缺就是缺，不拿别的字段顶替。
+     */
+    val lastModifiedByIdentity: Map<Identity, Long> = emptyMap(),
     val mediaFiles: Int,
     val directoriesVisited: Int,
     val incompleteBecause: List<String>
@@ -33,12 +38,14 @@ class NasScanner(
 ) {
 
     private val identities = LinkedHashMap<Identity, MutableSet<String>>()
+    private val lastModified = LinkedHashMap<Identity, Long>()
     private val problems = mutableListOf<String>()
     private var mediaFiles = 0
     private var directoriesVisited = 0
 
     suspend fun scan(roots: List<NasPath>): NasScanResult {
         identities.clear()
+        lastModified.clear()
         problems.clear()
         mediaFiles = 0
         directoriesVisited = 0
@@ -82,7 +89,7 @@ class NasScanner(
             frontier = next
         }
 
-        return NasScanResult(identities, mediaFiles, directoriesVisited, problems)
+        return NasScanResult(identities, lastModified, mediaFiles, directoriesVisited, problems)
     }
 
     private fun acceptFile(directory: NasPath, item: NasItem) {
@@ -97,6 +104,11 @@ class NasScanner(
 
         val identity = Identities.of(item.displayName, size)
         identities.getOrPut(identity) { LinkedHashSet() }.add(item.path.value)
+        // 同一身份可能有多个副本（顶层散落 + 月份目录），按最晚的那个算 —— 用户看到的是"最近一次动过它"。
+        NasDates.parseMillis(item.lastModified)?.let { millis ->
+            val previous = lastModified[identity]
+            if (previous == null || millis > previous) lastModified[identity] = millis
+        }
         mediaFiles++
     }
 

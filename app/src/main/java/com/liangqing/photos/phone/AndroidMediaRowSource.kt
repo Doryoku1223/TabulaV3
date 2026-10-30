@@ -24,6 +24,8 @@ class AndroidMediaRowSource(private val resolver: ContentResolver) : MediaRowSou
             val sizeColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.SIZE)
             val pathColumn = cursor.getColumnIndex(MediaStore.MediaColumns.RELATIVE_PATH)
             val trashColumn = cursor.getColumnIndex(MediaStore.MediaColumns.IS_TRASHED)
+            val takenColumn = cursor.getColumnIndex(MediaStore.MediaColumns.DATE_TAKEN)
+            val modifiedColumn = cursor.getColumnIndex(MediaStore.MediaColumns.DATE_MODIFIED)
             val isCloudBacked = isCloudBackedAuthority(baseUri)
 
             while (cursor.moveToNext()) {
@@ -36,12 +38,26 @@ class AndroidMediaRowSource(private val resolver: ContentResolver) : MediaRowSou
                     relativePath = if (pathColumn >= 0) cursor.getString(pathColumn).orEmpty() else "",
                     mediaType = if (table == MediaTable.VIDEOS) MediaType.VIDEO else MediaType.IMAGE,
                     isTrashed = trashColumn >= 0 && cursor.getInt(trashColumn) != 0,
-                    isCloudPlaceholder = isCloudBacked
+                    isCloudPlaceholder = isCloudBacked,
+                    // DATE_TAKEN 是毫秒；DATE_MODIFIED 是**秒**，老机型上 DATE_TAKEN 常见为 0。
+                    dateTakenMillis = takenMillis(cursor, takenColumn, modifiedColumn)
                 )
             }
         }
 
         return rows
+    }
+
+    private fun takenMillis(cursor: android.database.Cursor, takenColumn: Int, modifiedColumn: Int): Long? {
+        if (takenColumn >= 0 && !cursor.isNull(takenColumn)) {
+            val taken = cursor.getLong(takenColumn)
+            if (taken > 0) return taken
+        }
+        if (modifiedColumn >= 0 && !cursor.isNull(modifiedColumn)) {
+            val modified = cursor.getLong(modifiedColumn)
+            if (modified > 0) return modified * 1000L
+        }
+        return null
     }
 
     /**
@@ -65,7 +81,9 @@ class AndroidMediaRowSource(private val resolver: ContentResolver) : MediaRowSou
             MediaStore.MediaColumns.DISPLAY_NAME,
             MediaStore.MediaColumns.SIZE,
             MediaStore.MediaColumns.RELATIVE_PATH,
-            MediaStore.MediaColumns.IS_TRASHED
+            MediaStore.MediaColumns.IS_TRASHED,
+            MediaStore.MediaColumns.DATE_TAKEN,
+            MediaStore.MediaColumns.DATE_MODIFIED
         )
     }
 }

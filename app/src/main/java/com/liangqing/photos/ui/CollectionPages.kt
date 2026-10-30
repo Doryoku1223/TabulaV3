@@ -1,0 +1,363 @@
+package com.liangqing.photos.ui
+
+import android.app.Activity
+import android.app.Application
+import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.liangqing.photos.app.NasSyncViewModel
+import com.liangqing.photos.app.SyncUiState
+import com.liangqing.photos.sync.MediaType
+import com.liangqing.photos.sync.NasOnlyItem
+import com.liangqing.photos.sync.PhoneOnlyItem
+import com.liangqing.photos.sync.SizeMismatchItem
+
+import com.tabula.v3.ui.theme.TabulaColors
+import java.time.Instant
+import java.time.ZoneId
+
+/**
+ * 三份「同步差异」清单的全屏页。它们共用 [CollectionScreen] 的外壳，
+ * 只有取数、缩略图来源和批量动作不同 —— 这三处本来就不该长得一样，其余都该一样。
+ */
+
+@Composable
+fun NasOnlyCollectionScreen(onBack: () -> Unit) {
+    val vm: NasSyncViewModel = nasSyncViewModel()
+    val backlog = (vm.state as? SyncUiState.Planned)?.backlog
+    val items = backlog?.nasOnly.orEmpty()
+    var viewing by remember { mutableStateOf<NasOnlyItem?>(null) }
+
+    val byId = remember(items) { items.associateBy { it.identity.key } }
+
+    CollectionScreen(
+        title = "NAS 独有",
+        subtitle = if (items.isEmpty()) {
+            "只存在于 NAS 上的照片和视频。手机侧从未有过，或者你已经在手机上删掉了它们。"
+        } else {
+            "这 ${items.size} 项 NAS 上有、手机上没有。隔离 = 把 NAS 上的文件搬进隔离区，随时可还原。"
+        },
+        entries = remember(items) {
+            items.map { item ->
+                val name = item.identity.key.substringBeforeLast('@')
+                CollectionEntry(
+                    id = item.identity.key,
+                    title = name,
+                    subtitle = folderTail(item.paths.firstOrNull()) + " · " + formatBytes(item.sizeBytes ?: 0L) +
+                        if (item.paths.size > 1) " · NAS ${item.paths.size} 处" else "" +
+                        " · " + formatStamp(item.lastModifiedMillis),
+                    isVideo = isVideoName(name),
+                    sizeBytes = item.sizeBytes,
+                    timeMillis = item.lastModifiedMillis
+                )
+            }
+        },
+        emptyText = when {
+            backlog != null -> "NAS 上没有多余项。"
+            vm.state is SyncUiState.BacklogCleaned -> "刚才那批已处理完。重新扫描一次可以确认现在的状态。"
+            else -> "还没有扫描结果。回到「NAS 同步」点一次「扫描并预览」，这里才有清单。"
+        },
+        onBack = onBack,
+        onOpen = { id -> viewing = byId[id] },
+        notice = {
+            if (vm.ignoredCount > 0) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("已忽略 ${vm.ignoredCount} 项（不再列出）", fontSize = 12.sp, color = Color(0xFF8E8E93))
+                    Box(Modifier.weight(1f))
+                    Text(
+                        "恢复",
+                        color = Color(0xFF0A84FF),
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(6.dp).clickable { vm.clearIgnoredIdentities() }
+                    )
+                }
+            }
+        },
+        actions = { selected ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(
+                    onClick = {
+                        vm.ignoreIdentities(selected)
+                    },
+                    enabled = selected.isNotEmpty(),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.weight(1f)
+                ) { Text("忽略 ${selected.size}", fontSize = 13.sp) }
+                Button(
+                    onClick = { vm.cleanBacklog(selected) },
+                    enabled = selected.isNotEmpty() && backlog?.canCleanUp == true,
+                    colors = goldButtonColors(),
+                    shape = RoundedCornerShape(12.dp),
+                    elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+                    modifier = Modifier.weight(1.4f)
+                ) { Text("隔离 ${selected.size}", fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+            }
+        },
+        thumbnail = { entry, thumbModifier ->
+            RemoteNasThumbnail(
+                path = byId[entry.id]?.paths?.firstOrNull(),
+                displayName = entry.title,
+                vm = vm,
+                modifier = thumbModifier
+            )
+        }
+    )
+
+    viewing?.let { item ->
+        val path = item.paths.firstOrNull()
+        MediaViewerOverlay(
+            title = item.identity.key.substringBeforeLast('@'),
+            subtitle = folderTail(path),
+            preview = rememberCachedThumbnail(path, vm),
+            videoUrl = if (path != null && isVideoName(item.identity.key.substringBeforeLast('@'))) vm.urlFor(path) else null,
+            videoAuthHeader = vm.authHeader(),
+            loadOriginal = if (path != null && !isVideoName(item.identity.key.substringBeforeLast('@'))) {
+                { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { loadOriginalBitmap(vm.urlFor(path), vm.authHeader()) } }
+            } else null,
+            onDismiss = { viewing = null }
+        )
+    }
+}
+
+@Composable
+fun PhoneOnlyCollectionScreen(onBack: () -> Unit) {
+    val vm: NasSyncViewModel = nasSyncViewModel()
+    val context = LocalContext.current
+    val backlog = (vm.state as? SyncUiState.Planned)?.backlog
+    val items = backlog?.phoneOnly.orEmpty()
+    var viewing by remember { mutableStateOf<PhoneOnlyItem?>(null) }
+
+    val byId = remember(items) { items.associateBy { it.identity.key } }
+
+    CollectionScreen(
+        title = "手机独有",
+        subtitle = "这 ${items.size} 项手机上有、NAS 上没有。可能从没备份过，也可能你在 NAS 上删掉了它们 —— 只有你自己能分辨。",
+        entries = remember(items) {
+            items.map { item ->
+                CollectionEntry(
+                    id = item.identity.key,
+                    title = item.identity.key.substringBeforeLast('@'),
+                    subtitle = item.relativePaths.joinToString(" · ") { folderTail(it) } +
+                        " · " + formatBytes(com.liangqing.photos.sync.Identities.sizeBytesOf(item.identity) ?: 0L) +
+                        " · " + formatStamp(item.takenAtMillis),
+                    isVideo = item.mediaType == MediaType.VIDEO,
+                    sizeBytes = com.liangqing.photos.sync.Identities.sizeBytesOf(item.identity),
+                    timeMillis = item.takenAtMillis
+                )
+            }
+        },
+        emptyText = if (backlog == null) {
+            "还没有扫描结果。回到「NAS 同步」点一次「扫描并预览」，这里才有清单。"
+        } else {
+            "手机上没有多余项。"
+        },
+        onBack = onBack,
+        onOpen = { id -> viewing = byId[id] },
+        actions = { selected ->
+            val selectedItems = items.filter { it.identity.key in selected }
+            if (vm.phoneOnlyAwaitingConsent > 0) {
+                OutlinedButton(
+                    onClick = {
+                        val sender = vm.pendingConsentRequest()
+                        if (sender != null) {
+                            (context as? Activity)?.startIntentSenderForResult(sender, REQUEST_TRASH_CONSENT, null, 0, 0, 0)
+                            vm.notifyPhoneOnlyConsentHandled()
+                        } else {
+                            Toast.makeText(context, "没有待确认的回收站请求", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("去系统确认移入回收站（${vm.phoneOnlyAwaitingConsent} 项）", fontWeight = FontWeight.Bold) }
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = { vm.ignoreIdentities(selected) },
+                        enabled = selectedItems.isNotEmpty(),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f)
+                    ) { Text("忽略 ${selectedItems.size}", fontSize = 13.sp) }
+                    Button(
+                        onClick = { vm.deletePhoneOnly(selectedItems.flatMap { it.uris }) },
+                        enabled = selectedItems.isNotEmpty(),
+                        colors = goldButtonColors(),
+                        shape = RoundedCornerShape(12.dp),
+                        elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+                        modifier = Modifier.weight(1.4f)
+                    ) { Text("移入回收站 ${selectedItems.size}", fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+                }
+            }
+        },
+        thumbnail = { entry, thumbModifier ->
+            val uri = byId[entry.id]?.uris?.firstOrNull()
+            Box(
+                thumbModifier.background(Color(0xFF8E8E93).copy(alpha = 0.12f)),
+                contentAlignment = Alignment.Center
+            ) {
+                // 底图先放类型图标：本地 URI 解不出画面时是空白格的观感，比"加载失败"更让人以为丢了。
+                Icon(
+                    Icons.Outlined.Image,
+                    contentDescription = null,
+                    tint = Color(0xFF8E8E93)
+                )
+                if (uri != null) {
+                    coil.compose.AsyncImage(
+                        model = uri,
+                        contentDescription = entry.title,
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            }
+        }
+    )
+
+    viewing?.let { item ->
+        MediaViewerOverlay(
+            title = item.identity.key.substringBeforeLast('@'),
+            subtitle = folderTail(item.relativePaths.firstOrNull()),
+            preview = null,
+            localUri = item.uris.firstOrNull(),
+            onDismiss = { viewing = null }
+        )
+    }
+}
+
+@Composable
+fun SizeMismatchCollectionScreen(onBack: () -> Unit) {
+    val vm: NasSyncViewModel = nasSyncViewModel()
+    val backlog = (vm.state as? SyncUiState.Planned)?.backlog
+    val items = backlog?.sizeMismatch.orEmpty()
+    var viewing by remember { mutableStateOf<SizeMismatchItem?>(null) }
+
+    val byId = remember(items) { items.associateBy { it.nasIdentity.key + "|" + it.phoneIdentity.key } }
+
+    CollectionScreen(
+        title = "大小不同",
+        subtitle = "这 ${items.size} 组同名但字节数不同，多半是备份时被重编码过，所以被算成了两条身份。" +
+            "它们不会被自动处理；需要时把 NAS 上的旧版本移进隔离区，手机那份不动。",
+        entries = remember(items) {
+            items.map { item ->
+                CollectionEntry(
+                    id = item.nasIdentity.key + "|" + item.phoneIdentity.key,
+                    title = item.displayName,
+                    subtitle = "NAS ${formatBytes(item.nasSizeBytes ?: 0L)} ↔ 手机 ${formatBytes(item.phoneSizeBytes ?: 0L)}" +
+                        " · " + formatStamp(item.timeMillis),
+                    isVideo = item.isVideo,
+                    sizeBytes = item.nasSizeBytes,
+                    timeMillis = item.timeMillis
+                )
+            }
+        },
+        emptyText = if (backlog == null) {
+            "还没有扫描结果。回到「NAS 同步」点一次「扫描并预览」，这里才有清单。"
+        } else {
+            "没有同名不同大小的照片。"
+        },
+        onBack = onBack,
+        onOpen = { id -> viewing = byId[id] },
+        actions = { selected ->
+            val picked = items.filter { it.nasIdentity.key + "|" + it.phoneIdentity.key in selected }
+            Button(
+                onClick = { vm.cleanBacklog(picked.map { it.nasIdentity.key }.toSet()) },
+                enabled = picked.isNotEmpty() && backlog?.canCleanUp == true,
+                colors = goldButtonColors(),
+                shape = RoundedCornerShape(12.dp),
+                elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("把选中的 ${picked.size} 个 NAS 旧版移入隔离区", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
+        },
+        thumbnail = { entry, thumbModifier ->
+            RemoteNasThumbnail(
+                path = byId[entry.id]?.nasPaths?.firstOrNull(),
+                displayName = entry.title,
+                vm = vm,
+                modifier = thumbModifier
+            )
+        }
+    )
+
+    viewing?.let { item ->
+        val path = item.nasPaths.firstOrNull()
+        MediaViewerOverlay(
+            title = item.displayName,
+            subtitle = "NAS ${formatBytes(item.nasSizeBytes ?: 0L)} ↔ 手机 ${formatBytes(item.phoneSizeBytes ?: 0L)}",
+            preview = rememberCachedThumbnail(path, vm),
+            videoUrl = if (path != null && item.isVideo) vm.urlFor(path) else null,
+            videoAuthHeader = vm.authHeader(),
+            loadOriginal = if (path != null && !item.isVideo) {
+                { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { loadOriginalBitmap(vm.urlFor(path), vm.authHeader()) } }
+            } else null,
+            onDismiss = { viewing = null }
+        )
+    }
+}
+
+/** 活动作用域：三个页面都与「NAS 同步」共用同一个 ViewModel，扫描结果不会因为翻页而丢。 */
+@Composable
+private fun nasSyncViewModel(): NasSyncViewModel {
+    val application = LocalContext.current.applicationContext as Application
+    return viewModel(factory = ViewModelProvider.AndroidViewModelFactory(application))
+}
+
+internal fun formatBytes(bytes: Long): String = when {
+    bytes >= 1_000_000_000 -> String.format("%.1f GB", bytes / 1e9)
+    bytes >= 1_000_000 -> String.format("%.1f MB", bytes / 1e6)
+    bytes >= 1_000 -> "${bytes / 1000} KB"
+    else -> "$bytes B"
+}
+
+/** 时间未知就明说 —— 用空白或今天的日期顶替，会让"按新旧"这件事变得不可信。 */
+internal fun formatStamp(millis: Long?): String {
+    val value = millis ?: return "时间未知"
+    return Instant.ofEpochMilli(value).atZone(ZoneId.systemDefault()).toLocalDate().toString()
+}
+
+internal fun folderTail(path: String?): String {
+    if (path.isNullOrBlank()) return ""
+    return path.trimEnd('/').split('/').takeLast(2).joinToString("/")
+}
+
+@Composable
+internal fun goldButtonColors(): androidx.compose.material3.ButtonColors = ButtonDefaults.buttonColors(
+    containerColor = TabulaColors.EyeGold,
+    contentColor = TabulaColors.CatBlack,
+    disabledContainerColor = TabulaColors.EyeGold.copy(alpha = 0.38f),
+    disabledContentColor = TabulaColors.CatBlack.copy(alpha = 0.5f)
+)
+
+internal const val REQUEST_TRASH_CONSENT = 4021

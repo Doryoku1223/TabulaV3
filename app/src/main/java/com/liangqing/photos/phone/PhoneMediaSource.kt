@@ -67,7 +67,8 @@ class PhoneMediaSource(private val rowSource: MediaRowSource) {
                 relativePath = row.relativePath,
                 mediaType = row.mediaType,
                 isLocalEntity = !row.isCloudPlaceholder,
-                isTrashed = row.isTrashed
+                isTrashed = row.isTrashed,
+                dateTakenMillis = row.dateTakenMillis
             )
         }
 

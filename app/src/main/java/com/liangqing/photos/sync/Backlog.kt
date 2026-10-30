@@ -16,7 +16,12 @@ enum class BacklogBlock {
 data class NasOnlyItem(
     val identity: Identity,
     val paths: List<String>,
-    val sizeBytes: Long?
+    val sizeBytes: Long?,
+    /**
+     * 该身份在 NAS 上的修改时间（毫秒，取全部副本里最晚的一个）。
+     * 只用于"按新旧筛选/排序"：拿不到就是 null，界面归入"时间未知" —— 绝不拿文件名去猜。
+     */
+    val lastModifiedMillis: Long? = null
 )
 
 /**
@@ -29,7 +34,9 @@ data class PhoneOnlyItem(
     val identity: Identity,
     val uris: List<String>,
     val relativePaths: List<String>,
-    val mediaType: MediaType
+    val mediaType: MediaType,
+    /** 拍摄时间（毫秒，取全部副本里最晚的一个）；取不到为 null。 */
+    val takenAtMillis: Long? = null
 )
 
 /**
@@ -97,7 +104,8 @@ object BacklogPlanner {
                     NasOnlyItem(
                         identity = identity,
                         paths = observed.nasPathsByIdentity.getValue(identity).sorted(),
-                        sizeBytes = Identities.sizeBytesOf(identity)
+                        sizeBytes = Identities.sizeBytesOf(identity),
+                        lastModifiedMillis = observed.nasLastModifiedByIdentity[identity]
                     )
                 }
         }
@@ -118,7 +126,8 @@ object BacklogPlanner {
                     identity = identity,
                     uris = operable.map { it.uri }.sorted(),
                     relativePaths = operable.map { it.relativePath }.distinct().sorted(),
-                    mediaType = operable.first().mediaType
+                    mediaType = operable.first().mediaType,
+                    takenAtMillis = operable.mapNotNull { it.dateTakenMillis }.maxOrNull()
                 )
             }
         }

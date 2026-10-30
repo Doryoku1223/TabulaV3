@@ -14,7 +14,12 @@ data class MediaRow(
     val relativePath: String,
     val mediaType: MediaType,
     val isTrashed: Boolean,
-    val isCloudPlaceholder: Boolean
+    val isCloudPlaceholder: Boolean,
+    /**
+     * 拍摄时间（毫秒）。`DATE_TAKEN` 缺失时退回 `DATE_MODIFIED`；两者都没有就是 null。
+     * 只用于"按新旧筛选/排序"，**不参与身份键** —— 同一张照片在两侧的时间戳本来就可能不同。
+     */
+    val dateTakenMillis: Long? = null
 )
 
 interface MediaRowSource {

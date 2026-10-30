@@ -1509,8 +1509,23 @@ fun TabulaApp(
     val nasSyncContent: @Composable () -> Unit = {
         com.liangqing.photos.ui.NasSyncScreen(
             onBack = { currentScreen = AppScreen.SETTINGS },
-            onNavigateToQuarantine = { currentScreen = AppScreen.QUARANTINE }
+            onNavigateToQuarantine = { currentScreen = AppScreen.QUARANTINE },
+            onNavigateToNasOnly = { currentScreen = AppScreen.NAS_ONLY },
+            onNavigateToPhoneOnly = { currentScreen = AppScreen.PHONE_ONLY },
+            onNavigateToSizeMismatch = { currentScreen = AppScreen.SIZE_MISMATCH }
         )
+    }
+
+    val nasOnlyContent: @Composable () -> Unit = {
+        com.liangqing.photos.ui.NasOnlyCollectionScreen(onBack = { currentScreen = AppScreen.NAS_SYNC })
+    }
+
+    val phoneOnlyContent: @Composable () -> Unit = {
+        com.liangqing.photos.ui.PhoneOnlyCollectionScreen(onBack = { currentScreen = AppScreen.NAS_SYNC })
+    }
+
+    val sizeMismatchContent: @Composable () -> Unit = {
+        com.liangqing.photos.ui.SizeMismatchCollectionScreen(onBack = { currentScreen = AppScreen.NAS_SYNC })
     }
 
     val quarantineContent: @Composable () -> Unit = {
@@ -1538,6 +1553,9 @@ fun TabulaApp(
         AppScreen.HIDDEN_ALBUMS -> settingsContent to hiddenAlbumsContent
         AppScreen.NAS_SYNC -> settingsContent to nasSyncContent
         AppScreen.QUARANTINE -> nasSyncContent to quarantineContent
+        AppScreen.NAS_ONLY -> nasSyncContent to nasOnlyContent
+        AppScreen.PHONE_ONLY -> nasSyncContent to phoneOnlyContent
+        AppScreen.SIZE_MISMATCH -> nasSyncContent to sizeMismatchContent
         AppScreen.PRIVACY_POLICY -> settingsContent to privacyPolicyContent
         AppScreen.TUTORIAL -> settingsContent to tutorialContent
     }
@@ -1568,6 +1586,9 @@ fun TabulaApp(
                     AppScreen.HIDDEN_ALBUMS -> AppScreen.SETTINGS
                     AppScreen.NAS_SYNC -> AppScreen.SETTINGS
                     AppScreen.QUARANTINE -> AppScreen.NAS_SYNC
+                    AppScreen.NAS_ONLY -> AppScreen.NAS_SYNC
+                    AppScreen.PHONE_ONLY -> AppScreen.NAS_SYNC
+                    AppScreen.SIZE_MISMATCH -> AppScreen.NAS_SYNC
                     AppScreen.PRIVACY_POLICY -> AppScreen.SETTINGS
                     AppScreen.TUTORIAL -> AppScreen.SETTINGS
                     AppScreen.DECK -> AppScreen.DECK

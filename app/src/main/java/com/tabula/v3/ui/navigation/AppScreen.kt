@@ -22,6 +22,9 @@ enum class AppScreen {
     HIDDEN_ALBUMS,       // 隐藏与屏蔽图集管理
     NAS_SYNC,            // NAS 双向删除同步（连接、方向开关、预览闸门）
     QUARANTINE,          // NAS 隔离区浏览与逐项还原
+    NAS_ONLY,            // 只存在于 NAS 的清单（全屏整理页）
+    PHONE_ONLY,          // 只存在于手机的清单（全屏整理页）
+    SIZE_MISMATCH,       // 同名不同大小的两组版本（全屏整理页）
     OTHER_ALBUMS,        // 其他图集（收纳的小图集）
     PRIVACY_POLICY,      // 隐私政策
     TUTORIAL             // 使用教程

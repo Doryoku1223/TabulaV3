@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -90,6 +92,10 @@ fun MediaBrowser(
      * 长按时格子的 `onLongClick` 与父层拖选会同时触发同一个起点，只有幂等才不会互相抵消。
      */
     onSelect: (String) -> Unit = {},
+    /** 宫格列数。调用方持有它，才能让"捏合放大"跨筛选、跨重扫保持住。 */
+    columns: Int = 3,
+    /** 双指捏合后应当显示的新列数（已夹在 [GridZoom.MIN_COLUMNS]..[GridZoom.MAX_COLUMNS]）。 */
+    onColumnsChange: (Int) -> Unit = {},
     tileColor: Color,
     textColor: Color,
     secondaryTextColor: Color,
@@ -99,6 +105,9 @@ fun MediaBrowser(
     val gridState = rememberLazyGridState()
     val listState = rememberLazyListState()
     val slackPx = with(LocalDensity.current) { 6.dp.toPx() }
+    val columnsState by rememberUpdatedState(columns)
+    // 捏合是连续的，列数却是离散的：先累计，跨过一档再落一次，避免"捏一下就跳三档"。
+    var pendingZoom by remember { mutableFloatStateOf(1f) }
 
     // 手势协程里要读最新的回调与清单，但**不能**把它们（尤其 selectionMode）当 pointerInput 的 key：
     // 长按刚把 selectionMode 置真时重启协程，这一次手势就断了 —— 拖选恰好从第一下开始失效。
@@ -137,13 +146,22 @@ fun MediaBrowser(
             )
 
             LazyVerticalGrid(
-                columns = GridCells.Fixed(3),
+                columns = GridCells.Fixed(columns),
                 contentPadding = PaddingValues(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 state = gridState,
                 modifier = modifier
                     .fillMaxSize()
+                    .pointerInput(Unit) {
+                        detectPinchToZoom { scale ->
+                            pendingZoom *= scale
+                            if (GridZoom.crossedStep(pendingZoom)) {
+                                onColumnsChange(GridZoom.columnsAfter(columnsState, pendingZoom))
+                                pendingZoom = 1f
+                            }
+                        }
+                    }
                     .pointerInput(Unit) {
                         detectSelectionDrag(
                             onStart = { dragStart(hit(it)) },
@@ -260,6 +278,8 @@ private suspend fun PointerInputScope.detectSelectionDrag(
         val interrupted = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
             while (true) {
                 val event = awaitPointerEvent(PointerEventPass.Initial)
+                // 第二根手指落下 = 用户要捏合缩放，不是拖选。
+                if (event.changes.size > 1) break
                 val change = event.changes.firstOrNull { it.id == down.id } ?: break
                 if (change.changedToUpIgnoreConsumed()) break
                 if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) break
@@ -271,6 +291,7 @@ private suspend fun PointerInputScope.detectSelectionDrag(
         onStart(down.position)
         while (true) {
             val event = awaitPointerEvent(PointerEventPass.Initial)
+            if (event.changes.size > 1) break
             val change = event.changes.firstOrNull { it.id == down.id } ?: break
             if (change.changedToUpIgnoreConsumed()) break
             change.consume()
@@ -279,6 +300,30 @@ private suspend fun PointerInputScope.detectSelectionDrag(
             onDrag(change.position)
         }
         onEnd()
+    }
+}
+
+/**
+ * 双指捏合。**只在两根手指都落下后才认**：单指事件一概不碰，
+ * 否则会跟宫格滚动、长按拖选抢手势。缩放值交给调用方累计，这里只报每一次的增量。
+ */
+private suspend fun PointerInputScope.detectPinchToZoom(onZoom: (Float) -> Unit) {
+    awaitEachGesture {
+        var zooming = false
+        do {
+            val event = awaitPointerEvent()
+            if (event.changes.count { it.pressed } >= 2) {
+                val scale = event.calculateZoom()
+                if (scale != 1f) {
+                    zooming = true
+                    event.changes.forEach { it.consume() }
+                    onZoom(scale)
+                }
+            } else if (zooming) {
+                // 松到只剩一根手指：本次缩放结束，后面的移动不算缩放。
+                zooming = false
+            }
+        } while (event.changes.any { it.pressed })
     }
 }
 

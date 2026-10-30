@@ -20,7 +20,9 @@ data class SizeMismatchItem(
     val phoneUris: List<String>,
     val phoneSizeBytes: Long?,
     val phoneRelativePaths: List<String>,
-    val isVideo: Boolean
+    val isVideo: Boolean,
+    /** 手机拍摄时间优先，没有就用 NAS 修改时间；两者都没有为 null（界面归入"时间未知"）。 */
+    val timeMillis: Long? = null
 )
 
 object SizeMismatchDetector {
@@ -54,7 +56,8 @@ object SizeMismatchDetector {
                         phoneUris = phone.uris,
                         phoneSizeBytes = Identities.sizeBytesOf(phone.identity),
                         phoneRelativePaths = phone.relativePaths,
-                        isVideo = phone.mediaType == MediaType.VIDEO
+                        isVideo = phone.mediaType == MediaType.VIDEO,
+                        timeMillis = phone.takenAtMillis ?: nas.lastModifiedMillis
                     )
                 }
             }
