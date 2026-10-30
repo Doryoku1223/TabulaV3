@@ -27,6 +27,23 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/**
+ * 连接状态。用户保存完连接设置后最想知道的是"到底通没通"，而不是"输入框里填了什么"。
+ *
+ * 用独立的轻量探测（共享根 → 逐级 PROPFIND 到照片目录）而不是等一次完整扫描：
+ * 扫描要几百个请求，失败时也说不清是网络、账号还是共享名的问题。
+ */
+sealed interface ConnectionStatus {
+    data object Unknown : ConnectionStatus
+    data object Checking : ConnectionStatus
+
+    /** @param path 探测到的最深一层目录（一般是照片备份根） */
+    data class Ok(val path: String) : ConnectionStatus
+
+    /** @param hint 根据失败层级给的一句话建议 */
+    data class Failed(val reason: String, val hint: String?) : ConnectionStatus
+}
+
 sealed interface SyncUiState {
     data object Idle : SyncUiState
     data object Scanning : SyncUiState
@@ -93,6 +110,10 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
      * "按下去弹回去、要反复按"，开和关都难。
      */
     var policy: SyncPolicy by mutableStateOf(preferences.policy())
+        private set
+
+    /** 连接自检结果。保存设置后自动跑一次，也可以手动「重新检测」。 */
+    var connectionStatus: ConnectionStatus by mutableStateOf(ConnectionStatus.Unknown)
         private set
 
     val endpoint: String get() = preferences.endpoint
@@ -290,6 +311,56 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         policy = preferences.policy()
         proposed = null
         activeRoot = preferences.configuredPhotosRoot()
+        // 保存完立刻验证一次：不然用户只能"猜"自己填对没有。
+        testConnection()
+    }
+
+    /** 进页面时补跑一次（只在还没测过、且配置齐全时），避免每次返回都白打几个请求。 */
+    fun ensureConnectionChecked() {
+        if (connectionStatus is ConnectionStatus.Unknown && isConnectionConfigured) testConnection()
+    }
+
+    val isConnectionConfigured: Boolean
+        get() = endpoint.isNotBlank() && username.isNotBlank() &&
+            password.isNotBlank() && shareName.isNotBlank()
+
+    /**
+     * 连接自检。刻意不复用 [withClient]：那条路径会把异常写成 `state = Failed`，
+     * 而"测一下连接"不该把页面上已有的扫描结果清掉。
+     */
+    fun testConnection() {
+        val root = preferences.configuredPhotosRoot()
+        if (root == null || !isConnectionConfigured) {
+            connectionStatus = ConnectionStatus.Failed("地址、账号、密码、共享名还没填全", null)
+            return
+        }
+        connectionStatus = ConnectionStatus.Checking
+        viewModelScope.launch {
+            val client = WebDavNasClient(WebDavConfig(preferences.endpoint, preferences.username, preferences.password))
+            try {
+                val report = withContext(Dispatchers.IO) { NasConnectivityProbe(client).probe(root) }
+                val failure = report.firstFailure
+                connectionStatus = if (failure == null) {
+                    ConnectionStatus.Ok(root.value)
+                } else {
+                    ConnectionStatus.Failed(
+                        reason = "${failure.path.value} · ${failure.outcome}",
+                        hint = when {
+                            report.failedAtShareRoot ->
+                                "共享根就不通：多半是共享名写错，或手机没连上家里的 WiFi。"
+                            else -> "共享根能通，问题在更深的路径，检查「相册备份相对路径」。"
+                        }
+                    )
+                }
+            } catch (e: Exception) {
+                connectionStatus = ConnectionStatus.Failed(
+                    reason = e.message ?: e.javaClass.simpleName,
+                    hint = "连不上服务端：确认地址和端口（如 http://192.168.x.x:5005）以及手机是否在同一网络。"
+                )
+            } finally {
+                runCatching { client.close() }
+            }
+        }
     }
 
     private suspend fun withClient(root: NasPath, block: suspend (NasClient) -> Unit) {

@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -71,6 +72,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlin.math.roundToInt
+import com.liangqing.photos.app.ConnectionStatus
 import com.liangqing.photos.app.NasSyncViewModel
 import com.liangqing.photos.app.SyncPreview
 import com.liangqing.photos.app.SyncUiState
@@ -131,6 +133,9 @@ fun NasSyncScreen(
     val mirrorPhone = policy.phoneDelete == PhoneDeletePolicy.MIRROR
     val mirrorNas = policy.nasDelete == NasDeletePolicy.MIRROR
 
+    // 配置齐全就让页面自己先测一次：用户最想知道"通没通"，不该还要再点一下。
+    LaunchedEffect(Unit) { vm.ensureConnectionChecked() }
+
     Column(
         Modifier
             .fillMaxSize()
@@ -177,6 +182,8 @@ fun NasSyncScreen(
             if (showSettings) {
                 SectionTitle("连接", textColor)
                 SettingsGroup(cardColor) {
+                    ConnectionStatusRow(vm, textColor, secondaryTextColor)
+                    Divider(isDarkTheme)
                     ConnectionFields(vm)
                 }
 
@@ -655,6 +662,56 @@ private fun Divider(isDarkTheme: Boolean) {
             .height(1.dp)
             .background(if (isDarkTheme) Color(0xFF2C2C2E) else Color(0xFFEFEFF1))
     )
+}
+
+/**
+ * 连接状态行。放在输入框上方：答案（通没通）比问题（填了什么）更该先看到。
+ */
+@Composable
+private fun ConnectionStatusRow(vm: NasSyncViewModel, textColor: Color, secondaryTextColor: Color) {
+    val status = vm.connectionStatus
+    val dot = when (status) {
+        is ConnectionStatus.Ok -> Color(0xFF34C759)
+        is ConnectionStatus.Failed -> Color(0xFFFF3B30)
+        ConnectionStatus.Checking -> Color(0xFFFF9500)
+        ConnectionStatus.Unknown -> Color(0xFF8E8E93)
+    }
+    val title = when (status) {
+        is ConnectionStatus.Ok -> "已连接"
+        is ConnectionStatus.Failed -> "连接失败"
+        ConnectionStatus.Checking -> "正在连接…"
+        ConnectionStatus.Unknown -> "还没检测过"
+    }
+    val detail = when (status) {
+        is ConnectionStatus.Ok -> "照片备份目录可访问：${status.path}"
+        is ConnectionStatus.Failed -> status.reason + (status.hint?.let { "\n$it" } ?: "")
+        ConnectionStatus.Checking -> null
+        ConnectionStatus.Unknown -> "保存连接设置后会自动检测"
+    }
+
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.size(10.dp).clip(CircleShape).background(dot))
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
+            Text(title, color = textColor, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+            detail?.let {
+                Text(it, color = secondaryTextColor, fontSize = 12.sp, lineHeight = 16.sp)
+            }
+        }
+        if (status != ConnectionStatus.Checking) {
+            Text(
+                "重新检测",
+                color = Color(0xFF0A84FF),
+                fontSize = 13.sp,
+                modifier = Modifier.clickable { vm.testConnection() }.padding(start = 8.dp)
+            )
+        }
+    }
 }
 
 @Composable
