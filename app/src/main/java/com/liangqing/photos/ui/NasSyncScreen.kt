@@ -66,7 +66,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModelProvider
@@ -176,14 +175,12 @@ fun NasSyncScreen(
             ) { Text(if (showSettings) "收起同步设置" else "同步设置（连接 / 备份范围 / 同步方向）", fontWeight = FontWeight.Bold) }
 
             if (showSettings) {
-                SectionHeader("连接", textColor)
+                SectionTitle("连接", textColor)
                 SettingsGroup(cardColor) {
                     ConnectionFields(vm)
                 }
 
-                Spacer(Modifier.height(12.dp))
-
-                SectionHeader("备份范围", textColor)
+                SectionTitle("备份范围", textColor)
                 SettingsGroup(cardColor) {
                     // 与设置页的其它条目用同一个 SettingsItem：图标底色块、标题、右侧值、箭头都由它决定。
                     // 之前这里手搓了一行，图标尺寸、缩进、右侧文字样式都和别处不一样，整页看着"没对齐"。
@@ -206,7 +203,7 @@ fun NasSyncScreen(
                     )
                 }
 
-                SectionHeader("同步方向（各自独立）", textColor)
+                SectionTitle("同步方向（各自独立）", textColor)
                 SettingsGroup(cardColor) {
                     SettingsSwitchItem(
                         icon = Icons.Outlined.CloudOff,
@@ -255,8 +252,6 @@ fun NasSyncScreen(
 
             }
 
-            Spacer(Modifier.height(12.dp))
-
             // 把"文件到底在哪"直接写出来：用户找不到备份目录时，光看输入框里的相对路径
             // 并不知道它在 NAS 上的完整位置。
             if (vm.endpoint.isNotBlank() && vm.shareName.isNotBlank()) {
@@ -294,10 +289,10 @@ fun NasSyncScreen(
 
             when (state) {
                 is SyncUiState.MissingConfiguration ->
-                    Caption("还没配好 NAS 地址、账号或共享路径。", error = true, startIndent = 4.dp)
+                    Caption("还没配好 NAS 地址、账号或共享路径。", error = true)
 
                 is SyncUiState.Failed ->
-                    Caption("失败：${state.message}", error = true, startIndent = 4.dp)
+                    Caption("失败：${state.message}", error = true)
 
                 is SyncUiState.Planned -> {
                     PreviewCard(state.preview, cardColor, textColor, secondaryTextColor, onConfirm = { vm.confirmAndExecute() })
@@ -332,7 +327,7 @@ fun NasSyncScreen(
                         }
                     }
 
-                    SectionHeader("历史积压（两侧从未对齐的部分）", textColor)
+                    SectionTitle("历史积压（两侧从未对齐的部分）", textColor)
                     SettingsGroup(cardColor) {
                         BacklogSummary(
                             backlog = state.backlog,
@@ -375,7 +370,7 @@ fun NasSyncScreen(
                 SyncUiState.Idle, SyncUiState.Scanning -> Unit
             }
 
-            SectionHeader("可逆性", textColor)
+            SectionTitle("可逆性", textColor)
             SettingsGroup(cardColor) {
                 Column(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -618,14 +613,32 @@ private fun neutralButtonColors() = ButtonDefaults.outlinedButtonColors(
     contentColor = if (LocalIsDarkTheme.current) Color.White else TabulaColors.CatBlack
 )
 
+/**
+ * 设置项下面的说明文字。
+ *
+ * **不再缩进到标题下面**：缩进 64dp 是为了对齐图标后的标题，但说明是整段话，
+ * 跟着缩进右边只剩半行字；其余设置页的说明也是贴着卡片内容左边缘写的（12sp、次级色）。
+ */
 @Composable
-private fun Caption(text: String, error: Boolean = false, startIndent: Dp = 64.dp) {
+private fun Caption(text: String, error: Boolean = false) {
     Text(
         text = text,
-        style = MaterialTheme.typography.bodySmall,
-        color = if (error) MaterialTheme.colorScheme.error else Color(0xFF8E8E93),
-        modifier = Modifier.padding(start = startIndent, end = 16.dp, bottom = 12.dp)
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        color = if (error) MaterialTheme.colorScheme.error else Color(0xFF8E8E93).copy(alpha = 0.7f),
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 12.dp)
     )
+}
+
+/**
+ * 区块标题。外层 Column 已有 12dp 间距，这里再补 12dp —— 让每个标题上方都是 24dp，
+ * 不能只给其中两处补（原来「同步方向」上面就比「备份范围」少一截）。
+ */
+@Composable
+private fun SectionTitle(title: String, textColor: Color) {
+    Box(Modifier.padding(top = 12.dp)) {
+        SectionHeader(title, textColor)
+    }
 }
 
 @Composable
