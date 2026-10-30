@@ -805,34 +805,41 @@ private fun BacklogSummary(
 ) {
     val total = backlog.nasOnly.size + backlog.phoneOnly.size
     val hasMismatch = backlog.sizeMismatch.isNotEmpty()
+    val showEntries = backlog.block == null && (total > 0 || hasMismatch)
 
-    Column(Modifier.padding(16.dp), Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Detail("差异 $total 项", textColor)
-            Box(Modifier.weight(1f))
-            Detail("匹配率 ${percent(backlog.phoneMatchRate)}", secondaryTextColor)
-        }
-        Detail("手机 ${backlog.phoneTotal} 项 / NAS ${backlog.nasTotal} 项 / 对齐 ${backlog.alignedCount} 项", secondaryTextColor)
-
-        // 忽略是单向的，必须留一条反悔入口。
-        if (vm.ignoredCount > 0) {
+    // 外层不再包 16dp：入口行是 SettingsItem，自带 16dp 横向内边距；
+    // 再套一层就会变成 32dp，图标和右侧箭头都比同页其它设置行往里缩一截。
+    Column {
+        Column(Modifier.padding(16.dp), Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Detail("已忽略 ${vm.ignoredCount} 项（不再列出）", secondaryTextColor)
+                Detail("差异 $total 项", textColor)
                 Box(Modifier.weight(1f))
-                Text(
-                    "恢复",
-                    color = Color(0xFF0A84FF),
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.clickable { vm.clearIgnoredIdentities() }
-                )
+                Detail("匹配率 ${percent(backlog.phoneMatchRate)}", secondaryTextColor)
+            }
+            Detail("手机 ${backlog.phoneTotal} 项 / NAS ${backlog.nasTotal} 项 / 对齐 ${backlog.alignedCount} 项", secondaryTextColor)
+
+            // 忽略是单向的，必须留一条反悔入口。
+            if (vm.ignoredCount > 0) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Detail("已忽略 ${vm.ignoredCount} 项（不再列出）", secondaryTextColor)
+                    Box(Modifier.weight(1f))
+                    Text(
+                        "恢复",
+                        color = Color(0xFF0A84FF),
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.clickable { vm.clearIgnoredIdentities() }
+                    )
+                }
+            }
+
+            backlog.block?.let { Detail(blockReason(it), MaterialTheme.colorScheme.error) }
+
+            if (backlog.block == null && !showEntries) {
+                Detail("两侧一致，没有需要核对的历史差异。", secondaryTextColor)
             }
         }
 
-        backlog.block?.let { Detail(blockReason(it), MaterialTheme.colorScheme.error) }
-
-        if (backlog.block == null && total == 0 && !hasMismatch) {
-            Detail("两侧一致，没有需要核对的历史差异。", secondaryTextColor)
-        } else if (backlog.block == null) {
+        if (showEntries) {
             // 清单本身挪到独立的全屏页去整理；这里只留"有多少、点进去"。
             Divider(LocalIsDarkTheme.current)
             SettingsItem(
