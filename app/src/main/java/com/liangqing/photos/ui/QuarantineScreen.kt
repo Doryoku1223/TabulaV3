@@ -315,9 +315,17 @@ private fun RemoteThumbnail(
     LaunchedEffect(item.path.value) {
         val url = vm.thumbnailUrl(item)
         val auth = vm.authHeader()
-        frame = withContext(Dispatchers.IO) {
-            if (isVideo) loadVideoFrame(url, auth, targetPx) else loadImageThumbnail(url, auth, targetPx)
-        }.also { it?.let(onLoaded) }
+        if (isVideo) {
+            frame = withContext(Dispatchers.IO) { loadVideoFrame(url, auth, targetPx) }
+        } else {
+            // 两级：先取头部出"上半张"当占位（很快），停下 300ms 再换完整图。
+            // 只取头部直接当缩略图会把大图显示成半张（实测），所以第二级必须来。
+            frame = withContext(Dispatchers.IO) { loadImageThumbnail(url, auth, targetPx, prefixOnly = true) }
+            kotlinx.coroutines.delay(300)
+            withContext(Dispatchers.IO) { loadImageThumbnail(url, auth, targetPx, prefixOnly = false) }
+                ?.let { frame = it }
+        }
+        frame?.let(onLoaded)
     }
 
     Box(

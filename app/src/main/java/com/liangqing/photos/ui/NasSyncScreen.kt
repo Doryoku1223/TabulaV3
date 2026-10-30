@@ -336,7 +336,7 @@ fun NasSyncScreen(onBack: () -> Unit, onNavigateToQuarantine: () -> Unit) {
 
                     SectionHeader("历史积压（两侧从未对齐的部分）", textColor)
                     SettingsGroup(cardColor) {
-                        BacklogBody(state.backlog, textColor, secondaryTextColor, onClean = { vm.cleanBacklog() }, vm = vm)
+                        BacklogBody(state.backlog, textColor, secondaryTextColor, onClean = { keys -> vm.cleanBacklog(keys) }, vm = vm)
                     }
                 }
 
@@ -744,7 +744,7 @@ private fun BacklogBody(
     backlog: BacklogReport,
     textColor: Color,
     secondaryTextColor: Color,
-    onClean: () -> Unit,
+    onClean: (Set<String>) -> Unit,
     vm: NasSyncViewModel
 ) {
     var tab by remember(backlog) { mutableStateOf(BacklogTab.NAS_ONLY) }
@@ -757,6 +757,20 @@ private fun BacklogBody(
             Detail("匹配率 ${percent(backlog.phoneMatchRate)}", secondaryTextColor)
         }
         Detail("手机 ${backlog.phoneTotal} 项 / NAS ${backlog.nasTotal} 项 / 对齐 ${backlog.alignedCount} 项", secondaryTextColor)
+
+        // 忽略是单向的，必须留一条反悔入口。
+        if (vm.ignoredCount > 0) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Detail("已忽略 ${vm.ignoredCount} 项（不再列出）", secondaryTextColor)
+                Box(Modifier.weight(1f))
+                Text(
+                    "恢复",
+                    color = Color(0xFF0A84FF),
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.clickable { vm.clearIgnoredIdentities() }
+                )
+            }
+        }
 
         backlog.block?.let { Detail(blockReason(it), MaterialTheme.colorScheme.error) }
 
@@ -787,7 +801,7 @@ private fun BacklogBody(
                     Detail("手机上没有多余项。", secondaryTextColor)
                 }
 
-                BacklogTab.SIZE_MISMATCH -> SizeMismatchSection(backlog, textColor, secondaryTextColor, vm)
+                BacklogTab.SIZE_MISMATCH -> SizeMismatchSection(backlog, textColor, secondaryTextColor, vm, onClean)
             }
         } else if (total == 0 && backlog.block == null) {
             Detail("两侧一致，没有需要核对的历史差异。", secondaryTextColor)
@@ -824,9 +838,12 @@ private fun SizeMismatchSection(
     backlog: BacklogReport,
     textColor: Color,
     secondaryTextColor: Color,
-    vm: NasSyncViewModel
+    vm: NasSyncViewModel,
+    onClean: (Set<String>) -> Unit
 ) {
     var mode by remember(backlog) { mutableStateOf(MediaViewMode.LIST) }
+    var selectionMode by remember(backlog) { mutableStateOf(false) }
+    var picked by remember(backlog) { mutableStateOf(setOf<String>()) }
     var viewing by remember(backlog) { mutableStateOf<SizeMismatchItem?>(null) }
 
     Detail(
@@ -837,7 +854,36 @@ private fun SizeMismatchSection(
 
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f))
+        if (selectionMode) {
+            Text(
+                "完成",
+                color = Color(0xFF0A84FF),
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.clickable { selectionMode = false }
+            )
+        }
         ViewModeToggle(mode, textColor) { mode = it }
+    }
+
+    // 处置 = 把 NAS 上的旧版本搬进隔离区，手机那份保持不动。
+    // 复用已有的 QuarantineBacklog，不引入"覆盖"语义 —— 覆盖是唯一会丢数据的操作。
+    val pickedItems = backlog.sizeMismatch.filter { it.nasIdentity.key in picked }
+    if (pickedItems.isNotEmpty()) {
+        Button(
+            onClick = { onClean(pickedItems.map { it.nasIdentity.key }.toSet()) },
+            colors = goldButtonColors(),
+            shape = RoundedCornerShape(10.dp),
+            elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                "把选中的 ${pickedItems.size} 个 NAS 旧版移入隔离区",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+        Detail("手机上的版本不动；NAS 上的旧版本可随时在隔离区还原。", secondaryTextColor)
     }
 
     val byId = remember(backlog) { backlog.sizeMismatch.associateBy { it.nasIdentity.key + "|" + it.phoneIdentity.key } }
@@ -851,8 +897,13 @@ private fun SizeMismatchSection(
             )
         },
         mode = mode,
-        selected = emptySet(),
-        onToggle = {},
+        selected = picked,
+        selectionMode = selectionMode,
+        onDragSelect = { id -> picked = picked + id },
+        onToggle = { id ->
+            selectionMode = true
+            picked = if (id in picked) picked - id else picked + id
+        },
         onOpen = { id -> viewing = byId[id] },
         tileColor = if (LocalIsDarkTheme.current) Color(0xFF1C1C1E) else Color.White,
         textColor = textColor,
@@ -893,11 +944,13 @@ private fun SizeMismatchSection(
 private fun NasBacklogSection(
     backlog: BacklogReport,
     textColor: Color,
-    onClean: () -> Unit,
+    onClean: (Set<String>) -> Unit,
     vm: NasSyncViewModel
 ) {
     var listShown by remember(backlog) { mutableStateOf(false) }
     var mode by remember(backlog) { mutableStateOf(MediaViewMode.GRID) }
+    var selectionMode by remember(backlog) { mutableStateOf(false) }
+    var picked by remember(backlog) { mutableStateOf(setOf<String>()) }
     var viewing by remember(backlog) { mutableStateOf<NasOnlyItem?>(null) }
     val secondaryTextColor = Color(0xFF8E8E93)
 
@@ -915,24 +968,73 @@ private fun NasBacklogSection(
         return
     }
 
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Detail("共 ${backlog.nasOnly.size} 项", textColor)
+    val selectedItems = backlog.nasOnly.filter { it.identity.key in picked }
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable {
+                selectionMode = true
+                picked = if (picked.isEmpty()) backlog.nasOnly.map { it.identity.key }.toSet() else emptySet()
+            }
+    ) {
+        Checkbox(
+            checked = picked.isNotEmpty() && picked.size == backlog.nasOnly.size,
+            onCheckedChange = { checkedAll ->
+                selectionMode = true
+                picked = if (checkedAll) backlog.nasOnly.map { item -> item.identity.key }.toSet() else emptySet()
+            }
+        )
+        Text("全选 ${backlog.nasOnly.size} 项", style = MaterialTheme.typography.bodySmall, color = textColor)
         Box(Modifier.weight(1f))
+        if (selectionMode) {
+            Text(
+                "完成",
+                color = Color(0xFF0A84FF),
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.clickable { selectionMode = false }
+            )
+        }
         ViewModeToggle(mode, textColor) { mode = it }
     }
 
-    if (backlog.canCleanUp) {
-        Button(
-            onClick = onClean,
-            colors = goldButtonColors(),
-            shape = RoundedCornerShape(12.dp),
-            elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 4.dp)
-        ) { Text("确认隔离 ${backlog.nasOnly.size} 项", fontWeight = FontWeight.Bold) }
-        Detail("隔离 = 从备份目录搬进隔离区，不硬删；可在隔离区页面还原。", secondaryTextColor)
+    // 忽略：零风险处置。历史累积里常常先要"别再来烦我"，而不是删除。
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        OutlinedButton(
+            onClick = {
+                vm.ignoreIdentities(selectedItems.map { it.identity.key }.toSet())
+                picked = emptySet()
+            },
+            enabled = selectedItems.isNotEmpty(),
+            colors = neutralButtonColors(),
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier.weight(1f)
+        ) { Text("忽略 ${selectedItems.size}", fontSize = 13.sp) }
+
+        if (backlog.canCleanUp) {
+            Button(
+                onClick = { onClean(selectedItems.map { it.identity.key }.toSet()) },
+                enabled = selectedItems.isNotEmpty(),
+                colors = goldButtonColors(),
+                shape = RoundedCornerShape(10.dp),
+                elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(
+                    if (selectedItems.isEmpty()) "先勾选" else "隔离 ${selectedItems.size}",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
     }
+    Detail(
+        if (selectionMode) "单击勾选，长按后拖动可连续勾选。「忽略」只是不再列出，不动任何文件。"
+        else "长按任意一张进入选择；「忽略」只是不再列出，不动任何文件。",
+        secondaryTextColor
+    )
 
     val byId = remember(backlog) { backlog.nasOnly.associateBy { it.identity.key } }
     MediaBrowser(
@@ -947,15 +1049,19 @@ private fun NasBacklogSection(
             )
         },
         mode = mode,
-        selected = emptySet(),
-        onToggle = {},
+        selected = picked,
+        selectionMode = selectionMode,
+        onDragSelect = { id -> picked = picked + id },
+        onToggle = { id ->
+            selectionMode = true
+            picked = if (id in picked) picked - id else picked + id
+        },
         onOpen = { id -> viewing = byId[id] },
         tileColor = if (LocalIsDarkTheme.current) Color(0xFF1C1C1E) else Color.White,
         textColor = textColor,
         secondaryTextColor = secondaryTextColor,
         modifier = Modifier.heightIn(max = 520.dp)
     ) { browserItem, thumbModifier ->
-        // 缩略图走与隔离区同一套加载器：远端字节 + 降采样 + 按字节计量的缓存。
         RemoteNasThumbnail(
             path = byId[browserItem.id]?.paths?.firstOrNull(),
             displayName = browserItem.title,
@@ -964,7 +1070,6 @@ private fun NasBacklogSection(
         )
     }
 
-    // 与手机独有清单保持一致：点开能看大图、视频能直接播。
     viewing?.let { item ->
         val path = item.paths.firstOrNull()
         MediaViewerOverlay(
@@ -1061,25 +1166,34 @@ private fun PhoneOnlySection(
         ) { Text("去系统确认移入回收站（${vm.phoneOnlyAwaitingConsent} 项）", fontWeight = FontWeight.Bold) }
         Detail("系统弹窗确认后才真正进回收站。", secondaryTextColor)
     } else {
-        Button(
-            onClick = { vm.deletePhoneOnly(selectedUris) },
-            enabled = selectedItems.isNotEmpty(),
-            colors = goldButtonColors(),
-            shape = RoundedCornerShape(12.dp),
-            elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 4.dp)
-        ) {
-            Text(
-                if (selectedItems.isEmpty()) "长按缩略图勾选"
-                else "确认把这 ${selectedItems.size} 项（${selectedUris.size} 个文件）移入手机回收站",
-                fontWeight = FontWeight.Bold
-            )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(
+                onClick = {
+                    vm.ignoreIdentities(selectedItems.map { it.identity.key }.toSet())
+                    picked = emptySet()
+                },
+                enabled = selectedItems.isNotEmpty(),
+                colors = neutralButtonColors(),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.weight(1f)
+            ) { Text("忽略 ${selectedItems.size}", fontSize = 13.sp) }
+            Button(
+                onClick = { vm.deletePhoneOnly(selectedUris) },
+                enabled = selectedItems.isNotEmpty(),
+                colors = goldButtonColors(),
+                shape = RoundedCornerShape(10.dp),
+                elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+                modifier = Modifier.weight(1.4f)
+            ) {
+                Text(
+                    if (selectedItems.isEmpty()) "先勾选" else "移入回收站 ${selectedItems.size}",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp
+                )
+            }
         }
         Detail("进手机系统回收站，30 天内可在系统相册里还原；NAS 侧不受影响。", secondaryTextColor)
     }
-
     val byId = remember(shown) { shown.associateBy { it.identity.key } }
     MediaBrowser(
         items = shown.map { item ->
@@ -1168,8 +1282,16 @@ private fun RemoteNasThumbnail(
         if (path == null) return@LaunchedEffect
         val url = vm.urlFor(path)
         val auth = vm.authHeader()
-        frame = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            if (isVideo) loadVideoFrame(url, auth, targetPx) else loadImageThumbnail(url, auth, targetPx)
+        if (isVideo) {
+            frame = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { loadVideoFrame(url, auth, targetPx) }
+        } else {
+            frame = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                loadImageThumbnail(url, auth, targetPx, prefixOnly = true)
+            }
+            kotlinx.coroutines.delay(300)
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                loadImageThumbnail(url, auth, targetPx, prefixOnly = false)
+            }?.let { frame = it }
         }
     }
 

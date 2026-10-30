@@ -45,6 +45,8 @@ class SyncCoordinator(
     private val phoneSource: PhoneMediaSource,
     private val executor: SyncExecutor,
     private val policy: () -> SyncPolicy,
+    /** 用户显式忽略的身份；这些差异不再进入任何清单。 */
+    private val ignoredIdentities: () -> Set<String> = { emptySet() },
     private val now: () -> Long = System::currentTimeMillis
 ) {
 
@@ -85,7 +87,7 @@ class SyncCoordinator(
             baseline = baseline,
             observed = observed,
             plan = plan,
-            backlog = BacklogPlanner.analyze(observed, currentPolicy),
+            backlog = BacklogPlanner.analyze(observed, currentPolicy, ignoredIdentities()),
             nasMediaFiles = nasScan.mediaFiles,
             phoneEntries = phoneSnapshot.totalEntries,
             scanProblems = problems
@@ -102,9 +104,12 @@ class SyncCoordinator(
     }
 
     /** §4.8.3：一次性清理历史积压。清单被任何一道闸拦下时计划为空，自然什么都不会动。 */
-    suspend fun cleanBacklog(proposed: ProposedSync): ExecutionReport = withContext(Dispatchers.IO) {
+    suspend fun cleanBacklog(
+        proposed: ProposedSync,
+        selectedNasIdentities: Set<String> = emptySet()
+    ): ExecutionReport = withContext(Dispatchers.IO) {
         executor.execute(
-            SyncPlanner.planBacklog(proposed.observed, proposed.backlog, policy()),
+            SyncPlanner.planBacklog(proposed.observed, proposed.backlog, policy(), selectedNasIdentities),
             proposed.observed
         )
     }

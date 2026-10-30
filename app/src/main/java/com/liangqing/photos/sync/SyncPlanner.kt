@@ -73,12 +73,25 @@ object SyncPlanner {
      * §4.8.3 的一次性积压清理计划。只从 [BacklogPlanner] 给出的清单生成，
      * 且清单被任何一道闸拦下时产出空计划 —— 界面上没有可确认的东西，也就没有可执行的东西。
      */
-    fun planBacklog(observed: ObservedState, backlog: BacklogReport, policy: SyncPolicy): SyncPlan {
+    /**
+     * @param selectedNasIdentities 只搬这些身份（界面勾选的结果）。为空则沿用旧行为：搬全部 NAS 独有。
+     */
+    fun planBacklog(
+        observed: ObservedState,
+        backlog: BacklogReport,
+        policy: SyncPolicy,
+        selectedNasIdentities: Set<String> = emptySet()
+    ): SyncPlan {
         if (!backlog.canCleanUp) {
             return SyncPlan(emptyList(), PlanCounts.ZERO, ConfirmationTier.NONE, null, PlanMode.BACKLOG_CLEANUP)
         }
 
-        val actions = backlog.nasOnly.map { SyncAction.QuarantineBacklog(it.identity, it.paths) }
+        val chosen = if (selectedNasIdentities.isEmpty()) {
+            backlog.nasOnly
+        } else {
+            backlog.nasOnly.filter { it.identity.key in selectedNasIdentities }
+        }
+        val actions = chosen.map { SyncAction.QuarantineBacklog(it.identity, it.paths) }
 
         return SyncPlan(
             actions,

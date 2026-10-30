@@ -209,18 +209,51 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
     }
 
     /** §4.8.3 第 ③ 步：清单已由界面勾选并二次确认后才会走到这里。闸门拦下时直接拒绝。 */
-    fun cleanBacklog() {
+    fun cleanBacklog(selectedNasIdentities: Set<String> = emptySet()) {
         val proposal = proposed ?: return
         val root = activeRoot ?: return
         if (!proposal.backlog.canCleanUp) return
+        // 界面勾了具体项时，只搬勾中的那些；空集合沿用旧行为（搬全部 NAS 独有）。
+        if (selectedNasIdentities.isNotEmpty() &&
+            selectedNasIdentities.none { key -> proposal.backlog.nasOnly.any { it.identity.key == key } }
+        ) return
 
         state = SyncUiState.Scanning
         viewModelScope.launch {
             withClient(root) { client ->
-                state = SyncUiState.BacklogCleaned(coordinator(client, root).cleanBacklog(proposal))
+                state = SyncUiState.BacklogCleaned(
+                    coordinator(client, root).cleanBacklog(proposal, selectedNasIdentities)
+                )
             }
         }
     }
+
+    /**
+     * 把一批身份标为"忽略"：不再出现在任何清单里，也不再被算作差异。
+     *
+     * 只是记账，不动任何文件 —— 这是历史累积里唯一"零风险"的处置方式，
+     * 所以放在最前面：用户常常先要的是"别再来烦我"，而不是删除。
+     */
+    fun ignoreIdentities(identityKeys: Set<String>) {
+        if (identityKeys.isEmpty()) return
+        preferences.ignoredIdentities = preferences.ignoredIdentities + identityKeys
+        // 立刻重算报告，避免用户以为点了没反应（重新扫描也省了）。
+        val proposal = proposed ?: return
+        state = proposal.copy(backlog = com.liangqing.photos.sync.BacklogPlanner.analyze(
+            proposal.observed, policy, preferences.ignoredIdentities
+        )).planned()
+    }
+
+    /** 清空忽略名单：让所有差异重新出现。 */
+    fun clearIgnoredIdentities() {
+        preferences.ignoredIdentities = emptySet()
+        val proposal = proposed ?: return
+        state = proposal.copy(backlog = com.liangqing.photos.sync.BacklogPlanner.analyze(
+            proposal.observed, policy, emptySet()
+        )).planned()
+    }
+
+    val ignoredCount: Int get() = preferences.ignoredIdentities.size
 
     fun updatePolicy(mirrorOnPhoneDelete: Boolean, mirrorOnNasDelete: Boolean, allowBulk: Boolean) {
         preferences.setMirrorOnPhoneDelete(mirrorOnPhoneDelete)
@@ -285,7 +318,8 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                 photosRoot = root,
                 quarantineRoot = quarantineRoot
             ),
-            policy = { policy }
+            policy = { policy },
+            ignoredIdentities = { preferences.ignoredIdentities }
         )
     }
 }

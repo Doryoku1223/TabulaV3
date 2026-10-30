@@ -59,6 +59,17 @@ class NasPreferences(context: Context) {
         get() = prefs.getStringSet(KEY_SYNC_FOLDERS, emptySet())?.toSet() ?: emptySet()
         set(value) = prefs.edit().putStringSet(KEY_SYNC_FOLDERS, value).apply()
 
+    /**
+     * 核对时被"忽略"的身份（NAS 多 / 手机多 / 大小不同 都适用）。
+     *
+     * 历史累积里必然有一批"我就是要留着"的差异（例如 2019 年以前的 NAS 老照片、
+     * 或故意只存在手机上的截图）。没有这份名单，4380 项只能一页页翻，
+     * 而且每次重新扫描都要从头再看一遍。
+     */
+    var ignoredIdentities: Set<String>
+        get() = prefs.getStringSet(KEY_IGNORED_IDENTITIES, emptySet())?.toSet() ?: emptySet()
+        set(value) = prefs.edit().putStringSet(KEY_IGNORED_IDENTITIES, value).apply()
+
     var quarantineRetentionDays: Int
         get() = prefs.getInt(KEY_QUARANTINE_DAYS, 30)
         set(value) = prefs.edit().putInt(KEY_QUARANTINE_DAYS, value).apply()
@@ -105,6 +116,7 @@ class NasPreferences(context: Context) {
         private const val KEY_MIRROR_NAS = "mirror_on_nas_delete"
         private const val KEY_ALLOW_BULK = "allow_bulk_mirror"
         private const val KEY_SYNC_FOLDERS = "sync_folders"
+        private const val KEY_IGNORED_IDENTITIES = "ignored_identities"
         private const val KEY_QUARANTINE_DAYS = "quarantine_days"
 
         private const val DEFAULT_ENDPOINT = "http://192.168.6.110:5005"

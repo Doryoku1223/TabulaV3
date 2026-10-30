@@ -64,7 +64,15 @@ data class BacklogReport(
  */
 object BacklogPlanner {
 
-    fun analyze(observed: ObservedState, policy: SyncPolicy): BacklogReport {
+    /**
+     * @param ignored 用户显式忽略的身份。它们仍然参与"对齐"统计，但不再出现在任何清单里 ——
+     *   否则每次重扫都要把同一批"我就是要留着"的差异重新翻一遍。
+     */
+    fun analyze(
+        observed: ObservedState,
+        policy: SyncPolicy,
+        ignored: Set<String> = emptySet()
+    ): BacklogReport {
         val nasIds = observed.nasPathsByIdentity.keys
         val phoneIds = observed.phoneByIdentity.keys
         val alignedCount = nasIds.count { it in phoneIds }
@@ -83,6 +91,7 @@ object BacklogPlanner {
             emptyList()
         } else {
             (nasIds - phoneIds)
+                .filter { it.key !in ignored }
                 .sortedBy { it.key }
                 .map { identity ->
                     NasOnlyItem(
@@ -98,7 +107,10 @@ object BacklogPlanner {
         val phoneOnly = if (block != null) {
             emptyList()
         } else {
-            (phoneIds - nasIds).sortedBy { it.key }.mapNotNull { identity ->
+            (phoneIds - nasIds)
+                .filter { it.key !in ignored }
+                .sortedBy { it.key }
+                .mapNotNull { identity ->
                 val operable = observed.phoneByIdentity.getValue(identity)
                     .filter { it.isLocalEntity && !it.isTrashed }
                 if (operable.isEmpty()) return@mapNotNull null
