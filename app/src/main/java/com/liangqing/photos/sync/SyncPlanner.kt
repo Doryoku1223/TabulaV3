@@ -1,0 +1,194 @@
+package com.liangqing.photos.sync
+
+object SyncPlanner {
+
+    fun plan(baseline: SyncBaseline, observed: ObservedState, policy: SyncPolicy): SyncPlan {
+        if (!observed.scanRun.complete) {
+            return aborted(AbortReason.INCOMPLETE_SCAN)
+        }
+
+        val nasDeleted = baseline.nasPathsByIdentity.keys - observed.nasPathsByIdentity.keys
+        if (policy.nasDelete == NasDeletePolicy.MIRROR &&
+            nasDeleted.isNotEmpty() &&
+            nasDeleted.size >= scaleThreshold(baseline, policy)
+        ) {
+            return aborted(AbortReason.SCALE_CIRCUIT_BREAKER)
+        }
+
+        val actions = mutableListOf<SyncAction>()
+
+        baseline.nasPathsByIdentity.keys.sortedBy { it.key }.forEach { identity ->
+            val oldPaths = baseline.nasPathsByIdentity.getValue(identity)
+            val newPaths = observed.nasPathsByIdentity[identity]
+            when {
+                newPaths == null ->
+                    if (policy.nasDelete == NasDeletePolicy.MIRROR) actions += mirrorNasDeletion(identity, observed)
+
+                newPaths != oldPaths ->
+                    actions += SyncAction.RewriteNasPaths(identity, oldPaths, newPaths)
+            }
+        }
+
+        (observed.nasPathsByIdentity.keys - baseline.nasPathsByIdentity.keys)
+            .sortedBy { it.key }
+            .forEach { actions += SyncAction.IndexNewOnNas(it, observed.nasPathsByIdentity.getValue(it)) }
+
+        if (policy.phoneDelete == PhoneDeletePolicy.MIRROR) {
+            actions += ledgerActions(baseline, observed)
+            actions += galleryActions(baseline, observed, policy)
+        }
+
+        return SyncPlan(actions, counts(actions, observed), tier(actions, policy), null)
+    }
+
+    /**
+     * §4.5.1 的恢复出口：把「NAS 上已消失」承认为既成事实并写进新基线，**不产生任何删除**。
+     * 规模熔断触发后基线永不提交，下一轮会对着同一份旧基线重算出同一批消失并再次熔断，
+     * 因此必须有这个出口；但它只能由用户显式发起，普通 [plan] 永远不会自动走到这里。
+     */
+    fun planRebase(baseline: SyncBaseline, observed: ObservedState, policy: SyncPolicy): SyncPlan {
+        // 完整性优先于恢复：挂载掉了一半时绝不能把"全部消失"当成用户主动清理。
+        if (!observed.scanRun.complete) return aborted(AbortReason.INCOMPLETE_SCAN, PlanMode.REBASE_ONLY)
+
+        val actions = mutableListOf<SyncAction>()
+
+        baseline.nasPathsByIdentity.keys.sortedBy { it.key }.forEach { identity ->
+            val oldPaths = baseline.nasPathsByIdentity.getValue(identity)
+            val newPaths = observed.nasPathsByIdentity[identity]
+            // newPaths == null 即"被承认消失"，什么都不产出；手机侧那份副本原样保留。
+            if (newPaths != null && newPaths != oldPaths) {
+                actions += SyncAction.RewriteNasPaths(identity, oldPaths, newPaths)
+            }
+        }
+
+        (observed.nasPathsByIdentity.keys - baseline.nasPathsByIdentity.keys)
+            .sortedBy { it.key }
+            .forEach { actions += SyncAction.IndexNewOnNas(it, observed.nasPathsByIdentity.getValue(it)) }
+
+        // 账本里的待删项原样留着：rebase 只清算 NAS 消失，不替用户放弃手机→NAS 的镜像承诺。
+        return SyncPlan(actions, counts(actions, observed), ConfirmationTier.NONE, null, PlanMode.REBASE_ONLY)
+    }
+
+    /**
+     * §4.8.3 的一次性积压清理计划。只从 [BacklogPlanner] 给出的清单生成，
+     * 且清单被任何一道闸拦下时产出空计划 —— 界面上没有可确认的东西，也就没有可执行的东西。
+     */
+    fun planBacklog(observed: ObservedState, backlog: BacklogReport, policy: SyncPolicy): SyncPlan {
+        if (!backlog.canCleanUp) {
+            return SyncPlan(emptyList(), PlanCounts.ZERO, ConfirmationTier.NONE, null, PlanMode.BACKLOG_CLEANUP)
+        }
+
+        val actions = backlog.nasOnly.map { SyncAction.QuarantineBacklog(it.identity, it.paths) }
+
+        return SyncPlan(
+            actions,
+            counts(actions, observed).copy(backlog = actions.size),
+            ConfirmationTier.DOUBLE,
+            null,
+            PlanMode.BACKLOG_CLEANUP
+        )
+    }
+
+    private fun mirrorNasDeletion(identity: Identity, observed: ObservedState): SyncAction {
+        // 只取本轮仍存在的 URI：账本里的旧 URI 可能已被相册移动或被用户删掉，拿它去删等于凭空猜测。
+        val candidates = observed.phoneByIdentity[identity].orEmpty()
+
+        if (candidates.isEmpty()) {
+            return SyncAction.SkipUnresolved(identity, UnresolvedReason.NO_PHONE_URI)
+        }
+
+        // 已在系统回收站里的条目算"仍存在"（因此不构成一次删除），但不能再对它发起删除。
+        val operable = candidates.filter { it.isLocalEntity && !it.isTrashed }
+        return when {
+            operable.isNotEmpty() -> SyncAction.MirrorNasDeletionToPhone(identity, operable.map { it.uri })
+            candidates.any { !it.isLocalEntity } -> SyncAction.SkipUnresolved(identity, UnresolvedReason.NOT_LOCAL_ENTITY)
+            else -> SyncAction.SkipUnresolved(identity, UnresolvedReason.ALREADY_TRASHED)
+        }
+    }
+
+    private fun ledgerActions(baseline: SyncBaseline, observed: ObservedState): List<SyncAction> =
+        baseline.pending.filterNot { it.confirmed }
+            .sortedBy { it.identity.key }
+            .mapNotNull { entry ->
+                val stillOnNas = observed.nasPathsByIdentity[entry.identity].orEmpty().sorted()
+                if (stillOnNas.isEmpty()) null
+                else SyncAction.MirrorPhoneDeletionToNas(entry.identity, stillOnNas, entry.source)
+            }
+
+    private fun galleryActions(
+        baseline: SyncBaseline,
+        observed: ObservedState,
+        policy: SyncPolicy
+    ): List<SyncAction> {
+        val declared = baseline.pending.mapTo(mutableSetOf()) { it.identity }
+
+        // 范围外的身份必须排除：它们不是"手机上删了"，只是"这次不在同步范围里"。
+        // 少了这一行，用户一收窄备份范围，NAS 上那些文件的副本就会被当成手机删除而搬进隔离区。
+        val goneWithNasCopies = (baseline.phoneByIdentity.keys - observed.phoneByIdentity.keys - declared - observed.phoneOutOfScopeIdentities)
+            .map { it to observed.nasPathsByIdentity[it].orEmpty().sorted() }
+            .filter { it.second.isNotEmpty() }
+            .sortedBy { it.first.key }
+
+        if (goneWithNasCopies.isEmpty()) return emptyList()
+
+        return if (galleryTier(goneWithNasCopies.size, policy) == ConfirmationTier.BLOCKED_BY_BULK_GATE) {
+            goneWithNasCopies.map { SyncAction.HoldForBulkGate(it.first, it.second) }
+        } else {
+            goneWithNasCopies.map {
+                SyncAction.MirrorPhoneDeletionToNas(it.first, it.second, DeletionSource.GALLERY_OR_OTHER)
+            }
+        }
+    }
+
+    private fun galleryTier(count: Int, policy: SyncPolicy): ConfirmationTier = when {
+        count <= policy.gallerySingleConfirmMax -> ConfirmationTier.SINGLE
+        count <= policy.galleryBulkBlockedAbove -> ConfirmationTier.DOUBLE
+        policy.allowBulkMirror -> ConfirmationTier.DOUBLE
+        else -> ConfirmationTier.BLOCKED_BY_BULK_GATE
+    }
+
+    private fun tier(actions: List<SyncAction>, policy: SyncPolicy): ConfirmationTier {
+        if (actions.any { it is SyncAction.HoldForBulkGate }) return ConfirmationTier.BLOCKED_BY_BULK_GATE
+
+        val galleryCount = actions.count {
+            it is SyncAction.MirrorPhoneDeletionToNas && it.source == DeletionSource.GALLERY_OR_OTHER
+        }
+
+        return when {
+            galleryCount > policy.gallerySingleConfirmMax -> ConfirmationTier.DOUBLE
+            galleryCount > 0 -> ConfirmationTier.SINGLE
+            actions.any {
+                it is SyncAction.MirrorNasDeletionToPhone || it is SyncAction.MirrorPhoneDeletionToNas
+            } -> ConfirmationTier.SINGLE
+
+            else -> ConfirmationTier.NONE
+        }
+    }
+
+    private fun counts(actions: List<SyncAction>, observed: ObservedState): PlanCounts {
+        val nasMirrors = actions.filterIsInstance<SyncAction.MirrorNasDeletionToPhone>()
+        val phoneMirrors = actions.filterIsInstance<SyncAction.MirrorPhoneDeletionToNas>()
+        val doomedUris = nasMirrors.flatMap { it.phoneUris }.toSet()
+
+        return PlanCounts(
+            nasDeletedMirrorable = nasMirrors.size,
+            nasDeletedSkipped = actions.count { it is SyncAction.SkipUnresolved },
+            phoneDeletedCullSession = phoneMirrors.count { it.source == DeletionSource.CULL_SESSION },
+            phoneDeletedGallery = phoneMirrors.count { it.source == DeletionSource.GALLERY_OR_OTHER },
+            phoneDeletedHeld = actions.count { it is SyncAction.HoldForBulkGate },
+            moved = actions.count { it is SyncAction.RewriteNasPaths },
+            newOnNas = actions.count { it is SyncAction.IndexNewOnNas },
+            videos = observed.phoneByIdentity.values.flatten()
+                .count { it.mediaType == MediaType.VIDEO && it.uri in doomedUris }
+        )
+    }
+
+    private fun scaleThreshold(baseline: SyncBaseline, policy: SyncPolicy): Int =
+        maxOf(
+            policy.scaleFloor,
+            minOf((baseline.nasPathsByIdentity.size * policy.scaleRatio).toInt(), policy.scaleCap)
+        )
+
+    private fun aborted(reason: AbortReason, mode: PlanMode = PlanMode.NORMAL) =
+        SyncPlan(emptyList(), PlanCounts.ZERO, ConfirmationTier.NONE, reason, mode)
+}

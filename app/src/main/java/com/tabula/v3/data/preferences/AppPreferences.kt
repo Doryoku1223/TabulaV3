@@ -80,6 +80,38 @@ class AppPreferences(context: Context) {
         set(value) = prefs.edit().putBoolean(KEY_SHOW_HDR_BADGES, value).apply()
 
     /**
+     * 卡片底部两行元数据（拍摄时间 · 相册 · 大小）。纯本地，零网络。
+     */
+    var showCardMetadata: Boolean
+        get() = prefs.getBoolean(KEY_SHOW_CARD_METADATA, true)
+        set(value) = prefs.edit().putBoolean(KEY_SHOW_CARD_METADATA, value).apply()
+
+    /**
+     * 元数据里追加地名。默认关 —— 开启后照片的 GPS 坐标会交给系统定位服务解析，
+     * 该服务在多数实现下会联网。与"只连你自己 NAS"的承诺冲突，所以必须显式打开。
+     */
+    /**
+     * 用 commit() 而不是 apply()：实测用户打开开关后立刻杀掉应用（或应用被系统回收），
+     * 异步落盘可能还没写下去，重开就变回关闭 —— 对一个"我明明打开了"的开关这是最坏的观感。
+     */
+    var showCardLocation: Boolean
+        get() = prefs.getBoolean(KEY_SHOW_CARD_LOCATION, false)
+        set(value) {
+            prefs.edit().putBoolean(KEY_SHOW_CARD_LOCATION, value).commit()
+        }
+
+    /**
+     * 已经为"读视频"问过一次权限了吗。
+     *
+     * 从旧版本升级上来的用户照片权限早就有，视频权限却从来没被问过 ——
+     * `MediaStore.Video` 会安静地返回 0 行，表现就是「视频」永远是空的。
+     * 只问一次：永久拒绝之后再弹就是骚扰，改为在界面上说明。
+     */
+    var videoPermissionAsked: Boolean
+        get() = prefs.getBoolean(KEY_VIDEO_PERMISSION_ASKED, false)
+        set(value) = prefs.edit().putBoolean(KEY_VIDEO_PERMISSION_ASKED, value).apply()
+
+    /**
      * Show Live photo badges
      */
     var showMotionBadges: Boolean
@@ -155,7 +187,9 @@ class AppPreferences(context: Context) {
         set(value) = prefs.edit().putLong(KEY_TOTAL_DELETED, value).apply()
 
     /**
-     * 推荐模式（随机漫步 / 相似推荐）
+     * 推荐模式（随机漫步 / 相似推荐 / 由新到旧 / 由旧到新 / 由大到小 / 由小到大）
+     *
+     * 切换模式时重置顺序扫库的游标，否则从随机漫步切回来会从中途继续，看起来像"漏了一批"。
      */
     var recommendMode: RecommendMode
         get() {
@@ -163,8 +197,31 @@ class AppPreferences(context: Context) {
             return RecommendMode.valueOf(value ?: RecommendMode.RANDOM_WALK.name)
         }
         set(value) {
-            prefs.edit().putString(KEY_RECOMMEND_MODE, value.name).apply()
+            prefs.edit()
+                .putString(KEY_RECOMMEND_MODE, value.name)
+                .remove(KEY_SWEEP_CURSOR_KEY)
+                .remove(KEY_SWEEP_CURSOR_URI)
+                .putBoolean(KEY_SWEEP_DONE, false)
+                .apply()
         }
+
+    /**
+     * 顺序扫库模式的游标：上一批最后一张的 (键值, URI)。键值是照片时间还是文件大小，取决于当前模式。
+     * 只用键值会在并列的那一组上出事（连拍同一秒、同尺寸的一批文件），要么整组跳过要么整组重复，所以必须带第二关键字做全序比较。
+     * 第二关键字用 URI 不用 id：照片表与视频表的 _ID 各自自增，混池后同号会撞成同一个游标并漏掉一条。
+     */
+    var sweepCursorKey: Long
+        get() = prefs.getLong(KEY_SWEEP_CURSOR_KEY, -1L)
+        set(value) = prefs.edit().putLong(KEY_SWEEP_CURSOR_KEY, value).apply()
+
+    var sweepCursorUri: String
+        get() = prefs.getString(KEY_SWEEP_CURSOR_URI, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_SWEEP_CURSOR_URI, value).apply()
+
+    /** 整个库过完一遍的标记：让完成页只出现一次，用户点「继续」时再从头开始。 */
+    var sweepDone: Boolean
+        get() = prefs.getBoolean(KEY_SWEEP_DONE, false)
+        set(value) = prefs.edit().putBoolean(KEY_SWEEP_DONE, value).apply()
 
     /**
      * 上次已知的图片数量（用于小组件检测新增照片）
@@ -395,37 +452,41 @@ class AppPreferences(context: Context) {
     private val similarGroupCooldownOptions = listOf(3, 5, 7)
 
     /**
-     * 记录照片被抽取的时间，并随机分配冷却天数
+     * 记录照片被抽取的时间，并随机分配冷却天数。
+     *
+     * 键用 URI 而不是 MediaStore id：照片与视频两张表的 id 会重号，
+     * 混池后"刚看过的视频"会让同号照片一起被踢出推荐池，表现为照片莫名消失。
+     * 旧的数字后缀条目不会再被查到，等价于冷却期清零 —— 无害。
      */
-    fun recordImagePicked(imageId: Long) {
+    fun recordImagePicked(imageKey: String) {
         val randomCooldownDays = cooldownOptions.random()
         pickTimestampsPrefs.edit()
-            .putLong("time_$imageId", System.currentTimeMillis())
-            .putInt("days_$imageId", randomCooldownDays)
+            .putLong("time_$imageKey", System.currentTimeMillis())
+            .putInt("days_$imageKey", randomCooldownDays)
             .apply()
     }
 
     /**
      * 获取照片上次被抽取的时间，如果从未被抽取则返回0
      */
-    fun getImagePickedTimestamp(imageId: Long): Long {
-        return pickTimestampsPrefs.getLong("time_$imageId", 0L)
+    fun getImagePickedTimestamp(imageKey: String): Long {
+        return pickTimestampsPrefs.getLong("time_$imageKey", 0L)
     }
 
     /**
      * 获取照片的冷却天数
      */
-    fun getImageCooldownDays(imageId: Long): Int {
-        return pickTimestampsPrefs.getInt("days_$imageId", cooldownOptions.first())
+    fun getImageCooldownDays(imageKey: String): Int {
+        return pickTimestampsPrefs.getInt("days_$imageKey", cooldownOptions.first())
     }
 
     /**
      * 检查照片是否在冷却期内
      */
-    fun isImageInCooldown(imageId: Long): Boolean {
-        val pickedTime = getImagePickedTimestamp(imageId)
+    fun isImageInCooldown(imageKey: String): Boolean {
+        val pickedTime = getImagePickedTimestamp(imageKey)
         if (pickedTime == 0L) return false
-        val cooldownDays = getImageCooldownDays(imageId)
+        val cooldownDays = getImageCooldownDays(imageKey)
         val cooldownMillis = cooldownDays.toLong() * 24 * 60 * 60 * 1000
         return System.currentTimeMillis() - pickedTime < cooldownMillis
     }
@@ -453,43 +514,45 @@ class AppPreferences(context: Context) {
     }
 
     /**
-     * 批量获取当前在冷却期内的图片ID集合
+     * 批量获取当前在冷却期内的图片键集合
      * 一次性读取所有记录，避免多次单独读取 SharedPreferences
+     *
+     * 键是 URI 而不是 MediaStore id：照片表与视频表的 `_ID` 各自自增，
+     * 混池后按裸 id 记冷却会让一条视频把同号照片一起"冷却"掉（反之亦然）。
      */
-    fun getCooldownImageIds(): Set<Long> {
+    fun getCooldownImageKeys(): Set<String> {
         val now = System.currentTimeMillis()
-        val cooldownIds = mutableSetOf<Long>()
-        
+        val cooldownKeys = mutableSetOf<String>()
+
         pickTimestampsPrefs.all.forEach { (key, value) ->
             if (key.startsWith("time_") && value is Long) {
-                val imageIdStr = key.removePrefix("time_")
-                val imageId = imageIdStr.toLongOrNull() ?: return@forEach
-                val cooldownDays = pickTimestampsPrefs.getInt("days_$imageIdStr", cooldownOptions.first())
+                val imageKey = key.removePrefix("time_")
+                val cooldownDays = pickTimestampsPrefs.getInt("days_$imageKey", cooldownOptions.first())
                 val cooldownMillis = cooldownDays.toLong() * 24 * 60 * 60 * 1000
-                
+
                 if (now - value < cooldownMillis) {
-                    cooldownIds.add(imageId)
+                    cooldownKeys.add(imageKey)
                 }
             }
         }
-        
-        return cooldownIds
+
+        return cooldownKeys
     }
 
     /**
      * 批量记录照片被抽取的时间
      */
-    fun recordImagesPicked(imageIds: List<Long>) {
-        if (imageIds.isEmpty()) return
+    fun recordImagesPicked(imageKeys: List<String>) {
+        if (imageKeys.isEmpty()) return
         val editor = pickTimestampsPrefs.edit()
         val now = System.currentTimeMillis()
-        
-        imageIds.forEach { imageId ->
+
+        imageKeys.forEach { imageKey ->
             val randomCooldownDays = cooldownOptions.random()
-            editor.putLong("time_$imageId", now)
-            editor.putInt("days_$imageId", randomCooldownDays)
+            editor.putLong("time_$imageKey", now)
+            editor.putInt("days_$imageKey", randomCooldownDays)
         }
-        
+
         editor.apply()
     }
     
@@ -500,15 +563,15 @@ class AppPreferences(context: Context) {
      * 注意：使用 commit() 而非 apply() 以确保移除操作在返回前完成，
      * 避免与后续的批次获取产生竞态条件。
      * 
-     * @param imageIds 要移除的照片ID列表
+     * @param imageKeys 要移除的照片键（URI）列表
      */
-    fun removeImagesFromCooldown(imageIds: List<Long>) {
-        if (imageIds.isEmpty()) return
+    fun removeImagesFromCooldown(imageKeys: List<String>) {
+        if (imageKeys.isEmpty()) return
         val editor = pickTimestampsPrefs.edit()
         
-        imageIds.forEach { imageId ->
-            editor.remove("time_$imageId")
-            editor.remove("days_$imageId")
+        imageKeys.forEach { imageKey ->
+            editor.remove("time_$imageKey")
+            editor.remove("days_$imageKey")
         }
         
         // 使用 commit() 同步执行，确保移除完成后再返回
@@ -934,9 +997,9 @@ class AppPreferences(context: Context) {
      * @param groupId 组ID
      * @param imageIds 组内图片 ID 列表（按顺序）
      */
-    fun saveGroupImageIds(albumId: String, groupId: String, imageIds: List<Long>) {
+    fun saveGroupImageKeys(albumId: String, groupId: String, imageKeys: List<String>) {
         albumCleanupPrefs.edit()
-            .putString("group_images_${albumId}_$groupId", imageIds.joinToString(","))
+            .putString("group_keys_${albumId}_$groupId", imageKeys.joinToString(","))
             .apply()
     }
     
@@ -946,10 +1009,10 @@ class AppPreferences(context: Context) {
      * @param albumId 图集ID
      * @param groupImageIds 组ID到图片ID列表的映射
      */
-    fun saveGroupsImageIds(albumId: String, groupImageIds: Map<String, List<Long>>) {
+    fun saveGroupsImageKeys(albumId: String, groupImageKeys: Map<String, List<String>>) {
         val editor = albumCleanupPrefs.edit()
-        groupImageIds.forEach { (groupId, imageIds) ->
-            editor.putString("group_images_${albumId}_$groupId", imageIds.joinToString(","))
+        groupImageKeys.forEach { (groupId, imageKeys) ->
+            editor.putString("group_keys_${albumId}_$groupId", imageKeys.joinToString(","))
         }
         editor.apply()
     }
@@ -961,10 +1024,10 @@ class AppPreferences(context: Context) {
      * @param groupId 组ID
      * @return 组内图片 ID 列表，如果不存在返回 null
      */
-    fun getGroupImageIds(albumId: String, groupId: String): List<Long>? {
-        val idsString = albumCleanupPrefs.getString("group_images_${albumId}_$groupId", null)
+    fun getGroupImageKeys(albumId: String, groupId: String): List<String>? {
+        val idsString = albumCleanupPrefs.getString("group_keys_${albumId}_$groupId", null)
             ?: return null
-        return idsString.split(",").mapNotNull { it.toLongOrNull() }
+        return idsString.split(",").filter { it.isNotBlank() }
     }
     
     /**
@@ -978,7 +1041,7 @@ class AppPreferences(context: Context) {
         if (groupIds.isEmpty()) return false
         // 检查第一个组是否有图片数据
         val firstGroupId = groupIds.firstOrNull() ?: return false
-        return albumCleanupPrefs.contains("group_images_${albumId}_$firstGroupId")
+        return albumCleanupPrefs.contains("group_keys_${albumId}_$firstGroupId")
     }
 
     // ==================== "其他图集"收纳设置 ====================
@@ -1015,6 +1078,9 @@ class AppPreferences(context: Context) {
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_DELETE_CONFIRM = "delete_confirm"
         private const val KEY_SHOW_HDR_BADGES = "show_hdr_badges"
+        private const val KEY_SHOW_CARD_METADATA = "show_card_metadata"
+        private const val KEY_VIDEO_PERMISSION_ASKED = "video_permission_asked"
+        private const val KEY_SHOW_CARD_LOCATION = "show_card_location"
         private const val KEY_SHOW_MOTION_BADGES = "show_motion_badges"
         private const val KEY_PLAY_MOTION_SOUND = "play_motion_sound"
         private const val KEY_MOTION_SOUND_VOLUME = "motion_sound_volume"
@@ -1026,6 +1092,9 @@ class AppPreferences(context: Context) {
         private const val KEY_TOTAL_REVIEWED = "total_reviewed"
         private const val KEY_TOTAL_DELETED = "total_deleted"
         private const val KEY_RECOMMEND_MODE = "recommend_mode"
+        private const val KEY_SWEEP_CURSOR_KEY = "sweep_cursor_key"
+        private const val KEY_SWEEP_CURSOR_URI = "sweep_cursor_uri"
+        private const val KEY_SWEEP_DONE = "sweep_done"
         private const val KEY_LAST_KNOWN_IMAGE_COUNT = "last_known_image_count"
         private const val KEY_FLUID_CLOUD_ENABLED = "fluid_cloud_enabled"
         private const val KEY_PENDING_BATCH_REMAINING = "pending_batch_remaining"
@@ -1126,7 +1195,11 @@ enum class TopBarDisplayMode {
  */
 enum class RecommendMode {
     RANDOM_WALK,    // 随机漫步 - 真正随机，带冷却期
-    SIMILAR         // 相似推荐 - 优先推荐相似照片
+    SIMILAR,        // 相似推荐 - 优先推荐相似照片
+    DATE_DESC,      // 由新到旧 - 按照片时间从新往旧顺序过完整个库
+    DATE_ASC,       // 由旧到新 - 按照片时间从旧往新顺序过完整个库
+    SIZE_DESC,      // 由大到小 - 按文件占用从大往小顺序过完整个库（腾空间先看最贵的）
+    SIZE_ASC        // 由小到大 - 按文件占用从小到大顺序过完整个库
 }
 
 /**

@@ -20,3 +20,8 @@ app/build/
 build/
 
 .worktrees/
+
+# 交付产物：每轮 APK 放在项目根目录给用户，不进仓库
+/*.apk
+# 截图与临时脚本
+.shots/

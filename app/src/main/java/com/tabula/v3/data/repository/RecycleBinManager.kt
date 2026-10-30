@@ -40,8 +40,9 @@ class RecycleBinManager(private val context: Context) {
      */
     suspend fun addToRecycleBin(image: ImageFile) = withContext(Dispatchers.IO) {
         val currentItems = loadRecycleBin().toMutableList()
-        // 避免重复添加
-        if (currentItems.none { it.id == image.id }) {
+        // 避免重复添加。按 URI 键去重：照片与视频是两张表、id 会重号，
+        // 用 id 的话"视频入站被当成已存在而静默丢弃"，用户就再也找不回它了。
+        if (currentItems.none { it.key == image.key }) {
             currentItems.add(image.copy(deletedAt = System.currentTimeMillis()))
             saveRecycleBin(currentItems)
         }
@@ -54,7 +55,7 @@ class RecycleBinManager(private val context: Context) {
         val currentItems = loadRecycleBin().toMutableList()
         val now = System.currentTimeMillis()
         images.forEach { image ->
-            if (currentItems.none { it.id == image.id }) {
+            if (currentItems.none { it.key == image.key }) {
                 currentItems.add(image.copy(deletedAt = now))
             }
         }
@@ -66,7 +67,7 @@ class RecycleBinManager(private val context: Context) {
      */
     suspend fun removeFromRecycleBin(image: ImageFile) = withContext(Dispatchers.IO) {
         val currentItems = loadRecycleBin().toMutableList()
-        currentItems.removeAll { it.id == image.id }
+        currentItems.removeAll { it.key == image.key }
         saveRecycleBin(currentItems)
     }
     
@@ -75,8 +76,8 @@ class RecycleBinManager(private val context: Context) {
      */
     suspend fun removeAllFromRecycleBin(images: List<ImageFile>) = withContext(Dispatchers.IO) {
         val currentItems = loadRecycleBin().toMutableList()
-        val idsToRemove = images.map { it.id }.toSet()
-        currentItems.removeAll { it.id in idsToRemove }
+        val keysToRemove = images.map { it.key }.toSet()
+        currentItems.removeAll { it.key in keysToRemove }
         saveRecycleBin(currentItems)
     }
     
@@ -120,7 +121,9 @@ class RecycleBinManager(private val context: Context) {
                     width = obj.getInt("width"),
                     height = obj.getInt("height"),
                     bucketDisplayName = bucketDisplay,
-                    deletedAt = savedDeletedAt
+                    deletedAt = savedDeletedAt,
+                    // 老数据没这个字段，按照片语义读出 —— 与升级前的行为一致，不会凭空把照片当视频
+                    isVideo = obj.optBoolean("isVideo", false)
                 )
                 items.add(imageFile)
             }
@@ -163,6 +166,8 @@ class RecycleBinManager(private val context: Context) {
                     put("height", image.height)
                     put("bucketDisplayName", image.bucketDisplayName ?: "")
                     put("deletedAt", image.deletedAt)
+                    // 不存这个字段，重启后回收站里的视频会被当成照片：还原与彻底删除都会打到错的那张表
+                    put("isVideo", image.isVideo)
                 }
                 jsonArray.put(obj)
             }

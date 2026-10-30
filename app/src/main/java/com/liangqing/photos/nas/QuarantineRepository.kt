@@ -1,0 +1,77 @@
+package com.liangqing.photos.nas
+
+import com.liangqing.photos.sync.Identities
+import com.liangqing.photos.sync.Identity
+
+/** 隔离区里的一个文件，连同它应当被还原回的原路径。 */
+data class QuarantinedItem(
+    val path: NasPath,
+    val originalPath: NasPath,
+    val month: String,
+    val displayName: String,
+    val sizeBytes: Long?
+)
+
+data class QuarantineListing(
+    val items: List<QuarantinedItem>,
+    val incompleteBecause: List<String>
+) {
+    val isComplete: Boolean get() = incompleteBecause.isEmpty()
+}
+
+/**
+ * 隔离区浏览与逐项还原（§5.2）。
+ *
+ * 还原走 `MOVE`，不是复制：搬回去之后隔离区里就不再有它，不会出现"两处都在"的歧义状态。
+ * 目标目录可能已被用户删掉（例如整个月份目录空了），所以先逐级 `ensureCollection`。
+ */
+class QuarantineRepository(
+    private val client: NasClient,
+    private val photosRoot: NasPath,
+    private val quarantineRoot: NasPath
+) {
+
+    private val ensuredDirectories = HashSet<String>()
+
+    suspend fun list(): QuarantineListing {
+        // 从没隔离过任何东西时目录根本不存在。扫描器会把"目录不存在"记成扫描不完整，
+        // 但在这里它是正常的空状态，必须先单独判掉，否则界面会误报"扫描有问题"。
+        when (val root = client.listDirectory(quarantineRoot)) {
+            is DirListing.NotFound -> return QuarantineListing(emptyList(), emptyList())
+            is DirListing.Failed -> return QuarantineListing(emptyList(), listOf(root.lastError))
+            is DirListing.Found -> Unit
+        }
+
+        val scan = NasScanner(client).scan(listOf(quarantineRoot))
+        val items = scan.identities.flatMap { (identity, paths) ->
+            paths.mapNotNull { path -> toQuarantinedItem(identity, path) }
+        }.sortedWith(compareBy<QuarantinedItem> { it.month }.thenBy { it.path.value })
+
+        return QuarantineListing(items, scan.incompleteBecause)
+    }
+
+    private fun toQuarantinedItem(identity: Identity, path: String): QuarantinedItem? {
+        val nasPath = NasPath.of(path)
+        val original = QuarantinePaths.originalOf(nasPath, photosRoot, quarantineRoot) ?: return null
+        return QuarantinedItem(
+            path = nasPath,
+            originalPath = original,
+            month = QuarantinePaths.monthOf(nasPath, quarantineRoot).orEmpty(),
+            displayName = nasPath.name,
+            sizeBytes = Identities.sizeBytesOf(identity)
+        )
+    }
+
+    /** 彻底删除。不可恢复，界面必须二次确认。 */
+    suspend fun delete(item: QuarantinedItem): NasOutcome = client.delete(item.path)
+
+    suspend fun restore(item: QuarantinedItem): NasOutcome {
+        val parent = item.originalPath.parent()
+        if (parent.value !in ensuredDirectories) {
+            val ensured = client.ensureCollection(parent)
+            if (ensured is NasOutcome.Failed) return ensured
+            ensuredDirectories += parent.value
+        }
+        return client.move(item.path, item.originalPath)
+    }
+}

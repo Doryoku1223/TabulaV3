@@ -1,0 +1,117 @@
+package com.liangqing.photos.app
+
+import android.content.Context
+import com.liangqing.photos.nas.NasPath
+import com.liangqing.photos.sync.NasDeletePolicy
+import com.liangqing.photos.sync.PhoneDeletePolicy
+import com.liangqing.photos.sync.SyncPolicy
+
+/**
+ * NAS 连接的设置项。
+ *
+ * 凭证存放在应用私有 SharedPreferences（沙箱内、不导出）。**没有**用 Keystore 加密，
+ * 这是相对 §4.2 的一处已知偏离：加密偏好需要额外引入 security-crypto，而本机无法验证
+ * 其alpha 版本可用性；见 §11。改成 EncryptedSharedPreferences 不影响任何上层接口。
+ */
+class NasPreferences(context: Context) {
+
+    private val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    var endpoint: String
+        get() = prefs.getString(KEY_ENDPOINT, DEFAULT_ENDPOINT)!!
+        set(value) = prefs.edit().putString(KEY_ENDPOINT, value.trimEnd('/')).apply()
+
+    var username: String
+        get() = prefs.getString(KEY_USERNAME, "").orEmpty()
+        set(value) = prefs.edit().putString(KEY_USERNAME, value).apply()
+
+    var password: String
+        get() = prefs.getString(KEY_PASSWORD, "").orEmpty()
+        set(value) = prefs.edit().putString(KEY_PASSWORD, value).apply()
+
+    /** 相册备份根，相对共享路径。 */
+    var photosBackupRelativePath: String
+        get() = prefs.getString(KEY_PHOTOS_PATH, DEFAULT_PHOTOS_PATH)!!
+        set(value) = prefs.edit().putString(KEY_PHOTOS_PATH, value.trim('/')).apply()
+
+    /**
+     * 隔离区根，**相对共享路径**，而不是相对相册备份根。
+     *
+     * 之前它挂在备份目录里面（`<备份根>/_liangqing_quarantine`），实测发现极空间的相册 App
+     * 会把备份目录整体重新索引，于是"已隔离"的照片又出现在相册里，等于隔离没生效。
+     * 用户已把该目录搬到 `临时备份/图片暂存/` 下，所以这里必须能与备份根完全脱钩。
+     */
+    var quarantineRelativePath: String
+        get() = prefs.getString(KEY_QUARANTINE_PATH, DEFAULT_QUARANTINE_PATH)!!
+        set(value) = prefs.edit().putString(KEY_QUARANTINE_PATH, value.trim('/')).apply()
+
+    var shareName: String
+        get() = prefs.getString(KEY_SHARE_NAME, "").orEmpty()
+        set(value) = prefs.edit().putString(KEY_SHARE_NAME, value.trim('/')).apply()
+
+    /**
+     * 备份范围：只同步这些手机文件夹（按 RELATIVE_PATH 匹配，统一以 / 结尾）。**空集合 = 全部**。
+     *
+     * 用户只把部分文件夹备份到了 NAS，不收窄范围的话，没备份过的那一半会永远出现在
+     * 「手机独有」里，甚至被当成「NAS 上删过」的来源 —— 清单和同步都不可信。
+     */
+    var syncFolders: Set<String>
+        get() = prefs.getStringSet(KEY_SYNC_FOLDERS, emptySet())?.toSet() ?: emptySet()
+        set(value) = prefs.edit().putStringSet(KEY_SYNC_FOLDERS, value).apply()
+
+    var quarantineRetentionDays: Int
+        get() = prefs.getInt(KEY_QUARANTINE_DAYS, 30)
+        set(value) = prefs.edit().putInt(KEY_QUARANTINE_DAYS, value).apply()
+
+    fun policy(): SyncPolicy = SyncPolicy.default().copy(
+        phoneDelete = if (prefs.getBoolean(KEY_MIRROR_PHONE, false)) PhoneDeletePolicy.MIRROR else PhoneDeletePolicy.PHONE_ONLY,
+        nasDelete = if (prefs.getBoolean(KEY_MIRROR_NAS, true)) NasDeletePolicy.MIRROR else NasDeletePolicy.NAS_ONLY,
+        allowBulkMirror = prefs.getBoolean(KEY_ALLOW_BULK, false)
+    )
+
+    fun setMirrorOnPhoneDelete(enabled: Boolean) = prefs.edit().putBoolean(KEY_MIRROR_PHONE, enabled).apply()
+
+    fun setMirrorOnNasDelete(enabled: Boolean) = prefs.edit().putBoolean(KEY_MIRROR_NAS, enabled).apply()
+
+    fun setAllowBulkMirror(enabled: Boolean) = prefs.edit().putBoolean(KEY_ALLOW_BULK, enabled).apply()
+
+    fun configuredPhotosRoot(): NasPath? {
+        val share = shareName
+        if (share.isBlank()) return null
+        return NasPath.of("/$share/${photosBackupRelativePath.trim('/')}")
+    }
+
+    /**
+     * 隔离区没配好时退回备份根下面的旧位置，而不是返回 null —— 否则一次误清输入框就会让
+     * MOVE 目标变得不确定，而 MOVE 是不可逆的。
+     */
+    fun configuredQuarantineRoot(): NasPath? {
+        val photosRoot = configuredPhotosRoot() ?: return null
+        val relative = quarantineRelativePath
+        if (relative.isBlank()) return photosRoot.child(LEGACY_QUARANTINE_DIR_NAME)
+        val share = shareName
+        return NasPath.of("/$share/$relative")
+    }
+
+    companion object {
+        private const val PREFS_NAME = "liangqing-nas"
+        private const val KEY_ENDPOINT = "endpoint"
+        private const val KEY_USERNAME = "username"
+        private const val KEY_PASSWORD = "password"
+        private const val KEY_SHARE_NAME = "share_name"
+        private const val KEY_PHOTOS_PATH = "photos_path"
+        private const val KEY_QUARANTINE_PATH = "quarantine_path"
+        private const val KEY_MIRROR_PHONE = "mirror_on_phone_delete"
+        private const val KEY_MIRROR_NAS = "mirror_on_nas_delete"
+        private const val KEY_ALLOW_BULK = "allow_bulk_mirror"
+        private const val KEY_SYNC_FOLDERS = "sync_folders"
+        private const val KEY_QUARANTINE_DAYS = "quarantine_days"
+
+        private const val DEFAULT_ENDPOINT = "http://192.168.6.110:5005"
+        private const val DEFAULT_PHOTOS_PATH = "网盘备份/手机/diting/diting相册备份"
+
+        /** 用户已把隔离目录搬到备份根之外；放备份根里面会被极空间相册重新索引。 */
+        private const val DEFAULT_QUARANTINE_PATH = "临时备份/图片暂存/_liangqing_quarantine"
+        const val LEGACY_QUARANTINE_DIR_NAME = "_liangqing_quarantine"
+    }
+}

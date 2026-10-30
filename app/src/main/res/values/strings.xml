@@ -1,7 +1,7 @@
 <resources>
-    <string name="app_name">Tabula</string>
+    <string name="app_name">两清</string>
     <string name="widget_description">显示相册待整理照片数量</string>
-    <string name="widget_name">Tabula 照片整理</string>
+    <string name="widget_name">两清 待整理</string>
     
     <!-- App Shortcuts -->
     <string name="shortcut_widget_short">添加小组件</string>

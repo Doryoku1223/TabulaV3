@@ -14,6 +14,7 @@ class MediaPermissionPolicyTest {
         assertArrayEquals(
             arrayOf(
                 Manifest.permission.READ_MEDIA_IMAGES,
+                Manifest.permission.READ_MEDIA_VIDEO,
                 Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
             ),
             permissions
@@ -50,5 +51,52 @@ class MediaPermissionPolicyTest {
         )
 
         assertTrue(result)
+    }
+
+    // ---------- 视频权限 ----------
+
+    /** 视频并入整理池后，默认申请集必须自带 READ_MEDIA_VIDEO，否则视频那一侧永远是空的。 */
+    @Test
+    fun defaultRequestAsksForPhotosAndVideosTogether() {
+        assertTrue(
+            MediaPermissionPolicy.requiredPermissionsForSdk(34)
+                .contains(Manifest.permission.READ_MEDIA_VIDEO)
+        )
+        assertTrue(
+            MediaPermissionPolicy.requiredPermissionsForSdk(33)
+                .contains(Manifest.permission.READ_MEDIA_VIDEO)
+        )
+    }
+
+    /** 33 以下 READ_EXTERNAL_STORAGE 一次涵盖照片与视频，多申请反而吓人。 */
+    @Test
+    fun legacySdkDoesNotNeedAVideoPermission() {
+        val permissions = MediaPermissionPolicy.requiredPermissionsForSdk(32)
+
+        assertArrayEquals(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE), permissions)
+    }
+
+    @Test
+    fun videoReadPermission_requiresTheVideoGrantNotTheImageOne() {
+        // 只给照片授权时视频池必然为空 —— 这正是真机上报的"没有找到照片"。
+        val imagesOnly = MediaPermissionPolicy.hasVideoReadPermission(33) { permission ->
+            permission == Manifest.permission.READ_MEDIA_IMAGES
+        }
+        val videosGranted = MediaPermissionPolicy.hasVideoReadPermission(33) { permission ->
+            permission == Manifest.permission.READ_MEDIA_VIDEO
+        }
+
+        assertFalse(imagesOnly)
+        assertTrue(videosGranted)
+    }
+
+    /** 「部分照片」授权读不到任何视频，不能因为照片能用就以为视频也能用。 */
+    @Test
+    fun partialPhotoAccessIsNotVideoAccess() {
+        val partialPhotos = MediaPermissionPolicy.hasVideoReadPermission(34) { permission ->
+            permission == Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
+        }
+
+        assertFalse(partialPhotos)
     }
 }

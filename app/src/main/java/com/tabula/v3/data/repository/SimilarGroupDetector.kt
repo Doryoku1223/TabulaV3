@@ -24,9 +24,12 @@ data class SimilarGroup(
 ) {
     /** 组内图片数量 */
     val size: Int get() = images.size
-    
-    /** 组的唯一标识（用于冷却机制） */
-    val id: String get() = "${startTime}_${images.firstOrNull()?.id ?: 0}"
+
+    /**
+     * 组的唯一标识（用于冷却机制）。
+     * 用 URI 而不是首张的 id：照片表与视频表的 _ID 各自自增，同一时刻的同号两条会撞成同一个组 id。
+     */
+    val id: String get() = "${startTime}_${images.firstOrNull()?.key ?: ""}"
     
     /** 组的时间跨度（毫秒） */
     val durationMs: Long get() = endTime - startTime
@@ -75,12 +78,16 @@ class SimilarGroupDetector(
     suspend fun detectSimilarGroups(
         images: List<ImageFile>
     ): List<SimilarGroup> = withContext(Dispatchers.Default) {
-        if (images.size < 2) return@withContext emptyList()
-        
-        android.util.Log.d(TAG, "Detecting similar groups from ${images.size} images")
-        
+        // 只在照片里找相似组：dHash 解的是位图，视频 URI 只会拿到 null；而且"一段视频"
+        // 本来就不是"另一张相似的照片"，混进组里会让人把不相干的东西一起删掉。
+        // 类型=视频 时这里给不出组，调用方（相似推荐模式）会回退到随机漫步。
+        val photos = images.filterNot { it.isVideo }
+        if (photos.size < 2) return@withContext emptyList()
+
+        android.util.Log.d(TAG, "Detecting similar groups from ${photos.size} images")
+
         // Step 1: 按时间排序
-        val sorted = images.sortedBy { it.dateModified }
+        val sorted = photos.sortedBy { it.dateModified }
         
         // Step 2: 元数据预筛选 - 找出时间窗口内的候选图片对
         android.util.Log.d(TAG, "Phase 1: Metadata pre-filtering...")
@@ -121,8 +128,8 @@ class SimilarGroupDetector(
         for ((i, j) in candidatePairs) {
             val photo1 = sorted[i]
             val photo2 = sorted[j]
-            val hash1 = hashMap[photo1.id]
-            val hash2 = hashMap[photo2.id]
+            val hash1 = hashMap[photo1.key]
+            val hash2 = hashMap[photo2.key]
             
             // 计算完整相似度（含哈希）
             val (metaScore, hashDist) = calculateSimilarityWithHash(
@@ -220,24 +227,24 @@ class SimilarGroupDetector(
      */
     suspend fun ensureHashesComputed(
         images: List<ImageFile>
-    ): Map<Long, Long?> = withContext(Dispatchers.IO) {
+    ): Map<String, Long?> = withContext(Dispatchers.IO) {
         if (images.isEmpty()) return@withContext emptyMap()
         
-        val imageIds = images.map { it.id }
+        val imageKeys = images.map { it.key }
         
         // Step 1: 批量查询已缓存的哈希
-        val cached = hashCache.getHashesBatch(imageIds)
+        val cached = hashCache.getHashesBatch(imageKeys)
         
         // Step 2: 找出需要计算的图片（未缓存的）
         val needCompute = images.filter { img ->
-            val cachedHash = cached[img.id]
+            val cachedHash = cached[img.key]
             cachedHash == null  // 未缓存才需要计算，失败的不重试
         }
         
         android.util.Log.d(TAG, "Need to compute hash for ${needCompute.size} images")
         
         // Step 3: 并发计算哈希（分批处理避免内存压力）
-        val newResults = mutableMapOf<Long, PerceptualHash.HashResult>()
+        val newResults = mutableMapOf<String, PerceptualHash.HashResult>()
         
         if (needCompute.isNotEmpty()) {
             try {
@@ -245,13 +252,13 @@ class SimilarGroupDetector(
                     val batchResults = batch.map { img ->
                         async {
                             try {
-                                img.id to PerceptualHash.computeDHash(context, img.uri)
+                                img.key to PerceptualHash.computeDHash(context, img.uri)
                             } catch (e: CancellationException) {
                                 throw e  // 重新抛出取消异常
                             } catch (e: Exception) {
                                 // 单张图片计算失败不影响其他图片
-                                android.util.Log.w(TAG, "Hash compute failed for ${img.id}: ${e.message}")
-                                img.id to PerceptualHash.HashResult.Failed(e.message ?: "Unknown error")
+                                android.util.Log.w(TAG, "Hash compute failed for ${img.displayName}: ${e.message}")
+                                img.key to PerceptualHash.HashResult.Failed(e.message ?: "Unknown error")
                             }
                         }
                     }.awaitAll()
@@ -274,7 +281,7 @@ class SimilarGroupDetector(
         }
         
         // Step 5: 合并结果返回
-        val result = mutableMapOf<Long, Long?>()
+        val result = mutableMapOf<String, Long?>()
         
         // 已缓存的
         for ((imageId, cachedHash) in cached) {
@@ -438,15 +445,15 @@ class SimilarGroupDetector(
         newPhotoIdx: Int,
         groupReps: List<Int>,
         images: List<ImageFile>,
-        hashMap: Map<Long, Long?>
+        hashMap: Map<String, Long?>
     ): Boolean {
         val newPhoto = images[newPhotoIdx]
-        val newHash = hashMap[newPhoto.id]
+        val newHash = hashMap[newPhoto.key]
         
         // 需要与至少一个代表图通过检查
         return groupReps.any { repIdx ->
             val repPhoto = images[repIdx]
-            val repHash = hashMap[repPhoto.id]
+            val repHash = hashMap[repPhoto.key]
             
             val timeDiff = abs(newPhoto.dateModified - repPhoto.dateModified) / 1000
             val sameRes = (newPhoto.actualWidth == repPhoto.actualWidth && 
@@ -515,7 +522,7 @@ class SimilarGroupDetector(
      */
     private inner class ConstrainedUnionFind(
         private val images: List<ImageFile>,
-        private val hashMap: Map<Long, Long?>
+        private val hashMap: Map<String, Long?>
     ) {
         private val size = images.size
         private val parent = IntArray(size) { it }
@@ -596,14 +603,14 @@ class SimilarGroupDetector(
             if (candidates.size <= 1) return candidates.first()
             
             return candidates.minByOrNull { candidate ->
-                val hash = hashMap[images[candidate].id]
+                val hash = hashMap[images[candidate].key]
                 if (hash == null) {
                     Int.MAX_VALUE.toDouble()
                 } else {
                     val distances = candidates
                         .filter { it != candidate }
                         .mapNotNull { other ->
-                            val otherHash = hashMap[images[other].id]
+                            val otherHash = hashMap[images[other].key]
                             otherHash?.let { PerceptualHash.hammingDistance(hash, it) }
                         }
                     

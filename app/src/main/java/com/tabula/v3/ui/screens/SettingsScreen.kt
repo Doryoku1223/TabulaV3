@@ -40,6 +40,8 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Favorite
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Videocam
+import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.Notifications
@@ -160,6 +162,7 @@ fun SettingsScreen(
     excludedAlbumCount: Int = 0,  // 已屏蔽图集数量
     hiddenAlbumCount: Int = 0,    // 已隐藏图集数量
     onNavigateToHiddenAlbums: () -> Unit = {},  // 导航到隐藏与屏蔽图集管理
+    onNavigateToNasSync: () -> Unit = {},  // 导航到 NAS 双向删除同步
     onNavigateToPrivacyPolicy: () -> Unit = {},  // 导航到隐私政策
     onNavigateToTutorial: () -> Unit = {},  // 导航到使用教程
     scrollState: ScrollState? = null  // 外部传入的滚动状态，用于保持导航返回时的位置
@@ -335,6 +338,10 @@ fun SettingsScreen(
                     value = when (currentRecommendMode) {
                         RecommendMode.RANDOM_WALK -> "随机漫步"
                         RecommendMode.SIMILAR -> "相似推荐"
+                        RecommendMode.DATE_DESC -> "由新到旧"
+                        RecommendMode.DATE_ASC -> "由旧到新"
+                        RecommendMode.SIZE_DESC -> "由大到小"
+                        RecommendMode.SIZE_ASC -> "由小到大"
                     },
                     textColor = textColor,
                     secondaryTextColor = secondaryTextColor,
@@ -359,6 +366,21 @@ fun SettingsScreen(
                     onClick = {
                         HapticFeedback.lightTap(context)
                         onNavigateToHiddenAlbums()
+                    }
+                )
+                
+                Divider(isDarkTheme)
+                
+                SettingsItem(
+                    icon = Icons.Outlined.Cloud,
+                    iconTint = Color(0xFF0A84FF), // Blue
+                    title = "NAS 同步",
+                    value = "",
+                    textColor = textColor,
+                    secondaryTextColor = secondaryTextColor,
+                    onClick = {
+                        HapticFeedback.lightTap(context)
+                        onNavigateToNasSync()
                     }
                 )
                 
@@ -655,6 +677,54 @@ fun SettingsScreen(
                     onRecommendModeChange()  // 通知主页刷新
                     showRecommendModeSheet = false
                 }
+                OptionItem(
+                    title = "由新到旧",
+                    subtitle = "按照片时间从新往旧一批批过，适合定期清理新增照片",
+                    isSelected = currentRecommendMode == RecommendMode.DATE_DESC,
+                    accentColor = accentColor,
+                    textColor = textColor
+                ) {
+                    currentRecommendMode = RecommendMode.DATE_DESC
+                    preferences.recommendMode = RecommendMode.DATE_DESC
+                    onRecommendModeChange()
+                    showRecommendModeSheet = false
+                }
+                OptionItem(
+                    title = "由旧到新",
+                    subtitle = "按照片时间从旧往新过，先把最久没动的清完",
+                    isSelected = currentRecommendMode == RecommendMode.DATE_ASC,
+                    accentColor = accentColor,
+                    textColor = textColor
+                ) {
+                    currentRecommendMode = RecommendMode.DATE_ASC
+                    preferences.recommendMode = RecommendMode.DATE_ASC
+                    onRecommendModeChange()
+                    showRecommendModeSheet = false
+                }
+                OptionItem(
+                    title = "由大到小",
+                    subtitle = "按文件占用从大往小过，腾空间时先处理最贵的几张",
+                    isSelected = currentRecommendMode == RecommendMode.SIZE_DESC,
+                    accentColor = accentColor,
+                    textColor = textColor
+                ) {
+                    currentRecommendMode = RecommendMode.SIZE_DESC
+                    preferences.recommendMode = RecommendMode.SIZE_DESC
+                    onRecommendModeChange()
+                    showRecommendModeSheet = false
+                }
+                OptionItem(
+                    title = "由小到大",
+                    subtitle = "按文件占用从小到大过，先把零碎的清完",
+                    isSelected = currentRecommendMode == RecommendMode.SIZE_ASC,
+                    accentColor = accentColor,
+                    textColor = textColor
+                ) {
+                    currentRecommendMode = RecommendMode.SIZE_ASC
+                    preferences.recommendMode = RecommendMode.SIZE_ASC
+                    onRecommendModeChange()
+                    showRecommendModeSheet = false
+                }
             }
         }
 }
@@ -849,10 +919,14 @@ fun DisplaySettingsScreen(
     // 卡片显示
     showHdrBadges: Boolean,
     showMotionBadges: Boolean,
+    showCardMetadata: Boolean,
+    showCardLocation: Boolean,
     cardStyleMode: CardStyleMode,
     swipeStyle: SwipeStyle,
     onShowHdrBadgesChange: (Boolean) -> Unit,
     onShowMotionBadgesChange: (Boolean) -> Unit,
+    onShowCardMetadataChange: (Boolean) -> Unit,
+    onShowCardLocationChange: (Boolean) -> Unit,
     onCardStyleModeChange: (CardStyleMode) -> Unit,
     onSwipeStyleChange: (SwipeStyle) -> Unit,
     // 快捷操作按钮
@@ -1039,6 +1113,66 @@ fun DisplaySettingsScreen(
                         onShowMotionBadgesChange(it)
                     }
                 )
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            // ========== 卡片元数据 ==========
+            SectionHeader("卡片元数据", textColor)
+            SettingsGroup(cardColor) {
+                SettingsSwitchItem(
+                    icon = Icons.Outlined.Info,
+                    iconTint = Color(0xFF8E8E93), // Grey
+                    title = "显示拍摄时间与相册",
+                    textColor = textColor,
+                    checked = showCardMetadata,
+                    onCheckedChange = {
+                        HapticFeedback.lightTap(context)
+                        onShowCardMetadataChange(it)
+                    }
+                )
+
+                Text(
+                    text = "卡片底部两行：拍摄时间 · 地点，以及所在相册 · 大小。数据全部来自本机媒体库与照片 EXIF。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = secondaryTextColor,
+                    modifier = Modifier.padding(start = 64.dp, end = 16.dp, bottom = 14.dp)
+                )
+
+                Divider(isDarkTheme)
+
+                SettingsSwitchItem(
+                    icon = Icons.Outlined.LocationOn,
+                    iconTint = Color(0xFFFF9500), // Orange
+                    title = "元数据里显示地点",
+                    textColor = textColor,
+                    checked = showCardLocation,
+                    onCheckedChange = {
+                        HapticFeedback.lightTap(context)
+                        onShowCardLocationChange(it)
+                    }
+                )
+
+                Text(
+                    text = "地点由照片 EXIF 的 GPS 坐标交给系统定位服务解析得到，" +
+                        "多数机型下这一步会联网，且解析结果只到城市/区县。默认关闭；" +
+                        "关闭时卡片只显示时间、相册与大小，全程不联网。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = secondaryTextColor,
+                    modifier = Modifier.padding(start = 64.dp, end = 16.dp, bottom = 14.dp)
+                )
+
+                // 打开开关却一直不出地名时，"没生效"和"解析失败"在界面上长得一模一样。
+                // 这行字给出最近一张照片的真实结论（读不到 GPS / 系统没给地名 / 已解析成什么）。
+                val placeOutcome = com.tabula.v3.data.repository.CardPlaceResolver.lastOutcome
+                if (showCardLocation) {
+                    Text(
+                        text = placeOutcome ?: "还没有解析过：滑到下一张卡片后会给出结论。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = secondaryTextColor.copy(alpha = 0.85f),
+                        modifier = Modifier.padding(start = 64.dp, end = 16.dp, bottom = 14.dp)
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(24.dp))
@@ -2137,6 +2271,11 @@ fun SettingsSwitchItem(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            // 整行可点。之前只有开关那一点能响应，配合下面被压到 20dp 的触摸区，
+            // 实测就是"很难打开也很难关闭"。点在开关上时由 Switch 自己消费，不会重复触发。
+            .then(
+                if (enabled) Modifier.clickable { onCheckedChange(!checked) } else Modifier
+            )
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -2167,7 +2306,7 @@ fun SettingsSwitchItem(
         )
         
         Box(
-            modifier = Modifier.size(40.dp),
+            modifier = Modifier.size(48.dp),
             contentAlignment = Alignment.Center
         ) {
             Switch(
@@ -2180,9 +2319,9 @@ fun SettingsSwitchItem(
                     uncheckedThumbColor = Color.White,
                     uncheckedTrackColor = Color(0xFFE9E9EB)
                 ),
-                modifier = Modifier
-                    .height(20.dp)
-                    .scale(0.85f)
+                // 只保留视觉缩放（graphicsLayer，不改布局），去掉原先的 height(20.dp) ——
+                // 那个把布局高度硬压到 20dp，把 Material 的 48dp 最小触摸区顶掉了。
+                modifier = Modifier.scale(0.85f)
             )
         }
     }

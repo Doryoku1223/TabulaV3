@@ -37,6 +37,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -99,12 +100,14 @@ import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.theme.TabulaColors
 import com.tabula.v3.ui.screens.AlbumTagManagementScreen
 import com.tabula.v3.ui.util.HapticFeedback
+import com.tabula.v3.ui.util.clearCardPlaceCache
 import com.tabula.v3.ui.theme.TabulaTheme
 import com.tabula.v3.ui.components.LocalLiquidGlassEnabled
 import com.tabula.v3.service.FluidCloudService
 import android.widget.Toast
 import com.tabula.v3.ui.components.isBackdropLiquidGlassSupported
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -120,6 +123,15 @@ import kotlinx.coroutines.withContext
 class MainActivity : ComponentActivity() {
 
     private var hasPermission by mutableStateOf(false)
+
+    /**
+     * 权限结果到达后 +1。
+     *
+     * `hasPermission` 只看照片，刚授完视频权限时它常常没变，池子就不会重取 ——
+     * 用户视角就是"我明明同意了授权，卡片还是空的"。
+     */
+    var permissionGrantTick by mutableIntStateOf(0)
+        private set
     
     // 流体云：跟踪当前批次剩余数量
     private var currentBatchRemaining = 0
@@ -144,6 +156,7 @@ class MainActivity : ComponentActivity() {
                 Log.w("MainActivity", "Permission permanently denied, user should enable it in settings")
             }
         }
+        permissionGrantTick++
     }
 
     private lateinit var deletePermissionLauncher: ActivityResultLauncher<IntentSenderRequest>
@@ -164,6 +177,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         checkPermission()
+        maybeAskForVideoPermission()
 
         // 初始化删除权限启动器
         deletePermissionLauncher = registerForActivityResult(
@@ -197,6 +211,7 @@ class MainActivity : ComponentActivity() {
                 if (hasPermission) {
                     TabulaApp(
                         preferences = preferences,
+                        permissionGrantTick = permissionGrantTick,
                         onThemeChange = { theme -> currentTheme = theme },
                         onRequestDeletePermission = { intentSender, callback ->
                             onDeletePermissionResult = callback
@@ -254,7 +269,26 @@ class MainActivity : ComponentActivity() {
         val permissions = MediaPermissionPolicy.requiredPermissionsForSdk(android.os.Build.VERSION.SDK_INT)
         permissionLauncher.launch(permissions)
     }
-    
+
+    /**
+     * 从旧版本升级上来的用户：照片权限早就有，**视频权限从来没被问过** ——
+     * `MediaStore.Video` 查询会安静地返回 0 行，表现就是「视频」永远是空的，
+     * 而界面上没有任何东西提示"少了一项权限"。这里补问一次。
+     *
+     * 只问一次（`videoPermissionAsked`）：被永久拒绝后再弹就是骚扰，改为在「整理范围 → 类型」下说明。
+     */
+    private fun maybeAskForVideoPermission() {
+        val sdkInt = android.os.Build.VERSION.SDK_INT
+        val granted = MediaPermissionPolicy.hasVideoReadPermission(sdkInt) { permission ->
+            ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
+        }
+        if (granted) return
+        val prefs = AppPreferences(this)
+        if (prefs.videoPermissionAsked) return
+        prefs.videoPermissionAsked = true
+        permissionLauncher.launch(MediaPermissionPolicy.requiredPermissionsForSdk(sdkInt))
+    }
+
 }
 
 /**
@@ -268,7 +302,9 @@ fun TabulaApp(
     onThemeChange: (ThemeMode) -> Unit,
     onRequestDeletePermission: (android.content.IntentSender, (Boolean) -> Unit) -> Unit,
     liquidGlassLabEnabled: Boolean = false,
-    onLiquidGlassLabEnabledChange: (Boolean) -> Unit = {}
+    onLiquidGlassLabEnabledChange: (Boolean) -> Unit = {},
+    /** 权限结果计数；变化时重取媒体池（刚授完视频权限，池子必须重查一次）。 */
+    permissionGrantTick: Int = 0
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -295,6 +331,9 @@ fun TabulaApp(
     var showDeleteConfirm by remember { mutableStateOf(preferences.showDeleteConfirm) }
     var showHdrBadges by remember { mutableStateOf(preferences.showHdrBadges) }
     var showMotionBadges by remember { mutableStateOf(preferences.showMotionBadges) }
+    var showCardMetadata by remember { mutableStateOf(preferences.showCardMetadata) }
+    var showCardLocation by remember { mutableStateOf(preferences.showCardLocation) }
+    var poolLoadedOnce by remember { mutableStateOf(false) }
     var cardStyleMode by remember { mutableStateOf(preferences.cardStyleMode) }
     var swipeStyle by remember { mutableStateOf(preferences.swipeStyle) }
     // 标签收纳设置
@@ -330,17 +369,74 @@ fun TabulaApp(
     var showHiddenAlbums by remember { mutableStateOf(false) }
     var otherAlbumsForNavigation by remember { mutableStateOf<List<Album>>(emptyList()) }
 
-    // ========== 图片数据状态 ==========
+    // ========== 媒体数据状态 ==========
+    // 照片与视频混在同一个池子里 —— MediaStore 两张表的 _ID 各自自增，同号必然撞车，
+    // 所以池内一律用 ImageFile.key（URI）辨认条目，绝不按裸 id 匹配。
     var allImages by remember { mutableStateOf<List<ImageFile>>(emptyList()) }
-    // 用于主界面卡片整理的图片列表（排除已归类到 Tabula 图集的照片）
-    // 这样已归类的照片不会再次出现在待整理列表中
+    // 用于主界面卡片整理的媒体列表（排除已归类到 Tabula 图集的照片；视频不属于图集，全量进池）
     var imagesForSorting by remember { mutableStateOf<List<ImageFile>>(emptyList()) }
+    // 图集界面只看照片：图集存的是照片表的 id，掺进同号视频会把封面和数量算错
+    val photosForAlbums = remember(allImages) { allImages.filterNot { it.isVideo } }
     var deletedImages by remember { mutableStateOf<List<ImageFile>>(emptyList()) }
     var systemBuckets by remember { mutableStateOf<List<LocalImageRepository.SystemBucket>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
 
     // 管理器
     val fileOperationManager = remember { FileOperationManager(context) }
+    val deletePipeline = remember { com.liangqing.photos.di.SyncGraph.deletePipeline(context) }
+    // 深扫缓存：实况 / 屏幕录制没有系统列，只能扫一遍存下来
+    val mediaFeatures = remember { com.tabula.v3.data.media.MediaFeatureRepository.get(context) }
+    var featureScan by remember { mutableStateOf(com.tabula.v3.data.media.FeatureScanUiState()) }
+    var featureVersion by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) {
+            mediaFeatures.warmUp()
+            val meta = mediaFeatures.meta()
+            if (meta != null) {
+                featureScan = featureScan.copy(scannedItems = meta.scannedItems, hits = meta.hits)
+            }
+        }
+    }
+
+    fun scanMediaFeatures() {
+        if (featureScan.isScanning) return
+        val pool = allImages
+        if (pool.isEmpty()) return
+        featureScan = featureScan.copy(isScanning = true, done = 0, total = pool.size)
+        scope.launch {
+            val outcome = withContext(Dispatchers.IO) {
+                mediaFeatures.scan(pool) { progress ->
+                    featureScan = featureScan.copy(done = progress.done, total = progress.total)
+                }
+            }
+            featureScan = featureScan.copy(
+                isScanning = false,
+                done = outcome.scanned,
+                total = outcome.total,
+                scannedItems = outcome.scanned,
+                hits = outcome.hits
+            )
+            // 缓存变了，池子的筛选结果要重算
+            featureVersion++
+        }
+    }
+
+    // 只登记"确认删掉了"的那些：权限分支里成功与否要等 verifyDeletion，提前记账会在用户拒绝授权时误删 NAS 副本。
+    fun recordCullIntent(images: List<ImageFile>, deletedUris: Set<android.net.Uri>) {
+        val confirmed = images.filter { deletedUris.contains(it.uri) }
+        if (confirmed.isEmpty()) return
+        scope.launch {
+            deletePipeline.recordCull(
+                confirmed.map { com.liangqing.photos.sync.DeletableMedia(it.uri.toString(), it.displayName, it.size) }
+            )
+        }
+    }
+
+    fun recordCullIntentByUris(deletedUris: Set<String>) {
+        if (deletedUris.isEmpty()) return
+        scope.launch { deletePipeline.recordCullByUris(deletedUris.toList()) }
+    }
     val recycleBinManager = remember { RecycleBinManager.getInstance(context) }
     val albumManager = remember { AlbumManager.getInstance(context) }
     val recommendationEngine = remember { RecommendationEngine.getInstance(context) }
@@ -375,6 +471,8 @@ fun TabulaApp(
     // ========== 推荐模式刷新触发器 ==========
     // 用于在设置中切换推荐模式后，返回主页时刷新批次
     var recommendModeRefreshKey by remember { mutableIntStateOf(0) }
+    // 专清批次也要按推荐模式排序，所以这里单独保留一份可观察的模式值
+    var recommendMode by remember { mutableStateOf(preferences.recommendMode) }
     
     // ========== 原图删除提醒状态 ==========
     var showSourceImageDeletionDialog by remember { mutableStateOf(false) }
@@ -399,25 +497,70 @@ fun TabulaApp(
     // ========== 各页面的滚动状态（在 TabulaApp 级别保存，导航返回时保持位置） ==========
     val settingsScrollState = rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) }
 
-    // 加载数据
-    LaunchedEffect(Unit) {
+    /**
+     * 从系统设置页授权后回到 App，要能自己重查一次。
+     *
+     * App 内的授权框有 `permissionGrantTick` 兜住，但在「设置 → 应用 → 权限」里给权限时
+     * 那个计数器不会动 —— 用户视角就是"我明明给了，还是说没有"。
+     * 只在**池子是空的**且不是首次 resume 时才重查：29000 项的库全量重扫不便宜，
+     * 而正常从相册页返回时池子必然非空，不会被误触发。
+     */
+    var resumeReloadTick by remember { mutableIntStateOf(0) }
+    // 视频权限单独盯一份：在「设置 → 应用 → 权限」里补授予时 permissionGrantTick 不会动，
+    // 而照片池非空也不会触发上面那条兜底 —— 结果就是视频要重启应用才出现。
+    var canReadVideos by remember {
+        mutableStateOf(
+            MediaPermissionPolicy.hasVideoReadPermission(android.os.Build.VERSION.SDK_INT) { permission ->
+                ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+            }
+        )
+    }
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    var firstResume by remember { mutableStateOf(true) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                if (firstResume) {
+                    firstResume = false
+                } else {
+                    if (allImages.isEmpty()) resumeReloadTick++
+                    val nowGranted = MediaPermissionPolicy.hasVideoReadPermission(android.os.Build.VERSION.SDK_INT) { permission ->
+                        ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+                    }
+                    if (nowGranted != canReadVideos) canReadVideos = nowGranted
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    // 加载数据。以视频权限为 key：权限刚补上时必须重取，否则视频那一半要等重启才进池。
+    LaunchedEffect(canReadVideos, permissionGrantTick, resumeReloadTick) {
         val loadedData = withContext(Dispatchers.IO) {
             val repository = LocalImageRepository(context)
-            // 单次 MediaStore 查询获取所有数据（优化：原来需要 3+2 次查询）
-            val loadResult = repository.loadAllData()
+            // 照片与视频是两次独立查询，串行跑要 0.7s + 2.5s（实测 2.8 万项）；并行取两者较慢的那个。
+            val photosDeferred = async { repository.loadAllData() }
+            val videosDeferred = async { if (canReadVideos) repository.loadVideos() else emptyList() }
+            val loadResult = photosDeferred.await()
+            val videos = videosDeferred.await()
             // 回收站加载（与图集初始化无依赖，可并行）
             val deleted = recycleBinManager.loadRecycleBin()
             // 传入预加载的 bucket 数据，避免 AlbumManager 重复查询 MediaStore
             albumManager.initialize(preloadedBuckets = loadResult.systemBuckets)
-            Pair(loadResult, deleted)
+            Triple(loadResult, deleted, videos)
         }
-        // 在主线程更新状态
-        allImages = loadedData.first.allImages
-        imagesForSorting = loadedData.first.imagesExcludingTabula
+        // 在主线程更新状态：照片与视频合成一个池，「类型」筛选负责从中取子集
+        allImages = loadedData.first.allImages + loadedData.third
+        imagesForSorting = loadedData.first.imagesExcludingTabula + loadedData.third
         systemBuckets = loadedData.first.systemBuckets
         deletedImages = loadedData.second
-        
+
         isLoading = false
+
+        // 换池子时 DeckScreen 只在当前批次空了以后才 refill，光靠 allImages 变化
+        // 不会重取，所以催一次批次刷新 —— 和换推荐模式走同一条路。首次加载不催，避免开局闪一下。
+        if (poolLoadedOnce) recommendModeRefreshKey++ else poolLoadedOnce = true
     }
 
     /**
@@ -430,6 +573,7 @@ fun TabulaApp(
                 is FileOperationManager.DeleteResult.Success -> {
                     val success = result.deleted.isNotEmpty()
                     Log.d("TabulaApp", "Deleted: ${image.displayName}, success=$success")
+                    recordCullIntent(listOf(image), result.deleted)
                     onResult(success)
                 }
                 is FileOperationManager.DeleteResult.NeedsPermission -> {
@@ -440,6 +584,7 @@ fun TabulaApp(
                                 val actuallyDeleted = fileOperationManager.verifyDeletion(result.pendingUris)
                                 val success = actuallyDeleted.isNotEmpty()
                                 Log.d("TabulaApp", "Delete permission granted for: ${image.displayName}, verified=$success")
+                                recordCullIntent(listOf(image), actuallyDeleted)
                                 onResult(success)
                             }
                         } else {
@@ -471,6 +616,7 @@ fun TabulaApp(
                 is FileOperationManager.DeleteResult.Success -> {
                     val success = result.deleted.size == images.size
                     Log.d("TabulaApp", "Deleted batch: ${result.deleted.size}/${images.size}")
+                    recordCullIntent(images, result.deleted)
                     onResult(success)
                 }
                 is FileOperationManager.DeleteResult.NeedsPermission -> {
@@ -481,6 +627,7 @@ fun TabulaApp(
                                 val actuallyDeleted = fileOperationManager.verifyDeletion(result.pendingUris)
                                 val success = actuallyDeleted.size == images.size
                                 Log.d("TabulaApp", "Delete permission granted for batch: ${actuallyDeleted.size}/${images.size}")
+                                recordCullIntent(images, actuallyDeleted)
                                 onResult(success)
                             }
                         } else {
@@ -515,6 +662,7 @@ fun TabulaApp(
                 is FileOperationManager.DeleteResult.Success -> {
                     val deletedUris = result.deleted.map { it.toString() }.toSet()
                     Log.d("TabulaApp", "Cleanup deleted: ${deletedUris.size}/${uris.size}")
+                    recordCullIntentByUris(deletedUris)
                     onResult(deletedUris)
                 }
                 is FileOperationManager.DeleteResult.NeedsPermission -> {
@@ -524,6 +672,7 @@ fun TabulaApp(
                                 val actuallyDeleted = fileOperationManager.verifyDeletion(result.pendingUris)
                                 val deletedUris = actuallyDeleted.map { it.toString() }.toSet()
                                 Log.d("TabulaApp", "Cleanup permission granted, deleted: ${deletedUris.size}/${uris.size}")
+                                recordCullIntentByUris(deletedUris)
                                 onResult(deletedUris)
                             }
                         } else {
@@ -550,8 +699,8 @@ fun TabulaApp(
 
     val deckContent: @Composable () -> Unit = {
         DeckScreen(
-            // 使用 imagesForSorting（排除已归类到 Tabula 图集的照片）
-            // 这样已归类的照片不会再次出现在待整理列表中
+            // 照片与视频合并在同一个整理池里（imagesForSorting：排除已归类到 Tabula 图集的照片 + 全部视频），
+            // 具体整理哪一类由「整理范围 → 类型」决定，不再靠单独的「改整理视频」开关换池子。
             allImages = imagesForSorting,
             allImagesForCleanup = allImages,
             batchSize = currentBatchSize,
@@ -665,10 +814,20 @@ fun TabulaApp(
             },
             // 推荐模式刷新触发器（切换算法时刷新批次）
             recommendModeRefreshKey = recommendModeRefreshKey,
+            recommendMode = recommendMode,
             // 从冷却池移除照片的回调（切换算法时移除未浏览的照片）
-            onRemoveFromCooldown = { imageIds ->
-                recommendationEngine.removeFromCooldown(imageIds)
+            onRemoveFromCooldown = { imageKeys ->
+                recommendationEngine.removeFromCooldown(imageKeys)
             },
+            onCleanupScopeChange = {
+                // 换整理范围 = 换池子，旧的扫库位置必须清零，否则新范围从中途开始
+                recommendationEngine.resetSweepCursor()
+            },
+            mediaFeatures = mediaFeatures.lookupInterface,
+            featureScan = featureScan,
+            featureVersion = featureVersion,
+            onScanFeatures = { scanMediaFeatures() },
+            videosBlockedByPermission = !canReadVideos,
             // 刷新按钮回调（系统相册集成后，不需要同步，只需刷新）
             onSyncClick = {
                 scope.launch {
@@ -679,11 +838,12 @@ fun TabulaApp(
                         val refreshedData = withContext(Dispatchers.IO) {
                             val loadResult = repository.loadAllData()
                             albumManager.refreshAlbumsFromSystem(loadResult.systemBuckets)
-                            loadResult
+                            val videos = if (canReadVideos) repository.loadVideos() else emptyList()
+                            Pair(loadResult, videos)
                         }
-                        systemBuckets = refreshedData.systemBuckets
-                        allImages = refreshedData.allImages
-                        imagesForSorting = refreshedData.imagesExcludingTabula
+                        systemBuckets = refreshedData.first.systemBuckets
+                        allImages = refreshedData.first.allImages + refreshedData.second
+                        imagesForSorting = refreshedData.first.imagesExcludingTabula + refreshedData.second
                         Toast.makeText(context, "刷新完成", Toast.LENGTH_SHORT).show()
                     } catch (e: Exception) {
                         Log.e("TabulaApp", "Refresh failed", e)
@@ -693,6 +853,8 @@ fun TabulaApp(
             },
             showHdrBadges = showHdrBadges,
             showMotionBadges = showMotionBadges,
+            showCardMetadata = showCardMetadata,
+            showCardLocation = showCardLocation,
             playMotionSound = playMotionSound,
             motionSoundVolume = motionSoundVolume,
             enableSwipeHaptics = swipeHapticsEnabled,
@@ -875,8 +1037,9 @@ fun TabulaApp(
             onNavigateToAbout = { currentScreen = AppScreen.ABOUT },
             onNavigateBack = { currentScreen = AppScreen.DECK },
             onNavigateToStatistics = { currentScreen = AppScreen.STATISTICS },
-            onRecommendModeChange = { 
+            onRecommendModeChange = {
                 // 切换推荐模式后，增加刷新触发器以刷新批次
+                recommendMode = preferences.recommendMode
                 recommendModeRefreshKey++
             },
             fluidCloudEnabled = fluidCloudEnabled,
@@ -892,6 +1055,7 @@ fun TabulaApp(
             excludedAlbumCount = excludedAlbumCount,
             hiddenAlbumCount = hiddenAlbumCount,
             onNavigateToHiddenAlbums = { currentScreen = AppScreen.HIDDEN_ALBUMS },
+            onNavigateToNasSync = { currentScreen = AppScreen.NAS_SYNC },
             onNavigateToPrivacyPolicy = { currentScreen = AppScreen.PRIVACY_POLICY },
             onNavigateToTutorial = { currentScreen = AppScreen.TUTORIAL },
             scrollState = settingsScrollState
@@ -1067,6 +1231,8 @@ fun TabulaApp(
             },
             showHdrBadges = showHdrBadges,
             showMotionBadges = showMotionBadges,
+            showCardMetadata = showCardMetadata,
+            showCardLocation = showCardLocation,
             cardStyleMode = cardStyleMode,
             swipeStyle = swipeStyle,
             onShowHdrBadgesChange = { enabled ->
@@ -1076,6 +1242,16 @@ fun TabulaApp(
             onShowMotionBadgesChange = { enabled ->
                 showMotionBadges = enabled
                 preferences.showMotionBadges = enabled
+            },
+            onShowCardMetadataChange = { enabled ->
+                showCardMetadata = enabled
+                preferences.showCardMetadata = enabled
+            },
+            onShowCardLocationChange = { enabled ->
+                showCardLocation = enabled
+                preferences.showCardLocation = enabled
+                // 关掉地点时清掉已缓存的地名，避免旧结果继续显示在卡片上。
+                if (!enabled) clearCardPlaceCache()
             },
             onCardStyleModeChange = { mode ->
                 cardStyleMode = mode
@@ -1121,7 +1297,8 @@ fun TabulaApp(
     val albumViewContent: @Composable () -> Unit = {
         AlbumViewScreen(
             albums = albums,
-            allImages = allImages,
+            // 图集只认照片表的 id，喂进来的必须是纯照片池，否则同号视频会顶掉封面项
+            allImages = photosForAlbums,
             getImagesForAlbum = { albumId -> albumManager.getImageIdsForAlbum(albumId) },
             getImageMappingsForAlbum = { albumId -> albumManager.getImageMappingsForAlbum(albumId) },
             onCreateAlbum = { name, color, emoji ->
@@ -1180,29 +1357,29 @@ fun TabulaApp(
             showMotionBadges = showMotionBadges,
             playMotionSound = playMotionSound,
             motionSoundVolume = motionSoundVolume,
-            onMoveToAlbum = { imageIds, targetAlbumId ->
+            onMoveToAlbum = { imageKeys, targetAlbumId ->
                 scope.launch {
                     selectedAlbumId?.let { currentAlbumId ->
-                        albumManager.moveImagesToAlbum(imageIds, currentAlbumId, targetAlbumId)
+                        albumManager.moveImagesToAlbum(imageKeys, currentAlbumId, targetAlbumId)
                     }
                 }
             },
-            onCopyToAlbum = { imageIds, targetAlbumId ->
+            onCopyToAlbum = { imageKeys, targetAlbumId ->
                 scope.launch {
-                    albumManager.copyImagesToAlbum(imageIds, targetAlbumId)
+                    albumManager.copyImagesToAlbum(imageKeys, targetAlbumId)
                 }
             },
-            onDeleteImages = { imageIds ->
+            onDeleteImages = { imageKeys ->
                 // 找到对应的 ImageFile
-                val imagesToDelete = allImages.filter { it.id in imageIds }
+                val imagesToDelete = allImages.filter { it.key in imageKeys }
                 if (imagesToDelete.isNotEmpty()) {
                     // 执行永久删除操作
                     performDeleteBatch(imagesToDelete) { success ->
                         if (success) {
                             // 从 allImages 中移除
-                            val deletedIds = imagesToDelete.map { it.id }.toSet()
-                            allImages = allImages.filter { it.id !in deletedIds }
-                            imagesForSorting = imagesForSorting.filter { it.id !in deletedIds }
+                            val deletedKeys = imagesToDelete.map { it.key }.toSet()
+                            allImages = allImages.filter { it.key !in deletedKeys }
+                            imagesForSorting = imagesForSorting.filter { it.key !in deletedKeys }
                             
                             // 刷新图集信息（更新 imageCount 等，确保与系统相册同步）
                             scope.launch {
@@ -1251,7 +1428,7 @@ fun TabulaApp(
     val otherAlbumsContent: @Composable () -> Unit = {
         OtherAlbumsScreen(
             albums = otherAlbumsForNavigation,
-            allImages = allImages,
+            allImages = photosForAlbums,
             onAlbumClick = { album ->
                 selectedAlbumId = album.id
                 currentScreen = AppScreen.ALBUM_VIEW
@@ -1329,6 +1506,17 @@ fun TabulaApp(
         return
     }
 
+    val nasSyncContent: @Composable () -> Unit = {
+        com.liangqing.photos.ui.NasSyncScreen(
+            onBack = { currentScreen = AppScreen.SETTINGS },
+            onNavigateToQuarantine = { currentScreen = AppScreen.QUARANTINE }
+        )
+    }
+
+    val quarantineContent: @Composable () -> Unit = {
+        com.liangqing.photos.ui.QuarantineScreen(onBack = { currentScreen = AppScreen.NAS_SYNC })
+    }
+
     // 根据当前屏幕决定 前景 和 背景
     val (backgroundContent, foregroundContent) = when (currentScreen) {
         AppScreen.DISCLAIMER -> deckContent to null  // 不会到达这里，但需要完整的 when
@@ -1348,6 +1536,8 @@ fun TabulaApp(
         AppScreen.LAB -> settingsContent to labContent
         AppScreen.REMINDER_SETTINGS -> settingsContent to reminderSettingsContent
         AppScreen.HIDDEN_ALBUMS -> settingsContent to hiddenAlbumsContent
+        AppScreen.NAS_SYNC -> settingsContent to nasSyncContent
+        AppScreen.QUARANTINE -> nasSyncContent to quarantineContent
         AppScreen.PRIVACY_POLICY -> settingsContent to privacyPolicyContent
         AppScreen.TUTORIAL -> settingsContent to tutorialContent
     }
@@ -1376,6 +1566,8 @@ fun TabulaApp(
                     AppScreen.LAB -> AppScreen.SETTINGS
                     AppScreen.REMINDER_SETTINGS -> AppScreen.SETTINGS
                     AppScreen.HIDDEN_ALBUMS -> AppScreen.SETTINGS
+                    AppScreen.NAS_SYNC -> AppScreen.SETTINGS
+                    AppScreen.QUARANTINE -> AppScreen.NAS_SYNC
                     AppScreen.PRIVACY_POLICY -> AppScreen.SETTINGS
                     AppScreen.TUTORIAL -> AppScreen.SETTINGS
                     AppScreen.DECK -> AppScreen.DECK

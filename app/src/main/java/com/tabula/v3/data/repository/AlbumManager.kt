@@ -552,10 +552,10 @@ class AlbumManager(private val context: Context) {
     /**
      * 根据图片 ID 列表获取对应的 URI 列表
      */
-    suspend fun getImageUrisForIds(imageIds: List<Long>): List<Uri> = withContext(Dispatchers.IO) {
+    suspend fun getImageUrisForKeys(imageKeys: List<String>): List<Uri> = withContext(Dispatchers.IO) {
         val images = imageRepository.getAllImages()
-        val imageMap = images.associateBy { it.id }
-        imageIds.mapNotNull { imageMap[it]?.uri }
+        val imageMap = images.associateBy { it.key }
+        imageKeys.mapNotNull { imageMap[it]?.uri }
     }
 
     /**
@@ -583,50 +583,50 @@ class AlbumManager(private val context: Context) {
      * 批量将图片移动到另一个图集
      */
     suspend fun moveImagesToAlbum(
-        imageIds: List<Long>,
+        imageKeys: List<String>,
         fromAlbumId: String,
         toAlbumId: String
     ) = withContext(Dispatchers.IO) {
-        if (imageIds.isEmpty()) return@withContext
+        if (imageKeys.isEmpty()) return@withContext
         
         val targetBucket = _albums.value.find { it.name == toAlbumId }
         val targetPath = targetBucket?.systemAlbumPath
         
-        Log.d(TAG, "Moving ${imageIds.size} images from $fromAlbumId to $toAlbumId")
+        Log.d(TAG, "Moving ${imageKeys.size} images from $fromAlbumId to $toAlbumId")
         
         val images = imageRepository.getAllImages()
-        for (imageId in imageIds) {
-            val image = images.find { it.id == imageId } ?: continue
+        for (imageKey in imageKeys) {
+            val image = images.find { it.key == imageKey } ?: continue
             syncManager.moveImageToBucket(image.uri, toAlbumId, targetPath)
         }
         
         // 刷新图集列表
         refreshAlbumsFromSystem()
         
-        Log.d(TAG, "Moved ${imageIds.size} images to $toAlbumId")
+        Log.d(TAG, "Moved ${imageKeys.size} images to $toAlbumId")
     }
 
     /**
      * 批量将图片复制到另一个图集
      */
     suspend fun copyImagesToAlbum(
-        imageIds: List<Long>,
+        imageKeys: List<String>,
         toAlbumId: String
     ) = withContext(Dispatchers.IO) {
-        if (imageIds.isEmpty()) return@withContext
+        if (imageKeys.isEmpty()) return@withContext
         
-        Log.d(TAG, "Copying ${imageIds.size} images to $toAlbumId")
+        Log.d(TAG, "Copying ${imageKeys.size} images to $toAlbumId")
         
         val images = imageRepository.getAllImages()
-        for (imageId in imageIds) {
-            val image = images.find { it.id == imageId } ?: continue
+        for (imageKey in imageKeys) {
+            val image = images.find { it.key == imageKey } ?: continue
             syncManager.addImageToSystemAlbum(image.uri, toAlbumId)
         }
         
         // 刷新图集列表
         refreshAlbumsFromSystem()
         
-        Log.d(TAG, "Copied ${imageIds.size} images to $toAlbumId")
+        Log.d(TAG, "Copied ${imageKeys.size} images to $toAlbumId")
     }
 
     // ========== 核心方法：从系统相册刷新图集列表 ==========

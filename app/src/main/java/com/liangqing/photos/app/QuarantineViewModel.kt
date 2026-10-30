@@ -1,0 +1,225 @@
+package com.liangqing.photos.app
+
+import android.app.Application
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.liangqing.photos.nas.NasClient
+import com.liangqing.photos.nas.NasOutcome
+import com.liangqing.photos.nas.QuarantineListing
+import com.liangqing.photos.nas.QuarantineRepository
+import com.liangqing.photos.nas.QuarantinedItem
+import com.liangqing.photos.nas.WebDavConfig
+import com.liangqing.photos.nas.WebDavNasClient
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+sealed interface QuarantineUiState {
+    data object Loading : QuarantineUiState
+    data class Listed(val listing: QuarantineListing) : QuarantineUiState
+    data class Failed(val message: String) : QuarantineUiState
+    data object MissingConfiguration : QuarantineUiState
+}
+
+class QuarantineViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val preferences = NasPreferences(application)
+
+    var state: QuarantineUiState by mutableStateOf(QuarantineUiState.Loading)
+        private set
+
+    /** 本会话已还原成功的条数，界面用它给出"已还原 N 项"的可感知反馈。 */
+    var restoredCount: Int by mutableStateOf(0)
+        private set
+
+    var lastRestoreFailure: String? by mutableStateOf(null)
+        private set
+
+    /** 批量操作的进度/结果提示。 */
+    var lastActionMessage: String? by mutableStateOf(null)
+        private set
+
+    var working: Boolean by mutableStateOf(false)
+        private set
+
+    /**
+     * 还原成功后待确认"要不要在手机端也恢复"的条目。
+     * 非空即让界面弹询问框 —— 恢复是两件事：NAS 上搬回原位，手机上从回收站捞回来，不该替用户一起做。
+     */
+    var phoneRestorePrompt: List<QuarantinedItem> by mutableStateOf(emptyList())
+        private set
+
+    fun dismissPhoneRestorePrompt() {
+        phoneRestorePrompt = emptyList()
+    }
+
+    /**
+     * 把待确认条目映射成手机上的 URI，并生成系统"从回收站恢复"请求。
+     * 返回 null 表示手机上已经找不到这些文件（或系统版本不支持），界面据此只提示、不弹框。
+     */
+    fun buildPhoneRestoreSender(items: List<QuarantinedItem>): android.content.IntentSender? {
+        val identities = items.mapNotNull { item ->
+            item.sizeBytes?.let { com.liangqing.photos.sync.Identities.of(item.displayName, it) }
+        }
+        if (identities.isEmpty()) return null
+        val source = com.liangqing.photos.phone.PhoneMediaSource(
+            com.liangqing.photos.phone.AndroidMediaRowSource(getApplication<Application>().contentResolver)
+        )
+        val uris = source.urisForIdentities(identities).values.flatten().map { android.net.Uri.parse(it) }
+        if (uris.isEmpty()) return null
+        return runCatching {
+            android.provider.MediaStore.createTrashRequest(
+                getApplication<Application>().contentResolver,
+                uris,
+                false
+            ).intentSender
+        }.getOrNull()
+    }
+
+    /** 批量还原：逐项走 MOVE；成功的从清单里摘掉，失败的留下并汇报条数。 */
+    fun restoreMany(items: List<QuarantinedItem>) {
+        val root = root() ?: run { state = QuarantineUiState.MissingConfiguration; return }
+        if (items.isEmpty() || working) return
+        working = true
+        viewModelScope.launch {
+            var ok = 0
+            var failed = 0
+            withClient(root) { client, quarantineRoot, photosRoot ->
+                val repository = QuarantineRepository(client, photosRoot, quarantineRoot)
+                for (item in items) {
+                    when (val outcome = repository.restore(item)) {
+                        NasOutcome.Success -> {
+                            ok++
+                            removeFromListing(item)
+                        }
+                        is NasOutcome.Failed -> {
+                            failed++
+                            lastRestoreFailure = "${item.displayName}: ${outcome.lastError}"
+                        }
+                    }
+                }
+            }
+            restoredCount += ok
+            working = false
+            lastActionMessage = if (failed == 0) "已还原 $ok 项。" else "已还原 $ok 项，$failed 项失败。"
+            // 还原成功才问手机端；失败的没搬回去，问了也没有意义。
+            if (ok > 0) phoneRestorePrompt = items.take(ok)
+        }
+    }
+
+    /** 批量彻底删除。调用方必须先做二次确认 —— 这里没有撤销。 */
+    fun deleteMany(items: List<QuarantinedItem>) {
+        val root = root() ?: run { state = QuarantineUiState.MissingConfiguration; return }
+        if (items.isEmpty() || working) return
+        working = true
+        viewModelScope.launch {
+            var ok = 0
+            var failed = 0
+            withClient(root) { client, quarantineRoot, photosRoot ->
+                val repository = QuarantineRepository(client, photosRoot, quarantineRoot)
+                for (item in items) {
+                    when (val outcome = repository.delete(item)) {
+                        NasOutcome.Success -> {
+                            ok++
+                            removeFromListing(item)
+                        }
+                        is NasOutcome.Failed -> {
+                            failed++
+                            lastRestoreFailure = "${item.displayName}: ${outcome.lastError}"
+                        }
+                    }
+                }
+            }
+            working = false
+            lastActionMessage = if (failed == 0) "已永久删除 $ok 项。" else "已删除 $ok 项，$failed 项失败。"
+        }
+    }
+
+    private fun removeFromListing(item: QuarantinedItem) {
+        val current = state as? QuarantineUiState.Listed ?: return
+        state = QuarantineUiState.Listed(
+            current.listing.copy(items = current.listing.items.filter { it.path != item.path })
+        )
+    }
+
+    fun refresh() {
+        val root = root()
+        if (root == null) {
+            state = QuarantineUiState.MissingConfiguration
+            return
+        }
+        state = QuarantineUiState.Loading
+        viewModelScope.launch {
+            withClient(root) { client, quarantineRoot, photosRoot ->
+                val listing = QuarantineRepository(client, photosRoot, quarantineRoot).list()
+                state = QuarantineUiState.Listed(listing)
+            }
+        }
+    }
+
+    /**
+     * 逐项还原。一次只动一个文件，失败就地报告 —— 不做批量还原，因为还原目标目录可能需要新建，
+     * 而"目标已存在"（服务器回 412）是逐项才解释得清的状态。
+     */
+    fun restore(item: QuarantinedItem) {
+        val root = root() ?: run { state = QuarantineUiState.MissingConfiguration; return }
+        viewModelScope.launch {
+            withClient(root) { client, quarantineRoot, photosRoot ->
+                val outcome = QuarantineRepository(client, photosRoot, quarantineRoot).restore(item)
+                when (outcome) {
+                    NasOutcome.Success -> {
+                        restoredCount++
+                        // 从当前清单里摘掉，避免用户以为没生效而重复点。
+                        val current = state as? QuarantineUiState.Listed
+                        if (current != null) {
+                            state = QuarantineUiState.Listed(
+                                current.listing.copy(items = current.listing.items.filter { it.path != item.path })
+                            )
+                        }
+                    }
+
+                    is NasOutcome.Failed -> lastRestoreFailure = outcome.lastError
+                }
+            }
+        }
+    }
+
+    private fun root() = preferences.configuredPhotosRoot()
+
+    /**
+     * 缩略图要拼成完整 URL 才能交给 Coil / MediaMetadataRetriever 去取 —— NasPath 里的中文段
+     * 必须逐段编码，否则服务器按字面量找路径会 404。
+     */
+    fun thumbnailUrl(item: QuarantinedItem): String =
+        preferences.endpoint.trimEnd('/') + item.path.value
+            .split('/')
+            .joinToString("/") { android.net.Uri.encode(it) }
+
+    /** Basic 头自己拼：这条链路不经过 okhttp 的 Credentials，且凭证只在内存里流动、绝不入日志。 */
+    fun authHeader(): String {
+        val raw = "${preferences.username}:${preferences.password}"
+        return "Basic " + android.util.Base64.encodeToString(raw.toByteArray(), android.util.Base64.NO_WRAP)
+    }
+
+    private suspend fun withClient(
+        photosRoot: com.liangqing.photos.nas.NasPath,
+        block: suspend (NasClient, com.liangqing.photos.nas.NasPath, com.liangqing.photos.nas.NasPath) -> Unit
+    ) {
+        val client = WebDavNasClient(WebDavConfig(preferences.endpoint, preferences.username, preferences.password))
+        try {
+            withContext(Dispatchers.IO) {
+                val quarantineRoot =
+                    preferences.configuredQuarantineRoot() ?: photosRoot.child(NasPreferences.LEGACY_QUARANTINE_DIR_NAME)
+                block(client, quarantineRoot, photosRoot)
+            }
+        } catch (e: Exception) {
+            state = QuarantineUiState.Failed(e.message ?: e.javaClass.simpleName)
+        } finally {
+            client.close()
+        }
+    }
+
+}

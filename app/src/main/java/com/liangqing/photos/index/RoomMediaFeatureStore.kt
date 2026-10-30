@@ -1,0 +1,56 @@
+package com.liangqing.photos.index
+
+import com.tabula.v3.data.media.MediaFeatureMeta
+import com.tabula.v3.data.media.MediaFeatureRecord
+import com.tabula.v3.data.media.MediaFeatureStore
+import com.tabula.v3.data.model.MediaFeature
+import com.tabula.v3.data.model.MediaFeatureLookup
+
+/**
+ * [MediaFeatureStore] 的 Room 实现。
+ *
+ * 表里只有命中项（实况 / 屏幕录制），所以整表通常只有几十到几百行 ——
+ * 启动和每轮扫描后都能整表读进内存，筛选时同步查、不碰 IO。
+ */
+class RoomMediaFeatureStore(private val dao: MediaFeatureDao) : MediaFeatureStore {
+
+    @Volatile
+    private var cache: Map<String, MediaFeature> = emptyMap()
+
+    suspend fun reload() {
+        cache = dao.all().associate { row ->
+            row.uri to MediaFeature(row.isLive, row.isScreenRecording)
+        }
+    }
+
+    val lookup: MediaFeatureLookup = MediaFeatureLookup { uri -> cache[uri] }
+
+    override suspend fun replaceAll(records: List<MediaFeatureRecord>) {
+        val now = System.currentTimeMillis()
+        dao.replaceAll(records.map { it.toRow(now) })
+        cache = records.associate { it.uri to MediaFeature(it.isLive, it.isScreenRecording) }
+    }
+
+    override suspend fun count(): Int = dao.count()
+
+    override suspend fun meta(): MediaFeatureMeta? = dao.meta()?.let {
+        MediaFeatureMeta(scannedAt = it.scannedAt, scannedItems = it.scannedItems, hits = it.hits)
+    }
+
+    override suspend fun saveMeta(meta: MediaFeatureMeta) {
+        dao.upsertMeta(
+            ScanMetaRow(
+                scannedAt = meta.scannedAt,
+                scannedItems = meta.scannedItems,
+                hits = meta.hits
+            )
+        )
+    }
+
+    private fun MediaFeatureRecord.toRow(scannedAt: Long) = MediaFeatureRow(
+        uri = uri,
+        isLive = isLive,
+        isScreenRecording = isScreenRecording,
+        scannedAt = scannedAt
+    )
+}

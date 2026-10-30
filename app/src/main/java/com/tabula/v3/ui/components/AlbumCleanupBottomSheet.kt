@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -70,7 +72,12 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.tabula.v3.data.model.Album
+import com.tabula.v3.data.model.CleanupScope
+import com.tabula.v3.data.model.CleanupScopeFilter
 import com.tabula.v3.data.model.ImageFile
+import com.tabula.v3.data.model.MediaClassification
+import com.tabula.v3.data.model.MediaFilter
+import com.tabula.v3.data.model.TimePreset
 import com.tabula.v3.data.repository.AlbumCleanupEngine
 import com.tabula.v3.data.repository.AlbumCleanupInfo
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
@@ -105,12 +112,9 @@ data class MonthInfo(
     val cleanupAlbumId: String get() = "month_${year}_${month}"
     
     val displayName: String get() {
-        val currentYear = Calendar.getInstance().get(Calendar.YEAR)
-        return if (year == currentYear) {
-            "${month}月"
-        } else {
-            "${year}年${month}月"
-        }
+        // 一律带年份：只写「10月」时，跨年的同一段月份在列表里长得一模一样，
+        // 而这里每一行都会被执行成"清掉这一整个月"，认错代价太大。
+        return "${year}年${month}月"
     }
     
     /**
@@ -152,6 +156,205 @@ fun buildMonthInfos(allImages: List<ImageFile>): List<MonthInfo> {
 }
 
 /**
+ * 整理范围的两段筛选（时间 / 类型）。
+ *
+ * 刻意**没有**参考图里的"相册"段 —— 这个面板的主体本来就是相册/月份列表，
+ * 再放一排相册 chip 等于把同一个选择摆两处，还会互相打架。相册的选择继续由列表承担。
+ *
+ * 语言沿用上面的分段控件：圆角 10dp、未选 #F2F2F7 / 暗色 #2C2C2E、选中用 accent 淡底 + accent 字。
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CleanupScopeSection(
+    scope: CleanupScope,
+    onScopeChange: (CleanupScope) -> Unit,
+    accentColor: Color,
+    textColor: Color,
+    secondaryTextColor: Color,
+    isDarkTheme: Boolean,
+    context: android.content.Context,
+    scanState: com.tabula.v3.data.media.FeatureScanUiState = com.tabula.v3.data.media.FeatureScanUiState(),
+    onScan: () -> Unit = {},
+    videosBlocked: Boolean = false
+) {
+    val chipBackground = if (isDarkTheme) Color(0xFF2C2C2E) else Color(0xFFF2F2F7)
+
+    Column(modifier = Modifier.padding(horizontal = 24.dp)) {
+        Text(
+            text = "时间",
+            color = secondaryTextColor,
+            fontSize = 12.sp,
+            modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            TimePreset.entries.filter { it != TimePreset.RANGE }.forEach { preset ->
+                ScopeChip(
+                    label = CleanupScopeFilter.labelOf(preset),
+                    selected = scope.time == preset,
+                    enabled = true,
+                    chipBackground = chipBackground,
+                    accentColor = accentColor,
+                    textColor = textColor,
+                    secondaryTextColor = secondaryTextColor,
+                    onClick = {
+                        HapticFeedback.lightTap(context)
+                        onScopeChange(scope.copy(time = preset))
+                    }
+                )
+            }
+        }
+
+        Text(
+            text = "类型",
+            color = secondaryTextColor,
+            fontSize = 12.sp,
+            modifier = Modifier.padding(top = 14.dp, bottom = 8.dp)
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            TYPE_FILTERS.forEach { filter ->
+                // 实况与屏幕录制要读内嵌元数据，只有全库扫过一遍才有准结果。
+                // 没扫过就置灰并写明原因，比给一个"看起来能用、其实漏一半"的筛选负责。
+                val needsScan = !filter.isCheap && !scanState.hasData
+                ScopeChip(
+                    label = MediaClassification.labelOf(filter),
+                    selected = scope.filter == filter,
+                    enabled = !needsScan,
+                    hint = if (needsScan) "需先扫描" else null,
+                    chipBackground = chipBackground,
+                    accentColor = accentColor,
+                    textColor = textColor,
+                    secondaryTextColor = secondaryTextColor,
+                    onClick = {
+                        HapticFeedback.lightTap(context)
+                        onScopeChange(scope.copy(filter = filter))
+                    }
+                )
+            }
+        }
+
+        if (videosBlocked) {
+            // 「视频」筛不出东西有两种原因：库里确实没有，或者压根没给视频权限。
+            // 后者从界面上完全看不出来（MediaStore 只是安静地返回 0 行），必须写明。
+            Text(
+                text = "系统没有授予「照片和视频」里的视频权限，所以「视频」筛不出内容。" +
+                    "到「设置 → 应用 → 两清 → 权限」里允许视频，回到本页会自动重查。",
+                color = secondaryTextColor,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 10.dp)
+            )
+        }
+
+        // 全库深扫：2.9 万项的库要跑一会儿，所以必须给进度；扫完这两项才会从"需先扫描"变成可选。
+        if (scanState.isScanning) {
+            val percent = (scanState.progress * 100).toInt().coerceIn(0, 100)
+            Text(
+                text = "正在扫描 ${scanState.done} / ${scanState.total}（$percent%）",
+                color = secondaryTextColor,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 14.dp)
+            )
+            androidx.compose.material3.LinearProgressIndicator(
+                progress = { scanState.progress },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp),
+                color = accentColor
+            )
+        } else {
+            Text(
+                text = if (scanState.hasData) {
+                    "已扫 ${scanState.scannedItems} 项，命中 ${scanState.hits} 项实况/屏幕录制；媒体有增删时重扫一次即可。"
+                } else {
+                    "「实况」「屏幕录制」读不到系统列，要先全库扫一次才能筛。"
+                },
+                color = secondaryTextColor,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 14.dp)
+            )
+            androidx.compose.material3.TextButton(
+                onClick = {
+                    HapticFeedback.lightTap(context)
+                    onScan()
+                },
+                modifier = Modifier.padding(top = 2.dp)
+            ) {
+                Text(
+                    text = if (scanState.hasData) "重新扫描全库" else "扫描全库",
+                    color = accentColor,
+                    fontSize = 13.sp
+                )
+            }
+        }
+    }
+}
+
+/** 只有这两类需要扫；其余一次查询就能定完。 */
+private val TYPE_FILTERS = listOf(
+    MediaFilter.ALL,
+    MediaFilter.PHOTO,
+    MediaFilter.VIDEO,
+    MediaFilter.GIF,
+    MediaFilter.RAW,
+    MediaFilter.SCREENSHOT,
+    MediaFilter.PANORAMA,
+    MediaFilter.LIVE,
+    MediaFilter.SCREEN_RECORDING
+)
+
+@Composable
+private fun ScopeChip(
+    label: String,
+    selected: Boolean,
+    enabled: Boolean,
+    chipBackground: Color,
+    accentColor: Color,
+    textColor: Color,
+    secondaryTextColor: Color,
+    hint: String? = null,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .height(34.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(
+                when {
+                    selected -> accentColor.copy(alpha = 0.14f)
+                    else -> chipBackground
+                }
+            )
+            .then(
+                if (selected) Modifier.border(1.dp, accentColor.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
+                else Modifier
+            )
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            fontSize = 13.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            color = when {
+                !enabled -> secondaryTextColor.copy(alpha = 0.55f)
+                selected -> accentColor
+                else -> textColor
+            }
+        )
+        if (hint != null) {
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(text = hint, fontSize = 10.5.sp, color = secondaryTextColor.copy(alpha = 0.7f))
+        }
+    }
+}
+
+/**
  * 图集清理选择底部弹窗
  * 
  * 用于选择要进行清理的图集或月份，显示：
@@ -178,7 +381,18 @@ fun AlbumCleanupBottomSheet(
     selectedMonthId: String? = null,
     onSelectMonth: ((MonthInfo) -> Unit)? = null,
     onStartMonthCleanup: (() -> Unit)? = null,
-    onResetAndStartMonthCleanup: ((MonthInfo) -> Unit)? = null  // 重置并重新开始月份清理（用于已完成的月份）
+    onResetAndStartMonthCleanup: ((MonthInfo) -> Unit)? = null,  // 重置并重新开始月份清理（用于已完成的月份）
+    // 整理范围（时间 / 类型）。相册段由下面的列表本身承担，不重复放。
+    scope: CleanupScope = CleanupScope(),
+    onScopeChange: (CleanupScope) -> Unit = {},
+    /** 时钟从外面传进来，"今天/往年今日"才能被单测和预览稳定地复现。 */
+    nowMillis: Long = System.currentTimeMillis(),
+    /** 深扫缓存：实况/屏幕录制两项只能靠它，没扫过时接口返回 null（= 不知道）。 */
+    featureLookup: com.tabula.v3.data.model.MediaFeatureLookup = com.tabula.v3.data.model.MediaFeatureLookup.NONE,
+    featureScan: com.tabula.v3.data.media.FeatureScanUiState = com.tabula.v3.data.media.FeatureScanUiState(),
+    onScanFeatures: () -> Unit = {},
+    /** 「视频」筛不出东西是因为没授权，而不是因为库里没有。 */
+    videosBlockedByPermission: Boolean = false
 ) {
     val isDarkTheme = LocalIsDarkTheme.current
     val context = LocalContext.current
@@ -205,31 +419,64 @@ fun AlbumCleanupBottomSheet(
         albumCleanupInfos.associateBy { it.album.id }
     }
     
+    /**
+     * 范围生效后的图片集。
+     *
+     * 列表张数、月份分组、开始按钮上的数字必须出自**同一份**筛选结果 ——
+     * 否则会出现面板写着 320 张、点进去还是 29000 张，那比不给筛选更让人误删。
+     * 默认范围直接复用原 List，不为了算一遍而复制 29000 个元素。
+     */
+    val scopedImages by produceState(
+        initialValue = allImages,
+        key1 = allImages,
+        key2 = scope,
+        key3 = featureScan.scannedItems
+    ) {
+        value = if (scope.isDefault) {
+            allImages
+        } else {
+            withContext(Dispatchers.Default) {
+                CleanupScopeFilter.apply(allImages, scope, nowMillis, features = featureLookup)
+            }
+        }
+    }
+
+    val scopedCountByBucket: Map<String?, Int> = remember(scopedImages, scope) {
+        if (scope.isDefault) emptyMap() else scopedImages.groupingBy { it.bucketDisplayName }.eachCount()
+    }
+
+    /** 范围下某图集还剩多少张；默认范围时沿用传入的总数，避免多算一次。 */
+    fun countOf(album: Album): Int =
+        if (scope.isDefault) album.imageCount else scopedCountByBucket[album.name] ?: 0
+
     // 显示所有图集（包括已完成的），已完成的会有特殊标记
     // 排序规则：
     // 1. 普通图集（有照片、未完成）按照片数量降序
     // 2. 已完成的图集
     // 3. 空图集（照片数量为0）放到最后
-    val displayAlbums = remember(albums, cleanupInfoMap) {
-        albums.sortedWith(
+    //
+    // 带范围时，**范围下为 0 张的图集直接不出现** —— 列出来只会让人点进去发现是空的。
+    val displayAlbums = remember(albums, cleanupInfoMap, scope, scopedCountByBucket) {
+        val visible = if (scope.isDefault) albums else albums.filter { (scopedCountByBucket[it.name] ?: 0) > 0 }
+        visible.sortedWith(
             compareBy<Album> { album ->
                 val cleanupInfo = cleanupInfoMap[album.id]
                 val isCompleted = cleanupInfo?.isCompleted == true
-                val isEmpty = album.imageCount == 0
+                val isEmpty = countOf(album) == 0
                 when {
                     isEmpty -> 2        // 空图集放最后
                     isCompleted -> 1    // 已完成的图集次之
                     else -> 0           // 普通图集在前面
                 }
-            }.thenByDescending { it.imageCount }  // 同类别内按照片数量降序排列
+            }.thenByDescending { countOf(it) }  // 同类别内按（范围下的）张数降序排列
         )
     }
-    
+
     // 从图片列表中提取月份分组（按时间倒序排列）
     // 使用 produceState 异步计算，避免大量图片时 UI 卡顿
-    val monthInfos by produceState(initialValue = emptyList<MonthInfo>(), key1 = allImages) {
+    val monthInfos by produceState(initialValue = emptyList<MonthInfo>(), key1 = scopedImages) {
         value = withContext(Dispatchers.Default) {
-            buildMonthInfos(allImages)
+            buildMonthInfos(scopedImages)
         }
     }
     
@@ -301,7 +548,25 @@ fun AlbumCleanupBottomSheet(
             )
             
             Spacer(modifier = Modifier.height(8.dp))
-            
+
+            // 整理范围（时间 / 类型）。只在图集与月份两种专清下有意义；
+            // 全局整理是点完就跳转的，这里给了也不会生效，所以不显示。
+            if (cleanupMode != CleanupMode.GLOBAL) {
+                CleanupScopeSection(
+                    scope = scope,
+                    onScopeChange = onScopeChange,
+                    accentColor = accentColor,
+                    textColor = textColor,
+                    secondaryTextColor = secondaryTextColor,
+                    isDarkTheme = isDarkTheme,
+                    context = context,
+                    scanState = featureScan,
+                    onScan = onScanFeatures,
+                    videosBlocked = videosBlockedByPermission
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+
             // 根据模式显示不同的列表（全局模式会直接跳转，不在这里处理）
             when (cleanupMode) {
                 CleanupMode.GLOBAL -> {
@@ -325,11 +590,21 @@ fun AlbumCleanupBottomSheet(
                                     modifier = Modifier.size(48.dp)
                                 )
                                 Spacer(modifier = Modifier.height(16.dp))
+                                // 带范围时绝不能说"所有图集已整理完毕" —— 那是"这个范围里没有"，
+                                // 说成"整理完了"会让人以为已经清过，直接跳过这批。
                                 Text(
-                                    text = "所有图集已整理完毕",
+                                    text = if (scope.isDefault) "所有图集已整理完毕" else "当前范围下没有图集",
                                     color = secondaryTextColor,
                                     fontSize = 16.sp
                                 )
+                                if (!scope.isDefault) {
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text(
+                                        text = "换个时间或类型，或把范围清回「全部」",
+                                        color = secondaryTextColor,
+                                        fontSize = 12.sp
+                                    )
+                                }
                             }
                         }
                     } else {
@@ -345,6 +620,7 @@ fun AlbumCleanupBottomSheet(
                                 
                                 AlbumCleanupItem(
                                     album = album,
+                                    displayCount = countOf(album),
                                     info = info,
                                     isSelected = isSelected,
                                     isAnalyzing = isAnalyzing,
@@ -440,6 +716,12 @@ fun AlbumCleanupBottomSheet(
                 val selectedMonth = monthInfos.find { it.id == selectedMonthId }
                 val selectedMonthInfo = selectedMonth?.let { monthCleanupInfoMap[it.cleanupAlbumId] }
                 val isMonthCompleted = selectedMonthInfo?.isCompleted == true
+
+                // 月份列表本来就是从 scopedImages 建的，所以这里的张数天然带范围
+                val startCount = when (cleanupMode) {
+                    CleanupMode.MONTH -> selectedMonth?.imageCount ?: 0
+                    else -> selectedAlbum?.let { countOf(it) } ?: 0
+                }
                 
                 Button(
                     onClick = {
@@ -493,7 +775,12 @@ fun AlbumCleanupBottomSheet(
                         )
                     } else {
                         Text(
-                            text = "开始整理",
+                            text = when {
+                                // 按钮上复述真实张数：范围一改，这里必须跟着变，
+                                // 否则"选了 GIF 却还写着 29000 张"会让人怀疑筛选没生效。
+                                scope.isDefault -> "开始整理"
+                                else -> "开始整理 · $startCount 张"
+                            },
                             color = Color.White,
                             fontWeight = FontWeight.Bold,
                             fontSize = 16.sp
@@ -577,6 +864,7 @@ fun AlbumCleanupBottomSheet(
 @Composable
 private fun AlbumCleanupItem(
     album: Album,
+    displayCount: Int,
     info: AlbumCleanupInfo?,
     isSelected: Boolean,
     isAnalyzing: Boolean,
@@ -676,7 +964,7 @@ private fun AlbumCleanupItem(
             Spacer(modifier = Modifier.height(2.dp))
             
             Text(
-                text = "${album.imageCount} 张",
+                text = "$displayCount 张",
                 color = secondaryTextColor,
                 fontSize = 13.sp
             )

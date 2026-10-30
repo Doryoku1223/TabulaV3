@@ -108,8 +108,8 @@ import com.tabula.v3.ui.components.MediaBadgeRow
 import com.tabula.v3.ui.components.MotionPhotoPlayer
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.theme.TabulaColors
-import com.tabula.v3.ui.util.DragSelectState
-import com.tabula.v3.ui.util.gridDragHandler
+import com.tabula.v3.ui.util.StringDragSelectState
+import com.tabula.v3.ui.util.gridDragHandlerString
 import com.tabula.v3.ui.util.gridDragHandlerLongPress
 import com.tabula.v3.ui.util.HapticFeedback
 import com.tabula.v3.ui.util.ItemBounds
@@ -153,7 +153,9 @@ fun RecycleBinScreen(
     
     // 多选模式状态
     var isSelectionMode by remember { mutableStateOf(false) }
-    var selectedImages by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    // 选择集用 URI 键而不是 MediaStore id：照片与视频两张表的 id 会重号，
+    // 用 id 会让"勾中一个视频"同时选中同号照片，还原/彻底删除就打错对象。
+    var selectedImages by remember { mutableStateOf<Set<String>>(emptySet()) }
     
     // 长按操作菜单
     val sheetState = rememberModalBottomSheetState()
@@ -181,9 +183,9 @@ fun RecycleBinScreen(
     
     // 滑动多选状态
     val dragSelectState = remember(sortedImages) {
-        DragSelectState(
+        StringDragSelectState(
             items = { sortedImages },
-            itemKey = { it.id },
+            itemKey = { it.key },
             selectedIds = { selectedImages },
             onSelectionChange = { newSelection ->
                 selectedImages = newSelection
@@ -229,15 +231,15 @@ fun RecycleBinScreen(
                         selectedImages = emptySet()
                     },
                     onRestoreSelected = {
-                        selectedImages.forEach { id ->
-                            deletedImages.find { it.id == id }?.let { onRestore(it) }
+                        selectedImages.forEach { key ->
+                            deletedImages.find { it.key == key }?.let { onRestore(it) }
                         }
                         isSelectionMode = false
                         selectedImages = emptySet()
                     },
                     onDeleteSelected = {
-                        val imagesToDelete = selectedImages.mapNotNull { id ->
-                            deletedImages.find { it.id == id }
+                        val imagesToDelete = selectedImages.mapNotNull { key ->
+                            deletedImages.find { it.key == key }
                         }
                         if (imagesToDelete.isNotEmpty()) {
                             onPermanentDeleteBatch(imagesToDelete)
@@ -279,7 +281,7 @@ fun RecycleBinScreen(
                     state = staggeredGridState,
                     modifier = Modifier
                         .fillMaxSize()
-                        .gridDragHandler(dragSelectState, isSelectionMode = isSelectionMode),
+                        .gridDragHandlerString(dragSelectState, isSelectionMode = isSelectionMode),
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
@@ -289,8 +291,8 @@ fun RecycleBinScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp), // 增加间距
                     verticalItemSpacing = 12.dp
                 ) {
-                    items(sortedImages, key = { it.id }) { image ->
-                        val isSelected = selectedImages.contains(image.id)
+                    items(sortedImages, key = { it.key }) { image ->
+                        val isSelected = selectedImages.contains(image.key)
                         
                         // 使用 Box 包装并注册位置（窗口坐标系），仅多选模式下追踪位置
                         Box(
@@ -299,7 +301,7 @@ fun RecycleBinScreen(
                                     val position = coordinates.positionInWindow()
                                     val size = coordinates.size
                                     dragSelectState.registerItemBounds(
-                                        image.id,
+                                        image.key,
                                         ItemBounds(
                                             left = position.x,
                                             top = position.y,
@@ -321,9 +323,9 @@ fun RecycleBinScreen(
                                         // 在多选模式下切换选中
                                         if (!isSelected) HapticFeedback.lightTap(context)
                                         selectedImages = if (isSelected) {
-                                            selectedImages - image.id
+                                            selectedImages - image.key
                                         } else {
-                                            selectedImages + image.id
+                                            selectedImages + image.key
                                         }
                                     } else {
                                         // 打开全屏查看
@@ -336,7 +338,7 @@ fun RecycleBinScreen(
                                         // 进入多选模式，触发振动
                                         HapticFeedback.mediumTap(context)
                                         isSelectionMode = true
-                                        selectedImages = setOf(image.id)
+                                        selectedImages = setOf(image.key)
                                     }
                                 }
                             )

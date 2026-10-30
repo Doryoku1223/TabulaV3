@@ -1,0 +1,114 @@
+package com.liangqing.photos.nas
+
+import com.liangqing.photos.sync.Identities
+import com.liangqing.photos.sync.Identity
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+
+data class NasScanResult(
+    val identities: Map<Identity, Set<String>>,
+    val mediaFiles: Int,
+    val directoriesVisited: Int,
+    val incompleteBecause: List<String>
+) {
+    val isComplete: Boolean get() = incompleteBecause.isEmpty()
+}
+
+class NasScanner(
+    private val client: NasClient,
+    private val extensions: Set<String> = DEFAULT_EXTENSIONS,
+    private val excludedPrefixes: Set<NasPath> = emptySet(),
+    /**
+     * 同时发几个 PROPFIND。
+     *
+     * 实测（现网 NAS，320 目录 / 28276 文件 / 25 MB）：
+     * 串行 8.4 秒（冷机首轮 46 秒，磁盘刚唤醒），并发 4 → 4.3 秒，并发 8 → 3.05 秒，并发 16 → 2.17 秒。
+     * 极空间只接受 `Depth: 0/1`（2 / 3 / infinity 一律 403），所以拿不到"一个请求整棵树"，
+     * 并发是这里唯一的杠杆。默认 8 是拐点前后最稳的一档：再抬收益递减，而并发越高越容易撞上服务端限流。
+     */
+    private val concurrency: Int = DEFAULT_CONCURRENCY
+) {
+
+    private val identities = LinkedHashMap<Identity, MutableSet<String>>()
+    private val problems = mutableListOf<String>()
+    private var mediaFiles = 0
+    private var directoriesVisited = 0
+
+    suspend fun scan(roots: List<NasPath>): NasScanResult {
+        identities.clear()
+        problems.clear()
+        mediaFiles = 0
+        directoriesVisited = 0
+
+        // 逐层并发：同一层里并发受限，合并时按发起顺序串起来，结果与串行版本逐项一致。
+        // 这样"哪一轮读了哪些目录"完全可复现，出问题能直接和串行实现对照。
+        var frontier = roots.filterNot(::isExcluded)
+        val gate = Semaphore(concurrency.coerceAtLeast(1))
+
+        while (frontier.isNotEmpty()) {
+            val listings = coroutineScope {
+                frontier.map { directory ->
+                    async {
+                        gate.withPermit { client.listDirectory(directory) }
+                    }
+                }.awaitAll()
+            }
+
+            val next = mutableListOf<NasPath>()
+            frontier.forEachIndexed { index, directory ->
+                directoriesVisited++
+                when (val listing = listings[index]) {
+                    is DirListing.Found -> listing.entries.forEach { item ->
+                        when {
+                            // Depth:1 的响应包含目录自身，不跳过就会无限自环。
+                            item.path == directory -> Unit
+
+                            item.isCollection -> if (!isExcluded(item.path)) next.add(item.path)
+
+                            else -> acceptFile(directory, item)
+                        }
+                    }
+
+                    // 404 也记为问题：配置的前缀打错或共享被改名时，宁可整轮不产出删除候选，
+                    // 也不能把它读成"这个目录空了"，那会伪装成全库被删。
+                    DirListing.NotFound -> problems += "${directory.value} (404)"
+
+                    is DirListing.Failed -> problems += "${directory.value} (${listing.lastError})"
+                }
+            }
+            frontier = next
+        }
+
+        return NasScanResult(identities, mediaFiles, directoriesVisited, problems)
+    }
+
+    private fun acceptFile(directory: NasPath, item: NasItem) {
+        val extension = item.displayName.substringAfterLast('.', "").lowercase()
+        if (extension !in extensions) return
+
+        val size = item.sizeBytes
+        if (size == null) {
+            problems += "${item.path.value} (无 getcontentlength)"
+            return
+        }
+
+        val identity = Identities.of(item.displayName, size)
+        identities.getOrPut(identity) { LinkedHashSet() }.add(item.path.value)
+        mediaFiles++
+    }
+
+    private fun isExcluded(path: NasPath): Boolean =
+        excludedPrefixes.any { path.startsWith(it) }
+
+    companion object {
+        const val DEFAULT_CONCURRENCY = 8
+
+        val DEFAULT_EXTENSIONS = setOf(
+            "jpg", "jpeg", "heic", "heif", "png", "gif", "webp", "dng",
+            "mp4", "mov", "3gp", "mkv", "avi", "webm"
+        )
+    }
+}

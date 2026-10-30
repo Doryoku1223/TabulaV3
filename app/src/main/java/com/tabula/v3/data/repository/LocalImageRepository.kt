@@ -3,11 +3,19 @@ package com.tabula.v3.data.repository
 import android.content.ContentResolver
 import android.content.ContentUris
 import android.content.Context
+import android.database.Cursor
 import android.os.Bundle
 import android.provider.MediaStore
 import com.tabula.v3.data.model.ImageFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
+/**
+ * `DATE_TAKEN` 可空且单位是秒。截图与转存文件常为 NULL，返回 null 让卡片退回用 `DATE_MODIFIED`。
+ * 列不在本次投影里时 getColumnIndex 给 -1，同样返回 null，所以调用方不必各自判分支。
+ */
+private fun Cursor.millisOrNull(column: Int): Long? =
+    if (column < 0 || isNull(column)) null else getLong(column) * 1000
 
 /**
  * 本地图片仓库
@@ -99,12 +107,14 @@ class LocalImageRepository(private val context: Context) {
             MediaStore.Images.Media._ID,
             MediaStore.Images.Media.DISPLAY_NAME,
             MediaStore.Images.Media.DATE_MODIFIED,
+            MediaStore.Images.Media.DATE_TAKEN,
             MediaStore.Images.Media.SIZE,
             MediaStore.Images.Media.WIDTH,
             MediaStore.Images.Media.HEIGHT,
             MediaStore.Images.Media.BUCKET_DISPLAY_NAME,
             MediaStore.Images.Media.ORIENTATION,
-            MediaStore.Images.Media.RELATIVE_PATH
+            MediaStore.Images.Media.RELATIVE_PATH,
+            MediaStore.Images.Media.MIME_TYPE
         )
 
         contentResolver.query(
@@ -123,6 +133,7 @@ class LocalImageRepository(private val context: Context) {
             val bucketColumn = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.BUCKET_DISPLAY_NAME)
             val orientationColumn = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.ORIENTATION)
             val relativePathColumn = cursor.getColumnIndex(MediaStore.Images.Media.RELATIVE_PATH)
+            val dateTakenColumn = cursor.getColumnIndex(MediaStore.Images.Media.DATE_TAKEN)
 
             while (cursor.moveToNext()) {
                 // 检查是否在 Tabula 图集路径下
@@ -154,7 +165,8 @@ class LocalImageRepository(private val context: Context) {
                         width = cursor.getInt(widthColumn),
                         height = cursor.getInt(heightColumn),
                         bucketDisplayName = cursor.getString(bucketColumn),
-                        orientation = cursor.getInt(orientationColumn)
+                        orientation = cursor.getInt(orientationColumn),
+                        dateTaken = cursor.millisOrNull(dateTakenColumn)
                     )
                 )
             }
@@ -487,6 +499,7 @@ class LocalImageRepository(private val context: Context) {
             MediaStore.Images.Media._ID,
             MediaStore.Images.Media.DISPLAY_NAME,
             MediaStore.Images.Media.DATE_MODIFIED,
+            MediaStore.Images.Media.DATE_TAKEN,
             MediaStore.Images.Media.SIZE,
             MediaStore.Images.Media.WIDTH,
             MediaStore.Images.Media.HEIGHT,
@@ -511,6 +524,8 @@ class LocalImageRepository(private val context: Context) {
             val bucketColumn = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.BUCKET_DISPLAY_NAME)
             val orientationColumn = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.ORIENTATION)
             val relativePathColumn = cursor.getColumnIndex(MediaStore.Images.Media.RELATIVE_PATH)
+            val mimeTypeColumn = cursor.getColumnIndex(MediaStore.Images.Media.MIME_TYPE)
+            val dateTakenColumn = cursor.getColumnIndex(MediaStore.Images.Media.DATE_TAKEN)
 
             while (cursor.moveToNext()) {
                 val id = cursor.getLong(idColumn)
@@ -532,7 +547,10 @@ class LocalImageRepository(private val context: Context) {
                     width = cursor.getInt(widthColumn),
                     height = cursor.getInt(heightColumn),
                     bucketDisplayName = bucketDisplayName,
-                    orientation = cursor.getInt(orientationColumn)
+                    orientation = cursor.getInt(orientationColumn),
+                    dateTaken = cursor.millisOrNull(dateTakenColumn),
+                    mimeType = if (mimeTypeColumn >= 0) cursor.getString(mimeTypeColumn) else null,
+                    relativePath = relativePath
                 )
 
                 allImages.add(imageFile)
@@ -569,6 +587,65 @@ class LocalImageRepository(private val context: Context) {
 
         LoadResult(allImages, imagesExcludingTabula, systemBuckets)
     }
+
+    /**
+     * 视频池：与 [loadAllData] 同构，但只查 `MediaStore.Video`，且**不**参与图集/封面统计。
+     *
+     * 刻意不与照片合成一个池子：两张表的 `_ID` 各自自增、必然重号，而冷却期、已删过滤、
+     * 图集标签这些机制全都以裸 `id` 为键 —— 混在一起会让"删掉视频 42"顺带把照片 42 也过滤掉。
+     * 所以整理对象二选一，同一轮池子里只可能是一种媒体。
+     */
+    suspend fun loadVideos(sortOrder: SortOrder = SortOrder.DATE_MODIFIED_DESC): List<ImageFile> =
+        withContext(Dispatchers.IO) {
+            val videos = mutableListOf<ImageFile>()
+            val projection = arrayOf(
+                MediaStore.Video.Media._ID,
+                MediaStore.Video.Media.DISPLAY_NAME,
+                MediaStore.Video.Media.DATE_MODIFIED,
+                MediaStore.Video.Media.SIZE,
+                MediaStore.Video.Media.WIDTH,
+                MediaStore.Video.Media.HEIGHT,
+                MediaStore.Video.Media.BUCKET_DISPLAY_NAME,
+                MediaStore.Video.Media.RELATIVE_PATH,
+                MediaStore.Video.Media.MIME_TYPE
+            )
+            contentResolver.query(
+                MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                projection,
+                null,
+                null,
+                sortOrder.toSqlString()
+            )?.use { cursor ->
+                val idColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media._ID)
+                val nameColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DISPLAY_NAME)
+                val dateColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DATE_MODIFIED)
+                val sizeColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.SIZE)
+                val widthColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.WIDTH)
+                val heightColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.HEIGHT)
+                val bucketColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.BUCKET_DISPLAY_NAME)
+                val relativePathColumn = cursor.getColumnIndex(MediaStore.Video.Media.RELATIVE_PATH)
+                val mimeTypeColumn = cursor.getColumnIndex(MediaStore.Video.Media.MIME_TYPE)
+
+                while (cursor.moveToNext()) {
+                    val id = cursor.getLong(idColumn)
+                    videos += ImageFile(
+                        id = id,
+                        uri = ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id),
+                        displayName = cursor.getString(nameColumn) ?: "unknown",
+                        // DATE_MODIFIED 是秒，全应用的日期一律毫秒，不乘 1000 会让卡片显示 1970
+                        dateModified = cursor.getLong(dateColumn) * 1000,
+                        size = cursor.getLong(sizeColumn),
+                        width = cursor.getInt(widthColumn),
+                        height = cursor.getInt(heightColumn),
+                        bucketDisplayName = cursor.getString(bucketColumn),
+                        isVideo = true,
+                        mimeType = if (mimeTypeColumn >= 0) cursor.getString(mimeTypeColumn) else null,
+                        relativePath = if (relativePathColumn >= 0) cursor.getString(relativePathColumn) ?: "" else ""
+                    )
+                }
+            }
+            videos
+        }
 
     /**
      * 排序方式枚举

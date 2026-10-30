@@ -4,6 +4,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.ksp)
 }
 
 kotlin {
@@ -23,13 +24,17 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.tabula.v3"
+        applicationId = "com.liangqing.photos"
         minSdk = 31
         targetSdk = 36
-        versionCode = 3
-        versionName = "3.3.3"
+        versionCode = 34
+        versionName = "0.22.2-liangqing"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        ksp {
+            arg("room.schemaLocation", "$projectDir/schemas")
+        }
     }
 
     buildTypes {
@@ -87,10 +92,19 @@ dependencies {
     // Media Session (for Fluid Cloud)
     implementation(libs.androidx.media)
 
+    // WebDAV transport (NAS mirror)
+    implementation(libs.okhttp)
+
+    // Room identity index
+    implementation(libs.room.runtime)
+    implementation(libs.room.ktx)
+    ksp(libs.room.compiler)
+
     // Debug
     debugImplementation(libs.androidx.ui.tooling)
 
     // Tests
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
 }

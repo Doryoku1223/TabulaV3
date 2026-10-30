@@ -70,9 +70,63 @@ class RecommendationEngine(
                 preferences.cleanupExpiredSimilarGroupRecords()
                 getSimilarBatch(filteredImages)
             }
+            RecommendMode.DATE_DESC -> getSweepBatch(filteredImages, batchSize, ascending = false, keyOf = OrderedSweep.BY_DATE)
+            RecommendMode.DATE_ASC -> getSweepBatch(filteredImages, batchSize, ascending = true, keyOf = OrderedSweep.BY_DATE)
+            RecommendMode.SIZE_DESC -> getSweepBatch(filteredImages, batchSize, ascending = false, keyOf = OrderedSweep.BY_SIZE)
+            RecommendMode.SIZE_ASC -> getSweepBatch(filteredImages, batchSize, ascending = true, keyOf = OrderedSweep.BY_SIZE)
         }
     }
+
+    /**
+     * 顺序扫库模式：按游标键（照片时间或文件大小）顺序把整个库过一遍。
+     *
+     * 游标用 (键值, URI) 复合全序 —— 日期只到秒、连拍常落在同一秒，而文件大小更容易整批相同；
+     * 只比键值会让并列那一组要么被跳过要么被重复。
+     * 扫到末尾时返回空批次让界面出一次完成页，用户点「继续」再从头开始。
+     */
+    private fun getSweepBatch(
+        allImages: List<ImageFile>,
+        batchSize: Int,
+        ascending: Boolean,
+        keyOf: (ImageFile) -> Long
+    ): List<ImageFile> {
+        if (preferences.sweepDone) {
+            // 完成页已经给过一次，用户点「继续」= 从头重开一轮
+            preferences.sweepDone = false
+            preferences.sweepCursorKey = OrderedSweep.NO_CURSOR
+            preferences.sweepCursorUri = ""
+        }
+
+        val result = OrderedSweep.next(
+            images = allImages,
+            cursorKey = preferences.sweepCursorKey,
+            cursorUri = preferences.sweepCursorUri,
+            batchSize = batchSize,
+            ascending = ascending,
+            keyOf = keyOf
+        )
+
+        if (result.exhausted) {
+            preferences.sweepDone = true
+            return emptyList()
+        }
+
+        val (key, uri) = OrderedSweep.cursorOf(result.batch.last(), keyOf)
+        preferences.sweepCursorKey = key
+        preferences.sweepCursorUri = uri
+        return result.batch
+    }
     
+    /**
+     * 换整理范围（时间/相册/类型）等于换池子：游标记的是旧池子里的位置，
+     * 不清零就会在新池子的中途继续，用户看到的就是"少了一批"。
+     */
+    fun resetSweepCursor() {
+        preferences.sweepCursorKey = OrderedSweep.NO_CURSOR
+        preferences.sweepCursorUri = ""
+        preferences.sweepDone = false
+    }
+
     /**
      * 过滤掉被屏蔽图集的照片
      * 
@@ -160,8 +214,8 @@ class RecommendationEngine(
      * 
      * @param imageIds 要移除的照片ID列表
      */
-    fun removeFromCooldown(imageIds: List<Long>) {
-        preferences.removeImagesFromCooldown(imageIds)
+    fun removeFromCooldown(imageKeys: List<String>) {
+        preferences.removeImagesFromCooldown(imageKeys)
     }
     
     /**
@@ -174,43 +228,43 @@ class RecommendationEngine(
         allImages: List<ImageFile>,
         batchSize: Int
     ): List<ImageFile> {
-        // 一次性获取所有冷却中的图片ID
-        val cooldownIds = preferences.getCooldownImageIds()
+        // 一次性获取所有冷却中的图片键
+        val cooldownKeys = preferences.getCooldownImageKeys()
         
         // 分离可用照片和冷却中的照片
         val (cooldownImages, availableImages) = allImages.partition { 
-            it.id in cooldownIds
+            it.key in cooldownKeys
         }
         
         val result = mutableListOf<ImageFile>()
-        val usedIds = mutableSetOf<Long>()  // 防止批次内重复
+        val usedKeys = mutableSetOf<String>()  // 防止批次内重复
         
         // 优先从可用照片中随机抽取
         val shuffledAvailable = availableImages.shuffled()
         val newlyPicked = shuffledAvailable.take(batchSize)
         for (img in newlyPicked) {
-            if (img.id !in usedIds) {
+            if (img.key !in usedKeys) {
                 result.add(img)
-                usedIds.add(img.id)
+                usedKeys.add(img.key)
             }
         }
         
         // 如果可用照片不足，从冷却中的照片补充（优先选择冷却期即将结束的）
         if (result.size < batchSize && cooldownImages.isNotEmpty()) {
             val sortedCooldown = cooldownImages.sortedBy { 
-                preferences.getImagePickedTimestamp(it.id) 
+                preferences.getImagePickedTimestamp(it.key) 
             }
             for (img in sortedCooldown) {
                 if (result.size >= batchSize) break
-                if (img.id !in usedIds) {
+                if (img.key !in usedKeys) {
                     result.add(img)
-                    usedIds.add(img.id)
+                    usedKeys.add(img.key)
                 }
             }
         }
         
         // 只记录新抽取的照片（不在冷却中的），避免重置从冷却中补充的照片的冷却期
-        preferences.recordImagesPicked(newlyPicked.map { it.id })
+        preferences.recordImagesPicked(newlyPicked.map { it.key })
         
         // 如果总照片数 <= batchSize，清理冷却池避免无限循环
         if (allImages.size <= batchSize) {

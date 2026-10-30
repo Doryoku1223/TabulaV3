@@ -24,7 +24,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Shuffle
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.TrendingDown
+import androidx.compose.material.icons.outlined.TrendingUp
 import androidx.compose.material.icons.rounded.SwipeRight
 import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material3.Button
@@ -741,6 +745,58 @@ private fun RecommendModePage(
             onClick = {
                 HapticFeedback.lightTap(context)
                 onSelect(RecommendMode.SIMILAR)
+            }
+        )
+        
+        Spacer(modifier = Modifier.height(12.dp))
+        
+        iOS18OptionCard(
+            icon = Icons.Outlined.Schedule,
+            title = "由新到旧",
+            description = "按照片时间从新往旧一批批过，适合定期清理新增照片",
+            isSelected = selected == RecommendMode.DATE_DESC,
+            onClick = {
+                HapticFeedback.lightTap(context)
+                onSelect(RecommendMode.DATE_DESC)
+            }
+        )
+        
+        Spacer(modifier = Modifier.height(12.dp))
+        
+        iOS18OptionCard(
+            icon = Icons.Outlined.History,
+            title = "由旧到新",
+            description = "按照片时间从旧往新过，先把最久没动的清完",
+            isSelected = selected == RecommendMode.DATE_ASC,
+            onClick = {
+                HapticFeedback.lightTap(context)
+                onSelect(RecommendMode.DATE_ASC)
+            }
+        )
+        
+        Spacer(modifier = Modifier.height(12.dp))
+        
+        iOS18OptionCard(
+            icon = Icons.Outlined.TrendingDown,
+            title = "由大到小",
+            description = "按文件占用从大往小过，腾空间时先处理最贵的几张",
+            isSelected = selected == RecommendMode.SIZE_DESC,
+            onClick = {
+                HapticFeedback.lightTap(context)
+                onSelect(RecommendMode.SIZE_DESC)
+            }
+        )
+        
+        Spacer(modifier = Modifier.height(12.dp))
+        
+        iOS18OptionCard(
+            icon = Icons.Outlined.TrendingUp,
+            title = "由小到大",
+            description = "按文件占用从小到大过，先把零碎的清完",
+            isSelected = selected == RecommendMode.SIZE_ASC,
+            onClick = {
+                HapticFeedback.lightTap(context)
+                onSelect(RecommendMode.SIZE_ASC)
             }
         )
         

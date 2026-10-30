@@ -1,0 +1,291 @@
+package com.liangqing.photos.app
+
+import android.app.Application
+import android.content.IntentSender
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.liangqing.photos.di.SyncGraph
+import com.liangqing.photos.nas.NasClient
+import com.liangqing.photos.nas.NasConnectivityProbe
+import com.liangqing.photos.nas.PathProbeReport
+import com.liangqing.photos.nas.NasPath
+import com.liangqing.photos.nas.NasScanner
+import com.liangqing.photos.nas.WebDavConfig
+import com.liangqing.photos.nas.WebDavNasClient
+import com.liangqing.photos.phone.AndroidMediaRowSource
+import com.liangqing.photos.phone.PhoneFolder
+import com.liangqing.photos.phone.PhoneMediaSource
+import com.liangqing.photos.sync.AbortReason
+import com.liangqing.photos.sync.BacklogReport
+import com.liangqing.photos.sync.PhoneDeletion
+import com.liangqing.photos.sync.SyncExecutor
+import com.liangqing.photos.sync.SyncPolicy
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+sealed interface SyncUiState {
+    data object Idle : SyncUiState
+    data object Scanning : SyncUiState
+    data class Planned(
+        val preview: SyncPreview,
+        val nasFiles: Int,
+        val phoneFiles: Int,
+        val backlog: BacklogReport,
+        val probe: PathProbeReport? = null
+    ) : SyncUiState
+
+    data class Executed(val report: com.liangqing.photos.sync.ExecutionReport, val preview: SyncPreview) : SyncUiState
+
+    /** §4.5.1 熔断恢复的结果：只写基线，两侧文件都没动。 */
+    data class RebaseReported(val report: com.liangqing.photos.sync.ExecutionReport) : SyncUiState
+
+    /** §4.8.3 一次性积压清理的结果。 */
+    data class BacklogCleaned(val report: com.liangqing.photos.sync.ExecutionReport) : SyncUiState
+
+    data class Failed(val message: String) : SyncUiState
+    data object MissingConfiguration : SyncUiState
+}
+
+class NasSyncViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val preferences = NasPreferences(application)
+    private val index = SyncGraph.repository(application)
+    private val phoneDeleter = MediaStorePhoneDeleter(application.contentResolver)
+
+    var state: SyncUiState by mutableStateOf(SyncUiState.Idle)
+        private set
+
+    /** 备份范围（手机文件夹）。空集合 = 全部，与 NasPreferences.syncFolders 同义。 */
+    var syncFolders: Set<String> by mutableStateOf(preferences.syncFolders)
+        private set
+
+    /** 手机上的文件夹清单，进"备份范围"页时加载一次。 */
+    var phoneFolders: List<PhoneFolder> by mutableStateOf(emptyList())
+        private set
+
+    var foldersLoading: Boolean by mutableStateOf(false)
+        private set
+
+    fun loadPhoneFolders() {
+        if (foldersLoading) return
+        foldersLoading = true
+        viewModelScope.launch(Dispatchers.IO) {
+            val folders = PhoneMediaSource(AndroidMediaRowSource(getApplication<Application>().contentResolver)).folders()
+            withContext(Dispatchers.Main) {
+                phoneFolders = folders
+                foldersLoading = false
+            }
+        }
+    }
+
+    fun updateSyncFolders(folders: Set<String>) {
+        syncFolders = folders
+        preferences.syncFolders = folders
+    }
+
+    /**
+     * 必须是 Compose state。之前是普通 var：updatePolicy() 写了偏好、也重新赋值了，
+     * 但 Compose 不会因此重组，于是开关的 checked 仍是旧值 —— 用户看到的就是
+     * "按下去弹回去、要反复按"，开和关都难。
+     */
+    var policy: SyncPolicy by mutableStateOf(preferences.policy())
+        private set
+
+    val endpoint: String get() = preferences.endpoint
+    val username: String get() = preferences.username
+    val shareName: String get() = preferences.shareName
+    val photosBackupPath: String get() = preferences.photosBackupRelativePath
+    val quarantinePath: String get() = preferences.quarantineRelativePath
+    val password: String get() = preferences.password
+
+    private var proposed: ProposedSync? = null
+    private var activeRoot: NasPath? = null
+    private var lastProbe: PathProbeReport? = null
+
+    /** 执行后待用户确认的系统"移入回收站"请求；界面取出后仍需调用 [notifyConsentHandled] 回到预览态。 */
+    fun pendingConsentRequest(): IntentSender? = phoneDeleter.consumeIntentSender()
+
+    /** 手机独有清单手删后待系统确认的项数。>0 时界面必须给出"去确认"的入口，否则用户会以为已经删了。 */
+    var phoneOnlyAwaitingConsent: Int by mutableStateOf(0)
+        private set
+
+    /**
+     * 手机独有项的手动删除：只把勾选的那几项送进手机系统回收站。
+     *
+     * 刻意不经过 SyncPlanner/SyncExecutor，也不写删除台账 —— 台账的意义是"下轮 NAS 上该看到它消失"，
+     * 而这些条目 NAS 上本来就没有，记一笔反而会让引擎去等一个永不会发生的消失。
+     */
+    fun deletePhoneOnly(uris: List<String>) {
+        if (uris.isEmpty()) return
+        viewModelScope.launch {
+            when (val outcome = phoneDeleter.moveToTrash(uris)) {
+                is PhoneDeletion.NeedsUserConsent -> phoneOnlyAwaitingConsent = uris.size
+                is PhoneDeletion.Failed -> state = SyncUiState.Failed("移入回收站失败：${outcome.reason}")
+                is PhoneDeletion.Done -> phoneOnlyAwaitingConsent = 0
+            }
+        }
+    }
+
+    fun notifyPhoneOnlyConsentHandled() {
+        phoneOnlyAwaitingConsent = 0
+        proposed?.let { state = it.planned() }
+    }
+
+    fun notifyConsentHandled() {
+        val proposal = proposed ?: return
+        state = proposal.planned()
+    }
+
+    private fun ProposedSync.planned() = SyncUiState.Planned(
+        preview = buildPreview(plan, observed, scanProblems),
+        nasFiles = nasMediaFiles,
+        phoneFiles = phoneEntries,
+        backlog = backlog,
+        probe = lastProbe
+    )
+
+    fun scanAndPlan() {
+        val root = preferences.configuredPhotosRoot()
+        if (root == null || username.isBlank() || password.isBlank()) {
+            state = SyncUiState.MissingConfiguration
+            return
+        }
+
+        activeRoot = root
+        state = SyncUiState.Scanning
+        viewModelScope.launch {
+            withClient(root) { client ->
+                val proposal = coordinator(client, root).scanAndPlan(listOf(root), preferences.syncFolders)
+                proposed = proposal
+                // 只在扫描失败时逐级定位，成功时不多打这几个请求。
+                lastProbe = if (proposal.scanProblems.isEmpty()) {
+                    null
+                } else {
+                    NasConnectivityProbe(client).probe(root)
+                }
+                state = proposal.planned()
+            }
+        }
+    }
+
+    /** 唯一允许执行删除的入口：未预览、被熔断、或无可执行项时一律拒绝。 */
+    fun confirmAndExecute() {
+        val proposal = proposed ?: return
+        val root = activeRoot ?: return
+        val preview = buildPreview(proposal.plan, proposal.observed, proposal.scanProblems)
+        if (!preview.canExecute) {
+            state = proposal.planned()
+            return
+        }
+
+        state = SyncUiState.Scanning
+        viewModelScope.launch {
+            withClient(root) { client ->
+                val report = coordinator(client, root).apply(proposal)
+                state = SyncUiState.Executed(report, preview)
+            }
+        }
+    }
+
+    /**
+     * §4.5.1：规模熔断后的唯一出口。零删除 —— 只把"NAS 上已消失"承认进基线，
+     * 否则下一轮会对着同一份旧基线重算出同一批消失并再次熔断，工具永久不可用。
+     */
+    fun rebaseAndCommit() {
+        val proposal = proposed ?: return
+        val root = activeRoot ?: return
+        if (proposal.plan.abort != AbortReason.SCALE_CIRCUIT_BREAKER) return
+
+        state = SyncUiState.Scanning
+        viewModelScope.launch {
+            withClient(root) { client ->
+                state = SyncUiState.RebaseReported(coordinator(client, root).rebase(proposal))
+            }
+        }
+    }
+
+    /** §4.8.3 第 ③ 步：清单已由界面勾选并二次确认后才会走到这里。闸门拦下时直接拒绝。 */
+    fun cleanBacklog() {
+        val proposal = proposed ?: return
+        val root = activeRoot ?: return
+        if (!proposal.backlog.canCleanUp) return
+
+        state = SyncUiState.Scanning
+        viewModelScope.launch {
+            withClient(root) { client ->
+                state = SyncUiState.BacklogCleaned(coordinator(client, root).cleanBacklog(proposal))
+            }
+        }
+    }
+
+    fun updatePolicy(mirrorOnPhoneDelete: Boolean, mirrorOnNasDelete: Boolean, allowBulk: Boolean) {
+        preferences.setMirrorOnPhoneDelete(mirrorOnPhoneDelete)
+        preferences.setMirrorOnNasDelete(mirrorOnNasDelete)
+        preferences.setAllowBulkMirror(allowBulk)
+        policy = preferences.policy()
+    }
+
+    /** 拼出 NAS 上某个绝对路径的完整 URL（中文段逐段编码），供清单里的缩略图直接用。 */
+    fun urlFor(nasPath: String): String =
+        preferences.endpoint.trimEnd('/') + nasPath.split('/').joinToString("/") { android.net.Uri.encode(it) }
+
+    /** Basic 头只在内存里拼，绝不写日志。 */
+    fun authHeader(): String =
+        "Basic " + android.util.Base64.encodeToString(
+            "${preferences.username}:${preferences.password}".toByteArray(),
+            android.util.Base64.NO_WRAP
+        )
+
+    fun saveConnection(
+        endpoint: String,
+        username: String,
+        password: String,
+        shareName: String,
+        photosBackupPath: String,
+        quarantinePath: String
+    ) {
+        preferences.endpoint = endpoint
+        preferences.username = username
+        preferences.password = password
+        preferences.shareName = shareName
+        preferences.photosBackupRelativePath = photosBackupPath
+        preferences.quarantineRelativePath = quarantinePath
+        policy = preferences.policy()
+        proposed = null
+        activeRoot = preferences.configuredPhotosRoot()
+    }
+
+    private suspend fun withClient(root: NasPath, block: suspend (NasClient) -> Unit) {
+        val client = WebDavNasClient(WebDavConfig(preferences.endpoint, preferences.username, preferences.password))
+        try {
+            block(client)
+        } catch (e: Exception) {
+            state = SyncUiState.Failed(e.message ?: e.javaClass.simpleName)
+        } finally {
+            client.close()
+        }
+    }
+
+    private fun coordinator(client: NasClient, root: NasPath): SyncCoordinator {
+        // 隔离区现在默认在备份根之外（放里面会被极空间相册重新索引）。
+        // 仍把它加进排除前缀，是为了兼容用户自己把它配回备份根下面的情况。
+        val quarantineRoot = preferences.configuredQuarantineRoot() ?: root.child(NasPreferences.LEGACY_QUARANTINE_DIR_NAME)
+        return SyncCoordinator(
+            index = index,
+            nasScanner = NasScanner(client, excludedPrefixes = setOf(quarantineRoot)),
+            phoneSource = PhoneMediaSource(AndroidMediaRowSource(getApplication<Application>().contentResolver)),
+            executor = SyncExecutor(
+                nas = client,
+                phone = phoneDeleter,
+                ledger = index,
+                photosRoot = root,
+                quarantineRoot = quarantineRoot
+            ),
+            policy = { policy }
+        )
+    }
+}

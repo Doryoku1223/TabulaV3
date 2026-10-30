@@ -26,8 +26,38 @@ data class ImageFile(
     val height: Int,
     val bucketDisplayName: String?,
     val orientation: Int = 0,
-    val deletedAt: Long = 0L
+    val deletedAt: Long = 0L,
+    /**
+     * 真实拍摄时间（毫秒）。MediaStore `DATE_TAKEN` 由系统解析 EXIF 得出，所以取它不需要逐文件读 EXIF。
+     * 截图与部分下载/转存的文件该列为 NULL，此时卡片退回用 [dateModified]。
+     */
+    val dateTaken: Long? = null,
+    /**
+     * 这条是否来自 `MediaStore.Video`。
+     *
+     * 之所以要单独带这个标记：照片与视频在 MediaStore 里是两张表，`_ID` 各自自增、**必然重号**，
+     * 而全应用的冷却期、已删过滤、图集标签都以裸 `id` 为键。两种媒体混在同一个池子里时，
+     * "刚删掉视频 id=42" 会连带把照片 id=42 也过滤掉。所以整理对象按照片/视频二选一，
+     * 同一轮池子里只可能是一种，[isVideo] 只用来决定卡片怎么渲染。
+     */
+    val isVideo: Boolean = false,
+    /**
+     * MediaStore `MIME_TYPE`。类型筛选（GIF / RAW）只能靠它，
+     * 缺了就会把"查不到"演成"库里没有"，那比不给这个筛选更糟。
+     */
+    val mimeType: String? = null,
+    /** MediaStore `RELATIVE_PATH`，形如 `DCIM/Camera/`。截图/全景这类只能按它与前缀猜。 */
+    val relativePath: String = ""
 ) {
+    /**
+     * 跨照片/视频都唯一的身份键。
+     *
+     * 用 URI 而不是 `(isVideo, id)`：URI 本身就把两张表区分开了，凡是以它为键的地方
+     * 天然不会串号；而到处传 `(类型, id)` 需要改的地方更多、也更容易漏一处。
+     */
+    val key: String
+        get() = uri.toString()
+
     /**
      * 是否需要交换宽高（90度或270度旋转）
      */

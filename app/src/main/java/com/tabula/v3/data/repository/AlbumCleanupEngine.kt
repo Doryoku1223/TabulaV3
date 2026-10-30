@@ -221,11 +221,13 @@ class AlbumCleanupEngine(
         val totalImages = allGroups.sumOf { it.size }
         preferences.saveAlbumTotalImages(album.id, totalImages)
         
-        // 【性能优化】持久化每个组的图片 ID 列表，避免重新检测相似组
+        // 【性能优化】持久化每个组的图片 URI 键，避免重新检测相似组。
+        // 存 URI 而不是 MediaStore id：照片与视频两张表的 id 会重号，
+        // 恢复批次时按 id 取回的可能完全是另一张，然后被当成"这一组的重复项"删掉。
         val groupImageIds = allGroups.associate { group ->
-            group.id to group.images.map { it.id }
+            group.id to group.images.map { it.key }
         }
-        preferences.saveGroupsImageIds(album.id, groupImageIds)
+        preferences.saveGroupsImageKeys(album.id, groupImageIds)
         
         cachedGroups = allGroups
         
@@ -455,13 +457,13 @@ class AlbumCleanupEngine(
             return null
         }
         
-        // 构建图片 ID 到 ImageFile 的映射，用于快速查找
-        val imageMap = allImages.associateBy { it.id }
+        // 构建图片 URI 键到 ImageFile 的映射，用于快速查找
+        val imageMap = allImages.associateBy { it.key }
         
         val restoredGroups = mutableListOf<SimilarGroup>()
         
         for (groupId in groupIds) {
-            val imageIds = preferences.getGroupImageIds(albumId, groupId)
+            val imageIds = preferences.getGroupImageKeys(albumId, groupId)
             if (imageIds.isNullOrEmpty()) {
                 // 如果有任何组的数据丢失，返回 null 触发重新检测
                 android.util.Log.w(TAG, "Missing image IDs for group $groupId, will re-detect")

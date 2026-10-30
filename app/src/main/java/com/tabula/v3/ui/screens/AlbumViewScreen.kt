@@ -108,8 +108,8 @@ import com.tabula.v3.ui.components.SourceRect
 import com.tabula.v3.ui.components.SwipeableViewerOverlay
 import com.tabula.v3.ui.components.SwipeableViewerState
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
-import com.tabula.v3.ui.util.DragSelectState
-import com.tabula.v3.ui.util.gridDragHandler
+import com.tabula.v3.ui.util.StringDragSelectState
+import com.tabula.v3.ui.util.gridDragHandlerString
 import com.tabula.v3.ui.util.gridDragHandlerLongPress
 import com.tabula.v3.ui.util.HapticFeedback
 import com.tabula.v3.ui.util.ItemBounds
@@ -145,9 +145,9 @@ fun AlbumViewScreen(
     showMotionBadges: Boolean = false,
     playMotionSound: Boolean = false,
     motionSoundVolume: Int = 100,
-    onMoveToAlbum: ((List<Long>, String) -> Unit)? = null,
-    onCopyToAlbum: ((List<Long>, String) -> Unit)? = null,
-    onDeleteImages: ((List<Long>) -> Unit)? = null
+    onMoveToAlbum: ((List<String>, String) -> Unit)? = null,
+    onCopyToAlbum: ((List<String>, String) -> Unit)? = null,
+    onDeleteImages: ((List<String>) -> Unit)? = null
 ) {
     val isDarkTheme = LocalIsDarkTheme.current
     val context = LocalContext.current
@@ -172,7 +172,7 @@ fun AlbumViewScreen(
     var hasMoreImages by remember { mutableStateOf(true) }
     
     // 使用 Map 优化查找，将 O(n) 降为 O(1)
-    val imageMap = remember(allImages) { allImages.associateBy { it.id } }
+    val imageMap = remember(allImages) { allImages.associateBy { it.key } }
 
     // 响应 allImages 变化：当图片被删除时，自动从 albumImages 中移除
     // 这解决了在图集中删除图片后不能实时刷新的问题
@@ -208,7 +208,9 @@ fun AlbumViewScreen(
                 val missingUris = mutableListOf<android.net.Uri>()
                 
                 for ((imageId, imageUri) in mappings) {
-                    val image = imageMap[imageId]
+                    // 按 URI 而不是按 id 命中：映射里本来就存了 URI，而 imageMap 的键就是 URI 字符串。
+                    // 用 id 查在照片/视频混池后会命中同号的另一张表，直接把错的那张当图集内容显示出来。
+                    val image = imageMap[imageUri]
                     if (image != null) {
                         foundImages.add(image)
                     } else {
@@ -365,9 +367,9 @@ private fun AlbumContentView(
     onNavigateBack: () -> Unit,
     albums: List<Album> = emptyList(),
     allImages: List<ImageFile> = emptyList(),
-    onMoveToAlbum: ((List<Long>, String) -> Unit)? = null,
-    onCopyToAlbum: ((List<Long>, String) -> Unit)? = null,
-    onDeleteImages: ((List<Long>) -> Unit)? = null
+    onMoveToAlbum: ((List<String>, String) -> Unit)? = null,
+    onCopyToAlbum: ((List<String>, String) -> Unit)? = null,
+    onDeleteImages: ((List<String>) -> Unit)? = null
 ) {
     val context = LocalContext.current
     var showMenu by remember { mutableStateOf(false) }
@@ -388,7 +390,7 @@ private fun AlbumContentView(
     
     // 多选模式状态
     var isSelectionMode by remember { mutableStateOf(false) }
-    var selectedImageIds by remember { mutableStateOf(setOf<Long>()) }
+    var selectedImageIds by remember { mutableStateOf(setOf<String>()) }
     
     // 图集选择弹窗状态
     var showAlbumPicker by remember { mutableStateOf(false) }
@@ -405,9 +407,9 @@ private fun AlbumContentView(
     
     // 滑动多选状态
     val dragSelectState = remember(sortedImages) {
-        DragSelectState(
+        StringDragSelectState(
             items = { sortedImages },
-            itemKey = { it.id },
+            itemKey = { it.key },
             selectedIds = { selectedImageIds },
             onSelectionChange = { newSelection ->
                 selectedImageIds = newSelection
@@ -431,11 +433,11 @@ private fun AlbumContentView(
     }
     
     // 切换选中状态
-    fun toggleSelection(imageId: Long) {
-        selectedImageIds = if (imageId in selectedImageIds) {
-            selectedImageIds - imageId
+    fun toggleSelection(imageKey: String) {
+        selectedImageIds = if (imageKey in selectedImageIds) {
+            selectedImageIds - imageKey
         } else {
-            selectedImageIds + imageId
+            selectedImageIds + imageKey
         }
         // 如果取消选中后没有选中项，退出多选模式
         if (selectedImageIds.isEmpty()) {
@@ -448,7 +450,7 @@ private fun AlbumContentView(
         selectedImageIds = if (selectedImageIds.size == images.size) {
             emptySet()
         } else {
-            images.map { it.id }.toSet()
+            images.map { it.key }.toSet()
         }
         if (selectedImageIds.isEmpty()) {
             isSelectionMode = false
@@ -842,7 +844,7 @@ private fun AlbumContentView(
                 state = gridState,
                 modifier = Modifier
                     .fillMaxSize()
-                    .gridDragHandler(dragSelectState, isSelectionMode = isSelectionMode)
+                    .gridDragHandlerString(dragSelectState, isSelectionMode = isSelectionMode)
                 // 注：LazyVerticalGrid 的预取由 Compose 自动管理
                 // 图片加载优化主要通过 Coil 的缓存策略实现
             ) {
@@ -853,7 +855,7 @@ private fun AlbumContentView(
                             val position = coordinates.positionInWindow()
                             val size = coordinates.size
                             dragSelectState.registerItemBounds(
-                                image.id,
+                                image.key,
                                 ItemBounds(
                                     left = position.x,
                                     top = position.y,
@@ -874,17 +876,17 @@ private fun AlbumContentView(
                                 { callback(image.id) }
                             },
                             isSelectionMode = isSelectionMode,
-                            isSelected = image.id in selectedImageIds,
+                            isSelected = image.key in selectedImageIds,
                             onLongPress = {
                                 // 长按进入多选模式并选中当前图片
                                 if (!isSelectionMode) {
                                     HapticFeedback.heavyTap(context)
                                     isSelectionMode = true
-                                    selectedImageIds = setOf(image.id)
+                                    selectedImageIds = setOf(image.key)
                                 }
                             },
                             onToggleSelect = {
-                                toggleSelection(image.id)
+                                toggleSelection(image.key)
                             }
                         )
                     }

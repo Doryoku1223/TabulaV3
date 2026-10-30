@@ -4,6 +4,7 @@
 
     <!-- Android 13+ 细粒度媒体权限 -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
     <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
     
     <!-- Android 12 及以下使用旧权限 -->
@@ -23,6 +24,12 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!--
+        极空间 WebDAV 默认是 http://192.168.x.x:5005 明文端口，Android 自 API 28 起默认拒绝
+        cleartext，实测报 "CLEARTEXT communication to 192.168.6.110 not permitted"，
+        同步功能完全连不上。本 App 唯一的网络出口就是用户自己填的局域网 NAS（无遥测、
+        上游 OTA 通道已掐断），故整体放行明文；NAS 若配了 HTTPS，用户填 https:// 即可走 TLS。
+    -->
     <application
         android:name=".TabulaApplication"
         android:allowBackup="false"
@@ -33,6 +40,7 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true"
         android:theme="@style/Theme.TabulaV3"
+        android:usesCleartextTraffic="true"
     >
 
         <activity

@@ -11,6 +11,9 @@ coroutines = "1.9.0"
 media3 = "1.5.1"
 junit = "4.13.2"
 robolectric = "4.12.2"
+okhttp = "4.12.0"
+room = "2.7.0"
+ksp = "2.3.0"
 
 [libraries]
 androidx-exifinterface = { group = "androidx.exifinterface", name = "exifinterface", version.ref = "exifinterface" }
@@ -50,10 +53,20 @@ media3-ui = { group = "androidx.media3", name = "media3-ui", version.ref = "medi
 
 # Media Session (for Fluid Cloud / Live Activity)
 androidx-media = { group = "androidx.media", name = "media", version = "1.7.0" }
+
+# OkHttp - WebDAV transport for the NAS mirror (PROPFIND / MOVE / MKCOL)
+okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
+
+# Room - NAS/phone identity index persistence
+room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "room" }
+room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "room" }
+room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
+androidx-test-core = { group = "androidx.test", name = "core", version = "1.6.1" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }

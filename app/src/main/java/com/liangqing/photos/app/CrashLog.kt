@@ -1,0 +1,157 @@
+package com.liangqing.photos.app
+
+import android.content.Context
+import android.os.Build
+import android.util.Log
+import com.tabula.v3.data.preferences.AppPreferences
+import com.tabula.v3.data.repository.CardPlaceResolver
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/**
+ * 应用内崩溃记录。
+ *
+ * 存在的理由：本项目反复出现"只有真机才会暴露"的缺陷（明文 HTTP、主线程网络、Geocoder 抛 Error），
+ * 而设备经常不在手边、拿不到 `adb logcat`，导致只能凭症状猜成因。把最后一次未捕获异常落到应用私有
+ * 目录，下次启动就能在界面上看到并复制出来。
+ *
+ * 只记录，不吞：写完仍然把异常交回原来的默认处理器，让系统照常弹崩溃框、照常写 logcat。
+ */
+object CrashLog {
+
+    private const val TAG = "CrashLog"
+    private const val FILE_NAME = "last-crash.txt"
+    private const val MAX_FRAMES = 18
+    private const val MAX_CAUSE_DEPTH = 10
+
+    fun install(context: Context) {
+        val appContext = context.applicationContext
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            runCatching { write(appContext, thread, error) }
+            previous?.uncaughtException(thread, error)
+        }
+    }
+
+    /**
+     * 启动看门狗：如果上次是带着「显示地点」崩掉的，就把它关掉。
+     *
+     * 否则每次开屏都会重跑那段必崩的逻辑，App 直接进不去 —— 连崩溃记录都看不到，
+     * 更别提复制诊断。宁可先让用户能用，再单独排查。
+     *
+     * @return 是否为了恢复可启动而自动关掉了某个开关。
+     */
+    fun recoverUnbootableState(context: Context): Boolean {
+        val appContext = context.applicationContext
+        if (read(appContext) == null) return false
+
+        val prefs = AppPreferences(appContext)
+        if (!prefs.showCardLocation) return false
+
+        prefs.showCardLocation = false
+        runCatching {
+            file(appContext).appendText(
+                "\n\n[启动看门狗] 上次异常退出时「元数据里显示地点」是开启的，" +
+                    "已自动关闭以便恢复启动。可在 显示设置 → 卡片元数据 里重新打开。\n"
+            )
+        }
+        return true
+    }
+
+    private fun file(context: Context) = File(context.filesDir, FILE_NAME)
+
+    /**
+     * 文件管理器能翻到的位置（应用专属外部目录，无需存储权限）。
+     * 私有 filesDir 不接 adb 是读不出来的，所以同一份内容必须往这里也写一份。
+     */
+    fun externalLogFile(context: Context): File? = runCatching {
+        val dir = context.getExternalFilesDir(null) ?: return@runCatching null
+        File(dir, FILE_NAME)
+    }.getOrNull()
+
+    fun externalLogPath(context: Context): String =
+        externalLogFile(context)?.absolutePath ?: "(外部存储不可用)"
+
+    private fun write(context: Context, thread: Thread, error: Throwable) {
+        val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
+        val text = buildString {
+            appendLine("时间：$stamp")
+            appendLine("版本：${versionLabel(context)}")
+            appendLine("机型：${Build.MANUFACTURER} ${Build.MODEL} / Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+            appendLine("线程：${thread.name}")
+            appendLine()
+            appendLine(renderChain(error))
+        }
+        runCatching { file(context).writeText(text) }
+        // 两处都写：私有目录给 App 内界面用，外部目录给你用文件管理器直接拷出来。
+        runCatching { externalLogFile(context)?.writeText(text) }
+        Log.e(TAG, "已记录未捕获异常；副本在 ${externalLogPath(context)}")
+    }
+
+    /**
+     * 一路追 cause，否则只看到外层包装异常，真正的原因被埋在里面。
+     *
+     * 用深度上限而不是"cause === current" 判断：JDK 禁止自引用 cause（getCause 是 final，
+     * initCause(this) 直接抛异常），但两个异常互相 initCause 是合法的，那会构成无限循环。
+     */
+    internal fun renderChain(error: Throwable): String = buildString {
+        var current: Throwable? = error
+        var depth = 0
+        while (current != null && depth < MAX_CAUSE_DEPTH) {
+            if (depth > 0) appendLine("Caused by:")
+            appendLine("${current.javaClass.name}: ${current.message}")
+            val frames = current.stackTrace
+            frames.take(MAX_FRAMES).forEach { appendLine("    at $it") }
+            if (frames.size > MAX_FRAMES) appendLine("    … 另有 ${frames.size - MAX_FRAMES} 帧")
+            current = current.cause
+            depth++
+        }
+        if (current != null) appendLine("… cause 链超过 $MAX_CAUSE_DEPTH 层，已截断")
+    }
+
+    fun read(context: Context): String? = runCatching {
+        file(context).takeIf { it.exists() }?.readText()
+    }.getOrNull()
+
+    fun clear(context: Context) {
+        runCatching { file(context).delete() }
+        runCatching { externalLogFile(context)?.delete() }
+    }
+
+    /**
+     * 可复制的诊断信息。
+     *
+     * 密码**绝不进剪贴板**：这段文字会被粘贴到聊天里给别人看。共享名与路径保留，
+     * 因为它们本身就是排查必需、且不含凭证。
+     */
+    fun diagnostics(context: Context): String {
+        val prefs = NasPreferences(context)
+        return buildString {
+            appendLine("=== 两清 诊断信息 ===")
+            appendLine("版本：${versionLabel(context)}")
+            appendLine("机型：${Build.MANUFACTURER} ${Build.MODEL} / Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+            appendLine()
+            appendLine("WebDAV 地址：${prefs.endpoint}")
+            appendLine("账号：${prefs.username}")
+            appendLine("密码：${if (prefs.password.isEmpty()) "(未设置)" else "(已设置，出于安全不导出)"}")
+            appendLine("共享名：${prefs.shareName}")
+            appendLine("相册备份相对路径：${prefs.photosBackupRelativePath}")
+            appendLine("隔离区相对路径：${prefs.quarantineRelativePath}")
+            appendLine("解析出的备份根：${prefs.configuredPhotosRoot()?.value ?: "(无法解析)"}")
+            appendLine("解析出的隔离区根：${prefs.configuredQuarantineRoot()?.value ?: "(无法解析)"}")
+            appendLine()
+            appendLine("方向开关：手机删→${prefs.policy().phoneDelete}　NAS删→${prefs.policy().nasDelete}　大批量放行=${prefs.policy().allowBulkMirror}")
+            appendLine("卡片地点解析：${CardPlaceResolver.lastFailure ?: "(无失败记录)"}")
+            appendLine()
+            appendLine("=== 上次崩溃 ===")
+            appendLine(read(context) ?: "(无崩溃记录)")
+        }
+    }
+
+    private fun versionLabel(context: Context): String = runCatching {
+        val info = context.packageManager.getPackageInfo(context.packageName, 0)
+        "${info.versionName} (build ${info.longVersionCode})"
+    }.getOrElse { "未知" }
+}

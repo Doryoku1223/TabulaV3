@@ -7,12 +7,12 @@ import com.tabula.v3.data.model.ImageFile
  * 已发出的卡片记录
  * 
  * @param originalIndex 在原始 deck 中的索引位置
- * @param cardId ImageFile.id，稳定标识
+ * @param cardKey ImageFile.key（URI），稳定标识
  */
 @Stable
 data class DealtCard(
     val originalIndex: Int,
-    val cardId: Long
+    val cardKey: String
 )
 
 /**
@@ -26,14 +26,14 @@ data class DealtCard(
  * @param currentIndex 当前可操作牌的索引 (i)
  * @param dealtStack 已发出的牌栈 (LIFO)，存储稳定标识
  * @param returningCard 正在从右侧飞回的牌（收牌动画用）
- * @param exitingRightCard 正在消失的右卡 ID（回退时淡出动画用）
+ * @param exitingRightCardKey 正在消失的右卡键（回退时淡出动画用）
  */
 @Stable
 data class DrawCardState(
     val currentIndex: Int = 0,
     val dealtStack: List<DealtCard> = emptyList(),
     val returningCard: DealtCard? = null,
-    val exitingRightCard: Long? = null
+    val exitingRightCardKey: String? = null
 ) {
     /**
      * 获取左卡（deck[i+1]）
@@ -81,7 +81,7 @@ data class DrawCardState(
 sealed class DrawCardAction {
     /**
      * 发牌 - 中卡向右飞出
-     * 无参数，reducer 内从 deck[currentIndex].id 取 cardId
+     * 无参数，reducer 内从 deck[currentIndex].key 取 cardKey
      */
     object Draw : DrawCardAction()
     
@@ -122,7 +122,7 @@ fun drawCardReducer(
             val currentCard = deck[state.currentIndex]
             val newDealtCard = DealtCard(
                 originalIndex = state.currentIndex,
-                cardId = currentCard.id
+                cardKey = currentCard.key
             )
             
             state.copy(
@@ -130,7 +130,7 @@ fun drawCardReducer(
                 dealtStack = state.dealtStack + newDealtCard,
                 // 清除之前的动画状态
                 returningCard = null,
-                exitingRightCard = null
+                exitingRightCardKey = null
             )
         }
         
@@ -140,10 +140,10 @@ fun drawCardReducer(
             
             val returning = state.dealtStack.last()
             
-            // 只有当前 rightCard 存在时才设置 exitingRightCard
+            // 只有当前 rightCard 存在时才设置 exitingRightCardKey
             // i + 2 < deck.size 时 rightCard 存在
-            val exitingId = if (state.currentIndex + 2 < deck.size) {
-                deck[state.currentIndex + 2].id
+            val exitingKey = if (state.currentIndex + 2 < deck.size) {
+                deck[state.currentIndex + 2].key
             } else {
                 null
             }
@@ -152,14 +152,14 @@ fun drawCardReducer(
                 currentIndex = state.currentIndex - 1,
                 dealtStack = state.dealtStack.dropLast(1),
                 returningCard = returning,
-                exitingRightCard = exitingId
+                exitingRightCardKey = exitingKey
             )
         }
         
         is DrawCardAction.AnimationComplete -> {
             state.copy(
                 returningCard = null,
-                exitingRightCard = null
+                exitingRightCardKey = null
             )
         }
         

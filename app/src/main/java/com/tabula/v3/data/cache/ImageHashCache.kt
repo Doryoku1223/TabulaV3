@@ -67,9 +67,9 @@ class ImageHashCache(context: Context) {
      * @param imageId 图片 ID
      * @return CachedHash，如果未缓存则返回 null
      */
-    fun getHash(imageId: Long): CachedHash? {
-        val hashKey = "$PREFIX_HASH$imageId"
-        val statusKey = "$PREFIX_STATUS$imageId"
+    fun getHash(imageKey: String): CachedHash? {
+        val hashKey = "$PREFIX_HASH$imageKey"
+        val statusKey = "$PREFIX_STATUS$imageKey"
         
         // 检查是否存在缓存
         if (!prefs.contains(hashKey)) {
@@ -89,24 +89,24 @@ class ImageHashCache(context: Context) {
      * @param imageIds 图片 ID 列表
      * @return Map<imageId, CachedHash>，未缓存的图片不包含在结果中
      */
-    fun getHashesBatch(imageIds: List<Long>): Map<Long, CachedHash> {
-        if (imageIds.isEmpty()) return emptyMap()
+    fun getHashesBatch(imageKeys: List<String>): Map<String, CachedHash> {
+        if (imageKeys.isEmpty()) return emptyMap()
         
-        val result = mutableMapOf<Long, CachedHash>()
+        val result = mutableMapOf<String, CachedHash>()
         
         // SharedPreferences 的 getAll() 比多次 get 更高效
         val allEntries = prefs.all
         
-        for (imageId in imageIds) {
-            val hashKey = "$PREFIX_HASH$imageId"
-            val statusKey = "$PREFIX_STATUS$imageId"
+        for (imageKey in imageKeys) {
+            val hashKey = "$PREFIX_HASH$imageKey"
+            val statusKey = "$PREFIX_STATUS$imageKey"
             
             val hashValue = allEntries[hashKey] as? Long
             val status = allEntries[statusKey] as? Int
             
             if (hashValue != null) {
                 val hash = if (hashValue == NO_HASH_MARKER) null else hashValue
-                result[imageId] = CachedHash(hash, status ?: STATUS_FAILED)
+                result[imageKey] = CachedHash(hash, status ?: STATUS_FAILED)
             }
         }
         
@@ -119,9 +119,9 @@ class ImageHashCache(context: Context) {
      * @param imageId 图片 ID
      * @param result 计算结果
      */
-    fun saveHash(imageId: Long, result: PerceptualHash.HashResult) {
-        val hashKey = "$PREFIX_HASH$imageId"
-        val statusKey = "$PREFIX_STATUS$imageId"
+    fun saveHash(imageKey: String, result: PerceptualHash.HashResult) {
+        val hashKey = "$PREFIX_HASH$imageKey"
+        val statusKey = "$PREFIX_STATUS$imageKey"
         
         val editor = prefs.edit()
         
@@ -144,14 +144,14 @@ class ImageHashCache(context: Context) {
      * 
      * @param results Map<imageId, HashResult>
      */
-    fun saveHashesBatch(results: Map<Long, PerceptualHash.HashResult>) {
+    fun saveHashesBatch(results: Map<String, PerceptualHash.HashResult>) {
         if (results.isEmpty()) return
         
         val editor = prefs.edit()
         
-        for ((imageId, result) in results) {
-            val hashKey = "$PREFIX_HASH$imageId"
-            val statusKey = "$PREFIX_STATUS$imageId"
+        for ((imageKey, result) in results) {
+            val hashKey = "$PREFIX_HASH$imageKey"
+            val statusKey = "$PREFIX_STATUS$imageKey"
             
             when (result) {
                 is PerceptualHash.HashResult.Success -> {
@@ -173,25 +173,25 @@ class ImageHashCache(context: Context) {
      * 
      * @param validImageIds 当前有效的图片 ID 集合
      */
-    fun cleanupStaleHashes(validImageIds: Set<Long>) {
+    fun cleanupStaleHashes(validImageKeys: Set<String>) {
         val allEntries = prefs.all
         val editor = prefs.edit()
         var cleanupCount = 0
         
-        // 找出所有缓存的 imageId
-        val cachedIds = mutableSetOf<Long>()
+        // 找出所有缓存的 URI 键。后缀现在就是 URI 本身，不再按数字解析 ——
+        // 旧的数字条目会被当成一个"已经不存在的键"清掉，正好完成一次自我清理。
+        val cachedKeys = mutableSetOf<String>()
         for (key in allEntries.keys) {
             if (key.startsWith(PREFIX_HASH)) {
-                val idStr = key.removePrefix(PREFIX_HASH)
-                idStr.toLongOrNull()?.let { cachedIds.add(it) }
+                cachedKeys.add(key.removePrefix(PREFIX_HASH))
             }
         }
         
         // 删除不在有效集合中的缓存
-        for (cachedId in cachedIds) {
-            if (cachedId !in validImageIds) {
-                editor.remove("$PREFIX_HASH$cachedId")
-                editor.remove("$PREFIX_STATUS$cachedId")
+        for (cachedKey in cachedKeys) {
+            if (cachedKey !in validImageKeys) {
+                editor.remove("$PREFIX_HASH$cachedKey")
+                editor.remove("$PREFIX_STATUS$cachedKey")
                 cleanupCount++
             }
         }

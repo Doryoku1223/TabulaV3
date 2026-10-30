@@ -49,8 +49,10 @@ import com.tabula.v3.data.model.Album
 import com.tabula.v3.data.model.ImageFile
 import com.tabula.v3.data.preferences.SwipeStyle
 import com.tabula.v3.di.PreloadingManager
+import com.tabula.v3.ui.util.CardMetadata
 import com.tabula.v3.ui.util.HapticFeedback
 import com.tabula.v3.ui.util.preloadImageFeatures
+import com.tabula.v3.ui.util.rememberCardPlace
 import com.tabula.v3.ui.util.rememberImageFeatures
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -106,6 +108,25 @@ private fun rememberImageBadges(
 }
 
 /**
+ * 当前卡底部的两行元数据。只给最上面那张算 —— 侧漏的下一张卡不需要，
+ * 而且地名要读 EXIF，多算一张就多一次文件 I/O。
+ */
+@Composable
+private fun rememberCardMetadataLines(
+    image: ImageFile?,
+    enabled: Boolean,
+    withLocation: Boolean
+): Pair<String?, String?> {
+    if (image == null || !enabled) return null to null
+
+    val place = rememberCardPlace(image, withLocation)
+    val dateText = remember(image.id) { CardMetadata.dateText(CardMetadata.captureMillis(image)) }
+
+    return CardMetadata.line1(dateText, place) to
+        CardMetadata.line2(image.bucketDisplayName, image.size)
+}
+
+/**
  * 三层卡片堆叠组件 - 无限洗牌手势引擎
  *
  * 核心交互：
@@ -151,6 +172,8 @@ fun SwipeableCardStack(
     onCardClick: ((ImageFile, SourceRect) -> Unit)? = null,
     showHdrBadges: Boolean = false,
     showMotionBadges: Boolean = false,
+    showCardMetadata: Boolean = false,
+    showCardLocation: Boolean = false,
     enableSwipeHaptics: Boolean = true,
     modifier: Modifier = Modifier,
     cardAspectRatio: Float = 3f / 4f,
@@ -362,6 +385,13 @@ fun SwipeableCardStack(
     val currentImage = images.getOrNull(currentIndex)
     val nextImage = images.getOrNull(currentIndex + 1)
     val prevImage = images.getOrNull(currentIndex - 1)
+
+    /**
+     * 只有顶牌会播。以 currentImage.id 为 remember key = 换牌即自动停，
+     * 不需要额外的副作用去"记得关掉上一张"。
+     * （照片与视频不会同池，所以这里的 id 不存在跨表重号问题。）
+     */
+    var videoPlaying by remember(currentImage?.id) { mutableStateOf(false) }
 
     // 检查边界
     val hasNext = currentIndex < images.lastIndex
@@ -1510,7 +1540,14 @@ fun SwipeableCardStack(
                         },
                     cornerRadius = 16.dp,
                     elevation = 8.dp,
-                    badges = rememberImageBadges(currentImage, showHdrBadges, showMotionBadges)
+                    badges = rememberImageBadges(currentImage, showHdrBadges, showMotionBadges),
+                    metadataLines = rememberCardMetadataLines(
+                        currentImage, showCardMetadata, showCardLocation
+                    ),
+                    videoPlaying = videoPlaying,
+                    onTogglePlay = if (currentImage.isVideo) {
+                        { videoPlaying = !videoPlaying }
+                    } else null
                 )
             }
         }
@@ -1562,6 +1599,8 @@ private fun DrawModeCardStack(
     onCardClick: ((ImageFile, SourceRect) -> Unit)? = null,
     showHdrBadges: Boolean = false,
     showMotionBadges: Boolean = false,
+    showCardMetadata: Boolean = false,
+    showCardLocation: Boolean = false,
     enableSwipeHaptics: Boolean = true,
     modifier: Modifier = Modifier,
     cardAspectRatio: Float = 3f / 4f,
@@ -1620,15 +1659,15 @@ private fun DrawModeCardStack(
     // 改进：保留 dealtStack 中仍然有效的条目，只清理已删除的图片记录
     LaunchedEffect(currentIndex, images.size) {
         if (drawState.currentIndex != currentIndex) {
-            // 构建当前图片 ID 集合，用于快速查找
-            val currentImageIds = images.map { it.id }.toSet()
+            // 构建当前图片键集合，用于快速查找
+            val currentImageKeys = images.map { it.key }.toSet()
             
             // 过滤 dealtStack，只保留仍然存在的图片记录
             // 同时重新计算 originalIndex（因为删除操作可能改变了索引）
             val validDealtStack = drawState.dealtStack.mapNotNull { dealtCard ->
-                if (dealtCard.cardId in currentImageIds) {
+                if (dealtCard.cardKey in currentImageKeys) {
                     // 卡片仍然存在，查找新的索引位置
-                    val newIndex = images.indexOfFirst { it.id == dealtCard.cardId }
+                    val newIndex = images.indexOfFirst { it.key == dealtCard.cardKey }
                     if (newIndex != -1 && newIndex < currentIndex) {
                         // 只保留在当前索引之前的条目
                         dealtCard.copy(originalIndex = newIndex)
@@ -1645,7 +1684,7 @@ private fun DrawModeCardStack(
                 dealtStack = validDealtStack,
                 // 清除动画状态
                 returningCard = null,
-                exitingRightCard = null
+                exitingRightCardKey = null
             )
         }
     }
@@ -2648,7 +2687,7 @@ private fun DrawModeCardStack(
         }
 
         // ========== 右卡 (deck[i+2]) - 不可滑，消费 pointer 事件 ==========
-        if (rightCard != null && drawState.exitingRightCard != rightCard.id && !isRecallTransitioning) {
+        if (rightCard != null && drawState.exitingRightCardKey != rightCard.key && !isRecallTransitioning) {
             key(rightCard.id) {
                 ImageCard(
                     imageFile = rightCard,
@@ -3233,7 +3272,10 @@ private fun DrawModeCardStack(
                         },
                     cornerRadius = 16.dp,
                     elevation = 8.dp,
-                    badges = rememberImageBadges(centerCard, showHdrBadges, showMotionBadges)
+                    badges = rememberImageBadges(centerCard, showHdrBadges, showMotionBadges),
+                    metadataLines = rememberCardMetadataLines(
+                        centerCard, showCardMetadata, showCardLocation
+                    )
                 )
             }
         }

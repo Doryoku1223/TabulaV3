@@ -20,6 +20,8 @@ enum class AppScreen {
     LAB,                 // 实验室
     REMINDER_SETTINGS,   // 提醒设置
     HIDDEN_ALBUMS,       // 隐藏与屏蔽图集管理
+    NAS_SYNC,            // NAS 双向删除同步（连接、方向开关、预览闸门）
+    QUARANTINE,          // NAS 隔离区浏览与逐项还原
     OTHER_ALBUMS,        // 其他图集（收纳的小图集）
     PRIVACY_POLICY,      // 隐私政策
     TUTORIAL             // 使用教程

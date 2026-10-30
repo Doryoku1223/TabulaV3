@@ -1,3 +1,21 @@
+# 两清 (LiangQing)
+
+> **衍生作品声明**（遵循上游自定义协议第 2 条）
+>
+> - 原项目名称：**Tabula V3**
+> - 原项目地址：**https://github.com/Doryoku1223/TabulaV3**
+> - 原作者：**Tabula V3 开发团队**
+> - 本仓库在其基础上新增**手机与 NAS 之间的双向删除同步**；`LICENSE` 文件原样保留。
+> - **仅供个人 / 家庭使用，不作任何商业用途**，不含广告与任何变现手段。
+>
+> **与上游的隐私差异（重要）**：上游承诺"完全不联网"。两清为了同步删除**必须联网**，
+> 但范围受限：只传文件名/大小/修改时间等**元数据**，**不上传任何照片或视频内容**，
+> 只连接**你自己局域网内的 NAS**，无遥测、不收集行为数据，NAS 凭证只存本机。
+>
+> 设计文档见 [`docs/superpowers/specs/`](docs/superpowers/specs/)。
+
+---
+
 <p align="center">
   <img src="app\src\main\res\mipmap-xxxhdpi\ic_launcher.webp" width="120" alt="Tabula Logo">
 </p>

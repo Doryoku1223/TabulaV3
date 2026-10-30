@@ -2,6 +2,7 @@ package com.tabula.v3.ui.screens
 
 import android.app.DownloadManager
 import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.net.Uri
@@ -34,6 +35,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.MarkEmailRead
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -154,32 +156,18 @@ fun AboutScreen(
         }
     }
 
+    /**
+     * 上游的关于页会去 GitHub 拉取 `Doryoku1223/TabulaV3` 的最新版 APK 并直接安装 ——
+     * 那是**原版 Tabula**，不是本衍生版。在唯一入口处掐断，使下载与安装路径不可达。
+     *
+     * 相关的下载/安装代码暂不删除：它已不可达，而本机模拟器不稳定，无法验证大范围删除后
+     * 这个 1000 行文件仍然正常；等能在真机上验收关于页时一并清理。
+     */
     fun startUpdateCheck() {
-        if (isCheckingUpdate) return
-        if (isDownloading) {
-            updateDialogState = UpdateDialogState.Error("更新包正在下载中，请稍后再试")
-            return
-        }
-        updateDialogState = null
-        isCheckingUpdate = true
-        scope.launch {
-            val result = withContext(Dispatchers.IO) {
-                fetchLatestRelease()
-            }
-            isCheckingUpdate = false
-            when (result) {
-                is UpdateFetchResult.Success -> {
-                    if (isNewerVersion(result.info.versionName, BuildConfig.VERSION_NAME)) {
-                        updateDialogState = UpdateDialogState.NewVersion(result.info)
-                    } else {
-                        updateDialogState = UpdateDialogState.UpToDate(BuildConfig.VERSION_NAME)
-                    }
-                }
-                is UpdateFetchResult.Error -> {
-                    updateDialogState = UpdateDialogState.Error(result.message)
-                }
-            }
-        }
+        isCheckingUpdate = false
+        updateDialogState = UpdateDialogState.Error(
+            "本衍生版本不提供在线更新通道（上游发布的是原版 Tabula，装上会与本应用并存或冲突）。"
+        )
     }
 
     // 启动时恢复下载状态，并验证下载是否仍在进行
@@ -407,7 +395,7 @@ fun AboutScreen(
                 
                 // 应用名称
                 Text(
-                    text = "Tabula",
+                    text = "两清",
                     style = MaterialTheme.typography.headlineLarge.copy(
                         fontWeight = FontWeight.Bold,
                         fontSize = 32.sp
@@ -423,13 +411,155 @@ fun AboutScreen(
                 )
 
                 Text(
-                    text = "2026.2.9",
+                    text = "手机与 NAS 两清",
                     style = MaterialTheme.typography.bodySmall,
                     color = secondaryTextColor.copy(alpha = 0.8f)
                 )
                 
                 Spacer(modifier = Modifier.height(32.dp))
-                
+
+                // 衍生作品署名（上游自定义协议第 2 条的硬性要求）
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = cardColor),
+                    shape = RoundedCornerShape(16.dp),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                ) {
+                    Column(modifier = Modifier.padding(20.dp)) {
+                        Text(
+                            text = "本应用是 Tabula V3 的衍生作品",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = textColor
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "原项目名称：Tabula V3\n" +
+                                "原项目地址：https://github.com/Doryoku1223/TabulaV3\n" +
+                                "原作者：Tabula V3 开发团队\n" +
+                                "本衍生版在其基础上新增手机与 NAS 之间的删除同步，仅供个人/家庭使用，不作任何商业用途；" +
+                                "上游 LICENSE 文件随本应用一并保留。",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = secondaryTextColor
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // 隐私说明：本衍生版会联网，与上游"完全不联网"的承诺不同，必须如实标注
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = cardColor),
+                    shape = RoundedCornerShape(16.dp),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                ) {
+                    Column(modifier = Modifier.padding(20.dp)) {
+                        Text(
+                            text = "关于联网与隐私",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = textColor
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "为实现 NAS 同步，本应用会联网，但范围严格受限：\n" +
+                                "· 只传输文件名、大小、修改时间等元数据，不上传任何照片或视频内容；\n" +
+                                "· 只连接你自己局域网内的 NAS，不经任何第三方服务器；\n" +
+                                "· 无遥测、无广告、不收集行为数据；NAS 地址与账号密码只存本机。\n" +
+                                "删除动作默认双侧可撤销：手机进系统回收站、NAS 进 _liangqing_quarantine 隔离区。\n" +
+                                "例外：若在「显示设置」里打开「元数据里显示地点」，照片的 GPS 坐标会交给系统定位服务" +
+                                "解析成地名，多数机型下这一步会连到厂商/地图服务器。默认关闭。",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = secondaryTextColor
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // 崩溃与诊断：本项目反复出现"只有真机才暴露"的缺陷，而 adb 经常不可用，
+                // 所以把最后一次未捕获异常留在应用内，可一键复制出来定位问题。
+                var recordedCrash by remember {
+                    mutableStateOf(com.liangqing.photos.app.CrashLog.read(context))
+                }
+                recordedCrash?.let { crash ->
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = cardColor),
+                        shape = RoundedCornerShape(16.dp),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                    ) {
+                        Column(modifier = Modifier.padding(20.dp)) {
+                            Text(
+                                text = "上次异常退出",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = crash.lineSequence()
+                                    .filter { it.isNotBlank() }
+                                    .take(14)
+                                    .joinToString("\n"),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = secondaryTextColor
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            OutlinedButton(onClick = {
+                                com.liangqing.photos.app.CrashLog.clear(context)
+                                recordedCrash = null
+                            }) { Text("清除记录") }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(16.dp))
+                }
+
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = cardColor),
+                    shape = RoundedCornerShape(16.dp),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                ) {
+                    Column(modifier = Modifier.padding(20.dp)) {
+                        Text(
+                            text = "诊断信息",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = textColor
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "包含版本、机型、NAS 连接配置（不含密码）与上次异常退出的堆栈，" +
+                                "用于定位问题。复制后直接发给对方即可。",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = secondaryTextColor
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Button(onClick = {
+                            val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                            manager.setPrimaryClip(
+                                android.content.ClipData.newPlainText(
+                                    "两清诊断信息",
+                                    com.liangqing.photos.app.CrashLog.diagnostics(context)
+                                )
+                            )
+                            android.widget.Toast.makeText(context, "诊断信息已复制（不含密码）", android.widget.Toast.LENGTH_LONG).show()
+                        }) { Text("复制诊断信息") }
+
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "崩溃日志文件（App 打不开时用文件管理器直接拷这个）：\n" +
+                                com.liangqing.photos.app.CrashLog.externalLogPath(context),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = secondaryTextColor
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
                 // 介绍卡片
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -451,7 +581,7 @@ fun AboutScreen(
                         Spacer(modifier = Modifier.height(12.dp))
                         
                         Text(
-                            text = "Tabula 是一款优雅的本地照片整理工具。通过卡片式交互，让您轻松快速地清理手机相册中的冗余照片。",
+                            text = "两清在 Tabula V3 的卡片式整理之上，增加了手机与 NAS 之间的双向删除同步：手机上删掉的，NAS 备份同步进隔离区；NAS 上删掉的，手机同步进回收站。",
                             style = MaterialTheme.typography.bodyMedium,
                             color = secondaryTextColor,
                             lineHeight = 22.sp
@@ -470,7 +600,7 @@ fun AboutScreen(
                         Spacer(modifier = Modifier.height(8.dp))
                         
                         Text(
-                            text = "• 简洁高效的卡片式交互\n• 优雅流畅的动画体验\n• 安全可靠的本地存储\n• 保护隐私，数据不上传",
+                            text = "• 简洁高效的卡片式交互\n• 优雅流畅的动画体验\n• 照片内容只留在本机与你自己的局域网\n• 无广告、无遥测、不收集行为数据",
                             style = MaterialTheme.typography.bodyMedium,
                             color = secondaryTextColor,
                             lineHeight = 24.sp
@@ -501,7 +631,7 @@ fun AboutScreen(
                         Spacer(modifier = Modifier.height(12.dp))
 
                         Text(
-                            text = "Tabula 完全在本地运行，不会收集、上传或共享您的任何照片和数据。您的隐私是我们的首要关注。",
+                            text = "照片与视频始终只留在您的手机和 NAS 上：本应用不上传任何影像内容，不经第三方服务器，无遥测、无广告；NAS 地址与账号密码只存本机。除同步所需的元数据外，所有处理都在本地完成。",
                             style = MaterialTheme.typography.bodyMedium,
                             color = secondaryTextColor,
                             lineHeight = 22.sp
