@@ -166,3 +166,15 @@ object DeckDisposal {
         else -> "保留"
     }
 }
+
+/** 卡片底部两行元数据。与信息面板用同一套格式化，避免两处写法漂移。 */
+object DeckMetaText {
+
+    fun linesFor(item: DeckMedia): Pair<String?, String?> {
+        val first = item.timeMillis?.let { com.tabula.v3.ui.components.MediaInfoBuilders.formatStamp(it) }
+        val size = com.tabula.v3.ui.components.MediaInfoBuilders.formatBytes(item.sizeBytes)
+        val folder = item.primaryNasPath?.substringAfterLast('/')?.let { "" } ?: ""
+        val second = listOfNotNull(size, folder.takeIf { it.isNotEmpty() }).joinToString(" · ")
+        return first to second.ifEmpty { null }
+    }
+}

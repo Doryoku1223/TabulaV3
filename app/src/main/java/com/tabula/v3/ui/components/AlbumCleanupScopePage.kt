@@ -37,6 +37,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -96,7 +97,9 @@ import java.util.Locale
 enum class CleanupMode {
     GLOBAL, // 全局整理
     ALBUM,  // 图集专清
-    MONTH   // 月份专清
+    MONTH,  // 月份专清
+    /** NAS 四个清单：与本机整理同一套牌堆交互，上滑语义按来源分派。 */
+    NAS
 }
 
 /**
@@ -397,7 +400,11 @@ fun AlbumCleanupScopePage(
     featureScan: com.tabula.v3.data.media.FeatureScanUiState = com.tabula.v3.data.media.FeatureScanUiState(),
     onScanFeatures: () -> Unit = {},
     /** 「视频」筛不出东西是因为没授权，而不是因为库里没有。 */
-    videosBlockedByPermission: Boolean = false
+    videosBlockedByPermission: Boolean = false,
+    /** NAS 四个清单的条数摘要；为空表示还没有可用的扫描结论。 */
+    nasBacklogCounts: NasBacklogCounts? = null,
+    /** 从 NAS 清单开始整理（进入牌堆，先手机后 NAS 的加载顺序由牌堆自己处理）。 */
+    onStartNasCleanup: (() -> Unit)? = null
 ) {
     val isDarkTheme = LocalIsDarkTheme.current
     val context = LocalContext.current
@@ -641,6 +648,15 @@ fun AlbumCleanupScopePage(
                     }
                 }
                 
+                CleanupMode.NAS -> {
+                    NasBacklogSection(
+                        counts = nasBacklogCounts,
+                        textColor = textColor,
+                        secondaryTextColor = secondaryTextColor,
+                        isDarkTheme = isDarkTheme,
+                        accentColor = accentColor
+                    )
+                }
                 CleanupMode.MONTH -> {
                     // 月份列表
                     if (monthInfos.isEmpty()) {
@@ -704,6 +720,8 @@ fun AlbumCleanupScopePage(
                 CleanupMode.GLOBAL -> false  // 全局模式点击后直接跳转，不需要开始按钮
                 CleanupMode.ALBUM -> selectedAlbumIds.isNotEmpty() && displayAlbums.isNotEmpty()
                 CleanupMode.MONTH -> selectedMonthId != null && monthInfos.isNotEmpty()
+                // NAS 模式：有可处置的条目才给入口。
+                CleanupMode.NAS -> nasBacklogCounts?.hasAny == true
             }
             
             if (showStartButton) {
@@ -742,6 +760,7 @@ fun AlbumCleanupScopePage(
                                     onStartCleanup()
                                 }
                             }
+                            CleanupMode.NAS -> onStartNasCleanup?.invoke()
                             CleanupMode.MONTH -> {
                                 if (isMonthCompleted && selectedMonth != null) {
                                     // 已完成的月份，显示确认弹窗
@@ -1141,7 +1160,8 @@ private fun CleanupModeToggle(
     val toggleItems = listOf(
         ToggleItem(CleanupMode.GLOBAL, "全局", Icons.Rounded.Public),
         ToggleItem(CleanupMode.ALBUM, "图集"),
-        ToggleItem(CleanupMode.MONTH, "月份")
+        ToggleItem(CleanupMode.MONTH, "月份"),
+        ToggleItem(CleanupMode.NAS, "NAS", Icons.Outlined.Cloud)
     )
     
     Box(
@@ -1357,5 +1377,98 @@ private fun MonthCleanupItem(
                 )
             }
         }
+    }
+}
+
+/** NAS 四个清单的条数摘要。界面只需要"有没有"和"各多少"，不在这里做任何判断。 */
+data class NasBacklogCounts(
+    val nasOnly: Int,
+    val phoneOnly: Int,
+    val sizeMismatch: Int,
+    val quarantine: Int,
+    /** 结论来自缓存、还没对齐：界面要说明"正在后台刷新"。 */
+    val fromCache: Boolean = false
+) {
+    val total: Int get() = nasOnly + phoneOnly + sizeMismatch + quarantine
+    val hasAny: Boolean get() = total > 0
+}
+
+/**
+ * 「整理范围 → NAS」这一段的说明区。
+ *
+ * 不在这里给逐项列表：整理是在牌堆里逐张过的，给一份长清单反而把用户挡在外面。
+ * 这里只回答两个问题：有多少项、上滑分别会动哪一侧。
+ */
+@Composable
+private fun NasBacklogSection(
+    counts: NasBacklogCounts?,
+    textColor: Color,
+    secondaryTextColor: Color,
+    isDarkTheme: Boolean,
+    accentColor: Color
+) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
+        if (counts == null) {
+            Text(
+                "还没有 NAS 清单。先回到「NAS 同步」点一次「扫描并预览」。",
+                color = secondaryTextColor,
+                fontSize = 14.sp,
+                modifier = Modifier.padding(vertical = 12.dp)
+            )
+            return@Column
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            NasCountChip("NAS 独有", counts.nasOnly, textColor, secondaryTextColor, isDarkTheme)
+            NasCountChip("手机独有", counts.phoneOnly, textColor, secondaryTextColor, isDarkTheme)
+            NasCountChip("大小不同", counts.sizeMismatch, textColor, secondaryTextColor, isDarkTheme)
+            NasCountChip("隔离区", counts.quarantine, textColor, secondaryTextColor, isDarkTheme)
+        }
+        if (counts.fromCache) {
+            Text(
+                "当前是上次扫描的结论，正在后台重新对齐；对齐后数量可能变化。",
+                color = accentColor,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+        }
+        Text(
+            "上滑：NAS 独有 → NAS 那份移进隔离区（可还原）；手机独有 → 移入系统回收站；" +
+                "大小不同 → 只动 NAS 旧版；隔离区 → 放回原位。下滑一律是保留。",
+            color = secondaryTextColor,
+            fontSize = 12.sp,
+            lineHeight = 17.sp,
+            modifier = Modifier.padding(top = 10.dp)
+        )
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.RowScope.NasCountChip(
+    label: String,
+    count: Int,
+    textColor: Color,
+    secondaryTextColor: Color,
+    isDarkTheme: Boolean
+) {
+    Column(
+        Modifier
+            .weight(1f)
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (isDarkTheme) Color(0xFF2C2C2E) else Color(0xFFF2F2F7))
+            .padding(vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = count.toString(),
+            color = textColor,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            text = label,
+            color = secondaryTextColor,
+            fontSize = 11.sp,
+            maxLines = 1
+        )
     }
 }

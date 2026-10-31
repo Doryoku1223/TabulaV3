@@ -186,6 +186,25 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
     /** 缓存是否过期；界面"刷新对齐"按钮与自动刷新都用它。 */
     suspend fun isCacheStale(): Boolean = cache.isStale(cacheScopeKey())
 
+    /** 当前可用的清单：优先用本轮扫描结论，没有就用缓存。 */
+    val currentBacklog: BacklogReport?
+        get() = proposed?.backlog ?: (state as? SyncUiState.Planned)?.backlog
+
+    /**
+     * 把四个清单摊成牌堆条目。
+     *
+     * **先手机后 NAS** 的顺序由牌堆自己保证（本机照片照常立即可用）；
+     * 这里只负责把 NAS 那一侧的条目按来源归好，处置语义在 DeckDisposal 里定。
+     */
+    suspend fun deckItemsFromBacklog(
+        quarantine: List<com.liangqing.photos.deck.QuarantinedRef> = emptyList()
+    ): List<com.liangqing.photos.deck.DeckMedia> {
+        val backlog = currentBacklog ?: return emptyList()
+        return withContext(Dispatchers.Default) {
+            com.liangqing.photos.deck.DeckMediaSource.fromBacklog(backlog, quarantine)
+        }
+    }
+
     /** 执行后待用户确认的系统"移入回收站"请求；界面取出后仍需调用 [notifyConsentHandled] 回到预览态。 */
     fun pendingConsentRequest(): IntentSender? = phoneDeleter.consumeIntentSender()
 
@@ -315,6 +334,37 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
             }
         }
     }
+
+    /**
+     * 牌堆里对一张 NAS 清单条目做处置。
+     *
+     * **按来源分派**（见 DeckDisposal）：NAS 独有/大小不同 → 把 NAS 那份移进隔离区；
+     * 手机独有 → 移入系统回收站；隔离区 → **放回原位**（永不做永久删除）。
+     * 返回一句话结果，界面直接显示 —— 这类操作不能"点了没反应"。
+     */
+    suspend fun disposeFromDeck(item: com.liangqing.photos.deck.DeckMedia): String =
+        withContext(Dispatchers.IO) {
+            when (com.liangqing.photos.deck.DeckDisposal.actionFor(item.source)) {
+                com.liangqing.photos.deck.DisposalAction.QUARANTINE_NAS -> {
+                    val current = proposed
+                    if (current == null || !current.backlog.canCleanUp) {
+                        return@withContext "现在不能处置 NAS 条目（没有可用的扫描结论）。"
+                    }
+                    if (current.backlog.nasOnly.none { it.identity.key == item.key }) {
+                        return@withContext "这一项不在本轮清单里，可能已经被处理过。"
+                    }
+                    cleanBacklog(setOf(item.key))
+                    "已把 NAS 那份移入隔离区，可在隔离区里还原。"
+                }
+                com.liangqing.photos.deck.DisposalAction.TRASH_PHONE -> {
+                    deletePhoneOnly(item.phoneUris)
+                    "已提交移入回收站（系统会再确认一次）。"
+                }
+                com.liangqing.photos.deck.DisposalAction.RESTORE_FROM_QUARANTINE -> {
+                    "隔离区条目请在隔离区页放回；这里不做永久删除。"
+                }
+            }
+        }
 
     /**
      * 把一批身份标为"忽略"：不再出现在任何清单里，也不再被算作差异。

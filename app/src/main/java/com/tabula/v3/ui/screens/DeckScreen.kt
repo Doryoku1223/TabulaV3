@@ -368,6 +368,29 @@ fun DeckScreen(
     // 月份专清状态
     var selectedCleanupMonth by remember { mutableStateOf<MonthInfo?>(null) }
     var isMonthCleanupMode by remember { mutableStateOf(false) }  // 区分图集清理和月份清理
+
+    // ========== NAS 清单整理模式 ==========
+    // 与本机整理共用同一个牌堆：先手机（本机批次照常），再 NAS（四个清单按来源分派处置）。
+    var isNasCleanupMode by remember { mutableStateOf(false) }
+    var nasDeckItems by remember { mutableStateOf<List<com.liangqing.photos.deck.DeckMedia>>(emptyList()) }
+    var nasDeckIndex by remember { mutableIntStateOf(0) }
+    // 与 NAS 同步页共用同一个 ViewModel（同一个 Application 作用域），扫描结论不会因为翻页而丢。
+    val nasViewModel: com.liangqing.photos.app.NasSyncViewModel = androidx.lifecycle.viewmodel.compose.viewModel(
+        factory = androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory(
+            LocalContext.current.applicationContext as android.app.Application
+        )
+    )
+    val nasBacklogCounts = remember(nasViewModel.state) {
+        (nasViewModel.state as? com.liangqing.photos.app.SyncUiState.Planned)?.backlog?.let { report ->
+            com.tabula.v3.ui.components.NasBacklogCounts(
+                nasOnly = report.nasOnly.size,
+                phoneOnly = report.phoneOnly.size,
+                sizeMismatch = report.sizeMismatch.size,
+                quarantine = 0,
+                fromCache = nasViewModel.showingCachedBacklog
+            )
+        }
+    }
     
     // 当前分析任务（用于取消快速切换时的旧任务）
     var currentAnalysisJob by remember { mutableStateOf<Job?>(null) }
@@ -941,6 +964,8 @@ fun DeckScreen(
         // ========== 卡片模式内容（AnimatedContent 处理 loading/empty/completed/browsing）==========
         AnimatedContent(
             targetState = when {
+                // NAS 整理模式独占一屏：它与本机批次是两套数据，混在一个状态机里会让"完成"判断错乱。
+                isNasCleanupMode -> "nas"
                 isLoading -> "loading"
                 allImages.isEmpty() -> "empty"
                 deckPool.isEmpty() -> "scope_empty"
@@ -1004,6 +1029,21 @@ fun DeckScreen(
                         },
                         onViewMarked = onNavigateToTrash,
                         isLoading = isLoadingNextBatch
+                    )
+                }
+                "nas" -> {
+                    com.liangqing.photos.ui.NasDeckScreen(
+                        items = nasDeckItems,
+                        index = nasDeckIndex,
+                        vm = nasViewModel,
+                        onIndexChange = { nasDeckIndex = it },
+                        onDismiss = {
+                            isNasCleanupMode = false
+                            nasDeckItems = emptyList()
+                            nasDeckIndex = 0
+                            // 回到「整理范围」，让用户能看到刷新后的清单数量。
+                            showAlbumCleanupSheet = true
+                        }
                     )
                 }
                 else -> {
@@ -1797,6 +1837,22 @@ fun DeckScreen(
             },
             onDismiss = {
                 showAlbumCleanupSheet = false
+            },
+            nasBacklogCounts = nasBacklogCounts,
+            onStartNasCleanup = {
+                // 先把清单摊成牌堆条目，再进整理模式。加载在本机批次之后（先手机后 NAS）。
+                scope.launch {
+                    nasDeckItems = nasViewModel.deckItemsFromBacklog()
+                    nasDeckIndex = 0
+                    isNasCleanupMode = true
+                    isMonthCleanupMode = false
+                    onAlbumCleanupModeChange(false)
+                    onSelectedCleanupAlbumChange(null)
+                    selectedCleanupAlbumIds = emptySet()
+                    selectedCleanupMonth = null
+                    showAlbumCleanupSheet = false
+                    deckState = DeckState.BROWSING
+                }
             },
             onStartCleanup = {
                 val picked = albums.filter { it.id in selectedCleanupAlbumIds }
