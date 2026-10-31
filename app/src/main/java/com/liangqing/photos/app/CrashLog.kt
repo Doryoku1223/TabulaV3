@@ -36,29 +36,44 @@ object CrashLog {
     }
 
     /**
-     * 启动看门狗：如果上次是带着「显示地点」崩掉的，就把它关掉。
+     * 启动看门狗：**只有当上次崩溃确实发生在地点解析这条链上**，才把「显示地点」关掉。
      *
-     * 否则每次开屏都会重跑那段必崩的逻辑，App 直接进不去 —— 连崩溃记录都看不到，
-     * 更别提复制诊断。宁可先让用户能用，再单独排查。
+     * 之前是无条件关：只要崩过一次（哪怕崩溃原因是视频封面缓存 OOM，早已在 r36 修好），
+     * 之后每次启动都会把开关重新关掉 —— 用户设过的开关被静默改掉，功能看起来"永远不生效"，
+     * 诊断里却是"无失败记录"，因为解析代码根本没机会跑。
+     *
+     * 处理后会在崩溃记录里写一行标记：同一份记录只处理一次，否则旧记录会一直生效。
      *
      * @return 是否为了恢复可启动而自动关掉了某个开关。
      */
     fun recoverUnbootableState(context: Context): Boolean {
         val appContext = context.applicationContext
-        if (read(appContext) == null) return false
+        val crash = read(appContext) ?: return false
+        if (crash.contains(TAG_ALREADY_HANDLED)) return false
 
         val prefs = AppPreferences(appContext)
-        if (!prefs.showCardLocation) return false
+        val causedByLocation = LOCATION_CRASH_MARKERS.any { crash.contains(it) }
+        if (!prefs.showCardLocation || !causedByLocation) return false
 
         prefs.showCardLocation = false
         runCatching {
             file(appContext).appendText(
-                "\n\n[启动看门狗] 上次异常退出时「元数据里显示地点」是开启的，" +
+                "\n\n$TAG_ALREADY_HANDLED\n[启动看门狗] 上次崩溃发生在「元数据里显示地点」的解析链路上，" +
                     "已自动关闭以便恢复启动。可在 显示设置 → 卡片元数据 里重新打开。\n"
             )
         }
         return true
     }
+
+    private const val TAG_ALREADY_HANDLED = "[看门狗已处理]"
+
+    /** 只有这些调用栈出现时，才认为崩溃与地点解析有关。 */
+    private val LOCATION_CRASH_MARKERS = listOf(
+        "CardPlaceResolver",
+        "ExifGps",
+        "ExifInterface",
+        "Geocoder"
+    )
 
     private fun file(context: Context) = File(context.filesDir, FILE_NAME)
 

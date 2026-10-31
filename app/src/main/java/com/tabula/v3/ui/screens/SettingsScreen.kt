@@ -80,9 +80,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
@@ -259,17 +261,6 @@ fun SettingsScreen(
             SectionHeader("外观", textColor)
             
             Box(Modifier.fillMaxWidth()) {
-                // 应用标记彩蛋（压在卡片上沿）
-                Image(
-                    painter = painterResource(id = R.drawable.logo),
-                    contentDescription = null,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(end = 24.dp)
-                        .offset(y = (-45).dp)
-                        .size(72.dp)
-                        .zIndex(1f)
-                )
 
                 SettingsGroup(cardColor) {
                     SettingsItem(
@@ -456,17 +447,6 @@ fun SettingsScreen(
             SectionHeader("数据统计", textColor)
             
             Box(Modifier.fillMaxWidth()) {
-                // 应用标记彩蛋（压在卡片上沿）
-                Image(
-                    painter = painterResource(id = R.drawable.logo),
-                    contentDescription = null,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(end = 20.dp) // 稍微往右一点
-                        .offset(y = (-38).dp) // 再往上一点
-                        .size(68.dp) // 稍微大一点
-                        .zIndex(1f)
-                )
 
                 SettingsGroup(cardColor) {
                     // 新增：综合统计
@@ -1165,14 +1145,36 @@ fun DisplaySettingsScreen(
                 // 打开开关却一直不出地名时，"没生效"和"解析失败"在界面上长得一模一样。
                 // 这行字给出最近一张照片的真实结论（读不到 GPS / 系统没给地名 / 已解析成什么）。
                 val placeOutcome = com.tabula.v3.data.repository.CardPlaceResolver.lastOutcome
-                if (showCardLocation) {
-                    Text(
-                        text = placeOutcome ?: "还没有解析过：滑到下一张卡片后会给出结论。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = secondaryTextColor.copy(alpha = 0.85f),
-                        modifier = Modifier.padding(start = 64.dp, end = 16.dp, bottom = 14.dp)
-                    )
-                }
+                val probeScope = rememberCoroutineScope()
+                var probing by remember { mutableStateOf(false) }
+                Text(
+                    text = placeOutcome ?: "还没有解析过：打开开关后滑一张卡片，或点下面的按钮立刻测一张。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = secondaryTextColor.copy(alpha = 0.85f),
+                    modifier = Modifier.padding(start = 64.dp, end = 16.dp, bottom = 4.dp)
+                )
+                // 手动检测：不依赖开关、也不依赖牌堆当前是哪张。
+                // 开关被启动看门狗关掉、或牌堆里恰好没有带 GPS 的照片时，这里也能给出结论。
+                Text(
+                    text = if (probing) "正在检测最近一张照片…" else "检测最近一张照片的位置",
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                    color = if (probing) secondaryTextColor else Color(0xFF0A84FF),
+                    modifier = Modifier
+                        .padding(start = 64.dp, end = 16.dp, bottom = 14.dp)
+                        .clickable(enabled = !probing) {
+                            probing = true
+                            probeScope.launch {
+                                val newest = newestImageUri(context)
+                                if (newest == null) {
+                                    com.tabula.v3.data.repository.CardPlaceResolver.lastOutcome =
+                                        "相册里没有可检测的照片"
+                                } else {
+                                    com.tabula.v3.data.repository.CardPlaceResolver.resolve(context, newest)
+                                }
+                                probing = false
+                            }
+                        }
+                )
             }
 
             Spacer(modifier = Modifier.height(24.dp))
@@ -3165,3 +3167,26 @@ fun OptionItem(
         }
     }
 }
+
+/**
+ * 最近一张照片的 content URI，供「检测最近一张照片的位置」用。
+ *
+ * 单独查一次而不是从牌堆里拿：开关被关掉、或当前牌堆里的照片恰好没有 GPS 时，
+ * 这个检测仍然要能跑，才能回答"到底是没坐标，还是读不出来"。
+ */
+private fun newestImageUri(context: android.content.Context): android.net.Uri? = runCatching {
+    val idColumn = android.provider.MediaStore.Images.Media._ID
+    context.contentResolver.query(
+        android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+        arrayOf(idColumn),
+        null,
+        null,
+        "${android.provider.MediaStore.Images.Media.DATE_MODIFIED} DESC"
+    )?.use { cursor ->
+        if (!cursor.moveToFirst()) return@use null
+        android.content.ContentUris.withAppendedId(
+            android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+            cursor.getLong(0)
+        )
+    }
+}.getOrNull()

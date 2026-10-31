@@ -118,10 +118,50 @@ class CrashLogTest {
         val prefs = com.tabula.v3.data.preferences.AppPreferences(context)
         prefs.showCardLocation = true
         crashWith(RuntimeException("geocoder blew up"))
+        // 崩溃记录里必须真的出现地点解析的调用栈，才说明是它崩的。
+        CrashLog.read(context) // 记录存在即可，下面按栈内容判断
+
+        // 手工把调用栈补进去：crashWith 只写了异常本身。
+        java.io.File(context.filesDir, "last-crash.txt").appendText(
+            "\n    at com.tabula.v3.data.repository.CardPlaceResolver.resolve(CardPlaceResolver.kt:1)\n"
+        )
 
         assertEquals(true, CrashLog.recoverUnbootableState(context))
         assertEquals("必须关掉，否则下次启动还是崩", false, prefs.showCardLocation)
         assertTrue("要留下说明，用户才知道是谁关的", CrashLog.read(context)!!.contains("启动看门狗"))
+    }
+
+    /**
+     * 用户实测报过的坑：崩溃原因是视频封面 OOM（早已修好），看门狗却把「显示地点」无条件关掉，
+     * 之后每次启动都再关一次 —— 功能看起来永远不生效，诊断里却是"无失败记录"。
+     */
+    @Test
+    fun watchdogLeavesLocationAloneWhenTheCrashIsNotAboutLocation() {
+        val prefs = com.tabula.v3.data.preferences.AppPreferences(context)
+        prefs.showCardLocation = true
+        crashWith(OutOfMemoryError("Failed to allocate a 80 byte allocation"))
+        java.io.File(context.filesDir, "last-crash.txt").appendText(
+            "\n    at androidx.compose.ui.platform.AndroidComposeViewAccessibilityDelegateCompat.checkForSemanticsChanges(Unknown:1)\n"
+        )
+
+        assertEquals(false, CrashLog.recoverUnbootableState(context))
+        assertEquals("与地点无关的崩溃不该动这个开关", true, prefs.showCardLocation)
+    }
+
+    @Test
+    fun watchdogHandlesTheSameCrashRecordOnlyOnce() {
+        val prefs = com.tabula.v3.data.preferences.AppPreferences(context)
+        prefs.showCardLocation = true
+        crashWith(RuntimeException("geocoder blew up"))
+        java.io.File(context.filesDir, "last-crash.txt").appendText(
+            "\n    at com.tabula.v3.data.repository.CardPlaceResolver.resolve(CardPlaceResolver.kt:1)\n"
+        )
+
+        assertTrue(CrashLog.recoverUnbootableState(context))
+        // 用户又把开关打开：同一份旧记录不能再把它关掉。
+        prefs.showCardLocation = true
+        assertEquals(false, CrashLog.recoverUnbootableState(context))
+        assertEquals(true, prefs.showCardLocation)
     }
 
     @Test
