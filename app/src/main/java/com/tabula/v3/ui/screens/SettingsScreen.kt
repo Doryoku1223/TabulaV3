@@ -1164,12 +1164,15 @@ fun DisplaySettingsScreen(
                         .clickable(enabled = !probing) {
                             probing = true
                             probeScope.launch {
-                                val newest = newestImageUri(context)
+                                val newest = newestImage(context)
                                 if (newest == null) {
                                     com.tabula.v3.data.repository.CardPlaceResolver.lastOutcome =
                                         "相册里没有可检测的照片"
                                 } else {
-                                    com.tabula.v3.data.repository.CardPlaceResolver.resolve(context, newest)
+                                    com.tabula.v3.data.repository.CardPlaceResolver.resolve(context, newest.first)
+                                    // 带上文件名：换几张照片各测一次，才能分清是"这张没坐标"还是"这张读不出来"。
+                                    com.tabula.v3.data.repository.CardPlaceResolver.lastOutcome =
+                                        newest.second + "：" + (com.tabula.v3.data.repository.CardPlaceResolver.lastOutcome ?: "(无结论)")
                                 }
                                 probing = false
                             }
@@ -3174,11 +3177,12 @@ fun OptionItem(
  * 单独查一次而不是从牌堆里拿：开关被关掉、或当前牌堆里的照片恰好没有 GPS 时，
  * 这个检测仍然要能跑，才能回答"到底是没坐标，还是读不出来"。
  */
-private fun newestImageUri(context: android.content.Context): android.net.Uri? = runCatching {
+private fun newestImage(context: android.content.Context): Pair<android.net.Uri, String>? = runCatching {
     val idColumn = android.provider.MediaStore.Images.Media._ID
+    val nameColumn = android.provider.MediaStore.Images.Media.DISPLAY_NAME
     context.contentResolver.query(
         android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-        arrayOf(idColumn),
+        arrayOf(idColumn, nameColumn),
         null,
         null,
         "${android.provider.MediaStore.Images.Media.DATE_MODIFIED} DESC"
@@ -3187,6 +3191,6 @@ private fun newestImageUri(context: android.content.Context): android.net.Uri? =
         android.content.ContentUris.withAppendedId(
             android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
             cursor.getLong(0)
-        )
+        ) to (cursor.getString(1) ?: "(未知文件名)")
     }
 }.getOrNull()

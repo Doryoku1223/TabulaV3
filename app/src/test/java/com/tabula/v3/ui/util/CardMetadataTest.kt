@@ -166,25 +166,25 @@ class CardMetadataTest {
     fun cacheStoresAnAbsentPlaceWithoutThrowing() {
         clearCardPlaceCache()
 
-        CardPlaceCache.put(11L, null)
+        CardPlaceCache.put("content://a/11", null)
 
         assertTrue(
             "必须记住「已查过、无地名」，否则每次重组都重新打开文件读 EXIF",
-            CardPlaceCache.has(11L)
+            CardPlaceCache.has("content://a/11")
         )
-        assertNull(CardPlaceCache.get(11L))
+        assertNull(CardPlaceCache.get("content://a/11"))
     }
 
     @Test
     fun cacheDistinguishesNeverResolvedFromResolvedButEmpty() {
         clearCardPlaceCache()
 
-        assertEquals(false, CardPlaceCache.has(1L))
-        CardPlaceCache.put(1L, null)
-        assertEquals(true, CardPlaceCache.has(1L))
+        assertEquals(false, CardPlaceCache.has("content://a/1"))
+        CardPlaceCache.put("content://a/1", null)
+        assertEquals(true, CardPlaceCache.has("content://a/1"))
 
-        CardPlaceCache.put(2L, "上海 徐汇")
-        assertEquals("上海 徐汇", CardPlaceCache.get(2L))
+        CardPlaceCache.put("content://a/2", "上海 徐汇")
+        assertEquals("上海 徐汇", CardPlaceCache.get("content://a/2"))
         assertEquals("「无地名」和「有地名」各占一格，都不能丢", 2, CardPlaceCache.size())
     }
 }

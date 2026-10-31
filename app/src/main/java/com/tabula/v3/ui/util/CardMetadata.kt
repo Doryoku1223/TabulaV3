@@ -76,14 +76,15 @@ object CardMetadata {
 internal object CardPlaceCache {
     private class Entry(val place: String?)
 
-    private val resolved = ConcurrentHashMap<Long, Entry>()
+    private val resolved = ConcurrentHashMap<String, Entry>()
 
-    fun has(imageId: Long) = resolved.containsKey(imageId)
+    /** 键必须是 URI（image.key）：照片与视频的 _ID 各自自增、必然重号，用数字 id 会串到另一条媒体上。 */
+    fun has(key: String) = resolved.containsKey(key)
 
-    fun get(imageId: Long): String? = resolved[imageId]?.place
+    fun get(key: String): String? = resolved[key]?.place
 
-    fun put(imageId: Long, place: String?) {
-        resolved[imageId] = Entry(place)
+    fun put(key: String, place: String?) {
+        resolved[key] = Entry(place)
     }
 
     fun size(): Int = resolved.size
@@ -101,17 +102,17 @@ internal object CardPlaceCache {
 fun rememberCardPlace(image: ImageFile, enabled: Boolean): String? {
     val context: Context = LocalContext.current
 
-    var place by remember(image.id, enabled) {
-        mutableStateOf(if (enabled) CardPlaceCache.get(image.id) else null)
+    var place by remember(image.key, enabled) {
+        mutableStateOf(if (enabled) CardPlaceCache.get(image.key) else null)
     }
 
-    LaunchedEffect(image.id, enabled) {
+    LaunchedEffect(image.key, enabled) {
         if (!enabled) {
             place = null
             return@LaunchedEffect
         }
-        if (CardPlaceCache.has(image.id)) {
-            place = CardPlaceCache.get(image.id)
+        if (CardPlaceCache.has(image.key)) {
+            place = CardPlaceCache.get(image.key)
             return@LaunchedEffect
         }
         // 第二层护栏：解析内部已经吞掉 Throwable，这里再兜一次，因为一旦有别的逃逸路径，
@@ -122,7 +123,7 @@ fun rememberCardPlace(image: ImageFile, enabled: Boolean): String? {
             CardPlaceResolver.lastFailure = "${t.javaClass.name}: ${t.message}"
             null
         }
-        CardPlaceCache.put(image.id, resolved)
+        CardPlaceCache.put(image.key, resolved)
         place = resolved
     }
 
