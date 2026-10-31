@@ -105,10 +105,10 @@ fun DisclaimerScreen(
             ) {
                 Spacer(modifier = Modifier.height(48.dp))
 
-                // 小黑猫图片
+                // 应用标记
                 Image(
-                    painter = painterResource(id = R.drawable.ydcat2),
-                    contentDescription = "Tabula 小黑猫",
+                    painter = painterResource(id = R.drawable.logo),
+                    contentDescription = "两清",
                     modifier = Modifier.size(120.dp),
                     contentScale = ContentScale.Fit
                 )
@@ -127,7 +127,7 @@ fun DisclaimerScreen(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Text(
-                    text = "请仔细阅读以下内容，了解 Tabula 的工作方式",
+                    text = "请仔细阅读以下内容，了解两清的工作方式",
                     fontSize = 15.sp,
                     color = iOS18TextSecondary,
                     textAlign = TextAlign.Center,
@@ -153,7 +153,7 @@ fun DisclaimerScreen(
                     number = "2",
                     title = "部分实况照片归档后无法在相册播放",
                     content = "部分格式的实况照片在系统相册中本身就无法播放动态效果，归档到目标文件夹后也同样不能播放，" +
-                            "但在 Tabula 内可以正常播放。这是正常现象，因为各手机厂商的实况照片采用了私有协议，" +
+                            "但在两清内可以正常播放。这是正常现象，因为各手机厂商的实况照片采用了私有协议，" +
                             "系统相册不一定能解析所有格式。",
                     footer = null
                 )
@@ -165,7 +165,7 @@ fun DisclaimerScreen(
                     number = "3",
                     title = "原位置图片的归档策略",
                     content = "每次您在图库中点击归档时，操作的都是原位置的图片。由于 Android 系统安全权限的限制，" +
-                            "Tabula 采用的是先尝试「移动」，若移动失败则尝试「复制 + 删除原文件」的策略，" +
+                            "两清采用的是先尝试「移动」，若移动失败则尝试「复制 + 删除原文件」的策略，" +
                             "以保证操作的成功率，希望您能够理解。",
                     footer = null
                 )

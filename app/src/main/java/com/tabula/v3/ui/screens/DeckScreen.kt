@@ -2247,7 +2247,7 @@ private fun LoadingState(
             // Logo
             Image(
                 painter = painterResource(id = R.drawable.logo),
-                contentDescription = "Tabula Logo",
+                contentDescription = "两清",
                 modifier = Modifier.size(100.dp)
             )
 
@@ -2315,7 +2315,7 @@ private fun EmptyState(
             // Logo
             Image(
                 painter = painterResource(id = R.drawable.logo),
-                contentDescription = "Tabula Logo",
+                contentDescription = "两清",
                 modifier = Modifier.size(120.dp)
             )
             Spacer(modifier = Modifier.height(24.dp))

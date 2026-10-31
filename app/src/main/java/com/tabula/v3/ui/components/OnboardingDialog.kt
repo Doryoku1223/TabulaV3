@@ -65,7 +65,7 @@ import com.tabula.v3.ui.util.HapticFeedback
  * 引导弹窗 - 首次使用时展示
  * 
  * 包含三个页面：
- * 1. 欢迎页 - 小黑猫萌图 + 欢迎语
+ * 1. 欢迎页 - 应用标记 + 欢迎语
  * 2. 手势演示页 - 四方向手势说明
  * 3. 结束页 - 期待表情 + 开始按钮
  */
@@ -205,10 +205,10 @@ private fun WelcomePage(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        // 小黑猫图片
+        // 应用标记
         Image(
-            painter = painterResource(id = R.drawable.ydcat1),
-            contentDescription = "Tabula 小黑猫",
+            painter = painterResource(id = R.drawable.logo),
+            contentDescription = "两清",
             modifier = Modifier.size(160.dp),
             contentScale = ContentScale.Fit
         )
@@ -217,7 +217,7 @@ private fun WelcomePage(
         
         // 标题
         Text(
-            text = "欢迎来到 Tabula 的世界",
+            text = "欢迎来到两清",
             style = MaterialTheme.typography.titleLarge.copy(
                 fontWeight = FontWeight.Bold,
                 fontSize = 22.sp
@@ -495,10 +495,10 @@ private fun ReadyPage(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        // 期待表情的小黑猫
+        // 应用标记
         Image(
-            painter = painterResource(id = R.drawable.ydcat2),
-            contentDescription = "Tabula 期待表情",
+            painter = painterResource(id = R.drawable.logo),
+            contentDescription = "两清",
             modifier = Modifier.size(150.dp),
             contentScale = ContentScale.Fit
         )
@@ -520,7 +520,7 @@ private fun ReadyPage(
         
         // 副标题
         Text(
-            text = "跟 Tabula 一起整理相册吧！",
+            text = "跟两清一起整理相册吧！",
             style = MaterialTheme.typography.bodyMedium.copy(
                 fontSize = 15.sp
             ),

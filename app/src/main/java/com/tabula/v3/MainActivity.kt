@@ -1744,14 +1744,14 @@ private fun PermissionRequestScreen(
             // Logo
             Image(
                 painter = painterResource(id = R.drawable.logo),
-                contentDescription = "Tabula Logo",
+                contentDescription = "两清",
                 modifier = Modifier.size(150.dp)
             )
 
             Spacer(modifier = Modifier.height(32.dp))
 
             Text(
-                text = "欢迎使用 Tabula",
+                text = "欢迎使用 两清",
                 fontSize = 28.sp,
                 fontWeight = FontWeight.Bold,
                 color = textColor

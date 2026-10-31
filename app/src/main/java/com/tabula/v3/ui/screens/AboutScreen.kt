@@ -385,7 +385,7 @@ fun AboutScreen(
                 // Logo
                 Image(
                     painter = painterResource(id = R.drawable.logo),
-                    contentDescription = "Tabula Logo",
+                    contentDescription = "两清",
                     modifier = Modifier
                         .size(120.dp)
                         .clip(RoundedCornerShape(24.dp))
@@ -777,7 +777,7 @@ fun AboutScreen(
 
                         // 底部提示文字
                         Text(
-                            text = "欢迎提交 issue 来帮助改进完善 Tabula!",
+                            text = "欢迎提交 issue 来帮助改进完善两清!",
                             style = MaterialTheme.typography.bodySmall,
                             color = secondaryTextColor.copy(alpha = 0.8f),
                             fontStyle = FontStyle.Italic

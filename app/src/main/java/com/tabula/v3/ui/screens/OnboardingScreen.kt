@@ -65,7 +65,7 @@ private val iOS18SheetBackground = Color(0xFFF2F2F7)
  * 全屏引导页 - iOS 18 风格（全屏白色背景）
  * 
  * 包含三个页面：
- * 1. 欢迎页 - 小黑猫萌图 + 欢迎语
+ * 1. 欢迎页 - 应用标记 + 欢迎语
  * 2. 手势演示页 - 四方向手势说明
  * 3. 结束页 - 期待表情 + 两个选择按钮
  */
@@ -151,10 +151,10 @@ private fun OnboardingWelcomePage() {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        // 小黑猫图片
+        // 应用标记
         Image(
-            painter = painterResource(id = R.drawable.ydcat1),
-            contentDescription = "Tabula 小黑猫",
+            painter = painterResource(id = R.drawable.logo),
+            contentDescription = "两清",
             modifier = Modifier.size(160.dp),
             contentScale = ContentScale.Fit
         )
@@ -163,7 +163,7 @@ private fun OnboardingWelcomePage() {
         
         // 标题 - iOS 风格大标题
         Text(
-            text = "欢迎使用 Tabula",
+            text = "欢迎使用 两清",
             fontSize = 28.sp,
             fontWeight = FontWeight.Bold,
             color = iOS18TextPrimary,
@@ -424,10 +424,10 @@ private fun OnboardingReadyPage(
     ) {
         Spacer(modifier = Modifier.weight(1f))
         
-        // 期待表情的小黑猫
+        // 应用标记
         Image(
-            painter = painterResource(id = R.drawable.ydcat2),
-            contentDescription = "Tabula 期待表情",
+            painter = painterResource(id = R.drawable.logo),
+            contentDescription = "两清",
             modifier = Modifier.size(150.dp),
             contentScale = ContentScale.Fit
         )
@@ -447,7 +447,7 @@ private fun OnboardingReadyPage(
         
         // 副标题
         Text(
-            text = "跟 Tabula 一起整理相册吧！",
+            text = "跟两清一起整理相册吧！",
             fontSize = 17.sp,
             color = iOS18TextSecondary,
             textAlign = TextAlign.Center

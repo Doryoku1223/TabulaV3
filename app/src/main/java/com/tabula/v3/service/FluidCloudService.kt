@@ -115,7 +115,7 @@ class FluidCloudService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "Tabula 照片整理",
+                "两清 · 照片整理",
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
                 description = "显示剩余照片数量"
@@ -149,7 +149,7 @@ class FluidCloudService : Service() {
                 // 主标题 - 显示在流体云 - 使用简洁的文字
                 .putString(MediaMetadataCompat.METADATA_KEY_TITLE, "还剩 $remainingCount 张")
                 // 副标题 - 使用应用名
-                .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, "Tabula 照片整理")
+                .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, "两清 · 照片整理")
                 // 专辑名为空，避免显示多余信息
                 .putString(MediaMetadataCompat.METADATA_KEY_ALBUM, "")
                 // 显示标题
