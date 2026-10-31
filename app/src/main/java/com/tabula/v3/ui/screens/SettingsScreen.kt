@@ -1160,7 +1160,7 @@ fun DisplaySettingsScreen(
                 Text(
                     text = when {
                         probing -> "正在检测…"
-                        probeTarget != null -> "检测当前这张卡片的位置"
+                        probeTarget != null -> "检测当前这张：" + probeTarget.second
                         else -> "检测最近一张照片的位置"
                     },
                     style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),

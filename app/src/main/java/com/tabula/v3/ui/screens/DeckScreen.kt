@@ -276,10 +276,6 @@ fun DeckScreen(
     // ========== 批次状态 ==========
     var currentBatch by remember { mutableStateOf<List<ImageFile>>(emptyList()) }
     var currentIndex by remember { mutableIntStateOf(0) }
-
-    LaunchedEffect(currentIndex, allImages) {
-        onCurrentImageChanged(allImages.getOrNull(currentIndex))
-    }
     var markedCount by remember { mutableIntStateOf(0) }
     var deckState by remember { mutableStateOf(DeckState.BROWSING) }
 
@@ -981,6 +977,13 @@ fun DeckScreen(
                 else -> {
                     // 浏览模式
                     val currentImage = currentBatch.getOrNull(currentIndex)
+
+                    // 上报"用户现在看到的这张"。**必须取自 currentBatch**：牌堆按推荐模式排过序，
+                    // 与 allImages 的下标不是一回事 —— 之前按 allImages[currentIndex] 上报，
+                    // 设置页的「检测当前这张」测到的是另一张（实测测成了一张截图）。
+                    LaunchedEffect(currentImage?.key) {
+                        onCurrentImageChanged(currentImage)
+                    }
                     
                     // 过滤掉隐藏的图集，用于下滑归类功能
                     DeckContent(
