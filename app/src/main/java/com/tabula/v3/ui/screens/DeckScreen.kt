@@ -904,6 +904,40 @@ fun DeckScreen(
             .fillMaxSize()
             .background(backgroundColor)
     ) {
+        // 卡片上滑与查看器里上滑都走这里：提交待确认的删除、记撤销、移除、判断批次完成。
+        fun removeFromViewer(image: ImageFile) {
+            if (isDeletePending) {
+                lastDeletedImage?.let { pendingImage -> onRemove(pendingImage) }
+                lastDeletedImage = null
+                lastDeletedIndex = -1
+                isDeletePending = false
+            }
+
+            val imageIndex = currentBatch.indexOf(image)
+            lastDeletedImage = image
+            lastDeletedIndex = imageIndex
+            isDeletePending = true
+
+            undoMessage = "已移入回收站"
+            showUndoSnackbar = true
+
+            markedCount++
+            val newBatch = currentBatch.toMutableList().apply { remove(image) }
+            currentBatch = newBatch
+            if (currentIndex >= newBatch.size && newBatch.isNotEmpty()) {
+                currentIndex = newBatch.lastIndex
+            } else if (newBatch.isEmpty()) {
+                if (enableSwipeHaptics) {
+                    HapticFeedback.doubleTap(context)
+                }
+                if (isAlbumCleanupMode) {
+                    scope.launch { handleCleanupBatchCompletion() }
+                } else {
+                    deckState = DeckState.COMPLETED
+                }
+            }
+        }
+
         // ========== 卡片模式内容（AnimatedContent 处理 loading/empty/completed/browsing）==========
         AnimatedContent(
             targetState = when {
@@ -1017,48 +1051,15 @@ fun DeckScreen(
                                 }
                             }
                         },
-                        onRemove = { image ->
-                            // 如果已有待确认的删除操作，先提交它
-                            if (isDeletePending) {
-                                lastDeletedImage?.let { pendingImage ->
-                                    onRemove(pendingImage)
-                                }
-                                lastDeletedImage = null
-                                lastDeletedIndex = -1
-                                isDeletePending = false
-                            }
-                            
-                            // 记录撤销信息（在移除前记录索引位置）
-                            val imageIndex = currentBatch.indexOf(image)
-                            lastDeletedImage = image
-                            lastDeletedIndex = imageIndex
-                            isDeletePending = true
-                            
-                            // 显示撤销 Snackbar（延迟执行真正的删除）
-                            undoMessage = "已移入回收站"
-                            showUndoSnackbar = true
-                            
-                            markedCount++
-                            // 删除后如果没有剩余
-                            val newBatch = currentBatch.toMutableList().apply { remove(image) }
-                            currentBatch = newBatch
-                            if (currentIndex >= newBatch.size && newBatch.isNotEmpty()) {
-                                currentIndex = newBatch.lastIndex
-                            } else if (newBatch.isEmpty()) {
-                                if (enableSwipeHaptics) {
-                                    HapticFeedback.doubleTap(context)
-                                }
-                                // 图集/月份清理模式：使用共用函数处理批次完成
-                                if (isAlbumCleanupMode) {
-                                    scope.launch { handleCleanupBatchCompletion() }
-                                } else {
-                                    // 普通模式：进入完成页面
-                                    deckState = DeckState.COMPLETED
-                                }
-                            }
-                        },
+                        onRemove = { image -> removeFromViewer(image) },
                         onCardClick = { image, sourceRect ->
-                            viewerState = ViewerState(image, sourceRect)
+                            // 带上整批：查看器里要能左右翻页、上下处置。
+                            viewerState = ViewerState(
+                                image = image,
+                                sourceRect = sourceRect,
+                                batch = currentBatch,
+                                index = currentBatch.indexOf(image).coerceAtLeast(0)
+                            )
                         },
                         onTrashClick = onNavigateToTrash,
                         onSettingsClick = onNavigateToSettings,
@@ -1277,7 +1278,29 @@ fun DeckScreen(
                 showHdr = showHdrBadges,
                 showMotionPhoto = showMotionBadges,
                 playMotionSound = playMotionSound,
-                motionSoundVolume = motionSoundVolume
+                motionSoundVolume = motionSoundVolume,
+                // 翻页时把牌堆索引同步过去，关掉大图后停在当前这张。
+                onPageChanged = { newIndex ->
+                    if (newIndex in currentBatch.indices) {
+                        if (newIndex > currentIndex) onKeep()
+                        currentIndex = newIndex
+                    }
+                },
+                // 上滑删除 / 下滑保留：走牌堆同一套逻辑（含撤销 Snackbar 与批次完成判断）。
+                onRemoveCurrent = {
+                    val current = currentBatch.getOrNull(currentIndex)
+                    if (current != null) {
+                        viewerState = null
+                        removeFromViewer(current)
+                    }
+                },
+                onKeepCurrent = {
+                    if (currentIndex < currentBatch.lastIndex) {
+                        onKeep()
+                        currentIndex++
+                    }
+                    viewerState = null
+                }
             )
         }
 

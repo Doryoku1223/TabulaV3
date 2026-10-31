@@ -150,6 +150,21 @@ object MediaInfoReader {
 
     // ---------- EXIF ----------
 
+    /**
+     * 信息面板里的地名。**尊重「元数据里显示地点」开关**：关着就只显示坐标，不外发。
+     * 与卡片那条链路不同，这里不写 [CardPlaceResolver.lastOutcome]，免得污染卡片诊断。
+     */
+    suspend fun placeNameIfEnabled(context: Context, latitude: Double?, longitude: Double?): String? {
+        if (latitude == null || longitude == null) return null
+        if (!com.tabula.v3.data.preferences.AppPreferences(context).showCardLocation) return null
+        if (!CardPlaceResolver.isUsable(latitude, longitude)) return null
+        return CardPlaceResolver.placeNameFor(context, latitude, longitude)
+    }
+
+    /** 地名解析是否被用户关掉了；关掉时界面要给一句"去哪儿打开"，而不是让坐标孤零零一行。 */
+    fun placeNameDisabled(context: Context): Boolean =
+        !com.tabula.v3.data.preferences.AppPreferences(context).showCardLocation
+
     internal fun parseExif(bytes: ByteArray): ExifSnapshot = runCatching {
         val exif = ExifInterface(ByteArrayInputStream(bytes))
         val out = FloatArray(2)

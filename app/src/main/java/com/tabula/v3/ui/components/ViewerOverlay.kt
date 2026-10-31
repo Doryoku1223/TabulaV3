@@ -8,6 +8,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Box
@@ -26,6 +27,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,6 +63,7 @@ import com.tabula.v3.ui.components.MediaInfoPill
 import com.tabula.v3.ui.components.MediaInfoSheet
 import com.tabula.v3.ui.util.findActivity
 import com.tabula.v3.ui.util.rememberImageFeatures
+import kotlin.math.abs
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -69,7 +72,15 @@ import kotlinx.coroutines.launch
  */
 data class ViewerState(
     val image: ImageFile,
-    val sourceRect: SourceRect
+    val sourceRect: SourceRect,
+    /**
+     * 同一批次的可翻页列表与起始位置。为空时查看器只显示这一张。
+     *
+     * 牌堆点开大图后要能左右翻、上下处置（上滑删除、下滑保留），所以查看器需要知道
+     * 整批而不是单张 —— 与牌堆卡片上的手势语义保持一致。
+     */
+    val batch: List<ImageFile> = emptyList(),
+    val index: Int = 0
 )
 
 /**
@@ -103,7 +114,13 @@ fun ViewerOverlay(
     showHdr: Boolean = false,
     showMotionPhoto: Boolean = false,
     playMotionSound: Boolean = true,
-    motionSoundVolume: Int = 100
+    motionSoundVolume: Int = 100,
+    /** 左右翻页到另一张时回调，让调用方把牌堆索引同步过去。 */
+    onPageChanged: (Int) -> Unit = {},
+    /** 上滑：移入回收站。为 null 时查看器不接管这个手势。 */
+    onRemoveCurrent: (() -> Unit)? = null,
+    /** 下滑：保留并前进。为 null 时查看器不接管这个手势。 */
+    onKeepCurrent: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -116,10 +133,22 @@ fun ViewerOverlay(
 
     // 源位置信息 - 使用remember保存初始值，确保退出动画时使用正确的位置
     val initialSourceRect = remember { viewerState.sourceRect }
-    val image = viewerState.image
+    val batch = remember(viewerState.batch) {
+        if (viewerState.batch.isEmpty()) listOf(viewerState.image) else viewerState.batch
+    }
+    var pageIndex by remember(viewerState.image.key) {
+        mutableIntStateOf(viewerState.index.coerceIn(0, batch.lastIndex))
+    }
+    // 牌堆那边把这一张移走后，列表会变；越界就夹回来。
+    LaunchedEffect(batch) {
+        if (pageIndex > batch.lastIndex) pageIndex = batch.lastIndex.coerceAtLeast(0)
+    }
+    val image = batch.getOrNull(pageIndex) ?: viewerState.image
     var info by remember(image.key) { mutableStateOf<MediaInfo?>(null) }
     var infoExpanded by remember(image.key) { mutableStateOf(false) }
     var fullscreen by remember(image.key) { mutableStateOf(false) }
+    // 详情抽屉的大致高度：视频块按它上移，抽屉就不会盖住画面。
+    val sheetHeight = 380.dp
     // 入场动画结束后才允许"点背景退出"。
     // 否则打开查看器的那一次抬手会被新挂上的手势识别器当成一次单击，刚点开就关了。
     var readyForDismiss by remember(image.key) { mutableStateOf(false) }
@@ -132,12 +161,22 @@ fun ViewerOverlay(
             folder = image.relativePath.ifBlank { image.bucketDisplayName },
             takenMillis = image.dateTaken
         )
-        info = if (image.isVideo) {
+        if (image.isVideo) {
             val (snapshot, merged) = MediaInfoReader.readVideo(context, image.uri, facts)
-            MediaInfoBuilders.video(snapshot, merged)
+            val place = MediaInfoReader.placeNameIfEnabled(context, snapshot.latitude, snapshot.longitude)
+            info = MediaInfoBuilders.video(
+                snapshot, merged,
+                placeName = place,
+                placeDisabled = MediaInfoReader.placeNameDisabled(context)
+            )
         } else {
             val (snapshot, merged) = MediaInfoReader.readImage(context, image.uri, facts)
-            MediaInfoBuilders.image(snapshot, merged)
+            val place = MediaInfoReader.placeNameIfEnabled(context, snapshot.latitude, snapshot.longitude)
+            info = MediaInfoBuilders.image(
+                snapshot, merged,
+                placeName = place,
+                placeDisabled = MediaInfoReader.placeNameDisabled(context)
+            )
         }
     }
     
@@ -409,6 +448,43 @@ fun ViewerOverlay(
                 // 视频由控制栏负责显隐与退出，点画面不退出（否则刚点开就关了）。
                 // 入场动画结束前也不接：打开它的那一次抬手不能被当成"点背景"。
                 if (!image.isVideo && readyForDismiss) detectTapGestures(onTap = { exitViewer() })
+            }
+            // 左右滑翻页、上滑删除、下滑保留 —— 与牌堆卡片上的手势语义一致。
+            // 只在原比例（未放大）时生效，放大后这些手势用于拖动查看细节。
+            .pointerInput(image.isVideo, readyForDismiss, animScale, batch.size) {
+                if (!readyForDismiss || animScale > 1.05f) return@pointerInput
+                var totalX = 0f
+                var totalY = 0f
+                detectDragGestures(
+                    onDragStart = {
+                        totalX = 0f
+                        totalY = 0f
+                    },
+                    onDragEnd = {
+                        val dx = totalX
+                        val dy = totalY
+                        if (abs(dx) > abs(dy) && abs(dx) > 90f) {
+                            // 手指向左 = 下一张；向右 = 上一张。
+                            val next = if (dx < 0) pageIndex + 1 else pageIndex - 1
+                            if (next in batch.indices) {
+                                pageIndex = next
+                                onPageChanged(next)
+                            }
+                        } else if (dy < -90f && onRemoveCurrent != null) {
+                            // 上滑 = 移入回收站，与牌堆一致。
+                            onRemoveCurrent()
+                            exitViewer()
+                        } else if (dy > 90f && onKeepCurrent != null) {
+                            // 下滑 = 保留并前进。
+                            onKeepCurrent()
+                            exitViewer()
+                        }
+                    }
+                ) { change, dragAmount ->
+                    totalX += dragAmount.x
+                    totalY += dragAmount.y
+                    change.consume()
+                }
             },
         contentAlignment = Alignment.TopStart
     ) {
@@ -565,7 +641,6 @@ fun ViewerOverlay(
             contentAlignment = Alignment.Center
         ) {
             if (image.isVideo) {
-                if (isExiting) return@Box
                 // 视频：直接播本机 URI。缩放手势在这里没有意义，改用控制栏。
                 Box(Modifier.fillMaxSize()) {
                     VideoPlayerSurface(
@@ -581,7 +656,12 @@ fun ViewerOverlay(
                                 compact = true
                             )
                         },
-                        autoHideMillis = 3000L
+                        autoHideMillis = 3000L,
+                        // 入场动画结束前、以及退场时都不渲染控制栏：
+                        // 否则牌堆还暗着，底部已经浮着一条控制栏/胶囊。
+                        showControls = readyForDismiss && !isExiting,
+                        // 抽屉打开时整块上移，抽屉不遮视频。
+                        bottomInset = if (infoExpanded) sheetHeight else 0.dp
                     )
                     androidx.compose.material3.TextButton(
                         onClick = { exitViewer() },

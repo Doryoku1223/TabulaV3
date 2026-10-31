@@ -88,7 +88,13 @@ data class VideoSnapshot(
  */
 object MediaInfoBuilders {
 
-    fun image(exif: ExifSnapshot, file: FileFacts, placeName: String? = null): MediaInfo {
+    fun image(
+        exif: ExifSnapshot,
+        file: FileFacts,
+        placeName: String? = null,
+        /** 地名解析开关是关的：有坐标却不出地名时，界面要说明原因，而不是只留一行坐标。 */
+        placeDisabled: Boolean = false
+    ): MediaInfo {
         val sections = buildList {
             val shooting = listOfNotNull(
                 exif.dateTimeOriginal?.let { InfoRow("拍摄时间", formatStamp(it)!!, mono = true) },
@@ -111,12 +117,17 @@ object MediaInfoBuilders {
 
             fileRows(file)?.let { add(InfoSection("文件", it)) }
 
-            locationRows(exif.latitude, exif.longitude, placeName)?.let { add(InfoSection("位置", it)) }
+            locationRows(exif.latitude, exif.longitude, placeName, placeDisabled)?.let { add(InfoSection("位置", it)) }
         }
         return MediaInfo(file.name, headlineOf(file, exif.width, exif.height, isVideo = false), sections)
     }
 
-    fun video(snapshot: VideoSnapshot, file: FileFacts, placeName: String? = null): MediaInfo {
+    fun video(
+        snapshot: VideoSnapshot,
+        file: FileFacts,
+        placeName: String? = null,
+        placeDisabled: Boolean = false
+    ): MediaInfo {
         val sections = buildList {
             val videoRows = listOfNotNull(
                 snapshot.durationMillis?.let { InfoRow("时长", formatDuration(it)!!, mono = true) },
@@ -131,7 +142,7 @@ object MediaInfoBuilders {
 
             fileRows(file)?.let { add(InfoSection("文件", it)) }
 
-            locationRows(snapshot.latitude, snapshot.longitude, placeName)?.let { add(InfoSection("位置", it)) }
+            locationRows(snapshot.latitude, snapshot.longitude, placeName, placeDisabled)?.let { add(InfoSection("位置", it)) }
         }
         return MediaInfo(file.name, headlineOf(file, snapshot.width, snapshot.height, isVideo = true), sections)
     }
@@ -157,9 +168,22 @@ object MediaInfoBuilders {
         return rows.takeIf { it.isNotEmpty() }
     }
 
-    private fun locationRows(latitude: Double?, longitude: Double?, placeName: String?): List<InfoRow>? {
+    private fun locationRows(
+        latitude: Double?,
+        longitude: Double?,
+        placeName: String?,
+        placeDisabled: Boolean
+    ): List<InfoRow>? {
         val rows = listOfNotNull(
             placeName?.takeIf { it.isNotBlank() }?.let { InfoRow("地名", it, accent = true) },
+            // 有坐标却拿不到地名，且开关是关的：说清原因，否则用户只会觉得"只给坐标不方便"。
+            if (placeName == null && placeDisabled &&
+                latitude != null && longitude != null && latitude != 0.0 && longitude != 0.0
+            ) {
+                InfoRow("地名", "已关闭（在「显示设置」里开启「元数据里显示地点」）")
+            } else {
+                null
+            },
             if (latitude != null && longitude != null && latitude != 0.0 && longitude != 0.0) {
                 InfoRow("坐标", formatCoordinates(latitude, longitude), mono = true, copyable = true)
             } else {

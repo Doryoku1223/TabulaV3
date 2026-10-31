@@ -183,7 +183,12 @@ fun SwipeableViewerOverlay(
             takenMillis = image.dateTaken
         )
         val (snapshot, merged) = MediaInfoReader.readImage(context, image.uri, facts)
-        info = MediaInfoBuilders.image(snapshot, merged)
+        val place = MediaInfoReader.placeNameIfEnabled(context, snapshot.latitude, snapshot.longitude)
+        info = MediaInfoBuilders.image(
+            snapshot, merged,
+            placeName = place,
+            placeDisabled = MediaInfoReader.placeNameDisabled(context)
+        )
     }
 
     // 使用当前图片计算目标位置
@@ -348,7 +353,9 @@ fun SwipeableViewerOverlay(
                     info = if (pageIndex == currentIndex) info else null,
                     infoExpanded = if (pageIndex == currentIndex) infoExpanded else false,
                     onToggleInfo = { infoExpanded = !infoExpanded },
-                    onRequestFullscreen = { fullscreen = !fullscreen }
+                    onRequestFullscreen = { fullscreen = !fullscreen },
+                    controlsReady = readyForDismiss && !isExiting,
+                    sheetHeight = if (infoExpanded) 360.dp else 0.dp
                 )
             }
         }
@@ -435,7 +442,11 @@ private fun SwipeableImagePage(
     info: MediaInfo? = null,
     infoExpanded: Boolean = false,
     onToggleInfo: () -> Unit = {},
-    onRequestFullscreen: () -> Unit = {}
+    onRequestFullscreen: () -> Unit = {},
+    /** 入场动画是否结束；结束前不渲染视频控制栏，避免它先浮在还没铺满的画面上。 */
+    controlsReady: Boolean = true,
+    /** 详情抽屉高度；>0 时视频块上移，抽屉不遮视频。 */
+    sheetHeight: androidx.compose.ui.unit.Dp = 0.dp
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -763,7 +774,9 @@ private fun SwipeableImagePage(
                                 compact = true
                             )
                         },
-                        autoHideMillis = 3000L
+                        autoHideMillis = 3000L,
+                        showControls = controlsReady,
+                        bottomInset = if (infoExpanded) sheetHeight else 0.dp
                     )
                     androidx.compose.material3.TextButton(
                         onClick = { onDismiss() },

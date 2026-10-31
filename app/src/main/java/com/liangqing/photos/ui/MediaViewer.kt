@@ -112,20 +112,40 @@ fun MediaViewerOverlay(
                     null
                 } else if (videoAuthHeader != null) {
                     val snapshot = MediaInfoReader.readRemoteVideo(url, videoAuthHeader, facts)
-                    MediaInfoBuilders.video(snapshot, facts)
+                    val place = MediaInfoReader.placeNameIfEnabled(context, snapshot.latitude, snapshot.longitude)
+                    MediaInfoBuilders.video(
+                        snapshot, facts,
+                        placeName = place,
+                        placeDisabled = MediaInfoReader.placeNameDisabled(context)
+                    )
                 } else {
                     val (snapshot, merged) = MediaInfoReader.readVideo(context, android.net.Uri.parse(url), facts)
-                    MediaInfoBuilders.video(snapshot, merged)
+                    val place = MediaInfoReader.placeNameIfEnabled(context, snapshot.latitude, snapshot.longitude)
+                    MediaInfoBuilders.video(
+                        snapshot, merged,
+                        placeName = place,
+                        placeDisabled = MediaInfoReader.placeNameDisabled(context)
+                    )
                 }
             }
             // 远端图片：只拉文件头解析 EXIF。
             remoteImageUrl != null && videoAuthHeader != null -> {
                 val snapshot = MediaInfoReader.readRemoteImage(remoteImageUrl, videoAuthHeader, facts)
-                MediaInfoBuilders.image(snapshot, facts)
+                val place = MediaInfoReader.placeNameIfEnabled(context, snapshot.latitude, snapshot.longitude)
+                MediaInfoBuilders.image(
+                    snapshot, facts,
+                    placeName = place,
+                    placeDisabled = MediaInfoReader.placeNameDisabled(context)
+                )
             }
             localUri != null -> {
                 val (snapshot, merged) = MediaInfoReader.readImage(context, android.net.Uri.parse(localUri), facts)
-                MediaInfoBuilders.image(snapshot, merged)
+                val place = MediaInfoReader.placeNameIfEnabled(context, snapshot.latitude, snapshot.longitude)
+                MediaInfoBuilders.image(
+                    snapshot, merged,
+                    placeName = place,
+                    placeDisabled = MediaInfoReader.placeNameDisabled(context)
+                )
             }
             else -> null
         }
@@ -156,7 +176,8 @@ fun MediaViewerOverlay(
                             modifier = Modifier.padding(horizontal = 4.dp)
                         )
                     },
-                    autoHideMillis = if (fullscreen) 3000L else 0L
+                    autoHideMillis = if (fullscreen) 3000L else 0L,
+                    bottomInset = if (infoExpanded) 380.dp else 0.dp
                 )
 
                 localUri != null -> coil.compose.AsyncImage(

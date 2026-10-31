@@ -413,6 +413,15 @@ object CardPlaceResolver {
         }
 
     /**
+     * 给信息面板用：把坐标反查成"城市 + 区县"。
+     *
+     * 与 [resolve] 不同，这里**不改** [lastOutcome] / [lastFailure] —— 它只是详情页里的一行，
+     * 不该污染卡片地点的诊断结论。拿不到地名返回 null，界面就只显示坐标。
+     */
+    suspend fun placeNameFor(context: Context, latitude: Double, longitude: Double): String? =
+        withContext(Dispatchers.IO) { reverseGeocode(context, latitude, longitude) }
+
+    /**
      * 只取到「城市 + 区县」这一级。街道与门牌对"这张要不要留"没有决策价值，
      * 却是最具体的位置信息，没必要显示在一张会被截图分享的卡片上。
      */
