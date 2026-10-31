@@ -255,13 +255,13 @@ fun SettingsScreen(
             ) {
                 Spacer(modifier = Modifier.height(12.dp))
 
-            // ========== 外观 (带小黑猫彩蛋) ==========
+            // ========== 外观 ==========
             SectionHeader("外观", textColor)
             
             Box(Modifier.fillMaxWidth()) {
-                // 小黑猫彩蛋 (趴在卡片上方)
+                // 应用标记彩蛋（压在卡片上沿）
                 Image(
-                    painter = painterResource(id = R.drawable.cat3),
+                    painter = painterResource(id = R.drawable.logo),
                     contentDescription = null,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
@@ -452,13 +452,13 @@ fun SettingsScreen(
 
             Spacer(modifier = Modifier.height(28.dp))
 
-            // ========== 存储 & 统计 (带小猫彩蛋) ==========
+            // ========== 存储 & 统计 ==========
             SectionHeader("数据统计", textColor)
             
             Box(Modifier.fillMaxWidth()) {
-                // 小猫彩蛋 (趴在卡片边缘)
+                // 应用标记彩蛋（压在卡片上沿）
                 Image(
-                    painter = painterResource(id = R.drawable.cutecat),
+                    painter = painterResource(id = R.drawable.logo),
                     contentDescription = null,
                     modifier = Modifier
                         .align(Alignment.TopEnd)

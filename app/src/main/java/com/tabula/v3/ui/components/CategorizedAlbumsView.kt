@@ -530,7 +530,7 @@ private fun AppAlbumCard(
                 // ???????????????????????
                 AsyncImage(
                     model = ImageRequest.Builder(context)
-                        .data(R.drawable.zpcat1)
+                        .data(R.drawable.logo)
                         .crossfade(80)
                         .build(),
                     contentDescription = "?????????",
@@ -661,7 +661,7 @@ private fun AppAlbumGridCard(
                 // ???????????????????????
                 AsyncImage(
                     model = ImageRequest.Builder(context)
-                        .data(R.drawable.zpcat1)
+                        .data(R.drawable.logo)
                         .crossfade(80)
                         .build(),
                     contentDescription = "?????????",

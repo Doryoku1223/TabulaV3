@@ -140,7 +140,7 @@ fun SupportScreen(
                     ) {
                         // 小猫图片
                         Image(
-                            painter = painterResource(id = R.drawable.gxcat1),
+                            painter = painterResource(id = R.drawable.logo),
                             contentDescription = null,
                             modifier = Modifier.size(72.dp),
                             contentScale = ContentScale.Fit

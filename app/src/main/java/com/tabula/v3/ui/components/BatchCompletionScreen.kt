@@ -3,6 +3,7 @@ package com.tabula.v3.ui.components
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -37,6 +38,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -44,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -86,17 +90,6 @@ fun BatchCompletionScreen(
     var showContent by remember { mutableStateOf(false) }
     var showConfetti by remember { mutableStateOf(false) }
     
-    // 序列帧动画资源列表
-    val animationFrames = listOf(
-        R.drawable.cat_seq_01, R.drawable.cat_seq_02, R.drawable.cat_seq_03,
-        R.drawable.cat_seq_04, R.drawable.cat_seq_05, R.drawable.cat_seq_06,
-        R.drawable.cat_seq_07, R.drawable.cat_seq_08, R.drawable.cat_seq_09,
-        R.drawable.cat_seq_10, R.drawable.cat_seq_11, R.drawable.cat_seq_12,
-        R.drawable.cat_seq_13, R.drawable.cat_seq_14, R.drawable.cat_seq_15
-    )
-    
-    // 当前帧索引
-    var currentFrameIndex by remember { mutableIntStateOf(0) }
     // 动画播放状态
     var isConfigured by remember { mutableStateOf(false) }
 
@@ -123,16 +116,7 @@ fun BatchCompletionScreen(
         isConfigured = true
     }
     
-    // 序列帧动画循环
-    LaunchedEffect(isConfigured) {
-        if (isConfigured) {
-            while (true) {
-                // 每帧间隔 66ms (约 15fps)
-                delay(66)
-                currentFrameIndex = (currentFrameIndex + 1) % animationFrames.size
-            }
-        }
-    }
+    // 序列帧动画循环（已移除：原来播放上游的 15 帧小猫）
 
     Box(
         modifier = modifier
@@ -206,14 +190,27 @@ fun BatchCompletionScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                // 序列帧动画播放
+                // 完成标记：应用图标本身（金底照片卡 + 勾），落定后轻微呼吸
+                val markPulse = rememberInfiniteTransition(label = "markPulse")
+                val markScale by markPulse.animateFloat(
+                    initialValue = 1f,
+                    targetValue = 1.04f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(900, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+                        repeatMode = androidx.compose.animation.core.RepeatMode.Reverse
+                    ),
+                    label = "markScale"
+                )
                 Image(
-                    painter = painterResource(id = animationFrames[currentFrameIndex]),
-                    contentDescription = "Cat Animation",
+                    painter = painterResource(id = R.drawable.logo),
+                    contentDescription = "整理完成",
                     modifier = Modifier
-                        .size(160.dp)
+                        .size(140.dp)
                         .padding(bottom = 16.dp)
-                    // 注意：不需要 graphicsLayer 的呼吸动画了，因为现在是播放真正的帧动画
+                        .graphicsLayer {
+                            scaleX = markScale
+                            scaleY = markScale
+                        }
                 )
 
                 // 完成文字

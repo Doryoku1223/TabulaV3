@@ -85,31 +85,82 @@ object CardPlaceResolver {
         String.format(java.util.Locale.US, "%.4f, %.4f", latitude, longitude)
 
     private fun readGps(context: Context, uri: Uri): Pair<Double, Double>? = guarding("读取 EXIF GPS") {
+        // 1) 先问系统：MediaStore 的 LATITUDE/LONGITUDE 是扫描时由系统自己从 EXIF 解出来的，
+        //    不用读文件。云盘占位、共享存储受限、文件被"优化存储"换成占位符时，这一条仍然可能有值。
+        readLocationFromMediaStore(context, uri)?.let { return@guarding it }
+
         val head = readHead(context, uri, EXIF_HEAD_BYTES)
-        // 先用自写解析器：`ExifInterface` 在这台真机上会把同一份字节的 GPS 读成 0/1（见 ExifGps 注释）。
+        // 2) 自写解析器：`ExifInterface` 在个别真机上会把同一份字节的 GPS 读成 0/1（见 ExifGps 注释）。
         head?.let { ExifGps.read(it) }?.let { return@guarding it }
 
-        // 兜底 `ExifInterface`：HEIC 等非 JPEG 容器不归自写解析器管。
+        // 3) 兜底 `ExifInterface`：HEIC 等非 JPEG 容器不归自写解析器管。
         if (head != null) {
             val out = FloatArray(2)
             val exif = runCatching { ExifInterface(ByteArrayInputStream(head)) }.getOrNull()
-            if (exif != null && exif.getLatLong(out)) {
+            if (exif != null && exif.getLatLong(out) && isUsable(out[0].toDouble(), out[1].toDouble())) {
                 return@guarding Pair(out[0].toDouble(), out[1].toDouble())
             }
         }
 
+        // 4) 直接给 fd 再试一次（有的 ROM 只认 fd 这条路）。
         val out = FloatArray(2)
         val viaDescriptor = runCatching {
             context.contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->
                 ExifInterface(pfd.fileDescriptor).getLatLong(out)
             }
         }.getOrNull()
-        if (viaDescriptor == true) return@guarding Pair(out[0].toDouble(), out[1].toDouble())
+        if (viaDescriptor == true && isUsable(out[0].toDouble(), out[1].toDouble())) {
+            return@guarding Pair(out[0].toDouble(), out[1].toDouble())
+        }
 
-        // 最后一层：系统自己的元数据接口。部分 ROM 上它比 EXIF 更可靠。
+        // 5) 最后一层：系统媒体元数据里的 LOCATION 字段。
         readLocationViaRetriever(context, uri)?.let { return@guarding it }
 
+        lastFailure = when {
+            head == null || head.isEmpty() -> "读不到文件内容（可能被系统冻结或权限不足）"
+            ExifGps.lastStage.startsWith("no-tiff") -> "文件头部 ${head.size / 1024} KB 里没有 EXIF 段"
+            else -> "EXIF 解析停在 ${ExifGps.lastStage}，没有可用的 GPS"
+        }
         null
+    }
+
+    /** 坐标是否可信：0,0 是"没有"，超出范围的是脏数据，都不该拿去反查地名。 */
+    internal fun isUsable(latitude: Double, longitude: Double): Boolean =
+        latitude in -90.0..90.0 && longitude in -180.0..180.0 && !(latitude == 0.0 && longitude == 0.0)
+
+    /**
+     * 系统媒体库里的坐标。**不用行级云标志**、也不要求文件可读 —— 系统扫描时就把 EXIF 里的
+     * 经纬度写进了这两列，正好覆盖"文件字节读不到但系统解析过"的情况。
+     */
+    private fun readLocationFromMediaStore(context: Context, uri: Uri): Pair<Double, Double>? = guarding("读取媒体库坐标") {
+        val id = android.content.ContentUris.parseId(uri)
+        val isVideo = uri.path?.contains("/video/") == true
+        val table = if (isVideo) {
+            android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+        } else {
+            android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+        }
+        val latColumn = if (isVideo) {
+            android.provider.MediaStore.Video.Media.LATITUDE
+        } else {
+            android.provider.MediaStore.Images.Media.LATITUDE
+        }
+        val lonColumn = if (isVideo) {
+            android.provider.MediaStore.Video.Media.LONGITUDE
+        } else {
+            android.provider.MediaStore.Images.Media.LONGITUDE
+        }
+
+        var found: Pair<Double, Double>? = null
+        context.contentResolver.query(table, arrayOf(latColumn, lonColumn), "_id=?", arrayOf(id.toString()), null)
+            ?.use { cursor ->
+                if (cursor.moveToFirst() && !cursor.isNull(0) && !cursor.isNull(1)) {
+                    val lat = cursor.getDouble(0)
+                    val lon = cursor.getDouble(1)
+                    if (isUsable(lat, lon)) found = lat to lon
+                }
+            }
+        found
     }
 
     /** 系统媒体元数据里的 LOCATION 字段形如 "+30.7659+104.1342/"。 */
@@ -119,16 +170,28 @@ object CardPlaceResolver {
             retriever.setDataSource(context, uri)
             val raw = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_LOCATION)
                 ?: return null
-            val match = Regex("([+-]d+(?:.d+)?)([+-]d+(?:.d+)?)").find(raw) ?: return null
-            val lat = match.groupValues[1].toDoubleOrNull() ?: return null
-            val lon = match.groupValues[2].toDoubleOrNull() ?: return null
-            if (lat == 0.0 && lon == 0.0) null else lat to lon
+            parseLocationMetadata(raw)
         } catch (t: Throwable) {
             null
         } finally {
             runCatching { retriever.release() }
         }
     }
+
+    /**
+     * 解析 `METADATA_KEY_LOCATION`（形如 `+30.7659+104.1342/`）。
+     *
+     * 之前这里的正则少写了反斜杠（`\\d` 被写成 `d`），实际匹配的是字母 d，永远解析不出来 ——
+     * 这一层等于从未生效过。正则单独拿出来，用单测钉死。
+     */
+    internal fun parseLocationMetadata(raw: String): Pair<Double, Double>? {
+        val match = LOCATION_PATTERN.find(raw.trim()) ?: return null
+        val lat = match.groupValues[1].toDoubleOrNull() ?: return null
+        val lon = match.groupValues[2].toDoubleOrNull() ?: return null
+        return if (isUsable(lat, lon)) lat to lon else null
+    }
+
+    private val LOCATION_PATTERN = Regex("""([+-]\d+(?:\.\d+)?)([+-]\d+(?:\.\d+)?)""")
 
     /**
      * 读文件头，最多 [maxBytes]。

@@ -310,7 +310,7 @@ private fun AlbumSelectionRow(
                 // 无封面或加载失败，显示默认图片
                 AsyncImage(
                     model = ImageRequest.Builder(context)
-                        .data(R.drawable.zpcat1)
+                        .data(R.drawable.logo)
                         .crossfade(80)
                         .build(),
                     contentDescription = "空图集封面",

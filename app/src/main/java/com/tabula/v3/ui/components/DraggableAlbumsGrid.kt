@@ -304,7 +304,7 @@ private fun AlbumGridItem(
                 // 没有封面或加载失败时显示小猫咪图片
                 AsyncImage(
                     model = ImageRequest.Builder(context)
-                        .data(R.drawable.zpcat1)
+                        .data(R.drawable.logo)
                         .crossfade(true)
                         .build(),
                     contentDescription = "空图集封面",

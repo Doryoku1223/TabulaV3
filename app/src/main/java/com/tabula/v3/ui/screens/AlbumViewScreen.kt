@@ -775,7 +775,7 @@ private fun AlbumContentView(
                     // TaTa 图片
                     AsyncImage(
                         model = ImageRequest.Builder(context)
-                            .data(R.drawable.zpcat1)
+                            .data(R.drawable.logo)
                             .crossfade(true)
                             .build(),
                         contentDescription = "TaTa",
