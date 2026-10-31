@@ -373,6 +373,8 @@ fun TabulaApp(
     // 照片与视频混在同一个池子里 —— MediaStore 两张表的 _ID 各自自增，同号必然撞车，
     // 所以池内一律用 ImageFile.key（URI）辨认条目，绝不按裸 id 匹配。
     var allImages by remember { mutableStateOf<List<ImageFile>>(emptyList()) }
+    /** 牌堆当前顶牌：显示设置里的「检测当前这张」直接用它。 */
+    var currentDeckImage by remember { mutableStateOf<ImageFile?>(null) }
     // 用于主界面卡片整理的媒体列表（排除已归类到 Tabula 图集的照片；视频不属于图集，全量进池）
     var imagesForSorting by remember { mutableStateOf<List<ImageFile>>(emptyList()) }
     // 图集界面只看照片：图集存的是照片表的 id，掺进同号视频会把封面和数量算错
@@ -703,6 +705,7 @@ fun TabulaApp(
             // 具体整理哪一类由「整理范围 → 类型」决定，不再靠单独的「改整理视频」开关换池子。
             allImages = imagesForSorting,
             allImagesForCleanup = allImages,
+            onCurrentImageChanged = { currentDeckImage = it },
             batchSize = currentBatchSize,
             isLoading = isLoading,
             topBarDisplayMode = currentTopBarMode,
@@ -1233,6 +1236,7 @@ fun TabulaApp(
             showMotionBadges = showMotionBadges,
             showCardMetadata = showCardMetadata,
             showCardLocation = showCardLocation,
+            probeTarget = currentDeckImage?.let { it.uri.toString() to it.displayName },
             cardStyleMode = cardStyleMode,
             swipeStyle = swipeStyle,
             onShowHdrBadgesChange = { enabled ->

@@ -109,6 +109,7 @@ object CardPlaceResolver {
 
         val head = readHead(context, uri, EXIF_HEAD_BYTES)
         details += "头部=${head?.size?.div(1024) ?: 0}KB"
+        details += "文件大小=${querySize(context, uri)?.toString() ?: "?"}"
         // 2) 自写解析器：`ExifInterface` 在个别真机上会把同一份字节的 GPS 读成 0/1（见 ExifGps 注释）。
         head?.let { ExifGps.read(it) }?.let { return@guarding it }
         details += "自写解析=${ExifGps.lastStage}"
@@ -157,6 +158,12 @@ object CardPlaceResolver {
         }
         null
     }
+
+    /** 手机上这份文件的字节数：与 NAS 备份对照，就能判断手机端那份是不是被改写过。 */
+    private fun querySize(context: Context, uri: Uri): Long? = runCatching {
+        context.contentResolver.query(uri, arrayOf(android.provider.MediaStore.MediaColumns.SIZE), null, null, null)
+            ?.use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else null }
+    }.getOrNull()
 
     /** 直接按 MediaStore 记的绝对路径读文件头；拿不到路径或没有读权限时返回 null。 */
     private fun readHeadFromDisk(context: Context, uri: Uri): ByteArray? = runCatching {

@@ -257,6 +257,8 @@ fun DeckScreen(
     onAlbumCleanupModeChange: (Boolean) -> Unit = {},
     selectedCleanupAlbum: Album? = null,
     onSelectedCleanupAlbumChange: (Album?) -> Unit = {},
+    /** 当前顶牌变化时通知外层：设置页的「检测当前这张」用它，不必再让用户自己找文件。 */
+    onCurrentImageChanged: (ImageFile?) -> Unit = {},
     // "其他图集"导航
     onNavigateToOtherAlbums: (List<Album>) -> Unit = {},
     // 原图清理
@@ -274,6 +276,10 @@ fun DeckScreen(
     // ========== 批次状态 ==========
     var currentBatch by remember { mutableStateOf<List<ImageFile>>(emptyList()) }
     var currentIndex by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(currentIndex, allImages) {
+        onCurrentImageChanged(allImages.getOrNull(currentIndex))
+    }
     var markedCount by remember { mutableIntStateOf(0) }
     var deckState by remember { mutableStateOf(DeckState.BROWSING) }
 
