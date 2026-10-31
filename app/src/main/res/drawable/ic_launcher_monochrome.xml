@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 13 主题图标用的单色层：系统按壁纸取色，只认形状。
+  前景里的"实心卡 + 底色勾"在这里会糊成一块，所以改成"两张描边卡 + 实心勾"。
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <group android:pivotX="54" android:pivotY="54" android:rotation="11">
+        <path
+            android:pathData="M50,34 L68,34 Q74,34 74,40 L74,55 Q74,61 68,61 L50,61 Q44,61 44,55 L44,40 Q44,34 50,34 Z"
+            android:strokeColor="#FFFFFF"
+            android:strokeAlpha="0.6"
+            android:strokeWidth="2.6" />
+    </group>
+
+    <path
+        android:pathData="M41,41 L63,41 Q70,41 70,48 L70,64 Q70,71 63,71 L41,71 Q34,71 34,64 L34,48 Q34,41 41,41 Z"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="4.6" />
+
+    <path
+        android:pathData="M43,57.5 L50,64 L62,48.5"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="5.4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

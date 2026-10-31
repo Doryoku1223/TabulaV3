@@ -203,11 +203,12 @@ class FluidCloudService : Service() {
         )
         
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            // 通知小图标只认单色剪影：用彩色启动图会被系统染成一个白块。
+            .setSmallIcon(R.drawable.ic_launcher_monochrome)
             .setLargeIcon(appIcon)
             .setContentTitle("还剩 $remainingCount 张")
             .setContentText("点击继续")
-            .setSubText("Tabula 照片整理")
+            .setSubText("两清 · 照片整理")
             .setContentIntent(openPendingIntent)
             .setOngoing(true)
             .setShowWhen(false)

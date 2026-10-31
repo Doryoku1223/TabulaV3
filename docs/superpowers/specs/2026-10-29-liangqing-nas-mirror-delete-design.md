@@ -764,3 +764,18 @@ Pictures/...  →  Pictures        （后续按需增删）
       同一张照片若有重复副本，隔离时会一起搬走。」
     - 引擎无需改动：递归扫描、身份为「名字+大小」、路径变化只体现为"仅改路径"，删除仍搬全部副本。
     - 出货包 `两清-r56-归档说明与年份分布-0.28.2.apk`。
+44. ✅ **r57 换掉上游图标：自适应矢量图标（留一张、清一张）**
+    - 原来沿用上游 Tabula 的三张卡片图（`mipmap-*/ic_launcher_foreground.webp`，位图），与本应用的功能无关。
+    - 新图标是矢量自适应图标：金色渐变底 + 两张叠放照片，**前面那张打勾、后面那份淡出** ——
+      "留一张、清一张"，说的就是这个工具在做的事。全部内容收在安全区（中央 66dp 圆）内，
+      32px 下也只有两个块面 + 一个勾。
+    - 三版候选先出图给用户选（A 叠卡打勾 / B 实卡+虚线卡 / C 相册+清扫痕），选 A。
+    - 落地：`drawable/ic_launcher_background.xml`（渐变）、`ic_launcher_foreground.xml`（前景）、
+      `ic_launcher_monochrome.xml`（Android 13 主题图标的单色层，改成"两张描边卡 + 实心勾"，
+      因为实心卡里的底色勾在单色下会糊成一块）；`mipmap-anydpi-v26/ic_launcher{,_round}.xml` 指向新 drawable 并加 `<monochrome>`。
+    - 顺带：删掉 5 套密度的上游 WebP（`ic_launcher`/`_round`/`_foreground`，minSdk 31 下 anydpi-v26 全包，已无人引用，
+      APK 里不再带着旧品牌图）；`FluidCloudService` 的通知小图标从 `@mipmap/ic_launcher`（彩色图当小图标会被染成白块）
+      改为单色层，通知副标题 "Tabula 照片整理" → "两清 · 照片整理"；`colors.xml` 的 `ic_launcher_background` 改为金色。
+    - 模拟器实测：应用抽屉里的图标已是金色圆底 + 黑卡打勾（圆形遮罩下正常）。
+    - **未验证**：Android 13 主题图标（单色层）需要桌面开启"主题图标"才能看到，模拟器上没开。
+    - 出货包 `两清-r57-新图标-0.29.0.apk`。
