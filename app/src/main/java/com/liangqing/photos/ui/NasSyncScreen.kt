@@ -261,8 +261,15 @@ fun NasSyncScreen(
                             textColor
                         )
                         Detail(
-                            "在极空间里就是「" + vm.shareName + "」共享下的 " + vm.photosBackupPath + "。" +
-                                "相册 App 会在这里面再建空的月份目录，但文件本身仍在原文件夹里。",
+                            "在极空间里就是「" + vm.shareName + "」共享下的 " + vm.photosBackupPath + "。",
+                            secondaryTextColor
+                        )
+                        // 这句必须是实测结论，不能想当然：2026-10-31 对整库做过一次逐层核对 ——
+                        // 305 个月份目录里 294 个有文件（Camera 15400 个文件旁边的 49 个月份目录里 48 个非空），
+                        // 所以"只建空目录、文件仍在原文件夹"是错的，极空间是把文件按月归档进子目录。
+                        Detail(
+                            "极空间相册会在这里面按月份（如 Camera/2026-07/）归档文件，少量文件同时留在上层。" +
+                                "工具是递归扫描的，文件在哪一层都算数；同一张照片若有重复副本，隔离时会一起搬走。",
                             secondaryTextColor
                         )
                     }
