@@ -83,8 +83,15 @@ fun PredictiveBackContainer(
             prev == AppScreen.SETTINGS && currentScreen in listOf(
                 AppScreen.ABOUT, AppScreen.SUPPORT, AppScreen.STATISTICS,
                 AppScreen.VIBRATION_SOUND, AppScreen.DISPLAY_SETTINGS, AppScreen.LAB,
-                AppScreen.REMINDER_SETTINGS, AppScreen.HIDDEN_ALBUMS, 
+                AppScreen.REMINDER_SETTINGS, AppScreen.HIDDEN_ALBUMS,
+                // NAS 同步也是设置页的子页：漏在名单外，它就是唯一一个"凭空出现"的页面。
+                AppScreen.NAS_SYNC,
                 AppScreen.PRIVACY_POLICY, AppScreen.TUTORIAL
+            ) -> true
+            // 同步页往下再进一层（隔离区与三份差异清单）同样从右侧推入。
+            prev == AppScreen.NAS_SYNC && currentScreen in listOf(
+                AppScreen.QUARANTINE, AppScreen.NAS_ONLY,
+                AppScreen.PHONE_ONLY, AppScreen.SIZE_MISMATCH
             ) -> true
             else -> false
         }

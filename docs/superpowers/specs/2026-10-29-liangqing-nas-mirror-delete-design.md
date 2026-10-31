@@ -683,3 +683,19 @@ Pictures/...  →  Pictures        （后续按需增删）
       出货包 `两清-r51-整理范围多选与顶栏-0.26.1.apk`。
     - **注意**：图集按"文件夹显示名"取图（`resolveAlbumCleanupImages` 是既有实现），
       同名的不同上级目录会一起被算进来 —— 这是 r51 之前就有的行为，不是本次引入的。
+39. ✅ **r52 页面动画补齐 + 图集按完整路径认人**
+    - **「整理范围」不再是自下而上的弹层**：它原来是 `ModalBottomSheet`，进出方向与全应用其它页相反。
+      改为一个整屏 `Column`（背景铺满、`statusBarsPadding`、`BackHandler` 接管系统返回），
+      进出动画交给 DeckScreen 用 `AnimatedVisibility(slideIn/OutHorizontally, 280/220ms)` 统一做。
+    - **NAS 同步没有入场动画**：`PredictiveBackContainer` 的"前进方向"是一张手写白名单，
+      `SETTINGS → NAS_SYNC` 不在里面 —— 于是它是唯一一个"凭空出现"的页面。已补上；
+      顺带把 `NAS_SYNC → 隔离区 / NAS 多 / 手机多 / 大小不同` 也加进去（r47 新增的三个页面同样漏了）。
+      实测：把系统动画时长放大 10 倍后截图，NAS 同步确实从右侧滑入（左侧露出设置页与阴影）；截图后已把
+      `animator_duration_scale` 改回 1。
+    - **图集按完整路径区分**：`resolveAlbumCleanupImages` 原按"最后一级目录名"匹配，
+      `TeslaCam/SavedClips` 与 `TeslaCamBig/SavedClips` 被算成同一个相册 —— 模拟器上实测
+      "两个各 1 张的文件夹"合并后分析出 **62 组**。现在优先比 `ImageFile.relativePath`（完整 RELATIVE_PATH），
+      只有在行里没有该列（老数据）时才退回按名字匹配；顺手把照片查询漏传的 `relativePath` 补上
+      （视频查询本来就有）。实测同一操作变为 **2 组**，与列表上"1 张 / 张"一致。
+      4 条单测（同名不同父目录必须分开 / 结尾斜杠等价 / 无路径回退按名字 / 空相册路径返回空）。
+    - 单测 **373 条 / 0 失败**；出货包 `两清-r52-页面动画与图集路径-0.27.0.apk`。

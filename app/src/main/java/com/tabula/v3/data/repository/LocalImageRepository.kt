@@ -166,7 +166,9 @@ class LocalImageRepository(private val context: Context) {
                         height = cursor.getInt(heightColumn),
                         bucketDisplayName = cursor.getString(bucketColumn),
                         orientation = cursor.getInt(orientationColumn),
-                        dateTaken = cursor.millisOrNull(dateTakenColumn)
+                        dateTaken = cursor.millisOrNull(dateTakenColumn),
+                        // 图集按完整路径认人，这里必须带上，否则同名文件夹会被算成同一个相册。
+                        relativePath = relativePath
                     )
                 )
             }

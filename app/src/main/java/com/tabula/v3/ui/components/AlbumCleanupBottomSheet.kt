@@ -5,6 +5,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
@@ -45,12 +47,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -400,7 +400,6 @@ fun AlbumCleanupBottomSheet(
 ) {
     val isDarkTheme = LocalIsDarkTheme.current
     val context = LocalContext.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     
     val containerColor = if (isDarkTheme) Color(0xFF1C1C1E) else Color.White
     val textColor = if (isDarkTheme) Color.White else TabulaColors.CatBlack
@@ -495,22 +494,17 @@ fun AlbumCleanupBottomSheet(
     // 获取导航栏高度，用于底部内边距
     val navigationBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = containerColor,
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },  // 沉浸式：延伸到导航栏区域
-        // 不再画拖拽把手：顶上那一条 pill 会飘到状态栏上方，和「回收站 / 设置」的顶栏完全不是一回事。
-        // 关闭走左上角返回箭头、下滑、点空白处三种方式，任意一种都够。
-        dragHandle = { Spacer(modifier = Modifier.height(8.dp)) }
+    // 它曾经是自下而上的 ModalBottomSheet，与全应用的"从右往左进页"不是一回事；
+    // 现在就是一页整屏内容，进出动画交给调用方（DeckScreen）统一做。
+    BackHandler(enabled = true) { onDismiss() }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(containerColor)
+            .statusBarsPadding()
+            .padding(bottom = maxOf(navigationBarPadding, 16.dp))  // 沉浸式：内容底部留出导航栏安全距离，最小16dp
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(bottom = maxOf(navigationBarPadding, 16.dp))  // 沉浸式：内容底部留出导航栏安全距离，最小16dp
-        ) {
             // 顶栏：与回收站、NAS 同步等页面同一套（返回箭头 + 居中标题 + 16/12 内边距）。
             Box(
                 modifier = Modifier
@@ -800,7 +794,6 @@ fun AlbumCleanupBottomSheet(
                 }
             }
         }
-    }
     
     // 重新整理确认弹窗（支持图集和月份）
     if (showResetConfirmDialog && (pendingResetAlbum != null || pendingResetMonth != null)) {

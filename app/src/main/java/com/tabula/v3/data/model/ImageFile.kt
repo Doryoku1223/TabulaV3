@@ -46,7 +46,11 @@ data class ImageFile(
      * 缺了就会把"查不到"演成"库里没有"，那比不给这个筛选更糟。
      */
     val mimeType: String? = null,
-    /** MediaStore `RELATIVE_PATH`，形如 `DCIM/Camera/`。截图/全景这类只能按它与前缀猜。 */
+    /**
+     * MediaStore `RELATIVE_PATH`，形如 `DCIM/Camera/`。截图/全景这类只能按它与前缀猜，
+     * 图集清理也按它认人 —— 只比 [bucketDisplayName] 的话，`TeslaCam/SavedClips` 与
+     * `TeslaCamBig/SavedClips` 会被算成同一个相册（模拟器实测"两个各 1 张"合起来分析出 62 张）。
+     */
     val relativePath: String = ""
 ) {
     /**

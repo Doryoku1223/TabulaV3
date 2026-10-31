@@ -3,6 +3,7 @@ package com.tabula.v3.ui.screens
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -11,6 +12,8 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -1715,7 +1718,19 @@ fun DeckScreen(
         }
     }
     
-    if (showAlbumCleanupSheet && albumCleanupEngine != null) {
+    if (albumCleanupEngine != null) {
+        // 「整理范围」是一整页，进出走和其它设置页一样的从右往左动画，而不是自下而上的弹层。
+        AnimatedVisibility(
+            visible = showAlbumCleanupSheet,
+            enter = slideInHorizontally(
+                animationSpec = tween(280, easing = FastOutSlowInEasing),
+                initialOffsetX = { it }
+            ),
+            exit = slideOutHorizontally(
+                animationSpec = tween(220, easing = FastOutSlowInEasing),
+                targetOffsetX = { it }
+            )
+        ) {
         AlbumCleanupBottomSheet(
             albums = albums,
             albumCleanupInfos = albumCleanupInfos,
@@ -1796,6 +1811,7 @@ fun DeckScreen(
             scope = cleanupScope,
             onScopeChange = { cleanupScope = it }
         )
+        }
     }
 }
 
