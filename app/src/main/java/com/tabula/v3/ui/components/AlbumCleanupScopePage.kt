@@ -403,6 +403,9 @@ fun AlbumCleanupScopePage(
     videosBlockedByPermission: Boolean = false,
     /** NAS 四个清单的条数摘要；为空表示还没有可用的扫描结论。 */
     nasBacklogCounts: NasBacklogCounts? = null,
+    /** 勾选了哪几类 NAS 清单。空 = 还没选，此时不给"开始整理"。 */
+    selectedNasKinds: Set<com.liangqing.photos.deck.DeckListKind> = emptySet(),
+    onToggleNasKind: (com.liangqing.photos.deck.DeckListKind) -> Unit = {},
     /** 从 NAS 清单开始整理（进入牌堆，先手机后 NAS 的加载顺序由牌堆自己处理）。 */
     onStartNasCleanup: (() -> Unit)? = null
 ) {
@@ -651,6 +654,8 @@ fun AlbumCleanupScopePage(
                 CleanupMode.NAS -> {
                     NasBacklogSection(
                         counts = nasBacklogCounts,
+                        selected = selectedNasKinds,
+                        onToggle = onToggleNasKind,
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor,
                         isDarkTheme = isDarkTheme,
@@ -721,7 +726,7 @@ fun AlbumCleanupScopePage(
                 CleanupMode.ALBUM -> selectedAlbumIds.isNotEmpty() && displayAlbums.isNotEmpty()
                 CleanupMode.MONTH -> selectedMonthId != null && monthInfos.isNotEmpty()
                 // NAS 模式：有可处置的条目才给入口。
-                CleanupMode.NAS -> nasBacklogCounts?.hasAny == true
+                CleanupMode.NAS -> selectedNasKinds.isNotEmpty() && nasBacklogCounts?.hasAny == true
             }
             
             if (showStartButton) {
@@ -1402,6 +1407,8 @@ data class NasBacklogCounts(
 @Composable
 private fun NasBacklogSection(
     counts: NasBacklogCounts?,
+    selected: Set<com.liangqing.photos.deck.DeckListKind>,
+    onToggle: (com.liangqing.photos.deck.DeckListKind) -> Unit,
     textColor: Color,
     secondaryTextColor: Color,
     isDarkTheme: Boolean,
@@ -1417,11 +1424,48 @@ private fun NasBacklogSection(
             )
             return@Column
         }
+        // 四类各选各的：不默认全选，避免把"只想清 NAS 独有"的人顺手带进隔离区。
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            NasCountChip("NAS 独有", counts.nasOnly, textColor, secondaryTextColor, isDarkTheme)
-            NasCountChip("手机独有", counts.phoneOnly, textColor, secondaryTextColor, isDarkTheme)
-            NasCountChip("大小不同", counts.sizeMismatch, textColor, secondaryTextColor, isDarkTheme)
-            NasCountChip("隔离区", counts.quarantine, textColor, secondaryTextColor, isDarkTheme)
+            NasKindCard(
+                kind = com.liangqing.photos.deck.DeckListKind.NAS_ONLY,
+                count = counts.nasOnly,
+                selected = com.liangqing.photos.deck.DeckListKind.NAS_ONLY in selected,
+                onToggle = onToggle,
+                textColor = textColor,
+                secondaryTextColor = secondaryTextColor,
+                isDarkTheme = isDarkTheme,
+                accentColor = accentColor
+            )
+            NasKindCard(
+                kind = com.liangqing.photos.deck.DeckListKind.PHONE_ONLY,
+                count = counts.phoneOnly,
+                selected = com.liangqing.photos.deck.DeckListKind.PHONE_ONLY in selected,
+                onToggle = onToggle,
+                textColor = textColor,
+                secondaryTextColor = secondaryTextColor,
+                isDarkTheme = isDarkTheme,
+                accentColor = accentColor
+            )
+            NasKindCard(
+                kind = com.liangqing.photos.deck.DeckListKind.SIZE_MISMATCH,
+                count = counts.sizeMismatch,
+                selected = com.liangqing.photos.deck.DeckListKind.SIZE_MISMATCH in selected,
+                onToggle = onToggle,
+                textColor = textColor,
+                secondaryTextColor = secondaryTextColor,
+                isDarkTheme = isDarkTheme,
+                accentColor = accentColor
+            )
+            NasKindCard(
+                kind = com.liangqing.photos.deck.DeckListKind.QUARANTINE,
+                count = counts.quarantine,
+                selected = com.liangqing.photos.deck.DeckListKind.QUARANTINE in selected,
+                onToggle = onToggle,
+                textColor = textColor,
+                secondaryTextColor = secondaryTextColor,
+                isDarkTheme = isDarkTheme,
+                accentColor = accentColor
+            )
         }
         if (counts.fromCache) {
             Text(
@@ -1432,8 +1476,8 @@ private fun NasBacklogSection(
             )
         }
         Text(
-            "上滑：NAS 独有 → NAS 那份移进隔离区（可还原）；手机独有 → 移入系统回收站；" +
-                "大小不同 → 只动 NAS 旧版；隔离区 → 放回原位。下滑一律是保留。",
+            "选哪几类就整理哪几类，不会混在一起。上滑：NAS 独有 → NAS 那份移进隔离区（可还原）；" +
+                "手机独有 → 移入系统回收站；大小不同 → 只动 NAS 旧版；隔离区 → 放回原位。下滑一律是保留。",
             color = secondaryTextColor,
             fontSize = 12.sp,
             lineHeight = 17.sp,
@@ -1442,33 +1486,44 @@ private fun NasBacklogSection(
     }
 }
 
+/** 一类清单的选择卡：勾上才会进入整理。 */
 @Composable
-private fun androidx.compose.foundation.layout.RowScope.NasCountChip(
-    label: String,
+private fun androidx.compose.foundation.layout.RowScope.NasKindCard(
+    kind: com.liangqing.photos.deck.DeckListKind,
     count: Int,
+    selected: Boolean,
+    onToggle: (com.liangqing.photos.deck.DeckListKind) -> Unit,
     textColor: Color,
     secondaryTextColor: Color,
-    isDarkTheme: Boolean
+    isDarkTheme: Boolean,
+    accentColor: Color
 ) {
+    val bg = when {
+        selected -> accentColor.copy(alpha = 0.16f)
+        isDarkTheme -> Color(0xFF2C2C2E)
+        else -> Color(0xFFF2F2F7)
+    }
     Column(
         Modifier
             .weight(1f)
             .clip(RoundedCornerShape(12.dp))
-            .background(if (isDarkTheme) Color(0xFF2C2C2E) else Color(0xFFF2F2F7))
+            .background(bg)
+            .clickable { onToggle(kind) }
             .padding(vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
             text = count.toString(),
-            color = textColor,
+            color = if (selected) accentColor else textColor,
             fontSize = 18.sp,
             fontWeight = FontWeight.Bold
         )
         Text(
-            text = label,
-            color = secondaryTextColor,
+            text = kind.label,
+            color = if (selected) accentColor else secondaryTextColor,
             fontSize = 11.sp,
             maxLines = 1
         )
     }
 }
+

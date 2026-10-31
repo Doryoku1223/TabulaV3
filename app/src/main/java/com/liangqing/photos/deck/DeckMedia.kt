@@ -35,6 +35,21 @@ enum class DisposalAction {
  * 刻意不塞进 `ImageFile`：那是个「本机 MediaStore 行」的模型，硬塞远端条目会让
  * `uri`/`id`/`bucketDisplayName` 这些字段含义漂移，后面每一处用到它们的地方都要重新想一遍。
  */
+/** 牌堆里可以选的四类 NAS 清单。用户可只挑其中一类整理，而不是混在一起。 */
+enum class DeckListKind(val label: String) {
+    NAS_ONLY("NAS 独有"),
+    PHONE_ONLY("手机独有"),
+    SIZE_MISMATCH("大小不同"),
+    QUARANTINE("隔离区");
+
+    fun matches(source: DeckSource): Boolean = when (this) {
+        NAS_ONLY -> source == DeckSource.NAS_ONLY
+        PHONE_ONLY -> source == DeckSource.PHONE_ONLY
+        SIZE_MISMATCH -> source == DeckSource.SIZE_MISMATCH
+        QUARANTINE -> source == DeckSource.QUARANTINE
+    }
+}
+
 data class DeckMedia(
     val source: DeckSource,
     /** 身份键；跨四类清单唯一，也用作图片/视频缓存键。 */
@@ -59,6 +74,12 @@ data class DeckMedia(
  * 这样每次进整理范围看到的次序一致，不会因为 Map 遍历顺序而跳。
  */
 object DeckMediaSource {
+
+    /** 只要选中的那几类。空集合 = 不整理任何 NAS 清单（与"全部"是两回事，避免误把四类混在一起）。 */
+    fun filterByKinds(items: List<DeckMedia>, kinds: Set<DeckListKind>): List<DeckMedia> {
+        if (kinds.isEmpty()) return emptyList()
+        return items.filter { item -> kinds.any { it.matches(item.source) } }
+    }
 
     fun fromBacklog(
         report: BacklogReport,

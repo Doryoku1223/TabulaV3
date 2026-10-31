@@ -8,7 +8,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -50,11 +53,18 @@ fun NasDeckScreen(
     vm: NasSyncViewModel,
     onIndexChange: (Int) -> Unit,
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    topBarDisplayMode: com.tabula.v3.data.preferences.TopBarDisplayMode =
+        com.tabula.v3.data.preferences.TopBarDisplayMode.INDEX
 ) {
+    val isDarkTheme = com.tabula.v3.ui.theme.LocalIsDarkTheme.current
+    val textColor = if (isDarkTheme) Color.White else com.tabula.v3.ui.theme.TabulaColors.CatBlack
+    val backgroundColor = if (isDarkTheme) Color.Black else Color(0xFFF2F2F7)
+    val secondary = Color(0xFF8E8E93)
+
     if (items.isEmpty()) {
-        Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("没有要整理的 NAS 条目。", color = Color(0xFF8E8E93), fontSize = 15.sp)
+        Box(modifier.fillMaxSize().background(backgroundColor), contentAlignment = Alignment.Center) {
+            Text("没有要整理的 NAS 条目。", color = secondary, fontSize = 15.sp)
         }
         return
     }
@@ -66,23 +76,36 @@ fun NasDeckScreen(
     Column(
         modifier
             .fillMaxSize()
-            .background(Color.Black)
-            .padding(horizontal = 16.dp)
+            .background(backgroundColor)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 20.dp)
     ) {
-        // 顶部：进度与退出
+        // 顶部：与本机同样的"索引/时间 + 待整理数量"版式。
         Row(
-            Modifier.fillMaxWidth().padding(vertical = 12.dp),
+            Modifier.fillMaxWidth().padding(top = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                "${index + 1} / ${items.size}",
-                color = Color.White.copy(alpha = 0.8f),
-                fontSize = 13.sp
-            )
-            Spacer(Modifier.weight(1f))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = when (topBarDisplayMode) {
+                        com.tabula.v3.data.preferences.TopBarDisplayMode.DATE ->
+                            com.tabula.v3.ui.components.MediaInfoBuilders.formatStamp(current.timeMillis) ?: "时间未知"
+                        else -> "${index + 1} / ${items.size}"
+                    },
+                    color = textColor,
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "NAS · " + kindLabel(current),
+                    color = secondary,
+                    fontSize = 12.sp
+                )
+            }
             Text(
                 "退出",
-                color = Color.White.copy(alpha = 0.8f),
+                color = secondary,
                 fontSize = 13.sp,
                 modifier = Modifier.clickable { onDismiss() }
             )
@@ -130,7 +153,7 @@ fun NasDeckScreen(
             NasDeckCard(
                 item = current,
                 vm = vm,
-                modifier = Modifier.fillMaxWidth(0.9f).fillMaxSize(0.8f),
+                modifier = Modifier.fillMaxWidth(0.85f).aspectRatio(3f / 4f),
                 metadataLines = com.liangqing.photos.deck.DeckMetaText.linesFor(current)
             )
         }
@@ -142,22 +165,27 @@ fun NasDeckScreen(
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Text(
+                "剩余 ${(items.size - index - 1).coerceAtLeast(0)} 张待整理",
+                color = secondary,
+                fontSize = 13.sp
+            )
+            Text(
                 "上滑：${DeckDisposal.labelFor(current.source)}　下滑：${DeckDisposal.keepLabelFor(current.source)}",
-                color = Color.White.copy(alpha = 0.62f),
+                color = secondary,
                 fontSize = 12.sp
             )
             message?.let {
-                Text(it, color = Color(0xFFFFD54F), fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+                Text(it, color = com.tabula.v3.ui.theme.TabulaColors.EyeGold, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
             }
             if (busy) {
-                Text("正在处理…", color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp)
+                Text("正在处理…", color = secondary, fontSize = 12.sp)
             }
             if (index >= items.lastIndex) {
                 Button(
                     onClick = onDismiss,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFFFFD54F),
-                        contentColor = Color(0xFF1A1A1A)
+                        containerColor = com.tabula.v3.ui.theme.TabulaColors.EyeGold,
+                        contentColor = com.tabula.v3.ui.theme.TabulaColors.CatBlack
                     ),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.padding(top = 4.dp)
@@ -167,4 +195,13 @@ fun NasDeckScreen(
             }
         }
     }
+}
+
+/** 卡片上方那行来源名，只写"是哪一类清单"。 */
+private fun kindLabel(item: DeckMedia): String = when (item.source) {
+    com.liangqing.photos.deck.DeckSource.NAS_ONLY -> "NAS 独有"
+    com.liangqing.photos.deck.DeckSource.PHONE_ONLY -> "手机独有"
+    com.liangqing.photos.deck.DeckSource.SIZE_MISMATCH -> "大小不同"
+    com.liangqing.photos.deck.DeckSource.QUARANTINE -> "隔离区"
+    com.liangqing.photos.deck.DeckSource.LOCAL -> "本机"
 }

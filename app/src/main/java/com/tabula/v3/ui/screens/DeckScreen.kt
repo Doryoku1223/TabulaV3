@@ -372,6 +372,7 @@ fun DeckScreen(
     // ========== NAS 清单整理模式 ==========
     // 与本机整理共用同一个牌堆：先手机（本机批次照常），再 NAS（四个清单按来源分派处置）。
     var isNasCleanupMode by remember { mutableStateOf(false) }
+    var selectedNasKinds by remember { mutableStateOf(setOf<com.liangqing.photos.deck.DeckListKind>()) }
     var nasDeckItems by remember { mutableStateOf<List<com.liangqing.photos.deck.DeckMedia>>(emptyList()) }
     var nasDeckIndex by remember { mutableIntStateOf(0) }
     // 与 NAS 同步页共用同一个 ViewModel（同一个 Application 作用域），扫描结论不会因为翻页而丢。
@@ -1043,7 +1044,9 @@ fun DeckScreen(
                             nasDeckIndex = 0
                             // 回到「整理范围」，让用户能看到刷新后的清单数量。
                             showAlbumCleanupSheet = true
-                        }
+                        },
+                        // 与本机牌堆用同一个顶栏模式，观感一致。
+                        topBarDisplayMode = topBarDisplayMode
                     )
                 }
                 else -> {
@@ -1839,10 +1842,18 @@ fun DeckScreen(
                 showAlbumCleanupSheet = false
             },
             nasBacklogCounts = nasBacklogCounts,
+            selectedNasKinds = selectedNasKinds,
+            onToggleNasKind = { kind ->
+                selectedNasKinds = if (kind in selectedNasKinds) selectedNasKinds - kind else selectedNasKinds + kind
+            },
             onStartNasCleanup = {
                 // 先把清单摊成牌堆条目，再进整理模式。加载在本机批次之后（先手机后 NAS）。
                 scope.launch {
-                    nasDeckItems = nasViewModel.deckItemsFromBacklog()
+                    // 只把勾中的那几类摊进牌堆 —— 四类不混在一起。
+                    nasDeckItems = com.liangqing.photos.deck.DeckMediaSource.filterByKinds(
+                        nasViewModel.deckItemsFromBacklog(),
+                        selectedNasKinds
+                    )
                     nasDeckIndex = 0
                     isNasCleanupMode = true
                     isMonthCleanupMode = false

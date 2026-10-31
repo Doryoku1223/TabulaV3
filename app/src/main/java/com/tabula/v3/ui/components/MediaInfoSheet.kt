@@ -49,6 +49,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -316,6 +317,8 @@ fun VideoPlayerSurface(
     var bufferedMs by remember { mutableLongStateOf(0L) }
     var controlsVisible by remember { mutableStateOf(true) }
     var errorText by remember { mutableStateOf<String?>(null) }
+    // 视频宽高比。拿到真实尺寸后按它算画面高度，避免 16:9 的黑边撑满整块。
+    var videoAspectRatio by remember { mutableFloatStateOf(0f) }
 
     fun syncProgress() {
         val view = videoView ?: return
@@ -342,83 +345,87 @@ fun VideoPlayerSurface(
         }
     }
 
-    Column(
-        modifier
+    // 画面与控制栏是**同一块**，整块在可用区域里居中，进度条紧贴画面下方。
+    //
+    // 高度必须自己算：内层 Column 的高度是无界的，里面再写 `weight(fill = false)` 会算成 0，
+    // 结果整块只剩控制栏居中 —— 看起来就是"画面跑最顶、进度条跑最底"（实测踩过）。
+    val controlsHeight = 56.dp
+    BoxWithConstraints(
+        Modifier
             .fillMaxSize()
             .background(Color.Black)
-            .padding(bottom = bottomInset)
+            .padding(bottom = bottomInset),
+        contentAlignment = Alignment.Center
     ) {
-        // 画面 + 控制栏整体居中：两者是同一个「视频块」，进度条紧贴画面下方。
-        // 这样画面不会贴在顶部、进度条不会跑到屏幕最底，中间也不再空一大块。
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .weight(1f),
-            contentAlignment = Alignment.Center
+        val availableHeight = maxHeight - controlsHeight
+        val videoAspect = if (videoAspectRatio > 0f) videoAspectRatio else 16f / 9f
+        val videoHeight = (maxWidth / videoAspect).coerceAtMost(availableHeight).coerceAtLeast(0.dp)
+        Column(
+            Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Column(
-                Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(videoHeight)
+                    .pointerInput(Unit) {
+                        detectTapGestures { controlsVisible = !controlsVisible }
+                    },
+                contentAlignment = Alignment.Center
             ) {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .weight(1f, fill = false)
-                        .pointerInput(Unit) {
-                            detectTapGestures { controlsVisible = !controlsVisible }
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    AndroidView(
-                        modifier = Modifier.fillMaxSize(),
-                        factory = { ctx ->
-                            TouchPassthroughFrame(ctx).apply {
-                                addView(
-                                    VideoView(ctx).apply {
-                                        isClickable = false
-                                        isFocusable = false
-                                        setOnPreparedListener { player ->
-                                            player.isLooping = false
-                                            durationMs = player.duration.toLong()
-                                            playing = true
-                                            start()
-                                        }
-                                        setOnCompletionListener {
-                                            playing = false
-                                            positionMs = durationMs
-                                            controlsVisible = true
-                                        }
-                                        setOnErrorListener { _, what, extra ->
-                                            errorText = "what=$what extra=$extra"
-                                            onError(errorText!!)
-                                            true
-                                        }
-                                        if (authHeader != null) {
-                                            runCatching {
-                                                setVideoURI(Uri.parse(url), mapOf("Authorization" to authHeader))
-                                            }
-                                        } else {
-                                            setVideoURI(Uri.parse(url))
-                                        }
-                                        post { videoView = this }
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { ctx ->
+                        TouchPassthroughFrame(ctx).apply {
+                            addView(
+                                VideoView(ctx).apply {
+                                    isClickable = false
+                                    isFocusable = false
+                                    setOnPreparedListener { player ->
+                                        player.isLooping = false
+                                        durationMs = player.duration.toLong()
+                                        val w = player.videoWidth
+                                        val h = player.videoHeight
+                                        if (w > 0 && h > 0) videoAspectRatio = w.toFloat() / h
+                                        playing = true
+                                        start()
                                     }
-                                )
-                            }
-                        },
-                        onRelease = { frame ->
-                            runCatching { (frame.getChildAt(0) as? VideoView)?.stopPlayback() }
-                            videoView = null
+                                    setOnCompletionListener {
+                                        playing = false
+                                        positionMs = durationMs
+                                        controlsVisible = true
+                                    }
+                                    setOnErrorListener { _, what, extra ->
+                                        errorText = "what=$what extra=$extra"
+                                        onError(errorText!!)
+                                        true
+                                    }
+                                    if (authHeader != null) {
+                                        runCatching {
+                                            setVideoURI(Uri.parse(url), mapOf("Authorization" to authHeader))
+                                        }
+                                    } else {
+                                        setVideoURI(Uri.parse(url))
+                                    }
+                                    post { videoView = this }
+                                }
+                            )
                         }
-                    )
-                    errorText?.let {
-                        Text(
-                            "视频打不开：$it",
-                            color = Color(0xFFFF6B6B),
-                            fontSize = 12.sp,
-                            modifier = Modifier.padding(16.dp)
-                        )
+                    },
+                    onRelease = { frame ->
+                        runCatching { (frame.getChildAt(0) as? VideoView)?.stopPlayback() }
+                        videoView = null
                     }
+                )
+                errorText?.let {
+                    Text(
+                        "视频打不开：$it",
+                        color = Color(0xFFFF6B6B),
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(16.dp)
+                    )
                 }
+            }
 
                 // 控制栏：紧贴在画面下方，与画面同属一块，不覆盖画面内容。
                 Box(
@@ -496,7 +503,6 @@ fun VideoPlayerSurface(
                 }
             }
         }
-    }
 }
 
 @Composable
