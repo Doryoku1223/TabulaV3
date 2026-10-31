@@ -166,6 +166,14 @@ fun QuarantineScreen(onBack: () -> Unit) {
             subtitle = folderOf(item) + " · " + item.month,
             preview = frames[item.path.value],
             videoUrl = if (isVideoName(item.displayName)) vm.thumbnailUrl(item) else null,
+            remoteImageUrl = if (!isVideoName(item.displayName)) vm.thumbnailUrl(item) else null,
+            remoteFacts = com.tabula.v3.ui.components.FileFacts(
+                name = item.displayName,
+                sizeBytes = item.sizeBytes,
+                modifiedMillis = item.lastModifiedMillis,
+                folder = folderOf(item),
+                path = item.path.value
+            ),
             videoAuthHeader = vm.authHeader(),
             loadOriginal = { withContext(Dispatchers.IO) { loadOriginalBitmap(vm.thumbnailUrl(item), vm.authHeader()) } },
             onDismiss = { viewing = null }

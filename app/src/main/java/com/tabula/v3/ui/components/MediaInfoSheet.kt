@@ -1,0 +1,619 @@
+package com.tabula.v3.ui.components
+
+import android.content.Context
+import android.content.pm.ActivityInfo
+import android.net.Uri
+import android.widget.FrameLayout
+import android.widget.VideoView
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.tabula.v3.ui.util.findActivity
+import kotlinx.coroutines.delay
+
+/** 主题里的金色瞳孔色，信息面板用它做唯一强调色。 */
+private val Accent = Color(0xFFFFD54F)
+
+/**
+ * 收起态的信息胶囊。默认只留这一枚，不挡画面；点一下展开抽屉。
+ *
+ * 没有任何可显示的信息时整个不出现 —— 一排"未知"比不给更糟。
+ */
+@Composable
+fun MediaInfoPill(
+    info: MediaInfo?,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+    /** 控制栏里用紧凑版：只留图标 +「详情」，否则竖屏下长摘要会把进度条挤没。 */
+    compact: Boolean = false
+) {
+    val summary = info?.summary ?: return
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(22.dp))
+            .background(Color(0xFF141416).copy(alpha = 0.62f))
+            .clickable { onToggle() }
+            .padding(horizontal = if (compact) 10.dp else 14.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Icon(
+            Icons.Filled.Info,
+            contentDescription = null,
+            tint = Accent,
+            modifier = Modifier.size(15.dp)
+        )
+        if (!compact) {
+            Text(
+                text = summary,
+                color = Color.White.copy(alpha = 0.88f),
+                fontSize = 12.5.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        if (!expanded) {
+            Text("详情", color = Accent, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        }
+    }
+}
+
+/**
+ * 详细信息抽屉（底部半屏）。
+ *
+ * 四组分区、左键右值；没有数据的行不出现。坐标一行可点击复制。
+ * 高度上限按屏幕高度算：横屏只有 400 多 dp，写死会让顶部被裁掉。
+ */
+@Composable
+fun MediaInfoSheet(
+    info: MediaInfo?,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    if (info == null) return
+    val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
+
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val sheetMaxHeight = maxHeight * 0.82f
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = sheetMaxHeight)
+                .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
+                .background(Color(0xFF1C1C1E))
+                .windowInsetsPadding(WindowInsets.navigationBars)
+        ) {
+            Box(
+                Modifier
+                    .padding(top = 9.dp, bottom = 4.dp)
+                    .width(40.dp)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(Color.White.copy(alpha = 0.22f))
+                    .align(Alignment.CenterHorizontally)
+            )
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 18.dp, end = 14.dp, top = 6.dp, bottom = 10.dp),
+                verticalAlignment = Alignment.Top
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = info.title,
+                        color = Color.White,
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        lineHeight = 19.sp
+                    )
+                    info.headline?.let {
+                        Text(
+                            text = it,
+                            color = Color.White.copy(alpha = 0.55f),
+                            fontSize = 11.5.sp,
+                            modifier = Modifier.padding(top = 3.dp)
+                        )
+                    }
+                }
+                Box(
+                    Modifier
+                        .padding(start = 8.dp)
+                        .size(26.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(Color.White.copy(alpha = 0.10f))
+                        .clickable { onDismiss() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Filled.Close,
+                        contentDescription = "收起",
+                        tint = Color.White.copy(alpha = 0.75f),
+                        modifier = Modifier.size(15.dp)
+                    )
+                }
+            }
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 18.dp, end = 18.dp, bottom = 20.dp)
+            ) {
+                info.sections.forEach { section ->
+                    Text(
+                        text = section.title,
+                        color = Accent.copy(alpha = 0.92f),
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 1.2.sp,
+                        modifier = Modifier.padding(top = 14.dp, bottom = 6.dp)
+                    )
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color.White.copy(alpha = 0.045f))
+                    ) {
+                        section.rows.forEachIndexed { index, row ->
+                            if (index > 0) {
+                                Box(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 14.dp)
+                                        .height(0.7.dp)
+                                        .background(Color.White.copy(alpha = 0.08f))
+                                )
+                            }
+                            InfoRowView(row) {
+                                if (row.copyable) {
+                                    clipboard.setText(AnnotatedString(row.value))
+                                    android.widget.Toast
+                                        .makeText(context, "坐标已复制", android.widget.Toast.LENGTH_SHORT)
+                                        .show()
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun InfoRowView(row: InfoRow, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(enabled = row.copyable, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = row.label,
+            color = Color.White.copy(alpha = 0.55f),
+            fontSize = 12.sp,
+            modifier = Modifier.width(76.dp)
+        )
+        Text(
+            text = row.value,
+            color = if (row.accent) Color(0xFF9FE0B0) else Color(0xFFF2F2F5),
+            fontSize = 12.5.sp,
+            modifier = Modifier.weight(1f),
+            textAlign = TextAlign.End
+        )
+        if (row.copyable) {
+            Spacer(Modifier.width(6.dp))
+            Icon(
+                Icons.Outlined.ContentCopy,
+                contentDescription = "复制",
+                tint = Accent.copy(alpha = 0.75f),
+                modifier = Modifier.size(13.dp)
+            )
+        }
+    }
+}
+
+/**
+ * 视频播放面：画面在上，控制栏在下方独立一栏。
+ *
+ * **不用系统 `MediaController`**：它的进度条浮在画面底部，会盖住内容（用户实测报障）。
+ * 这里自绘控制栏，画面按比例缩放到剩余空间，控制条占据自己的高度，零遮挡。
+ *
+ * 触摸：点画面切换控制栏显隐；播放中 3 秒无操作自动淡出；全屏切横屏沉浸。
+ */
+@Composable
+fun VideoPlayerSurface(
+    url: String,
+    authHeader: String?,
+    onError: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    /** 全屏按钮回调；由外层切横屏。为 null 时不显示全屏按钮。 */
+    onRequestFullscreen: (() -> Unit)? = null,
+    /** 控制栏右侧的附加按钮（信息面板）。 */
+    trailing: (@Composable () -> Unit)? = null,
+    /** 播放中控制栏自动淡出的毫秒数；0 表示不自动隐藏。 */
+    autoHideMillis: Long = 3000L
+) {
+    var videoView by remember { mutableStateOf<VideoView?>(null) }
+    var playing by remember { mutableStateOf(false) }
+    var durationMs by remember { mutableLongStateOf(0L) }
+    var positionMs by remember { mutableLongStateOf(0L) }
+    var bufferedMs by remember { mutableLongStateOf(0L) }
+    var controlsVisible by remember { mutableStateOf(true) }
+    var errorText by remember { mutableStateOf<String?>(null) }
+
+    fun syncProgress() {
+        val view = videoView ?: return
+        runCatching {
+            positionMs = view.currentPosition.toLong()
+            durationMs = view.duration.toLong().coerceAtLeast(0L)
+            bufferedMs = view.bufferPercentage.toLong() * durationMs / 100
+        }
+    }
+
+    // 每 250ms 拉一次进度：VideoView 没有回调式进度，轮询是唯一稳妥的办法。
+    LaunchedEffect(videoView, playing) {
+        while (true) {
+            if (playing) syncProgress()
+            delay(250)
+        }
+    }
+
+    // 控制栏自动淡出
+    LaunchedEffect(controlsVisible, playing, autoHideMillis) {
+        if (controlsVisible && playing && autoHideMillis > 0) {
+            delay(autoHideMillis)
+            controlsVisible = false
+        }
+    }
+
+    Column(modifier.fillMaxSize().background(Color.Black)) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .pointerInput(Unit) {
+                    detectTapGestures { controlsVisible = !controlsVisible }
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { ctx ->
+                    TouchPassthroughFrame(ctx).apply {
+                        addView(
+                            VideoView(ctx).apply {
+                                isClickable = false
+                                isFocusable = false
+                                setOnPreparedListener { player ->
+                                    player.isLooping = false
+                                    durationMs = player.duration.toLong()
+                                    playing = true
+                                    start()
+                                }
+                                setOnCompletionListener {
+                                    playing = false
+                                    positionMs = durationMs
+                                    controlsVisible = true
+                                }
+                                setOnErrorListener { _, what, extra ->
+                                    errorText = "what=$what extra=$extra"
+                                    onError(errorText!!)
+                                    true
+                                }
+                                if (authHeader != null) {
+                                    runCatching {
+                                        setVideoURI(Uri.parse(url), mapOf("Authorization" to authHeader))
+                                    }
+                                } else {
+                                    setVideoURI(Uri.parse(url))
+                                }
+                                post { videoView = this }
+                            }
+                        )
+                    }
+                },
+                onRelease = { frame ->
+                    runCatching { (frame.getChildAt(0) as? VideoView)?.stopPlayback() }
+                    videoView = null
+                }
+            )
+            errorText?.let {
+                Text(
+                    "视频打不开：$it",
+                    color = Color(0xFFFF6B6B),
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(16.dp)
+                )
+            }
+        }
+
+        // 控制栏：独立一栏，不覆盖画面。高度恒定 —— 隐藏时只淡出内容、保留这一栏的空间，
+        // 否则视频区会突然变大，画面跟着跳。
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .height(56.dp)
+                .background(Color.Black)
+        ) {
+            androidx.compose.animation.AnimatedVisibility(
+                visible = controlsVisible,
+                enter = fadeIn(tween(150)) + slideInVertically(tween(150)) { it },
+                exit = fadeOut(tween(200)) + slideOutVertically(tween(200)) { it }
+            ) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.verticalGradient(listOf(Color(0xFF101113), Color(0xFF0B0C0E)))
+                        )
+                        .padding(start = 14.dp, end = 10.dp, top = 4.dp, bottom = 8.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButtonBox(
+                            onClick = {
+                                if (playing) videoView?.pause() else videoView?.start()
+                                playing = !playing
+                                controlsVisible = true
+                            }
+                        ) {
+                            Icon(
+                                if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                contentDescription = if (playing) "暂停" else "播放",
+                                tint = Color.White,
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
+                        Text(
+                            MediaInfoBuilders.formatDuration(positionMs) ?: "00:00",
+                            color = Color.White.copy(alpha = 0.75f),
+                            fontSize = 11.sp,
+                            modifier = Modifier.padding(horizontal = 8.dp)
+                        )
+                        VideoProgressBar(
+                            positionMs = positionMs,
+                            durationMs = durationMs,
+                            bufferedMs = bufferedMs,
+                            modifier = Modifier.weight(1f),
+                            onSeek = { fraction ->
+                                val target = (durationMs * fraction).toLong().coerceAtLeast(0L)
+                                videoView?.seekTo(target.toInt())
+                                positionMs = target
+                                controlsVisible = true
+                            }
+                        )
+                        Text(
+                            MediaInfoBuilders.formatDuration(durationMs) ?: "00:00",
+                            color = Color.White.copy(alpha = 0.75f),
+                            fontSize = 11.sp,
+                            modifier = Modifier.padding(horizontal = 8.dp)
+                        )
+                        trailing?.invoke()
+                        if (onRequestFullscreen != null) {
+                            IconButtonBox(onClick = onRequestFullscreen) {
+                                Icon(
+                                    Icons.Filled.Fullscreen,
+                                    contentDescription = "全屏",
+                                    tint = Color.White.copy(alpha = 0.85f),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun IconButtonBox(
+    onClick: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    Box(
+        Modifier
+            .size(30.dp)
+            .clip(RoundedCornerShape(9.dp))
+            .background(Color.White.copy(alpha = 0.07f))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) { content() }
+}
+
+/** 自绘进度条：金色已播、白色缓冲、可拖动。比 Material Slider 更矮，不抢画面。 */
+@Composable
+private fun VideoProgressBar(
+    positionMs: Long,
+    durationMs: Long,
+    bufferedMs: Long,
+    onSeek: (Float) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val fraction = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
+    val buffered = if (durationMs > 0) (bufferedMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
+    val animated by animateFloatAsState(fraction, tween(120), label = "progress")
+    var dragFraction by remember { mutableStateOf<Float?>(null) }
+    val shown = dragFraction ?: animated
+    var widthPx by remember { mutableStateOf(0f) }
+
+    Box(
+        modifier
+            .height(28.dp)
+            .onSizeChanged { widthPx = it.width.toFloat() }
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures(
+                    onDragStart = { offset ->
+                        if (durationMs > 0 && widthPx > 0f) {
+                            dragFraction = (offset.x / widthPx).coerceIn(0f, 1f)
+                        }
+                    },
+                    onDragEnd = {
+                        dragFraction?.let(onSeek)
+                        dragFraction = null
+                    },
+                    onDragCancel = { dragFraction = null }
+                ) { change, _ ->
+                    if (durationMs > 0 && widthPx > 0f) {
+                        dragFraction = (change.position.x / widthPx).coerceIn(0f, 1f)
+                    }
+                    change.consume()
+                }
+            }
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(4.dp)
+                .align(Alignment.CenterStart)
+                .clip(RoundedCornerShape(3.dp))
+                .background(Color.White.copy(alpha = 0.16f))
+        )
+        Box(
+            Modifier
+                .fillMaxWidth(buffered)
+                .height(4.dp)
+                .align(Alignment.CenterStart)
+                .clip(RoundedCornerShape(3.dp))
+                .background(Color.White.copy(alpha = 0.24f))
+        )
+        Box(
+            Modifier
+                .fillMaxWidth(shown)
+                .height(4.dp)
+                .align(Alignment.CenterStart)
+                .clip(RoundedCornerShape(3.dp))
+                .background(Accent)
+        )
+        if (widthPx > 0f) {
+            Box(
+                Modifier
+                    .offset { IntOffset((shown * widthPx).toInt(), 0) }
+                    .size(13.dp)
+                    .align(Alignment.CenterStart)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color.White)
+            )
+        }
+    }
+}
+
+/**
+ * 全屏横屏沉浸：进入时锁定横屏、隐藏系统栏；退出恢复。
+ *
+ * 用 Activity 的 requestedOrientation + WindowInsetsController，而不是另起 Activity ——
+ * 视频是远端流，换 Activity 会把播放器重建、进度清零。
+ * NAS 查看器跑在 Dialog 里，隐藏系统栏必须作用在 Dialog 自己的窗口上。
+ */
+@Composable
+fun LandscapeFullscreenEffect(enabled: Boolean) {
+    val context = LocalContext.current
+    val view = LocalView.current
+    val activity = context.findActivity()
+    DisposableEffect(enabled, activity) {
+        val window = dialogWindowOf(view) ?: activity?.window ?: return@DisposableEffect onDispose {}
+        val originalOrientation = activity?.requestedOrientation
+        val controller = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+        if (enabled) {
+            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            controller.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+            controller.systemBarsBehavior =
+                androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+        onDispose {
+            if (originalOrientation != null) activity.requestedOrientation = originalOrientation
+            controller.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+        }
+    }
+}
+
+/** 从 Compose 的 View 往上找 Dialog 的窗口；普通页面返回 null。 */
+private fun dialogWindowOf(view: android.view.View): android.view.Window? {
+    var parent: android.view.ViewParent? = view.parent
+    while (parent != null) {
+        if (parent is androidx.compose.ui.window.DialogWindowProvider) return parent.window
+        parent = parent.parent
+    }
+    return null
+}
+
+/**
+ * 一律不碰触摸的容器。
+ *
+ * VideoView 里的 SurfaceView 会把事件接下来，Compose 于是判定整块由 interop view 接管 ——
+ * 控制栏和"点画面显隐"都会失效。这里从最外层直接返回 false，事件才会回到 Compose。
+ */
+private class TouchPassthroughFrame(context: Context) : FrameLayout(context) {
+    init {
+        isClickable = false
+        isFocusable = false
+    }
+
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean = false
+}

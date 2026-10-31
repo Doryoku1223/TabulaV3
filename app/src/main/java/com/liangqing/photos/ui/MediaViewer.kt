@@ -1,8 +1,11 @@
 package com.liangqing.photos.ui
 
 import android.graphics.Bitmap
-import android.widget.MediaController
-import android.widget.VideoView
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -10,11 +13,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,20 +34,29 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import coil.compose.AsyncImage
+import com.tabula.v3.data.repository.MediaInfoReader
+import com.tabula.v3.ui.components.FileFacts
+import com.tabula.v3.ui.components.LandscapeFullscreenEffect
+import com.tabula.v3.ui.components.MediaInfo
+import com.tabula.v3.ui.components.MediaInfoBuilders
+import com.tabula.v3.ui.components.MediaInfoPill
+import com.tabula.v3.ui.components.MediaInfoSheet
+import com.tabula.v3.ui.components.VideoPlayerSurface
 import kotlinx.coroutines.launch
 
 /**
- * 全屏查看。
+ * 全屏查看（NAS 清单与本地清单共用）。
  *
  * 先用网格里已经解出来的那张顶着（立刻有画面），同时自己把原图拉回来替换 ——
  * 隔离区里一张 12 MB 的照片，只给一个"加载原图"按钮的话，点开就是一片黑，像"打不开"。
  *
- * 视频用 `VideoView` 直接播远端地址（极空间支持 Range，不会整段下载后才开始）。
- * 它必须放在 `AndroidView` 里，且要显式放开触摸，否则会把 Dialog 的点击吞掉。
+ * **信息面板默认收起**：底部一枚胶囊（时间 · 分辨率 · 大小），点开是半屏抽屉。
+ * 空字段不显示，读不到就不写"未知"。
+ *
+ * **视频控制条**：自绘、位于画面下方独立一栏，不再用系统 `MediaController`
+ * —— 后者的进度条浮在画面底部，会盖住内容。全屏进横屏沉浸。
  */
 @Composable
 fun MediaViewerOverlay(
@@ -53,15 +66,27 @@ fun MediaViewerOverlay(
     localUri: String? = null,
     videoUrl: String? = null,
     videoAuthHeader: String? = null,
+    /** 远端图片的完整 URL（与 videoUrl 分开，图片要看文件头解析 EXIF）。 */
+    remoteImageUrl: String? = null,
+    /** 远端文件（NAS）的大小/修改时间等已知事实，用于信息面板。 */
+    remoteFacts: FileFacts? = null,
+    /** 本机媒体的补充事实（拍摄时间、相册、大小）。 */
+    localFacts: FileFacts? = null,
     loadOriginal: (suspend () -> Bitmap?)? = null,
     onDismiss: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     var full by remember(title) { mutableStateOf<Bitmap?>(null) }
     var loading by remember(title) { mutableStateOf(false) }
     var failed by remember(title) { mutableStateOf(false) }
     var videoError by remember(title) { mutableStateOf<String?>(null) }
-    val needsOriginal = loadOriginal != null && videoUrl == null && localUri == null && !isVideoName(title)
+    var infoExpanded by remember(title) { mutableStateOf(false) }
+    var info by remember(title) { mutableStateOf<MediaInfo?>(null) }
+    var fullscreen by remember(title) { mutableStateOf(false) }
+
+    val isVideo = videoUrl != null || (localUri != null && isVideoName(title))
+    val needsOriginal = loadOriginal != null && !isVideo
 
     suspend fun fetchOriginal() {
         val loader = loadOriginal ?: return
@@ -77,6 +102,38 @@ fun MediaViewerOverlay(
         if (needsOriginal) fetchOriginal()
     }
 
+    // 信息面板：图片读 EXIF，视频读 MediaMetadataRetriever。远端只取文件头，不整段下载。
+    LaunchedEffect(title, isVideo) {
+        val facts = remoteFacts ?: localFacts ?: FileFacts(name = title)
+        info = when {
+            isVideo -> {
+                val url = videoUrl ?: localUri
+                if (url == null) {
+                    null
+                } else if (videoAuthHeader != null) {
+                    val snapshot = MediaInfoReader.readRemoteVideo(url, videoAuthHeader, facts)
+                    MediaInfoBuilders.video(snapshot, facts)
+                } else {
+                    val (snapshot, merged) = MediaInfoReader.readVideo(context, android.net.Uri.parse(url), facts)
+                    MediaInfoBuilders.video(snapshot, merged)
+                }
+            }
+            // 远端图片：只拉文件头解析 EXIF。
+            remoteImageUrl != null && videoAuthHeader != null -> {
+                val snapshot = MediaInfoReader.readRemoteImage(remoteImageUrl, videoAuthHeader, facts)
+                MediaInfoBuilders.image(snapshot, facts)
+            }
+            localUri != null -> {
+                val (snapshot, merged) = MediaInfoReader.readImage(context, android.net.Uri.parse(localUri), facts)
+                MediaInfoBuilders.image(snapshot, merged)
+            }
+            else -> null
+        }
+    }
+
+    // 全屏时锁定横屏、隐藏系统栏；退出恢复。
+    LandscapeFullscreenEffect(enabled = fullscreen)
+
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(
             Modifier
@@ -85,54 +142,70 @@ fun MediaViewerOverlay(
         ) {
             val shown = full ?: preview
             when {
-                // 视频优先：它是"点开就是为了看内容"的那类。
-                videoUrl != null || (localUri != null && isVideoName(title)) -> VideoSurface(
+                isVideo -> VideoPlayerSurface(
                     url = videoUrl ?: localUri!!,
                     authHeader = videoAuthHeader,
                     onError = { videoError = it },
-                    onTap = onDismiss
+                    onRequestFullscreen = { fullscreen = !fullscreen },
+                    trailing = {
+                        MediaInfoPill(
+                            info = info,
+                            expanded = infoExpanded,
+                            onToggle = { infoExpanded = !infoExpanded },
+                            compact = true,
+                            modifier = Modifier.padding(horizontal = 4.dp)
+                        )
+                    },
+                    autoHideMillis = if (fullscreen) 3000L else 0L
                 )
 
-                localUri != null -> AsyncImage(
+                localUri != null -> coil.compose.AsyncImage(
                     model = localUri,
                     contentDescription = title,
                     contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(vertical = 64.dp)
+                    modifier = Modifier.fillMaxSize()
                 )
 
                 shown != null -> Image(
                     bitmap = shown.asImageBitmap(),
                     contentDescription = title,
                     contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(vertical = 64.dp)
+                    modifier = Modifier.fillMaxSize()
                 )
 
                 else -> Text(
                     if (loading) "加载中…" else "这一项没有可预览的画面",
                     color = Color.White,
-                    modifier = Modifier
-                        .align(Alignment.Center)
+                    modifier = Modifier.align(Alignment.Center)
                 )
             }
 
-            Column(
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Text(title, color = Color.White, fontWeight = FontWeight.Medium, maxLines = 1)
-                Text(subtitle, color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, maxLines = 2)
-                videoError?.let {
-                    Text("视频打不开：$it", color = Color(0xFFFF6B6B), fontSize = 12.sp, maxLines = 2)
-                }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            // 图片：底部胶囊 + 标题。视频的胶囊在控制栏里。
+            if (!isVideo) {
+                Column(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    MediaInfoPill(
+                        info = info,
+                        expanded = infoExpanded,
+                        onToggle = { infoExpanded = !infoExpanded }
+                    )
+                    Text(
+                        text = title,
+                        color = Color.White.copy(alpha = 0.9f),
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 13.sp,
+                        maxLines = 1
+                    )
+                    videoError?.let {
+                        Text("视频打不开：$it", color = Color(0xFFFF6B6B), fontSize = 12.sp, maxLines = 2)
+                    }
                     if (needsOriginal) {
                         when {
                             loading -> Text("正在加载原图…", color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp)
@@ -142,59 +215,45 @@ fun MediaViewerOverlay(
                         }
                     }
                     TextButton(onClick = onDismiss) {
-                        Text("关闭", color = Color.White, fontSize = 13.sp)
+                        Text("关闭", color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp)
+                    }
+                }
+            }
+
+            // 信息抽屉：从底部滑入
+            AnimatedVisibility(
+                visible = infoExpanded && info != null,
+                enter = slideInVertically { it } + fadeIn(),
+                exit = slideOutVertically { it } + fadeOut(),
+                modifier = Modifier.align(Alignment.BottomCenter)
+            ) {
+                MediaInfoSheet(info = info, onDismiss = { infoExpanded = false })
+            }
+
+            // 视频顶部：标题 + 关闭（不压控制栏）
+            if (isVideo) {
+                Box(
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        text = title,
+                        color = Color.White.copy(alpha = 0.85f),
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        modifier = Modifier.align(Alignment.Center)
+                    )
+                    TextButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.align(Alignment.CenterEnd)
+                    ) {
+                        Text("关闭", color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp)
                     }
                 }
             }
         }
     }
-}
-
-/**
- * 视频播放面。
- *
- * 触摸事件必须显式放开：`AndroidView` 默认会认领指针事件，结果 Dialog 里点"关闭"没反应。
- * 这里只让 VideoView 吃它自己的点击（用来显示/隐藏控制条），其余交给 Compose。
- */
-@Composable
-private fun VideoSurface(
-    url: String,
-    authHeader: String?,
-    onError: (String) -> Unit,
-    onTap: () -> Unit
-) {
-    val context = LocalContext.current
-    AndroidView(
-        modifier = Modifier.fillMaxSize(),
-        factory = { ctx ->
-            VideoView(ctx).apply {
-                val controller = MediaController(ctx)
-                controller.setAnchorView(this)
-                setMediaController(controller)
-                setOnPreparedListener { player ->
-                    player.isLooping = false
-                    start()
-                }
-                setOnErrorListener { _, what, extra ->
-                    onError("what=$what extra=$extra")
-                    true
-                }
-                if (authHeader != null) {
-                    // 极空间需要 Basic 认证；VideoView 没有公开的头设置入口，
-                    // 只能通过 Map 形式的数据源把头传进去。
-                    setVideoPath(url)
-                    setOnPreparedListener { it.start() }
-                    runCatching {
-                        setVideoURI(
-                            android.net.Uri.parse(url),
-                            mapOf("Authorization" to authHeader)
-                        )
-                    }
-                } else {
-                    setVideoURI(android.net.Uri.parse(url))
-                }
-            }
-        },
-        onRelease = { view -> runCatching { view.stopPlayback() } }
-    )
 }

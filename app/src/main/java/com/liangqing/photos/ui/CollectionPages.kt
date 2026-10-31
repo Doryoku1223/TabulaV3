@@ -143,6 +143,14 @@ fun NasOnlyCollectionScreen(onBack: () -> Unit) {
             subtitle = folderTail(path),
             preview = rememberCachedThumbnail(path, vm),
             videoUrl = if (path != null && isVideoName(item.identity.key.substringBeforeLast('@'))) vm.urlFor(path) else null,
+            remoteImageUrl = if (path != null && !isVideoName(item.identity.key.substringBeforeLast('@'))) vm.urlFor(path) else null,
+            remoteFacts = com.tabula.v3.ui.components.FileFacts(
+                name = item.identity.key.substringBeforeLast('@'),
+                sizeBytes = item.sizeBytes,
+                modifiedMillis = item.lastModifiedMillis,
+                folder = folderTail(path),
+                path = path
+            ),
             videoAuthHeader = vm.authHeader(),
             loadOriginal = if (path != null && !isVideoName(item.identity.key.substringBeforeLast('@'))) {
                 { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { loadOriginalBitmap(vm.urlFor(path), vm.authHeader()) } }
@@ -262,6 +270,12 @@ fun PhoneOnlyCollectionScreen(onBack: () -> Unit) {
             subtitle = folderTail(item.relativePaths.firstOrNull()),
             preview = null,
             localUri = item.uris.firstOrNull(),
+            localFacts = com.tabula.v3.ui.components.FileFacts(
+                name = item.identity.key.substringBeforeLast('@'),
+                sizeBytes = com.liangqing.photos.sync.Identities.sizeBytesOf(item.identity),
+                takenMillis = item.takenAtMillis,
+                folder = folderTail(item.relativePaths.firstOrNull())
+            ),
             onDismiss = { viewing = null }
         )
     }
@@ -330,6 +344,15 @@ fun SizeMismatchCollectionScreen(onBack: () -> Unit) {
             subtitle = "NAS ${formatBytes(item.nasSizeBytes ?: 0L)} ↔ 手机 ${formatBytes(item.phoneSizeBytes ?: 0L)}",
             preview = rememberCachedThumbnail(path, vm),
             videoUrl = if (path != null && item.isVideo) vm.urlFor(path) else null,
+            remoteImageUrl = if (path != null && !item.isVideo) vm.urlFor(path) else null,
+            remoteFacts = com.tabula.v3.ui.components.FileFacts(
+                name = item.displayName,
+                sizeBytes = item.nasSizeBytes,
+                modifiedMillis = item.timeMillis,
+                folder = folderTail(path),
+                path = path,
+                takenMillis = item.timeMillis
+            ),
             videoAuthHeader = vm.authHeader(),
             loadOriginal = if (path != null && !item.isVideo) {
                 { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { loadOriginalBitmap(vm.urlFor(path), vm.authHeader()) } }

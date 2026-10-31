@@ -12,9 +12,15 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -39,13 +45,20 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.compose.AsyncImagePainter
 import coil.request.CachePolicy
 import coil.request.ImageRequest
 import coil.size.Precision
 import com.tabula.v3.data.model.ImageFile
+import com.tabula.v3.data.repository.MediaInfoReader
 import com.tabula.v3.di.CoilSetup
+import com.tabula.v3.ui.components.FileFacts
+import com.tabula.v3.ui.components.MediaInfo
+import com.tabula.v3.ui.components.MediaInfoBuilders
+import com.tabula.v3.ui.components.MediaInfoPill
+import com.tabula.v3.ui.components.MediaInfoSheet
 import com.tabula.v3.ui.util.findActivity
 import com.tabula.v3.ui.util.rememberImageFeatures
 import kotlinx.coroutines.delay
@@ -104,6 +117,29 @@ fun ViewerOverlay(
     // 源位置信息 - 使用remember保存初始值，确保退出动画时使用正确的位置
     val initialSourceRect = remember { viewerState.sourceRect }
     val image = viewerState.image
+    var info by remember(image.key) { mutableStateOf<MediaInfo?>(null) }
+    var infoExpanded by remember(image.key) { mutableStateOf(false) }
+    var fullscreen by remember(image.key) { mutableStateOf(false) }
+    // 入场动画结束后才允许"点背景退出"。
+    // 否则打开查看器的那一次抬手会被新挂上的手势识别器当成一次单击，刚点开就关了。
+    var readyForDismiss by remember(image.key) { mutableStateOf(false) }
+    LaunchedEffect(image.key) {
+        val facts = FileFacts(
+            name = image.displayName,
+            sizeBytes = image.size,
+            modifiedMillis = image.dateModified,
+            mime = image.mimeType,
+            folder = image.relativePath.ifBlank { image.bucketDisplayName },
+            takenMillis = image.dateTaken
+        )
+        info = if (image.isVideo) {
+            val (snapshot, merged) = MediaInfoReader.readVideo(context, image.uri, facts)
+            MediaInfoBuilders.video(snapshot, merged)
+        } else {
+            val (snapshot, merged) = MediaInfoReader.readImage(context, image.uri, facts)
+            MediaInfoBuilders.image(snapshot, merged)
+        }
+    }
     
     // 检查源位置是否有效（宽高大于0）
     val isSourceValid = initialSourceRect.width > 0f && initialSourceRect.height > 0f
@@ -258,6 +294,8 @@ fun ViewerOverlay(
                 stiffness = 500f      // 更高刚度，响应更快
             )
         )
+        // 动画结束后才允许点背景退出：打开查看器的那一次抬手不能被当成"点背景"。
+        readyForDismiss = true
     }
 
     val activity = context.findActivity()
@@ -367,9 +405,10 @@ fun ViewerOverlay(
         modifier = modifier
             .fillMaxSize()
             .background(Color.Black.copy(alpha = backgroundAlpha))
-            .pointerInput(Unit) {
-                // 点击背景退出
-                detectTapGestures(onTap = { exitViewer() })
+            .pointerInput(image.isVideo, readyForDismiss) {
+                // 视频由控制栏负责显隐与退出，点画面不退出（否则刚点开就关了）。
+                // 入场动画结束前也不接：打开它的那一次抬手不能被当成"点背景"。
+                if (!image.isVideo && readyForDismiss) detectTapGestures(onTap = { exitViewer() })
             },
         contentAlignment = Alignment.TopStart
     ) {
@@ -383,9 +422,11 @@ fun ViewerOverlay(
             containerHeightPx = actualHeight
         }
         
-        // 图片容器
-        Box(
-            modifier = Modifier
+        // 图片容器。视频走整屏、且不能套 graphicsLayer —— SurfaceView 在带变换的图层里会黑屏。
+        val containerModifier = if (image.isVideo) {
+            Modifier.fillMaxSize().background(Color.Black)
+        } else {
+            Modifier
                 .graphicsLayer {
                     // 直接使用 Animatable 值，避免同步延迟
                     translationX = currentX + animOffsetX
@@ -400,6 +441,9 @@ fun ViewerOverlay(
                 }
                 .clip(RoundedCornerShape(currentCornerRadius.dp))
                 .background(Color.Black)
+        }
+        Box(
+            modifier = containerModifier
                 .pointerInput(Unit) {
                     detectTransformGestures { centroid, pan, zoom, _ ->
                         // 记录缩放/拖动时间，防止误触发单击退出
@@ -520,9 +564,39 @@ fun ViewerOverlay(
                 },
             contentAlignment = Alignment.Center
         ) {
-            // 底层：缩略图（立即可见，避免黑屏）
-            // 使用与网格相同的缓存键，确保从内存缓存立即加载
-            AsyncImage(
+            if (image.isVideo) {
+                if (isExiting) return@Box
+                // 视频：直接播本机 URI。缩放手势在这里没有意义，改用控制栏。
+                Box(Modifier.fillMaxSize()) {
+                    VideoPlayerSurface(
+                        url = image.uri.toString(),
+                        authHeader = null,
+                        onError = {},
+                        modifier = Modifier.fillMaxSize(),
+                        trailing = {
+                            MediaInfoPill(
+                                info = info,
+                                expanded = infoExpanded,
+                                onToggle = { infoExpanded = !infoExpanded },
+                                compact = true
+                            )
+                        },
+                        autoHideMillis = 3000L
+                    )
+                    androidx.compose.material3.TextButton(
+                        onClick = { exitViewer() },
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .statusBarsPadding()
+                            .padding(6.dp)
+                    ) {
+                        Text("关闭", color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp)
+                    }
+                }
+            } else {
+                // 底层：缩略图（立即可见，避免黑屏）
+                // 使用与网格相同的缓存键，确保从内存缓存立即加载
+                AsyncImage(
                 model = ImageRequest.Builder(context)
                     .data(image.uri)
                     .size(coil.size.Size(240, 240))
@@ -593,6 +667,38 @@ fun ViewerOverlay(
                     )
                 }
             }
+            }
+        }
+
+        // 全屏时锁定横屏、隐藏系统栏。
+        LandscapeFullscreenEffect(enabled = fullscreen)
+
+        // 信息面板：默认收起，底部一枚胶囊；点开是半屏抽屉。
+        // 视频的胶囊放在控制栏里（见上方 trailing），这里只在图片时渲染，避免与控制栏叠在一起。
+        // 退出动画期间不渲染：否则背景已经淡了，胶囊还浮在牌堆上。
+        if (!image.isVideo && !isExiting && readyForDismiss) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                MediaInfoPill(
+                    info = info,
+                    expanded = infoExpanded,
+                    onToggle = { infoExpanded = !infoExpanded }
+                )
+            }
+        }
+
+        androidx.compose.animation.AnimatedVisibility(
+            visible = infoExpanded && info != null && !isExiting && readyForDismiss,
+            enter = androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn(),
+            exit = androidx.compose.animation.slideOutVertically { it } + androidx.compose.animation.fadeOut(),
+            modifier = Modifier.align(Alignment.BottomCenter)
+        ) {
+            MediaInfoSheet(info = info, onDismiss = { infoExpanded = false })
         }
     }
 }

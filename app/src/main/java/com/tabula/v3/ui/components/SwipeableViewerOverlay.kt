@@ -18,9 +18,11 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -55,13 +57,20 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.compose.AsyncImagePainter
 import coil.request.CachePolicy
 import coil.request.ImageRequest
 import coil.size.Precision
 import com.tabula.v3.data.model.ImageFile
+import com.tabula.v3.data.repository.MediaInfoReader
 import com.tabula.v3.di.CoilSetup
+import com.tabula.v3.ui.components.FileFacts
+import com.tabula.v3.ui.components.MediaInfo
+import com.tabula.v3.ui.components.MediaInfoBuilders
+import com.tabula.v3.ui.components.MediaInfoPill
+import com.tabula.v3.ui.components.MediaInfoSheet
 import com.tabula.v3.ui.util.findActivity
 import com.tabula.v3.ui.util.rememberImageFeatures
 import kotlinx.coroutines.delay
@@ -158,6 +167,25 @@ fun SwipeableViewerOverlay(
     }
     val currentImage = images.getOrNull(currentIndex)
 
+    // 信息面板：跟随当前页。默认收起，切页时收起并重新读。
+    var info by remember(currentImage?.key) { mutableStateOf<MediaInfo?>(null) }
+    var infoExpanded by remember(currentImage?.key) { mutableStateOf(false) }
+    var fullscreen by remember(currentImage?.key) { mutableStateOf(false) }
+    var readyForDismiss by remember { mutableStateOf(false) }
+    LaunchedEffect(currentImage?.key) {
+        val image = currentImage ?: return@LaunchedEffect
+        val facts = FileFacts(
+            name = image.displayName,
+            sizeBytes = image.size,
+            modifiedMillis = image.dateModified,
+            mime = image.mimeType,
+            folder = image.relativePath.ifBlank { image.bucketDisplayName },
+            takenMillis = image.dateTaken
+        )
+        val (snapshot, merged) = MediaInfoReader.readImage(context, image.uri, facts)
+        info = MediaInfoBuilders.image(snapshot, merged)
+    }
+
     // 使用当前图片计算目标位置
     val imageAspectRatio = currentImage?.let { 
         if (it.actualHeight > 0) it.actualWidth.toFloat() / it.actualHeight else 1f 
@@ -192,6 +220,8 @@ fun SwipeableViewerOverlay(
                 stiffness = 500f
             )
         )
+        // 动画结束前不接"点背景退出"：打开查看器的那一次抬手会被当成单击，刚点开就关了。
+        readyForDismiss = true
     }
 
     val activity = context.findActivity()
@@ -258,8 +288,9 @@ fun SwipeableViewerOverlay(
         modifier = modifier
             .fillMaxSize()
             .background(Color.Black.copy(alpha = backgroundAlpha))
-            .pointerInput(Unit) {
-                detectTapGestures(onTap = { exitViewer() })
+            .pointerInput(readyForDismiss) {
+                // 入场动画结束前不接：打开查看器的那一次抬手不能被当成"点背景"。
+                if (readyForDismiss) detectTapGestures(onTap = { exitViewer() })
             },
         contentAlignment = Alignment.TopStart
     ) {
@@ -313,7 +344,11 @@ fun SwipeableViewerOverlay(
                         if (pageIndex == pagerState.currentPage) {
                             isMultiTouchActive = isMultiTouch
                         }
-                    }
+                    },
+                    info = if (pageIndex == currentIndex) info else null,
+                    infoExpanded = if (pageIndex == currentIndex) infoExpanded else false,
+                    onToggleInfo = { infoExpanded = !infoExpanded },
+                    onRequestFullscreen = { fullscreen = !fullscreen }
                 )
             }
         }
@@ -338,6 +373,36 @@ fun SwipeableViewerOverlay(
                     style = MaterialTheme.typography.bodyMedium
                 )
             }
+        }
+
+        LandscapeFullscreenEffect(enabled = fullscreen)
+
+        // 信息面板：默认收起，底部一枚胶囊；点开是半屏抽屉。
+        // 视频的胶囊放在控制栏里（见 SwipeableImagePage 的 trailing），这里不重复渲染。
+        if (currentImage?.isVideo != true && !isExiting && readyForDismiss) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                MediaInfoPill(
+                    info = info,
+                    expanded = infoExpanded,
+                    onToggle = { infoExpanded = !infoExpanded }
+                )
+            }
+        }
+
+        androidx.compose.animation.AnimatedVisibility(
+            visible = infoExpanded && info != null,
+            enter = androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn(),
+            exit = androidx.compose.animation.slideOutVertically { it } + androidx.compose.animation.fadeOut(),
+            modifier = Modifier.align(Alignment.BottomCenter)
+        ) {
+            MediaInfoSheet(info = info, onDismiss = { infoExpanded = false })
         }
     }
 }
@@ -366,7 +431,11 @@ private fun SwipeableImagePage(
     window: android.view.Window?,
     originalColorMode: Int,
     onZoomChanged: (Float) -> Unit = {},
-    onMultiTouchChanged: (Boolean) -> Unit = {}
+    onMultiTouchChanged: (Boolean) -> Unit = {},
+    info: MediaInfo? = null,
+    infoExpanded: Boolean = false,
+    onToggleInfo: () -> Unit = {},
+    onRequestFullscreen: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -613,9 +682,10 @@ private fun SwipeableImagePage(
                     translationY = currentOffset.y
                     transformOrigin = TransformOrigin(0.5f, 0.5f)
                 }
-                // 单击/双击/长按只在图片区域有效（黑色区域点击不会退出）
-                .pointerInput(isHdr, motionInfo) {
-                    detectTapGestures(
+                // 单击/双击/长按只在图片区域有效（黑色区域点击不会退出）。
+                // 视频交给播放器的控制栏处理，这里不接手势，否则一点就退出。
+                .pointerInput(isHdr, motionInfo, image.isVideo) {
+                    if (!image.isVideo) detectTapGestures(
                         onTap = {
                             if (wasLongPressing) {
                                 wasLongPressing = false
@@ -677,8 +747,37 @@ private fun SwipeableImagePage(
                 },
             contentAlignment = Alignment.Center
         ) {
-            // 底层：缩略图（立即可见）
-            AsyncImage(
+            if (image.isVideo) {
+                // 视频：真正播放，控制栏独立在画面下方（不压画面）。
+                Box(Modifier.fillMaxSize()) {
+                    VideoPlayerSurface(
+                        url = image.uri.toString(),
+                        authHeader = null,
+                        onError = {},
+                        modifier = Modifier.fillMaxSize(),
+                        trailing = {
+                            MediaInfoPill(
+                                info = info,
+                                expanded = infoExpanded,
+                                onToggle = onToggleInfo,
+                                compact = true
+                            )
+                        },
+                        autoHideMillis = 3000L
+                    )
+                    androidx.compose.material3.TextButton(
+                        onClick = { onDismiss() },
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .statusBarsPadding()
+                            .padding(6.dp)
+                    ) {
+                        Text("关闭", color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp)
+                    }
+                }
+            } else {
+                // 底层：缩略图（立即可见）
+                AsyncImage(
                 model = ImageRequest.Builder(context)
                     .data(image.uri)
                     .size(coil.size.Size(240, 240))
@@ -726,6 +825,7 @@ private fun SwipeableImagePage(
                         volumePercent = motionSoundVolume
                     )
                 }
+            }
             }
         }
     }
