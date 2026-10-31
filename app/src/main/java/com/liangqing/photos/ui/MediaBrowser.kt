@@ -185,9 +185,12 @@ fun MediaBrowser(
         MediaViewMode.GRID -> {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(columns),
-                contentPadding = PaddingValues(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                // 与图集/系统相册页同一套几何：4dp 外边距、2dp 格间距、4dp 圆角。
+                // 这几处原来各写各的（12dp 外边距 + 8dp 间距 + 10dp 圆角），
+                // 从「图库」点进来会明显感觉换了一个 App。
+                contentPadding = PaddingValues(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
                 state = gridState,
                 modifier = modifier
                     .fillMaxSize()
@@ -222,7 +225,7 @@ fun MediaBrowser(
                     Box(
                         Modifier
                             .aspectRatio(1f)
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(4.dp))
                             .background(tileColor)
                             .combinedClickable(
                                 onClick = { if (selectionMode) onToggle(item.id) else onOpen(item.id) },

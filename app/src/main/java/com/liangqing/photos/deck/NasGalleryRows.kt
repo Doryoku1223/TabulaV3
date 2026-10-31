@@ -1,0 +1,45 @@
+package com.liangqing.photos.deck
+
+/**
+ * 「图库 → NAS 清单」的一行。
+ *
+ * 四份清单在这里只是**一个列表入口**：名字、条数、能不能动手。
+ * 具体怎么看、怎么勾、怎么批量处理，全部由点进去的那个页面决定 ——
+ * 那一页与浏览其它文件夹是同一套（宫格 / 筛选 / 拖选 / 批量条）。
+ */
+data class NasGalleryRow(
+    val kind: DeckListKind,
+    val count: Int,
+    /** 计数来自缓存、还在后台对齐：界面要写清"数字可能变"。 */
+    val fromCache: Boolean = false,
+    /** 这份清单现在能不能动手。熔断生效时为 false，但**仍然可以点进去看**。 */
+    val actionable: Boolean = true
+)
+
+/**
+ * 四行的构造。**纯函数**，顺序固定为 NAS 独有 → 手机独有 → 大小不同 → 隔离区。
+ *
+ * @param enabled NAS 总开关关掉时返回 null：整段不出现，而不是四个永远为 0 的入口。
+ * @param blocked 本轮积压被熔断（扫描不完整 / 手机侧为空 / 匹配率过低）。
+ */
+object NasGalleryRows {
+
+    fun build(
+        enabled: Boolean,
+        nasOnly: Int,
+        phoneOnly: Int,
+        sizeMismatch: Int,
+        quarantine: Int,
+        fromCache: Boolean = false,
+        blocked: Boolean = false
+    ): List<NasGalleryRow>? {
+        if (!enabled) return null
+        return listOf(
+            NasGalleryRow(DeckListKind.NAS_ONLY, nasOnly, fromCache, actionable = !blocked),
+            NasGalleryRow(DeckListKind.PHONE_ONLY, phoneOnly, fromCache, actionable = !blocked),
+            NasGalleryRow(DeckListKind.SIZE_MISMATCH, sizeMismatch, fromCache, actionable = !blocked),
+            // 隔离区不依赖本轮扫描结论：里面的文件在 NAS 上是真实存在的，随时可以放回。
+            NasGalleryRow(DeckListKind.QUARANTINE, quarantine)
+        )
+    }
+}

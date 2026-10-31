@@ -74,6 +74,34 @@ class NasPreferences(context: Context) {
         get() = prefs.getInt(KEY_QUARANTINE_DAYS, 30)
         set(value) = prefs.edit().putInt(KEY_QUARANTINE_DAYS, value).apply()
 
+    /**
+     * NAS 功能总开关。关掉时，连接设置与「整理范围 → NAS」整段都不出现 ——
+     * 不用 NAS 的人不该在一堆连接参数和四份清单里翻。
+     *
+     * 从没显式设过时**按"是否已填过凭证"推断**：老用户配好了 NAS，升级后不该突然发现
+     * 自己的功能没了；全新安装则默认关闭。这个推断只在用户没点过开关时生效，点过就是显式的。
+     */
+    var nasSyncEnabled: Boolean
+        get() = if (prefs.contains(KEY_NAS_ENABLED)) {
+            prefs.getBoolean(KEY_NAS_ENABLED, false)
+        } else {
+            hasStoredCredentials
+        }
+        set(value) = prefs.edit().putBoolean(KEY_NAS_ENABLED, value).apply()
+
+    val hasStoredCredentials: Boolean
+        get() = username.isNotBlank() && password.isNotBlank() && shareName.isNotBlank()
+
+    /**
+     * 上次读到的隔离区条数，-1 = 还没读过。
+     *
+     * 只给「图库 → NAS 清单」那一行显示用：打开图库就为一个计数去跑一次 PROPFIND，
+     * 每次进图库都要等网络，代价不值得。隔离区页面本身永远是实时读取的。
+     */
+    var quarantineCount: Int
+        get() = prefs.getInt(KEY_QUARANTINE_COUNT, -1)
+        set(value) = prefs.edit().putInt(KEY_QUARANTINE_COUNT, value).apply()
+
     fun policy(): SyncPolicy = SyncPolicy.default().copy(
         phoneDelete = if (prefs.getBoolean(KEY_MIRROR_PHONE, false)) PhoneDeletePolicy.MIRROR else PhoneDeletePolicy.PHONE_ONLY,
         nasDelete = if (prefs.getBoolean(KEY_MIRROR_NAS, true)) NasDeletePolicy.MIRROR else NasDeletePolicy.NAS_ONLY,
@@ -118,6 +146,8 @@ class NasPreferences(context: Context) {
         private const val KEY_SYNC_FOLDERS = "sync_folders"
         private const val KEY_IGNORED_IDENTITIES = "ignored_identities"
         private const val KEY_QUARANTINE_DAYS = "quarantine_days"
+        private const val KEY_NAS_ENABLED = "nas_enabled"
+        private const val KEY_QUARANTINE_COUNT = "quarantine_count"
 
         private const val DEFAULT_ENDPOINT = "http://192.168.6.110:5005"
         private const val DEFAULT_PHOTOS_PATH = "网盘备份/手机/diting/diting相册备份"

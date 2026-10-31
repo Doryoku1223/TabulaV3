@@ -46,6 +46,8 @@ enum class AppScreen {
             ABOUT, SUPPORT, STATISTICS, VIBRATION_SOUND, DISPLAY_SETTINGS, LAB,
             REMINDER_SETTINGS, HIDDEN_ALBUMS, PRIVACY_POLICY, TUTORIAL -> SETTINGS
             NAS_SYNC -> SETTINGS
-            QUARANTINE, NAS_ONLY, PHONE_ONLY, SIZE_MISMATCH -> NAS_SYNC
+            // 四份 NAS 清单与隔离区现在都在「图库」里（与浏览其它文件夹同一套页面），
+            // 返回就回图库，而不是回到同步设置 —— 用户是从图库点进来的。
+            QUARANTINE, NAS_ONLY, PHONE_ONLY, SIZE_MISMATCH -> DECK
         }
 }

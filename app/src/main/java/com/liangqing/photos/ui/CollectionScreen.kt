@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
@@ -186,34 +187,43 @@ fun CollectionScreen(
             .background(backgroundColor)
             .statusBarsPadding()
     ) {
-        Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
-            IconButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterStart)) {
+        // 顶栏与图集/系统相册页同一套：返回箭头 + 左对齐标题 + 计数，右侧宫格/列表切换。
+        // 原来标题是居中的、计数压在标题下面一行，从「图库」点进来会像换了个 App。
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) {
                 Icon(Icons.AutoMirrored.Outlined.ArrowBack, "返回", tint = textColor, modifier = Modifier.size(24.dp))
             }
-            Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.weight(1f)) {
                 Text(
                     title,
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, fontSize = 20.sp),
-                    color = textColor
+                    color = textColor,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 if (entries.isNotEmpty()) {
                     Text(
-                        if (shown.size == entries.size) "共 ${entries.size} 项" else "筛出 ${shown.size} / 共 ${entries.size} 项",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = secondaryTextColor
+                        if (shown.size == entries.size) "${entries.size} 项" else "筛出 ${shown.size} / 共 ${entries.size} 项",
+                        color = secondaryTextColor,
+                        fontSize = 13.sp
                     )
                 }
             }
-            Box(Modifier.align(Alignment.CenterEnd)) {
-                ViewModeToggle(mode, textColor) { mode = it }
-            }
+            ViewModeToggle(mode, textColor) { mode = it }
         }
 
         Text(
             subtitle,
             style = MaterialTheme.typography.bodySmall,
             color = secondaryTextColor,
-            modifier = Modifier.padding(horizontal = 16.dp)
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
         )
 
         Row(

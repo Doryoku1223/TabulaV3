@@ -53,6 +53,7 @@ import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -419,6 +420,14 @@ fun AlbumCleanupScopePage(
     
     // 清理模式状态
     var cleanupMode by remember { mutableStateOf(CleanupMode.ALBUM) }
+
+    // 开着 NAS 段时用户选了它，随后在设置里关掉总开关：退回图集段，
+    // 否则会停在一个没有入口可点的分段上。
+    LaunchedEffect(nasBacklogCounts) {
+        if (nasBacklogCounts == null && cleanupMode == CleanupMode.NAS) {
+            cleanupMode = CleanupMode.ALBUM
+        }
+    }
     
     // 确认弹窗状态（用于已完成图集/月份的重新整理提醒）
     var showResetConfirmDialog by remember { mutableStateOf(false) }
@@ -541,6 +550,7 @@ fun AlbumCleanupScopePage(
             }
             
             // 三合一模式切换分段控件（全局整理 / 图集专清 / 月份专清）
+            // 没启用 NAS 同步时不显示 NAS 那一段 —— 一个点了只会说"还没有清单"的入口是噪音。
             CleanupModeToggle(
                 currentMode = cleanupMode,
                 onModeChange = { mode ->
@@ -552,6 +562,7 @@ fun AlbumCleanupScopePage(
                         cleanupMode = mode
                     }
                 },
+                showNas = nasBacklogCounts != null,
                 isDarkTheme = isDarkTheme,
                 accentColor = accentColor,
                 modifier = Modifier
@@ -1143,6 +1154,8 @@ private fun CleanupModeToggle(
     onModeChange: (CleanupMode) -> Unit,
     isDarkTheme: Boolean,
     accentColor: Color,
+    /** 没启用 NAS 同步时不给这一段：关掉的功能不该留一个点进去就空的入口。 */
+    showNas: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     // 容器背景色
@@ -1167,7 +1180,7 @@ private fun CleanupModeToggle(
         ToggleItem(CleanupMode.ALBUM, "图集"),
         ToggleItem(CleanupMode.MONTH, "月份"),
         ToggleItem(CleanupMode.NAS, "NAS", Icons.Outlined.Cloud)
-    )
+    ).filter { showNas || it.mode != CleanupMode.NAS }
     
     Box(
         modifier = modifier,
@@ -1392,7 +1405,12 @@ data class NasBacklogCounts(
     val sizeMismatch: Int,
     val quarantine: Int,
     /** 结论来自缓存、还没对齐：界面要说明"正在后台刷新"。 */
-    val fromCache: Boolean = false
+    val fromCache: Boolean = false,
+    /**
+     * 前三类有没有扫描结论。隔离区是实时读的、不依赖扫描，所以**不能**用它来判断
+     * "扫过没有" —— 有 2000 项隔离区但一次都没扫过是很正常的状态。
+     */
+    val fromScan: Boolean = false
 ) {
     val total: Int get() = nasOnly + phoneOnly + sizeMismatch + quarantine
     val hasAny: Boolean get() = total > 0
@@ -1417,12 +1435,24 @@ private fun NasBacklogSection(
     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
         if (counts == null) {
             Text(
-                "还没有 NAS 清单。先回到「NAS 同步」点一次「扫描并预览」。",
+                "还没启用 NAS 同步。在「设置 → NAS 同步」里打开后才有这四个清单。",
                 color = secondaryTextColor,
                 fontSize = 14.sp,
                 modifier = Modifier.padding(vertical = 12.dp)
             )
             return@Column
+        }
+        // 一次都没扫过：前三类必然是 0，直接摆出来会让人以为"真的没有差异"。
+        // 隔离区是实时读的，所以仍然把四张卡摆出来，只在上面说明前三类还没有结论。
+        if (!counts.fromScan) {
+            Text(
+                "还没有扫描结论：NAS 独有 / 手机独有 / 大小不同 现在都是 0，不代表真的没有差异。" +
+                    "先回到「NAS 同步」点一次「扫描并预览」。隔离区是实时读取的，不受影响。",
+                color = secondaryTextColor,
+                fontSize = 13.sp,
+                lineHeight = 18.sp,
+                modifier = Modifier.padding(bottom = 10.dp)
+            )
         }
         // 四类各选各的：不默认全选，避免把"只想清 NAS 独有"的人顺手带进隔离区。
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -186,16 +186,37 @@ object DeckDisposal {
         DeckSource.QUARANTINE -> "留在隔离区"
         else -> "保留"
     }
+
+    /**
+     * 上滑的**短**文案，用于卡片左上角的来源角标（"隔离区 · 上滑放回"）。
+     *
+     * 本机卡片页底部没有手势提示行，NAS 页也不该多出一行；但上滑在这里按来源分派，
+     * 不写出来用户就看不出"这一下动的是哪一侧"。角标本来就贴在卡片上，把动作并进去
+     * 既不增加行数，也仍然一眼可读。
+     */
+    fun shortLabelFor(source: DeckSource): String = when (source) {
+        DeckSource.LOCAL -> "进回收站"
+        DeckSource.NAS_ONLY -> "隔离"
+        DeckSource.PHONE_ONLY -> "进回收站"
+        DeckSource.SIZE_MISMATCH -> "隔离旧版"
+        DeckSource.QUARANTINE -> "放回"
+    }
 }
 
-/** 卡片底部两行元数据。与信息面板用同一套格式化，避免两处写法漂移。 */
+/**
+ * 卡片底部两行元数据。**与本机卡片共用同一套格式化**（`CardMetadata`），
+ * 否则同一页上「本机那张」和「NAS 那张」的时间写法、大小写法会各是各的。
+ */
 object DeckMetaText {
 
     fun linesFor(item: DeckMedia): Pair<String?, String?> {
-        val first = item.timeMillis?.let { com.tabula.v3.ui.components.MediaInfoBuilders.formatStamp(it) }
-        val size = com.tabula.v3.ui.components.MediaInfoBuilders.formatBytes(item.sizeBytes)
-        val folder = item.primaryNasPath?.substringAfterLast('/')?.let { "" } ?: ""
-        val second = listOfNotNull(size, folder.takeIf { it.isNotEmpty() }).joinToString(" · ")
+        val first = item.timeMillis?.let { com.tabula.v3.ui.util.CardMetadata.dateText(it) }
+        // 第二行与本机卡片同构：本机是「名称 · 大小」（CardStack.rememberCardMetadataLines）。
+        // 不用 NAS 上的月份目录 —— 那一层就是 "2023-10"，与第一行的 "2023-10-12 01:54" 重复，
+        // 一列两个日期看起来像 bug。
+        val name = item.displayName.substringBeforeLast('.', item.displayName).takeIf { it.isNotEmpty() }
+        val size = item.sizeBytes?.let { com.tabula.v3.ui.util.CardMetadata.formatSize(it) }
+        val second = listOfNotNull(name, size).joinToString(" · ")
         return first to second.ifEmpty { null }
     }
 }

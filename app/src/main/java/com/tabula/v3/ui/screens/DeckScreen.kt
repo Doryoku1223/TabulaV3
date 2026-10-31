@@ -261,7 +261,11 @@ fun DeckScreen(
     onNavigateToOtherAlbums: (List<Album>) -> Unit = {},
     // 原图清理
     pendingCleanupCount: Int = 0,
-    onCleanupSourceImages: () -> Unit = {}
+    onCleanupSourceImages: () -> Unit = {},
+    // 「图库 → NAS 清单」四行点进去去哪一页。清单内容由这里自己按共享 ViewModel 算。
+    onNasGalleryRowClick: (com.liangqing.photos.deck.DeckListKind) -> Unit = {},
+    /** NAS 整理页右上角的「隔离区」：上滑的目的地，用户常问"刚搬走的那几张在哪"。 */
+    onNavigateToQuarantine: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val isDarkTheme = LocalIsDarkTheme.current
@@ -381,16 +385,51 @@ fun DeckScreen(
             LocalContext.current.applicationContext as android.app.Application
         )
     )
-    val nasBacklogCounts = remember(nasViewModel.state) {
-        (nasViewModel.state as? com.liangqing.photos.app.SyncUiState.Planned)?.backlog?.let { report ->
+    val nasBacklogCounts = remember(nasViewModel.state, nasViewModel.quarantineCount, nasViewModel.nasEnabled) {
+        if (!nasViewModel.nasEnabled) {
+            null
+        } else {
+            val report = (nasViewModel.state as? com.liangqing.photos.app.SyncUiState.Planned)?.backlog
             com.tabula.v3.ui.components.NasBacklogCounts(
-                nasOnly = report.nasOnly.size,
-                phoneOnly = report.phoneOnly.size,
-                sizeMismatch = report.sizeMismatch.size,
-                quarantine = 0,
-                fromCache = nasViewModel.showingCachedBacklog
+                nasOnly = report?.nasOnly?.size ?: 0,
+                phoneOnly = report?.phoneOnly?.size ?: 0,
+                sizeMismatch = report?.sizeMismatch?.size ?: 0,
+                quarantine = nasViewModel.quarantineCount.coerceAtLeast(0),
+                fromCache = nasViewModel.showingCachedBacklog,
+                fromScan = report != null
             )
         }
+    }
+
+    // 图库里的四行。**没有积压报告也要出现隔离区那一行** —— 隔离区不依赖本轮扫描结论。
+    val nasGalleryRows = remember(nasBacklogCounts, nasViewModel.state, nasViewModel.nasEnabled) {
+        val counts = nasBacklogCounts
+        if (counts == null) {
+            null
+        } else {
+            com.liangqing.photos.deck.NasGalleryRows.build(
+                enabled = nasViewModel.nasEnabled,
+                nasOnly = counts.nasOnly,
+                phoneOnly = counts.phoneOnly,
+                sizeMismatch = counts.sizeMismatch,
+                quarantine = counts.quarantine,
+                fromCache = counts.fromCache,
+                blocked = (nasViewModel.state as? com.liangqing.photos.app.SyncUiState.Planned)
+                    ?.backlog?.block != null
+            )
+        }
+    }
+
+    // 冷启动就把上次的清单摆出来（本地 Room 读，不打网络）：否则「整理范围 → NAS」与
+    // 图库里那四行在用户第一次扫描前全是空的，看起来像功能没开。
+    androidx.compose.runtime.LaunchedEffect(nasViewModel.nasEnabled) {
+        if (!nasViewModel.nasEnabled) return@LaunchedEffect
+        nasViewModel.restoreCachedBacklog()
+    }
+
+    // 隔离区条数要现读 NAS 才准，只在**真的打开图库**时才读 —— 不能让每次冷启动都打一串请求。
+    androidx.compose.runtime.LaunchedEffect(isAlbumMode, nasViewModel.nasEnabled) {
+        if (isAlbumMode) nasViewModel.refreshQuarantineCount()
     }
     
     // 当前分析任务（用于取消快速切换时的旧任务）
@@ -1046,7 +1085,10 @@ fun DeckScreen(
                             showAlbumCleanupSheet = true
                         },
                         // 与本机牌堆用同一个顶栏模式，观感一致。
-                        topBarDisplayMode = topBarDisplayMode
+                        topBarDisplayMode = topBarDisplayMode,
+                        // 右上角三枚按钮与本机同构：隔离区（上滑的目的地）/ 设置 / 退出。
+                        onOpenQuarantine = onNavigateToQuarantine,
+                        onOpenSettings = onNavigateToSettings
                     )
                 }
                 else -> {
@@ -1254,7 +1296,9 @@ fun DeckScreen(
                     onToggleShowHidden = onToggleShowHidden,
                     onNavigateToOtherAlbums = onNavigateToOtherAlbums,
                     pendingCleanupCount = pendingCleanupCount,
-                    onCleanupSourceImages = onCleanupSourceImages
+                    onCleanupSourceImages = onCleanupSourceImages,
+                    nasRows = nasGalleryRows,
+                    onNasRowClick = onNasGalleryRowClick
                 )
             }
         }
@@ -1262,7 +1306,10 @@ fun DeckScreen(
         // 底部模式切换器 (悬浮) - 在所有模式下都显示，但下滑归类时隐藏
         // 移到顶层，确保在图片模式和图集模式下都可见
         androidx.compose.animation.AnimatedVisibility(
-            visible = !isLoading && allImages.isNotEmpty() && !isClassifyMode && deckState != DeckState.COMPLETED,
+            // 与「图集专清」等模式一致：切换器始终在。NAS 整理页的底部信息自己让出这一块
+            // （见 NasDeckScreen 的 bottom = BOTTOM_TOGGLE_CLEARANCE），而不是把入口藏掉。
+            visible = !isLoading && allImages.isNotEmpty() && !isClassifyMode &&
+                deckState != DeckState.COMPLETED,
             enter = androidx.compose.animation.fadeIn(),
             exit = androidx.compose.animation.fadeOut(),
             modifier = Modifier.align(Alignment.BottomCenter)
@@ -1277,7 +1324,16 @@ fun DeckScreen(
             ) {
                 ModeToggle(
                     isAlbumMode = isAlbumMode,
-                    onModeChange = onModeChange
+                    onModeChange = { album ->
+                        // NAS 整理页优先占着内容区：这里不先退出，点「图库」就毫无反应
+                        // （切换器状态变了，屏幕还是那张 NAS 卡片）。
+                        if (isNasCleanupMode && album) {
+                            isNasCleanupMode = false
+                            nasDeckItems = emptyList()
+                            nasDeckIndex = 0
+                        }
+                        onModeChange(album)
+                    }
                 )
             }
         }
@@ -1851,7 +1907,9 @@ fun DeckScreen(
                 scope.launch {
                     // 只把勾中的那几类摊进牌堆 —— 四类不混在一起。
                     nasDeckItems = com.liangqing.photos.deck.DeckMediaSource.filterByKinds(
-                        nasViewModel.deckItemsFromBacklog(),
+                        nasViewModel.deckItemsFromBacklog(
+                            includeQuarantine = com.liangqing.photos.deck.DeckListKind.QUARANTINE in selectedNasKinds
+                        ),
                         selectedNasKinds
                     )
                     nasDeckIndex = 0
@@ -2515,7 +2573,9 @@ private fun AlbumsGridContent(
     onToggleShowHidden: () -> Unit = {},
     onNavigateToOtherAlbums: (List<Album>) -> Unit = {},
     pendingCleanupCount: Int = 0,
-    onCleanupSourceImages: () -> Unit = {}
+    onCleanupSourceImages: () -> Unit = {},
+    nasRows: List<com.liangqing.photos.deck.NasGalleryRow>? = null,
+    onNasRowClick: (com.liangqing.photos.deck.DeckListKind) -> Unit = {}
 ) {
     val isDarkTheme = LocalIsDarkTheme.current
     val context = LocalContext.current
@@ -2619,7 +2679,9 @@ private fun AlbumsGridContent(
                 headerContent = null,
                 userScrollEnabled = true,
                 otherAlbums = otherAlbums,
-                onOtherAlbumsClick = { onNavigateToOtherAlbums(otherAlbums) }
+                onOtherAlbumsClick = { onNavigateToOtherAlbums(otherAlbums) },
+                nasRows = nasRows,
+                onNasRowClick = onNasRowClick
             )
 
         // ========== 顶部导航栏（纯色背景，移除毛玻璃效果以提升性能）==========

@@ -980,7 +980,19 @@ fun TabulaApp(
                         Toast.makeText(context, "没有需要清理的原图", Toast.LENGTH_SHORT).show()
                     }
                 }
-            }
+            },
+            // 「图库 → NAS 清单」四行：四份清单与隔离区都在图库这一侧，
+            // 点进去是与其它文件夹同一套浏览页。关掉 NAS 总开关时整段不出现。
+            onNasGalleryRowClick = { kind ->
+                currentScreen = when (kind) {
+                    com.liangqing.photos.deck.DeckListKind.NAS_ONLY -> AppScreen.NAS_ONLY
+                    com.liangqing.photos.deck.DeckListKind.PHONE_ONLY -> AppScreen.PHONE_ONLY
+                    com.liangqing.photos.deck.DeckListKind.SIZE_MISMATCH -> AppScreen.SIZE_MISMATCH
+                    com.liangqing.photos.deck.DeckListKind.QUARANTINE -> AppScreen.QUARANTINE
+                }
+            },
+            // NAS 整理页右上角的「隔离区」：上滑就是把 NAS 那份搬进去，用户常问"刚搬走的那几张在哪"。
+            onNavigateToQuarantine = { currentScreen = AppScreen.QUARANTINE }
         )
     }
 
@@ -1566,27 +1578,25 @@ fun TabulaApp(
     val nasSyncContent: @Composable () -> Unit = {
         com.liangqing.photos.ui.NasSyncScreen(
             onBack = { currentScreen = AppScreen.SETTINGS },
-            onNavigateToQuarantine = { currentScreen = AppScreen.QUARANTINE },
-            onNavigateToNasOnly = { currentScreen = AppScreen.NAS_ONLY },
-            onNavigateToPhoneOnly = { currentScreen = AppScreen.PHONE_ONLY },
-            onNavigateToSizeMismatch = { currentScreen = AppScreen.SIZE_MISMATCH }
+            // 清单与隔离区都在图库里：直接切到图库，不在同步设置里再放一份图片浏览。
+            onOpenGallery = { currentScreen = AppScreen.DECK; isAlbumMode = true }
         )
     }
 
     val nasOnlyContent: @Composable () -> Unit = {
-        com.liangqing.photos.ui.NasOnlyCollectionScreen(onBack = { currentScreen = AppScreen.NAS_SYNC })
+        com.liangqing.photos.ui.NasOnlyCollectionScreen(onBack = { currentScreen = AppScreen.DECK })
     }
 
     val phoneOnlyContent: @Composable () -> Unit = {
-        com.liangqing.photos.ui.PhoneOnlyCollectionScreen(onBack = { currentScreen = AppScreen.NAS_SYNC })
+        com.liangqing.photos.ui.PhoneOnlyCollectionScreen(onBack = { currentScreen = AppScreen.DECK })
     }
 
     val sizeMismatchContent: @Composable () -> Unit = {
-        com.liangqing.photos.ui.SizeMismatchCollectionScreen(onBack = { currentScreen = AppScreen.NAS_SYNC })
+        com.liangqing.photos.ui.SizeMismatchCollectionScreen(onBack = { currentScreen = AppScreen.DECK })
     }
 
     val quarantineContent: @Composable () -> Unit = {
-        com.liangqing.photos.ui.QuarantineScreen(onBack = { currentScreen = AppScreen.NAS_SYNC })
+        com.liangqing.photos.ui.QuarantineScreen(onBack = { currentScreen = AppScreen.DECK })
     }
 
     // 根据当前屏幕决定 前景 和 背景
@@ -1609,10 +1619,11 @@ fun TabulaApp(
         AppScreen.REMINDER_SETTINGS -> settingsContent to reminderSettingsContent
         AppScreen.HIDDEN_ALBUMS -> settingsContent to hiddenAlbumsContent
         AppScreen.NAS_SYNC -> settingsContent to nasSyncContent
-        AppScreen.QUARANTINE -> nasSyncContent to quarantineContent
-        AppScreen.NAS_ONLY -> nasSyncContent to nasOnlyContent
-        AppScreen.PHONE_ONLY -> nasSyncContent to phoneOnlyContent
-        AppScreen.SIZE_MISMATCH -> nasSyncContent to sizeMismatchContent
+        // 四份 NAS 清单是从「图库」点进来的：背景就该是图库，返回与左滑动画才连贯。
+        AppScreen.QUARANTINE -> deckContent to quarantineContent
+        AppScreen.NAS_ONLY -> deckContent to nasOnlyContent
+        AppScreen.PHONE_ONLY -> deckContent to phoneOnlyContent
+        AppScreen.SIZE_MISMATCH -> deckContent to sizeMismatchContent
         AppScreen.PRIVACY_POLICY -> settingsContent to privacyPolicyContent
         AppScreen.TUTORIAL -> settingsContent to tutorialContent
     }

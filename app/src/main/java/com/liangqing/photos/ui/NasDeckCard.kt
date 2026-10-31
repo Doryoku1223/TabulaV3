@@ -41,7 +41,6 @@ import com.liangqing.photos.app.NasSyncViewModel
 import com.liangqing.photos.deck.DeckMedia
 import com.liangqing.photos.deck.DeckSource
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 /**
@@ -75,21 +74,18 @@ fun NasDeckCard(
         }
         val url = vm.urlFor(path)
         val auth = vm.authHeader()
+        // **不取头部当画面**。牌堆一次只显示一张，省这点流量不值当；而截断的 JPEG
+        // 解出来是"上半张 + 下半部全黑"（实测），配上 Crop 就成了整张卡片下半截发黑、
+        // 元数据悬在空处 —— 与本机卡片满版铺开的观感完全对不上。
+        // 网格里可以两段加载（一屏十几格，先出个占位有意义），这里不行。
         frame = withContext(Dispatchers.IO) {
             if (item.isVideo) {
                 loadVideoFrame(url, auth, targetPx)
             } else {
-                loadImageThumbnail(url, auth, targetPx, prefixOnly = true)
+                loadImageThumbnail(url, auth, targetPx, prefixOnly = false)
             }
         }
         loading = false
-        // 图片：头部先出"上半张"，稍后换完整图。只取头部会把大图显示成半张。
-        if (!item.isVideo) {
-            delay(200)
-            withContext(Dispatchers.IO) {
-                loadImageThumbnail(url, auth, targetPx, prefixOnly = false)
-            }?.let { frame = it }
-        }
     }
 
     val shape = RoundedCornerShape(cornerRadius)
@@ -148,8 +144,10 @@ fun NasDeckCard(
                 modifier = Modifier.size(11.dp)
             )
             androidx.compose.foundation.layout.Spacer(Modifier.size(4.dp))
+            // 角标里带上"上滑做什么"：本机卡片页底部没有手势提示行，NAS 页也不该多一行；
+            // 但这里上滑按来源分派（隔离区是**放回**，不是再删一次），不写出来就看不出动的是哪一侧。
             Text(
-                text = sourceLabel(item.source),
+                text = sourceLabel(item.source) + " · 上滑" + com.liangqing.photos.deck.DeckDisposal.shortLabelFor(item.source),
                 color = Color(0xFFFFD54F),
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Medium
@@ -158,19 +156,20 @@ fun NasDeckCard(
 
         val (line1, line2) = metadataLines
         if (!line1.isNullOrEmpty() || !line2.isNullOrEmpty()) {
+            // 字号与内边距逐条对齐本机 ImageCard（14sp Medium / 11.5sp 72% 白，14dp 左右、22dp 上）。
             Column(
                 Modifier
                     .align(Alignment.BottomStart)
                     .fillMaxWidth()
                     .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f)))
                     )
-                    .padding(start = 12.dp, end = 12.dp, top = 18.dp, bottom = 10.dp)
+                    .padding(start = 14.dp, end = 14.dp, top = 22.dp, bottom = 12.dp)
             ) {
                 line1?.let {
-                    Text(it, color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(it, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 line2?.let {
-                    Text(it, color = Color.White.copy(alpha = 0.66f), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(it, color = Color.White.copy(alpha = 0.72f), fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

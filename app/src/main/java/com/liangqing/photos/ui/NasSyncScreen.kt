@@ -32,6 +32,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.CloudDone
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.runtime.LaunchedEffect
@@ -92,10 +93,8 @@ import com.tabula.v3.ui.theme.LocalIsDarkTheme
 @Composable
 fun NasSyncScreen(
     onBack: () -> Unit,
-    onNavigateToQuarantine: () -> Unit,
-    onNavigateToNasOnly: () -> Unit = {},
-    onNavigateToPhoneOnly: () -> Unit = {},
-    onNavigateToSizeMismatch: () -> Unit = {}
+    /** 「去图库看清单」：整页直接跳到图库，不在同步设置里再放一份图片浏览。 */
+    onOpenGallery: () -> Unit = {}
 ) {
     val application = LocalContext.current.applicationContext as Application
     val vm: NasSyncViewModel = viewModel(factory = ViewModelProvider.AndroidViewModelFactory(application))
@@ -126,6 +125,7 @@ fun NasSyncScreen(
 
     // 配置齐全就让页面自己先测一次：用户最想知道"通没通"，不该还要再点一下。
     LaunchedEffect(Unit) {
+        if (!vm.nasEnabled) return@LaunchedEffect
         vm.ensureConnectionChecked()
         // 先把上一次的清单摆出来（冷启动重扫全库要几十秒，只给空白等于没有这个功能），
         // 过期则在后台对齐 —— 见 NasSyncViewModel.restoreCachedBacklog。
@@ -166,6 +166,33 @@ fun NasSyncScreen(
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            // 总开关在最上面：不用 NAS 的人打开这页只看到一枚开关，
+            // 而不是一屏连接参数和四份清单。
+            SettingsGroup(cardColor) {
+                SettingsSwitchItem(
+                    icon = Icons.Outlined.Cloud,
+                    iconTint = Color(0xFF0A84FF),
+                    title = "启用 NAS 同步",
+                    textColor = textColor,
+                    checked = vm.nasEnabled,
+                    onCheckedChange = { vm.updateNasEnabled(it) }
+                )
+                Divider(isDarkTheme)
+                Caption(
+                    if (vm.nasEnabled) {
+                        "已启用：连接设置、「整理范围 → NAS」与图库里的 NAS 清单都会出现。"
+                    } else {
+                        "关闭时不会连接 NAS，也不会扫描你的照片；「整理范围」里不会出现 NAS，" +
+                            "图库里也不会有 NAS 清单。打开后才需要填地址和账号。"
+                    }
+                )
+            }
+
+            if (!vm.nasEnabled) {
+                Spacer(Modifier.height(8.dp))
+            }
+
+            if (vm.nasEnabled) {
             // 连接、备份范围、方向开关都属于"一次性配置"，默认收起；
             // 主路径只留"扫描 → 看结果 → 处理"，减少每次都要滚过一屏表单的摩擦。
             OutlinedButton(
@@ -344,9 +371,7 @@ fun NasSyncScreen(
                             backlog = state.backlog,
                             textColor = textColor,
                             secondaryTextColor = secondaryTextColor,
-                            onOpenNasOnly = onNavigateToNasOnly,
-                            onOpenPhoneOnly = onNavigateToPhoneOnly,
-                            onOpenSizeMismatch = onNavigateToSizeMismatch,
+                            onOpenGallery = onOpenGallery,
                             vm = vm
                         )
                     }
@@ -381,24 +406,28 @@ fun NasSyncScreen(
                 SyncUiState.Idle, SyncUiState.Scanning -> Unit
             }
 
-            SectionTitle("可逆性", textColor)
+            SectionTitle("清单与隔离区", textColor)
             SettingsGroup(cardColor) {
-                Column(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        "同步删除一律搬进隔离区，不直接硬删；逐项还原在这里。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = secondaryTextColor
-                    )
-                    OutlinedButton(
-                        onClick = onNavigateToQuarantine,
-                        colors = neutralButtonColors(),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("查看 NAS 隔离区", fontWeight = FontWeight.Bold) }
-                }
+                // 这里**不放图片浏览**：四份清单和隔离区都在「图库」里，与其它文件夹同一套
+                // 宫格、筛选、拖选、批量条。同步设置页只负责"配好、扫完"，然后把人送过去。
+                SettingsItem(
+                    icon = Icons.Outlined.Image,
+                    iconTint = Color(0xFF34C759),
+                    title = "在图库中查看",
+                    value = if (vm.quarantineCount > 0) "隔离区 ${vm.quarantineCount} 项" else "",
+                    textColor = textColor,
+                    secondaryTextColor = secondaryTextColor,
+                    onClick = onOpenGallery
+                )
+                Divider(isDarkTheme)
+                Caption(
+                    "「NAS 独有 / 手机独有 / 大小不同」在「图库 → NAS 清单」里；" +
+                        "隔离区也在那里，逐项还原就在隔离区的批量条里。"
+                )
             }
 
             Spacer(Modifier.height(28.dp).navigationBarsPadding())
+            }
         }
     }
 
@@ -859,9 +888,7 @@ private fun BacklogSummary(
     backlog: BacklogReport,
     textColor: Color,
     secondaryTextColor: Color,
-    onOpenNasOnly: () -> Unit,
-    onOpenPhoneOnly: () -> Unit,
-    onOpenSizeMismatch: () -> Unit,
+    onOpenGallery: () -> Unit,
     vm: NasSyncViewModel
 ) {
     val total = backlog.nasOnly.size + backlog.phoneOnly.size
@@ -901,39 +928,19 @@ private fun BacklogSummary(
         }
 
         if (showEntries) {
-            // 清单本身挪到独立的全屏页去整理；这里只留"有多少、点进去"。
+            // 不再往各自的全屏页跳：三份清单都在「图库 → NAS 清单」里，
+            // 那里与浏览其它文件夹是同一套宫格/筛选/批量条，用户不用为同一件事学两种操作。
             Divider(LocalIsDarkTheme.current)
             SettingsItem(
-                icon = Icons.Outlined.CloudDone,
+                icon = Icons.Outlined.Image,
                 iconTint = Color(0xFF0A84FF),
-                title = "NAS 多",
-                value = "${backlog.nasOnly.size} 项",
+                title = "去图库整理这些清单",
+                value = "NAS 多 ${backlog.nasOnly.size} · 手机多 ${backlog.phoneOnly.size}" +
+                    if (hasMismatch) " · 大小不同 ${backlog.sizeMismatch.size}" else "",
                 textColor = textColor,
                 secondaryTextColor = secondaryTextColor,
-                onClick = onOpenNasOnly
+                onClick = onOpenGallery
             )
-            Divider(LocalIsDarkTheme.current)
-            SettingsItem(
-                icon = Icons.Outlined.CloudOff,
-                iconTint = Color(0xFFFF9500),
-                title = "手机多",
-                value = "${backlog.phoneOnly.size} 项",
-                textColor = textColor,
-                secondaryTextColor = secondaryTextColor,
-                onClick = onOpenPhoneOnly
-            )
-            if (hasMismatch) {
-                Divider(LocalIsDarkTheme.current)
-                SettingsItem(
-                    icon = Icons.Outlined.RuleFolder,
-                    iconTint = Color(0xFF8E8E93),
-                    title = "大小不同",
-                    value = "${backlog.sizeMismatch.size} 组",
-                    textColor = textColor,
-                    secondaryTextColor = secondaryTextColor,
-                    onClick = onOpenSizeMismatch
-                )
-            }
         }
     }
 }

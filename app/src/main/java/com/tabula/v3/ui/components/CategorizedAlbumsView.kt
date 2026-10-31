@@ -29,6 +29,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.CloudDone
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Rule
+import androidx.compose.material.icons.outlined.Smartphone
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -107,7 +111,13 @@ fun CategorizedAlbumsView(
     userScrollEnabled: Boolean = true,
     disableImageLoading: Boolean = false,  // ???????????????????????????????
     otherAlbums: List<Album> = emptyList(),  // ????"????"?????
-    onOtherAlbumsClick: () -> Unit = {}     // ??"????"?????
+    onOtherAlbumsClick: () -> Unit = {},     // ??"????"?????
+    /**
+     * 「图库 → NAS 清单」的四行。null = 没启用 NAS 同步，整段不出现 ——
+     * 不用 NAS 的人不该在图库里看到四个永远为 0 的入口。
+     */
+    nasRows: List<com.liangqing.photos.deck.NasGalleryRow>? = null,
+    onNasRowClick: (com.liangqing.photos.deck.DeckListKind) -> Unit = {}
 ) {
     val context = LocalContext.current
     val imageMap = remember(allImages) { allImages.associateBy { it.id } }
@@ -308,6 +318,28 @@ fun CategorizedAlbumsView(
                     count = otherAlbums.size,
                     totalImages = otherAlbums.sumOf { it.imageCount },
                     onClick = onOtherAlbumsClick,
+                    textColor = textColor,
+                    secondaryTextColor = secondaryTextColor,
+                    isDarkTheme = isDarkTheme
+                )
+            }
+        }
+
+        // NAS 四份清单：与系统相册、其他相册同一种行（封面块 + 名称 + 计数 + 箭头），
+        // 点进去就是与其它文件夹同一套浏览页。
+        if (nasRows != null) {
+            item(key = "nas_section_header") {
+                SectionHeader(
+                    title = "NAS 清单",
+                    subtitle = "同步差异",
+                    textColor = textColor,
+                    secondaryTextColor = secondaryTextColor
+                )
+            }
+            items(nasRows, key = { "nas_${it.kind.name}" }) { row ->
+                NasGalleryRowItem(
+                    row = row,
+                    onClick = { onNasRowClick(row.kind) },
                     textColor = textColor,
                     secondaryTextColor = secondaryTextColor,
                     isDarkTheme = isDarkTheme
@@ -703,6 +735,83 @@ private fun AppAlbumGridCard(
             text = "${album.imageCount} 张",
             color = secondaryTextColor,
             fontSize = 11.sp
+        )
+    }
+}
+
+/**
+ * NAS 清单行。几何尺寸逐条对齐 [SystemBucketRow]（60dp 封面块、16dp 间距、20dp 横向内边距、
+ * 16sp 标题 / 13sp 计数、右侧箭头），这样它与「系统相册」那一段看起来是同一份列表。
+ */
+@Composable
+private fun NasGalleryRowItem(
+    row: com.liangqing.photos.deck.NasGalleryRow,
+    onClick: () -> Unit,
+    textColor: Color,
+    secondaryTextColor: Color,
+    isDarkTheme: Boolean
+) {
+    val context = LocalContext.current
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable {
+                HapticFeedback.lightTap(context)
+                onClick()
+            }
+            .padding(horizontal = 20.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(60.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(if (isDarkTheme) Color(0xFF2C2C2E) else Color(0xFFE5E5EA)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = when (row.kind) {
+                    com.liangqing.photos.deck.DeckListKind.NAS_ONLY -> Icons.Outlined.CloudDone
+                    com.liangqing.photos.deck.DeckListKind.PHONE_ONLY -> Icons.Outlined.Smartphone
+                    com.liangqing.photos.deck.DeckListKind.SIZE_MISMATCH -> Icons.Outlined.Rule
+                    com.liangqing.photos.deck.DeckListKind.QUARANTINE -> Icons.Outlined.Lock
+                },
+                contentDescription = null,
+                tint = secondaryTextColor,
+                modifier = Modifier.size(26.dp)
+            )
+        }
+
+        Spacer(modifier = Modifier.width(16.dp))
+
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = row.kind.label,
+                color = textColor,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = when {
+                    !row.actionable -> "${row.count} 项 · 本轮已熔断，只能看"
+                    row.fromCache -> "${row.count} 项 · 上次结论，正在对齐"
+                    else -> "${row.count} 项"
+                },
+                color = secondaryTextColor,
+                fontSize = 13.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        Icon(
+            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            contentDescription = null,
+            tint = secondaryTextColor,
+            modifier = Modifier.size(20.dp)
         )
     }
 }

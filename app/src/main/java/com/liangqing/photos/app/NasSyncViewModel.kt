@@ -84,6 +84,63 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
     var syncFolders: Set<String> by mutableStateOf(preferences.syncFolders)
         private set
 
+    /**
+     * NAS 功能总开关。关掉后连接设置、扫描入口、「整理范围 → NAS」、图库里的 NAS 清单一律不出现。
+     *
+     * 必须是 Compose state：开关写进偏好后不重新赋值，界面就不会重组，
+     * 表现是"按下去弹回去"（同步方向那三个开关踩过同一个坑）。
+     */
+    var nasEnabled: Boolean by mutableStateOf(preferences.nasSyncEnabled)
+        private set
+
+    fun updateNasEnabled(enabled: Boolean) {
+        preferences.nasSyncEnabled = enabled
+        nasEnabled = enabled
+        if (!enabled) {
+            // 关掉时把扫描结论也放掉：留着它会让下次打开开关时看到一份不知何时扫出来的旧清单。
+            proposed = null
+            activeRoot = null
+            connectionStatus = ConnectionStatus.Unknown
+            showingCachedBacklog = false
+            cacheSavedAtMillis = null
+            state = SyncUiState.Idle
+        } else {
+            ensureConnectionChecked()
+            restoreCachedBacklog()
+        }
+    }
+
+    /** 隔离区条数。打开图库就为一个计数跑 PROPFIND 不值得，先用上次读到的，进页面再刷新。 */
+    var quarantineCount: Int by mutableStateOf(preferences.quarantineCount)
+        private set
+
+    private var quarantineCountJob: Job? = null
+
+    /** 读一次隔离区（只数条数）。失败就保留旧值 —— 计数不准不该让图库里出现错误提示。 */
+    fun refreshQuarantineCount() {
+        if (!nasEnabled || !isConnectionConfigured) return
+        if (quarantineCountJob?.isActive == true) return
+        val photosRoot = preferences.configuredPhotosRoot() ?: return
+        quarantineCountJob = viewModelScope.launch {
+            val client = WebDavNasClient(
+                WebDavConfig(preferences.endpoint, preferences.username, preferences.password)
+            )
+            try {
+                val quarantineRoot = preferences.configuredQuarantineRoot()
+                    ?: photosRoot.child(NasPreferences.LEGACY_QUARANTINE_DIR_NAME)
+                val listing = withContext(Dispatchers.IO) {
+                    com.liangqing.photos.nas.QuarantineRepository(client, photosRoot, quarantineRoot).list()
+                }
+                quarantineCount = listing.items.size
+                preferences.quarantineCount = listing.items.size
+            } catch (_: Exception) {
+                // 读不到就沿用旧计数；这里没有用户动作，不该弹错误。
+            } finally {
+                runCatching { client.close() }
+            }
+        }
+    }
+
     /** 手机上的文件夹清单，进"备份范围"页时加载一次。 */
     var phoneFolders: List<PhoneFolder> by mutableStateOf(emptyList())
         private set
@@ -152,6 +209,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
      * 对着已经删掉的东西做处置，所以两者都要：先显示、再刷新。
      */
     fun restoreCachedBacklog() {
+        if (!nasEnabled) return
         if (state is SyncUiState.Scanning) return
         val scope = cacheScopeKey()
         viewModelScope.launch {
@@ -195,13 +253,90 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
      *
      * **先手机后 NAS** 的顺序由牌堆自己保证（本机照片照常立即可用）；
      * 这里只负责把 NAS 那一侧的条目按来源归好，处置语义在 DeckDisposal 里定。
+     *
+     * 隔离区不受"本轮扫描结论"限制：它是 NAS 上真实存在的一批文件，没有积压报告也照样能放回。
      */
     suspend fun deckItemsFromBacklog(
-        quarantine: List<com.liangqing.photos.deck.QuarantinedRef> = emptyList()
-    ): List<com.liangqing.photos.deck.DeckMedia> {
-        val backlog = currentBacklog ?: return emptyList()
-        return withContext(Dispatchers.Default) {
+        includeQuarantine: Boolean = false
+    ): List<com.liangqing.photos.deck.DeckMedia> =
+        withContext(Dispatchers.Default) {
+            val backlog = currentBacklog ?: com.liangqing.photos.sync.BacklogReport(
+                nasOnly = emptyList(),
+                phoneOnlyCount = 0,
+                phoneOnly = emptyList(),
+                sizeMismatch = emptyList(),
+                alignedCount = 0,
+                phoneTotal = 0,
+                nasTotal = 0,
+                block = null
+            )
+            // 隔离区要现读 NAS 才准；没勾这一类就不打这一串请求。
+            val quarantine = if (includeQuarantine) quarantineRefs() else emptyList()
             com.liangqing.photos.deck.DeckMediaSource.fromBacklog(backlog, quarantine)
+        }
+
+    /** 隔离区当前内容，映射成牌堆能用的最小信息。读不到就是空清单，不让整理入口凭空报错。 */
+    private suspend fun quarantineRefs(): List<com.liangqing.photos.deck.QuarantinedRef> {
+        if (!nasEnabled) return emptyList()
+        val photosRoot = preferences.configuredPhotosRoot() ?: return emptyList()
+        val client = WebDavNasClient(
+            WebDavConfig(preferences.endpoint, preferences.username, preferences.password)
+        )
+        return try {
+            val quarantineRoot = preferences.configuredQuarantineRoot()
+                ?: photosRoot.child(NasPreferences.LEGACY_QUARANTINE_DIR_NAME)
+            val listing = withContext(Dispatchers.IO) {
+                com.liangqing.photos.nas.QuarantineRepository(client, photosRoot, quarantineRoot).list()
+            }
+            listing.items.map { item ->
+                com.liangqing.photos.deck.QuarantinedRef(
+                    key = item.path.value,
+                    displayName = item.displayName,
+                    isVideo = com.liangqing.photos.deck.DeckMediaSource.isVideoKey(item.displayName),
+                    path = item.path.value,
+                    restorePath = item.originalPath.value,
+                    sizeBytes = item.sizeBytes,
+                    lastModifiedMillis = item.lastModifiedMillis
+                )
+            }
+        } catch (_: Exception) {
+            emptyList()
+        } finally {
+            runCatching { client.close() }
+        }
+    }
+
+    /** 隔离区里的一张放回原位。失败要把原因说出来 —— 这是牌堆里唯一不可重试的操作。 */
+    private suspend fun restoreFromQuarantine(item: com.liangqing.photos.deck.DeckMedia): String {
+        val restorePath = item.restorePath ?: return "这一项不知道原路径，无法放回。"
+        val photosRoot = preferences.configuredPhotosRoot() ?: return "NAS 连接没配好，无法放回。"
+        val client = WebDavNasClient(
+            WebDavConfig(preferences.endpoint, preferences.username, preferences.password)
+        )
+        return try {
+            val quarantineRoot = preferences.configuredQuarantineRoot()
+                ?: photosRoot.child(NasPreferences.LEGACY_QUARANTINE_DIR_NAME)
+            val repository = com.liangqing.photos.nas.QuarantineRepository(client, photosRoot, quarantineRoot)
+            val quarantined = com.liangqing.photos.nas.QuarantinedItem(
+                path = NasPath.of(item.primaryNasPath ?: return "这一项没有隔离区路径。"),
+                originalPath = NasPath.of(restorePath),
+                month = "",
+                displayName = item.displayName,
+                sizeBytes = item.sizeBytes,
+                lastModifiedMillis = item.timeMillis
+            )
+            when (val outcome = withContext(Dispatchers.IO) { repository.restore(quarantined) }) {
+                com.liangqing.photos.nas.NasOutcome.Success -> {
+                    quarantineCount = (quarantineCount - 1).coerceAtLeast(0)
+                    preferences.quarantineCount = quarantineCount
+                    "已放回原位。"
+                }
+                is com.liangqing.photos.nas.NasOutcome.Failed -> "放回失败：${outcome.lastError}"
+            }
+        } catch (e: Exception) {
+            "放回失败：${e.message ?: e.javaClass.simpleName}"
+        } finally {
+            runCatching { client.close() }
         }
     }
 
@@ -248,6 +383,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
     )
 
     fun scanAndPlan() {
+        if (!nasEnabled) return
         val root = preferences.configuredPhotosRoot()
         if (root == null || username.isBlank() || password.isBlank()) {
             state = SyncUiState.MissingConfiguration
@@ -360,9 +496,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                     deletePhoneOnly(item.phoneUris)
                     "已提交移入回收站（系统会再确认一次）。"
                 }
-                com.liangqing.photos.deck.DisposalAction.RESTORE_FROM_QUARANTINE -> {
-                    "隔离区条目请在隔离区页放回；这里不做永久删除。"
-                }
+                com.liangqing.photos.deck.DisposalAction.RESTORE_FROM_QUARANTINE -> restoreFromQuarantine(item)
             }
         }
 
@@ -434,6 +568,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
 
     /** 进页面时补跑一次（只在还没测过、且配置齐全时），避免每次返回都白打几个请求。 */
     fun ensureConnectionChecked() {
+        if (!nasEnabled) return
         if (connectionStatus is ConnectionStatus.Unknown && isConnectionConfigured) testConnection()
     }
 
