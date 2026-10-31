@@ -125,7 +125,12 @@ fun NasSyncScreen(
     val mirrorNas = policy.nasDelete == NasDeletePolicy.MIRROR
 
     // 配置齐全就让页面自己先测一次：用户最想知道"通没通"，不该还要再点一下。
-    LaunchedEffect(Unit) { vm.ensureConnectionChecked() }
+    LaunchedEffect(Unit) {
+        vm.ensureConnectionChecked()
+        // 先把上一次的清单摆出来（冷启动重扫全库要几十秒，只给空白等于没有这个功能），
+        // 过期则在后台对齐 —— 见 NasSyncViewModel.restoreCachedBacklog。
+        vm.restoreCachedBacklog()
+    }
 
     Column(
         Modifier

@@ -72,6 +72,9 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
 
     private val preferences = NasPreferences(application)
     private val index = SyncGraph.repository(application)
+    private val cache = com.liangqing.photos.cache.NasBacklogCacheRepository(
+        com.liangqing.photos.di.SyncGraph.backlogCache(application)
+    )
     private val phoneDeleter = MediaStorePhoneDeleter(application.contentResolver)
 
     var state: SyncUiState by mutableStateOf(SyncUiState.Idle)
@@ -129,6 +132,59 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
     private var proposed: ProposedSync? = null
     private var activeRoot: NasPath? = null
     private var lastProbe: PathProbeReport? = null
+
+    /** 缓存的归属键：换了 NAS 或照片根，旧缓存必须作废，否则会把别的库的清单当成自己的。 */
+    private fun cacheScopeKey(): String =
+        "${preferences.endpoint}|${preferences.shareName}|${preferences.photosBackupRelativePath}"
+
+    /** 上一次扫描的时间；界面用它显示"结论是什么时候的"。 */
+    var cacheSavedAtMillis: Long? by mutableStateOf(null)
+        private set
+
+    /** 清单当前是否来自缓存（还没对齐）。界面据此提示"正在后台对齐"。 */
+    var showingCachedBacklog: Boolean by mutableStateOf(false)
+        private set
+
+    /**
+     * 打开 App / 进同步页时调用：先把上次的结论摆出来，再在后台对齐。
+     *
+     * 冷启动重扫全库要几十秒，只给空白清单等于"没有这个功能"；而直接信任旧数据又会让人
+     * 对着已经删掉的东西做处置，所以两者都要：先显示、再刷新。
+     */
+    fun restoreCachedBacklog() {
+        if (state is SyncUiState.Scanning) return
+        val scope = cacheScopeKey()
+        viewModelScope.launch {
+            val cached = withContext(Dispatchers.IO) { cache.load(scope) }
+            val savedAt = withContext(Dispatchers.IO) { cache.savedAt(scope) }
+            if (cached != null && state is SyncUiState.Idle) {
+                cacheSavedAtMillis = savedAt
+                showingCachedBacklog = true
+                // 缓存只用于四个清单的展示；同步预览还没跑，给一个空预览。
+                state = SyncUiState.Planned(
+                    preview = SyncPreview(
+                        phoneEntriesToTrash = 0,
+                        nasItemsToQuarantine = 0,
+                        nasPathsToMove = 0,
+                        heldForBulkGate = 0,
+                        unresolved = 0,
+                        videos = 0,
+                        movedOnly = 0,
+                        newlyIndexed = 0,
+                        tier = com.liangqing.photos.sync.ConfirmationTier.NONE,
+                        abort = null,
+                        scanProblems = emptyList()
+                    ),
+                    nasFiles = cached.nasTotal,
+                    phoneFiles = cached.phoneTotal,
+                    backlog = cached
+                )
+            }
+        }
+    }
+
+    /** 缓存是否过期；界面"刷新对齐"按钮与自动刷新都用它。 */
+    suspend fun isCacheStale(): Boolean = cache.isStale(cacheScopeKey())
 
     /** 执行后待用户确认的系统"移入回收站"请求；界面取出后仍需调用 [notifyConsentHandled] 回到预览态。 */
     fun pendingConsentRequest(): IntentSender? = phoneDeleter.consumeIntentSender()
@@ -192,6 +248,12 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                     NasConnectivityProbe(client).probe(root)
                 }
                 state = proposal.planned()
+                showingCachedBacklog = false
+                // 写缓存失败不该影响本次扫描结果，吞掉即可。
+                runCatching {
+                    cache.save(cacheScopeKey(), proposal.backlog)
+                    cacheSavedAtMillis = cache.savedAt(cacheScopeKey())
+                }
             }
         }
     }

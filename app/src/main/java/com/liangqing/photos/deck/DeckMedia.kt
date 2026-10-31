@@ -1,0 +1,168 @@
+package com.liangqing.photos.deck
+
+import com.liangqing.photos.sync.BacklogReport
+import com.liangqing.photos.sync.Identity
+import com.liangqing.photos.sync.MediaType
+
+/** 牌堆里这一张来自哪一侧 —— 决定上滑到底做什么。 */
+enum class DeckSource {
+    /** 本机相册（原有整理流程）。 */
+    LOCAL,
+
+    /** 只在 NAS 上：上滑 = 把 NAS 那份移进隔离区（可还原）。 */
+    NAS_ONLY,
+
+    /** 只在手机上：上滑 = 移入系统回收站。 */
+    PHONE_ONLY,
+
+    /** 同名但字节数不同：上滑 = 只把 NAS 旧版移进隔离区，手机那份不动。 */
+    SIZE_MISMATCH,
+
+    /** 隔离区里已经删过一次的：上滑 = **放回原位**，绝不做永久删除。 */
+    QUARANTINE
+}
+
+/** 上滑一次要对这一张做什么。与 [DeckSource] 一一对应，单独成枚举便于单测与界面文案共用。 */
+enum class DisposalAction {
+    TRASH_PHONE,
+    QUARANTINE_NAS,
+    RESTORE_FROM_QUARANTINE
+}
+
+/**
+ * 牌堆里的一张，可能是本机的，也可能是 NAS 清单里的。
+ *
+ * 刻意不塞进 `ImageFile`：那是个「本机 MediaStore 行」的模型，硬塞远端条目会让
+ * `uri`/`id`/`bucketDisplayName` 这些字段含义漂移，后面每一处用到它们的地方都要重新想一遍。
+ */
+data class DeckMedia(
+    val source: DeckSource,
+    /** 身份键；跨四类清单唯一，也用作图片/视频缓存键。 */
+    val key: String,
+    val displayName: String,
+    val isVideo: Boolean,
+    /** NAS 副本路径（NAS_ONLY / SIZE_MISMATCH / QUARANTINE 有值）。 */
+    val nasPaths: List<String> = emptyList(),
+    /** 手机 URI（PHONE_ONLY / SIZE_MISMATCH 有值）。 */
+    val phoneUris: List<String> = emptyList(),
+    val sizeBytes: Long? = null,
+    val timeMillis: Long? = null,
+    /** 隔离区项的原路径；放回时用它。 */
+    val restorePath: String? = null
+) {
+    /** NAS 侧的主路径：缩略图与详情都取第一个副本。 */
+    val primaryNasPath: String? get() = nasPaths.firstOrNull()
+}
+
+/**
+ * 从四个清单拼出牌堆条目。**纯函数**，顺序固定（先 NAS 独有，再手机独有、大小不同、隔离区），
+ * 这样每次进整理范围看到的次序一致，不会因为 Map 遍历顺序而跳。
+ */
+object DeckMediaSource {
+
+    fun fromBacklog(
+        report: BacklogReport,
+        quarantine: List<QuarantinedRef> = emptyList()
+    ): List<DeckMedia> = buildList {
+        report.nasOnly.forEach { item ->
+            add(
+                DeckMedia(
+                    source = DeckSource.NAS_ONLY,
+                    key = item.identity.key,
+                    displayName = item.identity.key.substringBeforeLast('@'),
+                    isVideo = isVideoKey(item.identity.key),
+                    nasPaths = item.paths,
+                    sizeBytes = item.sizeBytes,
+                    timeMillis = item.lastModifiedMillis
+                )
+            )
+        }
+        report.phoneOnly.forEach { item ->
+            add(
+                DeckMedia(
+                    source = DeckSource.PHONE_ONLY,
+                    key = item.identity.key,
+                    displayName = item.identity.key.substringBeforeLast('@'),
+                    isVideo = item.mediaType == MediaType.VIDEO,
+                    phoneUris = item.uris,
+                    timeMillis = item.takenAtMillis
+                )
+            )
+        }
+        report.sizeMismatch.forEach { item ->
+            add(
+                DeckMedia(
+                    source = DeckSource.SIZE_MISMATCH,
+                    key = item.nasIdentity.key,
+                    displayName = item.displayName,
+                    isVideo = item.isVideo,
+                    nasPaths = item.nasPaths,
+                    phoneUris = item.phoneUris,
+                    sizeBytes = item.nasSizeBytes,
+                    timeMillis = item.timeMillis
+                )
+            )
+        }
+        quarantine.forEach { item ->
+            add(
+                DeckMedia(
+                    source = DeckSource.QUARANTINE,
+                    key = item.key,
+                    displayName = item.displayName,
+                    isVideo = item.isVideo,
+                    nasPaths = listOf(item.path),
+                    sizeBytes = item.sizeBytes,
+                    timeMillis = item.lastModifiedMillis,
+                    restorePath = item.restorePath
+                )
+            )
+        }
+    }
+
+    private val VIDEO_EXTENSIONS = setOf("mp4", "mov", "mkv", "avi", "3gp", "webm", "m4v")
+
+    internal fun isVideoKey(key: String): Boolean =
+        key.substringBeforeLast('@').substringAfterLast('.', "").lowercase() in VIDEO_EXTENSIONS
+}
+
+/** 隔离区条目在牌堆里需要的最小信息（由 `QuarantineRepository` 的模型映射而来）。 */
+data class QuarantinedRef(
+    val key: String,
+    val displayName: String,
+    val isVideo: Boolean,
+    val path: String,
+    val restorePath: String,
+    val sizeBytes: Long? = null,
+    val lastModifiedMillis: Long? = null
+)
+
+/**
+ * 上滑语义。**隔离区只允许放回**：那里已经是删过一次的东西，再删就是永久删除，
+ * 而牌堆里没有第二次确认的机会。这条规则单独成函数，用单测钉死。
+ */
+object DeckDisposal {
+
+    fun actionFor(source: DeckSource): DisposalAction = when (source) {
+        DeckSource.LOCAL -> DisposalAction.TRASH_PHONE
+        DeckSource.NAS_ONLY -> DisposalAction.QUARANTINE_NAS
+        DeckSource.PHONE_ONLY -> DisposalAction.TRASH_PHONE
+        DeckSource.SIZE_MISMATCH -> DisposalAction.QUARANTINE_NAS
+        // 隔离区项上滑永远是"放回"，不是"再删一次"。
+        DeckSource.QUARANTINE -> DisposalAction.RESTORE_FROM_QUARANTINE
+    }
+
+    /** 上滑提示文案：写清"这一下动的是哪一侧"，避免用户以为删的是手机上的那张。 */
+    fun labelFor(source: DeckSource): String = when (source) {
+        DeckSource.LOCAL -> "移入回收站"
+        DeckSource.NAS_ONLY -> "NAS 那份移入隔离区"
+        DeckSource.PHONE_ONLY -> "手机那份移入回收站"
+        DeckSource.SIZE_MISMATCH -> "NAS 旧版移入隔离区"
+        DeckSource.QUARANTINE -> "放回原位"
+    }
+
+    /** 下滑（保留）文案。 */
+    fun keepLabelFor(source: DeckSource): String = when (source) {
+        DeckSource.QUARANTINE -> "留在隔离区"
+        else -> "保留"
+    }
+}
