@@ -66,6 +66,9 @@ object CardPlaceResolver {
      */
     internal fun <T> guarding(what: String, block: () -> T): T? = try {
         block()
+    } catch (c: kotlinx.coroutines.CancellationException) {
+        // 协程取消不是"失败"：卡片滑走时 LaunchedEffect 会被取消，记成失败会污染诊断。
+        throw c
     } catch (t: Throwable) {
         lastFailure = "${t.javaClass.name}: ${t.message}"
         Log.e(TAG, "$what 失败", t)
@@ -94,6 +97,59 @@ object CardPlaceResolver {
         // 而"什么都没有"既分不清是没 GPS 还是没地名服务，也不满足这个诉求。
         place ?: formatCoordinates(coordinates.first, coordinates.second)
     }
+
+    /**
+     * 一次扫描最近 [limit] 张照片，统计其中多少张带可用坐标，并给出第一张能出结果的例子。
+     *
+     * 这一次操作同时在回答两个问题：**这条链路在这台手机上通不通**，以及**这些照片本身有没有坐标**。
+     * 用户不必再自己去相册里翻"到底哪张有定位"。
+     */
+    suspend fun probeRecentPhotos(context: Context, limit: Int = 30): String = withContext(Dispatchers.IO) {
+        val candidates = recentImageUris(context, limit)
+        if (candidates.isEmpty()) {
+            lastOutcome = "相册里没有可检测的照片"
+            return@withContext lastOutcome!!
+        }
+        var withGps = 0
+        var example: String? = null
+        for ((uri, name) in candidates) {
+            val coordinates = readGps(context, uri) ?: continue
+            withGps++
+            if (example == null) {
+                val place = reverseGeocode(context, coordinates.first, coordinates.second)
+                example = "$name：${place ?: formatCoordinates(coordinates.first, coordinates.second)}"
+            }
+        }
+        val summary = if (withGps == 0) {
+            "最近 ${candidates.size} 张照片的 EXIF 里都没有 GPS 坐标（相机可能没开位置记录）"
+        } else {
+            "最近 ${candidates.size} 张照片里 $withGps 张带 GPS；例：$example"
+        }
+        lastOutcome = summary
+        summary
+    }
+
+    /** 最近 [limit] 张照片的 (uri, 文件名)，按修改时间倒序。 */
+    private fun recentImageUris(context: Context, limit: Int): List<Pair<Uri, String>> = runCatching {
+        val idColumn = android.provider.MediaStore.Images.Media._ID
+        val nameColumn = android.provider.MediaStore.Images.Media.DISPLAY_NAME
+        val out = mutableListOf<Pair<Uri, String>>()
+        context.contentResolver.query(
+            android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+            arrayOf(idColumn, nameColumn),
+            null,
+            null,
+            "${android.provider.MediaStore.Images.Media.DATE_MODIFIED} DESC"
+        )?.use { cursor ->
+            while (cursor.moveToNext() && out.size < limit) {
+                out += android.content.ContentUris.withAppendedId(
+                    android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                    cursor.getLong(0)
+                ) to (cursor.getString(1) ?: "(未知文件名)")
+            }
+        }
+        out
+    }.getOrElse { emptyList() }
 
     internal fun formatCoordinates(latitude: Double, longitude: Double): String =
         String.format(java.util.Locale.US, "%.4f, %.4f", latitude, longitude)

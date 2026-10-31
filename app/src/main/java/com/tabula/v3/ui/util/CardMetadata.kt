@@ -119,6 +119,9 @@ fun rememberCardPlace(image: ImageFile, enabled: Boolean): String? {
         // LaunchedEffect 的未捕获异常会直接打死进程（表现就是"打开地点开关闪退"）。
         val resolved = try {
             CardPlaceResolver.resolve(context, image.uri)
+        } catch (c: kotlinx.coroutines.CancellationException) {
+            // 卡片滑走导致的取消：不算失败，交给 Compose 正常结束这次组合。
+            throw c
         } catch (t: Throwable) {
             CardPlaceResolver.lastFailure = "${t.javaClass.name}: ${t.message}"
             null

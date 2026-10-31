@@ -907,8 +907,6 @@ fun DisplaySettingsScreen(
     onShowMotionBadgesChange: (Boolean) -> Unit,
     onShowCardMetadataChange: (Boolean) -> Unit,
     onShowCardLocationChange: (Boolean) -> Unit,
-    /** 牌堆当前顶牌（uri 字符串 + 文件名）；有它时「检测」优先测这一张，而不是相册里最新的一张。 */
-    probeTarget: Pair<String, String>? = null,
     onCardStyleModeChange: (CardStyleMode) -> Unit,
     onSwipeStyleChange: (SwipeStyle) -> Unit,
     // 快捷操作按钮
@@ -1158,11 +1156,7 @@ fun DisplaySettingsScreen(
                 // 手动检测：不依赖开关、也不依赖牌堆当前是哪张。
                 // 开关被启动看门狗关掉、或牌堆里恰好没有带 GPS 的照片时，这里也能给出结论。
                 Text(
-                    text = when {
-                        probing -> "正在检测…"
-                        probeTarget != null -> "检测当前这张：" + probeTarget.second
-                        else -> "检测最近一张照片的位置"
-                    },
+                    text = if (probing) "正在扫描最近 30 张…" else "扫描最近 30 张照片的定位",
                     style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
                     color = if (probing) secondaryTextColor else Color(0xFF0A84FF),
                     modifier = Modifier
@@ -1170,16 +1164,7 @@ fun DisplaySettingsScreen(
                         .clickable(enabled = !probing) {
                             probing = true
                             probeScope.launch {
-                                val newest = probeTarget?.let { android.net.Uri.parse(it.first) to it.second } ?: newestImage(context)
-                                if (newest == null) {
-                                    com.tabula.v3.data.repository.CardPlaceResolver.lastOutcome =
-                                        "相册里没有可检测的照片"
-                                } else {
-                                    com.tabula.v3.data.repository.CardPlaceResolver.resolve(context, newest.first)
-                                    // 带上文件名：换几张照片各测一次，才能分清是"这张没坐标"还是"这张读不出来"。
-                                    com.tabula.v3.data.repository.CardPlaceResolver.lastOutcome =
-                                        newest.second + "：" + (com.tabula.v3.data.repository.CardPlaceResolver.lastOutcome ?: "(无结论)")
-                                }
+                                com.tabula.v3.data.repository.CardPlaceResolver.probeRecentPhotos(context)
                                 probing = false
                             }
                         }

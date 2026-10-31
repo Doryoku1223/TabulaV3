@@ -257,8 +257,6 @@ fun DeckScreen(
     onAlbumCleanupModeChange: (Boolean) -> Unit = {},
     selectedCleanupAlbum: Album? = null,
     onSelectedCleanupAlbumChange: (Album?) -> Unit = {},
-    /** 当前顶牌变化时通知外层：设置页的「检测当前这张」用它，不必再让用户自己找文件。 */
-    onCurrentImageChanged: (ImageFile?) -> Unit = {},
     // "其他图集"导航
     onNavigateToOtherAlbums: (List<Album>) -> Unit = {},
     // 原图清理
@@ -978,12 +976,6 @@ fun DeckScreen(
                     // 浏览模式
                     val currentImage = currentBatch.getOrNull(currentIndex)
 
-                    // 上报"用户现在看到的这张"。**必须取自 currentBatch**：牌堆按推荐模式排过序，
-                    // 与 allImages 的下标不是一回事 —— 之前按 allImages[currentIndex] 上报，
-                    // 设置页的「检测当前这张」测到的是另一张（实测测成了一张截图）。
-                    LaunchedEffect(currentImage?.key) {
-                        onCurrentImageChanged(currentImage)
-                    }
                     
                     // 过滤掉隐藏的图集，用于下滑归类功能
                     DeckContent(
