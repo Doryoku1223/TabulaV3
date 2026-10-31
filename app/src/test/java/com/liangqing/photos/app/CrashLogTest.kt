@@ -96,6 +96,25 @@ class CrashLogTest {
         assertTrue(CrashLog.diagnostics(context).contains("(未设置)"))
     }
 
+    /**
+     * "照片有 GPS 却读成 0"有两种完全不同的原因：照片真的没坐标，或者系统因为缺权限把它抹了。
+     * 诊断里必须能一眼分辨，否则远程排查永远在错误的方向上找。
+     */
+    @Test
+    @org.robolectric.annotation.Config(sdk = [33])
+    fun diagnosticsReportsTheMediaLocationPermission() {
+        val shadow = org.robolectric.Shadows.shadowOf(context)
+        shadow.denyPermissions(android.Manifest.permission.ACCESS_MEDIA_LOCATION)
+        val denied = CrashLog.diagnostics(context)
+        assertTrue(denied, denied.contains("照片位置权限"))
+        assertTrue(denied, denied.contains("未授予"))
+
+        shadow.grantPermissions(android.Manifest.permission.ACCESS_MEDIA_LOCATION)
+        val granted = CrashLog.diagnostics(context)
+
+        assertTrue(granted, granted.contains("照片位置权限：已授予"))
+    }
+
     /** 起一个真线程抛出去，让默认未捕获处理器（install 装的那个）真的跑一遍。 */
     private fun crashWith(error: Throwable) {
         CrashLog.install(context)

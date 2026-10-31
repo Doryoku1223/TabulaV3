@@ -76,6 +76,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -83,6 +84,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
@@ -913,10 +917,28 @@ fun DisplaySettingsScreen(
     quickActionEnabled: Boolean = false,
     onQuickActionEnabledChange: (Boolean) -> Unit = {},
     onResetButtonPosition: () -> Unit = {},
+    /** 申请「照片位置」权限（ACCESS_MEDIA_LOCATION）；没有它系统会把 EXIF 里的 GPS 抹成 0。 */
+    onRequestLocationPermission: () -> Unit = {},
     onNavigateBack: () -> Unit
 ) {
     val context = LocalContext.current
     val isDarkTheme = LocalIsDarkTheme.current
+
+    // 权限可能在系统设置里被改动：每次回到前台重查一次，否则授权后页面还停在"未授予"。
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var locationPermissionGranted by remember {
+        mutableStateOf(com.tabula.v3.data.repository.CardPlaceResolver.hasLocationPermission(context))
+    }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                locationPermissionGranted =
+                    com.tabula.v3.data.repository.CardPlaceResolver.hasLocationPermission(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     
     // 每组数量选择底栏
     var showBatchSizeSheet by remember { mutableStateOf(false) }
@@ -1129,9 +1151,27 @@ fun DisplaySettingsScreen(
                     checked = showCardLocation,
                     onCheckedChange = {
                         HapticFeedback.lightTap(context)
+                        // 没有「照片位置」权限时照片照样能看，但 GPS 会被系统抹成 0，
+                        // 打开开关也永远没有地名 —— 顺手把授权要了，避免"开了却没用"。
+                        if (it && !locationPermissionGranted) onRequestLocationPermission()
                         onShowCardLocationChange(it)
                     }
                 )
+
+                // 权限缺失必须显式说明并给出入口：否则用户只会看到"照片明明有位置，就是不显示"。
+                if (!locationPermissionGranted) {
+                    Text(
+                        text = "未授予「照片位置」权限：Android 会把照片里的 GPS 抹成 0，地点永远不会显示。点此授权。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFFFF9500),
+                        modifier = Modifier
+                            .padding(start = 64.dp, end = 16.dp, bottom = 8.dp)
+                            .clickable {
+                                HapticFeedback.lightTap(context)
+                                onRequestLocationPermission()
+                            }
+                    )
+                }
 
                 Text(
                     text = "地点由照片 EXIF 的 GPS 坐标交给系统定位服务解析得到，" +

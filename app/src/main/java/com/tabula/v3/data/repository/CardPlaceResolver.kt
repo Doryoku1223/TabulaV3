@@ -1,9 +1,12 @@
 package com.tabula.v3.data.repository
 
 import android.content.Context
+import android.content.pm.PackageManager
 import android.location.Address
 import android.location.Geocoder
 import android.net.Uri
+import android.os.Build
+import android.provider.MediaStore
 import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,6 +24,11 @@ import java.io.InputStream
  *
  * 原料只有 EXIF 坐标 —— MediaStore 的 LATITUDE/LONGITUDE 自 API 29 起对非本应用拥有的文件恒返回 0.0，
  * 系统相册算好的地名也没有任何对第三方开放的接口，所以"坐标→地名"这一步必须自己走。
+ *
+ * 注意：Android 10 起定位元数据是**受保护**的。没有 `ACCESS_MEDIA_LOCATION` 时，
+ * MediaProvider 会把文件里的 GPS 抹成 `0/1,0/1,0/1` 再交给应用 —— 用 content URI、fd、
+ * 甚至按 `_data` 直读都是抹过的副本；有权限也必须对 URI 调 `MediaStore.setRequireOriginal()`
+ * 才拿得到原始字节。这就是"照片明明有坐标，应用里全是 0"的根因。
  *
  * 隐私：[Geocoder] 的后端是设备相关的，多数实现会把坐标发给系统定位/地图服务。因此调用方必须把它
  * 放在一个默认关闭的开关后面，不能默认外发用户坐标。
@@ -105,6 +113,11 @@ object CardPlaceResolver {
      * 用户不必再自己去相册里翻"到底哪张有定位"。
      */
     suspend fun probeRecentPhotos(context: Context, limit: Int = 30): String = withContext(Dispatchers.IO) {
+        // 权限缺失时不管扫描多少张都只会看到 0 —— 直接说破，别让用户以为照片本身没坐标。
+        if (!hasLocationPermission(context)) {
+            lastOutcome = "没有「照片位置」权限（ACCESS_MEDIA_LOCATION）：系统会把所有照片的 GPS 抹成 0。先在设置页授权，再扫描。"
+            return@withContext lastOutcome!!
+        }
         val candidates = recentImageUris(context, limit)
         if (candidates.isEmpty()) {
             lastOutcome = "相册里没有可检测的照片"
@@ -154,16 +167,40 @@ object CardPlaceResolver {
     internal fun formatCoordinates(latitude: Double, longitude: Double): String =
         String.format(java.util.Locale.US, "%.4f, %.4f", latitude, longitude)
 
+    /** 有没有读取照片位置的系统权限；API 29 以下没有这个概念，视为有。 */
+    fun hasLocationPermission(context: Context): Boolean =
+        Build.VERSION.SDK_INT < 29 ||
+            context.checkSelfPermission(android.Manifest.permission.ACCESS_MEDIA_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
+
+    /**
+     * 要原始字节的 URI。
+     *
+     * 持有 `ACCESS_MEDIA_LOCATION` 也**必须**显式调用：不调用 `setRequireOriginal` 时，
+     * 系统返回的仍是被抹掉 GPS 的副本（官方文档的标准做法）。非 MediaStore URI 或
+     * 权限未授予时会抛异常，退回原 URI 即可，后续分支会给出准确原因。
+     */
+    private fun originalUri(uri: Uri): Uri =
+        if (Build.VERSION.SDK_INT >= 29) {
+            runCatching { MediaStore.setRequireOriginal(uri) }.getOrElse { uri }
+        } else {
+            uri
+        }
+
     private fun readGps(context: Context, uri: Uri): Pair<Double, Double>? = guarding("读取 EXIF GPS") {
         val details = mutableListOf<String>()
         lastDetail = details
+        val locationGranted = hasLocationPermission(context)
+        details += "位置权限=${if (locationGranted) "已授予" else "未授予"}"
 
         // 1) 先问系统：MediaStore 的 LATITUDE/LONGITUDE 是扫描时由系统自己从 EXIF 解出来的，
         //    不用读文件。云盘占位、共享存储受限、文件被"优化存储"换成占位符时，这一条仍然可能有值。
         readLocationFromMediaStore(context, uri)?.let { return@guarding it }
         details += "媒体库坐标=${mediaStoreRawLocation ?: "空"}"
 
-        val head = readHead(context, uri, EXIF_HEAD_BYTES)
+        // 所有按字节读的分支都走 original，否则拿到的是系统抹过 GPS 的副本。
+        val original = originalUri(uri)
+        val head = readHead(context, original, EXIF_HEAD_BYTES)
         details += "头部=${head?.size?.div(1024) ?: 0}KB"
         details += "文件大小=${querySize(context, uri)?.toString() ?: "?"}"
         // 2) 自写解析器：`ExifInterface` 在个别真机上会把同一份字节的 GPS 读成 0/1（见 ExifGps 注释）。
@@ -185,7 +222,7 @@ object CardPlaceResolver {
         // 4) 直接给 fd 再试一次（有的 ROM 只认 fd 这条路）。
         val out = FloatArray(2)
         val viaDescriptor = runCatching {
-            context.contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->
+            context.contentResolver.openFileDescriptor(original, "r")?.use { pfd ->
                 ExifInterface(pfd.fileDescriptor).getLatLong(out)
             }
         }.getOrNull()
@@ -195,6 +232,7 @@ object CardPlaceResolver {
 
         // 5) 绕过 ContentProvider 直接从磁盘读同一个文件：实测过 content:// 读到的字节
         //    与磁盘文件不一致的机型，这时只有直读能拿到真实 EXIF。
+        //    这里仍用原 URI 查 _data —— original 只是给 open* 用的查询参数。
         val diskHead = readHeadFromDisk(context, uri)
         details += "磁盘直读=${diskHead?.size?.div(1024) ?: 0}KB"
         diskHead?.let { ExifGps.read(it) }?.let { return@guarding it }
@@ -204,15 +242,28 @@ object CardPlaceResolver {
         head?.let { readGpsFromXmp(it) }?.let { return@guarding it }
 
         // 7) 最后一层：系统媒体元数据里的 LOCATION 字段。
-        readLocationViaRetriever(context, uri)?.let { return@guarding it }
+        readLocationViaRetriever(context, original)?.let { return@guarding it }
 
-        lastFailure = when {
-            head == null || head.isEmpty() -> "读不到文件内容（可能被系统冻结或权限不足）"
-            ExifGps.lastStage.startsWith("no-tiff") -> "文件头部 ${head.size / 1024} KB 里没有 EXIF 段"
-            ExifGps.lastStage == "zero" -> "EXIF 里的 GPS 全是 0（拍摄时没记录位置）"
-            else -> "EXIF 解析停在 ${ExifGps.lastStage}，没有可用的 GPS"
-        }
+        lastFailure = describeGpsFailure(ExifGps.lastStage, head?.size, locationGranted)
         null
+    }
+
+    /**
+     * 失败文案。**必须区分"照片真的没坐标"和"系统不让读坐标"** ——
+     * 后者是权限问题，用户授权就能修好；前者只能换照片。曾经一律报"拍摄时没记录位置"，
+     * 把用户引到完全错误的方向上。
+     */
+    internal fun describeGpsFailure(
+        stage: String,
+        headSize: Int?,
+        hasLocationPermission: Boolean
+    ): String = when {
+        headSize == null || headSize == 0 -> "读不到文件内容（可能被系统冻结或权限不足）"
+        stage.startsWith("no-tiff") -> "文件头部 ${headSize / 1024} KB 里没有 EXIF 段"
+        stage == "zero" && !hasLocationPermission ->
+            "EXIF 坐标被系统抹成 0（缺少「照片位置」权限 ACCESS_MEDIA_LOCATION）"
+        stage == "zero" -> "EXIF 里的 GPS 全是 0（拍摄时没记录位置）"
+        else -> "EXIF 解析停在 $stage，没有可用的 GPS"
     }
 
     /** 手机上这份文件的字节数：与 NAS 备份对照，就能判断手机端那份是不是被改写过。 */

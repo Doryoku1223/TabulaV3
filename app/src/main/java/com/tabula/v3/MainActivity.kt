@@ -162,6 +162,9 @@ class MainActivity : ComponentActivity() {
     private lateinit var deletePermissionLauncher: ActivityResultLauncher<IntentSenderRequest>
     private var onDeletePermissionResult: ((Boolean) -> Unit)? = null
 
+    /** 位置权限是否已经弹过：永久拒绝后再 launch 不会弹框，要改为把用户送去应用详情页。 */
+    private var mediaLocationAsked = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // 使用完全透明的导航栏样式，实现沉浸式体验
         enableEdgeToEdge(
@@ -177,7 +180,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         checkPermission()
-        maybeAskForVideoPermission()
+        // 两次权限申请不能同时发起：先补视频，视频没发起时才补"照片位置"。
+        if (!maybeAskForVideoPermission()) maybeAskForMediaLocationPermission()
 
         // 初始化删除权限启动器
         deletePermissionLauncher = registerForActivityResult(
@@ -277,16 +281,66 @@ class MainActivity : ComponentActivity() {
      *
      * 只问一次（`videoPermissionAsked`）：被永久拒绝后再弹就是骚扰，改为在「整理范围 → 类型」下说明。
      */
-    private fun maybeAskForVideoPermission() {
+    private fun maybeAskForVideoPermission(): Boolean {
         val sdkInt = android.os.Build.VERSION.SDK_INT
         val granted = MediaPermissionPolicy.hasVideoReadPermission(sdkInt) { permission ->
             ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
         }
-        if (granted) return
+        if (granted) return false
         val prefs = AppPreferences(this)
-        if (prefs.videoPermissionAsked) return
+        if (prefs.videoPermissionAsked) return false
         prefs.videoPermissionAsked = true
         permissionLauncher.launch(MediaPermissionPolicy.requiredPermissionsForSdk(sdkInt))
+        return true
+    }
+
+    /**
+     * 升级上来的用户：照片权限早就有，"照片位置"权限却从来没被问过 ——
+     * 系统于是把 EXIF 里的 GPS 抹成 0，界面表现就是"地点开关打开了，却永远没有地点"。
+     *
+     * 只在地点开关已打开时补问一次（关着的人并不需要它），被拒绝后就靠设置页那行橙色提示。
+     * 返回是否发起了申请。
+     */
+    private fun maybeAskForMediaLocationPermission(): Boolean {
+        val sdkInt = android.os.Build.VERSION.SDK_INT
+        val permission = MediaPermissionPolicy.mediaLocationPermissionForSdk(sdkInt) ?: return false
+        val isGranted = { p: String ->
+            ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED
+        }
+        if (isGranted(permission)) return false
+        // 还没有照片权限时先别问：那条链路正在引导页里处理，两条同时弹会互相顶掉。
+        if (!MediaPermissionPolicy.hasMediaReadPermission(sdkInt, isGranted)) return false
+        val prefs = AppPreferences(this)
+        if (!prefs.showCardLocation || prefs.mediaLocationPermissionAsked) return false
+        prefs.mediaLocationPermissionAsked = true
+        mediaLocationAsked = true
+        permissionLauncher.launch(arrayOf(permission))
+        return true
+    }
+
+    /**
+     * 申请「照片位置」权限（ACCESS_MEDIA_LOCATION）。
+     *
+     * 与读照片是两条独立权限：没有它照片照样能看，但 EXIF 里的 GPS 会被系统抹成 0。
+     * 用户把「元数据里显示地点」打开、或点了设置页的授权提示时调用。
+     *
+     * 被永久拒绝后再 launch 不会弹任何东西，只能把用户送到应用详情页 —— 否则"点了没反应"，
+     * 看起来就像应用坏了。
+     */
+    fun requestMediaLocationPermission() {
+        val permission = MediaPermissionPolicy.mediaLocationPermissionForSdk(android.os.Build.VERSION.SDK_INT) ?: return
+        if (ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED) return
+        if (mediaLocationAsked && !shouldShowRequestPermissionRationale(permission)) {
+            startActivity(
+                Intent(
+                    android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    android.net.Uri.fromParts("package", packageName, null)
+                )
+            )
+            return
+        }
+        mediaLocationAsked = true
+        permissionLauncher.launch(arrayOf(permission))
     }
 
 }
@@ -1271,6 +1325,9 @@ fun TabulaApp(
                 preferences.resetQuickActionButtonPosition()
                 quickActionButtonX = preferences.quickActionButtonX
                 quickActionButtonY = preferences.quickActionButtonY
+            },
+            onRequestLocationPermission = {
+                (context as? MainActivity)?.requestMediaLocationPermission()
             },
             onNavigateBack = { currentScreen = AppScreen.SETTINGS }
         )

@@ -54,6 +54,25 @@ object MediaPermissionPolicy {
         }
     }
 
+    /**
+     * 能不能读照片里的 GPS。
+     *
+     * 与读照片是两条独立权限：只有 READ_MEDIA_IMAGES 时系统照样能看到照片列表，
+     * 但会把 EXIF 定位元数据抹成 0（见 `CardPlaceResolver` 注释），用户视角就是
+     * "地点开关打开了、照片也在，就是没有地点"。
+     */
+    fun hasMediaLocationPermission(
+        sdkInt: Int,
+        isGranted: (permission: String) -> Boolean
+    ): Boolean {
+        return sdkInt < 29 || isGranted(Manifest.permission.ACCESS_MEDIA_LOCATION)
+    }
+
+    /** 需要单独申请的位置权限；API 29 以下没有这个概念。 */
+    fun mediaLocationPermissionForSdk(sdkInt: Int): String? {
+        return if (sdkInt >= 29) Manifest.permission.ACCESS_MEDIA_LOCATION else null
+    }
+
     fun isAnyRequestedPermissionGranted(result: Map<String, Boolean>): Boolean {
         return result.values.any { granted -> granted }
     }

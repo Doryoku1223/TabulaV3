@@ -48,4 +48,44 @@ class CardPlaceParsingTest {
         assertFalse(CardPlaceResolver.isUsable(0.0, 0.0))
         assertTrue(CardPlaceResolver.isUsable(30.27, 120.15))
     }
+
+    // ---------- 失败原因必须区分"没坐标"与"没权限" ----------
+    // 在真机上这两者读出来的字节一模一样（GPS 全是 0/1），只有权限能解释并修好后者。
+    // 以前一律报"拍摄时没记录位置"，把用户引到完全错误的方向。
+
+    @Test
+    fun zeroGpsWithoutLocationPermissionBlamesTheSystemRedaction() {
+        val message = CardPlaceResolver.describeGpsFailure("zero", 1024 * 1024, hasLocationPermission = false)
+
+        assertTrue(message, message.contains("抹成 0"))
+        assertTrue(message, message.contains("ACCESS_MEDIA_LOCATION"))
+    }
+
+    @Test
+    fun zeroGpsWithLocationPermissionBlamesThePhoto() {
+        val message = CardPlaceResolver.describeGpsFailure("zero", 1024 * 1024, hasLocationPermission = true)
+
+        assertTrue(message, message.contains("拍摄时没记录位置"))
+        assertFalse(message, message.contains("抹成 0"))
+    }
+
+    @Test
+    fun missingExifSegmentReportsTheHeadSize() {
+        val message = CardPlaceResolver.describeGpsFailure("no-tiff", 54 * 1024, hasLocationPermission = true)
+
+        assertTrue(message, message.contains("54 KB"))
+        assertTrue(message, message.contains("没有 EXIF 段"))
+    }
+
+    @Test
+    fun unreadableFileAndUnknownStageStayDistinguishable() {
+        assertTrue(
+            CardPlaceResolver.describeGpsFailure("zero", null, hasLocationPermission = true)
+                .contains("读不到文件内容")
+        )
+        assertTrue(
+            CardPlaceResolver.describeGpsFailure("bad-gps-ifd", 1024, hasLocationPermission = true)
+                .contains("bad-gps-ifd")
+        )
+    }
 }

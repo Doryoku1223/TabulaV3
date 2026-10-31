@@ -159,6 +159,13 @@ object CrashLog {
             appendLine()
             appendLine("方向开关：手机删→${prefs.policy().phoneDelete}　NAS删→${prefs.policy().nasDelete}　大批量放行=${prefs.policy().allowBulkMirror}")
             appendLine("地点显示开关：${if (com.tabula.v3.data.preferences.AppPreferences(context).showCardLocation) "开" else "关"}")
+            appendLine(
+                "照片位置权限：" + if (CardPlaceResolver.hasLocationPermission(context)) {
+                    "已授予"
+                } else {
+                    "未授予（系统会把 EXIF 里的 GPS 抹成 0）"
+                }
+            )
             appendLine("卡片地点解析：${CardPlaceResolver.lastFailure ?: "(无失败记录)"}")
             appendLine("最近一次地点结论：${CardPlaceResolver.lastOutcome ?: "(尚未解析)"}")
             appendLine("EXIF 解析停点：${com.tabula.v3.data.repository.ExifGps.lastStage.ifBlank { "(未运行)" }}")

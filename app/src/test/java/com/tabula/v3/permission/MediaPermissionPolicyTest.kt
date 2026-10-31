@@ -99,4 +99,31 @@ class MediaPermissionPolicyTest {
 
         assertFalse(partialPhotos)
     }
+
+    // ---------- 照片位置权限 ----------
+
+    /** 没有它照片照样能看，但系统会把 EXIF 里的 GPS 抹成 0 —— 必须单独判定。 */
+    @Test
+    fun mediaLocationPermissionIsNotImpliedByPhotoReadPermission() {
+        val imagesOnly = MediaPermissionPolicy.hasMediaLocationPermission(33) { permission ->
+            permission == Manifest.permission.READ_MEDIA_IMAGES
+        }
+        val granted = MediaPermissionPolicy.hasMediaLocationPermission(33) { permission ->
+            permission == Manifest.permission.ACCESS_MEDIA_LOCATION
+        }
+
+        assertFalse(imagesOnly)
+        assertTrue(granted)
+    }
+
+    /** API 29 以下不存在定位抹除，视为一直可用，别让设置页误报"未授权"。 */
+    @Test
+    fun mediaLocationPermissionIsAlwaysAvailableBelowAndroid10() {
+        assertTrue(MediaPermissionPolicy.hasMediaLocationPermission(28) { _ -> false })
+        assertTrue(MediaPermissionPolicy.mediaLocationPermissionForSdk(28) == null)
+        assertTrue(
+            MediaPermissionPolicy.mediaLocationPermissionForSdk(29) ==
+                Manifest.permission.ACCESS_MEDIA_LOCATION
+        )
+    }
 }

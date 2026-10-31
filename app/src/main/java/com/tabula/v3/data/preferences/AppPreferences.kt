@@ -112,6 +112,16 @@ class AppPreferences(context: Context) {
         set(value) = prefs.edit().putBoolean(KEY_VIDEO_PERMISSION_ASKED, value).apply()
 
     /**
+     * 已经为"读取照片位置"（ACCESS_MEDIA_LOCATION）问过一次权限了吗。
+     *
+     * 用户把「元数据里显示地点」打开却一直不出地名，最常见的原因就是缺这条权限 ——
+     * 系统会把所有照片的 GPS 抹成 0。同样只问一次，被拒绝后就靠设置页那行橙色提示兜底。
+     */
+    var mediaLocationPermissionAsked: Boolean
+        get() = prefs.getBoolean(KEY_LOCATION_PERMISSION_ASKED, false)
+        set(value) = prefs.edit().putBoolean(KEY_LOCATION_PERMISSION_ASKED, value).apply()
+
+    /**
      * Show Live photo badges
      */
     var showMotionBadges: Boolean
@@ -1080,6 +1090,7 @@ class AppPreferences(context: Context) {
         private const val KEY_SHOW_HDR_BADGES = "show_hdr_badges"
         private const val KEY_SHOW_CARD_METADATA = "show_card_metadata"
         private const val KEY_VIDEO_PERMISSION_ASKED = "video_permission_asked"
+        private const val KEY_LOCATION_PERMISSION_ASKED = "location_permission_asked"
         private const val KEY_SHOW_CARD_LOCATION = "show_card_location"
         private const val KEY_SHOW_MOTION_BADGES = "show_motion_badges"
         private const val KEY_PLAY_MOTION_SOUND = "play_motion_sound"

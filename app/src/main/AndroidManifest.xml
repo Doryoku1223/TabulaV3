@@ -11,6 +11,13 @@
     <uses-permission 
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
+
+    <!--
+        读取照片 EXIF 里的 GPS。Android 10 起分区存储默认把非本应用文件的定位元数据
+        抹成 0（连按 _data 直读的字节都是抹过的），没有这条权限 + setRequireOriginal
+        就永远读不到坐标 —— 这正是"打开了地点却什么都不显示"的原因。
+    -->
+    <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
     
     <!-- 振动权限 -->
     <uses-permission android:name="android.permission.VIBRATE" />

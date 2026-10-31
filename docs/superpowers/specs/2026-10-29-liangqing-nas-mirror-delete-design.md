@@ -892,3 +892,22 @@ Pictures/...  →  Pictures        （后续按需增删）
     - 同时删掉 r64/r65 那套"上报当前卡片"的管道（`onCurrentImageChanged` / `probeTarget`）——
       扫描最近 30 张已经覆盖了它，且不会再有下标错位的坑。
     - 单测 **384 条 / 0 失败**。出货包 `两清-r66-扫描定位-0.32.3.apk`。
+53. ✅ **r67 地点根因：缺 `ACCESS_MEDIA_LOCATION`，系统把 EXIF 的 GPS 抹成了 0**
+    - 官方文档核对（developer.android.com「Access media files from shared storage」）：Android 10 起分区存储默认对第三方
+      隐藏照片位置，必须同时 ①清单申请 `ACCESS_MEDIA_LOCATION`、②对 URI 调 `MediaStore.setRequireOriginal()`；
+      否则 `ExifInterface`、自写解析器、按 `_data` 直读拿到的**都是 GPS 被改写成 `0/1,0/1,0/1` 的副本**。
+      这正好解释此前全部现象：四路读取一致为 0、媒体库经纬度为空、而 NAS 上同批相机照片有完整坐标。
+    - **模拟器对照实验**（API 36，与原机同代）：
+      · 用"别的应用"的身份（shell `content insert`）插入一张真带 GPS 的 JPEG（30.2741,120.1551）；
+      · r66：扫描结论「最近 30 张照片的 EXIF 里都没有 GPS 坐标」——抹除现象成功复现；
+      · r67 + 授权：同一张照片读出「最近 30 张照片里 1 张带 GPS；例：lq-gps-test.jpg：Hang Zhou Shi Gong Qu」。
+    - 修复：
+      · 清单加 `ACCESS_MEDIA_LOCATION`；`MediaPermissionPolicy` 新增 `hasMediaLocationPermission /
+        mediaLocationPermissionForSdk`（API 29 以下视为可用，不误报）。
+      · `CardPlaceResolver` 所有按字节读的分支（头部、fd、直读）统一走 `setRequireOriginal`；
+        失败文案区分「照片本身没坐标」与「系统抹掉了坐标（缺权限）」，并给出权限名。
+      · 设置页「元数据里显示地点」：缺权限时显示橙色提示「点此授权」，授权后自动消失；
+        打开该开关时若缺权限也会顺手申请。
+      · 升级用户：地点开关已打开且缺权限时启动补问一次（同组的照片权限已授予时，实测 Android 16 直接静默授予）。
+      · 诊断新增「照片位置权限：已授予 / 未授予」。
+    - 单测 **391 条 / 0 失败**（新增失败文案 4 条、权限判定 2 条、诊断行 1 条）。出货包 `两清-r67-照片位置权限-0.33.0.apk`。
