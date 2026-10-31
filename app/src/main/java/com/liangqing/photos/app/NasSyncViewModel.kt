@@ -24,6 +24,7 @@ import com.liangqing.photos.sync.PhoneDeletion
 import com.liangqing.photos.sync.SyncExecutor
 import com.liangqing.photos.sync.SyncPolicy
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -111,6 +112,8 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
      */
     var policy: SyncPolicy by mutableStateOf(preferences.policy())
         private set
+
+    private var connectionJob: Job? = null
 
     /** 连接自检结果。保存设置后自动跑一次，也可以手动「重新检测」。 */
     var connectionStatus: ConnectionStatus by mutableStateOf(ConnectionStatus.Unknown)
@@ -344,8 +347,10 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
             }
             return
         }
+        // 连点「重新检测」时只保留最后一次：上一次探测晚回来会把新结果覆盖成旧的。
+        connectionJob?.cancel()
         connectionStatus = ConnectionStatus.Checking
-        viewModelScope.launch {
+        connectionJob = viewModelScope.launch {
             val client = WebDavNasClient(WebDavConfig(preferences.endpoint, preferences.username, preferences.password))
             try {
                 val report = withContext(Dispatchers.IO) { NasConnectivityProbe(client).probe(root) }

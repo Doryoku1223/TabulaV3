@@ -75,27 +75,11 @@ fun PredictiveBackContainer(
     var lastAnimatedScreen by remember { mutableStateOf<AppScreen?>(null) }
     
     // 判断是否需要进入动画（从父级导航到子级）
-    // 使用 remember(currentScreen) 确保在 currentScreen 改变时立即重新计算
+    // 方向只由 AppScreen.parent 决定：返回目标与动画方向共用同一份事实，
+    // 不再维护"哪些跳转算前进"的手写名单（那份名单漏过两次，新页面会凭空出现）。
     val isNewForegroundScreen = remember(currentScreen) {
         val prev = previousScreenState
-        val isForward = prev != null && when {
-            prev == AppScreen.DECK && currentScreen != AppScreen.DECK -> true
-            prev == AppScreen.SETTINGS && currentScreen in listOf(
-                AppScreen.ABOUT, AppScreen.SUPPORT, AppScreen.STATISTICS,
-                AppScreen.VIBRATION_SOUND, AppScreen.DISPLAY_SETTINGS, AppScreen.LAB,
-                AppScreen.REMINDER_SETTINGS, AppScreen.HIDDEN_ALBUMS,
-                // NAS 同步也是设置页的子页：漏在名单外，它就是唯一一个"凭空出现"的页面。
-                AppScreen.NAS_SYNC,
-                AppScreen.PRIVACY_POLICY, AppScreen.TUTORIAL
-            ) -> true
-            // 同步页往下再进一层（隔离区与三份差异清单）同样从右侧推入。
-            prev == AppScreen.NAS_SYNC && currentScreen in listOf(
-                AppScreen.QUARANTINE, AppScreen.NAS_ONLY,
-                AppScreen.PHONE_ONLY, AppScreen.SIZE_MISMATCH
-            ) -> true
-            else -> false
-        }
-        isForward
+        prev != null && currentScreen.parent == prev
     }
     
     // 关键：在 Composition 阶段就判断是否需要将前景放在屏幕外

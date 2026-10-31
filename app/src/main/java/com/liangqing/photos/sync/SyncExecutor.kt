@@ -123,7 +123,13 @@ class SyncExecutor(
             }
         }
 
-        val postExecution = observed.copy(nasPathsByIdentity = nasAfter, phoneByIdentity = phoneAfter)
+        val postExecution = observed.copy(
+            nasPathsByIdentity = nasAfter,
+            phoneByIdentity = phoneAfter,
+            // 时间表跟着身份一起裁剪：搬走的身份还留着时间，已经不在 nasAfter 里的就不该再出现，
+            // 否则界面上一份"已搬走"的清单还带着旧时间。
+            nasLastModifiedByIdentity = observed.nasLastModifiedByIdentity.filterKeys { it in nasAfter }
+        )
         val committed = nasFailures.isEmpty() && ledger.commitObserved(postExecution)
 
         return ExecutionReport(

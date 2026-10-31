@@ -358,17 +358,18 @@ private fun ScopeChip(
 }
 
 /**
- * 图集清理选择底部弹窗
- * 
- * 用于选择要进行清理的图集或月份，显示：
- * - 顶部"切换到全局整理"按钮
- * - 模式切换（图集专清 / 月份专清）
- * - 图集列表或月份列表
- * - 已完成的图集会显示勾选标记，选择时弹窗提醒
+ * 「整理范围」页：选择要从哪些图集 / 月份开始整理，以及时间与类型范围。
+ *
+ * 它曾经是自下而上的 ModalBottomSheet，现在是整屏一页（进出动画由 DeckScreen 统一做成从右往左）。
+ * 提供：
+ * - 模式切换（全局整理 / 图集 / 月份）
+ * - 时间与类型范围
+ * - 图集（可多选，合并成一批）或月份列表
+ * - 已完成的图集会显示勾选标记，单选时会弹窗确认重新整理
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AlbumCleanupBottomSheet(
+fun AlbumCleanupScopePage(
     albums: List<Album>,
     albumCleanupInfos: List<AlbumCleanupInfo>,
     /** 已勾选的图集。可以多选 —— 整理一批图集没必要一次一个来回。 */

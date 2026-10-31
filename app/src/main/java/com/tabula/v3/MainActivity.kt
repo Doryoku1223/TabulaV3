@@ -1567,32 +1567,8 @@ fun TabulaApp(
         PredictiveBackContainer(
             currentScreen = currentScreen,
             onNavigateBack = {
-                currentScreen = when (currentScreen) {
-                    AppScreen.DISCLAIMER -> AppScreen.DISCLAIMER  // 须知页不支持返回
-                    AppScreen.ONBOARDING -> AppScreen.ONBOARDING  // 引导页不支持返回
-                    AppScreen.PERSONALIZATION -> AppScreen.ONBOARDING  // 个性化返回到引导页
-                    AppScreen.RECYCLE_BIN -> AppScreen.DECK
-                    AppScreen.SETTINGS -> AppScreen.DECK
-                    AppScreen.ABOUT -> AppScreen.SETTINGS
-                    AppScreen.SUPPORT -> AppScreen.SETTINGS
-                    AppScreen.STATISTICS -> AppScreen.SETTINGS
-                    AppScreen.ALBUM_VIEW -> AppScreen.DECK
-                    AppScreen.SYSTEM_ALBUM_VIEW -> AppScreen.DECK
-                    AppScreen.OTHER_ALBUMS -> AppScreen.DECK
-                    AppScreen.VIBRATION_SOUND -> AppScreen.SETTINGS
-                    AppScreen.DISPLAY_SETTINGS -> AppScreen.SETTINGS
-                    AppScreen.LAB -> AppScreen.SETTINGS
-                    AppScreen.REMINDER_SETTINGS -> AppScreen.SETTINGS
-                    AppScreen.HIDDEN_ALBUMS -> AppScreen.SETTINGS
-                    AppScreen.NAS_SYNC -> AppScreen.SETTINGS
-                    AppScreen.QUARANTINE -> AppScreen.NAS_SYNC
-                    AppScreen.NAS_ONLY -> AppScreen.NAS_SYNC
-                    AppScreen.PHONE_ONLY -> AppScreen.NAS_SYNC
-                    AppScreen.SIZE_MISMATCH -> AppScreen.NAS_SYNC
-                    AppScreen.PRIVACY_POLICY -> AppScreen.SETTINGS
-                    AppScreen.TUTORIAL -> AppScreen.SETTINGS
-                    AppScreen.DECK -> AppScreen.DECK
-                }
+                // 返回目标统一由 AppScreen.parent 给出（与入场动画共用同一份事实）。
+                currentScreen.parent?.let { currentScreen = it }
             },
             backgroundContent = backgroundContent,
             foregroundContent = foregroundContent ?: {}

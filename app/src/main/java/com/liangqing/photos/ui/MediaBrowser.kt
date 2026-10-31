@@ -6,6 +6,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,6 +32,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -51,7 +53,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
+
+private val EDGE_SCROLL_ZONE = 64.dp
+private val EDGE_SCROLL_MAX = 18.dp
 
 /**
  * 隔离区、NAS 独有、手机独有共用的浏览视图。
@@ -113,7 +119,35 @@ fun MediaBrowser(
     // 长按刚把 selectionMode 置真时重启协程，这一次手势就断了 —— 拖选恰好从第一下开始失效。
     val currentItems by rememberUpdatedState(items)
     val selectState by rememberUpdatedState(onSelect)
+    val modeState by rememberUpdatedState(mode)
+    val edgeScrollPx = with(LocalDensity.current) { EDGE_SCROLL_ZONE.toPx() }
+    val maxScrollPx = with(LocalDensity.current) { EDGE_SCROLL_MAX.toPx() }
     var dragVisited by remember(items) { mutableStateOf(emptySet<Int>()) }
+
+    /** 拖到边缘时的自动滚动：手指不动、内容在滚，所以位置要单独记下来给滚动循环用。 */
+    var autoScrollSpeed by remember { mutableFloatStateOf(0f) }
+    var lastDragPos by remember { mutableStateOf<Offset?>(null) }
+
+    /** 命中判定：宫格靠 LazyGrid 自己算好的可见项矩形，列表按下标行高算。 */
+    fun hit(pos: Offset): Int? = when (modeState) {
+        MediaViewMode.GRID -> DragSelectHitTest.indexAt(
+            x = pos.x,
+            y = pos.y,
+            cells = gridState.layoutInfo.visibleItemsInfo.map { info ->
+                CellBounds(
+                    index = info.index,
+                    left = info.offset.x.toFloat(),
+                    top = info.offset.y.toFloat(),
+                    right = (info.offset.x + info.size.width).toFloat(),
+                    bottom = (info.offset.y + info.size.height).toFloat()
+                )
+            },
+            slackPx = slackPx
+        )
+        MediaViewMode.LIST -> listState.layoutInfo.visibleItemsInfo
+            .firstOrNull { pos.y >= it.offset && pos.y <= it.offset + it.size }
+            ?.index
+    }
 
     fun dragStart(index: Int?) {
         dragVisited = if (index == null) emptySet() else setOf(index)
@@ -126,25 +160,29 @@ fun MediaBrowser(
         currentItems.getOrNull(index)?.let { item -> selectState(item.id) }
     }
 
+    fun endDrag() {
+        dragVisited = emptySet()
+        lastDragPos = null
+        autoScrollSpeed = 0f
+    }
+
+    // 边缘自动滚动循环。手指停在边上不动时不会有新的事件，只能靠这个循环持续滚，
+    // 每滚一帧再把手指下方那一格补勾一次 —— 否则滚进来的新照片要等手指抖一下才被选中。
+    LaunchedEffect(mode) {
+        val scrollable = if (mode == MediaViewMode.GRID) gridState else listState
+        while (true) {
+            val speed = autoScrollSpeed
+            if (speed != 0f) {
+                scrollable.scrollBy(speed)
+                lastDragPos?.let { dragMove(hit(it)) }
+            }
+            delay(16)
+        }
+    }
+
+
     when (mode) {
         MediaViewMode.GRID -> {
-            /** 命中判定直接用 LazyGrid 自己算好的可见项矩形：格子尺寸由内容缩放决定，
-             *  自己用内边距/间距反推迟早会差半格。 */
-            fun hit(pos: Offset): Int? = DragSelectHitTest.indexAt(
-                x = pos.x,
-                y = pos.y,
-                cells = gridState.layoutInfo.visibleItemsInfo.map { info ->
-                    CellBounds(
-                        index = info.index,
-                        left = info.offset.x.toFloat(),
-                        top = info.offset.y.toFloat(),
-                        right = (info.offset.x + info.size.width).toFloat(),
-                        bottom = (info.offset.y + info.size.height).toFloat()
-                    )
-                },
-                slackPx = slackPx
-            )
-
             LazyVerticalGrid(
                 columns = GridCells.Fixed(columns),
                 contentPadding = PaddingValues(12.dp),
@@ -163,10 +201,19 @@ fun MediaBrowser(
                         }
                     }
                     .pointerInput(Unit) {
+                        val viewportHeight = size.height.toFloat()
                         detectSelectionDrag(
-                            onStart = { dragStart(hit(it)) },
-                            onDrag = { dragMove(hit(it)) },
-                            onEnd = { dragVisited = emptySet() }
+                            onStart = {
+                                lastDragPos = it
+                                autoScrollSpeed = 0f
+                                dragStart(hit(it))
+                            },
+                            onDrag = {
+                                lastDragPos = it
+                                dragMove(hit(it))
+                                autoScrollSpeed = DragAutoScroll.speedFor(it.y, viewportHeight, edgeScrollPx, maxScrollPx)
+                            },
+                            onEnd = { endDrag() }
                         )
                     }
             ) {
@@ -201,10 +248,6 @@ fun MediaBrowser(
         }
 
         MediaViewMode.LIST -> {
-            fun hit(pos: Offset): Int? = listState.layoutInfo.visibleItemsInfo
-                .firstOrNull { pos.y >= it.offset && pos.y <= it.offset + it.size }
-                ?.index
-
             LazyColumn(
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -212,10 +255,19 @@ fun MediaBrowser(
                 modifier = modifier
                     .fillMaxSize()
                     .pointerInput(Unit) {
+                        val viewportHeight = size.height.toFloat()
                         detectSelectionDrag(
-                            onStart = { dragStart(hit(it)) },
-                            onDrag = { dragMove(hit(it)) },
-                            onEnd = { dragVisited = emptySet() }
+                            onStart = {
+                                lastDragPos = it
+                                autoScrollSpeed = 0f
+                                dragStart(hit(it))
+                            },
+                            onDrag = {
+                                lastDragPos = it
+                                dragMove(hit(it))
+                                autoScrollSpeed = DragAutoScroll.speedFor(it.y, viewportHeight, edgeScrollPx, maxScrollPx)
+                            },
+                            onEnd = { endDrag() }
                         )
                     }
             ) {

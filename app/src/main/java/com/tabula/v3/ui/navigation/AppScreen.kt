@@ -27,5 +27,25 @@ enum class AppScreen {
     SIZE_MISMATCH,       // 同名不同大小的两组版本（全屏整理页）
     OTHER_ALBUMS,        // 其他图集（收纳的小图集）
     PRIVACY_POLICY,      // 隐私政策
-    TUTORIAL             // 使用教程
+    TUTORIAL;            // 使用教程
+
+    /**
+     * 上一层页面。**返回去哪、以及"是否播放从右往左的入场动画"都由它决定。**
+     *
+     * 之前这两件事各写一份：返回用一个 when，动画用一张手写白名单 ——
+     * 白名单已经漏过两次（NAS 同步、r47 新增的四个清单页），新页面"凭空出现"。
+     * 现在只有这一处事实来源。
+     *
+     * null = 根页面（返回键不做事）。
+     */
+    val parent: AppScreen?
+        get() = when (this) {
+            DISCLAIMER, ONBOARDING, DECK -> null
+            PERSONALIZATION -> ONBOARDING
+            RECYCLE_BIN, SETTINGS, ALBUM_VIEW, SYSTEM_ALBUM_VIEW, OTHER_ALBUMS -> DECK
+            ABOUT, SUPPORT, STATISTICS, VIBRATION_SOUND, DISPLAY_SETTINGS, LAB,
+            REMINDER_SETTINGS, HIDDEN_ALBUMS, PRIVACY_POLICY, TUTORIAL -> SETTINGS
+            NAS_SYNC -> SETTINGS
+            QUARANTINE, NAS_ONLY, PHONE_ONLY, SIZE_MISMATCH -> NAS_SYNC
+        }
 }

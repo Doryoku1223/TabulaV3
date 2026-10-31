@@ -713,3 +713,21 @@ Pictures/...  →  Pictures        （后续按需增删）
     - 全新安装时连接状态直接标红"连接失败" → 一个字段都没填时保持"还没检测过"，填了一部分才报错。
     - 清掉死代码：`SelectionBar`（已无调用方）与 `NasSyncScreen` 里 9 个失效 import。
     - 单测 **373 条 / 0 失败**；出货包 `两清-r53-自查修复-0.27.1.apk`。
+41. ✅ **r54 把上轮审查里"没修"的几项也修了**
+    - **页面动画不再靠手写名单**：`AppScreen` 新增 `parent`，返回目标与入场方向共用同一份事实；
+      `PredictiveBackContainer` 的 `isForward` 改为 `currentScreen.parent == prev`，
+      MainActivity 的返回 `when` 整段删掉（改用 `currentScreen.parent?.let { currentScreen = it }`）。
+      以后新增页面只要写对 `parent`，动画与返回自动正确，不会再出现"凭空出现"的页面。
+    - **拖选边缘自动滚动**：手指停在上下边缘不动时，按"离边多近"给滚动速度（64dp 边缘带、最高 18dp/帧），
+      每滚一帧再把手指下方那一格补勾一次。纯函数 `DragAutoScroll.speedFor` + 5 条单测
+      （中间必须为 0、上负下正、越靠边越快、不超上限、退化视口安全）。
+      模拟器实测：一次 `input draganddrop` 从首格拖到屏幕底边，网格确实向下滚动、
+      勾选沿着手指所在的那一列跨过滚动出来的多行（改前只会勾到初始可见区域内的几个）。
+    - **连接自检只保留最后一次**：连点「重新检测」时先取消上一次探测，避免旧结果晚回来覆盖新结果。
+    - **执行后时间表跟着身份裁剪**：`SyncExecutor` 的 `postExecution` 把 `nasLastModifiedByIdentity`
+      过滤到 `nasAfter` 里仍存在的身份，不再留着已搬走的条目。
+    - **文件改名**：`AlbumCleanupBottomSheet.kt` → `AlbumCleanupScopePage.kt`，composable 同步改名，
+      KDoc 改成"整页"的说明（它已经不是底部弹窗了）。
+    - 单测 **378 条 / 0 失败**；出货包 `两清-r54-动画与拖选优化-0.28.0.apk`。
+    - **仍未做**：`NasSyncScreen.kt` 仍有 ~800 行（设置区可拆出去）——留给改动更小的时机，
+      本轮不动是因为你马上就要整体测试，没必要为纯结构重组增加风险。
