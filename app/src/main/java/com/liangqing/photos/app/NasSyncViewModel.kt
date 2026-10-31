@@ -231,6 +231,8 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
 
     /** §4.8.3 第 ③ 步：清单已由界面勾选并二次确认后才会走到这里。闸门拦下时直接拒绝。 */
     fun cleanBacklog(selectedNasIdentities: Set<String> = emptySet()) {
+        // 已经在跑就不要再排一次队：搬家是不可逆的，连点两下不该搬两遍。
+        if (state is SyncUiState.Scanning) return
         val proposal = proposed ?: return
         val root = activeRoot ?: return
         if (!proposal.backlog.canCleanUp) return
@@ -331,7 +333,15 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
     fun testConnection() {
         val root = preferences.configuredPhotosRoot()
         if (root == null || !isConnectionConfigured) {
-            connectionStatus = ConnectionStatus.Failed("地址、账号、密码、共享名还没填全", null)
+            // 全新安装时一个字段都没填，标成红色的"连接失败"是在吓人；
+            // 只有"填了一部分"才值得报错。
+            val touched = endpoint.isNotBlank() || username.isNotBlank() ||
+                password.isNotBlank() || shareName.isNotBlank()
+            connectionStatus = if (touched) {
+                ConnectionStatus.Failed("地址、账号、密码、共享名还没填全", null)
+            } else {
+                ConnectionStatus.Unknown
+            }
             return
         }
         connectionStatus = ConnectionStatus.Checking

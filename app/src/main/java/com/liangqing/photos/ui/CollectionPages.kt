@@ -8,6 +8,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -178,46 +179,57 @@ fun PhoneOnlyCollectionScreen(onBack: () -> Unit) {
                 )
             }
         },
-        emptyText = if (backlog == null) {
-            "还没有扫描结果。回到「NAS 同步」点一次「扫描并预览」，这里才有清单。"
-        } else {
-            "手机上没有多余项。"
+        emptyText = when {
+            backlog != null -> "手机上没有多余项。"
+            vm.state is SyncUiState.BacklogCleaned -> "刚才那批已处理完。重新扫描一次可以确认现在的状态。"
+            else -> "还没有扫描结果。回到「NAS 同步」点一次「扫描并预览」，这里才有清单。"
         },
         onBack = onBack,
         onOpen = { id -> viewing = byId[id] },
+        notice = {
+            // 待系统确认的移入回收站请求必须**始终**能看见：之前放在"有勾选才显示"的动作区里，
+            // 一旦勾选被清空（重进页面/切筛选），用户就再也找不到那个确认入口了。
+            if (vm.phoneOnlyAwaitingConsent > 0) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    OutlinedButton(
+                        onClick = {
+                            val sender = vm.pendingConsentRequest()
+                            if (sender != null) {
+                                (context as? Activity)?.startIntentSenderForResult(sender, REQUEST_TRASH_CONSENT, null, 0, 0, 0)
+                                vm.notifyPhoneOnlyConsentHandled()
+                            } else {
+                                Toast.makeText(context, "没有待确认的回收站请求", Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("去系统确认移入回收站（${vm.phoneOnlyAwaitingConsent} 项）", fontWeight = FontWeight.Bold) }
+                    Text(
+                        "系统弹窗确认后才真正进回收站。",
+                        fontSize = 12.sp,
+                        color = Color(0xFF8E8E93),
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
+            }
+        },
         actions = { selected ->
             val selectedItems = items.filter { it.identity.key in selected }
-            if (vm.phoneOnlyAwaitingConsent > 0) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 OutlinedButton(
-                    onClick = {
-                        val sender = vm.pendingConsentRequest()
-                        if (sender != null) {
-                            (context as? Activity)?.startIntentSenderForResult(sender, REQUEST_TRASH_CONSENT, null, 0, 0, 0)
-                            vm.notifyPhoneOnlyConsentHandled()
-                        } else {
-                            Toast.makeText(context, "没有待确认的回收站请求", Toast.LENGTH_SHORT).show()
-                        }
-                    },
+                    onClick = { vm.ignoreIdentities(selected) },
+                    enabled = selectedItems.isNotEmpty(),
                     shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("去系统确认移入回收站（${vm.phoneOnlyAwaitingConsent} 项）", fontWeight = FontWeight.Bold) }
-            } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(
-                        onClick = { vm.ignoreIdentities(selected) },
-                        enabled = selectedItems.isNotEmpty(),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.weight(1f)
-                    ) { Text("忽略 ${selectedItems.size}", fontSize = 13.sp) }
-                    Button(
-                        onClick = { vm.deletePhoneOnly(selectedItems.flatMap { it.uris }) },
-                        enabled = selectedItems.isNotEmpty(),
-                        colors = goldButtonColors(),
-                        shape = RoundedCornerShape(12.dp),
-                        elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
-                        modifier = Modifier.weight(1.4f)
-                    ) { Text("移入回收站 ${selectedItems.size}", fontSize = 13.sp, fontWeight = FontWeight.Bold) }
-                }
+                    modifier = Modifier.weight(1f)
+                ) { Text("忽略 ${selectedItems.size}", fontSize = 13.sp) }
+                Button(
+                    onClick = { vm.deletePhoneOnly(selectedItems.flatMap { it.uris }) },
+                    enabled = selectedItems.isNotEmpty(),
+                    colors = goldButtonColors(),
+                    shape = RoundedCornerShape(12.dp),
+                    elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+                    modifier = Modifier.weight(1.4f)
+                ) { Text("移入回收站 ${selectedItems.size}", fontSize = 13.sp, fontWeight = FontWeight.Bold) }
             }
         },
         thumbnail = { entry, thumbModifier ->
@@ -281,10 +293,10 @@ fun SizeMismatchCollectionScreen(onBack: () -> Unit) {
                 )
             }
         },
-        emptyText = if (backlog == null) {
-            "还没有扫描结果。回到「NAS 同步」点一次「扫描并预览」，这里才有清单。"
-        } else {
-            "没有同名不同大小的照片。"
+        emptyText = when {
+            backlog != null -> "没有同名不同大小的照片。"
+            vm.state is SyncUiState.BacklogCleaned -> "刚才那批已处理完。重新扫描一次可以确认现在的状态。"
+            else -> "还没有扫描结果。回到「NAS 同步」点一次「扫描并预览」，这里才有清单。"
         },
         onBack = onBack,
         onOpen = { id -> viewing = byId[id] },

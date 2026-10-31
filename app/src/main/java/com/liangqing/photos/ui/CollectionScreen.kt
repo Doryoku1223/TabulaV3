@@ -169,11 +169,15 @@ fun CollectionScreen(
     val now = remember(entries) { System.currentTimeMillis() }
     val shown = remember(entries, filter, now) { CollectionFilters.apply(entries, filter, now) }
     val byId = remember(entries) { entries.associateBy { it.id } }
+    // 拖选时每勾一格都会重组一次；2 万多项的清单如果每次都重新映射一遍 BrowserItem，
+    // 一次拖动就是几万次对象分配。按"当前筛出的结果"缓存。
+    val browserItems = remember(shown) { shown.map { BrowserItem(it.id, it.title, it.subtitle, it.isVideo) } }
 
-    // 清单变了（重扫/处理完）要把已消失的勾选裁掉，否则按钮显示"已选 3"却一项都动不了。
-    LaunchedEffect(entries) {
-        val alive = entries.mapTo(HashSet()) { it.id }
-        if (!alive.containsAll(selected)) selected = selected.filter { it in alive }.toSet()
+    // 勾选必须跟着筛出结果走：筛到「视频」之后，之前勾的照片就不该还算在"已选"里 ——
+    // 否则按钮上写着 3 项，实际会去隔离 3 张你根本看不见的照片。
+    LaunchedEffect(shown) {
+        val visible = shown.mapTo(HashSet()) { it.id }
+        if (!visible.containsAll(selected)) selected = selected.filter { it in visible }.toSet()
     }
 
     Column(
@@ -276,7 +280,7 @@ fun CollectionScreen(
             }
 
             else -> MediaBrowser(
-                items = shown.map { BrowserItem(it.id, it.title, it.subtitle, it.isVideo) },
+                items = browserItems,
                 mode = mode,
                 columns = columns,
                 onColumnsChange = { columns = it },

@@ -3,9 +3,6 @@ package com.liangqing.photos.ui
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.liangqing.photos.sync.NasOnlyItem
-import com.liangqing.photos.sync.PhoneOnlyItem
-import com.liangqing.photos.sync.SizeMismatchItem
 import com.liangqing.photos.sync.SyncPolicy
 import android.app.Activity
 import android.app.Application
@@ -30,7 +27,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -39,15 +35,12 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.CloudDone
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.material.icons.outlined.PlayCircleOutline
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.RuleFolder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -81,8 +74,6 @@ import com.liangqing.photos.nas.PathProbeReport
 import com.liangqing.photos.sync.AbortReason
 import com.liangqing.photos.sync.BacklogBlock
 import com.liangqing.photos.sync.BacklogReport
-import com.liangqing.photos.sync.Identities
-import com.liangqing.photos.sync.MediaType
 import com.liangqing.photos.sync.NasDeletePolicy
 import com.liangqing.photos.sync.PhoneDeletePolicy
 import com.tabula.v3.ui.components.LocalLiquidGlassEnabled

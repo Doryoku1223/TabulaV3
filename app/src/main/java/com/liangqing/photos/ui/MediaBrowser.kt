@@ -342,49 +342,6 @@ private fun SelectionBadge(selected: Boolean, modifier: Modifier) {
     }
 }
 
-/** 多选工具条：全选 / 计数 / 批量动作。放在列表上方，勾完立刻能看到入口。 */
-@Composable
-fun SelectionBar(
-    total: Int,
-    selectedCount: Int,
-    textColor: Color,
-    onToggleAll: () -> Unit,
-    selectionMode: Boolean = false,
-    onExitSelection: () -> Unit = {},
-    actions: @Composable () -> Unit
-) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Text(
-            text = if (selectedCount == 0) {
-                if (selectionMode) "已选 0 / $total（单击勾选）" else "未选择"
-            } else {
-                "已选 $selectedCount / $total"
-            },
-            color = textColor,
-            fontWeight = FontWeight.Medium,
-            fontSize = 13.sp,
-            modifier = Modifier.clickable { onToggleAll() }
-        )
-        Box(Modifier.weight(1f))
-        actions()
-        if (selectionMode) {
-            Text(
-                "完成",
-                color = Color(0xFF0A84FF),
-                fontWeight = FontWeight.Bold,
-                fontSize = 13.sp,
-                modifier = Modifier.clickable { onExitSelection() }
-            )
-        }
-    }
-}
-
 /** 宫格 / 列表切换。两边共用一份，避免同一件事有两种样子。 */
 @Composable
 fun ViewModeToggle(current: MediaViewMode, textColor: Color, onChange: (MediaViewMode) -> Unit) {
