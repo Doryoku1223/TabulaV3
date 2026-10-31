@@ -316,6 +316,12 @@ fun DeckScreen(
     var showAlbumCleanupSheet by remember { mutableStateOf(false) }
 
     /**
+     * 「整理范围」里勾选的图集，可多选。整理一批图集不该一次一个来回：
+     * 勾几个就按勾中的合并成一个批次。
+     */
+    var selectedCleanupAlbumIds by remember { mutableStateOf(setOf<String>()) }
+
+    /**
      * 整理范围（时间 / 类型）。
      *
      * 池子在**这一处**统一套筛选，而不是在 7 个 `resolveAlbumCleanupImages` 调用点各筛一遍 ——
@@ -1484,7 +1490,7 @@ fun DeckScreen(
     
     // 图集清理选择弹窗
     // 抽取图集清理启动逻辑为共用函数
-    fun startAlbumCleanup(album: Album, forceReset: Boolean = false) {
+    fun startAlbumCleanup(album: Album, forceReset: Boolean = false, imagesOverride: List<ImageFile>? = null) {
         val engine = albumCleanupEngine ?: return  // 确保 engine 非空
         
         // 取消之前的分析任务（避免快速切换时状态混乱）
@@ -1507,7 +1513,7 @@ fun DeckScreen(
             }
             
             // 获取图集内的图片
-            val albumImages = resolveAlbumCleanupImages(album, cleanupPool)
+            val albumImages = imagesOverride ?: resolveAlbumCleanupImages(album, cleanupPool)
             
             if (albumImages.isEmpty()) {
                 analyzingAlbumId = null
@@ -1583,9 +1589,36 @@ fun DeckScreen(
         }
     }
     
+    /**
+     * 多个图集合成一批整理。
+     *
+     * 引擎按图集 id 记账，所以这里造一个虚拟图集：id 由选中的 id 排序拼成，
+     * 同一组选择永远得到同一个 id，断点能对上；图片取各图集在当前范围下的并集。
+     * 做法与月份专清一致（月份也是虚拟图集）。
+     */
+    fun startMultiAlbumCleanup(picked: List<Album>) {
+        if (picked.isEmpty()) return
+        if (picked.size == 1) {
+            onSelectedCleanupAlbumChange(picked.first())
+            startAlbumCleanup(picked.first(), forceReset = false)
+            return
+        }
+        val images = picked.flatMap { resolveAlbumCleanupImages(it, cleanupPool) }.distinctBy { it.key }
+        if (images.isEmpty()) {
+            Toast.makeText(context, "选中的图集里没有可整理的照片", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val merged = Album(
+            id = "multi:" + picked.map { it.id }.sorted().joinToString(","),
+            name = "已选 ${picked.size} 个图集",
+            imageCount = images.size
+        )
+        onSelectedCleanupAlbumChange(merged)
+        startAlbumCleanup(merged, forceReset = false, imagesOverride = images)
+    }
+
     // 月份清理启动函数
-    fun startMonthCleanup(monthInfo: MonthInfo, forceReset: Boolean = false) {
-        val engine = albumCleanupEngine ?: return
+    fun startMonthCleanup(monthInfo: MonthInfo, forceReset: Boolean = false) {        val engine = albumCleanupEngine ?: return
         
         // 取消之前的分析任务（避免快速切换时状态混乱）
         currentAnalysisJob?.cancel()
@@ -1686,15 +1719,19 @@ fun DeckScreen(
         AlbumCleanupBottomSheet(
             albums = albums,
             albumCleanupInfos = albumCleanupInfos,
-            selectedAlbumId = selectedCleanupAlbum?.id,
+            selectedAlbumIds = selectedCleanupAlbumIds,
             analyzingAlbumId = analyzingAlbumId,
             analysisProgress = analysisProgress,
             featureLookup = mediaFeatures,
             featureScan = featureScan,
             onScanFeatures = onScanFeatures,
             videosBlockedByPermission = videosBlockedByPermission,
-            onSelectAlbum = { album ->
-                onSelectedCleanupAlbumChange(album)
+            onToggleAlbum = { album ->
+                selectedCleanupAlbumIds = if (album.id in selectedCleanupAlbumIds) {
+                    selectedCleanupAlbumIds - album.id
+                } else {
+                    selectedCleanupAlbumIds + album.id
+                }
             },
             onSwitchToGlobal = {
                 // 保存断点（如果当前正在清理图集或月份）
@@ -1705,6 +1742,7 @@ fun DeckScreen(
                 // 切换回全局整理模式
                 onAlbumCleanupModeChange(false)
                 onSelectedCleanupAlbumChange(null)
+                selectedCleanupAlbumIds = emptySet()
                 selectedCleanupMonth = null  // 重置月份选择
                 isMonthCleanupMode = false   // 重置月份清理模式标识
                 currentCleanupBatch = null
@@ -1722,8 +1760,14 @@ fun DeckScreen(
                 showAlbumCleanupSheet = false
             },
             onStartCleanup = {
-                selectedCleanupAlbum?.let { album ->
-                    startAlbumCleanup(album, forceReset = false)
+                val picked = albums.filter { it.id in selectedCleanupAlbumIds }
+                when {
+                    picked.isEmpty() -> Unit
+                    picked.size == 1 -> {
+                        onSelectedCleanupAlbumChange(picked.first())
+                        startAlbumCleanup(picked.first(), forceReset = false)
+                    }
+                    else -> startMultiAlbumCleanup(picked)
                 }
             },
             onResetAndStartCleanup = { album ->

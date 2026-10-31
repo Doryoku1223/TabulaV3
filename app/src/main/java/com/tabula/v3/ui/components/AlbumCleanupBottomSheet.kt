@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.FlowRow
@@ -30,6 +31,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CheckCircle
@@ -40,6 +42,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -368,10 +371,11 @@ private fun ScopeChip(
 fun AlbumCleanupBottomSheet(
     albums: List<Album>,
     albumCleanupInfos: List<AlbumCleanupInfo>,
-    selectedAlbumId: String?,
+    /** 已勾选的图集。可以多选 —— 整理一批图集没必要一次一个来回。 */
+    selectedAlbumIds: Set<String>,
     analyzingAlbumId: String?,
     analysisProgress: Float,
-    onSelectAlbum: (Album) -> Unit,
+    onToggleAlbum: (Album) -> Unit,
     onSwitchToGlobal: () -> Unit,
     onDismiss: () -> Unit,
     onStartCleanup: () -> Unit,
@@ -497,36 +501,39 @@ fun AlbumCleanupBottomSheet(
         containerColor = containerColor,
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },  // 沉浸式：延伸到导航栏区域
-        dragHandle = {
-            Box(
-                modifier = Modifier
-                    .padding(vertical = 12.dp)
-                    .width(36.dp)
-                    .height(4.dp)
-                    .background(
-                        color = if (isDarkTheme) Color.White.copy(alpha = 0.3f)
-                        else Color.Black.copy(alpha = 0.2f),
-                        shape = RoundedCornerShape(2.dp)
-                    )
-            )
-        }
+        // 不再画拖拽把手：顶上那一条 pill 会飘到状态栏上方，和「回收站 / 设置」的顶栏完全不是一回事。
+        // 关闭走左上角返回箭头、下滑、点空白处三种方式，任意一种都够。
+        dragHandle = { Spacer(modifier = Modifier.height(8.dp)) }
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .statusBarsPadding()
                 .padding(bottom = maxOf(navigationBarPadding, 16.dp))  // 沉浸式：内容底部留出导航栏安全距离，最小16dp
         ) {
-            // 标题
-            Text(
-                text = "选择图集进行整理",
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontWeight = FontWeight.Bold
-                ),
-                color = textColor,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
-            )
-            
-            Spacer(modifier = Modifier.height(4.dp))
+            // 顶栏：与回收站、NAS 同步等页面同一套（返回箭头 + 居中标题 + 16/12 内边距）。
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 6.dp)
+            ) {
+                IconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.CenterStart)) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                        contentDescription = "返回",
+                        tint = textColor
+                    )
+                }
+                Text(
+                    text = "整理范围",
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 20.sp
+                    ),
+                    color = textColor,
+                    modifier = Modifier.align(Alignment.Center)
+                )
+            }
             
             // 三合一模式切换分段控件（全局整理 / 图集专清 / 月份专清）
             CleanupModeToggle(
@@ -615,7 +622,7 @@ fun AlbumCleanupBottomSheet(
                         ) {
                             items(displayAlbums, key = { it.id }) { album ->
                                 val info = cleanupInfoMap[album.id]
-                                val isSelected = selectedAlbumId == album.id
+                                val isSelected = album.id in selectedAlbumIds
                                 val isAnalyzing = analyzingAlbumId == album.id
                                 
                                 AlbumCleanupItem(
@@ -631,7 +638,7 @@ fun AlbumCleanupBottomSheet(
                                     isDarkTheme = isDarkTheme,
                                     onClick = {
                                         HapticFeedback.lightTap(context)
-                                        onSelectAlbum(album)
+                                        onToggleAlbum(album)
                                     }
                                 )
                             }
@@ -700,16 +707,17 @@ fun AlbumCleanupBottomSheet(
             // 底部开始按钮 - 根据模式显示不同状态（全局模式不显示按钮）
             val showStartButton = when (cleanupMode) {
                 CleanupMode.GLOBAL -> false  // 全局模式点击后直接跳转，不需要开始按钮
-                CleanupMode.ALBUM -> selectedAlbumId != null && displayAlbums.isNotEmpty()
+                CleanupMode.ALBUM -> selectedAlbumIds.isNotEmpty() && displayAlbums.isNotEmpty()
                 CleanupMode.MONTH -> selectedMonthId != null && monthInfos.isNotEmpty()
             }
             
             if (showStartButton) {
                 Spacer(modifier = Modifier.height(16.dp))
                 
-                // 检查选中的图集/月份是否已完成
-                val selectedAlbum = albums.find { it.id == selectedAlbumId }
-                val selectedAlbumInfo = cleanupInfoMap[selectedAlbumId]
+                // 多选时按"全部选中"算张数；只有单选时才谈"这一个图集已完成"。
+                val pickedAlbums = albums.filter { it.id in selectedAlbumIds }
+                val singleAlbum = pickedAlbums.singleOrNull()
+                val selectedAlbumInfo = singleAlbum?.let { cleanupInfoMap[it.id] }
                 val isAlbumCompleted = selectedAlbumInfo?.isCompleted == true
                 
                 // 获取选中的月份及其清理信息（从月份专用 Map 获取）
@@ -720,7 +728,7 @@ fun AlbumCleanupBottomSheet(
                 // 月份列表本来就是从 scopedImages 建的，所以这里的张数天然带范围
                 val startCount = when (cleanupMode) {
                     CleanupMode.MONTH -> selectedMonth?.imageCount ?: 0
-                    else -> selectedAlbum?.let { countOf(it) } ?: 0
+                    else -> pickedAlbums.sumOf { countOf(it) }
                 }
                 
                 Button(
@@ -731,9 +739,9 @@ fun AlbumCleanupBottomSheet(
                                 // 全局模式不会到达这里，因为 showStartButton 为 false
                             }
                             CleanupMode.ALBUM -> {
-                                if (isAlbumCompleted && selectedAlbum != null) {
+                                if (isAlbumCompleted && singleAlbum != null) {
                                     // 已完成的图集，显示确认弹窗
-                                    pendingResetAlbum = selectedAlbum
+                                    pendingResetAlbum = singleAlbum
                                     showResetConfirmDialog = true
                                 } else {
                                     onStartCleanup()
@@ -776,6 +784,9 @@ fun AlbumCleanupBottomSheet(
                     } else {
                         Text(
                             text = when {
+                                // 多选时把"几个图集、一共多少张"都写在按钮上，免得点下去才发现范围不对。
+                                cleanupMode == CleanupMode.ALBUM && selectedAlbumIds.size > 1 ->
+                                    "开始整理 ${selectedAlbumIds.size} 个图集 · $startCount 张"
                                 // 按钮上复述真实张数：范围一改，这里必须跟着变，
                                 // 否则"选了 GIF 却还写着 29000 张"会让人怀疑筛选没生效。
                                 scope.isDefault -> "开始整理"
