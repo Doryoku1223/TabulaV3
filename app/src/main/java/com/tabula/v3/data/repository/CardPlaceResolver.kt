@@ -45,15 +45,27 @@ object CardPlaceResolver {
     var lastOutcome by mutableStateOf<String?>(null)
         internal set
 
+    /** 最近一次解析的逐级明细（媒体库坐标 / 头部大小 / 各解析器停点），只进诊断，不上界面。 */
+    @Volatile
+    var lastDetail: List<String>? = null
+        internal set
+
+    /** MediaStore 里记的原始经纬度（哪怕是 0），用于诊断系统到底看到没看到坐标。 */
+    @Volatile
+    private var mediaStoreRawLocation: String? = null
+
     /**
      * 平台调用的统一护栏。
      *
      * 必须抓 `Throwable` 而不是 `Exception`：没有地理编码后端的机型上 `Geocoder` 抛
      * `ServiceConfigurationError`，读大 HEIC 的 EXIF 可能抛 `OutOfMemoryError`，两者都继承
      * `Error`，`catch (Exception)` 拦不住，会一路逃进协程把进程打死。
+     *
+     * **成功时不在这里清 [lastFailure]**：调用方（`readGps`）会在块内写明"停在哪一步"，
+     * 这里再清一次会把那条结论抹掉，界面于是永远显示"没有 GPS 坐标"。
      */
     internal fun <T> guarding(what: String, block: () -> T): T? = try {
-        block().also { lastFailure = null }
+        block()
     } catch (t: Throwable) {
         lastFailure = "${t.javaClass.name}: ${t.message}"
         Log.e(TAG, "$what 失败", t)
@@ -61,6 +73,8 @@ object CardPlaceResolver {
     }
 
     suspend fun resolve(context: Context, uri: Uri): String? = withContext(Dispatchers.IO) {
+        lastFailure = null
+        lastDetail = null
         val coordinates = readGps(context, uri)
         if (coordinates == null) {
             lastOutcome = if (lastFailure != null) {
@@ -85,20 +99,29 @@ object CardPlaceResolver {
         String.format(java.util.Locale.US, "%.4f, %.4f", latitude, longitude)
 
     private fun readGps(context: Context, uri: Uri): Pair<Double, Double>? = guarding("读取 EXIF GPS") {
+        val details = mutableListOf<String>()
+        lastDetail = details
+
         // 1) 先问系统：MediaStore 的 LATITUDE/LONGITUDE 是扫描时由系统自己从 EXIF 解出来的，
         //    不用读文件。云盘占位、共享存储受限、文件被"优化存储"换成占位符时，这一条仍然可能有值。
         readLocationFromMediaStore(context, uri)?.let { return@guarding it }
+        details += "媒体库坐标=${mediaStoreRawLocation ?: "空"}"
 
         val head = readHead(context, uri, EXIF_HEAD_BYTES)
+        details += "头部=${head?.size?.div(1024) ?: 0}KB"
         // 2) 自写解析器：`ExifInterface` 在个别真机上会把同一份字节的 GPS 读成 0/1（见 ExifGps 注释）。
         head?.let { ExifGps.read(it) }?.let { return@guarding it }
+        details += "自写解析=${ExifGps.lastStage}"
 
         // 3) 兜底 `ExifInterface`：HEIC 等非 JPEG 容器不归自写解析器管。
         if (head != null) {
             val out = FloatArray(2)
             val exif = runCatching { ExifInterface(ByteArrayInputStream(head)) }.getOrNull()
-            if (exif != null && exif.getLatLong(out) && isUsable(out[0].toDouble(), out[1].toDouble())) {
-                return@guarding Pair(out[0].toDouble(), out[1].toDouble())
+            if (exif != null) {
+                details += "ExifInterface lat=${exif.getAttribute(ExifInterface.TAG_GPS_LATITUDE) ?: "-"}"
+                if (exif.getLatLong(out) && isUsable(out[0].toDouble(), out[1].toDouble())) {
+                    return@guarding Pair(out[0].toDouble(), out[1].toDouble())
+                }
             }
         }
 
@@ -113,16 +136,56 @@ object CardPlaceResolver {
             return@guarding Pair(out[0].toDouble(), out[1].toDouble())
         }
 
-        // 5) 最后一层：系统媒体元数据里的 LOCATION 字段。
+        // 5) 绕过 ContentProvider 直接从磁盘读同一个文件：实测过 content:// 读到的字节
+        //    与磁盘文件不一致的机型，这时只有直读能拿到真实 EXIF。
+        val diskHead = readHeadFromDisk(context, uri)
+        details += "磁盘直读=${diskHead?.size?.div(1024) ?: 0}KB"
+        diskHead?.let { ExifGps.read(it) }?.let { return@guarding it }
+        details += "直读解析=${ExifGps.lastStage}"
+
+        // 6) GPS 只写在 XMP 里的文件（部分相机/编辑器）。ExifInterface 的 latLong 读不到这种。
+        head?.let { readGpsFromXmp(it) }?.let { return@guarding it }
+
+        // 7) 最后一层：系统媒体元数据里的 LOCATION 字段。
         readLocationViaRetriever(context, uri)?.let { return@guarding it }
 
         lastFailure = when {
             head == null || head.isEmpty() -> "读不到文件内容（可能被系统冻结或权限不足）"
             ExifGps.lastStage.startsWith("no-tiff") -> "文件头部 ${head.size / 1024} KB 里没有 EXIF 段"
+            ExifGps.lastStage == "zero" -> "EXIF 里的 GPS 全是 0（拍摄时没记录位置）"
             else -> "EXIF 解析停在 ${ExifGps.lastStage}，没有可用的 GPS"
         }
         null
     }
+
+    /** 直接按 MediaStore 记的绝对路径读文件头；拿不到路径或没有读权限时返回 null。 */
+    private fun readHeadFromDisk(context: Context, uri: Uri): ByteArray? = runCatching {
+        val path = context.contentResolver.query(uri, arrayOf("_data"), null, null, null)?.use { c ->
+            if (c.moveToFirst()) c.getString(0) else null
+        } ?: return@runCatching null
+        java.io.File(path).takeIf { it.canRead() }?.let { file ->
+            FileInputStream(file).use { readExactly(it, EXIF_HEAD_BYTES) }
+        }
+    }.getOrNull()
+
+    /**
+     * XMP 里的 GPS（`exif:GPSLatitude="30,45,57.2"` 这种「度,分,秒」写法）。
+     * 主流手机相册不这么存，但确实有相机/编辑器只写 XMP 不写 EXIF GPS IFD。
+     */
+    private fun readGpsFromXmp(head: ByteArray): Pair<Double, Double>? = runCatching {
+        val text = String(head, Charsets.ISO_8859_1)
+        if (!text.contains("xmpmeta", ignoreCase = true)) return@runCatching null
+        fun value(tag: String): String? =
+            Regex("""$tag="([^"]+)"""").find(text)?.groupValues?.get(1)
+        fun dms(raw: String?): Double? = raw?.split(',')?.mapNotNull { it.trim().toDoubleOrNull() }
+            ?.takeIf { it.size >= 3 }
+            ?.let { it[0] + it[1] / 60.0 + it[2] / 3600.0 }
+        val lat = dms(value("GPSLatitude")) ?: return@runCatching null
+        val lon = dms(value("GPSLongitude")) ?: return@runCatching null
+        val signedLat = if (value("GPSLatitudeRef")?.startsWith("S") == true) -lat else lat
+        val signedLon = if (value("GPSLongitudeRef")?.startsWith("W") == true) -lon else lon
+        if (isUsable(signedLat, signedLon)) signedLat to signedLon else null
+    }.getOrNull()
 
     /** 坐标是否可信：0,0 是"没有"，超出范围的是脏数据，都不该拿去反查地名。 */
     internal fun isUsable(latitude: Double, longitude: Double): Boolean =
@@ -152,12 +215,14 @@ object CardPlaceResolver {
         }
 
         var found: Pair<Double, Double>? = null
+        mediaStoreRawLocation = "无此行"
         context.contentResolver.query(table, arrayOf(latColumn, lonColumn), "_id=?", arrayOf(id.toString()), null)
             ?.use { cursor ->
-                if (cursor.moveToFirst() && !cursor.isNull(0) && !cursor.isNull(1)) {
-                    val lat = cursor.getDouble(0)
-                    val lon = cursor.getDouble(1)
-                    if (isUsable(lat, lon)) found = lat to lon
+                if (cursor.moveToFirst()) {
+                    val lat = if (cursor.isNull(0)) null else cursor.getDouble(0)
+                    val lon = if (cursor.isNull(1)) null else cursor.getDouble(1)
+                    mediaStoreRawLocation = if (lat == null || lon == null) "空" else "lat=$lat,lon=$lon"
+                    if (lat != null && lon != null && isUsable(lat, lon)) found = lat to lon
                 }
             }
         found

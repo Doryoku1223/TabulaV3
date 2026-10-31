@@ -162,6 +162,7 @@ object CrashLog {
             appendLine("卡片地点解析：${CardPlaceResolver.lastFailure ?: "(无失败记录)"}")
             appendLine("最近一次地点结论：${CardPlaceResolver.lastOutcome ?: "(尚未解析)"}")
             appendLine("EXIF 解析停点：${com.tabula.v3.data.repository.ExifGps.lastStage.ifBlank { "(未运行)" }}")
+            appendLine("地点逐级明细：${CardPlaceResolver.lastDetail?.joinToString(" / ") ?: "(尚未解析)"}")
             appendLine()
             appendLine("=== 上次崩溃 ===")
             appendLine(read(context) ?: "(无崩溃记录)")

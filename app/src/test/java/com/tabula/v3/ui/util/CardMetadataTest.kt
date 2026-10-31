@@ -150,12 +150,20 @@ class CardMetadataTest {
         assertEquals("java.lang.IllegalArgumentException", CardPlaceResolver.lastFailure?.substringBefore(":"))
     }
 
+    /**
+     * 成功时**不能**把 `lastFailure` 清掉：`readGps` 会在块内写明"停在哪一步"
+     * （媒体库空 / 头部没有 EXIF / GPS 全是 0），这里再清一次会把那条结论抹掉，
+     * 界面就永远只显示笼统的"没有 GPS 坐标"。清理交给 `resolve()` 在开头做。
+     */
     @Test
-    fun guardReturnsTheValueAndClearsTheFailureOnSuccess() {
-        CardPlaceResolver.lastFailure = "stale"
+    fun guardReturnsTheValueAndKeepsTheDetailWrittenInsideTheBlock() {
+        CardPlaceResolver.lastFailure = null
 
-        assertEquals("ok", CardPlaceResolver.guarding("反查地名") { "ok" })
-        assertNull(CardPlaceResolver.lastFailure)
+        assertEquals("ok", CardPlaceResolver.guarding("读取 EXIF GPS") {
+            CardPlaceResolver.lastFailure = "文件头部 1024 KB 里没有 EXIF 段"
+            "ok"
+        })
+        assertEquals("文件头部 1024 KB 里没有 EXIF 段", CardPlaceResolver.lastFailure)
     }
 
     /**
