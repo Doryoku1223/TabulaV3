@@ -1291,3 +1291,20 @@ NAS 独有按 lastModifiedMillis、手机独有按 takenAtMillis、大小不同�
 - 真机验证（0.43.0 直装 23127PN0CC）：图库 NAS 清单一行三个、隔离区换行居中、全页边距统一、
 整理范围说明文字不再抵拢屏幕。
 - 单测 463/0/8。出货包 两清-r92c-图库三列与边距-0.43.0.apk。
+
+87. ✅ **r93 系统最近删除排查定论 + NAS 瓦片规格对齐 + 隔离区自动重试（用户反馈五点）**
+- **「经系统最近删除」排查（模拟器 Android 16 实测）**：设置切 system 模式 → 回收站清空 36 项 →
+系统确认弹窗正常出现（Allow 两清 to move 36 videos to trash?）→ MediaProvider 日志显示 36 条全部
+Moving → .trashed-*；root 直读 external.db 确认 is_trashed=1 共 38 条（36 新 + 2 残留）。
+**结论：App 链路完全正常，条目确实进了系统回收站**。此前 content query 查不到是因为 Android 12+
+MediaStore 默认查询排除 trashed 行，不是 trash 失败。真机「系统相册最近删除没找到」为系统相册
+（小米）展示侧问题：需在系统相册「相册 → 最近删除」查看；MIUI 对第三方 createTrashRequest 条目
+的展示存在入口差异，非 App 可控。
+- **NAS 瓦片规格对齐手机图集**：NasGalleryTile 封面 80dp → 100dp（一行 3 个放得下的最大规格），
+FlowRow 间距 SpaceEvenly → spacedBy(12.dp) 横纵一致，与图集横向列表同规格。
+- **整理范围—NAS 底部说明文字边距**：『选哪几类就整理哪几类…』补 start/end 24dp，与页内其他内容对齐
+（r92 补丁漏改此处，node replace 静默失败未发现，本轮 Edit 修复并 rg 验证）。
+- **隔离区自动重试**：refreshQuarantineCount 失败后原先只能等重新进页面；网络抖一次就长期显示
+旧值/空。现改为失败后 5s、15s 两次退避自动重试，进页面时 NAS 未就绪也能自愈。
+- 模拟器验证（0.43.1 装 emulator-5554）：设置写入/回收站清空/系统弹窗/trash 落库全链路通过。
+- 出货包 两清-r93-系统最近删除排查与隔离区重试-0.43.1.apk（versionCode 90）。

@@ -847,7 +847,7 @@ private fun NasGalleryTile(
     nasAuthHeader: (() -> String)? = null
 ) {
     val context = LocalContext.current
-    val coverSize = 80.dp
+    val coverSize = 100.dp
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,

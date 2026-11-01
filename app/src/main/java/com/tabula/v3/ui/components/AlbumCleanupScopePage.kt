@@ -1536,7 +1536,7 @@ private fun NasBacklogSection(
             color = secondaryTextColor,
             fontSize = 12.sp,
             lineHeight = 17.sp,
-            modifier = Modifier.padding(top = 10.dp)
+            modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 10.dp)
         )
     }
 }

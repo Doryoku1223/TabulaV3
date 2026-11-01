@@ -84,8 +84,10 @@ $ADB shell monkey -p com.liangqing.photos -c android.intent.category.LAUNCHER 1
 
 ## 4. 版本与产物
 
-- `versionCode = 84`，`versionName = "0.42.5-liangqing"`（`app/build.gradle.kts`）
-- 根目录已有：r68 ×3、r69～r92c 共 31 个 APK
+- `versionCode = 90`，`versionName = "0.43.1-liangqing"`（`app/build.gradle.kts`）
+- 根目录已有：r68 ×3、r69～r93 共 32 个 APK
+- r93 已于 2026-11-01 出货：`两清-r93-系统最近删除排查与隔离区重试-0.43.1.apk`（spec 第 87 条；
+  系统最近删除排查定论 App 链路正常 + NAS 瓦片 100dp 对齐图集 + 说明文字边距 + 隔离区失败自动重试）。
 - r92c 已于 2026-11-01 出货：`两清-r92c-图库三列与边距-0.43.0.apk`（spec 第 86 条已补；
   图库边距统一 16dp + NAS 清单一行三个 + 整理范围说明文字边距 + 隔离区计数回归修复）。
 - r91 同日出货：`两清-r91-回收站竞态修复-0.42.7.apk`（spec 第 85 条；回收站「恢复后又出现」竞态修复：Mutex 串行化）。
@@ -235,6 +237,8 @@ if (videoHeight > availableHeight) {
 
 | # | 事项 | 说明 / 前置条件 |
 |---|---|---|
+| ~~A1~~ | ~~「经系统最近删除」清空后系统相册找不到~~ | ✅ r93（spec 87）模拟器 Android 16 实测定论：**App 链路正常**——系统确认弹窗出现、MediaProvider 36 条全部 Moving → `.trashed-*`、external.db 直读 is_trashed=1 共 38 条。默认 content query 排除 trashed 行属系统行为非 bug。真机没看到是小米相册「最近删除」展示入口差异（相册→最近删除），非 App 可控 |
+| ~~A6~~ | ~~隔离区经常刷不出图片/数量~~ | ✅ r93（spec 87）refreshQuarantineCount 失败后 5s/15s 两次退避自动重试，网络抖动/NAS 未就绪可自愈 |
 | **B1** | **U2 查看器统一（下一轮主项，用户已确认方案）** | 以 SwipeableViewerOverlay 为基础（保留翻页/缩放/Genie 入场动画/HDR 角标），移植 MediaViewerOverlay 的信息抽屉、视频控制栏、8 秒看门狗，并支持 NAS 远端 URI（remoteImageUrl/videoUrl+authHeader）。目标：全 App 只有一个查看器。涉及相册页/四清单页/隔离区所有入口 |
 | A2 | 真机端到端验收（原 #12） | **部分完成** 2026-11-01：真机 23127PN0CC 已装最新包，NAS 配置正常（自动扫描、匹配率 98%、WebDAV 通）。镜像删除 UI 自动化在 MIUI 上不可靠，需用户手动走一遍：图库→相册→长按选→删→隔离区看→放回 |
 | A3 | 积压清理与熔断恢复验收（原 #17） | 需一次成功的真实扫描（模拟器 0 字节素材导致 0% 匹配率，必然熔断） |

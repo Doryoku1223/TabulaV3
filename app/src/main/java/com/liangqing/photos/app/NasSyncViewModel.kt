@@ -25,6 +25,7 @@ import com.liangqing.photos.sync.SyncExecutor
 import com.liangqing.photos.sync.SyncPolicy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -128,29 +129,39 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
 
     private var quarantineCountJob: Job? = null
 
-    /** 读一次隔离区（只数条数）。失败就保留旧值 —— 计数不准不该让图库里出现错误提示。 */
+    /**
+     * 读一次隔离区（只数条数）。失败就保留旧值 —— 计数不准不该让图库里出现错误提示。
+     * 之前失败后只能等用户重新进页面才再试，网络抖一次隔离区就一直显示空/旧值，
+     * 用户看到的就是「经常刷不出、数量不显示」。现在失败后自动重试，最多再试 2 次。
+     */
     fun refreshQuarantineCount() {
         if (!nasEnabled || !isConnectionConfigured) return
         if (quarantineCountJob?.isActive == true) return
         val photosRoot = preferences.configuredPhotosRoot() ?: return
         quarantineCountJob = viewModelScope.launch {
-            val client = WebDavNasClient(
-                WebDavConfig(preferences.endpoint, preferences.username, preferences.password)
-            )
-            try {
-                val quarantineRoot = preferences.configuredQuarantineRoot()
-                    ?: photosRoot.child(NasPreferences.LEGACY_QUARANTINE_DIR_NAME)
-                val listing = withContext(Dispatchers.IO) {
-                    com.liangqing.photos.nas.QuarantineRepository(client, photosRoot, quarantineRoot).list()
+            val quarantineRoot = preferences.configuredQuarantineRoot()
+                ?: photosRoot.child(NasPreferences.LEGACY_QUARANTINE_DIR_NAME)
+            // 5s / 15s 两次退避重试：进页面时 NAS 可能还在唤醒或网络刚恢复
+            val delaysMs = longArrayOf(0L, 5_000L, 15_000L)
+            for (attempt in delaysMs.indices) {
+                if (attempt > 0) delay(delaysMs[attempt])
+                val client = WebDavNasClient(
+                    WebDavConfig(preferences.endpoint, preferences.username, preferences.password)
+                )
+                try {
+                    val listing = withContext(Dispatchers.IO) {
+                        com.liangqing.photos.nas.QuarantineRepository(client, photosRoot, quarantineRoot).list()
+                    }
+                    quarantineCount = listing.items.size
+                    preferences.quarantineCount = listing.items.size
+                    quarantineCoverPath = listing.items.firstOrNull()?.path?.value
+                    quarantineItems = listing.items
+                    return@launch
+                } catch (_: Exception) {
+                    // 读不到就沿用旧计数；这里没有用户动作，不该弹错误。重试由循环兜底。
+                } finally {
+                    runCatching { client.close() }
                 }
-                quarantineCount = listing.items.size
-                preferences.quarantineCount = listing.items.size
-                quarantineCoverPath = listing.items.firstOrNull()?.path?.value
-                quarantineItems = listing.items
-            } catch (_: Exception) {
-                // 读不到就沿用旧计数；这里没有用户动作，不该弹错误。
-            } finally {
-                runCatching { client.close() }
             }
         }
     }

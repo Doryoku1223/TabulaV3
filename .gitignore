@@ -25,3 +25,4 @@ build/
 /*.apk
 # 截图与临时脚本
 .shots/
+test_photo.jpg
