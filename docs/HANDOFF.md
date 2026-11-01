@@ -84,8 +84,10 @@ $ADB shell monkey -p com.liangqing.photos -c android.intent.category.LAUNCHER 1
 
 ## 4. 版本与产物
 
-- `versionCode = 96`，`versionName = "0.43.7-liangqing"`（`app/build.gradle.kts`）
-- 根目录已有：r68 ×3、r69～r99 共 37 个 APK（0.43.6 包被 r99 取代删除）
+- `versionCode = 97`，`versionName = "0.43.8-liangqing"`（`app/build.gradle.kts`）
+- 根目录已有：r68 ×3、r69～r100 共 38 个 APK（0.43.6 包被 r99 取代删除）
+- r100 已于 2026-11-02 出货：`两清-r100-查看器尺寸对齐-0.43.8.apk`（spec 第 94 条；
+  用户反馈 NAS 竖图查看小一圈——远端条目尺寸三级上报撑开页面 + 本地视频页补全屏按钮）
 - r99 已于 2026-11-02 出货：`两清-r99-NAS清单瓦片同构图集-0.43.7.apk`（spec 第 93 条；
   用户反馈 NAS 清单 UI 没改到——r93 FlowRow 补丁静默失败，改 LazyRow+140dp 与图集瓦片同构，截图实测）
 - r98 已于 2026-11-02 出货（spec 第 92 条；远端页缩放 + U4 空态统一；U3/U5/U6 评估记录）

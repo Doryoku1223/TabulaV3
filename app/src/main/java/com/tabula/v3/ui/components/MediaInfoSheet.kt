@@ -308,7 +308,12 @@ fun VideoPlayerSurface(
      * 详情抽屉占掉的高度。>0 时整块「画面 + 控制栏」上移到剩余区域里居中，
      * 抽屉就不会盖住视频 —— 用户报的"视频跑最顶、进度条跑最底、很割裂"就是这个布局问题。
      */
-    bottomInset: androidx.compose.ui.unit.Dp = 0.dp
+    bottomInset: androidx.compose.ui.unit.Dp = 0.dp,
+    /**
+     * 播放器拿到真实视频宽高比后回调（onPrepared 时）。查看器的 Pager 页面按它撑开，
+     * 否则视频被塞进默认的 1:1 方形页面里，观感比旧的全屏 Dialog 小一圈。
+     */
+    onAspectRatio: (Float) -> Unit = {}
 ) {
     var videoView by remember { mutableStateOf<VideoView?>(null) }
     var playing by remember { mutableStateOf(false) }
@@ -409,7 +414,10 @@ fun VideoPlayerSurface(
                                         durationMs = player.duration.toLong()
                                         val w = player.videoWidth
                                         val h = player.videoHeight
-                                        if (w > 0 && h > 0) videoAspectRatio = w.toFloat() / h
+                                        if (w > 0 && h > 0) {
+                                            videoAspectRatio = w.toFloat() / h
+                                            onAspectRatio(videoAspectRatio)
+                                        }
                                         prepared = true
                                         errorText = null
                                         playing = true

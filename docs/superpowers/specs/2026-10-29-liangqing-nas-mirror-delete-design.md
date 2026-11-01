@@ -1390,3 +1390,20 @@ url/authHeader/facts/aspectRatio），与本地 images 二选一；Pager 统一�
 - **验证（模拟器截图实测）**：四瓦片 140dp 方块左对齐起于 16dp、12dp 间距、第三个右缘截断可横滑，
   与手机图集段同一观感；编译+单测 BUILD SUCCESSFUL。
 - 出货包 两清-r99-NAS清单瓦片同构图集-0.43.7.apk（versionCode 96）。
+
+94. ✅ **r100（用户反馈：NAS 清单查看竖图比手机图集小一圈）查看器页面尺寸对齐**
+- **根因**：统一查看器的 Pager 页面尺寸按条目宽高比计算。本地 ImageFile 有 actualWidth/actualHeight
+  → 竖图撑满全高；远端/手机独有条目没有尺寸信息，r94 地基里默认按 **1:1 正方形**算页面
+  —— 竖图 Fit 进正方形页面后再缩，比本地竖图小一圈。
+- **修复（三级上报）**：Overlay 持 remoteRatios(key→ratio) 状态参与页面尺寸计算；
+  RemoteViewerPage 加载出真实尺寸即回调——远端图片在三级加载拿到首张位图时上报（ThumbCache
+  解码尺寸=全图比例）、手机独有在 Coil onSuccess 上报（intrinsicSize）、视频在 VideoPlayerSurface
+  onPrepared 上报（新增 onAspectRatio 参数，视频也被塞进方形页面的同款问题一并修）。
+  页面尺寸随比例就位自动撑开，无跳动感知（加载占位期方形→图片就位后一帧撑满）。
+- **顺手对齐**：本地视频页此前没有全屏按钮（远端有）——SwipeableImagePage 的 VideoPlayerSurface
+  补 onRequestFullscreen，两边一致。
+- **其余细节排查结论**：页码指示器/信息胶囊/抽屉/单击退出/双击 3x/双指 8x/8 秒看门狗/视频关闭按钮
+  两边均一致；HDR 对比与 Live Photo 仅本地页有（NAS 文件无此数据，合理差异）。
+- **验证**：编译+单测 BUILD SUCCESSFUL；模拟器冒烟无崩溃。远端竖图撑满效果需 NAS 真连接，
+  **未实测**——待真机验收（手机独有页可用真机积压数据验证）。
+- 出货包 两清-r100-查看器尺寸对齐-0.43.8.apk（versionCode 97）。

@@ -272,11 +272,17 @@ fun SwipeableViewerOverlay(
         )
     }
 
+    // 远端条目的真实宽高比（key → ratio）：调用方传了 aspectRatio 就先用，没传的由
+    // RemoteViewerPage 加载出第一张位图/视频 prepare 后回调补上。此前未知一律按 1:1，
+    // 竖图被塞进正方形页面里，比手机图集打开时小一圈（用户实测反馈）。
+    var remoteRatios by remember(viewerState) { mutableStateOf<Map<String, Float>>(emptyMap()) }
+
     // 使用当前图片计算目标位置。远端条目尺寸未知时按 1:1（调用方拿到 EXIF 尺寸就传 aspectRatio）。
+    val resolvedRemoteRatio = currentRemote?.let { remoteRatios[it.key] ?: it.aspectRatio }
     val imageAspectRatio = when {
         currentImage != null ->
             if (currentImage.actualHeight > 0) currentImage.actualWidth.toFloat() / currentImage.actualHeight else 1f
-        currentRemote?.aspectRatio != null && currentRemote.aspectRatio > 0f -> currentRemote.aspectRatio
+        resolvedRemoteRatio != null && resolvedRemoteRatio > 0f -> resolvedRemoteRatio
         else -> 1f
     }
 
@@ -447,6 +453,9 @@ fun SwipeableViewerOverlay(
                     entry = pageRemote,
                     onZoomChanged = { zoom ->
                         if (pageIndex == pagerState.currentPage) currentPageZoom = zoom
+                    },
+                    onAspectResolved = { ratio ->
+                        remoteRatios = remoteRatios + (pageRemote.key to ratio)
                     },
                     info = if (pageIndex == currentIndex) info else null,
                     infoExpanded = if (pageIndex == currentIndex) infoExpanded else false,
@@ -867,6 +876,8 @@ private fun SwipeableImagePage(
                         authHeader = null,
                         onError = {},
                         modifier = Modifier.fillMaxSize(),
+                        // 与远端视频页对齐：全屏按钮两边都有（此前本地页独缺）。
+                        onRequestFullscreen = onRequestFullscreen,
                         trailing = {
                             MediaInfoPill(
                                 info = info,
@@ -964,6 +975,8 @@ internal fun RemoteViewerEntry.isViewerVideo(): Boolean =
 private fun RemoteViewerPage(
     entry: RemoteViewerEntry,
     onZoomChanged: (Float) -> Unit = {},
+    /** 加载出真实宽高比后回调（位图首帧 / Coil 成功 / 视频 prepare），Overlay 用它撑开 Pager 页面。 */
+    onAspectResolved: (Float) -> Unit = {},
     info: MediaInfo?,
     infoExpanded: Boolean,
     onToggleInfo: () -> Unit,
@@ -1008,6 +1021,15 @@ private fun RemoteViewerPage(
         }
     }
 
+    // 宽高比只报一次：拿到任何真实位图（预览/缩略/整图）的尺寸都够撑开页面。
+    var aspectReported by remember(entry.key) { mutableStateOf(false) }
+    fun reportAspect(b: Bitmap?) {
+        if (!aspectReported && b != null && b.width > 0 && b.height > 0) {
+            aspectReported = true
+            onAspectResolved(b.width.toFloat() / b.height.toFloat())
+        }
+    }
+
     LaunchedEffect(entry.key, attempt) {
         if (isVideo) return@LaunchedEffect
         // 本机条目（手机独有）：Coil 自己加载 content URI，不走 WebDAV 三级管线。
@@ -1015,6 +1037,7 @@ private fun RemoteViewerPage(
         val auth = entry.authHeader ?: ""
         val preview = entry.preview
         if (frame == null && preview != null) frame = preview
+        reportAspect(frame)
         loading = true
         failed = false
         val thumb = com.liangqing.photos.ui.loadImageThumbnail(entry.url, auth, 1024, prefixOnly = true)
@@ -1024,7 +1047,7 @@ private fun RemoteViewerPage(
             failed = true
             return@LaunchedEffect
         }
-        thumb?.let { frame = it }
+        thumb?.let { frame = it; reportAspect(it) }
         com.liangqing.photos.ui.loadImageThumbnail(entry.url, auth, 1024, prefixOnly = false)
             ?.let { frame = it }
         loading = false
@@ -1060,7 +1083,8 @@ private fun RemoteViewerPage(
                     },
                     autoHideMillis = 3000L,
                     showControls = controlsReady,
-                    bottomInset = if (infoExpanded) sheetHeight else 0.dp
+                    bottomInset = if (infoExpanded) sheetHeight else 0.dp,
+                    onAspectRatio = { ratio -> if (!aspectReported) { aspectReported = true; onAspectResolved(ratio) } }
                 )
                 androidx.compose.material3.TextButton(
                     onClick = onDismiss,
@@ -1177,7 +1201,16 @@ private fun RemoteViewerPage(
                         model = entry.localUri,
                         contentDescription = entry.displayName,
                         contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.fillMaxSize(),
+                        onSuccess = { state ->
+                            val size = state.painter.intrinsicSize
+                            if (size != androidx.compose.ui.geometry.Size.Unspecified &&
+                                size.width > 0f && size.height > 0f
+                            ) {
+                                aspectReported = true
+                                onAspectResolved(size.width / size.height)
+                            }
+                        }
                     )
                 } else {
                     val bitmap = frame
