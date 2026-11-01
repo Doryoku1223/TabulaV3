@@ -42,6 +42,9 @@ import com.liangqing.photos.sync.NasOnlyItem
 import com.liangqing.photos.sync.PhoneOnlyItem
 import com.liangqing.photos.sync.SizeMismatchItem
 
+import com.tabula.v3.ui.components.RemoteViewerEntry
+import com.tabula.v3.ui.components.SwipeableViewerOverlay
+import com.tabula.v3.ui.components.SwipeableViewerState
 import com.tabula.v3.ui.theme.TabulaColors
 import java.time.Instant
 import java.time.ZoneId
@@ -139,25 +142,34 @@ fun NasOnlyCollectionScreen(onBack: () -> Unit) {
         }
     )
 
+    // 查看器统一（B1-3）：NAS 独有从单项 MediaViewerOverlay 切到统一查看器远端分支，
+    // 整份清单传入获得左右翻页；网格缓存位图随条目当预览。
     viewing?.let { item ->
-        val path = item.paths.firstOrNull()
-        MediaViewerOverlay(
-            title = item.identity.key.substringBeforeLast('@'),
-            subtitle = folderTail(path),
-            preview = rememberCachedThumbnail(path, vm),
-            videoUrl = if (path != null && isVideoName(item.identity.key.substringBeforeLast('@'))) vm.urlFor(path) else null,
-            remoteImageUrl = if (path != null && !isVideoName(item.identity.key.substringBeforeLast('@'))) vm.urlFor(path) else null,
-            remoteFacts = com.tabula.v3.ui.components.FileFacts(
-                name = item.identity.key.substringBeforeLast('@'),
-                sizeBytes = item.sizeBytes,
-                modifiedMillis = item.lastModifiedMillis,
-                folder = folderTail(path),
-                path = path
+        val targetPx = with(androidx.compose.ui.platform.LocalDensity.current) { THUMB_TARGET_DP.dp.toPx() }
+        SwipeableViewerOverlay(
+            viewerState = SwipeableViewerState(
+                images = emptyList(),
+                initialIndex = items.indexOfFirst { it.identity.key == item.identity.key }.coerceAtLeast(0),
+                remoteItems = items.map { entry ->
+                    val path = entry.paths.firstOrNull()
+                    val name = entry.identity.key.substringBeforeLast('@')
+                    val url = path?.let { vm.urlFor(it) } ?: ""
+                    RemoteViewerEntry(
+                        key = entry.identity.key,
+                        displayName = name,
+                        url = url,
+                        authHeader = vm.authHeader(),
+                        facts = com.tabula.v3.ui.components.FileFacts(
+                            name = name,
+                            sizeBytes = entry.sizeBytes,
+                            modifiedMillis = entry.lastModifiedMillis,
+                            folder = folderTail(path),
+                            path = path
+                        ),
+                        preview = cachedThumbnail(url, targetPx.toInt())
+                    )
+                }
             ),
-            videoAuthHeader = vm.authHeader(),
-            loadOriginal = if (path != null && !isVideoName(item.identity.key.substringBeforeLast('@'))) {
-                { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { loadOriginalBitmap(vm.urlFor(path), vm.authHeader()) } }
-            } else null,
             onDismiss = { viewing = null }
         )
     }
@@ -361,26 +373,35 @@ fun SizeMismatchCollectionScreen(
         }
     )
 
+    // 查看器统一（B1-3）：大小不同页的 NAS 旧版同样切到统一查看器远端分支，获得翻页。
     viewing?.let { item ->
-        val path = item.nasPaths.firstOrNull()
-        MediaViewerOverlay(
-            title = item.displayName,
-            subtitle = "NAS ${formatBytes(item.nasSizeBytes ?: 0L)} ↔ 手机 ${formatBytes(item.phoneSizeBytes ?: 0L)}",
-            preview = rememberCachedThumbnail(path, vm),
-            videoUrl = if (path != null && item.isVideo) vm.urlFor(path) else null,
-            remoteImageUrl = if (path != null && !item.isVideo) vm.urlFor(path) else null,
-            remoteFacts = com.tabula.v3.ui.components.FileFacts(
-                name = item.displayName,
-                sizeBytes = item.nasSizeBytes,
-                modifiedMillis = item.timeMillis,
-                folder = folderTail(path),
-                path = path,
-                takenMillis = item.timeMillis
+        val targetPx = with(androidx.compose.ui.platform.LocalDensity.current) { THUMB_TARGET_DP.dp.toPx() }
+        SwipeableViewerOverlay(
+            viewerState = SwipeableViewerState(
+                images = emptyList(),
+                initialIndex = items.indexOfFirst {
+                    it.nasIdentity.key == item.nasIdentity.key && it.phoneIdentity.key == item.phoneIdentity.key
+                }.coerceAtLeast(0),
+                remoteItems = items.map { entry ->
+                    val path = entry.nasPaths.firstOrNull()
+                    val url = path?.let { vm.urlFor(it) } ?: ""
+                    RemoteViewerEntry(
+                        key = entry.nasIdentity.key + "|" + entry.phoneIdentity.key,
+                        displayName = entry.displayName,
+                        url = url,
+                        authHeader = vm.authHeader(),
+                        facts = com.tabula.v3.ui.components.FileFacts(
+                            name = entry.displayName,
+                            sizeBytes = entry.nasSizeBytes,
+                            modifiedMillis = entry.timeMillis,
+                            folder = folderTail(path),
+                            path = path,
+                            takenMillis = entry.timeMillis
+                        ),
+                        preview = cachedThumbnail(url, targetPx.toInt())
+                    )
+                }
             ),
-            videoAuthHeader = vm.authHeader(),
-            loadOriginal = if (path != null && !item.isVideo) {
-                { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { loadOriginalBitmap(vm.urlFor(path), vm.authHeader()) } }
-            } else null,
             onDismiss = { viewing = null }
         )
     }

@@ -1336,3 +1336,15 @@ url/authHeader/facts/aspectRatio），与本地 images 二选一；Pager 统一�
 - **验证**：编译+单测 BUILD SUCCESSFUL；模拟器装机启动无崩溃（冒烟）。翻页交互需 NAS 真连接，
   **未实测**——明早真机验收隔离区翻页。
 - 出货包 两清-r95-隔离区切换统一查看器-0.43.3.apk（versionCode 92）。
+
+90. ✅ **r96（B1-3/查看器统一第三步）「NAS 独有」与「大小不同」切到统一查看器，获得左右翻页**
+- **切换**：CollectionPages.kt 两个远端清单页的 MediaViewerOverlay 替换为 SwipeableViewerOverlay
+  远端分支——整份清单作为 remoteItems 传入（NAS 独有按 identity.key、大小不同按 NAS+手机双键定位
+  initialIndex），与图库一致获得翻页/页码指示器/信息胶囊/Genie 入退场。
+- **预览**：cachedThumbnail(url, targetPx) 从网格 ThumbCache 直接取已解出的位图随条目传入，
+  点开立刻有画面；预览取不到也不误报失败（RemoteViewerPage r95 的逻辑兜底）。
+- **未切**：手机独有页是本地 content URI（不是 WebDAV 远端），RemoteViewerPage 的远端管线不适用，
+  保留 MediaViewerOverlay —— MediaViewerOverlay 因此暂不删除，B1-4 处理手机独有后再删。
+- **验证**：编译+单测 BUILD SUCCESSFUL；模拟器装机启动无崩溃（冒烟）。翻页交互需 NAS 真连接，
+  **未实测**——待真机验收。
+- 出货包 两清-r96-NAS独有与大小不同切统一查看器-0.43.4.apk（versionCode 93）。
