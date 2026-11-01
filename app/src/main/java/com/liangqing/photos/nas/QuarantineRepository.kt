@@ -33,7 +33,9 @@ class QuarantineRepository(
     private val quarantineRoot: NasPath
 ) {
 
-    private val ensuredDirectories = HashSet<String>()
+    // 批量还原是并发的（限流 4）：这个去重集合必须线程安全，否则并发 ensure 会撞坏 HashSet。
+    private val ensuredDirectories: MutableSet<String> =
+        java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap())
 
     suspend fun list(): QuarantineListing {
         // 从没隔离过任何东西时目录根本不存在。扫描器会把"目录不存在"记成扫描不完整，

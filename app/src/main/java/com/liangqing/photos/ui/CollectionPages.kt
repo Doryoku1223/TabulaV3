@@ -92,6 +92,7 @@ fun NasOnlyCollectionScreen(onBack: () -> Unit) {
         onBack = onBack,
         onOpen = { id -> viewing = byId[id] },
         notice = {
+            RescanNotice(vm, backlog == null)
             if (vm.ignoredCount > 0) {
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
@@ -207,6 +208,7 @@ fun PhoneOnlyCollectionScreen(
         onBack = onBack,
         onOpen = { id -> viewing = byId[id] },
         notice = {
+            RescanNotice(vm, backlog == null)
             // 待系统确认的移入回收站请求必须**始终**能看见：之前放在"有勾选才显示"的动作区里，
             // 一旦勾选被清空（重进页面/切筛选），用户就再也找不到那个确认入口了。
             if (vm.phoneOnlyAwaitingConsent > 0) {
@@ -335,6 +337,7 @@ fun SizeMismatchCollectionScreen(
         },
         onBack = onBack,
         onOpen = { id -> viewing = byId[id] },
+        notice = { RescanNotice(vm, backlog == null) },
         actions = { selected ->
             val picked = items.filter { it.nasIdentity.key + "|" + it.phoneIdentity.key in selected }
             Button(
@@ -401,6 +404,26 @@ internal fun formatBytes(bytes: Long): String = when {
 internal fun formatStamp(millis: Long?): String {
     val value = millis ?: return "时间未知"
     return Instant.ofEpochMilli(value).atZone(ZoneId.systemDefault()).toLocalDate().toString()
+}
+
+/**
+ * 清单还没有扫描结论时空态里的"重新扫描"直达按钮 —— 以前得回「NAS 同步」页按一次，现在就地可扫。
+ * 只在确实没有积压结论时出现；扫描中禁用并写明状态。
+ */
+@Composable
+internal fun RescanNotice(vm: NasSyncViewModel, hasNoBacklog: Boolean) {
+    if (!hasNoBacklog) return
+    val scanning = vm.state is SyncUiState.Scanning
+    OutlinedButton(
+        onClick = { vm.scanAndPlan() },
+        enabled = !scanning,
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+    ) {
+        Text(if (scanning) "扫描中…" else "重新扫描", fontSize = 13.sp)
+    }
 }
 
 internal fun folderTail(path: String?): String {

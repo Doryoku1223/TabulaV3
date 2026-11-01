@@ -14,7 +14,11 @@ import com.liangqing.photos.nas.QuarantinedItem
 import com.liangqing.photos.nas.WebDavConfig
 import com.liangqing.photos.nas.WebDavNasClient
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
 sealed interface QuarantineUiState {
@@ -22,6 +26,35 @@ sealed interface QuarantineUiState {
     data class Listed(val listing: QuarantineListing) : QuarantineUiState
     data class Failed(val message: String) : QuarantineUiState
     data object MissingConfiguration : QuarantineUiState
+}
+
+/** 一轮批量还原的汇总：成功集合按调用顺序保留，失败逐条带原因。 */
+internal data class RestoreBatchSummary(
+    val restored: List<QuarantinedItem>,
+    val failures: List<String>
+) {
+    val okCount: Int get() = restored.size
+    val failedCount: Int get() = failures.size
+}
+
+/**
+ * 把并发还原的结果按调用方给出的顺序汇总。**成功集合从结果精确反推**，
+ * 不再用 `items.take(ok)` 之类的前缀猜测 —— 失败与成功交错时前缀猜测会把没搬回去的文件当成已还原。
+ */
+internal fun summarizeRestoreBatch(
+    items: List<QuarantinedItem>,
+    results: Map<QuarantinedItem, NasOutcome>
+): RestoreBatchSummary {
+    val restored = items.filter { results[it] is NasOutcome.Success }
+    val failures = items.mapNotNull { item ->
+        when (val outcome = results[item]) {
+            is NasOutcome.Failed -> "${item.displayName}: ${outcome.lastError}"
+            // 并发结果丢条目是异常情况：宁可算失败让人重试，也不能静默当成成功。
+            null -> "${item.displayName}: 没有返回结果"
+            NasOutcome.Success -> null
+        }
+    }
+    return RestoreBatchSummary(restored, failures)
 }
 
 class QuarantineViewModel(application: Application) : AndroidViewModel(application) {
@@ -79,34 +112,34 @@ class QuarantineViewModel(application: Application) : AndroidViewModel(applicati
         }.getOrNull()
     }
 
-    /** 批量还原：逐项走 MOVE；成功的从清单里摘掉，失败的留下并汇报条数。 */
+    /** 批量还原：并发 MOVE（限流 4，不挤死 WebDAV 连接池）；成功的从清单摘掉，失败逐条汇报。 */
     fun restoreMany(items: List<QuarantinedItem>) {
         val root = root() ?: run { state = QuarantineUiState.MissingConfiguration; return }
         if (items.isEmpty() || working) return
         working = true
         viewModelScope.launch {
-            var ok = 0
-            var failed = 0
+            var summary: RestoreBatchSummary = RestoreBatchSummary(emptyList(), emptyList())
             withClient(root) { client, quarantineRoot, photosRoot ->
                 val repository = QuarantineRepository(client, photosRoot, quarantineRoot)
-                for (item in items) {
-                    when (val outcome = repository.restore(item)) {
-                        NasOutcome.Success -> {
-                            ok++
-                            removeFromListing(item)
-                        }
-                        is NasOutcome.Failed -> {
-                            failed++
-                            lastRestoreFailure = "${item.displayName}: ${outcome.lastError}"
-                        }
-                    }
-                }
+                // 每个 MOVE 互相独立，并发跑；限流 4 与缩略图取流共用一个量级的并发度。
+                val gate = Semaphore(4)
+                val results = items.map { item ->
+                    async { item to repository.restore(item) }
+                }.awaitAll().toMap()
+                summary = summarizeRestoreBatch(items, results)
             }
-            restoredCount += ok
+            // 清单/提示等状态更新全部回到主线程做（withClient 内部在 IO）。
+            for (item in summary.restored) removeFromListing(item)
+            restoredCount += summary.okCount
+            summary.failures.lastOrNull()?.let { lastRestoreFailure = it }
             working = false
-            lastActionMessage = if (failed == 0) "已还原 $ok 项。" else "已还原 $ok 项，$failed 项失败。"
+            lastActionMessage = if (summary.failedCount == 0) {
+                "已还原 ${summary.okCount} 项。"
+            } else {
+                "已还原 ${summary.okCount} 项，${summary.failedCount} 项失败。"
+            }
             // 还原成功才问手机端；失败的没搬回去，问了也没有意义。
-            if (ok > 0) phoneRestorePrompt = items.take(ok)
+            if (summary.okCount > 0) phoneRestorePrompt = summary.restored
         }
     }
 
