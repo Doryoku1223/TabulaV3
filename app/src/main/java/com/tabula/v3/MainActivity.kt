@@ -695,7 +695,7 @@ fun TabulaApp(
                     val deletedFiles = images.filter { deletedSet.contains(it.uri) }
                     if (deletedFiles.isNotEmpty()) {
                         deletedImages = deletedImages + deletedFiles.map { it.copy(deletedAt = System.currentTimeMillis()) }
-                        deletedFiles.forEach { recycleBinManager.addToRecycleBin(it) }
+                        scope.launch { recycleBinManager.addAllToRecycleBin(deletedFiles) }
                     }
                     onResult(success)
                 }
@@ -712,7 +712,7 @@ fun TabulaApp(
                                 val deletedFiles = images.filter { deletedSet.contains(it.uri) }
                                 if (deletedFiles.isNotEmpty()) {
                                     deletedImages = deletedImages + deletedFiles.map { it.copy(deletedAt = System.currentTimeMillis()) }
-                                    deletedFiles.forEach { recycleBinManager.addToRecycleBin(it) }
+                                    scope.launch { recycleBinManager.addAllToRecycleBin(deletedFiles) }
                                 }
                                 onResult(success)
                             }

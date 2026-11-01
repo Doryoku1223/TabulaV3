@@ -1268,3 +1268,14 @@ NAS 独有按 lastModifiedMillis、手机独有按 takenAtMillis、大小不同�
 - 真机验证（0.42.6 直装 23127PN0CC）：设置项出现在浏览体验组推荐模式下方，BottomSheet 弹出、
   两选项说明文案完整、当前选中（system）带勾标记。
 - 单测 463/0/8。出货包 两清-r90-删除方式迁移与文案-0.42.6.apk。
+
+85. ✅ **r91 回收站「恢复后又出现」竞态修复（用户报障）**
+- 用户报：回收站里的内容不是他删掉的，之前恢复过一次，又出现了。
+- **根因**：RecycleBinManager 的 add/remove 全部是各自无锁的 load→modify→save。并发时
+（恢复一项的 removeFromRecycleBin 与牌堆/相册删除的 addToRecycleBin 同时在飞），后保存的旧快照
+会把前者已移除的项**写回持久化文件**——恢复过的照片就这样「又出现」。
+- 修复：① RecycleBinManager 加 Mutex，五个写方法全部 withLock 串行化；
+② performDeleteBatch 两处「逐个 addToRecycleBin」改为一次 addAllToRecycleBin（消除循环内多次读改写）。
+- 连带：字符串补丁把文件结构改坏，整体重写 RecycleBinManager（逻辑不变，仅加锁+整理）。
+- 真机（0.42.7 直装）读取持久化文件确认可正常读出 10 条；恢复竞态场景由 Mutex 从根上消除。
+- 单测 463/0/8。出货包 两清-r91-回收站竞态修复-0.42.7.apk。
