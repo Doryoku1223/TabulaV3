@@ -1473,47 +1473,26 @@ private fun NasBacklogSection(
             )
         }
         // 四类各选各的：不默认全选，避免把"只想清 NAS 独有"的人顺手带进隔离区。
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            NasKindCard(
-                kind = com.liangqing.photos.deck.DeckListKind.NAS_ONLY,
-                count = counts.nasOnly,
-                selected = com.liangqing.photos.deck.DeckListKind.NAS_ONLY in selected,
-                onToggle = onToggle,
-                textColor = textColor,
-                secondaryTextColor = secondaryTextColor,
-                isDarkTheme = isDarkTheme,
-                accentColor = accentColor
-            )
-            NasKindCard(
-                kind = com.liangqing.photos.deck.DeckListKind.PHONE_ONLY,
-                count = counts.phoneOnly,
-                selected = com.liangqing.photos.deck.DeckListKind.PHONE_ONLY in selected,
-                onToggle = onToggle,
-                textColor = textColor,
-                secondaryTextColor = secondaryTextColor,
-                isDarkTheme = isDarkTheme,
-                accentColor = accentColor
-            )
-            NasKindCard(
-                kind = com.liangqing.photos.deck.DeckListKind.SIZE_MISMATCH,
-                count = counts.sizeMismatch,
-                selected = com.liangqing.photos.deck.DeckListKind.SIZE_MISMATCH in selected,
-                onToggle = onToggle,
-                textColor = textColor,
-                secondaryTextColor = secondaryTextColor,
-                isDarkTheme = isDarkTheme,
-                accentColor = accentColor
-            )
-            NasKindCard(
-                kind = com.liangqing.photos.deck.DeckListKind.QUARANTINE,
-                count = counts.quarantine,
-                selected = com.liangqing.photos.deck.DeckListKind.QUARANTINE in selected,
-                onToggle = onToggle,
-                textColor = textColor,
-                secondaryTextColor = secondaryTextColor,
-                isDarkTheme = isDarkTheme,
-                accentColor = accentColor
-            )
+        // 呈现方式与图集/月份专清的列表项统一：左缩略图、中间名称/备注、右选择圆点。
+        val nasKinds = listOf(
+            com.liangqing.photos.deck.DeckListKind.NAS_ONLY to counts.nasOnly,
+            com.liangqing.photos.deck.DeckListKind.PHONE_ONLY to counts.phoneOnly,
+            com.liangqing.photos.deck.DeckListKind.SIZE_MISMATCH to counts.sizeMismatch,
+            com.liangqing.photos.deck.DeckListKind.QUARANTINE to counts.quarantine
+        )
+        Column(Modifier.fillMaxWidth()) {
+            nasKinds.forEach { (kind, count) ->
+                NasKindListItem(
+                    kind = kind,
+                    count = count,
+                    selected = kind in selected,
+                    onToggle = onToggle,
+                    textColor = textColor,
+                    secondaryTextColor = secondaryTextColor,
+                    isDarkTheme = isDarkTheme,
+                    accentColor = accentColor
+                )
+            }
         }
         if (counts.fromCache) {
             Text(
@@ -1534,9 +1513,9 @@ private fun NasBacklogSection(
     }
 }
 
-/** 一类清单的选择卡：封面图标 + 计数 + 名称，勾上才会进入整理。呈现方式与图库 NAS 瓦片统一。 */
+/** 一类清单的选择列表项：左缩略图、中间名称/备注、右选择圆点。与图集/月份专清的列表项统一。 */
 @Composable
-private fun androidx.compose.foundation.layout.RowScope.NasKindCard(
+private fun NasKindListItem(
     kind: com.liangqing.photos.deck.DeckListKind,
     count: Int,
     selected: Boolean,
@@ -1546,35 +1525,34 @@ private fun androidx.compose.foundation.layout.RowScope.NasKindCard(
     isDarkTheme: Boolean,
     accentColor: Color
 ) {
-    val bg = when {
-        selected -> accentColor.copy(alpha = 0.16f)
-        isDarkTheme -> Color(0xFF2C2C2E)
-        else -> Color(0xFFF2F2F7)
-    }
     val icon = when (kind) {
         com.liangqing.photos.deck.DeckListKind.NAS_ONLY -> Icons.Outlined.CloudDone
         com.liangqing.photos.deck.DeckListKind.PHONE_ONLY -> Icons.Outlined.Smartphone
         com.liangqing.photos.deck.DeckListKind.SIZE_MISMATCH -> Icons.Outlined.Rule
         com.liangqing.photos.deck.DeckListKind.QUARANTINE -> Icons.Outlined.Lock
     }
-    Column(
-        Modifier
-            .weight(1f)
-            .clip(RoundedCornerShape(16.dp))
+    val bg = when {
+        selected -> accentColor.copy(alpha = 0.10f)
+        isDarkTheme -> Color(0xFF1C1C1E)
+        else -> Color.White
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
             .background(bg)
             .clickable { onToggle(kind) }
-            .padding(vertical = 12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .padding(horizontal = 24.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        // 封面图标：与图库 NAS 瓦片同一枚图标
+        // 左侧：56dp 图标块
         Box(
             modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .size(56.dp)
+                .clip(RoundedCornerShape(8.dp))
                 .background(
                     when {
-                        selected -> accentColor.copy(alpha = 0.12f)
-                        isDarkTheme -> Color(0xFF3A3A3C)
+                        selected -> accentColor.copy(alpha = 0.15f)
+                        isDarkTheme -> Color(0xFF2C2C2E)
                         else -> Color(0xFFE5E5EA)
                     }
                 ),
@@ -1584,22 +1562,47 @@ private fun androidx.compose.foundation.layout.RowScope.NasKindCard(
                 imageVector = icon,
                 contentDescription = null,
                 tint = if (selected) accentColor else secondaryTextColor,
-                modifier = Modifier.size(22.dp)
+                modifier = Modifier.size(26.dp)
             )
         }
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = count.toString(),
-            color = if (selected) accentColor else textColor,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Bold
-        )
-        Text(
-            text = kind.label,
-            color = if (selected) accentColor else secondaryTextColor,
-            fontSize = 11.sp,
-            maxLines = 1
-        )
+        Spacer(Modifier.width(12.dp))
+        // 中间：名称 + 数量
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = kind.label,
+                color = textColor,
+                fontWeight = FontWeight.Medium,
+                fontSize = 16.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = "$count 项",
+                color = secondaryTextColor,
+                fontSize = 13.sp
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        // 右侧：选择圆点
+        Box(
+            modifier = Modifier.size(28.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            if (selected) {
+                Icon(
+                    imageVector = Icons.Filled.CheckCircle,
+                    contentDescription = "已选中",
+                    tint = accentColor,
+                    modifier = Modifier.size(28.dp)
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(22.dp)
+                        .border(2.dp, secondaryTextColor.copy(alpha = 0.4f), CircleShape)
+                )
+            }
+        }
     }
 }
 
