@@ -1936,7 +1936,15 @@ fun DeckScreen(
             nasBacklogCounts = nasBacklogCounts,
             selectedNasKinds = selectedNasKinds,
             onToggleNasKind = { kind ->
-                selectedNasKinds = if (kind in selectedNasKinds) selectedNasKinds - kind else selectedNasKinds + kind
+                // 隔离区与另外三类互斥：隔离区是"送回去"，另外三类是"弄走"，同一手势做相反的事会搞混。
+                selectedNasKinds = when {
+                    kind == com.liangqing.photos.deck.DeckListKind.QUARANTINE ->
+                        if (kind in selectedNasKinds) emptySet() else setOf(kind)
+                    kind in selectedNasKinds ->
+                        selectedNasKinds - kind
+                    else ->
+                        (selectedNasKinds - com.liangqing.photos.deck.DeckListKind.QUARANTINE) + kind
+                }
             },
             onStartNasCleanup = {
                 // 先把清单摊成牌堆条目，再进整理模式。加载在本机批次之后（先手机后 NAS）。
