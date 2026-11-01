@@ -212,7 +212,7 @@ fun SettingsScreen(
     // 底栏状态
     var showThemeSheet by remember { mutableStateOf(false) }
     // 回收站「彻底删除方式」选择弹窗 + 当前值（写偏好后刷新显示）
-    var showDeleteModeDialog by remember { mutableStateOf(false) }
+    var showDeleteModeSheet by remember { mutableStateOf(false) }
     var deleteMode by remember { mutableStateOf(preferences.recycleDeleteMode) }
     var showTopBarModeSheet by remember { mutableStateOf(false) }
     var showRecommendModeSheet by remember { mutableStateOf(false) }
@@ -344,6 +344,19 @@ fun SettingsScreen(
                         HapticFeedback.lightTap(context)
                         showRecommendModeSheet = true
                     }
+                )
+
+                Divider(isDarkTheme)
+
+                // 彻底删除方式：两层回收站的最后一层怎么删
+                SettingsItem(
+                    icon = Icons.Outlined.DeleteSweep,
+                    iconTint = Color(0xFF0A84FF),
+                    title = "彻底删除方式",
+                    value = if (preferences.isRecycleDeleteViaSystem) "经系统最近删除" else "直接删除",
+                    textColor = textColor,
+                    secondaryTextColor = secondaryTextColor,
+                    onClick = { showDeleteModeSheet = true }
                 )
                 
                 Divider(isDarkTheme)
@@ -493,64 +506,8 @@ fun SettingsScreen(
                         onClick = { }
                     )
 
-                    Divider(isDarkTheme)
 
-                    // 彻底删除方式：直接删 / 先进系统「最近删除」多一层保险
-                    SettingsItem(
-                        icon = Icons.Outlined.DeleteSweep,
-                        iconTint = Color(0xFF0A84FF),
-                        title = "彻底删除方式",
-                        value = if (preferences.isRecycleDeleteViaSystem) "经系统最近删除" else "直接删除",
-                        textColor = textColor,
-                        secondaryTextColor = secondaryTextColor,
-                        onClick = { showDeleteModeDialog = true }
-                    )
                 }
-            }
-
-            // ========== 回收站「彻底删除方式」选择弹窗 ==========
-            if (showDeleteModeDialog) {
-                androidx.compose.material3.AlertDialog(
-                    onDismissRequest = { showDeleteModeDialog = false },
-                    title = { Text("彻底删除方式") },
-                    text = {
-                        Column {
-                            listOf(
-                                "direct" to "直接删除",
-                                "system" to "经系统最近删除（30 天内可在系统相册捞回）"
-                            ).forEach { (mode, label) ->
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable {
-                                            deleteMode = mode
-                                            preferences.recycleDeleteMode = mode
-                                            showDeleteModeDialog = false
-                                        }
-                                        .padding(vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    androidx.compose.material3.RadioButton(
-                                        selected = deleteMode == mode,
-                                        onClick = {
-                                            deleteMode = mode
-                                            preferences.recycleDeleteMode = mode
-                                            showDeleteModeDialog = false
-                                        }
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(label, color = textColor, fontSize = 15.sp)
-                                }
-                            }
-                        }
-                    },
-                    confirmButton = {},
-                    dismissButton = {
-                        TextButton(onClick = { showDeleteModeDialog = false }) {
-                            Text("取消", color = Color(0xFF007AFF))
-                        }
-                    }
-                )
             }
 
             Spacer(modifier = Modifier.height(28.dp))
@@ -766,6 +723,37 @@ fun SettingsScreen(
                     preferences.recommendMode = RecommendMode.SIZE_ASC
                     onRecommendModeChange()
                     showRecommendModeSheet = false
+                }
+            }
+        }
+        if (showDeleteModeSheet) {
+            CustomBottomSheet(
+                title = "彻底删除方式",
+                onDismiss = { showDeleteModeSheet = false },
+                containerColor = cardColor,
+                textColor = textColor
+            ) {
+                OptionItem(
+                    title = "直接删除",
+                    subtitle = "照片先进 App 回收站；在回收站点「彻底删除」后直接删掉，不可恢复",
+                    isSelected = deleteMode == "direct",
+                    accentColor = accentColor,
+                    textColor = textColor
+                ) {
+                    deleteMode = "direct"
+                    preferences.recycleDeleteMode = "direct"
+                    showDeleteModeSheet = false
+                }
+                OptionItem(
+                    title = "经系统最近删除",
+                    subtitle = "照片先进 App 回收站；在回收站点「彻底删除」后移入系统相册的「最近删除」，30 天内还能在系统相册捞回",
+                    isSelected = deleteMode == "system",
+                    accentColor = accentColor,
+                    textColor = textColor
+                ) {
+                    deleteMode = "system"
+                    preferences.recycleDeleteMode = "system"
+                    showDeleteModeSheet = false
                 }
             }
         }

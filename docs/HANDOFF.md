@@ -85,9 +85,10 @@ $ADB shell monkey -p com.liangqing.photos -c android.intent.category.LAUNCHER 1
 ## 4. 版本与产物
 
 - `versionCode = 84`，`versionName = "0.42.5-liangqing"`（`app/build.gradle.kts`）
-- 根目录已有：r68 ×3、r69～r89 共 26 个 APK
-- r89 已于 2026-11-01 出货：`两清-r89-回收站删除方式设置-0.42.5.apk`（spec 第 83 条已补；
-  回收站「彻底删除方式」设置：直接删/经系统最近删除，真机验证通过）。
+- 根目录已有：r68 ×3、r69～r90 共 27 个 APK
+- r90 已于 2026-11-01 出货：`两清-r90-删除方式迁移与文案-0.42.6.apk`（spec 第 84 条已补；
+  彻底删除方式迁「浏览体验」组推荐模式下方 + BottomSheet 对齐 + 两层流程文案）。
+- r89 同日出货：`两清-r89-回收站删除方式设置-0.42.5.apk`（spec 第 83 条；回收站「彻底删除方式」设置，真机验证通过）。
 - r88 同日出货：`两清-r88-回收站视频首帧-0.42.4.apk`（spec 第 82 条已补；
   回收站视频项用 MediaMetadataRetriever 取首帧+播放角标+占位底色，修「显示不全」）。
   单测基线 463 / 0 / 8。
