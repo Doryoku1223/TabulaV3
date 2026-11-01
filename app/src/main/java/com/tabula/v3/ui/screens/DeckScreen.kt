@@ -137,6 +137,8 @@ import com.tabula.v3.data.repository.AlbumCleanupEngine
 import com.tabula.v3.data.repository.AlbumCleanupInfo
 import com.tabula.v3.data.repository.AlbumCleanupBatch
 import com.tabula.v3.di.CoilSetup
+import com.liangqing.photos.ui.isVideoName
+import com.liangqing.photos.ui.mimeFromName
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -390,20 +392,73 @@ fun DeckScreen(
         )
     )
     val nasBacklogCounts = remember(
-        nasViewModel.stickyBacklog, nasViewModel.state, nasViewModel.quarantineCount, nasViewModel.nasEnabled
+        nasViewModel.stickyBacklog, nasViewModel.state, nasViewModel.quarantineCount, nasViewModel.nasEnabled,
+        nasViewModel.quarantineItems, cleanupScope
     ) {
         if (!nasViewModel.nasEnabled) {
             null
         } else {
             // 读粘性结论：自动扫描把 state 切到 Scanning 时四行计数不清零，扫完直接换新值。
+            // 时间/类型筛选对 NAS 四项也生效：按 cleanupScope 过滤每类条目后再计数。
             val report = nasViewModel.stickyBacklog
+            val scope = cleanupScope
+            val now = System.currentTimeMillis()
+            val cal = java.util.Calendar.getInstance()
+
+            fun timeOk(millis: Long?): Boolean {
+                if (millis == null) return scope.time == com.tabula.v3.data.model.TimePreset.ALL
+                val itemCal = java.util.Calendar.getInstance().apply { timeInMillis = millis }
+                val nowCal = java.util.Calendar.getInstance()
+                return when (scope.time) {
+                    com.tabula.v3.data.model.TimePreset.ALL -> true
+                    com.tabula.v3.data.model.TimePreset.TODAY ->
+                        itemCal.get(java.util.Calendar.YEAR) == nowCal.get(java.util.Calendar.YEAR) &&
+                        itemCal.get(java.util.Calendar.DAY_OF_YEAR) == nowCal.get(java.util.Calendar.DAY_OF_YEAR)
+                    com.tabula.v3.data.model.TimePreset.ANNIVERSARY ->
+                        itemCal.get(java.util.Calendar.MONTH) == nowCal.get(java.util.Calendar.MONTH) &&
+                        itemCal.get(java.util.Calendar.DAY_OF_MONTH) == nowCal.get(java.util.Calendar.DAY_OF_MONTH)
+                    else -> true
+                }
+            }
+            fun typeOk(name: String, isVid: Boolean): Boolean {
+                if (scope.filter == com.tabula.v3.data.model.MediaFilter.ALL) return true
+                val signals = com.tabula.v3.data.model.MediaSignals(
+                    isVideo = isVid, mimeType = mimeFromName(name),
+                    relativePath = "", displayName = name
+                )
+                return com.tabula.v3.data.model.MediaClassification.matches(signals, scope.filter)
+            }
+
+            val fNas = report?.nasOnly?.filter { item ->
+                val name = item.identity.key.substringBeforeLast('@')
+                timeOk(item.lastModifiedMillis) && typeOk(name, isVideoName(name))
+            } ?: emptyList()
+            val fPhone = report?.phoneOnly?.filter { item ->
+                timeOk(item.takenAtMillis) &&
+                typeOk(item.identity.key.substringBeforeLast('@'), item.mediaType == com.liangqing.photos.sync.MediaType.VIDEO)
+            } ?: emptyList()
+            val fMismatch = report?.sizeMismatch?.filter { item ->
+                timeOk(item.timeMillis) && typeOk(item.displayName, item.isVideo)
+            } ?: emptyList()
+            val fQuarantine = nasViewModel.quarantineItems.filter { item ->
+                timeOk(item.lastModifiedMillis) && typeOk(item.displayName, isVideoName(item.displayName))
+            }
+
             com.tabula.v3.ui.components.NasBacklogCounts(
-                nasOnly = report?.nasOnly?.size ?: 0,
-                phoneOnly = report?.phoneOnly?.size ?: 0,
-                sizeMismatch = report?.sizeMismatch?.size ?: 0,
-                quarantine = nasViewModel.quarantineCount.coerceAtLeast(0),
+                nasOnly = fNas.size,
+                phoneOnly = fPhone.size,
+                sizeMismatch = fMismatch.size,
+                quarantine = fQuarantine.size,
                 fromCache = nasViewModel.showingCachedBacklog,
-                fromScan = report != null
+                fromScan = report != null,
+                phoneOnlyCoverUri = report?.phoneOnly
+                    ?.firstOrNull { it.mediaType == com.liangqing.photos.sync.MediaType.IMAGE }
+                    ?.uris?.firstOrNull(),
+                sizeMismatchCoverUri = report?.sizeMismatch
+                    ?.firstOrNull { !it.isVideo }
+                    ?.phoneUris?.firstOrNull(),
+                nasOnlyCoverPath = report?.nasOnly?.firstOrNull()?.paths?.firstOrNull(),
+                quarantineCoverPath = nasViewModel.quarantineCoverPath
             )
         }
     }
@@ -1937,6 +1992,8 @@ fun DeckScreen(
                 showAlbumCleanupSheet = false
             },
             nasBacklogCounts = nasBacklogCounts,
+            nasUrlFor = nasViewModel::urlFor,
+            nasAuthHeader = nasViewModel::authHeader,
             selectedNasKinds = selectedNasKinds,
             onToggleNasKind = { kind ->
                 // 隔离区与另外三类互斥：隔离区是"送回去"，另外三类是"弄走"，同一手势做相反的事会搞混。

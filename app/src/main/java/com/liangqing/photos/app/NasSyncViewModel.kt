@@ -122,6 +122,10 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
     var quarantineCoverPath: String? by mutableStateOf(null)
         private set
 
+    /** 隔离区完整条目列表（含时间戳），供整理范围的时间/类型筛选使用。 */
+    var quarantineItems: List<com.liangqing.photos.nas.QuarantinedItem> by mutableStateOf(emptyList())
+        private set
+
     private var quarantineCountJob: Job? = null
 
     /** 读一次隔离区（只数条数）。失败就保留旧值 —— 计数不准不该让图库里出现错误提示。 */
@@ -142,6 +146,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                 quarantineCount = listing.items.size
                 preferences.quarantineCount = listing.items.size
                 quarantineCoverPath = listing.items.firstOrNull()?.path?.value
+                quarantineItems = listing.items
             } catch (_: Exception) {
                 // 读不到就沿用旧计数；这里没有用户动作，不该弹错误。
             } finally {

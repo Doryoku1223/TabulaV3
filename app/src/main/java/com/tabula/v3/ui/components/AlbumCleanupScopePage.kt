@@ -70,6 +70,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
@@ -422,6 +423,9 @@ fun AlbumCleanupScopePage(
     videosBlockedByPermission: Boolean = false,
     /** NAS 四个清单的条数摘要；为空表示还没有可用的扫描结论。 */
     nasBacklogCounts: NasBacklogCounts? = null,
+    /** NAS 侧封面加载（路径→URL / Basic 头）。null 时 NAS 封面退回图标。 */
+    nasUrlFor: ((String) -> String)? = null,
+    nasAuthHeader: (() -> String)? = null,
     /** 勾选了哪几类 NAS 清单。空 = 还没选，此时不给"开始整理"。 */
     selectedNasKinds: Set<com.liangqing.photos.deck.DeckListKind> = emptySet(),
     onToggleNasKind: (com.liangqing.photos.deck.DeckListKind) -> Unit = {},
@@ -682,6 +686,8 @@ fun AlbumCleanupScopePage(
                 CleanupMode.NAS -> {
                     NasBacklogSection(
                         counts = nasBacklogCounts,
+                        nasUrlFor = nasUrlFor,
+                        nasAuthHeader = nasAuthHeader,
                         selected = selectedNasKinds,
                         onToggle = onToggleNasKind,
                         textColor = textColor,
@@ -1421,6 +1427,11 @@ data class NasBacklogCounts(
     val phoneOnly: Int,
     val sizeMismatch: Int,
     val quarantine: Int,
+    /** 各清单第一条的封面：手机侧 content:// 或 NAS 侧路径，给整理范围列表项当缩略图。 */
+    val phoneOnlyCoverUri: String? = null,
+    val sizeMismatchCoverUri: String? = null,
+    val nasOnlyCoverPath: String? = null,
+    val quarantineCoverPath: String? = null,
     /** 结论来自缓存、还没对齐：界面要说明"正在后台刷新"。 */
     val fromCache: Boolean = false,
     /**
@@ -1442,6 +1453,8 @@ data class NasBacklogCounts(
 @Composable
 private fun NasBacklogSection(
     counts: NasBacklogCounts?,
+    nasUrlFor: ((String) -> String)? = null,
+    nasAuthHeader: (() -> String)? = null,
     selected: Set<com.liangqing.photos.deck.DeckListKind>,
     onToggle: (com.liangqing.photos.deck.DeckListKind) -> Unit,
     textColor: Color,
@@ -1481,10 +1494,25 @@ private fun NasBacklogSection(
         )
         Column(Modifier.fillMaxWidth()) {
             nasKinds.forEach { (kind, count) ->
+                val coverUri = when (kind) {
+                    com.liangqing.photos.deck.DeckListKind.NAS_ONLY -> null
+                    com.liangqing.photos.deck.DeckListKind.PHONE_ONLY -> counts.phoneOnlyCoverUri
+                    com.liangqing.photos.deck.DeckListKind.SIZE_MISMATCH -> counts.sizeMismatchCoverUri
+                    com.liangqing.photos.deck.DeckListKind.QUARANTINE -> null
+                }
+                val coverNasPath = when (kind) {
+                    com.liangqing.photos.deck.DeckListKind.NAS_ONLY -> counts.nasOnlyCoverPath
+                    com.liangqing.photos.deck.DeckListKind.QUARANTINE -> counts.quarantineCoverPath
+                    else -> null
+                }
                 NasKindListItem(
                     kind = kind,
                     count = count,
                     selected = kind in selected,
+                    coverLocalUri = coverUri,
+                    coverNasPath = coverNasPath,
+                    nasUrlFor = nasUrlFor,
+                    nasAuthHeader = nasAuthHeader,
                     onToggle = onToggle,
                     textColor = textColor,
                     secondaryTextColor = secondaryTextColor,
@@ -1518,12 +1546,17 @@ private fun NasKindListItem(
     kind: com.liangqing.photos.deck.DeckListKind,
     count: Int,
     selected: Boolean,
+    coverLocalUri: String?,
+    coverNasPath: String?,
+    nasUrlFor: ((String) -> String)? = null,
+    nasAuthHeader: (() -> String)? = null,
     onToggle: (com.liangqing.photos.deck.DeckListKind) -> Unit,
     textColor: Color,
     secondaryTextColor: Color,
     isDarkTheme: Boolean,
     accentColor: Color
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val icon = when (kind) {
         com.liangqing.photos.deck.DeckListKind.NAS_ONLY -> Icons.Outlined.CloudDone
         com.liangqing.photos.deck.DeckListKind.PHONE_ONLY -> Icons.Outlined.Smartphone
@@ -1543,7 +1576,7 @@ private fun NasKindListItem(
             .padding(horizontal = 24.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // 左侧：56dp 图标块
+        // 左侧：56dp 缩略图块。有真实封面（手机侧 URI 或 NAS 远端）就显示图，否则退回图标。
         Box(
             modifier = Modifier
                 .size(56.dp)
@@ -1557,12 +1590,25 @@ private fun NasKindListItem(
                 ),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (selected) accentColor else secondaryTextColor,
-                modifier = Modifier.size(26.dp)
-            )
+            when {
+                coverLocalUri != null -> coil.compose.AsyncImage(
+                    model = coverLocalUri,
+                    contentDescription = null,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                coverNasPath != null && nasUrlFor != null && nasAuthHeader != null -> NasCoverRemoteThumb(
+                    nasPath = coverNasPath,
+                    urlFor = nasUrlFor,
+                    authHeader = nasAuthHeader
+                )
+                else -> Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = if (selected) accentColor else secondaryTextColor,
+                    modifier = Modifier.size(26.dp)
+                )
+            }
         }
         Spacer(Modifier.width(12.dp))
         // 中间：名称 + 数量
@@ -1605,3 +1651,40 @@ private fun NasKindListItem(
     }
 }
 
+
+/**
+ * NAS 远端封面缩略图：图片取缩略图、视频取首帧，复用既有 WebDAV 管线（限流+缓存）。
+ * 失败静默——封面是装饰，不报错。
+ */
+@Composable
+private fun NasCoverRemoteThumb(
+    nasPath: String,
+    urlFor: (String) -> String,
+    authHeader: () -> String
+) {
+    var bitmap by androidx.compose.runtime.remember(nasPath) {
+        androidx.compose.runtime.mutableStateOf<android.graphics.Bitmap?>(null)
+    }
+    androidx.compose.runtime.LaunchedEffect(nasPath) {
+        val loaded = com.liangqing.photos.ui.loadImageThumbnail(
+            url = urlFor(nasPath),
+            authHeader = authHeader(),
+            targetPx = 160,
+            prefixOnly = false
+        ) ?: com.liangqing.photos.ui.loadVideoFrame(
+            url = urlFor(nasPath),
+            authHeader = authHeader(),
+            targetPx = 160
+        )
+        if (loaded != null) bitmap = loaded
+    }
+    val decoded = bitmap
+    if (decoded != null) {
+        androidx.compose.foundation.Image(
+            bitmap = decoded.asImageBitmap(),
+            contentDescription = null,
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+}

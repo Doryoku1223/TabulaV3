@@ -638,6 +638,11 @@ fun TabulaApp(
                     val success = result.deleted.isNotEmpty()
                     Log.d("TabulaApp", "Deleted: ${image.displayName}, success=$success")
                     recordCullIntent(listOf(image), result.deleted)
+                    // 相册页删除的照片也要进 App 内回收站——之前只有牌堆删除走这里，回收站因此空白
+                    if (success) {
+                        deletedImages = deletedImages + image.copy(deletedAt = System.currentTimeMillis())
+                        recycleBinManager.addToRecycleBin(image)
+                    }
                     onResult(success)
                 }
                 is FileOperationManager.DeleteResult.NeedsPermission -> {
@@ -649,6 +654,10 @@ fun TabulaApp(
                                 val success = actuallyDeleted.isNotEmpty()
                                 Log.d("TabulaApp", "Delete permission granted for: ${image.displayName}, verified=$success")
                                 recordCullIntent(listOf(image), actuallyDeleted)
+                                if (success) {
+                                    deletedImages = deletedImages + image.copy(deletedAt = System.currentTimeMillis())
+                                    recycleBinManager.addToRecycleBin(image)
+                                }
                                 onResult(success)
                             }
                         } else {
@@ -681,6 +690,13 @@ fun TabulaApp(
                     val success = result.deleted.size == images.size
                     Log.d("TabulaApp", "Deleted batch: ${result.deleted.size}/${images.size}")
                     recordCullIntent(images, result.deleted)
+                    // 相册页批量删除的照片也要进 App 内回收站（修"回收站空白"bug）
+                    val deletedSet = result.deleted
+                    val deletedFiles = images.filter { deletedSet.contains(it.uri) }
+                    if (deletedFiles.isNotEmpty()) {
+                        deletedImages = deletedImages + deletedFiles.map { it.copy(deletedAt = System.currentTimeMillis()) }
+                        deletedFiles.forEach { recycleBinManager.addToRecycleBin(it) }
+                    }
                     onResult(success)
                 }
                 is FileOperationManager.DeleteResult.NeedsPermission -> {
@@ -692,6 +708,12 @@ fun TabulaApp(
                                 val success = actuallyDeleted.size == images.size
                                 Log.d("TabulaApp", "Delete permission granted for batch: ${actuallyDeleted.size}/${images.size}")
                                 recordCullIntent(images, actuallyDeleted)
+                                val deletedSet = actuallyDeleted
+                                val deletedFiles = images.filter { deletedSet.contains(it.uri) }
+                                if (deletedFiles.isNotEmpty()) {
+                                    deletedImages = deletedImages + deletedFiles.map { it.copy(deletedAt = System.currentTimeMillis()) }
+                                    deletedFiles.forEach { recycleBinManager.addToRecycleBin(it) }
+                                }
                                 onResult(success)
                             }
                         } else {

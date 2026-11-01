@@ -1212,3 +1212,17 @@ Pictures/...  →  Pictures        （后续按需增删）
 - **蓝色统一（审计 U1）**：0xFF0A84FF（23 处）统一为 0xFF007AFF，涉及 CollectionScreen/CollectionPages/NasSyncScreen/SettingsScreen/MediaBrowser。
 - **类型筛选**：整理范围 NAS 段的时间/类型筛选保留可见（用户纠正：需要对 NAS 相册生效，后续做 NAS 侧类型过滤）。
 - 单测 463/0/8。出货包 两清-r85-混合修复-0.42.0.apk。
+
+80. ✅ **r86 NAS 列表项真实缩略图 + 回收站空白 bug 修复（用户反馈）**
+- **整理范围 NAS 段真实封面**：四项列表项左侧从图标占位改为真实缩略图——手机独有/大小不同取手机侧 content://（Coil），
+NAS 独有/隔离区取各清单第一条的 NAS 路径走 WebDAV 管线（NasCoverRemoteThumb，复用 loadImageThumbnail/loadVideoFrame）。
+封面经 NasBacklogCounts 新增四个字段从 DeckScreen 传入，没有封面才退回图标。
+- **回收站空白 bug 修复**：根因——相册页删除（performDelete/performDeleteBatch 的 Success 与 NeedsPermission 四个分支）
+只调 recordCullIntent 记录镜像意图，**没有 addToRecycleBin**，所以从相册页删的照片 App 回收站列表是空白的
+（只有牌堆删除走 addToRecycleBin）。修复：四个删除成功分支都补上 deletedImages 状态更新 + addToRecycleBin。
+- **时间/类型筛选对 NAS 生效**（接上轮）：DeckScreen 的 nasBacklogCounts 计算改为按 cleanupScope 过滤——
+NAS 独有按 lastModifiedMillis、手机独有按 takenAtMillis、大小不同按 timeMillis、隔离区按 lastModifiedMillis
+匹配时间预设（今天/往年今日），类型按文件名后缀推 MIME 走 MediaClassification。
+- **U2 查看器统一**列入下一轮主项：以 SwipeableViewerOverlay 为基础（翻页/缩放/Genie 入场），
+移植 MediaViewerOverlay 的信息抽屉/视频控制栏/8 秒看门狗，NAS 远端 URI 支持。
+- 单测 463/0/8。出货包 两清-r86-封面缩略图与回收站修复-0.42.2.apk。
