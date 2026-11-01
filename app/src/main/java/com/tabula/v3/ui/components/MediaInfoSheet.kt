@@ -363,6 +363,10 @@ fun VideoPlayerSurface(
     //
     // 高度必须自己算：内层 Column 的高度是无界的，里面再写 `weight(fill = false)` 会算成 0，
     // 结果整块只剩控制栏居中 —— 看起来就是"画面跑最顶、进度条跑最底"（实测踩过）。
+    //
+    // 宽高都要按比例精确算出，不能用 fillMaxWidth + 高度裁剪：详情抽屉把可用高度压小后，
+    // VideoView 会在比自己比例更宽的 View 里按自身尺寸重排，surface 默认锚在左上 ——
+    // 用户报的"画面变小跑到左上角"就是这个。View 与视频比例完全一致时没有这个问题。
     val controlsHeight = 56.dp
     BoxWithConstraints(
         Modifier
@@ -373,14 +377,19 @@ fun VideoPlayerSurface(
     ) {
         val availableHeight = maxHeight - controlsHeight
         val videoAspect = if (videoAspectRatio > 0f) videoAspectRatio else 16f / 9f
-        val videoHeight = (maxWidth / videoAspect).coerceAtMost(availableHeight).coerceAtLeast(0.dp)
+        var videoWidth = maxWidth
+        var videoHeight = maxWidth / videoAspect
+        if (videoHeight > availableHeight) {
+            videoHeight = availableHeight
+            videoWidth = availableHeight * videoAspect
+        }
         Column(
-            Modifier.fillMaxWidth(),
+            Modifier.width(videoWidth),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box(
                 Modifier
-                    .fillMaxWidth()
+                    .width(videoWidth)
                     .height(videoHeight)
                     .pointerInput(Unit) {
                         detectTapGestures { controlsVisible = !controlsVisible }
@@ -443,10 +452,10 @@ fun VideoPlayerSurface(
                 }
             }
 
-                // 控制栏：紧贴在画面下方，与画面同属一块，不覆盖画面内容。
+                // 控制栏：紧贴在画面下方，与画面同属一块、同宽，不覆盖画面内容。
                 Box(
                     Modifier
-                        .fillMaxWidth()
+                        .width(videoWidth)
                         .height(56.dp)
                         .background(Color.Black)
                 ) {
