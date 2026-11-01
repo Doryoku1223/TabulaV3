@@ -1407,3 +1407,19 @@ url/authHeader/facts/aspectRatio），与本地 images 二选一；Pager 统一�
 - **验证**：编译+单测 BUILD SUCCESSFUL；模拟器冒烟无崩溃。远端竖图撑满效果需 NAS 真连接，
   **未实测**——待真机验收（手机独有页可用真机积压数据验证）。
 - 出货包 两清-r100-查看器尺寸对齐-0.43.8.apk（versionCode 97）。
+
+95. ✅ **r101（用户反馈：NAS 清单选中图片无动画 + 底部处理方式 UI 不统一）查看器入场动画 + 动作栏统一**
+- **入场动画**：相册页/系统相册/牌堆点开查看器有从卡片展开的 Genie 动画（传 sourceRect），四清单
+  与隔离区此前不传 → 回退中央方块，用户感知"没有动画效果"。修复：MediaBrowser 网格/列表项
+  onGloballyPositioned 持坐标，单击时 boundsInRoot 回传（onOpen 签名改 (id, SourceRect)），
+  CollectionScreen 透传，四个页面（NAS 独有/手机独有/大小不同/隔离区）都存 viewingRect 传给
+  SwipeableViewerState.sourceRect —— 与相册页同一条动画链路。
+- **底部动作栏统一**：相册页批量底栏是「渐变底 + 28dp 彩色图标 + 12sp 文字纵排」，四清单/隔离区
+  此前是「实底 + Material 胶囊按钮横排」，同一 App 两套"照片处理方式"。统一到相册页形态：
+  新共享构件 BatchActionItem（图标纵排）/BatchActionRow（SpaceEvenly 容器），BatchBar 外壳改
+  渐变底（透明→95% 黑/白）。四页动作：NAS 独有=忽略(灰)+隔离(金)、手机独有=忽略(灰)+移入回收站(红)、
+  大小不同=移入隔离区(金)、隔离区=还原(绿)+删除(红)。
+- **验证（模拟器实测）**：NAS 独有清单长按进选择 → 底栏即新形态（忽略/隔离图标纵排，截图确认）；
+  点开一张竖图 → 页面撑满全高、页码 26182/30022 定位正确、信息胶囊正常、无崩溃。Genie 动画为
+  瞬态过程截图无法呈现，代码路径与相册页同构，待真机确认手感。
+- 出货包 两清-r101-查看器动画与动作栏统一-0.43.9.apk（versionCode 98）。

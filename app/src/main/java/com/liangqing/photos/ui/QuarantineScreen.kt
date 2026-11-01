@@ -15,6 +15,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.PlayCircleOutline
 import androidx.compose.material3.AlertDialog
@@ -69,6 +73,7 @@ fun QuarantineScreen(onBack: () -> Unit) {
 
     var confirmDelete by remember { mutableStateOf(false) }
     var viewing by remember { mutableStateOf<QuarantinedItem?>(null) }
+    var viewingRect by remember { mutableStateOf(com.tabula.v3.ui.components.SourceRect()) }
     var pendingDelete by remember { mutableStateOf<List<QuarantinedItem>>(emptyList()) }
     // 网格里已经解出来的位图复用给查看器，点开立刻有画面
     val frames = remember { androidx.compose.runtime.mutableStateMapOf<String, Bitmap>() }
@@ -106,7 +111,7 @@ fun QuarantineScreen(onBack: () -> Unit) {
             else -> "隔离区是空的。"
         },
         onBack = onBack,
-        onOpen = { id -> viewing = byId[id] },
+        onOpen = { id, rect -> viewing = byId[id]; viewingRect = rect },
         notice = {
             vm.lastActionMessage?.let { message ->
                 Text(
@@ -135,29 +140,25 @@ fun QuarantineScreen(onBack: () -> Unit) {
         },
         actions = { selected ->
             val picked = items.filter { it.path.value in selected }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                OutlinedButton(
-                    onClick = { vm.restoreMany(picked) },
-                    enabled = picked.isNotEmpty() && !vm.working,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.weight(1f)
-                ) { Text("还原 ${picked.size}", fontSize = 13.sp) }
-                Button(
+            // 底部动作与相册页同一形态：图标纵排。
+            com.tabula.v3.ui.components.BatchActionRow {
+                com.tabula.v3.ui.components.BatchActionItem(
+                    icon = Icons.Outlined.Restore,
+                    label = "还原",
+                    tint = Color(0xFF30D158),
+                    onClick = { if (picked.isNotEmpty() && !vm.working) vm.restoreMany(picked) }
+                )
+                com.tabula.v3.ui.components.BatchActionItem(
+                    icon = Icons.Outlined.Delete,
+                    label = "删除",
+                    tint = Color(0xFFFF3B30),
                     onClick = {
-                        pendingDelete = picked
-                        confirmDelete = true
-                    },
-                    enabled = picked.isNotEmpty() && !vm.working,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFFFF3B30),
-                        contentColor = Color.White,
-                        disabledContainerColor = Color(0xFFFF3B30).copy(alpha = 0.38f),
-                        disabledContentColor = Color.White.copy(alpha = 0.6f)
-                    ),
-                    shape = RoundedCornerShape(12.dp),
-                    elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
-                    modifier = Modifier.weight(1f)
-                ) { Text("删除 ${picked.size}", fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+                        if (picked.isNotEmpty() && !vm.working) {
+                            pendingDelete = picked
+                            confirmDelete = true
+                        }
+                    }
+                )
             }
         },
         thumbnail = { entry, thumbModifier ->
@@ -176,6 +177,7 @@ fun QuarantineScreen(onBack: () -> Unit) {
             viewerState = SwipeableViewerState(
                 images = emptyList(),
                 initialIndex = initialIndex,
+                sourceRect = viewingRect,
                 remoteItems = items.map { entry ->
                     RemoteViewerEntry(
                         key = entry.path.value,

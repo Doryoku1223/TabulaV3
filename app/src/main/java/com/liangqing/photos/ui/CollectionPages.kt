@@ -5,6 +5,10 @@ import android.app.Application
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -60,6 +64,7 @@ fun NasOnlyCollectionScreen(onBack: () -> Unit) {
     val backlog = (vm.state as? SyncUiState.Planned)?.backlog
     val items = backlog?.nasOnly.orEmpty()
     var viewing by remember { mutableStateOf<NasOnlyItem?>(null) }
+    var viewingRect by remember { mutableStateOf(com.tabula.v3.ui.components.SourceRect()) }
 
     val byId = remember(items) { items.associateBy { it.identity.key } }
 
@@ -93,7 +98,7 @@ fun NasOnlyCollectionScreen(onBack: () -> Unit) {
             else -> "还没有扫描结果。回到「NAS 同步」点一次「扫描并预览」，这里才有清单。"
         },
         onBack = onBack,
-        onOpen = { id -> viewing = byId[id] },
+        onOpen = { id, rect -> viewing = byId[id]; viewingRect = rect },
         notice = {
             RescanNotice(vm, backlog == null)
             if (vm.ignoredCount > 0) {
@@ -113,23 +118,20 @@ fun NasOnlyCollectionScreen(onBack: () -> Unit) {
             }
         },
         actions = { selected ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                OutlinedButton(
-                    onClick = {
-                        vm.ignoreIdentities(selected)
-                    },
-                    enabled = selected.isNotEmpty(),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.weight(1f)
-                ) { Text("忽略 ${selected.size}", fontSize = 13.sp) }
-                Button(
-                    onClick = { vm.cleanBacklog(selected) },
-                    enabled = selected.isNotEmpty() && backlog?.canCleanUp == true,
-                    colors = goldButtonColors(),
-                    shape = RoundedCornerShape(12.dp),
-                    elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
-                    modifier = Modifier.weight(1.4f)
-                ) { Text("隔离 ${selected.size}", fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+            // 底部动作与相册页同一形态：图标纵排（用户反馈"照片处理方式的 UI 没统一"）。
+            com.tabula.v3.ui.components.BatchActionRow {
+                com.tabula.v3.ui.components.BatchActionItem(
+                    icon = androidx.compose.material.icons.Icons.Outlined.Block,
+                    label = "忽略",
+                    tint = Color(0xFF8E8E93),
+                    onClick = { if (selected.isNotEmpty()) vm.ignoreIdentities(selected) }
+                )
+                com.tabula.v3.ui.components.BatchActionItem(
+                    icon = androidx.compose.material.icons.Icons.Outlined.Inventory2,
+                    label = "隔离",
+                    tint = com.tabula.v3.ui.theme.TabulaColors.EyeGold,
+                    onClick = { if (selected.isNotEmpty() && backlog?.canCleanUp == true) vm.cleanBacklog(selected) }
+                )
             }
         },
         thumbnail = { entry, thumbModifier ->
@@ -150,6 +152,7 @@ fun NasOnlyCollectionScreen(onBack: () -> Unit) {
             viewerState = SwipeableViewerState(
                 images = emptyList(),
                 initialIndex = items.indexOfFirst { it.identity.key == item.identity.key }.coerceAtLeast(0),
+                sourceRect = viewingRect,
                 remoteItems = items.map { entry ->
                     val path = entry.paths.firstOrNull()
                     val name = entry.identity.key.substringBeforeLast('@')
@@ -186,6 +189,7 @@ fun PhoneOnlyCollectionScreen(
     val backlog = (vm.state as? SyncUiState.Planned)?.backlog
     val items = backlog?.phoneOnly.orEmpty()
     var viewing by remember { mutableStateOf<PhoneOnlyItem?>(null) }
+    var viewingRect by remember { mutableStateOf(com.tabula.v3.ui.components.SourceRect()) }
 
     val byId = remember(items) { items.associateBy { it.identity.key } }
 
@@ -218,7 +222,7 @@ fun PhoneOnlyCollectionScreen(
             else -> "还没有扫描结果。回到「NAS 同步」点一次「扫描并预览」，这里才有清单。"
         },
         onBack = onBack,
-        onOpen = { id -> viewing = byId[id] },
+        onOpen = { id, rect -> viewing = byId[id]; viewingRect = rect },
         notice = {
             RescanNotice(vm, backlog == null)
             // 待系统确认的移入回收站请求必须**始终**能看见：之前放在"有勾选才显示"的动作区里，
@@ -249,21 +253,19 @@ fun PhoneOnlyCollectionScreen(
         },
         actions = { selected ->
             val selectedItems = items.filter { it.identity.key in selected }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                OutlinedButton(
-                    onClick = { vm.ignoreIdentities(selected) },
-                    enabled = selectedItems.isNotEmpty(),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.weight(1f)
-                ) { Text("忽略 ${selectedItems.size}", fontSize = 13.sp) }
-                Button(
-                    onClick = { vm.deletePhoneOnly(selectedItems.flatMap { it.uris }) },
-                    enabled = selectedItems.isNotEmpty(),
-                    colors = goldButtonColors(),
-                    shape = RoundedCornerShape(12.dp),
-                    elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
-                    modifier = Modifier.weight(1.4f)
-                ) { Text("移入回收站 ${selectedItems.size}", fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+            com.tabula.v3.ui.components.BatchActionRow {
+                com.tabula.v3.ui.components.BatchActionItem(
+                    icon = androidx.compose.material.icons.Icons.Outlined.Block,
+                    label = "忽略",
+                    tint = Color(0xFF8E8E93),
+                    onClick = { if (selectedItems.isNotEmpty()) vm.ignoreIdentities(selected) }
+                )
+                com.tabula.v3.ui.components.BatchActionItem(
+                    icon = androidx.compose.material.icons.Icons.Outlined.Delete,
+                    label = "移入回收站",
+                    tint = Color(0xFFFF3B30),
+                    onClick = { if (selectedItems.isNotEmpty()) vm.deletePhoneOnly(selectedItems.flatMap { it.uris }) }
+                )
             }
         },
         thumbnail = { entry, thumbModifier ->
@@ -298,6 +300,7 @@ fun PhoneOnlyCollectionScreen(
             viewerState = SwipeableViewerState(
                 images = emptyList(),
                 initialIndex = items.indexOfFirst { it.identity.key == item.identity.key }.coerceAtLeast(0),
+                sourceRect = viewingRect,
                 remoteItems = items.map { entry ->
                     RemoteViewerEntry(
                         key = entry.identity.key,
@@ -328,6 +331,7 @@ fun SizeMismatchCollectionScreen(
     val backlog = (vm.state as? SyncUiState.Planned)?.backlog
     val items = backlog?.sizeMismatch.orEmpty()
     var viewing by remember { mutableStateOf<SizeMismatchItem?>(null) }
+    var viewingRect by remember { mutableStateOf(com.tabula.v3.ui.components.SourceRect()) }
 
     val byId = remember(items) { items.associateBy { it.nasIdentity.key + "|" + it.phoneIdentity.key } }
 
@@ -359,19 +363,21 @@ fun SizeMismatchCollectionScreen(
             else -> "还没有扫描结果。回到「NAS 同步」点一次「扫描并预览」，这里才有清单。"
         },
         onBack = onBack,
-        onOpen = { id -> viewing = byId[id] },
+        onOpen = { id, rect -> viewing = byId[id]; viewingRect = rect },
         notice = { RescanNotice(vm, backlog == null) },
         actions = { selected ->
             val picked = items.filter { it.nasIdentity.key + "|" + it.phoneIdentity.key in selected }
-            Button(
-                onClick = { vm.cleanBacklog(picked.map { it.nasIdentity.key }.toSet()) },
-                enabled = picked.isNotEmpty() && backlog?.canCleanUp == true,
-                colors = goldButtonColors(),
-                shape = RoundedCornerShape(12.dp),
-                elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("把选中的 ${picked.size} 个 NAS 旧版移入隔离区", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            com.tabula.v3.ui.components.BatchActionRow {
+                com.tabula.v3.ui.components.BatchActionItem(
+                    icon = androidx.compose.material.icons.Icons.Outlined.Inventory2,
+                    label = "移入隔离区",
+                    tint = com.tabula.v3.ui.theme.TabulaColors.EyeGold,
+                    onClick = {
+                        if (picked.isNotEmpty() && backlog?.canCleanUp == true) {
+                            vm.cleanBacklog(picked.map { it.nasIdentity.key }.toSet())
+                        }
+                    }
+                )
             }
         },
         thumbnail = { entry, thumbModifier ->
@@ -393,6 +399,7 @@ fun SizeMismatchCollectionScreen(
                 initialIndex = items.indexOfFirst {
                     it.nasIdentity.key == item.nasIdentity.key && it.phoneIdentity.key == item.phoneIdentity.key
                 }.coerceAtLeast(0),
+                sourceRect = viewingRect,
                 remoteItems = items.map { entry ->
                     val path = entry.nasPaths.firstOrNull()
                     val url = path?.let { vm.urlFor(it) } ?: ""

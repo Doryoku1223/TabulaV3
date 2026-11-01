@@ -39,6 +39,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -86,8 +89,12 @@ fun MediaBrowser(
      * 长按不走这里，见 [onSelect]。
      */
     onToggle: (String) -> Unit,
-    /** 单击 = 打开大图；长按 = 勾选（与系统相册一致）。 */
-    onOpen: (String) -> Unit = {},
+    /**
+     * 单击 = 打开大图；长按 = 勾选（与系统相册一致）。
+     * 回调带上被点格子的根坐标矩形 —— 查看器用它做从卡片展开的 Genie 入场动画
+     * （相册页/牌堆都有，四清单页此前没有，用户反馈"没有动画效果"）。
+     */
+    onOpen: (String, com.tabula.v3.ui.components.SourceRect) -> Unit = { _, _ -> },
     /**
      * 选择模式。为真时**单击即勾选**，不再需要长按 —— 几百张的清单里
      * "每一项都要长按"是无法接受的节奏。长按任意一张进入该模式。
@@ -222,13 +229,19 @@ fun MediaBrowser(
             ) {
                 items(items, key = { it.id }) { item ->
                     val isSelected = item.id in selected
+                    // 格子的根坐标：点开查看器时回传，入场动画从这张卡片展开。
+                    var itemCoords by remember(item.id) { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
                     Box(
                         Modifier
                             .aspectRatio(1f)
                             .clip(RoundedCornerShape(4.dp))
                             .background(tileColor)
+                            .onGloballyPositioned { itemCoords = it }
                             .combinedClickable(
-                                onClick = { if (selectionMode) onToggle(item.id) else onOpen(item.id) },
+                                onClick = {
+                                    if (selectionMode) onToggle(item.id)
+                                    else onOpen(item.id, rectOf(itemCoords))
+                                },
                                 onLongClick = { onSelect(item.id) }
                             )
                     ) {
@@ -276,13 +289,18 @@ fun MediaBrowser(
             ) {
                 items(items, key = { it.id }) { item ->
                     val isSelected = item.id in selected
+                    var itemCoords by remember(item.id) { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
                     Row(
                         Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
                             .background(tileColor)
+                            .onGloballyPositioned { itemCoords = it }
                             .combinedClickable(
-                                onClick = { if (selectionMode) onToggle(item.id) else onOpen(item.id) },
+                                onClick = {
+                                    if (selectionMode) onToggle(item.id)
+                                    else onOpen(item.id, rectOf(itemCoords))
+                                },
                                 onLongClick = { onSelect(item.id) }
                             )
                             .padding(8.dp),
@@ -424,5 +442,14 @@ private fun ModeChip(label: String, active: Boolean, textColor: Color, onClick: 
             .background(if (active) Color.White else Color.Transparent)
             .clickable { onClick() }
             .padding(horizontal = 10.dp, vertical = 5.dp)
+    )
+}
+
+/** 格子根坐标 → 查看器入场动画的源矩形；取不到就退默认（中央展开）。 */
+private fun rectOf(coords: LayoutCoordinates?): com.tabula.v3.ui.components.SourceRect {
+    val r = coords?.takeIf { it.isAttached }?.boundsInRoot()
+        ?: return com.tabula.v3.ui.components.SourceRect()
+    return com.tabula.v3.ui.components.SourceRect(
+        x = r.left, y = r.top, width = r.width, height = r.height, cornerRadius = 4f
     )
 }

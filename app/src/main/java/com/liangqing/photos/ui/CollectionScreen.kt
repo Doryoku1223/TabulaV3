@@ -214,7 +214,8 @@ fun CollectionScreen(
     entries: List<CollectionEntry>,
     emptyText: String,
     onBack: () -> Unit,
-    onOpen: (String) -> Unit,
+    /** 打开大图；带被点格子的根坐标矩形，查看器据此做 Genie 入场（与相册页一致）。 */
+    onOpen: (String, com.tabula.v3.ui.components.SourceRect) -> Unit,
     /** 额外的提示块（熔断说明、已忽略恢复等），放在筛选行下面。 */
     notice: (@Composable () -> Unit)? = null,
     /** 底部批量动作。只在有选中时可用，具体动作由四份清单各自决定。 */
@@ -423,10 +424,19 @@ private fun BatchBar(
     onExitSelection: () -> Unit,
     actions: @Composable () -> Unit
 ) {
+    // 底栏外壳与相册页批量栏一致：渐变底（透明→95%黑/白），动作区为图标纵排。
     Column(
         Modifier
             .fillMaxWidth()
-            .background(if (LocalIsDarkTheme.current) Color(0xFF1C1C1E) else Color.White)
+            .background(
+                brush = androidx.compose.ui.graphics.Brush.verticalGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        if (LocalIsDarkTheme.current) Color.Black.copy(alpha = 0.95f)
+                        else Color.White.copy(alpha = 0.95f)
+                    )
+                )
+            )
             .navigationBarsPadding()
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
