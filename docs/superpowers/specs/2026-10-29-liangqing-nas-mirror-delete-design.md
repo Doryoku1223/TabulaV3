@@ -1423,3 +1423,13 @@ url/authHeader/facts/aspectRatio），与本地 images 二选一；Pager 统一�
   点开一张竖图 → 页面撑满全高、页码 26182/30022 定位正确、信息胶囊正常、无崩溃。Genie 动画为
   瞬态过程截图无法呈现，代码路径与相册页同构，待真机确认手感。
 - 出货包 两清-r101-查看器动画与动作栏统一-0.43.9.apk（versionCode 98）。
+
+96. ✅ **r102（用户拍板：NAS 瓦片封面与图集同大，一行放不下就换行，不做横滑）**
+- **方案修正**：r99 用 LazyRow 横滑让四枚 140dp 瓦片与图集段同构——用户否了：要 FlowRow 一行
+  三个、宽度放不下就自然换到第二行（140dp 时一行只放得下 2 个，四枚呈 2×2），不做横向滚动。
+- **实现**：nas_tiles 从 LazyRow 改回 FlowRow（maxItemsInEachRow=3、横纵 spacedBy(12.dp)、
+  padding 16dp），NasGalleryTile 保持 r99 的 140dp/圆角 16dp/字号 14sp/12sp（与 AppAlbumCard
+  完全一致，不回退）。
+- **验证（模拟器截图实测）**：四枚 140dp 方块 2×2 左对齐排布，与上方「新建图集」瓦片同大小；
+  编译+单测 BUILD SUCCESSFUL。
+- 出货包 两清-r102-NAS瓦片140dp换行-0.43.10.apk（versionCode 99）。

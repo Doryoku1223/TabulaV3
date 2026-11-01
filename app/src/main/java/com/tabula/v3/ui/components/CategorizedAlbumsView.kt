@@ -416,27 +416,28 @@ fun CategorizedAlbumsView(
                     }
                 }
             }
-            // 四枚瓦片：与上方手机图集段同构 —— LazyRow 横向滑动、16dp 边距、12dp 间距、
-            // 140dp 方块卡。此前 FlowRow+SpaceEvenly 一行 3 个 100dp，与图集瓦片大小、
-            // 左缘、间距全都不齐（用户反馈"UI 没改到"），现在只有一种排法。
+            // 四枚瓦片：封面 140dp 与图集卡同大（用户拍板），布局用 FlowRow ——
+            // 一行最多放 3 个，宽度放不下就自然换到第二行（不做横向滚动）。
+            // 间距 12dp、圆角 16dp、字号 14sp/12sp 全部与 AppAlbumCard 一致。
             item(key = "nas_tiles") {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                androidx.compose.foundation.layout.FlowRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    maxItemsInEachRow = 3,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     nasRows.forEach { row ->
-                        item(key = row.kind.name) {
-                            NasGalleryTile(
-                                row = row,
-                                onClick = { onNasRowClick(row.kind) },
-                                textColor = textColor,
-                                secondaryTextColor = secondaryTextColor,
-                                isDarkTheme = isDarkTheme,
-                                nasUrlFor = nasUrlFor,
-                                nasAuthHeader = nasAuthHeader
-                            )
-                        }
+                        NasGalleryTile(
+                            row = row,
+                            onClick = { onNasRowClick(row.kind) },
+                            textColor = textColor,
+                            secondaryTextColor = secondaryTextColor,
+                            isDarkTheme = isDarkTheme,
+                            nasUrlFor = nasUrlFor,
+                            nasAuthHeader = nasAuthHeader
+                        )
                     }
                 }
             }
