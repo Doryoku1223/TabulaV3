@@ -274,28 +274,42 @@ private fun CleanupScopeSection(
                 color = accentColor
             )
         } else {
-            Text(
-                text = if (scanState.hasData) {
-                    "已扫 ${scanState.scannedItems} 项，命中 ${scanState.hits} 项实况/屏幕录制；媒体有增删时重扫一次即可。"
-                } else {
-                    "「实况」「屏幕录制」读不到系统列，要先全库扫一次才能筛。"
-                },
-                color = secondaryTextColor,
-                fontSize = 12.sp,
-                modifier = Modifier.padding(top = 14.dp)
-            )
-            androidx.compose.material3.TextButton(
-                onClick = {
-                    HapticFeedback.lightTap(context)
-                    onScan()
-                },
-                modifier = Modifier.padding(top = 2.dp)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = if (scanState.hasData) "重新扫描全库" else "扫描全库",
-                    color = accentColor,
-                    fontSize = 13.sp
+                    text = if (scanState.hasData) {
+                        "已扫 ${scanState.scannedItems} 项，命中 ${scanState.hits} 项"
+                    } else {
+                        "「实况」「屏幕录制」需先全库扫描"
+                    },
+                    color = secondaryTextColor,
+                    fontSize = 12.sp,
+                    modifier = Modifier.weight(1f)
                 )
+                // 扫描按钮与筛选 chip 同一外观（圆角描边），不再是一行裸文字
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(9.dp))
+                        .border(1.dp, accentColor.copy(alpha = 0.5f), RoundedCornerShape(9.dp))
+                        .clickable {
+                            HapticFeedback.lightTap(context)
+                            onScan()
+                        }
+                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (scanState.hasData) "重新扫描" else "扫描全库",
+                        color = accentColor,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
             }
         }
     }

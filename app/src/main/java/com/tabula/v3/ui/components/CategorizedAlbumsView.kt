@@ -377,8 +377,7 @@ fun CategorizedAlbumsView(
             }
         }
 
-        // NAS 四份清单：与系统相册、其他相册同一种行（封面块 + 名称 + 计数 + 箭头），
-        // 点进去就是与其它文件夹同一套浏览页。
+        // NAS 四份清单：呈现方式与 App 图集瓦片统一 —— 方块封面在上、名称/计数在下。
         if (nasRows != null) {
             // 序号被 nasHeaderIndex 复刻计算（见上）；改这里必须同步改那边。
             item(key = "nas_section_header") {
@@ -417,16 +416,26 @@ fun CategorizedAlbumsView(
                     }
                 }
             }
-            items(nasRows, key = { "nas_${it.kind.name}" }) { row ->
-                NasGalleryRowItem(
-                    row = row,
-                    onClick = { onNasRowClick(row.kind) },
-                    textColor = textColor,
-                    secondaryTextColor = secondaryTextColor,
-                    isDarkTheme = isDarkTheme,
-                    nasUrlFor = nasUrlFor,
-                    nasAuthHeader = nasAuthHeader
-                )
+            // 四枚瓦片放进一个 item 里的 Row，不再逐行竖排
+            item(key = "nas_tiles") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    nasRows.forEach { row ->
+                        NasGalleryTile(
+                            row = row,
+                            onClick = { onNasRowClick(row.kind) },
+                            textColor = textColor,
+                            secondaryTextColor = secondaryTextColor,
+                            isDarkTheme = isDarkTheme,
+                            nasUrlFor = nasUrlFor,
+                            nasAuthHeader = nasAuthHeader
+                        )
+                    }
+                }
             }
         }
 
@@ -823,13 +832,11 @@ private fun AppAlbumGridCard(
 }
 
 /**
- * NAS 清单行。几何尺寸逐条对齐 [SystemBucketRow]（60dp 封面块、16dp 间距、20dp 横向内边距、
- * 16sp 标题 / 13sp 计数、右侧箭头），这样它与「系统相册」那一段看起来是同一份列表。
- * 封面也向它看齐：手机侧有 content:// 就直接给 Coil；NAS 侧走 WebDAV 缩略图管线；
- * 都没有才退回图标占位。
+ * NAS 清单瓦片。呈现方式与 App 图集卡片统一：方块封面在上、名称/计数在下。
+ * 封面用真实缩略图（手机侧 content:// 或 NAS 侧 WebDAV），没有才退回图标占位。
  */
 @Composable
-private fun NasGalleryRowItem(
+private fun NasGalleryTile(
     row: com.liangqing.photos.deck.NasGalleryRow,
     onClick: () -> Unit,
     textColor: Color,
@@ -839,21 +846,19 @@ private fun NasGalleryRowItem(
     nasAuthHeader: (() -> String)? = null
 ) {
     val context = LocalContext.current
+    val coverSize = 80.dp
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable {
-                HapticFeedback.lightTap(context)
-                onClick()
-            }
-            .padding(horizontal = 20.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.clickable {
+            HapticFeedback.lightTap(context)
+            onClick()
+        }
     ) {
         Box(
             modifier = Modifier
-                .size(60.dp)
-                .clip(RoundedCornerShape(8.dp))
+                .size(coverSize)
+                .clip(RoundedCornerShape(16.dp))
                 .background(if (isDarkTheme) Color(0xFF2C2C2E) else Color(0xFFE5E5EA))
         ) {
             val coverLocalUri = row.coverLocalUri
@@ -886,41 +891,30 @@ private fun NasGalleryRowItem(
                         },
                         contentDescription = null,
                         tint = secondaryTextColor,
-                        modifier = Modifier.size(26.dp)
+                        modifier = Modifier.size(28.dp)
                     )
                 }
             }
         }
-
-        Spacer(modifier = Modifier.width(16.dp))
-
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = row.kind.label,
-                color = textColor,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = when {
-                    !row.actionable -> "${row.count} 项 · 本轮已熔断，只能看"
-                    row.fromCache -> "${row.count} 项 · 上次结论，正在对齐"
-                    else -> "${row.count} 项"
-                },
-                color = secondaryTextColor,
-                fontSize = 13.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-
-        Icon(
-            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-            contentDescription = null,
-            tint = secondaryTextColor,
-            modifier = Modifier.size(20.dp)
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = row.kind.label,
+            color = textColor,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            text = when {
+                !row.actionable -> "${row.count} 项 · 已熔断"
+                row.fromCache -> "${row.count} 项 · 对齐中"
+                else -> "${row.count} 项"
+            },
+            color = secondaryTextColor,
+            fontSize = 11.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
