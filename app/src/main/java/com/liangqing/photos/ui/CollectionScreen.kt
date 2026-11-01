@@ -22,6 +22,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.FilterAlt
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -350,20 +352,20 @@ fun CollectionScreen(
 
         when {
             entries.isEmpty() -> Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-                Text(emptyText, color = secondaryTextColor, style = MaterialTheme.typography.bodyMedium)
+                // 空态统一（U4）：图标圆底 + 描述，与回收站/相册详情同一观感。
+                com.tabula.v3.ui.components.EmptyStateView(
+                    icon = Icons.Outlined.Image,
+                    title = emptyText
+                )
             }
 
             shown.isEmpty() -> Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("这个筛选下没有内容", color = textColor, style = MaterialTheme.typography.bodyMedium)
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        "清除筛选",
-                        color = Color(0xFF007AFF),
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.clickable { filter = CollectionFilter() }
-                    )
-                }
+                com.tabula.v3.ui.components.EmptyStateView(
+                    icon = Icons.Outlined.FilterAlt,
+                    title = "这个筛选下没有内容",
+                    actionText = "清除筛选",
+                    onAction = { filter = CollectionFilter() }
+                )
             }
 
             else -> MediaBrowser(

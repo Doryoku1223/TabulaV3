@@ -49,6 +49,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.FilterAlt
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
@@ -943,16 +944,12 @@ private fun AlbumContentView(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("这个筛选下没有内容", color = textColor, fontSize = 15.sp)
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            "清除筛选",
-                            color = Color(0xFF007AFF),
-                            fontSize = 13.sp,
-                            modifier = Modifier.clickable { filter = CollectionFilter() }
-                        )
-                    }
+                    com.tabula.v3.ui.components.EmptyStateView(
+                        icon = Icons.Outlined.FilterAlt,
+                        title = "这个筛选下没有内容",
+                        actionText = "清除筛选",
+                        onAction = { filter = CollectionFilter() }
+                    )
                 }
             } else if (viewMode == MediaViewMode.LIST) {
                 // 列表模式：与四清单页的列表同一观感（56dp 缩略图 + 名称 + 大小/日期 + 勾选）。

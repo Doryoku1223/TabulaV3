@@ -84,8 +84,10 @@ $ADB shell monkey -p com.liangqing.photos -c android.intent.category.LAUNCHER 1
 
 ## 4. 版本与产物
 
-- `versionCode = 94`，`versionName = "0.43.5-liangqing"`（`app/build.gradle.kts`）
-- 根目录已有：r68 ×3、r69～r97 共 36 个 APK
+- `versionCode = 95`，`versionName = "0.43.6-liangqing"`（`app/build.gradle.kts`）
+- 根目录已有：r68 ×3、r69～r98 共 37 个 APK
+- r98 已于 2026-11-02 出货：`两清-r98-远端缩放与空态统一-0.43.6.apk`（spec 第 92 条；
+  B1 遗留的远端页双指缩放补齐 + U4 空态统一；U3/U5/U6 评估后记录不动理由）
 - r97 已于 2026-11-02 出货：`两清-r97-查看器统一收官-0.43.5.apk`（spec 第 91 条；
   B1-4 手机独有页迁移 + MediaViewerOverlay 删除，查看器统一收官）
 - r96 已于 2026-11-02 出货：`两清-r96-NAS独有与大小不同切统一查看器-0.43.4.apk`（spec 第 90 条；
@@ -259,10 +261,10 @@ if (videoHeight > availableHeight) {
 |---|---|---|
 | ~~U1~~ | ~~两种蓝色混用（0xFF007AFF / 0xFF0A84FF）~~ | ✅ r85 统一为 0xFF007AFF（23 处） |
 | ~~U2~~ | ~~两种查看器~~ | 🔜 B1 下一轮主项 |
-| U3 | 删除确认方式不同（相册页系统弹窗 vs 隔离区自定义弹窗） | 待办 |
-| U4 | 空态样式四种（清除筛选链接/图标+文字/纯文字） | 待办 |
-| U5 | 字号硬编码无 Typography token（AlbumViewScreen 21 处、DeckScreen 14 处） | 待办 |
-| U6 | 回收站与隔离区缩略图管线不同（Coil 本地 vs 手写 WebDAV） | 待办 |
+| ~~U3~~ | ~~删除确认方式不同~~ | ⏸ 不统一：系统弹窗是 MediaStore 删除的平台要求，NAS 直删用自定义弹窗，语义本就不同（r98 评估） |
+| ~~U4~~ | ~~空态样式四种~~ | ✅ r98（spec 92）EmptyStateView 统一四处 |
+| U5 | 字号硬编码无 Typography token（AlbumViewScreen 21 处、DeckScreen 14 处） | 暂缓：零视觉收益的机械替换，回归风险大于收益（r98 评估），留给专门一轮 |
+| ~~U6~~ | ~~缩略图管线不同~~ | ⏸ 维持：数据源本质不同（本地 content URI vs WebDAV URL），统一无收益（r98 评估） |
 
 ### 建议清单（用户⑥⑦的答复，按性价比排序；~~删除线~~ = 已做，见对应 spec 条目）
 

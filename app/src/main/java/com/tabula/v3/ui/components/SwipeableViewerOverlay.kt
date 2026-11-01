@@ -445,6 +445,9 @@ fun SwipeableViewerOverlay(
             } else if (pageRemote != null) {
                 RemoteViewerPage(
                     entry = pageRemote,
+                    onZoomChanged = { zoom ->
+                        if (pageIndex == pagerState.currentPage) currentPageZoom = zoom
+                    },
                     info = if (pageIndex == currentIndex) info else null,
                     infoExpanded = if (pageIndex == currentIndex) infoExpanded else false,
                     onToggleInfo = { infoExpanded = !infoExpanded },
@@ -960,6 +963,7 @@ internal fun RemoteViewerEntry.isViewerVideo(): Boolean =
 @Composable
 private fun RemoteViewerPage(
     entry: RemoteViewerEntry,
+    onZoomChanged: (Float) -> Unit = {},
     info: MediaInfo?,
     infoExpanded: Boolean,
     onToggleInfo: () -> Unit,
@@ -968,12 +972,41 @@ private fun RemoteViewerPage(
     sheetHeight: androidx.compose.ui.unit.Dp,
     onDismiss: () -> Unit
 ) {
+    val scope = rememberCoroutineScope()
     val isVideo = entry.isViewerVideo()
     var frame by remember(entry.key) { mutableStateOf<Bitmap?>(null) }
     var loading by remember(entry.key) { mutableStateOf(false) }
     var failed by remember(entry.key) { mutableStateOf(false) }
     // 点「重试」时自增，触发重新拉图。
     var attempt by remember(entry.key) { mutableStateOf(0) }
+
+    // 双指缩放 + 单指拖动：与本地页同一套手感（AnimatedStatus 与 clamp 逻辑同源）。
+    val animatedScale = remember(entry.key) { Animatable(1f) }
+    val animatedOffsetX = remember(entry.key) { Animatable(0f) }
+    val animatedOffsetY = remember(entry.key) { Animatable(0f) }
+    var zoomSize by remember(entry.key) { mutableStateOf(Size.Zero) }
+    val currentScale = animatedScale.value
+    val currentOffset = Offset(animatedOffsetX.value, animatedOffsetY.value)
+
+    LaunchedEffect(currentScale) { onZoomChanged(currentScale) }
+
+    fun clampRemote(offset: Offset, scale: Float, size: Size): Offset {
+        if (size.width <= 0f || size.height <= 0f) return Offset.Zero
+        val maxOffsetX = ((size.width * scale) - size.width).coerceAtLeast(0f) / 2f
+        val maxOffsetY = ((size.height * scale) - size.height).coerceAtLeast(0f) / 2f
+        return Offset(
+            x = offset.x.coerceIn(-maxOffsetX, maxOffsetX),
+            y = offset.y.coerceIn(-maxOffsetY, maxOffsetY)
+        )
+    }
+
+    fun animateRemoteToOriginal() {
+        scope.launch {
+            launch { animatedScale.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = 400f)) }
+            launch { animatedOffsetX.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 400f)) }
+            launch { animatedOffsetY.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 400f)) }
+        }
+    }
 
     LaunchedEffect(entry.key, attempt) {
         if (isVideo) return@LaunchedEffect
@@ -1039,30 +1072,131 @@ private fun RemoteViewerPage(
                     Text("关闭", color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp)
                 }
             }
-        } else if (entry.localUri != null) {
-            // 本机条目：Coil 直接加载 content URI（与相册页同一条加载路径）。
-            coil.compose.AsyncImage(
-                model = entry.localUri,
-                contentDescription = entry.displayName,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxSize()
-            )
         } else {
-            val bitmap = frame
-            when {
-                bitmap != null -> Image(
-                    bitmap = bitmap.asImageBitmap(),
-                    contentDescription = entry.displayName,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize()
-                )
-                loading -> Text(
-                    "正在加载…",
-                    color = Color.White.copy(alpha = 0.6f),
-                    fontSize = 13.sp
-                )
-                failed -> androidx.compose.material3.TextButton(onClick = { attempt += 1 }) {
-                    Text("加载失败，点此重试", color = Color(0xFFFF6B6B), fontSize = 13.sp)
+            // 图片页统一容器：双指缩放（与本地页同一手感）、放大后单指拖动、
+            // 双击在原比例/3x 之间切换、原比例单击退出。视频页不接（手势归控制栏）。
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .onSizeChanged { size -> zoomSize = Size(size.width.toFloat(), size.height.toFloat()) }
+                    .graphicsLayer {
+                        scaleX = currentScale
+                        scaleY = currentScale
+                        translationX = currentOffset.x
+                        translationY = currentOffset.y
+                        transformOrigin = TransformOrigin(0.5f, 0.5f)
+                    }
+                    .pointerInput(Unit) {
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false)
+                            do {
+                                val event = awaitPointerEvent()
+                                val pressedPointers = event.changes.filter { it.pressed }
+                                if (pressedPointers.size >= 2) {
+                                    val zoomChange = event.calculateZoom()
+                                    val panChange = event.calculatePan()
+                                    val centroid = event.calculateCentroid(useCurrent = false)
+                                    if (zoomChange != 1f || panChange != Offset.Zero) {
+                                        val size = zoomSize
+                                        val newScale = (animatedScale.value * zoomChange).coerceIn(1f, 8f)
+                                        if (size.width > 0f && size.height > 0f) {
+                                            val center = Offset(size.width / 2f, size.height / 2f)
+                                            val scaleRatio = if (animatedScale.value == 0f) 1f else newScale / animatedScale.value
+                                            val panMultiplier = animatedScale.value.coerceIn(1f, 8f)
+                                            val newOffset = (currentOffset + Offset(panChange.x * panMultiplier, panChange.y * panMultiplier)) +
+                                                (centroid - center) * (1 - scaleRatio)
+                                            val clamped = clampRemote(newOffset, newScale, size)
+                                            scope.launch {
+                                                animatedScale.snapTo(newScale)
+                                                if (newScale <= 1f) {
+                                                    animatedOffsetX.snapTo(0f)
+                                                    animatedOffsetY.snapTo(0f)
+                                                } else {
+                                                    animatedOffsetX.snapTo(clamped.x)
+                                                    animatedOffsetY.snapTo(clamped.y)
+                                                }
+                                            }
+                                        } else {
+                                            scope.launch { animatedScale.snapTo(newScale) }
+                                        }
+                                    }
+                                    event.changes.forEach { it.consume() }
+                                }
+                            } while (event.changes.any { it.pressed })
+                        }
+                    }
+                    .pointerInput(currentScale > 1.01f) {
+                        if (currentScale > 1.01f) {
+                            detectDragGestures { change, dragAmount ->
+                                change.consume()
+                                if (zoomSize.width > 0f && zoomSize.height > 0f) {
+                                    val latestScale = animatedScale.value
+                                    val latestOffset = Offset(animatedOffsetX.value, animatedOffsetY.value)
+                                    val panMultiplier = latestScale.coerceIn(1f, 8f)
+                                    val clamped = clampRemote(
+                                        latestOffset + Offset(dragAmount.x * panMultiplier, dragAmount.y * panMultiplier),
+                                        latestScale, zoomSize
+                                    )
+                                    scope.launch { animatedOffsetX.snapTo(clamped.x); animatedOffsetY.snapTo(clamped.y) }
+                                }
+                            }
+                        }
+                    }
+                    .pointerInput(currentScale) {
+                        detectTapGestures(
+                            onTap = {
+                                if (animatedScale.targetValue > 1.05f) animateRemoteToOriginal() else onDismiss()
+                            },
+                            onDoubleTap = { tapOffset ->
+                                val target = if (currentScale > 1.2f) 1f else 3f
+                                if (zoomSize.width <= 0f || zoomSize.height <= 0f) {
+                                    animateRemoteToOriginal()
+                                    return@detectTapGestures
+                                }
+                                if (target <= 1f) {
+                                    animateRemoteToOriginal()
+                                } else {
+                                    val center = Offset(zoomSize.width / 2f, zoomSize.height / 2f)
+                                    val scaleChange = target / currentScale
+                                    val newOffset = currentOffset + (tapOffset - center) * (1 - scaleChange)
+                                    val clamped = clampRemote(newOffset, target, zoomSize)
+                                    scope.launch {
+                                        launch { animatedScale.animateTo(target, spring(dampingRatio = 0.8f, stiffness = 400f)) }
+                                        launch { animatedOffsetX.animateTo(clamped.x, spring(dampingRatio = 0.8f, stiffness = 400f)) }
+                                        launch { animatedOffsetY.animateTo(clamped.y, spring(dampingRatio = 0.8f, stiffness = 400f)) }
+                                    }
+                                }
+                            }
+                        )
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                if (entry.localUri != null) {
+                    // 本机条目：Coil 直接加载 content URI（与相册页同一条加载路径）。
+                    coil.compose.AsyncImage(
+                        model = entry.localUri,
+                        contentDescription = entry.displayName,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    val bitmap = frame
+                    when {
+                        bitmap != null -> Image(
+                            bitmap = bitmap.asImageBitmap(),
+                            contentDescription = entry.displayName,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        loading -> Text(
+                            "正在加载…",
+                            color = Color.White.copy(alpha = 0.6f),
+                            fontSize = 13.sp
+                        )
+                        failed -> androidx.compose.material3.TextButton(onClick = { attempt += 1 }) {
+                            Text("加载失败，点此重试", color = Color(0xFFFF6B6B), fontSize = 13.sp)
+                        }
+                    }
                 }
             }
         }

@@ -1423,32 +1423,10 @@ private fun EmptyRecycleBin(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Box(
-                modifier = Modifier
-                    .size(100.dp)
-                    .background(Color.Gray.copy(alpha = 0.1f), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Delete,
-                    contentDescription = null,
-                    modifier = Modifier.size(48.dp),
-                    tint = secondaryTextColor.copy(alpha = 0.5f)
-                )
-            }
-            Spacer(modifier = Modifier.height(24.dp))
-            Text(
-                text = "回收站空空如也",
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontWeight = FontWeight.Bold
-                ),
-                color = textColor
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = "暂无被删除的照片",
-                style = MaterialTheme.typography.bodyMedium,
-                color = secondaryTextColor
+            com.tabula.v3.ui.components.EmptyStateView(
+                icon = Icons.Outlined.Delete,
+                title = "回收站空空如也",
+                description = "暂无被删除的照片"
             )
         }
     }
