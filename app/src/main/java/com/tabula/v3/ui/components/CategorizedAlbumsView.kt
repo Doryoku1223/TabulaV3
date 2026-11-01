@@ -416,28 +416,36 @@ fun CategorizedAlbumsView(
                     }
                 }
             }
-            // 四枚瓦片：封面 140dp 与图集卡同大（用户拍板），布局用 FlowRow ——
-            // 一行最多放 3 个，宽度放不下就自然换到第二行（不做横向滚动）。
-            // 间距 12dp、圆角 16dp、字号 14sp/12sp 全部与 AppAlbumCard 一致。
+            // 四枚瓦片：用户定稿「一行放三个，多的换行」。图集卡 140dp 是横滑列表的卡宽，
+            // 一行 3 个需要 476dp 屏宽放不下 —— 封面取一行 3 个铺满格子的最大边长
+            // （(屏宽-32-24)/3，360dp 屏约 101dp），随屏宽自适应；圆角 16dp、间距 12dp、
+            // 字号 14sp/12sp 与 AppAlbumCard 一致。放不下的自然换到第二行。
             item(key = "nas_tiles") {
-                androidx.compose.foundation.layout.FlowRow(
+                androidx.compose.foundation.layout.BoxWithConstraints(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    maxItemsInEachRow = 3,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {
-                    nasRows.forEach { row ->
-                        NasGalleryTile(
-                            row = row,
-                            onClick = { onNasRowClick(row.kind) },
-                            textColor = textColor,
-                            secondaryTextColor = secondaryTextColor,
-                            isDarkTheme = isDarkTheme,
-                            nasUrlFor = nasUrlFor,
-                            nasAuthHeader = nasAuthHeader
-                        )
+                    // 减 2dp 余量：px/dp 取整误差可能让第三个差一两个像素掉行
+                    val tileCover = (((maxWidth - 24.dp) / 3) - 2.dp).coerceAtLeast(80.dp)
+                    androidx.compose.foundation.layout.FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        maxItemsInEachRow = 3,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        nasRows.forEach { row ->
+                            NasGalleryTile(
+                                row = row,
+                                onClick = { onNasRowClick(row.kind) },
+                                textColor = textColor,
+                                secondaryTextColor = secondaryTextColor,
+                                isDarkTheme = isDarkTheme,
+                                coverSize = tileCover,
+                                nasUrlFor = nasUrlFor,
+                                nasAuthHeader = nasAuthHeader
+                            )
+                        }
                     }
                 }
             }
@@ -846,18 +854,21 @@ private fun NasGalleryTile(
     textColor: Color,
     secondaryTextColor: Color,
     isDarkTheme: Boolean,
+    /** 封面边长由外层按「一行 3 个铺满」计算传入；圆角/字号/间距与 AppAlbumCard 一致。 */
+    coverSize: androidx.compose.ui.unit.Dp,
     nasUrlFor: ((String) -> String)? = null,
     nasAuthHeader: (() -> String)? = null
 ) {
     val context = LocalContext.current
-    val coverSize = 140.dp
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.clickable {
-            HapticFeedback.lightTap(context)
-            onClick()
-        }
+        modifier = Modifier
+            .width(coverSize)
+            .clickable {
+                HapticFeedback.lightTap(context)
+                onClick()
+            }
     ) {
         Box(
             modifier = Modifier

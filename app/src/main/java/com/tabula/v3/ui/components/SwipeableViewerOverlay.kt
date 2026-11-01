@@ -279,10 +279,17 @@ fun SwipeableViewerOverlay(
 
     // 使用当前图片计算目标位置。远端条目尺寸未知时按 1:1（调用方拿到 EXIF 尺寸就传 aspectRatio）。
     val resolvedRemoteRatio = currentRemote?.let { remoteRatios[it.key] ?: it.aspectRatio }
+    // 位图加载完成后比例从占位 1:1 变为真实值 —— 平滑过渡，避免打开瞬间页面尺寸跳变
+    // 打断 Genie 入场动画的观感。
+    val animatedRemoteRatio by animateFloatAsState(
+        targetValue = resolvedRemoteRatio?.takeIf { it > 0f } ?: 1f,
+        animationSpec = tween(durationMillis = 200),
+        label = "remoteRatio"
+    )
     val imageAspectRatio = when {
         currentImage != null ->
             if (currentImage.actualHeight > 0) currentImage.actualWidth.toFloat() / currentImage.actualHeight else 1f
-        resolvedRemoteRatio != null && resolvedRemoteRatio > 0f -> resolvedRemoteRatio
+        currentRemote != null -> animatedRemoteRatio
         else -> 1f
     }
 
