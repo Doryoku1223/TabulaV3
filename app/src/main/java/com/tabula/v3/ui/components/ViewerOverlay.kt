@@ -151,7 +151,11 @@ fun ViewerOverlay(
     val sheetHeight = 380.dp
     // 入场动画结束后才允许"点背景退出"。
     // 否则打开查看器的那一次抬手会被新挂上的手势识别器当成一次单击，刚点开就关了。
-    var readyForDismiss by remember(image.key) { mutableStateOf(false) }
+    //
+    // **刻意不按 image.key 记忆**：它守的是"打开查看器那一下"，而入场动画只在首次进入时跑一次
+    // （`LaunchedEffect(Unit)`）。按 key 记忆的话，翻到下一张时它会被重置成 false 且再也不会
+    // 置真 —— 控制栏、信息胶囊、点背景退出全部失效，视频页就只剩一个"关闭"（实测）。
+    var readyForDismiss by remember { mutableStateOf(false) }
     LaunchedEffect(image.key) {
         val facts = FileFacts(
             name = image.displayName,

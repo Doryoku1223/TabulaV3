@@ -317,8 +317,22 @@ fun VideoPlayerSurface(
     var bufferedMs by remember { mutableLongStateOf(0L) }
     var controlsVisible by remember { mutableStateOf(true) }
     var errorText by remember { mutableStateOf<String?>(null) }
+    // 是否已经拿到画面。看门狗用它判断"一直没画面也没报错"的情况。
+    var prepared by remember(url) { mutableStateOf(false) }
     // 视频宽高比。拿到真实尺寸后按它算画面高度，避免 16:9 的黑边撑满整块。
     var videoAspectRatio by remember { mutableFloatStateOf(0f) }
+
+    // **沉默的黑屏是最糟的结果**：空文件/无法解码时 VideoView 常常既不回调 onPrepared、
+    // 也不回调 onError，屏幕上就永远是黑的，连"打不开"三个字都没有（用户截图里就是这样：
+    // 横屏一整块黑，只剩右上"关闭"）。看门狗超时后把原因写出来，用户才知道该关掉还是该查文件。
+    LaunchedEffect(url) {
+        prepared = false
+        errorText = null
+        delay(8_000)
+        if (!prepared && errorText == null) {
+            errorText = "文件可能是空的，或编码不受支持"
+        }
+    }
 
     fun syncProgress() {
         val view = videoView ?: return
@@ -387,6 +401,8 @@ fun VideoPlayerSurface(
                                         val w = player.videoWidth
                                         val h = player.videoHeight
                                         if (w > 0 && h > 0) videoAspectRatio = w.toFloat() / h
+                                        prepared = true
+                                        errorText = null
                                         playing = true
                                         start()
                                     }
