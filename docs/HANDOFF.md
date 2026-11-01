@@ -84,10 +84,10 @@ $ADB shell monkey -p com.liangqing.photos -c android.intent.category.LAUNCHER 1
 
 ## 4. 版本与产物
 
-- `versionCode = 78`，`versionName = "0.41.6-liangqing"`（`app/build.gradle.kts`）
-- 根目录已有：r68 ×3、r69～r84 共 20 个 APK
-- r84 已于 2026-11-01 出货：`两清-r84-隔离区互斥-0.41.6.apk`（spec 第 73 条已补；
-  隔离区与另外三类互斥，不能混选）。单测基线 463 / 0 / 8。
+- `versionCode = 79`，`versionName = "0.42.0-liangqing"`（`app/build.gradle.kts`）
+- 根目录已有：r68 ×3、r69～r85 共 21 个 APK
+- r85 已于 2026-11-01 出货：`两清-r85-混合修复-0.42.0.apk`（spec 第 74 条已补；
+  首屏白屏修复 + NAS 列表项对齐 + 隔离区互斥 + 蓝色统一 + 类型筛选保留）。单测基线 463 / 0 / 8。
 - git 已可用（winget 装 2.56，全局身份 Xingcong <xingcong@local>）；每轮独立 commit。
 
 ---

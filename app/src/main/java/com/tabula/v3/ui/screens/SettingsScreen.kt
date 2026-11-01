@@ -308,7 +308,7 @@ fun SettingsScreen(
             SettingsGroup(cardColor) {
                 SettingsItem(
                     icon = Icons.Outlined.Widgets,
-                    iconTint = Color(0xFF0A84FF), // Blue
+                    iconTint = Color(0xFF007AFF), // Blue
                     title = "显示设置",
                     value = "",
                     textColor = textColor,
@@ -363,7 +363,7 @@ fun SettingsScreen(
                 
                 SettingsItem(
                     icon = Icons.Outlined.Cloud,
-                    iconTint = Color(0xFF0A84FF), // Blue
+                    iconTint = Color(0xFF007AFF), // Blue
                     title = "NAS 同步",
                     value = "",
                     textColor = textColor,
@@ -466,7 +466,7 @@ fun SettingsScreen(
 
                     SettingsItem(
                         icon = Icons.Outlined.Image,
-                        iconTint = Color(0xFF0A84FF), // Blue
+                        iconTint = Color(0xFF007AFF), // Blue
                         title = "照片库",
                         value = "$imageCount 张",
                         textColor = textColor,
@@ -1087,7 +1087,7 @@ fun DisplaySettingsScreen(
             SettingsGroup(cardColor) {
                 SettingsSwitchItem(
                     icon = Icons.Outlined.Image,
-                    iconTint = Color(0xFF0A84FF), // Blue
+                    iconTint = Color(0xFF007AFF), // Blue
                     title = "显示 HDR 标识",
                     textColor = textColor,
                     checked = showHdrBadges,
@@ -1193,7 +1193,7 @@ fun DisplaySettingsScreen(
                 Text(
                     text = if (probing) "正在扫描最近 30 张…" else "扫描最近 30 张照片的定位",
                     style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                    color = if (probing) secondaryTextColor else Color(0xFF0A84FF),
+                    color = if (probing) secondaryTextColor else Color(0xFF007AFF),
                     modifier = Modifier
                         .padding(start = 64.dp, end = 16.dp, bottom = 14.dp)
                         .clickable(enabled = !probing) {
@@ -1315,7 +1315,7 @@ private fun CardStyleOptionItem(
             Icon(
                 imageVector = Icons.Outlined.Check,
                 contentDescription = "已选择",
-                tint = Color(0xFF0A84FF),
+                tint = Color(0xFF007AFF),
                 modifier = Modifier.size(22.dp)
             )
         }

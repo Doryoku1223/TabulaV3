@@ -590,8 +590,7 @@ fun AlbumCleanupScopePage(
             
             Spacer(modifier = Modifier.height(8.dp))
 
-            // 整理范围（时间 / 类型）。只在图集与月份两种专清下有意义；
-            // 全局整理是点完就跳转的，这里给了也不会生效，所以不显示。
+            // 整理范围（时间 / 类型）。图集与月份两种专清下有意义；全局整理是点完就跳转的。
             if (cleanupMode != CleanupMode.GLOBAL) {
                 CleanupScopeSection(
                     scope = scope,
@@ -1583,9 +1582,9 @@ private fun NasKindListItem(
             )
         }
         Spacer(Modifier.width(12.dp))
-        // 右侧：选择圆点
+        // 右侧：选择圆点（与图集/月份专清同一尺寸 22dp）
         Box(
-            modifier = Modifier.size(28.dp),
+            modifier = Modifier.size(22.dp),
             contentAlignment = Alignment.Center
         ) {
             if (selected) {
@@ -1593,13 +1592,13 @@ private fun NasKindListItem(
                     imageVector = Icons.Filled.CheckCircle,
                     contentDescription = "已选中",
                     tint = accentColor,
-                    modifier = Modifier.size(28.dp)
+                    modifier = Modifier.size(22.dp)
                 )
             } else {
                 Box(
                     modifier = Modifier
-                        .size(22.dp)
-                        .border(2.dp, secondaryTextColor.copy(alpha = 0.4f), CircleShape)
+                        .size(18.dp)
+                        .border(1.5.dp, secondaryTextColor.copy(alpha = 0.4f), CircleShape)
                 )
             }
         }

@@ -171,7 +171,7 @@ fun NasSyncScreen(
             SettingsGroup(cardColor) {
                 SettingsSwitchItem(
                     icon = Icons.Outlined.Cloud,
-                    iconTint = Color(0xFF0A84FF),
+                    iconTint = Color(0xFF007AFF),
                     title = "启用 NAS 同步",
                     textColor = textColor,
                     checked = vm.nasEnabled,
@@ -216,7 +216,7 @@ fun NasSyncScreen(
                     // 之前这里手搓了一行，图标尺寸、缩进、右侧文字样式都和别处不一样，整页看着"没对齐"。
                     SettingsItem(
                         icon = Icons.Outlined.Folder,
-                        iconTint = Color(0xFF0A84FF),
+                        iconTint = Color(0xFF007AFF),
                         title = "同步的手机文件夹",
                         value = if (vm.syncFolders.isEmpty()) "全部" else "已选 ${vm.syncFolders.size} 个",
                         textColor = textColor,
@@ -254,7 +254,7 @@ fun NasSyncScreen(
 
                     SettingsSwitchItem(
                         icon = Icons.Outlined.CloudDone,
-                        iconTint = Color(0xFF0A84FF),
+                        iconTint = Color(0xFF007AFF),
                         title = "NAS 删除时：镜像删除",
                         textColor = textColor,
                         checked = mirrorNas,
@@ -517,7 +517,7 @@ private fun FolderPickerDialog(
                 TextButton(
                     onClick = { onConfirm(draft) },
                     modifier = Modifier.align(Alignment.CenterEnd)
-                ) { Text("确定", color = Color(0xFF0A84FF), fontWeight = FontWeight.Bold) }
+                ) { Text("确定", color = Color(0xFF007AFF), fontWeight = FontWeight.Bold) }
             }
 
             SectionHeader("备份范围", textColor)
@@ -535,7 +535,7 @@ private fun FolderPickerDialog(
                 Box(Modifier.weight(1f))
                 Text(
                     "全选",
-                    color = Color(0xFF0A84FF),
+                    color = Color(0xFF007AFF),
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.clickable { draft = folders.mapTo(HashSet()) { it.relativePath } }
                 )
@@ -606,7 +606,7 @@ private fun FolderRow(
     Row(
         Modifier
             .fillMaxWidth()
-            .background(if (checked) Color(0xFF0A84FF).copy(alpha = 0.10f) else Color.Transparent)
+            .background(if (checked) Color(0xFF007AFF).copy(alpha = 0.10f) else Color.Transparent)
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -616,10 +616,10 @@ private fun FolderRow(
             Modifier
                 .size(32.dp)
                 .clip(RoundedCornerShape(8.dp))
-                .background(Color(0xFF0A84FF).copy(alpha = 0.15f)),
+                .background(Color(0xFF007AFF).copy(alpha = 0.15f)),
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Outlined.Folder, contentDescription = null, tint = Color(0xFF0A84FF), modifier = Modifier.size(20.dp))
+            Icon(Icons.Outlined.Folder, contentDescription = null, tint = Color(0xFF007AFF), modifier = Modifier.size(20.dp))
         }
         Column(Modifier.weight(1f)) {
             Text(
@@ -641,7 +641,7 @@ private fun FolderRow(
             Icon(
                 Icons.Filled.Check,
                 contentDescription = "已选中",
-                tint = Color(0xFF0A84FF),
+                tint = Color(0xFF007AFF),
                 modifier = Modifier.size(22.dp)
             )
         }
@@ -758,7 +758,7 @@ private fun ConnectionStatusRow(vm: NasSyncViewModel, textColor: Color, secondar
         if (status != ConnectionStatus.Checking) {
             Text(
                 "重新检测",
-                color = Color(0xFF0A84FF),
+                color = Color(0xFF007AFF),
                 fontSize = 13.sp,
                 modifier = Modifier.clickable { vm.testConnection() }.padding(start = 8.dp)
             )
@@ -932,7 +932,7 @@ private fun BacklogSummary(
                     Box(Modifier.weight(1f))
                     Text(
                         "恢复",
-                        color = Color(0xFF0A84FF),
+                        color = Color(0xFF007AFF),
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.clickable { vm.clearIgnoredIdentities() }
                     )
@@ -952,7 +952,7 @@ private fun BacklogSummary(
             Divider(LocalIsDarkTheme.current)
             SettingsItem(
                 icon = Icons.Outlined.Image,
-                iconTint = Color(0xFF0A84FF),
+                iconTint = Color(0xFF007AFF),
                 title = "去图库整理这些清单",
                 value = "NAS 多 ${backlog.nasOnly.size} · 手机多 ${backlog.phoneOnly.size}" +
                     if (hasMismatch) " · 大小不同 ${backlog.sizeMismatch.size}" else "",

@@ -359,7 +359,7 @@ fun CollectionScreen(
                     Spacer(Modifier.height(8.dp))
                     Text(
                         "清除筛选",
-                        color = Color(0xFF0A84FF),
+                        color = Color(0xFF007AFF),
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.clickable { filter = CollectionFilter() }
                     )
@@ -443,7 +443,7 @@ private fun BatchBar(
             Spacer(Modifier.width(12.dp))
             Text(
                 if (allSelected) "取消全选" else "全选",
-                color = Color(0xFF0A84FF),
+                color = Color(0xFF007AFF),
                 fontSize = 13.sp,
                 modifier = Modifier.clickable { onToggleAll() }
             )
@@ -451,7 +451,7 @@ private fun BatchBar(
             if (selectionMode) {
                 Text(
                     "完成",
-                    color = Color(0xFF0A84FF),
+                    color = Color(0xFF007AFF),
                     fontWeight = FontWeight.Bold,
                     fontSize = 13.sp,
                     modifier = Modifier.clickable { onExitSelection() }
@@ -477,7 +477,7 @@ internal fun <T> FilterChipMenu(
         Row(
             Modifier
                 .clip(RoundedCornerShape(9.dp))
-                .background(if (active) Color(0xFF0A84FF) else Color(0xFF8E8E93).copy(alpha = 0.18f))
+                .background(if (active) Color(0xFF007AFF) else Color(0xFF8E8E93).copy(alpha = 0.18f))
                 .clickable { expanded = true }
                 .padding(horizontal = 12.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically

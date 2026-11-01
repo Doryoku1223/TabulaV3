@@ -1074,9 +1074,12 @@ fun DeckScreen(
                 }
         ) { state ->
             when (state) {
-                // 首屏不再全屏遮 Logo+进度条：顶栏/切换器在外层已可见，卡片区域留空，
-                // 照片就绪（<1s）后卡片自然出现。用户不用"等一会儿才进入整理界面"。
-                "loading" -> { /* 留空：deck 骨架已可见 */ }
+                "loading" -> {
+                    // 首屏准备期（<1s）：顶栏/切换器在外层已可见，卡片区只给一行轻提示，不放全屏遮。
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text("正在准备…", color = Color.White.copy(alpha = 0.4f), fontSize = 14.sp)
+                    }
+                }
                 "empty" -> EmptyState(onAction = onNavigateToSettings)
                 "scope_empty" -> EmptyState(
                     title = "这个范围里没有媒体",

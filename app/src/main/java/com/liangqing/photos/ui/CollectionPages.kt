@@ -102,7 +102,7 @@ fun NasOnlyCollectionScreen(onBack: () -> Unit) {
                     Box(Modifier.weight(1f))
                     Text(
                         "恢复",
-                        color = Color(0xFF0A84FF),
+                        color = Color(0xFF007AFF),
                         fontSize = 12.sp,
                         modifier = Modifier.padding(6.dp).clickable { vm.clearIgnoredIdentities() }
                     )
