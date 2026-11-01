@@ -80,6 +80,18 @@ class AppPreferences(context: Context) {
         set(value) = prefs.edit().putBoolean(KEY_SHOW_HDR_BADGES, value).apply()
 
     /**
+     * 回收站「彻底删除」的方式。
+     * "direct" = 直接删（现状）；"system" = 先移入系统相册的「最近删除」，
+     * 30 天内系统相册还能捞回，多一层保险。
+     */
+    var recycleDeleteMode: String
+        get() = prefs.getString(KEY_RECYCLE_DELETE_MODE, "direct") ?: "direct"
+        set(value) = prefs.edit().putString(KEY_RECYCLE_DELETE_MODE, value).apply()
+
+    val isRecycleDeleteViaSystem: Boolean
+        get() = recycleDeleteMode == "system"
+
+    /**
      * 卡片底部两行元数据（拍摄时间 · 相册 · 大小）。纯本地，零网络。
      */
     var showCardMetadata: Boolean
@@ -1088,6 +1100,7 @@ class AppPreferences(context: Context) {
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_DELETE_CONFIRM = "delete_confirm"
         private const val KEY_SHOW_HDR_BADGES = "show_hdr_badges"
+        private const val KEY_RECYCLE_DELETE_MODE = "recycle_delete_mode"
         private const val KEY_SHOW_CARD_METADATA = "show_card_metadata"
         private const val KEY_VIDEO_PERMISSION_ASKED = "video_permission_asked"
         private const val KEY_LOCATION_PERMISSION_ASKED = "location_permission_asked"

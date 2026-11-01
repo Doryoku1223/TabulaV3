@@ -55,6 +55,7 @@ import androidx.compose.material.icons.outlined.Vibration
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.PanTool
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Science
@@ -75,6 +76,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -209,6 +211,9 @@ fun SettingsScreen(
 
     // 底栏状态
     var showThemeSheet by remember { mutableStateOf(false) }
+    // 回收站「彻底删除方式」选择弹窗 + 当前值（写偏好后刷新显示）
+    var showDeleteModeDialog by remember { mutableStateOf(false) }
+    var deleteMode by remember { mutableStateOf(preferences.recycleDeleteMode) }
     var showTopBarModeSheet by remember { mutableStateOf(false) }
     var showRecommendModeSheet by remember { mutableStateOf(false) }
 
@@ -487,7 +492,65 @@ fun SettingsScreen(
                         showArrow = false,
                         onClick = { }
                     )
+
+                    Divider(isDarkTheme)
+
+                    // 彻底删除方式：直接删 / 先进系统「最近删除」多一层保险
+                    SettingsItem(
+                        icon = Icons.Outlined.DeleteSweep,
+                        iconTint = Color(0xFF0A84FF),
+                        title = "彻底删除方式",
+                        value = if (preferences.isRecycleDeleteViaSystem) "经系统最近删除" else "直接删除",
+                        textColor = textColor,
+                        secondaryTextColor = secondaryTextColor,
+                        onClick = { showDeleteModeDialog = true }
+                    )
                 }
+            }
+
+            // ========== 回收站「彻底删除方式」选择弹窗 ==========
+            if (showDeleteModeDialog) {
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { showDeleteModeDialog = false },
+                    title = { Text("彻底删除方式") },
+                    text = {
+                        Column {
+                            listOf(
+                                "direct" to "直接删除",
+                                "system" to "经系统最近删除（30 天内可在系统相册捞回）"
+                            ).forEach { (mode, label) ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            deleteMode = mode
+                                            preferences.recycleDeleteMode = mode
+                                            showDeleteModeDialog = false
+                                        }
+                                        .padding(vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    androidx.compose.material3.RadioButton(
+                                        selected = deleteMode == mode,
+                                        onClick = {
+                                            deleteMode = mode
+                                            preferences.recycleDeleteMode = mode
+                                            showDeleteModeDialog = false
+                                        }
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(label, color = textColor, fontSize = 15.sp)
+                                }
+                            }
+                        }
+                    },
+                    confirmButton = {},
+                    dismissButton = {
+                        TextButton(onClick = { showDeleteModeDialog = false }) {
+                            Text("取消", color = Color(0xFF007AFF))
+                        }
+                    }
+                )
             }
 
             Spacer(modifier = Modifier.height(28.dp))

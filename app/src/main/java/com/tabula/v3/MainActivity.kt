@@ -736,6 +736,34 @@ fun TabulaApp(
      * @param uris 待删除的 URI 列表
      * @param onResult 回调，返回成功删除的 URI 列表
      */
+    /**
+     * 回收站的「彻底删除」：按用户设置分流。
+     * direct = 直接删（performDeleteBatch）；system = 移入系统「最近删除」（多一层保险，
+     * 系统弹一次确认，30 天内还能从系统相册捞回）。成功后都从 App 内回收站移除——
+     * system 模式下条目已进系统回收站，App 内不再重复展示。
+     */
+    fun performTrashDelete(images: List<ImageFile>, onResult: (Boolean) -> Unit) {
+        if (images.isEmpty()) { onResult(true); return }
+        if (preferences.isRecycleDeleteViaSystem) {
+            scope.launch {
+                val result = fileOperationManager.moveImagesToTrash(images.map { it.uri })
+                when (result) {
+                    is FileOperationManager.DeleteResult.Success -> onResult(true)
+                    is FileOperationManager.DeleteResult.NeedsPermission -> {
+                        onRequestDeletePermission(result.intentSender) { granted ->
+                            // createTrashRequest 授权后条目已进系统「最近删除」，
+                            // verifyDeletion 对 trashed 文件不适用，直接视为成功。
+                            onResult(granted)
+                        }
+                    }
+                    else -> onResult(false)
+                }
+            }
+        } else {
+            performDeleteBatch(images, onResult)
+        }
+    }
+
     fun performDeleteUris(uris: List<android.net.Uri>, onResult: (Set<String>) -> Unit) {
         if (uris.isEmpty()) {
             onResult(emptySet())
@@ -1051,7 +1079,7 @@ fun TabulaApp(
                 Log.d("TabulaApp", "Restored: ${image.displayName}")
             },
             onPermanentDelete = { image ->
-                performDelete(image) { success ->
+                performTrashDelete(listOf(image)) { success ->
                     if (success) {
                         deletedImages = deletedImages.toMutableList().apply { remove(image) }
                         scope.launch {
@@ -1061,7 +1089,7 @@ fun TabulaApp(
                 }
             },
             onPermanentDeleteBatch = { images ->
-                performDeleteBatch(images) { success ->
+                performTrashDelete(images) { success ->
                     if (success) {
                         deletedImages = deletedImages.toMutableList().apply { removeAll(images) }
                         scope.launch {
@@ -1072,7 +1100,7 @@ fun TabulaApp(
             },
             onClearAll = {
                 val imagesToDelete = deletedImages
-                performDeleteBatch(imagesToDelete) { success ->
+                performTrashDelete(imagesToDelete) { success ->
                     if (success) {
                         scope.launch {
                             recycleBinManager.clearRecycleBin()

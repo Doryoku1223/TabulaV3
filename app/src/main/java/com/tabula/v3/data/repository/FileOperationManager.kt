@@ -162,6 +162,25 @@ class FileOperationManager(private val context: Context) {
     }
 
     /**
+     * 批量移入系统「最近删除」。createTrashRequest 支持一次传多个 URI——
+     * 系统只弹**一次**确认，逐个调用会弹 N 次不可接受。
+     */
+    suspend fun moveImagesToTrash(uris: List<Uri>): DeleteResult = withContext(Dispatchers.IO) {
+        try {
+            if (uris.isEmpty()) return@withContext DeleteResult.Success(emptySet())
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val pendingIntent = MediaStore.createTrashRequest(contentResolver, uris, true)
+                DeleteResult.NeedsPermission(pendingIntent.intentSender, uris)
+            } else {
+                deleteImages(uris)
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Batch move to trash failed: ${e.message}")
+            DeleteResult.Error(e.message ?: "移动失败")
+        }
+    }
+
+    /**
      * 从回收站恢复图片（Android 12+ 支持）
      *
      * @param uri 图片 URI

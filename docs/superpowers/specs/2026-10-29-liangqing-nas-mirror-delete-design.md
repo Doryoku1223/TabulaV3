@@ -1246,3 +1246,13 @@ NAS 独有按 lastModifiedMillis、手机独有按 takenAtMillis、大小不同�
 ②加播放角标；③item 底色占位（加载中/失败不再透明）。
 - 真机验证（0.42.4 直装）：回收站 5 项全部渲染——照片 1 张 + 视频 4 张均带首帧和播放角标。
 - 单测 463/0/8。出货包 两清-r88-回收站视频首帧-0.42.4.apk。
+
+83. ✅ **r89 回收站「彻底删除方式」设置（用户需求：多一层保险）**
+- 新增偏好 recycleDeleteMode（direct=直接删，默认；system=经系统「最近删除」，30 天内系统相册可捞回）。
+- 设置页「数据统计 → 回收站」下加「彻底删除方式」条目（当前值可视化），点击弹 RadioButton 单选对话框，选中即写入并生效。
+- FileOperationManager 加 moveImagesToTrash(uris)：createTrashRequest 支持一次传多 URI，系统只弹一次确认（逐个调用会弹 N 次）。
+- MainActivity 加 performTrashDelete：按偏好分流——direct 走 performDeleteBatch；system 走 moveImagesToTrash
+（NeedsPermission 授权后条目已进系统回收站，直接视为成功）。回收站的 onPermanentDelete/onPermanentDeleteBatch/onClearAll
+三个回调全部改走 performTrashDelete；成功后条目从 App 内回收站移除（system 模式下由系统回收站接管展示）。
+- 真机验证（0.42.5 直装 23127PN0CC）：设置项渲染、弹窗单选、切换后 value 变为「经系统最近删除」均正常。
+- 单测 463/0/8。出货包 两清-r89-回收站删除方式设置-0.42.5.apk。
