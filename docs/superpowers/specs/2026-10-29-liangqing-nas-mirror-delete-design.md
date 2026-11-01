@@ -1226,3 +1226,13 @@ NAS 独有按 lastModifiedMillis、手机独有按 takenAtMillis、大小不同�
 - **U2 查看器统一**列入下一轮主项：以 SwipeableViewerOverlay 为基础（翻页/缩放/Genie 入场），
 移植 MediaViewerOverlay 的信息抽屉/视频控制栏/8 秒看门狗，NAS 远端 URI 支持。
 - 单测 463/0/8。出货包 两清-r86-封面缩略图与回收站修复-0.42.2.apk。
+
+81. ✅ **r87 整理范围 NAS 列表项样式对齐（圆环按钮/去双重缩进）+ 月份专清多选（用户反馈）**
+- **NAS 列表项对齐**：
+  ① 去双重缩进——NasBacklogSection 外层 Column 的 padding(horizontal=24dp) 去掉，列表项自带 24dp，与图集/月份同层；
+  ② 选择圆点改用与图集/月份**同一构件** CircularProgressRadioButton（28dp 圆环、48dp 触控区），不再自绘 22dp 小圆。
+- **月份专清多选**：selectedMonthId 单选改 selectedMonthIds 多选（整理范围页 Set + DeckScreen List<MonthInfo>）。
+  单月走原 startMonthCleanup；多月造虚拟 Album（id=multi-month:...，images 取并集 distinctBy key）走 startAlbumCleanup(imagesOverride)，
+  与图集多选合批同一路。断点按合并 id 记账，互不干扰。单月完成弹确认重置的交互保留；多月直接开始。
+- 回收站空白：r86 已修（相册页删除补 addToRecycleBin）；若仍空白请确认安装的是 0.42.2+ 并告知删除入口。
+- 单测 463/0/8。出货包 两清-r87-月份多选与NAS样式对齐-0.42.3.apk。

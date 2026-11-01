@@ -84,10 +84,10 @@ $ADB shell monkey -p com.liangqing.photos -c android.intent.category.LAUNCHER 1
 
 ## 4. 版本与产物
 
-- `versionCode = 81`，`versionName = "0.42.2-liangqing"`（`app/build.gradle.kts`）
-- 根目录已有：r68 ×3、r69～r86 共 23 个 APK
-- r86 已于 2026-11-01 出货：`两清-r86-封面缩略图与回收站修复-0.42.2.apk`（spec 第 80 条已补；
-  整理范围 NAS 段真实封面缩略图 + 回收站空白 bug 修复 + 时间/类型筛选对 NAS 生效）。单测基线 463 / 0 / 8。
+- `versionCode = 82`，`versionName = "0.42.3-liangqing"`（`app/build.gradle.kts`）
+- 根目录已有：r68 ×3、r69～r87 共 24 个 APK
+- r87 已于 2026-11-01 出货：`两清-r87-月份多选与NAS样式对齐-0.42.3.apk`（spec 第 81 条已补；
+  整理范围 NAS 列表项用同一圆环按钮/去双重缩进 + 月份专清多选合批）。单测基线 463 / 0 / 8。
 - git 已可用（winget 装 2.56，全局身份 Xingcong <xingcong@local>）；每轮独立 commit。
 
 ---

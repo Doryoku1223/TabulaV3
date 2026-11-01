@@ -406,8 +406,8 @@ fun AlbumCleanupScopePage(
     onResetAndStartCleanup: ((Album) -> Unit)? = null,  // 重置并重新开始清理（用于已完成的图集）
     // 月份专清相关参数
     allImages: List<ImageFile> = emptyList(),
-    selectedMonthId: String? = null,
-    onSelectMonth: ((MonthInfo) -> Unit)? = null,
+    selectedMonthIds: Set<String> = emptySet(),
+    onToggleMonth: ((MonthInfo) -> Unit)? = null,
     onStartMonthCleanup: (() -> Unit)? = null,
     onResetAndStartMonthCleanup: ((MonthInfo) -> Unit)? = null,  // 重置并重新开始月份清理（用于已完成的月份）
     // 整理范围（时间 / 类型）。相册段由下面的列表本身承担，不重复放。
@@ -728,7 +728,7 @@ fun AlbumCleanupScopePage(
                                 .weight(1f, fill = false)
                         ) {
                             items(monthInfos, key = { it.id }) { monthInfo ->
-                                val isSelected = selectedMonthId == monthInfo.id
+                                val isSelected = monthInfo.id in selectedMonthIds
                                 // 从月份专用的清理信息 Map 获取
                                 val monthCleanupInfo = monthCleanupInfoMap[monthInfo.cleanupAlbumId]
                                 val isAnalyzing = analyzingAlbumId == monthInfo.cleanupAlbumId
@@ -745,7 +745,7 @@ fun AlbumCleanupScopePage(
                                     isDarkTheme = isDarkTheme,
                                     onClick = {
                                         HapticFeedback.lightTap(context)
-                                        onSelectMonth?.invoke(monthInfo)
+                                        onToggleMonth?.invoke(monthInfo)
                                     }
                                 )
                             }
@@ -758,7 +758,7 @@ fun AlbumCleanupScopePage(
             val showStartButton = when (cleanupMode) {
                 CleanupMode.GLOBAL -> false  // 全局模式点击后直接跳转，不需要开始按钮
                 CleanupMode.ALBUM -> selectedAlbumIds.isNotEmpty() && displayAlbums.isNotEmpty()
-                CleanupMode.MONTH -> selectedMonthId != null && monthInfos.isNotEmpty()
+                CleanupMode.MONTH -> selectedMonthIds.isNotEmpty() && monthInfos.isNotEmpty()
                 // NAS 模式：有可处置的条目才给入口。
                 CleanupMode.NAS -> selectedNasKinds.isNotEmpty() && nasBacklogCounts?.hasAny == true
             }
@@ -773,13 +773,14 @@ fun AlbumCleanupScopePage(
                 val isAlbumCompleted = selectedAlbumInfo?.isCompleted == true
                 
                 // 获取选中的月份及其清理信息（从月份专用 Map 获取）
-                val selectedMonth = monthInfos.find { it.id == selectedMonthId }
-                val selectedMonthInfo = selectedMonth?.let { monthCleanupInfoMap[it.cleanupAlbumId] }
+                val pickedMonths = monthInfos.filter { it.id in selectedMonthIds }
+                val singleMonth = pickedMonths.singleOrNull()
+                val selectedMonthInfo = singleMonth?.let { monthCleanupInfoMap[it.cleanupAlbumId] }
                 val isMonthCompleted = selectedMonthInfo?.isCompleted == true
 
                 // 月份列表本来就是从 scopedImages 建的，所以这里的张数天然带范围
                 val startCount = when (cleanupMode) {
-                    CleanupMode.MONTH -> selectedMonth?.imageCount ?: 0
+                    CleanupMode.MONTH -> pickedMonths.sumOf { it.imageCount }
                     else -> pickedAlbums.sumOf { countOf(it) }
                 }
                 
@@ -801,9 +802,9 @@ fun AlbumCleanupScopePage(
                             }
                             CleanupMode.NAS -> onStartNasCleanup?.invoke()
                             CleanupMode.MONTH -> {
-                                if (isMonthCompleted && selectedMonth != null) {
+                                if (isMonthCompleted && singleMonth != null) {
                                     // 已完成的月份，显示确认弹窗
-                                    pendingResetMonth = selectedMonth
+                                    pendingResetMonth = singleMonth
                                     showResetConfirmDialog = true
                                 } else {
                                     onStartMonthCleanup?.invoke()
@@ -1462,7 +1463,7 @@ private fun NasBacklogSection(
     isDarkTheme: Boolean,
     accentColor: Color
 ) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
+    Column(Modifier.fillMaxWidth()) {
         if (counts == null) {
             Text(
                 "还没启用 NAS 同步。在「设置 → NAS 同步」里打开后才有这四个清单。",
@@ -1628,29 +1629,24 @@ private fun NasKindListItem(
             )
         }
         Spacer(Modifier.width(12.dp))
-        // 右侧：选择圆点（与图集/月份专清同一尺寸 22dp）
+        // 右侧：选择圆点——与图集/月份专清同一构件（28dp 圆环按钮，48dp 触控区）
         Box(
-            modifier = Modifier.size(22.dp),
+            modifier = Modifier.size(48.dp),
             contentAlignment = Alignment.Center
         ) {
-            if (selected) {
-                Icon(
-                    imageVector = Icons.Filled.CheckCircle,
-                    contentDescription = "已选中",
-                    tint = accentColor,
-                    modifier = Modifier.size(22.dp)
-                )
-            } else {
-                Box(
-                    modifier = Modifier
-                        .size(18.dp)
-                        .border(1.5.dp, secondaryTextColor.copy(alpha = 0.4f), CircleShape)
-                )
-            }
+            CircularProgressRadioButton(
+                isSelected = selected,
+                isAnalyzing = false,
+                analysisProgress = 0f,
+                cleanupProgress = 0f,
+                showProgress = false,
+                accentColor = accentColor,
+                trackColor = secondaryTextColor.copy(alpha = 0.3f),
+                onClick = { onToggle(kind) }
+            )
         }
     }
 }
-
 
 /**
  * NAS 远端封面缩略图：图片取缩略图、视频取首帧，复用既有 WebDAV 管线（限流+缓存）。

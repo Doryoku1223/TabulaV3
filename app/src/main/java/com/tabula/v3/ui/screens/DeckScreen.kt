@@ -377,6 +377,8 @@ fun DeckScreen(
     
     // 月份专清状态
     var selectedCleanupMonth by remember { mutableStateOf<MonthInfo?>(null) }
+    // 月份专清多选：勾选几个月合批整理（单选走原路径，多月造虚拟图集合批）
+    var selectedCleanupMonths by remember { mutableStateOf<List<MonthInfo>>(emptyList()) }
     var isMonthCleanupMode by remember { mutableStateOf(false) }  // 区分图集清理和月份清理
 
     // ========== NAS 清单整理模式 ==========
@@ -1976,6 +1978,7 @@ fun DeckScreen(
                 onSelectedCleanupAlbumChange(null)
                 selectedCleanupAlbumIds = emptySet()
                 selectedCleanupMonth = null  // 重置月份选择
+                selectedCleanupMonths = emptyList()  // 重置月份多选
                 isMonthCleanupMode = false   // 重置月份清理模式标识
                 currentCleanupBatch = null
                 lastSavedIndex = -1
@@ -2043,15 +2046,37 @@ fun DeckScreen(
                 onSelectedCleanupAlbumChange(album)
                 startAlbumCleanup(album, forceReset = true)
             },
-            // 月份专清参数
+            // 月份专清参数（多选：勾选几个月合批整理）
             allImages = allImagesForCleanup,
-            selectedMonthId = selectedCleanupMonth?.id,
-            onSelectMonth = { monthInfo ->
-                selectedCleanupMonth = monthInfo
+            selectedMonthIds = selectedCleanupMonths.map { it.id }.toSet(),
+            onToggleMonth = { monthInfo ->
+                selectedCleanupMonths = if (monthInfo in selectedCleanupMonths) {
+                    selectedCleanupMonths - monthInfo
+                } else {
+                    selectedCleanupMonths + monthInfo
+                }
             },
             onStartMonthCleanup = {
-                selectedCleanupMonth?.let { month ->
-                    startMonthCleanup(month, forceReset = false)
+                when {
+                    selectedCleanupMonths.isEmpty() -> Unit
+                    selectedCleanupMonths.size == 1 ->
+                        startMonthCleanup(selectedCleanupMonths.first(), forceReset = false)
+                    else -> {
+                        // 多月合批：造虚拟 Album 走图集合批同一路（引擎按 album id 记账，断点互不干扰）
+                        val images = selectedCleanupMonths
+                            .flatMap { it.images }
+                            .distinctBy { it.key }
+                        if (images.isEmpty()) {
+                            Toast.makeText(context, "选中的月份里没有可整理的照片", Toast.LENGTH_SHORT).show()
+                        } else {
+                            val merged = Album(
+                                id = "multi-month:" + selectedCleanupMonths.map { it.id }.sorted().joinToString(","),
+                                name = "已选 ${selectedCleanupMonths.size} 个月份",
+                                imageCount = images.size
+                            )
+                            startAlbumCleanup(merged, forceReset = false, imagesOverride = images)
+                        }
+                    }
                 }
             },
             onResetAndStartMonthCleanup = { month ->
