@@ -1447,3 +1447,15 @@ url/authHeader/facts/aspectRatio），与本地 images 二选一；Pager 统一�
 - **验证**：单测 BUILD SUCCESSFUL；模拟器截图实测一行三个 + 隔离区换行；远端竖图展示区截图确认
   与本地一致。Genie 动画真机待验收。
 - 出货包 两清-r103-NAS瓦片一行三个-0.43.11.apk（versionCode 100）。
+
+98. ✅ **r104（用户反馈：原版选中图片会缩小一点有动画，没统一——照搬原版）网格选中动画对齐**
+- **正解**：用户指的是**勾选图片时的缩放动画**——相册页宫格（ImageGridItem）勾选时格子
+  scale→0.85（spring MediumBouncy/StiffnessLow 弹性动画）+ 选中遮罩 Black 0.3 + 左上 24dp
+  圆形勾选（蓝底白勾/未选白色空心）；NAS 清单网格（MediaBrowser）此前只有右上小角标，无缩放
+  无遮罩——用户在四清单里勾选感觉不到原版那个图片缩小一点的动画。
+- **照搬**：MediaBrowser 宫格项补齐三件套（同 spring 参数、同遮罩、同左上圆勾），Modifier 链
+  按原版顺序 aspectRatio→padding(2dp)→scale→clip；列表行保持 SelectionBadge（原版列表行也是
+  行尾角标，无缩放）。
+- **验证（模拟器截图实测）**：NAS 独有长按勾选 → 被选格子明显缩小 0.85 + 蓝色圆勾、未选显示
+  白色空心圆，与相册页一致；单测 BUILD SUCCESSFUL。
+- 出货包 两清-r104-选中动画照搬原版-0.43.12.apk（versionCode 101）。

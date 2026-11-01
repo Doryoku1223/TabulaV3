@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -45,6 +46,8 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -229,11 +232,23 @@ fun MediaBrowser(
             ) {
                 items(items, key = { it.id }) { item ->
                     val isSelected = item.id in selected
+                    // 选中态三件套与相册页宫格（ImageGridItem）完全一致：
+                    // ① 勾选时格子缩小到 0.85（spring 弹性动画）② 选中遮罩 ③ 左上圆形勾选。
+                    val selectionScale by androidx.compose.animation.core.animateFloatAsState(
+                        targetValue = if (isSelected) 0.85f else 1f,
+                        animationSpec = androidx.compose.animation.core.spring(
+                            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy,
+                            stiffness = androidx.compose.animation.core.Spring.StiffnessLow
+                        ),
+                        label = "gridSelectionScale"
+                    )
                     // 格子的根坐标：点开查看器时回传，入场动画从这张卡片展开。
                     var itemCoords by remember(item.id) { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
                     Box(
                         Modifier
                             .aspectRatio(1f)
+                            .padding(2.dp)
+                            .scale(selectionScale)
                             .clip(RoundedCornerShape(4.dp))
                             .background(tileColor)
                             .onGloballyPositioned { itemCoords = it }
@@ -257,7 +272,36 @@ fun MediaBrowser(
                                     .padding(horizontal = 10.dp, vertical = 4.dp)
                             )
                         }
-                        SelectionBadge(isSelected, Modifier.align(Alignment.TopEnd).padding(6.dp))
+                        if (selectionMode) {
+                            // 选中遮罩（与相册页同款）
+                            Box(
+                                Modifier
+                                    .fillMaxSize()
+                                    .background(if (isSelected) Color.Black.copy(alpha = 0.3f) else Color.Transparent)
+                            )
+                            // 左上 24dp 圆形勾选（与相册页同款）
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopStart)
+                                    .padding(6.dp)
+                                    .size(24.dp)
+                                    .shadow(2.dp, CircleShape)
+                                    .background(
+                                        color = if (isSelected) Color(0xFF007AFF) else Color.White.copy(alpha = 0.9f),
+                                        shape = CircleShape
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (isSelected) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.CheckCircle,
+                                        contentDescription = "已选中",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
