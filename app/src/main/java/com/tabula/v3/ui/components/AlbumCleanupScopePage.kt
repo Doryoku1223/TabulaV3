@@ -38,6 +38,10 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.CloudDone
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Rule
+import androidx.compose.material.icons.outlined.Smartphone
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -1530,7 +1534,7 @@ private fun NasBacklogSection(
     }
 }
 
-/** 一类清单的选择卡：勾上才会进入整理。 */
+/** 一类清单的选择卡：封面图标 + 计数 + 名称，勾上才会进入整理。呈现方式与图库 NAS 瓦片统一。 */
 @Composable
 private fun androidx.compose.foundation.layout.RowScope.NasKindCard(
     kind: com.liangqing.photos.deck.DeckListKind,
@@ -1547,15 +1551,43 @@ private fun androidx.compose.foundation.layout.RowScope.NasKindCard(
         isDarkTheme -> Color(0xFF2C2C2E)
         else -> Color(0xFFF2F2F7)
     }
+    val icon = when (kind) {
+        com.liangqing.photos.deck.DeckListKind.NAS_ONLY -> Icons.Outlined.CloudDone
+        com.liangqing.photos.deck.DeckListKind.PHONE_ONLY -> Icons.Outlined.Smartphone
+        com.liangqing.photos.deck.DeckListKind.SIZE_MISMATCH -> Icons.Outlined.Rule
+        com.liangqing.photos.deck.DeckListKind.QUARANTINE -> Icons.Outlined.Lock
+    }
     Column(
         Modifier
             .weight(1f)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(bg)
             .clickable { onToggle(kind) }
-            .padding(vertical = 10.dp),
+            .padding(vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        // 封面图标：与图库 NAS 瓦片同一枚图标
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(
+                    when {
+                        selected -> accentColor.copy(alpha = 0.12f)
+                        isDarkTheme -> Color(0xFF3A3A3C)
+                        else -> Color(0xFFE5E5EA)
+                    }
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (selected) accentColor else secondaryTextColor,
+                modifier = Modifier.size(22.dp)
+            )
+        }
+        Spacer(Modifier.height(6.dp))
         Text(
             text = count.toString(),
             color = if (selected) accentColor else textColor,

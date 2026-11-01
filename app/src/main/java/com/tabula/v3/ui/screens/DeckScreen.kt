@@ -1074,12 +1074,9 @@ fun DeckScreen(
                 }
         ) { state ->
             when (state) {
-                "loading" -> LoadingState(
-                    progress = loadingProgress,
-                    phase = loadingPhase,
-                    scanned = loadingScanned,
-                    total = loadingTotal
-                )
+                // 首屏不再全屏遮 Logo+进度条：顶栏/切换器在外层已可见，卡片区域留空，
+                // 照片就绪（<1s）后卡片自然出现。用户不用"等一会儿才进入整理界面"。
+                "loading" -> { /* 留空：deck 骨架已可见 */ }
                 "empty" -> EmptyState(onAction = onNavigateToSettings)
                 "scope_empty" -> EmptyState(
                     title = "这个范围里没有媒体",
