@@ -1471,3 +1471,23 @@ url/authHeader/facts/aspectRatio），与本地 images 二选一；Pager 统一�
   Genie 入场为瞬态动画无法截图，链路与相册页同构。
 - 远端缩略图 1820 项全部经 WebDAV 真实加载。真机数据未做任何破坏性操作（仅勾选后已取消，
   未执行忽略/隔离/删除）。
+
+100. ✅ **r106（A4 方案 A）冷启动自动扫描节流 + 设置项**
+- **背景**：此前每次打开 App 必做一次全量 WebDAV 递归 PROPFIND（约 3.8 万文件、8 路并发），
+  耗流量电量、扫描期占满连接池拖慢缩略图。用户拍板方案 A（时间节流），排除 C（回退用户需求），
+  B（ETag 增量）暂不做 —— 依赖极空间服务端支持，需先实测，且扫描器重构风险高。
+- **实现**：
+  · NasPreferences 新增 autoScanIntervalMinutes（0=每次都扫 / 正数=间隔分钟 / -1=仅手动，默认 15）
+    与 lastScanAtMillis（上次成功扫描时刻）。
+  · NasSyncViewModel 新增 autoScanIfNeeded()（冷启动专用，走节流）+ shouldAutoScan() 纯函数判定；
+    scanAndPlan() 保持不受限 —— 手动刷新（NAS 同步页按钮 / 图库刷新 / 清单页重新扫描）永远立即扫。
+  · 扫描成功收尾时写 lastScanAtMillis；失败/熔断不写 → 下次冷启动必重试（节流不压制失败重试）。
+  · DeckScreen 冷启动入口从 scanAndPlan() 改为 autoScanIfNeeded()。
+  · NAS 同步设置页新增「自动扫描」组：SettingsItem 行 + CustomBottomSheet 四选项
+    （每次都扫 / 间隔 15 分钟 / 间隔 30 分钟 / 仅手动扫描），与「彻底删除方式」同一交互形态，
+    不做新构件。
+- **验证（真机 23127PN0CC 实测）**：① 首次启动后 last_scan_at 写入成功；② 立即重启 App →
+  last_scan_at 未被更新（15 分钟内跳过了联网扫描，节流生效）；③ 设置选「间隔 30 分钟」→
+  prefs 写入 30；④ 改回「间隔 15 分钟」→ prefs 写入 15；⑤ 无崩溃。新增单测 5 条
+  （NasAutoScanThrottleTest：每次都扫/仅手动/期内跳过/到期要扫/从未扫过要扫）。
+- 出货包 两清-r106-自动扫描节流-0.44.0.apk（versionCode 102）。

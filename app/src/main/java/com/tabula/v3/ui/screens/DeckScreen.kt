@@ -507,7 +507,8 @@ fun DeckScreen(
     androidx.compose.runtime.LaunchedEffect(nasViewModel.nasEnabled) {
         if (!nasViewModel.nasEnabled) return@LaunchedEffect
         nasViewModel.restoreCachedBacklog()
-        nasViewModel.scanAndPlan()
+        // 冷启动自动扫描走节流入口：距上次成功扫描不足间隔就只摆缓存，不联网。
+        nasViewModel.autoScanIfNeeded()
     }
 
     // 隔离区条数要现读 NAS 才准，只在**真的打开图库或整理范围**时才读 —— 不能让每次冷启动都打一串请求。

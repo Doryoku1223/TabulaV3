@@ -102,6 +102,19 @@ class NasPreferences(context: Context) {
         get() = prefs.getInt(KEY_QUARANTINE_COUNT, -1)
         set(value) = prefs.edit().putInt(KEY_QUARANTINE_COUNT, value).apply()
 
+    /**
+     * 打开 App 时自动扫描的最小间隔（分钟）。0 = 每次都扫（原始行为），15/30 = 节流，
+     * -1 = 只手动扫。手动刷新永远不受限 —— 节流只管冷启动那一次后台扫描。
+     */
+    var autoScanIntervalMinutes: Int
+        get() = prefs.getInt(KEY_AUTO_SCAN_INTERVAL, 15)
+        set(value) = prefs.edit().putInt(KEY_AUTO_SCAN_INTERVAL, value).apply()
+
+    /** 上一次扫描成功收尾的时刻（毫秒），0 = 还没扫过。节流判断的依据。 */
+    var lastScanAtMillis: Long
+        get() = prefs.getLong(KEY_LAST_SCAN_AT, 0L)
+        set(value) = prefs.edit().putLong(KEY_LAST_SCAN_AT, value).apply()
+
     fun policy(): SyncPolicy = SyncPolicy.default().copy(
         phoneDelete = if (prefs.getBoolean(KEY_MIRROR_PHONE, false)) PhoneDeletePolicy.MIRROR else PhoneDeletePolicy.PHONE_ONLY,
         nasDelete = if (prefs.getBoolean(KEY_MIRROR_NAS, true)) NasDeletePolicy.MIRROR else NasDeletePolicy.NAS_ONLY,
@@ -148,6 +161,8 @@ class NasPreferences(context: Context) {
         private const val KEY_QUARANTINE_DAYS = "quarantine_days"
         private const val KEY_NAS_ENABLED = "nas_enabled"
         private const val KEY_QUARANTINE_COUNT = "quarantine_count"
+        private const val KEY_AUTO_SCAN_INTERVAL = "auto_scan_interval"
+        private const val KEY_LAST_SCAN_AT = "last_scan_at"
 
         private const val DEFAULT_ENDPOINT = "http://192.168.6.110:5005"
         private const val DEFAULT_PHOTOS_PATH = "网盘备份/手机/diting/diting相册备份"

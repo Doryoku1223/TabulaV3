@@ -417,6 +417,41 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
 
     private var scanJob: Job? = null
 
+    /**
+     * 冷启动的自动扫描入口（DeckScreen 的 LaunchedEffect 调用）。按用户设置的间隔节流：
+     * 0 = 每次都扫；15/30 = 距上次成功扫描不足间隔就跳过（只摆缓存清单）；-1 = 只手动扫。
+     * 手动刷新（NAS 同步页按钮 / 图库刷新 / 清单页重新扫描）走 [scanAndPlan]，永远不受限。
+     */
+    fun autoScanIfNeeded() {
+        if (shouldAutoScan(preferences.autoScanIntervalMinutes, preferences.lastScanAtMillis, System.currentTimeMillis())) {
+            scanAndPlan()
+        }
+    }
+
+    /** 冷启动自动扫描间隔（分钟）：0=每次都扫，15/30=节流，-1=仅手动。设置页读写。 */
+    var autoScanIntervalMinutes: Int by mutableStateOf(preferences.autoScanIntervalMinutes)
+        private set
+
+    fun updateAutoScanInterval(minutes: Int) {
+        preferences.autoScanIntervalMinutes = minutes
+        autoScanIntervalMinutes = minutes
+    }
+
+    companion object {
+        /** 自动扫描间隔的语义值：0 = 每次都扫，-1 = 只手动扫，正数 = 间隔分钟。 */
+        const val AUTO_SCAN_EVERY_TIME = 0
+        const val AUTO_SCAN_MANUAL_ONLY = -1
+
+        /** 节流判定（纯函数便于单测）：仅手动不扫；间隔内不扫；从未扫过(0)或间隔已过要扫。 */
+        fun shouldAutoScan(intervalMinutes: Int, lastScanAtMillis: Long, nowMillis: Long): Boolean {
+            if (intervalMinutes == AUTO_SCAN_MANUAL_ONLY) return false
+            if (intervalMinutes > 0) {
+                if (lastScanAtMillis > 0 && nowMillis - lastScanAtMillis < intervalMinutes * 60_000L) return false
+            }
+            return true
+        }
+    }
+
     fun scanAndPlan() {
         if (!nasEnabled) return
         // 手动刷新与开机自动扫描共用这一个入口；扫描中再点直接忽略。
@@ -442,6 +477,9 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                 state = proposal.planned()
                 showingCachedBacklog = false
                 stickyBacklog = proposal.backlog
+                // 扫描正常收尾（拿到完整清单）才记时刻 —— 节流只认成功的扫描，
+                // 失败的（熔断/断连）下一次冷启动还要重试。
+                preferences.lastScanAtMillis = System.currentTimeMillis()
                 // 写缓存失败不该影响本次扫描结果，吞掉即可。
                 runCatching {
                     cache.save(cacheScopeKey(), proposal.backlog)

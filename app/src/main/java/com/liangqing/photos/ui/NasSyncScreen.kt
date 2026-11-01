@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.outlined.Autorenew
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.Check
@@ -82,6 +83,8 @@ import com.tabula.v3.ui.theme.TabulaColors
 import com.tabula.v3.ui.screens.Divider
 import com.tabula.v3.ui.screens.SectionHeader
 import com.tabula.v3.ui.screens.SettingsGroup
+import com.tabula.v3.ui.screens.CustomBottomSheet
+import com.tabula.v3.ui.screens.OptionItem
 import com.tabula.v3.ui.screens.SettingsItem
 import com.tabula.v3.ui.screens.SettingsSwitchItem
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
@@ -120,6 +123,8 @@ fun NasSyncScreen(
     val policy = vm.policy
     var showFolderPicker by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+    // 自动扫描间隔选择弹窗（与设置页「彻底删除方式」同一交互：SettingsItem 行 + BottomSheet 选项）
+    var showAutoScanSheet by remember { mutableStateOf(false) }
     val mirrorPhone = policy.phoneDelete == PhoneDeletePolicy.MIRROR
     val mirrorNas = policy.nasDelete == NasDeletePolicy.MIRROR
 
@@ -278,6 +283,28 @@ fun NasSyncScreen(
                         onCheckedChange = { vm.updatePolicy(mirrorPhone, mirrorNas, it) }
                     )
                     Caption("平时关闭。打开后，相册里一次删超过 300 项也会按上面的档位执行 —— 这是腾空间误删归档的最后闸门。")
+                }
+
+                SectionTitle("自动扫描", textColor)
+                SettingsGroup(cardColor) {
+                    SettingsItem(
+                        icon = Icons.Outlined.Autorenew,
+                        iconTint = Color(0xFF007AFF),
+                        title = "打开 App 时自动扫描",
+                        value = when (vm.autoScanIntervalMinutes) {
+                            0 -> "每次都扫"
+                            -1 -> "仅手动扫描"
+                            else -> "间隔 " + vm.autoScanIntervalMinutes + " 分钟"
+                        },
+                        textColor = textColor,
+                        secondaryTextColor = secondaryTextColor,
+                        onClick = { showAutoScanSheet = true }
+                    )
+                    Divider(isDarkTheme)
+                    Caption(
+                        "节流期间打开 App 只显示上次扫描结果，不联网；手动刷新（NAS 同步页按钮、图库刷新、" +
+                            "清单页重新扫描）永远立即扫，不受间隔限制。"
+                    )
                 }
 
             }
@@ -463,6 +490,41 @@ fun NasSyncScreen(
             },
             onDismiss = { showFolderPicker = false }
         )
+    }
+
+    // 自动扫描间隔：与设置页「彻底删除方式」同一交互形态（BottomSheet + OptionItem）。
+    if (showAutoScanSheet) {
+        CustomBottomSheet(
+            title = "打开 App 时自动扫描",
+            onDismiss = { showAutoScanSheet = false },
+            containerColor = cardColor,
+            textColor = textColor
+        ) {
+            com.tabula.v3.ui.screens.OptionItem(
+                "每次都扫", vm.autoScanIntervalMinutes == 0, Color(0xFF007AFF), textColor
+            ) {
+                vm.updateAutoScanInterval(0)
+                showAutoScanSheet = false
+            }
+            com.tabula.v3.ui.screens.OptionItem(
+                "间隔 15 分钟", vm.autoScanIntervalMinutes == 15, Color(0xFF007AFF), textColor
+            ) {
+                vm.updateAutoScanInterval(15)
+                showAutoScanSheet = false
+            }
+            com.tabula.v3.ui.screens.OptionItem(
+                "间隔 30 分钟", vm.autoScanIntervalMinutes == 30, Color(0xFF007AFF), textColor
+            ) {
+                vm.updateAutoScanInterval(30)
+                showAutoScanSheet = false
+            }
+            com.tabula.v3.ui.screens.OptionItem(
+                "仅手动扫描", vm.autoScanIntervalMinutes == -1, Color(0xFF007AFF), textColor
+            ) {
+                vm.updateAutoScanInterval(-1)
+                showAutoScanSheet = false
+            }
+        }
     }
 }
 
