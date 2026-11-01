@@ -85,9 +85,10 @@ $ADB shell monkey -p com.liangqing.photos -c android.intent.category.LAUNCHER 1
 ## 4. 版本与产物
 
 - `versionCode = 84`，`versionName = "0.42.5-liangqing"`（`app/build.gradle.kts`）
-- 根目录已有：r68 ×3、r69～r91 共 28 个 APK
-- r91 已于 2026-11-01 出货：`两清-r91-回收站竞态修复-0.42.7.apk`（spec 第 85 条已补；
-  回收站「恢复后又出现」竞态修复：RecycleBinManager 全写操作 Mutex 串行化）。
+- 根目录已有：r68 ×3、r69～r92c 共 31 个 APK
+- r92c 已于 2026-11-01 出货：`两清-r92c-图库三列与边距-0.43.0.apk`（spec 第 86 条已补；
+  图库边距统一 16dp + NAS 清单一行三个 + 整理范围说明文字边距 + 隔离区计数回归修复）。
+- r91 同日出货：`两清-r91-回收站竞态修复-0.42.7.apk`（spec 第 85 条；回收站「恢复后又出现」竞态修复：Mutex 串行化）。
 - r90 同日出货：`两清-r90-删除方式迁移与文案-0.42.6.apk`（spec 第 84 条；彻底删除方式迁「浏览体验」组 + BottomSheet 对齐 + 两层流程文案）。
 - r89 同日出货：`两清-r89-回收站删除方式设置-0.42.5.apk`（spec 第 83 条；回收站「彻底删除方式」设置，真机验证通过）。
 - r88 同日出货：`两清-r88-回收站视频首帧-0.42.4.apk`（spec 第 82 条已补；

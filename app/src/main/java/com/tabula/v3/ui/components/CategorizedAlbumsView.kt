@@ -384,7 +384,7 @@ fun CategorizedAlbumsView(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 8.dp),
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -416,12 +416,13 @@ fun CategorizedAlbumsView(
                     }
                 }
             }
-            // 四枚瓦片放进一个 item 里的 Row，不再逐行竖排
+            // 四枚瓦片：一行 3 个（与图集瓦片一致），多出自动换行
             item(key = "nas_tiles") {
-                Row(
+                androidx.compose.foundation.layout.FlowRow(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 8.dp),
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    maxItemsInEachRow = 3,
                     horizontalArrangement = Arrangement.SpaceEvenly
                 ) {
                     nasRows.forEach { row ->
@@ -504,7 +505,7 @@ private fun SectionHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -992,7 +993,7 @@ private fun SystemBucketRow(
                     onLongClick()
                 }
             )
-            .padding(horizontal = 20.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         // ?????

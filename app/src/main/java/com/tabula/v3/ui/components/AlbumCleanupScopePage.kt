@@ -1482,7 +1482,7 @@ private fun NasBacklogSection(
                 color = secondaryTextColor,
                 fontSize = 13.sp,
                 lineHeight = 18.sp,
-                modifier = Modifier.padding(bottom = 10.dp)
+                modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 10.dp)
             )
         }
         // 四类各选各的：不默认全选，避免把"只想清 NAS 独有"的人顺手带进隔离区。
@@ -1527,7 +1527,7 @@ private fun NasBacklogSection(
                 "当前是上次扫描的结论，正在后台重新对齐；对齐后数量可能变化。",
                 color = accentColor,
                 fontSize = 12.sp,
-                modifier = Modifier.padding(top = 8.dp)
+                modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp)
             )
         }
         Text(

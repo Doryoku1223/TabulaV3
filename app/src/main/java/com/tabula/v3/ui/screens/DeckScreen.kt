@@ -442,15 +442,20 @@ fun DeckScreen(
             val fMismatch = report?.sizeMismatch?.filter { item ->
                 timeOk(item.timeMillis) && typeOk(item.displayName, item.isVideo)
             } ?: emptyList()
-            val fQuarantine = nasViewModel.quarantineItems.filter { item ->
-                timeOk(item.lastModifiedMillis) && typeOk(item.displayName, isVideoName(item.displayName))
+            // 隔离区：quarantineItems 进 App 后台加载，未加载时回退持久化计数（避免显示 0）
+            val fQuarantine = if (nasViewModel.quarantineItems.isEmpty()) {
+                nasViewModel.quarantineCount.coerceAtLeast(0)
+            } else {
+                nasViewModel.quarantineItems.filter { item ->
+                    timeOk(item.lastModifiedMillis) && typeOk(item.displayName, isVideoName(item.displayName))
+                }.size
             }
 
             com.tabula.v3.ui.components.NasBacklogCounts(
                 nasOnly = fNas.size,
                 phoneOnly = fPhone.size,
                 sizeMismatch = fMismatch.size,
-                quarantine = fQuarantine.size,
+                quarantine = fQuarantine,
                 fromCache = nasViewModel.showingCachedBacklog,
                 fromScan = report != null,
                 phoneOnlyCoverUri = report?.phoneOnly
@@ -505,9 +510,9 @@ fun DeckScreen(
         nasViewModel.scanAndPlan()
     }
 
-    // 隔离区条数要现读 NAS 才准，只在**真的打开图库**时才读 —— 不能让每次冷启动都打一串请求。
-    androidx.compose.runtime.LaunchedEffect(isAlbumMode, nasViewModel.nasEnabled) {
-        if (isAlbumMode) nasViewModel.refreshQuarantineCount()
+    // 隔离区条数要现读 NAS 才准，只在**真的打开图库或整理范围**时才读 —— 不能让每次冷启动都打一串请求。
+    androidx.compose.runtime.LaunchedEffect(isAlbumMode, showAlbumCleanupSheet, nasViewModel.nasEnabled) {
+        if (isAlbumMode || showAlbumCleanupSheet) nasViewModel.refreshQuarantineCount()
     }
 
     // NAS 清单段头的说明文字：上次扫描/对齐时间。今天只写时刻，更早带日期。
