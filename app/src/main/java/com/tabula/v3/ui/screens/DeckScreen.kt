@@ -213,6 +213,10 @@ fun DeckScreen(
     mediaFeatures: com.tabula.v3.data.model.MediaFeatureLookup = com.tabula.v3.data.model.MediaFeatureLookup.NONE,
     featureScan: com.tabula.v3.data.media.FeatureScanUiState = com.tabula.v3.data.media.FeatureScanUiState(),
     onScanFeatures: () -> Unit = {},
+    // >0 时图库列表自动滚到「NAS 清单」段头（「NAS 同步」页的两个图库入口）
+    scrollToNasSignal: Int = 0,
+    /** 视频正在照片之后后台装载：牌堆底部给一句轻提示。 */
+    videosLoading: Boolean = false,
     // 缓存更新后要让池子的 remember 失效，否则筛选结果还是旧的
     featureVersion: Int = 0,
     /// 没授予视频权限时，「视频」筛不出任何东西 —— 面板要说明原因，而不是让人对着空结果猜
@@ -385,11 +389,14 @@ fun DeckScreen(
             LocalContext.current.applicationContext as android.app.Application
         )
     )
-    val nasBacklogCounts = remember(nasViewModel.state, nasViewModel.quarantineCount, nasViewModel.nasEnabled) {
+    val nasBacklogCounts = remember(
+        nasViewModel.stickyBacklog, nasViewModel.state, nasViewModel.quarantineCount, nasViewModel.nasEnabled
+    ) {
         if (!nasViewModel.nasEnabled) {
             null
         } else {
-            val report = (nasViewModel.state as? com.liangqing.photos.app.SyncUiState.Planned)?.backlog
+            // 读粘性结论：自动扫描把 state 切到 Scanning 时四行计数不清零，扫完直接换新值。
+            val report = nasViewModel.stickyBacklog
             com.tabula.v3.ui.components.NasBacklogCounts(
                 nasOnly = report?.nasOnly?.size ?: 0,
                 phoneOnly = report?.phoneOnly?.size ?: 0,
@@ -402,11 +409,16 @@ fun DeckScreen(
     }
 
     // 图库里的四行。**没有积压报告也要出现隔离区那一行** —— 隔离区不依赖本轮扫描结论。
-    val nasGalleryRows = remember(nasBacklogCounts, nasViewModel.state, nasViewModel.nasEnabled) {
+    // 封面取各清单的第一条：手机侧用 content:// URI（Coil），NAS 侧走 WebDAV 缩略图管线，
+    // 让四行与「系统相册」行是同一观感 —— 有图显示图，没图才退回图标占位。
+    val nasGalleryRows = remember(
+        nasBacklogCounts, nasViewModel.stickyBacklog, nasViewModel.nasEnabled, nasViewModel.quarantineCoverPath
+    ) {
         val counts = nasBacklogCounts
         if (counts == null) {
             null
         } else {
+            val report = nasViewModel.stickyBacklog
             com.liangqing.photos.deck.NasGalleryRows.build(
                 enabled = nasViewModel.nasEnabled,
                 nasOnly = counts.nasOnly,
@@ -414,22 +426,42 @@ fun DeckScreen(
                 sizeMismatch = counts.sizeMismatch,
                 quarantine = counts.quarantine,
                 fromCache = counts.fromCache,
-                blocked = (nasViewModel.state as? com.liangqing.photos.app.SyncUiState.Planned)
-                    ?.backlog?.block != null
+                blocked = report?.block != null,
+                nasOnlyCoverPath = report?.nasOnly?.firstOrNull()?.paths?.firstOrNull(),
+                phoneOnlyCoverUri = report?.phoneOnly
+                    ?.firstOrNull { it.mediaType == com.liangqing.photos.sync.MediaType.IMAGE }
+                    ?.uris?.firstOrNull(),
+                sizeMismatchCoverUri = report?.sizeMismatch
+                    ?.firstOrNull { !it.isVideo }
+                    ?.phoneUris?.firstOrNull(),
+                quarantineCoverPath = nasViewModel.quarantineCoverPath
             )
         }
     }
 
     // 冷启动就把上次的清单摆出来（本地 Room 读，不打网络）：否则「整理范围 → NAS」与
     // 图库里那四行在用户第一次扫描前全是空的，看起来像功能没开。
+    // 摆完立刻在后台真扫一轮：两边的变动（手机删了 / NAS 删了）开 App 就对齐，不用等用户手动扫。
     androidx.compose.runtime.LaunchedEffect(nasViewModel.nasEnabled) {
         if (!nasViewModel.nasEnabled) return@LaunchedEffect
         nasViewModel.restoreCachedBacklog()
+        nasViewModel.scanAndPlan()
     }
 
     // 隔离区条数要现读 NAS 才准，只在**真的打开图库**时才读 —— 不能让每次冷启动都打一串请求。
     androidx.compose.runtime.LaunchedEffect(isAlbumMode, nasViewModel.nasEnabled) {
         if (isAlbumMode) nasViewModel.refreshQuarantineCount()
+    }
+
+    // NAS 清单段头的说明文字：上次扫描/对齐时间。今天只写时刻，更早带日期。
+    val nasSyncNoteText = nasViewModel.cacheSavedAtMillis?.let { millis ->
+        val cal = java.util.Calendar.getInstance().apply { timeInMillis = millis }
+        val now = java.util.Calendar.getInstance()
+        val hm = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(cal.time)
+        val sameDay = cal.get(java.util.Calendar.YEAR) == now.get(java.util.Calendar.YEAR) &&
+            cal.get(java.util.Calendar.DAY_OF_YEAR) == now.get(java.util.Calendar.DAY_OF_YEAR)
+        if (sameDay) "同步差异 · $hm 更新" else "同步差异 · " +
+            java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault()).format(cal.time) + " 更新"
     }
     
     // 当前分析任务（用于取消快速切换时的旧任务）
@@ -1101,6 +1133,7 @@ fun DeckScreen(
                         images = currentBatch,
                         currentIndex = currentIndex,
                         topBarDisplayMode = topBarDisplayMode,
+                        videosLoading = videosLoading,
                         showHdrBadges = showHdrBadges,
                         showMotionBadges = showMotionBadges,
                         showCardMetadata = showCardMetadata,
@@ -1298,7 +1331,13 @@ fun DeckScreen(
                     pendingCleanupCount = pendingCleanupCount,
                     onCleanupSourceImages = onCleanupSourceImages,
                     nasRows = nasGalleryRows,
-                    onNasRowClick = onNasGalleryRowClick
+                    onNasRowClick = onNasGalleryRowClick,
+                    nasUrlFor = nasViewModel::urlFor,
+                    nasAuthHeader = nasViewModel::authHeader,
+                    scrollToNasSignal = scrollToNasSignal,
+                    phoneSectionTitle = "手机图集",
+                    nasSyncNote = nasSyncNoteText,
+                    onNasRefresh = { nasViewModel.scanAndPlan() }
                 )
             }
         }
@@ -1972,6 +2011,7 @@ private fun DeckContent(
     images: List<ImageFile>,
     currentIndex: Int,
     topBarDisplayMode: TopBarDisplayMode,
+    videosLoading: Boolean = false,
     showHdrBadges: Boolean,
     showMotionBadges: Boolean,
     showCardMetadata: Boolean,
@@ -2181,6 +2221,15 @@ private fun DeckContent(
                                 color = textColor.copy(alpha = 0.5f),
                                 fontSize = 12.sp
                             )
+                            // 视频在照片之后后台装载：给一句轻提示，让"怎么视频还没出现"有答案。
+                            if (videosLoading) {
+                                Text(
+                                    text = "视频后台装载中…",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = textColor.copy(alpha = 0.4f),
+                                    fontSize = 11.sp
+                                )
+                            }
                             // 底部留白，为切换按钮预留空间
                             Spacer(modifier = Modifier.height(96.dp))
                         }
@@ -2575,7 +2624,18 @@ private fun AlbumsGridContent(
     pendingCleanupCount: Int = 0,
     onCleanupSourceImages: () -> Unit = {},
     nasRows: List<com.liangqing.photos.deck.NasGalleryRow>? = null,
-    onNasRowClick: (com.liangqing.photos.deck.DeckListKind) -> Unit = {}
+    onNasRowClick: (com.liangqing.photos.deck.DeckListKind) -> Unit = {},
+    /** NAS 侧封面加载：路径 → 完整 URL + Basic 头。传 null 时 NAS 封面退回图标占位。 */
+    nasUrlFor: ((String) -> String)? = null,
+    nasAuthHeader: (() -> String)? = null,
+    /** >0 时进图库自动滚到「NAS 清单」段（来自「NAS 同步」页的两个图库入口）。 */
+    scrollToNasSignal: Int = 0,
+    /** 图库第一段段头（手机图集）。 */
+    phoneSectionTitle: String? = null,
+    /** NAS 清单段头的说明文字（含上次扫描时间）。 */
+    nasSyncNote: String? = null,
+    /** NAS 清单段头的手动刷新按钮回调。 */
+    onNasRefresh: (() -> Unit)? = null
 ) {
     val isDarkTheme = LocalIsDarkTheme.current
     val context = LocalContext.current
@@ -2681,7 +2741,13 @@ private fun AlbumsGridContent(
                 otherAlbums = otherAlbums,
                 onOtherAlbumsClick = { onNavigateToOtherAlbums(otherAlbums) },
                 nasRows = nasRows,
-                onNasRowClick = onNasRowClick
+                onNasRowClick = onNasRowClick,
+                nasUrlFor = nasUrlFor,
+                nasAuthHeader = nasAuthHeader,
+                scrollToNasSignal = scrollToNasSignal,
+                phoneSectionTitle = phoneSectionTitle,
+                nasSyncNote = nasSyncNote,
+                onNasRefresh = onNasRefresh
             )
 
         // ========== 顶部导航栏（纯色背景，移除毛玻璃效果以提升性能）==========
@@ -2783,9 +2849,9 @@ private fun AlbumsGridContent(
                         }
                     } else {
                         // ========== 正常模式顶部栏 ==========
-                        // 标题
+                        // 标题（与底部切换器的「图库」同名：一个页面只有一个名字）
                         Text(
-                            text = "图集",
+                            text = "图库",
                             color = textColor,
                             fontSize = 32.sp,
                             fontWeight = FontWeight.Bold,

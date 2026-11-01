@@ -13,7 +13,15 @@ data class NasGalleryRow(
     /** 计数来自缓存、还在后台对齐：界面要写清"数字可能变"。 */
     val fromCache: Boolean = false,
     /** 这份清单现在能不能动手。熔断生效时为 false，但**仍然可以点进去看**。 */
-    val actionable: Boolean = true
+    val actionable: Boolean = true,
+    /**
+     * 封面。与「系统相册」行同一观感：有图显示图，没有退回图标占位。
+     * - [coverLocalUri]：手机侧 content:// URI（手机独有 / 大小不同的手机侧第一张）；
+     * - [coverNasPath]：NAS 绝对路径（NAS 独有 / 隔离区的第一条），走 WebDAV 缩略图管线。
+     * 两个都为 null 时才显示图标。
+     */
+    val coverLocalUri: String? = null,
+    val coverNasPath: String? = null
 )
 
 /**
@@ -31,15 +39,32 @@ object NasGalleryRows {
         sizeMismatch: Int,
         quarantine: Int,
         fromCache: Boolean = false,
-        blocked: Boolean = false
+        blocked: Boolean = false,
+        /** 各行封面候选：调用方取清单第一条算好传进来，这里不做任何 IO。 */
+        nasOnlyCoverPath: String? = null,
+        phoneOnlyCoverUri: String? = null,
+        sizeMismatchCoverUri: String? = null,
+        quarantineCoverPath: String? = null
     ): List<NasGalleryRow>? {
         if (!enabled) return null
         return listOf(
-            NasGalleryRow(DeckListKind.NAS_ONLY, nasOnly, fromCache, actionable = !blocked),
-            NasGalleryRow(DeckListKind.PHONE_ONLY, phoneOnly, fromCache, actionable = !blocked),
-            NasGalleryRow(DeckListKind.SIZE_MISMATCH, sizeMismatch, fromCache, actionable = !blocked),
+            NasGalleryRow(
+                DeckListKind.NAS_ONLY, nasOnly, fromCache, actionable = !blocked,
+                coverNasPath = nasOnlyCoverPath
+            ),
+            NasGalleryRow(
+                DeckListKind.PHONE_ONLY, phoneOnly, fromCache, actionable = !blocked,
+                coverLocalUri = phoneOnlyCoverUri
+            ),
+            NasGalleryRow(
+                DeckListKind.SIZE_MISMATCH, sizeMismatch, fromCache, actionable = !blocked,
+                coverLocalUri = sizeMismatchCoverUri
+            ),
             // 隔离区不依赖本轮扫描结论：里面的文件在 NAS 上是真实存在的，随时可以放回。
-            NasGalleryRow(DeckListKind.QUARANTINE, quarantine)
+            NasGalleryRow(
+                DeckListKind.QUARANTINE, quarantine,
+                coverNasPath = quarantineCoverPath
+            )
         )
     }
 }

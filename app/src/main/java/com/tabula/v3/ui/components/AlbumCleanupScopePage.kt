@@ -525,13 +525,15 @@ fun AlbumCleanupScopePage(
             .statusBarsPadding()
             .padding(bottom = maxOf(navigationBarPadding, 16.dp))  // 沉浸式：内容底部留出导航栏安全距离，最小16dp
     ) {
-            // 顶栏：与回收站、NAS 同步等页面同一套（返回箭头 + 居中标题 + 16/12 内边距）。
-            Box(
+            // 顶栏：与回收站、设置、相册页同一套（56dp 行高、返回箭头 + 左对齐标题）。
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                    .height(56.dp)
+                    .padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.CenterStart)) {
+                IconButton(onClick = onDismiss) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
                         contentDescription = "返回",
@@ -540,12 +542,10 @@ fun AlbumCleanupScopePage(
                 }
                 Text(
                     text = "整理范围",
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 20.sp
-                    ),
                     color = textColor,
-                    modifier = Modifier.align(Alignment.Center)
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
                 )
             }
             

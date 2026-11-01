@@ -420,6 +420,8 @@ fun TabulaApp(
     var selectedAlbumId by remember { mutableStateOf<String?>(null) }
     var selectedBucketName by remember { mutableStateOf<String?>(null) }
     var isAlbumMode by remember { mutableStateOf(false) }
+    // 「NAS 同步」页的图库入口每次点击都 +1：图库列表据此自动滚到「NAS 清单」段头
+    var scrollToNasSignal by remember { mutableStateOf(0) }
     var showHiddenAlbums by remember { mutableStateOf(false) }
     var otherAlbumsForNavigation by remember { mutableStateOf<List<Album>>(emptyList()) }
 
@@ -434,6 +436,8 @@ fun TabulaApp(
     var deletedImages by remember { mutableStateOf<List<ImageFile>>(emptyList()) }
     var systemBuckets by remember { mutableStateOf<List<LocalImageRepository.SystemBucket>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
+    // 视频在照片之后后台装载：装载期间牌堆底部给一句轻提示
+    var videosLoading by remember { mutableStateOf(false) }
 
     // 管理器
     val fileOperationManager = remember { FileOperationManager(context) }
@@ -590,31 +594,37 @@ fun TabulaApp(
     }
 
     // 加载数据。以视频权限为 key：权限刚补上时必须重取，否则视频那一半要等重启才进池。
+    // 照片先到先整理：照片查询比视频快得多（实测 2.8 万项 0.7s vs 2.5s），就绪一批放一批 ——
+    // 用户不等第二段，视频随后在后台补进同一个池（池子本来就是照片+视频混着整理的）。
     LaunchedEffect(canReadVideos, permissionGrantTick, resumeReloadTick) {
-        val loadedData = withContext(Dispatchers.IO) {
-            val repository = LocalImageRepository(context)
-            // 照片与视频是两次独立查询，串行跑要 0.7s + 2.5s（实测 2.8 万项）；并行取两者较慢的那个。
-            val photosDeferred = async { repository.loadAllData() }
-            val videosDeferred = async { if (canReadVideos) repository.loadVideos() else emptyList() }
-            val loadResult = photosDeferred.await()
-            val videos = videosDeferred.await()
-            // 回收站加载（与图集初始化无依赖，可并行）
-            val deleted = recycleBinManager.loadRecycleBin()
-            // 传入预加载的 bucket 数据，避免 AlbumManager 重复查询 MediaStore
-            albumManager.initialize(preloadedBuckets = loadResult.systemBuckets)
-            Triple(loadResult, deleted, videos)
-        }
-        // 在主线程更新状态：照片与视频合成一个池，「类型」筛选负责从中取子集
-        allImages = loadedData.first.allImages + loadedData.third
-        imagesForSorting = loadedData.first.imagesExcludingTabula + loadedData.third
-        systemBuckets = loadedData.first.systemBuckets
-        deletedImages = loadedData.second
+        val repository = LocalImageRepository(context)
+        videosLoading = canReadVideos
+        val videosDeferred = async { if (canReadVideos) repository.loadVideos() else emptyList() }
+        val loadResult = withContext(Dispatchers.IO) { repository.loadAllData() }
+        // 回收站加载（与图集初始化无依赖，可并行）
+        val deleted = withContext(Dispatchers.IO) { recycleBinManager.loadRecycleBin() }
+        // 传入预加载的 bucket 数据，避免 AlbumManager 重复查询 MediaStore
+        albumManager.initialize(preloadedBuckets = loadResult.systemBuckets)
 
+        // 照片就绪：立即可以整理，不等视频
+        allImages = loadResult.allImages
+        imagesForSorting = loadResult.imagesExcludingTabula
+        systemBuckets = loadResult.systemBuckets
+        deletedImages = deleted
         isLoading = false
 
         // 换池子时 DeckScreen 只在当前批次空了以后才 refill，光靠 allImages 变化
         // 不会重取，所以催一次批次刷新 —— 和换推荐模式走同一条路。首次加载不催，避免开局闪一下。
         if (poolLoadedOnce) recommendModeRefreshKey++ else poolLoadedOnce = true
+
+        // 视频后台补入。刻意不动 refreshKey：批次空了 DeckScreen 自己 refill，
+        // 不打断用户正在整理的位置。
+        val videos = videosDeferred.await()
+        videosLoading = false
+        if (videos.isNotEmpty()) {
+            allImages = allImages + videos
+            imagesForSorting = imagesForSorting + videos
+        }
     }
 
     /**
@@ -759,6 +769,7 @@ fun TabulaApp(
             allImagesForCleanup = allImages,
             batchSize = currentBatchSize,
             isLoading = isLoading,
+            videosLoading = videosLoading,
             topBarDisplayMode = currentTopBarMode,
             onKeep = {
                 preferences.totalReviewedCount++
@@ -919,6 +930,7 @@ fun TabulaApp(
             tagSwitchSpeed = tagSwitchSpeed,
             isAlbumMode = isAlbumMode,
             onModeChange = { isAlbumMode = it },
+            scrollToNasSignal = scrollToNasSignal,
             // 显示/隐藏 隐藏的图集
             showHiddenAlbums = showHiddenAlbums,
             onToggleShowHidden = { showHiddenAlbums = !showHiddenAlbums },
@@ -1370,6 +1382,7 @@ fun TabulaApp(
             allImages = photosForAlbums,
             getImagesForAlbum = { albumId -> albumManager.getImageIdsForAlbum(albumId) },
             getImageMappingsForAlbum = { albumId -> albumManager.getImageMappingsForAlbum(albumId) },
+            featureLookup = mediaFeatures.lookupInterface,
             onCreateAlbum = { name, color, emoji ->
                 scope.launch {
                     try {
@@ -1579,7 +1592,11 @@ fun TabulaApp(
         com.liangqing.photos.ui.NasSyncScreen(
             onBack = { currentScreen = AppScreen.SETTINGS },
             // 清单与隔离区都在图库里：直接切到图库，不在同步设置里再放一份图片浏览。
-            onOpenGallery = { currentScreen = AppScreen.DECK; isAlbumMode = true }
+            onOpenGallery = {
+                currentScreen = AppScreen.DECK
+                isAlbumMode = true
+                scrollToNasSignal++
+            }
         )
     }
 
@@ -1588,11 +1605,17 @@ fun TabulaApp(
     }
 
     val phoneOnlyContent: @Composable () -> Unit = {
-        com.liangqing.photos.ui.PhoneOnlyCollectionScreen(onBack = { currentScreen = AppScreen.DECK })
+        com.liangqing.photos.ui.PhoneOnlyCollectionScreen(
+            onBack = { currentScreen = AppScreen.DECK },
+            featureLookup = mediaFeatures.lookupInterface
+        )
     }
 
     val sizeMismatchContent: @Composable () -> Unit = {
-        com.liangqing.photos.ui.SizeMismatchCollectionScreen(onBack = { currentScreen = AppScreen.DECK })
+        com.liangqing.photos.ui.SizeMismatchCollectionScreen(
+            onBack = { currentScreen = AppScreen.DECK },
+            featureLookup = mediaFeatures.lookupInterface
+        )
     }
 
     val quarantineContent: @Composable () -> Unit = {

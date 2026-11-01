@@ -1,5 +1,6 @@
 package com.liangqing.photos.ui
 
+import com.tabula.v3.data.model.MediaFilter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -26,9 +27,37 @@ class CollectionFiltersTest {
     fun kindSeparatesPhotosFromVideos() {
         val photo = entry(id = "p", video = false)
         val video = entry(id = "v", video = true)
-        val filter = CollectionFilter(kind = MediaKind.VIDEO)
+        val filter = CollectionFilter(kind = MediaFilter.VIDEO)
         assertTrue(CollectionFilters.matches(video, filter, now))
         assertFalse(CollectionFilters.matches(photo, filter, now))
+    }
+
+    /** 细分类型与「整理范围」同一套分类器：动图/RAW 看后缀推出的 MIME，截图/全景看路径与前缀。 */
+    @Test
+    fun fineGrainedKindsReuseTheCleanupClassifier() {
+        val gif = entry(id = "gif").copy(mimeType = mimeFromName("MVIMG_1.gif"))
+        val raw = entry(id = "raw").copy(mimeType = mimeFromName("IMG_1.dng"))
+        val shot = entry(id = "shot").copy(relativePath = "Pictures/Screenshots", title = "Screenshot_1.jpg")
+        val pano = entry(id = "pano").copy(title = "PXL_PANORAMA_1.jpg")
+
+        assertTrue(CollectionFilters.matches(gif, CollectionFilter(kind = MediaFilter.GIF), now))
+        assertFalse(CollectionFilters.matches(raw, CollectionFilter(kind = MediaFilter.GIF), now))
+        assertTrue(CollectionFilters.matches(raw, CollectionFilter(kind = MediaFilter.RAW), now))
+        assertFalse(CollectionFilters.matches(gif, CollectionFilter(kind = MediaFilter.RAW), now))
+        assertTrue(CollectionFilters.matches(shot, CollectionFilter(kind = MediaFilter.SCREENSHOT), now))
+        assertTrue(CollectionFilters.matches(pano, CollectionFilter(kind = MediaFilter.PANORAMA), now))
+        // 「图片」包含动图与 RAW —— 与整理范围同一口径。
+        assertTrue(CollectionFilters.matches(gif, CollectionFilter(kind = MediaFilter.PHOTO), now))
+        assertTrue(CollectionFilters.matches(raw, CollectionFilter(kind = MediaFilter.PHOTO), now))
+    }
+
+    /** 深扫类型只认结论：不知道（null）不能被当成"不是实况"而匹配上。 */
+    @Test
+    fun deepKindsOnlyMatchExplicitScanResults() {
+        val unknown = entry(id = "u")
+        val live = entry(id = "l").copy(isLive = true)
+        assertFalse(CollectionFilters.matches(unknown, CollectionFilter(kind = MediaFilter.LIVE), now))
+        assertTrue(CollectionFilters.matches(live, CollectionFilter(kind = MediaFilter.LIVE), now))
     }
 
     @Test
@@ -78,7 +107,7 @@ class CollectionFiltersTest {
     @Test
     fun filtersCombineWithAnd() {
         val bigOldVideo = entry(video = true, size = 20 * mb, time = Instant.parse("2025-03-01T00:00:00Z").toEpochMilli())
-        val filter = CollectionFilter(MediaKind.VIDEO, SizeBucket.LARGE, TimeBucket.OLDER)
+        val filter = CollectionFilter(MediaFilter.VIDEO, SizeBucket.LARGE, TimeBucket.OLDER)
         assertTrue(CollectionFilters.matches(bigOldVideo, filter, now))
         assertFalse(CollectionFilters.matches(bigOldVideo.copy(isVideo = false), filter, now))
         assertEquals(listOf(bigOldVideo), CollectionFilters.apply(listOf(bigOldVideo, entry()), filter, now))

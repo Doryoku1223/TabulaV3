@@ -325,6 +325,25 @@ fun NasSyncScreen(
                 )
             }
 
+            // 上次扫描/对齐时间：自动扫描让它变得可信，手动扫描立刻换新值。
+            vm.cacheSavedAtMillis?.let { millis ->
+                val cal = java.util.Calendar.getInstance().apply { timeInMillis = millis }
+                val now = java.util.Calendar.getInstance()
+                val hm = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(cal.time)
+                val sameDay = cal.get(java.util.Calendar.YEAR) == now.get(java.util.Calendar.YEAR) &&
+                    cal.get(java.util.Calendar.DAY_OF_YEAR) == now.get(java.util.Calendar.DAY_OF_YEAR)
+                val text = if (sameDay) "上次扫描：今天 $hm" else "上次扫描：" +
+                    java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault()).format(cal.time)
+                Text(
+                    text,
+                    fontSize = 12.sp,
+                    color = secondaryTextColor,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp)
+                )
+            }
+
             when (state) {
                 is SyncUiState.MissingConfiguration ->
                     Caption("还没配好 NAS 地址、账号或共享路径。", error = true)

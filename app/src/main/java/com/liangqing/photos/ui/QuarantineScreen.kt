@@ -88,7 +88,9 @@ fun QuarantineScreen(onBack: () -> Unit) {
                         " · " + formatStamp(item.lastModifiedMillis),
                     isVideo = isVideoName(item.displayName),
                     sizeBytes = item.sizeBytes,
-                    timeMillis = item.lastModifiedMillis
+                    timeMillis = item.lastModifiedMillis,
+                    relativePath = item.path.value,
+                    mimeType = mimeFromName(item.displayName)
                 )
             }
         },

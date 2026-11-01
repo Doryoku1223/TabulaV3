@@ -150,7 +150,7 @@ private fun rememberCardMetadataLines(
  */
 private fun calculateCardAspectRatio(imageAspectRatio: Float, isAdaptive: Boolean): Float {
     if (!isAdaptive) return 3f / 4f  // 固定模式：3:4
-    
+
     // 自适应模式：根据图片比例分档
     // 分档原则：卡片比例尽量接近图片比例，减少裁剪
     return when {
@@ -161,6 +161,40 @@ private fun calculateCardAspectRatio(imageAspectRatio: Float, isAdaptive: Boolea
         imageAspectRatio < 1.4f -> 4f / 3f     // 标准横图 → 4:3 卡片 (1.33)
         else -> 16f / 9f                        // 宽横图（横屏拍照）→ 16:9 卡片 (1.78)
     }
+}
+
+/**
+ * 视频的显示宽高比（旋转已换算）。MediaStore 给的宽高对部分视频是 0、且不含旋转信息，
+ * 照片的 EXIF 换算对视频不生效 —— 不补这一步，自适应样式下视频永远落在固定比例的分档里。
+ * 牌堆一次只显一张，逐个读一次元数据的代价可以接受；读不到返回 null，调用方回退原逻辑。
+ */
+@Composable
+private fun rememberVideoDisplayAspectRatio(image: ImageFile?, enabled: Boolean): Float? {
+    if (!enabled || image == null || !image.isVideo) return null
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var aspect by remember(image.key) { mutableStateOf<Float?>(null) }
+    LaunchedEffect(image.key, enabled) {
+        aspect = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                val retriever = android.media.MediaMetadataRetriever()
+                try {
+                    retriever.setDataSource(context, image.uri)
+                    val width = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)
+                        ?.toIntOrNull() ?: 0
+                    val height = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
+                        ?.toIntOrNull() ?: 0
+                    val rotation = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)
+                        ?.toIntOrNull() ?: 0
+                    if (width <= 0 || height <= 0) null
+                    else if (rotation == 90 || rotation == 270) height.toFloat() / width
+                    else width.toFloat() / height
+                } finally {
+                    retriever.release()
+                }
+            }.getOrNull()
+        }
+    }
+    return aspect
 }
 
 @Composable
@@ -398,12 +432,15 @@ fun SwipeableCardStack(
     val hasPrev = currentIndex > 0
     
     // 计算实际卡片比例（自适应模式下根据当前图片比例计算，三层卡片统一使用）
-    // 当图片没有有效尺寸信息时，即使在自适应模式下也使用固定比例
-    val actualCardAspectRatio = remember(currentImage?.id, isAdaptiveCardStyle) {
-        if (isAdaptiveCardStyle && currentImage != null && currentImage.hasDimensionInfo) {
-            calculateCardAspectRatio(currentImage.aspectRatio, true)
-        } else {
-            cardAspectRatio
+    // 视频单独补显示宽高：MediaStore 的宽高对部分视频是 0、且不含旋转信息，直接用会让
+    // 竖拍视频拿到横屏比例，观感就是"视频永远是固定比例"。牌堆一次只显一张，逐个补元数据的代价可以接受。
+    val videoDisplayAspectRatio = rememberVideoDisplayAspectRatio(currentImage, isAdaptiveCardStyle)
+    val actualCardAspectRatio = remember(currentImage?.id, isAdaptiveCardStyle, videoDisplayAspectRatio) {
+        when {
+            !isAdaptiveCardStyle || currentImage == null -> cardAspectRatio
+            videoDisplayAspectRatio != null -> calculateCardAspectRatio(videoDisplayAspectRatio, true)
+            currentImage.hasDimensionInfo -> calculateCardAspectRatio(currentImage.aspectRatio, true)
+            else -> cardAspectRatio
         }
     }
 
@@ -1848,12 +1885,14 @@ private fun DrawModeCardStack(
         } else null
     }
     
-    // 计算卡片比例
-    val actualCardAspectRatio = remember(centerCard?.id, isAdaptiveCardStyle) {
-        if (isAdaptiveCardStyle && centerCard != null && centerCard.hasDimensionInfo) {
-            calculateCardAspectRatio(centerCard.aspectRatio, true)
-        } else {
-            cardAspectRatio
+    // 计算卡片比例（视频用旋转换算后的显示宽高，同上）
+    val centerVideoAspectRatio = rememberVideoDisplayAspectRatio(centerCard, isAdaptiveCardStyle)
+    val actualCardAspectRatio = remember(centerCard?.id, isAdaptiveCardStyle, centerVideoAspectRatio) {
+        when {
+            !isAdaptiveCardStyle || centerCard == null -> cardAspectRatio
+            centerVideoAspectRatio != null -> calculateCardAspectRatio(centerVideoAspectRatio, true)
+            centerCard.hasDimensionInfo -> calculateCardAspectRatio(centerCard.aspectRatio, true)
+            else -> cardAspectRatio
         }
     }
 

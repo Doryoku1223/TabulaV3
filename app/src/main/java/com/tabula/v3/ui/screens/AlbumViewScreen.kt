@@ -14,6 +14,8 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -98,8 +100,19 @@ import coil.request.ImageRequest
 import coil.size.Precision
 import coil.size.Size
 import com.tabula.v3.R
+import com.liangqing.photos.ui.CollectionEntry
+import com.liangqing.photos.ui.CollectionFilter
+import com.liangqing.photos.ui.CollectionFilters
+import com.liangqing.photos.ui.CollectionSort
+import com.liangqing.photos.ui.CollectionSorts
+import com.liangqing.photos.ui.FilterChipMenu
+import com.liangqing.photos.ui.SizeBucket
+import com.liangqing.photos.ui.TimeBucket
+import com.liangqing.photos.ui.mimeFromName
 import com.tabula.v3.data.model.Album
 import com.tabula.v3.data.model.ImageFile
+import com.tabula.v3.data.model.MediaClassification
+import com.tabula.v3.data.model.MediaFilter
 import com.tabula.v3.data.model.SyncMode
 import com.tabula.v3.di.CoilSetup
 import com.tabula.v3.ui.components.AlbumDeleteConfirmDialog
@@ -147,7 +160,9 @@ fun AlbumViewScreen(
     motionSoundVolume: Int = 100,
     onMoveToAlbum: ((List<String>, String) -> Unit)? = null,
     onCopyToAlbum: ((List<String>, String) -> Unit)? = null,
-    onDeleteImages: ((List<String>) -> Unit)? = null
+    onDeleteImages: ((List<String>) -> Unit)? = null,
+    /** 深扫缓存（实况/屏幕录制），传给相册内容页的细分筛选。null = 当不知道。 */
+    featureLookup: com.tabula.v3.data.model.MediaFeatureLookup? = null
 ) {
     val isDarkTheme = LocalIsDarkTheme.current
     val context = LocalContext.current
@@ -306,7 +321,8 @@ fun AlbumViewScreen(
                 allImages = allImages,
                 onMoveToAlbum = onMoveToAlbum,
                 onCopyToAlbum = onCopyToAlbum,
-                onDeleteImages = onDeleteImages
+                onDeleteImages = onDeleteImages,
+                featureLookup = featureLookup
             )
         } else {
              // Loading state
@@ -369,28 +385,57 @@ private fun AlbumContentView(
     allImages: List<ImageFile> = emptyList(),
     onMoveToAlbum: ((List<String>, String) -> Unit)? = null,
     onCopyToAlbum: ((List<String>, String) -> Unit)? = null,
-    onDeleteImages: ((List<String>) -> Unit)? = null
+    onDeleteImages: ((List<String>) -> Unit)? = null,
+    /** 深扫缓存（实况/屏幕录制），只在选中这两类筛选时逐条查。null = 当不知道。 */
+    featureLookup: com.tabula.v3.data.model.MediaFeatureLookup? = null
 ) {
     val context = LocalContext.current
     var showMenu by remember { mutableStateOf(false) }
-    // 排序状态：true = 最新在前（倒序），false = 最早在前（正序）
-    var sortDescending by remember { mutableStateOf(true) }
-    
-    // 排序变化时重置 grid state，直接从顶部开始
-    val gridState = remember(sortDescending) { LazyGridState() }
-    
-    // 排序后的图片列表
-    val sortedImages = remember(images, sortDescending) {
-        if (sortDescending) {
-            images.sortedByDescending { it.dateModified }
-        } else {
-            images.sortedBy { it.dateModified }
+    // 筛选与排序：与「NAS 清单」四页同一套（CollectionFilters / CollectionSorts / 同款筛选标签）。
+    var filter by remember { mutableStateOf(CollectionFilter()) }
+    var sort by remember { mutableStateOf(CollectionSort.TIME_NEWEST) }
+
+    // 筛选/排序变化时重置 grid state，直接从顶部开始
+    val gridState = remember(filter, sort) { LazyGridState() }
+
+    // 深扫类型（实况/屏幕录制）只在选中它们时才查缓存：上万张逐条查库不值得。
+    val needsFeatureLookup =
+        filter.kind == MediaFilter.LIVE || filter.kind == MediaFilter.SCREEN_RECORDING
+
+    // 筛选 + 排序后的图片列表
+    val sortedImages = remember(images, filter, sort, needsFeatureLookup) {
+        val byKey = images.associateBy { it.key }
+        val entries = images.map { img ->
+            val feature = if (needsFeatureLookup) featureLookup?.lookup(img.uri.toString()) else null
+            CollectionEntry(
+                id = img.key,
+                title = img.displayName,
+                subtitle = "",
+                isVideo = img.isVideo,
+                sizeBytes = img.size,
+                timeMillis = img.dateModified,
+                relativePath = img.relativePath,
+                mimeType = img.mimeType ?: mimeFromName(img.displayName),
+                isLive = feature?.isLive,
+                isScreenRecording = feature?.isScreenRecording
+            )
         }
+        CollectionSorts.apply(CollectionFilters.apply(entries, filter, System.currentTimeMillis()), sort)
+            .mapNotNull { byKey[it.id] }
     }
     
     // 多选模式状态
     var isSelectionMode by remember { mutableStateOf(false) }
     var selectedImageIds by remember { mutableStateOf(setOf<String>()) }
+
+    // 筛选收窄后，已勾选的项可能已不可见：勾选必须跟着可见结果走（与四清单页同一规则）。
+    LaunchedEffect(sortedImages) {
+        val visible = sortedImages.mapTo(HashSet()) { it.key }
+        if (!visible.containsAll(selectedImageIds)) {
+            selectedImageIds = selectedImageIds.filter { it in visible }.toSet()
+            if (selectedImageIds.isEmpty() && isSelectionMode) isSelectionMode = false
+        }
+    }
     
     // 图集选择弹窗状态
     var showAlbumPicker by remember { mutableStateOf(false) }
@@ -554,23 +599,17 @@ private fun AlbumContentView(
                             )
                         }
                         Text(
-                            text = "${images.size} 张照片",
+                            text = if (filter.isActive) {
+                                "筛出 ${sortedImages.size} / 共 ${images.size} 张"
+                            } else {
+                                "${images.size} 张照片"
+                            },
                             color = secondaryTextColor,
                             fontSize = 13.sp
                         )
                     }
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        // 排序按钮
-                        if (images.size > 1) {
-                            IconButton(onClick = { sortDescending = !sortDescending }) {
-                                Icon(
-                                    imageVector = Icons.Outlined.SwapVert,
-                                    contentDescription = if (sortDescending) "当前：最新在前" else "当前：最早在前",
-                                    tint = secondaryTextColor
-                                )
-                            }
-                        }
                         Box(modifier = Modifier.wrapContentSize(Alignment.TopEnd)) {
                             IconButton(onClick = { showMenu = true }) {
                                 Icon(
@@ -762,6 +801,56 @@ private fun AlbumContentView(
             }
         }
 
+        // 筛选标签行：与「NAS 清单」四页同一套（类型细分 / 大小 / 时间 / 排序六向）。
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FilterChipMenu(
+                label = "类型",
+                value = MediaClassification.labelOf(filter.kind),
+                active = filter.kind != MediaFilter.ALL,
+                textColor = textColor,
+                options = MediaFilter.entries
+            ) { picked -> filter = filter.copy(kind = picked) }
+            FilterChipMenu(
+                label = "大小",
+                value = filter.size.label,
+                active = filter.size != SizeBucket.ALL,
+                textColor = textColor,
+                options = SizeBucket.entries
+            ) { picked -> filter = filter.copy(size = picked) }
+            FilterChipMenu(
+                label = "时间",
+                value = filter.time.label,
+                active = filter.time != TimeBucket.ALL,
+                textColor = textColor,
+                options = TimeBucket.entries
+            ) { picked -> filter = filter.copy(time = picked) }
+            FilterChipMenu(
+                label = "排序",
+                value = sort.label,
+                active = sort != CollectionSort.TIME_NEWEST,
+                textColor = textColor,
+                options = CollectionSort.entries
+            ) { picked -> sort = picked }
+        }
+        if (filter.isActive) {
+            val deepKind = filter.kind == MediaFilter.LIVE || filter.kind == MediaFilter.SCREEN_RECORDING
+            Text(
+                when {
+                    deepKind -> "「实况」「屏幕录制」只认深扫结论；没扫过的图集筛不出这几类。"
+                    else -> "筛选中：显示 ${sortedImages.size} / ${images.size} 张 · 点上方标签可改"
+                },
+                fontSize = 13.sp,
+                color = secondaryTextColor,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
+            )
+        }
+
         // 只有当 imageCount 也为 0 时才显示空状态，避免加载期间闪烁
         if (images.isEmpty() && album.imageCount == 0) {
             // 空状态 - TaTa 占领相册
@@ -831,7 +920,25 @@ private fun AlbumContentView(
             // 照片网格 - 使用 WindowInsets 获取导航栏高度，让内容沉浸到导航栏下方
             val navBarInsets = WindowInsets.navigationBars
             val navBarHeight = with(LocalDensity.current) { navBarInsets.getBottom(this).toDp() }
-            
+
+            if (sortedImages.isEmpty()) {
+                // 这个筛选下没有内容：给出清除筛选的出口，别让人对着空网格以为照片丢了。
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("这个筛选下没有内容", color = textColor, fontSize = 15.sp)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            "清除筛选",
+                            color = Color(0xFF007AFF),
+                            fontSize = 13.sp,
+                            modifier = Modifier.clickable { filter = CollectionFilter() }
+                        )
+                    }
+                }
+            } else {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(3),
                 contentPadding = PaddingValues(
@@ -892,9 +999,10 @@ private fun AlbumContentView(
                     }
                 }
             }
+            }
         }
         }
-        
+
         // 多选模式底部操作栏
         androidx.compose.animation.AnimatedVisibility(
             visible = isSelectionMode && selectedImageIds.isNotEmpty(),

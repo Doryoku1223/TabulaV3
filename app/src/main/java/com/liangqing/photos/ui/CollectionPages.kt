@@ -78,7 +78,9 @@ fun NasOnlyCollectionScreen(onBack: () -> Unit) {
                         " · " + formatStamp(item.lastModifiedMillis),
                     isVideo = isVideoName(name),
                     sizeBytes = item.sizeBytes,
-                    timeMillis = item.lastModifiedMillis
+                    timeMillis = item.lastModifiedMillis,
+                    relativePath = item.paths.firstOrNull(),
+                    mimeType = mimeFromName(name)
                 )
             }
         },
@@ -161,7 +163,11 @@ fun NasOnlyCollectionScreen(onBack: () -> Unit) {
 }
 
 @Composable
-fun PhoneOnlyCollectionScreen(onBack: () -> Unit) {
+fun PhoneOnlyCollectionScreen(
+    onBack: () -> Unit,
+    /** 深扫缓存（实况/屏幕录制）。手机侧条目有 content URI，查得到就用；没传就当不知道。 */
+    featureLookup: com.tabula.v3.data.model.MediaFeatureLookup = com.tabula.v3.data.model.MediaFeatureLookup.NONE
+) {
     val vm: NasSyncViewModel = nasSyncViewModel()
     val context = LocalContext.current
     val backlog = (vm.state as? SyncUiState.Planned)?.backlog
@@ -173,17 +179,23 @@ fun PhoneOnlyCollectionScreen(onBack: () -> Unit) {
     CollectionScreen(
         title = "手机独有",
         subtitle = "这 ${items.size} 项手机上有、NAS 上没有。可能从没备份过，也可能你在 NAS 上删掉了它们 —— 只有你自己能分辨。",
-        entries = remember(items) {
+        entries = remember(items, featureLookup) {
             items.map { item ->
+                val name = item.identity.key.substringBeforeLast('@')
+                val feature = item.uris.firstOrNull()?.let { featureLookup.lookup(it) }
                 CollectionEntry(
                     id = item.identity.key,
-                    title = item.identity.key.substringBeforeLast('@'),
+                    title = name,
                     subtitle = item.relativePaths.joinToString(" · ") { folderTail(it) } +
                         " · " + formatBytes(com.liangqing.photos.sync.Identities.sizeBytesOf(item.identity) ?: 0L) +
                         " · " + formatStamp(item.takenAtMillis),
                     isVideo = item.mediaType == MediaType.VIDEO,
                     sizeBytes = com.liangqing.photos.sync.Identities.sizeBytesOf(item.identity),
-                    timeMillis = item.takenAtMillis
+                    timeMillis = item.takenAtMillis,
+                    relativePath = item.relativePaths.firstOrNull(),
+                    mimeType = mimeFromName(name),
+                    isLive = feature?.isLive,
+                    isScreenRecording = feature?.isScreenRecording
                 )
             }
         },
@@ -282,7 +294,11 @@ fun PhoneOnlyCollectionScreen(onBack: () -> Unit) {
 }
 
 @Composable
-fun SizeMismatchCollectionScreen(onBack: () -> Unit) {
+fun SizeMismatchCollectionScreen(
+    onBack: () -> Unit,
+    /** 深扫缓存（实况/屏幕录制），按手机侧 URI 查；没传就当不知道。 */
+    featureLookup: com.tabula.v3.data.model.MediaFeatureLookup = com.tabula.v3.data.model.MediaFeatureLookup.NONE
+) {
     val vm: NasSyncViewModel = nasSyncViewModel()
     val backlog = (vm.state as? SyncUiState.Planned)?.backlog
     val items = backlog?.sizeMismatch.orEmpty()
@@ -294,8 +310,9 @@ fun SizeMismatchCollectionScreen(onBack: () -> Unit) {
         title = "大小不同",
         subtitle = "这 ${items.size} 组同名但字节数不同，多半是备份时被重编码过，所以被算成了两条身份。" +
             "它们不会被自动处理；需要时把 NAS 上的旧版本移进隔离区，手机那份不动。",
-        entries = remember(items) {
+        entries = remember(items, featureLookup) {
             items.map { item ->
+                val feature = item.phoneUris.firstOrNull()?.let { featureLookup.lookup(it) }
                 CollectionEntry(
                     id = item.nasIdentity.key + "|" + item.phoneIdentity.key,
                     title = item.displayName,
@@ -303,7 +320,11 @@ fun SizeMismatchCollectionScreen(onBack: () -> Unit) {
                         " · " + formatStamp(item.timeMillis),
                     isVideo = item.isVideo,
                     sizeBytes = item.nasSizeBytes,
-                    timeMillis = item.timeMillis
+                    timeMillis = item.timeMillis,
+                    relativePath = item.phoneRelativePaths.firstOrNull(),
+                    mimeType = mimeFromName(item.displayName),
+                    isLive = feature?.isLive,
+                    isScreenRecording = feature?.isScreenRecording
                 )
             }
         },
@@ -385,6 +406,19 @@ internal fun formatStamp(millis: Long?): String {
 internal fun folderTail(path: String?): String {
     if (path.isNullOrBlank()) return ""
     return path.trimEnd('/').split('/').takeLast(2).joinToString("/")
+}
+
+/**
+ * 从文件名后缀推 MIME。只推分类器真正用得到的两类 —— 动图（gif）与 RAW；
+ * 推不出就 null，让对应分类匹配不上，绝不靠猜（与「整理范围」同一立场）。
+ */
+internal fun mimeFromName(name: String): String? {
+    val ext = name.substringAfterLast('.', "").lowercase()
+    return when (ext) {
+        "gif" -> "image/gif"
+        "dng", "arw", "cr2", "nef", "raf", "orf", "pef" -> "image/$ext"
+        else -> null
+    }
 }
 
 @Composable

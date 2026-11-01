@@ -219,17 +219,16 @@ fun SettingsScreen(
                 .statusBarsPadding()
                 // navigationBarsPadding 移到滚动内容底部，实现沉浸式效果
         ) {
-            // ========== 顶部大标题栏 ==========
-            Box(
+            // ========== 顶部标题栏 ==========
+            // 与回收站 / 整理范围 / 相册页同一套：56dp 行高、返回箭头 + 左对齐标题。
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .height(56.dp)
+                    .padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                // 返回按钮
-                IconButton(
-                    onClick = onNavigateBack,
-                    modifier = Modifier.align(Alignment.CenterStart)
-                ) {
+                IconButton(onClick = onNavigateBack) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
                         contentDescription = "返回",
@@ -237,16 +236,12 @@ fun SettingsScreen(
                         modifier = Modifier.size(24.dp)
                     )
                 }
-                
-                // 标题
                 Text(
                     text = "设置",
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 20.sp
-                    ),
                     color = textColor,
-                    modifier = Modifier.align(Alignment.Center)
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
                 )
             }
 

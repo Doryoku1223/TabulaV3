@@ -31,10 +31,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.CloudDone
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Rule
 import androidx.compose.material.icons.outlined.Smartphone
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -53,6 +55,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -117,10 +120,49 @@ fun CategorizedAlbumsView(
      * 不用 NAS 的人不该在图库里看到四个永远为 0 的入口。
      */
     nasRows: List<com.liangqing.photos.deck.NasGalleryRow>? = null,
-    onNasRowClick: (com.liangqing.photos.deck.DeckListKind) -> Unit = {}
+    onNasRowClick: (com.liangqing.photos.deck.DeckListKind) -> Unit = {},
+    /** NAS 侧封面加载（路径 → URL / Basic 头）。null 时 NAS 封面退回图标占位。 */
+    nasUrlFor: ((String) -> String)? = null,
+    nasAuthHeader: (() -> String)? = null,
+    /**
+     * 「滚到 NAS 清单」信号：计数器，每加一次就从列表顶部滚到「NAS 清单」段头。
+     * 「NAS 同步」页的两个图库入口用它 —— 跳进图库后 NAS 清单就在眼前，不用再滚半屏去找。
+     */
+    scrollToNasSignal: Int = 0,
+    /** 图库把列表分成两大类时的第一段段头（手机图集）。null = 不加（其他调用方维持原样）。 */
+    phoneSectionTitle: String? = null,
+    /** NAS 清单段头的说明文字（如"同步差异 · 10:32 更新"）。null 退回"同步差异"。 */
+    nasSyncNote: String? = null,
+    /** NAS 清单段头的手动刷新按钮。null = 不显示。 */
+    onNasRefresh: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val imageMap = remember(allImages) { allImages.associateBy { it.id } }
+
+    // 「NAS 清单」段头在 LazyColumn 里的序号。item 的出现顺序是确定的，按同一套条件数出来；
+    // 改动上面的 item 结构时必须同步改这里（两边都有注释互指）。
+    val nasHeaderIndex = remember(
+        appAlbums, systemBuckets, otherAlbums, nasRows, headerContent, hideHeaders, phoneSectionTitle
+    ) {
+        var index = 0
+        if (headerContent != null) index += 1
+        if (appAlbums != null) {
+            if (!hideHeaders || phoneSectionTitle != null) index += 1 // 段头（App 图集 / 手机图集）
+            index += 1                            // 空态 / 拖拽网格 / 横向列表，三选一恰好一个 item
+            if (systemBuckets != null) index += 1 // 段后间隔
+        }
+        if (otherAlbums.isNotEmpty()) index += 1  // 「其他相册」卡
+        index                                     // nas_section_header
+    }
+    LaunchedEffect(scrollToNasSignal) {
+        if (scrollToNasSignal > 0) {
+            // 刚组合时列表可能还没完成首次布局，此时滚动会被布局重置：等 totalItemsCount>0 再滚。
+            while (listState.layoutInfo.totalItemsCount == 0) {
+                kotlinx.coroutines.delay(50)
+            }
+            listState.animateScrollToItem(nasHeaderIndex)
+        }
+    }
     val selectableIds = remember(appAlbums, systemBuckets) {
         buildList {
             appAlbums?.forEach { add(it.id) }
@@ -181,6 +223,16 @@ fun CategorizedAlbumsView(
                     SectionHeader(
                         title = "App 图集",
                         subtitle = "${appAlbums.size} 个",
+                        textColor = textColor,
+                        secondaryTextColor = secondaryTextColor
+                    )
+                }
+            } else if (phoneSectionTitle != null) {
+                // 图库分两大类时的第一段段头（手机图集）；序号被 nasHeaderIndex 复刻计算。
+                item(key = "phone_section_header") {
+                    SectionHeader(
+                        title = phoneSectionTitle,
+                        subtitle = "${appAlbums.size} 个图集",
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor
                     )
@@ -328,13 +380,42 @@ fun CategorizedAlbumsView(
         // NAS 四份清单：与系统相册、其他相册同一种行（封面块 + 名称 + 计数 + 箭头），
         // 点进去就是与其它文件夹同一套浏览页。
         if (nasRows != null) {
+            // 序号被 nasHeaderIndex 复刻计算（见上）；改这里必须同步改那边。
             item(key = "nas_section_header") {
-                SectionHeader(
-                    title = "NAS 清单",
-                    subtitle = "同步差异",
-                    textColor = textColor,
-                    secondaryTextColor = secondaryTextColor
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "NAS 清单",
+                        color = textColor,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = nasSyncNote ?: "同步差异",
+                            color = secondaryTextColor,
+                            fontSize = 14.sp
+                        )
+                        if (onNasRefresh != null) {
+                            IconButton(
+                                onClick = onNasRefresh,
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Refresh,
+                                    contentDescription = "刷新 NAS 清单",
+                                    tint = secondaryTextColor,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+                }
             }
             items(nasRows, key = { "nas_${it.kind.name}" }) { row ->
                 NasGalleryRowItem(
@@ -342,7 +423,9 @@ fun CategorizedAlbumsView(
                     onClick = { onNasRowClick(row.kind) },
                     textColor = textColor,
                     secondaryTextColor = secondaryTextColor,
-                    isDarkTheme = isDarkTheme
+                    isDarkTheme = isDarkTheme,
+                    nasUrlFor = nasUrlFor,
+                    nasAuthHeader = nasAuthHeader
                 )
             }
         }
@@ -742,6 +825,8 @@ private fun AppAlbumGridCard(
 /**
  * NAS 清单行。几何尺寸逐条对齐 [SystemBucketRow]（60dp 封面块、16dp 间距、20dp 横向内边距、
  * 16sp 标题 / 13sp 计数、右侧箭头），这样它与「系统相册」那一段看起来是同一份列表。
+ * 封面也向它看齐：手机侧有 content:// 就直接给 Coil；NAS 侧走 WebDAV 缩略图管线；
+ * 都没有才退回图标占位。
  */
 @Composable
 private fun NasGalleryRowItem(
@@ -749,7 +834,9 @@ private fun NasGalleryRowItem(
     onClick: () -> Unit,
     textColor: Color,
     secondaryTextColor: Color,
-    isDarkTheme: Boolean
+    isDarkTheme: Boolean,
+    nasUrlFor: ((String) -> String)? = null,
+    nasAuthHeader: (() -> String)? = null
 ) {
     val context = LocalContext.current
 
@@ -767,20 +854,42 @@ private fun NasGalleryRowItem(
             modifier = Modifier
                 .size(60.dp)
                 .clip(RoundedCornerShape(8.dp))
-                .background(if (isDarkTheme) Color(0xFF2C2C2E) else Color(0xFFE5E5EA)),
-            contentAlignment = Alignment.Center
+                .background(if (isDarkTheme) Color(0xFF2C2C2E) else Color(0xFFE5E5EA))
         ) {
-            Icon(
-                imageVector = when (row.kind) {
-                    com.liangqing.photos.deck.DeckListKind.NAS_ONLY -> Icons.Outlined.CloudDone
-                    com.liangqing.photos.deck.DeckListKind.PHONE_ONLY -> Icons.Outlined.Smartphone
-                    com.liangqing.photos.deck.DeckListKind.SIZE_MISMATCH -> Icons.Outlined.Rule
-                    com.liangqing.photos.deck.DeckListKind.QUARANTINE -> Icons.Outlined.Lock
-                },
-                contentDescription = null,
-                tint = secondaryTextColor,
-                modifier = Modifier.size(26.dp)
-            )
+            val coverLocalUri = row.coverLocalUri
+            val coverNasPath = row.coverNasPath
+            when {
+                coverLocalUri != null -> AsyncImage(
+                    model = ImageRequest.Builder(context)
+                        .data(coverLocalUri)
+                        .crossfade(true)
+                        .build(),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+                coverNasPath != null && nasUrlFor != null && nasAuthHeader != null -> NasRowRemoteThumb(
+                    nasPath = coverNasPath,
+                    urlFor = nasUrlFor,
+                    authHeader = nasAuthHeader
+                )
+                else -> Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = when (row.kind) {
+                            com.liangqing.photos.deck.DeckListKind.NAS_ONLY -> Icons.Outlined.CloudDone
+                            com.liangqing.photos.deck.DeckListKind.PHONE_ONLY -> Icons.Outlined.Smartphone
+                            com.liangqing.photos.deck.DeckListKind.SIZE_MISMATCH -> Icons.Outlined.Rule
+                            com.liangqing.photos.deck.DeckListKind.QUARANTINE -> Icons.Outlined.Lock
+                        },
+                        contentDescription = null,
+                        tint = secondaryTextColor,
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
+            }
         }
 
         Spacer(modifier = Modifier.width(16.dp))
@@ -812,6 +921,41 @@ private fun NasGalleryRowItem(
             contentDescription = null,
             tint = secondaryTextColor,
             modifier = Modifier.size(20.dp)
+        )
+    }
+}
+
+/**
+ * NAS 远端封面：图片取缩略图、视频取首帧，复用隔离区/牌堆那条管线（限流 + 按字节缓存）。
+ * 加载失败静默退回占位 —— 封面只是装饰，不该让这一行报错。
+ */
+@Composable
+private fun NasRowRemoteThumb(
+    nasPath: String,
+    urlFor: (String) -> String,
+    authHeader: () -> String
+) {
+    var bitmap by remember(nasPath) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    LaunchedEffect(nasPath) {
+        val loaded = com.liangqing.photos.ui.loadImageThumbnail(
+            url = urlFor(nasPath),
+            authHeader = authHeader(),
+            targetPx = 160,
+            prefixOnly = false
+        ) ?: com.liangqing.photos.ui.loadVideoFrame(
+            url = urlFor(nasPath),
+            authHeader = authHeader(),
+            targetPx = 160
+        )
+        if (loaded != null) bitmap = loaded
+    }
+    val decoded = bitmap
+    if (decoded != null) {
+        androidx.compose.foundation.Image(
+            bitmap = decoded.asImageBitmap(),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
         )
     }
 }

@@ -1303,10 +1303,12 @@ private fun RecycleBinTopBar(
     onHelp: () -> Unit,
     onClearAll: () -> Unit
 ) {
+    // 与设置 / 整理范围 / 相册页同一套顶栏几何：56dp 行高、8dp 横向内边距、20sp 左对齐标题。
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .height(56.dp)
+            .padding(horizontal = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -1323,10 +1325,9 @@ private fun RecycleBinTopBar(
             Column {
                 Text(
                     text = "回收站",
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontWeight = FontWeight.Bold
-                    ),
-                    color = textColor
+                    color = textColor,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold
                 )
                 if (itemCount > 0) {
                     Text(

@@ -2,6 +2,8 @@ package com.liangqing.photos.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tabula.v3.data.model.MediaFilter
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import java.time.Instant
 import java.time.ZoneId
@@ -60,11 +63,25 @@ data class CollectionEntry(
     val isVideo: Boolean,
     val sizeBytes: Long?,
     /** 拍摄/修改时间（毫秒）；拿不到为 null，界面归入"时间未知"。 */
-    val timeMillis: Long?
-)
-
-enum class MediaKind(val label: String) {
-    ALL("全部"), PHOTO("照片"), VIDEO("视频")
+    val timeMillis: Long?,
+    /**
+     * 细分类型的判定信号，交给「整理范围」同一套分类器 [MediaClassification]。
+     * 拿不到的维度留 null —— 对应分类就匹配不上，绝不靠猜。
+     */
+    val relativePath: String? = null,
+    val mimeType: String? = null,
+    /** 深扫结论（实况/屏幕录制）。null = 不知道，与 false 严格区分。 */
+    val isLive: Boolean? = null,
+    val isScreenRecording: Boolean? = null
+) {
+    internal fun toSignals() = com.tabula.v3.data.model.MediaSignals(
+        isVideo = isVideo,
+        mimeType = mimeType,
+        relativePath = relativePath ?: "",
+        displayName = title,
+        isLive = isLive,
+        isScreenRecording = isScreenRecording
+    )
 }
 
 enum class SizeBucket(val label: String) {
@@ -82,11 +99,57 @@ enum class TimeBucket(val label: String) {
 }
 
 data class CollectionFilter(
-    val kind: MediaKind = MediaKind.ALL,
+    val kind: MediaFilter = MediaFilter.ALL,
     val size: SizeBucket = SizeBucket.ALL,
     val time: TimeBucket = TimeBucket.ALL
 ) {
-    val isActive: Boolean get() = kind != MediaKind.ALL || size != SizeBucket.ALL || time != TimeBucket.ALL
+    val isActive: Boolean get() = kind != MediaFilter.ALL || size != SizeBucket.ALL || time != TimeBucket.ALL
+}
+
+/** 排序。默认「时间新→旧」—— 相册类应用的直觉顺序；每个键都给正序与倒序。 */
+enum class CollectionSort(val label: String) {
+    TIME_NEWEST("时间新→旧"),
+    TIME_OLDEST("时间旧→新"),
+    NAME_ASC("名称 A→Z"),
+    NAME_DESC("名称 Z→A"),
+    SIZE_LARGEST("大小大→小"),
+    SIZE_SMALLEST("大小小→大")
+}
+
+/**
+ * 排序逻辑单独拿出来，和筛选一样要能在单测里钉住。
+ * 三条硬规则：
+ * 1. 读不到时间/大小的条目**排在末尾**，不参与正序倒序的翻面 —— 不能因为排序让"未知"看起来像"最新"；
+ * 2. 同键时按 id 定序，保证任意两次排序结果完全一致；
+ * 3. 名称比较不区分大小写。
+ */
+object CollectionSorts {
+
+    fun apply(entries: List<CollectionEntry>, sort: CollectionSort): List<CollectionEntry> {
+        if (entries.size <= 1) return entries
+        return when (sort) {
+            CollectionSort.TIME_NEWEST -> entries.sortedWith(
+                compareBy({ it.timeMillis == null }, { -(it.timeMillis ?: 0L) }, { it.id })
+            )
+            CollectionSort.TIME_OLDEST -> entries.sortedWith(
+                compareBy({ it.timeMillis == null }, { it.timeMillis ?: Long.MAX_VALUE }, { it.id })
+            )
+            CollectionSort.NAME_ASC -> entries.sortedWith(
+                compareBy({ it.title.lowercase() }, { it.id })
+            )
+            CollectionSort.NAME_DESC -> entries.sortedWith(
+                // 与 A→Z 完全互逆：名称降序，同键（不区分大小写）时按 id 倒序
+                compareByDescending<CollectionEntry> { it.title.lowercase() }
+                    .thenByDescending { it.id }
+            )
+            CollectionSort.SIZE_LARGEST -> entries.sortedWith(
+                compareBy({ it.sizeBytes == null }, { -(it.sizeBytes ?: 0L) }, { it.id })
+            )
+            CollectionSort.SIZE_SMALLEST -> entries.sortedWith(
+                compareBy({ it.sizeBytes == null }, { it.sizeBytes ?: Long.MAX_VALUE }, { it.id })
+            )
+        }
+    }
 }
 
 /**
@@ -102,9 +165,10 @@ object CollectionFilters {
         if (!filter.isActive) entries else entries.filter { matches(it, filter, nowMillis) }
 
     fun matches(entry: CollectionEntry, filter: CollectionFilter, nowMillis: Long): Boolean {
-        if (filter.kind != MediaKind.ALL) {
-            val wantsVideo = filter.kind == MediaKind.VIDEO
-            if (entry.isVideo != wantsVideo) return false
+        if (filter.kind != MediaFilter.ALL) {
+            // 细分类型交给「整理范围」同一套分类器：图片=非视频（含动图/RAW/实况）、
+            // 截图/全景靠路径与前缀、实况/屏幕录制只认深扫结论 —— 拿不到就匹配不上，绝不猜。
+            if (!com.tabula.v3.data.model.MediaClassification.matches(entry.toSignals(), filter.kind)) return false
         }
         if (filter.size != SizeBucket.ALL) {
             // 大小未知的条目在任何大小档位下都不出现 —— 不能靠猜。
@@ -164,11 +228,14 @@ fun CollectionScreen(
     var mode by remember { mutableStateOf(MediaViewMode.GRID) }
     var columns by remember { mutableStateOf(3) }
     var filter by remember { mutableStateOf(CollectionFilter()) }
+    var sort by remember { mutableStateOf(CollectionSort.TIME_NEWEST) }
     var selectionMode by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf(setOf<String>()) }
 
     val now = remember(entries) { System.currentTimeMillis() }
-    val shown = remember(entries, filter, now) { CollectionFilters.apply(entries, filter, now) }
+    val shown = remember(entries, filter, sort, now) {
+        CollectionSorts.apply(CollectionFilters.apply(entries, filter, now), sort)
+    }
     val byId = remember(entries) { entries.associateBy { it.id } }
     // 拖选时每勾一格都会重组一次；2 万多项的清单如果每次都重新映射一遍 BrowserItem，
     // 一次拖动就是几万次对象分配。按"当前筛出的结果"缓存。
@@ -229,15 +296,16 @@ fun CollectionScreen(
         Row(
             Modifier
                 .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             FilterChipMenu(
                 label = "类型",
-                value = filter.kind.label,
-                active = filter.kind != MediaKind.ALL,
+                value = com.tabula.v3.data.model.MediaClassification.labelOf(filter.kind),
+                active = filter.kind != MediaFilter.ALL,
                 textColor = textColor,
-                options = MediaKind.entries
+                options = MediaFilter.entries
             ) { picked -> filter = filter.copy(kind = picked) }
             FilterChipMenu(
                 label = "大小",
@@ -253,15 +321,24 @@ fun CollectionScreen(
                 textColor = textColor,
                 options = TimeBucket.entries
             ) { picked -> filter = filter.copy(time = picked) }
+            FilterChipMenu(
+                label = "排序",
+                value = sort.label,
+                active = sort != CollectionSort.TIME_NEWEST,
+                textColor = textColor,
+                options = CollectionSort.entries
+            ) { picked -> sort = picked }
         }
 
         if (filter.isActive) {
             val unknown = CollectionFilters.unknownTimeCount(entries)
+            val deepKind = filter.kind == MediaFilter.LIVE || filter.kind == MediaFilter.SCREEN_RECORDING
             Text(
-                if (filter.time != TimeBucket.ALL && unknown > 0) {
-                    "有 $unknown 项读不到时间，已被排除在时间筛选之外。"
-                } else {
-                    "筛选中：显示 ${shown.size} / ${entries.size} 项 · 点上方标签可改"
+                when {
+                    deepKind -> "「实况」「屏幕录制」只认手机侧深扫结论；NAS 侧的文件判不了，会一直筛不出来。"
+                    filter.time != TimeBucket.ALL && unknown > 0 ->
+                        "有 $unknown 项读不到时间，已被排除在时间筛选之外。"
+                    else -> "筛选中：显示 ${shown.size} / ${entries.size} 项 · 点上方标签可改"
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = secondaryTextColor,
@@ -385,9 +462,9 @@ private fun BatchBar(
     }
 }
 
-/** 筛选标签：标签名 + 当前值，点开是选项菜单。三个维度共用这一个，保证长相一致。 */
+/** 筛选标签：标签名 + 当前值，点开是选项菜单。各维度共用这一个，保证长相一致；相册详情页也复用它。 */
 @Composable
-private fun <T> FilterChipMenu(
+internal fun <T> FilterChipMenu(
     label: String,
     value: String,
     active: Boolean,
@@ -426,9 +503,10 @@ private fun <T> FilterChipMenu(
     }
 }
 
-private fun optionLabel(option: Any?): String = when (option) {
-    is MediaKind -> option.label
+internal fun optionLabel(option: Any?): String = when (option) {
+    is MediaFilter -> com.tabula.v3.data.model.MediaClassification.labelOf(option)
     is SizeBucket -> option.label
     is TimeBucket -> option.label
+    is CollectionSort -> option.label
     else -> option.toString()
 }

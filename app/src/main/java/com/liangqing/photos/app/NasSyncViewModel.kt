@@ -103,6 +103,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
             connectionStatus = ConnectionStatus.Unknown
             showingCachedBacklog = false
             cacheSavedAtMillis = null
+            stickyBacklog = null
             state = SyncUiState.Idle
         } else {
             ensureConnectionChecked()
@@ -112,6 +113,13 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
 
     /** 隔离区条数。打开图库就为一个计数跑 PROPFIND 不值得，先用上次读到的，进页面再刷新。 */
     var quarantineCount: Int by mutableStateOf(preferences.quarantineCount)
+        private set
+
+    /**
+     * 隔离区第一张的 NAS 绝对路径，给图库里「隔离区」行当封面。
+     * refreshQuarantineCount 本来就拿到了完整清单，顺手记下第一条，不为封面多发一个请求。
+     */
+    var quarantineCoverPath: String? by mutableStateOf(null)
         private set
 
     private var quarantineCountJob: Job? = null
@@ -133,6 +141,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                 }
                 quarantineCount = listing.items.size
                 preferences.quarantineCount = listing.items.size
+                quarantineCoverPath = listing.items.firstOrNull()?.path?.value
             } catch (_: Exception) {
                 // 读不到就沿用旧计数；这里没有用户动作，不该弹错误。
             } finally {
@@ -203,6 +212,13 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         private set
 
     /**
+     * 图库四行用的积压结论。扫描进行中 state 会先变成 Scanning，四行若直接读 state
+     * 计数就会闪成 0 —— 这份粘性结论只在拿到新报告/关掉开关时变，扫描全程保持旧值。
+     */
+    var stickyBacklog: com.liangqing.photos.sync.BacklogReport? by mutableStateOf(null)
+        private set
+
+    /**
      * 打开 App / 进同步页时调用：先把上次的结论摆出来，再在后台对齐。
      *
      * 冷启动重扫全库要几十秒，只给空白清单等于"没有这个功能"；而直接信任旧数据又会让人
@@ -218,6 +234,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
             if (cached != null && state is SyncUiState.Idle) {
                 cacheSavedAtMillis = savedAt
                 showingCachedBacklog = true
+                stickyBacklog = cached
                 // 缓存只用于四个清单的展示；同步预览还没跑，给一个空预览。
                 state = SyncUiState.Planned(
                     preview = SyncPreview(
@@ -382,8 +399,12 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         probe = lastProbe
     )
 
+    private var scanJob: Job? = null
+
     fun scanAndPlan() {
         if (!nasEnabled) return
+        // 手动刷新与开机自动扫描共用这一个入口；扫描中再点直接忽略。
+        if (scanJob?.isActive == true) return
         val root = preferences.configuredPhotosRoot()
         if (root == null || username.isBlank() || password.isBlank()) {
             state = SyncUiState.MissingConfiguration
@@ -392,7 +413,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
 
         activeRoot = root
         state = SyncUiState.Scanning
-        viewModelScope.launch {
+        scanJob = viewModelScope.launch {
             withClient(root) { client ->
                 val proposal = coordinator(client, root).scanAndPlan(listOf(root), preferences.syncFolders)
                 proposed = proposal
@@ -404,6 +425,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                 }
                 state = proposal.planned()
                 showingCachedBacklog = false
+                stickyBacklog = proposal.backlog
                 // 写缓存失败不该影响本次扫描结果，吞掉即可。
                 runCatching {
                     cache.save(cacheScopeKey(), proposal.backlog)

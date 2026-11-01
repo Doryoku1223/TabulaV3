@@ -70,4 +70,31 @@ class NasGalleryRowsTest {
 
         assertTrue(rows.first { it.kind == DeckListKind.NAS_ONLY }.fromCache)
     }
+
+    /** 封面跟各自的行走：手机侧给 content://，NAS 侧给远端路径；不传就为 null（退回图标占位）。 */
+    @Test
+    fun coversLandOnTheirOwnRows() {
+        val rows = NasGalleryRows.build(
+            enabled = true, nasOnly = 1, phoneOnly = 1, sizeMismatch = 1, quarantine = 1,
+            nasOnlyCoverPath = "/photos/nas1.jpg",
+            phoneOnlyCoverUri = "content://media/1",
+            sizeMismatchCoverUri = "content://media/2",
+            quarantineCoverPath = "/photos/_q/1.jpg"
+        )!!
+
+        val nasOnly = rows.first { it.kind == DeckListKind.NAS_ONLY }
+        val phoneOnly = rows.first { it.kind == DeckListKind.PHONE_ONLY }
+        val mismatch = rows.first { it.kind == DeckListKind.SIZE_MISMATCH }
+        val quarantine = rows.first { it.kind == DeckListKind.QUARANTINE }
+
+        assertNull(nasOnly.coverLocalUri)
+        assertEquals("/photos/nas1.jpg", nasOnly.coverNasPath)
+        assertEquals("content://media/1", phoneOnly.coverLocalUri)
+        assertNull(phoneOnly.coverNasPath)
+        assertEquals("content://media/2", mismatch.coverLocalUri)
+        assertEquals("/photos/_q/1.jpg", quarantine.coverNasPath)
+
+        val bare = NasGalleryRows.build(enabled = true, nasOnly = 0, phoneOnly = 0, sizeMismatch = 0, quarantine = 0)!!
+        assertTrue(bare.all { it.coverLocalUri == null && it.coverNasPath == null })
+    }
 }
