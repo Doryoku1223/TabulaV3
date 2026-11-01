@@ -1378,3 +1378,15 @@ url/authHeader/facts/aspectRatio），与本地 images 二选一；Pager 统一�
 - **验证**：编译+单测 BUILD SUCCESSFUL；模拟器装机冒烟无崩溃；回收站空态截图实测（图标圆底+
   标题+描述，与基准一致）。远端缩放手势需 NAS 真连接，**未实测**——待真机验收。
 - 出货包 两清-r98-远端缩放与空态统一-0.43.6.apk（versionCode 95）。
+
+93. ✅ **r99（用户反馈：图库 NAS 清单四个文件夹 UI 没改到）NAS 段改 LazyRow 与图集瓦片完全同构**
+- **根因**：r93 改的 FlowRow(maxItemsInEachRow=3)+spacedBy(12dp) 又一次静默失败——仓库里实际还是
+  FlowRow+SpaceEvenly（补丁输出成功信息但 replace 没匹配，且当时未 rg 验证；教训第三次复现）。
+  一行 3 个 100dp 瓦片被 SpaceEvenly 均匀分布，与上方手机图集段（LazyRow 140dp 左对齐 16dp 起）
+  大小、左缘、间距全都不齐，隔离区换行后还居中。
+- **改法（与手机图集段逐参数同构）**：NAS 段 FlowRow 整体换 LazyRow（contentPadding 16dp、
+  spacedBy 12dp、横向可滑）；NasGalleryTile 封面 100→140dp、Column 宽 140dp、圆角 16dp 不变、
+  标题 13→14sp Medium、计数 11→12sp、间距 6→8dp —— 与 AppAlbumCard 完全一致。
+- **验证（模拟器截图实测）**：四瓦片 140dp 方块左对齐起于 16dp、12dp 间距、第三个右缘截断可横滑，
+  与手机图集段同一观感；编译+单测 BUILD SUCCESSFUL。
+- 出货包 两清-r99-NAS清单瓦片同构图集-0.43.7.apk（versionCode 96）。

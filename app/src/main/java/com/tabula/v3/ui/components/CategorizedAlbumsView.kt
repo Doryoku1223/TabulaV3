@@ -416,25 +416,27 @@ fun CategorizedAlbumsView(
                     }
                 }
             }
-            // 四枚瓦片：一行 3 个（与图集瓦片一致），多出自动换行
+            // 四枚瓦片：与上方手机图集段同构 —— LazyRow 横向滑动、16dp 边距、12dp 间距、
+            // 140dp 方块卡。此前 FlowRow+SpaceEvenly 一行 3 个 100dp，与图集瓦片大小、
+            // 左缘、间距全都不齐（用户反馈"UI 没改到"），现在只有一种排法。
             item(key = "nas_tiles") {
-                androidx.compose.foundation.layout.FlowRow(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    maxItemsInEachRow = 3,
-                    horizontalArrangement = Arrangement.SpaceEvenly
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     nasRows.forEach { row ->
-                        NasGalleryTile(
-                            row = row,
-                            onClick = { onNasRowClick(row.kind) },
-                            textColor = textColor,
-                            secondaryTextColor = secondaryTextColor,
-                            isDarkTheme = isDarkTheme,
-                            nasUrlFor = nasUrlFor,
-                            nasAuthHeader = nasAuthHeader
-                        )
+                        item(key = row.kind.name) {
+                            NasGalleryTile(
+                                row = row,
+                                onClick = { onNasRowClick(row.kind) },
+                                textColor = textColor,
+                                secondaryTextColor = secondaryTextColor,
+                                isDarkTheme = isDarkTheme,
+                                nasUrlFor = nasUrlFor,
+                                nasAuthHeader = nasAuthHeader
+                            )
+                        }
                     }
                 }
             }
@@ -847,7 +849,7 @@ private fun NasGalleryTile(
     nasAuthHeader: (() -> String)? = null
 ) {
     val context = LocalContext.current
-    val coverSize = 100.dp
+    val coverSize = 140.dp
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -897,11 +899,11 @@ private fun NasGalleryTile(
                 }
             }
         }
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = row.kind.label,
             color = textColor,
-            fontSize = 13.sp,
+            fontSize = 14.sp,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -913,7 +915,7 @@ private fun NasGalleryTile(
                 else -> "${row.count} 项"
             },
             color = secondaryTextColor,
-            fontSize = 11.sp,
+            fontSize = 12.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
