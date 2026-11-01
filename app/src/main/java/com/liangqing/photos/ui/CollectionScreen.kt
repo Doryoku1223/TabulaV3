@@ -106,14 +106,14 @@ data class CollectionFilter(
     val isActive: Boolean get() = kind != MediaFilter.ALL || size != SizeBucket.ALL || time != TimeBucket.ALL
 }
 
-/** 排序。默认「时间新→旧」—— 相册类应用的直觉顺序；每个键都给正序与倒序。 */
+/** 排序。默认「新→旧」—— 相册类应用的直觉顺序；每个键都给正序与倒序。标签短：挂在"排序" chip 后面读作"排序 · 新→旧"。 */
 enum class CollectionSort(val label: String) {
-    TIME_NEWEST("时间新→旧"),
-    TIME_OLDEST("时间旧→新"),
-    NAME_ASC("名称 A→Z"),
-    NAME_DESC("名称 Z→A"),
-    SIZE_LARGEST("大小大→小"),
-    SIZE_SMALLEST("大小小→大")
+    TIME_NEWEST("新→旧"),
+    TIME_OLDEST("旧→新"),
+    NAME_ASC("A→Z"),
+    NAME_DESC("Z→A"),
+    SIZE_LARGEST("大→小"),
+    SIZE_SMALLEST("小→大")
 }
 
 /**

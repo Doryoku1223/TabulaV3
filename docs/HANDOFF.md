@@ -84,10 +84,11 @@ $ADB shell monkey -p com.liangqing.photos -c android.intent.category.LAUNCHER 1
 
 ## 4. 版本与产物
 
-- `versionCode = 73`，`versionName = "0.41.1-liangqing"`（`app/build.gradle.kts`）
-- 根目录已有：r68 ×3、r69、r70、r71、r72、r73、r73b、r74、r75、r76、r77、r78、r79 共 15 个 APK
-- r79 已于 2026-11-01 出货：`两清-r79-放回并行与空态重扫-0.41.1.apk`（spec 第 68 条已补；
-  隔离区批量放回并发化（修 take(ok) 前缀误判真 bug）+ 三份 NAS 清单空态重扫按钮）。单测基线 463 / 0 / 8。
+- `versionCode = 74`，`versionName = "0.41.2-liangqing"`（`app/build.gradle.kts`）
+- 根目录已有：r68 ×3、r69、r70、r71、r72、r73、r73b、r74、r75、r76、r77、r78、r79、r80 共 16 个 APK
+- r80 已于 2026-11-01 出货：`两清-r80-相册浏览对齐-0.41.2.apk`（spec 第 69 条已补；
+  相册详情页宫格/列表切换 + 捏合列数 + 排序标签简化（新→旧 等））。单测基线 463 / 0 / 8。
+- git 已可用（winget 装 2.56，全局身份 Xingcong <xingcong@local>）；每轮独立 commit。
 
 ---
 
@@ -241,7 +242,7 @@ if (videoHeight > availableHeight) {
 4. ~~**NAS 清单空态引导**：空态带"重新扫描"直达按钮~~ ✅ r79（spec 68）。
 5. **代码层**：DeckScreen.kt 已 3000+ 行，批次/清理/NAS 三套状态机混一个文件，建议拆分；CategorizedAlbumsView 同理。
 6. **回收站恢复流**：回收站已有排序，可补"按来源相册分组"。
-7. **实况/屏幕录制深扫**：图库也接入 mediaFeatures 的筛选（现在只有整理范围与手机侧清单用）。
+7. **实况/屏幕录制深扫**：整理范围、四清单页、相册详情页都已接入 mediaFeatures；图库大网格尚未接。
 
 ### 已知限制
 

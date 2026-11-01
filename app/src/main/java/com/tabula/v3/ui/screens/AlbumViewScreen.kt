@@ -73,6 +73,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.isActive
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -83,6 +84,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
@@ -106,8 +108,15 @@ import com.liangqing.photos.ui.CollectionFilters
 import com.liangqing.photos.ui.CollectionSort
 import com.liangqing.photos.ui.CollectionSorts
 import com.liangqing.photos.ui.FilterChipMenu
+import com.liangqing.photos.ui.GridZoom
+import com.liangqing.photos.ui.MediaViewMode
+import com.liangqing.photos.ui.SelectionBadge
 import com.liangqing.photos.ui.SizeBucket
 import com.liangqing.photos.ui.TimeBucket
+import com.liangqing.photos.ui.ViewModeToggle
+import com.liangqing.photos.ui.detectPinchToZoom
+import com.liangqing.photos.ui.formatBytes
+import com.liangqing.photos.ui.formatStamp
 import com.liangqing.photos.ui.mimeFromName
 import com.tabula.v3.data.model.Album
 import com.tabula.v3.data.model.ImageFile
@@ -394,9 +403,13 @@ private fun AlbumContentView(
     // 筛选与排序：与「NAS 清单」四页同一套（CollectionFilters / CollectionSorts / 同款筛选标签）。
     var filter by remember { mutableStateOf(CollectionFilter()) }
     var sort by remember { mutableStateOf(CollectionSort.TIME_NEWEST) }
+    // 浏览方式：宫格/列表 + 双指捏合列数，也与四清单页同一套。
+    var viewMode by remember { mutableStateOf(MediaViewMode.GRID) }
+    var gridColumns by remember { mutableIntStateOf(3) }
+    var pendingZoom by remember { mutableStateOf(1f) }
 
-    // 筛选/排序变化时重置 grid state，直接从顶部开始
-    val gridState = remember(filter, sort) { LazyGridState() }
+    // 筛选/排序/视图变化时重置 grid state，直接从顶部开始
+    val gridState = remember(filter, sort, viewMode, gridColumns) { LazyGridState() }
 
     // 深扫类型（实况/屏幕录制）只在选中它们时才查缓存：上万张逐条查库不值得。
     val needsFeatureLookup =
@@ -610,6 +623,9 @@ private fun AlbumContentView(
                     }
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        // 宫格/列表切换：与四清单页同一枚构件
+                        ViewModeToggle(viewMode, textColor) { viewMode = it }
+                        Spacer(modifier = Modifier.width(4.dp))
                         Box(modifier = Modifier.wrapContentSize(Alignment.TopEnd)) {
                             IconButton(onClick = { showMenu = true }) {
                                 Icon(
@@ -938,9 +954,77 @@ private fun AlbumContentView(
                         )
                     }
                 }
+            } else if (viewMode == MediaViewMode.LIST) {
+                // 列表模式：与四清单页的列表同一观感（56dp 缩略图 + 名称 + 大小/日期 + 勾选）。
+                androidx.compose.foundation.lazy.LazyColumn(
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    items(sortedImages.size, key = { sortedImages[it].id }) { index ->
+                        val image = sortedImages[index]
+                        val isSelected = image.key in selectedImageIds
+                        Row(
+                            Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (isDarkTheme) Color(0xFF1C1C1E) else Color.White)
+                                .combinedClickable(
+                                    onClick = {
+                                        if (isSelectionMode) toggleSelection(image.key)
+                                        else onImageClick(image, SourceRect(), sortedImages)
+                                    },
+                                    onLongClick = {
+                                        HapticFeedback.heavyTap(context)
+                                        if (!isSelectionMode) isSelectionMode = true
+                                        selectedImageIds = selectedImageIds + image.key
+                                    }
+                                )
+                                .padding(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Box(Modifier.size(56.dp).clip(RoundedCornerShape(8.dp))) {
+                                AsyncImage(
+                                    model = image.uri,
+                                    contentDescription = image.displayName,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                                if (image.isVideo) {
+                                    Text(
+                                        "▶",
+                                        color = Color.White,
+                                        fontSize = 13.sp,
+                                        modifier = Modifier
+                                            .align(Alignment.Center)
+                                            .background(Color.Black.copy(alpha = 0.35f), CircleShape)
+                                            .padding(horizontal = 7.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    image.displayName,
+                                    fontSize = 15.sp,
+                                    color = textColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    "${formatBytes(image.size)} · ${formatStamp(image.dateModified)}",
+                                    fontSize = 12.sp,
+                                    color = secondaryTextColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            SelectionBadge(isSelected, Modifier)
+                        }
+                    }
+                }
             } else {
             LazyVerticalGrid(
-                columns = GridCells.Fixed(3),
+                columns = GridCells.Fixed(gridColumns),
                 contentPadding = PaddingValues(
                     start = 4.dp,
                     end = 4.dp,
@@ -952,6 +1036,16 @@ private fun AlbumContentView(
                 modifier = Modifier
                     .fillMaxSize()
                     .gridDragHandlerString(dragSelectState, isSelectionMode = isSelectionMode)
+                    .pointerInput(Unit) {
+                        // 双指捏合变列数：与四清单页同一套（GridZoom 分档防抖）。
+                        detectPinchToZoom { scale ->
+                            pendingZoom *= scale
+                            if (GridZoom.crossedStep(pendingZoom)) {
+                                gridColumns = GridZoom.columnsAfter(gridColumns, pendingZoom)
+                                pendingZoom = 1f
+                            }
+                        }
+                    }
                 // 注：LazyVerticalGrid 的预取由 Compose 自动管理
                 // 图片加载优化主要通过 Coil 的缓存策略实现
             ) {

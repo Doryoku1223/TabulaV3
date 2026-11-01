@@ -362,7 +362,7 @@ private suspend fun PointerInputScope.detectSelectionDrag(
  * 双指捏合。**只在两根手指都落下后才认**：单指事件一概不碰，
  * 否则会跟宫格滚动、长按拖选抢手势。缩放值交给调用方累计，这里只报每一次的增量。
  */
-private suspend fun PointerInputScope.detectPinchToZoom(onZoom: (Float) -> Unit) {
+internal suspend fun PointerInputScope.detectPinchToZoom(onZoom: (Float) -> Unit) {
     awaitEachGesture {
         var zooming = false
         do {
@@ -383,7 +383,7 @@ private suspend fun PointerInputScope.detectPinchToZoom(onZoom: (Float) -> Unit)
 }
 
 @Composable
-private fun SelectionBadge(selected: Boolean, modifier: Modifier) {
+internal fun SelectionBadge(selected: Boolean, modifier: Modifier) {
     Box(
         modifier
             .size(22.dp)
