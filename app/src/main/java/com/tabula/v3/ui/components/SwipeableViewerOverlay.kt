@@ -111,7 +111,9 @@ data class RemoteViewerEntry(
     /** 宽/高，未知为 null（入场动画按 1:1 处理；调用方能拿到 EXIF 尺寸就传进来）。 */
     val aspectRatio: Float? = null,
     /** 网格/清单里已解出来的位图，点开立刻有画面；随条目传入，组件不关心来源。 */
-    val preview: Bitmap? = null
+    val preview: Bitmap? = null,
+    /** 本地 content URI（手机独有等本机条目）。给了它就走本地管线，url/authHeader 不参与。 */
+    val localUri: android.net.Uri? = null
 )
 
 /**
@@ -210,7 +212,28 @@ fun SwipeableViewerOverlay(
         val remote = currentRemote
         if (remote != null) {
             val facts = remote.facts ?: FileFacts(name = remote.displayName)
-            info = if (remote.isRemoteVideo()) {
+            if (remote.localUri != null) {
+                // 本机条目：直接读 MediaStore 的原数据，不用网络。
+                info = if (remote.isViewerVideo()) {
+                    val (snapshot, merged) = MediaInfoReader.readVideo(context, remote.localUri, facts)
+                    val place = MediaInfoReader.placeNameIfEnabled(context, snapshot.latitude, snapshot.longitude)
+                    MediaInfoBuilders.video(
+                        snapshot, merged,
+                        placeName = place,
+                        placeDisabled = MediaInfoReader.placeNameDisabled(context)
+                    )
+                } else {
+                    val (snapshot, merged) = MediaInfoReader.readImage(context, remote.localUri, facts)
+                    val place = MediaInfoReader.placeNameIfEnabled(context, snapshot.latitude, snapshot.longitude)
+                    MediaInfoBuilders.image(
+                        snapshot, merged,
+                        placeName = place,
+                        placeDisabled = MediaInfoReader.placeNameDisabled(context)
+                    )
+                }
+                return@LaunchedEffect
+            }
+            info = if (remote.isViewerVideo()) {
                 val snapshot = MediaInfoReader.readRemoteVideo(remote.url, remote.authHeader ?: "", facts)
                 val place = MediaInfoReader.placeNameIfEnabled(context, snapshot.latitude, snapshot.longitude)
                 MediaInfoBuilders.video(
@@ -459,7 +482,7 @@ fun SwipeableViewerOverlay(
 
         // 信息面板：默认收起，底部一枚胶囊；点开是半屏抽屉。
         // 视频的胶囊放在控制栏里（见 SwipeableImagePage / RemoteViewerPage 的 trailing），这里不重复渲染。
-        if (currentImage?.isVideo != true && currentRemote?.isRemoteVideo() != true &&
+        if (currentImage?.isVideo != true && currentRemote?.isViewerVideo() != true &&
             !isExiting && readyForDismiss
         ) {
             Column(
@@ -920,10 +943,10 @@ private fun SwipeableImagePage(
 }
 
 /**
- * 远端文件名是否是视频。与业务侧 QuarantineThumbs.isVideoName 同语义，这里按扩展名独立判断，
+ * 条目文件名是否是视频。本地/远端统一按扩展名判断（与业务侧 isVideoName 同语义），
  * 不让查看器组件依赖业务包的内部清单。
  */
-internal fun RemoteViewerEntry.isRemoteVideo(): Boolean =
+internal fun RemoteViewerEntry.isViewerVideo(): Boolean =
     displayName.endsWith(".mp4", true) || displayName.endsWith(".mov", true) ||
         displayName.endsWith(".m4v", true) || displayName.endsWith(".3gp", true)
 
@@ -945,7 +968,7 @@ private fun RemoteViewerPage(
     sheetHeight: androidx.compose.ui.unit.Dp,
     onDismiss: () -> Unit
 ) {
-    val isVideo = entry.isRemoteVideo()
+    val isVideo = entry.isViewerVideo()
     var frame by remember(entry.key) { mutableStateOf<Bitmap?>(null) }
     var loading by remember(entry.key) { mutableStateOf(false) }
     var failed by remember(entry.key) { mutableStateOf(false) }
@@ -954,6 +977,8 @@ private fun RemoteViewerPage(
 
     LaunchedEffect(entry.key, attempt) {
         if (isVideo) return@LaunchedEffect
+        // 本机条目（手机独有）：Coil 自己加载 content URI，不走 WebDAV 三级管线。
+        if (entry.localUri != null) return@LaunchedEffect
         val auth = entry.authHeader ?: ""
         val preview = entry.preview
         if (frame == null && preview != null) frame = preview
@@ -987,8 +1012,8 @@ private fun RemoteViewerPage(
         if (isVideo) {
             androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
                 VideoPlayerSurface(
-                    url = entry.url,
-                    authHeader = entry.authHeader,
+                    url = entry.localUri?.toString() ?: entry.url,
+                    authHeader = if (entry.localUri != null) null else entry.authHeader,
                     onError = {},
                     modifier = Modifier.fillMaxSize(),
                     onRequestFullscreen = onRequestFullscreen,
@@ -1014,6 +1039,14 @@ private fun RemoteViewerPage(
                     Text("关闭", color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp)
                 }
             }
+        } else if (entry.localUri != null) {
+            // 本机条目：Coil 直接加载 content URI（与相册页同一条加载路径）。
+            coil.compose.AsyncImage(
+                model = entry.localUri,
+                contentDescription = entry.displayName,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize()
+            )
         } else {
             val bitmap = frame
             when {

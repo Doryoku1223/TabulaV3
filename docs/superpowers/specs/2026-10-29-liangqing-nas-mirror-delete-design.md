@@ -1348,3 +1348,17 @@ url/authHeader/facts/aspectRatio），与本地 images 二选一；Pager 统一�
 - **验证**：编译+单测 BUILD SUCCESSFUL；模拟器装机启动无崩溃（冒烟）。翻页交互需 NAS 真连接，
   **未实测**——待真机验收。
 - 出货包 两清-r96-NAS独有与大小不同切统一查看器-0.43.4.apk（versionCode 93）。
+
+91. ✅ **r97（B1-4/查看器统一收官）手机独有页迁移 + MediaViewerOverlay 下线**
+- **RemoteViewerEntry 补 localUri 分支**：本地 content URI 条目走本地管线——图片 Coil 直接加载
+  （与相册页同一路径），视频 VideoPlayerSurface 播 URI（不传鉴权头），信息面板读 MediaStore 原数据
+  （readImage/readVideo + 地名解析），远端三级 WebDAV 管线整体跳过。
+- **手机独有切换**：整份清单作为 remoteItems（localUri=uris 首项）传入统一查看器，获得翻页与页码。
+- **MediaViewerOverlay 删除**（app/src/main/java/com/liangqing/photos/ui/MediaViewer.kt 整文件，
+  280 行）：最后一个调用者迁移完成。**至此全 App 查看入口归一**：相册页/系统相册（本地 ImageFile）、
+  隔离区/NAS 独有/大小不同（远端 WebDAV）、手机独有（本地 content URI）全部走 SwipeableViewerOverlay，
+  翻页、页码指示器、信息胶囊/抽屉、Genie 入退场、8 秒视频看门狗一套体验。
+- 顺手清理：NasThumbnails.rememberCachedThumbnail 已无调用者，删除。
+- **验证**：编译+单测 BUILD SUCCESSFUL；模拟器装机启动无崩溃（冒烟）。手机独有翻页需积压数据+NAS
+  连接背景，**未实测**——待真机验收。
+- 出货包 两清-r97-查看器统一收官-0.43.5.apk（versionCode 94）。

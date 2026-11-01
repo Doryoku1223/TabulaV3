@@ -28,16 +28,6 @@ import com.liangqing.photos.app.NasSyncViewModel
 internal const val THUMB_TARGET_DP = 220
 
 /**
- * 查看器点开的第一帧：网格里刚解出来的那张。读不到就返回 null，让它直接从原图开始 ——
- * 这一格只是"立刻有画面"，不参与任何判断。
- */
-@Composable
-internal fun rememberCachedThumbnail(path: String?, vm: NasSyncViewModel): Bitmap? {
-    val targetPx = with(LocalDensity.current) { THUMB_TARGET_DP.dp.toPx().toInt() }
-    return remember(path) { path?.let { cachedThumbnail(vm.urlFor(it), targetPx) } }
-}
-
-/**
  * NAS 原路径的缩略图。与隔离区共用同一套取图逻辑（远端字节 + 降采样 + 字节计量缓存），
  * 只是路径来源不同：这里是备份目录下的原路径，不是隔离区里的路径。
  */

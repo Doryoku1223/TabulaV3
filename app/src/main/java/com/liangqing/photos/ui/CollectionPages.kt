@@ -290,17 +290,28 @@ fun PhoneOnlyCollectionScreen(
         }
     )
 
+    // 查看器统一（B1-4）：手机独有是本地 content URI 条目，走统一查看器的本地管线
+    // （Coil 加载图片 / 本地视频控制栏），信息面板读 MediaStore 原数据。至此全部查看入口
+    // 归一到 SwipeableViewerOverlay，MediaViewerOverlay 下线。
     viewing?.let { item ->
-        MediaViewerOverlay(
-            title = item.identity.key.substringBeforeLast('@'),
-            subtitle = folderTail(item.relativePaths.firstOrNull()),
-            preview = null,
-            localUri = item.uris.firstOrNull(),
-            localFacts = com.tabula.v3.ui.components.FileFacts(
-                name = item.identity.key.substringBeforeLast('@'),
-                sizeBytes = com.liangqing.photos.sync.Identities.sizeBytesOf(item.identity),
-                takenMillis = item.takenAtMillis,
-                folder = folderTail(item.relativePaths.firstOrNull())
+        SwipeableViewerOverlay(
+            viewerState = SwipeableViewerState(
+                images = emptyList(),
+                initialIndex = items.indexOfFirst { it.identity.key == item.identity.key }.coerceAtLeast(0),
+                remoteItems = items.map { entry ->
+                    RemoteViewerEntry(
+                        key = entry.identity.key,
+                        displayName = entry.identity.key.substringBeforeLast('@'),
+                        url = "",
+                        facts = com.tabula.v3.ui.components.FileFacts(
+                            name = entry.identity.key.substringBeforeLast('@'),
+                            sizeBytes = com.liangqing.photos.sync.Identities.sizeBytesOf(entry.identity),
+                            takenMillis = entry.takenAtMillis,
+                            folder = folderTail(entry.relativePaths.firstOrNull())
+                        ),
+                        localUri = entry.uris.firstOrNull()?.let { android.net.Uri.parse(it) }
+                    )
+                }
             ),
             onDismiss = { viewing = null }
         )

@@ -84,8 +84,10 @@ $ADB shell monkey -p com.liangqing.photos -c android.intent.category.LAUNCHER 1
 
 ## 4. 版本与产物
 
-- `versionCode = 93`，`versionName = "0.43.4-liangqing"`（`app/build.gradle.kts`）
-- 根目录已有：r68 ×3、r69～r96 共 35 个 APK
+- `versionCode = 94`，`versionName = "0.43.5-liangqing"`（`app/build.gradle.kts`）
+- 根目录已有：r68 ×3、r69～r97 共 36 个 APK
+- r97 已于 2026-11-02 出货：`两清-r97-查看器统一收官-0.43.5.apk`（spec 第 91 条；
+  B1-4 手机独有页迁移 + MediaViewerOverlay 删除，查看器统一收官）
 - r96 已于 2026-11-02 出货：`两清-r96-NAS独有与大小不同切统一查看器-0.43.4.apk`（spec 第 90 条；
   B1-3a 两远端清单页切统一查看器；手机独有页留待 B1-4）
 - r95 已于 2026-11-02 出货：`两清-r95-隔离区切换统一查看器-0.43.3.apk`（spec 第 89 条；
