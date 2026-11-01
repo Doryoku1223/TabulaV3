@@ -109,7 +109,9 @@ data class RemoteViewerEntry(
     /** 已知事实（大小/修改时间），信息面板直接采用，不为面板再发一次请求。 */
     val facts: FileFacts? = null,
     /** 宽/高，未知为 null（入场动画按 1:1 处理；调用方能拿到 EXIF 尺寸就传进来）。 */
-    val aspectRatio: Float? = null
+    val aspectRatio: Float? = null,
+    /** 网格/清单里已解出来的位图，点开立刻有画面；随条目传入，组件不关心来源。 */
+    val preview: Bitmap? = null
 )
 
 /**
@@ -928,9 +930,9 @@ internal fun RemoteViewerEntry.isRemoteVideo(): Boolean =
 /**
  * 统一查看器的远端页面：翻页、信息面板、视频控制栏与本地页一致。
  *
- * 图片两级加载：先取文件头出占位，再整图替换 —— 复用 NAS 清单网格的同一管线
- * （loadImageThumbnail / loadVideoFrame）。远端页暂不支持双指缩放（手势移植是查看器
- * 统一的下一子步），双击/单击由外层的"点背景退出"兜底。
+ * 图片三级加载：网格位图立刻顶上 → 文件头出整图缩略（1024）→ 原图降采样（2048）。
+ * 前两级走 ThumbCache 与 NAS 网格共享，第三级与旧查看器 loadOriginalBitmap 同一管线，
+ * 统一后不吃清晰度。远端页暂不支持双指缩放（手势移植是查看器统一的下一子步）。
  */
 @Composable
 private fun RemoteViewerPage(
@@ -949,25 +951,30 @@ private fun RemoteViewerPage(
     var failed by remember(entry.key) { mutableStateOf(false) }
     // 点「重试」时自增，触发重新拉图。
     var attempt by remember(entry.key) { mutableStateOf(0) }
-    val loadTargetPx = 1024
 
     LaunchedEffect(entry.key, attempt) {
         if (isVideo) return@LaunchedEffect
+        val auth = entry.authHeader ?: ""
+        val preview = entry.preview
+        if (frame == null && preview != null) frame = preview
         loading = true
         failed = false
-        val first = com.liangqing.photos.ui.loadImageThumbnail(
-            entry.url, entry.authHeader ?: "", loadTargetPx, prefixOnly = true
-        )
-        frame = first
-        if (first == null) {
-            // 头部都取不到，基本是连不上或文件没了 —— 直接给失败态，不再等整图。
+        val thumb = com.liangqing.photos.ui.loadImageThumbnail(entry.url, auth, 1024, prefixOnly = true)
+        if (thumb == null && frame == null) {
+            // 头部都取不到（预览也没有），基本是连不上或文件没了 —— 直接给失败态，不再等整图。
             loading = false
             failed = true
-        } else {
-            com.liangqing.photos.ui.loadImageThumbnail(
-                entry.url, entry.authHeader ?: "", loadTargetPx, prefixOnly = false
-            )?.let { frame = it }
-            loading = false
+            return@LaunchedEffect
+        }
+        thumb?.let { frame = it }
+        com.liangqing.photos.ui.loadImageThumbnail(entry.url, auth, 1024, prefixOnly = false)
+            ?.let { frame = it }
+        loading = false
+        // 原图级：与网格管线解耦，拉全量降采样到 2048，只有比当前帧大才值得换。
+        com.liangqing.photos.ui.loadOriginalBitmap(entry.url, auth, maxPx = 2048)?.let { original ->
+            val current = frame
+            val currentPx = current?.let { maxOf(it.width, it.height) } ?: 0
+            if (maxOf(original.width, original.height) >= currentPx) frame = original
         }
     }
 

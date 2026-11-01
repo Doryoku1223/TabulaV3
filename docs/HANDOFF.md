@@ -84,8 +84,10 @@ $ADB shell monkey -p com.liangqing.photos -c android.intent.category.LAUNCHER 1
 
 ## 4. 版本与产物
 
-- `versionCode = 91`，`versionName = "0.43.2-liangqing"`（`app/build.gradle.kts`）
-- 根目录已有：r68 ×3、r69～r94 共 33 个 APK
+- `versionCode = 92`，`versionName = "0.43.3-liangqing"`（`app/build.gradle.kts`）
+- 根目录已有：r68 ×3、r69～r95 共 34 个 APK
+- r95 已于 2026-11-02 出货：`两清-r95-隔离区切换统一查看器-0.43.3.apk`（spec 第 89 条；
+  B1-2 隔离区切到统一查看器获得翻页；翻页交互需 NAS 连接未实测，待真机验收）。
 - r94 已于 2026-11-01 出货：`两清-r94-查看器远端地基-0.43.2.apk`（spec 第 88 条；
   B1-1 查看器统一第一步：SwipeableViewerOverlay 支持 NAS 远端条目，调用点未切换、无行为变化）。
 - r93 已于 2026-11-01 出货：`两清-r93-系统最近删除排查与隔离区重试-0.43.1.apk`（spec 第 87 条；
@@ -241,7 +243,7 @@ if (videoHeight > availableHeight) {
 |---|---|---|
 | ~~A1~~ | ~~「经系统最近删除」清空后系统相册找不到~~ | ✅ r93（spec 87）模拟器 Android 16 实测定论：**App 链路正常**——系统确认弹窗出现、MediaProvider 36 条全部 Moving → `.trashed-*`、external.db 直读 is_trashed=1 共 38 条。默认 content query 排除 trashed 行属系统行为非 bug。真机没看到是小米相册「最近删除」展示入口差异（相册→最近删除），非 App 可控 |
 | ~~A6~~ | ~~隔离区经常刷不出图片/数量~~ | ✅ r93（spec 87）refreshQuarantineCount 失败后 5s/15s 两次退避自动重试，网络抖动/NAS 未就绪可自愈 |
-| **B1** | **U2 查看器统一（进行中，子步推进）** | **B1-1 ✅ r94（spec 88）**：SwipeableViewerOverlay 打通 NAS 远端条目地基（remoteItems/RemoteViewerPage，图片两级加载+视频鉴权播放面+远端信息面板），调用点未切换。**B1-2 下一步**：隔离区入口切到统一查看器 + 模拟器验证翻页。**B1-3**：四清单页迁移后删除 MediaViewerOverlay。远端页暂无双指缩放（手势移植是后续子步） |
+| **B1** | **U2 查看器统一（进行中，子步推进）** | **B1-1 ✅ r94（spec 88）**：SwipeableViewerOverlay 打通 NAS 远端条目地基（remoteItems/RemoteViewerPage，图片两级加载+视频鉴权播放面+远端信息面板），调用点未切换。**B1-2 ✅ r95（spec 89）**：隔离区入口已切统一查看器（整列表 remoteItems 传入获得翻页；RemoteViewerPage 升三级加载到 2048 原图级；翻页需 NAS 连接未实测，待真机验收）。**B1-3 下一步**：NAS 多/手机多/大小不同三清单页迁移后删除 MediaViewerOverlay。远端页暂无双指缩放（手势移植是后续子步） |
 | A2 | 真机端到端验收（原 #12） | **部分完成** 2026-11-01：真机 23127PN0CC 已装最新包，NAS 配置正常（自动扫描、匹配率 98%、WebDAV 通）。镜像删除 UI 自动化在 MIUI 上不可靠，需用户手动走一遍：图库→相册→长按选→删→隔离区看→放回 |
 | A3 | 积压清理与熔断恢复验收（原 #17） | 需一次成功的真实扫描（模拟器 0 字节素材导致 0% 匹配率，必然熔断） |
 | A4 | 自动扫描的节流（⑥ 建议项） | 用户要求"每次打开 App 都扫"；若改节流需先征得用户同意 |

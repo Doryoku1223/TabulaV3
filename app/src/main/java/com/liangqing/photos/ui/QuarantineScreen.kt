@@ -46,6 +46,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.liangqing.photos.app.QuarantineUiState
 import com.liangqing.photos.app.QuarantineViewModel
 import com.liangqing.photos.nas.QuarantinedItem
+import com.tabula.v3.ui.components.RemoteViewerEntry
+import com.tabula.v3.ui.components.SwipeableViewerOverlay
+import com.tabula.v3.ui.components.SwipeableViewerState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -76,6 +79,8 @@ fun QuarantineScreen(onBack: () -> Unit) {
     val items = listing?.items.orEmpty()
     val byId = remember(items) { items.associateBy { it.path.value } }
 
+    // 根容器：查看器覆盖层（SwipeableViewerOverlay）需要显式叠在整理页之上。
+    Box(Modifier.fillMaxSize()) {
     CollectionScreen(
         title = "NAS 隔离区",
         subtitle = "被同步删除的照片会先搬到这里。还原 = 搬回原路径；删除 = 永久删除，无法撤销。",
@@ -162,22 +167,32 @@ fun QuarantineScreen(onBack: () -> Unit) {
         }
     )
 
+    // 查看器统一（B1-2）：隔离区从单项 MediaViewerOverlay 切到 SwipeableViewerOverlay 远端分支，
+    // 获得与图库一致的左右翻页/页码指示器；网格位图随条目传入当预览。
     viewing?.let { item ->
-        MediaViewerOverlay(
-            title = item.displayName,
-            subtitle = folderOf(item) + " · " + item.month,
-            preview = frames[item.path.value],
-            videoUrl = if (isVideoName(item.displayName)) vm.thumbnailUrl(item) else null,
-            remoteImageUrl = if (!isVideoName(item.displayName)) vm.thumbnailUrl(item) else null,
-            remoteFacts = com.tabula.v3.ui.components.FileFacts(
-                name = item.displayName,
-                sizeBytes = item.sizeBytes,
-                modifiedMillis = item.lastModifiedMillis,
-                folder = folderOf(item),
-                path = item.path.value
+        val items = listing?.items.orEmpty()
+        val initialIndex = items.indexOfFirst { it.path.value == item.path.value }.coerceAtLeast(0)
+        SwipeableViewerOverlay(
+            viewerState = SwipeableViewerState(
+                images = emptyList(),
+                initialIndex = initialIndex,
+                remoteItems = items.map { entry ->
+                    RemoteViewerEntry(
+                        key = entry.path.value,
+                        displayName = entry.displayName,
+                        url = vm.thumbnailUrl(entry),
+                        authHeader = vm.authHeader(),
+                        facts = com.tabula.v3.ui.components.FileFacts(
+                            name = entry.displayName,
+                            sizeBytes = entry.sizeBytes,
+                            modifiedMillis = entry.lastModifiedMillis,
+                            folder = folderOf(entry),
+                            path = entry.path.value
+                        ),
+                        preview = frames[entry.path.value]
+                    )
+                }
             ),
-            videoAuthHeader = vm.authHeader(),
-            loadOriginal = { withContext(Dispatchers.IO) { loadOriginalBitmap(vm.thumbnailUrl(item), vm.authHeader()) } },
             onDismiss = { viewing = null }
         )
     }
@@ -216,6 +231,7 @@ fun QuarantineScreen(onBack: () -> Unit) {
             },
             dismissButton = { TextButton(onClick = { vm.dismissPhoneRestorePrompt() }) { Text("不用了") } }
         )
+    }
     }
 }
 

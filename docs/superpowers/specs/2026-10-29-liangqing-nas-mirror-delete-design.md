@@ -1323,3 +1323,16 @@ url/authHeader/facts/aspectRatio），与本地 images 二选一；Pager 统一�
 下一子步 B1-2 把隔离区入口切到统一查看器并在模拟器验证翻页，B1-3 迁四清单页后删除 MediaViewerOverlay。
 - **未实测**：远端分支需要 NAS 真连接，模拟器无法覆盖；编译+单测（BUILD SUCCESSFUL）验证。
 - 出货包 两清-r94-查看器远端地基-0.43.2.apk（versionCode 91）。
+
+89. ✅ **r95（B1-2/查看器统一第二步）隔离区切到统一查看器，获得左右翻页**
+- **切换**：QuarantineScreen 的单项 MediaViewerOverlay 替换为 SwipeableViewerOverlay 远端分支——
+  整个隔离区列表作为 remoteItems 一次传入，initialIndex 定位到点击项。隔离区从此与图库一致：
+  左右翻页、顶部页码指示器、信息胶囊/抽屉、Genie 入退场（远端页回退中央锚点）。
+- **RemoteViewerPage 补强**：加载从两级升为三级——网格位图预览立刻顶上 → 文件头缩略（1024，
+  与网格共享 ThumbCache）→ 原图降采样（2048，loadOriginalBitmap 同一管线）。清晰度不吃亏：
+  只换更大的帧。加载失败给「点此重试」，预览存在时不误报失败。
+- **结构**：QuarantineScreen 包根 Box（覆盖层需要显式叠放，Dialog 不需要）；新增 preview 字段
+  随 RemoteViewerEntry 传入，组件不关心位图来源。
+- **验证**：编译+单测 BUILD SUCCESSFUL；模拟器装机启动无崩溃（冒烟）。翻页交互需 NAS 真连接，
+  **未实测**——明早真机验收隔离区翻页。
+- 出货包 两清-r95-隔离区切换统一查看器-0.43.3.apk（versionCode 92）。
