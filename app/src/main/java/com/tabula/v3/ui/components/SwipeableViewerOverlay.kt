@@ -8,6 +8,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -50,6 +51,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -78,15 +80,36 @@ import kotlinx.coroutines.launch
 
 /**
  * 可滑动查看器覆盖层状态
- * 
- * @param images 图片列表
+ *
+ * 本地与 NAS 远端二选一：传 images 走本地（全手势 + HDR/实况），
+ * 传 remoteItems 走远端（翻页 + 信息面板，视频用带鉴权的播放面）。
+ *
+ * @param images 本地图片列表
  * @param initialIndex 初始显示的图片索引
  * @param sourceRect 源卡片位置信息（用于容器变换动画）
+ * @param remoteItems NAS 远端条目（查看器统一的第二步：隔离区/四清单从 MediaViewerOverlay 迁过来）
  */
 data class SwipeableViewerState(
     val images: List<ImageFile>,
     val initialIndex: Int,
-    val sourceRect: SourceRect = SourceRect()
+    val sourceRect: SourceRect = SourceRect(),
+    val remoteItems: List<RemoteViewerEntry> = emptyList()
+)
+
+/**
+ * NAS 远端查看条目。url 由调用方用 NasSyncViewModel.urlFor 构造好，
+ * 组件不依赖 ViewModel——与本地 ImageFile 一样只拿渲染需要的事实。
+ */
+data class RemoteViewerEntry(
+    /** 稳定键，Pager 的 key 与信息面板的 remember 用它。 */
+    val key: String,
+    val displayName: String,
+    val url: String,
+    val authHeader: String? = null,
+    /** 已知事实（大小/修改时间），信息面板直接采用，不为面板再发一次请求。 */
+    val facts: FileFacts? = null,
+    /** 宽/高，未知为 null（入场动画按 1:1 处理；调用方能拿到 EXIF 尺寸就传进来）。 */
+    val aspectRatio: Float? = null
 )
 
 /**
@@ -122,7 +145,13 @@ fun SwipeableViewerOverlay(
     val imageLoader = CoilSetup.getImageLoader(context)
 
     val images = viewerState.images
+    val remoteItems = viewerState.remoteItems
     val initialIndex = viewerState.initialIndex
+    // 统一序列：本地在前、远端在后（调用方一次只传一种，这里只为取页写法统一）。
+    val totalCount = images.size + remoteItems.size
+    fun isRemotePage(pageIndex: Int) = pageIndex >= images.size
+    fun remoteItemAt(pageIndex: Int): RemoteViewerEntry? =
+        remoteItems.getOrNull(pageIndex - images.size)
 
     // 容器尺寸
     var containerWidthPx by remember { mutableFloatStateOf(0f) }
@@ -146,8 +175,8 @@ fun SwipeableViewerOverlay(
 
     // Pager 状态 - 用于滑动切换图片
     val pagerState = rememberPagerState(
-        initialPage = initialIndex.coerceIn(0, images.lastIndex.coerceAtLeast(0)),
-        pageCount = { images.size }
+        initialPage = initialIndex.coerceIn(0, totalCount - 1),
+        pageCount = { totalCount }
     )
     
     // 当前页面的缩放状态 - 用于控制 Pager 滑动
@@ -166,13 +195,40 @@ fun SwipeableViewerOverlay(
         currentPageZoom = 1f
     }
     val currentImage = images.getOrNull(currentIndex)
+    val currentRemote = remoteItemAt(currentIndex)
+    val currentKey = currentImage?.key ?: currentRemote?.key
 
     // 信息面板：跟随当前页。默认收起，切页时收起并重新读。
-    var info by remember(currentImage?.key) { mutableStateOf<MediaInfo?>(null) }
-    var infoExpanded by remember(currentImage?.key) { mutableStateOf(false) }
-    var fullscreen by remember(currentImage?.key) { mutableStateOf(false) }
+    // 远端条目：视频读文件头快照，图片只拉文件头解析 EXIF —— 都不为面板整段下载。
+    var info by remember(currentKey) { mutableStateOf<MediaInfo?>(null) }
+    var infoExpanded by remember(currentKey) { mutableStateOf(false) }
+    var fullscreen by remember(currentKey) { mutableStateOf(false) }
     var readyForDismiss by remember { mutableStateOf(false) }
-    LaunchedEffect(currentImage?.key) {
+    LaunchedEffect(currentKey) {
+        val remote = currentRemote
+        if (remote != null) {
+            val facts = remote.facts ?: FileFacts(name = remote.displayName)
+            info = if (remote.isRemoteVideo()) {
+                val snapshot = MediaInfoReader.readRemoteVideo(remote.url, remote.authHeader ?: "", facts)
+                val place = MediaInfoReader.placeNameIfEnabled(context, snapshot.latitude, snapshot.longitude)
+                MediaInfoBuilders.video(
+                    snapshot, facts,
+                    placeName = place,
+                    placeDisabled = MediaInfoReader.placeNameDisabled(context)
+                )
+            } else {
+                val snapshot = MediaInfoReader.readRemoteImage(remote.url, remote.authHeader ?: "", facts)
+                val place = MediaInfoReader.placeNameIfEnabled(context, snapshot.latitude, snapshot.longitude)
+                MediaInfoBuilders.image(
+                    snapshot, facts,
+                    placeName = place,
+                    placeDisabled = MediaInfoReader.placeNameDisabled(context)
+                )
+            }
+            return@LaunchedEffect
+        }
+    }
+    LaunchedEffect(currentKey) {
         val image = currentImage ?: return@LaunchedEffect
         val facts = FileFacts(
             name = image.displayName,
@@ -191,10 +247,13 @@ fun SwipeableViewerOverlay(
         )
     }
 
-    // 使用当前图片计算目标位置
-    val imageAspectRatio = currentImage?.let { 
-        if (it.actualHeight > 0) it.actualWidth.toFloat() / it.actualHeight else 1f 
-    } ?: 1f
+    // 使用当前图片计算目标位置。远端条目尺寸未知时按 1:1（调用方拿到 EXIF 尺寸就传 aspectRatio）。
+    val imageAspectRatio = when {
+        currentImage != null ->
+            if (currentImage.actualHeight > 0) currentImage.actualWidth.toFloat() / currentImage.actualHeight else 1f
+        currentRemote?.aspectRatio != null && currentRemote.aspectRatio > 0f -> currentRemote.aspectRatio
+        else -> 1f
+    }
 
     val maxWidth = containerWidthPx * 0.95f
     val maxHeight = containerHeightPx * 0.90f
@@ -327,6 +386,7 @@ fun SwipeableViewerOverlay(
             )
         ) { pageIndex ->
             val pageImage = images.getOrNull(pageIndex)
+            val pageRemote = remoteItemAt(pageIndex)
             if (pageImage != null) {
                 SwipeableImagePage(
                     image = pageImage,
@@ -357,11 +417,22 @@ fun SwipeableViewerOverlay(
                     controlsReady = readyForDismiss && !isExiting,
                     sheetHeight = if (infoExpanded) 360.dp else 0.dp
                 )
+            } else if (pageRemote != null) {
+                RemoteViewerPage(
+                    entry = pageRemote,
+                    info = if (pageIndex == currentIndex) info else null,
+                    infoExpanded = if (pageIndex == currentIndex) infoExpanded else false,
+                    onToggleInfo = { infoExpanded = !infoExpanded },
+                    onRequestFullscreen = { fullscreen = !fullscreen },
+                    controlsReady = readyForDismiss && !isExiting,
+                    sheetHeight = if (infoExpanded) 360.dp else 0.dp,
+                    onDismiss = { exitViewer() }
+                )
             }
         }
 
         // 顶部页码指示器
-        if (images.size > 1) {
+        if (totalCount > 1) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -375,7 +446,7 @@ fun SwipeableViewerOverlay(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "${currentIndex + 1} / ${images.size}",
+                    text = "${currentIndex + 1} / ${totalCount}",
                     color = Color.White,
                     style = MaterialTheme.typography.bodyMedium
                 )
@@ -385,8 +456,10 @@ fun SwipeableViewerOverlay(
         LandscapeFullscreenEffect(enabled = fullscreen)
 
         // 信息面板：默认收起，底部一枚胶囊；点开是半屏抽屉。
-        // 视频的胶囊放在控制栏里（见 SwipeableImagePage 的 trailing），这里不重复渲染。
-        if (currentImage?.isVideo != true && !isExiting && readyForDismiss) {
+        // 视频的胶囊放在控制栏里（见 SwipeableImagePage / RemoteViewerPage 的 trailing），这里不重复渲染。
+        if (currentImage?.isVideo != true && currentRemote?.isRemoteVideo() != true &&
+            !isExiting && readyForDismiss
+        ) {
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -839,6 +912,118 @@ private fun SwipeableImagePage(
                     )
                 }
             }
+            }
+        }
+    }
+}
+
+/**
+ * 远端文件名是否是视频。与业务侧 QuarantineThumbs.isVideoName 同语义，这里按扩展名独立判断，
+ * 不让查看器组件依赖业务包的内部清单。
+ */
+internal fun RemoteViewerEntry.isRemoteVideo(): Boolean =
+    displayName.endsWith(".mp4", true) || displayName.endsWith(".mov", true) ||
+        displayName.endsWith(".m4v", true) || displayName.endsWith(".3gp", true)
+
+/**
+ * 统一查看器的远端页面：翻页、信息面板、视频控制栏与本地页一致。
+ *
+ * 图片两级加载：先取文件头出占位，再整图替换 —— 复用 NAS 清单网格的同一管线
+ * （loadImageThumbnail / loadVideoFrame）。远端页暂不支持双指缩放（手势移植是查看器
+ * 统一的下一子步），双击/单击由外层的"点背景退出"兜底。
+ */
+@Composable
+private fun RemoteViewerPage(
+    entry: RemoteViewerEntry,
+    info: MediaInfo?,
+    infoExpanded: Boolean,
+    onToggleInfo: () -> Unit,
+    onRequestFullscreen: () -> Unit,
+    controlsReady: Boolean,
+    sheetHeight: androidx.compose.ui.unit.Dp,
+    onDismiss: () -> Unit
+) {
+    val isVideo = entry.isRemoteVideo()
+    var frame by remember(entry.key) { mutableStateOf<Bitmap?>(null) }
+    var loading by remember(entry.key) { mutableStateOf(false) }
+    var failed by remember(entry.key) { mutableStateOf(false) }
+    // 点「重试」时自增，触发重新拉图。
+    var attempt by remember(entry.key) { mutableStateOf(0) }
+    val loadTargetPx = 1024
+
+    LaunchedEffect(entry.key, attempt) {
+        if (isVideo) return@LaunchedEffect
+        loading = true
+        failed = false
+        val first = com.liangqing.photos.ui.loadImageThumbnail(
+            entry.url, entry.authHeader ?: "", loadTargetPx, prefixOnly = true
+        )
+        frame = first
+        if (first == null) {
+            // 头部都取不到，基本是连不上或文件没了 —— 直接给失败态，不再等整图。
+            loading = false
+            failed = true
+        } else {
+            com.liangqing.photos.ui.loadImageThumbnail(
+                entry.url, entry.authHeader ?: "", loadTargetPx, prefixOnly = false
+            )?.let { frame = it }
+            loading = false
+        }
+    }
+
+    androidx.compose.foundation.layout.BoxWithConstraints(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black),
+        contentAlignment = Alignment.Center
+    ) {
+        if (isVideo) {
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+                VideoPlayerSurface(
+                    url = entry.url,
+                    authHeader = entry.authHeader,
+                    onError = {},
+                    modifier = Modifier.fillMaxSize(),
+                    onRequestFullscreen = onRequestFullscreen,
+                    trailing = {
+                        MediaInfoPill(
+                            info = info,
+                            expanded = infoExpanded,
+                            onToggle = onToggleInfo,
+                            compact = true
+                        )
+                    },
+                    autoHideMillis = 3000L,
+                    showControls = controlsReady,
+                    bottomInset = if (infoExpanded) sheetHeight else 0.dp
+                )
+                androidx.compose.material3.TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .statusBarsPadding()
+                        .padding(6.dp)
+                ) {
+                    Text("关闭", color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp)
+                }
+            }
+        } else {
+            val bitmap = frame
+            when {
+                bitmap != null -> Image(
+                    bitmap = bitmap.asImageBitmap(),
+                    contentDescription = entry.displayName,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize()
+                )
+                loading -> Text(
+                    "正在加载…",
+                    color = Color.White.copy(alpha = 0.6f),
+                    fontSize = 13.sp
+                )
+                failed -> androidx.compose.material3.TextButton(onClick = { attempt += 1 }) {
+                    Text("加载失败，点此重试", color = Color(0xFFFF6B6B), fontSize = 13.sp)
+                }
             }
         }
     }

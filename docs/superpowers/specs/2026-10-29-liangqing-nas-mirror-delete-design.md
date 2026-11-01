@@ -1308,3 +1308,18 @@ FlowRow 间距 SpaceEvenly → spacedBy(12.dp) 横纵一致，与图集横向列
 旧值/空。现改为失败后 5s、15s 两次退避自动重试，进页面时 NAS 未就绪也能自愈。
 - 模拟器验证（0.43.1 装 emulator-5554）：设置写入/回收站清空/系统弹窗/trash 落库全链路通过。
 - 出货包 两清-r93-系统最近删除排查与隔离区重试-0.43.1.apk（versionCode 90）。
+
+88. ✅ **r94（B1-1/查看器统一第一步）SwipeableViewerOverlay 打通 NAS 远端条目地基**
+- **背景**：B1 目标全 App 只有一个查看器。本地相册页的 SwipeableViewerOverlay 已有翻页/缩放/Genie
+入场/HDR 角标/信息抽屉/视频控制栏（r84-r92 已吸收 MediaViewerOverlay 的能力），
+唯一缺口是不认 NAS 远端条目——这是隔离区/四清单还挂在 MediaViewerOverlay 上的原因。
+- **本轮地基**：SwipeableViewerState 增加 remoteItems: List<RemoteViewerEntry>（key/displayName/
+url/authHeader/facts/aspectRatio），与本地 images 二选一；Pager 统一序列化，页码指示器与底部
+信息胶囊同时覆盖远端页；新增 RemoteViewerPage —— 图片走 loadImageThumbnail 两级加载（先文件头
+占位再整图，与 NAS 网格同一管线，ThumbCache 共享），失败给「点此重试」；视频走 VideoPlayerSurface
+（带鉴权 + 8 秒看门狗 + 控制栏内嵌信息胶囊）；信息面板远端图片拉文件头解析 EXIF、视频读快照，
+不为面板整段下载。
+- **调用点未切换**：本轮无行为变化（老调用只传 images，remoteItems 默认空列表）。
+下一子步 B1-2 把隔离区入口切到统一查看器并在模拟器验证翻页，B1-3 迁四清单页后删除 MediaViewerOverlay。
+- **未实测**：远端分支需要 NAS 真连接，模拟器无法覆盖；编译+单测（BUILD SUCCESSFUL）验证。
+- 出货包 两清-r94-查看器远端地基-0.43.2.apk（versionCode 91）。
