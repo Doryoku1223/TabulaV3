@@ -51,6 +51,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DeleteForever
@@ -83,6 +84,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.geometry.Offset
@@ -99,6 +101,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.foundation.Image
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.tabula.v3.data.model.ImageFile
@@ -597,23 +600,39 @@ private fun RecycleBinItem(
                     spotColor = Color.Black.copy(alpha = 0.2f)
                 )
                 .clip(RoundedCornerShape(cornerRadius))
+                .background(if (isDarkTheme) Color(0xFF2C2C2E) else Color(0xFFE5E5EA))
                 .combinedClickable(
                     onClick = onClick,
                     onLongClick = onLongClick
                 )
         ) {
-            AsyncImage(
-                model = ImageRequest.Builder(context)
-                    .data(image.uri)
-                    .crossfade(100)
-                    .build(),
-                contentDescription = image.displayName,
-                imageLoader = imageLoader,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(aspectRatio)
-            )
+            if (image.isVideo) {
+                // Coil 不解码视频 URI：普通 AsyncImage 对视频会加载失败渲染成透明空格子，
+                // 回收站里看起来就是"内容不全"。视频用 MediaMetadataRetriever 取首帧。
+                RecycleBinVideoThumb(image = image, aspectRatio = aspectRatio)
+                Icon(
+                    imageVector = androidx.compose.material.icons.Icons.Filled.PlayArrow,
+                    contentDescription = "视频",
+                    tint = Color.White,
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .background(Color.Black.copy(alpha = 0.35f), CircleShape)
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                )
+            } else {
+                AsyncImage(
+                    model = ImageRequest.Builder(context)
+                        .data(image.uri)
+                        .crossfade(100)
+                        .build(),
+                    contentDescription = image.displayName,
+                    imageLoader = imageLoader,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(aspectRatio)
+                )
+            }
             
             MediaBadgeRow(
                 badges = badges,
@@ -1456,4 +1475,35 @@ private fun rememberImageBadges(
     }
 
     return badges
+}
+
+/** 回收站视频首帧。本地 URI 用 MediaMetadataRetriever（Coil 不解码视频 URI）。失败退回占位。 */
+@Composable
+private fun RecycleBinVideoThumb(image: ImageFile, aspectRatio: Float) {
+    val context = LocalContext.current
+    var frame by remember(image.key) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    LaunchedEffect(image.key) {
+        frame = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                val retriever = android.media.MediaMetadataRetriever()
+                try {
+                    retriever.setDataSource(context, image.uri)
+                    retriever.frameAtTime
+                } finally {
+                    retriever.release()
+                }
+            }.getOrNull()
+        }
+    }
+    val decoded = frame
+    if (decoded != null) {
+        Image(
+            bitmap = decoded.asImageBitmap(),
+            contentDescription = image.displayName,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(aspectRatio)
+        )
+    }
 }
