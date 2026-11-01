@@ -1,0 +1,314 @@
+# 两清（LiangQing）交接文档
+
+> 交接时间：2026-11-01 · 交接原因：从 Qoder 切换到 zcode
+> 仓库根目录：`C:\Users\Xingcong\Documents\Qoder\2026-10-29\79e8bb2c`
+> 当前分支：`master`，最新提交 `f5e31d0`（r74 视频布局修复）
+
+---
+
+## 0. 一句话说明
+
+**两清**是一个纯个人使用、不商用的 Android 相册整理 App：在本机滑动整理照片/视频，
+并把"删除"双向镜像到家里极空间 NAS（WebDAV），另有隔离区可逐项放回。
+
+包名 `com.liangqing.photos`，代码基底来自 TabulaV3（保留 `com.tabula.v3` 包）。
+Kotlin + Jetpack Compose + Room + Coil，`minSdk`/`target` 见 `app/build.gradle.kts`。
+
+---
+
+## 1. 硬约束（不可违反）
+
+1. **纯个人 / 家用，不商用、不发布应用商店。**
+2. **NAS 账号密码绝不入仓库。** 测试时只写进模拟器的 SharedPreferences 或 `/tmp` 脚本，
+   用完即弃；`CrashLog.diagnostics()`（应用内崩溃诊断导出）**任何时候都不能导出密码**。
+3. **每一轮改完必须把完整 APK 放到仓库根目录交付**，文件名带轮次与版本，
+   **旧 APK 一律保留，不删不挪**（这是用户明确要求的可回溯约定）。
+4. **所有"已修复"的结论必须有实测证据**：模拟器截图 + `uiautomator dump` 的 bounds，
+   不能靠读代码推断。用户会逐页挑视觉不一致，也会审查 AI 的说法。
+5. 破坏性行为（真删 NAS 文件、推送、改动共享状态）先确认；批量操作要有独立闸门，
+   不能只靠一个"用户已同意"的推断开关。
+
+---
+
+## 2. 环境
+
+| 项 | 值 |
+|---|---|
+| OS | Windows 10/11（构建在 Git Bash 里跑） |
+| JDK | `C:\Program Files\Eclipse Adoptium\jdk-17.0.20.101-hotspot` |
+| Android SDK | `C:\Users\Xingcong\AppData\Local\Android\Sdk`（`local.properties` 用正斜杠） |
+| adb | `C:/Users/Xingcong/AppData/Local/Android/Sdk/platform-tools/adb.exe`（不在 PATH 上） |
+| 模拟器 AVD | `tdashcam_phone`（1080×2400） |
+| Gradle | `./gradlew`（wrapper 已在仓库里） |
+| Node | 可用，用于解析 uiautomator XML、打补丁 |
+| Python | **不可用**（WindowsApps 假壳，exit 49），别用 |
+
+**Windows 坑（都踩过）：**
+
+- 调 adb shell 带 `/data/...` 路径时必须 `MSYS_NO_PATHCONV=1`，否则被改写成 `C:/...`。
+- `adb exec-out cat /data/local/tmp/x.xml > file` 同样会被改写，**每一条 adb 命令都要带前缀**。
+- `adb shell uiautomator dump` 和 `exec-out screencap` 要**成对**：screencap 偶发返回上一帧，
+  以 dump 的 bounds 为权威。
+- `ffmpeg` 不存在。要竖屏测试视频就用 `adb shell screenrecord --time-limit 5 /sdcard/x.mp4`
+  录音屏（竖屏设备录出来就是竖屏）。
+
+---
+
+## 3. 构建 / 测试 / 装机
+
+```bash
+cd "C:/Users/Xingcong/Documents/Qoder/2026-10-29/79e8bb2c"
+
+# 只编译（改一行验证语法最快）
+./gradlew :app:compileDebugKotlin
+
+# 全量 JVM 单测（当前基线：448 tests / 0 failures / 8 skipped）
+./gradlew :app:testDebugUnitTest
+# 统计：解析 app/build/test-results/testDebugUnitTest/*.xml
+
+# 打 APK
+./gradlew :app:assembleDebug
+# 产物：app/build/outputs/apk/debug/app-debug.apk
+
+# 装机
+ADB=C:/Users/Xingcong/AppData/Local/Android/Sdk/platform-tools/adb.exe
+$ADB install -r app/build/outputs/apk/debug/app-debug.apk
+$ADB shell monkey -p com.liangqing.photos -c android.intent.category.LAUNCHER 1
+```
+
+**出货流程**：把 `app-debug.apk` 复制到仓库根目录，命名
+`两清-r<轮次>-<主题>-<versionName>.apk`，**不提交进 git**（.gitignore 已忽略 APK），
+只保证文件在根目录。
+
+---
+
+## 4. 版本与产物
+
+- `versionCode = 67`，`versionName = "0.38.1-liangqing"`（`app/build.gradle.kts`）
+- 根目录已有：r68 ×3、r69、r70、r71、r72、r73、r73b 共 9 个 APK
+- **注意：r74 的修复还没有出货 APK。**（见第 7 节）
+
+---
+
+## 5. 代码地图
+
+### 5.1 业务主线（`com.liangqing.photos`）
+
+| 文件 | 职责 |
+|---|---|
+| `app/NasPreferences.kt` | SharedPreferences 封装：`nasSyncEnabled`（未写过该键时回落到"已有凭据"）、`hasStoredCredentials`、`quarantineCount`(-1=未知) 等 |
+| `app/NasSyncViewModel.kt` | NAS 同步页的状态机：开关、扫描、计划、积压恢复、隔离区计数、牌堆数据源 |
+| `app/SyncCoordinator.kt` / `SyncPreview.kt` | 扫描编排与计划预览 |
+| `app/QuarantineViewModel.kt` | 隔离区浏览 + 放回 |
+| `app/CrashLog.kt` | 应用内崩溃记录与诊断导出（**不得含密码**） |
+| `nas/` | `WebDavNasClient`、多状态解析、路径编码、`QuarantineRepository`、`NasScanner` |
+| `sync/` | `SyncPlanner`（含 rebase / 积压 / 匹配率熔断）、`BacklogPlanner`、`SyncExecutor`、`DeletePipeline` |
+| `phone/` | `PhoneMediaSource`（MediaStore 查询、视频净新增）、`PhoneScope` |
+| `index/` | Room 特征缓存（实况/屏幕录制判定） |
+| `cache/` | 积压结论的 discardable 缓存（scope key = endpoint\|shareName\|photosPath，6h 过期） |
+
+### 5.2 新增的 NAS 牌堆/清单 UI
+
+| 文件 | 职责 |
+|---|---|
+| `ui/NasDeckScreen.kt` | NAS 整理页：日期标题、三按钮（隔离区/设置/退出）、三层卡片堆、底部"N 张待整理"、`BOTTOM_TOGGLE_CLEARANCE = 92.dp` |
+| `ui/NasDeckCard.kt` | NAS 卡片：**整图解码**（`prefixOnly = false`，曾因截断解码出现半张黑）、来源角标 + 上滑动作文案、两行元数据 |
+| `deck/DeckMedia.kt` | `DeckDisposal.shortLabelFor()`、`DeckMetaText.linesFor()`（第一行日期，第二行"文件名·大小"） |
+| `deck/NasGalleryRows.kt` | 图库"NAS 清单"四行的纯函数构建器（可单测） |
+| `deck/DeckBulkGate.kt` | 批量处置闸门（熔断状态下只读） |
+| `ui/NasSyncScreen.kt` | 同步设置页：顶部总开关，关掉后整页只剩开关；`onOpenGallery` 直接跳图库 |
+| `ui/CollectionScreen.kt` | 四个清单页统一壳（返回箭头 + 左对齐标题 + 计数 + 视图切换） |
+| `ui/MediaBrowser.kt` | 网格：`contentPadding 4dp` / 间距 2dp / 圆角 4dp（与相册页一致） |
+| `ui/QuarantineScreen.kt`、`ui/QuarantineThumbs.kt` | 隔离区列表与缩略图 |
+| `ui/MediaViewer.kt` | 清单/隔离区共用的全屏查看器（`MediaViewerOverlay`），带信息抽屉与视频控制栏 |
+
+### 5.3 复用的 Tabula 组件（`com.tabula.v3`）
+
+| 文件 | 说明 |
+|---|---|
+| `ui/components/MediaInfoSheet.kt` | **核心之一**：信息胶囊 `MediaInfoPill`、详情抽屉 `MediaInfoSheet`、**视频播放面 `VideoPlayerSurface`**（画面 + 自绘控制栏，不用系统 MediaController） |
+| `ui/components/ViewerOverlay.kt` | 牌堆全屏查看器（图片缩放、翻页、入场动画、`readyForDismiss`） |
+| `ui/components/SwipeableViewerOverlay.kt` | 另一种滑动查看器（同样接 `VideoPlayerSurface`） |
+| `ui/components/CategorizedAlbumsView.kt` | 图集页：图集网格 + "NAS 清单"四行 + `NasGalleryRowItem` |
+| `ui/components/AlbumCleanupScopePage.kt` | 整理范围页：时间/相册/类型三段筛选 + 模式切换（含 NAS 段） |
+| `MainActivity.kt` | 全部路由与屏幕内容装配 |
+
+### 5.4 规格文档（改需求的唯一依据）
+
+- `docs/superpowers/specs/2026-10-29-liangqing-nas-mirror-delete-design.md`
+  （约 1050 行，按编号逐条追加：60 = r73，61 = r73 对齐补充，62 = r73b；**r74 待补 63**）
+- `docs/superpowers/specs/2026-10-30-history-drift-ux.md`
+
+---
+
+## 6. 功能现状（已验收的部分）
+
+- **NAS 总开关**：关掉后同步设置页只留开关；图库不显示"NAS 清单"段；整理范围页不显示 NAS 段；
+  重新打开时恢复缓存积压、自动探测连接。
+- **四份清单并入图库**：NAS 独有 / 手机独有 / 大小不同 / 隔离区，数量实时（隔离区 PROPFIND 计数，
+  失败保留旧值）。点任意一行进入对应清单页，视觉与相册页一致。
+- **清单页**：`CollectionScreen` 统一顶栏，网格 4/2dp 与相册页像素级一致。
+- **NAS 整理页**：`2023 Oct` 形式的月份标题 + `N/M` 计数；三按钮 隔离区/设置/退出；
+  三层卡片堆（左右占位卡 `scale 0.90/0.95`、`translationX ±24dp`、`rotationZ ∓8f`）；
+  底部只保留"N 张待整理"，与悬浮切换条不重叠（92dp 底部让位）。
+- **隔离区**：只放回、可浏览缩略图、按类型/大小/时间筛选。
+- **查看器**：图片缩放、长按 HDR/Live、视频自绘控制栏、详情抽屉（点开时整块上移不遮挡）、
+  **视频看门狗**：8 秒无 `onPrepared` 且无 `onError` 时显示"视频打不开：文件可能是空的，或编码不受支持"。
+- **地点**：已申请 `ACCESS_MEDIA_LOCATION` + `setRequireOriginal`（r67/r69），模拟器端到端已通。
+
+---
+
+## 7. 当前进行中：r74（提交 `f5e31d0`，未出货）
+
+### 7.1 用户报障原文
+
+> 竖屏视屏，查看具体信息，播放画面就会变小跑到左上角
+
+含意：竖屏视频在查看器里点"详情"后，播放画面缩小并跑到左上角。
+
+### 7.2 复现路径（已复现，模拟器）
+
+1. 图库模式 → NAS 清单 → **隔离区**（2126 项）→ 点带 ▶ 的视频（`VID_20240713_195301.mp4`，竖屏 221 MB，NAS 远端流）
+2. 视频播放后，点控制栏右侧"详情"
+3. 旧版表现：画面缩成约半屏宽、贴左上角，右侧/下方大片黑（截图 `after.png`）
+
+### 7.3 根因
+
+`VideoPlayerSurface`（`MediaInfoSheet.kt`）里画面 Box 原本是 `fillMaxWidth() + height(videoHeight)`：
+
+- 详情抽屉把可用高度压小（`bottomInset = 380.dp`）后，Box 变成"宽大于视频比例所需"，
+- `VideoView` 在自己按比例重算尺寸时，内部 surface 默认锚定 **左上角**，
+- 于是观感就是"画面变小 + 跑左上"。
+
+### 7.4 改法（已提交）
+
+`app/src/main/java/com/tabula/v3/ui/components/MediaInfoSheet.kt`
+
+- 宽高都按视频比例精确算出：先按宽度算高，超出可用高度再按高度反算宽；
+- 画面 Box 用 `width(videoWidth).height(videoHeight)`，View 比例与视频完全一致；
+- Column 宽度 = `videoWidth`，**控制栏与画面同宽**，整块在剩余区域里居中。
+
+```kotlin
+var videoWidth = maxWidth
+var videoHeight = maxWidth / videoAspect
+if (videoHeight > availableHeight) {
+    videoHeight = availableHeight
+    videoWidth = availableHeight * videoAspect
+}
+```
+
+这段是**所有查看器共用**的，改一处即覆盖 `ViewerOverlay` / `SwipeableViewerOverlay` / `MediaViewer`。
+
+### 7.5 验证到什么程度
+
+| 项 | 状态 |
+|---|---|
+| 编译 | ✅ 通过 |
+| 单测 | ✅ 448 / 0 failures / 8 skipped |
+| 布局块（控制栏与画面同宽居中、抽屉不遮） | ✅ 模拟器截图确认（`fix_after*.png`） |
+| **画面正在播放 + 抽屉打开**的定格 | ❌ **未拍到最终证据**：模拟器上 NAS 远端 221 MB 视频流间歇失败（约 3 次里 1 次能播），多次重试被环境打断 |
+
+### 7.6 接手后第一件事
+
+1. 装 `app/build/outputs/apk/debug/app-debug.apk`（已在本地构建好）；
+2. 按 7.2 的路径打开视频，**等画面真的在动**（进度条时间 > 00:00）再点"详情"；
+3. 截图确认：画面仍居中、宽高比正确、控制栏贴着画面下方、抽屉在下方不遮画面；
+4. 若通过 → 6 号逻辑不变，补 spec 第 63 条，出货
+   `两清-r74-竖屏视频详情布局-0.38.2.apk`（**记得升 versionCode 68 / 0.38.2**），旧 APK 保留；
+5. 若仍异常 → 下一步排查方向：`bottomInset` 变化时 `AndroidView` 内的 VideoView 是否
+   需要强制重新 measure（可试 `key(bottomInset > 0.dp)` 包裹 AndroidView，但会重建播放器，
+   代价是进度清零，慎用）；或给画面加一层 `SurfaceView` 的 `setZOrderMediaOverlay`。
+
+---
+
+## 8. 待办与已知限制
+
+### 待办（需要真机 / 真实条件）
+
+| # | 事项 | 前置条件 |
+|---|---|---|
+| 12 | 真机端到端验收（本机删除 → NAS 镜像删除 → 隔离区放回） | 手机在场 + 可连 NAS |
+| 17 | 积压清理与熔断恢复按钮验收 | 一次成功的真实扫描（模拟器 0 字节素材导致 0% 匹配率，必然熔断） |
+
+### 已知限制
+
+- **NAS 远端视频流在模拟器上不稳定**（221 MB / WebDAV Range），真机没验证过流畅度。
+- 牌堆/网格里的 NAS 视频只显示首帧，不在卡片内播放。
+- 模拟器素材大量是 0 字节（`TeslaCamR168/SentryClips/*` 与我人为替换的文件），
+  **"视频打不开：文件可能是空的"在这个环境里是预期现象**，不代表真机问题。
+- 图库"其他相册"列表（501 项）在模拟器上滚动偶发回弹到旧位置，属于列表刷新时序，未修。
+
+---
+
+## 9. 模拟器验收 SOP（避坑，按顺序做）
+
+```bash
+ADB=C:/Users/Xingcong/AppData/Local/Android/Sdk/platform-tools/adb.exe
+
+# 1) 这个 AVD 的宿主 App 会不停抢前台，必须先禁掉
+MSYS_NO_PATHCONV=1 $ADB shell "pm disable-user --user 0 com.tdashcam.studio"
+#   注意：它被禁后有时会把我们的 App 一起"停用"，出现
+#   "Activity class ... does not exist" → 补一条：
+MSYS_NO_PATHCONV=1 $ADB shell "pm enable com.liangqing.photos"
+
+# 2) 启动
+MSYS_NO_PATHCONV=1 $ADB shell monkey -p com.liangqing.photos -c android.intent.category.LAUNCHER 1
+
+# 3) 每次验证都成对取证据（dump 是权威，截图是辅助）
+MSYS_NO_PATHCONV=1 $ADB shell uiautomator dump /data/local/tmp/d.xml
+MSYS_NO_PATHCONV=1 $ADB exec-out cat /data/local/tmp/d.xml > d.xml
+$ADB exec-out screencap -p > shot.png
+#   d.xml / shot.png 用完及时删除，不要留在仓库里
+
+# 4) 解析节点（python 不可用，用 node）
+node -e "
+const d=require('fs').readFileSync('d.xml','utf8');
+const re=/<node[^>]*?>/g;let m;
+while(m=re.exec(d)){const s=m[0];const t=(s.match(/text=\"([^\"]*)\"/)||[])[1];
+const b=(s.match(/bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"/)||[]);
+if(t)console.log(t,b[1]+','+b[2]+','+b[3]+','+b[4])}"
+```
+
+**造测试素材的常用手法**（都只在模拟器上做，别碰真机）：
+
+- 竖屏视频：`adb shell screenrecord --time-limit 5 /sdcard/x.mp4`，再 `cp` 到目标路径并广播
+  `MEDIA_SCANNER_SCAN_FILE`。
+- 把 0 字节的占位视频替换成能播的：`cp` 覆盖后广播扫描，App 杀掉重启。
+- 模拟器上"图库/相册"只统计图片，视频要从 **隔离区列表** 或牌堆进入查看器。
+
+---
+
+## 10. 与用户协作的约定（很重要）
+
+1. **中文交流**；实现类需求给结论 + 证据（截图/命令输出），不要长篇解释。
+2. **他会审查输出**：不要用"应该/大概"下结论；没实测就直说没实测。
+3. **不要为每一步请示**：能按顺序自己推完就推完；停下来时要说明这是"改完+验完"的预算边界，
+   而不是等他确认；**不交半改的包**。
+4. **视觉一致性高于局部美观**：新页面复用既有构件（`SettingsItem`、`SystemBucketRow` 等），
+   内边距只给一次；单个页面的需求常被他升级成"全局一致"。
+5. **改样式的验收要 computed/tested 证据**：截图 + bounds，不能只看状态变量。
+6. **破坏性行为给可见开关**，别替他推断；批量操作另设闸门。
+7. 每轮结束：**全量 APK 放根目录（旧的不删）+ spec 追加条目 + 一句话总结**。
+
+历史偏好记忆（Qoder 的 auto-memory，切到 zcode 后可以手工带走）：
+- `C:\Users\Xingcong\.qoder-cn\memory\MEMORY.md`（用户级）
+- `C:\Users\Xingcong\.qoder-cn\projects\C--Users-Xingcong-Documents-Qoder-2026-10-29-79e8bb2c\memory\MEMORY.md`（项目级）
+
+---
+
+## 11. 安全与隐私
+
+- 仓库里**没有任何** NAS 凭据；凭据只存在于模拟器 `SharedPreferences` 里。
+- WebDAV 必须用**未掩码账号名**（SMB 里显示的 `136XXXXXXXXX` 是掩码，填了会 404）；
+  中文路径逐段 URL 编码；服务器支持 Range。
+- 隔离区根路径可配置，当前默认 `临时备份/图片暂存/_liangqing_quarantine/<年>/<相册>/`。
+- `CrashLog.diagnostics()` 导出诊断时**必须**过滤密码字段（已有单测 `CrashLogTest` 守着，别破坏）。
+
+---
+
+## 12. 接手建议顺序
+
+1. 跑 `./gradlew :app:testDebugUnitTest`，确认 448 绿；
+2. 按第 7.6 节把 r74 验证收尾 → 出货；
+3. 补 spec 第 63 条；
+4. 等真机，做 #12 / #17（这两项是当前唯一未完成的验收）。
