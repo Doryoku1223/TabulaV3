@@ -3,7 +3,7 @@
 > 最后更新：2026-11-02 · 当前提交 r107 · 最新包 `两清-r107-字号八档统一-0.45.0.apk`
 > 仓库根目录：`C:\Users\Xingcong\Documents\Qoder\2026-10-29\79e8bb2c`
 > 分支：`master` · 版本：`versionCode = 103`，`versionName = "0.45.0-liangqing"`
-> 单测基线：**469 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 102 条**
+> 单测基线：**469 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 103 条**
 
 ---
 
@@ -232,7 +232,7 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 | **A3** | 积压清理与熔断恢复验收 | 需一次成功的真实扫描（模拟器 0 字节素材导致 0% 匹配率必然熔断）→ **在真机做** |
 | **U5** | ~~字号 Typography token~~ | ✅ r107 已做（LqFont 八档，296 处替换，147 处漂移）。**待用户装机逐页复核**：整理范围页 / 查看器信息抽屉 / 设置页 / 批量动作栏。若某页观感不对，改法是调 `FontSizes.kt` 里那一档或该点换档，不要写回字面量（有 `FontSizeTokenTest` 拦着） |
 | ~~B（ETag 增量扫描）~~ | ~~扫描器 ETag/If-Modified-Since~~ | ❌ **r107 实测判死**：极空间 PROPFIND 的 HTTP 响应头**没有 ETag / Last-Modified**，发不了条件请求 → 原方案零收益。详见 spec 102 |
-| **B′（新）** | 目录级 lastModified 剪枝 | r107 实测的副产品：207 多状态里**每个条目都带 `getetag`+`getlastmodified`**，故父目录一次 PROPFIND 就能拿到各子目录 mtime，未变则跳过递归。**前置未验**：极空间上"目录内建/删文件是否推进该目录 mtime"——需往 NAS 写一个测试文件再删（写操作，要用户点头）才能确认 |
+| **B′** | 目录级 lastModified 剪枝 | ✅ **r107 只读验证前提成立**（spec 103）：14 个相册目录比对，有文件的 6 个**零矛盾**；且目录 mtime（2026-11）比内部最新文件（2025-05/06）新一年多 —— 差值只能由本 App 的隔离区 MOVE 造成，等于**观察到"目录内容减少会推进 mtime"**。小缺口：新增文件是否也推进 mtime（POSIX 应当会，未直接观察）。**开工时的保守约束**：剪枝只用于跳过未变目录，且保留"手动刷新永远全量 / 每日一次全量"兜底。收益：扫描从 502 目录×1 次 PROPFIND 降到只探变化目录 |
 | 建议 3 | 牌堆"跳过"手势 | 左滑轻扫=跳过，给犹豫的卡一个出口 |
 | 建议 5 | DeckScreen 拆分 | 3000+ 行，批次/清理/NAS 三套状态机混一文件；CategorizedAlbumsView 同理 |
 | 建议 6 | 回收站按来源相册分组 | 已有排序，可补分组 |
