@@ -1,9 +1,9 @@
 # 两清（LiangQing）交接文档
 
-> 最后更新：2026-11-02 · 当前提交 r107 · 最新包 `两清-r107-字号八档统一-0.45.0.apk`
+> 最后更新：2026-11-02 · 当前提交 r108 · 最新包 `两清-r108-目录级剪枝增量扫描-0.46.0.apk`
 > 仓库根目录：`C:\Users\Xingcong\Documents\Qoder\2026-10-29\79e8bb2c`
-> 分支：`master` · 版本：`versionCode = 103`，`versionName = "0.45.0-liangqing"`
-> 单测基线：**469 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 103 条**
+> 分支：`master` · 版本：`versionCode = 104`，`versionName = "0.46.0-liangqing"`
+> 单测基线：**480 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 104 条**
 
 ---
 
@@ -77,7 +77,7 @@ ADB="C:/Users/Xingcong/AppData/Local/Programs/scrcpy/adb.exe"
 # 只编译（改一行验证语法最快）
 cmd //c "gradlew.bat :app:compileDebugKotlin --console=plain"
 
-# 全量单测（基线 469 / 0 failures / 8 skipped）
+# 全量单测（基线 480 / 0 failures / 8 skipped）
 cmd //c "gradlew.bat :app:testDebugUnitTest --console=plain"
 # 统计数字：解析 app/build/test-results/testDebugUnitTest/*.xml 的 tests/failures/skipped 属性
 
@@ -104,10 +104,11 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 
 ## 4. 版本与产物
 
-- 当前：`versionCode = 103`，`versionName = "0.45.0-liangqing"`
-- 根目录：r68×3 + r69～r107 共 43 个 APK（0.43.6 / 0.43.10 顺手删过，其余全在）
+- 当前：`versionCode = 104`，`versionName = "0.46.0-liangqing"`
+- 根目录：r68×3 + r69～r108 共 44 个 APK（0.43.6 / 0.43.10 顺手删过，其余全在）
 - 最近出货：
-  - **r107** `两清-r107-字号八档统一-0.45.0.apk` — spec 101（U5：296 处字号 → LqFont 八档，147 处有漂移）
+  - **r108** `两清-r108-目录级剪枝增量扫描-0.46.0.apk` — spec 104（B′：冷启动 PROPFIND 322→1）
+  - r107 `两清-r107-字号八档统一-0.45.0.apk` — spec 101（U5：296 处字号 → LqFont 八档，147 处有漂移）
   - r106 `两清-r106-自动扫描节流-0.44.0.apk` — spec 100（A4 冷启动扫描节流 + 设置项）
   - r104 `两清-r104-选中动画照搬原版-0.43.12.apk` — spec 98（勾选 0.85 缩放+遮罩+圆勾）
   - r103 `两清-r103-NAS瓦片一行三个-0.43.11.apk` — spec 97（瓦片一行三个铺满格子）
@@ -216,6 +217,7 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 | r104 | **勾选三件套**照搬相册页（用户原话"选中图片后图片会缩小一点，有个动画"指的是勾选态，不是查看器） |
 | r106 | **A4 扫描节流**（方案 A）+ NAS 设置页「自动扫描」四档 |
 | r107 | **U5 字号八档**：新增 `ui/theme/FontSizes.kt` 的 `object LqFont`（Micro 11 / Caption 13 / Body 15 / Callout 17 / Title 20 / Headline 24 / Display 28 / Hero 40），296 处字面量全部替换，`Type.kt` 同源；147 处有视觉漂移（12→13 最多 55 处，牌堆计数器 56→40）。**只给字号不打包字重行高**（Material3 role 是四件套，套 style 会连带漂移）。护栏 `FontSizeTokenTest` |
+| r108 | **B′ 目录级剪枝增量扫描**：`nas/ScanSnapshots.kt`（纯判定）+ `cache/NasScanSnapshotCache.kt`（复用 `liangqing-nas-cache.db`，DB v2）+ `NasScanner.scan(roots, snapshots)` 跳过 mtime 未变的目录并**回放其整棵子树**的内容。冷启动 PROPFIND **322 → 1**。手动刷新永远全量；同步页显示「列 N 个目录，跳过 M 个未变」 |
 
 **关键教训（务必读）**：用户说"选中图片后图片会缩小一点"时，我第一轮理解成"打开查看器后的尺寸"，
 答非所问被批评。**收到反馈要逐字琢磨、列出候选解读、对照代码找到"原版有而现版无"的确切差异点再动手。**
@@ -232,7 +234,7 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 | **A3** | 积压清理与熔断恢复验收 | 需一次成功的真实扫描（模拟器 0 字节素材导致 0% 匹配率必然熔断）→ **在真机做** |
 | **U5** | ~~字号 Typography token~~ | ✅ r107 已做（LqFont 八档，296 处替换，147 处漂移）。**待用户装机逐页复核**：整理范围页 / 查看器信息抽屉 / 设置页 / 批量动作栏。若某页观感不对，改法是调 `FontSizes.kt` 里那一档或该点换档，不要写回字面量（有 `FontSizeTokenTest` 拦着） |
 | ~~B（ETag 增量扫描）~~ | ~~扫描器 ETag/If-Modified-Since~~ | ❌ **r107 实测判死**：极空间 PROPFIND 的 HTTP 响应头**没有 ETag / Last-Modified**，发不了条件请求 → 原方案零收益。详见 spec 102 |
-| **B′** | 目录级 lastModified 剪枝 | ✅ **r107 只读验证前提成立**（spec 103）：14 个相册目录比对，有文件的 6 个**零矛盾**；且目录 mtime（2026-11）比内部最新文件（2025-05/06）新一年多 —— 差值只能由本 App 的隔离区 MOVE 造成，等于**观察到"目录内容减少会推进 mtime"**。小缺口：新增文件是否也推进 mtime（POSIX 应当会，未直接观察）。**开工时的保守约束**：剪枝只用于跳过未变目录，且保留"手动刷新永远全量 / 每日一次全量"兜底。收益：扫描从 502 目录×1 次 PROPFIND 降到只探变化目录 |
+| ~~B′~~ | ~~目录级 lastModified 剪枝~~ | ✅ **r108 已落地**（spec 104）：冷启动 322 次 PROPFIND → **1 次**（模拟器+真 NAS 实测「列 1 个目录，跳过 321 个未变」，四清单数量 30022/0/0/2126 与全量逐项一致）。手动刷新仍永远全量。**真机上待复验**：首轮建快照，第二轮才见效 |
 | 建议 3 | 牌堆"跳过"手势 | 左滑轻扫=跳过，给犹豫的卡一个出口 |
 | 建议 5 | DeckScreen 拆分 | 3000+ 行，批次/清理/NAS 三套状态机混一文件；CategorizedAlbumsView 同理 |
 | 建议 6 | 回收站按来源相册分组 | 已有排序，可补分组 |

@@ -28,7 +28,10 @@ data class ProposedSync(
     val backlog: BacklogReport,
     val nasMediaFiles: Int,
     val phoneEntries: Int,
-    val scanProblems: List<String>
+    val scanProblems: List<String>,
+    /** 本轮实际 PROPFIND 过的目录数 / 因 mtime 未变被跳过的目录数。界面上要能看出这次是真扫还是抄上次。 */
+    val nasDirectoriesVisited: Int = 0,
+    val nasDirectoriesPruned: Int = 0
 ) {
     val isTrusted: Boolean get() = scanProblems.isEmpty() && plan.abort == null
 }
@@ -47,6 +50,10 @@ class SyncCoordinator(
     private val policy: () -> SyncPolicy,
     /** 用户显式忽略的身份；这些差异不再进入任何清单。 */
     private val ignoredIdentities: () -> Set<String> = { emptySet() },
+    /** 读上一轮的目录快照。没有快照 = 首轮全量扫，正常。 */
+    private val loadSnapshots: suspend () -> com.liangqing.photos.nas.DirSnapshots = { emptyMap() },
+    /** 存这一轮的目录快照，供下轮剪枝。 */
+    private val saveSnapshots: suspend (com.liangqing.photos.nas.DirSnapshots) -> Unit = { },
     private val now: () -> Long = System::currentTimeMillis
 ) {
 
@@ -57,13 +64,20 @@ class SyncCoordinator(
      */
     /**
      * @param phoneScope 只统计这些手机文件夹（见 `NasPreferences.syncFolders`）。空集合 = 全部。
+     * @param prune 是否允许跳过"mtime 没变的目录"。冷启动自动扫描开，手动刷新必须关 ——
+     *   用户点刷新就是要一份确定的新答案，不能拿上次的快照糊弄过去。
      */
-    suspend fun scanAndPlan(roots: List<NasPath>, phoneScope: Set<String> = emptySet()): ProposedSync = withContext(Dispatchers.IO) {
+    suspend fun scanAndPlan(
+        roots: List<NasPath>,
+        phoneScope: Set<String> = emptySet(),
+        prune: Boolean = false
+    ): ProposedSync = withContext(Dispatchers.IO) {
         val scanId = index.beginScan(now())
+        val snapshots = if (prune) loadSnapshots() else emptyMap()
         // 两侧互不依赖：NAS 要几百次 PROPFIND（实测 320 目录 2.7 秒），手机侧要查 MediaStore（2.8 万项约 3 秒）。
         // 串行等于把两段相加，并行取较慢的那一段。
         val (nasScan, phoneSnapshot) = coroutineScope {
-            val nas = async { nasScanner.scan(roots) }
+            val nas = async { nasScanner.scan(roots, snapshots) }
             val phone = async { phoneSource.snapshot(phoneScope) }
             nas.await() to phone.await()
         }
@@ -79,6 +93,10 @@ class SyncCoordinator(
 
         index.finishScan(scanId, now(), observed.scanRun.complete, problems)
 
+        // 只在整轮完整时落快照：不完整的轮次里"哪些目录没读到"是模糊的，
+        // 存下来会让下轮把模糊当确定。不存的最坏结果只是下轮多扫一次。
+        if (problems.isEmpty()) saveSnapshots(nasScan.snapshots)
+
         val baseline = index.loadBaseline()
         val currentPolicy = policy()
         val plan = SyncPlanner.plan(baseline, observed, currentPolicy)
@@ -91,7 +109,9 @@ class SyncCoordinator(
             backlog = BacklogPlanner.analyze(observed, currentPolicy, ignoredIdentities()),
             nasMediaFiles = nasScan.mediaFiles,
             phoneEntries = phoneSnapshot.totalEntries,
-            scanProblems = problems
+            scanProblems = problems,
+            nasDirectoriesVisited = nasScan.directoriesVisited,
+            nasDirectoriesPruned = nasScan.directoriesPruned
         )
     }
 

@@ -17,7 +17,14 @@ data class NasScanResult(
     val lastModifiedByIdentity: Map<Identity, Long> = emptyMap(),
     val mediaFiles: Int,
     val directoriesVisited: Int,
-    val incompleteBecause: List<String>
+    val incompleteBecause: List<String>,
+    /**
+     * 这轮**实际跳过没列**的目录数。用来在界面上说清"这次是真扫了还是抄了上次"，
+     * 也方便出问题时判断某目录有没有被误剪。
+     */
+    val directoriesPruned: Int = 0,
+    /** 本轮结束时各目录的最新快照，调用方整份存下来给下一轮用。 */
+    val snapshots: DirSnapshots = emptyMap()
 ) {
     val isComplete: Boolean get() = incompleteBecause.isEmpty()
 }
@@ -42,13 +49,17 @@ class NasScanner(
     private val problems = mutableListOf<String>()
     private var mediaFiles = 0
     private var directoriesVisited = 0
+    private var pruned = 0
+    private val fresh = LinkedHashMap<NasPath, DirSnapshot>()
 
-    suspend fun scan(roots: List<NasPath>): NasScanResult {
+    suspend fun scan(roots: List<NasPath>, snapshots: DirSnapshots = emptyMap()): NasScanResult {
         identities.clear()
         lastModified.clear()
         problems.clear()
         mediaFiles = 0
         directoriesVisited = 0
+        fresh.clear()
+        pruned = 0
 
         // 逐层并发：同一层里并发受限，合并时按发起顺序串起来，结果与串行版本逐项一致。
         // 这样"哪一轮读了哪些目录"完全可复现，出问题能直接和串行实现对照。
@@ -68,19 +79,11 @@ class NasScanner(
             frontier.forEachIndexed { index, directory ->
                 directoriesVisited++
                 when (val listing = listings[index]) {
-                    is DirListing.Found -> listing.entries.forEach { item ->
-                        when {
-                            // Depth:1 的响应包含目录自身，不跳过就会无限自环。
-                            item.path == directory -> Unit
-
-                            item.isCollection -> if (!isExcluded(item.path)) next.add(item.path)
-
-                            else -> acceptFile(directory, item)
-                        }
-                    }
+                    is DirListing.Found -> recordDirectory(directory, listing.entries, snapshots, next)
 
                     // 404 也记为问题：配置的前缀打错或共享被改名时，宁可整轮不产出删除候选，
                     // 也不能把它读成"这个目录空了"，那会伪装成全库被删。
+                    // 注意这里**不回放快照**：扫不动就是扫不动，让这轮不完整，由熔断挡住删除。
                     DirListing.NotFound -> problems += "${directory.value} (404)"
 
                     is DirListing.Failed -> problems += "${directory.value} (${listing.lastError})"
@@ -89,7 +92,51 @@ class NasScanner(
             frontier = next
         }
 
-        return NasScanResult(identities, lastModified, mediaFiles, directoriesVisited, problems)
+        return NasScanResult(identities, lastModified, mediaFiles, directoriesVisited, problems, pruned, fresh)
+    }
+
+    /**
+     * 处理一个刚列出来的目录：记下它自己的快照，决定它的子目录是入队还是跳过。
+     *
+     * 目录自身的 mtime 从 `Depth:1` 响应里的"自己那一条"拿 —— 所以连根目录也能被快照，
+     * 只是根目录永远要列（它不是任何目录的子项，没人给它做跳过判定）。
+     */
+    private fun recordDirectory(
+        directory: NasPath,
+        entries: List<NasItem>,
+        previous: DirSnapshots,
+        enqueue: MutableList<NasPath>
+    ) {
+        val selfMtime = entries.firstOrNull { it.path == directory }?.lastModified?.let(NasDates::parseMillis)
+        val files = entries.filter { !it.isCollection && it.path != directory }
+        if (selfMtime != null) fresh[directory] = DirSnapshot(selfMtime, files)
+
+        entries.forEach { item ->
+            when {
+                // Depth:1 的响应包含目录自身，不跳过就会无限自环。
+                item.path == directory -> Unit
+
+                item.isCollection -> {
+                    if (isExcluded(item.path)) return@forEach
+                    val snapshot = previous[item.path]
+                    if (!ScanPruning.shouldSkip(NasDates.parseMillis(item.lastModified), snapshot)) {
+                        enqueue.add(item.path)
+                        return@forEach
+                    }
+                    // 跳过 ≠ 当它不存在：必须把**整棵子树**上次的内容原样喂回同一套统计。
+                    // 只回放这一层是不够的 —— 相册目录本身往往不放文件，照片都在月份子目录里，
+                    // 少回放一层就会少一批身份，规划器把它读成"NAS 上删了"，进而去删手机上的原件。
+                    val carried = ScanPruning.carryForward(item.path, previous)
+                    pruned += carried.size
+                    carried.forEach { (heldPath, held) ->
+                        fresh[heldPath] = held
+                        held.entries.forEach { acceptFile(heldPath, it) }
+                    }
+                }
+
+                else -> acceptFile(directory, item)
+            }
+        }
     }
 
     private fun acceptFile(directory: NasPath, item: NasItem) {

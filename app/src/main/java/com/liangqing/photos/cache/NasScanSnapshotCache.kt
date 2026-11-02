@@ -1,0 +1,131 @@
+package com.liangqing.photos.cache
+
+import androidx.room.Dao
+import androidx.room.Database
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.PrimaryKey
+import androidx.room.Query
+import androidx.room.Transaction
+import com.liangqing.photos.nas.DirSnapshot
+import com.liangqing.photos.nas.DirSnapshots
+import com.liangqing.photos.nas.NasItem
+import com.liangqing.photos.nas.NasPath
+
+/**
+ * 目录级快照的持久化（B′ 增量扫描，spec 103）。
+ *
+ * 复用 `liangqing-nas-cache.db`：这同样是**可丢弃**数据，结构变了就重建，
+ * 绝不因为快照坏了让 App 打不开 —— 与积压缓存同一个生命周期、同一套失效规则，不另起一个库。
+ *
+ * 两张表而不是把文件塞成一行 JSON：目录即使一个文件都没有也要能被剪（相册目录本身通常不放文件，
+ * 照片都在月份子目录里），所以"目录存在"这件事必须自己成行。
+ */
+@Entity(
+    tableName = "nas_dir_snapshot",
+    // 主键必须是 (作用域, 目录) 两个字段：只拿 scopeKey 当主键时，同一台 NAS 下的多个目录
+    // 会互相覆盖，读回来只剩一个 —— 单测「快照写进去读回来一模一样」就是在这里抓到的。
+    primaryKeys = ["scopeKey", "dirPath"]
+)
+data class DirSnapshotRow(
+    val scopeKey: String,
+    val dirPath: String,
+    val mtimeMillis: Long
+)
+
+@Entity(
+    tableName = "nas_dir_snapshot_file",
+    indices = [Index("scopeKey", "dirPath")]
+)
+data class DirSnapshotFileRow(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val scopeKey: String,
+    val dirPath: String,
+    val path: String,
+    val displayName: String,
+    val sizeBytes: Long?,
+    val lastModified: String?
+)
+
+@Dao
+interface NasScanSnapshotDao {
+
+    @Query("SELECT * FROM nas_dir_snapshot WHERE scopeKey = :scopeKey")
+    suspend fun dirs(scopeKey: String): List<DirSnapshotRow>
+
+    @Query("SELECT * FROM nas_dir_snapshot_file WHERE scopeKey = :scopeKey")
+    suspend fun files(scopeKey: String): List<DirSnapshotFileRow>
+
+    @Query("DELETE FROM nas_dir_snapshot WHERE scopeKey = :scopeKey")
+    suspend fun clearDirs(scopeKey: String)
+
+    @Query("DELETE FROM nas_dir_snapshot_file WHERE scopeKey = :scopeKey")
+    suspend fun clearFiles(scopeKey: String)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertDirs(rows: List<DirSnapshotRow>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertFiles(rows: List<DirSnapshotFileRow>)
+}
+
+/**
+ * 读写快照。写入是**整份替换**：一轮扫描产出的就是完整的一套目录状态，
+ * 增量合并会让"这轮已经不存在的目录"的快照永远留着，下轮就会被误剪。
+ */
+class NasScanSnapshotRepository(private val dao: NasScanSnapshotDao) {
+
+    suspend fun load(scopeKey: String): DirSnapshots {
+        val dirs = dao.dirs(scopeKey)
+        if (dirs.isEmpty()) return emptyMap()
+        val byDir = dao.files(scopeKey).groupBy { it.dirPath }
+        return dirs.associate { row ->
+            NasPath.of(row.dirPath) to DirSnapshot(
+                mtimeMillis = row.mtimeMillis,
+                entries = (byDir[row.dirPath] ?: emptyList()).map {
+                    NasItem(
+                        path = NasPath.of(it.path),
+                        displayName = it.displayName,
+                        sizeBytes = it.sizeBytes,
+                        isCollection = false,
+                        lastModified = it.lastModified
+                    )
+                }
+            )
+        }
+    }
+
+    @Transaction
+    suspend fun save(scopeKey: String, snapshots: DirSnapshots) {
+        dao.clearDirs(scopeKey)
+        dao.clearFiles(scopeKey)
+        if (snapshots.isEmpty()) return
+        dao.insertDirs(
+            snapshots.map { (path, snapshot) ->
+                DirSnapshotRow(scopeKey, path.value, snapshot.mtimeMillis)
+            }
+        )
+        dao.insertFiles(
+            snapshots.flatMap { (path, snapshot) ->
+                snapshot.entries.map {
+                    DirSnapshotFileRow(
+                        scopeKey = scopeKey,
+                        dirPath = path.value,
+                        path = it.path.value,
+                        displayName = it.displayName,
+                        sizeBytes = it.sizeBytes,
+                        lastModified = it.lastModified
+                    )
+                }
+            }
+        )
+    }
+
+    @Transaction
+    suspend fun clear(scopeKey: String) {
+        dao.clearDirs(scopeKey)
+        dao.clearFiles(scopeKey)
+    }
+}

@@ -360,8 +360,15 @@ fun NasSyncScreen(
                 val hm = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(cal.time)
                 val sameDay = cal.get(java.util.Calendar.YEAR) == now.get(java.util.Calendar.YEAR) &&
                     cal.get(java.util.Calendar.DAY_OF_YEAR) == now.get(java.util.Calendar.DAY_OF_YEAR)
-                val text = if (sameDay) "上次扫描：今天 $hm" else "上次扫描：" +
-                    java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault()).format(cal.time)
+                // 增量扫描生效与否必须看得出来，否则"秒回"和"没扫"长得一样。
+                val dirs = vm.lastScanDirs?.let { (visited, pruned) ->
+                    if (pruned > 0) "（列 $visited 个目录，跳过 $pruned 个未变）" else "（列 $visited 个目录）"
+                }.orEmpty()
+                val text = if (sameDay) {
+                    "上次扫描：今天 $hm"
+                } else {
+                    "上次扫描：" + java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault()).format(cal.time)
+                } + dirs
                 Text(
                     text,
                     fontSize = LqFont.Caption,

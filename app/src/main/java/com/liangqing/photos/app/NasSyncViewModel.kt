@@ -76,6 +76,11 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
     private val cache = com.liangqing.photos.cache.NasBacklogCacheRepository(
         com.liangqing.photos.di.SyncGraph.backlogCache(application)
     )
+
+    /** 目录级快照（B′ 增量扫描）：与积压缓存同库同生命周期。 */
+    private val scanSnapshots = com.liangqing.photos.cache.NasScanSnapshotRepository(
+        com.liangqing.photos.di.SyncGraph.backlogCache(application).snapshotDao()
+    )
     private val phoneDeleter = MediaStorePhoneDeleter(application.contentResolver)
 
     var state: SyncUiState by mutableStateOf(SyncUiState.Idle)
@@ -221,6 +226,13 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
 
     /** 上一次扫描的时间；界面用它显示"结论是什么时候的"。 */
     var cacheSavedAtMillis: Long? by mutableStateOf(null)
+        private set
+
+    /**
+     * 最近一轮扫描的「实际列出的目录数 / 因 mtime 未变被跳过的目录数」。
+     * 增量扫描不显示出来的话，用户没法判断这次到底是真扫了还是抄了上次。
+     */
+    var lastScanDirs: Pair<Int, Int>? by mutableStateOf(null)
         private set
 
     /** 清单当前是否来自缓存（还没对齐）。界面据此提示"正在后台对齐"。 */
@@ -420,11 +432,12 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
     /**
      * 冷启动的自动扫描入口（DeckScreen 的 LaunchedEffect 调用）。按用户设置的间隔节流：
      * 0 = 每次都扫；15/30 = 距上次成功扫描不足间隔就跳过（只摆缓存清单）；-1 = 只手动扫。
-     * 手动刷新（NAS 同步页按钮 / 图库刷新 / 清单页重新扫描）走 [scanAndPlan]，永远不受限。
+     * 手动刷新（NAS 同步页按钮 / 图库刷新 / 清单页重新扫描）走 [scanAndPlan]，永远不受限，
+     * 而且**永远全量扫** —— 用户点刷新就是要一份确定的新答案，不能拿目录快照糊弄。
      */
     fun autoScanIfNeeded() {
         if (shouldAutoScan(preferences.autoScanIntervalMinutes, preferences.lastScanAtMillis, System.currentTimeMillis())) {
-            scanAndPlan()
+            scanAndPlan(prune = true)
         }
     }
 
@@ -452,7 +465,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun scanAndPlan() {
+    fun scanAndPlan(prune: Boolean = false) {
         if (!nasEnabled) return
         // 手动刷新与开机自动扫描共用这一个入口；扫描中再点直接忽略。
         if (scanJob?.isActive == true) return
@@ -466,8 +479,9 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         state = SyncUiState.Scanning
         scanJob = viewModelScope.launch {
             withClient(root) { client ->
-                val proposal = coordinator(client, root).scanAndPlan(listOf(root), preferences.syncFolders)
+                val proposal = coordinator(client, root).scanAndPlan(listOf(root), preferences.syncFolders, prune)
                 proposed = proposal
+                lastScanDirs = proposal.nasDirectoriesVisited to proposal.nasDirectoriesPruned
                 // 只在扫描失败时逐级定位，成功时不多打这几个请求。
                 lastProbe = if (proposal.scanProblems.isEmpty()) {
                     null
@@ -728,7 +742,9 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                 quarantineRoot = quarantineRoot
             ),
             policy = { policy },
-            ignoredIdentities = { preferences.ignoredIdentities }
+            ignoredIdentities = { preferences.ignoredIdentities },
+            loadSnapshots = { scanSnapshots.load(cacheScopeKey()) },
+            saveSnapshots = { scanSnapshots.save(cacheScopeKey(), it) }
         )
     }
 }

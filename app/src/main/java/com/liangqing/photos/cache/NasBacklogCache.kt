@@ -78,13 +78,20 @@ interface NasBacklogCacheDao {
 }
 
 @Database(
-    entities = [CachedBacklogRow::class, CachedBacklogMeta::class],
-    version = 1,
+    entities = [
+        CachedBacklogRow::class,
+        CachedBacklogMeta::class,
+        DirSnapshotRow::class,
+        DirSnapshotFileRow::class
+    ],
+    version = 2,
     exportSchema = false
 )
 abstract class NasBacklogCacheDatabase : RoomDatabase() {
 
     abstract fun dao(): NasBacklogCacheDao
+
+    abstract fun snapshotDao(): NasScanSnapshotDao
 
     companion object {
         fun create(context: Context): NasBacklogCacheDatabase =
