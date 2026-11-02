@@ -818,20 +818,39 @@ fun TabulaApp(
      */
     fun commitTrashDelete(targets: List<ImageFile>, via: TrashDestination) {
         scope.launch {
-            // 删前先数一次，删后隔一小会儿再数一次 —— 这是唯一能证明"这个按钮到底去了哪"的证据。
-            // 真机上出现过按钮与实际去向相反的情况，靠界面看不出来。
+            // **先分清两类条目**：App 回收站里既有没有真删过的（文件还在，能交给系统回收站），
+            // 也有老版本「先真删再记账」留下的遗留项（文件早没了）。后者再发 createTrashRequest
+            // 只会把残留行抹掉 —— 用户看到的就是"清空后直接消失、系统最近删除里也没有"。
+            val (alive, gone) = withContext(Dispatchers.IO) {
+                com.liangqing.photos.recycle.RecycleVisibility.aliveSubset(context.contentResolver, targets)
+            }
+            if (gone.isNotEmpty()) {
+                val goneKeys = gone.map { it.key }.toSet()
+                deletedImages = deletedImages.filter { it.key !in goneKeys }
+                allImages = allImages.filter { it.key !in goneKeys }
+                imagesForSorting = imagesForSorting.filter { it.key !in goneKeys }
+                recycleBinManager.removeAllFromRecycleBin(gone)
+                Toast.makeText(
+                    context,
+                    "${gone.size} 项的文件已不在手机上（旧版本遗留），已从回收站移除",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+            if (alive.isEmpty()) return@launch
+
+            // 只对"文件还在"的条目做系统回收站操作。
             val before = com.liangqing.photos.trash.SystemTrashCheck.count(context.contentResolver)
-            performTrashDelete(targets, via) { success ->
+            performTrashDelete(alive, via) { success ->
                 if (!success) {
-                    Toast.makeText(context, "删除未完成，${targets.size} 项仍留在回收站", Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, "删除未完成，${alive.size} 项仍留在回收站", Toast.LENGTH_LONG).show()
                     return@performTrashDelete
                 }
-                val keys = targets.map { it.key }.toSet()
+                val keys = alive.map { it.key }.toSet()
                 deletedImages = deletedImages.filter { it.key !in keys }
                 allImages = allImages.filter { it.key !in keys }
                 imagesForSorting = imagesForSorting.filter { it.key !in keys }
                 scope.launch {
-                    recycleBinManager.removeAllFromRecycleBin(targets)
+                    recycleBinManager.removeAllFromRecycleBin(alive)
                     // 直接删的那条路会真的动文件，图集计数需要重算
                     albumManager.refreshAlbumsFromSystem()
                     // 系统回收站落库有一点延迟，稍等再数。
@@ -840,7 +859,7 @@ fun TabulaApp(
                     com.liangqing.photos.trash.SystemTrashCheck.lastAttempt =
                         com.liangqing.photos.trash.SystemTrashCheck.TrashAttempt(
                             viaLabel = if (via == TrashDestination.SYSTEM) "移入系统最近删除" else "直接删除",
-                            items = targets.size,
+                            items = alive.size,
                             before = before,
                             after = after,
                             apiOk = true

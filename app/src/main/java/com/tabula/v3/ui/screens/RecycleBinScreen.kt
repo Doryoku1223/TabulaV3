@@ -510,7 +510,10 @@ fun RecycleBinScreen(
     if (showClearDialog) {
         TabulaDialog(
             title = "清空回收站",
-            text = "您确定要彻底删除回收站中的所有 ${deletedImages.size} 张照片吗？此操作无法撤销。",
+            // 文案必须跟真实去向一致：现在这些照片是**移入系统相册的「最近删除」**（30 天内可捞回），
+            // 不是"无法撤销"。旧文案写"彻底删除、无法撤销"，会让人以为点下去就没了。
+            text = "把回收站里这 ${deletedImages.size} 项移入系统相册的「最近删除」？\n" +
+                "之后 30 天内还能在系统相册里恢复。",
             confirmText = "清空",
             cancelText = "取消",
             isDestructive = true,
@@ -525,8 +528,8 @@ fun RecycleBinScreen(
     // 2. 单张删除确认 (在全屏查看时)
     if (imageToDelete != null) {
         TabulaDialog(
-            title = "彻底删除",
-            text = "要允许 Tabula 删除这张照片吗？",
+            title = "移入系统最近删除",
+            text = "要允许两清把这张照片移入系统相册的「最近删除」吗？30 天内还能捞回。",
             confirmText = "删除",
             cancelText = "取消",
             isDestructive = true,

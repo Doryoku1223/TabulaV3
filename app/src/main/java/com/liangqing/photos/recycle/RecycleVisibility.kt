@@ -75,4 +75,39 @@ object RecycleVisibility {
             null
         )?.use { it.count > 0 } ?: false
     }.getOrDefault(false)
+
+    /**
+     * 批量分出「文件还在」与「文件已不在」。
+     *
+     * **为什么必须分**：App 回收站里混着两类条目 —— 新版软删进来的（文件还在）和
+     * 老版本「先真删再记账」留下的遗留项（文件早就没了）。清空时如果一律发
+     * `createTrashRequest`，后者对应的 URI 已经不存在，MediaStore 只能把残留行抹掉，
+     * 表现就是"清空后照片直接消失、系统最近删除里也没有"。
+     * 按集合分批查 `_ID IN (...)`，两千条也只要两三次查询。
+     */
+    fun aliveSubset(
+        resolver: ContentResolver,
+        images: List<ImageFile>
+    ): Pair<List<ImageFile>, List<ImageFile>> {
+        if (images.isEmpty()) return emptyList<ImageFile>() to emptyList()
+        val aliveIds = HashSet<Long>()
+        images.groupBy { it.uri.toString().substringBeforeLast('/') }.forEach { (collection, group) ->
+            group.chunked(400).forEach { chunk ->
+                val args = chunk.map { it.id.toString() }
+                val selection = MediaStore.MediaColumns._ID + " IN (" + args.joinToString(",") { "?" } + ")"
+                runCatching {
+                    resolver.query(
+                        android.net.Uri.parse(collection),
+                        arrayOf(MediaStore.MediaColumns._ID),
+                        selection,
+                        args.toTypedArray(),
+                        null
+                    )?.use { c -> while (c.moveToNext()) aliveIds += c.getLong(0) }
+                }
+            }
+        }
+        val alive = images.filter { it.id in aliveIds }
+        val gone = images.filterNot { it.id in aliveIds }
+        return alive to gone
+    }
 }
