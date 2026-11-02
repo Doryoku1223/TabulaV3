@@ -171,6 +171,11 @@ object CrashLog {
             appendLine("EXIF 解析停点：${com.tabula.v3.data.repository.ExifGps.lastStage.ifBlank { "(未运行)" }}")
             appendLine("地点逐级明细：${CardPlaceResolver.lastDetail?.joinToString(" / ") ?: "(尚未解析)"}")
             appendLine()
+            appendLine(
+                "系统最近删除自检：" +
+                    (com.liangqing.photos.trash.SystemTrashCheck.lastOutcome?.summary() ?: "(未运行，去「回收站」页点「自检」)")
+            )
+            appendLine()
             appendLine("=== 上次崩溃 ===")
             appendLine(read(context) ?: "(无崩溃记录)")
         }

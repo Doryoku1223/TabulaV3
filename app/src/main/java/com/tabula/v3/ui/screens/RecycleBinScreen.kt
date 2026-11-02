@@ -11,6 +11,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -171,6 +172,10 @@ fun RecycleBinScreen(
     
     // 帮助提示对话框
     var showHelpDialog by remember { mutableStateOf(false) }
+
+    // 系统最近删除自检的结果与进行中状态
+    var trashCheck by remember { mutableStateOf<com.liangqing.photos.trash.SystemTrashCheck.Report?>(null) }
+    var trashCheckRunning by remember { mutableStateOf(false) }
     
     // 排序状态：true = 最新在前（倒序），false = 最早在前（正序）
     var sortDescending by remember { mutableStateOf(true) }
@@ -279,6 +284,45 @@ fun RecycleBinScreen(
                             showClearDialog = true
                         }
                     }
+                )
+            }
+
+            // 系统最近删除自检：报障时"App 里没了、系统相册最近删除里也没有"有两种相反的解释
+            // （其实进了系统回收站只是厂商相册不列 vs trash 根本没生效），必须能当场查、当场看。
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = when {
+                        trashCheckRunning -> "正在查询系统回收站…"
+                        else -> trashCheck?.summary() ?: "「彻底删除 → 经系统最近删除」到底成没成，点右边查一下"
+                    },
+                    color = secondaryTextColor,
+                    fontSize = LqFont.Caption,
+                    lineHeight = 17.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = if (trashCheck == null) "自检" else "重新检测",
+                    color = MaterialTheme.colorScheme.primary,
+                    fontSize = LqFont.Caption,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier
+                        .padding(start = 12.dp)
+                        .clickable(enabled = !trashCheckRunning) {
+                            trashCheckRunning = true
+                            scope.launch {
+                                trashCheck = com.liangqing.photos.trash.SystemTrashCheck.run(
+                                    context.contentResolver
+                                )
+                                trashCheckRunning = false
+                            }
+                        }
+                        .padding(horizontal = 6.dp, vertical = 4.dp)
                 )
             }
 

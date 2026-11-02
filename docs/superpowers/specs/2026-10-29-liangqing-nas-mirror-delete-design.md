@@ -1661,3 +1661,29 @@ url/authHeader/facts/aspectRatio），与本地 images 二选一；Pager 统一�
   真删、再 `addAllToRecycleBin`，导致这类条目既无法进系统回收站、点「恢复」也是假的），
   但它不是本次报障的因。① 需要真机数据才能定位，见下一条待办。
 - 出货包 两清-r111-图集栅格统一与NAS段可滚动-0.48.1.apk（versionCode 107）。
+
+108. ✅ **r112（报障 ① 的诊断工具）系统「最近删除」自检**
+- **为什么需要**：用户从 App 回收站点「彻底删除 → 经系统最近删除」后，条目从 App 消失、
+  小米相册「最近删除」里也看不到。这有两种**相反**的解释：① 文件其实已进系统回收站（`is_trashed=1`），
+  只是厂商相册不列它；② trash 请求根本没生效。光看界面分不出来，必须直接查 MediaStore。
+- **实现**：
+  · 新增 `trash/SystemTrashCheck.kt`：查询 `Images` + `Videos` 两个集合的已回收条目，
+    返回 `Report(verdict, trashedCount, samples, error)`，四种结论明确分开
+    —— **NOT_RUN / FAILED / EMPTY(0 项=没生效) / FOUND(≥1 项=MediaStore 层面成功，是相册 App 没列)**。
+    判定抽成纯函数 `verdictOf(count, error)` 单测覆盖：0 条与查询失败必须措辞不同，
+    否则"我们没查到证据"和"用户的照片没进回收站"会被混成一句话，指错方向就白改一轮。
+  · **关键坑（已避）**：Android 11+ 的 MediaStore 查询默认**排除**已回收条目，
+    必须带 `MediaStore.QUERY_ARG_MATCH_TRASHED = MATCH_ONLY`；
+    不加就会永远查到 0，把"其实成功了"误报成"没生效"。
+    （常量名也核实过：不是 `QueryArgs.QUERY_ARGS_EXCLUDE_TRASHED`，
+    `MediaStore.QueryArgs` 这个嵌套类不存在；`query` 重载的参数顺序是 `(uri, projection, queryArgs, cancellationSignal)`。）
+  · 入口：回收站顶栏下方一行 —— 左边结论、右边「自检 / 重新检测」，可反复点，当场出结果。
+  · 结论同时进 `CrashLog.diagnostics()`（未跑过时写"(未运行，去「回收站」页点「自检」)"，不留空串），
+    所以他把诊断发过来就带着这条证据。
+- **验证（模拟器实测）**：点「自检」→ 界面显示
+  「系统最近删除里有 38 项（2026-09-01_03-34-00-front.mp4、…）—— MediaStore 层面成功，是相册 App 没列出来」
+  → 证明查询确实能看见已回收条目（`MATCH_ONLY` 生效），不是恒为 0 的假阴性。
+  单测 **492 / 0 failures / 8 skipped**（486 + 新增 `SystemTrashCheckTest` 6 条）。
+- **① 仍未定论**：模拟器证明的是"工具能查"，不是"他的那条链路成功"。
+  需他在真机回收站点一次自检，把结论发回来。
+- 出货包 两清-r112-系统最近删除自检-0.48.2.apk（versionCode 108）。
