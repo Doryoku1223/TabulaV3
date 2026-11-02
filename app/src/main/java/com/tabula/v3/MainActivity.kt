@@ -714,6 +714,20 @@ fun TabulaApp(
      * 但**从回收站里「彻底删除」时必须关掉** —— 否则删完又把自己加回回收站，
      * 靠"调用方随后再移除"的先后顺序撑着，一改动就漏。
      */
+    /**
+     * 软删：文件留在原处，只记进 App 回收站，由回收站决定最终去向。
+     * 相册页删除与手机独有清单删除共用这一个入口 —— r124 首版手机独有走的是
+     * performDeleteBatch（createDeleteRequest 弹系统框 + 真动文件进 .globalTrash），
+     * 与相册页"纯记账软删"不一致，用户报的就是这个。
+     */
+    fun softDeleteToRecycleBin(images: List<ImageFile>) {
+        if (images.isEmpty()) return
+        val now = System.currentTimeMillis()
+        deletedImages = deletedImages + images.map { it.copy(deletedAt = now) }
+        scope.launch { recycleBinManager.addAllToRecycleBin(images) }
+        Toast.makeText(context, "已移入回收站 ${images.size} 张", Toast.LENGTH_SHORT).show()
+    }
+
     fun performDeleteBatch(
         images: List<ImageFile>,
         recordToRecycleBin: Boolean = true,
@@ -1629,18 +1643,9 @@ fun TabulaApp(
                 }
             },
             onDeleteImages = { imageKeys ->
-                // 找到对应的 ImageFile
+                // 找到对应的 ImageFile；软删语义见 softDeleteToRecycleBin 的注释。
                 val imagesToDelete = allImages.filter { it.key in imageKeys }
-                if (imagesToDelete.isNotEmpty()) {
-                    // 软删：与牌堆上滑同一套语义 —— 文件留在原处，只记进 App 回收站，
-                    // 由回收站决定最终去向（彻底删除 / 进系统最近删除）。
-                    // 以前这里直接 createDeleteRequest 真删，于是「回收站里再选去向」
-                    // 物理上做不到（文件已经没了），点「恢复」也是假的。
-                    val now = System.currentTimeMillis()
-                    deletedImages = deletedImages + imagesToDelete.map { it.copy(deletedAt = now) }
-                    scope.launch { recycleBinManager.addAllToRecycleBin(imagesToDelete) }
-                    Toast.makeText(context, "已移入回收站 ${imagesToDelete.size} 张", Toast.LENGTH_SHORT).show()
-                }
+                softDeleteToRecycleBin(imagesToDelete)
             }
         )
     }
@@ -1799,9 +1804,8 @@ fun TabulaApp(
                 // 构造规则抽成了纯函数（PhoneOnlyItem.toRecycleImageFile，有单测钉住
                 // 相册名取段与坏 URI 跳过两个易错点）。
                 val images = items.mapNotNull { it.toRecycleImageFile() }
-                if (images.isNotEmpty()) {
-                    performDeleteBatch(images, recordToRecycleBin = true) { }
-                }
+                // 与相册页删除完全同一条软删路径：文件不动、只记账，不弹系统框。
+                softDeleteToRecycleBin(images)
             },
             // 软删的文件还在 MediaStore，列表要按回收站过滤（与相册页同一规矩）。
             recycledKeys = recycledKeys

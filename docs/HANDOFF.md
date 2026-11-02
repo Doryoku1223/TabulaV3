@@ -1,9 +1,9 @@
 # 两清（LiangQing）交接文档
 
-> 最后更新：2026-11-03 · 当前提交 r127 · 最新包 `两清-r127-代码结构抽取-0.51.6.apk`
+> 最后更新：2026-11-03 · 当前提交 r128 · 最新包 `两清-r128-bug排查手机独有纯记账软删-0.51.7.apk`
 > 仓库根目录：`C:\Users\Xingcong\Documents\Qoder\2026-10-29\79e8bb2c`
-> 分支：`master` · 版本：`versionCode = 123`，`versionName = "0.51.6-liangqing"`
-> 单测基线：**521 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 125 条**
+> 分支：`master` · 版本：`versionCode = 124`，`versionName = "0.51.7-liangqing"`
+> 单测基线：**521 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 126 条**
 
 ---
 
@@ -112,7 +112,9 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 
 ## 4. 版本与产物
 
-- 当前：`versionCode = 123`，`versionName = "0.51.6-liangqing"`
+- 当前：`versionCode = 124`，`versionName = "0.51.7-liangqing"`
+- r128 已于 2026-11-03 出货：`两清-r128-bug排查手机独有纯记账软删-0.51.7.apk`（spec 126；
+  手机独有删除从 performDeleteBatch 改为纯记账软删 softDeleteToRecycleBin，与相册页共用同一函数）
 - r127 已于 2026-11-03 出货：`两清-r127-代码结构抽取-0.51.6.apk`（spec 125；
   DeckScreen 抽出 consolidateAlbums/orderForCleanupMode 到 DeckAlbumOrdering.kt + 7 条单测）
 - r126 已于 2026-11-03 出货：`两清-r126-UI统一审计-0.51.5.apk`（spec 124；
@@ -328,7 +330,7 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 | r114 | 软删过滤 + 相册计数扣减 + 恢复 | 删一张 → 回相册看数量少 1 → 回收站恢复 → 数量回 1 |
 | r118–r119 | 下拉刷新 7 处（图库主页 / 相册页 / 4 个 NAS 清单 / 隔离区） | 每页下拉一次，确认动画顺、内容真的重查 |
 | r124 | 四清单选择顶栏（取消/已选 N 项/全选）+ 底栏只留图标动作 | 任一清单页长按勾选，与相册页对比 |
-| r118/r124 | 手机独有清单删除 | 选 1 项 → 「移入回收站」→ 系统弹框允许 → 项消失 + App 回收站多 1 条 + 小米相册「最近删除」清空后可见 |
+| r118/r124/r128 | 手机独有清单删除 | 选 1 项 → 「移入回收站」→ **无系统框**（纯记账软删）→ 项消失 + App 回收站多 1 条 + 文件仍在原目录；清空回收站后才进系统最近删除（小米相册可见，r123 链路） |
 | r117 | P1 固定相册 / P2 重置排序 | 点一次，确认界面立刻变化且重启后保留 |
 | r123 | 清空回收站 → 小米相册「最近删除」可见 | 已在真机端到端验过一次；用户再自己删一张复验 |
 

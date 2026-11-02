@@ -2004,3 +2004,20 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
   Composable）是下一个抽取重点**，但要一块一块来，每次抽完重查寄存器。已记入 HANDOFF 风险项。
 - 测试自身两个坑（非产品 bug）：测试数据 id 撞号导致收纳数断言错、ImageFile 构造需 Robolectric。
 - 单测基线 **521/0/8**。出货包 两清-r127-代码结构抽取-0.51.6.apk（versionCode 123）。
+
+126. ✅ **r128（夜间主题1·bug 排查）手机独有删除改回纯记账软删，与相册页逐字一致**
+- **走查澄清了全链路语义**（此前会话曾误判软删会动文件）：r114 起相册页删除与牌堆上滑是**纯记账
+  软删** —— 文件留在原处（不弹系统框、不进 .globalTrash），只写 App 回收站；「彻底删除/清空」时
+  才经 performTrashDelete 真动文件（小米走 createDeleteRequest → .globalTrash，r123）。
+  aliveSubset 的 alive/gone 分流在此语义下自洽（软删行 is_trashed=0 集合查询查得到），恢复链路
+  （stillOnPhone 单 URI 查询 + 摘记录）同样自洽 —— 这两处此前被怀疑是 bug，实际正确，走查结论记档。
+- **真 bug**：r124 给手机独有接的是 `performDeleteBatch(recordToRecycleBin=true)` —— 会弹系统框、
+  文件经 createDeleteRequest 进 .globalTrash，**与相册页"纯记账软删"不一致**（用户要求
+  "操作逻辑和手机图集的相册保持一致"没有修彻底）。
+- **修复**：抽 `softDeleteToRecycleBin(images)`（记账 + Toast），相册页 `onDeleteImages` 与
+  手机独有 `onDeleteBatch` 共用同一个函数 —— 两个入口从"行为一致"升级为"代码同一份"。
+  手机独有删除从此不弹系统框：文件不动 → 回收站可恢复 → 清空时才进系统最近删除。
+- 单测基线 521/0/8 全过（toRecycleImageFile 6 条继续钉住构造规则）。
+- **待真机复验**：手机独有选 1 项 → 「移入回收站」→ 无系统框、项消失、App 回收站 +1、
+  文件仍在原目录；恢复后回到清单（下次扫描仍会在——文件没动，符合"手机独有"的定义）。
+- 出货包 两清-r128-bug排查手机独有纯记账软删-0.51.7.apk（versionCode 124）。
