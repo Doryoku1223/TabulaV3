@@ -1,9 +1,9 @@
 # 两清（LiangQing）交接文档
 
-> 最后更新：2026-11-03 · 当前提交 r134 · 最新包 `两清-r134-NasSyncNote抽出-0.52.1.apk`
+> 最后更新：2026-11-03 · 当前提交 r135 · 最新包 `两清-r135-四格计数纯函数抽出-0.52.2.apk`
 > 仓库根目录：`C:\Users\Xingcong\Documents\Qoder\2026-10-29\79e8bb2c`
-> 分支：`master` · 版本：`versionCode = 128`，`versionName = "0.52.1-liangqing"`
-> 单测基线：**535 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 132 条**
+> 分支：`master` · 版本：`versionCode = 129`，`versionName = "0.52.2-liangqing"`
+> 单测基线：**541 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 133 条**
 
 ---
 
@@ -112,7 +112,10 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 
 ## 4. 版本与产物
 
-- 当前：`versionCode = 128`，`versionName = "0.52.1-liangqing"`
+- 当前：`versionCode = 129`，`versionName = "0.52.2-liangqing"`
+- r135 已于 2026-11-03 出货：`两清-r135-四格计数纯函数抽出-0.52.2.apk`（spec 133；
+  NAS 四格计数抽纯函数（-64 行+6 单测）；**寄存器认知修正**：抽纯计算不降寄存器（252→253），
+  只有 state holder 大重构能降（2~3 轮）——主函数维持现状+dexdump 门禁，等真实需求再立项）
 - r134 已于 2026-11-03 出货：`两清-r134-NasSyncNote抽出-0.52.1.apk`（spec 132；
   主函数手术评估：nasSyncNote 纯函数抽出（+4 单测），但主函数 252 降幅不可见——大手术需 2~3 轮+真机回归，
   **风险降级为可控**（dexdump 每轮体检门禁可静态拦截超限），维持现状除非要在牌堆加新功能）
@@ -323,7 +326,7 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 | ~~建议 3~~ | ~~牌堆"跳过"手势~~ | ❌ **用户 2026-11-03 拍板：不搞**（左右滑已是处置，再加跳过会混淆语义）——永久关闭，不再列 |
 | ~~R1~~ | ~~回收站两层语义重做~~ | ✅ **r114 实现（spec 112），r123 补齐去向**：统一软删 + 所有列表按回收站过滤 + 相册计数扣减 + 去向在回收站当场选 + 恢复前查文件是否还在。**顺带修掉此前未记录的缺陷：没有任何地方按回收站过滤列表，所以牌堆滑删的照片重启后会复活。**「NAS 隔离区」去向按用户决定取消。剩余待真机验的细项见下表 |
 | ~~R2~~ | ~~报障 ① 定论~~ | ✅ **已结案（r113 + r123）**：真机自检显示 MediaStore 里确有 10 项已回收 → **App 链路正常**，是小米相册没列全。r123 进一步查清：**小米相册「最近删除」读的是 `/sdcard/DCIM/.globalTrash/`**，而 `createTrashRequest` 只改名 `.trashed-` 不进该目录 —— 这才是"看不到"的根因，已在小米系改走 `createDeleteRequest`，真机证实可见（spec 121）。差 1 项的问题仍存疑（当前自检 21 项 / 相册可见 16 项），**不再追**，除非用户再提 |
-| **建议 5** | DeckScreen 拆分 | ⚠️ 部分完成：**DeckContent 253→185 ✅ r133**；主函数 252——r134 评估：小抽取降幅不可见，大手术（卡片/图库两大装配块各抽成 Composable）需 2~3 轮+真机回归。**风险已降级为可控**（dexdump 每轮体检门禁静态拦截超限），除非要在牌堆主函数加新功能否则维持现状 |
+| **建议 5** | DeckScreen 拆分 | ⚠️ 部分完成：**DeckContent 253→185 ✅ r133**（抽 UI 子树有效）；主函数 252→253（r135 实测**抽纯计算不降寄存器**——寄存器=状态存活集合，只有 state holder 大重构能降，2~3 轮）。**风险可控**（dexdump 门禁静态拦截），维持现状，等"牌堆要加新功能"的真实需求再立项 |
 | r127/r130 进展 | 已抽出 consolidateAlbums / orderForCleanupMode → DeckAlbumOrdering.kt（+7 单测）、LoadingState / EmptyState → DeckScreenStates.kt；DeckScreen **3275 → 3066 行**。**下一步**：DeckContent 本体寄存器手术（253→目标 <250），需真机回归，留待用户醒后专项 |
 | ~~P1~~ | ~~「固定相册」是假按钮~~ | ✅ r117 已修：接上既有 `pinAlbum(name)`，并补 `pinnedRefreshKey` 让界面能刷新 | `MainActivity:1646` `onPinAlbum` 只有 `TODO` + 一句 Toast「固定相册: xxx」，点了什么都没发生。要么实现（AppPreferences 已有 `pinnedAlbumNames`，只是没写进去），要么把入口撤掉 |
 | ~~P2~~ | ~~「重置排序」是假按钮~~ | ✅ r117 已修：新增 `AlbumManager.resetAlbumOrder()`（按名称升序重排 + 解除手动锁） | `MainActivity:1411` `onResetTagSorting` 只弹「排序已重置」，`albumManager.resetAlbumOrder()` 方法不存在（代码里自己注释了）。同上：实现或撤掉 |

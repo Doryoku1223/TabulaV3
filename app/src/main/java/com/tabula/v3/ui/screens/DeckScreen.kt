@@ -403,82 +403,18 @@ fun DeckScreen(
         nasViewModel.stickyBacklog, nasViewModel.state, nasViewModel.quarantineCount, nasViewModel.nasEnabled,
         nasViewModel.quarantineItems, cleanupScope
     ) {
-        if (!nasViewModel.nasEnabled) {
-            null
-        } else {
-            // 读粘性结论：自动扫描把 state 切到 Scanning 时四行计数不清零，扫完直接换新值。
-            // 时间/类型筛选对 NAS 四项也生效：按 cleanupScope 过滤每类条目后再计数。
-            val report = nasViewModel.stickyBacklog
-            val scope = cleanupScope
-            val now = System.currentTimeMillis()
-            val cal = java.util.Calendar.getInstance()
-
-            fun timeOk(millis: Long?): Boolean {
-                if (millis == null) return scope.time == com.tabula.v3.data.model.TimePreset.ALL
-                val itemCal = java.util.Calendar.getInstance().apply { timeInMillis = millis }
-                val nowCal = java.util.Calendar.getInstance()
-                return when (scope.time) {
-                    com.tabula.v3.data.model.TimePreset.ALL -> true
-                    com.tabula.v3.data.model.TimePreset.TODAY ->
-                        itemCal.get(java.util.Calendar.YEAR) == nowCal.get(java.util.Calendar.YEAR) &&
-                        itemCal.get(java.util.Calendar.DAY_OF_YEAR) == nowCal.get(java.util.Calendar.DAY_OF_YEAR)
-                    com.tabula.v3.data.model.TimePreset.ANNIVERSARY ->
-                        itemCal.get(java.util.Calendar.MONTH) == nowCal.get(java.util.Calendar.MONTH) &&
-                        itemCal.get(java.util.Calendar.DAY_OF_MONTH) == nowCal.get(java.util.Calendar.DAY_OF_MONTH)
-                    else -> true
-                }
-            }
-            fun typeOk(name: String, isVid: Boolean): Boolean {
-                if (scope.filter == com.tabula.v3.data.model.MediaFilter.ALL) return true
-                val signals = com.tabula.v3.data.model.MediaSignals(
-                    isVideo = isVid, mimeType = mimeFromName(name),
-                    relativePath = "", displayName = name
-                )
-                return com.tabula.v3.data.model.MediaClassification.matches(signals, scope.filter)
-            }
-
-            val fNas = report?.nasOnly?.filter { item ->
-                val name = item.identity.key.substringBeforeLast('@')
-                timeOk(item.lastModifiedMillis) && typeOk(name, isVideoName(name))
-            } ?: emptyList()
-            val fPhone = report?.phoneOnly?.filter { item ->
-                timeOk(item.takenAtMillis) &&
-                typeOk(item.identity.key.substringBeforeLast('@'), item.mediaType == com.liangqing.photos.sync.MediaType.VIDEO)
-            } ?: emptyList()
-            val fMismatch = report?.sizeMismatch?.filter { item ->
-                timeOk(item.timeMillis) && typeOk(item.displayName, item.isVideo)
-            } ?: emptyList()
-            // 隔离区：quarantineItems 进 App 后台加载，未加载时回退持久化计数（避免显示 0）
-            val fQuarantine = if (nasViewModel.quarantineItems.isEmpty()) {
-                nasViewModel.quarantineCount.coerceAtLeast(0)
-            } else {
-                nasViewModel.quarantineItems.filter { item ->
-                    timeOk(item.lastModifiedMillis) && typeOk(item.displayName, isVideoName(item.displayName))
-                }.size
-            }
-
-            com.tabula.v3.ui.components.NasBacklogCounts(
-                nasOnly = fNas.size,
-                phoneOnly = fPhone.size,
-                sizeMismatch = fMismatch.size,
-                quarantine = fQuarantine,
-                fromCache = nasViewModel.showingCachedBacklog,
-                fromScan = report != null,
-                phoneOnlyCoverUri = report?.phoneOnly
-                    ?.firstOrNull { it.mediaType == com.liangqing.photos.sync.MediaType.IMAGE }
-                    ?.uris?.firstOrNull(),
-                sizeMismatchCoverUri = report?.sizeMismatch
-                    ?.firstOrNull { !it.isVideo }
-                    ?.phoneUris?.firstOrNull(),
-                nasOnlyCoverPath = report?.nasOnly?.firstOrNull()?.paths?.firstOrNull(),
-                quarantineCoverPath = nasViewModel.quarantineCoverPath
-            )
-        }
+        // 四格计数/封面的筛选计算已抽成纯函数（NasBacklogCountsCalc.kt，r135，timeOk/typeOk 有单测）。
+        computeNasBacklogCounts(
+            nasEnabled = nasViewModel.nasEnabled,
+            report = nasViewModel.stickyBacklog,
+            quarantineItems = nasViewModel.quarantineItems,
+            quarantineCount = nasViewModel.quarantineCount,
+            showingCachedBacklog = nasViewModel.showingCachedBacklog,
+            quarantineCoverPath = nasViewModel.quarantineCoverPath,
+            scope = cleanupScope
+        )
     }
 
-    // 图库里的四行。**没有积压报告也要出现隔离区那一行** —— 隔离区不依赖本轮扫描结论。
-    // 封面取各清单的第一条：手机侧用 content:// URI（Coil），NAS 侧走 WebDAV 缩略图管线，
-    // 让四行与「系统相册」行是同一观感 —— 有图显示图，没图才退回图标占位。
     val nasGalleryRows = remember(
         nasBacklogCounts, nasViewModel.stickyBacklog, nasViewModel.nasEnabled, nasViewModel.quarantineCoverPath
     ) {
