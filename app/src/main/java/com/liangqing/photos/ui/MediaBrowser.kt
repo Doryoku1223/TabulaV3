@@ -117,6 +117,10 @@ fun MediaBrowser(
     textColor: Color,
     secondaryTextColor: Color,
     modifier: Modifier = Modifier,
+    /** 下拉刷新：由调用方给真实的重载（重扫 NAS / 重查 MediaStore），null 表示这页不支持刷新。 */
+    onRefresh: (() -> Unit)? = null,
+    /** 刷新进行中（指示器转圈）。 */
+    refreshing: Boolean = false,
     thumbnail: @Composable (BrowserItem, Modifier) -> Unit
 ) {
     val gridState = rememberLazyGridState()
@@ -192,6 +196,11 @@ fun MediaBrowser(
     }
 
 
+    // 下拉刷新包住整个网格/列表：四份清单页都从这里走，改一处就全覆盖。
+    com.tabula.v3.ui.components.PullRefreshGrid(
+        refreshing = refreshing,
+        onRefresh = { onRefresh?.invoke() }
+    ) {
     when (mode) {
         MediaViewMode.GRID -> {
             LazyVerticalGrid(
@@ -374,6 +383,7 @@ fun MediaBrowser(
                 }
             }
         }
+    }
     }
 }
 

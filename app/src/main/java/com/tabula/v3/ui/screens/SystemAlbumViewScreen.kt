@@ -89,7 +89,10 @@ fun SystemAlbumViewScreen(
     playMotionSound: Boolean = false,
     motionSoundVolume: Int = 100,
     /** 深扫结论（实况/屏幕录制）。与相册详情页、四清单页同一份 Room 缓存。 */
-    featureLookup: com.tabula.v3.data.model.MediaFeatureLookup? = null
+    featureLookup: com.tabula.v3.data.model.MediaFeatureLookup? = null,
+    /** 下拉刷新：真的重读 MediaStore。null = 这页不支持。 */
+    onRefresh: (() -> Unit)? = null,
+    refreshing: Boolean = false
 ) {
     val isDarkTheme = LocalIsDarkTheme.current
     val context = LocalContext.current
@@ -232,7 +235,12 @@ fun SystemAlbumViewScreen(
             val navBarHeight = WindowInsets.navigationBars
                 .asPaddingValues().calculateBottomPadding()
             
-            // 照片网格
+            // 照片网格（下拉刷新包住它：系统相册页也要能刷新）
+            com.tabula.v3.ui.components.PullRefreshGrid(
+                refreshing = refreshing,
+                onRefresh = { onRefresh?.invoke() },
+                modifier = Modifier.weight(1f)
+            ) {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(3),
                 contentPadding = PaddingValues(
@@ -242,7 +250,7 @@ fun SystemAlbumViewScreen(
                     bottom = 4.dp + navBarHeight  // 底部留出导航栏空间
                 ),
                 state = gridState,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.fillMaxSize()
             ) {
                 items(visibleImages, key = { it.id }) { image ->
                     PhotoGridItem(
@@ -260,6 +268,7 @@ fun SystemAlbumViewScreen(
                         }
                     )
                 }
+            }
             }
         }
 

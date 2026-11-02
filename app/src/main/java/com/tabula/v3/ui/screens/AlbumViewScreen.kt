@@ -173,7 +173,10 @@ fun AlbumViewScreen(
     onCopyToAlbum: ((List<String>, String) -> Unit)? = null,
     onDeleteImages: ((List<String>) -> Unit)? = null,
     /** 深扫缓存（实况/屏幕录制），传给相册内容页的细分筛选。null = 当不知道。 */
-    featureLookup: com.tabula.v3.data.model.MediaFeatureLookup? = null
+    featureLookup: com.tabula.v3.data.model.MediaFeatureLookup? = null,
+    /** 下拉刷新：真的重读 MediaStore。null = 这页不支持。 */
+    onRefresh: (() -> Unit)? = null,
+    refreshing: Boolean = false
 ) {
     val isDarkTheme = LocalIsDarkTheme.current
     val context = LocalContext.current
@@ -333,7 +336,9 @@ fun AlbumViewScreen(
                 onMoveToAlbum = onMoveToAlbum,
                 onCopyToAlbum = onCopyToAlbum,
                 onDeleteImages = onDeleteImages,
-                featureLookup = featureLookup
+                featureLookup = featureLookup,
+                onRefresh = onRefresh,
+                refreshing = refreshing
             )
         } else {
              // Loading state
@@ -398,7 +403,10 @@ private fun AlbumContentView(
     onCopyToAlbum: ((List<String>, String) -> Unit)? = null,
     onDeleteImages: ((List<String>) -> Unit)? = null,
     /** 深扫缓存（实况/屏幕录制），只在选中这两类筛选时逐条查。null = 当不知道。 */
-    featureLookup: com.tabula.v3.data.model.MediaFeatureLookup? = null
+    featureLookup: com.tabula.v3.data.model.MediaFeatureLookup? = null,
+    /** 下拉刷新：真的重读 MediaStore。null = 这页不支持。 */
+    onRefresh: (() -> Unit)? = null,
+    refreshing: Boolean = false
 ) {
     val context = LocalContext.current
     var showMenu by remember { mutableStateOf(false) }
@@ -1021,6 +1029,11 @@ private fun AlbumContentView(
                     }
                 }
             } else {
+            com.tabula.v3.ui.components.PullRefreshGrid(
+                refreshing = refreshing,
+                onRefresh = { onRefresh?.invoke() },
+                modifier = Modifier.fillMaxSize()
+            ) {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(gridColumns),
                 contentPadding = PaddingValues(
@@ -1092,6 +1105,7 @@ private fun AlbumContentView(
                 }
             }
             }
+        }
         }
         }
 

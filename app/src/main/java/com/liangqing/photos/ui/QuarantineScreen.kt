@@ -80,6 +80,11 @@ fun QuarantineScreen(onBack: () -> Unit) {
 
     LaunchedEffect(Unit) { vm.refresh() }
 
+    // 下拉刷新：重新 PROPFIND 隔离区。带最短停留，避免本地几十毫秒返回后指示器一闪而过。
+    val quarantineRefresh = com.tabula.v3.ui.components.rememberRefreshAction {
+        vm.refresh()
+    }
+
     val listing = (vm.state as? QuarantineUiState.Listed)?.listing
     val items = listing?.items.orEmpty()
     val byId = remember(items) { items.associateBy { it.path.value } }
@@ -111,6 +116,9 @@ fun QuarantineScreen(onBack: () -> Unit) {
             else -> "隔离区是空的。"
         },
         onBack = onBack,
+        // 下拉刷新 = 真的重新拉一遍隔离区清单（PROPFIND），不是重画旧列表。
+        onRefresh = quarantineRefresh.second,
+        refreshing = quarantineRefresh.first,
         onOpen = { id, rect -> viewing = byId[id]; viewingRect = rect },
         notice = {
             vm.lastActionMessage?.let { message ->

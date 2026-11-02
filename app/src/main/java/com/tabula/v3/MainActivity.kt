@@ -1515,6 +1515,11 @@ fun TabulaApp(
     }
 
     val albumViewContent: @Composable () -> Unit = {
+        // 下拉刷新 = 真的重读 MediaStore（与"重启 App"同一条路径），不是把旧列表再画一遍。
+        val albumRefresh = com.tabula.v3.ui.components.rememberRefreshAction {
+            // TabulaApp 自己的状态：+1 就会重跑 loadAllData（与"重启 App"同一条路径）。
+            resumeReloadTick++
+        }
         AlbumViewScreen(
             albums = shownAlbums,
             // 图集只认照片表的 id，喂进来的必须是纯照片池，否则同号视频会顶掉封面项
@@ -1522,6 +1527,8 @@ fun TabulaApp(
             getImagesForAlbum = { albumId -> albumManager.getImageIdsForAlbum(albumId) },
             getImageMappingsForAlbum = { albumId -> albumManager.getImageMappingsForAlbum(albumId) },
             featureLookup = mediaFeatures.lookupInterface,
+            onRefresh = albumRefresh.second,
+            refreshing = albumRefresh.first,
             onCreateAlbum = { name, color, emoji ->
                 scope.launch {
                     try {
@@ -1609,7 +1616,10 @@ fun TabulaApp(
 
     val systemAlbumViewContent: @Composable () -> Unit = {
         var bucketImages by remember(selectedBucketName) { mutableStateOf<List<ImageFile>>(emptyList()) }
-        LaunchedEffect(selectedBucketName, recycledKeys) {
+        // 下拉刷新：真的重查 MediaStore（重跑下面那个 LaunchedEffect），不是重画旧列表。
+        var bucketTick by remember { mutableIntStateOf(0) }
+        val bucketRefresh = com.tabula.v3.ui.components.rememberRefreshAction { bucketTick++ }
+        LaunchedEffect(selectedBucketName, recycledKeys, bucketTick) {
             val bucketName = selectedBucketName
             if (bucketName.isNullOrBlank()) {
                 bucketImages = emptyList()
@@ -1635,7 +1645,9 @@ fun TabulaApp(
             showMotionBadges = showMotionBadges,
             playMotionSound = playMotionSound,
             motionSoundVolume = motionSoundVolume,
-            featureLookup = mediaFeatures.lookupInterface
+            featureLookup = mediaFeatures.lookupInterface,
+            onRefresh = bucketRefresh.second,
+            refreshing = bucketRefresh.first
         )
     }
     
@@ -1744,7 +1756,11 @@ fun TabulaApp(
     val phoneOnlyContent: @Composable () -> Unit = {
         com.liangqing.photos.ui.PhoneOnlyCollectionScreen(
             onBack = { currentScreen = AppScreen.DECK },
-            featureLookup = mediaFeatures.lookupInterface
+            featureLookup = mediaFeatures.lookupInterface,
+            // 复用「彻底删除」那条 Activity 级 launcher —— 只有它收得到确认回调。
+            // 之前手机独有页自己 startIntentSenderForResult(REQUEST_TRASH_CONSENT)，
+            // 全 App 没人接收那个请求码，所以"点了删除不起作用"。
+            onRequestTrashConsent = onRequestDeletePermission
         )
     }
 

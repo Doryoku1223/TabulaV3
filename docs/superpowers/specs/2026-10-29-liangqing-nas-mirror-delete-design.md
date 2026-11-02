@@ -1806,3 +1806,25 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
   它们已手工深色化，与 App 观感一致。保持原样。
 - **验证**：编译通过、单测 **508 / 0 failures / 8 skipped**。**三处观感/行为待真机**。
 - 出货包 两清-r117-假按钮修复与去向文案-0.49.3.apk（versionCode 113）。
+
+116. ✅ **r118（下拉刷新全覆盖 + 手机独有删除真修复）**
+- **① 图库各相册页下拉刷新（覆盖全部相册页）**
+  · 新增共享构件 `ui/components/PullRefreshGrid.kt`：`PullRefreshGrid`（Material3 `PullToRefreshBox` 外壳）
+    + `rememberRefreshAction`（**最短 600ms 停留** —— 本地重查常常几十毫秒返回，指示器一闪而过会被当成"没反应"）。
+  · 覆盖面（一处一处接的都是**真实重载**，不是重画旧列表）：
+    - 相册详情页（`AlbumViewScreen`）→ 重跑 `loadAllData()`（与重启 App 同一路径，走 `resumeReloadTick++`）
+    - 系统相册页（`SystemAlbumViewScreen`）→ 重查 MediaStore 该 bucket（页内 `LaunchedEffect` 加 `bucketTick` key）
+    - 四份 NAS 清单页（NAS 独有 / 手机独有 / 大小不同 / 隔离区）→ `MediaBrowser` 内统一包 `PullRefreshGrid`；
+      三份清单的刷新动作是 `vm.scanAndPlan()`（真重扫 NAS+手机），隔离区是 `vm.refresh()`（真 PROPFIND）
+- **② 手机独有清单删除不起作用 —— 根因是回调没人接**
+  · 页面自己 `startIntentSenderForResult(sender, REQUEST_TRASH_CONSENT)` 发起系统确认，
+    但**全 App 没有任何地方接收这个请求码**（只有发送、没有 `onActivityResult`/launcher）。
+  · 更糟的是发出去后立刻 `notifyPhoneOnlyConsentHandled()` 把提示行清掉 ——
+    用户看到的是"点了删除，什么都没发生"，且系统框确认了列表也不刷新。
+  · **修法**：`PhoneOnlyCollectionScreen` 新增 `onRequestTrashConsent`，
+    复用既有的 Activity 级 `onRequestDeletePermission`（`StartIntentSenderForResult` launcher）；
+    结果回到页面后：授权 → Toast「已移入系统最近删除」+ 延迟 1.2s 重扫（系统落库有延迟）；
+    取消 → 如实提示"已取消，照片没有进系统最近删除"。
+- **验证**：编译通过、单测 **508 / 0 failures / 8 skipped**。
+  **端到端待真机**（模拟器验证时被 Chrome 抢前台，未完成下拉与删除的实机确认）。
+- 出货包 两清-r118-下拉刷新与手机独有删除修复-0.50.0.apk（versionCode 114）。

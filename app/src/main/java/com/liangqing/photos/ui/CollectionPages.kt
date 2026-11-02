@@ -1,6 +1,10 @@
 package com.liangqing.photos.ui
 
 import android.app.Activity
+import android.content.IntentSender
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import android.app.Application
 import android.widget.Toast
 import androidx.compose.foundation.background
@@ -62,6 +66,7 @@ import java.time.ZoneId
 @Composable
 fun NasOnlyCollectionScreen(onBack: () -> Unit) {
     val vm: NasSyncViewModel = nasSyncViewModel()
+    val nasRescan = rememberNasRescan(vm)
     val backlog = (vm.state as? SyncUiState.Planned)?.backlog
     val items = backlog?.nasOnly.orEmpty()
     var viewing by remember { mutableStateOf<NasOnlyItem?>(null) }
@@ -99,6 +104,8 @@ fun NasOnlyCollectionScreen(onBack: () -> Unit) {
             else -> "还没有扫描结果。回到「NAS 同步」点一次「扫描并预览」，这里才有清单。"
         },
         onBack = onBack,
+        onRefresh = nasRescan.second,
+        refreshing = nasRescan.first,
         onOpen = { id, rect -> viewing = byId[id]; viewingRect = rect },
         notice = {
             RescanNotice(vm, backlog == null)
@@ -183,10 +190,17 @@ fun NasOnlyCollectionScreen(onBack: () -> Unit) {
 fun PhoneOnlyCollectionScreen(
     onBack: () -> Unit,
     /** 深扫缓存（实况/屏幕录制）。手机侧条目有 content URI，查得到就用；没传就当不知道。 */
-    featureLookup: com.tabula.v3.data.model.MediaFeatureLookup = com.tabula.v3.data.model.MediaFeatureLookup.NONE
+    featureLookup: com.tabula.v3.data.model.MediaFeatureLookup = com.tabula.v3.data.model.MediaFeatureLookup.NONE,
+    /**
+     * 请求系统"移入最近删除"确认。必须由 Activity 级 launcher 发起 ——
+     * 页面自己 `startIntentSenderForResult` 拿不到回调（这是之前"删除不起作用"的根因）。
+     */
+    onRequestTrashConsent: ((IntentSender, (Boolean) -> Unit) -> Unit)? = null
 ) {
     val vm: NasSyncViewModel = nasSyncViewModel()
+    val nasRescan = rememberNasRescan(vm)
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val backlog = (vm.state as? SyncUiState.Planned)?.backlog
     val items = backlog?.phoneOnly.orEmpty()
     var viewing by remember { mutableStateOf<PhoneOnlyItem?>(null) }
@@ -224,6 +238,8 @@ fun PhoneOnlyCollectionScreen(
             else -> "还没有扫描结果。回到「NAS 同步」点一次「扫描并预览」，这里才有清单。"
         },
         onBack = onBack,
+        onRefresh = nasRescan.second,
+        refreshing = nasRescan.first,
         onOpen = { id, rect -> viewing = byId[id]; viewingRect = rect },
         notice = {
             RescanNotice(vm, backlog == null)
@@ -234,11 +250,34 @@ fun PhoneOnlyCollectionScreen(
                     OutlinedButton(
                         onClick = {
                             val sender = vm.pendingConsentRequest()
-                            if (sender != null) {
-                                (context as? Activity)?.startIntentSenderForResult(sender, REQUEST_TRASH_CONSENT, null, 0, 0, 0)
-                                vm.notifyPhoneOnlyConsentHandled()
-                            } else {
+                            if (sender == null) {
                                 Toast.makeText(context, "没有待确认的回收站请求", Toast.LENGTH_SHORT).show()
+                                vm.notifyPhoneOnlyConsentHandled()
+                                return@OutlinedButton
+                            }
+                            // 关键：结果必须收得到。以前这里自己 startIntentSenderForResult，
+                            // 全 App 没人接收那个请求码 —— 系统框确认了也不知道，列表永远不刷新。
+                            // 现在交给 Activity 级 launcher，回调里再收尾。
+                            val onResult: (Boolean) -> Unit = { granted ->
+                                vm.notifyPhoneOnlyConsentHandled()
+                                if (granted) {
+                                    Toast.makeText(context, "已移入系统最近删除", Toast.LENGTH_SHORT).show()
+                                    scope.launch {
+                                        // 系统落库有延迟，稍等一下再重扫，列表才会真的少掉这几项。
+                                        delay(1200)
+                                        vm.scanAndPlan()
+                                    }
+                                } else {
+                                    Toast.makeText(context, "已取消，照片没有进系统最近删除", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                            if (onRequestTrashConsent != null) {
+                                onRequestTrashConsent.invoke(sender, onResult)
+                            } else {
+                                // 没有 launcher 时退回旧路径，但至少不再假装成功。
+                                (context as? Activity)?.startIntentSenderForResult(
+                                    sender, REQUEST_TRASH_CONSENT, null, 0, 0, 0
+                                )
                             }
                         },
                         shape = RoundedCornerShape(12.dp),
@@ -332,6 +371,7 @@ fun SizeMismatchCollectionScreen(
     featureLookup: com.tabula.v3.data.model.MediaFeatureLookup = com.tabula.v3.data.model.MediaFeatureLookup.NONE
 ) {
     val vm: NasSyncViewModel = nasSyncViewModel()
+    val nasRescan = rememberNasRescan(vm)
     val backlog = (vm.state as? SyncUiState.Planned)?.backlog
     val items = backlog?.sizeMismatch.orEmpty()
     var viewing by remember { mutableStateOf<SizeMismatchItem?>(null) }
@@ -367,6 +407,8 @@ fun SizeMismatchCollectionScreen(
             else -> "还没有扫描结果。回到「NAS 同步」点一次「扫描并预览」，这里才有清单。"
         },
         onBack = onBack,
+        onRefresh = nasRescan.second,
+        refreshing = nasRescan.first,
         onOpen = { id, rect -> viewing = byId[id]; viewingRect = rect },
         notice = { RescanNotice(vm, backlog == null) },
         actions = { selected ->
@@ -434,6 +476,29 @@ fun SizeMismatchCollectionScreen(
 private fun nasSyncViewModel(): NasSyncViewModel {
     val application = LocalContext.current.applicationContext as Application
     return viewModel(factory = ViewModelProvider.AndroidViewModelFactory(application))
+}
+
+/**
+ * 四份清单页共用的下拉刷新：**真的重扫** NAS + 手机（`scanAndPlan`），
+ * 不是把旧列表再画一遍。带最短停留时长，避免本地几十毫秒返回后指示器一闪而过。
+ */
+@Composable
+private fun rememberNasRescan(vm: NasSyncViewModel): Pair<Boolean, () -> Unit> {
+    val scope = rememberCoroutineScope()
+    var refreshing by remember { mutableStateOf(false) }
+    val trigger: () -> Unit = {
+        if (!refreshing) {
+            refreshing = true
+            scope.launch {
+                val started = System.currentTimeMillis()
+                runCatching { vm.scanAndPlan() }
+                val elapsed = System.currentTimeMillis() - started
+                if (elapsed < 600L) delay(600L - elapsed)
+                refreshing = false
+            }
+        }
+    }
+    return refreshing to trigger
 }
 
 internal fun formatBytes(bytes: Long): String = when {
