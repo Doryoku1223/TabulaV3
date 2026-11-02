@@ -1596,3 +1596,23 @@ url/authHeader/facts/aspectRatio），与本地 images 二选一；Pager 统一�
     同时图库 NAS 四格数量 **30022 / 0 / 0 / 2126 与全量扫逐项一致** → 剪枝没丢内容。
   · 测试夹具（模拟器 auto_scan_interval）用完已还原为 15。
 - 出货包 两清-r108-目录级剪枝增量扫描-0.46.0.apk（versionCode 104）。
+
+105. ✅ **r109（建议 7）系统相册页补筛选/排序栏**
+- **背景更正**：待办池原文写作"图库大网格接 mediaFeatures"，r107 复核发现描述不准 ——
+  `featureLookup` 在相册详情页**不是**画角标用的（角标一直走 `ImageFeatureDetector` 现探），
+  它是给**类型筛选（实况/屏幕录制）**查 Room 深扫结论用的；而 `SystemAlbumViewScreen`
+  真正缺的是**整条筛选/排序栏**。所以这项按"补筛选栏"落地。
+- **实现（全部复用既有构件，不新造）**：
+  · 状态 `CollectionFilter` + `CollectionSort`，数据映射成 `CollectionEntry`，
+    过滤/排序走 `CollectionFilters.apply` / `CollectionSorts.apply` —— 与相册详情页、四清单页同一套。
+  · 标签行用同一个 `FilterChipMenu`（类型/大小/时间/排序四枚），横向滚动 + 间距与相册详情页逐参数一致。
+  · 深扫类型同样只在选中「实况/屏幕录制」时才查库（上万张逐条查库不值得）。
+  · 筛选生效时提示"显示 X / Y 张"；选中深扫类型时提示"只认深扫结论"。
+  · 筛选/排序变化后 `gridState.scrollToItem(0)`：停在第 400 行看一份只剩 3 张的结果，像"筛坏了"。
+  · **查看器翻页范围改成筛选结果**（原来是全量 `images`）：筛完只剩 3 张却能滑到第 200 张是错的。
+  · MainActivity 传入 `mediaFeatures.lookupInterface`。
+- **验证状态（如实）**：编译通过、480 条单测全绿（筛选/排序逻辑本身早被
+  `CollectionFiltersTest` / `CollectionSortsTest` 覆盖）。
+  **但这一页在模拟器上进不去** —— 该 AVD 没有系统相册分区（502 个相册全落在"其他相册"，
+  `手机图集 0 个`），`onSystemBucketClick` 无入口。**页面观感需真机复验**，未验前不视为已验收。
+- 出货包 两清-r109-系统相册页筛选栏-0.47.0.apk（versionCode 105）。

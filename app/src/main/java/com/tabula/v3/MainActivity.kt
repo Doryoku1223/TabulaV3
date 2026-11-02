@@ -1554,7 +1554,8 @@ fun TabulaApp(
             showHdrBadges = showHdrBadges,
             showMotionBadges = showMotionBadges,
             playMotionSound = playMotionSound,
-            motionSoundVolume = motionSoundVolume
+            motionSoundVolume = motionSoundVolume,
+            featureLookup = mediaFeatures.lookupInterface
         )
     }
     

@@ -60,6 +60,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.Arrangement
+import com.liangqing.photos.ui.CollectionEntry
+import com.liangqing.photos.ui.CollectionFilter
+import com.liangqing.photos.ui.CollectionFilters
+import com.liangqing.photos.ui.CollectionSort
+import com.liangqing.photos.ui.CollectionSorts
+import com.liangqing.photos.ui.FilterChipMenu
+import com.liangqing.photos.ui.SizeBucket
+import com.liangqing.photos.ui.TimeBucket
+import com.liangqing.photos.ui.mimeFromName
+import com.tabula.v3.data.model.MediaClassification
+import com.tabula.v3.data.model.MediaFilter
 
 /**
  * 系统相册详情页
@@ -72,7 +87,9 @@ fun SystemAlbumViewScreen(
     showHdrBadges: Boolean = false,
     showMotionBadges: Boolean = false,
     playMotionSound: Boolean = false,
-    motionSoundVolume: Int = 100
+    motionSoundVolume: Int = 100,
+    /** 深扫结论（实况/屏幕录制）。与相册详情页、四清单页同一份 Room 缓存。 */
+    featureLookup: com.tabula.v3.data.model.MediaFeatureLookup? = null
 ) {
     val isDarkTheme = LocalIsDarkTheme.current
     val context = LocalContext.current
@@ -87,6 +104,39 @@ fun SystemAlbumViewScreen(
     BackHandler(enabled = viewerState != null) {
         viewerState = null
     }
+
+    // 筛选与排序：与相册详情页、四清单页同一套构件与语义（之前这页整条栏都没有，
+    // 同一个相册从"图集"进能筛、从"系统相册"进不能筛）。
+    var filter by remember { mutableStateOf(CollectionFilter()) }
+    var sort by remember { mutableStateOf(CollectionSort.TIME_NEWEST) }
+
+    // 深扫类型（实况/屏幕录制）只在选中它们时才查缓存：上万张逐条查库不值得。
+    val needsFeatureLookup =
+        filter.kind == MediaFilter.LIVE || filter.kind == MediaFilter.SCREEN_RECORDING
+
+    val visibleImages = remember(images, filter, sort, needsFeatureLookup, featureLookup) {
+        val byId = images.associateBy { it.id }
+        val entries = images.map { img ->
+            val feature = if (needsFeatureLookup) featureLookup?.lookup(img.uri.toString()) else null
+            CollectionEntry(
+                id = img.id.toString(),
+                title = img.displayName,
+                subtitle = "",
+                isVideo = img.isVideo,
+                sizeBytes = img.size,
+                timeMillis = img.dateModified,
+                relativePath = img.relativePath,
+                mimeType = img.mimeType ?: mimeFromName(img.displayName),
+                isLive = feature?.isLive,
+                isScreenRecording = feature?.isScreenRecording
+            )
+        }
+        CollectionSorts.apply(CollectionFilters.apply(entries, filter, System.currentTimeMillis()), sort)
+            .mapNotNull { byId[it.id.toLongOrNull()] }
+    }
+
+    // 筛选/排序换了就回到顶部：停在第 400 行看一份只剩 3 张的结果，看起来像"筛坏了"。
+    LaunchedEffect(filter, sort) { gridState.scrollToItem(0) }
 
     Box(
         modifier = Modifier
@@ -129,6 +179,55 @@ fun SystemAlbumViewScreen(
                 }
             }
 
+            // 筛选标签行：与相册详情页 / 四清单页同一构件（类型细分 / 大小 / 时间 / 排序六向）。
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FilterChipMenu(
+                    label = "类型",
+                    value = MediaClassification.labelOf(filter.kind),
+                    active = filter.kind != MediaFilter.ALL,
+                    textColor = textColor,
+                    options = MediaFilter.entries
+                ) { picked -> filter = filter.copy(kind = picked) }
+                FilterChipMenu(
+                    label = "大小",
+                    value = filter.size.label,
+                    active = filter.size != SizeBucket.ALL,
+                    textColor = textColor,
+                    options = SizeBucket.entries
+                ) { picked -> filter = filter.copy(size = picked) }
+                FilterChipMenu(
+                    label = "时间",
+                    value = filter.time.label,
+                    active = filter.time != TimeBucket.ALL,
+                    textColor = textColor,
+                    options = TimeBucket.entries
+                ) { picked -> filter = filter.copy(time = picked) }
+                FilterChipMenu(
+                    label = "排序",
+                    value = sort.label,
+                    active = sort != CollectionSort.TIME_NEWEST,
+                    textColor = textColor,
+                    options = CollectionSort.entries
+                ) { picked -> sort = picked }
+            }
+            if (filter.isActive) {
+                Text(
+                    when {
+                        needsFeatureLookup -> "「实况」「屏幕录制」只认深扫结论；没扫过的图集筛不出这几类。"
+                        else -> "筛选中：显示 ${visibleImages.size} / ${images.size} 张 · 点上方标签可改"
+                    },
+                    fontSize = LqFont.Caption,
+                    color = secondaryTextColor,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
+                )
+            }
+
             // 获取导航栏高度，实现沉浸式效果
             val navBarHeight = WindowInsets.navigationBars
                 .asPaddingValues().calculateBottomPadding()
@@ -145,15 +244,16 @@ fun SystemAlbumViewScreen(
                 state = gridState,
                 modifier = Modifier.weight(1f)
             ) {
-                items(images, key = { it.id }) { image ->
+                items(visibleImages, key = { it.id }) { image ->
                     PhotoGridItem(
                         image = image,
                         showHdrBadge = showHdrBadges,
                         showMotionBadge = showMotionBadges,
                         onClick = { sourceRect ->
-                            val index = images.indexOf(image).coerceAtLeast(0)
+                            // 翻页范围 = 当前筛选结果，否则筛完只剩 3 张却能滑到第 200 张。
+                            val index = visibleImages.indexOf(image).coerceAtLeast(0)
                             viewerState = SwipeableViewerState(
-                                images = images,
+                                images = visibleImages,
                                 initialIndex = index,
                                 sourceRect = sourceRect
                             )
