@@ -349,12 +349,13 @@ fun SettingsScreen(
 
                 Divider(isDarkTheme)
 
-                // 彻底删除方式：两层回收站的最后一层怎么删
+                // 彻底删除方式：r114 起它只决定回收站弹窗里**哪一项是默认**，
+                // 不再替用户决定去向 —— 去向改到回收站点「彻底删除」时当场选。
                 SettingsItem(
                     icon = Icons.Outlined.DeleteSweep,
                     iconTint = Color(0xFF0A84FF),
-                    title = "彻底删除方式",
-                    value = if (preferences.isRecycleDeleteViaSystem) "经系统最近删除" else "直接删除",
+                    title = "彻底删除默认去向",
+                    value = if (preferences.isRecycleDeleteViaSystem) "经系统最近删除（弹窗仍会问）" else "直接删除（弹窗仍会问）",
                     textColor = textColor,
                     secondaryTextColor = secondaryTextColor,
                     onClick = { showDeleteModeSheet = true }

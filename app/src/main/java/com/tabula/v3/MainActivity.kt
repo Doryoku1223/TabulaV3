@@ -432,9 +432,25 @@ fun TabulaApp(
     var allImages by remember { mutableStateOf<List<ImageFile>>(emptyList()) }
     // 用于主界面卡片整理的媒体列表（排除已归类到 Tabula 图集的照片；视频不属于图集，全量进池）
     var imagesForSorting by remember { mutableStateOf<List<ImageFile>>(emptyList()) }
-    // 图集界面只看照片：图集存的是照片表的 id，掺进同号视频会把封面和数量算错
-    val photosForAlbums = remember(allImages) { allImages.filterNot { it.isVideo } }
     var deletedImages by remember { mutableStateOf<List<ImageFile>>(emptyList()) }
+
+    // 回收站「彻底删除」的去向选择弹窗；null = 未打开。
+    var pendingTrashChoice by remember { mutableStateOf<List<ImageFile>?>(null) }
+
+    // 软删的照片**文件仍在 MediaStore 里**，所以每个列表都必须先减掉回收站中的项 ——
+    // 否则用户看到的就是"删了又回来了"。此前牌堆上滑只改内存、没有这层过滤，
+    // 重启或刷新后照片会重新出现在牌堆和相册里（这次一起补上）。
+    val recycledKeys = remember(deletedImages) {
+        com.liangqing.photos.recycle.RecycleVisibility.keysOf(deletedImages)
+    }
+    val visibleImages = remember(allImages, recycledKeys) {
+        com.liangqing.photos.recycle.RecycleVisibility.hide(allImages, recycledKeys)
+    }
+    val visibleForSorting = remember(imagesForSorting, recycledKeys) {
+        com.liangqing.photos.recycle.RecycleVisibility.hide(imagesForSorting, recycledKeys)
+    }
+    // 图集界面只看照片：图集存的是照片表的 id，掺进同号视频会把封面和数量算错
+    val photosForAlbums = remember(visibleImages) { visibleImages.filterNot { it.isVideo } }
     var systemBuckets by remember { mutableStateOf<List<LocalImageRepository.SystemBucket>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     // 视频在照片之后后台装载：装载期间牌堆底部给一句轻提示
@@ -501,6 +517,19 @@ fun TabulaApp(
     val recommendationEngine = remember { RecommendationEngine.getInstance(context) }
     val albumCleanupEngine = remember { AlbumCleanupEngine.getInstance(context) }
     val albums by albumManager.albums.collectAsState()
+
+    // 图集卡与系统相册行上的「N 张」来自 MediaStore 聚合计数，不会自己减掉回收站里的项。
+    // 软删之后不做这一步就会出现"点进去少一张、外面数字没变"—— 两处显示必须一起扣。
+    // 相册 ↔ 系统目录的对应关系沿用既有的那套判断（路径末段等于 bucketDisplayName）。
+    val recycledByBucket = remember(deletedImages) {
+        com.liangqing.photos.recycle.RecycleVisibility.countByBucket(deletedImages)
+    }
+    val shownAlbums = remember(albums, recycledByBucket) {
+        com.liangqing.photos.recycle.RecycleVisibility.adjustAlbumCounts(albums, recycledByBucket)
+    }
+    val shownBuckets = remember(systemBuckets, recycledByBucket) {
+        com.liangqing.photos.recycle.RecycleVisibility.adjustBucketCounts(systemBuckets, recycledByBucket)
+    }
     val albumMappings by albumManager.mappings.collectAsState()
     val excludedAlbumCount by albumManager.excludedAlbumCount.collectAsState()
     val hiddenAlbumCount by albumManager.hiddenAlbumCount.collectAsState()
@@ -677,8 +706,16 @@ fun TabulaApp(
     
     /**
      * Batch delete
+     *
+     * `recordToRecycleBin` 默认开：从相册页删要进 App 回收站。
+     * 但**从回收站里「彻底删除」时必须关掉** —— 否则删完又把自己加回回收站，
+     * 靠"调用方随后再移除"的先后顺序撑着，一改动就漏。
      */
-    fun performDeleteBatch(images: List<ImageFile>, onResult: (Boolean) -> Unit) {
+    fun performDeleteBatch(
+        images: List<ImageFile>,
+        recordToRecycleBin: Boolean = true,
+        onResult: (Boolean) -> Unit
+    ) {
         if (images.isEmpty()) {
             onResult(true)
             return
@@ -694,7 +731,7 @@ fun TabulaApp(
                     // 相册页批量删除的照片也要进 App 内回收站（修"回收站空白"bug）
                     val deletedSet = result.deleted
                     val deletedFiles = images.filter { deletedSet.contains(it.uri) }
-                    if (deletedFiles.isNotEmpty()) {
+                    if (recordToRecycleBin && deletedFiles.isNotEmpty()) {
                         deletedImages = deletedImages + deletedFiles.map { it.copy(deletedAt = System.currentTimeMillis()) }
                         scope.launch { recycleBinManager.addAllToRecycleBin(deletedFiles) }
                     }
@@ -711,7 +748,7 @@ fun TabulaApp(
                                 recordCullIntent(images, actuallyDeleted)
                                 val deletedSet = actuallyDeleted
                                 val deletedFiles = images.filter { deletedSet.contains(it.uri) }
-                                if (deletedFiles.isNotEmpty()) {
+                                if (recordToRecycleBin && deletedFiles.isNotEmpty()) {
                                     deletedImages = deletedImages + deletedFiles.map { it.copy(deletedAt = System.currentTimeMillis()) }
                                     scope.launch { recycleBinManager.addAllToRecycleBin(deletedFiles) }
                                 }
@@ -738,14 +775,21 @@ fun TabulaApp(
      * @param onResult 回调，返回成功删除的 URI 列表
      */
     /**
-     * 回收站的「彻底删除」：按用户设置分流。
+     * 回收站的「彻底删除」：去向由**用户在回收站当场选**，不再只看设置里的开关。
+     *
      * direct = 直接删（performDeleteBatch）；system = 移入系统「最近删除」（多一层保险，
-     * 系统弹一次确认，30 天内还能从系统相册捞回）。成功后都从 App 内回收站移除——
-     * system 模式下条目已进系统回收站，App 内不再重复展示。
+     * 系统弹一次确认，30 天内还能从系统相册捞回）。成功后都从 App 内回收站移除。
+     *
+     * 设置页那个开关仍然生效，但降级为**弹窗里的默认高亮项**：它决定预选哪一个，
+     * 不再替用户决定去向 —— 两处都能定去向会互相打架。
      */
-    fun performTrashDelete(images: List<ImageFile>, onResult: (Boolean) -> Unit) {
+    fun performTrashDelete(
+        images: List<ImageFile>,
+        via: TrashDestination = if (preferences.isRecycleDeleteViaSystem) TrashDestination.SYSTEM else TrashDestination.DIRECT,
+        onResult: (Boolean) -> Unit = {}
+    ) {
         if (images.isEmpty()) { onResult(true); return }
-        if (preferences.isRecycleDeleteViaSystem) {
+        if (via == TrashDestination.SYSTEM) {
             scope.launch {
                 val result = fileOperationManager.moveImagesToTrash(images.map { it.uri })
                 when (result) {
@@ -761,7 +805,30 @@ fun TabulaApp(
                 }
             }
         } else {
-            performDeleteBatch(images, onResult)
+            // 从回收站里往外删：不要再把条目塞回回收站。
+            performDeleteBatch(images, recordToRecycleBin = false, onResult = onResult)
+        }
+    }
+
+    /**
+     * 用户在弹窗里选定去向后的收尾：真删成功才把条目从回收站摘掉，
+     * 失败要留在原地并说清楚 —— 静默消失是最糟的结果。
+     */
+    fun commitTrashDelete(targets: List<ImageFile>, via: TrashDestination) {
+        performTrashDelete(targets, via) { success ->
+            if (!success) {
+                Toast.makeText(context, "删除未完成，${targets.size} 项仍留在回收站", Toast.LENGTH_LONG).show()
+                return@performTrashDelete
+            }
+            val keys = targets.map { it.key }.toSet()
+            deletedImages = deletedImages.filter { it.key !in keys }
+            allImages = allImages.filter { it.key !in keys }
+            imagesForSorting = imagesForSorting.filter { it.key !in keys }
+            scope.launch {
+                recycleBinManager.removeAllFromRecycleBin(targets)
+                // 直接删的那条路会真的动文件，图集计数需要重算
+                albumManager.refreshAlbumsFromSystem()
+            }
         }
     }
 
@@ -816,8 +883,8 @@ fun TabulaApp(
         DeckScreen(
             // 照片与视频合并在同一个整理池里（imagesForSorting：排除已归类到 Tabula 图集的照片 + 全部视频），
             // 具体整理哪一类由「整理范围 → 类型」决定，不再靠单独的「改整理视频」开关换池子。
-            allImages = imagesForSorting,
-            allImagesForCleanup = allImages,
+            allImages = visibleForSorting,
+            allImagesForCleanup = visibleImages,
             batchSize = currentBatchSize,
             isLoading = isLoading,
             videosLoading = videosLoading,
@@ -854,8 +921,8 @@ fun TabulaApp(
                 selectedAlbumId = album.id
                 currentScreen = AppScreen.ALBUM_VIEW
             },
-            albums = albums,
-            systemBuckets = systemBuckets,
+            albums = shownAlbums,
+            systemBuckets = shownBuckets,
             onAlbumSelect = { imageId, imageUri, albumId ->
                  scope.launch {
                      // 先提交之前的 pending action（如果有）
@@ -1063,52 +1130,45 @@ fun TabulaApp(
         RecycleBinScreen(
             deletedImages = deletedImages,
             onRestore = { image ->
-                deletedImages = deletedImages.toMutableList().apply { remove(image) }
-                allImages = allImages + image
-                // 恢复图片时也添加回待整理列表（如果不是 Tabula 图集内的照片）
-                // 简单起见，检查 bucketDisplayName 是否不在 albums 列表中
-                // 注意：这只是近似判断，更准确的需要查询 RELATIVE_PATH
-                val isInTabulaAlbum = albums.any { album -> 
-                    album.systemAlbumPath?.trimEnd('/')?.substringAfterLast('/') == image.bucketDisplayName 
-                }
-                if (!isInTabulaAlbum) {
-                    imagesForSorting = imagesForSorting + image
-                }
+                // 恢复前先问文件还在不在：老版本是「先真删再记回收站」的，
+                // 那批遗留条目文件早没了，直接放回去只会多一张点不开的假照片。
                 scope.launch {
+                    if (!com.liangqing.photos.recycle.RecycleVisibility.stillOnPhone(
+                            context.contentResolver, image
+                        )
+                    ) {
+                        Toast.makeText(
+                            context,
+                            "「${image.displayName}」的文件已不在手机上，无法恢复，已从回收站移除",
+                            Toast.LENGTH_LONG
+                        ).show()
+                        deletedImages = deletedImages.toMutableList().apply { remove(image) }
+                        recycleBinManager.removeFromRecycleBin(image)
+                        return@launch
+                    }
+                    deletedImages = deletedImages.toMutableList().apply { remove(image) }
+                    // 软删期间它一直留在 allImages 里（只是被过滤掉），所以这里只补缺、不重复加。
+                    if (allImages.none { it.key == image.key }) allImages = allImages + image
+                    // 恢复图片时也添加回待整理列表（如果不是 Tabula 图集内的照片）
+                    // 简单起见，检查 bucketDisplayName 是否不在 albums 列表中
+                    // 注意：这只是近似判断，更准确的需要查询 RELATIVE_PATH
+                    val isInTabulaAlbum = albums.any { album ->
+                        album.systemAlbumPath?.trimEnd('/')?.substringAfterLast('/') == image.bucketDisplayName
+                    }
+                    if (!isInTabulaAlbum && imagesForSorting.none { it.key == image.key }) {
+                        imagesForSorting = imagesForSorting + image
+                    }
                     recycleBinManager.removeFromRecycleBin(image)
                 }
                 Log.d("TabulaApp", "Restored: ${image.displayName}")
             },
-            onPermanentDelete = { image ->
-                performTrashDelete(listOf(image)) { success ->
-                    if (success) {
-                        deletedImages = deletedImages.toMutableList().apply { remove(image) }
-                        scope.launch {
-                            recycleBinManager.removeFromRecycleBin(image)
-                        }
-                    }
-                }
-            },
-            onPermanentDeleteBatch = { images ->
-                performTrashDelete(images) { success ->
-                    if (success) {
-                        deletedImages = deletedImages.toMutableList().apply { removeAll(images) }
-                        scope.launch {
-                            recycleBinManager.removeAllFromRecycleBin(images)
-                        }
-                    }
-                }
-            },
+            // 三个删除入口都不再直接删，统一先弹「去向」选择：
+            // 软删之后文件一直留在手机上，去向必须由用户此刻决定，不能由设置页替他决定。
+            onPermanentDelete = { image -> pendingTrashChoice = listOf(image) },
+            onPermanentDeleteBatch = { images -> pendingTrashChoice = images },
             onClearAll = {
                 val imagesToDelete = deletedImages
-                performTrashDelete(imagesToDelete) { success ->
-                    if (success) {
-                        scope.launch {
-                            recycleBinManager.clearRecycleBin()
-                        }
-                        deletedImages = emptyList()
-                    }
-                }
+                pendingTrashChoice = imagesToDelete
             },
             onNavigateBack = {
                 currentScreen = AppScreen.DECK
@@ -1308,7 +1368,7 @@ fun TabulaApp(
         }
         
         AlbumTagManagementScreen(
-            albums = albums,
+            albums = shownAlbums,
             excludedAlbumIds = excludedIds,
             preferences = preferences,
             onReorderAlbums = { newOrder ->
@@ -1428,7 +1488,7 @@ fun TabulaApp(
 
     val albumViewContent: @Composable () -> Unit = {
         AlbumViewScreen(
-            albums = albums,
+            albums = shownAlbums,
             // 图集只认照片表的 id，喂进来的必须是纯照片池，否则同号视频会顶掉封面项
             allImages = photosForAlbums,
             getImagesForAlbum = { albumId -> albumManager.getImageIdsForAlbum(albumId) },
@@ -1506,24 +1566,14 @@ fun TabulaApp(
                 // 找到对应的 ImageFile
                 val imagesToDelete = allImages.filter { it.key in imageKeys }
                 if (imagesToDelete.isNotEmpty()) {
-                    // 执行永久删除操作
-                    performDeleteBatch(imagesToDelete) { success ->
-                        if (success) {
-                            // 从 allImages 中移除
-                            val deletedKeys = imagesToDelete.map { it.key }.toSet()
-                            allImages = allImages.filter { it.key !in deletedKeys }
-                            imagesForSorting = imagesForSorting.filter { it.key !in deletedKeys }
-                            
-                            // 刷新图集信息（更新 imageCount 等，确保与系统相册同步）
-                            scope.launch {
-                                albumManager.refreshAlbumsFromSystem()
-                            }
-                            
-                            Toast.makeText(context, "已永久删除 ${imagesToDelete.size} 张图片", Toast.LENGTH_SHORT).show()
-                        } else {
-                            Toast.makeText(context, "删除失败", Toast.LENGTH_SHORT).show()
-                        }
-                    }
+                    // 软删：与牌堆上滑同一套语义 —— 文件留在原处，只记进 App 回收站，
+                    // 由回收站决定最终去向（彻底删除 / 进系统最近删除）。
+                    // 以前这里直接 createDeleteRequest 真删，于是「回收站里再选去向」
+                    // 物理上做不到（文件已经没了），点「恢复」也是假的。
+                    val now = System.currentTimeMillis()
+                    deletedImages = deletedImages + imagesToDelete.map { it.copy(deletedAt = now) }
+                    scope.launch { recycleBinManager.addAllToRecycleBin(imagesToDelete) }
+                    Toast.makeText(context, "已移入回收站 ${imagesToDelete.size} 张", Toast.LENGTH_SHORT).show()
                 }
             }
         )
@@ -1531,20 +1581,22 @@ fun TabulaApp(
 
     val systemAlbumViewContent: @Composable () -> Unit = {
         var bucketImages by remember(selectedBucketName) { mutableStateOf<List<ImageFile>>(emptyList()) }
-        LaunchedEffect(selectedBucketName) {
+        LaunchedEffect(selectedBucketName, recycledKeys) {
             val bucketName = selectedBucketName
             if (bucketName.isNullOrBlank()) {
                 bucketImages = emptyList()
                 return@LaunchedEffect
             }
 
-            bucketImages = runCatching {
+            val loaded = runCatching {
                 withContext(Dispatchers.IO) {
                     LocalImageRepository(context).getImagesByBucket(bucketName)
                 }
             }.onFailure { error ->
                 Log.e("TabulaApp", "Failed to load system bucket: $bucketName", error)
             }.getOrDefault(emptyList())
+            // 系统相册页同样要减掉回收站里的项，否则软删的照片在这里"复活"。
+            bucketImages = com.liangqing.photos.recycle.RecycleVisibility.hide(loaded, recycledKeys)
         }
         
         SystemAlbumViewScreen(
@@ -1717,6 +1769,45 @@ fun TabulaApp(
             foregroundContent = foregroundContent ?: {}
         )
         
+        // ========== 回收站「彻底删除」的去向选择 ==========
+        pendingTrashChoice?.let { targets ->
+            val defaultSystem = preferences.isRecycleDeleteViaSystem
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { pendingTrashChoice = null },
+                title = { Text("彻底删除 ${targets.size} 项") },
+                text = {
+                    Text(
+                        "选一个去向：\n" +
+                            "· 系统最近删除 —— 弹一次系统确认，30 天内还能从系统相册捞回\n" +
+                            "· 直接删除 —— 不留后路\n\n" +
+                            "设置页的「彻底删除方式」只决定哪一项标为默认。"
+                    )
+                },
+                confirmButton = {
+                    androidx.compose.material3.TextButton(
+                        onClick = {
+                            val chosen = targets
+                            pendingTrashChoice = null
+                            commitTrashDelete(chosen, TrashDestination.SYSTEM)
+                        }
+                    ) {
+                        Text(if (defaultSystem) "移入系统最近删除（默认）" else "移入系统最近删除")
+                    }
+                },
+                dismissButton = {
+                    androidx.compose.material3.TextButton(
+                        onClick = {
+                            val chosen = targets
+                            pendingTrashChoice = null
+                            commitTrashDelete(chosen, TrashDestination.DIRECT)
+                        }
+                    ) {
+                        Text(if (defaultSystem) "直接删除" else "直接删除（默认）")
+                    }
+                }
+            )
+        }
+
         // ========== 原图删除提醒对话框 ==========
         if (showSourceImageDeletionDialog) {
             SourceImageDeletionDialog(
@@ -1928,4 +2019,13 @@ private fun PermissionRequestScreen(
             }
         }
     }
+}
+
+/** 回收站「彻底删除」的去向。 */
+enum class TrashDestination {
+    /** 直接删掉，不留后路。 */
+    DIRECT,
+
+    /** 进系统「最近删除」，30 天内还能从系统相册捞回。 */
+    SYSTEM
 }
