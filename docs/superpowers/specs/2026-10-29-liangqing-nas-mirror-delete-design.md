@@ -2060,3 +2060,18 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
 - 至此主题 2 三轮覆盖：设置页、NAS 同步页、回收站、整理范围、手机独有空态、NAS 独有选择态、
   隔离区选择态 —— 全 App 主要页面审计完毕，仅剩 P4（相册页上下文菜单，语义不同不强改）。
 - 本轮纯审计零代码改动，不出新包不升版本。
+
+131. ✅ **r133（用户拍板专项）DeckContent 寄存器手术：253 → 185，闪退地雷排除**
+- **背景**：dex 体检 DeckContent=253（ART 上限 255），差 2 就是 r120 式 VerifyError 闪退；
+  用户拍板做专项手术。
+- **手术**：DeckContent 底部 200 行（按 TagSelectionMode 展开的三种标签模式 UI：
+  SWIPE_AUTO 剩余提示+归类选择器 / FIXED_TAP 固定标签栏 / LIST_POPUP 提示）整体抽到新文件
+  `ui/screens/DeckTagModeArea.kt`。参数 16 个（状态/数据/回调三类），FixedTagBar 的写状态
+  逻辑改为 `onPickFixedTagAlbum(album, albumIndex)` 回调（DeckContent 实现，保持 remember
+  归属不变）；`onFixedTagAnimationComplete`（Genie 动画收尾）仍留在 DeckContent——它属于
+  SwipeableCardStack 联动不属于底部区。
+- **效果**：DeckContent 寄存器 **253 → 185**（余量 70，彻底脱险）；DeckScreen.kt 3066 → 2899 行。
+  DeckScreen 主函数仍 252 —— 同法可治（TopBar 参数块/归类状态组），下一轮继续。
+- **行为回归（模拟器）**：装机启动无 VerifyError/崩溃；牌堆渲染正常；上滑删除 14→13 张、
+  底部剩余计数（DeckTagModeArea 渲染）正确联动；单测基线 **531/0/8** 全过。
+- 出货包 两清-r133-DeckContent寄存器手术-0.52.0.apk（versionCode 127，小版本升 0.52.0）。

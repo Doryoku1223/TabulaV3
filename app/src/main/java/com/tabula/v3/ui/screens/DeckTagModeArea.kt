@@ -1,0 +1,248 @@
+package com.tabula.v3.ui.screens
+
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.tabula.v3.ui.components.AlbumDropTarget
+import com.tabula.v3.ui.components.FixedTagBar
+import com.tabula.v3.data.model.Album
+import com.tabula.v3.data.model.ImageFile
+import com.tabula.v3.data.preferences.TagSelectionMode
+import com.tabula.v3.ui.components.TagPosition
+import com.tabula.v3.ui.theme.LqFont
+
+/**
+ * 牌堆卡片下方按标签选择模式展开的三种底部区域（SWIPE_AUTO / FIXED_TAP / LIST_POPUP），
+ * 从 DeckContent 抽出（夜间主题 3，r133）——那里寄存器 253 贴 ART 255 上限（r120 闪退同因），
+ * 这 200 行 UI 块是它最大的一块。行为一字未改。
+ */
+@Composable
+internal fun DeckTagModeArea(
+    tagSelectionMode: TagSelectionMode,
+    isClassifyMode: Boolean,
+    isAlbumCleanupMode: Boolean,
+    remaining: Int,
+    videosLoading: Boolean,
+    textColor: Color,
+    albums: List<Album>,
+    selectedAlbumIndex: Int,
+    currentImage: ImageFile?,
+    tagPositions: MutableMap<Int, TagPosition>,
+    tagsPerRow: Int,
+    onPickFixedTagAlbum: (Album, Int) -> Unit,
+    onSwipeClassifyToAlbum: (ImageFile, Album) -> Unit,
+    onAddAlbumClick: (ImageFile?) -> Unit
+) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        // ========== 模式一：下滑自动选择 ==========
+        if (tagSelectionMode == TagSelectionMode.SWIPE_AUTO) {
+            // 正常模式：显示剩余提示
+            androidx.compose.animation.AnimatedVisibility(
+                visible = !isClassifyMode,
+                enter = fadeIn(),
+                exit = fadeOut()
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.Bottom,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    // 卡片下方统一显示当前批次剩余张数
+                    // 图集清理模式的组数信息已在左上角TopBar显示
+                    val statusText = if (isAlbumCleanupMode) {
+                        "这一组还剩 $remaining 张照片"
+                    } else {
+                        "${remaining} 张待整理"
+                    }
+                    Text(
+                        text = statusText,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            letterSpacing = 2.sp,
+                            fontWeight = FontWeight.Medium
+                        ),
+                        color = textColor.copy(alpha = 0.5f),
+                        fontSize = LqFont.Caption
+                    )
+                    // 视频在照片之后后台装载：给一句轻提示，让"怎么视频还没出现"有答案。
+                    if (videosLoading) {
+                        Text(
+                            text = "视频后台装载中…",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = textColor.copy(alpha = 0.4f),
+                            fontSize = LqFont.Micro
+                        )
+                    }
+                    // 底部留白，为切换按钮预留空间
+                    Spacer(modifier = Modifier.height(96.dp))
+                }
+            }
+
+            // 归类模式：显示标签选择器
+            // 使用 AnimatedVisibility 控制整个显示/隐藏，确保退出动画能正常执行
+            androidx.compose.animation.AnimatedVisibility(
+                visible = isClassifyMode,
+                enter = fadeIn(
+                    animationSpec = tween(
+                        durationMillis = 250,
+                        easing = FastOutSlowInEasing
+                    )
+                ) + slideInVertically(
+                    animationSpec = tween(
+                        durationMillis = 300,
+                        easing = FastOutSlowInEasing
+                    ),
+                    initialOffsetY = { it / 2 }  // 从下方滑入
+                ) + scaleIn(
+                    animationSpec = tween(
+                        durationMillis = 250,
+                        easing = FastOutSlowInEasing
+                    ),
+                    initialScale = 0.92f
+                ),
+                exit = fadeOut(
+                    animationSpec = tween(
+                        durationMillis = 200,
+                        easing = FastOutLinearInEasing
+                    )
+                ) + slideOutVertically(
+                    animationSpec = tween(
+                        durationMillis = 250,
+                        easing = FastOutLinearInEasing
+                    ),
+                    targetOffsetY = { it / 3 }  // 向下滑出
+                ) + scaleOut(
+                    animationSpec = tween(
+                        durationMillis = 200,
+                        easing = FastOutLinearInEasing
+                    ),
+                    targetScale = 0.95f
+                )
+            ) {
+                AlbumDropTarget(
+                    albums = albums,
+                    selectedIndex = selectedAlbumIndex,
+                    onTagPositionChanged = { index, tagPosition ->
+                        // 直接更新 Map，mutableStateMapOf 只会触发依赖该 key 的重组
+                        tagPositions[index] = tagPosition
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    tagsPerRow = tagsPerRow
+                )
+            }
+        }
+
+        // ========== 模式二：固定标签点击 ==========
+        if (tagSelectionMode == TagSelectionMode.FIXED_TAP) {
+            Column(
+                modifier = Modifier.fillMaxSize()
+            ) {
+                // 剩余提示（减少间距让标签往上）
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    // 卡片下方统一显示当前批次剩余张数
+                    val statusText = if (isAlbumCleanupMode) {
+                        "这一组还剩 $remaining 张照片"
+                    } else {
+                        "${remaining} 张待整理"
+                    }
+                    Text(
+                        text = statusText,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            letterSpacing = 2.sp,
+                            fontWeight = FontWeight.Medium
+                        ),
+                        color = textColor.copy(alpha = 0.5f),
+                        fontSize = LqFont.Caption
+                    )
+                }
+
+                // 固定标签栏（过滤掉隐藏的图集）
+                val visibleAlbums = albums.filter { !it.isHidden }
+                FixedTagBar(
+                    albums = visibleAlbums,
+                    onAlbumClick = { album ->
+                        currentImage?.let { image ->
+                            // 找到相册在可见列表中的索引（+1 因为索引0是新建按钮）
+                            val albumIndex = visibleAlbums.indexOf(album) + 1
+                            // 设置待归类的相册和触发索引
+                            onPickFixedTagAlbum(album, albumIndex)
+                        }
+                    },
+                    onCreateNewAlbumClick = {
+                        onAddAlbumClick(currentImage)
+                    },
+                    onTagPositionChanged = { index, tagPosition ->
+                        // 直接更新 Map，mutableStateMapOf 只会触发依赖该 key 的重组
+                        tagPositions[index] = tagPosition
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                // 底部留白，为模式切换按钮预留空间
+                Spacer(modifier = Modifier.weight(1f))
+            }
+        }
+
+        // ========== 模式三：弹层列表选择 ==========
+        if (tagSelectionMode == TagSelectionMode.LIST_POPUP) {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.Bottom,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                // 剩余提示 + 下滑归类提示
+                val statusText = if (isAlbumCleanupMode) {
+                    "这一组还剩 $remaining 张照片"
+                } else {
+                    "${remaining} 张待整理"
+                }
+                Text(
+                    text = statusText,
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        letterSpacing = 2.sp,
+                        fontWeight = FontWeight.Medium
+                    ),
+                    color = textColor.copy(alpha = 0.5f),
+                    fontSize = LqFont.Caption
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "↓ 下滑选择图集",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = textColor.copy(alpha = 0.35f),
+                    fontSize = LqFont.Micro
+                )
+                // 底部留白，为切换按钮预留空间
+                Spacer(modifier = Modifier.height(96.dp))
+            }
+        }
+    }
+}

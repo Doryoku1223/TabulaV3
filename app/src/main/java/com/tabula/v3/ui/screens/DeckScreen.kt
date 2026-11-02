@@ -2284,201 +2284,34 @@ private fun DeckContent(
             }
 
             // 底部固定高度区域 - 保持布局稳定，避免下滑时整体移动
+            // （三模式标签 UI 已抽到 DeckTagModeArea.kt，r133 —— DeckContent 寄存器 253 贴线降压）
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(180.dp) // 固定高度（增加高度以避免标签被遮挡）
             ) {
-                // ========== 模式一：下滑自动选择 ==========
-                if (tagSelectionMode == TagSelectionMode.SWIPE_AUTO) {
-                    // 正常模式：显示剩余提示
-                    androidx.compose.animation.AnimatedVisibility(
-                        visible = !isClassifyMode,
-                        enter = androidx.compose.animation.fadeIn(),
-                        exit = androidx.compose.animation.fadeOut()
-                    ) {
-                        Column(
-                            modifier = Modifier.fillMaxSize(),
-                            verticalArrangement = Arrangement.Bottom,
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            // 卡片下方统一显示当前批次剩余张数
-                            // 图集清理模式的组数信息已在左上角TopBar显示
-                            val statusText = if (isAlbumCleanupMode) {
-                                "这一组还剩 $remaining 张照片"
-                            } else {
-                                "${remaining} 张待整理"
-                            }
-                            Text(
-                                text = statusText,
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    letterSpacing = 2.sp,
-                                    fontWeight = FontWeight.Medium
-                                ),
-                                color = textColor.copy(alpha = 0.5f),
-                                fontSize = LqFont.Caption
-                            )
-                            // 视频在照片之后后台装载：给一句轻提示，让"怎么视频还没出现"有答案。
-                            if (videosLoading) {
-                                Text(
-                                    text = "视频后台装载中…",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = textColor.copy(alpha = 0.4f),
-                                    fontSize = LqFont.Micro
-                                )
-                            }
-                            // 底部留白，为切换按钮预留空间
-                            Spacer(modifier = Modifier.height(96.dp))
-                        }
-                    }
-                    
-                    // 归类模式：显示标签选择器
-                    // 使用 AnimatedVisibility 控制整个显示/隐藏，确保退出动画能正常执行
-                    androidx.compose.animation.AnimatedVisibility(
-                        visible = isClassifyMode,
-                        enter = androidx.compose.animation.fadeIn(
-                            animationSpec = androidx.compose.animation.core.tween(
-                                durationMillis = 250,
-                                easing = androidx.compose.animation.core.FastOutSlowInEasing
-                            )
-                        ) + androidx.compose.animation.slideInVertically(
-                            animationSpec = androidx.compose.animation.core.tween(
-                                durationMillis = 300,
-                                easing = androidx.compose.animation.core.FastOutSlowInEasing
-                            ),
-                            initialOffsetY = { it / 2 }  // 从下方滑入
-                        ) + androidx.compose.animation.scaleIn(
-                            animationSpec = androidx.compose.animation.core.tween(
-                                durationMillis = 250,
-                                easing = androidx.compose.animation.core.FastOutSlowInEasing
-                            ),
-                            initialScale = 0.92f
-                        ),
-                        exit = androidx.compose.animation.fadeOut(
-                            animationSpec = androidx.compose.animation.core.tween(
-                                durationMillis = 200,
-                                easing = androidx.compose.animation.core.FastOutLinearInEasing
-                            )
-                        ) + androidx.compose.animation.slideOutVertically(
-                            animationSpec = androidx.compose.animation.core.tween(
-                                durationMillis = 250,
-                                easing = androidx.compose.animation.core.FastOutLinearInEasing
-                            ),
-                            targetOffsetY = { it / 3 }  // 向下滑出
-                        ) + androidx.compose.animation.scaleOut(
-                            animationSpec = androidx.compose.animation.core.tween(
-                                durationMillis = 200,
-                                easing = androidx.compose.animation.core.FastOutLinearInEasing
-                            ),
-                            targetScale = 0.95f
-                        )
-                    ) {
-                        AlbumDropTarget(
-                            albums = albums,
-                            selectedIndex = selectedAlbumIndex,
-                            onTagPositionChanged = { index, tagPosition ->
-                                // 直接更新 Map，mutableStateMapOf 只会触发依赖该 key 的重组
-                                tagPositions[index] = tagPosition
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            tagsPerRow = tagsPerRow
-                        )
-                    }
-                }
-                
-                // ========== 模式二：固定标签点击 ==========
-                if (tagSelectionMode == TagSelectionMode.FIXED_TAP) {
-                    Column(
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        // 剩余提示（减少间距让标签往上）
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 4.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            // 卡片下方统一显示当前批次剩余张数
-                            val statusText = if (isAlbumCleanupMode) {
-                                "这一组还剩 $remaining 张照片"
-                            } else {
-                                "${remaining} 张待整理"
-                            }
-                            Text(
-                                text = statusText,
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    letterSpacing = 2.sp,
-                                    fontWeight = FontWeight.Medium
-                                ),
-                                color = textColor.copy(alpha = 0.5f),
-                                fontSize = LqFont.Caption
-                            )
-                        }
-                        
-                        // 固定标签栏（过滤掉隐藏的图集）
-                        val visibleAlbums = albums.filter { !it.isHidden }
-                        FixedTagBar(
-                            albums = visibleAlbums,
-                            onAlbumClick = { album ->
-                                currentImage?.let { image ->
-                                    // 找到相册在可见列表中的索引（+1 因为索引0是新建按钮）
-                                    val albumIndex = visibleAlbums.indexOf(album) + 1
-                                    // 设置待归类的相册和触发索引
-                                    pendingFixedTagAlbum = album
-                                    fixedTagTriggerIndex = albumIndex
-                                }
-                            },
-                            onCreateNewAlbumClick = {
-                                onAddAlbumClick(currentImage)
-                            },
-                            onTagPositionChanged = { index, tagPosition ->
-                                // 直接更新 Map，mutableStateMapOf 只会触发依赖该 key 的重组
-                                tagPositions[index] = tagPosition
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        
-                        // 底部留白，为模式切换按钮预留空间
-                        Spacer(modifier = Modifier.weight(1f))
-                    }
-                }
-                
-                // ========== 模式三：弹层列表选择 ==========
-                if (tagSelectionMode == TagSelectionMode.LIST_POPUP) {
-                    Column(
-                        modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.Bottom,
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        // 剩余提示 + 下滑归类提示
-                        val statusText = if (isAlbumCleanupMode) {
-                            "这一组还剩 $remaining 张照片"
-                        } else {
-                            "${remaining} 张待整理"
-                        }
-                        Text(
-                            text = statusText,
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                letterSpacing = 2.sp,
-                                fontWeight = FontWeight.Medium
-                            ),
-                            color = textColor.copy(alpha = 0.5f),
-                            fontSize = LqFont.Caption
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "↓ 下滑选择图集",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = textColor.copy(alpha = 0.35f),
-                            fontSize = LqFont.Micro
-                        )
-                        // 底部留白，为切换按钮预留空间
-                        Spacer(modifier = Modifier.height(96.dp))
-                    }
-                }
+                DeckTagModeArea(
+                    tagSelectionMode = tagSelectionMode,
+                    isClassifyMode = isClassifyMode,
+                    isAlbumCleanupMode = isAlbumCleanupMode,
+                    remaining = remaining,
+                    videosLoading = videosLoading,
+                    textColor = textColor,
+                    albums = albums,
+                    selectedAlbumIndex = selectedAlbumIndex,
+                    currentImage = currentImage,
+                    tagPositions = tagPositions,
+                    tagsPerRow = tagsPerRow,
+                    onPickFixedTagAlbum = { album, albumIndex ->
+                        pendingFixedTagAlbum = album
+                        fixedTagTriggerIndex = albumIndex
+                    },
+                    onSwipeClassifyToAlbum = onSwipeClassifyToAlbum,
+                    onAddAlbumClick = onAddAlbumClick
+                )
             }
         }
-        
+
         // 底部模式切换器已移至 DeckScreen 顶层，确保在图片和图集模式下都可见
         if (genieController.isAnimating) {
             GenieEffectOverlay(
