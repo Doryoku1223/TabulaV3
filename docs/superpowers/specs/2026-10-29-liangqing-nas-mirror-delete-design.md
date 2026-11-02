@@ -1862,3 +1862,35 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
 - **后续护栏**：`DeckScreen` 已经只剩 4 个寄存器余量。**再给它加参数前必须先打包**，
   否则会再次 VerifyError。`dexdump` 查寄存器数是唯一可靠的验收手段（编译器不会报）。
 - 出货包 两清-r120-修复闪退-DeckScreen参数打包-0.50.2.apk（versionCode 116）。
+
+119. ✅ **r121：四条报障（下拉刷新空转 / 详情时间异常 / 清单动作栏消失 / 删除去向）**
+- **① 图库首页下拉刷新不起作用 + 动画生硬**
+  · **根因**：`AlbumsGridContent` 的 `onNasRefresh` / `onReloadAlbums` 两个参数**从来没有调用方传**
+    （DeckScreen 内部那个 `CategorizedAlbumsView` 调用是另一处），所以刷新动作里 NAS 部分是空转；
+    另外 `PullRefreshGrid` 硬写 `fillMaxSize()` 覆盖了调用方的 modifier，指示器与内容尺寸打架。
+  · **修法**：DeckScreen 的 `AlbumsGridContent` 调用处补传 `onNasRefresh = { nasViewModel.scanAndPlan() }`
+    + 新增挂起版 `onNasRefreshAwait`（刷新要等重扫真的结束，指示器不会"闪一下就没"）；
+    `PullRefreshGrid` 改为**原样透传 modifier**。
+  · **验证（真机）**：下拉前 `last_scan_at = 1793627282673`，下拉后 `= 1793627871709` —— 真的重扫了。
+- **② 部分照片详情里时间年份是一串数字**
+  · **根因**：`MediaInfoReader.parseExifDate` 用 `SimpleDateFormat` 且**没关 lenient**。
+    EXIF 里常见的 `0000:00:00 00:00:00` / `2026:13:45 25:61:61` 这类脏值会被"进位"成荒谬日期
+    （甚至公元 1 年），界面上就是"年份是一串数字"。
+  · **修法**：解析时 `isLenient = false`，并再校验年份必须落在 1970–2100，否则丢弃这一行（宁可不显示）。
+  · 同时把 `MediaInfo.kt` 里三处 `formatStamp(it)!!` 改成安全调用 —— 原来 millis ≤ 0 时会直接 NPE。
+- **③ NAS 清单四页选中后底部操作栏消失**
+  · **根因**：`MediaBrowser` 传 `Modifier.weight(1f)` 给底部动作栏留位置，但 r118 包上的
+    `PullRefreshGrid` 内部用 `Box(Modifier.fillMaxSize())` **吃掉了 weight**，动作栏被挤出屏幕。
+  · **修法**：`PullRefreshGrid` 透传 modifier（与①同一处修复），`MediaBrowser` / `CategorizedAlbumsView`
+    都把 modifier 传进去。
+  · **验证（真机）**：NAS 独有页长按选中 → 出现「已选 3 / 1824」+「全选」动作栏。
+- **④ 回收站「直接删除」与「移入系统最近删除」效果相反（上一轮遗留）**
+  · **实测**：真机上 `content query ... is_trashed=1` 查不到条目，说明**小米的「最近删除」不完全走
+    MediaStore 的 IS_TRASHED 机制**，`createDeleteRequest` 与 `createTrashRequest` 在 MIUI 上
+    行为不可区分（两者都先落到小米自己的回收站）。
+  · **结论：不是 App 的映射错，是 MIUI 把两个 API 实现成了同一件事**。
+  · **修法（产品决策）**：弹窗**去掉「直接删除」**，只保留「移入系统最近删除」，并在弹窗里写明
+    "要彻底删掉请在系统相册的最近删除里再删一次；小米把两者都实现成先进回收站"。
+    这样不再出现"以为删干净了其实还在"的错觉。
+- **验证**：单测 **508 / 0 / 8**；①②③ 均在真机 e152f205 上实测通过。
+- 出货包 两清-r121-下拉刷新与操作栏修复-0.51.0.apk（versionCode 117）。

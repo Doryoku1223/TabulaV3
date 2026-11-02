@@ -197,9 +197,11 @@ fun MediaBrowser(
 
 
     // 下拉刷新包住整个网格/列表：四份清单页都从这里走，改一处就全覆盖。
+    // modifier 必须透传：调用方用 `weight(1f)` 给底部批量动作栏留位置。
     com.tabula.v3.ui.components.PullRefreshGrid(
         refreshing = refreshing,
-        onRefresh = { onRefresh?.invoke() }
+        onRefresh = { onRefresh?.invoke() },
+        modifier = modifier
     ) {
     when (mode) {
         MediaViewMode.GRID -> {

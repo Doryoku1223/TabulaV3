@@ -1385,14 +1385,17 @@ fun DeckScreen(
                     onCleanupSourceImages = onCleanupSourceImages,
                     pinnedRefreshKey = pinnedRefreshKey,
                     onReloadAlbums = onReloadAlbums,
+                    // 下拉刷新要真的重扫 NAS：这两个参数之前没传，刷新里 NAS 部分是空转，
+                    // 所以"图库首页下拉刷新不起作用"。
+                    onNasRefresh = { nasViewModel.scanAndPlan() },
+                    onNasRefreshAwait = { nasViewModel.scanAndPlan() },
                     nasRows = nasGalleryRows,
                     onNasRowClick = onNasGalleryRowClick,
                     nasUrlFor = nasViewModel::urlFor,
                     nasAuthHeader = nasViewModel::authHeader,
                     scrollToNasSignal = scrollToNasSignal,
                     phoneSectionTitle = "手机图集",
-                    nasSyncNote = nasSyncNoteText,
-                    onNasRefresh = { nasViewModel.scanAndPlan() }
+                    nasSyncNote = nasSyncNoteText
                 )
             }
         }
@@ -2732,6 +2735,8 @@ private fun AlbumsGridContent(
     nasSyncNote: String? = null,
     /** NAS 清单段头的手动刷新按钮回调。 */
     onNasRefresh: (() -> Unit)? = null,
+    /** 下拉刷新用的挂起版重扫：要等它真的扫完，指示器才不会"闪一下就没"。 */
+    onNasRefreshAwait: (suspend () -> Unit)? = null,
     /** 重读相册列表（图库主页下拉刷新用）。 */
     onReloadAlbums: (() -> Unit)? = null
 ) {
@@ -2776,9 +2781,10 @@ private fun AlbumsGridContent(
     val pinnedNames = remember(pinnedRefreshKey) { appPreferences.pinnedAlbumNames }
 
     // 图库主页下拉刷新：相册列表与 NAS 清单两件事一起做，都是真实重读。
+    // 挂起版优先 —— 要等重扫真的结束，指示器才不会"闪一下就没"（用户会以为没刷新）。
     val galleryRefresh = com.tabula.v3.ui.components.rememberRefreshAction {
         onReloadAlbums?.invoke()
-        onNasRefresh?.invoke()
+        if (onNasRefreshAwait != null) onNasRefreshAwait.invoke() else onNasRefresh?.invoke()
     }
 
     // 计算收纳结果

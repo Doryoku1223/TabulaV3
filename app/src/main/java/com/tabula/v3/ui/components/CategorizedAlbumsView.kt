@@ -203,7 +203,8 @@ fun CategorizedAlbumsView(
     // 图库主页也要能下拉刷新：整页重读（图集 + 系统相册 + NAS 清单一起）。
     PullRefreshGrid(
         refreshing = refreshing,
-        onRefresh = { onRefresh?.invoke() }
+        onRefresh = { onRefresh?.invoke() },
+        modifier = modifier
     ) {
     LazyColumn(
         state = listState,

@@ -200,9 +200,18 @@ object MediaInfoReader {
             raw.length >= 10 -> "yyyy:MM:dd"
             else -> return null
         }
-        return runCatching {
-            SimpleDateFormat(pattern, Locale.US).parse(raw.substring(0, minOf(raw.length, pattern.length)))?.time
-        }.getOrNull()
+        val text = raw.trim().substring(0, minOf(raw.trim().length, pattern.length))
+        // **必须关掉 lenient**：EXIF 里常见 `0000:00:00 00:00:00`、`2026:13:45 25:61:61`
+        // 这类脏值，宽松模式会把它们"进位"成荒谬日期（甚至公元 1 年），
+        // 界面上就显示成"年份是一串数字"。宁可不出这一行，也不显示错的时间。
+        val millis = runCatching {
+            SimpleDateFormat(pattern, Locale.US).apply { isLenient = false }.parse(text)?.time
+        }.getOrNull() ?: return null
+        // 再兜一层：解析成功但年份离谱（早于 1970 或晚于 2100）同样丢弃。
+        val year = runCatching {
+            java.util.Calendar.getInstance().apply { timeInMillis = millis }.get(java.util.Calendar.YEAR)
+        }.getOrDefault(0)
+        return if (year in 1970..2100) millis else null
     }
 
     internal fun parseMediaDate(raw: String?): Long? {

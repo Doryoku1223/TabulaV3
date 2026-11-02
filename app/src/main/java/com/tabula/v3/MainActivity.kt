@@ -1826,16 +1826,15 @@ fun TabulaApp(
         
         // ========== 回收站「彻底删除」的去向选择 ==========
         pendingTrashChoice?.let { targets ->
-            val defaultSystem = preferences.isRecycleDeleteViaSystem
             androidx.compose.material3.AlertDialog(
                 onDismissRequest = { pendingTrashChoice = null },
-                title = { Text("彻底删除 ${targets.size} 项") },
+                title = { Text("移入系统最近删除（${targets.size} 项）") },
                 text = {
                     Text(
-                        "选一个去向：\n" +
-                            "· 系统最近删除 —— 弹一次系统确认，30 天内还能从系统相册捞回\n" +
-                            "· 直接删除 —— 不留后路\n\n" +
-                            "设置页的「彻底删除方式」只决定哪一项标为默认。"
+                        "系统会再弹一次确认框。照片进系统相册的「最近删除」，30 天内还能捞回。\n\n" +
+                            "要彻底删掉，请在系统相册的「最近删除」里再删一次 —— " +
+                            "小米系统把「删除」和「移入最近删除」都实现成先进回收站，" +
+                            "App 这边没法替你跳过这一步，硬做反而会出现「以为删干净了其实还在」。"
                     )
                 },
                 confirmButton = {
@@ -1845,20 +1844,12 @@ fun TabulaApp(
                             pendingTrashChoice = null
                             commitTrashDelete(chosen, TrashDestination.SYSTEM)
                         }
-                    ) {
-                        Text(if (defaultSystem) "移入系统最近删除（默认）" else "移入系统最近删除")
-                    }
+                    ) { Text("移入系统最近删除") }
                 },
                 dismissButton = {
                     androidx.compose.material3.TextButton(
-                        onClick = {
-                            val chosen = targets
-                            pendingTrashChoice = null
-                            commitTrashDelete(chosen, TrashDestination.DIRECT)
-                        }
-                    ) {
-                        Text(if (defaultSystem) "直接删除" else "直接删除（默认）")
-                    }
+                        onClick = { pendingTrashChoice = null }
+                    ) { Text("取消") }
                 }
             )
         }

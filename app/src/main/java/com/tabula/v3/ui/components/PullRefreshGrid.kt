@@ -35,13 +35,16 @@ fun PullRefreshGrid(
     content: @Composable () -> Unit
 ) {
     val state = rememberPullToRefreshState()
+    // **modifier 必须原样透传**：调用方常传 `Modifier.weight(1f)`（例如四清单页要把底部
+    // 批量动作栏留在屏内）。这里若再叠一个 `fillMaxSize()`，weight 会被吃掉，
+    // 动作栏就被挤出屏幕 —— 这正是"选中照片后底部操作栏不见了"的成因。
     PullToRefreshBox(
         isRefreshing = refreshing,
         onRefresh = onRefresh,
         state = state,
-        modifier = modifier.fillMaxSize()
+        modifier = modifier
     ) {
-        Box(Modifier.fillMaxSize()) { content() }
+        content()
     }
 }
 

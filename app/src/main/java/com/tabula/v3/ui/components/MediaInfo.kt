@@ -97,7 +97,7 @@ object MediaInfoBuilders {
     ): MediaInfo {
         val sections = buildList {
             val shooting = listOfNotNull(
-                exif.dateTimeOriginal?.let { InfoRow("拍摄时间", formatStamp(it)!!, mono = true) },
+                formatStamp(exif.dateTimeOriginal)?.let { InfoRow("拍摄时间", it, mono = true) },
                 cameraLabel(exif.make, exif.model)?.let { InfoRow("相机", it) },
                 exif.lensModel?.takeIf { it.isNotBlank() }?.let { InfoRow("镜头", it) },
                 exif.fNumber?.let { InfoRow("光圈", formatFNumber(it), mono = true) },
@@ -136,7 +136,7 @@ object MediaInfoBuilders {
                 snapshot.bitrateBps?.takeIf { it > 0 }?.let { InfoRow("码率", formatBitrate(it), mono = true) },
                 codecLabel(snapshot.mime)?.let { InfoRow("编码", it) },
                 snapshot.rotation?.takeIf { it != 0 }?.let { InfoRow("旋转", "$it°") },
-                snapshot.dateTakenMillis?.let { InfoRow("拍摄时间", formatStamp(it)!!, mono = true) }
+                formatStamp(snapshot.dateTakenMillis)?.let { InfoRow("拍摄时间", it, mono = true) }
             )
             if (videoRows.isNotEmpty()) add(InfoSection("视频", videoRows))
 
@@ -162,7 +162,7 @@ object MediaInfoBuilders {
             file.sizeBytes?.let { formatBytes(it) }?.let { InfoRow("大小", it, mono = true) },
             file.mime?.let { shortFormat(it) }?.let { InfoRow("格式", it) },
             file.folder?.takeIf { it.isNotBlank() }?.let { InfoRow("位置", it) },
-            file.modifiedMillis?.let { InfoRow("修改时间", formatStamp(it)!!, mono = true) },
+            formatStamp(file.modifiedMillis)?.let { InfoRow("修改时间", it, mono = true) },
             file.path?.takeIf { it.isNotBlank() }?.let { InfoRow("路径", it) }
         )
         return rows.takeIf { it.isNotEmpty() }
