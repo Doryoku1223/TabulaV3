@@ -944,6 +944,7 @@ fun TabulaApp(
                 selectedAlbumId = album.id
                 currentScreen = AppScreen.ALBUM_VIEW
             },
+            albumArgs = com.tabula.v3.ui.screens.DeckAlbumArgs(
             albums = shownAlbums,
             systemBuckets = shownBuckets,
             onAlbumSelect = { imageId, imageUri, albumId ->
@@ -1013,27 +1014,29 @@ fun TabulaApp(
             onSystemBucketClick = { bucketName ->
                 selectedBucketName = bucketName
                 currentScreen = AppScreen.SYSTEM_ALBUM_VIEW
-            },
+            }
+            ),
             // 推荐算法回调 - 使用 RecommendationEngine
             getRecommendedBatch = { images, size ->
                 recommendationEngine.getRecommendedBatch(images, size)
             },
-            // 推荐模式刷新触发器（切换算法时刷新批次）
-            recommendModeRefreshKey = recommendModeRefreshKey,
-            recommendMode = recommendMode,
-            // 从冷却池移除照片的回调（切换算法时移除未浏览的照片）
-            onRemoveFromCooldown = { imageKeys ->
-                recommendationEngine.removeFromCooldown(imageKeys)
-            },
-            onCleanupScopeChange = {
-                // 换整理范围 = 换池子，旧的扫库位置必须清零，否则新范围从中途开始
-                recommendationEngine.resetSweepCursor()
-            },
-            mediaFeatures = mediaFeatures.lookupInterface,
-            featureScan = featureScan,
-            featureVersion = featureVersion,
-            onScanFeatures = { scanMediaFeatures() },
-            videosBlockedByPermission = !canReadVideos,
+            // 推荐算法 / 深扫特征（打包成对象，理由见 DeckFeatureArgs）
+            featureArgs = com.tabula.v3.ui.screens.DeckFeatureArgs(
+                recommendModeRefreshKey = recommendModeRefreshKey,
+                recommendMode = recommendMode,
+                onRemoveFromCooldown = { imageKeys ->
+                    recommendationEngine.removeFromCooldown(imageKeys)
+                },
+                onCleanupScopeChange = {
+                    // 换整理范围 = 换池子，旧的扫库位置必须清零，否则新范围从中途开始
+                    recommendationEngine.resetSweepCursor()
+                },
+                mediaFeatures = mediaFeatures.lookupInterface,
+                featureScan = featureScan,
+                featureVersion = featureVersion,
+                onScanFeatures = { scanMediaFeatures() },
+                videosBlockedByPermission = !canReadVideos
+            ),
             // 刷新按钮回调（系统相册集成后，不需要同步，只需刷新）
             onSyncClick = {
                 scope.launch {
@@ -1057,24 +1060,24 @@ fun TabulaApp(
                     }
                 }
             },
-            showHdrBadges = showHdrBadges,
-            showMotionBadges = showMotionBadges,
-            showCardMetadata = showCardMetadata,
-            showCardLocation = showCardLocation,
-            playMotionSound = playMotionSound,
-            motionSoundVolume = motionSoundVolume,
-            enableSwipeHaptics = swipeHapticsEnabled,
-            isAdaptiveCardStyle = cardStyleMode == CardStyleMode.ADAPTIVE,
-            swipeStyle = swipeStyle,
-            tagSelectionMode = tagSelectionMode,
-            tagsPerRow = tagsPerRow,
-            tagSwitchSpeed = tagSwitchSpeed,
+                        // 卡片显示 / 手势 / 标签（打包成对象，理由见 DeckDisplayArgs）
+            displayArgs = com.tabula.v3.ui.screens.DeckDisplayArgs(
+                showHdrBadges = showHdrBadges,
+                showMotionBadges = showMotionBadges,
+                showCardMetadata = showCardMetadata,
+                showCardLocation = showCardLocation,
+                playMotionSound = playMotionSound,
+                motionSoundVolume = motionSoundVolume,
+                enableSwipeHaptics = swipeHapticsEnabled,
+                isAdaptiveCardStyle = cardStyleMode == CardStyleMode.ADAPTIVE,
+                swipeStyle = swipeStyle,
+                tagSelectionMode = tagSelectionMode,
+                tagsPerRow = tagsPerRow,
+                tagSwitchSpeed = tagSwitchSpeed
+            ),
             isAlbumMode = isAlbumMode,
             onModeChange = { isAlbumMode = it },
             scrollToNasSignal = scrollToNasSignal,
-            // 显示/隐藏 隐藏的图集
-            showHiddenAlbums = showHiddenAlbums,
-            onToggleShowHidden = { showHiddenAlbums = !showHiddenAlbums },
             // 图集操作回调
             onHideAlbum = { album ->
                 scope.launch {
@@ -1092,6 +1095,9 @@ fun TabulaApp(
             isAlbumExcluded = { album ->
                 albumManager.isAlbumExcludedFromRecommend(album.id)
             },
+            // 显示/隐藏 隐藏的图集
+            showHiddenAlbums = showHiddenAlbums,
+            onToggleShowHidden = { showHiddenAlbums = !showHiddenAlbums },
             onBatchRemainingChange = { remaining ->
                 // 更新流体云的批次剩余数量
                 (context as? MainActivity)?.updateBatchRemaining(remaining, fluidCloudEnabled)

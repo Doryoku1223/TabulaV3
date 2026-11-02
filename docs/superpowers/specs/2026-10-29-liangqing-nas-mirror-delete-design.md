@@ -1839,3 +1839,26 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
   大小不同 / 隔离区，共 7 处，全部是真实重载而非重画旧列表。
 - **验证**：编译通过、单测 **508 / 0 failures / 8 skipped**。**端到端待真机**。
 - 出货包 两清-r119-图库主页下拉刷新-0.50.1.apk（versionCode 115）。
+
+118. 🔴 **r120（紧急）修复装后闪退：DeckScreen 单函数寄存器超 ART 上限**
+- **现象**：r119（0.50.1）真机安装后一启动就闪退，进不去。
+- **根因（有硬证据）**：logcat 是真机抓的
+  `java.lang.VerifyError: Verifier rejected class com.tabula.v3.ui.screens.DeckScreenKt:
+   DeckScreen(...) failed to verify: [0x31ED] copy-cat1 v11<-v258`。
+  **`v258` = 第 258 号寄存器，超过 ART 的 255 上限**。
+  用 `dexdump` 直接读 APK 里的 dex 确认：`DeckScreen` 的
+  **`registers = 278`、`ins = 89`**（77 个参数 + Composer + 11 个 changed 位）。
+  这是 dex 校验层拒绝加载整个类，**不是逻辑 bug** —— 与 r118/r119 新增参数刚好越线有关，
+  但根子是 `DeckScreen` 长期积累到 77 个参数 + 1900 行函数体。
+- **修法（三步，每步都量寄存器）**：
+  · 抽 `CleanupCheckpointEffects`（断点续传副作用块）→ 278 → 273（几乎无效，说明大头是参数不是局部）。
+  · 打包 `DeckAlbumArgs`（相册归类 10 个）→ **273 → 268**，`ins` 89 → 79。
+  · 打包 `DeckFeatureArgs`（推荐/深扫特征 9 个）→ **268 → 253**，`ins` → 69。真机此时启动成功。
+  · 再打包 `DeckDisplayArgs`（卡片显示/手势/标签 12 个）→ **253 → 251**，`ins` → 57，留出余量。
+  · 函数体 1900 行**一字未改**：在函数开头从打包对象取回原名（`val albums = albumArgs.albums` 等），
+    所以行为完全不变。
+- **验证（真机 e152f205 实测）**：安装 r120 → `mCurrentFocus` 为 App 的 MainActivity、
+  界面正常显示「2025 May / 14 张待整理 / 卡片 | 图库」，无新崩溃。单测 **508 / 0 / 8**。
+- **后续护栏**：`DeckScreen` 已经只剩 4 个寄存器余量。**再给它加参数前必须先打包**，
+  否则会再次 VerifyError。`dexdump` 查寄存器数是唯一可靠的验收手段（编译器不会报）。
+- 出货包 两清-r120-修复闪退-DeckScreen参数打包-0.50.2.apk（versionCode 116）。

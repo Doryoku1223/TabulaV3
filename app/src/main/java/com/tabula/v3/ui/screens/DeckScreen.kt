@@ -187,67 +187,31 @@ fun DeckScreen(
     onNavigateToSettings: () -> Unit,
     onNavigateToAlbumDetail: (Album) -> Unit = {},
     onNavigateToAlbums: () -> Unit = {},
-    showHdrBadges: Boolean = false,
-    showMotionBadges: Boolean = false,
-    showCardMetadata: Boolean = true,
-    showCardLocation: Boolean = false,
-    playMotionSound: Boolean = true,
-    motionSoundVolume: Int = 100,
-    enableSwipeHaptics: Boolean = true,
-    isAdaptiveCardStyle: Boolean = false,
-    swipeStyle: SwipeStyle = SwipeStyle.SHUFFLE,
-    // 标签收纳模式
-    tagSelectionMode: TagSelectionMode = TagSelectionMode.SWIPE_AUTO,
-    tagsPerRow: Int = TAGS_PER_ROW,
-    tagSwitchSpeed: Float = 1.0f,
+    // 卡片显示 / 手势 / 标签（打包成对象，理由见 DeckDisplayArgs）
+    displayArgs: DeckDisplayArgs = DeckDisplayArgs(),
     // 推荐算法回调
     getRecommendedBatch: suspend (List<ImageFile>, Int) -> List<ImageFile> = { images, size -> 
         images.shuffled().take(size) 
     },
-    // 推荐模式刷新触发器（用于切换算法时刷新批次）
-    recommendModeRefreshKey: Int = 0,
-    /** 当前推荐模式。「图集/月份专清」也要按它排序 —— 否则用户选了「由大到小」在专清里毫无作用。 */
-    recommendMode: RecommendMode = RecommendMode.RANDOM_WALK,
-    // 从冷却池移除照片的回调（切换算法时用于移除未浏览的照片）
-    onRemoveFromCooldown: (List<String>) -> Unit = {},
-    // 整理范围变化时清零扫库游标：游标记的是旧池子里的位置，不清零就从中途继续，看起来像漏了一批
-    onCleanupScopeChange: () -> Unit = {},
-    // 深扫缓存（实况/屏幕录制）+ 扫描状态
-    mediaFeatures: com.tabula.v3.data.model.MediaFeatureLookup = com.tabula.v3.data.model.MediaFeatureLookup.NONE,
-    featureScan: com.tabula.v3.data.media.FeatureScanUiState = com.tabula.v3.data.media.FeatureScanUiState(),
-    onScanFeatures: () -> Unit = {},
+    // 推荐算法 / 深扫特征（打包成对象，理由见 DeckFeatureArgs）
+    featureArgs: DeckFeatureArgs = DeckFeatureArgs(),
     // >0 时图库列表自动滚到「NAS 清单」段头（「NAS 同步」页的两个图库入口）
     scrollToNasSignal: Int = 0,
     /** 视频正在照片之后后台装载：牌堆底部给一句轻提示。 */
     videosLoading: Boolean = false,
-    // 缓存更新后要让池子的 remember 失效，否则筛选结果还是旧的
-    featureVersion: Int = 0,
-    /// 没授予视频权限时，「视频」筛不出任何东西 —— 面板要说明原因，而不是让人对着空结果猜
-    videosBlockedByPermission: Boolean = false,
-    // 相册归类相关
-    albums: List<Album> = emptyList(),
-    systemBuckets: List<LocalImageRepository.SystemBucket> = emptyList(),
-    currentImageAlbumIds: Set<String> = emptySet(),
-    onAlbumSelect: (imageId: Long, imageUri: String, albumId: String) -> Unit = { _, _, _ -> },
-    onCreateAlbum: (name: String, color: Long?, emoji: String?) -> Unit = { _, _, _ -> },
-    // 新建图集并归档图片（用于下滑归类时选择"新建"的场景）
-    onCreateAlbumAndClassify: (name: String, color: Long?, emoji: String?, ImageFile) -> Unit = { _, _, _, _ -> },
-    onUndoAlbumAction: () -> Unit = {},
-    onCommitArchive: () -> Unit = {},  // Snackbar 消失时提交归档
-    onReorderAlbums: (List<String>) -> Unit = {},
-    onSystemBucketClick: (String) -> Unit = {},
+    // 相册归类相关（打包成对象，见 DeckAlbumArgs 的注释：单函数参数过多会撞 ART 寄存器上限）
+    albumArgs: DeckAlbumArgs = DeckAlbumArgs(),
     onSyncClick: () -> Unit = {},
     lastAlbumActionName: String? = null,
+    onHideAlbum: ((Album) -> Unit)? = null,
+    onExcludeAlbum: ((Album, Boolean) -> Unit)? = null,
+    isAlbumExcluded: ((Album) -> Boolean)? = null,
     // 模式切换
     isAlbumMode: Boolean = false,
     onModeChange: (Boolean) -> Unit = {},
     // 显示/隐藏 隐藏的图集
     showHiddenAlbums: Boolean = false,
     onToggleShowHidden: () -> Unit = {},
-    // 图集操作回调
-    onHideAlbum: ((Album) -> Unit)? = null,  // 隐藏图集
-    onExcludeAlbum: ((Album, Boolean) -> Unit)? = null,  // 屏蔽/取消屏蔽图集
-    isAlbumExcluded: ((Album) -> Boolean)? = null,  // 检查图集是否被屏蔽
     // 流体云：批次剩余数量回调
     onBatchRemainingChange: (Int) -> Unit = {},
     // 快捷操作按钮
@@ -280,6 +244,43 @@ fun DeckScreen(
 ) {
     val context = LocalContext.current
     val isDarkTheme = LocalIsDarkTheme.current
+
+    // 从打包对象里取回原名字：函数体 1900 行不用跟着改，语义与逐参数写法完全一致。
+    val albums = albumArgs.albums
+    val systemBuckets = albumArgs.systemBuckets
+    val currentImageAlbumIds = albumArgs.currentImageAlbumIds
+    val onAlbumSelect = albumArgs.onAlbumSelect
+    val onCreateAlbum = albumArgs.onCreateAlbum
+    val onCreateAlbumAndClassify = albumArgs.onCreateAlbumAndClassify
+    val onUndoAlbumAction = albumArgs.onUndoAlbumAction
+    val onCommitArchive = albumArgs.onCommitArchive
+    val onReorderAlbums = albumArgs.onReorderAlbums
+    val onSystemBucketClick = albumArgs.onSystemBucketClick
+
+    // 推荐 / 深扫特征（打包对象取回原名，函数体不用改）
+    val recommendModeRefreshKey = featureArgs.recommendModeRefreshKey
+    val recommendMode = featureArgs.recommendMode ?: RecommendMode.RANDOM_WALK
+    val onRemoveFromCooldown = featureArgs.onRemoveFromCooldown
+    val onCleanupScopeChange = featureArgs.onCleanupScopeChange
+    val mediaFeatures = featureArgs.mediaFeatures
+    val featureScan = featureArgs.featureScan
+    val onScanFeatures = featureArgs.onScanFeatures
+    val featureVersion = featureArgs.featureVersion
+    val videosBlockedByPermission = featureArgs.videosBlockedByPermission
+
+    // 卡片显示 / 手势 / 标签（打包对象取回原名）
+    val showHdrBadges = displayArgs.showHdrBadges
+    val showMotionBadges = displayArgs.showMotionBadges
+    val showCardMetadata = displayArgs.showCardMetadata
+    val showCardLocation = displayArgs.showCardLocation
+    val playMotionSound = displayArgs.playMotionSound
+    val motionSoundVolume = displayArgs.motionSoundVolume
+    val enableSwipeHaptics = displayArgs.enableSwipeHaptics
+    val isAdaptiveCardStyle = displayArgs.isAdaptiveCardStyle
+    val swipeStyle = displayArgs.swipeStyle
+    val tagSelectionMode = displayArgs.tagSelectionMode
+    val tagsPerRow = displayArgs.tagsPerRow
+    val tagSwitchSpeed = displayArgs.tagSwitchSpeed
     val appPreferences = rememberAppPreferences()
     val imageLoader = remember(context) { CoilSetup.getImageLoader(context) }
     
@@ -541,30 +542,14 @@ fun DeckScreen(
     
     // 断点续传：保存当前位置（防抖处理，避免频繁写入）
     var lastSavedIndex by remember { mutableIntStateOf(-1) }
-    androidx.compose.runtime.LaunchedEffect(currentIndex, isAlbumCleanupMode, currentCleanupBatch) {
-        if (!isAlbumCleanupMode || albumCleanupEngine == null || currentCleanupBatch == null) return@LaunchedEffect
-        // 只在索引真正变化时保存，且至少变化2张才保存（减少写入频率）
-        if (currentIndex != lastSavedIndex && (lastSavedIndex == -1 || kotlin.math.abs(currentIndex - lastSavedIndex) >= 2)) {
-            kotlinx.coroutines.delay(500)  // 防抖延迟
-            albumCleanupEngine.saveCheckpoint(currentCleanupBatch!!.groupIds, currentIndex)
-            lastSavedIndex = currentIndex
-        }
-    }
-    
-    // 使用 rememberUpdatedState 捕获最新状态，避免 DisposableEffect 中访问过期值
-    val latestCleanupBatch by androidx.compose.runtime.rememberUpdatedState(currentCleanupBatch)
-    val latestIndex by androidx.compose.runtime.rememberUpdatedState(currentIndex)
-    val latestIsAlbumCleanupMode by androidx.compose.runtime.rememberUpdatedState(isAlbumCleanupMode)
-    
-    // 退出时强制保存断点（避免防抖机制导致最后一次保存丢失）
-    // 使用 Unit 作为 key，确保只在组件销毁时触发一次
-    DisposableEffect(Unit) {
-        onDispose {
-            if (latestIsAlbumCleanupMode && latestCleanupBatch != null && albumCleanupEngine != null) {
-                albumCleanupEngine.saveCheckpoint(latestCleanupBatch!!.groupIds, latestIndex)
-            }
-        }
-    }
+    CleanupCheckpointEffects(
+        currentIndex = currentIndex,
+        isAlbumCleanupMode = isAlbumCleanupMode,
+        currentCleanupBatch = currentCleanupBatch,
+        albumCleanupEngine = albumCleanupEngine,
+        lastSavedIndex = lastSavedIndex,
+        onSavedIndex = { lastSavedIndex = it }
+    )
     
     // 监听批次剩余数量变化，通知流体云
     androidx.compose.runtime.LaunchedEffect(currentBatch, currentIndex, deckState) {
@@ -3174,3 +3159,111 @@ private fun orderForCleanupMode(images: List<ImageFile>, mode: RecommendMode, ba
     }
     return ordered.take(batchSize)
 }
+
+/**
+ * 整理批次的断点续传副作用。
+ *
+ * 从 [DeckScreen] 本体抽出来的：那边单函数已经 278 个寄存器（ART 上限 255，
+ * 会直接 VerifyError 拒绝整个类）。这类纯副作用块只依赖几个变量，抽走后本体寄存器明显下降，
+ * 行为一字未改。
+ */
+@Composable
+private fun CleanupCheckpointEffects(
+    currentIndex: Int,
+    isAlbumCleanupMode: Boolean,
+    currentCleanupBatch: AlbumCleanupBatch?,
+    albumCleanupEngine: AlbumCleanupEngine?,
+    lastSavedIndex: Int,
+    onSavedIndex: (Int) -> Unit
+) {
+    androidx.compose.runtime.LaunchedEffect(currentIndex, isAlbumCleanupMode, currentCleanupBatch) {
+        if (!isAlbumCleanupMode || albumCleanupEngine == null || currentCleanupBatch == null) return@LaunchedEffect
+        // 只在索引真正变化时保存，且至少变化 2 张才保存（减少写入频率）
+        if (currentIndex != lastSavedIndex &&
+            (lastSavedIndex == -1 || kotlin.math.abs(currentIndex - lastSavedIndex) >= 2)
+        ) {
+            kotlinx.coroutines.delay(500)
+            albumCleanupEngine.saveCheckpoint(currentCleanupBatch.groupIds, currentIndex)
+            onSavedIndex(currentIndex)
+        }
+    }
+
+    // 退出时强制保存断点（防抖可能吞掉最后一次保存）
+    val latestBatch by androidx.compose.runtime.rememberUpdatedState(currentCleanupBatch)
+    val latestIndex by androidx.compose.runtime.rememberUpdatedState(currentIndex)
+    val latestMode by androidx.compose.runtime.rememberUpdatedState(isAlbumCleanupMode)
+    val latestEngine by androidx.compose.runtime.rememberUpdatedState(albumCleanupEngine)
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose {
+            val batch = latestBatch
+            val engine = latestEngine
+            if (latestMode && batch != null && engine != null) {
+                engine.saveCheckpoint(batch.groupIds, latestIndex)
+            }
+        }
+    }
+}
+
+/**
+ * 相册归类相关的一组参数。
+ *
+ * **为什么打包**：`DeckScreen` 的参数已经到 77 个（+ Composer + 11 个 changed 位 = 89 个 ins），
+ * 单个函数的 dex 寄存器数超过 ART 的 255 上限，运行时会
+ * `VerifyError: Verifier rejected class DeckScreenKt` 直接拒绝加载整个类 —— 表现为"装了打不开、闪退"。
+ * 把成组的低频回调收进一个对象，是既能继续加功能、又不必大改调用方的最小做法。
+ */
+data class DeckAlbumArgs(
+    val albums: List<Album> = emptyList(),
+    val systemBuckets: List<LocalImageRepository.SystemBucket> = emptyList(),
+    val currentImageAlbumIds: Set<String> = emptySet(),
+    val onAlbumSelect: (imageId: Long, imageUri: String, albumId: String) -> Unit = { _, _, _ -> },
+    val onCreateAlbum: (name: String, color: Long?, emoji: String?) -> Unit = { _, _, _ -> },
+    val onCreateAlbumAndClassify: (name: String, color: Long?, emoji: String?, ImageFile) -> Unit =
+        { _, _, _, _ -> },
+    val onUndoAlbumAction: () -> Unit = {},
+    val onCommitArchive: () -> Unit = {},
+    val onReorderAlbums: (List<String>) -> Unit = {},
+    val onSystemBucketClick: (String) -> Unit = {}
+)
+
+/**
+ * 推荐算法 / 深扫特征 / 卡片显示 这一组参数。
+ *
+ * 同 [DeckAlbumArgs] 的理由：`DeckScreen` 单函数寄存器数必须压在 ART 的 255 上限以下，
+ * 否则 VerifyError 拒绝加载整个类（"装了打不开"）。这一组全是低频配置与回调，打包后
+ * 调用方只需一个命名参数。
+ */
+data class DeckFeatureArgs(
+    val mediaFeatures: com.tabula.v3.data.model.MediaFeatureLookup =
+        com.tabula.v3.data.model.MediaFeatureLookup.NONE,
+    val featureScan: com.tabula.v3.data.media.FeatureScanUiState =
+        com.tabula.v3.data.media.FeatureScanUiState(),
+    val onScanFeatures: () -> Unit = {},
+    val featureVersion: Int = 0,
+    val videosBlockedByPermission: Boolean = false,
+    val onCleanupScopeChange: () -> Unit = {},
+    val recommendModeRefreshKey: Int = 0,
+    val recommendMode: com.tabula.v3.data.preferences.RecommendMode? = null,
+    val onRemoveFromCooldown: (List<String>) -> Unit = {}
+)
+
+/**
+ * 卡片显示 / 手势 / 标签 这一组参数。
+ *
+ * 同 [DeckAlbumArgs]：`DeckScreen` 单函数寄存器必须压在 ART 的 255 上限以下（超了直接 VerifyError，
+ * App 装上去打不开）。这一组只影响"怎么显示"，与业务状态无关，打包最安全。
+ */
+data class DeckDisplayArgs(
+    val showHdrBadges: Boolean = false,
+    val showMotionBadges: Boolean = false,
+    val showCardMetadata: Boolean = true,
+    val showCardLocation: Boolean = false,
+    val playMotionSound: Boolean = true,
+    val motionSoundVolume: Int = 100,
+    val enableSwipeHaptics: Boolean = true,
+    val isAdaptiveCardStyle: Boolean = false,
+    val swipeStyle: SwipeStyle = SwipeStyle.SHUFFLE,
+    val tagSelectionMode: TagSelectionMode = TagSelectionMode.SWIPE_AUTO,
+    val tagsPerRow: Int = TAGS_PER_ROW,
+    val tagSwitchSpeed: Float = 1.0f
+)
