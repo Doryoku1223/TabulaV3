@@ -399,12 +399,13 @@ fun DeckScreen(
             LocalContext.current.applicationContext as android.app.Application
         )
     )
-    val nasBacklogCounts = remember(
+    // 四格计数与图库行合并成一次 remember（r140：主函数寄存器降压实验——减少存活变量与 key 数组）。
+    // 计数/封面的筛选计算已抽成纯函数（NasBacklogCountsCalc.kt，r135，timeOk/typeOk 有单测）。
+    val (nasBacklogCounts, nasGalleryRows) = remember(
         nasViewModel.stickyBacklog, nasViewModel.state, nasViewModel.quarantineCount, nasViewModel.nasEnabled,
-        nasViewModel.quarantineItems, cleanupScope
+        nasViewModel.quarantineItems, cleanupScope, nasViewModel.quarantineCoverPath
     ) {
-        // 四格计数/封面的筛选计算已抽成纯函数（NasBacklogCountsCalc.kt，r135，timeOk/typeOk 有单测）。
-        computeNasBacklogCounts(
+        val counts = computeNasBacklogCounts(
             nasEnabled = nasViewModel.nasEnabled,
             report = nasViewModel.stickyBacklog,
             quarantineItems = nasViewModel.quarantineItems,
@@ -413,23 +414,15 @@ fun DeckScreen(
             quarantineCoverPath = nasViewModel.quarantineCoverPath,
             scope = cleanupScope
         )
-    }
-
-    val nasGalleryRows = remember(
-        nasBacklogCounts, nasViewModel.stickyBacklog, nasViewModel.nasEnabled, nasViewModel.quarantineCoverPath
-    ) {
-        val counts = nasBacklogCounts
-        if (counts == null) {
-            null
-        } else {
+        val rows = counts?.let { c ->
             val report = nasViewModel.stickyBacklog
             com.liangqing.photos.deck.NasGalleryRows.build(
                 enabled = nasViewModel.nasEnabled,
-                nasOnly = counts.nasOnly,
-                phoneOnly = counts.phoneOnly,
-                sizeMismatch = counts.sizeMismatch,
-                quarantine = counts.quarantine,
-                fromCache = counts.fromCache,
+                nasOnly = c.nasOnly,
+                phoneOnly = c.phoneOnly,
+                sizeMismatch = c.sizeMismatch,
+                quarantine = c.quarantine,
+                fromCache = c.fromCache,
                 blocked = report?.block != null,
                 nasOnlyCoverPath = report?.nasOnly?.firstOrNull()?.paths?.firstOrNull(),
                 phoneOnlyCoverUri = report?.phoneOnly
@@ -441,6 +434,7 @@ fun DeckScreen(
                 quarantineCoverPath = nasViewModel.quarantineCoverPath
             )
         }
+        counts to rows
     }
 
     // 冷启动就把上次的清单摆出来（本地 Room 读，不打网络）：否则「整理范围 → NAS」与

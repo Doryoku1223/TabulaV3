@@ -2161,3 +2161,18 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
   作为**防御保留**（对潜在的数据退化兜底）。**N1 待办关闭**（不追 Planner 上游——数据链健康）。
 - 诊断日志移除；r139 已装真机（用户手上为最终干净版）。单测基线 **541/0/8**。
 - 出货包 两清-r139-手机独有数据健康确认-0.52.6.apk（versionCode 133）。
+
+140. ✅ **r140（主函数手术·实验二）合并 NAS remember 对——再次证伪，主函数寄存器为结构性成本**
+- **实验**：nasBacklogCounts 与 nasGalleryRows 两个 remember 合并为一次 Pair 解构（减少一个
+  remember 调用、key 数组与存活变量）。行为不变，编译过，全量单测过。
+- **结果**：DeckScreen 主函数 **252 → 253（+1）**——**合并也不降**。两次实验（r135 抽纯计算、
+  r140 合并 remember）数据齐了：**主函数的 253 是结构性成本**——40+ 参数与 8 个 content lambda
+  装配的 Compose 固有开销（changed/invalid 判定代码占大头），函数体内的小手术动不了它。
+- **真正有效的手术（已明确，待用户拍板排期）**：把主函数内定义的 8 个 content lambda
+  （deckContent/settingsContent/recycleBinContent/phoneOnlyContent/albumViewContent/
+  systemAlbumViewContent/otherAlbumsContent 等）的**装配整体搬出主函数**到一个独立
+  @Composable（如 `DeckScreenContents(args)`，参数打包成 data class）——主函数只剩状态声明与
+  路由 when。工程量 **2~3 轮**（lambda 捕获的状态几十个，逐个打包），每轮 dexdump+真机回归。
+- **本轮保留合并版**（代码更紧凑、+1 寄存器无实质差异，252/253 都在爆线边缘靠 dexdump 门禁兜底）。
+- 模拟器装包冒烟无 VerifyError/崩溃。单测基线 **541/0/8**。
+- 出货包 两清-r140-主函数寄存器实验-0.52.7.apk（versionCode 134）。
