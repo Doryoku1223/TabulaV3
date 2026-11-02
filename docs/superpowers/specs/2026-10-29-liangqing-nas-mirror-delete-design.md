@@ -2191,3 +2191,21 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
   isAdaptiveCardStyle/swipeStyle）——预计再降 10+。
 - 模拟器冒烟无 VerifyError。单测基线 **541/0/8**。
 - 出货包 两清-r141-主函数手术参数打包-0.52.7.apk（versionCode 134）。
+
+142. ✅ **r142（大手术·第二轮收官）DeckDisplayArgs 打包标签/显示组：DeckContent 253→158 全程总账**
+- **手术**：DeckContent 签名的 10 个散参数（showHdrBadges/showMotionBadges/showCardMetadata/
+  showCardLocation/enableSwipeHaptics/isAdaptiveCardStyle/swipeStyle/tagSelectionMode/tagsPerRow/
+  tagSwitchSpeed）→ **复用 r120 已有的 `DeckDisplayArgs`**（零新定义），签名 10→1；体内 13 处引用
+  改 displayArgs.xxx（SwipeableCardStack 实参/cardTopPadding/DeckTagModeArea）。
+- **dex 实测**：DeckContent **170 → 158**；主函数 249 持平——**实参在调用点只短暂占用，打包
+  传参动不了主函数的状态存活集合**（r135 结论再次验证）。
+- **主函数手术总账（r133→r142）**：
+  | 函数 | 术前 | 术后 | 手段 |
+  |---|---|---|---|
+  | DeckContent | 253 | **158** | UI 子树抽出（r133）+ 签名参数打包（r141/r142） |
+  | DeckScreen 主函数 | 253 | **249** | 清理参数打包（r141）；displayArgs 打包不降（r142 实测） |
+  | DeckScreen.kt 行数 | 3275 | ~2830 | LoadingState/EmptyState/纯函数/标签区抽出 |
+- **主函数 249 收官**：已 <250，余量 6 + dexdump 每轮门禁；state holder 大重构**不再必要**
+  （收益/风险比不划算），除非未来牌堆要加大型功能再立项。
+- 模拟器装包 + 上滑手势冒烟无 VerifyError/崩溃。单测基线 **541/0/8**。
+- 出货包 两清-r142-主函数手术收官-0.52.8.apk（versionCode 135）。

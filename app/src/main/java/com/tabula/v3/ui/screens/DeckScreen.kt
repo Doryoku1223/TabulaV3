@@ -1110,16 +1110,7 @@ fun DeckScreen(
                         currentIndex = currentIndex,
                         topBarDisplayMode = topBarDisplayMode,
                         videosLoading = videosLoading,
-                        showHdrBadges = showHdrBadges,
-                        showMotionBadges = showMotionBadges,
-                        showCardMetadata = showCardMetadata,
-                        showCardLocation = showCardLocation,
-                        enableSwipeHaptics = enableSwipeHaptics,
-                        isAdaptiveCardStyle = isAdaptiveCardStyle,
-                        swipeStyle = swipeStyle,
-                        tagSelectionMode = tagSelectionMode,
-                        tagsPerRow = tagsPerRow,
-                        tagSwitchSpeed = tagSwitchSpeed,
+                        displayArgs = displayArgs,
                         albums = albums.filter { !it.isHidden },
                         currentImageAlbumIds = currentImageAlbumIds,
                         onIndexChange = { newIndex ->
@@ -2034,16 +2025,7 @@ private fun DeckContent(
     currentIndex: Int,
     topBarDisplayMode: TopBarDisplayMode,
     videosLoading: Boolean = false,
-    showHdrBadges: Boolean,
-    showMotionBadges: Boolean,
-    showCardMetadata: Boolean,
-    showCardLocation: Boolean,
-    enableSwipeHaptics: Boolean,
-    isAdaptiveCardStyle: Boolean,
-    swipeStyle: SwipeStyle,
-    tagSelectionMode: TagSelectionMode = TagSelectionMode.SWIPE_AUTO,
-    tagsPerRow: Int = TAGS_PER_ROW,
-    tagSwitchSpeed: Float = 1.0f,
+    displayArgs: DeckDisplayArgs,
     albums: List<Album>,
     currentImageAlbumIds: Set<String>,
     onIndexChange: (Int) -> Unit,
@@ -2126,7 +2108,7 @@ private fun DeckContent(
 
             // 卡片堆叠区域
             // 固定标签模式下有双行标签，卡片位置较高；其他模式卡片可以更靠下
-            val cardTopPadding = if (tagSelectionMode == TagSelectionMode.FIXED_TAP) 32.dp else 48.dp
+            val cardTopPadding = if (displayArgs.tagSelectionMode == TagSelectionMode.FIXED_TAP) 32.dp else 48.dp
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -2141,20 +2123,20 @@ private fun DeckContent(
                         onIndexChange = onIndexChange,
                         onRemove = onRemove,
                         onCardClick = onCardClick,
-                        showHdrBadges = showHdrBadges,
-                        showMotionBadges = showMotionBadges,
-                        showCardMetadata = showCardMetadata,
-                        showCardLocation = showCardLocation,
-                        enableSwipeHaptics = enableSwipeHaptics,
+                        showHdrBadges = displayArgs.showHdrBadges,
+                        showMotionBadges = displayArgs.showMotionBadges,
+                        showCardMetadata = displayArgs.showCardMetadata,
+                        showCardLocation = displayArgs.showCardLocation,
+                        enableSwipeHaptics = displayArgs.enableSwipeHaptics,
                         modifier = Modifier.fillMaxSize(),
-                        isAdaptiveCardStyle = isAdaptiveCardStyle,
-                        swipeStyle = swipeStyle,
+                        isAdaptiveCardStyle = displayArgs.isAdaptiveCardStyle,
+                        swipeStyle = displayArgs.swipeStyle,
                         // 下滑归类相关参数
                         // SWIPE_AUTO: 启用下滑归类手势
                         // FIXED_TAP: 禁用下滑手势
                         // LIST_POPUP: 禁用下滑归类，但通过 onDownSwipeTrigger 触发弹层
-                        enableDownSwipeClassify = tagSelectionMode == TagSelectionMode.SWIPE_AUTO,
-                        onDownSwipeTrigger = if (tagSelectionMode == TagSelectionMode.LIST_POPUP) onShowAlbumSelectionSheet else null,
+                        enableDownSwipeClassify = displayArgs.tagSelectionMode == TagSelectionMode.SWIPE_AUTO,
+                        onDownSwipeTrigger = if (displayArgs.tagSelectionMode == TagSelectionMode.LIST_POPUP) onShowAlbumSelectionSheet else null,
                         albums = albums,
                         onClassifyToAlbum = { image, album ->
                             // 将图片添加到图集（使用新的下滑归类回调）
@@ -2178,8 +2160,8 @@ private fun DeckContent(
                         // 传递标签位置
                         tagPositions = tagPositions,
                         // 每行标签数量和切换速度
-                        tagsPerRow = tagsPerRow,
-                        tagSwitchSpeed = tagSwitchSpeed,
+                        tagsPerRow = displayArgs.tagsPerRow,
+                        tagSwitchSpeed = displayArgs.tagSwitchSpeed,
                         // 传递回收站按钮位置（用于上滑删除的 Genie 动画）
                         trashButtonBounds = trashButtonBounds,
                         // 固定标签点击模式：外部触发 Genie 动画
@@ -2208,7 +2190,7 @@ private fun DeckContent(
                     .height(180.dp) // 固定高度（增加高度以避免标签被遮挡）
             ) {
                 DeckTagModeArea(
-                    tagSelectionMode = tagSelectionMode,
+                    tagSelectionMode = displayArgs.tagSelectionMode,
                     isClassifyMode = isClassifyMode,
                     isAlbumCleanupMode = cleanupArgs.isAlbumCleanupMode,
                     remaining = remaining,
@@ -2218,7 +2200,7 @@ private fun DeckContent(
                     selectedAlbumIndex = selectedAlbumIndex,
                     currentImage = currentImage,
                     tagPositions = tagPositions,
-                    tagsPerRow = tagsPerRow,
+                    tagsPerRow = displayArgs.tagsPerRow,
                     onPickFixedTagAlbum = { album, albumIndex ->
                         pendingFixedTagAlbum = album
                         fixedTagTriggerIndex = albumIndex
