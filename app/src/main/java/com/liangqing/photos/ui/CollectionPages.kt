@@ -101,6 +101,7 @@ fun NasOnlyCollectionScreen(onBack: () -> Unit) {
         },
         emptyText = when {
             backlog != null -> "NAS 上没有多余项。"
+            vm.state is SyncUiState.Scanning -> "正在与 NAS 对齐…完成后这里会列出只在 NAS 上的照片。"
             vm.state is SyncUiState.BacklogCleaned -> "刚才那批已处理完。重新扫描一次可以确认现在的状态。"
             else -> "还没有扫描结果。回到「NAS 同步」点一次「扫描并预览」，这里才有清单。"
         },
@@ -213,9 +214,10 @@ fun PhoneOnlyCollectionScreen(
     val scope = rememberCoroutineScope()
     val backlog = (vm.state as? SyncUiState.Planned)?.backlog
     // 软删的文件还在 MediaStore，下次扫描仍会扫到 —— 与相册页同一条规矩：按回收站过滤。
-    // 同一身份可能有多个副本 URI，全部都在回收站里才整项隐藏。
+    // 同一身份可能有多个副本 URI，**有副本且全部都在回收站里**才整项隐藏 ——
+    // `all` 对空集合恒真，uris 为空的项（无法删除也就没被回收）必须保留，否则整页被清空。
     val items = backlog?.phoneOnly.orEmpty()
-        .filter { item -> item.uris.all { it in recycledKeys } }
+        .filter { item -> item.uris.isNotEmpty() && item.uris.all { it in recycledKeys } }
     var viewing by remember { mutableStateOf<PhoneOnlyItem?>(null) }
     var viewingRect by remember { mutableStateOf(com.tabula.v3.ui.components.SourceRect()) }
 
@@ -247,6 +249,8 @@ fun PhoneOnlyCollectionScreen(
         },
         emptyText = when {
             backlog != null -> "手机上没有多余项。"
+            // 对齐中（粘性结论显示在图库瓦片上，但本页只认已定的扫描结论）
+            vm.state is SyncUiState.Scanning -> "正在与 NAS 对齐…完成后这里会列出只在手机上的照片。"
             vm.state is SyncUiState.BacklogCleaned -> "刚才那批已处理完。重新扫描一次可以确认现在的状态。"
             else -> "还没有扫描结果。回到「NAS 同步」点一次「扫描并预览」，这里才有清单。"
         },

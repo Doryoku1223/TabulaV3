@@ -1,9 +1,9 @@
 # 两清（LiangQing）交接文档
 
-> 最后更新：2026-11-03 · 当前提交 r135 · 最新包 `两清-r135-四格计数纯函数抽出-0.52.2.apk`
+> 最后更新：2026-11-03 · 当前提交 r136 · 最新包 `两清-r136-手机独有空态与过滤修复-0.52.3.apk`
 > 仓库根目录：`C:\Users\Xingcong\Documents\Qoder\2026-10-29\79e8bb2c`
-> 分支：`master` · 版本：`versionCode = 129`，`versionName = "0.52.2-liangqing"`
-> 单测基线：**541 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 133 条**
+> 分支：`master` · 版本：`versionCode = 130`，`versionName = "0.52.3-liangqing"`
+> 单测基线：**541 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 134 条**
 
 ---
 
@@ -112,7 +112,10 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 
 ## 4. 版本与产物
 
-- 当前：`versionCode = 129`，`versionName = "0.52.2-liangqing"`
+- 当前：`versionCode = 130`，`versionName = "0.52.3-liangqing"`
+- r136 已于 2026-11-03 出货：`两清-r136-手机独有空态与过滤修复-0.52.3.apk`（spec 134；
+  用户报障手机独有刷不出——r124 过滤的空集合陷阱修复（all 恒真）+ 对齐中空态文案；
+  **真机复验待用户重开无线调试**——若仍刷不出下一嫌疑是 stickyBacklog 与 state.backlog 不同源）
 - r135 已于 2026-11-03 出货：`两清-r135-四格计数纯函数抽出-0.52.2.apk`（spec 133；
   NAS 四格计数抽纯函数（-64 行+6 单测）；**寄存器认知修正**：抽纯计算不降寄存器（252→253），
   只有 state holder 大重构能降（2~3 轮）——主函数维持现状+dexdump 门禁，等真实需求再立项）
