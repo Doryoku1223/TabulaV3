@@ -1790,7 +1790,34 @@ fun TabulaApp(
             // 复用「彻底删除」那条 Activity 级 launcher —— 只有它收得到确认回调。
             // 之前手机独有页自己 startIntentSenderForResult(REQUEST_TRASH_CONSENT)，
             // 全 App 没人接收那个请求码，所以"点了删除不起作用"。
-            onRequestTrashConsent = onRequestDeletePermission
+            onRequestTrashConsent = onRequestDeletePermission,
+            // 与相册页同一条软删链路：写 App 回收站 + createDeleteRequest。
+            // 之前这页走 createTrashRequest 且不写回收站 —— 小米上文件只改名 .trashed-，
+            // 相册「最近删除」看不到（spec 121），用户要求与相册保持一致。
+            onDeleteBatch = { items ->
+                val images = items.mapNotNull { item ->
+                    val uriStr = item.uris.firstOrNull() ?: return@mapNotNull null
+                    val uri = android.net.Uri.parse(uriStr)
+                    val id = uri.lastPathSegment?.toLongOrNull() ?: return@mapNotNull null
+                    ImageFile(
+                        id = id,
+                        uri = uri,
+                        displayName = item.identity.key.substringBeforeLast('@'),
+                        dateModified = item.takenAtMillis ?: 0L,
+                        size = com.liangqing.photos.sync.Identities.sizeBytesOf(item.identity) ?: 0L,
+                        width = 0,
+                        height = 0,
+                        bucketDisplayName = item.relativePaths.firstOrNull()
+                            ?.trim('/')?.substringBeforeLast('/'),
+                        isVideo = item.mediaType == com.liangqing.photos.sync.MediaType.VIDEO
+                    )
+                }
+                if (images.isNotEmpty()) {
+                    performDeleteBatch(images, recordToRecycleBin = true) { }
+                }
+            },
+            // 软删的文件还在 MediaStore，列表要按回收站过滤（与相册页同一规矩）。
+            recycledKeys = recycledKeys
         )
     }
 

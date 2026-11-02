@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.FilterAlt
 import androidx.compose.material.icons.outlined.Image
@@ -30,6 +31,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import com.tabula.v3.ui.screens.CustomBottomSheet
 import com.tabula.v3.ui.screens.OptionItem
 import androidx.compose.runtime.Composable
@@ -264,35 +266,71 @@ fun CollectionScreen(
             .statusBarsPadding()
     ) {
         // 顶栏与图集/系统相册页同一套：返回箭头 + 左对齐标题 + 计数，右侧宫格/列表切换。
-        // 原来标题是居中的、计数压在标题下面一行，从「图库」点进来会像换了个 App。
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .height(56.dp)
-                .padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Outlined.ArrowBack, "返回", tint = textColor, modifier = Modifier.size(24.dp))
-            }
-            Column(Modifier.weight(1f)) {
+        // 选择模式下顶栏切换成相册页同款（取消 | 已选 N 项 | 全选）——
+        // 此前计数/全选/完成挤在底栏第一行，与相册页（计数在顶栏、底栏只有图标动作）两种形态。
+        if (selectionMode) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
+                    .padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = {
+                    selectionMode = false
+                    selected = emptySet()
+                }) {
+                    Icon(Icons.Rounded.Close, "取消", tint = textColor, modifier = Modifier.size(24.dp))
+                }
                 Text(
-                    title,
+                    "已选 ${selected.size} 项",
                     color = textColor,
-                    fontSize = LqFont.Title,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    fontSize = LqFont.Callout,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f)
                 )
-                if (entries.isNotEmpty()) {
+                TextButton(onClick = {
+                    selected = if (selected.size == shown.size && shown.isNotEmpty()) emptySet()
+                    else shown.mapTo(HashSet()) { it.id }
+                }) {
                     Text(
-                        if (shown.size == entries.size) "${entries.size} 项" else "筛出 ${shown.size} / 共 ${entries.size} 项",
-                        color = secondaryTextColor,
-                        fontSize = LqFont.Caption
+                        if (selected.isNotEmpty() && selected.size == shown.size) "取消全选" else "全选",
+                        color = Color(0xFF007AFF),
+                        fontSize = LqFont.Body,
+                        fontWeight = FontWeight.Medium
                     )
                 }
             }
-            ViewModeToggle(mode, textColor) { mode = it }
+        } else {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
+                    .padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, "返回", tint = textColor, modifier = Modifier.size(24.dp))
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        title,
+                        color = textColor,
+                        fontSize = LqFont.Title,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (entries.isNotEmpty()) {
+                        Text(
+                            if (shown.size == entries.size) "${entries.size} 项" else "筛出 ${shown.size} / 共 ${entries.size} 项",
+                            color = secondaryTextColor,
+                            fontSize = LqFont.Caption
+                        )
+                    }
+                }
+                ViewModeToggle(mode, textColor) { mode = it }
+            }
         }
 
         Text(
@@ -404,35 +442,23 @@ fun CollectionScreen(
 
         if (entries.isNotEmpty()) {
             BatchBar(
-                total = shown.size,
                 selectedCount = selected.size,
-                allSelected = selected.isNotEmpty() && selected.size == shown.size,
-                selectionMode = selectionMode,
-                textColor = textColor,
-                onToggleAll = {
-                    selectionMode = true
-                    selected = if (selected.size == shown.size && shown.isNotEmpty()) emptySet()
-                    else shown.mapTo(HashSet()) { it.id }
-                },
-                onExitSelection = { selectionMode = false },
                 actions = { actions(selected) }
             )
         }
     }
 }
 
+/**
+ * 底部批量动作栏：只放图标动作（渐变底 + 图标纵排，与相册页底栏同一形态）。
+ * 计数 / 全选 / 退出选择在**顶栏**（选择模式时顶栏切换，与相册页一致）——
+ * 此前挤在底栏第一行，用户报"和手机图集的样式没统一"。
+ */
 @Composable
 private fun BatchBar(
-    total: Int,
     selectedCount: Int,
-    allSelected: Boolean,
-    selectionMode: Boolean,
-    textColor: Color,
-    onToggleAll: () -> Unit,
-    onExitSelection: () -> Unit,
     actions: @Composable () -> Unit
 ) {
-    // 底栏外壳与相册页批量栏一致：渐变底（透明→95%黑/白），动作区为图标纵排。
     Column(
         Modifier
             .fillMaxWidth()
@@ -446,38 +472,8 @@ private fun BatchBar(
                 )
             )
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+            .padding(horizontal = 16.dp, vertical = 10.dp)
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                if (selectedCount == 0) {
-                    if (selectionMode) "已选 0 / $total（单击勾选）" else "长按任意一张开始勾选"
-                } else {
-                    "已选 $selectedCount / $total"
-                },
-                color = textColor,
-                fontWeight = FontWeight.Medium,
-                fontSize = LqFont.Caption
-            )
-            Spacer(Modifier.width(12.dp))
-            Text(
-                if (allSelected) "取消全选" else "全选",
-                color = Color(0xFF007AFF),
-                fontSize = LqFont.Caption,
-                modifier = Modifier.clickable { onToggleAll() }
-            )
-            Box(Modifier.weight(1f))
-            if (selectionMode) {
-                Text(
-                    "完成",
-                    color = Color(0xFF007AFF),
-                    fontWeight = FontWeight.Bold,
-                    fontSize = LqFont.Caption,
-                    modifier = Modifier.clickable { onExitSelection() }
-                )
-            }
-        }
         if (selectedCount > 0) actions()
     }
 }

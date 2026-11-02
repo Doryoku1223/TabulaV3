@@ -192,17 +192,29 @@ fun PhoneOnlyCollectionScreen(
     /** 深扫缓存（实况/屏幕录制）。手机侧条目有 content URI，查得到就用；没传就当不知道。 */
     featureLookup: com.tabula.v3.data.model.MediaFeatureLookup = com.tabula.v3.data.model.MediaFeatureLookup.NONE,
     /**
-     * 请求系统"移入最近删除"确认。必须由 Activity 级 launcher 发起 ——
-     * 页面自己 `startIntentSenderForResult` 拿不到回调（这是之前"删除不起作用"的根因）。
+     * 批量删除回调：把选中项交给 Activity 走与相册页**同一条软删链路**（写 App 回收站 +
+     * createDeleteRequest，小米上文件进相册可见的 .globalTrash）。此前这页走 createTrashRequest
+     * 且不写回收站，小米相册「最近删除」看不到（spec 121 的厂商差异），与相册页行为不一致 ——
+     * 用户 2026-11-03 明确要求与相册保持一致。
      */
-    onRequestTrashConsent: ((IntentSender, (Boolean) -> Unit) -> Unit)? = null
+    onDeleteBatch: (List<PhoneOnlyItem>) -> Unit = {},
+    /**
+     * 请求系统"移入最近删除"确认（牌堆「手机侧也删」链路仍在用）。必须由 Activity 级
+     * launcher 发起 —— 页面自己 `startIntentSenderForResult` 拿不到回调。
+     */
+    onRequestTrashConsent: ((IntentSender, (Boolean) -> Unit) -> Unit)? = null,
+    /** App 回收站里的 content URI 集合：软删的文件仍在 MediaStore，列表必须把它过滤掉。 */
+    recycledKeys: Set<String> = emptySet()
 ) {
     val vm: NasSyncViewModel = nasSyncViewModel()
     val nasRescan = rememberNasRescan(vm)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val backlog = (vm.state as? SyncUiState.Planned)?.backlog
+    // 软删的文件还在 MediaStore，下次扫描仍会扫到 —— 与相册页同一条规矩：按回收站过滤。
+    // 同一身份可能有多个副本 URI，全部都在回收站里才整项隐藏。
     val items = backlog?.phoneOnly.orEmpty()
+        .filter { item -> item.uris.all { it in recycledKeys } }
     var viewing by remember { mutableStateOf<PhoneOnlyItem?>(null) }
     var viewingRect by remember { mutableStateOf(com.tabula.v3.ui.components.SourceRect()) }
 
@@ -211,7 +223,7 @@ fun PhoneOnlyCollectionScreen(
     CollectionScreen(
         title = "手机独有",
         subtitle = "这 ${items.size} 项手机上有、NAS 上没有。可能从没备份过，也可能你在 NAS 上删掉了它们 —— 只有你自己能分辨。" +
-            "这些项在 NAS 上没有副本，所以「移入系统最近删除」会直接进系统相册的最近删除，不经过 App 回收站。",
+            "删除会先进 App 回收站，与手机图集一致；清空回收站时才会移入系统最近删除。",
         entries = remember(items, featureLookup) {
             items.map { item ->
                 val name = item.identity.key.substringBeforeLast('@')
@@ -303,11 +315,10 @@ fun PhoneOnlyCollectionScreen(
                 )
                 com.tabula.v3.ui.components.BatchActionItem(
                     icon = androidx.compose.material.icons.Icons.Outlined.Delete,
-                    // 说清去向：这条路**不经过 App 回收站**，直接进系统「最近删除」。
-                    // 以前写「移入回收站」，用户会去 App 回收站里找，找不到。
-                    label = "移入系统最近删除",
+                    // 与相册页同名同语义：先进 App 回收站（可恢复），清空时才进系统最近删除。
+                    label = "移入回收站",
                     tint = Color(0xFFFF3B30),
-                    onClick = { if (selectedItems.isNotEmpty()) vm.deletePhoneOnly(selectedItems.flatMap { it.uris }) }
+                    onClick = { if (selectedItems.isNotEmpty()) onDeleteBatch(selectedItems) }
                 )
             }
         },

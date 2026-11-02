@@ -1,9 +1,9 @@
 # 两清（LiangQing）交接文档
 
-> 最后更新：2026-11-02 · 当前提交 r123 · 最新包 `两清-r123-系统最近删除修复-0.51.2.apk`
+> 最后更新：2026-11-03 · 当前提交 r124 · 最新包 `两清-r124-手机独有软删与底栏统一-0.51.3.apk`
 > 仓库根目录：`C:\Users\Xingcong\Documents\Qoder\2026-10-29\79e8bb2c`
-> 分支：`master` · 版本：`versionCode = 119`，`versionName = "0.51.2-liangqing"`
-> 单测基线：**508 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 121 条**
+> 分支：`master` · 版本：`versionCode = 120`，`versionName = "0.51.3-liangqing"`
+> 单测基线：**508 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 122 条**
 
 ---
 
@@ -112,7 +112,10 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 
 ## 4. 版本与产物
 
-- 当前：`versionCode = 119`，`versionName = "0.51.2-liangqing"`
+- 当前：`versionCode = 120`，`versionName = "0.51.3-liangqing"`
+- r124 已于 2026-11-03 出货：`两清-r124-手机独有软删与底栏统一-0.51.3.apk`（spec 122；
+  手机独有删除改走相册页软删链路（App 回收站 + createDeleteRequest）+ 四清单底栏统一相册页形态；
+  手机独有端到端待真机复验——模拟器被熔断挡住）
 - 根目录现存 **6 个包**（2026-11-02 23:15 实测）：**r118–r123**。
   ⚠️ 本节上一版记的是"22 个（r100–r123）"，而 23:02 时 r100–r111 确实还在；
   23:15 再看已全部消失。**不是我删的**（本轮我只新增 r123，未执行任何删除 APK 的命令），
@@ -305,7 +308,7 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 | 建议 5 | DeckScreen 拆分 | 3000+ 行，批次/清理/NAS 三套状态机混一文件；CategorizedAlbumsView 同理 |
 | ~~P1~~ | ~~「固定相册」是假按钮~~ | ✅ r117 已修：接上既有 `pinAlbum(name)`，并补 `pinnedRefreshKey` 让界面能刷新 | `MainActivity:1646` `onPinAlbum` 只有 `TODO` + 一句 Toast「固定相册: xxx」，点了什么都没发生。要么实现（AppPreferences 已有 `pinnedAlbumNames`，只是没写进去），要么把入口撤掉 |
 | ~~P2~~ | ~~「重置排序」是假按钮~~ | ✅ r117 已修：新增 `AlbumManager.resetAlbumOrder()`（按名称升序重排 + 解除手动锁） | `MainActivity:1411` `onResetTagSorting` 只弹「排序已重置」，`albumManager.resetAlbumOrder()` 方法不存在（代码里自己注释了）。同上：实现或撤掉 |
-| ~~P3~~ | ~~手机独有清单绕过 App 回收站~~ | ✅ r117 按用户选的 1+3 处理：行为不动，动作名改「移入系统最近删除」+ 副标题说明去向 | `PhoneOnlyCollectionScreen` → `PhoneDeletion` → 系统 trash（`NeedsUserConsent`），**不经 App 回收站**，与 r114「统一软删」不一致。语义上可辩护（"手机上多出来的"直接进系统回收站更省一步），但需要明确成文，否则下次又会当成 bug |
+| ~~P3~~ | ~~手机独有清单绕过 App 回收站~~ | ✅ **r124 彻底修复（spec 122）**：用户拍板与相册一致——删除改走 `performDeleteBatch` 软删链路（App 回收站 + createDeleteRequest），文案改回「移入回收站」，列表按回收站过滤。端到端待真机复验 | `PhoneOnlyCollectionScreen` → `PhoneDeletion` → 系统 trash（`NeedsUserConsent`），**不经 App 回收站**，与 r114「统一软删」不一致。语义上可辩护（"手机上多出来的"直接进系统回收站更省一步），但需要明确成文，否则下次又会当成 bug |
 | **P4** | 相册页两个上下文菜单仍是 Material 默认 | `AlbumViewScreen:640`（更多）/`:1580`（设为封面）用的是 `DropdownMenu`，虽已手工深色化，但和 r116 统一的底部面板形态不同。它们是**上下文菜单不是筛选**，性质不同，暂未改 —— 若要彻底统一可一并换 |
 | ~~建议 6~~ | ~~回收站按来源相册分组~~ | ✅ r110 已做（spec 106）：纯函数 `RecycleGrouping.cells()` + 顶栏分组开关，模拟器播种 4 条跨 2 相册实测标题横跨整行、组顺序随排序方向 |
 | ~~建议 7~~ | ~~系统相册页补筛选栏~~ | ✅ r109 已实现（spec 105）：复用 `FilterChipMenu` + `CollectionFilters/Sorts` + `mediaFeatures`，查看器翻页范围改为筛选结果。**待真机验观感** —— 模拟器该 AVD 无系统相册分区，`onSystemBucketClick` 无入口 |
@@ -317,7 +320,8 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 | r109 | 系统相册页的筛选/排序栏观感（模拟器进不去这一页） | 真机图库 → 系统相册 → 看顶部 chips 与底部面板 |
 | r114 | 软删过滤 + 相册计数扣减 + 恢复 | 删一张 → 回相册看数量少 1 → 回收站恢复 → 数量回 1 |
 | r118–r119 | 下拉刷新 7 处（图库主页 / 相册页 / 4 个 NAS 清单 / 隔离区） | 每页下拉一次，确认动画顺、内容真的重查 |
-| r118 | 手机独有清单删除 | 选 1 项 → 「移入系统最近删除」→ 系统弹框允许 → 项消失 |
+| r124 | 四清单选择顶栏（取消/已选 N 项/全选）+ 底栏只留图标动作 | 任一清单页长按勾选，与相册页对比 |
+| r118/r124 | 手机独有清单删除 | 选 1 项 → 「移入回收站」→ 系统弹框允许 → 项消失 + App 回收站多 1 条 + 小米相册「最近删除」清空后可见 |
 | r117 | P1 固定相册 / P2 重置排序 | 点一次，确认界面立刻变化且重启后保留 |
 | r123 | 清空回收站 → 小米相册「最近删除」可见 | 已在真机端到端验过一次；用户再自己删一张复验 |
 

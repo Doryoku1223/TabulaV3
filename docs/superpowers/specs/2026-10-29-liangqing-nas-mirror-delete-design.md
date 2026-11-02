@@ -1940,3 +1940,29 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
   · 实验后：还原用户 `recycle_bin.json`（原为 `[]`），删除 3 个 lq/zz-lq 探针文件
 - **验证**：单测 **508 / 0 / 8**；新包装真机启动正常；清空→系统最近删除 已端到端证实。
 - 出货包 两清-r123-系统最近删除修复-0.51.2.apk（versionCode 119）。
+
+122. ✅ **r124（用户报障：手机独有删除与相册不一致）手机独有改走软删链路 + 底栏形态统一**
+- **报障①（删除链路）**：用户原话「"手机独有"的操作逻辑应该和手机图集的相册保持一致，比如删图，
+  会到 App 的回收站，目前删掉后在系统相册最近删除里面找不到了」。根因：手机独有清单的删除走
+  `deletePhoneOnly` → `createTrashRequest` 且**不写 App 回收站** —— 小米上 `createTrashRequest`
+  只把文件改名 `.trashed-`（相册「最近删除」不可见，spec 121 的厂商差异）。r123 只修了
+  「回收站清空」路径，这条直删路径是漏网之鱼（r117 P3 当时按用户选择只改了文案）。
+- **修复**：手机独有清单的删除动作改走与相册页**同一条软删链路** —— `onDeleteBatch` 回调到
+  MainActivity，从 `PhoneOnlyItem` 构造 `ImageFile`（id=URI 段、displayName、size、isVideo），
+  调 `performDeleteBatch(recordToRecycleBin = true)`：写 App 回收站（可恢复）+ createDeleteRequest
+  （小米上进相册可见的 .globalTrash，r123 已真机端到端证实）。动作文案从「移入系统最近删除」
+  改回「移入回收站」。列表按 `RecycleVisibility.keysOf` 过滤（全部副本 URI 都在回收站才整项隐藏，
+  同名多副本语义）。页内副标题同步改为「删除会先进 App 回收站，与手机图集一致；清空回收站时
+  才会移入系统最近删除」。牌堆「手机侧也删」的 createTrashRequest 链路保留不动（其确认入口
+  pendingConsentRequest 仍挂在清单页 notice）。
+- **报障②（底栏形态）**：用户原话「选中图片，底部的任务栏样式和手机图片集的样式没统一」。
+  差异：相册页 = 计数/全选在**顶栏**（取消 | 已选 N 项 | 全选）、底栏只有图标动作；
+  四清单 = 底栏多一行「已选 X/Y 全选 完成」。修复：`CollectionScreen` 选择模式时顶栏切换成
+  相册页同款（Close 图标 + 已选 N 项 LqFont.Callout + 全选 TextButton），`BatchBar` 删掉文字行
+  只留渐变底 + 图标纵排动作区。四清单 + 隔离区共用同一壳，一次全统一。
+- **验证**：编译 + 单测 BUILD SUCCESSFUL；模拟器 NAS 独有页（30022 项）实测 —— 顶栏「✕ 已选 1 项
+  全选」、底栏只有忽略/隔离图标纵排（截图确认），与相册页完全同款。手机独有删除的**端到端
+  在模拟器被熔断挡住**（Backlog.kt:118 设计如此：熔断时 phoneOnly 强制为空，模拟器 0 字节素材
+  必然 0% 匹配率）——软删写回收站链路已用牌堆删除实删验证（recycle_bin.json 新增 1 条）；
+  **createDeleteRequest → 小米相册可见**这条继承 r123 的真机端到端结论，待真机复验。
+- 出货包 两清-r124-手机独有软删与底栏统一-0.51.3.apk（versionCode 120）。
