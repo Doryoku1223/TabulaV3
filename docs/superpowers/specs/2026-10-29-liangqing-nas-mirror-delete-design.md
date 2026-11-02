@@ -1616,3 +1616,24 @@ url/authHeader/facts/aspectRatio），与本地 images 二选一；Pager 统一�
   **但这一页在模拟器上进不去** —— 该 AVD 没有系统相册分区（502 个相册全落在"其他相册"，
   `手机图集 0 个`），`onSystemBucketClick` 无入口。**页面观感需真机复验**，未验前不视为已验收。
 - 出货包 两清-r109-系统相册页筛选栏-0.47.0.apk（versionCode 105）。
+
+106. ✅ **r110（建议 6）回收站按来源相册分组**
+- **背景**：回收站是"混装抽屉"，从不同相册删的东西堆在一起，想找回同一相册的几张时只能靠肉眼扫。
+- **实现**：
+  · 排布规则抽成**纯函数** `ui/screens/RecycleGrouping.kt`（与 `CollectionFilters` 同一套路）：
+    `cells(images, groupByAlbum, sortDescending): List<RecycleCell>`，`RecycleCell = Tile | Header`。
+  · 组的顺序跟着**组内最近一次删除**走并跟随排序方向 —— 否则"最新在前"时刚删的东西
+    会掉进按字母排在后面的组里。组内顺序与组间同向。
+  · 拿不到相册名（null 或空白）归进「未分类」，**不猜也不丢**：丢了就是"照片在回收站里凭空消失"。
+  · 分组标题在瀑布流里用 `StaggeredGridItemSpan.FullLine` 横跨整行 —— 不横跨就会被塞进某一条
+    瀑布流里，读起来像某张照片的名字。
+  · 顶栏加一枚分组开关，与既有排序按钮同一位置同一形态（`Icons.Outlined.FolderOpen`，
+    激活时取主色），contentDescription 直说当前状态；不新造交互。
+  · 切换分组/排序时重建 `LazyStaggeredGridState`，回到顶部。
+- **验证**：单测 **486 / 0 failures / 8 skipped**（新增 `RecycleGroupingTest` 6 条，
+  含"一张都不能丢"的守恒断言、组顺序随排序方向、空白相册名归未分类）。
+  模拟器实测：播种 4 条跨 2 个相册 → 点顶栏分组按钮 →
+  dump 显示 `Camera · 2 @ 42,351-1038,414`（横跨整行）+ 两张照片 + `WeChat · 2`，
+  按钮 contentDescription 从「当前：不分组」变「当前：按相册分组」；截图确认观感。
+  测试夹具（`files/recycle_bin.json`）验完已清回 `[]`。
+- 出货包 两清-r110-回收站按相册分组-0.48.0.apk（versionCode 106）。

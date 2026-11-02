@@ -1,9 +1,9 @@
 # 两清（LiangQing）交接文档
 
-> 最后更新：2026-11-02 · 当前提交 r109 · 最新包 `两清-r109-系统相册页筛选栏-0.47.0.apk`
+> 最后更新：2026-11-02 · 当前提交 r110 · 最新包 `两清-r110-回收站按相册分组-0.48.0.apk`
 > 仓库根目录：`C:\Users\Xingcong\Documents\Qoder\2026-10-29\79e8bb2c`
-> 分支：`master` · 版本：`versionCode = 105`，`versionName = "0.47.0-liangqing"`
-> 单测基线：**480 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 104 条**
+> 分支：`master` · 版本：`versionCode = 106`，`versionName = "0.48.0-liangqing"`
+> 单测基线：**486 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 106 条**
 
 ---
 
@@ -77,7 +77,7 @@ ADB="C:/Users/Xingcong/AppData/Local/Programs/scrcpy/adb.exe"
 # 只编译（改一行验证语法最快）
 cmd //c "gradlew.bat :app:compileDebugKotlin --console=plain"
 
-# 全量单测（基线 480 / 0 failures / 8 skipped）
+# 全量单测（基线 486 / 0 failures / 8 skipped）
 cmd //c "gradlew.bat :app:testDebugUnitTest --console=plain"
 # 统计数字：解析 app/build/test-results/testDebugUnitTest/*.xml 的 tests/failures/skipped 属性
 
@@ -104,12 +104,13 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 
 ## 4. 版本与产物
 
-- 当前：`versionCode = 105`，`versionName = "0.47.0-liangqing"`
-- 根目录现存 **8 个包**（2026-11-02 实测）：r100 / r101 / r103 / r104 / r106 / r107 / r108 / r109。
+- 当前：`versionCode = 106`，`versionName = "0.48.0-liangqing"`
+- 根目录现存 **9 个包**（2026-11-02 实测）：r100 / r101 / r103 / r104 / r106 / r107 / r108 / r109 / r110。
   **注意**：本节此前记的"42 个、r68～r99 全在"与磁盘不符 —— r102、r105 以及 r100 以前的包在本轮接手前就已不在根目录，
   具体何时、被谁清理无从考证。**约定不变：从现在起每轮出货后旧包一律保留不删不挪。**
 - 最近出货：
-  - **r109** `两清-r109-系统相册页筛选栏-0.47.0.apk` — spec 105（建议 7；**页面观感待真机验**）
+  - **r110** `两清-r110-回收站按相册分组-0.48.0.apk` — spec 106（建议 6：回收站按相册分组，模拟器已验）
+  - r109 `两清-r109-系统相册页筛选栏-0.47.0.apk` — spec 105（建议 7；**页面观感待真机验**）
   - r108 `两清-r108-目录级剪枝增量扫描-0.46.0.apk` — spec 104（B′：冷启动 PROPFIND 322→1）
   - r107 `两清-r107-字号八档统一-0.45.0.apk` — spec 101（U5：296 处字号 → LqFont 八档，147 处有漂移）
   - r106 `两清-r106-自动扫描节流-0.44.0.apk` — spec 100（A4 冷启动扫描节流 + 设置项）
@@ -222,6 +223,7 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 | r107 | **U5 字号八档**：新增 `ui/theme/FontSizes.kt` 的 `object LqFont`（Micro 11 / Caption 13 / Body 15 / Callout 17 / Title 20 / Headline 24 / Display 28 / Hero 40），296 处字面量全部替换，`Type.kt` 同源；147 处有视觉漂移（12→13 最多 55 处，牌堆计数器 56→40）。**只给字号不打包字重行高**（Material3 role 是四件套，套 style 会连带漂移）。护栏 `FontSizeTokenTest` |
 | r108 | **B′ 目录级剪枝增量扫描**：`nas/ScanSnapshots.kt`（纯判定）+ `cache/NasScanSnapshotCache.kt`（复用 `liangqing-nas-cache.db`，DB v2）+ `NasScanner.scan(roots, snapshots)` 跳过 mtime 未变的目录并**回放其整棵子树**的内容。冷启动 PROPFIND **322 → 1**。手动刷新永远全量；同步页显示「列 N 个目录，跳过 M 个未变」 |
 | r109 | **建议 7 系统相册页补筛选/排序栏**：`SystemAlbumViewScreen` 接入 `CollectionFilter`/`CollectionSort`/`FilterChipMenu`（与相册详情页、四清单页同一套），并传入 `mediaFeatures`；查看器翻页范围改为筛选结果。**模拟器进不去这一页**（该 AVD 无系统相册分区），观感待真机验 |
+| r110 | **建议 6 回收站按相册分组**：排布规则抽成纯函数 `ui/screens/RecycleGrouping.kt`（`cells()` → `Tile \| Header`），组顺序跟组内最近删除走且随排序方向；无相册名归「未分类」不丢；标题用 `StaggeredGridItemSpan.FullLine` 横跨整行；顶栏加一枚分组开关（与排序按钮同位置同形态）。`RecycleGroupingTest` 6 条含守恒断言 |
 
 **关键教训（务必读）**：用户说"选中图片后图片会缩小一点"时，我第一轮理解成"打开查看器后的尺寸"，
 答非所问被批评。**收到反馈要逐字琢磨、列出候选解读、对照代码找到"原版有而现版无"的确切差异点再动手。**
@@ -241,7 +243,7 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 | ~~B′~~ | ~~目录级 lastModified 剪枝~~ | ✅ **r108 已落地**（spec 104）：冷启动 322 次 PROPFIND → **1 次**（模拟器+真 NAS 实测「列 1 个目录，跳过 321 个未变」，四清单数量 30022/0/0/2126 与全量逐项一致）。手动刷新仍永远全量。**真机上待复验**：首轮建快照，第二轮才见效 |
 | 建议 3 | 牌堆"跳过"手势 | 左滑轻扫=跳过，给犹豫的卡一个出口 |
 | 建议 5 | DeckScreen 拆分 | 3000+ 行，批次/清理/NAS 三套状态机混一文件；CategorizedAlbumsView 同理 |
-| 建议 6 | 回收站按来源相册分组 | 已有排序，可补分组 |
+| ~~建议 6~~ | ~~回收站按来源相册分组~~ | ✅ r110 已做（spec 106）：纯函数 `RecycleGrouping.cells()` + 顶栏分组开关，模拟器播种 4 条跨 2 相册实测标题横跨整行、组顺序随排序方向 |
 | ~~建议 7~~ | ~~系统相册页补筛选栏~~ | ✅ r109 已实现（spec 105）：复用 `FilterChipMenu` + `CollectionFilters/Sorts` + `mediaFeatures`，查看器翻页范围改为筛选结果。**待真机验观感** —— 模拟器该 AVD 无系统相册分区，`onSystemBucketClick` 无入口 |
 
 ### UI/交互不统一审计（~~删除线~~ = 已处理）

@@ -57,7 +57,9 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.HelpOutline
+import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.SwapVert
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -172,10 +174,14 @@ fun RecycleBinScreen(
     
     // 排序状态：true = 最新在前（倒序），false = 最早在前（正序）
     var sortDescending by remember { mutableStateOf(true) }
-    
-    // 网格滚动状态（以 sortDescending 为 key，切换排序时重建 state，直接从顶部开始）
-    val staggeredGridState = remember(sortDescending) { LazyStaggeredGridState() }
-    
+
+    // 按来源相册分组。回收站是"混装抽屉"，从不同相册删的东西堆在一起；
+    // 想找回同一相册的几张时，分组比排序更省眼力。
+    var groupByAlbum by remember { mutableStateOf(false) }
+
+    // 网格滚动状态（以排序/分组方式为 key，切换时重建 state，直接从顶部开始）
+    val staggeredGridState = remember(sortDescending, groupByAlbum) { LazyStaggeredGridState() }
+
     // 排序后的图片列表（按移入回收站的时间排序）
     val sortedImages = remember(deletedImages, sortDescending) {
         if (sortDescending) {
@@ -183,6 +189,11 @@ fun RecycleBinScreen(
         } else {
             deletedImages.sortedBy { it.deletedAt }
         }
+    }
+
+    /** 分组名：拿不到相册名的归进"未分类"，不猜。 */
+    val gridCells = remember(sortedImages, groupByAlbum, sortDescending) {
+        RecycleGrouping.cells(sortedImages, groupByAlbum, sortDescending)
     }
     
     // 滑动多选状态
@@ -259,6 +270,8 @@ fun RecycleBinScreen(
                     secondaryTextColor = secondaryTextColor,
                     sortDescending = sortDescending,
                     onToggleSort = { sortDescending = !sortDescending },
+                    groupByAlbum = groupByAlbum,
+                    onToggleGroup = { groupByAlbum = !groupByAlbum },
                     onBack = onNavigateBack,
                     onHelp = { showHelpDialog = true },
                     onClearAll = {
@@ -295,7 +308,25 @@ fun RecycleBinScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp), // 增加间距
                     verticalItemSpacing = 12.dp
                 ) {
-                    items(sortedImages, key = { it.key }) { image ->
+                    items(
+                        gridCells,
+                        key = { cell ->
+                            when (cell) {
+                                is RecycleCell.Tile -> cell.image.key
+                                is RecycleCell.Header -> "album:${cell.album}"
+                            }
+                        },
+                        // 分组标题要横跨整行，否则会被塞进某一条瀑布流里，读起来像某张照片的名字。
+                        span = { cell ->
+                            if (cell is RecycleCell.Header) StaggeredGridItemSpan.FullLine
+                            else StaggeredGridItemSpan.SingleLane
+                        }
+                    ) { cell ->
+                        if (cell is RecycleCell.Header) {
+                            RecycleAlbumHeader(cell.album, cell.count, secondaryTextColor)
+                            return@items
+                        }
+                        val image = (cell as RecycleCell.Tile).image
                         val isSelected = selectedImages.contains(image.key)
                         
                         // 使用 Box 包装并注册位置（窗口坐标系），仅多选模式下追踪位置
@@ -1313,12 +1344,25 @@ private fun SelectionModeTopBar(
  * 回收站顶部栏
  */
 @Composable
+private fun RecycleAlbumHeader(album: String, count: Int, color: Color) {
+    Text(
+        text = "$album · $count",
+        fontSize = LqFont.Body,
+        fontWeight = FontWeight.Medium,
+        color = color,
+        modifier = Modifier.padding(top = 10.dp, bottom = 2.dp)
+    )
+}
+
+@Composable
 private fun RecycleBinTopBar(
     itemCount: Int,
     textColor: Color,
     secondaryTextColor: Color,
     sortDescending: Boolean,
     onToggleSort: () -> Unit,
+    groupByAlbum: Boolean,
+    onToggleGroup: () -> Unit,
     onBack: () -> Unit,
     onHelp: () -> Unit,
     onClearAll: () -> Unit
@@ -1374,6 +1418,18 @@ private fun RecycleBinTopBar(
                 }
             }
             
+            // 分组按钮：与排序按钮同一位置同一形态，只是换一种看法，不是新交互。
+            if (itemCount > 1) {
+                IconButton(onClick = onToggleGroup) {
+                    Icon(
+                        imageVector = Icons.Outlined.FolderOpen,
+                        contentDescription = if (groupByAlbum) "当前：按相册分组" else "当前：不分组",
+                        tint = if (groupByAlbum) MaterialTheme.colorScheme.primary else secondaryTextColor,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+
             // 帮助按钮
             IconButton(onClick = onHelp) {
                 Icon(
