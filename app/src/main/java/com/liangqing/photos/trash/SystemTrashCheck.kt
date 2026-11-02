@@ -26,17 +26,34 @@ object SystemTrashCheck {
     data class Report(
         val verdict: Verdict,
         val trashedCount: Int = 0,
+        /** 照片/视频分开计：厂商相册的「最近删除」常常只列照片，混在一起数会对不上账。 */
+        val imageCount: Int = 0,
+        val videoCount: Int = 0,
         val samples: List<String> = emptyList(),
         val error: String? = null
     ) {
+        /** 界面行内只看这一句；完整清单走 `summary()`（展开区与诊断信息用）。 */
+        fun headline(): String = when (verdict) {
+            Verdict.NOT_RUN -> "尚未自检"
+            Verdict.FAILED -> "查询失败：$error"
+            Verdict.EMPTY -> "系统最近删除 0 项 —— 「经系统最近删除」没有生效"
+            Verdict.FOUND -> "系统最近删除 $trashedCount 项（照片 $imageCount · 视频 $videoCount）"
+        }
+
         /** 界面与诊断共用这一句话，避免两处各写一套说法。 */
         fun summary(): String = when (verdict) {
             Verdict.NOT_RUN -> "尚未自检"
             Verdict.FAILED -> "查询失败：$error"
             Verdict.EMPTY -> "系统最近删除里 0 项 —— App 的「经系统最近删除」没有生效"
-            Verdict.FOUND -> "系统最近删除里有 $trashedCount 项" +
-                    (if (samples.isEmpty()) "" else "（${samples.joinToString("、")}）") +
-                    " —— MediaStore 层面成功，是相册 App 没列出来"
+            Verdict.FOUND -> buildString {
+                append("系统最近删除 $trashedCount 项（照片 $imageCount · 视频 $videoCount）")
+                if (samples.isNotEmpty()) {
+                    append("\n")
+                    append(samples.joinToString("、"))
+                    if (trashedCount > samples.size) append(" …共 $trashedCount 项")
+                }
+                append("\nMediaStore 层面成功，是相册 App 没列出来")
+            }
         }
     }
 
@@ -63,8 +80,13 @@ object SystemTrashCheck {
         }
         val names = mutableListOf<String>()
         var total = 0
+        var images = 0
+        var videos = 0
         val error = runCatching {
-            for (collection in listOf(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, MediaStore.Video.Media.EXTERNAL_CONTENT_URI)) {
+            for ((collection, kind) in listOf(
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI to "照片",
+                MediaStore.Video.Media.EXTERNAL_CONTENT_URI to "视频"
+            )) {
                 // 只要已回收的条目：默认查询会把它们整个排除掉。
                 val args = Bundle().apply {
                     putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_ONLY)
@@ -76,18 +98,23 @@ object SystemTrashCheck {
                     arrayOf(MediaStore.MediaColumns.DISPLAY_NAME),
                     args,
                     null
-                )
-                    ?.use { cursor ->
-                        while (cursor.moveToNext()) {
-                            total++
-                            if (names.size < 3) names += cursor.getString(0) ?: "(无名)"
+                )?.use { cursor ->
+                    while (cursor.moveToNext()) {
+                        total++
+                        if (kind == "照片") images++ else videos++
+                        if (names.size < MAX_SAMPLES) {
+                            names += (cursor.getString(0) ?: "(无名)") + "·$kind"
                         }
                     }
+                }
             }
         }.exceptionOrNull()?.message
 
-        val report = verdictOf(if (error == null) total else null, error).copy(samples = names)
+        val report = verdictOf(if (error == null) total else null, error)
+            .copy(trashedCount = if (error == null) total else 0, imageCount = images, videoCount = videos, samples = names)
         lastOutcome = report
         return report
     }
+
+    private const val MAX_SAMPLES = 20
 }

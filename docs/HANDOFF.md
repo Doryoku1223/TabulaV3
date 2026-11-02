@@ -1,9 +1,9 @@
 # 两清（LiangQing）交接文档
 
-> 最后更新：2026-11-02 · 当前提交 r112 · 最新包 `两清-r112-系统最近删除自检-0.48.2.apk`
+> 最后更新：2026-11-02 · 当前提交 r113 · 最新包 `两清-r113-自检分列照片与视频-0.48.3.apk`
 > 仓库根目录：`C:\Users\Xingcong\Documents\Qoder\2026-10-29\79e8bb2c`
-> 分支：`master` · 版本：`versionCode = 108`，`versionName = "0.48.2-liangqing"`
-> 单测基线：**492 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 108 条**
+> 分支：`master` · 版本：`versionCode = 109`，`versionName = "0.48.3-liangqing"`
+> 单测基线：**494 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 110 条**
 
 ---
 
@@ -77,7 +77,7 @@ ADB="C:/Users/Xingcong/AppData/Local/Programs/scrcpy/adb.exe"
 # 只编译（改一行验证语法最快）
 cmd //c "gradlew.bat :app:compileDebugKotlin --console=plain"
 
-# 全量单测（基线 492 / 0 failures / 8 skipped）
+# 全量单测（基线 494 / 0 failures / 8 skipped）
 cmd //c "gradlew.bat :app:testDebugUnitTest --console=plain"
 # 统计数字：解析 app/build/test-results/testDebugUnitTest/*.xml 的 tests/failures/skipped 属性
 
@@ -105,11 +105,12 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 ## 4. 版本与产物
 
 - 当前：`versionCode = 108`，`versionName = "0.48.2-liangqing"`
-- 根目录现存 **11 个包**（2026-11-02 实测）：r100 / r101 / r103 / r104 / r106–r112。
+- 根目录现存 **12 个包**（2026-11-02 实测）：r100 / r101 / r103 / r104 / r106–r113。
   **注意**：本节此前记的"42 个、r68～r99 全在"与磁盘不符 —— r102、r105 以及 r100 以前的包在本轮接手前就已不在根目录，
   具体何时、被谁清理无从考证。**约定不变：从现在起每轮出货后旧包一律保留不删不挪。**
 - 最近出货：
-  - **r112** `两清-r112-系统最近删除自检-0.48.2.apk` — spec 108（回收站「系统最近删除」自检，结论同时进诊断）
+  - **r113** `两清-r113-自检分列照片与视频-0.48.3.apk` — spec 109（自检分列照片/视频 + 可展开全清单；报障① 定论）
+  - r112 `两清-r112-系统最近删除自检-0.48.2.apk` — spec 108（回收站「系统最近删除」自检，结论同时进诊断）
   - r111 `两清-r111-图集栅格统一与NAS段可滚动-0.48.1.apk` — spec 107（NAS 段补滚动容器；图集瓦片与 NAS 四格同栅格）
   - r110 `两清-r110-回收站按相册分组-0.48.0.apk` — spec 106（建议 6：回收站按相册分组，模拟器已验）
   - r109 `两清-r109-系统相册页筛选栏-0.47.0.apk` — spec 105（建议 7；**页面观感待真机验**）
@@ -244,8 +245,8 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 | ~~B（ETag 增量扫描）~~ | ~~扫描器 ETag/If-Modified-Since~~ | ❌ **r107 实测判死**：极空间 PROPFIND 的 HTTP 响应头**没有 ETag / Last-Modified**，发不了条件请求 → 原方案零收益。详见 spec 102 |
 | ~~B′~~ | ~~目录级 lastModified 剪枝~~ | ✅ **r108 已落地**（spec 104）：冷启动 322 次 PROPFIND → **1 次**（模拟器+真 NAS 实测「列 1 个目录，跳过 321 个未变」，四清单数量 30022/0/0/2126 与全量逐项一致）。手动刷新仍永远全量。**真机上待复验**：首轮建快照，第二轮才见效 |
 | 建议 3 | 牌堆"跳过"手势 | 左滑轻扫=跳过，给犹豫的卡一个出口。需先定手势语义（左右滑已是处置），未拍板不动 |
-| **R1** | 回收站两层语义重做（用户 2026-11-02 提出） | 现状矛盾：牌堆滑删是**软删**（`MainActivity:828` 不碰文件，真删发生在回收站「彻底删除」），而相册页/清单页勾选删除是**先真删再进回收站**（`performDeleteBatch` → `createDeleteRequest`），后者导致 ① 无法再进系统回收站、② 点「恢复」是假的。用户方向：所有入口统一软删进回收站，在回收站里再选去向（真删 / 系统最近删除 / NAS 隔离区）。**开工前待他拍板**：第三个去向「NAS 隔离区」的确切语义（只隔离 NAS 那份 / 手机真删+NAS 隔离 / 手机进系统回收站+NAS 隔离）。另需告知：改软删后 NAS 镜像删除时机后移到「回收站彻底删除」 |
-| **R2** | 报障 ① 定论 | r112 已加「系统最近删除自检」（回收站页点「自检」，结论同时进诊断）。**等他在真机点一次把结论发回来**：FOUND=MediaStore 成功、是小米相册不列；EMPTY=链路真没生效，再查 `performTrashDelete` 不 verify 那段 |
+| **R1** | 回收站两层语义重做（范围已收窄，spec 110） | 用户 2026-11-02 拍板：**第三个去向「NAS 隔离区」取消**。只剩两件事：① 相册页/清单页勾选删除改为**软删**（现在 `performDeleteBatch` 先 `createDeleteRequest` 真删再进回收站，导致这类条目无法再进系统回收站、点「恢复」是假的）；② 去向（真删 / 系统最近删除）从设置页开关改为**在回收站操作时当场选**。**仍待用户确认**：改软删后 NAS 镜像删除时机后移到「回收站彻底删除」 |
+| ~~R2~~ | ~~报障 ① 定论~~ | ✅ **已结案（r113）**：真机自检显示 MediaStore 里确有 10 项已回收 → **App 链路正常**，是小米相册没列全（r93 结论成立）。差 1 项的最可能是"相册只列照片、视频另算"，故自检已改为分列「照片 X · 视频 Y」+ 可展开全清单（spec 109）。**待用户真机重跑一次自检确认 10 = 照片 9 + 视频 1** |
 | 建议 5 | DeckScreen 拆分 | 3000+ 行，批次/清理/NAS 三套状态机混一文件；CategorizedAlbumsView 同理 |
 | ~~建议 6~~ | ~~回收站按来源相册分组~~ | ✅ r110 已做（spec 106）：纯函数 `RecycleGrouping.cells()` + 顶栏分组开关，模拟器播种 4 条跨 2 相册实测标题横跨整行、组顺序随排序方向 |
 | ~~建议 7~~ | ~~系统相册页补筛选栏~~ | ✅ r109 已实现（spec 105）：复用 `FilterChipMenu` + `CollectionFilters/Sorts` + `mediaFeatures`，查看器翻页范围改为筛选结果。**待真机验观感** —— 模拟器该 AVD 无系统相册分区，`onSystemBucketClick` 无入口 |

@@ -57,4 +57,24 @@ class SystemTrashCheckTest {
     fun `没跑过时明确写尚未自检`() {
         assertTrue(SystemTrashCheck.Report(Verdict.NOT_RUN).summary().contains("尚未自检"))
     }
+
+    @Test
+    fun `行内结论分开报照片与视频数，才能和厂商相册对上账`() {
+        // 真机实测：MediaStore 10 项、小米相册「最近删除」9 张 —— 差的那一项很可能就是视频。
+        val report = SystemTrashCheck.Report(Verdict.FOUND, trashedCount = 10, imageCount = 9, videoCount = 1)
+
+        assertEquals("系统最近删除 10 项（照片 9 · 视频 1）", report.headline())
+    }
+
+    @Test
+    fun `展开清单列出条目名并说明总数`() {
+        val report = SystemTrashCheck.Report(
+            Verdict.FOUND, trashedCount = 12, imageCount = 11, videoCount = 1,
+            samples = listOf("a.jpg·照片", "b.mp4·视频")
+        )
+
+        val summary = report.summary()
+        assertTrue(summary.contains("a.jpg·照片"))
+        assertTrue(summary.contains("共 12 项"))
+    }
 }
