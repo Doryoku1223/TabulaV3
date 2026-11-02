@@ -1,8 +1,8 @@
 # 两清（LiangQing）交接文档
 
-> 最后更新：2026-11-02 · 当前提交 r114 · 最新包 `两清-r114-回收站软删与去向自选-0.49.0.apk`
+> 最后更新：2026-11-02 · 当前提交 r115 · 最新包 `两清-r115-去向实验记录与整理范围重载-0.49.1.apk`
 > 仓库根目录：`C:\Users\Xingcong\Documents\Qoder\2026-10-29\79e8bb2c`
-> 分支：`master` · 版本：`versionCode = 110`，`versionName = "0.49.0-liangqing"`
+> 分支：`master` · 版本：`versionCode = 111`，`versionName = "0.49.1-liangqing"`
 > 单测基线：**494 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 110 条**
 
 ---
@@ -77,7 +77,7 @@ ADB="C:/Users/Xingcong/AppData/Local/Programs/scrcpy/adb.exe"
 # 只编译（改一行验证语法最快）
 cmd //c "gradlew.bat :app:compileDebugKotlin --console=plain"
 
-# 全量单测（基线 504 / 0 failures / 8 skipped）
+# 全量单测（基线 508 / 0 failures / 8 skipped）
 cmd //c "gradlew.bat :app:testDebugUnitTest --console=plain"
 # 统计数字：解析 app/build/test-results/testDebugUnitTest/*.xml 的 tests/failures/skipped 属性
 
@@ -105,11 +105,12 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 ## 4. 版本与产物
 
 - 当前：`versionCode = 108`，`versionName = "0.48.2-liangqing"`
-- 根目录现存 **13 个包**（2026-11-02 实测）：r100 / r101 / r103 / r104 / r106–r114。
+- 根目录现存 **14 个包**（2026-11-02 实测）：r100 / r101 / r103 / r104 / r106–r115。
   **注意**：本节此前记的"42 个、r68～r99 全在"与磁盘不符 —— r102、r105 以及 r100 以前的包在本轮接手前就已不在根目录，
   具体何时、被谁清理无从考证。**约定不变：从现在起每轮出货后旧包一律保留不删不挪。**
 - 最近出货：
-  - **r114** `两清-r114-回收站软删与去向自选-0.49.0.apk` — spec 112（R1：统一软删 + 列表过滤 + 去向当场选；**端到端待真机验**）
+  - **r115** `两清-r115-去向实验记录与整理范围重载-0.49.1.apk` — spec 113（去向实验记录/整理范围重载相册/删重复设置项）
+  - r114 `两清-r114-回收站软删与去向自选-0.49.0.apk` — spec 112（R1：统一软删 + 列表过滤 + 去向当场选；**端到端待真机验**）
   - r113 `两清-r113-自检分列照片与视频-0.48.3.apk` — spec 109（自检分列照片/视频 + 可展开全清单；报障① 定论）
   - r112 `两清-r112-系统最近删除自检-0.48.2.apk` — spec 108（回收站「系统最近删除」自检，结论同时进诊断）
   - r111 `两清-r111-图集栅格统一与NAS段可滚动-0.48.1.apk` — spec 107（NAS 段补滚动容器；图集瓦片与 NAS 四格同栅格）

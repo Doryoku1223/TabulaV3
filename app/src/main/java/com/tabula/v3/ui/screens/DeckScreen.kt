@@ -259,6 +259,8 @@ fun DeckScreen(
     albumCleanupEngine: AlbumCleanupEngine? = null,
     albumCleanupInfos: List<AlbumCleanupInfo> = emptyList(),
     onRefreshAlbumCleanupInfos: () -> Unit = {},
+    /** 重新从 MediaStore 读一遍相册列表。整理范围页每次打开都会调 —— 在系统里新建相册后不必重启 App。 */
+    onReloadAlbums: () -> Unit = {},
     // 图集清理模式状态（从 TabulaApp 传入，避免导航时丢失）
     isAlbumCleanupMode: Boolean = false,
     onAlbumCleanupModeChange: (Boolean) -> Unit = {},
@@ -1944,6 +1946,12 @@ fun DeckScreen(
         }
     }
     
+    // 进「整理范围」时重读一次相册列表：在系统相册里新建/删除了相册之后，
+    // 以前必须重启 App 才能看到（loadAllData 只在启动和权限变化时跑）。
+    LaunchedEffect(showAlbumCleanupSheet) {
+        if (showAlbumCleanupSheet) onReloadAlbums()
+    }
+
     if (albumCleanupEngine != null) {
         // 「整理范围」是一整页，进出走和其它设置页一样的从右往左动画，而不是自下而上的弹层。
         AnimatedVisibility(

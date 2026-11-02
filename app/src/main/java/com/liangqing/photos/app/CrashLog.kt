@@ -175,6 +175,10 @@ object CrashLog {
                 "系统最近删除自检：" +
                     (com.liangqing.photos.trash.SystemTrashCheck.lastOutcome?.summary() ?: "(未运行，去「回收站」页点「自检」)")
             )
+            appendLine(
+                "上次彻底删除去向：" +
+                    (com.liangqing.photos.trash.SystemTrashCheck.lastAttempt?.summary() ?: "(本次会话还没做过彻底删除)")
+            )
             appendLine()
             appendLine("=== 上次崩溃 ===")
             appendLine(read(context) ?: "(无崩溃记录)")

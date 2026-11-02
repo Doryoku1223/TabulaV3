@@ -212,9 +212,6 @@ fun SettingsScreen(
 
     // 底栏状态
     var showThemeSheet by remember { mutableStateOf(false) }
-    // 回收站「彻底删除方式」选择弹窗 + 当前值（写偏好后刷新显示）
-    var showDeleteModeSheet by remember { mutableStateOf(false) }
-    var deleteMode by remember { mutableStateOf(preferences.recycleDeleteMode) }
     var showTopBarModeSheet by remember { mutableStateOf(false) }
     var showRecommendModeSheet by remember { mutableStateOf(false) }
 
@@ -349,18 +346,6 @@ fun SettingsScreen(
 
                 Divider(isDarkTheme)
 
-                // 彻底删除方式：r114 起它只决定回收站弹窗里**哪一项是默认**，
-                // 不再替用户决定去向 —— 去向改到回收站点「彻底删除」时当场选。
-                SettingsItem(
-                    icon = Icons.Outlined.DeleteSweep,
-                    iconTint = Color(0xFF0A84FF),
-                    title = "彻底删除默认去向",
-                    value = if (preferences.isRecycleDeleteViaSystem) "经系统最近删除（弹窗仍会问）" else "直接删除（弹窗仍会问）",
-                    textColor = textColor,
-                    secondaryTextColor = secondaryTextColor,
-                    onClick = { showDeleteModeSheet = true }
-                )
-                
                 Divider(isDarkTheme)
                 
                 SettingsItem(
@@ -725,37 +710,6 @@ fun SettingsScreen(
                     preferences.recommendMode = RecommendMode.SIZE_ASC
                     onRecommendModeChange()
                     showRecommendModeSheet = false
-                }
-            }
-        }
-        if (showDeleteModeSheet) {
-            CustomBottomSheet(
-                title = "彻底删除方式",
-                onDismiss = { showDeleteModeSheet = false },
-                containerColor = cardColor,
-                textColor = textColor
-            ) {
-                OptionItem(
-                    title = "直接删除",
-                    subtitle = "照片先进 App 回收站；在回收站点「彻底删除」后直接删掉，不可恢复",
-                    isSelected = deleteMode == "direct",
-                    accentColor = accentColor,
-                    textColor = textColor
-                ) {
-                    deleteMode = "direct"
-                    preferences.recycleDeleteMode = "direct"
-                    showDeleteModeSheet = false
-                }
-                OptionItem(
-                    title = "经系统最近删除",
-                    subtitle = "照片先进 App 回收站；在回收站点「彻底删除」后移入系统相册的「最近删除」，30 天内还能在系统相册捞回",
-                    isSelected = deleteMode == "system",
-                    accentColor = accentColor,
-                    textColor = textColor
-                ) {
-                    deleteMode = "system"
-                    preferences.recycleDeleteMode = "system"
-                    showDeleteModeSheet = false
                 }
             }
         }

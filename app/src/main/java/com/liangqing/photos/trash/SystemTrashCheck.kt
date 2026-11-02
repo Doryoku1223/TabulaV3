@@ -62,6 +62,59 @@ object SystemTrashCheck {
     var lastOutcome: Report? = null
 
     /**
+     * 最近一次「彻底删除」的去向实验记录。
+     *
+     * 为什么要记：真机上出现过"选了移入系统最近删除，结果系统最近删除里没有；
+     * 选了直接删除，反而进了最近删除"。代码里两个按钮的映射是对的，
+     * 所以要么是厂商把两个 API 的实现换过了，要么是某条路径没走对 ——
+     * 光看界面分不出来，只能把"这次用的哪个 API + 删前删后系统回收站各有几项"记下来。
+     */
+    data class TrashAttempt(
+        val viaLabel: String,
+        val items: Int,
+        val before: Int?,
+        val after: Int?,
+        val apiOk: Boolean
+    ) {
+        fun summary(): String = buildString {
+            append("刚删 $items 项（$viaLabel）：系统最近删除 ")
+            append(before?.toString() ?: "?")
+            append(" → ")
+            append(after?.toString() ?: "?")
+            append(
+                when {
+                    !apiOk -> "；接口调用失败"
+                    before == null || after == null -> "；数量没查到，无法判断"
+                    after > before -> "；★ 确实进了系统最近删除"
+                    else -> "；★ 没有进系统最近删除"
+                }
+            )
+        }
+    }
+
+    @Volatile
+    var lastAttempt: TrashAttempt? = null
+
+    /** 只查数量（删前/删后对比用），不写 lastOutcome —— 别让一次内部探测覆盖用户看到的结论。 */
+    suspend fun count(resolver: ContentResolver): Int? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
+        return runCatching {
+            var total = 0
+            for (collection in listOf(
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+            )) {
+                val args = Bundle().apply {
+                    putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_ONLY)
+                }
+                resolver.query(collection, arrayOf(MediaStore.MediaColumns._ID), args, null)
+                    ?.use { total += it.count }
+            }
+            total
+        }.getOrNull()
+    }
+
+    /**
      * 判定纯函数：把"查到几条"翻译成结论。
      *
      * 单独抽出来是因为这条判断正是报障的关键 —— 0 条和查询失败在界面上长得一样，

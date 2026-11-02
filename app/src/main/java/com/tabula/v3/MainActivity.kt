@@ -815,19 +815,40 @@ fun TabulaApp(
      * 失败要留在原地并说清楚 —— 静默消失是最糟的结果。
      */
     fun commitTrashDelete(targets: List<ImageFile>, via: TrashDestination) {
-        performTrashDelete(targets, via) { success ->
-            if (!success) {
-                Toast.makeText(context, "删除未完成，${targets.size} 项仍留在回收站", Toast.LENGTH_LONG).show()
-                return@performTrashDelete
-            }
-            val keys = targets.map { it.key }.toSet()
-            deletedImages = deletedImages.filter { it.key !in keys }
-            allImages = allImages.filter { it.key !in keys }
-            imagesForSorting = imagesForSorting.filter { it.key !in keys }
-            scope.launch {
-                recycleBinManager.removeAllFromRecycleBin(targets)
-                // 直接删的那条路会真的动文件，图集计数需要重算
-                albumManager.refreshAlbumsFromSystem()
+        scope.launch {
+            // 删前先数一次，删后隔一小会儿再数一次 —— 这是唯一能证明"这个按钮到底去了哪"的证据。
+            // 真机上出现过按钮与实际去向相反的情况，靠界面看不出来。
+            val before = com.liangqing.photos.trash.SystemTrashCheck.count(context.contentResolver)
+            performTrashDelete(targets, via) { success ->
+                if (!success) {
+                    Toast.makeText(context, "删除未完成，${targets.size} 项仍留在回收站", Toast.LENGTH_LONG).show()
+                    return@performTrashDelete
+                }
+                val keys = targets.map { it.key }.toSet()
+                deletedImages = deletedImages.filter { it.key !in keys }
+                allImages = allImages.filter { it.key !in keys }
+                imagesForSorting = imagesForSorting.filter { it.key !in keys }
+                scope.launch {
+                    recycleBinManager.removeAllFromRecycleBin(targets)
+                    // 直接删的那条路会真的动文件，图集计数需要重算
+                    albumManager.refreshAlbumsFromSystem()
+                    // 系统回收站落库有一点延迟，稍等再数。
+                    kotlinx.coroutines.delay(1200)
+                    val after = com.liangqing.photos.trash.SystemTrashCheck.count(context.contentResolver)
+                    com.liangqing.photos.trash.SystemTrashCheck.lastAttempt =
+                        com.liangqing.photos.trash.SystemTrashCheck.TrashAttempt(
+                            viaLabel = if (via == TrashDestination.SYSTEM) "移入系统最近删除" else "直接删除",
+                            items = targets.size,
+                            before = before,
+                            after = after,
+                            apiOk = true
+                        )
+                    Toast.makeText(
+                        context,
+                        com.liangqing.photos.trash.SystemTrashCheck.lastAttempt!!.summary(),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
             }
         }
     }
@@ -1087,6 +1108,8 @@ fun TabulaApp(
             albumCleanupEngine = albumCleanupEngine,
             albumCleanupInfos = albumCleanupInfos,
             onRefreshAlbumCleanupInfos = { refreshAlbumCleanupInfos() },
+            // 与"重启 App"等价的重载：loadAllData 由 resumeReloadTick 触发。
+            onReloadAlbums = { resumeReloadTick++ },
             // 图集清理模式状态（提升到 TabulaApp 级别）
             isAlbumCleanupMode = isAlbumCleanupMode,
             onAlbumCleanupModeChange = { isAlbumCleanupMode = it },

@@ -77,4 +77,34 @@ class SystemTrashCheckTest {
         assertTrue(summary.contains("a.jpg·照片"))
         assertTrue(summary.contains("共 12 项"))
     }
+
+    // ---------- 去向实验记录：报障"按钮与实际去向相反"就靠它定性 ----------
+
+    @Test
+    fun `数量变多说明确实进了系统最近删除`() {
+        val attempt = SystemTrashCheck.TrashAttempt("移入系统最近删除", 2, before = 10, after = 12, apiOk = true)
+
+        assertTrue(attempt.summary().contains("确实进了系统最近删除"))
+    }
+
+    @Test
+    fun `数量没变说明没进系统最近删除`() {
+        val attempt = SystemTrashCheck.TrashAttempt("移入系统最近删除", 2, before = 10, after = 10, apiOk = true)
+
+        assertTrue(attempt.summary().contains("没有进系统最近删除"))
+    }
+
+    @Test
+    fun `查不到数量时不硬下结论`() {
+        val attempt = SystemTrashCheck.TrashAttempt("直接删除", 1, before = null, after = null, apiOk = true)
+
+        assertTrue(attempt.summary().contains("无法判断"))
+    }
+
+    @Test
+    fun `接口失败要单独说清楚`() {
+        val attempt = SystemTrashCheck.TrashAttempt("直接删除", 1, before = 3, after = 3, apiOk = false)
+
+        assertTrue(attempt.summary().contains("接口调用失败"))
+    }
 }
