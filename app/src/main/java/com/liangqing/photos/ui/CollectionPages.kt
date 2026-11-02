@@ -214,10 +214,10 @@ fun PhoneOnlyCollectionScreen(
     val scope = rememberCoroutineScope()
     val backlog = (vm.state as? SyncUiState.Planned)?.backlog
     // 软删的文件还在 MediaStore，下次扫描仍会扫到 —— 与相册页同一条规矩：按回收站过滤。
-    // 同一身份可能有多个副本 URI，**有副本且全部都在回收站里**才整项隐藏 ——
-    // `all` 对空集合恒真，uris 为空的项（无法删除也就没被回收）必须保留，否则整页被清空。
+    // 同一身份可能有多个副本 URI，全部都在回收站里才整项隐藏；**uris 为空的项必须保留**
+    // （r137 实测：340 项的 uris 全空时 `all` 恒真会把整页清空——空 uris 保留显示，缩略图退图标占位）。
     val items = backlog?.phoneOnly.orEmpty()
-        .filter { item -> item.uris.isNotEmpty() && item.uris.all { it in recycledKeys } }
+        .filter { item -> item.uris.isEmpty() || item.uris.none { it in recycledKeys } }
     var viewing by remember { mutableStateOf<PhoneOnlyItem?>(null) }
     var viewingRect by remember { mutableStateOf(com.tabula.v3.ui.components.SourceRect()) }
 

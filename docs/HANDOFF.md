@@ -1,9 +1,9 @@
 # 两清（LiangQing）交接文档
 
-> 最后更新：2026-11-03 · 当前提交 r136 · 最新包 `两清-r136-手机独有空态与过滤修复-0.52.3.apk`
+> 最后更新：2026-11-03 · 当前提交 r137 · 最新包 `两清-r137-手机独有刷图修复-0.52.4.apk`
 > 仓库根目录：`C:\Users\Xingcong\Documents\Qoder\2026-10-29\79e8bb2c`
-> 分支：`master` · 版本：`versionCode = 130`，`versionName = "0.52.3-liangqing"`
-> 单测基线：**541 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 134 条**
+> 分支：`master` · 版本：`versionCode = 131`，`versionName = "0.52.4-liangqing"`
+> 单测基线：**541 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 135 条**
 
 ---
 
@@ -112,7 +112,11 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 
 ## 4. 版本与产物
 
-- 当前：`versionCode = 130`，`versionName = "0.52.3-liangqing"`
+- 当前：`versionCode = 131`，`versionName = "0.52.4-liangqing"`
+- r137 已于 2026-11-03 出货：`两清-r137-手机独有刷图修复-0.52.4.apk`（spec 135；
+  **用户报障定案**：手机独有 340 项 uris 全空 + 过滤 all 恒真 → 整页清空；修复=空 uris 保留显示，
+  真机日志 items=340 + 页面渲染实测通过。**新待办**：Planner 产出的 phoneOnly uris 为何全空
+  （上游 uri 没接进 PhoneOnlyItem，r114 改造回归）——追到后缩略图从图标变真图、删除功能恢复）
 - r136 已于 2026-11-03 出货：`两清-r136-手机独有空态与过滤修复-0.52.3.apk`（spec 134；
   用户报障手机独有刷不出——r124 过滤的空集合陷阱修复（all 恒真）+ 对齐中空态文案；
   **真机复验待用户重开无线调试**——若仍刷不出下一嫌疑是 stickyBacklog 与 state.backlog 不同源）

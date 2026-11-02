@@ -2118,3 +2118,18 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
   仍刷不出，下一嫌疑是 stickyBacklog 与 state.backlog 的 phoneOnly 不同源，需继续追。
 - 真机无线调试中途掉线（手机端需重开），r136 装包实测待用户重开后补。
 - 单测基线 **541/0/8**。出货包 两清-r136-手机独有空态与过滤修复-0.52.3.apk（versionCode 130）。
+
+135. ✅ **r137（真机实测定案）手机独有刷图根因修复：空 uris 项被过滤清空整页**
+- **根因（诊断日志实锤）**：临时日志 `state=Planned backlogPhoneOnly=340 recycled=0 items=0` ——
+  数据完好、回收站为空，**是 r124 的过滤把 340 项全清了**：这些项的 `uris` 是**空列表**
+  （BacklogPlanner 产出的 phoneOnly 项 uris 为空，上游成因待追，见下），而
+  `uris.all { it in recycledKeys }` 与 `uris.isNotEmpty() && all` 对空集合**都会判隐藏**
+  （r136 的"修复"方向仍是错的）。
+- **修复**：`item.uris.isEmpty() || item.uris.none { it in recycledKeys }` —— 空 uris 保留显示
+  （缩略图退图标占位），有副本的仍按"全部在回收站才隐藏"。
+- **真机验证（r137 装机实测）**：日志 `items=340`；页面 340 项全部渲染（截图：截图/网页/照片/
+  视频各类型齐全），与瓦片 340 一致。
+- **上游待查（新待办）**：Planner 产出的 phoneOnly 项 uris 全空 —— 影响：这些项暂无法删除
+  （flatMap 无 URI）。嫌疑：BacklogPlanner 的 `operable.map { it.uri }` 上游 observed 行的
+  uri 字段没接到 PhoneOnlyItem（r114 改造回归）。追到后让 uris 有值，缩略图也会从图标变真图。
+- 单测基线 **541/0/8**。出货包 两清-r137-手机独有刷图修复-0.52.4.apk（versionCode 131）。
