@@ -135,7 +135,10 @@ fun CategorizedAlbumsView(
     /** NAS 清单段头的说明文字（如"同步差异 · 10:32 更新"）。null 退回"同步差异"。 */
     nasSyncNote: String? = null,
     /** NAS 清单段头的手动刷新按钮。null = 不显示。 */
-    onNasRefresh: (() -> Unit)? = null
+    onNasRefresh: (() -> Unit)? = null,
+    /** 整页下拉刷新：真的重读 MediaStore + 重扫 NAS。null = 不支持。 */
+    onRefresh: (() -> Unit)? = null,
+    refreshing: Boolean = false
 ) {
     val context = LocalContext.current
     val imageMap = remember(allImages) { allImages.associateBy { it.id } }
@@ -197,6 +200,11 @@ fun CategorizedAlbumsView(
         enableDragging = true
     }
 
+    // 图库主页也要能下拉刷新：整页重读（图集 + 系统相册 + NAS 清单一起）。
+    PullRefreshGrid(
+        refreshing = refreshing,
+        onRefresh = { onRefresh?.invoke() }
+    ) {
     LazyColumn(
         state = listState,
         modifier = modifier
@@ -509,6 +517,7 @@ fun CategorizedAlbumsView(
         item {
             Spacer(modifier = Modifier.height(80.dp))
         }
+    }
     }
 }
 

@@ -1399,6 +1399,7 @@ fun DeckScreen(
                     pendingCleanupCount = pendingCleanupCount,
                     onCleanupSourceImages = onCleanupSourceImages,
                     pinnedRefreshKey = pinnedRefreshKey,
+                    onReloadAlbums = onReloadAlbums,
                     nasRows = nasGalleryRows,
                     onNasRowClick = onNasGalleryRowClick,
                     nasUrlFor = nasViewModel::urlFor,
@@ -2745,7 +2746,9 @@ private fun AlbumsGridContent(
     /** NAS 清单段头的说明文字（含上次扫描时间）。 */
     nasSyncNote: String? = null,
     /** NAS 清单段头的手动刷新按钮回调。 */
-    onNasRefresh: (() -> Unit)? = null
+    onNasRefresh: (() -> Unit)? = null,
+    /** 重读相册列表（图库主页下拉刷新用）。 */
+    onReloadAlbums: (() -> Unit)? = null
 ) {
     val isDarkTheme = LocalIsDarkTheme.current
     val context = LocalContext.current
@@ -2786,6 +2789,12 @@ private fun AlbumsGridContent(
     // ========== "其他图集"收纳逻辑 ==========
     val appPreferences = rememberAppPreferences()
     val pinnedNames = remember(pinnedRefreshKey) { appPreferences.pinnedAlbumNames }
+
+    // 图库主页下拉刷新：相册列表与 NAS 清单两件事一起做，都是真实重读。
+    val galleryRefresh = com.tabula.v3.ui.components.rememberRefreshAction {
+        onReloadAlbums?.invoke()
+        onNasRefresh?.invoke()
+    }
 
     // 计算收纳结果
     val (displayAlbums, otherAlbums) = remember(visibleAlbums, pinnedNames) {
@@ -2857,7 +2866,10 @@ private fun AlbumsGridContent(
                 scrollToNasSignal = scrollToNasSignal,
                 phoneSectionTitle = phoneSectionTitle,
                 nasSyncNote = nasSyncNote,
-                onNasRefresh = onNasRefresh
+                onNasRefresh = onNasRefresh,
+                // 图库主页下拉：相册列表 + NAS 清单一起刷新，两个都是真实重读。
+                onRefresh = galleryRefresh.second,
+                refreshing = galleryRefresh.first
             )
 
         // ========== 顶部导航栏（纯色背景，移除毛玻璃效果以提升性能）==========

@@ -1828,3 +1828,14 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
 - **验证**：编译通过、单测 **508 / 0 failures / 8 skipped**。
   **端到端待真机**（模拟器验证时被 Chrome 抢前台，未完成下拉与删除的实机确认）。
 - 出货包 两清-r118-下拉刷新与手机独有删除修复-0.50.0.apk（versionCode 114）。
+
+117. ✅ **r119：图库主页补下拉刷新**
+- 用户要求「图库主页也加上下拉刷新」。主页是 `CategorizedAlbumsView` 里的 `LazyColumn`（图集段 + 其他相册卡 + NAS 清单段）。
+- **实现**：外层包 r118 的共享 `PullRefreshGrid`，新增 `onRefresh` / `refreshing` 参数；
+  刷新动作在 `DeckScreen.AlbumsGridContent` 里组合两件真实重读：
+  `onReloadAlbums()`（重跑 `loadAllData`，与重启同路径）+ `onNasRefresh()`（重扫 NAS）。
+  仍沿用 600ms 最短停留，避免本地几十毫秒返回后指示器一闪而过。
+- 至此**图库所有相册页 + 主页都支持下拉刷新**：主页 / 相册详情 / 系统相册 / NAS 独有 / 手机独有 /
+  大小不同 / 隔离区，共 7 处，全部是真实重载而非重画旧列表。
+- **验证**：编译通过、单测 **508 / 0 failures / 8 skipped**。**端到端待真机**。
+- 出货包 两清-r119-图库主页下拉刷新-0.50.1.apk（versionCode 115）。
