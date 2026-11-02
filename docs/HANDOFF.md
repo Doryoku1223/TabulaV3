@@ -1,9 +1,9 @@
 # 两清（LiangQing）交接文档
 
-> 最后更新：2026-11-03 · 当前提交 r130 · 最新包 `两清-r130-代码结构小屏抽出-0.51.8.apk`
+> 最后更新：2026-11-03 · 当前提交 r131 · 最新包 `两清-r131-边界单测补覆盖-0.51.9.apk`
 > 仓库根目录：`C:\Users\Xingcong\Documents\Qoder\2026-10-29\79e8bb2c`
-> 分支：`master` · 版本：`versionCode = 125`，`versionName = "0.51.8-liangqing"`
-> 单测基线：**521 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 128 条**
+> 分支：`master` · 版本：`versionCode = 126`，`versionName = "0.51.9-liangqing"`
+> 单测基线：**531 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 129 条**
 
 ---
 
@@ -112,7 +112,9 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 
 ## 4. 版本与产物
 
-- 当前：`versionCode = 125`，`versionName = "0.51.8-liangqing"`
+- 当前：`versionCode = 126`，`versionName = "0.51.9-liangqing"`
+- r131 已于 2026-11-03 出货：`两清-r131-边界单测补覆盖-0.51.9.apk`（spec 129；
+  夜间主题1：folderTail/mimeFromName 补 11 条边界单测，基线 531/0/8）
 - r130 已于 2026-11-03 出货：`两清-r130-代码结构小屏抽出-0.51.8.apk`（spec 128；
   DeckScreen 再减 135 行：LoadingState/EmptyState 抽到 DeckScreenStates.kt；DeckContent=253 寄存器手术待用户醒后专项）
 - r128 已于 2026-11-03 出货：`两清-r128-bug排查手机独有纯记账软删-0.51.7.apk`（spec 126；

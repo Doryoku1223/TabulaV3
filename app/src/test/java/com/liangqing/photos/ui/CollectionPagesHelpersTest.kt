@@ -1,0 +1,69 @@
+package com.liangqing.photos.ui
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+/**
+ * 四清单页副标题的两个纯展示函数（夜间主题 1，r131 补覆盖）。
+ * folderTail 决定清单里每一行"来自哪个目录"的显示；mimeFromName 决定动图/RAW 能否
+ * 被类型筛选匹配上 —— 推错一个后缀，用户的照片就"筛不出来"。
+ */
+class CollectionPagesHelpersTest {
+
+    // ---- folderTail：取路径最后两段，null/空白返回空串 ----
+
+    @Test fun `null路径返回空串`() {
+        assertEquals("", folderTail(null))
+    }
+
+    @Test fun `空白路径返回空串`() {
+        assertEquals("", folderTail(""))
+        assertEquals("", folderTail("   "))
+    }
+
+    @Test fun `单段路径原样返回`() {
+        assertEquals("Pictures", folderTail("Pictures/"))
+        assertEquals("DCIM", folderTail("DCIM"))
+    }
+
+    @Test fun `两段路径全保留`() {
+        assertEquals("DCIM/Camera", folderTail("DCIM/Camera/"))
+    }
+
+    @Test fun `深层路径只留最后两段`() {
+        assertEquals("b/c", folderTail("a/b/c/"))
+        assertEquals("2026-07/Camera", folderTail("备份/手机/2026-07/Camera/"))
+    }
+
+    // ---- mimeFromName：只推分类器真正用到的两类，推不出绝不猜 ----
+
+    @Test fun `动图后缀`() {
+        assertEquals("image/gif", mimeFromName("a.gif"))
+    }
+
+    @Test fun `RAW全系后缀`() {
+        assertEquals("image/dng", mimeFromName("a.dng"))
+        assertEquals("image/arw", mimeFromName("a.arw"))
+        assertEquals("image/cr2", mimeFromName("a.cr2"))
+        assertEquals("image/nef", mimeFromName("a.nef"))
+        assertEquals("image/raf", mimeFromName("a.raf"))
+        assertEquals("image/orf", mimeFromName("a.orf"))
+        assertEquals("image/pef", mimeFromName("a.pef"))
+    }
+
+    @Test fun `后缀大小写不敏感`() {
+        assertEquals("image/gif", mimeFromName("A.GIF"))
+        assertEquals("image/dng", mimeFromName("B.DNG"))
+    }
+
+    @Test fun `推不出的后缀返回null而不是猜`() {
+        assertNull(mimeFromName("a.jpg"))
+        assertNull(mimeFromName("a.mp4"))
+        assertNull(mimeFromName("a.png"))
+    }
+
+    @Test fun `无后缀返回null`() {
+        assertNull(mimeFromName("noext"))
+    }
+}
