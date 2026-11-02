@@ -1993,3 +1993,14 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
 - **审计方法教训**：uiautomator dump 偶发返回**旧窗口缓存**（本轮抓到图库+清单页+选择态混杂的
   幻影 dump，截图才是真相）——判定页面状态必须 dump+截图对不上时以截图为准。
 - 出货包 两清-r126-UI统一审计-0.51.5.apk（versionCode 122）。
+
+125. ✅ **r127（夜间主题3·代码结构）DeckScreen 抽出两个纯函数 + 发现寄存器贴线风险**
+- **抽取**：`consolidateAlbums`（图集收纳算法，~45 行）与 `orderForCleanupMode`（推荐排序）
+  从 DeckScreen.kt（3275 行）挪到新文件 `ui/screens/DeckAlbumOrdering.kt`（同包 internal，
+  调用点零改动），行为一字未改。新增 `DeckAlbumOrderingTest` 7 条（收纳阈值/固定相册保护/
+  比例上限回退/Tabula 不参与/时间倒序回退 dateModified/大小升序截批）。
+- **寄存器体检（r120 方法，dexdump）**：`DeckScreen = 252`、`DeckContent = 253` —— **距 255
+  上限只差 2-3**，任何小改动都可能再次 VerifyError 闪退。本轮抽取已缓解；**DeckContent（~400 行
+  Composable）是下一个抽取重点**，但要一块一块来，每次抽完重查寄存器。已记入 HANDOFF 风险项。
+- 测试自身两个坑（非产品 bug）：测试数据 id 撞号导致收纳数断言错、ImageFile 构造需 Robolectric。
+- 单测基线 **521/0/8**。出货包 两清-r127-代码结构抽取-0.51.6.apk（versionCode 123）。

@@ -1,9 +1,9 @@
 # 两清（LiangQing）交接文档
 
-> 最后更新：2026-11-03 · 当前提交 r126 · 最新包 `两清-r126-UI统一审计-0.51.5.apk`
+> 最后更新：2026-11-03 · 当前提交 r127 · 最新包 `两清-r127-代码结构抽取-0.51.6.apk`
 > 仓库根目录：`C:\Users\Xingcong\Documents\Qoder\2026-10-29\79e8bb2c`
-> 分支：`master` · 版本：`versionCode = 122`，`versionName = "0.51.5-liangqing"`
-> 单测基线：**514 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 124 条**
+> 分支：`master` · 版本：`versionCode = 123`，`versionName = "0.51.6-liangqing"`
+> 单测基线：**521 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 125 条**
 
 ---
 
@@ -112,7 +112,9 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 
 ## 4. 版本与产物
 
-- 当前：`versionCode = 122`，`versionName = "0.51.5-liangqing"`
+- 当前：`versionCode = 123`，`versionName = "0.51.6-liangqing"`
+- r127 已于 2026-11-03 出货：`两清-r127-代码结构抽取-0.51.6.apk`（spec 125；
+  DeckScreen 抽出 consolidateAlbums/orderForCleanupMode 到 DeckAlbumOrdering.kt + 7 条单测）
 - r126 已于 2026-11-03 出货：`两清-r126-UI统一审计-0.51.5.apk`（spec 124；
   夜间主题2逐页审计：字号/蓝色/空态/四页形态全过，仅修手机独有 0 项副标题文案）
 - r125 已于 2026-11-03 出货：`两清-r125-bug排查手机独有相册名-0.51.4.apk`（spec 123；
@@ -309,7 +311,8 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 | 建议 3 | 牌堆"跳过"手势 | 左滑轻扫=跳过，给犹豫的卡一个出口。需先定手势语义（左右滑已是处置），未拍板不动 |
 | ~~R1~~ | ~~回收站两层语义重做~~ | ✅ **r114 实现（spec 112），r123 补齐去向**：统一软删 + 所有列表按回收站过滤 + 相册计数扣减 + 去向在回收站当场选 + 恢复前查文件是否还在。**顺带修掉此前未记录的缺陷：没有任何地方按回收站过滤列表，所以牌堆滑删的照片重启后会复活。**「NAS 隔离区」去向按用户决定取消。剩余待真机验的细项见下表 |
 | ~~R2~~ | ~~报障 ① 定论~~ | ✅ **已结案（r113 + r123）**：真机自检显示 MediaStore 里确有 10 项已回收 → **App 链路正常**，是小米相册没列全。r123 进一步查清：**小米相册「最近删除」读的是 `/sdcard/DCIM/.globalTrash/`**，而 `createTrashRequest` 只改名 `.trashed-` 不进该目录 —— 这才是"看不到"的根因，已在小米系改走 `createDeleteRequest`，真机证实可见（spec 121）。差 1 项的问题仍存疑（当前自检 21 项 / 相册可见 16 项），**不再追**，除非用户再提 |
-| 建议 5 | DeckScreen 拆分 | 3000+ 行，批次/清理/NAS 三套状态机混一文件；CategorizedAlbumsView 同理 |
+| **建议 5** | DeckScreen 拆分 | ⚠️ **升级为风险项**：dex 体检 DeckScreen=252 / DeckContent=253 寄存器，距 255 上限差 2-3（r120 闪退同因）。**每轮主题 3 优先继续抽 DeckContent 的自包含块**，每次抽完 dexdump 复查；改任何 DeckScreen 相关代码前先查寄存器 |
+| r127 进展 | 已抽出 consolidateAlbums / orderForCleanupMode → DeckAlbumOrdering.kt（+7 单测），DeckScreen 3275→3180 行 |
 | ~~P1~~ | ~~「固定相册」是假按钮~~ | ✅ r117 已修：接上既有 `pinAlbum(name)`，并补 `pinnedRefreshKey` 让界面能刷新 | `MainActivity:1646` `onPinAlbum` 只有 `TODO` + 一句 Toast「固定相册: xxx」，点了什么都没发生。要么实现（AppPreferences 已有 `pinnedAlbumNames`，只是没写进去），要么把入口撤掉 |
 | ~~P2~~ | ~~「重置排序」是假按钮~~ | ✅ r117 已修：新增 `AlbumManager.resetAlbumOrder()`（按名称升序重排 + 解除手动锁） | `MainActivity:1411` `onResetTagSorting` 只弹「排序已重置」，`albumManager.resetAlbumOrder()` 方法不存在（代码里自己注释了）。同上：实现或撤掉 |
 | ~~P3~~ | ~~手机独有清单绕过 App 回收站~~ | ✅ **r124 彻底修复（spec 122）**：用户拍板与相册一致——删除改走 `performDeleteBatch` 软删链路（App 回收站 + createDeleteRequest），文案改回「移入回收站」，列表按回收站过滤。端到端待真机复验 | `PhoneOnlyCollectionScreen` → `PhoneDeletion` → 系统 trash（`NeedsUserConsent`），**不经 App 回收站**，与 r114「统一软删」不一致。语义上可辩护（"手机上多出来的"直接进系统回收站更省一步），但需要明确成文，否则下次又会当成 bug |

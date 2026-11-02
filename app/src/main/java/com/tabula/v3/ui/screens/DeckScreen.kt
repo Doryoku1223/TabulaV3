@@ -2650,56 +2650,11 @@ private fun EmptyState(
  * 4. 被收纳的图集不超过总数的 80%
  * 5. Tabula 创建的图集（路径以 Pictures/Tabula/ 开头）永不被收纳
  */
-private fun consolidateAlbums(
-    visibleAlbums: List<Album>,
-    pinnedNames: Set<String>
-): Pair<List<Album>, List<Album>> {
-    // 区分 Tabula 图集和系统图集
-    val tabulaAlbums = visibleAlbums.filter {
-        it.systemAlbumPath?.startsWith("Pictures/Tabula/", ignoreCase = true) == true
-    }
-    val systemAlbums = visibleAlbums.filter {
-        it.systemAlbumPath?.startsWith("Pictures/Tabula/", ignoreCase = true) != true
-    }
-
-    // 系统图集数量未达到阈值，不收纳
-    if (systemAlbums.size <= AppPreferences.OTHER_ALBUMS_TRIGGER_THRESHOLD) {
-        return visibleAlbums to emptyList()
-    }
-
-    // 按图片数量分组
-    var smallThreshold = AppPreferences.OTHER_ALBUMS_SMALL_THRESHOLD
-    var candidatesForOther = systemAlbums.filter { album ->
-        album.imageCount <= smallThreshold && album.name !in pinnedNames
-    }
-
-    // 保护：如果收纳比例超过上限，逐步降低阈值
-    while (candidatesForOther.size > (systemAlbums.size * AppPreferences.OTHER_ALBUMS_MAX_RATIO).toInt()
-        && smallThreshold > 1
-    ) {
-        smallThreshold--
-        candidatesForOther = systemAlbums.filter { album ->
-            album.imageCount <= smallThreshold && album.name !in pinnedNames
-        }
-    }
-
-    // 如果没有需要收纳的，全部显示
-    if (candidatesForOther.isEmpty()) {
-        return visibleAlbums to emptyList()
-    }
-
-    val otherIds = candidatesForOther.map { it.id }.toSet()
-    val displayedSystemAlbums = systemAlbums.filter { it.id !in otherIds }
-
-    // 保持原始排序：Tabula 图集 + 未被收纳的系统图集
-    val displayed = visibleAlbums.filter { it.id !in otherIds }
-    return displayed to candidatesForOther
-}
-
 /**
  * 图集网格内容
- * 
+ *
  * 显示用户创建的图集列表，支持毛玻璃导航栏效果。
+ * （图集收纳算法 [consolidateAlbums] 已抽到 DeckAlbumOrdering.kt，带单测。）
  */
 @Composable
 private fun AlbumsGridContent(
@@ -3155,17 +3110,6 @@ private fun AlbumsGridContent(
  * 这里**不碰全局扫库游标**：游标属于"扫完整个库"那个流程，专清只是在某个子集里取一批，
  * 用游标会让外面正在进行的扫库位置被这批子集覆盖掉。
  */
-private fun orderForCleanupMode(images: List<ImageFile>, mode: RecommendMode, batchSize: Int): List<ImageFile> {
-    val ordered = when (mode) {
-        RecommendMode.DATE_DESC -> images.sortedByDescending { it.dateTaken ?: it.dateModified }
-        RecommendMode.DATE_ASC -> images.sortedBy { it.dateTaken ?: it.dateModified }
-        RecommendMode.SIZE_DESC -> images.sortedByDescending { it.size }
-        RecommendMode.SIZE_ASC -> images.sortedBy { it.size }
-        RecommendMode.RANDOM_WALK, RecommendMode.SIMILAR -> images.shuffled()
-    }
-    return ordered.take(batchSize)
-}
-
 /**
  * 整理批次的断点续传副作用。
  *

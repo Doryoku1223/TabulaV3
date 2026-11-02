@@ -3,9 +3,10 @@
 > 每轮一行：轮次 / 主题 / 结果 / 出货包。明早验收清单由 07:00 后的第一轮整理。
 > 主题轮换：序号 % 3 → 1=bug 排查，2=UI/交互统一，3=代码结构。
 
-本轮次序号：3
+本轮次序号：4
 
 ## 日志
 
 - r125 / 主题1 bug排查 / 修复手机独有回收站记账相册名取段（DCIM/Camera 误取 DCIM），抽 toRecycleImageFile 纯函数 + 6 条单测，基线 514/0/8 / 两清-r125-bug排查手机独有相册名-0.51.4.apk
 - r126 / 主题2 UI统一审计 / 静态（字号 token 0 残留、无杂蓝）+ 动态四页 dump 全过，仅修手机独有 0 项副标题文案；教训：dump 偶发旧窗口缓存需截图复核 / 两清-r126-UI统一审计-0.51.5.apk
+- r127 / 主题3 代码结构 / DeckScreen 抽出 consolidateAlbums+orderForCleanupMode 到 DeckAlbumOrdering.kt（+7 单测，基线 521/0/8）；⚠️ dex 体检发现 DeckScreen=252 / DeckContent=253 寄存器贴线（255 上限），下轮主题3继续抽 DeckContent / 两清-r127-代码结构抽取-0.51.6.apk
