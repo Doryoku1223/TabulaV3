@@ -3,7 +3,7 @@
 > 最后更新：2026-11-02 · 当前提交 r107 · 最新包 `两清-r107-字号八档统一-0.45.0.apk`
 > 仓库根目录：`C:\Users\Xingcong\Documents\Qoder\2026-10-29\79e8bb2c`
 > 分支：`master` · 版本：`versionCode = 103`，`versionName = "0.45.0-liangqing"`
-> 单测基线：**469 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 101 条**
+> 单测基线：**469 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 102 条**
 
 ---
 
@@ -231,11 +231,12 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 | **A2** | 真机端到端验收（剩余部分） | 已验：NAS 瓦片/勾选动画/远端查看器/扫描节流。**剩余：镜像删除完整流程需用户手动走一遍**（图库→相册→长按选→删→隔离区看→放回）。MIUI 上 UI 自动化不可靠，别硬刚 |
 | **A3** | 积压清理与熔断恢复验收 | 需一次成功的真实扫描（模拟器 0 字节素材导致 0% 匹配率必然熔断）→ **在真机做** |
 | **U5** | ~~字号 Typography token~~ | ✅ r107 已做（LqFont 八档，296 处替换，147 处漂移）。**待用户装机逐页复核**：整理范围页 / 查看器信息抽屉 / 设置页 / 批量动作栏。若某页观感不对，改法是调 `FontSizes.kt` 里那一档或该点换档，不要写回字面量（有 `FontSizeTokenTest` 拦着） |
-| **B（增量扫描）** | 扫描器 ETag/If-Modified-Since | A4 方案 A 已落地。若用户还嫌扫描重，先**实测极空间 PROPFIND 是否返回 ETag/Last-Modified**，支持才值得做（扫描器重构 2–3 轮，回归风险高） |
+| ~~B（ETag 增量扫描）~~ | ~~扫描器 ETag/If-Modified-Since~~ | ❌ **r107 实测判死**：极空间 PROPFIND 的 HTTP 响应头**没有 ETag / Last-Modified**，发不了条件请求 → 原方案零收益。详见 spec 102 |
+| **B′（新）** | 目录级 lastModified 剪枝 | r107 实测的副产品：207 多状态里**每个条目都带 `getetag`+`getlastmodified`**，故父目录一次 PROPFIND 就能拿到各子目录 mtime，未变则跳过递归。**前置未验**：极空间上"目录内建/删文件是否推进该目录 mtime"——需往 NAS 写一个测试文件再删（写操作，要用户点头）才能确认 |
 | 建议 3 | 牌堆"跳过"手势 | 左滑轻扫=跳过，给犹豫的卡一个出口 |
 | 建议 5 | DeckScreen 拆分 | 3000+ 行，批次/清理/NAS 三套状态机混一文件；CategorizedAlbumsView 同理 |
 | 建议 6 | 回收站按来源相册分组 | 已有排序，可补分组 |
-| 建议 7 | 图库大网格接 mediaFeatures | 整理范围/四清单/相册详情都已接，图库大网格未接 |
+| 建议 7 | 系统相册页补筛选栏 | r107 复核：**不是"接个 mediaFeatures 参数"那么小**。`featureLookup` 在相册详情页是给**类型筛选（实况/屏幕录制）**查库用的，角标一直走 `ImageFeatureDetector` 现探；而 `SystemAlbumViewScreen` **整条筛选/排序/宫格列表切换行都没有**。所以这项 = 给系统相册页补齐 `AlbumViewScreen` 那套筛选栏，属功能决定，等用户拍板 |
 
 ### UI/交互不统一审计（~~删除线~~ = 已处理）
 
