@@ -261,6 +261,8 @@ fun DeckScreen(
     onRefreshAlbumCleanupInfos: () -> Unit = {},
     /** 重新从 MediaStore 读一遍相册列表。整理范围页每次打开都会调 —— 在系统里新建相册后不必重启 App。 */
     onReloadAlbums: () -> Unit = {},
+    /** 递增即重读 pinned 集合。偏好层是普通 SharedPreferences（没有变更通知），只能靠调用方踢一脚。 */
+    pinnedRefreshKey: Int = 0,
     // 图集清理模式状态（从 TabulaApp 传入，避免导航时丢失）
     isAlbumCleanupMode: Boolean = false,
     onAlbumCleanupModeChange: (Boolean) -> Unit = {},
@@ -1396,6 +1398,7 @@ fun DeckScreen(
                     onNavigateToOtherAlbums = onNavigateToOtherAlbums,
                     pendingCleanupCount = pendingCleanupCount,
                     onCleanupSourceImages = onCleanupSourceImages,
+                    pinnedRefreshKey = pinnedRefreshKey,
                     nasRows = nasGalleryRows,
                     onNasRowClick = onNasGalleryRowClick,
                     nasUrlFor = nasViewModel::urlFor,
@@ -2735,6 +2738,8 @@ private fun AlbumsGridContent(
     nasAuthHeader: (() -> String)? = null,
     /** >0 时进图库自动滚到「NAS 清单」段（来自「NAS 同步」页的两个图库入口）。 */
     scrollToNasSignal: Int = 0,
+    /** 递增即重读 pinned 集合（偏好层是普通 SharedPreferences，没有变更通知）。 */
+    pinnedRefreshKey: Int = 0,
     /** 图库第一段段头（手机图集）。 */
     phoneSectionTitle: String? = null,
     /** NAS 清单段头的说明文字（含上次扫描时间）。 */
@@ -2780,7 +2785,7 @@ private fun AlbumsGridContent(
 
     // ========== "其他图集"收纳逻辑 ==========
     val appPreferences = rememberAppPreferences()
-    val pinnedNames = remember { appPreferences.pinnedAlbumNames }
+    val pinnedNames = remember(pinnedRefreshKey) { appPreferences.pinnedAlbumNames }
 
     // 计算收纳结果
     val (displayAlbums, otherAlbums) = remember(visibleAlbums, pinnedNames) {

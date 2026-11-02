@@ -196,7 +196,8 @@ fun PhoneOnlyCollectionScreen(
 
     CollectionScreen(
         title = "手机独有",
-        subtitle = "这 ${items.size} 项手机上有、NAS 上没有。可能从没备份过，也可能你在 NAS 上删掉了它们 —— 只有你自己能分辨。",
+        subtitle = "这 ${items.size} 项手机上有、NAS 上没有。可能从没备份过，也可能你在 NAS 上删掉了它们 —— 只有你自己能分辨。" +
+            "这些项在 NAS 上没有副本，所以「移入系统最近删除」会直接进系统相册的最近删除，不经过 App 回收站。",
         entries = remember(items, featureLookup) {
             items.map { item ->
                 val name = item.identity.key.substringBeforeLast('@')
@@ -263,7 +264,9 @@ fun PhoneOnlyCollectionScreen(
                 )
                 com.tabula.v3.ui.components.BatchActionItem(
                     icon = androidx.compose.material.icons.Icons.Outlined.Delete,
-                    label = "移入回收站",
+                    // 说清去向：这条路**不经过 App 回收站**，直接进系统「最近删除」。
+                    // 以前写「移入回收站」，用户会去 App 回收站里找，找不到。
+                    label = "移入系统最近删除",
                     tint = Color(0xFFFF3B30),
                     onClick = { if (selectedItems.isNotEmpty()) vm.deletePhoneOnly(selectedItems.flatMap { it.uris }) }
                 )

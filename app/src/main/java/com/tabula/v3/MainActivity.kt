@@ -594,6 +594,8 @@ fun TabulaApp(
      * 而正常从相册页返回时池子必然非空，不会被误触发。
      */
     var resumeReloadTick by remember { mutableIntStateOf(0) }
+    /** pinned 集合的变更信号：偏好层是普通 SharedPreferences，没有变更通知，只能靠这里踢一脚。 */
+    var pinnedRefreshKey by remember { mutableIntStateOf(0) }
     // 视频权限单独盯一份：在「设置 → 应用 → 权限」里补授予时 permissionGrantTick 不会动，
     // 而照片池非空也不会触发上面那条兜底 —— 结果就是视频要重启应用才出现。
     var canReadVideos by remember {
@@ -1110,6 +1112,7 @@ fun TabulaApp(
             onRefreshAlbumCleanupInfos = { refreshAlbumCleanupInfos() },
             // 与"重启 App"等价的重载：loadAllData 由 resumeReloadTick 触发。
             onReloadAlbums = { resumeReloadTick++ },
+            pinnedRefreshKey = pinnedRefreshKey,
             // 图集清理模式状态（提升到 TabulaApp 级别）
             isAlbumCleanupMode = isAlbumCleanupMode,
             onAlbumCleanupModeChange = { isAlbumCleanupMode = it },
@@ -1408,10 +1411,12 @@ fun TabulaApp(
                 }
             },
             onResetTagSorting = {
-                // 如果需要重置排序，尝试传入空列表或待实现的方法
-                // 目前暂时提示用户
-                Toast.makeText(context, "排序已重置", Toast.LENGTH_SHORT).show()
-                // scope.launch { albumManager.resetAlbumOrder() } // 方法不存在
+                // 以前这里只弹「排序已重置」，什么都没做（resetAlbumOrder 方法不存在）。
+                scope.launch {
+                    albumManager.resetAlbumOrder()
+                    pinnedRefreshKey++
+                    Toast.makeText(context, "已恢复默认排序", Toast.LENGTH_SHORT).show()
+                }
             },
             onRefreshAlbums = {
                  scope.launch { albumManager.refreshAlbumsFromSystem() }
@@ -1642,9 +1647,14 @@ fun TabulaApp(
                 selectedAlbumId = album.id
                 currentScreen = AppScreen.ALBUM_VIEW
             },
-            onPinAlbum = { albumId ->
-                // TODO: Implement pin album
-                Toast.makeText(context, "固定相册: $albumId", Toast.LENGTH_SHORT).show()
+            onPinAlbum = { albumName ->
+                // 「取出」= 把这个图集从「其他图集」里钉到主列表。
+                // 偏好层早就有 pinAlbum/unpinAlbum（OtherAlbumsScreen 的「取出」一直在用），
+                // 这里以前只弹一句 Toast，等于按钮是假的。
+                com.tabula.v3.data.preferences.AppPreferences(context).pinAlbum(albumName)
+                pinnedRefreshKey++
+                Toast.makeText(context, "已取出「$albumName」", Toast.LENGTH_SHORT).show()
+                currentScreen = AppScreen.DECK
             },
             onNavigateBack = { currentScreen = AppScreen.DECK }
         )

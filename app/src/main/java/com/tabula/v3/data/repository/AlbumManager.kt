@@ -423,7 +423,7 @@ class AlbumManager(private val context: Context) {
      * 当用户手动拖拽排序时调用。会设置手动排序锁定，
      * 在锁定期内保持用户设定的顺序，不受智能排序影响。
      */
-    suspend fun reorderAlbums(albumIds: List<String>) {
+        suspend fun reorderAlbums(albumIds: List<String>) {
         // 1. 更新元数据中的排序
         val currentMetadata = _metadata.value.toMutableMap()
         albumIds.forEachIndexed { index, albumName ->
@@ -452,6 +452,20 @@ class AlbumManager(private val context: Context) {
         // 4. 设置手动排序锁定（尊重用户的主动排序意愿）
         usageTracker.setManualOrderLock(albumIds)
         Log.d(TAG, "Reordered ${albumIds.size} albums and set manual order lock")
+    }
+
+    /**
+     * 清除手动排序，恢复默认顺序（按名称升序）。
+     *
+     * 界面上的「重置」文案是"清除所有手动排序和使用记录，恢复默认排序"，
+     * 所以这里按名称重排 order 并解除手动排序锁。
+     * 不能把 order 全设成同一个值 —— 那样排序会退化成"看图片数量"，结果不稳定。
+     */
+    suspend fun resetAlbumOrder() {
+        val names = _albums.value.map { it.name }.sorted()
+        reorderAlbums(names)
+        usageTracker.clearManualOrderLock()
+        Log.d(TAG, "Album order reset to name-ascending (${names.size} albums)")
     }
 
     // ========== 图片归类（直接操作系统相册） ==========

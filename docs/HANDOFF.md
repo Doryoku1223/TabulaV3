@@ -1,8 +1,8 @@
 # 两清（LiangQing）交接文档
 
-> 最后更新：2026-11-02 · 当前提交 r116 · 最新包 `两清-r116-筛选面板统一-0.49.2.apk`
+> 最后更新：2026-11-02 · 当前提交 r117 · 最新包 `两清-r117-假按钮修复与去向文案-0.49.3.apk`
 > 仓库根目录：`C:\Users\Xingcong\Documents\Qoder\2026-10-29\79e8bb2c`
-> 分支：`master` · 版本：`versionCode = 112`，`versionName = "0.49.2-liangqing"`
+> 分支：`master` · 版本：`versionCode = 113`，`versionName = "0.49.3-liangqing"`
 > 单测基线：**494 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 110 条**
 
 ---
@@ -105,11 +105,12 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 ## 4. 版本与产物
 
 - 当前：`versionCode = 108`，`versionName = "0.48.2-liangqing"`
-- 根目录现存 **15 个包**（2026-11-02 实测）：r100 / r101 / r103 / r104 / r106–r116。
+- 根目录现存 **16 个包**（2026-11-02 实测）：r100 / r101 / r103 / r104 / r106–r117。
   **注意**：本节此前记的"42 个、r68～r99 全在"与磁盘不符 —— r102、r105 以及 r100 以前的包在本轮接手前就已不在根目录，
   具体何时、被谁清理无从考证。**约定不变：从现在起每轮出货后旧包一律保留不删不挪。**
 - 最近出货：
-  - **r116** `两清-r116-筛选面板统一-0.49.2.apk` — spec 114（筛选下拉改 App 自己的底部选项面板）
+  - **r117** `两清-r117-假按钮修复与去向文案-0.49.3.apk` — spec 115（P1/P2 假按钮补实、P3 文案、P4 判定不改）
+  - r116 `两清-r116-筛选面板统一-0.49.2.apk` — spec 114（筛选下拉改 App 自己的底部选项面板）
   - r115 `两清-r115-去向实验记录与整理范围重载-0.49.1.apk` — spec 113（去向实验记录/整理范围重载相册/删重复设置项）
   - r114 `两清-r114-回收站软删与去向自选-0.49.0.apk` — spec 112（R1：统一软删 + 列表过滤 + 去向当场选；**端到端待真机验**）
   - r113 `两清-r113-自检分列照片与视频-0.48.3.apk` — spec 109（自检分列照片/视频 + 可展开全清单；报障① 定论）
@@ -251,9 +252,9 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 | ~~R1~~ | ~~回收站两层语义重做~~ | 🟡 **r114 已实现（spec 112），端到端待真机验**：统一软删 + 所有列表按回收站过滤 + 相册计数扣减 + 去向改到回收站当场选（设置页降级为默认高亮）+ 恢复前查文件是否还在。**顺带修掉此前未记录的缺陷：没有任何地方按回收站过滤列表，所以牌堆滑删的照片重启后会复活。**「NAS 隔离区」去向按用户决定取消 |
 | ~~R2~~ | ~~报障 ① 定论~~ | ✅ **已结案（r113）**：真机自检显示 MediaStore 里确有 10 项已回收 → **App 链路正常**，是小米相册没列全（r93 结论成立）。差 1 项的最可能是"相册只列照片、视频另算"，故自检已改为分列「照片 X · 视频 Y」+ 可展开全清单（spec 109）。**待用户真机重跑一次自检确认 10 = 照片 9 + 视频 1** |
 | 建议 5 | DeckScreen 拆分 | 3000+ 行，批次/清理/NAS 三套状态机混一文件；CategorizedAlbumsView 同理 |
-| **P1** | 「固定相册」是假按钮 | `MainActivity:1646` `onPinAlbum` 只有 `TODO` + 一句 Toast「固定相册: xxx」，点了什么都没发生。要么实现（AppPreferences 已有 `pinnedAlbumNames`，只是没写进去），要么把入口撤掉 |
-| **P2** | 「重置排序」是假按钮 | `MainActivity:1411` `onResetTagSorting` 只弹「排序已重置」，`albumManager.resetAlbumOrder()` 方法不存在（代码里自己注释了）。同上：实现或撤掉 |
-| **P3** | 手机独有清单的「移入回收站」绕过 App 回收站 | `PhoneOnlyCollectionScreen` → `PhoneDeletion` → 系统 trash（`NeedsUserConsent`），**不经 App 回收站**，与 r114「统一软删」不一致。语义上可辩护（"手机上多出来的"直接进系统回收站更省一步），但需要明确成文，否则下次又会当成 bug |
+| ~~P1~~ | ~~「固定相册」是假按钮~~ | ✅ r117 已修：接上既有 `pinAlbum(name)`，并补 `pinnedRefreshKey` 让界面能刷新 | `MainActivity:1646` `onPinAlbum` 只有 `TODO` + 一句 Toast「固定相册: xxx」，点了什么都没发生。要么实现（AppPreferences 已有 `pinnedAlbumNames`，只是没写进去），要么把入口撤掉 |
+| ~~P2~~ | ~~「重置排序」是假按钮~~ | ✅ r117 已修：新增 `AlbumManager.resetAlbumOrder()`（按名称升序重排 + 解除手动锁） | `MainActivity:1411` `onResetTagSorting` 只弹「排序已重置」，`albumManager.resetAlbumOrder()` 方法不存在（代码里自己注释了）。同上：实现或撤掉 |
+| ~~P3~~ | ~~手机独有清单绕过 App 回收站~~ | ✅ r117 按用户选的 1+3 处理：行为不动，动作名改「移入系统最近删除」+ 副标题说明去向 | `PhoneOnlyCollectionScreen` → `PhoneDeletion` → 系统 trash（`NeedsUserConsent`），**不经 App 回收站**，与 r114「统一软删」不一致。语义上可辩护（"手机上多出来的"直接进系统回收站更省一步），但需要明确成文，否则下次又会当成 bug |
 | **P4** | 相册页两个上下文菜单仍是 Material 默认 | `AlbumViewScreen:640`（更多）/`:1580`（设为封面）用的是 `DropdownMenu`，虽已手工深色化，但和 r116 统一的底部面板形态不同。它们是**上下文菜单不是筛选**，性质不同，暂未改 —— 若要彻底统一可一并换 |
 | ~~建议 6~~ | ~~回收站按来源相册分组~~ | ✅ r110 已做（spec 106）：纯函数 `RecycleGrouping.cells()` + 顶栏分组开关，模拟器播种 4 条跨 2 相册实测标题横跨整行、组顺序随排序方向 |
 | ~~建议 7~~ | ~~系统相册页补筛选栏~~ | ✅ r109 已实现（spec 105）：复用 `FilterChipMenu` + `CollectionFilters/Sorts` + `mediaFeatures`，查看器翻页范围改为筛选结果。**待真机验观感** —— 模拟器该 AVD 无系统相册分区，`onSystemBucketClick` 无入口 |
