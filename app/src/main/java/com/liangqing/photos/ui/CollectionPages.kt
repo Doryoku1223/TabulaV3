@@ -223,7 +223,7 @@ fun PhoneOnlyCollectionScreen(
 
     CollectionScreen(
         title = "手机独有",
-        subtitle = "这 ${items.size} 项手机上有、NAS 上没有。可能从没备份过，也可能你在 NAS 上删掉了它们 —— 只有你自己能分辨。" +
+        subtitle = if (items.isEmpty()) "手机上没有 NAS 缺的项。扫描后这里会列出只在手机上的照片。" else "这 ${items.size} 项手机上有、NAS 上没有。可能从没备份过，也可能你在 NAS 上删掉了它们 —— 只有你自己能分辨。" +
             "删除会先进 App 回收站，与手机图集一致；清空回收站时才会移入系统最近删除。",
         entries = remember(items, featureLookup) {
             items.map { item ->
