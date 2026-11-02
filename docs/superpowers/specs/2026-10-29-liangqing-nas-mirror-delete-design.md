@@ -1916,3 +1916,27 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
   · 这样清空大批老条目时不会出现"什么都没进系统回收站、App 里也没了"的困惑。
 - **验证**：单测 **508 / 0 / 8**；①清空→系统回收站 已在真机端到端证实（见上）。
 - 出货包 两清-r122-清空走系统回收站-0.51.1.apk（versionCode 118）。
+
+121. ✅ **r123：修正 120 条的错误结论 —— 小米上 delete 与 trash 行为**确实不同**，清空后终于能在「最近删除」看到**
+- **推翻 r121 的结论**：上一条写的「MIUI 把两个 API 实现成同一件事」是**错的**。
+  当时我只看 `content query is_trashed=1` 查不到就下了结论，但 `content query` 默认就排除 trashed 行
+  （App 内部同样如此），这个论据从一开始就无效。用户最早的观察「两个按钮效果相反」才是对的。
+- **决定性证据（真机实测）**：
+  · `/sdcard/DCIM/` 下存在小米自己的回收站目录 **`.globalTrash/`**，里面是 `.原名` 形式的文件；
+    小米相册「最近删除」读的就是这个目录。
+  · `createDeleteRequest`（"删除"）→ 文件被搬进 `/sdcard/DCIM/.globalTrash/.原名` → **相册可见**。
+  · `createTrashRequest`（"移入最近删除"）→ 只在原目录改名 `.trashed-<epoch>-原名` → **相册看不到**。
+  · 这正是"两个按钮效果相反"的真正原因，不是标反了，是小米对两个 API 的实现不同。
+- **修法**：新增 `recycle/SystemTrashStyle.kt`
+  · `deleteRequestLandsInGalleryTrash()`：`MANUFACTURER`/`BRAND` 含 xiaomi/redmi/poco 时返回 true。
+  · `performTrashDelete(via = SYSTEM)` 在小米系上改走 `performDeleteBatch`（即 `createDeleteRequest`）；
+    其他厂商仍用 `createTrashRequest`（原生 Android 上这才是"进最近删除"的正确 API）。
+  · 弹窗文案同步改为「系统会再弹一次确认框。照片会进系统相册的『最近删除』，30 天内还能找回。
+    要真正释放空间，之后在系统相册的『最近删除』里再删一次。」
+- **真机端到端验证（自造探针，没碰用户照片）**：
+  · 造 `lq-probe5.jpg`（id=1000110079）→ 覆盖 App 回收站记录 → 清空 → 「移入系统最近删除」→ 系统弹框「允许」
+  · `ls -lat /sdcard/DCIM/.globalTrash/` → 出现 `.lq-probe5.jpg`（1318403 字节）
+  · 打开**小米相册 → 最近删除**：总量 33MB → **38.62MB**，首格即该截图 → **用户可见，问题解决**
+  · 实验后：还原用户 `recycle_bin.json`（原为 `[]`），删除 3 个 lq/zz-lq 探针文件
+- **验证**：单测 **508 / 0 / 8**；新包装真机启动正常；清空→系统最近删除 已端到端证实。
+- 出货包 两清-r123-系统最近删除修复-0.51.2.apk（versionCode 119）。

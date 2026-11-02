@@ -791,7 +791,12 @@ fun TabulaApp(
         onResult: (Boolean) -> Unit = {}
     ) {
         if (images.isEmpty()) { onResult(true); return }
-        if (via == TrashDestination.SYSTEM) {
+        if (via == TrashDestination.SYSTEM && com.liangqing.photos.recycle.SystemTrashStyle.deleteRequestLandsInGalleryTrash()) {
+            // **小米/Redmi/POCO**：delete 请求才会被系统搬进 `/sdcard/DCIM/.globalTrash/`，
+            // 那正是相册「最近删除」读的目录；用 createTrashRequest 只会在原目录改名 `.trashed-`，
+            // 相册反而看不到（用户实测：两个按钮效果"相反"就是这个原因）。
+            performDeleteBatch(images, recordToRecycleBin = false, onResult = onResult)
+        } else if (via == TrashDestination.SYSTEM) {
             scope.launch {
                 val result = fileOperationManager.moveImagesToTrash(images.map { it.uri })
                 when (result) {
@@ -1850,10 +1855,8 @@ fun TabulaApp(
                 title = { Text("移入系统最近删除（${targets.size} 项）") },
                 text = {
                     Text(
-                        "系统会再弹一次确认框。照片进系统相册的「最近删除」，30 天内还能捞回。\n\n" +
-                            "要彻底删掉，请在系统相册的「最近删除」里再删一次 —— " +
-                            "小米系统把「删除」和「移入最近删除」都实现成先进回收站，" +
-                            "App 这边没法替你跳过这一步，硬做反而会出现「以为删干净了其实还在」。"
+                        "系统会再弹一次确认框。照片会进系统相册的「最近删除」，30 天内还能找回。\n\n" +
+                            "要真正释放空间，之后在系统相册的「最近删除」里再删一次。"
                     )
                 },
                 confirmButton = {

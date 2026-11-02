@@ -1,9 +1,9 @@
 # 两清（LiangQing）交接文档
 
-> 最后更新：2026-11-02 · 当前提交 r122 · 最新包 `两清-r122-清空走系统回收站-0.51.1.apk`
+> 最后更新：2026-11-02 · 当前提交 r123 · 最新包 `两清-r123-系统最近删除修复-0.51.2.apk`
 > 仓库根目录：`C:\Users\Xingcong\Documents\Qoder\2026-10-29\79e8bb2c`
-> 分支：`master` · 版本：`versionCode = 118`，`versionName = "0.51.1-liangqing"`
-> 单测基线：**494 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 110 条**
+> 分支：`master` · 版本：`versionCode = 119`，`versionName = "0.51.2-liangqing"`
+> 单测基线：**508 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 121 条**
 
 ---
 
@@ -104,12 +104,13 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 
 ## 4. 版本与产物
 
-- 当前：`versionCode = 108`，`versionName = "0.48.2-liangqing"`
-- 根目录现存 **21 个包**（2026-11-02 实测）：r100 / r101 / r103 / r104 / r106–r122。
+- 当前：`versionCode = 119`，`versionName = "0.51.2-liangqing"`
+- 根目录现存 **22 个包**（2026-11-02 实测）：r100 / r101 / r103 / r104 / r106–r123。
   **注意**：本节此前记的"42 个、r68～r99 全在"与磁盘不符 —— r102、r105 以及 r100 以前的包在本轮接手前就已不在根目录，
   具体何时、被谁清理无从考证。**约定不变：从现在起每轮出货后旧包一律保留不删不挪。**
 - 最近出货：
-  - **r122** `两清-r122-清空走系统回收站-0.51.1.apk` — spec 120（清空→系统最近删除，真机探针实验证实；文案纠正）
+  - **r123** `两清-r123-系统最近删除修复-0.51.2.apk` — spec 121（**推翻 r121 的错误结论**：小米上 delete→`.globalTrash`（相册可见）、trash→`.trashed-`（相册不可见）；真机端到端证实）
+  - r122 `两清-r122-清空走系统回收站-0.51.1.apk` — spec 120（清空→系统最近删除，真机探针实验证实；文案纠正）
   - r121 `两清-r121-下拉刷新与操作栏修复-0.51.0.apk` — spec 119（下拉刷新空转/时间解析/动作栏/去向，真机验证）
   - r120 `两清-r120-修复闪退-DeckScreen参数打包-0.50.2.apk` — spec 118（**紧急修闪退**：DeckScreen 寄存器 278→251，真机已验证）
   - r119 `两清-r119-图库主页下拉刷新-0.50.1.apk` — spec 117（图库主页下拉刷新，7 处全覆盖）
@@ -217,7 +218,7 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 
 ---
 
-## 7. 近期重大变更（r93–r106，取代 docs 里的旧 r74 详解）
+## 7. 近期重大变更（r93–r123，取代 docs 里的旧 r74 详解）
 
 > r74 及更早的详细修复记录见 git 历史与 spec 对应编号。以下是新 agent 必须知道的大改动：
 
@@ -236,6 +237,7 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 | r108 | **B′ 目录级剪枝增量扫描**：`nas/ScanSnapshots.kt`（纯判定）+ `cache/NasScanSnapshotCache.kt`（复用 `liangqing-nas-cache.db`，DB v2）+ `NasScanner.scan(roots, snapshots)` 跳过 mtime 未变的目录并**回放其整棵子树**的内容。冷启动 PROPFIND **322 → 1**。手动刷新永远全量；同步页显示「列 N 个目录，跳过 M 个未变」 |
 | r109 | **建议 7 系统相册页补筛选/排序栏**：`SystemAlbumViewScreen` 接入 `CollectionFilter`/`CollectionSort`/`FilterChipMenu`（与相册详情页、四清单页同一套），并传入 `mediaFeatures`；查看器翻页范围改为筛选结果。**模拟器进不去这一页**（该 AVD 无系统相册分区），观感待真机验 |
 | r110 | **建议 6 回收站按相册分组**：排布规则抽成纯函数 `ui/screens/RecycleGrouping.kt`（`cells()` → `Tile \| Header`），组顺序跟组内最近删除走且随排序方向；无相册名归「未分类」不丢；标题用 `StaggeredGridItemSpan.FullLine` 横跨整行；顶栏加一枚分组开关（与排序按钮同位置同形态）。`RecycleGroupingTest` 6 条含守恒断言 |
+| r123 | **修用户长期报障「清空回收站不进系统最近删除」**，并**推翻 r121 的错误结论**：小米上 `createDeleteRequest` → `/sdcard/DCIM/.globalTrash/.原名`（相册「最近删除」读这里），`createTrashRequest` → 原目录改名 `.trashed-<epoch>-`（相册看不到）。新增 `recycle/SystemTrashStyle.kt`，小米系走 delete 请求；真机端到端证实（探针文件出现在小米相册最近删除）。**教训**：`content query` 默认排除 trashed 行，用它论证"没有 trashed 记录"是无效论据 |
 
 **关键教训（务必读）**：用户说"选中图片后图片会缩小一点"时，我第一轮理解成"打开查看器后的尺寸"，
 答非所问被批评。**收到反馈要逐字琢磨、列出候选解读、对照代码找到"原版有而现版无"的确切差异点再动手。**
@@ -255,7 +257,7 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 | ~~B′~~ | ~~目录级 lastModified 剪枝~~ | ✅ **r108 已落地**（spec 104）：冷启动 322 次 PROPFIND → **1 次**（模拟器+真 NAS 实测「列 1 个目录，跳过 321 个未变」，四清单数量 30022/0/0/2126 与全量逐项一致）。手动刷新仍永远全量。**真机上待复验**：首轮建快照，第二轮才见效 |
 | 建议 3 | 牌堆"跳过"手势 | 左滑轻扫=跳过，给犹豫的卡一个出口。需先定手势语义（左右滑已是处置），未拍板不动 |
 | ~~R1~~ | ~~回收站两层语义重做~~ | 🟡 **r114 已实现（spec 112），端到端待真机验**：统一软删 + 所有列表按回收站过滤 + 相册计数扣减 + 去向改到回收站当场选（设置页降级为默认高亮）+ 恢复前查文件是否还在。**顺带修掉此前未记录的缺陷：没有任何地方按回收站过滤列表，所以牌堆滑删的照片重启后会复活。**「NAS 隔离区」去向按用户决定取消 |
-| ~~R2~~ | ~~报障 ① 定论~~ | ✅ **已结案（r113）**：真机自检显示 MediaStore 里确有 10 项已回收 → **App 链路正常**，是小米相册没列全（r93 结论成立）。差 1 项的最可能是"相册只列照片、视频另算"，故自检已改为分列「照片 X · 视频 Y」+ 可展开全清单（spec 109）。**待用户真机重跑一次自检确认 10 = 照片 9 + 视频 1** |
+| ~~R2~~ | ~~报障 ① 定论~~ | ✅ **已结案（r113 + r123）**：真机自检显示 MediaStore 里确有 10 项已回收 → **App 链路正常**，是小米相册没列全。r123 进一步查清：**小米相册「最近删除」读的是 `/sdcard/DCIM/.globalTrash/`**，而 `createTrashRequest` 只改名 `.trashed-` 不进该目录 —— 这才是"看不到"的根因，已在小米系改走 `createDeleteRequest`，真机证实可见（spec 121）。差 1 项的问题仍存疑（当前自检 21 项 / 相册可见 16 项），**不再追**，除非用户再提 |
 | 建议 5 | DeckScreen 拆分 | 3000+ 行，批次/清理/NAS 三套状态机混一文件；CategorizedAlbumsView 同理 |
 | ~~P1~~ | ~~「固定相册」是假按钮~~ | ✅ r117 已修：接上既有 `pinAlbum(name)`，并补 `pinnedRefreshKey` 让界面能刷新 | `MainActivity:1646` `onPinAlbum` 只有 `TODO` + 一句 Toast「固定相册: xxx」，点了什么都没发生。要么实现（AppPreferences 已有 `pinnedAlbumNames`，只是没写进去），要么把入口撤掉 |
 | ~~P2~~ | ~~「重置排序」是假按钮~~ | ✅ r117 已修：新增 `AlbumManager.resetAlbumOrder()`（按名称升序重排 + 解除手动锁） | `MainActivity:1411` `onResetTagSorting` 只弹「排序已重置」，`albumManager.resetAlbumOrder()` 方法不存在（代码里自己注释了）。同上：实现或撤掉 |
