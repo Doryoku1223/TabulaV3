@@ -1637,3 +1637,27 @@ url/authHeader/facts/aspectRatio），与本地 images 二选一；Pager 统一�
   按钮 contentDescription 从「当前：不分组」变「当前：按相册分组」；截图确认观感。
   测试夹具（`files/recycle_bin.json`）验完已清回 `[]`。
 - 出货包 两清-r110-回收站按相册分组-0.48.0.apk（versionCode 106）。
+
+107. 🟡 **r111（报障 ②③）整理范围 NAS 段可滚动 + 图集瓦片与 NAS 四格同栅格**
+- **② 根因（代码定位，非猜测）**：`AlbumCleanupScopePage` 三个模式分支里，图集分支和月份分支都把列表包在
+  `LazyColumn(... weight(1f, fill = false))` 里，**只有 `CleanupMode.NAS` 把 `NasBacklogSection` 裸放在父 Column 下**。
+  四张卡 + 两条说明一旦超过剩余屏高，最后的"上滑分别动哪一侧"备注就被屏幕底边切掉且滚不动 —— 用户描述"最后一行被裁"。
+  **修法**：给这段套 `Column(weight(1f, fill=false) + verticalScroll)`，并在末尾补 24dp 留白，
+  使三段滚动行为一致；不新增构件。
+- **③ 实测数值（先量再改）**：图库页两段的水平边距**本来就都是 16dp**，不一致的是卡片宽度与排布：
+  `AppAlbumCard` 固定 140dp + `LazyRow` 横滑；`NasGalleryTile` = `((maxWidth-24dp)/3 - 2dp)` ≈ 117dp + `FlowRow` 一行三个。
+  标题字号两边都是 `LqFont.Body`（15sp），这项本就一致。
+  **用户拍板方向**：图集改成 NAS 那样。
+  **修法**：抽 `GalleryTiles`（`COLUMNS=3` / `spacing=12dp` / `coverSize(rowWidth)`）作为唯一公式来源，
+  图集段由 `LazyRow` 改为 `BoxWithConstraints + FlowRow`，`AppAlbumCard` 与 `CreateAlbumCardHorizontal`
+  新增 `coverSize` 参数（「新建图集」那一格也必须同宽，否则会比旁边的相册小一圈）；
+  NAS 段原来手写的公式改调同一个 `GalleryTiles.coverSize` —— 以后两处不可能再各漂各的。
+- **验证状态（如实）**：编译通过、单测 486 / 0 / 8 全绿。
+  **② 均未在模拟器目视验证**：该 AVD `手机图集 0 个`（没有 App 图集可看栅格效果），
+  且整理范围页的入口在模拟器上没找到。**需用户装 0.48.1 后在真机看这两处。**
+- **①（经系统最近删除）另案**：用户确认那张照片是**牌堆上滑**删的 —— 该路径（`MainActivity:828-846`）
+  只改内存与 `recycle_bin.json`，**不碰文件**，所以文件当时还在，`createTrashRequest` 应当生效。
+  之前怀疑的"相册页真删后再进回收站"是**另一个真实存在的设计矛盾**（`performDeleteBatch` 先 `createDeleteRequest`
+  真删、再 `addAllToRecycleBin`，导致这类条目既无法进系统回收站、点「恢复」也是假的），
+  但它不是本次报障的因。① 需要真机数据才能定位，见下一条待办。
+- 出货包 两清-r111-图集栅格统一与NAS段可滚动-0.48.1.apk（versionCode 107）。

@@ -29,6 +29,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -685,17 +687,28 @@ fun AlbumCleanupScopePage(
                 }
                 
                 CleanupMode.NAS -> {
-                    NasBacklogSection(
-                        counts = nasBacklogCounts,
-                        nasUrlFor = nasUrlFor,
-                        nasAuthHeader = nasAuthHeader,
-                        selected = selectedNasKinds,
-                        onToggle = onToggleNasKind,
-                        textColor = textColor,
-                        secondaryTextColor = secondaryTextColor,
-                        isDarkTheme = isDarkTheme,
-                        accentColor = accentColor
-                    )
+                    // 图集与月份两个分支各自有 LazyColumn 兜住滚动，只有这一段是裸 Column：
+                    // 四张卡 + 两条说明超过剩余屏高时，最后一行被屏幕底边切掉且滚不动（用户报障）。
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .weight(1f, fill = false)
+                            .verticalScroll(rememberScrollState())
+                    ) {
+                        NasBacklogSection(
+                            counts = nasBacklogCounts,
+                            nasUrlFor = nasUrlFor,
+                            nasAuthHeader = nasAuthHeader,
+                            selected = selectedNasKinds,
+                            onToggle = onToggleNasKind,
+                            textColor = textColor,
+                            secondaryTextColor = secondaryTextColor,
+                            isDarkTheme = isDarkTheme,
+                            accentColor = accentColor
+                        )
+                        // 末尾留白：滚到底时最后一行不该贴着屏幕边。
+                        Spacer(Modifier.height(24.dp))
+                    }
                 }
                 CleanupMode.MONTH -> {
                     // 月份列表

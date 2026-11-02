@@ -314,43 +314,51 @@ fun CategorizedAlbumsView(
                 }
             } else {
                 item {
-                    // ?????????App??????
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.fillMaxWidth()
+                    // 图集瓦片：与下方「NAS 清单」四格同一套栅格 —— 一行三个、封面自适应铺满。
+                    // 之前这里是固定 140dp 的横滑条，两段并排看格子大小对不齐。
+                    androidx.compose.foundation.layout.BoxWithConstraints(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
                     ) {
-                        // ??????????????????
-                        if (onCreateAlbumClick != null) {
-                            item(key = "create_new") {
+                        val tileCover = GalleryTiles.coverSize(maxWidth)
+                        androidx.compose.foundation.layout.FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            maxItemsInEachRow = GalleryTiles.COLUMNS,
+                            horizontalArrangement = Arrangement.spacedBy(GalleryTiles.spacing),
+                            verticalArrangement = Arrangement.spacedBy(GalleryTiles.spacing)
+                        ) {
+                            if (onCreateAlbumClick != null) {
                                 CreateAlbumCardHorizontal(
                                     onClick = onCreateAlbumClick,
                                     textColor = textColor,
                                     secondaryTextColor = secondaryTextColor,
-                                    isDarkTheme = isDarkTheme
+                                    isDarkTheme = isDarkTheme,
+                                    coverSize = tileCover
                                 )
                             }
-                        }
-                        items(appAlbums, key = { it.id }) { album ->
-                            val coverImage = album.coverImageId?.let { imageMap[it] }
-                            AppAlbumCard(
-                                album = album,
-                                coverImage = coverImage,
-                                onClick = {
-                                    if (isSelectionMode) {
-                                        onSelectionChange(toggleSelection(selectedIds, album.id))
-                                    } else {
-                                        onAppAlbumClick(album)
-                                    }
-                                },
-                                onLongClick = { startSelectionForId(album.id) },
-                                isSelectionMode = isSelectionMode,
-                                isSelected = album.id in selectedIds,
-                                textColor = textColor,
-                                secondaryTextColor = secondaryTextColor,
-                                isDarkTheme = isDarkTheme,
-                                disableImageLoading = disableImageLoading
-                            )
+                            appAlbums.forEach { album ->
+                                val coverImage = album.coverImageId?.let { imageMap[it] }
+                                AppAlbumCard(
+                                    album = album,
+                                    coverImage = coverImage,
+                                    onClick = {
+                                        if (isSelectionMode) {
+                                            onSelectionChange(toggleSelection(selectedIds, album.id))
+                                        } else {
+                                            onAppAlbumClick(album)
+                                        }
+                                    },
+                                    onLongClick = { startSelectionForId(album.id) },
+                                    isSelectionMode = isSelectionMode,
+                                    isSelected = album.id in selectedIds,
+                                    textColor = textColor,
+                                    secondaryTextColor = secondaryTextColor,
+                                    isDarkTheme = isDarkTheme,
+                                    disableImageLoading = disableImageLoading,
+                                    coverSize = tileCover
+                                )
+                            }
                         }
                     }
                 }
@@ -427,13 +435,13 @@ fun CategorizedAlbumsView(
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {
-                    // 减 2dp 余量：px/dp 取整误差可能让第三个差一两个像素掉行
-                    val tileCover = (((maxWidth - 24.dp) / 3) - 2.dp).coerceAtLeast(80.dp)
+                    // 减 2dp 余量等细节都在 GalleryTiles 里，图集瓦片与这里同源。
+                    val tileCover = GalleryTiles.coverSize(maxWidth)
                     androidx.compose.foundation.layout.FlowRow(
                         modifier = Modifier.fillMaxWidth(),
-                        maxItemsInEachRow = 3,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        maxItemsInEachRow = GalleryTiles.COLUMNS,
+                        horizontalArrangement = Arrangement.spacedBy(GalleryTiles.spacing),
+                        verticalArrangement = Arrangement.spacedBy(GalleryTiles.spacing)
                     ) {
                         nasRows.forEach { row ->
                             NasGalleryTile(
@@ -593,6 +601,21 @@ private fun SelectionIndicator(
     }
 }
 
+/**
+ * 图库页「一行三个」栅格的尺寸算法。
+ *
+ * 图集瓦片与 NAS 四格必须同宽，否则两段并排看格子对不齐 —— 所以公式只写这一处，
+ * 两边都调它。以前图集固定 140dp、NAS 自适应约 117dp，就是这么漂开的。
+ */
+object GalleryTiles {
+    const val COLUMNS = 3
+    val spacing = 12.dp
+
+    /** 减 2dp 余量：px/dp 取整误差可能让第三个差一两个像素掉行。 */
+    fun coverSize(rowWidth: androidx.compose.ui.unit.Dp): androidx.compose.ui.unit.Dp =
+        ((rowWidth - spacing * (COLUMNS - 1)) / COLUMNS - 2.dp).coerceAtLeast(80.dp)
+}
+
 @Composable
 private fun AppAlbumCard(
     album: Album,
@@ -604,7 +627,9 @@ private fun AppAlbumCard(
     textColor: Color,
     secondaryTextColor: Color,
     isDarkTheme: Boolean,
-    disableImageLoading: Boolean = false  // ????????????????????
+    disableImageLoading: Boolean = false,  // ????????????????????
+    /** 封面边长由外层栅格按「一行 3 个铺满」算出传入，与 NAS 四格同源。 */
+    coverSize: androidx.compose.ui.unit.Dp = 140.dp
 ) {
     val context = LocalContext.current
 
@@ -618,7 +643,7 @@ private fun AppAlbumCard(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
-            .width(140.dp)
+            .width(coverSize)
             .combinedClickable(
                 onClick = {
                     HapticFeedback.lightTap(context)
@@ -633,7 +658,7 @@ private fun AppAlbumCard(
         // ????
         Box(
             modifier = Modifier
-                .size(140.dp)
+                .size(coverSize)
                 .clip(RoundedCornerShape(16.dp))
                 .background(if (isDarkTheme) Color(0xFF1C1C1E) else Color.White)
         ) {
@@ -1142,14 +1167,16 @@ private fun CreateAlbumCardHorizontal(
     onClick: () -> Unit,
     textColor: Color,
     secondaryTextColor: Color,
-    isDarkTheme: Boolean
+    isDarkTheme: Boolean,
+    /** 与图集瓦片同宽，否则「新建图集」那一格会比旁边的相册小一圈。 */
+    coverSize: androidx.compose.ui.unit.Dp = 140.dp
 ) {
     val context = LocalContext.current
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
-            .width(140.dp)
+            .width(coverSize)
             .clickable {
                 HapticFeedback.lightTap(context)
                 onClick()
@@ -1158,7 +1185,7 @@ private fun CreateAlbumCardHorizontal(
         // ???? - ??? + ??
         Box(
             modifier = Modifier
-                .size(140.dp)
+                .size(coverSize)
                 .clip(RoundedCornerShape(16.dp))
                 .background(if (isDarkTheme) Color(0xFF2C2C2E) else Color(0xFFE5E5EA)),
             contentAlignment = Alignment.Center
