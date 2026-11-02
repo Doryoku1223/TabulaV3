@@ -2032,3 +2032,12 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
   返回**桌面或前一页**的快照；以 MCP android_ui_describe（走独立通道）或截图为准，adb dump 仅作
   辅助。本轮审计因此从 adb dump 切换到 MCP describe 后才拿到真实页面。
 - 本轮纯审计零代码改动，不出新包不升版本。
+
+128. ✅ **r130（夜间主题3·代码结构第二轮）DeckScreen 再减 135 行：LoadingState/EmptyState 抽出**
+- **抽取**：加载小屏（带进度条动画，~80 行）与空态（~60 行）两个独立 Composable 挪到新文件
+  `ui/screens/DeckScreenStates.kt`（同包 internal），行为一字未改。DeckScreen.kt **3275 → 3066 行**。
+- **dex 复查（r120 方法）**：`DeckContent = 253`、`DeckScreen = 252` 与抽取前持平（这两个是独立
+  顶层函数，抽走不改变 DeckContent 本体寄存器）。**DeckContent 的寄存器手术（当前 253，距 255
+  上限 2）需要改函数体本身**——涉及把大 lambda 提为顶层或参数打包，改动后必须真机装包回归
+  （VerifyError 只有装包启动才能暴露），夜间无人盯真机，**留待用户醒后专项做**。
+- 单测基线 **521/0/8** 全过。出货包 两清-r130-代码结构小屏抽出-0.51.8.apk（versionCode 125）。
