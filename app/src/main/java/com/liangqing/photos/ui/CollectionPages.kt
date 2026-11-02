@@ -45,6 +45,7 @@ import com.liangqing.photos.sync.MediaType
 import com.liangqing.photos.sync.NasOnlyItem
 import com.liangqing.photos.sync.PhoneOnlyItem
 import com.liangqing.photos.sync.SizeMismatchItem
+import com.tabula.v3.ui.theme.LqFont
 
 import com.tabula.v3.ui.components.RemoteViewerEntry
 import com.tabula.v3.ui.components.SwipeableViewerOverlay
@@ -106,12 +107,12 @@ fun NasOnlyCollectionScreen(onBack: () -> Unit) {
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("已忽略 ${vm.ignoredCount} 项（不再列出）", fontSize = 12.sp, color = Color(0xFF8E8E93))
+                    Text("已忽略 ${vm.ignoredCount} 项（不再列出）", fontSize = LqFont.Caption, color = Color(0xFF8E8E93))
                     Box(Modifier.weight(1f))
                     Text(
                         "恢复",
                         color = Color(0xFF007AFF),
-                        fontSize = 12.sp,
+                        fontSize = LqFont.Caption,
                         modifier = Modifier.padding(6.dp).clickable { vm.clearIgnoredIdentities() }
                     )
                 }
@@ -244,7 +245,7 @@ fun PhoneOnlyCollectionScreen(
                     ) { Text("去系统确认移入回收站（${vm.phoneOnlyAwaitingConsent} 项）", fontWeight = FontWeight.Bold) }
                     Text(
                         "系统弹窗确认后才真正进回收站。",
-                        fontSize = 12.sp,
+                        fontSize = LqFont.Caption,
                         color = Color(0xFF8E8E93),
                         modifier = Modifier.padding(top = 4.dp)
                     )
@@ -461,7 +462,7 @@ internal fun RescanNotice(vm: NasSyncViewModel, hasNoBacklog: Boolean) {
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
-        Text(if (scanning) "扫描中…" else "重新扫描", fontSize = 13.sp)
+        Text(if (scanning) "扫描中…" else "重新扫描", fontSize = LqFont.Caption)
     }
 }
 

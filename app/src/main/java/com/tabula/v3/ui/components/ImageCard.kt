@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
+import com.tabula.v3.ui.theme.LqFont
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -188,7 +189,7 @@ fun ImageCard(
                         text = metadataLine1,
                         style = MaterialTheme.typography.bodyMedium.copy(
                             fontWeight = FontWeight.Medium,
-                            fontSize = 14.sp
+                            fontSize = LqFont.Body
                         ),
                         color = Color.White,
                         maxLines = 1
@@ -197,7 +198,7 @@ fun ImageCard(
                 if (!metadataLine2.isNullOrEmpty()) {
                     Text(
                         text = metadataLine2,
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp),
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = LqFont.Micro),
                         color = Color.White.copy(alpha = 0.72f),
                         maxLines = 1
                     )

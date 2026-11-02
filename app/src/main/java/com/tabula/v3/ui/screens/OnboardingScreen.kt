@@ -52,6 +52,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tabula.v3.R
+import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.util.HapticFeedback
 
 // iOS 18 风格颜色
@@ -164,7 +165,7 @@ private fun OnboardingWelcomePage() {
         // 标题 - iOS 风格大标题
         Text(
             text = "欢迎使用 两清",
-            fontSize = 28.sp,
+            fontSize = LqFont.Display,
             fontWeight = FontWeight.Bold,
             color = iOS18TextPrimary,
             textAlign = TextAlign.Center
@@ -175,7 +176,7 @@ private fun OnboardingWelcomePage() {
         // 副标题
         Text(
             text = "让整理相册变得简单又有趣",
-            fontSize = 17.sp,
+            fontSize = LqFont.Callout,
             color = iOS18TextSecondary,
             textAlign = TextAlign.Center
         )
@@ -240,7 +241,7 @@ private fun OnboardingGesturePage() {
         // 标题
         Text(
             text = "简单手势，高效整理",
-            fontSize = 28.sp,
+            fontSize = LqFont.Display,
             fontWeight = FontWeight.Bold,
             color = iOS18TextPrimary,
             textAlign = TextAlign.Center
@@ -318,7 +319,7 @@ private fun OnboardingGesturePage() {
         // 提示文字
         Text(
             text = "滑动卡片即可快速整理照片",
-            fontSize = 17.sp,
+            fontSize = LqFont.Callout,
             color = iOS18TextSecondary,
             textAlign = TextAlign.Center
         )
@@ -353,14 +354,14 @@ private fun OnboardingGestureIndicator(
                 Text(
                     text = label,
                     color = color,
-                    fontSize = 15.sp,
+                    fontSize = LqFont.Body,
                     fontWeight = FontWeight.SemiBold
                 )
             } else {
                 Text(
                     text = label,
                     color = color,
-                    fontSize = 15.sp,
+                    fontSize = LqFont.Body,
                     fontWeight = FontWeight.SemiBold
                 )
                 Spacer(modifier = Modifier.width(4.dp))
@@ -387,14 +388,14 @@ private fun OnboardingGestureIndicator(
                 Text(
                     text = label,
                     color = color,
-                    fontSize = 15.sp,
+                    fontSize = LqFont.Body,
                     fontWeight = FontWeight.SemiBold
                 )
             } else {
                 Text(
                     text = label,
                     color = color,
-                    fontSize = 15.sp,
+                    fontSize = LqFont.Body,
                     fontWeight = FontWeight.SemiBold
                 )
                 Icon(
@@ -437,7 +438,7 @@ private fun OnboardingReadyPage(
         // 标题
         Text(
             text = "准备好了吗？",
-            fontSize = 28.sp,
+            fontSize = LqFont.Display,
             fontWeight = FontWeight.Bold,
             color = iOS18TextPrimary,
             textAlign = TextAlign.Center
@@ -448,7 +449,7 @@ private fun OnboardingReadyPage(
         // 副标题
         Text(
             text = "跟两清一起整理相册吧！",
-            fontSize = 17.sp,
+            fontSize = LqFont.Callout,
             color = iOS18TextSecondary,
             textAlign = TextAlign.Center
         )
@@ -478,7 +479,7 @@ private fun OnboardingReadyPage(
                 Text(
                     text = "个性化设置",
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 17.sp
+                    fontSize = LqFont.Callout
                 )
             }
             
@@ -495,7 +496,7 @@ private fun OnboardingReadyPage(
                     text = "不了，直接使用",
                     color = iOS18Blue,
                     fontWeight = FontWeight.Normal,
-                    fontSize = 17.sp
+                    fontSize = LqFont.Callout
                 )
             }
         }

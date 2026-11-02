@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tabula.v3.data.model.MediaFilter
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
+import com.tabula.v3.ui.theme.LqFont
 import java.time.Instant
 import java.time.ZoneId
 
@@ -273,7 +274,7 @@ fun CollectionScreen(
                 Text(
                     title,
                     color = textColor,
-                    fontSize = 20.sp,
+                    fontSize = LqFont.Title,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -282,7 +283,7 @@ fun CollectionScreen(
                     Text(
                         if (shown.size == entries.size) "${entries.size} 项" else "筛出 ${shown.size} / 共 ${entries.size} 项",
                         color = secondaryTextColor,
-                        fontSize = 13.sp
+                        fontSize = LqFont.Caption
                     )
                 }
             }
@@ -450,13 +451,13 @@ private fun BatchBar(
                 },
                 color = textColor,
                 fontWeight = FontWeight.Medium,
-                fontSize = 13.sp
+                fontSize = LqFont.Caption
             )
             Spacer(Modifier.width(12.dp))
             Text(
                 if (allSelected) "取消全选" else "全选",
                 color = Color(0xFF007AFF),
-                fontSize = 13.sp,
+                fontSize = LqFont.Caption,
                 modifier = Modifier.clickable { onToggleAll() }
             )
             Box(Modifier.weight(1f))
@@ -465,7 +466,7 @@ private fun BatchBar(
                     "完成",
                     color = Color(0xFF007AFF),
                     fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp,
+                    fontSize = LqFont.Caption,
                     modifier = Modifier.clickable { onExitSelection() }
                 )
             }
@@ -496,7 +497,7 @@ internal fun <T> FilterChipMenu(
         ) {
             Text(
                 "$label · $value",
-                fontSize = 13.sp,
+                fontSize = LqFont.Caption,
                 fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                 color = if (active) Color.White else textColor
             )
@@ -504,7 +505,7 @@ internal fun <T> FilterChipMenu(
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             options.forEach { option ->
                 DropdownMenuItem(
-                    text = { Text(optionLabel(option), fontSize = 14.sp) },
+                    text = { Text(optionLabel(option), fontSize = LqFont.Body) },
                     onClick = {
                         expanded = false
                         onPick(option)

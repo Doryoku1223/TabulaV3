@@ -58,6 +58,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.tabula.v3.R
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
+import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.theme.TabulaColors
 import com.tabula.v3.ui.util.HapticFeedback
 
@@ -180,7 +181,7 @@ fun OnboardingDialog(
                             Text(
                                 text = "开始整理",
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 17.sp
+                                fontSize = LqFont.Callout
                             )
                         }
                     }
@@ -220,7 +221,7 @@ private fun WelcomePage(
             text = "欢迎来到两清",
             style = MaterialTheme.typography.titleLarge.copy(
                 fontWeight = FontWeight.Bold,
-                fontSize = 22.sp
+                fontSize = LqFont.Headline
             ),
             color = textColor,
             textAlign = TextAlign.Center
@@ -303,7 +304,7 @@ private fun GesturePage(
             text = "简单手势，高效整理",
             style = MaterialTheme.typography.titleLarge.copy(
                 fontWeight = FontWeight.Bold,
-                fontSize = 20.sp
+                fontSize = LqFont.Title
             ),
             color = textColor,
             textAlign = TextAlign.Center
@@ -424,14 +425,14 @@ private fun GestureIndicator(
                 Text(
                     text = label,
                     color = color,
-                    fontSize = 12.sp,
+                    fontSize = LqFont.Caption,
                     fontWeight = FontWeight.Medium
                 )
             } else {
                 Text(
                     text = label,
                     color = color,
-                    fontSize = 12.sp,
+                    fontSize = LqFont.Caption,
                     fontWeight = FontWeight.Medium
                 )
                 Spacer(modifier = Modifier.width(2.dp))
@@ -458,14 +459,14 @@ private fun GestureIndicator(
                 Text(
                     text = label,
                     color = color,
-                    fontSize = 12.sp,
+                    fontSize = LqFont.Caption,
                     fontWeight = FontWeight.Medium
                 )
             } else {
                 Text(
                     text = label,
                     color = color,
-                    fontSize = 12.sp,
+                    fontSize = LqFont.Caption,
                     fontWeight = FontWeight.Medium
                 )
                 Icon(
@@ -510,7 +511,7 @@ private fun ReadyPage(
             text = "准备好了吗？",
             style = MaterialTheme.typography.titleLarge.copy(
                 fontWeight = FontWeight.Bold,
-                fontSize = 22.sp
+                fontSize = LqFont.Headline
             ),
             color = textColor,
             textAlign = TextAlign.Center
@@ -522,7 +523,7 @@ private fun ReadyPage(
         Text(
             text = "跟两清一起整理相册吧！",
             style = MaterialTheme.typography.bodyMedium.copy(
-                fontSize = 15.sp
+                fontSize = LqFont.Body
             ),
             color = secondaryTextColor,
             textAlign = TextAlign.Center

@@ -77,6 +77,7 @@ import com.tabula.v3.data.model.StorageScanResult
 import com.tabula.v3.data.repository.StorageStatsManager
 import com.tabula.v3.ui.components.GlassDivider
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
+import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.theme.TabulaColors
 import com.tabula.v3.ui.util.HapticFeedback
 import kotlinx.coroutines.delay
@@ -204,7 +205,7 @@ fun StatisticsScreen(
                 text = "存储统计",
                 style = MaterialTheme.typography.titleLarge.copy(
                     fontWeight = FontWeight.Bold,
-                    fontSize = 20.sp
+                    fontSize = LqFont.Title
                 ),
                 color = textColor,
                 modifier = Modifier.align(Alignment.Center)
@@ -256,7 +257,7 @@ fun StatisticsScreen(
                                         text = "${(animatedProgress * 100).toInt()}%",
                                         style = MaterialTheme.typography.displayMedium.copy(
                                             fontWeight = FontWeight.Bold,
-                                            fontSize = 42.sp
+                                            fontSize = LqFont.Hero
                                         ),
                                         color = textColor
                                     )
@@ -519,7 +520,7 @@ private fun ScanButton(
                     else -> "立即扫描"
                 },
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 16.sp
+                fontSize = LqFont.Callout
             )
         }
     }

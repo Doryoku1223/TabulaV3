@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tabula.v3.data.model.Album
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
+import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.util.HapticFeedback
 
 /**
@@ -149,7 +150,7 @@ private fun AlbumChip(
         Text(
             text = album.name,
             color = contentColor,
-            fontSize = 14.sp,
+            fontSize = LqFont.Body,
             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
             letterSpacing = 0.5.sp, // 微小的字间距，提升精致感
             maxLines = 1
@@ -206,7 +207,7 @@ private fun AddAlbumChip(
             Text(
                 text = "新建",
                 color = contentColor,
-                fontSize = 14.sp,
+                fontSize = LqFont.Body,
                 fontWeight = FontWeight.Medium,
                 letterSpacing = 0.5.sp
             )
@@ -233,7 +234,7 @@ fun AlbumChipsEmpty(
         Text(
             text = "创建相册来整理照片",
             color = textColor,
-            fontSize = 13.sp,
+            fontSize = LqFont.Caption,
             letterSpacing = 0.5.sp
         )
         Spacer(modifier = Modifier.width(12.dp))

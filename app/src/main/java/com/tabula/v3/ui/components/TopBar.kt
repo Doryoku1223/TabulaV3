@@ -42,6 +42,7 @@ import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.components.LocalLiquidGlassEnabled
 import com.tabula.v3.ui.components.PhysicalLiquidGlassBox
 import com.tabula.v3.ui.components.PhysicalLiquidGlassConfig
+import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.theme.TabulaColors
 import com.tabula.v3.ui.util.HapticFeedback
 import java.text.SimpleDateFormat
@@ -123,7 +124,7 @@ fun TopBar(
                     text = albumCleanupName,
                     style = MaterialTheme.typography.titleLarge.copy(
                         fontWeight = FontWeight.Bold,
-                        fontSize = 24.sp
+                        fontSize = LqFont.Headline
                     ),
                     color = textColor,
                     maxLines = 1
@@ -139,7 +140,7 @@ fun TopBar(
                     text = statsText,
                     style = MaterialTheme.typography.bodySmall,
                     color = textColor.copy(alpha = 0.6f),
-                    fontSize = 13.sp
+                    fontSize = LqFont.Caption
                 )
             }
         } else {
@@ -150,7 +151,7 @@ fun TopBar(
                         text = "${currentIndex + 1}/$totalCount",
                         style = MaterialTheme.typography.displayMedium.copy(
                             fontWeight = FontWeight.Bold,
-                            fontSize = 36.sp
+                            fontSize = LqFont.Hero
                         ),
                         color = textColor
                     )
@@ -164,7 +165,7 @@ fun TopBar(
                         text = dateText,
                         style = MaterialTheme.typography.displayMedium.copy(
                             fontWeight = FontWeight.Bold,
-                            fontSize = 32.sp
+                            fontSize = LqFont.Display
                         ),
                         color = textColor
                     )

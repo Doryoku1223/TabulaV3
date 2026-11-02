@@ -59,6 +59,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tabula.v3.ui.theme.LqFont
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -265,7 +266,7 @@ fun MediaBrowser(
                             Text(
                                 "▶",
                                 color = Color.White,
-                                fontSize = 18.sp,
+                                fontSize = LqFont.Title,
                                 modifier = Modifier
                                     .align(Alignment.Center)
                                     .background(Color.Black.copy(alpha = 0.35f), CircleShape)
@@ -478,7 +479,7 @@ fun ViewModeToggle(current: MediaViewMode, textColor: Color, onChange: (MediaVie
 private fun ModeChip(label: String, active: Boolean, textColor: Color, onClick: () -> Unit) {
     Text(
         text = label,
-        fontSize = 12.sp,
+        fontSize = LqFont.Caption,
         color = if (active) Color(0xFF1C1C1E) else textColor,
         fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
         modifier = Modifier

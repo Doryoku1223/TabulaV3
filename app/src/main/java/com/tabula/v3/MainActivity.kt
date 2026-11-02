@@ -97,6 +97,7 @@ import com.tabula.v3.data.repository.AlbumManager
 import com.tabula.v3.data.model.Album
 import androidx.compose.runtime.collectAsState
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
+import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.theme.TabulaColors
 import com.tabula.v3.ui.screens.AlbumTagManagementScreen
 import com.tabula.v3.ui.util.HapticFeedback
@@ -1893,7 +1894,7 @@ private fun PermissionRequestScreen(
 
             Text(
                 text = "欢迎使用 两清",
-                fontSize = 28.sp,
+                fontSize = LqFont.Display,
                 fontWeight = FontWeight.Bold,
                 color = textColor
             )
@@ -1902,7 +1903,7 @@ private fun PermissionRequestScreen(
 
             Text(
                 text = "高效整理你的照片库",
-                fontSize = 16.sp,
+                fontSize = LqFont.Callout,
                 color = textColor.copy(alpha = 0.6f)
             )
 
@@ -1920,7 +1921,7 @@ private fun PermissionRequestScreen(
             ) {
                 Text(
                     text = "授权访问照片",
-                    fontSize = 16.sp,
+                    fontSize = LqFont.Callout,
                     fontWeight = FontWeight.Medium
                 )
             }

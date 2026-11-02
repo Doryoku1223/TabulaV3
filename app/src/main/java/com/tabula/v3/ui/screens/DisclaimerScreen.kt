@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tabula.v3.R
+import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.util.HapticFeedback
 
 // iOS 18 风格颜色（与引导页/个性化页保持一致）
@@ -118,7 +119,7 @@ fun DisclaimerScreen(
                 // 标题 - iOS 风格大标题
                 Text(
                     text = "使用前须知",
-                    fontSize = 28.sp,
+                    fontSize = LqFont.Display,
                     fontWeight = FontWeight.Bold,
                     color = iOS18TextPrimary,
                     textAlign = TextAlign.Center
@@ -128,7 +129,7 @@ fun DisclaimerScreen(
 
                 Text(
                     text = "请仔细阅读以下内容，了解两清的工作方式",
-                    fontSize = 15.sp,
+                    fontSize = LqFont.Body,
                     color = iOS18TextSecondary,
                     textAlign = TextAlign.Center,
                     lineHeight = 20.sp
@@ -186,7 +187,7 @@ fun DisclaimerScreen(
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = "请滑动到底部查看全部内容",
-                            fontSize = 13.sp,
+                            fontSize = LqFont.Caption,
                             color = iOS18TextSecondary
                         )
                     }
@@ -225,7 +226,7 @@ fun DisclaimerScreen(
                         Text(
                             text = "我已知晓，开始使用",
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 17.sp
+                            fontSize = LqFont.Callout
                         )
                     }
                 }
@@ -247,7 +248,7 @@ fun DisclaimerScreen(
                         Text(
                             text = "请先阅读完以上内容",
                             fontWeight = FontWeight.Medium,
-                            fontSize = 17.sp
+                            fontSize = LqFont.Callout
                         )
                     }
                 }
@@ -287,13 +288,13 @@ private fun DisclaimerCard(
                     text = number,
                     color = iOS18Blue,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp
+                    fontSize = LqFont.Body
                 )
             }
             Spacer(modifier = Modifier.width(10.dp))
             Text(
                 text = title,
-                fontSize = 16.sp,
+                fontSize = LqFont.Callout,
                 fontWeight = FontWeight.SemiBold,
                 color = iOS18TextPrimary
             )
@@ -304,7 +305,7 @@ private fun DisclaimerCard(
         // 正文
         Text(
             text = content,
-            fontSize = 15.sp,
+            fontSize = LqFont.Body,
             color = iOS18TextSecondary,
             lineHeight = 22.sp
         )
@@ -314,7 +315,7 @@ private fun DisclaimerCard(
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = footer,
-                fontSize = 13.sp,
+                fontSize = LqFont.Caption,
                 color = iOS18Blue.copy(alpha = 0.8f),
                 lineHeight = 18.sp
             )

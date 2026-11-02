@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tabula.v3.data.model.Album
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
+import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.util.HapticFeedback
 
 /**
@@ -254,7 +255,7 @@ private fun FixedTagChip(
             Text(
                 text = text,
                 color = chipTextColor,
-                fontSize = 13.sp,
+                fontSize = LqFont.Caption,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 letterSpacing = 0.3.sp

@@ -67,6 +67,7 @@ import android.content.Intent
 import android.os.Build
 import android.util.Log
 import android.widget.Toast
+import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.widget.TabulaWidgetProvider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -244,7 +245,7 @@ fun SettingsScreen(
                 Text(
                     text = "设置",
                     color = textColor,
-                    fontSize = 20.sp,
+                    fontSize = LqFont.Title,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f)
                 )
@@ -812,7 +813,7 @@ fun VibrationSoundScreen(
                 text = "振动与声音",
                 style = MaterialTheme.typography.titleLarge.copy(
                     fontWeight = FontWeight.Bold,
-                    fontSize = 20.sp
+                    fontSize = LqFont.Title
                 ),
                 color = textColor,
                 modifier = Modifier.align(Alignment.Center)
@@ -1019,7 +1020,7 @@ fun DisplaySettingsScreen(
                 text = "显示设置",
                 style = MaterialTheme.typography.titleLarge.copy(
                     fontWeight = FontWeight.Bold,
-                    fontSize = 20.sp
+                    fontSize = LqFont.Title
                 ),
                 color = textColor,
                 modifier = Modifier.align(Alignment.Center)
@@ -1433,7 +1434,7 @@ fun LabScreen(
                 text = "实验室",
                 style = MaterialTheme.typography.titleLarge.copy(
                     fontWeight = FontWeight.Bold,
-                    fontSize = 20.sp
+                    fontSize = LqFont.Title
                 ),
                 color = textColor,
                 modifier = Modifier.align(Alignment.Center)
@@ -2104,7 +2105,7 @@ fun ReminderSettingsScreen(
                 text = "提醒设置",
                 style = MaterialTheme.typography.titleLarge.copy(
                     fontWeight = FontWeight.Bold,
-                    fontSize = 20.sp
+                    fontSize = LqFont.Title
                 ),
                 color = textColor,
                 modifier = Modifier.align(Alignment.Center)
@@ -2240,7 +2241,7 @@ fun SectionHeader(title: String, textColor: Color) {
         text = title,
         style = MaterialTheme.typography.titleSmall.copy(
             fontWeight = FontWeight.Bold,
-            fontSize = 14.sp
+            fontSize = LqFont.Body
         ),
         color = textColor.copy(alpha = 0.6f),
         modifier = Modifier.padding(start = 12.dp, bottom = 8.dp)
@@ -2818,7 +2819,7 @@ private fun BeautifulSectionCard(
                 text = title,
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 17.sp,
+                    fontSize = LqFont.Callout,
                     letterSpacing = 0.3.sp
                 ),
                 color = textColor
@@ -2898,14 +2899,14 @@ private fun BeautifulSwitchItem(
                 text = title,
                 style = MaterialTheme.typography.bodyLarge.copy(
                     fontWeight = FontWeight.Medium,
-                    fontSize = 16.sp
+                    fontSize = LqFont.Callout
                 ),
                 color = textColor.copy(alpha = if (enabled) 1f else 0.4f)
             )
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall.copy(
-                    fontSize = 12.sp
+                    fontSize = LqFont.Caption
                 ),
                 color = secondaryTextColor.copy(alpha = if (enabled) 0.7f else 0.3f),
                 modifier = Modifier.padding(top = 2.dp)
@@ -2986,7 +2987,7 @@ private fun BeautifulSliderItem(
                 text = title,
                 style = MaterialTheme.typography.bodyLarge.copy(
                     fontWeight = FontWeight.Medium,
-                    fontSize = 16.sp
+                    fontSize = LqFont.Callout
                 ),
                 color = textColor.copy(alpha = if (enabled) 1f else 0.4f),
                 modifier = Modifier.weight(1f)
@@ -3007,7 +3008,7 @@ private fun BeautifulSliderItem(
                     text = "${value.coerceIn(0, 100)}%",
                     style = MaterialTheme.typography.labelMedium.copy(
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 13.sp
+                        fontSize = LqFont.Caption
                     ),
                     color = if (enabled) accentColor else secondaryTextColor.copy(alpha = 0.4f)
                 )

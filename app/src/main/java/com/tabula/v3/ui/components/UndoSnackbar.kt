@@ -34,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
+import com.tabula.v3.ui.theme.LqFont
 import kotlinx.coroutines.delay
 
 /**
@@ -108,7 +109,7 @@ fun UndoSnackbar(
                 Text(
                     text = message,
                     color = Color.White,
-                    fontSize = 15.sp,
+                    fontSize = LqFont.Body,
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier.weight(1f, fill = false)
                 )
@@ -119,7 +120,7 @@ fun UndoSnackbar(
                 Text(
                     text = undoText,
                     color = Color(0xFF64D2FF), // iOS 风格的亮蓝色
-                    fontSize = 15.sp,
+                    fontSize = LqFont.Body,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier
                         .clickable(

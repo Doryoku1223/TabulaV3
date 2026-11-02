@@ -72,6 +72,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.util.findActivity
 import kotlinx.coroutines.delay
 
@@ -112,13 +113,13 @@ fun MediaInfoPill(
             Text(
                 text = summary,
                 color = Color.White.copy(alpha = 0.88f),
-                fontSize = 12.5.sp,
+                fontSize = LqFont.Caption,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
         if (!expanded) {
-            Text("详情", color = Accent, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            Text("详情", color = Accent, fontSize = LqFont.Caption, fontWeight = FontWeight.Medium)
         }
     }
 }
@@ -168,7 +169,7 @@ fun MediaInfoSheet(
                     Text(
                         text = info.title,
                         color = Color.White,
-                        fontSize = 14.5.sp,
+                        fontSize = LqFont.Body,
                         fontWeight = FontWeight.SemiBold,
                         lineHeight = 19.sp
                     )
@@ -176,7 +177,7 @@ fun MediaInfoSheet(
                         Text(
                             text = it,
                             color = Color.White.copy(alpha = 0.55f),
-                            fontSize = 11.5.sp,
+                            fontSize = LqFont.Micro,
                             modifier = Modifier.padding(top = 3.dp)
                         )
                     }
@@ -208,7 +209,7 @@ fun MediaInfoSheet(
                     Text(
                         text = section.title,
                         color = Accent.copy(alpha = 0.92f),
-                        fontSize = 10.5.sp,
+                        fontSize = LqFont.Micro,
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = 1.2.sp,
                         modifier = Modifier.padding(top = 14.dp, bottom = 6.dp)
@@ -257,13 +258,13 @@ private fun InfoRowView(row: InfoRow, onClick: () -> Unit) {
         Text(
             text = row.label,
             color = Color.White.copy(alpha = 0.55f),
-            fontSize = 12.sp,
+            fontSize = LqFont.Caption,
             modifier = Modifier.width(76.dp)
         )
         Text(
             text = row.value,
             color = if (row.accent) Color(0xFF9FE0B0) else Color(0xFFF2F2F5),
-            fontSize = 12.5.sp,
+            fontSize = LqFont.Caption,
             modifier = Modifier.weight(1f),
             textAlign = TextAlign.End
         )
@@ -454,7 +455,7 @@ fun VideoPlayerSurface(
                     Text(
                         "视频打不开：$it",
                         color = Color(0xFFFF6B6B),
-                        fontSize = 12.sp,
+                        fontSize = LqFont.Caption,
                         modifier = Modifier.padding(16.dp)
                     )
                 }
@@ -498,7 +499,7 @@ fun VideoPlayerSurface(
                                 Text(
                                     MediaInfoBuilders.formatDuration(positionMs) ?: "00:00",
                                     color = Color.White.copy(alpha = 0.75f),
-                                    fontSize = 11.sp,
+                                    fontSize = LqFont.Micro,
                                     modifier = Modifier.padding(horizontal = 8.dp)
                                 )
                                 VideoProgressBar(
@@ -516,7 +517,7 @@ fun VideoPlayerSurface(
                                 Text(
                                     MediaInfoBuilders.formatDuration(durationMs) ?: "00:00",
                                     color = Color.White.copy(alpha = 0.75f),
-                                    fontSize = 11.sp,
+                                    fontSize = LqFont.Micro,
                                     modifier = Modifier.padding(horizontal = 8.dp)
                                 )
                                 trailing?.invoke()

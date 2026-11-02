@@ -69,6 +69,7 @@ import com.tabula.v3.BuildConfig
 import com.tabula.v3.R
 import com.tabula.v3.ui.components.LocalLiquidGlassEnabled
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
+import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.theme.TabulaColors
 import com.tabula.v3.ui.util.HapticFeedback
 import kotlinx.coroutines.Dispatchers
@@ -398,7 +399,7 @@ fun AboutScreen(
                     text = "两清",
                     style = MaterialTheme.typography.headlineLarge.copy(
                         fontWeight = FontWeight.Bold,
-                        fontSize = 32.sp
+                        fontSize = LqFont.Display
                     ),
                     color = textColor
                 )
@@ -929,7 +930,7 @@ private fun UpdateDialog(
                     text = title,
                     style = MaterialTheme.typography.titleLarge.copy(
                         fontWeight = FontWeight.Bold,
-                        fontSize = 20.sp
+                        fontSize = LqFont.Title
                     ),
                     textAlign = TextAlign.Center,
                     color = textColor
@@ -940,7 +941,7 @@ private fun UpdateDialog(
                 Text(
                     text = message,
                     style = MaterialTheme.typography.bodyMedium.copy(
-                        fontSize = 15.sp,
+                        fontSize = LqFont.Body,
                         lineHeight = 22.sp
                     ),
                     textAlign = TextAlign.Center,

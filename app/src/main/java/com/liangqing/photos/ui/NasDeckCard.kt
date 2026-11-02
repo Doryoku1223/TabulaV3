@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.sp
 import com.liangqing.photos.app.NasSyncViewModel
 import com.liangqing.photos.deck.DeckMedia
 import com.liangqing.photos.deck.DeckSource
+import com.tabula.v3.ui.theme.LqFont
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -120,7 +121,7 @@ fun NasDeckCard(
                     Text(
                         "加载中…",
                         color = Color(0xFF8E8E93),
-                        fontSize = 11.sp,
+                        fontSize = LqFont.Micro,
                         modifier = Modifier.padding(top = 40.dp)
                     )
                 }
@@ -149,7 +150,7 @@ fun NasDeckCard(
             Text(
                 text = sourceLabel(item.source) + " · 上滑" + com.liangqing.photos.deck.DeckDisposal.shortLabelFor(item.source),
                 color = Color(0xFFFFD54F),
-                fontSize = 10.sp,
+                fontSize = LqFont.Micro,
                 fontWeight = FontWeight.Medium
             )
         }
@@ -166,10 +167,10 @@ fun NasDeckCard(
                     .padding(start = 14.dp, end = 14.dp, top = 22.dp, bottom = 12.dp)
             ) {
                 line1?.let {
-                    Text(it, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(it, color = Color.White, fontSize = LqFont.Body, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 line2?.let {
-                    Text(it, color = Color.White.copy(alpha = 0.72f), fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(it, color = Color.White.copy(alpha = 0.72f), fontSize = LqFont.Micro, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

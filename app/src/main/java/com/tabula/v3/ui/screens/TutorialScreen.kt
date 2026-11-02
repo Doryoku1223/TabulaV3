@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tabula.v3.ui.components.LocalLiquidGlassEnabled
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
+import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.theme.TabulaColors
 import com.tabula.v3.ui.util.HapticFeedback
 
@@ -143,7 +144,7 @@ fun TutorialScreen(
                 text = "使用教程",
                 style = MaterialTheme.typography.titleLarge.copy(
                     fontWeight = FontWeight.Bold,
-                    fontSize = 20.sp
+                    fontSize = LqFont.Title
                 ),
                 color = textColor,
                 modifier = Modifier.align(Alignment.Center)
@@ -782,7 +783,7 @@ private fun AlbumGridDemo(
                     ) {
                         Text(
                             text = emojis[index],
-                            fontSize = 20.sp
+                            fontSize = LqFont.Title
                         )
                     }
                     

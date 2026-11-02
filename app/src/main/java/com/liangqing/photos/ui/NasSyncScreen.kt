@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.tabula.v3.ui.theme.LqFont
 import kotlin.math.roundToInt
 import com.liangqing.photos.app.ConnectionStatus
 import com.liangqing.photos.app.NasSyncViewModel
@@ -158,7 +159,7 @@ fun NasSyncScreen(
             }
             Text(
                 text = "NAS 同步",
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, fontSize = 20.sp),
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, fontSize = LqFont.Title),
                 color = textColor,
                 modifier = Modifier.align(Alignment.Center)
             )
@@ -363,7 +364,7 @@ fun NasSyncScreen(
                     java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault()).format(cal.time)
                 Text(
                     text,
-                    fontSize = 12.sp,
+                    fontSize = LqFont.Caption,
                     color = secondaryTextColor,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -572,7 +573,7 @@ private fun FolderPickerDialog(
                 }
                 Text(
                     "选择要同步的文件夹",
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, fontSize = 20.sp),
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, fontSize = LqFont.Title),
                     color = textColor,
                     modifier = Modifier.align(Alignment.Center)
                 )
@@ -744,7 +745,7 @@ private fun neutralButtonColors() = ButtonDefaults.outlinedButtonColors(
 private fun Caption(text: String, error: Boolean = false) {
     Text(
         text = text,
-        fontSize = 12.sp,
+        fontSize = LqFont.Caption,
         lineHeight = 16.sp,
         color = if (error) MaterialTheme.colorScheme.error else Color(0xFF8E8E93).copy(alpha = 0.7f),
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 12.dp)
@@ -814,14 +815,14 @@ private fun ConnectionStatusRow(vm: NasSyncViewModel, textColor: Color, secondar
         Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
             Text(title, color = textColor, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
             detail?.let {
-                Text(it, color = secondaryTextColor, fontSize = 12.sp, lineHeight = 16.sp)
+                Text(it, color = secondaryTextColor, fontSize = LqFont.Caption, lineHeight = 16.sp)
             }
         }
         if (status != ConnectionStatus.Checking) {
             Text(
                 "重新检测",
                 color = Color(0xFF007AFF),
-                fontSize = 13.sp,
+                fontSize = LqFont.Caption,
                 modifier = Modifier.clickable { vm.testConnection() }.padding(start = 8.dp)
             )
         }

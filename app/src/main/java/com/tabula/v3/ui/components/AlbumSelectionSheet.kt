@@ -49,6 +49,7 @@ import com.tabula.v3.R
 import com.tabula.v3.data.model.Album
 import com.tabula.v3.data.model.ImageFile
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
+import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.util.HapticFeedback
 
 /**
@@ -117,7 +118,7 @@ fun AlbumSelectionSheet(
             Text(
                 text = "选择相册",
                 color = textColor,
-                fontSize = 18.sp,
+                fontSize = LqFont.Title,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -229,13 +230,13 @@ private fun CreateNewAlbumRow(
             Text(
                 text = "新建图集",
                 color = textColor,
-                fontSize = 17.sp,
+                fontSize = LqFont.Callout,
                 fontWeight = FontWeight.Medium
             )
             Text(
                 text = "创建新的图集来归类照片",
                 color = secondaryTextColor,
-                fontSize = 13.sp
+                fontSize = LqFont.Caption
             )
         }
     }
@@ -329,7 +330,7 @@ private fun AlbumSelectionRow(
             Text(
                 text = album.name,
                 color = textColor,
-                fontSize = 17.sp,
+                fontSize = LqFont.Callout,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -337,7 +338,7 @@ private fun AlbumSelectionRow(
             Text(
                 text = displayPath,
                 color = secondaryTextColor,
-                fontSize = 13.sp,
+                fontSize = LqFont.Caption,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -349,7 +350,7 @@ private fun AlbumSelectionRow(
         Text(
             text = "${album.imageCount}",
             color = secondaryTextColor,
-            fontSize = 15.sp
+            fontSize = LqFont.Body
         )
     }
 }

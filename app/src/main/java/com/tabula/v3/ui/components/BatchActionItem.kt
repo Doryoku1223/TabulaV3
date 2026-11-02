@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tabula.v3.ui.theme.LqFont
 
 /**
  * 批量选择底栏的动作项：28dp 彩色图标 + 12sp 文字纵排。
@@ -59,7 +60,7 @@ fun BatchActionItem(
         Text(
             text = label,
             color = tint,
-            fontSize = 12.sp,
+            fontSize = LqFont.Caption,
             fontWeight = FontWeight.Medium
         )
     }

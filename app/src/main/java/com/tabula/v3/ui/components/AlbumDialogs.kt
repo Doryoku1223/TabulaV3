@@ -56,6 +56,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.tabula.v3.data.model.Album
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
+import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.util.HapticFeedback
 
 /**
@@ -196,7 +197,7 @@ fun AlbumEditDialog(
                     Text(
                         text = if (isEdit) "编辑图集" else "新建图集",
                         color = textColor,
-                        fontSize = 17.sp,
+                        fontSize = LqFont.Callout,
                         fontWeight = FontWeight.SemiBold
                     )
 
@@ -224,7 +225,7 @@ fun AlbumEditDialog(
                 Text(
                     text = "标签预览",
                     color = secondaryColor,
-                    fontSize = 13.sp,
+                    fontSize = LqFont.Caption,
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -277,7 +278,7 @@ fun AlbumEditDialog(
                         Text(
                             text = name.ifBlank { "图集名称" },
                             color = if (isDarkTheme) Color.White else Color.Black,
-                            fontSize = 13.sp,
+                            fontSize = LqFont.Caption,
                             fontWeight = FontWeight.SemiBold,
                             letterSpacing = 0.2.sp,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
@@ -299,7 +300,7 @@ fun AlbumEditDialog(
                         .focusRequester(focusRequester),
                     textStyle = TextStyle(
                         color = textColor,
-                        fontSize = 17.sp,
+                        fontSize = LqFont.Callout,
                         fontWeight = FontWeight.Medium,
                         textAlign = TextAlign.Center
                     ),
@@ -313,7 +314,7 @@ fun AlbumEditDialog(
                                 Text(
                                     text = "输入图集名称",
                                     color = secondaryColor,
-                                    fontSize = 17.sp,
+                                    fontSize = LqFont.Callout,
                                     fontWeight = FontWeight.Medium
                                 )
                             }
@@ -329,7 +330,7 @@ fun AlbumEditDialog(
                     Text(
                         text = validationError,
                         color = errorColor,
-                        fontSize = 12.sp,
+                        fontSize = LqFont.Caption,
                         fontWeight = FontWeight.Medium,
                         modifier = Modifier.padding(top = 4.dp)
                     )
@@ -337,7 +338,7 @@ fun AlbumEditDialog(
                     Text(
                         text = "标签将使用统一的玻璃拟态风格显示",
                         color = secondaryColor.copy(alpha = 0.7f),
-                        fontSize = 12.sp,
+                        fontSize = LqFont.Caption,
                         fontWeight = FontWeight.Normal,
                         modifier = Modifier.padding(top = 4.dp)
                     )
@@ -448,7 +449,7 @@ private fun EmojiOption(
     ) {
         Text(
             text = emoji,
-            fontSize = 22.sp
+            fontSize = LqFont.Headline
         )
     }
 }
@@ -491,7 +492,7 @@ fun AlbumDeleteConfirmDialog(
             Text(
                 text = "删除相册",
                 color = textColor,
-                fontSize = 18.sp,
+                fontSize = LqFont.Title,
                 fontWeight = FontWeight.SemiBold
             )
 
@@ -500,7 +501,7 @@ fun AlbumDeleteConfirmDialog(
             Text(
                 text = "确定要删除「$albumName」吗？",
                 color = textColor,
-                fontSize = 15.sp,
+                fontSize = LqFont.Body,
                 textAlign = TextAlign.Center
             )
 
@@ -509,7 +510,7 @@ fun AlbumDeleteConfirmDialog(
                 Text(
                     text = "相册中的 $imageCount 张照片不会被删除",
                     color = secondaryColor,
-                    fontSize = 13.sp,
+                    fontSize = LqFont.Caption,
                     textAlign = TextAlign.Center
                 )
             }
@@ -533,7 +534,7 @@ fun AlbumDeleteConfirmDialog(
                     Text(
                         text = "取消",
                         color = textColor,
-                        fontSize = 16.sp,
+                        fontSize = LqFont.Callout,
                         fontWeight = FontWeight.Medium
                     )
                 }
@@ -554,7 +555,7 @@ fun AlbumDeleteConfirmDialog(
                     Text(
                         text = "删除",
                         color = Color.White,
-                        fontSize = 16.sp,
+                        fontSize = LqFont.Callout,
                         fontWeight = FontWeight.SemiBold
                     )
                 }

@@ -61,6 +61,7 @@ import com.tabula.v3.ui.components.MediaInfo
 import com.tabula.v3.ui.components.MediaInfoBuilders
 import com.tabula.v3.ui.components.MediaInfoPill
 import com.tabula.v3.ui.components.MediaInfoSheet
+import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.util.findActivity
 import com.tabula.v3.ui.util.rememberImageFeatures
 import kotlin.math.abs
@@ -674,7 +675,7 @@ fun ViewerOverlay(
                             .statusBarsPadding()
                             .padding(6.dp)
                     ) {
-                        Text("关闭", color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp)
+                        Text("关闭", color = Color.White.copy(alpha = 0.85f), fontSize = LqFont.Caption)
                     }
                 }
             } else {

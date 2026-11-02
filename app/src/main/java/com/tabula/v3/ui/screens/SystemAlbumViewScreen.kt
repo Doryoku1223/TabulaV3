@@ -53,6 +53,7 @@ import com.tabula.v3.ui.components.SourceRect
 import com.tabula.v3.ui.components.SwipeableViewerOverlay
 import com.tabula.v3.ui.components.SwipeableViewerState
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
+import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.util.HapticFeedback
 import androidx.compose.foundation.clickable
 import androidx.compose.runtime.getValue
@@ -117,13 +118,13 @@ fun SystemAlbumViewScreen(
                     Text(
                         text = albumName,
                         color = textColor,
-                        fontSize = 20.sp,
+                        fontSize = LqFont.Title,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
                         text = "${images.size} 张照片",
                         color = secondaryTextColor,
-                        fontSize = 13.sp
+                        fontSize = LqFont.Caption
                     )
                 }
             }
@@ -277,7 +278,7 @@ private fun PhotoGridItem(
                         Text(
                             text = badge,
                             color = Color.White,
-                            fontSize = 8.sp,
+                            fontSize = LqFont.Micro,
                             fontWeight = FontWeight.Bold
                         )
                     }

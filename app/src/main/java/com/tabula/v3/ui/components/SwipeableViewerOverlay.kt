@@ -73,6 +73,7 @@ import com.tabula.v3.ui.components.MediaInfo
 import com.tabula.v3.ui.components.MediaInfoBuilders
 import com.tabula.v3.ui.components.MediaInfoPill
 import com.tabula.v3.ui.components.MediaInfoSheet
+import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.util.findActivity
 import com.tabula.v3.ui.util.rememberImageFeatures
 import kotlinx.coroutines.delay
@@ -904,7 +905,7 @@ private fun SwipeableImagePage(
                             .statusBarsPadding()
                             .padding(6.dp)
                     ) {
-                        Text("关闭", color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp)
+                        Text("关闭", color = Color.White.copy(alpha = 0.85f), fontSize = LqFont.Caption)
                     }
                 }
             } else {
@@ -1100,7 +1101,7 @@ private fun RemoteViewerPage(
                         .statusBarsPadding()
                         .padding(6.dp)
                 ) {
-                    Text("关闭", color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp)
+                    Text("关闭", color = Color.White.copy(alpha = 0.85f), fontSize = LqFont.Caption)
                 }
             }
         } else {
@@ -1231,10 +1232,10 @@ private fun RemoteViewerPage(
                         loading -> Text(
                             "正在加载…",
                             color = Color.White.copy(alpha = 0.6f),
-                            fontSize = 13.sp
+                            fontSize = LqFont.Caption
                         )
                         failed -> androidx.compose.material3.TextButton(onClick = { attempt += 1 }) {
-                            Text("加载失败，点此重试", color = Color(0xFFFF6B6B), fontSize = 13.sp)
+                            Text("加载失败，点此重试", color = Color(0xFFFF6B6B), fontSize = LqFont.Caption)
                         }
                     }
                 }

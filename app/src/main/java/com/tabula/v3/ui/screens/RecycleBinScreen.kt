@@ -110,6 +110,7 @@ import com.tabula.v3.ui.components.LocalLiquidGlassEnabled
 import com.tabula.v3.ui.components.MediaBadgeRow
 import com.tabula.v3.ui.components.MotionPhotoPlayer
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
+import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.theme.TabulaColors
 import com.tabula.v3.ui.util.StringDragSelectState
 import com.tabula.v3.ui.util.gridDragHandlerString
@@ -481,7 +482,7 @@ fun TabulaDialog(
                     text = title,
                     style = MaterialTheme.typography.titleLarge.copy(
                         fontWeight = FontWeight.Bold,
-                        fontSize = 20.sp
+                        fontSize = LqFont.Title
                     ),
                     textAlign = TextAlign.Center,
                     color = textColor
@@ -492,7 +493,7 @@ fun TabulaDialog(
                 Text(
                     text = text,
                     style = MaterialTheme.typography.bodyMedium.copy(
-                        fontSize = 15.sp,
+                        fontSize = LqFont.Body,
                         lineHeight = 22.sp
                     ),
                     textAlign = TextAlign.Center,
@@ -865,7 +866,7 @@ private fun FullScreenViewer(
                     Text(
                         text = "恢复",
                         color = Color.White,
-                        fontSize = 12.sp
+                        fontSize = LqFont.Caption
                     )
                 }
                 
@@ -887,7 +888,7 @@ private fun FullScreenViewer(
                     Text(
                         text = "删除",
                         color = Color.White,
-                        fontSize = 12.sp
+                        fontSize = LqFont.Caption
                     )
                 }
             }
@@ -1345,7 +1346,7 @@ private fun RecycleBinTopBar(
                 Text(
                     text = "回收站",
                     color = textColor,
-                    fontSize = 20.sp,
+                    fontSize = LqFont.Title,
                     fontWeight = FontWeight.Bold
                 )
                 if (itemCount > 0) {

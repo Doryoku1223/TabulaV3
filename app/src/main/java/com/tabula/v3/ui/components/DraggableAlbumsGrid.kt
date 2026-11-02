@@ -54,6 +54,7 @@ import coil.request.ImageRequest
 import com.tabula.v3.R
 import com.tabula.v3.data.model.Album
 import com.tabula.v3.data.model.ImageFile
+import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.util.HapticFeedback
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -125,7 +126,7 @@ fun DraggableAlbumsGrid(
             Text(
                 text = "长按拖动排序 · 点击查看详情",
                 color = secondaryTextColor,
-                fontSize = 13.sp,
+                fontSize = LqFont.Caption,
                 modifier = Modifier.padding(bottom = 8.dp)
             )
         }
@@ -320,7 +321,7 @@ private fun AlbumGridItem(
         Text(
             text = album.name,
             color = textColor,
-            fontSize = 16.sp,
+            fontSize = LqFont.Callout,
             fontWeight = FontWeight.Medium,
             textAlign = TextAlign.Center,
             maxLines = 1
@@ -330,7 +331,7 @@ private fun AlbumGridItem(
         Text(
             text = "${album.imageCount} 张",
             color = secondaryTextColor,
-            fontSize = 13.sp,
+            fontSize = LqFont.Caption,
         )
     }
 }

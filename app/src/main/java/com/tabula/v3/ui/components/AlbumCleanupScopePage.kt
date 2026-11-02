@@ -64,6 +64,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.Canvas
+import com.tabula.v3.ui.theme.LqFont
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
@@ -195,7 +196,7 @@ private fun CleanupScopeSection(
         Text(
             text = "时间",
             color = secondaryTextColor,
-            fontSize = 12.sp,
+            fontSize = LqFont.Caption,
             modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)
         )
         FlowRow(
@@ -222,7 +223,7 @@ private fun CleanupScopeSection(
         Text(
             text = "类型",
             color = secondaryTextColor,
-            fontSize = 12.sp,
+            fontSize = LqFont.Caption,
             modifier = Modifier.padding(top = 14.dp, bottom = 8.dp)
         )
         FlowRow(
@@ -257,7 +258,7 @@ private fun CleanupScopeSection(
                 text = "系统没有授予「照片和视频」里的视频权限，所以「视频」筛不出内容。" +
                     "到「设置 → 应用 → 两清 → 权限」里允许视频，回到本页会自动重查。",
                 color = secondaryTextColor,
-                fontSize = 12.sp,
+                fontSize = LqFont.Caption,
                 modifier = Modifier.padding(top = 10.dp)
             )
         }
@@ -268,7 +269,7 @@ private fun CleanupScopeSection(
             Text(
                 text = "正在扫描 ${scanState.done} / ${scanState.total}（$percent%）",
                 color = secondaryTextColor,
-                fontSize = 12.sp,
+                fontSize = LqFont.Caption,
                 modifier = Modifier.padding(top = 14.dp)
             )
             androidx.compose.material3.LinearProgressIndicator(
@@ -293,7 +294,7 @@ private fun CleanupScopeSection(
                         "「实况」「屏幕录制」需先全库扫描"
                     },
                     color = secondaryTextColor,
-                    fontSize = 12.sp,
+                    fontSize = LqFont.Caption,
                     modifier = Modifier.weight(1f)
                 )
                 // 扫描按钮与筛选 chip 同一外观（圆角描边），不再是一行裸文字
@@ -311,7 +312,7 @@ private fun CleanupScopeSection(
                     Text(
                         text = if (scanState.hasData) "重新扫描" else "扫描全库",
                         color = accentColor,
-                        fontSize = 12.sp,
+                        fontSize = LqFont.Caption,
                         fontWeight = FontWeight.Medium
                     )
                 }
@@ -365,7 +366,7 @@ private fun ScopeChip(
     ) {
         Text(
             text = label,
-            fontSize = 13.sp,
+            fontSize = LqFont.Caption,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             color = when {
                 !enabled -> secondaryTextColor.copy(alpha = 0.55f)
@@ -375,7 +376,7 @@ private fun ScopeChip(
         )
         if (hint != null) {
             Spacer(modifier = Modifier.width(4.dp))
-            Text(text = hint, fontSize = 10.5.sp, color = secondaryTextColor.copy(alpha = 0.7f))
+            Text(text = hint, fontSize = LqFont.Micro, color = secondaryTextColor.copy(alpha = 0.7f))
         }
     }
 }
@@ -565,7 +566,7 @@ fun AlbumCleanupScopePage(
                 Text(
                     text = "整理范围",
                     color = textColor,
-                    fontSize = 20.sp,
+                    fontSize = LqFont.Title,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f)
                 )
@@ -639,14 +640,14 @@ fun AlbumCleanupScopePage(
                                 Text(
                                     text = if (scope.isDefault) "所有图集已整理完毕" else "当前范围下没有图集",
                                     color = secondaryTextColor,
-                                    fontSize = 16.sp
+                                    fontSize = LqFont.Callout
                                 )
                                 if (!scope.isDefault) {
                                     Spacer(modifier = Modifier.height(6.dp))
                                     Text(
                                         text = "换个时间或类型，或把范围清回「全部」",
                                         color = secondaryTextColor,
-                                        fontSize = 12.sp
+                                        fontSize = LqFont.Caption
                                     )
                                 }
                             }
@@ -717,7 +718,7 @@ fun AlbumCleanupScopePage(
                                 Text(
                                     text = "没有找到照片",
                                     color = secondaryTextColor,
-                                    fontSize = 16.sp
+                                    fontSize = LqFont.Callout
                                 )
                             }
                         }
@@ -848,7 +849,7 @@ fun AlbumCleanupScopePage(
                             },
                             color = Color.White,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp
+                            fontSize = LqFont.Callout
                         )
                     }
                 }
@@ -1004,7 +1005,7 @@ private fun AlbumCleanupItem(
                         text = album.name.take(1),
                         color = albumColor,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 20.sp
+                        fontSize = LqFont.Title
                     )
                 }
             }
@@ -1020,7 +1021,7 @@ private fun AlbumCleanupItem(
                 text = album.name,
                 color = textColor,
                 fontWeight = FontWeight.Medium,
-                fontSize = 16.sp,
+                fontSize = LqFont.Callout,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -1030,7 +1031,7 @@ private fun AlbumCleanupItem(
             Text(
                 text = "$displayCount 张",
                 color = secondaryTextColor,
-                fontSize = 13.sp
+                fontSize = LqFont.Caption
             )
             
             // 状态文本（移除进度条，进度显示在右侧圆环上）
@@ -1039,7 +1040,7 @@ private fun AlbumCleanupItem(
                 Text(
                     text = statusText,
                     color = if (info?.isCompleted == true) Color(0xFF34C759) else secondaryTextColor,
-                    fontSize = 12.sp
+                    fontSize = LqFont.Caption
                 )
             }
         }
@@ -1255,7 +1256,7 @@ private fun CleanupModeToggle(
                         }
                         Text(
                             text = item.label,
-                            fontSize = 14.sp,
+                            fontSize = LqFont.Body,
                             fontWeight = if (showAsSelected) FontWeight.SemiBold else FontWeight.Medium,
                             color = when {
                                 item.mode == CleanupMode.GLOBAL -> accentColor  // 全局模式始终用强调色
@@ -1366,7 +1367,7 @@ private fun MonthCleanupItem(
                 text = monthInfo.displayName,
                 color = textColor,
                 fontWeight = FontWeight.Medium,
-                fontSize = 16.sp,
+                fontSize = LqFont.Callout,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -1376,7 +1377,7 @@ private fun MonthCleanupItem(
             Text(
                 text = "${monthInfo.imageCount} 张照片",
                 color = secondaryTextColor,
-                fontSize = 13.sp
+                fontSize = LqFont.Caption
             )
             
             // 状态文本
@@ -1385,7 +1386,7 @@ private fun MonthCleanupItem(
                 Text(
                     text = statusText,
                     color = if (info?.isCompleted == true) Color(0xFF34C759) else secondaryTextColor,
-                    fontSize = 12.sp
+                    fontSize = LqFont.Caption
                 )
             }
         }
@@ -1468,7 +1469,7 @@ private fun NasBacklogSection(
             Text(
                 "还没启用 NAS 同步。在「设置 → NAS 同步」里打开后才有这四个清单。",
                 color = secondaryTextColor,
-                fontSize = 14.sp,
+                fontSize = LqFont.Body,
                 modifier = Modifier.padding(vertical = 12.dp)
             )
             return@Column
@@ -1480,7 +1481,7 @@ private fun NasBacklogSection(
                 "还没有扫描结论：NAS 独有 / 手机独有 / 大小不同 现在都是 0，不代表真的没有差异。" +
                     "先回到「NAS 同步」点一次「扫描并预览」。隔离区是实时读取的，不受影响。",
                 color = secondaryTextColor,
-                fontSize = 13.sp,
+                fontSize = LqFont.Caption,
                 lineHeight = 18.sp,
                 modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 10.dp)
             )
@@ -1526,7 +1527,7 @@ private fun NasBacklogSection(
             Text(
                 "当前是上次扫描的结论，正在后台重新对齐；对齐后数量可能变化。",
                 color = accentColor,
-                fontSize = 12.sp,
+                fontSize = LqFont.Caption,
                 modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp)
             )
         }
@@ -1534,7 +1535,7 @@ private fun NasBacklogSection(
             "选哪几类就整理哪几类，不会混在一起。上滑：NAS 独有 → NAS 那份移进隔离区（可还原）；" +
                 "手机独有 → 移入系统回收站；大小不同 → 只动 NAS 旧版；隔离区 → 放回原位。下滑一律是保留。",
             color = secondaryTextColor,
-            fontSize = 12.sp,
+            fontSize = LqFont.Caption,
             lineHeight = 17.sp,
             modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 10.dp)
         )
@@ -1618,14 +1619,14 @@ private fun NasKindListItem(
                 text = kind.label,
                 color = textColor,
                 fontWeight = FontWeight.Medium,
-                fontSize = 16.sp,
+                fontSize = LqFont.Callout,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = "$count 项",
                 color = secondaryTextColor,
-                fontSize = 13.sp
+                fontSize = LqFont.Caption
             )
         }
         Spacer(Modifier.width(12.dp))

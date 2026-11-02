@@ -73,6 +73,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
+import com.tabula.v3.ui.theme.LqFont
 import kotlinx.coroutines.isActive
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -565,7 +566,7 @@ private fun AlbumContentView(
                     Text(
                         text = "已选 ${selectedImageIds.size} 项",
                         color = textColor,
-                        fontSize = 18.sp,
+                        fontSize = LqFont.Title,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.weight(1f)
                     )
@@ -577,7 +578,7 @@ private fun AlbumContentView(
                         Text(
                             text = if (selectedImageIds.size == images.size) "取消全选" else "全选",
                             color = Color(0xFF007AFF),
-                            fontSize = 16.sp,
+                            fontSize = LqFont.Callout,
                             fontWeight = FontWeight.Medium
                         )
                     }
@@ -602,13 +603,13 @@ private fun AlbumContentView(
                     Column(modifier = Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (album.emoji != null) {
-                                Text(text = album.emoji, fontSize = 18.sp)
+                                Text(text = album.emoji, fontSize = LqFont.Title)
                                 Spacer(modifier = Modifier.width(8.dp))
                             }
                             Text(
                                 text = album.name,
                                 color = textColor,
-                                fontSize = 20.sp,
+                                fontSize = LqFont.Title,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -619,7 +620,7 @@ private fun AlbumContentView(
                                 "${images.size} 张照片"
                             },
                             color = secondaryTextColor,
-                            fontSize = 13.sp
+                            fontSize = LqFont.Caption
                         )
                     }
 
@@ -862,7 +863,7 @@ private fun AlbumContentView(
                     deepKind -> "「实况」「屏幕录制」只认深扫结论；没扫过的图集筛不出这几类。"
                     else -> "筛选中：显示 ${sortedImages.size} / ${images.size} 张 · 点上方标签可改"
                 },
-                fontSize = 13.sp,
+                fontSize = LqFont.Caption,
                 color = secondaryTextColor,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
             )
@@ -897,7 +898,7 @@ private fun AlbumContentView(
                     Text(
                         text = "糟糕",
                         color = textColor,
-                        fontSize = 24.sp,
+                        fontSize = LqFont.Headline,
                         fontWeight = FontWeight.Bold
                     )
                     
@@ -911,13 +912,13 @@ private fun AlbumContentView(
                         Text(
                             text = "TaTa",
                             color = Color(0xFF007AFF),
-                            fontSize = 18.sp,
+                            fontSize = LqFont.Title,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
                             text = " 占领了你的相册",
                             color = textColor.copy(alpha = 0.8f),
-                            fontSize = 17.sp,
+                            fontSize = LqFont.Callout,
                             fontWeight = FontWeight.Medium
                         )
                     }
@@ -928,7 +929,7 @@ private fun AlbumContentView(
                     Text(
                         text = "在滑一滑中添加照片到这里",
                         color = secondaryTextColor,
-                        fontSize = 14.sp,
+                        fontSize = LqFont.Body,
                         textAlign = TextAlign.Center
                     )
                 }
@@ -991,7 +992,7 @@ private fun AlbumContentView(
                                     Text(
                                         "▶",
                                         color = Color.White,
-                                        fontSize = 13.sp,
+                                        fontSize = LqFont.Caption,
                                         modifier = Modifier
                                             .align(Alignment.Center)
                                             .background(Color.Black.copy(alpha = 0.35f), CircleShape)
@@ -1002,14 +1003,14 @@ private fun AlbumContentView(
                             Column(Modifier.weight(1f)) {
                                 Text(
                                     image.displayName,
-                                    fontSize = 15.sp,
+                                    fontSize = LqFont.Body,
                                     color = textColor,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     "${formatBytes(image.size)} · ${formatStamp(image.dateModified)}",
-                                    fontSize = 12.sp,
+                                    fontSize = LqFont.Caption,
                                     color = secondaryTextColor,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -1153,7 +1154,7 @@ private fun AlbumContentView(
                             Text(
                                 text = "复制到图集",
                                 color = Color(0xFF30D158),
-                                fontSize = 12.sp,
+                                fontSize = LqFont.Caption,
                                 fontWeight = FontWeight.Medium
                             )
                         }
@@ -1182,7 +1183,7 @@ private fun AlbumContentView(
                             Text(
                                 text = "移动到图集",
                                 color = Color(0xFF007AFF),
-                                fontSize = 12.sp,
+                                fontSize = LqFont.Caption,
                                 fontWeight = FontWeight.Medium
                             )
                         }
@@ -1210,7 +1211,7 @@ private fun AlbumContentView(
                             Text(
                                 text = "删除",
                                 color = Color(0xFFFF3B30),
-                                fontSize = 12.sp,
+                                fontSize = LqFont.Caption,
                                 fontWeight = FontWeight.Medium
                             )
                         }
@@ -1566,7 +1567,7 @@ private fun PhotoGridItem(
                         Text(
                             text = badge,
                             color = Color.White,
-                            fontSize = 8.sp,
+                            fontSize = LqFont.Micro,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -1706,7 +1707,7 @@ private fun AlbumPickerDialog(
                 Text(
                     text = title,
                     color = textColor,
-                    fontSize = 18.sp,
+                    fontSize = LqFont.Title,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
                 )
@@ -1722,7 +1723,7 @@ private fun AlbumPickerDialog(
                         Text(
                             text = "没有其他图集可选择",
                             color = secondaryTextColor,
-                            fontSize = 15.sp
+                            fontSize = LqFont.Body
                         )
                     }
                 } else {
@@ -1778,7 +1779,7 @@ private fun AlbumPickerDialog(
                                         // 显示 Emoji 或默认图标
                                         Text(
                                             text = album.emoji ?: "📁",
-                                            fontSize = 24.sp
+                                            fontSize = LqFont.Headline
                                         )
                                     }
                                 }
@@ -1789,13 +1790,13 @@ private fun AlbumPickerDialog(
                                     Text(
                                         text = album.name,
                                         color = textColor,
-                                        fontSize = 16.sp,
+                                        fontSize = LqFont.Callout,
                                         fontWeight = FontWeight.Medium
                                     )
                                     Text(
                                         text = "${album.imageCount} 张照片",
                                         color = secondaryTextColor,
-                                        fontSize = 13.sp
+                                        fontSize = LqFont.Caption
                                     )
                                 }
                                 
@@ -1823,7 +1824,7 @@ private fun AlbumPickerDialog(
                     Text(
                         text = "取消",
                         color = Color(0xFF007AFF),
-                        fontSize = 17.sp,
+                        fontSize = LqFont.Callout,
                         fontWeight = FontWeight.Medium
                     )
                 }

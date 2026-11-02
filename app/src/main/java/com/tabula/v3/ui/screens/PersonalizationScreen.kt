@@ -62,6 +62,7 @@ import com.tabula.v3.data.preferences.CardStyleMode
 import com.tabula.v3.data.preferences.RecommendMode
 import com.tabula.v3.data.preferences.SwipeStyle
 import com.tabula.v3.data.preferences.TopBarDisplayMode
+import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.util.HapticFeedback
 import kotlinx.coroutines.launch
 
@@ -146,7 +147,7 @@ fun PersonalizationScreen(
                         Text(
                             text = "跳过",
                             color = iOS18Blue,
-                            fontSize = 17.sp
+                            fontSize = LqFont.Callout
                         )
                     }
                 }
@@ -265,7 +266,7 @@ fun PersonalizationScreen(
                     Text(
                         text = if (isLastPage) "开始使用" else "继续",
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 17.sp
+                        fontSize = LqFont.Callout
                     )
                 }
             }
@@ -312,7 +313,7 @@ private fun TopBarDisplayPage(
         // 标题
         Text(
             text = "顶部显示方式",
-            fontSize = 28.sp,
+            fontSize = LqFont.Display,
             fontWeight = FontWeight.Bold,
             color = iOS18TextPrimary,
             textAlign = TextAlign.Center
@@ -322,7 +323,7 @@ private fun TopBarDisplayPage(
         
         Text(
             text = "选择浏览照片时顶部显示的信息",
-            fontSize = 17.sp,
+            fontSize = LqFont.Callout,
             color = iOS18TextSecondary,
             textAlign = TextAlign.Center
         )
@@ -389,7 +390,7 @@ private fun TopBarPreviewBox(displayText: String) {
             Text(
                 text = displayText,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 15.sp,
+                fontSize = LqFont.Body,
                 color = iOS18TextPrimary,
                 modifier = Modifier.padding(vertical = 10.dp)
             )
@@ -416,7 +417,7 @@ private fun CardStylePage(
         
         Text(
             text = "卡片样式",
-            fontSize = 28.sp,
+            fontSize = LqFont.Display,
             fontWeight = FontWeight.Bold,
             color = iOS18TextPrimary,
             textAlign = TextAlign.Center
@@ -426,7 +427,7 @@ private fun CardStylePage(
         
         Text(
             text = "选择照片卡片的显示方式",
-            fontSize = 17.sp,
+            fontSize = LqFont.Callout,
             color = iOS18TextSecondary,
             textAlign = TextAlign.Center
         )
@@ -473,7 +474,7 @@ private fun CardStylePage(
                 "所有卡片统一 3:4 比例" 
             else 
                 "根据图片比例动态调整",
-            fontSize = 15.sp,
+            fontSize = LqFont.Body,
             color = iOS18TextSecondary,
             textAlign = TextAlign.Center
         )
@@ -548,7 +549,7 @@ private fun SwipeStylePage(
         
         Text(
             text = "切换样式",
-            fontSize = 28.sp,
+            fontSize = LqFont.Display,
             fontWeight = FontWeight.Bold,
             color = iOS18TextPrimary,
             textAlign = TextAlign.Center
@@ -558,7 +559,7 @@ private fun SwipeStylePage(
         
         Text(
             text = "选择左右滑动时卡片的切换方式",
-            fontSize = 17.sp,
+            fontSize = LqFont.Callout,
             color = iOS18TextSecondary,
             textAlign = TextAlign.Center
         )
@@ -605,7 +606,7 @@ private fun SwipeStylePage(
                 "卡片循环切换，插入底部" 
             else 
                 "右滑发牌飞出，左滑收牌飞回",
-            fontSize = 15.sp,
+            fontSize = LqFont.Body,
             color = iOS18TextSecondary,
             textAlign = TextAlign.Center
         )
@@ -706,7 +707,7 @@ private fun RecommendModePage(
         
         Text(
             text = "推荐模式",
-            fontSize = 28.sp,
+            fontSize = LqFont.Display,
             fontWeight = FontWeight.Bold,
             color = iOS18TextPrimary,
             textAlign = TextAlign.Center
@@ -716,7 +717,7 @@ private fun RecommendModePage(
         
         Text(
             text = "选择照片的推荐方式",
-            fontSize = 17.sp,
+            fontSize = LqFont.Callout,
             color = iOS18TextSecondary,
             textAlign = TextAlign.Center
         )
@@ -849,13 +850,13 @@ private fun iOS18OptionCard(
                 Text(
                     text = title,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 17.sp,
+                    fontSize = LqFont.Callout,
                     color = iOS18TextPrimary
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = description,
-                    fontSize = 13.sp,
+                    fontSize = LqFont.Caption,
                     color = iOS18TextSecondary,
                     lineHeight = 16.sp
                 )
@@ -892,7 +893,7 @@ private fun BadgesAndQuickActionPage(
         
         Text(
             text = "标识与快捷操作",
-            fontSize = 28.sp,
+            fontSize = LqFont.Display,
             fontWeight = FontWeight.Bold,
             color = iOS18TextPrimary,
             textAlign = TextAlign.Center
@@ -902,7 +903,7 @@ private fun BadgesAndQuickActionPage(
         
         Text(
             text = "自定义显示偏好",
-            fontSize = 17.sp,
+            fontSize = LqFont.Callout,
             color = iOS18TextSecondary,
             textAlign = TextAlign.Center
         )
@@ -977,12 +978,12 @@ private fun iOS18ToggleItem(
             Text(
                 text = title,
                 fontWeight = FontWeight.Medium,
-                fontSize = 17.sp,
+                fontSize = LqFont.Callout,
                 color = iOS18TextPrimary
             )
             Text(
                 text = description,
-                fontSize = 13.sp,
+                fontSize = LqFont.Caption,
                 color = iOS18TextSecondary
             )
         }
@@ -1044,7 +1045,7 @@ private fun iOS18ComparisonItem(
         // 名称
         Text(
             text = label,
-            fontSize = 15.sp,
+            fontSize = LqFont.Body,
             fontWeight = FontWeight.Medium,
             color = iOS18TextPrimary,
             textAlign = TextAlign.Center

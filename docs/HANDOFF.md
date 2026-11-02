@@ -1,9 +1,9 @@
 # 两清（LiangQing）交接文档
 
-> 最后更新：2026-11-02 · 当前提交 `57951c7`（r106）· 最新包 `两清-r106-自动扫描节流-0.44.0.apk`
+> 最后更新：2026-11-02 · 当前提交 r107 · 最新包 `两清-r107-字号八档统一-0.45.0.apk`
 > 仓库根目录：`C:\Users\Xingcong\Documents\Qoder\2026-10-29\79e8bb2c`
-> 分支：`master` · 版本：`versionCode = 102`，`versionName = "0.44.0-liangqing"`
-> 单测基线：**468 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 100 条**
+> 分支：`master` · 版本：`versionCode = 103`，`versionName = "0.45.0-liangqing"`
+> 单测基线：**469 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 101 条**
 
 ---
 
@@ -77,7 +77,7 @@ ADB="C:/Users/Xingcong/AppData/Local/Programs/scrcpy/adb.exe"
 # 只编译（改一行验证语法最快）
 cmd //c "gradlew.bat :app:compileDebugKotlin --console=plain"
 
-# 全量单测（基线 468 / 0 failures / 8 skipped）
+# 全量单测（基线 469 / 0 failures / 8 skipped）
 cmd //c "gradlew.bat :app:testDebugUnitTest --console=plain"
 # 统计数字：解析 app/build/test-results/testDebugUnitTest/*.xml 的 tests/failures/skipped 属性
 
@@ -104,10 +104,11 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 
 ## 4. 版本与产物
 
-- 当前：`versionCode = 102`，`versionName = "0.44.0-liangqing"`
-- 根目录：r68×3 + r69～r106 共 42 个 APK（0.43.6 / 0.43.10 顺手删过，其余全在）
+- 当前：`versionCode = 103`，`versionName = "0.45.0-liangqing"`
+- 根目录：r68×3 + r69～r107 共 43 个 APK（0.43.6 / 0.43.10 顺手删过，其余全在）
 - 最近出货：
-  - **r106** `两清-r106-自动扫描节流-0.44.0.apk` — spec 100（A4 冷启动扫描节流 + 设置项）
+  - **r107** `两清-r107-字号八档统一-0.45.0.apk` — spec 101（U5：296 处字号 → LqFont 八档，147 处有漂移）
+  - r106 `两清-r106-自动扫描节流-0.44.0.apk` — spec 100（A4 冷启动扫描节流 + 设置项）
   - r104 `两清-r104-选中动画照搬原版-0.43.12.apk` — spec 98（勾选 0.85 缩放+遮罩+圆勾）
   - r103 `两清-r103-NAS瓦片一行三个-0.43.11.apk` — spec 97（瓦片一行三个铺满格子）
   - r101 `两清-r101-查看器动画与动作栏统一-0.43.9.apk` — spec 95（Genie 入场 + 批量动作栏统一）
@@ -155,6 +156,7 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 
 | 文件 | 说明 |
 |---|---|
+| `ui/theme/FontSizes.kt` | **全 App 唯一字号出处**：`object LqFont` 八档（Micro 11 / Caption 13 / Body 15 / Callout 17 / Title 20 / Headline 24 / Display 28 / Hero 40）。写字面量会被 `FontSizeTokenTest` 判红 |
 | `ui/components/SwipeableViewerOverlay.kt` | **全 App 唯一查看器**：本地 `images` 或远端 `remoteItems`（`RemoteViewerEntry` 含 url/authHeader/facts/preview/localUri/aspectRatio）；翻页、页码、Genie 入场、双指缩放/双击 3x、信息胶囊+抽屉、`RemoteViewerPage`（三级加载、比例上报、视频鉴权播放）、`isViewerVideo()` |
 | `ui/components/MediaInfoSheet.kt` | 信息胶囊 `MediaInfoPill`、抽屉 `MediaInfoSheet`、**视频播放面 `VideoPlayerSurface`**（自绘控制栏、8 秒看门狗、`onAspectRatio` 回调、`bottomInset`） |
 | `ui/components/EmptyStateView.kt` | **全 App 统一空态**（图标圆底 + 标题 + 描述 + 可选动作） |
@@ -213,6 +215,7 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 | r102–r103 | NAS 瓦片定稿：**一行三个**（FlowRow + 自适应宽度，140dp 横滑被否） |
 | r104 | **勾选三件套**照搬相册页（用户原话"选中图片后图片会缩小一点，有个动画"指的是勾选态，不是查看器） |
 | r106 | **A4 扫描节流**（方案 A）+ NAS 设置页「自动扫描」四档 |
+| r107 | **U5 字号八档**：新增 `ui/theme/FontSizes.kt` 的 `object LqFont`（Micro 11 / Caption 13 / Body 15 / Callout 17 / Title 20 / Headline 24 / Display 28 / Hero 40），296 处字面量全部替换，`Type.kt` 同源；147 处有视觉漂移（12→13 最多 55 处，牌堆计数器 56→40）。**只给字号不打包字重行高**（Material3 role 是四件套，套 style 会连带漂移）。护栏 `FontSizeTokenTest` |
 
 **关键教训（务必读）**：用户说"选中图片后图片会缩小一点"时，我第一轮理解成"打开查看器后的尺寸"，
 答非所问被批评。**收到反馈要逐字琢磨、列出候选解读、对照代码找到"原版有而现版无"的确切差异点再动手。**
@@ -227,7 +230,7 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 |---|---|---|
 | **A2** | 真机端到端验收（剩余部分） | 已验：NAS 瓦片/勾选动画/远端查看器/扫描节流。**剩余：镜像删除完整流程需用户手动走一遍**（图库→相册→长按选→删→隔离区看→放回）。MIUI 上 UI 自动化不可靠，别硬刚 |
 | **A3** | 积压清理与熔断恢复验收 | 需一次成功的真实扫描（模拟器 0 字节素材导致 0% 匹配率必然熔断）→ **在真机做** |
-| **U5** | 字号 Typography token | 全 App **300 处** `fontSize` 硬编码、20 种字号（12/13sp 各 55/44 处最多）。已向用户介绍方案（约 7 档语义表），**等他拍板做不做/是否只做高频档**。零视觉收益的机械替换，回归风险要靠截图兜底 |
+| **U5** | ~~字号 Typography token~~ | ✅ r107 已做（LqFont 八档，296 处替换，147 处漂移）。**待用户装机逐页复核**：整理范围页 / 查看器信息抽屉 / 设置页 / 批量动作栏。若某页观感不对，改法是调 `FontSizes.kt` 里那一档或该点换档，不要写回字面量（有 `FontSizeTokenTest` 拦着） |
 | **B（增量扫描）** | 扫描器 ETag/If-Modified-Since | A4 方案 A 已落地。若用户还嫌扫描重，先**实测极空间 PROPFIND 是否返回 ETag/Last-Modified**，支持才值得做（扫描器重构 2–3 轮，回归风险高） |
 | 建议 3 | 牌堆"跳过"手势 | 左滑轻扫=跳过，给犹豫的卡一个出口 |
 | 建议 5 | DeckScreen 拆分 | 3000+ 行，批次/清理/NAS 三套状态机混一文件；CategorizedAlbumsView 同理 |
@@ -242,7 +245,7 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 | ~~U2~~ | 两种查看器 | ✅ r94–r97 统一为 `SwipeableViewerOverlay` |
 | ~~U3~~ | 删除确认方式不同 | ⏸ 不统一：系统弹窗是 MediaStore 平台要求，NAS 直删用自定义弹窗，语义本就不同 |
 | ~~U4~~ | 空态样式四种 | ✅ r98 `EmptyStateView` |
-| U5 | 字号无 token | ⏸ 等用户拍板（见上） |
+| ~~U5~~ | 字号无 token | ✅ r107 `LqFont` 八档（见第 7 节） |
 | ~~U6~~ | 缩略图管线不同 | ⏸ 维持：本地 content URI vs WebDAV URL，数据源本质不同 |
 
 ### 已知限制

@@ -82,6 +82,7 @@ import androidx.compose.ui.unit.sp
 import com.tabula.v3.data.model.Album
 import com.tabula.v3.data.preferences.AppPreferences
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
+import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.theme.TabulaColors
 import com.tabula.v3.ui.util.HapticFeedback
 import androidx.compose.ui.draw.scale
@@ -172,7 +173,7 @@ fun AlbumTagManagementScreen(
                 text = "图集标签管理",
                 style = MaterialTheme.typography.titleLarge.copy(
                     fontWeight = FontWeight.Bold,
-                    fontSize = 20.sp
+                    fontSize = LqFont.Title
                 ),
                 color = textColor,
                 modifier = Modifier.align(Alignment.Center)
@@ -513,7 +514,7 @@ fun AlbumTagManagementScreen(
                     Text(
                         text = "重置标签排序",
                         color = accentRed,
-                        fontSize = 16.sp,
+                        fontSize = LqFont.Callout,
                         fontWeight = FontWeight.Medium
                     )
                 }
@@ -578,7 +579,7 @@ fun AlbumTagManagementScreen(
                         Text(
                             text = "$days 天",
                             color = if (isSelected) accentBlue else textColor,
-                            fontSize = 16.sp,
+                            fontSize = LqFont.Callout,
                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
                         )
                         if (isSelected) {
@@ -647,7 +648,7 @@ fun AlbumTagManagementScreen(
                             text = "取消",
                             color = accentBlue,
                             fontWeight = FontWeight.Medium,
-                            fontSize = 16.sp
+                            fontSize = LqFont.Callout
                         )
                     }
                     TextButton(
@@ -662,7 +663,7 @@ fun AlbumTagManagementScreen(
                             text = "确认重置",
                             color = accentRed,
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 16.sp
+                            fontSize = LqFont.Callout
                         )
                     }
                 }
@@ -690,7 +691,7 @@ private fun TagSectionHeader(
         text = title,
         style = MaterialTheme.typography.titleSmall.copy(
             fontWeight = FontWeight.SemiBold,
-            fontSize = 13.sp,
+            fontSize = LqFont.Caption,
             letterSpacing = 0.5.sp
         ),
         color = secondaryTextColor,
@@ -699,7 +700,7 @@ private fun TagSectionHeader(
     Text(
         text = description,
         style = MaterialTheme.typography.bodySmall.copy(
-            fontSize = 12.sp,
+            fontSize = LqFont.Caption,
             lineHeight = 16.sp
         ),
         color = secondaryTextColor.copy(alpha = 0.7f),
@@ -744,7 +745,7 @@ private fun CollapsibleTagSectionHeader(
                 text = title,
                 style = MaterialTheme.typography.titleSmall.copy(
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 13.sp,
+                    fontSize = LqFont.Caption,
                     letterSpacing = 0.5.sp
                 ),
                 color = secondaryTextColor,
@@ -753,7 +754,7 @@ private fun CollapsibleTagSectionHeader(
             Text(
                 text = description,
                 style = MaterialTheme.typography.bodySmall.copy(
-                    fontSize = 12.sp,
+                    fontSize = LqFont.Caption,
                     lineHeight = 16.sp
                 ),
                 color = secondaryTextColor.copy(alpha = 0.7f),
@@ -905,7 +906,7 @@ private fun TagOrderItem(
             } else if (album.emoji != null) {
                 Text(
                     text = album.emoji,
-                    fontSize = 16.sp
+                    fontSize = LqFont.Callout
                 )
             }
         }
@@ -922,7 +923,7 @@ private fun TagOrderItem(
                 text = album.name,
                 style = MaterialTheme.typography.bodyLarge.copy(
                     fontWeight = FontWeight.Medium,
-                    fontSize = 15.sp
+                    fontSize = LqFont.Body
                 ),
                 color = textColor,
                 maxLines = 1,
@@ -930,7 +931,7 @@ private fun TagOrderItem(
             )
             Text(
                 text = "${album.imageCount} 张",
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = LqFont.Caption),
                 color = secondaryTextColor
             )
         }
@@ -999,7 +1000,7 @@ private fun ExcludeAlbumItem(
                     modifier = Modifier.fillMaxSize()
                 )
             } else if (album.emoji != null) {
-                Text(text = album.emoji, fontSize = 16.sp)
+                Text(text = album.emoji, fontSize = LqFont.Callout)
             }
         }
 
@@ -1011,7 +1012,7 @@ private fun ExcludeAlbumItem(
                 text = album.name,
                 style = MaterialTheme.typography.bodyLarge.copy(
                     fontWeight = FontWeight.Medium,
-                    fontSize = 15.sp
+                    fontSize = LqFont.Body
                 ),
                 color = textColor,
                 maxLines = 1,
@@ -1019,7 +1020,7 @@ private fun ExcludeAlbumItem(
             )
             Text(
                 text = if (isExcluded) "已屏蔽 · ${album.imageCount} 张" else "${album.imageCount} 张",
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = LqFont.Caption),
                 color = if (isExcluded) accentOrange else secondaryTextColor
             )
         }
@@ -1072,13 +1073,13 @@ private fun SmartSortToggleItem(
                 text = "自动排序",
                 style = MaterialTheme.typography.bodyLarge.copy(
                     fontWeight = FontWeight.Medium,
-                    fontSize = 16.sp
+                    fontSize = LqFont.Callout
                 ),
                 color = textColor
             )
             Text(
                 text = if (enabled) "根据使用频率自动调整排序" else "已关闭，使用手动排列顺序",
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = LqFont.Caption),
                 color = secondaryTextColor
             )
         }
@@ -1133,13 +1134,13 @@ private fun SmartSortSliderItem(
             text = title,
             style = MaterialTheme.typography.bodyMedium.copy(
                 fontWeight = FontWeight.Medium,
-                fontSize = 14.sp
+                fontSize = LqFont.Body
             ),
             color = textColor
         )
         Text(
             text = description,
-            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+            style = MaterialTheme.typography.bodySmall.copy(fontSize = LqFont.Micro),
             color = secondaryTextColor,
             modifier = Modifier.padding(bottom = 8.dp)
         )
@@ -1152,7 +1153,7 @@ private fun SmartSortSliderItem(
                 text = labelLow,
                 style = MaterialTheme.typography.labelSmall,
                 color = secondaryTextColor,
-                fontSize = 11.sp
+                fontSize = LqFont.Micro
             )
             
             // 使用自定义美化滑块
@@ -1170,7 +1171,7 @@ private fun SmartSortSliderItem(
                 text = labelHigh,
                 style = MaterialTheme.typography.labelSmall,
                 color = secondaryTextColor,
-                fontSize = 11.sp
+                fontSize = LqFont.Micro
             )
         }
     }
@@ -1282,20 +1283,20 @@ private fun SmartSortLockDaysItem(
                 text = "手动排序有效期",
                 style = MaterialTheme.typography.bodyMedium.copy(
                     fontWeight = FontWeight.Medium,
-                    fontSize = 14.sp
+                    fontSize = LqFont.Body
                 ),
                 color = textColor
             )
             Text(
                 text = "手动排序后，顺序将在有效期内保持",
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = LqFont.Micro),
                 color = secondaryTextColor
             )
         }
         Text(
             text = "$lockDays 天",
             color = secondaryTextColor,
-            fontSize = 14.sp
+            fontSize = LqFont.Body
         )
         Icon(
             imageVector = Icons.Outlined.KeyboardArrowDown,

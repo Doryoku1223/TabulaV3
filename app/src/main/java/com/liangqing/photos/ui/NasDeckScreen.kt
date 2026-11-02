@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.liangqing.photos.app.NasSyncViewModel
 import com.liangqing.photos.deck.DeckMedia
+import com.tabula.v3.ui.theme.LqFont
 import kotlin.math.abs
 import kotlinx.coroutines.launch
 
@@ -80,7 +81,7 @@ fun NasDeckScreen(
 
     if (items.isEmpty()) {
         Box(modifier.fillMaxSize().background(backgroundColor), contentAlignment = Alignment.Center) {
-            Text("没有要整理的 NAS 条目。", color = secondary, fontSize = 15.sp)
+            Text("没有要整理的 NAS 条目。", color = secondary, fontSize = LqFont.Body)
         }
         return
     }
@@ -119,7 +120,7 @@ fun NasDeckScreen(
                         else -> "${index + 1}/${items.size}"
                     },
                     color = textColor,
-                    fontSize = if (topBarDisplayMode == com.tabula.v3.data.preferences.TopBarDisplayMode.DATE) 32.sp else 36.sp,
+                    fontSize = if (topBarDisplayMode == com.tabula.v3.data.preferences.TopBarDisplayMode.DATE) LqFont.Display else LqFont.Hero,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -253,15 +254,15 @@ fun NasDeckScreen(
             Text(
                 "${(items.size - index - 1).coerceAtLeast(0)} 张待整理",
                 color = textColor.copy(alpha = 0.5f),
-                fontSize = 12.sp,
+                fontSize = LqFont.Caption,
                 fontWeight = FontWeight.Medium,
                 letterSpacing = 2.sp
             )
             message?.let {
-                Text(it, color = com.tabula.v3.ui.theme.TabulaColors.EyeGold, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+                Text(it, color = com.tabula.v3.ui.theme.TabulaColors.EyeGold, fontSize = LqFont.Caption, fontWeight = FontWeight.Medium)
             }
             if (busy) {
-                Text("正在处理…", color = secondary, fontSize = 12.sp)
+                Text("正在处理…", color = secondary, fontSize = LqFont.Caption)
             }
             if (index >= items.lastIndex) {
                 Button(
@@ -273,7 +274,7 @@ fun NasDeckScreen(
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.padding(top = 4.dp)
                 ) {
-                    Text("完成", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("完成", fontWeight = FontWeight.Bold, fontSize = LqFont.Caption)
                 }
             }
         }

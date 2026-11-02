@@ -42,6 +42,7 @@ import coil.request.ImageRequest
 import com.tabula.v3.data.model.Album
 import com.tabula.v3.data.model.ImageFile
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
+import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.util.HapticFeedback
 
 /**
@@ -104,13 +105,13 @@ fun OtherAlbumsScreen(
                 Text(
                     text = "其他图集",
                     color = textColor,
-                    fontSize = 18.sp,
+                    fontSize = LqFont.Title,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
                     text = "${sortedAlbums.size} 个图集 · ${sortedAlbums.sumOf { it.imageCount }} 张照片",
                     color = secondaryTextColor,
-                    fontSize = 13.sp
+                    fontSize = LqFont.Caption
                 )
             }
         }
@@ -119,7 +120,7 @@ fun OtherAlbumsScreen(
         Text(
             text = "这些图集因照片较少被自动收纳。点击可查看，点击取出可固定到主图集列表。",
             color = secondaryTextColor,
-            fontSize = 13.sp,
+            fontSize = LqFont.Caption,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
         )
 
@@ -211,7 +212,7 @@ private fun OtherAlbumRow(
             Text(
                 text = album.name,
                 color = textColor,
-                fontSize = 15.sp,
+                fontSize = LqFont.Body,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -219,7 +220,7 @@ private fun OtherAlbumRow(
             Text(
                 text = "${album.imageCount} 张照片",
                 color = secondaryTextColor,
-                fontSize = 13.sp
+                fontSize = LqFont.Caption
             )
         }
 
@@ -240,7 +241,7 @@ private fun OtherAlbumRow(
             Text(
                 text = "取出",
                 color = accentColor,
-                fontSize = 14.sp
+                fontSize = LqFont.Body
             )
         }
 

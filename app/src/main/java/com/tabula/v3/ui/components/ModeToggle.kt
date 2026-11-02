@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
+import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.util.HapticFeedback
 
 /**
@@ -94,7 +95,7 @@ fun ModeToggle(
     // 滑块动画
     val segmentWidth = 80.dp
     // 字体排版
-    val fontSize = 15.sp
+    val fontSize = LqFont.Body
 
     val offsetX by animateDpAsState(
         targetValue = if (isAlbumMode) segmentWidth else 0.dp,

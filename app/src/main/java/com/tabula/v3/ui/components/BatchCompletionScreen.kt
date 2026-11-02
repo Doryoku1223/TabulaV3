@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tabula.v3.R
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
+import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.theme.TabulaColors
 import com.tabula.v3.ui.util.HapticFeedback
 import nl.dionsegijn.konfetti.compose.KonfettiView
@@ -218,7 +219,7 @@ fun BatchCompletionScreen(
                     text = "干得漂亮! 🎉",
                     style = MaterialTheme.typography.headlineLarge.copy(
                         fontWeight = FontWeight.Bold,
-                        fontSize = 32.sp
+                        fontSize = LqFont.Display
                     ),
                     color = textColor
                 )
@@ -311,13 +312,13 @@ fun BatchCompletionScreen(
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
                             text = "正在分析相似照片...",
-                            fontSize = 16.sp,
+                            fontSize = LqFont.Callout,
                             fontWeight = FontWeight.Medium
                         )
                     } else {
                         Text(
                             text = "再来一组",
-                            fontSize = 18.sp,
+                            fontSize = LqFont.Title,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -348,7 +349,7 @@ fun BatchCompletionScreen(
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = "查看标记",
-                        fontSize = 18.sp,
+                        fontSize = LqFont.Title,
                         fontWeight = FontWeight.Medium
                     )
                 }

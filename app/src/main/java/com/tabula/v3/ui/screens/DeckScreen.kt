@@ -121,6 +121,7 @@ import com.tabula.v3.ui.components.ViewerOverlay
 import com.tabula.v3.ui.components.ViewerState
 import com.tabula.v3.ui.components.LocalLiquidGlassEnabled
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
+import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.theme.TabulaColors
 import com.tabula.v3.ui.util.HapticFeedback
 import com.tabula.v3.ui.util.clampSelectionToVisible
@@ -1140,7 +1141,7 @@ fun DeckScreen(
                 "loading" -> {
                     // 首屏准备期（<1s）：顶栏/切换器在外层已可见，卡片区只给一行轻提示，不放全屏遮。
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("正在准备…", color = Color.White.copy(alpha = 0.4f), fontSize = 14.sp)
+                        Text("正在准备…", color = Color.White.copy(alpha = 0.4f), fontSize = LqFont.Body)
                     }
                 }
                 "empty" -> EmptyState(onAction = onNavigateToSettings)
@@ -2315,7 +2316,7 @@ private fun DeckContent(
                                     fontWeight = FontWeight.Medium
                                 ),
                                 color = textColor.copy(alpha = 0.5f),
-                                fontSize = 12.sp
+                                fontSize = LqFont.Caption
                             )
                             // 视频在照片之后后台装载：给一句轻提示，让"怎么视频还没出现"有答案。
                             if (videosLoading) {
@@ -2323,7 +2324,7 @@ private fun DeckContent(
                                     text = "视频后台装载中…",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = textColor.copy(alpha = 0.4f),
-                                    fontSize = 11.sp
+                                    fontSize = LqFont.Micro
                                 )
                             }
                             // 底部留白，为切换按钮预留空间
@@ -2410,7 +2411,7 @@ private fun DeckContent(
                                     fontWeight = FontWeight.Medium
                                 ),
                                 color = textColor.copy(alpha = 0.5f),
-                                fontSize = 12.sp
+                                fontSize = LqFont.Caption
                             )
                         }
                         
@@ -2462,14 +2463,14 @@ private fun DeckContent(
                                 fontWeight = FontWeight.Medium
                             ),
                             color = textColor.copy(alpha = 0.5f),
-                            fontSize = 12.sp
+                            fontSize = LqFont.Caption
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = "↓ 下滑选择图集",
                             style = MaterialTheme.typography.labelSmall,
                             color = textColor.copy(alpha = 0.35f),
-                            fontSize = 11.sp
+                            fontSize = LqFont.Micro
                         )
                         // 底部留白，为切换按钮预留空间
                         Spacer(modifier = Modifier.height(96.dp))
@@ -2896,7 +2897,7 @@ private fun AlbumsGridContent(
                             Text(
                                 text = "共 ${selectableIds.size} 图集 · 已选 ${selectedAlbumIds.size}",
                                 color = textColor,
-                                fontSize = 16.sp,
+                                fontSize = LqFont.Callout,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -2922,7 +2923,7 @@ private fun AlbumsGridContent(
                                     Text(
                                         text = if (allSelected) "取消" else "全选",
                                         color = Color(0xFF007AFF),
-                                        fontSize = 15.sp,
+                                        fontSize = LqFont.Body,
                                         fontWeight = FontWeight.Medium
                                     )
                                 }
@@ -2937,7 +2938,7 @@ private fun AlbumsGridContent(
                                     Text(
                                         text = "操作",
                                         color = if (selectedAlbumIds.isNotEmpty()) Color(0xFF007AFF) else Color(0xFF8E8E93),
-                                        fontSize = 15.sp,
+                                        fontSize = LqFont.Body,
                                         fontWeight = FontWeight.Medium
                                     )
                                 }
@@ -2949,7 +2950,7 @@ private fun AlbumsGridContent(
                         Text(
                             text = "图库",
                             color = textColor,
-                            fontSize = 32.sp,
+                            fontSize = LqFont.Display,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.align(Alignment.CenterStart)
                         )
@@ -3039,14 +3040,14 @@ private fun AlbumsGridContent(
                 Text(
                     text = "批量操作",
                     fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp
+                    fontSize = LqFont.Title
                 )
             },
             text = {
                 Column {
                     Text(
                         text = "已选 ${selectedAlbumIds.size} 个图集，选择要执行的操作：",
-                        fontSize = 14.sp,
+                        fontSize = LqFont.Body,
                         color = Color(0xFF8E8E93),
                         modifier = Modifier.padding(bottom = 12.dp)
                     )
@@ -3063,13 +3064,13 @@ private fun AlbumsGridContent(
                         )
                         Text(
                             text = "屏蔽图集",
-                            fontSize = 16.sp,
+                            fontSize = LqFont.Callout,
                             modifier = Modifier.padding(start = 4.dp)
                         )
                     }
                     Text(
                         text = "屏蔽后图集中的照片不会出现在推荐流中",
-                        fontSize = 12.sp,
+                        fontSize = LqFont.Caption,
                         color = Color(0xFF8E8E93),
                         modifier = Modifier.padding(start = 48.dp, bottom = 8.dp)
                     )
@@ -3086,13 +3087,13 @@ private fun AlbumsGridContent(
                         )
                         Text(
                             text = "隐藏图集",
-                            fontSize = 16.sp,
+                            fontSize = LqFont.Callout,
                             modifier = Modifier.padding(start = 4.dp)
                         )
                     }
                     Text(
                         text = "隐藏后图集不会在图集列表中显示",
-                        fontSize = 12.sp,
+                        fontSize = LqFont.Caption,
                         color = Color(0xFF8E8E93),
                         modifier = Modifier.padding(start = 48.dp)
                     )

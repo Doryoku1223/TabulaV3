@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tabula.v3.data.model.Album
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
+import com.tabula.v3.ui.theme.LqFont
 
 /**
  * 默认每行显示的标签数量
@@ -290,7 +291,7 @@ private fun DropTargetChip(
         Text(
             text = text,
             color = chipTextColor,
-            fontSize = 14.sp,
+            fontSize = LqFont.Body,
             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
             maxLines = 1,
             letterSpacing = 0.3.sp,

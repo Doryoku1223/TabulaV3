@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tabula.v3.ui.theme.LqFont
 
 @Composable
 fun MediaBadgeRow(
@@ -30,7 +31,7 @@ fun MediaBadgeRow(
                 text = badge,
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontWeight = FontWeight.Bold,
-                    fontSize = 11.sp
+                    fontSize = LqFont.Micro
                 ),
                 color = Color.White,
                 modifier = Modifier

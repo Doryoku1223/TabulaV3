@@ -1491,3 +1491,34 @@ url/authHeader/facts/aspectRatio），与本地 images 二选一；Pager 统一�
   prefs 写入 30；④ 改回「间隔 15 分钟」→ prefs 写入 15；⑤ 无崩溃。新增单测 5 条
   （NasAutoScanThrottleTest：每次都扫/仅手动/期内跳过/到期要扫/从未扫过要扫）。
 - 出货包 两清-r106-自动扫描节流-0.44.0.apk（versionCode 102）。
+
+101. ✅ **r107（U5）字号收敛为八档 token**
+- **背景**：全 App 300 处 `fontSize`，其中 296 处是字面量、24 种取值，实为两套刻度并存
+  （Material 系 10/12/14/16/18/20 约 153 处 vs iOS 系 11/13/15/17 约 112 处），另有
+  10.5/11.5/12.5/14.5 四个"半档"微调。同时 `ui/theme/Type.kt` 已有 Material3 十二档
+  `Typography` 且 `NasSyncScreen` 等已在用 —— 问题是"两套并存"，不是"没 token"。
+- **用户拍板**：目标选 **B 收敛档位（接受视觉漂移）**，范围 **全量 296 处**，
+  档位表选 **③ 激进 8 档**。
+- **实现**：
+  · 新增 `ui/theme/FontSizes.kt` 的 `object LqFont`，八档语义名 + 唯一字面量出处：
+    Micro 11 / Caption 13 / Body 15 / Callout 17 / Title 20 / Headline 24 / Display 28 / Hero 40。
+  · **只给字号，不打包字重行高**：Material3 的 role 是 `fontSize+fontWeight+lineHeight+letterSpacing`
+    四件套，直接套 style 会连带改掉行高字重、漂移不可控；故取 size-only token。
+  · 296 处字面量按映射替换（8/10/10.5/11/11.5→Micro，12/12.5/13→Caption，14/14.5/15→Body，
+    16/17→Callout，18/20→Title，22/24→Headline，28/32→Display，36/40/42/48/56→Hero）。
+  · `Type.kt` 十二档的 fontSize 同步改取 LqFont，让"走 typography 的"与"写字面量的"同源。
+  · `NasDeckScreen` 顶栏三元式里的 32.sp/36.sp 手工改为 Display/Hero（正则扫不到条件式）。
+  · 保留例外：`fontSize = 表达式.sp`（如 ModeToggle 透传参数）不是档位，不 token 化。
+- **漂移面（实测）**：147 处会变 / 149 处不变。大头 12→13（55 处）、16→17（30 处）、
+  14→15（25 处）、18→20（12 处）；显著项：牌堆计数器 56→40、48→40、42→40、36→40，
+  角标 8→11（2 处）。**已核 25 处 fontSize+lineHeight 成对，无一处新字号顶到行高（不会裁字）**。
+  变化最集中：AlbumCleanupScopePage 20 处、AlbumTagManagementScreen 15 处、
+  CategorizedAlbumsView / AlbumViewScreen / DeckScreen 各 12 处。
+- **护栏**：新增 `FontSizeTokenTest`（单测，遍历 src/main/java，除 FontSizes.kt 外
+  出现 `fontSize = 数字.sp` 即失败）—— 防止新页面写回字面量。
+- **验证**：编译通过；单测 **469 / 0 failures / 8 skipped**（468 + 新增 1 条）。
+  模拟器已目视三页无裁切：牌堆页、图库页（NAS 瓦片一行三个 + "30022 项 · 已熔断" 标签未溢出）、
+  NAS 独清单页（四个筛选 chip + 顶栏进度 "19449 / 30022" 未溢出）。
+  **待用户装机逐页复核**：整理范围页、查看器信息抽屉（12.5→13、11.5→11 的半档归并）、
+  设置页、批量动作栏（12→13）。
+- 出货包 两清-r107-字号八档统一-0.45.0.apk（versionCode 103）。

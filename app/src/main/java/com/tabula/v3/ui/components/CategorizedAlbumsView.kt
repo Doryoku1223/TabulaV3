@@ -47,6 +47,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import com.tabula.v3.ui.theme.LqFont
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -391,14 +392,14 @@ fun CategorizedAlbumsView(
                     Text(
                         text = "NAS 清单",
                         color = textColor,
-                        fontSize = 20.sp,
+                        fontSize = LqFont.Title,
                         fontWeight = FontWeight.Bold
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = nasSyncNote ?: "同步差异",
                             color = secondaryTextColor,
-                            fontSize = 14.sp
+                            fontSize = LqFont.Body
                         )
                         if (onNasRefresh != null) {
                             IconButton(
@@ -523,13 +524,13 @@ private fun SectionHeader(
         Text(
             text = title,
             color = textColor,
-            fontSize = 20.sp,
+            fontSize = LqFont.Title,
             fontWeight = FontWeight.Bold
         )
         Text(
             text = subtitle,
             color = secondaryTextColor,
-            fontSize = 14.sp
+            fontSize = LqFont.Body
         )
     }
 }
@@ -551,7 +552,7 @@ private fun EmptyAlbumHint(
         Text(
             text = text,
             color = textColor,
-            fontSize = 14.sp,
+            fontSize = LqFont.Body,
             textAlign = TextAlign.Center
         )
     }
@@ -696,7 +697,7 @@ private fun AppAlbumCard(
         Text(
             text = album.name,
             color = textColor,
-            fontSize = 14.sp,
+            fontSize = LqFont.Body,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -706,7 +707,7 @@ private fun AppAlbumCard(
         Text(
             text = "${album.imageCount} 张",
             color = secondaryTextColor,
-            fontSize = 12.sp
+            fontSize = LqFont.Caption
         )
     }
 }
@@ -827,7 +828,7 @@ private fun AppAlbumGridCard(
         Text(
             text = album.name,
             color = textColor,
-            fontSize = 13.sp,
+            fontSize = LqFont.Caption,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -838,7 +839,7 @@ private fun AppAlbumGridCard(
         Text(
             text = "${album.imageCount} 张",
             color = secondaryTextColor,
-            fontSize = 11.sp
+            fontSize = LqFont.Micro
         )
     }
 }
@@ -915,7 +916,7 @@ private fun NasGalleryTile(
         Text(
             text = row.kind.label,
             color = textColor,
-            fontSize = 14.sp,
+            fontSize = LqFont.Body,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -927,7 +928,7 @@ private fun NasGalleryTile(
                 else -> "${row.count} 项"
             },
             color = secondaryTextColor,
-            fontSize = 12.sp,
+            fontSize = LqFont.Caption,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -1032,7 +1033,7 @@ private fun SystemBucketRow(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(text = "🖼️", fontSize = 24.sp)
+                    Text(text = "🖼️", fontSize = LqFont.Headline)
                 }
             }
         }
@@ -1044,7 +1045,7 @@ private fun SystemBucketRow(
             Text(
                 text = bucket.name,
                 color = textColor,
-                fontSize = 16.sp,
+                fontSize = LqFont.Callout,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -1052,7 +1053,7 @@ private fun SystemBucketRow(
             Text(
                 text = "${bucket.imageCount} 张",
                 color = secondaryTextColor,
-                fontSize = 13.sp
+                fontSize = LqFont.Caption
             )
         }
 
@@ -1106,7 +1107,7 @@ private fun CreateAlbumCard(
             Text(
                 text = "+",
                 color = if (isDarkTheme) Color(0xFF8E8E93) else Color(0xFF636366),
-                fontSize = 48.sp,
+                fontSize = LqFont.Hero,
                 fontWeight = FontWeight.Light
             )
         }
@@ -1117,7 +1118,7 @@ private fun CreateAlbumCard(
         Text(
             text = "新建图集",
             color = textColor,
-            fontSize = 13.sp,
+            fontSize = LqFont.Caption,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -1128,7 +1129,7 @@ private fun CreateAlbumCard(
         Text(
             text = " ",
             color = secondaryTextColor,
-            fontSize = 11.sp
+            fontSize = LqFont.Micro
         )
     }
 }
@@ -1165,7 +1166,7 @@ private fun CreateAlbumCardHorizontal(
             Text(
                 text = "+",
                 color = if (isDarkTheme) Color(0xFF8E8E93) else Color(0xFF636366),
-                fontSize = 56.sp,
+                fontSize = LqFont.Hero,
                 fontWeight = FontWeight.Light
             )
         }
@@ -1176,7 +1177,7 @@ private fun CreateAlbumCardHorizontal(
         Text(
             text = "新建图集",
             color = textColor,
-            fontSize = 14.sp,
+            fontSize = LqFont.Body,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -1186,7 +1187,7 @@ private fun CreateAlbumCardHorizontal(
         Text(
             text = " ",
             color = secondaryTextColor,
-            fontSize = 12.sp
+            fontSize = LqFont.Caption
         )
     }
 }
@@ -1230,7 +1231,7 @@ private fun OtherAlbumsCard(
         ) {
             Text(
                 text = "\uD83D\uDCC1",  // folder emoji (📁)
-                fontSize = 20.sp
+                fontSize = LqFont.Title
             )
         }
 
@@ -1240,13 +1241,13 @@ private fun OtherAlbumsCard(
             Text(
                 text = "其他相册",
                 color = textColor,
-                fontSize = 15.sp,
+                fontSize = LqFont.Body,
                 fontWeight = FontWeight.Medium
             )
             Text(
                 text = "${count} 个相册 · ${totalImages} 张照片",
                 color = secondaryTextColor,
-                fontSize = 13.sp
+                fontSize = LqFont.Caption
             )
         }
 
