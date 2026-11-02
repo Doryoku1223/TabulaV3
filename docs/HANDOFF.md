@@ -1,9 +1,9 @@
 # 两清（LiangQing）交接文档
 
-> 最后更新：2026-11-03 · 当前提交 r137 · 最新包 `两清-r137-手机独有刷图修复-0.52.4.apk`
+> 最后更新：2026-11-03 · 当前提交 r138 · 最新包 `两清-r138-手机独有刷图定案-0.52.5.apk`
 > 仓库根目录：`C:\Users\Xingcong\Documents\Qoder\2026-10-29\79e8bb2c`
-> 分支：`master` · 版本：`versionCode = 131`，`versionName = "0.52.4-liangqing"`
-> 单测基线：**541 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 135 条**
+> 分支：`master` · 版本：`versionCode = 132`，`versionName = "0.52.5-liangqing"`
+> 单测基线：**541 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 136 条**
 
 ---
 
@@ -112,7 +112,10 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 
 ## 4. 版本与产物
 
-- 当前：`versionCode = 131`，`versionName = "0.52.4-liangqing"`
+- 当前：`versionCode = 132`，`versionName = "0.52.5-liangqing"`
+- r138 已于 2026-11-03 出货：`两清-r138-手机独有刷图定案-0.52.5.apk`（spec 136；
+  手机独有刷图**根因链定案**：匹配率 0% 熔断期 phoneOnly 空（对齐中瓦片是旧结论）+ 扫描后
+  340 项 uris 全空被过滤清空（r137 修复，真机 340 项全渲染实测）。诊断日志已移除，r138 已装真机。
 - r137 已于 2026-11-03 出货：`两清-r137-手机独有刷图修复-0.52.4.apk`（spec 135；
   **用户报障定案**：手机独有 340 项 uris 全空 + 过滤 all 恒真 → 整页清空；修复=空 uris 保留显示，
   真机日志 items=340 + 页面渲染实测通过。**新待办**：Planner 产出的 phoneOnly uris 为何全空
@@ -331,6 +334,7 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 | ~~B（ETag 增量扫描）~~ | ~~扫描器 ETag/If-Modified-Since~~ | ❌ **r107 实测判死**：极空间 PROPFIND 的 HTTP 响应头**没有 ETag / Last-Modified**，发不了条件请求 → 原方案零收益。详见 spec 102 |
 | ~~B′~~ | ~~目录级 lastModified 剪枝~~ | ✅ **r108 已落地**（spec 104）：冷启动 322 次 PROPFIND → **1 次**（模拟器+真 NAS 实测「列 1 个目录，跳过 321 个未变」，四清单数量 30022/0/0/2126 与全量逐项一致）。手动刷新仍永远全量。**真机上待复验**：首轮建快照，第二轮才见效 |
 | ~~建议 3~~ | ~~牌堆"跳过"手势~~ | ❌ **用户 2026-11-03 拍板：不搞**（左右滑已是处置，再加跳过会混淆语义）——永久关闭，不再列 |
+| **N1** | **Planner 产出的 phoneOnly 项 uris 全空**（真机 340 项全部）——缩略图退图标占位、无法删除 | 嫌疑：r114 统一软删改造时 observed 行的 uri 没接进 PhoneOnlyItem.uris（Backlog.kt:127 `operable.map { it.uri }` 上游断链）。追到后：缩略图变真图 + 删除功能恢复 |
 | ~~R1~~ | ~~回收站两层语义重做~~ | ✅ **r114 实现（spec 112），r123 补齐去向**：统一软删 + 所有列表按回收站过滤 + 相册计数扣减 + 去向在回收站当场选 + 恢复前查文件是否还在。**顺带修掉此前未记录的缺陷：没有任何地方按回收站过滤列表，所以牌堆滑删的照片重启后会复活。**「NAS 隔离区」去向按用户决定取消。剩余待真机验的细项见下表 |
 | ~~R2~~ | ~~报障 ① 定论~~ | ✅ **已结案（r113 + r123）**：真机自检显示 MediaStore 里确有 10 项已回收 → **App 链路正常**，是小米相册没列全。r123 进一步查清：**小米相册「最近删除」读的是 `/sdcard/DCIM/.globalTrash/`**，而 `createTrashRequest` 只改名 `.trashed-` 不进该目录 —— 这才是"看不到"的根因，已在小米系改走 `createDeleteRequest`，真机证实可见（spec 121）。差 1 项的问题仍存疑（当前自检 21 项 / 相册可见 16 项），**不再追**，除非用户再提 |
 | **建议 5** | DeckScreen 拆分 | ⚠️ 部分完成：**DeckContent 253→185 ✅ r133**（抽 UI 子树有效）；主函数 252→253（r135 实测**抽纯计算不降寄存器**——寄存器=状态存活集合，只有 state holder 大重构能降，2~3 轮）。**风险可控**（dexdump 门禁静态拦截），维持现状，等"牌堆要加新功能"的真实需求再立项 |
