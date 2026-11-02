@@ -30,6 +30,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import com.tabula.v3.ui.screens.CustomBottomSheet
+import com.tabula.v3.ui.screens.OptionItem
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -475,7 +477,13 @@ private fun BatchBar(
     }
 }
 
-/** 筛选标签：标签名 + 当前值，点开是选项菜单。各维度共用这一个，保证长相一致；相册详情页也复用它。 */
+/**
+ * 筛选标签：标签名 + 当前值，点开是选项面板。各维度共用这一个，保证长相一致；相册详情页也复用它。
+ *
+ * 选项面板用 App 自己的 `CustomBottomSheet` + `OptionItem`，**不用 Material 的 DropdownMenu** ——
+ * 后者是浅色 Material 面板、没有选中标记，和设置页 / NAS 同步页里"选一项"的形态完全两样，
+ * 在深色主题下尤其突兀（用户报"下拉筛选的条件列表 UI 没有和 APP 统一"）。
+ */
 @Composable
 internal fun <T> FilterChipMenu(
     label: String,
@@ -486,31 +494,38 @@ internal fun <T> FilterChipMenu(
     onPick: (T) -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
-    Box {
-        Row(
-            Modifier
-                .clip(RoundedCornerShape(9.dp))
-                .background(if (active) Color(0xFF007AFF) else Color(0xFF8E8E93).copy(alpha = 0.18f))
-                .clickable { expanded = true }
-                .padding(horizontal = 12.dp, vertical = 7.dp),
-            verticalAlignment = Alignment.CenterVertically
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(9.dp))
+            .background(if (active) Color(0xFF007AFF) else Color(0xFF8E8E93).copy(alpha = 0.18f))
+            .clickable { expanded = true }
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            "$label · $value",
+            fontSize = LqFont.Caption,
+            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+            color = if (active) Color.White else textColor
+        )
+    }
+    if (expanded) {
+        CustomBottomSheet(
+            title = label,
+            onDismiss = { expanded = false },
+            containerColor = MaterialTheme.colorScheme.surface,
+            textColor = textColor
         ) {
-            Text(
-                "$label · $value",
-                fontSize = LqFont.Caption,
-                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                color = if (active) Color.White else textColor
-            )
-        }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             options.forEach { option ->
-                DropdownMenuItem(
-                    text = { Text(optionLabel(option), fontSize = LqFont.Body) },
-                    onClick = {
-                        expanded = false
-                        onPick(option)
-                    }
-                )
+                OptionItem(
+                    text = optionLabel(option),
+                    isSelected = optionLabel(option) == value,
+                    accentColor = Color(0xFF007AFF),
+                    textColor = textColor
+                ) {
+                    expanded = false
+                    onPick(option)
+                }
             }
         }
     }
