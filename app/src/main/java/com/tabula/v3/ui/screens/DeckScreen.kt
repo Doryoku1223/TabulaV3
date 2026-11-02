@@ -523,15 +523,8 @@ fun DeckScreen(
     }
 
     // NAS 清单段头的说明文字：上次扫描/对齐时间。今天只写时刻，更早带日期。
-    val nasSyncNoteText = nasViewModel.cacheSavedAtMillis?.let { millis ->
-        val cal = java.util.Calendar.getInstance().apply { timeInMillis = millis }
-        val now = java.util.Calendar.getInstance()
-        val hm = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(cal.time)
-        val sameDay = cal.get(java.util.Calendar.YEAR) == now.get(java.util.Calendar.YEAR) &&
-            cal.get(java.util.Calendar.DAY_OF_YEAR) == now.get(java.util.Calendar.DAY_OF_YEAR)
-        if (sameDay) "同步差异 · $hm 更新" else "同步差异 · " +
-            java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault()).format(cal.time) + " 更新"
-    }
+    // （格式化规则已抽成纯函数 nasSyncNote，r134，带单测。）
+    val nasSyncNoteText = nasViewModel.cacheSavedAtMillis?.let { nasSyncNote(it) }
     
     // 当前分析任务（用于取消快速切换时的旧任务）
     var currentAnalysisJob by remember { mutableStateOf<Job?>(null) }
