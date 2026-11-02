@@ -2176,3 +2176,18 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
 - **本轮保留合并版**（代码更紧凑、+1 寄存器无实质差异，252/253 都在爆线边缘靠 dexdump 门禁兜底）。
 - 模拟器装包冒烟无 VerifyError/崩溃。单测基线 **541/0/8**。
 - 出货包 两清-r140-主函数寄存器实验-0.52.7.apk（versionCode 134）。
+
+141. ✅ **r141（用户拍板大手术·第一轮）DeckCleanupArgs 参数打包：主函数首次进入 <250 安全区**
+- **手术**：DeckContent 签名里「图集清理模式」的 9 个参数（isAlbumCleanupMode/albumCleanupName/
+  TotalGroups/RemainingGroups/TotalImages/RemainingImages/DisplayMode/onToggle/onClick）打包成
+  `DeckCleanupArgs` data class（新文件）。DeckContent 签名 9→1；DeckContent 内 TopBar 实参与
+  DeckTagModeArea 实参改 `cleanupArgs.xxx`；主函数调用点 9 行实参 → 构造一个 args（toggle/click
+  的 lambda 原逻辑保留在构造处——它们写主函数的 remember 状态，不能搬走）。
+- **dex 实测**：`DeckScreen 253 → 249`（**首次 <250**）、`DeckContent 185 → 170`（签名减参）。
+- **为什么这招有效而 r135/r140 无效**：参数是主函数**调用点实参寄存器**的直接来源——9 个实参变
+  1 个对象引用，减的是**调用点**的存活集合；而抽函数体/合并 remember 动的是别处。
+- **下一轮继续**：同法打包其余参数组——标签组（tagSelectionMode/tagsPerRow/tagSwitchSpeed）、
+  显示组（showHdrBadges/showMotionBadges/showCardMetadata/showCardLocation/enableSwipeHaptics/
+  isAdaptiveCardStyle/swipeStyle）——预计再降 10+。
+- 模拟器冒烟无 VerifyError。单测基线 **541/0/8**。
+- 出货包 两清-r141-主函数手术参数打包-0.52.7.apk（versionCode 134）。

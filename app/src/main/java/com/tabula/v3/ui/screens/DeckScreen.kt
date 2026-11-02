@@ -1241,30 +1241,32 @@ fun DeckScreen(
                         onClassifyModeChange = { mode ->
                             isClassifyMode = mode
                         },
-                        // 图集清理模式参数
-                        isAlbumCleanupMode = isAlbumCleanupMode,
-                        albumCleanupName = if (isMonthCleanupMode) selectedCleanupMonth?.displayName else selectedCleanupAlbum?.name,
-                        albumCleanupTotalGroups = albumCleanupTotalGroups,
-                        albumCleanupRemainingGroups = albumCleanupRemainingGroups,
-                        albumCleanupTotalImages = albumCleanupTotalImages,
-                        albumCleanupRemainingImages = albumCleanupRemainingImages,
-                        albumCleanupDisplayMode = albumCleanupDisplayMode,
-                        onAlbumCleanupDisplayModeToggle = {
-                            // 切换显示模式并持久化保存
-                            val newMode = when (albumCleanupDisplayMode) {
-                                AlbumCleanupDisplayMode.GROUPS -> AlbumCleanupDisplayMode.PHOTOS
-                                AlbumCleanupDisplayMode.PHOTOS -> AlbumCleanupDisplayMode.GROUPS
-                            }
-                            albumCleanupDisplayMode = newMode
-                            appPreferences.albumCleanupDisplayMode = newMode
-                        },
-                        onAlbumCleanupClick = if (albumCleanupEngine != null) {
-                            { 
-                                // 打开选择弹窗前先刷新数据，确保显示的剩余组数与当前界面一致
-                                onRefreshAlbumCleanupInfos()
-                                showAlbumCleanupSheet = true 
-                            }
-                        } else null,
+                        // 图集清理模式参数（打包见 DeckCleanupArgs，r141）
+                        cleanupArgs = DeckCleanupArgs(
+                            isAlbumCleanupMode = isAlbumCleanupMode,
+                            albumCleanupName = if (isMonthCleanupMode) selectedCleanupMonth?.displayName else selectedCleanupAlbum?.name,
+                            albumCleanupTotalGroups = albumCleanupTotalGroups,
+                            albumCleanupRemainingGroups = albumCleanupRemainingGroups,
+                            albumCleanupTotalImages = albumCleanupTotalImages,
+                            albumCleanupRemainingImages = albumCleanupRemainingImages,
+                            albumCleanupDisplayMode = albumCleanupDisplayMode,
+                            onAlbumCleanupDisplayModeToggle = {
+                                // 切换显示模式并持久化保存
+                                val newMode = when (albumCleanupDisplayMode) {
+                                    AlbumCleanupDisplayMode.GROUPS -> AlbumCleanupDisplayMode.PHOTOS
+                                    AlbumCleanupDisplayMode.PHOTOS -> AlbumCleanupDisplayMode.GROUPS
+                                }
+                                albumCleanupDisplayMode = newMode
+                                appPreferences.albumCleanupDisplayMode = newMode
+                            },
+                            onAlbumCleanupClick = if (albumCleanupEngine != null) {
+                                {
+                                    // 打开选择弹窗前先刷新数据，确保显示的剩余组数与当前界面一致
+                                    onRefreshAlbumCleanupInfos()
+                                    showAlbumCleanupSheet = true
+                                }
+                            } else null
+                        ),
                         // LIST_POPUP 模式：下滑触发图集选择弹层
                         onShowAlbumSelectionSheet = {
                             showAlbumSelectionSheet = true
@@ -2063,15 +2065,7 @@ private fun DeckContent(
     // LIST_POPUP 模式：下滑触发弹层回调
     onShowAlbumSelectionSheet: (() -> Unit)? = null,
     // 图集清理模式参数
-    isAlbumCleanupMode: Boolean = false,
-    albumCleanupName: String? = null,
-    albumCleanupTotalGroups: Int = 0,
-    albumCleanupRemainingGroups: Int = 0,
-    albumCleanupTotalImages: Int = 0,
-    albumCleanupRemainingImages: Int = 0,
-    albumCleanupDisplayMode: AlbumCleanupDisplayMode = AlbumCleanupDisplayMode.GROUPS,
-    onAlbumCleanupDisplayModeToggle: (() -> Unit)? = null,
-    onAlbumCleanupClick: (() -> Unit)? = null
+    cleanupArgs: DeckCleanupArgs = DeckCleanupArgs()
 ) {
     val isDarkTheme = LocalIsDarkTheme.current
     val textColor = if (isDarkTheme) Color.White else TabulaColors.CatBlack
@@ -2118,16 +2112,16 @@ private fun DeckContent(
                 onTrashButtonBoundsChanged = { bounds ->
                     trashButtonBounds = bounds
                 },
-                // 图集清理模式参数
-                isAlbumCleanupMode = isAlbumCleanupMode,
-                albumCleanupName = albumCleanupName,
-                albumCleanupTotalGroups = albumCleanupTotalGroups,
-                albumCleanupRemainingGroups = albumCleanupRemainingGroups,
-                albumCleanupTotalImages = albumCleanupTotalImages,
-                albumCleanupRemainingImages = albumCleanupRemainingImages,
-                albumCleanupDisplayMode = albumCleanupDisplayMode,
-                onAlbumCleanupDisplayModeToggle = onAlbumCleanupDisplayModeToggle,
-                onAlbumCleanupClick = onAlbumCleanupClick
+                // 图集清理模式参数（打包见 DeckCleanupArgs，r141）
+                isAlbumCleanupMode = cleanupArgs.isAlbumCleanupMode,
+                albumCleanupName = cleanupArgs.albumCleanupName,
+                albumCleanupTotalGroups = cleanupArgs.albumCleanupTotalGroups,
+                albumCleanupRemainingGroups = cleanupArgs.albumCleanupRemainingGroups,
+                albumCleanupTotalImages = cleanupArgs.albumCleanupTotalImages,
+                albumCleanupRemainingImages = cleanupArgs.albumCleanupRemainingImages,
+                albumCleanupDisplayMode = cleanupArgs.albumCleanupDisplayMode,
+                onAlbumCleanupDisplayModeToggle = cleanupArgs.onAlbumCleanupDisplayModeToggle,
+                onAlbumCleanupClick = cleanupArgs.onAlbumCleanupClick
             )
 
             // 卡片堆叠区域
@@ -2216,7 +2210,7 @@ private fun DeckContent(
                 DeckTagModeArea(
                     tagSelectionMode = tagSelectionMode,
                     isClassifyMode = isClassifyMode,
-                    isAlbumCleanupMode = isAlbumCleanupMode,
+                    isAlbumCleanupMode = cleanupArgs.isAlbumCleanupMode,
                     remaining = remaining,
                     videosLoading = videosLoading,
                     textColor = textColor,
