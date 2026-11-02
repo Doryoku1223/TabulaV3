@@ -29,7 +29,8 @@ Kotlin + Jetpack Compose + Room + Coil，`minSdk 31` / `targetSdk 36`。
 4. **"已修复"的结论必须有实测证据**：截图 + `uiautomator dump` 的 bounds，不能靠读代码推断。
    没实测就直说没实测。
 5. **破坏性行为给可见开关**；批量操作另设闸门；真机上的用户照片**一律不碰**
-   （只在模拟器造素材，真机如必须测试只动自建 `lq-e2e-` 前缀文件）。
+   （只在模拟器造素材；真机如必须做删除类实验，只动自建 `lq-*` / `zz-lq-*` 探针文件，
+   实验前备份 `recycle_bin.json` 并在结束后还原，探针文件连同 `.globalTrash` 里的残留一并清掉）。
 6. **改动必须复用 App 既有 UI 构件与交互形态，不新造轮子**（用户 2026-11-02 明确要求，见第 10 节）。
 
 ---
@@ -43,7 +44,7 @@ Kotlin + Jetpack Compose + Room + Coil，`minSdk 31` / `targetSdk 36`。
 | Android SDK | `C:\Users\Xingcong\AppData\Local\Android\Sdk` |
 | **adb（推荐）** | `C:\Users\Xingcong\AppData\Local\Programs\scrcpy\adb.exe`（比 SDK 自带的好用） |
 | 模拟器 | `emulator-5554`，AVD `tdashcam_phone`，Android 16，1080×2400 |
-| **真机** | `e152f205`，小米 23127PN0CC（houji），**1200×2670**，已授权；NAS 真连接可用 |
+| **真机** | 小米 23127PN0CC（houji），**1200×2670**，**无线调试**，serial 形如 `adb-e152f205-LjxeRr (2)._adb-tls-connect._tcp`（会掉线，见下）；NAS 真连接可用 |
 | Gradle | `cmd //c "gradlew.bat <task> --console=plain"`（Git Bash 下直接调 gradlew.bat 不可靠） |
 | Node | 可用（解析 XML、跑临时脚本） |
 | Python | **不可用**（WindowsApps 假壳），别用 |
@@ -55,8 +56,15 @@ Kotlin + Jetpack Compose + Room + Coil，`minSdk 31` / `targetSdk 36`。
   每一条 adb 命令都要带这个前缀。
 - `timeout /t N` 报错立即退出（等于没等）→ 延时用 `sleep N`（Git Bash）或 `ping -n N 127.0.0.1 >nul`。
 - **多设备必须 `-s emulator-5554` 或 `-s e152f205`**，绝不误操作真机。
-- **点击坐标必须来自 `android_ui_describe` / `android_ui_resolve` 的真实 bounds**，
-  不能拿截图目测：真机/模拟器截图都是 900 宽缩放（实际 1080/1200 宽），按截图坐标点会点空。
+- **真机走无线调试，会中途掉线**（报 `device 'adb-e152f205-...' not found`、`adb devices` 为空）。
+  恢复：`adb mdns services` 看到 `_adb-tls-connect._tcp` 后
+  `adb connect "adb-e152f205-LjxeRr (2)._adb-tls-connect._tcp"`（括号和空格要加引号）。
+  掉线时**先确认手机端状态再继续操作**，别以为上一步已经执行完。
+- **`ls /sdcard/...` 在 Git Bash 里会被改写成 `C:/Program Files/Git/sdcard/...`**，
+  同样要 `MSYS_NO_PATHCONV=1`；用 `adb shell "ls -la /sdcard/DCIM/.globalTrash/"` 这种整条带引号的写法最稳。
+- **点击坐标必须来自真实 bounds，不能拿截图目测**：真机截图是 **810 宽**（实际 1200，×1.481），
+  模拟器截图是 900 宽（实际 1080，×1.2）。优先 `adb shell uiautomator dump` 取 bounds；
+  若手上没有 UI 自动化工具，就按上面的系数换算，且点完**立刻截图复核**。
   踩过两次（设置静默没写入、误按 BACK 退到桌面）。
 - **node -e 里嵌多行 Kotlin 字符串极易 SyntaxError**（三引号、中文标点、`` ` `` 都会炸）。
   多行改动用 **Write 写临时 .js 文件 → node 执行 → rm**；中文内容让脚本写 UTF-8 文件再 Read。
@@ -85,9 +93,9 @@ cmd //c "gradlew.bat :app:testDebugUnitTest --console=plain"
 cmd //c "gradlew.bat :app:testDebugUnitTest :app:assembleDebug --console=plain"
 # 产物：app/build/outputs/apk/debug/app-debug.apk
 
-# 装机（模拟器 / 真机）
+# 装机（模拟器 / 真机；真机 serial 见第 2 节，掉线先 adb connect）
 MSYS_NO_PATHCONV=1 "$ADB" -s emulator-5554 install -r app/build/outputs/apk/debug/app-debug.apk
-MSYS_NO_PATHCONV=1 "$ADB" -s e152f205     install -r app/build/outputs/apk/debug/app-debug.apk
+MSYS_NO_PATHCONV=1 "$ADB" -s "adb-e152f205-LjxeRr (2)._adb-tls-connect._tcp" install -r app/build/outputs/apk/debug/app-debug.apk
 MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos; monkey -p com.liangqing.photos -c android.intent.category.LAUNCHER 1"
 ```
 
@@ -95,7 +103,7 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 
 1. 编译 + 全量单测 `BUILD SUCCESSFUL`
 2. `versionCode + 1`、`versionName` 递增（功能变更升小版本，修修补补升补丁位）
-3. spec 追加一条（编号顺延，当前到 **100**）
+3. spec 追加一条（编号顺延，当前到 **121**）
 4. 本文件第 4 节、第 8 节同步更新（完成项划删除线）
 5. 全量 APK 复制到根目录（旧包不删）
 6. `git add -A && git commit`（注意别把临时脚本/测试图提交进去）
@@ -105,9 +113,10 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 ## 4. 版本与产物
 
 - 当前：`versionCode = 119`，`versionName = "0.51.2-liangqing"`
-- 根目录现存 **22 个包**（2026-11-02 实测）：r100 / r101 / r103 / r104 / r106–r123。
-  **注意**：本节此前记的"42 个、r68～r99 全在"与磁盘不符 —— r102、r105 以及 r100 以前的包在本轮接手前就已不在根目录，
-  具体何时、被谁清理无从考证。**约定不变：从现在起每轮出货后旧包一律保留不删不挪。**
+- 根目录现存 **6 个包**（2026-11-02 23:15 实测）：**r118–r123**。
+  ⚠️ 本节上一版记的是"22 个（r100–r123）"，而 23:02 时 r100–r111 确实还在；
+  23:15 再看已全部消失。**不是我删的**（本轮我只新增 r123，未执行任何删除 APK 的命令），
+  推测是用户自己清空间，原因无法证实。**约定不变：从现在起每轮出货后旧包一律保留不删不挪。**
 - 最近出货：
   - **r123** `两清-r123-系统最近删除修复-0.51.2.apk` — spec 121（**推翻 r121 的错误结论**：小米上 delete→`.globalTrash`（相册可见）、trash→`.trashed-`（相册不可见）；真机端到端证实）
   - r122 `两清-r122-清空走系统回收站-0.51.1.apk` — spec 120（清空→系统最近删除，真机探针实验证实；文案纠正）
@@ -153,7 +162,10 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 | `sync/` | `SyncPlanner`（rebase / 积压 / 匹配率熔断）、`BacklogPlanner`、`SyncExecutor`、`DeletePipeline` |
 | `phone/` | `PhoneMediaSource`（MediaStore 查询、视频净新增）、`PhoneScope` |
 | `index/` | Room 特征缓存（实况/屏幕录制判定） |
-| `cache/` | 积压结论 discardable 缓存（scope key = endpoint\|shareName\|photosPath，6h 过期） |
+| `cache/` | 积压结论 discardable 缓存（scope key = endpoint\|shareName\|photosPath，6h 过期）；`NasScanSnapshotCache`（B′ 目录快照，DB v2） |
+| `recycle/RecycleVisibility.kt` | 回收站**可见性**：`keysOf`/`hide`/`countByBucket`/`adjustAlbumCounts`/`stillOnPhone`/`aliveSubset`（分批 `_ID IN (...)`，每批 400）。**所有列表都要过它过滤**，否则软删的照片重启后复活 |
+| `recycle/SystemTrashStyle.kt` | **厂商差异**：小米/Redmi/POCO 上 `createDeleteRequest` 才进相册可见的 `.globalTrash`，`createTrashRequest` 不进（见第 7 节 r123）。`deleteRequestLandsInGalleryTrash()` |
+| `trash/SystemTrashCheck.kt` | 回收站页「自检」：`QUERY_ARG_MATCH_TRASHED = MATCH_ONLY` 数系统最近删除条目，分列照片/视频，`MAX_SAMPLES = 20` 可展开；`TrashAttempt` 记录 before→after 给出四种判定 |
 
 ### 5.2 NAS 牌堆/清单 UI
 
@@ -178,25 +190,27 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 | `ui/components/SwipeableViewerOverlay.kt` | **全 App 唯一查看器**：本地 `images` 或远端 `remoteItems`（`RemoteViewerEntry` 含 url/authHeader/facts/preview/localUri/aspectRatio）；翻页、页码、Genie 入场、双指缩放/双击 3x、信息胶囊+抽屉、`RemoteViewerPage`（三级加载、比例上报、视频鉴权播放）、`isViewerVideo()` |
 | `ui/components/MediaInfoSheet.kt` | 信息胶囊 `MediaInfoPill`、抽屉 `MediaInfoSheet`、**视频播放面 `VideoPlayerSurface`**（自绘控制栏、8 秒看门狗、`onAspectRatio` 回调、`bottomInset`） |
 | `ui/components/EmptyStateView.kt` | **全 App 统一空态**（图标圆底 + 标题 + 描述 + 可选动作） |
+| `ui/components/PullRefreshGrid.kt` | **下拉刷新统一入口**：`PullRefreshGrid(refreshing, onRefresh, modifier, content)` —— `modifier` 必须**原样透传**给 `PullToRefreshBox`，否则 `Modifier.weight(1f)` 被吃掉、兄弟节点（如底部批量动作栏）被挤出屏幕（r121 踩过）。另有 `rememberRefreshAction(minVisibleMillis = 600, action)` 给刷新动画兜最短时长 |
 | `ui/components/BatchActionItem.kt` | **全 App 统一批量动作项**：`BatchActionItem`（28dp 图标 + 12sp 文字纵排）、`BatchActionRow`（SpaceEvenly） |
 | `ui/components/CategorizedAlbumsView.kt` | 图库页：`AppAlbumCard`(140dp)、`NasGalleryTile`(一行三个自适应)、`NasRowRemoteThumb`、`SectionHeader`、`OtherAlbumsCard` |
 | `ui/components/AlbumCleanupScopePage.kt` | 整理范围页（时间/相册/类型 + NAS 段） |
 | `ui/screens/AlbumViewScreen.kt` | 相册详情页：**`ImageGridItem` 是选中三件套的原版基准**（scale 0.85 spring MediumBouncy/StiffnessLow）；`sourceRect` 取 `boundsInRoot()` |
 | `ui/screens/DeckScreen.kt` | 牌堆主页（3000+ 行，三套状态机混一起，拆分是建议项）；冷启动调 `autoScanIfNeeded()` |
 | `ui/screens/SettingsScreen.kt` | 设置页；`SettingsItem` / `SettingsGroup` / `SettingsSwitchItem` / `Divider` / `CustomBottomSheet` / `OptionItem` 是所有设置页的共用构件 |
-| `ui/screens/RecycleBinScreen.kt` | 回收站（空态已切 `EmptyStateView`） |
-| `MainActivity.kt` | 全部路由与屏幕装配；`performTrashDelete()` 两层回收站分流 |
+| `ui/screens/RecycleBinScreen.kt` | 回收站：空态 `EmptyStateView`、右上「清空」、排序/分组开关、自检行（含展开清单） |
+| `ui/screens/RecycleGrouping.kt` | 回收站分组的**纯函数**：`cells(images, groupByAlbum, sortDescending): List<RecycleCell>`（`Tile`/`Header`），`UNGROUPED = "未分类"`；有 `RecycleGroupingTest` 守恒断言 |
+| `MainActivity.kt` | 全部路由与屏幕装配；`performTrashDelete()` 按厂商分流，`performDeleteBatch(recordToRecycleBin)` 决定是否写 App 回收站，`commitTrashDelete()` 先分流"文件已不在"的旧条目 |
 | `data/repository/RecycleBinManager.kt` | 回收站持久化，**Mutex 串行化全部写操作**（修过"恢复后又出现"竞态） |
 
 ### 5.4 规格文档（改需求的唯一依据）
 
 - `docs/superpowers/specs/2026-10-29-liangqing-nas-mirror-delete-design.md`
-  —— 按编号逐条追加，**当前到第 100 条**，新条目编号顺延。
+  —— 按编号逐条追加，**当前到第 121 条**，新条目编号顺延。
 - `docs/superpowers/specs/2026-10-30-history-drift-ux.md`
 
 ---
 
-## 6. 功能现状（已验收）
+## 6. 功能现状（含"已实现但待真机验"的项，见第 8 节表格）
 
 - **NAS 总开关**：关掉后设置页只留开关；图库不显示 NAS 清单段；整理范围不显示 NAS 段。
 - **四份清单并入图库**：NAS 独有 / 手机独有 / 大小不同 / 隔离区，数量实时
@@ -210,8 +224,13 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
   （WebDAV 远端）、手机独有（本地 content URI）**全部走 `SwipeableViewerOverlay`**：
   翻页 + 页码、Genie 入场（从卡片展开）、双指缩放（1–8x）、双击 3x、放大禁翻页、
   信息胶囊 + 抽屉、视频自绘控制栏 + 8 秒看门狗、远端比例三级上报撑开页面、HDR/Live 仅本地页。
-- **两层回收站**：删除 → App 回收站 → 「彻底删除」按设置分流（直接删 / 经系统最近删除）。
-  系统 trash 链路已实测正常（MediaProvider `Moving → .trashed-*`，external.db `is_trashed=1`）。
+- **两层回收站（r114 起统一软删，r123 修好去向）**：删除 → App 回收站（文件仍在）→ 清空/单张删除
+  统一为「**移入系统最近删除**」，系统再弹一次确认。**小米系走 `createDeleteRequest`**
+  （文件进 `/sdcard/DCIM/.globalTrash/`，小米相册「最近删除」可见），其他厂商走 `createTrashRequest`。
+  想真正释放空间要在系统相册的「最近删除」里再删一次。
+- **下拉刷新（r118–r119）**：图库主页 + 所有相册页 + 四个 NAS 清单页全部可下拉，
+  走 `PullRefreshGrid`；刷新会真正重查（相册重载 / NAS 重扫），动画至少 600ms 避免"闪一下"。**真机逐页待复核**。
+- **系统相册页（r109）**：补了与相册详情页同一套筛选/排序栏，查看器翻页范围跟筛选结果走。
 - **自动扫描节流**：冷启动默认 15 分钟间隔（可设每次都扫/15/30/仅手动）；
   手动刷新永远立即扫；扫描失败不记时刻故必重试。
 - **隔离区**：只放回、可浏览、按类型/大小/时间筛选，计数失败自动退避重试。
@@ -237,7 +256,32 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 | r108 | **B′ 目录级剪枝增量扫描**：`nas/ScanSnapshots.kt`（纯判定）+ `cache/NasScanSnapshotCache.kt`（复用 `liangqing-nas-cache.db`，DB v2）+ `NasScanner.scan(roots, snapshots)` 跳过 mtime 未变的目录并**回放其整棵子树**的内容。冷启动 PROPFIND **322 → 1**。手动刷新永远全量；同步页显示「列 N 个目录，跳过 M 个未变」 |
 | r109 | **建议 7 系统相册页补筛选/排序栏**：`SystemAlbumViewScreen` 接入 `CollectionFilter`/`CollectionSort`/`FilterChipMenu`（与相册详情页、四清单页同一套），并传入 `mediaFeatures`；查看器翻页范围改为筛选结果。**模拟器进不去这一页**（该 AVD 无系统相册分区），观感待真机验 |
 | r110 | **建议 6 回收站按相册分组**：排布规则抽成纯函数 `ui/screens/RecycleGrouping.kt`（`cells()` → `Tile \| Header`），组顺序跟组内最近删除走且随排序方向；无相册名归「未分类」不丢；标题用 `StaggeredGridItemSpan.FullLine` 横跨整行；顶栏加一枚分组开关（与排序按钮同位置同形态）。`RecycleGroupingTest` 6 条含守恒断言 |
+| r111 | 图集瓦片与 NAS 四格统一栅格（`GalleryTiles`：3 列 / 12dp / 封面 = (行宽-24)/3）；NAS 段补 `verticalScroll`，底部备注不再被截断 |
+| r112–r113 | 回收站「系统最近删除」**自检**（`trash/SystemTrashCheck.kt`）：`MATCH_TRASHED=MATCH_ONLY` 计数，分列照片/视频，可展开 20 条清单；结论同时进诊断导出 |
+| r114 | **R1 统一软删**（spec 112）：牌堆/相册/清单删除一律进 App 回收站，所有列表按 `RecycleVisibility` 过滤，相册计数扣减，去向改到回收站当场选；恢复前先查文件是否还在。**顺带修掉一个从未记录的缺陷：此前没有任何列表按回收站过滤，软删的照片重启后会复活** |
+| r115–r116 | 去向实验记录 + 整理范围重载相册；筛选下拉从 Material `DropdownMenu` 换成 App 自己的 `CustomBottomSheet` + `OptionItem` |
+| r117 | **P1/P2 假按钮补实**：`onPinAlbum` 真正写入 `pinnedAlbumNames`（补 `pinnedRefreshKey` 刷新）；新增 `AlbumManager.resetAlbumOrder()`；P3 手机独有清单动作改「移入系统最近删除」+ 副标题 |
+| r118 | **下拉刷新全覆盖**（相册页 + 四个 NAS 清单页），抽出 `PullRefreshGrid`；修手机独有清单删除无回调（`startIntentSenderForResult` 没有接收者） |
+| r119 | 图库主页补下拉刷新（`onReloadAlbums` / `onNasRefresh` / `onNasRefreshAwait` 三个回调真正接上） |
+| r120 | **紧急修装后闪退**：`DeckScreen` 单函数 dex `registers: 278` 超 ART 255 上限 → 整个类 `VerifyError` 拒绝加载、无栈。把 20+ 参数打包成 `DeckAlbumArgs`/`DeckFeatureArgs`/`DeckDisplayArgs` 三个 data class + 函数头局部别名，278→251。**测量方法见第 7.1 节** |
+| r121 | 四条报障：① 下拉刷新"空转"（`remember{}` 只读一次 prefs → 加 refreshKey，且刷新要真重查）② EXIF 垃圾日期被 `SimpleDateFormat` lenient 模式解析成天文数字年份（改 `isLenient=false` + 年份 1970–2100 校验）③ NAS 清单选中后底部操作栏消失（`PullRefreshGrid` 吃掉 `weight(1f)`）④ 去向弹窗删掉「直接删除」，只留「移入系统最近删除」 |
+| r122 | 清空回收站端到端探针实验（`.trashed-` 路径）+ 旧条目分流：`RecycleVisibility.aliveSubset()` 先查文件是否还在，已不在的只从 App 回收站移除并明说「旧版本遗留」 |
 | r123 | **修用户长期报障「清空回收站不进系统最近删除」**，并**推翻 r121 的错误结论**：小米上 `createDeleteRequest` → `/sdcard/DCIM/.globalTrash/.原名`（相册「最近删除」读这里），`createTrashRequest` → 原目录改名 `.trashed-<epoch>-`（相册看不到）。新增 `recycle/SystemTrashStyle.kt`，小米系走 delete 请求；真机端到端证实（探针文件出现在小米相册最近删除）。**教训**：`content query` 默认排除 trashed 行，用它论证"没有 trashed 记录"是无效论据 |
+
+### 7.1 如何复查「闪退但没栈」类问题（r120 的方法，务必保留）
+
+ART 对**单个方法的 dex 寄存器数**有 255 硬上限；超了不是编译错误，是运行时把**整个类**判 `VerifyError`
+拒绝加载，表现为**装完点图标立刻闪退、logcat 里没有应用栈**。Compose 巨型函数很容易撞线。
+
+```bash
+# 1) 从 APK 里解出 dex
+unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdump
+# 2) 找目标方法，看 registers / ins
+"DEXDUMP" /tmp/dexdump/classes.dex | grep -A3 "DeckScreen"
+# 3) 超过 250 就要开始打包参数（data class + 函数头局部别名，函数体零改动）
+```
+`dexdump` 在 `$ANDROID_SDK/build-tools/<ver>/dexdump.exe`。
+真机侧佐证：`adb logcat -b crash` 里会有 `VerifyError`，但**往往被系统吞掉**，别指望它。
 
 **关键教训（务必读）**：用户说"选中图片后图片会缩小一点"时，我第一轮理解成"打开查看器后的尺寸"，
 答非所问被批评。**收到反馈要逐字琢磨、列出候选解读、对照代码找到"原版有而现版无"的确切差异点再动手。**
@@ -250,13 +294,13 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 
 | # | 事项 | 说明 / 前置条件 |
 |---|---|---|
-| **A2** | 真机端到端验收（剩余部分） | 已验：NAS 瓦片/勾选动画/远端查看器/扫描节流。**剩余：镜像删除完整流程需用户手动走一遍**（图库→相册→长按选→删→隔离区看→放回）。MIUI 上 UI 自动化不可靠，别硬刚 |
+| **A2** | 真机端到端验收（剩余部分） | 已验：NAS 瓦片/勾选动画/远端查看器/扫描节流/清空回收站→系统最近删除（r123）。**剩余：镜像删除完整流程需用户手动走一遍**（图库→相册→长按选→删→隔离区看→放回）。MIUI 上 UI 自动化不可靠，别硬刚 |
 | **A3** | 积压清理与熔断恢复验收 | 需一次成功的真实扫描（模拟器 0 字节素材导致 0% 匹配率必然熔断）→ **在真机做** |
 | **U5** | ~~字号 Typography token~~ | ✅ r107 已做（LqFont 八档，296 处替换，147 处漂移）。**待用户装机逐页复核**：整理范围页 / 查看器信息抽屉 / 设置页 / 批量动作栏。若某页观感不对，改法是调 `FontSizes.kt` 里那一档或该点换档，不要写回字面量（有 `FontSizeTokenTest` 拦着） |
 | ~~B（ETag 增量扫描）~~ | ~~扫描器 ETag/If-Modified-Since~~ | ❌ **r107 实测判死**：极空间 PROPFIND 的 HTTP 响应头**没有 ETag / Last-Modified**，发不了条件请求 → 原方案零收益。详见 spec 102 |
 | ~~B′~~ | ~~目录级 lastModified 剪枝~~ | ✅ **r108 已落地**（spec 104）：冷启动 322 次 PROPFIND → **1 次**（模拟器+真 NAS 实测「列 1 个目录，跳过 321 个未变」，四清单数量 30022/0/0/2126 与全量逐项一致）。手动刷新仍永远全量。**真机上待复验**：首轮建快照，第二轮才见效 |
 | 建议 3 | 牌堆"跳过"手势 | 左滑轻扫=跳过，给犹豫的卡一个出口。需先定手势语义（左右滑已是处置），未拍板不动 |
-| ~~R1~~ | ~~回收站两层语义重做~~ | 🟡 **r114 已实现（spec 112），端到端待真机验**：统一软删 + 所有列表按回收站过滤 + 相册计数扣减 + 去向改到回收站当场选（设置页降级为默认高亮）+ 恢复前查文件是否还在。**顺带修掉此前未记录的缺陷：没有任何地方按回收站过滤列表，所以牌堆滑删的照片重启后会复活。**「NAS 隔离区」去向按用户决定取消 |
+| ~~R1~~ | ~~回收站两层语义重做~~ | ✅ **r114 实现（spec 112），r123 补齐去向**：统一软删 + 所有列表按回收站过滤 + 相册计数扣减 + 去向在回收站当场选 + 恢复前查文件是否还在。**顺带修掉此前未记录的缺陷：没有任何地方按回收站过滤列表，所以牌堆滑删的照片重启后会复活。**「NAS 隔离区」去向按用户决定取消。剩余待真机验的细项见下表 |
 | ~~R2~~ | ~~报障 ① 定论~~ | ✅ **已结案（r113 + r123）**：真机自检显示 MediaStore 里确有 10 项已回收 → **App 链路正常**，是小米相册没列全。r123 进一步查清：**小米相册「最近删除」读的是 `/sdcard/DCIM/.globalTrash/`**，而 `createTrashRequest` 只改名 `.trashed-` 不进该目录 —— 这才是"看不到"的根因，已在小米系改走 `createDeleteRequest`，真机证实可见（spec 121）。差 1 项的问题仍存疑（当前自检 21 项 / 相册可见 16 项），**不再追**，除非用户再提 |
 | 建议 5 | DeckScreen 拆分 | 3000+ 行，批次/清理/NAS 三套状态机混一文件；CategorizedAlbumsView 同理 |
 | ~~P1~~ | ~~「固定相册」是假按钮~~ | ✅ r117 已修：接上既有 `pinAlbum(name)`，并补 `pinnedRefreshKey` 让界面能刷新 | `MainActivity:1646` `onPinAlbum` 只有 `TODO` + 一句 Toast「固定相册: xxx」，点了什么都没发生。要么实现（AppPreferences 已有 `pinnedAlbumNames`，只是没写进去），要么把入口撤掉 |
@@ -265,6 +309,17 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 | **P4** | 相册页两个上下文菜单仍是 Material 默认 | `AlbumViewScreen:640`（更多）/`:1580`（设为封面）用的是 `DropdownMenu`，虽已手工深色化，但和 r116 统一的底部面板形态不同。它们是**上下文菜单不是筛选**，性质不同，暂未改 —— 若要彻底统一可一并换 |
 | ~~建议 6~~ | ~~回收站按来源相册分组~~ | ✅ r110 已做（spec 106）：纯函数 `RecycleGrouping.cells()` + 顶栏分组开关，模拟器播种 4 条跨 2 相册实测标题横跨整行、组顺序随排序方向 |
 | ~~建议 7~~ | ~~系统相册页补筛选栏~~ | ✅ r109 已实现（spec 105）：复用 `FilterChipMenu` + `CollectionFilters/Sorts` + `mediaFeatures`，查看器翻页范围改为筛选结果。**待真机验观感** —— 模拟器该 AVD 无系统相册分区，`onSystemBucketClick` 无入口 |
+
+### 已实现但**尚未真机验收**的清单（接手后优先让用户过一遍）
+
+| 轮次 | 待验点 | 怎么验 |
+|---|---|---|
+| r109 | 系统相册页的筛选/排序栏观感（模拟器进不去这一页） | 真机图库 → 系统相册 → 看顶部 chips 与底部面板 |
+| r114 | 软删过滤 + 相册计数扣减 + 恢复 | 删一张 → 回相册看数量少 1 → 回收站恢复 → 数量回 1 |
+| r118–r119 | 下拉刷新 7 处（图库主页 / 相册页 / 4 个 NAS 清单 / 隔离区） | 每页下拉一次，确认动画顺、内容真的重查 |
+| r118 | 手机独有清单删除 | 选 1 项 → 「移入系统最近删除」→ 系统弹框允许 → 项消失 |
+| r117 | P1 固定相册 / P2 重置排序 | 点一次，确认界面立刻变化且重启后保留 |
+| r123 | 清空回收站 → 小米相册「最近删除」可见 | 已在真机端到端验过一次；用户再自己删一张复验 |
 
 ### UI/交互不统一审计（~~删除线~~ = 已处理）
 
@@ -309,13 +364,17 @@ UI 操作优先用 MCP 的 `android_ui_describe`（拿 bounds）→ `android_ui_
   `MEDIA_SCANNER_SCAN_FILE`。
 - 模拟器"图库/相册"只统计图片，视频要从隔离区或牌堆进入查看器。
 
-### 9.2 真机（e152f205）
+### 9.2 真机（无线，serial 见第 2 节）
 
-- 屏幕 1200×2670；截图/describe 的 bounds 是**真实像素**，直接可用（MCP describe 给的就是设备坐标）。
+- 屏幕 1200×2670；截图是 810 宽缩放，**按截图坐标点必须乘 1200/810 ≈ 1.481**；
+  能用 `uiautomator dump` 拿真实 bounds 就别目测。
 - 真机**有真实 NAS 连**，远端链路、EXIF、信息胶囊都能实测 —— 远端相关改动优先在真机验。
 - 真机数据现状（2026-11-02）：照片 2.85 万 / 57 相册，视频 601 / 17 相册；
   NAS 独有 1820、手机独有 410、大小不同 0、隔离区 2126。
 - **绝不执行**忽略/隔离/删除等破坏性动作；勾选后记得取消。
+- 若必须做删除类实验：**只动自建 `lq-*` / `zz-lq-*` 探针文件**，实验前备份
+  `run-as com.liangqing.photos cat files/recycle_bin.json > /data/local/tmp/rb_backup.json`，
+  实验后还原并删干净探针（含 `/sdcard/DCIM/.globalTrash/` 里的残留）。
 
 ### 9.3 验证既有改动的实用命令
 
@@ -327,6 +386,10 @@ MSYS_NO_PATHCONV=1 $ADB -s e152f205 shell "run-as com.liangqing.photos cat files
 # 系统最近删除（Android 12+ 默认查询排除 trashed，必须直读库；模拟器可 adb root）
 MSYS_NO_PATHCONV=1 $ADB -s emulator-5554 shell "sqlite3 /data/data/com.google.android.providers.media.module/databases/external.db \"select count(*) from files where is_trashed=1;\""
 # 文件侧看 .trashed-* 前缀（ls -a）
+# 小米的相册可见回收站是独立目录（r123 实测）：
+MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
+# ⚠️ adb 的 content query 默认也排除 trashed 行，加 is_trashed=1 也没用；
+#    要数系统最近删除只能用 App 内自检（MATCH_TRASHED=MATCH_ONLY）或直读 external.db
 ```
 
 ---
@@ -345,7 +408,11 @@ MSYS_NO_PATHCONV=1 $ADB -s emulator-5554 shell "sqlite3 /data/data/com.google.an
 6. **视觉参数拿不准先列方案让他拍板**（他会逐项拍板，如瓦片尺寸/排布方向）；
    拍板结果写进 spec。
 7. **跨页面差异先评估语义是否真不同**，真不同就不强统，理由记进本文件（如 U3/U6）。
-8. 每轮结束：**六件套**（见第 3 节末尾）。
+8. **不清楚就先问，别猜着干**（他原话："免得干无用功"）；但他不接受"二选一"式的请示，
+   要**摊开全部选项 + 实测代价 + 否决理由**让他挑（他会加选项）。
+9. **效率优先**：不为每件小事写交接文档（本次是他明确要求才写）；减少无谓的模型调用与 token。
+10. **"刷新"必须是真的重查**，不是重绘；同理"修好了"必须有实测证据。
+11. 每轮结束：**六件套**（见第 3 节末尾）。
 
 ---
 
@@ -361,24 +428,48 @@ MSYS_NO_PATHCONV=1 $ADB -s emulator-5554 shell "sqlite3 /data/data/com.google.an
 
 ## 12. 接手建议顺序
 
-1. 读本文件全文（尤其第 1、8、10 节）。
+1. 读本文件全文（尤其第 1、7.1、8、10 节）。
 2. 跑一次基线：`cmd //c "gradlew.bat :app:testDebugUnitTest --console=plain"`，
-   确认 **468 / 0 failures / 8 skipped**。
-3. 看第 8 节待办池：**A3（真机熔断验收）** 与 **U5（字号 token）** 是当前最值得推进的两项，
-   前者需要真机 + 一次成功扫描，后者等用户拍板 —— **先问用户想推哪个**，别自作主张开 U5。
-4. 装根目录最新包到真机，按第 9.2 快速过一遍主要页面（图库 NAS 瓦片 / 清单勾选 / 查看器），
-   建立"当前长什么样"的基线认知。
+   确认 **508 / 0 failures / 8 skipped**。
+3. 看第 8 节：**「已实现但尚未真机验收」那张表**是当前最该推进的 —— 让用户按表逐项过一遍，
+   收到问题再修；其中 **A3（真机熔断验收）** 需要一次成功的真实扫描，**建议 5（DeckScreen 拆分）**
+   因为撞过寄存器上限已从"建议"升级为"风险项"。
+4. 装根目录最新包（r123）到真机，按第 9.2 快速过一遍主要页面，建立"当前长什么样"的基线认知。
 5. 动手前先 `git log --oneline -15` 看最近节奏；spec 搜编号确认需求原文。
 6. 严格遵守：Edit 改 Kotlin（不用 node replace）、六件套收尾、旧 APK 不删、
    真机不碰用户照片、NAS 密码不入仓库不入日志。
 
 ---
 
+## 13. 交接时的即时状态（2026-11-02 · r123）
+
+**已完成且验证**
+- r123 的厂商分流已在本机真机端到端验过：探针文件 `lq-probe5.jpg` 清空后出现在
+  `/sdcard/DCIM/.globalTrash/.lq-probe5.jpg`，并在**小米相册「最近删除」**里肉眼可见（33MB → 38.62MB）。
+- 实验残留已清理：用户 `recycle_bin.json` 还原为 `[]`；3 个 `lq-*` / `zz-lq-*` 探针文件已从 `.globalTrash` 删除；
+  重新打开小米相册「最近删除」确认无破图、无探针条目。
+- 真机上装的就是 r123（versionCode 119），启动正常。
+
+**仓库状态**
+- 工作区干净，HEAD = `3d6bc0e`（r123）。单测 508 / 0 / 8。
+- 根目录 6 个 APK：r118–r123（更早的包在 23:02–23:15 之间消失，非本 agent 删除，见第 4 节）。
+- spec 最新条目 121；本文件与 spec 已同步。
+
+**用户当前的情绪/关注点**
+- 他在 r121–r123 期间反复就"清空回收站不进系统最近删除"报障了四五次，中间我给出过错误结论（r121 条目）。
+  这条现在已用实测证据结案，**但同一话题他很容易再次挑刺，回复时必须带证据、别用"应该"**。
+- 他刚要求写交接文档并切换 agent —— 新 agent 第一件事应当是**让他按第 8 节的待验表逐项验**，
+  而不是自己再猜要改什么。
+
+---
+
 ## 附：常用检索
 
 ```bash
-rg -n "fontSize = " app/src/main/java --no-heading | wc -l        # 300 处字号硬编码
+rg -n "fontSize = " app/src/main/java --no-heading | wc -l        # 应为 0（除 FontSizes.kt），有残留会被 FontSizeTokenTest 判红
 rg -rn "SwipeableViewerOverlay\(" app/src/main/java --no-heading   # 查看器全部调用点
 rg -rn "MediaViewerOverlay" app/src/main/java --no-heading         # 应为空（已删除）
+rg -rn "PullRefreshGrid\(" app/src/main/java --no-heading          # 下拉刷新全部挂载点（应覆盖图库/相册/四清单）
+rg -n "RecycleVisibility" app/src/main/java --no-heading           # 回收站过滤全部调用点（列表都要过它）
 rg -n "SettingsItem|SettingsGroup|CustomBottomSheet" app/src/main/java/com/liangqing/photos/ui --no-heading
 ```
