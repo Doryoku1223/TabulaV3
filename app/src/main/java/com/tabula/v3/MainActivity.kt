@@ -1,5 +1,6 @@
 package com.tabula.v3
 
+import com.liangqing.photos.ui.toRecycleImageFile
 import android.graphics.Color as AndroidColor
 import android.app.Activity
 import android.content.Intent
@@ -1795,23 +1796,9 @@ fun TabulaApp(
             // 之前这页走 createTrashRequest 且不写回收站 —— 小米上文件只改名 .trashed-，
             // 相册「最近删除」看不到（spec 121），用户要求与相册保持一致。
             onDeleteBatch = { items ->
-                val images = items.mapNotNull { item ->
-                    val uriStr = item.uris.firstOrNull() ?: return@mapNotNull null
-                    val uri = android.net.Uri.parse(uriStr)
-                    val id = uri.lastPathSegment?.toLongOrNull() ?: return@mapNotNull null
-                    ImageFile(
-                        id = id,
-                        uri = uri,
-                        displayName = item.identity.key.substringBeforeLast('@'),
-                        dateModified = item.takenAtMillis ?: 0L,
-                        size = com.liangqing.photos.sync.Identities.sizeBytesOf(item.identity) ?: 0L,
-                        width = 0,
-                        height = 0,
-                        bucketDisplayName = item.relativePaths.firstOrNull()
-                            ?.trim('/')?.substringBeforeLast('/'),
-                        isVideo = item.mediaType == com.liangqing.photos.sync.MediaType.VIDEO
-                    )
-                }
+                // 构造规则抽成了纯函数（PhoneOnlyItem.toRecycleImageFile，有单测钉住
+                // 相册名取段与坏 URI 跳过两个易错点）。
+                val images = items.mapNotNull { it.toRecycleImageFile() }
                 if (images.isNotEmpty()) {
                     performDeleteBatch(images, recordToRecycleBin = true) { }
                 }

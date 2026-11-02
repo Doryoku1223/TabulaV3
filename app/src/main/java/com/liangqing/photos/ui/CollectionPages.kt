@@ -49,6 +49,7 @@ import com.liangqing.photos.sync.MediaType
 import com.liangqing.photos.sync.NasOnlyItem
 import com.liangqing.photos.sync.PhoneOnlyItem
 import com.liangqing.photos.sync.SizeMismatchItem
+import com.tabula.v3.data.model.ImageFile
 import com.tabula.v3.ui.theme.LqFont
 
 import com.tabula.v3.ui.components.RemoteViewerEntry
@@ -572,3 +573,29 @@ internal fun goldButtonColors(): androidx.compose.material3.ButtonColors = Butto
 )
 
 internal const val REQUEST_TRASH_CONSENT = 4021
+
+/**
+ * 把手机独有清单项转成回收站记账用的 [ImageFile]。
+ *
+ * 抽成纯函数是为了单测钉住两个容易写错的点：
+ * 1. **相册名取最后一段** —— `DCIM/Camera` 的 bucket 是 `Camera` 不是 `DCIM`；
+ *    取错会让回收站「按相册分组」把这些项归错组（r124 首版就写反过）。
+ * 2. **URI 解不出数字 id 时返回 null** —— 调用方整批跳过，而不是塞进一条坏记录。
+ */
+internal fun PhoneOnlyItem.toRecycleImageFile(): ImageFile? {
+    val uriStr = uris.firstOrNull() ?: return null
+    val uri = android.net.Uri.parse(uriStr)
+    val id = uri.lastPathSegment?.toLongOrNull() ?: return null
+    val relativePath = relativePaths.firstOrNull()
+    return ImageFile(
+        id = id,
+        uri = uri,
+        displayName = identity.key.substringBeforeLast('@'),
+        dateModified = takenAtMillis ?: 0L,
+        size = com.liangqing.photos.sync.Identities.sizeBytesOf(identity) ?: 0L,
+        width = 0,
+        height = 0,
+        bucketDisplayName = relativePath?.trim('/')?.substringAfterLast('/'),
+        isVideo = mediaType == MediaType.VIDEO
+    )
+}

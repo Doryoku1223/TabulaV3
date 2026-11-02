@@ -1966,3 +1966,17 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
   必然 0% 匹配率）——软删写回收站链路已用牌堆删除实删验证（recycle_bin.json 新增 1 条）；
   **createDeleteRequest → 小米相册可见**这条继承 r123 的真机端到端结论，待真机复验。
 - 出货包 两清-r124-手机独有软删与底栏统一-0.51.3.apk（versionCode 120）。
+
+123. ✅ **r125（夜间主题1·bug 排查）手机独有回收站记账的相册名取段修正 + 抽纯函数钉住**
+- **走查发现**：r124 的 `onDeleteBatch` 内联构造 `ImageFile` 时 `bucketDisplayName` 用
+  `relativePath.trim('/').substringBeforeLast('/')` —— `DCIM/Camera/` 会取成 `DCIM`，
+  应为 `Camera`（相册名是路径**最后一段**）。取错会让回收站「按相册分组」（r110）把手机独有
+  删除的项归错组，恢复入口的相册归属判断也随之错。
+- **修复**：抽成扩展函数 `PhoneOnlyItem.toRecycleImageFile()`（CollectionPages.kt 顶层、internal），
+  改用 `substringAfterLast('/')`；URI 解不出数字 id 时返回 null，调用方整批跳过而不是塞坏记录。
+  MainActivity 只剩一行 `items.mapNotNull { it.toRecycleImageFile() }`。新增
+  `PhoneOnlyRecycleImageTest` 6 条（多段路径/单段路径/无路径/显示名/坏 URI null/视频标记，
+  Robolectric 承载 Uri.parse），单测基线 **514/0/8**。
+- **同轮走查无恙的项**：commitTrashDelete 的 alive/gone 分流、PullRefreshGrid 的 modifier 原样透传、
+  CollectionScreen 筛选-选中一致性 LaunchedEffect(shown) 均复核无逻辑错误。
+- 出货包 两清-r125-bug排查手机独有相册名-0.51.4.apk（versionCode 121）。
