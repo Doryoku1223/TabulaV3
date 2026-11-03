@@ -1142,15 +1142,17 @@ fun TabulaApp(
                 (context as? MainActivity)?.updateBatchRemaining(remaining, fluidCloudEnabled)
             },
             // 快捷操作按钮
-            quickActionEnabled = quickActionEnabled,
-            leftHandButtonX = quickActionButtonX,
-            leftHandButtonY = quickActionButtonY,
-            onQuickActionPositionChanged = { _, x, y ->
-                quickActionButtonX = x
-                quickActionButtonY = y
-                preferences.quickActionButtonX = x
-                preferences.quickActionButtonY = y
-            },
+            quickActionArgs = com.tabula.v3.ui.screens.DeckQuickActionArgs(
+                quickActionEnabled = quickActionEnabled,
+                leftHandButtonX = quickActionButtonX,
+                leftHandButtonY = quickActionButtonY,
+                onQuickActionPositionChanged = { _, x, y ->
+                    quickActionButtonX = x
+                    quickActionButtonY = y
+                    preferences.quickActionButtonX = x
+                    preferences.quickActionButtonY = y
+                }
+            ),
             // 图集清理模式
             albumCleanupEngine = albumCleanupEngine,
             albumCleanupInfos = albumCleanupInfos,

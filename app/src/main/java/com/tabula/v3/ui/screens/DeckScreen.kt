@@ -176,10 +176,7 @@ fun DeckScreen(
     allImagesForCleanup: List<ImageFile> = allImages,
     batchSize: Int,
     isLoading: Boolean,
-    loadingProgress: Float = 0f,
-    loadingPhase: String = "正在扫描照片...",
-    loadingScanned: Int = 0,
-    loadingTotal: Int = 0,
+    loadingArgs: DeckLoadingArgs = DeckLoadingArgs(),
     topBarDisplayMode: TopBarDisplayMode = TopBarDisplayMode.INDEX,
     onRemove: (ImageFile) -> Unit,
     onKeep: () -> Unit = {},
@@ -215,10 +212,7 @@ fun DeckScreen(
     // 流体云：批次剩余数量回调
     onBatchRemainingChange: (Int) -> Unit = {},
     // 快捷操作按钮
-    quickActionEnabled: Boolean = false,
-    leftHandButtonX: Float = 0.85f,
-    leftHandButtonY: Float = 0.55f,
-    onQuickActionPositionChanged: (isLeftHand: Boolean, x: Float, y: Float) -> Unit = { _, _, _ -> },
+    quickActionArgs: DeckQuickActionArgs = DeckQuickActionArgs(),
     // 图集清理模式
     albumCleanupEngine: AlbumCleanupEngine? = null,
     albumCleanupInfos: List<AlbumCleanupInfo> = emptyList(),
@@ -1351,7 +1345,7 @@ fun DeckScreen(
 
         // ========== 快捷操作按钮 ==========
         QuickActionButton(
-            visible = quickActionEnabled && 
+            visible = quickActionArgs.quickActionEnabled && 
                 !isLoading && 
                 currentBatch.isNotEmpty() && 
                 !isClassifyMode && 
@@ -1360,8 +1354,8 @@ fun DeckScreen(
                 viewerState == null,
             hasPrevious = currentIndex > 0,
             hasNext = currentIndex < currentBatch.lastIndex,
-            positionX = leftHandButtonX,  // 使用统一的位置设置
-            positionY = leftHandButtonY,
+            positionX = quickActionArgs.leftHandButtonX,  // 使用统一的位置设置
+            positionY = quickActionArgs.leftHandButtonY,
             safeArea = safeArea,
             onPrevious = {
                 if (currentIndex > 0) {
@@ -1375,7 +1369,7 @@ fun DeckScreen(
                 }
             },
             onPositionChanged = { x, y ->
-                onQuickActionPositionChanged(true, x, y)
+                quickActionArgs.onQuickActionPositionChanged(true, x, y)
             }
         )
 

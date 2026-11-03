@@ -1,9 +1,9 @@
 # 两清（LiangQing）交接文档
 
-> 最后更新：2026-11-03 · 当前提交 r143 · 最新包 `两清-r143-navArgs打包-0.52.9.apk`
+> 最后更新：2026-11-03 · 当前提交 r144 · 最新包 `两清-r144-loading与快捷操作打包-0.52.10.apk`
 > 仓库根目录：`C:\Users\Xingcong\Documents\Qoder\2026-10-29\79e8bb2c`
-> 分支：`master` · 版本：`versionCode = 136`，`versionName = "0.52.9-liangqing"`
-> 单测基线：**541 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 143 条**
+> 分支：`master` · 版本：`versionCode = 137`，`versionName = "0.52.10-liangqing"`
+> 单测基线：**541 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 144 条**
 
 ---
 
@@ -112,7 +112,10 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 
 ## 4. 版本与产物
 
-- 当前：`versionCode = 136`，`versionName = "0.52.9-liangqing"`
+- 当前：`versionCode = 137`，`versionName = "0.52.10-liangqing"`
+- r144 已于 2026-11-03 出货：`两清-r144-loading与快捷操作打包-0.52.10.apk`（spec 144；
+  大手术第四轮：DeckLoadingArgs+DeckQuickActionArgs 打包 8 散参——主函数 **244→241**（累计 253→241，余量 14）。
+  **手术收官**；真机最终回归待手机回来补装 r144）
 - r143 已于 2026-11-03 出货：`两清-r143-navArgs打包-0.52.9.apk`（spec 143；
   大手术第三轮：DeckGalleryNavArgs 打包 6 散参——主函数 **249→244**（累计 253→244，余量 11））
 - r142 已于 2026-11-03 出货：`两清-r142-主函数手术收官-0.52.8.apk`（spec 142；
@@ -352,7 +355,7 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 | ~~N1~~ | ~~Planner 产出的 phoneOnly 项 uris 全空~~ | ✅ **r139 定案关闭**：真机两次采样 items=340/withUri=340，缓存 DB 直读 340 个 URI——数据健康；r136 的 items=0 是旧缓存一次性现象（新缓存自愈），r137 空 uris 防御保留 |
 | ~~R1~~ | ~~回收站两层语义重做~~ | ✅ **r114 实现（spec 112），r123 补齐去向**：统一软删 + 所有列表按回收站过滤 + 相册计数扣减 + 去向在回收站当场选 + 恢复前查文件是否还在。**顺带修掉此前未记录的缺陷：没有任何地方按回收站过滤列表，所以牌堆滑删的照片重启后会复活。**「NAS 隔离区」去向按用户决定取消。剩余待真机验的细项见下表 |
 | ~~R2~~ | ~~报障 ① 定论~~ | ✅ **已结案（r113 + r123）**：真机自检显示 MediaStore 里确有 10 项已回收 → **App 链路正常**，是小米相册没列全。r123 进一步查清：**小米相册「最近删除」读的是 `/sdcard/DCIM/.globalTrash/`**，而 `createTrashRequest` 只改名 `.trashed-` 不进该目录 —— 这才是"看不到"的根因，已在小米系改走 `createDeleteRequest`，真机证实可见（spec 121）。差 1 项的问题仍存疑（当前自检 21 项 / 相册可见 16 项），**不再追**，除非用户再提 |
-| ~~建议 5~~ | ~~DeckScreen 拆分~~ | ✅ **大手术收官（r133-r143，用户拍板）**：DeckContent **253→158**、主函数 **253→244**（清理参数打包 r141 + 导航参数打包 r143；抽函数体/合并 remember 已证无效）、DeckScreen.kt 3275→2770 行。dexdump 门禁继续。**真机最终回归待手机回来后补装 r143** |
+| ~~建议 5~~ | ~~DeckScreen 拆分~~ | ✅ **大手术收官（r133-r144，用户拍板）**：DeckContent **253→158**、主函数 **253→241**（四轮参数打包：清理 r141/导航 r143/loading+快捷操作 r144；抽函数体/合并 remember 已证无效）、DeckScreen.kt 3275→2755 行。dexdump 门禁继续。**真机最终回归待手机回来后补装 r144** |
 | r127/r130 进展 | 已抽出 consolidateAlbums / orderForCleanupMode → DeckAlbumOrdering.kt（+7 单测）、LoadingState / EmptyState → DeckScreenStates.kt；DeckScreen **3275 → 3066 行**。**下一步**：DeckContent 本体寄存器手术（253→目标 <250），需真机回归，留待用户醒后专项 |
 | ~~P1~~ | ~~「固定相册」是假按钮~~ | ✅ r117 已修：接上既有 `pinAlbum(name)`，并补 `pinnedRefreshKey` 让界面能刷新 | `MainActivity:1646` `onPinAlbum` 只有 `TODO` + 一句 Toast「固定相册: xxx」，点了什么都没发生。要么实现（AppPreferences 已有 `pinnedAlbumNames`，只是没写进去），要么把入口撤掉 |
 | ~~P2~~ | ~~「重置排序」是假按钮~~ | ✅ r117 已修：新增 `AlbumManager.resetAlbumOrder()`（按名称升序重排 + 解除手动锁） | `MainActivity:1411` `onResetTagSorting` 只弹「排序已重置」，`albumManager.resetAlbumOrder()` 方法不存在（代码里自己注释了）。同上：实现或撤掉 |

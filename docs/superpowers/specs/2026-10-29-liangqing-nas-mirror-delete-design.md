@@ -2219,3 +2219,14 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
   打包签名参数降的是「调用点实参 + 函数体存活参数变量」双处；抽函数体/合并 remember 无效。
 - 模拟器冒烟无 VerifyError。单测基线 **541/0/8**。
 - 出货包 两清-r143-navArgs打包-0.52.9.apk（versionCode 136）。
+
+144. ✅ **r144（大手术·第四轮/收官）DeckLoadingArgs + DeckQuickActionArgs：主函数 244 → 241**
+- **手术**：DeckScreen 签名再打包 8 散参 → 2 个 data class（新文件 DeckMoreArgs.kt）：
+  `DeckLoadingArgs`（loadingProgress/Phase/Scanned/Total——首屏加载 UI 移除后暂无调用点，参数保留
+  以防复用）/ `DeckQuickActionArgs`（quickActionEnabled/leftHandButtonX/Y/onQuickActionPositionChanged，
+  体内 4 处引用改 args.xxx）。MainActivity 调用点改 quickActionArgs 构造（写偏好 lambda 保留）。
+- **dex 实测**：`DeckScreen 244 → 241`（**累计 253 → 241，余量 14**）；DeckContent 158 持平。
+- **手术总账（r133→r144）**：DeckContent 253→158、主函数 253→241、DeckScreen.kt 3275→2755 行。
+  规律总结：签名参数打包稳定有效（每 4-6 参降 3-5 寄存器）；抽函数体/合并 remember 无效。
+- 模拟器冒烟无 VerifyError。单测基线 **541/0/8**。
+- 出货包 两清-r144-loading与快捷操作打包-0.52.10.apk（versionCode 137）。**真机最终回归待手机回来**。
