@@ -3,9 +3,11 @@
 > 每轮一行：轮次 / 主题 / 结果 / 出货包。主题轮换：序号 % 4 → 1=bug 排查，2=UI/交互统一，3=代码结构，0=待验项模拟器验证。
 > 07:00 后第一轮整理验收清单并暂停任务。
 
-本轮次序号：16
+本轮次序号：17
 
 ## 日志
+
+- r158 / 主题1 bug排查 / **死链清仓 + 归类预选考古**：r157 后对全部 8 个 Deck*Args 做「构造点填充↔读取点」双向核对——DeckCleanupArgs/FeatureArgs/DisplayArgs/QuickActionArgs 全填全读 ✓（r157 类无漏网活缺陷）；发现三处死代码全删（DeckAlbumArgs.currentImageAlbumIds 死链 / loadingArgs+DeckLoadingArgs+LoadingState 全链 / lastAlbumActionName），零行为变化。**考古实锤**：currentImageAlbumIds 在 V3.1.1 曾高亮归类标签条上"该图已属图集"，V3.2.0 重构丢失——转 HANDOFF 8 节 U6 待用户拍板是否恢复，夜间不动交互。冒烟：牌堆/图库均正常（探针清理后 0 图集/502 相册）。单测 555/0/8 + dexdump 全量 DeckScreen 242/DeckContent 159 + aapt2 151/0.53.3 / 两清-r158-死链清仓-0.53.3.apk
 
 - r157 / 主题0 待验项验证 / **P1 固定相册验通 + 实锤修复 DeckGalleryNavArgs 死字段回归**：播种 31 个 lq-pin-* 系统相册触发收纳 → 「其他图集→取出」持久化正确、重启生效，但**当场不刷新**——根因 r143 打包时 DeckGalleryNavArgs 的 pinnedRefreshKey/onReloadAlbums 调用方从不填充，DeckScreen 三处读点误读恒默认值拷贝（受害：取出不即时刷新/图库下拉刷新相册重读空转/进整理范围重读空转）。三处改回直参+删死字段；模拟器复验取出当场出现+计数即时扣减。单测 555/0/8 + dexdump 全量 DeckScreen 240/DeckContent 158 + aapt2 150/0.53.2 / 两清-r157-navargs死字段回归修复-0.53.2.apk。**探针事故记录**：清理时 root sed 改 tabula_prefs.xml 被 SharedPreferences 回写覆盖→UI 偏好重置（引导已重走，业务数据零损失）；31 探针相册文件+MediaStore 行+pin 记录已全清
 
@@ -41,7 +43,8 @@
 - **非挂起的 ViewModel 动作 + 下拉刷新圈 = 必须配 awaitSettled**：refresh()/scanAndPlan() 内部 launch 不挂起，圈只靠 rememberRefreshAction 的 600ms 最短停留——新增任何刷新入口都要检查是否需要 await（已修：NAS 四清单 r150、隔离区 r155；全 App 刷新入口共 6 处已全部覆盖）。
 ## 项目知识积累（跨轮记忆，新发现的坑/规律/依赖关系记录在此）
 
-- **参数打包回归模式（r157 教训，必守）**：把参数打包进 data class 时，"字段进了 data class"≠"调用方填了值"——打包后必须逐字段 rg 核对**构造点是否填充**；否则调用方读到恒默认值、真直参被遮蔽，且编译器不报错（默认值合法）。r143 的 DeckGalleryNavArgs 就这样静默断了三条链路。
+- **参数打包回归模式（r157 教训，必守）**：把参数打包进 data class 时，"字段进了 data class"≠"调用方填了值"——打包后必须逐字段 rg 核对**构造点是否填充**；否则调用方读到恒默认值、真直参被遮蔽，且编译器不报错（默认值合法）。r143 的 DeckGalleryNavArgs 就这样静默断了三条链路。r158 补全审计另一半：**读取点也要逐字段核对是否真被使用**——"传下去但没人用"的参数链是重构丢失功能的常见掩体（currentImageAlbumIds 遮住了 V3.2.0 丢失的归类预选功能多个大版本）。
+- **r158 考古方法论**：判断"死代码"前先 `git log -S <符号>` + 在旧 tag 上 grep——死链可能遮着一个被无声砍掉的功能（恢复与否交给用户拍板，不要夜里自作主张补功能）。
 - **root 改 shared_prefs 会被回写覆盖**：进程活着时 sed prefs 无效；即使 force-stop 后改，若改出畸形 XML，下次启动解析失败→SharedPreferences 退化为空 map→首次写盘把整份偏好重置。改 prefs 必须先 force-stop，改完 `cat` 校验 XML 完整性，最好用 app 自己的 UI 改。
 - **模拟器 MediaStore 播种/清理全套**：播种 = mkdir + push 文件 + `content call --uri content://media --method scan_file --arg <文件绝对路径>`（`cmd media_scanner` 服务不存在；`scan_volume` 会挂起）；清理 = 删文件后 `content delete --uri content://media/external/images/media --where "..."` 的 where 引号过不了两层 shell——把命令写进脚本 push 到 /data/local/tmp 再执行即可。MediaStore 库在 `com.google.android.providers.media.module/databases/external.db`（不是 com.android.*）。
 - **模拟器验证 P1 类 UI 状态**：31 个 1 图系统相册即可跨过 OTHER_ALBUMS_TRIGGER_THRESHOLD=30 触发「其他图集」收纳（收纳对象=系统相册中 ≤5 图者）。

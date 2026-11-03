@@ -175,7 +175,6 @@ fun DeckScreen(
     allImagesForCleanup: List<ImageFile> = allImages,
     batchSize: Int,
     isLoading: Boolean,
-    loadingArgs: DeckLoadingArgs = DeckLoadingArgs(),
     topBarDisplayMode: TopBarDisplayMode = TopBarDisplayMode.INDEX,
     onRemove: (ImageFile) -> Unit,
     onKeep: () -> Unit = {},
@@ -235,7 +234,6 @@ fun DeckScreen(
     // 从打包对象里取回原名字：函数体 1900 行不用跟着改，语义与逐参数写法完全一致。
     val albums = albumArgs.albums
     val systemBuckets = albumArgs.systemBuckets
-    val currentImageAlbumIds = albumArgs.currentImageAlbumIds
     val onAlbumSelect = albumArgs.onAlbumSelect
     val onCreateAlbum = albumArgs.onCreateAlbum
     val onCreateAlbumAndClassify = albumArgs.onCreateAlbumAndClassify
@@ -1099,7 +1097,6 @@ fun DeckScreen(
                         videosLoading = videosLoading,
                         displayArgs = displayArgs,
                         albums = albums.filter { !it.isHidden },
-                        currentImageAlbumIds = currentImageAlbumIds,
                         onIndexChange = { newIndex ->
                             // 统一批次完成判断：索引超出范围或批次为空
                             if (newIndex >= currentBatch.size || currentBatch.isEmpty()) {
@@ -2025,7 +2022,6 @@ private fun DeckContent(
     videosLoading: Boolean = false,
     displayArgs: DeckDisplayArgs,
     albums: List<Album>,
-    currentImageAlbumIds: Set<String>,
     onIndexChange: (Int) -> Unit,
     onRemove: (ImageFile) -> Unit,
     onCardClick: (ImageFile, SourceRect) -> Unit,
@@ -2658,7 +2654,6 @@ private fun CleanupCheckpointEffects(
 data class DeckAlbumArgs(
     val albums: List<Album> = emptyList(),
     val systemBuckets: List<LocalImageRepository.SystemBucket> = emptyList(),
-    val currentImageAlbumIds: Set<String> = emptySet(),
     val onAlbumSelect: (imageId: Long, imageUri: String, albumId: String) -> Unit = { _, _, _ -> },
     val onCreateAlbum: (name: String, color: Long?, emoji: String?) -> Unit = { _, _, _ -> },
     val onCreateAlbumAndClassify: (name: String, color: Long?, emoji: String?, ImageFile) -> Unit =

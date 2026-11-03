@@ -2544,3 +2544,26 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
 - 验证：全量单测 `--rerun-tasks` + `assembleDebug`；dexdump 全量构建上量核对 DeckScreen 寄存器；
   `aapt2` 核对包内 150 / 0.53.2；模拟器复测「取出 → 当场出现 + 计数即时扣减」。
 - 出货包 两清-r157-navargs死字段回归修复-0.53.2.apk（versionCode 150）。
+
+158. ✅ **r158（夜间主题1·bug 排查）死链清仓 + 归类预选功能考古（V3.2.0 重构丢失，待用户拍板）**
+- **系统性核对**：r157 的「打包参数死字段」可能不是孤例——对全部 8 个 `Deck*Args` 类做
+  「构造点填充 ↔ 读取点」双向核对。结论：DeckCleanupArgs（DeckScreen 内部构造）九字段全填全读 ✓、
+  DeckFeatureArgs/DeckDisplayArgs/DeckQuickActionArgs 调用点全填 ✓、DeckGalleryNavArgs 已在 r157 修 ✓。
+  发现三处死代码（**无行为影响**）：
+  ① `DeckAlbumArgs.currentImageAlbumIds`：调用方从不填（恒 emptySet），DeckScreen:238 读出传给
+     DeckContent，而 DeckContent 体内 **0 使用**；
+  ② `loadingArgs: DeckLoadingArgs` 参数 + `DeckLoadingArgs` 类 + `LoadingState` 组件：全链无读取/
+     无调用——首屏加载早已改成「正在准备…」一行轻提示（DeckScreen "loading" 分支，注释写明故意），
+     组件没跟着删；
+  ③ `DeckAlbumOpsArgs.lastAlbumActionName`：从未填充、从未读取。
+- **考古（重要发现，本轮不动手）**：`currentImageAlbumIds` 在 V3.1.1 曾有真实用途——
+  `AlbumChips(selectedAlbumIds = currentImageAlbumIds)`：下滑归类的标签条上**高亮当前照片已属的图集**。
+  V3.2.0 大重构中 AlbumChips 被现在的标签条取代，预选/标记逻辑没有跟过去，从此死链掩盖至今。
+  现代版归类 UI 无任何「该图已在此图集」标记。**是否恢复该功能请用户拍板**（转 HANDOFF 8 节 U6）——
+  夜间不改交互行为。
+- **改动**：纯删除死链（DeckScreen 四处 + DeckAlbumOpsArgs/DeckMoreArgs/DeckScreenStates 各一处），
+  零行为变化；类注释留"曾有"记录防回加。
+- 教训沉淀：参数打包审计要双向（构造点逐字段核对填充 + 读取点逐字段核对使用）；
+  「传下去但没人用」的参数是重构丢失功能的常见掩体。
+- 验证：全量单测 + assembleDebug；dexdump 全量 DeckScreen 寄存器；aapt2 151/0.53.3。
+- 出货包 两清-r158-死链清仓-0.53.3.apk（versionCode 151）。

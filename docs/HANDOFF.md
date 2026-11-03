@@ -499,6 +499,7 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 | ~~P2~~ | ~~「重置排序」是假按钮~~ | ✅ r117 补实、**r151 才真修好**：`resetAlbumOrder()` 先只清了手动锁，而"无锁但有使用记录"时排序按频率得分走 —— 重置当帧生效、重启就弹回（r151 模拟器复现）。现在同时调 `clearAllUsageRecords()`，实测重启后顺序保持 | `MainActivity:1411` `onResetTagSorting` 只弹「排序已重置」，`albumManager.resetAlbumOrder()` 方法不存在（代码里自己注释了）。同上：实现或撤掉 |
 | ~~P3~~ | ~~手机独有清单绕过 App 回收站~~ | ✅ **r124 彻底修复（spec 122）**：用户拍板与相册一致——删除改走 `performDeleteBatch` 软删链路（App 回收站 + createDeleteRequest），文案改回「移入回收站」，列表按回收站过滤。端到端待真机复验 | `PhoneOnlyCollectionScreen` → `PhoneDeletion` → 系统 trash（`NeedsUserConsent`），**不经 App 回收站**，与 r114「统一软删」不一致。语义上可辩护（"手机上多出来的"直接进系统回收站更省一步），但需要明确成文，否则下次又会当成 bug |
 | **P4** | 相册页两个上下文菜单仍是 Material 默认 | `AlbumViewScreen:640`（更多）/`:1580`（设为封面）用的是 `DropdownMenu`，虽已手工深色化，但和 r116 统一的底部面板形态不同。它们是**上下文菜单不是筛选**，性质不同，暂未改 —— 若要彻底统一可一并换 |
+| **U6** | 牌堆下滑归类：标签条不标"该图已在此图集"（功能丢失，待拍板是否恢复） | V3.1.1 的 `AlbumChips(selectedAlbumIds = currentImageAlbumIds)` 会在归类标签条上高亮当前照片已属的图集；V3.2.0 大重构换新标签条时此逻辑没跟过去（r158 考古定案，spec 158）。现版归类时看不到"已在哪些图集"。恢复 = 在归类模式把当前图 `bucketDisplayName`/已属图集集合传到标签条做标记；**夜间未动**，等用户拍板 |
 | ~~建议 6~~ | ~~回收站按来源相册分组~~ | ✅ r110 已做（spec 106）：纯函数 `RecycleGrouping.cells()` + 顶栏分组开关，模拟器播种 4 条跨 2 相册实测标题横跨整行、组顺序随排序方向 |
 | ~~建议 7~~ | ~~系统相册页补筛选栏~~ | ✅ r109 已实现（spec 105）：复用 `FilterChipMenu` + `CollectionFilters/Sorts` + `mediaFeatures`，查看器翻页范围改为筛选结果。**待真机验观感** —— 模拟器该 AVD 无系统相册分区，`onSystemBucketClick` 无入口 |
 
@@ -680,9 +681,20 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
 
 ---
 
-## 13. 交接时的即时状态（2026-11-04 · r157）
+## 13. 交接时的即时状态（2026-11-04 · r158）
 
-**r157（本轮，夜间主题0）：DeckGalleryNavArgs 死字段回归修复 + P1 固定相册验通**
+**r158（本轮，夜间主题1）：死链清仓 + 归类预选功能考古**
+- r157 后对全部 8 个 Deck*Args 做「构造点填充↔读取点」双向核对：其余类全填全读，r157 类无漏网活缺陷；
+  删三处死代码（`DeckAlbumArgs.currentImageAlbumIds` 死链 / `loadingArgs`+`DeckLoadingArgs`+
+  `LoadingState` 全链（首屏加载早已改一行轻提示）/ `lastAlbumActionName`），零行为变化。
+- **考古发现（待用户拍板，转 8 节 U6）**：`currentImageAlbumIds` 在 V3.1.1 曾在下滑归类标签条上
+  高亮"该图已属图集"，V3.2.0 重构丢失，死链掩盖至今；现版归类 UI 无任何已属标记。是否恢复等拍板。
+- 单测 555/0/8；dexdump 全量 DeckScreen 242 / DeckContent 159；aapt2 151/0.53.3；冒烟牌堆/图库正常。
+- 出货包 两清-r158-死链清仓-0.53.3.apk。
+
+---
+
+**r157（夜间主题0）：DeckGalleryNavArgs 死字段回归修复 + P1 固定相册验通**
 - 夜间补验 8.1 表 r117 P1「固定相册」：模拟器播种 31 个 `lq-pin-*` 系统相册（>30 触发收纳）→
   「其他图集 → 取出」持久化正确、重启生效 ✅——但**当场不刷新**，实锤 r143 参数打包回归：
   `DeckGalleryNavArgs` 的 `pinnedRefreshKey`/`onReloadAlbums` 两字段调用方从不填充（恒默认值），
