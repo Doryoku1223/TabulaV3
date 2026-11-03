@@ -3,14 +3,19 @@
 > 每轮一行：轮次 / 主题 / 结果 / 出货包。主题轮换：序号 % 4 → 1=bug 排查，2=UI/交互统一，3=代码结构，0=待验项模拟器验证。
 > 07:00 后第一轮整理验收清单并暂停任务。
 
-本轮次序号：3
+本轮次序号：4
 
 ## 日志
 
 - r156 / 主题2 UI统一审计 / **r152 遗留项验通**：隔离区批量动作栏（长按勾选 → 顶栏"✕/已选 1 项/全选"+ 底栏"还原(绿)/删除(红)"图标纵排，与四清单/相册页同款，截图确认）；NAS 整理页入口定位遗留到下轮（"nas" 模式分支，切换入口待查）；零代码改动 / docs only
+
+- r146(夜间续) / 主题3 抽取尝试回滚 / AlbumsGridContent+AlbumBulkActionSheet（~600 行）抽 DeckGalleryGrid.kt——编译 145 错：CategorizedAlbumsView 里 AppAlbumCard/NasGalleryTile/OtherAlbumsCard/SystemBucketRow/SelectionIndicator/CreateAlbumCardHorizontal/NasRowRemoteThumb 7 构件全是 **private in file**，跨文件抽取需先批量改 internal（改动面超小步预期）。已回滚（git checkout），DeckScreen.kt 恢复 2833 行。**结论：DeckScreen 剩余拆分需要"改 7 构件可见性"前置步骤**，日间专项做，夜间不再尝试 / docs only
 - r155 / 主题1 bug排查 / **实锤修复**：隔离区刷新圈未等 PROPFIND 结束（r150 第 6 处同款被漏）——QuarantineViewModel 新增 awaitSettled() + QuarantineScreen 接上；走查 actions 槽接线/快捷按钮持久化均无恙；单测 555/0/8 + aapt2 核对 148/0.53.0 / 两清-r155-隔离区刷新await-0.53.0.apk
 
 ## 项目知识积累（跨轮记忆，新发现的坑/规律/依赖关系记录在此）
+
+- DeckScreen 的 AlbumsGridContent 抽取前置：CategorizedAlbumsView 的 7 个网格构件（AppAlbumCard/NasGalleryTile/OtherAlbumsCard/CreateAlbumCardHorizontal/SystemBucketRow/SelectionIndicator/NasRowRemoteThumb）全是 private in file，跨文件用需先改 internal——一次可见性改动 + 抽取分两轮做，别混在一轮。
+- node 的 fs.writeFileSync('/tmp/x') 在 Windows 解析为 C:\tmp\x（当前盘符根），不是 Git Bash 的 /tmp——跨 shell 传文件用工作区相对路径。
 
 - 牌堆卡片堆的手势：上滑=标记（进回收站），下滑=归类到图集，左右=翻页（HANDOFF 0.1 与教程页一致）。
 - 回收站过滤是所有列表的必经层：任何新增的照片列表都要过 RecycleVisibility.keysOf/hide，否则软删项重启后复活（r114 教训）。
