@@ -277,6 +277,22 @@ class AlbumUsageTracker(private val context: Context) {
     }
 
     /**
+     * 清空全部使用记录与手动锁。
+     *
+     * 「重置标签排序」的界面文案承诺"清除所有手动排序和使用记录"。只清锁不清记录时，
+     * 列表会走"无锁但有使用记录 → 按频率得分排"这条分支，order 只当并列兜底 ——
+     * 重置看起来生效了，下一次刷新/重启就被频率顶回去（r151 模拟器实测复现）。
+     *
+     * 这里同步落盘（而不是 saveToFileAsync）：重置后用户可能立刻杀进程。
+     */
+    suspend fun clearAllUsageRecords() = withContext(Dispatchers.IO) {
+        usageRecords.clear()
+        manualOrderLocks.clear()
+        saveToFile()
+        Log.d(TAG, "Cleared all usage records and manual order locks")
+    }
+
+    /**
      * 清除指定图集的手动排序锁定
      */
     fun clearManualOrderLock(albumId: String) {

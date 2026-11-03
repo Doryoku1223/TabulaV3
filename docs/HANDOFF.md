@@ -1,9 +1,9 @@
 # 两清（LiangQing）交接文档
 
-> 最后更新：2026-11-03 · 当前提交 r150 · 最新包 `两清-r150-下拉刷新只留指示器-0.52.16.apk`
+> 最后更新：2026-11-03 · 当前提交 r151 · 最新包 `两清-r151-重置排序真持久-0.52.17.apk`
 > 仓库根目录：`C:\Users\Xingcong\Documents\Qoder\2026-10-29\79e8bb2c`
-> 分支：`master` · 版本：`versionCode = 143`，`versionName = "0.52.16-liangqing"`（**包内实测**，见第 3.1 节）
-> 单测基线：**554 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 150 条**
+> 分支：`master` · 版本：`versionCode = 144`，`versionName = "0.52.17-liangqing"`（**包内实测**，见第 3.1 节）
+> 单测基线：**555 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 151 条**
 
 ---
 
@@ -19,18 +19,18 @@ Kotlin + Jetpack Compose + Room + Coil，`minSdk 31` / `targetSdk 36`。
 
 ### 0.1 换手速览（新 agent 第一个 10 分钟）
 
-**现在在哪**：r150 已出货（`versionCode 143 / 0.52.16-liangqing`），HEAD 干净、工作区干净，
-单测 **554 / 0 failures / 8 skipped**，spec 到 **第 150 条**。真机**没连**，当前只有模拟器 `emulator-5554`。
+**现在在哪**：r151 已出货（`versionCode 144 / 0.52.17-liangqing`），HEAD 干净、工作区干净，
+单测 **555 / 0 failures / 8 skipped**，spec 到 **第 151 条**。真机**没连**，当前只有模拟器 `emulator-5554`。
 
 **最该做的三件事（按顺序）**
-1. 跑基线：`cmd //c ".\\gradlew.bat :app:testDebugUnitTest --rerun-tasks --console=plain"`，确认 561/0/8。
+1. 跑基线：`cmd //c ".\\gradlew.bat :app:testDebugUnitTest --rerun-tasks --console=plain"`，确认 555/0/8。
    ⚠️ 本工程 `--tests` 过滤抠不到类（要用全限定名），且任务 UP-TO-DATE 等于没跑。
 2. 手机回来后按第 8 节「已实现但尚未真机验收」逐项过。**没有真机时别硬推**依赖
    `phoneOnly` / `sizeMismatch` 的功能 —— 模拟器是结构性熔断（499 张照片对 3 万 NAS 项，匹配率必然 < 0.8）。
 3. 用户报障先取证再下结论：截图 + `uiautomator dump` 的 bounds + `aapt2` / `dexdump` / `sqlite3`，
    **没实测不要说「已修复」**（第 1 节第 4 条是硬约束）。
 
-**三颗雷**
+**四颗雷**
 - 版本号可能和文件名不一致 → 只认 `aapt2 dump badging`（第 3.1 节：r131–r145 包内全是 0.51.8）。
 - `DeckScreenKt.DeckScreen` 是巨型 Compose 函数，寄存器 **243**（ART 上限 255）：加参数前先读第 7.1 节，
   超了是**装完点图标闪退、logcat 无应用栈**。
@@ -42,6 +42,10 @@ Kotlin + Jetpack Compose + Room + Coil，`minSdk 31` / `targetSdk 36`。
   `NasSyncViewModel.awaitScanSettled()`。
 - **模拟器上 `adb shell input swipe` 做长滑动会触发 ANR**（今天四条 `data_app_anr`，主线程其实空闲）：
   截图拍在冻结窗口上会误判成"UI 没画出来"。用 ≤1.5 秒的短滑动，并以逐帧日志为准。
+- **图集排序有三条分支，别只改一条**（r151 踩过）：`refreshAlbumsFromSystem` 里
+  ① 有手动锁 → 按锁；② 无锁但有使用记录 → **按频率得分排，`order` 只当并列兜底**；③ 都没有 → 按 `order`。
+  所以任何"恢复默认排序"的动作必须**同时清掉使用记录**（`AlbumUsageTracker.clearAllUsageRecords()`），
+  否则重置只在这一帧生效，下次刷新/重启就被频率顶回去。
 
 ---
 
@@ -113,7 +117,7 @@ ADB="C:/Users/Xingcong/AppData/Local/Programs/scrcpy/adb.exe"
 #    必须写成 `cmd //c ".\\gradlew.bat ..."`（cmd 没把当前目录当搜索路径）。
 cmd //c ".\\gradlew.bat :app:compileDebugKotlin --console=plain"
 
-# 全量单测（基线 561 / 0 failures / 8 skipped）
+# 全量单测（基线 555 / 0 failures / 8 skipped）
 cmd //c ".\\gradlew.bat :app:testDebugUnitTest --console=plain"
 # ⚠️ 上一次跑过且源码未变时任务会 UP-TO-DATE（等于没跑），要真跑加 --rerun-tasks；
 #    单类调试用 `--tests com.tabula.v3.ui.screens.XxxTest`（通配符 *Xxx* 在 r147 抠不到类）
@@ -157,9 +161,14 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 
 ## 4. 版本与产物
 
-- 当前：`versionCode = 143`，`versionName = "0.52.16-liangqing"`（r146 起包内版本与文件名重新对上，见 3.1）
+- 当前：`versionCode = 144`，`versionName = "0.52.17-liangqing"`（r146 起包内版本与文件名重新对上，见 3.1）
 - ⚠️ **r131–r145 的包内部全是 `0.51.8 / versionCode 125`**（文件名与提交信息里的 0.51.9～0.52.11 从未写进构建文件）。
   想知道某个包真实是什么版本，用 `aapt2 dump badging`，别信文件名。
+- r151 已于 2026-11-03 出货：`两清-r151-重置排序真持久-0.52.17.apk`（spec 151；
+  **「重置标签排序」r117 的修复是假修**：只清手动锁、没清使用记录 → 排序按频率得分走，重置当帧生效、
+  重启就弹回（模拟器实测 C→B→A → 重置 A→B→C → 重启又回 C→B→A）。新增
+  `AlbumUsageTracker.clearAllUsageRecords()`（同步落盘）+ `reorderAlbums(..., lockManualOrder = false)`；
+  确认弹窗文案补"和使用记录"。实测重启后保持 A→B→C、`album_usage.json` 记录 0。单测 555/0/8）
 - r150 已于 2026-11-03 出货：`两清-r150-下拉刷新只留指示器-0.52.16.apk`（spec 150；
   用户第三次反馈并给了参照物（小红书 / IT之家首页）→ **下拉刷新整条回退成"页面不动、只有指示器"**，
   r148/r149 的内容位移与 `PullShift` 全删；指示器按各页**量到的顶栏高度**下移（图库主页 108dp）；
@@ -410,6 +419,7 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 | r148 | **下拉刷新跟手回弹**：`PullRefreshGrid` 里的内容改为随 `state.distanceFraction` × 72dp 下滑，松手用 spring（damping 0.55）回弹；刷新中强制归 0（M3 会把 fraction 钉在 1，不归零就悬着不动）。位移映射抽 `PullShift.offsetPx()` + `PullShiftTest` 7 条。图库 / 相册 / 系统相册 / 四清单 / 隔离区同一处生效。**⚠️ 这层的第二层弹簧已被 r149 移除** |
 | r149 | **下拉刷新去二次弹簧（用户二次反馈"还是不跟手"）**：r148 在 M3 的 `distanceFraction` 上又套了 `animateFloatAsState(spring 0.55)`，实测落后手指 **94.8px / 约 340ms** 才追上、松手来回摆；改成逐帧 `snapTo` 照抄 + 借 M3 自己的回落曲线，实测**滞后 0.0px、无震荡**。新增 `holdUntilZero` 闩防"刷新结束时瞬移到 72dp 再弹回"。**material3 1.3.1 的 `PullToRefreshState` 只有 `distanceFraction/isAnimating/animateTo*/snapTo`，没有原始手指距离** —— 想按真实手指位移做 rubber-band 得换 API 或自绘手势。**本轮成果已被 r150 整条回退** |
 | r150 | **下拉刷新整条回退成"页面不动、只有指示器"**（用户给参照物：小红书 / IT之家首页）：删掉 r148/r149 的内容位移与 `PullShift`/`PullShiftTest`；`indicatorTopInset` 按各页**量到的顶栏高度**下移指示器（图库主页 108dp，其余四页传 0 —— 它们的框本来就在顶栏外）；**修掉真 bug**：`scanAndPlan()` 不是挂起的，圈只转 600ms 而扫描要 22 秒 → 新增 `NasSyncViewModel.awaitScanSettled()`，五处刷新全部等真结束（实测圈转 85 秒 = 该轮扫描真实耗时）。⚠️ material3 **1.3.1** 的 `indicator` 槽位是 `BoxScope.() -> Unit`，**不带参数**。另查清 r149 记的"神秘进程死亡"其实是模拟器上的 **ANR**（`input swipe` 长滑动 + 扫描拖垮输入派发，主线程其实空闲），非本轮引入 |
+| r151 | **「重置标签排序」r117 的修复是假修（模拟器实测复现并修好）**：`resetAlbumOrder()` 只清了手动锁、没清使用记录，而列表排序在"无锁但有记录"时按频率得分走、`order` 只当并列兜底 —— 重置当帧看起来生效（`reorderAlbums` 直接改了内存列表），**重启/刷新后顺序原样弹回**。修法：新增 `AlbumUsageTracker.clearAllUsageRecords()`（同步落盘，防重置后立刻杀进程），`reorderAlbums(albumIds, lockManualOrder = false)` 供重置复用（不再先设锁再清锁），确认弹窗文案补上"和使用记录"。`AlbumUsageTrackerResetTest` 守着"清完换实例重读仍为空"。**同时纠正文档**：r117 当时记的"✅ 已修"只证明写了方法，没证明行为对 |
 
 ### 7.1 如何复查「闪退但没栈」类问题（r120 的方法，务必保留）
 
@@ -449,7 +459,7 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 | ~~建议 5~~ | ~~DeckScreen 拆分~~ | ✅ **大手术收官（r133-r145，用户拍板）**：DeckContent **253→158**、主函数 **253→243**（五轮：UI 子树 r133 + 四次参数打包 r141/r143/r144/r145）、DeckScreen.kt 3275→2755 行。dexdump 门禁继续。**真机最终回归待手机回来后补装 r148** |
 | r127/r130 进展 | 已抽出 consolidateAlbums / orderForCleanupMode → DeckAlbumOrdering.kt（+7 单测）、LoadingState / EmptyState → DeckScreenStates.kt；DeckScreen **3275 → 3066 行**。**下一步**：DeckContent 本体寄存器手术（253→目标 <250），需真机回归，留待用户醒后专项 |
 | ~~P1~~ | ~~「固定相册」是假按钮~~ | ✅ r117 已修：接上既有 `pinAlbum(name)`，并补 `pinnedRefreshKey` 让界面能刷新 | `MainActivity:1646` `onPinAlbum` 只有 `TODO` + 一句 Toast「固定相册: xxx」，点了什么都没发生。要么实现（AppPreferences 已有 `pinnedAlbumNames`，只是没写进去），要么把入口撤掉 |
-| ~~P2~~ | ~~「重置排序」是假按钮~~ | ✅ r117 已修：新增 `AlbumManager.resetAlbumOrder()`（按名称升序重排 + 解除手动锁） | `MainActivity:1411` `onResetTagSorting` 只弹「排序已重置」，`albumManager.resetAlbumOrder()` 方法不存在（代码里自己注释了）。同上：实现或撤掉 |
+| ~~P2~~ | ~~「重置排序」是假按钮~~ | ✅ r117 补实、**r151 才真修好**：`resetAlbumOrder()` 先只清了手动锁，而"无锁但有使用记录"时排序按频率得分走 —— 重置当帧生效、重启就弹回（r151 模拟器复现）。现在同时调 `clearAllUsageRecords()`，实测重启后顺序保持 | `MainActivity:1411` `onResetTagSorting` 只弹「排序已重置」，`albumManager.resetAlbumOrder()` 方法不存在（代码里自己注释了）。同上：实现或撤掉 |
 | ~~P3~~ | ~~手机独有清单绕过 App 回收站~~ | ✅ **r124 彻底修复（spec 122）**：用户拍板与相册一致——删除改走 `performDeleteBatch` 软删链路（App 回收站 + createDeleteRequest），文案改回「移入回收站」，列表按回收站过滤。端到端待真机复验 | `PhoneOnlyCollectionScreen` → `PhoneDeletion` → 系统 trash（`NeedsUserConsent`），**不经 App 回收站**，与 r114「统一软删」不一致。语义上可辩护（"手机上多出来的"直接进系统回收站更省一步），但需要明确成文，否则下次又会当成 bug |
 | **P4** | 相册页两个上下文菜单仍是 Material 默认 | `AlbumViewScreen:640`（更多）/`:1580`（设为封面）用的是 `DropdownMenu`，虽已手工深色化，但和 r116 统一的底部面板形态不同。它们是**上下文菜单不是筛选**，性质不同，暂未改 —— 若要彻底统一可一并换 |
 | ~~建议 6~~ | ~~回收站按来源相册分组~~ | ✅ r110 已做（spec 106）：纯函数 `RecycleGrouping.cells()` + 顶栏分组开关，模拟器播种 4 条跨 2 相册实测标题横跨整行、组顺序随排序方向 |
@@ -464,7 +474,7 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 | r118–r119 | 下拉刷新 7 处（图库主页 / 相册页 / 4 个 NAS 清单 / 隔离区） | 每页下拉一次，确认动画顺、内容真的重查 |
 | r124 | 四清单选择顶栏（取消/已选 N 项/全选）+ 底栏只留图标动作 | 任一清单页长按勾选，与相册页对比 |
 | r118/r124/r128 | 手机独有清单删除 | 选 1 项 → 「移入回收站」→ **无系统框**（纯记账软删）→ 项消失 + App 回收站多 1 条 + 文件仍在原目录；清空回收站后才进系统最近删除（小米相册可见，r123 链路） |
-| r117 | P1 固定相册 / P2 重置排序 | 点一次，确认界面立刻变化且重启后保留 |
+| r117 | P1 固定相册 / P2 重置排序 | **P2 ✅ 模拟器已验（r151）**：三个自建图集播种成 C→B→A + 使用记录，点「重置标签排序」→ 立刻 A→B→C，**重启后仍是 A→B→C**，`album_usage.json` 记录清零。**P1 固定相册仍未验**：其他图集 → 取出一个 → 回主列表 → 重启仍保留 |
 | r123 | 清空回收站 → 小米相册「最近删除」可见 | 已在真机端到端验过一次；用户再自己删一张复验 |
 | r146 | 熔断期「手机独有」「大小不同」的文案 | ✅ **模拟器已目视验收**（MATCH_RATE_TOO_LOW 态）；真机上若也处于熔断，看同一处 |
 | r146 | 四清单网格的 Live/录屏 角标 | ✅ **真机目视验收通过（r150 补验）**：手机独有 342 项 → 类型筛「实况」筛出 **127 项**，每格右上角正常显示 **"Live"**。深扫全库命中 9696（实况 9695 / 屏幕录制 1）。**"录屏"角标仍未验**：全库只有 1 条屏幕录制，不在手机独有里 |
@@ -609,7 +619,7 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
 
 1. 读本文件全文（尤其第 1、3.1、7.1、8、10 节）。
 2. 跑一次基线：`cmd //c ".\\gradlew.bat :app:testDebugUnitTest --rerun-tasks --console=plain"`，
-   确认 **561 / 0 failures / 8 skipped**。
+   确认 **555 / 0 failures / 8 skipped**。
 3. 看第 8 节：**「已实现但尚未真机验收」那张表**是当前最该推进的 —— 让用户按表逐项过一遍，
    收到问题再修。**A3（真机熔断验收）** 需要一次成功的真实扫描；大手术（DeckScreen 寄存器）已收官，
    主函数 243 / 余量 12，**每轮出货前跑一次 dexdump 体检**即可。
@@ -622,7 +632,20 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
 
 ---
 
-## 13. 交接时的即时状态（2026-11-03 · r150）
+## 13. 交接时的即时状态（2026-11-03 · r151）
+
+**r151（本轮）：P2「重置标签排序」的 r117 修复是假修，已修好**
+- 复现（模拟器播种）：3 个自建图集元数据 C=0/B=1/A=2 + 三条使用记录（C/B/A 时间递减）→ 图库 **C→B→A**；
+  点重置 → 立刻 **A→B→C**；**force-stop 重启 → 又回到 C→B→A**。
+- 根因：`resetAlbumOrder()` 只清手动锁、没清使用记录；排序在"无锁但有记录"时按频率得分走，
+  `order` 只是并列兜底（`AlbumManager.refreshAlbumsFromSystem` 三分支，见第 0.1 节第四颗雷）。
+- 修法：新增 `clearAllUsageRecords()`（记录+锁一起清，**同步落盘**）+ `reorderAlbums(..., lockManualOrder = false)`；
+  确认弹窗文案补上"和使用记录"。实测：重置后 `album_usage.json` 记录 **0**、锁 `{}`，重启后仍是 **A→B→C**。
+- 单测新增 `AlbumUsageTrackerResetTest` 1 条；详见 spec 151。
+
+---
+
+**上一轮（r150）的真机验收记录**
 
 **真机验收（手机连上后补做，2026-11-03 19:0x，装机版本正是 r150 / 143 / 0.52.16）**
 - ✅ **r150 三条全部通过**：`新建图集` 静止 y=**874** → 下拉中与释放后仍是 **874**（页面不动）；
@@ -632,8 +655,8 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
   （实况 9695 / 屏幕录制 1，扫 57744 项）；手机独有 342 项 → 类型筛「实况」**筛出 127 项**，
   每格右上角正常显示 **"Live"**。r146 当时写"今天一个都不会出现"是**拿模拟器空库推断了真机，错了**。
   教训：**模拟器的空库 ≠ 真机**，涉及数据量的结论必须上真机取。
-- ⏳ 仍未验：「录屏」角标（全库仅 1 条屏幕录制，不在手机独有里）；
-  手机独有删除全流程、P2 重置排序（**都要动用户数据，等他点头**）。
+- ⏳ 仍未验：「录屏」角标（全库仅 1 条屏幕录制，不在手机独有里）；手机独有删除全流程（**要动用户数据，等他点头**）。
+  P2 重置排序已在**模拟器**验通（r151，见下），真机复验可选。
 
 **这一轮把下拉刷新整个改向**（用户第三次反馈，直接给了参照物：小红书 / IT之家首页）：
 「刷新之后图标才消失、刷新的位置要下来点、整体页面就不下拉和回弹了」。
@@ -656,10 +679,10 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
   指示器没渲染，是逐帧日志（`inset=108.0.dp` 正常输出）把它拉回来的。
 
 **仓库状态**
-- HEAD = r150 提交；工作区干净。单测 **554 / 0 / 8**（561 − 随 `PullShiftTest` 删掉的 7 条）。spec 到 **150**。
-- 根目录最新包 `两清-r150-下拉刷新只留指示器-0.52.16.apk`（`aapt2` 实测 143 / 0.52.16-liangqing）。
-- dexdump 门禁：`DeckScreen` 243 持平，`TabulaApp` 167（本轮 MainActivity 改动没把它推高）。
-- **真机仍未连**（只有 `emulator-5554`）。模拟器已装 r150。
+- HEAD = r151 提交；工作区干净。单测 **555 / 0 / 8**。spec 到 **151**。
+- 根目录最新包 `两清-r151-重置排序真持久-0.52.17.apk`（`aapt2` 实测 144 / 0.52.17-liangqing）。
+- dexdump 门禁：`DeckScreen` 243（未触碰），`TabulaApp` 167。
+- **真机仍未连**（只有 `emulator-5554`）。模拟器已装 r151。
 
 **下一手注意**
 1. **别再往下拉刷新里加内容位移** —— 这是用户第三次反馈后的定论，写死在第 0.1 节。

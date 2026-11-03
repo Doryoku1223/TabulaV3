@@ -419,11 +419,14 @@ class AlbumManager(private val context: Context) {
 
     /**
      * 重新排序相册
-     * 
-     * 当用户手动拖拽排序时调用。会设置手动排序锁定，
+     *
+     * 当用户手动拖拽排序时调用。默认会设置手动排序锁定，
      * 在锁定期内保持用户设定的顺序，不受智能排序影响。
+     *
+     * @param lockManualOrder 「重置」走的是"恢复默认"而不是"用户主动排序"，
+     *   传 false —— 否则刚设的锁马上又要清，还留下一次异步写盘竞态。
      */
-        suspend fun reorderAlbums(albumIds: List<String>) {
+    suspend fun reorderAlbums(albumIds: List<String>, lockManualOrder: Boolean = true) {
         // 1. 更新元数据中的排序
         val currentMetadata = _metadata.value.toMutableMap()
         albumIds.forEachIndexed { index, albumName ->
@@ -450,21 +453,28 @@ class AlbumManager(private val context: Context) {
         _albums.value = sortedAlbums
         
         // 4. 设置手动排序锁定（尊重用户的主动排序意愿）
-        usageTracker.setManualOrderLock(albumIds)
-        Log.d(TAG, "Reordered ${albumIds.size} albums and set manual order lock")
+        if (lockManualOrder) {
+            usageTracker.setManualOrderLock(albumIds)
+            Log.d(TAG, "Reordered ${albumIds.size} albums and set manual order lock")
+        } else {
+            Log.d(TAG, "Reordered ${albumIds.size} albums without manual order lock")
+        }
     }
 
     /**
      * 清除手动排序，恢复默认顺序（按名称升序）。
      *
      * 界面上的「重置」文案是"清除所有手动排序和使用记录，恢复默认排序"，
-     * 所以这里按名称重排 order 并解除手动排序锁。
+     * 所以这里按名称重排 order，并清空使用记录与手动锁。
      * 不能把 order 全设成同一个值 —— 那样排序会退化成"看图片数量"，结果不稳定。
+     *
+     * 只清锁不清使用记录是不行的：无锁但有记录时排序按频率得分走，
+     * order 只是并列兜底，重置会在下一次刷新/重启后失效（r151 实测）。
      */
     suspend fun resetAlbumOrder() {
         val names = _albums.value.map { it.name }.sorted()
-        reorderAlbums(names)
-        usageTracker.clearManualOrderLock()
+        reorderAlbums(names, lockManualOrder = false)
+        usageTracker.clearAllUsageRecords()
         Log.d(TAG, "Album order reset to name-ascending (${names.size} albums)")
     }
 

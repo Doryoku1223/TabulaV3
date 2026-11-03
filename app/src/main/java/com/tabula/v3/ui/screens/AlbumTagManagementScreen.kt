@@ -627,7 +627,7 @@ fun AlbumTagManagementScreen(
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "将清除所有手动排序记录，恢复为默认排序。\n此操作不会影响图集的隐藏和屏蔽状态。",
+                    text = "将清除所有手动排序和使用记录，恢复为默认排序。\n此操作不会影响图集的隐藏和屏蔽状态。",
                     style = MaterialTheme.typography.bodyMedium,
                     color = secondaryTextColor,
                     modifier = Modifier.padding(horizontal = 16.dp),
