@@ -79,7 +79,9 @@ data class BrowserItem(
     val id: String,
     val title: String,
     val subtitle: String,
-    val isVideo: Boolean
+    val isVideo: Boolean,
+    /** 右上角类型角标（"Live" / "录屏"）。空 = 不画。见 [CollectionEntry.badgeLabels]。 */
+    val badges: List<String> = emptyList()
 )
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
@@ -283,6 +285,34 @@ fun MediaBrowser(
                                     .background(Color.Black.copy(alpha = 0.35f), CircleShape)
                                     .padding(horizontal = 10.dp, vertical = 4.dp)
                             )
+                        }
+                        if (item.badges.isNotEmpty() && !selectionMode) {
+                            // 右上角类型角标：样式与相册页宫格逐项一致（黑底 0.6 / 3dp 圆角 / Micro 粗体白字）。
+                            // 选择模式让位给左上圆勾，与相册页同一取舍。
+                            Row(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                item.badges.forEach { badge ->
+                                    Box(
+                                        modifier = Modifier
+                                            .background(
+                                                color = Color.Black.copy(alpha = 0.6f),
+                                                shape = RoundedCornerShape(3.dp)
+                                            )
+                                            .padding(horizontal = 4.dp, vertical = 2.dp)
+                                    ) {
+                                        Text(
+                                            text = badge,
+                                            color = Color.White,
+                                            fontSize = LqFont.Micro,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
                         }
                         if (selectionMode) {
                             // 选中遮罩（与相册页同款）

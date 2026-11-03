@@ -45,6 +45,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.liangqing.photos.app.NasSyncViewModel
 import com.liangqing.photos.app.SyncUiState
+import com.liangqing.photos.sync.BacklogBlock
 import com.liangqing.photos.sync.MediaType
 import com.liangqing.photos.sync.NasOnlyItem
 import com.liangqing.photos.sync.PhoneOnlyItem
@@ -222,11 +223,17 @@ fun PhoneOnlyCollectionScreen(
     var viewingRect by remember { mutableStateOf(com.tabula.v3.ui.components.SourceRect()) }
 
     val byId = remember(items) { items.associateBy { it.identity.key } }
+    val blockNotice = blockedListNotice(backlog?.block)
 
     CollectionScreen(
         title = "手机独有",
-        subtitle = if (items.isEmpty()) "手机上没有 NAS 缺的项。扫描后这里会列出只在手机上的照片。" else "这 ${items.size} 项手机上有、NAS 上没有。可能从没备份过，也可能你在 NAS 上删掉了它们 —— 只有你自己能分辨。" +
-            "删除会先进 App 回收站，与手机图集一致；清空回收站时才会移入系统最近删除。",
+        // 熔断时副标题只给短结论，详细说明留给空态 —— 两处写同一句会显得啰嗦。
+        subtitle = when {
+            blockNotice != null -> "本轮被熔断，这份清单先不给。"
+            items.isEmpty() -> "手机上没有 NAS 缺的项。扫描后这里会列出只在手机上的照片。"
+            else -> "这 ${items.size} 项手机上有、NAS 上没有。可能从没备份过，也可能你在 NAS 上删掉了它们 —— 只有你自己能分辨。" +
+                "删除会先进 App 回收站，与手机图集一致；清空回收站时才会移入系统最近删除。"
+        },
         entries = remember(items, featureLookup) {
             items.map { item ->
                 val name = item.identity.key.substringBeforeLast('@')
@@ -248,6 +255,7 @@ fun PhoneOnlyCollectionScreen(
             }
         },
         emptyText = when {
+            blockNotice != null -> blockNotice
             backlog != null -> "手机上没有多余项。"
             // 对齐中（粘性结论显示在图库瓦片上，但本页只认已定的扫描结论）
             vm.state is SyncUiState.Scanning -> "正在与 NAS 对齐…完成后这里会列出只在手机上的照片。"
@@ -394,11 +402,13 @@ fun SizeMismatchCollectionScreen(
     var viewingRect by remember { mutableStateOf(com.tabula.v3.ui.components.SourceRect()) }
 
     val byId = remember(items) { items.associateBy { it.nasIdentity.key + "|" + it.phoneIdentity.key } }
+    val blockNotice = blockedListNotice(backlog?.block)
 
     CollectionScreen(
         title = "大小不同",
-        subtitle = "这 ${items.size} 组同名但字节数不同，多半是备份时被重编码过，所以被算成了两条身份。" +
-            "它们不会被自动处理；需要时把 NAS 上的旧版本移进隔离区，手机那份不动。",
+        subtitle = if (blockNotice != null) "本轮被熔断，这份清单先不给。" else
+            "这 ${items.size} 组同名但字节数不同，多半是备份时被重编码过，所以被算成了两条身份。" +
+                "它们不会被自动处理；需要时把 NAS 上的旧版本移进隔离区，手机那份不动。",
         entries = remember(items, featureLookup) {
             items.map { item ->
                 val feature = item.phoneUris.firstOrNull()?.let { featureLookup.lookup(it) }
@@ -418,6 +428,7 @@ fun SizeMismatchCollectionScreen(
             }
         },
         emptyText = when {
+            blockNotice != null -> blockNotice
             backlog != null -> "没有同名不同大小的照片。"
             vm.state is SyncUiState.BacklogCleaned -> "刚才那批已处理完。重新扫描一次可以确认现在的状态。"
             else -> "还没有扫描结果。回到「NAS 同步」点一次「扫描并预览」，这里才有清单。"
@@ -548,6 +559,21 @@ internal fun RescanNotice(vm: NasSyncViewModel, hasNoBacklog: Boolean) {
     ) {
         Text(if (scanning) "扫描中…" else "重新扫描", fontSize = LqFont.Caption)
     }
+}
+
+/**
+ * 熔断生效时，「手机独有」「大小不同」两份清单是**被扣住的，不是空的**
+ * （`Backlog` 在 block 非空时强制给 emptyList，防止残缺扫描把清单撑假）。
+ * 页面必须说清这一点：写"没有多余项"会让人以为已经对齐干净了。
+ */
+internal fun blockedListNotice(block: BacklogBlock?): String? = when (block) {
+    BacklogBlock.SCAN_INCOMPLETE ->
+        "本轮扫描不完整，已熔断 —— 这份清单先不给，免得把「NAS 上没读到」当成「手机独有」。"
+    BacklogBlock.PHONE_SIDE_EMPTY ->
+        "手机侧一项都没读到，已熔断 —— 这份清单先不给。"
+    BacklogBlock.MATCH_RATE_TOO_LOW ->
+        "手机与 NAS 的匹配率过低，已熔断 —— 身份键对不上时这份清单会是假的，所以先不给。"
+    null -> null
 }
 
 internal fun folderTail(path: String?): String {

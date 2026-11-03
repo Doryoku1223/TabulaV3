@@ -1,11 +1,14 @@
 package com.liangqing.photos.ui
 
+import com.liangqing.photos.sync.BacklogBlock
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * 四清单页副标题的两个纯展示函数（夜间主题 1，r131 补覆盖）。
+ * 四清单页的纯展示函数（夜间主题 1，r131 补覆盖）。
  * folderTail 决定清单里每一行"来自哪个目录"的显示；mimeFromName 决定动图/RAW 能否
  * 被类型筛选匹配上 —— 推错一个后缀，用户的照片就"筛不出来"。
  */
@@ -65,5 +68,18 @@ class CollectionPagesHelpersTest {
 
     @Test fun `无后缀返回null`() {
         assertNull(mimeFromName("noext"))
+    }
+
+    /**
+     * 熔断时清单是**被扣住的而不是空的**（Backlog 在 block 非空时强制给 emptyList）。
+     * 文案必须点破这一点 —— 写"没有多余项"会让人以为已经对齐干净了，然后去做别的判断。
+     */
+    @Test fun `三种熔断各给一句说明，未熔断不给`() {
+        BacklogBlock.entries.forEach { block ->
+            val notice = blockedListNotice(block)
+            assertNotNull("熔断 $block 必须有说明文案", notice)
+            assertTrue("文案要点破「熔断」：$notice", notice!!.contains("熔断"))
+        }
+        assertNull(blockedListNotice(null))
     }
 }

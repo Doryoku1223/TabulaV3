@@ -91,6 +91,18 @@ data class CollectionEntry(
     )
 }
 
+/**
+ * 网格角标文案。`null` 是"不知道"，与 `false` 一样不画 —— NAS 侧的文件深扫判不了，
+ * 宁可没角标也不能凭空标一个。
+ *
+ * 文案沿用牌堆 / 相册详情 / 系统相册 / 回收站四处宫格的既有写法（实况 = "Live"）；
+ * 「屏幕录制」全 App 此前没有角标先例，取筛选标签「屏幕录制」的短形"录屏"。
+ */
+fun CollectionEntry.badgeLabels(): List<String> = buildList {
+    if (isLive == true) add("Live")
+    if (isScreenRecording == true) add("录屏")
+}
+
 enum class SizeBucket(val label: String) {
     ALL("不限"),
     SMALL("小于 1 MB"),
@@ -250,7 +262,9 @@ fun CollectionScreen(
     val byId = remember(entries) { entries.associateBy { it.id } }
     // 拖选时每勾一格都会重组一次；2 万多项的清单如果每次都重新映射一遍 BrowserItem，
     // 一次拖动就是几万次对象分配。按"当前筛出的结果"缓存。
-    val browserItems = remember(shown) { shown.map { BrowserItem(it.id, it.title, it.subtitle, it.isVideo) } }
+    val browserItems = remember(shown) {
+        shown.map { BrowserItem(it.id, it.title, it.subtitle, it.isVideo, it.badgeLabels()) }
+    }
 
     // 勾选必须跟着筛出结果走：筛到「视频」之后，之前勾的照片就不该还算在"已选"里 ——
     // 否则按钮上写着 3 项，实际会去隔离 3 张你根本看不见的照片。
