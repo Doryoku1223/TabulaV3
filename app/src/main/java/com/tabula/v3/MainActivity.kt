@@ -1077,28 +1077,6 @@ fun TabulaApp(
                 videosBlockedByPermission = !canReadVideos
             ),
             // 刷新按钮回调（系统相册集成后，不需要同步，只需刷新）
-            onSyncClick = {
-                scope.launch {
-                    Toast.makeText(context, "正在刷新图库...", Toast.LENGTH_SHORT).show()
-                    try {
-                        // 刷新图集列表和图片列表
-                        val repository = LocalImageRepository(context)
-                        val refreshedData = withContext(Dispatchers.IO) {
-                            val loadResult = repository.loadAllData()
-                            albumManager.refreshAlbumsFromSystem(loadResult.systemBuckets)
-                            val videos = if (canReadVideos) repository.loadVideos() else emptyList()
-                            Pair(loadResult, videos)
-                        }
-                        systemBuckets = refreshedData.first.systemBuckets
-                        allImages = refreshedData.first.allImages + refreshedData.second
-                        imagesForSorting = refreshedData.first.imagesExcludingTabula + refreshedData.second
-                        Toast.makeText(context, "刷新完成", Toast.LENGTH_SHORT).show()
-                    } catch (e: Exception) {
-                        Log.e("TabulaApp", "Refresh failed", e)
-                        Toast.makeText(context, "刷新失败: ${e.message}", Toast.LENGTH_SHORT).show()
-                    }
-                }
-            },
                         // 卡片显示 / 手势 / 标签（打包成对象，理由见 DeckDisplayArgs）
             displayArgs = com.tabula.v3.ui.screens.DeckDisplayArgs(
                 showHdrBadges = showHdrBadges,
@@ -1118,22 +1096,46 @@ fun TabulaApp(
             onModeChange = { isAlbumMode = it },
             scrollToNasSignal = scrollToNasSignal,
             // 图集操作回调
-            onHideAlbum = { album ->
-                scope.launch {
-                    albumManager.hideAlbum(album.id)
-                    Toast.makeText(context, "相册已隐藏", Toast.LENGTH_SHORT).show()
+            albumOps = com.tabula.v3.ui.screens.DeckAlbumOpsArgs(
+                onSyncClick = {
+                    scope.launch {
+                        Toast.makeText(context, "正在刷新图库...", Toast.LENGTH_SHORT).show()
+                        try {
+                            // 刷新图集列表和图片列表
+                            val repository = LocalImageRepository(context)
+                            val refreshedData = withContext(Dispatchers.IO) {
+                                val loadResult = repository.loadAllData()
+                                albumManager.refreshAlbumsFromSystem(loadResult.systemBuckets)
+                                val videos = if (canReadVideos) repository.loadVideos() else emptyList()
+                                Pair(loadResult, videos)
+                            }
+                            systemBuckets = refreshedData.first.systemBuckets
+                            allImages = refreshedData.first.allImages + refreshedData.second
+                            imagesForSorting = refreshedData.first.imagesExcludingTabula + refreshedData.second
+                            Toast.makeText(context, "刷新完成", Toast.LENGTH_SHORT).show()
+                        } catch (e: Exception) {
+                            Log.e("TabulaApp", "Refresh failed", e)
+                            Toast.makeText(context, "刷新失败: ${e.message}", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                },
+                onHideAlbum = { album ->
+                    scope.launch {
+                        albumManager.hideAlbum(album.id)
+                        Toast.makeText(context, "相册已隐藏", Toast.LENGTH_SHORT).show()
+                    }
+                },
+                onExcludeAlbum = { album, excluded ->
+                    scope.launch {
+                        albumManager.setAlbumExcludedFromRecommend(album.id, excluded)
+                        val message = if (excluded) "已屏蔽，不再推荐此图集的照片" else "已取消屏蔽"
+                        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                    }
+                },
+                isAlbumExcluded = { album ->
+                    albumManager.isAlbumExcludedFromRecommend(album.id)
                 }
-            },
-            onExcludeAlbum = { album, excluded ->
-                scope.launch {
-                    albumManager.setAlbumExcludedFromRecommend(album.id, excluded)
-                    val message = if (excluded) "已屏蔽，不再推荐此图集的照片" else "已取消屏蔽"
-                    Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-                }
-            },
-            isAlbumExcluded = { album ->
-                albumManager.isAlbumExcludedFromRecommend(album.id)
-            },
+            ),
             // 显示/隐藏 隐藏的图集
             showHiddenAlbums = showHiddenAlbums,
             onToggleShowHidden = { showHiddenAlbums = !showHiddenAlbums },

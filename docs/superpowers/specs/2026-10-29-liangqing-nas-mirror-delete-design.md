@@ -2230,3 +2230,15 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
   规律总结：签名参数打包稳定有效（每 4-6 参降 3-5 寄存器）；抽函数体/合并 remember 无效。
 - 模拟器冒烟无 VerifyError。单测基线 **541/0/8**。
 - 出货包 两清-r144-loading与快捷操作打包-0.52.10.apk（versionCode 137）。**真机最终回归待手机回来**。
+
+145. ✅ **r145（大手术·第五轮）DeckAlbumOpsArgs 打包：主函数 244 → 243**
+- **手术**：DeckScreen 签名「图集操作回调」5 散参（onSyncClick/lastAlbumActionName/onHideAlbum/
+  onExcludeAlbum/isAlbumExcluded）打包成 `DeckAlbumOpsArgs`（新文件）。MainActivity 调用点：
+  onSyncClick 块与 ops 块（原相隔 40 行 displayArgs）合并为一次 albumOps 构造（lambda 原逻辑保留）；
+  DeckContent 内 AlbumsGridContent 实参改 albumOps.xxx。lastAlbumActionName 在 DeckScreen 内无
+  体内引用（仅签名透传），一并入包。
+- **dex 实测**：`DeckScreen 244 → 243`（累计 253→243，余量 12）；DeckContent 158 持平。
+- 模拟器冒烟无 VerifyError。单测基线 **541/0/8**。
+- 出货包 两清-r145-图集操作回调打包-0.52.11.apk（versionCode 138）。
+- **主函数手术至此收官**：剩余散参（导航回调 5 个、showHiddenAlbums 组 2 个等）引用密集或语义
+  独立，收益递减；243 余量 12 + dexdump 门禁已足够安全。state holder 大重构维持"等真实需求"结论。
