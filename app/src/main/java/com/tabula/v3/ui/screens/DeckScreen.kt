@@ -232,11 +232,9 @@ fun DeckScreen(
     onAlbumCleanupModeChange: (Boolean) -> Unit = {},
     selectedCleanupAlbum: Album? = null,
     onSelectedCleanupAlbumChange: (Album?) -> Unit = {},
-    // "其他图集"导航
-    onNavigateToOtherAlbums: (List<Album>) -> Unit = {},
-    // 原图清理
     pendingCleanupCount: Int = 0,
-    onCleanupSourceImages: () -> Unit = {},
+    // "其他图集"导航与清理来源（打包见 DeckGalleryNavArgs，r143）
+    navArgs: DeckGalleryNavArgs = DeckGalleryNavArgs(),
     // 「图库 → NAS 清单」四行点进去去哪一页。清单内容由这里自己按共享 ViewModel 算。
     onNasGalleryRowClick: (com.liangqing.photos.deck.DeckListKind) -> Unit = {},
     /** NAS 整理页右上角的「隔离区」：上滑的目的地，用户常问"刚搬走的那几张在哪"。 */
@@ -887,7 +885,7 @@ fun DeckScreen(
                 onRefreshAlbumCleanupInfos()
                 
                 // 从 albumCleanupInfos 中筛选有剩余组的图集
-                val availableAlbums = albumCleanupInfos.filter { info ->
+                val availableAlbums = navArgs.albumCleanupInfos.filter { info ->
                     !info.isCompleted && info.remainingGroups > 0
                 }
                 
@@ -1296,11 +1294,11 @@ fun DeckScreen(
                     onSettingsClick = onNavigateToSettings,
                     showHiddenAlbums = showHiddenAlbums,
                     onToggleShowHidden = onToggleShowHidden,
-                    onNavigateToOtherAlbums = onNavigateToOtherAlbums,
+                    onNavigateToOtherAlbums = navArgs.onNavigateToOtherAlbums,
                     pendingCleanupCount = pendingCleanupCount,
-                    onCleanupSourceImages = onCleanupSourceImages,
-                    pinnedRefreshKey = pinnedRefreshKey,
-                    onReloadAlbums = onReloadAlbums,
+                    onCleanupSourceImages = navArgs.onCleanupSourceImages,
+                    pinnedRefreshKey = navArgs.pinnedRefreshKey,
+                    onReloadAlbums = navArgs.onReloadAlbums,
                     // 下拉刷新要真的重扫 NAS：这两个参数之前没传，刷新里 NAS 部分是空转，
                     // 所以"图库首页下拉刷新不起作用"。
                     onNasRefresh = { nasViewModel.scanAndPlan() },
@@ -1857,7 +1855,7 @@ fun DeckScreen(
     // 进「整理范围」时重读一次相册列表：在系统相册里新建/删除了相册之后，
     // 以前必须重启 App 才能看到（loadAllData 只在启动和权限变化时跑）。
     LaunchedEffect(showAlbumCleanupSheet) {
-        if (showAlbumCleanupSheet) onReloadAlbums()
+        if (showAlbumCleanupSheet) navArgs.onReloadAlbums()
     }
 
     if (albumCleanupEngine != null) {
@@ -1875,7 +1873,7 @@ fun DeckScreen(
         ) {
         AlbumCleanupScopePage(
             albums = albums,
-            albumCleanupInfos = albumCleanupInfos,
+            albumCleanupInfos = navArgs.albumCleanupInfos,
             selectedAlbumIds = selectedCleanupAlbumIds,
             analyzingAlbumId = analyzingAlbumId,
             analysisProgress = analysisProgress,

@@ -2209,3 +2209,13 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
   （收益/风险比不划算），除非未来牌堆要加大型功能再立项。
 - 模拟器装包 + 上滑手势冒烟无 VerifyError/崩溃。单测基线 **541/0/8**。
 - 出货包 两清-r142-主函数手术收官-0.52.8.apk（versionCode 135）。
+
+143. ✅ **r143（大手术·第三轮）DeckGalleryNavArgs 打包：主函数 249 → 244**
+- **手术**：DeckScreen 签名「其他图集导航与清理来源」6 散参（onNavigateToOtherAlbums/
+  onCleanupSourceImages/pinnedRefreshKey/albumCleanupInfos）打包成 `DeckGalleryNavArgs`（新文件），
+  签名 6→1（onNavigateToQuarantine/onNasGalleryRowClick 语义独立保留）；MainActivity 调用点改
+  navArgs 构造（lambda 原逻辑保留）；体内 6 处引用改 navArgs.xxx。
+- **dex 实测**：`DeckScreen 249 → 244`（累计 253→244，余量 11）。参数打包持续有效——**规律确认**：
+  打包签名参数降的是「调用点实参 + 函数体存活参数变量」双处；抽函数体/合并 remember 无效。
+- 模拟器冒烟无 VerifyError。单测基线 **541/0/8**。
+- 出货包 两清-r143-navArgs打包-0.52.9.apk（versionCode 136）。

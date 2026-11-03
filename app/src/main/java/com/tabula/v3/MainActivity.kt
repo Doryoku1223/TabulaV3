@@ -1163,25 +1163,26 @@ fun TabulaApp(
             onAlbumCleanupModeChange = { isAlbumCleanupMode = it },
             selectedCleanupAlbum = selectedCleanupAlbum,
             onSelectedCleanupAlbumChange = { selectedCleanupAlbum = it },
-            onNavigateToOtherAlbums = { otherAlbumsList ->
-                otherAlbumsForNavigation = otherAlbumsList
-                currentScreen = AppScreen.OTHER_ALBUMS
-            },
-            // 原图清理
-            pendingCleanupCount = pendingSourceImageUris.size,
-            onCleanupSourceImages = {
-                scope.launch {
-                    // 重新获取最新的待清理原图（用户可能又归类了新照片）
-                    val cleanableResult = albumManager.getCleanableUrisForAllAlbums()
-                    if (!cleanableResult.isEmpty && cleanableResult.sourceUris.isNotEmpty()) {
-                        pendingSourceImageUris = cleanableResult.sourceUris
-                        showSourceImageDeletionDialog = true
-                    } else {
-                        pendingSourceImageUris = emptyList()
-                        Toast.makeText(context, "没有需要清理的原图", Toast.LENGTH_SHORT).show()
+            navArgs = com.tabula.v3.ui.screens.DeckGalleryNavArgs(
+                onNavigateToOtherAlbums = { otherAlbumsList ->
+                    otherAlbumsForNavigation = otherAlbumsList
+                    currentScreen = AppScreen.OTHER_ALBUMS
+                },
+                onCleanupSourceImages = {
+                    scope.launch {
+                        // 重新获取最新的待清理原图（用户可能又归类了新照片）
+                        val cleanableResult = albumManager.getCleanableUrisForAllAlbums()
+                        if (!cleanableResult.isEmpty && cleanableResult.sourceUris.isNotEmpty()) {
+                            pendingSourceImageUris = cleanableResult.sourceUris
+                            showSourceImageDeletionDialog = true
+                        } else {
+                            pendingSourceImageUris = emptyList()
+                            Toast.makeText(context, "没有需要清理的原图", Toast.LENGTH_SHORT).show()
+                        }
                     }
-                }
-            },
+                },
+                albumCleanupInfos = albumCleanupInfos
+            ),
             // 「图库 → NAS 清单」四行：四份清单与隔离区都在图库这一侧，
             // 点进去是与其它文件夹同一套浏览页。关掉 NAS 总开关时整段不出现。
             onNasGalleryRowClick = { kind ->
