@@ -3,9 +3,11 @@
 > 每轮一行：轮次 / 主题 / 结果 / 出货包。主题轮换：序号 % 4 → 1=bug 排查，2=UI/交互统一，3=代码结构，0=待验项模拟器验证。
 > 07:00 后第一轮整理验收清单并暂停任务。
 
-本轮次序号：17
+本轮次序号：18
 
 ## 日志
+
+- r158(夜间续) / 主题2 UI审计 / **系统相册入口归因修正（docs only）**：8.1 表 r109 行「模拟器进不去系统相册页」的根因不是 AVD 无系统分区——`AlbumsGridContent` 调 `CategorizedAlbumsView(systemBuckets = null /* 简化：只显示 App 图集 */)` 有意关掉了系统相册区，SystemBucketRow 唯一入口不渲染（模拟器库实测有 500 张探针照片/500+ bucket，入口恢复即可验 r109 筛选栏）。HANDOFF 已修正。顺带验冷启动加载态：LoadingState 删除后「正在准备…」轻提示态 <1s 转瞬即逝未截到（纯文本渲染+编译已验+牌堆终态已验，不再追帧）。零代码改动 / docs only
 
 - r158 / 主题1 bug排查 / **死链清仓 + 归类预选考古**：r157 后对全部 8 个 Deck*Args 做「构造点填充↔读取点」双向核对——DeckCleanupArgs/FeatureArgs/DisplayArgs/QuickActionArgs 全填全读 ✓（r157 类无漏网活缺陷）；发现三处死代码全删（DeckAlbumArgs.currentImageAlbumIds 死链 / loadingArgs+DeckLoadingArgs+LoadingState 全链 / lastAlbumActionName），零行为变化。**考古实锤**：currentImageAlbumIds 在 V3.1.1 曾高亮归类标签条上"该图已属图集"，V3.2.0 重构丢失——转 HANDOFF 8 节 U6 待用户拍板是否恢复，夜间不动交互。冒烟：牌堆/图库均正常（探针清理后 0 图集/502 相册）。单测 555/0/8 + dexdump 全量 DeckScreen 242/DeckContent 159 + aapt2 151/0.53.3 / 两清-r158-死链清仓-0.53.3.apk
 
@@ -43,6 +45,7 @@
 - **非挂起的 ViewModel 动作 + 下拉刷新圈 = 必须配 awaitSettled**：refresh()/scanAndPlan() 内部 launch 不挂起，圈只靠 rememberRefreshAction 的 600ms 最短停留——新增任何刷新入口都要检查是否需要 await（已修：NAS 四清单 r150、隔离区 r155；全 App 刷新入口共 6 处已全部覆盖）。
 ## 项目知识积累（跨轮记忆，新发现的坑/规律/依赖关系记录在此）
 
+- **「系统相册」在本 App 的实现**：MediaStore bucket → `AlbumManager.refreshAlbumsFromSystem` 全部映射成 Album（502 个"相册"就是 bucket）；图库页的独立「系统相册」区（SystemBucketRow → SystemAlbumViewScreen）被 `AlbumsGridContent` 的 `systemBuckets = null`（注释"简化"）有意关闭——**SystemAlbumViewScreen（r109 筛选栏所在页）当前无任何入口**。若用户想要这个区/页，需把该参数接回真数据。
 - **参数打包回归模式（r157 教训，必守）**：把参数打包进 data class 时，"字段进了 data class"≠"调用方填了值"——打包后必须逐字段 rg 核对**构造点是否填充**；否则调用方读到恒默认值、真直参被遮蔽，且编译器不报错（默认值合法）。r143 的 DeckGalleryNavArgs 就这样静默断了三条链路。r158 补全审计另一半：**读取点也要逐字段核对是否真被使用**——"传下去但没人用"的参数链是重构丢失功能的常见掩体（currentImageAlbumIds 遮住了 V3.2.0 丢失的归类预选功能多个大版本）。
 - **r158 考古方法论**：判断"死代码"前先 `git log -S <符号>` + 在旧 tag 上 grep——死链可能遮着一个被无声砍掉的功能（恢复与否交给用户拍板，不要夜里自作主张补功能）。
 - **root 改 shared_prefs 会被回写覆盖**：进程活着时 sed prefs 无效；即使 force-stop 后改，若改出畸形 XML，下次启动解析失败→SharedPreferences 退化为空 map→首次写盘把整份偏好重置。改 prefs 必须先 force-stop，改完 `cat` 校验 XML 完整性，最好用 app 自己的 UI 改。
