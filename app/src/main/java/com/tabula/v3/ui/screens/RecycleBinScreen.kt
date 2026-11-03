@@ -508,12 +508,21 @@ fun RecycleBinScreen(
 
     // 1. 清空回收站确认
     if (showClearDialog) {
+        // 按下"清空"前先说清这堆东西来自哪些相册（回收站是混装抽屉，不分相册就看不出丢了什么）。
+        // 明细最多三行，超出的折叠成"另有 N 个相册"，项数守恒由 RecycleClearSummaryTest 守着。
+        val breakdown = remember(deletedImages) { RecycleClearSummary.lines(deletedImages) }
         TabulaDialog(
             title = "清空回收站",
             // 文案必须跟真实去向一致：现在这些照片是**移入系统相册的「最近删除」**（30 天内可捞回），
             // 不是"无法撤销"。旧文案写"彻底删除、无法撤销"，会让人以为点下去就没了。
-            text = "把回收站里这 ${deletedImages.size} 项移入系统相册的「最近删除」？\n" +
-                "之后 30 天内还能在系统相册里恢复。",
+            text = buildString {
+                append("把回收站里这 ${deletedImages.size} 项移入系统相册的「最近删除」？")
+                if (breakdown.isNotEmpty()) {
+                    append("\n\n")
+                    append(breakdown.joinToString("\n"))
+                }
+                append("\n\n之后 30 天内还能在系统相册里恢复。")
+            },
             confirmText = "清空",
             cancelText = "取消",
             isDestructive = true,

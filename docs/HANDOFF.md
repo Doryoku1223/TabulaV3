@@ -1,9 +1,9 @@
 # 两清（LiangQing）交接文档
 
-> 最后更新：2026-11-03 · 当前提交 r146 · 最新包 `两清-r146-四清单角标与熔断文案-0.52.12.apk`
+> 最后更新：2026-11-03 · 当前提交 r147 · 最新包 `两清-r147-回收站清空分相册明细-0.52.13.apk`
 > 仓库根目录：`C:\Users\Xingcong\Documents\Qoder\2026-10-29\79e8bb2c`
-> 分支：`master` · 版本：`versionCode = 139`，`versionName = "0.52.12-liangqing"`（**包内实测**，见第 3.1 节）
-> 单测基线：**546 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 146 条**
+> 分支：`master` · 版本：`versionCode = 140`，`versionName = "0.52.13-liangqing"`（**包内实测**，见第 3.1 节）
+> 单测基线：**554 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 147 条**
 
 ---
 
@@ -83,14 +83,18 @@ cd "C:/Users/Xingcong/Documents/Qoder/2026-10-29/79e8bb2c"
 ADB="C:/Users/Xingcong/AppData/Local/Programs/scrcpy/adb.exe"
 
 # 只编译（改一行验证语法最快）
-cmd //c "gradlew.bat :app:compileDebugKotlin --console=plain"
+# ⚠️ r147 实测：Git Bash 下 `cmd //c "gradlew.bat ..."` 报「不是内部或外部命令」——
+#    必须写成 `cmd //c ".\\gradlew.bat ..."`（cmd 没把当前目录当搜索路径）。
+cmd //c ".\\gradlew.bat :app:compileDebugKotlin --console=plain"
 
-# 全量单测（基线 546 / 0 failures / 8 skipped）
-cmd //c "gradlew.bat :app:testDebugUnitTest --console=plain"
+# 全量单测（基线 554 / 0 failures / 8 skipped）
+cmd //c ".\\gradlew.bat :app:testDebugUnitTest --console=plain"
+# ⚠️ 上一次跑过且源码未变时任务会 UP-TO-DATE（等于没跑），要真跑加 --rerun-tasks；
+#    单类调试用 `--tests com.tabula.v3.ui.screens.XxxTest`（通配符 *Xxx* 在 r147 抠不到类）
 # 统计数字：解析 app/build/test-results/testDebugUnitTest/*.xml 的 tests/failures/skipped 属性
 
 # 单测 + 打 APK（一轮收尾就用这一条）
-cmd //c "gradlew.bat :app:testDebugUnitTest :app:assembleDebug --console=plain"
+cmd //c ".\\gradlew.bat :app:testDebugUnitTest :app:assembleDebug --console=plain"
 # 产物：app/build/outputs/apk/debug/app-debug.apk
 
 # 装机（模拟器 / 真机；真机 serial 见第 2 节，掉线先 adb connect）
@@ -127,9 +131,13 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 
 ## 4. 版本与产物
 
-- 当前：`versionCode = 139`，`versionName = "0.52.12-liangqing"`（r146 起包内版本与文件名重新对上，见 3.1）
+- 当前：`versionCode = 140`，`versionName = "0.52.13-liangqing"`（r146 起包内版本与文件名重新对上，见 3.1）
 - ⚠️ **r131–r145 的包内部全是 `0.51.8 / versionCode 125`**（文件名与提交信息里的 0.51.9～0.52.11 从未写进构建文件）。
   想知道某个包真实是什么版本，用 `aapt2 dump badging`，别信文件名。
+- r147 已于 2026-11-03 出货：`两清-r147-回收站清空分相册明细-0.52.13.apk`（spec 147；
+  **回收站「清空」确认弹窗显示分相册明细** —— 新增纯函数 `ui/screens/RecycleClearSummary.kt`（项数降序、
+  同量按名、超 3 行折叠为「另有 X 个相册 · Y 项」）+ `RecycleBinScreen` 清空正文接上；
+  模拟器 3 项 / 3 相册实测弹窗逐行正确，目视验收通过；单测 554/0/8。真机仍未连，回归照旧待补）
 - r146 已于 2026-11-03 出货：`两清-r146-四清单角标与熔断文案-0.52.12.apk`（spec 146；
   四清单网格补 Live/录屏角标 + **熔断期清单文案不再谎报"没有多余项"**（模拟器目视验收过）
   + 版本号漂移纠正。**角标本身今天不会出现**：模拟器 `media_feature` 表 0 行、r30 记录真机同样 0 命中）
@@ -188,7 +196,7 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 - r124 已于 2026-11-03 出货：`两清-r124-手机独有软删与底栏统一-0.51.3.apk`（spec 122；
   手机独有删除改走相册页软删链路（App 回收站 + createDeleteRequest）+ 四清单底栏统一相册页形态；
   手机独有端到端待真机复验——模拟器被熔断挡住）
-- 根目录现存 **9 个包**（2026-11-03 实测）：**r138–r146**。r137 及更早的包已不在根目录
+- 根目录现存 **10 个包**（2026-11-03 实测）：**r138–r147**。r137 及更早的包已不在根目录
   （本轮接手时就是这样，非本轮删除；历史上已多次发生，见本节末的"旧包一律保留"约定）。
   ⚠️ 本节上一版记的是"22 个（r100–r123）"，而 23:02 时 r100–r111 确实还在；
   23:15 再看已全部消失。**不是我删的**（本轮我只新增 r123，未执行任何删除 APK 的命令），
@@ -410,6 +418,7 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 | r123 | 清空回收站 → 小米相册「最近删除」可见 | 已在真机端到端验过一次；用户再自己删一张复验 |
 | r146 | 熔断期「手机独有」「大小不同」的文案 | ✅ **模拟器已目视验收**（MATCH_RATE_TOO_LOW 态）；真机上若也处于熔断，看同一处 |
 | r146 | 四清单网格的 Live/录屏 角标 | **本环境无法验**：深扫 0 命中 + 模拟器手机独有被熔断扣住。真机上等手机独有里出现实况/录屏项时复验；用户若判为死代码可撤掉 |
+| r147 | 回收站清空弹窗的分相册明细 | ✅ **模拟器已目视验收**（3 项 / 3 相册）。**尚未验的只有折叠分支**：相册数 >3 时最後一行「另有 X 个相册 · Y 项」只有单测覆盖（模拟器素材不够）。真机上回收站项数多，一打开就能看到 |
 
 ### UI/交互不统一审计（~~删除线~~ = 已处理）
 
@@ -438,7 +447,7 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 | ~~1~~ | ~~图库大网格接 mediaFeatures~~ | ✅ **r146 已做，但描述是错的**（spec 105 早就更正过：`featureLookup` 不用于画角标，图库页也没有照片大网格）。**真实缺口是四个清单页的网格不画角标** —— 已补 `CollectionEntry.badgeLabels()` + `BrowserItem.badges`。⚠️ **今天不会有可见效果**：深扫命中 0 条（模拟器 `media_feature` 表 0 行，r30 记录真机同样 0 命中），且模拟器手机独有被熔断扣住，渲染路径无法在本环境目视验证 | 已做 |
 | 2 | **DeckScreen 剩余拆分** | 2786 行还剩 gallery 装配段（`AlbumsGridContent` ~470 行，寄存器 222 无压力）与卡池/推荐逻辑——纯可读性收益，无急迫性 | 中 |
 | 3 | **MainActivity 拆分** | 2122 行：全部路由 + 软删/回收站/查看器回调。无寄存器压力 | 中 |
-| 4 | **回收站清空弹窗分相册明细** | 清空确认已显示总条数，可选展示分相册明细 | 小 |
+| 4 | ~~回收站清空弹窗分相册明细~~ | ✅ **r147 已做**（spec 147）：纯函数 `RecycleClearSummary.lines()` 最多 3 行（含折叠行「另有 X 个相册 · Y 项」），相册归类复用 `RecycleGrouping.albumOf`；项数守恒由 8 条单测守着。模拟器 3 项/3 相册目视验过 | 已做 |
 | 5 | **NAS 备份状态提示** | App 内显示"上次备份/对齐时间"（数据已有：cacheSavedAtMillis）——需用户确认需求 | 小 |
 | 6 | **2 万项列表性能** | 图库网格已 remember 缓存 BrowserItem；如用户报卡顿再 profiling，别提前优化 | 视反馈 |
 
@@ -449,7 +458,9 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
    **注意 r131–r145 的包内版本全是 0.51.8**，用户此前无法靠版本号分辨装的是哪个；r146 起恢复递增。
 2. **P4 拍板**：相册页两处上下文菜单改不改底部面板（建议不改，见待办池）。
 3. **A2/A3**：镜像删除完整流程 + 熔断恢复（用户手动/真机自然可达）。
-4. ~~方向 1~~：r146 已做（真实缺口是四清单网格，不是"图库大网格"）；**是否算死代码等用户判断**。
+4. ~~方向 1 / 方向 4~~：r146（四清单网格角标，**是否算死代码等用户判断**）、r147（回收站清空分相册明细）已做。
+   剩下的小量级方向：**5 NAS 备份状态提示**（需用户先确认要不要）、**3 MainActivity 拆分**（纯可读性）、
+   **2 DeckScreen 剩余拆分**（同上）；**6 性能** 等用户报卡顿再 profiling。
 5. 遇"清空回收站/系统最近删除"类问题：**先读 r122/r123 条目**（小米厂商差异已定案），别重走弯路。
 6. 遇"版本不对/分不清包"类问题：**先读第 3.1 节**，用 `aapt2 dump badging` 取证，别信文件名或提交信息。
 
@@ -541,12 +552,12 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
 ## 12. 接手建议顺序
 
 1. 读本文件全文（尤其第 1、3.1、7.1、8、10 节）。
-2. 跑一次基线：`cmd //c "gradlew.bat :app:testDebugUnitTest --console=plain"`，
-   确认 **546 / 0 failures / 8 skipped**。
+2. 跑一次基线：`cmd //c ".\\gradlew.bat :app:testDebugUnitTest --rerun-tasks --console=plain"`，
+   确认 **554 / 0 failures / 8 skipped**。
 3. 看第 8 节：**「已实现但尚未真机验收」那张表**是当前最该推进的 —— 让用户按表逐项过一遍，
    收到问题再修。**A3（真机熔断验收）** 需要一次成功的真实扫描；大手术（DeckScreen 寄存器）已收官，
    主函数 243 / 余量 12，**每轮出货前跑一次 dexdump 体检**即可。
-4. 装根目录最新包（r146）到真机，按第 9.2 快速过一遍主要页面，建立"当前长什么样"的基线认知。
+4. 装根目录最新包（r147）到真机，按第 9.2 快速过一遍主要页面，建立"当前长什么样"的基线认知。
    **先 `aapt2 dump badging` 确认包内版本**（r131–r145 的包内全是 0.51.8，见第 3.1 节）。
 5. 动手前先 `git log --oneline -15` 看最近节奏；spec 搜编号确认需求原文。
    **交接文档里的"待办方向"要先核代码再动手** —— r146 就遇到一条描述错误、前提不成立的（见 spec 146）。
@@ -555,32 +566,33 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
 
 ---
 
-## 13. 交接时的即时状态（2026-11-03 · r146）
+## 13. 交接时的即时状态（2026-11-03 · r147）
 
 **本轮做了什么（证据级别）**
-- ✅ **熔断期清单文案**：模拟器正好处于 `MATCH_RATE_TOO_LOW` 熔断态，改前空态是「手机上没有多余项。」，
-  改后是「手机与 NAS 的匹配率过低，已熔断 —— 身份键对不上时这份清单会是假的，所以先不给。」
-  副标题同步为「本轮被熔断，这份清单先不给。」 —— **截图目视验收通过**。
-- ⚠️ **四网格 Live/录屏 角标**：纯函数 4 条单测 + 渲染代码 + 寄存器门禁都过，但**没有任何一张截图证明它画得出来**。
-  原因：模拟器 `media_feature` 表 0 行（深扫 0 命中），且手机独有被熔断扣住成 0 项。
-  用户已知情并选了做这项；若他后续认为属于死代码，撤掉只需回退 `BrowserItem.badges` 三处。
-- 🔧 **版本号漂移**：`aapt2 dump badging` 实测 r143/r145 包内都是 `0.51.8 / versionCode 125`，
-  `git log -- app/build.gradle.kts` 最后一次改动是 r130 → **r131–r145 共 15 轮从未真正改过版本号**。
-  本轮跳到 139 / 0.52.12，并把 `aapt2` 核对写进七件套（第 3.1 节）。
+- ✅ **回收站「清空」确认弹窗显示分相册明细**（方向 4）：新增纯函数 `ui/screens/RecycleClearSummary.kt`，
+  `RecycleBinScreen` 清空正文改为「总数 + 明细行 + 30 天可恢复」。
+  · **模拟器目视验收通过**：3 项 / 3 相册，`uiautomator dump` 实测正文为
+    `2026-09-01_00-21-00 · 1 项` / `06-00-00` / `07-36-00` 三行；截图确认无换行溢出、按钮未被挤出屏幕；
+    点「取消」正常关闭（取消后才敢退，没误触清空）。
+  · **未验的部分**：相册数 > 3 的折叠行「另有 X 个相册 · Y 项」只有单测覆盖（模拟器素材只有 3 个相册）。
+- 🔧 **构建坑补进文档**：Git Bash 下 `cmd //c "gradlew.bat ..."` 报「不是内部或外部命令」，
+  必须 `cmd //c ".\\gradlew.bat ..."`；且任务 UP-TO-DATE 等于没跑，要真跑加 `--rerun-tasks`；
+  单类调试用全限定名（`--tests *Xxx*` 在此工程抠不到类）。
 
 **仓库状态**
-- HEAD = r146 提交；工作区干净。单测 **546 / 0 / 8**。spec 到 **146**。
-- 根目录最新包 `两清-r146-四清单角标与熔断文案-0.52.12.apk`（包内实测 139 / 0.52.12-liangqing）。
-- **真机没连上**（`adb devices` 只有 `emulator-5554`）—— 路线第 1 项「真机回归」整轮无法推进。
-- 模拟器已装 r146，App 正常启动，图库 → 手机独有路径实测可达。
+- HEAD = r147 提交；工作区干净。单测 **554 / 0 / 8**。spec 到 **147**。
+- 根目录最新包 `两清-r147-回收站清空分相册明细-0.52.13.apk`（包内实测 140 / 0.52.13-liangqing）。
+- **真机仍未连上**（`adb devices` 只有 `emulator-5554`）—— 路线第 1 项「真机回归」仍无法推进。
+- 模拟器已装 r147（140 / 0.52.13），回收站 3 项路径实测可达。
+- dexdump 体检：`DeckScreen` 243（与 r145/r146 持平，远低于 255），本轮未碰牌堆。
 
 **下一手的三个提醒**
-1. 交接文档的「可完善方向」表**要先核代码再动手**：方向 1 那条描述是错的（spec 105 早就更正过，
-   但表里照抄了旧措辞），我核对后才把真实缺口定位到四清单网格。
-2. 模拟器上**凡是依赖 `phoneOnly`/`sizeMismatch` 的功能都无法目视验收**（结构性熔断：499 张照片对 3 万 NAS 项，
-   匹配率必然 < 0.8）。要验这类东西只能上真机。
-3. 报"已修复"前先跑一次取证命令（`aapt2` / `dexdump` / `sqlite3` / 截图），
-   本轮三个发现里有两个是**文档说 A、磁盘是 B**。
+1. 交接文档的「可完善方向」表**要先核代码再动手**（r146 就拆到一条描述错误的前提）。
+   剩的小量级：方向 5（NAS 备份状态提示，**先问用户要不要**）、方向 3（MainActivity 2122 行拆分）、
+   方向 2（DeckScreen 剩余 gallery 装配段，寄存器 222 无压力）。
+2. 模拟器上**凡是依赖 `phoneOnly`/`sizeMismatch` 的功能都无法目视验收**（结构性熔断：499 张照片对 3 万 NAS 项）。
+   回收站/图库/设置这类不依赖熔断的页面可以正常拆。
+3. 报"已修复"前先跑一次取证命令（`aapt2` / `dexdump` / `sqlite3` / 截图）。
 
 ---
 
