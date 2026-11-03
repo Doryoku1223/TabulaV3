@@ -28,8 +28,8 @@ android {
         applicationId = "com.liangqing.photos"
         minSdk = 31
         targetSdk = 36
-        versionCode = 142
-        versionName = "0.52.15-liangqing"
+        versionCode = 143
+        versionName = "0.52.16-liangqing"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

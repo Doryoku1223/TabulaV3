@@ -2368,3 +2368,48 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
 - 单测基线 **561 / 0 failures / 8 skipped**（`PullShiftTest` 7 条全保留，签名未变）。
 - 出货包 两清-r149-下拉刷新零滞后-0.52.15.apk（**包内实测** versionCode 142 / 0.52.15-liangqing）。
 - **未验**：真机手感。模拟器能证明"滞后为 0、不再来回摆"，但"够不够跟手"只能他的手指判断。
+
+150. ✅ **r150：下拉刷新改回"页面不动、只有指示器"，位置下移到标题栏下方，圈转到真刷完才收**
+- **起因**：用户第三次反馈，并直接给了参照物 ——「参考小红书、IT之家的首页刷新，刷新之后刷新的图标才消失，
+  刷新的位置要下来点。整体页面就不下拉和回弹了。」逐字拆成三条硬要求，另两项口径让他选：
+  位移**全部撤掉**（不是只撤图库主页）、下移基准用**各页实际量到的顶栏高度**（不是写死的常量）。
+- **改动一：撤掉内容位移**（`ui/components/PullRefreshGrid.kt`）
+  · 删掉 `Animatable` / `snapshotFlow` 照抄 / `holdUntilZero` 闩 / `PullShift` 整个对象与 `PullShiftTest` 7 条 ——
+    r148、r149 两轮的成果按用户新口径整条回退，不留死代码。
+  · 现在只剩 `PullToRefreshBox` + 内容 `Box`，页面钉死不动。
+- **改动二：指示器下移**
+  · 新参数 `indicatorTopInset: Dp = 0.dp`，自己挂 `PullToRefreshDefaults.Indicator` 并
+    `Modifier.align(TopCenter).offset(y = indicatorTopInset)`。
+    ⚠️ material3 **1.3.1** 的 `indicator` 槽位是 `@Composable BoxScope.() -> Unit`，**不带参数**
+    （`state` / `isRefreshing` 从外层闭包拿）—— 写成两参 lambda 编译不过。
+  · 图库主页传 `topPadding`（`onSizeChanged` 量到的真实顶栏高 + 8dp，实测 108dp），
+    日志确认 `inset=108.0.dp` 生效；相册详情 / 系统相册 / 四清单的刷新框本来就在顶栏**外面**（不是叠层），
+    传 0 —— 那几页的圈从来没被挡住过。
+- **改动三：圈转到真刷完才收（本轮发现的真 bug）**
+  · `NasSyncViewModel.scanAndPlan()` **不是挂起函数**（内部 `viewModelScope.launch`），
+    所以刷新动作立刻返回，圈只靠 600ms 最短停留撑着，而 NAS 扫描实测要 **22 秒**（r149 量过）——
+    用户看到"刷完了"，清单其实还没变。四个清单页的 `rememberNasRescan` 同病。
+  · 新增 `suspend fun awaitScanSettled()`：`snapshotFlow { state }.first { it !is SyncUiState.Scanning }`。
+    未启用 / 缺配置 / 已扫完时立即返回，不卡界面；异常路径一律落 `Failed`（`withClient` 里 catch），不会永久等。
+  · 图库主页 `onNasRefreshAwait` 与四清单 `rememberNasRescan` 都改成 `scanAndPlan(); awaitScanSettled()`。
+  · 相册详情页与系统相册页同病（刷新只 `tick++` 就返回）：相册详情等 App 级 `isLoading`
+    （并在动作里先置 true 抢在 tick 之前，避免读到上一轮的 false；effect 结尾补 `finally` 收标志位，
+      防止异常把圈钉在转圈态）；系统相册页新增 `bucketLoading` 同样等完。
+    ⚠️ 没有在 effect 开头置 `isLoading = true`：那个 effect 也会被权限变更触发，
+       那样会让本来能用的界面闪一下加载态 —— 要加载态由发起刷新的一方自己置。
+- **验证（模拟器实测）**
+  · **页面不动**：`新建图集` 静止 y=**799** → 下拉过程中 y=**799**（r148/r149 时代这里会跑到 988）。
+  · **指示器位置**：截图肉眼确认圈出现在标题栏下方、图集卡片上方那一格里（`inset=108dp`）。
+  · **圈存活时长**：临时逐帧日志记录 `refreshing` 从 `10:44:17.793` 为 true，到 `10:45:42.835` 才 false
+    —— **85 秒**，与这轮扫描的真实耗时一致（改前这里最多 600ms）。日志验完已撤。
+  · 单测 **554 / 0 failures / 8 skipped**（561 − 删掉的 `PullShiftTest` 7 条）；
+    dexdump 门禁：`DeckScreen` 243 持平，`TabulaApp` 167，本轮未加参数到牌堆主函数。
+- **顺带查清一件事（不是本轮引入）**：r149 记的"未复现的进程死亡"其实是 **ANR**，不是崩溃。
+  `logcat -b events` 里 `am_anr: Input dispatching timed out ... Waited 5012ms for MotionEvent`，
+  随后 `am_kill … user request after error`（我点了系统弹框）。
+  dropbox 里今天 02:24 / 04:59 / 05:08 / 10:32 四条 `data_app_anr`，**前三条早于本轮改动**；
+  ANR trace 里主线程停在 `Looper` 的 `epoll_pwait`（空闲），说明是模拟器被
+  脚本化长滑动 + NAS 扫描拖垮输入派发，不是应用代码死循环。截图"看不到指示器"正是拍在冻结窗口上。
+- **遗留**：真机没连，"页面不动 + 圈在下面"的观感只证明了数值与位置，手感仍待他判断；
+  圈现在如实反映扫描时长，若 NAS 卡住会转很久 —— 有 `withClient` 的异常兜底，但没有超时上限。
+- 出货包 两清-r150-下拉刷新只留指示器-0.52.16.apk（**包内实测** versionCode 143 / 0.52.16-liangqing）。

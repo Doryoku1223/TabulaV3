@@ -49,6 +49,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.ScrollState
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -109,6 +110,7 @@ import com.tabula.v3.service.FluidCloudService
 import android.widget.Toast
 import com.tabula.v3.ui.components.isBackdropLiquidGlassSupported
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -630,6 +632,10 @@ fun TabulaApp(
     // 照片先到先整理：照片查询比视频快得多（实测 2.8 万项 0.7s vs 2.5s），就绪一批放一批 ——
     // 用户不等第二段，视频随后在后台补进同一个池（池子本来就是照片+视频混着整理的）。
     LaunchedEffect(canReadVideos, permissionGrantTick, resumeReloadTick) {
+        // 结束（含出异常）一定要收标志位 —— 下拉刷新的圈在等它。
+        // 注意这里**不**置 true：这个 effect 也会被权限变更等路径触发，
+        // 那样会让本来能用的界面闪一下加载态。要加载态由发起刷新的地方自己置。
+        try {
         val repository = LocalImageRepository(context)
         videosLoading = canReadVideos
         val videosDeferred = async { if (canReadVideos) repository.loadVideos() else emptyList() }
@@ -657,6 +663,12 @@ fun TabulaApp(
         if (videos.isNotEmpty()) {
             allImages = allImages + videos
             imagesForSorting = imagesForSorting + videos
+        }
+        } finally {
+            // 出异常也必须收掉标志位 —— 否则下拉刷新的圈会一直转下去。
+            // 照片就绪时已经提前置过一次 false（视频是后台补入，不该让用户多等），
+            // 这里只是兜底，语义不变。
+            isLoading = false
         }
     }
 
@@ -1567,8 +1579,11 @@ fun TabulaApp(
     val albumViewContent: @Composable () -> Unit = {
         // 下拉刷新 = 真的重读 MediaStore（与"重启 App"同一条路径），不是把旧列表再画一遍。
         val albumRefresh = com.tabula.v3.ui.components.rememberRefreshAction {
-            // TabulaApp 自己的状态：+1 就会重跑 loadAllData（与"重启 App"同一条路径）。
+            // 先抢在 tick 之前置位：LaunchedEffect 是下一帧才跑的，
+            // 不置位的话等待方会读到上一轮留下的 false，等于没等。
+            isLoading = true
             resumeReloadTick++
+            snapshotFlow { isLoading }.first { !it }
         }
         AlbumViewScreen(
             albums = shownAlbums,
@@ -1659,8 +1674,16 @@ fun TabulaApp(
         var bucketImages by remember(selectedBucketName) { mutableStateOf<List<ImageFile>>(emptyList()) }
         // 下拉刷新：真的重查 MediaStore（重跑下面那个 LaunchedEffect），不是重画旧列表。
         var bucketTick by remember { mutableIntStateOf(0) }
-        val bucketRefresh = com.tabula.v3.ui.components.rememberRefreshAction { bucketTick++ }
+        var bucketLoading by remember { mutableStateOf(false) }
+        val bucketRefresh = com.tabula.v3.ui.components.rememberRefreshAction {
+            // 同上：先置位再催重查，然后等它真的查完，圈才收。
+            bucketLoading = true
+            bucketTick++
+            snapshotFlow { bucketLoading }.first { !it }
+        }
         LaunchedEffect(selectedBucketName, recycledKeys, bucketTick) {
+            bucketLoading = true
+            try {
             val bucketName = selectedBucketName
             if (bucketName.isNullOrBlank()) {
                 bucketImages = emptyList()
@@ -1676,6 +1699,9 @@ fun TabulaApp(
             }.getOrDefault(emptyList())
             // 系统相册页同样要减掉回收站里的项，否则软删的照片在这里"复活"。
             bucketImages = com.liangqing.photos.recycle.RecycleVisibility.hide(loaded, recycledKeys)
+            } finally {
+                bucketLoading = false
+            }
         }
         
         SystemAlbumViewScreen(

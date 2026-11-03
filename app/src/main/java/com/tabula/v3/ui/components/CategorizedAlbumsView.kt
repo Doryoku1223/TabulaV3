@@ -201,10 +201,12 @@ fun CategorizedAlbumsView(
     }
 
     // 图库主页也要能下拉刷新：整页重读（图集 + 系统相册 + NAS 清单一起）。
+    // 顶栏是叠在这个框上的，指示器不往下让就会被标题栏压住 —— 用调用方量到的真实顶栏高。
     PullRefreshGrid(
         refreshing = refreshing,
         onRefresh = { onRefresh?.invoke() },
-        modifier = modifier
+        modifier = modifier,
+        indicatorTopInset = topPadding
     ) {
     LazyColumn(
         state = listState,

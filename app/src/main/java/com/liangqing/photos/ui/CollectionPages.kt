@@ -518,7 +518,9 @@ private fun rememberNasRescan(vm: NasSyncViewModel): Pair<Boolean, () -> Unit> {
             refreshing = true
             scope.launch {
                 val started = System.currentTimeMillis()
-                runCatching { vm.scanAndPlan() }
+                // 等扫描真的收尾再收圈：scanAndPlan 内部是 launch，不 await 的话
+                // 圈只转满最短停留时长（600ms）就消失，而 NAS 扫描要十几秒。
+                runCatching { vm.scanAndPlan(); vm.awaitScanSettled() }
                 val elapsed = System.currentTimeMillis() - started
                 if (elapsed < 600L) delay(600L - elapsed)
                 refreshing = false

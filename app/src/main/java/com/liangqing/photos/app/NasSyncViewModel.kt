@@ -26,6 +26,7 @@ import com.liangqing.photos.sync.SyncPolicy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -463,6 +464,19 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
             }
             return true
         }
+    }
+
+    /**
+     * 等这轮扫描真的收尾（状态离开 `Scanning`）。
+     *
+     * 下拉刷新的圈要转到这里为止：[scanAndPlan] 本身不是挂起的（它内部 `launch`），
+     * 调用方直接返回会让圈在扫描还在跑的时候就收掉 —— 用户看到"刷完了"，清单却还没变。
+     * 没在扫（未启用 / 缺配置 / 已经扫完）时立刻返回，不会把界面卡住。
+     * 扫描异常路径一律落 `Failed`（见 `withClient`），所以这里不会永久等下去。
+     */
+    suspend fun awaitScanSettled() {
+        androidx.compose.runtime.snapshotFlow { state }
+            .first { it !is SyncUiState.Scanning }
     }
 
     fun scanAndPlan(prune: Boolean = false) {

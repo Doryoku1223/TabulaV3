@@ -1292,7 +1292,12 @@ fun DeckScreen(
                     // 下拉刷新要真的重扫 NAS：这两个参数之前没传，刷新里 NAS 部分是空转，
                     // 所以"图库首页下拉刷新不起作用"。
                     onNasRefresh = { nasViewModel.scanAndPlan() },
-                    onNasRefreshAwait = { nasViewModel.scanAndPlan() },
+                    onNasRefreshAwait = {
+                        nasViewModel.scanAndPlan()
+                        // scanAndPlan 内部是 launch，不等它就等于"圈转满 600ms 就收，
+                        // 而 NAS 扫描要十几秒" —— 用户看到刷完了，清单其实还没变。
+                        nasViewModel.awaitScanSettled()
+                    },
                     nasRows = nasGalleryRows,
                     onNasRowClick = onNasGalleryRowClick,
                     nasUrlFor = nasViewModel::urlFor,
