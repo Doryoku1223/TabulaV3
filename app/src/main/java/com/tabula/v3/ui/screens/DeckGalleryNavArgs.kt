@@ -12,9 +12,9 @@ data class DeckGalleryNavArgs(
     /** 「其他图集」导航 */
     val onNavigateToOtherAlbums: (List<Album>) -> Unit = {},
     val onCleanupSourceImages: () -> Unit = {},
-    /** 重新从 MediaStore 读一遍相册列表。整理范围页每次打开都会调。 */
-    val onReloadAlbums: () -> Unit = {},
-    /** 递增即重读 pinned 集合（偏好层无变更通知，只能靠调用方踢一脚）。 */
-    val pinnedRefreshKey: Int = 0,
     val albumCleanupInfos: List<AlbumCleanupInfo> = emptyList()
 )
+// 注：本组曾含 onReloadAlbums / pinnedRefreshKey 两字段（r143 打包时引入），
+// 但调用方从未填充、DeckScreen 也误读这份恒默认值的拷贝，导致「取出图集」不即时刷新、
+// 下拉刷新与整理范围入口的相册重读空转（r157 修复改回直参）。字段已删，别再往回加——
+// 这两个信号走 DeckScreen 直参（MainActivity:1174-1176）。

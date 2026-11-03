@@ -2524,3 +2524,23 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
 - **验证**：编译过；全量单测 555/0/8（`--rerun-tasks`）；`aapt2` 核对包内 149 / 0.53.1 与文件名一致。
 - 出货包 两清-r156-网格构件internal化-0.53.1.apk（versionCode 149）。
 - **后续**：下轮主题3 即可执行抽取本体（预期 DeckScreen.kt -600 行）。
+
+157. ✅ **r157（夜间主题0·待验项验证）DeckGalleryNavArgs 死字段回归：取出图集不即时刷新 + 相册重读两处空转**
+- **起因**：夜间主题0 补验 8.1 表 r117 P1「固定相册」（P2 已 r151 验，P1 一直没验）。模拟器播种
+  31 个 `lq-pin-*` 系统相册（各 1 图，跨过 OTHER_ALBUMS_TRIGGER_THRESHOLD=30 触发收纳），
+  「其他图集 → 取出」走通且**持久化正确**（prefs 落盘、重启后主列表出现卡片、其他相册 533→532/531→530
+  正确扣减）——但**当场**界面纹丝不动，重启才生效。复测 lq-pin-02 复现。
+- **根因**：r143 寄存器手术打包 `DeckGalleryNavArgs` 时引入了 `pinnedRefreshKey` / `onReloadAlbums`
+  两字段，但唯一的调用点（MainActivity:1182）构造时**从不填充**（恒默认值 0/{}），而 DeckScreen 侧
+  把原直参的读取点切到了 navArgs 拷贝（DeckScreen:1289/1293/1855）——MainActivity:1174-1176 传的
+  真值被遮蔽。三个受害点：
+  ① 「取出图集」`pinnedRefreshKey++` 踢不进 `AlbumsGridContent` 的 `remember(pinnedRefreshKey)`，
+     收纳分组不重算（本缺陷本体）；
+  ② 图库下拉刷新里 `onReloadAlbums`（resumeReloadTick→loadAllData 相册重读）空转，只有 NAS 扫描在跑；
+  ③ 进「整理范围」时重读相册列表的 `LaunchedEffect`（DeckScreen:1854）空转——r143 前的修复被无声回退。
+- **修复**：三处读点改回直参（`pinnedRefreshKey` / `onReloadAlbums`），删除 DeckGalleryNavArgs 的两个
+  死字段并留注释防止回加。纯接线修正，无新逻辑。
+- **教训**：参数打包重构时，"字段进了 data class"≠"调用方填了值"——打包后必须逐字段核对调用点填充情况。
+- 验证：全量单测 `--rerun-tasks` + `assembleDebug`；dexdump 全量构建上量核对 DeckScreen 寄存器；
+  `aapt2` 核对包内 150 / 0.53.2；模拟器复测「取出 → 当场出现 + 计数即时扣减」。
+- 出货包 两清-r157-navargs死字段回归修复-0.53.2.apk（versionCode 150）。

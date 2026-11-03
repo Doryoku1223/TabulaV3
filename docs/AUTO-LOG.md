@@ -3,9 +3,13 @@
 > 每轮一行：轮次 / 主题 / 结果 / 出货包。主题轮换：序号 % 4 → 1=bug 排查，2=UI/交互统一，3=代码结构，0=待验项模拟器验证。
 > 07:00 后第一轮整理验收清单并暂停任务。
 
-本轮次序号：15（夜间收官）
+本轮次序号：16
 
 ## 日志
+
+- r157 / 主题0 待验项验证 / **P1 固定相册验通 + 实锤修复 DeckGalleryNavArgs 死字段回归**：播种 31 个 lq-pin-* 系统相册触发收纳 → 「其他图集→取出」持久化正确、重启生效，但**当场不刷新**——根因 r143 打包时 DeckGalleryNavArgs 的 pinnedRefreshKey/onReloadAlbums 调用方从不填充，DeckScreen 三处读点误读恒默认值拷贝（受害：取出不即时刷新/图库下拉刷新相册重读空转/进整理范围重读空转）。三处改回直参+删死字段；模拟器复验取出当场出现+计数即时扣减。单测 555/0/8 + dexdump 全量 DeckScreen 240/DeckContent 158 + aapt2 150/0.53.2 / 两清-r157-navargs死字段回归修复-0.53.2.apk。**探针事故记录**：清理时 root sed 改 tabula_prefs.xml 被 SharedPreferences 回写覆盖→UI 偏好重置（引导已重走，业务数据零损失）；31 探针相册文件+MediaStore 行+pin 记录已全清
+
+## 日志（15 号轮及之前）
 
 - r156 / 主题2 UI统一审计 / **r152 遗留项验通**：隔离区批量动作栏（长按勾选 → 顶栏"✕/已选 1 项/全选"+ 底栏"还原(绿)/删除(红)"图标纵排，与四清单/相册页同款，截图确认）；NAS 整理页入口定位遗留到下轮（"nas" 模式分支，切换入口待查）；零代码改动 / docs only
 
@@ -37,6 +41,10 @@
 - **非挂起的 ViewModel 动作 + 下拉刷新圈 = 必须配 awaitSettled**：refresh()/scanAndPlan() 内部 launch 不挂起，圈只靠 rememberRefreshAction 的 600ms 最短停留——新增任何刷新入口都要检查是否需要 await（已修：NAS 四清单 r150、隔离区 r155；全 App 刷新入口共 6 处已全部覆盖）。
 ## 项目知识积累（跨轮记忆，新发现的坑/规律/依赖关系记录在此）
 
+- **参数打包回归模式（r157 教训，必守）**：把参数打包进 data class 时，"字段进了 data class"≠"调用方填了值"——打包后必须逐字段 rg 核对**构造点是否填充**；否则调用方读到恒默认值、真直参被遮蔽，且编译器不报错（默认值合法）。r143 的 DeckGalleryNavArgs 就这样静默断了三条链路。
+- **root 改 shared_prefs 会被回写覆盖**：进程活着时 sed prefs 无效；即使 force-stop 后改，若改出畸形 XML，下次启动解析失败→SharedPreferences 退化为空 map→首次写盘把整份偏好重置。改 prefs 必须先 force-stop，改完 `cat` 校验 XML 完整性，最好用 app 自己的 UI 改。
+- **模拟器 MediaStore 播种/清理全套**：播种 = mkdir + push 文件 + `content call --uri content://media --method scan_file --arg <文件绝对路径>`（`cmd media_scanner` 服务不存在；`scan_volume` 会挂起）；清理 = 删文件后 `content delete --uri content://media/external/images/media --where "..."` 的 where 引号过不了两层 shell——把命令写进脚本 push 到 /data/local/tmp 再执行即可。MediaStore 库在 `com.google.android.providers.media.module/databases/external.db`（不是 com.android.*）。
+- **模拟器验证 P1 类 UI 状态**：31 个 1 图系统相册即可跨过 OTHER_ALBUMS_TRIGGER_THRESHOLD=30 触发「其他图集」收纳（收纳对象=系统相册中 ≤5 图者）。
 - 牌堆卡片堆的手势：上滑=标记（进回收站），下滑=归类到图集，左右=翻页（HANDOFF 0.1 与教程页一致）。
 - 回收站过滤是所有列表的必经层：任何新增的照片列表都要过 RecycleVisibility.keysOf/hide，否则软删项重启后复活（r114 教训）。
 - 熔断期 phoneOnly 强制空（Backlog.kt:118 设计）：四清单页面空≠数据丢失，瓦片数字来自缓存结论（r136 验证）。

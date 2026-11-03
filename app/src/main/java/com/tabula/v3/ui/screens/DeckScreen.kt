@@ -1286,8 +1286,13 @@ fun DeckScreen(
                     onNavigateToOtherAlbums = navArgs.onNavigateToOtherAlbums,
                     pendingCleanupCount = pendingCleanupCount,
                     onCleanupSourceImages = navArgs.onCleanupSourceImages,
-                    pinnedRefreshKey = navArgs.pinnedRefreshKey,
-                    onReloadAlbums = navArgs.onReloadAlbums,
+                    // 用直参（MainActivity:1176 传入的真值）。此前误用 navArgs.pinnedRefreshKey，
+                    // 而调用方构造 navArgs 时从不填这个字段（恒 0）——「取出」后 pinnedRefreshKey++
+                    // 踢不进去，AlbumsGridContent 的 remember 不重读，界面要重启 App 才刷新。
+                    pinnedRefreshKey = pinnedRefreshKey,
+                    // 同上：navArgs.onReloadAlbums 从不被调用方填充（恒空转），用直参
+                    // （loadAllData 由 resumeReloadTick 触发的那份）。
+                    onReloadAlbums = onReloadAlbums,
                     // 下拉刷新要真的重扫 NAS：这两个参数之前没传，刷新里 NAS 部分是空转，
                     // 所以"图库首页下拉刷新不起作用"。
                     onNasRefresh = { nasViewModel.scanAndPlan() },
@@ -1849,7 +1854,8 @@ fun DeckScreen(
     // 进「整理范围」时重读一次相册列表：在系统相册里新建/删除了相册之后，
     // 以前必须重启 App 才能看到（loadAllData 只在启动和权限变化时跑）。
     LaunchedEffect(showAlbumCleanupSheet) {
-        if (showAlbumCleanupSheet) navArgs.onReloadAlbums()
+        // 直参（见 AlbumsGridContent 调用处的注释）：navArgs.onReloadAlbums 从不被调用方填充。
+        if (showAlbumCleanupSheet) onReloadAlbums()
     }
 
     if (albumCleanupEngine != null) {
