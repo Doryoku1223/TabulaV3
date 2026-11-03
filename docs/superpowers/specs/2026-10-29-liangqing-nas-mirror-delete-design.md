@@ -2501,3 +2501,16 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
   全量重编后是 **243**。**寄存器门禁必须在全量构建上量**，否则会误判成"快撞 255 了"。
 - 单测 **555 / 0 failures / 8 skipped**。
 - 出货包 两清-r154-图集批量操作面板-0.52.20.apk（**包内实测** versionCode 147 / 0.52.20-liangqing）。
+
+155. ✅ **r155（夜间主题1·bug 排查）隔离区刷新圈未等 PROPFIND 结束（第 6 处同款问题）**
+- **走查发现**：r150 修了 NAS 四清单的"刷新圈只转 600ms"（`scanAndPlan` 内部 launch 不挂起），
+  但**隔离区是第 6 处被漏的**：`QuarantineScreen` 的刷新动作是 `{ vm.refresh() }`，而
+  `QuarantineViewModel.refresh()` 内部 `viewModelScope.launch` 不挂起——圈只转满
+  `rememberRefreshAction` 的 600ms 最短停留就消失，而隔离区 PROPFIND（2126 项）实测要更久。
+- **修复**：`QuarantineViewModel` 新增 `awaitSettled()`（snapshotFlow 等 state 离开 Loading，
+  与 NAS 侧 `awaitScanSettled()` 同款）；`QuarantineScreen` 刷新动作改为
+  `vm.refresh(); vm.awaitSettled()`。
+- **同轮走查无恙**：查看器 actions 槽接线（回收站还原→关闭查看器/删除→确认弹窗，RecycleBinScreen:489）、
+  快捷按钮拖动持久化链（拖动→状态+preferences 落盘→重启回读，MainActivity:1163-1168）。
+- 单测基线 **555/0/8**；`aapt2` 核对包内 148 / 0.53.0 与文件名一致（版本漂移门禁生效）。
+- 出货包 两清-r155-隔离区刷新await-0.53.0.apk（versionCode 148，功能变更升小版本）。

@@ -81,8 +81,11 @@ fun QuarantineScreen(onBack: () -> Unit) {
     LaunchedEffect(Unit) { vm.refresh() }
 
     // 下拉刷新：重新 PROPFIND 隔离区。带最短停留，避免本地几十毫秒返回后指示器一闪而过。
+    // 圈要转到 PROPFIND 真结束才收：refresh 内部是 launch 不挂起（r150 在 NAS 四清单
+    // 修过同款问题，隔离区是第 6 处被漏的）。
     val quarantineRefresh = com.tabula.v3.ui.components.rememberRefreshAction {
         vm.refresh()
+        vm.awaitSettled()
     }
 
     val listing = (vm.state as? QuarantineUiState.Listed)?.listing

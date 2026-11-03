@@ -16,6 +16,7 @@ import com.liangqing.photos.nas.WebDavNasClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -191,6 +192,17 @@ class QuarantineViewModel(application: Application) : AndroidViewModel(applicati
                 state = QuarantineUiState.Listed(listing)
             }
         }
+    }
+
+    /**
+     * 等待刷新/加载真正收尾（state 离开 Loading）。
+     * 隔离区的下拉刷新圈要用它——`refresh()` 内部是 launch 不挂起，不 await 的话
+     * 圈只转满最短停留时长（600ms）就消失，而隔离区 PROPFIND 实测更久。
+     * 这是 r150 在 NAS 四清单修过的同款问题，隔离区是第 6 处被漏的。
+     */
+    suspend fun awaitSettled() {
+        androidx.compose.runtime.snapshotFlow { state }
+            .first { it !is QuarantineUiState.Loading }
     }
 
     /**
