@@ -551,7 +551,7 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 | # | 方向 | 说明 | 量级 |
 |---|---|---|---|
 | ~~1~~ | ~~图库大网格接 mediaFeatures~~ | ✅ **r146 已做，但描述是错的**（spec 105 早就更正过：`featureLookup` 不用于画角标，图库页也没有照片大网格）。**真实缺口是四个清单页的网格不画角标** —— 已补 `CollectionEntry.badgeLabels()` + `BrowserItem.badges`。✅ **真机已验通（r150 补验）**：手机独有 342 项里筛出 127 项实况，每格右上角正常显示 "Live" | 已做 |
-| 2 | **DeckScreen 剩余拆分** | 2786 行还剩 gallery 装配段（`AlbumsGridContent` ~470 行，寄存器 222 无压力）与卡池/推荐逻辑——纯可读性收益，无急迫性 | 中 |
+| 2 | **DeckScreen 剩余拆分** | 2786 行还剩 gallery 装配段（`AlbumsGridContent` ~470 行，寄存器 222 无压力）与卡池/推荐逻辑——纯可读性收益，无急迫性。**✅ r158(夜间续) 已产出实测依赖图 + 一步到位 Runbook：[docs/DECK-GALLERY-GRID-PLAN.md](DECK-GALLERY-GRID-PLAN.md)**（三函数随迁/反向依赖为零/42 条 import 已核/全限定名免 import，照单执行即可；此前两败是因为没画图就动手） | 中 |
 | 3 | **MainActivity 拆分** | 2122 行：全部路由 + 软删/回收站/查看器回调。无寄存器压力 | 中 |
 | 4 | ~~回收站清空弹窗分相册明细~~ | ✅ **r147 已做**（spec 147）：纯函数 `RecycleClearSummary.lines()` 最多 3 行（含折叠行「另有 X 个相册 · Y 项」），相册归类复用 `RecycleGrouping.albumOf`；项数守恒由 8 条单测守着。模拟器 3 项/3 相册目视验过 | 已做 |
 | 5 | **NAS 备份状态提示** | App 内显示"上次备份/对齐时间"（数据已有：cacheSavedAtMillis）——需用户确认需求 | 小 |

@@ -3,9 +3,11 @@
 > 每轮一行：轮次 / 主题 / 结果 / 出货包。主题轮换：序号 % 4 → 1=bug 排查，2=UI/交互统一，3=代码结构，0=待验项模拟器验证。
 > 07:00 后第一轮整理验收清单并暂停任务。
 
-本轮次序号：18
+本轮次序号：19
 
 ## 日志
+
+- r158(夜间续2) / 主题3 代码结构 / **抽取依赖图实测 + Runbook 产出（docs only）**：AlbumsGridContent 夜间两败（r146/r161）的教训是"没画图就动手"——本轮用脚本对三函数（AlbumsGridContent/CleanupCheckpointEffects/AlbumBulkActionSheet）做剔除注释的逐符号溯源：互依仅 1 条（随迁即消）、反向依赖为零、需 import 42 条已逐一核对存在、DeckListKind/NasGalleryRow 在源码里本就是全限定名免 import。产出 docs/DECK-GALLERY-GRID-PLAN.md runbook（步骤+门禁+import 清单），日间照单执行。零代码改动 / docs only
 
 - r158(夜间续) / 主题2 UI审计 / **系统相册入口归因修正（docs only）**：8.1 表 r109 行「模拟器进不去系统相册页」的根因不是 AVD 无系统分区——`AlbumsGridContent` 调 `CategorizedAlbumsView(systemBuckets = null /* 简化：只显示 App 图集 */)` 有意关掉了系统相册区，SystemBucketRow 唯一入口不渲染（模拟器库实测有 500 张探针照片/500+ bucket，入口恢复即可验 r109 筛选栏）。HANDOFF 已修正。顺带验冷启动加载态：LoadingState 删除后「正在准备…」轻提示态 <1s 转瞬即逝未截到（纯文本渲染+编译已验+牌堆终态已验，不再追帧）。零代码改动 / docs only
 
@@ -45,6 +47,7 @@
 - **非挂起的 ViewModel 动作 + 下拉刷新圈 = 必须配 awaitSettled**：refresh()/scanAndPlan() 内部 launch 不挂起，圈只靠 rememberRefreshAction 的 600ms 最短停留——新增任何刷新入口都要检查是否需要 await（已修：NAS 四清单 r150、隔离区 r155；全 App 刷新入口共 6 处已全部覆盖）。
 ## 项目知识积累（跨轮记忆，新发现的坑/规律/依赖关系记录在此）
 
+- **跨文件抽取前先做"剔除注释的逐符号溯源"**：r146/r161 两败后，r158(夜间续2) 用脚本（strip 注释/字符串 → 每个标识符归到"DeckScreen import/文件内声明/同包/全限定名"四类）把依赖图量清楚，才发现实际依赖远比报错观感小（145 个编译错 ≠ 145 个依赖）。runbook 在 docs/DECK-GALLERY-GRID-PLAN.md。
 - **「系统相册」在本 App 的实现**：MediaStore bucket → `AlbumManager.refreshAlbumsFromSystem` 全部映射成 Album（502 个"相册"就是 bucket）；图库页的独立「系统相册」区（SystemBucketRow → SystemAlbumViewScreen）被 `AlbumsGridContent` 的 `systemBuckets = null`（注释"简化"）有意关闭——**SystemAlbumViewScreen（r109 筛选栏所在页）当前无任何入口**。若用户想要这个区/页，需把该参数接回真数据。
 - **参数打包回归模式（r157 教训，必守）**：把参数打包进 data class 时，"字段进了 data class"≠"调用方填了值"——打包后必须逐字段 rg 核对**构造点是否填充**；否则调用方读到恒默认值、真直参被遮蔽，且编译器不报错（默认值合法）。r143 的 DeckGalleryNavArgs 就这样静默断了三条链路。r158 补全审计另一半：**读取点也要逐字段核对是否真被使用**——"传下去但没人用"的参数链是重构丢失功能的常见掩体（currentImageAlbumIds 遮住了 V3.2.0 丢失的归类预选功能多个大版本）。
 - **r158 考古方法论**：判断"死代码"前先 `git log -S <符号>` + 在旧 tag 上 grep——死链可能遮着一个被无声砍掉的功能（恢复与否交给用户拍板，不要夜里自作主张补功能）。
