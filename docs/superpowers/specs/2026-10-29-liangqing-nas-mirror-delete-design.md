@@ -2462,3 +2462,27 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
 - **顺带**：`CollectionScreen` 的底栏容器从私有实现换成共享外壳，行为不变（无选中时仍是空渐变条 + 留白）。
 - 单测 **555 / 0 failures / 8 skipped**（UI 改动无新增单测）；dexdump：`DeckScreen` 243 / `TabulaApp` 167 未动。
 - 出货包 两清-r152-批量动作栏统一-0.52.18.apk（**包内实测** versionCode 145 / 0.52.18-liangqing）。
+
+153. ✅ **r153：回收站查看器并入全 App 唯一查看器（`SwipeableViewerOverlay`）**
+- **用户要求**：「UI 还是没有统一……能不能把回收站的查看器也统一了，整个 app 就用一套」。
+- **查清的事实**：全 App 只剩 `RecycleBinScreen` 还在用自绘的 `FullScreenViewer` + `RecycleBinImagePage`
+  （约 550 行重复的 Pager / 缩放 / HDR / 实况逻辑）；其余 8 个入口（相册页、系统相册、牌堆、隔离区、
+  NAS 独有、手机独有、大小不同）都已走 `SwipeableViewerOverlay`。
+- **修法**：
+  · `SwipeableViewerOverlay` 新增可选槽 `actions: (@Composable (ImageFile) -> Unit)?`，
+    渲染在底部信息胶囊上方；不传时布局与原来完全一致（其余页面零改动）。
+  · 回收站改为 `SwipeableViewerState(images = sortedImages, initialIndex, sourceRect)` +
+    `actions = { image -> 恢复 / 彻底删除 }`；格子在 `onGloballyPositioned` 里记坐标，
+    打开时构造 `SourceRect`，获得与其它页一致的 **Genie 入场**。
+  · 删除 `FullScreenViewer`、`RecycleBinImagePage`、`ViewerState` 及 Pager/Coil 的冗余 import（约 550 行）。
+- **验证**：
+  · 真机（23127PN0CC，r153 装机）：回收站点开一张 → 顶部 `1 / 3`、底部信息胶囊
+    （`1200 × 1443 · 248.5 KB · JPEG`）、动作「恢复 / 删除」；背景取样 ≈ RGB(12,12,13)，
+    与相册页查看器一致（95% 黑底）。
+  · 模拟器（emulator-5554）：点「恢复」→ 列表 3 → 2 项、查看器自动显示 `1 / 2`，无崩溃；
+    点「删除」→ 弹出「移入系统最近删除」确认框，取消后回到查看器。
+  · 单测 **555 / 0 failures / 8 skipped**；dexdump：`DeckScreen` 243、`TabulaApp` 166、
+    `RecycleBinScreen` 188、`SwipeableViewerOverlay` 90，均远低于 255。
+- **同时核对批量动作栏**：真机上相册页与手机独有页的动作文字 bounds 均为 `y=2544..2616`（同宽高），
+  确认 r152 的统一在真机生效；若仍有页面不一致，需用户指明具体页面。
+- 出货包 两清-r153-回收站查看器统一-0.52.19.apk（**包内实测** versionCode 146 / 0.52.19-liangqing）。

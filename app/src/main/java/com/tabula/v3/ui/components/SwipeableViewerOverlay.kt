@@ -20,7 +20,9 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -142,7 +144,12 @@ fun SwipeableViewerOverlay(
     showHdr: Boolean = false,
     showMotionPhoto: Boolean = false,
     playMotionSound: Boolean = true,
-    motionSoundVolume: Int = 100
+    motionSoundVolume: Int = 100,
+    /**
+     * 底部动作槽（回收站的还原 / 彻底删除）。传了就渲染在当前页下方；
+     * 只对本地图片页给值 —— 远端条目没有 ImageFile。
+     */
+    actions: (@Composable (ImageFile) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -502,9 +509,8 @@ fun SwipeableViewerOverlay(
 
         // 信息面板：默认收起，底部一枚胶囊；点开是半屏抽屉。
         // 视频的胶囊放在控制栏里（见 SwipeableImagePage / RemoteViewerPage 的 trailing），这里不重复渲染。
-        if (currentImage?.isVideo != true && currentRemote?.isViewerVideo() != true &&
-            !isExiting && readyForDismiss
-        ) {
+        val showInfoPill = currentImage?.isVideo != true && currentRemote?.isViewerVideo() != true
+        if (!isExiting && readyForDismiss && (actions != null || showInfoPill)) {
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -513,11 +519,17 @@ fun SwipeableViewerOverlay(
                     .padding(horizontal = 16.dp, vertical = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                MediaInfoPill(
-                    info = info,
-                    expanded = infoExpanded,
-                    onToggle = { infoExpanded = !infoExpanded }
-                )
+                if (actions != null && currentImage != null) {
+                    actions(currentImage)
+                    if (showInfoPill) Spacer(Modifier.height(12.dp))
+                }
+                if (showInfoPill) {
+                    MediaInfoPill(
+                        info = info,
+                        expanded = infoExpanded,
+                        onToggle = { infoExpanded = !infoExpanded }
+                    )
+                }
             }
         }
 

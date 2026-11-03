@@ -1,6 +1,5 @@
 package com.tabula.v3.ui.screens
 
-import android.content.pm.ActivityInfo
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
@@ -23,9 +22,6 @@ import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.PagerDefaults
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -100,6 +96,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -157,8 +154,9 @@ fun RecycleBinScreen(
     // 清空确认对话框
     var showClearDialog by remember { mutableStateOf(false) }
     
-    // 全屏查看状态
-    var viewerState by remember { mutableStateOf<ViewerState?>(null) }
+    // 全屏查看状态：与其它页面共用 SwipeableViewerOverlay（索引 + 源卡片位置给 Genie 入场）
+    var viewerIndex by remember { mutableStateOf<Int?>(null) }
+    var viewerRect by remember { mutableStateOf(com.tabula.v3.ui.components.SourceRect()) }
     
     // 多选模式状态
     var isSelectionMode by remember { mutableStateOf(false) }
@@ -226,9 +224,9 @@ fun RecycleBinScreen(
     }
 
     // 返回键处理
-    BackHandler(enabled = viewerState != null || isSelectionMode) {
+    BackHandler(enabled = viewerIndex != null || isSelectionMode) {
         when {
-            viewerState != null -> viewerState = null
+            viewerIndex != null -> viewerIndex = null
             isSelectionMode -> {
                 isSelectionMode = false
                 selectedImages = emptySet()
@@ -409,10 +407,12 @@ fun RecycleBinScreen(
                         val image = (cell as RecycleCell.Tile).image
                         val isSelected = selectedImages.contains(image.key)
                         
-                        // 使用 Box 包装并注册位置（窗口坐标系），仅多选模式下追踪位置
+                        // 使用 Box 包装并注册位置：多选模式给拖拽勾选，其它时候给查看器的 Genie 入场
+                        val tileCoordinates = remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
                         Box(
-                            modifier = if (isSelectionMode) {
-                                Modifier.onGloballyPositioned { coordinates ->
+                            modifier = Modifier.onGloballyPositioned { coordinates ->
+                                tileCoordinates.value = coordinates
+                                if (isSelectionMode) {
                                     val position = coordinates.positionInWindow()
                                     val size = coordinates.size
                                     dragSelectState.registerItemBounds(
@@ -425,7 +425,7 @@ fun RecycleBinScreen(
                                         )
                                     )
                                 }
-                            } else Modifier
+                            }
                         ) {
                             RecycleBinItem(
                                 image = image,
@@ -443,9 +443,19 @@ fun RecycleBinScreen(
                                             selectedImages + image.key
                                         }
                                     } else {
-                                        // 打开全屏查看
-                                        val index = sortedImages.indexOf(image)
-                                        viewerState = ViewerState(index)
+                                        // 打开全屏查看：源矩形给查看器做 Genie 入场
+                                        val rect = tileCoordinates.value?.takeIf { it.isAttached }?.boundsInRoot()
+                                        viewerRect = if (rect != null) {
+                                            com.tabula.v3.ui.components.SourceRect(
+                                                x = rect.left,
+                                                y = rect.top,
+                                                width = rect.width,
+                                                height = rect.height
+                                            )
+                                        } else {
+                                            com.tabula.v3.ui.components.SourceRect()
+                                        }
+                                        viewerIndex = sortedImages.indexOf(image)
                                     }
                                 },
                                 onLongClick = {
@@ -463,34 +473,29 @@ fun RecycleBinScreen(
             }
         }
 
-        // ========== 全屏图片查看器 ==========
-        AnimatedVisibility(
-            visible = viewerState != null,
-            enter = fadeIn() + scaleIn(initialScale = 0.9f),
-            exit = fadeOut() + scaleOut(targetScale = 0.9f)
-        ) {
-            viewerState?.let { state ->
-                FullScreenViewer(
+        // ========== 全屏图片查看器（全 App 统一 SwipeableViewerOverlay） ==========
+        viewerIndex?.let { index ->
+            com.tabula.v3.ui.components.SwipeableViewerOverlay(
+                viewerState = com.tabula.v3.ui.components.SwipeableViewerState(
                     images = sortedImages,
-                    initialIndex = state.initialIndex,
-                    onDismiss = { viewerState = null },
-                    onRestore = { image ->
-                        onRestore(image)
-                        // 如果删除完了就关闭查看器
-                        if (sortedImages.size <= 1) {
-                            viewerState = null
-                        }
-                    },
-                    onDelete = { image ->
-                        // 触发删除确认
-                        imageToDelete = image
-                    },
-                    showHdr = showHdrBadges,
-                    showMotionPhoto = showMotionBadges,
-                    playMotionSound = playMotionSound,
-                    motionSoundVolume = motionSoundVolume
-                )
-            }
+                    initialIndex = index.coerceIn(0, (sortedImages.size - 1).coerceAtLeast(0)),
+                    sourceRect = viewerRect
+                ),
+                onDismiss = { viewerIndex = null },
+                showHdr = showHdrBadges,
+                showMotionPhoto = showMotionBadges,
+                playMotionSound = playMotionSound,
+                motionSoundVolume = motionSoundVolume,
+                actions = { image ->
+                    RecycleViewerActions(
+                        onRestore = {
+                            onRestore(image)
+                            if (sortedImages.size <= 1) viewerIndex = null
+                        },
+                        onDelete = { imageToDelete = image }
+                    )
+                }
+            )
         }
 
         // 批量动作栏：与相册页/四清单/隔离区同一个外壳（渐变底 + 28dp 图标 + 13sp 文字纵排）
@@ -574,7 +579,7 @@ fun RecycleBinScreen(
                 imageToDelete?.let { image ->
                     onPermanentDelete(image)
                     if (deletedImages.size <= 1) {
-                        viewerState = null
+                        viewerIndex = null
                     }
                 }
                 imageToDelete = null
@@ -842,556 +847,65 @@ private fun RecycleBinItem(
 }
 
 /**
- * 全屏查看器状态
+ * 查看器底部的回收站动作：还原 / 彻底删除。
+ * 查看器本身用全 App 统一的 SwipeableViewerOverlay，这里只是它的 actions 槽内容。
  */
-private data class ViewerState(val initialIndex: Int)
-
-/**
- * 全屏图片查看器 - 支持左右滑动切换图片
- */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun FullScreenViewer(
-    images: List<ImageFile>,
-    initialIndex: Int,
-    onDismiss: () -> Unit,
-    onRestore: (ImageFile) -> Unit,
-    onDelete: (ImageFile) -> Unit,
-    showHdr: Boolean,
-    showMotionPhoto: Boolean,
-    playMotionSound: Boolean,
-    motionSoundVolume: Int
+private fun RecycleViewerActions(
+    onRestore: () -> Unit,
+    onDelete: () -> Unit
 ) {
     val context = LocalContext.current
-    val imageLoader = CoilSetup.getImageLoader(context)
-
-    // Pager 状态 - 用于滑动切换图片
-    val pagerState = rememberPagerState(
-        initialPage = initialIndex.coerceIn(0, images.lastIndex.coerceAtLeast(0)),
-        pageCount = { images.size }
-    )
-    
-    // 当前页面的缩放状态 - 用于控制 Pager 滑动
-    var currentPageZoom by remember { mutableFloatStateOf(1f) }
-    
-    // 多指触摸状态 - 用于立即禁用 Pager 滑动，避免缩放回弹
-    var isMultiTouchActive by remember { mutableStateOf(false) }
-    
-    // 当前显示的图片
-    val currentIndex = pagerState.currentPage
-    
-    // 页面切换时重置状态，避免状态卡住
-    LaunchedEffect(currentIndex) {
-        // 切换到新页面时，重置多指触摸状态和缩放状态
-        isMultiTouchActive = false
-        currentPageZoom = 1f
-    }
-    val displayImage = images.getOrNull(currentIndex)
-
-    val activity = context.findActivity()
-    val window = activity?.window
-    val originalColorMode = remember(window) { window?.colorMode ?: ActivityInfo.COLOR_MODE_DEFAULT }
-
-    androidx.compose.runtime.DisposableEffect(window) {
-        onDispose {
-            if (window != null) {
-                window.colorMode = originalColorMode
-            }
-        }
-    }
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceEvenly
     ) {
-        // 使用 HorizontalPager 实现左右滑动
-        // 当图片放大或双指触摸时禁用滑动，避免缩放回弹
-        HorizontalPager(
-            state = pagerState,
-            modifier = Modifier.fillMaxSize(),
-            userScrollEnabled = !isMultiTouchActive && currentPageZoom <= 1.05f,
-            key = { images.getOrNull(it)?.id ?: it },
-            // 添加 flingBehavior 确保滑动后对齐到页面，防止卡在两图之间
-            flingBehavior = PagerDefaults.flingBehavior(
-                state = pagerState,
-                snapPositionalThreshold = 0.35f  // 滑动超过35%就切换到下一页
-            )
-        ) { pageIndex ->
-            val pageImage = images.getOrNull(pageIndex)
-            if (pageImage != null) {
-                RecycleBinImagePage(
-                    image = pageImage,
-                    imageLoader = imageLoader,
-                    showHdr = showHdr,
-                    showMotionPhoto = showMotionPhoto,
-                    playMotionSound = playMotionSound,
-                    motionSoundVolume = motionSoundVolume,
-                    onDismiss = onDismiss,
-                    window = window,
-                    originalColorMode = originalColorMode,
-                    onZoomChanged = { zoom ->
-                        // 只更新当前页面的缩放状态
-                        if (pageIndex == pagerState.currentPage) {
-                            currentPageZoom = zoom
-                        }
-                    },
-                    onMultiTouchChanged = { isMultiTouch ->
-                        // 只更新当前页面的多指触摸状态
-                        if (pageIndex == pagerState.currentPage) {
-                            isMultiTouchActive = isMultiTouch
-                        }
-                    }
-                )
-            }
-        }
-
-        // 顶部渐变遮罩 + 关闭按钮 + 页码
-        Box(
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(Color.Black.copy(alpha = 0.5f), Color.Transparent)
-                    )
-                )
-                .statusBarsPadding()
-                .padding(horizontal = 8.dp, vertical = 8.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color.White.copy(alpha = 0.15f))
+                .clickable {
+                    HapticFeedback.lightTap(context)
+                    onRestore()
+                }
+                .padding(horizontal = 24.dp, vertical = 12.dp)
         ) {
-            IconButton(
-                onClick = onDismiss,
-                modifier = Modifier.align(Alignment.CenterStart)
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Close,
-                    contentDescription = "关闭",
-                    tint = Color.White
-                )
-            }
-            
+            Icon(
+                imageVector = Icons.Outlined.Restore,
+                contentDescription = "恢复",
+                tint = TabulaColors.SuccessGreen,
+                modifier = Modifier.size(28.dp)
+            )
             Text(
-                text = "${currentIndex + 1} / ${images.size}",
+                text = "恢复",
                 color = Color.White,
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.align(Alignment.Center)
+                fontSize = LqFont.Caption
             )
         }
 
-        // 底部操作栏
-        Box(
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.BottomCenter)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.6f))
-                    )
-                )
-                .navigationBarsPadding()
-                .padding(24.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color.White.copy(alpha = 0.15f))
+                .clickable {
+                    HapticFeedback.lightTap(context)
+                    onDelete()
+                }
+                .padding(horizontal = 24.dp, vertical = 12.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly
-            ) {
-                // 恢复按钮
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color.White.copy(alpha = 0.15f))
-                        .padding(horizontal = 24.dp, vertical = 12.dp)
-                        .combinedClickable(onClick = { displayImage?.let { onRestore(it) } })
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Restore,
-                        contentDescription = "恢复",
-                        tint = TabulaColors.SuccessGreen,
-                        modifier = Modifier.size(28.dp)
-                    )
-                    Text(
-                        text = "恢复",
-                        color = Color.White,
-                        fontSize = LqFont.Caption
-                    )
-                }
-                
-                // 删除按钮
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color.White.copy(alpha = 0.15f))
-                        .padding(horizontal = 24.dp, vertical = 12.dp)
-                        .combinedClickable(onClick = { displayImage?.let { onDelete(it) } })
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.DeleteForever,
-                        contentDescription = "彻底删除",
-                        tint = TabulaColors.DangerRed,
-                        modifier = Modifier.size(28.dp)
-                    )
-                    Text(
-                        text = "删除",
-                        color = Color.White,
-                        fontSize = LqFont.Caption
-                    )
-                }
-            }
-        }
-    }
-}
-
-/**
- * 回收站图片页面 - HorizontalPager 中的单个页面
- * 包含缩放、拖动、HDR/Live Photo 功能
- * 
- * 手势功能：
- * 1. 双指缩放：流畅丝滑，支持缩放到最大后再缩小回原比例
- * 2. 单击：原比例时退出大图；放大时先动画恢复原比例，再次单击才退出
- * 3. 双击：在原比例和放大之间切换
- * 4. 长按：HDR对比/Live Photo播放，松手后不退出
- * 5. 单指拖拽：放大后支持拖动查看
- * 6. 左右滑动：原比例下支持切换上/下一张
- */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun RecycleBinImagePage(
-    image: ImageFile,
-    imageLoader: coil.ImageLoader,
-    showHdr: Boolean,
-    showMotionPhoto: Boolean,
-    playMotionSound: Boolean,
-    motionSoundVolume: Int,
-    onDismiss: () -> Unit,
-    window: android.view.Window?,
-    originalColorMode: Int,
-    onZoomChanged: (Float) -> Unit = {},
-    onMultiTouchChanged: (Boolean) -> Unit = {}
-) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    
-    // 使用 Animatable 实现丝滑的缩放和位移动画
-    val animatedScale = remember { androidx.compose.animation.core.Animatable(1f) }
-    val animatedOffsetX = remember { androidx.compose.animation.core.Animatable(0f) }
-    val animatedOffsetY = remember { androidx.compose.animation.core.Animatable(0f) }
-    
-    var zoomSize by remember { mutableStateOf(Size.Zero) }
-    var lastTransformTime by remember { mutableLongStateOf(0L) }
-    
-    val minScale = 1f
-    val maxScale = 8f
-    val doubleTapScale = 3f
-    
-    // 当前缩放值（用于判断状态）
-    val currentScale = animatedScale.value
-    val currentOffset = Offset(animatedOffsetX.value, animatedOffsetY.value)
-    
-    // 当缩放变化时通知父组件
-    LaunchedEffect(currentScale) {
-        onZoomChanged(currentScale)
-    }
-
-    fun clampOffset(
-        offset: Offset,
-        scale: Float,
-        size: Size
-    ): Offset {
-        if (size.width <= 0f || size.height <= 0f) return Offset.Zero
-        val maxOffsetX = ((size.width * scale) - size.width).coerceAtLeast(0f) / 2f
-        val maxOffsetY = ((size.height * scale) - size.height).coerceAtLeast(0f) / 2f
-        return Offset(
-            x = offset.x.coerceIn(-maxOffsetX, maxOffsetX),
-            y = offset.y.coerceIn(-maxOffsetY, maxOffsetY)
-        )
-    }
-    
-    // 动画恢复到原比例
-    fun animateToOriginalScale() {
-        scope.launch {
-            launch {
-                animatedScale.animateTo(
-                    targetValue = minScale,
-                    animationSpec = androidx.compose.animation.core.spring(
-                        dampingRatio = 0.8f,
-                        stiffness = 400f
-                    )
-                )
-            }
-            launch {
-                animatedOffsetX.animateTo(
-                    targetValue = 0f,
-                    animationSpec = androidx.compose.animation.core.spring(
-                        dampingRatio = 0.8f,
-                        stiffness = 400f
-                    )
-                )
-            }
-            launch {
-                animatedOffsetY.animateTo(
-                    targetValue = 0f,
-                    animationSpec = androidx.compose.animation.core.spring(
-                        dampingRatio = 0.8f,
-                        stiffness = 400f
-                    )
-                )
-            }
-        }
-    }
-
-    // HDR / Live Photo 功能
-    val currentFeatures = rememberImageFeatures(
-        image = image,
-        enableHdr = showHdr,
-        enableMotion = showMotionPhoto
-    )
-    val isHdr = showHdr && (currentFeatures?.isHdr == true)
-    val currentMotionInfo = if (showMotionPhoto) currentFeatures?.motionPhotoInfo else null
-    var isHdrComparePressed by remember { mutableStateOf(false) }
-    var isLivePressed by remember { mutableStateOf(false) }
-    var isPressing by remember { mutableStateOf(false) }
-    var wasLongPressing by remember { mutableStateOf(false) }
-    val pressDelayMs = 80L
-
-    LaunchedEffect(isPressing, isHdr, currentMotionInfo) {
-        if (!isPressing) {
-            isHdrComparePressed = false
-            isLivePressed = false
-            return@LaunchedEffect
-        }
-        delay(pressDelayMs)
-        if (isPressing) {
-            // 优先级：Live Photo > HDR 对比
-            // 如果图片同时有 HDR 和 Live Photo，长按只播放 Live Photo
-            if (currentMotionInfo != null) {
-                isLivePressed = true
-                // 不触发 HDR 对比，保持 HDR 效果显示
-            } else if (isHdr) {
-                // 只有纯 HDR 图片（没有 Live Photo）才触发对比模式
-                isHdrComparePressed = true
-            }
-        }
-    }
-
-    val desiredColorMode = when {
-        isHdr && !isHdrComparePressed -> ActivityInfo.COLOR_MODE_HDR
-        isHdr && isHdrComparePressed -> ActivityInfo.COLOR_MODE_DEFAULT
-        else -> originalColorMode
-    }
-
-    LaunchedEffect(desiredColorMode, window) {
-        if (window != null) {
-            window.colorMode = desiredColorMode
-        }
-    }
-
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
-            // 双指缩放检测放在外层，让整个页面区域都能响应双指缩放
-            .pointerInput(Unit) {
-                awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false)
-                    
-                    do {
-                        val event = awaitPointerEvent()
-                        val pressedPointers = event.changes.filter { it.pressed }
-                        
-                        // 只在双指或更多手指时处理缩放
-                        if (pressedPointers.size >= 2) {
-                            onMultiTouchChanged(true)
-                            
-                            val zoomChange = event.calculateZoom()
-                            val panChange = event.calculatePan()
-                            val centroid = event.calculateCentroid(useCurrent = false)
-                            
-                            if (zoomChange != 1f || panChange != Offset.Zero) {
-                                lastTransformTime = android.os.SystemClock.uptimeMillis()
-                                
-                                val size = zoomSize
-                                val currentAnimScale = animatedScale.value
-                                val currentAnimOffset = Offset(animatedOffsetX.value, animatedOffsetY.value)
-                                val newScale = (currentAnimScale * zoomChange).coerceIn(minScale, maxScale)
-                                
-                                if (size.width > 0f && size.height > 0f) {
-                                    val center = Offset(size.width / 2f, size.height / 2f)
-                                    val scaleRatio = if (currentAnimScale == 0f) 1f else newScale / currentAnimScale
-                                    val panMultiplier = currentAnimScale.coerceIn(1f, maxScale)
-                                    val adjustedPan = Offset(panChange.x * panMultiplier, panChange.y * panMultiplier)
-                                    val newOffset = (currentAnimOffset + adjustedPan) + (centroid - center) * (1 - scaleRatio)
-                                    val clampedOffset = clampOffset(newOffset, newScale, size)
-                                    
-                                    scope.launch {
-                                        animatedScale.snapTo(newScale)
-                                        if (newScale <= minScale) {
-                                            animatedOffsetX.snapTo(0f)
-                                            animatedOffsetY.snapTo(0f)
-                                        } else {
-                                            animatedOffsetX.snapTo(clampedOffset.x)
-                                            animatedOffsetY.snapTo(clampedOffset.y)
-                                        }
-                                    }
-                                } else {
-                                    scope.launch {
-                                        animatedScale.snapTo(newScale)
-                                    }
-                                }
-                            }
-                            
-                            event.changes.forEach { it.consume() }
-                        }
-                    } while (event.changes.any { it.pressed })
-                    
-                    onMultiTouchChanged(false)
-                }
-            }
-            // 放大状态下的单指拖动也放在外层
-            .pointerInput(currentScale > 1.01f) {
-                if (currentScale > 1.01f) {
-                    detectDragGestures { change, dragAmount ->
-                        change.consume()
-                        lastTransformTime = android.os.SystemClock.uptimeMillis()
-                        if (zoomSize.width > 0f && zoomSize.height > 0f) {
-                            val latestScale = animatedScale.value
-                            val latestOffset = Offset(animatedOffsetX.value, animatedOffsetY.value)
-                            val panMultiplier = latestScale.coerceIn(1f, maxScale)
-                            val adjustedPan = Offset(dragAmount.x * panMultiplier, dragAmount.y * panMultiplier)
-                            val newOffset = latestOffset + adjustedPan
-                            val clampedOffset = clampOffset(newOffset, latestScale, zoomSize)
-                            scope.launch {
-                                animatedOffsetX.snapTo(clampedOffset.x)
-                                animatedOffsetY.snapTo(clampedOffset.y)
-                            }
-                        }
-                    }
-                }
-            },
-        contentAlignment = Alignment.Center
-    ) {
-        val aspectRatio = if (image.height > 0) {
-            image.width.toFloat() / image.height
-        } else {
-            1f
-        }
-        val containerRatio = maxWidth.value / maxHeight.value
-        val (targetWidth, targetHeight) = if (aspectRatio > containerRatio) {
-            maxWidth to (maxWidth / aspectRatio)
-        } else {
-            (maxHeight * aspectRatio) to maxHeight
-        }
-
-        Box(
-            modifier = Modifier
-                .size(targetWidth, targetHeight)
-                .onSizeChanged { size ->
-                    zoomSize = Size(size.width.toFloat(), size.height.toFloat())
-                }
-                .graphicsLayer {
-                    scaleX = currentScale
-                    scaleY = currentScale
-                    translationX = currentOffset.x
-                    translationY = currentOffset.y
-                    transformOrigin = TransformOrigin(0.5f, 0.5f)
-                }
-                // 单击/双击/长按只在图片区域有效（黑色区域点击不会退出）
-                .pointerInput(isHdr, currentMotionInfo) {
-                    detectTapGestures(
-                        onTap = {
-                            if (wasLongPressing) {
-                                wasLongPressing = false
-                                return@detectTapGestures
-                            }
-                            val timeSinceTransform = android.os.SystemClock.uptimeMillis() - lastTransformTime
-                            if (timeSinceTransform > 300) {
-                                val targetScale = animatedScale.targetValue
-                                if (targetScale > 1.05f) {
-                                    animateToOriginalScale()
-                                } else {
-                                    onDismiss()
-                                }
-                            }
-                        },
-                        onLongPress = {
-                            wasLongPressing = true
-                            isPressing = true
-                        },
-                        onPress = {
-                            isPressing = true
-                            tryAwaitRelease()
-                            if (isHdrComparePressed || isLivePressed) {
-                                wasLongPressing = true
-                            }
-                            isPressing = false
-                        },
-                        onDoubleTap = { tapOffset ->
-                            val targetScale = if (currentScale > 1.2f) minScale else doubleTapScale
-                            if (zoomSize.width <= 0f || zoomSize.height <= 0f) {
-                                scope.launch {
-                                    animatedScale.animateTo(
-                                        targetScale,
-                                        androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 400f)
-                                    )
-                                    animatedOffsetX.snapTo(0f)
-                                    animatedOffsetY.snapTo(0f)
-                                }
-                                return@detectTapGestures
-                            }
-                            if (targetScale <= minScale) {
-                                animateToOriginalScale()
-                            } else {
-                                val center = Offset(zoomSize.width / 2f, zoomSize.height / 2f)
-                                val scaleChange = targetScale / currentScale
-                                val newOffset = (currentOffset + (tapOffset - center) * (1 - scaleChange))
-                                val clampedOffset = clampOffset(newOffset, targetScale, zoomSize)
-                                scope.launch {
-                                    launch {
-                                        animatedScale.animateTo(
-                                            targetScale,
-                                            androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 400f)
-                                        )
-                                    }
-                                    launch {
-                                        animatedOffsetX.animateTo(
-                                            clampedOffset.x,
-                                            androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 400f)
-                                        )
-                                    }
-                                    launch {
-                                        animatedOffsetY.animateTo(
-                                            clampedOffset.y,
-                                            androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 400f)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    )
-                },
-            contentAlignment = Alignment.Center
-        ) {
-            AsyncImage(
-                model = ImageRequest.Builder(context)
-                    .data(image.uri)
-                    .crossfade(200)
-                    .build(),
-                contentDescription = image.displayName,
-                imageLoader = imageLoader,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxSize()
+            Icon(
+                imageVector = Icons.Outlined.DeleteForever,
+                contentDescription = "彻底删除",
+                tint = TabulaColors.DangerRed,
+                modifier = Modifier.size(28.dp)
             )
-
-            // 只有在长按时才显示 MotionPhotoPlayer，避免 TextureView 覆盖 HDR 图片
-            if (currentMotionInfo != null && isLivePressed) {
-                MotionPhotoPlayer(
-                    imageUri = image.uri,
-                    motionInfo = currentMotionInfo,
-                    modifier = Modifier.fillMaxSize(),
-                    playWhen = true,
-                    playAudio = playMotionSound,
-                    volumePercent = motionSoundVolume
-                )
-            }
+            Text(
+                text = "删除",
+                color = Color.White,
+                fontSize = LqFont.Caption
+            )
         }
     }
 }
