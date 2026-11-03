@@ -1,7 +1,7 @@
 package com.tabula.v3.ui.components
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -9,11 +9,13 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -35,7 +37,15 @@ import kotlinx.coroutines.launch
  *
  * 观感：Material3 的 `PullToRefreshBox` 只让指示器往下走，瓦片是钉死不动的 ——
  * 手指在往下拽、画面却只有一个小小的圈在动，很容易被当成"没拉动"。
- * 这里让内容自己跟着下拉位移、松手后弹簧回弹（[PullShift] + spring）。
+ * 这里让内容自己跟着走（[PullShift]）。
+ *
+ * **手感为什么不能叠第二层动画**：`distanceFraction` 本身就是 Material3 用 `Animatable`
+ * 驱动的 —— 手指在拉时它逐帧跟着走，松手时它自己带曲线地回落到 0。
+ * r148 在这里又套了一层 `animateFloatAsState` + 欠阻尼弹簧，于是：
+ * ① 拖动时每帧目标都在变，弹簧永远在追 → 内容落在手指后面；
+ * ② 那层弹簧阻尼 0.55，回到底还会冲过头约 8dp → 松手发软、晃两下才停。
+ * 现在改成**逐帧照抄**（`snapTo`），松手曲线直接用 M3 自己的；
+ * 只有"触发刷新"那一下例外 —— 见 [holdUntilZero]。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -49,18 +59,33 @@ fun PullRefreshGrid(
 ) {
     val state = rememberPullToRefreshState()
     val maxShiftPx = with(LocalDensity.current) { maxPullShift.toPx() }
+    val shift = remember { Animatable(0f) }
 
-    // distanceFraction 是 Material3 自己的进度（0 = 没拉，1 = 到了触发阈值），
-    // 已经带过阻尼插值，不是手指位移本身 —— 直接拿它当位移驱动，手感才和图库一致。
-    val shift by animateFloatAsState(
-        targetValue = PullShift.offsetPx(state.distanceFraction, maxShiftPx, refreshing),
-        // 0.55 的阻尼约冲过 12%：拉满 72dp 时弹过约 8dp，一眼能看出是"弹"而不是"滑回去"。
-        animationSpec = spring(
-            dampingRatio = 0.55f,
-            stiffness = Spring.StiffnessMedium
-        ),
-        label = "pullContentShift"
-    )
+    /**
+     * 刷新期间 Material3 会把进度**钉在 1**（好让指示器停在顶上），刷完才放它回落到 0。
+     * 不记这一笔的话，"刷新结束"那一帧照抄进度会让瓦片从顶上瞬移到下方 72dp 再弹回来。
+     * 所以：进刷新就扣住，等进度真的回到 0 再接手。
+     */
+    var holdUntilZero by remember { mutableStateOf(false) }
+    LaunchedEffect(refreshing) { if (refreshing) holdUntilZero = true }
+
+    LaunchedEffect(state, maxShiftPx, refreshing) {
+        snapshotFlow { state.distanceFraction to refreshing }
+            .collect { (fraction, isRefreshing) ->
+                if (holdUntilZero && !isRefreshing && fraction <= 0f) holdUntilZero = false
+                val target = when {
+                    holdUntilZero -> 0f
+                    else -> PullShift.offsetPx(fraction, maxShiftPx, isRefreshing)
+                }
+                if (target == 0f && shift.value > 0f && holdUntilZero) {
+                    // 只有这一瞬间用弹簧收 —— 直接赋值会从"拉满"硬跳到 0，看着像抽了一下。
+                    // 阻尼 0.9：几乎不过冲，收得住但不生硬。
+                    shift.animateTo(0f, spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow))
+                } else {
+                    shift.snapTo(target)
+                }
+            }
+    }
 
     // **modifier 必须原样透传**：调用方常传 `Modifier.weight(1f)`（例如四清单页要把底部
     // 批量动作栏留在屏内）。这里若再叠一个 `fillMaxSize()`，weight 会被吃掉，
@@ -76,7 +101,7 @@ fun PullRefreshGrid(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer { translationY = shift }
+                .graphicsLayer { translationY = shift.value }
         ) {
             content()
         }

@@ -1,9 +1,9 @@
 # 两清（LiangQing）交接文档
 
-> 最后更新：2026-11-03 · 当前提交 r148（代码提交 `a2d39f4`）· 最新包 `两清-r148-下拉刷新跟手回弹-0.52.14.apk`
+> 最后更新：2026-11-03 · 当前提交 r149 · 最新包 `两清-r149-下拉刷新零滞后-0.52.15.apk`
 > 仓库根目录：`C:\Users\Xingcong\Documents\Qoder\2026-10-29\79e8bb2c`
-> 分支：`master` · 版本：`versionCode = 141`，`versionName = "0.52.14-liangqing"`（**包内实测**，见第 3.1 节）
-> 单测基线：**561 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 148 条**
+> 分支：`master` · 版本：`versionCode = 142`，`versionName = "0.52.15-liangqing"`（**包内实测**，见第 3.1 节）
+> 单测基线：**561 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 149 条**
 
 ---
 
@@ -19,8 +19,8 @@ Kotlin + Jetpack Compose + Room + Coil，`minSdk 31` / `targetSdk 36`。
 
 ### 0.1 换手速览（新 agent 第一个 10 分钟）
 
-**现在在哪**：r148 已出货（`versionCode 141 / 0.52.14-liangqing`），HEAD 干净、工作区干净，
-单测 **561 / 0 failures / 8 skipped**，spec 到 **第 148 条**。真机**没连**，当前只有模拟器 `emulator-5554`。
+**现在在哪**：r149 已出货（`versionCode 142 / 0.52.15-liangqing`），HEAD 干净、工作区干净，
+单测 **561 / 0 failures / 8 skipped**，spec 到 **第 149 条**。真机**没连**，当前只有模拟器 `emulator-5554`。
 
 **最该做的三件事（按顺序）**
 1. 跑基线：`cmd //c ".\\gradlew.bat :app:testDebugUnitTest --rerun-tasks --console=plain"`，确认 561/0/8。
@@ -36,6 +36,8 @@ Kotlin + Jetpack Compose + Room + Coil，`minSdk 31` / `targetSdk 36`。
   超了是**装完点图标闪退、logcat 无应用栈**。
 - 图库页的下拉刷新指示器本来就看不见（`PullToRefreshBox` 从屏幕顶起算，被标题栏盖住），
   那里的"刷新有反应"靠瓦片位移（r148）；别当成新 bug 再去改。
+  **r149 已把瓦片位移改成逐帧 1:1 照抄 M3 进度**（滞后实测 0px）—— 再动这块前先读 spec 149，
+  别把第二层弹簧加回去；`holdUntilZero` 那个闩是为了刷新结束时不瞬移，删掉就会复现。
 
 ---
 
@@ -151,9 +153,15 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 
 ## 4. 版本与产物
 
-- 当前：`versionCode = 141`，`versionName = "0.52.14-liangqing"`（r146 起包内版本与文件名重新对上，见 3.1）
+- 当前：`versionCode = 142`，`versionName = "0.52.15-liangqing"`（r146 起包内版本与文件名重新对上，见 3.1）
 - ⚠️ **r131–r145 的包内部全是 `0.51.8 / versionCode 125`**（文件名与提交信息里的 0.51.9～0.52.11 从未写进构建文件）。
   想知道某个包真实是什么版本，用 `aapt2 dump badging`，别信文件名。
+- r149 已于 2026-11-03 出货：`两清-r149-下拉刷新零滞后-0.52.15.apk`（spec 149；
+  **用户对 r148 的二次反馈「还是不跟手」→ 去掉第二层弹簧**。r148 在 M3 的 `distanceFraction` 上又套了一层
+  `animateFloatAsState(spring 0.55)`，实测**落后手指 94.8px、约 340ms 才追上，松手来回摆**；
+  改成逐帧 `snapTo` 照抄 + 借 M3 自己的回落曲线，实测**全程滞后 0.0px、无震荡**。
+  新增 `holdUntilZero` 闩：M3 刷新期间把进度钉在 1，不记这笔会让瓦片在刷新结束时**瞬移到 72dp 再弹回**。
+  残留位移实测 799 → 799。单测 561/0/8，dexdump 门禁 DeckScreen 243 未碰。**真机手感待他判断**）
 - r148 已于 2026-11-03 出货：`两清-r148-下拉刷新跟手回弹-0.52.14.apk`（spec 148；
   **下拉刷新时瓦片跟着下滑、松手弹簧回弹**，图库页 / 相册页 / 系统相册 / 四清单 / 隔离区共用一处修正；
   M3 原来只动指示器、内容钉死，图库页的指示器还被标题栏压住，等于下拉没有反馈。
@@ -299,7 +307,7 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 | `ui/components/SwipeableViewerOverlay.kt` | **全 App 唯一查看器**：本地 `images` 或远端 `remoteItems`（`RemoteViewerEntry` 含 url/authHeader/facts/preview/localUri/aspectRatio）；翻页、页码、Genie 入场、双指缩放/双击 3x、信息胶囊+抽屉、`RemoteViewerPage`（三级加载、比例上报、视频鉴权播放）、`isViewerVideo()` |
 | `ui/components/MediaInfoSheet.kt` | 信息胶囊 `MediaInfoPill`、抽屉 `MediaInfoSheet`、**视频播放面 `VideoPlayerSurface`**（自绘控制栏、8 秒看门狗、`onAspectRatio` 回调、`bottomInset`） |
 | `ui/components/EmptyStateView.kt` | **全 App 统一空态**（图标圆底 + 标题 + 描述 + 可选动作） |
-| `ui/components/PullRefreshGrid.kt` | **下拉刷新统一入口**：`PullRefreshGrid(refreshing, onRefresh, modifier, maxPullShift = 72.dp, content)` —— `modifier` 必须**原样透传**给 `PullToRefreshBox`，否则 `Modifier.weight(1f)` 被吃掉、兄弟节点（如底部批量动作栏）被挤出屏幕（r121 踩过）。r148 起内容会**跟着下拉位移并弹簧回弹**（`state.distanceFraction` × 72dp → `graphicsLayer.translationY`，spring 0.55；刷新中强制归 0，否则 M3 把 fraction 钉在 1 会让瓦片悬着不动）。位移映射在 `PullShift.offsetPx()`，`PullShiftTest` 守边界。另有 `rememberRefreshAction(minVisibleMillis = 600, action)` 给刷新动画兜最短时长 |
+| `ui/components/PullRefreshGrid.kt` | **下拉刷新统一入口**：`PullRefreshGrid(refreshing, onRefresh, modifier, maxPullShift = 72.dp, content)` —— `modifier` 必须**原样透传**给 `PullToRefreshBox`，否则 `Modifier.weight(1f)` 被吃掉、兄弟节点（如底部批量动作栏）被挤出屏幕（r121 踩过）。r149 起内容是**逐帧 `snapTo` 照抄** M3 进度（实测滞后 0.0px），松手借 M3 自己的回落曲线，**不再叠第二层弹簧**；只有"触发刷新"那一下用一次性 spring(0.9) 收，并由 `holdUntilZero` 闩挡住"刷新结束时 fraction 仍被钉在 1"造成的瞬移。位移映射在 `PullShift.offsetPx()`，`PullShiftTest` 守边界。另有 `rememberRefreshAction(minVisibleMillis = 600, action)` 给刷新动画兜最短时长 |
 | `ui/components/BatchActionItem.kt` | **全 App 统一批量动作项**：`BatchActionItem`（28dp 图标 + 12sp 文字纵排）、`BatchActionRow`（SpaceEvenly） |
 | `ui/components/CategorizedAlbumsView.kt` | 图库页：`AppAlbumCard`(140dp)、`NasGalleryTile`(一行三个自适应)、`NasRowRemoteThumb`、`SectionHeader`、`OtherAlbumsCard` |
 | `ui/components/AlbumCleanupScopePage.kt` | 整理范围页（时间/相册/类型 + NAS 段） |
@@ -387,7 +395,8 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 | r140–r145 | **主函数寄存器大手术五轮（用户拍板）**：r140 合并 remember 证伪（不降）；r141 `DeckCleanupArgs` 打包 9 清理参数（**253→249 首次 <250**）；r142 `DeckDisplayArgs` 复用打包 10 参数（DeckContent 170→158）；r143 `DeckGalleryNavArgs` 打包 6 导航参数（249→244）；r144 loading+快捷操作打包（244→241）；r145 `DeckAlbumOpsArgs` 打包 5 图集回调（241→243——部分回调写主函数状态，构造点顺序调整）。**最终：主函数 243、DeckContent 158、DeckScreen.kt 2786 行**。规律：签名参数打包有效（降调用点实参+函数体存活参数双处）；抽纯计算/合并 remember 无效；抽 UI 子树最有效 |
 | r146 | **四清单角标 + 熔断文案 + 版本漂移纠正**：① `CollectionEntry.badgeLabels()`/`BrowserItem.badges` → 网格右上角画 "Live"/"录屏"（`null` 一律不画），补齐角标体系最后一处；② **熔断期「手机独有」「大小不同」不再谎报"没有多余项"** —— `Backlog` 熔断时强制给空清单，页面却说"没有"，改为 `blockedListNotice(block)` 分三种原因说明（模拟器目视验收）；③ **发现 r131–r145 共 15 轮的版本号从未写进 `build.gradle.kts`**（包内全是 0.51.8/125），本轮跳到 139/0.52.12 并给六件套补第 7 步 `aapt2` 硬核对。详见 spec 146 与第 3.1 节 |
 | r147 | **回收站「清空」确认弹窗显示分相册明细**：纯函数 `RecycleClearSummary.lines()`（项数降序、同量按名、最多 3 行含折叠行「另有 X 个相册 · Y 项」），相册归类复用 `RecycleGrouping.albumOf`；`RecycleBinScreen` 清空正文接上。去向语义未动（仍为移入系统最近删除、30 天可恢复）。`RecycleClearSummaryTest` 8 条含守恒 |
-| r148 | **下拉刷新跟手回弹**：`PullRefreshGrid` 里的内容改为随 `state.distanceFraction` × 72dp 下滑，松手用 spring（damping 0.55）回弹；刷新中强制归 0（M3 会把 fraction 钉在 1，不归零就悬着不动）。位移映射抽 `PullShift.offsetPx()` + `PullShiftTest` 7 条。图库 / 相册 / 系统相册 / 四清单 / 隔离区同一处生效 |
+| r148 | **下拉刷新跟手回弹**：`PullRefreshGrid` 里的内容改为随 `state.distanceFraction` × 72dp 下滑，松手用 spring（damping 0.55）回弹；刷新中强制归 0（M3 会把 fraction 钉在 1，不归零就悬着不动）。位移映射抽 `PullShift.offsetPx()` + `PullShiftTest` 7 条。图库 / 相册 / 系统相册 / 四清单 / 隔离区同一处生效。**⚠️ 这层的第二层弹簧已被 r149 移除** |
+| r149 | **下拉刷新去二次弹簧（用户二次反馈"还是不跟手"）**：r148 在 M3 的 `distanceFraction` 上又套了 `animateFloatAsState(spring 0.55)`，实测落后手指 **94.8px / 约 340ms** 才追上、松手来回摆；改成逐帧 `snapTo` 照抄 + 借 M3 自己的回落曲线，实测**滞后 0.0px、无震荡**。新增 `holdUntilZero` 闩防"刷新结束时瞬移到 72dp 再弹回"。**material3 1.3.1 的 `PullToRefreshState` 只有 `distanceFraction/isAnimating/animateTo*/snapTo`，没有原始手指距离** —— 想按真实手指位移做 rubber-band 得换 API 或自绘手势（见第 8 节方向 7） |
 
 ### 7.1 如何复查「闪退但没栈」类问题（r120 的方法，务必保留）
 
@@ -447,7 +456,8 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 | r146 | 熔断期「手机独有」「大小不同」的文案 | ✅ **模拟器已目视验收**（MATCH_RATE_TOO_LOW 态）；真机上若也处于熔断，看同一处 |
 | r146 | 四清单网格的 Live/录屏 角标 | **本环境无法验**：深扫 0 命中 + 模拟器手机独有被熔断扣住。真机上等手机独有里出现实况/录屏项时复验；用户若判为死代码可撤掉 |
 | r147 | 回收站清空弹窗的分相册明细 | ✅ **模拟器已目视验收**（3 项 / 3 相册）。**尚未验的只有折叠分支**：相册数 >3 时最后一行「另有 X 个相册 · Y 项」只有单测覆盖（模拟器素材不够）。真机上回收站项数多，一打开就能看到 |
-| r148 | 下拉刷新时瓦片跟手下滑 + 回弹（图库 / 相册 / 系统相册 / 四清单 / 隔离区） | ✅ **模拟器已验**：拖动中 `新建图集` 799→988（+189px，72dp 上限）、松手精确回 799；相册页照片顶边 337→408。回弹过冲靠临时日志量（截图帧太稀）—— 真机上看手感，要改就动 `dampingRatio` / `maxPullShift` |
+| r148 | 下拉刷新时瓦片跟手下滑 + 回弹（图库 / 相册 / 系统相册 / 四清单 / 隔离区） | 模拟器已验（拖动中 `新建图集` 799→988、松手回 799）。**手感部分被 r149 取代**，看下一行 |
+| r149 | 下拉刷新零滞后（同一批 5 类页面） | 模拟器已量化：全程滞后 0.0px、无震荡、无残留位移。**真机手感待他判断** —— 若还嫌不跟手，下一个原因几乎必然是"上限"（见方向 7），不是弹簧 |
 
 ### UI/交互不统一审计（~~删除线~~ = 已处理）
 
@@ -479,6 +489,7 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 | 4 | ~~回收站清空弹窗分相册明细~~ | ✅ **r147 已做**（spec 147）：纯函数 `RecycleClearSummary.lines()` 最多 3 行（含折叠行「另有 X 个相册 · Y 项」），相册归类复用 `RecycleGrouping.albumOf`；项数守恒由 8 条单测守着。模拟器 3 项/3 相册目视验过 | 已做 |
 | 5 | **NAS 备份状态提示** | App 内显示"上次备份/对齐时间"（数据已有：cacheSavedAtMillis）——需用户确认需求 | 小 |
 | 6 | **2 万项列表性能** | 图库网格已 remember 缓存 BrowserItem；如用户报卡顿再 profiling，别提前优化 | 视反馈 |
+| 7 | **下拉刷新过阈值后的"死区"**（r149 量出来的，未拍板） | 到触发阈值后 `frac` 从 1.0 涨到 1.88 —— **手指再多走约 70dp，内容一动不动钉在 72dp**。三个候选：① 超阈值后带阻力继续走（rubber-band，总位移封顶 ~100dp）；② 直接提高 `maxPullShift`；③ 降低 `positionalThreshold` 让上限早点到。⚠️ material3 1.3.1 拿不到原始手指距离，①③ 要换 API 或自绘手势，②最便宜 | 小～中 |
 
 ### 下一步路线（建议顺序）
 
@@ -597,33 +608,39 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
 
 ---
 
-## 13. 交接时的即时状态（2026-11-03 · r148）
+## 13. 交接时的即时状态（2026-11-03 · r149）
 
 **本轮做了什么（证据级别）**
-- ✅ **下拉刷新时瓦片跟手下滑、松手弹簧回弹**（用户报障）：全部在 `ui/components/PullRefreshGrid.kt` 一处，
-  图库主页 / App 图集详情 / 系统相册页 / 四份 NAS 清单 / 隔离区同时生效，调用方零改动。
-  · **模拟器实测**：图库页 9 秒长按拖动中 `uiautomator dump` → `新建图集` y **799 → 988**
-    （+189px = 72dp 上限，说明跟手到顶）；松手后回到 **799** 恰好原位，无残留位移。
-    相册页（系统相册 Camera）截图：照片顶边 337 → 408，M3 指示器同屏出现。
-  · **回弹不能靠截图帧验**（screenrecord 在静止段只出 5–6fps，609→420 一步跳过）：
-    临时在组件里打 `shift` 日志逐帧量到 `16 → 184`（下拉）→ **-18.6**（过冲约 7dp）→ `2.6` → `0`，验完即撤。
-  · **提醒**：图库页的 M3 指示器本来就看不见（`PullToRefreshBox` 从屏幕顶起算，被标题栏盖住），
-    所以那里“刷新有反应”全靠瓦片动。觉得弹过头/太黏就调 `dampingRatio`（现 0.55）或 `maxPullShift`（现 72dp）。
+- ✅ **下拉刷新"还是不跟手"的二次反馈 → 根因是叠了两层动画**（用户报障，逐字拆成两个时刻让他选，他两个都选）：
+  r148 在 M3 的 `distanceFraction`（本身已由 `Animatable` 逐帧跟手、松手自带曲线回落）之上，
+  又套了一层 `animateFloatAsState(spring 0.55, StiffnessMedium)`。
+  现在改成逐帧 `snapTo` 照抄，只有"触发刷新"那一下用一次性短弹簧收（damping 0.9）。
+  · **同一段 2.5s 慢速下拉，改前改后各跑一次逐帧日志**（临时日志，验完已撤）：
+    改后 `frac=0.010 → 1.882` 全程 `actual == target`，**滞后 0.0px**；
+    改前 `frac=0.634` 时内容还在 `0.0`、`frac=1.184`（已到顶）时 `actual=94.2` → **落后 94.8px / 约 340ms**，
+    松手后 `1.0 → 0.5 → 2.3 → -0.1 → -0.4 → 200.1` 来回摆 —— 正是他说的"太软/过冲"。
+  · 残留位移：`新建图集` 静止 y=799 → 下拉并刷新结束后 y=799。
+- ✅ **`holdUntilZero` 闩**：M3 刷新期间把进度钉在 1，刷完才放回落到 0。
+  少了这一笔，"刷新结束"那一帧照抄进度会让瓦片**从顶上瞬移到 72dp 再弹回来**（实测日志确认闩生效）。
+- ⚠️ **量出来但本轮没改**：过阈值后手指再多走约 70dp，内容一动不动 —— 这是 72dp **上限**造成的另一种"不跟手"，
+  与弹簧无关。三个候选写进第 8 节方向 7，**等用户拍板**。本轮刻意不混改，是为了分清哪一下生效。
+- ⚠️ **一次未复现的进程死亡**：05:08:44 `Killing …com.liangqing.photos (adj 0): user request after error`，
+  但 crash 缓冲区、dropbox、App 内 `last-crash.txt`（仍是 11-02 12:11 的旧文件）**都没有新栈**；
+  之后两次重跑同一路径（启动 → 点图库 → 下拉刷新）pid 稳定。**原因未查明，别当成已解决。**
 
 **仓库状态**
-- HEAD = r148 提交；工作区干净。单测 **561 / 0 / 8**。spec 到 **148**。
-- 根目录最新包 `两清-r148-下拉刷新跟手回弹-0.52.14.apk`（包内实测 141 / 0.52.14-liangqing）。
-- **真机仍未连上**（`adb devices` 只有 `emulator-5554`）—— 路线第 1 项「真机回归」仍无法推进。
-- 模拟器已装 r148（141 / 0.52.14）：图库下拉 / 相册页下拉路径实测可达。
-- dexdump 体检：`DeckScreen` 243（与 r145–r147 持平，远低于 255），本轮未碰牌堆。
+- HEAD = r149 提交；工作区干净。单测 **561 / 0 / 8**（`PullShiftTest` 7 条全保留，签名未变）。spec 到 **149**。
+- 根目录最新包 `两清-r149-下拉刷新零滞后-0.52.15.apk`（`aapt2` 实测包内 142 / 0.52.15-liangqing）。
+- **真机仍未连上**（只有 `emulator-5554`）—— 路线第 1 项「真机回归」继续挂着。
+- 模拟器已装 r149。**注意模拟器冷启动很慢**（本次 `Displayed … +10s852ms`），
+  脚本化操作前等够时间，否则会点到桌面（本轮踩过：tap 落在 launcher 上）。
+- dexdump 体检：`DeckScreen` 243（持平），本轮只动 `PullRefreshGrid.kt`。
 
 **下一手的三个提醒**
-1. 交接文档的「可完善方向」表**要先核代码再动手**（r146 就拆到一条描述错误的前提）。
-   剩的小量级：方向 5（NAS 备份状态提示，**先问用户要不要**）、方向 3（MainActivity 2122 行拆分）、
-   方向 2（DeckScreen 剩余 gallery 装配段，寄存器 222 无压力）。
+1. **手感类反馈先拆"时刻"再动手**：他这次一句话里含两个时刻（拉的过程 / 松手回弹），摊开让他选，
+   两个都中 → 一个根因。逐帧日志比截图可靠（screenrecord 静止段只有 5–6fps，量不到滞后）。
 2. 模拟器上**凡是依赖 `phoneOnly`/`sizeMismatch` 的功能都无法目视验收**（结构性熔断：499 张照片对 3 万 NAS 项）。
-   回收站/图库/设置这类不依赖熔断的页面可以正常拆。
-3. 报"已修复"前先跑一次取证命令（`aapt2` / `dexdump` / `sqlite3` / 截图）。
+3. 报"已修复"前先跑一次取证命令（`aapt2` / `dexdump` / `sqlite3` / 截图 / 逐帧日志）。
 
 ---
 
