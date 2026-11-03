@@ -1,9 +1,9 @@
 # 两清（LiangQing）交接文档
 
-> 最后更新：2026-11-03 · 当前提交 r147 · 最新包 `两清-r147-回收站清空分相册明细-0.52.13.apk`
+> 最后更新：2026-11-03 · 当前提交 r148 · 最新包 `两清-r148-下拉刷新跟手回弹-0.52.14.apk`
 > 仓库根目录：`C:\Users\Xingcong\Documents\Qoder\2026-10-29\79e8bb2c`
-> 分支：`master` · 版本：`versionCode = 140`，`versionName = "0.52.13-liangqing"`（**包内实测**，见第 3.1 节）
-> 单测基线：**554 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 147 条**
+> 分支：`master` · 版本：`versionCode = 141`，`versionName = "0.52.14-liangqing"`（**包内实测**，见第 3.1 节）
+> 单测基线：**561 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 148 条**
 
 ---
 
@@ -87,7 +87,7 @@ ADB="C:/Users/Xingcong/AppData/Local/Programs/scrcpy/adb.exe"
 #    必须写成 `cmd //c ".\\gradlew.bat ..."`（cmd 没把当前目录当搜索路径）。
 cmd //c ".\\gradlew.bat :app:compileDebugKotlin --console=plain"
 
-# 全量单测（基线 554 / 0 failures / 8 skipped）
+# 全量单测（基线 561 / 0 failures / 8 skipped）
 cmd //c ".\\gradlew.bat :app:testDebugUnitTest --console=plain"
 # ⚠️ 上一次跑过且源码未变时任务会 UP-TO-DATE（等于没跑），要真跑加 --rerun-tasks；
 #    单类调试用 `--tests com.tabula.v3.ui.screens.XxxTest`（通配符 *Xxx* 在 r147 抠不到类）
@@ -131,9 +131,14 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 
 ## 4. 版本与产物
 
-- 当前：`versionCode = 140`，`versionName = "0.52.13-liangqing"`（r146 起包内版本与文件名重新对上，见 3.1）
+- 当前：`versionCode = 141`，`versionName = "0.52.14-liangqing"`（r146 起包内版本与文件名重新对上，见 3.1）
 - ⚠️ **r131–r145 的包内部全是 `0.51.8 / versionCode 125`**（文件名与提交信息里的 0.51.9～0.52.11 从未写进构建文件）。
   想知道某个包真实是什么版本，用 `aapt2 dump badging`，别信文件名。
+- r148 已于 2026-11-03 出货：`两清-r148-下拉刷新跟手回弹-0.52.14.apk`（spec 148；
+  **下拉刷新时瓦片跟着下滑、松手弹簧回弹**，图库页 / 相册页 / 系统相册 / 四清单 / 隔离区共用一处修正；
+  M3 原来只动指示器、内容钉死，图库页的指示器还被标题栏压住，等于下拉没有反馈。
+  模拟器实测：拖动中 `新建图集` 799→988（+189px = 72dp 上限）、松手精确回到 799；
+  回弹过冲约 7dp（临时日志量到 -18.6px 后回正）；单测 561/0/8。真机手感待调/待验）
 - r147 已于 2026-11-03 出货：`两清-r147-回收站清空分相册明细-0.52.13.apk`（spec 147；
   **回收站「清空」确认弹窗显示分相册明细** —— 新增纯函数 `ui/screens/RecycleClearSummary.kt`（项数降序、
   同量按名、超 3 行折叠为「另有 X 个相册 · Y 项」）+ `RecycleBinScreen` 清空正文接上；
@@ -196,7 +201,7 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 - r124 已于 2026-11-03 出货：`两清-r124-手机独有软删与底栏统一-0.51.3.apk`（spec 122；
   手机独有删除改走相册页软删链路（App 回收站 + createDeleteRequest）+ 四清单底栏统一相册页形态；
   手机独有端到端待真机复验——模拟器被熔断挡住）
-- 根目录现存 **10 个包**（2026-11-03 实测）：**r138–r147**。r137 及更早的包已不在根目录
+- 根目录现存 **11 个包**（2026-11-03 实测）：**r138–r148**。r137 及更早的包已不在根目录
   （本轮接手时就是这样，非本轮删除；历史上已多次发生，见本节末的"旧包一律保留"约定）。
   ⚠️ 本节上一版记的是"22 个（r100–r123）"，而 23:02 时 r100–r111 确实还在；
   23:15 再看已全部消失。**不是我删的**（本轮我只新增 r123，未执行任何删除 APK 的命令），
@@ -274,7 +279,7 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 | `ui/components/SwipeableViewerOverlay.kt` | **全 App 唯一查看器**：本地 `images` 或远端 `remoteItems`（`RemoteViewerEntry` 含 url/authHeader/facts/preview/localUri/aspectRatio）；翻页、页码、Genie 入场、双指缩放/双击 3x、信息胶囊+抽屉、`RemoteViewerPage`（三级加载、比例上报、视频鉴权播放）、`isViewerVideo()` |
 | `ui/components/MediaInfoSheet.kt` | 信息胶囊 `MediaInfoPill`、抽屉 `MediaInfoSheet`、**视频播放面 `VideoPlayerSurface`**（自绘控制栏、8 秒看门狗、`onAspectRatio` 回调、`bottomInset`） |
 | `ui/components/EmptyStateView.kt` | **全 App 统一空态**（图标圆底 + 标题 + 描述 + 可选动作） |
-| `ui/components/PullRefreshGrid.kt` | **下拉刷新统一入口**：`PullRefreshGrid(refreshing, onRefresh, modifier, content)` —— `modifier` 必须**原样透传**给 `PullToRefreshBox`，否则 `Modifier.weight(1f)` 被吃掉、兄弟节点（如底部批量动作栏）被挤出屏幕（r121 踩过）。另有 `rememberRefreshAction(minVisibleMillis = 600, action)` 给刷新动画兜最短时长 |
+| `ui/components/PullRefreshGrid.kt` | **下拉刷新统一入口**：`PullRefreshGrid(refreshing, onRefresh, modifier, maxPullShift = 72.dp, content)` —— `modifier` 必须**原样透传**给 `PullToRefreshBox`，否则 `Modifier.weight(1f)` 被吃掉、兄弟节点（如底部批量动作栏）被挤出屏幕（r121 踩过）。r148 起内容会**跟着下拉位移并弹簧回弹**（`state.distanceFraction` × 72dp → `graphicsLayer.translationY`，spring 0.55；刷新中强制归 0，否则 M3 把 fraction 钉在 1 会让瓦片悬着不动）。位移映射在 `PullShift.offsetPx()`，`PullShiftTest` 守边界。另有 `rememberRefreshAction(minVisibleMillis = 600, action)` 给刷新动画兜最短时长 |
 | `ui/components/BatchActionItem.kt` | **全 App 统一批量动作项**：`BatchActionItem`（28dp 图标 + 12sp 文字纵排）、`BatchActionRow`（SpaceEvenly） |
 | `ui/components/CategorizedAlbumsView.kt` | 图库页：`AppAlbumCard`(140dp)、`NasGalleryTile`(一行三个自适应)、`NasRowRemoteThumb`、`SectionHeader`、`OtherAlbumsCard` |
 | `ui/components/AlbumCleanupScopePage.kt` | 整理范围页（时间/相册/类型 + NAS 段） |
@@ -312,8 +317,10 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
   统一为「**移入系统最近删除**」，系统再弹一次确认。**小米系走 `createDeleteRequest`**
   （文件进 `/sdcard/DCIM/.globalTrash/`，小米相册「最近删除」可见），其他厂商走 `createTrashRequest`。
   想真正释放空间要在系统相册的「最近删除」里再删一次。
-- **下拉刷新（r118–r119）**：图库主页 + 所有相册页 + 四个 NAS 清单页全部可下拉，
-  走 `PullRefreshGrid`；刷新会真正重查（相册重载 / NAS 重扫），动画至少 600ms 避免"闪一下"。**真机逐页待复核**。
+- **下拉刷新（r118–r119，观感 r148）**：图库主页 + 所有相册页 + 四个 NAS 清单页全部可下拉，
+  走 `PullRefreshGrid`；刷新会真正重查（相册重载 / NAS 重扫），动画至少 600ms 避免"闪一下"。
+  r148 起**瓦片会跟着手指下滑、松手弹簧回弹**（此前 M3 只动指示器，图库页的指示器还被标题栏盖住，
+  看起来像没反应）。**真机手感待复核**：弹过头/太黏就调 `dampingRatio` 或 `maxPullShift`。
 - **系统相册页（r109）**：补了与相册详情页同一套筛选/排序栏，查看器翻页范围跟筛选结果走。
 - **自动扫描节流**：冷启动默认 15 分钟间隔（可设每次都扫/15/30/仅手动）；
   手动刷新永远立即扫；扫描失败不记时刻故必重试。
@@ -360,6 +367,7 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 | r140–r145 | **主函数寄存器大手术五轮（用户拍板）**：r140 合并 remember 证伪（不降）；r141 `DeckCleanupArgs` 打包 9 清理参数（**253→249 首次 <250**）；r142 `DeckDisplayArgs` 复用打包 10 参数（DeckContent 170→158）；r143 `DeckGalleryNavArgs` 打包 6 导航参数（249→244）；r144 loading+快捷操作打包（244→241）；r145 `DeckAlbumOpsArgs` 打包 5 图集回调（241→243——部分回调写主函数状态，构造点顺序调整）。**最终：主函数 243、DeckContent 158、DeckScreen.kt 2786 行**。规律：签名参数打包有效（降调用点实参+函数体存活参数双处）；抽纯计算/合并 remember 无效；抽 UI 子树最有效 |
 
 | r146 | **四清单角标 + 熔断文案 + 版本漂移纠正**：① `CollectionEntry.badgeLabels()`/`BrowserItem.badges` → 网格右上角画 "Live"/"录屏"（`null` 一律不画），补齐角标体系最后一处；② **熔断期「手机独有」「大小不同」不再谎报"没有多余项"** —— `Backlog` 熔断时强制给空清单，页面却说"没有"，改为 `blockedListNotice(block)` 分三种原因说明（模拟器目视验收）；③ **发现 r131–r145 共 15 轮的版本号从未写进 `build.gradle.kts`**（包内全是 0.51.8/125），本轮跳到 139/0.52.12 并给六件套补第 7 步 `aapt2` 硬核对。详见 spec 146 与第 3.1 节 |
+| r148 | **下拉刷新跟手回弹**：`PullRefreshGrid` 里的内容改为随 `state.distanceFraction` × 72dp 下滑，松手用 spring（damping 0.55）回弹；刷新中强制归 0（M3 会把 fraction 钉在 1，不归零就悬着不动）。位移映射抽 `PullShift.offsetPx()` + `PullShiftTest` 7 条。图库 / 相册 / 系统相册 / 四清单 / 隔离区同一处生效 |
 
 ### 7.1 如何复查「闪退但没栈」类问题（r120 的方法，务必保留）
 
@@ -418,6 +426,7 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 | r123 | 清空回收站 → 小米相册「最近删除」可见 | 已在真机端到端验过一次；用户再自己删一张复验 |
 | r146 | 熔断期「手机独有」「大小不同」的文案 | ✅ **模拟器已目视验收**（MATCH_RATE_TOO_LOW 态）；真机上若也处于熔断，看同一处 |
 | r146 | 四清单网格的 Live/录屏 角标 | **本环境无法验**：深扫 0 命中 + 模拟器手机独有被熔断扣住。真机上等手机独有里出现实况/录屏项时复验；用户若判为死代码可撤掉 |
+| r148 | 下拉刷新时瓦片跟手下滑 + 回弹（图库 / 相册 / 系统相册 / 四清单 / 隔离区） | ✅ **模拟器已验**：拖动中 `新建图集` 799→988（+189px，72dp 上限）、松手精确回 799；相册页照片顶边 337→408。回弹过冲靠临时日志量（截图帧太稀）—— 真机上看手感，要改就动 `dampingRatio` / `maxPullShift` |
 | r147 | 回收站清空弹窗的分相册明细 | ✅ **模拟器已目视验收**（3 项 / 3 相册）。**尚未验的只有折叠分支**：相册数 >3 时最後一行「另有 X 个相册 · Y 项」只有单测覆盖（模拟器素材不够）。真机上回收站项数多，一打开就能看到 |
 
 ### UI/交互不统一审计（~~删除线~~ = 已处理）
@@ -553,11 +562,11 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
 
 1. 读本文件全文（尤其第 1、3.1、7.1、8、10 节）。
 2. 跑一次基线：`cmd //c ".\\gradlew.bat :app:testDebugUnitTest --rerun-tasks --console=plain"`，
-   确认 **554 / 0 failures / 8 skipped**。
+   确认 **561 / 0 failures / 8 skipped**。
 3. 看第 8 节：**「已实现但尚未真机验收」那张表**是当前最该推进的 —— 让用户按表逐项过一遍，
    收到问题再修。**A3（真机熔断验收）** 需要一次成功的真实扫描；大手术（DeckScreen 寄存器）已收官，
    主函数 243 / 余量 12，**每轮出货前跑一次 dexdump 体检**即可。
-4. 装根目录最新包（r147）到真机，按第 9.2 快速过一遍主要页面，建立"当前长什么样"的基线认知。
+4. 装根目录最新包（r148）到真机，按第 9.2 快速过一遍主要页面，建立"当前长什么样"的基线认知。
    **先 `aapt2 dump badging` 确认包内版本**（r131–r145 的包内全是 0.51.8，见第 3.1 节）。
 5. 动手前先 `git log --oneline -15` 看最近节奏；spec 搜编号确认需求原文。
    **交接文档里的"待办方向"要先核代码再动手** —— r146 就遇到一条描述错误、前提不成立的（见 spec 146）。
@@ -566,25 +575,25 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
 
 ---
 
-## 13. 交接时的即时状态（2026-11-03 · r147）
+## 13. 交接时的即时状态（2026-11-03 · r148）
 
 **本轮做了什么（证据级别）**
-- ✅ **回收站「清空」确认弹窗显示分相册明细**（方向 4）：新增纯函数 `ui/screens/RecycleClearSummary.kt`，
-  `RecycleBinScreen` 清空正文改为「总数 + 明细行 + 30 天可恢复」。
-  · **模拟器目视验收通过**：3 项 / 3 相册，`uiautomator dump` 实测正文为
-    `2026-09-01_00-21-00 · 1 项` / `06-00-00` / `07-36-00` 三行；截图确认无换行溢出、按钮未被挤出屏幕；
-    点「取消」正常关闭（取消后才敢退，没误触清空）。
-  · **未验的部分**：相册数 > 3 的折叠行「另有 X 个相册 · Y 项」只有单测覆盖（模拟器素材只有 3 个相册）。
-- 🔧 **构建坑补进文档**：Git Bash 下 `cmd //c "gradlew.bat ..."` 报「不是内部或外部命令」，
-  必须 `cmd //c ".\\gradlew.bat ..."`；且任务 UP-TO-DATE 等于没跑，要真跑加 `--rerun-tasks`；
-  单类调试用全限定名（`--tests *Xxx*` 在此工程抠不到类）。
+- ✅ **下拉刷新时瓦片跟手下滑、松手弹簧回弹**（用户报障）：全部在 `ui/components/PullRefreshGrid.kt` 一处，
+  图库主页 / App 图集详情 / 系统相册页 / 四份 NAS 清单 / 隔离区同时生效，调用方零改动。
+  · **模拟器实测**：图库页 9 秒长按拖动中 `uiautomator dump` → `新建图集` y **799 → 988**
+    （+189px = 72dp 上限，说明跟手到顶）；松手后回到 **799** 恰好原位，无残留位移。
+    相册页（系统相册 Camera）截图：照片顶边 337 → 408，M3 指示器同屏出现。
+  · **回弹不能靠截图帧验**（screenrecord 在静止段只出 5–6fps，609→420 一步跳过）：
+    临时在组件里打 `shift` 日志逐帧量到 `16 → 184`（下拉）→ **-18.6**（过冲约 7dp）→ `2.6` → `0`，验完即撤。
+  · **提醒**：图库页的 M3 指示器本来就看不见（`PullToRefreshBox` 从屏幕顶起算，被标题栏盖住），
+    所以那里“刷新有反应”全靠瓦片动。觉得弹过头/太黏就调 `dampingRatio`（现 0.55）或 `maxPullShift`（现 72dp）。
 
 **仓库状态**
-- HEAD = r147 提交；工作区干净。单测 **554 / 0 / 8**。spec 到 **147**。
-- 根目录最新包 `两清-r147-回收站清空分相册明细-0.52.13.apk`（包内实测 140 / 0.52.13-liangqing）。
+- HEAD = r148 提交；工作区干净。单测 **561 / 0 / 8**。spec 到 **148**。
+- 根目录最新包 `两清-r148-下拉刷新跟手回弹-0.52.14.apk`（包内实测 141 / 0.52.14-liangqing）。
 - **真机仍未连上**（`adb devices` 只有 `emulator-5554`）—— 路线第 1 项「真机回归」仍无法推进。
-- 模拟器已装 r147（140 / 0.52.13），回收站 3 项路径实测可达。
-- dexdump 体检：`DeckScreen` 243（与 r145/r146 持平，远低于 255），本轮未碰牌堆。
+- 模拟器已装 r148（141 / 0.52.14）：图库下拉 / 相册页下拉路径实测可达。
+- dexdump 体检：`DeckScreen` 243（与 r145–r147 持平，远低于 255），本轮未碰牌堆。
 
 **下一手的三个提醒**
 1. 交接文档的「可完善方向」表**要先核代码再动手**（r146 就拆到一条描述错误的前提）。
