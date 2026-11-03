@@ -3,7 +3,7 @@
 > 每轮一行：轮次 / 主题 / 结果 / 出货包。主题轮换：序号 % 4 → 1=bug 排查，2=UI/交互统一，3=代码结构，0=待验项模拟器验证。
 > 07:00 后第一轮整理验收清单并暂停任务。
 
-本轮次序号：11
+本轮次序号：12
 
 ## 日志
 
@@ -22,6 +22,7 @@
 - r158(夜间续) / 主题1 整理范围入口考古
 - r160(夜间续) / 主题2 补充 / **牌堆页 dump 审计全过**（10 项形态齐：月份标题/卡片元数据两行/N 张待整理/卡片图库切换器，14 张与 r159 轮基线一致无漂移）——主题2 至此覆盖含牌堆在内的全部页面，二次确认无新异常 / docs only
 - r159(夜间续) / 主题0 折叠分支验通 / 播种 5 相册×2 条进回收站（备份原 2 条后合并推送 12 条）→ 清空弹窗实测**折叠行正确**："Camera · 2 项 / Download · 2 项 / **另有 5 个相册 · 8 项**"+ 30 天提示（截图）；数据已还原（477 字节），探针清理 / docs only / **确认为长期已知限制非新 bug**（spec 107 时代起模拟器考古未果；牌堆浏览态无触发，三处触发都在清理模式内部/空态/回收站 onDismiss）。已转 HANDOFF 8.1 待验表：**请用户演示实际进入路径** / docs only
+- r161(夜间续) / 主题3 抽取二试回滚 / AlbumsGridContent+AlbumBulkActionSheet+CleanupCheckpointEffects 三函数（~660 行）抽 DeckGalleryGrid.kt 二试——依赖梳理后仍 145+ 错（import 残片+7 构件可见性+CleanupCheckpointEffects 也在段内），**依赖网比预估深一个层级**，夜间不再试，留日间专项（先画依赖图再分批） / docs only
 - r156 / 主题3(前置) / CategorizedAlbumsView 7 网格构件 private→internal（零逻辑改动），单测 555/0/8 + aapt2 149/0.53.1 核对一致；下一轮执行 AlbumsGridContent 抽取本体 / 两清-r156-网格构件internal化-0.53.1.apk
 - r155 / 主题1 bug排查 / **实锤修复**：隔离区刷新圈未等 PROPFIND 结束（r150 第 6 处同款被漏）——QuarantineViewModel 新增 awaitSettled() + QuarantineScreen 接上；走查 actions 槽接线/快捷按钮持久化均无恙；单测 555/0/8 + aapt2 核对 148/0.53.0 / 两清-r155-隔离区刷新await-0.53.0.apk
 
