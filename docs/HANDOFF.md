@@ -1,6 +1,6 @@
 # 两清（LiangQing）交接文档
 
-> 最后更新：2026-11-03 · 当前提交 r148 · 最新包 `两清-r148-下拉刷新跟手回弹-0.52.14.apk`
+> 最后更新：2026-11-03 · 当前提交 r148（代码提交 `a2d39f4`）· 最新包 `两清-r148-下拉刷新跟手回弹-0.52.14.apk`
 > 仓库根目录：`C:\Users\Xingcong\Documents\Qoder\2026-10-29\79e8bb2c`
 > 分支：`master` · 版本：`versionCode = 141`，`versionName = "0.52.14-liangqing"`（**包内实测**，见第 3.1 节）
 > 单测基线：**561 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 148 条**
@@ -16,6 +16,26 @@
 Kotlin + Jetpack Compose + Room + Coil，`minSdk 31` / `targetSdk 36`。
 
 **用户是唯一用户 + 唯一验收人**，不做产品化、不上架。他对视觉一致性要求极高，会逐页挑差异。
+
+### 0.1 换手速览（新 agent 第一个 10 分钟）
+
+**现在在哪**：r148 已出货（`versionCode 141 / 0.52.14-liangqing`），HEAD 干净、工作区干净，
+单测 **561 / 0 failures / 8 skipped**，spec 到 **第 148 条**。真机**没连**，当前只有模拟器 `emulator-5554`。
+
+**最该做的三件事（按顺序）**
+1. 跑基线：`cmd //c ".\\gradlew.bat :app:testDebugUnitTest --rerun-tasks --console=plain"`，确认 561/0/8。
+   ⚠️ 本工程 `--tests` 过滤抠不到类（要用全限定名），且任务 UP-TO-DATE 等于没跑。
+2. 手机回来后按第 8 节「已实现但尚未真机验收」逐项过。**没有真机时别硬推**依赖
+   `phoneOnly` / `sizeMismatch` 的功能 —— 模拟器是结构性熔断（499 张照片对 3 万 NAS 项，匹配率必然 < 0.8）。
+3. 用户报障先取证再下结论：截图 + `uiautomator dump` 的 bounds + `aapt2` / `dexdump` / `sqlite3`，
+   **没实测不要说「已修复」**（第 1 节第 4 条是硬约束）。
+
+**三颗雷**
+- 版本号可能和文件名不一致 → 只认 `aapt2 dump badging`（第 3.1 节：r131–r145 包内全是 0.51.8）。
+- `DeckScreenKt.DeckScreen` 是巨型 Compose 函数，寄存器 **243**（ART 上限 255）：加参数前先读第 7.1 节，
+  超了是**装完点图标闪退、logcat 无应用栈**。
+- 图库页的下拉刷新指示器本来就看不见（`PullToRefreshBox` 从屏幕顶起算，被标题栏盖住），
+  那里的"刷新有反应"靠瓦片位移（r148）；别当成新 bug 再去改。
 
 ---
 
@@ -328,7 +348,7 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 
 ---
 
-## 7. 近期重大变更（r93–r146，取代 docs 里的旧 r74 详解）
+## 7. 近期重大变更（r93–r148，取代 docs 里的旧 r74 详解）
 
 > r74 及更早的详细修复记录见 git 历史与 spec 对应编号。以下是新 agent 必须知道的大改动：
 
@@ -365,8 +385,8 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 | r135–r136 | **用户报障"手机独有刷不出图片"**：真机复现（瓦片 340/页面空）。r136 修 r124 过滤的空集合陷阱（`all` 恒真）+ 对齐中空态文案 |
 | r137–r139 | **刷图三轮定案**：诊断日志实锤（340 项 uris 全空）→ 修复=空 uris 保留显示 → 真机两次采样 items=340 withUri=340 + 缓存 DB 直读 340 个 URI——**数据健康，一次性旧缓存现象已自愈** |
 | r140–r145 | **主函数寄存器大手术五轮（用户拍板）**：r140 合并 remember 证伪（不降）；r141 `DeckCleanupArgs` 打包 9 清理参数（**253→249 首次 <250**）；r142 `DeckDisplayArgs` 复用打包 10 参数（DeckContent 170→158）；r143 `DeckGalleryNavArgs` 打包 6 导航参数（249→244）；r144 loading+快捷操作打包（244→241）；r145 `DeckAlbumOpsArgs` 打包 5 图集回调（241→243——部分回调写主函数状态，构造点顺序调整）。**最终：主函数 243、DeckContent 158、DeckScreen.kt 2786 行**。规律：签名参数打包有效（降调用点实参+函数体存活参数双处）；抽纯计算/合并 remember 无效；抽 UI 子树最有效 |
-
 | r146 | **四清单角标 + 熔断文案 + 版本漂移纠正**：① `CollectionEntry.badgeLabels()`/`BrowserItem.badges` → 网格右上角画 "Live"/"录屏"（`null` 一律不画），补齐角标体系最后一处；② **熔断期「手机独有」「大小不同」不再谎报"没有多余项"** —— `Backlog` 熔断时强制给空清单，页面却说"没有"，改为 `blockedListNotice(block)` 分三种原因说明（模拟器目视验收）；③ **发现 r131–r145 共 15 轮的版本号从未写进 `build.gradle.kts`**（包内全是 0.51.8/125），本轮跳到 139/0.52.12 并给六件套补第 7 步 `aapt2` 硬核对。详见 spec 146 与第 3.1 节 |
+| r147 | **回收站「清空」确认弹窗显示分相册明细**：纯函数 `RecycleClearSummary.lines()`（项数降序、同量按名、最多 3 行含折叠行「另有 X 个相册 · Y 项」），相册归类复用 `RecycleGrouping.albumOf`；`RecycleBinScreen` 清空正文接上。去向语义未动（仍为移入系统最近删除、30 天可恢复）。`RecycleClearSummaryTest` 8 条含守恒 |
 | r148 | **下拉刷新跟手回弹**：`PullRefreshGrid` 里的内容改为随 `state.distanceFraction` × 72dp 下滑，松手用 spring（damping 0.55）回弹；刷新中强制归 0（M3 会把 fraction 钉在 1，不归零就悬着不动）。位移映射抽 `PullShift.offsetPx()` + `PullShiftTest` 7 条。图库 / 相册 / 系统相册 / 四清单 / 隔离区同一处生效 |
 
 ### 7.1 如何复查「闪退但没栈」类问题（r120 的方法，务必保留）
@@ -404,7 +424,7 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 | ~~N1~~ | ~~Planner 产出的 phoneOnly 项 uris 全空~~ | ✅ **r139 定案关闭**：真机两次采样 items=340/withUri=340，缓存 DB 直读 340 个 URI——数据健康；r136 的 items=0 是旧缓存一次性现象（新缓存自愈），r137 空 uris 防御保留 |
 | ~~R1~~ | ~~回收站两层语义重做~~ | ✅ **r114 实现（spec 112），r123 补齐去向**：统一软删 + 所有列表按回收站过滤 + 相册计数扣减 + 去向在回收站当场选 + 恢复前查文件是否还在。**顺带修掉此前未记录的缺陷：没有任何地方按回收站过滤列表，所以牌堆滑删的照片重启后会复活。**「NAS 隔离区」去向按用户决定取消。剩余待真机验的细项见下表 |
 | ~~R2~~ | ~~报障 ① 定论~~ | ✅ **已结案（r113 + r123）**：真机自检显示 MediaStore 里确有 10 项已回收 → **App 链路正常**，是小米相册没列全。r123 进一步查清：**小米相册「最近删除」读的是 `/sdcard/DCIM/.globalTrash/`**，而 `createTrashRequest` 只改名 `.trashed-` 不进该目录 —— 这才是"看不到"的根因，已在小米系改走 `createDeleteRequest`，真机证实可见（spec 121）。差 1 项的问题仍存疑（当前自检 21 项 / 相册可见 16 项），**不再追**，除非用户再提 |
-| ~~建议 5~~ | ~~DeckScreen 拆分~~ | ✅ **大手术收官（r133-r145，用户拍板）**：DeckContent **253→158**、主函数 **253→243**（五轮：UI 子树 r133 + 四次参数打包 r141/r143/r144/r145）、DeckScreen.kt 3275→2755 行。dexdump 门禁继续。**真机最终回归待手机回来后补装 r145** |
+| ~~建议 5~~ | ~~DeckScreen 拆分~~ | ✅ **大手术收官（r133-r145，用户拍板）**：DeckContent **253→158**、主函数 **253→243**（五轮：UI 子树 r133 + 四次参数打包 r141/r143/r144/r145）、DeckScreen.kt 3275→2755 行。dexdump 门禁继续。**真机最终回归待手机回来后补装 r148** |
 | r127/r130 进展 | 已抽出 consolidateAlbums / orderForCleanupMode → DeckAlbumOrdering.kt（+7 单测）、LoadingState / EmptyState → DeckScreenStates.kt；DeckScreen **3275 → 3066 行**。**下一步**：DeckContent 本体寄存器手术（253→目标 <250），需真机回归，留待用户醒后专项 |
 | ~~P1~~ | ~~「固定相册」是假按钮~~ | ✅ r117 已修：接上既有 `pinAlbum(name)`，并补 `pinnedRefreshKey` 让界面能刷新 | `MainActivity:1646` `onPinAlbum` 只有 `TODO` + 一句 Toast「固定相册: xxx」，点了什么都没发生。要么实现（AppPreferences 已有 `pinnedAlbumNames`，只是没写进去），要么把入口撤掉 |
 | ~~P2~~ | ~~「重置排序」是假按钮~~ | ✅ r117 已修：新增 `AlbumManager.resetAlbumOrder()`（按名称升序重排 + 解除手动锁） | `MainActivity:1411` `onResetTagSorting` 只弹「排序已重置」，`albumManager.resetAlbumOrder()` 方法不存在（代码里自己注释了）。同上：实现或撤掉 |
@@ -426,8 +446,8 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 | r123 | 清空回收站 → 小米相册「最近删除」可见 | 已在真机端到端验过一次；用户再自己删一张复验 |
 | r146 | 熔断期「手机独有」「大小不同」的文案 | ✅ **模拟器已目视验收**（MATCH_RATE_TOO_LOW 态）；真机上若也处于熔断，看同一处 |
 | r146 | 四清单网格的 Live/录屏 角标 | **本环境无法验**：深扫 0 命中 + 模拟器手机独有被熔断扣住。真机上等手机独有里出现实况/录屏项时复验；用户若判为死代码可撤掉 |
+| r147 | 回收站清空弹窗的分相册明细 | ✅ **模拟器已目视验收**（3 项 / 3 相册）。**尚未验的只有折叠分支**：相册数 >3 时最后一行「另有 X 个相册 · Y 项」只有单测覆盖（模拟器素材不够）。真机上回收站项数多，一打开就能看到 |
 | r148 | 下拉刷新时瓦片跟手下滑 + 回弹（图库 / 相册 / 系统相册 / 四清单 / 隔离区） | ✅ **模拟器已验**：拖动中 `新建图集` 799→988（+189px，72dp 上限）、松手精确回 799；相册页照片顶边 337→408。回弹过冲靠临时日志量（截图帧太稀）—— 真机上看手感，要改就动 `dampingRatio` / `maxPullShift` |
-| r147 | 回收站清空弹窗的分相册明细 | ✅ **模拟器已目视验收**（3 项 / 3 相册）。**尚未验的只有折叠分支**：相册数 >3 时最後一行「另有 X 个相册 · Y 项」只有单测覆盖（模拟器素材不够）。真机上回收站项数多，一打开就能看到 |
 
 ### UI/交互不统一审计（~~删除线~~ = 已处理）
 
@@ -462,12 +482,14 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 
 ### 下一步路线（建议顺序）
 
-1. **真机回归 r146**（最优先，且必须等手机在场）：装根目录最新包，按上面待验表逐项过 ——
-   尤其手机独有软删全流程与牌堆全套手势（寄存器手术后行为确认）。
+1. **真机回归 r148**（最优先，且必须等手机在场）：装根目录最新包，按上面待验表逐项过 ——
+   尤其手机独有软删全流程与牌堆全套手势（寄存器手术后行为确认）、r148 下拉刷新的手感
+   （弹过头/太黏就调 `dampingRatio` 与 `maxPullShift`）、r147 回收站清空弹窗的分相册明细。
    **注意 r131–r145 的包内版本全是 0.51.8**，用户此前无法靠版本号分辨装的是哪个；r146 起恢复递增。
 2. **P4 拍板**：相册页两处上下文菜单改不改底部面板（建议不改，见待办池）。
 3. **A2/A3**：镜像删除完整流程 + 熔断恢复（用户手动/真机自然可达）。
-4. ~~方向 1 / 方向 4~~：r146（四清单网格角标，**是否算死代码等用户判断**）、r147（回收站清空分相册明细）已做。
+4. ~~方向 1 / 方向 4 / 下拉刷新观感~~：r146（四清单网格角标，**是否算死代码等用户判断**）、
+   r147（回收站清空分相册明细）、r148（下拉刷新跟手回弹）已做。
    剩下的小量级方向：**5 NAS 备份状态提示**（需用户先确认要不要）、**3 MainActivity 拆分**（纯可读性）、
    **2 DeckScreen 剩余拆分**（同上）；**6 性能** 等用户报卡顿再 profiling。
 5. 遇"清空回收站/系统最近删除"类问题：**先读 r122/r123 条目**（小米厂商差异已定案），别重走弯路。
