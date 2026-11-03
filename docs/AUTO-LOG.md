@@ -3,12 +3,13 @@
 > 每轮一行：轮次 / 主题 / 结果 / 出货包。主题轮换：序号 % 4 → 1=bug 排查，2=UI/交互统一，3=代码结构，0=待验项模拟器验证。
 > 07:00 后第一轮整理验收清单并暂停任务。
 
-本轮次序号：4
+本轮次序号：5
 
 ## 日志
 
 - r156 / 主题2 UI统一审计 / **r152 遗留项验通**：隔离区批量动作栏（长按勾选 → 顶栏"✕/已选 1 项/全选"+ 底栏"还原(绿)/删除(红)"图标纵排，与四清单/相册页同款，截图确认）；NAS 整理页入口定位遗留到下轮（"nas" 模式分支，切换入口待查）；零代码改动 / docs only
 
+- r157(夜间续) / 主题0 待验项验证 / **使用教程页 dump 全过**（手势语义与 r114 软删一致：上滑标记=移入回收站可恢复）；实验室/关于页点击未生效（分组标题坐标滚动偏移，低频页面遗留下轮用 MCP describe 定位）；零代码改动 / docs only
 - r146(夜间续) / 主题3 抽取尝试回滚 / AlbumsGridContent+AlbumBulkActionSheet（~600 行）抽 DeckGalleryGrid.kt——编译 145 错：CategorizedAlbumsView 里 AppAlbumCard/NasGalleryTile/OtherAlbumsCard/SystemBucketRow/SelectionIndicator/CreateAlbumCardHorizontal/NasRowRemoteThumb 7 构件全是 **private in file**，跨文件抽取需先批量改 internal（改动面超小步预期）。已回滚（git checkout），DeckScreen.kt 恢复 2833 行。**结论：DeckScreen 剩余拆分需要"改 7 构件可见性"前置步骤**，日间专项做，夜间不再尝试 / docs only
 - r155 / 主题1 bug排查 / **实锤修复**：隔离区刷新圈未等 PROPFIND 结束（r150 第 6 处同款被漏）——QuarantineViewModel 新增 awaitSettled() + QuarantineScreen 接上；走查 actions 槽接线/快捷按钮持久化均无恙；单测 555/0/8 + aapt2 核对 148/0.53.0 / 两清-r155-隔离区刷新await-0.53.0.apk
 
