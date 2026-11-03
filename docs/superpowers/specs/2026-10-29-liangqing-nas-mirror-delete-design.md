@@ -2514,3 +2514,13 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
   快捷按钮拖动持久化链（拖动→状态+preferences 落盘→重启回读，MainActivity:1163-1168）。
 - 单测基线 **555/0/8**；`aapt2` 核对包内 148 / 0.53.0 与文件名一致（版本漂移门禁生效）。
 - 出货包 两清-r155-隔离区刷新await-0.53.0.apk（versionCode 148，功能变更升小版本）。
+
+156. ✅ **r156（夜间主题3）CategorizedAlbumsView 网格构件 internal 化（DeckScreen 拆分前置）**
+- **背景**：r146(夜间续) 的 AlbumsGridContent 跨文件抽取被 145 个编译错挡住——根因是
+  CategorizedAlbumsView.kt 里 7 个网格构件全是 `private fun`（private in file，跨文件不可见）。
+- **改动**：7 构件可见性 `private fun` → `internal fun`（SelectionIndicator/AppAlbumCard/
+  NasGalleryTile/NasRowRemoteThumb/SystemBucketRow/CreateAlbumCardHorizontal/OtherAlbumsCard），
+  **零逻辑改动**，行为不变。为下一步 AlbumsGridContent+AlbumBulkActionSheet 抽 DeckGalleryGrid.kt 铺路。
+- **验证**：编译过；全量单测 555/0/8（`--rerun-tasks`）；`aapt2` 核对包内 149 / 0.53.1 与文件名一致。
+- 出货包 两清-r156-网格构件internal化-0.53.1.apk（versionCode 149）。
+- **后续**：下轮主题3 即可执行抽取本体（预期 DeckScreen.kt -600 行）。

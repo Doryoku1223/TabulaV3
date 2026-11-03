@@ -3,7 +3,7 @@
 > 每轮一行：轮次 / 主题 / 结果 / 出货包。主题轮换：序号 % 4 → 1=bug 排查，2=UI/交互统一，3=代码结构，0=待验项模拟器验证。
 > 07:00 后第一轮整理验收清单并暂停任务。
 
-本轮次序号：7
+本轮次序号：8
 
 ## 日志
 
@@ -15,6 +15,8 @@
 - r147(夜间续) / 主题1 月份多选合批走查 / 三路逻辑自洽：单选走 startMonthCleanup、多月造虚拟 Album（id="multi-month:"+ids 排序拼接，确定性——同组合再进命中断点；flatMap+distinctBy 跨月去重）、重置 forceReset=true 跳断点；空选有 Toast。无代码改动 / docs only
 
 - r147(夜间续) / 主题2 UI审计(二) / 实验室页 dump 全过（液态玻璃/模拟流体云/标签收纳三选一/切换速度，确认 TagSelectionMode 设置入口在此）；**关于页全过**（版本 0.52.20 与 r154 一致、衍生作品声明/联网隐私声明完整）；零代码改动 / docs only
+
+- r156 / 主题3(前置) / CategorizedAlbumsView 7 网格构件 private→internal（零逻辑改动），单测 555/0/8 + aapt2 149/0.53.1 核对一致；下一轮执行 AlbumsGridContent 抽取本体 / 两清-r156-网格构件internal化-0.53.1.apk
 - r155 / 主题1 bug排查 / **实锤修复**：隔离区刷新圈未等 PROPFIND 结束（r150 第 6 处同款被漏）——QuarantineViewModel 新增 awaitSettled() + QuarantineScreen 接上；走查 actions 槽接线/快捷按钮持久化均无恙；单测 555/0/8 + aapt2 核对 148/0.53.0 / 两清-r155-隔离区刷新await-0.53.0.apk
 
 ## 项目知识积累（跨轮记忆，新发现的坑/规律/依赖关系记录在此）

@@ -582,7 +582,7 @@ private fun EmptyAlbumHint(
  * ???????
  */
 @Composable
-private fun SelectionIndicator(
+internal fun SelectionIndicator(
     isSelected: Boolean,
     modifier: Modifier = Modifier
 ) {
@@ -629,7 +629,7 @@ object GalleryTiles {
 }
 
 @Composable
-private fun AppAlbumCard(
+internal fun AppAlbumCard(
     album: Album,
     coverImage: ImageFile?,
     onClick: () -> Unit,
@@ -886,7 +886,7 @@ private fun AppAlbumGridCard(
  * 封面用真实缩略图（手机侧 content:// 或 NAS 侧 WebDAV），没有才退回图标占位。
  */
 @Composable
-private fun NasGalleryTile(
+internal fun NasGalleryTile(
     row: com.liangqing.photos.deck.NasGalleryRow,
     onClick: () -> Unit,
     textColor: Color,
@@ -977,7 +977,7 @@ private fun NasGalleryTile(
  * 加载失败静默退回占位 —— 封面只是装饰，不该让这一行报错。
  */
 @Composable
-private fun NasRowRemoteThumb(
+internal fun NasRowRemoteThumb(
     nasPath: String,
     urlFor: (String) -> String,
     authHeader: () -> String
@@ -1011,7 +1011,7 @@ private fun NasRowRemoteThumb(
  * ????????????????
  */
 @Composable
-private fun SystemBucketRow(
+internal fun SystemBucketRow(
     bucket: LocalImageRepository.SystemBucket,
     coverImage: ImageFile?,
     onClick: () -> Unit,
@@ -1175,7 +1175,7 @@ private fun CreateAlbumCard(
  * ????????????????????
  */
 @Composable
-private fun CreateAlbumCardHorizontal(
+internal fun CreateAlbumCardHorizontal(
     onClick: () -> Unit,
     textColor: Color,
     secondaryTextColor: Color,
@@ -1237,7 +1237,7 @@ private fun CreateAlbumCardHorizontal(
  * ??????????????"????"????
  */
 @Composable
-private fun OtherAlbumsCard(
+internal fun OtherAlbumsCard(
     count: Int,
     totalImages: Int,
     onClick: () -> Unit,
