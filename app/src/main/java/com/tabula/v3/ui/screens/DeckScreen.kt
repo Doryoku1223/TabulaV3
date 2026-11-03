@@ -57,7 +57,6 @@ import androidx.compose.material3.IconButton
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
@@ -2572,104 +2571,20 @@ private fun AlbumsGridContent(
         )
     }
 
-    // ========== 批量操作对话框 ==========
+    // ========== 批量操作（底部面板，与全 App 的选项面板同一套视觉） ==========
     if (showBulkActionDialog) {
-        var checkExclude by remember { mutableStateOf(false) }
-        var checkHide by remember { mutableStateOf(false) }
-
-        AlertDialog(
-            onDismissRequest = { showBulkActionDialog = false },
-            title = {
-                Text(
-                    text = "批量操作",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = LqFont.Title
-                )
-            },
-            text = {
-                Column {
-                    Text(
-                        text = "已选 ${selectedAlbumIds.size} 个图集，选择要执行的操作：",
-                        fontSize = LqFont.Body,
-                        color = Color(0xFF8E8E93),
-                        modifier = Modifier.padding(bottom = 12.dp)
-                    )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { checkExclude = !checkExclude }
-                            .padding(vertical = 4.dp)
-                    ) {
-                        Checkbox(
-                            checked = checkExclude,
-                            onCheckedChange = { checkExclude = it }
-                        )
-                        Text(
-                            text = "屏蔽图集",
-                            fontSize = LqFont.Callout,
-                            modifier = Modifier.padding(start = 4.dp)
-                        )
-                    }
-                    Text(
-                        text = "屏蔽后图集中的照片不会出现在推荐流中",
-                        fontSize = LqFont.Caption,
-                        color = Color(0xFF8E8E93),
-                        modifier = Modifier.padding(start = 48.dp, bottom = 8.dp)
-                    )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { checkHide = !checkHide }
-                            .padding(vertical = 4.dp)
-                    ) {
-                        Checkbox(
-                            checked = checkHide,
-                            onCheckedChange = { checkHide = it }
-                        )
-                        Text(
-                            text = "隐藏图集",
-                            fontSize = LqFont.Callout,
-                            modifier = Modifier.padding(start = 4.dp)
-                        )
-                    }
-                    Text(
-                        text = "隐藏后图集不会在图集列表中显示",
-                        fontSize = LqFont.Caption,
-                        color = Color(0xFF8E8E93),
-                        modifier = Modifier.padding(start = 48.dp)
-                    )
+        AlbumBulkActionSheet(
+            selectedCount = selectedAlbumIds.size,
+            onDismiss = { showBulkActionDialog = false },
+            onApply = { exclude, hide ->
+                val selectedAlbumsList = displayAlbums.filter { it.id in selectedAlbumIds }
+                selectedAlbumsList.forEach { album ->
+                    if (exclude) onExcludeAlbum?.invoke(album, true)
+                    if (hide) onHideAlbum?.invoke(album)
                 }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val selectedAlbumsList = displayAlbums.filter { it.id in selectedAlbumIds }
-                        selectedAlbumsList.forEach { album ->
-                            if (checkExclude) onExcludeAlbum?.invoke(album, true)
-                            if (checkHide) onHideAlbum?.invoke(album)
-                        }
-                        showBulkActionDialog = false
-                        isSelectionMode = false
-                        selectedAlbumIds = emptySet()
-                    },
-                    enabled = checkHide || checkExclude
-                ) {
-                    Text(
-                        text = "确定",
-                        color = if (checkHide || checkExclude) Color(0xFF007AFF) else Color(0xFF8E8E93),
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showBulkActionDialog = false }) {
-                    Text(
-                        text = "取消",
-                        color = Color(0xFF8E8E93)
-                    )
-                }
+                showBulkActionDialog = false
+                isSelectionMode = false
+                selectedAlbumIds = emptySet()
             }
         )
     }
@@ -2789,3 +2704,130 @@ data class DeckDisplayArgs(
     val tagsPerRow: Int = TAGS_PER_ROW,
     val tagSwitchSpeed: Float = 1.0f
 )
+
+/**
+ * 图集多选的批量操作面板：屏蔽 / 隐藏 两个可同时勾选的属性，勾完一起确认。
+ *
+ * 用底部面板而不是 Material AlertDialog —— 全 App 的"选项/操作"界面统一走底部面板（r154）。
+ * 之所以不套照片批量栏（渐变底 + 图标动作）：这两个属性可以同时勾选，且每个都需要说明文字，
+ * 点一下立即执行会丢掉"先选两个再确认"的语义。
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun AlbumBulkActionSheet(
+    selectedCount: Int,
+    onDismiss: () -> Unit,
+    onApply: (exclude: Boolean, hide: Boolean) -> Unit
+) {
+    val isDarkTheme = LocalIsDarkTheme.current
+    val textColor = if (isDarkTheme) Color.White else Color(0xFF1C1C1E)
+    val secondaryTextColor = Color(0xFF8E8E93)
+    val containerColor = if (isDarkTheme) TabulaColors.CatBlackLight else Color.White
+    var checkExclude by remember { mutableStateOf(false) }
+    var checkHide by remember { mutableStateOf(false) }
+
+    androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = containerColor
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 32.dp)
+                .navigationBarsPadding()
+        ) {
+            Text(
+                text = "批量操作",
+                fontSize = LqFont.Title,
+                fontWeight = FontWeight.Bold,
+                color = textColor
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "已选 $selectedCount 个图集，选择要执行的操作：",
+                fontSize = LqFont.Caption,
+                color = secondaryTextColor
+            )
+            Spacer(Modifier.height(16.dp))
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { checkExclude = !checkExclude }
+                    .padding(vertical = 4.dp)
+            ) {
+                Checkbox(
+                    checked = checkExclude,
+                    onCheckedChange = { checkExclude = it }
+                )
+                Text(
+                    text = "屏蔽图集",
+                    fontSize = LqFont.Callout,
+                    color = textColor,
+                    modifier = Modifier.padding(start = 4.dp)
+                )
+            }
+            Text(
+                text = "屏蔽后图集中的照片不会出现在推荐流中",
+                fontSize = LqFont.Caption,
+                color = secondaryTextColor,
+                modifier = Modifier.padding(start = 48.dp, bottom = 12.dp)
+            )
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { checkHide = !checkHide }
+                    .padding(vertical = 4.dp)
+            ) {
+                Checkbox(
+                    checked = checkHide,
+                    onCheckedChange = { checkHide = it }
+                )
+                Text(
+                    text = "隐藏图集",
+                    fontSize = LqFont.Callout,
+                    color = textColor,
+                    modifier = Modifier.padding(start = 4.dp)
+                )
+            }
+            Text(
+                text = "隐藏后图集不会在图集列表中显示",
+                fontSize = LqFont.Caption,
+                color = secondaryTextColor,
+                modifier = Modifier.padding(start = 48.dp)
+            )
+
+            Spacer(Modifier.height(20.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                TextButton(onClick = onDismiss, modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "取消",
+                        color = Color(0xFF8E8E93),
+                        fontSize = LqFont.Callout
+                    )
+                }
+                TextButton(
+                    onClick = { onApply(checkExclude, checkHide) },
+                    enabled = checkExclude || checkHide,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        text = "确定",
+                        color = if (checkExclude || checkHide) Color(0xFF007AFF) else Color(0xFF8E8E93),
+                        fontSize = LqFont.Callout,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        }
+    }
+}
