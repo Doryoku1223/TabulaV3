@@ -5,110 +5,54 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CleaningServices
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.DeleteSweep
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import coil.compose.AsyncImage
 import coil.request.ImageRequest
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.tabula.v3.ui.components.TagPosition
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.ui.platform.LocalDensity
-import com.tabula.v3.R
 import com.tabula.v3.data.model.Album
 import com.tabula.v3.data.model.ImageFile
 import com.tabula.v3.data.preferences.AlbumCleanupDisplayMode
-import com.tabula.v3.data.preferences.AppPreferences
 import com.tabula.v3.data.preferences.rememberAppPreferences
 import com.tabula.v3.data.preferences.SwipeStyle
 import com.tabula.v3.data.preferences.RecommendMode
 import com.tabula.v3.data.preferences.TagSelectionMode
 import com.tabula.v3.data.preferences.TopBarDisplayMode
 import com.tabula.v3.data.repository.LocalImageRepository
-import androidx.compose.ui.geometry.Offset
-import com.tabula.v3.ui.components.ActionIconButton
-import com.tabula.v3.ui.components.AlbumDropTarget
 import com.tabula.v3.ui.components.TAGS_PER_ROW
 import com.tabula.v3.ui.components.AlbumEditDialog
 import com.tabula.v3.ui.components.BatchCompletionScreen
-import com.tabula.v3.ui.components.CategorizedAlbumsView
-import com.tabula.v3.ui.components.DraggableAlbumsGrid
-import com.tabula.v3.ui.components.FixedTagBar
 import com.tabula.v3.ui.components.ModeToggle
 import com.tabula.v3.ui.components.SourceRect
 import com.tabula.v3.ui.components.SwipeableCardStack
@@ -118,13 +62,10 @@ import com.tabula.v3.ui.components.TopBar
 import com.tabula.v3.ui.components.UndoSnackbar
 import com.tabula.v3.ui.components.ViewerOverlay
 import com.tabula.v3.ui.components.ViewerState
-import com.tabula.v3.ui.components.LocalLiquidGlassEnabled
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.theme.TabulaColors
 import com.tabula.v3.ui.util.HapticFeedback
-import com.tabula.v3.ui.util.clampSelectionToVisible
-import com.tabula.v3.ui.util.selectAllOrClear
 import com.tabula.v3.data.model.CleanupScope
 import com.tabula.v3.data.model.CleanupScopeFilter
 import com.tabula.v3.ui.util.resolveAlbumCleanupImages
@@ -137,12 +78,8 @@ import com.tabula.v3.data.repository.AlbumCleanupEngine
 import com.tabula.v3.data.repository.AlbumCleanupInfo
 import com.tabula.v3.data.repository.AlbumCleanupBatch
 import com.tabula.v3.di.CoilSetup
-import com.liangqing.photos.ui.isVideoName
-import com.liangqing.photos.ui.mimeFromName
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import androidx.compose.runtime.DisposableEffect
 
 /**
  * Deck 屏幕状态
@@ -2224,426 +2161,6 @@ private fun DeckContent(
 // 「加载状态 / 空状态」两个独立小屏已抽到 DeckScreenStates.kt（r130，行为不变）。
 
 /**
- * 图集网格内容
- *
- * 显示用户创建的图集列表，支持毛玻璃导航栏效果。
- * （图集收纳算法 [consolidateAlbums] 已抽到 DeckAlbumOrdering.kt，带单测。）
- */
-@Composable
-private fun AlbumsGridContent(
-    albums: List<Album>,
-    systemBuckets: List<LocalImageRepository.SystemBucket> = emptyList(),
-    allImages: List<ImageFile>,
-    onCreateAlbum: (String, Long?, String?) -> Unit,
-    onAlbumClick: (Album) -> Unit,
-    onSystemBucketClick: (String) -> Unit = {},
-    onReorderAlbums: (List<String>) -> Unit = {},
-    onHideAlbum: ((Album) -> Unit)? = null,  // 隐藏图集
-    onExcludeAlbum: ((Album, Boolean) -> Unit)? = null,  // 屏蔽/取消屏蔽图集
-    isAlbumExcluded: ((Album) -> Boolean)? = null,  // 检查图集是否被屏蔽
-    onSyncClick: () -> Unit = {},
-    onSettingsClick: () -> Unit = {},
-    showHiddenAlbums: Boolean = false,
-    onToggleShowHidden: () -> Unit = {},
-    onNavigateToOtherAlbums: (List<Album>) -> Unit = {},
-    pendingCleanupCount: Int = 0,
-    onCleanupSourceImages: () -> Unit = {},
-    nasRows: List<com.liangqing.photos.deck.NasGalleryRow>? = null,
-    onNasRowClick: (com.liangqing.photos.deck.DeckListKind) -> Unit = {},
-    /** NAS 侧封面加载：路径 → 完整 URL + Basic 头。传 null 时 NAS 封面退回图标占位。 */
-    nasUrlFor: ((String) -> String)? = null,
-    nasAuthHeader: (() -> String)? = null,
-    /** >0 时进图库自动滚到「NAS 清单」段（来自「NAS 同步」页的两个图库入口）。 */
-    scrollToNasSignal: Int = 0,
-    /** 递增即重读 pinned 集合（偏好层是普通 SharedPreferences，没有变更通知）。 */
-    pinnedRefreshKey: Int = 0,
-    /** 图库第一段段头（手机图集）。 */
-    phoneSectionTitle: String? = null,
-    /** NAS 清单段头的说明文字（含上次扫描时间）。 */
-    nasSyncNote: String? = null,
-    /** NAS 清单段头的手动刷新按钮回调。 */
-    onNasRefresh: (() -> Unit)? = null,
-    /** 下拉刷新用的挂起版重扫：要等它真的扫完，指示器才不会"闪一下就没"。 */
-    onNasRefreshAwait: (suspend () -> Unit)? = null,
-    /** 重读相册列表（图库主页下拉刷新用）。 */
-    onReloadAlbums: (() -> Unit)? = null
-) {
-    val isDarkTheme = LocalIsDarkTheme.current
-    val context = LocalContext.current
-    val backgroundColor = if (isDarkTheme) Color.Black else Color(0xFFF2F2F7)
-    val textColor = if (isDarkTheme) Color.White else Color(0xFF1C1C1E)
-    val secondaryTextColor = if (isDarkTheme) Color(0xFF8E8E93) else Color(0xFF8E8E93)
-
-    var showCreateDialog by remember { mutableStateOf(false) }
-    
-    // 计算是否有隐藏的图集
-    val hasHiddenAlbums = albums.any { it.isHidden }
-    
-    // 简化后只显示 App 图集，移除了 Tab 切换功能
-
-    // 内容层的滚动状态
-    val listState = rememberLazyListState()
-    var topBarHeight by remember { mutableStateOf(0.dp) }
-    
-    val density = LocalDensity.current
-
-    val topBarVisibleHeight = if (topBarHeight > 0.dp) {
-        topBarHeight
-    } else {
-        // 默认高度，状态栏+标题栏
-        100.dp
-    }
-
-    // 顶部内容间距
-    val contentTopPadding = topBarVisibleHeight + 8.dp
-
-    // 根据 showHiddenAlbums 过滤显示的图集
-    val visibleAlbums = if (showHiddenAlbums) {
-        albums  // 显示所有图集（包括隐藏的）
-    } else {
-        albums.filter { !it.isHidden }  // 只显示未隐藏的图集
-    }
-
-    // ========== "其他图集"收纳逻辑 ==========
-    val appPreferences = rememberAppPreferences()
-    val pinnedNames = remember(pinnedRefreshKey) { appPreferences.pinnedAlbumNames }
-
-    // 图库主页下拉刷新：相册列表与 NAS 清单两件事一起做，都是真实重读。
-    // 挂起版优先 —— 要等重扫真的结束，指示器才不会"闪一下就没"（用户会以为没刷新）。
-    val galleryRefresh = com.tabula.v3.ui.components.rememberRefreshAction {
-        onReloadAlbums?.invoke()
-        if (onNasRefreshAwait != null) onNasRefreshAwait.invoke() else onNasRefresh?.invoke()
-    }
-
-    // 计算收纳结果
-    val (displayAlbums, otherAlbums) = remember(visibleAlbums, pinnedNames) {
-        consolidateAlbums(visibleAlbums, pinnedNames)
-    }
-
-    // ========== 多选模式状态 ==========
-    var isSelectionMode by remember { mutableStateOf(false) }
-    var selectedAlbumIds by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var showBulkActionDialog by remember { mutableStateOf(false) }
-
-    // 可选中的图集 ID 集合
-    val selectableIds = remember(displayAlbums) {
-        displayAlbums.map { it.id }.toSet()
-    }
-
-    // 当可见集合变化时，裁剪选中集合
-    LaunchedEffect(selectableIds) {
-        val clamped = clampSelectionToVisible(selectedAlbumIds, selectableIds)
-        if (clamped != selectedAlbumIds) {
-            selectedAlbumIds = clamped
-        }
-        if (selectedAlbumIds.isEmpty() && isSelectionMode) {
-            isSelectionMode = false
-        }
-    }
-
-    // 多选模式返回键处理
-    BackHandler(enabled = isSelectionMode) {
-        isSelectionMode = false
-        selectedAlbumIds = emptySet()
-    }
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(backgroundColor)
-    ) {
-        // 内容区域
-        CategorizedAlbumsView(
-                appAlbums = displayAlbums,
-                systemBuckets = null,  // 简化：只显示 App 图集
-                allImages = allImages,
-                onAppAlbumClick = onAlbumClick,
-                onSystemBucketClick = onSystemBucketClick,
-                onReorderAlbums = onReorderAlbums,
-                onCreateAlbumClick = { showCreateDialog = true },
-                isSelectionMode = isSelectionMode,
-                selectedIds = selectedAlbumIds,
-                onSelectionChange = { selectedAlbumIds = it },
-                onEnterSelectionMode = { initialId ->
-                    isSelectionMode = true
-                    selectedAlbumIds = setOf(initialId)
-                },
-                textColor = textColor,
-                secondaryTextColor = secondaryTextColor,
-                isDarkTheme = isDarkTheme,
-                hideHeaders = true,  // 只有 App 图集，不需要分类标题
-                listState = listState,
-                topPadding = contentTopPadding,
-                headerContent = null,
-                userScrollEnabled = true,
-                otherAlbums = otherAlbums,
-                onOtherAlbumsClick = { onNavigateToOtherAlbums(otherAlbums) },
-                nasRows = nasRows,
-                onNasRowClick = onNasRowClick,
-                nasUrlFor = nasUrlFor,
-                nasAuthHeader = nasAuthHeader,
-                scrollToNasSignal = scrollToNasSignal,
-                phoneSectionTitle = phoneSectionTitle,
-                nasSyncNote = nasSyncNote,
-                onNasRefresh = onNasRefresh,
-                // 图库主页下拉：相册列表 + NAS 清单一起刷新，两个都是真实重读。
-                onRefresh = galleryRefresh.second,
-                refreshing = galleryRefresh.first
-            )
-
-        // ========== 顶部导航栏（纯色背景，移除毛玻璃效果以提升性能）==========
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .background(backgroundColor)
-                .onSizeChanged { size ->
-                    topBarHeight = with(density) { size.height.toDp() }
-                },
-            contentAlignment = Alignment.TopCenter
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(bottom = 8.dp)
-            ) {
-                // 顶部栏内容 - 与照片界面保持一致的padding
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 12.dp, start = 20.dp, end = 20.dp)
-                ) {
-                    if (isSelectionMode) {
-                        // ========== 多选模式顶部栏 ==========
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            // 左侧关闭按钮
-                            IconButton(
-                                onClick = {
-                                    HapticFeedback.lightTap(context)
-                                    isSelectionMode = false
-                                    selectedAlbumIds = emptySet()
-                                }
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Close,
-                                    contentDescription = "退出选择",
-                                    tint = textColor,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
-
-                            // 中间标题 - 使用 weight 避免重叠
-                            Text(
-                                text = "共 ${selectableIds.size} 图集 · 已选 ${selectedAlbumIds.size}",
-                                color = textColor,
-                                fontSize = LqFont.Callout,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(horizontal = 8.dp),
-                                textAlign = TextAlign.Center
-                            )
-
-                            // 右侧按钮组
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                // 全选/取消全选
-                                val allSelected = selectableIds.isNotEmpty() && selectedAlbumIds.containsAll(selectableIds)
-                                TextButton(
-                                    onClick = {
-                                        HapticFeedback.lightTap(context)
-                                        selectedAlbumIds = selectAllOrClear(selectableIds.toList(), selectedAlbumIds)
-                                    }
-                                ) {
-                                    Text(
-                                        text = if (allSelected) "取消" else "全选",
-                                        color = Color(0xFF007AFF),
-                                        fontSize = LqFont.Body,
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                }
-                                // 操作按钮
-                                TextButton(
-                                    onClick = {
-                                        HapticFeedback.lightTap(context)
-                                        showBulkActionDialog = true
-                                    },
-                                    enabled = selectedAlbumIds.isNotEmpty()
-                                ) {
-                                    Text(
-                                        text = "操作",
-                                        color = if (selectedAlbumIds.isNotEmpty()) Color(0xFF007AFF) else Color(0xFF8E8E93),
-                                        fontSize = LqFont.Body,
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                }
-                            }
-                        }
-                    } else {
-                        // ========== 正常模式顶部栏 ==========
-                        // 标题（与底部切换器的「图库」同名：一个页面只有一个名字）
-                        Text(
-                            text = "图库",
-                            color = textColor,
-                            fontSize = LqFont.Display,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.align(Alignment.CenterStart)
-                        )
-                        
-                        // 右侧按钮组
-                        val buttonBgColor = if (isDarkTheme) TabulaColors.CatBlackLight else Color.White
-                        val buttonIconColor = if (isDarkTheme) Color.White else TabulaColors.CatBlack
-                        
-                        Row(
-                            modifier = Modifier.align(Alignment.CenterEnd),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            // 显示/隐藏 隐藏图集按钮（仅当有隐藏图集时显示）
-                            if (hasHiddenAlbums) {
-                                ActionIconButton(
-                                    icon = if (showHiddenAlbums) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
-                                    contentDescription = if (showHiddenAlbums) "隐藏已隐藏的图集" else "显示隐藏的图集",
-                                    onClick = {
-                                        com.tabula.v3.ui.util.HapticFeedback.lightTap(context)
-                                        onToggleShowHidden()
-                                    },
-                                    backgroundColor = if (showHiddenAlbums) {
-                                        Color(0xFF007AFF).copy(alpha = 0.15f)
-                                    } else {
-                                        buttonBgColor
-                                    },
-                                    iconColor = if (showHiddenAlbums) {
-                                        Color(0xFF007AFF)
-                                    } else {
-                                        buttonIconColor
-                                    }
-                                )
-                            }
-                            
-                            // 清理原图按钮（有待清理的原图时显示）
-                            if (pendingCleanupCount > 0) {
-                                ActionIconButton(
-                                    icon = Icons.Outlined.CleaningServices,
-                                    contentDescription = "清理原图",
-                                    onClick = {
-                                        com.tabula.v3.ui.util.HapticFeedback.lightTap(context)
-                                        onCleanupSourceImages()
-                                    },
-                                    backgroundColor = Color(0xFFFF9500).copy(alpha = 0.15f),
-                                    iconColor = Color(0xFFFF9500)
-                                )
-                            }
-                            
-                            // 设置按钮
-                            ActionIconButton(
-                                icon = Icons.Outlined.Settings,
-                                contentDescription = "设置",
-                                onClick = {
-                                    com.tabula.v3.ui.util.HapticFeedback.lightTap(context)
-                                    onSettingsClick()
-                                },
-                                backgroundColor = buttonBgColor,
-                                iconColor = buttonIconColor
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-    
-    // 新建图集对话框
-    if (showCreateDialog) {
-        AlbumEditDialog(
-            existingAlbumNames = albums.map { it.name },
-            onDismiss = { showCreateDialog = false },
-            onConfirm = { name, color, emoji ->
-                onCreateAlbum(name, color, emoji)
-                showCreateDialog = false
-            }
-        )
-    }
-
-    // ========== 批量操作（底部面板，与全 App 的选项面板同一套视觉） ==========
-    if (showBulkActionDialog) {
-        AlbumBulkActionSheet(
-            selectedCount = selectedAlbumIds.size,
-            onDismiss = { showBulkActionDialog = false },
-            onApply = { exclude, hide ->
-                val selectedAlbumsList = displayAlbums.filter { it.id in selectedAlbumIds }
-                selectedAlbumsList.forEach { album ->
-                    if (exclude) onExcludeAlbum?.invoke(album, true)
-                    if (hide) onHideAlbum?.invoke(album)
-                }
-                showBulkActionDialog = false
-                isSelectionMode = false
-                selectedAlbumIds = emptySet()
-            }
-        )
-    }
-}
-
-
-/**
- * 按推荐模式给"图集/月份专清"的候选排序。
- *
- * 这里**不碰全局扫库游标**：游标属于"扫完整个库"那个流程，专清只是在某个子集里取一批，
- * 用游标会让外面正在进行的扫库位置被这批子集覆盖掉。
- */
-/**
- * 整理批次的断点续传副作用。
- *
- * 从 [DeckScreen] 本体抽出来的：那边单函数已经 278 个寄存器（ART 上限 255，
- * 会直接 VerifyError 拒绝整个类）。这类纯副作用块只依赖几个变量，抽走后本体寄存器明显下降，
- * 行为一字未改。
- */
-@Composable
-private fun CleanupCheckpointEffects(
-    currentIndex: Int,
-    isAlbumCleanupMode: Boolean,
-    currentCleanupBatch: AlbumCleanupBatch?,
-    albumCleanupEngine: AlbumCleanupEngine?,
-    lastSavedIndex: Int,
-    onSavedIndex: (Int) -> Unit
-) {
-    androidx.compose.runtime.LaunchedEffect(currentIndex, isAlbumCleanupMode, currentCleanupBatch) {
-        if (!isAlbumCleanupMode || albumCleanupEngine == null || currentCleanupBatch == null) return@LaunchedEffect
-        // 只在索引真正变化时保存，且至少变化 2 张才保存（减少写入频率）
-        if (currentIndex != lastSavedIndex &&
-            (lastSavedIndex == -1 || kotlin.math.abs(currentIndex - lastSavedIndex) >= 2)
-        ) {
-            kotlinx.coroutines.delay(500)
-            albumCleanupEngine.saveCheckpoint(currentCleanupBatch.groupIds, currentIndex)
-            onSavedIndex(currentIndex)
-        }
-    }
-
-    // 退出时强制保存断点（防抖可能吞掉最后一次保存）
-    val latestBatch by androidx.compose.runtime.rememberUpdatedState(currentCleanupBatch)
-    val latestIndex by androidx.compose.runtime.rememberUpdatedState(currentIndex)
-    val latestMode by androidx.compose.runtime.rememberUpdatedState(isAlbumCleanupMode)
-    val latestEngine by androidx.compose.runtime.rememberUpdatedState(albumCleanupEngine)
-    androidx.compose.runtime.DisposableEffect(Unit) {
-        onDispose {
-            val batch = latestBatch
-            val engine = latestEngine
-            if (latestMode && batch != null && engine != null) {
-                engine.saveCheckpoint(batch.groupIds, latestIndex)
-            }
-        }
-    }
-}
-
-/**
  * 相册归类相关的一组参数。
  *
  * **为什么打包**：`DeckScreen` 的参数已经到 77 个（+ Composer + 11 个 changed 位 = 89 个 ins），
@@ -2705,130 +2222,3 @@ data class DeckDisplayArgs(
     val tagsPerRow: Int = TAGS_PER_ROW,
     val tagSwitchSpeed: Float = 1.0f
 )
-
-/**
- * 图集多选的批量操作面板：屏蔽 / 隐藏 两个可同时勾选的属性，勾完一起确认。
- *
- * 用底部面板而不是 Material AlertDialog —— 全 App 的"选项/操作"界面统一走底部面板（r154）。
- * 之所以不套照片批量栏（渐变底 + 图标动作）：这两个属性可以同时勾选，且每个都需要说明文字，
- * 点一下立即执行会丢掉"先选两个再确认"的语义。
- */
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-@Composable
-private fun AlbumBulkActionSheet(
-    selectedCount: Int,
-    onDismiss: () -> Unit,
-    onApply: (exclude: Boolean, hide: Boolean) -> Unit
-) {
-    val isDarkTheme = LocalIsDarkTheme.current
-    val textColor = if (isDarkTheme) Color.White else Color(0xFF1C1C1E)
-    val secondaryTextColor = Color(0xFF8E8E93)
-    val containerColor = if (isDarkTheme) TabulaColors.CatBlackLight else Color.White
-    var checkExclude by remember { mutableStateOf(false) }
-    var checkHide by remember { mutableStateOf(false) }
-
-    androidx.compose.material3.ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = containerColor
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 32.dp)
-                .navigationBarsPadding()
-        ) {
-            Text(
-                text = "批量操作",
-                fontSize = LqFont.Title,
-                fontWeight = FontWeight.Bold,
-                color = textColor
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = "已选 $selectedCount 个图集，选择要执行的操作：",
-                fontSize = LqFont.Caption,
-                color = secondaryTextColor
-            )
-            Spacer(Modifier.height(16.dp))
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { checkExclude = !checkExclude }
-                    .padding(vertical = 4.dp)
-            ) {
-                Checkbox(
-                    checked = checkExclude,
-                    onCheckedChange = { checkExclude = it }
-                )
-                Text(
-                    text = "屏蔽图集",
-                    fontSize = LqFont.Callout,
-                    color = textColor,
-                    modifier = Modifier.padding(start = 4.dp)
-                )
-            }
-            Text(
-                text = "屏蔽后图集中的照片不会出现在推荐流中",
-                fontSize = LqFont.Caption,
-                color = secondaryTextColor,
-                modifier = Modifier.padding(start = 48.dp, bottom = 12.dp)
-            )
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { checkHide = !checkHide }
-                    .padding(vertical = 4.dp)
-            ) {
-                Checkbox(
-                    checked = checkHide,
-                    onCheckedChange = { checkHide = it }
-                )
-                Text(
-                    text = "隐藏图集",
-                    fontSize = LqFont.Callout,
-                    color = textColor,
-                    modifier = Modifier.padding(start = 4.dp)
-                )
-            }
-            Text(
-                text = "隐藏后图集不会在图集列表中显示",
-                fontSize = LqFont.Caption,
-                color = secondaryTextColor,
-                modifier = Modifier.padding(start = 48.dp)
-            )
-
-            Spacer(Modifier.height(20.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                TextButton(onClick = onDismiss, modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "取消",
-                        color = Color(0xFF8E8E93),
-                        fontSize = LqFont.Callout
-                    )
-                }
-                TextButton(
-                    onClick = { onApply(checkExclude, checkHide) },
-                    enabled = checkExclude || checkHide,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text(
-                        text = "确定",
-                        color = if (checkExclude || checkHide) Color(0xFF007AFF) else Color(0xFF8E8E93),
-                        fontSize = LqFont.Callout,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            }
-        }
-    }
-}

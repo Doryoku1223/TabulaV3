@@ -3,9 +3,11 @@
 > 每轮一行：轮次 / 主题 / 结果 / 出货包。主题轮换：序号 % 4 → 1=bug 排查，2=UI/交互统一，3=代码结构，0=待验项模拟器验证。
 > 07:00 后第一轮整理验收清单并暂停任务。
 
-本轮次序号：19
+本轮次序号：19（用户已醒，转入日间交互推进）
 
 ## 日志
+
+- r159 / 主题3 落地（日间） / **DeckGalleryGrid.kt 抽取一次成型**：按 runbook 迁三函数（376+44+126 行，含 KDoc）入新文件（internal），边界切片脚本带断言一次切准；runbook import 清单少 9 条小写符号（remember/dp/Checkbox/ModalBottomSheet 等），编译器点名补齐——**教训：符号溯源要收小写标识符**。DeckScreen 残留 import 机械核删 65 条（"全删→按编译错补回"，仅 getValue/setValue 是 by-remember 假阳性）。**DeckScreen.kt 2834→2224 行**，调用点零改动。单测 555/0/8 + dexdump 全量 226/27/33 + 主函数 242 不变 + aapt2 152/0.53.4 + 冒烟两页过 / 两清-r159-gallery抽取-0.53.4.apk
 
 - r158(夜间续2) / 主题3 代码结构 / **抽取依赖图实测 + Runbook 产出（docs only）**：AlbumsGridContent 夜间两败（r146/r161）的教训是"没画图就动手"——本轮用脚本对三函数（AlbumsGridContent/CleanupCheckpointEffects/AlbumBulkActionSheet）做剔除注释的逐符号溯源：互依仅 1 条（随迁即消）、反向依赖为零、需 import 42 条已逐一核对存在、DeckListKind/NasGalleryRow 在源码里本就是全限定名免 import。产出 docs/DECK-GALLERY-GRID-PLAN.md runbook（步骤+门禁+import 清单），日间照单执行。零代码改动 / docs only
 

@@ -2567,3 +2567,21 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
   「传下去但没人用」的参数是重构丢失功能的常见掩体。
 - 验证：全量单测 + assembleDebug；dexdump 全量 DeckScreen 寄存器；aapt2 151/0.53.3。
 - 出货包 两清-r158-死链清仓-0.53.3.apk（versionCode 151）。
+
+159. ✅ **r159（日间）DeckGalleryGrid.kt 抽取落地（Runbook 一次成型，夜间两败就此翻案）**
+- **执行**：按 [docs/DECK-GALLERY-GRID-PLAN.md] 把三函数（AlbumsGridContent 376 行 / CleanupCheckpointEffects 44 行 /
+  AlbumBulkActionSheet 126 行，含 KDoc）从 DeckScreen.kt 迁入同包新文件 `DeckGalleryGrid.kt`，
+  `private fun`→`internal fun`，行为零改动。边界切片脚本带断言（错一处拒跑），一次切准。
+- **Runbook 的 import 清单少了 9 条**：首轮编译器点名补齐 —— 机器扫描只统计了大写符号，漏了
+  compose 运行时小写助手（remember/mutableStateOf/getValue/setValue/dp/rememberLazyListState/
+  onSizeChanged 等）与 material3（Checkbox/ModalBottomSheet/ExperimentalMaterial3Api）、
+  foundation（background/clickable/fillMax*/padding/height/size/statusBarsPadding/navigationBarsPadding）、
+  ui.util（selectAllOrClear/clampSelectionToVisible）、data.preferences（rememberAppPreferences）。
+  **教训**：符号溯源脚本必须同时收小写标识符（或直接以"编译器点名"为最终事实）。
+- **DeckScreen 残留 import 清理**：机械核对 65 条未使用，"全删→按编译错补回"自证法——
+  只有 getValue/setValue 是假阳性（`by remember` 委托隐式需要），补回后编译零错。
+- **结果**：DeckScreen.kt **2834 → 2225 行**（-609），DeckGalleryGrid.kt 594 行；三函数签名/逻辑零改动，
+  DeckScreen 侧调用点无需任何修改（同包 internal，Runbook 预判成立）。
+- 验证：全量单测 + assembleDebug；dexdump 全量上量核对（DeckGalleryGrid 三函数 + DeckScreen 主函数
+  + DeckContent 均 <250）；aapt2 152/0.53.4；模拟器冒烟（牌堆/图库两页）。
+- 出货包 两清-r159-gallery抽取-0.53.4.apk（versionCode 152）。

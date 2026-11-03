@@ -551,7 +551,7 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 | # | 方向 | 说明 | 量级 |
 |---|---|---|---|
 | ~~1~~ | ~~图库大网格接 mediaFeatures~~ | ✅ **r146 已做，但描述是错的**（spec 105 早就更正过：`featureLookup` 不用于画角标，图库页也没有照片大网格）。**真实缺口是四个清单页的网格不画角标** —— 已补 `CollectionEntry.badgeLabels()` + `BrowserItem.badges`。✅ **真机已验通（r150 补验）**：手机独有 342 项里筛出 127 项实况，每格右上角正常显示 "Live" | 已做 |
-| 2 | **DeckScreen 剩余拆分** | 2786 行还剩 gallery 装配段（`AlbumsGridContent` ~470 行，寄存器 222 无压力）与卡池/推荐逻辑——纯可读性收益，无急迫性。**✅ r158(夜间续) 已产出实测依赖图 + 一步到位 Runbook：[docs/DECK-GALLERY-GRID-PLAN.md](DECK-GALLERY-GRID-PLAN.md)**（三函数随迁/反向依赖为零/42 条 import 已核/全限定名免 import，照单执行即可；此前两败是因为没画图就动手） | 中 |
+| ~~2~~ | ~~DeckScreen 剩余拆分（gallery 装配段）~~ | ✅ **r159 已做（spec 159）**：AlbumsGridContent/CleanupCheckpointEffects/AlbumBulkActionSheet 三函数迁入 `DeckGalleryGrid.kt`（594 行，internal），DeckScreen.kt **2834→2224 行**，调用点零改动。runbook 一次成型（docs/DECK-GALLERY-GRID-PLAN.md，留档）；教训：符号溯源脚本要收小写标识符，否则漏 compose 运行时助手（remember/dp 等被编译器点名补了 9 条）。剩余可拆：卡池/推荐逻辑（同法可行，无急迫性） | 已做 |
 | 3 | **MainActivity 拆分** | 2122 行：全部路由 + 软删/回收站/查看器回调。无寄存器压力 | 中 |
 | 4 | ~~回收站清空弹窗分相册明细~~ | ✅ **r147 已做**（spec 147）：纯函数 `RecycleClearSummary.lines()` 最多 3 行（含折叠行「另有 X 个相册 · Y 项」），相册归类复用 `RecycleGrouping.albumOf`；项数守恒由 8 条单测守着。模拟器 3 项/3 相册目视验过 | 已做 |
 | 5 | **NAS 备份状态提示** | App 内显示"上次备份/对齐时间"（数据已有：cacheSavedAtMillis）——需用户确认需求 | 小 |
@@ -681,9 +681,19 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
 
 ---
 
-## 13. 交接时的即时状态（2026-11-04 · r158）
+## 13. 交接时的即时状态（2026-11-04 · r159）
 
-**r158（本轮，夜间主题1）：死链清仓 + 归类预选功能考古**
+**r159（本轮，日间）：DeckGalleryGrid.kt 抽取落地**
+- 按夜间产出的 runbook（docs/DECK-GALLERY-GRID-PLAN.md）一次成型：AlbumsGridContent(376 行)/
+  CleanupCheckpointEffects(44 行)/AlbumBulkActionSheet(126 行) 迁入新文件（internal），调用点零改动。
+  **DeckScreen.kt 2834→2224 行**。切片脚本带边界断言；import 以编译器点名为最终事实（runbook 少 9 条
+  小写符号，教训已记 spec 159）。
+- 单测 555/0/8；dexdump 全量：新文件 226/27/33，DeckScreen 242/DeckContent 159（不变）；aapt2 152/0.53.4。
+- 模拟器冒烟：牌堆/图库正常。出货包 两清-r159-gallery抽取-0.53.4.apk。
+
+---
+
+**r158（夜间主题1）：死链清仓 + 归类预选功能考古**
 - r157 后对全部 8 个 Deck*Args 做「构造点填充↔读取点」双向核对：其余类全填全读，r157 类无漏网活缺陷；
   删三处死代码（`DeckAlbumArgs.currentImageAlbumIds` 死链 / `loadingArgs`+`DeckLoadingArgs`+
   `LoadingState` 全链（首屏加载早已改一行轻提示）/ `lastAlbumActionName`），零行为变化。
