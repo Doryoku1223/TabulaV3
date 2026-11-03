@@ -292,7 +292,7 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 
 ---
 
-## 7. 近期重大变更（r93–r123，取代 docs 里的旧 r74 详解）
+## 7. 近期重大变更（r93–r145，取代 docs 里的旧 r74 详解）
 
 > r74 及更早的详细修复记录见 git 历史与 spec 对应编号。以下是新 agent 必须知道的大改动：
 
@@ -322,6 +322,13 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 | r121 | 四条报障：① 下拉刷新"空转"（`remember{}` 只读一次 prefs → 加 refreshKey，且刷新要真重查）② EXIF 垃圾日期被 `SimpleDateFormat` lenient 模式解析成天文数字年份（改 `isLenient=false` + 年份 1970–2100 校验）③ NAS 清单选中后底部操作栏消失（`PullRefreshGrid` 吃掉 `weight(1f)`）④ 去向弹窗删掉「直接删除」，只留「移入系统最近删除」 |
 | r122 | 清空回收站端到端探针实验（`.trashed-` 路径）+ 旧条目分流：`RecycleVisibility.aliveSubset()` 先查文件是否还在，已不在的只从 App 回收站移除并明说「旧版本遗留」 |
 | r123 | **修用户长期报障「清空回收站不进系统最近删除」**，并**推翻 r121 的错误结论**：小米上 `createDeleteRequest` → `/sdcard/DCIM/.globalTrash/.原名`（相册「最近删除」读这里），`createTrashRequest` → 原目录改名 `.trashed-<epoch>-`（相册看不到）。新增 `recycle/SystemTrashStyle.kt`，小米系走 delete 请求；真机端到端证实（探针文件出现在小米相册最近删除）。**教训**：`content query` 默认排除 trashed 行，用它论证"没有 trashed 记录"是无效论据 |
+| r124 | **用户报障"手机独有删除与相册不一致"第一轮**：删除动作改 `performDeleteBatch`（弹系统框+真动文件）+ 四清单选择态顶栏/底栏统一相册页形态。**第一轮方向有偏差**（见 r128） |
+| r125–r132 | **夜间自动推进八轮**：bug 排查（手机独有记账相册名取段修正 → `toRecycleImageFile` 纯函数）、UI 统一审计三轮（选择态/空态/字号复核，覆盖全部主要页面）、代码结构三轮（`DeckAlbumOrdering`/`DeckScreenStates` 抽出；**dex 体检发现 DeckContent=253 / 主函数=252 贴线**） |
+| r133 | **用户拍板寄存器手术**：DeckContent 底部三模式标签 UI 抽到 `DeckTagModeArea.kt`——DeckContent **253→185**，闪退地雷排除 |
+| r134 | `nasSyncNote` 纯函数抽出（+4 单测）；主函数 252 评估——小抽取降幅不可见 |
+| r135–r136 | **用户报障"手机独有刷不出图片"**：真机复现（瓦片 340/页面空）。r136 修 r124 过滤的空集合陷阱（`all` 恒真）+ 对齐中空态文案 |
+| r137–r139 | **刷图三轮定案**：诊断日志实锤（340 项 uris 全空）→ 修复=空 uris 保留显示 → 真机两次采样 items=340 withUri=340 + 缓存 DB 直读 340 个 URI——**数据健康，一次性旧缓存现象已自愈** |
+| r140–r145 | **主函数寄存器大手术五轮（用户拍板）**：r140 合并 remember 证伪（不降）；r141 `DeckCleanupArgs` 打包 9 清理参数（**253→249 首次 <250**）；r142 `DeckDisplayArgs` 复用打包 10 参数（DeckContent 170→158）；r143 `DeckGalleryNavArgs` 打包 6 导航参数（249→244）；r144 loading+快捷操作打包（244→241）；r145 `DeckAlbumOpsArgs` 打包 5 图集回调（241→243——部分回调写主函数状态，构造点顺序调整）。**最终：主函数 243、DeckContent 158、DeckScreen.kt 2786 行**。规律：签名参数打包有效（降调用点实参+函数体存活参数双处）；抽纯计算/合并 remember 无效；抽 UI 子树最有效 |
 
 ### 7.1 如何复查「闪退但没栈」类问题（r120 的方法，务必保留）
 
@@ -398,6 +405,25 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
   **"视频打不开：文件可能是空的"在这个环境是预期现象**，不代表真机问题。
 - 模拟器图库"其他相册"502 项，滚动偶发回弹到旧位置（列表刷新时序），未修。
 - **远端查看器的 Genie 入场动画无法用截图证明**（瞬态），只能靠真机手感验收。
+
+### 可完善方向与下一步路线（2026-11-03 全面审视；均未拍板，按性价比排序）
+
+| # | 方向 | 说明 | 量级 |
+|---|---|---|---|
+| 1 | **图库大网格接 mediaFeatures** | 建议项 7 遗留：实况/屏幕录制角标已进整理范围/四清单/相册详情/系统相册页，唯图库大网格没有——角标体系全 App 就差这一处。复用 `MediaFeatureLookup` 既有管线 | 中 |
+| 2 | **DeckScreen 剩余拆分** | 2786 行还剩 gallery 装配段（`AlbumsGridContent` ~470 行，寄存器 222 无压力）与卡池/推荐逻辑——纯可读性收益，无急迫性 | 中 |
+| 3 | **MainActivity 拆分** | 2122 行：全部路由 + 软删/回收站/查看器回调。无寄存器压力 | 中 |
+| 4 | **回收站清空弹窗分相册明细** | 清空确认已显示总条数，可选展示分相册明细 | 小 |
+| 5 | **NAS 备份状态提示** | App 内显示"上次备份/对齐时间"（数据已有：cacheSavedAtMillis）——需用户确认需求 | 小 |
+| 6 | **2 万项列表性能** | 图库网格已 remember 缓存 BrowserItem；如用户报卡顿再 profiling，别提前优化 | 视反馈 |
+
+### 下一步路线（建议顺序）
+
+1. **真机回归 r145**（最优先）：装最新包，按 8.1 待验表逐项过——尤其手机独有软删全流程与牌堆全套手势（寄存器手术后行为确认）。
+2. **P4 拍板**：相册页两处上下文菜单改不改底部面板（建议不改，见待办池）。
+3. **A2/A3**：镜像删除完整流程 + 熔断恢复（用户手动/真机自然可达）。
+4. **方向 1（图库大网格角标）**：上列性价比最高的完善项，用户点头即可开工。
+5. 遇"清空回收站/系统最近删除"类问题：**先读 r122/r123 条目**（小米厂商差异已定案），别重走弯路。
 
 ---
 
@@ -499,7 +525,7 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
 
 ---
 
-## 13. 交接时的即时状态（2026-11-02 · r123）
+## 13. 交接时的即时状态（2026-11-03 · r145）
 
 **已完成且验证**
 - r123 的厂商分流已在本机真机端到端验过：探针文件 `lq-probe5.jpg` 清空后出现在
