@@ -20,20 +20,24 @@ Kotlin + Jetpack Compose + Room + Coil，`minSdk 31` / `targetSdk 36`。
 ### 0.1 换手速览（新 agent 第一个 10 分钟）
 
 **现在在哪**：r154 已出货（`versionCode 147 / 0.52.20-liangqing`），HEAD 干净、工作区干净，
-单测 **555 / 0 failures / 8 skipped**，spec 到 **第 154 条**。真机**没连**，当前只有模拟器 `emulator-5554`。
+单测 **555 / 0 failures / 8 skipped**，spec 到 **第 154 条**。**真机已连**（无线 adb，23127PN0CC），
+模拟器 `emulator-5554` 也在线；真机装的是 **r153**，r154 还没装（下次上真机先补装）。
 
 **最该做的三件事（按顺序）**
 1. 跑基线：`cmd //c ".\\gradlew.bat :app:testDebugUnitTest --rerun-tasks --console=plain"`，确认 555/0/8。
    ⚠️ 本工程 `--tests` 过滤抠不到类（要用全限定名），且任务 UP-TO-DATE 等于没跑。
-2. 手机回来后按第 8 节「已实现但尚未真机验收」逐项过。**没有真机时别硬推**依赖
-   `phoneOnly` / `sizeMismatch` 的功能 —— 模拟器是结构性熔断（499 张照片对 3 万 NAS 项，匹配率必然 < 0.8）。
+2. 按第 8 节「已实现但尚未真机验收」逐项过（真机已连）。依赖 `phoneOnly` / `sizeMismatch` 的
+   功能**别在模拟器上硬推** —— 模拟器是结构性熔断（499 张照片对 3 万 NAS 项，匹配率必然 < 0.8）。
+   **动真机前先确认前台是两清**（第 9.2 节），用户常在用手机。
 3. 用户报障先取证再下结论：截图 + `uiautomator dump` 的 bounds + `aapt2` / `dexdump` / `sqlite3`，
    **没实测不要说「已修复」**（第 1 节第 4 条是硬约束）。
 
-**四颗雷**
+**五颗雷**
 - 版本号可能和文件名不一致 → 只认 `aapt2 dump badging`（第 3.1 节：r131–r145 包内全是 0.51.8）。
 - `DeckScreenKt.DeckScreen` 是巨型 Compose 函数，寄存器 **243**（ART 上限 255）：加参数前先读第 7.1 节，
   超了是**装完点图标闪退、logcat 无应用栈**。
+  ⚠️ **门禁必须在全量构建上量**：`assembleDebug --rerun-tasks`。增量编译的 dex 会把同一个函数
+  报成 **254**（r154 实测），全量重编才是 **243** —— 用增量结果会误判成"快撞 255 了"。
 - **下拉刷新的最终形态（r150 定，别再往回改）**：页面**不下拉、不回弹**，只有标题栏下方那枚指示器，
   且**圈转到真扫描结束才收**。r148/r149 的"内容跟手位移 + 弹簧回弹"已按用户新口径整条回退，
   `PullShift` 与 `PullShiftTest` 已删 —— 别把它加回去。
@@ -74,7 +78,7 @@ Kotlin + Jetpack Compose + Room + Coil，`minSdk 31` / `targetSdk 36`。
 | Android SDK | `C:\Users\Xingcong\AppData\Local\Android\Sdk` |
 | **adb（推荐）** | `C:\Users\Xingcong\AppData\Local\Programs\scrcpy\adb.exe`（比 SDK 自带的好用） |
 | 模拟器 | `emulator-5554`，AVD `tdashcam_phone`，Android 16，1080×2400 |
-| **真机** | 小米 23127PN0CC（houji），**1200×2670**，**无线调试**，serial 形如 `adb-e152f205-LjxeRr (2)._adb-tls-connect._tcp`（会掉线，见下）；NAS 真连接可用 |
+| **真机** | 小米 23127PN0CC（houji），**1200×2670**，**无线调试**。`adb devices` 会同时列出两条（`adb-e152f205-LjxeRr._adb-tls-connect._tcp` 与带空格 `… (2)._adb-tls-connect._tcp`）—— **用不带空格那条**，带空格的每次都要引号。会掉线，见下；NAS 真连接可用 |
 | Gradle | `cmd //c "gradlew.bat <task> --console=plain"`（Git Bash 下直接调 gradlew.bat 不可靠） |
 | Node | 可用（解析 XML、跑临时脚本） |
 | Python | **不可用**（WindowsApps 假壳），别用 |
@@ -482,7 +486,7 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 | ~~N1~~ | ~~Planner 产出的 phoneOnly 项 uris 全空~~ | ✅ **r139 定案关闭**：真机两次采样 items=340/withUri=340，缓存 DB 直读 340 个 URI——数据健康；r136 的 items=0 是旧缓存一次性现象（新缓存自愈），r137 空 uris 防御保留 |
 | ~~R1~~ | ~~回收站两层语义重做~~ | ✅ **r114 实现（spec 112），r123 补齐去向**：统一软删 + 所有列表按回收站过滤 + 相册计数扣减 + 去向在回收站当场选 + 恢复前查文件是否还在。**顺带修掉此前未记录的缺陷：没有任何地方按回收站过滤列表，所以牌堆滑删的照片重启后会复活。**「NAS 隔离区」去向按用户决定取消。剩余待真机验的细项见下表 |
 | ~~R2~~ | ~~报障 ① 定论~~ | ✅ **已结案（r113 + r123）**：真机自检显示 MediaStore 里确有 10 项已回收 → **App 链路正常**，是小米相册没列全。r123 进一步查清：**小米相册「最近删除」读的是 `/sdcard/DCIM/.globalTrash/`**，而 `createTrashRequest` 只改名 `.trashed-` 不进该目录 —— 这才是"看不到"的根因，已在小米系改走 `createDeleteRequest`，真机证实可见（spec 121）。差 1 项的问题仍存疑（当前自检 21 项 / 相册可见 16 项），**不再追**，除非用户再提 |
-| ~~建议 5~~ | ~~DeckScreen 拆分~~ | ✅ **大手术收官（r133-r145，用户拍板）**：DeckContent **253→158**、主函数 **253→243**（五轮：UI 子树 r133 + 四次参数打包 r141/r143/r144/r145）、DeckScreen.kt 3275→2755 行。dexdump 门禁继续。**真机最终回归待手机回来后补装 r148** |
+| ~~建议 5~~ | ~~DeckScreen 拆分~~ | ✅ **大手术收官（r133-r145，用户拍板）**：DeckContent **253→158**、主函数 **253→243**（五轮：UI 子树 r133 + 四次参数打包 r141/r143/r144/r145）、DeckScreen.kt 3275→2755 行。dexdump 门禁继续。**真机已回归**（r150–r153 装机使用中） |
 | r127/r130 进展 | 已抽出 consolidateAlbums / orderForCleanupMode → DeckAlbumOrdering.kt（+7 单测）、LoadingState / EmptyState → DeckScreenStates.kt；DeckScreen **3275 → 3066 行**。**下一步**：DeckContent 本体寄存器手术（253→目标 <250），需真机回归，留待用户醒后专项 |
 | ~~P1~~ | ~~「固定相册」是假按钮~~ | ✅ r117 已修：接上既有 `pinAlbum(name)`，并补 `pinnedRefreshKey` 让界面能刷新 | `MainActivity:1646` `onPinAlbum` 只有 `TODO` + 一句 Toast「固定相册: xxx」，点了什么都没发生。要么实现（AppPreferences 已有 `pinnedAlbumNames`，只是没写进去），要么把入口撤掉 |
 | ~~P2~~ | ~~「重置排序」是假按钮~~ | ✅ r117 补实、**r151 才真修好**：`resetAlbumOrder()` 先只清了手动锁，而"无锁但有使用记录"时排序按频率得分走 —— 重置当帧生效、重启就弹回（r151 模拟器复现）。现在同时调 `clearAllUsageRecords()`，实测重启后顺序保持 | `MainActivity:1411` `onResetTagSorting` 只弹「排序已重置」，`albumManager.resetAlbumOrder()` 方法不存在（代码里自己注释了）。同上：实现或撤掉 |
@@ -504,7 +508,9 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 | r123 | 清空回收站 → 小米相册「最近删除」可见 | 已在真机端到端验过一次；用户再自己删一张复验 |
 | r146 | 熔断期「手机独有」「大小不同」的文案 | ✅ **模拟器已目视验收**（MATCH_RATE_TOO_LOW 态）；真机上若也处于熔断，看同一处 |
 | r146 | 四清单网格的 Live/录屏 角标 | ✅ **真机目视验收通过（r150 补验）**：手机独有 342 项 → 类型筛「实况」筛出 **127 项**，每格右上角正常显示 **"Live"**。深扫全库命中 9696（实况 9695 / 屏幕录制 1）。**"录屏"角标仍未验**：全库只有 1 条屏幕录制，不在手机独有里 |
-| r152 | 批量动作栏统一后的真机观感（相册页 / 四清单 / 隔离区 / 回收站） | 相册页与回收站已在模拟器截图验过（文字 bounds 一致）。**四清单 / 隔离区模拟器 0 项、未目视** —— 真机上任选一页长按勾选，确认底栏与相册页同款（渐变底 + 28dp Outlined 图标 + 13sp 纵排） |
+| r152 | 批量动作栏统一后的真机观感（相册页 / 四清单 / 隔离区 / 回收站） | 真机已量：相册页与手机独有页动作文字 bounds 同为 `y=2544..2616`；回收站底栏也已验。**四清单其余页 / 隔离区模拟器 0 项、未目视** —— 真机上任选一页长按勾选复核即可 |
+| r153 | 回收站查看器的**动作**在真机上没点过 | 真机只验了打开/观感（`1 / 3` + 信息胶囊 + 恢复/删除按钮）。「恢复 / 彻底删除」只在模拟器上点过（3→2 项、弹系统确认）—— 真机上要动真实数据，需用户自己点或明确授权 |
+| r154 | 图集批量面板的真机观感 | 只在模拟器验过。真机：图库长按图集 →「操作」→ 看底部面板（屏蔽/隐藏两个复选 + 说明 + 取消/确定），**别真的点确定**（会改图集的屏蔽/隐藏状态） |
 | r147 | 回收站清空弹窗的分相册明细 | ✅ **模拟器已目视验收**（3 项 / 3 相册）。**尚未验的只有折叠分支**：相册数 >3 时最后一行「另有 X 个相册 · Y 项」只有单测覆盖（模拟器素材不够）。真机上回收站项数多，一打开就能看到 |
 | r148 | 下拉刷新时瓦片跟手下滑 + 回弹（图库 / 相册 / 系统相册 / 四清单 / 隔离区） | 模拟器已验（拖动中 `新建图集` 799→988、松手回 799）。**手感部分被 r149 取代**，看下一行 |
 | ~~r149~~ | ~~下拉刷新零滞后~~ | ❌ 成果被 r150 整条回退（用户改口径），无需再验 |
@@ -588,6 +594,9 @@ UI 操作优先用 MCP 的 `android_ui_describe`（拿 bounds）→ `android_ui_
 - 真机数据现状（2026-11-02）：照片 2.85 万 / 57 相册，视频 601 / 17 相册；
   NAS 独有 1820、手机独有 410、大小不同 0、隔离区 2126。
 - **绝不执行**忽略/隔离/删除等破坏性动作；勾选后记得取消。
+- **操作真机前先确认前台是两清**：`adb -s <serial> shell dumpsys activity activities | grep topResumedActivity`。
+  用户常在手机上用别的 App，脚本化的 tap/swipe 会落到那个 App 里（r154 实际发生：长按落进了「路由设置」）。
+  发现前台不对立刻停手，改在模拟器验。
 - 若必须做删除类实验：**只动自建 `lq-*` / `zz-lq-*` 探针文件**，实验前备份
   `run-as com.liangqing.photos cat files/recycle_bin.json > /data/local/tmp/rb_backup.json`，
   实验后还原并删干净探针（含 `/sdcard/DCIM/.globalTrash/` 里的残留）。
