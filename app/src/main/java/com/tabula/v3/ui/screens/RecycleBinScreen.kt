@@ -9,6 +9,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -234,6 +236,26 @@ fun RecycleBinScreen(
         }
     }
 
+    // 批量动作（底栏与其它页面同一形态：还原 / 彻底删除）
+    fun restoreSelected() {
+        selectedImages.forEach { key ->
+            deletedImages.find { it.key == key }?.let { onRestore(it) }
+        }
+        isSelectionMode = false
+        selectedImages = emptySet()
+    }
+
+    fun deleteSelected() {
+        val imagesToDelete = selectedImages.mapNotNull { key ->
+            deletedImages.find { it.key == key }
+        }
+        if (imagesToDelete.isNotEmpty()) {
+            onPermanentDeleteBatch(imagesToDelete)
+        }
+        isSelectionMode = false
+        selectedImages = emptySet()
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
@@ -248,23 +270,6 @@ fun RecycleBinScreen(
                     selectedCount = selectedImages.size,
                     textColor = textColor,
                     onCancel = {
-                        isSelectionMode = false
-                        selectedImages = emptySet()
-                    },
-                    onRestoreSelected = {
-                        selectedImages.forEach { key ->
-                            deletedImages.find { it.key == key }?.let { onRestore(it) }
-                        }
-                        isSelectionMode = false
-                        selectedImages = emptySet()
-                    },
-                    onDeleteSelected = {
-                        val imagesToDelete = selectedImages.mapNotNull { key ->
-                            deletedImages.find { it.key == key }
-                        }
-                        if (imagesToDelete.isNotEmpty()) {
-                            onPermanentDeleteBatch(imagesToDelete)
-                        }
                         isSelectionMode = false
                         selectedImages = emptySet()
                     }
@@ -484,6 +489,29 @@ fun RecycleBinScreen(
                     showMotionPhoto = showMotionBadges,
                     playMotionSound = playMotionSound,
                     motionSoundVolume = motionSoundVolume
+                )
+            }
+        }
+
+        // 批量动作栏：与相册页/四清单/隔离区同一个外壳（渐变底 + 28dp 图标 + 13sp 文字纵排）
+        AnimatedVisibility(
+            visible = isSelectionMode && selectedImages.isNotEmpty(),
+            enter = slideInVertically(initialOffsetY = { it }),
+            exit = slideOutVertically(targetOffsetY = { it }),
+            modifier = Modifier.align(Alignment.BottomCenter)
+        ) {
+            com.tabula.v3.ui.components.BatchActionBar {
+                com.tabula.v3.ui.components.BatchActionItem(
+                    icon = Icons.Outlined.Restore,
+                    label = "还原",
+                    tint = TabulaColors.SuccessGreen,
+                    onClick = { restoreSelected() }
+                )
+                com.tabula.v3.ui.components.BatchActionItem(
+                    icon = Icons.Outlined.DeleteForever,
+                    label = "彻底删除",
+                    tint = TabulaColors.DangerRed,
+                    onClick = { deleteSelected() }
                 )
             }
         }
@@ -1369,21 +1397,18 @@ private fun RecycleBinImagePage(
 }
 
 /**
- * 多选模式顶部栏
+ * 多选模式顶部栏：只留取消与计数。批量动作在底部栏（与相册页/四清单同一形态）。
  */
 @Composable
 private fun SelectionModeTopBar(
     selectedCount: Int,
     textColor: Color,
-    onCancel: () -> Unit,
-    onRestoreSelected: () -> Unit,
-    onDeleteSelected: () -> Unit
+    onCancel: () -> Unit
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
         IconButton(onClick = onCancel) {
@@ -1399,31 +1424,13 @@ private fun SelectionModeTopBar(
             style = MaterialTheme.typography.titleMedium.copy(
                 fontWeight = FontWeight.Bold
             ),
-            color = textColor
+            color = textColor,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.weight(1f)
         )
 
-        Row {
-            IconButton(
-                onClick = onRestoreSelected,
-                enabled = selectedCount > 0
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Restore,
-                    contentDescription = "恢复所选",
-                    tint = if (selectedCount > 0) TabulaColors.SuccessGreen else Color(0xFFBDBDBD)
-                )
-            }
-            IconButton(
-                onClick = onDeleteSelected,
-                enabled = selectedCount > 0
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.DeleteForever,
-                    contentDescription = "删除所选",
-                    tint = if (selectedCount > 0) TabulaColors.DangerRed else Color(0xFFBDBDBD)
-                )
-            }
-        }
+        // 与左侧图标等宽的占位，让计数真正居中
+        Spacer(Modifier.width(48.dp))
     }
 }
 

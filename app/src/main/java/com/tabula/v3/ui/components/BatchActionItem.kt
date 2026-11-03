@@ -1,11 +1,14 @@
 package com.tabula.v3.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -78,4 +81,34 @@ fun BatchActionRow(
         verticalAlignment = Alignment.CenterVertically,
         content = content
     )
+}
+
+/**
+ * 批量动作栏外壳：渐变底（透明→95% 黑/白）+ 导航栏留白 + 统一内边距。
+ *
+ * 相册页、四清单、隔离区、回收站共用这一份 —— 此前相册页自己手写了一份，
+ * 图标是 Rounded、内边距 12dp，与其它页的 Outlined/10dp 漂开了（r152）。
+ */
+@Composable
+fun BatchActionBar(
+    modifier: Modifier = Modifier,
+    content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit
+) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(
+                brush = androidx.compose.ui.graphics.Brush.verticalGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        if (com.tabula.v3.ui.theme.LocalIsDarkTheme.current) Color.Black.copy(alpha = 0.95f)
+                        else Color.White.copy(alpha = 0.95f)
+                    )
+                )
+            )
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+    ) {
+        BatchActionRow(content = content)
+    }
 }

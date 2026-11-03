@@ -51,7 +51,9 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.FilterAlt
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.DriveFileMove
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -1125,111 +1127,36 @@ private fun AlbumContentView(
             ),
             modifier = Modifier.align(Alignment.BottomCenter)
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                if (isDarkTheme) Color.Black.copy(alpha = 0.95f) 
-                                else Color.White.copy(alpha = 0.95f)
-                            )
-                        )
+            com.tabula.v3.ui.components.BatchActionBar {
+                if (onCopyToAlbum != null) {
+                    com.tabula.v3.ui.components.BatchActionItem(
+                        icon = Icons.Outlined.ContentCopy,
+                        label = "复制到图集",
+                        tint = Color(0xFF30D158),
+                        onClick = {
+                            isCopyMode = true
+                            showAlbumPicker = true
+                        }
                     )
-                    .navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // 复制到其他图集按钮
-                    if (onCopyToAlbum != null) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable {
-                                    HapticFeedback.mediumTap(context)
-                                    isCopyMode = true
-                                    showAlbumPicker = true
-                                }
-                                .padding(horizontal = 24.dp, vertical = 8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.FileCopy,
-                                contentDescription = "复制到图集",
-                                tint = Color(0xFF30D158),
-                                modifier = Modifier.size(28.dp)
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "复制到图集",
-                                color = Color(0xFF30D158),
-                                fontSize = LqFont.Caption,
-                                fontWeight = FontWeight.Medium
-                            )
+                }
+                if (onMoveToAlbum != null) {
+                    com.tabula.v3.ui.components.BatchActionItem(
+                        icon = Icons.Outlined.DriveFileMove,
+                        label = "移动到图集",
+                        tint = Color(0xFF007AFF),
+                        onClick = {
+                            isCopyMode = false
+                            showAlbumPicker = true
                         }
-                    }
-                    
-                    // 移动到其他图集按钮
-                    if (onMoveToAlbum != null) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable {
-                                    HapticFeedback.mediumTap(context)
-                                    isCopyMode = false
-                                    showAlbumPicker = true
-                                }
-                                .padding(horizontal = 24.dp, vertical = 8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.DriveFileMove,
-                                contentDescription = "移动到图集",
-                                tint = Color(0xFF007AFF),
-                                modifier = Modifier.size(28.dp)
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "移动到图集",
-                                color = Color(0xFF007AFF),
-                                fontSize = LqFont.Caption,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
-                    }
-                    
-                    // 删除按钮
-                    if (onDeleteImages != null) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable {
-                                    HapticFeedback.mediumTap(context)
-                                    showDeleteImagesConfirm = true
-                                }
-                                .padding(horizontal = 24.dp, vertical = 8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Delete,
-                                contentDescription = "删除",
-                                tint = Color(0xFFFF3B30),
-                                modifier = Modifier.size(28.dp)
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "删除",
-                                color = Color(0xFFFF3B30),
-                                fontSize = LqFont.Caption,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
-                    }
+                    )
+                }
+                if (onDeleteImages != null) {
+                    com.tabula.v3.ui.components.BatchActionItem(
+                        icon = Icons.Outlined.Delete,
+                        label = "删除",
+                        tint = Color(0xFFFF3B30),
+                        onClick = { showDeleteImagesConfirm = true }
+                    )
                 }
             }
         }

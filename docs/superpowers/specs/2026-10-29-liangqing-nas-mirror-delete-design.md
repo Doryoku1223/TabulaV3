@@ -2439,3 +2439,26 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
 - **顺带**：`AlbumUsageTrackerResetTest`（Robolectric，sdk 34）1 条 —— 清完换实例重读仍为空；
   单测 **555 / 0 failures / 8 skipped**。dexdump 门禁：`DeckScreen` 243（未触碰）、`TabulaApp` 167。
 - 出货包 两清-r151-重置排序真持久-0.52.17.apk（**包内实测** versionCode 144 / 0.52.17-liangqing）。
+
+152. ✅ **r152：批量动作栏真正统一（相册页 / 四清单 / 隔离区 / 回收站）**
+- **用户报障**：「打开图库，选择任意相册，选中照片出现的批量动作栏的 UI 没统一」。
+- **查清的事实**：r101 只把四清单 + 隔离区迁到了 `BatchActionItem`，相册页一直是自己手写的一份
+  （`Icons.Rounded` 图标、上下 12dp 内边距），与其它页的 `Outlined` 图标、10dp 内边距漂开；
+  回收站的多选动作则在**顶栏**，是纯图标按钮（无文字、无渐变底）。r101 文档里"全部页面统一"是夸大的。
+- **修法**：
+  · `ui/components/BatchActionItem.kt` 新增 `BatchActionBar`：渐变底（透明→95% 黑/白）+
+    `navigationBarsPadding` + 16dp 横 / 10dp 纵内边距，内含 `BatchActionRow`（SpaceEvenly）。
+  · 相册页（`AlbumViewScreen`）改用 `BatchActionBar` + `BatchActionItem`，图标换
+    `Icons.Outlined.ContentCopy / DriveFileMove / Delete`，动作名与颜色不变。
+  · 四清单（`CollectionScreen`）删掉私有 `BatchBar`，改用同一外壳；隔离区随 `CollectionScreen` 生效。
+  · 回收站（`RecycleBinScreen`）把「还原 / 彻底删除」从顶栏移到底部渐变栏，顶栏只留取消 + 居中计数。
+- **字号（用户拍板）**：统一 **13sp**（`LqFont.Caption`）。旧文档写的 12sp 是 r107 统一字号前的值，
+  本次把文档改准；不新增 12sp 档位。
+- **验证（模拟器 emulator-5554，r152 装机）**：
+  · 相册页选中 1 张 → 底栏「复制到图集 / 移动到图集 / 删除」文字 bounds `y=2227..2290`；
+  · 回收站选中 1 项 → 底栏「还原 / 彻底删除」文字 bounds 同为 `y=2227..2290`，顶栏只剩 × 与居中计数。
+  · **四清单 / 隔离区在模拟器是 0 项，没有可选中对象**，未做目视验收；四者与相册页共用同一构件，
+    靠代码同构兜底，待真机有数据时复核。
+- **顺带**：`CollectionScreen` 的底栏容器从私有实现换成共享外壳，行为不变（无选中时仍是空渐变条 + 留白）。
+- 单测 **555 / 0 failures / 8 skipped**（UI 改动无新增单测）；dexdump：`DeckScreen` 243 / `TabulaApp` 167 未动。
+- 出货包 两清-r152-批量动作栏统一-0.52.18.apk（**包内实测** versionCode 145 / 0.52.18-liangqing）。

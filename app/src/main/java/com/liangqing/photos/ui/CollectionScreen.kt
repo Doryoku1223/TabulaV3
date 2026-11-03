@@ -455,42 +455,17 @@ fun CollectionScreen(
         }
 
         if (entries.isNotEmpty()) {
-            BatchBar(
-                selectedCount = selected.size,
-                actions = { actions(selected) }
-            )
+            com.tabula.v3.ui.components.BatchActionBar {
+                if (selected.isNotEmpty()) actions(selected)
+            }
         }
     }
 }
 
 /**
- * 底部批量动作栏：只放图标动作（渐变底 + 图标纵排，与相册页底栏同一形态）。
- * 计数 / 全选 / 退出选择在**顶栏**（选择模式时顶栏切换，与相册页一致）——
- * 此前挤在底栏第一行，用户报"和手机图集的样式没统一"。
+ * 底部批量动作栏现在统一用 `BatchActionBar`（渐变底 + 图标纵排），
+ * 外壳只有一份，别再在这里长第二份。
  */
-@Composable
-private fun BatchBar(
-    selectedCount: Int,
-    actions: @Composable () -> Unit
-) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .background(
-                brush = androidx.compose.ui.graphics.Brush.verticalGradient(
-                    colors = listOf(
-                        Color.Transparent,
-                        if (LocalIsDarkTheme.current) Color.Black.copy(alpha = 0.95f)
-                        else Color.White.copy(alpha = 0.95f)
-                    )
-                )
-            )
-            .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp)
-    ) {
-        if (selectedCount > 0) actions()
-    }
-}
 
 /**
  * 筛选标签：标签名 + 当前值，点开是选项面板。各维度共用这一个，保证长相一致；相册详情页也复用它。

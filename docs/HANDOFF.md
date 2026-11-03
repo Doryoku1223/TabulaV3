@@ -1,9 +1,9 @@
 # 两清（LiangQing）交接文档
 
-> 最后更新：2026-11-03 · 当前提交 r151 · 最新包 `两清-r151-重置排序真持久-0.52.17.apk`
+> 最后更新：2026-11-03 · 当前提交 r152 · 最新包 `两清-r152-批量动作栏统一-0.52.18.apk`
 > 仓库根目录：`C:\Users\Xingcong\Documents\Qoder\2026-10-29\79e8bb2c`
-> 分支：`master` · 版本：`versionCode = 144`，`versionName = "0.52.17-liangqing"`（**包内实测**，见第 3.1 节）
-> 单测基线：**555 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 151 条**
+> 分支：`master` · 版本：`versionCode = 145`，`versionName = "0.52.18-liangqing"`（**包内实测**，见第 3.1 节）
+> 单测基线：**555 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 152 条**
 
 ---
 
@@ -19,8 +19,8 @@ Kotlin + Jetpack Compose + Room + Coil，`minSdk 31` / `targetSdk 36`。
 
 ### 0.1 换手速览（新 agent 第一个 10 分钟）
 
-**现在在哪**：r151 已出货（`versionCode 144 / 0.52.17-liangqing`），HEAD 干净、工作区干净，
-单测 **555 / 0 failures / 8 skipped**，spec 到 **第 151 条**。真机**没连**，当前只有模拟器 `emulator-5554`。
+**现在在哪**：r152 已出货（`versionCode 145 / 0.52.18-liangqing`），HEAD 干净、工作区干净，
+单测 **555 / 0 failures / 8 skipped**，spec 到 **第 152 条**。真机**没连**，当前只有模拟器 `emulator-5554`。
 
 **最该做的三件事（按顺序）**
 1. 跑基线：`cmd //c ".\\gradlew.bat :app:testDebugUnitTest --rerun-tasks --console=plain"`，确认 555/0/8。
@@ -161,9 +161,14 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 
 ## 4. 版本与产物
 
-- 当前：`versionCode = 144`，`versionName = "0.52.17-liangqing"`（r146 起包内版本与文件名重新对上，见 3.1）
+- 当前：`versionCode = 145`，`versionName = "0.52.18-liangqing"`（r146 起包内版本与文件名重新对上，见 3.1）
 - ⚠️ **r131–r145 的包内部全是 `0.51.8 / versionCode 125`**（文件名与提交信息里的 0.51.9～0.52.11 从未写进构建文件）。
   想知道某个包真实是什么版本，用 `aapt2 dump badging`，别信文件名。
+- r152 已于 2026-11-03 出货：`两清-r152-批量动作栏统一-0.52.18.apk`（spec 152；
+  **批量动作栏真正统一**：抽出 `BatchActionBar` 外壳（渐变底 + 导航栏留白 + 16/10 内边距），
+  相册页、四清单、隔离区、回收站全部改用同一份；相册页图标由 Rounded 换成 Outlined；
+  回收站的多选动作从**顶栏纯图标**移到底部渐变栏（还原 / 彻底删除），顶栏只留取消与居中计数。
+  模拟器截图验收：相册页与回收站底栏文字 bounds 完全一致（y=2227..2290）。单测 555/0/8）
 - r151 已于 2026-11-03 出货：`两清-r151-重置排序真持久-0.52.17.apk`（spec 151；
   **「重置标签排序」r117 的修复是假修**：只清手动锁、没清使用记录 → 排序按频率得分走，重置当帧生效、
   重启就弹回（模拟器实测 C→B→A → 重置 A→B→C → 重启又回 C→B→A）。新增
@@ -329,7 +334,7 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 | `ui/components/MediaInfoSheet.kt` | 信息胶囊 `MediaInfoPill`、抽屉 `MediaInfoSheet`、**视频播放面 `VideoPlayerSurface`**（自绘控制栏、8 秒看门狗、`onAspectRatio` 回调、`bottomInset`） |
 | `ui/components/EmptyStateView.kt` | **全 App 统一空态**（图标圆底 + 标题 + 描述 + 可选动作） |
 | `ui/components/PullRefreshGrid.kt` | **下拉刷新统一入口**：`PullRefreshGrid(refreshing, onRefresh, modifier, indicatorTopInset = 0.dp, content)` —— ① `modifier` 必须**原样透传**给 `PullToRefreshBox`，否则 `Modifier.weight(1f)` 被吃掉、底部批量动作栏被挤出屏幕（r121 踩过）；② **r150 起页面本身不下拉、不回弹**，只有 `PullToRefreshDefaults.Indicator` 挂在 `align(TopCenter).offset(y = indicatorTopInset)` 上，图库主页传量到的 `topPadding`（其余四页的框本来就在顶栏外，传 0）；③ 圈要转到真刷完：调用方 action 必须 await 真实重载（NAS 走 `NasSyncViewModel.awaitScanSettled()`），`rememberRefreshAction(minVisibleMillis = 600)` 只是**下限**不是上限。⚠️ material3 1.3.1 的 `indicator` 槽位是 `BoxScope.() -> Unit`，**不带参数** |
-| `ui/components/BatchActionItem.kt` | **全 App 统一批量动作项**：`BatchActionItem`（28dp 图标 + 12sp 文字纵排）、`BatchActionRow`（SpaceEvenly） |
+| `ui/components/BatchActionItem.kt` | **全 App 统一批量动作栏**：`BatchActionBar`（渐变底 + navigationBarsPadding + 16/10 内边距）、`BatchActionRow`（SpaceEvenly）、`BatchActionItem`（28dp Outlined 图标 + `LqFont.Caption` 13sp 文字纵排）。相册页/四清单/隔离区/回收站共用 |
 | `ui/components/CategorizedAlbumsView.kt` | 图库页：`AppAlbumCard`(140dp)、`NasGalleryTile`(一行三个自适应)、`NasRowRemoteThumb`、`SectionHeader`、`OtherAlbumsCard` |
 | `ui/components/AlbumCleanupScopePage.kt` | 整理范围页（时间/相册/类型 + NAS 段） |
 | `ui/screens/AlbumViewScreen.kt` | 相册详情页：**`ImageGridItem` 是选中三件套的原版基准**（scale 0.85 spring MediumBouncy/StiffnessLow）；`sourceRect` 取 `boundsInRoot()` |
@@ -356,8 +361,13 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
   铺满，隔离区换行）。
 - **清单页**：`CollectionScreen` 统一顶栏；网格 4/2dp 与相册页一致；
   **勾选态与相册页同款**（0.85 缩放 spring + 30% 遮罩 + 左上 24dp 圆勾）。
-- **批量动作栏**：全部页面统一为渐变底 + 28dp 图标 + 12sp 文字纵排
-  （NAS 独有=忽略/隔离，手机独有=忽略/移入回收站，大小不同=移入隔离区，隔离区=还原/删除）。
+- **批量动作栏**：**r152 起才真正全部统一** —— 相册页 / 四清单 / 隔离区 / 回收站共用
+  `BatchActionBar`（渐变底 + `navigationBarsPadding` + 16/10 内边距）与 `BatchActionItem`
+  （28dp **Outlined** 图标 + `LqFont.Caption` 13sp 文字纵排）。
+  ⚠️ r101 只把四清单/隔离区迁到共享构件，相册页一直是自己手写的一份（Rounded 图标、12dp 内边距），
+  文档当时写"全部页面统一"是夸大的；回收站的多选动作此前在**顶栏**（纯图标无文字），r152 才移到底栏。
+  动作集：NAS 独有=忽略/隔离，手机独有=忽略/移入回收站，大小不同=移入隔离区，隔离区=还原/删除，
+  回收站=还原/彻底删除，相册页=复制到图集/移动到图集/删除。
 - **查看器（已统一）**：相册页 / 系统相册 / 牌堆（本地 `ImageFile`）、隔离区 / NAS 独有 / 大小不同
   （WebDAV 远端）、手机独有（本地 content URI）**全部走 `SwipeableViewerOverlay`**：
   翻页 + 页码、Genie 入场（从卡片展开）、双指缩放（1–8x）、双击 3x、放大禁翻页、
@@ -420,6 +430,7 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 | r149 | **下拉刷新去二次弹簧（用户二次反馈"还是不跟手"）**：r148 在 M3 的 `distanceFraction` 上又套了 `animateFloatAsState(spring 0.55)`，实测落后手指 **94.8px / 约 340ms** 才追上、松手来回摆；改成逐帧 `snapTo` 照抄 + 借 M3 自己的回落曲线，实测**滞后 0.0px、无震荡**。新增 `holdUntilZero` 闩防"刷新结束时瞬移到 72dp 再弹回"。**material3 1.3.1 的 `PullToRefreshState` 只有 `distanceFraction/isAnimating/animateTo*/snapTo`，没有原始手指距离** —— 想按真实手指位移做 rubber-band 得换 API 或自绘手势。**本轮成果已被 r150 整条回退** |
 | r150 | **下拉刷新整条回退成"页面不动、只有指示器"**（用户给参照物：小红书 / IT之家首页）：删掉 r148/r149 的内容位移与 `PullShift`/`PullShiftTest`；`indicatorTopInset` 按各页**量到的顶栏高度**下移指示器（图库主页 108dp，其余四页传 0 —— 它们的框本来就在顶栏外）；**修掉真 bug**：`scanAndPlan()` 不是挂起的，圈只转 600ms 而扫描要 22 秒 → 新增 `NasSyncViewModel.awaitScanSettled()`，五处刷新全部等真结束（实测圈转 85 秒 = 该轮扫描真实耗时）。⚠️ material3 **1.3.1** 的 `indicator` 槽位是 `BoxScope.() -> Unit`，**不带参数**。另查清 r149 记的"神秘进程死亡"其实是模拟器上的 **ANR**（`input swipe` 长滑动 + 扫描拖垮输入派发，主线程其实空闲），非本轮引入 |
 | r151 | **「重置标签排序」r117 的修复是假修（模拟器实测复现并修好）**：`resetAlbumOrder()` 只清了手动锁、没清使用记录，而列表排序在"无锁但有记录"时按频率得分走、`order` 只当并列兜底 —— 重置当帧看起来生效（`reorderAlbums` 直接改了内存列表），**重启/刷新后顺序原样弹回**。修法：新增 `AlbumUsageTracker.clearAllUsageRecords()`（同步落盘，防重置后立刻杀进程），`reorderAlbums(albumIds, lockManualOrder = false)` 供重置复用（不再先设锁再清锁），确认弹窗文案补上"和使用记录"。`AlbumUsageTrackerResetTest` 守着"清完换实例重读仍为空"。**同时纠正文档**：r117 当时记的"✅ 已修"只证明写了方法，没证明行为对 |
+| r152 | **批量动作栏真正统一（用户指出"相册页选中后的动作栏没统一"）**：r101 只把四清单/隔离区迁到共享构件，相册页一直手写（Rounded 图标、12dp 内边距），回收站则把动作放在顶栏（纯图标无文字）。本轮抽出 `BatchActionBar` 外壳（渐变底 + `navigationBarsPadding` + 16/10），相册页/四清单/隔离区/回收站全部共用；相册页图标换 Outlined；回收站动作移到底栏（还原/彻底删除），顶栏只留取消 + 居中计数。**字号按用户拍板统一 13sp**（`LqFont.Caption`，文档旧文写 12sp 是 r107 前的值）。模拟器截图：相册页与回收站底栏文字 bounds 完全一致（y=2227..2290）；四清单/隔离区在模拟器是 0 项，只能靠同一构件 + 代码同构兜底 |
 
 ### 7.1 如何复查「闪退但没栈」类问题（r120 的方法，务必保留）
 
@@ -449,7 +460,7 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 |---|---|---|
 | **A2** | 真机端到端验收（剩余部分） | 已验：NAS 瓦片/勾选动画/远端查看器/扫描节流/清空回收站→系统最近删除（r123）。**剩余：镜像删除完整流程需用户手动走一遍**（图库→相册→长按选→删→隔离区看→放回）。MIUI 上 UI 自动化不可靠，别硬刚 |
 | **A3** | 积压清理与熔断恢复验收 | 需一次成功的真实扫描（模拟器 0 字节素材导致 0% 匹配率必然熔断）→ **在真机做** |
-| **U5** | ~~字号 Typography token~~ | ✅ r107 已做（LqFont 八档，296 处替换，147 处漂移）。**待用户装机逐页复核**：整理范围页 / 查看器信息抽屉 / 设置页 / 批量动作栏。若某页观感不对，改法是调 `FontSizes.kt` 里那一档或该点换档，不要写回字面量（有 `FontSizeTokenTest` 拦着） |
+| **U5** | ~~字号 Typography token~~ | ✅ r107 已做（LqFont 八档，296 处替换，147 处漂移）。**待用户装机逐页复核**：整理范围页 / 查看器信息抽屉 / 设置页（批量动作栏已于 r152 定为 13sp 并经用户拍板）。若某页观感不对，改法是调 `FontSizes.kt` 里那一档或该点换档，不要写回字面量（有 `FontSizeTokenTest` 拦着） |
 | ~~B（ETag 增量扫描）~~ | ~~扫描器 ETag/If-Modified-Since~~ | ❌ **r107 实测判死**：极空间 PROPFIND 的 HTTP 响应头**没有 ETag / Last-Modified**，发不了条件请求 → 原方案零收益。详见 spec 102 |
 | ~~B′~~ | ~~目录级 lastModified 剪枝~~ | ✅ **r108 已落地**（spec 104）：冷启动 322 次 PROPFIND → **1 次**（模拟器+真 NAS 实测「列 1 个目录，跳过 321 个未变」，四清单数量 30022/0/0/2126 与全量逐项一致）。手动刷新仍永远全量。**真机上待复验**：首轮建快照，第二轮才见效 |
 | ~~建议 3~~ | ~~牌堆"跳过"手势~~ | ❌ **用户 2026-11-03 拍板：不搞**（左右滑已是处置，再加跳过会混淆语义）——永久关闭，不再列 |
@@ -478,6 +489,7 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 | r123 | 清空回收站 → 小米相册「最近删除」可见 | 已在真机端到端验过一次；用户再自己删一张复验 |
 | r146 | 熔断期「手机独有」「大小不同」的文案 | ✅ **模拟器已目视验收**（MATCH_RATE_TOO_LOW 态）；真机上若也处于熔断，看同一处 |
 | r146 | 四清单网格的 Live/录屏 角标 | ✅ **真机目视验收通过（r150 补验）**：手机独有 342 项 → 类型筛「实况」筛出 **127 项**，每格右上角正常显示 **"Live"**。深扫全库命中 9696（实况 9695 / 屏幕录制 1）。**"录屏"角标仍未验**：全库只有 1 条屏幕录制，不在手机独有里 |
+| r152 | 批量动作栏统一后的真机观感（相册页 / 四清单 / 隔离区 / 回收站） | 相册页与回收站已在模拟器截图验过（文字 bounds 一致）。**四清单 / 隔离区模拟器 0 项、未目视** —— 真机上任选一页长按勾选，确认底栏与相册页同款（渐变底 + 28dp Outlined 图标 + 13sp 纵排） |
 | r147 | 回收站清空弹窗的分相册明细 | ✅ **模拟器已目视验收**（3 项 / 3 相册）。**尚未验的只有折叠分支**：相册数 >3 时最后一行「另有 X 个相册 · Y 项」只有单测覆盖（模拟器素材不够）。真机上回收站项数多，一打开就能看到 |
 | r148 | 下拉刷新时瓦片跟手下滑 + 回弹（图库 / 相册 / 系统相册 / 四清单 / 隔离区） | 模拟器已验（拖动中 `新建图集` 799→988、松手回 799）。**手感部分被 r149 取代**，看下一行 |
 | ~~r149~~ | ~~下拉刷新零滞后~~ | ❌ 成果被 r150 整条回退（用户改口径），无需再验 |
@@ -632,9 +644,20 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
 
 ---
 
-## 13. 交接时的即时状态（2026-11-03 · r151）
+## 13. 交接时的即时状态（2026-11-03 · r152）
 
-**r151（本轮）：P2「重置标签排序」的 r117 修复是假修，已修好**
+**r152（本轮）：批量动作栏真正统一**
+- 用户指出「打开图库 → 选任意相册 → 选中照片，批量动作栏没统一」。查清：r101 只迁了四清单/隔离区，
+  相册页一直是手写的一份（Rounded 图标 + 12dp 内边距），回收站把动作放在顶栏（纯图标无文字）。
+- 修法：`BatchActionItem.kt` 新增 `BatchActionBar` 外壳（渐变底 + navigationBarsPadding + 16/10），
+  相册页/四清单/隔离区/回收站全部共用；相册页图标换 Outlined；回收站动作移到底栏（还原/彻底删除），
+  顶栏只留取消 + 居中计数。字号按用户拍板统一 **13sp**（`LqFont.Caption`；文档旧文 12sp 已改）。
+- 模拟器实测：相册页与回收站底栏文字 bounds 一致（y=2227..2290）；四清单/隔离区模拟器 0 项，未目视。
+- 单测 555/0/8；dexdump `DeckScreen` 243 / `TabulaApp` 167 未动。详见 spec 152。
+
+---
+
+**r151（上一轮）：P2「重置标签排序」的 r117 修复是假修，已修好**
 - 复现（模拟器播种）：3 个自建图集元数据 C=0/B=1/A=2 + 三条使用记录（C/B/A 时间递减）→ 图库 **C→B→A**；
   点重置 → 立刻 **A→B→C**；**force-stop 重启 → 又回到 C→B→A**。
 - 根因：`resetAlbumOrder()` 只清手动锁、没清使用记录；排序在"无锁但有记录"时按频率得分走，
@@ -679,10 +702,10 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
   指示器没渲染，是逐帧日志（`inset=108.0.dp` 正常输出）把它拉回来的。
 
 **仓库状态**
-- HEAD = r151 提交；工作区干净。单测 **555 / 0 / 8**。spec 到 **151**。
-- 根目录最新包 `两清-r151-重置排序真持久-0.52.17.apk`（`aapt2` 实测 144 / 0.52.17-liangqing）。
+- HEAD = r152 提交；工作区干净。单测 **555 / 0 / 8**。spec 到 **152**。
+- 根目录最新包 `两清-r152-批量动作栏统一-0.52.18.apk`（`aapt2` 实测 145 / 0.52.18-liangqing）。
 - dexdump 门禁：`DeckScreen` 243（未触碰），`TabulaApp` 167。
-- **真机仍未连**（只有 `emulator-5554`）。模拟器已装 r151。
+- **真机仍未连**（只有 `emulator-5554`）。模拟器已装 r152。
 
 **下一手注意**
 1. **别再往下拉刷新里加内容位移** —— 这是用户第三次反馈后的定论，写死在第 0.1 节。
