@@ -12,10 +12,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -57,6 +61,7 @@ const val TAGS_PER_ROW = 7
  *
  * @param albums 相册列表
  * @param selectedIndex 当前选中的标签索引（0 = 新建，1+ = 相册）
+ * @param alreadyInAlbumIds 当前照片已属图集的 id 集合（U6：标签上打勾防重复归类）
  * @param onTagPositionChanged 标签位置变化回调，返回索引和对应的屏幕坐标
  * @param modifier 外部修饰符
  */
@@ -64,6 +69,7 @@ const val TAGS_PER_ROW = 7
 fun AlbumDropTarget(
     albums: List<Album>,
     selectedIndex: Int,
+    alreadyInAlbumIds: Set<String> = emptySet(),
     onTagPositionChanged: ((Int, TagPosition) -> Unit)? = null,
     modifier: Modifier = Modifier,
     tagsPerRow: Int = TAGS_PER_ROW
@@ -182,6 +188,7 @@ fun AlbumDropTarget(
                                 DropTargetChip(
                                     text = album.name,
                                     isSelected = isSelected,
+                                    alreadyIn = album.id in alreadyInAlbumIds,
                                     backgroundColor = album.color,
                                     textColor = album.textColor,
                                     onPositioned = { coordinates ->
@@ -218,6 +225,7 @@ private fun DropTargetChip(
     text: String,
     isSelected: Boolean,
     isCreateNew: Boolean = false,
+    alreadyIn: Boolean = false,
     backgroundColor: Long? = null,  // 保留参数但不使用，保持接口兼容
     textColor: Long? = null,        // 保留参数但不使用，保持接口兼容
     onPositioned: ((TagPosition) -> Unit)? = null
@@ -288,14 +296,28 @@ private fun DropTargetChip(
         backdropConfig = BackdropLiquidGlassConfig.Default.copy(cornerRadius = cornerRadius),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = text,
-            color = chipTextColor,
-            fontSize = LqFont.Body,
-            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-            maxLines = 1,
-            letterSpacing = 0.3.sp,
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-        )
+        ) {
+            Text(
+                text = text,
+                color = chipTextColor,
+                fontSize = LqFont.Body,
+                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                maxLines = 1,
+                letterSpacing = 0.3.sp
+            )
+            // U6：该图已属此图集 → 打勾，防止重复归类
+            if (alreadyIn) {
+                Spacer(modifier = Modifier.width(4.dp))
+                Icon(
+                    imageVector = Icons.Default.Check,
+                    contentDescription = "已在该图集",
+                    tint = chipTextColor,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
+        }
     }
 }

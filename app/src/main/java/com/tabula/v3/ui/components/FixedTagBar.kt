@@ -20,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -63,6 +64,7 @@ import com.tabula.v3.ui.util.HapticFeedback
 @Composable
 fun FixedTagBar(
     albums: List<Album>,
+    alreadyInAlbumIds: Set<String> = emptySet(),
     onAlbumClick: (Album) -> Unit,
     onCreateNewAlbumClick: () -> Unit,
     onTagPositionChanged: ((Int, TagPosition) -> Unit)? = null,
@@ -103,6 +105,7 @@ fun FixedTagBar(
             row1Albums.forEachIndexed { index, album ->
                 FixedTagChip(
                     text = album.name,
+                    alreadyIn = album.id in alreadyInAlbumIds,
                     onClick = { onAlbumClick(album) },
                     onPositioned = { coordinates ->
                         onTagPositionChanged?.invoke(index + 1, coordinates)
@@ -127,6 +130,7 @@ fun FixedTagBar(
                     val originalIndex = midPoint + index
                     FixedTagChip(
                         text = album.name,
+                        alreadyIn = album.id in alreadyInAlbumIds,
                         onClick = { onAlbumClick(album) },
                         onPositioned = { coordinates ->
                             onTagPositionChanged?.invoke(originalIndex + 1, coordinates)
@@ -152,6 +156,7 @@ fun FixedTagBar(
 private fun FixedTagChip(
     text: String,
     isCreateNew: Boolean = false,
+    alreadyIn: Boolean = false,
     onClick: () -> Unit,
     onPositioned: ((TagPosition) -> Unit)? = null
 ) {
@@ -260,6 +265,16 @@ private fun FixedTagChip(
                 maxLines = 1,
                 letterSpacing = 0.3.sp
             )
+            // U6：该图已属此图集 → 打勾，防止重复归类
+            if (alreadyIn) {
+                Spacer(modifier = Modifier.width(3.dp))
+                Icon(
+                    imageVector = Icons.Default.Check,
+                    contentDescription = "已在该图集",
+                    tint = chipTextColor,
+                    modifier = Modifier.size(13.dp)
+                )
+            }
         }
     }
 }

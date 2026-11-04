@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -72,6 +73,7 @@ import com.tabula.v3.ui.util.HapticFeedback
 @Composable
 fun AlbumSelectionSheet(
     albums: List<Album>,
+    alreadyInAlbumIds: Set<String> = emptySet(),
     allImages: List<ImageFile>,
     onAlbumSelected: (Album) -> Unit,
     onCreateNewAlbum: () -> Unit,
@@ -157,6 +159,7 @@ fun AlbumSelectionSheet(
                     AlbumSelectionRow(
                         album = album,
                         coverImage = coverImage,
+                        alreadyIn = album.id in alreadyInAlbumIds,
                         onClick = {
                             HapticFeedback.lightTap(context)
                             onAlbumSelected(album)
@@ -251,6 +254,7 @@ private fun CreateNewAlbumRow(
 private fun AlbumSelectionRow(
     album: Album,
     coverImage: ImageFile?,
+    alreadyIn: Boolean = false,
     onClick: () -> Unit,
     textColor: Color,
     secondaryTextColor: Color,
@@ -352,5 +356,16 @@ private fun AlbumSelectionRow(
             color = secondaryTextColor,
             fontSize = LqFont.Body
         )
+
+        // U6：该图已属此图集 → 打勾，防止重复归类
+        if (alreadyIn) {
+            Spacer(modifier = Modifier.width(6.dp))
+            Icon(
+                imageVector = Icons.Default.Check,
+                contentDescription = "已在该图集",
+                tint = Color(0xFF007AFF),
+                modifier = Modifier.size(16.dp)
+            )
+        }
     }
 }

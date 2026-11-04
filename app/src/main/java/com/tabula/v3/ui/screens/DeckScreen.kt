@@ -1457,8 +1457,20 @@ fun DeckScreen(
     // LIST_POPUP 模式：图集选择弹层（过滤掉隐藏的图集）
     if (showAlbumSelectionSheet) {
         val currentImage = currentBatch.getOrNull(currentIndex)
+        // U6：当前照片已属图集（目录名 ↔ 图集路径末段），列表行上打勾防重复归类
+        val sheetAlreadyInAlbumIds = remember(currentImage?.bucketDisplayName, albums) {
+            val bucket = currentImage?.bucketDisplayName
+            if (bucket.isNullOrEmpty()) {
+                emptySet()
+            } else {
+                albums.filter { it.systemAlbumPath?.trimEnd('/')?.substringAfterLast('/') == bucket }
+                    .map { it.id }
+                    .toSet()
+            }
+        }
         AlbumSelectionSheet(
             albums = albums.filter { !it.isHidden },
+            alreadyInAlbumIds = sheetAlreadyInAlbumIds,
             allImages = albumPool,
             onAlbumSelected = { album ->
                 showAlbumSelectionSheet = false

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,6 +58,18 @@ internal fun DeckTagModeArea(
     onSwipeClassifyToAlbum: (ImageFile, Album) -> Unit,
     onAddAlbumClick: (ImageFile?) -> Unit
 ) {
+    // U6：当前照片已属图集集合——系统相册目录名 ↔ 图集路径末段的既有判断（MainActivity 恢复流程同款）。
+    // 标签上打勾，防止把已经在某图集目录里的照片再归类一次。
+    val alreadyInAlbumIds = remember(currentImage?.bucketDisplayName, albums) {
+        val bucket = currentImage?.bucketDisplayName
+        if (bucket.isNullOrEmpty()) {
+            emptySet()
+        } else {
+            albums.filter { it.systemAlbumPath?.trimEnd('/')?.substringAfterLast('/') == bucket }
+                .map { it.id }
+                .toSet()
+        }
+    }
     Column(modifier = Modifier.fillMaxSize()) {
         // ========== 模式一：下滑自动选择 ==========
         if (tagSelectionMode == TagSelectionMode.SWIPE_AUTO) {
@@ -145,6 +158,7 @@ internal fun DeckTagModeArea(
                 AlbumDropTarget(
                     albums = albums,
                     selectedIndex = selectedAlbumIndex,
+                    alreadyInAlbumIds = alreadyInAlbumIds,
                     onTagPositionChanged = { index, tagPosition ->
                         // 直接更新 Map，mutableStateMapOf 只会触发依赖该 key 的重组
                         tagPositions[index] = tagPosition
@@ -188,6 +202,7 @@ internal fun DeckTagModeArea(
                 val visibleAlbums = albums.filter { !it.isHidden }
                 FixedTagBar(
                     albums = visibleAlbums,
+                    alreadyInAlbumIds = alreadyInAlbumIds,
                     onAlbumClick = { album ->
                         currentImage?.let { image ->
                             // 找到相册在可见列表中的索引（+1 因为索引0是新建按钮）

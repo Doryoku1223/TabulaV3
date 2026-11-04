@@ -499,7 +499,7 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 | ~~P2~~ | ~~「重置排序」是假按钮~~ | ✅ r117 补实、**r151 才真修好**：`resetAlbumOrder()` 先只清了手动锁，而"无锁但有使用记录"时排序按频率得分走 —— 重置当帧生效、重启就弹回（r151 模拟器复现）。现在同时调 `clearAllUsageRecords()`，实测重启后顺序保持 | `MainActivity:1411` `onResetTagSorting` 只弹「排序已重置」，`albumManager.resetAlbumOrder()` 方法不存在（代码里自己注释了）。同上：实现或撤掉 |
 | ~~P3~~ | ~~手机独有清单绕过 App 回收站~~ | ✅ **r124 彻底修复（spec 122）**：用户拍板与相册一致——删除改走 `performDeleteBatch` 软删链路（App 回收站 + createDeleteRequest），文案改回「移入回收站」，列表按回收站过滤。端到端待真机复验 | `PhoneOnlyCollectionScreen` → `PhoneDeletion` → 系统 trash（`NeedsUserConsent`），**不经 App 回收站**，与 r114「统一软删」不一致。语义上可辩护（"手机上多出来的"直接进系统回收站更省一步），但需要明确成文，否则下次又会当成 bug |
 | **P4** | 相册页两个上下文菜单仍是 Material 默认 | `AlbumViewScreen:640`（更多）/`:1580`（设为封面）用的是 `DropdownMenu`，虽已手工深色化，但和 r116 统一的底部面板形态不同。它们是**上下文菜单不是筛选**，性质不同，暂未改 —— 若要彻底统一可一并换 |
-| **U6** | 牌堆下滑归类：标签条不标"该图已在此图集"（功能丢失，待拍板是否恢复） | V3.1.1 的 `AlbumChips(selectedAlbumIds = currentImageAlbumIds)` 会在归类标签条上高亮当前照片已属的图集；V3.2.0 大重构换新标签条时此逻辑没跟过去（r158 考古定案，spec 158）。现版归类时看不到"已在哪些图集"。恢复 = 在归类模式把当前图 `bucketDisplayName`/已属图集集合传到标签条做标记；**夜间未动**，等用户拍板 |
+| ~~U6~~ | ~~牌堆下滑归类：标签条不标"该图已在此图集"~~ | ✅ **r160 已恢复（用户拍板，spec 160）**：三模式标签全部带勾——`AlbumDropTarget`（SWIPE_AUTO）chip 14dp 勾 / `FixedTagBar`（FIXED_TAP）13dp 勾 / `AlbumSelectionSheet`（LIST_POPUP）行尾 16dp 蓝勾。语义 = 当前照片 bucketDisplayName ↔ 图集 systemAlbumPath 末段；纯视觉不改行为。模拟器双模式视觉验证通过（弹层+常驻条截图） | 已做 |
 | ~~建议 6~~ | ~~回收站按来源相册分组~~ | ✅ r110 已做（spec 106）：纯函数 `RecycleGrouping.cells()` + 顶栏分组开关，模拟器播种 4 条跨 2 相册实测标题横跨整行、组顺序随排序方向 |
 | ~~建议 7~~ | ~~系统相册页补筛选栏~~ | ✅ r109 已实现（spec 105）：复用 `FilterChipMenu` + `CollectionFilters/Sorts` + `mediaFeatures`，查看器翻页范围改为筛选结果。**待真机验观感** —— 模拟器该 AVD 无系统相册分区，`onSystemBucketClick` 无入口 |
 
@@ -681,9 +681,20 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
 
 ---
 
-## 13. 交接时的即时状态（2026-11-04 · r159）
+## 13. 交接时的即时状态（2026-11-04 · r160）
 
-**r159（本轮，日间）：DeckGalleryGrid.kt 抽取落地**
+**r160（本轮，日间）：U6 归类预选恢复（用户拍板）**
+- 三模式归类标签全部带「已在该图集」勾标：SWIPE_AUTO chip 14dp / FIXED_TAP 13dp / LIST_POPUP
+  行尾 16dp 蓝。语义 = 当前照片 bucketDisplayName ↔ 图集 systemAlbumPath 末段（既有判断），纯视觉。
+- 模拟器视觉验证：弹层行勾 + 常驻条 chip 勾（截图+dump 双证）；SWIPE_AUTO 与 FIXED_TAP 共用
+  DropTargetChip。验证后用户设置已恢复（SWIPE_AUTO + 随机漫步）。
+- 单测 555/0/8；DeckScreen 242 不变；aapt2 153/0.53.5。出货包 两清-r160-u6归类勾标-0.53.5.apk。
+- **门禁教训**：U6 改动后只 compileDebugKotlin 就 install 旧 APK，第一次"验证无效"——
+  **装机验证前必须 assembleDebug**（compile ≠ APK）。
+
+---
+
+**r159（日间）：DeckGalleryGrid.kt 抽取落地**
 - 按夜间产出的 runbook（docs/DECK-GALLERY-GRID-PLAN.md）一次成型：AlbumsGridContent(376 行)/
   CleanupCheckpointEffects(44 行)/AlbumBulkActionSheet(126 行) 迁入新文件（internal），调用点零改动。
   **DeckScreen.kt 2834→2224 行**。切片脚本带边界断言；import 以编译器点名为最终事实（runbook 少 9 条

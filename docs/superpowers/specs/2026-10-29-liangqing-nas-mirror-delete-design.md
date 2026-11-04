@@ -2585,3 +2585,22 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
 - 验证：全量单测 + assembleDebug；dexdump 全量上量核对（DeckGalleryGrid 三函数 + DeckScreen 主函数
   + DeckContent 均 <250）；aapt2 152/0.53.4；模拟器冒烟（牌堆/图库两页）。
 - 出货包 两清-r159-gallery抽取-0.53.4.apk（versionCode 152）。
+
+160. ✅ **r160（日间）U6 归类预选恢复：三模式标签全部带「已在该图集」勾标**
+- **需求**（用户拍板恢复）：下滑归类时，当前照片已属的图集在标签上打勾，防止重复归类。
+  V3.1.1 曾有（AlbumChips selectedAlbumIds），V3.2.0 重构丢失（spec 158 考古）。
+- **语义**：`currentImage.bucketDisplayName`（照片所在目录名）↔ 图集 `systemAlbumPath` 末段
+  既有判断（恢复流程同款）；命中集合 `alreadyInAlbumIds` 传入三个归类 UI：
+  ① `AlbumDropTarget`（SWIPE_AUTO 拖动标签条）chip 文字右侧 14dp 勾；
+  ② `FixedTagBar`（FIXED_TAP 常驻条）chip 内 13dp 勾；
+  ③ `AlbumSelectionSheet`（LIST_POPUP 弹层）行计数右侧 16dp 蓝（007AFF）勾。
+  纯视觉辅助，不改归类行为；均为可选参数（默认 emptySet），其他调用点零影响。
+- **验证**：模拟器播种 63 张探针进 07-51-00 目录 + 推荐模式临时切「由新到旧」让探针卡置顶 →
+  ①弹层：当前卡 07-51-00 时仅该行有勾（dump content-desc 计数=1 + 截图）；
+  ②FIXED_TAP 常驻条：07-51-00 chip 带勾、相邻 chip 无勾（dump=1 + 截图）；
+  ③SWIPE_AUTO 拖动条与 ② 同一 DropTargetChip 组件（编译验证）。
+  验证后用户设置已恢复（SWIPE_AUTO + 随机漫步）。
+- **门禁教训（重演）**：第一次"验证无效"是因为 U6 改动后只跑了 `compileDebugKotlin` 就
+  `install -r` 旧 APK——**compile ≠ APK，装机验证前必须 assembleDebug**。
+- 验证：全量单测 + assembleDebug；aapt2 153/0.53.5；dexdump 复查 DeckScreen（新增 remember 块）。
+- 出货包 两清-r160-u6归类勾标-0.53.5.apk（versionCode 153）。
