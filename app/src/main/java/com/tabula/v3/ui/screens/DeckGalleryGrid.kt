@@ -109,10 +109,11 @@ internal fun AlbumsGridContent(
     nasSyncNote: String? = null,
     /** NAS 清单段头的手动刷新按钮回调。 */
     onNasRefresh: (() -> Unit)? = null,
-    /** 下拉刷新用的挂起版重扫：要等它真的扫完，指示器才不会"闪一下就没"。 */
-    onNasRefreshAwait: (suspend () -> Unit)? = null,
-    /** 重读相册列表（图库主页下拉刷新用）。 */
-    onReloadAlbums: (() -> Unit)? = null
+    /**
+     * 重读相册列表（图库主页下拉刷新用）。**挂起版**：调用方要等这一轮重读真的收尾，
+     * 指示器才有意义（r167 拆开：圈只等相册）。
+     */
+    onReloadAlbums: (suspend () -> Unit)? = null
 ) {
     val isDarkTheme = LocalIsDarkTheme.current
     val context = LocalContext.current
@@ -154,11 +155,12 @@ internal fun AlbumsGridContent(
     val appPreferences = rememberAppPreferences()
     val pinnedNames = remember(pinnedRefreshKey) { appPreferences.pinnedAlbumNames }
 
-    // 图库主页下拉刷新：相册列表与 NAS 清单两件事一起做，都是真实重读。
-    // 挂起版优先 —— 要等重扫真的结束，指示器才不会"闪一下就没"（用户会以为没刷新）。
+    // 图库主页下拉刷新（r167 拆开）：**圈只等相册重读**（几十毫秒到几秒），
+    // NAS 那一半改成后台扫 —— 以前要等整轮 PROPFIND（实测过 85 秒），圈转到人以为卡死。
+    // 扫描期间 NAS 清单段头显示「扫描中…」（nasSyncNote），扫完四行数字自己回填。
     val galleryRefresh = com.tabula.v3.ui.components.rememberRefreshAction {
         onReloadAlbums?.invoke()
-        if (onNasRefreshAwait != null) onNasRefreshAwait.invoke() else onNasRefresh?.invoke()
+        onNasRefresh?.invoke()
     }
 
     // 计算收纳结果

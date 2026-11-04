@@ -1,9 +1,9 @@
 # 两清（LiangQing）交接文档
 
-> 最后更新：2026-11-04 · 当前提交 r166 · 最新包 `两清-r166-拖动阴影只跟封面与行圆角-0.53.11.apk`
+> 最后更新：2026-11-04 · 当前提交 r167 · 最新包 `两清-r167-下拉刷新拆开-0.53.12.apk`
 > 仓库根目录：`C:\Users\Xingcong\Documents\Qoder\2026-10-29\79e8bb2c`
-> 分支：`master` · 版本：`versionCode = 159`，`versionName = "0.53.11-liangqing"`（**包内实测**，见第 3.1 节）
-> 单测基线：**559 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 166 条**
+> 分支：`master` · 版本：`versionCode = 160`，`versionName = "0.53.12-liangqing"`（**包内实测**，见第 3.1 节）
+> 单测基线：**559 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 167 条**
 
 ---
 
@@ -19,16 +19,16 @@ Kotlin + Jetpack Compose + Room + Coil，`minSdk 31` / `targetSdk 36`。
 
 ### 0.1 换手速览（新 agent 第一个 10 分钟）
 
-**现在在哪**：r166 已出货（`versionCode 159 / 0.53.11-liangqing`），单测 **559 / 0 failures / 8 skipped**，
-spec 到 **第 166 条**。真机（无线 adb，23127PN0CC）装的还是
+**现在在哪**：r167 已出货（`versionCode 160 / 0.53.12-liangqing`），单测 **559 / 0 failures / 8 skipped**，
+spec 到 **第 167 条**。真机（无线 adb，23127PN0CC）装的还是
 **r139**——r140 以来 20+ 轮改动都没上真机，**下次连真机第一件事补装最新包**并按 8.1 表过一遍。
-模拟器 `emulator-5554` 在线，装的是 r166 包（浅色/深色两套都实测过）。
+模拟器 `emulator-5554` 在线，装的是 r167 包（系统主题留在**浅色**）。
 
 **2026-11-04 拍板记录**：U6 归类勾标 → r160 已做 ✅；系统相册区接回 → **不做** ✅；NAS 备份状态提示 →
 **不做**（伪需求）✅；③标签排序 → **全局默认改成按张数** + **长按行拖动**，r163 已做 ✅；
-⑤下拉刷新 → **拆开：圈只等相册，NAS 改后台扫** → **下一轮 r167**；
+⑤下拉刷新 → **拆开：圈只等相册，NAS 改后台扫 + 段头「扫描中…」**，r167 已做 ✅；
 ④NAS 优化 25 条 → 四簇全要：**r168 安全三件套** / **r169 静默失败** / **r170 性能流量** / **r171 状态文案**。
-（⚠️ 编号已三次后移：插入 r164 灰块、r165 波纹清扫、r166 阴影修复；以本段为准，别信更早的轮次号。）
+（⚠️ 编号已四次后移：插入 r164 灰块、r165 波纹清扫、r166 阴影修复、r167 刷新拆开；以本段为准，别信更早的轮次号。）
 r164 挂出的两条待拍板 → 用户 r165 一次回「**一起就弄了**」：①全 App 水波纹 57 处已扫完 ✅；
 ②拖动阴影收形 → r165 那版**改错了地方**（只把矩形改成圆角矩形，还是罩住文字），
 r166 由用户**浅色模式**下实拍报出后重做 ✅。
@@ -58,11 +58,14 @@ r165 就是只测了深色，把「没量化」写进文档当遗留，结果用
   ⚠️ **门禁必须在全量构建上量**：`assembleDebug --rerun-tasks`。增量编译的 dex 会把同一个函数
   报成 **254**（r154 实测），全量重编才是 **243** —— 用增量结果会误判成"快撞 255 了"。
 - **下拉刷新的最终形态（r150 定，别再往回改）**：页面**不下拉、不回弹**，只有标题栏下方那枚指示器，
-  且**圈转到真扫描结束才收**。r148/r149 的"内容跟手位移 + 弹簧回弹"已按用户新口径整条回退，
+  且**圈要转到它等的那件事真结束才收**。r148/r149 的"内容跟手位移 + 弹簧回弹"已按用户新口径整条回退，
   `PullShift` 与 `PullShiftTest` 已删 —— 别把它加回去。
-  要动这块先看 spec 150：图库主页靠 `indicatorTopInset = topPadding`（量到的真实顶栏高）；
-  其余四页的框本来就在顶栏外，传 0；`scanAndPlan()` **不是挂起的**，等扫描要用
-  `NasSyncViewModel.awaitScanSettled()`。
+  要动这块先看 spec 150 + **spec 167**：图库主页靠 `indicatorTopInset = topPadding`（量到的真实顶栏高）；
+  其余四页的框本来就在顶栏外，传 0。
+  ⚠️ **r167 改了"圈等什么"**：图库主页的圈**只等相册重读**（`albumReloadInFlight` + 15 秒保险丝），
+  NAS 改成后台扫 + 段头「扫描中…」—— 别再把 `awaitScanSettled()` 塞回图库刷新里（那正是用户报的"转太久"）。
+  四份清单页 / 隔离区**仍然要等真扫完**（整页就是 NAS 数据，`CollectionPages.kt` 用 `awaitScanSettled()`、
+  `QuarantineScreen` 用 `awaitSettled()`），这条没变。
 - **模拟器上 `adb shell input swipe` 做长滑动会触发 ANR**（今天四条 `data_app_anr`，主线程其实空闲）：
   截图拍在冻结窗口上会误判成"UI 没画出来"。用 ≤1.5 秒的短滑动，并以逐帧日志为准。
 - **但「长按拖动」只能反着来：`input draganddrop` 的 duration 必须给长**（r163 实测）。
@@ -195,6 +198,18 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 - 当前：`versionCode = 156`，`versionName = "0.53.8-liangqing"`（r146 起包内版本与文件名重新对上，见 3.1）
 - ⚠️ **r131–r145 的包内部全是 `0.51.8 / versionCode 125`**（文件名与提交信息里的 0.51.9～0.52.11 从未写进构建文件）。
   想知道某个包真实是什么版本，用 `aapt2 dump badging`，别信文件名。
+- r167 已于 2026-11-04 出货：`两清-r167-下拉刷新拆开-0.53.12.apk`（spec 167；
+  **用户报障⑤落地（拍板「拆开：圈只等相册，NAS 后台扫」）**：图库主页下拉刷新以前把
+  `awaitScanSettled()` 也算进去，而相册那一半**根本没等**（`onReloadAlbums` 只是 `resumeReloadTick++`）。
+  现在 `MainActivity` 用独立标志位 `albumReloadInFlight`（**不复用 `isLoading`**，那个会闪整屏加载态）
+  + 挂起版 `onReloadAlbums`（`snapshotFlow … first { !it }`，外套 **15 秒保险丝**）；
+  `onNasRefreshAwait` 参数**整个删掉**，NAS 改成只发起不等；
+  NAS 清单段头在 `SyncUiState.Scanning` 期间显示**「扫描中…」**，四行走粘性结论不闪 0。
+  实测（深色）：下拉后 1 秒圈还在、**3 秒已收**（改前这里要转几十秒）；段头「扫描中…」深浅色各 dump 到一次，
+  圈收后 NAS 仍在跑（同步页「上次扫描」跟着更新、瓦片回填出真封面）。
+  ⚠️ **浅色模式没重新计时圈时长**（模拟器卡在启动加载，两次抢拍都拍在启动态）→ 已进第 8 节真机待验。
+  门禁 `DeckScreen` 242 不变、`AlbumsGridContent` 226→222；单测 559/0/8。
+  ⚠️ 本轮自己抓到一次**忘抬版本号就装机**（APK 装完才想起还是 159/0.53.11），重抬 160/0.53.12 重新全量构建+重跑单测）
 - r166 已于 2026-11-04 出货：`两清-r166-拖动阴影只跟封面与行圆角-0.53.11.apk`（spec 166；
   **用户浅色模式实拍报障**：长按瓦片抬起时罩住「名称 + N 张」的灰色矩形阴影框。根因是 r165 把阴影挂在
   **外层整列 `graphicsLayer`**（边界 = 封面+文字）上、只补了个圆角 shape，等于把矩形罩子改成圆角矩形罩子。
@@ -412,7 +427,11 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 | `ui/components/SwipeableViewerOverlay.kt` | **全 App 唯一查看器**（r153 起回收站也用它，自绘 `FullScreenViewer` 已删）：本地 `images` 或远端 `remoteItems`（`RemoteViewerEntry` 含 url/authHeader/facts/preview/localUri/aspectRatio）；翻页、页码、Genie 入场、双指缩放/双击 3x、信息胶囊+抽屉、`RemoteViewerPage`（三级加载、比例上报、视频鉴权播放）、`isViewerVideo()`；可选 `actions: (@Composable (ImageFile) -> Unit)?` 槽（回收站的还原/彻底删除） |
 | `ui/components/MediaInfoSheet.kt` | 信息胶囊 `MediaInfoPill`、抽屉 `MediaInfoSheet`、**视频播放面 `VideoPlayerSurface`**（自绘控制栏、8 秒看门狗、`onAspectRatio` 回调、`bottomInset`） |
 | `ui/components/EmptyStateView.kt` | **全 App 统一空态**（图标圆底 + 标题 + 描述 + 可选动作） |
-| `ui/components/PullRefreshGrid.kt` | **下拉刷新统一入口**：`PullRefreshGrid(refreshing, onRefresh, modifier, indicatorTopInset = 0.dp, content)` —— ① `modifier` 必须**原样透传**给 `PullToRefreshBox`，否则 `Modifier.weight(1f)` 被吃掉、底部批量动作栏被挤出屏幕（r121 踩过）；② **r150 起页面本身不下拉、不回弹**，只有 `PullToRefreshDefaults.Indicator` 挂在 `align(TopCenter).offset(y = indicatorTopInset)` 上，图库主页传量到的 `topPadding`（其余四页的框本来就在顶栏外，传 0）；③ 圈要转到真刷完：调用方 action 必须 await 真实重载（NAS 走 `NasSyncViewModel.awaitScanSettled()`），`rememberRefreshAction(minVisibleMillis = 600)` 只是**下限**不是上限。⚠️ material3 1.3.1 的 `indicator` 槽位是 `BoxScope.() -> Unit`，**不带参数** |
+| `ui/components/PullRefreshGrid.kt` | **下拉刷新统一入口**：`PullRefreshGrid(refreshing, onRefresh, modifier, indicatorTopInset = 0.dp, content)` —— ① `modifier` 必须**原样透传**给 `PullToRefreshBox`，否则 `Modifier.weight(1f)` 被吃掉、底部批量动作栏被挤出屏幕（r121 踩过）；② **r150 起页面本身不下拉、不回弹**，只有 `PullToRefreshDefaults.Indicator` 挂在 `align(TopCenter).offset(y = indicatorTopInset)` 上，图库主页传量到的 `topPadding`（其余四页的框本来就在顶栏外，传 0）；③ 圈要转到真刷完：调用方 action 必须 await 它**真正该等的那件事** ——
+四清单走 `NasSyncViewModel.awaitScanSettled()`、隔离区走 `QuarantineViewModel.awaitSettled()`、
+相册页/整理页走 `MainActivity` 的挂起版 `onReloadAlbums`；
+**图库主页 r167 起只等相册重读**（NAS 后台扫 + 段头「扫描中…」），别再把整轮扫描等进圈里。
+`rememberRefreshAction(minVisibleMillis = 600)` 只是**下限**不是上限。⚠️ material3 1.3.1 的 `indicator` 槽位是 `BoxScope.() -> Unit`，**不带参数** |
 | `ui/components/BatchActionItem.kt` | **全 App 统一批量动作栏**：`BatchActionBar`（渐变底 + navigationBarsPadding + 16/10 内边距）、`BatchActionRow`（SpaceEvenly）、`BatchActionItem`（28dp Outlined 图标 + `LqFont.Caption` 13sp 文字纵排）。相册页/四清单/隔离区/回收站共用 |
 | `ui/components/CategorizedAlbumsView.kt` | 图库页：`AppAlbumCard`(140dp)、`NasGalleryTile`(一行三个自适应)、`NasRowRemoteThumb`、`SectionHeader`、`OtherAlbumsCard` |
 | `ui/components/AlbumCleanupScopePage.kt` | 整理范围页（时间/相册/类型 + NAS 段） |
@@ -470,10 +489,10 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
   统一为「**移入系统最近删除**」，系统再弹一次确认。**小米系走 `createDeleteRequest`**
   （文件进 `/sdcard/DCIM/.globalTrash/`，小米相册「最近删除」可见），其他厂商走 `createTrashRequest`。
   想真正释放空间要在系统相册的「最近删除」里再删一次。
-- **下拉刷新（r118–r119，观感 r148）**：图库主页 + 所有相册页 + 四个 NAS 清单页全部可下拉，
-  走 `PullRefreshGrid`；刷新会真正重查（相册重载 / NAS 重扫），动画至少 600ms 避免"闪一下"。
-  r148 起**瓦片会跟着手指下滑、松手弹簧回弹**（此前 M3 只动指示器，图库页的指示器还被标题栏盖住，
-  看起来像没反应）。**真机手感待复核**：弹过头/太黏就调 `dampingRatio` 或 `maxPullShift`。
+- **下拉刷新（r118–r119 接入；观感 r150 定；等什么 r167 拆开）**：图库主页 + 所有相册页 + 四个 NAS 清单页
+  + 隔离区全部可下拉，走 `PullRefreshGrid`；**页面本身不下拉、不回弹**，只有标题栏下方那枚指示器
+  （r148/r149 的"瓦片跟手下滑 + 弹簧回弹"已整条回退，下面这句曾经写的是回退前的状态，现已纠正）。
+  最短停留 600ms 避免"闪一下"。**r167 起图库主页的圈只等相册重读**，NAS 在后台扫、段头显示「扫描中…」。
 - **系统相册页（r109）**：补了与相册详情页同一套筛选/排序栏，查看器翻页范围跟筛选结果走。
 - **自动扫描节流**：冷启动默认 15 分钟间隔（可设每次都扫/15/30/仅手动）；
   手动刷新永远立即扫；扫描失败不记时刻故必重试。
@@ -539,6 +558,7 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 | r164 | **图库长按瓦片不再出现矩形灰色色块**：根因是瓦片 `clickable` 用了 Material **默认水波纹**，而波纹画在未 clip 的整列 Column（封面+名称+张数）上，于是从圆角封面溢到下面文字形成直角灰块；全工程没有 `LocalIndication` 覆写、另有 22 处早已 `indication = null`，只有图集这一族漏了。改 `CategorizedAlbumsView.kt` 6 处（AppAlbumGridCard 两分支 / NasGalleryTile / CreateAlbumCard / SystemBucketRow / OtherAlbumsCard）。**取证方法记一笔**：抢在长按前 0.2 秒 `exec-out screencap` 才拍得到波纹，设备端循环截图在按住期间帧帧相同（拍不到） |
 | r165 | **全 App 按下反馈统一去水波纹（P5）+ 拖动抬起阴影收形（P6）**（用户「一起就弄了」）：57 处 / 21 文件逐点补 `indication = null` + 独立 interactionSource。**先试的全局捷径 `LocalIndication provides ripple(color = Transparent)` 实测无效**（设置行按下仍 0x1C→0x19 压暗，M3 不按传入色画）→ 回退成逐点清；**教训：全局 provider 也要实测**。脚本第一版把多行写法插成**重复具名参数**，靠编译点名抓到（行尾是 `(` 时要向前看有没有 interactionSource/indication）。P6 给网格拖动与 r163 标签行的 `graphicsLayer` 补 `shape`，深色底上阴影本就不可见、**未单独量化**。实测竖切：改后按下与静置完全一致，点按仍能导航；`DeckScreen` 242 / `AlbumsGridContent` 226 / `SettingsScreen` 202 全不变 |
 | r166 | **浅色模式拖动阴影不再罩住文字**（用户浅色实拍报障，r165 那条「未量化」的账）：r165 把 `shape` 补在**外层整列 layer**（封面+名称+张数）上，只是把矩形罩子改成圆角矩形罩子。重做 = 阴影移到**封面 Box**（已 clip 12dp）+ `AppAlbumGridCard` 加 `isDragging`；标签行改成**阴影与 clip 共用同一个 `rowShape`**（中间行实际直角）。**浅色+深色各拍两图实测干净**，并把「任何视觉改动双主题各测一遍」写为第 9 节开头的硬规矩。附带一条 Edit 事故教训：插参数时 old_string 多带 4 行、new_string 没带回 → 静默删参数，**签名区改完立刻 Read 回看** |
+| r167 | **图库下拉刷新拆开（用户报障⑤，拍板「圈等相册，NAS 后台扫」）**：此前刷新把 `awaitScanSettled()` 算进去（一轮 PROPFIND 几十秒，文档记过 85 秒），而**相册那一半根本没等**（`onReloadAlbums` 只是 `resumeReloadTick++`）。现在 `MainActivity` 加独立标志 `albumReloadInFlight`（不复用 `isLoading`，那个会闪整屏加载态）+ 挂起版 `onReloadAlbums`（`snapshotFlow … first { !it }` + **15 秒保险丝**）；**删掉 `onNasRefreshAwait` 参数**，NAS 只发起不等；段头在 `SyncUiState.Scanning` 期间显示**「扫描中…」**，四行走粘性结论不闪 0。实测（深色）：1 秒圈还在、**3 秒已收**；段头「扫描中…」深浅色各 dump 到一次，圈收后 NAS 仍在跑（同步页「上次扫描」更新、瓦片回填真封面）。⚠️ 浅色模式**没重新计时圈时长**（模拟器卡在启动加载），已进第 8 节待验。`DeckScreen` 242 不变、`AlbumsGridContent` 226→222。**另抓到一次忘抬版本号就装机**，重抬 160/0.53.12 重新全量构建+重跑单测 |
 
 ### 7.1 如何复查「闪退但没栈」类问题（r120 的方法，务必保留）
 
@@ -611,6 +631,8 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 | r163 | **长按拖动的真机手感**（模拟器已验：拖 2 行、落点正确、`manualLocks` 落盘、重启保持） | 真机 设置→图集标签管理→长按一行：应重震起手、行抬起跟手、上下边缘自动滚动、换位轻震、松手落位。⚠️ 拖完**记得拖回原样**，否则会留一个 7 天的手动锁盖住默认张数序 |
 | r163 | **行内「可见性」眼睛开关在加了拖动后是否还点得动**（**模拟器没测到**：整行现在挂了 `detectDragGesturesAfterLongPress`，理论上长按未触发时不吞点击，但没实测） | 真机点一下行尾眼睛 → 该行变暗（alpha 0.45）+ 图标换成闭眼；再点回。**模拟器上此项待补**（本轮收尾时 MediaProvider 被 2.7 万行删除卡死，App 反复 ANR，无法操作） |
 | r163 | 「重置标签排序」在真机上走一遍（**模拟器没走完**：本机 MediaStore 视频表 2.7 万行陈旧空图集，列表太长，滚到底没成功） | 真机图集数量正常，一屏到底：点「重置标签排序」→ 确认 → 应回到**按张数倒序**，Toast 文案「已恢复按图集张数排序」 |
+| r167 | **浅色模式下刷新圈的时长**（深色已实测：1 秒还在、3 秒已收；浅色当时模拟器卡在启动加载，没重新计时） | 真机浅色：图库顶部下拉一次，圈应在 1~3 秒内收（不再转几十秒）；同时 NAS 清单段头应显示「扫描中…」，扫完自己变回「同步差异 · HH:mm 更新」并把四行数字回填 |
+| r167 | **相册重读 15 秒保险丝** | 真机照片多（数万项），确认相册重读一般在 15 秒内完成；若经常触顶，把上限调大或改成"进度态"而不是硬超时 |
 | r163 | **「拖动排序保持」是否真生效**（r163 首次接线，此前该设置完全无效） | 设成 1 天 → 拖一次顺序 → 次日（或改系统日期）再看：应已回落成按张数倒序。模拟器上也可用改系统日期快验 |
 | r160 | U6 归类勾标真机观感（模拟器已目视验证） | 牌堆整理时下滑归类：照片已属的图集 chip/行带勾，且只有命中的带勾。三种标签模式各看一眼 |
 | r145 | **整理范围页的入口演示**（长期悬案：spec 107 时代起模拟器考古一直没找到主入口；牌堆浏览态无触发，三处触发都在清理模式内部/空态/回收站 onDismiss） | **请用户演示实际进入路径**（真机上从哪进整理范围），agent 据此补审计或修入口可见性 |
@@ -780,9 +802,35 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
 
 ---
 
-## 13. 交接时的即时状态（2026-11-04 · r166）
+## 13. 交接时的即时状态（2026-11-04 · r167）
 
-**r166（本轮）：浅色模式拖动阴影罩住文字（用户追加报障 + 立双主题规矩）**
+**r167（本轮）：图库下拉刷新拆开 —— 圈只等相册，NAS 改后台扫（用户报障⑤）**
+- 用户拍板「拆开：圈等相册，NAS 后台扫」。根因两条叠在一起：
+  ①刷新动作把 `awaitScanSettled()` 也算进去（一轮 PROPFIND 几十秒，文档记过 85 秒）；
+  ②**相册那一半其实根本没等** —— `onReloadAlbums` 只是 `resumeReloadTick++`，
+  真正的重读在另一个 `LaunchedEffect` 里没人等。所以"圈转最久的那件事，并不是它在等的事"。
+- **改法**：
+  · `MainActivity` 新增独立标志 `albumReloadInFlight`（**不复用 `isLoading`**：那个驱动整屏加载态，
+    图库刷新时闪一下加载页更糟），重读 effect 的 `finally` 收位；
+  · 传给 DeckScreen 的 `onReloadAlbums` 改成**挂起版**：置位 → 踢 tick →
+    `snapshotFlow { albumReloadInFlight }.first { !it }`，外面套 **15 秒保险丝**；
+  · **删掉 `onNasRefreshAwait` 参数**（r150 为等扫描加的），NAS 改成只发起不等；
+  · NAS 清单段头新增「扫描中…」态（`state is SyncUiState.Scanning`），四行仍走粘性结论不闪 0；
+  · r150 的"页面不动、只留指示器"没推翻；四清单/隔离区**仍等真扫完**（整页就是 NAS 数据）。
+- **实测**：深色下拉后 1 秒圈还在（`45_dark_t1.png`）、**3 秒已收**（`46_dark_t3.png`）；
+  段头「扫描中…」在深色（`ns4.xml`）与浅色（`ns6.xml`）各 dump 到一次；
+  圈收后 NAS 确实还在跑 —— 同步页「上次扫描：今天 06:36」跟着更新、NAS 独有瓦片回填出真封面、四行经历「对齐中→已熔断」。
+- ⚠️ **没测到的**：浅色模式**重新计时刷新圈时长**没做成（模拟器两次都卡在启动加载态，抢拍拍在启动画面上）。
+  时长是状态机、与主题无关，但按 r166 立的规矩这格算没测 → 已写进第 8 节真机待验。
+- **本轮自己抓到的一次漏出货**：APK 装到模拟器之后才发现 `versionCode` 忘了抬（还是 r166 的 159/0.53.11）。
+  重抬 160/0.53.12 → **重新全量构建 + 重跑全量单测** → 重装 → 才确认包内版本。**规矩：装机前先 `aapt2 dump badging`。**
+- 单测 **559 / 0 / 8**；dexdump 全量：`DeckScreen` **242 不变**、`AlbumsGridContent` **226→222**（删参数）、
+  `TabulaApp` 166→167、`DeckContent` 159；aapt2 **160 / 0.53.12**。
+- **模拟器状态**：系统主题留在**浅色**；NAS 开关为开、`last_scan_at` 被本轮刷新推进过。
+
+---
+
+**r166（日间）：浅色模式拖动阴影罩住文字（用户追加报障 + 立双主题规矩）**
 - **用户原话**：「浅色模式，图库长按瓦片，会出现一个矩形阴影框，非常丑。
   你测试的时候要考虑到浅色模式和深色模式，有时候两种模式视觉效果有差异。」
 - **这就是 r165 我自己标的那格**：P6 当时写「深色底上看不见，所以没量化」。**没测的那格，用户替我测了。**
@@ -916,12 +964,13 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
 4. ✅ 已拍板 → **四簇全要**，拆成四轮：**r168 安全三件套**（手机侧读空无熔断 / 部分失败→下轮误删手机原件 /
    IntentSender 被覆盖且同步页不发）、**r169 静默失败与不可自助**、**r170 性能与流量**、**r171 状态与文案补齐**
    （⚠️ 编号已三次后移：插入 r164 灰块、r165 波纹清扫、r166 阴影修复；以第 0.1 节为准）
-5. ⏳ 图库首页下拉刷新圈转太久 —— 已拍板「**拆开：圈只等相册，NAS 改后台扫**」→ **下一轮 r167**
-   （要点：`scanAndPlan()` 现在**不是挂起的**，相册 reload 也要真挂起；NAS 段头部加「扫描中…」，结果自动回填；
-   不推翻 r150 的"页面不动、只留指示器"；手动刷新被强制 `prune=false` 全量扫是根因，见 spec 162 附注）
+5. ✅ 图库首页下拉刷新圈转太久 —— 已拍板「**拆开：圈只等相册，NAS 改后台扫**」→ **r167 已做**
+   （`albumReloadInFlight` + 挂起版 `onReloadAlbums` + 15 秒保险丝；删 `onNasRefreshAwait`；
+   段头「扫描中…」；r150 的"页面不动只留指示器"未推翻；四清单/隔离区仍等真扫完）
 6. ✅ r164 图库长按瓦片的矩形灰色色块（用户追加报障）
 7. ✅ r165 全 App 水波纹清扫（P5）+ 拖动阴影收形（P6）—— 用户「一起就弄了」
 8. ✅ r166 浅色模式拖动阴影罩住文字（P6 的重做）+ **双主题验收立为硬规矩**
+9. ⏳ 下一条从第 8 节待办池 / 真机待验表里挑（**真机还停在 r139**，连上先补装最新包）
 
 ---
 

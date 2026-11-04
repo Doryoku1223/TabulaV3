@@ -111,6 +111,7 @@ import android.widget.Toast
 import com.tabula.v3.ui.components.isBackdropLiquidGlassSupported
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -475,6 +476,11 @@ fun TabulaApp(
     val photosForAlbums = remember(visibleImages) { visibleImages.filterNot { it.isVideo } }
     var systemBuckets by remember { mutableStateOf<List<LocalImageRepository.SystemBucket>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
+    /**
+     * 「这一轮相册重读还在跑」的标志位，专门给下拉刷新等收尾用（r167）。
+     * 不复用 [isLoading]：那个会驱动整屏加载态，图库主页刷新时不该闪一下。
+     */
+    var albumReloadInFlight by remember { mutableStateOf(false) }
     // 视频在照片之后后台装载：装载期间牌堆底部给一句轻提示
     var videosLoading by remember { mutableStateOf(false) }
 
@@ -688,6 +694,8 @@ fun TabulaApp(
             // 照片就绪时已经提前置过一次 false（视频是后台补入，不该让用户多等），
             // 这里只是兜底，语义不变。
             isLoading = false
+            // 相册重读收尾：等这个位的是图库主页的刷新圈（r167），异常路径也必须收到。
+            albumReloadInFlight = false
         }
     }
 
@@ -1191,7 +1199,17 @@ fun TabulaApp(
             albumCleanupInfos = albumCleanupInfos,
             onRefreshAlbumCleanupInfos = { refreshAlbumCleanupInfos() },
             // 与"重启 App"等价的重载：loadAllData 由 resumeReloadTick 触发。
-            onReloadAlbums = { resumeReloadTick++ },
+            // r167 改成挂起版，图库主页的刷新圈就等它：**先抢在 tick 之前置位**
+            // （LaunchedEffect 下一帧才跑，不置位等待方会读到上一轮留下的 false，等于没等），
+            // 再等收尾标志位翻回来。15 秒是保险丝 —— MediaStore 卡住时圈不能无限转，
+            // 到点收圈、重读继续在后台跑（结果落地时列表自己更新）。
+            onReloadAlbums = {
+                albumReloadInFlight = true
+                resumeReloadTick++
+                withTimeoutOrNull(15_000) {
+                    snapshotFlow { albumReloadInFlight }.first { !it }
+                }
+            },
             pinnedRefreshKey = pinnedRefreshKey,
             // 图集清理模式状态（提升到 TabulaApp 级别）
             isAlbumCleanupMode = isAlbumCleanupMode,

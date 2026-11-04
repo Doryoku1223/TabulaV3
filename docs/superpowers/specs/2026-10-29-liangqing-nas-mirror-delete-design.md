@@ -2795,6 +2795,38 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
 - 单测 **559 / 0 failures / 8 skipped**；dexdump 全量：`DeckScreen` **242 不变**、`AlbumsGridContent` 226 不变、
   `AppAlbumGridCard` 107（加了参数也没涨）、`TagOrderDraggableRow` 74。
 - 出货包 两清-r166-拖动阴影只跟封面与行圆角-0.53.11.apk（**包内实测** versionCode 159 / 0.53.11-liangqing）。
+
+167. ✅ **r167：图库下拉刷新拆开 —— 圈只等相册，NAS 改后台扫（用户报障⑤落地）**
+- **用户拍板（2026-11-04）**：「拆开：圈等相册，NAS 后台扫」。根因是刷新动作把
+  `awaitScanSettled()` 也算在内，而 NAS 一轮 PROPFIND 要几十秒（文档记过一次 85 秒），
+  圈就一直转；同时**相册那一半根本没等**（`onReloadAlbums` 只是 `resumeReloadTick++`，
+  真正的重读在另一个 `LaunchedEffect` 里，没人等它）—— 等于"圈转最久的事不是它等的事"。
+- **改动**：
+  · `MainActivity` 新增独立标志位 `albumReloadInFlight`（**不复用 `isLoading`**：那个驱动整屏加载态，
+    图库主页刷新时闪一下加载页更糟），相册重读 effect 的 `finally` 里收位；
+    传给 DeckScreen 的 `onReloadAlbums` 改成**挂起版**：先置位 → 踢 `resumeReloadTick` →
+    `snapshotFlow { albumReloadInFlight }.first { !it }`，外面套 **15 秒保险丝**（MediaStore 卡住时圈不能无限转）。
+  · `DeckScreen` / `AlbumsGridContent` 的 `onReloadAlbums` 参数类型改成 `suspend`，
+    **删掉 `onNasRefreshAwait` 整个参数**（r150 为等扫描加的，现在不需要了）；
+    刷新动作变成 `onReloadAlbums?.invoke()` + `onNasRefresh?.invoke()`（后者只发起、不等）。
+  · NAS 清单段头新增「扫描中…」态：`nasSyncNoteText` 在 `state is SyncUiState.Scanning` 时显示它，
+    否则回到「同步差异 · HH:mm 更新」。四行数字走既有粘性结论，扫完自己回填（不闪 0）。
+  · 没推翻 r150：页面仍不下拉不回弹，只有那枚指示器。
+  · `awaitScanSettled()` 保留 —— 四份清单页（`CollectionPages.kt:524`）还在用，那里整页就是 NAS 数据，等它是对的。
+- **实测**：
+  · **深色**：图库顶部下拉 → 1 秒时指示器还在转（`45_dark_t1.png`），**3 秒时已经收了**（`46_dark_t3.png`）
+    —— 改前这里要转几十秒。
+  · **后台还在扫的证据**：`uiautomator` 读到段头文本 **「扫描中…」**（深色 `ns4.xml`、浅色 `ns6.xml` 各一次），
+    四行同时显示「对齐中」→ 随后变「已熔断」，NAS 独有瓦片回填出真封面；
+    同步页「上次扫描：今天 06:36」跟着更新 —— 圈收之后 NAS 那一半确实还在跑并落地。
+  · ⚠️ **没测到的**：浅色模式下**重新计时**刷新圈没收（模拟器一直卡在加载页，两次抢拍都拍在启动态上）。
+    浅色只测到了段头文案。机制上圈时长与主题无关（是状态机不是样式），但按 r166 立的规矩
+    这格算没测，已写进第 8 节真机待验。
+- 门禁：`DeckScreen` **242 不变**（删了一个参数、类型换了）、`AlbumsGridContent` **226→222**、
+  `TabulaApp` 166→167、`DeckContent` 159。单测 **559 / 0 / 8**。
+- **本轮自己抓到的一次漏出货**：APK 已经装到模拟器了才发现 `versionCode` 忘了抬（还是 159/0.53.11），
+  重抬成 **160 / 0.53.12** 重新全量构建 + 重跑单测才装。
+- 出货包 两清-r167-下拉刷新拆开-0.53.12.apk（**包内实测** versionCode 160 / 0.53.12-liangqing）。
 - **模拟器备注**：本轮为抢帧往 `/sdcard/lqg/` 写过截图，被 MediaStore 扫成一个 10 张的图集「lqg」，
   验证完已 `rm -rf` + `content delete` 掉；另外上一轮遗留的 2.7 万行视频删除把 `system_server` 拖进崩溃循环，
   本轮**冷启重启过 AVD**（`emulator -avd tdashcam_phone -no-snapshot-save -no-boot-anim`），之后恢复正常。

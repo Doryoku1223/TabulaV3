@@ -148,8 +148,11 @@ fun DeckScreen(
     albumCleanupEngine: AlbumCleanupEngine? = null,
     albumCleanupInfos: List<AlbumCleanupInfo> = emptyList(),
     onRefreshAlbumCleanupInfos: () -> Unit = {},
-    /** 重新从 MediaStore 读一遍相册列表。整理范围页每次打开都会调 —— 在系统里新建相册后不必重启 App。 */
-    onReloadAlbums: () -> Unit = {},
+    /**
+     * 重新从 MediaStore 读一遍相册列表。整理范围页每次打开都会调 —— 在系统里新建相册后不必重启 App。
+     * **挂起版**：调用方（图库主页下拉刷新）要等这一轮重读真的收尾，指示器才不会提前收圈（r167）。
+     */
+    onReloadAlbums: suspend () -> Unit = {},
     /** 递增即重读 pinned 集合。偏好层是普通 SharedPreferences（没有变更通知），只能靠调用方踢一脚。 */
     pinnedRefreshKey: Int = 0,
     // 图集清理模式状态（从 TabulaApp 传入，避免导航时丢失）
@@ -376,7 +379,12 @@ fun DeckScreen(
 
     // NAS 清单段头的说明文字：上次扫描/对齐时间。今天只写时刻，更早带日期。
     // （格式化规则已抽成纯函数 nasSyncNote，r134，带单测。）
-    val nasSyncNoteText = nasViewModel.cacheSavedAtMillis?.let { nasSyncNote(it) }
+    // r167 拆开下拉刷新后，NAS 是后台扫的 —— 扫描期间明确写「扫描中…」，
+    // 免得用户以为刷新圈收了就没在做事；四行数字仍走粘性结论，扫完自己回填。
+    val nasSyncNoteText = when {
+        nasViewModel.state is com.liangqing.photos.app.SyncUiState.Scanning -> "扫描中…"
+        else -> nasViewModel.cacheSavedAtMillis?.let { nasSyncNote(it) }
+    }
     
     // 当前分析任务（用于取消快速切换时的旧任务）
     var currentAnalysisJob by remember { mutableStateOf<Job?>(null) }
@@ -1227,15 +1235,8 @@ fun DeckScreen(
                     // 同上：navArgs.onReloadAlbums 从不被调用方填充（恒空转），用直参
                     // （loadAllData 由 resumeReloadTick 触发的那份）。
                     onReloadAlbums = onReloadAlbums,
-                    // 下拉刷新要真的重扫 NAS：这两个参数之前没传，刷新里 NAS 部分是空转，
-                    // 所以"图库首页下拉刷新不起作用"。
+                    // 下拉刷新的 NAS 那一半：只发起、不等（r167 拆开）。扫描期间段头显示「扫描中…」。
                     onNasRefresh = { nasViewModel.scanAndPlan() },
-                    onNasRefreshAwait = {
-                        nasViewModel.scanAndPlan()
-                        // scanAndPlan 内部是 launch，不等它就等于"圈转满 600ms 就收，
-                        // 而 NAS 扫描要十几秒" —— 用户看到刷完了，清单其实还没变。
-                        nasViewModel.awaitScanSettled()
-                    },
                     nasRows = nasGalleryRows,
                     onNasRowClick = onNasGalleryRowClick,
                     nasUrlFor = nasViewModel::urlFor,
