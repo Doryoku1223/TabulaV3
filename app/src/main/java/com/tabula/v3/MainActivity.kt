@@ -1496,11 +1496,8 @@ fun TabulaApp(
                 scope.launch {
                     albumManager.resetAlbumOrder()
                     pinnedRefreshKey++
-                    Toast.makeText(context, "已恢复默认排序", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, "已恢复按图集张数排序", Toast.LENGTH_SHORT).show()
                 }
-            },
-            onRefreshAlbums = {
-                 scope.launch { albumManager.refreshAlbumsFromSystem() }
             },
             onNavigateBack = { currentScreen = AppScreen.SETTINGS }
         )

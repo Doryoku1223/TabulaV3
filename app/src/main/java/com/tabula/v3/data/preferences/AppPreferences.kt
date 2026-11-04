@@ -356,45 +356,17 @@ class AppPreferences(context: Context) {
         get() = prefs.getBoolean(KEY_HAS_ACKNOWLEDGED_DISCLAIMER, false)
         set(value) = prefs.edit().putBoolean(KEY_HAS_ACKNOWLEDGED_DISCLAIMER, value).apply()
 
-    // ==================== 智能排序设置 ====================
+    // ==================== 拖动排序保持 ====================
 
     /**
-     * 智能排序总开关
-     * 启用后根据使用频率自动调整图集标签排序
-     * 关闭后始终使用手动排序
-     */
-    var smartSortEnabled: Boolean
-        get() = prefs.getBoolean(KEY_SMART_SORT_ENABLED, true)
-        set(value) = prefs.edit().putBoolean(KEY_SMART_SORT_ENABLED, value).apply()
-
-    /**
-     * 智能排序 - 时间衰减因子
-     * 控制旧使用记录的影响力衰减速度
-     * 范围：0.01（极慢衰减）~ 0.20（快速衰减），默认 0.05
-     * 值越大，最近的使用行为权重越高
-     */
-    var smartSortTimeDecay: Float
-        get() = prefs.getFloat(KEY_SMART_SORT_TIME_DECAY, 0.05f)
-        set(value) = prefs.edit().putFloat(KEY_SMART_SORT_TIME_DECAY, value.coerceIn(0.01f, 0.20f)).apply()
-
-    /**
-     * 智能排序 - 连续归类抑制因子
-     * 控制连续向同一图集归类时的权重衰减
-     * 范围：0.3（强抑制）~ 1.0（无抑制），默认 0.7
-     * 值越小，连续归类同一图集时排名提升越缓慢
-     */
-    var smartSortConsecutiveDecay: Float
-        get() = prefs.getFloat(KEY_SMART_SORT_CONSECUTIVE_DECAY, 0.7f)
-        set(value) = prefs.edit().putFloat(KEY_SMART_SORT_CONSECUTIVE_DECAY, value.coerceIn(0.3f, 1.0f)).apply()
-
-    /**
-     * 智能排序 - 手动排序锁定天数
-     * 用户手动拖拽排序后，锁定期内保持用户排序不受智能排序影响
+     * 拖动排序保持天数
+     * 用户拖动排序后，锁定期内保持用户排好的顺序
+     * 到期后恢复默认排序（按图集张数倒序）
      * 范围：1 ~ 30 天，默认 7 天
      */
-    var smartSortLockDays: Int
-        get() = prefs.getInt(KEY_SMART_SORT_LOCK_DAYS, 7)
-        set(value) = prefs.edit().putInt(KEY_SMART_SORT_LOCK_DAYS, value.coerceIn(1, 30)).apply()
+    var manualOrderLockDays: Int
+        get() = prefs.getInt(KEY_MANUAL_ORDER_LOCK_DAYS, 7)
+        set(value) = prefs.edit().putInt(KEY_MANUAL_ORDER_LOCK_DAYS, value.coerceIn(1, 30)).apply()
 
     // ==================== 图集标签设置 ====================
 
@@ -1138,11 +1110,8 @@ class AppPreferences(context: Context) {
         private const val KEY_TAG_SWITCH_SPEED = "tag_switch_speed"
         private const val KEY_TAGS_PER_ROW = "tags_per_row"
         
-        // 智能排序相关
-        private const val KEY_SMART_SORT_ENABLED = "smart_sort_enabled"
-        private const val KEY_SMART_SORT_TIME_DECAY = "smart_sort_time_decay"
-        private const val KEY_SMART_SORT_CONSECUTIVE_DECAY = "smart_sort_consecutive_decay"
-        private const val KEY_SMART_SORT_LOCK_DAYS = "smart_sort_lock_days"
+        // 拖动排序保持相关（沿用历史 key 值，避免已装机用户的设置被重置）
+        private const val KEY_MANUAL_ORDER_LOCK_DAYS = "smart_sort_lock_days"
         
         // 图集标签设置相关
         private const val KEY_SOURCE_IMAGE_DELETION_STRATEGY = "source_image_deletion_strategy"
@@ -1171,7 +1140,7 @@ class AppPreferences(context: Context) {
         const val DEFAULT_TAGS_PER_ROW = 7
         val BATCH_SIZE_OPTIONS = listOf(5, 10, 15, 20, 30, 50)
         val TAGS_PER_ROW_OPTIONS = listOf(4, 5, 6, 7, 8, 9, 10)
-        val SMART_SORT_LOCK_DAYS_OPTIONS = listOf(1, 3, 5, 7, 14, 30)
+        val MANUAL_ORDER_LOCK_DAYS_OPTIONS = listOf(1, 3, 5, 7, 14, 30)
         
         @Volatile
         private var instance: AppPreferences? = null

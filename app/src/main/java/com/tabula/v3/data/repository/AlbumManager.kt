@@ -44,6 +44,16 @@ class AlbumManager(private val context: Context) {
         private const val ALBUMS_METADATA_FILE = "albums_metadata.json"  // 仅元数据
         private const val SOURCE_IMAGES_FILE = "source_images.json"  // 原图追踪（用于清理）
 
+        /**
+         * 图集默认排序（r163 拍板）：按张数倒序，照片多的排前面。
+         * order 与 name 只在张数并列时兜底，保证多次刷新结果稳定。
+         * 「无手动锁」和「手动锁到期」两条路都走这里，重置也是回到这里。
+         */
+        internal val defaultOrderComparator: Comparator<Album> =
+            compareByDescending<Album> { it.imageCount }
+                .thenBy { it.order }
+                .thenBy { it.name }
+
         @Volatile
         private var instance: AlbumManager? = null
 
@@ -455,11 +465,11 @@ class AlbumManager(private val context: Context) {
     }
 
     /**
-     * 清除手动排序，恢复默认顺序（按名称升序）。
+     * 清除手动排序，恢复默认顺序。
      *
-     * 界面上的「重置」文案是"清除所有手动排序和使用记录，恢复默认排序"，
-     * 所以这里按名称重排 order，并清空使用记录与手动锁。
-     * 不能把 order 全设成同一个值 —— 那样排序会退化成"看图片数量"，结果不稳定。
+     * 默认排序 = 按图集张数倒序（r163），所以这里只需要把手动锁与使用记录清掉；
+     * order 仍按名称重写一遍，作为「张数相同」时的稳定兜底，
+     * 不能把 order 全设成同一个值 —— 那样并列时的顺序会随刷新抖动。
      *
      * 只清锁不清使用记录是不行的：无锁但有记录时排序按频率得分走，
      * order 只是并列兜底，重置会在下一次刷新/重启后失效（r151 实测）。
@@ -468,7 +478,7 @@ class AlbumManager(private val context: Context) {
         val names = _albums.value.map { it.name }.sorted()
         reorderAlbums(names, lockManualOrder = false)
         usageTracker.clearAllUsageRecords()
-        Log.d(TAG, "Album order reset to name-ascending (${names.size} albums)")
+        Log.d(TAG, "Album order reset to default photo-count-descending (${names.size} albums)")
     }
 
     // ========== 图片归类（直接操作系统相册） ==========
@@ -713,36 +723,23 @@ class AlbumManager(private val context: Context) {
             // 5. 合并两个来源的图集列表
             val allAlbums = albumsFromSystem + emptyAlbumsFromMetadata
             
-            // 6. 智能排序：优先使用频率得分，兼顾手动排序锁定
+            // 6. 排序：手动锁定优先，其余一律按图集张数倒序
             val usageScores = usageTracker.getAlbumScores()
             val hasManualLock = usageTracker.hasAnyManualOrderLock()
-            
+
             val albums = if (hasManualLock) {
-                // 有手动排序锁定：优先按锁定状态排序，然后按 order
-                allAlbums.sortedWith(compareBy(
-                    { album -> 
-                        // 锁定中的图集排在前面（锁定值越大越靠前）
-                        val score = usageScores[album.id]
-                        if (score == null || score < Double.MAX_VALUE / 2) {
-                            // 未锁定或普通得分，使用负数让其排在后面
-                            -(score ?: 0.0)
-                        } else {
-                            // 锁定中，使用极大负数让其排在最前面（值越大越靠前）
-                            -score
-                        }
-                    },
-                    { it.order },
-                    { -it.imageCount }
-                ))
-            } else if (usageScores.isNotEmpty()) {
-                // 无手动锁定，有使用记录：按使用频率得分排序
-                allAlbums.sortedWith(compareByDescending<Album> { album ->
-                    // 使用得分，未使用过的图集给予基础分
-                    usageScores[album.id] ?: AlbumUsageTracker.NEW_ALBUM_BASE_SCORE
-                }.thenBy { it.order }.thenByDescending { it.imageCount })
+                // 手动锁定中：锁定集合按锁定时写入的相对顺序（得分越大越靠前）排在前面，
+                // 没锁定的（比如锁定之后新建的图集）按默认排序跟在后面。
+                val (lockedAlbums, unlockedAlbums) = allAlbums.partition {
+                    usageTracker.isManualOrderLocked(it.id)
+                }
+                lockedAlbums.sortedByDescending { usageScores[it.id] ?: 0.0 } +
+                    unlockedAlbums.sortedWith(defaultOrderComparator)
             } else {
-                // 无使用记录：按传统方式排序（order + 图片数量）
-                allAlbums.sortedWith(compareBy({ it.order }, { -it.imageCount }))
+                // 原先这里有一条「有使用记录 → 按频率得分排」的分支，已退役：
+                // 得分随时间衰减、用户看不见也解释不了，界面上的「智能排序」开关
+                // 并没有接线到这条分支，实测结果与文案不符。
+                allAlbums.sortedWith(defaultOrderComparator)
             }
             
             _albums.value = albums

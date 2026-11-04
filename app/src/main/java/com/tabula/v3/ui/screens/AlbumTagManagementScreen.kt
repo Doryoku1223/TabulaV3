@@ -1,16 +1,14 @@
 package com.tabula.v3.ui.screens
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,15 +23,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.DragHandle
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -42,14 +41,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -60,25 +59,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.tabula.v3.data.model.Album
 import com.tabula.v3.data.preferences.AppPreferences
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
@@ -88,7 +82,8 @@ import com.tabula.v3.ui.util.HapticFeedback
 import androidx.compose.ui.draw.scale
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
-import java.util.Collections
+import kotlinx.coroutines.delay
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
@@ -97,9 +92,9 @@ import kotlin.math.roundToInt
  * 统一管理图集标签的排序、可见性、推荐屏蔽和智能排序设置。
  *
  * 功能：
- * 1. 标签排序与显示：拖拽调整图集标签的显示顺序，控制下滑归档时的可见性
+ * 1. 标签排序与显示：长按行拖动调整图集标签的显示顺序，控制下滑归档时的可见性
  * 2. 推荐屏蔽：控制图集是否参与推荐流
- * 3. 智能排序：根据使用频率自动调整排序，可自定义权重参数
+ * 3. 拖动排序保持：拖动后的顺序在设定天数内保持不变，到期恢复按图集张数倒序
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -111,7 +106,6 @@ fun AlbumTagManagementScreen(
     onToggleAlbumHidden: (String, Boolean) -> Unit,
     onToggleAlbumExcluded: (String, Boolean) -> Unit,
     onResetTagSorting: () -> Unit,
-    onRefreshAlbums: () -> Unit,
     onNavigateBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -123,7 +117,6 @@ fun AlbumTagManagementScreen(
     val secondaryTextColor = Color(0xFF8E8E93)
     val accentBlue = Color(0xFF007AFF)
     val accentOrange = Color(0xFFFF9500)
-    val accentGreen = Color(0xFF34C759)
     val accentRed = Color(0xFFFF3B30)
     val dividerColor = if (isDarkTheme) Color(0xFF38383A) else Color(0xFFE5E5EA)
 
@@ -131,13 +124,47 @@ fun AlbumTagManagementScreen(
     // 使用 remember(albums) 在外部列表变化时同步
     var orderedAlbums by remember(albums) { mutableStateOf(albums) }
 
-    // ========== 智能排序设置状态 ==========
-    var smartSortEnabled by remember { mutableStateOf(preferences.smartSortEnabled) }
-    var timeDecay by remember { mutableFloatStateOf(preferences.smartSortTimeDecay) }
-    var consecutiveDecay by remember { mutableFloatStateOf(preferences.smartSortConsecutiveDecay) }
-    var lockDays by remember { mutableIntStateOf(preferences.smartSortLockDays) }
+    // ========== 拖动排序保持设置 ==========
+    var lockDays by remember { mutableIntStateOf(preferences.manualOrderLockDays) }
     var showLockDaysSheet by remember { mutableStateOf(false) }
     var showResetConfirm by remember { mutableStateOf(false) }
+
+    // ========== 长按拖动排序状态 ==========
+    val density = LocalDensity.current
+    val listState = rememberLazyListState()
+    val dragState = remember(listState, density) {
+        TagOrderDragState(with(density) { 8.dp.toPx() })
+    }
+
+    // 手指停在列表上下边缘时自动滚动，滚多少补多少位移，被拖的行才能跟住手指。
+    LaunchedEffect(dragState.draggingId) {
+        if (dragState.draggingId != null) {
+            val edge = with(density) { 56.dp.toPx() }
+            val minSpeed = with(density) { 4.dp.toPx() }
+            val maxSpeed = with(density) { 18.dp.toPx() }
+            while (dragState.draggingId != null) {
+                val touchYInList = dragState.fingerScreenY - dragState.listTopScreenY
+                val viewportHeight = dragState.listHeightPx
+                if (viewportHeight > edge * 2f) {
+                    val scrollsUp = touchYInList < edge
+                    val intensity = when {
+                        scrollsUp -> ((edge - touchYInList) / edge).coerceIn(0f, 1f)
+                        touchYInList > viewportHeight - edge ->
+                            ((touchYInList - (viewportHeight - edge)) / edge).coerceIn(0f, 1f)
+                        else -> 0f
+                    }
+                    if (intensity > 0f) {
+                        val speed = minSpeed + (maxSpeed - minSpeed) * intensity
+                        val scrolled = listState.scrollBy(if (scrollsUp) -speed else speed)
+                        if (scrolled != 0f) {
+                            dragState.onListScrolled(scrolled, orderedAlbums.size)
+                        }
+                    }
+                }
+                delay(16L)
+            }
+        }
+    }
     
     // ========== 区域折叠状态 ==========
     var isTagOrderExpanded by remember { mutableStateOf(true) }
@@ -182,9 +209,16 @@ fun AlbumTagManagementScreen(
 
         // ========== 内容区域（使用 LazyColumn 实现懒加载，大幅提升首屏性能）==========
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = 20.dp)
+                .onGloballyPositioned { coordinates ->
+                    dragState.listTopScreenY = coordinates.positionInRoot().y
+                }
+                .onSizeChanged { size ->
+                    dragState.listHeightPx = size.height.toFloat()
+                }
         ) {
             item(key = "spacer_top") {
                 Spacer(modifier = Modifier.height(8.dp))
@@ -196,7 +230,7 @@ fun AlbumTagManagementScreen(
             item(key = "header_tag_order") {
                 CollapsibleTagSectionHeader(
                     title = "标签排序与显示",
-                    description = "调整图集标签顺序，影响下滑归档时的标签排列。\n关闭可见性的图集不会在归档时显示。",
+                    description = "长按一行上下拖动即可调整顺序，影响下滑归档时的标签排列。\n默认按图集张数倒序；关闭可见性的图集不会在归档时显示。",
                     textColor = textColor,
                     secondaryTextColor = secondaryTextColor,
                     isExpanded = isTagOrderExpanded,
@@ -219,69 +253,29 @@ fun AlbumTagManagementScreen(
                         )
                     }
                 } else {
-                    // 标签排序列表 - 使用 itemsIndexed 实现懒加载
-                    itemsIndexed(
-                        items = orderedAlbums,
-                        key = { _, album -> "tag_order_${album.id}" }
-                    ) { index, album ->
-                        val topShape = if (index == 0) 16.dp else 0.dp
-                        val bottomShape = if (index == orderedAlbums.lastIndex) 16.dp else 0.dp
-                        
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(
-                                    topStart = topShape, topEnd = topShape,
-                                    bottomStart = bottomShape, bottomEnd = bottomShape
-                                ))
-                                .background(cardColor)
-                        ) {
-                            TagOrderItem(
-                                album = album,
-                                isFirst = index == 0,
-                                isLast = index == orderedAlbums.lastIndex,
-                                isVisible = !album.isHidden,
-                                textColor = textColor,
-                                secondaryTextColor = secondaryTextColor,
-                                accentBlue = accentBlue,
-                                onMoveUp = {
-                                    if (index > 0) {
-                                        HapticFeedback.lightTap(context)
-                                        val newList = orderedAlbums.toMutableList()
-                                        Collections.swap(newList, index, index - 1)
-                                        orderedAlbums = newList
-                                        onReorderAlbums(newList.map { it.id })
-                                    }
-                                },
-                                onMoveDown = {
-                                    if (index < orderedAlbums.lastIndex) {
-                                        HapticFeedback.lightTap(context)
-                                        val newList = orderedAlbums.toMutableList()
-                                        Collections.swap(newList, index, index + 1)
-                                        orderedAlbums = newList
-                                        onReorderAlbums(newList.map { it.id })
-                                    }
-                                },
-                                onToggleVisibility = {
-                                    HapticFeedback.lightTap(context)
-                                    val newHidden = !album.isHidden
-                                    onToggleAlbumHidden(album.id, newHidden)
-                                    orderedAlbums = orderedAlbums.map {
-                                        if (it.id == album.id) it.copy(isHidden = newHidden) else it
-                                    }
-                                }
-                            )
-                            if (index < orderedAlbums.lastIndex) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(start = 56.dp)
-                                        .height(0.5.dp)
-                                        .background(dividerColor)
-                                )
+                    tagOrderDraggableItems(
+                        albums = orderedAlbums,
+                        dragState = dragState,
+                        cardColor = cardColor,
+                        dividerColor = dividerColor,
+                        textColor = textColor,
+                        secondaryTextColor = secondaryTextColor,
+                        accentBlue = accentBlue,
+                        onDrop = { from, to ->
+                            val newList = orderedAlbums.toMutableList()
+                            val moved = newList.removeAt(from)
+                            newList.add(to, moved)
+                            orderedAlbums = newList
+                            onReorderAlbums(newList.map { it.id })
+                        },
+                        onToggleVisibility = { album ->
+                            val newHidden = !album.isHidden
+                            onToggleAlbumHidden(album.id, newHidden)
+                            orderedAlbums = orderedAlbums.map {
+                                if (it.id == album.id) it.copy(isHidden = newHidden) else it
                             }
                         }
-                    }
+                    )
                 }
             }
 
@@ -366,116 +360,33 @@ fun AlbumTagManagementScreen(
             }
 
             // =============================================
-            // Section 3: 智能排序设置
+            // Section 3: 拖动排序保持
             // =============================================
-            item(key = "smart_sort_section") {
+            item(key = "manual_lock_days_section") {
                 TagSectionHeader(
-                    title = "智能排序",
-                    description = "根据使用频率自动调整图集标签的排序。\n关闭后将始终使用手动排列的顺序。",
+                    title = "拖动排序保持",
+                    description = "拖动排序后，在有效期内始终按你排好的顺序显示；到期后恢复按图集张数倒序。",
                     textColor = textColor,
                     secondaryTextColor = secondaryTextColor
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                Column(
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
                         .background(cardColor)
                 ) {
-                    SmartSortToggleItem(
-                        enabled = smartSortEnabled,
+                    ManualLockDaysItem(
+                        lockDays = lockDays,
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor,
-                        accentColor = accentGreen,
-                        onToggle = {
+                        onClick = {
                             HapticFeedback.lightTap(context)
-                            smartSortEnabled = !smartSortEnabled
-                            preferences.smartSortEnabled = smartSortEnabled
-                            onRefreshAlbums()
+                            showLockDaysSheet = true
                         }
                     )
-
-                    AnimatedVisibility(
-                        visible = smartSortEnabled,
-                        enter = expandVertically(tween(300)) + fadeIn(tween(300)),
-                        exit = shrinkVertically(tween(300)) + fadeOut(tween(200))
-                    ) {
-                        Column {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = 16.dp)
-                                    .height(0.5.dp)
-                                    .background(dividerColor)
-                            )
-
-                            SmartSortSliderItem(
-                                title = "时间衰减灵敏度",
-                                description = "越高越侧重最近使用的图集",
-                                value = timeDecay,
-                                valueRange = 0.01f..0.20f,
-                                labelLow = "缓慢",
-                                labelHigh = "敏锐",
-                                textColor = textColor,
-                                secondaryTextColor = secondaryTextColor,
-                                accentColor = accentBlue,
-                                onValueChange = { newValue ->
-                                    timeDecay = newValue
-                                },
-                                onValueChangeFinished = {
-                                    preferences.smartSortTimeDecay = timeDecay
-                                    onRefreshAlbums()
-                                }
-                            )
-
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = 16.dp)
-                                    .height(0.5.dp)
-                                    .background(dividerColor)
-                            )
-
-                            SmartSortSliderItem(
-                                title = "连续归类抑制",
-                                description = "越强越抑制同一图集连续归类的加权",
-                                value = consecutiveDecay,
-                                valueRange = 0.3f..1.0f,
-                                labelLow = "强",
-                                labelHigh = "弱",
-                                textColor = textColor,
-                                secondaryTextColor = secondaryTextColor,
-                                accentColor = accentBlue,
-                                onValueChange = { newValue ->
-                                    consecutiveDecay = newValue
-                                },
-                                onValueChangeFinished = {
-                                    preferences.smartSortConsecutiveDecay = consecutiveDecay
-                                    onRefreshAlbums()
-                                }
-                            )
-
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = 16.dp)
-                                    .height(0.5.dp)
-                                    .background(dividerColor)
-                            )
-
-                            SmartSortLockDaysItem(
-                                lockDays = lockDays,
-                                textColor = textColor,
-                                secondaryTextColor = secondaryTextColor,
-                                onClick = {
-                                    HapticFeedback.lightTap(context)
-                                    showLockDaysSheet = true
-                                }
-                            )
-                        }
-                    }
                 }
             }
 
@@ -489,7 +400,7 @@ fun AlbumTagManagementScreen(
             item(key = "reset_section") {
                 TagSectionHeader(
                     title = "重置",
-                    description = "清除所有手动排序和使用记录，恢复默认排序。",
+                    description = "清除拖动排序，恢复按图集张数倒序。",
                     textColor = textColor,
                     secondaryTextColor = secondaryTextColor
                 )
@@ -540,7 +451,7 @@ fun AlbumTagManagementScreen(
                     .navigationBarsPadding()
             ) {
                 Text(
-                    text = "手动排序有效期",
+                    text = "拖动排序保持天数",
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontWeight = FontWeight.Bold
                     ),
@@ -548,13 +459,13 @@ fun AlbumTagManagementScreen(
                     modifier = Modifier.padding(bottom = 4.dp)
                 )
                 Text(
-                    text = "手动拖拽排序后，排序将在有效期内保持不变",
+                    text = "拖动排序后，顺序将在有效期内保持不变；到期后恢复按图集张数倒序",
                     style = MaterialTheme.typography.bodySmall,
                     color = secondaryTextColor,
                     modifier = Modifier.padding(bottom = 16.dp)
                 )
 
-                AppPreferences.SMART_SORT_LOCK_DAYS_OPTIONS.forEach { days ->
+                AppPreferences.MANUAL_ORDER_LOCK_DAYS_OPTIONS.forEach { days ->
                     val isSelected = days == lockDays
                     Row(
                         modifier = Modifier
@@ -569,7 +480,7 @@ fun AlbumTagManagementScreen(
                             ) {
                                 HapticFeedback.lightTap(context)
                                 lockDays = days
-                                preferences.smartSortLockDays = days
+                                preferences.manualOrderLockDays = days
                                 showLockDaysSheet = false
                             }
                             .padding(horizontal = 16.dp, vertical = 14.dp),
@@ -627,7 +538,7 @@ fun AlbumTagManagementScreen(
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "将清除所有手动排序和使用记录，恢复为默认排序。\n此操作不会影响图集的隐藏和屏蔽状态。",
+                    text = "将清除拖动排序和使用记录，恢复按图集张数倒序。\n此操作不会影响图集的隐藏和屏蔽状态。",
                     style = MaterialTheme.typography.bodyMedium,
                     color = secondaryTextColor,
                     modifier = Modifier.padding(horizontal = 16.dp),
@@ -815,19 +726,15 @@ private fun TagEmptyCard(
 }
 
 /**
- * 标签排序项：上移/下移箭头 + 图集信息 + 可见性开关
+ * 标签排序行：拖动把手 + 图集信息 + 可见性开关
  */
 @Composable
 private fun TagOrderItem(
     album: Album,
-    isFirst: Boolean,
-    isLast: Boolean,
     isVisible: Boolean,
     textColor: Color,
     secondaryTextColor: Color,
     accentBlue: Color,
-    onMoveUp: () -> Unit,
-    onMoveDown: () -> Unit,
     onToggleVisibility: () -> Unit
 ) {
     val itemAlpha = if (isVisible) 1f else 0.45f
@@ -843,35 +750,17 @@ private fun TagOrderItem(
             .padding(start = 4.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // 上下移动按钮
-        Column(
+        // 拖动把手：整行长按都能拖，这里只作视觉提示
+        Box(
             modifier = Modifier.width(36.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+            contentAlignment = Alignment.Center
         ) {
-            IconButton(
-                onClick = onMoveUp,
-                enabled = !isFirst,
-                modifier = Modifier.size(28.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.KeyboardArrowUp,
-                    contentDescription = "上移",
-                    tint = if (!isFirst) textColor.copy(alpha = 0.6f) else textColor.copy(alpha = 0.15f),
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-            IconButton(
-                onClick = onMoveDown,
-                enabled = !isLast,
-                modifier = Modifier.size(28.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.KeyboardArrowDown,
-                    contentDescription = "下移",
-                    tint = if (!isLast) textColor.copy(alpha = 0.6f) else textColor.copy(alpha = 0.15f),
-                    modifier = Modifier.size(20.dp)
-                )
-            }
+            Icon(
+                imageVector = Icons.Outlined.DragHandle,
+                contentDescription = "长按拖动排序",
+                tint = secondaryTextColor.copy(alpha = 0.55f),
+                modifier = Modifier.size(20.dp)
+            )
         }
 
         Spacer(modifier = Modifier.width(4.dp))
@@ -1048,221 +937,10 @@ private fun ExcludeAlbumItem(
 }
 
 /**
- * 智能排序主开关
+ * 拖动排序保持天数设置项
  */
 @Composable
-private fun SmartSortToggleItem(
-    enabled: Boolean,
-    textColor: Color,
-    secondaryTextColor: Color,
-    accentColor: Color,
-    onToggle: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null
-            ) { onToggle() }
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = "自动排序",
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    fontWeight = FontWeight.Medium,
-                    fontSize = LqFont.Callout
-                ),
-                color = textColor
-            )
-            Text(
-                text = if (enabled) "根据使用频率自动调整排序" else "已关闭，使用手动排列顺序",
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = LqFont.Caption),
-                color = secondaryTextColor
-            )
-        }
-
-        Box(
-            modifier = Modifier.size(40.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Switch(
-                checked = enabled,
-                onCheckedChange = { onToggle() },
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = Color.White,
-                    checkedTrackColor = TabulaColors.EyeGold,
-                    uncheckedThumbColor = Color.White,
-                    uncheckedTrackColor = Color(0xFFE9E9EB)
-                ),
-                modifier = Modifier
-                    .height(20.dp)
-                    .scale(0.85f)
-            )
-        }
-    }
-}
-
-/**
- * 智能排序 Slider 设置项 - 美化版
- */
-@Composable
-private fun SmartSortSliderItem(
-    title: String,
-    description: String,
-    value: Float,
-    valueRange: ClosedFloatingPointRange<Float>,
-    labelLow: String,
-    labelHigh: String,
-    textColor: Color,
-    secondaryTextColor: Color,
-    accentColor: Color,
-    onValueChange: (Float) -> Unit,
-    onValueChangeFinished: () -> Unit
-) {
-    val isDarkTheme = LocalIsDarkTheme.current
-    val inactiveTrackColor = if (isDarkTheme) Color(0xFF3A3A3C) else Color(0xFFE5E5EA)
-    
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp)
-    ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.bodyMedium.copy(
-                fontWeight = FontWeight.Medium,
-                fontSize = LqFont.Body
-            ),
-            color = textColor
-        )
-        Text(
-            text = description,
-            style = MaterialTheme.typography.bodySmall.copy(fontSize = LqFont.Micro),
-            color = secondaryTextColor,
-            modifier = Modifier.padding(bottom = 8.dp)
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                text = labelLow,
-                style = MaterialTheme.typography.labelSmall,
-                color = secondaryTextColor,
-                fontSize = LqFont.Micro
-            )
-            
-            // 使用自定义美化滑块
-            BeautifulRangeSlider(
-                value = value,
-                valueRange = valueRange,
-                activeColor = accentColor,
-                inactiveColor = inactiveTrackColor,
-                onValueChange = onValueChange,
-                onValueChangeFinished = onValueChangeFinished,
-                modifier = Modifier.weight(1f)
-            )
-            
-            Text(
-                text = labelHigh,
-                style = MaterialTheme.typography.labelSmall,
-                color = secondaryTextColor,
-                fontSize = LqFont.Micro
-            )
-        }
-    }
-}
-
-/**
- * 美化的范围滑块组件 - 无圆形滑块，只有轨道
- */
-@Composable
-private fun BeautifulRangeSlider(
-    value: Float,
-    valueRange: ClosedFloatingPointRange<Float>,
-    activeColor: Color,
-    inactiveColor: Color,
-    thumbColor: Color = Color.White,
-    onValueChange: (Float) -> Unit,
-    onValueChangeFinished: () -> Unit,
-    modifier: Modifier = Modifier,
-    trackHeight: Dp = 32.dp,
-    thumbSize: Dp = 26.dp  // 保留参数但不使用，以保持兼容性
-) {
-    val density = LocalDensity.current
-    val range = valueRange.endInclusive - valueRange.start
-    val fraction = if (range > 0f) ((value - valueRange.start) / range).coerceIn(0f, 1f) else 0f
-    
-    BoxWithConstraints(
-        modifier = modifier
-            .height(trackHeight)
-    ) {
-        val widthPx = with(density) { maxWidth.toPx() }
-        val trackHeightPx = with(density) { trackHeight.toPx() }
-        val cornerRadiusPx = trackHeightPx / 2f
-        
-        // 计算活动轨道的宽度（占满整个宽度的比例）
-        val activeEndX = widthPx * fraction
-
-        fun updateFromX(x: Float) {
-            val clampedX = x.coerceIn(0f, widthPx)
-            val newFraction = if (widthPx <= 0f) 0f else clampedX / widthPx
-            val newValue = valueRange.start + newFraction * range
-            onValueChange(newValue.coerceIn(valueRange.start, valueRange.endInclusive))
-        }
-
-        Canvas(
-            modifier = Modifier
-                .fillMaxSize()
-                .clip(RoundedCornerShape(trackHeight / 2))
-                .pointerInput(widthPx) {
-                    detectTapGestures { offset -> 
-                        updateFromX(offset.x)
-                        onValueChangeFinished()
-                    }
-                }
-                .pointerInput(widthPx) {
-                    detectDragGestures(
-                        onDragEnd = { onValueChangeFinished() },
-                        onDrag = { change, _ ->
-                            updateFromX(change.position.x)
-                            change.consume()
-                        }
-                    )
-                }
-        ) {
-            // 绘制背景轨道（整个圆角矩形）
-            drawRoundRect(
-                color = inactiveColor,
-                topLeft = Offset(0f, 0f),
-                size = Size(size.width, trackHeightPx),
-                cornerRadius = CornerRadius(cornerRadiusPx, cornerRadiusPx)
-            )
-
-            // 绘制活动轨道
-            if (activeEndX > 0f) {
-                drawRoundRect(
-                    color = activeColor,
-                    topLeft = Offset(0f, 0f),
-                    size = Size(activeEndX, trackHeightPx),
-                    cornerRadius = CornerRadius(cornerRadiusPx, cornerRadiusPx)
-                )
-            }
-            
-            // 不再绘制滑块，只保留轨道
-        }
-    }
-}
-
-/**
- * 手动排序有效期设置项
- */
-@Composable
-private fun SmartSortLockDaysItem(
+private fun ManualLockDaysItem(
     lockDays: Int,
     textColor: Color,
     secondaryTextColor: Color,
@@ -1280,7 +958,7 @@ private fun SmartSortLockDaysItem(
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "手动排序有效期",
+                text = "拖动排序保持",
                 style = MaterialTheme.typography.bodyMedium.copy(
                     fontWeight = FontWeight.Medium,
                     fontSize = LqFont.Body
@@ -1288,7 +966,7 @@ private fun SmartSortLockDaysItem(
                 color = textColor
             )
             Text(
-                text = "手动排序后，顺序将在有效期内保持",
+                text = "拖动排序后，顺序在有效期内保持不变",
                 style = MaterialTheme.typography.bodySmall.copy(fontSize = LqFont.Micro),
                 color = secondaryTextColor
             )
@@ -1306,5 +984,238 @@ private fun SmartSortLockDaysItem(
                 .size(18.dp)
                 .padding(start = 2.dp)
         )
+    }
+}
+
+// ========================================================================
+// 长按拖动排序
+// ========================================================================
+
+/**
+ * 标签排序列表的拖动状态。
+ *
+ * 行高一致，所以目标位次 = 起始位次 + (纵向位移 / 行高)。边缘自动滚动时必须把
+ * 实际滚动量补进 offsetY（scrollBy 在触底/触顶时会少滚），否则被拖的行会从手指底下跑掉。
+ */
+@Stable
+private class TagOrderDragState(private val dragSlopPx: Float) {
+    var draggingId by mutableStateOf<String?>(null)
+        private set
+    var startIndex by mutableIntStateOf(-1)
+        private set
+    var targetIndex by mutableIntStateOf(-1)
+        private set
+    var offsetY by mutableFloatStateOf(0f)
+        private set
+
+    /** 行高（首次布局时由行自己上报），0 表示还没量到 */
+    var rowStridePx = 0f
+
+    /** 手指当前的屏幕纵坐标，边缘自动滚动要用它判断 */
+    var fingerScreenY = 0f
+        private set
+
+    /** 列表在屏幕中的位置与可视高度，用于判断手指是否落在边缘自动滚动区 */
+    var listTopScreenY = 0f
+    var listHeightPx = 0f
+
+    private var hasDragged = false
+
+    fun beginDrag(albumId: String, index: Int, fingerScreenY: Float) {
+        draggingId = albumId
+        startIndex = index
+        targetIndex = index
+        offsetY = 0f
+        this.fingerScreenY = fingerScreenY
+        hasDragged = false
+    }
+
+    /** @return 目标位次发生了变化（调用方据此打一次轻震） */
+    fun drag(dragAmountY: Float, itemCount: Int): Boolean {
+        fingerScreenY += dragAmountY
+        offsetY += dragAmountY
+        if (!hasDragged && abs(offsetY) > dragSlopPx) {
+            hasDragged = true
+        }
+        val previous = targetIndex
+        refreshTarget(itemCount)
+        return targetIndex != previous
+    }
+
+    /** 边缘自动滚动生效后补位移 */
+    fun onListScrolled(scrolledPx: Float, itemCount: Int) {
+        offsetY += scrolledPx
+        refreshTarget(itemCount)
+    }
+
+    /** @return 需要提交的 (起始位次, 目标位次)；没真的拖动或没换位次时返回 null */
+    fun finishDrag(): Pair<Int, Int>? {
+        val from = startIndex
+        val to = targetIndex
+        val committed = hasDragged && from >= 0 && to >= 0 && from != to
+        reset()
+        return if (committed) Pair(from, to) else null
+    }
+
+    fun cancelDrag() {
+        reset()
+    }
+
+    /** 其它行让位所需的位移：被拖行穿过的那些行整体平移一行 */
+    fun shiftForIndex(index: Int): Float = when {
+        draggingId == null || index == startIndex -> 0f
+        targetIndex > startIndex && index in (startIndex + 1)..targetIndex -> -rowStridePx
+        targetIndex < startIndex && index in targetIndex until startIndex -> rowStridePx
+        else -> 0f
+    }
+
+    /**
+     * 该行在「当前视觉顺序」里占的位次。
+     * 圆角和分隔线按它算，让位过程中卡片块的边缘不会跳变。
+     */
+    fun effectiveIndexOf(index: Int): Int = when {
+        draggingId == null || startIndex < 0 -> index
+        index == startIndex -> targetIndex
+        targetIndex > startIndex && index in (startIndex + 1)..targetIndex -> index - 1
+        targetIndex < startIndex && index in targetIndex until startIndex -> index + 1
+        else -> index
+    }
+
+    private fun refreshTarget(itemCount: Int) {
+        if (startIndex < 0 || itemCount == 0 || rowStridePx <= 0f) return
+        targetIndex = (startIndex + (offsetY / rowStridePx).roundToInt()).coerceIn(0, itemCount - 1)
+    }
+
+    private fun reset() {
+        draggingId = null
+        startIndex = -1
+        targetIndex = -1
+        offsetY = 0f
+        hasDragged = false
+    }
+}
+
+private fun LazyListScope.tagOrderDraggableItems(
+    albums: List<Album>,
+    dragState: TagOrderDragState,
+    cardColor: Color,
+    dividerColor: Color,
+    textColor: Color,
+    secondaryTextColor: Color,
+    accentBlue: Color,
+    onDrop: (Int, Int) -> Unit,
+    onToggleVisibility: (Album) -> Unit
+) {
+    itemsIndexed(
+        items = albums,
+        key = { _, album -> "tag_order_${album.id}" }
+    ) { index, album ->
+        TagOrderDraggableRow(
+            album = album,
+            index = index,
+            lastIndex = albums.lastIndex,
+            dragState = dragState,
+            cardColor = cardColor,
+            dividerColor = dividerColor,
+            textColor = textColor,
+            secondaryTextColor = secondaryTextColor,
+            accentBlue = accentBlue,
+            onDrop = onDrop,
+            onToggleVisibility = { onToggleVisibility(album) }
+        )
+    }
+}
+
+@Composable
+private fun TagOrderDraggableRow(
+    album: Album,
+    index: Int,
+    lastIndex: Int,
+    dragState: TagOrderDragState,
+    cardColor: Color,
+    dividerColor: Color,
+    textColor: Color,
+    secondaryTextColor: Color,
+    accentBlue: Color,
+    onDrop: (Int, Int) -> Unit,
+    onToggleVisibility: () -> Unit
+) {
+    val context = LocalContext.current
+    val isDragging = dragState.draggingId == album.id
+    val shift by animateFloatAsState(
+        targetValue = if (isDragging) 0f else dragState.shiftForIndex(index),
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioLowBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "tag_order_shift"
+    )
+    val slot = dragState.effectiveIndexOf(index)
+    val cornerShape = if (slot == 0 || slot == lastIndex) 16.dp else 0.dp
+    var rowTopScreenY by remember { mutableFloatStateOf(0f) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .zIndex(if (isDragging) 6f else 0f)
+            .graphicsLayer {
+                translationY = if (isDragging) dragState.offsetY else shift
+                if (isDragging) {
+                    scaleX = 1.02f
+                    scaleY = 1.02f
+                    shadowElevation = 12f
+                }
+            }
+            .onGloballyPositioned { coordinates ->
+                if (dragState.rowStridePx <= 0f) {
+                    dragState.rowStridePx = coordinates.size.height.toFloat()
+                }
+                rowTopScreenY = coordinates.positionInRoot().y
+            }
+            .clip(RoundedCornerShape(
+                topStart = cornerShape, topEnd = cornerShape,
+                bottomStart = cornerShape, bottomEnd = cornerShape
+            ))
+            .background(cardColor)
+            .pointerInput(album.id, index, lastIndex) {
+                detectDragGesturesAfterLongPress(
+                    onDragStart = { startOffset ->
+                        HapticFeedback.heavyTap(context)
+                        dragState.beginDrag(album.id, index, rowTopScreenY + startOffset.y)
+                    },
+                    onDrag = { change, dragAmount ->
+                        change.consume()
+                        if (dragState.drag(dragAmount.y, lastIndex + 1)) {
+                            HapticFeedback.lightTap(context)
+                        }
+                    },
+                    onDragEnd = {
+                        val dropped = dragState.finishDrag()
+                        if (dropped != null) {
+                            HapticFeedback.lightTap(context)
+                            onDrop(dropped.first, dropped.second)
+                        }
+                    },
+                    onDragCancel = { dragState.cancelDrag() }
+                )
+            }
+    ) {
+        TagOrderItem(
+            album = album,
+            isVisible = !album.isHidden,
+            textColor = textColor,
+            secondaryTextColor = secondaryTextColor,
+            accentBlue = accentBlue,
+            onToggleVisibility = onToggleVisibility
+        )
+        if (slot < lastIndex) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 56.dp)
+                    .height(0.5.dp)
+                    .background(dividerColor)
+            )
+        }
     }
 }

@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import com.tabula.v3.data.model.AlbumUsageRecord
 import com.tabula.v3.data.model.AlbumUsageStats
+import com.tabula.v3.data.preferences.AppPreferences
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -23,7 +24,8 @@ import java.util.UUID
  * 算法设计：
  * - 时间衰减：Score = Σ (1 / (1 + α * hours_elapsed))
  * - 连续抑制：同一图集 60 秒内连续归类，权重递减（0.7^n）
- * - 手动锁定：用户手动排序后，锁定 7 天保持用户设定顺序
+ * - 手动锁定：用户拖动排序后，在设定天数内保持用户设定顺序（r163 起默认排序是按张数倒序，
+ *   锁定是用户排序唯一的生效途径；得分只用来还原锁定期间用户排好的相对顺序）
  */
 class AlbumUsageTracker(private val context: Context) {
 
@@ -47,12 +49,6 @@ class AlbumUsageTracker(private val context: Context) {
         
         /** 连续归类最小权重（防止权重衰减到 0） */
         const val CONSECUTIVE_MIN_WEIGHT = 0.1
-        
-        /** 手动排序锁定天数 */
-        const val MANUAL_LOCK_DAYS = 7
-        
-        /** 新图集基础分（确保新建图集不会排在最后） */
-        const val NEW_ALBUM_BASE_SCORE = 0.5
 
         @Volatile
         private var instance: AlbumUsageTracker? = null
@@ -248,9 +244,13 @@ class AlbumUsageTracker(private val context: Context) {
      * 当用户手动拖拽排序图集时调用，锁定期内保持用户设定的顺序。
      * 
      * @param albumIds 按用户排序后的图集ID列表
-     * @param durationDays 锁定天数，默认 7 天
+     * @param durationDays 锁定天数，默认取用户在「图集标签管理」里设定的保持天数
+     *   （界面上的「拖动排序保持」接线到这里）
      */
-    fun setManualOrderLock(albumIds: List<String>, durationDays: Int = MANUAL_LOCK_DAYS) {
+    fun setManualOrderLock(
+        albumIds: List<String>,
+        durationDays: Int = AppPreferences.getInstance(context).manualOrderLockDays
+    ) {
         val now = System.currentTimeMillis()
         val lockDurationMs = durationDays * 24 * 3600 * 1000L
         

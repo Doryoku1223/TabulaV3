@@ -2660,3 +2660,51 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
 - 单测 **555 / 0 failures / 8 skipped**（`--rerun-tasks` 全量）；dexdump 全量：`DeckScreen` **242**、
   `DeckContent` **159**、`TabulaApp` **166**，与 r161 一致。
 - 出货包 两清-r162-夜间白屏与瓦片字号-0.53.7.apk（**包内实测** versionCode 155 / 0.53.7-liangqing）。
+
+163. ✅ **r163：图集默认排序改为按张数倒序 + 标签排序改长按拖动**
+- **用户报障③**：「设置 - 图集标签管理 - 标签排序与显示，目前没有默认按照每个图集的照片数量倒序排放，
+  另外排序是点击上下按钮，比较繁琐，改成按住可以上下拖动的」。
+  两项拍板：**全局默认改成按张数**（覆盖使用频率得分分支，手动锁定仍最高优先）；**长按行拖动**（复用牌堆网格的拖动机制，删掉上下按钮）。
+- **排序（`AlbumManager.kt`）**：原来 `refreshAlbumsFromSystem` 有三条分支 —— ①有手动锁、②有使用记录就按频率得分、③都没才 order+张数。
+  ②就是「没有默认按张数」的真凶：只要归过类，得分就永久压住张数。现在 ②退役，只剩
+  **手动锁 > 按张数倒序**；比较器提到 `AlbumManager.defaultOrderComparator`（张数↓ → order↑ → 名称↑，
+  后两级只处理并列，保证多次刷新结果稳定）。锁分支同时改写：锁定集合按锁定时写入的相对顺序排前，
+  **没锁定的（锁定之后新建的图集）按默认排序跟在后面** —— 旧写法是让未锁项按频率得分插队，语义含混。
+- **拖动（`AlbumTagManagementScreen.kt`）**：新增 `TagOrderDragState`（@Stable 状态件）+
+  `LazyListScope.tagOrderDraggableItems` + `TagOrderDraggableRow`。
+  机制照搬牌堆网格：`detectDragGesturesAfterLongPress` 起手（重震）、`offsetY/行高` 取整算目标位次、
+  被穿过的那些行整体平移一行（spring LowBouncy/Medium）、`zIndex` + 1.02 缩放 + 阴影抬起被拖行、
+  列表上下 56dp 边缘区自动滚动（`scrollBy` 返回**实际**滚动量，触底会少滚，必须把它补进 offsetY 才能跟住手指）、
+  换位次轻震、落点提交 `onReorderAlbums`。
+  圆角与分隔线按 `effectiveIndexOf`（该行**当前视觉顺序**里的位次）算，让位过程中卡片块边缘不跳变。
+  行内左侧「上移/下移」两个 IconButton 换成 `DragHandle` 把手（**保持 36dp 槽宽**，行几何与 56dp 分隔线缩进不变）。
+- **「智能排序」整块退役**：频率分支一删，那一节的开关与两条滑块（时间衰减/连续抑制）就全是**写了没人读**的装饰
+  —— 此前 `smartSortEnabled`、`smartSortTimeDecay`、`smartSortConsecutiveDecay`、`smartSortLockDays`
+  四个偏好也只有本页读回显、没有任何排序代码消费。现在：删 3 个死偏好 + 3 个死 composable
+  （`SmartSortToggleItem`、`SmartSortSliderItem`、`BeautifulRangeSlider`）+ 死参数 `onRefreshAlbums`
+  + 2 个死常量（`MANUAL_LOCK_DAYS`、`NEW_ALBUM_BASE_SCORE`）；
+  把唯一还有意义的 `smartSortLockDays` 改名 `manualOrderLockDays`（**沿用旧 SharedPreferences key**，已装机设置不丢），
+  并**真正接线**到 `AlbumUsageTracker.setManualOrderLock` 的默认天数 —— 界面标题改成「拖动排序保持」，
+  文案写清「到期后恢复按图集张数倒序」。这是本次唯一让一个原本无效的设置变成有效的改动。
+- **实测（模拟器 emulator-5554，播种 zzlqA=1 / zzlqBBB=5 / zzlqCC=3 三张图集，图片走 MEDIA_SCANNER_SCAN_FILE 入库）**：
+  · 默认排序：图库网格 dump bounds 行序 = `2026-09-01_07-51-00`(64) → `lqf`(9) → `zzlqBBB`(5) → `zzlqCC`(3) → `zzlqA`(1) → `AlphaAlbum`(0)，
+    严格张数倒序（改前同一设备是 AlphaAlbum 打头）。
+  · 拖动：`input draganddrop 500 960 500 1210 6000` 把 zzlqBBB 下移两行 → dump 变 `…lqf(9) → zzlqCC(3) → Camera(1) → zzlqBBB(5)`，
+    **5 张的排到 1 张后面**，证明手动顺序压住默认张数序；返回图库，网格同步跟随（全局生效）。
+  · 落盘：`album_usage.json` 的 `manualLocks` 按拖出的顺序写入递减截止时间
+    （07-51-00 …513 / lqf …512 / zzlqCC …511 / Camera …510 / zzlqBBB …509），默认 7 天 → 重启后仍保持。
+  · ⚠️ 坑：`input draganddrop` 的 duration 太短（2.5s/250px）**不会触发长按**——它在 500ms 内就移动超过 touch slop，
+    长按检测被取消，表现为「拖不动」。给到 6s/250px（500ms 内约 21px < 28px slop）才生效。
+  · ⚠️ 坑：本机 `uiautomator dump` 偶发 `ERROR: null root node`（页面切换/动画中），等 2–5s 重试即好；
+    且 Git Bash 下 `/sdcard/...` 会被路径转换吃掉，必须 `MSYS_NO_PATHCONV=1`。
+- **未走查（两条，都进第 8 节真机待验表）**：①「重置标签排序」按钮在本机要点到列表最底部，而模拟器 MediaStore
+  **视频表有 2.7 万行陈旧行**（500+ 个空图集）导致该列表极长，本轮未完成到底部的点击走查；重置的代码路径未改
+  （只改了文案与 Toast），清锁+清记录的行为仍由 `AlbumUsageTrackerResetTest` 守着。
+  ②行尾「可见性」眼睛在整行挂上长按拖动后**是否还点得动，没实测** —— 推断是不吞点击（牌堆网格同款），
+  但推断不算证据。**默认排序规则**新增 `AlbumDefaultOrderTest` 4 例（张数倒序/并列按 order/再并列按名称/空图集垫底）。
+- **模拟器收尾状态**：验证留下的 7 天手动锁已清（`album_usage.json` 写成 `{"records":[],"manualLocks":{}}`）；
+  ⚠️ 视频表 2.7 万行的删除事务仍在 MediaProvider 里跑（80% CPU），App 出现**启动期 ANR**
+  （`failed to complete startup`，与本轮改动无关）—— 别把它误判成回归，必要时等它跑完或重启 AVD。
+- 单测 **559 / 0 failures / 8 skipped**（基线 555 + 新增 4）；dexdump 全量：`DeckScreen` **242**（未涨）、
+  `AlbumTagManagementScreen` **157**、新行件 `TagOrderDraggableRow` **66**，全 App 仍无 ≥250 的函数。
+- 出货包 两清-r163-图集默认按张数与长按拖动排序-0.53.8.apk（**包内实测** versionCode 156 / 0.53.8-liangqing）。

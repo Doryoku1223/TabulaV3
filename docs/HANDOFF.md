@@ -1,9 +1,9 @@
 # 两清（LiangQing）交接文档
 
-> 最后更新：2026-11-04 · 当前提交 r162 · 最新包 `两清-r162-夜间白屏与瓦片字号-0.53.7.apk`
+> 最后更新：2026-11-04 · 当前提交 r163 · 最新包 `两清-r163-图集默认按张数与长按拖动排序-0.53.8.apk`
 > 仓库根目录：`C:\Users\Xingcong\Documents\Qoder\2026-10-29\79e8bb2c`
-> 分支：`master` · 版本：`versionCode = 155`，`versionName = "0.53.7-liangqing"`（**包内实测**，见第 3.1 节）
-> 单测基线：**555 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 162 条**
+> 分支：`master` · 版本：`versionCode = 156`，`versionName = "0.53.8-liangqing"`（**包内实测**，见第 3.1 节）
+> 单测基线：**559 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 163 条**
 
 ---
 
@@ -19,17 +19,18 @@ Kotlin + Jetpack Compose + Room + Coil，`minSdk 31` / `targetSdk 36`。
 
 ### 0.1 换手速览（新 agent 第一个 10 分钟）
 
-**现在在哪**：r162 已出货（`versionCode 155 / 0.53.7-liangqing`），HEAD 干净、工作区干净，
-单测 **555 / 0 failures / 8 skipped**，spec 到 **第 162 条**。真机（无线 adb，23127PN0CC）装的还是
+**现在在哪**：r163 已出货（`versionCode 156 / 0.53.8-liangqing`），单测 **559 / 0 failures / 8 skipped**，
+spec 到 **第 163 条**。真机（无线 adb，23127PN0CC）装的还是
 **r139**——r140 以来 20+ 轮改动都没上真机，**下次连真机第一件事补装最新包**并按 8.1 表过一遍。
-模拟器 `emulator-5554` 在线，装的是 r161 等效包（U6 已目视验证）。
+模拟器 `emulator-5554` 在线，装的是 r163 包（默认排序与拖动都已目视验证）。
 
-**2026-11-04 拍板记录（全部已闭环）**：U6 归类勾标 → r160 已做 ✅；系统相册区接回 → **不做**
-（手机图集列表已可见各文件夹）；NAS 备份状态提示 → **不做**（App 无备份功能，伪需求）。
-无待拍板项遗留。
+**2026-11-04 拍板记录**：U6 归类勾标 → r160 已做 ✅；系统相册区接回 → **不做** ✅；NAS 备份状态提示 →
+**不做**（伪需求）✅；③标签排序 → **全局默认改成按张数** + **长按行拖动**，r163 已做 ✅；
+④NAS 优化 25 条 → 四簇全要，拆成 r165（安全三件套）/r166（静默失败）/r167（性能流量）/r168（状态文案）；
+⑤下拉刷新 → **拆开：圈只等相册，NAS 改后台扫**，r164 待做。
 
 **最该做的三件事（按顺序）**
-1. 跑基线：`cmd //c ".\\gradlew.bat :app:testDebugUnitTest --rerun-tasks --console=plain"`，确认 555/0/8。
+1. 跑基线：`cmd //c ".\\gradlew.bat :app:testDebugUnitTest --rerun-tasks --console=plain"`，确认 559/0/8。
    ⚠️ 本工程 `--tests` 过滤抠不到类（要用全限定名），且任务 UP-TO-DATE 等于没跑。
 2. 按第 8 节「已实现但尚未真机验收」逐项过（真机已连）。依赖 `phoneOnly` / `sizeMismatch` 的
    功能**别在模拟器上硬推** —— 模拟器是结构性熔断（499 张照片对 3 万 NAS 项，匹配率必然 < 0.8）。
@@ -55,10 +56,18 @@ Kotlin + Jetpack Compose + Room + Coil，`minSdk 31` / `targetSdk 36`。
   `NasSyncViewModel.awaitScanSettled()`。
 - **模拟器上 `adb shell input swipe` 做长滑动会触发 ANR**（今天四条 `data_app_anr`，主线程其实空闲）：
   截图拍在冻结窗口上会误判成"UI 没画出来"。用 ≤1.5 秒的短滑动，并以逐帧日志为准。
-- **图集排序有三条分支，别只改一条**（r151 踩过）：`refreshAlbumsFromSystem` 里
-  ① 有手动锁 → 按锁；② 无锁但有使用记录 → **按频率得分排，`order` 只当并列兜底**；③ 都没有 → 按 `order`。
-  所以任何"恢复默认排序"的动作必须**同时清掉使用记录**（`AlbumUsageTracker.clearAllUsageRecords()`），
-  否则重置只在这一帧生效，下次刷新/重启就被频率顶回去。
+- **但「长按拖动」只能反着来：`input draganddrop` 的 duration 必须给长**（r163 实测）。
+  它没有"先按住再动"的阶段，是按 duration 匀速插值 —— 2.5 秒拖 250px 时 500ms 内已移动 ~50px，
+  超过 touch slop，`detectDragGesturesAfterLongPress` 的长按检测被取消，表现为"拖不动"（假故障）。
+  6 秒拖 250px（500ms 内 ~21px < slop ≈28px）才真的进入拖动。**别把它当成 swipe 类操作缩短时长**。
+- **图集排序现在只有两条分支（r163 定，别把频率分支加回去）**：`refreshAlbumsFromSystem` 里
+  ① 有手动锁 → 按锁定的相对顺序（锁把全部图集都锁住，所以用户拖出来的顺序整体压住默认）；
+  ② 无锁 → `AlbumManager.defaultOrderComparator` = **张数↓ → order↑ → 名称↑**。
+  用户拖出来的顺序**只靠手动锁存活**（到期后回落到张数倒序），保持天数 = `AppPreferences.manualOrderLockDays`
+  （界面「拖动排序保持」，r163 起真正接线到 `AlbumUsageTracker.setManualOrderLock`；
+  旧的 `smartSortEnabled` / 两条衰减滑块是**写了没人读**的装饰，已删，别再往回加）。
+  「重置标签排序」仍必须**同时清锁和清使用记录**（`clearAllUsageRecords()`）—— r151 那条坑的成因已随频率分支消失，
+  但清记录是防御，别单独改成只清锁。
 
 ---
 
@@ -90,7 +99,7 @@ Kotlin + Jetpack Compose + Room + Coil，`minSdk 31` / `targetSdk 36`。
 | **真机** | 小米 23127PN0CC（houji），**1200×2670**，**无线调试**。`adb devices` 会同时列出两条（`adb-e152f205-LjxeRr._adb-tls-connect._tcp` 与带空格 `… (2)._adb-tls-connect._tcp`）—— **用不带空格那条**，带空格的每次都要引号。会掉线，见下；NAS 真连接可用 |
 | Gradle | `cmd //c "gradlew.bat <task> --console=plain"`（Git Bash 下直接调 gradlew.bat 不可靠） |
 | Node | 可用（解析 XML、跑临时脚本） |
-| Python | **不可用**（WindowsApps 假壳），别用 |
+| Python | **stdlib 可用**（`python -c` 跑 re / xml.etree 聚合单测结果、解析 dump 都行），但 **PIL 没装**；像素取样改用 PowerShell `System.Drawing`（`[System.Drawing.Bitmap]::FromFile(...).GetPixel()`） |
 | git | 已装 2.56，身份 Xingcong <xingcong@local>；每轮独立 commit |
 
 ### Windows / 工具坑（全部踩过）
@@ -174,9 +183,18 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 
 ## 4. 版本与产物
 
-- 当前：`versionCode = 155`，`versionName = "0.53.7-liangqing"`（r146 起包内版本与文件名重新对上，见 3.1）
+- 当前：`versionCode = 156`，`versionName = "0.53.8-liangqing"`（r146 起包内版本与文件名重新对上，见 3.1）
 - ⚠️ **r131–r145 的包内部全是 `0.51.8 / versionCode 125`**（文件名与提交信息里的 0.51.9～0.52.11 从未写进构建文件）。
   想知道某个包真实是什么版本，用 `aapt2 dump badging`，别信文件名。
+- r163 已于 2026-11-04 出货：`两清-r163-图集默认按张数与长按拖动排序-0.53.8.apk`（spec 163；
+  ① **全局默认排序改成按图集张数倒序**（退役"使用频率得分"分支，比较器集中到 `AlbumManager.defaultOrderComparator`），
+  模拟器实测图库网格 bounds 行序 64→9→5→3→1→0；② **标签排序上下按钮改成长按行拖动**
+  （`TagOrderDragState` + `TagOrderDraggableRow`，边缘自动滚动 + 让位弹簧），实测把 5 张的 zzlqBBB 拖到 1 张的后面，
+  `album_usage.json` 的 `manualLocks` 按拖出顺序落盘、重启后仍生效，且图库网格同步跟随（全局）；
+  3 「智能排序」整节退役 —— 4 个偏好此前**写了没人读**，只把保持天数改名 `manualOrderLockDays` 并真正接线，
+  删 3 个死偏好 + 3 个死 composable + 死参数 `onRefreshAlbums` + 2 个死常量。
+  单测 559/0/8（新增 `AlbumDefaultOrderTest` 4 例）；dexdump 全量 DeckScreen 242 不变 /
+  AlbumTagManagementScreen 157 / TagOrderDraggableRow 66）
 - r162 已于 2026-11-04 出货：`两清-r162-夜间白屏与瓦片字号-0.53.7.apk`（spec 162；
   ① **夜间冷启动不再闪白**：`Theme.TabulaV3` 此前没设 `windowBackground`、`res/values-night/` 整个不存在，
   深色只在 Compose 层决定 → 补 values/values-night 双色 + `Theme.TabulaV3.Light/.Dark`，
@@ -388,6 +406,10 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 - **冷启动底色（r162）**：窗口背景走 `@color/lq_window_background`（values 浅 `#FAF9F7` / values-night 深 `#1A1A1A`），
   用户在 App 内手动选深/浅时 `MainActivity.applyWindowTheme()` 在 `super.onCreate` 前 `setTheme` 覆盖系统昼夜 ——
   **别再往主题里塞写死的白色 windowBackground**，夜间会重新闪白。
+- **图集排序（r163 定）**：默认 = **按图集张数倒序**（`AlbumManager.defaultOrderComparator`，并列再按 `order`、名称），
+  管住图库网格 + 下滑归档标签两处。用户唯一能改变顺序的入口是 设置→图集标签管理→**长按行拖动**，
+  拖完写手动锁（保持天数 = 「拖动排序保持」，默认 7 天），到期自动回落成按张数倒序。
+  ⚠️ 历史上那条"按使用频率得分自动排序"已退役，**页面上不再有「智能排序」一节**（4 个 `smartSort*` 偏好里 3 个是死的，已删）。
 - **四份清单并入图库**：NAS 独有 / 手机独有 / 大小不同 / 隔离区，数量实时
   （隔离区 PROPFIND 计数，失败保留旧值并自动重试）。**瓦片一行三个**（FlowRow，封面 =(屏宽-32-24)/3
   铺满，隔离区换行）。
@@ -475,6 +497,7 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 | r160 | **U6 归类预选恢复（用户拍板）**：三模式归类标签带「已在该图集」勾标（SWIPE_AUTO chip / FIXED_TAP chip / LIST_POPUP 行尾蓝勾），语义 = 当前图 bucket ↔ 图集路径末段，纯视觉。模拟器双模式视觉验证。**教训：compile ≠ APK，装机验证前必须 assembleDebug**。spec 160 |
 | r161 | **全 App 死符号清仓**：11 个零引用 private 符号实锤，删 8 个净删 116 行（AlbumManager undo 旧家族整链 + AlbumMapping 连坐 + AlbumDialogs 两构件 + Theme 两色值），dex 复查确认。GenieEffect 等 4 文件 6 个死符号因脚本切割风险留 Edit 手工。**教训：脚本切割只用 KDoc-to-KDoc 锚或单行声明**。spec 161 |
 | r162 | **夜间冷启动不再闪白 + 手机图集瓦片字号对齐 NAS 四格**：窗口背景此前无 `windowBackground`、无 `values-night/`，深色只在 Compose 层决定 → values/values-night 双色 + `Theme.TabulaV3.Light/.Dark` + `MainActivity.applyWindowTheme()`（super.onCreate 前按偏好定色）。A/B 设备端连拍实测 250→26。字号：主路径 `AppAlbumGridCard`/`CreateAlbumCard` 抬到 Body/Caption（实测两处标题+副标题同 63px）；**顺带实锤 r107/r111 的基准 `AppAlbumCard` 是 `hideHeaders=false` 死路径**（`CreateAlbumCardHorizontal`、`DraggableAlbumsGrid.kt` 同为零引用死件） |
+| r163 | **图集默认排序改按张数倒序 + 标签排序改长按拖动**（用户报障③）：`refreshAlbumsFromSystem` 的"使用频率得分"分支退役（它就是"没默认按张数"的真凶），比较器集中成 `AlbumManager.defaultOrderComparator`（张数↓→order↑→名称↑，新增 4 例单测）；`AlbumTagManagementScreen` 删上下按钮，改 `detectDragGesturesAfterLongPress` 行拖动 + 边缘自动滚动 + 让位弹簧 + 圆角按视觉位次。**「智能排序」整节是装饰品**：4 个 `smartSort*` 偏好写了没人读 → 删 3 个，`smartSortLockDays` 改名 `manualOrderLockDays` 并**首次真正接线**到 `setManualOrderLock`，界面改叫「拖动排序保持」。模拟器实测：网格 64→9→5→3→1→0；拖 5 张的到 1 张后面并落盘 `manualLocks`、重启仍生效 |
 
 ### 7.1 如何复查「闪退但没栈」类问题（r120 的方法，务必保留）
 
@@ -542,6 +565,10 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 | r155 | 隔离区下拉刷新圈转到 PROPFIND 真结束（第 6 处 await） | 隔离区下拉刷新一次：圈应转到列表真刷新完（2126 项 PROPFIND 有耗时），不再 600ms 就消失 |
 | r162 | 夜间冷启动白闪是否真消失（**模拟器已 A/B 量化**：改前 7 帧 250,250,250 / 改后 7 帧 26,26,26） | 真机：系统夜间模式 + App 主题设「跟随系统」→ 从桌面冷开（先上滑杀进程）看第一眼；再把 App 内主题手动设「深色」而系统设浅色，看是否仍闪白（这条组合只有真机能验） |
 | r162 | 手机图集瓦片抬到 Body 15 后长图集名的截断 | 真机图库页看 Camera/日期名那一行；若嫌截得早，反向做法是把 NAS 四格降到 Caption/Micro（同一组 LqFont 档位，一行可翻） |
+| r163 | **长按拖动的真机手感**（模拟器已验：拖 2 行、落点正确、`manualLocks` 落盘、重启保持） | 真机 设置→图集标签管理→长按一行：应重震起手、行抬起跟手、上下边缘自动滚动、换位轻震、松手落位。⚠️ 拖完**记得拖回原样**，否则会留一个 7 天的手动锁盖住默认张数序 |
+| r163 | **行内「可见性」眼睛开关在加了拖动后是否还点得动**（**模拟器没测到**：整行现在挂了 `detectDragGesturesAfterLongPress`，理论上长按未触发时不吞点击，但没实测） | 真机点一下行尾眼睛 → 该行变暗（alpha 0.45）+ 图标换成闭眼；再点回。**模拟器上此项待补**（本轮收尾时 MediaProvider 被 2.7 万行删除卡死，App 反复 ANR，无法操作） |
+| r163 | 「重置标签排序」在真机上走一遍（**模拟器没走完**：本机 MediaStore 视频表 2.7 万行陈旧空图集，列表太长，滚到底没成功） | 真机图集数量正常，一屏到底：点「重置标签排序」→ 确认 → 应回到**按张数倒序**，Toast 文案「已恢复按图集张数排序」 |
+| r163 | **「拖动排序保持」是否真生效**（r163 首次接线，此前该设置完全无效） | 设成 1 天 → 拖一次顺序 → 次日（或改系统日期）再看：应已回落成按张数倒序。模拟器上也可用改系统日期快验 |
 | r160 | U6 归类勾标真机观感（模拟器已目视验证） | 牌堆整理时下滑归类：照片已属的图集 chip/行带勾，且只有命中的带勾。三种标签模式各看一眼 |
 | r145 | **整理范围页的入口演示**（长期悬案：spec 107 时代起模拟器考古一直没找到主入口；牌堆浏览态无触发，三处触发都在清理模式内部/空态/回收站 onDismiss） | **请用户演示实际进入路径**（真机上从哪进整理范围），agent 据此补审计或修入口可见性 |
 | r147 | 回收站清空弹窗的分相册明细 | ✅ **模拟器已目视验收**（3 项 / 3 相册）。**尚未验的只有折叠分支**：相册数 >3 时最后一行「另有 X 个相册 · Y 项」只有单测覆盖（模拟器素材不够）。真机上回收站项数多，一打开就能看到 |
@@ -689,7 +716,7 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
 
 1. 读本文件全文（尤其第 1、3.1、7.1、8、10 节）。
 2. 跑一次基线：`cmd //c ".\\gradlew.bat :app:testDebugUnitTest --rerun-tasks --console=plain"`，
-   确认 **555 / 0 failures / 8 skipped**。
+   确认 **559 / 0 failures / 8 skipped**。
 3. 看第 8 节：**「已实现但尚未真机验收」那张表**是当前最该推进的 —— 让用户按表逐项过一遍，
    收到问题再修。**A3（真机熔断验收）** 需要一次成功的真实扫描；大手术（DeckScreen 寄存器）已收官，
    主函数 243 / 余量 12，**每轮出货前跑一次 dexdump 体检**即可。
@@ -702,9 +729,44 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
 
 ---
 
-## 13. 交接时的即时状态（2026-11-04 · r162）
+## 13. 交接时的即时状态（2026-11-04 · r163）
 
-**r162（本轮）：夜间冷启动白闪 + 瓦片字号对齐（用户一次报的 1、2 条）**
+**r163（本轮）：图集默认按张数倒序 + 标签排序改长按拖动（用户报障第 3 条）**
+- **③默认排序**：真凶是 `refreshAlbumsFromSystem` 的**第二条分支** —— 只要归过类就有使用记录，
+  有记录就按**频率得分**排，`order`/张数只当并列兜底，所以"从没默认按张数"。现在只剩两条：
+  **手动锁 > `AlbumManager.defaultOrderComparator`（张数↓→order↑→名称↑）**。
+  锁分支同时重写：锁定项按锁定时写入的相对顺序排前，**未锁定项按默认排序跟在后面**（旧写法让未锁项按频率插队）。
+- **③拖动**：删上下按钮，改长按行拖动（`TagOrderDragState` + `LazyListScope.tagOrderDraggableItems` +
+  `TagOrderDraggableRow`）。机制照搬牌堆网格：长按起手重震、`offsetY/行高` 取整定目标位次、被穿过的行整体
+  平移一行（spring）、上下 56dp 边缘自动滚动（**`scrollBy` 返回实际滚动量，必须补进 offsetY 才跟得住手指**）、
+  落点提交 `onReorderAlbums`。圆角/分隔线按 `effectiveIndexOf`（当前视觉位次）算。
+  行左侧两个 IconButton 换成 36dp 槽宽的 `DragHandle` 把手 —— **槽宽不变**，所以行几何与 56dp 缩进都没动。
+- **「智能排序」整节是装饰品，已退役**：`smartSortEnabled` / 时间衰减 / 连续抑制 / 保持天数**四个偏好全 App 无人读**
+  （r163 前 grep 实锤：只有本页读回显 + 写盘）。本轮删 3 个死偏好 + 3 个死 composable
+  （`SmartSortToggleItem`/`SmartSortSliderItem`/`BeautifulRangeSlider`）+ 死参数 `onRefreshAlbums` +
+  2 个死常量（`MANUAL_LOCK_DAYS`/`NEW_ALBUM_BASE_SCORE`）；唯一还有意义的保持天数改名
+  `manualOrderLockDays`（**沿用旧 key `smart_sort_lock_days`，已装机设置不丢**）并**首次接线**到
+  `AlbumUsageTracker.setManualOrderLock` —— 这是本轮把一个原本无效的设置变有效。
+- **实测（模拟器，播种 zzlqA=1 / zzlqBBB=5 / zzlqCC=3）**：图库网格 bounds 行序 `64→9→5→3→1→0`（严格张数倒序）；
+  `draganddrop` 把 zzlqBBB 下移两行 → `…9→3→1→5`（**5 张排到 1 张后面**，手动顺序压住默认）→ 返回图库网格同步跟随；
+  `album_usage.json` 的 `manualLocks` 按拖出顺序写递减截止时间（默认 7 天）→ 重启保持。
+- **⚠️ 未完成**：①「重置标签排序」到底部的点击没走查成 —— 本机 MediaStore **视频表有 2.7 万行陈旧空图集**
+  （500+ 个空图集）把列表撑得极长，删除陈旧行的 `content delete` 爬得太慢没等到。重置的代码路径本轮没改
+  （只改文案与 Toast），清锁+清记录仍由 `AlbumUsageTrackerResetTest` 守着。
+  ②**行尾「可见性」眼睛在挂了整行长按拖动后还点不点得动，没实测**（理论上 `detectDragGesturesAfterLongPress`
+  长按没触发时不吞点击，牌堆网格同款也正常，但那是推断不是测量）→ 两条都进了第 8 节真机待验表。
+- 单测 **559 / 0 / 8**（新增 `AlbumDefaultOrderTest` 4 例）；dexdump 全量 `DeckScreen` **242 不变**、
+  `AlbumTagManagementScreen` 157、`TagOrderDraggableRow` 66；aapt2 **156 / 0.53.8**。
+- **模拟器状态备注**：本轮往 `/sdcard/Pictures/Tabula/` 播了 3 个探针图集（zzlqA=1 / zzlqBBB=5 / zzlqCC=3，
+  共 9 张 414B 图），删掉了 images 表里 563 行 `2026-09-01_*` 陈旧行；验证留下的 7 天手动锁已把
+  `files/album_usage.json` 清成 `{"records":[],"manualLocks":{}}`（下次开 App 就是默认张数倒序）。
+  ⚠️ **模拟器现在处于不健康状态**：`content delete` 视频表 2.7 万行的事务仍在 MediaProvider 里跑（80% CPU、
+  27 分钟 CPU 时间），App 反复**启动期 ANR**（`failed to complete startup`，不是代码问题）。
+  下一轮动手前先看 `top`，必要时等它跑完或重启 AVD；**别把这种 ANR 误判成回归**。真机未动。
+
+---
+
+**r162（日间）：夜间冷启动白闪 + 瓦片字号对齐（用户一次报的 1、2 条）**
 - 用户同时报了 5 条（见下一条"本轮在办的清单"），本轮先做能直接落地的 1、2 两条。
 - **①夜间白闪**：根因是窗口层 —— `Theme.TabulaV3` 父类写死 `Material.Light`、没设 `windowBackground`、
   `res/values-night/` 不存在，而深色只在 Compose 里决定（`MainActivity.kt:202-213`）。
@@ -724,15 +786,12 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
 **本轮在办的清单（用户 2026-11-04 一次报的 5 条）**
 1. ✅ r162 夜间冷启动白闪
 2. ✅ r162 瓦片字号不一致
-3. ⏳ 标签排序与显示：默认按照片数倒序 + 上下按钮改拖动 —— **已取证，等用户拍板范围与交互**
-   （关键冲突：`AlbumManager.kt:716-746` 三条分支里"使用频率得分"和"手动锁"都**必胜**数量排序；
-   页内"智能排序"开关 `smartSortEnabled` 是装饰品，`AlbumManager`/`AlbumUsageTracker` 从不读它；
-   App 里只有**网格**拖动先例，无单列列表先例）
-4. ⏳ NAS 同步可完善项 —— 已产出 25 条优先级表（首三条：手机侧读空无规模熔断、
-   部分失败→下轮误删手机原件、镜像删除的 IntentSender 被覆盖且同步页不发），等用户点单
-5. ⏳ 图库首页下拉刷新圈转太久 —— 根因已量化：**手动刷新被强制全量扫描**
-   （`NasSyncViewModel.kt:482` `prune=false` → `SyncCoordinator.kt:76` 快照丢空 → 一个目录都剪不掉），
-   而 `rememberRefreshAction` 无超时兜底；5 个选项已摊开，等用户拍板
+3. ✅ r163 标签排序：默认按张数倒序 + 长按行拖动（用户拍板「全局默认改成按张数」「长按行拖动」）
+4. ✅ 已拍板 → **四簇全要**，拆成四轮：**r165 安全三件套**（手机侧读空无熔断 / 部分失败→下轮误删手机原件 /
+   IntentSender 被覆盖且同步页不发）、**r166 静默失败与不可自助**、**r167 性能与流量**、**r168 状态与文案补齐**
+5. ⏳ 图库首页下拉刷新圈转太久 —— 已拍板「**拆开：圈只等相册，NAS 改后台扫**」→ **下一轮 r164**
+   （要点：`scanAndPlan()` 现在**不是挂起的**，相册 reload 也要真挂起；NAS 段头部加「扫描中…」，结果自动回填；
+   不推翻 r150 的"页面不动、只留指示器"；手动刷新被强制 `prune=false` 全量扫是根因，见 spec 162 附注）
 
 ---
 
