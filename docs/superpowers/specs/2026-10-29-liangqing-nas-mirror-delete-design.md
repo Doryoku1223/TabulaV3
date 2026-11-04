@@ -3158,3 +3158,21 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
   远端条目页（NAS 独有/大小不同）无 ImageFile，手势自然无动作。
 - 验证：compileDebugKotlin 零错；assembleDebug；aapt2 170/0.53.22（全量单测见 gate）。
 - 出货包 两清-r179-查看器处置手势-0.53.22.apk（versionCode 170）。
+
+180. ✅ **r180（夜间任务E收尾 + 任务F）系统相册页手势接线 + 相册宫格按天/月/年分组**
+- **E 收尾（SystemAlbumViewScreen）**：新参数 onDeleteImages（软删+bucketTick 刷新）/onCopyToAlbum/
+  albums，查看器接 onDeleteImage/onClassifyImage，下滑复用 AlbumPickerDialog（internal 化）。
+  **手机独有清单不做手势的定案**：其查看器把条目走 RemoteViewerEntry 管线（images=emptyList），
+  当前页无 ImageFile，手势语义不成立；重排数据管线等日间拍板。NAS 独有/大小不同同理（纯远端）。
+- **F 落地（相册宫格按天/月/年分组）**：
+  - 纯函数 `GalleryGrouping.cells(images, period)`（新文件 GalleryGrouping.kt，RecycleGrouping 同款
+    思路）：分组键取 dateTaken、缺失退回 dateModified（与卡片显示时间同源）；**不重排**，按输入
+    序列切组（组顺序永远与照片顺序一致，查看器批次不受影响）；NONE 原样平铺。+6 单测（含守恒）。
+  - UI（AlbumContentView）：筛选行新增「分组 · 无/按天/按月/按年」chip（FilterChipMenu 通用面板，
+    optionLabel 加 Period 分支）；宫格改为 GalleryCell 渲染——Header 占满当前行
+    （item(span = { GridItemSpan(gridColumns) })，项目内先例是 GridItemSpan(2)），Tile 照旧。
+  - 语义要点：分组与排序正交（先排序后切组）；查看器批次仍传平铺的 sortedImages，翻页不受影响；
+    拖动多选 registerItemBounds 只挂 Tile 不受影响。
+- 验证：compileDebugKotlin 零错；GATE 全量；aapt2 171/0.53.23；UI 效果（分组标题+chip）留用户
+  手动验（模拟器 zzlqBBB 5 张可快速试）。
+- 出货包 两清-r180-宫格按天月年分组-0.53.23.apk（versionCode 171）。

@@ -93,7 +93,13 @@ fun SystemAlbumViewScreen(
     featureLookup: com.tabula.v3.data.model.MediaFeatureLookup? = null,
     /** 下拉刷新：真的重读 MediaStore。null = 这页不支持。 */
     onRefresh: (() -> Unit)? = null,
-    refreshing: Boolean = false
+    refreshing: Boolean = false,
+    /** r179：查看器上滑软删（softDeleteToRecycleBin）。null = 手势不启用。 */
+    onDeleteImages: ((List<ImageFile>) -> Unit)? = null,
+    /** r179：查看器下滑归类（copyImagesToAlbum）。null = 手势不启用。 */
+    onCopyToAlbum: ((List<String>, String) -> Unit)? = null,
+    /** r179：归类弹窗的图集列表（onCopyToAlbum 目标）。 */
+    albums: List<com.tabula.v3.data.model.Album> = emptyList()
 ) {
     val isDarkTheme = LocalIsDarkTheme.current
     val context = LocalContext.current
@@ -102,6 +108,9 @@ fun SystemAlbumViewScreen(
     val secondaryTextColor = if (isDarkTheme) Color(0xFF8E8E93) else Color(0xFF8E8E93)
 
     var viewerState by remember { mutableStateOf<SwipeableViewerState?>(null) }
+    // r179：下滑归类的待归类图与选图集弹窗开关
+    var pendingClassifyImage by remember { mutableStateOf<ImageFile?>(null) }
+    var showClassifyPicker by remember { mutableStateOf(false) }
     val gridState = rememberLazyGridState()
 
     // 返回拦截
@@ -273,7 +282,7 @@ fun SystemAlbumViewScreen(
             }
         }
 
-        // 查看器 - 支持左右滑动切换图片
+        // 查看器 - 支持左右滑动切换图片 + r179 处置手势（上滑软删/下滑归类）
         viewerState?.let { state ->
             SwipeableViewerOverlay(
                 viewerState = state,
@@ -281,7 +290,36 @@ fun SystemAlbumViewScreen(
                 showHdr = showHdrBadges,
                 showMotionPhoto = showMotionBadges,
                 playMotionSound = playMotionSound,
-                motionSoundVolume = motionSoundVolume
+                motionSoundVolume = motionSoundVolume,
+                onDeleteImage = onDeleteImages?.let { callback ->
+                    { image ->
+                        callback(listOf(image))
+                        // 从查看器列表摘除；删空了关查看器
+                        val remaining = state.images.filterNot { it.key == image.key }
+                        viewerState = if (remaining.isEmpty()) null else state.copy(images = remaining)
+                    }
+                },
+                onClassifyImage = if (onCopyToAlbum != null) {
+                    { image -> pendingClassifyImage = image; showClassifyPicker = true }
+                } else null
+            )
+        }
+
+        // r179：下滑归类的选图集弹窗
+        if (showClassifyPicker && pendingClassifyImage != null) {
+            AlbumPickerDialog(
+                albums = albums,
+                allImages = images,
+                title = "归类到图集",
+                onAlbumSelected = { targetAlbumId ->
+                    pendingClassifyImage?.let { image ->
+                        onCopyToAlbum?.invoke(listOf(image.key), targetAlbumId)
+                    }
+                    pendingClassifyImage = null
+                    showClassifyPicker = false
+                },
+                onDismiss = { pendingClassifyImage = null; showClassifyPicker = false },
+                isDarkTheme = isDarkTheme
             )
         }
     }

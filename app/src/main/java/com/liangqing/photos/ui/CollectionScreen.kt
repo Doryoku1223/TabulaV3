@@ -539,5 +539,6 @@ internal fun optionLabel(option: Any?): String = when (option) {
     is SizeBucket -> option.label
     is TimeBucket -> option.label
     is CollectionSort -> option.label
+    is com.tabula.v3.ui.screens.GalleryGrouping.Period -> option.label
     else -> option.toString()
 }

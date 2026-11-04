@@ -1,0 +1,87 @@
+package com.tabula.v3.ui.screens
+
+import android.net.Uri
+import com.tabula.v3.data.model.ImageFile
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * 相册宫格按天/月/年分组（r179 任务F）。要紧的守恒：Tile 数 == 输入数，
+ * 分组只是换摆法；组顺序与输入顺序一致（不重排）。
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class GalleryGroupingTest {
+
+    private fun image(id: Long, dateTaken: Long?, dateModified: Long = 1_000_000L) = ImageFile(
+        id = id,
+        uri = Uri.parse("content://media/external/images/media/$id"),
+        displayName = "p$id.jpg",
+        dateModified = dateModified,
+        size = 100L,
+        width = 10,
+        height = 10,
+        bucketDisplayName = null,
+        dateTaken = dateTaken
+    )
+
+    private fun millis(y: Int, m: Int, d: Int): Long =
+        java.util.Calendar.getInstance().apply {
+            clear(); set(y, m - 1, d, 12, 0, 0)
+        }.timeInMillis
+
+    @Test fun `NONE 原样返回不加标题`() {
+        val images = listOf(image(1, millis(2026, 11, 4)), image(2, millis(2026, 11, 1)))
+        val cells = GalleryGrouping.cells(images, GalleryGrouping.Period.NONE)
+        assertTrue(cells.all { it is GalleryCell.Tile })
+        assertEquals(2, cells.size)
+    }
+
+    @Test fun `按天分组同日同组跨日新组`() {
+        val images = listOf(
+            image(1, millis(2026, 11, 4)),
+            image(2, millis(2026, 11, 4)),
+            image(3, millis(2026, 11, 3))
+        )
+        val cells = GalleryGrouping.cells(images, GalleryGrouping.Period.DAY)
+        assertEquals(5, cells.size) // Header + 2 Tile + Header + 1 Tile
+        val h1 = cells[0] as GalleryCell.Header
+        assertEquals("2026-11-04", h1.label)
+        assertEquals(2, h1.count)
+        val h2 = cells[3] as GalleryCell.Header
+        assertEquals("2026-11-03", h2.label)
+        assertEquals(1, h2.count)
+    }
+
+    @Test fun `按月分组跨月新组`() {
+        val images = listOf(
+            image(1, millis(2026, 11, 1)),
+            image(2, millis(2026, 10, 30))
+        )
+        val cells = GalleryGrouping.cells(images, GalleryGrouping.Period.MONTH)
+        assertEquals(listOf("2026年11月", "2026年10月"), cells.filterIsInstance<GalleryCell.Header>().map { it.label })
+    }
+
+    @Test fun `按年分组跨年新组`() {
+        val images = listOf(image(1, millis(2026, 1, 1)), image(2, millis(2025, 12, 31)))
+        val labels = GalleryGrouping.cells(images, GalleryGrouping.Period.YEAR)
+            .filterIsInstance<GalleryCell.Header>().map { it.label }
+        assertEquals(listOf("2026年", "2025年"), labels)
+    }
+
+    @Test fun `dateTaken 缺失退回 dateModified`() {
+        val image = image(1, null, dateModified = millis(2026, 3, 15))
+        val label = GalleryGrouping.labelOf(image, GalleryGrouping.Period.MONTH)
+        assertEquals("2026年3月", label)
+    }
+
+    @Test fun `守恒 Tile 数等于输入数`() {
+        val images = (1..7).map { image(it.toLong(), millis(2026, 11, it % 3 + 1)) }
+        val cells = GalleryGrouping.cells(images, GalleryGrouping.Period.DAY)
+        assertEquals(7, cells.count { it is GalleryCell.Tile })
+    }
+}

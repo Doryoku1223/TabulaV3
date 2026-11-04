@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -452,6 +453,8 @@ private fun AlbumContentView(
     // 筛选与排序：与「NAS 清单」四页同一套（CollectionFilters / CollectionSorts / 同款筛选标签）。
     var filter by remember { mutableStateOf(CollectionFilter()) }
     var sort by remember { mutableStateOf(CollectionSort.TIME_NEWEST) }
+    // r179 任务F：宫格按天/月/年分组（无 = 平铺）
+    var groupPeriod by remember { mutableStateOf(GalleryGrouping.Period.NONE) }
     // 浏览方式：宫格/列表 + 双指捏合列数，也与四清单页同一套。
     var viewMode by remember { mutableStateOf(MediaViewMode.GRID) }
     var gridColumns by remember { mutableIntStateOf(3) }
@@ -902,6 +905,13 @@ private fun AlbumContentView(
                 textColor = textColor,
                 options = CollectionSort.entries
             ) { picked -> sort = picked }
+            FilterChipMenu(
+                label = "分组",
+                value = groupPeriod.label,
+                active = groupPeriod != GalleryGrouping.Period.NONE,
+                textColor = textColor,
+                options = GalleryGrouping.Period.entries
+            ) { picked -> groupPeriod = picked }
         }
         if (filter.isActive) {
             val deepKind = filter.kind == MediaFilter.LIVE || filter.kind == MediaFilter.SCREEN_RECORDING
@@ -1099,7 +1109,25 @@ private fun AlbumContentView(
                 // 注：LazyVerticalGrid 的预取由 Compose 自动管理
                 // 图片加载优化主要通过 Coil 的缓存策略实现
             ) {
-                items(sortedImages, key = { it.id }) { image ->
+                // r179 任务F：按天/月/年分组的宫格（NONE = 平铺，行为同旧版）
+                val gridCells = GalleryGrouping.cells(sortedImages, groupPeriod)
+                gridCells.forEach { cell ->
+                    when (cell) {
+                        is GalleryCell.Header -> item(
+                            key = "h-${cell.label}",
+                            span = { GridItemSpan(gridColumns) }
+                        ) {
+                            Text(
+                                text = cell.label + " · " + cell.count + " 张",
+                                fontSize = LqFont.Title,
+                                fontWeight = FontWeight.Bold,
+                                color = textColor,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                            )
+                        }
+                        is GalleryCell.Tile -> {
+                            val image = cell.image
+                            item(key = "t-${image.id}") {
                     // 使用 Box 包装并注册位置（窗口坐标系），支持滑动多选
                     Box(
                         modifier = Modifier.onGloballyPositioned { coordinates ->
@@ -1140,6 +1168,9 @@ private fun AlbumContentView(
                                 toggleSelection(image.key)
                             }
                         )
+                    }
+                            }
+                        }
                     }
                 }
             }
@@ -1616,7 +1647,7 @@ private fun rememberPhotoGridBadges(
  * 图集选择弹窗
  */
 @Composable
-private fun AlbumPickerDialog(
+internal fun AlbumPickerDialog(
     albums: List<Album>,
     allImages: List<ImageFile>,
     title: String = "移动到图集",

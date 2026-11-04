@@ -1777,7 +1777,19 @@ fun TabulaApp(
             motionSoundVolume = motionSoundVolume,
             featureLookup = mediaFeatures.lookupInterface,
             onRefresh = bucketRefresh.second,
-            refreshing = bucketRefresh.first
+            refreshing = bucketRefresh.first,
+            // r179：查看器处置手势（上滑软删 / 下滑归类到图集）
+            onDeleteImages = { imagesToDelete ->
+                softDeleteToRecycleBin(imagesToDelete)
+                bucketTick++
+            },
+            onCopyToAlbum = { imageKeys, targetAlbumId ->
+                scope.launch {
+                    val result = albumManager.copyImagesToAlbum(imageKeys, targetAlbumId)
+                    Toast.makeText(context, result.message(true, targetAlbumId), Toast.LENGTH_SHORT).show()
+                }
+            },
+            albums = shownAlbums
         )
     }
     
