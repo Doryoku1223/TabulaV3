@@ -221,6 +221,9 @@ fun PhoneOnlyCollectionScreen(
         .filter { item -> item.uris.isEmpty() || item.uris.none { it in recycledKeys } }
     var viewing by remember { mutableStateOf<PhoneOnlyItem?>(null) }
     var viewingRect by remember { mutableStateOf(com.tabula.v3.ui.components.SourceRect()) }
+    // r188：查看器里上滑软删的项先从本页列表摘除（回收站过滤要到下次扫描才反映）。
+    var viewerRemovedKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
+    val viewerItems = items.filter { it.identity.key !in viewerRemovedKeys }
 
     val byId = remember(items) { items.associateBy { it.identity.key } }
     val blockNotice = blockedListNotice(backlog?.block)
@@ -365,9 +368,9 @@ fun PhoneOnlyCollectionScreen(
         SwipeableViewerOverlay(
             viewerState = SwipeableViewerState(
                 images = emptyList(),
-                initialIndex = items.indexOfFirst { it.identity.key == item.identity.key }.coerceAtLeast(0),
+                initialIndex = viewerItems.indexOfFirst { it.identity.key == item.identity.key }.coerceAtLeast(0),
                 sourceRect = viewingRect,
-                remoteItems = items.map { entry ->
+                remoteItems = viewerItems.map { entry ->
                     RemoteViewerEntry(
                         key = entry.identity.key,
                         displayName = entry.identity.key.substringBeforeLast('@'),
@@ -382,7 +385,14 @@ fun PhoneOnlyCollectionScreen(
                     )
                 }
             ),
-            onDismiss = { viewing = null }
+            onDismiss = { viewing = null },
+            // r188：上滑 = 与批量「移入回收站」同一条软删链路；本页列表立即摘除该项。
+            onDeleteEntry = { entry ->
+                viewerItems.firstOrNull { it.identity.key == entry.key }?.let { phoneItem ->
+                    onDeleteBatch(listOf(phoneItem))
+                    viewerRemovedKeys = viewerRemovedKeys + entry.key
+                }
+            }
         )
     }
 }

@@ -167,7 +167,13 @@ fun SwipeableViewerOverlay(
      */
     onDeleteImage: ((ImageFile) -> Unit)? = null,
     /** 下滑归类：调用方弹 AlbumSelectionSheet 之类的选图集 UI。 */
-    onClassifyImage: ((ImageFile) -> Unit)? = null
+    onClassifyImage: ((ImageFile) -> Unit)? = null,
+    /**
+     * r188：远端条目页（images 之外的 remoteItems）的同款手势。手机独有清单的条目
+     * 走远端管线没有 ImageFile，删除/归类以 RemoteViewerEntry 报给调用方再各自落地。
+     */
+    onDeleteEntry: ((RemoteViewerEntry) -> Unit)? = null,
+    onClassifyEntry: ((RemoteViewerEntry) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -241,7 +247,8 @@ fun SwipeableViewerOverlay(
     var readyForDismiss by remember { mutableStateOf(false) }
     val swipeGestureEnabled = readyForDismiss &&
         currentPageZoom <= 1.05f &&
-        (onDeleteImage != null || onClassifyImage != null)
+        (onDeleteImage != null || onClassifyImage != null ||
+            onDeleteEntry != null || onClassifyEntry != null)
     LaunchedEffect(currentKey) {
         val remote = currentRemote
         if (remote != null) {
@@ -463,13 +470,22 @@ fun SwipeableViewerOverlay(
                         }
                     }
                     swipeHint = 0f
-                    val image = images.getOrNull(pagerState.currentPage)
-                    if (image != null &&
-                        kotlin.math.abs(totalY) > thresholdPx &&
+                    val page = pagerState.currentPage
+                    val image = images.getOrNull(page)
+                    val entry = remoteItems.getOrNull(page - images.size)
+                    if (kotlin.math.abs(totalY) > thresholdPx &&
                         kotlin.math.abs(totalY) > kotlin.math.abs(totalX) * 1.2f
                     ) {
-                        if (totalY < 0) onDeleteImage?.invoke(image)
-                        else onClassifyImage?.invoke(image)
+                        when {
+                            image != null -> {
+                                if (totalY < 0) onDeleteImage?.invoke(image)
+                                else onClassifyImage?.invoke(image)
+                            }
+                            entry != null -> {
+                                if (totalY < 0) onDeleteEntry?.invoke(entry)
+                                else onClassifyEntry?.invoke(entry)
+                            }
+                        }
                     }
                 }
             },

@@ -3223,3 +3223,17 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
   onDeleteEmptyClick 参数链暂留（MainActivity 仍传 hideAlbum——与 onHideAlbum 同义）。
 - 验证：compileDebugKotlin 零错；GATE fast PASS 624/0/0/8；aapt2 175/0.53.27；模拟器已装。
 - 出货包 两清-r187-菜单合并-0.53.27.apk（versionCode 175）。
+
+185. ✅ **r188（用户需求）手机独有清单查看器接上下手势（上滑=软删）**
+- **用户需求**：NAS 清单里点开具体照片后也要有牌堆同款上下手势。
+- **组件层**：SwipeableViewerOverlay 新增 `onDeleteEntry`/`onClassifyEntry`（RemoteViewerEntry 版）——
+  手势结束按当前页分流：本地页走 onDeleteImage/onClassifyImage，远端页走 Entry 版。手机独有清单
+  虽然内容在本机（localUri），但走的是远端管线（images=emptyList），所以必须用 Entry 通路。
+- **手机独有接线**：上滑 = 找回对应 PhoneOnlyItem 走既有 `onDeleteBatch`（与批量「移入回收站」
+  同一条软删链路），同时 `viewerRemovedKeys` 立即从查看器列表摘除（回收站过滤要下次扫描才反映，
+  不摘除会出现「删了还在」）；**下滑归类本轮未接**——四清单条目归类到图集需要新的归类通路
+  （queueImageToAlbum 需要 MediaStore id + 图集选择器进四清单页），与「NAS 清单按日期分组」
+  同批下轮做。NAS 独有/大小不同不接（NAS 侧删除属镜像删除危险区）。
+- 验证：compileDebugKotlin 零错；GATE fast PASS 624/0/0/8；assembleDebug 全量；aapt2 176/0.53.28；
+  模拟器已装（模拟器结构性熔断进不了手机独有页，行为验证靠同构件+真机用户手测）。
+- 出货包 两清-r188-手机独有查看器手势-0.53.28.apk（versionCode 176）。
