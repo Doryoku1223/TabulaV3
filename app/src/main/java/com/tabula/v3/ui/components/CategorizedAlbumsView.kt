@@ -859,13 +859,13 @@ private fun AppAlbumGridCard(
             }
         }
 
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
         // ???? - 3????????????
         Text(
             text = album.name,
             color = textColor,
-            fontSize = LqFont.Caption,
+            fontSize = LqFont.Body,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -876,7 +876,7 @@ private fun AppAlbumGridCard(
         Text(
             text = "${album.imageCount} 张",
             color = secondaryTextColor,
-            fontSize = LqFont.Micro
+            fontSize = LqFont.Caption
         )
     }
 }
@@ -1149,13 +1149,13 @@ private fun CreateAlbumCard(
             )
         }
 
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
         // 标题
         Text(
             text = "新建图集",
             color = textColor,
-            fontSize = LqFont.Caption,
+            fontSize = LqFont.Body,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -1166,7 +1166,7 @@ private fun CreateAlbumCard(
         Text(
             text = " ",
             color = secondaryTextColor,
-            fontSize = LqFont.Micro
+            fontSize = LqFont.Caption
         )
     }
 }

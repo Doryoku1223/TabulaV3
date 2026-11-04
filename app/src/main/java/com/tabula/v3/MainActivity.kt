@@ -169,7 +169,26 @@ class MainActivity : ComponentActivity() {
     /** 位置权限是否已经弹过：永久拒绝后再 launch 不会弹框，要改为把用户送去应用详情页。 */
     private var mediaLocationAsked = false
 
+    /**
+     * 按**已存的主题偏好**定窗口底色（在 super.onCreate 之前）。
+     * 跟随系统时由 values-night 的 windowBackground 变体负责；用户在 App 里手动选了
+     * 深色/浅色，就绕开系统昼夜状态直接定色，避免"系统浅色 + App 深色"仍闪白。
+     */
+    private fun applyWindowTheme() {
+        val nightFlag = resources.configuration.uiMode and
+            android.content.res.Configuration.UI_MODE_NIGHT_MASK
+        val dark = when (AppPreferences(this).themeMode) {
+            ThemeMode.DARK -> true
+            ThemeMode.LIGHT -> false
+            else -> nightFlag == android.content.res.Configuration.UI_MODE_NIGHT_YES
+        }
+        setTheme(if (dark) R.style.Theme_TabulaV3_Dark else R.style.Theme_TabulaV3_Light)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        // 冷启动首帧是系统按主题的 windowBackground 画的，Compose 主题要到 setContent 才生效 ——
+        // 不先定底色，夜间模式下就会先白一下（r162）。
+        applyWindowTheme()
         // 使用完全透明的导航栏样式，实现沉浸式体验
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.auto(

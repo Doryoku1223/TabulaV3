@@ -2624,3 +2624,39 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
   顶层 `}`"的匹配在含异常缩进的文件上不可靠。import 清理同理（一次误删 30+ 引用，全部回滚）。**
 - 验证：compileDebugKotlin 零错；全量单测 + assembleDebug；aapt2 154/0.53.6。
 - 出货包 两清-r161-死符号清仓-0.53.6.apk（versionCode 154）。
+
+162. ✅ **r162：夜间冷启动不再闪白 + 手机图集瓦片字号与 NAS 四格对齐**
+- **用户报障①**：「手机夜间模式，打开 app 会在白屏一下，然后再进入深色模式」。
+- **根因（两条叠加）**：
+  · `res/values/themes.xml` 的 `Theme.TabulaV3` 父类是写死的 `android:Theme.Material.Light.NoActionBar`，
+    **没设 `android:windowBackground`**（继承近白），且 **`res/values-night/` 目录整个不存在**；
+  · 深色与否只在 Compose 层决定（`MainActivity.kt:202-213` 读 `preferences.themeMode`），
+    系统窗口/SplashScreen 完全不知道 —— 全工程零处 `AppCompatDelegate` / `installSplashScreen`。
+    冷启动首帧由系统按主题 windowBackground 画，于是必然画白。
+- **修法**：① `values/colors.xml` 加 `lq_window_background`(#FFFAF9F7 = Theme.kt 的 WarmWhite)、
+  `lq_window_light`、`lq_window_dark`(#FF1A1A1A = CatBlack)；② 新建 `values-night/colors.xml`
+  把 `lq_window_background` 覆成深色；③ `themes.xml` 给基础主题加 `windowBackground`，
+  并加 `Theme.TabulaV3.Light` / `.Dark` 两个变体；④ `MainActivity.applyWindowTheme()` 在
+  **super.onCreate 之前**按已存偏好 `setTheme`（SYSTEM 走系统昼夜，手动深色即使系统浅色也定深色）——
+  覆盖"系统浅色 + App 手动深色"这一格。
+- **A/B 实测（模拟器 emulator-5554，`cmd uimode night yes`，一次冷启动连拍 8 帧，取 (540,200)）**：
+  · 改动前（r161 包）：f2–f8 全是 `RGB(250,250,250)` = 白；
+  · 改动后（本次包）：f2–f8 全是 `RGB(26,26,26)` = `#1A1A1A` CatBlack。
+  · ⚠️ 工具限制：`adb exec-out screencap` 单次 2–3 秒抓不到亚秒级闪烁，改成**设备端循环截图**
+    （`for i in 1..8; do screencap -p /sdcard/lqf/f$i.png; done`）才拿到连续帧。
+- **用户报障②**：「NAS 清单四个瓦片下面的两行文字大小和手机图集瓦片下面的文字大小不一致」。
+- **查清**：主路径手机图集渲染的是 **`AppAlbumGridCard`**（`CategorizedAlbumsView.kt:865-880`，
+  标题 Caption 13 / 计数 Micro 11 / Spacer 6dp），NAS 四格是 `NasGalleryTile`（`:953-971`，Body 15 / Caption 13 / 8dp）。
+  而 r107/r111 文档写的对齐基准 **`AppAlbumCard`（`:734-748`，Body/Caption）挂在 `hideHeaders=false` 分支上，
+  全 App 唯一调用方永远传 `hideHeaders = true`（`DeckGalleryGrid.kt:219`）—— 是**死路径**，
+  历次字号对齐落在了看不见的地方（`CreateAlbumCardHorizontal`、`DraggableAlbumsGrid.kt` 同为零引用死件）。
+- **改法**：按既定基准把主路径抬到 Body/Caption —— `AppAlbumGridCard` 与同行首位的 `CreateAlbumCard`
+  标题 `Caption→Body`、副标题 `Micro→Caption`、`Spacer 6dp→8dp`（后者占位行同步，保证一行三格等高）。
+  字号一律走 `LqFont`，未新增档位。
+- **实测**：图库页 dump 两处标题与副标题 bounds 高度**同为 63px**（改前手机图集标题 55 / 计数 46）。
+- **代价（已知并接受）**：长图集名省略号提前一位，模拟器上 `2026-09-01_07-51-00` 显示成 `2026-09-01_07-…`。
+  按用户既定口径「栅格一致性优先于防截断，截断代价交给缩短文案」处理；若要反向（NAS 降到 13/11），
+  改的是同一组 `LqFont` 档位，一行可翻。
+- 单测 **555 / 0 failures / 8 skipped**（`--rerun-tasks` 全量）；dexdump 全量：`DeckScreen` **242**、
+  `DeckContent` **159**、`TabulaApp` **166**，与 r161 一致。
+- 出货包 两清-r162-夜间白屏与瓦片字号-0.53.7.apk（**包内实测** versionCode 155 / 0.53.7-liangqing）。

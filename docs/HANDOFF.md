@@ -1,9 +1,9 @@
 # 两清（LiangQing）交接文档
 
-> 最后更新：2026-11-04 · 当前提交 r161 · 最新包 `两清-r161-死符号清仓-0.53.6.apk`
+> 最后更新：2026-11-04 · 当前提交 r162 · 最新包 `两清-r162-夜间白屏与瓦片字号-0.53.7.apk`
 > 仓库根目录：`C:\Users\Xingcong\Documents\Qoder\2026-10-29\79e8bb2c`
-> 分支：`master` · 版本：`versionCode = 154`，`versionName = "0.53.6-liangqing"`（**包内实测**，见第 3.1 节）
-> 单测基线：**555 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 161 条**
+> 分支：`master` · 版本：`versionCode = 155`，`versionName = "0.53.7-liangqing"`（**包内实测**，见第 3.1 节）
+> 单测基线：**555 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 162 条**
 
 ---
 
@@ -19,8 +19,8 @@ Kotlin + Jetpack Compose + Room + Coil，`minSdk 31` / `targetSdk 36`。
 
 ### 0.1 换手速览（新 agent 第一个 10 分钟）
 
-**现在在哪**：r161 已出货（`versionCode 154 / 0.53.6-liangqing`），HEAD 干净、工作区干净，
-单测 **555 / 0 failures / 8 skipped**，spec 到 **第 161 条**。真机（无线 adb，23127PN0CC）装的还是
+**现在在哪**：r162 已出货（`versionCode 155 / 0.53.7-liangqing`），HEAD 干净、工作区干净，
+单测 **555 / 0 failures / 8 skipped**，spec 到 **第 162 条**。真机（无线 adb，23127PN0CC）装的还是
 **r139**——r140 以来 20+ 轮改动都没上真机，**下次连真机第一件事补装最新包**并按 8.1 表过一遍。
 模拟器 `emulator-5554` 在线，装的是 r161 等效包（U6 已目视验证）。
 
@@ -174,9 +174,16 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 
 ## 4. 版本与产物
 
-- 当前：`versionCode = 147`，`versionName = "0.52.20-liangqing"`（r146 起包内版本与文件名重新对上，见 3.1）
+- 当前：`versionCode = 155`，`versionName = "0.53.7-liangqing"`（r146 起包内版本与文件名重新对上，见 3.1）
 - ⚠️ **r131–r145 的包内部全是 `0.51.8 / versionCode 125`**（文件名与提交信息里的 0.51.9～0.52.11 从未写进构建文件）。
   想知道某个包真实是什么版本，用 `aapt2 dump badging`，别信文件名。
+- r162 已于 2026-11-04 出货：`两清-r162-夜间白屏与瓦片字号-0.53.7.apk`（spec 162；
+  ① **夜间冷启动不再闪白**：`Theme.TabulaV3` 此前没设 `windowBackground`、`res/values-night/` 整个不存在，
+  深色只在 Compose 层决定 → 补 values/values-night 双色 + `Theme.TabulaV3.Light/.Dark`，
+  `MainActivity.applyWindowTheme()` 在 super.onCreate 前按偏好定色。A/B 连拍实测：改前 7 帧 `RGB(250,250,250)`，
+  改后 7 帧 `RGB(26,26,26)`；② **手机图集瓦片字号抬到 Body/Caption**（与 NAS 四格实测同为 63px），
+  并实锤 r107/r111 的对齐基准 `AppAlbumCard` 是 `hideHeaders=false` 死路径。
+  单测 555/0/8；dexdump 全量 DeckScreen 242 / DeckContent 159 / TabulaApp 166 不变）
 - r154 已于 2026-11-03 出货：`两清-r154-图集批量操作面板-0.52.20.apk`（spec 154；
   **图集多选的「批量操作」从 Material AlertDialog 换成底部面板**（`AlbumBulkActionSheet`），
   保留屏蔽/隐藏两个复选与说明；模拟器已目视验收。⚠️ 附带一条门禁教训：**增量编译的 dex 会把
@@ -378,6 +385,9 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 ## 6. 功能现状（含"已实现但待真机验"的项，见第 8 节表格）
 
 - **NAS 总开关**：关掉后设置页只留开关；图库不显示 NAS 清单段；整理范围不显示 NAS 段。
+- **冷启动底色（r162）**：窗口背景走 `@color/lq_window_background`（values 浅 `#FAF9F7` / values-night 深 `#1A1A1A`），
+  用户在 App 内手动选深/浅时 `MainActivity.applyWindowTheme()` 在 `super.onCreate` 前 `setTheme` 覆盖系统昼夜 ——
+  **别再往主题里塞写死的白色 windowBackground**，夜间会重新闪白。
 - **四份清单并入图库**：NAS 独有 / 手机独有 / 大小不同 / 隔离区，数量实时
   （隔离区 PROPFIND 计数，失败保留旧值并自动重试）。**瓦片一行三个**（FlowRow，封面 =(屏宽-32-24)/3
   铺满，隔离区换行）。
@@ -464,6 +474,7 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 | r159 | **DeckGalleryGrid.kt 抽取落地**：AlbumsGridContent/CleanupCheckpointEffects/AlbumBulkActionSheet 三函数迁新文件（internal），调用点零改动，**DeckScreen.kt 2834→2224 行**。runbook（docs/DECK-GALLERY-GRID-PLAN.md）一次成型；教训：import 以编译器点名为最终事实。spec 159 |
 | r160 | **U6 归类预选恢复（用户拍板）**：三模式归类标签带「已在该图集」勾标（SWIPE_AUTO chip / FIXED_TAP chip / LIST_POPUP 行尾蓝勾），语义 = 当前图 bucket ↔ 图集路径末段，纯视觉。模拟器双模式视觉验证。**教训：compile ≠ APK，装机验证前必须 assembleDebug**。spec 160 |
 | r161 | **全 App 死符号清仓**：11 个零引用 private 符号实锤，删 8 个净删 116 行（AlbumManager undo 旧家族整链 + AlbumMapping 连坐 + AlbumDialogs 两构件 + Theme 两色值），dex 复查确认。GenieEffect 等 4 文件 6 个死符号因脚本切割风险留 Edit 手工。**教训：脚本切割只用 KDoc-to-KDoc 锚或单行声明**。spec 161 |
+| r162 | **夜间冷启动不再闪白 + 手机图集瓦片字号对齐 NAS 四格**：窗口背景此前无 `windowBackground`、无 `values-night/`，深色只在 Compose 层决定 → values/values-night 双色 + `Theme.TabulaV3.Light/.Dark` + `MainActivity.applyWindowTheme()`（super.onCreate 前按偏好定色）。A/B 设备端连拍实测 250→26。字号：主路径 `AppAlbumGridCard`/`CreateAlbumCard` 抬到 Body/Caption（实测两处标题+副标题同 63px）；**顺带实锤 r107/r111 的基准 `AppAlbumCard` 是 `hideHeaders=false` 死路径**（`CreateAlbumCardHorizontal`、`DraggableAlbumsGrid.kt` 同为零引用死件） |
 
 ### 7.1 如何复查「闪退但没栈」类问题（r120 的方法，务必保留）
 
@@ -529,6 +540,8 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 | r153 | 回收站查看器的**动作**在真机上没点过 | 真机只验了打开/观感（`1 / 3` + 信息胶囊 + 恢复/删除按钮）。「恢复 / 彻底删除」只在模拟器上点过（3→2 项、弹系统确认）—— 真机上要动真实数据，需用户自己点或明确授权 |
 | r154 | 图集批量面板的真机观感 | 只在模拟器验过。真机：图库长按图集 →「操作」→ 看底部面板（屏蔽/隐藏两个复选 + 说明 + 取消/确定），**别真的点确定**（会改图集的屏蔽/隐藏状态） |
 | r155 | 隔离区下拉刷新圈转到 PROPFIND 真结束（第 6 处 await） | 隔离区下拉刷新一次：圈应转到列表真刷新完（2126 项 PROPFIND 有耗时），不再 600ms 就消失 |
+| r162 | 夜间冷启动白闪是否真消失（**模拟器已 A/B 量化**：改前 7 帧 250,250,250 / 改后 7 帧 26,26,26） | 真机：系统夜间模式 + App 主题设「跟随系统」→ 从桌面冷开（先上滑杀进程）看第一眼；再把 App 内主题手动设「深色」而系统设浅色，看是否仍闪白（这条组合只有真机能验） |
+| r162 | 手机图集瓦片抬到 Body 15 后长图集名的截断 | 真机图库页看 Camera/日期名那一行；若嫌截得早，反向做法是把 NAS 四格降到 Caption/Micro（同一组 LqFont 档位，一行可翻） |
 | r160 | U6 归类勾标真机观感（模拟器已目视验证） | 牌堆整理时下滑归类：照片已属的图集 chip/行带勾，且只有命中的带勾。三种标签模式各看一眼 |
 | r145 | **整理范围页的入口演示**（长期悬案：spec 107 时代起模拟器考古一直没找到主入口；牌堆浏览态无触发，三处触发都在清理模式内部/空态/回收站 onDismiss） | **请用户演示实际进入路径**（真机上从哪进整理范围），agent 据此补审计或修入口可见性 |
 | r147 | 回收站清空弹窗的分相册明细 | ✅ **模拟器已目视验收**（3 项 / 3 相册）。**尚未验的只有折叠分支**：相册数 >3 时最后一行「另有 X 个相册 · Y 项」只有单测覆盖（模拟器素材不够）。真机上回收站项数多，一打开就能看到 |
@@ -689,9 +702,41 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
 
 ---
 
-## 13. 交接时的即时状态（2026-11-04 · r161）
+## 13. 交接时的即时状态（2026-11-04 · r162）
 
-**r161（本轮，日间）：全 App 死符号清仓**
+**r162（本轮）：夜间冷启动白闪 + 瓦片字号对齐（用户一次报的 1、2 条）**
+- 用户同时报了 5 条（见下一条"本轮在办的清单"），本轮先做能直接落地的 1、2 两条。
+- **①夜间白闪**：根因是窗口层 —— `Theme.TabulaV3` 父类写死 `Material.Light`、没设 `windowBackground`、
+  `res/values-night/` 不存在，而深色只在 Compose 里决定（`MainActivity.kt:202-213`）。
+  修法见 spec 162。A/B 实测（模拟器 `cmd uimode night yes`，设备端连拍 8 帧取 (540,200)）：
+  改前 f2–f8 `RGB(250,250,250)`，改后 f2–f8 `RGB(26,26,26)`。
+  ⚠️ **工具坑**：`adb exec-out screencap` 单次 2–3 秒，抓不到亚秒级闪烁；必须**设备端循环截图**。
+- **②瓦片字号**：主路径手机图集是 `AppAlbumGridCard`（Caption/Micro），NAS 四格是 `NasGalleryTile`（Body/Caption）；
+  文档里的基准 `AppAlbumCard` 挂在 `hideHeaders=false` 上，而唯一调用方永远传 true —— **死路径**，
+  所以 r107/r111 的"已对齐"落在看不见的地方。本轮把主路径抬到 Body/Caption，实测两处标题与副标题同 63px。
+  代价：长名省略号提前一位（`2026-09-01_07-…`），按用户"栅格一致性优先于截断"口径接受。
+- 单测 555/0/8（全量）；dexdump 全量 `DeckScreen` 242 / `DeckContent` 159 / `TabulaApp` 166。
+- **模拟器状态备注**：为验字号往 `files/albums_metadata.json` 写过 2 条测试图集（AlphaAlbum / Camera），
+  图库页现有 3 个图集（含早前的 `lqf`）；真机未动。
+
+---
+
+**本轮在办的清单（用户 2026-11-04 一次报的 5 条）**
+1. ✅ r162 夜间冷启动白闪
+2. ✅ r162 瓦片字号不一致
+3. ⏳ 标签排序与显示：默认按照片数倒序 + 上下按钮改拖动 —— **已取证，等用户拍板范围与交互**
+   （关键冲突：`AlbumManager.kt:716-746` 三条分支里"使用频率得分"和"手动锁"都**必胜**数量排序；
+   页内"智能排序"开关 `smartSortEnabled` 是装饰品，`AlbumManager`/`AlbumUsageTracker` 从不读它；
+   App 里只有**网格**拖动先例，无单列列表先例）
+4. ⏳ NAS 同步可完善项 —— 已产出 25 条优先级表（首三条：手机侧读空无规模熔断、
+   部分失败→下轮误删手机原件、镜像删除的 IntentSender 被覆盖且同步页不发），等用户点单
+5. ⏳ 图库首页下拉刷新圈转太久 —— 根因已量化：**手动刷新被强制全量扫描**
+   （`NasSyncViewModel.kt:482` `prune=false` → `SyncCoordinator.kt:76` 快照丢空 → 一个目录都剪不掉），
+   而 `rememberRefreshAction` 无超时兜底；5 个选项已摊开，等用户拍板
+
+---
+
+**r161（日间）：全 App 死符号清仓**
 - 全 App `private` 符号引用计数普查：11 个零引用实锤，删 8 个（AlbumManager undo 旧家族整链 +
   AlbumMapping 连坐两类型 + AlbumDialogs 两死构件 + Theme 两死色值），净删 116 行，dex 复查死字节码清除。
 - GenieEffect/PhysicalLiquidGlass/RealLiquidGlass/SettingsScreen 的 6 个死符号

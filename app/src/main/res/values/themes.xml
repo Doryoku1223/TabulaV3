@@ -11,5 +11,19 @@
         <!-- 沉浸式全屏 -->
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
         <item name="android:fitsSystemWindows">false</item>
+
+        <!-- 冷启动首帧的底色。不写就继承 Material.Light 的近白，夜间模式下会先白一下。
+             这个颜色有 values-night 变体，跟随系统夜间自动变深。 -->
+        <item name="android:windowBackground">@color/lq_window_background</item>
+    </style>
+
+    <!-- App 内手动指定主题时用：系统夜间状态和用户的选择不一致，窗口背景得按用户的来。
+         MainActivity 在 super.onCreate 之前按偏好 setTheme 其中一个。 -->
+    <style name="Theme.TabulaV3.Light" parent="Theme.TabulaV3">
+        <item name="android:windowBackground">@color/lq_window_light</item>
+    </style>
+
+    <style name="Theme.TabulaV3.Dark" parent="Theme.TabulaV3">
+        <item name="android:windowBackground">@color/lq_window_dark</item>
     </style>
 </resources>

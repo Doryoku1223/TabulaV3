@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 系统处于夜间：窗口背景换成深色，冷启动不再闪白（值 = Theme.kt 的 CatBlack） -->
+    <color name="lq_window_background">#FF1A1A1A</color>
+</resources>

@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#FFD54F</color>
+
+    <!-- 窗口背景：冷启动首帧由系统按这个颜色画，Compose 主题要到 setContent 才生效。
+         值与 Compose 端同源：浅色 = Theme.kt 的 WarmWhite，深色 = CatBlack。 -->
+    <color name="lq_window_background">#FFFAF9F7</color>
+    <color name="lq_window_light">#FFFAF9F7</color>
+    <color name="lq_window_dark">#FF1A1A1A</color>
 </resources>
