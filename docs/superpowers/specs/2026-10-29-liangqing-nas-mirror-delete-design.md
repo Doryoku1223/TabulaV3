@@ -3138,3 +3138,23 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
 - 验证：GATE fast PASS 614/0/0/8；assembleDebug 全量；aapt2 169/0.53.21；真机掉线未装 169
   （重连后夜间轮按装机新规补装）。
 - 出货包 两清-r178-相册删空自动消失-0.53.21.apk（versionCode 169）。
+
+179. ✅ **r179（夜间任务E）单图查看器牌堆同款手势：上滑删除 / 下滑归类（opt-in）**
+- **用户澄清口径**：手势加在**点开具体照片后的单张查看器**（SwipeableViewerOverlay 全屏态），
+  宫格/瓦片列表界面不加。
+- **组件层**（SwipeableViewerOverlay，opt-in 双参数，不传行为零变化）：`onDeleteImage` / `onClassifyImage`。
+  根层 `detectVerticalDragGestures`：仅「入场完成 + 未缩放（currentPageZoom≤1.05，缩放态单指拖动
+  被页内消费，天然收不到）+ 至少一个回调」时启用；阈值 180px 且垂直位移 > 水平×1.2（防止斜滑误触）；
+  拖动中淡入视觉提示（上=绿 pill「松手移入回收站」/下=蓝 pill「松手选择图集归类」）。
+  **删除的真正执行在调用方**（组件只报当前 ImageFile）——保持与 actions 槽同等的所有权边界。
+- **手机图集接线**（AlbumViewScreen）：上滑 → 既有 `onDeleteImages`（软删进回收站）+ 从查看器
+  列表摘除该图（删空自动关查看器）；下滑 → 新增 pendingClassifyImage/showClassifyPicker 状态 +
+  复用 `AlbumPickerDialog`（title「归类到图集」）→ 既有 `onCopyToAlbum` 链路（同步复制 + Toast
+  「已复制 1 张到『zzlqCC』」，无 pending-archive 悬挂）。
+- **模拟器双手势验证**（深色）：上滑中途截图绿提示 ✓、松手后软删（recycle_bin.json 3 项：lqb178×2 +
+  Camera×1）+ 查看器自动关闭 + 相册 0 张空态 ✓；下滑中途提示 ✓、弹窗 ✓、选择 zzlqCC 后 Toast ✓。
+  浅色主题下查看器恒为黑底图片区，提示条视觉与主题无关（论证成立，未重复截图）。
+- **待后续轮**：SystemAlbumViewScreen / CollectionPages（NAS 清单）的同款接线（参数现成，纯机械）；
+  远端条目页（NAS 独有/大小不同）无 ImageFile，手势自然无动作。
+- 验证：compileDebugKotlin 零错；assembleDebug；aapt2 170/0.53.22（全量单测见 gate）。
+- 出货包 两清-r179-查看器处置手势-0.53.22.apk（versionCode 170）。

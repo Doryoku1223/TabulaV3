@@ -17,9 +17,12 @@ import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -33,7 +36,12 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Create
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -55,6 +63,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -149,7 +158,15 @@ fun SwipeableViewerOverlay(
      * 底部动作槽（回收站的还原 / 彻底删除）。传了就渲染在当前页下方；
      * 只对本地图片页给值 —— 远端条目没有 ImageFile。
      */
-    actions: (@Composable (ImageFile) -> Unit)? = null
+    actions: (@Composable (ImageFile) -> Unit)? = null,
+    /**
+     * 牌堆同款处置手势（r179，opt-in）：**未缩放**时上滑 = 删除当前照片、下滑 = 归类整理。
+     * 传了才启用 —— 回收站等自带动作槽的查看器不传，行为不变。
+     * 删除的真正执行（softDeleteToRecycleBin + 列表更新）在调用方；这里只报当前 ImageFile。
+     */
+    onDeleteImage: ((ImageFile) -> Unit)? = null,
+    /** 下滑归类：调用方弹 AlbumSelectionSheet 之类的选图集 UI。 */
+    onClassifyImage: ((ImageFile) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -206,6 +223,11 @@ fun SwipeableViewerOverlay(
         isMultiTouchActive = false
         currentPageZoom = 1f
     }
+
+    // ===== 牌堆同款处置手势（r179）=====
+    // 垂直拖动进度（-1 上=删除 … 1 下=归类），0 = 无拖动。只做视觉提示，动作在拖动结束时触发。
+    var swipeHint by remember { mutableFloatStateOf(0f) }
+
     val currentImage = images.getOrNull(currentIndex)
     val currentRemote = remoteItemAt(currentIndex)
     val currentKey = currentImage?.key ?: currentRemote?.key
@@ -216,6 +238,9 @@ fun SwipeableViewerOverlay(
     var infoExpanded by remember(currentKey) { mutableStateOf(false) }
     var fullscreen by remember(currentKey) { mutableStateOf(false) }
     var readyForDismiss by remember { mutableStateOf(false) }
+    val swipeGestureEnabled = readyForDismiss &&
+        currentPageZoom <= 1.05f &&
+        (onDeleteImage != null || onClassifyImage != null)
     LaunchedEffect(currentKey) {
         val remote = currentRemote
         if (remote != null) {
@@ -401,6 +426,38 @@ fun SwipeableViewerOverlay(
             .pointerInput(readyForDismiss) {
                 // 入场动画结束前不接：打开查看器的那一次抬手不能被当成"点背景"。
                 if (readyForDismiss) detectTapGestures(onTap = { exitViewer() })
+            }
+            .pointerInput(
+                swipeGestureEnabled, pagerState.currentPage, currentImage?.key,
+                onDeleteImage, onClassifyImage
+            ) {
+                // 垂直处置手势只在「未缩放 + 入场完成 + 至少一个动作回调」时启用；
+                // 缩放态的单指拖动已被页内消费（SwipeableImagePage），这里天然收不到。
+                if (!swipeGestureEnabled) return@pointerInput
+                val thresholdPx = 180f
+                var totalY = 0f
+                var totalX = 0f
+                detectVerticalDragGestures(
+                    onDragStart = { totalY = 0f; totalX = 0f; swipeHint = 0f },
+                    onVerticalDrag = { change, dragAmount ->
+                        totalY += dragAmount
+                        totalX += change.positionChange().x
+                        change.consume()
+                        swipeHint = (totalY / thresholdPx).coerceIn(-1f, 1f)
+                    },
+                    onDragEnd = {
+                        swipeHint = 0f
+                        val image = images.getOrNull(pagerState.currentPage)
+                        if (image != null &&
+                            kotlin.math.abs(totalY) > thresholdPx &&
+                            kotlin.math.abs(totalY) > kotlin.math.abs(totalX) * 1.2f
+                        ) {
+                            if (totalY < 0) onDeleteImage?.invoke(image)
+                            else onClassifyImage?.invoke(image)
+                        }
+                    },
+                    onDragCancel = { swipeHint = 0f }
+                )
             },
         contentAlignment = Alignment.TopStart
     ) {
@@ -510,6 +567,67 @@ fun SwipeableViewerOverlay(
         // 信息面板：默认收起，底部一枚胶囊；点开是半屏抽屉。
         // 视频的胶囊放在控制栏里（见 SwipeableImagePage / RemoteViewerPage 的 trailing），这里不重复渲染。
         val showInfoPill = currentImage?.isVideo != true && currentRemote?.isViewerVideo() != true
+
+        // 处置手势的视觉提示：上滑时顶部淡入删除，下滑时底部淡入归类（r179）。
+        if (swipeHint != 0f && !isExiting) {
+            val upProgress = (-swipeHint).coerceIn(0f, 1f)
+            val downProgress = swipeHint.coerceIn(0f, 1f)
+            if (upProgress > 0f && onDeleteImage != null) {
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .statusBarsPadding()
+                        .padding(top = 24.dp)
+                        .graphicsLayer { alpha = upProgress }
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(Color(0xFF34C759).copy(alpha = 0.85f))
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        Icons.Filled.Delete,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        "松手移入回收站",
+                        color = Color.White,
+                        fontSize = LqFont.Caption,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+            if (downProgress > 0f && onClassifyImage != null) {
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(bottom = 120.dp)
+                        .graphicsLayer { alpha = downProgress }
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(Color(0xFF007AFF).copy(alpha = 0.85f))
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        Icons.Filled.Create,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        "松手选择图集归类",
+                        color = Color.White,
+                        fontSize = LqFont.Caption,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+        }
+
         if (!isExiting && readyForDismiss && (actions != null || showInfoPill)) {
             Column(
                 modifier = Modifier

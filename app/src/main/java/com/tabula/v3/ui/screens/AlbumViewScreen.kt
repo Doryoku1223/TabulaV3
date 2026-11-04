@@ -199,6 +199,9 @@ fun AlbumViewScreen(
     var editingAlbum by remember { mutableStateOf<Album?>(null) }
     var viewerState by remember { mutableStateOf<SwipeableViewerState?>(null) }
     var albumImages by remember { mutableStateOf<List<ImageFile>>(emptyList()) }
+    // r179：下滑归类的待归类图与选图集弹窗开关
+    var pendingClassifyImage by remember { mutableStateOf<ImageFile?>(null) }
+    var showClassifyPicker by remember { mutableStateOf(false) }
     
     // 渐进式加载状态
     var isLoadingMore by remember { mutableStateOf(false) }
@@ -358,9 +361,40 @@ fun AlbumViewScreen(
                 showHdr = showHdrBadges,
                 showMotionPhoto = showMotionBadges,
                 playMotionSound = playMotionSound,
-                motionSoundVolume = motionSoundVolume
+                motionSoundVolume = motionSoundVolume,
+                // r179 牌堆同款手势：上滑软删（与多选删除同一链路），下滑归类（复用复制到图集）。
+                onDeleteImage = { image ->
+                    onDeleteImages?.invoke(listOf(image.key))
+                    // 从查看器列表摘掉这张；删空了就关查看器
+                    val remaining = state.images.filterNot { it.key == image.key }
+                    viewerState = if (remaining.isEmpty()) null
+                    else state.copy(images = remaining)
+                },
+                onClassifyImage = { image ->
+                    pendingClassifyImage = image
+                    showClassifyPicker = true
+                }
             )
         }
+    }
+
+    // r179：下滑归类的选图集弹窗（复用 AlbumPickerDialog + 复制到图集链路，带 Toast 反馈）
+    if (showClassifyPicker && pendingClassifyImage != null) {
+        AlbumPickerDialog(
+            albums = albums,
+            allImages = allImages,
+            title = "归类到图集",
+            onAlbumSelected = { targetAlbumId ->
+                pendingClassifyImage?.let { onCopyToAlbum?.invoke(listOf(it.key), targetAlbumId) }
+                pendingClassifyImage = null
+                showClassifyPicker = false
+            },
+            onDismiss = {
+                pendingClassifyImage = null
+                showClassifyPicker = false
+            },
+            isDarkTheme = isDarkTheme
+        )
     }
     
      // 编辑相册对话框

@@ -6,6 +6,7 @@
 本轮次序号：23（用户深夜下达七任务队列，夜间自动化 automation-5d84570f 已设，30 分钟一轮，队列 A–G）
 
 ## 日志
+- r179(夜间) / 任务E 单图查看器手势 / **上滑删除+下滑归类落地并双手势验证**：SwipeableViewerOverlay opt-in 双参数（onDeleteImage/onClassifyImage，不传零变化），根层 detectVerticalDragGestures（未缩放才启用+180px 阈值+垂直主导防斜滑），拖动中绿/蓝 pill 提示，动作所有权在调用方；手机图集接线（上滑=onDeleteImages 软删+查看器列表摘除，下滑=复用 AlbumPickerDialog+onCopyToAlbum 带 Toast）。模拟器验证：上滑中途绿提示截图+软删+查看器自动关（recycle_bin 3 项）✓、下滑弹窗+选 zzlqCC Toast「已复制 1 张」✓。**U5 护栏立功**：两处 13.sp 被 FontSizeTokenTest 拦截改 LqFont.Caption。NAS 清单/系统相册页接线留下一轮（机械活）。GATE PASS 614/0/0/8 + aapt2 170/0.53.22；真机掉线未装 / 两清-r179-查看器处置手势-0.53.22.apk
 - r178(夜间) / 任务B 相册删空不消失 / **实锤修复 + 端到端验证**：galleryVisibleAlbums 纯函数（DeckAlbumOrdering.kt +6 单测）——回收站扣减后 0 张的系统 bucket 相册不再显示，Tabula 自建图集豁免（容器语义）；模拟器播种 lqb178 → 相册页删除 → recycle_bin.json 恰 2 项 → 瓦片消失（508→507 A/B）。**连带实锤转任务 G**：相册页删除弹窗写「永久删除」实际软删（文案失实+零反馈）；牌堆上滑一次疑似未触发待复现。GATE fast 614/0/0/8 + aapt2 169/0.53.21；真机掉线未装 169 / 两清-r178-相册删空自动消失-0.53.21.apk
 
 - r177(日间) / 任务A NAS计数bug / **「选 13 显示 14」实锤修复：失效文件夹键可见化**：syncFolders 按 RELATIVE_PATH 前两段存键，文件夹被删/改名/媒体库重建后旧键残留——头部「已选 N 个」按选择集计数，弹窗列表只列现存文件夹 → 失效键被计数但不可见。模拟器注入「2 真实+1 失效」复现（头部 3、列表只亮 2）。修复=FolderPickerDialog 列表末尾新增「以下 N 个文件夹当前不在手机上（仍然计入范围，点一下可去掉）」段（可见可去除），**不自动清除**（媒体库重建会暂时消失，自动清会让勾选集缩水，清空=全部语义反转）。**装机新规首次执行**：真机连着就主动装了 r176 包（用户深夜改口径覆盖 r176「别主动装机」旧交接，HANDOFF 四处同步修正；168 包因真机掉线未装，重连后夜间轮补装）。gate.sh 修复：聚合用裸 python 撞商店 stub（退出码 49），加全路径回退。GATE PASS 608/0/0/8 + aapt2 168/0.53.20 + 全 dex 无函数超 250；模拟器 prefs 已还原 / 两清-r177-nas失效文件夹键可见化-0.53.20.apk
