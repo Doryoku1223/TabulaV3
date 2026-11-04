@@ -16,7 +16,7 @@ description: 两清（LiangQing）Android 相册整理 App 的开发交接与每
 - 纯个人/家用，不商用；NAS 账号密码绝不入仓库、不入日志、不进崩溃诊断导出。
 - 真机用户照片一律不碰；模拟器 `emulator-5554` 连的是**真 NAS**，只允许只读扫描（PROPFIND），禁止执行/隔离/清空/删除。
 - 真机操作前先确认前台是两清：`dumpsys activity activities | grep topResumedActivity`。
-- 任何视觉改动**浅色 + 深色各测一遍**（`cmd uimode night no|yes` + force-stop 重启）。
+- **只有涉及 UI / 界面的改动**才需要浅色 + 深色各测一遍（`cmd uimode night no|yes` + force-stop 重启）；纯逻辑 / 数据 / 提示文案等**非 UI 改动不需要跑双主题**（用户 2026-11-04 23:04 口径）。用户明确说「我手动测试」时，本轮跳过实机 / 模拟器截图与双主题验收，**机器门禁（全量单测 + 打包 + dexdump + aapt2）照跑**，并在交接文档里把「待用户手动验」写清楚。
 - 复用既有 UI 构件（`BatchActionBar` / `EmptyStateView` / `SwipeableViewerOverlay` / `SettingsItem`），不新造轮子。
 - Kotlin 一律用 Edit 工具改，禁止 node replace 打补丁；改完立刻编译；签名区改动后 Read 回看。
 - 全量单测每轮必跑（`--rerun-tasks`）；任务 UP-TO-DATE 等于没跑；XML 聚合数字才算数。
