@@ -1,6 +1,7 @@
 package com.liangqing.photos.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -266,7 +267,7 @@ fun MediaBrowser(
                             .clip(RoundedCornerShape(4.dp))
                             .background(tileColor)
                             .onGloballyPositioned { itemCoords = it }
-                            .combinedClickable(
+                            .combinedClickable(interactionSource = remember { MutableInteractionSource() }, indication = null, 
                                 onClick = {
                                     if (selectionMode) onToggle(item.id)
                                     else onOpen(item.id, rectOf(itemCoords))
@@ -382,7 +383,7 @@ fun MediaBrowser(
                             .clip(RoundedCornerShape(12.dp))
                             .background(tileColor)
                             .onGloballyPositioned { itemCoords = it }
-                            .combinedClickable(
+                            .combinedClickable(interactionSource = remember { MutableInteractionSource() }, indication = null, 
                                 onClick = {
                                     if (selectionMode) onToggle(item.id)
                                     else onOpen(item.id, rectOf(itemCoords))
@@ -527,7 +528,7 @@ private fun ModeChip(label: String, active: Boolean, textColor: Color, onClick: 
         modifier = Modifier
             .clip(RoundedCornerShape(7.dp))
             .background(if (active) Color.White else Color.Transparent)
-            .clickable { onClick() }
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onClick() }
             .padding(horizontal = 10.dp, vertical = 5.dp)
     )
 }

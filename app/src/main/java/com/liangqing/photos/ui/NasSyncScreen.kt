@@ -1,6 +1,7 @@
 package com.liangqing.photos.ui
 
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.liangqing.photos.sync.SyncPolicy
@@ -607,14 +608,14 @@ private fun FolderPickerDialog(
                     "全选",
                     color = Color(0xFF007AFF),
                     style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.clickable { draft = folders.mapTo(HashSet()) { it.relativePath } }
+                    modifier = Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { draft = folders.mapTo(HashSet()) { it.relativePath } }
                 )
                 Spacer(Modifier.width(16.dp))
                 Text(
                     "清空",
                     color = secondaryTextColor,
                     style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.clickable { draft = emptySet() }
+                    modifier = Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { draft = emptySet() }
                 )
             }
 
@@ -677,7 +678,7 @@ private fun FolderRow(
         Modifier
             .fillMaxWidth()
             .background(if (checked) Color(0xFF007AFF).copy(alpha = 0.10f) else Color.Transparent)
-            .clickable(onClick = onClick)
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -830,7 +831,7 @@ private fun ConnectionStatusRow(vm: NasSyncViewModel, textColor: Color, secondar
                 "重新检测",
                 color = Color(0xFF007AFF),
                 fontSize = LqFont.Caption,
-                modifier = Modifier.clickable { vm.testConnection() }.padding(start = 8.dp)
+                modifier = Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { vm.testConnection() }.padding(start = 8.dp)
             )
         }
     }
@@ -1004,7 +1005,7 @@ private fun BacklogSummary(
                         "恢复",
                         color = Color(0xFF007AFF),
                         style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.clickable { vm.clearIgnoredIdentities() }
+                        modifier = Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { vm.clearIgnoredIdentities() }
                     )
                 }
             }

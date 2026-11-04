@@ -2,6 +2,7 @@ package com.tabula.v3.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -539,7 +540,7 @@ internal fun AlbumBulkActionSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { checkExclude = !checkExclude }
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { checkExclude = !checkExclude }
                     .padding(vertical = 4.dp)
             ) {
                 Checkbox(
@@ -564,7 +565,7 @@ internal fun AlbumBulkActionSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { checkHide = !checkHide }
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { checkHide = !checkHide }
                     .padding(vertical = 4.dp)
             ) {
                 Checkbox(

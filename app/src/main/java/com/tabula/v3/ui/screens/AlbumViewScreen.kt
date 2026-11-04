@@ -976,7 +976,7 @@ private fun AlbumContentView(
                             Modifier
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(if (isDarkTheme) Color(0xFF1C1C1E) else Color.White)
-                                .combinedClickable(
+                                .combinedClickable(interactionSource = remember { MutableInteractionSource() }, indication = null, 
                                     onClick = {
                                         if (isSelectionMode) toggleSelection(image.key)
                                         else onImageClick(image, SourceRect(), sortedImages)
@@ -1360,7 +1360,7 @@ private fun PhotoGridItem(
             .onGloballyPositioned { coordinates ->
                 coordinatesHolder.value = coordinates
             }
-            .combinedClickable(
+            .combinedClickable(interactionSource = remember { MutableInteractionSource() }, indication = null, 
                 onClick = {
                     if (isSelectionMode) {
                         // 多选模式下，点击切换选中状态
@@ -1684,7 +1684,7 @@ private fun AlbumPickerDialog(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable {
+                                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                                         onAlbumSelected(album.id)
                                     }
                                     .padding(horizontal = 20.dp, vertical = 10.dp),
@@ -1758,7 +1758,7 @@ private fun AlbumPickerDialog(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { onDismiss() }
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onDismiss() }
                         .padding(vertical = 16.dp),
                     contentAlignment = Alignment.Center
                 ) {

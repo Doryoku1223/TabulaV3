@@ -2,6 +2,7 @@ package com.tabula.v3.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -559,7 +560,7 @@ fun SettingsScreen(
                     text = "《隐私政策》",
                     style = MaterialTheme.typography.labelSmall,
                     color = accentColor,
-                    modifier = Modifier.clickable {
+                    modifier = Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                         HapticFeedback.lightTap(context)
                         onNavigateToPrivacyPolicy()
                     }
@@ -1168,7 +1169,7 @@ fun DisplaySettingsScreen(
                         color = Color(0xFFFF9500),
                         modifier = Modifier
                             .padding(start = 64.dp, end = 16.dp, bottom = 8.dp)
-                            .clickable {
+                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                                 HapticFeedback.lightTap(context)
                                 onRequestLocationPermission()
                             }
@@ -1203,7 +1204,7 @@ fun DisplaySettingsScreen(
                     color = if (probing) secondaryTextColor else Color(0xFF007AFF),
                     modifier = Modifier
                         .padding(start = 64.dp, end = 16.dp, bottom = 14.dp)
-                        .clickable(enabled = !probing) {
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, enabled = !probing) {
                             probing = true
                             probeScope.launch {
                                 com.tabula.v3.data.repository.CardPlaceResolver.probeRecentPhotos(context)
@@ -1298,7 +1299,7 @@ private fun CardStyleOptionItem(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -1760,7 +1761,7 @@ private fun WidgetGuideBottomSheet(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
                     .background(accentColor.copy(alpha = 0.15f))
-                    .clickable {
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                         HapticFeedback.lightTap(context)
                         onDismiss()
                     }
@@ -1795,7 +1796,7 @@ private fun WidgetGuideButton(
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .background(accentColor.copy(alpha = 0.15f))
-            .clickable(onClick = onClick)
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -2247,7 +2248,7 @@ fun SettingsItem(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -2312,7 +2313,7 @@ fun SettingsSwitchItem(
             // 整行可点。之前只有开关那一点能响应，配合下面被压到 20dp 的触摸区，
             // 实测就是"很难打开也很难关闭"。点在开关上时由 Switch 自己消费，不会重复触发。
             .then(
-                if (enabled) Modifier.clickable { onCheckedChange(!checked) } else Modifier
+                if (enabled) Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onCheckedChange(!checked) } else Modifier
             )
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -3137,7 +3138,7 @@ fun OptionItem(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
             .padding(horizontal = 24.dp, vertical = 16.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
@@ -3175,7 +3176,7 @@ fun OptionItem(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
             .padding(horizontal = 24.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically

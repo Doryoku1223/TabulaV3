@@ -304,7 +304,7 @@ private fun CleanupScopeSection(
                     modifier = Modifier
                         .clip(RoundedCornerShape(9.dp))
                         .border(1.dp, accentColor.copy(alpha = 0.5f), RoundedCornerShape(9.dp))
-                        .clickable {
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                             HapticFeedback.lightTap(context)
                             onScan()
                         }
@@ -362,7 +362,7 @@ private fun ScopeChip(
                 if (selected) Modifier.border(1.dp, accentColor.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
                 else Modifier
             )
-            .clickable(enabled = enabled, onClick = onClick)
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, enabled = enabled, onClick = onClick)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -984,7 +984,7 @@ private fun AlbumCleanupItem(
         modifier = Modifier
             .fillMaxWidth()
             .background(backgroundColor)
-            .clickable(onClick = onClick)
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
             .padding(horizontal = 24.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -1331,7 +1331,7 @@ private fun MonthCleanupItem(
         modifier = Modifier
             .fillMaxWidth()
             .background(backgroundColor)
-            .clickable(onClick = onClick)
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
             .padding(horizontal = 24.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -1587,7 +1587,7 @@ private fun NasKindListItem(
         modifier = Modifier
             .fillMaxWidth()
             .background(bg)
-            .clickable { onToggle(kind) }
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onToggle(kind) }
             .padding(horizontal = 24.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

@@ -2735,6 +2735,35 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
   dexdump 全量：`DeckScreen` **242 不变**，改动到的 `AppAlbumGridCard` 107 / `NasGalleryTile` 92 /
   `SystemBucketRow` 118 / `OtherAlbumsCard` 96 / `CreateAlbumCard` 91。
 - 出货包 两清-r164-图集瓦片长按去灰块-0.53.9.apk（**包内实测** versionCode 157 / 0.53.9-liangqing）。
+
+165. ✅ **r165：全 App 按下反馈统一去水波纹（P5）+ 拖动抬起阴影收形（P6）**
+- 用户对 r164 挂出的两条待拍板一次回：**「一起就弄了，你刚让我拍板的事情也干了」** → 两条都做。
+- **先试的全局捷径，实测不成立（已回退）**：`Theme.kt` 里 `LocalIndication provides ripple(color = Color.Transparent)`
+  想一处管住全部。编译过了、装机后**设置页那一行按下仍然压暗**（竖切 y1250–1360 整条 `0x19`，静置是 `0x1C`）
+  —— M3 的 ripple 工厂并不把传入色当最终色（它按 `LocalRippleConfiguration` / 主题现算），
+  所以"透明色波纹"是个**看起来对、实际没用**的开关。**教训：全局 provider 也必须实测，别以为一行就完事。**
+- **最终做法（本 App 已验证有效的机制）**：逐点 `indication = null` + 独立 interactionSource，
+  一次扫 **57 处 / 21 个文件**：SettingsScreen 10、CategorizedAlbumsView 8（含 r164 已做的 6 处之外的死路径两行）、
+  AlbumCleanupScopePage 7、AlbumViewScreen 6、RecycleBinScreen 5、NasSyncScreen 5、MediaInfoSheet 4、TopBar 3、
+  AboutScreen 3、MediaBrowser 3、AlbumSelectionSheet 2、AlbumDialogs 2、DeckGalleryGrid 2、其余各 1。
+  脚本 `tools/sweep_indication.py`（一次性，用完删）只做一件事：**在调用左括号后插两个具名参数**，不做括号手术。
+- **⚠️ 脚本第一版踩的坑（编译点名抓到）**：多行写法
+  `.combinedClickable(\n interactionSource = …,\n indication = null,` 的**首行不含 `indication`**，
+  于是被再插一遍变成**重复具名参数**。修法：行尾是 `(` 时向前看 5 行，出现 `interactionSource`/`indication` 就跳过。
+  这是 HANDOFF「脚本改 Kotlin 必须逐处验证 + 编译复核」的又一次实证——**这次靠编译而不是肉眼兜住**。
+- **P6**：两处拖动抬起的 `graphicsLayer` 补 `shape = RoundedCornerShape(16.dp)`
+  （`CategorizedAlbumsView` 网格 16dp 抬起阴影、`AlbumTagManagementScreen` r163 新写的标签行），
+  让阴影轮廓跟着圆角而不是矩形。**深色底上这个阴影本来就看不见，所以本轮没单独量化**，
+  只有浅色主题/真机浅色下才看得出差别 —— 别当成已验证项。
+- **实测（A/B 同一手势配方：`draganddrop` 7px 位移按住 6 秒，0.2 秒抢拍）**：
+  改前 设置页行按下 = 整条 `0x19`（静置 `0x1C`）；改后 按下 = `0x1C`，与静置**完全一致**（波纹没了）。
+  点按仍能导航（按下抬手后 dump 到「图集标签管理」页），标签列表顺带显示 `zzlqBBB 5 张 → zzlqCC 3 张`
+  —— 张数倒序仍在（r163 结论未退化）。瓦片沿用 r164 的 A/B 结论。
+- **要说清的副作用**：现在**所有**可点元素按下都没有视觉反馈了，只剩 `HapticFeedback.lightTap`。
+  如果哪天觉得某处"按下去没反应"，回退就是把那一点的 `indication = null` 去掉即可（单点，不影响全局）。
+- 单测 **559 / 0 failures / 8 skipped**；dexdump 全量：`DeckScreen` **242 不变**、`AlbumsGridContent` 226 不变、
+  `SettingsScreen` 202 不变（扫了 10 处也没涨）。
+- 出货包 两清-r165-全App去水波纹与拖动阴影收形-0.53.10.apk（**包内实测** versionCode 158 / 0.53.10-liangqing）。
 - **模拟器备注**：本轮为抢帧往 `/sdcard/lqg/` 写过截图，被 MediaStore 扫成一个 10 张的图集「lqg」，
   验证完已 `rm -rf` + `content delete` 掉；另外上一轮遗留的 2.7 万行视频删除把 `system_server` 拖进崩溃循环，
   本轮**冷启重启过 AVD**（`emulator -avd tdashcam_phone -no-snapshot-save -no-boot-anim`），之后恢复正常。

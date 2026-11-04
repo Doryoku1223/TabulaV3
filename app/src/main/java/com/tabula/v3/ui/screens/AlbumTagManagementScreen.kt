@@ -1159,6 +1159,8 @@ private fun TagOrderDraggableRow(
             .fillMaxWidth()
             .zIndex(if (isDragging) 6f else 0f)
             .graphicsLayer {
+                // 阴影轮廓跟着圆角走，否则拖起来带出一圈直角矩形（r165）
+                shape = RoundedCornerShape(16.dp)
                 translationY = if (isDragging) dragState.offsetY else shift
                 if (isDragging) {
                     scaleX = 1.02f

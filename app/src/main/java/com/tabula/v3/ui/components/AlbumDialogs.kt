@@ -478,7 +478,7 @@ fun AlbumDeleteConfirmDialog(
                         .weight(1f)
                         .clip(RoundedCornerShape(12.dp))
                         .background(if (isDarkTheme) Color(0xFF3A3A3C) else Color(0xFFF2F2F7))
-                        .clickable { onDismiss() }
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onDismiss() }
                         .padding(vertical = 14.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -496,7 +496,7 @@ fun AlbumDeleteConfirmDialog(
                         .weight(1f)
                         .clip(RoundedCornerShape(12.dp))
                         .background(dangerColor)
-                        .clickable {
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                             HapticFeedback.heavyTap(context)
                             onConfirm()
                         }

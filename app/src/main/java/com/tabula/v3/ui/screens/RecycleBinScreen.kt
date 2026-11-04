@@ -11,6 +11,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
@@ -323,7 +324,7 @@ fun RecycleBinScreen(
                             fontSize = LqFont.Caption,
                             modifier = Modifier
                                 .padding(start = 10.dp)
-                                .clickable { trashCheckExpanded = !trashCheckExpanded }
+                                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { trashCheckExpanded = !trashCheckExpanded }
                                 .padding(horizontal = 4.dp, vertical = 4.dp)
                         )
                     }
@@ -334,7 +335,7 @@ fun RecycleBinScreen(
                         fontWeight = FontWeight.Medium,
                         modifier = Modifier
                             .padding(start = 12.dp)
-                            .clickable(enabled = !trashCheckRunning) {
+                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, enabled = !trashCheckRunning) {
                                 trashCheckRunning = true
                                 scope.launch {
                                     trashCheck = com.liangqing.photos.trash.SystemTrashCheck.run(
@@ -753,7 +754,7 @@ private fun RecycleBinItem(
                 )
                 .clip(RoundedCornerShape(cornerRadius))
                 .background(if (isDarkTheme) Color(0xFF2C2C2E) else Color(0xFFE5E5EA))
-                .combinedClickable(
+                .combinedClickable(interactionSource = remember { MutableInteractionSource() }, indication = null, 
                     onClick = onClick,
                     onLongClick = onLongClick
                 )
@@ -865,7 +866,7 @@ private fun RecycleViewerActions(
             modifier = Modifier
                 .clip(RoundedCornerShape(12.dp))
                 .background(Color.White.copy(alpha = 0.15f))
-                .clickable {
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                     HapticFeedback.lightTap(context)
                     onRestore()
                 }
@@ -889,7 +890,7 @@ private fun RecycleViewerActions(
             modifier = Modifier
                 .clip(RoundedCornerShape(12.dp))
                 .background(Color.White.copy(alpha = 0.15f))
-                .clickable {
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                     HapticFeedback.lightTap(context)
                     onDelete()
                 }

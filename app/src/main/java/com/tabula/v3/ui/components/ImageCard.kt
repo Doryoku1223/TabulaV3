@@ -7,6 +7,7 @@ import android.view.MotionEvent
 import android.widget.FrameLayout
 import android.widget.VideoView
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -251,7 +252,7 @@ private fun VideoCardContent(
                     .size(64.dp)
                     .clip(CircleShape)
                     .background(Color.Black.copy(alpha = 0.45f))
-                    .clickable { onTogglePlay() },
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onTogglePlay() },
                 contentAlignment = Alignment.Center
             ) {
                 Icon(

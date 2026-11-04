@@ -13,6 +13,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -98,7 +99,7 @@ fun MediaInfoPill(
         modifier = modifier
             .clip(RoundedCornerShape(22.dp))
             .background(Color(0xFF141416).copy(alpha = 0.62f))
-            .clickable { onToggle() }
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onToggle() }
             .padding(horizontal = if (compact) 10.dp else 14.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -188,7 +189,7 @@ fun MediaInfoSheet(
                         .size(26.dp)
                         .clip(RoundedCornerShape(50))
                         .background(Color.White.copy(alpha = 0.10f))
-                        .clickable { onDismiss() },
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onDismiss() },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -251,7 +252,7 @@ private fun InfoRowView(row: InfoRow, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable(enabled = row.copyable, onClick = onClick)
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, enabled = row.copyable, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -549,7 +550,7 @@ private fun IconButtonBox(
             .size(30.dp)
             .clip(RoundedCornerShape(9.dp))
             .background(Color.White.copy(alpha = 0.07f))
-            .clickable(onClick = onClick),
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center
     ) { content() }
 }

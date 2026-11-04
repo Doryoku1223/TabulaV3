@@ -8,6 +8,7 @@ import kotlinx.coroutines.launch
 import android.app.Application
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Delete
@@ -123,7 +124,7 @@ fun NasOnlyCollectionScreen(onBack: () -> Unit) {
                         "恢复",
                         color = Color(0xFF007AFF),
                         fontSize = LqFont.Caption,
-                        modifier = Modifier.padding(6.dp).clickable { vm.clearIgnoredIdentities() }
+                        modifier = Modifier.padding(6.dp).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { vm.clearIgnoredIdentities() }
                     )
                 }
             }

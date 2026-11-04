@@ -657,7 +657,7 @@ internal fun AppAlbumCard(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .width(coverSize)
-            .combinedClickable(
+            .combinedClickable(interactionSource = remember { MutableInteractionSource() }, indication = null, 
                 onClick = {
                     HapticFeedback.lightTap(context)
                     onClick()
@@ -1206,7 +1206,7 @@ internal fun CreateAlbumCardHorizontal(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .width(coverSize)
-            .clickable {
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                 HapticFeedback.lightTap(context)
                 onClick()
             }
@@ -1637,6 +1637,8 @@ private fun DraggableAlbumsGridInternal(
                                     .weight(1f)
                                     .zIndex(if (isDragging) 10f else 0f)
                                     .graphicsLayer {
+                                        // 阴影轮廓跟着圆角走，否则抬起时会带出一圈直角矩形（r165）
+                                        shape = RoundedCornerShape(16.dp)
                                         if (isDragging) {
                                             // ??????????????????
                                             translationX = dragOffsetX

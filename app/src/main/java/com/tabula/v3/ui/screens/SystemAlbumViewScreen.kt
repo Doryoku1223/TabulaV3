@@ -2,6 +2,7 @@ package com.tabula.v3.ui.screens
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -313,7 +314,7 @@ private fun PhotoGridItem(
             .onGloballyPositioned { coordinates ->
                 coordinatesHolder.value = coordinates
             }
-            .clickable {
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                 HapticFeedback.lightTap(context)
                 val rect = coordinatesHolder.value?.takeIf { it.isAttached }?.boundsInRoot()
                 val sourceRect = if (rect != null) {
