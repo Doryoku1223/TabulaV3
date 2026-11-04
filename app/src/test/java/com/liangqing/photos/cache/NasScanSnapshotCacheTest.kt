@@ -9,6 +9,7 @@ import com.liangqing.photos.nas.NasPath
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -102,5 +103,24 @@ class NasScanSnapshotCacheTest {
 
         assertEquals(0, repo.load(scope).size)
         assertEquals(1, repo.load(other).size)
+    }
+
+    /** r171：约 3 万行每轮全量 delete+insert；目录状态没变时应当一次都不写。 */
+    @Test
+    fun `相同的快照不重写数据库，内容变了才写`() = runBlocking {
+        val snapshot = mapOf(
+            NasPath.of("/Camera") to DirSnapshot(1_700_000_000_000L, listOf(file("/Camera/IMG_a.jpg", 100L))),
+            NasPath.of("/Camera/2024-10") to DirSnapshot(1_700_000_001_000L, listOf(file("/Camera/2024-10/IMG_b.jpg", 200L)))
+        )
+
+        assertTrue(repo.save(scope, snapshot))
+        assertFalse("内容一模一样就不该再重写 3 万行", repo.save(scope, snapshot))
+        assertEquals(snapshot, repo.load(scope))
+
+        val changed = snapshot.toMutableMap().apply {
+            put(NasPath.of("/Camera/2024-10"), DirSnapshot(1_700_000_009_000L, emptyList()))
+        }
+        assertTrue(repo.save(scope, changed))
+        assertEquals(changed, repo.load(scope))
     }
 }

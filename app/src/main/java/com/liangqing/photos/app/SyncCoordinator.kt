@@ -31,7 +31,9 @@ data class ProposedSync(
     val scanProblems: List<String>,
     /** 本轮实际 PROPFIND 过的目录数 / 因 mtime 未变被跳过的目录数。界面上要能看出这次是真扫还是抄上次。 */
     val nasDirectoriesVisited: Int = 0,
-    val nasDirectoriesPruned: Int = 0
+    val nasDirectoriesPruned: Int = 0,
+    /** 本轮被 mtime 剪掉的目录名单：界面要能展开核对，只给「跳过 N 个」不够。 */
+    val prunedDirectories: List<String> = emptyList()
 ) {
     val isTrusted: Boolean get() = scanProblems.isEmpty() && plan.abort == null
 }
@@ -111,7 +113,8 @@ class SyncCoordinator(
             phoneEntries = phoneSnapshot.totalEntries,
             scanProblems = problems,
             nasDirectoriesVisited = nasScan.directoriesVisited,
-            nasDirectoriesPruned = nasScan.directoriesPruned
+            nasDirectoriesPruned = nasScan.directoriesPruned,
+            prunedDirectories = nasScan.prunedRoots
         )
     }
 
@@ -122,6 +125,17 @@ class SyncCoordinator(
     /** §4.5.1：熔断后唯一的出口。零删除，只把"NAS 上已消失"承认进基线。 */
     suspend fun rebase(proposed: ProposedSync): ExecutionReport = withContext(Dispatchers.IO) {
         executor.execute(SyncPlanner.planRebase(proposed.baseline, proposed.observed, policy()), proposed.observed)
+    }
+
+    /** §4.5（r170）：熔断后的逐项放行。只对用户勾中的身份生成动作，规模闸不再拦。 */
+    suspend fun releaseSelected(
+        proposed: ProposedSync,
+        approvedKeys: Set<String>
+    ): ExecutionReport = withContext(Dispatchers.IO) {
+        executor.execute(
+            SyncPlanner.planCircuitBreakerRelease(proposed.baseline, proposed.observed, policy(), approvedKeys),
+            proposed.observed
+        )
     }
 
     /** §4.8.3：一次性清理历史积压。清单被任何一道闸拦下时计划为空，自然什么都不会动。 */

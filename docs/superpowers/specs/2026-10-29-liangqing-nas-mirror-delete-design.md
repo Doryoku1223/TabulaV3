@@ -2971,3 +2971,77 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
   `recordUsage()` 仍在两处写记录但没人读 —— 频率得分这条链在 r163 退役后已是**只写不读**。
   清它要动到持久化格式，另开一轮更稳妥。
 - 出货包 两清-r169-拖动排序不再弹回与标签行收边-0.53.14.apk（**包内实测** versionCode 162 / 0.53.14-liangqing）。
+
+170. ✅ **r170：静默失败与不可自助（用户拍板 ④ 第二簇，五条全落地）**
+- 需求原文（AskUserQuestion 选项）：熔断后无逐项授权放行（spec §4.5 承诺过）/ 缓存态下 NAS 动作静默 no-op / 放回 412 无友好出口 / 隔离区路径异常条目静默消失 / restoreMany 限流未生效。
+- **① 逐项放行（§4.5 唯一留到本版的增强）**：spec §4.5 曾明确否决「本轮放行开关」（放行后仍去删手机副本，假消失即真误删），把「逐项过目」留作后续。本轮实现
+  `SyncPlanner.releaseCandidates()`（只列名单、不产动作，两个方向分开）+ `planCircuitBreakerRelease(approvedKeys)`
+  （只放行勾中的身份、跳过规模闸、**完整性熔断仍优先**、`tier=DOUBLE`），
+  `SyncCoordinator.releaseSelected`、`NasSyncViewModel.confirmRelease`、`NasSyncScreen` 熔断卡片里的
+  「逐项过目并放行」+ AlertDialog（最多列 50 项 + 「另有 N 项」，默认一个都不勾）。
+  6 条单测钉住：不完整扫描仍优先、只动勾选项、不勾零动作、勾满 10 项也照放但普通 `plan()` 仍必须熔断、
+  手机侧读空只能放行成「隔离 NAS 副本」绝不串成「删手机原件」、勾中但已无手机 URI → SkipUnresolved。
+- **② 缓存态不再点了没反应**：`requireProposal()` 把三处静默 `proposed ?: return` 统一成
+  `SyncUiState.Failed("现在只有上次的缓存清单…请先点「扫描并预览」", previous=lastPlanned)`；
+  Failed 分支加「重新扫描」按钮；`currentBacklog` 兜底到 `Failed.previous` / `stickyBacklog`，
+  `CollectionPages` 三处清单改读这个 getter —— 出错后清单不再整个消失。
+- **③ 412 有出口**：`restoreFailureText()` 把 412/409/403/404 映射成能自助处理的中文（412 明说
+  「原位置已有同名文件，不覆盖；先处理同名再重试」）；`QuarantineViewModel.lastFailedItems` 记住失败项，
+  隔离区页加「只重试失败项（N）」按钮，不用重新勾一遍清单。
+- **④ 路径异常不再凭空少几项**：`QuarantineListing.skippedMalformedPaths` 计数并写进 `incompleteBecause`
+  （复用界面已有的「读取不完整」展示位），文件本身仍在 NAS 上；`QuarantineRepositoryTest` 补一条。
+- **⑤ 限流真的生效**：抽 `mapLimited()`（`Semaphore.withPermit`），`restoreMany` 改用它；
+  `ConcurrencyTest` 用 `maxInFlight` 钉住峰值 ≤ 4 且结果保持输入顺序（以前声明了 `Semaphore(4)` 却从未 withPermit）。
+
+171. ✅ **r171：性能与流量（用户拍板 ④ 第三簇）**
+- **① 每轮重写 3 万行快照表**：`NasScanSnapshotRepository.save()` 先 `load()` 比对，内容一致就 return false，
+  不再 delete+insert 约 3 万行。比较前按路径 normalize（DB 无 ORDER BY，不排序会让优化永远失效）。
+  Room 单测钉「第二次 save 返回 false，内容变了才写」。
+- **② MediaStore 全量查 3 次 —— 复核后判定不是同轮重复，未改代码（如实记）**：
+  `SyncCoordinator.scanAndPlan` 一轮只 `snapshot()` 一次 = IMAGES+VIDEOS 两次 query，都是必需的；
+  `folders()`（备份范围页）与 `urisForIdentities()`（隔离区还原后）是**不同页面、不同时刻**的独立读取。
+  给 `allRows()` 加跨调用缓存会引入「刚删的照片在缓存窗口里仍被读到」的陈旧数据风险，
+  而陈旧手机侧读数正是 r168 手机侧熔断要防的那类事故 —— 按「准确性优先」不做这个优化。
+- **③ 隔离区全树 3 处独立重扫**：加 `QuarantineListCache`（按隔离区根、30s TTL），
+  `NasSyncViewModel` 的段头计数与牌堆隔离区条目共用一次 `quarantineListing()`；
+  `QuarantineViewModel.refresh()` 写入缓存，还原/删除/执行同步后一律 `invalidate()`（含 `markSynced`）。
+  缓存测试钉住同 key 复用、异 key 不串、invalidate 立刻失效。
+- **④ carryForward 平方级**：`ScanPruning.CarryIndex` 一次建按路径排序索引，每个被剪目录二分定位 + 扫到前缀边界；
+  结果按原始插入顺序回排，保证与旧 `carryForward()` **逐项完全一致**（含相似前缀 `/2024-10` vs `/2024-100`），
+  `NasScanPerfTest` 直接对比两者。
+- **⑤ 单目录 120s×3 拖住整层**：`NasScanner` 加 `directoryTimeoutMillis`（默认 40s，单测传 60ms），
+  每次 `listDirectory` 包 `withTimeout`，超时记 `DirListing.Failed` 进 `problems` → 完整性熔断自动生效，
+  而不是悄悄当空目录。逐层 `awaitAll` 结构与并发度未动。单测用挂起 client 断言 `isComplete=false` 且
+  错误信息含「单目录读取超过」。
+
+172. ✅ **r172：状态与文案补齐（用户拍板 ④ 第四簇）**
+- **① 上次同步时间**：`NasPreferences.lastSyncAtMillis`（与 `lastScanAtMillis` 分开），
+  `markSynced()` 在执行/rebase/清理/逐项放行成功后写，同步页加「上次执行同步：MM-dd HH:mm」。
+- **② 剪枝给名单**：`NasScanResult.prunedRoots` → `ProposedSync.prunedDirectories` →
+  `NasSyncViewModel.lastPrunedDirectories` → 同步页 `PrunedDirectoriesNote`（收起态一行、展开可滚）。
+  ⚠️ 装机时发现第一版名单只列「被直接剪的 37 个顶层」、计数却是「回放的 320 个子目录」，
+  两个口径并列会让人困惑 —— 已统一成**同一批回放目录**，并加单测 `prunedRoots.size == directoriesPruned`。
+- **③ 忙态文案分阶段**：`SyncUiState.Scanning` 从 object 改成带 `SyncPhase` 的 data class，
+  `progressText()` 给扫描/执行/重建/清理/放行五种不同文案；同步页按钮与图库段头都改用它。
+  `SyncProgressTextTest` 钉住五种文案互不相同、稳定态返回空串。
+- **④ Failed 不再抹清单 + 重试入口**：见 r170 ②（与这条同一处修复）。
+- **⑤ 文案与实现对齐**：删掉三处无实现的承诺 —— 「30 天内可还原」→「可在图库→隔离区逐项放回，直到你手动删除」、
+  「30 天可恢复」→「系统最近删除，期限由系统决定」、结果卡「手动清空」→「手动删除」；
+  并删掉零引用的 `NasPreferences.quarantineRetentionDays`（正是「30 天自动清理」文案的来源）。
+
+**三簇一起验收（用户 2026-11-04「弄完了一起测试」）**
+- 单测 **596 / 0 failures / 8 skipped**（r169 是 577，+19）；全量 `assembleDebug --rerun-tasks` 通过；
+  dexdump 全量门禁最高仍是 `DeckScreen` **242**，`NasSyncScreen` **153**、`AlbumTagManagementScreen` 157 未涨。
+- 包内实测 **163 / 0.53.15**；装机冷启动 crash buffer 空。
+- **双主题各两张截图**：NAS 同步页浅 `final_light.png` / 深 `final_dark.png`，
+  NAS 隔离区页浅 `quarantine_light.png` / 深 `quarantine_dark.png`，渲染均正常。
+  文本证据：手动扫描期间按钮显示「扫描中…」（SCAN 阶段文案）、扫完「上次扫描：今天 12:07（列 315 个目录）」、
+  图库段头「同步差异 · 12:07 更新」、隔离区「2126 项」。
+- **只读**：本轮在真 NAS 上只做过扫描（PROPFIND），**没有点过任何执行/删除**；凭据未进日志或文档。
+- ⚠️ **没实测到的（都进第 8 节真机待验表，直说）**：逐项放行 Dialog、412「只重试失败项」、
+  Failed「重新扫描」、隔离区「路径异常 N 项」提示 —— 这四处只在**特定失败态**才出现，
+  模拟器上两端一致（0 删除候选）且不能拿真实 NAS 造 412/熔断；只有单测 + 编译 + 门禁证据。
+  「上次执行同步」同理（从没执行过，值为 0，按设计不显示）。
+  改口径后的剪枝名单按钮也未在设备上再截到（手动扫描是 `prune=false` 的全量轮，按设计不显示），
+  名单与计数的一致性由 `NasScanPruningTest` 钉住。
+- 出货包 两清-r170-172-NAS三簇收官-0.53.15.apk（**包内实测** versionCode 163 / 0.53.15-liangqing）。

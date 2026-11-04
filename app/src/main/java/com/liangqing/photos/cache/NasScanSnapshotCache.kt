@@ -97,11 +97,20 @@ class NasScanSnapshotRepository(private val dao: NasScanSnapshotDao) {
         }
     }
 
+    /**
+     * @return 是否真的写了库。一轮扫描若目录状态与上次完全一致，就没必要把约 3 万行
+     *   delete 再 insert 一遍；只做两次 SELECT 比对即可（读比写便宜得多）。
+     *
+     * 比较前把文件行按路径排好：DB 没有 ORDER BY，读回来的顺序不稳定，
+     * 不排序会让"内容其实一样"永远判成不等，优化形同虚设。
+     */
     @Transaction
-    suspend fun save(scopeKey: String, snapshots: DirSnapshots) {
+    suspend fun save(scopeKey: String, snapshots: DirSnapshots): Boolean {
+        if (load(scopeKey).normalized() == snapshots.normalized()) return false
+
         dao.clearDirs(scopeKey)
         dao.clearFiles(scopeKey)
-        if (snapshots.isEmpty()) return
+        if (snapshots.isEmpty()) return true
         dao.insertDirs(
             snapshots.map { (path, snapshot) ->
                 DirSnapshotRow(scopeKey, path.value, snapshot.mtimeMillis)
@@ -121,7 +130,11 @@ class NasScanSnapshotRepository(private val dao: NasScanSnapshotDao) {
                 }
             }
         )
+        return true
     }
+
+    private fun DirSnapshots.normalized(): DirSnapshots =
+        mapValues { (_, snapshot) -> snapshot.copy(entries = snapshot.entries.sortedBy { it.path.value }) }
 
     @Transaction
     suspend fun clear(scopeKey: String) {

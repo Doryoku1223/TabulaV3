@@ -49,6 +49,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.liangqing.photos.app.QuarantineUiState
 import com.liangqing.photos.app.QuarantineViewModel
+import com.liangqing.photos.app.restoreFailureText
 import com.liangqing.photos.nas.QuarantinedItem
 import com.tabula.v3.ui.components.RemoteViewerEntry
 import com.tabula.v3.ui.components.SwipeableViewerOverlay
@@ -133,12 +134,25 @@ fun QuarantineScreen(onBack: () -> Unit) {
                 )
             }
             vm.lastRestoreFailure?.let { message ->
-                Text(
-                    "上一次操作失败：$message",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
-                )
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 2.dp)) {
+                    Text(
+                        "上一次操作失败：" + restoreFailureText(message),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    // 412 之类是"改完同名文件就能重试"的确定性失败，不能让用户重新勾一遍清单。
+                    if (vm.lastFailedItems.isNotEmpty()) {
+                        OutlinedButton(
+                            onClick = {
+                                val failed = vm.lastFailedItems
+                                vm.restoreMany(failed)
+                            },
+                            enabled = !vm.working,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.padding(top = 6.dp)
+                        ) { Text("只重试失败项（${vm.lastFailedItems.size}）") }
+                    }
+                }
             }
             listing?.incompleteBecause?.forEach { reason ->
                 Text(

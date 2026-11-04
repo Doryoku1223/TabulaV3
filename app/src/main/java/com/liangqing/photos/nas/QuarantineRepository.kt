@@ -16,7 +16,9 @@ data class QuarantinedItem(
 
 data class QuarantineListing(
     val items: List<QuarantinedItem>,
-    val incompleteBecause: List<String>
+    val incompleteBecause: List<String>,
+    /** 路径不符合「隔离区/年月/原相对路径」、没法还原、因此没列进 [items] 的条目数。 */
+    val skippedMalformedPaths: Int = 0
 ) {
     val isComplete: Boolean get() = incompleteBecause.isEmpty()
 }
@@ -47,11 +49,24 @@ class QuarantineRepository(
         }
 
         val scan = NasScanner(client).scan(listOf(quarantineRoot))
+        var malformed = 0
         val items = scan.identities.flatMap { (identity, paths) ->
-            paths.mapNotNull { path -> toQuarantinedItem(identity, path, scan.lastModifiedByIdentity[identity]) }
+            paths.mapNotNull { path ->
+                val item = toQuarantinedItem(identity, path, scan.lastModifiedByIdentity[identity])
+                if (item == null) malformed++
+                item
+            }
         }.sortedWith(compareBy<QuarantinedItem> { it.month }.thenBy { it.path.value })
 
-        return QuarantineListing(items, scan.incompleteBecause)
+        // 路径畸形的条目以前被 mapNotNull 悄悄丢掉：界面上凭空少几项，用户完全看不出来。
+        // 现在计数并写进 incompleteBecause（界面已有这个展示位），文件本身仍在 NAS 上。
+        val problems = scan.incompleteBecause.toMutableList()
+        if (malformed > 0) {
+            problems += "有 $malformed 个隔离文件路径不符合「隔离区/年月/原相对路径」格式，界面未列出；" +
+                "文件仍在 NAS 上，可到隔离区目录里查看。"
+        }
+
+        return QuarantineListing(items, problems, malformed)
     }
 
     private fun toQuarantinedItem(identity: Identity, path: String, modifiedMillis: Long?): QuarantinedItem? {

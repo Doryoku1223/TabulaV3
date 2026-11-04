@@ -13,13 +13,10 @@ import com.liangqing.photos.nas.QuarantineRepository
 import com.liangqing.photos.nas.QuarantinedItem
 import com.liangqing.photos.nas.WebDavConfig
 import com.liangqing.photos.nas.WebDavNasClient
+import com.liangqing.photos.nas.mapLimited
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
 sealed interface QuarantineUiState {
@@ -72,6 +69,10 @@ class QuarantineViewModel(application: Application) : AndroidViewModel(applicati
     var lastRestoreFailure: String? by mutableStateOf(null)
         private set
 
+    /** 上一轮批量还原里没搬回去的条目：「只重试失败项」用，不用让用户重新勾一遍。 */
+    var lastFailedItems: List<QuarantinedItem> by mutableStateOf(emptyList())
+        private set
+
     /** 批量操作的进度/结果提示。 */
     var lastActionMessage: String? by mutableStateOf(null)
         private set
@@ -120,19 +121,21 @@ class QuarantineViewModel(application: Application) : AndroidViewModel(applicati
         working = true
         viewModelScope.launch {
             var summary: RestoreBatchSummary = RestoreBatchSummary(emptyList(), emptyList())
+            var failedItems: List<QuarantinedItem> = emptyList()
             withClient(root) { client, quarantineRoot, photosRoot ->
                 val repository = QuarantineRepository(client, photosRoot, quarantineRoot)
-                // 每个 MOVE 互相独立，并发跑；限流 4 与缩略图取流共用一个量级的并发度。
-                val gate = Semaphore(4)
-                val results = items.map { item ->
-                    async { item to repository.restore(item) }
-                }.awaitAll().toMap()
+                // 限流 4 真的生效：以前声明了 Semaphore 却没 withPermit，几百个 MOVE 一起发。
+                val results = mapLimited(items, limit = 4) { item -> item to repository.restore(item) }.toMap()
                 summary = summarizeRestoreBatch(items, results)
+                failedItems = items.filterNot { results[it] is NasOutcome.Success }
             }
             // 清单/提示等状态更新全部回到主线程做（withClient 内部在 IO）。
             for (item in summary.restored) removeFromListing(item)
             restoredCount += summary.okCount
             summary.failures.lastOrNull()?.let { lastRestoreFailure = it }
+            // 搬回去的条目已经不在隔离区了：共享缓存必须作废，否则图库段头还数着旧数量。
+            QuarantineListCache.invalidate()
+            lastFailedItems = failedItems
             working = false
             lastActionMessage = if (summary.failedCount == 0) {
                 "已还原 ${summary.okCount} 项。"
@@ -167,6 +170,7 @@ class QuarantineViewModel(application: Application) : AndroidViewModel(applicati
                     }
                 }
             }
+            QuarantineListCache.invalidate()
             working = false
             lastActionMessage = if (failed == 0) "已永久删除 $ok 项。" else "已删除 $ok 项，$failed 项失败。"
         }
@@ -189,6 +193,7 @@ class QuarantineViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch {
             withClient(root) { client, quarantineRoot, photosRoot ->
                 val listing = QuarantineRepository(client, photosRoot, quarantineRoot).list()
+                QuarantineListCache.put(quarantineRoot.value, listing)
                 state = QuarantineUiState.Listed(listing)
             }
         }
@@ -217,6 +222,8 @@ class QuarantineViewModel(application: Application) : AndroidViewModel(applicati
                 when (outcome) {
                     NasOutcome.Success -> {
                         restoredCount++
+                        lastFailedItems = emptyList()
+                        QuarantineListCache.invalidate()
                         // 从当前清单里摘掉，避免用户以为没生效而重复点。
                         val current = state as? QuarantineUiState.Listed
                         if (current != null) {
@@ -226,7 +233,10 @@ class QuarantineViewModel(application: Application) : AndroidViewModel(applicati
                         }
                     }
 
-                    is NasOutcome.Failed -> lastRestoreFailure = outcome.lastError
+                    is NasOutcome.Failed -> {
+                        lastRestoreFailure = outcome.lastError
+                        lastFailedItems = listOf(item)
+                    }
                 }
             }
         }

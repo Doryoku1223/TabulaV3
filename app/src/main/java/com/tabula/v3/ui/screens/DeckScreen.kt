@@ -77,6 +77,7 @@ import com.tabula.v3.ui.components.AlbumSelectionSheet
 import com.tabula.v3.data.repository.AlbumCleanupEngine
 import com.tabula.v3.data.repository.AlbumCleanupInfo
 import com.tabula.v3.data.repository.AlbumCleanupBatch
+import com.liangqing.photos.app.progressText
 import com.tabula.v3.di.CoilSetup
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -382,7 +383,8 @@ fun DeckScreen(
     // r167 拆开下拉刷新后，NAS 是后台扫的 —— 扫描期间明确写「扫描中…」，
     // 免得用户以为刷新圈收了就没在做事；四行数字仍走粘性结论，扫完自己回填。
     val nasSyncNoteText = when {
-        nasViewModel.state is com.liangqing.photos.app.SyncUiState.Scanning -> "扫描中…"
+        nasViewModel.state is com.liangqing.photos.app.SyncUiState.Scanning ->
+            nasViewModel.state.progressText()
         else -> nasViewModel.cacheSavedAtMillis?.let { nasSyncNote(it) }
     }
     

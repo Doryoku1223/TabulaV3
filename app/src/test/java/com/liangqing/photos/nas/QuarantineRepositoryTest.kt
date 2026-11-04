@@ -175,4 +175,36 @@ class QuarantineRepositoryTest {
 
         assertEquals(1, fake.ensured.size)
     }
+
+    /** r170：路径畸形的条目以前被 mapNotNull 悄悄吃掉，界面凭空少几项且没有任何提示。 */
+    @Test
+    fun malformedQuarantinePathsAreCountedAndReportedInsteadOfVanishing() = runBlocking {
+        val malformed = "${quarantineRoot.value}/IMG_directly_under_root.jpg"
+        val directories = mapOf(
+            dir(
+                quarantineRoot.value,
+                collection("${quarantineRoot.value}/2026-10"),
+                file(malformed, 700L)
+            ),
+            dir(
+                "${quarantineRoot.value}/2026-10",
+                collection("${quarantineRoot.value}/2026-10/Camera"),
+                file("${quarantineRoot.value}/2026-10/IMG_root.jpg", 500L)
+            ),
+            dir(
+                "${quarantineRoot.value}/2026-10/Camera",
+                file("${quarantineRoot.value}/2026-10/Camera/IMG_1.jpg", 100L)
+            )
+        )
+
+        val listing = repository(FakeNas(directories)).list()
+
+        assertEquals(1, listing.skippedMalformedPaths)
+        assertTrue(listing.items.none { it.path.value == malformed })
+        assertTrue(
+            "必须告诉用户有条目没列出来，实际 ${listing.incompleteBecause}",
+            listing.incompleteBecause.any { it.contains("路径不符合") }
+        )
+        assertEquals(false, listing.isComplete)
+    }
 }

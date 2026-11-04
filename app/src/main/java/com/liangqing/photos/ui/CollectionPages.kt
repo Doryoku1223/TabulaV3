@@ -70,7 +70,7 @@ import java.time.ZoneId
 fun NasOnlyCollectionScreen(onBack: () -> Unit) {
     val vm: NasSyncViewModel = nasSyncViewModel()
     val nasRescan = rememberNasRescan(vm)
-    val backlog = (vm.state as? SyncUiState.Planned)?.backlog
+    val backlog = vm.currentBacklog
     val items = backlog?.nasOnly.orEmpty()
     var viewing by remember { mutableStateOf<NasOnlyItem?>(null) }
     var viewingRect by remember { mutableStateOf(com.tabula.v3.ui.components.SourceRect()) }
@@ -214,7 +214,7 @@ fun PhoneOnlyCollectionScreen(
     val nasRescan = rememberNasRescan(vm)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val backlog = (vm.state as? SyncUiState.Planned)?.backlog
+    val backlog = vm.currentBacklog
     // 软删的文件还在 MediaStore，下次扫描仍会扫到 —— 与相册页同一条规矩：按回收站过滤。
     // 同一身份可能有多个副本 URI，全部都在回收站里才整项隐藏；**uris 为空的项必须保留**
     // （r137 实测：340 项的 uris 全空时 `all` 恒真会把整页清空——空 uris 保留显示，缩略图退图标占位）。
@@ -397,7 +397,7 @@ fun SizeMismatchCollectionScreen(
 ) {
     val vm: NasSyncViewModel = nasSyncViewModel()
     val nasRescan = rememberNasRescan(vm)
-    val backlog = (vm.state as? SyncUiState.Planned)?.backlog
+    val backlog = vm.currentBacklog
     val items = backlog?.sizeMismatch.orEmpty()
     var viewing by remember { mutableStateOf<SizeMismatchItem?>(null) }
     var viewingRect by remember { mutableStateOf(com.tabula.v3.ui.components.SourceRect()) }

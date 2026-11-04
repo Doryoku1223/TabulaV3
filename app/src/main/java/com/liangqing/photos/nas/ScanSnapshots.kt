@@ -42,4 +42,30 @@ object ScanPruning {
      */
     fun carryForward(root: NasPath, snapshots: DirSnapshots): List<Pair<NasPath, DirSnapshot>> =
         snapshots.filter { (path, _) -> path.startsWith(root) }.toList()
+
+    /**
+     * 一次建好按路径排序的索引，之后每个被剪目录用二分找起点、顺着扫到前缀边界为止。
+     *
+     * 以前每个被剪目录都 `snapshots.filter{}` 全量过一遍（O(剪枝目录数 × 目录总数)），
+     * 322 个目录时就是十万次级比较。返回结果**按原始插入顺序**排回，保证与 [carryForward]
+     * 逐项完全一致（快照回放顺序会影响 `fresh` 的写入次序，不能随手改）。
+     */
+    class CarryIndex(snapshots: DirSnapshots) {
+        private val entries: List<Map.Entry<NasPath, DirSnapshot>> = snapshots.entries.toList()
+        private val orderByPath: List<Int> = entries.indices.sortedBy { entries[it].key.value }
+        private val sortedKeys: List<String> = orderByPath.map { entries[it].key.value }
+
+        fun under(root: NasPath): List<Pair<NasPath, DirSnapshot>> {
+            val prefix = root.value
+            var lo = sortedKeys.binarySearch(prefix).let { if (it >= 0) it else -it - 1 }
+            val hits = mutableListOf<Int>()
+            while (lo < sortedKeys.size) {
+                val key = sortedKeys[lo]
+                if (key != prefix && !key.startsWith("$prefix/")) break
+                hits += orderByPath[lo]
+                lo++
+            }
+            return hits.sorted().map { entries[it].key to entries[it].value }
+        }
+    }
 }

@@ -47,9 +47,12 @@ sealed interface ConnectionStatus {
     data class Failed(val reason: String, val hint: String?) : ConnectionStatus
 }
 
+/** 同步页「忙」的时候到底在忙什么：以前扫描/执行/重建/清理全显示「扫描中…」。 */
+enum class SyncPhase { SCAN, EXECUTE, REBASE, CLEANUP, RELEASE }
+
 sealed interface SyncUiState {
     data object Idle : SyncUiState
-    data object Scanning : SyncUiState
+    data class Scanning(val phase: SyncPhase = SyncPhase.SCAN) : SyncUiState
     data class Planned(
         val preview: SyncPreview,
         val nasFiles: Int,
@@ -66,7 +69,8 @@ sealed interface SyncUiState {
     /** §4.8.3 一次性积压清理的结果。 */
     data class BacklogCleaned(val report: com.liangqing.photos.sync.ExecutionReport) : SyncUiState
 
-    data class Failed(val message: String) : SyncUiState
+    /** 出错时保留上一份预览，四份清单不至于整个消失。 */
+    data class Failed(val message: String, val previous: Planned? = null) : SyncUiState
     data object MissingConfiguration : SyncUiState
 }
 
@@ -86,6 +90,12 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
 
     var state: SyncUiState by mutableStateOf(SyncUiState.Idle)
         private set
+
+    /** 出错时用来保住上一份预览，四份清单不至于整个消失。 */
+    private var lastPlanned: SyncUiState.Planned? = null
+
+    private fun failedState(message: String): SyncUiState.Failed =
+        SyncUiState.Failed(message, lastPlanned)
 
     /** 备份范围（手机文件夹）。空集合 = 全部，与 NasPreferences.syncFolders 同义。 */
     var syncFolders: Set<String> by mutableStateOf(preferences.syncFolders)
@@ -136,6 +146,29 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
     private var quarantineCountJob: Job? = null
 
     /**
+     * 图库段头计数与牌堆条目共用一次隔离区全树扫描结果（30 秒内），不再各扫一遍。
+     * 任何搬入/还原/删除后由 QuarantineViewModel 调 [QuarantineListCache.invalidate]。
+     */
+    private suspend fun quarantineListing(): com.liangqing.photos.nas.QuarantineListing? {
+        val photosRoot = preferences.configuredPhotosRoot() ?: return null
+        val quarantineRoot = preferences.configuredQuarantineRoot()
+            ?: photosRoot.child(NasPreferences.LEGACY_QUARANTINE_DIR_NAME)
+        QuarantineListCache.get(quarantineRoot.value)?.let { return it }
+        val client = WebDavNasClient(
+            WebDavConfig(preferences.endpoint, preferences.username, preferences.password)
+        )
+        return try {
+            withContext(Dispatchers.IO) {
+                com.liangqing.photos.nas.QuarantineRepository(client, photosRoot, quarantineRoot)
+                    .list()
+                    .also { QuarantineListCache.put(quarantineRoot.value, it) }
+            }
+        } finally {
+            runCatching { client.close() }
+        }
+    }
+
+    /**
      * 读一次隔离区（只数条数）。失败就保留旧值 —— 计数不准不该让图库里出现错误提示。
      * 之前失败后只能等用户重新进页面才再试，网络抖一次隔离区就一直显示空/旧值，
      * 用户看到的就是「经常刷不出、数量不显示」。现在失败后自动重试，最多再试 2 次。
@@ -145,28 +178,22 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         if (quarantineCountJob?.isActive == true) return
         val photosRoot = preferences.configuredPhotosRoot() ?: return
         quarantineCountJob = viewModelScope.launch {
-            val quarantineRoot = preferences.configuredQuarantineRoot()
-                ?: photosRoot.child(NasPreferences.LEGACY_QUARANTINE_DIR_NAME)
             // 5s / 15s 两次退避重试：进页面时 NAS 可能还在唤醒或网络刚恢复
             val delaysMs = longArrayOf(0L, 5_000L, 15_000L)
             for (attempt in delaysMs.indices) {
                 if (attempt > 0) delay(delaysMs[attempt])
-                val client = WebDavNasClient(
-                    WebDavConfig(preferences.endpoint, preferences.username, preferences.password)
-                )
-                try {
-                    val listing = withContext(Dispatchers.IO) {
-                        com.liangqing.photos.nas.QuarantineRepository(client, photosRoot, quarantineRoot).list()
-                    }
+                val listing = try {
+                    quarantineListing()
+                } catch (_: Exception) {
+                    // 读不到就沿用旧计数；这里没有用户动作，不该弹错误。重试由循环兜底。
+                    null
+                }
+                if (listing != null) {
                     quarantineCount = listing.items.size
                     preferences.quarantineCount = listing.items.size
                     quarantineCoverPath = listing.items.firstOrNull()?.path?.value
                     quarantineItems = listing.items
                     return@launch
-                } catch (_: Exception) {
-                    // 读不到就沿用旧计数；这里没有用户动作，不该弹错误。重试由循环兜底。
-                } finally {
-                    runCatching { client.close() }
                 }
             }
         }
@@ -229,11 +256,35 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
     var cacheSavedAtMillis: Long? by mutableStateOf(null)
         private set
 
+    /** 上一次真正执行过同步动作的时刻（与「上次扫描」分开记，0 = 从没执行过）。 */
+    var lastSyncAtMillis: Long by mutableStateOf(preferences.lastSyncAtMillis)
+        private set
+
+    private fun markSynced() {
+        lastSyncAtMillis = System.currentTimeMillis()
+        preferences.lastSyncAtMillis = lastSyncAtMillis
+        // 这一轮可能往隔离区搬了文件，共享缓存不能继续数旧条目。
+        QuarantineListCache.invalidate()
+    }
+
+    /**
+     * 缓存态（`restoreCachedBacklog` 造的 Planned，`proposed` 为 null）里点执行/重建/清理，
+     * 以前全是静默 return —— 按钮可点、点了没反应。现在明确告诉用户先扫一次。
+     */
+    private fun requireProposal(): ProposedSync? = proposed ?: run {
+        state = failedState("现在只有上次的缓存清单，没有本轮扫描结果。请先点「扫描并预览」，再执行。")
+        null
+    }
+
     /**
      * 最近一轮扫描的「实际列出的目录数 / 因 mtime 未变被跳过的目录数」。
      * 增量扫描不显示出来的话，用户没法判断这次到底是真扫了还是抄了上次。
      */
     var lastScanDirs: Pair<Int, Int>? by mutableStateOf(null)
+        private set
+
+    /** 本轮被 mtime 剪掉的目录名单，与 [lastScanDirs] 的计数成对。 */
+    var lastPrunedDirectories: List<String> by mutableStateOf(emptyList())
         private set
 
     /** 清单当前是否来自缓存（还没对齐）。界面据此提示"正在后台对齐"。 */
@@ -282,7 +333,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                     nasFiles = cached.nasTotal,
                     phoneFiles = cached.phoneTotal,
                     backlog = cached
-                )
+                ).also { lastPlanned = it }
             }
         }
     }
@@ -290,9 +341,12 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
     /** 缓存是否过期；界面"刷新对齐"按钮与自动刷新都用它。 */
     suspend fun isCacheStale(): Boolean = cache.isStale(cacheScopeKey())
 
-    /** 当前可用的清单：优先用本轮扫描结论，没有就用缓存。 */
+    /** 当前可用的清单：优先用本轮扫描结论，没有就用缓存。出错时也别把上一份抹掉。 */
     val currentBacklog: BacklogReport?
-        get() = proposed?.backlog ?: (state as? SyncUiState.Planned)?.backlog
+        get() = proposed?.backlog
+            ?: (state as? SyncUiState.Planned)?.backlog
+            ?: (state as? SyncUiState.Failed)?.previous?.backlog
+            ?: stickyBacklog
 
     /**
      * 把四个清单摊成牌堆条目。
@@ -324,16 +378,9 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
     /** 隔离区当前内容，映射成牌堆能用的最小信息。读不到就是空清单，不让整理入口凭空报错。 */
     private suspend fun quarantineRefs(): List<com.liangqing.photos.deck.QuarantinedRef> {
         if (!nasEnabled) return emptyList()
-        val photosRoot = preferences.configuredPhotosRoot() ?: return emptyList()
-        val client = WebDavNasClient(
-            WebDavConfig(preferences.endpoint, preferences.username, preferences.password)
-        )
+        if (preferences.configuredPhotosRoot() == null) return emptyList()
         return try {
-            val quarantineRoot = preferences.configuredQuarantineRoot()
-                ?: photosRoot.child(NasPreferences.LEGACY_QUARANTINE_DIR_NAME)
-            val listing = withContext(Dispatchers.IO) {
-                com.liangqing.photos.nas.QuarantineRepository(client, photosRoot, quarantineRoot).list()
-            }
+            val listing = quarantineListing() ?: return emptyList()
             listing.items.map { item ->
                 com.liangqing.photos.deck.QuarantinedRef(
                     key = item.path.value,
@@ -347,8 +394,6 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
             }
         } catch (_: Exception) {
             emptyList()
-        } finally {
-            runCatching { client.close() }
         }
     }
 
@@ -373,6 +418,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
             )
             when (val outcome = withContext(Dispatchers.IO) { repository.restore(quarantined) }) {
                 com.liangqing.photos.nas.NasOutcome.Success -> {
+                    QuarantineListCache.invalidate()
                     quarantineCount = (quarantineCount - 1).coerceAtLeast(0)
                     preferences.quarantineCount = quarantineCount
                     "已放回原位。"
@@ -404,7 +450,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             when (val outcome = phoneDeleter.moveToTrash(uris)) {
                 is PhoneDeletion.NeedsUserConsent -> phoneOnlyAwaitingConsent = uris.size
-                is PhoneDeletion.Failed -> state = SyncUiState.Failed("移入回收站失败：${outcome.reason}")
+                is PhoneDeletion.Failed -> state = failedState("移入回收站失败：${outcome.reason}")
                 is PhoneDeletion.Done -> phoneOnlyAwaitingConsent = 0
             }
         }
@@ -490,19 +536,20 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         }
 
         activeRoot = root
-        state = SyncUiState.Scanning
+        state = SyncUiState.Scanning(SyncPhase.SCAN)
         scanJob = viewModelScope.launch {
             withClient(root) { client ->
                 val proposal = coordinator(client, root).scanAndPlan(listOf(root), preferences.syncFolders, prune)
                 proposed = proposal
                 lastScanDirs = proposal.nasDirectoriesVisited to proposal.nasDirectoriesPruned
+                lastPrunedDirectories = proposal.prunedDirectories
                 // 只在扫描失败时逐级定位，成功时不多打这几个请求。
                 lastProbe = if (proposal.scanProblems.isEmpty()) {
                     null
                 } else {
                     NasConnectivityProbe(client).probe(root)
                 }
-                state = proposal.planned()
+                state = proposal.planned().also { lastPlanned = it }
                 showingCachedBacklog = false
                 stickyBacklog = proposal.backlog
                 // 扫描正常收尾（拿到完整清单）才记时刻 —— 节流只认成功的扫描，
@@ -519,7 +566,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
 
     /** 唯一允许执行删除的入口：未预览、被熔断、或无可执行项时一律拒绝。 */
     fun confirmAndExecute() {
-        val proposal = proposed ?: return
+        val proposal = requireProposal() ?: return
         val root = activeRoot ?: return
         val preview = buildPreview(proposal.plan, proposal.observed, proposal.scanProblems)
         if (!preview.canExecute) {
@@ -527,10 +574,11 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
             return
         }
 
-        state = SyncUiState.Scanning
+        state = SyncUiState.Scanning(SyncPhase.EXECUTE)
         viewModelScope.launch {
             withClient(root) { client ->
                 val report = coordinator(client, root).apply(proposal)
+                markSynced()
                 state = SyncUiState.Executed(report, preview)
             }
         }
@@ -541,14 +589,42 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
      * 否则下一轮会对着同一份旧基线重算出同一批消失并再次熔断，工具永久不可用。
      */
     fun rebaseAndCommit() {
-        val proposal = proposed ?: return
+        val proposal = requireProposal() ?: return
         val root = activeRoot ?: return
         if (proposal.plan.abort != AbortReason.SCALE_CIRCUIT_BREAKER) return
 
-        state = SyncUiState.Scanning
+        state = SyncUiState.Scanning(SyncPhase.REBASE)
         viewModelScope.launch {
             withClient(root) { client ->
                 state = SyncUiState.RebaseReported(coordinator(client, root).rebase(proposal))
+                markSynced()
+            }
+        }
+    }
+
+    /**
+     * §4.5 承诺的「逐项过目并显式授权」：把本轮疑似消失的身份列给界面，
+     * 用户勾中哪些就只放行哪些，不勾就什么都不会动。空名单不能执行。
+     */
+    fun releaseCandidates(): List<com.liangqing.photos.sync.ReleaseCandidate> {
+        val proposal = proposed ?: return emptyList()
+        return com.liangqing.photos.sync.SyncPlanner.releaseCandidates(
+            proposal.baseline, proposal.observed, preferences.policy()
+        )
+    }
+
+    fun confirmRelease(approvedKeys: Set<String>) {
+        val proposal = requireProposal() ?: return
+        val root = activeRoot ?: return
+        if (approvedKeys.isEmpty()) return
+
+        state = SyncUiState.Scanning(SyncPhase.RELEASE)
+        viewModelScope.launch {
+            withClient(root) { client ->
+                val report = coordinator(client, root).releaseSelected(proposal, approvedKeys)
+                markSynced()
+                val preview = buildPreview(proposal.plan, proposal.observed, proposal.scanProblems)
+                state = SyncUiState.Executed(report, preview)
             }
         }
     }
@@ -557,7 +633,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
     fun cleanBacklog(selectedNasIdentities: Set<String> = emptySet()) {
         // 已经在跑就不要再排一次队：搬家是不可逆的，连点两下不该搬两遍。
         if (state is SyncUiState.Scanning) return
-        val proposal = proposed ?: return
+        val proposal = requireProposal() ?: return
         val root = activeRoot ?: return
         if (!proposal.backlog.canCleanUp) return
         // 界面勾了具体项时，只搬勾中的那些；空集合沿用旧行为（搬全部 NAS 独有）。
@@ -565,12 +641,13 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
             selectedNasIdentities.none { key -> proposal.backlog.nasOnly.any { it.identity.key == key } }
         ) return
 
-        state = SyncUiState.Scanning
+        state = SyncUiState.Scanning(SyncPhase.CLEANUP)
         viewModelScope.launch {
             withClient(root) { client ->
                 state = SyncUiState.BacklogCleaned(
                     coordinator(client, root).cleanBacklog(proposal, selectedNasIdentities)
                 )
+                markSynced()
             }
         }
     }
@@ -734,7 +811,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         try {
             block(client)
         } catch (e: Exception) {
-            state = SyncUiState.Failed(e.message ?: e.javaClass.simpleName)
+            state = failedState(e.message ?: e.javaClass.simpleName)
         } finally {
             client.close()
         }

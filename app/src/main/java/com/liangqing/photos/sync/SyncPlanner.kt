@@ -50,6 +50,82 @@ object SyncPlanner {
     }
 
     /**
+     * 规模熔断后供界面逐项过目的候选名单。这里只**列出**，不产生任何动作。
+     *
+     * 两个方向必须分开：手机侧读空造成的假消失，绝不能列成「NAS 已删除」让用户去放行
+     * 删手机原件 —— 那正是 §4.5 否决「本轮放行开关」的理由。
+     */
+    fun releaseCandidates(
+        baseline: SyncBaseline,
+        observed: ObservedState,
+        policy: SyncPolicy
+    ): List<ReleaseCandidate> {
+        if (!observed.scanRun.complete) return emptyList()
+
+        val result = mutableListOf<ReleaseCandidate>()
+        if (policy.nasDelete == NasDeletePolicy.MIRROR) {
+            (baseline.nasPathsByIdentity.keys - observed.nasPathsByIdentity.keys)
+                .sortedBy { it.key }
+                .forEach { identity ->
+                    val uris = observed.phoneByIdentity[identity].orEmpty()
+                        .filter { it.isLocalEntity && !it.isTrashed }
+                        .map { it.uri }
+                    result += ReleaseCandidate(
+                        identity = identity,
+                        direction = ReleaseDirection.NAS_DELETED_MIRROR_TO_PHONE,
+                        nasPaths = baseline.nasPathsByIdentity.getValue(identity).sorted(),
+                        phoneUris = uris
+                    )
+                }
+        }
+        if (policy.phoneDelete == PhoneDeletePolicy.MIRROR) {
+            goneWithNasCopies(baseline, observed).forEach { (identity, paths) ->
+                result += ReleaseCandidate(
+                    identity = identity,
+                    direction = ReleaseDirection.PHONE_DELETED_QUARANTINE_ON_NAS,
+                    nasPaths = paths,
+                    phoneUris = emptyList()
+                )
+            }
+        }
+        return result
+    }
+
+    /**
+     * 只放行用户**逐项勾中**的身份，跳过规模闸。这是一次带名单的显式授权，不是临场调阈值：
+     * 未勾中的一律不动，勾中但手机上已无原件的仍由 [mirrorNasDeletion] 兜成 SkipUnresolved。
+     *
+     * 完整性熔断优先级不变：扫描不完整时连名单都不给，更不许执行。
+     */
+    fun planCircuitBreakerRelease(
+        baseline: SyncBaseline,
+        observed: ObservedState,
+        policy: SyncPolicy,
+        approvedKeys: Set<String>
+    ): SyncPlan {
+        if (!observed.scanRun.complete) return aborted(AbortReason.INCOMPLETE_SCAN)
+
+        val actions = releaseCandidates(baseline, observed, policy)
+            .filter { it.identity.key in approvedKeys }
+            .mapNotNull { candidate ->
+                when (candidate.direction) {
+                    ReleaseDirection.NAS_DELETED_MIRROR_TO_PHONE ->
+                        mirrorNasDeletion(candidate.identity, observed)
+
+                    ReleaseDirection.PHONE_DELETED_QUARANTINE_ON_NAS ->
+                        if (candidate.nasPaths.isEmpty()) null
+                        else SyncAction.MirrorPhoneDeletionToNas(
+                            candidate.identity,
+                            candidate.nasPaths,
+                            DeletionSource.GALLERY_OR_OTHER
+                        )
+                }
+            }
+
+        return SyncPlan(actions, counts(actions, observed), ConfirmationTier.DOUBLE, null)
+    }
+
+    /**
      * §4.5.1 的恢复出口：把「NAS 上已消失」承认为既成事实并写进新基线，**不产生任何删除**。
      * 规模熔断触发后基线永不提交，下一轮会对着同一份旧基线重算出同一批消失并再次熔断，
      * 因此必须有这个出口；但它只能由用户显式发起，普通 [plan] 永远不会自动走到这里。

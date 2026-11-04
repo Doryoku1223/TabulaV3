@@ -57,6 +57,33 @@ enum class AbortReason {
 }
 
 /**
+ * §4.5 承诺的「逐项过目并显式授权」在 r170 落地：规模熔断后，用户可以逐项看过这批
+ * "疑似消失"，只对**自己勾中的**身份放行。方向跟着这次熔断的成因走，避免把手机侧读空
+ * 当成 NAS 删除去删手机原件。
+ */
+enum class ReleaseDirection {
+    /** 基线有 NAS 副本、本轮 NAS 上没有 → 放行后把手机原件移入回收站。 */
+    NAS_DELETED_MIRROR_TO_PHONE,
+
+    /** 基线有手机条目、本轮手机上没有且 NAS 上还有副本 → 放行后把 NAS 副本移入隔离区。 */
+    PHONE_DELETED_QUARANTINE_ON_NAS
+}
+
+data class ReleaseCandidate(
+    val identity: Identity,
+    val direction: ReleaseDirection,
+    val nasPaths: List<String>,
+    /** 该身份本轮还能读到的手机 URI；空 = 放行时只能得到 SkipUnresolved。 */
+    val phoneUris: List<String>
+) {
+    val reason: String
+        get() = when (direction) {
+            ReleaseDirection.NAS_DELETED_MIRROR_TO_PHONE -> "NAS 上已消失"
+            ReleaseDirection.PHONE_DELETED_QUARANTINE_ON_NAS -> "手机上已消失"
+        }
+}
+
+/**
  * REBASE_ONLY 表示这一轮的唯一目的是把「NAS 上已消失」承认进基线，零删除。
  * 它只能由用户显式点击经 `SyncPlanner.planRebase` 产生，普通 `plan` 永远是 NORMAL，
  * 否则规模熔断就形同虚设。见 §4.5.1。

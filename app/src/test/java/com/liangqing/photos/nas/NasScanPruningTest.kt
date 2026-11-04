@@ -89,6 +89,9 @@ class NasScanPruningTest {
 
         assertEquals("月份目录被重复列了", null, clientB.listed[NasPath.of(monthDir)])
         assertEquals(1, pruned.directoriesPruned)
+        // r172：名单和计数必须是同一批目录，否则界面会出现「跳过 320 个」却只列 37 个。
+        assertEquals(pruned.directoriesPruned, pruned.prunedRoots.size)
+        assertEquals(listOf(monthDir), pruned.prunedRoots)
         // 关键断言：跳过 ≠ 少内容。
         assertEquals(full.identities, pruned.identities)
         assertEquals(full.mediaFiles, pruned.mediaFiles)

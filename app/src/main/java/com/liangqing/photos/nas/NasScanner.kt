@@ -2,11 +2,13 @@ package com.liangqing.photos.nas
 
 import com.liangqing.photos.sync.Identities
 import com.liangqing.photos.sync.Identity
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeout
 
 data class NasScanResult(
     val identities: Map<Identity, Set<String>>,
@@ -23,6 +25,8 @@ data class NasScanResult(
      * 也方便出问题时判断某目录有没有被误剪。
      */
     val directoriesPruned: Int = 0,
+    /** 本轮靠快照回放、没真去 PROPFIND 的目录名单；与 [directoriesPruned] 同一批，可展开核对。 */
+    val prunedRoots: List<String> = emptyList(),
     /** 本轮结束时各目录的最新快照，调用方整份存下来给下一轮用。 */
     val snapshots: DirSnapshots = emptyMap()
 ) {
@@ -41,7 +45,14 @@ class NasScanner(
      * 极空间只接受 `Depth: 0/1`（2 / 3 / infinity 一律 403），所以拿不到"一个请求整棵树"，
      * 并发是这里唯一的杠杆。默认 8 是拐点前后最稳的一档：再抬收益递减，而并发越高越容易撞上服务端限流。
      */
-    private val concurrency: Int = DEFAULT_CONCURRENCY
+    private val concurrency: Int = DEFAULT_CONCURRENCY,
+    /**
+     * 单个目录的最长等待。WebDavNasClient 是 120s readTimeout × 3 次重试，
+     * 一个卡死的目录最坏要 6 分钟，而逐层 `awaitAll` 会让整层都等它。
+     * 超时按失败记进 `problems`（完整性熔断自动生效），而不是悄悄当空目录。
+     * 单测传小值，不必真等 40 秒。
+     */
+    private val directoryTimeoutMillis: Long = DEFAULT_DIRECTORY_TIMEOUT_MS
 ) {
 
     private val identities = LinkedHashMap<Identity, MutableSet<String>>()
@@ -50,6 +61,7 @@ class NasScanner(
     private var mediaFiles = 0
     private var directoriesVisited = 0
     private var pruned = 0
+    private val prunedRoots = mutableListOf<String>()
     private val fresh = LinkedHashMap<NasPath, DirSnapshot>()
 
     suspend fun scan(roots: List<NasPath>, snapshots: DirSnapshots = emptyMap()): NasScanResult {
@@ -60,17 +72,25 @@ class NasScanner(
         directoriesVisited = 0
         fresh.clear()
         pruned = 0
+        prunedRoots.clear()
 
         // 逐层并发：同一层里并发受限，合并时按发起顺序串起来，结果与串行版本逐项一致。
         // 这样"哪一轮读了哪些目录"完全可复现，出问题能直接和串行实现对照。
         var frontier = roots.filterNot(::isExcluded)
         val gate = Semaphore(concurrency.coerceAtLeast(1))
+        val carryIndex = ScanPruning.CarryIndex(snapshots)
 
         while (frontier.isNotEmpty()) {
             val listings = coroutineScope {
                 frontier.map { directory ->
                     async {
-                        gate.withPermit { client.listDirectory(directory) }
+                        gate.withPermit {
+                            try {
+                                withTimeout(directoryTimeoutMillis) { client.listDirectory(directory) }
+                            } catch (e: TimeoutCancellationException) {
+                                DirListing.Failed(1, "单目录读取超过 ${directoryTimeoutMillis}ms")
+                            }
+                        }
                     }
                 }.awaitAll()
             }
@@ -79,7 +99,7 @@ class NasScanner(
             frontier.forEachIndexed { index, directory ->
                 directoriesVisited++
                 when (val listing = listings[index]) {
-                    is DirListing.Found -> recordDirectory(directory, listing.entries, snapshots, next)
+                    is DirListing.Found -> recordDirectory(directory, listing.entries, snapshots, carryIndex, next)
 
                     // 404 也记为问题：配置的前缀打错或共享被改名时，宁可整轮不产出删除候选，
                     // 也不能把它读成"这个目录空了"，那会伪装成全库被删。
@@ -92,7 +112,7 @@ class NasScanner(
             frontier = next
         }
 
-        return NasScanResult(identities, lastModified, mediaFiles, directoriesVisited, problems, pruned, fresh)
+        return NasScanResult(identities, lastModified, mediaFiles, directoriesVisited, problems, pruned, prunedRoots.toList(), fresh)
     }
 
     /**
@@ -105,6 +125,7 @@ class NasScanner(
         directory: NasPath,
         entries: List<NasItem>,
         previous: DirSnapshots,
+        carryIndex: ScanPruning.CarryIndex,
         enqueue: MutableList<NasPath>
     ) {
         val selfMtime = entries.firstOrNull { it.path == directory }?.lastModified?.let(NasDates::parseMillis)
@@ -126,9 +147,11 @@ class NasScanner(
                     // 跳过 ≠ 当它不存在：必须把**整棵子树**上次的内容原样喂回同一套统计。
                     // 只回放这一层是不够的 —— 相册目录本身往往不放文件，照片都在月份子目录里，
                     // 少回放一层就会少一批身份，规划器把它读成"NAS 上删了"，进而去删手机上的原件。
-                    val carried = ScanPruning.carryForward(item.path, previous)
+                    val carried = carryIndex.under(item.path)
                     pruned += carried.size
                     carried.forEach { (heldPath, held) ->
+                        // 名单与计数用同一批目录：凡是这轮回放、没真去 PROPFIND 的都列出来。
+                        prunedRoots += heldPath.value
                         fresh[heldPath] = held
                         held.entries.forEach { acceptFile(heldPath, it) }
                     }
@@ -164,6 +187,9 @@ class NasScanner(
 
     companion object {
         const val DEFAULT_CONCURRENCY = 8
+
+        /** 单目录最长等待；40s 足够极空间冷盘唤醒，又不会让 120s×3 拖死整层。 */
+        const val DEFAULT_DIRECTORY_TIMEOUT_MS = 40_000L
 
         val DEFAULT_EXTENSIONS = setOf(
             "jpg", "jpeg", "heic", "heif", "png", "gif", "webp", "dng",

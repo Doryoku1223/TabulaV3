@@ -70,9 +70,8 @@ class NasPreferences(context: Context) {
         get() = prefs.getStringSet(KEY_IGNORED_IDENTITIES, emptySet())?.toSet() ?: emptySet()
         set(value) = prefs.edit().putStringSet(KEY_IGNORED_IDENTITIES, value).apply()
 
-    var quarantineRetentionDays: Int
-        get() = prefs.getInt(KEY_QUARANTINE_DAYS, 30)
-        set(value) = prefs.edit().putInt(KEY_QUARANTINE_DAYS, value).apply()
+    // 这里曾有「隔离区保留天数」：从没被读过，也不做自动清理，却让界面文案承诺「30 天可还原」。
+    // r172 把承诺改成指向真实存在的「逐项放回 / 手动删除」，死设置一并删掉。
 
     /**
      * NAS 功能总开关。关掉时，连接设置与「整理范围 → NAS」整段都不出现 ——
@@ -114,6 +113,11 @@ class NasPreferences(context: Context) {
     var lastScanAtMillis: Long
         get() = prefs.getLong(KEY_LAST_SCAN_AT, 0L)
         set(value) = prefs.edit().putLong(KEY_LAST_SCAN_AT, value).apply()
+
+    /** 上一次真正执行过同步动作（执行/rebase/清理/逐项放行）的时刻，0 = 一次都没执行过。 */
+    var lastSyncAtMillis: Long
+        get() = prefs.getLong(KEY_LAST_SYNC_AT, 0L)
+        set(value) = prefs.edit().putLong(KEY_LAST_SYNC_AT, value).apply()
 
     fun policy(): SyncPolicy = SyncPolicy.default().copy(
         phoneDelete = if (prefs.getBoolean(KEY_MIRROR_PHONE, false)) PhoneDeletePolicy.MIRROR else PhoneDeletePolicy.PHONE_ONLY,
@@ -158,11 +162,11 @@ class NasPreferences(context: Context) {
         private const val KEY_ALLOW_BULK = "allow_bulk_mirror"
         private const val KEY_SYNC_FOLDERS = "sync_folders"
         private const val KEY_IGNORED_IDENTITIES = "ignored_identities"
-        private const val KEY_QUARANTINE_DAYS = "quarantine_days"
         private const val KEY_NAS_ENABLED = "nas_enabled"
         private const val KEY_QUARANTINE_COUNT = "quarantine_count"
         private const val KEY_AUTO_SCAN_INTERVAL = "auto_scan_interval"
         private const val KEY_LAST_SCAN_AT = "last_scan_at"
+        private const val KEY_LAST_SYNC_AT = "last_sync_at"
 
         private const val DEFAULT_ENDPOINT = "http://192.168.6.110:5005"
         private const val DEFAULT_PHOTOS_PATH = "网盘备份/手机/diting/diting相册备份"
