@@ -12,6 +12,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
@@ -431,33 +432,46 @@ fun SwipeableViewerOverlay(
                 swipeGestureEnabled, pagerState.currentPage, currentImage?.key,
                 onDeleteImage, onClassifyImage
             ) {
-                // 垂直处置手势只在「未缩放 + 入场完成 + 至少一个动作回调」时启用；
-                // 缩放态的单指拖动已被页内消费（SwipeableImagePage），这里天然收不到。
+                // 垂直处置手势只在「未缩放 + 入场完成 + 至少一个动作回调」时启用。
+                // 用 **Initial pass** 手写而不是 detectVerticalDragGestures（Main pass）：
+                // 视频页是 AndroidView（PlayerView），Main pass 下事件先被原生表面吃掉，
+                // Initial 让祖先先看到事件——垂直主导且过半阈值后才消费抢占，
+                // 未到阈值前不消费，播放器的点击/进度条交互不受影响（r181 视频手势修复）。
                 if (!swipeGestureEnabled) return@pointerInput
                 val thresholdPx = 180f
-                var totalY = 0f
-                var totalX = 0f
-                detectVerticalDragGestures(
-                    onDragStart = { totalY = 0f; totalX = 0f; swipeHint = 0f },
-                    onVerticalDrag = { change, dragAmount ->
-                        totalY += dragAmount
-                        totalX += change.positionChange().x
-                        change.consume()
-                        swipeHint = (totalY / thresholdPx).coerceIn(-1f, 1f)
-                    },
-                    onDragEnd = {
-                        swipeHint = 0f
-                        val image = images.getOrNull(pagerState.currentPage)
-                        if (image != null &&
-                            kotlin.math.abs(totalY) > thresholdPx &&
-                            kotlin.math.abs(totalY) > kotlin.math.abs(totalX) * 1.2f
-                        ) {
-                            if (totalY < 0) onDeleteImage?.invoke(image)
-                            else onClassifyImage?.invoke(image)
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    var totalY = 0f
+                    var totalX = 0f
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        if (!event.changes.any { it.pressed }) break
+                        var dy = 0f
+                        var dx = 0f
+                        event.changes.forEach {
+                            dy += it.positionChange().y
+                            dx += it.positionChange().x
                         }
-                    },
-                    onDragCancel = { swipeHint = 0f }
-                )
+                        totalY += dy
+                        totalX += dx
+                        swipeHint = (totalY / thresholdPx).coerceIn(-1f, 1f)
+                        // 垂直主导且过半阈值：抢占（消费），防止视频表面把拖动吃掉
+                        if (kotlin.math.abs(totalY) > thresholdPx / 2 &&
+                            kotlin.math.abs(totalY) > kotlin.math.abs(totalX)
+                        ) {
+                            event.changes.forEach { it.consume() }
+                        }
+                    }
+                    swipeHint = 0f
+                    val image = images.getOrNull(pagerState.currentPage)
+                    if (image != null &&
+                        kotlin.math.abs(totalY) > thresholdPx &&
+                        kotlin.math.abs(totalY) > kotlin.math.abs(totalX) * 1.2f
+                    ) {
+                        if (totalY < 0) onDeleteImage?.invoke(image)
+                        else onClassifyImage?.invoke(image)
+                    }
+                }
             },
         contentAlignment = Alignment.TopStart
     ) {

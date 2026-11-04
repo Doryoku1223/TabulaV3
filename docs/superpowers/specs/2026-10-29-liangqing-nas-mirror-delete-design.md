@@ -3176,3 +3176,17 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
 - 验证：compileDebugKotlin 零错；GATE 全量；aapt2 171/0.53.23；UI 效果（分组标题+chip）留用户
   手动验（模拟器 zzlqBBB 5 张可快速试）。
 - 出货包 两清-r180-宫格按天月年分组-0.53.23.apk（versionCode 171）。
+
+181. ✅ **r181（夜间任务G）查看器手势的视频修复：Initial pass 抢占 + 视频可达性的结构性发现**
+- **实锤缺口**：视频页用 AndroidView（PlayerView），Main pass 下原生表面先吃事件——**r179 的手势在视频上失效**，而用户明确要「图片或者视频」。
+- **修复**：处置手势从 detectVerticalDragGestures（Main pass）改为 **awaitEachGesture + PointerEventPass.Initial 手写**——祖先先于子视图看到事件；**垂直主导且过半阈值（90px）才消费抢占**，未到阈值前不消费，播放器的点击/进度条交互不受影响。图片路径行为不变（未缩放时页内不消费单指拖动，两种 pass 等价）。
+- **结构性发现（更重要，待产品决策）**：**当前没有任何用户路径能在手势启用的查看器里打开视频**——
+  ①相册页排除视频（`photosForAlbums = visibleImages.filterNot { isVideo }`）；
+  ②纯视频桶不产生相册瓦片（getAllBucketsWithInfo 只查图片表）；
+  ③牌堆用自己的卡堆查看器（不走 SwipeableViewerOverlay）；
+  ④手机独有清单走 RemoteViewerEntry 管线（无本地 ImageFile）。
+  即：组件层视频手势已修好，但要真正可用需要 ①相册页显示视频 或 ②牌堆换统一查看器 等——**转明早拍板**。
+- **验证**：图片手势回归（组件层等价论证）；视频手势因上述结构性原因无法在既有入口实测（播种
+  lqv178 纯视频桶验证了②后已清理——目录与 MediaStore 行均清零）；GATE PASS 620/0/0/8；
+  aapt2 172/0.53.24；真机掉线未装。
+- 出货包 两清-r181-查看器手势视频修复-0.53.24.apk（versionCode 172）。
