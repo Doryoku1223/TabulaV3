@@ -1243,7 +1243,9 @@ private fun AlbumContentView(
                 },
                 text = {
                     Text(
-                        text = "确定要删除选中的 ${selectedImageIds.size} 张图片吗？\n\n此操作将永久删除图片，无法恢复。",
+                        // r184：r174 起这里的删除走 softDeleteToRecycleBin（可从回收站还原），
+                        // 旧文案「永久删除，无法恢复」是失实的——按实际行为改。
+                        text = "确定要把选中的 ${selectedImageIds.size} 张图片移入回收站吗？\n\n移入后可在回收站还原。",
                         color = if (isDarkTheme) Color(0xFFAEAEB2) else Color(0xFF3C3C43)
                     )
                 },
