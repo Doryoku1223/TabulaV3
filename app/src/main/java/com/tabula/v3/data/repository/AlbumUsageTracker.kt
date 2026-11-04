@@ -310,6 +310,15 @@ class AlbumUsageTracker(private val context: Context) {
     }
 
     /**
+     * 当前仍处于锁定期内的图集 id 集合。
+     * 排序读的是这个，不是使用得分 —— 得分只在有归类记录时才有值，纯拖动的用户拿不到分。
+     */
+    fun lockedAlbumIds(): Set<String> {
+        val now = System.currentTimeMillis()
+        return manualOrderLocks.filterValues { it > now }.keys
+    }
+
+    /**
      * 检查是否有任何图集处于手动排序锁定状态
      */
     fun hasAnyManualOrderLock(): Boolean {

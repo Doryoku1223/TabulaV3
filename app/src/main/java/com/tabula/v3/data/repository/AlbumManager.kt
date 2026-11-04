@@ -54,6 +54,30 @@ class AlbumManager(private val context: Context) {
                 .thenBy { it.order }
                 .thenBy { it.name }
 
+        /**
+         * 手动锁内的顺序 = 用户拖出来的那份 `order`（`reorderAlbums` 逐位写进元数据的就是它）。
+         *
+         * r163 这里一度改成按使用得分排，但得分只对"有归类记录"的图集产值：纯拖动、没归类过的
+         * 用户 records 是空的，全员并列 0 分，稳定排序于是退化成 bucket 查询顺序 ——
+         * 表现为"拖完一刷新就弹回原样"（r169 报障，模拟器播种 manualLocks + order 复现）。
+         */
+        internal val manualOrderComparator: Comparator<Album> =
+            compareBy<Album> { it.order }.thenBy { it.name }
+
+        /**
+         * 图集在界面上的最终排列：被锁住的排在前面并保持用户拖出来的顺序，
+         * 其余（锁之后新建的、没被这次拖动覆盖的）按默认排序跟在后面。
+         */
+        internal fun albumsForDisplay(
+            allAlbums: List<Album>,
+            lockedIds: Set<String>
+        ): List<Album> {
+            if (lockedIds.isEmpty()) return allAlbums.sortedWith(defaultOrderComparator)
+
+            val (locked, unlocked) = allAlbums.partition { it.id in lockedIds }
+            return locked.sortedWith(manualOrderComparator) + unlocked.sortedWith(defaultOrderComparator)
+        }
+
         @Volatile
         private var instance: AlbumManager? = null
 
@@ -723,27 +747,12 @@ class AlbumManager(private val context: Context) {
             // 5. 合并两个来源的图集列表
             val allAlbums = albumsFromSystem + emptyAlbumsFromMetadata
             
-            // 6. 排序：手动锁定优先，其余一律按图集张数倒序
-            val usageScores = usageTracker.getAlbumScores()
-            val hasManualLock = usageTracker.hasAnyManualOrderLock()
+            // 6. 排序：被手动锁住的排在前面并保持拖出来的顺序，其余按张数倒序
+            val lockedIds = usageTracker.lockedAlbumIds()
+            val albums = albumsForDisplay(allAlbums, lockedIds)
 
-            val albums = if (hasManualLock) {
-                // 手动锁定中：锁定集合按锁定时写入的相对顺序（得分越大越靠前）排在前面，
-                // 没锁定的（比如锁定之后新建的图集）按默认排序跟在后面。
-                val (lockedAlbums, unlockedAlbums) = allAlbums.partition {
-                    usageTracker.isManualOrderLocked(it.id)
-                }
-                lockedAlbums.sortedByDescending { usageScores[it.id] ?: 0.0 } +
-                    unlockedAlbums.sortedWith(defaultOrderComparator)
-            } else {
-                // 原先这里有一条「有使用记录 → 按频率得分排」的分支，已退役：
-                // 得分随时间衰减、用户看不见也解释不了，界面上的「智能排序」开关
-                // 并没有接线到这条分支，实测结果与文案不符。
-                allAlbums.sortedWith(defaultOrderComparator)
-            }
-            
             _albums.value = albums
-            Log.d(TAG, "Refreshed ${albums.size} albums from system (${albumsFromSystem.size} with images, ${emptyAlbumsFromMetadata.size} empty), hasManualLock=$hasManualLock, usageScores=${usageScores.size}")
+            Log.d(TAG, "Refreshed ${albums.size} albums from system (${albumsFromSystem.size} with images, ${emptyAlbumsFromMetadata.size} empty), locked=${lockedIds.size}")
         } catch (e: Exception) {
             Log.e(TAG, "Error refreshing albums from system", e)
         }

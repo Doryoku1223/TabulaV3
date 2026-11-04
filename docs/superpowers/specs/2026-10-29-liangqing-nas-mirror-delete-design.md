@@ -2902,3 +2902,72 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
 - **安全边界**：这台模拟器连的是**真 NAS**（`sata11-13689098019`，30042 项、隔离区 2126 项）。
   本轮只做过扫描（PROPFIND 读），**没有点过任何执行**，凭据也没进日志或文档。
 - 出货包 两清-r168-NAS安全三件套-0.53.13.apk（**包内实测** versionCode 161 / 0.53.13-liangqing）。
+
+169. ✅ **r169：拖动排序不再弹回（锁内按 `order` 排）+ 标签首尾行只切外沿圆角（用户追加报障）**
+- **用户 2026-11-04 三条**：①图库里拖动「手机图集」瓦片自定义排序会失效；
+  ②设置→图集标签管理→拖动调整顺序也不起作用；
+  ③「标签排序与显示」里首行和尾行的**四个角都切了圆角**，和整体不协调。
+
+**①② 同一个根因，先取证再动手（systematic-debugging）**
+- 两处都走 `onReorderAlbums` → `AlbumManager.reorderAlbums()`，也**都读同一个 `_albums` 流**。
+  写入侧是好的：`reorderAlbums` 逐位写 `metadata[name].order = index`（系统图集 `id == name`，
+  所以传 `album.id` 没有串味；这点一开始怀疑过，读 `refreshAlbumsFromSystem:683` 排除了），
+  再 `usageTracker.setManualOrderLock(albumIds)` 落锁。
+- **读侧坏了**：r163 把"有手动锁"的分支改成
+  `lockedAlbums.sortedByDescending { usageScores[it.id] ?: 0.0 }`，
+  而 `getAlbumScores()` 的外层循环是 `usageRecords.groupBy { it.albumId }` ——
+  **只对"有归类记录"的图集产值**。纯拖动、没归类过的用户 `album_usage.json` 是
+  `{"records":[],"manualLocks":{...}}`，全员拿不到分 → 0.0 并列 → 稳定排序退化成
+  `albumsFromSystem` 的 bucket 查询顺序（看起来就是"按张数"）。有记录的那批更糟：
+  `scores = Double.MAX_VALUE - (lockUntil - now)`，锁的截止时间按 index 递减，
+  于是**得分随 index 递增**，倒序排出来恰好是拖出来的顺序**反过来**。
+- **复现（不用手指，直接播种"拖完该留下的状态"）**：往模拟器写
+  `albums_metadata.json` 的 `order` = `[zzlqA=0, Pictures=1, Camera=2, zzlqCC=3, zzlqBBB=4]`
+  （刻意与张数倒序相反）+ 五条递减 `manualLocks`，冷启动后屏幕实际是
+  **[zzlqBBB(5), zzlqCC(3), zzlqA, Pictures, Camera]** —— 拖出来的顺序被彻底丢掉。
+  锁定分区本身是生效的（这五个都排在那 502 个 0 张前面），错的是**分区内部**的次序。
+- **r167 让报障变频繁**：下拉刷新现在会 `await` 相册重读，等于每次刷新都必过一次
+  `refreshAlbumsFromSystem` —— 拖完一刷新就弹回，用户当然说"不起作用"。
+- **修法**：把排列规则抽成纯函数 `AlbumManager.albumsForDisplay(allAlbums, lockedIds)`：
+  锁内按 `manualOrderComparator = compareBy { it.order }.thenBy { it.name }`
+  （`order` 就是 `reorderAlbums` 刚写下的那份，元数据落盘、跨重启），
+  其余按 `defaultOrderComparator`（张数倒序）跟在后面；锁集合改读新加的
+  `AlbumUsageTracker.lockedAlbumIds()`，不再拿使用得分冒充排序依据。
+  这才是 r163 之前的语义（`compareBy { order }` 曾经是第二比较键），只是现在默认分支
+  保持张数倒序、且规则可单测。
+- **③ 圆角**：`TagOrderDraggableRow` 以前 `cornerShape = if (slot==0 || slot==lastIndex) 16.dp`
+  然后四个角一起套 → 首行底部、尾行顶部也被切圆，和第二行之间留出一道内凹。
+  改成 `slot==0` 只切 `topStart/topEnd`、`slot==lastIndex` 只切 `bottomStart/bottomEnd`、
+  单行时四个角、中间行 0dp；**clip 与阴影仍共用同一个 `rowShape`**（r166 的规矩没破）。
+- **测试**：`AlbumDefaultOrderTest` 补 4 条（拖出来的顺序压过张数、锁内无 order 的新图集排末尾、
+  未锁的按张数跟在后面、无锁时整体回默认）。全量 **577 / 0 failures / 8 skipped**（r168 是 573）。
+- **实测证据（都是改完之后重新装机跑的，包内 162 / 0.53.14）**：
+  · **A/B 同状态对比**：同一份播种状态，改前 `[zzlqBBB, zzlqCC, zzlqA, Pictures, Camera]`，
+    改后 `[zzlqA, Pictures, Camera, zzlqCC, zzlqBBB]` —— 正是播种的 `order 0..4`。
+  · **标签页真拖一次**：`input draganddrop 110 710 110 986 7000` → logcat
+    `Reordered 507 albums and set manual order lock`，屏幕由
+    `[zzlqBBB, zzlqCC, Camera, Pictures, zzlqA]` 变 `[zzlqCC, Camera, zzlqBBB, Pictures, zzlqA]`
+    （首项挪到第 3 位）；`album_usage.json` 落了 507 条递减锁。
+  · **冷启动不弹回**：`am force-stop` + 重启，logcat `Refreshed 507 albums ... locked=507`，
+    图库瓦片顺序仍是 `[zzlqCC, Camera, zzlqBBB, Pictures, zzlqA]`（5 张的 `zzlqBBB` 稳在第 3 位，
+    没被张数抢回第一）。
+  · **图库瓦片也真拖一次**：`draganddrop 500 695 700 695 5200` → `onDragStart` +
+    `Reordered 507 albums ...`，`[zzlqCC, Camera, …]` 变 `[Camera, zzlqCC, …]`。
+  · **③ 双主题各一张**：浅色 `tag_light.png` / 深色 `tag_dark.png`，首行只切上两角，
+    与第二行严丝合缝，整组读起来是一张卡片。
+  · 门禁：全量 `assembleDebug --rerun-tasks` dexdump 最高仍是 `DeckScreen` **242**，
+    `AlbumTagManagementScreen` **157**、`TagOrderItem` 118 均未涨。
+- **⚠️ 没测到的**：**尾行的下两角**没截到图 —— 模拟器有 507 个图集，滚到列表末尾不现实
+  （r163 就栽在这上面），已进第 8 节真机待验表；真机图集数正常，一屏或几屏就能看到。
+  注入手势本身也是坑：图库瓦片那条 `detectDragGesturesAfterLongPress` 后面挂了
+  **600ms 进多选的定时器**，`hasDragged` 阈值 40px，而长按等待期又不能越过 touchSlop，
+  所以 `draganddrop` 的 duration 必须落在窄窗口里（本轮实测 200px / 5200ms 成功，
+  345px / 8.8s 与 6000ms 的几版都进不了拖动）；标签页没有这个定时器，7000ms / 276px 即可。
+- **实验卫生**：播种与两次真拖动都改写过 `albums_metadata.json` / `album_usage.json`，
+  **动手前各备份一份，验完 `am force-stop` 后原样写回**，收尾核对
+  `{"records":[],"manualLocks":{}}` 且 `locked=0`、顺序回到张数倒序。没碰真机照片。
+- **顺带发现（本轮未改）**：`getAlbumScores()` / `hasAnyManualOrderLock()` /
+  `isManualOrderLocked()` 在主代码里已零调用（只剩 `AlbumUsageTrackerResetTest` 断言重置），
+  `recordUsage()` 仍在两处写记录但没人读 —— 频率得分这条链在 r163 退役后已是**只写不读**。
+  清它要动到持久化格式，另开一轮更稳妥。
+- 出货包 两清-r169-拖动排序不再弹回与标签行收边-0.53.14.apk（**包内实测** versionCode 162 / 0.53.14-liangqing）。

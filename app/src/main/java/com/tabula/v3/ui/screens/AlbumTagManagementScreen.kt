@@ -1151,12 +1151,15 @@ private fun TagOrderDraggableRow(
         label = "tag_order_shift"
     )
     val slot = dragState.effectiveIndexOf(index)
-    val cornerShape = if (slot == 0 || slot == lastIndex) 16.dp else 0.dp
+    // 只切**整组的外沿**：首行切上两角、尾行切下两角。四个角一起切会在首行与第二行之间
+    // 留出一道内凹，看起来像一行被咬了一口（r169 报障），而中间行本来就是直角。
+    val rowShape = when {
+        slot == 0 && slot == lastIndex -> RoundedCornerShape(16.dp)          // 只有一行
+        slot == 0 -> RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
+        slot == lastIndex -> RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp)
+        else -> RoundedCornerShape(0.dp)
+    }
     // 阴影轮廓必须和这一行**实际画出来的圆角**一致，否则中间行（直角）会拖出一圈圆角阴影
-    val rowShape = RoundedCornerShape(
-        topStart = cornerShape, topEnd = cornerShape,
-        bottomStart = cornerShape, bottomEnd = cornerShape
-    )
     var rowTopScreenY by remember { mutableFloatStateOf(0f) }
 
     Column(
