@@ -1,9 +1,9 @@
 # 两清（LiangQing）交接文档
 
-> 最后更新：2026-11-04 · 当前提交 r163 · 最新包 `两清-r163-图集默认按张数与长按拖动排序-0.53.8.apk`
+> 最后更新：2026-11-04 · 当前提交 r164 · 最新包 `两清-r164-图集瓦片长按去灰块-0.53.9.apk`
 > 仓库根目录：`C:\Users\Xingcong\Documents\Qoder\2026-10-29\79e8bb2c`
-> 分支：`master` · 版本：`versionCode = 156`，`versionName = "0.53.8-liangqing"`（**包内实测**，见第 3.1 节）
-> 单测基线：**559 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 163 条**
+> 分支：`master` · 版本：`versionCode = 157`，`versionName = "0.53.9-liangqing"`（**包内实测**，见第 3.1 节）
+> 单测基线：**559 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 164 条**
 
 ---
 
@@ -19,15 +19,19 @@ Kotlin + Jetpack Compose + Room + Coil，`minSdk 31` / `targetSdk 36`。
 
 ### 0.1 换手速览（新 agent 第一个 10 分钟）
 
-**现在在哪**：r163 已出货（`versionCode 156 / 0.53.8-liangqing`），单测 **559 / 0 failures / 8 skipped**，
-spec 到 **第 163 条**。真机（无线 adb，23127PN0CC）装的还是
+**现在在哪**：r164 已出货（`versionCode 157 / 0.53.9-liangqing`），单测 **559 / 0 failures / 8 skipped**，
+spec 到 **第 164 条**。真机（无线 adb，23127PN0CC）装的还是
 **r139**——r140 以来 20+ 轮改动都没上真机，**下次连真机第一件事补装最新包**并按 8.1 表过一遍。
-模拟器 `emulator-5554` 在线，装的是 r163 包（默认排序与拖动都已目视验证）。
+模拟器 `emulator-5554` 在线，装的是 r164 包（本轮冷启重启过一次 AVD，之后正常）。
 
 **2026-11-04 拍板记录**：U6 归类勾标 → r160 已做 ✅；系统相册区接回 → **不做** ✅；NAS 备份状态提示 →
 **不做**（伪需求）✅；③标签排序 → **全局默认改成按张数** + **长按行拖动**，r163 已做 ✅；
-④NAS 优化 25 条 → 四簇全要，拆成 r165（安全三件套）/r166（静默失败）/r167（性能流量）/r168（状态文案）；
-⑤下拉刷新 → **拆开：圈只等相册，NAS 改后台扫**，r164 待做。
+④NAS 优化 25 条 → 四簇全要，拆成 **r166 安全三件套** / **r167 静默失败** / **r168 性能流量** /
+**r169 状态文案**（原 r165–r168，因插入 r164 灰块修复整体后移一位）；
+⑤下拉刷新 → **拆开：圈只等相册，NAS 改后台扫** → **r165**（原 r164）。
+**新增待拍板两条（r164 收尾时挂出）**：①全 App 还有 ~34 处 Material 默认水波纹（列表行/按钮/四清单/回收站），
+要不要跟瓦片一起清成 `indication = null`；②拖动抬起时的 `shadowElevation` 没给 `shape`，阴影是矩形
+（深色底实测几乎看不见，不是用户报的那块），要不要一行 `shape = RoundedCornerShape(16.dp)` 收掉。
 
 **最该做的三件事（按顺序）**
 1. 跑基线：`cmd //c ".\\gradlew.bat :app:testDebugUnitTest --rerun-tasks --console=plain"`，确认 559/0/8。
@@ -186,6 +190,13 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 - 当前：`versionCode = 156`，`versionName = "0.53.8-liangqing"`（r146 起包内版本与文件名重新对上，见 3.1）
 - ⚠️ **r131–r145 的包内部全是 `0.51.8 / versionCode 125`**（文件名与提交信息里的 0.51.9～0.52.11 从未写进构建文件）。
   想知道某个包真实是什么版本，用 `aapt2 dump badging`，别信文件名。
+- r164 已于 2026-11-04 出货：`两清-r164-图集瓦片长按去灰块-0.53.9.apk`（spec 164；
+  **图库长按瓦片不再出现矩形灰色色块**：根因是瓦片的 `clickable` 用了 Material **默认水波纹**，而它挂在
+  未 clip 的整列 Column（封面+名称+张数）上 → 灰块从圆角封面溢到文字。改 `CategorizedAlbumsView.kt` 6 处
+  （AppAlbumGridCard 两分支 / NasGalleryTile / CreateAlbumCard / SystemBucketRow / OtherAlbumsCard）
+  为 `indication = null` + 独立 interactionSource，按下反馈只留 `lightTap`（与本 App 22 处既有约定一致）。
+  **A/B 用"按下后 0.2 秒抢帧"**实拍对照（改前有块 / 改后无块），并复验点按仍能开相册、长按仍能进多选。
+  单测 559/0/8；dexdump 全量 DeckScreen 242 不变）
 - r163 已于 2026-11-04 出货：`两清-r163-图集默认按张数与长按拖动排序-0.53.8.apk`（spec 163；
   ① **全局默认排序改成按图集张数倒序**（退役"使用频率得分"分支，比较器集中到 `AlbumManager.defaultOrderComparator`），
   模拟器实测图库网格 bounds 行序 64→9→5→3→1→0；② **标签排序上下按钮改成长按行拖动**
@@ -410,6 +421,10 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
   管住图库网格 + 下滑归档标签两处。用户唯一能改变顺序的入口是 设置→图集标签管理→**长按行拖动**，
   拖完写手动锁（保持天数 = 「拖动排序保持」，默认 7 天），到期自动回落成按张数倒序。
   ⚠️ 历史上那条"按使用频率得分自动排序"已退役，**页面上不再有「智能排序」一节**（4 个 `smartSort*` 偏好里 3 个是死的，已删）。
+- **按下反馈约定（r164 定）**：**瓦片/图集卡片这一族一律 `indication = null`**（按下只给 `HapticFeedback.lightTap`），
+  因为 Material 默认水波纹会画在整列（封面+名称+张数）的矩形边界上，从圆角封面溢到文字变成灰块。
+  新加卡片型可点元素时照这条写：`clickable(interactionSource = remember { MutableInteractionSource() }, indication = null)`。
+  ⚠️ 列表行/按钮目前仍保留默认波纹（全 App 还有 ~34 处），**是否一起清待用户拍板**（见第 8 节）。
 - **四份清单并入图库**：NAS 独有 / 手机独有 / 大小不同 / 隔离区，数量实时
   （隔离区 PROPFIND 计数，失败保留旧值并自动重试）。**瓦片一行三个**（FlowRow，封面 =(屏宽-32-24)/3
   铺满，隔离区换行）。
@@ -498,6 +513,7 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 | r161 | **全 App 死符号清仓**：11 个零引用 private 符号实锤，删 8 个净删 116 行（AlbumManager undo 旧家族整链 + AlbumMapping 连坐 + AlbumDialogs 两构件 + Theme 两色值），dex 复查确认。GenieEffect 等 4 文件 6 个死符号因脚本切割风险留 Edit 手工。**教训：脚本切割只用 KDoc-to-KDoc 锚或单行声明**。spec 161 |
 | r162 | **夜间冷启动不再闪白 + 手机图集瓦片字号对齐 NAS 四格**：窗口背景此前无 `windowBackground`、无 `values-night/`，深色只在 Compose 层决定 → values/values-night 双色 + `Theme.TabulaV3.Light/.Dark` + `MainActivity.applyWindowTheme()`（super.onCreate 前按偏好定色）。A/B 设备端连拍实测 250→26。字号：主路径 `AppAlbumGridCard`/`CreateAlbumCard` 抬到 Body/Caption（实测两处标题+副标题同 63px）；**顺带实锤 r107/r111 的基准 `AppAlbumCard` 是 `hideHeaders=false` 死路径**（`CreateAlbumCardHorizontal`、`DraggableAlbumsGrid.kt` 同为零引用死件） |
 | r163 | **图集默认排序改按张数倒序 + 标签排序改长按拖动**（用户报障③）：`refreshAlbumsFromSystem` 的"使用频率得分"分支退役（它就是"没默认按张数"的真凶），比较器集中成 `AlbumManager.defaultOrderComparator`（张数↓→order↑→名称↑，新增 4 例单测）；`AlbumTagManagementScreen` 删上下按钮，改 `detectDragGesturesAfterLongPress` 行拖动 + 边缘自动滚动 + 让位弹簧 + 圆角按视觉位次。**「智能排序」整节是装饰品**：4 个 `smartSort*` 偏好写了没人读 → 删 3 个，`smartSortLockDays` 改名 `manualOrderLockDays` 并**首次真正接线**到 `setManualOrderLock`，界面改叫「拖动排序保持」。模拟器实测：网格 64→9→5→3→1→0；拖 5 张的到 1 张后面并落盘 `manualLocks`、重启仍生效 |
+| r164 | **图库长按瓦片不再出现矩形灰色色块**：根因是瓦片 `clickable` 用了 Material **默认水波纹**，而波纹画在未 clip 的整列 Column（封面+名称+张数）上，于是从圆角封面溢到下面文字形成直角灰块；全工程没有 `LocalIndication` 覆写、另有 22 处早已 `indication = null`，只有图集这一族漏了。改 `CategorizedAlbumsView.kt` 6 处（AppAlbumGridCard 两分支 / NasGalleryTile / CreateAlbumCard / SystemBucketRow / OtherAlbumsCard）。**取证方法记一笔**：抢在长按前 0.2 秒 `exec-out screencap` 才拍得到波纹，设备端循环截图在按住期间帧帧相同（拍不到） |
 
 ### 7.1 如何复查「闪退但没栈」类问题（r120 的方法，务必保留）
 
@@ -542,6 +558,8 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 | ~~P2~~ | ~~「重置排序」是假按钮~~ | ✅ r117 补实、**r151 才真修好**：`resetAlbumOrder()` 先只清了手动锁，而"无锁但有使用记录"时排序按频率得分走 —— 重置当帧生效、重启就弹回（r151 模拟器复现）。现在同时调 `clearAllUsageRecords()`，实测重启后顺序保持 | `MainActivity:1411` `onResetTagSorting` 只弹「排序已重置」，`albumManager.resetAlbumOrder()` 方法不存在（代码里自己注释了）。同上：实现或撤掉 |
 | ~~P3~~ | ~~手机独有清单绕过 App 回收站~~ | ✅ **r124 彻底修复（spec 122）**：用户拍板与相册一致——删除改走 `performDeleteBatch` 软删链路（App 回收站 + createDeleteRequest），文案改回「移入回收站」，列表按回收站过滤。端到端待真机复验 | `PhoneOnlyCollectionScreen` → `PhoneDeletion` → 系统 trash（`NeedsUserConsent`），**不经 App 回收站**，与 r114「统一软删」不一致。语义上可辩护（"手机上多出来的"直接进系统回收站更省一步），但需要明确成文，否则下次又会当成 bug |
 | **P4** | 相册页两个上下文菜单仍是 Material 默认 | `AlbumViewScreen:640`（更多）/`:1580`（设为封面）用的是 `DropdownMenu`，虽已手工深色化，但和 r116 统一的底部面板形态不同。它们是**上下文菜单不是筛选**，性质不同，暂未改 —— 若要彻底统一可一并换 |
+| **P5** | 列表行 / 按钮的 Material 水波纹要不要跟瓦片一起清掉（**待用户拍板**，r164 挂出） | r164 只改了图集瓦片这一族（6 处 `indication = null`）。全 App 还有 **~34 处**默认波纹：`SettingsScreen` 4、`NasSyncScreen` 4、`RecycleBinScreen` 3、`AboutScreen` 3、`DeckGalleryGrid` 2、`AlbumViewScreen` 2、`MediaInfoSheet`/`AlbumSelectionSheet`/`AlbumDialogs`/`AlbumCleanupScopePage` 各 2，其余各 1。行和按钮上有波纹是 Material 常态，**用户没报**，所以先问不动手；一句 `grep -rn "\.clickable {" app/src/main/java \| grep -v indication` 可复现清单 |
+| **P6** | 拖动抬起的阴影是矩形（**待用户拍板**，r164 顺带查清但没改） | `CategorizedAlbumsView.kt` 网格拖动 `graphicsLayer { shadowElevation = 16f }` 没给 `shape`，阴影轮廓是矩形；`AlbumTagManagementScreen` 的 `TagOrderDraggableRow`（r163 新写）同样有 `shadowElevation = 12f` 未给 shape。**深色底上实测几乎看不见**（取样 `#000000`），不是用户报的那块灰。要改各加一行 `shape = RoundedCornerShape(16.dp)` |
 | ~~U6~~ | ~~牌堆下滑归类：标签条不标"该图已在此图集"~~ | ✅ **r160 已恢复（用户拍板，spec 160）**：三模式标签全部带勾——`AlbumDropTarget`（SWIPE_AUTO）chip 14dp 勾 / `FixedTagBar`（FIXED_TAP）13dp 勾 / `AlbumSelectionSheet`（LIST_POPUP）行尾 16dp 蓝勾。语义 = 当前照片 bucketDisplayName ↔ 图集 systemAlbumPath 末段；纯视觉不改行为。模拟器双模式视觉验证通过（弹层+常驻条截图） | 已做 |
 | ~~建议 6~~ | ~~回收站按来源相册分组~~ | ✅ r110 已做（spec 106）：纯函数 `RecycleGrouping.cells()` + 顶栏分组开关，模拟器播种 4 条跨 2 相册实测标题横跨整行、组顺序随排序方向 |
 | ~~建议 7~~ | ~~系统相册页补筛选栏~~ | ✅ r109 已实现（spec 105）：复用 `FilterChipMenu` + `CollectionFilters/Sorts` + `mediaFeatures`，查看器翻页范围改为筛选结果。**待真机验观感** —— 模拟器该 AVD 无系统相册分区，`onSystemBucketClick` 无入口 |
@@ -729,9 +747,34 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
 
 ---
 
-## 13. 交接时的即时状态（2026-11-04 · r163）
+## 13. 交接时的即时状态（2026-11-04 · r164）
 
-**r163（本轮）：图集默认按张数倒序 + 标签排序改长按拖动（用户报障第 3 条）**
+**r164（本轮）：图库长按瓦片的矩形灰色色块**
+- **取证方法（值得记）**：水波纹只在**按住的前几百毫秒**最明显，`adb exec-out screencap` 单次要 1–2 秒，
+  所以用「后台起 `input draganddrop x y x y 9000` 按住 → 0.2 秒后抢拍一帧」。
+  设备端循环截图（r162 那招）在这里反而**帧帧相同**拍不到 —— 因为拖动/选中的中间态是稳定的。
+- **根因**：Material 默认 indication 画在**整列 Column**（封面 + 名称 + 张数）的矩形边界上，
+  而这一列没有任何 clip → 灰块从圆角封面一路溢到下面的文字。全工程没有 `LocalIndication` 覆写，
+  另有 22 处早就 `indication = null`，只有图集这一族漏了。
+- **改动**：`CategorizedAlbumsView.kt` 6 处（`AppAlbumGridCard` 两分支 / `NasGalleryTile` /
+  `CreateAlbumCard` / `SystemBucketRow` / `OtherAlbumsCard`）→ `indication = null` + 独立 interactionSource，
+  按下反馈只留既有的 `lightTap`。死路径 `AppAlbumCard`/`CreateAlbumCardHorizontal` 没动。
+- **A/B 实测**：改前帧 `25_press_02.png` 有灰块（波纹溢到「lqf / 9 张」），改后帧 `29_after_press_02.png` 按住期间无块；
+  行为没退化 —— 退出多选后点瓦片仍进相册（dump 到「lqg / 10 张照片 / 宫格 列表 / 筛选栏」），长按仍进多选并开「批量操作」面板。
+- **踩到的坑（本轮）**：① 模拟器上一轮遗留的 2.7 万行删除把 `system_server` 拖进**崩溃循环**
+  （`Can't find service: window/input/activity`、`mCurrentFocus=null`、截图全黑），
+  `adb reboot` 也没救回来，最后 `adb emu kill` + 冷启 AVD 才恢复（40 秒起机）。
+  ② 为抢帧写的 `/sdcard/lqg/` 截图目录被 MediaStore 扫成一个 10 张的图集「lqg」，验证完已删目录 + 删行。
+  ③ 长按 1 秒会**自动进多选**，之后点瓦片是勾选不是打开 —— 验证「点按打开」前必须先点「退出选择」，
+  别把这种误判成回归（本轮我先误判过一次）。
+- 单测 **559 / 0 / 8**（纯视觉，无新逻辑）；dexdump 全量 `DeckScreen` **242 不变**，
+  改到的 `AppAlbumGridCard` 107 / `NasGalleryTile` 92 / `SystemBucketRow` 118 / `OtherAlbumsCard` 96 / `CreateAlbumCard` 91；
+  aapt2 **157 / 0.53.9**。
+- **挂出待拍板**：P5（其余 ~34 处水波纹要不要一起清）、P6（拖动抬起的矩形阴影，一行 `shape` 的事）。
+
+---
+
+**r163（日间）：图集默认按张数倒序 + 标签排序改长按拖动（用户报障第 3 条）**
 - **③默认排序**：真凶是 `refreshAlbumsFromSystem` 的**第二条分支** —— 只要归过类就有使用记录，
   有记录就按**频率得分**排，`order`/张数只当并列兜底，所以"从没默认按张数"。现在只剩两条：
   **手动锁 > `AlbumManager.defaultOrderComparator`（张数↓→order↑→名称↑）**。
@@ -787,11 +830,13 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
 1. ✅ r162 夜间冷启动白闪
 2. ✅ r162 瓦片字号不一致
 3. ✅ r163 标签排序：默认按张数倒序 + 长按行拖动（用户拍板「全局默认改成按张数」「长按行拖动」）
-4. ✅ 已拍板 → **四簇全要**，拆成四轮：**r165 安全三件套**（手机侧读空无熔断 / 部分失败→下轮误删手机原件 /
-   IntentSender 被覆盖且同步页不发）、**r166 静默失败与不可自助**、**r167 性能与流量**、**r168 状态与文案补齐**
-5. ⏳ 图库首页下拉刷新圈转太久 —— 已拍板「**拆开：圈只等相册，NAS 改后台扫**」→ **下一轮 r164**
+4. ✅ 已拍板 → **四簇全要**，拆成四轮：**r166 安全三件套**（手机侧读空无熔断 / 部分失败→下轮误删手机原件 /
+   IntentSender 被覆盖且同步页不发）、**r167 静默失败与不可自助**、**r168 性能与流量**、**r169 状态与文案补齐**
+   （⚠️ 编号整体后移一位：插入 r164 灰块修复后，原 r165–r168 → r166–r169）
+5. ⏳ 图库首页下拉刷新圈转太久 —— 已拍板「**拆开：圈只等相册，NAS 改后台扫**」→ **下一轮 r165**
    （要点：`scanAndPlan()` 现在**不是挂起的**，相册 reload 也要真挂起；NAS 段头部加「扫描中…」，结果自动回填；
    不推翻 r150 的"页面不动、只留指示器"；手动刷新被强制 `prune=false` 全量扫是根因，见 spec 162 附注）
+6. ✅ r164 图库长按瓦片的矩形灰色色块（用户追加报障；另挂出 P5/P6 两条待拍板，见第 8 节）
 
 ---
 

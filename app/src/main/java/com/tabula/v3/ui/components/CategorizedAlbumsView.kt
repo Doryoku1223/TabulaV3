@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -775,8 +776,13 @@ private fun AppAlbumGridCard(
     // ????????????
     var loadFailed by remember { mutableStateOf(false) }
 
+    // 按下反馈只留触感：Material 默认水波纹画在整列（封面+名称+张数）的矩形边界上，
+    // 会从圆角封面溢到下面的文字，看起来就是一块灰色矩形。
+    val tileInteractionSource = remember { MutableInteractionSource() }
     val clickModifier = if (onLongClick != null) {
         Modifier.combinedClickable(
+            interactionSource = tileInteractionSource,
+            indication = null,
             onClick = {
                 HapticFeedback.lightTap(context)
                 onClick()
@@ -787,7 +793,10 @@ private fun AppAlbumGridCard(
             }
         )
     } else {
-        Modifier.clickable {
+        Modifier.clickable(
+            interactionSource = tileInteractionSource,
+            indication = null
+        ) {
             HapticFeedback.lightTap(context)
             onClick()
         }
@@ -903,7 +912,10 @@ internal fun NasGalleryTile(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .width(coverSize)
-            .clickable {
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null
+            ) {
                 HapticFeedback.lightTap(context)
                 onClick()
             }
@@ -1036,6 +1048,8 @@ internal fun SystemBucketRow(
                 }
             )
             .combinedClickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
                 onClick = {
                     HapticFeedback.lightTap(context)
                     onClick()
@@ -1127,7 +1141,10 @@ private fun CreateAlbumCard(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
-            .clickable {
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null
+            ) {
                 HapticFeedback.lightTap(context)
                 onClick()
             }
@@ -1253,7 +1270,10 @@ internal fun OtherAlbumsCard(
             .padding(horizontal = 16.dp, vertical = 8.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(if (isDarkTheme) Color(0xFF1C1C1E) else Color.White)
-            .clickable {
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null
+            ) {
                 HapticFeedback.lightTap(context)
                 onClick()
             }

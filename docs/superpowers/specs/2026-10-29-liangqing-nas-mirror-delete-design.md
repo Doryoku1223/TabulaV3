@@ -2708,3 +2708,33 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
 - 单测 **559 / 0 failures / 8 skipped**（基线 555 + 新增 4）；dexdump 全量：`DeckScreen` **242**（未涨）、
   `AlbumTagManagementScreen` **157**、新行件 `TagOrderDraggableRow` **66**，全 App 仍无 ≥250 的函数。
 - 出货包 两清-r163-图集默认按张数与长按拖动排序-0.53.8.apk（**包内实测** versionCode 156 / 0.53.8-liangqing）。
+
+164. ✅ **r164：图库长按瓦片不再出现矩形灰色色块**
+- **用户追加报障**：「图库里面，长按瓦片，会出现一个矩形的灰色色块，不好看」。
+- **取证（先复现再下结论）**：`input draganddrop x y x y 9000` 起手按住不放 + **按下后 0.2 秒**抢拍一帧
+  （`adb exec-out screencap` 本身要 1–2 秒，所以只能靠"早开机抢窗口"，设备端循环截图在这里反而全帧相同）。
+  改前帧 `25_press_02.png` 实拍到：**灰色水波纹从圆角封面一路溢到下面的「名称 + N 张」文字区**，
+  边界是直角矩形 —— 与用户描述完全对上。
+- **根因**：瓦片的点击反馈用的是 Material **默认 indication**，而它挂在整列 `Column`（封面 + 名称 + 张数）上，
+  这一列**没有任何 clip** → 波纹按矩形边界画。全工程 **没有 `LocalIndication` 覆写**，
+  另有 22 处早就写了 `indication = null`，只有图集这一族漏了。
+- **修法（6 处，全部在 `CategorizedAlbumsView.kt`）**：`AppAlbumGridCard` 的两个分支（combinedClickable / clickable）、
+  `NasGalleryTile`、`CreateAlbumCard`、`SystemBucketRow`、`OtherAlbumsCard` 一律改成
+  `clickable(interactionSource = remember { MutableInteractionSource() }, indication = null)`，
+  按下反馈只留既有的 `HapticFeedback.lightTap` —— 与本 App 既有约定一致，不新造构件。
+  死路径 `AppAlbumCard` / `CreateAlbumCardHorizontal` 没动（r162 已实锤零引用）。
+- **A/B 实测（同一台模拟器同一时机）**：改后帧 `29_after_press_02.png` 按住期间**没有任何灰块**；
+  行为没退化：退出多选后点瓦片仍能进相册（dump 到「lqg / 10 张照片 / 宫格 列表 / 筛选栏」），
+  长按仍能进多选并打开「批量操作」面板。
+- **顺带查清但本轮没改**：拖动抬起那一下 `graphicsLayer` 设了 `shadowElevation = 16f` 却没给 `shape`，
+  阴影轮廓是矩形；但深色底上实测几乎看不见（像素取样 `#000000`），**不是**用户报的那块，
+  要改就一行 `shape = RoundedCornerShape(16.dp)`。
+  另外全 App 还有 ~34 处默认水波纹（列表行 / 按钮 / 四清单 / 回收站），**是否一起清需要用户拍板**
+  —— 行和按钮上有波纹是 Material 常态，未必是他想要的方向。
+- 单测 **559 / 0 failures / 8 skipped**（与 r163 基线一致，本轮纯视觉无新逻辑）；
+  dexdump 全量：`DeckScreen` **242 不变**，改动到的 `AppAlbumGridCard` 107 / `NasGalleryTile` 92 /
+  `SystemBucketRow` 118 / `OtherAlbumsCard` 96 / `CreateAlbumCard` 91。
+- 出货包 两清-r164-图集瓦片长按去灰块-0.53.9.apk（**包内实测** versionCode 157 / 0.53.9-liangqing）。
+- **模拟器备注**：本轮为抢帧往 `/sdcard/lqg/` 写过截图，被 MediaStore 扫成一个 10 张的图集「lqg」，
+  验证完已 `rm -rf` + `content delete` 掉；另外上一轮遗留的 2.7 万行视频删除把 `system_server` 拖进崩溃循环，
+  本轮**冷启重启过 AVD**（`emulator -avd tdashcam_phone -no-snapshot-save -no-boot-anim`），之后恢复正常。
