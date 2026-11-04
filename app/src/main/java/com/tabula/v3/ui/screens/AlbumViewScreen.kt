@@ -323,7 +323,8 @@ fun AlbumViewScreen(
                 onUnhideClick = if (currentAlbum.isHidden) onUnhideAlbum?.let { callback ->
                     { callback(currentAlbum.id) }
                 } else null,
-                onDeleteEmptyClick = if (onDeleteEmptyAlbum != null && currentAlbum.imageCount == 0) {
+                // r174：「删除相册」改成从列表移除（隐藏），对所有相册都可用，不再只限空图集。
+                onDeleteEmptyClick = if (onDeleteEmptyAlbum != null) {
                     { onDeleteEmptyAlbum(currentAlbum.id); onNavigateBack() }
                 } else null,
                 onExcludeFromRecommend = onExcludeFromRecommend?.let { callback ->
@@ -790,7 +791,7 @@ private fun AlbumContentView(
                                 )
                             }
                             
-                            // 删除相册（仅空图集可用）
+                            // 从列表移除（隐藏）：不动系统文件夹和照片，空/非空相册都可用。
                             if (onDeleteEmptyClick != null) {
                                 // 分隔线
                                 Box(
@@ -804,8 +805,8 @@ private fun AlbumContentView(
                                 DropdownMenuItem(
                                     text = { 
                                         Text(
-                                            "删除相册", 
-                                            color = Color(0xFFFF3B30),
+                                            "从列表移除",
+                                            color = Color(0xFF007AFF),
                                             fontWeight = FontWeight.Medium
                                         ) 
                                     },
@@ -815,9 +816,9 @@ private fun AlbumContentView(
                                     },
                                     leadingIcon = {
                                         Icon(
-                                            Icons.Outlined.Delete,
+                                            androidx.compose.material.icons.Icons.Outlined.VisibilityOff,
                                             contentDescription = null,
-                                            tint = Color(0xFFFF3B30),
+                                            tint = Color(0xFF007AFF),
                                             modifier = Modifier.size(20.dp)
                                         )
                                     },
@@ -1274,21 +1275,21 @@ private fun AlbumContentView(
             )
         }
         
-        // 删除空图集确认对话框
+        // 从列表移除确认（r174：不再删文件夹，「不可撤销」的说法已不成立）
         if (showDeleteEmptyConfirm) {
             androidx.compose.material3.AlertDialog(
                 onDismissRequest = { showDeleteEmptyConfirm = false },
                 containerColor = if (isDarkTheme) Color(0xFF1C1C1E) else Color.White,
                 title = {
                     Text(
-                        text = "删除相册",
+                        text = "从列表移除",
                         color = if (isDarkTheme) Color.White else Color.Black,
                         fontWeight = FontWeight.Bold
                     )
                 },
                 text = {
                     Text(
-                        text = "确定删除「${album.name}」？\n\n这将删除该相册的文件夹。此操作不可撤销。",
+                        text = "把「${album.name}」从两清的图集列表移除？\n\n照片和系统文件夹都不会动，随时可在图库「显示隐藏」里恢复。",
                         color = if (isDarkTheme) Color(0xFFAEAEB2) else Color(0xFF3C3C43)
                     )
                 },
@@ -1301,8 +1302,8 @@ private fun AlbumContentView(
                         }
                     ) {
                         Text(
-                            text = "删除",
-                            color = Color(0xFFFF3B30),
+                            text = "移除",
+                            color = Color(0xFF007AFF),
                             fontWeight = FontWeight.Bold
                         )
                     }

@@ -274,12 +274,15 @@ fun CollectionScreen(
         if (!visible.containsAll(selected)) selected = selected.filter { it in visible }.toSet()
     }
 
-    Column(
+    // 根改成 Box：多选底栏要像相册页 / 回收站一样浮在内容上，
+    // 不能作为 Column 的最后一个 child 把网格顶短（r174 用户报障）。
+    Box(
         Modifier
             .fillMaxSize()
             .background(backgroundColor)
             .statusBarsPadding()
     ) {
+        Column(Modifier.fillMaxSize()) {
         // 顶栏与图集/系统相册页同一套：返回箭头 + 左对齐标题 + 计数，右侧宫格/列表切换。
         // 选择模式下顶栏切换成相册页同款（取消 | 已选 N 项 | 全选）——
         // 此前计数/全选/完成挤在底栏第一行，与相册页（计数在顶栏、底栏只有图标动作）两种形态。
@@ -455,12 +458,15 @@ fun CollectionScreen(
             }
         }
 
-        // 多选底栏与回收站 / 相册页同一形态：整条随多选滑入、取消多选时滑出，
-        // 未勾选时不占底部空间。此前是常驻渐变条 + 按钮凭空出现，两种观感。
+        } // Column 结束：内容占满整屏，底栏不再参与排布
+
+        // 多选底栏：浮在网格上（与相册页 / 回收站的 align(BottomCenter) 一致），
+        // 整条随多选滑入、取消多选时滑出，未勾选时不出现。
         androidx.compose.animation.AnimatedVisibility(
             visible = entries.isNotEmpty() && selectionMode && selected.isNotEmpty(),
             enter = androidx.compose.animation.slideInVertically(initialOffsetY = { it }),
-            exit = androidx.compose.animation.slideOutVertically(targetOffsetY = { it })
+            exit = androidx.compose.animation.slideOutVertically(targetOffsetY = { it }),
+            modifier = Modifier.align(Alignment.BottomCenter)
         ) {
             com.tabula.v3.ui.components.BatchActionBar {
                 actions(selected)

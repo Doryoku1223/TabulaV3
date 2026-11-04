@@ -51,6 +51,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
@@ -787,60 +788,62 @@ private fun RecycleBinItem(
                 )
             }
             
-            MediaBadgeRow(
-                badges = badges,
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(6.dp)
-            )
+            // 多选时让位给左上角圆勾（与图库相册页 / NAS 清单宫格同一取舍）。
+            if (!isSelectionMode) {
+                MediaBadgeRow(
+                    badges = badges,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(6.dp)
+                )
+            }
 
-            // 选中时的覆盖蒙版 (轻微黑透)
+            // 选中时的覆盖蒙版（与图库相册页同为 0.3）
             if (isSelected) {
                 Box(
                     modifier = Modifier
                         .matchParentSize()
-                        .background(Color.Black.copy(alpha = 0.1f))
+                        .background(Color.Black.copy(alpha = 0.3f))
                 )
             }
         }
 
-        // 选中状态指示器
+        // 选中指示器：统一到图库相册页 / NAS 清单宫格那套
+        // （左上角 24dp 圆形，未选中白空圆 → 选中蓝圆白勾），不再是右下角圆点变方框。
         if (isSelectionMode) {
             Box(
                 modifier = Modifier
-                    .align(Alignment.BottomEnd)
+                    .align(Alignment.TopStart)
                     .padding(6.dp)
+                    .size(24.dp)
+                    .shadow(2.dp, CircleShape)
+                    .background(
+                        color = if (isSelected) Color(0xFF007AFF) else Color.White.copy(alpha = 0.9f),
+                        shape = CircleShape
+                    ),
+                contentAlignment = Alignment.Center
             ) {
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = isSelected,
-                    enter = scaleIn() + fadeIn(),
-                    exit = scaleOut() + fadeOut()
-                ) {
-                    // 选中状态：蓝色实心圆角矩形
+                if (isSelected) {
+                    Icon(
+                        imageVector = Icons.Rounded.CheckCircle,
+                        contentDescription = "已选中",
+                        tint = Color.White,
+                        modifier = Modifier.size(24.dp)
+                    )
+                } else {
                     Box(
                         modifier = Modifier
-                            .size(24.dp)
-                            .background(Color(0xFF007AFF), RoundedCornerShape(6.dp))
-                            .border(1.5.dp, Color.White, RoundedCornerShape(6.dp)),
-                        contentAlignment = Alignment.Center
+                            .size(20.dp)
+                            .background(Color.Transparent, CircleShape)
+                            .clip(CircleShape)
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.Check,
-                            contentDescription = "Selected",
-                            tint = Color.White,
-                            modifier = Modifier.size(16.dp)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(2.dp)
+                                .background(Color.White, CircleShape)
                         )
                     }
-                }
-                
-                if (!isSelected) {
-                    // 未选中状态：半透明白色描边圆圈
-                    Box(
-                        modifier = Modifier
-                            .size(24.dp)
-                            .background(Color.Black.copy(alpha = 0.2f), CircleShape)
-                            .border(1.5.dp, Color.White, CircleShape)
-                    )
                 }
             }
         }

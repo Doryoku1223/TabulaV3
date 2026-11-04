@@ -3064,3 +3064,14 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
 - ⚠️ **没实测到的**：真机当时前台是来电界面，按 9.2 规矩未操作，因此**真机未补装 164**、**NAS 四清单多选底栏在真机上的双主题观感未目视**（模拟器结构性熔断、清单为空进不了多选态）→ 进第 8 节真机待验表。
 - 出货包 两清-r173-多选底栏统一与复制移动修复-0.53.16.apk（**包内实测** versionCode 164 / 0.53.16-liangqing）。
 
+174. ✅ **r174：删除相册改为从列表移除 + 选中角标与多选底栏真正统一（用户三条报障）**
+- 用户报障：① 图库里「删除手机相册」失败；② NAS 清单四个瓦片点进去，多选底栏**还是**没和别处统一（用户已自行装上 164，排除旧包因素）；③ 回收站选中的圆点在右下角、选中又变方框，而图库相册页是左上角。
+- 用户拍板三项：删除 = 从两清列表移除（隐藏、可恢复、不动照片）；角标统一到图库那套；NAS 底栏改成浮层。
+- **① 删除相册**：`deleteEmptyAlbum` 调 `SystemAlbumSyncManager.deleteBucket` 用 `java.io.File.delete()` 删 `/storage/emulated/0/<目录>`，Android 11+ 分区存储下删不动公共目录 → false → Toast「删除失败」；另一条 `deleteAlbum` 只删元数据，`refreshAlbumsFromSystem()` 又从系统 bucket 把相册加回来。现在 `MainActivity.onDeleteEmptyAlbum` 改走 `albumManager.hideAlbum()`（可恢复），`onDeleteEmptyClick` 不再限定 `imageCount == 0`，菜单/确认弹窗文案改「从列表移除」并写明「照片和系统文件夹都不会动，可在图库显示隐藏恢复」。
+- **② NAS 四清单底栏**：r173 只改了滑入动画与嵌套，没动布局 —— `CollectionScreen` 根是 `Column`，底栏作为最后一个 child **占位、把网格顶短**；相册页/回收站是 `Box` 里的 `align(BottomCenter)` **浮层**。现在把内容包进 `Column(Modifier.fillMaxSize())` 放进外层 `Box`，`AnimatedVisibility` 加 `Modifier.align(Alignment.BottomCenter)` 浮在网格上，视觉与基准页一致。
+- **③ 选中角标**：`RecycleBinItem` 原用 `Alignment.BottomEnd` + 未选中白描边圆圈 / 选中蓝色圆角**方框**；图库 `PhotoGridItem` 与 `MediaBrowser` 宫格都是左上角 24dp 圆形（白空圆 → 蓝圆白勾，遮罩黑 0.3）。回收站改为同款左上角圆形，多选时隐藏 `MediaBadgeRow` 让位（与 `MediaBrowser` 同一取舍），遮罩 0.1 → 0.3。
+- **实测**：`gate.sh` **PASS**，全量单测 **603 / 0 failures / 0 errors / 8 skipped**；全量 dex `DeckScreen` **242 不变**；`aapt2` 包内 **165 / 0.53.17-liangqing**。模拟器播种 3 张 `lq-r174-*` 探针 + 回收站状态（备份后还原），**浅色 / 深色各截一张回收站多选态**（`r174_recycle_light.png` / `r174_recycle_dark.png`）：选中项左上角蓝色圆勾、未选中白色空心圆、底栏浮层，双主题一致。探针已清理（MediaStore 0 行、文件 0 残留、`recycle_bin.json` 还原 `[]`、主题回深色）。
+- ⚠️ **没实测到的**：真机当时用户切到别的 App，按 §9.2 立刻停手，因此**未在真机装 165、未目视 NAS 四清单多选底栏、未执行「从列表移除」**；模拟器因结构性熔断（清单为空）也进不了 NAS 多选态。三条已进 HANDOFF 第 8 节待验表，等用户方便时装包确认。
+- 出货包 两清-r174-多选底栏浮层与选中角标统一-0.53.17.apk（**包内实测** versionCode 165 / 0.53.17-liangqing）。
+
+
