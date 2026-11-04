@@ -902,10 +902,12 @@ fun TabulaApp(
             // 只对"文件还在"的条目做系统回收站操作。
             val before = com.liangqing.photos.trash.SystemTrashCheck.count(context.contentResolver)
             performTrashDelete(alive, via) { success ->
-                if (!success) {
-                    Toast.makeText(context, "删除未完成，${alive.size} 项仍留在回收站", Toast.LENGTH_LONG).show()
-                    return@performTrashDelete
-                }
+                // 反馈契约见 TrashDeleteFeedback：成功静默（r175 删掉底部那条自检长条），
+                // 失败必须说清楚，否则用户会以为删掉了、实际条目还在回收站。
+                com.liangqing.photos.trash.TrashDeleteFeedback
+                    .toastMessageOrNull(success = success, pendingCount = alive.size)
+                    ?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+                if (!success) return@performTrashDelete
                 val keys = alive.map { it.key }.toSet()
                 deletedImages = deletedImages.filter { it.key !in keys }
                 allImages = allImages.filter { it.key !in keys }
@@ -914,6 +916,8 @@ fun TabulaApp(
                     recycleBinManager.removeAllFromRecycleBin(alive)
                     // 直接删的那条路会真的动文件，图集计数需要重算
                     albumManager.refreshAlbumsFromSystem()
+                    // 诊断数据仍然要记（CrashLog 的「诊断信息」导出读 lastAttempt），
+                    // 但 r175 起不再把这份自检结论弹成屏幕下方的长条 Toast：用户反馈不实用。
                     // 系统回收站落库有一点延迟，稍等再数。
                     kotlinx.coroutines.delay(1200)
                     val after = com.liangqing.photos.trash.SystemTrashCheck.count(context.contentResolver)
@@ -925,11 +929,7 @@ fun TabulaApp(
                             after = after,
                             apiOk = true
                         )
-                    Toast.makeText(
-                        context,
-                        com.liangqing.photos.trash.SystemTrashCheck.lastAttempt!!.summary(),
-                        Toast.LENGTH_LONG
-                    ).show()
+                    // 成功静默：条目已从回收站移除，界面变化就是反馈。
                 }
             }
         }

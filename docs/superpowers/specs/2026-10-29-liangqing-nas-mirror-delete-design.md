@@ -3074,4 +3074,23 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
 - ⚠️ **没实测到的**：真机当时用户切到别的 App，按 §9.2 立刻停手，因此**未在真机装 165、未目视 NAS 四清单多选底栏、未执行「从列表移除」**；模拟器因结构性熔断（清单为空）也进不了 NAS 多选态。三条已进 HANDOFF 第 8 节待验表，等用户方便时装包确认。
 - 出货包 两清-r174-多选底栏浮层与选中角标统一-0.53.17.apk（**包内实测** versionCode 165 / 0.53.17-liangqing）。
 
+175. ✅ **r175：删掉回收站「彻底删除」成功后的诊断长条 Toast（用户报障 + 截图）**
+- 需求原文（用户 2026-11-04 22:44，附真机截图）：「回收站删除照片，移入系统相册 APP，屏幕下方会出现一个黄色条状的弹窗，删掉吧，不实用」。截图里那条是 MIUI 渲染的 `Toast`（带两清黄色方块图标），文字为「刚刚 2 项（移入系统最近删除）：系统最近删除 86 → 86；★ 没有进系统最近…」，压在回收站列表底部。
+- **为什么先问一次**：删除链路里有三处底部 UI（App 自己的长条诊断 Toast、系统相册的 `createTrashRequest` 确认框、两清的「移入系统最近删除」去向确认框），删错会改到删除语义。用户选「我发张截图给你」，截图确认是第一条后才动手。
+- **根因定位**：`MainActivity.commitTrashDelete` 成功后在 `scope.launch` 里 `delay(1200)` 等系统回收站落库 → 数一次 `SystemTrashCheck.count` → 写 `lastAttempt` → `Toast.makeText(context, lastAttempt!!.summary(), LENGTH_LONG).show()`。`summary()` 是**开发自检结论**（用的哪个 API + 删前删后计数 + 是否真进了系统最近删除），本来是给排障用的，却被弹给普通用户看。
+- **改动（最小面）**：
+  1. 新增纯函数 `com.liangqing.photos.trash.TrashDeleteFeedback.toastMessageOrNull(success, pendingCount)`：`success=true → null`（成功静默，条目从列表消失本身就是反馈）；`false → "删除未完成，N 项仍留在回收站"`（原文案不变）。
+  2. `MainActivity` 的 `performTrashDelete` 回调统一走这个函数，成功分支那句 `Toast.makeText(...summary())` 整段删除；失败分支与「旧版本遗留、文件已不在手机上」那条提示**保留**（有实际信息量）。
+  3. `lastAttempt` 写入与 1.2s 计数**保留**：`CrashLog` 的「诊断信息」导出仍读它，只是不再弹到屏幕上。删除去向（系统最近删除 / 直接删除）、系统授权框、回收站移除逻辑**一行未改**。
+- **单测（先红后绿）**：先写 `TrashDeleteFeedbackTest` 5 条跑 `:app:compileDebugUnitTestKotlin` → 红（`Unresolved reference 'TrashDeleteFeedback'`）；实现后全量 `gate.sh` 绿。覆盖：成功静默、0/1/2/15/200 项都静默、失败要说清仍留在回收站、失败项数跟着实际数走、失败原文案不变。
+- **实测（模拟器 `emulator-5554`，2 张 `lq-r175-*` 自建探针照片 + 播种 `recycle_bin.json`）**：深色 / 浅色各走一遍完整删除链路（长按 → 彻底删除 → 「移入系统最近删除」确认 → 系统 `Allow 两清 to move this photo to trash?` → Allow），在 Toast 本该出现的 **2.5s / 4.5s** 两个时间点各截一张：
+  - 深色：回收站 **2 项 → 1 项**，两张截图字节完全相同（128659），底部无长条；`uiautomator dump` 无「刚删」文本。
+  - 浅色：回收站 **1 项 → 0 项**（「回收站空空如也」），两张截图字节完全相同（72535），底部无长条。
+  - logcat 证实删除真的发生：`MediaProvider: Moving .../lq-r175-b.png to .../.trashed-...`、`.../lq-r175-a.png to .../.trashed-...`（不是没删所以没提示）。
+- **门禁**：`gate.sh` **PASS**，全量单测 **608 / 0 failures / 0 errors / 8 skipped**（+5）；全量 dex 最高 `DeckScreen` **242 不变**（`AlbumsGridContent` 222 / `AlbumContentView` 212 / `SettingsScreen` 202，均未超 250）；`aapt2` 根目录包 **166 / 0.53.18-liangqing** 与源码一致。
+- **还原**：探针 MediaStore 0 行、文件 0 残留（含 `.trashed-*`），`recycle_bin.json` 还原 `[]`，模拟器主题回深色；真 NAS 全程未连、真机照片未碰。
+- ⚠️ **没实测到的**：真机仍是 **165 / 0.53.17**，本轮未装 166（用户没要求真机操作）；MIUI 的 Toast 外观与 AOSP 不同，需在真机装包后再删一张不重要的照片确认那条黄色长条不再出现 → 第 8 节表。
+- ⚠️ **本轮没动的一处**：截图里回收站**顶部**还有一条常驻诊断提示「『彻底删除 → 经系统最近删除』到底成没成，点右边查一下 / 自检」。用户只指定删底部长条，这条保留；要不要一起删待用户拍板。
+- 出货包 两清-r175-删除成功诊断长条移除-0.53.18.apk（**包内实测** versionCode 166 / 0.53.18-liangqing）。
+
 
