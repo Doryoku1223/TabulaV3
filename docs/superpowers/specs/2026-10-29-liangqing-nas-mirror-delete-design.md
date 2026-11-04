@@ -3214,3 +3214,12 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
 - 验证：GATE fast PASS 624/0/0/8；assembleDebug 全量；aapt2 174/0.53.26；真机（用户在用）未动，
   装机由用户自便。
 - 出货包 两清-r186-分组年份单位纠偏-0.53.26.apk（versionCode 174）。
+
+184. ✅ **r187（用户拍板）相册菜单合并：「从列表移除」下线，保留「隐藏相册」**
+- 用户拍板：同意合并（两者实为同一后端调用 hideAlbum，C 梳理结论）。
+- 改动：AlbumViewScreen ⋮ 菜单删掉「从列表移除」项（含其确认弹窗触发点）；「隐藏相册」保留
+  （自带确认弹窗 + 图库「显示隐藏」可恢复）。已隐藏状态只显示「取消隐藏」。
+  其确认弹窗（showDeleteEmptyConfirm）现为不可达死代码，留 Edit 手工清（r161 教训：不夜间切大块）。
+  onDeleteEmptyClick 参数链暂留（MainActivity 仍传 hideAlbum——与 onHideAlbum 同义）。
+- 验证：compileDebugKotlin 零错；GATE fast PASS 624/0/0/8；aapt2 175/0.53.27；模拟器已装。
+- 出货包 两清-r187-菜单合并-0.53.27.apk（versionCode 175）。

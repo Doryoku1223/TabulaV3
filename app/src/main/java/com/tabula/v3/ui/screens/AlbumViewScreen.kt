@@ -828,40 +828,7 @@ private fun AlbumContentView(
                                 )
                             }
                             
-                            // 从列表移除（隐藏）：不动系统文件夹和照片，空/非空相册都可用。
-                            if (onDeleteEmptyClick != null) {
-                                // 分隔线
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 16.dp, vertical = 4.dp)
-                                        .height(0.5.dp)
-                                        .background(secondaryTextColor.copy(alpha = 0.2f))
-                                )
-                                
-                                DropdownMenuItem(
-                                    text = { 
-                                        Text(
-                                            "从列表移除",
-                                            color = Color(0xFF007AFF),
-                                            fontWeight = FontWeight.Medium
-                                        ) 
-                                    },
-                                    onClick = {
-                                        showMenu = false
-                                        showDeleteEmptyConfirm = true
-                                    },
-                                    leadingIcon = {
-                                        Icon(
-                                            androidx.compose.material.icons.Icons.Outlined.VisibilityOff,
-                                            contentDescription = null,
-                                            tint = Color(0xFF007AFF),
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    },
-                                    modifier = Modifier.padding(horizontal = 4.dp)
-                                )
-                            }
+
                         }
                         }
                     }
