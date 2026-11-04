@@ -754,6 +754,36 @@ private fun FolderPickerDialog(
                         }
                         if (index != folders.lastIndex) Divider(isDarkTheme)
                     }
+                    // r177：选择集里可能有"已不在手机上"的残留键（文件夹被删/改名、媒体库重建后
+                    // 路径变了）。此前它们被计入"已选 N 个"却不出现在列表里 —— 用户勾了 13 个
+                    // 看到的却是 14。列出来让人看得见、可取消；**不自动清除**：媒体库重建时文件夹
+                    // 会暂时消失，自动清会让勾选集悄悄缩水（清空了更糟：空集合 = 全部）。
+                    val currentKeys = folders.mapTo(HashSet()) { it.relativePath }
+                    val staleKeys = draft.filterNot { it in currentKeys }.sorted()
+                    if (staleKeys.isNotEmpty()) {
+                        item(key = "stale_header") {
+                            Text(
+                                "以下 ${staleKeys.size} 个文件夹当前不在手机上（仍然计入范围，点一下可去掉）：",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = secondaryTextColor,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                            )
+                            Divider(isDarkTheme)
+                        }
+                        itemsIndexed(staleKeys, key = { _, key -> key }) { index, key ->
+                            val checked = key in draft
+                            FolderRow(
+                                title = folderName(key),
+                                subtitle = folderParent(key) + " · 已不在手机上",
+                                checked = checked,
+                                textColor = textColor,
+                                secondaryTextColor = secondaryTextColor
+                            ) {
+                                draft = if (checked) draft - key else draft + key
+                            }
+                            if (index != staleKeys.lastIndex) Divider(isDarkTheme)
+                        }
+                    }
                 }
             }
         }

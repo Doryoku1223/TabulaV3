@@ -21,7 +21,9 @@ LOG="$(mktemp)"
 cmd //c ".\\gradlew.bat $TASKS --rerun-tasks --console=plain" 2>&1 | tee "$LOG"
 BUILD_OK="$(grep -c 'BUILD SUCCESSFUL' "$LOG" || true)"
 
-STATS="$(python - <<'PY'
+STATS=""
+for PYBIN in python python3 "C:/Users/Xingcong/AppData/Local/Programs/Python/Python312/python.exe"; do
+  STATS="$("$PYBIN" - <<'PY'
 import glob, xml.etree.ElementTree as ET
 t = f = e = s = 0
 for p in glob.glob('app/build/test-results/testDebugUnitTest/*.xml'):
@@ -30,7 +32,11 @@ for p in glob.glob('app/build/test-results/testDebugUnitTest/*.xml'):
     e += int(r.get('errors', 0)); s += int(r.get('skipped', 0))
 print('%d/%d/%d/%d' % (t, f, e, s))
 PY
-)"
+)" 2>/dev/null || STATS=""
+  case "$STATS" in
+    */*) break ;;
+  esac
+done
 
 SRC_VER="$(grep -oE 'versionCode = [0-9]+|versionName = "[^"]+"' app/build.gradle.kts | tr '\n' ' ')"
 APK="app/build/outputs/apk/debug/app-debug.apk"
