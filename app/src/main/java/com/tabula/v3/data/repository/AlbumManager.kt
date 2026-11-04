@@ -4,9 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.util.Log
 import com.tabula.v3.data.model.Album
-import com.tabula.v3.data.model.AlbumActionType
 import com.tabula.v3.data.model.AlbumMapping
-import com.tabula.v3.data.model.PendingAlbumAction
 import com.tabula.v3.data.model.SyncMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -45,7 +43,6 @@ class AlbumManager(private val context: Context) {
         private const val TAG = "AlbumManager"
         private const val ALBUMS_METADATA_FILE = "albums_metadata.json"  // 仅元数据
         private const val SOURCE_IMAGES_FILE = "source_images.json"  // 原图追踪（用于清理）
-        private const val MAX_UNDO_ACTIONS = 10
 
         @Volatile
         private var instance: AlbumManager? = null
@@ -114,10 +111,6 @@ class AlbumManager(private val context: Context) {
     // 待执行队列（栈结构，后进先撤销）
     // 使用 synchronizedList 保证线程安全，因为 queueImageToAlbum、cancelLastPendingArchive、commitPendingArchive 可能并发调用
     private val pendingArchiveQueue = java.util.Collections.synchronizedList(mutableListOf<PendingArchive>())
-    
-    // 旧的撤销队列（保留兼容性，但不再使用）
-    @Deprecated("使用 pendingArchiveQueue 替代")
-    private val undoQueue = mutableListOf<PendingAlbumAction>()
     
     // 协程作用域
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -1181,35 +1174,4 @@ class AlbumManager(private val context: Context) {
      */
     fun getLastPendingArchive(): PendingArchive? = pendingArchiveQueue.lastOrNull()
 
-    // ========== 旧的撤销功能（保留兼容性） ==========
-
-    @Deprecated("使用 cancelLastPendingArchive() 替代")
-    private fun addUndoAction(action: PendingAlbumAction) {
-        undoQueue.add(action)
-        while (undoQueue.size > MAX_UNDO_ACTIONS) {
-            undoQueue.removeAt(0)
-        }
-    }
-
-    @Deprecated("使用 cancelLastPendingArchive() 替代")
-    suspend fun undoLastAction(): PendingAlbumAction? = withContext(Dispatchers.IO) {
-        // 新逻辑：调用 cancelLastPendingArchive
-        val cancelled = cancelLastPendingArchive()
-        if (cancelled != null) {
-            Log.d(TAG, "undoLastAction: cancelled pending archive for image ${cancelled.imageId}")
-        }
-        
-        // 保持返回类型兼容
-        if (undoQueue.isEmpty()) return@withContext null
-        undoQueue.removeAt(undoQueue.lastIndex)
-    }
-
-    @Deprecated("使用 getLastPendingArchive() 替代")
-    fun getLastAction(): PendingAlbumAction? = undoQueue.lastOrNull()
-
-    @Deprecated("不再需要")
-    fun clearUndoQueue() {
-        undoQueue.clear()
-        pendingArchiveQueue.clear()
-    }
 }

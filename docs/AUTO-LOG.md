@@ -3,9 +3,16 @@
 > 每轮一行：轮次 / 主题 / 结果 / 出货包。主题轮换：序号 % 4 → 1=bug 排查，2=UI/交互统一，3=代码结构，0=待验项模拟器验证。
 > 07:00 后第一轮整理验收清单并暂停任务。
 
-本轮次序号：21
+本轮次序号：22
 
 ## 日志
+
+- r161(日间) / 死符号清仓 / **全 App 私有符号普查：净删 116 行**：11 个零引用 private 符号实锤，删 4 文件 8 个（AlbumManager undo 旧家族整条链 + AlbumMapping 连坐 PendingAlbumAction/AlbumActionType + AlbumDialogs ColorOption/EmojiOption + Theme 2 死色值），dex 复查确认死字节码清除。**GenieEffect 等 4 文件 6 个死符号未删**——脚本切割在嵌套大括号上两次切坏文件，止损回滚留 Edit 手工（教训：脚本切割只适用 KDoc-to-KDoc 锚或单行声明，"下一个顶层}"匹配不可靠；import 批量清理同样翻车一次，已回滚）。单测 555/0/8 + aapt2 154/0.53.6 / 两清-r161-死符号清仓-0.53.6.apk
+
+## 项目知识积累（跨轮记忆，新发现的坑/规律/依赖关系记录在此）
+
+- **死代码切割安全法（r161 血泪）**：脚本按"下一个顶层 `}`"找函数结束在含嵌套 lambda/异常缩进的文件上不可靠（GenieEffect 切进函数体中间、AlbumDialogs 两轮错切）——**可靠锚只有两种**：①KDoc 起点到下一个同级 KDoc；②单行声明。切完必须立即编译，坏了就地 git checkout 单文件重来。import 批量清理（机械判断 unused）误伤率高（委托 getValue/setValue 假阳性+未知名原因误删），**不值得做**——未用 import 只是美观问题。
+- **Windows python 别名陷阱**：`python` 命令可能解析到 WindowsApps 商店占位 stub（退出码 49 无输出），用全路径 `C:\Users\Xingcong\AppData\Local\Programs\Python\Python312\python.exe`。
 
 - r160(日间) / U6 恢复（用户拍板） / **三模式归类标签带「已在该图集」勾标**：alreadyInAlbumIds（当前图 bucket ↔ 图集路径末段）传 AlbumDropTarget/FixedTagBar/AlbumSelectionSheet，可选参数零侵入。模拟器验证：63 探针播种 07-51-00 + 推荐模式临时「由新到旧」置顶探针卡 → 弹层行勾+常驻条 chip 勾（dump=1+截图双证），SWIPE_AUTO 同组件编译背书；验证后设置已恢复。**教训：compile ≠ APK——装机验证前必须 assembleDebug**（第一次验证无效的根因）。单测 555/0/8 + DeckScreen 242 不变 + aapt2 153/0.53.5 / 两清-r160-u6归类勾标-0.53.5.apk。系统相册区不做（用户拍板：手机图集可见文件夹已够）、NAS 备份提示不做（无备份功能，伪需求）
 

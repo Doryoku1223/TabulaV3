@@ -2604,3 +2604,23 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
   `install -r` 旧 APK——**compile ≠ APK，装机验证前必须 assembleDebug**。
 - 验证：全量单测 + assembleDebug；aapt2 153/0.53.5；dexdump 复查 DeckScreen（新增 remember 块）。
 - 出货包 两清-r160-u6归类勾标-0.53.5.apk（versionCode 153）。
+
+161. ✅ **r161（日间）全 App 死符号普查：undo 旧家族 + 死 UI 构件清仓（净删 116 行）**
+- **方法**：全 App 扫描 `private` 成员/顶层符号 → 跨全仓引用计数 = 1（仅声明）者列为候选 →
+  rg 逐个复核 → `git log -S` 考古 → 删除。11 个候选全部实锤死代码。
+- **删除**（4 文件，全部零引用、编译零错）：
+  ① `AlbumManager` 旧撤销家族整条链：`undoQueue` 字段 + `MAX_UNDO_ACTIONS` +
+     `addUndoAction`/`undoLastAction`/`getLastAction`/`clearUndoQueue`（全 @Deprecated，
+     已被 pendingArchiveQueue 家族替代）+ 死 import ×2；
+  ② `AlbumMapping.kt` 连坐：`PendingAlbumAction` data class + `AlbumActionType` enum
+     （唯一使用者就是上面的死队列）；
+  ③ `AlbumDialogs.kt`：`ColorOption`/`EmojiOption`（被 r154 前的底部面板替代）；
+  ④ `Theme.kt`：`InfoBlue`/`TextTertiary` 死色值。
+- **证伪回滚（过程记录）**：GenieEffect/PhysicalLiquidGlass/RealLiquidGlass/SettingsScreen 4 文件的
+  6 个死符号（calculateGenieVerticesUpwardOptimized/easeInQuad/calculatePixelAlignedHairline/
+  createLiquidGlassEffect/BeautifulSectionCard/newestImage）**未删**——脚本切割在嵌套大括号函数上
+  两次切坏文件（AlbumDialogs 修复成功、GenieEffect 切进函数体中间），止损回滚，留日间用 Edit 工具
+  逐个手工删。**教训：脚本切割只适用于「KDoc 起点到下一个同级 KDoc」锚或单行声明；依赖"下一个
+  顶层 `}`"的匹配在含异常缩进的文件上不可靠。import 清理同理（一次误删 30+ 引用，全部回滚）。**
+- 验证：compileDebugKotlin 零错；全量单测 + assembleDebug；aapt2 154/0.53.6。
+- 出货包 两清-r161-死符号清仓-0.53.6.apk（versionCode 154）。

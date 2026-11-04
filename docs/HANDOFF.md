@@ -681,9 +681,19 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
 
 ---
 
-## 13. 交接时的即时状态（2026-11-04 · r160）
+## 13. 交接时的即时状态（2026-11-04 · r161）
 
-**r160（本轮，日间）：U6 归类预选恢复（用户拍板）**
+**r161（本轮，日间）：全 App 死符号清仓**
+- 全 App `private` 符号引用计数普查：11 个零引用实锤，删 8 个（AlbumManager undo 旧家族整链 +
+  AlbumMapping 连坐两类型 + AlbumDialogs 两死构件 + Theme 两死色值），净删 116 行，dex 复查死字节码清除。
+- GenieEffect/PhysicalLiquidGlass/RealLiquidGlass/SettingsScreen 的 6 个死符号
+  （calculateGenieVerticesUpwardOptimized/easeInQuad/calculatePixelAlignedHairline/createLiquidGlassEffect/
+  BeautifulSectionCard/newestImage）**未删**——脚本切割两次切坏文件已回滚，留 Edit 手工（纯美观，无行为影响）。
+- 单测 555/0/8；aapt2 154/0.53.6。出货包 两清-r161-死符号清仓-0.53.6.apk。
+
+---
+
+**r160（日间）：U6 归类预选恢复（用户拍板）**
 - 三模式归类标签全部带「已在该图集」勾标：SWIPE_AUTO chip 14dp / FIXED_TAP 13dp / LIST_POPUP
   行尾 16dp 蓝。语义 = 当前照片 bucketDisplayName ↔ 图集 systemAlbumPath 末段（既有判断），纯视觉。
 - 模拟器视觉验证：弹层行勾 + 常驻条 chip 勾（截图+dump 双证）；SWIPE_AUTO 与 FIXED_TAP 共用

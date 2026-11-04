@@ -349,55 +349,6 @@ fun AlbumEditDialog(
 }
 
 /**
- * 颜色选项
- */
-@Composable
-private fun ColorOption(
-    color: Long,
-    isSelected: Boolean,
-    onClick: () -> Unit
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.85f else 1f,
-        animationSpec = spring(stiffness = Spring.StiffnessMedium),
-        label = "color_scale"
-    )
-
-    Box(
-        modifier = Modifier
-            .scale(scale)
-            .size(36.dp)
-            .clip(CircleShape)
-            .background(Color(color))
-            .then(
-                if (isSelected) {
-                    Modifier.border(3.dp, Color.White, CircleShape)
-                } else {
-                    Modifier
-                }
-            )
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        if (isSelected) {
-            Icon(
-                imageVector = Icons.Rounded.Check,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(18.dp)
-            )
-        }
-    }
-}
-
-/**
  * Emoji 选项
  */
 @Composable

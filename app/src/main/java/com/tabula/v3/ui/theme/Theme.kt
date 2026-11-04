@@ -38,12 +38,10 @@ private val CoolGray = Color(0xFFE8E7E5)          // 分隔线
 // 功能色
 private val SuccessGreen = Color(0xFF4CAF50)      // 成功
 private val DangerRed = Color(0xFFE53935)         // 删除/警告
-private val InfoBlue = Color(0xFF2196F3)          // 信息
 
 // 文字色
 private val TextPrimary = Color(0xFF1A1A1A)       // 主文字
 private val TextSecondary = Color(0xFF666666)     // 次要文字
-private val TextTertiary = Color(0xFF999999)      // 提示文字
 
 /**
  * 浅色主题 - 温暖米白背景 + 黑猫点缀
