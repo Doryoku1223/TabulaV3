@@ -1,9 +1,9 @@
 # 两清（LiangQing）交接文档
 
-> 最后更新：2026-11-03 · 当前提交 r154 · 最新包 `两清-r154-图集批量操作面板-0.52.20.apk`
+> 最后更新：2026-11-04 · 当前提交 r161 · 最新包 `两清-r161-死符号清仓-0.53.6.apk`
 > 仓库根目录：`C:\Users\Xingcong\Documents\Qoder\2026-10-29\79e8bb2c`
-> 分支：`master` · 版本：`versionCode = 147`，`versionName = "0.52.20-liangqing"`（**包内实测**，见第 3.1 节）
-> 单测基线：**555 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 154 条**
+> 分支：`master` · 版本：`versionCode = 154`，`versionName = "0.53.6-liangqing"`（**包内实测**，见第 3.1 节）
+> 单测基线：**555 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 161 条**
 
 ---
 
@@ -19,9 +19,14 @@ Kotlin + Jetpack Compose + Room + Coil，`minSdk 31` / `targetSdk 36`。
 
 ### 0.1 换手速览（新 agent 第一个 10 分钟）
 
-**现在在哪**：r154 已出货（`versionCode 147 / 0.52.20-liangqing`），HEAD 干净、工作区干净，
-单测 **555 / 0 failures / 8 skipped**，spec 到 **第 154 条**。**真机已连**（无线 adb，23127PN0CC），
-模拟器 `emulator-5554` 也在线；真机装的是 **r153**，r154 还没装（下次上真机先补装）。
+**现在在哪**：r161 已出货（`versionCode 154 / 0.53.6-liangqing`），HEAD 干净、工作区干净，
+单测 **555 / 0 failures / 8 skipped**，spec 到 **第 161 条**。真机（无线 adb，23127PN0CC）装的还是
+**r139**——r140 以来 20+ 轮改动都没上真机，**下次连真机第一件事补装最新包**并按 8.1 表过一遍。
+模拟器 `emulator-5554` 在线，装的是 r161 等效包（U6 已目视验证）。
+
+**2026-11-04 拍板记录（全部已闭环）**：U6 归类勾标 → r160 已做 ✅；系统相册区接回 → **不做**
+（手机图集列表已可见各文件夹）；NAS 备份状态提示 → **不做**（App 无备份功能，伪需求）。
+无待拍板项遗留。
 
 **最该做的三件事（按顺序）**
 1. 跑基线：`cmd //c ".\\gradlew.bat :app:testDebugUnitTest --rerun-tasks --console=plain"`，确认 555/0/8。
@@ -455,6 +460,10 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 | r155 | **隔离区刷新圈未等 PROPFIND 结束（第 6 处 await，夜间主题1）**：`QuarantineViewModel` 新增 `awaitSettled()`（snapshotFlow 等离开 Loading，与 `awaitScanSettled()` 同款），`QuarantineScreen` 刷新动作接上。此前圈只转 600ms 最短停留就消失。全 App 刷新入口 6 处 await 至此全覆盖 |
 | r156 | **CategorizedAlbumsView 7 网格构件 private→internal**（零逻辑改动）：AlbumsGridContent 跨文件抽取的前置（r146 二试被 145 个编译错挡住的根因）。抽取本体仍留日间专项（依赖网比预估深一层） |
 | r157 | **DeckGalleryNavArgs 死字段回归修复（夜间主题0 验 P1 时实锤）**：r143 打包引入的 `pinnedRefreshKey`/`onReloadAlbums` 两字段调用方从不填充（恒默认值），DeckScreen 三处读点误读这份拷贝、真直参被遮蔽 → ①「取出图集」不即时刷新（重启才生效）②图库下拉刷新的相册重读空转 ③进整理范围的重读钩子空转。三处改回直参 + 删死字段留注释。**教训：参数打包后必须逐字段核对调用点填充**。spec 157 |
+| r158 | **死链清仓 + 归类预选考古**：8 个 Deck\*Args 构造点↔读取点双向核对无漏网活缺陷；删三处死代码（currentImageAlbumIds 死链 / loadingArgs+DeckLoadingArgs+LoadingState 全链 / lastAlbumActionName）。**考古实锤：下滑归类「该图已属图集」高亮在 V3.2.0 重构丢失**（转 U6）。另修正 r109「模拟器进不去系统相册页」归因：是 `systemBuckets = null` 有意关闭入口，非 AVD 问题。spec 158 |
+| r159 | **DeckGalleryGrid.kt 抽取落地**：AlbumsGridContent/CleanupCheckpointEffects/AlbumBulkActionSheet 三函数迁新文件（internal），调用点零改动，**DeckScreen.kt 2834→2224 行**。runbook（docs/DECK-GALLERY-GRID-PLAN.md）一次成型；教训：import 以编译器点名为最终事实。spec 159 |
+| r160 | **U6 归类预选恢复（用户拍板）**：三模式归类标签带「已在该图集」勾标（SWIPE_AUTO chip / FIXED_TAP chip / LIST_POPUP 行尾蓝勾），语义 = 当前图 bucket ↔ 图集路径末段，纯视觉。模拟器双模式视觉验证。**教训：compile ≠ APK，装机验证前必须 assembleDebug**。spec 160 |
+| r161 | **全 App 死符号清仓**：11 个零引用 private 符号实锤，删 8 个净删 116 行（AlbumManager undo 旧家族整链 + AlbumMapping 连坐 + AlbumDialogs 两构件 + Theme 两色值），dex 复查确认。GenieEffect 等 4 文件 6 个死符号因脚本切割风险留 Edit 手工。**教训：脚本切割只用 KDoc-to-KDoc 锚或单行声明**。spec 161 |
 
 ### 7.1 如何复查「闪退但没栈」类问题（r120 的方法，务必保留）
 
@@ -520,6 +529,7 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 | r153 | 回收站查看器的**动作**在真机上没点过 | 真机只验了打开/观感（`1 / 3` + 信息胶囊 + 恢复/删除按钮）。「恢复 / 彻底删除」只在模拟器上点过（3→2 项、弹系统确认）—— 真机上要动真实数据，需用户自己点或明确授权 |
 | r154 | 图集批量面板的真机观感 | 只在模拟器验过。真机：图库长按图集 →「操作」→ 看底部面板（屏蔽/隐藏两个复选 + 说明 + 取消/确定），**别真的点确定**（会改图集的屏蔽/隐藏状态） |
 | r155 | 隔离区下拉刷新圈转到 PROPFIND 真结束（第 6 处 await） | 隔离区下拉刷新一次：圈应转到列表真刷新完（2126 项 PROPFIND 有耗时），不再 600ms 就消失 |
+| r160 | U6 归类勾标真机观感（模拟器已目视验证） | 牌堆整理时下滑归类：照片已属的图集 chip/行带勾，且只有命中的带勾。三种标签模式各看一眼 |
 | r145 | **整理范围页的入口演示**（长期悬案：spec 107 时代起模拟器考古一直没找到主入口；牌堆浏览态无触发，三处触发都在清理模式内部/空态/回收站 onDismiss） | **请用户演示实际进入路径**（真机上从哪进整理范围），agent 据此补审计或修入口可见性 |
 | r147 | 回收站清空弹窗的分相册明细 | ✅ **模拟器已目视验收**（3 项 / 3 相册）。**尚未验的只有折叠分支**：相册数 >3 时最后一行「另有 X 个相册 · Y 项」只有单测覆盖（模拟器素材不够）。真机上回收站项数多，一打开就能看到 |
 | r148 | 下拉刷新时瓦片跟手下滑 + 回弹（图库 / 相册 / 系统相册 / 四清单 / 隔离区） | 模拟器已验（拖动中 `新建图集` 799→988、松手回 799）。**手感部分被 r149 取代**，看下一行 |
@@ -552,24 +562,22 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 |---|---|---|---|
 | ~~1~~ | ~~图库大网格接 mediaFeatures~~ | ✅ **r146 已做，但描述是错的**（spec 105 早就更正过：`featureLookup` 不用于画角标，图库页也没有照片大网格）。**真实缺口是四个清单页的网格不画角标** —— 已补 `CollectionEntry.badgeLabels()` + `BrowserItem.badges`。✅ **真机已验通（r150 补验）**：手机独有 342 项里筛出 127 项实况，每格右上角正常显示 "Live" | 已做 |
 | ~~2~~ | ~~DeckScreen 剩余拆分（gallery 装配段）~~ | ✅ **r159 已做（spec 159）**：AlbumsGridContent/CleanupCheckpointEffects/AlbumBulkActionSheet 三函数迁入 `DeckGalleryGrid.kt`（594 行，internal），DeckScreen.kt **2834→2224 行**，调用点零改动。runbook 一次成型（docs/DECK-GALLERY-GRID-PLAN.md，留档）；教训：符号溯源脚本要收小写标识符，否则漏 compose 运行时助手（remember/dp 等被编译器点名补了 9 条）。剩余可拆：卡池/推荐逻辑（同法可行，无急迫性） | 已做 |
-| 3 | **MainActivity 拆分** | 2122 行：全部路由 + 软删/回收站/查看器回调。无寄存器压力 | 中 |
+| 3 | **MainActivity 拆分** | 2148 行：全部路由 + 软删/回收站/查看器回调。**r161 定案：不做机械拆分**——TabulaApp 本体无寄存器压力（普查未上榜），20 个 content lambda 捕获集巨大，强拆走参数打包会重演 DeckUndoBar 的 253/254 负收益。若未来某函数真超 250，第一手段是函数签名散参数打包（r141 配方） | 关闭 |
 | 4 | ~~回收站清空弹窗分相册明细~~ | ✅ **r147 已做**（spec 147）：纯函数 `RecycleClearSummary.lines()` 最多 3 行（含折叠行「另有 X 个相册 · Y 项」），相册归类复用 `RecycleGrouping.albumOf`；项数守恒由 8 条单测守着。模拟器 3 项/3 相册目视验过 | 已做 |
-| 5 | **NAS 备份状态提示** | App 内显示"上次备份/对齐时间"（数据已有：cacheSavedAtMillis）——需用户确认需求 | 小 |
+| ~~5~~ | ~~NAS 备份状态提示~~ | ❌ **用户 2026-11-04 拍板不做**：App 没有备份功能（只有同步差异扫描），"备份提示"是伪需求；扫描更新时间图库页 NAS 段头已有 | 关闭 |
 | 6 | **2 万项列表性能** | 图库网格已 remember 缓存 BrowserItem；如用户报卡顿再 profiling，别提前优化 | 视反馈 |
 | ~~7~~ | ~~下拉刷新过阈值后的"死区"~~ | ❌ **r150 作废**：用户改口径为"页面整体不下拉、不回弹"，内容位移与 `PullShift` 已整条删除，死区不再存在 | 作废 |
 
 ### 下一步路线（建议顺序）
 
-1. **真机回归 r148**（最优先，且必须等手机在场）：装根目录最新包，按上面待验表逐项过 ——
-   尤其手机独有软删全流程与牌堆全套手势（寄存器手术后行为确认）、r148 下拉刷新的手感
-   （弹过头/太黏就调 `dampingRatio` 与 `maxPullShift`）、r147 回收站清空弹窗的分相册明细。
-   **注意 r131–r145 的包内版本全是 0.51.8**，用户此前无法靠版本号分辨装的是哪个；r146 起恢复递增。
-2. **P4 拍板**：相册页两处上下文菜单改不改底部面板（建议不改，见待办池）。
+1. **真机大版本补装（最优先，必须手机在场）**：真机还装着 r139，装根目录 `两清-r161-死符号清仓-0.53.6.apk`
+   （含 r140 以来全部改动），按 8.1 待验表逐项过——重点：手机独有软删全流程、r157 取出图集即时刷新、
+   r160 U6 归类勾标观感、r150 下拉刷新手感（页面不动只有指示器，别回改）。
+2. **P4 拍板**：相册页两处上下文菜单改不改底部面板（建议不改，见待办池）——唯一剩余待拍板项。
 3. **A2/A3**：镜像删除完整流程 + 熔断恢复（用户手动/真机自然可达）。
-4. ~~方向 1 / 方向 4 / 下拉刷新观感~~：r146（四清单网格角标，**是否算死代码等用户判断**）、
-   r147（回收站清空分相册明细）、r148（下拉刷新跟手回弹）已做。
-   剩下的小量级方向：**5 NAS 备份状态提示**（需用户先确认要不要）、**3 MainActivity 拆分**（纯可读性）、
-   **2 DeckScreen 剩余拆分**（同上）；**6 性能** 等用户报卡顿再 profiling。
+4. ~~已关闭的方向~~：NAS 备份提示（用户拍板不做）、MainActivity 机械拆分（r161 定案不做）、
+   DeckScreen gallery 拆分（r159 已做）。**6 性能**等用户报卡顿再 profiling；
+   **日间小尾巴**：GenieEffect 等 4 文件 6 个死符号用 Edit 工具手工删（见第 13 节 r161）。
 5. 遇"清空回收站/系统最近删除"类问题：**先读 r122/r123 条目**（小米厂商差异已定案），别重走弯路。
 6. 遇"版本不对/分不清包"类问题：**先读第 3.1 节**，用 `aapt2 dump badging` 取证，别信文件名或提交信息。
 
