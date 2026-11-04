@@ -93,4 +93,46 @@ class DeckAlbumOrderingTest {
         val ordered = orderForCleanupMode(images, RecommendMode.SIZE_ASC, 2)
         assertEquals(listOf(2L, 3L), ordered.map { it.id })
     }
+
+    // ---- galleryVisibleAlbums（r178：相册删空后从图库消失）----
+
+    @Test fun `系统相册删空后从图库消失`() {
+        val albums = listOf(
+            album(1, "Camera", 0, "DCIM/Camera/"),   // 扣减后 0 张的 bucket
+            album(2, "Full", 3, "DCIM/Full/")
+        )
+        val visible = galleryVisibleAlbums(albums, showHidden = false)
+        assertEquals(listOf("Full"), visible.map { it.name })
+    }
+
+    @Test fun `Tabula 自建图集删空仍显示`() {
+        val albums = listOf(
+            album(1, "我的图集", 0, "Pictures/Tabula/我的图集/"),
+            album(2, "Camera", 0, "DCIM/Camera/")
+        )
+        val visible = galleryVisibleAlbums(albums, showHidden = false)
+        assertEquals(listOf("我的图集"), visible.map { it.name })
+    }
+
+    @Test fun `Tabula 前缀大小写不敏感`() {
+        val albums = listOf(album(1, "p", 0, "pictures/tabula/p/"))
+        assertEquals(1, galleryVisibleAlbums(albums, showHidden = false).size)
+    }
+
+    @Test fun `显示隐藏开关下空相册规则不变`() {
+        val albums = listOf(album(1, "Camera", 0, "DCIM/Camera/"))
+        assertTrue(galleryVisibleAlbums(albums, showHidden = true).isEmpty())
+    }
+
+    @Test fun `隐藏的非空相册在开关关闭时被滤掉`() {
+        val hidden = album(1, "h", 5, "DCIM/h/").copy(isHidden = true)
+        val visible = galleryVisibleAlbums(listOf(hidden, album(2, "v", 1, "DCIM/v/")), showHidden = false)
+        assertEquals(listOf("v"), visible.map { it.name })
+    }
+
+    @Test fun `隐藏相册在开关打开时保留`() {
+        val hidden = album(1, "h", 5, "DCIM/h/").copy(isHidden = true)
+        val visible = galleryVisibleAlbums(listOf(hidden), showHidden = true)
+        assertEquals(listOf("h"), visible.map { it.name })
+    }
 }

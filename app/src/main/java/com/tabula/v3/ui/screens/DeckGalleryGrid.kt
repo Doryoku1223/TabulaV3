@@ -144,12 +144,8 @@ internal fun AlbumsGridContent(
     // 顶部内容间距
     val contentTopPadding = topBarVisibleHeight + 8.dp
 
-    // 根据 showHiddenAlbums 过滤显示的图集
-    val visibleAlbums = if (showHiddenAlbums) {
-        albums  // 显示所有图集（包括隐藏的）
-    } else {
-        albums.filter { !it.isHidden }  // 只显示未隐藏的图集
-    }
+    // 根据 showHiddenAlbums 过滤显示的图集 + 删空相册隐藏（r178，纯函数在 DeckAlbumOrdering.kt 带单测）
+    val visibleAlbums = galleryVisibleAlbums(albums, showHiddenAlbums)
 
     // ========== "其他图集"收纳逻辑 ==========
     val appPreferences = rememberAppPreferences()

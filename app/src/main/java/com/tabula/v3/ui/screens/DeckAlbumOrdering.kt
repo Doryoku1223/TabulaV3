@@ -81,3 +81,21 @@ internal fun orderForCleanupMode(images: List<ImageFile>, mode: RecommendMode, b
     }
     return ordered.take(batchSize)
 }
+
+/**
+ * 图库列表的可见相册过滤（r178，用户报障「相册照片删完相册不消失」）。
+ *
+ * albums 传入前已按回收站扣减计数（shownAlbums → adjustAlbumCounts），所以
+ * imageCount==0 即"可见照片全没了"。规则：
+ * - 系统目录相册（bucket）：计数 0 就从图库消失——回收站恢复后计数回来，瓦片自动回来；
+ * - 用户自建的 Tabula 图集（Pictures/Tabula/ 前缀）豁免：它是用户亲手建的容器，
+ *   删空了也要留着继续归类（新建的空图集也因此不会被藏掉）；
+ * - 「显示隐藏图集」开关只管 isHidden，与空不空无关（隐藏的空相册照样显示）。
+ */
+internal fun galleryVisibleAlbums(albums: List<Album>, showHidden: Boolean): List<Album> =
+    albums
+        .filter { showHidden || !it.isHidden }
+        .filter {
+            it.imageCount > 0 ||
+                it.systemAlbumPath?.startsWith("Pictures/Tabula/", ignoreCase = true) == true
+        }
