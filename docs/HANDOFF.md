@@ -1,9 +1,9 @@
 # 两清（LiangQing）交接文档
 
-> 最后更新：2026-11-04 · 当前提交 r165 · 最新包 `两清-r165-全App去水波纹与拖动阴影收形-0.53.10.apk`
+> 最后更新：2026-11-04 · 当前提交 r166 · 最新包 `两清-r166-拖动阴影只跟封面与行圆角-0.53.11.apk`
 > 仓库根目录：`C:\Users\Xingcong\Documents\Qoder\2026-10-29\79e8bb2c`
-> 分支：`master` · 版本：`versionCode = 158`，`versionName = "0.53.10-liangqing"`（**包内实测**，见第 3.1 节）
-> 单测基线：**559 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 165 条**
+> 分支：`master` · 版本：`versionCode = 159`，`versionName = "0.53.11-liangqing"`（**包内实测**，见第 3.1 节）
+> 单测基线：**559 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 166 条**
 
 ---
 
@@ -19,19 +19,24 @@ Kotlin + Jetpack Compose + Room + Coil，`minSdk 31` / `targetSdk 36`。
 
 ### 0.1 换手速览（新 agent 第一个 10 分钟）
 
-**现在在哪**：r165 已出货（`versionCode 158 / 0.53.10-liangqing`），单测 **559 / 0 failures / 8 skipped**，
-spec 到 **第 165 条**。真机（无线 adb，23127PN0CC）装的还是
+**现在在哪**：r166 已出货（`versionCode 159 / 0.53.11-liangqing`），单测 **559 / 0 failures / 8 skipped**，
+spec 到 **第 166 条**。真机（无线 adb，23127PN0CC）装的还是
 **r139**——r140 以来 20+ 轮改动都没上真机，**下次连真机第一件事补装最新包**并按 8.1 表过一遍。
-模拟器 `emulator-5554` 在线，装的是 r165 包（按下波纹全清已用竖切像素实测）。
+模拟器 `emulator-5554` 在线，装的是 r166 包（浅色/深色两套都实测过）。
 
 **2026-11-04 拍板记录**：U6 归类勾标 → r160 已做 ✅；系统相册区接回 → **不做** ✅；NAS 备份状态提示 →
 **不做**（伪需求）✅；③标签排序 → **全局默认改成按张数** + **长按行拖动**，r163 已做 ✅；
-⑤下拉刷新 → **拆开：圈只等相册，NAS 改后台扫** → **下一轮 r166**；
-④NAS 优化 25 条 → 四簇全要：**r167 安全三件套** / **r168 静默失败** / **r169 性能流量** / **r170 状态文案**。
-（⚠️ 编号已两次后移：插入 r164 灰块修复、r165 波纹清扫；以本段为准，别信更早的轮次号。）
-r164 挂出的两条待拍板 → 用户 r165 一次回「**一起就弄了**」：
-①全 App 水波纹 → **57 处逐点 `indication = null` 已扫完** ✅；
-②拖动抬起阴影是矩形 → **两处 `graphicsLayer` 补 `shape`** ✅（深色底看不见，未单独量化，别当已验证项）。
+⑤下拉刷新 → **拆开：圈只等相册，NAS 改后台扫** → **下一轮 r167**；
+④NAS 优化 25 条 → 四簇全要：**r168 安全三件套** / **r169 静默失败** / **r170 性能流量** / **r171 状态文案**。
+（⚠️ 编号已三次后移：插入 r164 灰块、r165 波纹清扫、r166 阴影修复；以本段为准，别信更早的轮次号。）
+r164 挂出的两条待拍板 → 用户 r165 一次回「**一起就弄了**」：①全 App 水波纹 57 处已扫完 ✅；
+②拖动阴影收形 → r165 那版**改错了地方**（只把矩形改成圆角矩形，还是罩住文字），
+r166 由用户**浅色模式**下实拍报出后重做 ✅。
+
+**⚠️ 用户 2026-11-04 立的规矩（原话）**：「你测试的时候要考虑到浅色模式和深色模式，有时候两种模式视觉效果有差异」
+→ **任何视觉改动，浅色 + 深色各测一遍**（`cmd uimode night no` / `yes` 切换）。
+阴影、波纹、描边、半透明遮罩这类"跟背景同色就隐形"的东西，只测一个主题等于没测 ——
+r165 就是只测了深色，把「没量化」写进文档当遗留，结果用户用浅色模式一眼看见。
 
 **最该做的三件事（按顺序）**
 1. 跑基线：`cmd //c ".\\gradlew.bat :app:testDebugUnitTest --rerun-tasks --console=plain"`，确认 559/0/8。
@@ -190,6 +195,15 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 - 当前：`versionCode = 156`，`versionName = "0.53.8-liangqing"`（r146 起包内版本与文件名重新对上，见 3.1）
 - ⚠️ **r131–r145 的包内部全是 `0.51.8 / versionCode 125`**（文件名与提交信息里的 0.51.9～0.52.11 从未写进构建文件）。
   想知道某个包真实是什么版本，用 `aapt2 dump badging`，别信文件名。
+- r166 已于 2026-11-04 出货：`两清-r166-拖动阴影只跟封面与行圆角-0.53.11.apk`（spec 166；
+  **用户浅色模式实拍报障**：长按瓦片抬起时罩住「名称 + N 张」的灰色矩形阴影框。根因是 r165 把阴影挂在
+  **外层整列 `graphicsLayer`**（边界 = 封面+文字）上、只补了个圆角 shape，等于把矩形罩子改成圆角矩形罩子。
+  重做：阴影移到**封面 Box**（本来就 clip 成 12dp），`AppAlbumGridCard` 加 `isDragging` 参数，外层只留位移/缩放；
+  标签行那处改成**阴影与 clip 共用同一个 `rowShape`**（中间行实际是直角，r165 硬写了 16dp）。
+  **浅色 + 深色各拍了四张截图**（41/42 瓦片、43/44 标签行）都干净。
+  ⚠️ 本轮把「**任何视觉改动浅色+深色各测一遍**」立为硬规矩写进第 9 节开头与第 0.1 节。
+  另外踩了一次 Edit 事故：插参数时把后面 4 个参数一起删掉了，靠立刻 Read 回看补回。
+  单测 559/0/8；dexdump 全量 DeckScreen 242 不变、AppAlbumGridCard 107、TagOrderDraggableRow 74）
 - r165 已于 2026-11-04 出货：`两清-r165-全App去水波纹与拖动阴影收形-0.53.10.apk`（spec 165；
   用户一句「一起就弄了」→ **全 App 按下反馈统一去 Material 水波纹 57 处 / 21 文件**逐点补
   `indication = null` + 独立 interactionSource（**先试的 `LocalIndication provides ripple(color = Transparent)`
@@ -524,6 +538,7 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 | r163 | **图集默认排序改按张数倒序 + 标签排序改长按拖动**（用户报障③）：`refreshAlbumsFromSystem` 的"使用频率得分"分支退役（它就是"没默认按张数"的真凶），比较器集中成 `AlbumManager.defaultOrderComparator`（张数↓→order↑→名称↑，新增 4 例单测）；`AlbumTagManagementScreen` 删上下按钮，改 `detectDragGesturesAfterLongPress` 行拖动 + 边缘自动滚动 + 让位弹簧 + 圆角按视觉位次。**「智能排序」整节是装饰品**：4 个 `smartSort*` 偏好写了没人读 → 删 3 个，`smartSortLockDays` 改名 `manualOrderLockDays` 并**首次真正接线**到 `setManualOrderLock`，界面改叫「拖动排序保持」。模拟器实测：网格 64→9→5→3→1→0；拖 5 张的到 1 张后面并落盘 `manualLocks`、重启仍生效 |
 | r164 | **图库长按瓦片不再出现矩形灰色色块**：根因是瓦片 `clickable` 用了 Material **默认水波纹**，而波纹画在未 clip 的整列 Column（封面+名称+张数）上，于是从圆角封面溢到下面文字形成直角灰块；全工程没有 `LocalIndication` 覆写、另有 22 处早已 `indication = null`，只有图集这一族漏了。改 `CategorizedAlbumsView.kt` 6 处（AppAlbumGridCard 两分支 / NasGalleryTile / CreateAlbumCard / SystemBucketRow / OtherAlbumsCard）。**取证方法记一笔**：抢在长按前 0.2 秒 `exec-out screencap` 才拍得到波纹，设备端循环截图在按住期间帧帧相同（拍不到） |
 | r165 | **全 App 按下反馈统一去水波纹（P5）+ 拖动抬起阴影收形（P6）**（用户「一起就弄了」）：57 处 / 21 文件逐点补 `indication = null` + 独立 interactionSource。**先试的全局捷径 `LocalIndication provides ripple(color = Transparent)` 实测无效**（设置行按下仍 0x1C→0x19 压暗，M3 不按传入色画）→ 回退成逐点清；**教训：全局 provider 也要实测**。脚本第一版把多行写法插成**重复具名参数**，靠编译点名抓到（行尾是 `(` 时要向前看有没有 interactionSource/indication）。P6 给网格拖动与 r163 标签行的 `graphicsLayer` 补 `shape`，深色底上阴影本就不可见、**未单独量化**。实测竖切：改后按下与静置完全一致，点按仍能导航；`DeckScreen` 242 / `AlbumsGridContent` 226 / `SettingsScreen` 202 全不变 |
+| r166 | **浅色模式拖动阴影不再罩住文字**（用户浅色实拍报障，r165 那条「未量化」的账）：r165 把 `shape` 补在**外层整列 layer**（封面+名称+张数）上，只是把矩形罩子改成圆角矩形罩子。重做 = 阴影移到**封面 Box**（已 clip 12dp）+ `AppAlbumGridCard` 加 `isDragging`；标签行改成**阴影与 clip 共用同一个 `rowShape`**（中间行实际直角）。**浅色+深色各拍两图实测干净**，并把「任何视觉改动双主题各测一遍」写为第 9 节开头的硬规矩。附带一条 Edit 事故教训：插参数时 old_string 多带 4 行、new_string 没带回 → 静默删参数，**签名区改完立刻 Read 回看** |
 
 ### 7.1 如何复查「闪退但没栈」类问题（r120 的方法，务必保留）
 
@@ -569,7 +584,7 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 | ~~P3~~ | ~~手机独有清单绕过 App 回收站~~ | ✅ **r124 彻底修复（spec 122）**：用户拍板与相册一致——删除改走 `performDeleteBatch` 软删链路（App 回收站 + createDeleteRequest），文案改回「移入回收站」，列表按回收站过滤。端到端待真机复验 | `PhoneOnlyCollectionScreen` → `PhoneDeletion` → 系统 trash（`NeedsUserConsent`），**不经 App 回收站**，与 r114「统一软删」不一致。语义上可辩护（"手机上多出来的"直接进系统回收站更省一步），但需要明确成文，否则下次又会当成 bug |
 | **P4** | 相册页两个上下文菜单仍是 Material 默认 | `AlbumViewScreen:640`（更多）/`:1580`（设为封面）用的是 `DropdownMenu`，虽已手工深色化，但和 r116 统一的底部面板形态不同。它们是**上下文菜单不是筛选**，性质不同，暂未改 —— 若要彻底统一可一并换 |
 | ~~P5~~ | ~~列表行 / 按钮的 Material 水波纹要不要跟瓦片一起清掉~~ | ✅ **r165 已扫完（用户「一起就弄了」）**：57 处 / 21 文件逐点补 `indication = null` + 独立 interactionSource，全 App 按下只剩触感。⚠️ 想省事用 `LocalIndication provides ripple(color = Transparent)` 的全局捷径**实测无效**（设置行按下仍 0x1C→0x19 压暗，M3 不按传入色画）—— 要清就逐点清。复查漏点：`grep -rn "\.clickable\s*[\{(]" app/src/main/java` 再逐个看有没有 `indication` |
-| ~~P6~~ | ~~拖动抬起的阴影是矩形~~ | ✅ **r165 已改**：`CategorizedAlbumsView` 网格拖动与 `AlbumTagManagementScreen` 的 `TagOrderDraggableRow` 两处 `graphicsLayer` 都补了 `shape = RoundedCornerShape(16.dp)`。**未单独量化**（深色底上阴影本来就看不见，取样 `#000000`）—— 浅色主题/真机下的观感请用户顺带看一眼 |
+| ~~P6~~ | ~~拖动抬起的阴影是矩形~~ | ⚠️ **r165 那版改错了地方**（只给外层 layer 补圆角 shape，阴影边界仍是整列=封面+文字，浅色模式照样罩住文字），**r166 重做并双主题实测**：阴影移到封面 Box（12dp 圆角）、标签行改成 clip 与阴影共用 `rowShape`。四张截图（浅色/深色 × 瓦片/标签行）都干净。**教训已升格为第 9 节开头的硬规矩：视觉改动浅色+深色各测一遍** |
 | ~~U6~~ | ~~牌堆下滑归类：标签条不标"该图已在此图集"~~ | ✅ **r160 已恢复（用户拍板，spec 160）**：三模式标签全部带勾——`AlbumDropTarget`（SWIPE_AUTO）chip 14dp 勾 / `FixedTagBar`（FIXED_TAP）13dp 勾 / `AlbumSelectionSheet`（LIST_POPUP）行尾 16dp 蓝勾。语义 = 当前照片 bucketDisplayName ↔ 图集 systemAlbumPath 末段；纯视觉不改行为。模拟器双模式视觉验证通过（弹层+常驻条截图） | 已做 |
 | ~~建议 6~~ | ~~回收站按来源相册分组~~ | ✅ r110 已做（spec 106）：纯函数 `RecycleGrouping.cells()` + 顶栏分组开关，模拟器播种 4 条跨 2 相册实测标题横跨整行、组顺序随排序方向 |
 | ~~建议 7~~ | ~~系统相册页补筛选栏~~ | ✅ r109 已实现（spec 105）：复用 `FilterChipMenu` + `CollectionFilters/Sorts` + `mediaFeatures`，查看器翻页范围改为筛选结果。**待真机验观感** —— 模拟器该 AVD 无系统相册分区，`onSystemBucketClick` 无入口 |
@@ -652,6 +667,14 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 ---
 
 ## 9. 验收 SOP（避坑）
+
+> **硬规矩（用户 2026-11-04 原话：「你测试的时候要考虑到浅色模式和深色模式」）**：
+> **任何视觉改动，浅色 + 深色各测一遍**，切换用
+> `MSYS_NO_PATHCONV=1 $ADB -s emulator-5554 shell "cmd uimode night no"` / `… night yes`
+> （切完要 `am force-stop` 重启 App 才生效）。阴影 / 波纹 / 描边 / 半透明遮罩这类
+> **「跟背景同色就隐形」的东西，只测一个主题等于没测** —— r165 只测深色，
+> 把「没量化」写进文档当遗留，结果用户浅色模式一眼看见矩形阴影框（r166 报障）。
+> 另外：按住类手势要**抢帧**才拍得到瞬时态（`input draganddrop x y x y 6000` 后台跑 + 0.5~1.0 秒后截图）。
 
 ### 9.1 模拟器
 
@@ -757,9 +780,38 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
 
 ---
 
-## 13. 交接时的即时状态（2026-11-04 · r165）
+## 13. 交接时的即时状态（2026-11-04 · r166）
 
-**r165（本轮）：全 App 按下反馈统一去水波纹 + 拖动阴影收形（用户「一起就弄了」）**
+**r166（本轮）：浅色模式拖动阴影罩住文字（用户追加报障 + 立双主题规矩）**
+- **用户原话**：「浅色模式，图库长按瓦片，会出现一个矩形阴影框，非常丑。
+  你测试的时候要考虑到浅色模式和深色模式，有时候两种模式视觉效果有差异。」
+- **这就是 r165 我自己标的那格**：P6 当时写「深色底上看不见，所以没量化」。**没测的那格，用户替我测了。**
+- **复现**：浅色（`cmd uimode night no`）+ 按住 0.9 秒抢拍 → `40_light_lift_b.png` 实拍到被拖瓦片下面
+  一个灰色矩形把「名称 + N 张」整个盖住。
+- **根因（r165 改错了地方）**：阴影挂在**外层 `graphicsLayer`**，而外层边界是整列（封面+名称+张数）；
+  r165 只给它补 `shape = RoundedCornerShape(16.dp)` —— **等于把直角罩子改成圆角罩子**，文字照样被盖。
+  深色底上阴影和背景同色，所以两轮都没暴露。
+- **重做**：
+  · 阴影移到**封面 Box**（本来就 `clip(RoundedCornerShape(12.dp))`），`AppAlbumGridCard` 新增
+    `isDragging: Boolean = false`，封面 `graphicsLayer { shape = 12dp; shadowElevation = if (isDragging) 16f else 0f }`；
+    外层只留 translation / scale / zIndex。
+  · 标签行（`TagOrderDraggableRow`）是另一类错：中间行的真实圆角是 **0**，r165 硬写 16dp → 阴影比卡片圆一圈。
+    改成把行的 `cornerShape` 组装成 `rowShape`，**clip 与阴影共用同一个形状**。
+- **实测（两主题各两张）**：浅色瓦片 `41_light_lift_fixed.png` 阴影只贴封面方块；
+  深色瓦片 `42_dark_lift_fixed.png` 无回归；浅色标签行 `43_light_row_drag.png` 抬起一条跟行齐边的软阴影；
+  深色标签行 `44_dark_row_drag.png` 正常。
+- **⚠️ 立为硬规矩（已写进第 9 节开头 + 第 0.1 节）**：**任何视觉改动，浅色 + 深色各测一遍**；
+  阴影/波纹/描边/遮罩这类"跟背景同色就隐形"的东西，单主题测等于没测。
+- **本轮踩的 Edit 事故（记一笔）**：给 `AppAlbumGridCard` 插 `isDragging` 时，old_string 多带了后面 4 行、
+  new_string 没带回 → **静默删掉 `secondaryTextColor` / `isDarkTheme` / `modifier` / `disableImageLoading` 四个参数**，
+  Edit 还报"成功"。靠立刻 Read 回签名才发现。**签名区改动后必须 Read 回看。**
+- 单测 **559 / 0 / 8**；dexdump 全量 `DeckScreen` **242 不变**、`AppAlbumGridCard` 107（加参数没涨）、
+  `TagOrderDraggableRow` 74、`AlbumsGridContent` 226；aapt2 **159 / 0.53.11**。
+- **模拟器状态**：验证完把系统主题留在**深色**（`cmd uimode night yes`）；r163 播的 zzlqA/BBB/CC 探针图集仍在。
+
+---
+
+**r165（日间）：全 App 按下反馈统一去水波纹 + 拖动阴影收形（用户「一起就弄了」）**
 - 把 r164 挂出的 P5/P6 两条一次做完。
 - **P5 走了一段弯路，值得记**：先试一行全局开关 `LocalIndication provides ripple(color = Color.Transparent)`，
   编译过、装机过、**但实测没用** —— 设置页「图集标签管理」那一行按下仍整条压暗（竖切 y1250–1360 全 `0x19`，静置 `0x1C`）。
@@ -861,14 +913,15 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
 1. ✅ r162 夜间冷启动白闪
 2. ✅ r162 瓦片字号不一致
 3. ✅ r163 标签排序：默认按张数倒序 + 长按行拖动（用户拍板「全局默认改成按张数」「长按行拖动」）
-4. ✅ 已拍板 → **四簇全要**，拆成四轮：**r167 安全三件套**（手机侧读空无熔断 / 部分失败→下轮误删手机原件 /
-   IntentSender 被覆盖且同步页不发）、**r168 静默失败与不可自助**、**r169 性能与流量**、**r170 状态与文案补齐**
-   （⚠️ 编号已两次后移：插入 r164 灰块修复、r165 波纹清扫；以第 0.1 节为准）
-5. ⏳ 图库首页下拉刷新圈转太久 —— 已拍板「**拆开：圈只等相册，NAS 改后台扫**」→ **下一轮 r166**
+4. ✅ 已拍板 → **四簇全要**，拆成四轮：**r168 安全三件套**（手机侧读空无熔断 / 部分失败→下轮误删手机原件 /
+   IntentSender 被覆盖且同步页不发）、**r169 静默失败与不可自助**、**r170 性能与流量**、**r171 状态与文案补齐**
+   （⚠️ 编号已三次后移：插入 r164 灰块、r165 波纹清扫、r166 阴影修复；以第 0.1 节为准）
+5. ⏳ 图库首页下拉刷新圈转太久 —— 已拍板「**拆开：圈只等相册，NAS 改后台扫**」→ **下一轮 r167**
    （要点：`scanAndPlan()` 现在**不是挂起的**，相册 reload 也要真挂起；NAS 段头部加「扫描中…」，结果自动回填；
    不推翻 r150 的"页面不动、只留指示器"；手动刷新被强制 `prune=false` 全量扫是根因，见 spec 162 附注）
 6. ✅ r164 图库长按瓦片的矩形灰色色块（用户追加报障）
 7. ✅ r165 全 App 水波纹清扫（P5）+ 拖动阴影收形（P6）—— 用户「一起就弄了」
+8. ✅ r166 浅色模式拖动阴影罩住文字（P6 的重做）+ **双主题验收立为硬规矩**
 
 ---
 

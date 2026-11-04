@@ -2764,6 +2764,37 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
 - 单测 **559 / 0 failures / 8 skipped**；dexdump 全量：`DeckScreen` **242 不变**、`AlbumsGridContent` 226 不变、
   `SettingsScreen` 202 不变（扫了 10 处也没涨）。
 - 出货包 两清-r165-全App去水波纹与拖动阴影收形-0.53.10.apk（**包内实测** versionCode 158 / 0.53.10-liangqing）。
+
+166. ✅ **r166：浅色模式下拖动抬起的阴影不再罩住文字（用户追加报障 + 立了双主题验收规矩）**
+- **用户报障**：「浅色模式，图库长按瓦片，会出现一个矩形阴影框，非常丑。
+  **你测试的时候要考虑到浅色模式和深色模式，有时候两种模式视觉效果有差异**」。
+  → 这正是 r165 P6 我自己标的那句「深色底上看不见，所以没量化」。**没测的那一格，用户替我测了。**
+- **复现（浅色，`cmd uimode night no`，同一手势配方按住 0.9 秒抢拍）**：`40_light_lift_b.png` 实拍到
+  被拖的瓦片下面罩着一个**灰色矩形**，把「名称 + N 张」两行文字整个盖住 —— 与描述完全对上。
+- **根因（r165 那次改错了地方）**：阴影挂在**外层那层 `graphicsLayer`**，而外层边界是整列
+  （封面 + 名称 + 张数）。r165 只给它补了 `shape = RoundedCornerShape(16.dp)`，
+  等于把"罩住文字的矩形"从直角改成圆角矩形，**问题没解决，只是换了个形状**。
+  深色底上阴影与背景同色所以一直看不出来 —— **这就是"只测一个主题"的代价**。
+- **修法**：
+  · 阴影从外层挪到**封面 Box**（它本来就 `clip` 成 12dp 圆角方块）：`AppAlbumGridCard` 新增
+    `isDragging: Boolean = false`，封面 Box 上 `graphicsLayer { shape = RoundedCornerShape(12.dp); shadowElevation = if (isDragging) 16f else 0f }`；
+    外层只留 translation / scale / zIndex。文字区不再被阴影覆盖。
+  · 标签行（r163 新写的 `TagOrderDraggableRow`）另一类错：中间行的实际圆角是 **0**，
+    而 r165 硬写了 16dp 圆角阴影 → 阴影比卡片圆一圈。改成把行自己的 `cornerShape`
+    组装成 `rowShape`，**clip 与阴影共用同一个形状**。
+- **实测（两主题各一遍，四张截图）**：
+  · 浅色 瓦片：`41_light_lift_fixed.png` 阴影只贴着封面方块，名称/张数干净无罩。
+  · 深色 瓦片：`42_dark_lift_fixed.png` 同样正常（阴影本就淡，无回归）。
+  · 浅色 标签行：`43_light_row_drag.png` 抬起的是一条跟行齐边的软阴影，无圆角错位。
+  · 深色 标签行：`44_dark_row_drag.png` 正常。
+- **⚠️ 立为规矩（已写进 HANDOFF 第 9 节与第 0.1 节）**：**任何视觉改动，浅色 + 深色各测一遍**；
+  阴影、波纹、描边、遮罩这类"和背景同色就隐形"的东西，单主题测等于没测。
+- **改的过程中踩了一次 Edit 事故**：给 `AppAlbumGridCard` 插参数时 old_string 多带了后面 4 行、
+  new_string 没带回去 → **静默删掉了 `secondaryTextColor` / `isDarkTheme` / `modifier` / `disableImageLoading` 四个参数**。
+  当场读回签名补回。**教训重申：Kotlin 签名区改动后必须立刻 Read 回看，别信"编辑成功"。**
+- 单测 **559 / 0 failures / 8 skipped**；dexdump 全量：`DeckScreen` **242 不变**、`AlbumsGridContent` 226 不变、
+  `AppAlbumGridCard` 107（加了参数也没涨）、`TagOrderDraggableRow` 74。
+- 出货包 两清-r166-拖动阴影只跟封面与行圆角-0.53.11.apk（**包内实测** versionCode 159 / 0.53.11-liangqing）。
 - **模拟器备注**：本轮为抢帧往 `/sdcard/lqg/` 写过截图，被 MediaStore 扫成一个 10 张的图集「lqg」，
   验证完已 `rm -rf` + `content delete` 掉；另外上一轮遗留的 2.7 万行视频删除把 `system_server` 拖进崩溃循环，
   本轮**冷启重启过 AVD**（`emulator -avd tdashcam_phone -no-snapshot-save -no-boot-anim`），之后恢复正常。

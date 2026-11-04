@@ -761,6 +761,8 @@ private fun AppAlbumGridCard(
     onLongClick: (() -> Unit)? = null,
     isSelectionMode: Boolean,
     isSelected: Boolean,
+    /** 拖动抬起中：阴影只跟封面方块，不罩住下方名称/张数（r166 用户报障） */
+    isDragging: Boolean = false,
     textColor: Color,
     secondaryTextColor: Color,
     isDarkTheme: Boolean,
@@ -811,6 +813,12 @@ private fun AppAlbumGridCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
+                .graphicsLayer {
+                    // 抬起时阴影只跟封面方块的圆角。
+                    // 放在外层（整列 = 封面+名称+张数）会在浅色模式画成一个罩住文字的灰色矩形框（r166）。
+                    shape = RoundedCornerShape(12.dp)
+                    shadowElevation = if (isDragging) 16f else 0f
+                }
                 .clip(RoundedCornerShape(12.dp))  // 3???????????
                 .background(if (isDarkTheme) Color(0xFF1C1C1E) else Color.White)
         ) {
@@ -1637,15 +1645,15 @@ private fun DraggableAlbumsGridInternal(
                                     .weight(1f)
                                     .zIndex(if (isDragging) 10f else 0f)
                                     .graphicsLayer {
-                                        // 阴影轮廓跟着圆角走，否则抬起时会带出一圈直角矩形（r165）
-                                        shape = RoundedCornerShape(16.dp)
+                                        // 这一层只负责位移/缩放/层级。阴影**不要**放这里：
+                                        // 本层边界是「封面 + 名称 + 张数」整列，浅色模式下会画成
+                                        // 一个罩住文字的灰色矩形框（r166 用户报障）。阴影交给封面 Box。
                                         if (isDragging) {
                                             // ??????????????????
                                             translationX = dragOffsetX
                                             translationY = dragOffsetY
                                             scaleX = 1.05f
                                             scaleY = 1.05f
-                                            shadowElevation = 16f
                                         } else {
                                             // ????????????????
                                             translationX = animatedDisplacementX
@@ -1790,6 +1798,7 @@ private fun DraggableAlbumsGridInternal(
                                     },
                                     isSelectionMode = isSelectionMode,
                                     isSelected = album.id in selectedIds,
+                                    isDragging = isDragging,
                                     textColor = textColor,
                                     secondaryTextColor = secondaryTextColor,
                                     isDarkTheme = isDarkTheme,

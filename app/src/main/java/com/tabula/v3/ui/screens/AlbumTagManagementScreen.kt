@@ -1152,6 +1152,11 @@ private fun TagOrderDraggableRow(
     )
     val slot = dragState.effectiveIndexOf(index)
     val cornerShape = if (slot == 0 || slot == lastIndex) 16.dp else 0.dp
+    // 阴影轮廓必须和这一行**实际画出来的圆角**一致，否则中间行（直角）会拖出一圈圆角阴影
+    val rowShape = RoundedCornerShape(
+        topStart = cornerShape, topEnd = cornerShape,
+        bottomStart = cornerShape, bottomEnd = cornerShape
+    )
     var rowTopScreenY by remember { mutableFloatStateOf(0f) }
 
     Column(
@@ -1159,8 +1164,7 @@ private fun TagOrderDraggableRow(
             .fillMaxWidth()
             .zIndex(if (isDragging) 6f else 0f)
             .graphicsLayer {
-                // 阴影轮廓跟着圆角走，否则拖起来带出一圈直角矩形（r165）
-                shape = RoundedCornerShape(16.dp)
+                shape = rowShape
                 translationY = if (isDragging) dragState.offsetY else shift
                 if (isDragging) {
                     scaleX = 1.02f
@@ -1174,10 +1178,7 @@ private fun TagOrderDraggableRow(
                 }
                 rowTopScreenY = coordinates.positionInRoot().y
             }
-            .clip(RoundedCornerShape(
-                topStart = cornerShape, topEnd = cornerShape,
-                bottomStart = cornerShape, bottomEnd = cornerShape
-            ))
+            .clip(rowShape)
             .background(cardColor)
             .pointerInput(album.id, index, lastIndex) {
                 detectDragGesturesAfterLongPress(
