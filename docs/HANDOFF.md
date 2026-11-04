@@ -23,7 +23,7 @@ Kotlin + Jetpack Compose + Room + Coil，`minSdk 31` / `targetSdk 36`。
 单测 **596 / 0 failures / 8 skipped**，spec 到 **第 172 条**。用户 ④NAS 优化四簇**全部收官**。
 真机（无线 adb，23127PN0CC）装的还是
 **r139**——r140 以来 20+ 轮改动都没上真机，**下次连真机第一件事补装最新包**并按 8.1 表过一遍。
-模拟器 `emulator-5554` 在线，装的是 r169 包（系统主题留在**深色**）。
+模拟器 `emulator-5554` 在线，装的是**本包 r170–r172（0.53.15）**（系统主题留在**深色**）。
 ⚠️ **这台模拟器连的是真 NAS**（30042 项、隔离区 2126 项）：在模拟器上做 NAS 实验 = 动真实数据，
 只允许扫描（PROPFIND 读），**不许点任何执行**。
 （r169 的实验只改 `albums_metadata.json` / `album_usage.json` 两个本地文件，已备份并原样还原。）
@@ -46,24 +46,30 @@ r166 由用户**浅色模式**下实拍报出后重做 ✅。
 r165 就是只测了深色，把「没量化」写进文档当遗留，结果用户用浅色模式一眼看见。
 
 **最该做的三件事（按顺序）**
-1. 跑基线：`cmd //c ".\\gradlew.bat :app:testDebugUnitTest --rerun-tasks --console=plain"`，确认 596/0/8。
+1. **跑基线**：`cmd //c ".\\gradlew.bat :app:testDebugUnitTest --rerun-tasks --console=plain"`，确认 596/0/8。
    ⚠️ 本工程 `--tests` 过滤抠不到类（要用全限定名），且任务 UP-TO-DATE 等于没跑。
-2. 按第 8 节「已实现但尚未真机验收」逐项过（真机已连）。依赖 `phoneOnly` / `sizeMismatch` 的
-   功能**别在模拟器上硬推** —— 模拟器是结构性熔断（499 张照片对 3 万 NAS 项，匹配率必然 < 0.8）。
+2. **真机补装 + 逐项验收**：真机还停在 r139，先装根目录 `两清-r170-172-NAS三簇收官-0.53.15.apk`，
+   再按第 8 节「已实现但尚未真机验收」那张表过一遍。依赖 `phoneOnly` / `sizeMismatch` 的功能
+   **别在模拟器上硬推** —— 模拟器是结构性熔断（2561 张对 3 万 NAS 项，匹配率 0%）。
    **动真机前先确认前台是两清**（第 9.2 节），用户常在用手机。
-3. 用户报障先取证再下结论：截图 + `uiautomator dump` 的 bounds + `aapt2` / `dexdump` / `sqlite3`，
-4. **准确性绝对优先于 token 消耗（用户 2026-11-04 拍板，千万不能出错）**：任何改动都跑全量单测
-   （`--rerun-tasks`，不是只出货时）；动手前 rg 查全影响面（所有调用点/引用点）；spec/HANDOFF
-   不写"应该/大概"，没实测就明说；出货后 `aapt2 dump badging` 核对版本；改 DeckScreen 相关代码
-   后 dexdump 查寄存器。验证不设上限，宁可慢不可错。
-   **没实测不要说「已修复」**（第 1 节第 4 条是硬约束）。
+3. **报障先取证再下结论**：截图 + `uiautomator dump` 的 bounds + `aapt2` / `dexdump` / `sqlite3`；
+   可复现的状态优先"播种"出来（r169 的做法：直接写 `albums_metadata.json` 造出「拖完之后」的状态，
+   A/B 对比比抢拍手指可靠得多）。
 
-**五颗雷**
+**工作原则（用户 2026-11-04 拍板，优先级最高）**
+- **准确性绝对优先于 token 消耗，千万不能出错**：任何改动都跑全量单测（`--rerun-tasks`）；
+  动手前 rg 查全调用点；spec/HANDOFF 不写"应该/大概"；出货后 `aapt2 dump badging` 核对版本；
+  改 DeckScreen 相关代码后 dexdump 查寄存器。验证不设上限，宁可慢不可错。
+- **没实测不要说「已修复」**（第 1 节第 4 条是硬约束）；做不到就明说"没实测到"。
+- 一次报多条时**先问清/先枚举**，用户常一次给 3–5 条并说「其他的请继续」。
+
+**踩过的雷（不止五颗，按重要性排；新 agent 必读）**
 - 版本号可能和文件名不一致 → 只认 `aapt2 dump badging`（第 3.1 节：r131–r145 包内全是 0.51.8）。
-- `DeckScreenKt.DeckScreen` 是巨型 Compose 函数，寄存器 **243**（ART 上限 255）：加参数前先读第 7.1 节，
+- `DeckScreenKt.DeckScreen` 是巨型 Compose 函数，寄存器最新实测 **242**（ART 上限 255；r149–r172 一直在
+  242–243 之间，**以当轮全量构建的实测为准**）：加参数前先读第 7.1 节，
   超了是**装完点图标闪退、logcat 无应用栈**。
   ⚠️ **门禁必须在全量构建上量**：`assembleDebug --rerun-tasks`。增量编译的 dex 会把同一个函数
-  报成 **254**（r154 实测），全量重编才是 **243** —— 用增量结果会误判成"快撞 255 了"。
+  报成 **254**（r154 实测）—— 用增量结果会误判成"快撞 255 了"。
 - **下拉刷新的最终形态（r150 定，别再往回改）**：页面**不下拉、不回弹**，只有标题栏下方那枚指示器，
   且**圈要转到它等的那件事真结束才收**。r148/r149 的"内容跟手位移 + 弹簧回弹"已按用户新口径整条回退，
   `PullShift` 与 `PullShiftTest` 已删 —— 别把它加回去。
@@ -103,6 +109,14 @@ r165 就是只测了深色，把「没量化」写进文档当遗留，结果用
   账本确认（`markPendingConfirmed`）**仍然**要求该身份全部副本搬成功。
 - **`Fixtures.phoneMirroring()` 内嵌 `noScaleBreaker(scaleRatio = 2f)`**：拿它搭策略会**连带把规模熔断关掉**。
   r168 新写的手机侧熔断测试第一次全绿就是这个原因（什么都没测）。要测熔断必须显式写 `SyncPolicy`。
+- **逐项放行（r170）的三条安全性质，改的时候一条都不能丢**：①`INCOMPLETE_SCAN` 仍然优先于任何放行；
+  ②只对 `approvedKeys` 里的身份生成动作，不勾 = 零动作；③方向不串 —— 手机侧读空只能放行成
+  「隔离 NAS 副本」，绝不能生成 `MirrorNasDeletionToPhone`。`SyncPlannerReleaseTest` 六条钉住。
+- **隔离区计数有进程级缓存（r171）**：`QuarantineListCache` 30s TTL，三处入口共用。任何搬入/还原/删除/
+  执行同步之后都必须 `invalidate()`（`markSynced()` 与 `QuarantineViewModel` 三处已接），
+  否则段头会继续数旧条目、牌堆里会出现已经不存在的项。
+- **快照表 `save()` 现在返回 Boolean（r171）**：内容与上次一致就 `return false`、不重写约 3 万行。
+  比较前会按路径 normalize；别把返回值当"成功/失败"，它表示"这次到底写没写"。
 - **手机删除只有一个 `pendingIntentSender`**：`MediaStorePhoneDeleter` 是单字段，逐身份调用会互相覆盖。
   执行器已改成**整轮一次批量**；以后若再引入第二个手机删除入口，必须走同一个批量出口，
   否则又是"报 N 项、只兑现最后一项"。
@@ -468,16 +482,19 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 
 | 文件 | 职责 |
 |---|---|
-| `app/NasPreferences.kt` | SharedPreferences 封装：`nasSyncEnabled`、`quarantineCount`(-1=未知)、`autoScanIntervalMinutes`(0=每次/-1=仅手动/正数=分钟)、`lastScanAtMillis` |
-| `app/NasSyncViewModel.kt` | NAS 状态机：开关、`scanAndPlan()`（不受限）、`autoScanIfNeeded()`（冷启动走节流）、`shouldAutoScan()` 纯函数、积压恢复、隔离区计数（失败 5s/15s 退避重试） |
-| `app/SyncCoordinator.kt` / `SyncPreview.kt` | 扫描编排与计划预览 |
-| `app/QuarantineViewModel.kt` | 隔离区浏览 + 放回 |
+| `app/NasPreferences.kt` | SharedPreferences 封装：`nasSyncEnabled`、`quarantineCount`(-1=未知)、`autoScanIntervalMinutes`(0=每次/-1=仅手动/正数=分钟)、`lastScanAtMillis`（扫描）、`lastSyncAtMillis`（**执行**，r172）。「隔离区保留天数」已删（从没被读过） |
+| `app/NasSyncViewModel.kt` | NAS 状态机：`SyncUiState`（`Scanning(phase)` / `Planned` / `Executed` / `RebaseReported` / `BacklogCleaned` / `Failed(message, previous)`）、`scanAndPlan()`（不受限）、`autoScanIfNeeded()`（冷启动走节流）、`shouldAutoScan()` 纯函数、积压恢复、隔离区计数（5s/15s 退避重试，与牌堆共用 `quarantineListing()` 缓存）、`requireProposal()`（缓存态点执行给可见提示）、`releaseCandidates()/confirmRelease()`（逐项放行）、`lastPrunedDirectories` |
+| `app/SyncCoordinator.kt` / `SyncPreview.kt` | 扫描编排与计划预览；出口有 `apply` / `rebase` / `cleanBacklog` / **`releaseSelected`（逐项放行）** |
+| `app/QuarantineViewModel.kt` | 隔离区浏览 + 放回（`restoreMany` 用 `mapLimited` 真限流 4，失败项记 `lastFailedItems`，动作后 `QuarantineListCache.invalidate()`） |
+| `app/QuarantineListCache.kt` | 隔离区全树扫描结果的进程级 30s 缓存（段头计数 / 牌堆 / 隔离区页共用），写入口统一、动作后作废 |
+| `app/RestoreFailureText.kt` | 412/409/403/404 → 可自助中文（412 = 原位置已有同名文件，别覆盖） |
+| `app/SyncProgressText.kt` | `SyncUiState.progressText()`：扫描/执行/重建/清理/放行五种忙态文案 |
 | `app/CrashLog.kt` | 崩溃记录与诊断导出（**不得含密码**） |
-| `nas/` | `WebDavNasClient`、多状态解析、路径编码、`QuarantineRepository`、`NasScanner`（8 路并发 PROPFIND） |
-| `sync/` | `SyncPlanner`（rebase / 积压 / 匹配率熔断 / **NAS 侧 + 手机侧双向规模熔断**）、`BacklogPlanner`、`SyncExecutor`（**整轮一次手机回收站授权**）、`DeletePipeline` |
+| `nas/` | `WebDavNasClient`、多状态解析、路径编码、`QuarantineRepository`（`list()` 会统计畸形路径）、`NasScanner`（8 路并发 PROPFIND；**单目录 40s 超时**记进 problems；`CarryIndex` 二分回放）、`Concurrency.kt`（`mapLimited`） |
+| `sync/` | `SyncPlanner`（rebase / 积压 / 匹配率熔断 / **双向规模熔断** / **逐项放行 `releaseCandidates`+`planCircuitBreakerRelease`**）、`BacklogPlanner`、`SyncExecutor`（整轮一次手机回收站授权）、`DeletePipeline` |
 | `phone/` | `PhoneMediaSource`（MediaStore 查询、视频净新增）、`PhoneScope` |
 | `index/` | Room 特征缓存（实况/屏幕录制判定） |
-| `cache/` | 积压结论 discardable 缓存（scope key = endpoint\|shareName\|photosPath，6h 过期）；`NasScanSnapshotCache`（B′ 目录快照，DB v2） |
+| `cache/` | 积压结论 discardable 缓存（scope key = endpoint\|shareName\|photosPath，6h 过期）；`NasScanSnapshotCache`（B′ 目录快照，DB v2；**内容没变就不重写**，r171） |
 | `recycle/RecycleVisibility.kt` | 回收站**可见性**：`keysOf`/`hide`/`countByBucket`/`adjustAlbumCounts`/`stillOnPhone`/`aliveSubset`（分批 `_ID IN (...)`，每批 400）。**所有列表都要过它过滤**，否则软删的照片重启后复活 |
 | `recycle/SystemTrashStyle.kt` | **厂商差异**：小米/Redmi/POCO 上 `createDeleteRequest` 才进相册可见的 `.globalTrash`，`createTrashRequest` 不进（见第 7 节 r123）。`deleteRequestLandsInGalleryTrash()` |
 | `trash/SystemTrashCheck.kt` | 回收站页「自检」：`QUERY_ARG_MATCH_TRASHED = MATCH_ONLY` 数系统最近删除条目，分列照片/视频，`MAX_SAMPLES = 20` 可展开；`TrashAttempt` 记录 before→after 给出四种判定 |
@@ -590,6 +607,7 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 
 ## 7. 近期重大变更（r93–r148，取代 docs 里的旧 r74 详解）
 
+> **r149 之后的逐轮记录不在本节**：见第 13 节（倒序，最新在最前）与 spec 149–172。
 > r74 及更早的详细修复记录见 git 历史与 spec 对应编号。以下是新 agent 必须知道的大改动：
 
 | 轮次 | 内容 |
@@ -794,6 +812,10 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 > **「跟背景同色就隐形」的东西，只测一个主题等于没测** —— r165 只测深色，
 > 把「没量化」写进文档当遗留，结果用户浅色模式一眼看见矩形阴影框（r166 报障）。
 > 另外：按住类手势要**抢帧**才拍得到瞬时态（`input draganddrop x y x y 6000` 后台跑 + 0.5~1.0 秒后截图）。
+> **注入拖动的 duration 窗口很窄，别照抄数字**：图库瓦片长按后面挂了 600ms「进多选」定时器 +
+> 40px `hasDragged` 阈值，而长按等待期又不能越过 touchSlop —— r169 实测 200px / **5200ms** 能进拖动，
+> 345px / 8.8s 与几版 6000ms 都进不去；标签管理页没有那个定时器，7000ms / 276px 即可。
+> 想验「排序能不能持久」这类状态，优先用播种法（直接写本地 json）而不是跟注入器较劲。
 
 ### 9.1 模拟器
 
@@ -879,6 +901,15 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
   中文路径逐段 URL 编码；服务器支持 Range。
 - 隔离区根路径可配置，默认 `临时备份/图片暂存/_liangqing_quarantine/<年>/<相册>/`。
 - `CrashLog.diagnostics()` 导出诊断**必须**过滤密码字段。
+- ⚠️ **模拟器 `emulator-5554` 连的是用户的真 NAS**（30042 项、隔离区 2126 项），那不是沙盒：
+  **只允许扫描（PROPFIND 读）**，任何执行 / 隔离 / 清空 / 删除都**不许在模拟器上点**。
+  真机上的用户照片同样一律不碰。
+- **允许的实验边界**：改设备上 App 自己的本地状态文件（r169 就是直接写
+  `files/albums_metadata.json` + `files/album_usage.json` 播种「拖完之后」的状态做 A/B）。
+  规矩是**动手前各备份一份、验完 `am force-stop` 后原样写回并核对**（`locked=0`、顺序回张数倒序）；
+  只动这一类本地数据，不碰 NAS、不碰相册文件。
+- 凭据排查时**不要 cat 整个 `shared_prefs/liangqing-nas.xml`**（里面有密码）：需要判断状态就只读
+  键名或走 UI；任何输出都不得包含密码值。
 
 ---
 
@@ -889,8 +920,9 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
    确认 **596 / 0 failures / 8 skipped**。
 3. 看第 8 节：**「已实现但尚未真机验收」那张表**是当前最该推进的 —— 让用户按表逐项过一遍，
    收到问题再修。**A3（真机熔断验收）** 需要一次成功的真实扫描；大手术（DeckScreen 寄存器）已收官，
-   主函数 243 / 余量 12，**每轮出货前跑一次 dexdump 体检**即可。
-4. 装根目录最新包（r148）到真机，按第 9.2 快速过一遍主要页面，建立"当前长什么样"的基线认知。
+   主函数 242 / 余量 13，**每轮出货前跑一次 dexdump 体检**即可。
+4. 装根目录最新包（`两清-r170-172-NAS三簇收官-0.53.15.apk`）到真机，按第 9.2 快速过一遍主要页面，
+   建立"当前长什么样"的基线认知。**根目录只放 APK，旧包一律不删。**
    **先 `aapt2 dump badging` 确认包内版本**（r131–r145 的包内全是 0.51.8，见第 3.1 节）。
 5. 动手前先 `git log --oneline -15` 看最近节奏；spec 搜编号确认需求原文。
    **交接文档里的"待办方向"要先核代码再动手** —— r146 就遇到一条描述错误、前提不成立的（见 spec 146）。
