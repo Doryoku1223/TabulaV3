@@ -55,6 +55,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
@@ -99,7 +102,9 @@ import com.tabula.v3.ui.theme.LocalIsDarkTheme
 fun NasSyncScreen(
     onBack: () -> Unit,
     /** 「去图库看清单」：整页直接跳到图库，不在同步设置里再放一份图片浏览。 */
-    onOpenGallery: () -> Unit = {}
+    onOpenGallery: () -> Unit = {},
+    /** Activity 级的系统回收站授权入口。必须由 Activity 发起，页面自己 startIntentSenderForResult 收不到回调。 */
+    onRequestTrashConsent: (IntentSender, (Boolean) -> Unit) -> Unit
 ) {
     val application = LocalContext.current.applicationContext as Application
     val vm: NasSyncViewModel = viewModel(factory = ViewModelProvider.AndroidViewModelFactory(application))
@@ -434,7 +439,7 @@ fun NasSyncScreen(
 
                 is SyncUiState.Executed -> {
                     PreviewCard(state.preview, cardColor, textColor, secondaryTextColor, onConfirm = { })
-                    ResultCard(state, cardColor, textColor, secondaryTextColor, vm)
+                    ResultCard(state, cardColor, textColor, secondaryTextColor, vm, onRequestTrashConsent)
                 }
 
                 is SyncUiState.RebaseReported -> SettingsGroup(cardColor) {
@@ -443,7 +448,7 @@ fun NasSyncScreen(
                         Detail("手机与 NAS 都没有被改动，本轮零删除。", textColor)
                         Detail(
                             if (state.report.baselineCommitted) "可以重新扫描了。"
-                            else "基线未提交（有 NAS 失败），下轮会补做。",
+                            else "基线未写入（本轮扫描不完整），重新扫描后再点。",
                             if (state.report.baselineCommitted) secondaryTextColor else MaterialTheme.colorScheme.error
                         )
                     }
@@ -955,19 +960,53 @@ private fun ResultCard(
     cardColor: Color,
     textColor: Color,
     secondaryTextColor: Color,
-    vm: NasSyncViewModel
+    vm: NasSyncViewModel,
+    onRequestTrashConsent: (IntentSender, (Boolean) -> Unit) -> Unit
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     SettingsGroup(cardColor) {
         Column(Modifier.padding(16.dp), Arrangement.spacedBy(6.dp)) {
             Text("执行完成", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = textColor)
             Detail("NAS 隔离 ${state.report.identitiesQuarantinedOnNas} 项（${state.report.nasPathsMoved} 个副本）", textColor)
             Detail("手机移入回收站 ${state.report.phoneEntriesTrashed} 项", textColor)
-            if (state.report.phoneAwaitingConsent > 0) Detail("待系统确认 ${state.report.phoneAwaitingConsent} 项", secondaryTextColor)
+            if (state.report.phoneAwaitingConsent > 0) {
+                // 系统回收站请求只是"生成了一个待确认的弹窗"，不点就什么都没删。
+                // 以前这里只报数、不给入口，用户以为已经删完了。入口形态与手机独有清单页保持一致。
+                Detail("另有 ${state.report.phoneAwaitingConsent} 项等你在系统弹窗里确认；不确认就还没进回收站。", secondaryTextColor)
+                OutlinedButton(
+                    onClick = {
+                        val sender = vm.pendingConsentRequest()
+                        if (sender == null) {
+                            Toast.makeText(context, "没有待确认的回收站请求", Toast.LENGTH_SHORT).show()
+                            vm.notifyConsentHandled()
+                        } else {
+                            onRequestTrashConsent(sender) { granted ->
+                                vm.notifyConsentHandled()
+                                Toast.makeText(
+                                    context,
+                                    if (granted) "已移入系统最近删除" else "已取消，照片没有进系统最近删除",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                                if (granted) {
+                                    // 系统落库有延迟，等一会儿再重扫，清单才会真的少掉这些项。
+                                    scope.launch {
+                                        delay(1200)
+                                        vm.scanAndPlan()
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("去系统确认移入回收站（${state.report.phoneAwaitingConsent} 项）", fontWeight = FontWeight.Bold) }
+            }
             if (state.report.heldForBulkGate > 0) Detail("被闸门拦下 ${state.report.heldForBulkGate} 项", secondaryTextColor)
             state.report.nasFailures.forEach { Detail("NAS 失败：$it", MaterialTheme.colorScheme.error) }
             state.report.phoneFailures.forEach { Detail("手机失败：$it", MaterialTheme.colorScheme.error) }
             Detail(
-                if (state.report.baselineCommitted) "基线已提交。重新扫描可确认状态。" else "基线未提交（有失败），下轮补做。",
+                if (state.report.baselineCommitted) "基线已提交。重新扫描可确认状态。" else "基线未写入（本轮扫描不完整），下轮补做。",
                 secondaryTextColor
             )
         }

@@ -126,7 +126,7 @@ class SyncExecutorTest {
     }
 
     @Test
-    fun partialMoveFailureKeepsTheLedgerUnconfirmedAndBlocksTheBaselineCommit() = runBlocking {
+    fun partialMoveFailureKeepsTheLedgerUnconfirmedButRecordsTheCopyThatReallyMoved() = runBlocking {
         val nas = FakeNasClient()
         val identity = identity("MVIMG_1.jpg")
         val loose = "${photosRoot.value}/Camera/MVIMG_1.jpg"
@@ -144,7 +144,12 @@ class SyncExecutorTest {
         assertEquals(1, report.nasPathsMoved)
         assertEquals(1, report.nasFailures.size)
         assertTrue("有失败就不确认账本，下次启动继续补做", ledger.confirmed.isEmpty())
-        assertEquals("有 NAS 失败不得提交基线", 0, ledger.commitCalls)
+        assertEquals("搬走的那处已成事实，基线要写下来", 1, ledger.commitCalls)
+        assertEquals(
+            "没搬走的那处仍留在原位，下轮账本会带着它继续补做",
+            setOf(dated),
+            ledger.committed!!.nasPathsByIdentity.getValue(identity)
+        )
     }
 
     @Test
@@ -334,7 +339,7 @@ class SyncExecutorTest {
     }
 
     @Test
-    fun failedEnsureIsReportedAsNasFailureAndBlocksCommit() = runBlocking {
+    fun failedEnsureIsReportedAsNasFailureAndLeavesTheCopyOnItsOriginalPath() = runBlocking {
         val nas = FakeNasClient().apply { failAllEnsures = true }
         val identity = identity("IMG_1.jpg")
         val source = "${photosRoot.value}/Camera/IMG_1.jpg"
@@ -349,7 +354,12 @@ class SyncExecutorTest {
         assertEquals(0, report.nasPathsMoved)
         assertTrue(nas.moves.isEmpty())
         assertEquals(1, report.nasFailures.size)
-        assertEquals("建不出隔离目录就不能假装删好了，基线必须不提交", 0, ledger.commitCalls)
-        assertTrue("失败的目录不能进缓存，否则重试会被永久跳过", ledger.confirmed.isEmpty())
+        assertEquals("账本不能兑现一个没搬走的副本", 0, ledger.confirmed.size)
+        assertEquals("一个文件都没搬动，基线写的就是本轮观测本身，不撒谎", 1, ledger.commitCalls)
+        assertEquals(
+            "没搬走的副本要留在原位，否则下一轮读成「NAS 消失」并去删手机原件",
+            setOf(source),
+            ledger.committed!!.nasPathsByIdentity.getValue(identity)
+        )
     }
 }

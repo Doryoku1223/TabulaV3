@@ -102,24 +102,31 @@ class SyncExecutor(
                     if (failures.isEmpty()) identitiesQuarantined++ else nasFailures += failures
                 }
 
-                is SyncAction.MirrorNasDeletionToPhone -> {
-                    val deletion = phone.moveToTrash(action.phoneUris)
-                    when (deletion) {
-                        PhoneDeletion.Done -> {
-                            trashed += action.phoneUris.size
-                            action.phoneUris.forEach { dropPhoneUri(phoneAfter, action.identity, it) }
-                        }
-
-                        PhoneDeletion.NeedsUserConsent -> awaitingConsent += action.phoneUris.size
-                        is PhoneDeletion.Failed -> phoneFailures += "${action.identity.key} 的 ${action.phoneUris.size} 项 - ${deletion.reason}"
-                    }
-                }
+                is SyncAction.MirrorNasDeletionToPhone -> Unit // 手机侧整批一次请求，见循环之后
 
                 is SyncAction.HoldForBulkGate -> held++
 
                 is SyncAction.RewriteNasPaths,
                 is SyncAction.IndexNewOnNas,
                 is SyncAction.SkipUnresolved -> Unit
+            }
+        }
+
+        // 手机侧必须整轮只发一个"移入回收站"请求：`MediaStorePhoneDeleter` 只存一个
+        // pendingIntentSender，逐身份调用会把前面的覆盖掉，界面却按总数报"待确认 N 项" ——
+        // 用户确认完只扔掉最后一个身份，剩下的既没删也没第二个入口。
+        val phoneMirrors = plan.actions.filterIsInstance<SyncAction.MirrorNasDeletionToPhone>()
+        if (phoneMirrors.isNotEmpty()) {
+            val uris = phoneMirrors.flatMap { it.phoneUris }.distinct()
+            when (val deletion = phone.moveToTrash(uris)) {
+                PhoneDeletion.Done -> {
+                    trashed = uris.size
+                    phoneMirrors.forEach { action -> action.phoneUris.forEach { dropPhoneUri(phoneAfter, action.identity, it) } }
+                }
+
+                PhoneDeletion.NeedsUserConsent -> awaitingConsent = uris.size
+                is PhoneDeletion.Failed ->
+                    phoneFailures += "${phoneMirrors.size} 项身份共 ${uris.size} 个条目 - ${deletion.reason}"
             }
         }
 
@@ -130,7 +137,11 @@ class SyncExecutor(
             // 否则界面上一份"已搬走"的清单还带着旧时间。
             nasLastModifiedByIdentity = observed.nasLastModifiedByIdentity.filterKeys { it in nasAfter }
         )
-        val committed = nasFailures.isEmpty() && ledger.commitObserved(postExecution)
+        // 搬失败的那些副本仍留在 nasAfter 里（原位还在），搬成功的已经去掉 —— 这份映射恰好等于磁盘现状，
+        // 所以失败也照样提交。反过来（整轮不提交）会把已经进隔离区的副本继续写成"还在 NAS"：扫描器排除了
+        // 隔离区前缀，下一轮它读起来就是"NAS 上消失了"，于是镜像成"删掉手机原件"。
+        // 提交本身仍由 commitObserved 把关：不完整的扫描它直接拒写。
+        val committed = ledger.commitObserved(postExecution)
 
         return ExecutionReport(
             identitiesQuarantinedOnNas = identitiesQuarantined,

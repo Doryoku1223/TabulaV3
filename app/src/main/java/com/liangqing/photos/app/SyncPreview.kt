@@ -37,6 +37,9 @@ data class SyncPreview(
             abort == AbortReason.SCALE_CIRCUIT_BREAKER ->
                 "本轮消失量异常（疑似挂载丢失或媒体库重建），已拒绝执行。" +
                     "确认是自己手动清理的话，用下方「只重建基线」承认这些消失 —— 它不删任何东西"
+            abort == AbortReason.PHONE_SCALE_CIRCUIT_BREAKER ->
+                "手机上读到的条目比上次少得太离谱（权限被收回、媒体库正在重建都会这样），" +
+                    "已拒绝把 NAS 上的副本当成「手机删了」去隔离。请确认相册权限仍开着，再重新扫描一次"
             hasNothingToDo -> "两端一致，无需操作"
             else -> "手机将扔 ${phoneEntriesToTrash} 项到回收站；NAS 将隔离 ${nasItemsToQuarantine} 项（${nasPathsToMove} 个副本）"
         }

@@ -45,7 +45,15 @@ enum class ConfirmationTier {
 
 enum class AbortReason {
     INCOMPLETE_SCAN,
-    SCALE_CIRCUIT_BREAKER
+    SCALE_CIRCUIT_BREAKER,
+
+    /**
+     * 手机侧读空/骤减（r168）。相册权限被撤、MediaStore 抽风、query 返回 null 游标都会造成
+     * "这一轮手机上什么都没有" —— 引擎若照直算差集，就把 NAS 上每一份副本当成"手机删了"，
+     * 于是一次性隔离几千项。方向与 SCALE_CIRCUIT_BREAKER 相反，所以单独一个原因：
+     * 它的出口是"修好手机侧再重扫"，不是"重建基线"。
+     */
+    PHONE_SCALE_CIRCUIT_BREAKER
 }
 
 /**

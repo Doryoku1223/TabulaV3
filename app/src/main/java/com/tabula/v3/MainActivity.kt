@@ -1846,7 +1846,10 @@ fun TabulaApp(
                 currentScreen = AppScreen.DECK
                 isAlbumMode = true
                 scrollToNasSignal++
-            }
+            },
+            // 执行完若还有"待系统确认"的回收站项，必须在同步页就能一键发起，
+            // 不能只报个数就没了下文。授权必须由 Activity 级 launcher 发起才收得到回调。
+            onRequestTrashConsent = onRequestDeletePermission
         )
     }
 

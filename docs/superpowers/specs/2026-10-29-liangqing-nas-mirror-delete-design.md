@@ -2830,3 +2830,75 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
 - **模拟器备注**：本轮为抢帧往 `/sdcard/lqg/` 写过截图，被 MediaStore 扫成一个 10 张的图集「lqg」，
   验证完已 `rm -rf` + `content delete` 掉；另外上一轮遗留的 2.7 万行视频删除把 `system_server` 拖进崩溃循环，
   本轮**冷启重启过 AVD**（`emulator -avd tdashcam_phone -no-snapshot-save -no-boot-anim`），之后恢复正常。
+
+168. ✅ **r168：NAS 安全三件套 —— 手机侧熔断、部分失败半状态、回收站授权整批**
+- **用户拍板（2026-11-04）**：优化项④里先做「安全三件套（误删链）」，其余三簇（静默失败与不可自助 /
+  性能与流量 / 状态与文案补齐）排在 r169–r171。
+
+**① 手机侧规模熔断（缺的那一半）**
+- 引擎只有 NAS 侧熔断（`SCALE_CIRCUIT_BREAKER`）。手机侧读空（相册权限被收回、`resolver.query` 返回
+  null 游标、媒体库正在重建）时，差集把**每一份 NAS 副本**都当成"手机删了"，一次隔离几千项。
+  `PhoneMediaSource` 只把"读不到 SIZE 的行"记进 `unreadableRows`，**整表读空反而算完整扫描**，
+  所以 `INCOMPLETE_SCAN` 拦不住它。
+- 新增 `AbortReason.PHONE_SCALE_CIRCUIT_BREAKER`：`SyncPlanner` 里把"手机上消失且有 NAS 副本"的身份
+  抽成纯函数 `goneWithNasCopies(baseline, observed)`，先按 `phoneScaleThreshold`
+  （= `max(scaleFloor, min(基线手机项数 × scaleRatio, scaleCap))`，与 NAS 侧同式、同参数）判熔断再规划。
+  **它没有 rebase 出口** —— 要修的是手机侧读取，出口是"确认权限还开着，重新扫描"，
+  所以 `SyncPreview.headline` 单独一条文案，且**不显示**「只重建基线」按钮（那个按钮只在
+  `abort == SCALE_CIRCUIT_BREAKER` 时出现，逻辑不用改）。
+- 测试 `SyncPlannerPhoneSideFuseTest` 8 条：读空、骤减到 10、4 项仍低于阈值、空基线不误伤、
+  收窄备份范围（`phoneOutOfScopeIdentities`）不误伤、`PHONE_ONLY` 不需要闸、`INCOMPLETE_SCAN` 优先级更高、
+  账本里已声明的待删项不受影响。
+- ⚠️ **踩坑**：`Fixtures.phoneMirroring()` 内嵌 `noScaleBreaker(scaleRatio = 2f)`，用它搭策略
+  等于把新熔断一起关掉，测试全绿但什么都没测。新测试改用显式 `SyncPolicy`。
+
+**② 部分失败的半状态（先复现，再修）**
+- 执行器原来是 `nasFailures.isEmpty() && commitObserved(...)`：一个副本 MOVE 失败就**整轮不提交基线**。
+  而隔离区根目录被扫描器排除（`NasSyncViewModel:749` 的 `excludedPrefixes`），于是"已经搬进隔离区的副本"
+  在下一轮读起来就是"NAS 上消失了"，差集凭空造出一条 NAS 删除 → 镜像成"删掉手机原件"。
+- **先写复现测试再动手**（`SyncExecutorHalfStateTest`）。第一轮跑出来的计划是：
+  `[MirrorNasDeletionToPhone(identity=IMG_ok.jpg@100, phoneUris=[content://media/restored/IMG_ok.jpg]), ...]`
+  —— 用户还原回来的手机原件确实被排进了扔回收站的名单。**复现成立**。
+- **修法**：改成无条件 `commitObserved(postExecution)`。理由：`postExecution` 恰好等于磁盘现状
+  ——搬走的已从 `nasAfter` 去掉，搬失败的仍留在原位（`quarantine()` 只对成功的路径调
+  `dropFromNasIndex`），所以"失败也提交"不是假装删好了，而是不撒谎；真正的把关在
+  `MediaIndexRepository.commitObserved`（`if (!observed.scanRun.complete) return false`），
+  不完整的扫描它本来就拒写。手机侧的 `phoneFailures` 从来不拦提交，改完两侧语义一致。
+- 连带改掉两条钉住旧语义的测试：`partialMoveFailureKeepsTheLedgerUnconfirmedAndBlocksTheBaselineCommit`
+  → 现在钉"账本仍不确认（下轮补做）+ 搬走的必须记进基线 + 没搬走的留在原位"；
+  `failedEnsureIsReportedAsNasFailureAndBlocksCommit` → 一个都没搬动时提交的就是本轮观测本身。
+  文案同步：`NasSyncScreen` 两处「基线未提交（有失败）」改成「基线未写入（本轮扫描不完整）」。
+
+**③ 回收站授权：一次承诺就得一次兑现**
+- `MediaStorePhoneDeleter` 只有**一个** `pendingIntentSender` 字段，而执行器按身份逐条调
+  `phone.moveToTrash(action.phoneUris)` → 每次调用覆盖上一个 sender，界面按总数报"待系统确认 N 项"，
+  用户点确认只处理**最后一个身份**，其余几百项既没进回收站也没第二个入口。
+  并且同步页从来没有消费过这个 sender（`vm.pendingConsentRequest()` 只被手机独有清单页用），
+  `notifyConsentHandled()` 全 App 零调用 —— 那一轮的结果卡片只报数，没下文。
+- **修法**：执行器把整轮的 `MirrorNasDeletionToPhone` URI 收成**一批**，只发一次 `moveToTrash`；
+  同步页结果卡复用「手机独有清单」的既有形态补上「去系统确认移入回收站（N 项）」按钮，
+  授权仍必须走 Activity 级 launcher（`MainActivity` 把 `onRequestDeletePermission` 传进 `NasSyncScreen`），
+  确认后延时 1.2 秒重扫（系统落库有延迟）。
+- 测试 `SyncExecutorConsentBatchTest` 3 条：整轮只发一个请求且覆盖全部 URI、整批授权成功后
+  全部从基线摘掉、整批失败不得谎报成功。
+
+**实测与没测到的**
+- 单测 **573 / 0 failures / 8 skipped**（r167 是 559；+8 熔断 +3 半状态 +3 授权整批）。
+  全量构建 `assembleDebug --rerun-tasks` 通过；dexdump 全量最高仍是 `DeckScreen` **242**
+  （`AlbumsGridContent` 222、`AlbumContentView` 212、`SettingsScreen` 202），未逼近 255。
+- 装机 **161 / 0.53.13**（`aapt2 dump badging` 核过包内版本，不再信文件名）。冷启动无崩溃，
+  crash buffer 空。
+- 图库下拉刷新**两主题各一遍**（r167 的回归确认）：深色指示器约 +1s 出现、+4s 已收；
+  浅色 `lt_2` 转、`lt_9` 收，页面全程不下移。
+- NAS 同步页**两主题各一遍**：深色 `nas_dark.png` 正常；浅色跑了一次**只读**「扫描并预览」，
+  12 秒后段头从「扫描中…」回到「扫描并预览」，预览仍是「两端一致，无需操作」，
+  「上次扫描：今天 08:36（列 322 个目录）」落地 —— 新的 headline 分支没碰正常路径。
+- ⚠️ **两处没实测到，直说**：
+  · `PHONE_SCALE_CIRCUIT_BREAKER` 的熔断文案**没在真机/模拟器上触发过**。触发它需要 ≥128 个"手机有、
+    NAS 也有副本"的身份同时从手机上消失；模拟器那 2561 项与 NAS 的匹配率是 **0%**，
+    `goneWithNasCopies` 恒为空，**在这台机器上根本走不到那条闸**，而拿真 NAS 上 30042 项真实照片做
+    删除实验是被禁止的。只有单测证据。
+  · 「去系统确认移入回收站」按钮**没截到图**：它要求执行轮里真的有待授权项，而本轮没有执行任何删除。
+- **安全边界**：这台模拟器连的是**真 NAS**（`sata11-13689098019`，30042 项、隔离区 2126 项）。
+  本轮只做过扫描（PROPFIND 读），**没有点过任何执行**，凭据也没进日志或文档。
+- 出货包 两清-r168-NAS安全三件套-0.53.13.apk（**包内实测** versionCode 161 / 0.53.13-liangqing）。

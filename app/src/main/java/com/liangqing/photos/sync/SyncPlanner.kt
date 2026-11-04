@@ -34,8 +34,16 @@ object SyncPlanner {
             .forEach { actions += SyncAction.IndexNewOnNas(it, observed.nasPathsByIdentity.getValue(it)) }
 
         if (policy.phoneDelete == PhoneDeletePolicy.MIRROR) {
+            // r168：手机侧也要规模熔断。读空/骤减时差集会给出"手机上全删了"，
+            // 于是 NAS 上每一份副本都生成一次镜像隔离 —— 方向与上面的 NAS 熔断相反，
+            // 阈值语义相同（基线的 scaleRatio，下限 scaleFloor，上限 scaleCap）。
+            // 账本里的待删项不算在内：那是用户自己声明的删除意图，不是读空造成的假影像。
+            val galleryGone = goneWithNasCopies(baseline, observed)
+            if (galleryGone.size >= phoneScaleThreshold(baseline, policy)) {
+                return aborted(AbortReason.PHONE_SCALE_CIRCUIT_BREAKER)
+            }
             actions += ledgerActions(baseline, observed)
-            actions += galleryActions(baseline, observed, policy)
+            actions += galleryActions(galleryGone, policy)
         }
 
         return SyncPlan(actions, counts(actions, observed), tier(actions, policy), null)
@@ -128,20 +136,30 @@ object SyncPlanner {
                 else SyncAction.MirrorPhoneDeletionToNas(entry.identity, stillOnNas, entry.source)
             }
 
-    private fun galleryActions(
+    /**
+     * 基线里有、本轮手机上没有、且 NAS 上还有副本的身份 —— 也就是"看起来像手机侧删掉的"那一批。
+     *
+     * 两类必须先排除，否则差集会凭空造出删除：
+     * · 账本里已声明的待删项（用户自己删的，走 ledgerActions）；
+     * · **范围外的身份**：它们不是"手机上删了"，只是"这次不在同步范围里"。
+     *   少了这一条，用户一收窄备份范围，NAS 上那些文件的副本就会被当成手机删除而搬进隔离区。
+     */
+    private fun goneWithNasCopies(
         baseline: SyncBaseline,
-        observed: ObservedState,
-        policy: SyncPolicy
-    ): List<SyncAction> {
+        observed: ObservedState
+    ): List<Pair<Identity, List<String>>> {
         val declared = baseline.pending.mapTo(mutableSetOf()) { it.identity }
 
-        // 范围外的身份必须排除：它们不是"手机上删了"，只是"这次不在同步范围里"。
-        // 少了这一行，用户一收窄备份范围，NAS 上那些文件的副本就会被当成手机删除而搬进隔离区。
-        val goneWithNasCopies = (baseline.phoneByIdentity.keys - observed.phoneByIdentity.keys - declared - observed.phoneOutOfScopeIdentities)
+        return (baseline.phoneByIdentity.keys - observed.phoneByIdentity.keys - declared - observed.phoneOutOfScopeIdentities)
             .map { it to observed.nasPathsByIdentity[it].orEmpty().sorted() }
             .filter { it.second.isNotEmpty() }
             .sortedBy { it.first.key }
+    }
 
+    private fun galleryActions(
+        goneWithNasCopies: List<Pair<Identity, List<String>>>,
+        policy: SyncPolicy
+    ): List<SyncAction> {
         if (goneWithNasCopies.isEmpty()) return emptyList()
 
         return if (galleryTier(goneWithNasCopies.size, policy) == ConfirmationTier.BLOCKED_BY_BULK_GATE) {
@@ -200,6 +218,13 @@ object SyncPlanner {
         maxOf(
             policy.scaleFloor,
             minOf((baseline.nasPathsByIdentity.size * policy.scaleRatio).toInt(), policy.scaleCap)
+        )
+
+    /** 手机侧同一套阈值语义，只是基准换成基线里的手机条目数。 */
+    private fun phoneScaleThreshold(baseline: SyncBaseline, policy: SyncPolicy): Int =
+        maxOf(
+            policy.scaleFloor,
+            minOf((baseline.phoneByIdentity.size * policy.scaleRatio).toInt(), policy.scaleCap)
         )
 
     private fun aborted(reason: AbortReason, mode: PlanMode = PlanMode.NORMAL) =

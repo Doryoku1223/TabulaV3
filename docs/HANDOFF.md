@@ -1,9 +1,9 @@
 # 两清（LiangQing）交接文档
 
-> 最后更新：2026-11-04 · 当前提交 r167 · 最新包 `两清-r167-下拉刷新拆开-0.53.12.apk`
+> 最后更新：2026-11-04 · 当前提交 r168 · 最新包 `两清-r168-NAS安全三件套-0.53.13.apk`
 > 仓库根目录：`C:\Users\Xingcong\Documents\Qoder\2026-10-29\79e8bb2c`
-> 分支：`master` · 版本：`versionCode = 160`，`versionName = "0.53.12-liangqing"`（**包内实测**，见第 3.1 节）
-> 单测基线：**559 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 167 条**
+> 分支：`master` · 版本：`versionCode = 161`，`versionName = "0.53.13-liangqing"`（**包内实测**，见第 3.1 节）
+> 单测基线：**573 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 168 条**
 
 ---
 
@@ -19,10 +19,12 @@ Kotlin + Jetpack Compose + Room + Coil，`minSdk 31` / `targetSdk 36`。
 
 ### 0.1 换手速览（新 agent 第一个 10 分钟）
 
-**现在在哪**：r167 已出货（`versionCode 160 / 0.53.12-liangqing`），单测 **559 / 0 failures / 8 skipped**，
-spec 到 **第 167 条**。真机（无线 adb，23127PN0CC）装的还是
+**现在在哪**：r168 已出货（`versionCode 161 / 0.53.13-liangqing`），单测 **573 / 0 failures / 8 skipped**，
+spec 到 **第 168 条**。真机（无线 adb，23127PN0CC）装的还是
 **r139**——r140 以来 20+ 轮改动都没上真机，**下次连真机第一件事补装最新包**并按 8.1 表过一遍。
-模拟器 `emulator-5554` 在线，装的是 r167 包（系统主题留在**浅色**）。
+模拟器 `emulator-5554` 在线，装的是 r168 包（系统主题留在**深色**）。
+⚠️ **这台模拟器连的是真 NAS**（30042 项、隔离区 2126 项）：在模拟器上做 NAS 实验 = 动真实数据，
+只允许扫描（PROPFIND 读），**不许点任何执行**。
 
 **2026-11-04 拍板记录**：U6 归类勾标 → r160 已做 ✅；系统相册区接回 → **不做** ✅；NAS 备份状态提示 →
 **不做**（伪需求）✅；③标签排序 → **全局默认改成按张数** + **长按行拖动**，r163 已做 ✅；
@@ -39,7 +41,7 @@ r166 由用户**浅色模式**下实拍报出后重做 ✅。
 r165 就是只测了深色，把「没量化」写进文档当遗留，结果用户用浅色模式一眼看见。
 
 **最该做的三件事（按顺序）**
-1. 跑基线：`cmd //c ".\\gradlew.bat :app:testDebugUnitTest --rerun-tasks --console=plain"`，确认 559/0/8。
+1. 跑基线：`cmd //c ".\\gradlew.bat :app:testDebugUnitTest --rerun-tasks --console=plain"`，确认 573/0/8。
    ⚠️ 本工程 `--tests` 过滤抠不到类（要用全限定名），且任务 UP-TO-DATE 等于没跑。
 2. 按第 8 节「已实现但尚未真机验收」逐项过（真机已连）。依赖 `phoneOnly` / `sizeMismatch` 的
    功能**别在模拟器上硬推** —— 模拟器是结构性熔断（499 张照片对 3 万 NAS 项，匹配率必然 < 0.8）。
@@ -80,6 +82,18 @@ r165 就是只测了深色，把「没量化」写进文档当遗留，结果用
   旧的 `smartSortEnabled` / 两条衰减滑块是**写了没人读**的装饰，已删，别再往回加）。
   「重置标签排序」仍必须**同时清锁和清使用记录**（`clearAllUsageRecords()`）—— r151 那条坑的成因已随频率分支消失，
   但清记录是防御，别单独改成只清锁。
+- **基线提交不再被 NAS 失败拦（r168 改的语义，别改回去）**：`SyncExecutor` 现在是
+  `ledger.commitObserved(postExecution)`，**没有** `nasFailures.isEmpty() &&` 前缀。
+  看着像"放宽了"，其实是**收紧**：隔离区被扫描器排除，一轮里搬进隔离区的副本若不写进基线，
+  下一轮就读成"NAS 消失了"→ 镜像去删手机原件（`SyncExecutorHalfStateTest` 复现过，计划里真的出现了
+  `MirrorNasDeletionToPhone(content://media/restored/IMG_ok.jpg)`）。
+  真正把关的是 `MediaIndexRepository.commitObserved` 里 `if (!observed.scanRun.complete) return false`。
+  账本确认（`markPendingConfirmed`）**仍然**要求该身份全部副本搬成功。
+- **`Fixtures.phoneMirroring()` 内嵌 `noScaleBreaker(scaleRatio = 2f)`**：拿它搭策略会**连带把规模熔断关掉**。
+  r168 新写的手机侧熔断测试第一次全绿就是这个原因（什么都没测）。要测熔断必须显式写 `SyncPolicy`。
+- **手机删除只有一个 `pendingIntentSender`**：`MediaStorePhoneDeleter` 是单字段，逐身份调用会互相覆盖。
+  执行器已改成**整轮一次批量**；以后若再引入第二个手机删除入口，必须走同一个批量出口，
+  否则又是"报 N 项、只兑现最后一项"。
 
 ---
 
@@ -195,9 +209,29 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 
 ## 4. 版本与产物
 
-- 当前：`versionCode = 156`，`versionName = "0.53.8-liangqing"`（r146 起包内版本与文件名重新对上，见 3.1）
+- 当前：`versionCode = 161`，`versionName = "0.53.13-liangqing"`（r146 起包内版本与文件名重新对上，见 3.1）
 - ⚠️ **r131–r145 的包内部全是 `0.51.8 / versionCode 125`**（文件名与提交信息里的 0.51.9～0.52.11 从未写进构建文件）。
   想知道某个包真实是什么版本，用 `aapt2 dump badging`，别信文件名。
+- r168 已于 2026-11-04 出货：`两清-r168-NAS安全三件套-0.53.13.apk`（spec 168；
+  **用户拍板的 ④NAS 优化第一簇「安全三件套（误删链）」**，三件都先复现/先写红测试再改）：
+  ① **手机侧规模熔断**：新增 `AbortReason.PHONE_SCALE_CIRCUIT_BREAKER`。以前只有 NAS 侧会熔断，
+  手机侧读空（权限被收回 / `query` 返回 null 游标 / 媒体库重建）**算完整扫描**，于是把每一份 NAS 副本
+  当成"手机删了"批量隔离。`SyncPlanner` 把"手机消失且有 NAS 副本"抽成 `goneWithNasCopies`，
+  按 `max(scaleFloor, min(基线手机项 × scaleRatio, scaleCap))` 先判闸；出口是"修好手机侧重扫"，
+  **故意不给「只重建基线」按钮**。`SyncPlannerPhoneSideFuseTest` 8 条。
+  ② **部分失败不再整轮不提交基线**：`SyncExecutor` 原来是 `nasFailures.isEmpty() && commitObserved(...)`，
+  而隔离区被扫描器排除 → 搬进隔离区的副本还留在旧基线里 = 下一轮凭空多出"NAS 消失" → 镜像去删手机原件。
+  `SyncExecutorHalfStateTest` 先复现（计划里真出现 `MirrorNasDeletionToPhone(content://media/restored/…)`）再改。
+  ③ **回收站授权整批**：`MediaStorePhoneDeleter` 只有一个 `pendingIntentSender`，执行器逐身份调用会互相覆盖，
+  界面按总数报"待确认 N 项"而确认只处理最后一个身份；同步页还**从来没有消费过它**（`notifyConsentHandled()`
+  全 App 零调用）。改成整轮一次 `moveToTrash(全部 URI)` + 结果卡补「去系统确认移入回收站（N 项）」按钮
+  （复用「手机独有清单」既有形态，授权走 Activity launcher）。`SyncExecutorConsentBatchTest` 3 条。
+  实测：单测 **573/0/8**；全量构建 dexdump 最高仍是 `DeckScreen` **242**；装机 161/0.53.13 冷启动无崩溃；
+  图库下拉刷新**深浅各一遍**（深色 +1s 转 / +4s 收，浅色 `lt_2` 转 / `lt_9` 收，页面不下移）；
+  NAS 同步页**深浅各一遍**并在真 NAS 上跑了一次**只读**扫描预览（「两端一致，无需操作」，上次扫描 08:36 落地）。
+  ⚠️ **两处只有单测证据、没实机触发**：新熔断文案（模拟器那 2561 项与 NAS 匹配率 0%，`goneWithNasCopies`
+  恒为空，**在这台机器上走不到那条闸**；拿 3 万张真实照片做删除实验是禁止的）；
+  「去系统确认」按钮（本轮没执行任何删除，截不到图）→ 都进第 8 节真机待验。
 - r167 已于 2026-11-04 出货：`两清-r167-下拉刷新拆开-0.53.12.apk`（spec 167；
   **用户报障⑤落地（拍板「拆开：圈只等相册，NAS 后台扫」）**：图库主页下拉刷新以前把
   `awaitScanSettled()` 也算进去，而相册那一半**根本没等**（`onReloadAlbums` 只是 `resumeReloadTick++`）。
@@ -396,7 +430,7 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 | `app/QuarantineViewModel.kt` | 隔离区浏览 + 放回 |
 | `app/CrashLog.kt` | 崩溃记录与诊断导出（**不得含密码**） |
 | `nas/` | `WebDavNasClient`、多状态解析、路径编码、`QuarantineRepository`、`NasScanner`（8 路并发 PROPFIND） |
-| `sync/` | `SyncPlanner`（rebase / 积压 / 匹配率熔断）、`BacklogPlanner`、`SyncExecutor`、`DeletePipeline` |
+| `sync/` | `SyncPlanner`（rebase / 积压 / 匹配率熔断 / **NAS 侧 + 手机侧双向规模熔断**）、`BacklogPlanner`、`SyncExecutor`（**整轮一次手机回收站授权**）、`DeletePipeline` |
 | `phone/` | `PhoneMediaSource`（MediaStore 查询、视频净新增）、`PhoneScope` |
 | `index/` | Room 特征缓存（实况/屏幕录制判定） |
 | `cache/` | 积压结论 discardable 缓存（scope key = endpoint\|shareName\|photosPath，6h 过期）；`NasScanSnapshotCache`（B′ 目录快照，DB v2） |
@@ -489,6 +523,15 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
   统一为「**移入系统最近删除**」，系统再弹一次确认。**小米系走 `createDeleteRequest`**
   （文件进 `/sdcard/DCIM/.globalTrash/`，小米相册「最近删除」可见），其他厂商走 `createTrashRequest`。
   想真正释放空间要在系统相册的「最近删除」里再删一次。
+- **同步引擎的四道闸（r168 起）**：`SyncPlanner` 只产出一个 `abort`，优先级从高到低 ——
+  ① `INCOMPLETE_SCAN`（任一侧扫描不完整）；② `SCALE_CIRCUIT_BREAKER`（NAS 侧消失量 ≥ 阈值，
+  出口是「只重建基线」）；③ `PHONE_SCALE_CIRCUIT_BREAKER`（**r168 新增**：手机侧读空/骤减，
+  出口是"修好权限重扫"，**故意不给重建基线按钮**）；④ 大批量闸门 `HoldForBulkGate`（独立于同步方向开关存在）。
+  阈值同式：`max(scaleFloor, min(基线该侧项数 × scaleRatio, scaleCap))`，默认 5 / 0.05 / 300。
+  ⚠️ 手机侧读空**不算扫描不完整**（`PhoneMediaSource.unreadableRows` 只记"读不到 SIZE 的行"），
+  所以 ②③ 之间没有重叠，别指望 ① 能拦住权限被收回。
+  **执行侧的提交语义（r168 改）**：NAS 有失败**也照样提交基线**（详见第 0.1 节那颗雷）；
+  真正拒写的是 `MediaIndexRepository.commitObserved` 里的"扫描不完整"。
 - **下拉刷新（r118–r119 接入；观感 r150 定；等什么 r167 拆开）**：图库主页 + 所有相册页 + 四个 NAS 清单页
   + 隔离区全部可下拉，走 `PullRefreshGrid`；**页面本身不下拉、不回弹**，只有标题栏下方那枚指示器
   （r148/r149 的"瓦片跟手下滑 + 弹簧回弹"已整条回退，下面这句曾经写的是回退前的状态，现已纠正）。
@@ -633,6 +676,9 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 | r163 | 「重置标签排序」在真机上走一遍（**模拟器没走完**：本机 MediaStore 视频表 2.7 万行陈旧空图集，列表太长，滚到底没成功） | 真机图集数量正常，一屏到底：点「重置标签排序」→ 确认 → 应回到**按张数倒序**，Toast 文案「已恢复按图集张数排序」 |
 | r167 | **浅色模式下刷新圈的时长**（深色已实测：1 秒还在、3 秒已收；浅色当时模拟器卡在启动加载，没重新计时） | 真机浅色：图库顶部下拉一次，圈应在 1~3 秒内收（不再转几十秒）；同时 NAS 清单段头应显示「扫描中…」，扫完自己变回「同步差异 · HH:mm 更新」并把四行数字回填 |
 | r167 | **相册重读 15 秒保险丝** | 真机照片多（数万项），确认相册重读一般在 15 秒内完成；若经常触顶，把上限调大或改成"进度态"而不是硬超时 |
+| r168 | **手机侧规模熔断的文案与"不给重建基线按钮"**（⚠️ 模拟器**结构上走不到**：那 2561 项与 NAS 匹配率 0%，`goneWithNasCopies` 恒为空。只有 8 条单测证据） | 真机上把相册权限临时关掉（设置→应用→两清→权限→照片→拒绝）再进 同步页→扫描并预览：应显示「手机上读到的条目比上次少得太离谱…请确认相册权限仍开着，再重新扫描一次」，确认按钮灰掉，且**不出现**「只重建基线」。验完把权限开回去 |
+| r168 | **「去系统确认移入回收站（N 项）」按钮**（本轮没执行任何删除，没截到图；批量授权逻辑有 3 条单测） | 真机同步页执行一轮含"NAS 消失→扔手机原件"的计划 → 结果卡应出现该按钮；点它弹**一个**系统框，确认后列表少掉的项数与按钮上的 N 对得上（改前只会处理最后一个身份） |
+| r168 | **部分失败也提交基线**（新语义；单测已钉，真 NAS 上没法人为造出"一半 MOVE 失败"） | 观察口径：若某轮结果卡出现「NAS 失败：…」，下一轮**不应**把同一批文件报成"NAS 消失了"。出现即回滚此改动并复查 `postExecution` |
 | r163 | **「拖动排序保持」是否真生效**（r163 首次接线，此前该设置完全无效） | 设成 1 天 → 拖一次顺序 → 次日（或改系统日期）再看：应已回落成按张数倒序。模拟器上也可用改系统日期快验 |
 | r160 | U6 归类勾标真机观感（模拟器已目视验证） | 牌堆整理时下滑归类：照片已属的图集 chip/行带勾，且只有命中的带勾。三种标签模式各看一眼 |
 | r145 | **整理范围页的入口演示**（长期悬案：spec 107 时代起模拟器考古一直没找到主入口；牌堆浏览态无触发，三处触发都在清理模式内部/空态/回收站 onDismiss） | **请用户演示实际进入路径**（真机上从哪进整理范围），agent 据此补审计或修入口可见性 |
@@ -789,7 +835,7 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
 
 1. 读本文件全文（尤其第 1、3.1、7.1、8、10 节）。
 2. 跑一次基线：`cmd //c ".\\gradlew.bat :app:testDebugUnitTest --rerun-tasks --console=plain"`，
-   确认 **559 / 0 failures / 8 skipped**。
+   确认 **573 / 0 failures / 8 skipped**。
 3. 看第 8 节：**「已实现但尚未真机验收」那张表**是当前最该推进的 —— 让用户按表逐项过一遍，
    收到问题再修。**A3（真机熔断验收）** 需要一次成功的真实扫描；大手术（DeckScreen 寄存器）已收官，
    主函数 243 / 余量 12，**每轮出货前跑一次 dexdump 体检**即可。
@@ -802,9 +848,46 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
 
 ---
 
-## 13. 交接时的即时状态（2026-11-04 · r167）
+## 13. 交接时的即时状态（2026-11-04 · r168）
 
-**r167（本轮）：图库下拉刷新拆开 —— 圈只等相册，NAS 改后台扫（用户报障⑤）**
+**r168（本轮）：NAS 安全三件套 —— 手机侧熔断 / 部分失败半状态 / 回收站授权整批**
+- 用户拍板 ④NAS 优化先做「安全三件套（误删链）」。三件都是**先写复现测试、看到它红、再改代码**。
+- **① 手机侧规模熔断**：引擎以前只防"NAS 侧读空"，不防"手机侧读空"。手机读空（权限被收回、
+  `resolver.query` 给 null 游标、媒体库正在重建）时 `PhoneMediaSource` **仍算完整扫描**，
+  于是每一份 NAS 副本都被当成"手机删了"→ 一次隔离几千项。
+  新增 `AbortReason.PHONE_SCALE_CIRCUIT_BREAKER`（`SyncPlanner` 里 `goneWithNasCopies` 数量
+  ≥ `max(scaleFloor, min(基线手机项 × scaleRatio, scaleCap))` 就熔断）。
+  **它的出口是"修好手机侧重扫"，不是重建基线**，所以 `SyncPreview.headline` 单独一条文案，
+  且「只重建基线」按钮不出现（那个按钮本来就只在 `abort == SCALE_CIRCUIT_BREAKER` 时画）。
+- **② 部分失败的半状态（本轮最有价值的一条，因为有复现证据）**：
+  `SyncExecutor` 原来 `nasFailures.isEmpty() && commitObserved(...)` —— 一处 MOVE 失败就整轮不提交基线。
+  而扫描器**排除了隔离区前缀**（`NasSyncViewModel:749`），于是"已经搬进隔离区的副本"在下一轮读起来
+  就是"NAS 上消失了"→ 凭空造出一条 NAS 删除 → 镜像去**删手机原件**。
+  `SyncExecutorHalfStateTest` 跑出的复现计划：
+  `[MirrorNasDeletionToPhone(identity=IMG_ok.jpg@100, phoneUris=[content://media/restored/IMG_ok.jpg]), …]`。
+  **改法**：无条件提交 `postExecution`（它本来就等于磁盘现状：搬走的已去掉、失败的还留在原位），
+  把关交给 `MediaIndexRepository.commitObserved`（不完整扫描它自己拒写）。
+  账本 `markPendingConfirmed` 仍要求该身份全部副本搬成功 —— 这条没松。
+  ⚠️ 连带改掉两条钉住旧语义的测试 + 两处界面文案（「基线未提交（有失败）」→「基线未写入（本轮扫描不完整）」）。
+- **③ 回收站授权整批 + 补上入口**：`MediaStorePhoneDeleter` 只有**一个** `pendingIntentSender` 字段，
+  执行器逐身份调用 → 后面的覆盖前面的，界面按总数报"待系统确认 N 项"，用户确认只处理**最后一个身份**。
+  而且同步页从来没消费过那个 sender（`notifyConsentHandled()` 全 App 零调用）。
+  **改法**：整轮 `MirrorNasDeletionToPhone` 的 URI 收成**一批**、只发一次 `moveToTrash`；
+  结果卡复用「手机独有清单」的既有按钮形态补上「去系统确认移入回收站（N 项）」，
+  授权走 Activity 级 launcher（`MainActivity` 把 `onRequestDeletePermission` 传进 `NasSyncScreen`），
+  确认后 `delay(1200)` 再重扫。
+- **实测**：单测 **573 / 0 / 8**（559 + 8 + 3 + 3）；`assembleDebug --rerun-tasks` 通过；
+  dexdump 全量最高 `DeckScreen` **242**（未涨）；装机 **161 / 0.53.13**（`aapt2` 核过）冷启动无崩溃。
+  图库下拉刷新**深浅各一遍**（深色 +1s 转 / +4s 收；浅色 `lt_2` 转 / `lt_9` 收，页面全程不下移）；
+  NAS 同步页**深浅各一遍**，并在真 NAS 上跑了一次**只读**「扫描并预览」→「两端一致，无需操作」，
+  「上次扫描：今天 08:36（列 322 个目录）」落地。
+- ⚠️ **两处只有单测、没实机触发**（已进第 8 节表）：新熔断文案（模拟器与真 NAS 匹配率 0%，
+  **结构上走不到那条闸**，而拿 3 万张真实照片做删除实验是禁止的）；「去系统确认」按钮（本轮没执行任何删除）。
+- **⚠️ 本轮确认的一件事**：**这台模拟器连的是真 NAS**（`sata11-13689098019`，30042 项、隔离区 2126 项）。
+  以前把模拟器当"随便造素材的沙盒"，现在知道它在 NAS 侧是**真实数据** —— 只读扫描可以，
+  **任何执行/隔离/清空都不许在模拟器上点**。
+
+**r167（上一轮）：图库下拉刷新拆开 —— 圈只等相册，NAS 改后台扫（用户报障⑤）**
 - 用户拍板「拆开：圈等相册，NAS 后台扫」。根因两条叠在一起：
   ①刷新动作把 `awaitScanSettled()` 也算进去（一轮 PROPFIND 几十秒，文档记过 85 秒）；
   ②**相册那一半其实根本没等** —— `onReloadAlbums` 只是 `resumeReloadTick++`，
@@ -961,16 +1044,17 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
 1. ✅ r162 夜间冷启动白闪
 2. ✅ r162 瓦片字号不一致
 3. ✅ r163 标签排序：默认按张数倒序 + 长按行拖动（用户拍板「全局默认改成按张数」「长按行拖动」）
-4. ✅ 已拍板 → **四簇全要**，拆成四轮：**r168 安全三件套**（手机侧读空无熔断 / 部分失败→下轮误删手机原件 /
+4. ✅ 已拍板 → **四簇全要**，拆成四轮：**r168 安全三件套 ✅ 已做**（手机侧读空无熔断 / 部分失败→下轮误删手机原件 /
    IntentSender 被覆盖且同步页不发）、**r169 静默失败与不可自助**、**r170 性能与流量**、**r171 状态与文案补齐**
-   （⚠️ 编号已三次后移：插入 r164 灰块、r165 波纹清扫、r166 阴影修复；以第 0.1 节为准）
+   （⚠️ 编号已四次后移：插入 r164 灰块、r165 波纹清扫、r166 阴影修复、r167 刷新拆开；以第 0.1 节为准）
 5. ✅ 图库首页下拉刷新圈转太久 —— 已拍板「**拆开：圈只等相册，NAS 改后台扫**」→ **r167 已做**
    （`albumReloadInFlight` + 挂起版 `onReloadAlbums` + 15 秒保险丝；删 `onNasRefreshAwait`；
    段头「扫描中…」；r150 的"页面不动只留指示器"未推翻；四清单/隔离区仍等真扫完）
 6. ✅ r164 图库长按瓦片的矩形灰色色块（用户追加报障）
 7. ✅ r165 全 App 水波纹清扫（P5）+ 拖动阴影收形（P6）—— 用户「一起就弄了」
 8. ✅ r166 浅色模式拖动阴影罩住文字（P6 的重做）+ **双主题验收立为硬规矩**
-9. ⏳ 下一条从第 8 节待办池 / 真机待验表里挑（**真机还停在 r139**，连上先补装最新包）
+9. ⏳ **下一条 = r169「NAS 静默失败与不可自助」**（用户 2026-11-04 已拍板四簇顺序，任务池 #50）；
+   另有一张**优先表**：第 8 节真机待验表（**真机还停在 r139**，连上先补装最新包 r168）
 
 ---
 
