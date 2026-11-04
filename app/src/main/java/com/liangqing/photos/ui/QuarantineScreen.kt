@@ -165,26 +165,25 @@ fun QuarantineScreen(onBack: () -> Unit) {
         },
         actions = { selected ->
             val picked = items.filter { it.path.value in selected }
-            // 底部动作与相册页同一形态：图标纵排。
-            com.tabula.v3.ui.components.BatchActionRow {
-                com.tabula.v3.ui.components.BatchActionItem(
-                    icon = Icons.Outlined.Restore,
-                    label = "还原",
-                    tint = Color(0xFF30D158),
-                    onClick = { if (picked.isNotEmpty() && !vm.working) vm.restoreMany(picked) }
-                )
-                com.tabula.v3.ui.components.BatchActionItem(
-                    icon = Icons.Outlined.Delete,
-                    label = "删除",
-                    tint = Color(0xFFFF3B30),
-                    onClick = {
-                        if (picked.isNotEmpty() && !vm.working) {
-                            pendingDelete = picked
-                            confirmDelete = true
-                        }
+            // 外壳（渐变底 + SpaceEvenly）由 CollectionScreen 的 BatchActionBar 统一提供，
+            // 这里只放动作项，与回收站 / 相册页一致，不再自带一层 BatchActionRow。
+            com.tabula.v3.ui.components.BatchActionItem(
+                icon = Icons.Outlined.Restore,
+                label = "还原",
+                tint = com.tabula.v3.ui.theme.TabulaColors.SuccessGreen,
+                onClick = { if (picked.isNotEmpty() && !vm.working) vm.restoreMany(picked) }
+            )
+            com.tabula.v3.ui.components.BatchActionItem(
+                icon = Icons.Outlined.Delete,
+                label = "删除",
+                tint = com.tabula.v3.ui.theme.TabulaColors.DangerRed,
+                onClick = {
+                    if (picked.isNotEmpty() && !vm.working) {
+                        pendingDelete = picked
+                        confirmDelete = true
                     }
-                )
-            }
+                }
+            )
         },
         thumbnail = { entry, thumbModifier ->
             byId[entry.id]?.let { item ->

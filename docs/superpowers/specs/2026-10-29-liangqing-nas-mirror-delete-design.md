@@ -3045,3 +3045,22 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
   改口径后的剪枝名单按钮也未在设备上再截到（手动扫描是 `prune=false` 的全量轮，按设计不显示），
   名单与计数的一致性由 `NasScanPruningTest` 钉住。
 - 出货包 两清-r170-172-NAS三簇收官-0.53.15.apk（**包内实测** versionCode 163 / 0.53.15-liangqing）。
+
+173. ✅ **r173：NAS 四清单多选底栏统一 + 「复制/移动到图集」真正可用（用户报障两条）**
+- 需求原文（用户 2026-11-04）：手机图集查看器多选后「复制到图集 / 移动到图集」不起作用；多选底栏**回收站与手机图集风格一致，NAS 清单四个文件夹没统一**。用户拍板三项：完整修好（写授权）、模拟器探针取证、落地省 token 项目级 skill。
+- **先取证**：真机（无线 adb，23127PN0CC）实测已装 **163 / 0.53.15**（HANDOFF 的「真机 r139」已过期）；现场多选 1 项，底栏文字 bounds `y=2544..2616`；点「复制到图集」弹窗正常列出目标图集 → 按钮与弹窗链路没断，问题在选完目标之后。全程未碰真机照片。
+- **① 多选底栏统一（用户指定基准 = 回收站 / 手机图集）**：`CollectionScreen` 原来是 `if (entries.isNotEmpty()) BatchActionBar { if (selected.isNotEmpty()) actions(selected) }` —— **渐变底常驻、按钮凭空出现、无进出动画**；四份清单与隔离区的 `actions` 里又各自套了一层 `BatchActionRow`，而 `BatchActionBar` 内部已经排布一次（双层 Row）。改为 `AnimatedVisibility(visible = entries.isNotEmpty() && selectionMode && selected.isNotEmpty(), enter = slideInVertically, exit = slideOutVertically)` 包整个 `BatchActionBar`；4 处 `actions` 去掉内层 `BatchActionRow`，只放 `BatchActionItem`；颜色统一到 `TabulaColors`（SuccessGreen / DangerRed / EyeGold）。
+- **② 复制/移动不再「点了没反应」**：`AlbumManager.copyImagesToAlbum` / `moveImagesToAlbum` 原来只打 Log、返回 Unit，界面既不知道成功几张也不知道失败几张。新增 `AlbumBatchResult(requested, succeeded, failed, skipped)` 与纯函数 `message(isCopy, targetName)`（只报真实兑现数，不把请求数当成功数）；新增 `urisForKeys()` 供上层整批申请写授权。
+- **③ 移动真正修好（Android 11+ 写授权）**：`moveImageToBucket` 直接 `contentResolver.update(RELATIVE_PATH)` 改非本 App 创建的系统照片会抛 `RecoverableSecurityException`，原代码 `catch(Exception)` 静默吞掉。现在 `MainActivity.onMoveToAlbum` 先 `MediaStore.createWriteRequest(resolver, uris)` 拿整批写授权，**复用删除链路的 `onRequestDeletePermission`（`StartIntentSenderForResult`）**，授权后才执行移动；拒绝则 Toast「已取消移动」。复制不需要写授权（insert 自己的文件），直接执行。
+- **④ 反馈与刷新**：两个回调执行后 Toast 结果文案；`MainActivity` 新增 `albumContentRefreshKey`，成功后 +1；`AlbumViewScreen` 新增 `contentRefreshKey` 参数并加进 `LaunchedEffect(currentAlbum?.id, contentRefreshKey)` 的 key —— 以前当前相册只在 album.id 变化时重读，移动成功也看不到照片变少。
+- **⑤ 单测**：新增 `AlbumBatchResultTest` 7 条（全成功复制/移动、部分失败、请求数不得冒充成功数、全跳过、全失败、空选）。
+- **⑥ 项目级 skill**：`.workbuddy/skills/liangqing-dev/` —— `SKILL.md` 只放路由 + 硬规矩 + 文档指针（不复制 HANDOFF 全文），`gate.sh` 一条命令跑全量单测 + 打包 + XML 聚合 + `aapt2` 版本核对并输出 PASS/FAIL；规矩一条不删，只降低读取成本。
+- **实测（模拟器 `emulator-5554`，三张 `lq-r173-*` 自建探针）**：
+  - 复制 2 张到 `Camera` → logcat `Copied 2/2 images to Camera (failed=0, skipped=0)`，MediaStore 新增 `DCIM/Camera/lq-r173-a.png` / `-b.png` 各 491924 字节（`✓ File copied completely`）。**证实原复制逻辑本来是成功的，用户看到的「不起作用」就是零反馈**。
+  - 移动 1 张到 `zzlqCC` → 系统框 `Allow 两清 to modify this photo?`（Allow/Deny），点 Allow 后 `Moved 1/1 images to zzlqCC (failed=0, skipped=0)`，`relative_path` 从 `Pictures/zz-lq-r173/` 变成 `Pictures/Tabula/zzlqCC/`，当前相册由 **3 张 → 2 张**（刷新生效），Toast 截图「已移动 1 张到「zzlqCC」」。
+  - 双主题各截一张多选底栏（浅 `emu_light_multiselect.png` / 深 `emu_dark_multiselect.png`），文字 bounds 同为 `[153,2227][330,2290]` / `[503,2227][680,2290]` / `[856,2227][927,2290]`。
+  - 门禁：`gate.sh` **PASS**，全量单测 **603 / 0 failures / 0 errors / 8 skipped**（+7）；全量 dex 最高 `DeckScreen` **242** 不变、`AlbumContentView` 212 未超线；`aapt2` 根目录包 **164 / 0.53.16-liangqing**。
+  - 探针已清理：MediaStore 行 0 残留、文件 0 残留；模拟器系统主题留在深色；真 NAS 全程只读扫描、未点执行。
+- ⚠️ **没实测到的**：真机当时前台是来电界面，按 9.2 规矩未操作，因此**真机未补装 164**、**NAS 四清单多选底栏在真机上的双主题观感未目视**（模拟器结构性熔断、清单为空进不了多选态）→ 进第 8 节真机待验表。
+- 出货包 两清-r173-多选底栏统一与复制移动修复-0.53.16.apk（**包内实测** versionCode 164 / 0.53.16-liangqing）。
+

@@ -622,6 +622,8 @@ fun TabulaApp(
      * 而正常从相册页返回时池子必然非空，不会被误触发。
      */
     var resumeReloadTick by remember { mutableIntStateOf(0) }
+    /** 图集内容重读信号：复制/移动成功后当前相册要真的少/多照片，不能只刷图集列表。 */
+    var albumContentRefreshKey by remember { mutableIntStateOf(0) }
     /** pinned 集合的变更信号：偏好层是普通 SharedPreferences，没有变更通知，只能靠这里踢一脚。 */
     var pinnedRefreshKey by remember { mutableIntStateOf(0) }
     // 视频权限单独盯一份：在「设置 → 应用 → 权限」里补授予时 permissionGrantTick 不会动，
@@ -1628,6 +1630,7 @@ fun TabulaApp(
             featureLookup = mediaFeatures.lookupInterface,
             onRefresh = albumRefresh.second,
             refreshing = albumRefresh.first,
+            contentRefreshKey = albumContentRefreshKey,
             onCreateAlbum = { name, color, emoji ->
                 scope.launch {
                     try {
@@ -1686,14 +1689,37 @@ fun TabulaApp(
             motionSoundVolume = motionSoundVolume,
             onMoveToAlbum = { imageKeys, targetAlbumId ->
                 scope.launch {
-                    selectedAlbumId?.let { currentAlbumId ->
-                        albumManager.moveImagesToAlbum(imageKeys, currentAlbumId, targetAlbumId)
+                    val uris = albumManager.urisForKeys(imageKeys)
+                    if (uris.isEmpty()) {
+                        Toast.makeText(context, "找不到选中的照片，未移动", Toast.LENGTH_SHORT).show()
+                        return@launch
+                    }
+                    // Android 11+ 改「不是本 App 创建」的系统照片需要写授权；先整批申请，
+                    // 授权后才真的执行移动。复用删除链路的 StartIntentSenderForResult launcher，
+                    // 不新造第二个授权入口。以前这里直接 update(RELATIVE_PATH)，
+                    // 抛 RecoverableSecurityException 后被静默吞掉 —— 表现为「点了没反应」。
+                    val sender = android.provider.MediaStore
+                        .createWriteRequest(context.contentResolver, uris).intentSender
+                    onRequestDeletePermission(sender) { granted ->
+                        if (granted) {
+                            scope.launch {
+                                val result = albumManager.moveImagesToAlbum(
+                                    imageKeys, selectedAlbumId.orEmpty(), targetAlbumId
+                                )
+                                Toast.makeText(context, result.message(false, targetAlbumId), Toast.LENGTH_SHORT).show()
+                                if (result.succeeded > 0) albumContentRefreshKey++
+                            }
+                        } else {
+                            Toast.makeText(context, "已取消移动", Toast.LENGTH_SHORT).show()
+                        }
                     }
                 }
             },
             onCopyToAlbum = { imageKeys, targetAlbumId ->
                 scope.launch {
-                    albumManager.copyImagesToAlbum(imageKeys, targetAlbumId)
+                    val result = albumManager.copyImagesToAlbum(imageKeys, targetAlbumId)
+                    Toast.makeText(context, result.message(true, targetAlbumId), Toast.LENGTH_SHORT).show()
+                    if (result.succeeded > 0) albumContentRefreshKey++
                 }
             },
             onDeleteImages = { imageKeys ->

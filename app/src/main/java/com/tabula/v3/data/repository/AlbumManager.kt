@@ -23,6 +23,29 @@ import java.io.File
 import java.util.UUID
 
 /**
+ * 批量复制/移动的结果。以前这两个方法只打 Log、什么都不返回，
+ * 界面选完目标图集后既不知道成功几张也不知道失败几张 —— 这就是「点了没反应」的观感来源。
+ */
+data class AlbumBatchResult(
+    val requested: Int,
+    val succeeded: Int,
+    val failed: Int,
+    val skipped: Int
+) {
+    /** 给用户看的一句话：只报真实兑现的份数，不把请求数当成功数。 */
+    fun message(isCopy: Boolean, targetName: String): String {
+        val verb = if (isCopy) "复制" else "移动"
+        return when {
+            requested == 0 -> "没有选中照片"
+            succeeded == 0 && skipped > 0 && failed == 0 -> "找不到选中的照片，未$verb"
+            succeeded == 0 -> "${verb}失败，请检查系统相册权限后重试"
+            failed == 0 -> "已$verb $succeeded 张到「$targetName」"
+            else -> "已$verb $succeeded 张到「$targetName」，$failed 张失败"
+        }
+    }
+}
+
+/**
  * 相册管理器（系统相册集成版）
  *
  * 直接与系统相册集成，不再维护独立的图片映射关系。
@@ -637,24 +660,31 @@ class AlbumManager(private val context: Context) {
         imageKeys: List<String>,
         fromAlbumId: String,
         toAlbumId: String
-    ) = withContext(Dispatchers.IO) {
-        if (imageKeys.isEmpty()) return@withContext
-        
+    ): AlbumBatchResult = withContext(Dispatchers.IO) {
+        if (imageKeys.isEmpty()) return@withContext AlbumBatchResult(0, 0, 0, 0)
+
         val targetBucket = _albums.value.find { it.name == toAlbumId }
         val targetPath = targetBucket?.systemAlbumPath
-        
+
         Log.d(TAG, "Moving ${imageKeys.size} images from $fromAlbumId to $toAlbumId")
-        
-        val images = imageRepository.getAllImages()
+
+        val byKey = imageRepository.getAllImages().associateBy { it.key }
+        var succeeded = 0
+        var failed = 0
+        var skipped = 0
         for (imageKey in imageKeys) {
-            val image = images.find { it.key == imageKey } ?: continue
-            syncManager.moveImageToBucket(image.uri, toAlbumId, targetPath)
+            val image = byKey[imageKey]
+            if (image == null) {
+                skipped++
+                Log.w(TAG, "Move skipped, image key not found: $imageKey")
+                continue
+            }
+            if (syncManager.moveImageToBucket(image.uri, toAlbumId, targetPath) != null) succeeded++ else failed++
         }
-        
-        // 刷新图集列表
+
         refreshAlbumsFromSystem()
-        
-        Log.d(TAG, "Moved ${imageKeys.size} images to $toAlbumId")
+        Log.d(TAG, "Moved $succeeded/${imageKeys.size} images to $toAlbumId (failed=$failed, skipped=$skipped)")
+        AlbumBatchResult(imageKeys.size, succeeded, failed, skipped)
     }
 
     /**
@@ -663,21 +693,35 @@ class AlbumManager(private val context: Context) {
     suspend fun copyImagesToAlbum(
         imageKeys: List<String>,
         toAlbumId: String
-    ) = withContext(Dispatchers.IO) {
-        if (imageKeys.isEmpty()) return@withContext
-        
+    ): AlbumBatchResult = withContext(Dispatchers.IO) {
+        if (imageKeys.isEmpty()) return@withContext AlbumBatchResult(0, 0, 0, 0)
+
         Log.d(TAG, "Copying ${imageKeys.size} images to $toAlbumId")
-        
-        val images = imageRepository.getAllImages()
+
+        val byKey = imageRepository.getAllImages().associateBy { it.key }
+        var succeeded = 0
+        var failed = 0
+        var skipped = 0
         for (imageKey in imageKeys) {
-            val image = images.find { it.key == imageKey } ?: continue
-            syncManager.addImageToSystemAlbum(image.uri, toAlbumId)
+            val image = byKey[imageKey]
+            if (image == null) {
+                skipped++
+                Log.w(TAG, "Copy skipped, image key not found: $imageKey")
+                continue
+            }
+            if (syncManager.addImageToSystemAlbum(image.uri, toAlbumId) != null) succeeded++ else failed++
         }
-        
-        // 刷新图集列表
+
         refreshAlbumsFromSystem()
-        
-        Log.d(TAG, "Copied ${imageKeys.size} images to $toAlbumId")
+        Log.d(TAG, "Copied $succeeded/${imageKeys.size} images to $toAlbumId (failed=$failed, skipped=$skipped)")
+        AlbumBatchResult(imageKeys.size, succeeded, failed, skipped)
+    }
+
+    /** 批量动作前先解析出真实 URI，供 MainActivity 一次性申请整批写授权。 */
+    suspend fun urisForKeys(keys: List<String>): List<android.net.Uri> = withContext(Dispatchers.IO) {
+        if (keys.isEmpty()) return@withContext emptyList()
+        val byKey = imageRepository.getAllImages().associateBy { it.key }
+        keys.mapNotNull { byKey[it]?.uri }
     }
 
     // ========== 核心方法：从系统相册刷新图集列表 ==========

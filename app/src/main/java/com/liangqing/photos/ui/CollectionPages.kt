@@ -130,21 +130,20 @@ fun NasOnlyCollectionScreen(onBack: () -> Unit) {
             }
         },
         actions = { selected ->
-            // 底部动作与相册页同一形态：图标纵排（用户反馈"照片处理方式的 UI 没统一"）。
-            com.tabula.v3.ui.components.BatchActionRow {
-                com.tabula.v3.ui.components.BatchActionItem(
-                    icon = androidx.compose.material.icons.Icons.Outlined.Block,
-                    label = "忽略",
-                    tint = Color(0xFF8E8E93),
-                    onClick = { if (selected.isNotEmpty()) vm.ignoreIdentities(selected) }
-                )
-                com.tabula.v3.ui.components.BatchActionItem(
-                    icon = androidx.compose.material.icons.Icons.Outlined.Inventory2,
-                    label = "隔离",
-                    tint = com.tabula.v3.ui.theme.TabulaColors.EyeGold,
-                    onClick = { if (selected.isNotEmpty() && backlog?.canCleanUp == true) vm.cleanBacklog(selected) }
-                )
-            }
+            // 外壳（渐变底 + SpaceEvenly）由 CollectionScreen 的 BatchActionBar 统一提供，
+            // 这里只放动作项，与回收站 / 相册页一致。
+            com.tabula.v3.ui.components.BatchActionItem(
+                icon = androidx.compose.material.icons.Icons.Outlined.Block,
+                label = "忽略",
+                tint = Color(0xFF8E8E93),
+                onClick = { if (selected.isNotEmpty()) vm.ignoreIdentities(selected) }
+            )
+            com.tabula.v3.ui.components.BatchActionItem(
+                icon = androidx.compose.material.icons.Icons.Outlined.Inventory2,
+                label = "隔离",
+                tint = com.tabula.v3.ui.theme.TabulaColors.EyeGold,
+                onClick = { if (selected.isNotEmpty() && backlog?.canCleanUp == true) vm.cleanBacklog(selected) }
+            )
         },
         thumbnail = { entry, thumbModifier ->
             RemoteNasThumbnail(
@@ -320,21 +319,20 @@ fun PhoneOnlyCollectionScreen(
         },
         actions = { selected ->
             val selectedItems = items.filter { it.identity.key in selected }
-            com.tabula.v3.ui.components.BatchActionRow {
-                com.tabula.v3.ui.components.BatchActionItem(
-                    icon = androidx.compose.material.icons.Icons.Outlined.Block,
-                    label = "忽略",
-                    tint = Color(0xFF8E8E93),
-                    onClick = { if (selectedItems.isNotEmpty()) vm.ignoreIdentities(selected) }
-                )
-                com.tabula.v3.ui.components.BatchActionItem(
-                    icon = androidx.compose.material.icons.Icons.Outlined.Delete,
-                    // 与相册页同名同语义：先进 App 回收站（可恢复），清空时才进系统最近删除。
-                    label = "移入回收站",
-                    tint = Color(0xFFFF3B30),
-                    onClick = { if (selectedItems.isNotEmpty()) onDeleteBatch(selectedItems) }
-                )
-            }
+            // 外壳由 CollectionScreen 统一提供，这里只放动作项。
+            com.tabula.v3.ui.components.BatchActionItem(
+                icon = androidx.compose.material.icons.Icons.Outlined.Block,
+                label = "忽略",
+                tint = Color(0xFF8E8E93),
+                onClick = { if (selectedItems.isNotEmpty()) vm.ignoreIdentities(selected) }
+            )
+            com.tabula.v3.ui.components.BatchActionItem(
+                icon = androidx.compose.material.icons.Icons.Outlined.Delete,
+                // 与相册页同名同语义：先进 App 回收站（可恢复），清空时才进系统最近删除。
+                label = "移入回收站",
+                tint = com.tabula.v3.ui.theme.TabulaColors.DangerRed,
+                onClick = { if (selectedItems.isNotEmpty()) onDeleteBatch(selectedItems) }
+            )
         },
         thumbnail = { entry, thumbModifier ->
             val uri = byId[entry.id]?.uris?.firstOrNull()
@@ -441,18 +439,17 @@ fun SizeMismatchCollectionScreen(
         notice = { RescanNotice(vm, backlog == null) },
         actions = { selected ->
             val picked = items.filter { it.nasIdentity.key + "|" + it.phoneIdentity.key in selected }
-            com.tabula.v3.ui.components.BatchActionRow {
-                com.tabula.v3.ui.components.BatchActionItem(
-                    icon = androidx.compose.material.icons.Icons.Outlined.Inventory2,
-                    label = "移入隔离区",
-                    tint = com.tabula.v3.ui.theme.TabulaColors.EyeGold,
-                    onClick = {
-                        if (picked.isNotEmpty() && backlog?.canCleanUp == true) {
-                            vm.cleanBacklog(picked.map { it.nasIdentity.key }.toSet())
-                        }
+            // 外壳由 CollectionScreen 统一提供，这里只放动作项。
+            com.tabula.v3.ui.components.BatchActionItem(
+                icon = androidx.compose.material.icons.Icons.Outlined.Inventory2,
+                label = "移入隔离区",
+                tint = com.tabula.v3.ui.theme.TabulaColors.EyeGold,
+                onClick = {
+                    if (picked.isNotEmpty() && backlog?.canCleanUp == true) {
+                        vm.cleanBacklog(picked.map { it.nasIdentity.key }.toSet())
                     }
-                )
-            }
+                }
+            )
         },
         thumbnail = { entry, thumbModifier ->
             RemoteNasThumbnail(

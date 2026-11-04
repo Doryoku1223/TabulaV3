@@ -455,9 +455,15 @@ fun CollectionScreen(
             }
         }
 
-        if (entries.isNotEmpty()) {
+        // 多选底栏与回收站 / 相册页同一形态：整条随多选滑入、取消多选时滑出，
+        // 未勾选时不占底部空间。此前是常驻渐变条 + 按钮凭空出现，两种观感。
+        androidx.compose.animation.AnimatedVisibility(
+            visible = entries.isNotEmpty() && selectionMode && selected.isNotEmpty(),
+            enter = androidx.compose.animation.slideInVertically(initialOffsetY = { it }),
+            exit = androidx.compose.animation.slideOutVertically(targetOffsetY = { it })
+        ) {
             com.tabula.v3.ui.components.BatchActionBar {
-                if (selected.isNotEmpty()) actions(selected)
+                actions(selected)
             }
         }
     }

@@ -178,7 +178,9 @@ fun AlbumViewScreen(
     featureLookup: com.tabula.v3.data.model.MediaFeatureLookup? = null,
     /** 下拉刷新：真的重读 MediaStore。null = 这页不支持。 */
     onRefresh: (() -> Unit)? = null,
-    refreshing: Boolean = false
+    refreshing: Boolean = false,
+    /** 复制/移动兑现后由上层 +1，强制重读当前图集内容（原来只在 album.id 变化时读）。 */
+    contentRefreshKey: Int = 0
 ) {
     val isDarkTheme = LocalIsDarkTheme.current
     val context = LocalContext.current
@@ -221,7 +223,7 @@ fun AlbumViewScreen(
     }
     
     // 加载图片逻辑 - 优化版：渐进式加载 + Map 查找 + 协程取消检查
-    LaunchedEffect(currentAlbum?.id) {
+    LaunchedEffect(currentAlbum?.id, contentRefreshKey) {
         if (currentAlbum != null) {
             // 重置加载状态
             hasMoreImages = true

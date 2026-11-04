@@ -1,9 +1,9 @@
 # 两清（LiangQing）交接文档
 
-> 最后更新：2026-11-04 · 当前提交 r172（r170–r172 三簇一次做完）· 最新包 `两清-r170-172-NAS三簇收官-0.53.15.apk`
+> 最后更新：2026-11-04 · 当前提交 r173（多选底栏统一 + 复制/移动修复）· 最新包 `两清-r173-多选底栏统一与复制移动修复-0.53.16.apk`
 > 仓库根目录：`C:\Users\Xingcong\Documents\Qoder\2026-10-29\79e8bb2c`
-> 分支：`master` · 版本：`versionCode = 163`，`versionName = "0.53.15-liangqing"`（**包内实测**，见第 3.1 节）
-> 单测基线：**596 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 172 条**
+> 分支：`master` · 版本：`versionCode = 164`，`versionName = "0.53.16-liangqing"`（**包内实测**，见第 3.1 节）
+> 单测基线：**603 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 173 条**
 
 ---
 
@@ -19,11 +19,12 @@ Kotlin + Jetpack Compose + Room + Coil，`minSdk 31` / `targetSdk 36`。
 
 ### 0.1 换手速览（新 agent 第一个 10 分钟）
 
-**现在在哪**：r170–r172 三簇一次做完并出货（`versionCode 163 / 0.53.15-liangqing`），
-单测 **596 / 0 failures / 8 skipped**，spec 到 **第 172 条**。用户 ④NAS 优化四簇**全部收官**。
-真机（无线 adb，23127PN0CC）装的还是
-**r139**——r140 以来 20+ 轮改动都没上真机，**下次连真机第一件事补装最新包**并按 8.1 表过一遍。
-模拟器 `emulator-5554` 在线，装的是**本包 r170–r172（0.53.15）**（系统主题留在**深色**）。
+**现在在哪**：r173 已出货（`versionCode 164 / 0.53.16-liangqing`），
+单测 **603 / 0 failures / 8 skipped**，spec 到 **第 173 条**。r170–r172 的 ④NAS 优化四簇**全部收官**；
+r173 修的是用户报障两条：NAS 四清单多选底栏统一 + 「复制/移动到图集」不再点了没反应。
+真机（无线 adb，23127PN0CC）**11-04 实测装的是 163 / 0.53.15**（旧的「r139」已过期）；
+本轮真机前台是来电界面、按 §9.2 规矩未操作，**尚未补装 164** —— 下次连真机第一件事补装并按第 8 节表过一遍。
+模拟器 `emulator-5554` 在线，装的是 **r173 / 0.53.16**（系统主题留在**深色**），三张 `lq-r173-*` 探针已清理干净。
 ⚠️ **这台模拟器连的是真 NAS**（30042 项、隔离区 2126 项）：在模拟器上做 NAS 实验 = 动真实数据，
 只允许扫描（PROPFIND 读），**不许点任何执行**。
 （r169 的实验只改 `albums_metadata.json` / `album_usage.json` 两个本地文件，已备份并原样还原。）
@@ -46,9 +47,9 @@ r166 由用户**浅色模式**下实拍报出后重做 ✅。
 r165 就是只测了深色，把「没量化」写进文档当遗留，结果用户用浅色模式一眼看见。
 
 **最该做的三件事（按顺序）**
-1. **跑基线**：`cmd //c ".\\gradlew.bat :app:testDebugUnitTest --rerun-tasks --console=plain"`，确认 596/0/8。
+1. **跑基线**：`bash .workbuddy/skills/liangqing-dev/gate.sh`（或 `cmd //c ".\\gradlew.bat :app:testDebugUnitTest --rerun-tasks --console=plain"`），确认 **603/0/8**。
    ⚠️ 本工程 `--tests` 过滤抠不到类（要用全限定名），且任务 UP-TO-DATE 等于没跑。
-2. **真机补装 + 逐项验收**：真机还停在 r139，先装根目录 `两清-r170-172-NAS三簇收官-0.53.15.apk`，
+2. **真机补装 + 逐项验收**：真机实测停在 163/0.53.15，先装根目录 `两清-r173-多选底栏统一与复制移动修复-0.53.16.apk`，
    再按第 8 节「已实现但尚未真机验收」那张表过一遍。依赖 `phoneOnly` / `sizeMismatch` 的功能
    **别在模拟器上硬推** —— 模拟器是结构性熔断（2561 张对 3 万 NAS 项，匹配率 0%）。
    **动真机前先确认前台是两清**（第 9.2 节），用户常在用手机。
@@ -191,7 +192,7 @@ ADB="C:/Users/Xingcong/AppData/Local/Programs/scrcpy/adb.exe"
 #    必须写成 `cmd //c ".\\gradlew.bat ..."`（cmd 没把当前目录当搜索路径）。
 cmd //c ".\\gradlew.bat :app:compileDebugKotlin --console=plain"
 
-# 全量单测（基线 555 / 0 failures / 8 skipped）
+# 全量单测（当前基线 603 / 0 failures / 8 skipped）
 cmd //c ".\\gradlew.bat :app:testDebugUnitTest --console=plain"
 # ⚠️ 上一次跑过且源码未变时任务会 UP-TO-DATE（等于没跑），要真跑加 --rerun-tasks；
 #    单类调试用 `--tests com.tabula.v3.ui.screens.XxxTest`（通配符 *Xxx* 在 r147 抠不到类）
@@ -235,7 +236,23 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 
 ## 4. 版本与产物
 
-- 当前：`versionCode = 163`，`versionName = "0.53.15-liangqing"`（r146 起包内版本与文件名重新对上，见 3.1）
+- 当前：`versionCode = 164`，`versionName = "0.53.16-liangqing"`（r146 起包内版本与文件名重新对上，见 3.1）
+- r173 已于 2026-11-04 出货：`两清-r173-多选底栏统一与复制移动修复-0.53.16.apk`（spec 173）。
+  · **多选底栏统一**：`CollectionScreen` 从「常驻渐变条 + 按钮凭空出现」改成与回收站/相册页同款
+    `AnimatedVisibility` 滑入滑出；四清单 + 隔离区的 `actions` 去掉多余的 `BatchActionRow` 嵌套，颜色统一 `TabulaColors`。
+  · **复制/移动到图集**：新增 `AlbumBatchResult` 计数与结果 Toast；移动先走
+    `MediaStore.createWriteRequest` 整批写授权（复用 `onRequestDeletePermission` 的 launcher），授权后再执行，
+    不再让 `RecoverableSecurityException` 被静默吞掉；新增 `albumContentRefreshKey` / `contentRefreshKey`
+    让当前相册在成功后真的重读。`AlbumBatchResultTest` 7 条。
+  · **实测**：单测 **603/0/8**（+7）；`gate.sh` PASS；全量 dex `DeckScreen` **242 不变**、`AlbumContentView` 212；
+    `aapt2` 包内 164/0.53.16；模拟器三张 `lq-r173-*` 探针复现 —— 复制 `2/2` 成功（MediaStore 新增
+    两份 491924 字节）、移动弹系统写授权框后 `1/1` 成功（`relative_path` 改到 `Pictures/Tabula/zzlqCC/`、
+    当前相册 3→2 张、Toast「已移动 1 张到「zzlqCC」」）；浅/深各一张多选底栏截图，bounds 一致。
+    探针已清理（0 行 0 文件）。真 NAS 全程只读扫描、未点执行。
+  · ⚠️ **未实测**：真机当时在来电界面，未补装 164；NAS 四清单**多选态**在模拟器因结构性熔断进不去，
+    双主题底栏观感待真机验 → 已进第 8 节表。
+  · 同时落地项目级 skill `.workbuddy/skills/liangqing-dev/`（`SKILL.md` 短索引 + `gate.sh` 一条命令门禁），
+    规矩不删、只降读取成本。
 - ⚠️ **r131–r145 的包内部全是 `0.51.8 / versionCode 125`**（文件名与提交信息里的 0.51.9～0.52.11 从未写进构建文件）。
   想知道某个包真实是什么版本，用 `aapt2 dump badging`，别信文件名。
 - r170–r172 已于 2026-11-04 **合并出货**：`两清-r170-172-NAS三簇收官-0.53.15.apk`（spec 170/171/172；
@@ -755,6 +772,9 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 | r148 | 下拉刷新时瓦片跟手下滑 + 回弹（图库 / 相册 / 系统相册 / 四清单 / 隔离区） | 模拟器已验（拖动中 `新建图集` 799→988、松手回 799）。**手感部分被 r149 取代**，看下一行 |
 | ~~r149~~ | ~~下拉刷新零滞后~~ | ❌ 成果被 r150 整条回退（用户改口径），无需再验 |
 | r150 | 下拉刷新新形态：页面不动 + 圈在标题栏下方 + 圈转到真刷完 | 模拟器已量化（`新建图集` 799→799；圈转 85 秒 = 扫描真实耗时；`inset=108dp` 截图确认位置）。**真机待他判断**：① 圈的位置够不够低；② 相册详情/系统相册/四清单三页的圈位置我没动（它们的框在顶栏外），要不要也下移 |
+| r173 | **真机补装 164** | 真机实测仍停在 163/0.53.15；装根目录 `两清-r173-多选底栏统一与复制移动修复-0.53.16.apk` 后按本表逐项过 |
+| r173 | **NAS 四清单多选底栏统一后的浅/深观感** | 模拟器结构性熔断、清单为空进不了多选态，没截图到；代码层已改成与回收站/相册页同款 `AnimatedVisibility` + 单层 `BatchActionBar`。真机任一清单长按勾选，对比相册页底栏：整条滑入、未勾选时不占底部空间、按钮间距一致 |
+| r173 | **复制/移动到图集真机走一遍** | 模拟器探针已完整复现（含系统写授权框）；真机装 164 后选 1 张不重要的照片试「复制」应出 Toast「已复制 1 张到「X」」，「移动」应弹系统写授权框、允许后当前相册张数 -1。**别拿重要照片做移动实验** |
 
 ### UI/交互不统一审计（~~删除线~~ = 已处理）
 
@@ -916,12 +936,12 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
 ## 12. 接手建议顺序
 
 1. 读本文件全文（尤其第 1、3.1、7.1、8、10 节）。
-2. 跑一次基线：`cmd //c ".\\gradlew.bat :app:testDebugUnitTest --rerun-tasks --console=plain"`，
-   确认 **596 / 0 failures / 8 skipped**。
+2. 跑一次基线：`bash .workbuddy/skills/liangqing-dev/gate.sh`（或 `cmd //c ".\\gradlew.bat :app:testDebugUnitTest --rerun-tasks --console=plain"`），
+   确认 **603 / 0 failures / 8 skipped**。
 3. 看第 8 节：**「已实现但尚未真机验收」那张表**是当前最该推进的 —— 让用户按表逐项过一遍，
    收到问题再修。**A3（真机熔断验收）** 需要一次成功的真实扫描；大手术（DeckScreen 寄存器）已收官，
    主函数 242 / 余量 13，**每轮出货前跑一次 dexdump 体检**即可。
-4. 装根目录最新包（`两清-r170-172-NAS三簇收官-0.53.15.apk`）到真机，按第 9.2 快速过一遍主要页面，
+4. 装根目录最新包（`两清-r173-多选底栏统一与复制移动修复-0.53.16.apk`）到真机，按第 9.2 快速过一遍主要页面，
    建立"当前长什么样"的基线认知。**根目录只放 APK，旧包一律不删。**
    **先 `aapt2 dump badging` 确认包内版本**（r131–r145 的包内全是 0.51.8，见第 3.1 节）。
 5. 动手前先 `git log --oneline -15` 看最近节奏；spec 搜编号确认需求原文。
@@ -931,9 +951,18 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
 
 ---
 
-## 13. 交接时的即时状态（2026-11-04 · r172，r170–r172 合并轮）
+## 13. 交接时的即时状态（2026-11-04 · r173）
 
-**r170–r172（本轮，三簇 15 条一次做完）：用户 ④NAS 优化四簇全部收官**
+**r173（本轮）：NAS 四清单多选底栏统一 + 「复制/移动到图集」修复**
+- 用户拍板三项：完整修好（写授权）、模拟器探针取证、项目级 skill 现在就做；取证先于动手（真机现场 dump + 弹窗链路）。
+- 关键结论：**复制本来就成功**，用户看到的「不起作用」是零反馈；移动是 `RecoverableSecurityException` 被静默吞掉。
+  现在两者都返回计数并 Toast，移动先走系统写授权，成功后当前相册真的重读（实测 3 张 → 2 张）。
+- 证据：单测 603/0/8、`gate.sh` PASS、全量 dex `DeckScreen` 242、`aapt2` 164/0.53.16、模拟器探针复制 2/2 与移动 1/1、
+  系统写授权框截图、Toast 截图、浅/深各一张多选底栏截图（bounds 一致）、探针 0 行 0 文件残留。
+- ⚠️ 真机当时前台是来电界面，按 §9.2 未操作：未补装 164、NAS 四清单多选态未在真机目视 → 已进第 8 节表。
+- 下一轮没有新的已拍板方向：优先真机补装 + 按第 8 节表过（尤其 r173 新增三条）。
+
+**r170–r172（上一轮，三簇 15 条一次做完）：用户 ④NAS 优化四簇全部收官**
 - 用户「请继续吧，弄完了一起测试」→ 三簇一起实现、最后统一装机双主题验收，只出一个包
   `两清-r170-172-NAS三簇收官-0.53.15.apk`（163 / 0.53.15）、只提交一次。
 - 需求原文从更早的 transcript 里取回（AskUserQuestion 的四簇选项，编码曾损坏，用
