@@ -79,6 +79,35 @@ class GalleryGroupingTest {
         assertEquals("2026年3月", label)
     }
 
+    // ---- r186 单位纠偏（真机 Screenshots 相册年份 58814 实锤）----
+
+    @Test fun `微秒值归一到正确年份`() {
+        // 2026-03-18 的微秒 ≈1.77e15，直接当毫秒就是 58814 年
+        val micros = millis(2026, 3, 18) * 1000
+        val image = image(1, null, dateModified = micros)
+        val label = GalleryGrouping.labelOf(image, GalleryGrouping.Period.DAY)
+        assertEquals("2026-03-18", label)
+    }
+
+    @Test fun `秒值归一到正确年份`() {
+        val seconds = millis(2026, 3, 18) / 1000
+        val image = image(1, null, dateModified = seconds)
+        val label = GalleryGrouping.labelOf(image, GalleryGrouping.Period.DAY)
+        assertEquals("2026-03-18", label)
+    }
+
+    @Test fun `正常毫秒值不受纠偏影响`() {
+        val normal = millis(2026, 3, 18)
+        assertEquals(normal, GalleryGrouping.normalizeMillis(normal))
+    }
+
+    @Test fun `分组用纠偏后的时间渲染标题`() {
+        val micros = millis(2026, 3, 18) * 1000
+        val image = image(1, null, dateModified = micros)
+        val cells = GalleryGrouping.cells(listOf(image), GalleryGrouping.Period.DAY)
+        assertEquals("2026-03-18", (cells[0] as GalleryCell.Header).label)
+    }
+
     @Test fun `守恒 Tile 数等于输入数`() {
         val images = (1..7).map { image(it.toLong(), millis(2026, 11, it % 3 + 1)) }
         val cells = GalleryGrouping.cells(images, GalleryGrouping.Period.DAY)

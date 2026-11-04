@@ -27,3 +27,4 @@ build/
 .shots/
 test_photo.jpg
 tmp_probe/
+tmp_scan/

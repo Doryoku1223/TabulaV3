@@ -50,7 +50,7 @@ object GalleryGrouping {
 
     /** 分组标题：天 = 2026-11-04，月 = 2026年11月，年 = 2026年。 */
     fun labelOf(image: ImageFile, period: Period): String {
-        val millis = image.dateTaken ?: image.dateModified
+        val millis = normalizeMillis(image.dateTaken ?: image.dateModified)
         val cal = java.util.Calendar.getInstance().apply { timeInMillis = millis }
         val y = cal.get(java.util.Calendar.YEAR)
         val m = cal.get(java.util.Calendar.MONTH) + 1
@@ -61,5 +61,21 @@ object GalleryGrouping {
             Period.YEAR -> "%d年".format(y)
             Period.NONE -> ""
         }
+    }
+
+    // 单位纠偏阈值（毫秒）：1971-01-01 与 2101-01-01
+    private const val SECONDS_FLOOR = 31_536_000_000L
+    private const val MICROS_CEILING = 4_134_912_000_000L
+
+    /**
+     * r186：时间戳单位纠偏。真机实测（Screenshots 相册）部分文件的时间存成了
+     * **微秒**（2026 年的微秒 ≈1.79e15，直接当毫秒解析就是「58814-03-18」这种年份），
+     * 也有来源存**秒**。按合理区间归一：小于 1971 → 按秒 ×1000；大于 2101 → 按微秒 ÷1000。
+     * 年份问题反复出现（r121 EXIF 天文数字 / r188 1970 边缘 / 本条单位错），统一收口在这里。
+     */
+    fun normalizeMillis(millis: Long): Long = when {
+        millis in 1 until SECONDS_FLOOR -> millis * 1000          // 秒 → 毫秒
+        millis > MICROS_CEILING -> millis / 1000                  // 微秒 → 毫秒
+        else -> millis
     }
 }
