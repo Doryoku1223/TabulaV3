@@ -3655,3 +3655,12 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
   - **月份 Tab**：RANGE=11/4 下月历 4 号从 scope 恢复高亮（`selectedDaysInMonth`）✓、按钮「开始整理 · 9 张」同源 ✓、**空月状态下月历卡仍在**（r204 收尾改动生效，可直接换日期）✓。
 - **文档更正**：r203 轮写的「spec 断档 r197–r202（上一任只在 HANDOFF 记轮次）」是**误判**——本轮核实 spec 197–202 六条全部在档，当时只凭交接快照没核实就写了。已在 AUTO-LOG r203 行划线更正。**教训：写「缺档/缺失」类结论前先 grep 原文**。
 - **模拟器卫生（留给后续轮）**：根目录 4 条无 bucket 遗留视频（bounce/bounce2/bounce3/pull.mp4）与 `Pictures/Tabula/lqf/` 探针视频仍在库中；属探针数据可清，未动。
+
+## 206（2026-11-06）UI 统一轮：月份文案对齐全 App 标准 + 模拟器探针清理
+
+- **UI 走查（r204 新代码对 r126 审计定论的符合性）**：MonthCalendarCard 字号全 `LqFont`（无 .sp 字面量）✓、accentColor 由页面传入（0xFF007AFF 全 App 统一蓝）✓、角标 scrim `Black.55f` 与 `NasDeckCard:137` 先例一致 ✓、cardColor/chipBackground 色值与页面色板同源 ✓。**唯一实锤违规**：月历头「2026 年 11 月」带空格，而 `GalleryGrouping` 组头与 `MonthInfo.displayName` 全是「2026年11月」无空格——同页两种写法。
+- **修**：月历头与 YearMonthPicker 月份格子文案统一为无空格（`2026年11月` / `3月`），纯文案零行为改动。
+- **模拟器卫生（r205 挂账）**：根目录 4 条无 bucket 遗留探针视频（bounce/bounce2/bounce3/pull.mp4）已清——`content delete` + `rm /sdcard/`（走脚本文件）；MediaStore 复查 0 条残留，库 13343→13339、月历 11/3 角标消失、「本月 128 张」自洽。
+- **门禁**：GATE PASS **736/0/0/8**、全量 dex `DeckScreen` **242 不变** / `MonthCalendarCard` **160**、`aapt2` **192 / 0.53.44-liangqing** 与源码一致。
+- **设备实测**：模拟器深色月历头新文案确认（纯文案改动，按口径不跑双主题）。
+- 出货包 两清-r206-月份文案统一-0.53.44.apk（**包内实测** versionCode 192 / 0.53.44-liangqing）。

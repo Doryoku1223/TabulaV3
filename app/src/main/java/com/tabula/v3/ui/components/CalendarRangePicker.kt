@@ -149,7 +149,7 @@ fun MonthCalendarCard(
                     .padding(horizontal = 12.dp)
             )
             Text(
-                text = "${viewYear} 年 ${viewMonth} 月",
+                text = "${viewYear}年${viewMonth}月",
                 color = if (showYearMonthPicker) accentColor else textColor,
                 fontSize = LqFont.Body,
                 fontWeight = FontWeight.Medium,
@@ -347,7 +347,7 @@ private fun YearMonthPicker(
             Row(modifier = Modifier.fillMaxWidth()) {
                 (startMonth until startMonth + 3).forEach { m ->
                     Text(
-                        text = "${m} 月",
+                        text = "${m}月",
                         color = if (m == viewMonth) Color.White else textColor,
                         fontSize = LqFont.Micro,
                         textAlign = TextAlign.Center,
