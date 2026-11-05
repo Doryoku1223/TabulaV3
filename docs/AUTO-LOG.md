@@ -6,6 +6,7 @@
 本轮次序号：24（最终验收清单轮 · 自动任务验收阶段完成）
 
 ## 日志
+- r192(日间) / 用户需求 / **手机独有查看器下滑归类打通**：onClassifyEntry → toRecycleImageFile（uri 同源）→ AlbumPickerDialog → copyImagesToAlbum（相册页同链路带 Toast）。新参数 onClassifyToAlbum/albums，MainActivity 接 shownAlbums。**待办剩：视频照片混排（相册页含视频+视频缩略图+计数口径）**。GATE fast 628/0/0/8 + aapt2 179/0.53.31；真机离线未装 / 两清-r192-手机独有下滑归类-0.53.31.apk（versionCode 179）
 - r190(夜间) / 用户需求 / **NAS 四清单按天/月/年分组落地**：GalleryGrouping.groupByTime 通用分组（单位纠偏+null→未知时间+守恒，+4 单测 628）；BrowserItem.isHeader + MediaBrowser 宫格/列表双模式整行标题渲染；CollectionScreen「分组」chip（四清单一次全覆盖）。模拟器熔断进不了真数据——纯函数单测+MediaBrowser 编译背书，真机 340 项手机独有由用户手验。**教训：测试类追加代码块两次落进类外（cat >> 到文件尾），类闭合 brace 位置要跟最后一次追加联动** / 两清-r190-NAS清单分组-0.53.30.apk（versionCode 178）
 - r188(日间) / 用户需求 / **手机独有清单查看器手势（上滑=软删）**：组件层加 onDeleteEntry/onClassifyEntry（RemoteViewerEntry 版，按当前页本地/远端分流）；手机独有接线 onDeleteBatch 同款软删 + viewerRemovedKeys 立即摘除。下滑归类未接（四清单归类通路待建，与清单分组同批）。NAS 独有/大小不同不接（镜像删除危险区）。GATE fast 624/0/0/8 + aapt2 176/0.53.28；真机离线未装 / 两清-r188-手机独有查看器手势-0.53.28.apk（versionCode 176）
 - r187(日间) / 用户拍板落地 / **菜单合并**：相册 ⋮ 菜单删「从列表移除」（与「隐藏相册」同一 hideAlbum 调用），保留后者（确认弹窗+恢复提示）；已隐藏态只剩「取消隐藏」。其确认弹窗成死代码留手工清。真机离线未装 175 / 两清-r187-菜单合并-0.53.27.apk（versionCode 175）。**用户四问答复**：①D 清单已在明早验收段（本轮正文重列）；②删除弹窗文案已如实化（现文案即建议版）；③视频手势=Initial pass 已支持，可达性待「相册页含视频」落地；④NAS 清单手势待远端管线改造

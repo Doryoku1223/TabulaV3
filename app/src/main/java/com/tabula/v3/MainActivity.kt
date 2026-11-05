@@ -1917,7 +1917,15 @@ fun TabulaApp(
                 softDeleteToRecycleBin(images)
             },
             // 软删的文件还在 MediaStore，列表要按回收站过滤（与相册页同一规矩）。
-            recycledKeys = recycledKeys
+            recycledKeys = recycledKeys,
+            // r191：查看器下滑归类——复制进目标图集（与相册页「复制到图集」同一条链路）。
+            onClassifyToAlbum = { imageKeys, targetAlbumId ->
+                scope.launch {
+                    val result = albumManager.copyImagesToAlbum(imageKeys, targetAlbumId)
+                    Toast.makeText(context, result.message(true, targetAlbumId), Toast.LENGTH_SHORT).show()
+                }
+            },
+            albums = shownAlbums
         )
     }
 

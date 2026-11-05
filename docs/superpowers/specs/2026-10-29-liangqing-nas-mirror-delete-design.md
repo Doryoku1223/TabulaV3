@@ -3249,3 +3249,13 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
 - **验证**：GATE fast PASS 628/0/0/8；分组 UI 模拟器结构性熔断进不了真数据，纯函数单测+MediaBrowser
   编译背书，真机（340 项手机独有）用户手动验；aapt2 178/0.53.30。
 - 出货包 两清-r190-NAS清单分组-0.53.30.apk（versionCode 178）。
+
+187. ✅ **r192（用户需求）手机独有查看器下滑归类：复制到图集通路打通**
+- 上滑软删（r188）之外补齐下滑：`onClassifyEntry` → `toRecycleImageFile()` 转换（uri 与
+  `getAllImages()` 的 key 同源）→ `AlbumPickerDialog` 选图集 → `copyImagesToAlbum`（与相册页
+  「复制到图集」同一条链路，Toast 反馈）。PhoneOnlyCollectionScreen 新参数 onClassifyToAlbum/albums，
+  MainActivity 接 shownAlbums + copyImagesToAlbum。LocalIsDarkTheme 补 import。
+- 模拟器结构性熔断进不了手机独有页——编译+同链路背书（copyImagesToAlbum 被相册页使用中），
+  真机 340 项由用户手验。
+- 验证：GATE fast PASS 628/0/0/8；aapt2 179/0.53.31。
+- 出货包 两清-r192-手机独有下滑归类-0.53.31.apk（versionCode 179）。

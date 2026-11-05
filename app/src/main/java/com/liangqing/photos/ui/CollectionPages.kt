@@ -1,6 +1,7 @@
 package com.liangqing.photos.ui
 
 import android.app.Activity
+import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import android.content.IntentSender
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.delay
@@ -202,6 +203,13 @@ fun PhoneOnlyCollectionScreen(
      */
     onDeleteBatch: (List<PhoneOnlyItem>) -> Unit = {},
     /**
+     * r191：查看器下滑归类——把条目**复制**进目标图集（copyImagesToAlbum，键=MediaStore URI，
+     * 与相册页「复制到图集」同一条链路）。null = 手势不启用下滑归类。
+     */
+    onClassifyToAlbum: ((imageKeys: List<String>, targetAlbumId: String) -> Unit)? = null,
+    /** r191：归类弹窗的图集列表（onClassifyToAlbum 的目标）。 */
+    albums: List<com.tabula.v3.data.model.Album> = emptyList(),
+    /**
      * 请求系统"移入最近删除"确认（牌堆「手机侧也删」链路仍在用）。必须由 Activity 级
      * launcher 发起 —— 页面自己 `startIntentSenderForResult` 拿不到回调。
      */
@@ -223,6 +231,10 @@ fun PhoneOnlyCollectionScreen(
     var viewingRect by remember { mutableStateOf(com.tabula.v3.ui.components.SourceRect()) }
     // r188：查看器里上滑软删的项先从本页列表摘除（回收站过滤要到下次扫描才反映）。
     var viewerRemovedKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
+    // r191：下滑归类的待归类图与选图集弹窗开关
+    var pendingClassifyImage by remember { mutableStateOf<ImageFile?>(null) }
+    var showClassifyPicker by remember { mutableStateOf(false) }
+    val isDarkTheme = LocalIsDarkTheme.current
     val viewerItems = items.filter { it.identity.key !in viewerRemovedKeys }
 
     val byId = remember(items) { items.associateBy { it.identity.key } }
@@ -392,7 +404,31 @@ fun PhoneOnlyCollectionScreen(
                     onDeleteBatch(listOf(phoneItem))
                     viewerRemovedKeys = viewerRemovedKeys + entry.key
                 }
+            },
+            // r191：下滑 = 归类到图集（复制链路，带 Toast 反馈）。
+            onClassifyEntry = { entry ->
+                viewerItems.firstOrNull { it.identity.key == entry.key }
+                    ?.toRecycleImageFile()
+                    ?.let { pendingClassifyImage = it; showClassifyPicker = true }
             }
+        )
+    }
+
+    // r191：下滑归类的选图集弹窗
+    if (showClassifyPicker && pendingClassifyImage != null) {
+        com.tabula.v3.ui.screens.AlbumPickerDialog(
+            albums = albums,
+            allImages = emptyList(),
+            title = "归类到图集",
+            onAlbumSelected = { targetAlbumId ->
+                pendingClassifyImage?.let { image ->
+                    onClassifyToAlbum?.invoke(listOf(image.key), targetAlbumId)
+                }
+                pendingClassifyImage = null
+                showClassifyPicker = false
+            },
+            onDismiss = { pendingClassifyImage = null; showClassifyPicker = false },
+            isDarkTheme = isDarkTheme
         )
     }
 }
