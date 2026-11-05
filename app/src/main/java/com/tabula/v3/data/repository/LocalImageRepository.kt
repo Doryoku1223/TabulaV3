@@ -196,6 +196,97 @@ class LocalImageRepository(private val context: Context) {
     }
     
     /**
+     * 指定文件夹里的**照片 + 视频**，按同一列排好序 —— 图集详情页与系统相册页的条目来源。
+     *
+     * 这里是「混排」唯一真正的闸门：只查图片表时，外面瓦片写着几张、点进去就是几张照片，
+     * 查看器永远翻不到视频。渲染层（首帧、播放角标、可播放页）早就备好了。
+     */
+    suspend fun getMediaByBucket(
+        bucketName: String,
+        sortOrder: SortOrder = SortOrder.DATE_MODIFIED_DESC
+    ): List<ImageFile> = withContext(Dispatchers.IO) {
+        val selection = "${MediaStore.MediaColumns.BUCKET_DISPLAY_NAME} = ?"
+        val args = arrayOf(bucketName)
+        BucketMedia.mergeOrdered(
+            photos = queryImages(selection = selection, selectionArgs = args, sortOrder = sortOrder),
+            videos = queryVideos(selection = selection, selectionArgs = args, sortOrder = sortOrder),
+            order = sortOrder
+        )
+    }
+
+    /** 全库照片 + 视频：批量归类/移动按 key 认人时要用它，否则视频一律「找不到」。 */
+    suspend fun getAllMedia(sortOrder: SortOrder = SortOrder.DATE_MODIFIED_DESC): List<ImageFile> =
+        withContext(Dispatchers.IO) {
+            queryImages(sortOrder = sortOrder) + queryVideos(sortOrder = sortOrder)
+        }
+
+    /**
+     * 视频表查询：列名与图片表同名，所以 [SortOrder] 直接复用。
+     * 时间一律换算成毫秒 —— 漏乘 1000 会让整批视频排到 1970 那头。
+     */
+    private fun queryVideos(
+        selection: String? = null,
+        selectionArgs: Array<String>? = null,
+        sortOrder: SortOrder = SortOrder.DATE_MODIFIED_DESC
+    ): List<ImageFile> {
+        val videos = mutableListOf<ImageFile>()
+        val videoProjection = arrayOf(
+            MediaStore.Video.Media._ID,
+            MediaStore.Video.Media.DISPLAY_NAME,
+            MediaStore.Video.Media.DATE_MODIFIED,
+            MediaStore.Video.Media.DATE_TAKEN,
+            MediaStore.Video.Media.SIZE,
+            MediaStore.Video.Media.WIDTH,
+            MediaStore.Video.Media.HEIGHT,
+            MediaStore.Video.Media.BUCKET_DISPLAY_NAME,
+            MediaStore.Video.Media.RELATIVE_PATH,
+            MediaStore.Video.Media.MIME_TYPE
+        )
+        contentResolver.query(
+            MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+            videoProjection,
+            selection,
+            selectionArgs,
+            sortOrder.toSqlString()
+        )?.use { cursor ->
+            val idColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media._ID)
+            val nameColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DISPLAY_NAME)
+            val dateColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DATE_MODIFIED)
+            val dateTakenColumn = cursor.getColumnIndex(MediaStore.Video.Media.DATE_TAKEN)
+            val sizeColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.SIZE)
+            val widthColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.WIDTH)
+            val heightColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.HEIGHT)
+            val bucketColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.BUCKET_DISPLAY_NAME)
+            val relativePathColumn = cursor.getColumnIndex(MediaStore.Video.Media.RELATIVE_PATH)
+            val mimeTypeColumn = cursor.getColumnIndex(MediaStore.Video.Media.MIME_TYPE)
+
+            while (cursor.moveToNext()) {
+                val id = cursor.getLong(idColumn)
+                videos.add(
+                    ImageFile(
+                        id = id,
+                        uri = ContentUris.withAppendedId(
+                            MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                            id
+                        ),
+                        displayName = cursor.getString(nameColumn) ?: "unknown",
+                        dateModified = cursor.getLong(dateColumn) * 1000,
+                        size = cursor.getLong(sizeColumn),
+                        width = cursor.getInt(widthColumn),
+                        height = cursor.getInt(heightColumn),
+                        bucketDisplayName = cursor.getString(bucketColumn),
+                        dateTaken = cursor.millisOrNull(dateTakenColumn),
+                        isVideo = true,
+                        mimeType = if (mimeTypeColumn >= 0) cursor.getString(mimeTypeColumn) else null,
+                        relativePath = if (relativePathColumn >= 0) cursor.getString(relativePathColumn) ?: "" else ""
+                    )
+                )
+            }
+        }
+        return videos
+    }
+
+    /**
      * 获取指定相对路径下的图片
      * 
      * 用于图集清理功能，通过图集的 systemAlbumPath 获取图片。
@@ -339,46 +430,36 @@ class LocalImageRepository(private val context: Context) {
             }
         }
 
-        // r193：视频混排——图集宫格已含视频（与照片同列），计数只查图片表会少算视频，
-        // 用户会看到「瓦片 5 张、点进去 7 个」（计数对不上类报障的第三种形态）。
-        // 视频只补计数与相对路径，封面仍用照片（视频封面要 MediaMetadataRetriever，瓦片层已处理）。
-        val videoProjection = arrayOf(
-            MediaStore.Video.Media._ID,
-            MediaStore.Video.Media.BUCKET_DISPLAY_NAME,
-            MediaStore.Video.Media.RELATIVE_PATH
-        )
+        // r193 想把视频计入张数，但计法是「再建一批条目」：纯视频的文件夹（Download、Movies）
+        // 会因此冒成图集，而首屏那条路径（loadAllData）又不这么做 —— 同一个列表两套规则，
+        // 数字随「刚做过什么操作」变。现在两条路径共用 BucketMedia.withVideoCounts 这一条规则：
+        // 只给已经在列表里的图集补张数，封面仍是照片（视频封面要解首帧，瓦片层自己处理）。
+        val videoBucketNames = mutableListOf<String>()
         contentResolver.query(
             MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
-            videoProjection,
+            arrayOf(MediaStore.Video.Media.BUCKET_DISPLAY_NAME),
             null,
             null,
             null
         )?.use { cursor ->
-            val idColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media._ID)
             val bucketColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.BUCKET_DISPLAY_NAME)
-            val pathColumn = cursor.getColumnIndex(MediaStore.Video.Media.RELATIVE_PATH)
             while (cursor.moveToNext()) {
-                val bucketName = cursor.getString(bucketColumn) ?: continue
-                val videoId = cursor.getLong(idColumn)
-                val relativePath = if (pathColumn >= 0) cursor.getString(pathColumn) else null
-                val existing = bucketMap[bucketName]
-                if (existing != null) {
-                    existing.first.add(videoId)
-                } else {
-                    bucketMap[bucketName] = Pair(mutableListOf(videoId), relativePath)
-                }
+                cursor.getString(bucketColumn)?.let { videoBucketNames.add(it) }
             }
         }
 
-        bucketMap.map { (name, data) ->
-            val (ids, path) = data
-            SystemBucket(
-                name = name,
-                imageCount = ids.size,
-                coverImageId = ids.firstOrNull(), // 最新的一张作为封面
-                relativePath = path?.trimEnd('/') // 移除末尾斜杠
-            )
-        }.sortedByDescending { it.imageCount }
+        BucketMedia.withVideoCounts(
+            bucketMap.map { (name, data) ->
+                val (ids, path) = data
+                SystemBucket(
+                    name = name,
+                    imageCount = ids.size,
+                    coverImageId = ids.firstOrNull(), // 最新的一张作为封面
+                    relativePath = path?.trimEnd('/') // 移除末尾斜杠
+                )
+            },
+            videoBucketNames
+        ).sortedByDescending { it.imageCount }
     }
 
     /**

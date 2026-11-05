@@ -53,8 +53,10 @@ import com.tabula.v3.di.CoilSetup
 import com.tabula.v3.ui.components.SourceRect
 import com.tabula.v3.ui.components.SwipeableViewerOverlay
 import com.tabula.v3.ui.components.SwipeableViewerState
+import com.tabula.v3.ui.components.VideoTileFrame
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.theme.LqFont
+import com.tabula.v3.ui.util.AlbumCountLabel
 import com.tabula.v3.ui.util.HapticFeedback
 import androidx.compose.foundation.clickable
 import androidx.compose.runtime.getValue
@@ -128,11 +130,13 @@ fun SystemAlbumViewScreen(
         filter.kind == MediaFilter.LIVE || filter.kind == MediaFilter.SCREEN_RECORDING
 
     val visibleImages = remember(images, filter, sort, needsFeatureLookup, featureLookup) {
-        val byId = images.associateBy { it.id }
+        // 键用 URI 而不是裸 id：这一页现在照片+视频同列，两张表的 `_ID` 各自自增、同号是必然，
+        // 按 id 回表会把「同号的那一张」当成筛选结果，翻页范围也就跟着错。
+        val byKey = images.associateBy { it.key }
         val entries = images.map { img ->
             val feature = if (needsFeatureLookup) featureLookup?.lookup(img.uri.toString()) else null
             CollectionEntry(
-                id = img.id.toString(),
+                id = img.key,
                 title = img.displayName,
                 subtitle = "",
                 isVideo = img.isVideo,
@@ -145,8 +149,12 @@ fun SystemAlbumViewScreen(
             )
         }
         CollectionSorts.apply(CollectionFilters.apply(entries, filter, System.currentTimeMillis()), sort)
-            .mapNotNull { byId[it.id.toLongOrNull()] }
+            .mapNotNull { byKey[it.id] }
     }
+
+    // 副标题的量词按这批条目里到底有什么来写。
+    val videoCount = remember(images) { images.count { it.isVideo } }
+    val photoCount = images.size - videoCount
 
     // 筛选/排序换了就回到顶部：停在第 400 行看一份只剩 3 张的结果，看起来像"筛坏了"。
     LaunchedEffect(filter, sort) { gridState.scrollToItem(0) }
@@ -185,7 +193,7 @@ fun SystemAlbumViewScreen(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "${images.size} 张照片",
+                        text = AlbumCountLabel.summary(photoCount, videoCount),
                         color = secondaryTextColor,
                         fontSize = LqFont.Caption
                     )
@@ -233,7 +241,7 @@ fun SystemAlbumViewScreen(
                 Text(
                     when {
                         needsFeatureLookup -> "「实况」「屏幕录制」只认深扫结论；没扫过的图集筛不出这几类。"
-                        else -> "筛选中：显示 ${visibleImages.size} / ${images.size} 张 · 点上方标签可改"
+                        else -> "筛选中：显示 ${visibleImages.size} / ${images.size} ${AlbumCountLabel.unit(photoCount, videoCount)} · 点上方标签可改"
                     },
                     fontSize = LqFont.Caption,
                     color = secondaryTextColor,
@@ -262,7 +270,8 @@ fun SystemAlbumViewScreen(
                 state = gridState,
                 modifier = Modifier.fillMaxSize()
             ) {
-                items(visibleImages, key = { it.id }) { image ->
+                // key 按 URI：照片与视频同号是必然，撞 key 会让整页崩在组合阶段。
+                items(visibleImages, key = { it.key }) { image ->
                     PhotoGridItem(
                         image = image,
                         showHdrBadge = showHdrBadges,
@@ -369,8 +378,8 @@ private fun PhotoGridItem(
                 onClick(sourceRect)
             }
     ) {
-        // 使用稳定的缓存键，基于图片 ID
-        val cacheKey = remember(image.id) { "sys_grid_${image.id}" }
+        // 缓存键按 URI —— 照片与视频两张表的 `_ID` 同号是必然，共用键会让视频拿到同号照片的缩略图。
+        val cacheKey = remember(image.key) { "sys_grid_${image.key}" }
         
         // 先绘制占位符背景
         Box(
@@ -379,7 +388,10 @@ private fun PhotoGridItem(
                 .background(placeholderColor)
         )
         
-        AsyncImage(
+        if (image.isVideo) {
+            // 系统相册页现在照片+视频同列：Coil 不解码视频 URI，走与相册详情页同一份首帧构件。
+            VideoTileFrame(image.uri, image.displayName)
+        } else AsyncImage(
             model = ImageRequest.Builder(context)
                 .data(image.uri)
                 .size(Size(240, 240))  // 缩略图只需要小尺寸，大幅减少解码压力

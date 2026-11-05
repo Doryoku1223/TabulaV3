@@ -1,9 +1,9 @@
 # 两清（LiangQing）交接文档
 
-> 最后更新：2026-11-05 · 当前提交 r193 · 最新包 `两清-r193-视频照片混排-0.53.32.apk`
+> 最后更新：2026-11-05 · 当前提交 r194 · 最新包 `两清-r194-查看器图视频混排-0.53.33.apk`
 > 仓库根目录：`C:\Users\Xingcong\Documents\Qoder\2026-10-29\79e8bb2c`
-> 分支：`master` · 版本：`versionCode = 180`，`versionName = "0.53.32-liangqing"`（**包内实测**，见第 3.1 节）
-> 单测基线：**628 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 193 条**
+> 分支：`master` · 版本：`versionCode = 181`，`versionName = "0.53.33-liangqing"`（**包内实测**，见第 3.1 节）
+> 单测基线：**643 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 194 条**
 
 ---
 
@@ -19,11 +19,11 @@ Kotlin + Jetpack Compose + Room + Coil，`minSdk 31` / `targetSdk 36`。
 
 ### 0.1 换手速览（新 agent 第一个 10 分钟）
 
-**现在在哪**：r193 已出货（`versionCode 180 / 0.53.32-liangqing`），HEAD 干净、工作区干净，
-单测 **628 / 0 / 8**，spec 到 **第 193 条**。模拟器 `emulator-5554` 在线、装着 r193；
+**现在在哪**：r194 已出货（`versionCode 181 / 0.53.33-liangqing`），HEAD 干净、工作区干净，
+单测 **643 / 0 / 8**，spec 到 **第 194 条**。模拟器 `emulator-5554` 在线、装着 r194；
 **真机整日离线**（无线调试掉线，`adb devices` 里没有 tcp 设备），最新包尚未上真机。
 
-**2026-11-05 这一天的全部产出（r185–r193，8 个出货包，全部是用户报障/拍板驱动的）**
+**2026-11-05 这一天的全部产出（r185–r194，9 个出货包，全部是用户报障/拍板驱动的）**
 
 | 轮次 | 内容 | 包 |
 |---|---|---|
@@ -34,7 +34,8 @@ Kotlin + Jetpack Compose + Room + Coil，`minSdk 31` / `targetSdk 36`。
 | r189 | 回收站网格规格统一到相册宫格（16dp/12dp → 4dp/2dp）——用户报「选中圆圈位置不统一」 | 0.53.29 |
 | r190 | **NAS 四清单按天/月/年分组**（groupByTime 纯函数 + BrowserItem.isHeader + 分组 chip） | 0.53.30 |
 | r192 | 手机独有查看器：**下滑=归类到图集**（toRecycleImageFile → AlbumPickerDialog → copyImagesToAlbum） | 0.53.31 |
-| r193 | **视频照片混排**：图集宫格含视频（首帧+播放角标）、计数含视频、视频不给设封面 | 0.53.32 |
+| r193 | 视频照片混排（**半成品**）：只改了池子/渲染/一条计数查询，取条目的查询没动 | 0.53.32 |
+| r194 | **混排真正落地**：`getMediaByBucket`（照片+视频）接进相册页与系统相册页 + 计数规则统一 + 身份键全落 URI + 视频可归类/复制/移动 + `AlbumCountLabel` 文案 | 0.53.33 |
 
 **年份问题（用户强调「出现过好几次」）的三个变种，现已统一收口在 `GalleryGrouping.normalizeMillis`**
 1. r121：EXIF 解析天文数字 → 解析层 1970–2100 守卫（已修）；
@@ -43,20 +44,24 @@ Kotlin + Jetpack Compose + Room + Coil，`minSdk 31` / `targetSdk 36`。
 **任何时间显示若再报错年份，先查这个函数收口了没有**，别在调用点各自打补丁。
 
 **最该做的三件事（按顺序）**
-1. **跑基线**：`bash .workbuddy/skills/liangqing-dev/gate.sh`，确认 **628/0/0/8**。
+1. **跑基线**：`bash .workbuddy/skills/liangqing-dev/gate.sh`，确认 **643/0/0/8**。
    ⚠️ `--tests` 过滤抠不到类（要用全限定名）；任务 UP-TO-DATE 等于没跑；gate.sh 偶发 gradle
    零输出导致 `build_ok=0`（daemon 瞬断），**重跑一次**再排查。
 2. **装机**：真机一出现（`adb devices` 里 tcp 设备在线）就主动 `install -r` 根目录
-   `两清-r193-视频照片混排-0.53.32.apk`，**不用请示**（用户 11-04 深夜明确「上轮别主动装机是写错了」）。
-3. **真机验收这 8 轮**（第 8 节表有验法），重点：
+   `两清-r194-查看器图视频混排-0.53.33.apk`，**不用请示**（用户 11-04 深夜明确「上轮别主动装机是写错了」）。
+3. **真机验收这 9 轮**（第 8 节表有验法），重点：
    - 分组年份是否正常（Screenshots 相册开「分组·按天」）
-   - **视频混排**（任一含视频的图集：首帧 + 播放角标 + 点开可播放 + 上下手势）——模拟器找不
-     含视频的瓦片（506 个瓦片按使用排序），**这项只能真机看**
+   - **视频混排**：模拟器已实测（Camera = 1 照片 + 4 视频，页头「1 张照片 · 4 个视频」、
+     查看器 5/5↔4/5 双向翻页都通）。真机要看的两件事：601 视频 / 17 图集的**首屏张数跳变**
+     （照片先到先整理，视频后台落地那一刻张数才补齐），以及**系统相册页**（模拟器无入口，本轮没验）
    - 手机独有清单（340 项）查看器上滑删 / 下滑归类
    - 回收站选中圆圈位置与相册页是否终于对齐
 
-**仍是雷的五条**
+**仍是雷的六条**
 - 版本以 `aapt2 dump badging` 为准（r131–r145 有 15 轮漂移史）。
+- **图集里能看到什么，只由一条查询决定**：`LocalImageRepository.getMediaByBucket`。
+  r193 改了池子、改了渲染、改了计数，唯独没改它，用户第二天回来说「依然不能混排」。
+  以后动「某类媒体进不进图集/查看器」，先改这条，再谈显示层。
 - `DeckScreenKt.DeckScreen` 寄存器 **242**（上限 255）；门禁必须在 `assembleDebug --rerun-tasks`
   的全量 dex 上量，增量会虚报 254。加功能前先读第 7.1 节。
 - 下拉刷新固定形态（r150）：页面不动、只有标题栏下方指示器 —— 别再往回改。
@@ -180,12 +185,20 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 
 ## 4. 版本与产物
 
-- 当前：`versionCode = 180`，`versionName = "0.53.32-liangqing"`（r146 起包内版本与文件名重新对上，见 3.1）
-- r193 已于 2026-11-05 出货：`两清-r193-视频照片混排-0.53.32.apk`（spec 193）· **本轮 / 交接轮**。
+- 当前：`versionCode = 181`，`versionName = "0.53.33-liangqing"`（r146 起包内版本与文件名重新对上，见 3.1）
+- r194 已于 2026-11-05 出货：`两清-r194-查看器图视频混排-0.53.33.apk`（spec 194）· **本轮**。
+  · **用户报障**：「目前图库的查看器依然不能图片、视频混在一起查看」——「依然」是准确的：r193 只改了池子/渲染/一条计数查询，**图集取条目那条查询（`getImagesByBucket` 只查 `MediaStore.Images`）一个字没动**，所以相册详情页与系统相册页永远拿不到视频。
+  · **改法**：新增 `getMediaByBucket`（照片+视频按同一列归并）接进两页；计数规则收成一条纯函数 `BucketMedia.withVideoCounts`（只给已在列表里的图集补张数、封面仍照片、纯视频文件夹不冒成图集，首屏与操作后刷新两条路径从此同一规则）；身份键全落到 URI（去重/存在性/筛选回表/LazyGrid key/Coil 缓存键/弹窗封面）；`queryImageFromUri` 三处硬伤一起修（视频表没 `ORIENTATION` 列 → 整条被丢掉、不读 MIME 就当照片画、`DATE_MODIFIED` 没乘 1000）；视频归类打通（`mediaCollectionFor` 按类型选表 —— 实测系统直接拒绝把视频 MIME 插进 Images 集合、`getMimeType` 原来把 .mp4 落到 `image/jpeg`、查重查对应表、`getAllMedia()` 让按 key 取条目不再「找不到选中的照片」）；文案收成 `AlbumCountLabel`；视频瓦片抽成共用构件 `VideoTileFrame`。
+  · **实测（深/浅各一遍）**：探针图集 `DCIM/lqMix`（2 照 + 2 视）改前瓦片「2 张」/页头「2 张照片」/查看器「1 / 2」→ 改后「4 张」/「2 张照片 · 2 个视频」/「1 / 4」，宫格 4 格里 2 格视频首帧 + 角标，翻页 3/4（照片）↔ 2/4、1/4（视频，控制栏起）双向通。真实图集 `Camera`（1 照 + 4 视）：「1 张照片 · 4 个视频」、5 格 4 视频、5/5↔4/5↔3/5。复制视频 → Videos 表新行 `lqmix-c.mp4 @ DCIM/Camera`；照片+视频一起移动 → 系统弹「Allow 两清 to modify **2 items**?」后两条 `_id` 不变地换目录。探针行/文件已删净、主题还原。
+  · **门禁**：GATE 643/0/0/8（+15 条：`BucketMediaTest` 10、`AlbumCountLabelTest` 5）、assembleDebug 全量、全 dex 最高 `DeckScreen` 242 不变 / `AlbumContentView` 214、`aapt2` **181/0.53.33**、模拟器已装。
+  · ⚠️ **未验**：系统相册页模拟器无入口（该 AVD 无系统相册分区）；真机 601 视频 / 17 图集观感 + 首屏张数跳变待目视。
+- r193 已于 2026-11-05 出货：`两清-r193-视频照片混排-0.53.32.apk`（spec 193）。
   · **用户需求**：查看器里「视频、照片放到一起，可以同时查看」。此前相册宫格刻意排除视频（照片/视频两张表 `_ID` 各自自增、已实测同号）。
   · **改法（三处）**：① `photosForAlbums` 不再滤视频（id 串号已由宫格 key 改 uri 基 `image.key` 化解）；② `PhotoGridItem` 视频分支 = `MediaMetadataRetriever` 首帧 + 居中播放角标（复用回收站视频瓦片方案），视频不给「设为封面」；③ `getAllBucketsWithInfo` **合并视频表计数**（否则「瓦片 5 张点进去 7 个」，提前堵住计数类报障第三形态）。
   · **门禁**：GATE fast 628/0/0/8、assembleDebug 全量、全 dex 无函数超 250、`aapt2` **180/0.53.32**、模拟器已装。
-  · ⚠️ **视觉未验**：模拟器 506 瓦片按使用排序、无分组时直达不了含视频的 DCIM/Camera → 视频瓦片外观**只能真机看**。
+  · ❌ **本轮是半成品**（用户次日回「依然不能混排」）：条目来源仍是 `getImagesByBucket`（只查图片表），
+    所以视频根本进不了相册页；而 `getAllBucketsWithInfo` 那条计数合并**首屏根本不经过**
+    （首屏用 `loadAllData`），还会把纯视频文件夹建成图集条目 —— 两条路径规则不一致。两处都在 r194 收口。
 - r192 已于 2026-11-05 出货：`两清-r192-手机独有下滑归类-0.53.31.apk`（spec 187）。
   · 手机独有查看器补下滑：`onClassifyEntry` → `toRecycleImageFile()`（uri 与 `getAllImages()` 的 key 同源）→ `AlbumPickerDialog` → `copyImagesToAlbum`（与相册页「复制到图集」同链路，Toast 反馈）。新参数 `onClassifyToAlbum`/`albums`。
 - r190 已于 2026-11-05 出货：`两清-r190-NAS清单分组-0.53.30.apk`（spec 186）。
@@ -528,7 +541,12 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 | `ui/components/BatchActionItem.kt` | **全 App 统一批量动作栏**：`BatchActionBar`（渐变底 + navigationBarsPadding + 16/10 内边距）、`BatchActionRow`（SpaceEvenly）、`BatchActionItem`（28dp Outlined 图标 + `LqFont.Caption` 13sp 文字纵排）。相册页/四清单/隔离区/回收站共用 |
 | `ui/components/CategorizedAlbumsView.kt` | 图库页：`AppAlbumCard`(140dp)、`NasGalleryTile`(一行三个自适应)、`NasRowRemoteThumb`、`SectionHeader`、`OtherAlbumsCard` |
 | `ui/components/AlbumCleanupScopePage.kt` | 整理范围页（时间/相册/类型 + NAS 段） |
-| `ui/screens/AlbumViewScreen.kt` | 相册详情页：**`ImageGridItem` 是选中三件套的原版基准**（scale 0.85 spring MediumBouncy/StiffnessLow）；`sourceRect` 取 `boundsInRoot()` |
+| `ui/screens/AlbumViewScreen.kt` | 相册详情页：**`ImageGridItem` 是选中三件套的原版基准**（scale 0.85 spring MediumBouncy/StiffnessLow）；`sourceRect` 取 `boundsInRoot()`；条目来自 `getImageMappingsForAlbum`（**照片+视频**），去重/存在性判断一律按 `image.key` |
+| `data/repository/LocalImageRepository.kt` | MediaStore 读侧。**图集能看到什么由 `getMediaByBucket` 一条查询决定**（照片表 + 视频表按同一列归并）；`getAllImages()` 只有照片，按 key 找条目的地方要用 `getAllMedia()`；`loadAllData()` 是首屏那条（照片 + 由照片派生的 bucket 计数） |
+| `data/repository/BucketMedia.kt` | 混排的两条纯规则：`withVideoCounts`（视频只给已在列表里的图集补张数，纯视频文件夹不冒成图集）、`mergeOrdered`（两表结果按 SortOrder 归并，同值照片在前）。`BucketMediaTest` 10 条钉住 |
+| `data/repository/SystemAlbumSyncManager.kt` | 复制/移动到系统相册。`mediaCollectionFor(mime)` 按类型选表（把视频 MIME 插进 Images 集合系统直接抛异常，实测）；查重查同一张表，否则每点一次多复制一份 |
+| `ui/util/AlbumCountLabel.kt` | 图集页副标题唯一写法：纯照片「N 张照片」/纯视频「N 个视频」/混排「X 张照片 · Y 个视频」，量词混排时说「项」 |
+| `ui/components/VideoTileFrame.kt` | 视频瓦片画面（首帧 + 居中播放角标），相册详情页与系统相册页共用一份 |
 | `ui/screens/DeckScreen.kt` | 牌堆主页（3000+ 行，三套状态机混一起，拆分是建议项）；冷启动调 `autoScanIfNeeded()` |
 | `ui/screens/SettingsScreen.kt` | 设置页；`SettingsItem` / `SettingsGroup` / `SettingsSwitchItem` / `Divider` / `CustomBottomSheet` / `OptionItem` 是所有设置页的共用构件 |
 | `ui/screens/RecycleBinScreen.kt` | 回收站：空态 `EmptyStateView`、右上「清空」、排序/分组开关、自检行（含展开清单） |
@@ -539,7 +557,7 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 ### 5.4 规格文档（改需求的唯一依据）
 
 - `docs/superpowers/specs/2026-10-29-liangqing-nas-mirror-delete-design.md`
-  —— 按编号逐条追加，**当前到第 146 条**，新条目编号顺延。
+  —— 按编号逐条追加，**当前到第 194 条**，新条目编号顺延。
 - `docs/superpowers/specs/2026-10-30-history-drift-ux.md`
 
 ---
@@ -579,6 +597,11 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
   （WebDAV 远端）、手机独有（本地 content URI）**全部走 `SwipeableViewerOverlay`**：
   翻页 + 页码、Genie 入场（从卡片展开）、双指缩放（1–8x）、双击 3x、放大禁翻页、
   信息胶囊 + 抽屉、视频自绘控制栏 + 8 秒看门狗、远端比例三级上报撑开页面、HDR/Live 仅本地页。
+- **图库查看器照片/视频混排（r194 起真的生效）**：相册详情页与系统相册页的条目都来自
+  `getMediaByBucket`（照片表 + 视频表归并），同一个批次里照片页与视频页交替翻、页码算总数
+  （实测 `Camera`：5/5 照片 ↔ 4/5、3/5 视频双向通）。**闸门只有这条查询**——池子、渲染、计数
+  改得再全，它不动就还是"看不见视频"（r193 就是这么半成品了一天）。
+  ⚠️ 已知观感：在**黑色背景区**横滑会被"点背景退出"接住而关掉查看器（照片页与视频页一致、改前即如此）。
 - **两层回收站（r114 起统一软删，r123 修好去向）**：删除 → App 回收站（文件仍在）→ 清空/单张删除
   统一为「**移入系统最近删除**」，系统再弹一次确认。**小米系走 `createDeleteRequest`**
   （文件进 `/sdcard/DCIM/.globalTrash/`，小米相册「最近删除」可见），其他厂商走 `createTrashRequest`。
@@ -603,7 +626,7 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 
 ---
 
-## 7. 近期重大变更（r93–r193，取代 docs 里的旧 r74 详解）
+## 7. 近期重大变更（r93–r194，取代 docs 里的旧 r74 详解）
 
 > **r149 之后的逐轮记录不在本节**：见第 13 节（倒序，最新在最前）与 spec 149–172。
 > r74 及更早的详细修复记录见 git 历史与 spec 对应编号。以下是新 agent 必须知道的大改动：
@@ -676,7 +699,8 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 | r189 | **回收站网格规格统一**：16dp 边距/12dp 缝隙 → 4dp/2dp（与相册宫格同规格）。用户报「选中圆圈位置不统一」——圆勾代码两处本就一致（TopStart+6dp+24dp），差异全在网格几何 |
 | r190 | **NAS 四清单按天/月/年分组**：`groupByTime` 通用纯函数（时间戳纠偏、null→「未知时间」、按序切组守恒，+4 单测）+ `BrowserItem.isHeader` + `MediaBrowser` 双模式整行标题（`GridItemSpan(maxLineSpan)`）+ `CollectionScreen`「分组」chip，四份清单一次全覆盖 |
 | r192 | **手机独有查看器下滑归类**：`onClassifyEntry` → `toRecycleImageFile()` → `AlbumPickerDialog` → `copyImagesToAlbum`（与相册页「复制到图集」同链路带 Toast） |
-| r193 | **视频照片混排（用户需求）**：`photosForAlbums` 含视频（id 串号由 uri 基 key 化解）+ `PhotoGridItem` 视频首帧/播放角标/不给设封面 + `getAllBucketsWithInfo` 合并视频表计数。至此 r181 记的「视频手势无用户路径可达」结构性缺口闭合 |
+| r193 | **视频照片混排（用户需求，半成品）**：`photosForAlbums` 含视频（id 串号由 uri 基 key 化解）+ `PhotoGridItem` 视频首帧/播放角标/不给设封面 + `getAllBucketsWithInfo` 合并视频表计数。**但图集取条目的查询没改，用户次日回「依然不能混排」→ r194 收口** |
+| r194 | **混排真正落地**：新增 `getMediaByBucket`（照片+视频归并）接进相册详情页与系统相册页；计数规则收成 `BucketMedia.withVideoCounts`（首屏与操作后两条路径同一规则，纯视频文件夹不冒成图集）；身份键全落 URI（去重/存在性/筛选回表/LazyGrid key/Coil 缓存键/弹窗封面）；`queryImageFromUri` 修三处硬伤；视频可归类/复制/移动（`mediaCollectionFor` 按类型选表 + `getAllMedia()` 找 key）；文案 `AlbumCountLabel`；瓦片 `VideoTileFrame` 共用。+15 单测 → 643 |
 
 ### 7.1 如何复查「闪退但没栈」类问题（r120 的方法，务必保留）
 
@@ -774,20 +798,21 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 | r174 | **NAS 四清单多选底栏浮层观感（浅/深）** | r174 把 `CollectionScreen` 从 Column 占位改成 Box 浮层；模拟器结构性熔断进不了多选态，没截到图。真机任一清单长按勾选：底栏应浮在网格上、不把网格顶短，整条滑入，与相册页/回收站一致 |
 | r174 | **回收站选中角标（左上圆勾）真机观感** | 模拟器浅/深截图已验；真机再目视一次，确认不再是右下角圆点变方框 |
 | r174 | **「从列表移除」真机走一遍** | 相册详情「更多」→「从列表移除」→ 确认 → 图集列表应少一项、Toast 说明照片未删除；到图库「显示隐藏」应能恢复。别拿重要相册乱试，验完恢复 |
-| r181 | 视频手势（组件层 Initial pass） | ✅ 已修（r193 之前）。视频页 AndroidView 吞事件 → 手势改 Initial pass（垂直主导过半阈值才消费，播放器点击/进度条不受影响）。**r181 记的「结构性缺口」已被 r193 视频照片混排解决**——现在相册宫格直接含视频，点开即用同一套手势 |
+| r181 | 视频手势（组件层 Initial pass） | ✅ 已修（r193 之前）。视频页 AndroidView 吞事件 → 手势改 Initial pass（垂直主导过半阈值才消费，播放器点击/进度条不受影响）。**r181 记的「结构性缺口」到 r194 才真正闭合**（r193 只改了显示层，条目查询没改，视频进不了图集）——现在相册宫格直接含视频，点开即用同一套手势 |
 | r185 | 相册删除弹窗文案 | ✅ 已改为「移入回收站…可在回收站还原」（行为未变，原文案失实） |
 | r186 | **分组年份 58814** | ✅ 已修（`normalizeMillis` 单位纠偏）。**验法**：Screenshots 相册开「分组·按天」，年份应是 4 位数正常日期 |
 | r187 | 菜单合并 | ✅ 「从列表移除」已下线，只剩「隐藏相册」（确认弹窗 + 图库「显示隐藏」可恢复）。其确认弹窗现为不可达死代码，**留 Edit 手工清**（不夜间切大块） |
 | r188/r192 | 手机独有清单查看器手势 | ✅ 上滑=软删（onDeleteBatch 同链路，删完自动翻下一张）；下滑=归类到图集（AlbumPickerDialog + copyImagesToAlbum 带 Toast）。**真机 340 项待用户手验**（模拟器熔断进不去） |
 | r189 | 回收站选中圆圈位置 | ✅ 网格规格统一（16dp 边距/12dp 缝隙 → 4dp/2dp，与相册宫格同规格）。**验法**：回收站长按选中，圆勾位置应与相册页一致 |
 | r190 | NAS 四清单按天/月/年分组 | ✅ 四清单筛选行有「分组」chip；组标题占满整行；时间戳经单位纠偏，读不到时间归「未知时间」组。**真机验**（模拟器熔断） |
-| r193 | **视频照片混排** | ✅ 图集宫格含视频（首帧 + 播放角标，点开可播放、上下手势可用）；图集计数已含视频；视频不提供「设为封面」（防 id 串号）。**只能真机目视**：模拟器 506 瓦片按使用排序，滚不到含视频的 DCIM/Camera |
+| r193 | ~~视频照片混排~~（r193 只做了半成品） | 见下一行 r194 —— 本轮条目查询没改，模拟器/真机都还是"图集里没视频" |
+| r194 | **图库查看器图/视频混排** | ✅ 模拟器深/浅各实测：探针图集「2 张照片 · 2 个视频」+ 查看器 1/4 双向翻页、真实 `Camera`「1 张照片 · 4 个视频」+ 5/5↔4/5↔3/5；视频复制/移动都兑现（授权框「modify 2 items」含视频、`_id` 不变地换目录）。**真机要补看两条**：① 601 视频 / 17 图集的观感与**首屏张数跳变**（照片先到先整理，视频后台落地那一刻才补齐）② **系统相册页**（模拟器该 AVD 无系统相册分区、进不去，本轮没验） |
 | 旧 | 分组 1970 边缘（**待拍板**） | 坏元数据文件（dateModified≈0，真实世界≈无元数据文件）在「按天」下显示「1970-01-21」组标题。三种处理：显示「未知时间」/钳到当前日期/照实显示（现行为）。概率低，**等用户选** |
 | r180 | 宫格按天/月/年分组 + 系统相册页手势接线 | 已做：相册详情筛选行新增「分组」chip（无/按天/按月/按年），组标题占满整行；分组与排序正交、查看器批次不变。**验法**：相册详情点「分组→按天」看组标题。系统相册页查看器手势同款已接；手机独有/NAS 独有/大小不同因远端管线不做（日间拍板是否值得重排） |
 | r179 | 图库单图查看器加牌堆手势（上滑删/下滑归类） | 已做（手机图集）：查看器未缩放时上滑软删+自动翻页/关查看器，下滑弹「归类到图集」（复制链路带 Toast）；拖动中有绿/蓝提示条。**验法**：相册点开任意图，上滑/下滑各试一次。NAS 清单与系统相册页同款接线在下一轮 |
 | r178 | 相册照片删完，相册不自动从图库消失 | 已修：回收站扣减后 0 张的系统相册不再显示（Tabula 自建图集豁免，删空也保留当容器）。**验法**：把某相册照片全部删掉（软删）回图库看瓦片消失，回收站恢复一张看瓦片回来。**连带已修（r185）**：相册页删除弹窗文案改为「移入回收站…可在回收站还原」（按 r174 实际行为如实化） |
 | r177 | NAS 备份范围「选 N 显示 N+1」类报障 | 已修：失效文件夹键（文件夹被删/改名后残留）在弹窗末尾「以下 N 个文件夹当前不在手机上」段可见、可点去掉。用户可核对自己手机上多出的那 1 个是不是这类；在弹窗里点掉即可 |
-| r193 | **真机补装 180（当前最优先）** | 真机连着就**主动**装根目录 `两清-r193-视频照片混排-0.53.32.apk`（含 r177–r193 全部），装完按本表逐项过。用户明确：连着就装不用请示 |
+| r194 | **真机补装 181（当前最优先）** | 真机连着就**主动**装根目录 `两清-r194-查看器图视频混排-0.53.33.apk`（含 r177–r194 全部），装完按本表逐项过。用户明确：连着就装不用请示 |
 | r175 | **底部诊断长条不再出现（用户手动）** | 模拟器深/浅各删一张探针、Toast 窗口内 2.5s / 4.5s 各截图均无长条；MIUI 的 Toast 外观与 AOSP 不同，真机装包后拿一张**不重要**的照片删一次，确认那条黄色长条真的没了 |
 | r176 | **回收站顶部自检条已移除（用户手动）** | 装 167 后进回收站：首屏不应再出现「『彻底删除 → 经系统最近删除』到底成没成，点右边查一下 / 自检」那一行；照片网格应直接顶到标题栏下方。**诊断信息导出仍应能读到 lastAttempt**（能力保留、只是不常驻）。本轮按用户要求未装机、未截图 |
 | r176 | **两条诊断 UI 一起目视（用户手动）** | 同上一次操作把 r175 底部长条与 r176 顶部自检条一起验；按新规矩，这类 UI 改动若要 agent 复验才需要深浅双主题，本轮用户自己验 |
@@ -827,7 +852,7 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 ### 下一步路线（建议顺序，2026-11-05 更新）
 
 1. **真机补装 + 验收这 9 轮（最优先，必须手机在场）**：真机 11-04 22:38 只读实测是 165/0.53.17，
-   之后整日离线。装根目录 `两清-r193-视频照片混排-0.53.32.apk`（含 r177–r193 全部改动），
+   之后整日离线。装根目录 `两清-r194-查看器图视频混排-0.53.33.apk`（含 r177–r194 全部改动），
    按第 8 节表逐项过。**最需要真机的三项**：视频混排外观 / 手机独有清单手势与归类 / NAS 四清单分组。
 2. **待拍板 3 项**：
    - **D：NAS 优化清单 9 条挑哪些**（明细在 AUTO-LOG「最终验收清单」段；推荐先做 ②目录健康检查、
@@ -877,7 +902,14 @@ UI 操作优先用 MCP 的 `android_ui_describe`（拿 bounds）→ `android_ui_
 造测试素材（只在模拟器）：
 - 竖屏视频：`adb shell screenrecord --time-limit 5 /sdcard/x.mp4` → cp 到目标路径 → 广播
   `MEDIA_SCANNER_SCAN_FILE`。
-- 模拟器"图库/相册"只统计图片，视频要从隔离区或牌堆进入查看器。
+- ~~模拟器"图库/相册"只统计图片，视频要从隔离区或牌堆进入查看器~~ —— r194 起图集含视频，
+  这条作废。造一个"照片+视频同在一个文件夹"的探针图集（r194 实测可用，比翻 500 个瓦片快得多）：
+  ```bash
+  adb -s emulator-5554 shell "mkdir -p /sdcard/DCIM/lqMix && cp /sdcard/DCIM/Camera/lq-gps-test.jpg /sdcard/DCIM/lqMix/a.jpg && cp /sdcard/DCIM/Camera/lq-video.mp4 /sdcard/DCIM/lqMix/c.mp4"
+  for f in a.jpg c.mp4; do adb -s emulator-5554 shell "am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/DCIM/lqMix/$f"; done
+  # 用完清干净：先按 _id 删 MediaStore 行（content delete --where "_id=N"），再 rm 文件；
+  # 只 rm 不删行，图库张数还会继续算它。带空格的路径要整串放进双引号里给 shell。
+  ```
 
 ### 9.2 真机（无线，serial 见第 2 节）
 
@@ -965,7 +997,7 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
    收到问题再修。**A3（真机熔断验收）** 需要一次成功的真实扫描；大手术（DeckScreen 寄存器）已收官，
    主函数 242 / 余量 13，**每轮出货前跑一次 dexdump 体检**即可。
 4. **装机新规：真机连着就主动装最新包**（用户 2026-11-04 深夜明确「上轮写错了」）；「我手动测试」只免双主题截图验收。若要补装，
-   最新包是 `两清-r193-视频照片混排-0.53.32.apk`，按第 9.2 快速过一遍主要页面，
+   最新包是 `两清-r194-查看器图视频混排-0.53.33.apk`，按第 9.2 快速过一遍主要页面，
    建立"当前长什么样"的基线认知。**根目录只放 APK，旧包一律不删。**
    **先 `aapt2 dump badging` 确认包内版本**（r131–r145 的包内全是 0.51.8，见第 3.1 节）。
 5. 动手前先 `git log --oneline -15` 看最近节奏；spec 搜编号确认需求原文。
@@ -975,9 +1007,44 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
 
 ---
 
-## 13. 交接时的即时状态（2026-11-05 · r193 · 用户当日全部需求已闭环）
+## 13. 交接时的即时状态（2026-11-05 · r194 · 用户当日全部需求已闭环）
 
-**r193（本轮 / 交接轮）：视频照片混排 —— 用户当日需求的最后一项**
+**r194（本轮）：图库查看器图/视频混排 —— 把 r193 的半成品做完**
+- 用户回话：「目前图库的查看器**依然**不能图片、视频混在一起查看」。「依然」这个词就是线索：
+  不是效果不好，是**根本没生效**。顺着"图集的条目到底从哪来"往下查，只有一条闸门：
+  `LocalImageRepository.getImagesByBucket` 只查 `MediaStore.Images` 表 ——
+  相册详情页经 `getImageMappingsForAlbum` 用它、系统相册页直接用它。
+  r193 改的三处（池子 `photosForAlbums` / 渲染 `PhotoGridItem` / 计数 `getAllBucketsWithInfo`）
+  全在这条闸门**上游或旁路**：池子只是查表用的 map，渲染分支永远等不到视频，
+  而那条计数合并**首屏根本不经过**（首屏走 `loadAllData`）。
+- **取证方式**（比翻 500 个瓦片快）：造探针图集 `DCIM/lqMix` = 2 张照片 + 2 个视频，
+  改前瓦片「2 张」/页头「2 张照片」/查看器「1 / 2」；改后「4 张」/「2 张照片 · 2 个视频」/「1 / 4」。
+  再用真实图集 `Camera`（1 照 + 4 视）复核一遍，深浅主题各截图。
+- **顺带挖出的四个坑**（都在混排路径上，不修就是新报障）：
+  ① `getAllBucketsWithInfo`（r193 那条）会把**纯视频的文件夹建成图集条目**，与首屏规则不一致
+  → 收成一条纯函数 `BucketMedia.withVideoCounts`，两条路径共用；
+  ② 多处仍按裸 `id` 认人：`distinctBy { it.id }`、存在性过滤、系统相册页筛选回表
+  `associateBy { it.id }`、两处 LazyGrid `key = it.id`（同号照片+视频撞 key 会在组合阶段崩）、
+  Coil 缓存键（视频拿到同号照片的缩略图）、归类弹窗封面 → 全部落到 `image.key`（URI）；
+  ③ `queryImageFromUri`（原图被清理后的回查）三处硬伤：视频表没有 `ORIENTATION` 列，
+  `getColumnIndexOrThrow` 抛异常 → 整条条目被丢掉；不读 MIME 就把视频当照片画；
+  `DATE_MODIFIED` 没乘 1000 → 这一条排到 1970；
+  ④ 视频归类是死的：MediaStore 直接拒绝把视频 MIME 插进 Images 集合（实测原文
+  `MIME type video/mp4 cannot be inserted into content://media/external/images/media`），
+  而 `getMimeType` 原来把 `.mp4` 落到 `else -> "image/jpeg"`；且 `AlbumManager` 按 key 找条目
+  用的是 `getAllImages()`（只有照片）→ 整批报「找不到选中的照片，未移动」。
+- **实测（不止查看）**：复制 `lqmix-c.mp4` → Videos 表新增 `_id=78456 @ DCIM/Camera/`；
+  照片 + 视频各一张一起移动 → 系统弹 `Allow 两清 to modify 2 items?`（授权批次里带上了视频），
+  授权后两条 `_id` 不变地换目录（真移动）。探针行与探针文件删净、主题还原。
+- 门禁：GATE **643/0/0/8**（+15：`BucketMediaTest` 10、`AlbumCountLabelTest` 5）、
+  全 dex 最高 `DeckScreen` 242 不变 / `AlbumContentView` 214、aapt2 **181/0.53.33**、模拟器已装。
+- **未验**：系统相册页（模拟器该 AVD 无系统相册分区，进不去）；真机 601 视频 / 17 图集观感与
+  首屏张数跳变（视频后台落地那一刻才补齐）。
+- **教训（写死）**：改「某类媒体进不进某个列表」，先证明**取条目的那条查询**变了，再谈池子、渲染、计数。
+  显示层全绿、数字也补齐，但列表内容没变 —— 用户一句「依然」就会打回来。
+- 出货包 `两清-r194-查看器图视频混排-0.53.33.apk`。
+
+**r193（上一轮）：视频照片混排 —— 用户当日需求的最后一项（半成品，r194 收口）**
 - 用户原话诉求链：查看器要「视频、照片放到一起，可以同时查看」。此前相册宫格刻意排除视频
   （理由：照片/视频两张表 `_ID` 各自自增、已实测同号，混排会串封面和数量）。
 - **三处改动**：① `photosForAlbums` 不再滤视频（ID 同号已由宫格 key 改用 uri 基的 `image.key` 化解）；

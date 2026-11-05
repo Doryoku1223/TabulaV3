@@ -515,7 +515,9 @@ class SystemAlbumSyncManager private constructor(private val context: Context) {
     private fun findExistingImageInAlbum(
         albumName: String,
         fileName: String,
-        sourceSize: Long? = null
+        sourceSize: Long? = null,
+        // 查重要查条目真正所属的那张表：查错表就找不到已存在的副本，于是每点一次多复制一份。
+        collection: Uri = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
     ): Uri? {
         try {
             // 清理相册名中的特殊字符，与 getAlbumFolder() 保持一致
@@ -540,7 +542,7 @@ class SystemAlbumSyncManager private constructor(private val context: Context) {
                 val selectionArgs = arrayOf(bucketName, fileName)
                 
                 contentResolver.query(
-                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                    collection,
                     projection,
                     selection,
                     selectionArgs,
@@ -557,13 +559,13 @@ class SystemAlbumSyncManager private constructor(private val context: Context) {
                                 // 文件大小相同，认为是同一张照片
                                 if (existingSize == sourceSize) {
                                     Log.d(TAG, "Found existing image in bucket '$bucketName': $fileName")
-                                    return Uri.withAppendedPath(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id.toString())
+                                    return Uri.withAppendedPath(collection, id.toString())
                                 }
                             }
                         } else {
                             // 没有提供大小，仅按文件名匹配
                             Log.d(TAG, "Found existing image in bucket '$bucketName': $fileName")
-                            return Uri.withAppendedPath(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id.toString())
+                            return Uri.withAppendedPath(collection, id.toString())
                         }
                     }
                 }
@@ -609,11 +611,12 @@ class SystemAlbumSyncManager private constructor(private val context: Context) {
             Log.d("DEBUG_SYNC", "[B2] copyImageUsingMediaStore:entry | sourceUri=$sourceUri | albumName=$albumName | fileName=$fileName | targetPath=$targetRelativePath")
             // #endregion
             
-            // 获取源文件大小用于重复检测
+            // 获取源文件大小与类型用于重复检测（类型决定这条进哪张表）
             var sourceSize: Long? = null
+            var sourceMime: String? = null
             contentResolver.query(
                 sourceUri,
-                arrayOf(MediaStore.Images.Media.SIZE),
+                arrayOf(MediaStore.Images.Media.SIZE, MediaStore.Images.Media.MIME_TYPE),
                 null,
                 null,
                 null
@@ -623,11 +626,17 @@ class SystemAlbumSyncManager private constructor(private val context: Context) {
                     if (sizeIndex >= 0) {
                         sourceSize = cursor.getLong(sizeIndex)
                     }
+                    val mimeIndex = cursor.getColumnIndex(MediaStore.Images.Media.MIME_TYPE)
+                    if (mimeIndex >= 0) {
+                        sourceMime = cursor.getString(mimeIndex)
+                    }
                 }
             }
+            val mimeType = sourceMime ?: getMimeType(fileName)
+            val collection = mediaCollectionFor(mimeType)
             
             // 检查是否已存在同名同大小文件，避免重复复制
-            val existingUri = findExistingImageInAlbum(albumName, fileName, sourceSize)
+            val existingUri = findExistingImageInAlbum(albumName, fileName, sourceSize, collection)
             if (existingUri != null) {
                 // #region agent log
                 Log.d("DEBUG_SYNC", "[B2] copyImageUsingMediaStore:skipped | fileName=$fileName already exists at $existingUri (size match)")
@@ -675,7 +684,7 @@ class SystemAlbumSyncManager private constructor(private val context: Context) {
             
             val values = ContentValues().apply {
                 put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
-                put(MediaStore.Images.Media.MIME_TYPE, getMimeType(fileName))
+                put(MediaStore.Images.Media.MIME_TYPE, mimeType)
                 // 保留原始时间戳，使用有效的 DATE_TAKEN
                 put(MediaStore.Images.Media.DATE_TAKEN, effectiveDateTaken)
                 dateAdded?.let { put(MediaStore.Images.Media.DATE_ADDED, it) }
@@ -685,7 +694,7 @@ class SystemAlbumSyncManager private constructor(private val context: Context) {
             }
 
             val newUri = contentResolver.insert(
-                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                collection,
                 values
             ) ?: return null
             
@@ -776,9 +785,27 @@ class SystemAlbumSyncManager private constructor(private val context: Context) {
             "gif" -> "image/gif"
             "webp" -> "image/webp"
             "heic", "heif" -> "image/heic"
+            // 视频：混排后归类/复制的批次里会真出现视频。缺了这几条，mp4 会被当成
+            // image/jpeg 插进图片集合 —— 系统要么拒绝、要么存成一条解不开的记录。
+            "mp4", "m4v" -> "video/mp4"
+            "mov" -> "video/quicktime"
+            "3gp" -> "video/3gpp"
+            "mkv" -> "video/x-matroska"
+            "avi" -> "video/x-msvideo"
             else -> "image/jpeg"
         }
     }
+
+    /**
+     * 条目该进哪张表：视频类型进 Videos，其余进 Images。
+     *
+     * 这不是可选项 —— 把视频类型插进 Images 集合，MediaStore 直接抛
+     * `IllegalArgumentException: MIME type video/mp4 cannot be inserted into
+     * content://media/external/images/media; expected MIME type under image 类`（模拟器实测）。
+     */
+    private fun mediaCollectionFor(mimeType: String): Uri =
+        if (mimeType.startsWith("video/")) MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+        else MediaStore.Images.Media.EXTERNAL_CONTENT_URI
 
     /**
      * 从 URI 获取文件名
@@ -1107,8 +1134,10 @@ class SystemAlbumSyncManager private constructor(private val context: Context) {
                 dateModified?.let { put(MediaStore.Images.Media.DATE_MODIFIED, it) }
             }
 
+            // 移动的回退（复制+删原）也要按类型进对应的表，否则视频这条插不进去、
+            // 原文件却已经被删了。
             val newUri = contentResolver.insert(
-                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                mediaCollectionFor(getMimeType(fileName)),
                 values
             ) ?: return null
 

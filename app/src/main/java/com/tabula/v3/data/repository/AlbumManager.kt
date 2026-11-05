@@ -599,6 +599,9 @@ class AlbumManager(private val context: Context) {
 
     /**
      * 获取相册内的所有图片 ID（从系统相册读取）
+     *
+     * 只回照片：这条是早期按裸 `id` 认人的通路，视频进来就会和照片撞号。
+     * 图集详情页现在走下面带 URI 的那条。
      */
     suspend fun getImageIdsForAlbum(albumId: String): List<Long> = withContext(Dispatchers.IO) {
         val images = imageRepository.getImagesByBucket(albumId)
@@ -606,10 +609,11 @@ class AlbumManager(private val context: Context) {
     }
 
     /**
-     * 获取相册内的所有图片映射信息（从系统相册读取）
+     * 获取相册内的所有条目映射（从系统相册读取）：照片 + 视频同列，
+     * 图集详情页的宫格与查看器翻页范围都由它决定。
      */
     suspend fun getImageMappingsForAlbum(albumId: String): List<Pair<Long, String>> = withContext(Dispatchers.IO) {
-        val images = imageRepository.getImagesByBucket(albumId)
+        val images = imageRepository.getMediaByBucket(albumId)
         images.map { Pair(it.id, it.uri.toString()) }
     }
 
@@ -668,7 +672,7 @@ class AlbumManager(private val context: Context) {
 
         Log.d(TAG, "Moving ${imageKeys.size} images from $fromAlbumId to $toAlbumId")
 
-        val byKey = imageRepository.getAllImages().associateBy { it.key }
+        val byKey = imageRepository.getAllMedia().associateBy { it.key }
         var succeeded = 0
         var failed = 0
         var skipped = 0
@@ -698,7 +702,7 @@ class AlbumManager(private val context: Context) {
 
         Log.d(TAG, "Copying ${imageKeys.size} images to $toAlbumId")
 
-        val byKey = imageRepository.getAllImages().associateBy { it.key }
+        val byKey = imageRepository.getAllMedia().associateBy { it.key }
         var succeeded = 0
         var failed = 0
         var skipped = 0
@@ -717,10 +721,11 @@ class AlbumManager(private val context: Context) {
         AlbumBatchResult(imageKeys.size, succeeded, failed, skipped)
     }
 
-    /** 批量动作前先解析出真实 URI，供 MainActivity 一次性申请整批写授权。 */
+    /** 批量动作前先解析出真实 URI，供 MainActivity 一次性申请整批写授权。
+     *  查的是照片 + 视频：漏了视频那一半，授权框里就没有它，随后那一项必然失败。 */
     suspend fun urisForKeys(keys: List<String>): List<android.net.Uri> = withContext(Dispatchers.IO) {
         if (keys.isEmpty()) return@withContext emptyList()
-        val byKey = imageRepository.getAllImages().associateBy { it.key }
+        val byKey = imageRepository.getAllMedia().associateBy { it.key }
         keys.mapNotNull { byKey[it]?.uri }
     }
 

@@ -3273,3 +3273,58 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
   DCIM/Camera 瓦片不在首屏，多轮滚动未定位（结构：无分组时无法直达）；真机 Screenshots/Camera
   必有视频，装 0.53.32 后开任一含视频的图集即可目视。
 - 出货包 两清-r193-视频照片混排-0.53.32.apk（versionCode 180）。
+
+194. ✅ **r194（用户报障）图库查看器图/视频混排：把「取条目」那条查询修对**
+- **用户原话**：「目前图库的查看器依然不能图片、视频混在一起查看。」「依然」是对的 —— r193 改的是
+  池子（`photosForAlbums`）、渲染（`PhotoGridItem` 视频分支）和一条计数查询，
+  **图集取条目那条查询一个字都没动**：`LocalImageRepository.getImagesByBucket` 只查
+  `MediaStore.Images`，而相册详情页的条目来自 `getImageMappingsForAlbum` → 它，
+  系统相册页直接调它。所以宫格与查看器都只会拿到照片，视频根本进不了这一页。
+- **改前实测**（模拟器造探针 `DCIM/lqMix` = 2 张照片 + 2 个视频）：瓦片「2 张」、页头「2 张照片」、
+  宫格只有 2 格、查看器「1 / 2」。
+- **改动**：
+  ① 新增 `getMediaByBucket`（照片 + 视频，按同一列归并）与 `queryVideos`；
+     `getImageMappingsForAlbum`、系统相册页条目查询都改走它。`getImageIdsForAlbum` 保持只回照片
+     —— 那条是早期按裸 `id` 认人的通路，视频进来就撞号。
+  ② 计数规则统一成一条纯函数 `BucketMedia.withVideoCounts`：只给**已经在图集列表里**的文件夹补视频张数，
+     封面仍是照片，纯视频的文件夹（Download、Movies）不因此冒成图集。此前两条路径各一套：
+     首屏走 `loadAllData`（只算照片），任何复制/移动后的刷新走 `getAllBucketsWithInfo`
+     （r193 的写法会把纯视频文件夹建成条目）—— 同一个列表的数字随「刚做过什么」变。
+     首屏不等视频，视频后台落地那一刻补一次张数并刷一次列表。
+  ③ 身份键全部落到 URI：`distinctBy { it.id }`→`{ it.key }`、存在性过滤按 id→按 key、
+     系统相册页筛选回表 `associateBy { it.id }`→`{ it.key }`、两处 LazyGrid 的 `key = it.id`→`it.key`
+     （同号照片+视频撞 LazyGrid key 会在组合阶段直接崩）、Coil 缓存键同理（否则视频拿到同号照片的缩略图）、
+     归类弹窗封面 `find { it.id == coverId }` 加 `&& !it.isVideo`。
+  ④ `queryImageFromUri`（原图被清理后的回查通路）三处一起修：`ORIENTATION` 用
+     `getColumnIndexOrThrow` 在视频表抛异常 → 整条条目被丢掉；不读 MIME_TYPE 就把视频当照片画；
+     `DATE_MODIFIED` 没乘 1000（这条会把视频排到 1970 那头，分组也归错）。
+  ⑤ 视频能归类：MediaStore 明确拒绝把视频类型插进图片集合（实测原文
+     `IllegalArgumentException: MIME type video/mp4 cannot be inserted into
+     content://media/external/images/media; expected MIME type under image/*`），
+     故加 `mediaCollectionFor(mime)` 按类型选表；`getMimeType` 补视频扩展名（原来 .mp4 落到
+     `else -> "image/jpeg"`）；查重查对应那张表（查错表 = 每点一次多复制一份）；
+     `AlbumManager` 三处按 key 取条目改用新的 `getAllMedia()`（照片+视频），否则整批报
+     「找不到选中的照片，未移动」。
+  ⑥ 文案：新增 `AlbumCountLabel`（纯照片仍写「N 张照片」；纯视频「N 个视频」；
+     混排「X 张照片 · Y 个视频」；筛选/分组量词在混排时说「项」）。归类弹窗行「N 张照片」→「N 张」
+     （弹窗只有总数、没有拆分，与图库瓦片同一写法）。
+  ⑦ 构件复用：r193 内联在相册详情页的视频瓦片分支抽成 `VideoTileFrame`（首帧 + 居中播放角标），
+     相册详情页与系统相册页共用一份。
+- **改后实测**（深色 + 浅色各一遍）：探针图集瓦片「4 张」、页头「2 张照片 · 2 个视频」、
+  宫格 4 格（2 视频首帧 + 角标）、查看器「1 / 4」；翻页 3/4（照片，信息胶囊给
+  `640 × 480 · 5.44 KB · JPEG`）↔ 2/4、1/4（视频，控制栏 00:00/00:00）双向都翻得动。
+  真实图集 `Camera`（1 照片 + 4 视频）：页头「1 张照片 · 4 个视频」、5 格里 4 格视频首帧、
+  查看器 5/5 照片 ↔ 4/5、3/5 视频。归类弹窗行显示「4 张 / 0 张 / 1 张」。
+  视频复制/移动实测：复制 → Videos 表新增 `_id=78456 lqmix-c.mp4 @ /storage/emulated/0/DCIM/Camera/`；
+  照片+视频各一张一起移动 → 系统弹 `Allow 两清 to modify 2 items?`（说明授权批次里带上了视频），
+  授权后两条 `_id` 不变地换目录（真移动，没走复制+删回退）。探针行与探针文件已全部删除、主题已还原。
+- **未验**：系统相册页（`SystemAlbumViewScreen`）模拟器无入口（该 AVD 无系统相册分区），
+  只有编译 + 与相册详情页同一条查询规则背书；真机 601 视频 / 17 图集的观感与首屏张数跳变
+  （视频后台落地那一刻才补齐）待用户目视。
+- **顺带记录（非本轮引入）**：查看器里在**黑色背景区**横滑会被「点背景退出」接住而关掉查看器，
+  照片页与视频页表现一致（实测 bounds：视频面 `[158,911][922,1340]`，在其内横滑正常翻页、
+  在其外 y=700 横滑即关）；改前即如此，列作下一轮候选。
+- **验证**：GATE PASS **643/0/0/8**（+15：`BucketMediaTest` 10、`AlbumCountLabelTest` 5）；
+  assembleDebug 全量；全 dex 最高 `DeckScreen` **242 不变**、`AlbumContentView` 214（+2）；
+  aapt2 **181 / 0.53.33**。
+- 出货包 两清-r194-查看器图视频混排-0.53.33.apk（versionCode 181）。

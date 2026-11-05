@@ -137,7 +137,9 @@ import com.tabula.v3.ui.components.AlbumEditDialog
 import com.tabula.v3.ui.components.SourceRect
 import com.tabula.v3.ui.components.SwipeableViewerOverlay
 import com.tabula.v3.ui.components.SwipeableViewerState
+import com.tabula.v3.ui.components.VideoTileFrame
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
+import com.tabula.v3.ui.util.AlbumCountLabel
 import com.tabula.v3.ui.util.StringDragSelectState
 import com.tabula.v3.ui.util.gridDragHandlerString
 import com.tabula.v3.ui.util.gridDragHandlerLongPress
@@ -218,10 +220,10 @@ fun AlbumViewScreen(
     // 这解决了在图集中删除图片后不能实时刷新的问题
     LaunchedEffect(allImages) {
         if (albumImages.isNotEmpty()) {
-            // 获取当前 allImages 中存在的图片 ID 集合
-            val validImageIds = allImages.map { it.id }.toSet()
-            // 过滤掉已不存在的图片
-            val filteredImages = albumImages.filter { it.id in validImageIds }
+            // 按 URI 认人：照片与视频是两张表、`_ID` 各自自增，按 id 判存在会让
+            // 「刚被删掉的视频」因为和某张照片同号而留在列表里。
+            val validKeys = allImages.mapTo(HashSet()) { it.key }
+            val filteredImages = albumImages.filter { it.key in validKeys }
             // 只有在确实有图片被删除时才更新状态，避免不必要的重组
             if (filteredImages.size != albumImages.size) {
                 albumImages = filteredImages
@@ -274,8 +276,9 @@ fun AlbumViewScreen(
                 // 协程取消检查：在更新状态前检查，避免更新已无效的状态
                 if (!isActive) return@LaunchedEffect
                 
-                // 合并结果并去重
-                albumImages = (foundImages + queriedImages).distinctBy { it.id }
+                // 合并结果并去重 —— 按 URI：照片与视频同号是必然，按 id 去重会把
+                // 图集里的一对同号照片+视频吞掉一条，观感就是「混排还是没生效」。
+                albumImages = (foundImages + queriedImages).distinctBy { it.key }
             } else {
                 // 兼容旧的加载方式 - 也使用 Set 优化
                 val imageIds = getImagesForAlbum(currentAlbum.id).toSet()
@@ -491,6 +494,10 @@ private fun AlbumContentView(
         CollectionSorts.apply(CollectionFilters.apply(entries, filter, System.currentTimeMillis()), sort)
             .mapNotNull { byKey[it.id] }
     }
+
+    // 副标题的量词按这批条目里到底有什么来写，而不是按页面叫什么来写。
+    val videoCount = remember(images) { images.count { it.isVideo } }
+    val photoCount = images.size - videoCount
     
     // 多选模式状态
     var isSelectionMode by remember { mutableStateOf(false) }
@@ -668,9 +675,9 @@ private fun AlbumContentView(
                         }
                         Text(
                             text = if (filter.isActive) {
-                                "筛出 ${sortedImages.size} / 共 ${images.size} 张"
+                                AlbumCountLabel.filtered(sortedImages.size, images.size, photoCount, videoCount)
                             } else {
-                                "${images.size} 张照片"
+                                AlbumCountLabel.summary(photoCount, videoCount)
                             },
                             color = secondaryTextColor,
                             fontSize = LqFont.Caption
@@ -888,7 +895,7 @@ private fun AlbumContentView(
             Text(
                 when {
                     deepKind -> "「实况」「屏幕录制」只认深扫结论；没扫过的图集筛不出这几类。"
-                    else -> "筛选中：显示 ${sortedImages.size} / ${images.size} 张 · 点上方标签可改"
+                    else -> "筛选中：显示 ${sortedImages.size} / ${images.size} ${AlbumCountLabel.unit(photoCount, videoCount)} · 点上方标签可改"
                 },
                 fontSize = LqFont.Caption,
                 color = secondaryTextColor,
@@ -986,7 +993,7 @@ private fun AlbumContentView(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    items(sortedImages.size, key = { sortedImages[it].id }) { index ->
+                    items(sortedImages.size, key = { sortedImages[it].key }) { index ->
                         val image = sortedImages[index]
                         val isSelected = image.key in selectedImageIds
                         Row(
@@ -1088,7 +1095,7 @@ private fun AlbumContentView(
                             span = { GridItemSpan(gridColumns) }
                         ) {
                             Text(
-                                text = cell.label + " · " + cell.count + " 张",
+                                text = cell.label + " · " + cell.count + " " + AlbumCountLabel.unit(photoCount, videoCount),
                                 fontSize = LqFont.Title,
                                 fontWeight = FontWeight.Bold,
                                 color = textColor,
@@ -1439,8 +1446,9 @@ private fun PhotoGridItem(
                 }
             )
     ) {
-        // 使用稳定的缓存键，基于图片 ID
-        val cacheKey = remember(image.id) { "album_grid_${image.id}" }
+        // 使用稳定的缓存键 —— 按 URI：照片与视频两张表的 `_ID` 同号是必然，
+        // 共用一个缓存键会让视频拿到同号照片的缩略图。
+        val cacheKey = remember(image.key) { "album_grid_${image.key}" }
 
         // 占位符背景色 - 在图片加载前显示，避免空白闪烁
         val isDarkTheme = LocalIsDarkTheme.current
@@ -1454,42 +1462,8 @@ private fun PhotoGridItem(
         )
 
         if (image.isVideo) {
-            // r193：视频混排——Coil 不解码视频 URI（同回收站的结论），用 MediaMetadataRetriever 取首帧。
-            var frame by remember(image.key) {
-                mutableStateOf<android.graphics.Bitmap?>(null)
-            }
-            LaunchedEffect(image.key) {
-                frame = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    runCatching {
-                        val retriever = android.media.MediaMetadataRetriever()
-                        try {
-                            retriever.setDataSource(context, image.uri)
-                            retriever.frameAtTime
-                        } finally {
-                            retriever.release()
-                        }
-                    }.getOrNull()
-                }
-            }
-            val decoded = frame
-            if (decoded != null) {
-                Image(
-                    bitmap = decoded.asImageBitmap(),
-                    contentDescription = image.displayName,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-            // 播放角标（与回收站视频瓦片同一形态）
-            Icon(
-                imageVector = androidx.compose.material.icons.Icons.Filled.PlayArrow,
-                contentDescription = "视频",
-                tint = Color.White,
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .background(Color.Black.copy(alpha = 0.35f), CircleShape)
-                    .padding(horizontal = 10.dp, vertical = 4.dp)
-            )
+            // r193：视频混排 —— 首帧 + 居中播放角标，与系统相册页、回收站共用同一份构件。
+            VideoTileFrame(image.uri, image.displayName)
         } else AsyncImage(
             model = ImageRequest.Builder(context)
                 .data(image.uri)
@@ -1756,9 +1730,10 @@ internal fun AlbumPickerDialog(
                     ) {
                         items(albums.size) { index ->
                             val album = albums[index]
-                            // 查找封面图片
+                            // 查找封面图片 —— 封面 id 来自照片表，池子里现在混着视频，
+                            // 不限定就可能拿同号的视频当封面画。
                             val coverImage = album.coverImageId?.let { coverId ->
-                                allImages.find { it.id == coverId }
+                                allImages.find { it.id == coverId && !it.isVideo }
                             }
                             
                             Row(
@@ -1815,7 +1790,9 @@ internal fun AlbumPickerDialog(
                                         fontWeight = FontWeight.Medium
                                     )
                                     Text(
-                                        text = "${album.imageCount} 张照片",
+                                        // 「张」而不是「张照片」：这里只有总数、没有照片/视频的拆分，
+                                        // 而总数现在含视频 —— 与图库瓦片同一写法。
+                                        text = "${album.imageCount} 张",
                                         color = secondaryTextColor,
                                         fontSize = LqFont.Caption
                                     )
@@ -1855,8 +1832,12 @@ internal fun AlbumPickerDialog(
 }
 
 /**
- * 通过 URI 从 MediaStore 查询图片信息
+ * 通过 URI 从 MediaStore 查条目信息
  * 用于加载已清理原图后同步到系统相册的图片
+ *
+ * 视频 URI 也走这里，所以三处必须一起对：`ORIENTATION` 是图片表独有的列（视频表按它取会抛异常，
+ * 整个条目直接丢掉）；类型看 MIME（不认 MIME 就会把视频当照片画）；`DATE_MODIFIED` 是秒，
+ * 而全应用的日期都是毫秒 —— 不换算的话这一条会排到 1970 那头，分组也归错。
  */
 private fun queryImageFromUri(
     contentResolver: android.content.ContentResolver,
@@ -1864,37 +1845,44 @@ private fun queryImageFromUri(
 ): ImageFile? {
     return try {
         val projection = arrayOf(
-            android.provider.MediaStore.Images.Media._ID,
-            android.provider.MediaStore.Images.Media.DISPLAY_NAME,
-            android.provider.MediaStore.Images.Media.DATE_MODIFIED,
-            android.provider.MediaStore.Images.Media.SIZE,
-            android.provider.MediaStore.Images.Media.WIDTH,
-            android.provider.MediaStore.Images.Media.HEIGHT,
-            android.provider.MediaStore.Images.Media.BUCKET_DISPLAY_NAME,
+            android.provider.MediaStore.MediaColumns._ID,
+            android.provider.MediaStore.MediaColumns.DISPLAY_NAME,
+            android.provider.MediaStore.MediaColumns.DATE_MODIFIED,
+            android.provider.MediaStore.MediaColumns.SIZE,
+            android.provider.MediaStore.MediaColumns.WIDTH,
+            android.provider.MediaStore.MediaColumns.HEIGHT,
+            android.provider.MediaStore.MediaColumns.BUCKET_DISPLAY_NAME,
+            android.provider.MediaStore.MediaColumns.MIME_TYPE,
             android.provider.MediaStore.Images.Media.ORIENTATION
         )
-        
+
         contentResolver.query(uri, projection, null, null, null)?.use { cursor ->
             if (cursor.moveToFirst()) {
-                val id = cursor.getLong(cursor.getColumnIndexOrThrow(android.provider.MediaStore.Images.Media._ID))
-                val displayName = cursor.getString(cursor.getColumnIndexOrThrow(android.provider.MediaStore.Images.Media.DISPLAY_NAME)) ?: "Unknown"
-                val dateModified = cursor.getLong(cursor.getColumnIndexOrThrow(android.provider.MediaStore.Images.Media.DATE_MODIFIED))
-                val size = cursor.getLong(cursor.getColumnIndexOrThrow(android.provider.MediaStore.Images.Media.SIZE))
-                val width = cursor.getInt(cursor.getColumnIndexOrThrow(android.provider.MediaStore.Images.Media.WIDTH))
-                val height = cursor.getInt(cursor.getColumnIndexOrThrow(android.provider.MediaStore.Images.Media.HEIGHT))
-                val bucketName = cursor.getString(cursor.getColumnIndexOrThrow(android.provider.MediaStore.Images.Media.BUCKET_DISPLAY_NAME))
-                val orientation = cursor.getInt(cursor.getColumnIndexOrThrow(android.provider.MediaStore.Images.Media.ORIENTATION))
-                
+                val id = cursor.getLong(cursor.getColumnIndexOrThrow(android.provider.MediaStore.MediaColumns._ID))
+                val displayName = cursor.getString(cursor.getColumnIndexOrThrow(android.provider.MediaStore.MediaColumns.DISPLAY_NAME)) ?: "Unknown"
+                val dateModified = cursor.getLong(cursor.getColumnIndexOrThrow(android.provider.MediaStore.MediaColumns.DATE_MODIFIED))
+                val size = cursor.getLong(cursor.getColumnIndexOrThrow(android.provider.MediaStore.MediaColumns.SIZE))
+                val width = cursor.getInt(cursor.getColumnIndexOrThrow(android.provider.MediaStore.MediaColumns.WIDTH))
+                val height = cursor.getInt(cursor.getColumnIndexOrThrow(android.provider.MediaStore.MediaColumns.HEIGHT))
+                val bucketName = cursor.getString(cursor.getColumnIndexOrThrow(android.provider.MediaStore.MediaColumns.BUCKET_DISPLAY_NAME))
+                val mimeColumn = cursor.getColumnIndex(android.provider.MediaStore.MediaColumns.MIME_TYPE)
+                val mimeType = if (mimeColumn >= 0) cursor.getString(mimeColumn) else null
+                // 视频表没有这一列，取不到就当 0
+                val orientationColumn = cursor.getColumnIndex(android.provider.MediaStore.Images.Media.ORIENTATION)
+                val orientation = if (orientationColumn >= 0) cursor.getInt(orientationColumn) else 0
+
                 ImageFile(
                     id = id,
                     uri = uri,
                     displayName = displayName,
-                    dateModified = dateModified,
+                    dateModified = dateModified * 1000,
                     size = size,
                     width = width,
                     height = height,
                     bucketDisplayName = bucketName,
-                    orientation = orientation
+                    orientation = orientation,
+                    isVideo = mimeType?.startsWith("video/") == true,
+                    mimeType = mimeType
                 )
             } else null
         }

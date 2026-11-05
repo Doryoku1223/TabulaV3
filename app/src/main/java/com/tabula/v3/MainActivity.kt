@@ -472,10 +472,10 @@ fun TabulaApp(
     val visibleForSorting = remember(imagesForSorting, recycledKeys) {
         com.liangqing.photos.recycle.RecycleVisibility.hide(imagesForSorting, recycledKeys)
     }
-    // r193 视频混排：图集宫格照片+视频同列。此前的排除理由（照片/视频两张表 _ID 同号）已由
-    // 宫格 key 改用 uri 基的 image.key 化解；计数由 getAllBucketsWithInfo 合并视频表补齐。
+    // 图集页的查找池：照片 + 视频同列（r193 起）。之所以能混：宫格与图集内容都改用 uri 基的
+    // image.key 认人，两张表 _ID 同号不再串号。张数由 BucketMedia.withVideoCounts 与条目同源。
     // 视频不支持「设为封面」（PhotoGridItem 对视频不传 onSetCover）。
-    val photosForAlbums = remember(visibleImages) { visibleImages }
+    val mediaForAlbums = remember(visibleImages) { visibleImages }
     var systemBuckets by remember { mutableStateOf<List<LocalImageRepository.SystemBucket>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     /**
@@ -692,6 +692,15 @@ fun TabulaApp(
         if (videos.isNotEmpty()) {
             allImages = allImages + videos
             imagesForSorting = imagesForSorting + videos
+            // 瓦片上的「N 张」必须和点进去的条目数同源：视频补进池子的同时把张数一起补上，
+            // 否则外面写 2 张、点进去 4 个。首屏不等这一段（照片先到先整理），
+            // 张数在视频落地那一刻对齐一次。
+            val bucketsWithVideos = com.tabula.v3.data.repository.BucketMedia.withVideoCounts(
+                loadResult.systemBuckets,
+                videos.map { it.bucketDisplayName }
+            )
+            systemBuckets = bucketsWithVideos
+            albumManager.refreshAlbumsFromSystem(bucketsWithVideos)
         }
         } finally {
             // 出异常也必须收掉标志位 —— 否则下拉刷新的圈会一直转下去。
@@ -1625,8 +1634,8 @@ fun TabulaApp(
         }
         AlbumViewScreen(
             albums = shownAlbums,
-            // 图集只认照片表的 id，喂进来的必须是纯照片池，否则同号视频会顶掉封面项
-            allImages = photosForAlbums,
+            // 图集内容按 URI 命中这个池子，所以视频也要在里面；封面项仍按照片 id 取。
+            allImages = mediaForAlbums,
             getImagesForAlbum = { albumId -> albumManager.getImageIdsForAlbum(albumId) },
             getImageMappingsForAlbum = { albumId -> albumManager.getImageMappingsForAlbum(albumId) },
             featureLookup = mediaFeatures.lookupInterface,
@@ -1757,7 +1766,7 @@ fun TabulaApp(
 
             val loaded = runCatching {
                 withContext(Dispatchers.IO) {
-                    LocalImageRepository(context).getImagesByBucket(bucketName)
+                    LocalImageRepository(context).getMediaByBucket(bucketName)
                 }
             }.onFailure { error ->
                 Log.e("TabulaApp", "Failed to load system bucket: $bucketName", error)
@@ -1798,7 +1807,7 @@ fun TabulaApp(
     val otherAlbumsContent: @Composable () -> Unit = {
         OtherAlbumsScreen(
             albums = otherAlbumsForNavigation,
-            allImages = photosForAlbums,
+            allImages = mediaForAlbums,
             onAlbumClick = { album ->
                 selectedAlbumId = album.id
                 currentScreen = AppScreen.ALBUM_VIEW
