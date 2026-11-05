@@ -889,7 +889,7 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 | r212 | 「NAS·隔离区 2125」深挖（待验项轮） | ❌ 结论被 r213/r214 两次修正，最终见 r213/r214 行 |
 | r213 | 「NAS·隔离区 2125」破案（bug 排查轮） | ⚠️ 方向对（截图素材）但归因不全——s 系列之外回收站里还有同类 |
 | r214 | 「隔离区牌堆混叠」最终定案（UI 统一轮） | ⚠️ w1.png 确为界面截图素材，但「查看器解释」未覆盖冷启动叠影——见 r215 勘误 |
-| r215 | 探针图清理 + 冷启动双层叠影实锤（代码结构轮） | ✅ 清理 23 条（保留回收站引用的 w1）。⚠️ **新实锤真 bug**：模拟器重启+重装+force-stop 后冷启动仍现「回收站页+牌堆页」叠影（dump 两层文本共存），**导航状态恢复层叠**——数据源里 2023-10-12 卡与「剩余 2125」未定位。**日间专项**（路由恢复+Compose 状态保存，夜间不碰）。**请用户真机留意同类叠影并截图报障** |
+| r215 | 探针图清理 + 叠影现象（代码结构轮） | ✅ 清理 23 条（保留回收站引用的 w1）。⚠️ 叠影结论被 r217 勘误（「dump 实锤」系幻影缓存），真现象=回收站竖长瓦片，见 r217 行 |
 | r211 | AlbumUsageTracker 类型撒谎修复（代码结构轮） | ✅ **完成**（2026-11-06）：`optString("sessionId", null)` → `optString().ifEmpty{null}`（写侧 null 不写键，严格等价）；r207 保留警告 15→14。挂账考古：r187 死弹窗 r199 已清。⬜ 余：真机 196 补装 |
 | r202 | **手机独有清单查看器的拖动提示条** | ⚠️ 模拟器 `nas_backlog_item` 只有 `NAS_ONLY|228`、PHONE_ONLY 0 条（结构性熔断）进不去；真机 22:45 装机时前台是小红书，按 §9.2 停手。真机切回两清后：图库→手机独有→点开一项→短距离上滑（别过 180px 阈值）应见绿条「松手移入回收站」、下滑应见蓝条「松手选择图集归类」。代码条件 + `ViewerSwipePolicyTest` 远端页用例已覆盖，**没写成目视通过** |
 | r202 | 查看器处置动画真机手感 | 模拟器已量化（图片上移 60px / 缩小 8% / 220ms 飞出）；真机照片多、视频页 SurfaceView 是否同样不黑屏需真人手感确认 |
@@ -1876,3 +1876,4 @@ rg -rn "PullRefreshGrid\(" app/src/main/java --no-heading          # 下拉刷�
 rg -n "RecycleVisibility" app/src/main/java --no-heading           # 回收站过滤全部调用点（列表都要过它）
 rg -n "SettingsItem|SettingsGroup|CustomBottomSheet" app/src/main/java/com/liangqing/photos/ui --no-heading
 ```
+| r217 | 叠影排查再收敛（bug 排查轮） | ⚠️ **docs only**（2026-11-06）：r215「dump 实锤」系幻影缓存（11KB 残缺+与截图矛盾，老坑三演）；真现象=回收站网格里 w1.png（2023 界面截图素材）**竖长瓦片跨 2 行**（bounds 量测），若非 span 设计即为低危视觉 bug——日间结合回收站网格实现专项。数据结论不变（r214 定案）|
