@@ -3712,3 +3712,11 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
 - **门禁**：GATE PASS **736/0/0/8**、全量 dex `DeckScreen` **242 不变**、`aapt2` **195 / 0.53.47-liangqing** 与源码一致。
 - ⚠️ **转下轮深挖（未定位）**：浅色补验路径错位时误入「NAS · 隔离区」牌堆，显示 **2125 张待整理**（2023 年 6.7MB PNG 卡片）——但 `quarantine_count=0`、`nas_backlog_item` 无 QUARANTINE 行、快照表只有 mock 的 228 项、`PROPFIND QA` 在 mock 上 404、`QuarantineRepository.list()` 是实时 PROPFIND 无缓存。数据来源**未定位**（App 内历史隔离池？2125≈真机历史 2126−1）。**全程零写操作**（只浏览即退出），endpoint 实锤 mock。下轮 bug 排查主题第一项：隔离区牌堆数据源代码走查。
 - 出货包 两清-r210-四清单验证与文案如实-0.53.47.apk（**包内实测** versionCode 195 / 0.53.47-liangqing）。
+
+## 211（2026-11-06）代码结构轮：AlbumUsageTracker 类型撒谎修复 + 挂账考古（196/0.53.48）
+
+- **r207 标记的真隐患专项**：`AlbumUsageTracker:367` 的 `obj.optString("sessionId", null)`——把 null 塞进 org.json 非空 `String fallback` 参数，编译器推 `Nothing?` 报 Java type mismatch。**运行时行为其实正确**（Android 实现键缺失时返回 fallback=null），但类型撒谎。修复：`obj.optString("sessionId").ifEmpty { null }`——与原行为严格等价（写侧 407 行 `sessionId?.let { put(...) }` 在 null 时**不写键**，故「缺键/空串 ⇔ null」；注释已留档推理）。这是 r207 剩余 15 处保留警告里唯一的真隐患，本轮销掉后保留清单降为 14 处（余下全为有意行为）。
+- **挂账考古（均已被消化，防重复清理）**：① r187「隐藏相册确认弹窗死代码留手工清」——**r199 已清**（AlbumViewScreen:1318 留档注释：确认链连同 onDeleteEmptyClick 参数与 MainActivity 回调一并清除）；现存的 `showHideConfirm`（516/784/1275）是保留的「隐藏相册」活代码，别误删。② r161 6 死符号 r199 已清（r207 已核）。
+- **门禁**：GATE PASS **736/0/0/8**、全量 dex `DeckScreen` **242 不变**、`aapt2` **196 / 0.53.48-liangqing** 与源码一致；AlbumUsageTracker 警告 0 残留。
+- **冒烟**：模拟器安装启动正常（牌堆渲染、crash buffer 0）；一行数据读取等价改写，无 UI 变化不跑双主题。
+- 出货包 两清-r211-类型警告修复-0.53.48.apk（**包内实测** versionCode 196 / 0.53.48-liangqing）。

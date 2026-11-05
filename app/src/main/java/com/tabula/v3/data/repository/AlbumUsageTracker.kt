@@ -364,7 +364,9 @@ class AlbumUsageTracker(private val context: Context) {
                     AlbumUsageRecord(
                         albumId = obj.getString("albumId"),
                         timestamp = obj.getLong("timestamp"),
-                        sessionId = obj.optString("sessionId", null)
+                        // 写侧（下方 put）在 sessionId 为 null 时不写键，所以「缺键/空串 ⇔ null」等价；
+                        // 原 optString(name, null) 把 null 塞进非空 String 参数，编译器推 Nothing? 报类型警告。
+                        sessionId = obj.optString("sessionId").ifEmpty { null }
                     )
                 )
             }
