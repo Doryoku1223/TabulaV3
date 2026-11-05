@@ -1,6 +1,7 @@
 # 两清（LiangQing）交接文档
 
-> 最后更新：2026-11-05 23:00 · 当前提交 r202（**r202 已出货 · 真机已装 189**）· 最新包 `两清-r202-查看器处置手势动画-0.53.41.apk`
+> 最后更新：2026-11-05 23:25 · 当前提交 r202（已出货，HEAD `856597a`）· **r203 进行中（未出货、未提交）** · 最新包 `两清-r202-查看器处置手势动画-0.53.41.apk`
+> 🚧 **r203 时间日历页正在实现中，别当成已出货**：纯函数 `CalendarRangePolicy` + 13 单测、`CalendarRangePicker` 月历面板、`AppPreferences.calendarSelectionRaw`、`AlbumCleanupScopePage` 的「选日期」chip 接线都已写完且 `compileDebugKotlin` 通过；还差 `NasBacklogCountsCalc` 的 RANGE 分支、全量单测/门禁、版本递增、spec 203、APK、深浅截图、git commit。工作区未提交文件清单与逐条待办见 §13 顶部。
 > ✅ **r201 收官**：开 App 冷启动自动扫本机全库 + NAS 自动扫限 WiFi；「实况」「屏幕录制」不再置灰、可点且扫完自动回填。四项口径由用户拍板，见 §13 顶部与 spec 201。
 > ✅ **r202 收官**：查看器上滑删除 / 下滑归类补上跟手 + 飞出淡出过渡，提示条按当前页能力统一（手机独有清单不再没有提示），归类弹窗淡入。四项口径由用户拍板，见 §13 顶部与 spec 202。
 > ✅ **真机 21:50 补装 188、22:45 按装机新规主动补装 189 / 0.53.41**（`dumpsys package` 核对）；21:56 用户授权代测 r201 浅色主题（chip 可点、29044 项重扫 590ms）。r202 由 agent 在**模拟器**深浅各验一遍（真机当时前台是小红书，按 §9.2 停手没点）。装前 187 / 0.53.39（旧文档「仍是 186」为漂移）。r175–r200 那批历史待验项仍按 §8 表过。
@@ -23,11 +24,11 @@ Kotlin + Jetpack Compose + Room + Coil，`minSdk 31` / `targetSdk 36`。
 
 ### 0.1 换手速览（新 agent 第一个 10 分钟）
 
-**现在在哪**：r202 已出货（`versionCode 189 / 0.53.41-liangqing`），单测 **717 / 0 / 8**，spec 到 **第 202 条**。
-模拟器 `emulator-5554` 在线、装着 r202（mock NAS 8645 在跑、主题深色、WiFi 开）；真机按装机新规已装 189（只 install、未点 UI）。
-本轮按用户拍板的四项口径做完 r202（详见 §13 顶部与 spec 202）：查看器处置手势补跟手 + 飞出淡出过渡、提示条按当前页能力统一（手机独有清单不再没有绿/蓝提示）、改动覆盖统一组件层、归类弹窗淡入。
-上一轮 r201（开 App 自动扫 / chip 不置灰）与 NAS 批次（③⑧⑤④⑥）均已收官；①增量同步用户明确不做，⑦选择性双向标了误删红线。
-⚠️ r202 的「手机独有清单提示条」在**代码 + 单测**覆盖，但模拟器结构性熔断没有 PHONE_ONLY 条目、真机当时前台是小红书按 §9.2 停手，**该页设备侧未目视**；r175–r200 那批历史待验项仍在 §8 表。
+**现在在哪**：r202 已出货（`versionCode 189 / 0.53.41-liangqing`），HEAD `856597a`；**r203 时间日历页正在实现中，未出货、未提交**。
+单测全量基线仍是 **717 / 0 / 8**（r202 出货时）；r203 新增的 `CalendarRangePolicyTest` **13 条已单跑通过**，但**全量单测与门禁还没跑**。
+模拟器 `emulator-5554` 在线、装着 r202（mock NAS 8645 在跑、主题深色、WiFi 开）；真机已装 189（只 install、未点 UI）。
+r203 已拍板五项：**A 月历网格 / 拖选连续日期 / 每天 1 张封面 + 张数 / 恢复「选日期」chip（不新增独立页）/ 记住上次月份与选择**；3 张效果图 + 可交互原型已给用户确认（见 §13 顶部）。
+⚠️ 换手后第一件事：**先收尾 r203 半成品**（逐条清单见 §13 顶部与待办池 R203），别当成已出货；r175–r200 那批历史待验项仍在 §8 表。
 
 **✅ r201 已解决（用户 2026-11-05 20:34 报障，按 §10 第 8 条摊开 4 问后一次拍板）**
 1. 打开 App 冷启动就在后台扫手机：`FeatureAutoScan: shouldScan=true` → `scan_meta` 0→1 行 / 13342 项；
@@ -214,6 +215,7 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 ## 4. 版本与产物
 
 - 当前：`versionCode = 189`，`versionName = "0.53.41-liangqing"`（r146 起包内版本与文件名重新对上，见 3.1）
+- 🚧 **r203（进行中，未出货）**：时间日历页（方案 A 月历网格）。已写：`CalendarRangePolicy`（纯函数 + 13 单测，单跑通过）、`CalendarRangePicker`（全屏 Dialog 月历：拖选/封面/张数/切月/记住上次）、`AppPreferences.calendarSelectionRaw`、`AlbumCleanupScopePage` 恢复「选日期」chip 并接线。**未做**：`NasBacklogCountsCalc` 的 RANGE 分支、全量单测与门禁、版本递增（仍 189）、spec 203、APK/aapt2/dexdump/深浅截图、git commit。`compileDebugKotlin` 已通过（仅既有 warning）。
 - r202 已于 2026-11-05 出货：`两清-r202-查看器处置手势动画-0.53.41.apk`（spec 202）· **本轮**。
   · 用户报障「查看器打开具体图片，上滑删除、下滑归类缺少动画过渡，不自然；手机独有清单上滑删除没有提示，没和手机图集保持一致」。按 §10 第 8 条摊开 4 问，拍板：**补拖动中绿/蓝提示条 / 跟手 + 飞出淡出（复用牌堆同款）/ 统一组件层覆盖所有查看器 / 归类弹窗前后加轻过渡**（删完 Toast 与撤销条、空 URI 静默问题**不在本轮授权范围**）。
   · **根因三条**：① `SwipeableViewerOverlay.kt:614/641` 提示条只判 `onDeleteImage/onClassifyImage`，手机独有清单走 `onDeleteEntry/onClassifyEntry`（`CollectionPages.kt:425/432`）→ 手势触发却无提示；② `swipeHint` 只驱动提示条 alpha，松手先归零再立即 invoke，调用方瞬间改列表（`AlbumViewScreen.kt:371-373` / `CollectionPages.kt:428`）→ 图片啪地跳页；③ `pointerInput` key 漏远端回调。
@@ -835,7 +837,7 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 
 | # | 事项 | 说明 / 前置条件 |
 |---|---|---|
-| **R203** | 时间日历页（方案 A 月历网格）**已拍板、待原型确认后开工** | 2026-11-05 23:05 用户看完 3 张效果图后拍板 5 点：A 月历网格 / 拖选连续日期 / 1 张封面 + 张数角标 / 恢复「选日期」chip 入口（不新增独立页）/ 记住上次月份与选择。可交互原型已出（切月、拖选、张数回执、重新进入），**原型确认后才写 Kotlin**。技术落点：`CleanupScope.kt` 已有 `RANGE` 与起止毫秒，但 `AlbumCleanupScopePage.kt:212` 把 RANGE chip 过滤掉了；r180 分组与 `MonthInfo` 可复用。按 §10 第 8 条，别在原型确认前动手 |
+| **R203** | 时间日历页（方案 A 月历网格）**实现中（半成品，未出货）** | ✅ 已拍板 5 点：A 月历网格 / 拖选连续日期 / 1 张封面 + 张数角标 / 恢复「选日期」chip（不新增独立页）/ 记住上次月份与选择。✅ 已写：`CalendarRangePolicy` + 13 单测（单跑通过）、`CalendarRangePicker` 全屏 Dialog（拖选、封面、张数、切月、记住上次）、`AppPreferences.calendarSelectionRaw`、`AlbumCleanupScopePage` 的 chip 接线；`compileDebugKotlin` 通过。⬜ **未做**：`NasBacklogCountsCalc.timeOk` 的 `TimePreset.RANGE` 分支（现在是 `else -> true`，选日期范围后 NAS 四清单不按范围过滤，与本机不一致）、全量单测/gate、版本 189→190 / 0.53.41→0.53.42、spec 203、APK/aapt2/dexdump/深浅截图、git commit。⚠️ 与效果图的差异：底部按钮实现成「应用范围」而不是「开始整理」（选完只写回整理范围，真正开始整理仍由页面底部按钮触发），别当 bug |
 | **R202 ✅** | ~~查看器上滑删/下滑归类缺过渡、手机独有清单没提示~~ | ✅ **r202 已做（spec 202，四项口径用户拍板）**：`ViewerSwipePolicy` + 10 单测；提示条按当前页能力统一；跟手 + 飞出淡出后才 invoke；提示条 110ms 淡出、归类弹窗淡入；视频页避让 graphicsLayer。模拟器深浅各验、dex 242/112、门禁 717/0/0/8、真机装 189。⚠️ **手机独有清单该页设备侧未目视**（模拟器 PHONE_ONLY 0 条、真机前台是小红书），需用户切回两清后看一眼 |
 | **R202-V** | r202 顺带查到、但本轮未授权修的两项 | ① `PhoneOnlyItem.toRecycleImageFile()`（`CollectionPages.kt:689-690`）在 `uris` 为空时返回 null → `softDeleteToRecycleBin` 空列表静默 return，项却仍从列表摘除（「删完没提示」的第二种解读）；② 查看器没有牌堆那条 `UndoSnackbar`「已移入回收站 + 撤销」。用户本轮只选了「补拖动中绿/蓝提示条」，两项如实留白 |
 | **R201 ✅** | ~~开 App 就自动扫手机 + NAS；「实况」「屏幕录制」不要置灰~~ | ✅ **r201 已做（spec 201，四项口径用户拍板）**：冷启动本机深扫（`MediaFeatureScanPolicy` 缓存够新跳过、等视频落地）+ chip 恒可点/扫描进度/`scanVersion` 自动回填 + NAS 首次必扫沿用 15 分钟节流 + NAS 自动扫限 WiFi。设备实测：清 `scan_meta` 后冷启动 0→1 行（13342 项）、chip `enabled=true clickable=true`、二次启动 `shouldScan=false`；NAS A/B 关 WiFi 报告 7 行不变 / 开 WiFi 7→8 行。门禁 707/0/0/8、dex 242、aapt2 188/0.53.40、深浅各截图。**真机已装 188 并于 21:56 代测浅色主题**（chip 可点、筛选生效、29044 项重扫 590ms），见下行 |
@@ -871,6 +873,7 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 
 | 轮次 | 待验点 | 怎么验 |
 |---|---|---|
+| r203 | 时间日历页（方案 A） | ⬜ **尚未完成/未验**。完成后在模拟器验：图库→整理范围→点「选日期」→月历出当月封面与张数、拖选 3–7 号、底部「已选 5 天 · N 张」、应用范围后列表与开始按钮张数同源；关掉重开应回到上次月份与范围。深浅各一遍；真机装 190 后目视拖选手感与封面加载 |
 | r202 | **手机独有清单查看器的拖动提示条** | ⚠️ 模拟器 `nas_backlog_item` 只有 `NAS_ONLY|228`、PHONE_ONLY 0 条（结构性熔断）进不去；真机 22:45 装机时前台是小红书，按 §9.2 停手。真机切回两清后：图库→手机独有→点开一项→短距离上滑（别过 180px 阈值）应见绿条「松手移入回收站」、下滑应见蓝条「松手选择图集归类」。代码条件 + `ViewerSwipePolicyTest` 远端页用例已覆盖，**没写成目视通过** |
 | r202 | 查看器处置动画真机手感 | 模拟器已量化（图片上移 60px / 缩小 8% / 220ms 飞出）；真机照片多、视频页 SurfaceView 是否同样不黑屏需真人手感确认 |
 | r109 | 系统相册页的筛选/排序栏观感 | 真机图库 → 系统相册 → 看顶部 chips 与底部面板。**r158(夜间续) 修正归因**：「模拟器进不去」的根因不是 AVD 无系统相册分区——是 `AlbumsGridContent`（DeckScreen.kt ~2358）调 `CategorizedAlbumsView(systemBuckets = null /* 简化：只显示 App 图集 */)` **有意关掉了系统相册区**，SystemBucketRow 入口不渲染（模拟器库里有 500+ bucket 数据，入口一恢复即可验） |
@@ -976,11 +979,12 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 > ✅ **r201 / r202 已收官**：口径均由用户拍板，见 §13 顶部 / spec 201、202 / 待办池 R201、R202 行。
 > 真机与模拟器都已装 189；剩下的只有 r175–r200 那批历史待验项，以及 r202 手机独有清单那两处真机目视。
 
-1. **真机已装 189 → 按表过历史待验项**：21:56 agent 代测过 r201 浅色主题；r202 在模拟器深浅各验过。真机深色主题仍未切（未改用户系统主题）。
+1. **先收尾 r203 半成品**（逐条见 §13 顶部与待办池 R203）：补 `NasBacklogCountsCalc` 的 RANGE 分支 → 全量 `gate.sh` → 版本 189→190 / 0.53.41→0.53.42 → spec 203 → APK/aapt2/dexdump → 模拟器深浅截图 + 拖选实测 → git commit。**别把它当成已出货。**
+2. **真机已装 189 → 按表过历史待验项**：21:56 agent 代测过 r201 浅色主题；r202 在模拟器深浅各验过。真机深色主题仍未切（未改用户系统主题）。
    按第 8 节表过。**最需要真机的几项**：视频混排外观 / 手机独有清单手势与归类 / NAS 四清单分组 /
    ⑧ 目录核对展开 / r175 底部长条与 r176 顶部自检条是否真的消失 / **r200 的后台扫描开关、通知、断点卡片** /
    **r202 手机独有清单的绿/蓝拖动提示条 + 查看器飞出动画真机手感**（模拟器已量化，真机待目视）；**r201 关 WiFi 时 NAS 自动扫确实不发请求**（真机 A/B 未做）。
-2. **待拍板（2026-11-05 用户已批一批）**：
+3. **待拍板（2026-11-05 用户已批一批）**：
    - **D：NAS 优化清单已拍板** —— 做 **③同步报告 / ⑧目录健康检查 / ⑤系统通知 / ④定时时段 / ⑥断点续传**（r196 先插了一条 A 类：NAS 侧实况/录屏识别）；
      **不做 ①增量同步**（用户原话：NAS 的 App 已有这个功能）；**⑦选择性双向** 建议不做（误删红线），未反对。
      下一轮从 ③+⑧ 起（⑧要的目录快照地基与①同源，但只做健康检查、不做增量对账）。
@@ -1142,7 +1146,7 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
 
 0. **先看 §13 顶部 r201 与待办池 R201 行**：最新一轮已把「开 App 不自动扫 + 实况/屏幕录制置灰」做完，
    四项口径是用户拍板的（冷启动自动跑 / chip 可点带进度 / NAS 首次必扫沿用节流 / NAS 自动扫限 WiFi）。
-   **真机与模拟器均已装 189**，接手后第一件事是按 §8 表过 r175–r200 那批历史待验项 + r202 手机独有清单的目视，不是重做 r201/r202、也不是重复装机。
+   **r203 时间日历页是半成品，先收尾再谈别的**：已完成/未完成清单见 §13 顶部与待办池 R203。第一件事是补 `NasBacklogCountsCalc` 的 RANGE 分支，然后跑全量门禁、抬版本、写 spec 203、出货。别把它当成已出货，也别重复实现已写好的四个文件。
 1. 读本文件全文（尤其第 1、3.1、7.1、8、10 节）。
 2. 跑一次基线：`bash .workbuddy/skills/liangqing-dev/gate.sh`（或 `cmd //c ".\\gradlew.bat :app:testDebugUnitTest --rerun-tasks --console=plain"`），
    确认 **717 / 0 failures / 8 skipped**。
@@ -1160,9 +1164,21 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
 
 ---
 
-## 13. 交接时的即时状态（2026-11-05 23:00 · r202 已出货 · 真机已装 189）
+## 13. 交接时的即时状态（2026-11-05 23:25 · r202 已出货 · **r203 进行中**）
 
-**r202（本轮，已出货 189 / 0.53.41）：查看器处置手势补动画过渡与提示条一致性**
+**r203（进行中，半成品，未出货、未提交）：时间日历页（方案 A 月历网格）**
+- 用户 23:16 说「先做时间日历」= 确认开工。已拍板 5 点：**A 月历网格 / 拖选一段连续日期 / 每天 1 张封面 + 张数角标 / 恢复「选日期」chip 作为入口（不新增独立页）/ 记住上次月份与选择**。
+- **已写（`compileDebugKotlin` 通过，仅既有 warning）**：
+  1. `data/model/CalendarRangePolicy.kt`（新）：月历 42 格、当月天数、当天起止毫秒（00:00:00.000 / 23:59:59.999）、`rangeMillis`、按 `dateModified` 聚合每天张数与封面、范围内总张数、`formatRange` / `formatRangeFromMillis`、`moveMonth`、`encode/decode`（记住上次）。单测 `CalendarRangePolicyTest` **13 条单跑通过**。
+  2. `ui/components/CalendarRangePicker.kt`（新）：`CalendarRangePickerDialog`，全屏 `Dialog(usePlatformDefaultWidth=false)`，不新增路由；6×7 月历、每格封面 + 张数、按住拖选（`pointerInput` + `awaitEachGesture`，按 grid 局部坐标换算 row/col，占位格返回 null）、切月、底部「已选 N 天 · M 张」、应用范围。
+  3. `AppPreferences` 加 `calendarSelectionRaw`（存 `年|月|起日|止日`，编解码与合法性在纯函数里）。
+  4. `AlbumCleanupScopePage`：`CleanupScopeSection` 新增 `onOpenCalendar` / `rangeLabel`；时间 chip 不再过滤 `RANGE`，点「选日期」开面板；chip 文案在已选范围时显示 `11/3 – 11/7`（从 `scope.rangeStartMillis/rangeEndMillis` 反推，不另存状态）；页面层挂 Dialog，确认后 `onScopeChange(scope.copy(time=RANGE, rangeStartMillis, rangeEndMillis))`。
+- **未提交文件（`git status`）**：`M AppPreferences.kt`、`M AlbumCleanupScopePage.kt`、`?? CalendarRangePolicy.kt`、`?? CalendarRangePicker.kt`、`?? CalendarRangePolicyTest.kt`；另有按惯例不入库的 `.workbuddy/memory/2026-11-05.md`。
+- **未完成（按顺序）**：① `NasBacklogCountsCalc.timeOk` 补 `TimePreset.RANGE -> millis in scope.rangeStartMillis..scope.rangeEndMillis`（现在落 `else -> true`，NAS 四清单不按范围过滤）；② 全量 `gate.sh`（`--rerun-tasks`，XML 聚合数字才算数）；③ 版本 189→190 / 0.53.41→0.53.42；④ spec 203；⑤ 根目录 APK + `aapt2 dump badging` + 全量 dex `dexdump`（`DeckScreen` 242 上限 255，`CalendarRangePicker` 是新大函数，要一起量）；⑥ 模拟器深浅各截图 + 拖选实测（**全程只读，不要执行整理/删除**）；⑦ `git add` 显式列文件后 commit（别带 memory / 截图）。
+- **设计细节（别改错）**：范围毫秒直接写进 `CleanupScope.rangeStartMillis/rangeEndMillis`，`CleanupScopeFilter` 的 RANGE 分支不用动；`scopedImages` 的 `key2 = scope` 会自然重算；「记住上次」只在点「应用范围」时写 prefs，取消/切月不写；底部按钮是「应用范围」而不是效果图的「开始整理」（选完只写回范围，真正开始整理仍由页面底部按钮触发）。
+- ⚠️ **未做任何 UI 实测**：月历面板还没在模拟器跑起来看过，拖选坐标换算、封面加载、深浅配色都可能要调。
+
+**r202（上一轮，已出货 189 / 0.53.41）：查看器处置手势补动画过渡与提示条一致性**
 - 用户原话（22:13）：「查看器打开具体图片，上滑删除、下滑归类缺少动画过渡，不自然。手机独有清单，上滑删除，没有提示，没有和手机图集的保持一致。排查一下」。
 - **先排查取证、再摊 4 问**（§10 第 8 条），用户一次拍板：**补拖动中绿/蓝提示条 / 跟手 + 飞出淡出（复用牌堆同款）/ 统一组件层覆盖所有查看器 / 归类弹窗前后加轻过渡**。「删完 Toast / 撤销条」与「空 URI 静默」两条解读用户没选，本轮不修（见待办池 R202-V）。
 - **根因（代码 + 设备双重取证）**：① `SwipeableViewerOverlay.kt:614/641` 提示条条件只判 `onDeleteImage/onClassifyImage`，手机独有清单走 `onDeleteEntry/onClassifyEntry`（`CollectionPages.kt:425/432`）→ 手势能触发却一条提示都不画；② `swipeHint` 只驱动提示条 alpha，松手先归零再立刻 invoke（:472/481-486），调用方瞬间改列表（`AlbumViewScreen.kt:371-373`、`CollectionPages.kt:428`）→ 提示条啪地消失、图片啪地跳页；对比牌堆 `CardStack.kt:315-319/843-849` 与 `DeckScreen.kt:924`；③ `pointerInput` key（:438-440）漏远端回调。
@@ -1171,7 +1187,7 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
 - **设备实测（修复后，模拟器深浅各一遍，全程未执行任何删除/归类）**：注入 200px 上滑（手指仍按下）→ 蓝色图片**上移约 60px、缩小约 8%**，与 `dragOffset(200)=70px`/`dragScale(200)=0.92` 吻合；用「MOVE 回原点再抬手」抵消 totalY → 回弹归位、页码仍 5/5；下滑过阈值只弹「归类到图集」窗并按 BACK 关闭；视频页短拖动画面正常、播放控件可见、绿条出现、**未黑屏**。截图 `.shots/r202_*`。
 - **门禁**：GATE PASS **717/0/0/8**（+10）、全量 dex `DeckScreen` **242 不变** / `SwipeableViewerOverlay` **112**、`aapt2` **189 / 0.53.41-liangqing**。
 - **真机**：按装机新规主动 `install -r` 到 **189 / 0.53.41**（`dumpsys package` 核对），只 install、未点任何 UI。⚠️ **手机独有清单提示条与真机手感该页未目视**（模拟器 PHONE_ONLY 0 条、真机前台小红书），代码 + 单测覆盖，别写成目视通过。
-- **下一轮方向（已拍板、未开工）**：时间日历页。用户看完 3 张效果图后选 **A 月历网格 + 拖选连续日期 + 1 张封面带张数 + 恢复「选日期」chip 并记住上次**；可交互原型已出，**原型确认后才写代码**，详见待办池 R203。
+- **下一轮方向（已开工，半成品见 §13 顶部 r203 段）**：时间日历页。用户看完 3 张效果图后选 **A 月历网格 + 拖选连续日期 + 1 张封面带张数 + 恢复「选日期」chip 并记住上次**；四个文件已写完且编译通过，剩门禁/版本/spec/APK/截图/commit。
 
 **r201（上一轮，已出货 188 / 0.53.40）：开 App 就自动扫、实况/屏幕录制不再置灰**
 - 用户原话（20:34）：「打开APP，需要自动就能在后台扫描手机和Nas，而不是我进入到『整理范围』，手动点击才能扫描，目前『实况』『屏幕录制』不扫描，就是灰色的，选不了，体验不好。」
