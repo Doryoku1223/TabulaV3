@@ -1876,4 +1876,5 @@ rg -rn "PullRefreshGrid\(" app/src/main/java --no-heading          # 下拉刷�
 rg -n "RecycleVisibility" app/src/main/java --no-heading           # 回收站过滤全部调用点（列表都要过它）
 rg -n "SettingsItem|SettingsGroup|CustomBottomSheet" app/src/main/java/com/liangqing/photos/ui --no-heading
 ```
-| r217 | 叠影排查再收敛（bug 排查轮） | ⚠️ **docs only**（2026-11-06）：r215「dump 实锤」系幻影缓存（11KB 残缺+与截图矛盾，老坑三演）；真现象=回收站网格里 w1.png（2023 界面截图素材）**竖长瓦片跨 2 行**（bounds 量测），若非 span 设计即为低危视觉 bug——日间结合回收站网格实现专项。数据结论不变（r214 定案）|
+| r217 | 叠影排查再收敛（bug 排查轮） | ⚠️ r215「dump 实锤」系幻影缓存（老坑三演）；真现象=回收站竖长瓦片——终版见 r218 行 |
+| r218 | 「叠影现象族」终版定案（UI 统一轮） | ✅ **非 bug，专项关闭**（2026-11-06，docs only）：回收站是 StaggeredGrid 瀑布流（RecycleBinScreen:304），瓦片 aspectRatio=width/height 钳到 [0.5,2]（:655）——w1.png（1080×2400 竖图）渲染成 1:2 高瓦片是**设计行为**，与 r217 bounds 量测吻合。r210-r217 全部观察=瀑布流里一张 2023 界面截图素材的正常渲染。**五轮误判根因：没第一时间读布局模型代码**（教训终版入库）。⚠️ 真机不在线：190–196 补装仍挂账 |
