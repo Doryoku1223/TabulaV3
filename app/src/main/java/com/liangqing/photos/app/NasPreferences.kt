@@ -2,6 +2,9 @@ package com.liangqing.photos.app
 
 import android.content.Context
 import com.liangqing.photos.nas.NasPath
+import com.liangqing.photos.nas.NasSchedule
+import com.liangqing.photos.nas.NasSchedulePolicy
+import com.liangqing.photos.sync.ExecutionCheckpoint
 import com.liangqing.photos.sync.NasDeletePolicy
 import com.liangqing.photos.sync.PhoneDeletePolicy
 import com.liangqing.photos.sync.SyncPolicy
@@ -119,6 +122,86 @@ class NasPreferences(context: Context) {
         get() = prefs.getLong(KEY_LAST_SYNC_AT, 0L)
         set(value) = prefs.edit().putLong(KEY_LAST_SYNC_AT, value).apply()
 
+    // ===== r200 ④ 后台周期扫描 / ⑤ 通知 / ⑥ 执行断点 =====
+
+    /** 后台周期扫描总开关。关掉时 NasScheduleManager 会 cancelUniqueWork，Worker 也会自行短路。 */
+    var backgroundScanEnabled: Boolean
+        get() = prefs.getBoolean(KEY_BG_SCAN_ENABLED, false)
+        set(value) = prefs.edit().putBoolean(KEY_BG_SCAN_ENABLED, value).apply()
+
+    var backgroundIntervalHours: Int
+        get() = prefs.getInt(KEY_BG_INTERVAL_HOURS, 12)
+        set(value) = prefs.edit().putInt(KEY_BG_INTERVAL_HOURS, value).apply()
+
+    var backgroundRequireCharging: Boolean
+        get() = prefs.getBoolean(KEY_BG_REQUIRE_CHARGING, true)
+        set(value) = prefs.edit().putBoolean(KEY_BG_REQUIRE_CHARGING, value).apply()
+
+    var backgroundRequireUnmetered: Boolean
+        get() = prefs.getBoolean(KEY_BG_REQUIRE_UNMETERED, true)
+        set(value) = prefs.edit().putBoolean(KEY_BG_REQUIRE_UNMETERED, value).apply()
+
+    var backgroundStartHour: Int
+        get() = prefs.getInt(KEY_BG_START_HOUR, 0)
+        set(value) = prefs.edit().putInt(KEY_BG_START_HOUR, value).apply()
+
+    var backgroundEndHour: Int
+        get() = prefs.getInt(KEY_BG_END_HOUR, 0)
+        set(value) = prefs.edit().putInt(KEY_BG_END_HOUR, value).apply()
+
+    /** ⑤ 后台扫完是否弹通知。关掉后 Worker 照常扫描、照常写历史报告，只是不打扰。 */
+    var scanNotifyEnabled: Boolean
+        get() = prefs.getBoolean(KEY_SCAN_NOTIFY, true)
+        set(value) = prefs.edit().putBoolean(KEY_SCAN_NOTIFY, value).apply()
+
+    fun schedule(): NasSchedule = NasSchedule(
+        enabled = backgroundScanEnabled,
+        intervalHours = if (NasSchedulePolicy.isValidPeriodHours(backgroundIntervalHours)) backgroundIntervalHours else 12,
+        requireCharging = backgroundRequireCharging,
+        requireUnmetered = backgroundRequireUnmetered,
+        startHour = backgroundStartHour,
+        endHour = backgroundEndHour,
+        notifyEnabled = scanNotifyEnabled
+    )
+
+    fun updateSchedule(schedule: NasSchedule) {
+        prefs.edit()
+            .putBoolean(KEY_BG_SCAN_ENABLED, schedule.enabled)
+            .putInt(KEY_BG_INTERVAL_HOURS, schedule.intervalHours)
+            .putBoolean(KEY_BG_REQUIRE_CHARGING, schedule.requireCharging)
+            .putBoolean(KEY_BG_REQUIRE_UNMETERED, schedule.requireUnmetered)
+            .putInt(KEY_BG_START_HOUR, schedule.startHour)
+            .putInt(KEY_BG_END_HOUR, schedule.endHour)
+            .putBoolean(KEY_SCAN_NOTIFY, schedule.notifyEnabled)
+            .apply()
+    }
+
+    /** ⑥ 断点：只存已完成的身份键，换行分隔，不碰密码字段。 */
+    fun checkpoint(): ExecutionCheckpoint = ExecutionCheckpoint(
+        total = prefs.getInt(KEY_EXEC_TOTAL, 0),
+        completedKeys = (prefs.getString(KEY_EXEC_DONE, "") ?: "")
+            .split('\n').filter { it.isNotBlank() }.toSet(),
+        atMillis = prefs.getLong(KEY_EXEC_AT, 0L)
+    )
+
+    /** 每兑现一个动作记一次；atMillis 只在第一次写，中途不断续 TTL。 */
+    fun markExecutionDone(total: Int, key: String) {
+        val previous = checkpoint()
+        val editor = prefs.edit()
+            .putInt(KEY_EXEC_TOTAL, total)
+            .putString(KEY_EXEC_DONE, (previous.completedKeys + key).joinToString("\n"))
+        if (previous.atMillis <= 0L) editor.putLong(KEY_EXEC_AT, System.currentTimeMillis())
+        editor.apply()
+    }
+
+    fun clearCheckpoint() {
+        prefs.edit()
+            .remove(KEY_EXEC_TOTAL)
+            .remove(KEY_EXEC_DONE)
+            .remove(KEY_EXEC_AT)
+            .apply()
+    }
+
     fun policy(): SyncPolicy = SyncPolicy.default().copy(
         phoneDelete = if (prefs.getBoolean(KEY_MIRROR_PHONE, false)) PhoneDeletePolicy.MIRROR else PhoneDeletePolicy.PHONE_ONLY,
         nasDelete = if (prefs.getBoolean(KEY_MIRROR_NAS, true)) NasDeletePolicy.MIRROR else NasDeletePolicy.NAS_ONLY,
@@ -167,6 +250,17 @@ class NasPreferences(context: Context) {
         private const val KEY_AUTO_SCAN_INTERVAL = "auto_scan_interval"
         private const val KEY_LAST_SCAN_AT = "last_scan_at"
         private const val KEY_LAST_SYNC_AT = "last_sync_at"
+        // r200 ④ 后台周期扫描 / ⑤ 通知 / ⑥ 断点
+        private const val KEY_BG_SCAN_ENABLED = "bg_scan_enabled"
+        private const val KEY_BG_INTERVAL_HOURS = "bg_scan_interval_hours"
+        private const val KEY_BG_REQUIRE_CHARGING = "bg_scan_require_charging"
+        private const val KEY_BG_REQUIRE_UNMETERED = "bg_scan_require_unmetered"
+        private const val KEY_BG_START_HOUR = "bg_scan_start_hour"
+        private const val KEY_BG_END_HOUR = "bg_scan_end_hour"
+        private const val KEY_SCAN_NOTIFY = "scan_notify_enabled"
+        private const val KEY_EXEC_TOTAL = "exec_checkpoint_total"
+        private const val KEY_EXEC_DONE = "exec_checkpoint_done"
+        private const val KEY_EXEC_AT = "exec_checkpoint_at"
 
         private const val DEFAULT_ENDPOINT = "http://192.168.6.110:5005"
         private const val DEFAULT_PHOTOS_PATH = "网盘备份/手机/diting/diting相册备份"

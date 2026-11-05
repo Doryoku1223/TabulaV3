@@ -3543,4 +3543,28 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
   mock NAS（假凭据、纯内存），不代表真 NAS 的目录规模。用户此前说过「我手动测试」，见 §8 表。
 - 出货包 两清-r199-目录健康检查-0.53.38.apk（**包内实测** versionCode 186 / 0.53.38-liangqing）。
 
+## 200（2026-11-05）NAS 批次收官：⑤ 系统通知 + ④ 后台周期扫描 + ⑥ 断点续传
+
+- **需求原文**：「把Nas批次还没有做完的一起弄了」。D 清单 9 条里 ③=r198、⑧=r199 已完成，①增量同步用户明确不做，⑦选择性双向标了误删红线。按 §10 第 8 条先摊开 4 个问题再停手，用户拍板：**只做 ⑤④⑥**；④ 选 **WorkManager 真后台周期**（不是轻量的「只加条件开关」）；⑤ 扫描完成 + 大批差异、后台才发且可关；⑥ **手动「继续上次」**。
+- **④ WorkManager 真后台周期**：
+  - 依赖 `androidx.work:work-runtime-ktx:2.9.1`（本机 Gradle 缓存已有，离线可编）。`NasScheduleManager` 用 `enqueueUniquePeriodicWork(UPDATE)` / `cancelUniqueWork` 管唯一任务；`Constraints` 承载可选充电 + 非计费网络；周期只允许 6/12/24 小时（WorkManager 周期下限 15 分钟，给得太密会反复全库扫）。
+  - **允许时段 WorkManager 管不了**，所以 `NasBackgroundScanWorker` 启动时再用纯函数 `NasSchedulePolicy.isWithinWindow` 判一次（支持跨午夜 22→8、首尾相同=全天、含头不含尾）；不在窗口直接 `Result.success()`、不发通知、不重试。
+  - 🔴 **红线**：Worker 只调 `scanAndPlan`（PROPFIND 只读对账）+ 写本地缓存/历史 + 发通知，**绝不调用 `apply`/`execute`/`rebase`/`cleanBacklog`**，任何情况下都不动 NAS 文件或手机照片。装配 `SyncCoordinator` 时 phoneDeleter 只是构造需要，执行路径不会被触发。
+  - 设置页新增「后台周期扫描」组（启用 / 周期 / 仅充电 / 仅 WiFi / 允许时段 / 通知开关），复用 `SettingsSwitchItem`/`SettingsItem`/`CustomBottomSheet`，不新造构件；开关变更即时 `NasScheduleManager.apply()` 重排任务。
+- **⑤ 系统通知**：`NasNotifier` 建 `liangqing_nas_scan` 渠道，扫完发一条带结论与四类差异数，差异合计 ≥50 再补一条「N 项差异待核对」；**只由后台 Worker 发**（前台用户正看着同步页，再弹一条是打扰）。Android 13+ 打开开关时请求 `POST_NOTIFICATIONS`（Manifest 早已声明）；拒绝不影响扫描，`canNotify()` 会静默跳过。设置里可一键关。
+- **⑥ 断点续传（手动继续）**：
+  - `SyncExecutor` 加可选 `onActionDone` 回调，只对**真的动了文件的动作**（镜像到 NAS 隔离 / 积压清理 / 手机侧整批移入回收站成功）逐身份记键；不传回调时零开销。
+  - 只存「已完成身份键 + 总数 + 起始时刻」，**不序列化旧 `SyncPlan`**（里面挂 NasClient/路径对象，且 NAS 状态可能已变）。续的做法是**重新扫描**生成新计划，再把已完成键从动作里摘掉 —— 比拿着旧计划继续安全。
+  - 「默认不动」：断点只是界面提示，用户不点「继续上次」`resumeKeys` 一直是空集，执行行为零变化；点了也仍要重新看预览再确认执行。24 小时 TTL，隔夜进度不拿来今天续。执行成功收尾清空断点；中途退出才留着。
+- **单测（先红后绿）**：`NasSchedulePolicyTest` 7 条（全天/白天/跨午夜/总开关/窗口外/标签/周期合法性）、`NasNotificationTextTest` 5 条（差异求和/阈值临界/文案/标题/渠道）、`ExecutionCheckpointPolicyTest` 5 条（剩余保序/已消失的键/部分完成才提示/TTL/进度文案报真实兑现数）。
+- **门禁**：GATE PASS **691/0/0/8**（+17）、全 dex `DeckScreen` 242 不变、`aapt2` **187 / 0.53.39-liangqing** 与源码一致。
+- **设备实测（emulator-5554，mock NAS 假凭据，全程只读）**：
+  - 打开「启用后台周期扫描」→ `dumpsys jobscheduler` 出现 `JOB #u0a218/0 com.liangqing.photos/androidx.work.impl.background.systemjob.SystemJobService`、`Requires: charging=true`（约束生效）。
+  - `cmd jobscheduler run -f com.liangqing.photos 0` 强制跑 → logcat `WM-WorkerWrapper: Worker result SUCCESS for Work [ tags={ NasBackgroundScanWorker } ]`；`nas_scan_report` **4→5 行**（新行 `BREAKER_SCALE / 228 / 2563`）；通知渠道 `liangqing_nas_scan` 建成，`dumpsys notification` 里两条记录：id=2001「NAS 后台扫描完成」、id=2002「发现 2791 项差异待核对」（2791 = 228 NAS 独有 + 2563 手机独有 + 0 大小不同，阈值 50）。**没有执行任何 MOVE/DELETE/隔离**。
+  - 「后台周期扫描」组 7 个控件（启用 / 周期 / 仅充电 / 仅 WiFi / 允许时段 / 通知 / 说明）在深色 dump 里 bounds 齐全；按 §11 注入断点状态后显示「上次执行到 3/8，点此继续」卡片。**深/浅各两张截图**（断点卡片 + 设置组）。
+  - 验后还原：checkpoint 键 0、`bg_scan_enabled=false`、XML `</map>` 完整、含凭据的临时 prefs 文件全部删除；主题恢复深色。
+- ⚠️ **未实测**：真机 **收尾时无线调试掉线，未装 187**（仍是 186）；真机后台任务的准时性（国产 ROM 省电策略）、通知观感、真实执行中断后的续传都没验；模拟器是 mock NAS，不代表真 NAS 规模。真机 UI 目视仍按 §8 表由用户手动。
+- ⚠️ **取舍留痕**：④ 的开关放在「同步设置」折叠区（`if (showSettings)`）内，与既有「打开 App 时自动扫描」同组；要更显眼得挪出折叠区，属于新交互变更，本轮未做。
+- 出货包 两清-r200-NAS批次收官-0.53.39.apk（**包内实测** versionCode 187 / 0.53.39-liangqing）。
+
 

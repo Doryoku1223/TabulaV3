@@ -28,8 +28,8 @@ android {
         applicationId = "com.liangqing.photos"
         minSdk = 31
         targetSdk = 36
-        versionCode = 186
-        versionName = "0.53.38-liangqing"
+        versionCode = 187
+        versionName = "0.53.39-liangqing"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -100,6 +100,9 @@ dependencies {
     implementation(libs.room.runtime)
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)
+
+    // r200 ④ 后台周期扫描（只读 PROPFIND，绝不执行删除）
+    implementation(libs.androidx.work.runtime.ktx)
 
     // Debug
     debugImplementation(libs.androidx.ui.tooling)

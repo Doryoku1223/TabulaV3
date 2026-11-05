@@ -42,7 +42,9 @@ class SyncExecutor(
     private val ledger: ExecutionLedger,
     private val photosRoot: NasPath,
     private val quarantineRoot: NasPath,
-    private val now: () -> Long = System::currentTimeMillis
+    private val now: () -> Long = System::currentTimeMillis,
+    /** r200 ⑥：每兑现一个会动文件的动作就报一次身份键，供上层落断点。不传 = 零开销。 */
+    private val onActionDone: suspend (String) -> Unit = {}
 ) {
 
     private val ensuredDirectories = HashSet<String>()
@@ -91,6 +93,7 @@ class SyncExecutor(
                         identitiesQuarantined++
                         // 账本兑现：这条待删记录对应的 NAS 副本已全部进隔离区。
                         ledger.markPendingConfirmed(action.identity)
+                        onActionDone(action.identity.key)
                     } else {
                         nasFailures += failures
                     }
@@ -99,7 +102,12 @@ class SyncExecutor(
                 // 积压清理与上面唯一的区别：账本里没有它的待确认记录，不该去 mark。
                 is SyncAction.QuarantineBacklog -> {
                     val failures = quarantine(action.identity, action.nasPaths, nasAfter)
-                    if (failures.isEmpty()) identitiesQuarantined++ else nasFailures += failures
+                    if (failures.isEmpty()) {
+                        identitiesQuarantined++
+                        onActionDone(action.identity.key)
+                    } else {
+                        nasFailures += failures
+                    }
                 }
 
                 is SyncAction.MirrorNasDeletionToPhone -> Unit // 手机侧整批一次请求，见循环之后
@@ -121,7 +129,11 @@ class SyncExecutor(
             when (val deletion = phone.moveToTrash(uris)) {
                 PhoneDeletion.Done -> {
                     trashed = uris.size
-                    phoneMirrors.forEach { action -> action.phoneUris.forEach { dropPhoneUri(phoneAfter, action.identity, it) } }
+                    phoneMirrors.forEach { action ->
+                        action.phoneUris.forEach { dropPhoneUri(phoneAfter, action.identity, it) }
+                        // 整批一次请求成功 = 这批身份都兑现了，逐身份记进度。
+                        onActionDone(action.identity.key)
+                    }
                 }
 
                 PhoneDeletion.NeedsUserConsent -> awaitingConsent = uris.size

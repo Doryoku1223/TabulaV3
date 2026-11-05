@@ -6,9 +6,13 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.liangqing.photos.app.progressText
 import com.liangqing.photos.sync.SyncPolicy
+import android.Manifest
 import android.app.Activity
 import android.app.Application
 import android.content.IntentSender
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -115,6 +119,19 @@ fun NasSyncScreen(
     val vm: NasSyncViewModel = viewModel(factory = ViewModelProvider.AndroidViewModelFactory(application))
     var showRelease by remember { mutableStateOf(false) }
     var approvedKeys by remember { mutableStateOf(emptySet<String>()) }
+    // r200 ④ 后台周期扫描：周期 / 允许时段两个选择面板。
+    var showPeriodSheet by remember { mutableStateOf(false) }
+    var showWindowSheet by remember { mutableStateOf(false) }
+    /** Android 13+ 通知授权。拒绝也不拦扫描，Worker 里 canNotify 会再判一次。 */
+    val notificationPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { /* 静默：拒绝时 NasNotifier 自行跳过 */ }
+
+    fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
 
     val isDarkTheme = LocalIsDarkTheme.current
     // 配色逐条对齐 SettingsScreen 的同名变量，液态玻璃模式下由 SettingsGroup 自己换玻璃底，
@@ -321,6 +338,96 @@ fun NasSyncScreen(
                     )
                 }
 
+                // r200 ⑥：上次执行断点。只提示，用户不点就完全不生效。
+                if (vm.offersResume()) {
+                    SectionTitle("上次执行", textColor)
+                    SettingsGroup(cardColor) {
+                        SettingsItem(
+                            icon = Icons.Outlined.History,
+                            iconTint = Color(0xFFFF9500),
+                            title = com.liangqing.photos.sync.ExecutionCheckpointPolicy.progressLabel(vm.checkpoint),
+                            value = "继续",
+                            textColor = textColor,
+                            secondaryTextColor = secondaryTextColor,
+                            onClick = { vm.resumeLastExecution() }
+                        )
+                        Divider(isDarkTheme)
+                        Caption("重新扫描并跳过上次已完成的项；仍需你在预览里确认才会执行，不会自动动文件。")
+                    }
+                }
+
+                // r200 ④/⑤：后台周期扫描与通知。复用设置页同款构件，深浅主题自动跟随。
+                SectionTitle("后台周期扫描", textColor)
+                SettingsGroup(cardColor) {
+                    SettingsSwitchItem(
+                        icon = Icons.Outlined.Autorenew,
+                        iconTint = Color(0xFF007AFF),
+                        title = "启用后台周期扫描",
+                        textColor = textColor,
+                        checked = vm.schedule.enabled,
+                        onCheckedChange = { enabled ->
+                            if (enabled && vm.schedule.notifyEnabled) requestNotificationPermissionIfNeeded()
+                            vm.updateSchedule(vm.schedule.copy(enabled = enabled))
+                        }
+                    )
+                    Divider(isDarkTheme)
+                    SettingsItem(
+                        icon = Icons.Outlined.Autorenew,
+                        iconTint = Color(0xFF8E8E93),
+                        title = "扫描周期",
+                        value = com.liangqing.photos.nas.NasSchedulePolicy.periodLabel(vm.schedule.intervalHours),
+                        textColor = textColor,
+                        secondaryTextColor = secondaryTextColor,
+                        onClick = { showPeriodSheet = true }
+                    )
+                    Divider(isDarkTheme)
+                    SettingsSwitchItem(
+                        icon = Icons.Outlined.Cloud,
+                        iconTint = Color(0xFF34C759),
+                        title = "仅充电时扫描",
+                        textColor = textColor,
+                        checked = vm.schedule.requireCharging,
+                        onCheckedChange = { vm.updateSchedule(vm.schedule.copy(requireCharging = it)) }
+                    )
+                    Divider(isDarkTheme)
+                    SettingsSwitchItem(
+                        icon = Icons.Outlined.Cloud,
+                        iconTint = Color(0xFF34C759),
+                        title = "仅 WiFi（非计费网络）",
+                        textColor = textColor,
+                        checked = vm.schedule.requireUnmetered,
+                        onCheckedChange = { vm.updateSchedule(vm.schedule.copy(requireUnmetered = it)) }
+                    )
+                    Divider(isDarkTheme)
+                    SettingsItem(
+                        icon = Icons.Outlined.History,
+                        iconTint = Color(0xFF8E8E93),
+                        title = "允许时段",
+                        value = com.liangqing.photos.nas.NasSchedulePolicy.windowLabel(
+                            vm.schedule.startHour, vm.schedule.endHour
+                        ),
+                        textColor = textColor,
+                        secondaryTextColor = secondaryTextColor,
+                        onClick = { showWindowSheet = true }
+                    )
+                    Divider(isDarkTheme)
+                    SettingsSwitchItem(
+                        icon = Icons.Outlined.CloudDone,
+                        iconTint = Color(0xFF007AFF),
+                        title = "扫描完成通知",
+                        textColor = textColor,
+                        checked = vm.schedule.notifyEnabled,
+                        onCheckedChange = { notify ->
+                            if (notify) requestNotificationPermissionIfNeeded()
+                            vm.updateSchedule(vm.schedule.copy(notifyEnabled = notify))
+                        }
+                    )
+                    Divider(isDarkTheme)
+                    Caption(
+                        "后台只做只读扫描与对账，不执行任何删除 / 隔离。App 没打开时按系统调度运行，" +
+                            "国产 ROM 可能延迟；没授权通知时照常扫描，只是不弹提醒。"
+                    )
+                }
             }
 
             // 把"文件到底在哪"直接写出来：用户找不到备份目录时，光看输入框里的相对路径
@@ -648,6 +755,48 @@ fun NasSyncScreen(
             ) {
                 vm.updateAutoScanInterval(-1)
                 showAutoScanSheet = false
+            }
+        }
+    }
+
+    // r200 ④ 扫描周期：只给预设值，避免 WorkManager 周期低于 15 分钟下限。
+    if (showPeriodSheet) {
+        CustomBottomSheet(
+            title = "扫描周期",
+            onDismiss = { showPeriodSheet = false },
+            containerColor = cardColor,
+            textColor = textColor
+        ) {
+            com.liangqing.photos.nas.NasSchedulePolicy.PERIOD_HOURS.forEach { hours ->
+                OptionItem(
+                    com.liangqing.photos.nas.NasSchedulePolicy.periodLabel(hours),
+                    vm.schedule.intervalHours == hours,
+                    Color(0xFF007AFF), textColor
+                ) {
+                    vm.updateSchedule(vm.schedule.copy(intervalHours = hours))
+                    showPeriodSheet = false
+                }
+            }
+        }
+    }
+
+    // r200 ④ 允许时段：全天 / 白天 / 夜间（跨午夜那支由纯函数判）。
+    if (showWindowSheet) {
+        CustomBottomSheet(
+            title = "允许时段",
+            onDismiss = { showWindowSheet = false },
+            containerColor = cardColor,
+            textColor = textColor
+        ) {
+            listOf(0 to 0, 8 to 22, 22 to 8).forEach { (start, end) ->
+                OptionItem(
+                    com.liangqing.photos.nas.NasSchedulePolicy.windowLabel(start, end),
+                    vm.schedule.startHour == start && vm.schedule.endHour == end,
+                    Color(0xFF007AFF), textColor
+                ) {
+                    vm.updateSchedule(vm.schedule.copy(startHour = start, endHour = end))
+                    showWindowSheet = false
+                }
             }
         }
     }

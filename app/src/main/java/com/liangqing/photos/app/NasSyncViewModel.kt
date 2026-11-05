@@ -88,6 +88,62 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
     )
     private val phoneDeleter = MediaStorePhoneDeleter(application.contentResolver)
 
+    // ===== r200 ④ 后台周期扫描 / ⑥ 执行断点 =====
+
+    /** 必须是 Compose state：改了偏好却不重赋值，开关会「按下去弹回去」（nasEnabled 踩过同一个坑）。 */
+    var schedule: com.liangqing.photos.nas.NasSchedule by mutableStateOf(preferences.schedule())
+        private set
+
+    fun updateSchedule(next: com.liangqing.photos.nas.NasSchedule) {
+        preferences.updateSchedule(next)
+        schedule = preferences.schedule()
+        com.liangqing.photos.nas.NasScheduleManager.apply(getApplication<Application>(), schedule)
+    }
+
+    /** ⑥ 断点只用来展示；用户不点「继续上次」，[resumeKeys] 一直是空集，执行行为零变化。 */
+    var checkpoint: com.liangqing.photos.sync.ExecutionCheckpoint by mutableStateOf(preferences.checkpoint())
+        private set
+
+    private var resumeKeys: Set<String> = emptySet()
+    private var executionTotal: Int = 0
+
+    fun offersResume(nowMillis: Long = System.currentTimeMillis()): Boolean =
+        com.liangqing.photos.sync.ExecutionCheckpointPolicy.shouldOffer(checkpoint, nowMillis)
+
+    /**
+     * 点「继续上次」：记住已兑现的身份键，**重新扫描**生成新计划（不序列化旧计划，
+     * NAS 状态可能已经变了），用户仍要看预览再确认执行 —— 符合「先看后动 / 默认不动」。
+     */
+    fun resumeLastExecution() {
+        val cp = checkpoint
+        if (!com.liangqing.photos.sync.ExecutionCheckpointPolicy.shouldOffer(cp, System.currentTimeMillis())) return
+        resumeKeys = cp.completedKeys
+        scanAndPlan()
+    }
+
+    private fun applyResumeKeys(proposal: ProposedSync): ProposedSync {
+        if (resumeKeys.isEmpty()) return proposal
+        val remaining = proposal.plan.actions.filterNot { actionIdentityKey(it) in resumeKeys }
+        return proposal.copy(plan = proposal.plan.copy(actions = remaining))
+    }
+
+    private fun actionIdentityKey(action: com.liangqing.photos.sync.SyncAction): String = when (action) {
+        is com.liangqing.photos.sync.SyncAction.MirrorNasDeletionToPhone -> action.identity.key
+        is com.liangqing.photos.sync.SyncAction.MirrorPhoneDeletionToNas -> action.identity.key
+        is com.liangqing.photos.sync.SyncAction.RewriteNasPaths -> action.identity.key
+        is com.liangqing.photos.sync.SyncAction.IndexNewOnNas -> action.identity.key
+        is com.liangqing.photos.sync.SyncAction.SkipUnresolved -> action.identity.key
+        is com.liangqing.photos.sync.SyncAction.HoldForBulkGate -> action.identity.key
+        is com.liangqing.photos.sync.SyncAction.QuarantineBacklog -> action.identity.key
+    }
+
+    private fun clearCheckpoint() {
+        preferences.clearCheckpoint()
+        checkpoint = preferences.checkpoint()
+        resumeKeys = emptySet()
+        executionTotal = 0
+    }
+
     var state: SyncUiState by mutableStateOf(SyncUiState.Idle)
         private set
 
@@ -623,17 +679,21 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
     fun confirmAndExecute() {
         val proposal = requireProposal() ?: return
         val root = activeRoot ?: return
-        val preview = buildPreview(proposal.plan, proposal.observed, proposal.scanProblems)
+        // r200 ⑥：点了「继续上次」就把已兑现的身份从本轮动作里摘掉，预览也按摘完的算。
+        val effective = applyResumeKeys(proposal)
+        val preview = buildPreview(effective.plan, effective.observed, effective.scanProblems)
         if (!preview.canExecute) {
             state = proposal.planned()
             return
         }
 
+        executionTotal = effective.plan.actions.size
         state = SyncUiState.Scanning(SyncPhase.EXECUTE)
         viewModelScope.launch {
             withClient(root) { client ->
-                val report = coordinator(client, root).apply(proposal)
+                val report = coordinator(client, root).apply(effective)
                 markSynced()
+                clearCheckpoint()
                 state = SyncUiState.Executed(report, preview)
             }
         }
@@ -968,7 +1028,14 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                 phone = phoneDeleter,
                 ledger = index,
                 photosRoot = root,
-                quarantineRoot = quarantineRoot
+                quarantineRoot = quarantineRoot,
+                onActionDone = { key ->
+                    // 只有 confirmAndExecute 这条批量执行路径记账；其它执行入口不产生断点。
+                    if (executionTotal > 0) {
+                        preferences.markExecutionDone(executionTotal, key)
+                        checkpoint = preferences.checkpoint()
+                    }
+                }
             ),
             policy = { policy },
             ignoredIdentities = { preferences.ignoredIdentities },
