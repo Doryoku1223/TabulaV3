@@ -94,6 +94,10 @@ interface MediaFeatureDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertNasContent(rows: List<NasContentFeatureRow>)
 
+    /** 写后读回用：探针的"已入库 N 条"回执，以及排查"报了命中但库里没东西"。 */
+    @Query("SELECT COUNT(*) FROM nas_content_feature")
+    suspend fun nasContentCount(): Int
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertMeta(row: ScanMetaRow)
 }

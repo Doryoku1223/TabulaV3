@@ -770,20 +770,34 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                 val url = urlFor(path)
                 val verdict = com.liangqing.photos.nas.NasTailProbe.verdict(url, authHeader(), item.sizeBytes)
                 done += 1
+                // 键必须走 nasFeatureKey：读侧（NasLiveResolver）查的是 "nasurl|<url>"，
+                // 这里以前直接写裸 URL，实测库里 147 条全对不上，等于每开一次 App 就重测一遍。
+                val cacheKey = com.liangqing.photos.nas.nasFeatureKey(url)
                 when (verdict) {
-                    true -> { hits += 1; results[url] = true }
-                    false -> results[url] = false
+                    true -> { hits += 1; results[cacheKey] = true }
+                    false -> results[cacheKey] = false
                     // 拉不到 = 不知道，不写"不是"，下次还能重测
                     null -> failed += 1
                 }
                 tailProbe = tailProbe.copy(done = done, hits = hits, failed = failed)
                 Unit
             }
-            repo.recordNasVerdicts(results)
+            val stored = repo.recordNasVerdicts(results)
+            // 回执要读回库里的条数，不能只报"测到多少"：r196 在模拟器上实测「命中 63 项」
+            // 而 `nas_content_feature` 始终 0 行 —— 结论没落库，下次开机就白测一遍。
+            android.util.Log.i(
+                "NasProbe",
+                "wrote=${results.size} stored=$stored db=" +
+                    getApplication<android.app.Application>()
+                        .getDatabasePath(com.liangqing.photos.index.MediaFeatureDatabase.FILE_NAME)
+                        .absolutePath
+            )
             tailProbe = tailProbe.copy(
                 running = false,
                 note = "测了 ${done} 项，命中 ${hits} 项" +
-                    if (failed > 0) "，$failed 项拉不到（不计入结论）。" else "。"
+                    (if (failed > 0) "，$failed 项拉不到（不计入结论）" else "") +
+                    "。已入库 $stored 条" +
+                    if (stored < results.size) "（少于本轮测出的 ${results.size} 条：结论没写进去，重启后要重测）" else "。"
             )
         }
     }

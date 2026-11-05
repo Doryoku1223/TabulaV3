@@ -31,14 +31,24 @@ class RoomMediaFeatureStore(private val dao: MediaFeatureDao) : MediaFeatureStor
     /** NAS 内容探针结论（合成键 → 是否实况）。读走内存，写才落库。 */
     val nasVerdicts: Map<String, Boolean> get() = nasCache
 
-    suspend fun recordNasVerdicts(results: Map<String, Boolean>) {
-        if (results.isEmpty()) return
+    /**
+     * 落库并读回条数。
+     *
+     * 返回值是**库里实际有多少条**，不是传进来多少条：r196 在模拟器上实测「命中 63 项」
+     * 但 `nas_content_feature` 一直 0 行，回执必须能把这种"报了却没存"当场暴露出来。
+     */
+    suspend fun recordNasVerdicts(results: Map<String, Boolean>): Int {
+        if (results.isEmpty()) return dao.nasContentCount()
         val now = System.currentTimeMillis()
         dao.upsertNasContent(results.map { (key, live) ->
             NasContentFeatureRow(key = key, isLive = live, probedAt = now)
         })
         nasCache = nasCache + results
+        return dao.nasContentCount()
     }
+
+    /** 库里实际存了多少条探针结论（回执用，不做缓存）。 */
+    suspend fun nasVerdictCount(): Int = dao.nasContentCount()
 
     val lookup: MediaFeatureLookup = MediaFeatureLookup { uri -> cache[uri] }
 

@@ -27,7 +27,8 @@ class MediaFeatureRepository private constructor(
     /** NAS 内容探针的结论（合成键 → 是否实况）。筛选走这份内存映射，不碰 IO。 */
     val nasVerdicts: Map<String, Boolean> get() = store.nasVerdicts
 
-    suspend fun recordNasVerdicts(results: Map<String, Boolean>) = store.recordNasVerdicts(results)
+    /** 落库并返回库里实际的条数（回执用）。 */
+    suspend fun recordNasVerdicts(results: Map<String, Boolean>): Int = store.recordNasVerdicts(results)
 
     suspend fun meta(): MediaFeatureMeta? = store.meta()
 
