@@ -432,7 +432,9 @@ fun CollectionScreen(
             val deepKind = filter.kind == MediaFilter.LIVE || filter.kind == MediaFilter.SCREEN_RECORDING
             Text(
                 when {
-                    deepKind -> "「实况」「屏幕录制」只认手机侧深扫结论；NAS 侧的文件判不了，会一直筛不出来。"
+                    // r210 实测更正：r196 起 NAS 侧文件也按命名（MVIMG_* 等）与已测结论判定实况，
+                    // 旧文案「NAS 侧的文件判不了，会一直筛不出来」与实际行为不符（模拟器筛出 103 项）。
+                    deepKind -> "「实况」「屏幕录制」按命名与已测结论判定；判不出的一律不列。"
                     filter.time != TimeBucket.ALL && unknown > 0 ->
                         "有 $unknown 项读不到时间，已被排除在时间筛选之外。"
                     else -> "筛选中：显示 ${shown.size} / ${entries.size} 项 · 点上方标签可改"
