@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -70,6 +71,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -231,13 +233,46 @@ fun SwipeableViewerOverlay(
         currentPageZoom = 1f
     }
 
-    // ===== 牌堆同款处置手势（r179）=====
-    // 垂直拖动进度（-1 上=删除 … 1 下=归类），0 = 无拖动。只做视觉提示，动作在拖动结束时触发。
+    // ===== 牌堆同款处置手势（r179 / r202）=====
+    // 垂直拖动进度（-1 上=删除 … 1 下=归类），0 = 无拖动。
+    // r202 起同时驱动图片跟手位移/缩放，松手飞出淡出后才执行动作；提示条也平滑收尾。
     var swipeHint by remember { mutableFloatStateOf(0f) }
+    val hintProgress by animateFloatAsState(
+        targetValue = swipeHint,
+        animationSpec = tween(durationMillis = 110),
+        label = "swipeHintFade"
+    )
+    // 与牌堆 CardStack 同款：跟手位移/缩放用普通 state（手势的受限协程作用域里不能调
+    // Animatable.snapTo 这类 suspend），飞出与回弹由 Animatable 在普通协程里跑。
+    var dragY by remember { mutableFloatStateOf(0f) }
+    var dragScale by remember { mutableFloatStateOf(1f) }
+    val flingY = remember { Animatable(0f) }
+    val flingScale = remember { Animatable(1f) }
+    val flingAlpha = remember { Animatable(1f) }
+    /** 一轮飞出动画没结束前不接第二轮手势，也不让 Pager 横滑插进来。 */
+    var isDisposing by remember { mutableStateOf(false) }
 
     val currentImage = images.getOrNull(currentIndex)
     val currentRemote = remoteItemAt(currentIndex)
     val currentKey = currentImage?.key ?: currentRemote?.key
+    val isRemotePage = currentImage == null && currentRemote != null
+    // r202：提示条与手势按「当前页」判能力，不再只看本机回调 ——
+    // 手机独有清单走 remoteItems + onDeleteEntry/onClassifyEntry，之前一条提示都画不出来。
+    val canDeleteCurrent = ViewerSwipePolicy.canDelete(
+        isRemotePage, onDeleteImage != null, onDeleteEntry != null
+    )
+    val canClassifyCurrent = ViewerSwipePolicy.canClassify(
+        isRemotePage, onClassifyImage != null, onClassifyEntry != null
+    )
+
+    // 换页（含动作回调改了列表）时把飞出变换归位，避免下一页继承上一页的透明/偏移。
+    LaunchedEffect(currentKey) {
+        dragY = 0f
+        dragScale = 1f
+        flingY.snapTo(0f)
+        flingScale.snapTo(1f)
+        flingAlpha.snapTo(1f)
+    }
 
     // 信息面板：跟随当前页。默认收起，切页时收起并重新读。
     // 远端条目：视频读文件头快照，图片只拉文件头解析 EXIF —— 都不为面板整段下载。
@@ -247,8 +282,8 @@ fun SwipeableViewerOverlay(
     var readyForDismiss by remember { mutableStateOf(false) }
     val swipeGestureEnabled = readyForDismiss &&
         currentPageZoom <= 1.05f &&
-        (onDeleteImage != null || onClassifyImage != null ||
-            onDeleteEntry != null || onClassifyEntry != null)
+        !isDisposing &&
+        (canDeleteCurrent || canClassifyCurrent)
     LaunchedEffect(currentKey) {
         val remote = currentRemote
         if (remote != null) {
@@ -437,17 +472,21 @@ fun SwipeableViewerOverlay(
             }
             .pointerInput(
                 swipeGestureEnabled, pagerState.currentPage, currentImage?.key,
-                onDeleteImage, onClassifyImage
+                onDeleteImage, onClassifyImage, onDeleteEntry, onClassifyEntry
             ) {
-                // 垂直处置手势只在「未缩放 + 入场完成 + 至少一个动作回调」时启用。
+                // 垂直处置手势只在「未缩放 + 入场完成 + 当前页确实有动作」时启用。
                 // 用 **Initial pass** 手写而不是 detectVerticalDragGestures（Main pass）：
                 // 视频页是 AndroidView（PlayerView），Main pass 下事件先被原生表面吃掉，
                 // Initial 让祖先先看到事件——垂直主导且过半阈值后才消费抢占，
                 // 未到阈值前不消费，播放器的点击/进度条交互不受影响（r181 视频手势修复）。
                 if (!swipeGestureEnabled) return@pointerInput
-                val thresholdPx = 180f
+                val thresholdPx = ViewerSwipePolicy.THRESHOLD_PX
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    if (isDisposing) {
+                        down.consume()
+                        return@awaitEachGesture
+                    }
                     var totalY = 0f
                     var totalX = 0f
                     while (true) {
@@ -462,6 +501,10 @@ fun SwipeableViewerOverlay(
                         totalY += dy
                         totalX += dx
                         swipeHint = (totalY / thresholdPx).coerceIn(-1f, 1f)
+                        // r202：拖动时图片跟手位移 + 轻微缩放，不再只有一条提示条在动。
+                        // 这里只能写普通 state：awaitEachGesture 是受限 suspend 作用域。
+                        dragY = ViewerSwipePolicy.dragOffset(totalY)
+                        dragScale = ViewerSwipePolicy.dragScale(totalY)
                         // 垂直主导且过半阈值：抢占（消费），防止视频表面把拖动吃掉
                         if (kotlin.math.abs(totalY) > thresholdPx / 2 &&
                             kotlin.math.abs(totalY) > kotlin.math.abs(totalX)
@@ -469,23 +512,61 @@ fun SwipeableViewerOverlay(
                             event.changes.forEach { it.consume() }
                         }
                     }
-                    swipeHint = 0f
-                    val page = pagerState.currentPage
-                    val image = images.getOrNull(page)
-                    val entry = remoteItems.getOrNull(page - images.size)
-                    if (kotlin.math.abs(totalY) > thresholdPx &&
-                        kotlin.math.abs(totalY) > kotlin.math.abs(totalX) * 1.2f
-                    ) {
-                        when {
-                            image != null -> {
-                                if (totalY < 0) onDeleteImage?.invoke(image)
-                                else onClassifyImage?.invoke(image)
-                            }
-                            entry != null -> {
-                                if (totalY < 0) onDeleteEntry?.invoke(entry)
-                                else onClassifyEntry?.invoke(entry)
+                    swipeHint = 0f   // hintProgress 会平滑淡出，不再"啪"地消失
+                    val isDelete = totalY < 0
+                    val actionAvailable = if (isDelete) canDeleteCurrent else canClassifyCurrent
+                    if (!ViewerSwipePolicy.shouldAct(totalY, totalX) || !actionAvailable) {
+                        // 没过阈值/这页没这个动作：从当前跟手位置弹回原位（牌堆同款 spring）。
+                        scope.launch {
+                            flingY.snapTo(dragY)
+                            flingScale.snapTo(dragScale)
+                            dragY = 0f
+                            dragScale = 1f
+                            kotlinx.coroutines.coroutineScope {
+                                launch {
+                                    flingY.animateTo(0f, spring(dampingRatio = 0.85f, stiffness = 500f))
+                                }
+                                launch {
+                                    flingScale.animateTo(1f, spring(dampingRatio = 0.85f, stiffness = 500f))
+                                }
                             }
                         }
+                        return@awaitEachGesture
+                    }
+                    // r202：飞出淡出结束才执行回调。之前是松手瞬间 invoke + 列表瞬切，
+                    // 用户看到的就是"啪一下跳到下一张"，没有过渡。
+                    isDisposing = true
+                    scope.launch {
+                        // 飞出从当前跟手位置接着走，松手那一刻不跳帧。
+                        flingY.snapTo(dragY)
+                        flingScale.snapTo(dragScale)
+                        flingAlpha.snapTo(1f)
+                        dragY = 0f
+                        dragScale = 1f
+                        val target = ViewerSwipePolicy.flingOffset(
+                            containerHeightPx.coerceAtLeast(600f), isDelete
+                        )
+                        kotlinx.coroutines.coroutineScope {
+                            launch { flingY.animateTo(target, tween(durationMillis = 220)) }
+                            launch { flingScale.animateTo(0.82f, tween(durationMillis = 220)) }
+                            launch { flingAlpha.animateTo(0f, tween(durationMillis = 180)) }
+                        }
+                        val page = pagerState.currentPage
+                        val image = images.getOrNull(page)
+                        val entry = remoteItemAt(page)
+                        when {
+                            image != null -> {
+                                if (isDelete) onDeleteImage?.invoke(image) else onClassifyImage?.invoke(image)
+                            }
+                            entry != null -> {
+                                if (isDelete) onDeleteEntry?.invoke(entry) else onClassifyEntry?.invoke(entry)
+                            }
+                        }
+                        // 归类弹窗是模态遮罩、删除会换页：把变换归位，别让下一页继承透明。
+                        flingY.snapTo(0f)
+                        flingScale.snapTo(1f)
+                        flingAlpha.snapTo(1f)
+                        isDisposing = false
                     }
                 }
             },
@@ -509,17 +590,25 @@ fun SwipeableViewerOverlay(
         HorizontalPager(
             state = pagerState,
             modifier = if (pagerOnVideo) {
-                Modifier.fillMaxSize()
+                // r195：视频页不套 graphicsLayer/clip（SurfaceView 在变换图层里会黑屏）。
+                // r202：跟手位移走布局层 offset（不创建渲染图层），缩放/淡出留给非视频页。
+                Modifier
+                    .fillMaxSize()
+                    .offset { IntOffset(0, kotlin.math.round(dragY + flingY.value).toInt()) }
             } else {
                 Modifier
+                    .offset { IntOffset(0, kotlin.math.round(dragY + flingY.value).toInt()) }
                     .graphicsLayer {
                         translationX = displayX
                         translationY = displayY
+                        scaleX = dragScale * flingScale.value
+                        scaleY = dragScale * flingScale.value
+                        alpha = flingAlpha.value
                     }
                     .size(displayWidthDp, displayHeightDp)
                     .clip(RoundedCornerShape(displayCornerRadius.dp))
             },
-            userScrollEnabled = !isMultiTouchActive && currentPageZoom <= 1.05f,
+            userScrollEnabled = !isMultiTouchActive && currentPageZoom <= 1.05f && !isDisposing,
             key = { images.getOrNull(it)?.id ?: it },
             // 添加 flingBehavior 确保滑动后对齐到页面，防止卡在两图之间
             flingBehavior = PagerDefaults.flingBehavior(
@@ -608,10 +697,12 @@ fun SwipeableViewerOverlay(
         val showInfoPill = currentImage?.isVideo != true && currentRemote?.isViewerVideo() != true
 
         // 处置手势的视觉提示：上滑时顶部淡入删除，下滑时底部淡入归类（r179）。
-        if (swipeHint != 0f && !isExiting) {
-            val upProgress = (-swipeHint).coerceIn(0f, 1f)
-            val downProgress = swipeHint.coerceIn(0f, 1f)
-            if (upProgress > 0f && onDeleteImage != null) {
+        // r202：按「当前页」判能力（本机页 / remoteItems 远端页各自认自己的回调），
+        // 并用 hintProgress 平滑收尾 —— 之前松手瞬间归零，提示条是"啪"地消失。
+        if (hintProgress != 0f && !isExiting) {
+            val upProgress = (-hintProgress).coerceIn(0f, 1f)
+            val downProgress = hintProgress.coerceIn(0f, 1f)
+            if (upProgress > 0f && canDeleteCurrent) {
                 Row(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
@@ -638,7 +729,7 @@ fun SwipeableViewerOverlay(
                     )
                 }
             }
-            if (downProgress > 0f && onClassifyImage != null) {
+            if (downProgress > 0f && canClassifyCurrent) {
                 Row(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)

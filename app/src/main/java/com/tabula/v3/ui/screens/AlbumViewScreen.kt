@@ -49,6 +49,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -1599,7 +1600,17 @@ internal fun AlbumPickerDialog(
     
     // 每个图集项高度约 72dp，最多显示 3.5 个（可以看到下面还有内容）
     val maxListHeight = 72.dp * 3.5f
-    
+
+    // r202：下滑归类弹窗淡入 + 轻微上移，接住查看器卡片让位的那段动画。
+    // 原来 Dialog 是"啪"地整块出现，与查看器的飞出过渡接不上。
+    var appeared by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { appeared = true }
+    val appearProgress by animateFloatAsState(
+        targetValue = if (appeared) 1f else 0f,
+        animationSpec = tween(durationMillis = 160),
+        label = "albumPickerAppear"
+    )
+
     androidx.compose.ui.window.Dialog(
         onDismissRequest = onDismiss,
         properties = androidx.compose.ui.window.DialogProperties(
@@ -1609,6 +1620,10 @@ internal fun AlbumPickerDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .graphicsLayer {
+                    alpha = appearProgress
+                    translationY = (1f - appearProgress) * 48f
+                }
                 .background(Color.Black.copy(alpha = 0.5f))
                 .clickable(
                     indication = null,

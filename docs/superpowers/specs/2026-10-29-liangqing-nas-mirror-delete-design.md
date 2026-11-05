@@ -3588,4 +3588,25 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
 - ⚠️ **仍待验**：① 「扫描中 N%」瞬时 hint 帧（真机重扫仅 590ms，立即 dump 也只拿到扫完态）；② 真机**深色主题**（未改用户系统主题，模拟器深浅已各截图）；③ 关 WiFi/走蜂窝的真机 A/B（模拟器 mock NAS 已 A/B：7 行不变 → 7→8 行；真机日志只佐证当前活动网络判为 `wifi=true metered=false`）；④ r175–r200 那批历史待验项按 §8 表过。
 - 出货包 两清-r201-开App自动扫描-0.53.40.apk（**包内实测** versionCode 188 / 0.53.40-liangqing）。
 
+## 202（2026-11-05）查看器处置手势：补动画过渡与提示条一致性
+
+- **需求原文**：「查看器打开具体图片，上滑删除、下滑归类缺少动画过渡，不自然。手机独有清单，上滑删除，没有提示，没有和手机图集的保持一致。排查一下」。
+- **先排查再摊 4 问**（§10 第 8 条），用户一次拍板：① 补「**拖动中的绿/蓝提示条**」（不是删完 Toast / 撤销条）；② 动画 = **跟手 + 飞出淡出**（复用牌堆 CardStack 同款）；③ 范围 = **统一组件层 SwipeableViewerOverlay + 全部调用点**；④ 下滑归类弹窗前后加**轻量过渡**。「删完回执 / 撤销」与「空 URI 静默」两种解读用户没选，本轮不修（见待办池 R202-V）。
+- **根因（代码 + 设备双重取证）**：
+  1. `SwipeableViewerOverlay.kt:614/641` 的绿/蓝拖动提示条条件只判 `onDeleteImage != null` / `onClassifyImage != null`；手机独有清单走远端条目回调 `onDeleteEntry` / `onClassifyEntry`（`CollectionPages.kt:425/432`，`images = emptyList()`）→ `swipeGestureEnabled` 为真、**手势能触发却一条提示都不画**。手机图集查看器传的是本机回调（`AlbumViewScreen.kt:368`），所以有「松手移入回收站」绿条 —— 这就是「没和手机图集保持一致」的精确位置。
+  2. `swipeHint`（:236）只驱动提示条 alpha（:611-667），**不驱动图片位移/缩放/淡出**；松手先 `swipeHint = 0f`（:472）再立刻 `invoke`（:481-486），调用方瞬间改列表（`AlbumViewScreen.kt:371-373` 直接 `viewerState = state.copy(...)`、`CollectionPages.kt:428` 直接 `viewerRemovedKeys + key`）→ 提示条啪地消失、图片啪地跳页。对比牌堆 `CardStack.kt:315-319/843-849`（dragOffsetX/Y + dragScale + dragAlpha + animateTo 飞出）与 `DeckScreen.kt:924`（UndoSnackbar），查看器这条链路一项都没复用。
+  3. 附带：`pointerInput` key（:438-440）只列本机回调，漏了 `onDeleteEntry/onClassifyEntry`。另查到 `PhoneOnlyItem.toRecycleImageFile()`（`CollectionPages.kt:689-690`）在 `uris` 为空时返回 null → `softDeleteToRecycleBin` 空列表静默 return、项却仍从列表摘除（「删完没提示」的第二种解读），**本轮未授权修，如实留白**。
+- **设备取证（修复前）**：分步 `motionevent` 注入 95px 上滑（<180px 阈值，不触发删除）→ dump 抓到「松手移入回收站」绿条，截图里蓝色图片**完全停在原位**（`.shots/r202_viewer_swipe_hint.png`）。真机前台是小红书按 §9.2 停手；模拟器 `nas_backlog_item` 只有 `NAS_ONLY|228`、`PHONE_ONLY` 0 条（结构性熔断），手机独有清单查看器无法复现。
+- **落地**：新增纯函数 `ViewerSwipePolicy`（本机/远端分别认哪组回调、0.35 阻尼跟手、最多 8% 缩放、飞出方向/幅度、过阈值 + 垂直主导判定）+ **10 条单测**（含远端页专门用例）。`SwipeableViewerOverlay`：`canDeleteCurrent/canClassifyCurrent` 按当前页判能力并接管提示条与手势开关；`hintProgress` 110ms tween 平滑收尾；拖动写普通 state（受限 suspend 作用域里不能调 `Animatable.snapTo`），松手过阈值后由 `Animatable` 并行跑 220ms 飞出/缩放 + 180ms 淡出，**动画结束才 invoke 回调**；未过阈值 spring 回弹；`isDisposing` 防重入并禁 Pager 横滑；`LaunchedEffect(currentKey)` 换页归位。**视频页只用布局层 `offset`、跳过 graphicsLayer 缩放/淡出**（r195 已定案：SurfaceView 在变换图层里会黑屏）。`AlbumPickerDialog` 加 160ms 淡入 + 48px 上移。
+- **门禁**：GATE PASS **717/0/0/8**（+10）、全量 dex `DeckScreen` **242 不变** / `SwipeableViewerOverlay` **112**（上限 255）、`aapt2` **189 / 0.53.41-liangqing** 与源码一致。
+- **设备实测（修复后，emulator-5554，深浅各一遍，全程未执行任何删除/归类动作）**：
+  - 注入 200px 上滑（手指仍按下）→ 蓝色图片**上移约 60px、缩小约 8%**，与 `dragOffset(200)=70px` / `dragScale(200)=0.92` 吻合；修复前同样操作图片纹丝不动。dump 抓到「松手移入回收站」绿条。
+  - 用「**MOVE 回原点再抬手**」把 totalY 抵消为 0 → 松手回弹归位、页码仍 5/5，证明动画可验且不触发任何处置。
+  - 下滑过阈值只弹「归类到图集」窗（`AlbumPickerDialog` 淡入），按 BACK 关闭、没执行复制。
+  - 视频页短拖动：画面正常、播放控件可见、绿条出现，**未因 offset 黑屏**（r195 红线保住了）。
+  - 浅色 / 深色各截图（`.shots/r202_*`），模拟器主题已恢复深色。
+  - ⚠️ **手机独有清单该页仍未目视**：模拟器 `PHONE_ONLY` 0 条、真机装机时前台是小红书按 §9.2 停手。该页提示条修复由代码条件 + `ViewerSwipePolicyTest` 远端页用例覆盖，**不写成设备目视通过**。
+- **真机**：按装机新规主动 `install -r` 到 **189 / 0.53.41**（`dumpsys package` 核对），只 install、未点任何 UI、未碰照片。
+- 出货包 两清-r202-查看器处置手势动画-0.53.41.apk（**包内实测** versionCode 189 / 0.53.41-liangqing）。
+
 
