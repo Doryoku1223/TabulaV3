@@ -57,7 +57,7 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.Restore
-import androidx.compose.material.icons.outlined.HelpOutline
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
@@ -974,7 +974,7 @@ private fun RecycleBinTopBar(
             // 帮助按钮
             IconButton(onClick = onHelp) {
                 Icon(
-                    imageVector = Icons.Outlined.HelpOutline,
+                    imageVector = Icons.AutoMirrored.Outlined.HelpOutline,
                     contentDescription = "帮助",
                     tint = secondaryTextColor,
                     modifier = Modifier.size(22.dp)

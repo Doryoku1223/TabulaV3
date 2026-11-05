@@ -54,7 +54,7 @@ import androidx.compose.material.icons.outlined.TextFormat
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Vibration
 import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material.icons.outlined.MenuBook
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.PanTool
@@ -413,7 +413,7 @@ fun SettingsScreen(
                 Divider(isDarkTheme)
                 
                 SettingsItem(
-                    icon = Icons.Outlined.MenuBook,
+                    icon = Icons.AutoMirrored.Outlined.MenuBook,
                     iconTint = Color(0xFF30D158), // Green
                     title = "使用教程",
                     value = "",

@@ -1221,7 +1221,7 @@ fun SwipeableCardStack(
                                         startOffset.y / size.height.toFloat()
                                     )
                                     debugCardStackLog(
-                                        "dragStart shuffle idx=$currentIndex img=${currentImage?.id} " +
+                                        "dragStart shuffle idx=$currentIndex img=${currentImage.id} " +
                                             "trans=$isTransitioning locked=$lockedDirection hasPrev=$hasPrev hasNext=$hasNext"
                                     )
                                 },
@@ -2929,7 +2929,7 @@ private fun DrawModeCardStack(
                                         startOffset.y / size.height.toFloat()
                                     )
                                     debugCardStackLog(
-                                        "dragStart draw idx=${drawState.currentIndex} img=${centerCard?.id} " +
+                                        "dragStart draw idx=${drawState.currentIndex} img=${centerCard.id} " +
                                             "drawTrans=$isDrawTransitioning recallTrans=$isRecallTransitioning " +
                                             "locked=$lockedDirection"
                                     )

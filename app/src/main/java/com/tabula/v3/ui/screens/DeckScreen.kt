@@ -433,7 +433,7 @@ fun DeckScreen(
             cleanupId = selectedCleanupMonth?.cleanupAlbumId
             cleanupImages = selectedCleanupMonth?.images ?: emptyList()
         } else if (!isMonthCleanupMode && selectedCleanupAlbum != null) {
-            val album = selectedCleanupAlbum!!
+            val album = selectedCleanupAlbum
             cleanupId = album.id
             cleanupImages = resolveAlbumCleanupImages(album, cleanupPool)
         } else {
@@ -487,7 +487,7 @@ fun DeckScreen(
                 cleanupName = selectedCleanupMonth?.displayName
             } else if (!isMonthCleanupMode && selectedCleanupAlbum != null) {
                 // 图集清理模式
-                val album = selectedCleanupAlbum!!
+                val album = selectedCleanupAlbum
                 cleanupId = album.id
                 cleanupImages = resolveAlbumCleanupImages(album, cleanupPool)
                 cleanupName = album.name
@@ -757,7 +757,7 @@ fun DeckScreen(
                     cleanupImages = selectedCleanupMonth?.images ?: emptyList()
                 } else if (!isMonthCleanupMode && selectedCleanupAlbum != null) {
                     // 图集清理模式
-                    val album = selectedCleanupAlbum!!
+                    val album = selectedCleanupAlbum
                     cleanupId = album.id
                     cleanupImages = resolveAlbumCleanupImages(album, cleanupPool)
                 } else {

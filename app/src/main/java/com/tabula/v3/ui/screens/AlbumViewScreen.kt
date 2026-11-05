@@ -58,7 +58,7 @@ import androidx.compose.material.icons.outlined.FilterAlt
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.DriveFileMove
+import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -337,10 +337,11 @@ fun AlbumViewScreen(
                     { excluded: Boolean -> callback(currentAlbum.id, excluded) }
                 },
                 isExcludedFromRecommend = isAlbumExcludedFromRecommend?.invoke(currentAlbum.id) ?: false,
-                onSetCover = if (onUpdateAlbum != null) { imageId ->
+                // onUpdateAlbum 是非空参数（r207 清理恒真判空警告），直接给 lambda。
+                onSetCover = { imageId ->
                     val updatedAlbum = currentAlbum.copy(coverImageId = imageId)
                     onUpdateAlbum(updatedAlbum)
-                } else null,
+                },
                 onNavigateBack = onNavigateBack,
                 albums = albums,
                 allImages = allImages,
@@ -1181,7 +1182,7 @@ private fun AlbumContentView(
                 }
                 if (onMoveToAlbum != null) {
                     com.tabula.v3.ui.components.BatchActionItem(
-                        icon = Icons.Outlined.DriveFileMove,
+                        icon = Icons.AutoMirrored.Outlined.DriveFileMove,
                         label = "移动到图集",
                         tint = Color(0xFF007AFF),
                         onClick = {

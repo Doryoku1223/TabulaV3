@@ -677,8 +677,8 @@ class SystemAlbumSyncManager private constructor(private val context: Context) {
             // 这样可以确保下载的照片、截屏等没有拍摄时间的图片也能保持正确的时间显示
             // 注意：DATE_TAKEN 是毫秒，DATE_MODIFIED 是秒，需要转换
             val effectiveDateTaken: Long = when {
-                dateTaken != null && dateTaken!! > 0 -> dateTaken!!
-                dateModified != null && dateModified!! > 0 -> dateModified!! * 1000  // 秒转毫秒
+                dateTaken != null && dateTaken > 0 -> dateTaken
+                dateModified != null && dateModified > 0 -> dateModified * 1000  // 秒转毫秒
                 else -> System.currentTimeMillis()  // 最后的备选
             }
             
@@ -1118,8 +1118,8 @@ class SystemAlbumSyncManager private constructor(private val context: Context) {
             // 当 DATE_TAKEN 无效时，使用 DATE_MODIFIED 作为替代
             // DATE_TAKEN 是毫秒，DATE_MODIFIED 是秒
             val effectiveDateTaken: Long = when {
-                dateTaken != null && dateTaken!! > 0 -> dateTaken!!
-                dateModified != null && dateModified!! > 0 -> dateModified!! * 1000
+                dateTaken != null && dateTaken > 0 -> dateTaken
+                dateModified != null && dateModified > 0 -> dateModified * 1000
                 else -> System.currentTimeMillis()
             }
             

@@ -27,8 +27,8 @@ import androidx.compose.material.icons.outlined.Shuffle
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.TrendingDown
-import androidx.compose.material.icons.outlined.TrendingUp
+import androidx.compose.material.icons.automirrored.outlined.TrendingDown
+import androidx.compose.material.icons.automirrored.outlined.TrendingUp
 import androidx.compose.material.icons.rounded.SwipeRight
 import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material3.Button
@@ -778,7 +778,7 @@ private fun RecommendModePage(
         Spacer(modifier = Modifier.height(12.dp))
         
         iOS18OptionCard(
-            icon = Icons.Outlined.TrendingDown,
+            icon = Icons.AutoMirrored.Outlined.TrendingDown,
             title = "由大到小",
             description = "按文件占用从大往小过，腾空间时先处理最贵的几张",
             isSelected = selected == RecommendMode.SIZE_DESC,
@@ -791,7 +791,7 @@ private fun RecommendModePage(
         Spacer(modifier = Modifier.height(12.dp))
         
         iOS18OptionCard(
-            icon = Icons.Outlined.TrendingUp,
+            icon = Icons.AutoMirrored.Outlined.TrendingUp,
             title = "由小到大",
             description = "按文件占用从小到大过，先把零碎的清完",
             isSelected = selected == RecommendMode.SIZE_ASC,

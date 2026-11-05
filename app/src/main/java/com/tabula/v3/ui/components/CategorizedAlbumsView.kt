@@ -33,7 +33,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.CloudDone
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Rule
+import androidx.compose.material.icons.automirrored.outlined.Rule
 import androidx.compose.material.icons.outlined.Smartphone
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material3.Icon
@@ -959,7 +959,7 @@ internal fun NasGalleryTile(
                         imageVector = when (row.kind) {
                             com.liangqing.photos.deck.DeckListKind.NAS_ONLY -> Icons.Outlined.CloudDone
                             com.liangqing.photos.deck.DeckListKind.PHONE_ONLY -> Icons.Outlined.Smartphone
-                            com.liangqing.photos.deck.DeckListKind.SIZE_MISMATCH -> Icons.Outlined.Rule
+                            com.liangqing.photos.deck.DeckListKind.SIZE_MISMATCH -> Icons.AutoMirrored.Outlined.Rule
                             com.liangqing.photos.deck.DeckListKind.QUARANTINE -> Icons.Outlined.Lock
                         },
                         contentDescription = null,

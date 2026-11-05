@@ -42,7 +42,7 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.CloudDone
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Rule
+import androidx.compose.material.icons.automirrored.outlined.Rule
 import androidx.compose.material.icons.outlined.Smartphone
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material3.AlertDialog
@@ -927,7 +927,7 @@ fun AlbumCleanupScopePage(
                                 // 全局模式不会到达这里，因为 showStartButton 为 false
                             }
                             CleanupMode.ALBUM -> {
-                                if (isAlbumCompleted && singleAlbum != null) {
+                                if (singleAlbum != null && isAlbumCompleted) {
                                     // 已完成的图集，显示确认弹窗
                                     pendingResetAlbum = singleAlbum
                                     showResetConfirmDialog = true
@@ -937,7 +937,8 @@ fun AlbumCleanupScopePage(
                             }
                             CleanupMode.NAS -> onStartNasCleanup?.invoke()
                             CleanupMode.MONTH -> {
-                                if (isMonthCompleted && singleMonth != null) {
+                                // 条件顺序：isMonthCompleted 蕴含 singleMonth 非空，先判它反而报「恒真」警告。
+                                if (singleMonth != null && isMonthCompleted) {
                                     // 已完成的月份，显示确认弹窗
                                     pendingResetMonth = singleMonth
                                     showResetConfirmDialog = true
@@ -1696,7 +1697,7 @@ private fun NasKindListItem(
     val icon = when (kind) {
         com.liangqing.photos.deck.DeckListKind.NAS_ONLY -> Icons.Outlined.CloudDone
         com.liangqing.photos.deck.DeckListKind.PHONE_ONLY -> Icons.Outlined.Smartphone
-        com.liangqing.photos.deck.DeckListKind.SIZE_MISMATCH -> Icons.Outlined.Rule
+        com.liangqing.photos.deck.DeckListKind.SIZE_MISMATCH -> Icons.AutoMirrored.Outlined.Rule
         com.liangqing.photos.deck.DeckListKind.QUARANTINE -> Icons.Outlined.Lock
     }
     val bg = when {

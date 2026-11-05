@@ -3664,3 +3664,15 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
 - **门禁**：GATE PASS **736/0/0/8**、全量 dex `DeckScreen` **242 不变** / `MonthCalendarCard` **160**、`aapt2` **192 / 0.53.44-liangqing** 与源码一致。
 - **设备实测**：模拟器深色月历头新文案确认（纯文案改动，按口径不跑双主题）。
 - 出货包 两清-r206-月份文案统一-0.53.44.apk（**包内实测** versionCode 192 / 0.53.44-liangqing）。
+
+## 207（2026-11-06）代码结构轮：编译警告清仓（主源码 20→15，剩余全为有意保留）（193/0.53.45）
+
+- **考古更正两条挂账**：① r161「GenieEffect 等 4 文件 6 死符号留 Edit 手工删」——**r199 已清完**（各位置留有「r199：…已清除」标记注释，grep 实锤）；② r187「AlbumViewScreen 死弹窗 showDeleteEmptyConfirm」——代码中已不存在（0 命中）。历史挂账核对后再动手，别重复清理。
+- **警告清仓**（`--rerun-tasks` 全量编译才报全，增量编译只报部分文件——本轮第一次清单就是不全的）：
+  - **恒真判空 3 处**：`AlbumViewScreen:340` 的 `if (onUpdateAlbum != null)`（参数本是非空 `(Album) -> Unit`，直接给 lambda）；`AlbumCleanupScopePage` 图集/月份两分支 `isXxxCompleted && singleXxx != null` 改条件顺序（isXxxCompleted 蕴含非空，先判它反而报恒真）。
+  - **多余 `!!`/`?.` 11 处**：DeckScreen 3 处 `selectedCleanupAlbum!!`（判空分支内已 smart-cast）、CardStack 2 处日志 `currentImage?.id`/`centerCard?.id`、SystemAlbumSyncManager 两块 when 的 `dateTaken!!`/`dateModified!!` 各 4 个、NasSyncScreen `state.probe!!`、CalendarRangePicker `result.throwable?.message`。
+  - **AutoMirrored 图标 7 处**：MenuBook/HelpOutline/TrendingDown/TrendingUp/DriveFileMove/Rule×2（CategorizedAlbumsView 与 ScopePage 各一；import 同步换 automirrored.outlined）。
+- **有意保留的 15 处（行为风险，别当噪音清）**：Room `fallbackToDestructiveMigration`（r198 有意策略）、`AlbumMapping.mappings` deprecated 标记（r157 考古定论）、EXIF `getLatLong/LATITUDE/LONGITUDE/getFromLocation`（r121 起 GPS 链路钉旧行为，迁移需重验）、GenieEffect `inDither/inPurgeable/inInputShareable`（解码行为）、`AlbumUsageTracker:367` Java type mismatch Nothing?（真隐患但改动涉行为，待专项）。
+- **门禁**：GATE PASS **736/0/0/8**（零测试改动）、全量 dex `DeckScreen` **242 不变** / `MonthCalendarCard` 160 / `AlbumCleanupScopePage` 175、`aapt2` **193 / 0.53.45-liangqing** 与源码一致。
+- **冒烟**：模拟器安装启动正常（牌堆渲染、crash buffer 0）；纯代码删除无 UI 变化，不跑双主题。
+- 出货包 两清-r207-编译警告清理-0.53.45.apk（**包内实测** versionCode 193 / 0.53.45-liangqing）。

@@ -530,7 +530,7 @@ fun NasSyncScreen(
 
                     state.probe?.firstFailure?.let {
                         SettingsGroup(cardColor) {
-                            ProbeCard(state.probe!!, textColor, secondaryTextColor)
+                            ProbeCard(state.probe, textColor, secondaryTextColor)
                         }
                     }
 

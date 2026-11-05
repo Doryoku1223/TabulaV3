@@ -429,7 +429,7 @@ private fun CalendarDayCell(
                                 onError = { _, result ->
                                     android.util.Log.w(
                                         "MonthCalendar",
-                                        "cover load failed: ${result.throwable?.message} uri=${summary.coverUri}"
+                                        "cover load failed: ${result.throwable.message} uri=${summary.coverUri}"
                                     )
                                 }
                             )
