@@ -3370,3 +3370,41 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
   另外宿主 `com.tdashcam.studio` 会抢前台（`pm disable-user` 后正常）。验证脚本必须
   先确认 `mCurrentFocus` 是两清再点。
 - 出货包 两清-r195-查看器视频整屏与NAS段扫描-0.53.34.apk（versionCode 182）。
+
+196. ✅ **r196（用户拍板「A 全量接线 + C1/C4 + 先跑探针再决定 C + ③ 统一参与筛选」）NAS 侧实况/录屏识别**
+- **缘起**：用户问「扫描 NAS 可以把 NAS 里的『实况/屏幕录制』一起扫描了吗」。查清三件事：
+  ① 判定主信号本来就是**命名/目录**（`CheapFeatureHints`：`mvimg_`、`motionphoto`、`live_photo`、
+     `screenrecord`、`录屏`…），因为实测 `burst_id`/`photo_burst_ids` 在 API 33/36 上压根不是合法列；
+  ② 但 NAS 清单页只按**本机 URI** 查结论（`CollectionPages.kt:274/459`），「NAS 独有」在手机上没有副本
+     → 整批回 null，哪怕文件名就叫 `MVIMG_20250712_123456.jpg`；
+  ③ 远端没有「归属应用」列，所以**录屏在 NAS 侧只能认命名**。
+- **量级实测**（只读查 App 自己的 NAS 快照表 `nas_dir_snapshot_file`，30259 项）：
+  命名规则立刻能认出 **10183 张 `MVIMG_*`**（+`live_photo` 12、`livephoto` 1、录屏关键字 1）；
+  jpg/jpeg 候选 28965，命名判不出的 **18783**，其中 >1MB 的 **10734**；
+  `MVIMG_*.mp4` **0**、同名（图+视频 basename 相同且同目录）配对 **0** → **方案 B 否决**（这份 NAS 上没有配对形态）。
+- **改动**：
+  ① `NasMediaFeatureRules`（纯函数）：命名命中=是 → 内容结论 → 候选未测=**null（不知道）** →
+     非候选（png/视频/别的扩展名）=否。命名命中**优先于**探针的否定结论，同一条文件不该有两个答案。
+  ② `NasLiveResolver` + `NasTailProbe`：缓存键用**下载 URL**（与缩略图缓存同源，NAS 条目根本没有 MediaStore URI）；
+     内容探针只拉尾部 64KB（`Range: bytes=<size-65536>-<size-1>`），**只认 206**，
+     服务器忽略 Range 回 200 整份时直接放弃（不能把整份大文件读进内存）；拉不到=不知道，不写"不是"。
+  ③ `MotionPhotoTail.hasEmbeddedVideo(tail)`（纯函数）：认 `ftyp` + 视频 major brand
+     （`isom/mp41/mp42/m4v /qt  /3gp4…`）或 XMP 里的 `MicroVideo` 标记；只看到 `ftyp` 而 brand 不认识 → 不算。
+  ④ Room：新增 `nas_content_feature(key, isLive, probedAt)`，**版本 2→3**（该库本就配了破坏性迁移，
+     是可重建缓存）。这张表**要存"测过但不是"**——否则每次浏览都会重拉同一批尾部字节。
+  ⑤ 接线：`NasOnlyCollectionScreen` / `PhoneOnlyCollectionScreen` / `SizeMismatchCollectionScreen`
+     三处 entries 都改成「本机结论优先，查不到再按命名+内容判」；角标与筛选自动跟着走
+     （`CollectionEntry.badgeLabels()` 与 `CollectionFilters` 都读同一份 entry）。
+  ⑥ 抽样自检：`NasSyncViewModel.runTailProbe(sampleSize = 200)` + NAS 同步页一行
+     「抽样检测实况（200 项）」按钮，当场显示 `已测 x / 200 · 命中 y · 拉不到 z` 与结论文案。
+     **先抽样再决定要不要开"浏览即测"**：全量是 1.8 万次 Range 下载，收益未知。
+- **③ 的边界（如实）**：整理范围→类型对本机条目一直走本机深扫（未变）；
+  NAS 条目进牌堆走 `DeckMediaSource.filterByKinds`，**按清单类筛、不按媒体类型筛**（既有行为，不是本轮漏做），
+  所以 NAS 侧的实况筛选发生在四清单页那一层 —— 本轮已接。
+- **门禁**：GATE PASS **657/0/0/8**（+14 条 `NasMediaFeatureRulesTest`，含三态与探针合成用例）、
+  assembleDebug 全量、全 dex 最高 `DeckScreen` 242 不变、aapt2 **183 / 0.53.35**、模拟器已装。
+- **未验（诚实）**：设备目视**没做到** —— 模拟器上 NAS 同步处于**关闭**状态，设置页只渲染
+  「启用 NAS 同步」那一行，`TailProbeRow` 所在的同步结果区根本不出现；要验必须先启用并跑一次
+  30k 项扫描，而这台模拟器连的是**真 NAS**，启用+扫描虽只读，仍等用户点头（或真机装包后由他自己看命中率）。
+  C1（浏览即测）与 C4（本页按钮）**按约定等探针命中率出来再开**：≥1% 才做，≈0 就只留 A。
+- 出货包 两清-r196-NAS实况识别-0.53.35.apk（versionCode 183）。

@@ -17,10 +17,27 @@ class RoomMediaFeatureStore(private val dao: MediaFeatureDao) : MediaFeatureStor
     @Volatile
     private var cache: Map<String, MediaFeature> = emptyMap()
 
+    /** NAS 内容探针的结论。表小（只有真测过的条目），跟本机那份一样整表进内存。 */
+    @Volatile
+    private var nasCache: Map<String, Boolean> = emptyMap()
+
     suspend fun reload() {
         cache = dao.all().associate { row ->
             row.uri to MediaFeature(row.isLive, row.isScreenRecording)
         }
+        nasCache = dao.nasContentAll().associate { it.key to it.isLive }
+    }
+
+    /** NAS 内容探针结论（合成键 → 是否实况）。读走内存，写才落库。 */
+    val nasVerdicts: Map<String, Boolean> get() = nasCache
+
+    suspend fun recordNasVerdicts(results: Map<String, Boolean>) {
+        if (results.isEmpty()) return
+        val now = System.currentTimeMillis()
+        dao.upsertNasContent(results.map { (key, live) ->
+            NasContentFeatureRow(key = key, isLive = live, probedAt = now)
+        })
+        nasCache = nasCache + results
     }
 
     val lookup: MediaFeatureLookup = MediaFeatureLookup { uri -> cache[uri] }

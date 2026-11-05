@@ -719,6 +719,75 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
     fun urlFor(nasPath: String): String =
         preferences.endpoint.trimEnd('/') + nasPath.split('/').joinToString("/") { android.net.Uri.encode(it) }
 
+    /**
+     * r196 内容探针的抽样自检状态。
+     *
+     * 为什么先抽样而不是全量：命名规则判不出的 jpg/jpeg 实测有 18783 项，全量就是 1.8 万次
+     * Range 下载，而收益未知 —— 命中率出来才值得开"浏览到哪测到哪"。
+     * 只读：一个字节都不往 NAS 写。
+     */
+    data class TailProbeState(
+        val running: Boolean = false,
+        val done: Int = 0,
+        val total: Int = 0,
+        val hits: Int = 0,
+        val failed: Int = 0,
+        val note: String? = null
+    )
+
+    var tailProbe by mutableStateOf(TailProbeState())
+        private set
+
+    /**
+     * 抽样内容探针：从「NAS 独有」里挑命名判不出、体积够大的 jpg/jpeg，随机取 [sampleSize] 项，
+     * 每项只拉尾部 64 KB 找内嵌 MP4/QuickTime 头，结论写进缓存（含"测过但不是"，下次不再重复下载）。
+     */
+    fun runTailProbe(sampleSize: Int = 200) {
+        if (tailProbe.running) return
+        val repo = com.tabula.v3.data.media.MediaFeatureRepository.get(getApplication())
+        val resolver = com.liangqing.photos.nas.NasLiveResolver(repo.nasVerdicts)
+        val candidates = currentBacklog?.nasOnly.orEmpty().filter { item ->
+            val name = item.identity.key.substringBeforeLast('@')
+            val path = item.paths.firstOrNull().orEmpty()
+            resolver.needsContentProbe(urlFor(path), path, name, item.sizeBytes)
+        }.shuffled().take(sampleSize)
+        if (candidates.isEmpty()) {
+            tailProbe = TailProbeState(
+                note = "没有需要测的项：命名规则已经认出全部实况，或没有够大的 jpg/jpeg 可测。"
+            )
+            return
+        }
+        tailProbe = TailProbeState(running = true, total = candidates.size)
+        viewModelScope.launch {
+            var done = 0
+            var hits = 0
+            var failed = 0
+            val results = mutableMapOf<String, Boolean>()
+            // 计数在这里直接累加是安全的：mapLimited 的 async 跑在调用方上下文（Main.immediate），
+            // 四个任务只是交错、并不并行，下载本身在 NasTailProbe 内部切到 IO。
+            com.liangqing.photos.nas.mapLimited(candidates, limit = 4) { item ->
+                val path = item.paths.firstOrNull().orEmpty()
+                val url = urlFor(path)
+                val verdict = com.liangqing.photos.nas.NasTailProbe.verdict(url, authHeader(), item.sizeBytes)
+                done += 1
+                when (verdict) {
+                    true -> { hits += 1; results[url] = true }
+                    false -> results[url] = false
+                    // 拉不到 = 不知道，不写"不是"，下次还能重测
+                    null -> failed += 1
+                }
+                tailProbe = tailProbe.copy(done = done, hits = hits, failed = failed)
+                Unit
+            }
+            repo.recordNasVerdicts(results)
+            tailProbe = tailProbe.copy(
+                running = false,
+                note = "测了 ${done} 项，命中 ${hits} 项" +
+                    if (failed > 0) "，$failed 项拉不到（不计入结论）。" else "。"
+            )
+        }
+    }
+
     /** Basic 头只在内存里拼，绝不写日志。 */
     fun authHeader(): String =
         "Basic " + android.util.Base64.encodeToString(

@@ -67,6 +67,20 @@ import java.time.ZoneId
  * 只有取数、缩略图来源和批量动作不同 —— 这三处本来就不该长得一样，其余都该一样。
  */
 
+/**
+ * NAS 侧条目的「实况 / 屏幕录制」结论从哪来（r196 方案 A）。
+ *
+ * 本机有副本时沿用本机深扫结论（那份认归属应用，更准）；没有副本时按**命名/目录**判 ——
+ * 以前这一律回 null，于是「NAS 独有」里 10183 张 `MVIMG_*` 既筛不出也画不出角标，
+ * 而 PROPFIND 早就把文件名给我们了，判出来零流量。
+ */
+@Composable
+internal fun rememberNasLiveResolver(): com.liangqing.photos.nas.NasLiveResolver {
+    val context = LocalContext.current
+    val repo = remember { com.tabula.v3.data.media.MediaFeatureRepository.get(context) }
+    return remember(repo.nasVerdicts) { com.liangqing.photos.nas.NasLiveResolver(repo.nasVerdicts) }
+}
+
 @Composable
 fun NasOnlyCollectionScreen(onBack: () -> Unit) {
     val vm: NasSyncViewModel = nasSyncViewModel()
@@ -77,6 +91,7 @@ fun NasOnlyCollectionScreen(onBack: () -> Unit) {
     var viewingRect by remember { mutableStateOf(com.tabula.v3.ui.components.SourceRect()) }
 
     val byId = remember(items) { items.associateBy { it.identity.key } }
+    val nasLive = rememberNasLiveResolver()
 
     CollectionScreen(
         title = "NAS 独有",
@@ -85,9 +100,11 @@ fun NasOnlyCollectionScreen(onBack: () -> Unit) {
         } else {
             "这 ${items.size} 项 NAS 上有、手机上没有。隔离 = 把 NAS 上的文件搬进隔离区，随时可还原。"
         },
-        entries = remember(items) {
+        entries = remember(items, nasLive) {
             items.map { item ->
                 val name = item.identity.key.substringBeforeLast('@')
+                val path = item.paths.firstOrNull().orEmpty()
+                val url = item.paths.firstOrNull()?.let { runCatching { vm.urlFor(it) }.getOrNull() }
                 CollectionEntry(
                     id = item.identity.key,
                     title = name,
@@ -98,7 +115,9 @@ fun NasOnlyCollectionScreen(onBack: () -> Unit) {
                     sizeBytes = item.sizeBytes,
                     timeMillis = item.lastModifiedMillis,
                     relativePath = item.paths.firstOrNull(),
-                    mimeType = mimeFromName(name)
+                    mimeType = mimeFromName(name),
+                    isLive = nasLive.live(url, path, name, item.sizeBytes),
+                    isScreenRecording = nasLive.screenRecording(path, name)
                 )
             }
         },
@@ -236,6 +255,7 @@ fun PhoneOnlyCollectionScreen(
     var showClassifyPicker by remember { mutableStateOf(false) }
     val isDarkTheme = LocalIsDarkTheme.current
     val viewerItems = items.filter { it.identity.key !in viewerRemovedKeys }
+    val nasLive = rememberNasLiveResolver()
 
     val byId = remember(items) { items.associateBy { it.identity.key } }
     val blockNotice = blockedListNotice(backlog?.block)
@@ -249,10 +269,13 @@ fun PhoneOnlyCollectionScreen(
             else -> "这 ${items.size} 项手机上有、NAS 上没有。可能从没备份过，也可能你在 NAS 上删掉了它们 —— 只有你自己能分辨。" +
                 "删除会先进 App 回收站，与手机图集一致；清空回收站时才会移入系统最近删除。"
         },
-        entries = remember(items, featureLookup) {
+        entries = remember(items, featureLookup, nasLive) {
             items.map { item ->
                 val name = item.identity.key.substringBeforeLast('@')
+                // 手机上有副本 → 本机深扫结论优先（那份认归属应用，更准）；查不到再按命名判。
                 val feature = item.uris.firstOrNull()?.let { featureLookup.lookup(it) }
+                val path = item.relativePaths.firstOrNull().orEmpty()
+                val size = com.liangqing.photos.sync.Identities.sizeBytesOf(item.identity)
                 CollectionEntry(
                     id = item.identity.key,
                     title = name,
@@ -260,12 +283,12 @@ fun PhoneOnlyCollectionScreen(
                         " · " + formatBytes(com.liangqing.photos.sync.Identities.sizeBytesOf(item.identity) ?: 0L) +
                         " · " + formatStamp(item.takenAtMillis),
                     isVideo = item.mediaType == MediaType.VIDEO,
-                    sizeBytes = com.liangqing.photos.sync.Identities.sizeBytesOf(item.identity),
+                    sizeBytes = size,
                     timeMillis = item.takenAtMillis,
                     relativePath = item.relativePaths.firstOrNull(),
                     mimeType = mimeFromName(name),
-                    isLive = feature?.isLive,
-                    isScreenRecording = feature?.isScreenRecording
+                    isLive = feature?.isLive ?: nasLive.live(null, path, name, size),
+                    isScreenRecording = feature?.isScreenRecording ?: nasLive.screenRecording(path, name)
                 )
             }
         },
@@ -447,6 +470,7 @@ fun SizeMismatchCollectionScreen(
     var viewingRect by remember { mutableStateOf(com.tabula.v3.ui.components.SourceRect()) }
 
     val byId = remember(items) { items.associateBy { it.nasIdentity.key + "|" + it.phoneIdentity.key } }
+    val nasLive = rememberNasLiveResolver()
     val blockNotice = blockedListNotice(backlog?.block)
 
     CollectionScreen(
@@ -454,9 +478,11 @@ fun SizeMismatchCollectionScreen(
         subtitle = if (blockNotice != null) "本轮被熔断，这份清单先不给。" else
             "这 ${items.size} 组同名但字节数不同，多半是备份时被重编码过，所以被算成了两条身份。" +
                 "它们不会被自动处理；需要时把 NAS 上的旧版本移进隔离区，手机那份不动。",
-        entries = remember(items, featureLookup) {
+        entries = remember(items, featureLookup, nasLive) {
             items.map { item ->
+                // 这一组两侧都有副本，本机结论优先；查不到才按命名判。
                 val feature = item.phoneUris.firstOrNull()?.let { featureLookup.lookup(it) }
+                val path = item.phoneRelativePaths.firstOrNull().orEmpty()
                 CollectionEntry(
                     id = item.nasIdentity.key + "|" + item.phoneIdentity.key,
                     title = item.displayName,
@@ -467,8 +493,10 @@ fun SizeMismatchCollectionScreen(
                     timeMillis = item.timeMillis,
                     relativePath = item.phoneRelativePaths.firstOrNull(),
                     mimeType = mimeFromName(item.displayName),
-                    isLive = feature?.isLive,
+                    isLive = feature?.isLive
+                        ?: nasLive.live(null, path, item.displayName, item.nasSizeBytes),
                     isScreenRecording = feature?.isScreenRecording
+                        ?: nasLive.screenRecording(path, item.displayName)
                 )
             }
         },

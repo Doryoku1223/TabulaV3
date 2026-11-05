@@ -42,6 +42,22 @@ data class ScanMetaRow(
     val hits: Int
 )
 
+/**
+ * NAS 侧「内容探针」的结论。
+ *
+ * 与上面那张 `media_feature` 分开是有意的：
+ * - 那张**只存命中**、每轮全量替换，因为本机探针 1.4 秒就能重扫一遍；
+ * - 这张存的是**远端测过**的结论（含"测过但不是"），因为一次探测 = 一次 Range 下载，
+ *   不记"不是"就会每次浏览都重拉同一批尾部字节。
+ * 主键是合成键 `webdav|<scope>|<path>`，不是 MediaStore URI —— NAS 独有项在手机上根本没有副本。
+ */
+@Entity(tableName = "nas_content_feature")
+data class NasContentFeatureRow(
+    @PrimaryKey val key: String,
+    val isLive: Boolean,
+    val probedAt: Long
+)
+
 @Dao
 interface MediaFeatureDao {
 
@@ -67,6 +83,17 @@ interface MediaFeatureDao {
     @Query("SELECT * FROM scan_meta WHERE id = 1")
     suspend fun meta(): ScanMetaRow?
 
+    // ===== NAS 内容探针结论（见 NasContentFeatureRow 的注释：这张要存"测过但不是"）=====
+
+    @Query("SELECT * FROM nas_content_feature")
+    suspend fun nasContentAll(): List<NasContentFeatureRow>
+
+    @Query("SELECT * FROM nas_content_feature WHERE `key` = :key LIMIT 1")
+    suspend fun nasContent(key: String): NasContentFeatureRow?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertNasContent(rows: List<NasContentFeatureRow>)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertMeta(row: ScanMetaRow)
 }
@@ -75,10 +102,14 @@ interface MediaFeatureDao {
  * 特征缓存单独一个库文件。
  *
  * 不跟 NAS 索引同库是有意的：这张表是**可重建的缓存**，加字段时可以直接删库重扫
- * （[MediaFeatureDatabase] 就是这么做的：版本 2 起走破坏性迁移）；
+ * （[MediaFeatureDatabase] 就是这么做的：版本 2 起走破坏性迁移，版本 3 加了 NAS 内容探针表）；
  * 而 NAS 索引是同步基线，误删一次就要重建基线并触发熔断。
  */
-@Database(entities = [MediaFeatureRow::class, ScanMetaRow::class], version = 2, exportSchema = false)
+@Database(
+    entities = [MediaFeatureRow::class, ScanMetaRow::class, NasContentFeatureRow::class],
+    version = 3,
+    exportSchema = false
+)
 abstract class MediaFeatureDatabase : RoomDatabase() {
 
     abstract fun features(): MediaFeatureDao

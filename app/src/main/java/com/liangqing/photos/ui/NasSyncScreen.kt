@@ -398,6 +398,7 @@ fun NasSyncScreen(
                 )
             }
             PrunedDirectoriesNote(vm.lastPrunedDirectories, secondaryTextColor)
+            TailProbeRow(vm, secondaryTextColor)
 
             when (state) {
                 is SyncUiState.MissingConfiguration ->
@@ -1079,6 +1080,47 @@ private fun formatSyncStamp(millis: Long): String =
     java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date(millis))
 
 /** 剪枝只报数字时，用户没法核对「到底哪些目录被当成没变」。收起态只占一行。 */
+/**
+ * r196 内容探针的抽样自检。
+ *
+ * 命名规则认不出的那批 NAS 实况，只能靠拉文件尾部确认；但全量是 1.8 万次下载，
+ * 所以先抽 200 项量出命中率，再决定要不要开"浏览到哪测到哪"。
+ * **只读**：一个字节都不往 NAS 写，也不动任何清单。
+ */
+@Composable
+private fun TailProbeRow(vm: NasSyncViewModel, color: Color) {
+    val probe = vm.tailProbe
+    Column {
+        TextButton(
+            onClick = { vm.runTailProbe() },
+            enabled = !probe.running
+        ) {
+            Text(
+                if (probe.running) "正在抽样检测…" else "抽样检测实况（200 项）",
+                fontSize = LqFont.Caption,
+                color = color
+            )
+        }
+        if (probe.total > 0) {
+            Text(
+                "已测 ${probe.done} / ${probe.total} · 命中 ${probe.hits}" +
+                    if (probe.failed > 0) " · 拉不到 ${probe.failed}" else "",
+                fontSize = LqFont.Caption,
+                color = color,
+                modifier = Modifier.padding(start = 8.dp)
+            )
+        }
+        probe.note?.let {
+            Text(
+                it,
+                fontSize = LqFont.Caption,
+                color = color,
+                modifier = Modifier.fillMaxWidth().padding(top = 2.dp)
+            )
+        }
+    }
+}
+
 @Composable
 private fun PrunedDirectoriesNote(paths: List<String>, color: Color) {
     if (paths.isEmpty()) return

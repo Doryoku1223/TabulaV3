@@ -24,6 +24,11 @@ class MediaFeatureRepository private constructor(
         store.reload()
     }
 
+    /** NAS 内容探针的结论（合成键 → 是否实况）。筛选走这份内存映射，不碰 IO。 */
+    val nasVerdicts: Map<String, Boolean> get() = store.nasVerdicts
+
+    suspend fun recordNasVerdicts(results: Map<String, Boolean>) = store.recordNasVerdicts(results)
+
     suspend fun meta(): MediaFeatureMeta? = store.meta()
 
     suspend fun scan(

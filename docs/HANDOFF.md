@@ -1,9 +1,9 @@
 # 两清（LiangQing）交接文档
 
-> 最后更新：2026-11-05 · 当前提交 r195 · 最新包 `两清-r195-查看器视频整屏与NAS段扫描-0.53.34.apk`
+> 最后更新：2026-11-05 · 当前提交 r196 · 最新包 `两清-r196-NAS实况识别-0.53.35.apk`
 > 仓库根目录：`C:\Users\Xingcong\Documents\Qoder\2026-10-29\79e8bb2c`
-> 分支：`master` · 版本：`versionCode = 182`，`versionName = "0.53.34-liangqing"`（**包内实测**，见第 3.1 节）
-> 单测基线：**643 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 195 条**
+> 分支：`master` · 版本：`versionCode = 183`，`versionName = "0.53.35-liangqing"`（**包内实测**，见第 3.1 节）
+> 单测基线：**657 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 196 条**
 
 ---
 
@@ -19,8 +19,8 @@ Kotlin + Jetpack Compose + Room + Coil，`minSdk 31` / `targetSdk 36`。
 
 ### 0.1 换手速览（新 agent 第一个 10 分钟）
 
-**现在在哪**：r195 已出货（`versionCode 182 / 0.53.34-liangqing`），HEAD 干净、工作区干净，
-单测 **643 / 0 / 8**，spec 到 **第 195 条**。模拟器 `emulator-5554` 在线、装着 r195；
+**现在在哪**：r196 已出货（`versionCode 183 / 0.53.35-liangqing`），HEAD 干净、工作区干净，
+单测 **657 / 0 / 8**，spec 到 **第 196 条**。模拟器 `emulator-5554` 在线、装着 r196；
 **真机整日离线**（无线调试掉线，`adb devices` 里没有 tcp 设备），最新包尚未上真机。
 
 **2026-11-05 这一天的全部产出（r185–r194，9 个出货包，全部是用户报障/拍板驱动的）**
@@ -37,6 +37,7 @@ Kotlin + Jetpack Compose + Room + Coil，`minSdk 31` / `targetSdk 36`。
 | r193 | 视频照片混排（**半成品**）：只改了池子/渲染/一条计数查询，取条目的查询没动 | 0.53.32 |
 | r194 | **混排真正落地**：`getMediaByBucket`（照片+视频）接进相册页与系统相册页 + 计数规则统一 + 身份键全落 URI + 视频可归类/复制/移动 + `AlbumCountLabel` 文案 | 0.53.33 |
 | r195 | **查看器视频页整屏化**（方案 A，与牌堆点开大图同一形态、保留顶部「1 / N」）+ **整理范围 NAS 段改成真扫 NAS**（方案 A）+ 抽屉让位高度收成 `ViewerInfoSheetHeight` + 牌堆大图补「全屏」按钮 | 0.53.34 |
+| r196 | **NAS 侧实况/屏幕录制识别（A 全量接线）**：命名规则用到远端条目上（实测立刻认出 10183 张 `MVIMG_*`）+ 尾部 64KB 内容探针 + `nas_content_feature` 表 + 「抽样检测实况（200 项）」自检按钮 | 0.53.35 |
 
 **年份问题（用户强调「出现过好几次」）的三个变种，现已统一收口在 `GalleryGrouping.normalizeMillis`**
 1. r121：EXIF 解析天文数字 → 解析层 1970–2100 守卫（已修）；
@@ -49,7 +50,7 @@ Kotlin + Jetpack Compose + Room + Coil，`minSdk 31` / `targetSdk 36`。
    ⚠️ `--tests` 过滤抠不到类（要用全限定名）；任务 UP-TO-DATE 等于没跑；gate.sh 偶发 gradle
    零输出导致 `build_ok=0`（daemon 瞬断），**重跑一次**再排查。
 2. **装机**：真机一出现（`adb devices` 里 tcp 设备在线）就主动 `install -r` 根目录
-   `两清-r195-查看器视频整屏与NAS段扫描-0.53.34.apk`，**不用请示**（用户 11-04 深夜明确「上轮别主动装机是写错了」）。
+   `两清-r196-NAS实况识别-0.53.35.apk`，**不用请示**（用户 11-04 深夜明确「上轮别主动装机是写错了」）。
 3. **真机验收这 9 轮**（第 8 节表有验法），重点：
    - 分组年份是否正常（Screenshots 相册开「分组·按天」）
    - **视频混排**：模拟器已实测（Camera = 1 照片 + 4 视频，页头「1 张照片 · 4 个视频」、
@@ -186,8 +187,15 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 
 ## 4. 版本与产物
 
-- 当前：`versionCode = 182`，`versionName = "0.53.34-liangqing"`（r146 起包内版本与文件名重新对上，见 3.1）
-- r195 已于 2026-11-05 出货：`两清-r195-查看器视频整屏与NAS段扫描-0.53.34.apk`（spec 195）· **本轮**。
+- 当前：`versionCode = 183`，`versionName = "0.53.35-liangqing"`（r146 起包内版本与文件名重新对上，见 3.1）
+- r196 已于 2026-11-05 出货：`两清-r196-NAS实况识别-0.53.35.apk`（spec 196）· **本轮**。
+  · 用户问「扫描 NAS 能不能连 NAS 里的实况/录屏一起扫」。查清三点：判定主信号本来就是**命名/目录**（`burst_id`/`photo_burst_ids` 实测在 API 33/36 不是合法列）；但清单页只按**本机 URI** 查结论，「NAS 独有」在手机上没副本 → 整批 null，哪怕文件叫 `MVIMG_20250712_123456.jpg`；远端没有归属应用列，**录屏只能认命名**。
+  · 只读查 App 自己的 NAS 快照表量级：30259 项里命名立刻认出 **10183 张 MVIMG_\***；jpg/jpeg 候选 28965、命名判不出 18783、其中 >1MB 10734；`MVIMG_*.mp4` 与同名（图+视频）配对都是 **0** → **方案 B 否决**。
+  · 落地（用户拍板 A 全量接线 + C1/C4 + 先探针 + ③ 统一参与筛选）：`NasMediaFeatureRules`（三态纯函数，命名命中优先于探针否定；候选未测=null；png/视频=否）、`NasLiveResolver`+`NasTailProbe`（缓存键=下载 URL；只拉尾部 64KB、**只认 206**，服务器忽略 Range 回 200 就放弃）、`MotionPhotoTail`（`ftyp`+视频 brand 或 XMP `MicroVideo`）、Room 新增 `nas_content_feature`（版本 2→3，这张**要存"测过但不是"**，否则每次浏览重拉同一批尾部）、三处清单 entries 改成本机结论优先再命名/内容、角标与筛选自动跟随、NAS 同步页加「抽样检测实况（200 项）」按钮。
+  · ③ 的边界（如实）：NAS 条目进牌堆走 `DeckMediaSource.filterByKinds`，**按清单类筛、不按媒体类型筛**（既有行为），所以 NAS 侧实况筛选落在四清单页那一层，本轮已接。
+  · 门禁：GATE PASS **657/0/0/8**（+14 条 `NasMediaFeatureRulesTest`）、全 dex `DeckScreen` 242 不变、aapt2 **183/0.53.35**、模拟器已装。
+  · ⚠️ **设备目视没做到**：模拟器上 NAS 同步是**关闭**状态，设置页只渲染「启用 NAS 同步」那一行，探针按钮所在的同步结果区根本不出现；要验得先启用并跑一次 30k 项扫描，而这台模拟器连的是**真 NAS** —— 启用+扫描虽只读，仍等用户点头（或真机装包后他自己看命中率）。C1/C4 按约定**等命中率出来再开**。
+- r195 已于 2026-11-05 出货：`两清-r195-查看器视频整屏与NAS段扫描-0.53.34.apk`（spec 195）· **上一轮**。
   · **用户从上一轮摊开的方案里点名**：第 7 条方案 A（查看器视频页整屏、保留「1 / N」）、第 6 条方案 A（NAS 段改真扫 NAS）；NAS 完善做 ③⑧⑤⑥、**不做 ① 增量同步**（NAS 自带 App 已有）。
   · **查看器视频页**：当前页是视频（本地 `isVideo` 或远端 `isViewerVideo()`）时 Pager 走 `fillMaxSize()`，不套 `graphicsLayer/size/clip`；页内视频分支同样跳出「按比例算出的 box + 缩放图层」（`ViewerOverlay.kt:506` 早已定案 SurfaceView 进带变换图层会黑屏，查看器这条路径此前仍在套）。照片页走未改动的 else 分支。实测 bounds：控制栏从 `y=2168..2231`（贴框底）→ 竖屏 `y=2288..2351`（整屏）/ 横屏 `y=1462..1525`（画面+控制栏一块居中）；「关闭」`[953,189][1023,242]`；「1 / 5」保留；翻页 1/5→4/5 每页正常、无黑屏。深浅各截图。
   · **整理范围 NAS 段**：那颗按钮此前调 `scanMediaFeatures()`（本机深扫，链路 `AlbumCleanupScopePage:307 → DeckScreen:1831 → MainActivity:507`，全程不碰 NAS），现 NAS 段换成「扫描 NAS」→ `nasViewModel.scanAndPlan()`（只读 PROPFIND + 对账，不执行）；深扫行只在图集/月份段显示，「实况/屏幕录制」chip 在 NAS 段的置灰提示改成「需先在图集/月份段扫描」。图集/月份段的「扫描全库」bounds `[844,1042][985,1105]` 复验仍在 ✓。
@@ -555,6 +563,9 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 | `data/repository/SystemAlbumSyncManager.kt` | 复制/移动到系统相册。`mediaCollectionFor(mime)` 按类型选表（把视频 MIME 插进 Images 集合系统直接抛异常，实测）；查重查同一张表，否则每点一次多复制一份 |
 | `ui/util/AlbumCountLabel.kt` | 图集页副标题唯一写法：纯照片「N 张照片」/纯视频「N 个视频」/混排「X 张照片 · Y 个视频」，量词混排时说「项」 |
 | `ui/components/VideoTileFrame.kt` | 视频瓦片画面（首帧 + 居中播放角标），相册详情页与系统相册页共用一份 |
+| `data/media/NasMediaFeatureRules.kt` | NAS 条目实况/录屏的**三态**纯规则：命名命中→是；有内容结论→按结论；jpg/jpeg 没测过→null（不知道）；png/视频→否。`NasMediaFeatureRulesTest` 14 条钉住 |
+| `nas/NasLiveResolver.kt` | 把上面规则 + 内容缓存合成一条结论；缓存键=下载 URL（NAS 条目没有 MediaStore URI）；`NasTailProbe` 只拉尾部 64KB、只认 206 |
+| `photos/index/MediaFeatureEntities.kt` | 库里两张缓存表：`media_feature`（本机，只存命中、每轮全量替换）+ `nas_content_feature`（远端，**存"测过但不是"**以免重拉）；库版本 3 |
 | `ui/screens/DeckScreen.kt` | 牌堆主页（3000+ 行，三套状态机混一起，拆分是建议项）；冷启动调 `autoScanIfNeeded()` |
 | `ui/screens/SettingsScreen.kt` | 设置页；`SettingsItem` / `SettingsGroup` / `SettingsSwitchItem` / `Divider` / `CustomBottomSheet` / `OptionItem` 是所有设置页的共用构件 |
 | `ui/screens/RecycleBinScreen.kt` | 回收站：空态 `EmptyStateView`、右上「清空」、排序/分组开关、自检行（含展开清单） |
@@ -605,6 +616,7 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
   （WebDAV 远端）、手机独有（本地 content URI）**全部走 `SwipeableViewerOverlay`**：
   翻页 + 页码、Genie 入场（从卡片展开）、双指缩放（1–8x）、双击 3x、放大禁翻页、
   信息胶囊 + 抽屉、视频自绘控制栏 + 8 秒看门狗、远端比例三级上报撑开页面、HDR/Live 仅本地页。
+- **NAS 侧的「实况 / 屏幕录制」（r196 起认得出来了）**：判定主信号是**命名/目录**（`mvimg_`、`motionphoto`、`live_photo`、`screenrecord`、`录屏`…），实测这份 NAS 立刻认出 10183 张 `MVIMG_*`；命名判不出的是三态 `null`（不知道），筛选不当"不是"。内容级探针（尾部 64KB 找内嵌 MP4）只做**抽样自检**（NAS 同步页「抽样检测实况（200 项）」），命中率出来再决定要不要开"浏览到哪测到哪"。远端没有归属应用列 → 录屏只认命名。
 - **图库查看器照片/视频混排（r194 起真的生效）**：相册详情页与系统相册页的条目都来自
   `getMediaByBucket`（照片表 + 视频表归并），同一个批次里照片页与视频页交替翻、页码算总数
   （实测 `Camera`：5/5 照片 ↔ 4/5、3/5 视频双向通）。**闸门只有这条查询**——池子、渲染、计数
@@ -713,6 +725,7 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 | r192 | **手机独有查看器下滑归类**：`onClassifyEntry` → `toRecycleImageFile()` → `AlbumPickerDialog` → `copyImagesToAlbum`（与相册页「复制到图集」同链路带 Toast） |
 | r193 | **视频照片混排（用户需求，半成品）**：`photosForAlbums` 含视频（id 串号由 uri 基 key 化解）+ `PhotoGridItem` 视频首帧/播放角标/不给设封面 + `getAllBucketsWithInfo` 合并视频表计数。**但图集取条目的查询没改，用户次日回「依然不能混排」→ r194 收口** |
 | r194 | **混排真正落地**：新增 `getMediaByBucket`（照片+视频归并）接进相册详情页与系统相册页；计数规则收成 `BucketMedia.withVideoCounts`（首屏与操作后两条路径同一规则，纯视频文件夹不冒成图集）；身份键全落 URI（去重/存在性/筛选回表/LazyGrid key/Coil 缓存键/弹窗封面）；`queryImageFromUri` 修三处硬伤；视频可归类/复制/移动（`mediaCollectionFor` 按类型选表 + `getAllMedia()` 找 key）；文案 `AlbumCountLabel`；瓦片 `VideoTileFrame` 共用。+15 单测 → 643 |
+| r196 | **NAS 侧实况/录屏识别**：`NasMediaFeatureRules` 三态纯规则（命名命中=是 / 候选未测=null / png·视频=否）+ `NasTailProbe` 尾部 64KB 探针（只认 206）+ `nas_content_feature` 表（存"测过但不是"）+ 三处清单 entries 改「本机结论优先，查不到按命名/内容判」+ NAS 同步页「抽样检测实况（200 项）」。+14 单测 → 657 |
 | r195 | **查看器视频页整屏化（方案 A）**：视频页跳出照片比例框（Pager 与页内 box 都不套 graphicsLayer/clip，SurfaceView 黑屏定案），控制栏与画面成一块居中，「1 / N」保留；`ViewerInfoSheetHeight` 统一 380dp；牌堆大图补 `onRequestFullscreen`。**整理范围 NAS 段（方案 A）**：那颗按钮从本机深扫改成 `scanAndPlan`（真扫 NAS、只读），深扫行退回图集/月份段，chip 置灰提示指对地方 |
 
 ### 7.1 如何复查「闪退但没栈」类问题（r120 的方法，务必保留）
@@ -820,6 +833,7 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 | r190 | NAS 四清单按天/月/年分组 | ✅ 四清单筛选行有「分组」chip；组标题占满整行；时间戳经单位纠偏，读不到时间归「未知时间」组。**真机验**（模拟器熔断） |
 | r193 | ~~视频照片混排~~（r193 只做了半成品） | 见下一行 r194 —— 本轮条目查询没改，模拟器/真机都还是"图集里没视频" |
 | r194 | **图库查看器图/视频混排** | ✅ 模拟器深/浅各实测：探针图集「2 张照片 · 2 个视频」+ 查看器 1/4 双向翻页、真实 `Camera`「1 张照片 · 4 个视频」+ 5/5↔4/5↔3/5；视频复制/移动都兑现（授权框「modify 2 items」含视频、`_id` 不变地换目录）。**真机要补看两条**：① 601 视频 / 17 图集的观感与**首屏张数跳变**（照片先到先整理，视频后台落地那一刻才补齐）② **系统相册页**（模拟器该 AVD 无系统相册分区、进不去，本轮没验） |
+| r196 | **NAS 侧实况/录屏识别** | 模拟器**没验成**（NAS 同步处于关闭，设置页只渲染启用那一行，探针按钮不渲染）。真机装 0.53.35 后看两处：① 图库→NAS 清单→「NAS 独有」→ 类型选「实况」，应能列出 `MVIMG_*` 那批（改前一律列不出）且格角标显示 Live；② NAS 同步页「抽样检测实况（200 项）」的命中率数字（决定要不要开"浏览即测"）。⚠️ 启用 NAS 会触发一次 30k 项扫描，只读，但**别点执行** |
 | r195 | **查看器视频页整屏 + NAS 段真扫 NAS** | ✅ 模拟器深/浅实测视频页（控制栏 bounds 竖屏 `y=2288..2351`、横屏 `y=1462..1525` 成一块居中；「1 / 5」保留；1/5→4/5 翻页无黑屏）。**真机要补三条**：① 整理范围→NAS 段那枚「扫描 NAS」（模拟器没有 NAS 结论时该段不出现，只做到编译+分支核对；点它只会 PROPFIND 只读，**不要点执行**）② 牌堆点开视频的「全屏」按钮（模拟器牌堆批次里没视频卡）③ 照片页观感（走未改动的 else 分支） |
 | 旧 | 分组 1970 边缘（**待拍板**） | 坏元数据文件（dateModified≈0，真实世界≈无元数据文件）在「按天」下显示「1970-01-21」组标题。三种处理：显示「未知时间」/钳到当前日期/照实显示（现行为）。概率低，**等用户选** |
 | r180 | 宫格按天/月/年分组 + 系统相册页手势接线 | 已做：相册详情筛选行新增「分组」chip（无/按天/按月/按年），组标题占满整行；分组与排序正交、查看器批次不变。**验法**：相册详情点「分组→按天」看组标题。系统相册页查看器手势同款已接；手机独有/NAS 独有/大小不同因远端管线不做（日间拍板是否值得重排） |
@@ -869,7 +883,7 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
    之后整日离线。装根目录 `两清-r194-查看器图视频混排-0.53.33.apk`（含 r177–r194 全部改动），
    按第 8 节表逐项过。**最需要真机的三项**：视频混排外观 / 手机独有清单手势与归类 / NAS 四清单分组。
 2. **待拍板（2026-11-05 用户已批一批）**：
-   - **D：NAS 优化清单已拍板** —— 做 **③同步报告 / ⑧目录健康检查 / ⑤系统通知 / ④定时时段 / ⑥断点续传**；
+   - **D：NAS 优化清单已拍板** —— 做 **③同步报告 / ⑧目录健康检查 / ⑤系统通知 / ④定时时段 / ⑥断点续传**（r196 先插了一条 A 类：NAS 侧实况/录屏识别）；
      **不做 ①增量同步**（用户原话：NAS 的 App 已有这个功能）；**⑦选择性双向** 建议不做（误删红线），未反对。
      下一轮从 ③+⑧ 起（⑧要的目录快照地基与①同源，但只做健康检查、不做增量对账）。
    - **第 6 条（NAS 段扫描按钮）与第 7 条（查看器视频界面）已拍板方案 A 并于 r195 做完。**
@@ -1030,7 +1044,7 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
    收到问题再修。**A3（真机熔断验收）** 需要一次成功的真实扫描；大手术（DeckScreen 寄存器）已收官，
    主函数 242 / 余量 13，**每轮出货前跑一次 dexdump 体检**即可。
 4. **装机新规：真机连着就主动装最新包**（用户 2026-11-04 深夜明确「上轮写错了」）；「我手动测试」只免双主题截图验收。若要补装，
-   最新包是 `两清-r195-查看器视频整屏与NAS段扫描-0.53.34.apk`，按第 9.2 快速过一遍主要页面，
+   最新包是 `两清-r196-NAS实况识别-0.53.35.apk`，按第 9.2 快速过一遍主要页面，
    建立"当前长什么样"的基线认知。**根目录只放 APK，旧包一律不删。**
    **先 `aapt2 dump badging` 确认包内版本**（r131–r145 的包内全是 0.51.8，见第 3.1 节）。
 5. 动手前先 `git log --oneline -15` 看最近节奏；spec 搜编号确认需求原文。
@@ -1040,9 +1054,35 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
 
 ---
 
-## 13. 交接时的即时状态（2026-11-05 · r195 · 用户当日全部需求已闭环）
+## 13. 交接时的即时状态（2026-11-05 · r196 · 用户当日全部需求已闭环）
 
-**r195（本轮）：用户从摊开的方案里点了三条 —— 查看器视频整屏（A）、NAS 段真扫 NAS（A）、NAS 批次 ③⑧⑤④⑥**
+**r196（本轮）：NAS 侧的「实况 / 屏幕录制」到底能不能认出来 —— 一个提问引出的整轮**
+- 用户问的是「扫描 NAS 可以把 NAS 里的『实况/屏幕录制』一起扫描了吗」。答案分两半：
+  **现在不能**（清单页只按本机 URI 查结论，`CollectionPages.kt:274/459`），
+  但**其实几乎免费**（判定主信号本来就是命名/目录，而 PROPFIND 早就把文件名给我们了）。
+- **先量再答**（只读查 App 自己的 `nas_dir_snapshot_file`，不碰凭据、不下载）：30259 项里
+  命名立刻认出 **10183 张 `MVIMG_*`**；jpg/jpeg 候选 28965、命名判不出 18783、>1MB 10734；
+  `MVIMG_*.mp4` 与同名（图+视频）配对都是 **0** → 摊给用户的四个方案里 **B 当场否决**，
+  C 的量级（1.8 万次 Range）也就有了说"必须抽样、不能全量"的依据。
+- **三态是这轮最容易做错的地方**：命名判不出 ≠ 不是实况。所以 `live()` 对没测过的 jpg 回 `null`，
+  只有 png/视频/别的扩展名才回 `false`；探针拉不到（超时/不认 Range）也**不写库**，下次还能重测。
+  另外定了一条顺序：**命名命中优先于探针的否定结论** —— 同一条文件不该有两个答案。
+- **`nas_content_feature` 为什么要单独一张表**：本机那张 `media_feature` 只存命中、每轮全量替换，
+  把远端"测过但不是"写进去会被下一轮 `replaceAll` 抹掉 → 每次浏览都重拉同一批尾部字节。
+  这张新表**明确存 false**，键是下载 URL（NAS 条目在手机上根本没有 MediaStore URI）。
+- **只认 206**：服务器忽略 `Range` 时会回 200 + 整份文件，那时把整份读进内存就是事故
+  （极空间实测支持 Range，`bytes=0-1023` 回 206）。
+- **③ 的边界查清了**：NAS 条目进牌堆走 `DeckMediaSource.filterByKinds`，**按清单类筛、不按媒体类型筛**，
+  所以 NAS 侧的实况筛选本来就该落在四清单页那一层（本轮已接），不是漏做。
+- **诚实记录没做到的部分**：设备目视**没做成** —— 模拟器上 NAS 同步是关闭状态，设置页只渲染
+  「启用 NAS 同步」那一行，探针按钮所在的同步结果区根本不出现。要验必须启用并跑一次 30k 项扫描，
+  而这台模拟器连的是**真 NAS**；启用+扫描虽只读，仍先问用户（§10 第 8 条）。
+  C1「浏览即测」+ C4「本页按钮」按约定**等抽样命中率出来再开**。
+- 门禁：GATE PASS **657/0/0/8**（+14 条 `NasMediaFeatureRulesTest`）、全 dex `DeckScreen` 242 不变、
+  aapt2 **183/0.53.35**、模拟器已装。
+- 出货包 `两清-r196-NAS实况识别-0.53.35.apk`。
+
+**r195（上一轮）：用户从摊开的方案里点了三条 —— 查看器视频整屏（A）、NAS 段真扫 NAS（A）、NAS 批次 ③⑧⑤④⑥**
 - 这一轮是**上一轮"先出方案再动手"的直接收益**：7 条里 4 条方向由他点名，没有一条是我代选的；
   他还顺手关掉了一个方向 —— **不做 ① 增量同步**，理由是"NAS 的 App 有这个功能"（外部系统已有的能力不必重做）。
 - **查看器视频页**：改前 bounds 给得很直白 —— 控制栏 `y=2168..2231` 贴在"按图片比例算出的框"的底边，
