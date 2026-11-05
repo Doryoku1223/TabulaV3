@@ -472,8 +472,10 @@ fun TabulaApp(
     val visibleForSorting = remember(imagesForSorting, recycledKeys) {
         com.liangqing.photos.recycle.RecycleVisibility.hide(imagesForSorting, recycledKeys)
     }
-    // 图集界面只看照片：图集存的是照片表的 id，掺进同号视频会把封面和数量算错
-    val photosForAlbums = remember(visibleImages) { visibleImages.filterNot { it.isVideo } }
+    // r193 视频混排：图集宫格照片+视频同列。此前的排除理由（照片/视频两张表 _ID 同号）已由
+    // 宫格 key 改用 uri 基的 image.key 化解；计数由 getAllBucketsWithInfo 合并视频表补齐。
+    // 视频不支持「设为封面」（PhotoGridItem 对视频不传 onSetCover）。
+    val photosForAlbums = remember(visibleImages) { visibleImages }
     var systemBuckets by remember { mutableStateOf<List<LocalImageRepository.SystemBucket>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     /**

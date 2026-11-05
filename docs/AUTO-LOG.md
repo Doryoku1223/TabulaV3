@@ -6,6 +6,7 @@
 本轮次序号：24（最终验收清单轮 · 自动任务验收阶段完成）
 
 ## 日志
+- r193(日间) / 用户需求 / **视频照片混排落地**：①photosForAlbums 含视频（ID 同号顾虑已由 uri 基 key 化解）②PhotoGridItem 视频分支=Retriever 首帧+播放角标（复用回收站方案），视频不给「设为封面」③getAllBucketsWithInfo 合并视频表计数（提前堵「瓦片 N 张点进去 M 个」类报障）。视觉验证受限于模拟器 506 瓦片找不到含视频瓦片——真机任一含视频图集即可目视。**至此用户今日四需求+追加三项全部完成**：年份纠偏 r186/圆圈统一 r189/菜单合并 r187/NAS 分组 r190/手机独有手势 r188+归类 r192/混排 r193/弹窗文案 r185 / 两清-r193-视频照片混排-0.53.32.apk（versionCode 180）
 - r192(日间) / 用户需求 / **手机独有查看器下滑归类打通**：onClassifyEntry → toRecycleImageFile（uri 同源）→ AlbumPickerDialog → copyImagesToAlbum（相册页同链路带 Toast）。新参数 onClassifyToAlbum/albums，MainActivity 接 shownAlbums。**待办剩：视频照片混排（相册页含视频+视频缩略图+计数口径）**。GATE fast 628/0/0/8 + aapt2 179/0.53.31；真机离线未装 / 两清-r192-手机独有下滑归类-0.53.31.apk（versionCode 179）
 - r190(夜间) / 用户需求 / **NAS 四清单按天/月/年分组落地**：GalleryGrouping.groupByTime 通用分组（单位纠偏+null→未知时间+守恒，+4 单测 628）；BrowserItem.isHeader + MediaBrowser 宫格/列表双模式整行标题渲染；CollectionScreen「分组」chip（四清单一次全覆盖）。模拟器熔断进不了真数据——纯函数单测+MediaBrowser 编译背书，真机 340 项手机独有由用户手验。**教训：测试类追加代码块两次落进类外（cat >> 到文件尾），类闭合 brace 位置要跟最后一次追加联动** / 两清-r190-NAS清单分组-0.53.30.apk（versionCode 178）
 - r188(日间) / 用户需求 / **手机独有清单查看器手势（上滑=软删）**：组件层加 onDeleteEntry/onClassifyEntry（RemoteViewerEntry 版，按当前页本地/远端分流）；手机独有接线 onDeleteBatch 同款软删 + viewerRemovedKeys 立即摘除。下滑归类未接（四清单归类通路待建，与清单分组同批）。NAS 独有/大小不同不接（镜像删除危险区）。GATE fast 624/0/0/8 + aapt2 176/0.53.28；真机离线未装 / 两清-r188-手机独有查看器手势-0.53.28.apk（versionCode 176）

@@ -329,12 +329,43 @@ class LocalImageRepository(private val context: Context) {
                 val bucketName = cursor.getString(bucketColumn) ?: continue
                 val imageId = cursor.getLong(idColumn)
                 val relativePath = if (pathColumn >= 0) cursor.getString(pathColumn) else null
-                
+
                 val existing = bucketMap[bucketName]
                 if (existing != null) {
                     existing.first.add(imageId)
                 } else {
                     bucketMap[bucketName] = Pair(mutableListOf(imageId), relativePath)
+                }
+            }
+        }
+
+        // r193：视频混排——图集宫格已含视频（与照片同列），计数只查图片表会少算视频，
+        // 用户会看到「瓦片 5 张、点进去 7 个」（计数对不上类报障的第三种形态）。
+        // 视频只补计数与相对路径，封面仍用照片（视频封面要 MediaMetadataRetriever，瓦片层已处理）。
+        val videoProjection = arrayOf(
+            MediaStore.Video.Media._ID,
+            MediaStore.Video.Media.BUCKET_DISPLAY_NAME,
+            MediaStore.Video.Media.RELATIVE_PATH
+        )
+        contentResolver.query(
+            MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+            videoProjection,
+            null,
+            null,
+            null
+        )?.use { cursor ->
+            val idColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media._ID)
+            val bucketColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.BUCKET_DISPLAY_NAME)
+            val pathColumn = cursor.getColumnIndex(MediaStore.Video.Media.RELATIVE_PATH)
+            while (cursor.moveToNext()) {
+                val bucketName = cursor.getString(bucketColumn) ?: continue
+                val videoId = cursor.getLong(idColumn)
+                val relativePath = if (pathColumn >= 0) cursor.getString(pathColumn) else null
+                val existing = bucketMap[bucketName]
+                if (existing != null) {
+                    existing.first.add(videoId)
+                } else {
+                    bucketMap[bucketName] = Pair(mutableListOf(videoId), relativePath)
                 }
             }
         }

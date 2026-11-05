@@ -46,6 +46,9 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -1094,7 +1097,9 @@ private fun AlbumContentView(
                         }
                         is GalleryCell.Tile -> {
                             val image = cell.image
-                            item(key = "t-${image.id}") {
+                            // key 用 uri 基的 key 而非 id：照片/视频两张表 _ID 各自自增、已实测同号
+                            // （spec「照片与视频在 MediaStore 里是两张表」条），混排后同号会撞 LazyGrid key。
+                            item(key = "t-${image.key}") {
                     // 使用 Box 包装并注册位置（窗口坐标系），支持滑动多选
                     Box(
                         modifier = Modifier.onGloballyPositioned { coordinates ->
@@ -1118,7 +1123,8 @@ private fun AlbumContentView(
                             onClick = { sourceRect ->
                                 onImageClick(image, sourceRect, sortedImages)
                             },
-                            onSetCover = onSetCover?.let { callback ->
+                            // r193：视频不提供「设为封面」——封面加载走照片表 id，视频 id 会串号
+                            onSetCover = onSetCover?.takeIf { !image.isVideo }?.let { callback ->
                                 { callback(image.id) }
                             },
                             isSelectionMode = isSelectionMode,
@@ -1435,19 +1441,56 @@ private fun PhotoGridItem(
     ) {
         // 使用稳定的缓存键，基于图片 ID
         val cacheKey = remember(image.id) { "album_grid_${image.id}" }
-        
+
         // 占位符背景色 - 在图片加载前显示，避免空白闪烁
         val isDarkTheme = LocalIsDarkTheme.current
         val placeholderColor = if (isDarkTheme) Color(0xFF2C2C2E) else Color(0xFFE5E5EA)
-        
+
         // 先绘制占位符背景
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(placeholderColor)
         )
-        
-        AsyncImage(
+
+        if (image.isVideo) {
+            // r193：视频混排——Coil 不解码视频 URI（同回收站的结论），用 MediaMetadataRetriever 取首帧。
+            var frame by remember(image.key) {
+                mutableStateOf<android.graphics.Bitmap?>(null)
+            }
+            LaunchedEffect(image.key) {
+                frame = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching {
+                        val retriever = android.media.MediaMetadataRetriever()
+                        try {
+                            retriever.setDataSource(context, image.uri)
+                            retriever.frameAtTime
+                        } finally {
+                            retriever.release()
+                        }
+                    }.getOrNull()
+                }
+            }
+            val decoded = frame
+            if (decoded != null) {
+                Image(
+                    bitmap = decoded.asImageBitmap(),
+                    contentDescription = image.displayName,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+            // 播放角标（与回收站视频瓦片同一形态）
+            Icon(
+                imageVector = androidx.compose.material.icons.Icons.Filled.PlayArrow,
+                contentDescription = "视频",
+                tint = Color.White,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .background(Color.Black.copy(alpha = 0.35f), CircleShape)
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
+            )
+        } else AsyncImage(
             model = ImageRequest.Builder(context)
                 .data(image.uri)
                 .size(Size(240, 240))
