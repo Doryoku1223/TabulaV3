@@ -252,6 +252,8 @@ fun CollectionScreen(
     var mode by remember { mutableStateOf(MediaViewMode.GRID) }
     var columns by remember { mutableStateOf(3) }
     var filter by remember { mutableStateOf(CollectionFilter()) }
+    // r189：清单按天/月/年分组（无 = 平铺）。时间取条目 takenAtMillis（毫秒，可能为 null → 未知时间组）。
+    var groupPeriod by remember { mutableStateOf(com.tabula.v3.ui.screens.GalleryGrouping.Period.NONE) }
     var sort by remember { mutableStateOf(CollectionSort.TIME_NEWEST) }
     var selectionMode by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf(setOf<String>()) }
@@ -265,6 +267,29 @@ fun CollectionScreen(
     // 一次拖动就是几万次对象分配。按"当前筛出的结果"缓存。
     val browserItems = remember(shown) {
         shown.map { BrowserItem(it.id, it.title, it.subtitle, it.isVideo, it.badgeLabels()) }
+    }
+    // r189：分组开时把「标题项」插进列表（MediaBrowser 按 isHeader 整行渲染）。
+    val displayItems = remember(browserItems, groupPeriod) {
+        if (groupPeriod == com.tabula.v3.ui.screens.GalleryGrouping.Period.NONE) {
+            browserItems
+        } else {
+            com.tabula.v3.ui.screens.GalleryGrouping
+                .groupByTime(shown, groupPeriod, millisOf = { it.timeMillis })
+                .flatMap { g ->
+                    listOf(
+                        BrowserItem(
+                            id = "header:${g.label}",
+                            title = g.label + " · " + g.count + " 项",
+                            subtitle = "",
+                            isVideo = false,
+                            isHeader = true
+                        )
+                    ) + g.items.map { entry ->
+                        browserItems.firstOrNull { it.id == entry.id }
+                            ?: BrowserItem(entry.id, entry.title, entry.subtitle, entry.isVideo, entry.badgeLabels())
+                    }
+                }
+        }
     }
 
     // 勾选必须跟着筛出结果走：筛到「视频」之后，之前勾的照片就不该还算在"已选"里 ——
@@ -393,6 +418,13 @@ fun CollectionScreen(
                 textColor = textColor,
                 options = CollectionSort.entries
             ) { picked -> sort = picked }
+            FilterChipMenu(
+                label = "分组",
+                value = groupPeriod.label,
+                active = groupPeriod != com.tabula.v3.ui.screens.GalleryGrouping.Period.NONE,
+                textColor = textColor,
+                options = com.tabula.v3.ui.screens.GalleryGrouping.Period.entries
+            ) { picked -> groupPeriod = picked }
         }
 
         if (filter.isActive) {
@@ -432,7 +464,7 @@ fun CollectionScreen(
             }
 
             else -> MediaBrowser(
-                items = browserItems,
+                items = displayItems,
                 mode = mode,
                 columns = columns,
                 onColumnsChange = { columns = it },

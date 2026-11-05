@@ -113,4 +113,43 @@ class GalleryGroupingTest {
         val cells = GalleryGrouping.cells(images, GalleryGrouping.Period.DAY)
         assertEquals(7, cells.count { it is GalleryCell.Tile })
     }
+
+    private data class Entry(val id: String, val millis: Long?)
+
+    // ---- r190 groupByTime（NAS 四清单的通用分组，条目非 ImageFile）----
+
+    @Test fun `groupByTime 按天切组且守恒`() {
+        val entries = listOf(
+            Entry("a", millis(2026, 11, 4)),
+            Entry("b", millis(2026, 11, 4)),
+            Entry("c", millis(2026, 11, 3))
+        )
+        val groups = GalleryGrouping.groupByTime(entries, GalleryGrouping.Period.DAY) { it.millis }
+        assertEquals(2, groups.size)
+        assertEquals("2026-11-04", groups[0].label)
+        assertEquals(2, groups[0].count)
+        assertEquals("2026-11-03", groups[1].label)
+        assertEquals(1, groups[1].count)
+        assertEquals(3, groups.sumOf { it.items.size })  // 守恒
+    }
+
+    @Test fun `groupByTime 微秒单位纠偏`() {
+        val entries = listOf(Entry("a", millis(2026, 3, 18) * 1000))
+        val groups = GalleryGrouping.groupByTime(entries, GalleryGrouping.Period.DAY) { it.millis }
+        assertEquals("2026-03-18", groups[0].label)
+    }
+
+    @Test fun `groupByTime null 时间归入未知时间组`() {
+        val entries = listOf(Entry("a", null), Entry("b", millis(2026, 11, 4)))
+        val groups = GalleryGrouping.groupByTime(entries, GalleryGrouping.Period.MONTH) { it.millis }
+        assertEquals(2, groups.size)
+        assertEquals(GalleryGrouping.UNKNOWN_TIME, groups[0].label)
+        assertEquals("2026年11月", groups[1].label)
+    }
+
+    @Test fun `groupByTime 单位纠偏后秒值不再进未知组`() {
+        val entries = listOf(Entry("a", millis(2026, 3, 18) / 1000))
+        val groups = GalleryGrouping.groupByTime(entries, GalleryGrouping.Period.DAY) { it.millis }
+        assertEquals("2026-03-18", groups[0].label)
+    }
 }

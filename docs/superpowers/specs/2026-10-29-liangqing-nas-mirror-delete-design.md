@@ -3237,3 +3237,15 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
 - 验证：compileDebugKotlin 零错；GATE fast PASS 624/0/0/8；assembleDebug 全量；aapt2 176/0.53.28；
   模拟器已装（模拟器结构性熔断进不了手机独有页，行为验证靠同构件+真机用户手测）。
 - 出货包 两清-r188-手机独有查看器手势-0.53.28.apk（versionCode 176）。
+
+186. ✅ **r190（用户需求）NAS 四清单按天/月/年分组 + 手机独有查看器上滑手势**
+- **分组**：GalleryGrouping 加通用 `groupByTime(items, period, millisOf)`（时间戳先经单位纠偏，
+  null 归「未知时间」组不猜日期；按输入顺序切组守恒）；BrowserItem 加 isHeader 标记，
+  MediaBrowser 宫格/列表双模式渲染整行标题（GridItemSpan(maxLineSpan)、不可点选）；
+  CollectionScreen 加「分组」chip（FilterChipMenu，optionLabel 已有 Period 分支）——四份清单
+  一次全覆盖。+4 单测（切组守恒/微秒纠偏/null→未知/秒值纠偏），620→628（若含 r186 的 4 条）。
+- **手机独有手势**（r188 已出，本条收编记录）：上滑=onDeleteBatch 同款软删+viewerRemovedKeys
+  立即摘除；下滑归类未接（四清单归类通路待建）。NAS 独有/大小不同不接（NAS 侧删除危险区）。
+- **验证**：GATE fast PASS 628/0/0/8；分组 UI 模拟器结构性熔断进不了真数据，纯函数单测+MediaBrowser
+  编译背书，真机（340 项手机独有）用户手动验；aapt2 178/0.53.30。
+- 出货包 两清-r190-NAS清单分组-0.53.30.apk（versionCode 178）。

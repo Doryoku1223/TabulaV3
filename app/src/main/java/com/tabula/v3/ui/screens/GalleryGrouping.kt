@@ -78,4 +78,50 @@ object GalleryGrouping {
         millis > MICROS_CEILING -> millis / 1000                  // 微秒 → 毫秒
         else -> millis
     }
+
+    data class Group<T>(val label: String, val count: Int, val items: List<T>)
+
+    const val UNKNOWN_TIME = "未知时间"
+
+    /**
+     * 任意条目序列的时间分组（r189，NAS 四清单用）——与 [cells] 同一套切组规则：
+     * 按输入顺序切组（不重排）、标题在组前、时间戳先经 [normalizeMillis] 单位纠偏。
+     * millisOf 返回 null 归入 [UNKNOWN_TIME] 组（不猜日期）。
+     */
+    fun <T> groupByTime(items: List<T>, period: Period, millisOf: (T) -> Long?): List<Group<T>> {
+        val out = mutableListOf<Group<T>>()
+        var currentLabel: String? = null
+        val buffer = mutableListOf<T>()
+        fun flush() {
+            if (currentLabel != null && buffer.isNotEmpty()) {
+                out.add(Group(currentLabel!!, buffer.size, buffer.toList()))
+                buffer.clear()
+            }
+        }
+        for (item in items) {
+            val raw = millisOf(item)
+            val label = if (raw == null) UNKNOWN_TIME else labelOfMillis(normalizeMillis(raw), period)
+            if (label != currentLabel) {
+                flush()
+                currentLabel = label
+            }
+            buffer.add(item)
+        }
+        flush()
+        return out
+    }
+
+    /** 毫秒 → 分组标题（单位纠偏后）。 */
+    fun labelOfMillis(millis: Long, period: Period): String {
+        val cal = java.util.Calendar.getInstance().apply { timeInMillis = millis }
+        val y = cal.get(java.util.Calendar.YEAR)
+        val m = cal.get(java.util.Calendar.MONTH) + 1
+        val d = cal.get(java.util.Calendar.DAY_OF_MONTH)
+        return when (period) {
+            Period.DAY -> "%04d-%02d-%02d".format(y, m, d)
+            Period.MONTH -> "%d年%d月".format(y, m)
+            Period.YEAR -> "%d年".format(y)
+            Period.NONE -> ""
+        }
+    }
 }

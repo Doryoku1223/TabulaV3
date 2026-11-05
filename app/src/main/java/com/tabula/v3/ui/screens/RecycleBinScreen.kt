@@ -306,14 +306,16 @@ fun RecycleBinScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .gridDragHandlerString(dragSelectState, isSelectionMode = isSelectionMode),
+                    // r189：网格规格统一到相册宫格（4dp 边距、2dp 缝隙）——
+                    // 此前 16dp 边距 + 12dp 间距让选中圆圈比其他页面偏离屏幕 12dp+，用户报不统一。
                     contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
-                        top = 16.dp,
-                        bottom = 16.dp + navBarHeight  // 底部留出导航栏空间
+                        start = 4.dp,
+                        end = 4.dp,
+                        top = 4.dp,
+                        bottom = 4.dp + navBarHeight  // 底部留出导航栏空间
                     ),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp), // 增加间距
-                    verticalItemSpacing = 12.dp
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalItemSpacing = 2.dp
                 ) {
                     items(
                         gridCells,

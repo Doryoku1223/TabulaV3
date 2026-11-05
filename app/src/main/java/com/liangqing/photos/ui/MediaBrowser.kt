@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -82,7 +83,9 @@ data class BrowserItem(
     val subtitle: String,
     val isVideo: Boolean,
     /** 右上角类型角标（"Live" / "录屏"）。空 = 不画。见 [CollectionEntry.badgeLabels]。 */
-    val badges: List<String> = emptyList()
+    val badges: List<String> = emptyList(),
+    /** r189：时间分组标题项。为真时整行渲染标题文字，不渲染瓦片、不可点选。 */
+    val isHeader: Boolean = false
 )
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
@@ -245,7 +248,20 @@ fun MediaBrowser(
                         )
                     }
             ) {
-                items(items, key = { it.id }) { item ->
+                items(items, key = { it.id }, span = { item ->
+                    if (item.isHeader) GridItemSpan(maxLineSpan) else GridItemSpan(1)
+                }) { item ->
+                    if (item.isHeader) {
+                        // r189：时间分组标题（按天/月/年），占满整行、不可点选
+                        Text(
+                            text = item.title,
+                            fontSize = LqFont.Title,
+                            fontWeight = FontWeight.Bold,
+                            color = textColor,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                        )
+                        return@items
+                    }
                     val isSelected = item.id in selected
                     // 选中态三件套与相册页宫格（ImageGridItem）完全一致：
                     // ① 勾选时格子缩小到 0.85（spring 弹性动画）② 选中遮罩 ③ 左上圆形勾选。
@@ -375,6 +391,17 @@ fun MediaBrowser(
                     }
             ) {
                 items(items, key = { it.id }) { item ->
+                    if (item.isHeader) {
+                        // r189：列表模式同样渲染分组标题
+                        Text(
+                            text = item.title,
+                            fontSize = LqFont.Title,
+                            fontWeight = FontWeight.Bold,
+                            color = textColor,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)
+                        )
+                        return@items
+                    }
                     val isSelected = item.id in selected
                     var itemCoords by remember(item.id) { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
                     Row(
