@@ -1066,8 +1066,18 @@ class AppPreferences(context: Context) {
         pinnedAlbumNames = current
     }
 
+    /**
+     * r203：时间日历页「记住上次月份与选择」。
+     * 存 "年|月|起日|止日" 一行字符串，编解码与合法性校验都在 `CalendarRangePolicy`，
+     * 这里只当普通字符串读写 —— 坏数据由 decode 兜住，不会把偏好文件写坏。
+     */
+    var calendarSelectionRaw: String?
+        get() = prefs.getString(KEY_CALENDAR_SELECTION, null)
+        set(value) = prefs.edit().putString(KEY_CALENDAR_SELECTION, value).apply()
+
     companion object {
         private const val PREFS_NAME = "tabula_prefs"
+        private const val KEY_CALENDAR_SELECTION = "calendar_range_selection"
         private const val KEY_SORT_ORDER = "sort_order"
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_DELETE_CONFIRM = "delete_confirm"

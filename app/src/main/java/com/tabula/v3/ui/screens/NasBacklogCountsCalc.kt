@@ -39,6 +39,10 @@ internal fun computeNasBacklogCounts(
             TimePreset.ANNIVERSARY ->
                 itemCal.get(java.util.Calendar.MONTH) == nowCal.get(java.util.Calendar.MONTH) &&
                 itemCal.get(java.util.Calendar.DAY_OF_MONTH) == nowCal.get(java.util.Calendar.DAY_OF_MONTH)
+            // r203：选日期范围——NAS 四清单与本机整理范围同一口径（半成品交接清单第一项）
+            TimePreset.RANGE ->
+                scope.rangeStartMillis > 0 && scope.rangeEndMillis > 0 &&
+                millis in scope.rangeStartMillis..scope.rangeEndMillis
             else -> true
         }
     }

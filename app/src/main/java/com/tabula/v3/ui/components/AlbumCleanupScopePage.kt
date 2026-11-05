@@ -85,6 +85,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.tabula.v3.data.model.Album
+import com.tabula.v3.data.model.CalendarRangePolicy
 import com.tabula.v3.data.model.CleanupScope
 import com.tabula.v3.data.model.CleanupScopeFilter
 import com.tabula.v3.data.model.ImageFile
@@ -194,7 +195,10 @@ private fun CleanupScopeSection(
     /** NAS 段：这颗按钮该扫 NAS，不是本机深扫（用户 2026-11-05 拍板方案 A）。 */
     nasMode: Boolean = false,
     onScanNas: (() -> Unit)? = null,
-    nasScanning: Boolean = false
+    nasScanning: Boolean = false,
+    /** r203：点「选日期」打开月历面板；rangeLabel 是已选范围写在 chip 上的文案。 */
+    onOpenCalendar: () -> Unit = {},
+    rangeLabel: String? = null
 ) {
     val chipBackground = if (isDarkTheme) Color(0xFF2C2C2E) else Color(0xFFF2F2F7)
 
@@ -209,9 +213,15 @@ private fun CleanupScopeSection(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            TimePreset.entries.filter { it != TimePreset.RANGE }.forEach { preset ->
+            // r203：恢复被隐藏的「选日期」入口。点它打开月历面板框范围，而不是立刻
+            // 把 time 改成 RANGE —— 那样 range 还是 0，会直接筛出空列表。
+            TimePreset.entries.forEach { preset ->
                 ScopeChip(
-                    label = CleanupScopeFilter.labelOf(preset),
+                    label = if (preset == TimePreset.RANGE) {
+                        rangeLabel ?: CleanupScopeFilter.labelOf(preset)
+                    } else {
+                        CleanupScopeFilter.labelOf(preset)
+                    },
                     selected = scope.time == preset,
                     chipBackground = chipBackground,
                     accentColor = accentColor,
@@ -219,7 +229,8 @@ private fun CleanupScopeSection(
                     secondaryTextColor = secondaryTextColor,
                     onClick = {
                         HapticFeedback.lightTap(context)
-                        onScopeChange(scope.copy(time = preset))
+                        if (preset == TimePreset.RANGE) onOpenCalendar()
+                        else onScopeChange(scope.copy(time = preset))
                     }
                 )
             }
@@ -490,6 +501,11 @@ fun AlbumCleanupScopePage(
     val textColor = if (isDarkTheme) Color.White else TabulaColors.CatBlack
     val secondaryTextColor = if (isDarkTheme) Color(0xFF8E8E93) else Color(0xFF8E8E93)
     val accentColor = Color(0xFF007AFF)
+
+    // r203：时间日历页从「选日期」chip 打开，不新增独立页 / 路由；
+    // 上次月份与范围由 AppPreferences 记住（编解码在 CalendarRangePolicy）。
+    val calendarPrefs = com.tabula.v3.data.preferences.rememberAppPreferences()
+    var showCalendar by remember { mutableStateOf(false) }
     
     // 清理模式状态
     var cleanupMode by remember { mutableStateOf(CleanupMode.ALBUM) }
@@ -593,6 +609,26 @@ fun AlbumCleanupScopePage(
     // 现在就是一页整屏内容，进出动画交给调用方（DeckScreen）统一做。
     BackHandler(enabled = true) { onDismiss() }
 
+    if (showCalendar) {
+        CalendarRangePickerDialog(
+            images = allImages,
+            nowMillis = nowMillis,
+            prefs = calendarPrefs,
+            onConfirm = { start, end ->
+                // 只写范围，不在这里开始整理 —— 底部开始按钮仍按图集/月份/清单模式触发，
+                // 面板写着 N 张、点进去却是另一批，是这份页面最忌讳的事。
+                onScopeChange(
+                    scope.copy(
+                        time = TimePreset.RANGE,
+                        rangeStartMillis = start,
+                        rangeEndMillis = end
+                    )
+                )
+            },
+            onDismiss = { showCalendar = false }
+        )
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -662,7 +698,13 @@ fun AlbumCleanupScopePage(
                     videosBlocked = videosBlockedByPermission,
                     nasMode = cleanupMode == CleanupMode.NAS,
                     onScanNas = onScanNas,
-                    nasScanning = nasScanning
+                    nasScanning = nasScanning,
+                    onOpenCalendar = { showCalendar = true },
+                    rangeLabel = if (scope.time == TimePreset.RANGE) {
+                        CalendarRangePolicy.formatRangeFromMillis(
+                            scope.rangeStartMillis, scope.rangeEndMillis
+                        )
+                    } else null
                 )
                 Spacer(modifier = Modifier.height(12.dp))
             }

@@ -3610,3 +3610,15 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
 - 出货包 两清-r202-查看器处置手势动画-0.53.41.apk（**包内实测** versionCode 189 / 0.53.41-liangqing）。
 
 
+
+## 203（2026-11-05）时间日历：月历网格选日期范围（收上一任 r203 半成品）
+
+- **需求原文**（用户回归时）：「先把时间日历做了」——即 §13 交接的 r203 半成品：整理范围页「选日期」从弹 RN 系统日期窗改为**自绘月历网格**，按天框选连续日期范围。
+- **上一任已做（未提交未验证）**：`CalendarRangePolicy.kt`（纯函数：42 格月历、当天起止毫秒、按 dateModified 聚合每天张数/封面、formatRange、moveMonth、encode/decode 记住上次，13 条单测）、`CalendarRangePicker.kt`（全屏 Dialog 月历、按住拖选、已选 N 天·M 张、应用范围）、`AppPreferences.calendarSelectionRaw`、`AlbumCleanupScopePage` 加「选日期」chip 与 rangeLabel。**缺口**：① `NasBacklogCountsCalc.timeOk` 没补 RANGE 分支（NAS 四清单不随范围过滤）；② 未打包未验证未提交。
+- **本轮补齐**：`timeOk` 补 `TimePreset.RANGE -> rangeStartMillis > 0 && rangeEndMillis > 0 && millis in rangeStart..rangeEnd`（防御 0..0 全排除）——NAS 四清单（手机独有/NAS 独有/大小不同/隔离区）与本机整理范围同一口径。
+- **门禁**：GATE PASS **730/0/0/8**（717 + 13 日历单测）、全量 dex `DeckScreen` **242 不变** / `CalendarRangePickerDialog` **58**、`aapt2` **190 / 0.53.42-liangqing** 与源码一致。
+- **设备实测（emulator-5554，深色，探针数据）**：整理范围页 → 「选日期」chip → 月历面板（42 格、2026年11月、「本月 131 张」、按住拖选提示）→ 按住 3 号拖到 5 号：中途「已选 2 天 · 13 张」、松手「已选 3 天 · 13 张」、3/4/5 蓝色高亮 → 「应用范围」→ chip 变「11/3 – 11/5」蓝色激活、图集列表按范围过滤（只剩 zzlqBBB 4张 / zzlqCC 4张 / zzlqA 1张）。
+- **记住上次实测**：force-stop 重启后时间选回「全部」（scope 本身与今天/随机一天等预设一致不跨进程保留，**非回归**）；再开月历面板直接回到 2026年11月、3/4/5 高亮保持、「已选 3 天 · 13 张」——`calendarSelectionRaw` decode 生效。
+- **与效果图差异**：确认按钮文案用「应用范围」（非效果图「开始整理」）——本面板只框范围不触发整理，语义更准。
+- 出货包 两清-r203-时间日历月历网格-0.53.42.apk（**包内实测** versionCode 190 / 0.53.42-liangqing）。
+- ⚠️ **未验**：浅色主题月历截图（交接清单⑥只完成深色）；真机目视拖选手感与封面加载（真机仍 189，待重连按装机新规补装 190）。
