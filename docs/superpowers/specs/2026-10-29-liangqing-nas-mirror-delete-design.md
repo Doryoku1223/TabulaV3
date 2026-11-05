@@ -3584,7 +3584,8 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
   - 深/浅各截图：`.shots/r201_dark_scope.png` / `.shots/r201_light_scope.png`（整理范围页，实况选中态）。
 - ⚠️ **未目视**：「扫描中 42%」这一瞬时 hint 帧。本机扫描只有 0.6–2.9s，冷启动首帧要 +15s，自动扫描常在首帧前后就跑完；多次抢帧（等 `Displayed` / 等 UI dump 稳定 / 手动重扫）都只拍到扫完态。文案与进度条复用既有构件、回填逻辑由代码 + 单测覆盖，但**设备侧没拍到那一帧**，别写成「已目视」。
 - ✅ **真机补装（21:50，补记）**：用户随后打开无线调试，按装机新规主动 `install -r`；`dumpsys package` 核对 **188 / 0.53.40-liangqing**（装前实测 **187 / 0.53.39**，旧交接文档写「仍是 186」是漂移，已在 HANDOFF 更正）。装机时前台是系统设置，**只 install、未点任何 UI、未碰照片**。
-- ⚠️ **仍待用户手动目视**：真机 WiFi/蜂窝切换下的自动扫描、2.8 万项深扫耗时、r175–r201 那批待验项，按 §8 表过；用户此前说「我手动测试」，不代跑双主题。
+- ✅ **真机代测（21:56 补记）**：用户随后打开 App 并改口「你来测试」，agent 在真机浅色主题实测 —— 冷启动 logcat `NasAutoScan: cold-start wifi=true metered=false interval=15 throttle=true`、`FeatureAutoScan: cold-start pool=29044 meta=29044@… shouldScan=false`（缓存约 55 分钟前刚扫过、张数一致，按「够新就跳过」策略不重复扫，不是没触发）；前台确认为两清 `MainActivity` / 188，本次打开无新的崩溃栈。整理范围页 dump 两枚 chip `enabled=true clickable=true`、回执「已扫 29044 项，命中 9678 项」；点「实况」当场蓝色选中，列表由「Camera 18052 张 / WeiXin 2326 张」变成「Camera 9635 张 / MiShare 30 张 / Pictures 3 张 / DCIM 1 张 / 知乎 1 张」，筛选按 9678 个命中项生效。点「重新扫描」→ `MediaFeatureScanner: scan done in 590ms (items=29044 hits=9678)`，**真机 2.9 万项深扫 590ms**。全程只读 MediaStore 列，未碰照片、未执行任何删除/隔离/整理；截图 `.shots/r201_device_before.png` / `r201_device_live.png` / `r201_device_rescan.png`。
+- ⚠️ **仍待验**：① 「扫描中 N%」瞬时 hint 帧（真机重扫仅 590ms，立即 dump 也只拿到扫完态）；② 真机**深色主题**（未改用户系统主题，模拟器深浅已各截图）；③ 关 WiFi/走蜂窝的真机 A/B（模拟器 mock NAS 已 A/B：7 行不变 → 7→8 行；真机日志只佐证当前活动网络判为 `wifi=true metered=false`）；④ r175–r200 那批历史待验项按 §8 表过。
 - 出货包 两清-r201-开App自动扫描-0.53.40.apk（**包内实测** versionCode 188 / 0.53.40-liangqing）。
 
 
