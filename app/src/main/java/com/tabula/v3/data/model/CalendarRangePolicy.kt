@@ -22,7 +22,7 @@ object CalendarRangePolicy {
     data class DaySummary(val count: Int, val coverUri: String?)
 
     /** 给纯逻辑用的最小时间条目，避开 android.net.Uri。 */
-    data class TimeItem(val dateModified: Long, val coverUri: String)
+    data class TimeItem(val dateModified: Long, val coverUri: String, val isVideo: Boolean = false)
 
     /** 一次选择（也是「记住上次」要存的东西）：年月 + 起止日，拖动方向无关。 */
     data class Selection(val year: Int, val month: Int, val startDay: Int, val endDay: Int) {
@@ -73,7 +73,11 @@ object CalendarRangePolicy {
     fun rangeMillis(sel: Selection): Pair<Long, Long> =
         dayStartMillis(sel.year, sel.month, sel.lo) to dayEndMillis(sel.year, sel.month, sel.hi)
 
-    /** 只统计目标年月的条目；没有照片的日子不会出现在 Map 里（界面据此留白）。 */
+    /**
+     * 只统计目标年月的条目；没有照片的日子不会出现在 Map 里（界面据此留白）。
+     * r204：封面只取**图片**——图视频混排后（r194）当天第一张可能是视频，
+     * 视频 URI 过不了 BitmapFactory，格子会落成灰块。纯视频的天没有封面，只有天数与张数。
+     */
     fun summarize(items: List<TimeItem>, year: Int, month: Int): Map<Int, DaySummary> {
         val cal = Calendar.getInstance()
         val counts = HashMap<Int, Int>()
@@ -83,7 +87,7 @@ object CalendarRangePolicy {
             if (cal.get(Calendar.YEAR) == year && cal.get(Calendar.MONTH) == month - 1) {
                 val day = cal.get(Calendar.DAY_OF_MONTH)
                 counts[day] = (counts[day] ?: 0) + 1
-                if (!covers.containsKey(day)) covers[day] = item.coverUri
+                if (!item.isVideo && !covers.containsKey(day)) covers[day] = item.coverUri
             }
         }
         return counts.mapValues { (day, count) -> DaySummary(count, covers[day]) }
@@ -116,6 +120,20 @@ object CalendarRangePolicy {
     fun moveMonth(year: Int, month: Int, delta: Int): Pair<Int, Int> {
         val total = year * 12 + (month - 1) + delta
         return (total / 12) to (total % 12 + 1)
+    }
+
+    /**
+     * r204：月历并入月份 Tab 后，已生效范围（scope 的毫秒）要在月历上恢复高亮。
+     * 跨月范围只画出落在目标年月里的那一段，与显示月无交集返回 null。
+     */
+    fun selectedDaysInMonth(startMillis: Long, endMillis: Long, year: Int, month: Int): IntRange? {
+        if (startMillis <= 0L || endMillis < startMillis) return null
+        val monthStart = dayStartMillis(year, month, 1)
+        val monthEnd = dayEndMillis(year, month, daysInMonth(year, month))
+        if (endMillis < monthStart || startMillis > monthEnd) return null
+        val startCal = Calendar.getInstance().apply { timeInMillis = maxOf(startMillis, monthStart) }
+        val endCal = Calendar.getInstance().apply { timeInMillis = minOf(endMillis, monthEnd) }
+        return startCal.get(Calendar.DAY_OF_MONTH)..endCal.get(Calendar.DAY_OF_MONTH)
     }
 
     /** 记住上次：编成一行字符串存 SharedPreferences，坏数据一律当没存过。 */

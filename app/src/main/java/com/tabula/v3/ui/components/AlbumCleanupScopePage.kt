@@ -196,8 +196,7 @@ private fun CleanupScopeSection(
     nasMode: Boolean = false,
     onScanNas: (() -> Unit)? = null,
     nasScanning: Boolean = false,
-    /** r203：点「选日期」打开月历面板；rangeLabel 是已选范围写在 chip 上的文案。 */
-    onOpenCalendar: () -> Unit = {},
+    /** r204：rangeLabel 是已生效日期范围写在 chip 上的文案（入口已并入月份 Tab 的月历卡）。 */
     rangeLabel: String? = null
 ) {
     val chipBackground = if (isDarkTheme) Color(0xFF2C2C2E) else Color(0xFFF2F2F7)
@@ -213,15 +212,13 @@ private fun CleanupScopeSection(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // r203：恢复被隐藏的「选日期」入口。点它打开月历面板框范围，而不是立刻
-            // 把 time 改成 RANGE —— 那样 range 还是 0，会直接筛出空列表。
+            // r204：「选日期」入口并入月份 Tab 的月历卡，时间行不再放 chip。
+            // 范围生效时这里显示一枚可点的激活 chip（点一下清除回「全部」），
+            // 让图集 / NAS 段也能看到并取消当前范围。
             TimePreset.entries.forEach { preset ->
+                if (preset == TimePreset.RANGE) return@forEach
                 ScopeChip(
-                    label = if (preset == TimePreset.RANGE) {
-                        rangeLabel ?: CleanupScopeFilter.labelOf(preset)
-                    } else {
-                        CleanupScopeFilter.labelOf(preset)
-                    },
+                    label = CleanupScopeFilter.labelOf(preset),
                     selected = scope.time == preset,
                     chipBackground = chipBackground,
                     accentColor = accentColor,
@@ -229,8 +226,27 @@ private fun CleanupScopeSection(
                     secondaryTextColor = secondaryTextColor,
                     onClick = {
                         HapticFeedback.lightTap(context)
-                        if (preset == TimePreset.RANGE) onOpenCalendar()
-                        else onScopeChange(scope.copy(time = preset))
+                        onScopeChange(scope.copy(time = preset))
+                    }
+                )
+            }
+            if (scope.time == TimePreset.RANGE && rangeLabel != null) {
+                ScopeChip(
+                    label = "$rangeLabel ✕",
+                    selected = true,
+                    chipBackground = chipBackground,
+                    accentColor = accentColor,
+                    textColor = textColor,
+                    secondaryTextColor = secondaryTextColor,
+                    onClick = {
+                        HapticFeedback.lightTap(context)
+                        onScopeChange(
+                            scope.copy(
+                                time = TimePreset.ALL,
+                                rangeStartMillis = 0L,
+                                rangeEndMillis = 0L
+                            )
+                        )
                     }
                 )
             }
@@ -502,11 +518,10 @@ fun AlbumCleanupScopePage(
     val secondaryTextColor = if (isDarkTheme) Color(0xFF8E8E93) else Color(0xFF8E8E93)
     val accentColor = Color(0xFF007AFF)
 
-    // r203：时间日历页从「选日期」chip 打开，不新增独立页 / 路由；
-    // 上次月份与范围由 AppPreferences 记住（编解码在 CalendarRangePolicy）。
+    // r204：月历并入月份 Tab（MonthCalendarCard 内联在列表顶部），
+    // 上次浏览的年月与范围由 AppPreferences 记住（编解码在 CalendarRangePolicy）。
     val calendarPrefs = com.tabula.v3.data.preferences.rememberAppPreferences()
-    var showCalendar by remember { mutableStateOf(false) }
-    
+
     // 清理模式状态
     var cleanupMode by remember { mutableStateOf(CleanupMode.ALBUM) }
 
@@ -609,26 +624,6 @@ fun AlbumCleanupScopePage(
     // 现在就是一页整屏内容，进出动画交给调用方（DeckScreen）统一做。
     BackHandler(enabled = true) { onDismiss() }
 
-    if (showCalendar) {
-        CalendarRangePickerDialog(
-            images = allImages,
-            nowMillis = nowMillis,
-            prefs = calendarPrefs,
-            onConfirm = { start, end ->
-                // 只写范围，不在这里开始整理 —— 底部开始按钮仍按图集/月份/清单模式触发，
-                // 面板写着 N 张、点进去却是另一批，是这份页面最忌讳的事。
-                onScopeChange(
-                    scope.copy(
-                        time = TimePreset.RANGE,
-                        rangeStartMillis = start,
-                        rangeEndMillis = end
-                    )
-                )
-            },
-            onDismiss = { showCalendar = false }
-        )
-    }
-
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -699,7 +694,6 @@ fun AlbumCleanupScopePage(
                     nasMode = cleanupMode == CleanupMode.NAS,
                     onScanNas = onScanNas,
                     nasScanning = nasScanning,
-                    onOpenCalendar = { showCalendar = true },
                     rangeLabel = if (scope.time == TimePreset.RANGE) {
                         CalendarRangePolicy.formatRangeFromMillis(
                             scope.rangeStartMillis, scope.rangeEndMillis
@@ -806,36 +800,63 @@ fun AlbumCleanupScopePage(
                     }
                 }
                 CleanupMode.MONTH -> {
-                    // 月份列表
-                    if (monthInfos.isEmpty()) {
-                        // 空状态
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(48.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Icon(
-                                    imageVector = Icons.Outlined.CalendarMonth,
-                                    contentDescription = null,
-                                    tint = secondaryTextColor,
-                                    modifier = Modifier.size(48.dp)
-                                )
-                                Spacer(modifier = Modifier.height(16.dp))
-                                Text(
-                                    text = "没有找到照片",
-                                    color = secondaryTextColor,
-                                    fontSize = LqFont.Callout
-                                )
-                            }
+                    // r204：月历卡永远显示（用户拍板方案 A —— 月历并入月份 Tab）。
+                    // 框选只写范围，不在这里开始整理；月份列表与开始按钮张数
+                    // 都出自 scopedImages，与月历回执天然同源。
+                    // 范围把月份筛空时月历仍在 —— 用户能直接换个日期，而不是被迫先清除。
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f, fill = false)
+                    ) {
+                        item(key = "month-calendar") {
+                            MonthCalendarCard(
+                                images = allImages,
+                                nowMillis = nowMillis,
+                                prefs = calendarPrefs,
+                                scope = scope,
+                                isDarkTheme = isDarkTheme,
+                                accentColor = accentColor,
+                                textColor = textColor,
+                                secondaryTextColor = secondaryTextColor,
+                                onApplyRange = { start, end ->
+                                    onScopeChange(
+                                        scope.copy(
+                                            time = TimePreset.RANGE,
+                                            rangeStartMillis = start,
+                                            rangeEndMillis = end
+                                        )
+                                    )
+                                },
+                                onClearRange = {
+                                    onScopeChange(
+                                        scope.copy(
+                                            time = TimePreset.ALL,
+                                            rangeStartMillis = 0L,
+                                            rangeEndMillis = 0L
+                                        )
+                                    )
+                                }
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
                         }
-                    } else {
-                        LazyColumn(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f, fill = false)
-                        ) {
+                        if (monthInfos.isEmpty()) {
+                            item(key = "month-empty") {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(32.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = if (scope.isDefault) "没有找到照片"
+                                        else "这个范围里没有照片，换个日期试试",
+                                        color = secondaryTextColor,
+                                        fontSize = LqFont.Callout
+                                    )
+                                }
+                            }
+                        } else {
                             items(monthInfos, key = { it.id }) { monthInfo ->
                                 val isSelected = monthInfo.id in selectedMonthIds
                                 // 从月份专用的清理信息 Map 获取
@@ -867,7 +888,9 @@ fun AlbumCleanupScopePage(
             val showStartButton = when (cleanupMode) {
                 CleanupMode.GLOBAL -> false  // 全局模式点击后直接跳转，不需要开始按钮
                 CleanupMode.ALBUM -> selectedAlbumIds.isNotEmpty() && displayAlbums.isNotEmpty()
-                CleanupMode.MONTH -> selectedMonthIds.isNotEmpty() && monthInfos.isNotEmpty()
+                // r204：月份 Tab 框了日期范围（月历卡）就算做了选择，不必再点整月。
+                CleanupMode.MONTH ->
+                    (selectedMonthIds.isNotEmpty() || scope.time == TimePreset.RANGE) && monthInfos.isNotEmpty()
                 // NAS 模式：有可处置的条目才给入口。
                 CleanupMode.NAS -> selectedNasKinds.isNotEmpty() && nasBacklogCounts?.hasAny == true
             }
@@ -887,9 +910,12 @@ fun AlbumCleanupScopePage(
                 val selectedMonthInfo = singleMonth?.let { monthCleanupInfoMap[it.cleanupAlbumId] }
                 val isMonthCompleted = selectedMonthInfo?.isCompleted == true
 
-                // 月份列表本来就是从 scopedImages 建的，所以这里的张数天然带范围
+                // 月份列表本来就是从 scopedImages 建的，所以这里的张数天然带范围；
+                // r204：只框日期没点整月时，开始的就是整个范围（scopedImages 本身）。
                 val startCount = when (cleanupMode) {
-                    CleanupMode.MONTH -> pickedMonths.sumOf { it.imageCount }
+                    CleanupMode.MONTH ->
+                        if (pickedMonths.isNotEmpty()) pickedMonths.sumOf { it.imageCount }
+                        else scopedImages.size
                     else -> pickedAlbums.sumOf { countOf(it) }
                 }
                 

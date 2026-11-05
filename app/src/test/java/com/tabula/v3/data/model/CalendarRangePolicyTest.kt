@@ -145,4 +145,55 @@ class CalendarRangePolicyTest {
         assertTrue(inRange in start..end)
         assertFalse(outRange in start..end)
     }
+
+    // r204：月历并入月份 Tab 后，已生效范围要在月历上恢复高亮（跨月只画落在本月的那段）。
+
+    @Test fun `已生效范围在月内_原样恢复`() {
+        val start = CalendarRangePolicy.dayStartMillis(2026, 11, 3)
+        val end = CalendarRangePolicy.dayEndMillis(2026, 11, 5)
+        assertEquals(3..5, CalendarRangePolicy.selectedDaysInMonth(start, end, 2026, 11))
+    }
+
+    @Test fun `已生效范围跨月_只画落在本月的那段`() {
+        val start = CalendarRangePolicy.dayStartMillis(2026, 10, 28)
+        val end = CalendarRangePolicy.dayEndMillis(2026, 11, 3)
+        assertEquals(1..3, CalendarRangePolicy.selectedDaysInMonth(start, end, 2026, 11))
+        assertEquals(28..31, CalendarRangePolicy.selectedDaysInMonth(start, end, 2026, 10))
+    }
+
+    @Test fun `已生效范围与显示月无交集_返回null`() {
+        val start = CalendarRangePolicy.dayStartMillis(2026, 11, 3)
+        val end = CalendarRangePolicy.dayEndMillis(2026, 11, 5)
+        assertNull(CalendarRangePolicy.selectedDaysInMonth(start, end, 2026, 12))
+        assertNull(CalendarRangePolicy.selectedDaysInMonth(start, end, 2025, 11))
+    }
+
+    @Test fun `非法毫秒_返回null`() {
+        assertNull(CalendarRangePolicy.selectedDaysInMonth(0L, 0L, 2026, 11))
+        assertNull(CalendarRangePolicy.selectedDaysInMonth(100L, 50L, 2026, 11))
+    }
+
+    // r204：图视频混排（r194）后当天第一张可能是视频——视频 URI 过不了 BitmapFactory，
+    // 封面只取图片，视频照常计入张数。
+
+    @Test fun `视频计入张数但封面跳到第一张图片`() {
+        val items = listOf(
+            CalendarRangePolicy.TimeItem(at(2026, 11, 1, 10), "vid://a", isVideo = true),
+            CalendarRangePolicy.TimeItem(at(2026, 11, 1, 11), "img://b"),
+            CalendarRangePolicy.TimeItem(at(2026, 11, 1, 12), "img://c")
+        )
+        val summary = CalendarRangePolicy.summarize(items, 2026, 11)[1]!!
+        assertEquals(3, summary.count)
+        assertEquals("img://b", summary.coverUri)
+    }
+
+    @Test fun `纯视频的一天没有封面但有张数`() {
+        val items = listOf(
+            CalendarRangePolicy.TimeItem(at(2026, 11, 2, 10), "vid://a", isVideo = true),
+            CalendarRangePolicy.TimeItem(at(2026, 11, 2, 11), "vid://b", isVideo = true)
+        )
+        val summary = CalendarRangePolicy.summarize(items, 2026, 11)[2]!!
+        assertEquals(2, summary.count)
+        assertNull(summary.coverUri)
+    }
 }

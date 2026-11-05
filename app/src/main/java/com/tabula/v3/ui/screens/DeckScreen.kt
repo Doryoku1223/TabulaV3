@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.tabula.v3.ui.components.TagPosition
 import com.tabula.v3.data.model.Album
+import com.tabula.v3.data.model.CalendarRangePolicy
 import com.tabula.v3.data.model.ImageFile
 import com.tabula.v3.data.preferences.AlbumCleanupDisplayMode
 import com.tabula.v3.data.preferences.rememberAppPreferences
@@ -68,6 +69,7 @@ import com.tabula.v3.ui.theme.TabulaColors
 import com.tabula.v3.ui.util.HapticFeedback
 import com.tabula.v3.data.model.CleanupScope
 import com.tabula.v3.data.model.CleanupScopeFilter
+import com.tabula.v3.data.model.TimePreset
 import com.tabula.v3.ui.util.resolveAlbumCleanupImages
 import com.tabula.v3.ui.components.quickaction.QuickActionButton
 import com.tabula.v3.ui.components.quickaction.rememberSafeArea
@@ -1932,7 +1934,22 @@ fun DeckScreen(
             },
             onStartMonthCleanup = {
                 when {
-                    selectedCleanupMonths.isEmpty() -> Unit
+                    selectedCleanupMonths.isEmpty() -> {
+                        // r204：月历框了日期范围、没点整月 —— 开始的就是整个范围。
+                        // cleanupPool 已按 cleanupScope 筛过，与月历回执/按钮张数同源。
+                        if (cleanupScope.time == TimePreset.RANGE && cleanupPool.isNotEmpty()) {
+                            val merged = Album(
+                                id = "range:${cleanupScope.rangeStartMillis}-${cleanupScope.rangeEndMillis}",
+                                name = "范围 " + (CalendarRangePolicy.formatRangeFromMillis(
+                                    cleanupScope.rangeStartMillis, cleanupScope.rangeEndMillis
+                                ) ?: "已选日期"),
+                                imageCount = cleanupPool.size
+                            )
+                            startAlbumCleanup(merged, forceReset = false, imagesOverride = cleanupPool)
+                        } else if (cleanupScope.time == TimePreset.RANGE) {
+                            Toast.makeText(context, "这个范围里没有可整理的照片", Toast.LENGTH_SHORT).show()
+                        }
+                    }
                     selectedCleanupMonths.size == 1 ->
                         startMonthCleanup(selectedCleanupMonths.first(), forceReset = false)
                     else -> {
