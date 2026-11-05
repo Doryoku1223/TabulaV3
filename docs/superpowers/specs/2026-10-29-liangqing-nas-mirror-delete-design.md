@@ -3720,3 +3720,14 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
 - **门禁**：GATE PASS **736/0/0/8**、全量 dex `DeckScreen` **242 不变**、`aapt2` **196 / 0.53.48-liangqing** 与源码一致；AlbumUsageTracker 警告 0 残留。
 - **冒烟**：模拟器安装启动正常（牌堆渲染、crash buffer 0）；一行数据读取等价改写，无 UI 变化不跑双主题。
 - 出货包 两清-r211-类型警告修复-0.53.48.apk（**包内实测** versionCode 196 / 0.53.48-liangqing）。
+
+## 212（2026-11-06）待验项轮：「NAS·隔离区 2125」深挖——池子实锤 mock，计数/卡片两源未定位（docs only）
+
+- **新证据（比 r210 多拿到的）**：r212 冷启动后隔离区牌堆仍在（跨进程），且截到完整信息——**页码「2/5」与「剩余 2125 张待整理」同屏**；卡片「2023-10-12 01:54:48 · 6.35 MB · PNG 1080×2400」；底部动作「恢复/删除」+「上滑：放回原位」。
+- **实锤一：牌堆池子 = mock QA**。mock `/lqshare/QA/` PROPFIND 实测 **4 个 ScreenRecording mp4（8MB）**——与页码分母 5 差 1（mock 是内存树，第 5 个疑似 r199/r200 执行类测试会话 MOVE 进去的遗留，进程未重启即保留）。隔离区牌堆池子来源 = mock QA 实锤。
+- **实锤二：三个数字来自三个不一致的来源（bug 实锤）**：「剩余 N 张待整理」= `items.size - index - 1`（NasDeckScreen:255，N=2125 → items.size=2126），页码分母 5，卡片内容 2023 PNG——**页码池(5) ≠ 计数池(2126) ≠ 卡片内容(2023 PNG)**。无论 2126 具体藏在哪，三者不一致本身就是牌堆数据一致性 bug。
+- **排除清单（全查过，都不是 2126 的来源）**：`quarantine_count` pref=0；`nas_backlog_item` 无 QUARANTINE 行；`nas_dir_snapshot(_file)` 只有 mock 的 3 目录 228 文件；`QuarantineListCache` TTL 仅 30 秒且进程已重启过；`PROPFIND /lqshare/QA/`=4 项；logcat 无 App 隔离痕迹。**尚未查**：NasDeckScreen 的页码与计数分别绑定哪个 state（DeckScreen:1017 装配点只有一处 nasDeckItems，页码 5 与计数 2126 的分歧必在 NasDeckScreen 内部或 DeckMediaSource.filterByKinds 的切片逻辑）。
+- **卡片内容疑点**：QA 里全是 ScreenRecording mp4，卡片却是 2023 年 PNG（1080×2400=截图分辨率）——卡片渲染数据源与列表源不符，疑似 DeckMedia 的缩略图/详情回退到本机文件。未定位。
+- **安全结论**：全程只读浏览即退出，零写操作；endpoint 实锤 mock（10.0.2.2:8645）；**未对任何隔离项执行恢复/删除**。
+- **下一步（r213 bug 排查轮）**：读 NasDeckScreen 的 index/页码/计数三个 state 的装配与 DeckMediaSource.filterByKinds 切片逻辑，找 2126 的真正来源；若 2126 真是 App 内历史隔离池的幽灵数据，修「计数与池子同源」+ 查池子为何含非 QA 内容。
+- docs only：零代码改动、无出货包、无版本递增。
