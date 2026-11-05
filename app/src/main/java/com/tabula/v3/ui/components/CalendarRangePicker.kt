@@ -326,7 +326,11 @@ private fun YearMonthPicker(
             .horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        ((thisYear - 10)..(thisYear + 1)).forEach { year ->
+        // r209：下限放宽到 30 年前——真机有 2016 前的老照片时原「今年-10」选不到；
+        // 并把 viewYear（可能已被 ‹ › 切到更早）动态含进列表，保证打开时当前年份可见可选。
+        val firstYear = minOf(viewYear, thisYear - 30)
+        val lastYear = maxOf(viewYear, thisYear + 1)
+        (firstYear..lastYear).forEach { year ->
             Text(
                 text = year.toString(),
                 color = if (year == viewYear) Color.White else textColor,
