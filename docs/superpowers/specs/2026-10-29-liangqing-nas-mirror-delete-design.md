@@ -3567,4 +3567,23 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
 - ⚠️ **取舍留痕**：④ 的开关放在「同步设置」折叠区（`if (showSettings)`）内，与既有「打开 App 时自动扫描」同组；要更显眼得挪出折叠区，属于新交互变更，本轮未做。
 - 出货包 两清-r200-NAS批次收官-0.53.39.apk（**包内实测** versionCode 187 / 0.53.39-liangqing）。
 
+## 201（2026-11-05）开 App 就自动扫手机 + NAS、实况/屏幕录制不再置灰
+
+- **需求原文**：「打开APP，需要自动就能在后台扫描手机和Nas，而不是我进入到『整理范围』，手动点击才能扫描，目前『实况』『屏幕录制』不扫描，就是灰色的，选不了，体验不好。」
+- **按 §10 第 8 条先摊开 4 问再动手**，用户一次拍板：① 手机侧深扫 **冷启动自动跑 + 缓存够新就跳过**；② chip **可点 + 扫描进度**（点了排队，扫完自动回填）；③ NAS **首次必扫 + 沿用 15 分钟节流**（设置项语义不变）；④ **NAS 自动扫限 WiFi**（手动刷新不受限）。摊开时另给了「把本机深扫也挂进 r200 的 WorkManager 周期任务」这个可选项，用户**没选**，本轮不做。
+- **先更正交接文档的代价判断**：本机深扫不读文件字节、不联网。`MediaStoreDeepProbe` 只读 MediaStore 两表列（`burst_id` / `owner_package_name`）+ 文件名/路径 hints，整轮两次游标；尾部 64KB 内容探针是 r196 的 **NAS 侧手动抽样**。模拟器 13,342 项 0.7–2.9s，真机 2.8 万项约 1.4–1.7s。§13 旧文「读全库内嵌元数据」按此更正。另一个文档没写的坑：`allImages` 是「照片先到、视频后台补入」两段加载，自动深扫必须等视频落地，否则全是视频的「屏幕录制」会漏扫。
+- **手机侧**：新增纯函数 `MediaFeatureScanPolicy.shouldAutoScan(meta, poolSize, now)`（没扫过 / 张数变了 / 超过 6h / 时钟倒拨 → 扫；池子空 → 不扫，免得把旧结论冲成 0 项）+ 8 条单测。`MainActivity` 用 `featurePoolVersion` 在**照片 + 视频都落地之后**才触发冷启动自动深扫，`warmUp()/meta()` 读完（`featureMetaReady`）再决策，避免两个 effect 抢写同一份 state。手动按钮与自动扫描共用同一个 `scanMediaFeatures(auto)`，`isScanning` 天然排队。修掉 `if (pool.isEmpty()) return` 静默不扫：现在写 `FeatureScanUiState.note`「媒体库还没就绪，等照片和视频加载完再扫」。
+- **chip / 进度**：`AlbumCleanupScopePage.CleanupScopeSection` 去掉置灰分支（连带删掉已无用的 `ScopeChip.enabled` 参数与灰字色），两枚 chip 恒可点；没结论时 hint 显示「扫描中 N%」/「待全库扫描」，点选即记下范围，必要时当场补扫。`FeatureScanUiState` 加 `scanVersion`，`produceState` 的 key3 改成 `scannedItems to scanVersion` —— 张数没变的那一轮扫完也会重算筛选，点选的 chip 自动回填结果，不用再点一次。扫描进度仍复用页内既有 `LinearProgressIndicator`，不新造构件。
+- **NAS 侧**：新增 `NasAutoScanPolicy`（纯函数：WiFi 且非计费 + 沿用 `NasSyncViewModel.shouldAutoScan` 的节流/首次必扫）与 `NasAutoScanNetwork`（`ConnectivityManager` 收成两个布尔）；`autoScanIfNeeded()` 先判网络再判节流，跳过不写 `lastScanAtMillis`，下次冷启动仍会重试。Manifest 加普通权限 `ACCESS_NETWORK_STATE`；同步设置页说明补上「只在 WiFi 下自动扫，手动刷新不受限」。手动刷新 / 下拉刷新 / r200 的后台 Worker 走各自入口，零变化。8 条单测覆盖首次必扫、移动数据、计费 WiFi、无网络、14/16 分钟、仅手动、每次都扫。
+- **门禁**：GATE PASS **707/0/0/8**（+16）、全量 dex `DeckScreen` **242 不变**、`aapt2` **188 / 0.53.40-liangqing** 与源码一致。
+- **设备实测（emulator-5554，mock NAS 8645 假数据，全程只读）**：
+  - 清掉 `scan_meta` 复现首次冷启动：logcat `FeatureAutoScan: cold-start pool=13342 meta=0@0 shouldScan=true` → `start auto=true items=13342` → `MediaFeatureScanner: scan done in 2905ms (items=13342 hits=0)`；DB `scan_meta` 由 0 行 → `1|1793885266020|13342|0`。同轮 NAS `NasAutoScan: cold-start wifi=true metered=false interval=15 last=1793883055737 throttle=true` → `nas_scan_report` **6→7 行**（id=8 / BREAKER_SCALE / 228 / 2563）、`last_scan_at` 更新。
+  - 整理范围页 dump：「实况」「屏幕录制」父节点 `enabled=true clickable=true`（r200 是 `enabled=false` +「需先扫描」），回执「已扫 13342 项，命中 0 项」；点「实况」当场选中（深/浅截图均见蓝色描边）。
+  - 缓存够新就跳过：二次冷启动 logcat `shouldScan=false`（连跑两次），没有 `start auto=true`、没有重复扫库。
+  - **NAS WiFi A/B**（按 §11 只注入 App 自己的 `last_scan_at=0` 让「首次必扫」成立）：关 WiFi → `NasAutoScan: cold-start wifi=false metered=true interval=15 last=0 throttle=true`，`nas_scan_report` **7 行不变**；恢复 WiFi → `wifi=true metered=false ... throttle=true`，报告 **7→8 行**（id=9）、`last_scan_at` 写成新一轮时刻。验后含假凭据的临时 prefs 文件全部删除，主题恢复深色、WiFi 恢复开启。
+  - 深/浅各截图：`.shots/r201_dark_scope.png` / `.shots/r201_light_scope.png`（整理范围页，实况选中态）。
+- ⚠️ **未目视**：「扫描中 42%」这一瞬时 hint 帧。本机扫描只有 0.6–2.9s，冷启动首帧要 +15s，自动扫描常在首帧前后就跑完；多次抢帧（等 `Displayed` / 等 UI dump 稳定 / 手动重扫）都只拍到扫完态。文案与进度条复用既有构件、回填逻辑由代码 + 单测覆盖，但**设备侧没拍到那一帧**，别写成「已目视」。
+- ⚠️ **真机**：r200 收尾时无线调试掉线、仍是 186 / 0.53.38；本轮真机仍不在线，**r201 未装真机**。真机 WiFi/蜂窝切换下的自动扫描、2.8 万项深扫耗时、r175–r200 那批待验项仍按 §8 表由用户手动。
+- 出货包 两清-r201-开App自动扫描-0.53.40.apk（**包内实测** versionCode 188 / 0.53.40-liangqing）。
+
 

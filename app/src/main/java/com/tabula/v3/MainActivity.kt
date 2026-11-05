@@ -493,22 +493,48 @@ fun TabulaApp(
     val mediaFeatures = remember { com.tabula.v3.data.media.MediaFeatureRepository.get(context) }
     var featureScan by remember { mutableStateOf(com.tabula.v3.data.media.FeatureScanUiState()) }
     var featureVersion by remember { mutableIntStateOf(0) }
+    /**
+     * r201：全量媒体池就绪的代数。照片先到、视频后台补入，只有两段都落地才 +1 ——
+     * 早半步触发自动深扫会把「屏幕录制」这类全视频类型整批漏掉。
+     */
+    var featurePoolVersion by remember { mutableIntStateOf(0) }
+    /** 上一轮缓存的 meta 读完了，自动扫描才有依据（避免两个 effect 抢着写同一份 state）。 */
+    var featureMetaReady by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        withContext(Dispatchers.IO) {
+        val meta = withContext(Dispatchers.IO) {
             mediaFeatures.warmUp()
-            val meta = mediaFeatures.meta()
-            if (meta != null) {
-                featureScan = featureScan.copy(scannedItems = meta.scannedItems, hits = meta.hits)
-            }
+            mediaFeatures.meta()
         }
+        if (meta != null) {
+            featureScan = featureScan.copy(
+                scannedItems = meta.scannedItems,
+                hits = meta.hits,
+                scanVersion = featureScan.scanVersion + 1
+            )
+        }
+        featureMetaReady = true
     }
 
-    fun scanMediaFeatures() {
+    /** 手动按钮与冷启动自动扫描共用的主体；[auto] 只影响日志与提示文案。 */
+    fun scanMediaFeatures(auto: Boolean = false) {
         if (featureScan.isScanning) return
         val pool = allImages
-        if (pool.isEmpty()) return
-        featureScan = featureScan.copy(isScanning = true, done = 0, total = pool.size)
+        if (pool.isEmpty()) {
+            // 以前这里是静默 return：按钮点了没反应，用户分不清"没扫"还是"扫不了"。
+            featureScan = featureScan.copy(note = "媒体库还没就绪，等照片和视频加载完再扫")
+            return
+        }
+        android.util.Log.i(
+            "FeatureAutoScan",
+            "start auto=$auto items=${pool.size} cached=${featureScan.scannedItems}"
+        )
+        featureScan = featureScan.copy(
+            isScanning = true,
+            done = 0,
+            total = pool.size,
+            note = if (auto) "首次打开，正在后台自动扫描全库…" else null
+        )
         scope.launch {
             val outcome = withContext(Dispatchers.IO) {
                 mediaFeatures.scan(pool) { progress ->
@@ -520,11 +546,34 @@ fun TabulaApp(
                 done = outcome.scanned,
                 total = outcome.total,
                 scannedItems = outcome.scanned,
-                hits = outcome.hits
+                hits = outcome.hits,
+                scanVersion = featureScan.scanVersion + 1,
+                note = null
             )
             // 缓存变了，池子的筛选结果要重算
             featureVersion++
+            android.util.Log.i(
+                "FeatureAutoScan",
+                "done auto=$auto items=${outcome.scanned} hits=${outcome.hits}"
+            )
         }
+    }
+
+    // r201：一开 App 就在后台把本机全库扫一遍（缓存够新就跳过，纯本地、不联网）。
+    // 触发点挂在"照片 + 视频都落地"的代数上，而不是 isLoading —— 照片就绪时视频还没进池。
+    LaunchedEffect(featurePoolVersion, featureMetaReady) {
+        if (featurePoolVersion == 0 || !featureMetaReady) return@LaunchedEffect
+        val pool = allImages
+        if (pool.isEmpty()) return@LaunchedEffect
+        val meta = withContext(Dispatchers.IO) { mediaFeatures.meta() }
+        val shouldScan = com.tabula.v3.data.media.MediaFeatureScanPolicy.shouldAutoScan(
+            meta, pool.size, System.currentTimeMillis()
+        )
+        android.util.Log.i(
+            "FeatureAutoScan",
+            "cold-start pool=${pool.size} meta=${meta?.scannedItems ?: 0}@${meta?.scannedAt ?: 0} shouldScan=$shouldScan"
+        )
+        if (shouldScan) scanMediaFeatures(auto = true)
     }
 
     // 只登记"确认删掉了"的那些：权限分支里成功与否要等 verifyDeletion，提前记账会在用户拒绝授权时误删 NAS 副本。
@@ -702,6 +751,9 @@ fun TabulaApp(
             systemBuckets = bucketsWithVideos
             albumManager.refreshAlbumsFromSystem(bucketsWithVideos)
         }
+        // r201：照片 + 视频都在池子里了，才允许冷启动自动深扫评估一次。
+        // 放在 try 末尾而不是 finally：加载中途失败时不该拿半截池子去扫。
+        featurePoolVersion++
         } finally {
             // 出异常也必须收掉标志位 —— 否则下拉刷新的圈会一直转下去。
             // 照片就绪时已经提前置过一次 false（视频是后台补入，不该让用户多等），

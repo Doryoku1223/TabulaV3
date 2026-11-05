@@ -213,7 +213,6 @@ private fun CleanupScopeSection(
                 ScopeChip(
                     label = CleanupScopeFilter.labelOf(preset),
                     selected = scope.time == preset,
-                    enabled = true,
                     chipBackground = chipBackground,
                     accentColor = accentColor,
                     textColor = textColor,
@@ -237,16 +236,19 @@ private fun CleanupScopeSection(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             TYPE_FILTERS.forEach { filter ->
-                // 实况与屏幕录制要读内嵌元数据，只有全库扫过一遍才有准结果。
-                // 没扫过就置灰并写明原因，比给一个"看起来能用、其实漏一半"的筛选负责。
+                // r201：实况 / 屏幕录制不再置灰。开 App 已自动在后台扫全库，
+                // 没出结论的那 1–2 秒用「扫描中 42%」如实说明，点选先记下范围，
+                // 扫完由 scanVersion 触发重算、自动回填结果（三态仍是"不知道 ≠ 不是"）。
                 val needsScan = !filter.isCheap && !scanState.hasData
                 ScopeChip(
                     label = MediaClassification.labelOf(filter),
                     selected = scope.filter == filter,
-                    enabled = !needsScan,
                     hint = if (needsScan) {
-                        // NAS 段没有本机深扫按钮（那颗在图集/月份段），提示要指对地方。
-                        if (nasMode) "需先在图集/月份段扫描" else "需先扫描"
+                        if (scanState.isScanning) {
+                            "扫描中 ${(scanState.progress * 100).toInt().coerceIn(0, 100)}%"
+                        } else {
+                            "待全库扫描"
+                        }
                     } else null,
                     chipBackground = chipBackground,
                     accentColor = accentColor,
@@ -255,6 +257,8 @@ private fun CleanupScopeSection(
                     onClick = {
                         HapticFeedback.lightTap(context)
                         onScopeChange(scope.copy(filter = filter))
+                        // 点了就排队：万一自动扫描被跳过（或刚扫完缓存被清空），当场补一次。
+                        if (needsScan && !scanState.isScanning && !nasMode) onScan()
                     }
                 )
             }
@@ -336,10 +340,10 @@ private fun CleanupScopeSection(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = if (scanState.hasData) {
+                    text = scanState.note ?: if (scanState.hasData) {
                         "已扫 ${scanState.scannedItems} 项，命中 ${scanState.hits} 项"
                     } else {
-                        "「实况」「屏幕录制」需先全库扫描"
+                        "「实况」「屏幕录制」由 App 后台自动全库扫描；没出结论也能先选，扫完自动回填"
                     },
                     color = secondaryTextColor,
                     fontSize = LqFont.Caption,
@@ -386,7 +390,6 @@ private val TYPE_FILTERS = listOf(
 private fun ScopeChip(
     label: String,
     selected: Boolean,
-    enabled: Boolean,
     chipBackground: Color,
     accentColor: Color,
     textColor: Color,
@@ -408,7 +411,7 @@ private fun ScopeChip(
                 if (selected) Modifier.border(1.dp, accentColor.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
                 else Modifier
             )
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, enabled = enabled, onClick = onClick)
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -416,11 +419,7 @@ private fun ScopeChip(
             text = label,
             fontSize = LqFont.Caption,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            color = when {
-                !enabled -> secondaryTextColor.copy(alpha = 0.55f)
-                selected -> accentColor
-                else -> textColor
-            }
+            color = if (selected) accentColor else textColor
         )
         if (hint != null) {
             Spacer(modifier = Modifier.width(4.dp))
@@ -527,7 +526,9 @@ fun AlbumCleanupScopePage(
         initialValue = allImages,
         key1 = allImages,
         key2 = scope,
-        key3 = featureScan.scannedItems
+        // r201：scanVersion 让"张数没变但缓存换了"的那一轮也重算 —— 用户扫描期间点选的
+        // 「实况 / 屏幕录制」要在扫完那一刻自动回填结果，而不是停在空列表上。
+        key3 = featureScan.scannedItems to featureScan.scanVersion
     ) {
         value = if (scope.isDefault) {
             allImages

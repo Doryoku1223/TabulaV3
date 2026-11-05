@@ -1,0 +1,31 @@
+package com.liangqing.photos.app
+
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+
+/**
+ * r201：把 `ConnectivityManager` 的判定收成两个布尔，闸门那侧（[NasAutoScanPolicy]）才好单测。
+ *
+ * 只判「当前活动的网络」：自动扫描不负责等网络变好，跳过就等下次开 App 或用户手动刷新。
+ */
+object NasAutoScanNetwork {
+
+    data class State(
+        val hasWifiTransport: Boolean,
+        val isMetered: Boolean
+    )
+
+    fun current(context: Context): State {
+        val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            ?: return State(hasWifiTransport = false, isMetered = false)
+        val network = manager.activeNetwork ?: return State(hasWifiTransport = false, isMetered = false)
+        val caps = manager.getNetworkCapabilities(network)
+            ?: return State(hasWifiTransport = false, isMetered = false)
+        return State(
+            hasWifiTransport = caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI),
+            // 没标 NOT_METERED 就按计费处理：用户把家里 WiFi 标成按流量时别自动打 PROPFIND。
+            isMetered = !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+        )
+    }
+}

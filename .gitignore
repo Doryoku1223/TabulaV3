@@ -28,3 +28,7 @@ build/
 test_photo.jpg
 tmp_probe/
 tmp_scan/
+
+# WorkBuddy 本机智能体数据（项目级 skill 注册、工作区记忆），不进仓库；
+# 可共享的开发 skill 在 .workbuddy/skills/liangqing-dev/，那份照常入库。
+.workbuddy-ai/

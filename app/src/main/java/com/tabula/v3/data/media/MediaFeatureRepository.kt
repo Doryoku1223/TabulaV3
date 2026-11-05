@@ -65,7 +65,14 @@ data class FeatureScanUiState(
     /** 上一轮扫过多少项。> 0 就说明"扫过了"，哪怕一条都没命中。 */
     val scannedItems: Int = 0,
     /** 命中多少条实况 / 屏幕录制。 */
-    val hits: Int = 0
+    val hits: Int = 0,
+    /**
+     * 一轮扫描完成的序号（r201）。整理范围页的筛选结果靠它重算：
+     * 张数没变时 scannedItems 不会变，光拿它当 key，扫完的结果不会回填到已选中的 chip 上。
+     */
+    val scanVersion: Int = 0,
+    /** 池子空 / 暂时扫不了时给界面一句话，别静默不扫也不提示。 */
+    val note: String? = null
 ) {
     val hasData: Boolean get() = scannedItems > 0
     val progress: Float get() = if (total <= 0) 0f else done.toFloat() / total

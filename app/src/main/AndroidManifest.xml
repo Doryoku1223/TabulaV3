@@ -24,6 +24,8 @@
 
     <!-- Update check & install -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- r201：冷启动 NAS 自动扫描要先看清当前是不是 WiFi / 计费网络（普通权限，无需动态申请） -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     
     <!-- 流体云通知权限 -->

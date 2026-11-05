@@ -535,11 +535,25 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
     /**
      * 冷启动的自动扫描入口（DeckScreen 的 LaunchedEffect 调用）。按用户设置的间隔节流：
      * 0 = 每次都扫；15/30 = 距上次成功扫描不足间隔就跳过（只摆缓存清单）；-1 = 只手动扫。
+     * r201 起**自动扫描只在 WiFi（非计费网络）下跑**：移动数据 / 计费热点 / 无网络都跳过，
+     * 但「从未扫过」的下次冷启动仍会重试（跳过不写 lastScanAtMillis）。
      * 手动刷新（NAS 同步页按钮 / 图库刷新 / 清单页重新扫描）走 [scanAndPlan]，永远不受限，
      * 而且**永远全量扫** —— 用户点刷新就是要一份确定的新答案，不能拿目录快照糊弄。
      */
     fun autoScanIfNeeded() {
-        if (shouldAutoScan(preferences.autoScanIntervalMinutes, preferences.lastScanAtMillis, System.currentTimeMillis())) {
+        val network = NasAutoScanNetwork.current(getApplication())
+        val interval = preferences.autoScanIntervalMinutes
+        val last = preferences.lastScanAtMillis
+        val now = System.currentTimeMillis()
+        android.util.Log.i(
+            "NasAutoScan",
+            "cold-start wifi=${network.hasWifiTransport} metered=${network.isMetered} " +
+                "interval=$interval last=$last throttle=${shouldAutoScan(interval, last, now)}"
+        )
+        if (NasAutoScanPolicy.shouldAutoScan(
+                interval, last, now, network.hasWifiTransport, network.isMetered
+            )
+        ) {
             scanAndPlan(prune = true)
         }
     }
