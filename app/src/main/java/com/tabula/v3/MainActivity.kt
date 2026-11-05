@@ -1672,19 +1672,6 @@ fun TabulaApp(
                     Toast.makeText(context, "相册已取消隐藏", Toast.LENGTH_SHORT).show()
                 }
             },
-            onDeleteEmptyAlbum = { albumId ->
-                // r174：删除相册 = 从两清列表移除（隐藏），不动系统文件夹和任何照片。
-                // 以前走 deleteEmptyAlbum → java.io.File.delete() 删公共目录，Android 11+ 分区存储下
-                // 必然失败并弹「删除失败」；隐藏可恢复，且空/非空相册都成立。
-                scope.launch {
-                    albumManager.hideAlbum(albumId)
-                    Toast.makeText(
-                        context,
-                        "已从列表移除，照片未删除；可在图库「显示隐藏」恢复",
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
-            },
             onExcludeFromRecommend = { albumId, excluded ->
                 scope.launch {
                     albumManager.setAlbumExcludedFromRecommend(albumId, excluded)

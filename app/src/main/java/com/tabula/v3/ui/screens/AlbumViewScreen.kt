@@ -168,7 +168,6 @@ fun AlbumViewScreen(
     onDeleteAlbum: (String) -> Unit,
     onHideAlbum: ((String) -> Unit)? = null,
     onUnhideAlbum: ((String) -> Unit)? = null,
-    onDeleteEmptyAlbum: ((String) -> Unit)? = null,
     onExcludeFromRecommend: ((String, Boolean) -> Unit)? = null,  // 屏蔽/取消屏蔽图集
     isAlbumExcludedFromRecommend: ((String) -> Boolean)? = null,   // 检查图集是否被屏蔽
     onNavigateBack: () -> Unit,
@@ -333,10 +332,6 @@ fun AlbumViewScreen(
                 onUnhideClick = if (currentAlbum.isHidden) onUnhideAlbum?.let { callback ->
                     { callback(currentAlbum.id) }
                 } else null,
-                // r174：「删除相册」改成从列表移除（隐藏），对所有相册都可用，不再只限空图集。
-                onDeleteEmptyClick = if (onDeleteEmptyAlbum != null) {
-                    { onDeleteEmptyAlbum(currentAlbum.id); onNavigateBack() }
-                } else null,
                 onExcludeFromRecommend = onExcludeFromRecommend?.let { callback ->
                     { excluded: Boolean -> callback(currentAlbum.id, excluded) }
                 },
@@ -438,7 +433,6 @@ private fun AlbumContentView(
     onEditClick: () -> Unit,
     onHideClick: (() -> Unit)? = null,
     onUnhideClick: (() -> Unit)? = null,
-    onDeleteEmptyClick: (() -> Unit)? = null,
     onExcludeFromRecommend: ((Boolean) -> Unit)? = null,
     isExcludedFromRecommend: Boolean = false,
     onSetCover: ((Long) -> Unit)? = null,
@@ -518,9 +512,6 @@ private fun AlbumContentView(
     
     // 隐藏确认弹窗状态
     var showHideConfirm by remember { mutableStateOf(false) }
-    
-    // 删除空图集确认弹窗状态
-    var showDeleteEmptyConfirm by remember { mutableStateOf(false) }
     
     // 删除图片确认弹窗状态
     var showDeleteImagesConfirm by remember { mutableStateOf(false) }
@@ -1322,49 +1313,8 @@ private fun AlbumContentView(
             )
         }
         
-        // 从列表移除确认（r174：不再删文件夹，「不可撤销」的说法已不成立）
-        if (showDeleteEmptyConfirm) {
-            androidx.compose.material3.AlertDialog(
-                onDismissRequest = { showDeleteEmptyConfirm = false },
-                containerColor = if (isDarkTheme) Color(0xFF1C1C1E) else Color.White,
-                title = {
-                    Text(
-                        text = "从列表移除",
-                        color = if (isDarkTheme) Color.White else Color.Black,
-                        fontWeight = FontWeight.Bold
-                    )
-                },
-                text = {
-                    Text(
-                        text = "把「${album.name}」从两清的图集列表移除？\n\n照片和系统文件夹都不会动，随时可在图库「显示隐藏」里恢复。",
-                        color = if (isDarkTheme) Color(0xFFAEAEB2) else Color(0xFF3C3C43)
-                    )
-                },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            onDeleteEmptyClick?.invoke()
-                            showDeleteEmptyConfirm = false
-                            HapticFeedback.mediumTap(context)
-                        }
-                    ) {
-                        Text(
-                            text = "移除",
-                            color = Color(0xFF007AFF),
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showDeleteEmptyConfirm = false }) {
-                        Text(
-                            text = "取消",
-                            color = Color(0xFF007AFF)
-                        )
-                    }
-                }
-            )
-        }
+        // r199：r187 把「从列表移除」菜单项下线后，这条确认链再无任何入口（无人置 true），
+        // 连同 onDeleteEmptyClick / onDeleteEmptyAlbum 参数与 MainActivity 回调一并清除。
     }
 }
 

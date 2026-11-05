@@ -2731,82 +2731,7 @@ fun Divider(isDarkTheme: Boolean) {
     )
 }
 
-/**
- * 美化的分区卡片 - 带图标头部
- */
-@Composable
-private fun BeautifulSectionCard(
-    icon: ImageVector,
-    iconTint: Color,
-    title: String,
-    textColor: Color,
-    cardColor: Color,
-    content: @Composable ColumnScope.() -> Unit
-) {
-    val isLiquidGlass = LocalLiquidGlassEnabled.current
-    
-    Column(modifier = Modifier.fillMaxWidth()) {
-        // 区域头部
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 4.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // 图标背景
-            Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(iconTint.copy(alpha = 0.15f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = title,
-                    tint = iconTint,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-            
-            Spacer(modifier = Modifier.width(12.dp))
-            
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = LqFont.Callout,
-                    letterSpacing = 0.3.sp
-                ),
-                color = textColor
-            )
-        }
-        
-        // 卡片内容
-        if (isLiquidGlass) {
-            com.tabula.v3.ui.components.BackdropLiquidGlassSettings(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp)
-            ) {
-                Column(
-                    modifier = Modifier.padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                    content = content
-                )
-            }
-        } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(cardColor)
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                content = content
-            )
-        }
-    }
-}
+// r199：r161 普查出的零引用死符号 BeautifulSectionCard 已清除。
 
 /**
  * 美化的开关项 - 带副标题和触觉反馈
@@ -3205,26 +3130,4 @@ fun OptionItem(
     }
 }
 
-/**
- * 最近一张照片的 content URI，供「检测最近一张照片的位置」用。
- *
- * 单独查一次而不是从牌堆里拿：开关被关掉、或当前牌堆里的照片恰好没有 GPS 时，
- * 这个检测仍然要能跑，才能回答"到底是没坐标，还是读不出来"。
- */
-private fun newestImage(context: android.content.Context): Pair<android.net.Uri, String>? = runCatching {
-    val idColumn = android.provider.MediaStore.Images.Media._ID
-    val nameColumn = android.provider.MediaStore.Images.Media.DISPLAY_NAME
-    context.contentResolver.query(
-        android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-        arrayOf(idColumn, nameColumn),
-        null,
-        null,
-        "${android.provider.MediaStore.Images.Media.DATE_MODIFIED} DESC"
-    )?.use { cursor ->
-        if (!cursor.moveToFirst()) return@use null
-        android.content.ContentUris.withAppendedId(
-            android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-            cursor.getLong(0)
-        ) to (cursor.getString(1) ?: "(未知文件名)")
-    }
-}.getOrNull()
+// r199：r161 普查出的零引用死符号 newestImage 已清除。

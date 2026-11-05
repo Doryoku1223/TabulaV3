@@ -1,6 +1,7 @@
 package com.liangqing.photos.cache
 
 import android.content.Context
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -10,7 +11,9 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
 import androidx.room.withTransaction
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.liangqing.photos.sync.BacklogReport
 import com.liangqing.photos.sync.Identity
 import com.liangqing.photos.sync.MediaType
@@ -65,9 +68,11 @@ data class CachedBacklogMeta(
  * 用户想知道的是「昨天那次为什么把整批判成熔断」「这周 NAS 上多了 300 项是哪天开始的」，
  * 这些在最新一份结论里全被覆盖掉了。
  *
- * 为什么放在这个库而不是索引库：这里已经有 `scopeKey` 与两侧总数，报告与它们同源；
- * 代价是本库配了 `fallbackToDestructiveMigration` —— **改这张表的结构会连历史一起清掉**。
- * 接受这个代价（历史是辅助，不是基线），但结构再变时要先想想能不能保住。
+ * 为什么放在这个库而不是索引库：这里已经有 `scopeKey` 与两侧总数，报告与它们同源。
+ *
+ * 本库配了 `fallbackToDestructiveMigration`，结构一变就可能连历史一起清掉 ——
+ * r199 加目录名单时**显式写了 `MIGRATION_3_4`**，旧行一列不丢。以后再加字段也要照此写迁移，
+ * 不能只改实体了事（Room 只在找不到匹配 Migration 时才走破坏性重建）。
  */
 @Entity(tableName = "nas_scan_report")
 data class NasScanReportRow(
@@ -89,7 +94,11 @@ data class NasScanReportRow(
     /** 扫描里读不出来的条目数（`scanProblems`）。> 0 时这份结论本身不完整。 */
     val problems: Int = 0,
     /** 一行原因：熔断理由、失败异常、或"本轮无需动作"。 */
-    val note: String = ""
+    val note: String = "",
+    /** r199 ⑧：被 mtime 剪掉的目录名单，换行分隔；空串 = 本轮没跳过，或旧记录没存名单。 */
+    @ColumnInfo(defaultValue = "") val prunedDirs: String = "",
+    /** r199 ⑧：读不出来的条目名单（`scanProblems`），换行分隔。 */
+    @ColumnInfo(defaultValue = "") val problemItems: String = ""
 )
 
 @Dao
@@ -132,7 +141,7 @@ interface NasBacklogCacheDao {
         DirSnapshotFileRow::class,
         NasScanReportRow::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class NasBacklogCacheDatabase : RoomDatabase() {
@@ -142,15 +151,28 @@ abstract class NasBacklogCacheDatabase : RoomDatabase() {
     abstract fun snapshotDao(): NasScanSnapshotDao
 
     companion object {
+        /**
+         * 3→4（r199 ⑧）：给历史报告加「跳过的目录名单」与「读不出来的项名单」两列。
+         *
+         * 必须显式写：这个库配了 `fallbackToDestructiveMigration`，没有匹配 Migration 时
+         * Room 会把整个库重建 —— 那会连已经积累的扫描历史一起清掉。两列给 NOT NULL DEFAULT ''
+         * 是让旧行直接补空串（与实体 `@ColumnInfo(defaultValue = "")` 一致，Room 校验 schema 才不打架）。
+         */
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE nas_scan_report ADD COLUMN prunedDirs TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE nas_scan_report ADD COLUMN problemItems TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         fun create(context: Context): NasBacklogCacheDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
                 NasBacklogCacheDatabase::class.java,
                 "liangqing-nas-cache.db"
             )
-                // 缓存是可丢弃数据：结构升级直接重建，绝不因为缓存问题让 App 打不开。
-                // ⚠️ 这条同样适用于 nas_scan_report —— **改结构会把扫描历史一起清掉**，
-                // 加报告字段前先想清楚能不能接受。
+                // 先挂显式迁移保住历史，再留破坏性重建兜底（只在找不到匹配 Migration 时才触发）。
+                .addMigrations(MIGRATION_3_4)
                 .fallbackToDestructiveMigration()
                 .build()
     }

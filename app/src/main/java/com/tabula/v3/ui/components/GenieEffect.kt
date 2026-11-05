@@ -599,122 +599,7 @@ private fun calculateGenieVertices(
     return verts
 }
 
-/**
- * 计算向上吸入效果的网格顶点（下宽上窄）- 性能优化版本
- * 
- * 用于上滑删除动画，图片被吸向上方的回收站按钮
- * 与向下版本相反：底部保持原样，顶部收缩到目标点
- * 
- * 优化策略同 calculateGenieVerticesOptimized
- */
-private fun calculateGenieVerticesUpwardOptimized(
-    sourceLeft: Float,
-    sourceTop: Float,
-    sourceWidth: Float,
-    sourceHeight: Float,
-    destX: Float,
-    destY: Float,
-    progress: Float,
-    meshCols: Int,
-    meshRows: Int,
-    screenHeight: Float
-): FloatArray {
-    val vertexCount = (meshCols + 1) * (meshRows + 1)
-    val verts = FloatArray(vertexCount * 2)
-    
-    val originalCenterX = sourceLeft + sourceWidth / 2
-    
-    // ========== 预计算阶段进度 ==========
-    val curveRatio = 0.4f
-    val rawCurveProgress = (progress / curveRatio).coerceIn(0f, 1f)
-    val curveProgress = smoothstepFast(rawCurveProgress)
-    
-    val rawTranslationProgress = ((progress - curveRatio * 0.5f) / (1f - curveRatio * 0.5f)).coerceIn(0f, 1f)
-    val translationProgress = smoothstepFast(rawTranslationProgress)
-    
-    // ========== 预计算收窄参数 ==========
-    val targetOffsetX = (destX - originalCenterX) / sourceWidth
-    val clampedOffset = targetOffsetX.coerceIn(-0.48f, 0.48f)
-    val finalCenterNorm = 0.5f + clampedOffset
-    
-    // 预计算一些常用值
-    val totalTranslation = destY - sourceTop
-    val isInFinalPhase = progress > 0.85f
-    val finalSqueeze = if (isInFinalPhase) smoothstepFast((progress - 0.85f) / 0.15f) else 0f
-    val finalSqueezePos = finalSqueeze * finalSqueeze
-    val finalSqueezeY = finalSqueeze * (1f + finalSqueeze * 0.2f)
-    val isComplete = progress >= 0.995f
-    
-    // 预计算左右边界的收窄参数
-    val leftMax = curveProgress * finalCenterNorm
-    val leftD = leftMax / 2f
-    val leftA = leftD
-    val rightMin = 1f - curveProgress * (1f - finalCenterNorm)
-    val rightD = (rightMin + 1f) / 2f
-    val rightA = 1f - rightD
-    
-    var index = 0
-    val rowsFloat = meshRows.toFloat()
-    val colsFloat = meshCols.toFloat()
-    
-    for (row in 0..meshRows) {
-        val rowRatio = row / rowsFloat
-        val y = rowRatio  // 不反转，顶部先收窄
-        
-        // ========== 使用快速正弦近似 ==========
-        val angleLeft = PI.toFloat() * y + PI.toFloat() / 2f
-        val angleRight = PI.toFloat() * y - PI.toFloat() / 2f
-        val sinValueLeft = fastSin(angleLeft)
-        val sinValueRight = fastSin(angleRight)
-        
-        val leftNorm = leftA * sinValueLeft + leftD
-        val rightNorm = rightA * sinValueRight + rightD
-        
-        var leftX = sourceLeft + leftNorm * sourceWidth
-        var rightX = sourceLeft + rightNorm * sourceWidth
-        
-        // ========== 向上吸收 ==========
-        val originalY = sourceTop + sourceHeight * rowRatio
-        val rowTranslationFactor = 1f + (1f - rowRatio) * 0.3f
-        val effectiveTranslation = translationProgress * totalTranslation * rowTranslationFactor
-        var meshY = originalY + effectiveTranslation.coerceAtLeast(destY - originalY)
-        
-        // 收缩已到达目标的行
-        if (meshY <= destY + 1f) {
-            meshY = destY
-            val absorptionProgress = ((originalY + effectiveTranslation * 0.8f - meshY) / (originalY - destY)).coerceIn(0f, 1f)
-            val shrinkFactor = 1f - smoothstepFast(absorptionProgress)
-            val centerX = (leftX + rightX) * 0.5f
-            leftX = centerX + (leftX - centerX) * shrinkFactor
-            rightX = centerX + (rightX - centerX) * shrinkFactor
-        }
-        
-        // ========== 最终收缩阶段 ==========
-        if (isInFinalPhase) {
-            val centerX = (leftX + rightX) * 0.5f
-            val halfWidth = (rightX - leftX) * 0.5f * (1f - finalSqueeze)
-            leftX = lerp(centerX - halfWidth, destX, finalSqueezePos)
-            rightX = lerp(centerX + halfWidth, destX, finalSqueezePos)
-            meshY = lerp(meshY, destY, finalSqueezeY)
-        }
-        
-        // ========== 生成顶点 ==========
-        if (isComplete) {
-            for (col in 0..meshCols) {
-                verts[index++] = destX
-                verts[index++] = destY
-            }
-        } else {
-            for (col in 0..meshCols) {
-                val colRatio = col / colsFloat
-                verts[index++] = leftX + (rightX - leftX) * colRatio
-                verts[index++] = meshY
-            }
-        }
-    }
-    
-    return verts
-}
+// r199：r161 普查出的零引用死符号 calculateGenieVerticesUpwardOptimized 已清除。
 
 /**
  * 原版 calculateGenieVerticesUpward（保留作为参考）
@@ -861,11 +746,6 @@ private fun smootherstep(t: Float): Float {
 private fun lerp(start: Float, end: Float, fraction: Float): Float {
     return start + (end - start) * fraction
 }
-
-/**
- * 缓动函数 - 加速（先慢后快）
- */
-private fun easeInQuad(t: Float): Float = t * t
 
 /**
  * 缓动函数 - 先加速后减速（平滑过渡）

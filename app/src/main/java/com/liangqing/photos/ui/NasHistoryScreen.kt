@@ -143,6 +143,8 @@ private fun ReportCard(
     secondaryTextColor: Color
 ) {
     var expanded by remember { mutableStateOf(false) }
+    // r199 ⑧：目录名单单独一层展开，默认收起 —— 几百条路径不该在明细一打开就糊满屏。
+    var dirsExpanded by remember { mutableStateOf(false) }
     val interaction = remember { MutableInteractionSource() }
     SettingsGroup(cardColor) {
         Column(
@@ -168,6 +170,41 @@ private fun ReportCard(
             ) {
                 NasScanReport.details(row).forEach { (label, value) ->
                     ReportDetailRow(label, value, textColor, secondaryTextColor)
+                }
+
+                // r199 ⑧ 目录健康检查：点「展开」才逐条列出被跳过的目录与读不出来的项。
+                val dirInteraction = remember { MutableInteractionSource() }
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(interactionSource = dirInteraction, indication = null) {
+                            dirsExpanded = !dirsExpanded
+                        }
+                        .padding(vertical = 6.dp)
+                ) {
+                    ReportDetailRow(
+                        "目录核对",
+                        if (dirsExpanded) "收起" else "展开",
+                        textColor, secondaryTextColor
+                    )
+                }
+                if (dirsExpanded) {
+                    NasScanReport.directoryDetails(row).forEach { (title, items) ->
+                        Text(
+                            title,
+                            fontSize = LqFont.Caption,
+                            fontWeight = FontWeight.Medium,
+                            color = textColor
+                        )
+                        if (items.isEmpty()) {
+                            Text("没有记录到名单", fontSize = LqFont.Caption, color = secondaryTextColor)
+                        } else {
+                            items.forEach { item ->
+                                Text("· $item", fontSize = LqFont.Caption, color = secondaryTextColor)
+                            }
+                        }
+                    }
                 }
             }
         }

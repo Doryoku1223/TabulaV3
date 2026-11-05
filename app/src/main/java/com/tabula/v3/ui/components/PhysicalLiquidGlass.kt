@@ -620,39 +620,7 @@ private fun createHighFreqNoiseBitmap(size: Int): ImageBitmap {
 // iOS separator 颜色 (自带 alpha 0x4D ≈ 30%)
 private val iOSSeparatorColor = Color(0x4D3C3C43)
 
-/**
- * 计算像素对齐的 hairline 参数
- * 确保 0.5dp 线条不抖动、不虚边、不被裁切
- * 
- * @param requestedHeightPx 请求的高度（像素）
- * @param totalHeightPx 组件总高度（像素）
- * @param density 屏幕密度
- * @return Pair(实际高度px, Y偏移调整px) 确保线条完整可见
- */
-private fun calculatePixelAlignedHairline(
-    requestedHeightPx: Float,
-    totalHeightPx: Float,
-    density: Float
-): Pair<Float, Float> {
-    // 1px 的物理像素
-    val onePhysicalPx = 1f
-    
-    // 如果请求的高度 < 1px，使用 1px 但后续会降低 alpha
-    val actualHeightPx = if (requestedHeightPx < onePhysicalPx) {
-        onePhysicalPx
-    } else {
-        // 对齐到整数像素
-        kotlin.math.ceil(requestedHeightPx).toFloat()
-    }
-    
-    // Y 坐标对齐：确保线条中心在像素中心
-    // 对于底部线条，需要确保 (totalHeight - lineHeight) 对齐到 0.5px 或整数
-    val bottomY = totalHeightPx - actualHeightPx
-    val alignedBottomY = kotlin.math.floor(bottomY) + 0.5f
-    val yOffset = alignedBottomY - bottomY
-    
-    return Pair(actualHeightPx, yOffset)
-}
+// r199：r161 普查出的零引用死符号 calculatePixelAlignedHairline 已清除。
 
 /**
  * 判断是否需要使用 1px fallback（当 0.5dp 不稳定时）

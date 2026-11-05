@@ -84,4 +84,40 @@ object NasScanReport {
         add("读不出来" to "${row.problems} 项")
         if (row.note.isNotBlank()) add("原因" to row.note)
     }
+
+    // ===== r199 ⑧ 目录健康检查：历史明细里逐目录可展开核对 =====
+
+    /** 一行报告里最多留多少条目录/问题项：别把整库目录塞进一列 TEXT。 */
+    const val MAX_LIST_ITEMS = 500
+    private const val LIST_SEP = "\n"
+
+    /** 名单存成换行分隔的纯文本：路径里不会有换行，也不必为这个引 JSON 依赖。 */
+    fun encodeList(items: List<String>): String =
+        items.asSequence().filter { it.isNotBlank() }.take(MAX_LIST_ITEMS).joinToString(LIST_SEP)
+
+    fun decodeList(raw: String): List<String> =
+        if (raw.isBlank()) emptyList() else raw.split(LIST_SEP).filter { it.isNotBlank() }
+
+    /**
+     * 明细页的「目录核对」两段。
+     *
+     * Migration 3→4 之前的旧历史行两个新字段是空串 —— **没存名单 ≠ 一个目录都没跳过**，
+     * 所以标题照旧报当时记下的数量，并在标题上注明「旧记录没有名单」，列表给空。
+     */
+    fun directoryDetails(row: NasScanReportRow): List<Pair<String, List<String>>> {
+        // 空名单有两种完全不同的含义：本轮本来就 0 项，或旧行（Migration 3→4 前）没存名单。
+        // 只有「记了数量 > 0 却没名单」才是旧记录缺数据；否则别把正常的一轮说成"资料不全"。
+        val prunedTitle = buildString {
+            append("跳过的未变目录（${row.dirsPruned} 个）")
+            if (row.dirsPruned > 0 && row.prunedDirs.isBlank()) append(" · 旧记录没有名单")
+        }
+        val problemTitle = buildString {
+            append("读不出来的项（${row.problems} 项）")
+            if (row.problems > 0 && row.problemItems.isBlank()) append(" · 旧记录没有名单")
+        }
+        return listOf(
+            prunedTitle to decodeList(row.prunedDirs),
+            problemTitle to decodeList(row.problemItems)
+        )
+    }
 }

@@ -609,7 +609,10 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                 dirsVisited = proposal.nasDirectoriesVisited,
                 dirsPruned = proposal.nasDirectoriesPruned,
                 problems = proposal.scanProblems.size,
-                note = proposal.scanProblems.firstOrNull().orEmpty()
+                note = proposal.scanProblems.firstOrNull().orEmpty(),
+                // r199 ⑧：目录名单按轮次落库，历史明细里才能逐条展开核对（只存内存只能看最新一轮）。
+                prunedDirs = com.liangqing.photos.nas.NasScanReport.encodeList(proposal.prunedDirectories),
+                problemItems = com.liangqing.photos.nas.NasScanReport.encodeList(proposal.scanProblems)
             )
         }
         runCatching { cache.recordReport(row) }

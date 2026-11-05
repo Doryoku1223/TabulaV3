@@ -3490,4 +3490,57 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
   还没有逐目录的可展开核对（原计划就挂在明细里）；⑤⑥ 仍按批次排。真机未验。
 - 出货包 两清-r198-同步历史报告-0.53.37.apk（versionCode 185）。
 
+## 199（2026-11-05）⑧ 目录健康检查 + 文档漂移修正 + 代码卫生 + 设计稿评估
+
+- **接手背景**：用户回到项目要求「仔细阅读 docs 里的文档，接着干，不清楚的地方一定要多问我」。
+  读后发现 HEAD 已是 **r198 / 185 / 0.53.37**（不是上一位 agent 交接时的 r176），中间 22 轮。
+  按 §10 第 8 条**先摊开 5 个候选方向 + 4 个问题再停手**，用户一次拍板：⑧ 目录健康检查（挂进历史明细展开）、
+  写**显式 Room Migration 3→4**、真机出货后装、附带修文档漂移 / 清代码卫生 / 评估 `history-drift-ux.md` / 看门禁结果。
+  第二次提问只问「名单怎么持久化」——因为库配了 `fallbackToDestructiveMigration`，改表结构会清历史，不敢代选。
+- **⑧ 落地（方案 A：挂进 r198 历史明细）**：
+  1. `NasScanReportRow` 加 `prunedDirs` / `problemItems` 两列（换行分隔纯文本，`@ColumnInfo(defaultValue = "")`），
+     库版本 3→4；**显式 `MIGRATION_3_4`** 两条 `ALTER TABLE ... ADD COLUMN ... TEXT NOT NULL DEFAULT ''`，
+     `.addMigrations()` 挂在破坏性兜底之前。实体与 DB 的 KDoc 已改写：旧注释「改结构会清历史」不再成立，
+     改成「以后加字段也要照此写迁移」。
+  2. `NasSyncViewModel.recordScanReport()` 成功分支把 `proposal.prunedDirectories` 与
+     `proposal.scanProblems` 编码落库（上限 500 条，纯函数 `NasScanReport.encodeList/decodeList`）；
+     失败分支仍只留原因，一个数字都不采信（r198 定案不变）。
+  3. `NasHistoryScreen.ReportCard` 展开区加**二级展开**「目录核对」：默认收起，点开逐条列
+     「跳过的未变目录（N 个）」与「读不出来的项（K 项）」，复用 `ReportDetailRow` / `SettingsGroup` / `LqFont`，不新造构件。
+  4. **三态补正（设备实测抓到）**：第一版只要名单为空就标「旧记录没有名单」，结果新行
+     「读不出来的项（0 项）」被误标成资料不全。改成只有「记了数量 > 0 却没名单」才标旧记录；
+     0 项是正常结果。补反面单测后重跑全量门禁。
+- **迁移实测（这是用户选方案 A 的理由，必须留物证）**：装 186 前手工插一行旧格式 v3 报告当探针
+  （§11 允许的「只动 App 自己本地状态」边界），装后冷启动：
+  `PRAGMA user_version 3→4`、`nas_scan_report` **装前 3 行全部保住**（没有被破坏性重建清掉）、
+  新列 `prunedDirs/problemItems` 存在且 `DEFAULT ''`、旧行两列为空串（不编造名单）；
+  冷启动自动扫描新增的 id=4 里 `prunedDirs` 真的写入 `/lqshare/Backup/Albums/Camera` 与
+  `/lqshare/Backup/Albums/相机`（中文目录也正常）。探针行验后删除还原。
+- **设备 UI 实测（涉及界面 → 浅色 + 深色各一遍）**：NAS 同步页「同步历史报告（4 轮）」→ 展开最新一轮明细 →
+  点「目录核对 / 展开」→ dump 到「跳过的未变目录（2 个）」+ 两条路径 + 「读不出来的项（0 项）」+
+  「没有记录到名单」；深/浅各截图留档。
+- **代码卫生（用户勾选）**：r187 菜单合并后 `showDeleteEmptyConfirm` 弹窗**无人置 true**（grep 证实），
+  连同 `onDeleteEmptyClick` / `onDeleteEmptyAlbum` 参数链与 MainActivity 回调整条清除（`hideAlbum` 另有 3 处活调用，功能不变）；
+  r161 普查遗留的 4 文件 6 个零引用符号（`calculateGenieVerticesUpwardOptimized` / `easeInQuad` /
+  `calculatePixelAlignedHairline` / `createLiquidGlassEffect` / `BeautifulSectionCard` / `newestImage`）逐段 Edit 删除，
+  并清掉连锁产生的 `LIQUID_GLASS_SHADER` 常量与 5 个 import。全项目复扫另发现 3 个历史零引用符号
+  （`calculateGenieVerticesOptimized` / `AlbumDialogs.EmojiOption` / `AboutScreen.isNewerVersion`、`fetchLatestRelease`），
+  **不在本次授权清单，未动**，如实留给下一轮。
+- **文档漂移修正**：HANDOFF 头部与 §13 是准的，但 §0.1 仍停 r196 / 657 / 0.53.35 / 643，
+  §12 写 608 与 r196 包，§8 留着「真机补装 181 最优先」。本轮把 §0.1 / §4 / §8 / §12 / §13 全部对齐到 r199。
+- **评估 `docs/superpowers/specs/2026-10-30-history-drift-ux.md`（只给结论，不动代码）**：
+  那份「一次核对会话」设计稿写于 10-30，**部分前提已经过时**：设计稿说「大小不同这一类根本不存在」，
+  但代码里 `SizeMismatch.kt` / `SizeMismatchItem` / `KIND_SIZE_MISMATCH` 及四清单页早已落地；
+  「忽略白名单」也已有 `NasPreferences.ignoredIdentities` + `ignoreIdentities()`。
+  仍未做的是 **P1 的分类页签 + 总进度条 + 全屏核对会话**、**P2 的断点续做**（与 D 清单 ⑥ 同源）、
+  **P3 按时间/相册批量忽略**。这是一次新的交互大改而非补漏，需单独拍板（按 §10 第 8 条新页面要先出效果图）；
+  本轮未写任何相关代码。
+- **门禁**：GATE PASS **674/0/0/8**（+6 条 `NasScanReportDirectoryTest`）；全 dex `DeckScreen` **242 不变**
+  （`AlbumContentView` 212→214，均未超 250）；`aapt2` **186 / 0.53.38-liangqing** 与源码一致。
+- **真机**：用户开了无线调试，按「出货后装 186」的指令 `install -r` 成功，`dumpsys package` 核对
+  **186 / 0.53.38**。装机当时前台是知乎，**只做了 install、未做任何 UI 点击、未碰照片**（§9.2）。
+- ⚠️ **未实测**：真机上 ⑧ 的目录核对界面、r175–r198 那一大批待验项仍未目视；本轮模拟器验的是
+  mock NAS（假凭据、纯内存），不代表真 NAS 的目录规模。用户此前说过「我手动测试」，见 §8 表。
+- 出货包 两清-r199-目录健康检查-0.53.38.apk（**包内实测** versionCode 186 / 0.53.38-liangqing）。
+
 
