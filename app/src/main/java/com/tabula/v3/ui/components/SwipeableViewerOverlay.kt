@@ -499,17 +499,26 @@ fun SwipeableViewerOverlay(
             containerHeightPx = actualHeight
         }
 
+        // 视频页跳出照片比例框：整屏黑底，且**不套 graphicsLayer/clip** —— SurfaceView 在带变换的
+        // 图层里会黑屏（牌堆点开大图 ViewerOverlay 早已定案），而且照片比例框会把播放面压成
+        // 「小一圈 + 圆角黑框 + 控制栏贴着框底」，与牌堆那边不一致（r195 用户拍板方案 A）。
+        val pagerOnVideo = images.getOrNull(pagerState.currentPage)?.isVideo == true ||
+            remoteItemAt(pagerState.currentPage)?.isViewerVideo() == true
         // 使用 HorizontalPager 实现左右滑动
         // 当图片放大或双指触摸时禁用滑动，避免缩放回弹
         HorizontalPager(
             state = pagerState,
-            modifier = Modifier
-                .graphicsLayer {
-                    translationX = displayX
-                    translationY = displayY
-                }
-                .size(displayWidthDp, displayHeightDp)
-                .clip(RoundedCornerShape(displayCornerRadius.dp)),
+            modifier = if (pagerOnVideo) {
+                Modifier.fillMaxSize()
+            } else {
+                Modifier
+                    .graphicsLayer {
+                        translationX = displayX
+                        translationY = displayY
+                    }
+                    .size(displayWidthDp, displayHeightDp)
+                    .clip(RoundedCornerShape(displayCornerRadius.dp))
+            },
             userScrollEnabled = !isMultiTouchActive && currentPageZoom <= 1.05f,
             key = { images.getOrNull(it)?.id ?: it },
             // 添加 flingBehavior 确保滑动后对齐到页面，防止卡在两图之间
@@ -548,7 +557,7 @@ fun SwipeableViewerOverlay(
                     onToggleInfo = { infoExpanded = !infoExpanded },
                     onRequestFullscreen = { fullscreen = !fullscreen },
                     controlsReady = readyForDismiss && !isExiting,
-                    sheetHeight = if (infoExpanded) 360.dp else 0.dp
+                    sheetHeight = if (infoExpanded) ViewerInfoSheetHeight else 0.dp
                 )
             } else if (pageRemote != null) {
                 RemoteViewerPage(
@@ -564,7 +573,7 @@ fun SwipeableViewerOverlay(
                     onToggleInfo = { infoExpanded = !infoExpanded },
                     onRequestFullscreen = { fullscreen = !fullscreen },
                     controlsReady = readyForDismiss && !isExiting,
-                    sheetHeight = if (infoExpanded) 360.dp else 0.dp,
+                    sheetHeight = if (infoExpanded) ViewerInfoSheetHeight else 0.dp,
                     onDismiss = { exitViewer() }
                 )
             }
@@ -960,17 +969,19 @@ private fun SwipeableImagePage(
 
         Box(
             modifier = Modifier
-                .size(targetWidth, targetHeight)
+                // 视频页与外层同一条规则：整屏、不套缩放图层（SurfaceView 进带变换的图层会黑屏），
+                // 画面 + 控制栏作为一块交给 VideoPlayerSurface 自己居中 —— 与牌堆点开大图一致。
+                .then(if (image.isVideo) Modifier.fillMaxSize() else Modifier.size(targetWidth, targetHeight))
                 .onSizeChanged { size ->
                     zoomSize = Size(size.width.toFloat(), size.height.toFloat())
                 }
-                .graphicsLayer {
+                .then(if (image.isVideo) Modifier else Modifier.graphicsLayer {
                     scaleX = currentScale
                     scaleY = currentScale
                     translationX = currentOffset.x
                     translationY = currentOffset.y
                     transformOrigin = TransformOrigin(0.5f, 0.5f)
-                }
+                })
                 // 单击/双击/长按只在图片区域有效（黑色区域点击不会退出）。
                 // 视频交给播放器的控制栏处理，这里不接手势，否则一点就退出。
                 .pointerInput(isHdr, motionInfo, image.isVideo) {

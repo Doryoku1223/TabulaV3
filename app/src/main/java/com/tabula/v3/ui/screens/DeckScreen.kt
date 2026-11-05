@@ -1829,6 +1829,10 @@ fun DeckScreen(
             featureLookup = mediaFeatures,
             featureScan = featureScan,
             onScanFeatures = onScanFeatures,
+            // NAS 段那颗按钮该扫 NAS（只读扫描 + 对账出计划，不执行任何东西）。
+            // 以前这里挂的是本机深扫，点下去动的是手机 MediaStore，语义错配。
+            onScanNas = { nasViewModel.scanAndPlan() },
+            nasScanning = nasViewModel.state is com.liangqing.photos.app.SyncUiState.Scanning,
             videosBlockedByPermission = videosBlockedByPermission,
             onToggleAlbum = { album ->
                 selectedCleanupAlbumIds = if (album.id in selectedCleanupAlbumIds) {

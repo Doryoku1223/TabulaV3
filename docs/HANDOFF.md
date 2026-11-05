@@ -1,9 +1,9 @@
 # 两清（LiangQing）交接文档
 
-> 最后更新：2026-11-05 · 当前提交 r194 · 最新包 `两清-r194-查看器图视频混排-0.53.33.apk`
+> 最后更新：2026-11-05 · 当前提交 r195 · 最新包 `两清-r195-查看器视频整屏与NAS段扫描-0.53.34.apk`
 > 仓库根目录：`C:\Users\Xingcong\Documents\Qoder\2026-10-29\79e8bb2c`
-> 分支：`master` · 版本：`versionCode = 181`，`versionName = "0.53.33-liangqing"`（**包内实测**，见第 3.1 节）
-> 单测基线：**643 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 194 条**
+> 分支：`master` · 版本：`versionCode = 182`，`versionName = "0.53.34-liangqing"`（**包内实测**，见第 3.1 节）
+> 单测基线：**643 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 195 条**
 
 ---
 
@@ -19,8 +19,8 @@ Kotlin + Jetpack Compose + Room + Coil，`minSdk 31` / `targetSdk 36`。
 
 ### 0.1 换手速览（新 agent 第一个 10 分钟）
 
-**现在在哪**：r194 已出货（`versionCode 181 / 0.53.33-liangqing`），HEAD 干净、工作区干净，
-单测 **643 / 0 / 8**，spec 到 **第 194 条**。模拟器 `emulator-5554` 在线、装着 r194；
+**现在在哪**：r195 已出货（`versionCode 182 / 0.53.34-liangqing`），HEAD 干净、工作区干净，
+单测 **643 / 0 / 8**，spec 到 **第 195 条**。模拟器 `emulator-5554` 在线、装着 r195；
 **真机整日离线**（无线调试掉线，`adb devices` 里没有 tcp 设备），最新包尚未上真机。
 
 **2026-11-05 这一天的全部产出（r185–r194，9 个出货包，全部是用户报障/拍板驱动的）**
@@ -36,6 +36,7 @@ Kotlin + Jetpack Compose + Room + Coil，`minSdk 31` / `targetSdk 36`。
 | r192 | 手机独有查看器：**下滑=归类到图集**（toRecycleImageFile → AlbumPickerDialog → copyImagesToAlbum） | 0.53.31 |
 | r193 | 视频照片混排（**半成品**）：只改了池子/渲染/一条计数查询，取条目的查询没动 | 0.53.32 |
 | r194 | **混排真正落地**：`getMediaByBucket`（照片+视频）接进相册页与系统相册页 + 计数规则统一 + 身份键全落 URI + 视频可归类/复制/移动 + `AlbumCountLabel` 文案 | 0.53.33 |
+| r195 | **查看器视频页整屏化**（方案 A，与牌堆点开大图同一形态、保留顶部「1 / N」）+ **整理范围 NAS 段改成真扫 NAS**（方案 A）+ 抽屉让位高度收成 `ViewerInfoSheetHeight` + 牌堆大图补「全屏」按钮 | 0.53.34 |
 
 **年份问题（用户强调「出现过好几次」）的三个变种，现已统一收口在 `GalleryGrouping.normalizeMillis`**
 1. r121：EXIF 解析天文数字 → 解析层 1970–2100 守卫（已修）；
@@ -48,7 +49,7 @@ Kotlin + Jetpack Compose + Room + Coil，`minSdk 31` / `targetSdk 36`。
    ⚠️ `--tests` 过滤抠不到类（要用全限定名）；任务 UP-TO-DATE 等于没跑；gate.sh 偶发 gradle
    零输出导致 `build_ok=0`（daemon 瞬断），**重跑一次**再排查。
 2. **装机**：真机一出现（`adb devices` 里 tcp 设备在线）就主动 `install -r` 根目录
-   `两清-r194-查看器图视频混排-0.53.33.apk`，**不用请示**（用户 11-04 深夜明确「上轮别主动装机是写错了」）。
+   `两清-r195-查看器视频整屏与NAS段扫描-0.53.34.apk`，**不用请示**（用户 11-04 深夜明确「上轮别主动装机是写错了」）。
 3. **真机验收这 9 轮**（第 8 节表有验法），重点：
    - 分组年份是否正常（Screenshots 相册开「分组·按天」）
    - **视频混排**：模拟器已实测（Camera = 1 照片 + 4 视频，页头「1 张照片 · 4 个视频」、
@@ -185,7 +186,14 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 
 ## 4. 版本与产物
 
-- 当前：`versionCode = 181`，`versionName = "0.53.33-liangqing"`（r146 起包内版本与文件名重新对上，见 3.1）
+- 当前：`versionCode = 182`，`versionName = "0.53.34-liangqing"`（r146 起包内版本与文件名重新对上，见 3.1）
+- r195 已于 2026-11-05 出货：`两清-r195-查看器视频整屏与NAS段扫描-0.53.34.apk`（spec 195）· **本轮**。
+  · **用户从上一轮摊开的方案里点名**：第 7 条方案 A（查看器视频页整屏、保留「1 / N」）、第 6 条方案 A（NAS 段改真扫 NAS）；NAS 完善做 ③⑧⑤⑥、**不做 ① 增量同步**（NAS 自带 App 已有）。
+  · **查看器视频页**：当前页是视频（本地 `isVideo` 或远端 `isViewerVideo()`）时 Pager 走 `fillMaxSize()`，不套 `graphicsLayer/size/clip`；页内视频分支同样跳出「按比例算出的 box + 缩放图层」（`ViewerOverlay.kt:506` 早已定案 SurfaceView 进带变换图层会黑屏，查看器这条路径此前仍在套）。照片页走未改动的 else 分支。实测 bounds：控制栏从 `y=2168..2231`（贴框底）→ 竖屏 `y=2288..2351`（整屏）/ 横屏 `y=1462..1525`（画面+控制栏一块居中）；「关闭」`[953,189][1023,242]`；「1 / 5」保留；翻页 1/5→4/5 每页正常、无黑屏。深浅各截图。
+  · **整理范围 NAS 段**：那颗按钮此前调 `scanMediaFeatures()`（本机深扫，链路 `AlbumCleanupScopePage:307 → DeckScreen:1831 → MainActivity:507`，全程不碰 NAS），现 NAS 段换成「扫描 NAS」→ `nasViewModel.scanAndPlan()`（只读 PROPFIND + 对账，不执行）；深扫行只在图集/月份段显示，「实况/屏幕录制」chip 在 NAS 段的置灰提示改成「需先在图集/月份段扫描」。图集/月份段的「扫描全库」bounds `[844,1042][985,1105]` 复验仍在 ✓。
+  · **顺带**：抽屉让位高度收成 `ViewerInfoSheetHeight = 380.dp`（此前一边 380 一边 360）；`ViewerOverlay` 补传 `onRequestFullscreen`（fullscreen 状态与 `LandscapeFullscreenEffect` 早有，只是没接回调 → 那枚「全屏」一直不渲染）。
+  · **门禁**：GATE PASS 643/0/0/8（本轮无新增单测）、全 dex 最高 `DeckScreen` 242 不变、aapt2 **182/0.53.34**、模拟器已装。
+  · ⚠️ **未验三条（诚实记录）**：① NAS 段「扫描 NAS」按钮 —— 模拟器没有可用 NAS 结论时段装控件只出 全局/图集/月份，NAS 段不出现（`showNas = nasBacklogCounts != null`），只做到编译 + 分支核对；② 牌堆大图「全屏」按钮 —— 模拟器牌堆批次里没有视频卡；③ 照片页未重拍截图（else 分支未动）。
 - r194 已于 2026-11-05 出货：`两清-r194-查看器图视频混排-0.53.33.apk`（spec 194）· **本轮**。
   · **用户报障**：「目前图库的查看器依然不能图片、视频混在一起查看」——「依然」是准确的：r193 只改了池子/渲染/一条计数查询，**图集取条目那条查询（`getImagesByBucket` 只查 `MediaStore.Images`）一个字没动**，所以相册详情页与系统相册页永远拿不到视频。
   · **改法**：新增 `getMediaByBucket`（照片+视频按同一列归并）接进两页；计数规则收成一条纯函数 `BucketMedia.withVideoCounts`（只给已在列表里的图集补张数、封面仍照片、纯视频文件夹不冒成图集，首屏与操作后刷新两条路径从此同一规则）；身份键全落到 URI（去重/存在性/筛选回表/LazyGrid key/Coil 缓存键/弹窗封面）；`queryImageFromUri` 三处硬伤一起修（视频表没 `ORIENTATION` 列 → 整条被丢掉、不读 MIME 就当照片画、`DATE_MODIFIED` 没乘 1000）；视频归类打通（`mediaCollectionFor` 按类型选表 —— 实测系统直接拒绝把视频 MIME 插进 Images 集合、`getMimeType` 原来把 .mp4 落到 `image/jpeg`、查重查对应表、`getAllMedia()` 让按 key 取条目不再「找不到选中的照片」）；文案收成 `AlbumCountLabel`；视频瓦片抽成共用构件 `VideoTileFrame`。
@@ -602,6 +610,10 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
   （实测 `Camera`：5/5 照片 ↔ 4/5、3/5 视频双向通）。**闸门只有这条查询**——池子、渲染、计数
   改得再全，它不动就还是"看不见视频"（r193 就是这么半成品了一天）。
   ⚠️ 已知观感：在**黑色背景区**横滑会被"点背景退出"接住而关掉查看器（照片页与视频页一致、改前即如此）。
+- **查看器视频页形态（r195 起与牌堆点开大图一致）**：视频页**整屏黑底**、画面 + 控制栏作为一块居中、
+  不套 `graphicsLayer`/圆角 clip（SurfaceView 进带变换的图层会黑屏，`ViewerOverlay.kt:506` 定案）；
+  顶部「1 / N」页码带保留；详情抽屉让位高度两边共用 `ViewerInfoSheetHeight`。
+  照片页仍是"按图片比例算出的框 + Genie 入场"，两者形态**刻意不同**。
 - **两层回收站（r114 起统一软删，r123 修好去向）**：删除 → App 回收站（文件仍在）→ 清空/单张删除
   统一为「**移入系统最近删除**」，系统再弹一次确认。**小米系走 `createDeleteRequest`**
   （文件进 `/sdcard/DCIM/.globalTrash/`，小米相册「最近删除」可见），其他厂商走 `createTrashRequest`。
@@ -701,6 +713,7 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 | r192 | **手机独有查看器下滑归类**：`onClassifyEntry` → `toRecycleImageFile()` → `AlbumPickerDialog` → `copyImagesToAlbum`（与相册页「复制到图集」同链路带 Toast） |
 | r193 | **视频照片混排（用户需求，半成品）**：`photosForAlbums` 含视频（id 串号由 uri 基 key 化解）+ `PhotoGridItem` 视频首帧/播放角标/不给设封面 + `getAllBucketsWithInfo` 合并视频表计数。**但图集取条目的查询没改，用户次日回「依然不能混排」→ r194 收口** |
 | r194 | **混排真正落地**：新增 `getMediaByBucket`（照片+视频归并）接进相册详情页与系统相册页；计数规则收成 `BucketMedia.withVideoCounts`（首屏与操作后两条路径同一规则，纯视频文件夹不冒成图集）；身份键全落 URI（去重/存在性/筛选回表/LazyGrid key/Coil 缓存键/弹窗封面）；`queryImageFromUri` 修三处硬伤；视频可归类/复制/移动（`mediaCollectionFor` 按类型选表 + `getAllMedia()` 找 key）；文案 `AlbumCountLabel`；瓦片 `VideoTileFrame` 共用。+15 单测 → 643 |
+| r195 | **查看器视频页整屏化（方案 A）**：视频页跳出照片比例框（Pager 与页内 box 都不套 graphicsLayer/clip，SurfaceView 黑屏定案），控制栏与画面成一块居中，「1 / N」保留；`ViewerInfoSheetHeight` 统一 380dp；牌堆大图补 `onRequestFullscreen`。**整理范围 NAS 段（方案 A）**：那颗按钮从本机深扫改成 `scanAndPlan`（真扫 NAS、只读），深扫行退回图集/月份段，chip 置灰提示指对地方 |
 
 ### 7.1 如何复查「闪退但没栈」类问题（r120 的方法，务必保留）
 
@@ -807,6 +820,7 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 | r190 | NAS 四清单按天/月/年分组 | ✅ 四清单筛选行有「分组」chip；组标题占满整行；时间戳经单位纠偏，读不到时间归「未知时间」组。**真机验**（模拟器熔断） |
 | r193 | ~~视频照片混排~~（r193 只做了半成品） | 见下一行 r194 —— 本轮条目查询没改，模拟器/真机都还是"图集里没视频" |
 | r194 | **图库查看器图/视频混排** | ✅ 模拟器深/浅各实测：探针图集「2 张照片 · 2 个视频」+ 查看器 1/4 双向翻页、真实 `Camera`「1 张照片 · 4 个视频」+ 5/5↔4/5↔3/5；视频复制/移动都兑现（授权框「modify 2 items」含视频、`_id` 不变地换目录）。**真机要补看两条**：① 601 视频 / 17 图集的观感与**首屏张数跳变**（照片先到先整理，视频后台落地那一刻才补齐）② **系统相册页**（模拟器该 AVD 无系统相册分区、进不去，本轮没验） |
+| r195 | **查看器视频页整屏 + NAS 段真扫 NAS** | ✅ 模拟器深/浅实测视频页（控制栏 bounds 竖屏 `y=2288..2351`、横屏 `y=1462..1525` 成一块居中；「1 / 5」保留；1/5→4/5 翻页无黑屏）。**真机要补三条**：① 整理范围→NAS 段那枚「扫描 NAS」（模拟器没有 NAS 结论时该段不出现，只做到编译+分支核对；点它只会 PROPFIND 只读，**不要点执行**）② 牌堆点开视频的「全屏」按钮（模拟器牌堆批次里没视频卡）③ 照片页观感（走未改动的 else 分支） |
 | 旧 | 分组 1970 边缘（**待拍板**） | 坏元数据文件（dateModified≈0，真实世界≈无元数据文件）在「按天」下显示「1970-01-21」组标题。三种处理：显示「未知时间」/钳到当前日期/照实显示（现行为）。概率低，**等用户选** |
 | r180 | 宫格按天/月/年分组 + 系统相册页手势接线 | 已做：相册详情筛选行新增「分组」chip（无/按天/按月/按年），组标题占满整行；分组与排序正交、查看器批次不变。**验法**：相册详情点「分组→按天」看组标题。系统相册页查看器手势同款已接；手机独有/NAS 独有/大小不同因远端管线不做（日间拍板是否值得重排） |
 | r179 | 图库单图查看器加牌堆手势（上滑删/下滑归类） | 已做（手机图集）：查看器未缩放时上滑软删+自动翻页/关查看器，下滑弹「归类到图集」（复制链路带 Toast）；拖动中有绿/蓝提示条。**验法**：相册点开任意图，上滑/下滑各试一次。NAS 清单与系统相册页同款接线在下一轮 |
@@ -854,9 +868,15 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 1. **真机补装 + 验收这 9 轮（最优先，必须手机在场）**：真机 11-04 22:38 只读实测是 165/0.53.17，
    之后整日离线。装根目录 `两清-r194-查看器图视频混排-0.53.33.apk`（含 r177–r194 全部改动），
    按第 8 节表逐项过。**最需要真机的三项**：视频混排外观 / 手机独有清单手势与归类 / NAS 四清单分组。
-2. **待拍板 3 项**：
-   - **D：NAS 优化清单 9 条挑哪些**（明细在 AUTO-LOG「最终验收清单」段；推荐先做 ②目录健康检查、
-     ④断点续传、③同步报告；①增量同步价值最大但动引擎，建议单独立项）。
+2. **待拍板（2026-11-05 用户已批一批）**：
+   - **D：NAS 优化清单已拍板** —— 做 **③同步报告 / ⑧目录健康检查 / ⑤系统通知 / ④定时时段 / ⑥断点续传**；
+     **不做 ①增量同步**（用户原话：NAS 的 App 已有这个功能）；**⑦选择性双向** 建议不做（误删红线），未反对。
+     下一轮从 ③+⑧ 起（⑧要的目录快照地基与①同源，但只做健康检查、不做增量对账）。
+   - **第 6 条（NAS 段扫描按钮）与第 7 条（查看器视频界面）已拍板方案 A 并于 r195 做完。**
+   - **仍等用户回话的三条**：第 1 条要他给现场信息（推荐模式是哪个、整理范围类型是不是「全部」，
+     否则分不清"被滤掉"还是"601/2.85 万概率太低"）；第 2 条要在 A/B/C 里选出卡顺序的归属；
+     第 3 条「时间日历页」要在 形态A/B/C + 单选多选 + 缩略图形态 + 是否持久化 + 是否与现有「时间」chip 合并
+     这 5 个点上拍板，**拍完先出可交互效果图再写代码**。
    - **P4**：相册页两处上下文菜单（⋮ 更多 / 设为封面）改不改底部面板（建议不改）。
    - **分组 1970 边缘**：坏元数据显示「1970-01-21」组标题，显示「未知时间」/钳当前日期/照实显示。
 3. **A2/A3**：镜像删除完整流程 + 熔断恢复（真机自然可达，用户手动）。
@@ -895,6 +915,15 @@ MSYS_NO_PATHCONV=1 $ADB -s emulator-5554 shell "pm disable-user --user 0 com.tda
 # 2) 启动
 MSYS_NO_PATHCONV=1 $ADB -s emulator-5554 shell "am force-stop com.liangqing.photos; monkey -p com.liangqing.photos -c android.intent.category.LAUNCHER 1"
 ```
+
+⚠️ **r195 实测的两个装机验证坑**（本轮在这里白烧十几分钟）：
+1. 冷启动**首帧要 16 秒**（`logcat | grep Displayed` 给 `+16s303ms`，库大就是这个价）。这期间
+   `InputDispatcher: Not sending touch gesture ... NO_INPUT_CHANNEL`，**所有 tap 被丢弃**，
+   看起来像"点了没反应"。所以启动后要等 `adb shell dumpsys window | grep mCurrentFocus`
+   出现两清的窗口名，再开始点。
+2. `monkey -c LAUNCHER 1` 有时把 app 起在后台（前台仍是 launcher，而 `uiautomator dump` 会**静默失败**、
+   `cat` 出的是上一轮的旧 xml → 读到过期界面）。稳妥写法：`am start -n com.liangqing.photos/com.tabula.v3.MainActivity`
+   + 每次 dump 前删掉旧文件（或换文件名），并核对 dump 真的成功。
 
 UI 操作优先用 MCP 的 `android_ui_describe`（拿 bounds）→ `android_ui_tap`（按 bounds 点）；
 截图仅作辅助（900 宽缩放，**别按截图坐标点**）。`uiautomator dump` 偶发 null root，重试即可。
@@ -1001,7 +1030,7 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
    收到问题再修。**A3（真机熔断验收）** 需要一次成功的真实扫描；大手术（DeckScreen 寄存器）已收官，
    主函数 242 / 余量 13，**每轮出货前跑一次 dexdump 体检**即可。
 4. **装机新规：真机连着就主动装最新包**（用户 2026-11-04 深夜明确「上轮写错了」）；「我手动测试」只免双主题截图验收。若要补装，
-   最新包是 `两清-r194-查看器图视频混排-0.53.33.apk`，按第 9.2 快速过一遍主要页面，
+   最新包是 `两清-r195-查看器视频整屏与NAS段扫描-0.53.34.apk`，按第 9.2 快速过一遍主要页面，
    建立"当前长什么样"的基线认知。**根目录只放 APK，旧包一律不删。**
    **先 `aapt2 dump badging` 确认包内版本**（r131–r145 的包内全是 0.51.8，见第 3.1 节）。
 5. 动手前先 `git log --oneline -15` 看最近节奏；spec 搜编号确认需求原文。
@@ -1011,9 +1040,33 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
 
 ---
 
-## 13. 交接时的即时状态（2026-11-05 · r194 · 用户当日全部需求已闭环）
+## 13. 交接时的即时状态（2026-11-05 · r195 · 用户当日全部需求已闭环）
 
-**r194（本轮）：图库查看器图/视频混排 —— 把 r193 的半成品做完**
+**r195（本轮）：用户从摊开的方案里点了三条 —— 查看器视频整屏（A）、NAS 段真扫 NAS（A）、NAS 批次 ③⑧⑤④⑥**
+- 这一轮是**上一轮"先出方案再动手"的直接收益**：7 条里 4 条方向由他点名，没有一条是我代选的；
+  他还顺手关掉了一个方向 —— **不做 ① 增量同步**，理由是"NAS 的 App 有这个功能"（外部系统已有的能力不必重做）。
+- **查看器视频页**：改前 bounds 给得很直白 —— 控制栏 `y=2168..2231` 贴在"按图片比例算出的框"的底边，
+  框外还露出相册页；牌堆那边是整屏。修完竖屏视频控制栏 `y=2288..2351`（整屏），横屏视频
+  `y=1462..1525`（画面 + 控制栏作为一块、垂直居中），「1 / N」页码带按他的要求保留。
+  关键一条：**SurfaceView 不能进带变换的图层**（`ViewerOverlay.kt:506` 早就定案），
+  而查看器的 Pager 与页内 box 两层都在套 `graphicsLayer` —— 这次两层一起跳出来。
+- **NAS 段那颗按钮**：他的怀疑完全正确，实锤是 `scanMediaFeatures()`（本机深扫）。
+  改法按方案 A，但落地时发现一个他不知道、我也不知道的耦合：NAS 段的「实况/屏幕录制」两个 chip
+  依赖的正是这台机器的深扫结论（手机独有清单的条目在本机）—— 严格按 A 拿掉深扫行后，
+  这两个 chip 在 NAS 段就变成"需先扫描但本页没有扫描按钮"。
+  处理：置灰提示改成「需先在图集/月份段扫描」把路指对，**没有偷偷把按钮加回去**；
+  如果他更想要"NAS 段并排两颗（扫描 NAS + 重扫本机）"，那是方案 C，说一声就换。
+- **顺带补齐两处漂移**：抽屉让位高度 380/360 → 共用 `ViewerInfoSheetHeight`；
+  牌堆大图的 `fullscreen` 状态与 `LandscapeFullscreenEffect` 一直在，只是没传 `onRequestFullscreen`
+  → 那枚「全屏」按钮从来没渲染过。
+- 门禁：GATE PASS 643/0/0/8（本轮纯 UI 容器/接线，无新增单测）、`DeckScreen` 242 不变、
+  aapt2 **182/0.53.34**、模拟器已装。
+- 出货包 `两清-r195-查看器视频整屏与NAS段扫描-0.53.34.apk`。
+- **教训（与 r194 那条并列）**：装机验证前先确认 `mCurrentFocus` 是两清 ——
+  这台模拟器冷启动首帧 16 秒，这期间 tap 全部被 `NO_INPUT_CHANNEL` 丢弃，
+  而 `uiautomator dump` 失败时 `cat` 会给上一轮的旧 xml，读到的是过期界面（本轮两次误判都源于此）。
+
+**r194（上一轮）：图库查看器图/视频混排 —— 把 r193 的半成品做完**
 - 用户回话：「目前图库的查看器**依然**不能图片、视频混在一起查看」。「依然」这个词就是线索：
   不是效果不好，是**根本没生效**。顺着"图集的条目到底从哪来"往下查，只有一条闸门：
   `LocalImageRepository.getImagesByBucket` 只查 `MediaStore.Images` 表 ——

@@ -149,7 +149,7 @@ fun ViewerOverlay(
     var infoExpanded by remember(image.key) { mutableStateOf(false) }
     var fullscreen by remember(image.key) { mutableStateOf(false) }
     // 详情抽屉的大致高度：视频块按它上移，抽屉就不会盖住画面。
-    val sheetHeight = 380.dp
+    val sheetHeight = ViewerInfoSheetHeight
     // 入场动画结束后才允许"点背景退出"。
     // 否则打开查看器的那一次抬手会被新挂上的手势识别器当成一次单击，刚点开就关了。
     //
@@ -662,6 +662,9 @@ fun ViewerOverlay(
                             )
                         },
                         autoHideMillis = 3000L,
+                        // 全屏按钮：这边早有 fullscreen 状态与 LandscapeFullscreenEffect，
+                        // 只是没把回调传进来，所以牌堆点开大图一直缺这枚按钮（查看器有）。
+                        onRequestFullscreen = { fullscreen = !fullscreen },
                         // 入场动画结束前、以及退场时都不渲染控制栏：
                         // 否则牌堆还暗着，底部已经浮着一条控制栏/胶囊。
                         showControls = readyForDismiss && !isExiting,

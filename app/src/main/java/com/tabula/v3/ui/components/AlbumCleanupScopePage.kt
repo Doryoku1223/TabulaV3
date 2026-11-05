@@ -190,7 +190,11 @@ private fun CleanupScopeSection(
     context: android.content.Context,
     scanState: com.tabula.v3.data.media.FeatureScanUiState = com.tabula.v3.data.media.FeatureScanUiState(),
     onScan: () -> Unit = {},
-    videosBlocked: Boolean = false
+    videosBlocked: Boolean = false,
+    /** NAS 段：这颗按钮该扫 NAS，不是本机深扫（用户 2026-11-05 拍板方案 A）。 */
+    nasMode: Boolean = false,
+    onScanNas: (() -> Unit)? = null,
+    nasScanning: Boolean = false
 ) {
     val chipBackground = if (isDarkTheme) Color(0xFF2C2C2E) else Color(0xFFF2F2F7)
 
@@ -240,7 +244,10 @@ private fun CleanupScopeSection(
                     label = MediaClassification.labelOf(filter),
                     selected = scope.filter == filter,
                     enabled = !needsScan,
-                    hint = if (needsScan) "需先扫描" else null,
+                    hint = if (needsScan) {
+                        // NAS 段没有本机深扫按钮（那颗在图集/月份段），提示要指对地方。
+                        if (nasMode) "需先在图集/月份段扫描" else "需先扫描"
+                    } else null,
                     chipBackground = chipBackground,
                     accentColor = accentColor,
                     textColor = textColor,
@@ -265,8 +272,47 @@ private fun CleanupScopeSection(
             )
         }
 
-        // 全库深扫：2.9 万项的库要跑一会儿，所以必须给进度；扫完这两项才会从"需先扫描"变成可选。
-        if (scanState.isScanning) {
+        // NAS 段：这一段该扫的是 NAS。以前这里显示的是本机深扫那颗按钮（判实况/屏幕录制用），
+        // 点下去动的是手机 MediaStore —— 用户 2026-11-05 报「应该改为扫描 NAS」，拍板方案 A。
+        if (nasMode) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = if (nasScanning) "正在扫描 NAS…"
+                    else "扫描 NAS 与手机的对账差异（只读，不动任何文件）",
+                    color = secondaryTextColor,
+                    fontSize = LqFont.Caption,
+                    modifier = Modifier.weight(1f)
+                )
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(9.dp))
+                        .border(1.dp, accentColor.copy(alpha = 0.5f), RoundedCornerShape(9.dp))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            enabled = onScanNas != null && !nasScanning
+                        ) {
+                            HapticFeedback.lightTap(context)
+                            onScanNas?.invoke()
+                        }
+                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (nasScanning) "扫描中…" else "扫描 NAS",
+                        color = accentColor,
+                        fontSize = LqFont.Caption,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+        } else if (scanState.isScanning) {
             val percent = (scanState.progress * 100).toInt().coerceIn(0, 100)
             Text(
                 text = "正在扫描 ${scanState.done} / ${scanState.total}（$percent%）",
@@ -433,7 +479,10 @@ fun AlbumCleanupScopePage(
     selectedNasKinds: Set<com.liangqing.photos.deck.DeckListKind> = emptySet(),
     onToggleNasKind: (com.liangqing.photos.deck.DeckListKind) -> Unit = {},
     /** 从 NAS 清单开始整理（进入牌堆，先手机后 NAS 的加载顺序由牌堆自己处理）。 */
-    onStartNasCleanup: (() -> Unit)? = null
+    onStartNasCleanup: (() -> Unit)? = null,
+    /** NAS 段的「扫描 NAS」：调 scanAndPlan（PROPFIND + 手机快照对账），只读、不执行。 */
+    onScanNas: (() -> Unit)? = null,
+    nasScanning: Boolean = false
 ) {
     val isDarkTheme = LocalIsDarkTheme.current
     val context = LocalContext.current
@@ -609,7 +658,10 @@ fun AlbumCleanupScopePage(
                     context = context,
                     scanState = featureScan,
                     onScan = onScanFeatures,
-                    videosBlocked = videosBlockedByPermission
+                    videosBlocked = videosBlockedByPermission,
+                    nasMode = cleanupMode == CleanupMode.NAS,
+                    onScanNas = onScanNas,
+                    nasScanning = nasScanning
                 )
                 Spacer(modifier = Modifier.height(12.dp))
             }

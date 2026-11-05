@@ -3328,3 +3328,45 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
   assembleDebug 全量；全 dex 最高 `DeckScreen` **242 不变**、`AlbumContentView` 214（+2）；
   aapt2 **181 / 0.53.33**。
 - 出货包 两清-r194-查看器图视频混排-0.53.33.apk（versionCode 181）。
+
+195. ✅ **r195（用户拍板方案 A 两条）查看器视频页整屏化 + 整理范围 NAS 段改真扫 NAS**
+- 用户从上一轮摊开的方案里点名：**第 7 条用方案 A**（视频页保留顶部「1 / N」页码带）、
+  **第 6 条用方案 A**（NAS 段那颗按钮该扫 NAS），并给出 NAS 完善批次 ③⑧⑤④⑥、**不做①增量同步**
+  （理由：NAS 自带的 App 已有该功能）。
+- **① 查看器视频页跳出照片比例框**（`SwipeableViewerOverlay`）：
+  改前实测 —— 视频页被关在按图片比例算出的 Pager 框里（`0.95W × 0.90H` + `graphicsLayer` + 圆角 clip），
+  控制栏贴在框底（bounds `y=2168..2231`）、画面四周露出相册页，与牌堆点开大图不一致；
+  而 `ViewerOverlay.kt:506` 早就写明 **SurfaceView 在带变换的图层里会黑屏**，查看器这条路径却仍在套图层。
+  改法：当前页是视频（本地 `isVideo` 或远端 `isViewerVideo()`）时 Pager 走 `fillMaxSize()`，
+  不套 `graphicsLayer/size/clip`；页内视频分支同样从「按比例算出的 box + 缩放图层」里跳出来
+  （`.then(if (image.isVideo) Modifier.fillMaxSize() else Modifier.size(...))` + 条件跳过 graphicsLayer）。
+  照片页走原来那条 else 分支，一字未改。
+- **② 抽屉让位高度收成一份**：新增 `ViewerInfoSheetHeight = 380.dp`（`MediaInfoSheet.kt`），
+  两个查看器共用 —— 此前一边 380 一边 360，同一份抽屉在两边顶起的高度不一样。
+- **③ 牌堆点开大图补「全屏」**：`ViewerOverlay` 早有 `fullscreen` 状态与 `LandscapeFullscreenEffect`，
+  只是没把 `onRequestFullscreen` 传给 `VideoPlayerSurface`，所以那枚按钮一直不渲染。
+- **④ 整理范围 NAS 段的扫描按钮**（用户报「点重新扫描扫的是手机内容」，实锤）：
+  那颗按钮调 `scanMediaFeatures()`（本机 MediaStore 深扫，判实况/屏幕录制），链路
+  `AlbumCleanupScopePage:307/315 → DeckScreen:1831 → MainActivity:507-528`，全程不碰 NAS；
+  而 NAS 段空态自己写着「先回到 NAS 同步点扫描并预览」。
+  改法（方案 A）：`cleanupMode == NAS` 时该行换成「扫描 NAS / 扫描中…」，
+  onClick 调 `nasViewModel.scanAndPlan()`（PROPFIND + 手机快照对账，**只读、不执行任何东西**）；
+  本机深扫行只在图集/月份段显示。顺带把「实况/屏幕录制」chip 在 NAS 段的置灰提示
+  改成「需先在图集/月份段扫描」，指对地方。
+- **实测**（深色 + 浅色各一遍，`Camera` 图集 1 照片 + 4 视频）：视频页控制栏 bounds 从
+  `y=2168..2231`（贴框底）变成 `y=2288..2351`（竖屏视频整屏）/ `y=1462..1525`（横屏视频，
+  画面+控制栏作为一块居中）；「关闭」在 `[953,189][1023,242]`、页码「1 / 5」保留在顶部；
+  翻页 1/5→2/5→3/5→4/5 每一页都正常渲染，无黑屏。
+  整理范围页：图集/月份段仍显示「扫描全库 / 重新扫描」（bounds `[844,1042][985,1105]`）✓。
+- **未验（诚实记录）**：① NAS 段的「扫描 NAS」按钮 —— 模拟器当前没有可用的 NAS 扫描结论，
+  分段控件只显示 全局/图集/月份，NAS 段不出现（`showNas = nasBacklogCounts != null`），
+  所以只做到编译 + 分支代码核对，需真机（或模拟器先跑一次 NAS 扫描）目视；
+  ② 牌堆点开大图的「全屏」按钮 —— 模拟器牌堆批次里没有视频卡，未目视；
+  ③ 照片页未重拍截图（走的是未改动的 else 分支）。
+- **门禁**：GATE PASS **643/0/0/8**（本轮无新增单测，纯 UI 容器/接线改动）；assembleDebug 全量；
+  全 dex 最高 `DeckScreen` **242 不变**、`AlbumContentView` 214；aapt2 **182 / 0.53.34**。
+- **环境记录**（本轮踩到，写进 §9）：模拟器冷启动首帧要 **16 秒**（`Displayed ... +16s303ms`），
+  这期间 `InputDispatcher: Not sending touch gesture ... NO_INPUT_CHANNEL`，tap 全部丢；
+  另外宿主 `com.tdashcam.studio` 会抢前台（`pm disable-user` 后正常）。验证脚本必须
+  先确认 `mCurrentFocus` 是两清再点。
+- 出货包 两清-r195-查看器视频整屏与NAS段扫描-0.53.34.apk（versionCode 182）。
