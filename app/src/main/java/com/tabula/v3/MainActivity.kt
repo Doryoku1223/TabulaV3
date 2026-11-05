@@ -1901,8 +1901,13 @@ fun TabulaApp(
             },
             // 执行完若还有"待系统确认"的回收站项，必须在同步页就能一键发起，
             // 不能只报个数就没了下文。授权必须由 Activity 级 launcher 发起才收得到回调。
-            onRequestTrashConsent = onRequestDeletePermission
+            onRequestTrashConsent = onRequestDeletePermission,
+            onOpenHistory = { currentScreen = AppScreen.NAS_HISTORY }
         )
+    }
+
+    val nasHistoryContent: @Composable () -> Unit = {
+        com.liangqing.photos.ui.NasHistoryScreen(onBack = { currentScreen = AppScreen.NAS_SYNC })
     }
 
     val nasOnlyContent: @Composable () -> Unit = {
@@ -1971,6 +1976,7 @@ fun TabulaApp(
         AppScreen.REMINDER_SETTINGS -> settingsContent to reminderSettingsContent
         AppScreen.HIDDEN_ALBUMS -> settingsContent to hiddenAlbumsContent
         AppScreen.NAS_SYNC -> settingsContent to nasSyncContent
+        AppScreen.NAS_HISTORY -> nasSyncContent to nasHistoryContent
         // 四份 NAS 清单是从「图库」点进来的：背景就该是图库，返回与左滑动画才连贯。
         AppScreen.QUARANTINE -> deckContent to quarantineContent
         AppScreen.NAS_ONLY -> deckContent to nasOnlyContent

@@ -1,9 +1,9 @@
 # 两清（LiangQing）交接文档
 
-> 最后更新：2026-11-05 · 当前提交 r197 · 最新包 `两清-r197-探针结论键对齐与落库回执-0.53.36.apk`
+> 最后更新：2026-11-05 · 当前提交 r198 · 最新包 `两清-r198-同步历史报告-0.53.37.apk`
 > 仓库根目录：`C:\Users\Xingcong\Documents\Qoder\2026-10-29\79e8bb2c`
-> 分支：`master` · 版本：`versionCode = 184`，`versionName = "0.53.36-liangqing"`（**包内实测**，见第 3.1 节）
-> 单测基线：**660 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 197 条**
+> 分支：`master` · 版本：`versionCode = 185`，`versionName = "0.53.37-liangqing"`（**包内实测**，见第 3.1 节）
+> 单测基线：**668 tests / 0 failures / 8 skipped** · 规格文档已追加到 **第 198 条**
 
 ---
 
@@ -187,8 +187,19 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 
 ## 4. 版本与产物
 
-- 当前：`versionCode = 184`，`versionName = "0.53.36-liangqing"`（r146 起包内版本与文件名重新对上，见 3.1）
-- r197 已于 2026-11-05 出货：`两清-r197-探针结论键对齐与落库回执-0.53.36.apk`（spec 197）· **本轮**。
+- 当前：`versionCode = 185`，`versionName = "0.53.37-liangqing"`（r146 起包内版本与文件名重新对上，见 3.1）
+- r198 已于 2026-11-05 出货：`两清-r198-同步历史报告-0.53.37.apk`（spec 198）· **本轮**。
+  · **用户拍板方案 A**（我摊开三条：A 纯历史列表 + 明细 / B 报告页加 7·30 天趋势折线 / C 只在同步页内嵌一张「本轮报告」卡）—— 做 ③同步报告/历史，不做图表、不做单卡。
+  · 动机：清单缓存是**整表替换**的，`nas_backlog_item` 只留最新一份；「昨天为什么整批熔断」「这周哪天多出 300 项」事后查不到。
+  · 落地：`liangqing-nas-cache.db` 新增 `nas_scan_report`（**版本 2→3**），每轮扫完记 scopeKey/时间/结论/两侧总数/对齐/四类差异/隔离区/扫过与跳过的目录数/读不出来的项数/原因；留最近 200 条、界面读 120 条。⚠️ **取舍**：这个库配了 `fallbackToDestructiveMigration`，**以后再改这张表结构会把历史一起清掉**（已写进实体与 DB 注释）；历史是辅助不是基线，接受。
+  · 写点在 `scanAndPlan()` 里 `withClient{}` **之后**：`withClient` 把异常吞成 `Failed`，只有回到外层才知道这轮拿没拿到结论；失败那轮 `proposed` 还是上一轮的，一个数字都不能采信，只留原因。
+  · **定性只判一次**（`NasScanReport.outcomeOf`：`plan.abort` + `backlog.block` + `scanProblems`）。设备实测抓到一条设计漏洞：mock 这轮 `plan.abort=null`（没有可执行动作，引擎不叫熔断），但 `backlog.block=MATCH_RATE_TOO_LOW`、匹配率 0% —— **只看 abort 会把「两侧从未对齐的一轮」记成「正常」**。第一版确实错了（DB id=1 是 `OK`），加上 block 后同一轮记成 `BREAKER_SCALE`（id=2），反面单测已补。
+  · 三态照旧：`quarantineCount` 默认 `-1` = 还没数过 → 界面写「隔离 未知」，不写 0 也不写 -1。
+  · UI：`NasHistoryScreen`（新）复用 `SettingsGroup`/`SettingsItem`/`LqFont`/现有配色，不新造构件；入口在 NAS 同步页「清单与隔离区」，右侧显示「N 轮」；路由 `AppScreen.NAS_HISTORY`，parent=NAS_SYNC、背景=nasSyncContent。
+  · 设备实测（mock NAS 8645，只读）：DB 冷启动自动扫描落 2 行；id=2 `BREAKER_SCALE` / `nasTotal=228 / phoneTotal=2563 / aligned=0 / nasOnly=228 / phoneOnly=2563 / dirsVisited=1 / dirsPruned=2`；入口显示「2 轮」。**深色 + 浅色各截图**：列表页、展开明细页都正常（熔断那条橙色、明细含「结论 规模熔断 / 隔离区 未知 / 目录 扫 1 个 / 跳过 2 个未变」）。
+  · 门禁：GATE PASS **668/0/0/8**（+8 条 `NasScanReportTest`）、`assembleDebug --rerun-tasks` 全量、全 dex 最高 `DeckScreen` 242 不变、aapt2 **185/0.53.37**、模拟器已装。
+  · **未做**：⑧ 目录健康检查 —— 本轮只把三个目录计数存进历史，还没有逐目录可展开核对（原计划就挂在明细里）；⑤⑥ 仍按批次排。真机未验。
+- r197 已于 2026-11-05 出货：`两清-r197-探针结论键对齐与落库回执-0.53.36.apk`（spec 197）· **上一轮**。
   · 用户批准「在模拟器上启用 NAS 同步进行测试」。启用后点「扫描并预览」直接报「还没配好 NAS 地址、账号或共享路径」—— 查 prefs，`liangqing-nas.xml` 里**只有 `nas_enabled` 一个键**，这台模拟器根本没有凭据，真 NAS 连不上。
   · 为了把 r196 那条链真跑一遍，补 **本地 mock WebDAV**：`tools/mock-nas/server.mjs`（纯内存虚拟树；Basic 认证 + `Depth:1` PROPFIND + `Range` 206 + MOVE/MKCOL/DELETE，本轮一个写操作都没点）。232 项合成素材含 `MVIMG_*` 40、尾部真有 MP4 的大 jpg 60、尾部干净的大 jpg 80、<1MB 20、png 10、录屏命名 mp4 4、`Camera/` 12、中文子目录 `相机/微信图片_*` 6。**全是假凭据，仓库不落任何真凭据。**
   · 实测（emulator-5554，只读）：扫描 NAS 232 项 / 新索引 228 / 跳过 2 个未变目录 / 中文目录逐级列举通过；探针 **已测 146 / 146 · 命中 63 · 拉不到 0**（Range 206 与尾部判定全通）。**43% 这个命中率是我造数据造出来的，不代表真 NAS** —— 真 NAS 探针池实测 10734 项，命中率仍待真机一次抽样自检，**C1/C4 继续押后**。
@@ -768,6 +779,8 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 | **V1** | 探针结论「重启后不再重复测」的设备目视 | r197 已把写侧键对齐（实测库里 146 条 key 全带 `nasurl\|` 前缀），但**收尾时模拟器输入失联**（截图 8:08→8:12 画面不变、三次点按钮无响应），没看到「没有需要测的项」那句回执。补法：`node tools/mock-nas/server.mjs 8645` → 模拟器设置→NAS 同步 → 扫一次 → 抽样自检；重启 App 再点一次，应显示「没有需要测的项」且 `adb logcat -s NasProbe` 不再出现新 wrote 行 |
 | **V2** | r196「探针跑完库里 0 行」根因未定位 | 同一台模拟器、同一份 mock 数据：r196 两次全新进程跑完后 `nas_content_feature` 0 行且 WAL 从未被碰，r197 写了 146 行。差异只有「写后读回那条 COUNT」与「我用外部 sqlite3 手工插过一次（触发一次 checkpoint）」，都不能排除。**真机装 r197 后看自检那句「已入库 N 条」**：若 N=0 说明写入侧另有问题，回执就是为这种情况准备的 |
 | **V3** | 真 NAS 的探针命中率（决定 C1/C4） | r197 在 mock 上测到 43%，那是**我造的数据**（60 命中/80 不命中），不代表真 NAS。真 NAS 探针池实测 10734 项。需真机跑一次「抽样检测实况（200 项）」：≥1% 才开 C1（浏览即测）+ C4（本页按钮），≈0 就只留 A |
+| **③ ✅** | 同步报告/历史 | ✅ **r198 已做**（方案 A）：`nas_scan_report` 每轮一行，NAS 同步页「清单与隔离区」里「同步历史报告」进列表、点开看明细；深浅双主题实测。留最近 200 条。真机未验 |
+| **⑧** | 目录健康检查（NAS 批次下一项） | r198 已把 `dirsVisited / dirsPruned / problems` 三个数存进每轮历史，但**逐目录可展开核对**还没做 —— 原计划就挂在历史明细里，下一轮顺着 `NasScanReport.details()` 加即可。`NasScanner` 已有 `prunedDirectories` 名单、`NasSyncViewModel.lastPrunedDirectories` 已在内存，但要持久化得扩表 |
 | **A2** | 真机端到端验收（剩余部分） | 已验：NAS 瓦片/勾选动画/远端查看器/扫描节流/清空回收站→系统最近删除（r123）。**剩余：镜像删除完整流程需用户手动走一遍**（图库→相册→长按选→删→隔离区看→放回）。MIUI 上 UI 自动化不可靠，别硬刚 |
 | **A3** | 积压清理与熔断恢复验收 | 需一次成功的真实扫描（模拟器 0 字节素材导致 0% 匹配率必然熔断）→ **在真机做** |
 | **U5** | ~~字号 Typography token~~ | ✅ r107 已做（LqFont 八档，296 处替换，147 处漂移）。**待用户装机逐页复核**：整理范围页 / 查看器信息抽屉 / 设置页（批量动作栏已于 r152 定为 13sp 并经用户拍板）。若某页观感不对，改法是调 `FontSizes.kt` 里那一档或该点换档，不要写回字面量（有 `FontSizeTokenTest` 拦着） |
@@ -1072,9 +1085,30 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
 
 ---
 
-## 13. 交接时的即时状态（2026-11-05 · r197 · NAS 批次开工前的最后一次地面真相）
+## 13. 交接时的即时状态（2026-11-05 · r198 · NAS 批次第 ③ 项已落地）
 
-**r197（本轮）：用户批准「模拟器启用 NAS 同步测试」，结果测出两件谁都没想到的事**
+**r198（本轮）：③ 同步报告/历史，按用户拍板的方案 A**
+- 用户一句「那就按照A来，弄完了然后写交接文档」—— 摊开的三条里选了**纯历史列表 + 点开看明细**，
+  不做趋势折线（B）、不做只在同步页内嵌一张卡（C）。**本轮做完且交接文档已同步**（§4 / §8 / §13 / spec 198）。
+- 为什么值得记历史：清单缓存是整表替换的，最新一份结论会把上一轮的原因覆盖掉。
+  每轮扫完在 `withClient{}` 之后落一行 —— 放后面是因为 `withClient` 把异常吞成 `Failed`，
+  失败那轮的 `proposed` 还是上一轮的，采数字就是造假，只留原因。
+- **本轮最有价值的一条是设备实测抓出来的设计漏洞**：mock 这轮 `plan.abort = null`（没有可执行动作，
+  引擎不叫熔断），但 `backlog.block = MATCH_RATE_TOO_LOW`、匹配率 0%。第一版只看 `plan.abort`，
+  把「两侧从未对齐的一轮」记成了 `OK`；DB 里 id=1 与修正后的 id=2 并排摆着，就是这条的物证。
+  教训与 r197 那条同源：**"结论"散在多处时，界面/记录层各自解释就会出现两种说法**；
+  定性收口到纯函数 `NasScanReport.outcomeOf(abort, block, problems)`，单测补了反面用例。
+- 另一条照旧守住了三态：`quarantineCount` 的 `-1` 是「还没数过」，界面写「隔离 未知」，
+  不写 0（猜）、也不写 -1（漏）。
+- 深浅双主题都拍了：列表页 / 明细展开页 / 入口行（右侧「2 轮」）。截图在会话临时目录，
+  按惯例不进仓库。
+- **下一步就是 ⑧ 目录健康检查**：本轮只把 `dirsVisited/dirsPruned/problems` 三个数存进历史，
+  原计划挂在明细里的「逐目录可展开核对」还没做；再往后是 ⑤ 系统通知、④ 定时时段、⑥ 断点续传
+  （①增量同步用户拍板不做，⑦选择性双向建议不做）。另有第 1/2/3 条老问题仍在等他回答。
+
+---
+
+**r197：用户批准「模拟器启用 NAS 同步测试」，结果测出两件谁都没想到的事**
 - 第一件：**这台模拟器根本没有 NAS 凭据**。`shared_prefs/liangqing-nas.xml` 里只有 `nas_enabled` 一个键
   （排查时只读键名，没 cat 文件），点扫描直接报「还没配好 NAS 地址、账号或共享路径」。
   上一轮文档里写的"模拟器连的是真 NAS"只对**数据库快照**成立（`nas_dir_snapshot_file` 30259 项还在），

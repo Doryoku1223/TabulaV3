@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.CloudDone
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.CloudOff
@@ -105,6 +106,8 @@ fun NasSyncScreen(
     onBack: () -> Unit,
     /** 「去图库看清单」：整页直接跳到图库，不在同步设置里再放一份图片浏览。 */
     onOpenGallery: () -> Unit = {},
+    /** 「同步历史报告」：每一轮扫描的时间、两侧总数、四类差异与熔断/失败原因。 */
+    onOpenHistory: () -> Unit = {},
     /** Activity 级的系统回收站授权入口。必须由 Activity 发起，页面自己 startIntentSenderForResult 收不到回调。 */
     onRequestTrashConsent: (IntentSender, (Boolean) -> Unit) -> Unit
 ) {
@@ -572,9 +575,25 @@ fun NasSyncScreen(
                     onClick = onOpenGallery
                 )
                 Divider(isDarkTheme)
+                SettingsItem(
+                    icon = Icons.Outlined.History,
+                    iconTint = Color(0xFF8E8E93),
+                    title = "同步历史报告",
+                    value = if (vm.scanHistory.isNotEmpty()) "${vm.scanHistory.size} 轮" else "",
+                    textColor = textColor,
+                    secondaryTextColor = secondaryTextColor,
+                    onClick = {
+                        // 进页面自己会再拉一次，这里只为让那一行的"N 轮"当场不是空值。
+                        vm.refreshScanHistory()
+                        onOpenHistory()
+                    }
+                )
+                Divider(isDarkTheme)
                 Caption(
                     "「NAS 独有 / 手机独有 / 大小不同」在「图库 → NAS 清单」里；" +
-                        "隔离区也在那里，逐项还原就在隔离区的批量条里。"
+                        "隔离区也在那里，逐项还原就在隔离区的批量条里。" +
+                        "历史报告记的是每一轮扫描当时的结论 —— 清单只留最新一份，" +
+                        "上一轮为什么被熔断、哪几天对不上，只有这里查得到。"
                 )
             }
 

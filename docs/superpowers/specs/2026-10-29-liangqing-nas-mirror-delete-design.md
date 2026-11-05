@@ -3450,3 +3450,42 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
   模拟器 prefs 已配好（endpoint `http://10.0.2.2:8645`、账号/密码 `lqtest`、共享名 `lqshare`、
   备份范围 `Backup/Albums`、隔离区 `QA`）—— **全是假凭据，仓库里不落任何真凭据**。
 
+## 198（2026-11-05）③ 同步报告 / 历史（用户拍板方案 A：纯历史列表 + 明细）
+
+- **选型**：用户从我摊开的三条里点 **A**（每轮一行、点开看明细；不做趋势图 B、不做只在同步页内嵌一张卡 C）。
+- **动机**：清单缓存是**整表替换**的（`nas_backlog_item` 只留最新一份），
+  「昨天为什么整批被熔断」「这周 NAS 上哪天多出 300 项」事后根本查不到。
+- **数据**：`liangqing-nas-cache.db` 新增 `nas_scan_report`（**版本 2→3**）：
+  scopeKey / 时间 / 结论 / 两侧总数 / 对齐数 / 四类差异 / 隔离区 /
+  扫过与跳过的目录数 / 读不出来的项数 / 原因。保留最近 200 条（`trimReports`），界面一次读 120 条。
+  ⚠️ **取舍**：这个库配了 `fallbackToDestructiveMigration`，**以后再改这张表结构会把历史一起清掉**，
+  已在实体与 DB 注释里写明；历史是辅助、不是同步基线，接受这个代价。
+- **写点**：`scanAndPlan()` 里 `withClient{}` **之后**记一行。放后面是有硬原因的：
+  `withClient` 把异常吞成 `SyncUiState.Failed`，只有回到外层才知道这一轮到底拿到结论没有；
+  失败那轮 `proposed` 还是**上一轮**的，一个数字都不能采信，只留原因；
+  成功/熔断那轮才采 `proposal.backlog` 与 `proposal.plan`。
+- **定性只在一处**（纯函数 `NasScanReport.outcomeOf`）：`plan.abort`、`backlog.block`、`scanProblems` 三处来源
+  在这里判一次，界面只念结果。
+  **设备实测抓到一条设计漏洞**：mock 这轮 `plan.abort = null`（没有可执行动作，引擎不叫熔断），
+  但 `backlog.block = MATCH_RATE_TOO_LOW`、匹配率 0% —— 只看 abort 会把「两侧从未对齐的一轮」
+  记成「正常」。第一版确实错了（DB 里 id=1 是 `OK`），加上 block 之后同一轮记成 `BREAKER_SCALE`（id=2）。
+  已补反面单测「引擎没叫熔断但积压侧熔断了，也要记成熔断」。
+- **三态照旧**：`quarantineCount` 默认 `-1` = 还没数过；界面写「隔离 未知」，不写 0、也不写 -1
+  （`count()` 统一收口，单测钉住）。
+- **UI**：`NasHistoryScreen`（新）复用 `SettingsGroup` / `SettingsItem` / `LqFont` / 现有配色变量，
+  不新造构件。列表行 = 时间（到分钟）+ 结论主句 + 四类差异副句，点一下展开标签-值明细。
+  入口在 NAS 同步页「清单与隔离区」，右侧直接显示「N 轮」。
+  路由 `AppScreen.NAS_HISTORY`，`parent = NAS_SYNC`、背景 `nasSyncContent`（从同步页点进去，返回只退一级）。
+- **设备实测**（emulator-5554，mock NAS 8645，全程只读）：
+  - DB：冷启动自动扫描落 2 行；id=2 是 `BREAKER_SCALE`、`nasTotal=228 / phoneTotal=2563 /
+    aligned=0 / nasOnly=228 / phoneOnly=2563 / dirsVisited=1 / dirsPruned=2 / quarantined=-1`；
+    入口行显示「2 轮」。
+  - 深色 + 浅色各截图：列表页与展开明细页都正常；熔断那条橙色、旧那条白色；
+    明细「结论 规模熔断 / 隔离区 未知 / 目录 扫 1 个 / 跳过 2 个未变 / 读不出来 0 项」。
+- 门禁：GATE PASS **668/0/0/8**（+8 条 `NasScanReportTest`）、`assembleDebug --rerun-tasks` 全量、
+  全 dex 最高 `DeckScreen` 242 不变、aapt2 **185 / 0.53.37**、模拟器已装、深浅双主题截图。
+- **未做 / 下一步**：**⑧ 目录健康检查** —— 本轮只把 `dirsVisited/dirsPruned/problems` 三个数存进历史，
+  还没有逐目录的可展开核对（原计划就挂在明细里）；⑤⑥ 仍按批次排。真机未验。
+- 出货包 两清-r198-同步历史报告-0.53.37.apk（versionCode 185）。
+
+

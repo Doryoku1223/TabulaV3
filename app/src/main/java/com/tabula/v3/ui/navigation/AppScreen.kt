@@ -21,6 +21,7 @@ enum class AppScreen {
     REMINDER_SETTINGS,   // 提醒设置
     HIDDEN_ALBUMS,       // 隐藏与屏蔽图集管理
     NAS_SYNC,            // NAS 双向删除同步（连接、方向开关、预览闸门）
+    NAS_HISTORY,         // 同步历史报告（每轮扫描的时间/总数/四类差异/熔断原因）
     QUARANTINE,          // NAS 隔离区浏览与逐项还原
     NAS_ONLY,            // 只存在于 NAS 的清单（全屏整理页）
     PHONE_ONLY,          // 只存在于手机的清单（全屏整理页）
@@ -46,6 +47,8 @@ enum class AppScreen {
             ABOUT, SUPPORT, STATISTICS, VIBRATION_SOUND, DISPLAY_SETTINGS, LAB,
             REMINDER_SETTINGS, HIDDEN_ALBUMS, PRIVACY_POLICY, TUTORIAL -> SETTINGS
             NAS_SYNC -> SETTINGS
+            // 历史报告是从同步页点进去的：背景与返回都回同步页，回设置页会让人以为跳了两级。
+            NAS_HISTORY -> NAS_SYNC
             // 四份 NAS 清单与隔离区现在都在「图库」里（与浏览其它文件夹同一套页面），
             // 返回就回图库，而不是回到同步设置 —— 用户是从图库点进来的。
             QUARANTINE, NAS_ONLY, PHONE_ONLY, SIZE_MISMATCH -> DECK

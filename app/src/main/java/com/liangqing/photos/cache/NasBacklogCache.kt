@@ -58,6 +58,40 @@ data class CachedBacklogMeta(
     val complete: Boolean
 )
 
+/**
+ * 一轮扫描的历史报告（spec 198，方案 A）。
+ *
+ * 为什么值得单独存一行：扫描是"这次看到的世界"，而清单缓存只保留最新一份 ——
+ * 用户想知道的是「昨天那次为什么把整批判成熔断」「这周 NAS 上多了 300 项是哪天开始的」，
+ * 这些在最新一份结论里全被覆盖掉了。
+ *
+ * 为什么放在这个库而不是索引库：这里已经有 `scopeKey` 与两侧总数，报告与它们同源；
+ * 代价是本库配了 `fallbackToDestructiveMigration` —— **改这张表的结构会连历史一起清掉**。
+ * 接受这个代价（历史是辅助，不是基线），但结构再变时要先想想能不能保住。
+ */
+@Entity(tableName = "nas_scan_report")
+data class NasScanReportRow(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val scopeKey: String,
+    val atMillis: Long,
+    /** 取值与定性规则见 [com.liangqing.photos.nas.NasScanReport.outcomeOf]。 */
+    val outcome: String,
+    val nasTotal: Int = 0,
+    val phoneTotal: Int = 0,
+    val alignedCount: Int = 0,
+    val nasOnly: Int = 0,
+    val phoneOnly: Int = 0,
+    val sizeMismatch: Int = 0,
+    val quarantined: Int = 0,
+    /** 本轮真去 PROPFIND 的目录数 / 因 mtime 未变被跳过的目录数。 */
+    val dirsVisited: Int = 0,
+    val dirsPruned: Int = 0,
+    /** 扫描里读不出来的条目数（`scanProblems`）。> 0 时这份结论本身不完整。 */
+    val problems: Int = 0,
+    /** 一行原因：熔断理由、失败异常、或"本轮无需动作"。 */
+    val note: String = ""
+)
+
 @Dao
 interface NasBacklogCacheDao {
 
@@ -75,6 +109,19 @@ interface NasBacklogCacheDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun putMeta(meta: CachedBacklogMeta)
+
+    @Insert
+    suspend fun insertReport(row: NasScanReportRow): Long
+
+    @Query("SELECT * FROM nas_scan_report ORDER BY atMillis DESC LIMIT :limit")
+    suspend fun reports(limit: Int): List<NasScanReportRow>
+
+    /** 只留最近 [keep] 条：历史是给人看变化的，不是日志仓库。 */
+    @Query(
+        "DELETE FROM nas_scan_report WHERE id NOT IN " +
+            "(SELECT id FROM nas_scan_report ORDER BY atMillis DESC LIMIT :keep)"
+    )
+    suspend fun trimReports(keep: Int)
 }
 
 @Database(
@@ -82,9 +129,10 @@ interface NasBacklogCacheDao {
         CachedBacklogRow::class,
         CachedBacklogMeta::class,
         DirSnapshotRow::class,
-        DirSnapshotFileRow::class
+        DirSnapshotFileRow::class,
+        NasScanReportRow::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class NasBacklogCacheDatabase : RoomDatabase() {
@@ -101,6 +149,8 @@ abstract class NasBacklogCacheDatabase : RoomDatabase() {
                 "liangqing-nas-cache.db"
             )
                 // 缓存是可丢弃数据：结构升级直接重建，绝不因为缓存问题让 App 打不开。
+                // ⚠️ 这条同样适用于 nas_scan_report —— **改结构会把扫描历史一起清掉**，
+                // 加报告字段前先想清楚能不能接受。
                 .fallbackToDestructiveMigration()
                 .build()
     }
@@ -155,9 +205,30 @@ class NasBacklogCacheRepository(
         }
     }
 
+    /**
+     * 记一行扫描历史。
+     *
+     * 与 [save] 分开是有意的：熔断或失败的那一轮**没有可信清单**可缓存，
+     * 但那一轮恰恰最需要留下记录（"为什么昨天整批被熔断"只能从历史里查）。
+     */
+    suspend fun recordReport(row: NasScanReportRow) {
+        db.withTransaction {
+            db.dao().insertReport(row)
+            db.dao().trimReports(KEEP_REPORTS)
+        }
+    }
+
+    suspend fun reports(limit: Int = DEFAULT_REPORT_LIMIT): List<NasScanReportRow> = db.dao().reports(limit)
+
     companion object {
         /** 6 小时：太短会反复扫全库，太长则用户删完东西再打开看到的还是旧的。 */
         const val DEFAULT_MAX_AGE_MILLIS: Long = 6L * 60 * 60 * 1000
+
+        /** 历史留多少条。200 条 ≈ 每天扫两次大半年，再多就没人在看了。 */
+        const val KEEP_REPORTS: Int = 200
+
+        /** 一次读多少条上界面；更早的要靠翻页，本轮不做。 */
+        const val DEFAULT_REPORT_LIMIT: Int = 120
     }
 }
 

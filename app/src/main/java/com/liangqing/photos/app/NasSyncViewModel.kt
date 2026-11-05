@@ -561,7 +561,59 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                     cacheSavedAtMillis = cache.savedAt(cacheScopeKey())
                 }
             }
+            // 记历史必须放在 withClient **之后**：withClient 把异常吞成了 Failed 状态，
+            // 只有回到这里才知道这一轮到底是拿到了结论，还是什么都没拿到。
+            recordScanReport()
         }
+    }
+
+    /** 最近几轮扫描的历史报告（spec 198）。空 = 还没扫过，或读缓存失败。 */
+    var scanHistory by mutableStateOf<List<com.liangqing.photos.cache.NasScanReportRow>>(emptyList())
+        private set
+
+    fun refreshScanHistory() {
+        viewModelScope.launch {
+            scanHistory = runCatching { cache.reports() }.getOrDefault(emptyList())
+        }
+    }
+
+    /**
+     * 一轮扫描收尾后留一行历史。
+     *
+     * 熔断与失败那轮**更要留**：清单缓存是整表替换的，最新一份结论会把上一轮的原因覆盖掉，
+     * 「昨天为什么整批被熔断」事后只能从历史里查。
+     */
+    private suspend fun recordScanReport() {
+        val scope = cacheScopeKey()
+        val now = System.currentTimeMillis()
+        val failure = state as? SyncUiState.Failed
+        val row = if (failure != null) {
+            // 失败时 proposed 还是上一轮的，一个数字都不能采信，只留原因。
+            com.liangqing.photos.cache.NasScanReportRow(
+                scopeKey = scope, atMillis = now,
+                outcome = com.liangqing.photos.nas.NasScanReport.OUTCOME_FAILED,
+                quarantined = quarantineCount, note = failure.message
+            )
+        } else {
+            val proposal = proposed ?: return
+            val backlog = proposal.backlog
+            com.liangqing.photos.cache.NasScanReportRow(
+                scopeKey = scope, atMillis = now,
+                outcome = com.liangqing.photos.nas.NasScanReport.outcomeOf(
+                    proposal.plan.abort, backlog.block, proposal.scanProblems.size
+                ),
+                nasTotal = backlog.nasTotal, phoneTotal = backlog.phoneTotal,
+                alignedCount = backlog.alignedCount, nasOnly = backlog.nasOnly.size,
+                phoneOnly = backlog.phoneOnlyCount, sizeMismatch = backlog.sizeMismatch.size,
+                quarantined = quarantineCount,
+                dirsVisited = proposal.nasDirectoriesVisited,
+                dirsPruned = proposal.nasDirectoriesPruned,
+                problems = proposal.scanProblems.size,
+                note = proposal.scanProblems.firstOrNull().orEmpty()
+            )
+        }
+        runCatching { cache.recordReport(row) }
+        scanHistory = runCatching { cache.reports() }.getOrDefault(scanHistory)
     }
 
     /** 唯一允许执行删除的入口：未预览、被熔断、或无可执行项时一律拒绝。 */
