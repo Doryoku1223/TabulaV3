@@ -3809,3 +3809,15 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
 - **浅色底栏结论维持**：与深色同代码路径（主题仅参数化配色），r210 深色已实锤；浅色补验留真机目视或日间用 scrcpy 类工具（注入坐标可视化）再做，夜间盲注入性价比低（本轮又烧 60+ 次 tap/fling）。
 - **顺带发现（环境观察）**：浅色下牌堆正常（白底黑卡渲染 ✓）；模拟器冷启动到可交互的时间波动大（16–24s+），注入前应先截一帧确认页面就绪再操作——本轮新增的时序教训。
 - docs only：零代码改动、无出货包、无版本递增；深色已恢复。
+
+## 222（2026-11-06）r222 第 1 轮：月份 Tab 三级下钻——时间段数据层（197/0.53.49）
+
+- **需求与拍板**：用户提「整理范围月份 Tab 三级下钻改造」并确认交互原型（.zcode v2 visualizations month-tab-drilldown.html，三轮迭代：年横条+12柱分布 / 月 4×3 沉浸封面网格 / 日热力日历 + 标签回显 + 空月沉底 + G3 封面策略）。五决策点按推荐：①数据结构=CleanupScope 加时间段集合 ②月份 Tab 隐藏时间 chip 行 ③月层多选+日层单月拖选并集 ④持久化重开恢复 ⑤年层横条列表。**开工范围追加 G3**。
+- **本轮（第 1/3 轮）：数据层**。
+  1. **新 `TimePeriod.kt`**：统一表示为「某年某月内 [dayLo,dayHi] 日区间」——整月=1..当月天数，不需要标记位；`wholeMonth()/days()` 工厂（days 钳到当月天数，2 月 30 日兜底）、`contains(millis)`（复用 CalendarRangePolicy 起止毫秒，口径与 CleanupScopeFilter 完全一致）、`normalize`（同年同月重叠/相邻段合并+排序；跨月不合并——段的身份=月内日子，标签/序列化按此粒度）、`label()`（「2026年11月」/「11/3 – 11/5」）、`serialize/deserialize`（`;` 分隔 `y|m|lo|hi`，坏段跳过、经 days() 钳制后仍合法才收）。
+  2. **CleanupScope 加 `periods: List<TimePeriod>`**：非空时 RANGE 过滤按 periods 并集（`any{contains}`），为空退回 r204 单区间 rangeStart/End（兼容）；isDefault 纳入 periods.isEmpty()。
+  3. **AppPreferences 加 `cleanupPeriodsRaw`**（键 cleanup_periods）：持久化选中范围——重开 App 恢复，点全部/清除清空（决策④）。本轮只持久化时间段；bucket/filter 不跨会话保留（图集被删后的失效键风险，且用户要求的是时间范围持久化）。
+- **单测 8 条**（TimePeriodTest，Robolectric）：整月边界（2 月 28/闰年 29）、日段口径与月历一致、normalize 重叠/相邻合并、serialize roundtrip+坏数据、label 两形态、CleanupScope periods 优先于单区间。首轮抓 2 处：deserialize 未走 days() 钳制（2/30 原样通过）、Uri.parse 需 Robolectric——均修。
+- **门禁**：GATE PASS **744/0/0/8**（+8）、全量 dex `DeckScreen` **242 不变**、全 dex 无函数超 250、`aapt2` **197 / 0.53.49-liangqing** 与源码一致；模拟器装机冒烟 0 崩溃（数据层无 UI 变化不跑双主题）。
+- **第 2 轮待做**：三级下钻 UI（年行/月网格/日热力日历按原型）、月层多选→periods、旧 selectedCleanupMonths 与 MonthCalendarCard 退役、G3 封面策略（mini thumbnail+内存缓存）、固定区精简（隐藏时间 chip 行）。第 3 轮：打磨+持久化回归+双主题。
+- 出货包 两清-r222-时间段数据层-0.53.49.apk（**包内实测** versionCode 197 / 0.53.49-liangqing）。

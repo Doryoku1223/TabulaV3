@@ -1075,9 +1075,20 @@ class AppPreferences(context: Context) {
         get() = prefs.getString(KEY_CALENDAR_SELECTION, null)
         set(value) = prefs.edit().putString(KEY_CALENDAR_SELECTION, value).apply()
 
+    /**
+     * r222：月份 Tab 三级下钻选中的时间段（月多选 + 日拖选的并集），**持久化**——
+     * 重开 App 恢复，点「全部/清除」清空。存 `y|m|lo|hi;y|m|lo|hi` 一行，
+     * 编解码与合法性校验在 `TimePeriod`，这里只当普通字符串读写。
+     * 非空即表示整理范围处于 RANGE 多段模式。
+     */
+    var cleanupPeriodsRaw: String?
+        get() = prefs.getString(KEY_CLEANUP_PERIODS, null)
+        set(value) = prefs.edit().putString(KEY_CLEANUP_PERIODS, value).apply()
+
     companion object {
         private const val PREFS_NAME = "tabula_prefs"
         private const val KEY_CALENDAR_SELECTION = "calendar_range_selection"
+        private const val KEY_CLEANUP_PERIODS = "cleanup_periods"
         private const val KEY_SORT_ORDER = "sort_order"
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_DELETE_CONFIRM = "delete_confirm"

@@ -22,10 +22,16 @@ data class CleanupScope(
     val filter: MediaFilter = MediaFilter.ALL,
     val randomSeed: Long = 0L,
     val rangeStartMillis: Long = 0L,
-    val rangeEndMillis: Long = 0L
+    val rangeEndMillis: Long = 0L,
+    /**
+     * r222：月份 Tab 三级下钻的多段时间（整月段 + 月内日段的并集）。
+     * 非空时 RANGE 的过滤按它走（[CleanupScopeFilter]），旧的单区间 rangeStart/End 退居兼容位；
+     * 约定 periods 非空则 time == RANGE。
+     */
+    val periods: List<TimePeriod> = emptyList()
 ) {
     val isDefault: Boolean
-        get() = time == TimePreset.ALL && bucketName == null && filter == MediaFilter.ALL
+        get() = time == TimePreset.ALL && bucketName == null && filter == MediaFilter.ALL && periods.isEmpty()
 }
 
 object CleanupScopeFilter {
@@ -63,8 +69,13 @@ object CleanupScopeFilter {
                     ?: return emptyList()
                 byType.filter { isSameDay(it.dateModified, dayStart, calendar) }
             }
-            TimePreset.RANGE -> byType.filter {
-                it.dateModified in scope.rangeStartMillis..scope.rangeEndMillis
+            TimePreset.RANGE -> byType.filter { image ->
+                // r222：多段（月份 Tab 三级下钻的月多选/日拖选）优先；为空退回 r204 月历的单区间。
+                if (scope.periods.isNotEmpty()) {
+                    scope.periods.any { it.contains(image.dateModified) }
+                } else {
+                    image.dateModified in scope.rangeStartMillis..scope.rangeEndMillis
+                }
             }
         }
     }

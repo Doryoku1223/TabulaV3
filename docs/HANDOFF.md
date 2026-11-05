@@ -1184,8 +1184,10 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
 
 ## 13. 交接时的即时状态（2026-11-06 · r211 已出货 · r213 破案轮已完成）
 
-**⏸ 等拍板：r222 提案「月份 Tab 三级下钻改造」**（用户 2026-11-06 提需求「先出设计我来定」，设计已当面给用户，五决策点：①数据结构=推荐「CleanupScope 加时间段集合 periods，月份专清旧机制合并」②固定区精简=推荐「月份 Tab 隐藏时间 chip 行，快筛收折叠条」③多选粒度=推荐「月层多选+日层单月拖选，并集生效」④持久化=推荐「CleanupScope 整体写 prefs 重开恢复」⑤年层形态=推荐「年横向条+月卡」非独立年网格页。用户拍板后：第 1 轮数据结构+持久化+引擎合并+单测，第 2 轮三级下钻 UI，第 3 轮打磨验证。拍板记录待补。）
-
+**▶ r222「月份 Tab 三级下钻改造」进行中（用户 2026-11-06 确认原型+五决策点按推荐+追加 G3，三轮计划）**：
+- ✅ **第 1 轮已出货（197/0.53.49，spec 222）**：`TimePeriod`（统一日区间表示，整月=1..月末；normalize 同月重叠/相邻合并；serialize `y|m|lo|hi;…` 坏段兜底）；`CleanupScope.periods`（非空时 RANGE 按多段并集，空退回单区间兼容）；`AppPreferences.cleanupPeriodsRaw`（持久化，重开恢复）。单测 8 条全绿，GATE 744/0/0/8，dex 242。
+- ⬜ **第 2 轮**：三级下钻 UI（年横条+12 柱分布 / 月 4×3 沉浸封面网格 / 日热力日历，按确认原型 .zcode v2 visualizations month-tab-drilldown.html）+ 月层多选→periods + 旧 selectedCleanupMonths/MonthCalendarCard 退役 + G3 封面策略（MediaStore mini thumbnail + 内存缓存）+ 固定区精简（月份 Tab 隐藏时间 chip 行）。
+- ⬜ **第 3 轮**：打磨 + 持久化回归 + 深浅双主题 + 真机目视。
 
 **r213（✅ docs only，无出货包）：「NAS·隔离区 2125」破案（bug 排查主题）**
 - 三个字符串（剩余 N 张待整理/上滑放回原位/NAS·隔离区）在渲染代码 0 命中 → r210/r212 观察到的「隔离区牌堆」实为**查看器里打开的 2023 年历史截图 PNG**（MediaStore 根目录 s.png 系列探针素材；2125 是截图像素=当年真机隔离区计数）。
