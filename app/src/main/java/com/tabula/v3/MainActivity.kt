@@ -2050,6 +2050,7 @@ fun TabulaApp(
     val duplicateListContent: @Composable () -> Unit = {
         com.tabula.v3.ui.screens.DuplicateListScreen(
             images = visibleImages.filterNot { it.isVideo },
+            videos = visibleImages.filter { it.isVideo },
             recycleCount = recycleSnapshot.first,
             recycleBytes = recycleSnapshot.second,
             onBack = { currentScreen = AppScreen.DECK },

@@ -59,6 +59,7 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.liangqing.photos.hash.HashBackfillScheduler
@@ -75,12 +76,16 @@ import com.tabula.v3.data.repository.DuplicateInventory
 import com.tabula.v3.data.repository.SimilarGroup
 import com.tabula.v3.data.repository.SimilarGroupDetector
 import com.tabula.v3.data.repository.SimilarPairPolicy
+import com.tabula.v3.data.repository.VideoDuplicatePolicy
 import com.tabula.v3.ui.components.SwipeableViewerOverlay
 import com.tabula.v3.ui.components.SwipeableViewerState
+import com.tabula.v3.ui.components.VideoTileFrame
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.theme.TabulaColors
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.isActive
 import kotlin.math.abs
 
@@ -164,7 +169,9 @@ fun DuplicateListScreen(
     onDeleteBatch: (List<ImageFile>) -> Unit,
     /** r249：回收站实时快照（张数 + 字节），空态「待释放」用。 */
     recycleCount: Int = 0,
-    recycleBytes: Long = 0L
+    recycleBytes: Long = 0L,
+    /** r251：视频池（与照片池分开查重——判定口径不同，见 VideoDuplicatePolicy）。 */
+    videos: List<ImageFile> = emptyList()
 ) {
     val context = LocalContext.current
     val colors = rememberPairColors()
@@ -230,6 +237,18 @@ fun DuplicateListScreen(
         cursorIndex = 0
         resetZoom()
     }
+
+    // r251：视频重复组（模式切换后展示）；被删成员即时出组，组 <2 人整组消失。
+    var removedVideoKeys by remember { mutableStateOf(setOf<String>()) }
+    val videoGroups by produceState(
+        initialValue = emptyList<List<ImageFile>>(), key1 = videos, key2 = removedVideoKeys
+    ) {
+        value = withContext(Dispatchers.Default) {
+            VideoDuplicatePolicy.groupVideos(videos.filterNot { it.key in removedVideoKeys })
+        }
+    }
+    var mediaMode by remember { mutableStateOf("photo") }
+    val videoSavable = videoGroups.sumOf { VideoDuplicatePolicy.savableBytes(it) }
 
     val byKey = remember(images) { images.associateBy { it.key } }
     val pairs = remember(groups, removedKeys, handledKeys, skipIds, keepPairIds, byKey) {
@@ -329,6 +348,41 @@ fun DuplicateListScreen(
                 }
             }
 
+            // r251：照片/视频查重模式切换（有视频才显示；判定口径不同，各自一池）。
+            if (videos.isNotEmpty()) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(colors.topBar)
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf("photo" to "照片重复", "video" to "视频重复").forEach { (mode, label) ->
+                        Text(
+                            text = label,
+                            color = if (mediaMode == mode) Color.White else colors.secondaryText,
+                            fontSize = LqFont.Caption,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(if (mediaMode == mode) accentColor else colors.chipBg)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) { mediaMode = mode }
+                                .padding(horizontal = 14.dp, vertical = 7.dp)
+                        )
+                    }
+                    Spacer(Modifier.weight(1f))
+                    if (mediaMode == "video" && videoSavable > 0) {
+                        Text(
+                            text = "可释放 ${DuplicateInventory.formatBytes(videoSavable)}",
+                            color = TabulaColors.SuccessGreen,
+                            fontSize = LqFont.Caption
+                        )
+                    }
+                }
+            }
+
             // r243 顶部细条：不占图片高度、显示真实进度、算完自动隐藏。
             if (backfill.running && !HashBackfillPolicy.isComplete(backfill.done, backfill.total)) {
                 Column(
@@ -381,7 +435,18 @@ fun DuplicateListScreen(
                 }
             }
 
-            when {
+            if (mediaMode == "video" && videos.isNotEmpty()) {
+                VideoDuplicateGroups(
+                    groups = videoGroups,
+                    colors = colors,
+                    accentColor = accentColor,
+                    onDelete = { victim ->
+                        onDeleteBatch(listOf(victim))
+                        removedVideoKeys = removedVideoKeys + victim.key
+                        feedback = "已把视频移入回收站"
+                    }
+                )
+            } else when {
                 groups == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         CircularProgressIndicator(color = accentColor, modifier = Modifier.size(28.dp))
@@ -830,6 +895,114 @@ private fun CapsuleAction(label: String, tint: Color, bg: Color, onClick: () -> 
             .padding(horizontal = 16.dp, vertical = 12.dp)
     )
 }
+
+/**
+ * r251：视频重复组列表（v1 报告式——每组一行成员，逐个可删；不动双窗比对）。
+ * 组卡：头「N 个视频 · 可释放 X」，成员行 = 首帧 + 名称/大小/时长 + 「移入回收站」。
+ */
+@Composable
+private fun VideoDuplicateGroups(
+    groups: List<List<ImageFile>>,
+    colors: PairColors,
+    accentColor: Color,
+    onDelete: (ImageFile) -> Unit
+) {
+    if (groups.isEmpty()) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(
+                text = "没有发现重复视频。当前口径：时长 + 分辨率 + 大小（±2%）一致的副本。",
+                color = colors.secondaryText,
+                fontSize = LqFont.Caption,
+                textAlign = TextAlign.Center
+            )
+        }
+        return
+    }
+    LazyColumn(
+        Modifier
+            .fillMaxSize()
+            .padding(horizontal = 12.dp)
+    ) {
+        groups.forEach { group ->
+            val savable = VideoDuplicatePolicy.savableBytes(group)
+            item(key = "vg-" + group.first().key) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 6.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(colors.infoBg)
+                        .padding(10.dp)
+                ) {
+                    Text(
+                        text = "${group.size} 个视频 · 可释放 ${DuplicateInventory.formatBytes(savable)}",
+                        color = colors.infoText,
+                        fontSize = LqFont.Caption,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    group.forEach { v ->
+                        Row(
+                            Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            VideoTileFrame(uri = v.uri, displayName = v.displayName)
+                            Column(
+                                Modifier
+                                    .weight(1f)
+                                    .padding(start = 10.dp)
+                            ) {
+                                Text(
+                                    text = v.displayName,
+                                    color = colors.infoText,
+                                    fontSize = LqFont.Caption,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                val dur = v.durationMillis ?: 0L
+                                val mm = (dur / 60000L).toString()
+                                val ss = ((dur % 60000L) / 1000L).toString().padStart(2, '0')
+                                Text(
+                                    text = "${DuplicateInventory.formatBytes(v.size)} · $mm:$ss · ${v.width}×${v.height}",
+                                    color = colors.infoSecondary,
+                                    fontSize = LqFont.Micro
+                                )
+                            }
+                            Text(
+                                text = "移入回收站",
+                                color = Color(0xFFFF3B30),
+                                fontSize = LqFont.Caption,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(colors.chipBg)
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null
+                                    ) { onDelete(v) }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                    val keep = group.maxByOrNull { it.size }
+                    Text(
+                        text = "建议保留最大：${keep?.displayName ?: ""}",
+                        color = colors.secondaryText,
+                        fontSize = LqFont.Micro,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = "删除走回收站，可还原。",
+                        color = colors.secondaryText,
+                        fontSize = LqFont.Micro
+                    )
+                    Spacer(Modifier.height(4.dp))
+                }
+            }
+        }
+    }
+}
+
 
 /**
  * r248（方案 A）：已处理记录页——跳过/保留的组在这里反悔。
