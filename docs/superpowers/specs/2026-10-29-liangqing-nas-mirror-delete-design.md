@@ -4559,3 +4559,34 @@ Initial pass 跟手卷动（垂直主导过半阈值才消费，短按仍能点�
 - **组数稳定**：算完后两次冷启动都 `Detected 718 similar groups` / 页面「786 对」，细条自动消失、Worker 无重复解码；缓存 `status_` **28448** 条 = 全库图片数。
 - **深浅截图**：真机浅色 `r243_phone_progress.png`（真实进度）；模拟器深色 `r243_dark_progress.png` 用注入 `running=true` 的演示状态截 UI 外观（真实进度由真机实证），验完删除注入文件、恢复深色主题。
 ⚠️ **通知未发出**：真机 `POST_NOTIFICATIONS granted=false`，`canNotify` 按设计静默跳过；「开启通知」只挂在细条上、算完就消失 ⇒ 常驻授权入口待拍板。⚠️ 真机深色主题未切（未改用户系统主题）。
+
+
+## 244（2026-11-06）重复清单改上下双窗 + 共享缩放（215/0.53.67）
+
+**用户原话**：「重复照片清理目前的界面太丑了，顶部都是黑的。改成『上下双窗』模式吧，照片不仅可以在各自窗里面划，还可以放大缩小。两个窗口的动作同步比如我在上面窗口放大缩小了，下面窗口也在放大缩小，上面窗口点到哪儿了，下面窗口也在同样位置，方便比对。」
+
+**先定位「黑」**：`DuplicateListScreen` 里页面根 `Color.Black`、固定框 `Color.Black`、`PhotoBlock` 背景 `Color.Black`、`PairInfoBar` `0xFF111111`、分隔 `0xFF333333`、全屏器 `Color.Black` —— 浅色主题下顶栏是浅灰，照片 Fit 居中后四周一大片纯黑，正是观感问题源头。
+
+**四项拍板**（§10 第 8 条，出可交互原型后一次问清）：
+① 配色**跟随系统主题**（浅色 = 浅灰卡片窗 `#F2F2F7` + 白信息条；深色 = 深灰卡片窗 `#1C1C1E` + 深灰信息条），四块纯黑全换；
+② **双指缩放 + 单指平移 + 点击定位**，1×–4×，两窗共享同一份 `scale / pan / 缩放中心`，任一窗操作另一窗同步；双击回 1×；
+③ **1× 时上滑仍删**（绿条 + 全局撤销条），放大后单指只平移，绝不误删；
+④ **移除 r242 的固定框同步卷动与满宽等比**，双窗固定各半高；信息条、r243 进度细条、底部三按钮、全屏大图全部保留。
+
+**落地**
+- 删 `PairScrollPolicy.kt`（及其 13 条单测），新增 `PairZoomPolicy`（8 单测）：`clampScale / isZoomed / maxPan / clampPan / centerFromTap / tapStep / pinchScale / shouldDeleteOnSwipe`。平移边界按「放大后超出窗口的一半」算，不会把图拖飞。
+- `ZoomViewState`（scale/panX/panY/centerX/centerY）放在父层，两个 `ZoomWindow` 传同一个 state 与同一个 `onStateChange` ⇒ 天然同步。`PairColors` 一份配色贯穿页面/窗口/信息条/分隔/全屏器。
+- `ZoomWindow` 手写 `awaitEachGesture` + **Initial pass**（r181 经验）：两指算 `dist/lastDist` 累乘缩放并跟随中心移动；单指在放大态做 `clampPan`，在 1× 态累积位移判断上滑删除；短位移算 tap → 以落点为 `TransformOrigin` 放大一档，300ms 内第二下复位。用 `rememberUpdatedState` 让长生命周期手势协程每次读到最新共享状态，不拿首帧旧 lambda（Compose 经典坑）。
+- 图片用 `Modifier.graphicsLayer { scaleX/scaleY/translationX/translationY/transformOrigin }`，容器 `clipToBounds()`；底色 `windowBg` 不再纯黑。
+- **点击 vs 全屏入口分离**：点图片窗专用于「以该点为中心放大」，全屏大图入口挪到每张信息条右侧的「全屏」文字（全屏态信息条不显示这枚按钮，避免点了没反应）。放大时窗口右上角出现「N× · 复位」。
+- 上滑删除改成**在哪个窗上滑就删那个窗的照片**（绿条写明文件名），比 r242 按视野中心猜更直观；仍每次只软删 1 张、走 `softDeleteToRecycleBin` + 全局撤销条。
+- 换一对 / 重新比对 / 删完都 `resetZoom()`，不让上一对的倍数与视口带过去。
+
+**与 r243 的关系**：G18 后台补算、顶部进度细条、通知授权、冷启动排队一行未动；本轮只重写 `DuplicateListScreen` 的照片区与配色。`PairScrollPolicy` 的卷动能力按用户拍板整体下线。门禁 / dex / 包内版本 / 设备实测数字见 §4 与 §13 补记。
+
+
+**设备实测与门禁（22:47–22:55）**
+- 门禁 **GATE PASS 810/0/0/8**（r244 +8 −12：卷动策略随功能下线删除）、全量 18 个 dex `DeckScreen` **239 不变** / `DuplicateListScreen` **192** / `ZoomWindow` **92**、`aapt2` **215/0.53.67** 与源码一致；真机与模拟器都装 215。
+- **真机浅色只读目视**：`786 对`、上下两窗真实截图完整显示、浅灰窗 + 白信息条 + 浅灰顶/底栏，**四块纯黑全消失**（`.shots/r244_phone_1x.png`）；点一下上窗 → **两窗同时 2×**（两枚「2× · 复位」）、`TransformOrigin` 一致，视口对齐（`.shots/r244_phone_2x.png`）；双击回 1×。
+- **模拟器证据**：dump 同样抓到两窗同时「2× · 复位」、双击后消失；放大态分步事件平移使画面变化（纯函数 `clampPan` 边界）；1× 上滑删 `12 → 11 对`（自建 zz 探针，验后重启还原）；浅色 `r244_light_1x.png` / `2x.png` / `delete_hint.png`、深色 `r244_dark_1x.png` 各截图。
+⚠️ **如实留白**：双指 pinch 缩放只由 `PairZoomPolicy.pinchScale` 单测 + 代码路径覆盖（adb 不便注入多指），真机捏合手感待用户手动确认；真机深色主题未切（未改用户系统主题）；r243 的 `POST_NOTIFICATIONS` 仍未授权、常驻授权入口待拍板。
