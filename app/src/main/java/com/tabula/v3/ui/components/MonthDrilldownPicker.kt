@@ -1,6 +1,7 @@
 package com.tabula.v3.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -507,7 +508,7 @@ private fun CalendarDayGrid(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                     week.forEach { d ->
                         if (d == null) {
-                            Box(Modifier.weight(1f).height(56.dp))
+                            Box(Modifier.weight(1f).height(58.dp))
                         } else {
                             val dAgg = days[d]
                             val inRange = periodAt(d) != null
@@ -518,7 +519,7 @@ private fun CalendarDayGrid(
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(56.dp)
+                                    .height(58.dp)
                                     .clip(RoundedCornerShape(6.dp))
                                     .background(
                                         when {
@@ -527,6 +528,12 @@ private fun CalendarDayGrid(
                                             heat != null -> heat
                                             else -> cellColor
                                         }
+                                    )
+                                    // S1：选中多一层与色深无关的形态差异 —— 浅色下选中底色 #E6F1FB
+                                    // 比任何有照片的未选中格（≥#E5F2FF）都浅，只换底色是反的。
+                                    .then(
+                                        if (inRange) Modifier.border(2.dp, accentColor, RoundedCornerShape(6.dp))
+                                        else Modifier
                                     )
                             ) {
                                 val cover = dAgg?.cover
@@ -541,13 +548,15 @@ private fun CalendarDayGrid(
                                         contentScale = ContentScale.Crop,
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .height(36.dp)
+                                            .height(30.dp)
                                             .clip(RoundedCornerShape(6.dp))
                                     )
                                 }
-                                // r226：日期与张数以前都是"一个裸数字"，用户报"辨识度不高，容易搞混"。
-                                // 现在两者形态不同：日期=白字粗体 + 深色胶囊（压在封面上也读得清）；
-                                // 张数=accent 淡底胶囊 + accent 字 + 带「张」单位。位置不动，只换观感。
+                                // r230 方案 A：格子上下分区 —— 封面只占顶部 30dp，张数落在格子底部一行，
+                                // 不再是浮层。原来浮层贴底 3dp：11sp 的 CJK 行高实测 14.9dp ＋ 上下各 1dp，
+                                // 顶边 = 56−3−16.9 = 36.1dp，而封面底边就是 36dp ⇒ 默认字号间隙只有 0.1dp，
+                                // 系统字号 1.15×/1.3× 分别压进封面 2.1/4.3dp。调像素治不住，只能改结构。
+                                // 现在最坏情况（1.3× 字号，文字高 19.3dp）顶边 58−3−19.3 = 35.7dp > 封面 30dp。
                                 Text(
                                     text = d.toString(),
                                     color = if (dAgg == null) secondaryTextColor else Color.White,
@@ -561,7 +570,9 @@ private fun CalendarDayGrid(
                                             if (dAgg == null) Modifier
                                             else Modifier
                                                 .clip(RoundedCornerShape(7.dp))
-                                                .background(Color.Black.copy(alpha = 0.45f))
+                                                .background(
+                                                    if (inRange) accentColor else Color.Black.copy(alpha = 0.45f)
+                                                )
                                         )
                                         .padding(horizontal = 4.dp)
                                 )
@@ -574,19 +585,14 @@ private fun CalendarDayGrid(
                                         fontWeight = FontWeight.Medium,
                                         modifier = Modifier
                                             .align(Alignment.BottomStart)
-                                            .padding(3.dp)
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .background(
-                                                accentColor.copy(alpha = if (inRange) 0.28f else 0.16f)
-                                            )
-                                            .padding(horizontal = 4.dp, vertical = 1.dp)
+                                            .padding(start = 3.dp, bottom = 3.dp)
                                     )
                                 }
                             }
                         }
                     }
                     // 补齐尾行空格
-                    repeat(7 - week.size) { Box(Modifier.weight(1f).height(56.dp)) }
+                    repeat(7 - week.size) { Box(Modifier.weight(1f).height(58.dp)) }
                 }
             }
         }
