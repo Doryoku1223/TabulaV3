@@ -163,4 +163,17 @@ class CollectionFiltersTest {
         assertFalse(CollectionFilter().isActive)
         assertTrue(CollectionFilter(duration = DurationBucket.OVER_1MIN).isActive)
     }
+
+    /**
+     * r239：时长筛弹窗的四档必须显示中文 label。
+     * r234 把 DurationBucket 接进 FilterChipMenu 却漏了 optionLabel 的分支，
+     * 界面上出现 ALL / OVER_30S / OVER_1MIN / OVER_5MIN —— 匹配逻辑全绿也挡不住这种漏。
+     */
+    @Test
+    fun durationBucketOptionLabelsAreChinese() {
+        assertEquals("不限", optionLabel(DurationBucket.ALL))
+        assertEquals("30 秒以上", optionLabel(DurationBucket.OVER_30S))
+        assertEquals("1 分钟以上", optionLabel(DurationBucket.OVER_1MIN))
+        assertEquals("5 分钟以上", optionLabel(DurationBucket.OVER_5MIN))
+    }
 }

@@ -4339,3 +4339,38 @@ r231 把分享做成动作槽那种 **28dp 图标 + 13sp 文字的大按钮**，
   不是"看起来对了"。G14：装机后请确认 ①相册详情/系统相册查看器：底部只有一行胶囊（详情 + 分享），照片下缘没被盖 ②回收站查看器：还原/彻底删除一行 + 下面一行胶囊，共两层 ③浅色模式下那枚蓝图标 + 白字在亮照片上仍读得清（深色 62% 底是既有的胶囊壳，不该有问题，但要看一眼）。
 - 如果他说的问题其实不是层数（例如是两枚胶囊挤在一起/文字重叠/位置偏左），那需要一张截图才能定位 ——
   本轮按最可能的算术原因修，并把这个不确定性写在交接里。
+
+---
+
+## 239（2026-11-06）真机目视抓到：时长筛弹窗把选项显示成英文枚举名（211/0.53.63）
+
+> r237 / r238 是验证轮（docs only，无出货包、不占 spec 编号），本条按轮次号 239 续。
+
+### 发现（真机目视，不是用户口头报障）
+r238 在真机（小米 23127PN0CC，浅色主题，210/0.53.62）代测时，进相册详情「知乎」→ 点「时长 · 不限」chip，
+弹出的 BottomSheet 四行显示成 **`ALL / OVER_30S / OVER_1MIN / OVER_5MIN`**，
+而不是「不限 / 30 秒以上 / 1 分钟以上 / 5 分钟以上」。证据 `.shots/r238_phone_duration_menu.png`。
+
+### 根因
+`CollectionScreen.kt` 的 `optionLabel()` 是类型分派的 `when`：
+`MediaFilter / SizeBucket / TimeBucket / CollectionSort / GalleryGrouping.Period` 各有一支返回中文 `label`，
+**r234 新加的 `DurationBucket` 漏了分支**，落到 `else -> option.toString()` → 枚举名直出。
+枚举本身（:124）带中文 `label`、筛选条 `value = filter.duration.label` 也是中文，
+所以**只有弹窗这一处露馅**；`CollectionFiltersTest` 覆盖的是匹配逻辑，全绿也挡不住漏分支。
+相册详情页与系统相册页共用 `FilterChipMenu`，两页同时受影响、同时被这一行修好。
+
+### 修法（TDD）
+1. 先写红测试 `CollectionFiltersTest.durationBucketOptionLabelsAreChinese()`，断言四档中文文案；
+   实测红：`15 tests / 1 failed`，`expected:<[不限]> but was:<[ALL]>` —— 与真机所见一致。
+2. `optionLabel()` 补 `is DurationBucket -> option.label` 一行。
+3. 全量门禁 + 包内版本核对（见 HANDOFF §13 r239）。
+
+### 口径
+纯文案改动，按用户 2026-11-04 23:04 口径**不跑浅色 + 深色双主题**；
+但真机连着，按装机新规主动 `install -r`，并在浅色下目视确认弹窗。
+
+### 同轮附带（G15 收尾，不动代码）
+模拟器 `albums_metadata.json` 507 条里 500 条是 `2026-09-01_*` 历史测试图集 → 备份后只删这 500 条
+（保留 AlphaAlbum / Camera / lqf / zzlqCC / zzlqBBB / Pictures / zzlqA 共 7 条），
+备份 `.shots/albums_meta_backup_20261106_1908.json`，写回后读回核对 = 7 条。
+**不碰任何照片 / 视频文件**，只改 App 自己的本地 json。清完点「图库」不再 ANR（见 HANDOFF §13 r239 实测）。

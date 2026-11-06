@@ -597,6 +597,9 @@ internal fun <T> FilterChipMenu(
 internal fun optionLabel(option: Any?): String = when (option) {
     is MediaFilter -> com.tabula.v3.data.model.MediaClassification.labelOf(option)
     is SizeBucket -> option.label
+    // r239：r234 接进时长筛时漏了这一支，弹窗曾显示 ALL / OVER_30S / ... 枚举名。
+    // 相册详情与系统相册两页共用 FilterChipMenu，这一行一起覆盖。
+    is DurationBucket -> option.label
     is TimeBucket -> option.label
     is CollectionSort -> option.label
     is com.tabula.v3.ui.screens.GalleryGrouping.Period -> option.label
