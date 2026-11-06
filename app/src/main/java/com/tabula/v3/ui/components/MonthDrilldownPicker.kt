@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -577,9 +578,13 @@ private fun CalendarDayGrid(
                                         .padding(horizontal = 4.dp)
                                 )
                                 val c = dAgg?.count ?: 0
+                                // r235：系统字号放大时先省掉「张」这个单位字，数字与位置都不动 ——
+                                // 这一格是固定高度，撑坏了就是压回封面（r230 刚治好的病）。
+                                val fontScale = LocalDensity.current.fontScale
                                 if (c > 0) {
                                     Text(
-                                        text = "$c 张",
+                                        text = if (com.tabula.v3.ui.theme.FontScalePolicy.dropCountUnit(fontScale))
+                                            c.toString() else "$c 张",
                                         color = accentColor,
                                         fontSize = LqFont.Micro,
                                         fontWeight = FontWeight.Medium,
