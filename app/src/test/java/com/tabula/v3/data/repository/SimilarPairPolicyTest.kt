@@ -7,9 +7,10 @@ import org.junit.Test
 
 /**
  * r240：连边规则与「两两配对」的红测试。
+ * r242：用户要求「内容一样、分辨率不一样」也要认出来 —— 同分辨率硬门槛下线。
  *
- * 用户报「太粗暴、容易误删」的根因在算法侧是：指纹距离放宽到 14、指纹缺失也能靠元数据连边、
- * 并查集传递合并把整段连拍串成 30 张一组。这几条必须被单测钉死，不能只靠改常量。
+ * 保险丝不能一起拆：指纹算不出来（真机 G18 曾 51307 条全 FAILED）时，
+ * 仍只认「字节数 + 分辨率全等」的真副本，否则连拍会靠元数据硬连滚回几千组。
  */
 class SimilarPairPolicyTest {
 
@@ -21,49 +22,60 @@ class SimilarPairPolicyTest {
         time: Long = 1_000L
     ) = DupMember(key, size, width, height, time)
 
-    // ---- 连边：内容优先，元数据只做下限 ----
+    // ---- 连边：画面指纹说了算，元数据只做下限 ----
 
     @Test
     fun `指纹距离 7 到 14 不再连边`() {
-        assertFalse(SimilarPairPolicy.shouldConnect(7, 60f, true))
-        assertFalse(SimilarPairPolicy.shouldConnect(10, 60f, true))
-        assertFalse(SimilarPairPolicy.shouldConnect(14, 60f, true))
+        assertFalse(SimilarPairPolicy.shouldConnect(7, 60f, false))
+        assertFalse(SimilarPairPolicy.shouldConnect(10, 60f, false))
+        assertFalse(SimilarPairPolicy.shouldConnect(14, 60f, false))
     }
 
     @Test
     fun `指纹缺失时不再靠元数据硬连`() {
-        assertFalse(SimilarPairPolicy.shouldConnect(null, 60f, true))
+        assertFalse(SimilarPairPolicy.shouldConnect(null, 60f, false))
     }
 
     @Test
-    fun `分辨率不同即便指纹一样也不连边`() {
-        assertFalse(SimilarPairPolicy.shouldConnect(0, 60f, false))
+    fun `r242 指纹一致时分辨率不同也能连边`() {
+        // 压缩 / 转存过的副本：画面一样、尺寸与字节数都变了。
+        assertTrue(SimilarPairPolicy.shouldConnect(0, 60f, false))
+        assertTrue(SimilarPairPolicy.shouldConnect(3, 60f, false))
+        assertTrue(SimilarPairPolicy.contentMatches(0, false))
     }
 
     @Test
-    fun `指纹相近且同分辨率才连边`() {
-        assertTrue(SimilarPairPolicy.shouldConnect(0, 15f, true))
-        assertTrue(SimilarPairPolicy.shouldConnect(6, 60f, true))
-        assertFalse(SimilarPairPolicy.shouldConnect(6, 14f, true))
+    fun `r242 指纹缺失时跨分辨率绝不连边`() {
+        // 保险丝：没有指纹就不许放宽，避免退回元数据硬连。
+        assertFalse(SimilarPairPolicy.shouldConnect(null, 60f, false))
+        assertFalse(SimilarPairPolicy.contentMatches(null, false))
     }
 
-    // ---- 指纹不可用：只认字节数 + 分辨率全等的真副本，不回到「拍得近」----
+    @Test
+    fun `指纹相近才连边且元数据只设下限`() {
+        assertTrue(SimilarPairPolicy.shouldConnect(0, 15f, false))
+        assertTrue(SimilarPairPolicy.shouldConnect(6, 60f, false))
+        assertFalse(SimilarPairPolicy.shouldConnect(6, 14f, false))
+    }
+
+    // ---- 指纹不可用：只认字节数 + 分辨率全等的真副本 ----
 
     @Test
     fun `指纹缺失时硬相等的真副本仍可连边`() {
-        assertTrue(SimilarPairPolicy.shouldConnect(null, 60f, true, true))
-        assertTrue(SimilarPairPolicy.contentMatches(null, true, true))
+        assertTrue(SimilarPairPolicy.shouldConnect(null, 60f, true))
+        assertTrue(SimilarPairPolicy.contentMatches(null, true))
     }
 
     @Test
     fun `指纹缺失但字节不同绝不连边`() {
-        assertFalse(SimilarPairPolicy.shouldConnect(null, 60f, true, false))
-        assertFalse(SimilarPairPolicy.contentMatches(null, true, false))
+        assertFalse(SimilarPairPolicy.shouldConnect(null, 60f, false))
+        assertFalse(SimilarPairPolicy.contentMatches(null, false))
     }
 
     @Test
     fun `指纹不相似时即便硬相等也不连边`() {
-        assertFalse(SimilarPairPolicy.shouldConnect(9, 60f, true, true))
+        assertFalse(SimilarPairPolicy.shouldConnect(9, 60f, true))
+        assertFalse(SimilarPairPolicy.contentMatches(9, true))
     }
 
     // ---- 配对：以建议保留那张为基准，每张各配一对 ----

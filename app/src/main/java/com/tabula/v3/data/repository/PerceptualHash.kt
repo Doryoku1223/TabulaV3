@@ -3,6 +3,7 @@ package com.tabula.v3.data.repository
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
 import android.graphics.Matrix
 import android.net.Uri
 import androidx.exifinterface.media.ExifInterface
@@ -48,7 +49,26 @@ object PerceptualHash {
      * @param uri 图片 URI
      * @return HashResult 计算结果
      */
-    suspend fun computeDHash(context: Context, uri: Uri): HashResult = 
+    suspend fun computeDHash(context: Context, uri: Uri): HashResult =
+        withContext(Dispatchers.Default) {
+            val primary = computeDHashLegacy(context, uri)
+            if (primary is HashResult.Success) return@withContext primary
+            // r242 / G18：真机上 BitmapFactory 曾整库解码失败却只记了个 status=1，
+            // 原因从没露出来过。这里补一条 ImageDecoder 兜底（minSdk 31 可用），
+            // 并把两条路径的失败原因都打进 logcat，下一轮能直接定位。
+            val fallback = computeDHashViaImageDecoder(context, uri)
+            if (fallback is HashResult.Success) return@withContext fallback
+            val primaryReason = (primary as? HashResult.Failed)?.reason ?: "unknown"
+            val fallbackReason = (fallback as? HashResult.Failed)?.reason ?: "unknown"
+            android.util.Log.w(
+                "PerceptualHash",
+                "r242 dHash failed: bitmapFactory=$primaryReason / imageDecoder=$fallbackReason"
+            )
+            primary
+        }
+
+    /** r240 及以前的 BitmapFactory 路径，r242 起由 [computeDHash] 包装。 */
+    private suspend fun computeDHashLegacy(context: Context, uri: Uri): HashResult =
         withContext(Dispatchers.Default) {
             try {
                 // Step 1: 读取 EXIF 方向
@@ -124,6 +144,43 @@ object PerceptualHash {
             }
         }
     
+    /**
+     * r242 / G18：ImageDecoder 兜底路径。让系统解码并直接缩到 64px，
+     * 再走与 legacy 完全相同的 EXIF 旋转 + 9×8 差分哈希 —— 两条路径的 hash 语义必须一致，
+     * 否则不同算法算出的值混在同一份缓存里，比对会失真。
+     */
+    private suspend fun computeDHashViaImageDecoder(context: Context, uri: Uri): HashResult =
+        withContext(Dispatchers.Default) {
+            try {
+                val orientation = readExifOrientation(context, uri)
+                val source = ImageDecoder.createSource(context.contentResolver, uri)
+                var bitmap = ImageDecoder.decodeBitmap(source) { decoder, _, _ ->
+                    decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                    decoder.setTargetSize(64, 64)
+                }
+                val rotated = applyExifOrientation(bitmap, orientation)
+                if (rotated == null) {
+                    bitmap.recycle()
+                    return@withContext HashResult.Failed("ImageDecoder EXIF rotation failed")
+                }
+                if (rotated != bitmap) {
+                    bitmap.recycle()
+                    bitmap = rotated
+                }
+                val scaled = Bitmap.createScaledBitmap(bitmap, 9, 8, true)
+                val hash = computeDHashFromBitmap(scaled)
+                if (scaled != bitmap) bitmap.recycle()
+                scaled.recycle()
+                HashResult.Success(hash)
+            } catch (e: OutOfMemoryError) {
+                HashResult.Failed("ImageDecoder OOM")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                HashResult.Failed("ImageDecoder: ${e.message ?: "unknown"}")
+            }
+        }
+
     /**
      * 读取 EXIF 方向信息
      */

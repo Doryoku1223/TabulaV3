@@ -21,6 +21,9 @@ class ImageHashCache(context: Context) {
         private const val PREFS_NAME = "tabula_image_hash_cache"
         private const val PREFIX_HASH = "hash_"
         private const val PREFIX_STATUS = "status_"
+        /** r242 / G18：缓存格式版本，用来让「旧版本算失败且被永久钉死」的记录整体失效。 */
+        private const val KEY_VERSION = "__cache_version__"
+        private const val VERSION_INITIAL = 1
         
         // 状态常量
         const val STATUS_SUCCESS = 0
@@ -60,6 +63,39 @@ class ImageHashCache(context: Context) {
         PREFS_NAME,
         Context.MODE_PRIVATE
     )
+
+    /** 当前缓存格式版本，供 [HashCachePolicy.needsRecompute] 判定。 */
+    val cacheVersion: Int
+        get() = prefs.getInt(KEY_VERSION, VERSION_INITIAL)
+
+    init {
+        migrateStaleFailures()
+    }
+
+    /**
+     * r242 / G18：真机 51307 条 `status=FAILED` 的旧记录被「失败不重试」永久钉死，
+     * 指纹从未参与过判定。升级缓存版本时把这些旧失败整体删掉，让它们重新参与一次计算；
+     * 算成功的记录一条都不动（版本升级不能误伤）。
+     */
+    private fun migrateStaleFailures() {
+        val stored = cacheVersion
+        if (stored >= HashCachePolicy.CURRENT_VERSION) return
+        val editor = prefs.edit()
+        var cleared = 0
+        for ((key, value) in prefs.all) {
+            if (key.startsWith(PREFIX_STATUS) && (value as? Int) == STATUS_FAILED) {
+                val imageKey = key.removePrefix(PREFIX_STATUS)
+                editor.remove("$PREFIX_HASH$imageKey")
+                editor.remove(key)
+                cleared++
+            }
+        }
+        editor.putInt(KEY_VERSION, HashCachePolicy.CURRENT_VERSION).apply()
+        android.util.Log.d(
+            "ImageHashCache",
+            "r242 migrate cache v$stored -> ${HashCachePolicy.CURRENT_VERSION}, cleared $cleared stale failures"
+        )
+    }
     
     /**
      * 获取单个图片的缓存哈希

@@ -1,13 +1,18 @@
 package com.tabula.v3.data.repository
 
 /**
- * r240：相似照片的「连边 / 配对」纯规则层。
+ * r240：相似照片的「连边 / 配对」纯规则层；r242：放开跨分辨率识别。
  *
  * 判定从 SimilarGroupDetector 抽出来做成纯函数，理由和 r233 的 DuplicateInventory 一样：
- * 连边阈值直接决定用户会不会把一整段连拍误判成重复，必须能被 JVM 单测一条条钉住，
- * 而不是埋在 600 行带 Context / 缓存 / 并查集的检测器里。
- *
+ * 连边阈值直接决定用户会不会把一整段连拍误判成重复，必须能被 JVM 单测一条条钉住。
  * 检测器与「重复照片清理」页共用这一份，不允许各自演化出第二套阈值。
+ *
+ * r242 用户口径：「内容一样，分辨率不一样的照片，也要考虑到」。
+ * `PerceptualHash.computeDHash` 本来就把任意尺寸图缩到固定 9×8 再算差分哈希，
+ * 所以跨分辨率**不需要新算法** —— 以前是这里硬加了 `sameResolution` 才把副本挡在外面。
+ *
+ * ⚠️ 保险丝：指纹算不出来时（真机 G18 曾 51307 条全 FAILED）仍只认
+ * 「字节数 + 分辨率全等」的真副本。否则去掉门槛会退回元数据硬连、连拍又滚成几千组。
  */
 object SimilarPairPolicy {
 
@@ -27,31 +32,10 @@ object SimilarPairPolicy {
     const val MIN_EXACT_META_SCORE = 55f
 
     /**
-     * 是否把两张照片连进同一组。
-     *
-     * r240 之前：指纹缺失可靠元数据硬连、指纹距离放到 14、也不要求同分辨率。
-     * 现在：指纹必须存在且 ≤ [MAX_HASH_DISTANCE]、分辨率必须相同，元数据只设下限。
+     * 只看画面像不像（代表图校验用，那里没有元数据分）。
+     * @param exactFingerprint 指纹缺失时的唯一兜底：字节数 + 分辨率全等的真副本
      */
-    /** 只看画面：代表图校验用这个（那里没有、也不该有元数据分）。 */
-    fun contentMatches(hashDistance: Int?, sameResolution: Boolean): Boolean {
-        if (hashDistance == null || hashDistance > MAX_HASH_DISTANCE) return false
-        return sameResolution
-    }
-
-    fun shouldConnect(
-        hashDistance: Int?,
-        metaScore: Float,
-        sameResolution: Boolean
-    ): Boolean = contentMatches(hashDistance, sameResolution) && metaScore >= MIN_META_SCORE
-
-    fun contentMatches(
-        hashDistance: Int?,
-        sameResolution: Boolean,
-        exactFingerprint: Boolean
-    ): Boolean {
-        if (!sameResolution) return false
-        // 指纹算不出来时，只认「字节数 + 分辨率」全等的真副本；
-        // 连拍字节数不同，绝不会因为「拍得近」被混进来。
+    fun contentMatches(hashDistance: Int?, exactFingerprint: Boolean): Boolean {
         if (hashDistance == null) return exactFingerprint
         return hashDistance <= MAX_HASH_DISTANCE
     }
@@ -59,18 +43,15 @@ object SimilarPairPolicy {
     fun shouldConnect(
         hashDistance: Int?,
         metaScore: Float,
-        sameResolution: Boolean,
         exactFingerprint: Boolean
     ): Boolean {
-        if (!contentMatches(hashDistance, sameResolution, exactFingerprint)) return false
+        if (!contentMatches(hashDistance, exactFingerprint)) return false
         val minScore = if (hashDistance == null) MIN_EXACT_META_SCORE else MIN_META_SCORE
         return metaScore >= minScore
     }
 
     /**
      * 把一组拆成「两张一对」：以建议保留那张为基准，其余每张各配一对。
-     *
-     * 这样界面一次只比两张，用户逐对决定删哪张；N 张产生 N-1 对，不会重复也不会漏。
      * 返回的是 key 对（keepKey, candidateKey），UI 自己映射回 ImageFile。
      */
     fun pairKeys(members: List<DupMember>): List<Pair<String, String>> {

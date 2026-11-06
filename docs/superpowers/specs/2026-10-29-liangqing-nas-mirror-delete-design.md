@@ -4433,3 +4433,67 @@ UI/交互改动，按用户 2026-11-04 口径**浅色 + 深色各测一遍**（�
 ⚠️ **新挂账 G18**：dHash 在真机上为何 51307 条全失败、失败缓存如何版本化重算（涉及约 2 万张重新解码，
 耗时未知，需单独一轮评估）。本轮靠硬相等兜底让功能可用；**指纹修好前，被压缩/转存过的副本找不到**，
 已在页面空态文案与交接文档里如实写明，不冒充「已准确识别所有重复」。
+
+
+## 242（2026-11-06）重复照片清理：固定显示框 + 同步卷动 + 跨分辨率识别（213/0.53.65）
+
+**需求来源**：用户 20:18 提 G19、20:33 否决定稿排版（「排版不美观，特别是竖版照片比对的时候，空间浪费」），
+本轮回来看完修正原型后又连改三次口径，最终拍板五项：
+① **一个固定显示框**（尺寸与位置永不动），框内「图A + 信息A + 1px 线 + 图B + 信息B」连成一条，
+   手指上下滑时整条**同步卷动**；两张图下面**分别标注信息**（文件名 / 大小·分辨率·所在文件夹，不要 GPS）。
+② **同步卷动只服务竖版照片，两张横图不卷动**；两张都 100% 满宽按原始比例完整渲染，不裁切不压缩不拉伸。
+③ **并排态也能上滑删**（可卷动时须滚到底再超滚作护栏，不可卷动时上滑直接删），绿条写明将删的文件名；
+   点图进全屏大图后同样左右滑切两张、上滑删除；常态零手势说明；底部细条保留「两张都保留 / 跳过这组 / 重新比对」。
+④ **界面 + 功能一起做完**：先修 G18 缓存钉死，再让**指纹一致**的两张允许跨分辨率。
+
+**纯函数层（TDD，+19 单测）**
+- `PairScrollPolicy`（13 条）：`fullWidthHeight` 按 EXIF 修正后的显示宽高算满宽高度（钳极端比例、非法尺寸返回 0）；
+  `contentHeight / needsScroll / maxScroll / clampScroll / focusIndex / shouldDelete`。
+  「横图不卷动、竖图才卷动」不特判方向，是纯几何自然结果：两张 4:3 约 1.5W 装得下、两张 3:4 约 2.67W 装不下
+  （单测钉死 1749 < 2000 / 3009 > 2000）。删除护栏：可卷动时必须已到底且垂直主导超 180px，不可卷动时直接删。
+- `HashCachePolicy`（6 条）：缓存版本 1→2，旧版本 `status=FAILED` 整体失效重算；成功条目绝不误伤；
+  单轮 `MAX_COMPUTE_PER_RUN=1500` 渐进式重算，避免一次解码几万张卡死首屏。
+- `SimilarPairPolicy` 去掉 `sameResolution` 硬门槛，签名收敛为 `contentMatches(hashDistance, exactFingerprint)` /
+  `shouldConnect(hashDistance, metaScore, exactFingerprint)`。**保险丝保留**：指纹缺失时仍只认
+  「字节数 + 分辨率全等」的真副本，否则连拍又靠元数据硬连滚回几千组。`SimilarGroupDetector` 两处调用同步。
+- 红测试：`PairScrollPolicyTest` 有一条先红（`firstBlock` 误用横图高度算竖图对），修正后 30/0/0 全绿。
+
+**G18 落地（顺序铁律：先修缓存，再去门槛）**
+- `ImageHashCache` 加 `KEY_VERSION`；构造时 `migrateStaleFailures()` 清掉旧版本所有 FAILED 及其 hash 键，
+  写回 v2。`getHashesBatch()` 对 FAILED 仍返回非 null（当前版本失败不反复重试），判定统一收在 `HashCachePolicy`。
+- `SimilarGroupDetector.ensureHashesComputed()` 改用 `HashCachePolicy.needsRecompute` + `computeBudget`，
+  并把两条路径的失败原因打进 logcat（以前只记 status、原因从没露出来过）。
+- `PerceptualHash` 新增 `ImageDecoder` 兜底（minSdk 31，`setTargetSize(64,64)` + 同样的 EXIF 旋转 + 9×8 差分哈希，
+  保证两条路径 hash 语义一致），`computeDHash` 包装成「legacy 失败才走兜底」。
+
+**UI：`DuplicateListScreen` 整页重写**（复用 `AsyncImage` / `ViewerSwipePolicy` 阈值 / 绿条与胶囊配色 /
+`UndoSnackbar` 由 MainActivity 全局提供 / 「文字即按钮」底部细条，零新构件体系）。
+`BoxWithConstraints` 量出框宽高 → `PairScrollPolicy` 算两张满宽高度与是否卷动 → `pointerInput` 手写
+Initial pass 跟手卷动（垂直主导过半阈值才消费，短按仍能点图进全屏）→ `Modifier.offset` 移动整条内容。
+
+**设备实测抓出并修掉的两个真 bug（代码推不出来，只有截图能证）**
+1. `Modifier.height()` 默认服从父约束上限：固定框里 `Column` 把第二张图钳成「剩余高度」**317px**，
+   截图里第二张变成一条居中窄图 ⇒ 改 `requiredHeight` + `wrapContentHeight(unbounded = true)`，
+   两张都拿到完整 1440px（竖版 900×1200 满宽 1080×1440）。
+2. Compose `Box` 默认不裁剪子内容：卷动时整条内容画到框外**把顶栏盖住**（截图里顶栏消失）
+   ⇒ 固定框加 `clipToBounds()`，之后顶栏 / 底部细条 bounds 完全不动。
+
+**设备证据**（emulator-5554，深色 + 浅色各一遍，播种 5 张自建探针 `lq242_*.png`，全程只软删自建探针）：
+- `ImageHashCache: r242 migrate cache v1 -> 2, cleared 197 stale failures` —— G18 缓存钉死在设备上真的被解开；
+  新播 PNG 无 dHash 失败日志，`Detected 3 similar groups`。陈旧 `zz-*.jpg` 探针报
+  `bitmapFactory=Cannot open input stream / imageDecoder=getPixels failed`（文件已不在，属正常）。
+- 竖版对 `lq242_pa.png` bounds `[0,314][1080,1754]` = **1080×1440 满宽等比**；信息条两行
+  「lq242_pa.png」+「5 KB · 900 × 1200 · DCIM/lq242」。
+- 注入 424px 上滑后两张同步上移、顶栏「重复照片清理」与底部「两张都保留」**都还在原位、bounds 不变**。
+- 滚到底再超滚 → 绿条 `松手移入回收站 · zz-b1.jpg` → 计数 **12 对 → 11 对**、feedback
+  「已把 1 张移入回收站 · 可在底部撤销，或到回收站还原」、回收站 json 里出现 `zz-b1.jpg`（每次只软删 1 张）。
+- 全屏态：点图进「完成 / 1 / 2」+ 信息条，左右滑到「2 / 2」且信息条随页切换（zzlqA → zzlqBBB）。
+- 跨分辨率：出现 `lq242_pa.png`(900×1200) + `lq242_la.png`(1200×900) 一对，r240 会被同分辨率门槛挡掉。
+- 门禁 GATE PASS **807/0/0/8**（+19）；全量 dex `DeckScreen` **239 不变** / `DuplicateListScreen` **137** /
+  `FullScreenCompare$lambda$0` **92**；`aapt2` **213 / 0.53.65-liangqing** 与源码一致。
+
+⚠️ **如实留白**：① 真机无线调试未开，**真机 51307 条失败的真因与修好后的真实组数仍未验**，
+   不许写「识别更准」；`Cannot open input stream` 只是模拟器陈旧探针。② 模拟器 `pairKeys` 以「建议保留」
+   那张为基准，横版 la/lb 都与 pa 配对，**没构造出「两张横图」的一对**，横图不卷动由纯函数单测 + 几何钉死。
+   ③ 全局 `UndoSnackbar` 3 秒自动消失，多次 dump 耗时把它吃掉了，本轮没抓到那一条的截图（删除链路本身已三重佐证）。
+   ④ 出货包 `两清-r242-重复清单固定框同步卷动-0.53.65.apk`（旧包不删），真机未装 213。

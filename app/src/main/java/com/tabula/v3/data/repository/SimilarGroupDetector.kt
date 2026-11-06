@@ -1,6 +1,7 @@
 package com.tabula.v3.data.repository
 
 import android.content.Context
+import com.tabula.v3.data.cache.HashCachePolicy
 import com.tabula.v3.data.cache.ImageHashCache
 import com.tabula.v3.data.model.ImageFile
 import kotlinx.coroutines.CancellationException
@@ -235,20 +236,29 @@ class SimilarGroupDetector(
         // Step 1: 批量查询已缓存的哈希
         val cached = hashCache.getHashesBatch(imageKeys)
         
-        // Step 2: 找出需要计算的图片（未缓存的）
+        // Step 2: 找出需要计算的图片。r242 / G18：旧版本的失败记录已由
+        // ImageHashCache.migrateStaleFailures() 整体清掉；当前版本算失败的不再反复重试，
+        // 判定统一收在 HashCachePolicy，不在这里长第二份规则。
         val needCompute = images.filter { img ->
-            val cachedHash = cached[img.key]
-            cachedHash == null  // 未缓存才需要计算，失败的不重试
+            HashCachePolicy.needsRecompute(cached[img.key]?.status, hashCache.cacheVersion)
         }
-        
-        android.util.Log.d(TAG, "Need to compute hash for ${needCompute.size} images")
+
+        // r242：一次重算几万张会把首屏卡死，本轮只处理预算内的一批；没算完的不写回，
+        // 下次打开接着算（渐进式修复）。真机 51307 条失败缓存就是在这一步被慢慢消化的。
+        val budget = HashCachePolicy.computeBudget(needCompute.size)
+        val thisRun = needCompute.take(budget)
+        val deferred = needCompute.size - budget
+        android.util.Log.d(
+            TAG,
+            "Need to compute hash for ${needCompute.size} images, this run $budget, deferred $deferred"
+        )
         
         // Step 3: 并发计算哈希（分批处理避免内存压力）
         val newResults = mutableMapOf<String, PerceptualHash.HashResult>()
         
-        if (needCompute.isNotEmpty()) {
+        if (thisRun.isNotEmpty()) {
             try {
-                needCompute.chunked(HASH_COMPUTE_BATCH_SIZE).forEach { batch ->
+                thisRun.chunked(HASH_COMPUTE_BATCH_SIZE).forEach { batch ->
                     val batchResults = batch.map { img ->
                         async {
                             try {
@@ -265,6 +275,11 @@ class SimilarGroupDetector(
                     
                     batchResults.forEach { (id, result) ->
                         newResults[id] = result
+                        // r242 / G18：真机 dHash 曾 51307 条全失败但缓存里只记 status，
+                        // 失败原因从没露出来过。这里把 reason 打进 logcat，下一轮真机能直接定位。
+                        if (result is PerceptualHash.HashResult.Failed) {
+                            android.util.Log.w(TAG, "r242 dHash failed for $id: ${result.reason}")
+                        }
                     }
                 }
                 
@@ -378,9 +393,11 @@ class SimilarGroupDetector(
         val sameResolution = (photo1.actualWidth == photo2.actualWidth &&
                               photo1.actualHeight == photo2.actualHeight)
         // 指纹算不出来时的唯一兜底：字节数 + 分辨率全等（真副本），连拍字节数不同不会混进来。
+        // r242：同分辨率不再是硬门槛（压缩/转存过的副本画面一样但尺寸变了）。
+        // 这里仍算 exactFingerprint 作指纹缺失时的唯一兜底，保险丝不能一起拆。
         val exactFingerprint = sameResolution && photo1.size == photo2.size
         return SimilarPairPolicy.shouldConnect(
-            hashDistance, metaScore, sameResolution, exactFingerprint
+            hashDistance, metaScore, exactFingerprint
         )
     }
     
@@ -439,7 +456,7 @@ class SimilarGroupDetector(
             } else {
                 null
             }
-            SimilarPairPolicy.contentMatches(hashDist, sameRes, exactFingerprint)
+            SimilarPairPolicy.contentMatches(hashDist, exactFingerprint)
         }
     }
     
