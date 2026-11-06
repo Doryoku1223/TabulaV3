@@ -75,6 +75,7 @@ import com.liangqing.photos.ui.CollectionFilters
 import com.liangqing.photos.ui.CollectionSort
 import com.liangqing.photos.ui.CollectionSorts
 import com.liangqing.photos.ui.FilterChipMenu
+import com.liangqing.photos.ui.DurationBucket
 import com.liangqing.photos.ui.SizeBucket
 import com.liangqing.photos.ui.TimeBucket
 import com.liangqing.photos.ui.mimeFromName
@@ -147,7 +148,8 @@ fun SystemAlbumViewScreen(
                 relativePath = img.relativePath,
                 mimeType = img.mimeType ?: mimeFromName(img.displayName),
                 isLive = feature?.isLive,
-                isScreenRecording = feature?.isScreenRecording
+                isScreenRecording = feature?.isScreenRecording,
+                durationMillis = img.durationMillis
             )
         }
         CollectionSorts.apply(CollectionFilters.apply(entries, filter, System.currentTimeMillis()), sort)
@@ -227,6 +229,14 @@ fun SystemAlbumViewScreen(
                     textColor = textColor,
                     options = SizeBucket.entries
                 ) { picked -> filter = filter.copy(size = picked) }
+                // r234：与相册详情同一档时长筛选。
+                FilterChipMenu(
+                    label = "时长",
+                    value = filter.duration.label,
+                    active = filter.duration != DurationBucket.ALL,
+                    textColor = textColor,
+                    options = DurationBucket.entries
+                ) { picked -> filter = filter.copy(duration = picked) }
                 FilterChipMenu(
                     label = "时间",
                     value = filter.time.label,

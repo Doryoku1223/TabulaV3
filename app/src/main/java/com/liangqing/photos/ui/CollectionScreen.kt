@@ -80,7 +80,9 @@ data class CollectionEntry(
     val mimeType: String? = null,
     /** 深扫结论（实况/屏幕录制）。null = 不知道，与 false 严格区分。 */
     val isLive: Boolean? = null,
-    val isScreenRecording: Boolean? = null
+    val isScreenRecording: Boolean? = null,
+    /** r234：视频时长（毫秒）。照片与"拿不到"都是 null —— 见 [DurationBucket] 的匹配规矩。 */
+    val durationMillis: Long? = null
 ) {
     internal fun toSignals() = com.tabula.v3.data.model.MediaSignals(
         isVideo = isVideo,
@@ -111,6 +113,21 @@ enum class SizeBucket(val label: String) {
     LARGE("大于 10 MB")
 }
 
+/**
+ * r234：按时长筛。视频占存储的大头，但"多大"不等于"多久" —— 一段 10 MB 的 4K 半分钟
+ * 和一段 10 MB 的 30 分钟，值得做的事完全不同。
+ *
+ * 与 [SizeBucket] 同一条硬规矩：**时长未知（null）的条目在任何档位都不出现**，
+ * 不把"不知道"演成"不是"。所以这一档只对从 MediaStore 取到时长的视频生效，
+ * NAS 侧与手机独有的条目没有这一列，四份清单页也就根本不显示这个 chip。
+ */
+enum class DurationBucket(val label: String, val minMillis: Long?) {
+    ALL("不限", null),
+    OVER_30S("30 秒以上", 30_000L),
+    OVER_1MIN("1 分钟以上", 60_000L),
+    OVER_5MIN("5 分钟以上", 300_000L)
+}
+
 enum class TimeBucket(val label: String) {
     ALL("不限"),
     RECENT("近 30 天"),
@@ -121,9 +138,12 @@ enum class TimeBucket(val label: String) {
 data class CollectionFilter(
     val kind: MediaFilter = MediaFilter.ALL,
     val size: SizeBucket = SizeBucket.ALL,
-    val time: TimeBucket = TimeBucket.ALL
+    val time: TimeBucket = TimeBucket.ALL,
+    val duration: DurationBucket = DurationBucket.ALL
 ) {
-    val isActive: Boolean get() = kind != MediaFilter.ALL || size != SizeBucket.ALL || time != TimeBucket.ALL
+    val isActive: Boolean
+        get() = kind != MediaFilter.ALL || size != SizeBucket.ALL ||
+            time != TimeBucket.ALL || duration != DurationBucket.ALL
 }
 
 /** 排序。默认「新→旧」—— 相册类应用的直觉顺序；每个键都给正序与倒序。标签短：挂在"排序" chip 后面读作"排序 · 新→旧"。 */
@@ -200,6 +220,12 @@ object CollectionFilters {
                 SizeBucket.ALL -> true
             }
             if (!inBucket) return false
+        }
+        if (filter.duration != DurationBucket.ALL) {
+            // 时长未知在任何档位都不出现 —— 不能把 null 当成 0 秒或当成"够长"。
+            val millis = entry.durationMillis ?: return false
+            val min = filter.duration.minMillis ?: 0L
+            if (millis < min) return false
         }
         if (filter.time != TimeBucket.ALL) {
             val time = entry.timeMillis ?: return false

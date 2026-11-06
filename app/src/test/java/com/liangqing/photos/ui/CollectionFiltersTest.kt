@@ -119,4 +119,48 @@ class CollectionFiltersTest {
         assertTrue("元旦零点应当落在本年内", start <= now)
         assertTrue("上一年最后一刻不算今年", start - 1 < start)
     }
+
+    // ── r234：时长档 ──
+
+    /** 时长未知（照片、NAS 侧、手机独有）在任何档位都不出现 —— 不把"不知道"演成"不是"。 */
+    @Test
+    fun unknownDurationNeverMatchesAnyBucket() {
+        val photo = entry(id = "p")
+        val videoNoDuration = entry(id = "v", video = true).copy(durationMillis = null)
+        listOf(DurationBucket.OVER_30S, DurationBucket.OVER_1MIN, DurationBucket.OVER_5MIN).forEach { bucket ->
+            assertFalse("$bucket 不该收进时长未知的条目",
+                CollectionFilters.matches(videoNoDuration, CollectionFilter(duration = bucket), now))
+        }
+        assertFalse(CollectionFilters.matches(photo, CollectionFilter(duration = DurationBucket.OVER_30S), now))
+    }
+
+    @Test
+    fun durationBucketsAreLowerBounds() {
+        val clip = entry(id = "c", video = true).copy(durationMillis = 45_000L)
+        assertTrue(CollectionFilters.matches(clip, CollectionFilter(duration = DurationBucket.OVER_30S), now))
+        assertFalse(CollectionFilters.matches(clip, CollectionFilter(duration = DurationBucket.OVER_1MIN), now))
+
+        val long = entry(id = "l", video = true).copy(durationMillis = 300_000L)
+        assertTrue(CollectionFilters.matches(long, CollectionFilter(duration = DurationBucket.OVER_5MIN), now))
+        // 边界含端点：正好 5 分钟算"5 分钟以上"。
+        assertTrue(CollectionFilters.matches(
+            entry(id = "e", video = true).copy(durationMillis = 300_000L - 1),
+            CollectionFilter(duration = DurationBucket.OVER_5MIN), now
+        ).not())
+    }
+
+    /** 「不限」必须收下一切，包括时长未知的 —— 它不是筛选条件。 */
+    @Test
+    fun allBucketIsTransparent() {
+        val filter = CollectionFilter(duration = DurationBucket.ALL)
+        assertTrue(CollectionFilters.matches(entry(id = "p"), filter, now))
+        assertTrue(CollectionFilters.matches(entry(id = "v", video = true).copy(durationMillis = null), filter, now))
+    }
+
+    /** 只有时长一档被设过，isActive 才为真：否则顶栏那条「筛选」提示会谎称有筛选。 */
+    @Test
+    fun durationMakesFilterActive() {
+        assertFalse(CollectionFilter().isActive)
+        assertTrue(CollectionFilter(duration = DurationBucket.OVER_1MIN).isActive)
+    }
 }

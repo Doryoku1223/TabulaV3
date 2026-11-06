@@ -121,6 +121,7 @@ import com.liangqing.photos.ui.FilterChipMenu
 import com.liangqing.photos.ui.GridZoom
 import com.liangqing.photos.ui.MediaViewMode
 import com.liangqing.photos.ui.SelectionBadge
+import com.liangqing.photos.ui.DurationBucket
 import com.liangqing.photos.ui.SizeBucket
 import com.liangqing.photos.ui.TimeBucket
 import com.liangqing.photos.ui.ViewModeToggle
@@ -493,7 +494,8 @@ private fun AlbumContentView(
                 relativePath = img.relativePath,
                 mimeType = img.mimeType ?: mimeFromName(img.displayName),
                 isLive = feature?.isLive,
-                isScreenRecording = feature?.isScreenRecording
+                isScreenRecording = feature?.isScreenRecording,
+                durationMillis = img.durationMillis
             )
         }
         CollectionSorts.apply(CollectionFilters.apply(entries, filter, System.currentTimeMillis()), sort)
@@ -870,6 +872,14 @@ private fun AlbumContentView(
                 textColor = textColor,
                 options = SizeBucket.entries
             ) { picked -> filter = filter.copy(size = picked) }
+            // r234：时长档。只有从 MediaStore 取到时长的视频才参与，照片与未知一律不出现。
+            FilterChipMenu(
+                label = "时长",
+                value = filter.duration.label,
+                active = filter.duration != DurationBucket.ALL,
+                textColor = textColor,
+                options = DurationBucket.entries
+            ) { picked -> filter = filter.copy(duration = picked) }
             FilterChipMenu(
                 label = "时间",
                 value = filter.time.label,

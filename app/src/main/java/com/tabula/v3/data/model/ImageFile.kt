@@ -51,7 +51,15 @@ data class ImageFile(
      * 图集清理也按它认人 —— 只比 [bucketDisplayName] 的话，`TeslaCam/SavedClips` 与
      * `TeslaCamBig/SavedClips` 会被算成同一个相册（模拟器实测"两个各 1 张"合起来分析出 62 张）。
      */
-    val relativePath: String = ""
+    val relativePath: String = "",
+    /**
+     * r234：视频时长（毫秒），来自 MediaStore `VIDEO_DURATION`（本身就是毫秒，不用换算）。
+     *
+     * `null` = 不知道或不适用（照片、NAS 侧条目、手机独有条目都是 null），
+     * 与"0 毫秒"严格区分 —— 按时长筛选时 null 的条目在任何档位都不出现，不靠猜
+     * （与 size 未知时不参与大小档筛选是同一条规矩）。
+     */
+    val durationMillis: Long? = null
 ) {
     /**
      * 跨照片/视频都唯一的身份键。

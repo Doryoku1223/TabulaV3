@@ -240,7 +240,9 @@ class LocalImageRepository(private val context: Context) {
             MediaStore.Video.Media.HEIGHT,
             MediaStore.Video.Media.BUCKET_DISPLAY_NAME,
             MediaStore.Video.Media.RELATIVE_PATH,
-            MediaStore.Video.Media.MIME_TYPE
+            MediaStore.Video.Media.MIME_TYPE,
+            // r234：按时长筛要用。MediaStore 的 DURATION 单位本身就是毫秒。
+            MediaStore.Video.Media.DURATION
         )
         contentResolver.query(
             MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
@@ -259,6 +261,7 @@ class LocalImageRepository(private val context: Context) {
             val bucketColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.BUCKET_DISPLAY_NAME)
             val relativePathColumn = cursor.getColumnIndex(MediaStore.Video.Media.RELATIVE_PATH)
             val mimeTypeColumn = cursor.getColumnIndex(MediaStore.Video.Media.MIME_TYPE)
+            val durationColumn = cursor.getColumnIndex(MediaStore.Video.Media.DURATION)
 
             while (cursor.moveToNext()) {
                 val id = cursor.getLong(idColumn)
@@ -278,7 +281,8 @@ class LocalImageRepository(private val context: Context) {
                         dateTaken = cursor.millisOrNull(dateTakenColumn),
                         isVideo = true,
                         mimeType = if (mimeTypeColumn >= 0) cursor.getString(mimeTypeColumn) else null,
-                        relativePath = if (relativePathColumn >= 0) cursor.getString(relativePathColumn) ?: "" else ""
+                        relativePath = if (relativePathColumn >= 0) cursor.getString(relativePathColumn) ?: "" else "",
+                        durationMillis = if (durationColumn >= 0) cursor.getLong(durationColumn) else null
                     )
                 )
             }
@@ -721,7 +725,8 @@ class LocalImageRepository(private val context: Context) {
                 MediaStore.Video.Media.HEIGHT,
                 MediaStore.Video.Media.BUCKET_DISPLAY_NAME,
                 MediaStore.Video.Media.RELATIVE_PATH,
-                MediaStore.Video.Media.MIME_TYPE
+                MediaStore.Video.Media.MIME_TYPE,
+                MediaStore.Video.Media.DURATION
             )
             contentResolver.query(
                 MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
@@ -739,6 +744,7 @@ class LocalImageRepository(private val context: Context) {
                 val bucketColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.BUCKET_DISPLAY_NAME)
                 val relativePathColumn = cursor.getColumnIndex(MediaStore.Video.Media.RELATIVE_PATH)
                 val mimeTypeColumn = cursor.getColumnIndex(MediaStore.Video.Media.MIME_TYPE)
+                val durationColumn = cursor.getColumnIndex(MediaStore.Video.Media.DURATION)
 
                 while (cursor.moveToNext()) {
                     val id = cursor.getLong(idColumn)
@@ -754,7 +760,8 @@ class LocalImageRepository(private val context: Context) {
                         bucketDisplayName = cursor.getString(bucketColumn),
                         isVideo = true,
                         mimeType = if (mimeTypeColumn >= 0) cursor.getString(mimeTypeColumn) else null,
-                        relativePath = if (relativePathColumn >= 0) cursor.getString(relativePathColumn) ?: "" else ""
+                        relativePath = if (relativePathColumn >= 0) cursor.getString(relativePathColumn) ?: "" else "",
+                        durationMillis = if (durationColumn >= 0) cursor.getLong(durationColumn) else null
                     )
                 }
             }
