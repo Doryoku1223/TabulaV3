@@ -1472,6 +1472,7 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
 - **设备证据**：真机浅色长文件名完整两行 + `DCIM/Screenshots | 1080 × 2400 | 496 KB`（`.shots/r245_phone_light.png`）；模拟器删 1/2 张前后两窗 bounds **完全一致**、计数 12→11→10、反馈「1 张」→「2 张」；深色 `r245_emu_dark.png`。
 - 门禁 **810/0/0/8**、dex `DeckScreen` **239 不变** / `DuplicateListScreen` **183** / `ZoomWindow` **105**、`aapt2` **216/0.53.68**；真机与模拟器都装 216。
 - ⚠️ **如实留白**：双指 pinch 真人手感仍未验（adb 不便注入多指，r244 起一直用点击/平移/双击代替）；真机深色主题未切；r243 通知权限仍未授权、常驻入口待拍板；「都是 1」按「本轮累计」修正，若用户本意是「顶部再加一个已删计数」需再确认。
+- 📌 **工作区未跟踪文件**：除惯例不入库的 `.workbuddy/memory/*`，根目录还多了 `_tv_ad_work/`（`bootanimation` / `factorytest.apk` / `fm1.png` 等，23:12–23:23 出现，**不是本项目产物**，未入库也未动）—— 提交时务必显式 `git add`，别 `git add -A` 全扫。
 
 **✅ r244（上一轮，已出货 215 / 0.53.67）：上下双窗 + 共享缩放，纯黑全换**
 
