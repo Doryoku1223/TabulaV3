@@ -57,7 +57,6 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.Restore
-import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
@@ -171,7 +170,6 @@ fun RecycleBinScreen(
     var imageToDelete by remember { mutableStateOf<ImageFile?>(null) }
     
     // 帮助提示对话框
-    var showHelpDialog by remember { mutableStateOf(false) }
 
     // 排序状态：true = 最新在前（倒序），false = 最早在前（正序）
     var sortDescending by remember { mutableStateOf(true) }
@@ -277,7 +275,6 @@ fun RecycleBinScreen(
                     groupByAlbum = groupByAlbum,
                     onToggleGroup = { groupByAlbum = !groupByAlbum },
                     onBack = onNavigateBack,
-                    onHelp = { showHelpDialog = true },
                     onClearAll = {
                         if (deletedImages.isNotEmpty()) {
                             showClearDialog = true
@@ -455,21 +452,6 @@ fun RecycleBinScreen(
 
     // ========== 弹窗区域 ==========
     
-    // 0. 帮助提示对话框
-    if (showHelpDialog) {
-        TabulaDialog(
-            title = "关于删除",
-            text = "从回收站删除的照片会被直接删除，不会经过系统相册的「最近删除」。\n\n" +
-                   "如果您开启了云同步（如 OPPO 云服务），系统相册中可能会显示灰色占位图，" +
-                   "这是因为本地文件已删除，但云端仍保留元数据。这属于正常现象，照片已被正确删除。",
-            confirmText = "知道了",
-            cancelText = "",
-            isDestructive = false,
-            onConfirm = { showHelpDialog = false },
-            onDismiss = { showHelpDialog = false }
-        )
-    }
-
     // 1. 清空回收站确认
     if (showClearDialog) {
         // 按下"清空"前先说清这堆东西来自哪些相册（回收站是混装抽屉，不分相册就看不出丢了什么）。
@@ -905,7 +887,6 @@ private fun RecycleBinTopBar(
     groupByAlbum: Boolean,
     onToggleGroup: () -> Unit,
     onBack: () -> Unit,
-    onHelp: () -> Unit,
     onClearAll: () -> Unit
 ) {
     // 与设置 / 整理范围 / 相册页同一套顶栏几何：56dp 行高、8dp 横向内边距、20sp 左对齐标题。
@@ -971,16 +952,6 @@ private fun RecycleBinTopBar(
                 }
             }
 
-            // 帮助按钮
-            IconButton(onClick = onHelp) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.HelpOutline,
-                    contentDescription = "帮助",
-                    tint = secondaryTextColor,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
-            
             if (itemCount > 0) {
                 Button(
                     onClick = onClearAll,
