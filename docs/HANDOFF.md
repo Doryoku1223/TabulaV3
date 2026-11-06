@@ -93,7 +93,8 @@ Kotlin + Jetpack Compose + Room + Coil，`minSdk 31` / `targetSdk 36`。
 
 | # | 事项 | 需要用户定什么 | 现状 |
 |---|---|---|---|
-| **A1** | ~~r190 分组 chip 发现性~~ | ✅ **r253 已落地**（用户拍板①）：FilterChipMenu 未激活只显示维度名，五 chip 平铺第一屏，分组可见 |
+| **A1** | ~~r190 分组 chip 发现性~~ | ✅ **r253 已落地**（用户拍板①）：FilterChipMenu 未激活只显示维度名（类型/大小/时间/排序/分组五 chip 平铺第一屏），分组不再藏横滑第二屏 | 已完成 |
+| **A2** | ~~分组 1970 边缘~~ | ✅ **r253 已落地**（用户拍板①）：归一后年份<1971 → 「未知时间」组（与四清单同语义），+3 单测 | 已完成 |
 | **A3** | 牌堆混排观感 + 卡顺序 A/B/C 归属 | 仍等用户回话；不影响功能，可长期搁置 |
 | ~~A4~~ | ~~横屏怎么救~~ | ✅ **已定案并落地（r228 方案①锁竖屏）**：`.MainActivity` 加 `android:screenOrientation="portrait"`；查看器的 `LandscapeFullscreenEffect` 靠运行时 `requestedOrientation` 覆盖清单初值，横屏看视频不受影响，`configChanges` 保留。产物级证据：`aapt2 dump xmltree` 读到 `screenOrientation=1`。剩「转手机不跟转」「视频全屏仍能横屏」两条真机目视（G7） |
 
