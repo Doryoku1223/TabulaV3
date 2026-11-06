@@ -457,6 +457,9 @@ fun TabulaApp(
     var imagesForSorting by remember { mutableStateOf<List<ImageFile>>(emptyList()) }
     var deletedImages by remember { mutableStateOf<List<ImageFile>>(emptyList()) }
 
+    // r232：软删后的一行撤销条；null = 没有待撤销的动作。
+    var undoableSoftDelete by remember { mutableStateOf<List<ImageFile>?>(null) }
+
     // 回收站「彻底删除」的去向选择弹窗；null = 未打开。
     var pendingTrashChoice by remember { mutableStateOf<List<ImageFile>?>(null) }
 
@@ -829,7 +832,50 @@ fun TabulaApp(
         val now = System.currentTimeMillis()
         deletedImages = deletedImages + images.map { it.copy(deletedAt = now) }
         scope.launch { recycleBinManager.addAllToRecycleBin(images) }
-        Toast.makeText(context, "已移入回收站 ${images.size} 张", Toast.LENGTH_SHORT).show()
+        undoableSoftDelete = images
+    }
+
+    /**
+     * 把软删的项放回相册 —— 回收站的「还原」与删除后的「撤销」共用这一条，别长第二份。
+     *
+     * 软删只是记账（文件没动、MediaStore 没改），所以放回 = 摘掉 deletedImages 里那几条 +
+     * 从回收站 json 删掉 + 把被过滤掉的池内列表补齐（是补缺不是重复添加）。
+     * deletedAt 一律清 0：回收站里那份是带时间戳的副本，放回池子还留着时间戳就等于还在回收站。
+     */
+    fun restoreSoftDeleted(images: List<ImageFile>) {
+        if (images.isEmpty()) return
+        scope.launch {
+            val keys = images.map { it.key }.toSet()
+            // 放回前先验文件还在不在：老版本是「先真删再记回收站」的，那批遗留条目文件早没了，
+            // 直接放回去只会多一张点不开的假照片。
+            val stillThere = images.filter {
+                com.liangqing.photos.recycle.RecycleVisibility.stillOnPhone(context.contentResolver, it)
+            }
+            if (stillThere.size != images.size) {
+                val missing = images.size - stillThere.size
+                Toast.makeText(
+                    context,
+                    if (stillThere.isEmpty()) "这 $missing 项的文件已不在手机上，只把它们从回收站移除"
+                    else "$missing 项的文件已不在手机上，只放回了其余 ${stillThere.size} 项",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+            deletedImages = deletedImages.filterNot { it.key in keys }
+            for (image in stillThere) {
+                val back = image.copy(deletedAt = 0L)
+                // 软删期间它一直留在 allImages 里（只是被过滤掉），所以这里只补缺、不重复加。
+                if (allImages.none { it.key == back.key }) allImages = allImages + back
+                // 恢复图片时也添加回待整理列表（如果不是 Tabula 图集内的照片）
+                // 注意：这只是近似判断，更准确的需要查询 RELATIVE_PATH
+                val isInTabulaAlbum = albums.any { album ->
+                    album.systemAlbumPath?.trimEnd('/')?.substringAfterLast('/') == back.bucketDisplayName
+                }
+                if (!isInTabulaAlbum && imagesForSorting.none { it.key == back.key }) {
+                    imagesForSorting = imagesForSorting + back
+                }
+            }
+            recycleBinManager.removeAllFromRecycleBin(images)
+        }
     }
 
     fun performDeleteBatch(
@@ -1320,37 +1366,8 @@ fun TabulaApp(
         RecycleBinScreen(
             deletedImages = deletedImages,
             onRestore = { image ->
-                // 恢复前先问文件还在不在：老版本是「先真删再记回收站」的，
-                // 那批遗留条目文件早没了，直接放回去只会多一张点不开的假照片。
-                scope.launch {
-                    if (!com.liangqing.photos.recycle.RecycleVisibility.stillOnPhone(
-                            context.contentResolver, image
-                        )
-                    ) {
-                        Toast.makeText(
-                            context,
-                            "「${image.displayName}」的文件已不在手机上，无法恢复，已从回收站移除",
-                            Toast.LENGTH_LONG
-                        ).show()
-                        deletedImages = deletedImages.toMutableList().apply { remove(image) }
-                        recycleBinManager.removeFromRecycleBin(image)
-                        return@launch
-                    }
-                    deletedImages = deletedImages.toMutableList().apply { remove(image) }
-                    // 软删期间它一直留在 allImages 里（只是被过滤掉），所以这里只补缺、不重复加。
-                    if (allImages.none { it.key == image.key }) allImages = allImages + image
-                    // 恢复图片时也添加回待整理列表（如果不是 Tabula 图集内的照片）
-                    // 简单起见，检查 bucketDisplayName 是否不在 albums 列表中
-                    // 注意：这只是近似判断，更准确的需要查询 RELATIVE_PATH
-                    val isInTabulaAlbum = albums.any { album ->
-                        album.systemAlbumPath?.trimEnd('/')?.substringAfterLast('/') == image.bucketDisplayName
-                    }
-                    if (!isInTabulaAlbum && imagesForSorting.none { it.key == image.key }) {
-                        imagesForSorting = imagesForSorting + image
-                    }
-                    recycleBinManager.removeFromRecycleBin(image)
-                }
-                Log.d("TabulaApp", "Restored: ${image.displayName}")
+                // r232：与删除后的「撤销」同一条链路（原先这里自己写了一份回滚逻辑）。
+                restoreSoftDeleted(listOf(image))
             },
             // 三个删除入口都不再直接删，统一先弹「去向」选择：
             // 软删之后文件一直留在手机上，去向必须由用户此刻决定，不能由设置页替他决定。
@@ -2105,6 +2122,21 @@ fun TabulaApp(
                 isDarkTheme = LocalIsDarkTheme.current
             )
         }
+        // r232：软删后的一行撤销条（相册详情页 / 系统相册页 / 手机独有清单三处都走这条）。
+        // 与牌堆那枚不冲突：牌堆删除走"延迟提交"，不经过 softDeleteToRecycleBin。
+        undoableSoftDelete?.let { pending ->
+            com.tabula.v3.ui.components.UndoSnackbar(
+                visible = true,
+                message = "已移入回收站 ${pending.size} 项",
+                onUndo = {
+                    restoreSoftDeleted(pending)
+                    undoableSoftDelete = null
+                },
+                onDismiss = { undoableSoftDelete = null },
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
+        }
+
     }
 }
 
