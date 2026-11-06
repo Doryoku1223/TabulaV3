@@ -55,6 +55,10 @@ object GalleryGrouping {
         val y = cal.get(java.util.Calendar.YEAR)
         val m = cal.get(java.util.Calendar.MONTH) + 1
         val d = cal.get(java.util.Calendar.DAY_OF_MONTH)
+        // r253（用户拍板 A2①）：1970 边缘——坏元数据（dateModified≈0）归一后仍在 1971 前，
+        // 统一归「未知时间」（与四清单 groupByTime 的未知时间组同一语义）。
+        // 输入按时间排序时坏数据相邻，cells 按连续同标签切组，自动并成一个「未知时间」组。
+        if (y < 1971) return "未知时间"
         return when (period) {
             Period.DAY -> "%04d-%02d-%02d".format(y, m, d)
             Period.MONTH -> "%d年%d月".format(y, m)

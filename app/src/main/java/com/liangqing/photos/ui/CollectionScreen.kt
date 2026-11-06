@@ -565,8 +565,10 @@ internal fun <T> FilterChipMenu(
             .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        // r253：未激活（默认值）只显示维度名——五个 chip 平铺进第一屏，「分组」不再藏
+        // 在横滑第二屏（用户拍板 A1①）；激活时才带值（高亮蓝底已示意，值给细节）。
         Text(
-            "$label · $value",
+            if (active) "$label · $value" else label,
             fontSize = LqFont.Caption,
             fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
             color = if (active) Color.White else textColor

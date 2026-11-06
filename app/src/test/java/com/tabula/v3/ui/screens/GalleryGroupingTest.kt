@@ -152,4 +152,38 @@ class GalleryGroupingTest {
         val groups = GalleryGrouping.groupByTime(entries, GalleryGrouping.Period.DAY) { it.millis }
         assertEquals("2026-03-18", groups[0].label)
     }
+
+    // r253（A2①）：1970 边缘——坏元数据归一后仍在 1971 前，统一归「未知时间」组。
+
+    @Test fun `1970边缘_按天归未知时间`() {
+        val cells = GalleryGrouping.cells(
+            listOf(image(1, dateTaken = 100L)), GalleryGrouping.Period.DAY
+        )
+        val header = cells.filterIsInstance<GalleryCell.Header>().single()
+        assertEquals("未知时间", header.label)
+        assertEquals(1, header.count)
+    }
+
+    @Test fun `1970边缘_按月按年同样归未知时间`() {
+        val img = listOf(image(1, dateTaken = 0L))
+        assertEquals(
+            "未知时间",
+            GalleryGrouping.cells(img, GalleryGrouping.Period.MONTH)
+                .filterIsInstance<GalleryCell.Header>().single().label
+        )
+        assertEquals(
+            "未知时间",
+            GalleryGrouping.cells(img, GalleryGrouping.Period.YEAR)
+                .filterIsInstance<GalleryCell.Header>().single().label
+        )
+    }
+
+    @Test fun `正常时间戳不受守卫影响`() {
+        val cells = GalleryGrouping.cells(
+            listOf(image(1, dateTaken = 1_793_884_800_000L)),  // 2026-11-06 前后
+            GalleryGrouping.Period.DAY
+        )
+        val header = cells.filterIsInstance<GalleryCell.Header>().single()
+        assertTrue(header.label.startsWith("202"))
+    }
 }
