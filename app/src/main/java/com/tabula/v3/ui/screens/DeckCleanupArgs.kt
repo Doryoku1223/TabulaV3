@@ -16,5 +16,7 @@ data class DeckCleanupArgs(
     val albumCleanupRemainingImages: Int = 0,
     val albumCleanupDisplayMode: AlbumCleanupDisplayMode = AlbumCleanupDisplayMode.GROUPS,
     val onAlbumCleanupDisplayModeToggle: (() -> Unit)? = null,
-    val onAlbumCleanupClick: (() -> Unit)? = null
+    val onAlbumCleanupClick: (() -> Unit)? = null,
+    /** r233：牌堆顶栏「重复照片清理」入口。 */
+    val onDuplicateCleanupClick: (() -> Unit)? = null
 )

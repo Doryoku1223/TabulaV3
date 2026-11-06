@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.FilterNone
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material3.Icon
@@ -92,6 +93,8 @@ fun TopBar(
     albumCleanupDisplayMode: AlbumCleanupDisplayMode = AlbumCleanupDisplayMode.GROUPS,
     onAlbumCleanupDisplayModeToggle: (() -> Unit)? = null,
     onAlbumCleanupClick: (() -> Unit)? = null,
+    /** r233：「重复照片清理」入口（专项清理），与「选择图集」并排。 */
+    onDuplicateCleanupClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -193,6 +196,22 @@ fun TopBar(
                     forceNormalStyle = isAlbumCleanupMode  // 高亮时强制使用普通样式
                 )
                 
+                Spacer(modifier = Modifier.width(8.dp))
+            }
+
+            // r233：专项清理入口。形态与旁边「选择图集」完全一致（同一个 ActionIconButton），不新造按钮。
+            if (onDuplicateCleanupClick != null) {
+                ActionIconButton(
+                    icon = Icons.Outlined.FilterNone,
+                    contentDescription = "重复照片清理",
+                    onClick = {
+                        HapticFeedback.lightTap(context)
+                        onDuplicateCleanupClick()
+                    },
+                    backgroundColor = buttonBgColor,
+                    iconColor = buttonIconColor
+                )
+
                 Spacer(modifier = Modifier.width(8.dp))
             }
             

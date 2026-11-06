@@ -1358,7 +1358,9 @@ fun TabulaApp(
                 }
             },
             // NAS 整理页右上角的「隔离区」：上滑就是把 NAS 那份搬进去，用户常问"刚搬走的那几张在哪"。
-            onNavigateToQuarantine = { currentScreen = AppScreen.QUARANTINE }
+            onNavigateToQuarantine = { currentScreen = AppScreen.QUARANTINE },
+            // r233：顶栏「重复照片清理」入口（专项清理）。
+            onNavigateToDuplicateList = { currentScreen = AppScreen.DUPLICATE_LIST }
         )
     }
 
@@ -2012,6 +2014,20 @@ fun TabulaApp(
         com.liangqing.photos.ui.QuarantineScreen(onBack = { currentScreen = AppScreen.DECK })
     }
 
+    // r233：重复/相似清单。删除只走 softDeleteToRecycleBin 那一条（可撤销、可还原），
+    // 同时把牌堆那份相似组缓存作废 —— 否则牌堆还会把刚删掉的组再端出来一遍。
+    val duplicateListContent: @Composable () -> Unit = {
+        com.tabula.v3.ui.screens.DuplicateListScreen(
+            images = allImages.filterNot { it.isVideo },
+            onBack = { currentScreen = AppScreen.DECK },
+            onDeleteBatch = { victims ->
+                softDeleteToRecycleBin(victims)
+                com.tabula.v3.data.repository.RecommendationEngine.getInstance(context)
+                    .invalidateSimilarGroupCache()
+            }
+        )
+    }
+
     // 根据当前屏幕决定 前景 和 背景
     val (backgroundContent, foregroundContent) = when (currentScreen) {
         AppScreen.DISCLAIMER -> deckContent to null  // 不会到达这里，但需要完整的 when
@@ -2038,6 +2054,7 @@ fun TabulaApp(
         AppScreen.NAS_ONLY -> deckContent to nasOnlyContent
         AppScreen.PHONE_ONLY -> deckContent to phoneOnlyContent
         AppScreen.SIZE_MISMATCH -> deckContent to sizeMismatchContent
+        AppScreen.DUPLICATE_LIST -> deckContent to duplicateListContent
         AppScreen.PRIVACY_POLICY -> settingsContent to privacyPolicyContent
         AppScreen.TUTORIAL -> settingsContent to tutorialContent
     }

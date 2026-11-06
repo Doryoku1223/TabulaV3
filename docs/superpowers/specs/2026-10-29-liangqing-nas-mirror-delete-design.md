@@ -4168,3 +4168,59 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
 - GATE PASS **757/0/0/8**、全量 dex 最高 **232**（DeckScreen，`TabulaApp` 加了撤销没把任何函数顶过 250）、
   `aapt2` 包内 **206 / 0.53.58-liangqing** 与源码一致。
 - 出货包 `两清-r232-软删撤销覆盖三入口-0.53.58.apk`（包内实测 206 / 0.53.58-liangqing）。
+
+---
+
+## 233（2026-11-06）重复照片清单页（专项清理）：摊平现成引擎，一键清理只切"完全相同"那一刀（207/0.53.59）
+
+用户拍板五项里的第④条，形态按效果图 **A（每组一行横条）＋ 默认保留字节最大那张 ＋ 视频不进 ＋ 删后只进回收站 ＋ 一键清理带确认与明示数字**，全部照办。
+
+### 先纠正效果图里的一个错前提（必须留档）
+效果图上写"全库特征已在 `media_features.db`，读现成表即可"—— **这句是错的**。
+调研证据：`MediaFeatureEntities.kt:25-34` 的 `media_feature` 表只有 `uri / isLive / isScreenRecording / scannedAt` 四列，**没有 dHash、没有尺寸、没有字节数**。
+dHash 的缓存在另一处：`ImageHashCache`（SharedPreferences `tabula_image_hash_cache`，按 `hash_<uri>` 键，**懒算**）。
+所以这页第一次打开会现场解码算指纹（引擎每批 10 张，`SimilarGroupDetector.HASH_COMPUTE_BATCH_SIZE`），
+且**引擎没有进度回调**（进度只在 `AlbumCleanupEngine.kt:184-193` 手工 emit）—— 页面只能显示"正在比对全库…"而不是百分比。
+耗时多久**本轮没测**（模拟器仍起不来），文档与界面都不许写"很快/几秒"这类没有数字的话。
+
+### 第二个前提纠正：它不是"重复文件"引擎，是"相似照片"引擎
+`SimilarGroupDetector.shouldConnect`（`:370-401`）最松可以到汉明距离 ≤14 —— 那已经把连拍、挪一步重拍的收进组了；
+全仓没有 MD5/SHA 之类的内容摘要（A4 实测）。于是：
+- **一键清理只切"字节数与分辨率都与保留张全等"的那一刀**（`DuplicateInventory.exactMembers`），
+  连拍与角度相近的一律不自动删，仍要一组组确认。确认框正文第三行就把这条限制写在按钮旁边，
+  因为"按下去删的是用户的照片"，说明不该藏在帮助页里。
+- 页面标题、空态与文案统一说"相似"，不冒充"精确重复检测"。
+- 空态文案还写了两条真实边界：判定窗口 `TIME_WINDOW_MS = 10 分钟`（`:57`）之外不成组、视频不参与（`:84`）。
+
+### 落地
+- **纯函数层** `DuplicateInventory.kt`（`DupMember`/`DupGroup` 窄形状，不依赖 Android，11 条单测）：
+  `keepOf`（字节最大 → 时间更早 → key 小，三条都要，保证同样输入永远同一个答案）、
+  `deletePlanFor`（单组手动）、`exactDeletePlan`（一键，跨组去重）、`freedBytes`、`summaryLines`。
+  · 踩到的坑记档：`compareBy({size}, {-time}, {key})` 配 `maxWithOrNull` 时第三列会稳定选到 **key 大** 的那张，
+    与"并列取 key 小"相反 —— 改成显式 `Comparator` 并在注释里写明为什么不用 compareBy。
+  · 不复制第二套阈值：分辨率一律取 `actualWidth/actualHeight`（旋转后），与引擎判定同一口径。
+  · 字节格式化复用同包已有的 `StorageStatsManager.formatBytesShort`（全仓本已有 3 份 formatter，不再加第 4 份）。
+- **页面** `DuplicateListScreen.kt`：版式 A（横条 + ✓ 绿标在建议保留那张 + 每张显示大小），
+  动作只有「保留绿勾这张 · 其余 N 张进回收站」与「整组保留」，
+  确认弹窗复用 `TabulaDialog`，按钮形态复用 App 既有的"文字即按钮"（手机独有清单「恢复」那种），
+  外壳/配色/字号沿用 `NasHistoryScreen`（r198）那一套，零新构件。
+- **入口**：牌堆顶栏「选择图集」旁边一枚 `ActionIconButton`（`Icons.Outlined.FilterNone`，与旁边按钮同一构件），
+  走 `AppScreen.DUPLICATE_LIST`（`parent = DECK`，返回与入场动画自动同一事实来源）。
+- **删除链路**：只调 `softDeleteToRecycleBin`（于是天然带 r232 的撤销条与回收站还原），
+  并在删完后 `RecommendationEngine.invalidateSimilarGroupCache()` —— 否则牌堆会把刚删掉的组再端一遍。
+- 状态处理：`groups == null` 显示加载、`shown.isEmpty()` 分"引擎没找到"与"都处理完了"两种文案，
+  「重新比对」按钮手动重跑（软删后 `images.size` 变化也会自动重算）。
+
+### 本轮没做 / 没验（诚实）
+- ⚠️ **设备目视与性能实测都没做到**（模拟器仍起不来）→ §0.2 **G11**：①顶栏那枚新入口点进去能出列表
+  ②第一次比对耗时多久（要有秒数，别沿用"很快"）③一键清理的确认数字与实删项数一致
+  ④删完回收站能看到、撤销条能收回 ⑤牌堆「相似推荐」不再端出已删的组 ⑥浅色/深色各一遍。
+- 阈值三档没做：引擎不接受外部阈值，硬加就是在 App 里养第二套判定；改为"一键只切完全相同"这条更窄、更好解释的口径。
+- "最清晰那张"（拉普拉斯方差）属质量档，归用户清单里的 ⑤，本轮没做。
+
+### 门禁
+- GATE PASS **768/0/0/8**（+11 条 `DuplicateInventoryTest`，基线 757→768）。
+- 全量 dex 最高 **239**（DeckScreen，本轮 232 → **239**，加参数与两处透传所致；距 250 上限还剩 11，
+  下一轮再往 DeckScreen 加参数前要先看这个数）。`TabulaApp` 未进前三。
+- `aapt2` 包内 **207 / 0.53.59-liangqing** 与源码一致。
+- 出货包 `两清-r233-重复照片清单与一键清理-0.53.59.apk`（包内实测 207 / 0.53.59-liangqing）。
