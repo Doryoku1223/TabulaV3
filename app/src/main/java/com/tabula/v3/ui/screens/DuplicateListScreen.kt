@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -43,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -111,7 +113,9 @@ private data class PairColors(
     val divider: Color,
     val topBar: Color,
     val textColor: Color,
-    val secondaryText: Color
+    val secondaryText: Color,
+    /** r245：底部文字胶囊的底色，与整理范围页 ScopeChip 同一套视觉。 */
+    val chipBg: Color
 )
 
 @Composable
@@ -128,7 +132,8 @@ private fun rememberPairColors(): PairColors {
                 divider = Color(0xFF3A3A3C),
                 topBar = Color(0xFF1C1C1E),
                 textColor = Color.White,
-                secondaryText = Color(0xFF8E8E93)
+                secondaryText = Color(0xFF8E8E93),
+                chipBg = Color(0xFF3A3A3C)
             )
         } else {
             PairColors(
@@ -140,7 +145,8 @@ private fun rememberPairColors(): PairColors {
                 divider = Color(0xFFE5E5EA),
                 topBar = Color(0xFFF2F2F7),
                 textColor = Color.Black,
-                secondaryText = Color(0xFF8E8E93)
+                secondaryText = Color(0xFF8E8E93),
+                chipBg = Color(0xFFE5E5EA)
             )
         }
     }
@@ -162,6 +168,8 @@ fun DuplicateListScreen(
     var skippedGroupIds by remember { mutableStateOf(setOf<String>()) }
     var scanTick by remember { mutableIntStateOf(0) }
     var feedback by remember { mutableStateOf("") }
+    /** r245：本轮累计删了几张。用户反馈「删多张都是 1」，所以反馈里写累计数。 */
+    var deletedThisSession by remember { mutableIntStateOf(0) }
     var zoom by remember { mutableStateOf(ZoomViewState()) }
     var hintName by remember { mutableStateOf<String?>(null) }
     var fullOpen by remember { mutableStateOf(false) }
@@ -195,6 +203,7 @@ fun DuplicateListScreen(
         handledKeys = emptySet()
         skippedGroupIds = emptySet()
         feedback = ""
+        deletedThisSession = 0
         resetZoom()
     }
 
@@ -227,7 +236,8 @@ fun DuplicateListScreen(
         removedKeys = removedKeys + victim.key
         handledKeys = handledKeys + candidateKey
         resetZoom()
-        feedback = "已把 1 张移入回收站 · 可在底部撤销，或到回收站还原"
+        deletedThisSession += 1
+        feedback = "已把 ${deletedThisSession} 张移入回收站 · 可在底部撤销，或到回收站还原"
     }
 
     fun keepBoth() {
@@ -366,9 +376,9 @@ fun DuplicateListScreen(
                         accentColor = accentColor,
                         onStateChange = { zoom = it },
                         onHint = { hintName = it },
-                        onDelete = { deleteOne(keep, candidate.key) }
+                        onDelete = { deleteOne(keep, candidate.key) },
+                        onFullScreen = { fullStartIndex = 0; fullOpen = true }
                     )
-                    PairInfoBar(keep, colors, accentColor) { fullStartIndex = 0; fullOpen = true }
                     Box(
                         Modifier
                             .fillMaxWidth()
@@ -384,34 +394,43 @@ fun DuplicateListScreen(
                         accentColor = accentColor,
                         onStateChange = { zoom = it },
                         onHint = { hintName = it },
-                        onDelete = { deleteOne(candidate, candidate.key) }
+                        onDelete = { deleteOne(candidate, candidate.key) },
+                        onFullScreen = { fullStartIndex = 1; fullOpen = true }
                     )
-                    PairInfoBar(candidate, colors, accentColor) { fullStartIndex = 1; fullOpen = true }
 
+                    // r245：反馈区固定高度 —— 绿字出现/消失不再挤压两个窗口，页面不会往上跳。
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .background(colors.topBar)
+                            .requiredHeight(30.dp),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        if (feedback.isNotEmpty()) {
+                            Text(
+                                text = feedback,
+                                color = TabulaColors.SuccessGreen,
+                                fontSize = LqFont.Caption,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 12.dp)
+                            )
+                        }
+                    }
+
+                    // r245：底部改成文字胶囊，与整理范围页 ScopeChip 同一套视觉，不再用裸文字。
                     Row(
                         Modifier
                             .fillMaxWidth()
                             .background(colors.topBar)
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        BottomTextAction("两张都保留", accentColor) { keepBoth() }
+                        CapsuleAction("两张都保留", accentColor, colors.chipBg) { keepBoth() }
+                        CapsuleAction("跳过这组", colors.secondaryText, colors.chipBg) { skipGroup() }
                         Spacer(Modifier.weight(1f))
-                        BottomTextAction("跳过这组", colors.secondaryText) { skipGroup() }
-                        Spacer(Modifier.weight(1f))
-                        BottomTextAction("重新比对", accentColor) { scanTick++ }
-                    }
-                    if (feedback.isNotEmpty()) {
-                        Text(
-                            text = feedback,
-                            color = TabulaColors.SuccessGreen,
-                            fontSize = LqFont.Caption,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(colors.topBar)
-                                .padding(horizontal = 12.dp)
-                                .padding(bottom = 8.dp)
-                        )
+                        CapsuleAction("重新比对", accentColor, colors.chipBg) { scanTick++ }
                     }
                 }
             }
@@ -470,7 +489,8 @@ private fun ZoomWindow(
     accentColor: Color,
     onStateChange: (ZoomViewState) -> Unit,
     onHint: (String?) -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onFullScreen: () -> Unit
 ) {
     // pointerInput 的 key 只有 image.key；用 rememberUpdatedState 保证长生命周期的
     // 手势协程每次都读到最新的共享状态与回调，不会拿着首帧的旧 lambda。
@@ -604,96 +624,126 @@ private fun ZoomWindow(
             Text(text = label, color = colors.infoText, fontSize = LqFont.Micro)
         }
 
-        if (PairZoomPolicy.isZoomed(state.scale)) {
-            Text(
-                text = "${state.scale.toInt()}× · 复位",
-                color = accentColor,
-                fontSize = LqFont.Micro,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(8.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(colors.infoBg.copy(alpha = 0.9f))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) { onStateChange(ZoomViewState()) }
-                    .padding(horizontal = 7.dp, vertical = 3.dp)
-            )
-        }
-        // 全屏入口在信息条右侧；图片窗内的点击专用于「定位放大」，两者不抢手势。
-    }
-}
-
-/** 每张图下面各自的两行信息：文件名 / 大小·分辨率·文件夹，右侧一枚「全屏」。 */
-@Composable
-private fun PairInfoBar(
-    image: ImageFile,
-    colors: PairColors,
-    accentColor: Color,
-    showFullScreen: Boolean = true,
-    onFullScreen: () -> Unit = {}
-) {
-    val folder = image.relativePath.trimEnd('/').ifBlank {
-        image.bucketDisplayName?.ifBlank { "本机" } ?: "本机"
-    }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .background(colors.infoBg)
-            .requiredHeight(40.dp)
-            .padding(horizontal = 12.dp, vertical = 5.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = image.displayName,
-                color = colors.infoText,
-                fontSize = LqFont.Caption,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = "${DuplicateInventory.formatBytes(image.size)} · " +
-                    "${image.actualWidth} × ${image.actualHeight} · $folder",
-                color = colors.infoSecondary,
-                fontSize = LqFont.Micro,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        if (showFullScreen) {
+        Row(
+            Modifier
+                .align(Alignment.TopEnd)
+                .padding(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (PairZoomPolicy.isZoomed(state.scale)) {
+                Text(
+                    text = "${state.scale.toInt()}× · 复位",
+                    color = accentColor,
+                    fontSize = LqFont.Micro,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(colors.infoBg.copy(alpha = 0.92f))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null
+                        ) { onStateChange(ZoomViewState()) }
+                        .padding(horizontal = 7.dp, vertical = 3.dp)
+                )
+            }
             Text(
                 text = "全屏",
                 color = accentColor,
-                fontSize = LqFont.Caption,
+                fontSize = LqFont.Micro,
                 modifier = Modifier
                     .clip(RoundedCornerShape(6.dp))
+                    .background(colors.infoBg.copy(alpha = 0.92f))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = onFullScreen
+                        indication = null
+                    ) { onFullScreen() }
+                    .padding(horizontal = 7.dp, vertical = 3.dp)
+            )
+        }
+
+        // r245：信息条叠在照片底部（B 两行 + 标签），上方渐变阴影保证可读；
+        // 文件名最多两行完整显示，第二行「文件夹 | 分辨率 | 大小」。
+        Column(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color.Transparent, Color.Black.copy(alpha = 0.88f))
                     )
-                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                )
+                .padding(start = 12.dp, end = 12.dp, top = 20.dp, bottom = 8.dp)
+        ) {
+            Text(
+                text = image.displayName,
+                color = Color.White,
+                fontSize = LqFont.Caption,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = "${image.folderLabel()}  |  ${image.actualWidth} × ${image.actualHeight}  |  " +
+                    DuplicateInventory.formatBytes(image.size),
+                color = Color(0xFFD1D1D6),
+                fontSize = LqFont.Micro,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
 }
 
+/** 照片所在文件夹：优先相对路径，退回相册名，都没有就写「本机」。 */
+private fun ImageFile.folderLabel(): String = relativePath.trimEnd('/').ifBlank {
+    bucketDisplayName?.ifBlank { "本机" } ?: "本机"
+}
+
+/** 全屏态底部的两行信息（与双窗信息条同一套排版：文件名两行 + 一行标签）。 */
 @Composable
-private fun BottomTextAction(label: String, color: Color, onClick: () -> Unit) {
+private fun PairInfoBar(image: ImageFile, colors: PairColors) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(colors.infoBg)
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+    ) {
+        Text(
+            text = image.displayName,
+            color = colors.infoText,
+            fontSize = LqFont.Caption,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = "${image.folderLabel()}  |  ${image.actualWidth} × ${image.actualHeight}  |  " +
+                DuplicateInventory.formatBytes(image.size),
+            color = colors.infoSecondary,
+            fontSize = LqFont.Micro,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+/** r245：底部文字胶囊，与整理范围页 ScopeChip 同一套视觉（圆角 17dp + 浅色底）。 */
+@Composable
+private fun CapsuleAction(label: String, tint: Color, bg: Color, onClick: () -> Unit) {
     Text(
         text = label,
-        color = color,
+        color = tint,
         fontSize = LqFont.Caption,
+        fontWeight = FontWeight.Medium,
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(17.dp))
+            .background(bg)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = onClick
             )
-            .padding(horizontal = 8.dp, vertical = 4.dp)
+            .padding(horizontal = 14.dp, vertical = 8.dp)
     )
 }
 
@@ -790,12 +840,7 @@ private fun FullScreenCompare(
                     .fillMaxWidth()
                     .padding(bottom = 12.dp)
             ) {
-                PairInfoBar(
-                    pages[pagerState.currentPage],
-                    colors,
-                    Color(0xFF0A84FF),
-                    showFullScreen = false
-                )
+                PairInfoBar(pages[pagerState.currentPage], colors)
             }
 
             if (hintName != null) {
