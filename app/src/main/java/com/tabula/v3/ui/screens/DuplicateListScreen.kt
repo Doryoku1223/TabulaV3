@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
@@ -418,18 +419,19 @@ fun DuplicateListScreen(
                         }
                     }
 
-                    // r245：底部改成文字胶囊，与整理范围页 ScopeChip 同一套视觉，不再用裸文字。
+                    // r246：三颗胶囊均匀分布居中（SpaceEvenly，去掉左聚+撑开位），
+                    // navigationBarsPadding 让按钮离开手势条；胶囊加大（Body 字号 + 更厚内边距）。
                     Row(
                         Modifier
                             .fillMaxWidth()
                             .background(colors.topBar)
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            .navigationBarsPadding()
+                            .padding(horizontal = 8.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         CapsuleAction("两张都保留", accentColor, colors.chipBg) { keepBoth() }
                         CapsuleAction("跳过这组", colors.secondaryText, colors.chipBg) { skipGroup() }
-                        Spacer(Modifier.weight(1f))
                         CapsuleAction("重新比对", accentColor, colors.chipBg) { scanTick++ }
                     }
                 }
@@ -661,8 +663,8 @@ private fun ZoomWindow(
             )
         }
 
-        // r245：信息条叠在照片底部（B 两行 + 标签），上方渐变阴影保证可读；
-        // 文件名最多两行完整显示，第二行「文件夹 | 分辨率 | 大小」。
+        // r246：信息条叠在照片底部（文件名一行 + 一行标签），上方渐变阴影保证可读；
+        // 文件名只显示一行（用户拍板），渐变底随之收窄。
         Column(
             Modifier
                 .align(Alignment.BottomCenter)
@@ -672,13 +674,13 @@ private fun ZoomWindow(
                         listOf(Color.Transparent, Color.Black.copy(alpha = 0.88f))
                     )
                 )
-                .padding(start = 12.dp, end = 12.dp, top = 20.dp, bottom = 8.dp)
+                .padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 6.dp)
         ) {
             Text(
                 text = image.displayName,
                 color = Color.White,
                 fontSize = LqFont.Caption,
-                maxLines = 2,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Spacer(Modifier.height(2.dp))
@@ -699,7 +701,7 @@ private fun ImageFile.folderLabel(): String = relativePath.trimEnd('/').ifBlank 
     bucketDisplayName?.ifBlank { "本机" } ?: "本机"
 }
 
-/** 全屏态底部的两行信息（与双窗信息条同一套排版：文件名两行 + 一行标签）。 */
+/** 全屏态底部的两行信息（与双窗信息条同一套排版：文件名一行 + 一行标签）。 */
 @Composable
 private fun PairInfoBar(image: ImageFile, colors: PairColors) {
     Column(
@@ -712,7 +714,7 @@ private fun PairInfoBar(image: ImageFile, colors: PairColors) {
             text = image.displayName,
             color = colors.infoText,
             fontSize = LqFont.Caption,
-            maxLines = 2,
+            maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
         Spacer(Modifier.height(2.dp))
@@ -727,23 +729,23 @@ private fun PairInfoBar(image: ImageFile, colors: PairColors) {
     }
 }
 
-/** r245：底部文字胶囊，与整理范围页 ScopeChip 同一套视觉（圆角 17dp + 浅色底）。 */
+/** r246：底部文字胶囊，与整理范围页 ScopeChip 同一套视觉（圆角 + 浅色底），加大到 Body 字号与厚内边距。 */
 @Composable
 private fun CapsuleAction(label: String, tint: Color, bg: Color, onClick: () -> Unit) {
     Text(
         text = label,
         color = tint,
-        fontSize = LqFont.Caption,
+        fontSize = LqFont.Body,
         fontWeight = FontWeight.Medium,
         modifier = Modifier
-            .clip(RoundedCornerShape(17.dp))
+            .clip(RoundedCornerShape(20.dp))
             .background(bg)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = onClick
             )
-            .padding(horizontal = 14.dp, vertical = 8.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
     )
 }
 
