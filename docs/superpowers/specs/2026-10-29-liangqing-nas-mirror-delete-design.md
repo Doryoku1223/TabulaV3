@@ -3955,3 +3955,24 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
   杀掉重启后 qemu 直接退出、日志无 error 行；本轮 `adb devices` 已经**列不到任何设备**）。
   所以 ①②的界面效果**一张截图都没有**，横屏更是只能给代码级证据。欠账并入 §0.2 G 组（G6 新增）。
 - 出货包 两清-r227-筛选统一折叠条与Tab图标-0.53.53.apk（**包内实测** versionCode 201 / 0.53.53-liangqing）。
+
+## 228（2026-11-06）横屏方案①：锁定竖屏（202/0.53.54）
+
+- 用户从上轮的三个方案里点了 **① 锁竖屏**（我推荐的就是这条：全 App 的交互词汇——滑动整理、宫格、批量条——
+  本来就是竖屏设计且只有竖屏验收过，横屏重排的收益抵不上风险）。
+- **改动就一行**：`AndroidManifest.xml` 的 `.MainActivity` 加 `android:screenOrientation="portrait"`。
+  以前这里只有 `configChanges`、没有任何方向声明 → Activity 跟传感器转，这就是"横屏基本不可用"的根因。
+- **横屏看视频这条路刻意保住**：查看器的 `LandscapeFullscreenEffect`（MediaInfoSheet.kt:649-668）
+  在运行时写 `activity.requestedOrientation = SCREEN_ORIENTATION_SENSOR_LANDSCAPE`，
+  **运行时值覆盖清单初值**，退出时按 `originalOrientation` 恢复 —— 清单锁成 portrait 之后那个原值就是 PORTRAIT，
+  所以「全屏看横屏视频 → 退出回竖屏」这条链不受影响。`configChanges` 保留：那条通路不该让 Activity 重建。
+- **证据来自打包产物，不靠读代码**：`aapt2 dump xmltree --file AndroidManifest.xml` 在成品包里读到
+  `android:screenOrientation(0x0101001e)=1`（1 = `SCREEN_ORIENTATION_PORTRAIT`），挂在
+  `com.tabula.v3.MainActivity` 上；`configChanges=0xda0` 仍在。
+  本轮**零 Kotlin 改动**，寄存器实测仍是 232 / 222 / 215（与 r227 一致）。
+- 门禁：GATE PASS **748/0/0/8**（无新增单测 —— 清单属性没法在 JVM 单测里断言，改用上面的产物核对）、
+  `aapt2` **202 / 0.53.54-liangqing** 与源码一致。
+- ⚠️ **仍未设备验证**：模拟器还是起不来（qemu 进程在、adb 恒 offline）。锁方向这一条
+  有产物级证据 + 只影响系统行为，风险低，但「转手机不再跟着转」「视频全屏仍能横屏」这两条**没在真机上看过**。
+  并入 §0.2 G 组（新增 G7）。A4 就此销账（方案①已落地）。
+- 出货包 两清-r228-锁定竖屏-0.53.54.apk（**包内实测** versionCode 202 / 0.53.54-liangqing）。

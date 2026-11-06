@@ -52,6 +52,12 @@
         android:usesCleartextTraffic="true"
     >
 
+        <!-- r228：锁竖屏（用户 2026-11-06 拍板方案①）。
+             全 App 的交互词汇（滑动整理、宫格、批量条）都是竖屏设计、也只有竖屏验收过，
+             而以前这里没写 screenOrientation —— 手机一转就跟着转，横屏下基本不可用。
+             横屏看视频不受这里限制：查看器的 LandscapeFullscreenEffect 在运行时改
+             activity.requestedOrientation（运行时值覆盖清单初值），退出时恢复成 PORTRAIT。
+             configChanges 保留 —— 那条横屏通路不该让 Activity 重建。 -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -59,6 +65,7 @@
             android:windowSoftInputMode="adjustResize"
             android:enableOnBackInvokedCallback="true"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:screenOrientation="portrait"
             tools:targetApi="tiramisu">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
