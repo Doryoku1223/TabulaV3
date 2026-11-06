@@ -56,11 +56,11 @@ class SimilarGroupDetector(
         /** 时间窗口：只比较此范围内的照片对（10分钟） */
         const val TIME_WINDOW_MS = 10 * 60 * 1000L
         
-        /** 单组最大照片数 */
-        const val MAX_GROUP_SIZE = 50
+        /** 单组最大照片数：r240 起与 SimilarPairPolicy 同一份，禁止再串出 30 张一组。 */
+        const val MAX_GROUP_SIZE = SimilarPairPolicy.MAX_GROUP_SIZE
         
-        /** 大组阈值：超过后提高合并门槛 */
-        const val LARGE_GROUP_THRESHOLD = 30
+        /** 大组阈值：超过后提高合并门槛。 */
+        const val LARGE_GROUP_THRESHOLD = SimilarPairPolicy.LARGE_GROUP_THRESHOLD
         
         /** 并发计算哈希的批次大小 */
         private const val HASH_COMPUTE_BATCH_SIZE = 10
@@ -373,31 +373,15 @@ class SimilarGroupDetector(
         metaScore: Float,
         hashDistance: Int?
     ): Boolean {
-        val timeDiffSeconds = abs(photo1.dateModified - photo2.dateModified) / 1000
-        val sameResolution = (photo1.actualWidth == photo2.actualWidth && 
+        // r240：判定权交回给「画面像不像」。旧规则把指纹距离放宽到 14、缺失时可靠元数据硬连，
+        // 结果连拍整段被串成 30 张一组。规则统一收在 SimilarPairPolicy，检测器不留第二份阈值。
+        val sameResolution = (photo1.actualWidth == photo2.actualWidth &&
                               photo1.actualHeight == photo2.actualHeight)
-        
-        return when {
-            // ========== Hash 缺失：严格的硬限制 ==========
-            hashDistance == null -> {
-                // 三重约束：时间近 + 同分辨率 + 高元数据分
-                timeDiffSeconds <= 180 && sameResolution && metaScore >= 55f
-            }
-            
-            // ========== Hash 存在：分层判断 ==========
-            
-            // Tier 1: 内容高度相似（hashDist ≤ 6）
-            hashDistance <= 6 -> metaScore >= 15f
-            
-            // Tier 2: 内容可能相似（hashDist 7-10）
-            hashDistance <= 10 -> metaScore >= 30f
-            
-            // Tier 3: 内容边缘相似（hashDist 11-14）
-            hashDistance <= 14 -> metaScore >= 45f
-            
-            // Tier 4: 内容不相似
-            else -> false
-        }
+        // 指纹算不出来时的唯一兜底：字节数 + 分辨率全等（真副本），连拍字节数不同不会混进来。
+        val exactFingerprint = sameResolution && photo1.size == photo2.size
+        return SimilarPairPolicy.shouldConnect(
+            hashDistance, metaScore, sameResolution, exactFingerprint
+        )
     }
     
     /**
@@ -415,24 +399,14 @@ class SimilarGroupDetector(
             return false
         }
         
-        // 大组时提高门槛
-        if (combinedSize > LARGE_GROUP_THRESHOLD) {
-            // 大组只允许 hashDist <= 10 的合并
-            if (hashDistance == null || hashDistance > 10) {
-                return false
-            }
-            // 且 metaScore 要求更高
-            if (metaScore < 40f) {
-                return false
-            }
+        // r240：连边本身已只认 hashDist ≤ 6 + 同分辨率，这里只在大组时抬高元数据下限，
+        // 不再出现「大组反而允许 hashDist 10」这种放宽口子。
+        if (combinedSize > LARGE_GROUP_THRESHOLD && metaScore < 40f) {
+            return false
         }
-        
-        // 接近最大值时更严格
-        if (combinedSize > MAX_GROUP_SIZE - 5) {
-            // 只允许 hashDist <= 6 的合并
-            if (hashDistance == null || hashDistance > 6) {
-                return false
-            }
+        // 接近单组上限时只收「几乎一模一样」的两张。
+        if (combinedSize > MAX_GROUP_SIZE - 2 && hashDistance != null && hashDistance > 2) {
+            return false
         }
         
         return true
@@ -450,31 +424,22 @@ class SimilarGroupDetector(
         val newPhoto = images[newPhotoIdx]
         val newHash = hashMap[newPhoto.key]
         
-        // 需要与至少一个代表图通过检查
-        return groupReps.any { repIdx ->
+        // r240：从「与任一代表相似」改成「与所有代表都高度相似」。
+        // 旧逻辑用 any + hashDist ≤ 8，A~B、B~C 就能把 A/B/C 串成一组 —— 连拍正是这样滚成 30 张的。
+        // 现在等价于星形分组：新成员必须和组内每张都像，传递闭包不再扩散。
+        if (groupReps.isEmpty()) return true
+        return groupReps.all { repIdx ->
             val repPhoto = images[repIdx]
             val repHash = hashMap[repPhoto.key]
-            
-            val timeDiff = abs(newPhoto.dateModified - repPhoto.dateModified) / 1000
-            val sameRes = (newPhoto.actualWidth == repPhoto.actualWidth && 
+            val sameRes = (newPhoto.actualWidth == repPhoto.actualWidth &&
                           newPhoto.actualHeight == repPhoto.actualHeight)
-            
+            val exactFingerprint = sameRes && newPhoto.size == repPhoto.size
             val hashDist = if (newHash != null && repHash != null) {
                 PerceptualHash.hammingDistance(newHash, repHash)
             } else {
                 null
             }
-            
-            when {
-                // Hash 缺失：超严格
-                hashDist == null -> {
-                    timeDiff <= 60 && sameRes
-                }
-                // Hash 存在
-                hashDist <= 8 -> true
-                hashDist <= 12 -> sameRes || timeDiff <= 120
-                else -> false
-            }
+            SimilarPairPolicy.contentMatches(hashDist, sameRes, exactFingerprint)
         }
     }
     

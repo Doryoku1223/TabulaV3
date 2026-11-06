@@ -4374,3 +4374,62 @@ r238 在真机（小米 23127PN0CC，浅色主题，210/0.53.62）代测时，�
 （保留 AlphaAlbum / Camera / lqf / zzlqCC / zzlqBBB / Pictures / zzlqA 共 7 条），
 备份 `.shots/albums_meta_backup_20261106_1908.json`，写回后读回核对 = 7 条。
 **不碰任何照片 / 视频文件**，只改 App 自己的本地 json。清完点「图库」不再 ANR（见 HANDOFF §13 r239 实测）。
+
+---
+
+## 240（2026-11-06）重复照片清理：两两对比 + 收紧图像指纹（212/0.53.64）
+
+### 用户报障（19:33 原话）
+「目前『重复照片清理』的功能太粗暴了，很容易误删照片。一般是两张照片对比选择删除才行。
+目前一行挤了很多张照片在一起，无法点开查看大图，也无法选中。请优化界面化和功能。」
+
+**真机取证（211，用户当时自己开着的页面）**：「**2999 组 · 共 9975 张相似照片**」，其中 39 项字节与分辨率全等（98.7 MB）；
+每组 **30 张**，`GroupCard` 用一行 `Row` 铺 58dp 缩略图 ⇒ **一行只显示 6 张、剩余 24 张被裁掉**，
+而按钮写「保留绿勾这张 · 其余 29 张进回收站」（`DuplicateInventory.deletePlanFor` 一次删 29 张）；
+缩略图无 `clickable`、无选中态、无大图入口。证据 `.shots/r240_phone_dup_current.png` / `.shots/r240_b.xml`。
+
+### 三项拍板（用户逐项选完，按 §10 第 8 条先出可交互效果图再写代码）
+1. **交互形态 = 两两对比**：一次只出两张大图，先点选要删的那张再确认；每次只删 1 张；点「放大」看全屏大图；
+   另有「两张都保留」「跳过这组」。效果图已出（可点原型）。
+2. **「一键清掉这些」整个下线**：连同 `showBulkConfirm` / `SummaryCard` 的红字入口一起删，不留半截。
+3. **收敛 = 收紧图像指纹并重新识别**（用户自加口径）：门槛从汉明 ≤14 收到 **≤6**、必须同分辨率、
+   指纹缺失不再靠元数据硬连、禁止跨组串接；不是靠折叠/筛选绕过。
+
+### 算法根因
+`SimilarGroupDetector` 的 `calculateMetaScoreOnly` 最高 60 分：10 分钟内(25) + 同分辨率(20) + 大小相近(10) + 同相册(5)。
+连拍照片天然拿 55–60 分；`shouldConnect` 又允许 `hashDist ≤ 14 && metaScore ≥ 45`；
+并查集 `canJoinGroupWithRepCheck` 用 `any { hashDist ≤ 8 }` ⇒ A~B、B~C 就把 A/B/C 全串进一组。
+三者叠加，一整段连拍变 30 张一组，全库滚出 2999 组。
+
+### 落地（TDD）
+- 新增纯函数层 `SimilarPairPolicy`：`MAX_HASH_DISTANCE=6`、`MAX_GROUP_SIZE=8`、`LARGE_GROUP_THRESHOLD=4`、
+  `MIN_META_SCORE=15f`；`contentMatches()` / `shouldConnect()` / `pairKeys()`（以建议保留张为基准，N 张拆 N-1 对）。
+  先写 `SimilarPairPolicyTest` 8 条 → **红 6 条**（`expected:<[(big, small)]> but was:<[]>` 等）→ 改实现 → **绿 8/0/0**。
+- `SimilarGroupDetector`：常量改指向同一份；`shouldConnect` 委托纯函数；`shouldConnectWithGroupSize` 不再出现
+  「大组反而允许 hashDist 10」的放宽口子；`canJoinGroupWithRepCheck` 从 `any ≤8` 改成 **`all` 且 `contentMatches`**
+  （等价星形分组，传递闭包不再扩散）。
+- `DuplicateListScreen` 整页重写：两张大图并排、点图选中（蓝框 +「将删除」）、全屏 Dialog 看大图、
+  底部「把选中的这 1 张移入回收站」（未选禁用）/「两张都保留」/「跳过这组」/「重新比对」；
+  `LaunchedEffect(images.isNotEmpty(), scanTick)` 只在首次拿到图库或手动重比对时聚类，
+  **每删 1 张只本地摘除，不再触发全库重算**（旧版依赖 `images.size` 会重算）。
+- 删除仍只走调用方注入的 `softDeleteToRecycleBin`（回收站可还原、可撤销），页面不新造删除语义；视频仍不参与。
+
+### 口径
+UI/交互改动，按用户 2026-11-04 口径**浅色 + 深色各测一遍**（真机浅色 / 模拟器深色）。
+判定引擎与页面共用 `SimilarPairPolicy` 一份阈值，不复制第二套。
+
+### 真机实测补正（19:55，第一版收紧后）
+第一版「指纹必须存在」在真机上得到 **`Detected 0 similar groups`**（日志：28446 张图、117483 候选对、
+`Need to compute hash for 0 images`）—— 功能直接空了。只读导出 `tabula_image_hash_cache.xml`（7.6 MB）：
+**51307 条全是 `status=1`(FAILED) + `hash=Long.MIN_VALUE`**，即真机 dHash 一条都没成功过；
+`ensureHashesComputed` 注释明写「失败的不重试」，于是旧版那 2999 组**全靠 `hashDistance == null` 时的元数据硬连**，
+根本没有图像指纹参与 —— 这正是「2999 组 / 一组 30 张连拍」的真根因。
+
+因此补「指纹不可用时的硬相等兜底」：`SimilarPairPolicy` 增加 4 参数重载，
+无指纹时只有 `字节数 + 分辨率全等 && metaScore ≥ 55` 才连边（连拍字节数不同，绝不会混进来）；
+`shouldConnect` 与 `canJoinGroupWithRepCheck` 同步传 `exactFingerprint`。
+红测试补到 11 条（新增 3 条），先红 1 条 `指纹缺失时硬相等的真副本仍可连边`，再绿 **11/0/0**。
+
+⚠️ **新挂账 G18**：dHash 在真机上为何 51307 条全失败、失败缓存如何版本化重算（涉及约 2 万张重新解码，
+耗时未知，需单独一轮评估）。本轮靠硬相等兜底让功能可用；**指纹修好前，被压缩/转存过的副本找不到**，
+已在页面空态文案与交接文档里如实写明，不冒充「已准确识别所有重复」。

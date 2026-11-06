@@ -1,6 +1,7 @@
 package com.tabula.v3.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -14,9 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -39,7 +37,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.tabula.v3.data.cache.ImageHashCache
 import com.tabula.v3.data.model.ImageFile
 import com.tabula.v3.data.repository.DupGroup
@@ -47,25 +48,24 @@ import com.tabula.v3.data.repository.DupMember
 import com.tabula.v3.data.repository.DuplicateInventory
 import com.tabula.v3.data.repository.SimilarGroup
 import com.tabula.v3.data.repository.SimilarGroupDetector
+import com.tabula.v3.data.repository.SimilarPairPolicy
 import com.tabula.v3.ui.components.LocalLiquidGlassEnabled
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.theme.TabulaColors
 
 /**
- * r233：重复/相似清单（专项清理）。
+ * r240：重复/相似清单改成「一次只比两张」。
  *
- * 判定**不新造**：把牌堆「相似推荐」用的 `SimilarGroupDetector`（dHash + 多维打分 + 并查集）
- * 原样摊平成一页 —— 那边负责"边整理边碰一组"，这页负责"一次看清全库有几组、占多少空间"，
- * 阈值与连边规则只有引擎那一份。
+ * 用户 2026-11-06 报障：旧版一组 30 张挤成一行 58dp 小图（一行只显示 6 张、其余被裁掉），
+ * 缩略图既不能点开看大图也不能选中，按钮却写「保留绿勾这张 · 其余 29 张进回收站」——
+ * 等于在看不见 24 张的情况下一次删 29 张。三项拍板口径：
+ * ① 两两对比（先点选要删的那张、再确认，每次只删 1 张，可放大看大图）
+ * ② 顶部「一键清掉这些」整个下线
+ * ③ 判定收紧到 SimilarPairPolicy（指纹 ≤6 + 同分辨率 + 禁止跨组串接）并重新识别
  *
- * 三条刻意的设计：
- * - **一键清理只吃"字节数与分辨率都相同"的那部分**。引擎连边最松可以到汉明 ≤14，
- *   那已经把连拍、挪一步重拍的都收进组了；让一键去删那种组等于替用户把连拍删光。
- *   其余相似组保持"一组一组自己确认"。
- * - **删除只走调用方注入的那一条软删链路**（`softDeleteToRecycleBin`）：可撤销、可还原，
- *   不在这里长出第二种删除语义。
- * - **视频不在列**：引擎自己排除视频（dHash 是图像指纹，视频没有可用指纹），这页不另算一遍。
+ * 判定仍只有引擎那一份，页面不自己算相似度；删除仍只走调用方注入的软删链路
+ * （回收站可还原、当场可撤销），不在这里长出第二种删除语义。视频依旧不参与。
  */
 @Composable
 fun DuplicateListScreen(
@@ -89,29 +89,74 @@ fun DuplicateListScreen(
     val secondaryTextColor = Color(0xFF8E8E93)
     val accentColor = Color(0xFF007AFF)
 
-    // null = 还没算完。第一次打开要为候选图现算指纹（缓存在 SharedPreferences，之后只重聚类的）。
+    // null = 还没算完。只在「首次拿到图库」和手动重新比对时算；
+    // 每删 1 张都用本地摘除，不再触发全库重新聚类（旧版 LaunchedEffect(images.size) 会重算）。
     var groups by remember { mutableStateOf<List<SimilarGroup>?>(null) }
-    var dismissedIds by remember { mutableStateOf(setOf<String>()) }
+    var removedKeys by remember { mutableStateOf(setOf<String>()) }
+    var handledKeys by remember { mutableStateOf(setOf<String>()) }
+    var skippedGroupIds by remember { mutableStateOf(setOf<String>()) }
     var scanTick by remember { mutableIntStateOf(0) }
-    var showBulkConfirm by remember { mutableStateOf(false) }
+    var selectedKey by remember { mutableStateOf<String?>(null) }
+    var zoomImage by remember { mutableStateOf<ImageFile?>(null) }
+    var feedback by remember { mutableStateOf("") }
 
-    LaunchedEffect(images.size, scanTick) {
+    LaunchedEffect(images.isNotEmpty(), scanTick) {
+        if (images.isEmpty()) return@LaunchedEffect
         groups = SimilarGroupDetector(context, ImageHashCache.getInstance(context))
             .detectSimilarGroups(images)
+        removedKeys = emptySet()
+        handledKeys = emptySet()
+        skippedGroupIds = emptySet()
+        selectedKey = null
+        feedback = ""
     }
 
-    val shown = groups.orEmpty().filterNot { it.id in dismissedIds }
-    val dupGroups = remember(shown) { shown.map { it.toDupGroup() } }
-    val bulkPlan = remember(dupGroups) { DuplicateInventory.exactDeletePlan(dupGroups) }
     val byKey = remember(images) { images.associateBy { it.key } }
+    // 每组以「建议保留那张」为基准，其余每张配一对；已删、已看过、已跳过的对不再出现。
+    val pairs = remember(groups, removedKeys, handledKeys, skippedGroupIds, byKey) {
+        groups.orEmpty()
+            .filterNot { it.id in skippedGroupIds }
+            .flatMap { group ->
+                val alive = group.images.filterNot { it.key in removedKeys }
+                SimilarPairPolicy.pairKeys(alive.map { it.toDupMember() })
+                    .filterNot { (_, candidateKey) -> candidateKey in handledKeys }
+                    .mapNotNull { (keepKey, candidateKey) ->
+                        val keep = byKey[keepKey]
+                        val candidate = byKey[candidateKey]
+                        if (keep != null && candidate != null) {
+                            Triple(group.id, keep, candidate)
+                        } else {
+                            null
+                        }
+                    }
+            }
+    }
+    val current = pairs.firstOrNull()
 
-    fun deleteKeys(keys: List<String>) {
-        val victims = keys.mapNotNull { key -> byKey[key] }
-        if (victims.isNotEmpty()) {
-            onDeleteBatch(victims)
-            // 池子会随软删变短，LaunchedEffect(images.size) 于是重算；这里只把已处理的组立刻摘掉。
-            dismissedIds = dismissedIds + shown.filter { g -> g.images.any { it.key in keys } }.map { it.id }
+    fun deleteSelected() {
+        val victim = selectedKey?.let { byKey[it] }
+        val candidateKey = current?.third?.key
+        if (victim != null && candidateKey != null) {
+            onDeleteBatch(listOf(victim))
+            removedKeys = removedKeys + victim.key
+            handledKeys = handledKeys + candidateKey
+            selectedKey = null
+            feedback = "已把 1 张移入回收站 · 可还原，也可当场撤销"
         }
+    }
+
+    fun keepBoth() {
+        val candidateKey = current?.third?.key ?: return
+        handledKeys = handledKeys + candidateKey
+        selectedKey = null
+        feedback = "两张都保留"
+    }
+
+    fun skipGroup() {
+        val groupId = current?.first ?: return
+        skippedGroupIds = skippedGroupIds + groupId
+        selectedKey = null
+        feedback = "已跳过这组"
     }
 
     Column(
@@ -154,249 +199,310 @@ fun DuplicateListScreen(
                 }
             }
 
-            shown.isEmpty() -> Column(
-                Modifier.fillMaxSize().padding(horizontal = 28.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Spacer(Modifier.height(48.dp))
-                Text(
-                    text = if (groups.orEmpty().isEmpty()) "没找到相似的照片" else "该组都已处理完",
-                    color = textColor,
-                    fontSize = LqFont.Callout,
-                    fontWeight = FontWeight.Medium,
-                    textAlign = TextAlign.Center
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = "判定只看 10 分钟内拍摄的同一台设备照片，视频不参与 —— " +
-                        "跨月翻拍、连拍之外的重复不会出现在这里。",
-                    color = secondaryTextColor,
-                    fontSize = LqFont.Caption,
-                    textAlign = TextAlign.Center
-                )
-            }
+            current == null -> EmptyState(
+                textColor = textColor,
+                secondaryTextColor = secondaryTextColor,
+                accentColor = accentColor,
+                onRescan = { scanTick++ }
+            )
 
-            else -> LazyColumn(
-                Modifier.fillMaxSize(),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                    start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp
-                ),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                item {
-                    SummaryCard(
-                        groupCount = shown.size,
-                        itemCount = shown.sumOf { it.size },
-                        bulkPlan = bulkPlan,
-                        onBulk = { showBulkConfirm = true },
-                        onRescan = { scanTick++ },
-                        cardColor = cardColor,
-                        textColor = textColor,
-                        secondaryTextColor = secondaryTextColor,
-                        accentColor = accentColor
+            else -> {
+                val groupId = current.first
+                val keep = current.second
+                val candidate = current.third
+
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 16.dp)
+                ) {
+                    Text(
+                        text = "还剩 ${pairs.size} 对 · 共 ${groups.orEmpty().size} 组",
+                        color = textColor,
+                        fontSize = LqFont.Body,
+                        fontWeight = FontWeight.Medium
                     )
-                }
-                items(shown, key = { it.id }) { group ->
-                    GroupCard(
-                        group = group,
-                        cardColor = cardColor,
-                        textColor = textColor,
-                        secondaryTextColor = secondaryTextColor,
-                        accentColor = accentColor,
-                        onKeepOne = {
-                            val dup = group.toDupGroup()
-                            deleteKeys(DuplicateInventory.deletePlanFor(dup).map { it.key })
-                        },
-                        onDismissGroup = { dismissedIds = dismissedIds + group.id }
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "一次只比两张。先点选要删的那张，再确认；每次只删 1 张，移入回收站可还原。",
+                        color = secondaryTextColor,
+                        fontSize = LqFont.Caption
                     )
+                    Spacer(Modifier.height(10.dp))
+
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        CompareCard(
+                            image = keep,
+                            modifier = Modifier.weight(1f),
+                            selected = selectedKey == keep.key,
+                            onSelect = { selectedKey = keep.key },
+                            onZoom = { zoomImage = keep },
+                            cardColor = cardColor,
+                            textColor = textColor,
+                            secondaryTextColor = secondaryTextColor,
+                            accentColor = accentColor
+                        )
+                        CompareCard(
+                            image = candidate,
+                            modifier = Modifier.weight(1f),
+                            selected = selectedKey == candidate.key,
+                            onSelect = { selectedKey = candidate.key },
+                            onZoom = { zoomImage = candidate },
+                            cardColor = cardColor,
+                            textColor = textColor,
+                            secondaryTextColor = secondaryTextColor,
+                            accentColor = accentColor
+                        )
+                    }
+
+                    Spacer(Modifier.height(12.dp))
+                    val enabled = selectedKey != null
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (enabled) TabulaColors.DangerRed else cardColor)
+                            .border(
+                                width = 0.5.dp,
+                                color = if (enabled) TabulaColors.DangerRed else secondaryTextColor.copy(alpha = 0.3f),
+                                shape = RoundedCornerShape(10.dp)
+                            )
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) { if (enabled) deleteSelected() }
+                            .padding(vertical = 12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (enabled) "把选中的这 1 张移入回收站" else "先点选要删除的那一张",
+                            color = if (enabled) Color.White else secondaryTextColor,
+                            fontSize = LqFont.Callout,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "两张都保留",
+                            color = accentColor,
+                            fontSize = LqFont.Caption,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) { keepBoth() }
+                                .padding(horizontal = 6.dp, vertical = 4.dp)
+                        )
+                        Text(
+                            text = "跳过这组",
+                            color = secondaryTextColor,
+                            fontSize = LqFont.Caption,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) { skipGroup() }
+                                .padding(horizontal = 6.dp, vertical = 4.dp)
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            text = "重新比对",
+                            color = accentColor,
+                            fontSize = LqFont.Caption,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) { scanTick++ }
+                                .padding(horizontal = 6.dp, vertical = 4.dp)
+                        )
+                    }
+                    if (feedback.isNotEmpty()) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = feedback,
+                            color = TabulaColors.SuccessGreen,
+                            fontSize = LqFont.Caption
+                        )
+                    }
                 }
             }
         }
     }
 
-    if (showBulkConfirm) {
-        TabulaDialog(
-            title = "清理完全相同的重复项",
-            text = DuplicateInventory.summaryLines(dupGroups, bulkPlan).joinToString("\n") +
-                "\n\n移入后可在回收站还原，也可以当场点「撤销」。",
-            confirmText = "移入回收站 ${bulkPlan.size} 项",
-            cancelText = "取消",
-            isDestructive = true,
-            onConfirm = {
-                showBulkConfirm = false
-                deleteKeys(bulkPlan.map { it.key })
-            },
-            onDismiss = { showBulkConfirm = false }
-        )
+    if (zoomImage != null) {
+        Dialog(
+            onDismissRequest = { zoomImage = null },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Color.Black)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) { zoomImage = null },
+                contentAlignment = Alignment.Center
+            ) {
+                coil.compose.AsyncImage(
+                    model = zoomImage!!.uri,
+                    contentDescription = zoomImage!!.displayName,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+        }
     }
 }
 
-private fun SimilarGroup.toDupGroup() = DupGroup(
-    id = id,
-    members = images.map {
-        DupMember(
-            key = it.key,
-            sizeBytes = it.size,
-            // 分辨率一律取"旋转后"的实际宽高，与引擎的判定口径同一份，否则两边算出的"相同"不是一回事。
-            width = it.actualWidth,
-            height = it.actualHeight,
-            timeMillis = it.dateModified
-        )
-    }
+private fun ImageFile.toDupMember() = DupMember(
+    key = key,
+    sizeBytes = size,
+    // 分辨率一律取「旋转后」的实际宽高，与引擎判定口径同一份。
+    width = actualWidth,
+    height = actualHeight,
+    timeMillis = dateModified
 )
 
 @Composable
-private fun SummaryCard(
-    groupCount: Int,
-    itemCount: Int,
-    bulkPlan: List<DupMember>,
-    onBulk: () -> Unit,
-    onRescan: () -> Unit,
+private fun CompareCard(
+    image: ImageFile,
+    modifier: Modifier,
+    selected: Boolean,
+    onSelect: () -> Unit,
+    onZoom: () -> Unit,
     cardColor: Color,
     textColor: Color,
     secondaryTextColor: Color,
     accentColor: Color
 ) {
     Column(
-        Modifier
-            .fillMaxWidth()
+        modifier
             .clip(RoundedCornerShape(12.dp))
             .background(cardColor)
-            .padding(14.dp)
+            .border(
+                width = if (selected) 2.dp else 0.5.dp,
+                color = if (selected) accentColor else secondaryTextColor.copy(alpha = 0.25f),
+                shape = RoundedCornerShape(12.dp)
+            )
+            .padding(8.dp)
     ) {
-        Text(
-            text = "$groupCount 组 · 共 $itemCount 张相似照片",
-            color = textColor,
-            fontSize = LqFont.Body,
-            fontWeight = FontWeight.Medium
-        )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = if (bulkPlan.isEmpty()) "其中没有「字节数与分辨率都相同」的项，只能逐组确认。"
-            else "其中 ${bulkPlan.size} 项字节数与分辨率完全相同，约可释放 " +
-                DuplicateInventory.formatBytes(bulkPlan.sumOf { it.sizeBytes }) + "。",
-            color = secondaryTextColor,
-            fontSize = LqFont.Caption
-        )
-        Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            // 形态沿用 App 里既有的"文字即按钮"（手机独有清单的「恢复」、四清单的条目动作），不新造控件。
-            if (bulkPlan.isNotEmpty()) {
-                Text(
-                    text = "一键清掉这些",
-                    color = TabulaColors.DangerRed,
-                    fontSize = LqFont.Caption,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null
-                        ) { onBulk() }
-                        .padding(horizontal = 6.dp, vertical = 4.dp)
-                )
-            }
-            Box(Modifier.weight(1f))
-            Text(
-                text = "重新比对",
-                color = accentColor,
-                fontSize = LqFont.Caption,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(210.dp)
+                .clip(RoundedCornerShape(9.dp))
+                .background(secondaryTextColor.copy(alpha = 0.12f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null
+                ) { onSelect() },
+            contentAlignment = Alignment.Center
+        ) {
+            coil.compose.AsyncImage(
+                model = image.uri,
+                contentDescription = image.displayName,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize()
+            )
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(6.dp)
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(Color(0xAA000000))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null
-                    ) { onRescan() }
-                    .padding(horizontal = 6.dp, vertical = 4.dp)
-            )
+                    ) { onZoom() }
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+            ) {
+                Text(text = "放大", color = Color.White, fontSize = LqFont.Micro)
+            }
+            if (selected) {
+                Box(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(6.dp)
+                        .clip(RoundedCornerShape(7.dp))
+                        .background(TabulaColors.DangerRed)
+                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                ) {
+                    Text(text = "将删除", color = Color.White, fontSize = LqFont.Micro)
+                }
+            }
         }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = image.displayName,
+            color = textColor,
+            fontSize = LqFont.Caption,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            text = DuplicateInventory.formatBytes(image.size),
+            color = secondaryTextColor,
+            fontSize = LqFont.Micro
+        )
+        Text(
+            text = "${image.actualWidth} × ${image.actualHeight}",
+            color = secondaryTextColor,
+            fontSize = LqFont.Micro
+        )
     }
 }
 
 @Composable
-private fun GroupCard(
-    group: SimilarGroup,
-    cardColor: Color,
+private fun EmptyState(
     textColor: Color,
     secondaryTextColor: Color,
     accentColor: Color,
-    onKeepOne: () -> Unit,
-    onDismissGroup: () -> Unit
+    onRescan: () -> Unit
 ) {
-    val keepKey = remember(group) { DuplicateInventory.keepOf(group.toDupGroup())?.key }
     Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(cardColor)
-            .padding(10.dp)
+        Modifier.fillMaxSize().padding(horizontal = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        Spacer(Modifier.height(48.dp))
         Text(
-            text = "${group.size} 张相似 · ${DuplicateInventory.formatBytes(group.images.sumOf { it.size })}",
-            color = secondaryTextColor,
-            fontSize = LqFont.Micro
+            text = "没有需要比对的相似照片",
+            color = textColor,
+            fontSize = LqFont.Callout,
+            fontWeight = FontWeight.Medium,
+            textAlign = TextAlign.Center
         )
-        Spacer(Modifier.height(6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            group.images.forEach { image ->
-                Box {
-                    Box(Modifier.size(58.dp).background(secondaryTextColor.copy(alpha = 0.18f))) {
-                        coil.compose.AsyncImage(
-                            model = image.uri,
-                            contentDescription = image.displayName,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(5.dp))
-                        )
-                    }
-                    if (image.key == keepKey) {
-                        Box(
-                            Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(3.dp)
-                                .size(17.dp)
-                                .clip(CircleShape)
-                                .background(TabulaColors.SuccessGreen),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "✓",
-                                color = Color.White,
-                                fontSize = LqFont.Micro,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                }
-            }
-        }
         Spacer(Modifier.height(8.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = "保留绿勾这张 · 其余 ${group.size - 1} 张进回收站",
-                color = TabulaColors.DangerRed,
-                fontSize = LqFont.Caption,
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) { onKeepOne() }
-                    .padding(horizontal = 6.dp, vertical = 4.dp)
-            )
-            Box(Modifier.weight(1f))
-            Text(
-                text = "整组保留",
-                color = accentColor,
-                fontSize = LqFont.Caption,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) { onDismissGroup() }
-                    .padding(horizontal = 6.dp, vertical = 4.dp)
-            )
-        }
+        Text(
+            text = "只认画面高度一致、分辨率相同的照片；连拍和不同角度的不会再被收进来。",
+            color = secondaryTextColor,
+            fontSize = LqFont.Caption,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(12.dp))
+        Text(
+            text = "重新比对",
+            color = accentColor,
+            fontSize = LqFont.Caption,
+            modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null
+                ) { onRescan() }
+                .padding(horizontal = 6.dp, vertical = 4.dp)
+        )
     }
 }
