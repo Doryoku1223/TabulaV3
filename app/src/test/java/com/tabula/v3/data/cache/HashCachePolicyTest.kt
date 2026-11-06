@@ -1,6 +1,5 @@
 package com.tabula.v3.data.cache
 
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -37,11 +36,4 @@ class HashCachePolicyTest {
         assertFalse(HashCachePolicy.isStaleFailure(HashCachePolicy.STATUS_FAILED, HashCachePolicy.CURRENT_VERSION))
     }
 
-    @Test
-    fun `单轮计算量设上限且不是负数`() {
-        assertEquals(1500, HashCachePolicy.computeBudget(51307))
-        assertEquals(7, HashCachePolicy.computeBudget(7))
-        assertEquals(0, HashCachePolicy.computeBudget(0))
-        assertEquals(0, HashCachePolicy.computeBudget(-5))
-    }
 }

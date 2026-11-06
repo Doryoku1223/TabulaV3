@@ -4506,3 +4506,56 @@ Initial pass 跟手卷动（垂直主导过半阈值才消费，短按仍能点�
 - 真机浅色目视：顶栏「82 对」、9:16 长截图满宽铺到左右边（bounds `[0,338][1200,2418]`）、底部三按钮固定在框外，截图 `.shots/r242_phone_dup.png`。
 - ⚠️ **adb 注入误触一次软删（已还原）**：分步 `input motionevent` 上滑/回拉被真机拆成异常事件流，误触发删除（82→81 对 + feedback）。只读核查 `recycle_bin.json` 仍 **84 条、最新 deletedAt 20:01:18（早于本次 21:50）**，无新条目；软删是纯内存记账，重启后自然还原（新聚类 128 对）。**照片文件一个没动、回收站无残留**。判定为注入事件流异常，真人手感仍需用户手动确认；本轮不加二次确认（用户拍板过不要）。
 - 真机深色主题未验（未改用户系统主题）。
+
+
+## 243（2026-11-06）G18 指纹补算改后台异步：页面立刻出结果（214/0.53.66）
+
+**需求来源**：r242 真机补装 213 后只读目视暴露的新问题 —— `20592` 张待算指纹放在聚类前的同步路径里，
+每次打开重复清单都要等 **25 秒**，且组数随重算进度一路变（`Detected 75` → `119` / 页面 `82 对` → `128 对`），
+20592 张约需 **14 轮**才算完。用户看完「后台异步补算」效果图后四项拍板：
+① 进度提示 = **A 顶部细条**（3px 细进度条 + 「后台补算指纹 X / Y · 不影响使用」，算完自动消失）；
+② 调度 = **一次性补存量 + 进页增量**；
+③ 运行约束 = **不加约束、尽快算完**（明确否决「充电 + 设备空闲」的推荐）；
+④ 完成 = **系统通知 + 页面刷新**，不加加速入口。
+
+**落地**
+- `HashBackfillPolicy`（纯函数 + 8 单测）：`pendingKeys` 复用 `HashCachePolicy.needsRecompute`（SUCCESS 不重算、
+  旧版本 FAILED 要算、URI 去重）、`progress / isComplete / progressText / shouldEnqueue`。分批只有一处常量
+  `BATCH_SIZE = 1500`，r242 那套 `HashCachePolicy.computeBudget / MAX_COMPUTE_PER_RUN` 已删除，不留两套预算。
+- `HashBackfillProgress`（SharedPreferences）：Worker 写 `running / done / total`，页面每秒 `produceState` 读一次；
+  `finish()` 置 `done = total` 让细条自动消失，`fail()` 只解除 running 保留已完成数，下次排队接着算。
+- `HashBackfillWorker : CoroutineWorker`：只读 MediaStore 拿 `_ID` 构造与 `ImageFile.key` 完全一致的 URI →
+  查缓存算 pending → 按 1500 张一批并发 `PerceptualHash.computeDHash` 写回 → 更新进度 → 算完
+  `invalidateSimilarGroupCache()` + 发通知。**全程只读，绝不删除/隔离/整理任何文件**（§11 红线）。
+  空库（通常是权限被撤）安静收尾、不发误导性「已完成」通知；异常 `Result.retry()` 让 WorkManager 退避。
+- `HashBackfillScheduler`：`OneTimeWorkRequestBuilder` + `enqueueUniqueWork(KEEP)`，**故意不设**
+  `setRequiresCharging / setRequiresDeviceIdle / 网络约束`（用户拍板）；重复排队由 running 标记挡住，
+  Worker 自己再核 pending，全部算完时只查一次 MediaStore 就返回。
+- `HashBackfillNotifier`：复用 r200 `NasNotifier.canNotify()`（Android 13+ POST_NOTIFICATIONS 检查），
+  但**自建 channel** `liangqing_hash_backfill`（NAS 那条 channel 描述是「后台周期扫描」，语义不同不混用）。
+  只在「本次真的补算过且把待算项清空」时发一条，避免每次冷启动刷屏。
+- `SimilarGroupDetector.ensureHashesComputed()` **改成只读缓存**（`getHashesBatch` → `mapValues { hash }`），
+  不再同步解码。指纹还没算好时 `SimilarPairPolicy` 的「字节数 + 分辨率全等」硬兜底仍让真副本成对出现，
+  后台没跑完页面也不会空。相关 `async / awaitAll / CancellationException / HASH_COMPUTE_BATCH_SIZE` 一并清理。
+- `DuplicateListScreen`：顶栏下加 A 型细条（白底文字 + 3px 进度条，不占图片高度）；进页
+  `LaunchedEffect(Unit)` 调 `enqueueIfNeeded` 做「进页增量」。`MainActivity` 冷启动 `LaunchedEffect(Unit)`
+  排队做「一次性补存量」。
+- **通知授权补一处**：真机实测 `POST_NOTIFICATIONS granted=false`，若不处理则用户拍板的系统通知会静默落空。
+  复用 `NasSyncScreen` 同款 `rememberLauncherForActivityResult(RequestPermission())`，未授权时细条上多一枚
+  「开启通知」文字；拒绝也不拦补算，Worker 里 `canNotify` 再判一次。
+
+**代价（如实）**：用户明确选「不加约束」，真机上一次性解码 2 万张约 5 分钟 CPU，期间可能耗电、
+发热、抢前台 CPU；这比 r242 的「每次等 25 秒 × 14 次」只卡一次，但要占用一段连续算力。
+通知需 POST_NOTIFICATIONS 运行时授权，未授权时 `canNotify` 静默跳过（页面细条消失 + 组数稳定仍可感知）。
+
+**与 r242 的关系**：r242 的 G19 界面（固定框 + 同步卷动 + 跨分辨率）一行未动；本轮只把 G18 的
+「重算时机」从前台同步搬到后台。门禁 / dex / 包内版本 / 设备实测数字见 §4 与 §13 补记。
+
+
+**真机全链路实测（22:20–22:27，代码零改动）**
+- 门禁 **GATE PASS 814/0/0/8**（+8 −1）、dex `DeckScreen` **239 不变** / `DuplicateListScreen` **160** / 全量 18 个 dex、`aapt2` **214/0.53.66** 与源码一致；真机与模拟器都装 214。
+- **首屏**：`Detecting similar groups from 28448 images` 22:20:10.113 → `Detected 214 similar groups` 22:20:10.516 = **0.4 秒**（r242 是 25.5 秒），页面立刻「240 对」。
+- **后台进度**：细条 `后台补算指纹 0 / 22,448 · 不影响使用` 真实推进 `3,000 → 4,500 → 6,000 → 7,500 → 9,000 → 10,500 → … → 22,448`；`HashBackfillWorker: backfill 22448 / 22448` 与 prefs `running / done / total` 三者一致；约 **5 分钟**（22:20:10 → 22:25:08）算完，之后 `running=false, done=total=22448`。
+- **组数稳定**：算完后两次冷启动都 `Detected 718 similar groups` / 页面「786 对」，细条自动消失、Worker 无重复解码；缓存 `status_` **28448** 条 = 全库图片数。
+- **深浅截图**：真机浅色 `r243_phone_progress.png`（真实进度）；模拟器深色 `r243_dark_progress.png` 用注入 `running=true` 的演示状态截 UI 外观（真实进度由真机实证），验完删除注入文件、恢复深色主题。
+⚠️ **通知未发出**：真机 `POST_NOTIFICATIONS granted=false`，`canNotify` 按设计静默跳过；「开启通知」只挂在细条上、算完就消失 ⇒ 常驻授权入口待拍板。⚠️ 真机深色主题未切（未改用户系统主题）。

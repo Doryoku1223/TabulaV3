@@ -1,5 +1,9 @@
 package com.tabula.v3.ui.screens
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -34,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -53,6 +58,10 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.liangqing.photos.hash.HashBackfillScheduler
+import com.liangqing.photos.nas.NasNotifier
+import com.tabula.v3.data.cache.HashBackfillPolicy
+import com.tabula.v3.data.cache.HashBackfillProgress
 import com.tabula.v3.data.cache.ImageHashCache
 import com.tabula.v3.data.model.ImageFile
 import com.tabula.v3.data.model.PairScrollPolicy
@@ -66,6 +75,8 @@ import com.tabula.v3.ui.components.ViewerSwipePolicy
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.theme.TabulaColors
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -110,6 +121,26 @@ fun DuplicateListScreen(
     var hintName by remember { mutableStateOf<String?>(null) }
     var fullOpen by remember { mutableStateOf(false) }
     var fullStartIndex by remember { mutableIntStateOf(0) }
+
+    // r243：后台补算进度（Worker 写、页面每秒读一次），顶部细条据此显示，算完自动消失。
+    val backfillStore = remember { HashBackfillProgress(context) }
+    val backfill by produceState(initialValue = backfillStore.snapshot(), key1 = Unit) {
+        while (isActive) {
+            value = backfillStore.snapshot()
+            delay(1000L)
+        }
+    }
+
+    // 用户拍板「算完发系统通知」：真机实测 POST_NOTIFICATIONS 默认未授权，
+    // 复用 r200 NasSyncScreen 同款运行时申请；拒绝也不拦补算，Worker 里 canNotify 再判一次。
+    var notifyGranted by remember { mutableStateOf(NasNotifier.canNotify(context)) }
+    val notificationPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { notifyGranted = NasNotifier.canNotify(context) }
+
+    // r243「进页增量」：新拍的照片在这里补排一次；Worker 自己核 pending，
+    // 全部算完时只查一次 MediaStore 就安静返回，不会重复解码。
+    LaunchedEffect(Unit) { HashBackfillScheduler.enqueueIfNeeded(context) }
 
     LaunchedEffect(images.isNotEmpty(), scanTick) {
         if (images.isEmpty()) return@LaunchedEffect
@@ -203,6 +234,62 @@ fun DuplicateListScreen(
                     fontSize = LqFont.Caption,
                     modifier = Modifier.align(Alignment.CenterEnd)
                 )
+            }
+        }
+
+        // r243 用户拍板的「A 顶部细条」：不占图片高度、显示真实进度、算完自动隐藏。
+        // 后台在跑但还没算完时才出现；没权限/空库时 Worker 会 fail()，这里不显示。
+        if (backfill.running && !HashBackfillPolicy.isComplete(backfill.done, backfill.total)) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .background(topBarColor)
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+            ) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = HashBackfillPolicy.progressText(backfill.done, backfill.total),
+                        color = secondaryTextColor,
+                        fontSize = LqFont.Caption,
+                        maxLines = 1,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (!notifyGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        Text(
+                            text = "开启通知",
+                            color = accentColor,
+                            fontSize = LqFont.Caption,
+                            modifier = Modifier
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) { notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS) }
+                                .padding(start = 8.dp)
+                        )
+                    }
+                }
+                Spacer(Modifier.height(5.dp))
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(if (LocalIsDarkTheme.current) Color(0xFF3A3A3C) else Color(0xFFE5E5EA))
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth(
+                                HashBackfillPolicy.progress(backfill.done, backfill.total)
+                                    .coerceAtLeast(0.001f)
+                            )
+                            .height(3.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(accentColor)
+                    )
+                }
             }
         }
 

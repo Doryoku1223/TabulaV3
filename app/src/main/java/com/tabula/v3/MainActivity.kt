@@ -505,6 +505,9 @@ fun TabulaApp(
     var featureMetaReady by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
+        // r243「一次性补存量」：冷启动排一次后台指纹补算。页面只读已有指纹立刻出结果，
+        // 不再像 r242 那样在聚类前同步等 25 秒；重复排队由 Worker 的 running 标记挡住。
+        com.liangqing.photos.hash.HashBackfillScheduler.enqueueIfNeeded(context)
         val meta = withContext(Dispatchers.IO) {
             mediaFeatures.warmUp()
             mediaFeatures.meta()

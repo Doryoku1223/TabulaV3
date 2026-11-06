@@ -1,13 +1,9 @@
 package com.tabula.v3.data.repository
 
 import android.content.Context
-import com.tabula.v3.data.cache.HashCachePolicy
 import com.tabula.v3.data.cache.ImageHashCache
 import com.tabula.v3.data.model.ImageFile
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 
@@ -64,7 +60,6 @@ class SimilarGroupDetector(
         const val LARGE_GROUP_THRESHOLD = SimilarPairPolicy.LARGE_GROUP_THRESHOLD
         
         /** 并发计算哈希的批次大小 */
-        private const val HASH_COMPUTE_BATCH_SIZE = 10
     }
     
     /**
@@ -222,96 +217,22 @@ class SimilarGroupDetector(
     }
     
     /**
-     * 确保所有图片的 pHash 已计算
-     * 
-     * @return Map<imageId, hash?>，hash 为 null 表示计算失败
+     * 读取已缓存的 dHash（r243 起只读，不再在聚类前同步计算）。
+     *
+     * r242 把重算挡在聚类前的同步路径里，真机实测每轮 1500 张要等 25 秒、
+     * 20592 张要约 14 轮，而且组数每轮都在变。用户 2026-11-06 拍板改后台异步：
+     * 这里只读已有指纹、立刻出结果，缺的交给 HashBackfillWorker 补算。
+     * 指纹还没算好时，SimilarPairPolicy 的「字节数 + 分辨率全等」硬兜底
+     * 仍能让真副本成对出现，所以后台没跑完之前页面也不会空。
+     *
+     * @return Map<key, hash?>，hash 为 null 表示这条还没算或算失败
      */
     suspend fun ensureHashesComputed(
         images: List<ImageFile>
     ): Map<String, Long?> = withContext(Dispatchers.IO) {
         if (images.isEmpty()) return@withContext emptyMap()
-        
-        val imageKeys = images.map { it.key }
-        
-        // Step 1: 批量查询已缓存的哈希
-        val cached = hashCache.getHashesBatch(imageKeys)
-        
-        // Step 2: 找出需要计算的图片。r242 / G18：旧版本的失败记录已由
-        // ImageHashCache.migrateStaleFailures() 整体清掉；当前版本算失败的不再反复重试，
-        // 判定统一收在 HashCachePolicy，不在这里长第二份规则。
-        val needCompute = images.filter { img ->
-            HashCachePolicy.needsRecompute(cached[img.key]?.status, hashCache.cacheVersion)
-        }
-
-        // r242：一次重算几万张会把首屏卡死，本轮只处理预算内的一批；没算完的不写回，
-        // 下次打开接着算（渐进式修复）。真机 51307 条失败缓存就是在这一步被慢慢消化的。
-        val budget = HashCachePolicy.computeBudget(needCompute.size)
-        val thisRun = needCompute.take(budget)
-        val deferred = needCompute.size - budget
-        android.util.Log.d(
-            TAG,
-            "Need to compute hash for ${needCompute.size} images, this run $budget, deferred $deferred"
-        )
-        
-        // Step 3: 并发计算哈希（分批处理避免内存压力）
-        val newResults = mutableMapOf<String, PerceptualHash.HashResult>()
-        
-        if (thisRun.isNotEmpty()) {
-            try {
-                thisRun.chunked(HASH_COMPUTE_BATCH_SIZE).forEach { batch ->
-                    val batchResults = batch.map { img ->
-                        async {
-                            try {
-                                img.key to PerceptualHash.computeDHash(context, img.uri)
-                            } catch (e: CancellationException) {
-                                throw e  // 重新抛出取消异常
-                            } catch (e: Exception) {
-                                // 单张图片计算失败不影响其他图片
-                                android.util.Log.w(TAG, "Hash compute failed for ${img.displayName}: ${e.message}")
-                                img.key to PerceptualHash.HashResult.Failed(e.message ?: "Unknown error")
-                            }
-                        }
-                    }.awaitAll()
-                    
-                    batchResults.forEach { (id, result) ->
-                        newResults[id] = result
-                        // r242 / G18：真机 dHash 曾 51307 条全失败但缓存里只记 status，
-                        // 失败原因从没露出来过。这里把 reason 打进 logcat，下一轮真机能直接定位。
-                        if (result is PerceptualHash.HashResult.Failed) {
-                            android.util.Log.w(TAG, "r242 dHash failed for $id: ${result.reason}")
-                        }
-                    }
-                }
-                
-                // Step 4: 批量保存新计算的哈希
-                hashCache.saveHashesBatch(newResults)
-            } catch (e: CancellationException) {
-                // 协程取消时重新抛出，让上层正确处理
-                android.util.Log.d(TAG, "Hash computation cancelled")
-                throw e
-            } catch (e: Exception) {
-                // 其他异常记录日志但不中断流程
-                android.util.Log.e(TAG, "Hash computation error: ${e.message}", e)
-            }
-        }
-        
-        // Step 5: 合并结果返回
-        val result = mutableMapOf<String, Long?>()
-        
-        // 已缓存的
-        for ((imageId, cachedHash) in cached) {
-            result[imageId] = cachedHash.hash
-        }
-        
-        // 新计算的
-        for ((imageId, hashResult) in newResults) {
-            result[imageId] = when (hashResult) {
-                is PerceptualHash.HashResult.Success -> hashResult.hash
-                is PerceptualHash.HashResult.Failed -> null
-            }
-        }
-        
-        result
+        val cached = hashCache.getHashesBatch(images.map { it.key })
+        cached.mapValues { (_, value) -> value.hash }
     }
     
     /**
