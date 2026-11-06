@@ -70,6 +70,7 @@ import com.tabula.v3.ui.util.HapticFeedback
 import com.tabula.v3.data.model.CleanupScope
 import com.tabula.v3.data.model.CleanupScopeFilter
 import com.tabula.v3.data.model.TimePreset
+import com.tabula.v3.data.model.TimePeriod
 import com.tabula.v3.ui.util.resolveAlbumCleanupImages
 import com.tabula.v3.ui.components.quickaction.QuickActionButton
 import com.tabula.v3.ui.components.quickaction.rememberSafeArea
@@ -276,7 +277,14 @@ fun DeckScreen(
      * 面板拿的是未筛的原始列表、自己再筛一次用于显示；两边用的是同一个 `CleanupScopeFilter`，
      * 所以结果天然一致。
      */
-    var cleanupScope by remember { mutableStateOf(CleanupScope()) }
+    // r222：月份 Tab 选中的时间段持久化——冷启动从 prefs 恢复（重开 App 还在，决策④）。
+    var cleanupScope by remember {
+        val restored = TimePeriod.deserialize(appPreferences.cleanupPeriodsRaw)
+        mutableStateOf(
+            if (restored.isEmpty()) CleanupScope()
+            else CleanupScope(time = TimePreset.RANGE, periods = restored)
+        )
+    }
     val cleanupPool = remember(allImagesForCleanup, cleanupScope, featureVersion) {
         if (cleanupScope.isDefault) {
             allImagesForCleanup
@@ -312,7 +320,6 @@ fun DeckScreen(
     // 月份专清状态
     var selectedCleanupMonth by remember { mutableStateOf<MonthInfo?>(null) }
     // 月份专清多选：勾选几个月合批整理（单选走原路径，多月造虚拟图集合批）
-    var selectedCleanupMonths by remember { mutableStateOf<List<MonthInfo>>(emptyList()) }
     var isMonthCleanupMode by remember { mutableStateOf(false) }  // 区分图集清理和月份清理
 
     // ========== NAS 清单整理模式 ==========
@@ -1853,8 +1860,7 @@ fun DeckScreen(
                 onAlbumCleanupModeChange(false)
                 onSelectedCleanupAlbumChange(null)
                 selectedCleanupAlbumIds = emptySet()
-                selectedCleanupMonth = null  // 重置月份选择
-                selectedCleanupMonths = emptyList()  // 重置月份多选
+                selectedCleanupMonth = null  // 重置月份选择（单选路径，r222 第 3 轮清理）
                 isMonthCleanupMode = false   // 重置月份清理模式标识
                 currentCleanupBatch = null
                 lastSavedIndex = -1
@@ -1922,58 +1928,26 @@ fun DeckScreen(
                 onSelectedCleanupAlbumChange(album)
                 startAlbumCleanup(album, forceReset = true)
             },
-            // 月份专清参数（多选：勾选几个月合批整理）
+            // 月份专清（r222 第 2 轮：三级下钻，选择落 scope.periods；开始=整个范围的虚拟图集，
+            // 与多月合批同路，引擎按 album id 记账。cleanupPool 已按 scope 筛过，与按钮张数同源）
             allImages = allImagesForCleanup,
-            selectedMonthIds = selectedCleanupMonths.map { it.id }.toSet(),
-            onToggleMonth = { monthInfo ->
-                selectedCleanupMonths = if (monthInfo in selectedCleanupMonths) {
-                    selectedCleanupMonths - monthInfo
-                } else {
-                    selectedCleanupMonths + monthInfo
-                }
-            },
-            onStartMonthCleanup = {
+            onStartPeriodsCleanup = {
                 when {
-                    selectedCleanupMonths.isEmpty() -> {
-                        // r204：月历框了日期范围、没点整月 —— 开始的就是整个范围。
-                        // cleanupPool 已按 cleanupScope 筛过，与月历回执/按钮张数同源。
-                        if (cleanupScope.time == TimePreset.RANGE && cleanupPool.isNotEmpty()) {
-                            val merged = Album(
-                                id = "range:${cleanupScope.rangeStartMillis}-${cleanupScope.rangeEndMillis}",
-                                name = "范围 " + (CalendarRangePolicy.formatRangeFromMillis(
-                                    cleanupScope.rangeStartMillis, cleanupScope.rangeEndMillis
-                                ) ?: "已选日期"),
-                                imageCount = cleanupPool.size
-                            )
-                            startAlbumCleanup(merged, forceReset = false, imagesOverride = cleanupPool)
-                        } else if (cleanupScope.time == TimePreset.RANGE) {
-                            Toast.makeText(context, "这个范围里没有可整理的照片", Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                    selectedCleanupMonths.size == 1 ->
-                        startMonthCleanup(selectedCleanupMonths.first(), forceReset = false)
+                    cleanupScope.periods.isEmpty() -> Unit
+                    cleanupPool.isEmpty() ->
+                        Toast.makeText(context, "这个范围里没有可整理的照片", Toast.LENGTH_SHORT).show()
                     else -> {
-                        // 多月合批：造虚拟 Album 走图集合批同一路（引擎按 album id 记账，断点互不干扰）
-                        val images = selectedCleanupMonths
-                            .flatMap { it.images }
-                            .distinctBy { it.key }
-                        if (images.isEmpty()) {
-                            Toast.makeText(context, "选中的月份里没有可整理的照片", Toast.LENGTH_SHORT).show()
-                        } else {
-                            val merged = Album(
-                                id = "multi-month:" + selectedCleanupMonths.map { it.id }.sorted().joinToString(","),
-                                name = "已选 ${selectedCleanupMonths.size} 个月份",
-                                imageCount = images.size
-                            )
-                            startAlbumCleanup(merged, forceReset = false, imagesOverride = images)
-                        }
+                        val labels = cleanupScope.periods.joinToString("、") { it.label() }
+                        val merged = Album(
+                            id = "range:periods:" + cleanupScope.periods
+                                .joinToString(";") { "${it.year}|${it.month}|${it.dayLo}|${it.dayHi}" },
+                            name = if (cleanupScope.periods.size == 1) "范围 $labels"
+                            else "范围 $labels 等 ${cleanupScope.periods.size} 段",
+                            imageCount = cleanupPool.size
+                        )
+                        startAlbumCleanup(merged, forceReset = false, imagesOverride = cleanupPool)
                     }
                 }
-            },
-            onResetAndStartMonthCleanup = { month ->
-                // 重置并重新开始月份清理（用于已完成的月份）
-                selectedCleanupMonth = month
-                startMonthCleanup(month, forceReset = true)
             },
             // 面板拿未筛的原始列表自己算显示用的张数；实际进牌堆的池子在 cleanupPool 那一处筛。
             // 两边共用 CleanupScopeFilter，所以"面板说多少"与"进去多少张"必然一致。

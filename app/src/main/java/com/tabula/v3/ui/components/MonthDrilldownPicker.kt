@@ -1,0 +1,568 @@
+package com.tabula.v3.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import com.tabula.v3.data.model.ImageFile
+import com.tabula.v3.data.model.TimePeriod
+import com.tabula.v3.ui.theme.LqFont
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.util.Calendar
+
+/**
+ * r222 第 2 轮：月份 Tab 三级下钻选择器（用户确认的原型形态）。
+ *
+ * 三级三种形态、零横滑：
+ * - **年＝横条列表**：年份大字 + 12 根月度柱（柱高=该月张数分布）+ 「N 张 / 含视频 n」；点行展开/收起该年。
+ * - **月＝4×3 沉浸封面网格**：封面铺满整格、月份数字叠加、底部「N 张/含视频」；空月沉底半透明；
+ *   点选＝多选整月（实心✓），月内有日段显示淡点；展开中的月蓝底描边。
+ * - **日＝热力小格日历**：格底蓝色深浅=当天张数；点一天=选/取消单日，长按拖选=该月重设一段
+ *   （r204 手势三态：普通滑动不消费，交给外层滚动）。
+ *
+ * 选择结果全部落进 [TimePeriod] 并集，经 normalize 规整后回调；持久化由调用方负责
+ * （AppPreferences.cleanupPeriodsRaw，重开 App 恢复）。
+ *
+ * G3 封面策略：年/月/日封面在**一次全库聚合**里算好（每桶取第一张非视频图）并整表 remember，
+ * 切年/切月不重算聚合；Coil 用 `.size()` 降采样解码（等效 mini thumbnail 的成本），
+ * 同 URI 命中 Coil 内存缓存 —— 不闪、不重复解码。
+ */
+internal class DayAgg(val count: Int, val cover: String?)
+
+internal class MonthAgg(val total: Int, val videos: Int, val cover: String?, val days: Map<Int, DayAgg>)
+
+internal class YearAgg(val total: Int, val videos: Int, val months: Map<Int, MonthAgg>)
+
+/** 全库一次性聚合：年 → 月 → 日 的张数/视频数/封面。纯函数，可单测。 */
+internal object MonthDrillAgg {
+    fun build(images: List<ImageFile>): Map<Int, YearAgg> {
+        val cal = Calendar.getInstance()
+        class Acc { var total = 0; var videos = 0; var cover: String? = null }
+        val years = HashMap<Int, Acc>()
+        val months = HashMap<Long, Acc>()
+        val days = HashMap<Long, HashMap<Int, DayAgg>>()
+        for (img in images) {
+            cal.timeInMillis = img.dateModified
+            val y = cal.get(Calendar.YEAR)
+            val m = cal.get(Calendar.MONTH) + 1
+            val d = cal.get(Calendar.DAY_OF_MONTH)
+            val yAcc = years.getOrPut(y) { Acc() }
+            val mKey = y * 100L + m
+            val mAcc = months.getOrPut(mKey) { Acc() }
+            yAcc.total++; mAcc.total++
+            val uri = img.uri.toString()
+            if (img.isVideo) { yAcc.videos++; mAcc.videos++ }
+            else {
+                // 封面只取图片（r204 教训：视频 URI 过不了 BitmapFactory），各桶取第一张
+                if (yAcc.cover == null) yAcc.cover = uri
+                if (mAcc.cover == null) mAcc.cover = uri
+            }
+            val dMap = days.getOrPut(y * 10000L + m * 100L) { HashMap() }
+            val old = dMap[d]
+            dMap[d] = if (old == null) DayAgg(1, if (!img.isVideo) uri else null)
+            else DayAgg(old.count + 1, old.cover ?: if (!img.isVideo) uri else null)
+        }
+        val out = LinkedHashMap<Int, YearAgg>()
+        years.keys.sortedDescending().forEach { y ->
+            val yAcc = years.getValue(y)
+            val yMonths = LinkedHashMap<Int, MonthAgg>()
+            for (m in 1..12) {
+                val mAcc = months[y * 100L + m] ?: continue
+                val dMap = days[y * 10000L + m * 100L] ?: continue
+                yMonths[m] = MonthAgg(mAcc.total, mAcc.videos, mAcc.cover, dMap)
+            }
+            out[y] = YearAgg(yAcc.total, yAcc.videos, yMonths)
+        }
+        return out
+    }
+}
+
+@Composable
+fun MonthDrilldownPicker(
+    images: List<ImageFile>,
+    nowMillis: Long,
+    periods: List<TimePeriod>,
+    isDarkTheme: Boolean,
+    accentColor: Color,
+    textColor: Color,
+    secondaryTextColor: Color,
+    onPeriodsChange: (List<TimePeriod>) -> Unit
+) {
+    val context = LocalContext.current
+    val cardColor = if (isDarkTheme) Color(0xFF1C1C1E) else Color(0xFFF2F2F7)
+    val cellColor = if (isDarkTheme) Color(0xFF2C2C2E) else Color.White
+    val rangeFill = if (isDarkTheme) Color(0xFF123A5E) else Color(0xFFE6F1FB)
+
+    val agg by produceState(initialValue = emptyMap<Int, YearAgg>(), key1 = images) {
+        value = withContext(Dispatchers.Default) { MonthDrillAgg.build(images) }
+    }
+    val nowCal = remember(nowMillis) { Calendar.getInstance().apply { timeInMillis = nowMillis } }
+    val currentYear = nowCal.get(Calendar.YEAR)
+
+    // 展开状态：优先恢复到已选段的年/月（持久化重开后的体验），否则最新有照片的年。
+    var expandedYear by remember {
+        mutableStateOf<Int?>(
+            periods.minByOrNull { it.year * 12 + it.month }?.year
+                ?: currentYear
+        )
+    }
+    var expandedMonth by remember {
+        mutableStateOf<Int?>(
+            periods.minByOrNull { it.year * 12 + it.month }
+                ?.takeIf { it.year == expandedYear }?.month
+        )
+    }
+
+    fun toggleWholeMonth(y: Int, m: Int) {
+        val hasAny = periods.any { it.year == y && it.month == m }
+        onPeriodsChange(
+            if (hasAny) TimePeriod.normalize(periods.filterNot { it.year == y && it.month == m })
+            else TimePeriod.normalize(periods + TimePeriod.wholeMonth(y, m))
+        )
+    }
+
+    fun tapDay(y: Int, m: Int, day: Int) {
+        val hit = periods.firstOrNull { it.year == y && it.month == m && day in it.dayLo..it.dayHi }
+        onPeriodsChange(
+            if (hit != null) {
+                // 已覆盖：拆段移除该日（3-7 点 5 → 3-4 + 6-7；单日段整段消失）
+                val replacement = buildList {
+                    if (hit.dayLo < day) add(TimePeriod.days(y, m, hit.dayLo, day - 1))
+                    if (day < hit.dayHi) add(TimePeriod.days(y, m, day + 1, hit.dayHi))
+                }
+                TimePeriod.normalize(periods.filterNot { it == hit } + replacement)
+            } else {
+                TimePeriod.normalize(periods + TimePeriod.days(y, m, day, day))
+            }
+        )
+    }
+
+    fun dragDays(y: Int, m: Int, lo: Int, hi: Int) {
+        // 拖选 = 该月所有段重设为这一段（与确认原型一致）
+        onPeriodsChange(
+            TimePeriod.normalize(periods.filterNot { it.year == y && it.month == m } + TimePeriod.days(y, m, lo, hi))
+        )
+    }
+
+    // ── 标签回显（G1）：每段一枚可单独删除的 chip ──
+    if (periods.isNotEmpty()) {
+        Column(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+            TimePeriod.normalize(periods).forEach { p ->
+                Row(
+                    modifier = Modifier
+                        .padding(vertical = 2.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(accentColor.copy(alpha = 0.14f))
+                        .padding(start = 10.dp, end = 4.dp, top = 3.dp, bottom = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(text = p.label(), color = textColor, fontSize = LqFont.Micro)
+                    Text(
+                        text = "✕",
+                        color = Color.White,
+                        fontSize = LqFont.Micro,
+                        modifier = Modifier
+                            .padding(start = 5.dp)
+                            .clip(RoundedCornerShape(9.dp))
+                            .background(accentColor)
+                            .clickable(
+                                indication = null,
+                                interactionSource = remember { MutableInteractionSource() }
+                            ) { onPeriodsChange(TimePeriod.normalize(periods.filterNot { it == p })) }
+                            .padding(horizontal = 5.dp, vertical = 1.dp)
+                    )
+                }
+            }
+        }
+    }
+
+    // ── 年层 ──
+    Column(Modifier.fillMaxWidth()) {
+        val years = (agg.keys + currentYear).distinct().sortedDescending()
+        years.forEach { y ->
+            val yAgg = agg[y]
+            val expanded = y == expandedYear
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 3.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (expanded) accentColor.copy(alpha = 0.12f) else cardColor)
+                    .clickable(
+                        indication = null,
+                        interactionSource = remember { MutableInteractionSource() }
+                    ) {
+                        expandedYear = if (expanded) null else y
+                        expandedMonth = null
+                    }
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = y.toString(),
+                    color = if (expanded) accentColor else textColor,
+                    fontSize = LqFont.Callout,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(end = 6.dp)
+                )
+                // 12 根柱：柱高 = 该月张数（当年分布一眼可见）
+                Row(
+                    modifier = Modifier.weight(1f).height(30.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    val maxCount = (yAgg?.months?.values?.maxOfOrNull { it.total } ?: 0).coerceAtLeast(1)
+                    for (m in 1..12) {
+                        val c = yAgg?.months?.get(m)?.total ?: 0
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(if (c == 0) 2.dp else (4.dp + 24.dp * c / maxCount))
+                                .clip(RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp))
+                                .background(
+                                    if (c == 0) secondaryTextColor.copy(alpha = 0.25f)
+                                    else accentColor.copy(alpha = 0.75f)
+                                )
+                        )
+                    }
+                }
+                Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(start = 8.dp)) {
+                    Text(
+                        text = "${yAgg?.total ?: 0} 张",
+                        color = textColor,
+                        fontSize = LqFont.Caption,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        text = "含视频 ${yAgg?.videos ?: 0}",
+                        color = secondaryTextColor,
+                        fontSize = LqFont.Micro
+                    )
+                }
+            }
+
+            // ── 月层：展开年的 4×3 沉浸封面网格（空月沉底）──
+            if (expanded) {
+                val monthsOfYear = yAgg?.months ?: emptyMap()
+                val order = (1..12).filter { monthsOfYear.containsKey(it) } +
+                    (1..12).filter { !monthsOfYear.containsKey(it) }
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp, bottom = 6.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(cardColor)
+                        .padding(6.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        order.chunked(4).forEach { rowMonths ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                rowMonths.forEach { m ->
+                                    val mAgg = monthsOfYear[m]
+                                    val selected = periods.any { it.year == y && it.month == m && it.isWholeMonth }
+                                    val hasAny = periods.any { it.year == y && it.month == m }
+                                    val isOpen = expandedMonth == m
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .aspectRatio(1f / 1.12f)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(
+                                                when {
+                                                    selected -> accentColor
+                                                    mAgg == null -> secondaryTextColor.copy(alpha = 0.15f)
+                                                    else -> cellColor
+                                                }
+                                            )
+                                            .padding(if (selected) 2.dp else 0.dp)
+                                            .clickable(
+                                                indication = null,
+                                                interactionSource = remember { MutableInteractionSource() }
+                                            ) {
+                                                if (mAgg != null) {
+                                                    toggleWholeMonth(y, m)
+                                                    expandedMonth = if (isOpen && !hasAny) null else m
+                                                }
+                                            }
+                                    ) {
+                                        val cover = mAgg?.cover
+                                        if (cover != null) {
+                                            AsyncImage(
+                                                model = ImageRequest.Builder(context)
+                                                    .data(cover)
+                                                    .size(160) // G3：降采样解码
+                                                    .crossfade(false)
+                                                    .build(),
+                                                contentDescription = null,
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier.fillMaxSize()
+                                            )
+                                            Box(
+                                                Modifier
+                                                    .fillMaxSize()
+                                                    .background(Color.Black.copy(alpha = 0.32f))
+                                            )
+                                        }
+                                        Text(
+                                            text = "${m}月",
+                                            color = if (mAgg != null) Color.White else secondaryTextColor,
+                                            fontSize = LqFont.Body,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier
+                                                .align(Alignment.TopStart)
+                                                .padding(6.dp)
+                                        )
+                                        if (selected) {
+                                            Text(
+                                                text = "✓",
+                                                color = Color.White,
+                                                fontSize = LqFont.Caption,
+                                                textAlign = TextAlign.Center,
+                                                modifier = Modifier
+                                                    .align(Alignment.TopEnd)
+                                                    .padding(4.dp)
+                                                    .clip(RoundedCornerShape(9.dp))
+                                                    .background(accentColor)
+                                                    .padding(horizontal = 5.dp)
+                                            )
+                                        } else if (hasAny) {
+                                            Text(
+                                                text = "•",
+                                                color = Color.White,
+                                                fontSize = LqFont.Callout,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.align(Alignment.TopEnd).padding(top = 2.dp, end = 6.dp)
+                                            )
+                                        }
+                                        Text(
+                                            text = if (mAgg == null) "—"
+                                            else "${mAgg.total} 张\n含视频 ${mAgg.videos}",
+                                            color = if (mAgg != null) Color.White else secondaryTextColor,
+                                            fontSize = LqFont.Micro,
+                                            lineHeight = LqFont.Micro * 1.3f,
+                                            modifier = Modifier
+                                                .align(Alignment.BottomStart)
+                                                .padding(6.dp)
+                                        )
+                                        if (isOpen) {
+                                            Box(
+                                                Modifier
+                                                    .fillMaxSize()
+                                                    .padding(1.dp)
+                                                    .clip(RoundedCornerShape(9.dp))
+                                                    .background(Color.Transparent)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // ── 日层：展开月的热力日历 ──
+                    val m = expandedMonth
+                    val monthAgg = m?.let { monthsOfYear[it] }
+                    if (m != null && monthAgg != null) {
+                        CalendarDayGrid(
+                            year = y,
+                            month = m,
+                            days = monthAgg.days,
+                            cellColor = cellColor,
+                            rangeFill = rangeFill,
+                            accentColor = accentColor,
+                            textColor = textColor,
+                            secondaryTextColor = secondaryTextColor,
+                            periods = periods,
+                            onTapDay = { day -> tapDay(y, m, day) },
+                            onDragDays = { lo, hi -> dragDays(y, m, lo, hi) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** r222：日层日历格。手势三态复用 r204 先例：点一下单日、长按拖选一段、普通滑动不消费。 */
+@Composable
+private fun CalendarDayGrid(
+    year: Int,
+    month: Int,
+    days: Map<Int, DayAgg>,
+    cellColor: Color,
+    rangeFill: Color,
+    accentColor: Color,
+    textColor: Color,
+    secondaryTextColor: Color,
+    periods: List<TimePeriod>,
+    onTapDay: (Int) -> Unit,
+    onDragDays: (Int, Int) -> Unit
+) {
+    val context = LocalContext.current
+    val total = TimePeriod.daysInMonth(year, month)
+    val firstWeekday = remember(year, month) {
+        Calendar.getInstance().apply { clear(); set(year, month - 1, 1) }.get(Calendar.DAY_OF_WEEK) - 1
+    }
+    var gridPx by remember { mutableStateOf(IntSize.Zero) }
+    var dragStart by remember { mutableStateOf<Int?>(null) }
+    var dragCur by remember { mutableStateOf<Int?>(null) }
+
+    fun dayAt(position: androidx.compose.ui.geometry.Offset, size: IntSize): Int? {
+        if (size.width <= 0 || size.height <= 0) return null
+        val rows = ((total + firstWeekday) + 6) / 7
+        val col = (position.x / (size.width / 7f)).toInt().coerceIn(0, 6)
+        val row = (position.y / (size.height.toFloat() / rows)).toInt().coerceIn(0, rows - 1)
+        val idx = row * 7 + col - firstWeekday
+        return if (idx in 0 until total) idx + 1 else null
+    }
+
+    fun periodAt(day: Int): TimePeriod? =
+        periods.firstOrNull { it.year == year && it.month == month && day in it.dayLo..it.dayHi }
+
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        Row(Modifier.fillMaxWidth()) {
+            listOf("日", "一", "二", "三", "四", "五", "六").forEach { w ->
+                Text(
+                    text = w, color = secondaryTextColor, fontSize = LqFont.Micro,
+                    modifier = Modifier.weight(1f), textAlign = TextAlign.Center
+                )
+            }
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 3.dp)
+                .onGloballyPositioned { gridPx = it.size }
+                .pointerInput(days, periods) {
+                    detectTapGestures { pos ->
+                        dayAt(pos, gridPx)?.let { onTapDay(it) }
+                    }
+                }
+                .pointerInput(days, periods) {
+                    detectDragGesturesAfterLongPress(
+                        onDragStart = { pos ->
+                            dragStart = dayAt(pos, gridPx)
+                            dragCur = dragStart
+                        },
+                        onDrag = { change, _ ->
+                            change.consume()
+                            dayAt(change.position, gridPx)?.let { dragCur = it }
+                        },
+                        onDragEnd = {
+                            val lo = listOfNotNull(dragStart, dragCur).minOrNull()
+                            val hi = listOfNotNull(dragStart, dragCur).maxOrNull()
+                            if (lo != null && hi != null) onDragDays(lo, hi)
+                            dragStart = null; dragCur = null
+                        },
+                        onDragCancel = { dragStart = null; dragCur = null }
+                    )
+                },
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            val cells: List<Int?> = List(firstWeekday) { null } + (1..total).toList()
+            cells.chunked(7).forEach { week ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    week.forEach { d ->
+                        if (d == null) {
+                            Box(Modifier.weight(1f).height(56.dp))
+                        } else {
+                            val dAgg = days[d]
+                            val inRange = periodAt(d) != null
+                            val heat = dAgg?.let { a ->
+                                val t = (a.count / 22f).coerceIn(0f, 1f)
+                                accentColor.copy(alpha = 0.10f + t * 0.30f)
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(56.dp)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(
+                                        when {
+                                            dAgg == null -> Color.Transparent
+                                            inRange -> rangeFill
+                                            heat != null -> heat
+                                            else -> cellColor
+                                        }
+                                    )
+                            ) {
+                                val cover = dAgg?.cover
+                                if (cover != null) {
+                                    AsyncImage(
+                                        model = ImageRequest.Builder(context)
+                                            .data(cover)
+                                            .size(96) // G3
+                                            .crossfade(false)
+                                            .build(),
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(36.dp)
+                                            .clip(RoundedCornerShape(6.dp))
+                                    )
+                                }
+                                Text(
+                                    text = d.toString(),
+                                    color = if (dAgg == null) secondaryTextColor else textColor,
+                                    fontSize = LqFont.Micro,
+                                    modifier = Modifier.align(Alignment.TopEnd).padding(3.dp)
+                                )
+                                val c = dAgg?.count ?: 0
+                                if (c > 0) {
+                                    Text(
+                                        text = c.toString(),
+                                        color = if (inRange) textColor else secondaryTextColor,
+                                        fontSize = LqFont.Micro,
+                                        modifier = Modifier.align(Alignment.BottomStart).padding(3.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    // 补齐尾行空格
+                    repeat(7 - week.size) { Box(Modifier.weight(1f).height(56.dp)) }
+                }
+            }
+        }
+        Text(
+            text = "点一天选/取消 · 长按拖选一段（覆盖该月已选日段）",
+            color = secondaryTextColor,
+            fontSize = LqFont.Micro,
+            modifier = Modifier.padding(top = 5.dp)
+        )
+    }
+}

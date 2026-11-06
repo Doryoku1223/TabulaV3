@@ -3821,3 +3821,16 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
 - **门禁**：GATE PASS **744/0/0/8**（+8）、全量 dex `DeckScreen` **242 不变**、全 dex 无函数超 250、`aapt2` **197 / 0.53.49-liangqing** 与源码一致；模拟器装机冒烟 0 崩溃（数据层无 UI 变化不跑双主题）。
 - **第 2 轮待做**：三级下钻 UI（年行/月网格/日热力日历按原型）、月层多选→periods、旧 selectedCleanupMonths 与 MonthCalendarCard 退役、G3 封面策略（mini thumbnail+内存缓存）、固定区精简（隐藏时间 chip 行）。第 3 轮：打磨+持久化回归+双主题。
 - 出货包 两清-r222-时间段数据层-0.53.49.apk（**包内实测** versionCode 197 / 0.53.49-liangqing）。
+
+## 223（2026-11-06）r222 第 2 轮：月份 Tab 三级下钻 UI（198/0.53.50）
+
+- **落地**（按用户确认的原型，全部形态）：
+  1. **新 `MonthDrilldownPicker.kt`**：年横条列表（年份大字 + 12 根月度柱=该月张数分布 + 「N 张/含视频」）→ 月 4×3 沉浸封面网格（封面铺满+月份数字叠加+「N 张/含视频」，点选=多选整月，空月沉底半透明，月内日段显示「•」淡标）→ 日热力小格日历（格底蓝深浅=当天张数，点一天=选/取消+**拆段**，长按拖选=该月重设一段，r204 手势三态）。G1 标签回显 chips（每段一枚可单独 ✕）；G3 封面策略=全库一次聚合（MonthDrillAgg：年/月/日各桶第一张非视频图，r204 视频封面教训沿用）+ Coil `.size()` 降采样+内存缓存。
+  2. **`AlbumCleanupScopePage`**：MONTH 分支整体换新 UI；旧「月份列表/MonthCleanupItem/MonthCalendarCard/pendingResetMonth 弹窗」退役；参数族收敛（删 selectedMonthIds/onToggleMonth/onStartMonthCleanup/onResetAndStartMonthCleanup，加 onStartPeriodsCleanup）；固定区精简（决策②）：月份 Tab 隐藏时间 chip 行（skipTimeRow），快筛（全部/今天/往年今日/随机一天）收进「筛选⚙」折叠条，「全部」同时清 periods+prefs。
+  3. **`DeckScreen`**：onStartPeriodsCleanup=periods 虚拟图集（id="range:periods:…", imagesOverride=cleanupPool，与多月合批同路）；**启动恢复**（决策④闭环）：cleanupScope 初始化从 `appPreferences.cleanupPeriodsRaw` deserialize，非空 → RANGE+periods。
+- **行为取舍（spec 留痕）**：periods 模式下开始整理=整个范围的虚拟图集记账（粒度从「月」变「范围」，逐月进度/已完成月份确认弹窗随旧列表退役）；MonthInfo/buildMonthInfos 函数与单测保留（第 3 轮决定去留）。
+- **门禁**：GATE PASS **744/0/0/8**、全量 dex `DeckScreen` **242→233**（旧接线拆掉的副产物）/ `MonthDrilldownPicker` 215、无函数超 250、`aapt2` **198 / 0.53.50-liangqing**。
+- **模拟器实测（深色，探针数据）**：月份 Tab 直出年行（2026 · 13313 张/含视频 13303，12 柱中 10 月冲高）+ 4×3 网格（10月 13185/11月 128，空月「—」沉底）；点 11月卡 → 蓝卡✓+chips「2026年11月 ✕」+按钮「开始整理 · 128 张」（同源）；日历层热力+整月段高亮；**点 5 日 → 拆段 periods=2、5 日退出高亮、按钮 127 张**（精确到天）；**force-stop 重启后恢复**：两枚 chips「11/1–11/4 ✕」「11/6–11/30 ✕」+ 11月「•」+ 按钮 127 张——决策④闭环。
+- **排查插曲（教训）**：中途「点月卡网格消失」折腾三轮——根因是**注入坐标忘 ×1.187 点到年行**（收起/展开切换）+ 第二轮重装后 prefs 恢复让布局推低坐标再偏；加 log 取证实锤「月卡点击从未触发」后用对坐标一次通过。**教训重申：坐标换算是肌肉记忆级要求，且 prefs 持久化会改变 UI 布局（chips 占位），验证注入前必须重截基准帧**。
+- ⬜ **第 3 轮待做**：开始整理进牌堆端到端（点「开始整理」走虚拟图集）、chip ✕ 单删、清空回归、深浅双主题截图、月粒度记账退役的 DeckScreen 死状态清理（selectedCleanupMonth/isMonthCleanupMode 相关 LaunchedEffects）。
+- 出货包 两清-r222b-三级下钻UI-0.53.50.apk（**包内实测** versionCode 198 / 0.53.50-liangqing）。
