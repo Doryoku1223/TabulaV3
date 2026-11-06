@@ -70,6 +70,7 @@ import androidx.compose.material.icons.rounded.DriveFileMove
 import androidx.compose.material.icons.rounded.FileCopy
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.outlined.SwapVert
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -135,6 +136,8 @@ import com.tabula.v3.data.model.SyncMode
 import com.tabula.v3.di.CoilSetup
 import com.tabula.v3.ui.components.AlbumDeleteConfirmDialog
 import com.tabula.v3.ui.components.AlbumEditDialog
+import com.tabula.v3.ui.components.ShareIntents
+import com.tabula.v3.ui.components.rememberShareLauncher
 import com.tabula.v3.ui.components.SourceRect
 import com.tabula.v3.ui.components.SwipeableViewerOverlay
 import com.tabula.v3.ui.components.SwipeableViewerState
@@ -204,6 +207,8 @@ fun AlbumViewScreen(
     // 状态
     var editingAlbum by remember { mutableStateOf<Album?>(null) }
     var viewerState by remember { mutableStateOf<SwipeableViewerState?>(null) }
+    // r231：查看器单张的系统分享（这里只到覆盖层，网格/批量那条在 AlbumContentView 里）。
+    val shareViewer = rememberShareLauncher()
     var albumImages by remember { mutableStateOf<List<ImageFile>>(emptyList()) }
     // r179：下滑归类的待归类图与选图集弹窗开关
     var pendingClassifyImage by remember { mutableStateOf<ImageFile?>(null) }
@@ -366,6 +371,8 @@ fun AlbumViewScreen(
                 showMotionPhoto = showMotionBadges,
                 playMotionSound = playMotionSound,
                 motionSoundVolume = motionSoundVolume,
+                // r231：查看器单张分享（本地张）。
+                onShare = { image -> shareViewer(listOf(ShareIntents.targetOf(image))) },
                 // r179 牌堆同款手势：上滑软删（与多选删除同一链路），下滑归类（复用复制到图集）。
                 onDeleteImage = { image ->
                     onDeleteImages?.invoke(listOf(image.key))
@@ -461,6 +468,8 @@ private fun AlbumContentView(
     var viewMode by remember { mutableStateOf(MediaViewMode.GRID) }
     var gridColumns by remember { mutableIntStateOf(3) }
     var pendingZoom by remember { mutableStateOf(1f) }
+    // r231：系统分享（本地张）。查看器单张与多选批量共用这一个出口。
+    val share = rememberShareLauncher()
 
     // 筛选/排序/视图变化时重置 grid state，直接从顶部开始
     val gridState = remember(filter, sort, viewMode, gridColumns) { LazyGridState() }
@@ -1191,6 +1200,14 @@ private fun AlbumContentView(
                         }
                     )
                 }
+                // r231：多选批量分享。删除放最后，与本页既有动作顺序一致。
+                com.tabula.v3.ui.components.BatchActionItem(
+                    icon = Icons.Outlined.Share,
+                    label = "分享",
+                    tint = Color(0xFF007AFF),
+                    onClick = { share(sortedImages.filter { it.key in selectedImageIds }
+                        .map { ShareIntents.targetOf(it) }) }
+                )
                 if (onDeleteImages != null) {
                     com.tabula.v3.ui.components.BatchActionItem(
                         icon = Icons.Outlined.Delete,

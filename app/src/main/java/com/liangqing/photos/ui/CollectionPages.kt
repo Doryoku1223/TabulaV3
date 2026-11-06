@@ -16,6 +16,7 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -56,6 +57,8 @@ import com.tabula.v3.data.model.ImageFile
 import com.tabula.v3.ui.theme.LqFont
 
 import com.tabula.v3.ui.components.RemoteViewerEntry
+import com.tabula.v3.ui.components.ShareIntents
+import com.tabula.v3.ui.components.rememberShareLauncher
 import com.tabula.v3.ui.components.SwipeableViewerOverlay
 import com.tabula.v3.ui.components.SwipeableViewerState
 import com.tabula.v3.ui.theme.TabulaColors
@@ -256,6 +259,8 @@ fun PhoneOnlyCollectionScreen(
     val isDarkTheme = LocalIsDarkTheme.current
     val viewerItems = items.filter { it.identity.key !in viewerRemovedKeys }
     val nasLive = rememberNasLiveResolver()
+    // r231：系统分享。本页条目其实是本机 content URI，走的是查看器的远端管线。
+    val share = rememberShareLauncher()
 
     val byId = remember(items) { items.associateBy { it.identity.key } }
     val blockNotice = blockedListNotice(backlog?.block)
@@ -364,6 +369,15 @@ fun PhoneOnlyCollectionScreen(
                 tint = Color(0xFF8E8E93),
                 onClick = { if (selectedItems.isNotEmpty()) vm.ignoreIdentities(selected) }
             )
+            // r231：多选批量分享（删除类动作继续排最后）。
+            com.tabula.v3.ui.components.BatchActionItem(
+                icon = Icons.Outlined.Share,
+                label = "分享",
+                tint = Color(0xFF007AFF),
+                onClick = {
+                    share(selectedItems.mapNotNull { it.toRecycleImageFile()?.let(ShareIntents::targetOf) })
+                }
+            )
             com.tabula.v3.ui.components.BatchActionItem(
                 icon = androidx.compose.material.icons.Icons.Outlined.Delete,
                 // 与相册页同名同语义：先进 App 回收站（可恢复），清空时才进系统最近删除。
@@ -433,6 +447,12 @@ fun PhoneOnlyCollectionScreen(
                 viewerItems.firstOrNull { it.identity.key == entry.key }
                     ?.toRecycleImageFile()
                     ?.let { pendingClassifyImage = it; showClassifyPicker = true }
+            },
+            // r231：查看器单张分享。拿不到本地 ImageFile（uris 为空那条已知情况）就不发。
+            onShareEntry = { entry ->
+                viewerItems.firstOrNull { it.identity.key == entry.key }
+                    ?.toRecycleImageFile()
+                    ?.let { share(listOf(ShareIntents.targetOf(it))) }
             }
         )
     }

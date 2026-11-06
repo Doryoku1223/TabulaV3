@@ -52,6 +52,8 @@ import com.tabula.v3.data.model.ImageFile
 import com.tabula.v3.di.CoilSetup
 import com.tabula.v3.ui.components.SourceRect
 import com.tabula.v3.ui.components.SwipeableViewerOverlay
+import com.tabula.v3.ui.components.ShareIntents
+import com.tabula.v3.ui.components.rememberShareLauncher
 import com.tabula.v3.ui.components.SwipeableViewerState
 import com.tabula.v3.ui.components.VideoTileFrame
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
@@ -155,6 +157,9 @@ fun SystemAlbumViewScreen(
     // 副标题的量词按这批条目里到底有什么来写。
     val videoCount = remember(images) { images.count { it.isVideo } }
     val photoCount = images.size - videoCount
+
+    // r231：查看器单张的系统分享（本地张）。
+    val share = rememberShareLauncher()
 
     // 筛选/排序换了就回到顶部：停在第 400 行看一份只剩 3 张的结果，看起来像"筛坏了"。
     LaunchedEffect(filter, sort) { gridState.scrollToItem(0) }
@@ -300,6 +305,7 @@ fun SystemAlbumViewScreen(
                 showMotionPhoto = showMotionBadges,
                 playMotionSound = playMotionSound,
                 motionSoundVolume = motionSoundVolume,
+                onShare = { image -> share(listOf(ShareIntents.targetOf(image))) },
                 onDeleteImage = onDeleteImages?.let { callback ->
                     { image ->
                         callback(listOf(image))

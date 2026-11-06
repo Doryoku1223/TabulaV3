@@ -194,6 +194,10 @@ fun RecycleBinScreen(
     val gridCells = remember(sortedImages, groupByAlbum, sortDescending) {
         RecycleGrouping.cells(sortedImages, groupByAlbum, sortDescending)
     }
+
+    // r231：查看器单张的系统分享。回收站的批量动作栏不加分享（那批的语义是"还原/彻底删除"，
+    // 发一份没还原的副本出去只会让人以为已经还原了）。
+    val share = com.tabula.v3.ui.components.rememberShareLauncher()
     
     // 滑动多选状态
     val dragSelectState = remember(sortedImages) {
@@ -414,6 +418,7 @@ fun RecycleBinScreen(
                 showMotionPhoto = showMotionBadges,
                 playMotionSound = playMotionSound,
                 motionSoundVolume = motionSoundVolume,
+                onShare = { image -> share(listOf(com.tabula.v3.ui.components.ShareIntents.targetOf(image))) },
                 actions = { image ->
                     RecycleViewerActions(
                         onRestore = {

@@ -41,6 +41,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import com.tabula.v3.ui.util.HapticFeedback
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.text.font.FontWeight
@@ -170,6 +174,17 @@ fun SwipeableViewerOverlay(
     onDeleteImage: ((ImageFile) -> Unit)? = null,
     /** 下滑归类：调用方弹 AlbumSelectionSheet 之类的选图集 UI。 */
     onClassifyImage: ((ImageFile) -> Unit)? = null,
+    /**
+     * r231：系统分享。传了就在当前页底部动作区上方多一枚「分享」，只报本地 ImageFile，
+     * 远端条目（NAS）不给 —— 那要先落到本地缓存，没打算在这轮顺手糊过去。
+     */
+    onShare: ((ImageFile) -> Unit)? = null,
+    /**
+     * r231：「手机独有」这类条目走的是查看器的远端管线（只带 localUri），没有 ImageFile，
+     * 所以分享也照 onDeleteImage / onDeleteEntry 那条成对约定补一枚。
+     * localUri 为 null（真 NAS 项）时不显示按钮，不会出现"点了没反应"。
+     */
+    onShareEntry: ((RemoteViewerEntry) -> Unit)? = null,
     /**
      * r188：远端条目页（images 之外的 remoteItems）的同款手势。手机独有清单的条目
      * 走远端管线没有 ImageFile，删除/归类以 RemoteViewerEntry 报给调用方再各自落地。
@@ -758,7 +773,12 @@ fun SwipeableViewerOverlay(
             }
         }
 
-        if (!isExiting && readyForDismiss && (actions != null || showInfoPill)) {
+        // r231：当前页能不能分享（本地张 / 带 localUri 的本机条目；真 NAS 项没有）。
+        val shareLocal = currentImage.takeIf { onShare != null }
+        val shareRemote = currentRemote?.takeIf { onShareEntry != null && it.localUri != null }
+        if (!isExiting && readyForDismiss &&
+            (actions != null || showInfoPill || shareLocal != null || shareRemote != null)
+        ) {
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -767,6 +787,18 @@ fun SwipeableViewerOverlay(
                     .padding(horizontal = 16.dp, vertical = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                // 分享：动作区的最上面一枚，与各页自带动作槽同一形态（28dp 图标 + 13sp 文字）。
+                if (shareLocal != null || shareRemote != null) {
+                    ViewerActionButton(
+                        icon = Icons.Outlined.Share,
+                        label = "分享",
+                        tint = Color.White,
+                        onClick = {
+                            shareLocal?.let { onShare?.invoke(it) } ?: shareRemote?.let { onShareEntry?.invoke(it) }
+                        }
+                    )
+                    Spacer(Modifier.height(12.dp))
+                }
                 if (actions != null && currentImage != null) {
                     actions(currentImage)
                     if (showInfoPill) Spacer(Modifier.height(12.dp))
@@ -789,6 +821,42 @@ fun SwipeableViewerOverlay(
         ) {
             MediaInfoSheet(info = info, onDismiss = { infoExpanded = false })
         }
+    }
+}
+
+/**
+ * r231：查看器底部动作区的通用一枚（28dp 图标 + 13sp 文字，白 15% 圆角底）。
+ * 形态与回收站动作槽（还原 / 彻底删除）同一套，新增入口不该再造第二种长相。
+ */
+@Composable
+internal fun ViewerActionButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    tint: Color,
+    onClick: () -> Unit
+) {
+    val context = LocalContext.current
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color.White.copy(alpha = 0.15f))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null
+            ) {
+                HapticFeedback.lightTap(context)
+                onClick()
+            }
+            .padding(horizontal = 24.dp, vertical = 12.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = tint,
+            modifier = Modifier.size(28.dp)
+        )
+        Text(text = label, color = Color.White, fontSize = LqFont.Caption)
     }
 }
 
