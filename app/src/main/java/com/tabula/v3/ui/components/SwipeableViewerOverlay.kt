@@ -384,8 +384,9 @@ fun SwipeableViewerOverlay(
         else -> 1f
     }
 
-    val maxWidth = containerWidthPx * 0.95f
-    val maxHeight = containerHeightPx * 0.90f
+    // r254：边距规则收进 ViewerFrame（与牌堆查看器共用一份），并叠一条"每侧至少 16dp"。
+    val maxWidth = ViewerFrame.maxWidthPx(containerWidthPx, density.density)
+    val maxHeight = ViewerFrame.maxHeightPx(containerHeightPx)
 
     val (targetWidth, targetHeight) = if (containerWidthPx > 0f && containerHeightPx > 0f && maxHeight > 0f) {
         if (imageAspectRatio > maxWidth / maxHeight) {

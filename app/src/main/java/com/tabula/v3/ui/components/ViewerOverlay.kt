@@ -231,8 +231,9 @@ fun ViewerOverlay(
     val imageAspectRatio = if (image.actualHeight > 0) image.actualWidth.toFloat() / image.actualHeight else 1f
 
     // 计算适配屏幕的目标尺寸（保持原比例，在容器内留出边距）
-    val maxWidth = containerWidthPx * 0.95f
-    val maxHeight = containerHeightPx * 0.90f  // 在容器内留出边距
+    // r254：与统一查看器共用同一条边距规则（含"每侧至少 16dp"），两边不许再各写百分比。
+    val maxWidth = ViewerFrame.maxWidthPx(containerWidthPx, density.density)
+    val maxHeight = ViewerFrame.maxHeightPx(containerHeightPx)
 
     val (targetWidth, targetHeight) = if (containerWidthPx > 0f && containerHeightPx > 0f && maxHeight > 0f) {
         if (imageAspectRatio > maxWidth / maxHeight) {
