@@ -41,6 +41,8 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.CloudDone
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.automirrored.outlined.Rule
@@ -200,72 +202,110 @@ private fun CleanupScopeSection(
     nasScanning: Boolean = false,
     /** r204：rangeLabel 是已生效日期范围写在 chip 上的文案（入口已并入月份 Tab 的月历卡）。 */
     rangeLabel: String? = null,
-    /** r222 第 2 轮：月份 Tab 下钻本身就是时间选择——隐藏时间 chip 行（省固定区高度）。 */
-    skipTimeRow: Boolean = false,
     /**
-     * r226：类型行也收进折叠条（用户 2026-11-06 报「固定内容太多，类型也可以折叠」）。
-     * 折叠条外观与「时间快筛」那条完全一致，不另造一种控件。
+     * r227：这是「时间」Tab。那里的下钻本身就是选时间，所以点任一时间预设要**清掉已选的段**，
+     * 否则「段 + 预设」两套并存，谁赢说不清（r222 决策遗留，本轮随统一折叠条一起收口）。
      */
-    foldTypeRow: Boolean = false
+    monthMode: Boolean = false,
+    /** 时间预设的点选语义由调用方给（要动 prefs 的只有时间 Tab，见 parent 的 onPickTimePreset）。 */
+    onPickTimePreset: (TimePreset) -> Unit = {}
 ) {
     val chipBackground = if (isDarkTheme) Color(0xFF2C2C2E) else Color(0xFFF2F2F7)
-    var typeRowOpen by remember { mutableStateOf(false) }
+    var filtersOpen by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.padding(horizontal = 24.dp)) {
-        if (!skipTimeRow) {
-        Text(
-            text = "时间",
-            color = secondaryTextColor,
-            fontSize = LqFont.Caption,
-            modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)
-        )
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            // r204：「选日期」入口并入月份 Tab 的月历卡，时间行不再放 chip。
-            // 范围生效时这里显示一枚可点的激活 chip（点一下清除回「全部」），
-            // 让图集 / NAS 段也能看到并取消当前范围。
-            TimePreset.entries.forEach { preset ->
-                if (preset == TimePreset.RANGE) return@forEach
-                ScopeChip(
-                    label = CleanupScopeFilter.labelOf(preset),
-                    selected = scope.time == preset,
-                    chipBackground = chipBackground,
-                    accentColor = accentColor,
-                    textColor = textColor,
-                    secondaryTextColor = secondaryTextColor,
-                    onClick = {
-                        HapticFeedback.lightTap(context)
-                        onScopeChange(scope.copy(time = preset))
-                    }
-                )
-            }
-            if (scope.time == TimePreset.RANGE && rangeLabel != null) {
-                ScopeChip(
-                    label = "$rangeLabel ✕",
-                    selected = true,
-                    chipBackground = chipBackground,
-                    accentColor = accentColor,
-                    textColor = textColor,
-                    secondaryTextColor = secondaryTextColor,
-                    onClick = {
-                        HapticFeedback.lightTap(context)
-                        onScopeChange(
-                            scope.copy(
-                                time = TimePreset.ALL,
-                                rangeStartMillis = 0L,
-                                rangeEndMillis = 0L
-                            )
-                        )
-                    }
-                )
-            }
+        // ── 一条统一的折叠条（r227）──
+        // 以前三个 Tab 三种形态：图集与 NAS 是「时间行 + 类型行」全展开，时间是「快筛折叠条 + 类型折叠条」
+        // 两条。现在同一处只有一种：收起时把生效的筛选回写在条上，收起来也看得见范围是什么。
+        val activeTimeLabel = when {
+            monthMode && scope.periods.isNotEmpty() -> "${scope.periods.size} 段"
+            scope.time == TimePreset.RANGE && rangeLabel != null -> rangeLabel
+            scope.time == TimePreset.ALL -> null
+            else -> CleanupScopeFilter.labelOf(scope.time)
         }
+        val activeTypeLabel =
+            if (scope.filter == MediaFilter.ALL) null else MediaClassification.labelOf(scope.filter)
+        val filterSummary = listOfNotNull(
+            activeTimeLabel?.let { "时间：$it" },
+            activeTypeLabel?.let { "类型：$it" }
+        ).joinToString(" · ")
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .background(chipBackground)
+                .clickable(
+                    indication = null,
+                    interactionSource = remember { MutableInteractionSource() }
+                ) { filtersOpen = !filtersOpen }
+                .padding(horizontal = 12.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = when {
+                    filtersOpen -> "筛选 ⚙ ▲"
+                    filterSummary.isEmpty() -> "筛选 ⚙ 时间 / 类型 ▼"
+                    else -> "筛选 ⚙ $filterSummary ▼"
+                },
+                color = secondaryTextColor,
+                fontSize = LqFont.Caption,
+                modifier = Modifier.weight(1f)
+            )
         }
 
-        // 类型 chip 本体只写一份：折叠条与否共用，避免两处各维护一遍选项。
-        val typeChips: @Composable () -> Unit = {
+        if (filtersOpen) {
+            Text(
+                text = "时间",
+                color = secondaryTextColor,
+                fontSize = LqFont.Caption,
+                modifier = Modifier.padding(top = 10.dp, bottom = 8.dp)
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                // r204：「选日期」入口已并入时间 Tab 的下钻，这里不放 RANGE chip。
+                // 范围生效时补一枚可点的激活 chip（点一下清回「全部」），三个 Tab 都看得见、都能取消。
+                TIME_PRESETS.forEach { preset ->
+                    ScopeChip(
+                        label = CleanupScopeFilter.labelOf(preset),
+                        selected = scope.time == preset && (!monthMode || scope.periods.isEmpty()),
+                        chipBackground = chipBackground,
+                        accentColor = accentColor,
+                        textColor = textColor,
+                        secondaryTextColor = secondaryTextColor,
+                        onClick = { onPickTimePreset(preset) }
+                    )
+                }
+                if (scope.time == TimePreset.RANGE && rangeLabel != null) {
+                    ScopeChip(
+                        label = "$rangeLabel ✕",
+                        selected = true,
+                        chipBackground = chipBackground,
+                        accentColor = accentColor,
+                        textColor = textColor,
+                        secondaryTextColor = secondaryTextColor,
+                        onClick = {
+                            HapticFeedback.lightTap(context)
+                            onScopeChange(
+                                scope.copy(
+                                    time = TimePreset.ALL,
+                                    rangeStartMillis = 0L,
+                                    rangeEndMillis = 0L
+                                )
+                            )
+                        }
+                    )
+                }
+            }
+
+            Text(
+                text = "类型",
+                color = secondaryTextColor,
+                fontSize = LqFont.Caption,
+                modifier = Modifier.padding(top = 14.dp, bottom = 8.dp)
+            )
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -298,48 +338,6 @@ private fun CleanupScopeSection(
                     )
                 }
             }
-        }
-
-        if (foldTypeRow) {
-            // 折叠条与「时间快筛」那条同一外观（圆角 10dp、同一 chipBackground、同一字号）。
-            // 收起时把当前选中的类型写在条上，收起来也看得见范围是什么。
-            val pickedType = if (scope.filter == MediaFilter.ALL) null
-            else MediaClassification.labelOf(scope.filter)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 14.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(chipBackground)
-                    .clickable(
-                        indication = null,
-                        interactionSource = remember { MutableInteractionSource() }
-                    ) { typeRowOpen = !typeRowOpen }
-                    .padding(horizontal = 12.dp, vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = when {
-                        typeRowOpen -> "收起类型 ▲"
-                        pickedType != null -> "筛选 ⚙ 类型：$pickedType ▼"
-                        else -> "筛选 ⚙ 类型（照片 / 视频 / GIF / RAW / 截图 / 全景 / 实况 / 录屏） ▼"
-                    },
-                    color = secondaryTextColor,
-                    fontSize = LqFont.Caption,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-            if (typeRowOpen) {
-                Box(Modifier.padding(top = 8.dp)) { typeChips() }
-            }
-        } else {
-            Text(
-                text = "类型",
-                color = secondaryTextColor,
-                fontSize = LqFont.Caption,
-                modifier = Modifier.padding(top = 14.dp, bottom = 8.dp)
-            )
-            typeChips()
         }
 
         if (videosBlocked) {
@@ -460,6 +458,9 @@ private fun CleanupScopeSection(
         }
     }
 }
+
+/** 折叠条里「时间」组的预设：三个 Tab 同一批，RANGE 走下钻/月历，不在这排里。 */
+private val TIME_PRESETS = TimePreset.entries.filter { it != TimePreset.RANGE }
 
 /** 只有这两类需要扫；其余一次查询就能定完。 */
 private val TYPE_FILTERS = listOf(
@@ -735,70 +736,6 @@ fun AlbumCleanupScopePage(
 
             // 整理范围（时间 / 类型）。图集与月份两种专清下有意义；全局整理是点完就跳转的。
             if (cleanupMode != CleanupMode.GLOBAL) {
-                // r222 第 2 轮：月份 Tab 下钻本身就是时间选择——隐藏时间行（省固定区），
-                // 快筛（全部/今天/往年今日/随机一天）收进折叠条。
-                if (cleanupMode == CleanupMode.MONTH) {
-                    var quickFilterOpen by remember { mutableStateOf(false) }
-                    val chipBackground = if (isDarkTheme) Color(0xFF2C2C2E) else Color(0xFFF2F2F7)
-                    Column(Modifier.padding(horizontal = 24.dp)) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(chipBackground)
-                                .clickable(
-                                    indication = null,
-                                    interactionSource = remember { MutableInteractionSource() }
-                                ) { quickFilterOpen = !quickFilterOpen }
-                                .padding(horizontal = 12.dp, vertical = 9.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = if (quickFilterOpen) "收起快筛 ▲"
-                                else "筛选 ⚙ 时间快筛（今天 / 往年今日 / 随机一天） ▼",
-                                color = secondaryTextColor,
-                                fontSize = LqFont.Caption,
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                        if (quickFilterOpen) {
-                            FlowRow(
-                                modifier = Modifier.padding(top = 8.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                listOf(
-                                    TimePreset.ALL to "全部",
-                                    TimePreset.TODAY to "今天",
-                                    TimePreset.ANNIVERSARY to "往年今日",
-                                    TimePreset.RANDOM_DAY to "随机一天"
-                                ).forEach { (preset, label) ->
-                                    ScopeChip(
-                                        label = label,
-                                        selected = scope.time == preset,
-                                        chipBackground = chipBackground,
-                                        accentColor = accentColor,
-                                        textColor = textColor,
-                                        secondaryTextColor = secondaryTextColor,
-                                        onClick = {
-                                            HapticFeedback.lightTap(context)
-                                            onScopeChange(
-                                                if (preset == TimePreset.ALL) scope.copy(
-                                                    time = TimePreset.ALL, periods = emptyList(),
-                                                    rangeStartMillis = 0L, rangeEndMillis = 0L
-                                                ).also {
-                                                    calendarPrefs.cleanupPeriodsRaw = null
-                                                }
-                                                else scope.copy(time = preset, periods = emptyList())
-                                            )
-                                        }
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                }
                 CleanupScopeSection(
                     scope = scope,
                     onScopeChange = onScopeChange,
@@ -818,8 +755,24 @@ fun AlbumCleanupScopePage(
                             scope.rangeStartMillis, scope.rangeEndMillis
                         )
                     } else null,
-                    skipTimeRow = cleanupMode == CleanupMode.MONTH,
-                    foldTypeRow = cleanupMode == CleanupMode.MONTH
+                    monthMode = cleanupMode == CleanupMode.MONTH,
+                    // 时间 Tab 的下钻就是选时间：点任一时间预设要清掉已选的段（含 prefs），
+                    // 否则「段 + 预设」两套并存。别的 Tab 只改预设本身。
+                    onPickTimePreset = { preset ->
+                        if (cleanupMode != CleanupMode.MONTH) {
+                            HapticFeedback.lightTap(context)
+                            onScopeChange(scope.copy(time = preset))
+                        } else {
+                            HapticFeedback.lightTap(context)
+                            onScopeChange(
+                                if (preset == TimePreset.ALL) scope.copy(
+                                    time = TimePreset.ALL, periods = emptyList(),
+                                    rangeStartMillis = 0L, rangeEndMillis = 0L
+                                ).also { calendarPrefs.cleanupPeriodsRaw = null }
+                                else scope.copy(time = preset, periods = emptyList())
+                            )
+                        }
+                    }
                 )
                 Spacer(modifier = Modifier.height(12.dp))
             }
@@ -1409,9 +1362,12 @@ private fun CleanupModeToggle(
     )
     
     val toggleItems = listOf(
+        // r227：四段全部带图标（用户报「图集、时间两个按钮前面没有图标」）。
+        // 沿用 App 已有词汇，不新造：图集=Image（「在图库中查看」「图集标签管理」都是它），
+        // 时间=DateRange（History 已被「同步历史报告」占了，同一枚图标不该表示两件事）。
         ToggleItem(CleanupMode.GLOBAL, "全局", Icons.Rounded.Public),
-        ToggleItem(CleanupMode.ALBUM, "图集"),
-        ToggleItem(CleanupMode.MONTH, "时间"),
+        ToggleItem(CleanupMode.ALBUM, "图集", Icons.Outlined.Image),
+        ToggleItem(CleanupMode.MONTH, "时间", Icons.Outlined.DateRange),
         ToggleItem(CleanupMode.NAS, "NAS", Icons.Outlined.Cloud)
     ).filter { showNas || it.mode != CleanupMode.NAS }
     

@@ -3913,3 +3913,45 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
   所以 ①–⑦ 的**界面效果一律未截图**，深浅双主题都没拍；卡顿改善也**只有代码层面的开销削减，没有 A/B 实测数字**。
   下一件事就是等模拟器起来后按 §9 逐条目视 + 用 `dumpsys gfxinfo` 做选月前后对比。
 - 出货包 两清-r226-时间Tab五项打磨-0.53.52.apk（**包内实测** versionCode 200 / 0.53.52-liangqing）。
+
+## 227（2026-11-06）整理范围：三段筛选统一成一条折叠条 + 分段控件补图标（+ 横屏现状摸底）
+
+- **用户两点改动 + 一个大方向**：①「图集、时间、NAS 这三个页面里面的筛选统一，都弄成一个『折叠条』」
+  ②「图集、时间两个按钮前面没有图标，加上」③「这个 APP 在手机横屏下基本不可用，UI 有问题，要优化」。
+- **①统一折叠条**（改前三个 Tab 三种形态，正是他会逐页对照挑出来的那种不一致）：
+  - 图集 / NAS：「时间」行 + 「类型」行**全展开**（两排 chip，约 120dp 固定区）。
+  - 时间：r222 的「时间快筛」折叠条 + r226 的「类型」折叠条 = **两条折叠条**。
+  - 改后：**每个 Tab 只有同一条「筛选 ⚙」**，展开后内部才是「时间」组 + 「类型」组两个小标题。
+    收起时把生效的筛选回写在条上（「筛选 ⚙ 时间：今天 · 类型：实况 ▼」；
+    时间 Tab 选中多段时写「时间：2 段」）—— 收起来也看得见当前范围，不至于"筛选消失"。
+  - **参数收口**：删掉 r226 的 `skipTimeRow` / `foldTypeRow` 两个开关，换成一个 `monthMode`；
+    时间预设的点选语义改由调用方给（`onPickTimePreset`），因为**只有时间 Tab 需要清掉已选的段**
+    （含 `calendarPrefs.cleanupPeriodsRaw = null`）—— 否则「段 + 预设」两套并存，谁赢说不清（r222 遗留）。
+  - 预设集合本来两处就是同一批（`ALL/TODAY/ANNIVERSARY/RANDOM_DAY`），抽成文件级
+    `TIME_PRESETS = TimePreset.entries - RANGE` 一份口径；RANGE 仍走下钻/月历，
+    范围生效时在组里补一枚「11/3 – 11/5 ✕」激活 chip（三个 Tab 都看得见、都能取消，沿用 r204 语义）。
+  - 扫描那一行（NAS 两行说明 + 按钮 / 本机深扫 + 进度条）**留在折叠条外面**：它不是筛选，
+    收进折叠条会让"扫不扫"变成要点两下才找到的东西。
+- **②分段控件补图标**：`图集 → Icons.Outlined.Image`、`时间 → Icons.Outlined.DateRange`。
+  选这两枚的理由：Image 是全 App 的"照片/图集"词汇（「在图库中查看」「图集标签管理」「NAS 清单」都是它）；
+  `History` 已被 r198 的「同步历史报告」占了，同一枚图标不该表示两件事，所以时间用 `DateRange`。
+  本文件里另有一枚 `CalendarMonth`，但它只在 `MonthCleanupItem` 里 —— 那是 §0.2 D1 列的**零调用点死 UI**，
+  不构成在用词汇，没跟着用。（四段现在都有图标：Public / Image / DateRange / Cloud。）
+- **③横屏：本轮只摸底，没动代码**（方向要他拍板，且按 §10 第 8 条新交互还要先出效果图）：
+  - **根因有实据**：`AndroidManifest.xml:61` 只声明了 `configChanges="orientation|screenSize|..."`，
+    **没有任何 `screenOrientation`** → Activity 不锁方向、也不重建，全 App 跟着传感器转；
+    而全仓只有 **3 个文件**知道横屏（`MediaInfoSheet.kt` / `SwipeableViewerOverlay.kt` / `ViewerOverlay.kt`），
+    且 `LandscapeFullscreenEffect`（MediaInfoSheet.kt:649）是给**视频全屏**主动请求
+    `SCREEN_ORIENTATION_SENSOR_LANDSCAPE` 用的，不是"页面适配了横屏"。
+  - 也就是说牌堆 / 图库 / 设置 / 整理范围 / 四清单 / 回收站 / 隔离区**全是按竖屏设计且只按竖屏验收过**的。
+  - 已经能点名的具体撞车点：`ViewerInfoSheetHeight = 380.dp`（MediaInfoSheet.kt:132）是**固定高度**，
+    手机横屏时整个可视高度只有约 360–420dp → 信息抽屉一开基本盖住整屏；
+    `CardStack.kt:285-300` 的滑动阈值全部按 `screenHeightPx` 的百分比算（0.08/0.05/0.03），
+    横屏下屏幕短、阈值跟着变小，上滑删除与下滑归类会更容易误触。
+- **门禁**：GATE PASS **748/0/0/8**（本轮无新增单测：改动全在 Composable 布局层，
+  唯一可纯化的 `TIME_PRESETS` 是一行常量）、全量 dex 最高 **232**（DeckScreen）/ 222 / 215 / 214，无超 250；
+  `aapt2` **201 / 0.53.53-liangqing** 与源码一致。
+- ⚠️ **设备目视依旧没做到**：模拟器从上轮起就起不来（先 qemu 活着而 adb 恒 offline，
+  杀掉重启后 qemu 直接退出、日志无 error 行；本轮 `adb devices` 已经**列不到任何设备**）。
+  所以 ①②的界面效果**一张截图都没有**，横屏更是只能给代码级证据。欠账并入 §0.2 G 组（G6 新增）。
+- 出货包 两清-r227-筛选统一折叠条与Tab图标-0.53.53.apk（**包内实测** versionCode 201 / 0.53.53-liangqing）。
