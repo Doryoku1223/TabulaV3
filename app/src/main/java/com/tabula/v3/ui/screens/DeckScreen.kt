@@ -316,11 +316,9 @@ fun DeckScreen(
     var albumCleanupTotalImages by remember { mutableIntStateOf(0) }
     var albumCleanupRemainingImages by remember { mutableIntStateOf(0) }
     var albumCleanupDisplayMode by remember { mutableStateOf(appPreferences.albumCleanupDisplayMode) }
-    
-    // 月份专清状态
-    var selectedCleanupMonth by remember { mutableStateOf<MonthInfo?>(null) }
-    // 月份专清多选：勾选几个月合批整理（单选走原路径，多月造虚拟图集合批）
-    var isMonthCleanupMode by remember { mutableStateOf(false) }  // 区分图集清理和月份清理
+
+    // r222 收尾：月份专清的单选通路（selectedCleanupMonth/isMonthCleanupMode/startMonthCleanup）
+    // 随旧月份列表退役 —— 月份整理统一走 periods 虚拟图集（selectedCleanupAlbum）。
 
     // ========== NAS 清单整理模式 ==========
     // 与本机整理共用同一个牌堆：先手机（本机批次照常），再 NAS（四个清单按来源分派处置）。
@@ -425,21 +423,19 @@ fun DeckScreen(
         onBatchRemainingChange(remaining)
     }
     
-    // 图集/月份清理模式：预加载下一批（当剩余 ≤3 张时开始预加载）
+    // 图集清理模式：预加载下一批（当剩余 ≤3 张时开始预加载）
     // 只预加载下一批的前 3 张图片，避免内存压力
-    androidx.compose.runtime.LaunchedEffect(currentBatch, currentIndex, isAlbumCleanupMode, preloadedNextBatch, currentCleanupBatch, isMonthCleanupMode) {
+    androidx.compose.runtime.LaunchedEffect(currentBatch, currentIndex, isAlbumCleanupMode, preloadedNextBatch, currentCleanupBatch) {
         if (!isAlbumCleanupMode || albumCleanupEngine == null) return@LaunchedEffect
         if (isPreloadingNextBatch || preloadedNextBatch != null) return@LaunchedEffect
         if (currentCleanupBatch == null) return@LaunchedEffect
-        
-        // 获取当前清理的 ID 和图片列表（支持图集和月份两种模式）
+
+        // 获取当前清理的 ID 和图片列表
+        // （r222 之后的月份整理走范围虚拟图集，同样从 selectedCleanupAlbum 进来）
         val cleanupId: String?
         val cleanupImages: List<ImageFile>
-        
-        if (isMonthCleanupMode && selectedCleanupMonth != null) {
-            cleanupId = selectedCleanupMonth?.cleanupAlbumId
-            cleanupImages = selectedCleanupMonth?.images ?: emptyList()
-        } else if (!isMonthCleanupMode && selectedCleanupAlbum != null) {
+
+        if (selectedCleanupAlbum != null) {
             val album = selectedCleanupAlbum
             cleanupId = album.id
             cleanupImages = resolveAlbumCleanupImages(album, cleanupPool)
@@ -476,24 +472,18 @@ fun DeckScreen(
         }
     }
 
-    // 图集/月份清理模式恢复：当从设置返回时，状态已保持但批次数据需要重新加载
-    androidx.compose.runtime.LaunchedEffect(isAlbumCleanupMode, selectedCleanupAlbum, selectedCleanupMonth, isMonthCleanupMode, allImages, allImagesForCleanup, cleanupScope, isLoading) {
+    // 图集清理模式恢复：当从设置返回时，状态已保持但批次数据需要重新加载
+    androidx.compose.runtime.LaunchedEffect(isAlbumCleanupMode, selectedCleanupAlbum, allImages, allImagesForCleanup, cleanupScope, isLoading) {
         // 如果处于清理模式，但批次数据为空（组件重建后丢失），需要恢复
-        if (isAlbumCleanupMode && currentCleanupBatch == null && 
+        if (isAlbumCleanupMode && currentCleanupBatch == null &&
             !isLoading && albumCleanupEngine != null) {
-            
-            // 根据是月份清理还是图集清理，获取对应的 ID 和图片列表
+
             val cleanupId: String?
             val cleanupImages: List<ImageFile>
             val cleanupName: String?
-            
-            if (isMonthCleanupMode && selectedCleanupMonth != null) {
-                // 月份清理模式
-                cleanupId = selectedCleanupMonth?.cleanupAlbumId
-                cleanupImages = selectedCleanupMonth?.images ?: emptyList()
-                cleanupName = selectedCleanupMonth?.displayName
-            } else if (!isMonthCleanupMode && selectedCleanupAlbum != null) {
-                // 图集清理模式
+
+            if (selectedCleanupAlbum != null) {
+                // 图集清理模式（r222 后月份整理也走范围虚拟图集 = selectedCleanupAlbum）
                 val album = selectedCleanupAlbum
                 cleanupId = album.id
                 cleanupImages = resolveAlbumCleanupImages(album, cleanupPool)
@@ -502,13 +492,11 @@ fun DeckScreen(
                 // 没有有效的清理目标，退出
                 return@LaunchedEffect
             }
-            
+
             if (cleanupId == null || cleanupImages.isEmpty()) {
                 // 没有图片，退出清理模式
                 onAlbumCleanupModeChange(false)
                 onSelectedCleanupAlbumChange(null)
-                selectedCleanupMonth = null
-                isMonthCleanupMode = false
                 return@LaunchedEffect
             }
             
@@ -700,15 +688,11 @@ fun DeckScreen(
         // 标记当前批次的所有组为已处理
         albumCleanupEngine.markGroupsProcessed(currentCleanupBatch!!.groupIds)
         
-        // 获取当前清理的 ID 和图片列表（支持图集和月份两种模式）
-        val cleanupId = if (isMonthCleanupMode) selectedCleanupMonth?.cleanupAlbumId else selectedCleanupAlbum?.id
-        val cleanupImages = if (isMonthCleanupMode) {
-            selectedCleanupMonth?.images ?: emptyList()
-        } else {
-            selectedCleanupAlbum?.let { album ->
-                resolveAlbumCleanupImages(album, cleanupPool)
-            } ?: emptyList()
-        }
+        // 获取当前清理的 ID 和图片列表
+        val cleanupId = selectedCleanupAlbum?.id
+        val cleanupImages = selectedCleanupAlbum?.let { album ->
+            resolveAlbumCleanupImages(album, cleanupPool)
+        } ?: emptyList()
         
         // 清除断点（组已完成，不需要恢复了）
         cleanupId?.let { id ->
@@ -757,13 +741,9 @@ fun DeckScreen(
                 // 获取当前清理的 ID 和图片列表
                 val cleanupId: String?
                 val cleanupImages: List<ImageFile>
-                
-                if (isMonthCleanupMode && selectedCleanupMonth != null) {
-                    // 月份清理模式
-                    cleanupId = selectedCleanupMonth?.cleanupAlbumId
-                    cleanupImages = selectedCleanupMonth?.images ?: emptyList()
-                } else if (!isMonthCleanupMode && selectedCleanupAlbum != null) {
-                    // 图集清理模式
+
+                if (selectedCleanupAlbum != null) {
+                    // 图集/范围虚拟图集清理模式
                     val album = selectedCleanupAlbum
                     cleanupId = album.id
                     cleanupImages = resolveAlbumCleanupImages(album, cleanupPool)
@@ -817,14 +797,7 @@ fun DeckScreen(
                     }
                 }
                 
-                // 当前清理目标已完成
-                if (isMonthCleanupMode) {
-                    // 月份清理模式：直接显示完成，不自动切换到其他月份
-                    deckState = DeckState.COMPLETED
-                    return@launch
-                }
-                
-                // 图集清理模式：查找其他有剩余组的图集
+                // 当前清理目标已完成：查找其他有剩余组的图集
                 onRefreshAlbumCleanupInfos()
                 
                 // 从 albumCleanupInfos 中筛选有剩余组的图集
@@ -1175,7 +1148,7 @@ fun DeckScreen(
                         // 图集清理模式参数（打包见 DeckCleanupArgs，r141）
                         cleanupArgs = DeckCleanupArgs(
                             isAlbumCleanupMode = isAlbumCleanupMode,
-                            albumCleanupName = if (isMonthCleanupMode) selectedCleanupMonth?.displayName else selectedCleanupAlbum?.name,
+                            albumCleanupName = selectedCleanupAlbum?.name,
                             albumCleanupTotalGroups = albumCleanupTotalGroups,
                             albumCleanupRemainingGroups = albumCleanupRemainingGroups,
                             albumCleanupTotalImages = albumCleanupTotalImages,
@@ -1589,11 +1562,7 @@ fun DeckScreen(
         
         // 取消之前的分析任务（避免快速切换时状态混乱）
         currentAnalysisJob?.cancel()
-        
-        // 重置月份清理模式标识（确保是图集清理模式）
-        isMonthCleanupMode = false
-        selectedCleanupMonth = null
-        
+
         // 记录当前选中的 albumId，用于在协程中校验
         val targetAlbumId = album.id
         
@@ -1711,103 +1680,6 @@ fun DeckScreen(
         startAlbumCleanup(merged, forceReset = false, imagesOverride = images)
     }
 
-    // 月份清理启动函数
-    fun startMonthCleanup(monthInfo: MonthInfo, forceReset: Boolean = false) {        val engine = albumCleanupEngine ?: return
-        
-        // 取消之前的分析任务（避免快速切换时状态混乱）
-        currentAnalysisJob?.cancel()
-        
-        currentAnalysisJob = scope.launch {
-            val virtualAlbum = monthInfo.toVirtualAlbum()
-            val albumId = virtualAlbum.id
-            
-            analyzingAlbumId = albumId
-            analysisProgress = 0f
-            
-            // 如果是重新整理，先重置状态
-            if (forceReset) {
-                engine.resetAlbumState(albumId)
-            }
-            
-            // 使用月份的图片列表
-            val monthImages = monthInfo.images
-            
-            if (monthImages.isEmpty()) {
-                analyzingAlbumId = null
-                return@launch
-            }
-            
-            android.util.Log.d("DeckScreen", "Starting month cleanup: ${monthInfo.displayName}, ${monthImages.size} images")
-            
-            // 分析月份图片
-            engine.analyzeAlbum(virtualAlbum, monthImages).collect { progress ->
-                analysisProgress = progress
-            }
-            
-            analyzingAlbumId = null
-            
-            // 如果是强制重置，跳过断点恢复
-            val checkpointResult = if (forceReset) {
-                null
-            } else {
-                engine.getCheckpointBatch(albumId, monthImages)
-            }
-            
-            if (checkpointResult != null) {
-                // 有断点，从断点恢复
-                val (batch, savedIndex) = checkpointResult
-                onAlbumCleanupModeChange(true)
-                isMonthCleanupMode = true
-                currentCleanupBatch = batch
-                currentBatch = batch.images
-                currentIndex = savedIndex
-                lastSavedIndex = savedIndex
-                markedCount = 0
-                deckState = DeckState.BROWSING
-                
-                albumCleanupTotalGroups = engine.getTotalGroups(albumId)
-                albumCleanupRemainingGroups = engine.getRemainingGroups(albumId)
-                albumCleanupTotalImages = engine.getTotalImages(albumId)
-                albumCleanupRemainingImages = engine.getRemainingImages(albumId)
-                
-                android.util.Log.d("DeckScreen", "Month cleanup restored from checkpoint: index=$savedIndex")
-            } else {
-                // 没有断点，正常获取下一批
-                val batch = engine.getNextBatch(albumId, monthImages)
-                if (batch != null) {
-                    onAlbumCleanupModeChange(true)
-                    isMonthCleanupMode = true
-                    currentCleanupBatch = batch
-                    currentBatch = batch.images
-                    currentIndex = 0
-                    lastSavedIndex = -1
-                    markedCount = 0
-                    deckState = DeckState.BROWSING
-                    
-                    albumCleanupTotalGroups = engine.getTotalGroups(albumId)
-                    albumCleanupRemainingGroups = engine.getRemainingGroups(albumId)
-                    albumCleanupTotalImages = engine.getTotalImages(albumId)
-                    albumCleanupRemainingImages = engine.getRemainingImages(albumId)
-                    
-                    android.util.Log.d("DeckScreen", "Month cleanup started: ${batch.imageCount} images in ${batch.groupCount} groups")
-                } else {
-                    // 没有照片需要整理
-                    albumCleanupTotalGroups = 0
-                    albumCleanupRemainingGroups = 0
-                    albumCleanupTotalImages = 0
-                    albumCleanupRemainingImages = 0
-                    
-                    onAlbumCleanupModeChange(true)
-                    isMonthCleanupMode = true
-                    currentCleanupBatch = null
-                    currentBatch = emptyList()
-                    deckState = DeckState.COMPLETED
-                }
-            }
-            
-            showAlbumCleanupSheet = false
-        }
-    }
     
     // 进「整理范围」时重读一次相册列表：在系统相册里新建/删除了相册之后，
     // 以前必须重启 App 才能看到（loadAllData 只在启动和权限变化时跑）。
@@ -1860,8 +1732,6 @@ fun DeckScreen(
                 onAlbumCleanupModeChange(false)
                 onSelectedCleanupAlbumChange(null)
                 selectedCleanupAlbumIds = emptySet()
-                selectedCleanupMonth = null  // 重置月份选择（单选路径，r222 第 3 轮清理）
-                isMonthCleanupMode = false   // 重置月份清理模式标识
                 currentCleanupBatch = null
                 lastSavedIndex = -1
                 albumCleanupEngine.exitCleanupMode()
@@ -1903,11 +1773,9 @@ fun DeckScreen(
                     )
                     nasDeckIndex = 0
                     isNasCleanupMode = true
-                    isMonthCleanupMode = false
                     onAlbumCleanupModeChange(false)
                     onSelectedCleanupAlbumChange(null)
                     selectedCleanupAlbumIds = emptySet()
-                    selectedCleanupMonth = null
                     showAlbumCleanupSheet = false
                     deckState = DeckState.BROWSING
                 }

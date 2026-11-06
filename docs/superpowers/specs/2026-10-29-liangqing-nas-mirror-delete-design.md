@@ -3844,3 +3844,15 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
 - **遗留（记 HANDOFF 待办，不阻塞交付）**：①DeckScreen 死状态清理（selectedCleanupMonth/isMonthCleanupMode 单选通路已无 UI 入口，相关 LaunchedEffects 留第 4 轮专项）；②buildMonthInfos 函数+单测保留（monthCleanupInfos 已无月粒度入口，去留等真机反馈）；③真机 198 补装 + 人手手感目视（拖选拆段/长按重设）。
 - **r222 三轮全部完成**：数据层 → 三级下钻 UI → 端到端收官。深色主题已恢复，模拟器 prefs 干净（cleanup_periods 空）。
 - docs only：零代码改动、无出货包、无版本递增（出货止于 r223 的 198/0.53.50）。
+
+## 225（2026-11-06）月份单选通路退役：DeckScreen 死状态清理（199/0.53.51）
+
+- **r222 遗留的死链拆除**（旧月份列表退役后，单选通路已无任何 UI 入口可达）：
+  1. **删 `startMonthCleanup` 整函数**（95 行，零调用点；唯一写 `isMonthCleanupMode=true` 的地方）。
+  2. **删状态** `selectedCleanupMonth` / `isMonthCleanupMode` 声明。
+  3. **化简全部响应分支**（isMonthCleanupMode 恒 false → 月分支恒死）：两个 LaunchedEffect 的月/图集双分支（预加载 + 断点恢复，keys 同步去死参数）、下一批获取双分支、完成态月分支、albumCleanupName 三元、三处重置行。grep 复核零残留（仅注释一行留档）。
+- **净效果**：DeckScreen.kt **2224 → 2102 行**（-122），月份整理语义单一路径=periods 虚拟图集（selectedCleanupAlbum）。
+- **门禁**：GATE PASS **744/0/0/8**、全量 dex `DeckScreen` **242→233→232**、无函数超 250、`aapt2` **199 / 0.53.51-liangqing**。
+- **退役后端到端复验**：月份 Tab 点 11月卡 → 开始整理 → 牌堆首卡 2026-11-04（段内）、批次 11 张——与退役前（r224 实测）**完全一致，零回归**；crash 0。
+- ⬜ 仍挂：buildMonthInfos 函数+单测保留（去留等真机反馈）；真机 199 补装。
+- 出货包 两清-r225-月份单选通路退役-0.53.51.apk（**包内实测** versionCode 199 / 0.53.51-liangqing）。
