@@ -774,11 +774,13 @@ fun SwipeableViewerOverlay(
         }
 
         // r231：当前页能不能分享（本地张 / 带 localUri 的本机条目；真 NAS 项没有）。
-        val shareLocal = currentImage.takeIf { onShare != null }
-        val shareRemote = currentRemote?.takeIf { onShareEntry != null && it.localUri != null }
-        if (!isExiting && readyForDismiss &&
-            (actions != null || showInfoPill || shareLocal != null || shareRemote != null)
-        ) {
+        // 视频页不给：底部这一栏与播放控制栏抢同一条位置（信息胶囊在视频页也正是为此隐藏的），
+        // 视频要分享走多选批量条那一条入口。
+        val pageIsVideo = currentImage?.isVideo == true || currentRemote?.isViewerVideo() == true
+        val shareLocal = currentImage?.takeIf { onShare != null && !pageIsVideo }
+        val shareRemote = currentRemote?.takeIf { onShareEntry != null && it.localUri != null && !pageIsVideo }
+        val canShare = shareLocal != null || shareRemote != null
+        if (!isExiting && readyForDismiss && (actions != null || showInfoPill || canShare)) {
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -787,28 +789,37 @@ fun SwipeableViewerOverlay(
                     .padding(horizontal = 16.dp, vertical = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // 分享：动作区的最上面一枚，与各页自带动作槽同一形态（28dp 图标 + 13sp 文字）。
-                if (shareLocal != null || shareRemote != null) {
-                    ViewerActionButton(
-                        icon = Icons.Outlined.Share,
-                        label = "分享",
-                        tint = Color.White,
-                        onClick = {
-                            shareLocal?.let { onShare?.invoke(it) } ?: shareRemote?.let { onShareEntry?.invoke(it) }
-                        }
-                    )
-                    Spacer(Modifier.height(12.dp))
-                }
                 if (actions != null && currentImage != null) {
                     actions(currentImage)
-                    if (showInfoPill) Spacer(Modifier.height(12.dp))
+                    if (showInfoPill || canShare) Spacer(Modifier.height(12.dp))
                 }
-                if (showInfoPill) {
-                    MediaInfoPill(
-                        info = info,
-                        expanded = infoExpanded,
-                        onToggle = { infoExpanded = !infoExpanded }
-                    )
+                // r236：分享与信息胶囊同一行、同一套外壳。
+                // r231 那版用的是动作槽那种 28dp 大按钮，叠在动作槽之上，底部变成三层
+                // （分享 / 还原·彻底删除 / 信息胶囊）；而画面框只有容器高度的 90%，
+                // 多出来的一行直接压住照片下缘 —— 用户报的「底部菜单栏排版有问题」就是这个。
+                if (showInfoPill || canShare) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (showInfoPill) {
+                            MediaInfoPill(
+                                info = info,
+                                expanded = infoExpanded,
+                                onToggle = { infoExpanded = !infoExpanded }
+                            )
+                        }
+                        if (canShare) {
+                            ViewerActionPill(
+                                icon = Icons.Outlined.Share,
+                                label = "分享",
+                                onClick = {
+                                    shareLocal?.let { onShare?.invoke(it) }
+                                        ?: shareRemote?.let { onShareEntry?.invoke(it) }
+                                }
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -825,22 +836,22 @@ fun SwipeableViewerOverlay(
 }
 
 /**
- * r231：查看器底部动作区的通用一枚（28dp 图标 + 13sp 文字，白 15% 圆角底）。
- * 形态与回收站动作槽（还原 / 彻底删除）同一套，新增入口不该再造第二种长相。
+ * r236：查看器底部与「信息胶囊」并排的一枚动作胶囊（深色 62% 底 + 15dp 图标 + 13sp 文字）。
+ *
+ * 刻意不用动作槽那种 28dp 图标大按钮：底部这一栏浮在照片上，每多一行就多压掉照片下缘一截
+ * （画面框只有容器高度的 90%）。要加动作就加宽、不加高。
  */
 @Composable
-internal fun ViewerActionButton(
+internal fun ViewerActionPill(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     label: String,
-    tint: Color,
     onClick: () -> Unit
 ) {
     val context = LocalContext.current
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
+    Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(Color.White.copy(alpha = 0.15f))
+            .clip(RoundedCornerShape(22.dp))
+            .background(Color(0xFF141416).copy(alpha = 0.62f))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null
@@ -848,15 +859,17 @@ internal fun ViewerActionButton(
                 HapticFeedback.lightTap(context)
                 onClick()
             }
-            .padding(horizontal = 24.dp, vertical = 12.dp)
+            .padding(horizontal = 14.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Icon(
             imageVector = icon,
             contentDescription = label,
-            tint = tint,
-            modifier = Modifier.size(28.dp)
+            tint = Color(0xFF007AFF),
+            modifier = Modifier.size(15.dp)
         )
-        Text(text = label, color = Color.White, fontSize = LqFont.Caption)
+        Text(text = label, color = Color.White.copy(alpha = 0.88f), fontSize = LqFont.Caption)
     }
 }
 
