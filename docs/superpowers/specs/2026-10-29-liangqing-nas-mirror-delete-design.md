@@ -4641,3 +4641,16 @@ Initial pass 跟手卷动（垂直主导过半阈值才消费，短按仍能点�
 - **门禁**：GATE PASS **812/0/0/8**（+2）、`aapt2` **218 / 0.53.70-liangqing** 与源码一致。
 - **真机**：r246 的 217 已于昨晚补装 ✓；**r247 的 218 未装**——tls 无线调试再次息屏掉线（MIUI 老毛病），重连后按装机新规补装。⚠️ 设备列表里的 `192.168.6.232:5555`（X4-50）**不是用户手机**（疑属 `_tv_ad_work` 那个 TV 项目），没装、以后也别装。
 - 出货包 两清-r247-重复清单切组与查看器统一-0.53.70.apk（**包内实测** versionCode 218 / 0.53.70-liangqing）。
+
+## 248（2026-11-07）已处理记录持久化（方案 A，用户拍板）：跳过/保留不再复活 + 单个恢复/全部重置（219/0.53.71）
+
+- **需求**：用户对 §0.4 提案 #1 追问「跳过的保留的后面想再次处理怎么办」→ 摊 A（已处理列表页+单个恢复+全部重置）/ B（只做全部重置），用户拍板 **A**。
+- **落地**：
+  1. **新 `DuplicateHandledStore.kt`**（独立 prefs `duplicate_handled`）：`add/remove/clear/load`，JSON 数组（id/decision/at），坏段跳过。两类 id：**skip = `SimilarGroup.id`**（`startTime_首键`，检测器冷却机制同款跨会话稳定）；**keep = `pairId(keepKey, candidateKey)`**（两键**排序拼接**，与 keepOf 选主顺序无关）。**删除不进存储**——软删由回收站过滤天然管（r247），持久化删除决定反而会让还原后组回不来。
+  2. **`DuplicateListScreen`**：`handledRecords` 状态（store 单一事实源，每次动作后 reload）；pairs 过滤加 `skipIds`（整组）与 `keepPairIds`（配对 composite）；`keepBoth`/`skipGroup` 写 store；in-session `handledKeys`（deleteOne）与 `skippedGroupIds` 保持原语义/退役（后者被派生集取代）。反馈区右侧常驻「已处理 N」入口（M>0）；EmptyState 加「已处理 N 组 · 查看/恢复」。
+  3. **新 `HandledRecordsDialog`**（全屏 Dialog，不新增路由）：每行两张缩略图 + 决定徽标（已跳过·N 张 / 已保留两张）+ 时间 + **「重新处理」**；页顶「**全部重置**」带 AlertDialog 确认；无法解析的记录置灰「该组已随照片变化消失」（可清）。
+- **单测 +5**（`DuplicateHandledStoreTest`，Robolectric）：roundtrip、pairId 顺序无关、upsert、remove/clear、坏 JSON 与非法 decision 兜底。→ **817/0/0/8**。
+- **门禁**：GATE PASS **817/0/0/8**、`aapt2` **219 / 0.53.71-liangqing** 与源码一致。
+- **模拟器端到端（深色）**：跳过一组 → prefs 写入 skip ✓ → force-stop 重开 **9→4 对**（整组含多对全隐）+ 右下「已处理 1」✓ → 恢复页一行（缩略图/已跳过/11-06 20:50 · 6 张）✓ → **重新处理** → prefs 空数组、组回队列（**9 对**，首对回到 zz-b2/zz-b3）✓。全链路闭环。
+- ⚠️ 未验：真机（218/219 都未装，tls 息屏掉线挂账）；keep 类型恢复页实测（本轮只产生了 skip 记录，keep 链路由同一 store/页面代码覆盖 + 单测）。
+- 出货包 两清-r248-已处理持久化-0.53.71.apk（**包内实测** versionCode 219 / 0.53.71-liangqing）。

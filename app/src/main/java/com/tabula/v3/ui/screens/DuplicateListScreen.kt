@@ -5,11 +5,16 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import coil.compose.AsyncImage
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -29,6 +34,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -64,6 +70,7 @@ import com.tabula.v3.data.model.ImageFile
 import com.tabula.v3.data.model.PairZoomPolicy
 import com.tabula.v3.data.repository.DupGroup
 import com.tabula.v3.data.repository.DupMember
+import com.tabula.v3.data.repository.DuplicateHandledStore
 import com.tabula.v3.data.repository.DuplicateInventory
 import com.tabula.v3.data.repository.SimilarGroup
 import com.tabula.v3.data.repository.SimilarGroupDetector
@@ -163,7 +170,6 @@ fun DuplicateListScreen(
     var groups by remember { mutableStateOf<List<SimilarGroup>?>(null) }
     var removedKeys by remember { mutableStateOf(setOf<String>()) }
     var handledKeys by remember { mutableStateOf(setOf<String>()) }
-    var skippedGroupIds by remember { mutableStateOf(setOf<String>()) }
     var scanTick by remember { mutableIntStateOf(0) }
     var feedback by remember { mutableStateOf("") }
     /** r245：本轮累计删了几张。用户反馈「删多张都是 1」，所以反馈里写累计数。 */
@@ -172,6 +178,20 @@ fun DuplicateListScreen(
     var hintName by remember { mutableStateOf<String?>(null) }
     var fullOpen by remember { mutableStateOf(false) }
     var fullStartIndex by remember { mutableIntStateOf(0) }
+    // r247：翻看游标——1× 水平滑切上/下一组（不处理当前组）。
+    var cursorIndex by remember { mutableIntStateOf(0) }
+
+    // r248（方案 A）：跳过/保留的已处理记录持久化——重开 App 不再回到队列；
+    // 反悔走「已处理记录」页（单个恢复 / 全部重置）。删除不进这里（回收站过滤天然管）。
+    val handledStore = remember { DuplicateHandledStore(context) }
+    var handledRecords by remember { mutableStateOf(handledStore.load()) }
+    var showHandled by remember { mutableStateOf(false) }
+    val skipIds = remember(handledRecords) {
+        handledRecords.filter { it.decision == DuplicateHandledStore.DECISION_SKIP }.map { it.id }.toSet()
+    }
+    val keepPairIds = remember(handledRecords) {
+        handledRecords.filter { it.decision == DuplicateHandledStore.DECISION_KEEP }.map { it.id }.toSet()
+    }
 
     fun resetZoom() {
         zoom = ZoomViewState()
@@ -199,20 +219,23 @@ fun DuplicateListScreen(
             .detectSimilarGroups(images)
         removedKeys = emptySet()
         handledKeys = emptySet()
-        skippedGroupIds = emptySet()
         feedback = ""
         deletedThisSession = 0
+        cursorIndex = 0
         resetZoom()
     }
 
     val byKey = remember(images) { images.associateBy { it.key } }
-    val pairs = remember(groups, removedKeys, handledKeys, skippedGroupIds, byKey) {
+    val pairs = remember(groups, removedKeys, handledKeys, skipIds, keepPairIds, byKey) {
         groups.orEmpty()
-            .filterNot { it.id in skippedGroupIds }
+            .filterNot { it.id in skipIds }
             .flatMap { group ->
                 val alive = group.images.filterNot { it.key in removedKeys }
                 SimilarPairPolicy.pairKeys(alive.map { it.toDupMember() })
-                    .filterNot { (_, candidateKey) -> candidateKey in handledKeys }
+                    .filterNot { (keepKey, candidateKey) ->
+                        candidateKey in handledKeys ||
+                            DuplicateHandledStore.pairId(keepKey, candidateKey) in keepPairIds
+                    }
                     .mapNotNull { (keepKey, candidateKey) ->
                         val keep = byKey[keepKey]
                         val candidate = byKey[candidateKey]
@@ -224,9 +247,7 @@ fun DuplicateListScreen(
                     }
             }
     }
-    // r247：翻看游标——1× 水平滑切上/下一组（不处理当前组）。处理掉一组后游标停在
-    // 原位（下一组滑进来），越界由 clamp 兜住。
-    var cursorIndex by remember { mutableIntStateOf(0) }
+    // r247：翻看游标——处理掉一组后游标停在原位（下一组滑进来），越界由 clamp 兜住。
     val current = if (pairs.isEmpty()) null else pairs[cursorIndex.coerceIn(0, pairs.lastIndex)]
 
     // 换一对就把共享变换复位，别把上一对的放大倍数/视口带过去。
@@ -246,15 +267,21 @@ fun DuplicateListScreen(
     }
 
     fun keepBoth() {
+        val keep = current?.second ?: return
         val candidateKey = current?.third?.key ?: return
         handledKeys = handledKeys + candidateKey
+        // r248：持久化「两张都保留」——重开 App 这对不再回来；恢复走已处理记录页。
+        handledStore.add(DuplicateHandledStore.pairId(keep.key, candidateKey), DuplicateHandledStore.DECISION_KEEP)
+        handledRecords = handledStore.load()
         resetZoom()
         feedback = "两张都保留"
     }
 
     fun skipGroup() {
         val groupId = current?.first ?: return
-        skippedGroupIds = skippedGroupIds + groupId
+        // r248：持久化「跳过这组」——重开 App 整组不再回来；恢复走已处理记录页。
+        handledStore.add(groupId, DuplicateHandledStore.DECISION_SKIP)
+        handledRecords = handledStore.load()
         resetZoom()
         feedback = "已跳过这组"
     }
@@ -364,7 +391,9 @@ fun DuplicateListScreen(
                     textColor = colors.textColor,
                     secondaryTextColor = colors.secondaryText,
                     accentColor = accentColor,
-                    onRescan = { scanTick++ }
+                    onRescan = { scanTick++ },
+                    handledCount = handledRecords.size,
+                    onOpenHandled = { showHandled = true }
                 )
 
                 else -> {
@@ -411,12 +440,13 @@ fun DuplicateListScreen(
                     )
 
                     // r245：反馈区固定高度 —— 绿字出现/消失不再挤压两个窗口，页面不会往上跳。
-                    Box(
+                    // r248：右侧常驻「已处理 N」入口（M>0 才显示），点开已处理记录页。
+                    Row(
                         Modifier
                             .fillMaxWidth()
                             .background(colors.topBar)
                             .requiredHeight(30.dp),
-                        contentAlignment = Alignment.CenterStart
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (feedback.isNotEmpty()) {
                             Text(
@@ -425,7 +455,24 @@ fun DuplicateListScreen(
                                 fontSize = LqFont.Caption,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 12.dp)
+                                modifier = Modifier
+                                    .padding(horizontal = 12.dp)
+                                    .weight(1f)
+                            )
+                        } else {
+                            Spacer(Modifier.weight(1f))
+                        }
+                        if (handledRecords.isNotEmpty()) {
+                            Text(
+                                text = "已处理 ${handledRecords.size}",
+                                color = accentColor,
+                                fontSize = LqFont.Caption,
+                                modifier = Modifier
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null
+                                    ) { showHandled = true }
+                                    .padding(horizontal = 12.dp)
                             )
                         }
                     }
@@ -486,6 +533,27 @@ fun DuplicateListScreen(
             onDeleteImage = { victim ->
                 fullOpen = false
                 deleteOne(victim, candidate.key)
+            }
+        )
+    }
+
+    // r248（方案 A）：已处理记录页——单个「重新处理」+「全部重置」，跳过/保留的反悔通道。
+    if (showHandled) {
+        HandledRecordsDialog(
+            records = handledRecords,
+            groups = groups.orEmpty(),
+            byKey = byKey,
+            colors = colors,
+            accentColor = accentColor,
+            onDismiss = { showHandled = false },
+            onRestore = { id ->
+                handledStore.remove(id)
+                handledRecords = handledStore.load()
+            },
+            onResetAll = {
+                handledStore.clear()
+                handledRecords = emptyList()
+                feedback = "已重置，所有组重新出现在队列里"
             }
         )
     }
@@ -752,6 +820,201 @@ private fun CapsuleAction(label: String, tint: Color, bg: Color, onClick: () -> 
     )
 }
 
+/**
+ * r248（方案 A）：已处理记录页——跳过/保留的组在这里反悔。
+ * 每行：两张缩略图 + 决定徽标 + 时间 + 「重新处理」；页顶「全部重置」带确认；
+ * 组已随照片变化消失的记录置灰（可单独清掉）。
+ */
+@Composable
+private fun HandledRecordsDialog(
+    records: List<DuplicateHandledStore.Entry>,
+    groups: List<SimilarGroup>,
+    byKey: Map<String, ImageFile>,
+    colors: PairColors,
+    accentColor: Color,
+    onDismiss: () -> Unit,
+    onRestore: (String) -> Unit,
+    onResetAll: () -> Unit
+) {
+    var confirmReset by remember { mutableStateOf(false) }
+    val timeFmt = remember { java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault()) }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .background(colors.pageBg)
+                .statusBarsPadding()
+        ) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .background(colors.topBar)
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onDismiss) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                        contentDescription = "返回",
+                        tint = colors.textColor
+                    )
+                }
+                Text(
+                    text = "已处理记录",
+                    color = colors.textColor,
+                    fontSize = LqFont.Title,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                if (records.isNotEmpty()) {
+                    Text(
+                        text = "全部重置",
+                        color = accentColor,
+                        fontSize = LqFont.Caption,
+                        modifier = Modifier
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) { confirmReset = true }
+                            .padding(horizontal = 10.dp)
+                    )
+                }
+            }
+
+            if (records.isEmpty()) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = "没有已处理记录。",
+                        color = colors.secondaryText,
+                        fontSize = LqFont.Caption
+                    )
+                }
+            } else {
+                LazyColumn(Modifier.fillMaxSize()) {
+                    items(records.asReversed(), key = { it.id }) { entry ->
+                        val skipGroup = groups.firstOrNull { it.id == entry.id }
+                        val pairKeys = if (entry.decision == DuplicateHandledStore.DECISION_KEEP) {
+                            entry.id.removePrefix("pair:").split(">")
+                        } else null
+                        val thumbs = when {
+                            skipGroup != null -> skipGroup.images.take(2).map { it.uri }
+                            pairKeys != null && pairKeys.size == 2 ->
+                                pairKeys.mapNotNull { byKey[it] }.take(2).map { it.uri }
+                            else -> emptyList()
+                        }
+                        val resolvable = thumbs.size == 2
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 5.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(colors.infoBg)
+                                .padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row {
+                                thumbs.forEach { uri ->
+                                    AsyncImage(
+                                        model = uri,
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(colors.windowBg)
+                                    )
+                                }
+                                if (thumbs.isEmpty()) {
+                                    Box(
+                                        Modifier
+                                            .size(48.dp)
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(colors.windowBg),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = "?",
+                                            color = colors.secondaryText,
+                                            fontSize = LqFont.Caption
+                                        )
+                                    }
+                                }
+                            }
+                            Column(
+                                Modifier
+                                    .weight(1f)
+                                    .padding(start = 10.dp)
+                            ) {
+                                Text(
+                                    text = if (entry.decision == DuplicateHandledStore.DECISION_SKIP)
+                                        "已跳过" else "已保留两张",
+                                    color = if (resolvable) colors.infoText else colors.secondaryText,
+                                    fontSize = LqFont.Caption,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Text(
+                                    text = if (resolvable)
+                                        timeFmt.format(java.util.Date(entry.atMillis)) +
+                                            if (skipGroup != null) " · ${skipGroup.size} 张" else ""
+                                    else "该组已随照片变化消失",
+                                    color = colors.secondaryText,
+                                    fontSize = LqFont.Micro
+                                )
+                            }
+                            Text(
+                                text = if (resolvable) "重新处理" else "清除记录",
+                                color = accentColor,
+                                fontSize = LqFont.Caption,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(colors.chipBg)
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null
+                                    ) { onRestore(entry.id) }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (confirmReset) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmReset = false },
+            containerColor = colors.infoBg,
+            title = {
+                Text(text = "全部重置", color = colors.infoText, fontWeight = FontWeight.Bold)
+            },
+            text = {
+                Text(
+                    text = "清空全部已处理记录？之前保留和跳过的组会重新出现在清理队列里。",
+                    color = colors.infoSecondary
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmReset = false
+                    onResetAll()
+                }) {
+                    Text(text = "重置", color = accentColor, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmReset = false }) {
+                    Text(text = "取消", color = colors.secondaryText)
+                }
+            }
+        )
+    }
+}
+
 private fun ImageFile.toDupMember() = DupMember(
     key = key,
     sizeBytes = size,
@@ -765,7 +1028,9 @@ private fun EmptyState(
     textColor: Color,
     secondaryTextColor: Color,
     accentColor: Color,
-    onRescan: () -> Unit
+    onRescan: () -> Unit,
+    handledCount: Int = 0,
+    onOpenHandled: () -> Unit = {}
 ) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -794,6 +1059,19 @@ private fun EmptyState(
                     onClick = onRescan
                 )
             )
+            if (handledCount > 0) {
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = "已处理 ${handledCount} 组 · 查看 / 恢复",
+                    color = accentColor,
+                    fontSize = LqFont.Caption,
+                    modifier = Modifier.clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onOpenHandled
+                    )
+                )
+            }
         }
     }
 }
