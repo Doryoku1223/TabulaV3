@@ -1372,8 +1372,25 @@ fun TabulaApp(
     }
 
     val recycleBinContent: @Composable () -> Unit = {
+        val recyclePrefs = com.tabula.v3.data.preferences.rememberAppPreferences()
         RecycleBinScreen(
             deletedImages = deletedImages,
+            autoExpireEnabled = recyclePrefs.recycleAutoExpireEnabled,
+            onAutoExpireChange = { recyclePrefs.recycleAutoExpireEnabled = it },
+            // r250：自动过期走既有「彻底删除」链路，去向跟随用户既定 recycleDeleteMode；
+            // 自动清理必须可见，先 Toast 再提交（成功本身静默，回收站列表变化即反馈）。
+            onAutoExpire = { expired ->
+                Toast.makeText(
+                    context,
+                    "回收站自动清理 ${expired.size} 项（超过 30 天）",
+                    Toast.LENGTH_LONG
+                ).show()
+                commitTrashDelete(
+                    expired,
+                    if (recyclePrefs.recycleDeleteMode == "system") TrashDestination.SYSTEM
+                    else TrashDestination.DIRECT
+                )
+            },
             onRestore = { image ->
                 // r232：与删除后的「撤销」同一条链路（原先这里自己写了一份回滚逻辑）。
                 restoreSoftDeleted(listOf(image))

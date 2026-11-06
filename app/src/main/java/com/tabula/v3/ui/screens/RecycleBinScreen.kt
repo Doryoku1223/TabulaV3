@@ -68,6 +68,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -136,6 +137,10 @@ fun RecycleBinScreen(
     onPermanentDeleteBatch: (List<ImageFile>) -> Unit,
     onClearAll: () -> Unit,
     onNavigateBack: () -> Unit,
+    /** r250：自动过期开关（持久化在 AppPreferences）与触发回调（走 commitTrashDelete 链路）。 */
+    autoExpireEnabled: Boolean = true,
+    onAutoExpireChange: (Boolean) -> Unit = {},
+    onAutoExpire: (List<ImageFile>) -> Unit = {},
     showHdrBadges: Boolean = false,
     showMotionBadges: Boolean = false,
     playMotionSound: Boolean = true,
@@ -173,6 +178,23 @@ fun RecycleBinScreen(
 
     // 排序状态：true = 最新在前（倒序），false = 最早在前（正序）
     var sortDescending by remember { mutableStateOf(true) }
+
+    // r250：自动过期——开关持久化在 AppPreferences；打开本页时把超 30 天的条目
+    // 交给 onAutoExpire（commitTrashDelete 链路，去向走用户既定 recycleDeleteMode）。
+    // 每次进入只触发一次（purgeDone 守卫），关页重进才会再判。
+    val appPrefs = com.tabula.v3.data.preferences.rememberAppPreferences()
+    var autoExpire by remember { mutableStateOf(appPrefs.recycleAutoExpireEnabled) }
+    var purgeDone by remember { mutableStateOf(false) }
+    LaunchedEffect(deletedImages.size, autoExpire) {
+        if (!autoExpire || purgeDone || deletedImages.isEmpty()) return@LaunchedEffect
+        val expired = com.tabula.v3.data.repository.RecycleExpirePolicy.expired(
+            deletedImages, System.currentTimeMillis()
+        )
+        if (expired.isNotEmpty()) {
+            purgeDone = true
+            onAutoExpire(expired)
+        }
+    }
 
     // 按来源相册分组。回收站是"混装抽屉"，从不同相册删的东西堆在一起；
     // 想找回同一相册的几张时，分组比排序更省眼力。
@@ -289,6 +311,30 @@ fun RecycleBinScreen(
 
             // r176：用户拍板删掉「系统最近删除自检」常驻诊断条（含「自检 / 重新检测」入口）。
             // 诊断能力本身保留在 SystemTrashCheck + CrashLog 的「诊断信息」导出里，只是不再占回收站首屏。
+
+            // r250：自动过期开关（紧凑一行，常驻在顶栏与内容区之间）。
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .background(cardColor)
+                    .padding(horizontal = 16.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "超 30 天自动清理",
+                    color = secondaryTextColor,
+                    fontSize = LqFont.Caption,
+                    modifier = Modifier.weight(1f)
+                )
+                Switch(
+                    checked = autoExpire,
+                    onCheckedChange = {
+                        appPrefs.recycleAutoExpireEnabled = it
+                        autoExpire = it
+                    },
+                    modifier = Modifier.size(34.dp)
+                )
+            }
 
             // ========== 内容区 ==========
             if (deletedImages.isEmpty()) {

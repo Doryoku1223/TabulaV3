@@ -4662,3 +4662,12 @@ Initial pass 跟手卷动（垂直主导过半阈值才消费，短按仍能点�
 - **门禁**：GATE PASS 819/0/0/8、`aapt2` **220 / 0.53.72-liangqing**。
 - ⚠️ 未验：模拟器空态截图（统计行仅空态展示，探针队列清空后才可见；数值链路有单测+组装点编译背书）——下轮装机时顺手目视。
 - 出货包 两清-r249-清理战果统计-0.53.72.apk（**包内实测** versionCode 220 / 0.53.72-liangqing）。
+
+## 250（2026-11-07）§0.4 #8 回收站自动过期（221/0.53.73）
+
+- **落地**：①新 `RecycleExpirePolicy` 纯策略（+4 单测）：`deletedAt ∈ [1, cutoff)` 判过期——**正好第 30 天不算**（「超 30 天」严格大于，首轮 `1..cutoff` 差一已修）；**`deletedAt=0` 的老版本遗留一律不判**（年龄未知不猜）；②`AppPreferences.recycleAutoExpireEnabled`（默认开，用户拍板 §0.4 #8）；③触发点=**打开回收站页**（非 App 冷启——系统批量删除确认框只在该用户主动看回收站时才可能弹出，不在冷启动突袭）：`RecycleBinScreen` 内 `LaunchedEffect(deletedImages.size, autoExpire)` + `purgeDone` 单次守卫，筛出过期项交 `onAutoExpire`；④MainActivity 接线：Toast「回收站自动清理 N 项（超过 30 天）」+ `commitTrashDelete(expired, via=既定 recycleDeleteMode)`——复用既有彻底删除全链路（alive/gone 分流、系统回收站、图集重算、诊断记录）。⑤回收站页顶栏下紧凑一行「超 30 天自动清理」+ Switch（持久化）。
+- **设计取舍**：触发点选回收站页而非冷启动（避免开机弹系统批量删除确认）；去向跟随用户既定 `recycleDeleteMode`（不替用户做新决定）。
+- **单测 +4**（RecycleExpirePolicyTest，Robolectric）：30 天内不判/边界 30 整不判 31 判/遗留 0 不判/cutoff 线性。首轮抓 3 处：Uri.parse 需 Robolectric、ImageFile 缺 bucketDisplayName、边界差一。
+- **门禁**：GATE PASS **823/0/0/8**、`aapt2` **221 / 0.53.73-liangqing**。
+- ⚠️ 未验：真机过期实删全链路（需要构造 30 天前 deletedAt 的探针条目 + 打开回收站页；模拟器现无过期条目）。系统批量删除确认框在真机 ROM 上的表现待目视。
+- 出货包 两清-r250-回收站自动过期-0.53.73.apk（**包内实测** versionCode 221 / 0.53.73-liangqing）。

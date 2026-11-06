@@ -92,6 +92,16 @@ class AppPreferences(context: Context) {
         get() = recycleDeleteMode == "system"
 
     /**
+     * r250：回收站自动过期开关（用户拍板 §0.4 #8，默认开）。
+     * 开启时，打开回收站页会自动「彻底删除」躺了超 30 天的条目
+     * （[com.tabula.v3.data.repository.RecycleExpirePolicy] 筛选，去向走用户既定
+     * [recycleDeleteMode]）。
+     */
+    var recycleAutoExpireEnabled: Boolean
+        get() = prefs.getBoolean(KEY_RECYCLE_AUTO_EXPIRE, true)
+        set(value) = prefs.edit().putBoolean(KEY_RECYCLE_AUTO_EXPIRE, value).apply()
+
+    /**
      * 卡片底部两行元数据（拍摄时间 · 相册 · 大小）。纯本地，零网络。
      */
     var showCardMetadata: Boolean
@@ -1094,6 +1104,7 @@ class AppPreferences(context: Context) {
         private const val KEY_DELETE_CONFIRM = "delete_confirm"
         private const val KEY_SHOW_HDR_BADGES = "show_hdr_badges"
         private const val KEY_RECYCLE_DELETE_MODE = "recycle_delete_mode"
+        private const val KEY_RECYCLE_AUTO_EXPIRE = "recycle_auto_expire"
         private const val KEY_SHOW_CARD_METADATA = "show_card_metadata"
         private const val KEY_VIDEO_PERMISSION_ASKED = "video_permission_asked"
         private const val KEY_LOCATION_PERMISSION_ASKED = "location_permission_asked"
