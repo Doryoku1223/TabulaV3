@@ -4631,3 +4631,13 @@ Initial pass 跟手卷动（垂直主导过半阈值才消费，短按仍能点�
 - **模拟器实测（emulator-5554，探针 12 对）**：深色+浅色各一遍——文件名一行、渐变贴字、三胶囊均匀居中且整体抬离手势条；crash 0；`dumpsys` 核对 0.53.69。
 - ⚠️ **未验**：真机手势条高度下的观感（navigationBarsPadding 的实际抬升量取决于设备手势条）；超长文件名一行的截断观感（模拟器探针名短）。
 - 出货包 两清-r246-重复清单排版优化-0.53.69.apk（**包内实测** versionCode 217 / 0.53.69-liangqing）。
+
+## 247（2026-11-07）重复清单：组复活根因修复 + 1× 水平切组 + 全屏换统一查看器（218/0.53.70）
+
+- **需求原文**：「1. 整理的重复照片组会再次出现，排查一下，没整理成功？2. 图片比例原始状态下，左右滑动可以切换下一组。3. 照片全屏下，没有和其他地方查看器查看全屏照片的界面、功能统一。」
+- **① 组复活根因（实锤修复）**：`MainActivity:2024` 传给 `DuplicateListScreen` 的是**未过滤的 `allImages`**——软删进回收站的照片仍在查重池，重进页面重新分组时刚删的组原样回来（r114「所有列表必须过 RecycleVisibility」在本页的漏网；其他列表早改 `visibleImages`，本页漏了）。改传 `visibleImages.filterNot { it.isVideo }`。实测：修复后同池从 12 对 → **10 对**（此前测试软删的 zz 组不再回来）。
+- **② 1× 水平切组**：`PairZoomPolicy.horizontalSwitch(zoomed, dragX, dragY)` 纯函数（+2 单测：左滑 +1 下一组 / 右滑 -1 上一组 / 放大后一律 0 / 垂直主导 0；阈值 90px 独立于删除 180px）。`ZoomWindow` 手写 Initial pass 里水平主导过阈值同样消费（与上滑删除分支互斥不抢），收尾报方向；双窗同回调。父级加 `cursorIndex` 翻看游标：**切组只翻看不处理**（10 对不变），处理掉一组后游标停在原位（下一组滑进来），`LaunchedEffect(pairs.size)` 夹回界内。实测：右滑在第一组钳位、左滑 zz-b2→zz-b3。
+- **③ 全屏换统一查看器**：删自绘 `FullScreenCompare`（Dialog + HorizontalPager + 自绘上滑删除）与 `PairInfoBar`（-165 行），换 **`SwipeableViewerOverlay`**（r94 起全 App 唯一查看器）——`SwipeableViewerState(pages, initialIndex=fullStartIndex)` + `onDeleteImage`；缩放/翻页/信息面板（「ⓘ 1×1 · 414 B · JPEG 详情」胶囊）/上滑删除提示与图库、相册完全同一套。删除 → 关查看器回双窗 + `deleteOne` 软删链路（与原「删完即关」一致）。实测：全屏 1/2 页码 + 标准信息胶囊；上滑删除 → 10→8 对、绿字「已把 1 张移入回收站」+ 撤销条，crash 0。
+- **门禁**：GATE PASS **812/0/0/8**（+2）、`aapt2` **218 / 0.53.70-liangqing** 与源码一致。
+- **真机**：r246 的 217 已于昨晚补装 ✓；**r247 的 218 未装**——tls 无线调试再次息屏掉线（MIUI 老毛病），重连后按装机新规补装。⚠️ 设备列表里的 `192.168.6.232:5555`（X4-50）**不是用户手机**（疑属 `_tv_ad_work` 那个 TV 项目），没装、以后也别装。
+- 出货包 两清-r247-重复清单切组与查看器统一-0.53.70.apk（**包内实测** versionCode 218 / 0.53.70-liangqing）。

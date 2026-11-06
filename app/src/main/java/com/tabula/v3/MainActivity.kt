@@ -2019,9 +2019,12 @@ fun TabulaApp(
 
     // r233：重复/相似清单。删除只走 softDeleteToRecycleBin 那一条（可撤销、可还原），
     // 同时把牌堆那份相似组缓存作废 —— 否则牌堆还会把刚删掉的组再端出来一遍。
+    // r247 修「整理过的组再次出现」：此前传的是未过滤的 allImages —— 软删进回收站的
+    // 照片仍在查重池里，重进页面重新分组时刚删的组原样回来（r114「所有列表必须过
+    // RecycleVisibility」在本页的漏网）。改传 visibleImages（已减回收站）。
     val duplicateListContent: @Composable () -> Unit = {
         com.tabula.v3.ui.screens.DuplicateListScreen(
-            images = allImages.filterNot { it.isVideo },
+            images = visibleImages.filterNot { it.isVideo },
             onBack = { currentScreen = AppScreen.DECK },
             onDeleteBatch = { victims ->
                 softDeleteToRecycleBin(victims)

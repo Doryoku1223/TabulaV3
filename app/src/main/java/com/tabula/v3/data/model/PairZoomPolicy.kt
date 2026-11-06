@@ -21,6 +21,9 @@ object PairZoomPolicy {
     /** 1× 状态下上滑删除的阈值，与 r202 图库查看器保持一致。 */
     const val DELETE_THRESHOLD_PX = 180f
 
+    /** r246：1× 水平切组的阈值——比删除（180px）轻，滑起来不用到底。 */
+    const val SWITCH_THRESHOLD_PX = 90f
+
     /** 位移小于这个算 tap（点击定位），不算拖动。 */
     const val TAP_SLOP_PX = 10f
 
@@ -71,4 +74,15 @@ object PairZoomPolicy {
         !zoomed &&
             dragY < -DELETE_THRESHOLD_PX &&
             abs(dragY) > abs(dragX) * VERTICAL_DOMINANCE
+
+    /**
+     * r247：1× 下水平主导且超过切换阈值 → -1（上一组）/ +1（下一组）/ 0（不切换）。
+     * 放大后水平拖动是平移，绝不切组；阈值低于删除（180px），切组要轻快。
+     */
+    fun horizontalSwitch(zoomed: Boolean, dragX: Float, dragY: Float): Int {
+        if (zoomed) return 0
+        if (abs(dragX) < SWITCH_THRESHOLD_PX) return 0
+        if (abs(dragX) <= abs(dragY)) return 0
+        return if (dragX < 0f) 1 else -1
+    }
 }

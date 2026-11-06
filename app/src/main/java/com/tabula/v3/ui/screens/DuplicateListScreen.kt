@@ -22,8 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -57,8 +55,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.liangqing.photos.hash.HashBackfillScheduler
 import com.liangqing.photos.nas.NasNotifier
 import com.tabula.v3.data.cache.HashBackfillPolicy
@@ -72,7 +68,8 @@ import com.tabula.v3.data.repository.DuplicateInventory
 import com.tabula.v3.data.repository.SimilarGroup
 import com.tabula.v3.data.repository.SimilarGroupDetector
 import com.tabula.v3.data.repository.SimilarPairPolicy
-import com.tabula.v3.ui.components.ViewerSwipePolicy
+import com.tabula.v3.ui.components.SwipeableViewerOverlay
+import com.tabula.v3.ui.components.SwipeableViewerState
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.theme.TabulaColors
@@ -227,10 +224,17 @@ fun DuplicateListScreen(
                     }
             }
     }
-    val current = pairs.firstOrNull()
+    // r247：翻看游标——1× 水平滑切上/下一组（不处理当前组）。处理掉一组后游标停在
+    // 原位（下一组滑进来），越界由 clamp 兜住。
+    var cursorIndex by remember { mutableIntStateOf(0) }
+    val current = if (pairs.isEmpty()) null else pairs[cursorIndex.coerceIn(0, pairs.lastIndex)]
 
     // 换一对就把共享变换复位，别把上一对的放大倍数/视口带过去。
     LaunchedEffect(current?.second?.key, current?.third?.key) { resetZoom() }
+    // 列表缩短（处理掉一组/重新分组）时把游标夹回界内。
+    LaunchedEffect(pairs.size) {
+        if (cursorIndex > pairs.lastIndex) cursorIndex = pairs.lastIndex.coerceAtLeast(0)
+    }
 
     fun deleteOne(victim: ImageFile, candidateKey: String) {
         onDeleteBatch(listOf(victim))
@@ -368,6 +372,11 @@ fun DuplicateListScreen(
                     val candidate = current.third
 
                     // ===== 上下双窗：固定各半高，共享同一份变换 =====
+                    // r247：1× 水平滑切上/下一组（翻看，不处理当前组）。
+                    fun switchGroup(dir: Int) {
+                        cursorIndex = (cursorIndex + dir).coerceIn(0, pairs.lastIndex)
+                        resetZoom()
+                    }
                     ZoomWindow(
                         image = keep,
                         label = "上窗",
@@ -378,7 +387,8 @@ fun DuplicateListScreen(
                         onStateChange = { zoom = it },
                         onHint = { hintName = it },
                         onDelete = { deleteOne(keep, candidate.key) },
-                        onFullScreen = { fullStartIndex = 0; fullOpen = true }
+                        onFullScreen = { fullStartIndex = 0; fullOpen = true },
+                        onSwipeHorizontal = { dir -> switchGroup(dir) }
                     )
                     Box(
                         Modifier
@@ -396,7 +406,8 @@ fun DuplicateListScreen(
                         onStateChange = { zoom = it },
                         onHint = { hintName = it },
                         onDelete = { deleteOne(candidate, candidate.key) },
-                        onFullScreen = { fullStartIndex = 1; fullOpen = true }
+                        onFullScreen = { fullStartIndex = 1; fullOpen = true },
+                        onSwipeHorizontal = { dir -> switchGroup(dir) }
                     )
 
                     // r245：反馈区固定高度 —— 绿字出现/消失不再挤压两个窗口，页面不会往上跳。
@@ -459,15 +470,20 @@ fun DuplicateListScreen(
         }
     }
 
+    // r247：全屏改用全 App 统一查看器（r94 起唯一的 SwipeableViewerOverlay）——
+    // 缩放/左右翻页/信息面板/上滑删除的提示与动画，和图库、相册完全同一套。
+    // 删除沿用软删链路并标记该组已处理（与原 FullScreenCompare 的「删完即关」一致）。
     if (fullOpen && current != null) {
         val keep = current.second
         val candidate = current.third
-        FullScreenCompare(
-            pages = listOf(keep, candidate),
-            startIndex = fullStartIndex,
-            colors = colors,
+        val pages = listOf(keep, candidate)
+        SwipeableViewerOverlay(
+            viewerState = SwipeableViewerState(
+                images = pages,
+                initialIndex = fullStartIndex.coerceIn(0, pages.lastIndex)
+            ),
             onDismiss = { fullOpen = false },
-            onDelete = { victim ->
+            onDeleteImage = { victim ->
                 fullOpen = false
                 deleteOne(victim, candidate.key)
             }
@@ -492,7 +508,9 @@ private fun ZoomWindow(
     onStateChange: (ZoomViewState) -> Unit,
     onHint: (String?) -> Unit,
     onDelete: () -> Unit,
-    onFullScreen: () -> Unit
+    onFullScreen: () -> Unit,
+    /** r247：1× 水平主导滑 → -1 上一组 / +1 下一组（不处理当前组，只是翻看）。 */
+    onSwipeHorizontal: (Int) -> Unit = {}
 ) {
     // pointerInput 的 key 只有 image.key；用 rememberUpdatedState 保证长生命周期的
     // 手势协程每次都读到最新的共享状态与回调，不会拿着首帧的旧 lambda。
@@ -500,6 +518,7 @@ private fun ZoomWindow(
     val changeRef = rememberUpdatedState(onStateChange)
     val hintRef = rememberUpdatedState(onHint)
     val deleteRef = rememberUpdatedState(onDelete)
+    val swipeRef = rememberUpdatedState(onSwipeHorizontal)
 
     Box(
         modifier
@@ -563,7 +582,11 @@ private fun ZoomWindow(
                                     false, totalDrag.y, totalDrag.x
                                 )
                                 hintRef.value(if (armed) image.displayName else null)
-                                if (abs(totalDrag.y) > 90f && abs(totalDrag.y) > abs(totalDrag.x)) {
+                                // r247：1× 下水平主导过切换阈值也消费（切组手势，别让子层抢）。
+                                if (abs(totalDrag.y) > 90f && abs(totalDrag.y) > abs(totalDrag.x) ||
+                                    abs(totalDrag.x) > PairZoomPolicy.SWITCH_THRESHOLD_PX &&
+                                    abs(totalDrag.x) > abs(totalDrag.y)
+                                ) {
                                     change.consume()
                                 }
                             }
@@ -593,6 +616,13 @@ private fun ZoomWindow(
                         !pinched && !PairZoomPolicy.isZoomed(live.scale) &&
                             PairZoomPolicy.shouldDeleteOnSwipe(false, totalDrag.y, totalDrag.x) -> {
                             deleteRef.value()
+                        }
+                        !pinched && !PairZoomPolicy.isZoomed(live.scale) -> {
+                            // r247：非删除手势收尾时判定水平切组（删除分支先命中，互不抢）。
+                            val dir = PairZoomPolicy.horizontalSwitch(
+                                false, totalDrag.x, totalDrag.y
+                            )
+                            if (dir != 0) swipeRef.value(dir)
                         }
                     }
                     hintRef.value(null)
@@ -701,33 +731,6 @@ private fun ImageFile.folderLabel(): String = relativePath.trimEnd('/').ifBlank 
     bucketDisplayName?.ifBlank { "本机" } ?: "本机"
 }
 
-/** 全屏态底部的两行信息（与双窗信息条同一套排版：文件名一行 + 一行标签）。 */
-@Composable
-private fun PairInfoBar(image: ImageFile, colors: PairColors) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .background(colors.infoBg)
-            .padding(horizontal = 12.dp, vertical = 6.dp)
-    ) {
-        Text(
-            text = image.displayName,
-            color = colors.infoText,
-            fontSize = LqFont.Caption,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        Spacer(Modifier.height(2.dp))
-        Text(
-            text = "${image.folderLabel()}  |  ${image.actualWidth} × ${image.actualHeight}  |  " +
-                DuplicateInventory.formatBytes(image.size),
-            color = colors.infoSecondary,
-            fontSize = LqFont.Micro,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
-}
 
 /** r246：底部文字胶囊，与整理范围页 ScopeChip 同一套视觉（圆角 + 浅色底），加大到 Body 字号与厚内边距。 */
 @Composable
@@ -747,124 +750,6 @@ private fun CapsuleAction(label: String, tint: Color, bg: Color, onClick: () -> 
             )
             .padding(horizontal = 16.dp, vertical = 12.dp)
     )
-}
-
-/** 全屏大图：左右滑切换两张、上滑删除；底色跟随主题，不再是纯黑。 */
-@Composable
-private fun FullScreenCompare(
-    pages: List<ImageFile>,
-    startIndex: Int,
-    colors: PairColors,
-    onDismiss: () -> Unit,
-    onDelete: (ImageFile) -> Unit
-) {
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        Box(Modifier.fillMaxSize().background(colors.windowBg)) {
-            val pagerState = rememberPagerState(initialPage = startIndex) { pages.size }
-            var hintName by remember { mutableStateOf<String?>(null) }
-
-            HorizontalPager(
-                state = pagerState,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .pointerInput(pages.size) {
-                        awaitEachGesture {
-                            awaitFirstDown(
-                                requireUnconsumed = false,
-                                pass = PointerEventPass.Initial
-                            )
-                            var totalY = 0f
-                            var totalX = 0f
-                            while (true) {
-                                val event = awaitPointerEvent(PointerEventPass.Initial)
-                                if (!event.changes.any { it.pressed }) break
-                                var dy = 0f
-                                var dx = 0f
-                                event.changes.forEach {
-                                    dy += it.positionChange().y
-                                    dx += it.positionChange().x
-                                }
-                                totalY += dy
-                                totalX += dx
-                                hintName = if (totalY < -90f && abs(totalY) > abs(totalX)) {
-                                    pages[pagerState.currentPage].displayName
-                                } else {
-                                    null
-                                }
-                                if (hintName != null) event.changes.forEach { it.consume() }
-                            }
-                            val armed = totalY < 0f && ViewerSwipePolicy.shouldAct(totalY, totalX)
-                            hintName = null
-                            if (armed) onDelete(pages[pagerState.currentPage])
-                        }
-                    }
-            ) { page ->
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    coil.compose.AsyncImage(
-                        model = pages[page].uri,
-                        contentDescription = pages[page].displayName,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-            }
-
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "完成",
-                    color = Color(0xFF0A84FF),
-                    fontSize = LqFont.Callout,
-                    modifier = Modifier.clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = onDismiss
-                    )
-                )
-                Spacer(Modifier.weight(1f))
-                Text(
-                    text = "${pagerState.currentPage + 1} / ${pages.size}",
-                    color = colors.textColor,
-                    fontSize = LqFont.Caption
-                )
-            }
-
-            Column(
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .padding(bottom = 12.dp)
-            ) {
-                PairInfoBar(pages[pagerState.currentPage], colors)
-            }
-
-            if (hintName != null) {
-                Box(
-                    Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = 56.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(TabulaColors.SuccessGreen)
-                        .padding(horizontal = 14.dp, vertical = 7.dp)
-                ) {
-                    Text(
-                        text = "松手移入回收站 · $hintName",
-                        color = Color.White,
-                        fontSize = LqFont.Caption,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-        }
-    }
 }
 
 private fun ImageFile.toDupMember() = DupMember(

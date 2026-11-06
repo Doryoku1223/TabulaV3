@@ -73,4 +73,20 @@ class PairZoomPolicyTest {
         assertFalse(PairZoomPolicy.shouldDeleteOnSwipe(false, -200f, -300f))
         assertFalse(PairZoomPolicy.shouldDeleteOnSwipe(false, 200f, 0f))
     }
+
+    // r247：1× 水平主导滑切换上/下一组；放大后绝不切；阈值 90px、垂直占优不切。
+
+    @Test
+    fun `1 倍时左滑切下一组右滑切上一组`() {
+        assertEquals(1, PairZoomPolicy.horizontalSwitch(false, -120f, 0f))
+        assertEquals(-1, PairZoomPolicy.horizontalSwitch(false, 120f, 0f))
+        assertEquals(0, PairZoomPolicy.horizontalSwitch(false, -80f, 0f))
+    }
+
+    @Test
+    fun `水平切组_放大后与垂直主导一律不切`() {
+        assertEquals(0, PairZoomPolicy.horizontalSwitch(true, -300f, 0f))
+        assertEquals(1, PairZoomPolicy.horizontalSwitch(false, -300f, 200f))  // 水平主导：300 > 200
+        assertEquals(0, PairZoomPolicy.horizontalSwitch(false, 120f, 200f))
+    }
 }
