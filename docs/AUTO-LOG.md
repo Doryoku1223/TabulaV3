@@ -3,10 +3,12 @@
 > 每轮一行：轮次 / 主题 / 结果 / 出货包。主题轮换：序号 % 4 → 1=bug 排查，2=UI/交互统一，3=代码结构，0=待验项模拟器验证。
 > 07:00 后第一轮整理验收清单并暂停任务。
 
-本轮次序号：**r225**（2026-11-06；r222–r225 为「月份 Tab 三级下钻」四轮，199/0.53.51 已出货）
+本轮次序号：**r226**（2026-11-06；整理范围六项打磨，200/0.53.52 已出货。⚠️ 本轮设备目视一项都没做到——模拟器全程 offline，欠账见 HANDOFF §0.2 G 组）
 > ⚠️ **换手先读 HANDOFF §0.2「未完成项总表」**：等拍板 A1–A3 / 等真机 B1–B4 / 模拟器可验 C1–C2 / 死链 D1–D3 / 环境 E。
+> ⚠️ **新增 G 组 = r226 欠的设备证据**：G1 先修模拟器（qemu 活着但 adb 恒 offline，reconnect/kill-server/轮询都无效，**不要 -wipe-data**）→ G2 六项逐条目视深浅 → G3 选月卡顿 gfxinfo 前后对比 → G4 DeckScreen 两个 pool 留专项 → G5 类型折叠条是否并成一条等拍板。
 
 ## 日志
+- r226(日间) / 用户一次报的六项打磨 / **整理范围：NAS 说明换行 + 时间 Tab 改名/折叠/页边距/chips 一行/日历辨识度 + 选月卡顿**：①NAS 段「（只读，不动任何文件）」拆两行（同字号 Caption，不做二级字号装饰）②分段控件「月份」→「时间」（全仓仅此一处用户可见字面量）③类型行收进折叠条（外观与 r222 快筛条一致；chip 本体抽成一份 typeChips lambda 两处共用；收起时条上回写当前类型）④时间 Tab LazyColumn contentPadding=24dp 与固定区齐平（以前贴屏幕两边；空态文案自带 24dp 同步去掉免叠成 48dp）⑤卡顿三处确定性削减：CleanupScopeFilter 把段起止毫秒提出内层循环（以前**每条目 × 每段 × 2 个 Calendar**）、daysInMonth 换 java.time.YearMonth、非图集 Tab 不再派生 scopedCountByBucket/displayAlbums（全库 groupingBy+排序）⑥chips 从每段一行改成一行 horizontalScroll ⑦日历日期=白字粗体+深色胶囊、张数=accent 胶囊带「张」（以前两个都是裸数字）。**+4 条多段筛选单测**（这条分支以前筛选层零覆盖，而本轮改的恰好是它）。GATE **748/0/0/8**、dex 最高 **232**、aapt2 **200/0.53.52** / 两清-r226-时间Tab五项打磨-0.53.52.apk（versionCode 200）。⚠️ **设备目视一项没做到**：emulator-5554 全程 offline（qemu 进程活着 341MB、adb reconnect/kill-server/15 次轮询 boot_completed 全无效、三份 adb 版本一致排除打架）→ ①–⑦ 无截图、卡顿无 A/B 数字，**不许写"已验证"**；DeckScreen cleanupPool/deckPool 两处主线程全库筛选本轮没动（改异步会破坏「面板张数与进牌堆同源」，留 G4）
 - r225(日间) / 死链拆除 / **月份单选通路退役（DeckScreen 死状态清理）**：删 startMonthCleanup 整函数（95 行零调用）+ selectedCleanupMonth/isMonthCleanupMode 状态与全部响应分支（两个 LaunchedEffect 双分支/下一批/完成态/albumCleanupName/三处重置行，grep 零残留）。DeckScreen **2224→2102 行**，月份整理语义单一路径=periods 虚拟图集。**退役后端到端复验一致**（首卡 11/4、批次 11 张、crash 0）。GATE **744/0/0/8**、dex 242→**232**、aapt2 **199/0.53.51** / 两清-r225-月份单选通路退役-0.53.51.apk（versionCode 199）
 - r224(日间) / r222 第 3 轮 / **三级下钻端到端收官（docs only）**：开始整理进牌堆 ✓（虚拟图集「范围 11/1–11/4、11/6–11/30 等 2 段」、首卡段内 11/4、批次图片 11 张）；chip ✕ 单删 ✓（「11/1–11/4」消失留「11/6–11/30」）；清空回归 ✓（chips 全消+prefs 0 条+按钮消失）。浅色月 Tab 截图未拍成（切主题时机落牌堆页），组件全参数化背书如实记。遗留：DeckScreen 死状态（selectedCleanupMonth 单选通路无入口）留专项、buildMonthInfos 保留等反馈、真机 198 补装+人手手感。**r222 三轮全部完成** / docs only
 - r223(日间) / r222 第 2 轮 / **月份 Tab 三级下钻 UI 落地**：新 MonthDrilldownPicker（年横条+12柱分布/月 4×3 沉浸封面网格/日热力日历，点月卡多选整月、点日拆段、长按拖选重设、G1 chips 单删、G3 一次聚合+Coil 降采样）；固定区精简（月份 Tab 隐藏时间行+快筛折叠条）；DeckScreen 换 onStartPeriodsCleanup 虚拟图集+启动恢复 prefs（决策④闭环）。**实测**：年行柱状/点卡选中 128 张同源/点 5 日拆段 127 张/重启恢复两 chips+127 张全过。**教训**：「网格消失」三轮误判=注入坐标忘 ×1.187+prefs 恢复推低布局——持久化会改变布局，注入前必须重截基准帧。GATE **744/0/0/8**、dex 242→233/215、aapt2 **198/0.53.50** / 两清-r222b-三级下钻UI-0.53.50.apk（versionCode 198）。第 3 轮=开始整理进牌堆端到端+chip单删+双主题+死状态清理

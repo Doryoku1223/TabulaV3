@@ -69,12 +69,20 @@ object CleanupScopeFilter {
                     ?: return emptyList()
                 byType.filter { isSameDay(it.dateModified, dayStart, calendar) }
             }
-            TimePreset.RANGE -> byType.filter { image ->
-                // r222：多段（月份 Tab 三级下钻的月多选/日拖选）优先；为空退回 r204 月历的单区间。
-                if (scope.periods.isNotEmpty()) {
-                    scope.periods.any { it.contains(image.dateModified) }
-                } else {
-                    image.dateModified in scope.rangeStartMillis..scope.rangeEndMillis
+            TimePreset.RANGE -> {
+                // r222：多段（时间 Tab 三级下钻的月多选/日拖选）优先；为空退回 r204 月历的单区间。
+                // r226 性能：段的起止毫秒**每次 apply 只算一次**。以前 `periods.any { it.contains(...) }`
+                // 是每条目 × 每段各 new 两个 Calendar（2.9 万项 × 几段 × 一轮 4 次筛选），
+                // 多选/取消月份就卡在这里。语义完全等价，只是把常数挪出内层循环。
+                val spans = if (scope.periods.isNotEmpty()) {
+                    scope.periods.map { it.toStartMillis() to it.toEndMillis() }
+                } else emptyList()
+                byType.filter { image ->
+                    if (spans.isNotEmpty()) {
+                        spans.any { (lo, hi) -> image.dateModified in lo..hi }
+                    } else {
+                        image.dateModified in scope.rangeStartMillis..scope.rangeEndMillis
+                    }
                 }
             }
         }

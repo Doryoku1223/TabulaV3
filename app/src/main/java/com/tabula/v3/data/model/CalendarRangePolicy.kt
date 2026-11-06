@@ -49,11 +49,13 @@ object CalendarRangePolicy {
         }
     }
 
+    /**
+     * r226 性能：改用 `java.time.YearMonth`（minSdk 31 可用），不再每次 new 一个 Calendar。
+     * `isWholeMonth` / `TimePeriod.days()` / 日历格子都会调它，以前一次筛选要调几万次。
+     * 结果与旧的 `getActualMaximum` 等价（公历月长与时区无关），单测钉住 2 月闰年。
+     */
     fun daysInMonth(year: Int, month: Int): Int =
-        Calendar.getInstance().apply {
-            clear()
-            set(year, month - 1, 1)
-        }.getActualMaximum(Calendar.DAY_OF_MONTH)
+        java.time.YearMonth.of(year, month).lengthOfMonth()
 
     fun dayStartMillis(year: Int, month: Int, day: Int): Long =
         Calendar.getInstance().apply {

@@ -3856,3 +3856,60 @@ R1 只剩两件事：① 相册页/清单页勾选删除改为**软删**（与�
 - **退役后端到端复验**：月份 Tab 点 11月卡 → 开始整理 → 牌堆首卡 2026-11-04（段内）、批次 11 张——与退役前（r224 实测）**完全一致，零回归**；crash 0。
 - ⬜ 仍挂：buildMonthInfos 函数+单测保留（去留等真机反馈）；真机 199 补装。
 - 出货包 两清-r225-月份单选通路退役-0.53.51.apk（**包内实测** versionCode 199 / 0.53.51-liangqing）。
+
+## 226（2026-11-06）整理范围六项打磨：NAS 说明换行 + 时间 Tab 改名/折叠/页边距/chips 一行/日历辨识度 + 选月卡顿（200/0.53.52）
+
+- **用户一次报的六项**（原文逐条对应，不做代选）：
+  1. 整理范围-NAS：「（只读，不动任何文件）」这个内容换行。
+  2. 整理范围-月份：把「月份」改为「时间」。
+  3. 「类型」也可以折叠。
+  4. 这个页面下面可滑动内容的**页边距**要和上面固定部分统一。
+  5. **批量选中/取消选中月份有点卡**。
+  6. 每选一个月或一天就占一整行显示，太占空间 —— **排成一行**即可。
+  7. 日历里显示的**日期和照片张数辨识度不高，容易搞混**。
+- **①NAS 说明换行**：`CleanupScopeSection` 的 NAS 分支把一条 Text 拆成 `Column` 两行
+  （主句「扫描 NAS 与手机的对账差异」/ 次行「（只读，不动任何文件）」），
+  **两行同字号 Caption** —— 一条说明里出现两种字号更像装饰，与「说明」的语义不符。
+- **②改名**：分段控件 `ToggleItem(CleanupMode.MONTH, "月份") → "时间"`（全仓只有这一处用户可见的「月份」Tab 字面量，已 grep 确认）。
+  段宽是 `weight(1f)`，两字换两字不动布局。
+- **③类型可折叠**：新增 `foldTypeRow` 参数（时间 Tab 传 true），折叠条**外观与 r222 的「时间快筛」条完全一致**
+  （圆角 10dp、同一 `chipBackground`、同一 Caption 字号、同样去水波纹）。
+  chip 本体抽成一份 `typeChips` lambda，折叠与不折叠共用，**不在两处各维护一遍选项**。
+  收起时把当前选中的类型回写在条上（「筛选 ⚙ 类型：实况 ▼」）—— 收起来也看得见范围是什么。
+  ⚠️ 这里留一个**可选项等他拍板**：现在是两条折叠条（快筛 + 类型），也可以并成一条「筛选 ⚙」
+  同时收起两组，固定区还能再省一行。本轮按他字面意思做「类型也可以折叠」，没有代选合并。
+- **④页边距统一**：时间 Tab 的 `LazyColumn` 以前**没有任何水平内边距**（内容贴到屏幕两边），
+  而上方固定区是 24dp。改为 `contentPadding = PaddingValues(horizontal = 24.dp)`，
+  并把「这个范围里没有照片」那条自带 24dp 去掉（否则叠加成 48dp）—— **页边距只在这一处给**。
+  图集分支不动（`AlbumCleanupItem` 自己就是 24dp，加了会变成 48dp）。
+- **⑤选月卡顿（两处确定性开销，不是猜）**：
+  1. `CleanupScopeFilter` 的 RANGE 分支以前写 `periods.any { it.contains(millis) }`，
+     而 `TimePeriod.contains` 每次调用 new **两个 Calendar**（`dayStartMillis`/`dayEndMillis`）——
+     即**每条目 × 每段 × 2 个 Calendar**，一轮交互还要跑 4 次筛选（面板 scopedImages +
+     DeckScreen 的 cleanupPool 与 deckPool + 面板派生）。改成**每次 apply 只算一次**段的起止毫秒
+     （`spans = periods.map { start to end }`），内层只做 `in lo..hi` 比较。语义一字不差。
+  2. `CalendarRangePolicy.daysInMonth` 换 `java.time.YearMonth.lengthOfMonth()`（minSdk 31 可用），
+     不再每次 new Calendar；`isWholeMonth` / `TimePeriod.days()` / 日历格子都走它。
+     闰年 2 月 29/28 的既有单测（`CalendarRangePolicyTest:52-54`）继续钉住等价性。
+  3. 面板里 `scopedCountByBucket`（全库 groupingBy）与 `displayAlbums`（filter + **排序**）
+     只有「图集」Tab 用得到，以前在时间 Tab 每点一个月也在**主线程**算一遍 → 现在按 `cleanupMode` 短路。
+  ⚠️ 还有一处**本轮没动**：`DeckScreen` 的 `cleanupPool` 与 `deckPool` 仍是主线程 `remember` 里全库筛选，
+  面板打开时每点一次都会重算两次。改成异步 `produceState` 会引入"中间态与按钮张数不一致"的风险
+  （面板张数与进牌堆必须同源），所以留作专项，等能实测对比时再动。
+- **⑥chips 排成一行**：`MonthDrilldownPicker` 的段回显从「每段一行 Column」改成
+  **一行 `horizontalScroll` Row**（chip 间距 6dp，✕ 单删逻辑不变）。
+- **⑦日期 vs 张数辨识度**：位置不动（日期右上、张数左下），只换观感形态，让两者**长得不一样**：
+  日期=白字**粗体 Caption** + 深色胶囊底（压在封面上也读得清，以前是裸 Micro 数字直接叠图）；
+  张数=accent 淡底胶囊 + accent 字 + **带「张」单位**（选中态胶囊底色加深到 0.28 保持可读）。
+- **单测**：`CleanupScopeFilterTest` 补 4 条多段筛选（并集命中/段两端含当天全天而次日零点不含/整月不含上月末与下月初/
+  periods 为空退回 r204 单区间）—— 这条分支以前**完全没有筛选层覆盖**，而本轮恰好改的就是它。
+  GATE 从 744 → **748/0/0/8**。
+- **门禁**：GATE PASS **748/0/0/8**（`gate.sh` 全量 `--rerun-tasks`）、全量 dex 最高 **232**（DeckScreen）
+  / 222 / 215，无函数超 250；`aapt2` **200 / 0.53.52-liangqing** 与源码一致。
+- ⚠️ **设备目视没做到（如实记录，不写成通过）**：本轮全程 `emulator-5554` 卡在 **offline**——
+  qemu 进程活着（`qemu-system-x86_64.exe` PID 25056，341MB），但 `adb devices` 始终 offline，
+  `adb reconnect offline`、`adb kill-server` + `start-server`、连续 15 次 `getprop sys.boot_completed`（约 3 分钟）
+  全部拿不到值；三份 adb（scrcpy / SDK / PATH）版本一致（37.0.1-15733141），排除版本打架。
+  所以 ①–⑦ 的**界面效果一律未截图**，深浅双主题都没拍；卡顿改善也**只有代码层面的开销削减，没有 A/B 实测数字**。
+  下一件事就是等模拟器起来后按 §9 逐条目视 + 用 `dumpsys gfxinfo` 做选月前后对比。
+- 出货包 两清-r226-时间Tab五项打磨-0.53.52.apk（**包内实测** versionCode 200 / 0.53.52-liangqing）。

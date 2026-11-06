@@ -11,6 +11,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -199,10 +200,16 @@ private fun CleanupScopeSection(
     nasScanning: Boolean = false,
     /** r204：rangeLabel 是已生效日期范围写在 chip 上的文案（入口已并入月份 Tab 的月历卡）。 */
     rangeLabel: String? = null,
-    /** r222 第 2 轮：月份 Tab 下钻本身就是时间选择——隐藏时间 chip 行（省固定区高度），类型行保留。 */
-    skipTimeRow: Boolean = false
+    /** r222 第 2 轮：月份 Tab 下钻本身就是时间选择——隐藏时间 chip 行（省固定区高度）。 */
+    skipTimeRow: Boolean = false,
+    /**
+     * r226：类型行也收进折叠条（用户 2026-11-06 报「固定内容太多，类型也可以折叠」）。
+     * 折叠条外观与「时间快筛」那条完全一致，不另造一种控件。
+     */
+    foldTypeRow: Boolean = false
 ) {
     val chipBackground = if (isDarkTheme) Color(0xFF2C2C2E) else Color(0xFFF2F2F7)
+    var typeRowOpen by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.padding(horizontal = 24.dp)) {
         if (!skipTimeRow) {
@@ -257,43 +264,82 @@ private fun CleanupScopeSection(
         }
         }
 
-        Text(
-            text = "类型",
-            color = secondaryTextColor,
-            fontSize = LqFont.Caption,
-            modifier = Modifier.padding(top = 14.dp, bottom = 8.dp)
-        )
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            TYPE_FILTERS.forEach { filter ->
-                // r201：实况 / 屏幕录制不再置灰。开 App 已自动在后台扫全库，
-                // 没出结论的那 1–2 秒用「扫描中 42%」如实说明，点选先记下范围，
-                // 扫完由 scanVersion 触发重算、自动回填结果（三态仍是"不知道 ≠ 不是"）。
-                val needsScan = !filter.isCheap && !scanState.hasData
-                ScopeChip(
-                    label = MediaClassification.labelOf(filter),
-                    selected = scope.filter == filter,
-                    hint = if (needsScan) {
-                        if (scanState.isScanning) {
-                            "扫描中 ${(scanState.progress * 100).toInt().coerceIn(0, 100)}%"
-                        } else {
-                            "待全库扫描"
+        // 类型 chip 本体只写一份：折叠条与否共用，避免两处各维护一遍选项。
+        val typeChips: @Composable () -> Unit = {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                TYPE_FILTERS.forEach { filter ->
+                    // r201：实况 / 屏幕录制不再置灰。开 App 已自动在后台扫全库，
+                    // 没出结论的那 1–2 秒用「扫描中 42%」如实说明，点选先记下范围，
+                    // 扫完由 scanVersion 触发重算、自动回填结果（三态仍是"不知道 ≠ 不是"）。
+                    val needsScan = !filter.isCheap && !scanState.hasData
+                    ScopeChip(
+                        label = MediaClassification.labelOf(filter),
+                        selected = scope.filter == filter,
+                        hint = if (needsScan) {
+                            if (scanState.isScanning) {
+                                "扫描中 ${(scanState.progress * 100).toInt().coerceIn(0, 100)}%"
+                            } else {
+                                "待全库扫描"
+                            }
+                        } else null,
+                        chipBackground = chipBackground,
+                        accentColor = accentColor,
+                        textColor = textColor,
+                        secondaryTextColor = secondaryTextColor,
+                        onClick = {
+                            HapticFeedback.lightTap(context)
+                            onScopeChange(scope.copy(filter = filter))
+                            // 点了就排队：万一自动扫描被跳过（或刚扫完缓存被清空），当场补一次。
+                            if (needsScan && !scanState.isScanning && !nasMode) onScan()
                         }
-                    } else null,
-                    chipBackground = chipBackground,
-                    accentColor = accentColor,
-                    textColor = textColor,
-                    secondaryTextColor = secondaryTextColor,
-                    onClick = {
-                        HapticFeedback.lightTap(context)
-                        onScopeChange(scope.copy(filter = filter))
-                        // 点了就排队：万一自动扫描被跳过（或刚扫完缓存被清空），当场补一次。
-                        if (needsScan && !scanState.isScanning && !nasMode) onScan()
-                    }
+                    )
+                }
+            }
+        }
+
+        if (foldTypeRow) {
+            // 折叠条与「时间快筛」那条同一外观（圆角 10dp、同一 chipBackground、同一字号）。
+            // 收起时把当前选中的类型写在条上，收起来也看得见范围是什么。
+            val pickedType = if (scope.filter == MediaFilter.ALL) null
+            else MediaClassification.labelOf(scope.filter)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 14.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(chipBackground)
+                    .clickable(
+                        indication = null,
+                        interactionSource = remember { MutableInteractionSource() }
+                    ) { typeRowOpen = !typeRowOpen }
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = when {
+                        typeRowOpen -> "收起类型 ▲"
+                        pickedType != null -> "筛选 ⚙ 类型：$pickedType ▼"
+                        else -> "筛选 ⚙ 类型（照片 / 视频 / GIF / RAW / 截图 / 全景 / 实况 / 录屏） ▼"
+                    },
+                    color = secondaryTextColor,
+                    fontSize = LqFont.Caption,
+                    modifier = Modifier.weight(1f)
                 )
             }
+            if (typeRowOpen) {
+                Box(Modifier.padding(top = 8.dp)) { typeChips() }
+            }
+        } else {
+            Text(
+                text = "类型",
+                color = secondaryTextColor,
+                fontSize = LqFont.Caption,
+                modifier = Modifier.padding(top = 14.dp, bottom = 8.dp)
+            )
+            typeChips()
         }
 
         if (videosBlocked) {
@@ -318,13 +364,23 @@ private fun CleanupScopeSection(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(
-                    text = if (nasScanning) "正在扫描 NAS…"
-                    else "扫描 NAS 与手机的对账差异（只读，不动任何文件）",
-                    color = secondaryTextColor,
-                    fontSize = LqFont.Caption,
-                    modifier = Modifier.weight(1f)
-                )
+                // 「（只读，不动任何文件）」单独一行：用户报它挤在按钮旁边看不清（2026-11-06）。
+                // 两行同字号，只是断行，不做二级字号 —— 一条说明里出现两种字号更像装饰。
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = if (nasScanning) "正在扫描 NAS…"
+                        else "扫描 NAS 与手机的对账差异",
+                        color = secondaryTextColor,
+                        fontSize = LqFont.Caption
+                    )
+                    if (!nasScanning) {
+                        Text(
+                            text = "（只读，不动任何文件）",
+                            color = secondaryTextColor,
+                            fontSize = LqFont.Caption
+                        )
+                    }
+                }
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(9.dp))
@@ -572,8 +628,15 @@ fun AlbumCleanupScopePage(
         }
     }
 
-    val scopedCountByBucket: Map<String?, Int> = remember(scopedImages, scope) {
-        if (scope.isDefault) emptyMap() else scopedImages.groupingBy { it.bucketDisplayName }.eachCount()
+    // r226 性能：这两份派生结果只有「图集」Tab 用得上。以前在时间 Tab 每点一个月，
+    // 主线程都要把全库分组一次、再带排序算一次 displayAlbums —— 这是"批量选月卡顿"的另一半
+    // （前一半是筛选里每条目 new Calendar，已在 CleanupScopeFilter 修掉）。
+    val scopedCountByBucket: Map<String?, Int> = remember(scopedImages, scope, cleanupMode) {
+        when {
+            cleanupMode != CleanupMode.ALBUM -> emptyMap()
+            scope.isDefault -> emptyMap()
+            else -> scopedImages.groupingBy { it.bucketDisplayName }.eachCount()
+        }
     }
 
     /** 范围下某图集还剩多少张；默认范围时沿用传入的总数，避免多算一次。 */
@@ -587,7 +650,9 @@ fun AlbumCleanupScopePage(
     // 3. 空图集（照片数量为0）放到最后
     //
     // 带范围时，**范围下为 0 张的图集直接不出现** —— 列出来只会让人点进去发现是空的。
-    val displayAlbums = remember(albums, cleanupInfoMap, scope, scopedCountByBucket) {
+    val displayAlbums = remember(albums, cleanupInfoMap, scope, scopedCountByBucket, cleanupMode) {
+        if (cleanupMode != CleanupMode.ALBUM) emptyList()
+        else {
         val visible = if (scope.isDefault) albums else albums.filter { (scopedCountByBucket[it.name] ?: 0) > 0 }
         visible.sortedWith(
             compareBy<Album> { album ->
@@ -601,6 +666,7 @@ fun AlbumCleanupScopePage(
                 }
             }.thenByDescending { countOf(it) }  // 同类别内按（范围下的）张数降序排列
         )
+        }
     }
 
     // r222 第 2 轮：旧「月份列表 + MonthCalendarCard」退役（buildMonthInfos 函数与单测保留，
@@ -752,7 +818,8 @@ fun AlbumCleanupScopePage(
                             scope.rangeStartMillis, scope.rangeEndMillis
                         )
                     } else null,
-                    skipTimeRow = cleanupMode == CleanupMode.MONTH
+                    skipTimeRow = cleanupMode == CleanupMode.MONTH,
+                    foldTypeRow = cleanupMode == CleanupMode.MONTH
                 )
                 Spacer(modifier = Modifier.height(12.dp))
             }
@@ -873,7 +940,10 @@ fun AlbumCleanupScopePage(
                         LazyColumn(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .weight(1f, fill = false)
+                                .weight(1f, fill = false),
+                            // r226：这里的可滑内容以前贴到屏幕两边（0dp），而上方固定区是 24dp，
+                            // 用户逐页对照挑出来的。页边距只在这一处给，item 内部不再各自加。
+                            contentPadding = PaddingValues(horizontal = 24.dp)
                         ) {
                             item(key = "month-drilldown") {
                                 MonthDrilldownPicker(
@@ -905,7 +975,7 @@ fun AlbumCleanupScopePage(
                                         text = "这个范围里没有照片，点上面的 ✕ 调整",
                                         color = secondaryTextColor,
                                         fontSize = LqFont.Callout,
-                                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)
+                                        modifier = Modifier.padding(vertical = 16.dp)
                                     )
                                 }
                             }
@@ -1341,7 +1411,7 @@ private fun CleanupModeToggle(
     val toggleItems = listOf(
         ToggleItem(CleanupMode.GLOBAL, "全局", Icons.Rounded.Public),
         ToggleItem(CleanupMode.ALBUM, "图集"),
-        ToggleItem(CleanupMode.MONTH, "月份"),
+        ToggleItem(CleanupMode.MONTH, "时间"),
         ToggleItem(CleanupMode.NAS, "NAS", Icons.Outlined.Cloud)
     ).filter { showNas || it.mode != CleanupMode.NAS }
     

@@ -2,6 +2,8 @@ package com.tabula.v3.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -178,12 +180,20 @@ fun MonthDrilldownPicker(
     }
 
     // ── 标签回显（G1）：每段一枚可单独删除的 chip ──
+    // r226：改成**一行横滑**。以前每段占一整行，多选几个月后固定区全被 chips 吃掉
+    // （用户 2026-11-06 报「太占空间了，排成一行即可」）。
     if (periods.isNotEmpty()) {
-        Column(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(bottom = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             TimePeriod.normalize(periods).forEach { p ->
                 Row(
                     modifier = Modifier
-                        .padding(vertical = 2.dp)
                         .clip(RoundedCornerShape(14.dp))
                         .background(accentColor.copy(alpha = 0.14f))
                         .padding(start = 10.dp, end = 4.dp, top = 3.dp, bottom = 3.dp),
@@ -535,19 +545,41 @@ private fun CalendarDayGrid(
                                             .clip(RoundedCornerShape(6.dp))
                                     )
                                 }
+                                // r226：日期与张数以前都是"一个裸数字"，用户报"辨识度不高，容易搞混"。
+                                // 现在两者形态不同：日期=白字粗体 + 深色胶囊（压在封面上也读得清）；
+                                // 张数=accent 淡底胶囊 + accent 字 + 带「张」单位。位置不动，只换观感。
                                 Text(
                                     text = d.toString(),
-                                    color = if (dAgg == null) secondaryTextColor else textColor,
-                                    fontSize = LqFont.Micro,
-                                    modifier = Modifier.align(Alignment.TopEnd).padding(3.dp)
+                                    color = if (dAgg == null) secondaryTextColor else Color.White,
+                                    fontSize = LqFont.Caption,
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(3.dp)
+                                        .then(
+                                            if (dAgg == null) Modifier
+                                            else Modifier
+                                                .clip(RoundedCornerShape(7.dp))
+                                                .background(Color.Black.copy(alpha = 0.45f))
+                                        )
+                                        .padding(horizontal = 4.dp)
                                 )
                                 val c = dAgg?.count ?: 0
                                 if (c > 0) {
                                     Text(
-                                        text = c.toString(),
-                                        color = if (inRange) textColor else secondaryTextColor,
+                                        text = "$c 张",
+                                        color = accentColor,
                                         fontSize = LqFont.Micro,
-                                        modifier = Modifier.align(Alignment.BottomStart).padding(3.dp)
+                                        fontWeight = FontWeight.Medium,
+                                        modifier = Modifier
+                                            .align(Alignment.BottomStart)
+                                            .padding(3.dp)
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(
+                                                accentColor.copy(alpha = if (inRange) 0.28f else 0.16f)
+                                            )
+                                            .padding(horizontal = 4.dp, vertical = 1.dp)
                                     )
                                 }
                             }

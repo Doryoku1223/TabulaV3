@@ -243,4 +243,79 @@ class CleanupScopeFilterTest {
             CleanupScopeFilter.count(images, scope, nowMillis = now, features = lookup)
         )
     }
+
+    // ── r226：时间 Tab 多段（periods）筛选 ──
+    // 这一分支以前每条目 × 每段都要 new 两个 Calendar（卡顿根因之一），改成了每次 apply 只算一次
+    // 起止毫秒。**语义必须一字不差**，所以这里把边界钉住：段的两端含、跨段不含。
+
+    private fun rangeWithPeriods(vararg periods: TimePeriod) = CleanupScope(
+        time = TimePreset.RANGE, periods = TimePeriod.normalize(periods.toList())
+    )
+
+    @Test
+    fun `多段并集命中段内每一天，段外一天都不多给`() {
+        val images = listOf(
+            image(1, at(2026, 10, 3)),
+            image(2, at(2026, 10, 5)),
+            image(3, at(2026, 10, 9)),   // 两段之间
+            image(4, at(2026, 10, 20)),
+            image(5, at(2026, 10, 31))
+        )
+        val scope = rangeWithPeriods(
+            TimePeriod.days(2026, 10, 3, 5),
+            TimePeriod.days(2026, 10, 20, 20)
+        )
+
+        assertEquals(
+            listOf("1", "2", "4"),
+            CleanupScopeFilter.apply(images, scope, nowMillis = now).map { it.id.toString() }
+        )
+    }
+
+    @Test
+    fun `段的两端含当天全天，次日零点不算`() {
+        val lo = TimePeriod.days(2026, 10, 10, 12)
+        val images = listOf(
+            image(1, CalendarRangePolicy.dayStartMillis(2026, 10, 10)),
+            image(2, CalendarRangePolicy.dayEndMillis(2026, 10, 12)),
+            image(3, CalendarRangePolicy.dayStartMillis(2026, 10, 13)),
+            image(4, CalendarRangePolicy.dayEndMillis(2026, 10, 9))
+        )
+
+        assertEquals(
+            listOf("1", "2"),
+            CleanupScopeFilter.apply(images, rangeWithPeriods(lo), nowMillis = now).map { it.id.toString() }
+        )
+    }
+
+    @Test
+    fun `整月段含当月每一天，不含上月末与下月初`() {
+        val images = listOf(
+            image(1, at(2026, 9, 30, 23)),
+            image(2, at(2026, 10, 1, 0)),
+            image(3, at(2026, 10, 31, 23)),
+            image(4, at(2026, 11, 1, 0))
+        )
+
+        assertEquals(
+            listOf("2", "3"),
+            CleanupScopeFilter.apply(images, rangeWithPeriods(TimePeriod.wholeMonth(2026, 10)), nowMillis = now)
+                .map { it.id.toString() }
+        )
+    }
+
+    @Test
+    fun `没有多段时退回单区间，r204 月历那条路径不受影响`() {
+        val images = listOf(image(1, at(2026, 10, 4)), image(2, at(2026, 10, 8)))
+        val scope = CleanupScope(
+            time = TimePreset.RANGE,
+            rangeStartMillis = CalendarRangePolicy.dayStartMillis(2026, 10, 5),
+            rangeEndMillis = CalendarRangePolicy.dayEndMillis(2026, 10, 9)
+        )
+
+        assertEquals(
+            listOf("2"),
+            CleanupScopeFilter.apply(images, scope, nowMillis = now).map { it.id.toString() }
+        )
+    }
 }
