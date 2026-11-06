@@ -1,0 +1,43 @@
+package com.tabula.v3.data.repository
+
+import android.content.Context
+
+/**
+ * r249：清理战果的累计统计（用户拍板 §0.4 #2）。
+ *
+ * 「累计清理 N 张 · X MB」——**全 App 所有软删路径共用一个计数**（牌堆上滑、相册多选、
+ * 重复清单、NAS 清单……都走 `softDeleteToRecycleBin` 一条链），在链路尾端累加，
+ * 而不是各页面各记一份。持久化在独立 prefs，只增不减（回收站彻底删除/还原都不回退累计——
+ * 它统计的是「历史上一共决定清理过多少」，不是当前占用）。
+ *
+ * 「回收站现存待释放」不算在这里：那是 `deletedImages` 的实时快照，由调用方现算。
+ */
+class CleanupStatsStore(context: Context) {
+    private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    data class Stats(val count: Long, val bytes: Long)
+
+    fun load(): Stats = Stats(
+        count = prefs.getLong(KEY_COUNT, 0L),
+        bytes = prefs.getLong(KEY_BYTES, 0L)
+    )
+
+    /** 累加一次清理（张数 + 字节），返回累加后的最新值，调用方直接驱动 UI。 */
+    fun addCleaned(count: Int, bytes: Long): Stats {
+        val next = Stats(
+            count = (prefs.getLong(KEY_COUNT, 0L) + count).coerceAtLeast(0L),
+            bytes = (prefs.getLong(KEY_BYTES, 0L) + bytes).coerceAtLeast(0L)
+        )
+        prefs.edit()
+            .putLong(KEY_COUNT, next.count)
+            .putLong(KEY_BYTES, next.bytes)
+            .apply()
+        return next
+    }
+
+    companion object {
+        private const val PREFS_NAME = "cleanup_stats"
+        private const val KEY_COUNT = "total_cleaned_count"
+        private const val KEY_BYTES = "total_cleaned_bytes"
+    }
+}

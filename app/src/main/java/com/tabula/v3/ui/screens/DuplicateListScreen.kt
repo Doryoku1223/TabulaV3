@@ -161,11 +161,17 @@ private fun rememberPairColors(): PairColors {
 fun DuplicateListScreen(
     images: List<ImageFile>,
     onBack: () -> Unit,
-    onDeleteBatch: (List<ImageFile>) -> Unit
+    onDeleteBatch: (List<ImageFile>) -> Unit,
+    /** r249：回收站实时快照（张数 + 字节），空态「待释放」用。 */
+    recycleCount: Int = 0,
+    recycleBytes: Long = 0L
 ) {
     val context = LocalContext.current
     val colors = rememberPairColors()
     val accentColor = Color(0xFF007AFF)
+    // r249：清理战果累计（全 App 软删链路尾端累加，持久化）。
+    val statsStore = remember { com.tabula.v3.data.repository.CleanupStatsStore(context) }
+    var cumStats by remember { mutableStateOf(statsStore.load()) }
 
     var groups by remember { mutableStateOf<List<SimilarGroup>?>(null) }
     var removedKeys by remember { mutableStateOf(setOf<String>()) }
@@ -263,6 +269,7 @@ fun DuplicateListScreen(
         handledKeys = handledKeys + candidateKey
         resetZoom()
         deletedThisSession += 1
+        cumStats = statsStore.addCleaned(1, victim.size)
         feedback = "已把 ${deletedThisSession} 张移入回收站 · 可在底部撤销，或到回收站还原"
     }
 
@@ -393,7 +400,11 @@ fun DuplicateListScreen(
                     accentColor = accentColor,
                     onRescan = { scanTick++ },
                     handledCount = handledRecords.size,
-                    onOpenHandled = { showHandled = true }
+                    onOpenHandled = { showHandled = true },
+                    cumCount = cumStats.count,
+                    cumBytes = cumStats.bytes,
+                    recycleCount = recycleCount,
+                    recycleBytes = recycleBytes
                 )
 
                 else -> {
@@ -1030,7 +1041,11 @@ private fun EmptyState(
     accentColor: Color,
     onRescan: () -> Unit,
     handledCount: Int = 0,
-    onOpenHandled: () -> Unit = {}
+    onOpenHandled: () -> Unit = {},
+    cumCount: Long = 0L,
+    cumBytes: Long = 0L,
+    recycleCount: Int = 0,
+    recycleBytes: Long = 0L
 ) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1072,6 +1087,18 @@ private fun EmptyState(
                     )
                 )
             }
+            // r249：清理战果——累计（全 App 软删链路）与回收站现存待释放，两行如实。
+            Spacer(Modifier.height(14.dp))
+            Text(
+                text = "累计清理 ${cumCount} 张 · ${DuplicateInventory.formatBytes(cumBytes)}",
+                color = secondaryTextColor,
+                fontSize = LqFont.Caption
+            )
+            Text(
+                text = "回收站现存 ${recycleCount} 张 · 待释放 ${DuplicateInventory.formatBytes(recycleBytes)}",
+                color = secondaryTextColor,
+                fontSize = LqFont.Caption
+            )
         }
     }
 }

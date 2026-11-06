@@ -598,6 +598,8 @@ fun TabulaApp(
         scope.launch { deletePipeline.recordCullByUris(deletedUris.toList()) }
     }
     val recycleBinManager = remember { RecycleBinManager.getInstance(context) }
+    // r249：清理战果累计——全 App 所有软删路径共用一条链，在这里尾端累加一次即可全覆盖。
+    val cleanupStatsStore = remember { com.tabula.v3.data.repository.CleanupStatsStore(context) }
     val albumManager = remember { AlbumManager.getInstance(context) }
     val recommendationEngine = remember { RecommendationEngine.getInstance(context) }
     val albumCleanupEngine = remember { AlbumCleanupEngine.getInstance(context) }
@@ -836,6 +838,8 @@ fun TabulaApp(
         deletedImages = deletedImages + images.map { it.copy(deletedAt = now) }
         scope.launch { recycleBinManager.addAllToRecycleBin(images) }
         undoableSoftDelete = images
+        // r249：清理战果累计——所有软删路径都过这里，一处累加全覆盖（只增不减）。
+        cleanupStatsStore.addCleaned(images.size, images.sumOf { it.size })
     }
 
     /**
@@ -2022,9 +2026,15 @@ fun TabulaApp(
     // r247 修「整理过的组再次出现」：此前传的是未过滤的 allImages —— 软删进回收站的
     // 照片仍在查重池里，重进页面重新分组时刚删的组原样回来（r114「所有列表必须过
     // RecycleVisibility」在本页的漏网）。改传 visibleImages（已减回收站）。
+    // r249：回收站实时快照（张数+字节）传给空态做「待释放」战果统计。
+    val recycleSnapshot = remember(deletedImages) {
+        deletedImages.size to deletedImages.sumOf { it.size }
+    }
     val duplicateListContent: @Composable () -> Unit = {
         com.tabula.v3.ui.screens.DuplicateListScreen(
             images = visibleImages.filterNot { it.isVideo },
+            recycleCount = recycleSnapshot.first,
+            recycleBytes = recycleSnapshot.second,
             onBack = { currentScreen = AppScreen.DECK },
             onDeleteBatch = { victims ->
                 softDeleteToRecycleBin(victims)
