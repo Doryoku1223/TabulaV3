@@ -315,6 +315,40 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
     /** 上一次真正执行过同步动作的时刻（与「上次扫描」分开记，0 = 从没执行过）。 */
     var lastSyncAtMillis: Long by mutableStateOf(preferences.lastSyncAtMillis)
         private set
+    // r252：NAS 内重复文件（只读报告）。数据源=上次扫描的全树快照（B′ 副产物，零额外请求）。
+    // 快照是时点数据：本轮新上传的要等下一轮才进报告——如实展示「上次扫描时点」。
+    var nasDuplicateGroups by mutableStateOf<List<com.tabula.v3.data.repository.NasDuplicatePolicy.Group>>(emptyList())
+        private set
+    var nasDupLoading by mutableStateOf(false)
+        private set
+    var nasDupLoadedAt by mutableStateOf<Long?>(null)
+        private set
+
+    fun loadNasDuplicates() {
+        if (nasDupLoading) return
+        if (!nasEnabled || !isConnectionConfigured) return
+        viewModelScope.launch {
+            nasDupLoading = true
+            try {
+                val snapshots = scanSnapshots.load(cacheScopeKey())
+                val items = snapshots.values.flatMap { snapshot ->
+                    snapshot.entries.map {
+                        com.tabula.v3.data.repository.NasDuplicatePolicy.Entry(
+                            path = it.path.value,
+                            displayName = it.displayName,
+                            sizeBytes = it.sizeBytes ?: 0L
+                        )
+                    }
+                }
+                nasDuplicateGroups = com.tabula.v3.data.repository.NasDuplicatePolicy.groupBySize(items)
+                nasDupLoadedAt = System.currentTimeMillis()
+            } catch (_: Exception) {
+                nasDuplicateGroups = emptyList()
+            } finally {
+                nasDupLoading = false
+            }
+        }
+    }
 
     private fun markSynced() {
         lastSyncAtMillis = System.currentTimeMillis()

@@ -1,0 +1,42 @@
+package com.tabula.v3.data.repository
+
+/**
+ * r252：NAS 侧重复文件检测 v1（用户拍板 §0.4 #5，**只读报告**——NAS 红线：一个字节都不删）。
+ *
+ * 判定：**字节数完全相等**才成组（NAS 快照里只有 size，没有内容哈希；而「大小完全相同」
+ * 对备份目录里的副本/重复上传已经是高置信信号）。≥1MB 起报——小文件噪音多、清了不心疼。
+ * 组序按「可释放空间」降序：(n-1) × 最小 size——留一份，其余都是候选。
+ *
+ * 数据源：`nas_dir_snapshot_file`（r199 全树快照，B′ 扫描的副产物，零额外请求）。
+ * 快照是**上次扫描的时点数据**：本轮扫描后新上传的文件要等下一轮才进快照——如实告知用户。
+ * 手机上已对齐的同内容文件也会成组（NAS 那份就是手机这份的副本）——它们本来就该用
+ * 同步功能管理，本报告只提示存在，不替用户决定删哪份。
+ */
+object NasDuplicatePolicy {
+
+    const val MIN_BYTES = 1L * 1024L * 1024L
+    const val MIN_GROUP_MEMBERS = 2
+
+    data class Entry(val path: String, val displayName: String, val sizeBytes: Long)
+
+    data class Group(val members: List<Entry>, val sizeBytes: Long) {
+        /** 留一份、其余可释放的字节数。 */
+        val wastedBytes: Long get() = sizeBytes * (members.size - 1L)
+    }
+
+    fun groupBySize(items: List<Entry>): List<Group> {
+        val eligible = items.filter { it.sizeBytes >= MIN_BYTES }
+        return eligible.groupBy { it.sizeBytes }
+            .filter { it.value.size >= MIN_GROUP_MEMBERS }
+            .map { (size, members) ->
+                Group(
+                    members = members.sortedBy { it.path },
+                    sizeBytes = size
+                )
+            }
+            .sortedByDescending { it.wastedBytes }
+    }
+
+    /** 全部组的可释放空间合计。 */
+    fun totalWasted(groups: List<Group>): Long = groups.sumOf { it.wastedBytes }
+}

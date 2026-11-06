@@ -72,11 +72,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.tabula.v3.data.repository.NasDuplicatePolicy
+import com.tabula.v3.data.repository.StorageStatsManager
 import com.tabula.v3.ui.theme.LqFont
 import kotlin.math.roundToInt
 import com.liangqing.photos.app.ConnectionStatus
@@ -510,6 +513,9 @@ fun NasSyncScreen(
             }
             PrunedDirectoriesNote(vm.lastPrunedDirectories, secondaryTextColor)
             TailProbeRow(vm, secondaryTextColor)
+
+            // r252：NAS 内重复文件（只读报告，数据源=上次扫描快照）。
+            NasDuplicateReportRow(vm, secondaryTextColor)
 
             when (state) {
                 is SyncUiState.MissingConfiguration ->
@@ -1256,6 +1262,97 @@ private fun formatSyncStamp(millis: Long): String =
  * 所以先抽 200 项量出命中率，再决定要不要开"浏览到哪测到哪"。
  * **只读**：一个字节都不往 NAS 写，也不动任何清单。
  */
+/**
+ * r252：NAS 内重复文件（只读报告）。同大小 ≥1MB 且 ≥2 份才成组；
+ * 展开看每组路径；NAS 红线：本页不删任何 NAS 文件，处理动作在极空间 App 里做。
+ */
+@Composable
+private fun NasDuplicateReportRow(vm: NasSyncViewModel, color: Color) {
+    var expanded by remember { mutableStateOf(false) }
+    Column {
+        TextButton(
+            onClick = {
+                expanded = !expanded
+                if (expanded && vm.nasDuplicateGroups.isEmpty() && !vm.nasDupLoading) {
+                    vm.loadNasDuplicates()
+                }
+            }
+        ) {
+            Text(
+                text = if (vm.nasDupLoading) "正在盘点 NAS 内重复文件…"
+                else "NAS 内重复文件（只读报告）",
+                fontSize = LqFont.Caption,
+                color = color
+            )
+        }
+        if (expanded && !vm.nasDupLoading) {
+            if (vm.nasDuplicateGroups.isEmpty()) {
+                Text(
+                    text = "上次扫描的快照里没有发现同大小 ≥1 MB 的重复文件。",
+                    fontSize = LqFont.Caption,
+                    color = color,
+                    modifier = Modifier.padding(start = 8.dp)
+                )
+            } else {
+                Text(
+                    text = "${vm.nasDuplicateGroups.size} 组 · " +
+                        "可释放 ${StorageStatsManager.formatBytesShort(NasDuplicatePolicy.totalWasted(vm.nasDuplicateGroups))}" +
+                        "（留一份，其余为候选）· 上次扫描时点",
+                    fontSize = LqFont.Caption,
+                    color = color,
+                    modifier = Modifier.padding(start = 8.dp)
+                )
+                vm.nasDuplicateGroups.take(20).forEach { group ->
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(start = 8.dp, top = 6.dp)
+                    ) {
+                        Text(
+                            text = "${group.members.size} 份 × ${StorageStatsManager.formatBytesShort(group.sizeBytes)}" +
+                                " · 可释放 ${StorageStatsManager.formatBytesShort(group.wastedBytes)}",
+                            fontSize = LqFont.Caption,
+                            color = color
+                        )
+                        group.members.forEach { member ->
+                            Text(
+                                text = member.path,
+                                fontSize = LqFont.Micro,
+                                color = color,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(start = 10.dp)
+                            )
+                        }
+                    }
+                }
+                if (vm.nasDuplicateGroups.size > 20) {
+                    Text(
+                        text = "其余 ${vm.nasDuplicateGroups.size - 20} 组略——先处理上面这些。",
+                        fontSize = LqFont.Micro,
+                        color = color,
+                        modifier = Modifier.padding(start = 8.dp, top = 4.dp)
+                    )
+                }
+                Text(
+                    text = "NAS 侧只读：这里不删任何文件。请到极空间 App 里处理，处理完重新扫描即可更新。",
+                    fontSize = LqFont.Micro,
+                    color = color,
+                    modifier = Modifier.padding(start = 8.dp, top = 4.dp)
+                )
+            }
+            vm.nasDupLoadedAt?.let {
+                Text(
+                    text = "盘点于 ${java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date(it))}",
+                    fontSize = LqFont.Micro,
+                    color = color,
+                    modifier = Modifier.padding(start = 8.dp, top = 2.dp)
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun TailProbeRow(vm: NasSyncViewModel, color: Color) {
     val probe = vm.tailProbe
