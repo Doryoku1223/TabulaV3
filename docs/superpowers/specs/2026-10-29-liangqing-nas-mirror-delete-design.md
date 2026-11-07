@@ -5536,3 +5536,61 @@ r261 摊了四个方案（甲 全收 / 乙 只抬不达标的 / 丙 基准定更
 - P1-2 的「终态不 retry」（401/配置错）：本轮只修吞取消；要造失败报告行，单独一轮更稳。
 - P1-4 隔离区批删撤销、P2 快照按目录差量 / 快速扫描档：均未拍板，不动。
 - 真机 240 补装 + 浅色目视仍挂 B1。
+
+---
+
+## 268（2026-11-07）后台周期扫描终态失败可见化（241/0.53.93-liangqing）
+
+### 需求与授权 / 本轮为什么换了范围
+r267 出货后用户「请继续」，按上一轮给的顺序继续清挂账。
+- **第一步「真机补装 240 + 目视」被设备阻塞**：`adb mdns services` 发现
+  `adb-e152f205-LjxeRr._adb-tls-connect._tcp → 192.168.6.189:46457`，`ping` 通（2/2、0% 丢包），
+  但 `adb connect`（IP:端口与服务名两种写法都试了）均报「由于目标计算机积极拒绝」(10061)
+  ⇒ 手机在线、**无线调试端口没在监听**（mDNS 是陈旧记录），必须在手机端重新打开/授权。
+  **本轮真机仍未验，仍停 238**，不冒充。模拟器仍只有 `emulator-5554`。
+- **第二步 MOVE 幂等（P0-6）本轮不动**，理由见下。
+- 故转做「不依赖真机、不碰删除语义」的 P1-2 另一半。
+
+### ⚠️ 为什么不顺手做 MOVE 幂等（否决理由，留给下一手）
+复核 `WebDavNasClient.kt:98,101` 后，比 r267 方案里的推演更具体：
+MOVE 带 `Overwrite: F`，第一次请求服务端**已把文件搬走但响应丢失**时，重试的源路径已经不存在，
+服务端更可能回 **404**（而 MOVE 的 `fatalCodes` 恰好含 404），不一定是 412。
+要判「其实已成功」只能靠「源不存在 + 目标存在」反推；一旦目标本来就有同名文件，
+就会把失败误判成成功并让 `SyncExecutor` 提交基线 —— 这是**在破坏性路径上引入新的误判可能**，
+且模拟器红线禁止点执行、真机不在线，**无法做设备实测**。⇒ 继续挂账，等用户拍板 + 有可实测环境再做。
+
+### 问题
+`NasBackgroundScanWorker` 原 `catch (e: Exception) { Result.retry() }` 一视同仁：
+网络抖动该重试没错，但编程错误 / 配置错误重试多少次都不会自己变好，
+只会安静地一轮轮空转，用户看到的是「后台扫过却没有任何报告」。
+r267 只补了「不吞 `CancellationException`」，终态分类这一半仍欠着。
+
+### 落地（2 个新文件 + 1 处 Worker 改动）
+- 新建 `nas/NasWorkFailurePolicy.kt`：`internal enum WorkFailure{RETRY,TERMINAL}` +
+  `internal object NasWorkFailurePolicy`，`classify()` 只对 `IOException`（含超时 / DNS / 连接拒绝）
+  返回 RETRY，其余一律 TERMINAL；`note()` 把异常压成单行、限 160 字符、空 message 只给类名。
+- `NasBackgroundScanWorker.kt`：`catch (e: Exception)` 按分类走 —— RETRY 仍 `Result.retry()`；
+  TERMINAL 先 `recordTerminalFailure(e)` 写一条 `OUTCOME_FAILED` 历史（历史报告页会显示
+  「扫描失败：<原因>」，见 `NasScanReport.headline`），再 `Result.failure()`。写报告用 `runCatching`
+  包住，避免它自己抛异常把原失败掩盖掉。
+- **没动**：执行 / 隔离 / 删除路径、三道熔断、`SyncPolicy`、任何凭据、导航、UI 视觉。
+
+### 单测（+4，862 → 866）
+`NasWorkFailurePolicyTest`：3 类网络异常 → RETRY；4 类编程/配置异常 → TERMINAL；
+`note` 压成一行、限长、换行被换成空格；空/纯空格 message 只给类名。
+> 编译期踩一条：`public` 函数不能返回 `internal` 枚举 ⇒ `NasWorkFailurePolicy` 一并收成 `internal`
+> （Worker 与测试同包，够用），红一次转绿。
+
+### 门禁与产物
+- `gate.sh --fast` + 完整 `gate.sh`：**PASS 866/0/0/8**；
+  `aapt2` 包内 **241 / 0.53.93-liangqing**；出货包
+  `两清-r268-后台扫描终态失败可见-0.53.93.apk`（67MB，旧包未删）。
+- dexdump 全量：28,743 类 / 233,348,216 字节；最高 `DeckScreenKt` **239**（<255，与 r267 持平）。
+- 模拟器装 241、冷启动无 `FATAL EXCEPTION` / `VerifyError`（命中 0）。
+  **纯后台逻辑改动、视觉零变化** ⇒ 按用户 2026-11-04 口径不跑深浅双主题。
+- **证据边界**：终态分支由 JVM 单测钉住；未在设备上人为构造一次终态异常（需要注入编程错误），
+  如实标注，不写「设备已验」。
+
+### 剩余挂账
+真机补装与浅色目视（B1，需手机端开无线调试）、P0-6 MOVE 重试幂等、
+P1-1 40s vs 120s×3 超时错配、P1-4 隔离区批删撤销、P2 快照按目录差量 / 快速扫描档。

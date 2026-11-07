@@ -70,8 +70,15 @@ class NasBackgroundScanWorker(
             // 却还被排进下一次。照 HashBackfillWorker 的写法原样抛出。
             throw e
         } catch (e: Exception) {
-            // 网络抖动交给 WorkManager 退避重试；不在这里发"失败通知"刷屏。
-            Result.retry()
+            // r268：只有网络抖动才重试；终态错误必须留一条可见的失败历史，
+            // 否则用户看到的是「后台扫过却没报告」，其实是每轮都被静默吞掉。
+            when (NasWorkFailurePolicy.classify(e)) {
+                WorkFailure.RETRY -> Result.retry()
+                WorkFailure.TERMINAL -> {
+                    recordTerminalFailure(e)
+                    Result.failure()
+                }
+            }
         } finally {
             runCatching { client.close() }
         }
@@ -80,6 +87,21 @@ class NasBackgroundScanWorker(
     /** 与 NasSyncViewModel.cacheScopeKey() 同一套规则，换了 NAS/照片根旧缓存必须作废。 */
     private fun scopeKey(prefs: NasPreferences): String =
         "${prefs.endpoint}|${prefs.shareName}|${prefs.photosBackupRelativePath}"
+
+    /** r268：终态失败也要留一行。历史报告页把 OUTCOME_FAILED 显示成「扫描失败：<原因>」。 */
+    private suspend fun recordTerminalFailure(error: Throwable) {
+        val prefs = NasPreferences(applicationContext)
+        runCatching {
+            NasBacklogCacheRepository(SyncGraph.backlogCache(applicationContext)).recordReport(
+                NasScanReportRow(
+                    scopeKey = scopeKey(prefs),
+                    atMillis = System.currentTimeMillis(),
+                    outcome = NasScanReport.OUTCOME_FAILED,
+                    note = NasWorkFailurePolicy.note(error)
+                )
+            )
+        }
+    }
 
     private suspend fun recordReport(
         cache: NasBacklogCacheRepository,

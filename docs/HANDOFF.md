@@ -4,22 +4,23 @@
 
 1. **这是什么**：个人用 Android 相册整理 App（`com.liangqing.photos`，代码基底 `com.tabula.v3`），手机滑动整理 + 删除双向镜像到家里极空间 NAS（WebDAV）+ 隔离区可放回。
 2. **他是谁**：唯一用户 + 唯一验收人。中文交流；会逐页挑视觉不一致；会审查你的输出——**没实测就直说没实测，"已修复"必须带截图 / bounds / 像素**。
-3. **现在在哪**：r267 已出货 **240 / 0.53.92-liangqing**，GATE **862/0/0/8**，模拟器装 240（**真机不在线，仍停在 238**）。细节 §0.1 + §13，欠账 §0.2 + §8。
+3. **现在在哪**：r268 已出货 **241 / 0.53.93-liangqing**，GATE **866/0/0/8**，模拟器装 241（**真机不在线，仍停在 238**）。细节 §0.1 + §13，欠账 §0.2 + §8。
 4. **每轮的固定动作**：改 → 七件套收尾（§3 末尾：单测 / 抬版本 / spec / HANDOFF / APK 到根目录 / aapt2 核对 / dexdump / 深浅截图 / commit）。**旧 APK 一律不删。**
 5. **三条红线**：NAS 凭据不入仓库不入日志（**别 cat `shared_prefs/liangqing-nas.xml`**）；真机照片一律不碰、删除类实验只动自建 `lq-*` / `zz-lq-*` 探针；**模拟器绝不 `-wipe-data`**。
 6. **最容易翻车的一条**：引用本文档里任何"某处仍是坏的 / 某个数字是 X"之前，**当场重新量一次**（r265 就吃过这个亏，见 §10 第 16 条）。
 
-> **最后更新：2026-11-07 · r267 已出货（240 / 0.53.92-liangqing）** · 最新包 `两清-r267-NAS同步加固-主线程IO与孤儿快照-0.53.92.apk` · GATE **862/0/0/8** · spec **第 267 条** · NAS 同步加固：修掉扫描失败时主线程连接探针抛 `NetworkOnMainThreadException`（真实失败原因被吞）+ 换配置留下的孤儿快照 + 401 白重试等 7 处；设备 A/B 实证修后显示真实 `Failed to connect` 与逐级定位、logcat 异常命中 0；**真机本轮不在线、仍 238**。详 §4 / §13，方案 `docs/NAS-SYNC-HARDENING-PLAN-2026-11-07.md`。
+> **最后更新：2026-11-07 · r268 已出货（241 / 0.53.93-liangqing）** · 最新包 `两清-r268-后台扫描终态失败可见-0.53.93.apk` · GATE **866/0/0/8** · spec **第 268 条** · 后台周期扫描的终态失败不再静默空转：抽 `NasWorkFailurePolicy` 分类，网络抖动仍退避重试，编程/配置错误写一条 `FAILED` 历史再结束本轮；**真机 IP 通但无线调试端口拒连，本轮仍未验、仍 238**。详 §4 / §13、方案 `docs/NAS-SYNC-HARDENING-PLAN-2026-11-07.md`。
+> 上一轮：2026-11-07 · **r267 已出货（240 / 0.53.92-liangqing）** · 最新包 `两清-r267-NAS同步加固-主线程IO与孤儿快照-0.53.92.apk` · GATE **862/0/0/8** · spec **第 267 条** · NAS 同步加固：修掉扫描失败时主线程连接探针抛 `NetworkOnMainThreadException`（真实失败原因被吞）+ 换配置留下的孤儿快照 + 401 白重试等 7 处；设备 A/B 实证修后显示真实 `Failed to connect` 与逐级定位、logcat 异常命中 0；**真机本轮不在线、仍 238**。详 §4 / §13，方案 `docs/NAS-SYNC-HARDENING-PLAN-2026-11-07.md`。
 > 上一轮：2026-11-07 · **r266 已出货（239 / 0.53.91-liangqing）** · 最新包 `两清-r266-NAS同步页四区分层-0.53.91.apk` · GATE **857/0/0/8** · spec **第 266 条** · NAS 同步页按方案 A 落地四区分层（状态卡 / 本轮结果 / 常用 / 设置），金黄主色收进 `LqColor.PrimaryAction`，三档按钮纯函数 + TDD；**真机本轮不在线、浅色补验仍挂在 B1**。详 §4 / §13。
 > 上一轮：2026-11-07 · **r265 已出货（238 / 0.53.90-liangqing）** · 最新包 `两清-r265-指纹全库口径G18销账-0.53.90.apk`（spec 265：**真机连上了，读数把 G18 直接销账，同时证明我在 r264 里的判断是错的**。只读导出真机 `tabula_image_hash_cache.xml`：**28,454 条 `status_`，其中 28,451 成功、只有 3 条失败**，`__cache_version__=2`，27,884 个不同哈希、非零哈希置位数均值 28.8、`hash==0` 只有 5 条 ⇒ **指纹早就在真机上算出来了**；「51307 条全 FAILED」只属于 r240，我沿用旧叙述没重新量 ⇒ **正是 §10「文档里的数字是写下那一刻的快照」那条账，我自己又踩了一遍**。功能旁证：真机重复照片清理 **745 对**，第一对是两张 `1080×2400` 微信截图、**大小 496 KB / 492 KB 不同** ⇒ 元数据兜底（字节+分辨率全等）走不通，只能是 dHash ≤6 连的。那 3 条也查到底：点「重新补算」后仍失败、原因 `Cannot open input stream`，而三张文件**确实在盘上**（`Pictures/WeiXin/mmexport*.jpg`，5.6/5.0/6.2 MB，`is_pending=0 is_trashed=0`）⇒ 这三条 URI 的特例，0.01%，记为 G18 的尾巴。⚠️ **又被自己打脸一次**：上一版把原因放进状态行、按模拟器 854px 设了 24 字符上限，真机 942px 更宽却仍截成 `…input strea` ⇒ **用像素反推字符数本身不成立**；改成这行只说"剩几张"，原因只进诊断文本。另外 r264 那条行在他手机上**本来永远不会出现**（口径是"上一轮"，而他手机 r243 就算完了、之后再无一轮）⇒ r265 改**全库口径** `computed/failed/reason`，`pending` 为空时也照报。真机实测：状态行 `[36,356][978,428]` 一行、墨色 rgb(102,102,102)、入口 rgb(0,122,255)；**B1 两条浅色复测同时过**（图库计数 102,102,102 / 分组激活图标 0,122,255，验完切回不分组）；牌堆卡片显示「成都市 金牛区」⇒ **r67/r69 地点修复真机生效，"待真机回报"销账**。GATE **851/0/0/8**、dex 最高 239 未变、**真机已装到 238**（B1 的补装账清了，只剩③那两处确认框的观感仍只有他能判）。）
 > 上一轮：r264 出货（236 / 0.53.88-liangqing）** · 最新包 `两清-r264-指纹失败原因可见-重新补算出口-0.53.88.apk`（spec 264：真机当时仍不在线，所以本轮不去猜 G18 的根因，而是让 App 自己把状态说出来：进度存储记成功/失败/原因、Worker 不再丢掉 `Failed.reason`、重复清单页加常驻状态行 + 「重新补算」、诊断文本加一行（读三个数，**不做 51307 条的 `prefs.all` 全表扫描**）。⚠️ **顺手抓到一个真 bug**：`needsRecompute(FAILED, 当前版本)=false` ⇒ r242 只解开"旧版本"的钉死，**同版本内的失败仍然永久不再排队**，一整轮全失败就再也补不回来而且界面完全安静；出口不做自动重试（等于每次冷启动重解码几万张），加 `ImageHashCache.clearFailures()`：只删 FAILED、成功的一条不动，`migrateStaleFailures()` 的同款循环改为调用它。⚠️ 第一版排版不合格：折成两行（126px、掉孤词 `stream`）还把「上窗」从 y=438 顶到 y=501，按"栅格一致优先、代价交给缩短文案"重做成 63px 一行。模拟器实测 `Cleared 11 failed hash entries for retry` → `backfill 11/11, written=0, failures=11`。GATE 851/0/0/8、dex 239。⚠️ 模拟器验证末尾**自己退出**（tasklist 无 qemu 进程），已 `-no-snapshot-save` 原样重启，**没 `-wipe-data`**。**⚠️ 本条里"G18 仍挂着"的说法已被 r265 推翻，见上一条。**）
 > 上一轮：r263 出货（235 / 0.53.87-liangqing）** · 最新包 `两清-r263-次要灰第二三组收档-0.53.87.apk`（spec 263："甲、分两枪"的第二枪。8 处成对写法（4 处 `AEAEB2/3C3C43` 是**对话框正文**、4 处 `8E8E93/636366`+`98989D/636366` 含图库「新建图集」加号）收进 `LqColor.secondaryText()`；`TutorialScreen:533` 文件级常量删掉、只改真正引用它的那 1 处。⚠️ **本轮最该记的教训**：我按文本批量替换 `secondaryTextColor = secondaryTextColor` 命中 23 处，**其中 22 处传的是同名局部变量/参数**，只有 1 处指向那个文件级常量 —— 是编译报 `Unresolved reference` 才发现的。回炉做法：`git checkout` 该文件 → 只删定义不动引用 → 让编译器逐处指出真正的消费者（结果就 1 处）→ 只改那一处。⇒ **删一个顶层符号时正确的工具是编译器，不是 grep**（同名局部变量会让文本匹配失真）。另外 `MainActivity:2208` 那个对话框其余颜色全用参数 `isDarkTheme`，所以这处改成 `secondaryText(isDarkTheme)`，避免同一段里两种主题来源分叉。数值：第二组浅色 9.80→5.15（**变浅**，仍过 AA）、第三组浅色 Δ3/通道不可辨、深色 5.22/5.93→7.85。**本轮没有设备 A/B**：模拟器每次进图库都被「删除原位置的照片」弹窗打断，盲点坐标把画面点漂了，最后一张截到的是牌堆页 —— 依据只有代码 + 算术表，如实标注。GATE 844/0/0/8、dex 最高 239 未变。至此"次要文字"全 App 只剩一个来源，唯一残留是 #81 那三页 iOS18 写死调色板。⚠️ 真机从 r260 起就没回来，232/233/234/235 都没上手机，B1 欠四次补装。）
 > **r262 及更早的逐轮速记已整段搬到 `docs/HANDOFF-存档-2026-11-07.md`**（原样保留，内含若干已被推翻的旧结论，**别从那里取事实**）。当前事实只看：§0.1 速览 → §0.2 未完成项总表 → §8 待办池 → §13 本轮细节。
 > 仓库根目录：`C:\Users\Xingcong\Documents\Qoder\2026-10-29\79e8bb2c` · 分支 `master`
-> 版本：**`versionCode = 240`，`versionName = "0.53.92-liangqing"`**（`aapt2 dump badging` 包内实测，见 3.1）· 最新包 `两清-r267-NAS同步加固-主线程IO与孤儿快照-0.53.92.apk`
-> 单测基线：**862 tests / 0 failures / 0 errors / 8 skipped**（`bash .workbuddy/skills/liangqing-dev/gate.sh` 实测）· spec 已追加到 **第 267 条**
+> 版本：**`versionCode = 241`，`versionName = "0.53.93-liangqing"`**（`aapt2 dump badging` 包内实测，见 3.1）· 最新包 `两清-r268-后台扫描终态失败可见-0.53.93.apk`
+> 单测基线：**866 tests / 0 failures / 0 errors / 8 skipped**（`bash .workbuddy/skills/liangqing-dev/gate.sh` 实测）· spec 已追加到 **第 268 条**
 > dex 寄存器：**最高 `DeckScreenKt` 239**（距 ART 255 上限余 16）、`DeckGalleryGridKt` 223、`MonthDrilldownPickerKt` / `AlbumViewScreenKt` 215 —— **每轮出货前重跑 dexdump，别引用旧值**
-> 设备：**真机 Xiaomi 14（23127PN0CC / Android 16）= 238（r267 本轮不在线，未装 240）**、**模拟器 `tdashcam_phone` = 240**，两边都在浅色模式。真机走无线调试，**端口每次重连都变**：先 `adb mdns services` 取当前 `_adb-tls-connect._tcp` 的 `IP:端口` 再 `adb connect`（陈旧记录会「积极拒绝」）；`192.168.6.232:5555`（X4-50）是外部设备，**按规矩不装两清**。
+> 设备：**真机 Xiaomi 14（23127PN0CC / Android 16）= 238（r268 本轮无线调试端口拒连，未装 241）**、**模拟器 `tdashcam_phone` = 241**，两边都在浅色模式。真机走无线调试，**端口每次重连都变**：先 `adb mdns services` 取当前 `_adb-tls-connect._tcp` 的 `IP:端口` 再 `adb connect`（陈旧记录会「积极拒绝」）；`192.168.6.232:5555`（X4-50）是外部设备，**按规矩不装两清**。
 > mock NAS：`node tools/mock-nas/server.mjs 8645`（判死活必须 `curl --noproxy '*'`，本机有 `HTTP_PROXY`）；宿主 `com.tdashcam.studio` 按 §9.1 禁用。
 
 ---
@@ -36,7 +37,7 @@ Kotlin + Jetpack Compose + Room + Coil，`minSdk 31` / `targetSdk 36`。
 
 ### 0.1 换手速览（新 agent 第一个 10 分钟）
 
-> ⚠️ **r267 已覆盖本段的版本与单测数字**：当前 **240 / 0.53.92-liangqing**、GATE **862/0/0/8**，模拟器装 240、真机仍 238（本轮不在线）。以下为 r265 时刻的历史快照，引用前按 §10 第 16 条当场重量；最新事实看文首与 §13。
+> ⚠️ **r268 已覆盖本段的版本与单测数字**：当前 **241 / 0.53.93-liangqing**、GATE **866/0/0/8**，模拟器装 241、真机仍 238（本轮无线调试端口拒连）。以下为 r265 时刻的历史快照，引用前按 §10 第 16 条当场重量；最新事实看文首与 §13。
 
 **现在在哪（2026-11-07 · r265，历史快照）**：**r265 已出货 `versionCode 238 / 0.53.90-liangqing`**，单测 **851/0/8**、spec 到 **第 265 条**，**真机与模拟器都装到 238**（B1 的"欠五次补装"清了）。**G18 本轮销账**：真机指纹缓存实测 **28,454 条里 28,451 成功、只剩 3 条失败**（`__cache_version__=2`、27,884 个不同哈希、非零哈希置位数均值 28.8），重复清单页 **745 对**、第一对是两张**字节数不同**（496/492 KB）的 `1080×2400` 截图 ⇒ 元数据兜底走不通，只能由 dHash ≤6 连起来。那 3 条查到底是 `Pictures/WeiXin/` 里三张**在盘上但拿不到流**的 mmexport 图（`is_pending=0 is_trashed=0`，0.01%，尾巴）。⚠️ **我 r264 那句"G18 仍挂着"是沿用 r240 的旧数字没重量**——销账证据（`cleared 51307 stale failures`）本来就写在下面 §13 的 r242 段里。B1 剩余：③ 那两处确认框正文"变浅一档"的**观感**仍只有他能判（颜色值已由真机图库计数钉死为 102,102,102）。r67/r69 的地点修复真机生效（卡片显示「成都市 金牛区」），"待真机回报"销账。
 
@@ -360,7 +361,14 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 
 ## 4. 版本与产物
 
-- 当前：`versionCode = 240`，`versionName = "0.53.92-liangqing"`（r146 起包内版本与文件名重新对上，见 3.1）
+- 当前：`versionCode = 241`，`versionName = "0.53.93-liangqing"`（r146 起包内版本与文件名重新对上，见 3.1）
+- ✅ **r268 已于 2026-11-07 出货**：`两清-r268-后台扫描终态失败可见-0.53.93.apk`（spec 268）· **本轮**。
+  · 用户「请继续」后按上一轮顺序清挂账：**第一步真机补验被设备阻塞** —— mDNS 发现 `192.168.6.189:46457`、ping 通 2/2，但 `adb connect`（IP:端口与服务名两式）均报「积极拒绝」(10061) ⇒ 手机在线、无线调试端口没监听，需手机端重新开启/授权。真机仍 238，未验。
+  · **第二步 MOVE 幂等（P0-6）本轮不动**：复核 `WebDavNasClient.kt:98,101`，响应丢失后重试时源已不存在，服务端更可能回 **404**（MOVE 的 fatalCodes 含 404）；判「已达成」只能靠「源不存在+目标存在」反推，目标本来有同名文件就会误判成功并提交基线 ⇒ 破坏性路径上的新风险，且模拟器红线禁点执行、真机不在线，无法实测。理由写进 spec 268。
+  · 转做 **P1-2 另一半**：新建 `nas/NasWorkFailurePolicy.kt`（`IOException`→RETRY，其余→TERMINAL；`note` 单行限 160 字符）；`NasBackgroundScanWorker` 终态分支先写一条 `OUTCOME_FAILED` 历史（历史页显示「扫描失败：<原因>」，`runCatching` 兜住）再 `Result.failure()`，网络抖动仍 `Result.retry()`。**不动执行/隔离/删除、三道熔断、凭据、导航、UI 视觉**。
+  · 单测 **+4**（862 → **866/0/0/8**）。编译踩一条 `public` 函数暴露 `internal` 返回类型 ⇒ 策略对象一并收 `internal`，红一次转绿。
+  · GATE **866/0/0/8**、`aapt2` 包内 **241 / 0.53.93-liangqing**、dex 最高 `DeckScreenKt` **239**；模拟器装 241 冷启动无 `FATAL EXCEPTION`/`VerifyError`（命中 0）、前台为两清 MainActivity。纯后台逻辑改动 ⇒ 不跑双主题。**终态分支只有 JVM 单测证据，未在设备构造终态异常**，如实标注。
+  · **剩余挂账**：真机补装与浅色目视（B1）、P0-6 MOVE 重试幂等、P1-1 40s vs 120s×3 超时错配、P1-4 隔离区批删撤销、P2 快照差量 / 快速扫描档。
 - ✅ **r267 已于 2026-11-07 出货**：`两清-r267-NAS同步加固-主线程IO与孤儿快照-0.53.92.apk`（spec 267）· **本轮**。
   · 依据 `docs/NAS-SYNC-HARDENING-PLAN-2026-11-07.md`（方案轮，用户先选「先出详细方案，不动代码」，再回「那就开工干吧」）。按方案 §6 三条推荐默认值执行。
   · **⚠️ 更正一条我自己的错判**：体检回答里我写「`失败：NetworkOnMainThreadException` 是历史残留、不是现存 bug」——**错**。`SyncCoordinator` 主扫描已切 IO，但 `NasSyncViewModel.kt:654` 的 `NasConnectivityProbe(client).probe(root)` 在 `viewModelScope.launch`（Main）里裸跑 OkHttp 同步 `execute()`；异常被 `withClient` 静默吞成 `failedState`，把真实失败原因覆盖掉，且 `:656`/`:661` 都不执行。同一个 probe 在 `:1030` 却包了 `withContext(IO)`，全项目只两处 ⇒ 单点漏包。**诊断功能自己制造了诊断失败**。
@@ -1219,6 +1227,7 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 
 | # | 事项 | 说明 / 前置条件 |
 |---|---|---|
+| **R268 ✅** | ~~后台周期扫描异常一律静默 retry，终态错误永远不出现在历史里~~ | ✅ **r268 已出货（spec 268，241/0.53.93）**：`NasWorkFailurePolicy` 分类 + 终态写 `FAILED` 历史；GATE **866/0/0/8**、dex 239、模拟器 241 启动无崩溃。**本轮真机无线调试端口拒连（IP 通、端口积极拒绝），B1 仍未验**；MOVE 幂等因反推「已达成」有误判风险继续挂账，否决理由见 spec 268 |
 | **R267 ✅** | ~~NAS 同步扫描失败时显示 `NetworkOnMainThreadException`，真实原因被吞~~ | ✅ **r267 已出货（spec 267，240/0.53.92）**：根因是 `NasSyncViewModel.kt:654` 的连接探针漏包 IO，**不是历史残留**（我上一条判断错了，已在 spec 267 留痕）。7 处加固 + 5 条单测；设备 A/B：修前失败文案 + 「还没扫描过」，修后显示真实 `Failed to connect` + 逐级定位 + 扫描时间，logcat 异常命中 0。GATE **862/0/0/8**、dex 239。**余项**：真机本轮不在线仍 238（B1）；MOVE 重试幂等 / 超时错配 / Worker 终态 retry / 隔离区批删撤销 / 快照差量均按方案挂账，见 `docs/NAS-SYNC-HARDENING-PLAN-2026-11-07.md` §1、§3 |
 | **R266 ✅** | ~~NAS 同步页内容太多 / 排版不统一、零散~~ | ✅ **r266 已出货（spec 266，239/0.53.91）**：方案 A 四区分层、金黄升 `LqColor.PrimaryAction` token、三档按钮纯函数 + TDD 红 2→绿 6、6 条长说明收「ⓘ 详情」；21 个功能入口逐个核对零下线；GATE **857/0/0/8**；模拟器浅/深各一张。**余项（挂 B1）**：真机本轮不在线 ⇒ 239 的真机浅色目视、以及「ⓘ 详情」展开态的真人观感仍待补 |
 | **R264 ⏳** | 次要灰收尾后剩下的两件事 | ① 给 r263 补一次干净的**设备 A/B**（先处理掉模拟器那张触发「删除原位置的照片」的探针素材）；② 任务 **#81**：引导/须知/个性化三页的 `iOS18*` 调色板整页主题化（背景也写死白，不能只改文字） |
@@ -1667,9 +1676,17 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
    uiautomator 偶尔吐 0 个节点要以截图为准、模拟器图库那张探针会反复弹「删除原位置的照片」⇒ 一律点**稍后处理**）。
 ---
 
-## 13. 交接时的即时状态（2026-11-07 · r267 已出货 240 · NAS 同步加固；真机不在线）
+## 13. 交接时的即时状态（2026-11-07 · r268 已出货 241 · 后台失败可见化；真机无线调试端口拒连）
 
-**✅ r267（本轮）：NAS 同步加固，出货 240 / 0.53.92-liangqing**
+**✅ r268（本轮）：后台周期扫描终态失败可见化，出货 241 / 0.53.93-liangqing**
+- 真机诊断（本轮唯一未能完成的事）：`adb mdns services` → `adb-e152f205-LjxeRr._adb-tls-connect._tcp 192.168.6.189:46457`；`ping` 2/2 通、0% 丢包；`adb connect` 两种写法都报「由于目标计算机积极拒绝」(10061)。⇒ 手机在线但**无线调试端口没在监听**，mDNS 是陈旧记录，必须在手机端重新打开无线调试/重新授权。`adb devices` 始终只有 `emulator-5554`，真机仍停 238。
+- 代码：`NasWorkFailurePolicy.kt`（新）、`NasWorkFailurePolicyTest.kt`（新，4 条）、`NasBackgroundScanWorker.kt`（catch 分类 + `recordTerminalFailure`）`app/build.gradle.kts`。**没碰执行/删除路径**。
+- 门禁：`gate.sh --fast` + 完整 `gate.sh` 各一次 PASS **866/0/0/8**；`aapt2` 包内 **241 / 0.53.93-liangqing**；出货包 `两清-r268-后台扫描终态失败可见-0.53.93.apk`（67MB）。
+- dexdump 全量：28,743 类 / 233,348,216 字节；最高 `DeckScreenKt` **239**（与 r267 持平）、`DeckGalleryGridKt` 223、`MonthDrilldownPickerKt` / `AlbumViewScreenKt` 215。
+- 设备：模拟器装 241，冷启动 `FATAL EXCEPTION` / `VerifyError` 命中 **0**，前台 `com.liangqing.photos/com.tabula.v3.MainActivity`。纯后台逻辑、视觉零变化 ⇒ 不跑双主题。**终态分支未在设备构造异常，只有 JVM 单测证据**。
+- ⚠️ 下一手别顺手做 P0-6：MOVE 响应丢失后重试更可能回 404，靠「源不存在+目标存在」反推会把同名冲突误判成成功并提交基线，且当前无设备实测条件。详见 spec 268。
+
+**✅ r267（上一轮）：NAS 同步加固，出货 240 / 0.53.92-liangqing**
 - 来源：用户「NAS 同步还有可以优化和避坑的地方吗」→ 只读体检 → 方案文档 → 「那就开工干吧」。方案轮代码零改动，本轮才动 Kotlin。
 - **修前复现（零副作用）**：模拟器 239 端点本就是不可达 mock `10.0.2.2:8645`（**不是真 NAS**），清 logcat 后点「扫描并预览」，`.shots/r267_repro_before.png` + `.shots/lq_r267_repro.xml` 显示 `失败：NetworkOnMainThreadException` 与 `还没扫描过` 并存 ⇒ `NasSyncViewModel.kt:656/:661` 未执行。logcat 与 `dumpsys dropbox --print data_app_strictmode` 均无栈，与 `withClient` 静默吞异常（无 `Log.e`）一致。
 - **修后复验**：装 240，同一路径 `.shots/r267_after_light.png` + `.shots/r267_after.xml` 显示 `扫描不完整，本轮不执行任何删除`、`扫描问题：/lqshare/Backup/Albums (Failed to connect to /10.0.2.2:8645)`、`逐级定位：第一个失败的层级 → ✕ /lqshare → 共享根就不通…`、`上次扫描：今天 13:12（列 1 个目录）`；logcat 中 `NetworkOnMainThreadException` 命中 **0**。全程只读 PROPFIND，**没点执行 / 隔离 / 清空 / 删除**。
