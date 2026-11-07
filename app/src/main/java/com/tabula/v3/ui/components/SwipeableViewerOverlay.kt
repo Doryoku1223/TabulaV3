@@ -813,7 +813,7 @@ fun SwipeableViewerOverlay(
                         if (canShare) {
                             ViewerActionPill(
                                 icon = Icons.Outlined.Share,
-                                label = "分享",
+                                contentDescription = "分享",
                                 onClick = {
                                     shareLocal?.let { onShare?.invoke(it) }
                                         ?: shareRemote?.let { onShareEntry?.invoke(it) }
@@ -837,15 +837,18 @@ fun SwipeableViewerOverlay(
 }
 
 /**
- * r236：查看器底部与「信息胶囊」并排的一枚动作胶囊（深色 62% 底 + 15dp 图标 + 13sp 文字）。
+ * r236：查看器底部与「信息胶囊」并排的一枚动作胶囊（深色 62% 底 + 15dp 图标）。
  *
  * 刻意不用动作槽那种 28dp 图标大按钮：底部这一栏浮在照片上，每多一行就多压掉照片下缘一截
  * （画面框只有容器高度的 90%）。要加动作就加宽、不加高。
+ *
+ * r257 改成只留图标：带文字时信息胶囊一长（文件名/摘要），这一行宽度不够，文字会被挤成两行，
+ * 反而把照片下缘压掉一截 —— 图标不需要文案也能认，无障碍名走 contentDescription。
  */
 @Composable
 internal fun ViewerActionPill(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
+    contentDescription: String,
     onClick: () -> Unit
 ) {
     val context = LocalContext.current
@@ -866,11 +869,10 @@ internal fun ViewerActionPill(
     ) {
         Icon(
             imageVector = icon,
-            contentDescription = label,
+            contentDescription = contentDescription,
             tint = Color(0xFF007AFF),
             modifier = Modifier.size(15.dp)
         )
-        Text(text = label, color = Color.White.copy(alpha = 0.88f), fontSize = LqFont.Caption)
     }
 }
 
