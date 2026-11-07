@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.liangqing.photos.app.NasDuplicateUiPolicy
 import com.liangqing.photos.app.progressText
 import com.liangqing.photos.sync.SyncPolicy
 import android.Manifest
@@ -1443,7 +1444,8 @@ private fun formatSyncStamp(millis: Long): String =
  */
 @Composable
 private fun NasDuplicateReportRow(vm: NasSyncViewModel, textColor: Color, secondaryTextColor: Color) {
-    var expanded by remember { mutableStateOf(false) }
+    // r272：展开状态改由 ViewModel 持有 —— 局部 remember 在异步盘点重组中会被弄丢，
+    // C3 验收实测「首次点击只变右值、要点两次才展开」。
     // r266：从裸 TextButton 换成 SettingsItem —— 图标、右值、点击区与同页其它入口一致。
     SettingsItem(
         icon = Icons.Outlined.RuleFolder,
@@ -1457,16 +1459,22 @@ private fun NasDuplicateReportRow(vm: NasSyncViewModel, textColor: Color, second
         textColor = textColor,
         secondaryTextColor = secondaryTextColor,
         showArrow = false,
-        onClick = {
-            expanded = !expanded
-            if (expanded && vm.nasDuplicateGroups.isEmpty() && !vm.nasDupLoading) {
-                vm.loadNasDuplicates()
-            }
-        }
+        onClick = { vm.toggleNasDupExpanded() }
     )
-    if (expanded && !vm.nasDupLoading) {
+    val detail = NasDuplicateUiPolicy.detailState(
+        expanded = vm.nasDupExpanded,
+        loading = vm.nasDupLoading,
+        groupsEmpty = vm.nasDuplicateGroups.isEmpty()
+    )
+    if (detail != NasDuplicateUiPolicy.DetailState.Hidden) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
-            if (vm.nasDuplicateGroups.isEmpty()) {
+            if (detail == NasDuplicateUiPolicy.DetailState.Loading) {
+                Text(
+                    text = "正在盘点上次扫描的快照…",
+                    fontSize = LqFont.Caption,
+                    color = secondaryTextColor
+                )
+            } else if (vm.nasDuplicateGroups.isEmpty()) {
                 Text(
                     text = "上次扫描的快照里没有发现同大小 ≥1 MB 的重复文件。",
                     fontSize = LqFont.Caption,

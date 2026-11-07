@@ -327,6 +327,27 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
     var nasDupLoadedAt by mutableStateOf<Long?>(null)
         private set
 
+    /**
+     * r272：报告行的展开状态提到 ViewModel。C3 验收实测旧版把 `expanded` 放在 Composable 的
+     * 局部 `remember` 里，首次点击触发异步盘点后状态丢失，导致「点了没反应、要点两次」；
+     * 放在这里就不会被重组丢掉，配合 [NasDuplicateUiPolicy] 决定何时盘点与显示什么。
+     */
+    var nasDupExpanded by mutableStateOf(false)
+        private set
+
+    fun toggleNasDupExpanded() {
+        val wasExpanded = nasDupExpanded
+        nasDupExpanded = !nasDupExpanded
+        if (NasDuplicateUiPolicy.shouldLoadAfterToggle(
+                wasExpanded = wasExpanded,
+                groupsEmpty = nasDuplicateGroups.isEmpty(),
+                loading = nasDupLoading
+            )
+        ) {
+            loadNasDuplicates()
+        }
+    }
+
     fun loadNasDuplicates() {
         if (nasDupLoading) return
         if (!nasEnabled || !isConnectionConfigured) return

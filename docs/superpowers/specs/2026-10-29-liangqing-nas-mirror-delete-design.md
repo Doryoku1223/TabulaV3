@@ -5740,3 +5740,53 @@ r269 真机目视新发现：`NasSyncScreen.kt:1712-1721` 的「去图库整理�
 **红线**：没 `cat` 任何 NAS 凭据文件；没点执行 / 隔离 / 清空 / 删除；真机只装不点 UI；模拟器注入只动两个布尔开关且已还原。
 ⚠️ **明早一起测试时请注意**：真机早已走完引导流程，正常打开看不到这三页 —— 想亲眼验深色效果需要
 在设置里重看引导或由 agent 现场做一次同样的可还原注入；本项目目前**没有**「重新看引导」入口（加它属新交互，需先拍板）。
+
+
+## 272（2026-11-07）C3 验收抓到真 bug：NAS 重复报告「首次点击不展开」（244/0.53.96）
+
+**来源**：用户「连续不断接着干，明早一起测试」的第二次推进。r271 出货后按 §0.2-C 组补模拟器验收，
+C1 / C3 / G3 一起做；C3 在**真机上会点到的入口**里抓到一个必须点两次才展开的交互缺陷，当场修掉并出货。
+
+**先更正文档里的一处错误指引**：§0.2-C3 原写「NAS 段扫描出新快照 → 展开『NAS 内重复文件（只读报告）』」，
+实际报告**不在整理范围页的 NAS 段**（那里只有四清单 + 扫描按钮），而在
+**设置 → NAS 同步 → 「常用」区第 3 行**（`NasSyncScreen.kt:1047` 的 `NasDuplicateReportRow`）。
+数据源是上次扫描的目录快照（`nas_dir_snapshot_file`），零额外网络请求，所以不必先「扫描出新快照」。
+
+**修前 A/B（243 包，模拟器，mock NAS 8645，全程只读）**
+- 起 `node tools/mock-nas/server.mjs 8645`（`curl --noproxy '*'` OPTIONS=200），快照表 228 行。
+- 首次点「NAS 内重复文件」：右值从「只读报告」变成「**6 组**」，但**展开区整块不出现**；
+  再点一次才出现「`6 组 · 可释放 584.2 MB（留一份，其余为候选）· 上次扫描时点`」+ 组列表
+  「`60 份 × 2.6 MB · 可释放 153.4 MB`」+ 各份路径。⇒ 用户第一次点会以为「点了没反应」。
+- 代码侧两个成因叠加：① `expanded` 是 `NasDuplicateReportRow` 里的局部 `remember { mutableStateOf(false) }`，
+  首次点击同时触发 `loadNasDuplicates()` 的异步盘点，重组后该状态丢失；
+  ② 展开区条件写成 `expanded && !vm.nasDupLoading`，盘点期间整块隐藏，连加载反馈都没有。
+
+**落地（TDD）**
+- 新增 `NasDuplicateUiPolicy`（纯函数 + 4 单测）：`shouldLoadAfterToggle(wasExpanded, groupsEmpty, loading)`
+  只在「收起→展开 + 无数据 + 没在盘点」触发盘点；`detailState(...)` 分派
+  `Hidden / Loading / Empty / Content` 四态，**Loading 必须有自己的可见状态**。
+  红测试先编译报 `Unresolved reference 'NasDuplicateUiPolicy'` ×12 → 实现 → 绿 4/0/0。
+- 展开状态提到 `NasSyncViewModel.nasDupExpanded`（`mutableStateOf`，重组丢不了），
+  `toggleNasDupExpanded()` 用 policy 判定要不要 `loadNasDuplicates()`。
+- `NasDuplicateReportRow` 删掉局部 `expanded`，onClick 改成 `vm.toggleNasDupExpanded()`；
+  展开区在 Loading 时显示「正在盘点上次扫描的快照…」，不再整块消失。
+
+**修后 A/B（244 包，全新进程，同一路径）**
+- 首次点前：右值「只读报告」、无详情；**首次点击后 0.35s** dump 即读到
+  「`6 组 · 可释放 584.2 MB`」与「`60 份 × 2.6 MB · 可释放 153.4 MB`」；再点一次正常收起。
+  截图 `.shots/r272_C3_first_tap_open.png`。⇒ 一次点击即可展开、toggle 也正常。
+- 全程只点了展开/收起一行，**没点扫描并预览 / 执行 / 隔离 / 清空 / 删除**，没读任何凭据文件，照片没碰。
+
+**顺带销掉的两条模拟器欠账**
+- **C1 浅色月 Tab 截图**：`.shots/r271_C1_light_month_tab.png` —— 浅色顶栏 / 分段 / 年横条 / 月网格 / 日格
+  都清晰，无深色残留、无错位；此前「r224 切主题时机不对落到牌堆页」的坑按「浅色 → 冷启动 → 再进整理范围」避开。
+- **G3 选月卡顿数字**：244 包浅色、`dumpsys gfxinfo reset` → 连续点 10月/11月/1月/2月/3月 →
+  `Total frames rendered: 8`、`Janky frames: 8 (100.00%)`、`50th 101ms` / `90th 500ms` / `95th 500ms`。
+  ⚠️ **样本只有 8 帧，且根目录没有 199 包可做同路径对比** ⇒ 这组数只能当 244 包基线，
+  **不构成「卡顿修好了」的证据**，任何文档不许这么写。验完已点 ✕ 清掉选中段，现场还原。
+
+**门禁与产物**：`gate.sh` 全量 **GATE PASS 874/0/0/8**（+4）、`aapt2` 包内 **244 / 0.53.96-liangqing**；
+全量 18 dex 最高 `DeckScreen` **239 不变**、`NasSyncScreen` 150、`NasDuplicateReportRow` 102；
+出货包 `两清-r272-NAS重复报告首次点击即展开-0.53.96.apk`（旧包不删）。
+**模拟器装 244**；⚠️ **真机本轮无线调试掉线**（mDNS 只剩陈旧的 `192.168.6.189:46457`，`adb connect` 报 10061 积极拒绝），
+未装 244、未点任何 UI，明早开机后按装机新规补装。
