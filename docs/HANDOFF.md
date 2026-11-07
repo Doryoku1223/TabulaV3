@@ -40,7 +40,7 @@ Kotlin + Jetpack Compose + Room + Coil，`minSdk 31` / `targetSdk 36`。
 
 > ⚠️ 本段已于 **2026-11-08 06:31 交接时重写**，数字为当场实测。下一轮开工前按 §10 第 16 条重量。
 
-**现在在哪（2026-11-08 06:31 · r273 已出货）**：**`versionCode 245 / 0.53.97-liangqing`**、单测 **872/0/0/8**、spec 到 **第 273 条**、dex 最高 **`DeckScreenKt` 239**（余 16）、HEAD `9e166ac`（交接整理轮；其下 `3bba189` = r273）、工作区干净。**模拟器 `tdashcam_phone` 装 245；真机 Xiaomi 14 停在 243，无线调试掉线**（`adb mdns services` 只剩陈旧 `192.168.6.189:46457`，`adb connect` → 10061 积极拒绝），**244/245 都没上手机**。最近三轮：**r271** 引导/须知/个性化三页整页主题化（深色像素实测 `(26,26,26)` = `0xFF1A1A1A`）→ **r272** 修掉 NAS 重复报告「首次点击不展开」（局部 `remember` 在异步重组中丢状态 + loading 整块隐藏）→ **r273** 清掉月份旧 UI 死链约 745 行（纯删除，零功能变化）。
+**现在在哪（2026-11-08 06:31 · r273 已出货）**：**`versionCode 245 / 0.53.97-liangqing`**、单测 **872/0/0/8**、spec 到 **第 273 条**、dex 最高 **`DeckScreenKt` 239**（余 16）、**代码 HEAD `3bba189` = r273**（其上另有 docs 交接提交，hash 随提交会变，以 `git log` 为准）、工作区干净。**模拟器 `tdashcam_phone` 装 245；真机 Xiaomi 14 停在 243，无线调试掉线**（`adb mdns services` 只剩陈旧 `192.168.6.189:46457`，`adb connect` → 10061 积极拒绝），**244/245 都没上手机**。最近三轮：**r271** 引导/须知/个性化三页整页主题化（深色像素实测 `(26,26,26)` = `0xFF1A1A1A`）→ **r272** 修掉 NAS 重复报告「首次点击不展开」（局部 `remember` 在异步重组中丢状态 + loading 整块隐藏）→ **r273** 清掉月份旧 UI 死链约 745 行（纯删除，零功能变化）。
 **用户明早一起测试**：真机开机后先补装 245（含 r271–r273 全部改动），再过 B1 ③ / B2 / 待拍板项 —— 清单见 §0.2，别自己替他选。
 
 **上一段历史快照（r265 · G18 销账，完整证据已并入 §0.2-G18，此处只留结论）**：真机指纹缓存 28,454 条 = 28,451 成功 / 3 失败（0.01% 尾巴，`Cannot open input stream`），重复照片清单 745 对，第一对是两张**字节数不同**的 1080×2400 截图 ⇒ 元数据兜底走不通、dHash 确实在参与判定。⚠️ **别再把「51307 条全 FAILED」当现状**，那是 r240 的数字（r242 已清、r243 已后台补算）。
@@ -137,7 +137,7 @@ Kotlin + Jetpack Compose + Room + Coil，`minSdk 31` / `targetSdk 36`。
 
 ```bash
 cd "C:\Users\Xingcong\Documents\Qoder\2026-10-29\79e8bb2c"
-git log --oneline -3                      # 顶部应为 9e166ac = 交接整理轮；其下 3bba189 = r273
+git log --oneline -3                      # 顶部应是 docs 交接提交；其下应是 3bba189 = r273
 grep -n "versionCode\|versionName" app/build.gradle.kts | head -2   # 245 / 0.53.97-liangqing
 adb devices                                # 只有 emulator-5554 正常；真机无线调试掉线是常态
 bash .workbuddy/skills/liangqing-dev/gate.sh 2>&1 | grep GATE:     # 期望 PASS 872/0/0/8
@@ -1723,7 +1723,7 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
   4. **重排文首 + 新增换手速览**：r269/r267/r266/r265/r264/r263 六段长条目**原样搬**到 `docs/HANDOFF-存档-2026-11-07.md`「文首旧动态」段（不丢信息），文首只留 r273/r272/r271/r270 四轮；新增 `docs/handoff-20261108-0631.md`（覆盖 r271–r273，含当前实测事实、三条必带走的勘误、skill 清单、明早测试的下一步）。
 - 顺手把 r272/r273 的两条教训写进 §0.1「高频教训」：**局部 `remember` 在异步重组里丢状态**（提到 ViewModel）、**删顶层声明别用大括号计数**（用注释块文本锚点）。
 - ⚠️ 本轮**没有**动任何 Kotlin / gradle / APK；§4 的 r273 产物段保持原样。
-- 本轮 docs 提交 `9e166ac`（3 files / +159 −40）；上一会话遗留的 r273 提交是 `3bba189`。交接完成时工作区干净。
+- 本轮 docs 提交：`9e166ac`（主体，3 files / +159 −40）+ `5fd240a`（提交号对齐）。上一会话遗留的 r273 提交是 `3bba189`。交接完成时工作区干净。
 
 **✅ r273（2026-11-07）：D1/D2 月份旧 UI 死链清理，出货 245 / 0.53.97-liangqing**
 - 用户「连续不断接着干」第三轮：前两轮出货后清掉 §0.2-D 组的旧月份实现，**纯删除、方向明确、无需拍板**。
