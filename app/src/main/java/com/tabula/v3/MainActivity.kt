@@ -2049,8 +2049,8 @@ fun TabulaApp(
     }
     val duplicateListContent: @Composable () -> Unit = {
         com.tabula.v3.ui.screens.DuplicateListScreen(
+            // r255：视频查重下线（用户判定不实用）——只喂照片池。
             images = visibleImages.filterNot { it.isVideo },
-            videos = visibleImages.filter { it.isVideo },
             recycleCount = recycleSnapshot.first,
             recycleBytes = recycleSnapshot.second,
             onBack = { currentScreen = AppScreen.DECK },

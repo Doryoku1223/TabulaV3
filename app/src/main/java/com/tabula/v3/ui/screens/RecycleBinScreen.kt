@@ -48,6 +48,7 @@ import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import android.widget.Toast
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.Check
@@ -59,6 +60,7 @@ import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.SwapVert
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -68,7 +70,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -151,7 +152,6 @@ fun RecycleBinScreen(
 
     val isDarkTheme = LocalIsDarkTheme.current
     val backgroundColor = if (isDarkTheme) Color.Black else Color(0xFFF2F2F7)
-    val cardColor = if (isDarkTheme) TabulaColors.CatBlackLight else Color.White
     val textColor = if (isDarkTheme) Color.White else TabulaColors.CatBlack
     val secondaryTextColor = if (isDarkTheme) Color(0xFFB0B0B0) else Color(0xFF666666)
 
@@ -300,6 +300,19 @@ fun RecycleBinScreen(
                     onToggleSort = { sortDescending = !sortDescending },
                     groupByAlbum = groupByAlbum,
                     onToggleGroup = { groupByAlbum = !groupByAlbum },
+                    autoExpire = autoExpire,
+                    onToggleAutoExpire = {
+                        val next = !autoExpire
+                        appPrefs.recycleAutoExpireEnabled = next
+                        autoExpire = next
+                        // 破坏性行为的开关要有当场可见的状态（§10）：点完直接报现在是哪一档。
+                        Toast.makeText(
+                            context,
+                            if (next) "超 30 天自动清理：已开启（进本页时清理过期项）"
+                            else "超 30 天自动清理：已关闭（过期项不再自动清理）",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    },
                     onBack = onNavigateBack,
                     onClearAll = {
                         if (deletedImages.isNotEmpty()) {
@@ -312,29 +325,8 @@ fun RecycleBinScreen(
             // r176：用户拍板删掉「系统最近删除自检」常驻诊断条（含「自检 / 重新检测」入口）。
             // 诊断能力本身保留在 SystemTrashCheck + CrashLog 的「诊断信息」导出里，只是不再占回收站首屏。
 
-            // r250：自动过期开关（紧凑一行，常驻在顶栏与内容区之间）。
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .background(cardColor)
-                    .padding(horizontal = 16.dp, vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "超 30 天自动清理",
-                    color = secondaryTextColor,
-                    fontSize = LqFont.Caption,
-                    modifier = Modifier.weight(1f)
-                )
-                Switch(
-                    checked = autoExpire,
-                    onCheckedChange = {
-                        appPrefs.recycleAutoExpireEnabled = it
-                        autoExpire = it
-                    },
-                    modifier = Modifier.size(34.dp)
-                )
-            }
+            // r255：自动过期开关从这一行挪进顶栏（用户报"长期占一行"）。
+            // 行为不变：仍是 AppPreferences.recycleAutoExpireEnabled，进本页时对超 30 天条目生效。
 
             // ========== 内容区 ==========
             if (deletedImages.isEmpty()) {
@@ -937,6 +929,9 @@ private fun RecycleBinTopBar(
     onToggleSort: () -> Unit,
     groupByAlbum: Boolean,
     onToggleGroup: () -> Unit,
+    /** r255：超 30 天自动清理的当前状态与切换（开关从内容区那行挪到这里）。 */
+    autoExpire: Boolean,
+    onToggleAutoExpire: () -> Unit,
     onBack: () -> Unit,
     onClearAll: () -> Unit
 ) {
@@ -977,6 +972,17 @@ private fun RecycleBinTopBar(
         }
 
         Row(verticalAlignment = Alignment.CenterVertically) {
+            // r255：自动清理开关。形态与旁边排序/分组完全一致（20dp 图标 + 状态色 +
+            // contentDescription 写当前状态），只是少了一整行常驻。
+            IconButton(onClick = onToggleAutoExpire) {
+                Icon(
+                    imageVector = Icons.Outlined.Timer,
+                    contentDescription = if (autoExpire) "超 30 天自动清理：已开启" else "超 30 天自动清理：已关闭",
+                    tint = if (autoExpire) MaterialTheme.colorScheme.primary else secondaryTextColor,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
             // 排序按钮
             if (itemCount > 1) {
                 IconButton(onClick = onToggleSort) {
