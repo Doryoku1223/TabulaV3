@@ -47,10 +47,12 @@ class NasScanner(
      */
     private val concurrency: Int = DEFAULT_CONCURRENCY,
     /**
-     * 单个目录的最长等待。WebDavNasClient 是 120s readTimeout × 3 次重试，
-     * 一个卡死的目录最坏要 6 分钟，而逐层 `awaitAll` 会让整层都等它。
-     * 超时按失败记进 `problems`（完整性熔断自动生效），而不是悄悄当空目录。
-     * 单测传小值，不必真等 40 秒。
+     * 单个目录的最长等待，**墙钟上限**。超时按失败记进 `problems`（完整性熔断自动生效），
+     * 而不是悄悄当空目录。单测传小值，不必真等 40 秒。
+     *
+     * r274 之前这个上限是摆设：`withTimeout` 取消不了阻塞的 socket 读，真实等待由
+     * `WebDavConfig.readTimeoutMillis`（120s）决定。现在 `WebDavNasClient` 把取消接到
+     * `Call.cancel()`，取消即断流，这里的数字才真的是上限。
      */
     private val directoryTimeoutMillis: Long = DEFAULT_DIRECTORY_TIMEOUT_MS
 ) {

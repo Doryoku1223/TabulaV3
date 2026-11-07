@@ -1,16 +1,23 @@
 package com.liangqing.photos.nas
 
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.suspendCancellableCoroutine
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.Credentials
 import okhttp3.CertificatePinner
+import okhttp3.Dispatcher
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
 import org.xmlpull.v1.XmlPullParserException
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 data class WebDavConfig(
     val baseUrl: String,
@@ -27,6 +34,12 @@ class WebDavNasClient(private val config: WebDavConfig) : NasClient {
     private val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(config.connectTimeoutMillis, TimeUnit.MILLISECONDS)
         .readTimeout(config.readTimeoutMillis, TimeUnit.MILLISECONDS)
+        // 改成 enqueue 之后并发受 Dispatcher 管：默认 maxRequestsPerHost=5 会把
+        // NasScanner 实测最优的并发 8 悄悄压到 5（r171 量过 8→3.05s / 4→4.3s），所以显式抬开。
+        .dispatcher(Dispatcher().apply {
+            maxRequests = 64
+            maxRequestsPerHost = 32
+        })
         .addInterceptor(Interceptor { chain ->
             chain.proceed(
                 chain.request().newBuilder()
@@ -52,6 +65,36 @@ class WebDavNasClient(private val config: WebDavConfig) : NasClient {
 
     private fun url(path: NasPath) = config.baseUrl.trimEnd('/') + NasEncoding.encode(path.value)
 
+    /**
+     * 所有请求的唯一出口。两件事必须在这一层做，调用方各自做就会漏（r267 的 `:654` 就是漏包 IO）：
+     * ① 请求与响应体解析都在 OkHttp 的后台线程上，主线程调用也不会发网络；
+     * ② **把协程取消接到 `Call.cancel()`** —— 取消协程并不会中断阻塞的 socket 读，
+     * 不接这一手，`NasScanner` 的 40s 单目录上限就只是摆设，真实墙钟由 readTimeout(120s) 决定
+     * （r274 用永不响应的本地服务实测：上限 400ms，实际 5112ms）。
+     *
+     * 必须用 `invokeOnCancellation` 而不是 `Job.invokeOnCompletion`：后者等的是"完成"，
+     * 而卡在 socket 读里的协程永远不会完成，钩子根本不会触发（r274 第一版就这么失败的）。
+     * `read` 在 `response.use` 里执行，所以流式解析也在取消的保护范围内。
+     */
+    private suspend fun <T> execute(request: Request, read: (Response) -> T): T =
+        suspendCancellableCoroutine { cont ->
+            val call = client.newCall(request)
+            cont.invokeOnCancellation { call.cancel() }
+            call.enqueue(object : Callback {
+                override fun onFailure(call: Call, e: IOException) {
+                    cont.resumeWithException(e)
+                }
+
+                override fun onResponse(call: Call, response: Response) {
+                    try {
+                        response.use { cont.resume(read(it)) }
+                    } catch (e: Throwable) {
+                        cont.resumeWithException(e)
+                    }
+                }
+            })
+        }
+
     override suspend fun listDirectory(path: NasPath): DirListing {
         val xml = PROPFIND_BODY.toRequestBody(XML)
 
@@ -62,22 +105,26 @@ class WebDavNasClient(private val config: WebDavConfig) : NasClient {
                 .header("Depth", "1")
                 .build()
             try {
-                client.newCall(request).execute().use { response ->
+                // null = 这一轮可重试，继续退避；非 null 就是终态。
+                val listing = execute(request) { response ->
                     when {
                         response.code == 207 -> {
                             // 流式解析：Camera/ 的单响应实测 13.9MB，整体读入会压垮手机内存。
                             val items = response.body?.byteStream()?.use { MultiStatusParser.parse(it) }
-                                ?: return DirListing.Failed(attempt + 1, "空响应体")
-                            return DirListing.Found(items)
+                            if (items == null) DirListing.Failed(attempt + 1, "空响应体") else DirListing.Found(items)
                         }
 
-                        response.code == 404 -> return DirListing.NotFound
+                        response.code == 404 -> DirListing.NotFound
 
-                        response.code in RETRY_CODES -> lastError = "HTTP ${response.code}"
+                        response.code in RETRY_CODES -> {
+                            lastError = "HTTP ${response.code}"
+                            null
+                        }
 
-                        else -> return DirListing.Failed(1, "HTTP ${response.code} ${response.message}")
+                        else -> DirListing.Failed(1, "HTTP ${response.code} ${response.message}")
                     }
                 }
+                if (listing != null) return listing
             } catch (e: IOException) {
                 lastError = e.message ?: e.javaClass.simpleName
             } catch (e: TruncatedMultiStatusException) {
@@ -131,7 +178,7 @@ class WebDavNasClient(private val config: WebDavConfig) : NasClient {
     override suspend fun capabilities(probePath: NasPath): NasCapabilities {
         val request = Request.Builder().url(url(probePath)).method("OPTIONS", null).build()
         return try {
-            client.newCall(request).execute().use { response ->
+            execute(request) { response ->
                 val allow = response.header("Allow").orEmpty().uppercase()
                 NasCapabilities(
                     supportsMove = "MOVE" in allow,
@@ -161,14 +208,18 @@ class WebDavNasClient(private val config: WebDavConfig) : NasClient {
             val builder = Request.Builder().url(url(path)).method(method, null)
             headers.toList().chunked(2).forEach { (k, v) -> builder.header(k, v) }
             try {
-                client.newCall(builder.build()).execute().use { response ->
+                val outcome = execute(builder.build()) { response ->
                     val fatalMessage = fatalStatusMessage(response.code, fatalCodes)
                     when {
-                        response.code in successCodes -> return NasOutcome.Success
-                        fatalMessage != null -> return NasOutcome.Failed(1, fatalMessage)
-                        else -> lastError = "HTTP ${response.code} ${response.message}"
+                        response.code in successCodes -> NasOutcome.Success
+                        fatalMessage != null -> NasOutcome.Failed(1, fatalMessage)
+                        else -> {
+                            lastError = "HTTP ${response.code} ${response.message}"
+                            null
+                        }
                     }
                 }
+                if (outcome != null) return outcome
             } catch (e: IOException) {
                 lastError = e.message ?: e.javaClass.simpleName
             }

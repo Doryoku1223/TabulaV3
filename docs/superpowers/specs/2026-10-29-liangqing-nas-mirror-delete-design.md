@@ -5829,3 +5829,53 @@ Compose 字符串模板 `${...}` 里的花括号把计数算歪，误切到后�
 dump 读到「全局 / 图集 / 时间 / NAS / 筛选 / 已扫 13325 项 / 重新扫描 / 年横条 / 月格」，
 `FATAL EXCEPTION` 0、`VerifyError` 0，截图 `.shots/r273_time_tab_smoke.png` ⇒ 现行 `MonthDrilldownPicker` 不受影响。
 ⚠️ 真机本轮无线调试仍掉线（mDNS 陈旧 `192.168.6.189:46457`，connect 报 10061），未装 245，明早补装。
+
+## 274（2026-11-08）P1-1：单目录超时真正生效 —— 把协程取消接到 Call.cancel()（246/0.53.98）
+
+**来源**：`docs/NAS-SYNC-HARDENING-PLAN-2026-11-07.md` §1 P1-1，HANDOFF §12 ④「本轮之后唯一方向已明确、不需要拍板的代码项」。
+用户「这个项目回来了，请仔细阅读相关文档，然后继续」⇒ 按 §12 顺序取这一项。真机仍掉线（mDNS 陈旧 `192.168.6.189:46457`，connect 报 10061），本轮只在模拟器取证。
+
+**问题（先量后修）**：`NasScanner.kt:89` 的 `withTimeout(directoryTimeoutMillis)` 包的是 OkHttp 同步 `execute()`。
+协程取消**不会中断阻塞的 socket 读**，所以 40s 的单目录上限只是摆设，真实墙钟由 `WebDavConfig.readTimeoutMillis`（默认 120s）决定。
+方案文档里「超时后立刻把并发名额给下一个目录」这句**也不成立**：`withPermit` 的 finally 要等协程真的结束才执行，
+阻塞期间名额一直被占着 ⇒ 既不是 40s 返回、也不是名额提前释放，而是整层陪着卡死目录等满 readTimeout。
+
+**红测试（本地永不响应的 ServerSocket，readTimeout 设 5s 便于快跑）**
+| 用例 | 修前 | 修后 |
+|---|---|---|
+| `withTimeout(400)` 包 listDirectory | **5112ms** 才返回（且返回的是 Failed，不是超时） | **515ms**，以 TimeoutCancellationException 收场 |
+| NasScanner(directoryTimeoutMillis=400) 整轮 | **5178ms**，问题行是底层 read timeout | **857ms**，问题行是「单目录读取超过 400ms」 |
+| 207 逐条解析 / 404→NotFound / MOVE 204 / 401 一次终态 | 通过 | 通过（语义零变化） |
+
+**夹具两个坑（都是实测踩出来的，写进测试 KDoc）**：① 阻塞调用必须放 `Dispatchers.IO` ——
+`runBlocking` 的单线程事件循环被 socket 读占住时超时定时器根本轮不到执行，第一版测出来的「超时」是假的；
+② `MultiStatusParser` 用 `XmlPullParserFactory`，纯 JVM 下 not mocked，这个测试类必须走 Robolectric。
+
+**⚠️ 本轮最该记的教训：`Job.invokeOnCompletion` 救不了阻塞 IO。**
+第一版修法是在 `withContext(IO)` 里给当前 Job 挂 `invokeOnCompletion { call.cancel() }`，红测试依旧 5s。
+加打印才看清：**钩子一次都没触发** —— `invokeOnCompletion` 等的是「完成」，而卡在 socket 读里的协程永远不会完成，
+取消只是把它标成 Cancelling，钩子要等最终态才跑。正解是 `suspendCancellableCoroutine` 的 `invokeOnCancellation`，
+它在**取消当刻**触发。⇒ 凡是「把取消接到阻塞资源上」，一律用 `invokeOnCancellation`，不要用 `invokeOnCompletion`。
+
+**修法**：`WebDavNasClient` 三个请求出口（listDirectory / simpleRequest / capabilities）统一走新的私有
+`execute(request, read)`：`suspendCancellableCoroutine` + `call.enqueue`，`cont.invokeOnCancellation { call.cancel() }`，
+`read` 在 `response.use` 里跑（流式解析也在取消保护内）。顺带两个收益：
+① 请求与解析都在 OkHttp 后台线程，**任何调用点都不可能在主线程发网络**（r267 P0-1 那类漏包从结构上消失）；
+② 不再需要调用方记得切 IO。
+**必须配套的一处**：改 enqueue 后并发受 Dispatcher 管，默认 `maxRequestsPerHost=5` 会把 `NasScanner` 实测最优的并发 8
+悄悄压到 5（r171 量过 8→3.05s / 4→4.3s）⇒ 显式 `Dispatcher(maxRequests=64, maxRequestsPerHost=32)`。
+`NasScanner` 那段「120s×3 最坏 6 分钟」的 KDoc 同步改写成「现在是真墙钟上限」。
+
+**门禁与产物**：`gate.sh` 全量 **GATE PASS 877/0/0/8**（872 + 本轮 5 条）、包内 `aapt2` **246 / 0.53.98-liangqing** 与源码一致；
+全量 18 dex 最高 `DeckScreenKt` **239 不变**（余 16），新类 `WebDavNasClient$execute$2$1`（Callback）已在 dex 中、调试打印 0 处。
+出货包 `两清-r274-NAS单目录超时真正生效-0.53.98.apk`（旧包不删），模拟器装 246。
+
+**设备冒烟（纯线程/逻辑改动，按用户口径不跑双主题）**：模拟器当前 NAS 配置指向 **mock**（`10.0.2.2:8645`），不是真 NAS。
+① mock 没起时点「扫描并预览」：界面显示真实原因 `Failed to connect to /10.0.2.2:8645` + 逐级定位「共享根就不通」
+（`.shots/r274_nas_scan.png`）—— 不是 r266 那句 `NetworkOnMainThreadException`；
+② 起 mock 再扫：`上次扫描（列 3 个目录）`、`新索引 228 项`，点「重新检测」变「已连接 · 照片备份目录可访问 /lqshare/Backup/Albums」
+（`.shots/r274_nas_recheck.png`）；③ 全程 `FATAL EXCEPTION` 0、`NetworkOnMainThreadException` 0。
+验完已停掉本轮起的 mock（端口 8645 回到 000），App 退回牌堆。
+⚠️ **顺带看到一处不属于本轮的旧行为**：扫描成功后顶部连接横幅仍挂着上一次探针的「连接失败」，要点了「重新检测」才刷新
+（ViewModel 的 `state` 与扫描结果不同源）。**本轮没动它**，记进 HANDOFF 待办，别当本轮回归。
+⚠️ 真机未装 246（掉线），B1/B2 那批目视仍挂着。
