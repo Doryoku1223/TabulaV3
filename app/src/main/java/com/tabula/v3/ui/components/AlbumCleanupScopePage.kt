@@ -104,6 +104,8 @@ import com.tabula.v3.ui.util.HapticFeedback
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
+import com.tabula.v3.ui.theme.LqColor
+import com.tabula.v3.ui.theme.LqRadius
 
 /**
  * 清理模式枚举
@@ -489,7 +491,7 @@ private fun ScopeChip(
     Row(
         modifier = Modifier
             .height(34.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(LqRadius.shape(LqRadius.Chip))
             .background(
                 when {
                     selected -> accentColor.copy(alpha = 0.14f)
@@ -497,7 +499,7 @@ private fun ScopeChip(
                 }
             )
             .then(
-                if (selected) Modifier.border(1.dp, accentColor.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
+                if (selected) Modifier.border(1.dp, accentColor.copy(alpha = 0.5f), LqRadius.shape(LqRadius.Chip))
                 else Modifier
             )
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
@@ -577,7 +579,7 @@ fun AlbumCleanupScopePage(
     val containerColor = if (isDarkTheme) Color(0xFF1C1C1E) else Color.White
     val textColor = if (isDarkTheme) Color.White else TabulaColors.CatBlack
     val secondaryTextColor = if (isDarkTheme) Color(0xFF8E8E93) else Color(0xFF8E8E93)
-    val accentColor = Color(0xFF007AFF)
+    val accentColor = LqColor.AccentBlue
 
     // r222：月份 Tab 选择的时间段持久化（重开 App 恢复；点「全部/清除」清空）。
     val calendarPrefs = com.tabula.v3.data.preferences.rememberAppPreferences()
@@ -1003,7 +1005,7 @@ fun AlbumCleanupScopePage(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "正在分析...",
+                            text = "正在分析…",
                             color = Color.White,
                             fontWeight = FontWeight.Bold
                         )

@@ -46,6 +46,7 @@ import com.tabula.v3.data.model.ImageFile
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.util.HapticFeedback
+import com.tabula.v3.ui.theme.LqColor
 
 /**
  * "其他图集"页面
@@ -69,7 +70,7 @@ fun OtherAlbumsScreen(
     val cardColor = if (isDarkTheme) Color(0xFF1C1C1E) else Color.White
     val textColor = if (isDarkTheme) Color.White else Color.Black
     val secondaryTextColor = Color(0xFF8E8E93)
-    val accentColor = Color(0xFF007AFF)
+    val accentColor = LqColor.AccentBlue
 
     val imageMap = androidx.compose.runtime.remember(allImages) { allImages.associateBy { it.id } }
 

@@ -58,6 +58,7 @@ import com.tabula.v3.data.model.Album
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.util.HapticFeedback
+import com.tabula.v3.ui.theme.LqColor
 
 /**
  * 图集名称验证规则
@@ -138,7 +139,7 @@ fun AlbumEditDialog(
     val textColor = if (isDarkTheme) Color.White else Color(0xFF1C1C1E)
     val secondaryColor = if (isDarkTheme) Color(0xFF8E8E93) else Color(0xFF8E8E93)
     val inputBgColor = if (isDarkTheme) Color(0xFF3A3A3C) else Color(0xFFF2F2F7)
-    val accentColor = Color(0xFF007AFF) // iOS 蓝
+    val accentColor = LqColor.AccentBlue // iOS 蓝
     val errorColor = Color(0xFFFF3B30) // iOS 红
 
     val focusRequester = remember { FocusRequester() }
@@ -369,7 +370,7 @@ private fun EmojiOption(
 
     val backgroundColor by animateColorAsState(
         targetValue = when {
-            isSelected -> Color(0xFF007AFF).copy(alpha = 0.15f)
+            isSelected -> LqColor.AccentBlue.copy(alpha = 0.15f)
             isDarkTheme -> Color(0xFF3A3A3C)
             else -> Color(0xFFF2F2F7)
         },
@@ -378,7 +379,7 @@ private fun EmojiOption(
 
     val borderColor by animateColorAsState(
         targetValue = when {
-            isSelected -> Color(0xFF007AFF)
+            isSelected -> LqColor.AccentBlue
             else -> Color.Transparent
         },
         label = "emoji_border"

@@ -68,6 +68,7 @@ import com.tabula.v3.ui.theme.TabulaColors
 import com.tabula.v3.ui.util.HapticFeedback
 import com.tabula.v3.ui.util.clampSelectionToVisible
 import com.tabula.v3.ui.util.selectAllOrClear
+import com.tabula.v3.ui.theme.LqColor
 
 /**
  * 图集网格内容
@@ -310,7 +311,7 @@ internal fun AlbumsGridContent(
                                 ) {
                                     Text(
                                         text = if (allSelected) "取消" else "全选",
-                                        color = Color(0xFF007AFF),
+                                        color = LqColor.AccentBlue,
                                         fontSize = LqFont.Body,
                                         fontWeight = FontWeight.Medium
                                     )
@@ -325,7 +326,7 @@ internal fun AlbumsGridContent(
                                 ) {
                                     Text(
                                         text = "操作",
-                                        color = if (selectedAlbumIds.isNotEmpty()) Color(0xFF007AFF) else Color(0xFF8E8E93),
+                                        color = if (selectedAlbumIds.isNotEmpty()) LqColor.AccentBlue else Color(0xFF8E8E93),
                                         fontSize = LqFont.Body,
                                         fontWeight = FontWeight.Medium
                                     )
@@ -361,12 +362,12 @@ internal fun AlbumsGridContent(
                                         onToggleShowHidden()
                                     },
                                     backgroundColor = if (showHiddenAlbums) {
-                                        Color(0xFF007AFF).copy(alpha = 0.15f)
+                                        LqColor.AccentBlue.copy(alpha = 0.15f)
                                     } else {
                                         buttonBgColor
                                     },
                                     iconColor = if (showHiddenAlbums) {
-                                        Color(0xFF007AFF)
+                                        LqColor.AccentBlue
                                     } else {
                                         buttonIconColor
                                     }
@@ -604,7 +605,7 @@ internal fun AlbumBulkActionSheet(
                 ) {
                     Text(
                         text = "确定",
-                        color = if (checkExclude || checkHide) Color(0xFF007AFF) else Color(0xFF8E8E93),
+                        color = if (checkExclude || checkHide) LqColor.AccentBlue else Color(0xFF8E8E93),
                         fontSize = LqFont.Callout,
                         fontWeight = FontWeight.SemiBold
                     )

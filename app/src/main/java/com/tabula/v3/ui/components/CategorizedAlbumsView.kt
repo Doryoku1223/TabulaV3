@@ -84,6 +84,7 @@ import com.tabula.v3.ui.util.itemDragReceiverString
 import com.tabula.v3.ui.util.rememberStringDragSelectState
 import com.tabula.v3.ui.util.toggleSelection
 import kotlin.math.roundToInt
+import com.tabula.v3.ui.theme.LqColor
 
 /**
  * ???????????
@@ -591,7 +592,7 @@ internal fun SelectionIndicator(
         modifier = modifier
             .shadow(2.dp, CircleShape)
             .background(
-                color = if (isSelected) Color(0xFF007AFF) else Color.White.copy(alpha = 0.9f),
+                color = if (isSelected) LqColor.AccentBlue else Color.White.copy(alpha = 0.9f),
                 shape = CircleShape
             ),
         contentAlignment = Alignment.Center

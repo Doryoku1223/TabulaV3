@@ -115,6 +115,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.tabula.v3.ui.theme.LqColor
 
 /**
  * MainActivity - Tabula 应用入口
@@ -1256,7 +1257,7 @@ fun TabulaApp(
             albumOps = com.tabula.v3.ui.screens.DeckAlbumOpsArgs(
                 onSyncClick = {
                     scope.launch {
-                        Toast.makeText(context, "正在刷新图库...", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, "正在刷新图库…", Toast.LENGTH_SHORT).show()
                         try {
                             // 刷新图集列表和图片列表
                             val repository = LocalImageRepository(context)
@@ -2144,7 +2145,7 @@ fun TabulaApp(
                     val urisToDelete = pendingSourceImageUris
                     pendingSourceImageUris = emptyList()  // 立即清空，隐藏清理按钮
                     scope.launch {
-                        Toast.makeText(context, "正在删除 ${urisToDelete.size} 张原图...", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, "正在删除 ${urisToDelete.size} 张原图…", Toast.LENGTH_SHORT).show()
                         
                         performDeleteUris(urisToDelete) { deletedUris ->
                             if (deletedUris.isNotEmpty()) {
@@ -2205,7 +2206,7 @@ private fun SourceImageDeletionDialog(
     val containerColor = if (isDarkTheme) Color(0xFF1C1C1E) else Color.White
     val textColor = if (isDarkTheme) Color.White else Color.Black
     val secondaryTextColor = if (isDarkTheme) Color(0xFFAEAEB2) else Color(0xFF3C3C43)
-    val accentColor = Color(0xFF007AFF)
+    val accentColor = LqColor.AccentBlue
     val warningColor = Color(0xFFFF9F0A)
     val context = LocalContext.current
     

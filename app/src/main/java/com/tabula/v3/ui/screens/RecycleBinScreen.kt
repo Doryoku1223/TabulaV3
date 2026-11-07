@@ -125,6 +125,7 @@ import com.tabula.v3.ui.util.findActivity
 import com.tabula.v3.ui.util.rememberImageFeatures
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.tabula.v3.ui.theme.LqColor
 
 /**
  * 回收站屏幕 - 增强版 (重设计选中样式与弹窗)
@@ -772,7 +773,7 @@ private fun RecycleBinItem(
                     .size(24.dp)
                     .shadow(2.dp, CircleShape)
                     .background(
-                        color = if (isSelected) Color(0xFF007AFF) else Color.White.copy(alpha = 0.9f),
+                        color = if (isSelected) LqColor.AccentBlue else Color.White.copy(alpha = 0.9f),
                         shape = CircleShape
                     ),
                 contentAlignment = Alignment.Center
@@ -982,7 +983,7 @@ private fun RecycleBinTopBar(
                     // 真机浅色实测 primary 是近黑 rgb(55,55,56)，与"已关闭"的灰 rgb(104,104,104)
                     // 几乎分不开 —— 这枚图标唯一的开关信号就是颜色，颜色分不开等于没状态。
                     // 蓝是 App 里"生效态"一直在用的颜色（FilterChipMenu 激活、整理范围分段选中）。
-                    tint = if (autoExpire) Color(0xFF007AFF) else secondaryTextColor,
+                    tint = if (autoExpire) LqColor.AccentBlue else secondaryTextColor,
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -1007,7 +1008,7 @@ private fun RecycleBinTopBar(
                     Icon(
                         imageVector = Icons.Outlined.FolderOpen,
                         contentDescription = if (groupByAlbum) "当前：按相册分组" else "当前：不分组",
-                        tint = if (groupByAlbum) MaterialTheme.colorScheme.primary else secondaryTextColor,
+                        tint = if (groupByAlbum) LqColor.AccentBlue else secondaryTextColor,
                         modifier = Modifier.size(20.dp)
                     )
                 }

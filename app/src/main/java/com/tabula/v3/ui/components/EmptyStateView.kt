@@ -21,9 +21,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.tabula.v3.ui.theme.LqColor
 
 /** 全 App 统一的强调蓝（与按钮/链接同色，r85 起唯一）。 */
-private val LinkBlue = Color(0xFF007AFF)
+private val LinkBlue = LqColor.AccentBlue
 
 /**
  * 全 App 统一的空态：图标圆底 + 标题 + 描述（+ 可选动作）。

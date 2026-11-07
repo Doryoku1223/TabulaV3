@@ -87,6 +87,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.isActive
 import kotlin.math.abs
+import com.tabula.v3.ui.theme.LqColor
+import com.tabula.v3.ui.theme.LqRadius
 
 /**
  * r244：重复/相似清单改「上下双窗 + 共享缩放」。
@@ -172,7 +174,7 @@ fun DuplicateListScreen(
 ) {
     val context = LocalContext.current
     val colors = rememberPairColors()
-    val accentColor = Color(0xFF007AFF)
+    val accentColor = LqColor.AccentBlue
     // r249：清理战果累计（全 App 软删链路尾端累加，持久化）。
     val statsStore = remember { com.tabula.v3.data.repository.CleanupStatsStore(context) }
     var cumStats by remember { mutableStateOf(statsStore.load()) }
@@ -816,7 +818,7 @@ private fun ImageFile.folderLabel(): String = relativePath.trimEnd('/').ifBlank 
 }
 
 
-/** r246：底部文字胶囊，与整理范围页 ScopeChip 同一套视觉（圆角 + 浅色底），加大到 Body 字号与厚内边距。 */
+/** r246：底部文字胶囊，与整理范围页 ScopeChip 同一套视觉；r260 起圆角真的取同一个 token（此前注释说同一套、实际 20dp vs 10dp）。 */
 @Composable
 private fun CapsuleAction(label: String, tint: Color, bg: Color, onClick: () -> Unit) {
     Text(
@@ -825,7 +827,7 @@ private fun CapsuleAction(label: String, tint: Color, bg: Color, onClick: () -> 
         fontSize = LqFont.Body,
         fontWeight = FontWeight.Medium,
         modifier = Modifier
-            .clip(RoundedCornerShape(20.dp))
+            .clip(LqRadius.shape(LqRadius.Chip))
             .background(bg)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },

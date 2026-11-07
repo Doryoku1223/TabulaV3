@@ -50,6 +50,7 @@ import com.tabula.v3.ui.util.HapticFeedback
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.tabula.v3.ui.theme.LqColor
 
 /**
  * 顶部栏组件
@@ -102,7 +103,7 @@ fun TopBar(
     val textColor = if (isDarkTheme) Color.White else TabulaColors.CatBlack
     val buttonBgColor = if (isDarkTheme) TabulaColors.CatBlackLight else Color.White
     val buttonIconColor = if (isDarkTheme) Color.White else TabulaColors.CatBlack
-    val accentColor = Color(0xFF007AFF)
+    val accentColor = LqColor.AccentBlue
 
     Row(
         modifier = modifier

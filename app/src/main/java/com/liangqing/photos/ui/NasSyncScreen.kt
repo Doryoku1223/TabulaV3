@@ -103,6 +103,7 @@ import com.tabula.v3.ui.screens.OptionItem
 import com.tabula.v3.ui.screens.SettingsItem
 import com.tabula.v3.ui.screens.SettingsSwitchItem
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
+import com.tabula.v3.ui.theme.LqColor
 
 /**
  * 外观完全复用应用既有设置页的构件（SectionHeader / SettingsGroup / Divider / SettingsSwitchItem），
@@ -210,7 +211,7 @@ fun NasSyncScreen(
             SettingsGroup(cardColor) {
                 SettingsSwitchItem(
                     icon = Icons.Outlined.Cloud,
-                    iconTint = Color(0xFF007AFF),
+                    iconTint = LqColor.AccentBlue,
                     title = "启用 NAS 同步",
                     textColor = textColor,
                     checked = vm.nasEnabled,
@@ -255,7 +256,7 @@ fun NasSyncScreen(
                     // 之前这里手搓了一行，图标尺寸、缩进、右侧文字样式都和别处不一样，整页看着"没对齐"。
                     SettingsItem(
                         icon = Icons.Outlined.Folder,
-                        iconTint = Color(0xFF007AFF),
+                        iconTint = LqColor.AccentBlue,
                         title = "同步的手机文件夹",
                         value = if (vm.syncFolders.isEmpty()) "全部" else "已选 ${vm.syncFolders.size} 个",
                         textColor = textColor,
@@ -293,7 +294,7 @@ fun NasSyncScreen(
 
                     SettingsSwitchItem(
                         icon = Icons.Outlined.CloudDone,
-                        iconTint = Color(0xFF007AFF),
+                        iconTint = LqColor.AccentBlue,
                         title = "NAS 删除时：镜像删除",
                         textColor = textColor,
                         checked = mirrorNas,
@@ -323,7 +324,7 @@ fun NasSyncScreen(
                 SettingsGroup(cardColor) {
                     SettingsItem(
                         icon = Icons.Outlined.Autorenew,
-                        iconTint = Color(0xFF007AFF),
+                        iconTint = LqColor.AccentBlue,
                         title = "打开 App 时自动扫描",
                         value = when (vm.autoScanIntervalMinutes) {
                             0 -> "每次都扫"
@@ -365,7 +366,7 @@ fun NasSyncScreen(
                 SettingsGroup(cardColor) {
                     SettingsSwitchItem(
                         icon = Icons.Outlined.Autorenew,
-                        iconTint = Color(0xFF007AFF),
+                        iconTint = LqColor.AccentBlue,
                         title = "启用后台周期扫描",
                         textColor = textColor,
                         checked = vm.schedule.enabled,
@@ -417,7 +418,7 @@ fun NasSyncScreen(
                     Divider(isDarkTheme)
                     SettingsSwitchItem(
                         icon = Icons.Outlined.CloudDone,
-                        iconTint = Color(0xFF007AFF),
+                        iconTint = LqColor.AccentBlue,
                         title = "扫描完成通知",
                         textColor = textColor,
                         checked = vm.schedule.notifyEnabled,
@@ -740,25 +741,25 @@ fun NasSyncScreen(
             textColor = textColor
         ) {
             com.tabula.v3.ui.screens.OptionItem(
-                "每次都扫", vm.autoScanIntervalMinutes == 0, Color(0xFF007AFF), textColor
+                "每次都扫", vm.autoScanIntervalMinutes == 0, LqColor.AccentBlue, textColor
             ) {
                 vm.updateAutoScanInterval(0)
                 showAutoScanSheet = false
             }
             com.tabula.v3.ui.screens.OptionItem(
-                "间隔 15 分钟", vm.autoScanIntervalMinutes == 15, Color(0xFF007AFF), textColor
+                "间隔 15 分钟", vm.autoScanIntervalMinutes == 15, LqColor.AccentBlue, textColor
             ) {
                 vm.updateAutoScanInterval(15)
                 showAutoScanSheet = false
             }
             com.tabula.v3.ui.screens.OptionItem(
-                "间隔 30 分钟", vm.autoScanIntervalMinutes == 30, Color(0xFF007AFF), textColor
+                "间隔 30 分钟", vm.autoScanIntervalMinutes == 30, LqColor.AccentBlue, textColor
             ) {
                 vm.updateAutoScanInterval(30)
                 showAutoScanSheet = false
             }
             com.tabula.v3.ui.screens.OptionItem(
-                "仅手动扫描", vm.autoScanIntervalMinutes == -1, Color(0xFF007AFF), textColor
+                "仅手动扫描", vm.autoScanIntervalMinutes == -1, LqColor.AccentBlue, textColor
             ) {
                 vm.updateAutoScanInterval(-1)
                 showAutoScanSheet = false
@@ -778,7 +779,7 @@ fun NasSyncScreen(
                 OptionItem(
                     com.liangqing.photos.nas.NasSchedulePolicy.periodLabel(hours),
                     vm.schedule.intervalHours == hours,
-                    Color(0xFF007AFF), textColor
+                    LqColor.AccentBlue, textColor
                 ) {
                     vm.updateSchedule(vm.schedule.copy(intervalHours = hours))
                     showPeriodSheet = false
@@ -799,7 +800,7 @@ fun NasSyncScreen(
                 OptionItem(
                     com.liangqing.photos.nas.NasSchedulePolicy.windowLabel(start, end),
                     vm.schedule.startHour == start && vm.schedule.endHour == end,
-                    Color(0xFF007AFF), textColor
+                    LqColor.AccentBlue, textColor
                 ) {
                     vm.updateSchedule(vm.schedule.copy(startHour = start, endHour = end))
                     showWindowSheet = false
@@ -860,7 +861,7 @@ private fun FolderPickerDialog(
                 TextButton(
                     onClick = { onConfirm(draft) },
                     modifier = Modifier.align(Alignment.CenterEnd)
-                ) { Text("确定", color = Color(0xFF007AFF), fontWeight = FontWeight.Bold) }
+                ) { Text("确定", color = LqColor.AccentBlue, fontWeight = FontWeight.Bold) }
             }
 
             SectionHeader("备份范围", textColor)
@@ -878,7 +879,7 @@ private fun FolderPickerDialog(
                 Box(Modifier.weight(1f))
                 Text(
                     "全选",
-                    color = Color(0xFF007AFF),
+                    color = LqColor.AccentBlue,
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { draft = folders.mapTo(HashSet()) { it.relativePath } }
                 )
@@ -979,7 +980,7 @@ private fun FolderRow(
     Row(
         Modifier
             .fillMaxWidth()
-            .background(if (checked) Color(0xFF007AFF).copy(alpha = 0.10f) else Color.Transparent)
+            .background(if (checked) LqColor.AccentBlue.copy(alpha = 0.10f) else Color.Transparent)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -989,10 +990,10 @@ private fun FolderRow(
             Modifier
                 .size(32.dp)
                 .clip(RoundedCornerShape(8.dp))
-                .background(Color(0xFF007AFF).copy(alpha = 0.15f)),
+                .background(LqColor.AccentBlue.copy(alpha = 0.15f)),
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Outlined.Folder, contentDescription = null, tint = Color(0xFF007AFF), modifier = Modifier.size(20.dp))
+            Icon(Icons.Outlined.Folder, contentDescription = null, tint = LqColor.AccentBlue, modifier = Modifier.size(20.dp))
         }
         Column(Modifier.weight(1f)) {
             Text(
@@ -1014,7 +1015,7 @@ private fun FolderRow(
             Icon(
                 Icons.Filled.Check,
                 contentDescription = "已选中",
-                tint = Color(0xFF007AFF),
+                tint = LqColor.AccentBlue,
                 modifier = Modifier.size(22.dp)
             )
         }
@@ -1131,7 +1132,7 @@ private fun ConnectionStatusRow(vm: NasSyncViewModel, textColor: Color, secondar
         if (status != ConnectionStatus.Checking) {
             Text(
                 "重新检测",
-                color = Color(0xFF007AFF),
+                color = LqColor.AccentBlue,
                 fontSize = LqFont.Caption,
                 modifier = Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { vm.testConnection() }.padding(start = 8.dp)
             )
@@ -1502,7 +1503,7 @@ private fun BacklogSummary(
                     Box(Modifier.weight(1f))
                     Text(
                         "恢复",
-                        color = Color(0xFF007AFF),
+                        color = LqColor.AccentBlue,
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { vm.clearIgnoredIdentities() }
                     )
@@ -1522,7 +1523,7 @@ private fun BacklogSummary(
             Divider(LocalIsDarkTheme.current)
             SettingsItem(
                 icon = Icons.Outlined.Image,
-                iconTint = Color(0xFF007AFF),
+                iconTint = LqColor.AccentBlue,
                 title = "去图库整理这些清单",
                 value = "NAS 多 ${backlog.nasOnly.size} · 手机多 ${backlog.phoneOnly.size}" +
                     if (hasMismatch) " · 大小不同 ${backlog.sizeMismatch.size}" else "",

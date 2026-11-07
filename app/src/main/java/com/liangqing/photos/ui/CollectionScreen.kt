@@ -54,6 +54,7 @@ import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.theme.LqFont
 import java.time.Instant
 import java.time.ZoneId
+import com.tabula.v3.ui.theme.LqColor
 
 /**
  * 「NAS 多 / 手机多 / 大小不同 / 隔离区」四份清单共用的整理页。
@@ -364,7 +365,7 @@ fun CollectionScreen(
                 }) {
                     Text(
                         if (selected.isNotEmpty() && selected.size == shown.size) "取消全选" else "全选",
-                        color = Color(0xFF007AFF),
+                        color = LqColor.AccentBlue,
                         fontSize = LqFont.Body,
                         fontWeight = FontWeight.Medium
                     )
@@ -560,7 +561,7 @@ internal fun <T> FilterChipMenu(
     Row(
         Modifier
             .clip(RoundedCornerShape(9.dp))
-            .background(if (active) Color(0xFF007AFF) else Color(0xFF8E8E93).copy(alpha = 0.18f))
+            .background(if (active) LqColor.AccentBlue else Color(0xFF8E8E93).copy(alpha = 0.18f))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { expanded = true }
             .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -585,7 +586,7 @@ internal fun <T> FilterChipMenu(
                 OptionItem(
                     text = optionLabel(option),
                     isSelected = optionLabel(option) == value,
-                    accentColor = Color(0xFF007AFF),
+                    accentColor = LqColor.AccentBlue,
                     textColor = textColor
                 ) {
                     expanded = false

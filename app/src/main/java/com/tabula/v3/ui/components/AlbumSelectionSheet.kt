@@ -53,6 +53,7 @@ import com.tabula.v3.data.model.ImageFile
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.util.HapticFeedback
+import com.tabula.v3.ui.theme.LqColor
 
 /**
  * 图集选择弹层
@@ -364,7 +365,7 @@ private fun AlbumSelectionRow(
             Icon(
                 imageVector = Icons.Default.Check,
                 contentDescription = "已在该图集",
-                tint = Color(0xFF007AFF),
+                tint = LqColor.AccentBlue,
                 modifier = Modifier.size(16.dp)
             )
         }

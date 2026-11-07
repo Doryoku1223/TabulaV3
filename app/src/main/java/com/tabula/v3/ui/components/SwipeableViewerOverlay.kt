@@ -96,6 +96,7 @@ import com.tabula.v3.ui.util.findActivity
 import com.tabula.v3.ui.util.rememberImageFeatures
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.tabula.v3.ui.theme.LqColor
 
 /**
  * 可滑动查看器覆盖层状态
@@ -753,7 +754,7 @@ fun SwipeableViewerOverlay(
                         .padding(bottom = 120.dp)
                         .graphicsLayer { alpha = downProgress }
                         .clip(RoundedCornerShape(20.dp))
-                        .background(Color(0xFF007AFF).copy(alpha = 0.85f))
+                        .background(LqColor.AccentBlue.copy(alpha = 0.85f))
                         .padding(horizontal = 14.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -870,7 +871,7 @@ internal fun ViewerActionPill(
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = Color(0xFF007AFF),
+            tint = LqColor.AccentBlue,
             modifier = Modifier.size(15.dp)
         )
     }

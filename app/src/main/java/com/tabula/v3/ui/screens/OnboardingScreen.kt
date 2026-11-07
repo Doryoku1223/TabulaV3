@@ -54,9 +54,10 @@ import androidx.compose.ui.unit.sp
 import com.tabula.v3.R
 import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.util.HapticFeedback
+import com.tabula.v3.ui.theme.LqColor
 
 // iOS 18 风格颜色
-private val iOS18Blue = Color(0xFF007AFF)
+private val iOS18Blue = LqColor.AccentBlue
 private val iOS18TextPrimary = Color(0xFF000000)
 private val iOS18TextSecondary = Color(0xFF8E8E93)
 private val iOS18Background = Color(0xFFFFFFFF)

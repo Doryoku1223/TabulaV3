@@ -150,6 +150,7 @@ import com.tabula.v3.ui.util.gridDragHandlerString
 import com.tabula.v3.ui.util.gridDragHandlerLongPress
 import com.tabula.v3.ui.util.HapticFeedback
 import com.tabula.v3.ui.util.ItemBounds
+import com.tabula.v3.ui.theme.LqColor
 
 /**
  * 相册视图屏幕
@@ -641,7 +642,7 @@ private fun AlbumContentView(
                     ) {
                         Text(
                             text = if (selectedImageIds.size == images.size) "取消全选" else "全选",
-                            color = Color(0xFF007AFF),
+                            color = LqColor.AccentBlue,
                             fontSize = LqFont.Callout,
                             fontWeight = FontWeight.Medium
                         )
@@ -957,7 +958,7 @@ private fun AlbumContentView(
                     ) {
                         Text(
                             text = "TaTa",
-                            color = Color(0xFF007AFF),
+                            color = LqColor.AccentBlue,
                             fontSize = LqFont.Title,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -1203,7 +1204,7 @@ private fun AlbumContentView(
                     com.tabula.v3.ui.components.BatchActionItem(
                         icon = Icons.AutoMirrored.Outlined.DriveFileMove,
                         label = "移动到图集",
-                        tint = Color(0xFF007AFF),
+                        tint = LqColor.AccentBlue,
                         onClick = {
                             isCopyMode = false
                             showAlbumPicker = true
@@ -1214,7 +1215,7 @@ private fun AlbumContentView(
                 com.tabula.v3.ui.components.BatchActionItem(
                     icon = Icons.Outlined.Share,
                     label = "分享",
-                    tint = Color(0xFF007AFF),
+                    tint = LqColor.AccentBlue,
                     onClick = { share(sortedImages.filter { it.key in selectedImageIds }
                         .map { ShareIntents.targetOf(it) }) }
                 )
@@ -1269,7 +1270,7 @@ private fun AlbumContentView(
                     TextButton(onClick = { showDeleteImagesConfirm = false }) {
                         Text(
                             text = "取消",
-                            color = Color(0xFF007AFF)
+                            color = LqColor.AccentBlue
                         )
                     }
                 }
@@ -1326,7 +1327,7 @@ private fun AlbumContentView(
                     ) {
                         Text(
                             text = "隐藏",
-                            color = Color(0xFF007AFF),
+                            color = LqColor.AccentBlue,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -1484,7 +1485,7 @@ private fun PhotoGridItem(
                     .size(24.dp)
                     .shadow(2.dp, CircleShape)
                     .background(
-                        color = if (isSelected) Color(0xFF007AFF) else Color.White.copy(alpha = 0.9f),
+                        color = if (isSelected) LqColor.AccentBlue else Color.White.copy(alpha = 0.9f),
                         shape = CircleShape
                     ),
                 contentAlignment = Alignment.Center
@@ -1746,7 +1747,7 @@ internal fun AlbumPickerDialog(
                                         .background(
                                             color = if (album.color != null) 
                                                 Color(album.color).copy(alpha = 0.2f) 
-                                            else Color(0xFF007AFF).copy(alpha = 0.15f)
+                                            else LqColor.AccentBlue.copy(alpha = 0.15f)
                                         ),
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -1814,7 +1815,7 @@ internal fun AlbumPickerDialog(
                 ) {
                     Text(
                         text = "取消",
-                        color = Color(0xFF007AFF),
+                        color = LqColor.AccentBlue,
                         fontSize = LqFont.Callout,
                         fontWeight = FontWeight.Medium
                     )

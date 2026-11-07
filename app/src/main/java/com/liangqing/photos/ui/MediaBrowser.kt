@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.sp
 import com.tabula.v3.ui.theme.LqFont
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
+import com.tabula.v3.ui.theme.LqColor
 
 private val EDGE_SCROLL_ZONE = 64.dp
 private val EDGE_SCROLL_MAX = 18.dp
@@ -346,7 +347,7 @@ fun MediaBrowser(
                                     .size(24.dp)
                                     .shadow(2.dp, CircleShape)
                                     .background(
-                                        color = if (isSelected) Color(0xFF007AFF) else Color.White.copy(alpha = 0.9f),
+                                        color = if (isSelected) LqColor.AccentBlue else Color.White.copy(alpha = 0.9f),
                                         shape = CircleShape
                                     ),
                                 contentAlignment = Alignment.Center
@@ -521,7 +522,7 @@ internal fun SelectionBadge(selected: Boolean, modifier: Modifier) {
         modifier
             .size(22.dp)
             .clip(CircleShape)
-            .background(if (selected) Color(0xFF007AFF) else Color.Black.copy(alpha = 0.28f)),
+            .background(if (selected) LqColor.AccentBlue else Color.Black.copy(alpha = 0.28f)),
         contentAlignment = Alignment.Center
     ) {
         if (selected) {

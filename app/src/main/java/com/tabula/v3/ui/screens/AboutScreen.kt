@@ -810,7 +810,7 @@ fun AboutScreen(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(text = "\u68c0\u67e5\u66f4\u65b0\u4e2d...")
+                        Text(text = "\u68c0\u67e5\u66f4\u65b0\u4e2d…")
                     } else {
                         Text(text = "\u68c0\u67e5\u66f4\u65b0")
                     }

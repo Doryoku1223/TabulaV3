@@ -85,6 +85,7 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.tabula.v3.ui.theme.LqColor
 
 /**
  * 综合统计页面
@@ -456,7 +457,7 @@ private fun ScanningIndicator(accentColor: Color) {
         )
         Spacer(modifier = Modifier.height(12.dp))
         Text(
-            text = "正在扫描...",
+            text = "正在扫描…",
             style = MaterialTheme.typography.titleMedium,
             color = accentColor,
             fontWeight = FontWeight.Medium
@@ -633,7 +634,7 @@ private fun StorageOverviewCard(
             label = "设备存储",
             value = StorageStatsManager.formatBytesShort(scanResult.totalPhoneStorage),
             subValue = "已用 ${StorageStatsManager.formatBytesShort(scanResult.usedPhoneStorage)}",
-            accentColor = Color(0xFF007AFF),
+            accentColor = LqColor.AccentBlue,
             textColor = textColor,
             secondaryTextColor = secondaryTextColor,
             cardColor = cardColor,
@@ -784,7 +785,7 @@ private fun AlbumStorageRow(
     // 根据排名设置不同颜色
     val iconColor = when (index) {
         0 -> accentColor
-        1 -> Color(0xFF007AFF)
+        1 -> LqColor.AccentBlue
         2 -> Color(0xFF34C759)
         else -> secondaryTextColor
     }

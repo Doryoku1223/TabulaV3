@@ -311,7 +311,7 @@ fun BatchCompletionScreen(
                         )
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
-                            text = "正在分析相似照片...",
+                            text = "正在分析相似照片…",
                             fontSize = LqFont.Callout,
                             fontWeight = FontWeight.Medium
                         )

@@ -85,6 +85,7 @@ import coil.request.ImageRequest
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import com.tabula.v3.ui.theme.LqColor
 
 /**
  * 图集标签管理页面
@@ -115,7 +116,7 @@ fun AlbumTagManagementScreen(
     val cardColor = if (isDarkTheme) Color(0xFF1C1C1E) else Color.White
     val textColor = if (isDarkTheme) Color.White else Color.Black
     val secondaryTextColor = Color(0xFF8E8E93)
-    val accentBlue = Color(0xFF007AFF)
+    val accentBlue = LqColor.AccentBlue
     val accentOrange = Color(0xFFFF9500)
     val accentRed = Color(0xFFFF3B30)
     val dividerColor = if (isDarkTheme) Color(0xFF38383A) else Color(0xFFE5E5EA)

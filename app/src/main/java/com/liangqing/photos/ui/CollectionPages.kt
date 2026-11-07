@@ -64,6 +64,7 @@ import com.tabula.v3.ui.components.SwipeableViewerState
 import com.tabula.v3.ui.theme.TabulaColors
 import java.time.Instant
 import java.time.ZoneId
+import com.tabula.v3.ui.theme.LqColor
 
 /**
  * 三份「同步差异」清单的全屏页。它们共用 [CollectionScreen] 的外壳，
@@ -145,7 +146,7 @@ fun NasOnlyCollectionScreen(onBack: () -> Unit) {
                     Box(Modifier.weight(1f))
                     Text(
                         "恢复",
-                        color = Color(0xFF007AFF),
+                        color = LqColor.AccentBlue,
                         fontSize = LqFont.Caption,
                         modifier = Modifier.padding(6.dp).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { vm.clearIgnoredIdentities() }
                     )
@@ -373,7 +374,7 @@ fun PhoneOnlyCollectionScreen(
             com.tabula.v3.ui.components.BatchActionItem(
                 icon = Icons.Outlined.Share,
                 label = "分享",
-                tint = Color(0xFF007AFF),
+                tint = LqColor.AccentBlue,
                 onClick = {
                     share(selectedItems.mapNotNull { it.toRecycleImageFile()?.let(ShareIntents::targetOf) })
                 }

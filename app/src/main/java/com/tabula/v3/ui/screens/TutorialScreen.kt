@@ -67,6 +67,7 @@ import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.theme.TabulaColors
 import com.tabula.v3.ui.util.HapticFeedback
+import com.tabula.v3.ui.theme.LqColor
 
 /**
  * 使用教程屏幕 - 包含各个界面和功能的使用教程
@@ -298,7 +299,7 @@ private fun SwipeGestureTutorialPage(
         
         GestureExplanationItem(
             icon = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-            iconColor = Color(0xFF007AFF), // Blue
+            iconColor = LqColor.AccentBlue, // Blue
             title = "左滑下一张",
             description = "切换到下一张照片继续浏览",
             cardColor = cardColor,
@@ -310,7 +311,7 @@ private fun SwipeGestureTutorialPage(
         
         GestureExplanationItem(
             icon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-            iconColor = Color(0xFF007AFF), // Blue
+            iconColor = LqColor.AccentBlue, // Blue
             title = "右滑上一张",
             description = "返回查看上一张照片",
             cardColor = cardColor,
@@ -479,7 +480,7 @@ private fun SwipeGestureAnimationDemo(
         GestureIndicator(
             icon = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
             label = "下一张",
-            color = Color(0xFF007AFF),
+            color = LqColor.AccentBlue,
             modifier = Modifier
                 .align(Alignment.CenterStart)
                 .padding(start = 24.dp)
@@ -490,7 +491,7 @@ private fun SwipeGestureAnimationDemo(
         GestureIndicator(
             icon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
             label = "上一张",
-            color = Color(0xFF007AFF),
+            color = LqColor.AccentBlue,
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .padding(end = 24.dp)
@@ -746,7 +747,7 @@ private fun AlbumGridDemo(
     val albumColors = listOf(
         Color(0xFFFF3B30),
         Color(0xFF34C759),
-        Color(0xFF007AFF),
+        LqColor.AccentBlue,
         Color(0xFFAF52DE)
     )
     
@@ -950,7 +951,7 @@ private fun RecycleBinDemo(
             val photoSize = 25.dp.toPx()
             
             drawRoundRect(
-                color = Color(0xFF007AFF).copy(alpha = photoAlpha),
+                color = LqColor.AccentBlue.copy(alpha = photoAlpha),
                 topLeft = Offset(centerX - photoSize / 2, photoY),
                 size = Size(photoSize, photoSize),
                 cornerRadius = CornerRadius(4.dp.toPx())
@@ -1111,7 +1112,7 @@ private fun SettingsDemo(
             SettingsDemoItem(
                 title = "动态照片声音",
                 isToggled = true,
-                toggleColor = Color(0xFF007AFF),
+                toggleColor = LqColor.AccentBlue,
                 isDarkTheme = isDarkTheme
             )
             
