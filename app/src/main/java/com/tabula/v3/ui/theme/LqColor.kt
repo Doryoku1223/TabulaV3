@@ -58,4 +58,27 @@ object LqColor {
      */
     @androidx.compose.runtime.Composable
     fun secondaryText(): Color = secondaryText(LocalIsDarkTheme.current)
+
+    // ===== r271 / #81：引导 / 须知 / 个性化三页的整屏配色 =====
+    //
+    // 这三页从 iOS18 样稿搬来时把「背景纯白 + 主文字纯黑 + 次要文字 8E8E93 + 卡片 F2F2F7」
+    // 写成文件级常量，深色系统主题下整页仍是白板；只改文字不改背景更糟（白底白字）。
+    // 这里四个角色按同一份 dark 一起取，浅色保持历史观感，深色对齐主题层的
+    // DarkColorScheme.background(CatBlack 1A1A1A) / surface(CatBlackLight 2D2D2D)。
+    // 次要文字不再自己留一档 8E8E93（浅色背景上 2.92:1，不达小字 AA），统一走 [secondaryText]。
+
+    /** 三页整屏底色。 */
+    fun onboardingBackground(dark: Boolean): Color =
+        if (dark) Color(0xFF1A1A1A) else Color(0xFFFFFFFF)
+
+    /** 三页里的浅灰卡片 / 浮层底色。 */
+    fun onboardingSheet(dark: Boolean): Color =
+        if (dark) Color(0xFF2D2D2D) else Color(0xFFF2F2F7)
+
+    /** 三页主文字（标题、正文）。 */
+    fun onboardingTextPrimary(dark: Boolean): Color =
+        if (dark) Color.White else Color(0xFF000000)
+
+    /** 三页次要文字：直接复用全 App 唯一一档，避免再养一套灰。 */
+    fun onboardingTextSecondary(dark: Boolean): Color = secondaryText(dark)
 }

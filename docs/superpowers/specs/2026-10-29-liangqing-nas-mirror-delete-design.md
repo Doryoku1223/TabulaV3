@@ -5693,3 +5693,50 @@ r269 真机目视新发现：`NasSyncScreen.kt:1712-1721` 的「去图库整理�
 没 `cat` 凭据文件，照片没碰；账号值没有写进任何文档 / 日志 / 提交。
 剩余挂账不变：B1 ③ 确认框观感、r267 失败提示真机表现、关 WiFi A/B、C3 报告 UI、断点卡片，
 以及方案里的 P0-6 / P1-1 / P1-4 / P2。
+
+
+## 271（2026-11-07）#81 引导 / 须知 / 个性化三页整页主题化（243/0.53.95-liangqing）
+
+**来源**：HANDOFF §12「当前真正欠着的几件事」② 与 §8 `R264 ⏳` ② —— 三页 `iOS18*` 调色板写死纯白背景，
+深色系统主题下整页仍是白板；交接文档特别注明「背景也写死白，只改文字会更糟」，即必须四个角色一起换。
+用户 22:15 回项目时说「连续不断接着干，不要停，明早我到时候一起测试」，本轮属**方向已明确、无需拍板**的欠账，
+按 §10 第 3 条直接推完；真机目视与需拍板项按约定留到明早。
+
+**根因（读码得来）**：`OnboardingScreen.kt:60-64` / `DisclaimerScreen.kt:53-57` / `PersonalizationScreen.kt:71-75`
+各有一份文件级 `private val`：`iOS18Background = FFFFFFFF`、`iOS18SheetBackground = F2F2F7`、
+`iOS18TextPrimary = 000000`、`iOS18TextSecondary = 8E8E93`；`TabulaTheme` 虽按 `isSystemInDarkTheme()`
+提供 `LocalIsDarkTheme`，但这三页从没读过它。三页共 39 处引用全在 Composable 作用域内。
+
+**落地**
+- `LqColor` 加 4 个纯函数 `onboardingBackground / onboardingSheet / onboardingTextPrimary / onboardingTextSecondary(dark)`：
+  浅色保持历史值（白底 / F2F2F7 卡片 / 黑字），深色对齐 `DarkColorScheme.background(CatBlack 1A1A1A)` /
+  `surface(CatBlackLight 2D2D2D)` / `onSurface(White)`；次要文字不再自己养一档 8E8E93，
+  直接复用 r262 的全 App 唯一档（浅 666666 / 深 B0B0B0，均过小字 AA）。
+- 三页把 4 个 `private val` 改成 `@Composable get()`，getter 读 `LocalIsDarkTheme.current` 调纯函数：
+  **几十处引用点一个都不用改**，也不会出现「文字白了、背景还是白」的半吊子状态。`iOS18Blue` 本就取 `LqColor.AccentBlue`，不动。
+- **TDD**：先写 `LqColorOnboardingTest`（4 条：浅色保持历史观感 / 深色四角色一起换 / 两套主题文字对各自背景 ≥ AA /
+  不再用 8E8E93），编译红 `Unresolved reference` ×4 → 实现 → 绿 4/0/0。
+  其中「四角色深浅都不同」专门钉住 #81 的失败模式（只改文字不改背景）。
+
+**门禁与产物**：`gate.sh` 全量 **GATE PASS 870/0/0/8**（+4）、`aapt2` 包内 **243 / 0.53.95-liangqing** 与源码一致；
+全量 18 个 dex 最高 `DeckScreen` **239 不变**、`DisclaimerScreen` 142 / `PersonalizationScreen` 124 / `OnboardingScreen` 94；
+出货包 `两清-r271-引导须知个性化三页整页主题化-0.53.95.apk`（旧包不删）；真机与模拟器都按装机新规装到 243
+（真机 **只 install、未点 UI**，`dumpsys package` 核对）。
+
+**设备证据（模拟器，深浅各一遍，全程可逆注入、没碰任何照片）**
+- 引导页只在 `has_completed_onboarding=false` 时出现 ⇒ 先 `exec-out run-as … cat shared_prefs/tabula_prefs.xml`
+  原样备份到本地，注入版只把 `has_completed_onboarding` / `has_acknowledged_disclaimer` 由 true 改 false，
+  force-stop → push → `run-as cp` → 冷启动；验完 force-stop → 原文件写回 → 主题回浅 → 冷启动，
+  读回两个键仍 `value="true"`，临时文件全部删除。
+- **像素用 `adb exec-out screencap`（无 -p 的 16 字节头 raw RGBA）自己解析**，本机没有 PIL/numpy：
+  浅色引导页 4 个取样点全 `(255,255,255)`；切 `cmd uimode night yes` 后同 4 点全 **`(26,26,26)` = 0xFF1A1A1A**，
+  与 token 完全吻合。深色下引导 / 个性化 / 须知三页左右边缘取样也都 `(26,26,26)` ⇒ 三页整页都换了，不是只换一页。
+- 截图：`.shots/r271_light_onboarding.png`、`r271_dark_onboarding.png`、`r271_dark_onboarding_p3.png`、
+  `r271_dark_personalization.png`、`r271_dark_disclaimer.png`。深色目视：白标题 / 灰次要文字 / 深灰卡片 /
+  蓝色按钮都清晰，无白底白字、无深色字压深底。
+- ⚠️ **观察项（非本轮改动，未修）**：须知页第二张卡片的末行字被底部「请先阅读完以上内容」浮层压住一点，
+  该页可上下滚，属既有 sheet 布局；用户明早若提出再单独处理。
+
+**红线**：没 `cat` 任何 NAS 凭据文件；没点执行 / 隔离 / 清空 / 删除；真机只装不点 UI；模拟器注入只动两个布尔开关且已还原。
+⚠️ **明早一起测试时请注意**：真机早已走完引导流程，正常打开看不到这三页 —— 想亲眼验深色效果需要
+在设置里重看引导或由 agent 现场做一次同样的可还原注入；本项目目前**没有**「重新看引导」入口（加它属新交互，需先拍板）。

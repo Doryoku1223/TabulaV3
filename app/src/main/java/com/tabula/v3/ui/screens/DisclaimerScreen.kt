@@ -48,13 +48,20 @@ import com.tabula.v3.R
 import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.util.HapticFeedback
 import com.tabula.v3.ui.theme.LqColor
+import com.tabula.v3.ui.theme.LocalIsDarkTheme
 
 // iOS 18 风格颜色（与引导页/个性化页保持一致）
 private val iOS18Blue = LqColor.AccentBlue
-private val iOS18TextPrimary = Color(0xFF000000)
-private val iOS18TextSecondary = Color(0xFF8E8E93)
-private val iOS18Background = Color(0xFFFFFFFF)
-private val iOS18SheetBackground = Color(0xFFF2F2F7)
+// r271 / #81：四个角色整页跟随系统主题。用 @Composable getter 让本页所有引用点一个都不用改，
+// 也保证「背景 / 卡片 / 主文字 / 次要文字」在深色下一起换，不会出现白底白字。
+private val iOS18TextPrimary: Color
+    @Composable get() = LqColor.onboardingTextPrimary(LocalIsDarkTheme.current)
+private val iOS18TextSecondary: Color
+    @Composable get() = LqColor.onboardingTextSecondary(LocalIsDarkTheme.current)
+private val iOS18Background: Color
+    @Composable get() = LqColor.onboardingBackground(LocalIsDarkTheme.current)
+private val iOS18SheetBackground: Color
+    @Composable get() = LqColor.onboardingSheet(LocalIsDarkTheme.current)
 
 /**
  * 使用前须知页面 - iOS 18 风格（与引导页/个性化页风格统一）
