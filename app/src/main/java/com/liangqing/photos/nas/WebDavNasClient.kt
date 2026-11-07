@@ -162,9 +162,10 @@ class WebDavNasClient(private val config: WebDavConfig) : NasClient {
             headers.toList().chunked(2).forEach { (k, v) -> builder.header(k, v) }
             try {
                 client.newCall(builder.build()).execute().use { response ->
+                    val fatalMessage = fatalStatusMessage(response.code, fatalCodes)
                     when {
                         response.code in successCodes -> return NasOutcome.Success
-                        response.code in fatalCodes -> return NasOutcome.Failed(1, "HTTP ${response.code}")
+                        fatalMessage != null -> return NasOutcome.Failed(1, fatalMessage)
                         else -> lastError = "HTTP ${response.code} ${response.message}"
                     }
                 }
@@ -179,6 +180,17 @@ class WebDavNasClient(private val config: WebDavConfig) : NasClient {
     private fun backoff(attempt: Int): Long = BACKOFF_MILLIS[minOf(attempt, BACKOFF_MILLIS.lastIndex)]
 
     companion object {
+        /**
+         * r267：401 一律不重试。三种写操作的 fatalCodes 各不相同（MOVE 有 412、DELETE 把 404 当成功），
+         * 但「账号或密码不对」对它们同样都是终态，白等三轮退避还给不出可读提示。
+         * 抽成纯函数供单测钉住：既要覆盖 401，也不能改变原有 fatal 码的语义。
+         */
+        internal fun fatalStatusMessage(code: Int, fatalCodes: Set<Int>): String? = when {
+            code == 401 -> "HTTP 401 账号或密码不对（WebDAV 要用未掩码账号名）"
+            code in fatalCodes -> "HTTP $code"
+            else -> null
+        }
+
         /**
          * 需要逐级 MKCOL 的祖先链，**不含**第一段（SMB 共享名：导出挂载点，
          * 对它 MKCOL 会回 400，且本就不该由 App 创建）。

@@ -95,24 +95,27 @@ class QuarantineViewModel(application: Application) : AndroidViewModel(applicati
      * 把待确认条目映射成手机上的 URI，并生成系统"从回收站恢复"请求。
      * 返回 null 表示手机上已经找不到这些文件（或系统版本不支持），界面据此只提示、不弹框。
      */
-    fun buildPhoneRestoreSender(items: List<QuarantinedItem>): android.content.IntentSender? {
-        val identities = items.mapNotNull { item ->
-            item.sizeBytes?.let { com.liangqing.photos.sync.Identities.of(item.displayName, it) }
+    suspend fun buildPhoneRestoreSender(items: List<QuarantinedItem>): android.content.IntentSender? =
+        withContext(Dispatchers.IO) {
+            // r267：这个函数是从 AlertDialog 的 onClick 直接调的，原来在 UI 线程做
+            // 两次 MediaStore 全表查询 + createTrashRequest。挪到 IO，调用方再回主线程发 IntentSender。
+            val identities = items.mapNotNull { item ->
+                item.sizeBytes?.let { com.liangqing.photos.sync.Identities.of(item.displayName, it) }
+            }
+            if (identities.isEmpty()) return@withContext null
+            val source = com.liangqing.photos.phone.PhoneMediaSource(
+                com.liangqing.photos.phone.AndroidMediaRowSource(getApplication<Application>().contentResolver)
+            )
+            val uris = source.urisForIdentities(identities).values.flatten().map { android.net.Uri.parse(it) }
+            if (uris.isEmpty()) return@withContext null
+            runCatching {
+                android.provider.MediaStore.createTrashRequest(
+                    getApplication<Application>().contentResolver,
+                    uris,
+                    false
+                ).intentSender
+            }.getOrNull()
         }
-        if (identities.isEmpty()) return null
-        val source = com.liangqing.photos.phone.PhoneMediaSource(
-            com.liangqing.photos.phone.AndroidMediaRowSource(getApplication<Application>().contentResolver)
-        )
-        val uris = source.urisForIdentities(identities).values.flatten().map { android.net.Uri.parse(it) }
-        if (uris.isEmpty()) return null
-        return runCatching {
-            android.provider.MediaStore.createTrashRequest(
-                getApplication<Application>().contentResolver,
-                uris,
-                false
-            ).intentSender
-        }.getOrNull()
-    }
 
     /** 批量还原：并发 MOVE（限流 4，不挤死 WebDAV 连接池）；成功的从清单摘掉，失败逐条汇报。 */
     fun restoreMany(items: List<QuarantinedItem>) {

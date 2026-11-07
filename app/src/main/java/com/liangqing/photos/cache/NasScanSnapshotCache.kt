@@ -64,6 +64,16 @@ interface NasScanSnapshotDao {
     @Query("DELETE FROM nas_dir_snapshot_file WHERE scopeKey = :scopeKey")
     suspend fun clearFiles(scopeKey: String)
 
+    /**
+     * r267：换 NAS 地址 / 共享名 / 备份根后，旧 scopeKey 的快照再没有任何出口会清它，
+     * 一轮约 3 万行会永久留在库里。save 时只保留当前作用域。
+     */
+    @Query("DELETE FROM nas_dir_snapshot WHERE scopeKey != :scopeKey")
+    suspend fun clearOrphanDirs(scopeKey: String)
+
+    @Query("DELETE FROM nas_dir_snapshot_file WHERE scopeKey != :scopeKey")
+    suspend fun clearOrphanFiles(scopeKey: String)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertDirs(rows: List<DirSnapshotRow>)
 
@@ -106,6 +116,10 @@ class NasScanSnapshotRepository(private val dao: NasScanSnapshotDao) {
      */
     @Transaction
     suspend fun save(scopeKey: String, snapshots: DirSnapshots): Boolean {
+        // r267：换了 NAS / 共享名 / 备份根，旧 scopeKey 的行再没人清。放在最前面，
+        // 连「内容相同直接跳过写」那一支也能顺带把孤儿收掉。
+        dao.clearOrphanDirs(scopeKey)
+        dao.clearOrphanFiles(scopeKey)
         if (load(scopeKey).normalized() == snapshots.normalized()) return false
 
         dao.clearDirs(scopeKey)

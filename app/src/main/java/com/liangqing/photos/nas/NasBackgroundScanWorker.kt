@@ -12,6 +12,7 @@ import com.liangqing.photos.di.SyncGraph
 import com.liangqing.photos.phone.AndroidMediaRowSource
 import com.liangqing.photos.phone.PhoneMediaSource
 import com.liangqing.photos.sync.SyncExecutor
+import kotlinx.coroutines.CancellationException
 import java.util.Calendar
 
 /**
@@ -64,6 +65,10 @@ class NasBackgroundScanWorker(
                 )
             }
             Result.success()
+        } catch (e: CancellationException) {
+            // r267：catch(Exception) 会把协程取消吞成 retry，系统已经不要这次任务了
+            // 却还被排进下一次。照 HashBackfillWorker 的写法原样抛出。
+            throw e
         } catch (e: Exception) {
             // 网络抖动交给 WorkManager 退避重试；不在这里发"失败通知"刷屏。
             Result.retry()

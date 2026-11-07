@@ -5464,3 +5464,75 @@ r261 摊了四个方案（甲 全收 / 乙 只抬不达标的 / 丙 基准定更
 `NasActionStyle.kt`（新）/ `NasActionStyleTest.kt`（新）/ `app/build.gradle.kts`（版本）。
 没有新增页面、没有改导航、没有碰 ViewModel / 数据层 / 任何 NAS 凭据文件，
 模拟器和真机照片一律没动。
+
+---
+
+## 267（2026-11-07）NAS 同步加固：主线程 I/O、孤儿快照、401 终态（240/0.53.92-liangqing）
+
+### 需求与授权
+用户问「NAS 同步这个功能还有可以优化和避坑的地方吗」→ 只读体检 + 全链路审计 →
+`docs/NAS-SYNC-HARDENING-PLAN-2026-11-07.md`（方案轮，代码零改动）→ 用户拍板
+「先出详细方案，不动代码」→ 随后「那就开工干吧」。按方案 §6 三条推荐默认值执行：
+① 只补 `:654` 一行并加防回归用例；② MOVE 幂等挂账；③ 一次性出货 240。
+
+### ⚠️ 更正一条我自己的错误判断（留痕）
+体检回答里我写「截图上的 `失败：NetworkOnMainThreadException` 是历史残留状态文本、不是现存 bug」——**错**。
+全链路只读审计查到：`SyncCoordinator.scanAndPlan()` 已 `withContext(IO)`（主扫描安全），
+但 `NasSyncViewModel.scanAndPlan()` 的 `viewModelScope.launch`（Main.immediate）里，
+**扫描出问题时**会跑 `:654` 的 `NasConnectivityProbe(client).probe(root)`，这条链一直到
+`WebDavNasClient.kt:65` 的 OkHttp 同步 `execute()` 全程无 IO 切换 ⇒ 主线程发网络。
+异常被 `withClient`（`:1059-1060`）静默吞成 `failedState`（无 `Log.e`），**不整包崩溃**，
+但真实失败原因被覆盖，且 `:656` 状态赋值 / `:661` `lastScanAtMillis` 都没执行。
+**决定性对照**：同一个 probe 在「重新检测」路径上包了 `withContext(IO)`（`:1030`），
+全项目 `NasConnectivityProbe(` 只命中 `:654` / `:1030` 两处 ⇒ 单点漏包，已有现成写法可照抄。
+
+### 修前复现（模拟器 239，零副作用）
+端点已是不可达的 mock 地址 `10.0.2.2:8645`（**不是真 NAS** `192.168.6.110`），
+无需改任何配置、无需断网、不碰真 NAS 文件。清 logcat 后点「扫描并预览」：
+- `.shots/r267_repro_before.png` + `.shots/lq_r267_repro.xml`：`失败：NetworkOnMainThreadException`
+  与 `还没扫描过` 同时出现 —— 后者正是 `:661` 未执行的证据；
+- logcat / `dumpsys dropbox --print data_app_strictmode` **均无栈**，与「异常被静默吞掉」一致，
+  不是没复现。
+
+### 落地内容（7 处，全部 Edit 工具改 Kotlin）
+| # | 文件 | 改动 |
+|---|---|---|
+| P0-1 | `NasSyncViewModel.kt:651-655` | probe 包 `withContext(Dispatchers.IO)`，照抄 `:1030` |
+| P0-2 | `QuarantineViewModel.kt:98-115` / `QuarantineScreen.kt:251` | `buildPhoneRestoreSender` 改 `suspend` + IO；调用点改 `rememberCoroutineScope().launch`，`startIntentSenderForResult` 仍回 Main |
+| P0-3 | `NasSyncViewModel.kt:540-546` | `deletePhoneOnly` 的 `createTrashRequest` 切 IO |
+| P0-4 | `NasScanSnapshotCache.kt` | DAO 加 `clearOrphanDirs/Files(scopeKey)`（`!=` 当前），`save()` 开头调用，换 NAS/共享名/备份根后旧 scope 约 3 万行不再永久残留 |
+| P0-5 | `WebDavNasClient.kt` | 抽纯函数 `fatalStatusMessage(code, fatalCodes)`：401 一律终态 + 「WebDAV 要用未掩码账号名」文案；原 fatal 码语义不变 |
+| P1-2 | `NasBackgroundScanWorker.kt:67` | `catch(CancellationException) { throw e }` 照 `HashBackfillWorker.kt:99-101`，不再把协程取消吞成 retry |
+| P1-3 | `NasSyncViewModel.kt:169` | 关闭 NAS 总开关先 `scanJob?.cancel()` |
+
+**不动**：镜像删除方向、`SyncPlanner` 三道熔断、`SyncPolicy` 阈值、任何 NAS 凭据、导航、页面视觉。
+
+### 单测（TDD 绿 5 条，857 → 862）
+- `NasScanSnapshotCacheTest` +2：`保存新作用域时旧作用域的快照被收掉`、
+  `内容相同跳过写时也会收掉旧作用域`（后者钉住清理放在 `save()` 最前面，而非 `return true` 前）。
+- `WebDavNasClientFatalStatusTest`（新）+3：401 对 MOVE/DELETE/MKCOL 三种 fatalCodes 都是终态且文案可读；
+  原有 412/403/409 语义不变；500/429/204 返回 null 继续退避。
+
+### 修后设备复验（模拟器 240，同一条失败路径）
+`.shots/r267_after_light.png` + `.shots/r267_after.xml`：
+- `NetworkOnMainThreadException` 在 logcat 命中数 **0**、界面上完全消失；
+- 改为显示 `扫描不完整，本轮不执行任何删除`、`扫描问题：/lqshare/Backup/Albums (Failed to connect to /10.0.2.2:8645)`；
+- **连接探针终于跑完**：`逐级定位：第一个失败的层级 → ✕ /lqshare → 共享根就不通…`（修前这些全被异常吞掉）；
+- `上次扫描：今天 13:12（列 1 个目录）` ⇒ `:661` 已执行。
+- 熔断护栏生效（`扫描不完整，积压清单不可信，本轮不给出`），**全程只读 PROPFIND，没点执行/隔离/清空/删除**。
+
+### 门禁与产物
+- `gate.sh --fast` 与完整 `gate.sh` 各一次：`GATE PASS 862/0/0/8`；
+  `aapt2 dump badging` 包内 **240 / 0.53.92-liangqing**；出货包
+  `两清-r267-NAS同步加固-主线程IO与孤儿快照-0.53.92.apk`（67MB，旧包未删）。
+- dexdump 全量：解析 28,739 类，最高 `DeckScreenKt` **239**（<255，与 r266 持平）、
+  `DeckGalleryGridKt` 223、`MonthDrilldownPickerKt` / `AlbumViewScreenKt` 215。
+- 本轮**纯线程 / 逻辑 / 数据改动，无视觉变化**，按用户 2026-11-04 口径不跑深浅双主题；
+  浅色复验截图已留。真机本轮不在线（`adb devices` 只有 emulator-5554），仍停 238，未冒充已验。
+
+### 本轮挂账（未做，理由）
+- P0-6 MOVE `Overwrite: F` 重试的「实际成功却报失败」：只有代码推演、无网络实测，方案 §6 建议先挂账。
+- P1-1 40s 与 120s×3 超时错配（取消不穿透阻塞 IO）：代码推理、未设备实测，且改动涉及 OkHttp 调用层。
+- P1-2 的「终态不 retry」（401/配置错）：本轮只修吞取消；要造失败报告行，单独一轮更稳。
+- P1-4 隔离区批删撤销、P2 快照按目录差量 / 快速扫描档：均未拍板，不动。
+- 真机 240 补装 + 浅色目视仍挂 B1。

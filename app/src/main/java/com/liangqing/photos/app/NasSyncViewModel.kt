@@ -170,6 +170,9 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         preferences.nasSyncEnabled = enabled
         nasEnabled = enabled
         if (!enabled) {
+            // r267：先掐掉还在跑的扫描。否则它收尾时会把 state / 缓存 / 历史写回来，
+            // 与刚关掉的开关打架。
+            scanJob?.cancel()
             // 关掉时把扫描结论也放掉：留着它会让下次打开开关时看到一份不知何时扫出来的旧清单。
             proposed = null
             activeRoot = null
@@ -538,7 +541,9 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
     fun deletePhoneOnly(uris: List<String>) {
         if (uris.isEmpty()) return
         viewModelScope.launch {
-            when (val outcome = phoneDeleter.moveToTrash(uris)) {
+            // r267：MediaStore.createTrashRequest 是同步跨进程调用，别压在 Main 上。
+            val outcome = withContext(Dispatchers.IO) { phoneDeleter.moveToTrash(uris) }
+            when (outcome) {
                 is PhoneDeletion.NeedsUserConsent -> phoneOnlyAwaitingConsent = uris.size
                 is PhoneDeletion.Failed -> state = failedState("移入回收站失败：${outcome.reason}")
                 is PhoneDeletion.Done -> phoneOnlyAwaitingConsent = 0
@@ -648,10 +653,13 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                 lastScanDirs = proposal.nasDirectoriesVisited to proposal.nasDirectoriesPruned
                 lastPrunedDirectories = proposal.prunedDirectories
                 // 只在扫描失败时逐级定位，成功时不多打这几个请求。
+                // r267：probe 一路走到 WebDavNasClient 的同步 execute()，而这里还在
+                // viewModelScope 的 Main.immediate 上。不切 IO 会抛 NetworkOnMainThreadException，
+                // 被 withClient 吞成 Failed，把真实失败原因覆盖掉。与 testConnection() 的写法一致。
                 lastProbe = if (proposal.scanProblems.isEmpty()) {
                     null
                 } else {
-                    NasConnectivityProbe(client).probe(root)
+                    withContext(Dispatchers.IO) { NasConnectivityProbe(client).probe(root) }
                 }
                 state = proposal.planned().also { lastPlanned = it }
                 showingCachedBacklog = false

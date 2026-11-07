@@ -123,4 +123,36 @@ class NasScanSnapshotCacheTest {
         assertTrue(repo.save(scope, changed))
         assertEquals(changed, repo.load(scope))
     }
+
+    /** r267：scopeKey 含 endpoint/共享名/备份根，换一次配置就多留一份约 3 万行的孤儿。 */
+    @Test
+    fun `保存新作用域时旧作用域的快照被收掉`() = runBlocking {
+        val other = "http://other-nas|sata9|别的目录"
+        repo.save(scope, mapOf(
+            NasPath.of("/Camera") to DirSnapshot(1L, listOf(file("/Camera/IMG_a.jpg", 1L)))
+        ))
+        assertEquals(1, repo.load(scope).size)
+
+        repo.save(other, mapOf(
+            NasPath.of("/Camera") to DirSnapshot(2L, listOf(file("/Camera/IMG_b.jpg", 2L)))
+        ))
+
+        assertEquals(0, db.snapshotDao().dirs(scope).size)
+        assertEquals(0, db.snapshotDao().files(scope).size)
+        assertEquals(1, repo.load(other).size)
+        assertEquals(1, db.snapshotDao().files(other).size)
+    }
+
+    /** 清理放在 save 最前面：连「内容相同直接跳过写」那一支也要收孤儿。 */
+    @Test
+    fun `内容相同跳过写时也会收掉旧作用域`() = runBlocking {
+        val other = "http://other-nas|sata9|别的目录"
+        val snapshot = mapOf(NasPath.of("/Camera") to DirSnapshot(1L, emptyList()))
+        assertTrue(repo.save(scope, snapshot))
+        assertTrue(repo.save(other, snapshot))
+        assertFalse(repo.save(other, snapshot))
+
+        assertEquals(0, db.snapshotDao().dirs(scope).size)
+        assertEquals(1, repo.load(other).size)
+    }
 }

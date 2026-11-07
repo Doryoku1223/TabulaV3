@@ -34,6 +34,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,6 +56,7 @@ import com.tabula.v3.ui.components.RemoteViewerEntry
 import com.tabula.v3.ui.components.SwipeableViewerOverlay
 import com.tabula.v3.ui.components.SwipeableViewerState
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.tabula.v3.ui.theme.LqColor
 
@@ -72,6 +74,8 @@ fun QuarantineScreen(onBack: () -> Unit) {
     val application = LocalContext.current.applicationContext as Application
     val vm: QuarantineViewModel = viewModel(factory = ViewModelProvider.AndroidViewModelFactory(application))
     val context = LocalContext.current
+    // r267：「去手机端恢复」要查 MediaStore 全表，放进协程而不是点击回调的 UI 线程。
+    val restoreScope = rememberCoroutineScope()
 
     var confirmDelete by remember { mutableStateOf(false) }
     var viewing by remember { mutableStateOf<QuarantinedItem?>(null) }
@@ -248,11 +252,14 @@ fun QuarantineScreen(onBack: () -> Unit) {
             text = { Text("已把 ${prompt.size} 项还原到 NAS。手机相册里如果还留着它们的回收站记录，可以一并恢复。") },
             confirmButton = {
                 TextButton(onClick = {
-                    val sender = vm.buildPhoneRestoreSender(prompt)
                     vm.dismissPhoneRestorePrompt()
-                    val activity = context as? Activity
-                    if (sender != null && activity != null) {
-                        activity.startIntentSenderForResult(sender, PHONE_RESTORE_REQUEST, null, 0, 0, 0)
+                    restoreScope.launch {
+                        // r267：VM 内部切 IO 查 MediaStore，回到这里（Main）再发系统 IntentSender。
+                        val sender = vm.buildPhoneRestoreSender(prompt)
+                        val activity = context as? Activity
+                        if (sender != null && activity != null) {
+                            activity.startIntentSenderForResult(sender, PHONE_RESTORE_REQUEST, null, 0, 0, 0)
+                        }
                     }
                 }) { Text("去手机端恢复") }
             },
