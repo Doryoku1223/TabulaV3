@@ -77,6 +77,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.tabula.v3.ui.theme.LqColor
 
 /**
  * 关于 Tabula 页面
@@ -89,7 +90,7 @@ fun AboutScreen(
     val isDarkTheme = LocalIsDarkTheme.current
     val cardColor = if (isDarkTheme) TabulaColors.CatBlackLight.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.9f)
     val textColor = if (isDarkTheme) Color.White else TabulaColors.CatBlack
-    val secondaryTextColor = if (isDarkTheme) Color(0xFFB0B0B0) else Color(0xFF666666)
+    val secondaryTextColor = LqColor.secondaryText(isDarkTheme)
     val accentColor = TabulaColors.EyeGold
     val scope = rememberCoroutineScope()
     val downloadManager = remember {

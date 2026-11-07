@@ -199,7 +199,7 @@ fun AlbumViewScreen(
 
     val backgroundColor = if (isDarkTheme) Color.Black else Color(0xFFF2F2F7)
     val textColor = if (isDarkTheme) Color.White else Color(0xFF1C1C1E)
-    val secondaryTextColor = if (isDarkTheme) Color(0xFF8E8E93) else Color(0xFF8E8E93)
+    val secondaryTextColor = Color(0xFF8E8E93)
 
     // 查找当前相册
     val currentAlbum = remember(initialAlbumId, albums) {

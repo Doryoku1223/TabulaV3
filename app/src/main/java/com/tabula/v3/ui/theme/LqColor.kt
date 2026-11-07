@@ -15,4 +15,25 @@ object LqColor {
      * 只差一档灰度，等于没有状态（回收站顶栏那枚开关就是当时的现场）。
      */
     val AccentBlue = Color(0xFF007AFF)
+
+    /**
+     * 次要文字的浅色档。与 `LightColorScheme.onSurfaceVariant` 同值（666666），
+     * 对页面背景 F2F2F7 的对比度 5.15:1，过小字 AA（4.5:1）。
+     */
+    val SecondaryTextLight = Color(0xFF666666)
+
+    /**
+     * 次要文字的深色档。与 `DarkColorScheme.onSurfaceVariant` 同值（B0B0B0），
+     * 对背景 1C1C1E 的对比度 7.85:1。
+     */
+    val SecondaryTextDark = Color(0xFFB0B0B0)
+
+    /**
+     * 次要文字按主题取值。
+     *
+     * 为什么不直接用 `MaterialTheme.colorScheme.onSurfaceVariant`：液态玻璃主题一旦启用
+     * （`liquidGlassEnabled -> LiquidGlassColorScheme`）会把这一位换成 4A4A4A ——
+     * 深色下对黑背景只有 1.92:1。目前实验室开关被强制 false，但这里不赌它一直是 false。
+     */
+    fun secondaryText(dark: Boolean): Color = if (dark) SecondaryTextDark else SecondaryTextLight
 }

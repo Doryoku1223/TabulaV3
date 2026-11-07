@@ -154,7 +154,7 @@ fun RecycleBinScreen(
     val isDarkTheme = LocalIsDarkTheme.current
     val backgroundColor = if (isDarkTheme) Color.Black else Color(0xFFF2F2F7)
     val textColor = if (isDarkTheme) Color.White else TabulaColors.CatBlack
-    val secondaryTextColor = if (isDarkTheme) Color(0xFFB0B0B0) else Color(0xFF666666)
+    val secondaryTextColor = LqColor.secondaryText(isDarkTheme)
 
     // 清空确认对话框
     var showClearDialog by remember { mutableStateOf(false) }

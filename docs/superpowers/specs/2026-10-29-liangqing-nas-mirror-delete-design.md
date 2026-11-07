@@ -5095,3 +5095,58 @@ r258 **之前**创建的用户图集没有来源标记，解码为 `false`。如
 - `aapt2` 包内 **232 / 0.53.84-liangqing**；全量 dexdump 最高 **239（DeckScreenKt，本轮未触碰）**。
 - 出货包 `两清-r260-生效态蓝与圆角收token-分组图标状态色修复-0.53.84.apk`；模拟器装 232，**真机本轮掉线未装**（挂回 §0.2-B1）。
 - 现场：模拟器上「分组」是它本来的状态，没改回收站开关的持久值；全程只导航/截图/读 bounds。
+
+---
+
+## 261（2026-11-07）次要文字灰：先把自己上一条的描述纠正掉，再收零风险那半边（233/0.53.85）
+
+### 起因
+r260 我把「次要灰 21 处异族值」挂成遗留项，并写了一句"换成主族 `8E8E93` 是可见的对比度变化"。
+本轮开工前先把这些值看清楚，**结果两处都是我描述错了**：
+
+1. **它们不是写死的单值，而是成对的主题分支** —— `if (isDarkTheme) B0B0B0 else 666666`、
+   `if (isDarkTheme) AEAEB2 else 3C3C43`、`if (isDarkTheme) 8E8E93 else 636366` 各若干处。
+2. **方向反了**：`8E8E93` 不是"主族基准"，它恰恰是**唯一不合格的那一档**。
+   按 WCAG 相对亮度算小字对比度（AA 门槛 4.5:1）：
+
+   | 浅色 · 对页面背景 F2F2F7 | 对比度 | 深色 · 对背景 1C1C1E | 对比度 |
+   |---|---|---|---|
+   | `666666`（= LightColorScheme.onSurfaceVariant） | **5.15** ✓ | `B0B0B0`（= DarkColorScheme.onSurfaceVariant） | **7.85** ✓ |
+   | `636366` | 5.37 ✓ | `AEAEB2` | 7.69 ✓ |
+   | `3C3C43` | 9.80 ✓ | `8E8E93` | 5.22 ✓ |
+   | **`8E8E93`** | **2.92 ✗ 低于 AA** | `98989D` | 5.93 ✓ |
+
+   ⇒ 全 App 用得最广的那一档（`0xFF8E8E93`，28 个文件）在**浅色主题下次要文字不达 AA**。
+   这条比"不统一"严重，且方向明确：该往 `666666 / B0B0B0` 收，不是往 `8E8E93` 收。
+
+### 本轮做的：只有零视觉变化的那半边
+- 新增 token：`LqColor.SecondaryTextLight = 0xFF666666`、`SecondaryTextDark = 0xFFB0B0B0`、`secondaryText(dark)`。
+  **为什么不直接用 `MaterialTheme.colorScheme.onSurfaceVariant`**：`Theme.kt:170` 里
+  `liquidGlassEnabled -> LiquidGlassColorScheme` **优先级最高**，而那套把这一位定成 `4A4A4A`（深色对黑背景只有 1.92:1）。
+  目前 `liquidGlassLabEnabled` 被强制 `return false`（`AppPreferences.kt:347`），所以暂时碰不到 —— 但 token 不该赌实验室开关一直是关的。
+- **5 处** `if (isDarkTheme) Color(0xFFB0B0B0) else Color(0xFF666666)` → `LqColor.secondaryText(isDarkTheme)`：**同值**，
+  涉及 `BatchCompletionScreen` / `OnboardingDialog` / `AboutScreen` / `RecycleBinScreen` / `SupportScreen`。
+- **10 处假分支** `if (isDarkTheme) Color(0xFF8E8E93) else Color(0xFF8E8E93)` → 收成单值 `Color(0xFF8E8E93)`：
+  外观不变，但不再假装自己分了主题（`AlbumChips` / `AlbumCleanupScopePage`×2 / `AlbumDialogs`×2 / `AlbumSelectionSheet` /
+  `AlbumViewScreen` / `DeckGalleryGrid` / `StatisticsScreen` / `SystemAlbumViewScreen`）。
+
+### 「零视觉变化」是量出来的，不是推出来的
+同一个元素（模拟器深色 · 回收站副标题「7 项待处理」）在 232 与 233 上各抠一次：
+bounds 都是 **[168,223][339,272]**、墨色像素都是 **2307 个**、主色都是 **rgb(176,176,176)** —— 三项全等。
+
+### TDD
+先给 `LqDesignTokensTest` 加 2 条 → 红（`Unresolved reference 'SecondaryTextLight' / 'secondaryText'`）→ 实现 token → 绿。
+其中一条是**算式测试**：在测试里按 WCAG 公式重算对比度，断言浅色 ≥ 4.5、深色 ≥ 4.5。
+⇒ 以后谁把 token 改成 `8E8E93`，不用人肉查就会红。（写第一版时我塞进了一段占位废码 `lin()`，编译前自己发现并删掉重写。）
+
+### 本轮明确没做的（等你拍板）
+剩下三套**有差异**的次要灰：`AEAEB2/3C3C43`（4 处）、`8E8E93/636366`（3 处）、`98989D/636366`（1 处），
+以及那 **28 个文件的 `8E8E93` 单值**。换成 `666666 / B0B0B0` 是**可见变化**（浅色下文字变深、对比从 2.92 提到 5.15），
+影响面大到值得单独一轮，而且要先给你一张"哪些页面会变"的清单。任务 #80 已改写成这个口径。
+
+### 门禁
+- GATE PASS **844/0/0/8**（842 + 2 条 token 测试）。
+- `aapt2` 包内 **233 / 0.53.85-liangqing**；全量 dexdump 最高 **239（DeckScreenKt，未触碰）**。
+- 出货包 `两清-r261-次要文字灰收进token并折叠假分支-0.53.85.apk`；模拟器装 233。
+- ⚠️ 真机整轮没回来（`adb devices` 只有 X4-50 外部设备与模拟器；X4-50 按规矩不装两清）
+  ⇒ **232 与 233 都没上真机**，B1 欠两次补装 + 一次浅色 A/B。

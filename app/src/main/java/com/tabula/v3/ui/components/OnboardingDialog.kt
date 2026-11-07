@@ -61,6 +61,7 @@ import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.theme.TabulaColors
 import com.tabula.v3.ui.util.HapticFeedback
+import com.tabula.v3.ui.theme.LqColor
 
 /**
  * 引导弹窗 - 首次使用时展示
@@ -81,7 +82,7 @@ fun OnboardingDialog(
     // 主题颜色
     val backgroundColor = if (isDarkTheme) Color(0xFF2C2C2E) else Color.White
     val textColor = if (isDarkTheme) Color.White else TabulaColors.CatBlack
-    val secondaryTextColor = if (isDarkTheme) Color(0xFFB0B0B0) else Color(0xFF666666)
+    val secondaryTextColor = LqColor.secondaryText(isDarkTheme)
     val accentColor = TabulaColors.EyeGold
     
     // Pager 状态

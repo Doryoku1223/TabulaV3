@@ -224,7 +224,7 @@ fun AlbumChipsEmpty(
     modifier: Modifier = Modifier
 ) {
     val isDarkTheme = LocalIsDarkTheme.current
-    val textColor = if (isDarkTheme) Color(0xFF8E8E93) else Color(0xFF8E8E93)
+    val textColor = Color(0xFF8E8E93)
 
     Row(
         modifier = modifier.padding(vertical = 8.dp, horizontal = 16.dp),

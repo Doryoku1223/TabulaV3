@@ -4,6 +4,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.junit.Assert.assertTrue
+import kotlin.math.pow
 
 /**
  * r260：把散落的视觉常量收进 token，这条测试钉住"token 等于历史实测值"。
@@ -24,5 +26,47 @@ class LqDesignTokensTest {
         assertEquals(12.dp, LqRadius.Tile)
         assertEquals(22.dp, LqRadius.Pill)
         assertEquals(24.dp, LqRadius.Sheet)
+    }
+
+    /**
+     * 次要文字的唯一一档"过得到 AA 的"取值：浅色 666666 / 深色 B0B0B0，
+     * 与主题层 LightColorScheme.onSurfaceVariant(666666) / DarkColorScheme.onSurfaceVariant(B0B0B0) 同值。
+     *
+     * 钉住它的原因是 App 里另有四套次要灰，其中主力那套 8E8E93 在浅色背景上只有 2.92:1，
+     * 低于小字 AA 门槛 4.5:1 —— 谁要把 token 改成 8E8E93，这条测试要先红。
+     */
+    @Test
+    fun `次要文字 token 等于主题层的两个值`() {
+        assertEquals(Color(0xFF666666), LqColor.SecondaryTextLight)
+        assertEquals(Color(0xFFB0B0B0), LqColor.SecondaryTextDark)
+        assertEquals(LqColor.SecondaryTextLight, LqColor.secondaryText(dark = false))
+        assertEquals(LqColor.SecondaryTextDark, LqColor.secondaryText(dark = true))
+    }
+
+    @Test
+    fun `次要文字在两种主题下都不低于小字 AA 门槛`() {
+        fun toColor(rgb: Int) = Color(
+            red = ((rgb shr 16) and 0xFF) / 255f,
+            green = ((rgb shr 8) and 0xFF) / 255f,
+            blue = (rgb and 0xFF) / 255f
+        )
+        fun luminance(c: Color): Double {
+            fun ch(v: Float) = (v.toDouble()).let { if (it <= 0.03928) it / 12.92 else ((it + 0.055) / 1.055).pow(2.4) }
+            return 0.2126 * ch(c.red) + 0.7152 * ch(c.green) + 0.0722 * ch(c.blue)
+        }
+        fun contrast(fg: Color, bgRgb: Int): Double {
+            val a = luminance(fg)
+            val b = luminance(toColor(bgRgb))
+            return (maxOf(a, b) + 0.05) / (minOf(a, b) + 0.05)
+        }
+
+        assertTrue(
+            "浅色 666666 对 F2F2F7 应 ≥ 4.5，实际 ${contrast(LqColor.SecondaryTextLight, 0xF2F2F7)}",
+            contrast(LqColor.SecondaryTextLight, 0xF2F2F7) >= 4.5
+        )
+        assertTrue(
+            "深色 B0B0B0 对 1C1C1E 应 ≥ 4.5，实际 ${contrast(LqColor.SecondaryTextDark, 0x1C1C1E)}",
+            contrast(LqColor.SecondaryTextDark, 0x1C1C1E) >= 4.5
+        )
     }
 }

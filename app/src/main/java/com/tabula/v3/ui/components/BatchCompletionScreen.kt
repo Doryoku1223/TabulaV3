@@ -66,6 +66,7 @@ import nl.dionsegijn.konfetti.core.models.Shape
 import nl.dionsegijn.konfetti.core.models.Size
 import kotlinx.coroutines.delay
 import java.util.concurrent.TimeUnit
+import com.tabula.v3.ui.theme.LqColor
 
 /**
  * 一组完成总结页面
@@ -101,7 +102,7 @@ fun BatchCompletionScreen(
     val backgroundGradientEnd = if (isDarkTheme) Color(0xFF1C1C1E) else Color(0xFFE5E5EA)
     val cardColor = if (isDarkTheme) TabulaColors.CatBlackLight else Color.White
     val textColor = if (isDarkTheme) Color.White else TabulaColors.CatBlack
-    val secondaryTextColor = if (isDarkTheme) Color(0xFFB0B0B0) else Color(0xFF666666)
+    val secondaryTextColor = LqColor.secondaryText(isDarkTheme)
     val dividerColor = if (isDarkTheme) Color(0xFF3D3D3D) else Color(0xFFEEEEEE)
     val primaryButtonColor = if (isDarkTheme) TabulaColors.EyeGold else TabulaColors.CatBlack
     val primaryButtonTextColor = if (isDarkTheme) TabulaColors.CatBlack else Color.White
