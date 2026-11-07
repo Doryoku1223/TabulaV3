@@ -80,6 +80,25 @@ class ImageHashCache(context: Context) {
     private fun migrateStaleFailures() {
         val stored = cacheVersion
         if (stored >= HashCachePolicy.CURRENT_VERSION) return
+        val cleared = clearFailures()
+        prefs.edit().putInt(KEY_VERSION, HashCachePolicy.CURRENT_VERSION).apply()
+        android.util.Log.d(
+            "ImageHashCache",
+            "r242 migrate cache v$stored -> ${HashCachePolicy.CURRENT_VERSION}, cleared $cleared stale failures"
+        )
+    }
+
+    /**
+     * r264：手动重试的入口——把所有「算失败」的条目删掉，让它们重新排队补算。
+     *
+     * r243 的编排只在**缓存版本升级**时清旧失败，同一版本内的失败仍然永久钉死：
+     * 真机要是整轮全失败（G18 就是这个形状），第二遍排队时 pending 直接为空，
+     * 指纹永远补不回来。这里给用户一个明确的重试，而不是让 App 每次冷启动
+     * 自己重解码几万张。
+     *
+     * @return 清掉的条数；算成功的记录一条都不动
+     */
+    fun clearFailures(): Int {
         val editor = prefs.edit()
         var cleared = 0
         for ((key, value) in prefs.all) {
@@ -90,11 +109,11 @@ class ImageHashCache(context: Context) {
                 cleared++
             }
         }
-        editor.putInt(KEY_VERSION, HashCachePolicy.CURRENT_VERSION).apply()
-        android.util.Log.d(
-            "ImageHashCache",
-            "r242 migrate cache v$stored -> ${HashCachePolicy.CURRENT_VERSION}, cleared $cleared stale failures"
-        )
+        if (cleared > 0) {
+            editor.apply()
+            android.util.Log.d("ImageHashCache", "Cleared $cleared failed hash entries for retry")
+        }
+        return cleared
     }
     
     /**

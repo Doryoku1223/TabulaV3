@@ -180,6 +180,18 @@ object CrashLog {
                     (com.liangqing.photos.trash.SystemTrashCheck.lastAttempt?.summary() ?: "(本次会话还没做过彻底删除)")
             )
             appendLine()
+            // r264 / G18：指纹整库失败过去只能靠 adb 翻 prefs 才发现，这段让他粘一次诊断就能看见。
+            val backfill = com.tabula.v3.data.cache.HashBackfillProgress(context).snapshot()
+            appendLine(
+                "照片指纹（相似照片用）：" +
+                    com.tabula.v3.data.cache.HashBackfillPolicy.diagnosticsLine(
+                        backfill.running,
+                        backfill.lastSuccess,
+                        backfill.lastFailed,
+                        backfill.lastReason
+                    )
+            )
+            appendLine()
             appendLine("=== 上次崩溃 ===")
             appendLine(read(context) ?: "(无崩溃记录)")
         }

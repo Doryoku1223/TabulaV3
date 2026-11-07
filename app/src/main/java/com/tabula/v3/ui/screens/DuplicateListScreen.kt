@@ -42,6 +42,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -86,6 +87,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 import com.tabula.v3.ui.theme.LqColor
 import com.tabula.v3.ui.theme.LqRadius
@@ -224,6 +226,16 @@ fun DuplicateListScreen(
     ) { notifyGranted = NasNotifier.canNotify(context) }
 
     LaunchedEffect(Unit) { HashBackfillScheduler.enqueueIfNeeded(context) }
+
+    // r264：同版本内的失败条目会被永久跳过（那是 G18 挂 200 多轮的真正形状），
+    // 所以「重新补算」要先把这些条目从缓存里删掉，Worker 才会把它们当成待算项。
+    val retryScope = rememberCoroutineScope()
+    fun retryHashBackfill() {
+        retryScope.launch {
+            withContext(Dispatchers.IO) { ImageHashCache.getInstance(context).clearFailures() }
+            HashBackfillScheduler.enqueueIfNeeded(context)
+        }
+    }
 
     LaunchedEffect(images.isNotEmpty(), scanTick) {
         if (images.isEmpty()) return@LaunchedEffect
@@ -387,6 +399,43 @@ fun DuplicateListScreen(
                 }
             }
 
+
+            // r264：补算没在跑、但上一轮有指纹算不出来时，把结果和原因摊在这一行。
+            // 之前这种状态完全安静：整库指纹失败与「确实没有相似照片」看起来一模一样。
+            val outcome = HashBackfillPolicy.outcomeText(
+                backfill.lastSuccess,
+                backfill.lastFailed,
+                backfill.lastReason
+            )
+            if (!backfill.running && outcome.isNotBlank()) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(colors.topBar)
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = outcome,
+                        color = colors.secondaryText,
+                        fontSize = LqFont.Caption,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = "重新补算",
+                        color = accentColor,
+                        fontSize = LqFont.Caption,
+                        modifier = Modifier
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) { retryHashBackfill() }
+                            .padding(start = 8.dp)
+                    )
+                }
+            }
 
             when {
                 groups == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

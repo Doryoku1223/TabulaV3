@@ -5234,3 +5234,75 @@ r261 摊了四个方案（甲 全收 / 乙 只抬不达标的 / 丙 基准定更
 - 出货包 `两清-r263-次要灰第二三组收档-0.53.87.apk`；模拟器装 235。
 - ⚠️ **真机从 r260 起就没回来过** ⇒ 232/233/234/235 四个版本都没上手机，B1 已欠四次补装。
 - 至此「次要文字」在全 App 只剩一个来源（`LqColor.secondaryText`），**唯一残留**是 `#81` 那三页 iOS18 写死调色板（背景也写死白，要整页一起动）。
+
+---
+
+## 264（2026-11-07）G18 不再安静：指纹补算的失败面写进界面与诊断（236/0.53.88）
+
+### 为什么本轮还是 G18，以及本轮的边界
+真机 `tabula_image_hash_cache.xml` 那 51307 条 `FAILED` 是 **r242 清掉、r243 改后台补算**的。
+到 r264 为止，**"补算到底算成没算成"这件事仍然只有 adb 能回答**：Worker 拿到
+`HashResult.Failed(reason)` 之后把 reason 整个丢掉，进度存储里只有 `done/total`，
+页面那条细条**只在跑的时候显示、跑完就消失**。于是"整库又失败了"和"确实没相似照片"
+在界面上长得一模一样 —— 这正是 G18 挂了 200 多轮没人发现的形状。
+真机本轮仍不在线（mdns 里那条 `192.168.6.189:46457` 是陈旧记录，连上被拒），
+所以本轮**不去猜根因**，而是把 App 改成能自己说清状态的，下一轮他粘一次诊断就有答案。
+
+### 改了什么（四处，都不碰解码逻辑）
+| 位置 | 改动 |
+|---|---|
+| `HashBackfillProgress` | Snapshot 加 `lastSuccess/lastFailed/lastReason`；`finish(success, failed, reason)` 写回；`fail()` 改名 `idle()`——它本来就只解除 running，而"没东西可跑"也要走这条路且**不能清空上一轮的失败面** |
+| `HashBackfillWorker` | 每批统计成功数、把失败原因累进台账（`mergeFailureCounts`），收尾把三件事一起写回；`pending.isEmpty()` 从"start 后 finish"改成直接 `idle()`，避免把上一轮记录冲掉 |
+| `HashBackfillPolicy` | 三个纯函数：`mergeFailureCounts` / `topFailureReason`（同批原因取众数，51307 条只需要一个原因）、`outcomeText`（分「没失败 / 整库失败 / 部分失败」三档）、`diagnosticsLine`（区分**没跑 / 在跑 / 有失败**） |
+| `DuplicateListScreen` | 细条之外新增一条**常驻状态行**：上一轮有算不出来的指纹就摊开原因 + 「重新补算」入口（复用同一段 `topBar` 底色与去波纹 clickable） |
+
+### 一个真 bug：同版本内的失败仍然是永久钉死
+`HashCachePolicy.needsRecompute(FAILED, version=CURRENT)` 返回 **false** —— r242 只把
+"旧版本"的失败判为失效，**同版本内算失败的条目永远不会再被排队**。
+所以只要有一轮整库失败，之后每次进页面 `pending` 都是空，指纹补不回来，而且界面安静。
+出口不能做成"自动重试"（那等于每次冷启动重解码几万张，正是 r243 要避免的），
+所以加 **`ImageHashCache.clearFailures()`**：只删 `status=FAILED` 的条目、成功的条数一条不动，
+删完它们就重新变成待算项。「重新补算」按钮 = 在 IO 线程 clearFailures + 排队。
+顺带把 `migrateStaleFailures()` 里那段一模一样的循环换成调用它（少一份会漂移的副本）。
+
+### 诊断文本加一行
+`CrashLog.diagnostics()` 里新增「照片指纹（相似照片用）：…」，读的是进度存储的三个数，
+**不做 `prefs.all` 全表扫描**（那是 51307 条，点一下"复制诊断"就卡主线程）。
+以后他报"相似照片怎么这么少"，粘一次文本就能分清是**没跑 / 在跑 / 跑完整库失败 / 跑成部分失败**。
+
+### 第一版排版不合格，量出来之后缩短文案重做
+第一版把句子写成「指纹全库算失败（20,592 张）：Cannot open input stream」，
+模拟器 dump 显示这一行 bounds `[32,330][886,456]` = **126px 高**，逐行墨色扫描确认是**两行**
+（y347–382 与 y417–438），第二行只剩一个孤词 `stream`。
+这一页下面是两张半高的大图，多出来的 63px 直接把「上窗」从 y=438 顶到 y=501 —— 与 G19 那条
+「竖版比对空间浪费」的账同类。⇒ 按既定口径（**栅格一致优先，截断代价交给缩短文案**）改成一行：
+整库失败不再报张数（「全库」已经说明规模，完整数字在诊断里），部分失败才报数；
+原因超过 24 字符（`ImageDecoder: java.lang.…: Failed to decode` 这类把异常消息拼进去的）
+**不做半截显示**，改为「 · 原因见诊断信息」——截头会截掉真正有用的那段，截尾会掉孤词，两头都读不懂。
+改后同一位置 bounds `[32,330][886,393]` = **63px 一行**，浅色深色**完全同一个 bounds**，「上窗」回到 y=438。
+
+### 设备实测（模拟器 236，深浅各一遍）
+| 项 | 证据 |
+|---|---|
+| 一行、两主题同位 | dump bounds `[32,330][886,393]`（浅）与 `[32,330][886,393]`（深）；`.shots/r264_state_light.png` / `r264_state_dark_real.png` |
+| 文字走 token | 浅色底 `rgb(242,242,247)` 墨色 `rgb(102,102,102)`=SecondaryTextLight（5.15:1）；深色底 `rgb(28,28,30)` 墨色 `rgb(176,176,176)`=SecondaryTextDark（7.85:1） |
+| 「重新补算」是 accent 蓝 | 采样 `rgb(0,122,255)` |
+| 出口真的通 | logcat：`ImageHashCache: Cleared 11 failed hash entries for retry` → `HashBackfillWorker: backfill 11 / 11, written=0, failures=11`；prefs 里 `last_failed=11`、`last_success=0`、`last_reason=Cannot open input stream`、`running=false` |
+| 状态行显示的是真数据 | 上面那轮跑完后，页面文案与注入的假数据同形，但来源已是 Worker 真实写回 |
+
+⚠️ **模拟器在这轮验证末尾自己退出了**（`tasklist` 查不到 qemu/emulator 进程，adb 列表空），
+不是 adb 或镜像问题；已用 `emulator -avd tdashcam_phone -no-snapshot-save` 原样重启，**没有 `-wipe-data`**。
+
+### 顺带量到的一条线索（不是结论）
+模拟器这 11 张探针的失败原因是 `Cannot open input stream`（两条解码路径都失败），
+和真机 51307 条当时的怀疑方向同名。在模拟器上它的成因很明确：**MediaStore 行还在、文件已经不在了**。
+⇒ 下一轮拿到真机诊断文本时，如果也是这一条，含义是"库里有一批指向不存在文件的行"，
+**而不是**解码器坏了 —— 这个区分以前只能猜。
+
+### 门禁
+- GATE PASS **851/0/0/8**（844 → 851，本轮 +7 条：原因众数 / 空原因不进台账 / 三档文案 / 长原因不半截显示 / 诊断行四态）。
+- `aapt2` 包内 **236 / 0.53.88-liangqing**；全量 dexdump 最高仍 **239（DeckScreenKt）**，
+  `DuplicateListScreenKt` 从改前的 204 变成 **200**（本轮把它拆成纯函数后调用点更简单）。
+- 出货包 `两清-r264-指纹失败原因可见-重新补算出口-0.53.88.apk`；模拟器装 236。
+- ⚠️ 真机连续第五轮没回来 ⇒ **232/233/234/235/236 五个版本都没上手机**，B1 欠五次补装 + 三条浅色复测。
+

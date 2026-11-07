@@ -40,7 +40,7 @@ class HashBackfillWorker(
             val keys = withContext(Dispatchers.IO) { queryAllImageKeys(context) }
             // 空库通常是权限被撤，不是「识别完成」：安静收尾，绝不发误导性通知。
             if (keys.isEmpty()) {
-                progress.fail()
+                progress.idle()
                 return Result.success()
             }
 
@@ -50,13 +50,17 @@ class HashBackfillWorker(
                 cached.mapValues { it.value.status },
                 cache.cacheVersion
             )
-            progress.start(pending.size)
             if (pending.isEmpty()) {
-                progress.finish()
+                // 没有待算项也要留痕：上一轮「整库失败」的记录不能被这次清空，
+                // 否则页面又会回到「看起来算完了、其实一条指纹都没有」。
+                progress.idle()
                 return Result.success()
             }
+            progress.start(pending.size)
 
             var done = 0
+            var written = 0
+            val failures = mutableMapOf<String, Int>()
             pending.chunked(HashBackfillPolicy.BATCH_SIZE).forEach { batch ->
                 val results = coroutineScope {
                     batch.map { key ->
@@ -66,28 +70,36 @@ class HashBackfillWorker(
                     }.awaitAll()
                 }
                 withContext(Dispatchers.IO) { cache.saveHashesBatch(results.toMap()) }
+                written += countSuccess(results)
+                HashBackfillPolicy.mergeFailureCounts(
+                    failures,
+                    results.mapNotNull { (it.second as? PerceptualHash.HashResult.Failed)?.reason }
+                )
                 done += batch.size
                 progress.update(done, pending.size)
                 android.util.Log.d(
                     "HashBackfillWorker",
-                    "backfill $done / ${pending.size}"
+                    "backfill $done / ${pending.size}, written=$written, failures=${failures.values.sum()}"
                 )
             }
 
-            progress.finish()
+            progress.finish(written, done - written, HashBackfillPolicy.topFailureReason(failures))
             RecommendationEngine.getInstance(context).invalidateSimilarGroupCache()
             // 只有真的补算过、且这一轮把待算项清空了才通知，避免每次冷启动刷屏。
             HashBackfillNotifier.notifyDone(context, done)
             Result.success()
         } catch (e: CancellationException) {
-            progress.fail()
+            progress.idle()
             throw e
         } catch (e: Exception) {
             android.util.Log.w("HashBackfillWorker", "backfill failed: ${e.message}")
-            progress.fail()
+            progress.idle()
             Result.retry()
         }
     }
+
+    private fun countSuccess(results: List<Pair<String, PerceptualHash.HashResult>>): Int =
+        results.count { it.second is PerceptualHash.HashResult.Success }
 
     /** 与 LocalImageRepository 同一套 URI 构造，保证与 ImageFile.key 完全对齐。 */
     private fun queryAllImageKeys(context: Context): List<String> {
