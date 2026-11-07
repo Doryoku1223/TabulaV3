@@ -4886,3 +4886,66 @@ Row 剩余宽度不够，「分享」这两个字就被折成两行。
 
 ⇒ 底栏**始终一行**，照片下缘不再被第二行压掉。全程只导航/截图/读 bounds，没点删除·恢复·清空。
 
+
+---
+
+## 258（2026-11-07）图库里的 `camera · 0 张` 僵尸瓦片：元数据分不清"自建图集"和"消失的系统文件夹"（230/0.53.82）
+
+### 用户报障原话
+「手机里面有个camera文件夹，没有照片了，图库里面还显示，排查一下」
+
+### 排查：四层证据（全部真机实测，不是读代码推断）
+| 层 | 实测 |
+|---|---|
+| App 界面 | 图库 dump 里确实有 `camera`（**小写**）· `0 张`，与大写 `Camera`（18021 张）是**两枚不同瓦片**；共 26 个图集 |
+| 磁盘 | `find /sdcard -maxdepth 3 -type d -name camera` → **0 命中**；`/sdcard/Pictures/Tabula` 存在但**为空**（这台机没有任何自建图集落地过） |
+| MediaStore | 图片 28349 行 / 视频 598 行里 `bucket_display_name=camera` **0 行**（`Camera` 18026、`Camera Roll` 2）⇒ 系统已不认识这个 bucket |
+| 元数据 | `albums_metadata.json` 46 条，逐条与 MediaStore 比对后**只有 1 条孤儿 = `camera`**（`{"name":"camera","order":13}`） |
+
+### 根因
+`reorderAlbums` / `updateAlbum` / `hideAlbum` 这些写元数据的地方**连系统 bucket 的名字也一并记下**（拖动排序的副作用），
+所以「在元数据里」≠「用户自建」。而 `refreshAlbumsFromSystem` 用
+`metadata.filter { it.name !in systemBucketNames }` 恢复空图集（本意是保住"刚建好还没放照片的自建图集"），
+把 `camera` 当成自建容器**伪造**出来：`imageCount = 0` + 假路径 `Pictures/Tabula/camera`。
+再叠上 r178 那条豁免（`galleryVisibleAlbums`：计数 0 就隐藏，但 `Pictures/Tabula/` 前缀永久豁免），
+这枚瓦片就再也去不掉。**r178 修的是"照片删完相册不消失"，这条是它的反面漏修：不是相册不消失，是相册根本不该存在。**
+
+### 改法（方案 A：给元数据记来源）
+- `AlbumMetadata` 加 `isUserCreated: Boolean = false`（[AlbumManager.kt:178-190](../../app/src/main/java/com/tabula/v3/data/repository/AlbumManager.kt)），
+  `loadMetadata` 用 `optBoolean("isUserCreated", false)` 读、`saveMetadata` 写 ⇒ **老文件没这个键就按系统 bucket 处理**，不需要迁移。
+- 只有 `createAlbum`（用户点「新建图集」）写 `true`；`updateAlbum` 改颜色时从旧条目继承，**不会被抹掉**。
+  （`hideAlbum` / `setAlbumExcludedFromRecommend` / `reorderAlbums` 本来就是 `existing.copy(...)`，天然保留。）
+- 判定抽成纯函数 `AlbumEmptyRecoveryPolicy.recoverable(metadata, currentBucketNames)`：
+  `it.isUserCreated && it.name !in currentBucketNames`。
+
+### TDD 记录（两轮红，不是一次红）
+1. **红①（编译）**：先只写测试 → `No parameter with name 'isUserCreated'` / `Unresolved reference 'AlbumEmptyRecoveryPolicy'`。
+2. **红②（断言，真正抓到 bug）**：把现有判断**原样**抽成纯函数（语义不动）→
+   `消失的系统文件夹不恢复成空图集` **`expected:<[]> but was:<[camera]>`**，其余 3 条绿。
+3. **绿**：加 `isUserCreated &&` → 4/4 通过；`Collection` 签名修正后再跑全量。
+
+### 影响面（真机 + 模拟器各自实测）
+- **真机（230）**：冷重启后 `camera` **消失**，图集数 **26 → 25**，全页 `0 张` 瓦片 **0 枚**；其余 45 条元数据都在 MediaStore 里，恢复分支根本不触发 ⇒ 这台机零误伤。
+- **模拟器（230）**：新建 `zz-r258-empty` → 元数据实测 `isUserCreated=true`、磁盘实测 `Pictures/Tabula/zz-r258-empty` 目录已创建且 0 个文件；
+  **冷重启后仍在图库里（0 张）** ⇒ r178 要保护的"空自建图集不消失"这条没被这次改动打破。
+  另：`zzlqA · 0 张` 也仍在，但它走的是 bucket 路径（MediaStore 里还有它的行，计数被回收站扣到 0），与恢复分支无关。
+  这枚探针图集**留在模拟器里当这条规则的活体检**，下一轮别当垃圾清掉。
+
+### 迁移缺口（如实记录，不粉饰）
+r258 **之前**创建的用户图集没有来源标记，解码为 `false`。如果它们**以后被删空且 bucket 从 MediaStore 消失**，
+瓦片会跟着消失（照片本身不受影响，只是容器不再显示；重新「新建图集」同名即可恢复）。
+真机上这条**当前不成立**（`Pictures/Tabula` 为空、46 条里唯一的孤儿就是 `camera`），所以先不写迁移；
+若以后遇到再补一次性回填。
+
+### 我自己搞错的一处（记下来防再犯）
+摊选项时我把方案 B（"恢复前先查目录是否存在"）的否决理由写成"`createAlbum` 只写元数据、不建目录"。
+**那是错的**：`createAlbum` 第 218 行先 `syncManager.createBucket(name)`，失败还会抛异常不落元数据，
+本轮磁盘实测也证明目录真的建出来了。B 仍然可以不做，但**理由要换成**：B 把"来源"重新从磁盘反推，
+而目录存在与否本身还会被"用户手动删了空文件夹"这类情况污染，记来源是更直接的事实。
+教训：**否决一个方案的理由必须自己去代码里核实，不能凭印象写。**
+
+### 门禁
+- GATE PASS **838/0/0/8**（+4 条：`AlbumEmptyRecoveryPolicyTest`）。
+- `aapt2` 包内 **230 / 0.53.82-liangqing**；全量 dexdump 最高仍 **239（DeckScreenKt，未触碰）**，
+  `AlbumManager$refreshAlbumsFromSystem$2` 38、新策略类 13。
+- 出货包 `两清-r258-图库僵尸空图集来源标记-0.53.82.apk`；真机与模拟器都装 230。

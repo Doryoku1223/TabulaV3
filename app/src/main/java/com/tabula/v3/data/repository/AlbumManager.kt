@@ -182,7 +182,11 @@ class AlbumManager(private val context: Context) {
         val order: Int = 0,
         val createdAt: Long = System.currentTimeMillis(),
         val isHidden: Boolean = false,  // 是否隐藏此图集
-        val isExcludedFromRecommend: Boolean = false  // 是否从推荐中排除（屏蔽图集）
+        val isExcludedFromRecommend: Boolean = false,  // 是否从推荐中排除（屏蔽图集）
+        // r258：这条名字是不是用户亲手建的图集。拖动排序等会把系统 bucket 的名字也写进元数据，
+        // 所以「在元数据里」不等于「自建」——恢复空图集时必须靠这个字段区分，否则消失的系统
+        // 文件夹会被伪装成用户的空图集永久留在图库里（真机实测的 `camera · 0 张` 僵尸瓦片）。
+        val isUserCreated: Boolean = false
     )
 
     // ========== 系统相册同步管理器 ==========
@@ -228,7 +232,8 @@ class AlbumManager(private val context: Context) {
         val metadata = AlbumMetadata(
             name = name,
             color = color,
-            order = maxOrder + 1
+            order = maxOrder + 1,
+            isUserCreated = true
         )
         val updatedMetadata = currentMetadata + (name to metadata)
         saveMetadata(updatedMetadata)
@@ -264,7 +269,9 @@ class AlbumManager(private val context: Context) {
             color = album.color,
             textColor = album.textColor,
             order = album.order,
-            createdAt = album.createdAt
+            createdAt = album.createdAt,
+            // 改颜色不能把「用户自建」这个来源抹掉，否则图集一旦删空就再也恢复不回来
+            isUserCreated = currentMetadata[album.name]?.isUserCreated ?: false
         )
         val updatedMetadata = currentMetadata + (album.name to metadata)
         saveMetadata(updatedMetadata)
@@ -769,9 +776,10 @@ class AlbumManager(private val context: Context) {
             }
             
             // 4. 从元数据中恢复空图集（在系统 bucket 中不存在的图集）
-            // 这解决了新建空图集不显示的问题
-            val emptyAlbumsFromMetadata = metadata.values
-                .filter { meta -> meta.name !in systemBucketNames }
+            // 这解决了新建空图集不显示的问题；r258 起只恢复用户亲手建的，
+            // 消失的系统文件夹不再被伪装成空图集（判定在 AlbumEmptyRecoveryPolicy）
+            val emptyAlbumsFromMetadata = AlbumEmptyRecoveryPolicy
+                .recoverable(metadata.values, systemBucketNames)
                 .map { meta ->
                     // 构建相对路径（与 createBucket 保持一致）
                     val safeName = meta.name.replace(Regex("[\\\\/:*?\"<>|]"), "_")
@@ -1008,7 +1016,8 @@ class AlbumManager(private val context: Context) {
                     order = obj.optInt("order", Int.MAX_VALUE),
                     createdAt = obj.optLong("createdAt", System.currentTimeMillis()),
                     isHidden = obj.optBoolean("isHidden", false),
-                    isExcludedFromRecommend = obj.optBoolean("isExcludedFromRecommend", false)
+                    isExcludedFromRecommend = obj.optBoolean("isExcludedFromRecommend", false),
+                    isUserCreated = obj.optBoolean("isUserCreated", false)
                 )
             }
 
@@ -1031,6 +1040,7 @@ class AlbumManager(private val context: Context) {
                     put("createdAt", meta.createdAt)
                     put("isHidden", meta.isHidden)
                     put("isExcludedFromRecommend", meta.isExcludedFromRecommend)
+                    put("isUserCreated", meta.isUserCreated)
                 }
                 jsonArray.put(obj)
             }
