@@ -1712,7 +1712,10 @@ private fun BacklogSummary(
             SettingsItem(
                 icon = Icons.Outlined.Image,
                 iconTint = LqColor.AccentBlue,
-                title = "去图库整理这些清单",
+                // r270：真机 1200 宽下这行标题原来被挤成 3 行（去图库整／理这些清／单）。
+                // 按用户拍板做文案减法、不动 SettingsItem 通用构件。真机 UI dump 实测 title
+                // 列宽约 243px（每行约 4 个汉字），5 字的「去图库整理」仍会折 2 行，故收到 4 字。
+                title = "整理清单",
                 value = "NAS 多 ${backlog.nasOnly.size} · 手机多 ${backlog.phoneOnly.size}" +
                     if (hasMismatch) " · 大小不同 ${backlog.sizeMismatch.size}" else "",
                 textColor = textColor,
