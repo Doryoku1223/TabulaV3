@@ -5388,3 +5388,79 @@ r261 摊了四个方案（甲 全收 / 乙 只抬不达标的 / 丙 基准定更
 - `aapt2` 包内 **238 / 0.53.90-liangqing**；dexdump 最高仍 **239（DeckScreenKt）**。
 - 出货包 `两清-r265-指纹全库口径G18销账-0.53.90.apk`；**真机装 238**（本轮第一次上手机，B1 的补装账从"欠五次"改成"已装到最新"）、模拟器装 238。
 - 本地只读导出过的真机指纹缓存副本已删除；**没打开、没改动、没删除他任何一张照片**。
+
+## 266（2026-11-07）NAS 同步页四区分层：首屏 10 块 → 4 块（239/0.53.91-liangqing）
+
+### 需求原文与拍板
+用户：「nas同步设置 这个页面里面的内容太多了，排版设计不美观、不统一，很零散，请出设计方案优化这个界面。」
+设计轮产出 `docs/NAS-SYNC-UI-REDESIGN-2026-11-07.md` + 可交互原型 `docs/nas-sync-redesign-prototype.html`；
+用户拍板三项全选推荐：**A 三区分层**（状态卡 / 本轮结果 / 常用 / 设置）、**金黄升为 `LqColor.PrimaryAction` token**、
+**视觉统一 + 文案减法**；补充默认口径：「同步设置」留主页内联展开、按 5 组加小标题、不新增页面。
+当晚用户回「现在开工」后落地本轮。
+
+### 现状实测（设计轮当场抓，不是引用旧文档）
+模拟器 `emulator-5554` 装 238，只做导航 + 截图 + `uiautomator dump`，**没点扫描/执行/删除**。
+证据 `.shots/nas_sync_266_current_{collapsed,expanded}.{png,xml}`：折叠态首屏 **10 个平级块**、展开约 **17 个**，
+全挤在 `NasSyncScreen.kt` 一个 `Column + verticalScroll(spacedBy 12dp)` 里；按钮 6 种写法、说明 4 套字号、
+卡片 2 套容器、`EyeGold` 与 `AccentBlue` 两套主色；3 个报告行是没有任何图标/右值的裸 `TextButton`。
+
+### 落地内容
+1. **主色 token**：`LqColor` 新增 `PrimaryAction`（#FFD54F，与 `TabulaColors.EyeGold` 同值）与
+   `OnPrimaryAction`（#1A1A1A，与 `CatBlack` 同值）；`CollectionPages.kt:goldButtonColors()` 改从 token 取色，
+   **值不变、视觉零变化**，但金黄在代码里只剩一个出处。`AccentBlue` 仍是链接 / 生效态唯一蓝。
+2. **三档按钮**：新建 `NasActionStyle.kt` 纯函数表（`PRIMARY` 50dp 金黄实心 / `SECONDARY` 46dp 描边透明 /
+   `TEXT` 蓝字不设高度），页面只按档位渲染。新增 `PrimaryActionButton` / `SecondaryActionButton` / `TextAction`，
+   圆角统一走 `LqRadius.Tile`。`PreviewCard` 里最后一处手写金色 46dp 按钮也收进 `SecondaryActionButton`
+   ——执行是危险动作，不抢「扫描并预览」的唯一主按钮权重。
+3. **四区重排**（`NasSyncScreen.kt`）：新增 `NasStatusCard`（连接灯 + 上次扫描/执行 + 唯一主按钮）、
+   `NasResultSection`（状态分支 + 熔断/重建基线/逐项放行弹窗 + 跳过的目录）、
+   `NasCommonCard`（4 个 `SettingsItem`）、`NasEnableCard`（总开关，未启用时整页只剩这一张卡）。
+   设置展开区仍在原位、紧跟「同步设置」行，5 组 `SectionTitle` 全保留；**不动 ViewModel / 数据层 / 导航**。
+4. **统一与减法**：`Caption` 去掉 0.7 透明度（那档浅色下低于小字 AA），成为唯一说明出口；
+   6 处长说明收进 `InfoDetail`（ⓘ 详情点击展开，实测结论原文一个字不删）；
+   失败裸红字改 `StatusBanner`（色点 + 一句结论 + `TextAction`）；「重新检测」裸 `Text+clickable` 改 `TextAction`；
+   三个报告行改成 `SettingsItem`（图标 + 标题 + 右值 + 展开详情），`PrunedDirectoriesNote` 自带 `SettingsGroup`。
+5. **功能零下线核对**（逐项 grep 21 个入口，全部在）：`scanAndPlan` / `confirmAndExecute` /
+   `rebaseAndCommit` / `confirmRelease` / `loadNasDuplicates` / `runTailProbe` / `refreshScanHistory` /
+   `updateNasEnabled` / `updatePolicy` / `updateSchedule` / `updateAutoScanInterval` / `updateSyncFolders` /
+   `testConnection` / `saveConnection` / `resumeLastExecution` / `onOpenGallery` / `onOpenHistory` /
+   `onRequestTrashConsent` / 4 个 BottomSheet 与 FolderPicker。r252 的 NAS 重复报告、抽样检测、历史积压全保留。
+
+### TDD 红 → 绿
+`NasActionStyleTest` 先写 6 条断言（三档规格、主题一致性、互不相同、token 等于历史值），
+初版实现照抄现状（次级无统一高度、文字按钮用灰）⇒ **6 tests / 2 failed**
+（`expected:<46> but was:<0>`、`文字色 secondaryText ≠ AccentBlue`）；修两处 ⇒ `BUILD SUCCESSFUL`。
+`LqDesignTokensTest` 未改，token 新增不破坏既有断言。
+
+### 门禁与产物
+- GATE **857/0/0/8**（基线 851 + 新增 6 条），`aapt2` 包内 **239 / 0.53.91-liangqing**。
+- 出货包 `两清-r266-NAS同步页四区分层-0.53.91.apk`；模拟器装 239。
+- **真机本轮不在线**（`adb devices` 只有 `emulator-5554`），真机浅色补验挂在 B1，如实标注未验。
+- 设备实测与深浅截图见下方「设备实测」与 `.shots/r266_nas_*.png`。
+
+### 勘误（设计文档当时把理想目标写成了硬指标）
+设计文档 §8 写「页面内 **0 处**硬编码 `Color(0xFF…)`」。落地后实际残留 18 处：
+`34C759`/`FF9500`/`FF3B30` 语义状态色 12 处、主题层背景/卡片/分隔线色 6 处 —— 这些是
+`SettingsScreen` 逐条对齐的既有配对，属于**跨页一致的既有口径**，不是本轮要解决的「金黄 vs 蓝」两套主色。
+⇒ 验收标准收窄为：**金黄主色 0 处字面量**（已达成）；语义状态色不在本轮改动范围。
+设计文档文首「落地回执」已同步这条勘误。
+
+### 设备实测（模拟器装 239，只导航 / 截图 / dump，没点扫描、执行、删除）
+| 证据 | 实测内容 |
+|---|---|
+| `.shots/r266_nas_light.png` + `.xml` | 浅色首屏。`uiautomator` **39 个文本节点**：状态卡「正在连接… / 还没扫描过 / 扫描并预览」→「本轮结果」失败横幅 + 蓝色「重新扫描」→「常用」4 行（在图库中查看 / 同步历史报告 98 轮 / NAS 内重复文件 只读报告 / 抽样检测实况）→「设置」启用开关。**首屏平级块从 10 降到 4 个区** |
+| `.shots/r266_nas_dark.png` + `.xml` | 深色首屏，同样 39 节点、四区齐全；金黄主按钮、蓝色文字动作、白字/次级灰在深色底上对比度足够 |
+| `.shots/r266_nas_dark_lower.png` / `r266_nas_light_lower.png` | 滚到设置区：常见「ⓘ 详情」蓝色入口、「同步设置」行右值、`NAS 上的备份目录` 2 行 + ⓘ，卡片完整显示时说明文字清晰无遮挡 |
+| `.shots/r266_nas_light_clean.png` | 连接检测完成态：状态卡显示「连接失败 10.0.2.2:8645 · 共享根就不通…」+ 蓝色「重新检测」，证明状态卡承载失败详情与文字动作 |
+
+⚠️ **一条容易被误判为排版瑕疵的现象**：首屏截图底部、设置卡说明文字上有一条深灰圆角粗条。
+放大 2 倍并与「滚动到设置区」的浅/深截图对照后确认，那是 **Android 系统手势导航提示条**（浮在屏幕最底部、覆盖任何滚到该处的内容），不是 App 画的删除线或分隔线；卡片完整可见时那行字完全干净。不是本轮回归，也不是四区结构问题，如实记在这里免得下一手误判。
+另：截图里「同步历史报告」轮数从 98 → 102 变化，是每次进页自动连接检测/恢复缓存写的历史记录，与 UI 重排无关。
+
+**真机本轮不在线**（`adb devices` 只有 emulator-5554），仍停在 238；真机浅色目视与「ⓘ 详情」展开态观感挂 B1，未验。验完模拟器已切回浅色。
+
+### 本轮边界
+只改 `NasSyncScreen.kt` / `CollectionPages.kt`（2 行）/ `LqColor.kt`（2 个 token）/
+`NasActionStyle.kt`（新）/ `NasActionStyleTest.kt`（新）/ `app/build.gradle.kts`（版本）。
+没有新增页面、没有改导航、没有碰 ViewModel / 数据层 / 任何 NAS 凭据文件，
+模拟器和真机照片一律没动。

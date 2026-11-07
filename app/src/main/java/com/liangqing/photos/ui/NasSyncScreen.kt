@@ -81,6 +81,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tabula.v3.data.repository.NasDuplicatePolicy
 import com.tabula.v3.data.repository.StorageStatsManager
 import com.tabula.v3.ui.theme.LqFont
+import com.tabula.v3.ui.theme.LqRadius
 import kotlin.math.roundToInt
 import com.liangqing.photos.app.ConnectionStatus
 import com.liangqing.photos.app.NasSyncViewModel
@@ -121,8 +122,7 @@ fun NasSyncScreen(
 ) {
     val application = LocalContext.current.applicationContext as Application
     val vm: NasSyncViewModel = viewModel(factory = ViewModelProvider.AndroidViewModelFactory(application))
-    var showRelease by remember { mutableStateOf(false) }
-    var approvedKeys by remember { mutableStateOf(emptySet<String>()) }
+    // r266：逐项放行弹窗的状态已收进 NasResultSection，页面顶层不再持有。
     // r200 ④ 后台周期扫描：周期 / 允许时段两个选择面板。
     var showPeriodSheet by remember { mutableStateOf(false) }
     var showWindowSheet by remember { mutableStateOf(false) }
@@ -206,41 +206,49 @@ fun NasSyncScreen(
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // 总开关在最上面：不用 NAS 的人打开这页只看到一枚开关，
-            // 而不是一屏连接参数和四份清单。
-            SettingsGroup(cardColor) {
-                SettingsSwitchItem(
-                    icon = Icons.Outlined.Cloud,
-                    iconTint = LqColor.AccentBlue,
-                    title = "启用 NAS 同步",
+            // r266 方案 A：首屏从 10 个平级块收成 4 个有标题的语义区。
+            // ① 状态卡 / ② 本轮结果 / ③ 常用 —— 只在启用 NAS 时出现。
+            if (vm.nasEnabled) {
+                NasStatusCard(vm, state, cardColor, textColor, secondaryTextColor, isDarkTheme)
+                NasResultSection(
+                    vm = vm,
+                    state = state,
+                    cardColor = cardColor,
                     textColor = textColor,
-                    checked = vm.nasEnabled,
-                    onCheckedChange = { vm.updateNasEnabled(it) }
+                    secondaryTextColor = secondaryTextColor,
+                    isDarkTheme = isDarkTheme,
+                    onOpenGallery = onOpenGallery,
+                    onRequestTrashConsent = onRequestTrashConsent
                 )
-                Divider(isDarkTheme)
-                Caption(
-                    if (vm.nasEnabled) {
-                        "已启用：连接设置、「整理范围 → NAS」与图库里的 NAS 清单都会出现。"
-                    } else {
-                        "关闭时不会连接 NAS，也不会扫描你的照片；「整理范围」里不会出现 NAS，" +
-                            "图库里也不会有 NAS 清单。打开后才需要填地址和账号。"
-                    }
+                SectionTitle("常用", textColor)
+                NasCommonCard(
+                    vm = vm,
+                    cardColor = cardColor,
+                    textColor = textColor,
+                    secondaryTextColor = secondaryTextColor,
+                    isDarkTheme = isDarkTheme,
+                    onOpenGallery = onOpenGallery,
+                    onOpenHistory = onOpenHistory
                 )
             }
 
-            if (!vm.nasEnabled) {
-                Spacer(Modifier.height(8.dp))
-            }
+            // ④ 设置：总开关始终可见（未启用时整页只剩这一张卡）。
+            SectionTitle("设置", textColor)
+            NasEnableCard(vm, cardColor, textColor, isDarkTheme)
 
             if (vm.nasEnabled) {
-            // 连接、备份范围、方向开关都属于"一次性配置"，默认收起；
-            // 主路径只留"扫描 → 看结果 → 处理"，减少每次都要滚过一屏表单的摩擦。
-            OutlinedButton(
-                onClick = { showSettings = !showSettings },
-                colors = neutralButtonColors(),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) { Text(if (showSettings) "收起同步设置" else "同步设置（连接 / 备份范围 / 同步方向）", fontWeight = FontWeight.Bold) }
+                // 连接、备份范围、方向开关都属于「一次性配置」，默认收起。
+                SettingsGroup(cardColor) {
+                    SettingsItem(
+                        icon = Icons.Outlined.Cloud,
+                        iconTint = LqColor.secondaryText(),
+                        title = if (showSettings) "收起同步设置" else "同步设置",
+                        value = "连接 / 备份范围 / 方向 / 自动扫描",
+                        textColor = textColor,
+                        secondaryTextColor = secondaryTextColor,
+                        onClick = { showSettings = !showSettings }
+                    )
+                }
 
             if (showSettings) {
                 SectionTitle("连接", textColor)
@@ -336,7 +344,8 @@ fun NasSyncScreen(
                         onClick = { showAutoScanSheet = true }
                     )
                     Divider(isDarkTheme)
-                    Caption(
+                    Caption("只在 WiFi 下自动扫描；手动刷新不受间隔与网络限制。")
+                    InfoDetail(
                         "自动扫描只在 WiFi（非计费网络）下跑，移动数据下会跳过、下次开 App 再试；" +
                             "节流期间打开 App 只显示上次扫描结果，不联网；手动刷新（NAS 同步页按钮、图库刷新、" +
                             "清单页重新扫描）永远立即扫，不受间隔与网络限制。"
@@ -428,289 +437,42 @@ fun NasSyncScreen(
                         }
                     )
                     Divider(isDarkTheme)
-                    Caption(
+                    Caption("后台只做只读扫描，不执行任何删除 / 隔离。")
+                    InfoDetail(
                         "后台只做只读扫描与对账，不执行任何删除 / 隔离。App 没打开时按系统调度运行，" +
                             "国产 ROM 可能延迟；没授权通知时照常扫描，只是不弹提醒。"
                     )
                 }
             }
 
-            // 把"文件到底在哪"直接写出来：用户找不到备份目录时，光看输入框里的相对路径
-            // 并不知道它在 NAS 上的完整位置。
+            // 「文件到底在哪」直接写出来；4 行长说明收进「ⓘ 详情」，实测结论原文一个字不删。
             if (vm.endpoint.isNotBlank() && vm.shareName.isNotBlank()) {
                 SettingsGroup(cardColor) {
-                    Column(Modifier.padding(16.dp), Arrangement.spacedBy(4.dp)) {
+                    Column(
+                        Modifier.padding(top = 16.dp, start = 16.dp, end = 16.dp),
+                        Arrangement.spacedBy(4.dp)
+                    ) {
                         Detail("NAS 上的备份目录", secondaryTextColor)
                         Detail(
                             "/" + vm.shareName.trim('/') + "/" + vm.photosBackupPath.trim('/'),
                             textColor
                         )
-                        Detail(
-                            "在极空间里就是「" + vm.shareName + "」共享下的 " + vm.photosBackupPath + "。",
-                            secondaryTextColor
-                        )
-                        // 这句必须是实测结论，不能想当然（2026-10-31 对整库逐层核对过）：
-                        // 极空间的"按月归档"是后来才加的功能 —— Camera 上层 15400 个是老备份，
-                        // 月份目录 2021–2024 只有约 130 个、2025 年 1429 个、2026 年 1986 个。
-                        Detail(
-                            "按月份归档是极空间后来才加的功能：较早备份的照片仍留在原文件夹，" +
-                                "较新备份的会进月份子目录（如 Camera/2026-07/）。" +
-                                "工具递归扫描，文件在哪一层都算数；同一张照片若有重复副本，隔离时会一起搬走。",
-                            secondaryTextColor
-                        )
                     }
+                    InfoDetail(
+                        "在极空间里就是「" + vm.shareName + "」共享下的 " + vm.photosBackupPath + "。\n" +
+                            "按月份归档是极空间后来才加的功能（2026-10-31 对整库逐层核对：Camera 上层约 15400 个是老备份，" +
+                            "月份目录 2021–2024 只有约 130 个、2025 年 1429 个、2026 年 1986 个）：较早备份的照片仍留在原文件夹，" +
+                            "较新备份的会进月份子目录（如 Camera/2026-07/）。" +
+                            "工具递归扫描，文件在哪一层都算数；同一张照片若有重复副本，隔离时会一起搬走。"
+                    )
                 }
             }
 
-            Button(
-                onClick = { vm.scanAndPlan() },
-                enabled = state !is SyncUiState.Scanning,
-                colors = goldButtonColors(),
-                shape = RoundedCornerShape(12.dp),
-                elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp)
-            ) {
-                Text(
-                    if (state is SyncUiState.Scanning) state.progressText() else "扫描并预览",
-                    fontWeight = FontWeight.Bold
-                )
-            }
+            // r266：扫描按钮与两行时间已并入 NasStatusCard；三份报告已并入
+            // NasCommonCard（重复文件 / 抽样检测）与 NasResultSection（跳过的目录）。
 
-            // 上次扫描/对齐时间：自动扫描让它变得可信，手动扫描立刻换新值。
-            vm.cacheSavedAtMillis?.let { millis ->
-                val cal = java.util.Calendar.getInstance().apply { timeInMillis = millis }
-                val now = java.util.Calendar.getInstance()
-                val hm = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(cal.time)
-                val sameDay = cal.get(java.util.Calendar.YEAR) == now.get(java.util.Calendar.YEAR) &&
-                    cal.get(java.util.Calendar.DAY_OF_YEAR) == now.get(java.util.Calendar.DAY_OF_YEAR)
-                // 增量扫描生效与否必须看得出来，否则"秒回"和"没扫"长得一样。
-                val dirs = vm.lastScanDirs?.let { (visited, pruned) ->
-                    if (pruned > 0) "（列 $visited 个目录，跳过 $pruned 个未变）" else "（列 $visited 个目录）"
-                }.orEmpty()
-                val text = if (sameDay) {
-                    "上次扫描：今天 $hm"
-                } else {
-                    "上次扫描：" + java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault()).format(cal.time)
-                } + dirs
-                Text(
-                    text,
-                    fontSize = LqFont.Caption,
-                    color = secondaryTextColor,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 6.dp)
-                )
-            }
-
-            if (vm.lastSyncAtMillis > 0L) {
-                Text(
-                    "上次执行同步：" + formatSyncStamp(vm.lastSyncAtMillis),
-                    fontSize = LqFont.Caption,
-                    color = secondaryTextColor,
-                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp)
-                )
-            }
-            PrunedDirectoriesNote(vm.lastPrunedDirectories, secondaryTextColor)
-            TailProbeRow(vm, secondaryTextColor)
-
-            // r252：NAS 内重复文件（只读报告，数据源=上次扫描快照）。
-            NasDuplicateReportRow(vm, secondaryTextColor)
-
-            when (state) {
-                is SyncUiState.MissingConfiguration ->
-                    Caption("还没配好 NAS 地址、账号或共享路径。", error = true)
-
-                is SyncUiState.Failed -> {
-                    Caption("失败：${state.message}", error = true)
-                    // 出错不等于要把已有清单清空：重试入口必须当场可见。
-                    OutlinedButton(
-                        onClick = { vm.scanAndPlan() },
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
-                    ) { Text("重新扫描", fontWeight = FontWeight.Bold) }
-                }
-
-                is SyncUiState.Planned -> {
-                    PreviewCard(state.preview, cardColor, textColor, secondaryTextColor, onConfirm = { vm.confirmAndExecute() })
-
-                    state.probe?.firstFailure?.let {
-                        SettingsGroup(cardColor) {
-                            ProbeCard(state.probe, textColor, secondaryTextColor)
-                        }
-                    }
-
-                    val breaker = state.preview.abort
-                    if (breaker == AbortReason.SCALE_CIRCUIT_BREAKER ||
-                        breaker == AbortReason.PHONE_SCALE_CIRCUIT_BREAKER
-                    ) {
-                        SettingsGroup(cardColor) {
-                            Column(Modifier.padding(16.dp), Arrangement.spacedBy(10.dp)) {
-                                Text(
-                                    "本轮已被熔断，什么都不会动。",
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = textColor
-                                )
-                                Detail(
-                                    if (breaker == AbortReason.SCALE_CIRCUIT_BREAKER)
-                                        "如果这批消失是你在 NAS 上手动清出来的，可以「只重建基线」承认它（零删除）；" +
-                                            "也可以逐项过目，只对确认过的几项执行镜像删除。"
-                                    else
-                                        "手机侧读到的条目比上次少得离谱，先确认相册权限没被收回。" +
-                                            "若确实是自己在手机上删的，可以逐项过目后只放行那几项。",
-                                    secondaryTextColor
-                                )
-                                if (breaker == AbortReason.SCALE_CIRCUIT_BREAKER) {
-                                    Button(
-                                        onClick = { vm.rebaseAndCommit() },
-                                        colors = goldButtonColors(),
-                                        shape = RoundedCornerShape(12.dp),
-                                        elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
-                                        modifier = Modifier.fillMaxWidth().height(46.dp)
-                                    ) { Text("只重建基线，本轮不删任何东西", fontWeight = FontWeight.Bold) }
-                                }
-                                OutlinedButton(
-                                    onClick = { approvedKeys = emptySet(); showRelease = true },
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.fillMaxWidth().height(46.dp)
-                                ) { Text("逐项过目并放行", fontWeight = FontWeight.Bold) }
-                            }
-                        }
-                    }
-
-                    SectionTitle("历史积压（两侧从未对齐的部分）", textColor)
-                    SettingsGroup(cardColor) {
-                        BacklogSummary(
-                            backlog = state.backlog,
-                            textColor = textColor,
-                            secondaryTextColor = secondaryTextColor,
-                            onOpenGallery = onOpenGallery,
-                            vm = vm
-                        )
-                    }
-                }
-
-                is SyncUiState.Executed -> {
-                    PreviewCard(state.preview, cardColor, textColor, secondaryTextColor, onConfirm = { })
-                    ResultCard(state, cardColor, textColor, secondaryTextColor, vm, onRequestTrashConsent)
-                }
-
-                is SyncUiState.RebaseReported -> SettingsGroup(cardColor) {
-                    Column(Modifier.padding(16.dp), Arrangement.spacedBy(6.dp)) {
-                        Text("基线已重建", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = textColor)
-                        Detail("手机与 NAS 都没有被改动，本轮零删除。", textColor)
-                        Detail(
-                            if (state.report.baselineCommitted) "可以重新扫描了。"
-                            else "基线未写入（本轮扫描不完整），重新扫描后再点。",
-                            if (state.report.baselineCommitted) secondaryTextColor else MaterialTheme.colorScheme.error
-                        )
-                    }
-                }
-
-                is SyncUiState.BacklogCleaned -> SettingsGroup(cardColor) {
-                    Column(Modifier.padding(16.dp), Arrangement.spacedBy(6.dp)) {
-                        Text("积压清理完成", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = textColor)
-                        Detail("已把 ${state.report.nasPathsMoved} 个副本移入隔离区，手机侧未做任何改动。", textColor)
-                        Detail("隔离只是搬走，不释放 NAS 空间；要腾空间需在「图库 → 隔离区」里勾选后手动删除。", secondaryTextColor)
-                        state.report.nasFailures.forEach { Detail("NAS 失败：$it", MaterialTheme.colorScheme.error) }
-                    }
-                }
-
-                SyncUiState.Idle -> Unit
-                is SyncUiState.Scanning -> Unit
-            }
-
-            if (showRelease) {
-                val candidates = vm.releaseCandidates()
-                AlertDialog(
-                    onDismissRequest = { showRelease = false },
-                    title = { Text("逐项过目并放行", fontWeight = FontWeight.Bold) },
-                    text = {
-                        Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                            Text(
-                                "共 ${candidates.size} 项疑似消失。只勾你确认是自己清理的那些；没勾的一律不动。" +
-                                    "放行后会按同步方向执行镜像动作，不是只改基线。",
-                                fontSize = LqFont.Caption,
-                                color = secondaryTextColor
-                            )
-                            candidates.take(50).forEach { candidate ->
-                                val key = candidate.identity.key
-                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                                    Checkbox(
-                                        checked = key in approvedKeys,
-                                        onCheckedChange = { on ->
-                                            approvedKeys = if (on) approvedKeys + key else approvedKeys - key
-                                        }
-                                    )
-                                    Column {
-                                        Text(key.substringBefore('@'), fontSize = LqFont.Caption, color = textColor)
-                                        Text(
-                                            candidate.reason + " · " + candidate.nasPaths.size + " 个副本",
-                                            fontSize = LqFont.Micro,
-                                            color = secondaryTextColor
-                                        )
-                                    }
-                                }
-                            }
-                            if (candidates.size > 50) {
-                                Text(
-                                    "另有 ${candidates.size - 50} 项未列出；本轮只放行你勾中的项。",
-                                    fontSize = LqFont.Caption,
-                                    color = secondaryTextColor
-                                )
-                            }
-                        }
-                    },
-                    confirmButton = {
-                        TextButton(
-                            enabled = approvedKeys.isNotEmpty(),
-                            onClick = {
-                                vm.confirmRelease(approvedKeys)
-                                approvedKeys = emptySet()
-                                showRelease = false
-                            }
-                        ) { Text("放行选中 ${approvedKeys.size} 项", fontWeight = FontWeight.Bold) }
-                    },
-                    dismissButton = { TextButton(onClick = { showRelease = false }) { Text("取消") } }
-                )
-            }
-
-            SectionTitle("清单与隔离区", textColor)
-            SettingsGroup(cardColor) {
-                // 这里**不放图片浏览**：四份清单和隔离区都在「图库」里，与其它文件夹同一套
-                // 宫格、筛选、拖选、批量条。同步设置页只负责"配好、扫完"，然后把人送过去。
-                SettingsItem(
-                    icon = Icons.Outlined.Image,
-                    iconTint = Color(0xFF34C759),
-                    title = "在图库中查看",
-                    value = if (vm.quarantineCount > 0) "隔离区 ${vm.quarantineCount} 项" else "",
-                    textColor = textColor,
-                    secondaryTextColor = secondaryTextColor,
-                    onClick = onOpenGallery
-                )
-                Divider(isDarkTheme)
-                SettingsItem(
-                    icon = Icons.Outlined.History,
-                    iconTint = LqColor.secondaryText(),
-                    title = "同步历史报告",
-                    value = if (vm.scanHistory.isNotEmpty()) "${vm.scanHistory.size} 轮" else "",
-                    textColor = textColor,
-                    secondaryTextColor = secondaryTextColor,
-                    onClick = {
-                        // 进页面自己会再拉一次，这里只为让那一行的"N 轮"当场不是空值。
-                        vm.refreshScanHistory()
-                        onOpenHistory()
-                    }
-                )
-                Divider(isDarkTheme)
-                Caption(
-                    "「NAS 独有 / 手机独有 / 大小不同」在「图库 → NAS 清单」里；" +
-                        "隔离区也在那里，逐项还原就在隔离区的批量条里。" +
-                        "历史报告记的是每一轮扫描当时的结论 —— 清单只留最新一份，" +
-                        "上一轮为什么被熔断、哪几天对不上，只有这里查得到。"
-                )
-            }
+            // r266：状态分支与逐项放行弹窗已并入 NasResultSection；
+            // 「在图库中查看 / 同步历史报告」两行与三份只读报告已并入 NasCommonCard，功能一个没少。
 
             Spacer(Modifier.height(28.dp).navigationBarsPadding())
             }
@@ -1037,6 +799,425 @@ private fun percent(rate: Float): String = "${(rate * 100).roundToInt()}%"
  * EyeGold 是 #FFD54F，白字压上去对比度只有 1.5:1；应用自己的金色按钮一律用黑字
  * （见 RecycleBinScreen 的确认按钮），这里沿用同一配对。
  */
+// ==================== r266：四区分层的统一构件 ====================
+// 之前这一页有 6 种按钮写法、4 套说明字号、2 套卡片容器。这里只留 3 档按钮、
+// 1 个 Caption 出口、1 个「ⓘ 详情」承载长文；所有颜色从 LqColor token 取。
+
+@Composable
+private fun PrimaryActionButton(
+    text: String,
+    dark: Boolean,
+    enabled: Boolean = true,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val spec = NasActionStyle.spec(NasActionKind.PRIMARY, dark)
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = spec.containerColor,
+            contentColor = spec.contentColor,
+            disabledContainerColor = spec.containerColor.copy(alpha = 0.38f),
+            disabledContentColor = spec.contentColor.copy(alpha = 0.5f)
+        ),
+        shape = RoundedCornerShape(LqRadius.Tile),
+        elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+        modifier = modifier.fillMaxWidth().height(spec.heightDp.dp)
+    ) { Text(text, fontWeight = FontWeight.Bold) }
+}
+
+@Composable
+private fun SecondaryActionButton(
+    text: String,
+    dark: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val spec = NasActionStyle.spec(NasActionKind.SECONDARY, dark)
+    OutlinedButton(
+        onClick = onClick,
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = spec.containerColor,
+            contentColor = spec.contentColor
+        ),
+        shape = RoundedCornerShape(LqRadius.Tile),
+        modifier = modifier.fillMaxWidth().height(spec.heightDp.dp)
+    ) { Text(text, fontWeight = FontWeight.Bold) }
+}
+
+/** 文字动作：唯一蓝，不占固定高度。用于「重新扫描」「重新检测」「详情」这类轻量入口。 */
+@Composable
+private fun TextAction(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val spec = NasActionStyle.spec(NasActionKind.TEXT, LocalIsDarkTheme.current)
+    Text(
+        text = text,
+        color = spec.contentColor,
+        fontSize = LqFont.Caption,
+        modifier = modifier
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick
+            )
+            .padding(8.dp)
+    )
+}
+
+/** 长说明统一收进这里，默认只占一行「ⓘ 详情」；实测结论原文一个字不删。 */
+@Composable
+private fun InfoDetail(text: String) {
+    var expanded by remember { mutableStateOf(false) }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null
+            ) { expanded = !expanded }
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            if (expanded) "ⓘ 收起详情" else "ⓘ 详情",
+            color = LqColor.AccentBlue,
+            fontSize = LqFont.Caption
+        )
+    }
+    if (expanded) {
+        Text(
+            text,
+            fontSize = LqFont.Caption,
+            lineHeight = 16.sp,
+            color = LqColor.secondaryText(),
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+        )
+    }
+}
+
+/** 一句结论 + 可选动作。原来失败是飘在背景上的裸红字，旁边孤零零一个描边按钮。 */
+@Composable
+private fun StatusBanner(
+    message: String,
+    error: Boolean,
+    cardColor: Color,
+    textColor: Color,
+    actionText: String? = null,
+    onAction: (() -> Unit)? = null
+) {
+    SettingsGroup(cardColor) {
+        Row(
+            Modifier.fillMaxWidth().padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(if (error) Color(0xFFFF3B30) else Color(0xFF34C759))
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                message,
+                fontSize = LqFont.Body,
+                color = if (error) MaterialTheme.colorScheme.error else textColor,
+                modifier = Modifier.weight(1f)
+            )
+            if (actionText != null && onAction != null) TextAction(actionText) { onAction() }
+        }
+    }
+}
+
+/** ① 状态卡：首屏唯一焦点，回答「通没通 / 扫没扫 / 怎么扫」。 */
+@Composable
+private fun NasStatusCard(
+    vm: NasSyncViewModel,
+    state: SyncUiState,
+    cardColor: Color,
+    textColor: Color,
+    secondaryTextColor: Color,
+    isDarkTheme: Boolean
+) {
+    SettingsGroup(cardColor) {
+        ConnectionStatusRow(vm, textColor, secondaryTextColor)
+        Divider(isDarkTheme)
+        Column(
+            Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            Arrangement.spacedBy(2.dp)
+        ) {
+            vm.cacheSavedAtMillis?.let { millis ->
+                val cal = java.util.Calendar.getInstance().apply { timeInMillis = millis }
+                val now = java.util.Calendar.getInstance()
+                val hm = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(cal.time)
+                val sameDay = cal.get(java.util.Calendar.YEAR) == now.get(java.util.Calendar.YEAR) &&
+                    cal.get(java.util.Calendar.DAY_OF_YEAR) == now.get(java.util.Calendar.DAY_OF_YEAR)
+                val dirs = vm.lastScanDirs?.let { (visited, pruned) ->
+                    if (pruned > 0) "（列 $visited 个目录，跳过 $pruned 个未变）" else "（列 $visited 个目录）"
+                }.orEmpty()
+                val text = if (sameDay) "上次扫描：今天 $hm" else {
+                    "上次扫描：" + java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault()).format(cal.time)
+                } + dirs
+                Text(text, fontSize = LqFont.Caption, color = secondaryTextColor)
+            }
+            if (vm.lastSyncAtMillis > 0L) {
+                Text(
+                    "上次执行同步：" + formatSyncStamp(vm.lastSyncAtMillis),
+                    fontSize = LqFont.Caption,
+                    color = secondaryTextColor
+                )
+            }
+            if (vm.cacheSavedAtMillis == null && vm.lastSyncAtMillis <= 0L) {
+                Text("还没扫描过", fontSize = LqFont.Caption, color = secondaryTextColor)
+            }
+        }
+        PrimaryActionButton(
+            text = if (state is SyncUiState.Scanning) state.progressText() else "扫描并预览",
+            dark = isDarkTheme,
+            enabled = state !is SyncUiState.Scanning,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            onClick = { vm.scanAndPlan() }
+        )
+    }
+}
+
+/** ④ 设置区的总开关：未启用时整页只留这一张卡。 */
+@Composable
+private fun NasEnableCard(
+    vm: NasSyncViewModel,
+    cardColor: Color,
+    textColor: Color,
+    isDarkTheme: Boolean
+) {
+    SettingsGroup(cardColor) {
+        SettingsSwitchItem(
+            icon = Icons.Outlined.Cloud,
+            iconTint = LqColor.AccentBlue,
+            title = "启用 NAS 同步",
+            textColor = textColor,
+            checked = vm.nasEnabled,
+            onCheckedChange = { vm.updateNasEnabled(it) }
+        )
+        Divider(isDarkTheme)
+        Caption(
+            if (vm.nasEnabled) "已启用：连接设置、「整理范围 → NAS」与图库里的 NAS 清单都会出现。"
+            else "关闭后不连接 NAS，也不扫描照片。"
+        )
+        InfoDetail(
+            "关闭时不会连接 NAS，也不会扫描你的照片；「整理范围」里不会出现 NAS，" +
+                "图库里也不会有 NAS 清单。打开后才需要填地址和账号。"
+        )
+    }
+}
+
+/** ③ 常用：4 个入口全部是 SettingsItem（图标 + 标题 + 右值 + 箭头），不再有裸文字按钮。 */
+@Composable
+private fun NasCommonCard(
+    vm: NasSyncViewModel,
+    cardColor: Color,
+    textColor: Color,
+    secondaryTextColor: Color,
+    isDarkTheme: Boolean,
+    onOpenGallery: () -> Unit,
+    onOpenHistory: () -> Unit
+) {
+    SettingsGroup(cardColor) {
+        SettingsItem(
+            icon = Icons.Outlined.Image,
+            iconTint = Color(0xFF34C759),
+            title = "在图库中查看",
+            value = if (vm.quarantineCount > 0) "隔离区 ${vm.quarantineCount} 项" else "",
+            textColor = textColor,
+            secondaryTextColor = secondaryTextColor,
+            onClick = onOpenGallery
+        )
+        Divider(isDarkTheme)
+        SettingsItem(
+            icon = Icons.Outlined.History,
+            iconTint = LqColor.secondaryText(),
+            title = "同步历史报告",
+            value = if (vm.scanHistory.isNotEmpty()) "${vm.scanHistory.size} 轮" else "",
+            textColor = textColor,
+            secondaryTextColor = secondaryTextColor,
+            onClick = {
+                vm.refreshScanHistory()
+                onOpenHistory()
+            }
+        )
+        Divider(isDarkTheme)
+        NasDuplicateReportRow(vm, textColor, secondaryTextColor)
+        Divider(isDarkTheme)
+        TailProbeRow(vm, textColor, secondaryTextColor)
+    }
+}
+
+/** ② 本轮结果：把原来散在页面各处的状态分支、弹窗、剪枝清单收在同一区。 */
+@Composable
+private fun NasResultSection(
+    vm: NasSyncViewModel,
+    state: SyncUiState,
+    cardColor: Color,
+    textColor: Color,
+    secondaryTextColor: Color,
+    isDarkTheme: Boolean,
+    onOpenGallery: () -> Unit,
+    onRequestTrashConsent: (IntentSender, (Boolean) -> Unit) -> Unit
+) {
+    if (state is SyncUiState.Idle || state is SyncUiState.Scanning) return@NasResultSection
+    var showRelease by remember { mutableStateOf(false) }
+    var approvedKeys by remember { mutableStateOf(emptySet<String>()) }
+
+    SectionTitle("本轮结果", textColor)
+    when (state) {
+        is SyncUiState.MissingConfiguration ->
+            StatusBanner("还没配好 NAS 地址、账号或共享路径。", true, cardColor, textColor)
+
+        is SyncUiState.Failed -> StatusBanner(
+            "失败：${state.message}", true, cardColor, textColor, "重新扫描"
+        ) { vm.scanAndPlan() }
+
+        is SyncUiState.Planned -> {
+            PreviewCard(state.preview, cardColor, textColor, secondaryTextColor, onConfirm = { vm.confirmAndExecute() })
+
+            state.probe?.firstFailure?.let {
+                SettingsGroup(cardColor) { ProbeCard(state.probe, textColor, secondaryTextColor) }
+            }
+
+            val breaker = state.preview.abort
+            if (breaker == AbortReason.SCALE_CIRCUIT_BREAKER ||
+                breaker == AbortReason.PHONE_SCALE_CIRCUIT_BREAKER
+            ) {
+                SettingsGroup(cardColor) {
+                    Column(Modifier.padding(16.dp), Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            "本轮已被熔断，什么都不会动。",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = textColor
+                        )
+                        Detail(
+                            if (breaker == AbortReason.SCALE_CIRCUIT_BREAKER)
+                                "如果这批消失是你在 NAS 上手动清出来的，可以「只重建基线」承认它（零删除）；" +
+                                    "也可以逐项过目，只对确认过的几项执行镜像删除。"
+                            else
+                                "手机侧读到的条目比上次少得离谱，先确认相册权限没被收回。" +
+                                    "若确实是自己在手机上删的，可以逐项过目后只放行那几项。",
+                            secondaryTextColor
+                        )
+                        if (breaker == AbortReason.SCALE_CIRCUIT_BREAKER) {
+                            SecondaryActionButton(
+                                "只重建基线，本轮不删任何东西",
+                                dark = isDarkTheme,
+                                onClick = { vm.rebaseAndCommit() }
+                            )
+                        }
+                        SecondaryActionButton(
+                            "逐项过目并放行",
+                            dark = isDarkTheme,
+                            onClick = { approvedKeys = emptySet(); showRelease = true }
+                        )
+                    }
+                }
+            }
+
+            SectionTitle("历史积压（两侧从未对齐的部分）", textColor)
+            SettingsGroup(cardColor) {
+                BacklogSummary(
+                    backlog = state.backlog,
+                    textColor = textColor,
+                    secondaryTextColor = secondaryTextColor,
+                    onOpenGallery = onOpenGallery,
+                    vm = vm
+                )
+            }
+        }
+
+        is SyncUiState.Executed -> {
+            PreviewCard(state.preview, cardColor, textColor, secondaryTextColor, onConfirm = { })
+            ResultCard(state, cardColor, textColor, secondaryTextColor, vm, onRequestTrashConsent)
+        }
+
+        is SyncUiState.RebaseReported -> SettingsGroup(cardColor) {
+            Column(Modifier.padding(16.dp), Arrangement.spacedBy(6.dp)) {
+                Text("基线已重建", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = textColor)
+                Detail("手机与 NAS 都没有被改动，本轮零删除。", textColor)
+                Detail(
+                    if (state.report.baselineCommitted) "可以重新扫描了。"
+                    else "基线未写入（本轮扫描不完整），重新扫描后再点。",
+                    if (state.report.baselineCommitted) secondaryTextColor else MaterialTheme.colorScheme.error
+                )
+            }
+        }
+
+        is SyncUiState.BacklogCleaned -> SettingsGroup(cardColor) {
+            Column(Modifier.padding(16.dp), Arrangement.spacedBy(6.dp)) {
+                Text("积压清理完成", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = textColor)
+                Detail("已把 ${state.report.nasPathsMoved} 个副本移入隔离区，手机侧未做任何改动。", textColor)
+                Detail("隔离只是搬走，不释放 NAS 空间；要腾空间需在「图库 → 隔离区」里勾选后手动删除。", secondaryTextColor)
+                state.report.nasFailures.forEach { Detail("NAS 失败：$it", MaterialTheme.colorScheme.error) }
+            }
+        }
+
+        SyncUiState.Idle -> Unit
+        is SyncUiState.Scanning -> Unit
+    }
+
+    PrunedDirectoriesNote(vm.lastPrunedDirectories, cardColor, textColor, secondaryTextColor)
+
+    if (showRelease) {
+        val candidates = vm.releaseCandidates()
+        AlertDialog(
+            onDismissRequest = { showRelease = false },
+            title = { Text("逐项过目并放行", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                    Text(
+                        "共 ${candidates.size} 项疑似消失。只勾你确认是自己清理的那些；没勾的一律不动。" +
+                            "放行后会按同步方向执行镜像动作，不是只改基线。",
+                        fontSize = LqFont.Caption,
+                        color = secondaryTextColor
+                    )
+                    candidates.take(50).forEach { candidate ->
+                        val key = candidate.identity.key
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                            Checkbox(
+                                checked = key in approvedKeys,
+                                onCheckedChange = { on ->
+                                    approvedKeys = if (on) approvedKeys + key else approvedKeys - key
+                                }
+                            )
+                            Column {
+                                Text(key.substringBefore('@'), fontSize = LqFont.Caption, color = textColor)
+                                Text(
+                                    candidate.reason + " · " + candidate.nasPaths.size + " 个副本",
+                                    fontSize = LqFont.Micro,
+                                    color = secondaryTextColor
+                                )
+                            }
+                        }
+                    }
+                    if (candidates.size > 50) {
+                        Text(
+                            "另有 ${candidates.size - 50} 项未列出；本轮只放行你勾中的项。",
+                            fontSize = LqFont.Caption,
+                            color = secondaryTextColor
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = approvedKeys.isNotEmpty(),
+                    onClick = {
+                        vm.confirmRelease(approvedKeys)
+                        approvedKeys = emptySet()
+                        showRelease = false
+                    }
+                ) { Text("放行选中 ${approvedKeys.size} 项", fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = { TextButton(onClick = { showRelease = false }) { Text("取消") } }
+        )
+    }
+}
+
 /**
  * 次级按钮不继承主题 primary，否则深色模式下会染成金色，跟「扫描并预览」抢视觉权重。
  * 沿用应用次级按钮的配对：深色模式白字、浅色模式黑字（见 BatchCompletionScreen）。
@@ -1058,7 +1239,8 @@ private fun Caption(text: String, error: Boolean = false) {
         text = text,
         fontSize = LqFont.Caption,
         lineHeight = 16.sp,
-        color = if (error) MaterialTheme.colorScheme.error else LqColor.secondaryText().copy(alpha = 0.7f),
+        // r266：唯一 Caption 出口，去掉 0.7 透明度 —— 那档在浅色背景上低于小字 AA 4.5:1。
+        color = if (error) MaterialTheme.colorScheme.error else LqColor.secondaryText(),
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 12.dp)
     )
 }
@@ -1130,12 +1312,7 @@ private fun ConnectionStatusRow(vm: NasSyncViewModel, textColor: Color, secondar
             }
         }
         if (status != ConnectionStatus.Checking) {
-            Text(
-                "重新检测",
-                color = LqColor.AccentBlue,
-                fontSize = LqFont.Caption,
-                modifier = Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { vm.testConnection() }.padding(start = 8.dp)
-            )
+            TextAction("重新检测") { vm.testConnection() }
         }
     }
 }
@@ -1214,15 +1391,12 @@ private fun PreviewCard(
             preview.scanProblems.forEach { Detail("扫描问题：$it", MaterialTheme.colorScheme.error) }
 
             if (preview.canExecute) {
-                Button(
-                    onClick = onConfirm,
-                    colors = goldButtonColors(),
-                    shape = RoundedCornerShape(12.dp),
-                    elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(46.dp)
-                ) { Text("按上面的内容执行", fontWeight = FontWeight.Bold) }
+                // r266：与页面其它次要动作同档（46dp 描边）。执行是危险动作，不抢「扫描并预览」的主按钮权重。
+                SecondaryActionButton(
+                    text = "按上面的内容执行",
+                    dark = LocalIsDarkTheme.current,
+                    onClick = onConfirm
+                )
             } else if (preview.abort == null) {
                 Detail("两端一致，没有需要执行的动作。", secondaryTextColor)
             }
@@ -1268,31 +1442,35 @@ private fun formatSyncStamp(millis: Long): String =
  * 展开看每组路径；NAS 红线：本页不删任何 NAS 文件，处理动作在极空间 App 里做。
  */
 @Composable
-private fun NasDuplicateReportRow(vm: NasSyncViewModel, color: Color) {
+private fun NasDuplicateReportRow(vm: NasSyncViewModel, textColor: Color, secondaryTextColor: Color) {
     var expanded by remember { mutableStateOf(false) }
-    Column {
-        TextButton(
-            onClick = {
-                expanded = !expanded
-                if (expanded && vm.nasDuplicateGroups.isEmpty() && !vm.nasDupLoading) {
-                    vm.loadNasDuplicates()
-                }
+    // r266：从裸 TextButton 换成 SettingsItem —— 图标、右值、点击区与同页其它入口一致。
+    SettingsItem(
+        icon = Icons.Outlined.RuleFolder,
+        iconTint = LqColor.AccentBlue,
+        title = "NAS 内重复文件",
+        value = when {
+            vm.nasDupLoading -> "正在盘点…"
+            vm.nasDuplicateGroups.isEmpty() -> "只读报告"
+            else -> "${vm.nasDuplicateGroups.size} 组"
+        },
+        textColor = textColor,
+        secondaryTextColor = secondaryTextColor,
+        showArrow = false,
+        onClick = {
+            expanded = !expanded
+            if (expanded && vm.nasDuplicateGroups.isEmpty() && !vm.nasDupLoading) {
+                vm.loadNasDuplicates()
             }
-        ) {
-            Text(
-                text = if (vm.nasDupLoading) "正在盘点 NAS 内重复文件…"
-                else "NAS 内重复文件（只读报告）",
-                fontSize = LqFont.Caption,
-                color = color
-            )
         }
-        if (expanded && !vm.nasDupLoading) {
+    )
+    if (expanded && !vm.nasDupLoading) {
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
             if (vm.nasDuplicateGroups.isEmpty()) {
                 Text(
                     text = "上次扫描的快照里没有发现同大小 ≥1 MB 的重复文件。",
                     fontSize = LqFont.Caption,
-                    color = color,
-                    modifier = Modifier.padding(start = 8.dp)
+                    color = secondaryTextColor
                 )
             } else {
                 Text(
@@ -1300,26 +1478,21 @@ private fun NasDuplicateReportRow(vm: NasSyncViewModel, color: Color) {
                         "可释放 ${StorageStatsManager.formatBytesShort(NasDuplicatePolicy.totalWasted(vm.nasDuplicateGroups))}" +
                         "（留一份，其余为候选）· 上次扫描时点",
                     fontSize = LqFont.Caption,
-                    color = color,
-                    modifier = Modifier.padding(start = 8.dp)
+                    color = secondaryTextColor
                 )
                 vm.nasDuplicateGroups.take(20).forEach { group ->
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(start = 8.dp, top = 6.dp)
-                    ) {
+                    Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
                         Text(
                             text = "${group.members.size} 份 × ${StorageStatsManager.formatBytesShort(group.sizeBytes)}" +
                                 " · 可释放 ${StorageStatsManager.formatBytesShort(group.wastedBytes)}",
                             fontSize = LqFont.Caption,
-                            color = color
+                            color = secondaryTextColor
                         )
                         group.members.forEach { member ->
                             Text(
                                 text = member.path,
                                 fontSize = LqFont.Micro,
-                                color = color,
+                                color = secondaryTextColor,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(start = 10.dp)
@@ -1331,23 +1504,23 @@ private fun NasDuplicateReportRow(vm: NasSyncViewModel, color: Color) {
                     Text(
                         text = "其余 ${vm.nasDuplicateGroups.size - 20} 组略——先处理上面这些。",
                         fontSize = LqFont.Micro,
-                        color = color,
-                        modifier = Modifier.padding(start = 8.dp, top = 4.dp)
+                        color = secondaryTextColor,
+                        modifier = Modifier.padding(top = 4.dp)
                     )
                 }
                 Text(
                     text = "NAS 侧只读：这里不删任何文件。请到极空间 App 里处理，处理完重新扫描即可更新。",
                     fontSize = LqFont.Micro,
-                    color = color,
-                    modifier = Modifier.padding(start = 8.dp, top = 4.dp)
+                    color = secondaryTextColor,
+                    modifier = Modifier.padding(top = 4.dp)
                 )
             }
             vm.nasDupLoadedAt?.let {
                 Text(
                     text = "盘点于 ${java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date(it))}",
                     fontSize = LqFont.Micro,
-                    color = color,
-                    modifier = Modifier.padding(start = 8.dp, top = 2.dp)
+                    color = secondaryTextColor,
+                    modifier = Modifier.padding(top = 2.dp)
                 )
             }
         }
@@ -1355,59 +1528,74 @@ private fun NasDuplicateReportRow(vm: NasSyncViewModel, color: Color) {
 }
 
 @Composable
-private fun TailProbeRow(vm: NasSyncViewModel, color: Color) {
+private fun TailProbeRow(vm: NasSyncViewModel, textColor: Color, secondaryTextColor: Color) {
     val probe = vm.tailProbe
-    Column {
-        TextButton(
-            onClick = { vm.runTailProbe() },
-            enabled = !probe.running
-        ) {
-            Text(
-                if (probe.running) "正在抽样检测…" else "抽样检测实况（200 项）",
-                fontSize = LqFont.Caption,
-                color = color
-            )
-        }
-        if (probe.total > 0) {
-            Text(
-                "已测 ${probe.done} / ${probe.total} · 命中 ${probe.hits}" +
-                    if (probe.failed > 0) " · 拉不到 ${probe.failed}" else "",
-                fontSize = LqFont.Caption,
-                color = color,
-                modifier = Modifier.padding(start = 8.dp)
-            )
-        }
-        probe.note?.let {
-            Text(
-                it,
-                fontSize = LqFont.Caption,
-                color = color,
-                modifier = Modifier.fillMaxWidth().padding(top = 2.dp)
-            )
-        }
+    SettingsItem(
+        icon = Icons.Outlined.Autorenew,
+        iconTint = LqColor.secondaryText(),
+        title = "抽样检测实况（200 项）",
+        value = when {
+            probe.running -> "检测中…"
+            probe.total > 0 -> "已测 ${probe.done} · 命中 ${probe.hits}"
+            else -> ""
+        },
+        textColor = textColor,
+        secondaryTextColor = secondaryTextColor,
+        showArrow = false,
+        onClick = { if (!probe.running) vm.runTailProbe() }
+    )
+    if (probe.total > 0) {
+        Text(
+            "已测 ${probe.done} / ${probe.total} · 命中 ${probe.hits}" +
+                if (probe.failed > 0) " · 拉不到 ${probe.failed}" else "",
+            fontSize = LqFont.Caption,
+            color = secondaryTextColor,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
+        )
+    }
+    probe.note?.let {
+        Text(
+            it,
+            fontSize = LqFont.Caption,
+            color = secondaryTextColor,
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
+        )
     }
 }
 
 @Composable
-private fun PrunedDirectoriesNote(paths: List<String>, color: Color) {
+private fun PrunedDirectoriesNote(
+    paths: List<String>,
+    cardColor: Color,
+    textColor: Color,
+    secondaryTextColor: Color
+) {
     if (paths.isEmpty()) return
     var expanded by remember { mutableStateOf(false) }
-    Column {
-        TextButton(onClick = { expanded = !expanded }) {
-            Text(
-                if (expanded) "收起跳过的目录（${paths.size} 个）" else "查看跳过的 ${paths.size} 个目录",
-                fontSize = LqFont.Caption,
-                color = color
-            )
-        }
+    SettingsGroup(cardColor) {
+        SettingsItem(
+            icon = Icons.Outlined.Folder,
+            iconTint = LqColor.secondaryText(),
+            title = if (expanded) "收起跳过的目录" else "查看跳过的目录",
+            value = "${paths.size} 个",
+            textColor = textColor,
+            secondaryTextColor = secondaryTextColor,
+            showArrow = false,
+            onClick = { expanded = !expanded }
+        )
         if (expanded) {
-            Column(Modifier.heightIn(max = 200.dp).verticalScroll(rememberScrollState())) {
+            Column(
+                Modifier
+                    .heightIn(max = 200.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+            ) {
                 paths.forEach { path ->
                     Text(
                         path,
                         fontSize = LqFont.Micro,
-                        color = color,
-                        modifier = Modifier.padding(start = 8.dp, bottom = 2.dp)
+                        color = secondaryTextColor,
+                        modifier = Modifier.padding(bottom = 2.dp)
                     )
                 }
             }

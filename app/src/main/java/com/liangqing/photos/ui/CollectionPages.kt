@@ -691,10 +691,11 @@ internal fun mimeFromName(name: String): String? {
 
 @Composable
 internal fun goldButtonColors(): androidx.compose.material3.ButtonColors = ButtonDefaults.buttonColors(
-    containerColor = TabulaColors.EyeGold,
-    contentColor = TabulaColors.CatBlack,
-    disabledContainerColor = TabulaColors.EyeGold.copy(alpha = 0.38f),
-    disabledContentColor = TabulaColors.CatBlack.copy(alpha = 0.5f)
+    // r266：金黄与黑字收进 LqColor token，页面里不再出现金色字面量。值与 EyeGold/CatBlack 相同，视觉零变化。
+    containerColor = LqColor.PrimaryAction,
+    contentColor = LqColor.OnPrimaryAction,
+    disabledContainerColor = LqColor.PrimaryAction.copy(alpha = 0.38f),
+    disabledContentColor = LqColor.OnPrimaryAction.copy(alpha = 0.5f)
 )
 
 internal const val REQUEST_TRASH_CONSENT = 4021
