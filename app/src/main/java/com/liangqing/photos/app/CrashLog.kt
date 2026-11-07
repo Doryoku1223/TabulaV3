@@ -186,9 +186,9 @@ object CrashLog {
                 "照片指纹（相似照片用）：" +
                     com.tabula.v3.data.cache.HashBackfillPolicy.diagnosticsLine(
                         backfill.running,
-                        backfill.lastSuccess,
-                        backfill.lastFailed,
-                        backfill.lastReason
+                        backfill.computed,
+                        backfill.failed,
+                        backfill.reason
                     )
             )
             appendLine()

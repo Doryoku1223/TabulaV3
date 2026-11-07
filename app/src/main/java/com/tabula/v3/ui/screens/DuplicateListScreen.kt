@@ -403,9 +403,8 @@ fun DuplicateListScreen(
             // r264：补算没在跑、但上一轮有指纹算不出来时，把结果和原因摊在这一行。
             // 之前这种状态完全安静：整库指纹失败与「确实没有相似照片」看起来一模一样。
             val outcome = HashBackfillPolicy.outcomeText(
-                backfill.lastSuccess,
-                backfill.lastFailed,
-                backfill.lastReason
+                backfill.computed,
+                backfill.failed
             )
             if (!backfill.running && outcome.isNotBlank()) {
                 Row(

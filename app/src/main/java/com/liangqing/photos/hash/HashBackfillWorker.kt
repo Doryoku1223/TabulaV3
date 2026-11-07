@@ -45,15 +45,19 @@ class HashBackfillWorker(
             }
 
             val cached = withContext(Dispatchers.IO) { cache.getHashesBatch(keys) }
+            // 全库口径的两项总数：这一轮不动的条目也要算进去，否则「早就算完的那批失败」没人再提。
+            val pinnedOk = cached.values.count { it.isSuccess }
+            val pinnedFailed = cached.values.count { it.isFailed }
             val pending = HashBackfillPolicy.pendingKeys(
                 keys,
                 cached.mapValues { it.value.status },
                 cache.cacheVersion
             )
             if (pending.isEmpty()) {
-                // 没有待算项也要留痕：上一轮「整库失败」的记录不能被这次清空，
-                // 否则页面又会回到「看起来算完了、其实一条指纹都没有」。
-                progress.idle()
+                // 没有待算项不等于没有问题：把缓存里被钉死的失败条目原样报出来。
+                // r264 那版在这里直接 idle()，于是真机（r243 就算完了整库）永远显示"没有记录"，
+                // 剩下那几条失败谁也不会再提。
+                progress.report(pinnedOk, pinnedFailed, "")
                 return Result.success()
             }
             progress.start(pending.size)
@@ -83,7 +87,11 @@ class HashBackfillWorker(
                 )
             }
 
-            progress.finish(written, done - written, HashBackfillPolicy.topFailureReason(failures))
+            progress.report(
+                pinnedOk + written,
+                pinnedFailed + (done - written),
+                HashBackfillPolicy.topFailureReason(failures)
+            )
             RecommendationEngine.getInstance(context).invalidateSimilarGroupCache()
             // 只有真的补算过、且这一轮把待算项清空了才通知，避免每次冷启动刷屏。
             HashBackfillNotifier.notifyDone(context, done)
