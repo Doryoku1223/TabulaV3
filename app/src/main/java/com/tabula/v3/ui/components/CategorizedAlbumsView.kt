@@ -1169,7 +1169,7 @@ private fun CreateAlbumCard(
         ) {
             Text(
                 text = "+",
-                color = if (isDarkTheme) Color(0xFF8E8E93) else Color(0xFF636366),
+                color = LqColor.secondaryText(),
                 fontSize = LqFont.Hero,
                 fontWeight = FontWeight.Light
             )
@@ -1230,7 +1230,7 @@ internal fun CreateAlbumCardHorizontal(
         ) {
             Text(
                 text = "+",
-                color = if (isDarkTheme) Color(0xFF8E8E93) else Color(0xFF636366),
+                color = LqColor.secondaryText(),
                 fontSize = LqFont.Hero,
                 fontWeight = FontWeight.Light
             )

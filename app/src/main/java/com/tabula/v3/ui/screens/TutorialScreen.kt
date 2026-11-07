@@ -449,7 +449,7 @@ private fun SwipeGestureAnimationDemo(
             Icon(
                 imageVector = Icons.Outlined.Image,
                 contentDescription = null,
-                tint = secondaryTextColor.copy(alpha = 0.4f),
+                tint = LqColor.secondaryText().copy(alpha = 0.4f),
                 modifier = Modifier.size(32.dp)
             )
         }
@@ -529,8 +529,6 @@ private fun GestureIndicator(
     }
 }
 
-// 用于 GestureIndicator 的 secondaryTextColor
-private val secondaryTextColor = Color(0xFF8E8E93)
 
 /**
  * 手势说明项

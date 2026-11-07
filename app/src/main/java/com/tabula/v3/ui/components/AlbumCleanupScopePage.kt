@@ -1049,7 +1049,7 @@ fun AlbumCleanupScopePage(
             text = {
                 Text(
                     text = "「$targetName」已经整理完毕。\n\n是否重新整理这个图集？",
-                    color = if (isDarkTheme) Color(0xFFAEAEB2) else Color(0xFF3C3C43)
+                    color = LqColor.secondaryText()
                 )
             },
             confirmButton = {

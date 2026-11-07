@@ -178,7 +178,7 @@ private fun AddAlbumChip(
     )
 
     val backgroundColor = if (isDarkTheme) Color(0xFF1C1C1E) else Color(0xFFF2F2F7)
-    val contentColor = if (isDarkTheme) Color(0xFF98989D) else Color(0xFF636366)
+    val contentColor = LqColor.secondaryText()
 
     Box(
         modifier = Modifier

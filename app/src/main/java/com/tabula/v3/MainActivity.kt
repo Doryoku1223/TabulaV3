@@ -2205,7 +2205,7 @@ private fun SourceImageDeletionDialog(
 ) {
     val containerColor = if (isDarkTheme) Color(0xFF1C1C1E) else Color.White
     val textColor = if (isDarkTheme) Color.White else Color.Black
-    val secondaryTextColor = if (isDarkTheme) Color(0xFFAEAEB2) else Color(0xFF3C3C43)
+    val secondaryTextColor = LqColor.secondaryText(isDarkTheme)
     val accentColor = LqColor.AccentBlue
     val warningColor = Color(0xFFFF9F0A)
     val context = LocalContext.current

@@ -1247,7 +1247,7 @@ private fun AlbumContentView(
                         // r184：r174 起这里的删除走 softDeleteToRecycleBin（可从回收站还原），
                         // 旧文案「永久删除，无法恢复」是失实的——按实际行为改。
                         text = "确定要把选中的 ${selectedImageIds.size} 张图片移入回收站吗？\n\n移入后可在回收站还原。",
-                        color = if (isDarkTheme) Color(0xFFAEAEB2) else Color(0xFF3C3C43)
+                        color = LqColor.secondaryText()
                     )
                 },
                 confirmButton = {
@@ -1314,7 +1314,7 @@ private fun AlbumContentView(
                 text = {
                     Text(
                         text = "隐藏「${album.name}」？\n\n隐藏后相册不会在列表中显示，但不会删除任何文件。你可以通过图库导航栏的眼睛图标重新显示隐藏的相册。",
-                        color = if (isDarkTheme) Color(0xFFAEAEB2) else Color(0xFF3C3C43)
+                        color = LqColor.secondaryText()
                     )
                 },
                 confirmButton = {

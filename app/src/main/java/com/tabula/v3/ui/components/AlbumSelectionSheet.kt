@@ -201,7 +201,7 @@ private fun CreateNewAlbumRow(
     isDarkTheme: Boolean
 ) {
     val iconBgColor = if (isDarkTheme) Color(0xFF2C2C2E) else Color(0xFFF2F2F7)
-    val iconColor = if (isDarkTheme) Color(0xFF8E8E93) else Color(0xFF636366)
+    val iconColor = LqColor.secondaryText()
     
     Row(
         modifier = Modifier
