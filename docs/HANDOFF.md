@@ -1048,6 +1048,7 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
   **锁内按 `Album.order` 排**（`albumsForDisplay`，r169 修回：曾误按使用得分排，导致拖完一刷新就弹回）。
   ⚠️ 历史上那条"按使用频率得分自动排序"已退役，**页面上不再有「智能排序」一节**（4 个 `smartSort*` 偏好里 3 个是死的，已删）。
 - **页头三族规则（r260 定，别再"顺手统一"）**：① **独立页页头 = `LqFont.Title`(20)** —— 回收站 / 设置 / 重复照片清理 / 相册详情 / 系统相册；② **牌堆头部槽位 = `LqFont.Display`(28)** —— 日期与「图库」两个 tab 共用同一档，所以切 tab 不跳号；③ **全屏 hero 大字 = `LqFont.Display`(28)** —— 引导 / 须知 / 干得漂亮 / 关于页 logo 下的应用名。r260 之前我曾把"图库 28 vs 回收站 20"当成不统一报上来，按角色查完是**三族各自一致**，那条不成立。真机 bounds 佐证：独立页标题 80px、牌堆头 112px（比值 20/28）。
+- **删/改一个顶层符号，靠编译器不靠 grep（r263 血的教训）**：r263 想删 `TutorialScreen` 的文件级 `private val secondaryTextColor`，按文本批量替换 `secondaryTextColor = secondaryTextColor` 命中 23 处 —— 其中 **22 处传的是同名局部变量或参数**（同文件有主题感知的局部 `val secondaryTextColor = when {…}`，三个子组件又各有同名参数），真正指向文件级常量的只有 1 处，是编译报 `Unresolved reference` 才暴露的。正确做法：**`git checkout` 回退 → 只删定义、不动任何引用 → 让编译器逐处指出真正的消费者 → 只改那几处**。同名遮蔽会让任何文本匹配失真，这条对 Kotlin 尤其致命。
 - **生效态颜色一律走 `LqColor.AccentBlue`（r260 起）**：不要退回 `MaterialTheme.colorScheme.primary` —— 真机浅色实测 primary 是近黑 rgb(55,55,56)/26,26,26，与未激活灰只差一档灰度，靠颜色表达状态就等于没状态（r255→r256→r260 三次踩在同一条上）。圆角同理按角色取 `LqRadius.Chip/Tile/Pill/Sheet`，不要新写数字。
 - **按下反馈约定（r164 起，r165 全 App 落地）**：**任何可点元素都不要 Material 水波纹** —— 它按元素的
   **矩形边界**画，瓦片（封面+名称+张数）和列表行上就是一块溢出来的灰色色块。
