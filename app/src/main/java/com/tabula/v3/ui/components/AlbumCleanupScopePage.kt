@@ -38,7 +38,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Image
@@ -102,7 +101,6 @@ import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.theme.TabulaColors
 import com.tabula.v3.ui.util.HapticFeedback
 import java.text.SimpleDateFormat
-import java.util.Calendar
 import java.util.Locale
 import com.tabula.v3.ui.theme.LqColor
 import com.tabula.v3.ui.theme.LqRadius
@@ -116,65 +114,6 @@ enum class CleanupMode {
     MONTH,  // 月份专清
     /** NAS 四个清单：与本机整理同一套牌堆交互，上滑语义按来源分派。 */
     NAS
-}
-
-/**
- * 月份信息数据类
- */
-data class MonthInfo(
-    val year: Int,
-    val month: Int,  // 1-12
-    val imageCount: Int,
-    val coverImageId: Long?,
-    val images: List<ImageFile>
-) {
-    val id: String get() = "$year-$month"
-    
-    /** 用于清理引擎的虚拟 Album ID（以 month_ 前缀区分） */
-    val cleanupAlbumId: String get() = "month_${year}_${month}"
-    
-    val displayName: String get() {
-        // 一律带年份：只写「10月」时，跨年的同一段月份在列表里长得一模一样，
-        // 而这里每一行都会被执行成"清掉这一整个月"，认错代价太大。
-        return "${year}年${month}月"
-    }
-    
-    /**
-     * 创建用于清理引擎的虚拟 Album 对象
-     */
-    fun toVirtualAlbum(): Album {
-        return Album(
-            id = cleanupAlbumId,
-            name = displayName,
-            coverImageId = coverImageId,
-            imageCount = imageCount
-        )
-    }
-}
-
-fun buildMonthInfos(allImages: List<ImageFile>): List<MonthInfo> {
-    if (allImages.isEmpty()) return emptyList()
-
-    val calendar = Calendar.getInstance()
-    return allImages.groupBy { image ->
-        calendar.timeInMillis = image.dateModified
-        val year = calendar.get(Calendar.YEAR)
-        val month = calendar.get(Calendar.MONTH) + 1  // Calendar.MONTH 是 0-11
-        "$year-$month"
-    }.map { (key, images) ->
-        val parts = key.split("-")
-        val year = parts[0].toInt()
-        val month = parts[1].toInt()
-        // 按时间倒序排列图片，取最新的作为封面
-        val sortedImages = images.sortedByDescending { it.dateModified }
-        MonthInfo(
-            year = year,
-            month = month,
-            imageCount = images.size,
-            coverImageId = sortedImages.firstOrNull()?.id,
-            images = sortedImages
-        )
-    }.sortedWith(compareByDescending<MonthInfo> { it.year }.thenByDescending { it.month })
 }
 
 /**
@@ -672,7 +611,8 @@ fun AlbumCleanupScopePage(
         }
     }
 
-    // r222 第 2 轮：旧「月份列表 + MonthCalendarCard」退役（buildMonthInfos 函数与单测保留，
+    // r222 旧月份列表 / r204 月历卡均已退役；r273 把 MonthInfo、buildMonthInfos、
+    // MonthCleanupItem 与 CalendarRangePicker 整文件一并删除（考古确认零调用点）。
     // 逐月记账引擎路径仍由 selectedCleanupMonth 单选状态服务，第 3 轮统一清理）。
 
     // 获取导航栏高度，用于底部内边距
@@ -1432,158 +1372,6 @@ private fun CleanupModeToggle(
                         )
                     }
                 }
-            }
-        }
-    }
-}
-
-/**
- * 月份清理列表项
- */
-@Composable
-private fun MonthCleanupItem(
-    monthInfo: MonthInfo,
-    info: AlbumCleanupInfo?,
-    isSelected: Boolean,
-    isAnalyzing: Boolean,
-    analysisProgress: Float,
-    accentColor: Color,
-    textColor: Color,
-    secondaryTextColor: Color,
-    isDarkTheme: Boolean,
-    onClick: () -> Unit
-) {
-    val context = LocalContext.current
-    
-    // 背景色动画
-    val backgroundColor by animateColorAsState(
-        targetValue = if (isSelected) {
-            accentColor.copy(alpha = 0.1f)
-        } else {
-            Color.Transparent
-        },
-        label = "MonthItemBackground"
-    )
-    
-    // 计算进度显示
-    val showProgress = info != null && info.totalGroups > 0
-    val cleanupProgress = info?.let { 
-        if (it.totalGroups > 0) it.processedGroups.toFloat() / it.totalGroups else 0f 
-    } ?: 0f
-    
-    // 状态文本
-    val statusText = when {
-        isAnalyzing -> "分析中..."
-        info?.isCompleted == true -> "已完成"
-        info?.totalGroups ?: -1 < 0 -> null  // 未分析，不显示状态
-        info?.totalGroups == 0 -> null  // 无相似照片时不显示文字
-        else -> "共 ${info?.totalGroups} 组 · 剩余 ${info?.remainingGroups} 组"
-    }
-    
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(backgroundColor)
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
-            .padding(horizontal = 24.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        // 封面图
-        Box(
-            modifier = Modifier
-                .size(56.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(if (isDarkTheme) Color(0xFF2C2C2E) else Color(0xFFF2F2F7))
-        ) {
-            monthInfo.coverImageId?.let { coverId ->
-                AsyncImage(
-                    model = ImageRequest.Builder(context)
-                        .data("content://media/external/images/media/$coverId")
-                        .crossfade(true)
-                        .build(),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.matchParentSize()
-                )
-            } ?: run {
-                // 无封面时显示日历图标
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .background(accentColor.copy(alpha = 0.2f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.CalendarMonth,
-                        contentDescription = null,
-                        tint = accentColor,
-                        modifier = Modifier.size(28.dp)
-                    )
-                }
-            }
-        }
-        
-        Spacer(modifier = Modifier.width(12.dp))
-        
-        // 名称和数量
-        Column(
-            modifier = Modifier.weight(1f)
-        ) {
-            Text(
-                text = monthInfo.displayName,
-                color = textColor,
-                fontWeight = FontWeight.Medium,
-                fontSize = LqFont.Callout,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            
-            Spacer(modifier = Modifier.height(2.dp))
-            
-            Text(
-                text = "${monthInfo.imageCount} 张照片",
-                color = secondaryTextColor,
-                fontSize = LqFont.Caption
-            )
-            
-            // 状态文本
-            if (statusText != null) {
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = statusText,
-                    color = if (info?.isCompleted == true) Color(0xFF34C759) else secondaryTextColor,
-                    fontSize = LqFont.Caption
-                )
-            }
-        }
-        
-        Spacer(modifier = Modifier.width(12.dp))
-        
-        // 右侧：带圆环进度的选择按钮（与图集专清一致）
-        Box(
-            modifier = Modifier.size(48.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            if (info?.isCompleted == true) {
-                // 已完成的月份显示勾选图标
-                Icon(
-                    imageVector = Icons.Filled.CheckCircle,
-                    contentDescription = "已完成",
-                    tint = Color(0xFF34C759),
-                    modifier = Modifier.size(28.dp)
-                )
-            } else {
-                // 带圆环进度的选择按钮
-                CircularProgressRadioButton(
-                    isSelected = isSelected,
-                    isAnalyzing = isAnalyzing,
-                    analysisProgress = analysisProgress,
-                    cleanupProgress = cleanupProgress,
-                    showProgress = showProgress,
-                    accentColor = accentColor,
-                    trackColor = secondaryTextColor.copy(alpha = 0.3f),
-                    onClick = onClick
-                )
             }
         }
     }

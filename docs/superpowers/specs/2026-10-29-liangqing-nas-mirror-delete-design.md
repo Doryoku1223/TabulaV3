@@ -5790,3 +5790,42 @@ C1 / C3 / G3 一起做；C3 在**真机上会点到的入口**里抓到一个必
 出货包 `两清-r272-NAS重复报告首次点击即展开-0.53.96.apk`（旧包不删）。
 **模拟器装 244**；⚠️ **真机本轮无线调试掉线**（mDNS 只剩陈旧的 `192.168.6.189:46457`，`adb connect` 报 10061 积极拒绝），
 未装 244、未点任何 UI，明早开机后按装机新规补装。
+
+
+## 273（2026-11-07）D1/D2 月份旧 UI 死链清理（245/0.53.97）
+
+**来源**：HANDOFF §0.2-D 组「代码遗留（可选清理，不阻塞任何功能）」，以及 §12「审计遗留的死代码」。
+用户「连续不断接着干」的第三轮 —— 前两轮（#81 主题化、C3 交互 bug）出货后，清掉 r222 换 UI 时整条退役、
+但一直留在仓库里的旧月份实现。**纯删除，方向明确，不需要拍板。**
+
+**先考古（按文档要求 `git log -S`）**
+- `MonthCleanupItem` / `MonthCalendarCard` 最后一次出现在 **`2462dac`（r222 第 2 轮，月份 Tab 三级下钻）**，
+  之后所有轮次都没有再引用；`MonthCalendarCard` 更早的引入是 `6c5ca92`（r204）。
+- 全项目 grep 复核：`MonthInfo` / `buildMonthInfos` / `MonthCleanupItem` 只剩定义 + `MonthInfoBuilderTest`，
+  `DeckScreen.kt:78` 有一条残留 import；`CalendarRangePicker.kt` 只有一个 public 顶层 `MonthCalendarCard`，
+  其余 `YearMonthPicker` / `CalendarDayCell` / `dayAt` 都是 private 且只被它内部使用
+  ⇒ **整文件零调用点，可以整个删掉**（比文档建议的「连带私有组件一并清」更彻底）。
+- ⚠️ **勘误**：§0.2-D1 写「`MonthInfoBuilderTest`（4 条单测）」，`git show HEAD:… | grep -c @Test` 实测是 **2 条**；
+  所以基线 874 → **872**（−2），不是 −4。文档里的数字按 §10 第 16 条当场重量后更正。
+
+**删除清单**：`CalendarRangePicker.kt` 整文件（476 行）、`MonthInfoBuilderTest.kt`（58 行 / 2 单测）、
+`AlbumCleanupScopePage.kt` 的 `MonthInfo` + `buildMonthInfos()` + `MonthCleanupItem()`（约 211 行）、
+`DeckScreen.kt` 的 `MonthInfo` import、`AlbumCleanupScopePage.kt` 的 `java.util.Calendar` 与 `CalendarMonth` import、
+以及那条「旧组件退役但函数与单测保留」的陈旧注释。**合计约 745 行。**
+
+**⚠️ 本轮最该记的教训（与 r263 呼应）**：第一版用「大括号计数」找 `MonthCleanupItem` 的函数结尾，
+Compose 字符串模板 `${...}` 里的花括号把计数算歪，误切到后面的 `NasBacklogCounts` 定义与 `NasBacklogSection`，
+还留下一段 `Unclosed comment`；编译器连报 20 多个 `Unresolved reference`。
+回炉做法：`git checkout HEAD -- 该文件` 恢复 → **改用文本锚点精确切段**
+（`/\*\* 月份信息数据类` → `/\*\* 整理范围的两段筛选`、`/\*\* 月份清理列表项` → `/\*\* NAS 四个清单的条数摘要`）
+→ 再编译，一次通过。⇒ **删顶层声明时，锚点用相邻注释块，不要用大括号计数**；删完让编译器指认真正的消费者。
+
+**门禁与产物**：`gate.sh` 全量 **GATE PASS 872/0/0/8**、包内 `aapt2` **245 / 0.53.97-liangqing** 与源码一致；
+全量 18 dex 最高 `DeckScreen` **239 不变**、`MonthDrilldownPicker` 215、`AlbumCleanupScopePage` 169，
+`CalendarRangePicker` / `MonthCleanupItem` **已从 dex 中消失**（删除生效，不是只从源码清掉）。
+出货包 `两清-r273-月份旧UI死链清理-0.53.97.apk`（旧包不删），模拟器装 245。
+
+**设备冒烟（纯删除改动，不跑双主题）**：全新进程冷启动 → 进整理范围 → 时间 Tab，
+dump 读到「全局 / 图集 / 时间 / NAS / 筛选 / 已扫 13325 项 / 重新扫描 / 年横条 / 月格」，
+`FATAL EXCEPTION` 0、`VerifyError` 0，截图 `.shots/r273_time_tab_smoke.png` ⇒ 现行 `MonthDrilldownPicker` 不受影响。
+⚠️ 真机本轮无线调试仍掉线（mDNS 陈旧 `192.168.6.189:46457`，connect 报 10061），未装 245，明早补装。

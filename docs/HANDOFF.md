@@ -4,17 +4,19 @@
 
 1. **这是什么**：个人用 Android 相册整理 App（`com.liangqing.photos`，代码基底 `com.tabula.v3`），手机滑动整理 + 删除双向镜像到家里极空间 NAS（WebDAV）+ 隔离区可放回。
 2. **他是谁**：唯一用户 + 唯一验收人。中文交流；会逐页挑视觉不一致；会审查你的输出——**没实测就直说没实测，"已修复"必须带截图 / bounds / 像素**。
-3. **现在在哪**：r272 已出货 **244 / 0.53.96-liangqing**，GATE **874/0/0/8**，模拟器装 244、浅色；**真机本轮无线调试掉线，仍是 243，未装 244**。本轮 C3 验收抓到并修掉「NAS 重复报告要点两次才展开」，顺带销掉 C1 浅色月 Tab 与 G3 卡顿基线。细节 §0.1 + §13，欠账 §0.2 + §8。用户明早一起测试：真机补装与目视留到明早。
+3. **现在在哪**：r273 已出货 **245 / 0.53.97-liangqing**，GATE **872/0/0/8**（删了 2 条死单测），模拟器装 245、浅色；**真机无线调试仍掉线，仍是 243，未装 244/245**。本轮清掉 D1/D2 月份旧 UI 死链约 745 行（纯删除、零功能变化）。细节 §0.1 + §13，欠账 §0.2 + §8。用户明早一起测试：真机补装与目视留到明早。
 4. **每轮的固定动作**：改 → 七件套收尾（§3 末尾：单测 / 抬版本 / spec / HANDOFF / APK 到根目录 / aapt2 核对 / dexdump / 深浅截图 / commit）。**旧 APK 一律不删。**
 5. **三条红线**：NAS 凭据不入仓库不入日志（**别 cat `shared_prefs/liangqing-nas.xml`**）；真机照片一律不碰、删除类实验只动自建 `lq-*` / `zz-lq-*` 探针；**模拟器绝不 `-wipe-data`**。
 6. **最容易翻车的一条**：引用本文档里任何"某处仍是坏的 / 某个数字是 X"之前，**当场重新量一次**（r265 就吃过这个亏，见 §10 第 16 条）。
 
 > **📄 换手文档（本次会话末产出）**：`docs/handoff-20261107-220708.md` —— 面向新 agent 的速览 + **本项目用到的 skill 清单与目录**（用户特别要求）。**本文件 `docs/HANDOFF.md` 仍是唯一真相源**，速览只做索引、不替代它。
-> **最新动态（r272 · 已出货 244 / 0.53.96-liangqing）**：**C3 验收抓到真 bug 并修掉** —— NAS 同步页「NAS 内重复文件」首次点击只变右值、要点两次才展开；根因是局部 `remember` 展开态在异步盘点重组中丢失 + loading 时整块隐藏。新增 `NasDuplicateUiPolicy`(4 单测) + 展开态提到 ViewModel + Loading 占位，修后全新进程**首次点击即展开**（`6 组 · 可释放 584.2 MB`）、二次点击正常收起。另更正 C3 入口：报告在「设置 → NAS 同步 → 常用」，不在整理范围 NAS 段。C1 浅色月 Tab 截图销账、G3 量到 244 包基线（8 帧 / 90th 500ms，样本小、无对比基准，不写「修好了」）。GATE **874/0/0/8**、dex 239 不变、模拟器装 244；真机掉线未装。详 §4 / §13 / spec 272。
+> **最新动态（r273 · 已出货 245 / 0.53.97-liangqing）**：**D1/D2 月份旧 UI 死链清理**（纯删除）—— `CalendarRangePicker.kt` 整文件 476 行、`MonthInfoBuilderTest.kt` 58 行、`AlbumCleanupScopePage.kt` 三个旧声明约 211 行、两处残留 import，合计约 745 行；`git log -S` 考古确认最后一次引用在 r222。⚠️ **勘误**：D1 文档写「4 条单测」实测是 **2 条**，基线 874 → **872**。⚠️ 第一版用大括号计数切段把 `NasBacklogCounts` 一起删了（编译报 20+ 未解析），回退后改用**文本锚点**精确切段才通过 ⇒ 删顶层声明别用大括号计数。GATE **872/0/0/8**、dex 239 不变、旧组件已从 dex 消失、冷启动 + 时间 Tab 冒烟 0 崩溃；模拟器装 245，真机掉线未装。详 §4 / §8 / §13 / spec 273。
+> **上一轮动态（r272 · 已出货 244 / 0.53.96-liangqing）**：**C3 验收抓到真 bug 并修掉** —— NAS 同步页「NAS 内重复文件」首次点击只变右值、要点两次才展开；根因是局部 `remember` 展开态在异步盘点重组中丢失 + loading 时整块隐藏。新增 `NasDuplicateUiPolicy`(4 单测) + 展开态提到 ViewModel + Loading 占位，修后全新进程**首次点击即展开**（`6 组 · 可释放 584.2 MB`）、二次点击正常收起。另更正 C3 入口：报告在「设置 → NAS 同步 → 常用」，不在整理范围 NAS 段。C1 浅色月 Tab 截图销账、G3 量到 244 包基线（8 帧 / 90th 500ms，样本小、无对比基准，不写「修好了」）。GATE **874/0/0/8**、dex 239 不变、模拟器装 244；真机掉线未装。详 §4 / §13 / spec 272。
 > **上一轮动态（r271 · 已出货 243 / 0.53.95-liangqing）**：**#81 三页整页主题化** —— `LqColor` 加 4 个纯函数、三页 4 个 `private val` 改 `@Composable get()`（引用点零改动），深色整屏由纯白 `(255,255,255)` 变成 `0xFF1A1A1A` `(26,26,26)`，三页像素实测一致；浅色保持历史观感，次要文字顺带收进 r262 的全 App token（8E8E93 → 666666 / B0B0B0）。TDD 红 4 条 → 绿 4 条，GATE **870/0/0/8**、dex 239 不变、真机与模拟器都装 243。详 §4 / §13 / spec 271。
 > **上一轮动态（r270 · 已出货 242 / 0.53.94-liangqing）**：真机目视发现的「去图库整理这些清单」折 3 行，按用户拍板做**标题文案减法**（只改 `NasSyncScreen.kt:1715` 一处字符串，不动 `SettingsItem`）。第一版「去图库整理」5 字真机实测仍 2 行 ⇒ 依 UI dump 的列宽 243px / 每行约 4 字迭代到「**整理清单**」4 字 ⇒ **1 行达标**（211px → 139px → 67px）。GATE **866/0/0/8**、dex 239、真机浅色复验。详 §4 / §13 / spec 270。
 > 上一轮动态（r269 · 纯验收轮，产品版本不变）：2026-11-07 真机无线调试连上（mDNS 现取新端口 `192.168.6.189:32889`，旧的 46457 已失效）；**勘误：装前实测真机是 239，不是文档沿用的 238**；补装 **241 / 0.53.93** 并完成 B1 浅色目视（四区分层 / ⓘ 详情展开态 / 后台周期扫描区），证据 `.shots/r269_phone_*.png`。真机目视新发现「去图库整理这些清单」标题折 3 行，**待用户拍板，未改代码**。B1 ③ 确认框观感、关 WiFi A/B（无线调试下无法做）、C3 报告 UI、断点卡片仍未验。详 §13 / spec 269。
-> **最后更新：2026-11-07 · r272 已出货（244 / 0.53.96-liangqing）** · 最新包 `两清-r272-NAS重复报告首次点击即展开-0.53.96.apk` · GATE **874/0/0/8** · spec **第 272 条** · C3 验收抓到并修掉「报告要点两次才展开」，C1/G3 顺带收尾；模拟器装 244，真机无线调试掉线未装。详 §4 / §13。
+> **最后更新：2026-11-07 · r273 已出货（245 / 0.53.97-liangqing）** · 最新包 `两清-r273-月份旧UI死链清理-0.53.97.apk` · GATE **872/0/0/8** · spec **第 273 条** · D1/D2 死链清理（纯删除，约 745 行），模拟器装 245；真机掉线未装。详 §4 / §13。
+> 上一轮：r272 已出货（244 / 0.53.96-liangqing），修 NAS 重复报告首次点击不展开 + C1/C3/G3 销账。
 > 上一轮：r271 已出货（243 / 0.53.95-liangqing），#81 三页整页主题化，深浅像素实测。
 > 上一轮：r270 已出货（242 / 0.53.94-liangqing），NAS 清单入口标题文案减法，真机浅色复验 1 行达标。
 > 上一轮：2026-11-07 · **r267 已出货（240 / 0.53.92-liangqing）** · 最新包 `两清-r267-NAS同步加固-主线程IO与孤儿快照-0.53.92.apk` · GATE **862/0/0/8** · spec **第 267 条** · NAS 同步加固：修掉扫描失败时主线程连接探针抛 `NetworkOnMainThreadException`（真实失败原因被吞）+ 换配置留下的孤儿快照 + 401 白重试等 7 处；设备 A/B 实证修后显示真实 `Failed to connect` 与逐级定位、logcat 异常命中 0；**真机本轮不在线、仍 238**。详 §4 / §13，方案 `docs/NAS-SYNC-HARDENING-PLAN-2026-11-07.md`。
@@ -24,10 +26,10 @@
 > 上一轮：r263 出货（235 / 0.53.87-liangqing）** · 最新包 `两清-r263-次要灰第二三组收档-0.53.87.apk`（spec 263："甲、分两枪"的第二枪。8 处成对写法（4 处 `AEAEB2/3C3C43` 是**对话框正文**、4 处 `8E8E93/636366`+`98989D/636366` 含图库「新建图集」加号）收进 `LqColor.secondaryText()`；`TutorialScreen:533` 文件级常量删掉、只改真正引用它的那 1 处。⚠️ **本轮最该记的教训**：我按文本批量替换 `secondaryTextColor = secondaryTextColor` 命中 23 处，**其中 22 处传的是同名局部变量/参数**，只有 1 处指向那个文件级常量 —— 是编译报 `Unresolved reference` 才发现的。回炉做法：`git checkout` 该文件 → 只删定义不动引用 → 让编译器逐处指出真正的消费者（结果就 1 处）→ 只改那一处。⇒ **删一个顶层符号时正确的工具是编译器，不是 grep**（同名局部变量会让文本匹配失真）。另外 `MainActivity:2208` 那个对话框其余颜色全用参数 `isDarkTheme`，所以这处改成 `secondaryText(isDarkTheme)`，避免同一段里两种主题来源分叉。数值：第二组浅色 9.80→5.15（**变浅**，仍过 AA）、第三组浅色 Δ3/通道不可辨、深色 5.22/5.93→7.85。**本轮没有设备 A/B**：模拟器每次进图库都被「删除原位置的照片」弹窗打断，盲点坐标把画面点漂了，最后一张截到的是牌堆页 —— 依据只有代码 + 算术表，如实标注。GATE 844/0/0/8、dex 最高 239 未变。至此"次要文字"全 App 只剩一个来源，唯一残留是 #81 那三页 iOS18 写死调色板。⚠️ 真机从 r260 起就没回来，232/233/234/235 都没上手机，B1 欠四次补装。）
 > **r262 及更早的逐轮速记已整段搬到 `docs/HANDOFF-存档-2026-11-07.md`**（原样保留，内含若干已被推翻的旧结论，**别从那里取事实**）。当前事实只看：§0.1 速览 → §0.2 未完成项总表 → §8 待办池 → §13 本轮细节。
 > 仓库根目录：`C:\Users\Xingcong\Documents\Qoder\2026-10-29\79e8bb2c` · 分支 `master`
-> 版本：**`versionCode = 244`，`versionName = "0.53.96-liangqing"`**（`aapt2 dump badging` 包内实测，见 3.1）· 最新包 `两清-r272-NAS重复报告首次点击即展开-0.53.96.apk`
-> 单测基线：**874 tests / 0 failures / 0 errors / 8 skipped**（`bash .workbuddy/skills/liangqing-dev/gate.sh` 实测）· spec 已追加到 **第 272 条**
+> 版本：**`versionCode = 245`，`versionName = "0.53.97-liangqing"`**（`aapt2 dump badging` 包内实测，见 3.1）· 最新包 `两清-r273-月份旧UI死链清理-0.53.97.apk`
+> 单测基线：**872 tests / 0 failures / 0 errors / 8 skipped**（r273 删掉 `MonthInfoBuilderTest` 的 2 条死单测）· spec 已追加到 **第 273 条**
 > dex 寄存器：**最高 `DeckScreenKt` 239**（距 ART 255 上限余 16）、`DeckGalleryGridKt` 223、`MonthDrilldownPickerKt` / `AlbumViewScreenKt` 215 —— **每轮出货前重跑 dexdump，别引用旧值**
-> 设备：**真机 Xiaomi 14（23127PN0CC / Android 16）= 243（r271 装的；r272 无线调试掉线未装 244）**、**模拟器 `tdashcam_phone` = 244**，两边浅色。⚠️ r272 真机 `adb mdns services` 只剩陈旧记录 `192.168.6.189:46457`，`adb connect` 报 10061 积极拒绝 ⇒ 需手机端重新打开无线调试/授权；**明早开机后按装机新规补装 244**。端口每次重连都变：先 `adb mdns services` 取当前 `_adb-tls-connect._tcp` 的 `IP:端口` 再 `adb connect`；`192.168.6.232:5555`（X4-50）是外部设备，**按规矩不装两清**。
+> 设备：**真机 Xiaomi 14（23127PN0CC / Android 16）= 243（r271 装的；r272/r273 无线调试均掉线，未装 244/245）**、**模拟器 `tdashcam_phone` = 245**，两边浅色。⚠️ mDNS 只剩陈旧记录 `192.168.6.189:46457`，`adb connect` 报 10061 积极拒绝 ⇒ 需手机端重新打开无线调试/授权；**明早开机后按装机新规补装 245（含 244/243 全部改动）**。端口每次重连都变：先 `adb mdns services` 取当前 `_adb-tls-connect._tcp` 的 `IP:端口` 再 `adb connect`；`192.168.6.232:5555`（X4-50）是外部设备，**按规矩不装两清**。
 > mock NAS：`node tools/mock-nas/server.mjs 8645`（判死活必须 `curl --noproxy '*'`，本机有 `HTTP_PROXY`）；宿主 `com.tdashcam.studio` 按 §9.1 禁用。
 
 ---
@@ -44,7 +46,7 @@ Kotlin + Jetpack Compose + Room + Coil，`minSdk 31` / `targetSdk 36`。
 
 ### 0.1 换手速览（新 agent 第一个 10 分钟）
 
-> ⚠️ **r272 已覆盖本段的版本与单测数字**：当前 **244 / 0.53.96-liangqing**、GATE **874/0/0/8**；模拟器 244、真机仍 243（掉线）。以下为 r265 时刻的历史快照，引用前按 §10 第 16 条当场重量；最新事实看文首与 §13。
+> ⚠️ **r273 已覆盖本段的版本与单测数字**：当前 **245 / 0.53.97-liangqing**、GATE **872/0/0/8**；模拟器 245、真机仍 243（掉线）。以下为 r265 时刻的历史快照，引用前按 §10 第 16 条当场重量；最新事实看文首与 §13。
 
 **现在在哪（2026-11-07 · r265，历史快照）**：**r265 已出货 `versionCode 238 / 0.53.90-liangqing`**，单测 **851/0/8**、spec 到 **第 265 条**，**真机与模拟器都装到 238**（B1 的"欠五次补装"清了）。**G18 本轮销账**：真机指纹缓存实测 **28,454 条里 28,451 成功、只剩 3 条失败**（`__cache_version__=2`、27,884 个不同哈希、非零哈希置位数均值 28.8），重复清单页 **745 对**、第一对是两张**字节数不同**（496/492 KB）的 `1080×2400` 截图 ⇒ 元数据兜底走不通，只能由 dHash ≤6 连起来。那 3 条查到底是 `Pictures/WeiXin/` 里三张**在盘上但拿不到流**的 mmexport 图（`is_pending=0 is_trashed=0`，0.01%，尾巴）。⚠️ **我 r264 那句"G18 仍挂着"是沿用 r240 的旧数字没重量**——销账证据（`cleared 51307 stale failures`）本来就写在下面 §13 的 r242 段里。B1 剩余：③ 那两处确认框正文"变浅一档"的**观感**仍只有他能判（颜色值已由真机图库计数钉死为 102,102,102）。r67/r69 的地点修复真机生效（卡片显示「成都市 金牛区」），"待真机回报"销账。
 
@@ -99,8 +101,8 @@ Kotlin + Jetpack Compose + Room + Coil，`minSdk 31` / `targetSdk 36`。
 
 | # | 死链 | 位置 | 建议 |
 |---|---|---|---|
-| **D1** | **月份旧 UI 死链一整组**：`MonthInfo` data class + `buildMonthInfos()` + `MonthCleanupItem()` composable + `MonthInfoBuilderTest`（4 条单测）| `AlbumCleanupScopePage.kt:119/150/1416`、`MonthInfoBuilderTest.kt`、`DeckScreen.kt:78`（残留 import） | **只剩定义、零调用点**（r222 换 UI 后整条退役）。删了净减约 200 行 + 4 条单测。风险：极低（纯删除），但**先 `git log -S` 考古确认无用**再删 |
-| **D2** | `MonthCalendarCard`（r204 月历卡）| `CalendarRangePicker.kt:64` | 只剩定义、零调用点（r222 用 MonthDrilldownPicker 取代）。连带的私有 `YearMonthPicker`/`CalendarDayCell`/`dayAt` 一并清。同理先考古 |
+| ~~**D1**~~ | ✅ **r273 已删**（spec 273，约 211 行 + 残留 import） | `AlbumCleanupScopePage.kt` / `DeckScreen.kt` | `git log -S` 考古确认最后一次引用在 r222；⚠️ 勘误：原写「4 条单测」实测 **2 条**，基线 −2 |
+| ~~**D2**~~ | ✅ **r273 整文件已删**（`CalendarRangePicker.kt` 476 行 + `MonthInfoBuilderTest.kt` 58 行） | `app/src/main/java/com/tabula/v3/ui/components/` | 只一个 public `MonthCalendarCard` 且零调用点，连带私有 `YearMonthPicker`/`CalendarDayCell`/`dayAt` 一起清；dex 中已确认消失 |
 | **D3** | r207 保留的 14 条编译警告 | 见 spec 207 清单 | 全为**有意保留**的行为风险类（Room 破坏性迁移/EXIF 旧 API/BitmapFactory 字段），**不要当噪音清** |
 
 #### E. 环境/卫生
@@ -368,7 +370,12 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 
 ## 4. 版本与产物
 
-- 当前：`versionCode = 244`，`versionName = "0.53.96-liangqing"`（r146 起包内版本与文件名重新对上，见 3.1）
+- 当前：`versionCode = 245`，`versionName = "0.53.97-liangqing"`（r146 起包内版本与文件名重新对上，见 3.1）
+- ✅ **r273 已于 2026-11-07 出货**：`两清-r273-月份旧UI死链清理-0.53.97.apk`（spec 273）· D1/D2 死链清理（纯删除）。
+  · 删 `CalendarRangePicker.kt` 整文件（476 行）/ `MonthInfoBuilderTest.kt`（58 行 2 单测）/ `AlbumCleanupScopePage.kt` 的 `MonthInfo`+`buildMonthInfos`+`MonthCleanupItem`（约 211 行）/ 两处残留 import，合计约 745 行。
+  · `git log -S` 考古：最后一次引用在 `2462dac`（r222 三级下钻），之后零调用。⚠️ **勘误**：§0.2-D1 写「4 条单测」实测 2 条 ⇒ 基线 874 → **872**。
+  · ⚠️ 教训：第一版用大括号计数切段，`${...}` 模板把计数算歪，误删 `NasBacklogCounts` 定义并留未闭合注释；回退后改用**相邻注释块作文本锚点**才通过 ⇒ 删顶层声明别用大括号计数。
+  · 门禁 **GATE PASS 872/0/0/8**、`aapt2` **245/0.53.97**、dex 最高 `DeckScreen` **239 不变** / `AlbumCleanupScopePage` 169，旧组件已从 dex 消失；冷启动 + 时间 Tab 冒烟 `FATAL/VerifyError` 均 0（`.shots/r273_time_tab_smoke.png`）。模拟器装 245，**真机掉线未装**。
 - ✅ **r272 已于 2026-11-07 出货**：`两清-r272-NAS重复报告首次点击即展开-0.53.96.apk`（spec 272）· C3 验收抓到的交互 bug。
   · **修前**（243）：NAS 同步页「NAS 内重复文件」首次点击只把右值变「6 组」、展开区整块不出现，要点第二次；成因 = 局部 `remember` 展开态在异步盘点重组中丢失 + `expanded && !loading` 让加载期整块隐藏。
   · **修后**：`NasDuplicateUiPolicy`(4 单测，红 `Unresolved reference` ×12 → 绿) + `nasDupExpanded` 提到 ViewModel + Loading 占位；244 全新进程首次点击 0.35s 即读到「`6 组 · 可释放 584.2 MB`」+ 组列表，二次点击正常收起。
@@ -1251,6 +1258,7 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 
 | # | 事项 | 说明 / 前置条件 |
 |---|---|---|
+| **R273 ✅** | ~~D1/D2 月份旧 UI 死链~~ | ✅ **r273 已出货（spec 273，245/0.53.97）**：整文件删 `CalendarRangePicker.kt` + `MonthInfoBuilderTest.kt`，删 `MonthInfo`/`buildMonthInfos`/`MonthCleanupItem` 与残留 import，约 745 行；考古确认零调用、dex 确认消失、GATE 872/0/0/8、冒烟 0 崩溃。⚠️ 真机掉线未装 245 |
 | **R272 ✅** | ~~C3 NAS 报告 UI 目视 / 首次点击要点两次才展开~~ | ✅ **r272 已出货（spec 272，244/0.53.96）**：报告入口在「设置 → NAS 同步 → 常用」（更正旧文档），修掉局部 remember 丢状态 + loading 整块隐藏；纯函数策略层 + 4 单测，修后首次点击即展开、二次收起。GATE 874/0/0/8、dex 239 不变、模拟器 A/B 实证。顺带 C1 浅色月 Tab 销账、G3 量到基线（样本小、无对比，不下结论）。⚠️ 真机掉线未装 244，明早补装 |
 | **R271 ✅** | ~~#81 引导/须知/个性化三页深色系统下仍是白板~~ | ✅ **r271 已出货（spec 271，243/0.53.95）**：`LqColor` 4 纯函数 + 三页 `@Composable get()`，四角色整页一起换；次要文字 8E8E93 → 全 App token；TDD 红 4 → 绿 4、GATE 870/0/0/8、dex 239 不变、深浅像素实测、两端装 243。⚠️ 余项：① 真机早已过引导，明早需可还原注入才能目视（或另加「重新看引导」入口，待拍板）② 须知页第二卡片末行被底部按钮浮层轻微压住，属既有可滚动 sheet 布局，未动 |
 | **R270 ✅** | ~~真机上「去图库整理这些清单」标题折 3 行、卡片局促~~ | ✅ **r270 已出货（spec 270，242/0.53.94）**：按用户拍板做标题文案减法，第一版 5 字仍 2 行 ⇒ 迭代到「整理清单」4 字 **1 行达标**（211px→139px→67px）。只改 `NasSyncScreen.kt:1715` 一处字符串，没动通用构件 / value / 同步逻辑。真机浅色复验证据 `.shots/r270_phone_nas_final.png`；GATE 866/0/0/8、dex 239 |
@@ -1674,7 +1682,7 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
    §10 协作约定（**这个用户怎么验、什么算证据**）→ §13 最近两三段（本轮改了什么、证据是什么）。
    r262 及更早的逐轮速记在 `docs/HANDOFF-存档-2026-11-07.md`，**那里面的结论有相当一部分已被推翻，只当历史，别当事实源**。
 1. **跑基线，确认你接手的是同一个世界**：`bash .workbuddy/skills/liangqing-dev/gate.sh`
-⇒ 期望 **GATE PASS 874/0/0/8**、`aapt2` 包内 **244 / 0.53.96-liangqing**（**数字每轮会变，引用前按 §10 第 16 条当场重量**；文首与 §13 是最新快照）。对不上就先查 `git log`，别急着改代码。
+⇒ 期望 **GATE PASS 872/0/0/8**、`aapt2` 包内 **245 / 0.53.97-liangqing**（**数字每轮会变，引用前按 §10 第 16 条当场重量**；文首与 §13 是最新快照）。对不上就先查 `git log`，别急着改代码。
 2. **看设备在不在**：`adb devices -l` + `adb mdns services`。
    真机走无线调试，**端口每次重连都变** ⇒ 取 `_adb-tls-connect._tcp` 那行的 `IP:端口` 再 `adb connect`；
    连不上且报「积极拒绝」多半是 mdns 记录陈旧。模拟器 AVD 名 **`tdashcam_phone`**，
@@ -1704,7 +1712,16 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
    uiautomator 偶尔吐 0 个节点要以截图为准、模拟器图库那张探针会反复弹「删除原位置的照片」⇒ 一律点**稍后处理**）。
 ---
 
-## 13. 交接时的即时状态（2026-11-07 · r272 已出货 244 · C3 验收抓到并修掉交互 bug）
+## 13. 交接时的即时状态（2026-11-07 · r273 已出货 245 · 月份旧 UI 死链清理）
+
+**✅ r273（本轮）：D1/D2 月份旧 UI 死链清理，出货 245 / 0.53.97-liangqing**
+- 用户「连续不断接着干」第三轮：前两轮出货后清掉 §0.2-D 组的旧月份实现，**纯删除、方向明确、无需拍板**。
+- 考古：`git log -S` 显示 `MonthCleanupItem` / `MonthCalendarCard` 最后一次引用在 `2462dac`（r222 三级下钻）；全项目 grep 复核零调用点，`CalendarRangePicker.kt` 只有一个 public 顶层函数 ⇒ 整文件删除。⚠️ **勘误**：D1 原写「4 条单测」，`git show … | grep -c @Test` 实测 **2 条**，基线 874 → **872**。
+- 删除清单：`CalendarRangePicker.kt`(476 行) / `MonthInfoBuilderTest.kt`(58 行) / `AlbumCleanupScopePage.kt` 三个旧声明(约 211 行) / `DeckScreen.kt` 的 `MonthInfo` import / `java.util.Calendar` 与 `CalendarMonth` import / 陈旧注释，合计约 **745 行**。
+- ⚠️ **教训**：第一版用大括号计数找 `MonthCleanupItem` 结尾，Compose 字符串模板 `${...}` 把计数算歪，误删后面的 `NasBacklogCounts` 定义并留下 `Unclosed comment`，编译报 20+ `Unresolved reference`；`git checkout HEAD -- 文件` 回退后改用**相邻注释块文本锚点**精确切段，一次编译通过。⇒ 删顶层声明时锚点用注释块，别用大括号计数（与 r263「删顶层符号靠编译器指认」同一类坑）。
+- 门禁 **GATE PASS 872/0/0/8**、`aapt2` **245/0.53.97**、全量 18 dex 最高 `DeckScreen` **239 不变** / `MonthDrilldownPicker` 215 / `AlbumCleanupScopePage` 169，`CalendarRangePicker`/`MonthCleanupItem` **已从 dex 消失**。模拟器装 245；冷启动 → 整理范围 → 时间 Tab 冒烟 `FATAL EXCEPTION` 0 / `VerifyError` 0（`.shots/r273_time_tab_smoke.png`）。
+- ⚠️ **真机无线调试仍掉线**（mDNS 陈旧 `192.168.6.189:46457`、connect 10061），**未装 244/245**，明早开机后按装机新规一次补装 245（含 r271–r273 全部改动）；r270 的历史挂账（B1 ③、关 WiFi A/B、断点卡片等）仍在。
+
 
 **✅ r272（本轮）：C3 验收抓到真 bug —— NAS 重复报告「首次点击不展开」，出货 244 / 0.53.96-liangqing**
 - 用户「连续不断接着干，明早一起测试」的第二轮：r271 出货后按 §0.2-C 组补模拟器验收（C1/C3/G3），C3 在真机会点到的入口里抓到缺陷，当场修掉，**没有停下来问方向**（属明确 bug 修复）。

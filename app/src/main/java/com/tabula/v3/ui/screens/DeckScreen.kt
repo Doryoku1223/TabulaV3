@@ -75,7 +75,6 @@ import com.tabula.v3.ui.util.resolveAlbumCleanupImages
 import com.tabula.v3.ui.components.quickaction.QuickActionButton
 import com.tabula.v3.ui.components.quickaction.rememberSafeArea
 import com.tabula.v3.ui.components.AlbumCleanupScopePage
-import com.tabula.v3.ui.components.MonthInfo
 import com.tabula.v3.ui.components.AlbumSelectionSheet
 import com.tabula.v3.data.repository.AlbumCleanupEngine
 import com.tabula.v3.data.repository.AlbumCleanupInfo
