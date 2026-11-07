@@ -978,7 +978,11 @@ private fun RecycleBinTopBar(
                 Icon(
                     imageVector = Icons.Outlined.Timer,
                     contentDescription = if (autoExpire) "超 30 天自动清理：已开启" else "超 30 天自动清理：已关闭",
-                    tint = if (autoExpire) MaterialTheme.colorScheme.primary else secondaryTextColor,
+                    // r256：开=accent 蓝，不用 MaterialTheme.colorScheme.primary。
+                    // 真机浅色实测 primary 是近黑 rgb(55,55,56)，与"已关闭"的灰 rgb(104,104,104)
+                    // 几乎分不开 —— 这枚图标唯一的开关信号就是颜色，颜色分不开等于没状态。
+                    // 蓝是 App 里"生效态"一直在用的颜色（FilterChipMenu 激活、整理范围分段选中）。
+                    tint = if (autoExpire) Color(0xFF007AFF) else secondaryTextColor,
                     modifier = Modifier.size(20.dp)
                 )
             }
