@@ -105,7 +105,7 @@ fun TutorialScreen(
     val secondaryTextColor = when {
         isLiquidGlass -> TabulaColors.LiquidGlass.TextSecondary
         isDarkTheme -> Color(0xFF8E8E93)
-        else -> Color(0xFF8E8E93)
+        else -> LqColor.secondaryText()
     }
     val accentColor = TabulaColors.EyeGold
     
@@ -992,7 +992,7 @@ private fun SettingsTutorialPage(
         Icon(
             imageVector = Icons.Outlined.Settings,
             contentDescription = null,
-            tint = Color(0xFF8E8E93),
+            tint = LqColor.secondaryText(),
             modifier = Modifier.size(48.dp)
         )
         

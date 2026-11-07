@@ -143,7 +143,7 @@ private fun rememberPairColors(): PairColors {
                 divider = Color(0xFF3A3A3C),
                 topBar = Color(0xFF1C1C1E),
                 textColor = Color.White,
-                secondaryText = Color(0xFF8E8E93),
+                secondaryText = LqColor.secondaryText(dark),
                 chipBg = Color(0xFF3A3A3C)
             )
         } else {
@@ -156,7 +156,7 @@ private fun rememberPairColors(): PairColors {
                 divider = Color(0xFFE5E5EA),
                 topBar = Color(0xFFF2F2F7),
                 textColor = Color.Black,
-                secondaryText = Color(0xFF8E8E93),
+                secondaryText = LqColor.secondaryText(dark),
                 chipBg = Color(0xFFE5E5EA)
             )
         }

@@ -152,7 +152,7 @@ fun NasSyncScreen(
         isDarkTheme -> Color.White
         else -> Color.Black
     }
-    val secondaryTextColor = Color(0xFF8E8E93)
+    val secondaryTextColor = LqColor.secondaryText()
 
     val state = vm.state
     val policy = vm.policy
@@ -378,7 +378,7 @@ fun NasSyncScreen(
                     Divider(isDarkTheme)
                     SettingsItem(
                         icon = Icons.Outlined.Autorenew,
-                        iconTint = Color(0xFF8E8E93),
+                        iconTint = LqColor.secondaryText(),
                         title = "扫描周期",
                         value = com.liangqing.photos.nas.NasSchedulePolicy.periodLabel(vm.schedule.intervalHours),
                         textColor = textColor,
@@ -406,7 +406,7 @@ fun NasSyncScreen(
                     Divider(isDarkTheme)
                     SettingsItem(
                         icon = Icons.Outlined.History,
-                        iconTint = Color(0xFF8E8E93),
+                        iconTint = LqColor.secondaryText(),
                         title = "允许时段",
                         value = com.liangqing.photos.nas.NasSchedulePolicy.windowLabel(
                             vm.schedule.startHour, vm.schedule.endHour
@@ -692,7 +692,7 @@ fun NasSyncScreen(
                 Divider(isDarkTheme)
                 SettingsItem(
                     icon = Icons.Outlined.History,
-                    iconTint = Color(0xFF8E8E93),
+                    iconTint = LqColor.secondaryText(),
                     title = "同步历史报告",
                     value = if (vm.scanHistory.isNotEmpty()) "${vm.scanHistory.size} 轮" else "",
                     textColor = textColor,
@@ -1058,7 +1058,7 @@ private fun Caption(text: String, error: Boolean = false) {
         text = text,
         fontSize = LqFont.Caption,
         lineHeight = 16.sp,
-        color = if (error) MaterialTheme.colorScheme.error else Color(0xFF8E8E93).copy(alpha = 0.7f),
+        color = if (error) MaterialTheme.colorScheme.error else LqColor.secondaryText().copy(alpha = 0.7f),
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 12.dp)
     )
 }
@@ -1100,7 +1100,7 @@ private fun ConnectionStatusRow(vm: NasSyncViewModel, textColor: Color, secondar
         is ConnectionStatus.Ok -> Color(0xFF34C759)
         is ConnectionStatus.Failed -> Color(0xFFFF3B30)
         ConnectionStatus.Checking -> Color(0xFFFF9500)
-        ConnectionStatus.Unknown -> Color(0xFF8E8E93)
+        ConnectionStatus.Unknown -> LqColor.secondaryText()
     }
     val title = when (status) {
         is ConnectionStatus.Ok -> "已连接"
@@ -1162,7 +1162,7 @@ private fun ConnectionFields(vm: NasSyncViewModel) {
         OutlinedTextField(share, { share = it }, label = { Text("共享名，如 sata11-…") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(photosPath, { photosPath = it }, label = { Text("相册备份相对路径") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(quarantinePath, { quarantinePath = it }, label = { Text("隔离区位置（相对共享名）") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        Detail("请放在相册备份目录之外，否则极空间相册会把这些照片重新索引出来", Color(0xFF8E8E93))
+        Detail("请放在相册备份目录之外，否则极空间相册会把这些照片重新索引出来", LqColor.secondaryText())
         OutlinedButton(
             onClick = { vm.saveConnection(endpoint, username, password, share, photosPath, quarantinePath) },
             colors = neutralButtonColors(),
@@ -1170,7 +1170,7 @@ private fun ConnectionFields(vm: NasSyncViewModel) {
         ) { Text("保存连接设置", fontWeight = FontWeight.Bold) }
         Detail(
             "只传文件名与大小等元数据到你自己的局域网 NAS；不上传任何照片或视频内容，无遥测。",
-            Color(0xFF8E8E93)
+            LqColor.secondaryText()
         )
     }
 }

@@ -43,6 +43,7 @@ import com.liangqing.photos.deck.DeckMedia
 import com.tabula.v3.ui.theme.LqFont
 import kotlin.math.abs
 import kotlinx.coroutines.launch
+import com.tabula.v3.ui.theme.LqColor
 
 /**
  * 悬浮「卡片/图库」切换器占掉的高度。
@@ -77,7 +78,7 @@ fun NasDeckScreen(
     val isDarkTheme = com.tabula.v3.ui.theme.LocalIsDarkTheme.current
     val textColor = if (isDarkTheme) Color.White else com.tabula.v3.ui.theme.TabulaColors.CatBlack
     val backgroundColor = if (isDarkTheme) Color.Black else Color(0xFFF2F2F7)
-    val secondary = Color(0xFF8E8E93)
+    val secondary = LqColor.secondaryText()
 
     if (items.isEmpty()) {
         Box(modifier.fillMaxSize().background(backgroundColor), contentAlignment = Alignment.Center) {

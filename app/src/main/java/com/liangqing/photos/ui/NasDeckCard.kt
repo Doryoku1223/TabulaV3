@@ -43,6 +43,7 @@ import com.liangqing.photos.deck.DeckSource
 import com.tabula.v3.ui.theme.LqFont
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.tabula.v3.ui.theme.LqColor
 
 /**
  * 牌堆里的 NAS 卡片。
@@ -115,12 +116,12 @@ fun NasDeckCard(
                 Icon(
                     if (item.isVideo) Icons.Outlined.PlayCircleOutline else Icons.Outlined.Image,
                     contentDescription = null,
-                    tint = Color(0xFF8E8E93)
+                    tint = LqColor.secondaryText()
                 )
                 if (loading) {
                     Text(
                         "加载中…",
-                        color = Color(0xFF8E8E93),
+                        color = LqColor.secondaryText(),
                         fontSize = LqFont.Micro,
                         modifier = Modifier.padding(top = 40.dp)
                     )

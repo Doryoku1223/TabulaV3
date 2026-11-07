@@ -23,6 +23,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.liangqing.photos.app.NasSyncViewModel
+import com.tabula.v3.ui.theme.LqColor
 
 /** 宫格缩略图的解码目标尺寸。查看器取首帧时必须用同一档，否则缓存键对不上。 */
 internal const val THUMB_TARGET_DP = 220
@@ -61,7 +62,7 @@ internal fun RemoteNasThumbnail(
     }
 
     Box(
-        modifier.background(Color(0xFF8E8E93).copy(alpha = 0.12f)),
+        modifier.background(LqColor.secondaryText().copy(alpha = 0.12f)),
         contentAlignment = Alignment.Center
     ) {
         val bitmap = frame
@@ -72,8 +73,8 @@ internal fun RemoteNasThumbnail(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )
-            isVideo -> Icon(Icons.Outlined.PlayCircleOutline, contentDescription = "视频", tint = Color(0xFF8E8E93))
-            else -> Icon(Icons.Outlined.Image, contentDescription = "照片", tint = Color(0xFF8E8E93))
+            isVideo -> Icon(Icons.Outlined.PlayCircleOutline, contentDescription = "视频", tint = LqColor.secondaryText())
+            else -> Icon(Icons.Outlined.Image, contentDescription = "照片", tint = LqColor.secondaryText())
         }
     }
 }

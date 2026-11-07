@@ -46,6 +46,7 @@ import com.tabula.v3.ui.theme.LqFont
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Calendar
+import com.tabula.v3.ui.theme.LqColor
 
 /**
  * r204：月历卡，内联在「整理范围」页的月份 Tab 顶部（用户拍板方案 A —— 月历并入月份 Tab）。
@@ -423,7 +424,7 @@ private fun CalendarDayCell(
                         .fillMaxWidth()
                         .weight(1f)
                         .clip(RoundedCornerShape(4.dp))
-                        .background(Color(0xFF8E8E93).copy(alpha = 0.25f))
+                        .background(LqColor.secondaryText().copy(alpha = 0.25f))
                 ) {
                     AsyncImage(
                         model = ImageRequest.Builder(context)

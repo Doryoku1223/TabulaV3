@@ -199,7 +199,7 @@ fun AlbumViewScreen(
 
     val backgroundColor = if (isDarkTheme) Color.Black else Color(0xFFF2F2F7)
     val textColor = if (isDarkTheme) Color.White else Color(0xFF1C1C1E)
-    val secondaryTextColor = Color(0xFF8E8E93)
+    val secondaryTextColor = LqColor.secondaryText()
 
     // 查找当前相册
     val currentAlbum = remember(initialAlbumId, albums) {
@@ -1336,7 +1336,7 @@ private fun AlbumContentView(
                     TextButton(onClick = { showHideConfirm = false }) {
                         Text(
                             text = "取消",
-                            color = Color(0xFF8E8E93)
+                            color = LqColor.secondaryText()
                         )
                     }
                 }
@@ -1625,7 +1625,7 @@ internal fun AlbumPickerDialog(
     val imageLoader = remember { CoilSetup.getImageLoader(context) }
     val backgroundColor = if (isDarkTheme) Color(0xFF1C1C1E) else Color.White
     val textColor = if (isDarkTheme) Color.White else Color.Black
-    val secondaryTextColor = Color(0xFF8E8E93)
+    val secondaryTextColor = LqColor.secondaryText()
     
     // 每个图集项高度约 72dp，最多显示 3.5 个（可以看到下面还有内容）
     val maxListHeight = 72.dp * 3.5f

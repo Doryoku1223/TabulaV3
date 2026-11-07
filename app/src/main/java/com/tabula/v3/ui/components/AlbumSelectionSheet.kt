@@ -88,7 +88,7 @@ fun AlbumSelectionSheet(
     // 颜色配置
     val backgroundColor = if (isDarkTheme) Color(0xFF1C1C1E) else Color.White
     val textColor = if (isDarkTheme) Color.White else Color(0xFF1C1C1E)
-    val secondaryTextColor = Color(0xFF8E8E93)
+    val secondaryTextColor = LqColor.secondaryText()
     val dividerColor = if (isDarkTheme) Color(0xFF38383A) else Color(0xFFE5E5EA)
     
     // 图片映射

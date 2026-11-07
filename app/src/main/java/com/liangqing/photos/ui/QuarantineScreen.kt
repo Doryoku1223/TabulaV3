@@ -56,6 +56,7 @@ import com.tabula.v3.ui.components.SwipeableViewerOverlay
 import com.tabula.v3.ui.components.SwipeableViewerState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.tabula.v3.ui.theme.LqColor
 
 /** 手机端恢复请求的 requestCode（系统弹窗自己完成，这里不读结果）。 */
 const val PHONE_RESTORE_REQUEST = 4021
@@ -129,7 +130,7 @@ fun QuarantineScreen(onBack: () -> Unit) {
                 Text(
                     message,
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF8E8E93),
+                    color = LqColor.secondaryText(),
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
                 )
             }
@@ -293,7 +294,7 @@ private fun QuarantineThumbnail(
     }
 
     Box(
-        modifier.background(Color(0xFF8E8E93).copy(alpha = 0.12f)),
+        modifier.background(LqColor.secondaryText().copy(alpha = 0.12f)),
         contentAlignment = Alignment.Center
     ) {
         val bitmap = frame
@@ -308,14 +309,14 @@ private fun QuarantineThumbnail(
             isVideo -> Icon(
                 Icons.Outlined.PlayCircleOutline,
                 contentDescription = "视频",
-                tint = Color(0xFF8E8E93),
+                tint = LqColor.secondaryText(),
                 modifier = Modifier.size(26.dp)
             )
 
             else -> Icon(
                 Icons.Outlined.Image,
                 contentDescription = "照片",
-                tint = Color(0xFF8E8E93),
+                tint = LqColor.secondaryText(),
                 modifier = Modifier.size(26.dp)
             )
         }

@@ -120,7 +120,7 @@ internal fun AlbumsGridContent(
     val context = LocalContext.current
     val backgroundColor = if (isDarkTheme) Color.Black else Color(0xFFF2F2F7)
     val textColor = if (isDarkTheme) Color.White else Color(0xFF1C1C1E)
-    val secondaryTextColor = Color(0xFF8E8E93)
+    val secondaryTextColor = LqColor.secondaryText()
 
     var showCreateDialog by remember { mutableStateOf(false) }
     
@@ -326,7 +326,7 @@ internal fun AlbumsGridContent(
                                 ) {
                                     Text(
                                         text = "操作",
-                                        color = if (selectedAlbumIds.isNotEmpty()) LqColor.AccentBlue else Color(0xFF8E8E93),
+                                        color = if (selectedAlbumIds.isNotEmpty()) LqColor.AccentBlue else LqColor.secondaryText(),
                                         fontSize = LqFont.Body,
                                         fontWeight = FontWeight.Medium
                                     )
@@ -504,7 +504,7 @@ internal fun AlbumBulkActionSheet(
 ) {
     val isDarkTheme = LocalIsDarkTheme.current
     val textColor = if (isDarkTheme) Color.White else Color(0xFF1C1C1E)
-    val secondaryTextColor = Color(0xFF8E8E93)
+    val secondaryTextColor = LqColor.secondaryText()
     val containerColor = if (isDarkTheme) TabulaColors.CatBlackLight else Color.White
     var checkExclude by remember { mutableStateOf(false) }
     var checkHide by remember { mutableStateOf(false) }
@@ -594,7 +594,7 @@ internal fun AlbumBulkActionSheet(
                 TextButton(onClick = onDismiss, modifier = Modifier.weight(1f)) {
                     Text(
                         text = "取消",
-                        color = Color(0xFF8E8E93),
+                        color = LqColor.secondaryText(),
                         fontSize = LqFont.Callout
                     )
                 }
@@ -605,7 +605,7 @@ internal fun AlbumBulkActionSheet(
                 ) {
                     Text(
                         text = "确定",
-                        color = if (checkExclude || checkHide) LqColor.AccentBlue else Color(0xFF8E8E93),
+                        color = if (checkExclude || checkHide) LqColor.AccentBlue else LqColor.secondaryText(),
                         fontSize = LqFont.Callout,
                         fontWeight = FontWeight.SemiBold
                     )

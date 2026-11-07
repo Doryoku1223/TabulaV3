@@ -201,7 +201,7 @@ fun SettingsScreen(
     val secondaryTextColor = when {
         isLiquidGlass -> TabulaColors.LiquidGlass.TextSecondary
         isDarkTheme -> Color(0xFF8E8E93)
-        else -> Color(0xFF8E8E93)
+        else -> LqColor.secondaryText()
     }
     
     // 品牌强调色
@@ -1128,7 +1128,7 @@ fun DisplaySettingsScreen(
             SettingsGroup(cardColor) {
                 SettingsSwitchItem(
                     icon = Icons.Outlined.Info,
-                    iconTint = Color(0xFF8E8E93), // Grey
+                    iconTint = LqColor.secondaryText(), // Grey
                     title = "显示拍摄时间与相册",
                     textColor = textColor,
                     checked = showCardMetadata,

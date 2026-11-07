@@ -142,7 +142,7 @@ fun NasOnlyCollectionScreen(onBack: () -> Unit) {
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("已忽略 ${vm.ignoredCount} 项（不再列出）", fontSize = LqFont.Caption, color = Color(0xFF8E8E93))
+                    Text("已忽略 ${vm.ignoredCount} 项（不再列出）", fontSize = LqFont.Caption, color = LqColor.secondaryText())
                     Box(Modifier.weight(1f))
                     Text(
                         "恢复",
@@ -159,7 +159,7 @@ fun NasOnlyCollectionScreen(onBack: () -> Unit) {
             com.tabula.v3.ui.components.BatchActionItem(
                 icon = androidx.compose.material.icons.Icons.Outlined.Block,
                 label = "忽略",
-                tint = Color(0xFF8E8E93),
+                tint = LqColor.secondaryText(),
                 onClick = { if (selected.isNotEmpty()) vm.ignoreIdentities(selected) }
             )
             com.tabula.v3.ui.components.BatchActionItem(
@@ -355,7 +355,7 @@ fun PhoneOnlyCollectionScreen(
                     Text(
                         "系统弹窗确认后才真正进回收站。",
                         fontSize = LqFont.Caption,
-                        color = Color(0xFF8E8E93),
+                        color = LqColor.secondaryText(),
                         modifier = Modifier.padding(top = 4.dp)
                     )
                 }
@@ -367,7 +367,7 @@ fun PhoneOnlyCollectionScreen(
             com.tabula.v3.ui.components.BatchActionItem(
                 icon = androidx.compose.material.icons.Icons.Outlined.Block,
                 label = "忽略",
-                tint = Color(0xFF8E8E93),
+                tint = LqColor.secondaryText(),
                 onClick = { if (selectedItems.isNotEmpty()) vm.ignoreIdentities(selected) }
             )
             // r231：多选批量分享（删除类动作继续排最后）。
@@ -390,14 +390,14 @@ fun PhoneOnlyCollectionScreen(
         thumbnail = { entry, thumbModifier ->
             val uri = byId[entry.id]?.uris?.firstOrNull()
             Box(
-                thumbModifier.background(Color(0xFF8E8E93).copy(alpha = 0.12f)),
+                thumbModifier.background(LqColor.secondaryText().copy(alpha = 0.12f)),
                 contentAlignment = Alignment.Center
             ) {
                 // 底图先放类型图标：本地 URI 解不出画面时是空白格的观感，比"加载失败"更让人以为丢了。
                 Icon(
                     Icons.Outlined.Image,
                     contentDescription = null,
-                    tint = Color(0xFF8E8E93)
+                    tint = LqColor.secondaryText()
                 )
                 if (uri != null) {
                     coil.compose.AsyncImage(

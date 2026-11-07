@@ -36,4 +36,13 @@ object LqColor {
      * 深色下对黑背景只有 1.92:1。目前实验室开关被强制 false，但这里不赌它一直是 false。
      */
     fun secondaryText(dark: Boolean): Color = if (dark) SecondaryTextDark else SecondaryTextLight
+
+    /**
+     * 组合作用域里的便捷取法：自己读当前主题，调用点不需要先拿 `isDarkTheme`。
+     *
+     * r262 用它把散落的 `LqColor.secondaryText()` 收成同一档 —— 那个值在浅色背景上只有 2.92:1，
+     * 低于小字 AA 门槛；这里换成 666666（浅色 5.15:1）/ B0B0B0（深色 7.85:1）。
+     */
+    @androidx.compose.runtime.Composable
+    fun secondaryText(): Color = secondaryText(LocalIsDarkTheme.current)
 }

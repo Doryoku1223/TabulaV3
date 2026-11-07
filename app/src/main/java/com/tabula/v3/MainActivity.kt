@@ -1498,7 +1498,7 @@ fun TabulaApp(
             backgroundColor = if (isDark) Color.Black else Color(0xFFF2F2F7),
             cardColor = if (isDark) Color(0xFF1C1C1E) else Color.White,
             textColor = if (isDark) Color.White else Color.Black,
-            secondaryTextColor = Color(0xFF8E8E93),
+            secondaryTextColor = LqColor.secondaryText(),
             accentColor = TabulaColors.EyeGold,
             showMotionBadges = showMotionBadges,
             playMotionSound = playMotionSound,
@@ -1538,7 +1538,7 @@ fun TabulaApp(
             backgroundColor = if (isDark) Color.Black else Color(0xFFF2F2F7),
             cardColor = if (isDark) Color(0xFF1C1C1E) else Color.White,
             textColor = if (isDark) Color.White else Color.Black,
-            secondaryTextColor = Color(0xFF8E8E93),
+            secondaryTextColor = LqColor.secondaryText(),
             fluidCloudEnabled = fluidCloudEnabled,
             onFluidCloudEnabledChange = { enabled ->
                 fluidCloudEnabled = enabled
@@ -1574,7 +1574,7 @@ fun TabulaApp(
             backgroundColor = if (isDark) Color.Black else Color(0xFFF2F2F7),
             cardColor = if (isDark) Color(0xFF1C1C1E) else Color.White,
             textColor = if (isDark) Color.White else Color.Black,
-            secondaryTextColor = Color(0xFF8E8E93),
+            secondaryTextColor = LqColor.secondaryText(),
             accentColor = TabulaColors.EyeGold,
             showDeleteConfirm = showDeleteConfirm,
             onShowDeleteConfirmChange = { enabled ->
@@ -1644,7 +1644,7 @@ fun TabulaApp(
             backgroundColor = if (isDark) Color.Black else Color(0xFFF2F2F7),
             cardColor = if (isDark) Color(0xFF1C1C1E) else Color.White,
             textColor = if (isDark) Color.White else Color.Black,
-            secondaryTextColor = Color(0xFF8E8E93),
+            secondaryTextColor = LqColor.secondaryText(),
             accentColor = TabulaColors.EyeGold,
             batchSize = currentBatchSize,
             onBatchSizeChange = { size ->

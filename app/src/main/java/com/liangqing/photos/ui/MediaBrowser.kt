@@ -537,7 +537,7 @@ fun ViewModeToggle(current: MediaViewMode, textColor: Color, onChange: (MediaVie
     Row(
         Modifier
             .clip(RoundedCornerShape(9.dp))
-            .background(Color(0xFF8E8E93).copy(alpha = 0.16f))
+            .background(LqColor.secondaryText().copy(alpha = 0.16f))
             .padding(2.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp)
     ) {

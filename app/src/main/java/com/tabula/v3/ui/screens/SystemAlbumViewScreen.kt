@@ -81,6 +81,7 @@ import com.liangqing.photos.ui.TimeBucket
 import com.liangqing.photos.ui.mimeFromName
 import com.tabula.v3.data.model.MediaClassification
 import com.tabula.v3.data.model.MediaFilter
+import com.tabula.v3.ui.theme.LqColor
 
 /**
  * 系统相册详情页
@@ -110,7 +111,7 @@ fun SystemAlbumViewScreen(
     val context = LocalContext.current
     val backgroundColor = if (isDarkTheme) Color.Black else Color(0xFFF2F2F7)
     val textColor = if (isDarkTheme) Color.White else Color(0xFF1C1C1E)
-    val secondaryTextColor = Color(0xFF8E8E93)
+    val secondaryTextColor = LqColor.secondaryText()
 
     var viewerState by remember { mutableStateOf<SwipeableViewerState?>(null) }
     // r179：下滑归类的待归类图与选图集弹窗开关

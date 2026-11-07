@@ -137,7 +137,7 @@ fun AlbumEditDialog(
     // 颜色
     val backgroundColor = if (isDarkTheme) Color(0xFF2C2C2E) else Color.White
     val textColor = if (isDarkTheme) Color.White else Color(0xFF1C1C1E)
-    val secondaryColor = Color(0xFF8E8E93)
+    val secondaryColor = LqColor.secondaryText()
     val inputBgColor = if (isDarkTheme) Color(0xFF3A3A3C) else Color(0xFFF2F2F7)
     val accentColor = LqColor.AccentBlue // iOS 蓝
     val errorColor = Color(0xFFFF3B30) // iOS 红
@@ -428,7 +428,7 @@ fun AlbumDeleteConfirmDialog(
         backgroundColor
     }
     val textColor = if (isDarkTheme) Color.White else Color(0xFF1C1C1E)
-    val secondaryColor = Color(0xFF8E8E93)
+    val secondaryColor = LqColor.secondaryText()
     val dangerColor = Color(0xFFFF3B30)
 
     Dialog(onDismissRequest = onDismiss) {

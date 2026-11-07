@@ -69,7 +69,7 @@ fun OtherAlbumsScreen(
     val backgroundColor = if (isDarkTheme) Color.Black else Color(0xFFF2F2F7)
     val cardColor = if (isDarkTheme) Color(0xFF1C1C1E) else Color.White
     val textColor = if (isDarkTheme) Color.White else Color.Black
-    val secondaryTextColor = Color(0xFF8E8E93)
+    val secondaryTextColor = LqColor.secondaryText()
     val accentColor = LqColor.AccentBlue
 
     val imageMap = androidx.compose.runtime.remember(allImages) { allImages.associateBy { it.id } }

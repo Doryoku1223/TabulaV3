@@ -578,7 +578,7 @@ fun AlbumCleanupScopePage(
     
     val containerColor = if (isDarkTheme) Color(0xFF1C1C1E) else Color.White
     val textColor = if (isDarkTheme) Color.White else TabulaColors.CatBlack
-    val secondaryTextColor = Color(0xFF8E8E93)
+    val secondaryTextColor = LqColor.secondaryText()
     val accentColor = LqColor.AccentBlue
 
     // r222：月份 Tab 选择的时间段持久化（重开 App 恢复；点「全部/清除」清空）。
@@ -1354,7 +1354,7 @@ private fun CleanupModeToggle(
     
     // 文字颜色
     val selectedTextColor = if (isDarkTheme) Color.White else Color.Black
-    val unselectedTextColor = Color(0xFF8E8E93)
+    val unselectedTextColor = LqColor.secondaryText()
     
     // 三个按钮的配置
     data class ToggleItem(

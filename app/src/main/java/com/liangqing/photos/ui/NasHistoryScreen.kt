@@ -49,6 +49,7 @@ import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.theme.TabulaColors
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import com.tabula.v3.ui.theme.LqColor
 
 /**
  * 「同步历史报告」（spec 198，方案 A）。
@@ -73,7 +74,7 @@ fun NasHistoryScreen(onBack: () -> Unit) {
         isDarkTheme -> Color.White
         else -> Color.Black
     }
-    val secondaryTextColor = Color(0xFF8E8E93)
+    val secondaryTextColor = LqColor.secondaryText()
 
     LaunchedEffect(Unit) { vm.refreshScanHistory() }
 

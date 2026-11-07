@@ -274,7 +274,7 @@ fun CollectionScreen(
     val backgroundColor = if (isDarkTheme) Color.Black else Color(0xFFF2F2F7)
     val cardColor = if (isDarkTheme) Color(0xFF1C1C1E) else Color.White
     val textColor = if (isDarkTheme) Color.White else Color.Black
-    val secondaryTextColor = Color(0xFF8E8E93)
+    val secondaryTextColor = LqColor.secondaryText()
 
     var mode by remember { mutableStateOf(MediaViewMode.GRID) }
     var columns by remember { mutableStateOf(3) }
@@ -561,7 +561,7 @@ internal fun <T> FilterChipMenu(
     Row(
         Modifier
             .clip(RoundedCornerShape(9.dp))
-            .background(if (active) LqColor.AccentBlue else Color(0xFF8E8E93).copy(alpha = 0.18f))
+            .background(if (active) LqColor.AccentBlue else LqColor.secondaryText().copy(alpha = 0.18f))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { expanded = true }
             .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically
