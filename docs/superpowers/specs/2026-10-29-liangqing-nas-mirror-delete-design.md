@@ -4949,3 +4949,33 @@ r258 **之前**创建的用户图集没有来源标记，解码为 `false`。如
 - `aapt2` 包内 **230 / 0.53.82-liangqing**；全量 dexdump 最高仍 **239（DeckScreenKt，未触碰）**，
   `AlbumManager$refreshAlbumsFromSystem$2` 38、新策略类 13。
 - 出货包 `两清-r258-图库僵尸空图集来源标记-0.53.82.apk`；真机与模拟器都装 230。
+
+
+### 追问：为什么同一个文件夹会出现 `Camera` 与 `camera` 两个相册？（2026-11-07 补测）
+用户接着问「我手机上找不到 camera 这个文件夹，但第三方 app 能刷出来」。四层实测给出的答案是**机制**，不是脏数据：
+
+1. **内部存储大小写不敏感**（实测）：真机 `ls /sdcard/DCIM/camera`（小写）列出 **18027 条**，与 `Camera` 完全同一个目录；
+   模拟器上 `mkdir /sdcard/DCIM/camera` 直接报 **`File exists`**，`ls -1d /sdcard/DCIM/*amera*` 只有 `/sdcard/DCIM/Camera`。
+   ⇒ **物理上从来没有第二个文件夹**，规范名是 `Camera`。所以文件管理器里"找不到 camera"是对的。
+2. **但 MediaStore 的 bucket 按"当初写进库的那串路径"分组，不按解析后的真实目录**。只要有一行记录的路径拼成 `DCIM/camera/`，
+   就会多出一枚叫 `camera` 的相册，指向同一个物理目录。
+3. **他手机上现在就有活样本**（不是推断，是本次 `content query` 的结果）：
+   | relative_path | bucket_display_name | 行数 |
+   |---|---|---|
+   | `Pictures/` | `Pictures` | 163 |
+   | `Pictures/JDImage/pictures/` | `pictures` | 5 |
+   | `Pictures/jdimage/pictures/` | `pictures` | 2（**同一目录被两种大小写写过**） |
+   | 含 `QQ_Images/` 的行 | `QQ_Images` | 1 |
+   | 含 `qq_images/` 的行 | `qq_images` | 1（**两个只差大小写的 bucket 同时活着**） |
+4. **`camera` 是怎么进两清元数据的**：`album_usage.json` 的 `manualLocks` 里有 `"camera"`，且元数据里它 `order:13`
+   ⇒ 来自一次**拖动排序**（`reorderAlbums` 把当时可见的每一个相册名都写进元数据与锁定表，系统 bucket 名也不例外）。
+   锁定值语义是**到期时间**（`AlbumUsageTracker.kt:263` `now + lockDurationMs - index`），实测这批到期于 2026-11-12 10:27:36，
+   按默认锁定期 7 天（`AppPreferences.kt:377`）倒推 ⇒ 拖动发生在 **2026-11-05 10:27**。
+   也就是说**当时 MediaStore 确实在报一个小写 `camera` bucket**；后来那些行消失（删照片 / 按规范路径重新入库），
+   bucket 没了，名字却被钉在元数据里 —— 就成了 r258 那枚 `0 张` 僵尸。
+5. **第三方 app 还能刷出来**的三种可能（本次只排除了两清自己这一路）：① 读自己的扫描缓存/数据库；
+   ② 查的是别的卷或视频表（本次 images 28349 行 + videos 598 行里 `bucket_display_name=camera` **0 行**）；
+   ③ MediaProvider 仍留着旧 `bucket_id` 而行已删。**③ 是否成立未验**（要触发一次重扫或重启才能确认，属待验项，不当结论写）。
+6. **残留要不要清**：`manualLocks` 里那条 `camera` 不用清 —— 排序打分只按 id 查（`AlbumUsageTracker.kt:156`/`:318`），
+   相册不存在就查不到，既不会复活瓦片也不会报错。
+
