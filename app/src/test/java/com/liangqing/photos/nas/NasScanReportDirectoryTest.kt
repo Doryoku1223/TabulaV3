@@ -67,6 +67,26 @@ class NasScanReportDirectoryTest {
     }
 
     @Test
+    fun `名单超出上限被截断时标题要说明只列出了多少项`() {
+        val groups = NasScanReport.directoryDetails(
+            row(prunedDirs = NasScanReport.encodeList((1..600).map { "dir/$it" }), dirsPruned = 600)
+        )
+
+        assertEquals(NasScanReport.MAX_LIST_ITEMS, groups[0].second.size)
+        assertTrue(groups[0].first.contains("只列出前 ${NasScanReport.MAX_LIST_ITEMS} 项"))
+    }
+
+    @Test
+    fun `名单没超出上限时不写只列出前几项`() {
+        val groups = NasScanReport.directoryDetails(
+            row(prunedDirs = "A\nB", problemItems = "x", dirsPruned = 2, problems = 1)
+        )
+
+        assertFalse(groups[0].first.contains("只列出前"))
+        assertFalse(groups[1].first.contains("只列出前"))
+    }
+
+    @Test
     fun `本轮本来就没有问题项时不误标旧记录`() {
         val groups = NasScanReport.directoryDetails(row(dirsPruned = 0, problems = 0))
 

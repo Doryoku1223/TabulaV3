@@ -107,17 +107,21 @@ object NasScanReport {
     fun directoryDetails(row: NasScanReportRow): List<Pair<String, List<String>>> {
         // 空名单有两种完全不同的含义：本轮本来就 0 项，或旧行（Migration 3→4 前）没存名单。
         // 只有「记了数量 > 0 却没名单」才是旧记录缺数据；否则别把正常的一轮说成"资料不全"。
-        val prunedTitle = buildString {
-            append("跳过的未变目录（${row.dirsPruned} 个）")
-            if (row.dirsPruned > 0 && row.prunedDirs.isBlank()) append(" · 旧记录没有名单")
-        }
-        val problemTitle = buildString {
-            append("读不出来的项（${row.problems} 项）")
-            if (row.problems > 0 && row.problemItems.isBlank()) append(" · 旧记录没有名单")
-        }
-        return listOf(
-            prunedTitle to decodeList(row.prunedDirs),
-            problemTitle to decodeList(row.problemItems)
-        )
+        val prunedItems = decodeList(row.prunedDirs)
+        val problemItems = decodeList(row.problemItems)
+        val prunedTitle = "跳过的未变目录（${row.dirsPruned} 个）" + listCaveat(prunedItems, row.dirsPruned)
+        val problemTitle = "读不出来的项（${row.problems} 项）" + listCaveat(problemItems, row.problems)
+        return listOf(prunedTitle to prunedItems, problemTitle to problemItems)
+    }
+
+    /**
+     * 名单只有存下来的这部分时该怎么说：
+     * 记了数量却一条名单都没有 = 旧记录没存；存的数量少于当时的总数 = 被 [MAX_LIST_ITEMS] 截断。
+     * 截断必须写在标题上，否则「（3156 个）」配 500 行列表会被读成"名单就这么全"。
+     */
+    private fun listCaveat(items: List<String>, recorded: Int): String = when {
+        items.isEmpty() && recorded > 0 -> " · 旧记录没有名单"
+        items.isNotEmpty() && items.size < recorded -> " · 只列出前 ${items.size} 项"
+        else -> ""
     }
 }
