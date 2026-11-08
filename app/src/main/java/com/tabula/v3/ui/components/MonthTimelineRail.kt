@@ -1,10 +1,7 @@
 package com.tabula.v3.ui.components
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
@@ -38,15 +35,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * r282/r283（用户拍板 V4c）：宫格滚动指示小图标 + 拖动时两行时间/地点药丸。
+ * r284（用户拍板）：**常驻**滚动条——交互大简化。
  *
- * - **滚动宫格时**右缘浮现一枚**半透明小图标**（24dp 圆角方块 + 三道白握点），垂直位置 =
- *   当前可视月在全部月份里的比例；停止滚动 1s 后淡出（显隐 = [iconVisible] 显式布尔，
- *   由 [currentMonthIndex] 的变化驱动——r283 教训：奇偶 tick 法在快速滚动时落点随机）；
- * - **按住小图标上下拖** → 高亮月跟随手指、[onScrubTo] 实时跳月，同时 thumb 旁浮现
- *   **两行药丸**：第一行时间、第二行地点（[placeFor] 返回 null/空 = 该月无定位，
- *   **地点行整体省略、药丸只有时间一行**，不留空位）；
- * - 单击小图标任意位置 = 跳到对应比例的月份。
+ * - 滚动条固定在右缘垂直居中，**始终可见**、不随宫格滚动移动（r283 的"滚动显影 1s 淡出"
+ *   在几万张、同月滚几十页时等于消失——用户明确否定该逻辑）；
+ * - **按住滚动条上下拖**才动：高亮月跟随手指、[onScrubTo] 实时跳月，滚动条本体跟随手指、
+ *   旁边浮现**两行药丸**（第一行时间、第二行地点；[placeFor] null/空 = 无定位，
+ *   **地点行整体省略、药丸只有时间一行**）；松手滚动条回居中、药丸消失；
+ * - 命中区域只有滚动条本体（16×64dp），不挡宫格瓦片的点击。
  *
  * 月份跨度 ≥3 才由调用方挂载；回调一律走 [rememberUpdatedState]——
  * pointerInput 的 key 放 lambda/每次重组重建的 List，都会在拖动中掐断手势（r281/r282 教训）。
@@ -56,8 +52,6 @@ fun MonthTimelineRail(
     months: List<Int>,
     labelFor: (Int) -> String,
     enabledFor: (Int) -> Boolean,
-    /** 当前可视月在 [months] 里的序号；-1 = 未知。 */
-    currentMonthIndex: Int,
     /** 该月地点（页面缓存查询）；null / 空串 = 无定位 → 药丸只显示时间一行。 */
     placeFor: (Int) -> String?,
     onScrubTo: (Int) -> Unit,
@@ -71,36 +65,14 @@ fun MonthTimelineRail(
     val railHeight = with(LocalDensity.current) { railHeightPx.toDp() }
     var dragging by remember { mutableStateOf(false) }
     var dragIndex by remember { mutableIntStateOf(-1) }
-    var iconVisible by remember { mutableStateOf(false) }
-    var hideJob by remember { mutableStateOf<Job?>(null) }
+    var dragY by remember { mutableFloatStateOf(0f) }
+    var scrubJob by remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
 
-    fun scheduleIconHide() {
-        hideJob?.cancel()
-        hideJob = scope.launch {
-            delay(1000)
-            iconVisible = false
-        }
-    }
-
-    // 滚动中（currentMonthIndex 变化）→ 显影 1s 后淡出；拖动中常显。
-    androidx.compose.runtime.LaunchedEffect(currentMonthIndex) {
-        if (currentMonthIndex < 0) return@LaunchedEffect
-        hideJob?.cancel()
-        iconVisible = true
-        scheduleIconHide()
-    }
-
-    val alpha by animateFloatAsState(
-        targetValue = if (dragging || iconVisible) 1f else 0f,
-        animationSpec = tween(durationMillis = 180),
-        label = "tl_icon_alpha"
-    )
-
-    fun idxAtFrac(frac: Float): Int? {
+    fun idxAtY(y: Float): Int? {
         val list = monthsState.value
-        if (list.isEmpty()) return null
-        val raw = (frac * list.size).toInt().coerceIn(0, list.size - 1)
+        if (list.isEmpty() || railHeightPx <= 0f) return null
+        val raw = (y / railHeightPx * list.size).toInt().coerceIn(0, list.size - 1)
         if (enabledForState.value(raw)) return raw
         var best: Int? = null
         var bestDist = Int.MAX_VALUE
@@ -115,60 +87,60 @@ fun MonthTimelineRail(
         return best
     }
 
-    val activeIndex = if (dragging) dragIndex else currentMonthIndex
-    val frac = if (activeIndex in months.indices) {
-        (activeIndex + 0.5f) / months.size
-    } else {
-        0.5f
-    }
-
     Box(
         modifier
             .onSizeChanged { railHeightPx = it.height.toFloat() }
     ) {
-        // 小图标（拖动手柄 + 滚动指示）。
+        // 常驻滚动条：右缘垂直居中，拖动时跟随手指。
+        val dragOffsetY = if (dragging) {
+            // 手指 y 相对 rail 中心，夹在轨道范围内（留出半根滚动条）。
+            val half = (railHeight - 64.dp) / 2
+            (dragY.dp - railHeight / 2).coerceIn(-half, half)
+        } else {
+            0.dp
+        }
         Box(
             Modifier
                 .align(Alignment.CenterEnd)
-                .offset(y = (railHeight - 48.dp) * (frac - 0.5f))
-                .alpha(alpha)
-                .padding(end = 6.dp)
-                .size(24.dp)
+                .offset(y = dragOffsetY)
+                .padding(end = 5.dp)
+                .size(width = 16.dp, height = 64.dp)
+                .alpha(if (dragging) 0.85f else 0.6f)
                 .background(
-                    Color(0xFF78787A).copy(alpha = if (dragging) 0.6f else 0.42f),
+                    Color(0xFF78787A).copy(alpha = if (dragging) 0.8f else 0.55f),
                     RoundedCornerShape(8.dp)
                 )
-                .pointerInput(months) {
-                    detectTapGestures { offset ->
-                        val fracTap = offset.y / railHeightPx.coerceAtLeast(1f)
-                        idxAtFrac(fracTap)?.let { onScrubToState.value(it) }
-                    }
-                }
                 .pointerInput(months) {
                     detectDragGestures(
                         onDragStart = { offset ->
                             dragging = true
-                            hideJob?.cancel()
-                            val fracDown = offset.y / railHeightPx.coerceAtLeast(1f)
-                            dragIndex = idxAtFrac(fracDown) ?: currentMonthIndex
+                            dragY = offset.y
+                            idxAtY(offset.y)?.let {
+                                dragIndex = it
+                                onScrubToState.value(it)
+                            }
                         },
                         onDrag = { change, _ ->
                             change.consume()
-                            val fracDrag = change.position.y / railHeightPx.coerceAtLeast(1f)
-                            idxAtFrac(fracDrag)?.let {
+                            dragY = change.position.y
+                            idxAtY(change.position.y)?.let {
                                 if (it != dragIndex) {
                                     dragIndex = it
-                                    onScrubToState.value(it)
+                                    // 拖动跳月走防抖：每月界只发一次（scrubJob 串行化）。
+                                    scrubJob?.cancel()
+                                    scrubJob = scope.launch {
+                                        onScrubToState.value(it)
+                                    }
                                 }
                             }
                         },
                         onDragEnd = {
                             dragging = false
-                            scheduleIconHide()
+                            dragIndex = -1
                         },
                         onDragCancel = {
                             dragging = false
-                            scheduleIconHide()
+                            dragIndex = -1
                         }
                     )
                 }
@@ -178,25 +150,27 @@ fun MonthTimelineRail(
                 Box(
                     Modifier
                         .align(Alignment.Center)
-                        .offset(y = ((i - 1) * 5).dp)
-                        .width(12.dp)
-                        .height(2.dp)
-                        .background(Color.White.copy(alpha = 0.9f), RoundedCornerShape(1.dp))
+                        .offset(y = ((i - 1) * 6).dp)
+                        .width(10.dp)
+                        .height(2.5.dp)
+                        .background(Color.White.copy(alpha = 0.92f), RoundedCornerShape(2.dp))
                 )
             }
         }
 
-        // 拖动中的两行药丸（时间 / 地点；无定位 → 只有时间一行）。
-        if (dragging && activeIndex in months.indices) {
-            val mk = months[activeIndex]
+        // 拖动中的两行药丸（时间 / 地点；无定位 → 只有时间一行），跟随手指。
+        if (dragging && dragIndex in monthsState.value.indices) {
+            val mk = monthsState.value[dragIndex]
             val place = placeFor(mk)?.takeIf { it.isNotBlank() }
+            val half = (railHeight - 64.dp) / 2
+            val pillOffsetY = (dragY.dp - railHeight / 2).coerceIn(-half, half)
             Column(
                 Modifier
                     .align(Alignment.CenterEnd)
-                    .offset(y = (railHeight - 48.dp) * (frac - 0.5f))
-                    .padding(end = 40.dp)
+                    .offset(y = pillOffsetY)
+                    .padding(end = 30.dp)
                     .background(
-                        Color(0xFFFFFFFF).copy(alpha = 0.94f),
+                        Color(0xFFFFFFFF).copy(alpha = 0.95f),
                         RoundedCornerShape(14.dp)
                     )
                     .padding(horizontal = 14.dp, vertical = 8.dp)

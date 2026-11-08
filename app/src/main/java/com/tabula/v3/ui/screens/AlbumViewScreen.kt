@@ -1290,7 +1290,7 @@ private fun AlbumContentView(
                     months = timelineMonths,
                     labelFor = { mk -> MonthTimelinePolicy.label(mk, java.time.YearMonth.now().year) },
                     enabledFor = { mk -> monthIndexMap.containsKey(mk) },
-                    currentMonthIndex = currentMonthIndex,
+
                     placeFor = { mk -> monthPlaceCache[mk] },
                     onScrubTo = { idx ->
                         monthIndexMap[timelineMonths[idx]]?.let { target ->

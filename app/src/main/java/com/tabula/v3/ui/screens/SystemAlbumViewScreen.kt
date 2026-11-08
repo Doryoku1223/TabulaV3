@@ -332,7 +332,7 @@ fun SystemAlbumViewScreen(
                     enabledFor = { mk ->
                         visibleImages.any { MonthTimelinePolicy.monthKey(it.dateModified) == mk }
                     },
-                    currentMonthIndex = currentMonthIndex,
+
                     placeFor = { mk -> monthPlaceCache[mk] },
                     onScrubTo = { idx ->
                         val key = timelineMonths[idx]
