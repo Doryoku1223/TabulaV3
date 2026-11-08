@@ -247,6 +247,7 @@ fun SystemAlbumViewScreen(
             var scrollInfoMonth by remember { mutableIntStateOf(-1) }
             var scrollInfoHideJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
             val monthPlaceCache = remember { mutableStateMapOf<Int, String>() }
+            var scrubLines by remember { mutableStateOf<List<String>>(emptyList()) }
             LaunchedEffect(currentMonthIndex, timelineMonths) {
     if (currentMonthIndex < 0 || timelineMonths.isEmpty()) return@LaunchedEffect
     scrollInfoMonth = currentMonthIndex
@@ -327,22 +328,28 @@ fun SystemAlbumViewScreen(
             // r278（方案三/六）：右侧月度时间轴（无分组头，月份 → visibleImages 序号直查）。
             if (timelineMonths.size >= 3) {
                 MonthTimelineRail(
-                    months = timelineMonths,
-                    labelFor = { mk -> MonthTimelinePolicy.label(mk, java.time.YearMonth.now().year) },
-                    enabledFor = { mk ->
-                        visibleImages.any { MonthTimelinePolicy.monthKey(it.dateModified) == mk }
+                    onScrub = { frac ->
+                        val total = gridState.layoutInfo.totalItemsCount
+                        if (total > 0) {
+                            val target = (frac * (total - 1)).toInt().coerceIn(0, total - 1)
+                            gridScope.launch { gridState.scrollToItem(target) }
+                            val img = visibleImages.getOrNull(target)
+                            if (img != null) {
+                                val mk = MonthTimelinePolicy.monthKey(img.dateModified)
+                                val place = monthPlaceCache[mk]?.takeIf { it.isNotBlank() }
+                                scrubLines = listOf(
+                                    MonthTimelinePolicy.label(mk, java.time.YearMonth.now().year)
+                                ) + (place?.let { listOf(it) } ?: emptyList())
+                            } else {
+                                scrubLines = emptyList()
+                            }
+                        }
                     },
-
-                    placeFor = { mk -> monthPlaceCache[mk] },
-                    onScrubTo = { idx ->
-                        val key = timelineMonths[idx]
-                        val target = visibleImages.indexOfFirst { MonthTimelinePolicy.monthKey(it.dateModified) == key }
-                        if (target >= 0) gridScope.launch { gridState.scrollToItem(target) }
-                    },
+                    scrubLines = scrubLines,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .fillMaxHeight()
-                        .padding(top = 60.dp)
+                        .padding(top = 60.dp, bottom = 240.dp)
                 )
             }
 

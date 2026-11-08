@@ -488,6 +488,7 @@ private fun AlbumContentView(
 
     // 筛选/排序/视图变化时重置 grid state，直接从顶部开始
     val gridState = remember(filter, sort, viewMode, gridColumns) { LazyGridState() }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     val pageScope = rememberCoroutineScope()
 
     // 深扫类型（实况/屏幕录制）只在选中它们时才查缓存：上万张逐条查库不值得。
@@ -540,6 +541,15 @@ private fun AlbumContentView(
     }
     val currentMonthIndex by remember(tileMonthsByIndex, timelineMonths) {
         derivedStateOf {
+            // r288：列表模式走 listState（同月直查），宫格走 gridState。
+            if (viewMode == MediaViewMode.LIST) {
+                val lInfo = listState.layoutInfo.visibleItemsInfo.firstOrNull()
+                    ?: return@derivedStateOf -1
+                val lImg = sortedImages.getOrNull(lInfo.index)
+                    ?: return@derivedStateOf -1
+                return@derivedStateOf timelineMonths.indexOf(
+                    MonthTimelinePolicy.monthKey(lImg.dateModified))
+            }
             val info = gridState.layoutInfo.visibleItemsInfo
                 .firstOrNull { tileMonthsByIndex.getOrNull(it.index) != null }
                 ?: return@derivedStateOf -1
@@ -550,7 +560,7 @@ private fun AlbumContentView(
     var scrollInfoHideJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     val monthPlaceCache = remember { androidx.compose.runtime.mutableStateMapOf<Int, String>() }
     // r285：只要宫格在滚动就持续显示「时间 · 地点」，停止 1s 后淡出（同月滚几十页也持续显示）。
-    val isScrolling by remember { derivedStateOf { gridState.isScrollInProgress } }
+    val isScrolling by remember { derivedStateOf { if (viewMode == MediaViewMode.LIST) listState.isScrollInProgress else gridState.isScrollInProgress } }
     LaunchedEffect(isScrolling) {
         if (isScrolling) {
             scrollInfoVisible = true
@@ -565,6 +575,7 @@ private fun AlbumContentView(
     }
 
     var placeLookupMonth by remember { mutableStateOf<Int?>(null) }
+    var scrubLines by remember { mutableStateOf<List<String>>(emptyList()) }
     LaunchedEffect(currentMonthIndex, timelineMonths, sortedImages) {
         val idx = currentMonthIndex
         if (idx < 0) return@LaunchedEffect
@@ -754,8 +765,8 @@ private fun AlbumContentView(
                         indication = null
                     ) {
                         // r287：点顶部固定区（标题/统计）同样回最新照片，与右侧切换行一致。
-                        if (gridState.firstVisibleItemIndex > 0) {
-                            pageScope.launch { gridState.animateScrollToItem(0) }
+                        if ((if (viewMode == MediaViewMode.LIST) listState.firstVisibleItemIndex else gridState.firstVisibleItemIndex) > 0) {
+                            pageScope.launch { if (viewMode == MediaViewMode.LIST) listState.animateScrollToItem(0) else gridState.animateScrollToItem(0) }
                         }
                     }) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -803,11 +814,11 @@ private fun AlbumContentView(
                     // r282：点顶部空白区回最新照片（已滚动过才响应，防误触）。
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = if (gridState.firstVisibleItemIndex > 0) Modifier.clickable(
+                        modifier = if ((if (viewMode == MediaViewMode.LIST) listState.firstVisibleItemIndex else gridState.firstVisibleItemIndex) > 0) Modifier.clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null
                         ) {
-                            pageScope.launch { gridState.animateScrollToItem(0) }
+                            pageScope.launch { if (viewMode == MediaViewMode.LIST) listState.animateScrollToItem(0) else gridState.animateScrollToItem(0) }
                         } else Modifier
                     ) {
                         // 宫格/列表切换：与四清单页同一枚构件
@@ -1057,6 +1068,7 @@ private fun AlbumContentView(
             } else if (viewMode == MediaViewMode.LIST) {
                 // 列表模式：与四清单页的列表同一观感（56dp 缩略图 + 名称 + 大小/日期 + 勾选）。
                 androidx.compose.foundation.lazy.LazyColumn(
+                    state = listState,
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxSize()
@@ -1297,21 +1309,36 @@ private fun AlbumContentView(
 
             // r278（方案三/六）：右侧月度时间轴——单击跳月，长按（可拖）松手「只看这月」。
             if (!isSelectionMode && timelineMonths.size >= 3) {
+                val railScope = gridScope
                 MonthTimelineRail(
-                    months = timelineMonths,
-                    labelFor = { mk -> MonthTimelinePolicy.label(mk, java.time.YearMonth.now().year) },
-                    enabledFor = { mk -> monthIndexMap.containsKey(mk) },
-
-                    placeFor = { mk -> monthPlaceCache[mk] },
-                    onScrubTo = { idx ->
-                        monthIndexMap[timelineMonths[idx]]?.let { target ->
-                            gridScope.launch { gridState.scrollToItem(target) }
+                    onScrub = { frac ->
+                        val total = gridState.layoutInfo.totalItemsCount
+                        if (total > 0) {
+                            val target = (frac * (total - 1)).toInt().coerceIn(0, total - 1)
+                            railScope.launch { gridState.scrollToItem(target) }
+                            // 药丸内容：目标位置所在月 + 地点
+                            val mk = tileMonthsByIndex.getOrNull(target)
+                            if (mk != null) {
+                                val place = monthPlaceCache[mk]?.takeIf { it.isNotBlank() }
+                                scrubLines = listOf(
+                                    MonthTimelinePolicy.label(mk, java.time.YearMonth.now().year)
+                                ) + (place?.let { listOf(it) } ?: emptyList())
+                            } else {
+                                scrubLines = emptyList()
+                            }
+                            scrollInfoVisible = true
+                            scrollInfoHideJob?.cancel()
+                            scrollInfoHideJob = railScope.launch {
+                                kotlinx.coroutines.delay(1000)
+                                scrollInfoVisible = false
+                            }
                         }
                     },
+                    scrubLines = scrubLines,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .fillMaxHeight()
-                        .padding(top = 60.dp)
+                        .padding(top = 60.dp, bottom = 240.dp)
                 )
             }
 
