@@ -61,7 +61,8 @@ fun MonthTimelineRail(
     val trackHeight = railHeight - thumbHeight
     // 拖动中拇指跟随手指（映射到轨道范围）；平时停靠顶部。
     val thumbTop = if (dragging) trackHeight * dragFrac else 0.dp
-    val pillTop = (trackHeight * dragFrac).coerceIn(0.dp, railHeight - 130.dp)
+    // r289：首组合 railHeightPx=0 → trackHeight 负 → coerceIn 空区间崩溃（r286 同类漏网）。
+    val pillTop = if (railHeightPx <= 0f) 0.dp else (trackHeight * dragFrac).coerceIn(0.dp, railHeight - 130.dp)
 
     Box(
         modifier

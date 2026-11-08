@@ -6048,3 +6048,12 @@ dump 读到「全局 / 图集 / 时间 / NAS / 筛选 / 已扫 13325 项 / 重�
   3. **列表模式回顶+滚动信息**：AlbumViewScreen 的列表 LazyColumn 挂 `state = listState`（此前无 state→firstVisibleItemIndex 恒 0→回顶 clickable 不挂）；`currentMonthIndex`/`isScrolling`/回顶三处改 **mode-aware**（LIST 走 listState，GRID 走 gridState）。
 - **门禁**：GATE PASS **887/0/0/8**、`aapt2` **260 / 0.54.12-liangqing** 一致；出货包 `两清-r288-列表模式回顶与滚动信息-0.54.12.apk`（旧包不删）；真机+模拟器装 260。
 - ⚠️ 待用户真机复验：比例拖动手感、列表模式回顶/滚动信息。
+
+## 289（2026-11-08）r289 / r288 真机闪退：pillTop coerceIn 空区间——r286 同类漏网全量守卫（261/0.54.13）
+
+- **用户真机报障**：258 装后进相册又闪退。真机 logcat 实锤：
+  `Cannot coerce value to an empty range: maximum -130.0.dp is less than minimum 0.0.dp` at `MonthTimelineRail.kt:64`。
+- **根因**：r286 修了 `pillTop` 的 `railHeight - 60.dp` 一处，但 r288 重写后新的 `pillTop = (trackHeight * dragFrac).coerceIn(0.dp, railHeight - 130.dp)` 又引入了同类问题——首组合 `railHeightPx = 0` → `railHeight = 0.dp` → `trackHeight = -54.dp` → `railHeight - 130.dp = -130.dp` → 空区间。**每个依赖 onSizeChanged 尺寸状态的 coerceIn 都必须先判零**——r283 修一处、r286 修一处、r288 重写又引入一处，漏斗式打地鼠的根因是守卫散在各行而没有在状态声明处统一收敛。
+- **修法**：`pillTop` 加 `railHeightPx <= 0f → 0.dp` 守卫。全文件 coerceIn 逐条核对：line 65（pillTop，已守卫 ✓）、line 74/80（frac，已 `coerceAtLeast(1f)` ✓）——**无第四处**。
+- **门禁**：GATE PASS **887/0/0/8**、`aapt2` **261 / 0.54.13-liangqing** 一致；出货包 `两清-r289-同源闪退全量守卫-0.54.13.apk`（旧包不删）；**真机 + 模拟器装 261**。
+- **教训（升级版）**：**`remember { mutableFloatStateOf(0f) }` + `onSizeChanged` 的尺寸状态模式，所有依赖它的 Dp 运算都必须在状态声明处统一判零**——而不是在每个使用点打补丁（r283/r286/r288 三连的根因）。下次新文件引入 `onSizeChanged` 尺寸时，声明处就写好 `val measured: Boolean` 守卫。
