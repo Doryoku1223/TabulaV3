@@ -87,8 +87,8 @@ private fun rememberImageBadges(
     image: ImageFile?,
     showHdr: Boolean,
     showMotion: Boolean
-): List<String> {
-    if (image == null) return emptyList()
+): com.tabula.v3.ui.components.MediaBadgeInfo {
+    if (image == null) return com.tabula.v3.ui.components.MediaBadgeInfo(emptyList(), false)
 
     val features = rememberImageFeatures(
         image = image,
@@ -96,15 +96,16 @@ private fun rememberImageBadges(
         enableMotion = showMotion
     )
 
+    // r277 方案 B：Live 不再进文字方签列表（改卡片右上角同心圆小徽标），只留 HDR。
     val badges = mutableListOf<String>()
     if (showHdr && features?.isHdr == true) {
         badges.add("HDR")
     }
-    if (showMotion && features?.isMotionPhoto == true) {
-        badges.add("Live")
-    }
 
-    return badges
+    return com.tabula.v3.ui.components.MediaBadgeInfo(
+        textBadges = badges,
+        isLive = showMotion && features?.isMotionPhoto == true
+    )
 }
 
 /**
@@ -1077,6 +1078,7 @@ fun SwipeableCardStack(
         // 只有当有前一张图片时才显示，少量图片时不显示 Placeholder 避免视觉混乱
         if (prevImage != null && hasPrev) {
             key(prevImage.id) {
+                val badgeInfo1 = rememberImageBadges(prevImage, showHdrBadges, showMotionBadges)
                 ImageCard(
                     imageFile = prevImage,
                     modifier = Modifier
@@ -1092,7 +1094,8 @@ fun SwipeableCardStack(
                         },
                     cornerRadius = 16.dp,
                     elevation = 4.dp,
-                    badges = rememberImageBadges(prevImage, showHdrBadges, showMotionBadges)
+                    badges = badgeInfo1.textBadges,
+                    isLive = badgeInfo1.isLive
                 )
             }
         } else if (images.size >= 3) {
@@ -1118,6 +1121,7 @@ fun SwipeableCardStack(
         // 只有当有下一张图片时才显示，少量图片时不显示 Placeholder
         if (nextImage != null && hasNext) {
             key(nextImage.id) {
+                val badgeInfo2 = rememberImageBadges(nextImage, showHdrBadges, showMotionBadges)
                 ImageCard(
                     imageFile = nextImage,
                     modifier = Modifier
@@ -1133,7 +1137,8 @@ fun SwipeableCardStack(
                         },
                     cornerRadius = 16.dp,
                     elevation = 6.dp,
-                    badges = rememberImageBadges(nextImage, showHdrBadges, showMotionBadges)
+                    badges = badgeInfo2.textBadges,
+                    isLive = badgeInfo2.isLive
                 )
             }
         } else if (images.size >= 3) {
@@ -1160,6 +1165,7 @@ fun SwipeableCardStack(
             key(currentImage.id) {
                 val velocityTracker = remember { VelocityTracker() }
 
+                val badgeInfo3 = rememberImageBadges(currentImage, showHdrBadges, showMotionBadges)
                 ImageCard(
                     imageFile = currentImage,
                     modifier = Modifier
@@ -1577,7 +1583,8 @@ fun SwipeableCardStack(
                         },
                     cornerRadius = 16.dp,
                     elevation = 8.dp,
-                    badges = rememberImageBadges(currentImage, showHdrBadges, showMotionBadges),
+                    badges = badgeInfo3.textBadges,
+                    isLive = badgeInfo3.isLive,
                     metadataLines = rememberCardMetadataLines(
                         currentImage, showCardMetadata, showCardLocation
                     ),
@@ -2611,6 +2618,7 @@ private fun DrawModeCardStack(
         // 收牌过渡时：中卡正在滑到左侧，由 recallTransitionCenter 控制，此时新左卡（旧中卡）不显示
         if (leftCard != null && !isDrawTransitioning && !isRecallTransitioning) {
             key(leftCard.id) {
+                val badgeInfo4 = rememberImageBadges(leftCard, showHdrBadges, showMotionBadges)
                 ImageCard(
                     imageFile = leftCard,
                     modifier = Modifier
@@ -2632,7 +2640,8 @@ private fun DrawModeCardStack(
                         },
                     cornerRadius = 16.dp,
                     elevation = 4.dp,
-                    badges = rememberImageBadges(leftCard, showHdrBadges, showMotionBadges)
+                    badges = badgeInfo4.textBadges,
+                    isLive = badgeInfo4.isLive
                 )
             }
         } else if (leftCard == null && !isDrawTransitioning && !isRecallTransitioning && images.size >= 3) {
@@ -2658,6 +2667,7 @@ private fun DrawModeCardStack(
         // ========== 发牌过渡时：旧左卡正在补位到中间 ==========
         if (isDrawTransitioning && transitionLeftCard != null) {
             key("incoming_${transitionLeftCard!!.id}") {
+                val badgeInfo5 = rememberImageBadges(transitionLeftCard!!, showHdrBadges, showMotionBadges)
                 ImageCard(
                     imageFile = transitionLeftCard!!,
                     modifier = Modifier
@@ -2674,7 +2684,8 @@ private fun DrawModeCardStack(
                         },
                     cornerRadius = 16.dp,
                     elevation = 6.dp,
-                    badges = rememberImageBadges(transitionLeftCard!!, showHdrBadges, showMotionBadges)
+                    badges = badgeInfo5.textBadges,
+                    isLive = badgeInfo5.isLive
                 )
             }
         }
@@ -2682,6 +2693,7 @@ private fun DrawModeCardStack(
         // ========== 发牌过渡时：旧中卡正在飞出 ==========
         if (isDrawTransitioning && exitingCenterCard != null) {
             key("exiting_center_${exitingCenterCard!!.id}") {
+                val badgeInfo6 = rememberImageBadges(exitingCenterCard!!, showHdrBadges, showMotionBadges)
                 ImageCard(
                     imageFile = exitingCenterCard!!,
                     modifier = Modifier
@@ -2696,7 +2708,8 @@ private fun DrawModeCardStack(
                         },
                     cornerRadius = 16.dp,
                     elevation = 8.dp,
-                    badges = rememberImageBadges(exitingCenterCard!!, showHdrBadges, showMotionBadges)
+                    badges = badgeInfo6.textBadges,
+                    isLive = badgeInfo6.isLive
                 )
             }
         }
@@ -2704,6 +2717,7 @@ private fun DrawModeCardStack(
         // ========== 收牌过渡时：旧中卡正在滑到左侧 ==========
         if (isRecallTransitioning && recallTransitionCenter != null) {
             key("outgoing_${recallTransitionCenter!!.id}") {
+                val badgeInfo7 = rememberImageBadges(recallTransitionCenter!!, showHdrBadges, showMotionBadges)
                 ImageCard(
                     imageFile = recallTransitionCenter!!,
                     modifier = Modifier
@@ -2720,7 +2734,8 @@ private fun DrawModeCardStack(
                         },
                     cornerRadius = 16.dp,
                     elevation = 4.dp,
-                    badges = rememberImageBadges(recallTransitionCenter!!, showHdrBadges, showMotionBadges)
+                    badges = badgeInfo7.textBadges,
+                    isLive = badgeInfo7.isLive
                 )
             }
         }
@@ -2728,6 +2743,7 @@ private fun DrawModeCardStack(
         // ========== 右卡 (deck[i+2]) - 不可滑，消费 pointer 事件 ==========
         if (rightCard != null && drawState.exitingRightCardKey != rightCard.key && !isRecallTransitioning) {
             key(rightCard.id) {
+                val badgeInfo8 = rememberImageBadges(rightCard, showHdrBadges, showMotionBadges)
                 ImageCard(
                     imageFile = rightCard,
                     modifier = Modifier
@@ -2749,7 +2765,8 @@ private fun DrawModeCardStack(
                         },
                     cornerRadius = 16.dp,
                     elevation = 4.dp,
-                    badges = rememberImageBadges(rightCard, showHdrBadges, showMotionBadges)
+                    badges = badgeInfo8.textBadges,
+                    isLive = badgeInfo8.isLive
                 )
             }
         } else if (rightCard == null && !isRecallTransitioning && images.size >= 3) {
@@ -2823,6 +2840,7 @@ private fun DrawModeCardStack(
         // ========== 收牌预览：拖动左滑时显示将要返回的牌 ==========
         if (!isRecallTransitioning && previewReturningCard != null && returningCardAlpha.value > 0.01f) {
             key("preview_returning_${previewReturningCard.id}") {
+                val badgeInfo9 = rememberImageBadges(previewReturningCard, showHdrBadges, showMotionBadges)
                 ImageCard(
                     imageFile = previewReturningCard,
                     modifier = Modifier
@@ -2836,7 +2854,8 @@ private fun DrawModeCardStack(
                         },
                     cornerRadius = 16.dp,
                     elevation = 6.dp,
-                    badges = rememberImageBadges(previewReturningCard, showHdrBadges, showMotionBadges)
+                    badges = badgeInfo9.textBadges,
+                    isLive = badgeInfo9.isLive
                 )
             }
         }
@@ -2844,6 +2863,7 @@ private fun DrawModeCardStack(
         // ========== 正在返回的牌（收牌动画）==========
         if (isRecallTransitioning && recallReturningCard != null) {
             key("returning_${recallReturningCard!!.id}") {
+                val badgeInfo10 = rememberImageBadges(recallReturningCard!!, showHdrBadges, showMotionBadges)
                 ImageCard(
                     imageFile = recallReturningCard!!,
                     modifier = Modifier
@@ -2857,7 +2877,8 @@ private fun DrawModeCardStack(
                         },
                     cornerRadius = 16.dp,
                     elevation = 8.dp,
-                    badges = rememberImageBadges(recallReturningCard!!, showHdrBadges, showMotionBadges)
+                    badges = badgeInfo10.textBadges,
+                    isLive = badgeInfo10.isLive
                 )
             }
         }
@@ -2869,6 +2890,7 @@ private fun DrawModeCardStack(
             key(centerCard.id) {
                 val velocityTracker = remember { VelocityTracker() }
 
+                val badgeInfo11 = rememberImageBadges(centerCard, showHdrBadges, showMotionBadges)
                 ImageCard(
                     imageFile = centerCard,
                     modifier = Modifier
@@ -3311,7 +3333,8 @@ private fun DrawModeCardStack(
                         },
                     cornerRadius = 16.dp,
                     elevation = 8.dp,
-                    badges = rememberImageBadges(centerCard, showHdrBadges, showMotionBadges),
+                    badges = badgeInfo11.textBadges,
+                    isLive = badgeInfo11.isLive,
                     metadataLines = rememberCardMetadataLines(
                         centerCard, showCardMetadata, showCardLocation
                     )

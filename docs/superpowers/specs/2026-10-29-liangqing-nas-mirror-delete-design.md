@@ -5906,3 +5906,17 @@ dump 读到「全局 / 图集 / 时间 / NAS / 筛选 / 已扫 13325 项 / 重�
 - **门禁**：GATE PASS **882/0/0/8**（无新增单测：纯色值收编，token 护栏同族）、包内 `aapt2` **248 / 0.54.00-liangqing** 一致；dex `DeckScreenKt` **239 不变**（余 16）。出货包 `两清-r276-深色次要灰并token-0.54.00.apk`（旧包不删），模拟器装 248。
 - **设备目视（双主题，界面改动按规矩跑）**：深色——设置页段头（外观/浏览体验/实验室）与教程页副标题/卡片描述（即 `secondaryTextColor` 的消费点）更亮、无破坏（`.shots/r276_dark_settings.png` / `r276_dark_tutorial.png`）；浅色——两页零变化（`.shots/r276_light_settings.png` / `r276_light_tutorial.png`）。`FATAL EXCEPTION` 0。
 - 📌 **§12「方向已明确的小项」队列清空**（R274-V→r275、#85→r276）：接下来只剩等真机（补装+§0.2-B 目视）、等拍板（§0.4 #3/#6/#7/#9/#10、A3、P0-6/P1-4/P2、G15 四选一、r243 通知常驻入口）、模拟器随手项（C2 分步注入、G4 等 G3 数字）。
+
+## 277（2026-11-08）r277 / 方案 B：实况标识 Apple 化 —— 查看器 LIVE 胶囊 + 宫格同心圆小徽标（249/0.54.01）
+
+- **需求**：用户拍板上轮三方案中的 **B**——「宫格 Live 文字方签去掉，改苹果标注动态图片的设计」，且「整个 app 用到查看器的地方都要同步修改」。
+- **新构件 `ui/components/LivePhotoBadge.kt`（全 App 唯一出处）**：
+  1. `LivePhotoMiniBadge`：14dp 同心圆（白描边 92% + 白内芯 + 28% 黑衬底），宫格瓦片**右下角**，纯展示不可点；
+  2. `LivePhotoPill`：查看器**左上角**「⊙ LIVE」半透明胶囊（1C1C1E 62% 底、全圆角、LqFont.Micro 加粗 0.8sp 字距）——激活（播放中）iOS 黄 FFD60A、待机白 55%；点按播放一次；
+  3. `MediaBadgeInfo(textBadges, isLive)`：徽标检测结果数据类，文字方签（HDR）与实况位分开传。
+- **宫格四处同步（"Live" 文字方签全仓退役，HDR 方签不动）**：相册详情（AlbumViewScreen）/ 系统相册（SystemAlbumViewScreen）徽标函数改返 `MediaBadgeInfo`，瓦片右下角加小徽标（多选模式让位给勾选，不显示）；回收站（RecycleBinItem 加 `isLive` 参数）同款右下角；牌堆卡（CardStack 11 处 ImageCard 调用点 + ImageCard 加 `isLive` 参数）改**卡片右上角**（底部有元数据渐变，不放右下）。
+- **查看器两处同步**：统一查看器 `SwipeableImagePage` 与牌堆 `ViewerOverlay` 各加左上角 LIVE 胶囊——`motionInfo != null && !isVideo` 才渲染；点按 `liveTapTick++` → LaunchedEffect 置 `isLivePressed=true` 播放 2.5s 自动收尾（与长按播放**同一条链路**，MotionPhotoPlayer 复用）。胶囊放手势 Box **外**（BoxWithConstraints 直属子节点）：不随缩放变换；clickable 消费 up，不误触发底下单击退出。
+- **明确不做**：NAS 远端页（RemoteViewerEntry）不加——数据类无实况字段、远端也无实况播放能力（如实留档，未来远端实况识别上线再补）。
+- **设备验收（合成实况探针，全只读+探针即建即删）**：base.jpg 前部插入 GCamera MicroVideo XMP（APP1 段，offset=mp4 长度）+ 尾挂 9KB mp4 → push `lq277_live.jpg` + scan_file：① Camera 宫格该瓦片**右下角同心圆小徽标** ✓（浅色/深色各验，`.shots/r277_grid_probe.png` / `r277_dark_grid.png`）；② 打开查看器**左上角「⊙ LIVE」胶囊** ✓（`.shots/r277_viewer_pill.png`）；③ 点胶囊 → 图标转黄（播放态）✓（`.shots/r277_pill_playing.png`）；④ 翻页到视频页**无胶囊** ✓（`.shots/r277_pill_negative2.png`）；`FATAL EXCEPTION` 0；验完探针 content delete + rm 走脚本，MediaStore 复查 0 残留。⚠️ 牌堆卡右上角徽标与回收站徽标同代码路径（编译+单测背书），未逐页目视。
+- **门禁**：GATE PASS **882/0/0/8**（无新增单测：纯 UI 构件，无新增纯逻辑）、`aapt2` **249 / 0.54.01-liangqing** 一致；dex 实测 `DeckScreenKt` **239 不变**、CardStack `SwipeableCardStack` 182 / `DrawModeCardStack` 204（均 <250）；出货包 `两清-r277-实况标识Apple化-0.54.01.apk`（旧包不删），模拟器装 249。
+- **⚠️ 教训（正则跨界）**：CardStack 是 CRLF 文件，且「从 `ImageCard(` 贪婪匹配到下一个 `badges = rememberImageBadges(...)`」的正则**跨过了一个 `badges = emptyList()` 站点**（2778），把两处调用点缝成了错误的 val 归属（编译报 Unresolved reference 才抓到）。已修复并把 val 归位。教训：**跨语句块的正则改写必须考虑"中间夹着别的站点"的情形，emptyList() 这类不匹配锚点的调用点也会被中间吞进来**；更稳的做法是逐站点带上下文断言。

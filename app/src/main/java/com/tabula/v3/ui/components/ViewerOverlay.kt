@@ -210,6 +210,8 @@ fun ViewerOverlay(
     val motionInfo = if (showMotionPhoto) features?.motionPhotoInfo else null
     var isHdrComparePressed by remember { mutableStateOf(false) }
     var isLivePressed by remember { mutableStateOf(false) }
+    // r277 方案 B：点左上角 LIVE 胶囊 = 播放一次实况（与长按同一链路）。tick 驱动自动收尾。
+    var liveTapTick by remember { mutableStateOf(0) }
     var isPressing by remember { mutableStateOf(false) }
     var wasLongPressing by remember { mutableStateOf(false) }
     var pressStartedAt by remember { mutableLongStateOf(0L) }
@@ -363,6 +365,15 @@ fun ViewerOverlay(
                 // 只有纯 HDR 图片（没有 Live Photo）才触发对比模式
                 isHdrComparePressed = true
             }
+        }
+    }
+
+    // r277 方案 B：LIVE 胶囊点按 → 播放一次（2.5s 自动收尾，与松开长按等效）。
+    LaunchedEffect(liveTapTick) {
+        if (liveTapTick > 0) {
+            isLivePressed = true
+            kotlinx.coroutines.delay(2500)
+            isLivePressed = false
         }
     }
 
@@ -757,6 +768,19 @@ fun ViewerOverlay(
                 }
             }
             }
+        }
+
+        // r277 方案 B：实况照片左上角「⊙ LIVE」胶囊（Apple 式）。放在手势 Box 外不随缩放；
+        // 视频页没有 motionInfo 自然不渲染。clickable 消费 up，不会误触发退出。
+        if (motionInfo != null && !image.isVideo) {
+            com.tabula.v3.ui.components.LivePhotoPill(
+                playing = isLivePressed,
+                onClick = { liveTapTick++ },
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .statusBarsPadding()
+                    .padding(start = 16.dp, top = 10.dp)
+            )
         }
 
         // 全屏时锁定横屏、隐藏系统栏。

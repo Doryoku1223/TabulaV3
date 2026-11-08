@@ -429,12 +429,13 @@ private fun PhotoGridItem(
             modifier = Modifier.fillMaxSize()
         )
         
-        // HDR / Live 标识
-        val badges = rememberImageBadges(
+        // HDR 标识 + 实况小徽标（r277 方案 B：Live 文字方签退役，改右下角同心圆）
+        val badgeInfo = rememberImageBadges(
             image = image, 
             showHdr = showHdrBadge, 
             showMotion = showMotionBadge
         )
+        val badges = badgeInfo.textBadges
         
         if (badges.isNotEmpty()) {
             Row(
@@ -462,6 +463,15 @@ private fun PhotoGridItem(
                 }
             }
         }
+        
+        // r277 方案 B：实况照片 → 右下角白描边同心圆小徽标（无文字）
+        if (badgeInfo.isLive) {
+            com.tabula.v3.ui.components.LivePhotoMiniBadge(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(6.dp)
+            )
+        }
     }
 }
 
@@ -476,20 +486,21 @@ private fun rememberImageBadges(
     image: ImageFile,
     showHdr: Boolean,
     showMotion: Boolean
-): List<String> {
+): com.tabula.v3.ui.components.MediaBadgeInfo {
     val features = com.tabula.v3.ui.util.rememberImageFeatures(
         image = image,
         enableHdr = showHdr,
         enableMotion = showMotion
     )
     
+    // r277 方案 B：Live 不再进文字方签列表（改右下角同心圆小徽标），只留 HDR。
     val badges = mutableListOf<String>()
     if (showHdr && features?.isHdr == true) {
         badges.add("HDR")
     }
-    if (showMotion && features?.isMotionPhoto == true) {
-        badges.add("Live")
-    }
     
-    return badges
+    return com.tabula.v3.ui.components.MediaBadgeInfo(
+        textBadges = badges,
+        isLive = showMotion && features?.isMotionPhoto == true
+    )
 }

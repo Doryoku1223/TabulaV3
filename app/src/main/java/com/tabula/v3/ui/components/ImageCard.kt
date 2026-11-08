@@ -81,6 +81,8 @@ fun ImageCard(
     cornerRadius: Dp = 16.dp,
     elevation: Dp = 8.dp,
     badges: List<String> = emptyList(),
+    /** r277 方案 B：实况照片 → 卡片右上角同心圆小徽标（Live 不再进文字方签）。 */
+    isLive: Boolean = false,
     contentScaleMode: ContentScale = ContentScale.Crop,
     metadataLines: Pair<String?, String?> = null to null,
     /** 仅视频卡使用：顶牌由外层决定放不播放，滑走即停。 */
@@ -170,6 +172,15 @@ fun ImageCard(
                 .align(Alignment.TopStart)
                 .padding(8.dp)
         )
+
+        // r277 方案 B：实况照片 → 右上角白描边同心圆小徽标（无文字；底部有元数据渐变，不放右下）
+        if (isLive) {
+            com.tabula.v3.ui.components.LivePhotoMiniBadge(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(8.dp)
+            )
+        }
 
         // 元数据分两行：第一行「何时·何地」负责唤醒记忆，第二行「在哪个相册·多大」负责识别文件。
         // 底部压一层渐变压暗，否则浅色/雪景照片上白字会直接看不见。

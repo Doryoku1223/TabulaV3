@@ -398,12 +398,14 @@ fun RecycleBinScreen(
                                 }
                             }
                         ) {
+                            val tileBadgeInfo = rememberImageBadges(image, showHdrBadges, showMotionBadges)
                             RecycleBinItem(
                                 image = image,
                                 imageLoader = imageLoader,
                                 isSelected = isSelected,
                                 isSelectionMode = isSelectionMode,
-                                badges = rememberImageBadges(image, showHdrBadges, showMotionBadges),
+                                badges = tileBadgeInfo.textBadges,
+                                isLive = tileBadgeInfo.isLive,
                                 onClick = {
                                     if (isSelectionMode) {
                                         // 在多选模式下切换选中
@@ -672,6 +674,8 @@ private fun RecycleBinItem(
     isSelected: Boolean,
     isSelectionMode: Boolean,
     badges: List<String>,
+    /** r277 方案 B：实况照片 → 右下角同心圆小徽标（Live 不再进文字方签）。 */
+    isLive: Boolean = false,
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
@@ -751,6 +755,14 @@ private fun RecycleBinItem(
                         .align(Alignment.TopStart)
                         .padding(6.dp)
                 )
+                // r277 方案 B：实况照片 → 右下角白描边同心圆小徽标（无文字）
+                if (isLive) {
+                    com.tabula.v3.ui.components.LivePhotoMiniBadge(
+                        Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(6.dp)
+                    )
+                }
             }
 
             // 选中时的覆盖蒙版（与图库相册页同为 0.3）
@@ -1068,22 +1080,23 @@ private fun rememberImageBadges(
     image: ImageFile,
     showHdr: Boolean,
     showMotion: Boolean
-): List<String> {
+): com.tabula.v3.ui.components.MediaBadgeInfo {
     val features = rememberImageFeatures(
         image = image,
         enableHdr = showHdr,
         enableMotion = showMotion
     )
 
+    // r277 方案 B：Live 不再进文字方签列表（改右下角同心圆小徽标），只留 HDR。
     val badges = mutableListOf<String>()
     if (showHdr && features?.isHdr == true) {
         badges.add("HDR")
     }
-    if (showMotion && features?.isMotionPhoto == true) {
-        badges.add("Live")
-    }
 
-    return badges
+    return com.tabula.v3.ui.components.MediaBadgeInfo(
+        textBadges = badges,
+        isLive = showMotion && features?.isMotionPhoto == true
+    )
 }
 
 /** 回收站视频首帧。本地 URI 用 MediaMetadataRetriever（Coil 不解码视频 URI）。失败退回占位。 */

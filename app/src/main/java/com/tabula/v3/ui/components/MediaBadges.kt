@@ -15,6 +15,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tabula.v3.ui.theme.LqFont
 
+/**
+ * r277（方案 B）徽标检测结果：文字方签（HDR）与实况位分开传——
+ * 实况不再以「Live」文字方签出现，改由 [LivePhotoMiniBadge]（宫格右下角）/ 卡片右上角小徽标承担。
+ */
+data class MediaBadgeInfo(
+    val textBadges: List<String>,
+    val isLive: Boolean
+)
+
 @Composable
 fun MediaBadgeRow(
     badges: List<String>,
