@@ -749,7 +749,15 @@ private fun AlbumContentView(
                         )
                     }
 
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(modifier = Modifier.weight(1f).clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) {
+                        // r287：点顶部固定区（标题/统计）同样回最新照片，与右侧切换行一致。
+                        if (gridState.firstVisibleItemIndex > 0) {
+                            pageScope.launch { gridState.animateScrollToItem(0) }
+                        }
+                    }) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (album.emoji != null) {
                                 Text(text = album.emoji, fontSize = LqFont.Title)

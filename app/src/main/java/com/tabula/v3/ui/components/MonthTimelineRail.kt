@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.tabula.v3.ui.theme.LqFont
@@ -87,10 +88,10 @@ fun MonthTimelineRail(
         }
     }
 
-    val thumbHeight = 80.dp
+    val thumbHeight = 54.dp
     // 拖动中胶囊跟随手指；平时停靠顶部。
     val thumbTop = if (dragging) {
-        railHeight * dragFrac - thumbHeight / 2
+        (railHeight - thumbHeight) * dragFrac
     } else {
         0.dp
     }
@@ -98,7 +99,7 @@ fun MonthTimelineRail(
     val pillTop = if (railHeightPx <= 0f) {
         0.dp
     } else {
-        (railHeight * dragFrac - 28.dp).coerceIn(0.dp, railHeight - 60.dp)
+        ((railHeight - 130.dp) * dragFrac).coerceIn(0.dp, railHeight - 130.dp)
     }
 
     Box(
@@ -107,11 +108,13 @@ fun MonthTimelineRail(
             .pointerInput(months) {
                 detectDragGestures(
                     onDragStart = { offset ->
+                        android.util.Log.d("r287drag", "start y=" + offset.y)
                         dragging = true
                         applyDrag(offset.y)
                     },
                     onDrag = { change, _ ->
                         change.consume()
+                        android.util.Log.d("r287drag", "drag y=" + change.position.y)
                         applyDrag(change.position.y)
                     },
                     onDragEnd = {
@@ -130,10 +133,11 @@ fun MonthTimelineRail(
             Modifier
                 .align(Alignment.TopEnd)
                 .offset(y = thumbTop)
-                .padding(end = 5.dp)
+                .padding(end = 12.dp)
                 .size(width = 16.dp, height = thumbHeight)
+                .shadow(3.dp, RoundedCornerShape(8.dp))
                 .background(
-                    Color(0xFF1C1C1E).copy(alpha = if (dragging) 0.8f else 0.65f),
+                    Color.White.copy(alpha = if (dragging) 0.92f else 0.78f),
                     RoundedCornerShape(8.dp)
                 )
         ) {
@@ -141,10 +145,10 @@ fun MonthTimelineRail(
                 Box(
                     Modifier
                         .align(Alignment.Center)
-                        .offset(y = ((i - 1) * 7).dp)
+                        .offset(y = ((i - 1) * 6).dp)
                         .width(10.dp)
                         .height(2.5.dp)
-                        .background(Color.White.copy(alpha = 0.92f), RoundedCornerShape(2.dp))
+                        .background(Color(0xFF1C1C1E).copy(alpha = 0.5f), RoundedCornerShape(2.dp))
                 )
             }
         }
