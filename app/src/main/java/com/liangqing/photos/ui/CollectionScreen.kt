@@ -33,6 +33,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import com.tabula.v3.ui.components.FilterDock
+import com.tabula.v3.ui.components.FilterSectionSpec
 import com.tabula.v3.ui.screens.CustomBottomSheet
 import com.tabula.v3.ui.screens.OptionItem
 import androidx.compose.runtime.Composable
@@ -140,11 +142,17 @@ data class CollectionFilter(
     val kind: MediaFilter = MediaFilter.ALL,
     val size: SizeBucket = SizeBucket.ALL,
     val time: TimeBucket = TimeBucket.ALL,
-    val duration: DurationBucket = DurationBucket.ALL
+    val duration: DurationBucket = DurationBucket.ALL,
+    /**
+     * r278（方案六）：「只看这月」——时间轴长按落进来的**具体某月**筛选。
+     * 与 time 档位正交（month != null 时优先看这一位）；时间读不到的条目不参与，
+     * 与 time 档位同一条硬规矩。四清单永远为 null，只有相册详情/系统相册的时间轴会用。
+     */
+    val month: java.time.YearMonth? = null
 ) {
     val isActive: Boolean
         get() = kind != MediaFilter.ALL || size != SizeBucket.ALL ||
-            time != TimeBucket.ALL || duration != DurationBucket.ALL
+            time != TimeBucket.ALL || duration != DurationBucket.ALL || month != null
 }
 
 /** 排序。默认「新→旧」—— 相册类应用的直觉顺序；每个键都给正序与倒序。标签短：挂在"排序" chip 后面读作"排序 · 新→旧"。 */
@@ -227,6 +235,14 @@ object CollectionFilters {
             val millis = entry.durationMillis ?: return false
             val min = filter.duration.minMillis ?: 0L
             if (millis < min) return false
+        }
+        if (filter.month != null) {
+            // r278：只看具体某月。时间读不到的条目不参与 —— 不把"不知道"演成"不在"。
+            val time = entry.timeMillis ?: return false
+            val ym = java.time.YearMonth.from(
+                java.time.Instant.ofEpochMilli(time).atZone(java.time.ZoneId.systemDefault())
+            )
+            if (ym != filter.month) return false
         }
         if (filter.time != TimeBucket.ALL) {
             val time = entry.timeMillis ?: return false
@@ -410,68 +426,6 @@ fun CollectionScreen(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
         )
 
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            FilterChipMenu(
-                label = "类型",
-                value = com.tabula.v3.data.model.MediaClassification.labelOf(filter.kind),
-                active = filter.kind != MediaFilter.ALL,
-                textColor = textColor,
-                options = MediaFilter.entries
-            ) { picked -> filter = filter.copy(kind = picked) }
-            FilterChipMenu(
-                label = "大小",
-                value = filter.size.label,
-                active = filter.size != SizeBucket.ALL,
-                textColor = textColor,
-                options = SizeBucket.entries
-            ) { picked -> filter = filter.copy(size = picked) }
-            FilterChipMenu(
-                label = "时间",
-                value = filter.time.label,
-                active = filter.time != TimeBucket.ALL,
-                textColor = textColor,
-                options = TimeBucket.entries
-            ) { picked -> filter = filter.copy(time = picked) }
-            FilterChipMenu(
-                label = "排序",
-                value = sort.label,
-                active = sort != CollectionSort.TIME_NEWEST,
-                textColor = textColor,
-                options = CollectionSort.entries
-            ) { picked -> sort = picked }
-            FilterChipMenu(
-                label = "分组",
-                value = groupPeriod.label,
-                active = groupPeriod != com.tabula.v3.ui.screens.GalleryGrouping.Period.NONE,
-                textColor = textColor,
-                options = com.tabula.v3.ui.screens.GalleryGrouping.Period.entries
-            ) { picked -> groupPeriod = picked }
-        }
-
-        if (filter.isActive) {
-            val unknown = CollectionFilters.unknownTimeCount(entries)
-            val deepKind = filter.kind == MediaFilter.LIVE || filter.kind == MediaFilter.SCREEN_RECORDING
-            Text(
-                when {
-                    // r210 实测更正：r196 起 NAS 侧文件也按命名（MVIMG_* 等）与已测结论判定实况，
-                    // 旧文案「NAS 侧的文件判不了，会一直筛不出来」与实际行为不符（模拟器筛出 103 项）。
-                    deepKind -> "「实况」「屏幕录制」按命名与已测结论判定；判不出的一律不列。"
-                    filter.time != TimeBucket.ALL && unknown > 0 ->
-                        "有 $unknown 项读不到时间，已被排除在时间筛选之外。"
-                    else -> "筛选中：显示 ${shown.size} / ${entries.size} 项 · 点上方标签可改"
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = secondaryTextColor,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
-            )
-        }
-
         notice?.invoke()
 
         when {
@@ -492,7 +446,9 @@ fun CollectionScreen(
                 )
             }
 
-            else -> MediaBrowser(
+            else -> Box(Modifier.weight(1f)) {
+                // r278（方案五）：宫格容器包一层 Box，筛选 Dock 悬浮在底部。
+                MediaBrowser(
                 items = displayItems,
                 mode = mode,
                 columns = columns,
@@ -511,11 +467,55 @@ fun CollectionScreen(
                 tileColor = cardColor,
                 textColor = textColor,
                 secondaryTextColor = secondaryTextColor,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.fillMaxSize(),
                 onRefresh = onRefresh,
                 refreshing = refreshing
             ) { item, thumbModifier ->
                 byId[item.id]?.let { thumbnail(it, thumbModifier) }
+            }
+                // r278（方案五）：底部筛选 Dock（本页五维度，无时长）。
+                FilterDock(
+                    activeCount = listOf(
+                        filter.kind != MediaFilter.ALL,
+                        filter.size != SizeBucket.ALL,
+                        filter.time != TimeBucket.ALL,
+                        sort != CollectionSort.TIME_NEWEST,
+                        groupPeriod != com.tabula.v3.ui.screens.GalleryGrouping.Period.NONE
+                    ).count { it },
+                    sections = listOf(
+                        FilterSectionSpec(
+                            label = "类型",
+                            optionLabels = MediaFilter.entries.map { com.tabula.v3.data.model.MediaClassification.labelOf(it) },
+                            selectedLabel = com.tabula.v3.data.model.MediaClassification.labelOf(filter.kind)
+                        ) { i -> filter = filter.copy(kind = MediaFilter.entries[i]) },
+                        FilterSectionSpec(
+                            label = "大小",
+                            optionLabels = SizeBucket.entries.map { it.label },
+                            selectedLabel = filter.size.label
+                        ) { i -> filter = filter.copy(size = SizeBucket.entries[i]) },
+                        FilterSectionSpec(
+                            label = "时间",
+                            optionLabels = TimeBucket.entries.map { it.label },
+                            selectedLabel = filter.time.label
+                        ) { i -> filter = filter.copy(time = TimeBucket.entries[i]) },
+                        FilterSectionSpec(
+                            label = "排序",
+                            optionLabels = CollectionSort.entries.map { it.label },
+                            selectedLabel = sort.label
+                        ) { i -> sort = CollectionSort.entries[i] },
+                        FilterSectionSpec(
+                            label = "分组",
+                            optionLabels = com.tabula.v3.ui.screens.GalleryGrouping.Period.entries.map { it.label },
+                            selectedLabel = groupPeriod.label
+                        ) { i -> groupPeriod = com.tabula.v3.ui.screens.GalleryGrouping.Period.entries[i] }
+                    ),
+                    resultLine = "结果 ${shown.size} 项 · 原共 ${entries.size} 项",
+                    onReset = { filter = CollectionFilter() },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(bottom = 10.dp)
+                )
             }
         }
 

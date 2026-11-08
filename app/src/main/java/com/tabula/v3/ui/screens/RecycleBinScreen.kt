@@ -924,13 +924,26 @@ private fun SelectionModeTopBar(
  */
 @Composable
 private fun RecycleAlbumHeader(album: String, count: Int, color: Color) {
-    Text(
-        text = "$album · $count",
-        fontSize = LqFont.Body,
-        fontWeight = FontWeight.Medium,
-        color = color,
-        modifier = Modifier.padding(top = 10.dp, bottom = 2.dp)
-    )
+    // r278（方案一）：与相册详情组头同一层级——大标题左、张数右。
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 10.dp, bottom = 2.dp, start = 4.dp, end = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.Bottom
+    ) {
+        Text(
+            text = album,
+            fontSize = LqFont.Title,
+            fontWeight = FontWeight.Bold,
+            color = color
+        )
+        Text(
+            text = "$count",
+            fontSize = LqFont.Caption,
+            color = color
+        )
+    }
 }
 
 @Composable

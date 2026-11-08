@@ -5920,3 +5920,20 @@ dump 读到「全局 / 图集 / 时间 / NAS / 筛选 / 已扫 13325 项 / 重�
 - **设备验收（合成实况探针，全只读+探针即建即删）**：base.jpg 前部插入 GCamera MicroVideo XMP（APP1 段，offset=mp4 长度）+ 尾挂 9KB mp4 → push `lq277_live.jpg` + scan_file：① Camera 宫格该瓦片**右下角同心圆小徽标** ✓（浅色/深色各验，`.shots/r277_grid_probe.png` / `r277_dark_grid.png`）；② 打开查看器**左上角「⊙ LIVE」胶囊** ✓（`.shots/r277_viewer_pill.png`）；③ 点胶囊 → 图标转黄（播放态）✓（`.shots/r277_pill_playing.png`）；④ 翻页到视频页**无胶囊** ✓（`.shots/r277_pill_negative2.png`）；`FATAL EXCEPTION` 0；验完探针 content delete + rm 走脚本，MediaStore 复查 0 残留。⚠️ 牌堆卡右上角徽标与回收站徽标同代码路径（编译+单测背书），未逐页目视。
 - **门禁**：GATE PASS **882/0/0/8**（无新增单测：纯 UI 构件，无新增纯逻辑）、`aapt2` **249 / 0.54.01-liangqing** 一致；dex 实测 `DeckScreenKt` **239 不变**、CardStack `SwipeableCardStack` 182 / `DrawModeCardStack` 204（均 <250）；出货包 `两清-r277-实况标识Apple化-0.54.01.apk`（旧包不删），模拟器装 249。
 - **⚠️ 教训（正则跨界）**：CardStack 是 CRLF 文件，且「从 `ImageCard(` 贪婪匹配到下一个 `badges = rememberImageBadges(...)`」的正则**跨过了一个 `badges = emptyList()` 站点**（2778），把两处调用点缝成了错误的 val 归属（编译报 Unresolved reference 才抓到）。已修复并把 val 归位。教训：**跨语句块的正则改写必须考虑"中间夹着别的站点"的情形，emptyList() 这类不匹配锚点的调用点也会被中间吞进来**；更稳的做法是逐站点带上下文断言。
+
+## 278（2026-11-08）r278 / 方案五+方案六：宫格筛选 Dock + 月度时间轴 + 方案一组头（250/0.54.02）
+
+- **需求**：用户拍板「方案一（iOS 无缝观感）+ 方案三的时间轴」，随后在追加方案里定稿「**方案五（底部筛选面板 Dock）+ 方案六（时间轴即筛选）**」——筛选功能保留但整个换壳；应用范围=相册详情、系统相册、四清单；回收站/隔离区不进这套（无筛选行不硬造）。
+- **新构件（com.tabula.v3.ui.components）**：
+  1. `FilterDockSheet.kt`：`FilterSectionSpec(label, optionLabels, selectedLabel, onSelectIndex)` + `FilterDock`（底部悬浮胶囊「⚙ 筛选 · N」，N=生效维度个数，0 时不带数字）+ `FilterSheetPanel`（复用 `CustomBottomSheet` 半屏面板：六维度分段选项平铺、**点选即时生效**、顶部「结果 N 张 · 原共 M 张」+ 重置、「完成」收面板）。**判定口径零变化**——页面把既有筛选状态映射成 spec，选项集与原 FilterChipMenu 一一对应。
+  2. `MonthTimelinePolicy.kt`（纯逻辑，+5 单测）：`monthKey`（yyyy*12+月索引）、`distinctMonthsDesc`（去重降序）、`label`（今年内「11月」/跨年「2025年12月」）、`firstIndexByMonth`（组头占位一起数的 LazyGrid 跳转索引）。
+  3. `MonthTimelineRail.kt`：宫格右侧月度轴——**单击跳月**（scrollToItem）、**长按（可拖）松手「只看这月」**、被筛掉的月份变淡不可选。
+- **落地**：
+  - **相册详情**：chips 行与「筛选中」hint 删除；宫格容器包 `Box`——Dock（BottomCenter）+ 时间轴（CenterEnd，**月份跨度 ≥3 才显示**）；头部统计有筛选时变「筛出 N/共 M · 点此清除」（蓝字可点一键全清，含月份）；组头升格「大标题左 + 张数右」（方案一）；`gridCells` 外提（时间轴月份索引共用同一份分组结果）；网格底部留 Dock 位。
+  - **系统相册**：同款（五维度无分组；时间轴月份→visibleImages 序号直查）。
+  - **四清单**（CollectionScreen）：五维度 Dock 替换 chips 行；MediaBrowser 包 Box（其 modifier weight(1f)→fillMaxSize）；结果行「N 项 · 原共 M 项」。
+  - **`CollectionFilter.month: YearMonth?`**（方案六状态）：「只看这月」与时间档位**共用同一筛选状态**（dock 时间维度显示「只看 N 月」，选「不限」连月一起清）；`matches()` 加月份检查（时间读不到的条目不参与，同 time 硬规矩）。
+- **门禁**：GATE PASS **887/0/0/8**（+5 单测）、`aapt2` **250 / 0.54.02-liangqing** 一致；出货包 `两清-r278-宫格筛选Dock与时间轴-0.54.02.apk`（旧包不删），模拟器装 250。
+- **设备验收（模拟器，浅+深双主题；三个月份探针即建即删）**：探针 = 3 张 jpg push 后 `touch -t` 改文件 mtime（2025-08/2025-09/2026-10）+ scan_file → Camera 相册跨 4 个月。① Dock「⚙ 筛选」常驻 ✓；② 时间轴「11月/10月/2025年9月/2025年8月」跨年文案 ✓；③ 面板六维度平铺、当前值蓝底 ✓；④ 点「视频」→ **面板结果行、头部统计、宫格三处同步**「结果 4 张 · 原共 8 张」✓（`.shots/r278_sheet_video.png`）；⑤ 收面板 → Dock 变「筛选 · 1」✓；⑥ 头部「点此清除」→ 复原 ✓；⑦ **长按时间轴 10月 → 「筛出 4/共 8 项」+ 选中月高亮、被筛月份变淡** ✓（`.shots/r278_month_filter.png`）；⑧ 深色面板/Dock/时间轴各 ✓（`.shots/r278_dark_*.png`）；`FATAL EXCEPTION` 0；探针 content delete + rm，复查 0 残留。
+- **取舍与留白**：① 组头「相对日（今天/昨天）」v1 不做——GalleryGrouping 的组头标签是纯日期（无 now 输入），改相对日要动 grouping 纯函数语义，观察后再说；② 月份取 `dateModified`（与排序/时间筛选同源），分组组头用拍摄时间——个别编辑过的照片两者可能差一月，轴上如实按各自口径；③ 旧「筛选中」hint 的深扫说明文案随 chips 行下线（实况/屏幕录制为空时的解释缺失，等反馈再决定挂回面板还是空态）；④ FilterChipMenu 本轮成为零调用死代码（保底未删，下轮考古清理）；⑤ 时间轴在列表视图/多选模式不显示。
+- **⚠️ 教训（大文件多行锚点）**：AlbumViewScreen 首轮接线时用「行尾找 `}` 收尾」的锚点插错位置（BatchActionBar 区），又靠正数括号平衡找补——最终**回滚文件、取 git 基线结构、一次性重做**才收稳。教训：**跨多处的大改先 git 基线提结构骨架，锚点必须带语义上下文（含下一条注释行），事后数括号不如事前对结构**；CRLF 文件的多行锚点别忘 `.replace('\n', NL)`。

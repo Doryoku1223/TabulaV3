@@ -13,6 +13,12 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import com.tabula.v3.ui.components.FilterDock
+import com.tabula.v3.ui.components.FilterSectionSpec
+import com.tabula.v3.ui.components.MonthTimelinePolicy
+import com.tabula.v3.ui.components.MonthTimelineRail
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -463,6 +469,9 @@ private fun AlbumContentView(
     var showMenu by remember { mutableStateOf(false) }
     // 筛选与排序：与「NAS 清单」四页同一套（CollectionFilters / CollectionSorts / 同款筛选标签）。
     var filter by remember { mutableStateOf(CollectionFilter()) }
+    // r278（方案六）：时间轴「只看这月」落的状态。与 time 档位正交，
+    // 计算时合并进 CollectionFilter.month；再点同月 = 取消。
+    var timelineMonth by remember { mutableStateOf<java.time.YearMonth?>(null) }
     var sort by remember { mutableStateOf(CollectionSort.TIME_NEWEST) }
     // r179 任务F：宫格按天/月/年分组（无 = 平铺）
     var groupPeriod by remember { mutableStateOf(GalleryGrouping.Period.NONE) }
@@ -481,7 +490,7 @@ private fun AlbumContentView(
         filter.kind == MediaFilter.LIVE || filter.kind == MediaFilter.SCREEN_RECORDING
 
     // 筛选 + 排序后的图片列表
-    val sortedImages = remember(images, filter, sort, needsFeatureLookup) {
+    val sortedImages = remember(images, filter, sort, needsFeatureLookup, timelineMonth) {
         val byKey = images.associateBy { it.key }
         val entries = images.map { img ->
             val feature = if (needsFeatureLookup) featureLookup?.lookup(img.uri.toString()) else null
@@ -499,7 +508,10 @@ private fun AlbumContentView(
                 durationMillis = img.durationMillis
             )
         }
-        CollectionSorts.apply(CollectionFilters.apply(entries, filter, System.currentTimeMillis()), sort)
+        CollectionSorts.apply(
+            CollectionFilters.apply(entries, filter.copy(month = timelineMonth), System.currentTimeMillis()),
+            sort
+        )
             .mapNotNull { byKey[it.id] }
     }
 
@@ -678,14 +690,23 @@ private fun AlbumContentView(
                                 fontWeight = FontWeight.Bold
                             )
                         }
+// r278：有筛选（含时间轴只看这月）时头部如实给结果数，点一下全清。
+                        val filterActive = filter.isActive || timelineMonth != null
                         Text(
-                            text = if (filter.isActive) {
-                                AlbumCountLabel.filtered(sortedImages.size, images.size, photoCount, videoCount)
+                            text = if (filterActive) {
+                                AlbumCountLabel.filtered(sortedImages.size, images.size, photoCount, videoCount) + " · 点此清除"
                             } else {
                                 AlbumCountLabel.summary(photoCount, videoCount)
                             },
-                            color = secondaryTextColor,
-                            fontSize = LqFont.Caption
+                            color = if (filterActive) LqColor.AccentBlue else secondaryTextColor,
+                            fontSize = LqFont.Caption,
+                            modifier = if (filterActive) Modifier.clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) {
+                                filter = CollectionFilter()
+                                timelineMonth = null
+                            } else Modifier
                         )
                     }
 
@@ -851,71 +872,6 @@ private fun AlbumContentView(
             }
         }
 
-        // 筛选标签行：与「NAS 清单」四页同一套（类型细分 / 大小 / 时间 / 排序六向）。
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            FilterChipMenu(
-                label = "类型",
-                value = MediaClassification.labelOf(filter.kind),
-                active = filter.kind != MediaFilter.ALL,
-                textColor = textColor,
-                options = MediaFilter.entries
-            ) { picked -> filter = filter.copy(kind = picked) }
-            FilterChipMenu(
-                label = "大小",
-                value = filter.size.label,
-                active = filter.size != SizeBucket.ALL,
-                textColor = textColor,
-                options = SizeBucket.entries
-            ) { picked -> filter = filter.copy(size = picked) }
-            // r234：时长档。只有从 MediaStore 取到时长的视频才参与，照片与未知一律不出现。
-            FilterChipMenu(
-                label = "时长",
-                value = filter.duration.label,
-                active = filter.duration != DurationBucket.ALL,
-                textColor = textColor,
-                options = DurationBucket.entries
-            ) { picked -> filter = filter.copy(duration = picked) }
-            FilterChipMenu(
-                label = "时间",
-                value = filter.time.label,
-                active = filter.time != TimeBucket.ALL,
-                textColor = textColor,
-                options = TimeBucket.entries
-            ) { picked -> filter = filter.copy(time = picked) }
-            FilterChipMenu(
-                label = "排序",
-                value = sort.label,
-                active = sort != CollectionSort.TIME_NEWEST,
-                textColor = textColor,
-                options = CollectionSort.entries
-            ) { picked -> sort = picked }
-            FilterChipMenu(
-                label = "分组",
-                value = groupPeriod.label,
-                active = groupPeriod != GalleryGrouping.Period.NONE,
-                textColor = textColor,
-                options = GalleryGrouping.Period.entries
-            ) { picked -> groupPeriod = picked }
-        }
-        if (filter.isActive) {
-            val deepKind = filter.kind == MediaFilter.LIVE || filter.kind == MediaFilter.SCREEN_RECORDING
-            Text(
-                when {
-                    deepKind -> "「实况」「屏幕录制」只认深扫结论；没扫过的图集筛不出这几类。"
-                    else -> "筛选中：显示 ${sortedImages.size} / ${images.size} ${AlbumCountLabel.unit(photoCount, videoCount)} · 点上方标签可改"
-                },
-                fontSize = LqFont.Caption,
-                color = secondaryTextColor,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
-            )
-        }
-
         // 只有当 imageCount 也为 0 时才显示空状态，避免加载期间闪烁
         if (images.isEmpty() && album.imageCount == 0) {
             // 空状态 - TaTa 占领相册
@@ -1068,6 +1024,72 @@ private fun AlbumContentView(
                     }
                 }
             } else {
+            // r278：宫格容器包一层 Box——右侧月度时间轴与底部筛选 Dock 都是宫格的悬浮层。
+            val gridCells = GalleryGrouping.cells(sortedImages, groupPeriod)
+            val timelineMonths = MonthTimelinePolicy.distinctMonthsDesc(images.map { it.dateModified })
+            val monthIndexMap = remember(gridCells, gridColumns, timelineMonths) {
+                MonthTimelinePolicy.firstIndexByMonth(
+                    gridCells.map { cell ->
+                        (cell as? GalleryCell.Tile)?.let { MonthTimelinePolicy.monthKey(it.image.dateModified) }
+                    }
+                )
+            }
+            val gridScope = rememberCoroutineScope()
+            val dockSections = listOf(
+                FilterSectionSpec(
+                    label = "类型",
+                    optionLabels = MediaFilter.entries.map { MediaClassification.labelOf(it) },
+                    selectedLabel = MediaClassification.labelOf(filter.kind)
+                ) { i -> filter = filter.copy(kind = MediaFilter.entries[i]) },
+                FilterSectionSpec(
+                    label = "大小",
+                    optionLabels = SizeBucket.entries.map { it.label },
+                    selectedLabel = filter.size.label
+                ) { i -> filter = filter.copy(size = SizeBucket.entries[i]) },
+                FilterSectionSpec(
+                    label = "时长",
+                    optionLabels = DurationBucket.entries.map { it.label },
+                    selectedLabel = filter.duration.label
+                ) { i -> filter = filter.copy(duration = DurationBucket.entries[i]) },
+                FilterSectionSpec(
+                    label = "时间",
+                    // 时间轴「只看这月」也挂在这一维度下：选中项显示月份，点「不限」连月份一起清。
+                    optionLabels = timelineMonth
+                        ?.let { listOf("只看 ${it.monthValue} 月") + TimeBucket.entries.map { b -> b.label } }
+                        ?: TimeBucket.entries.map { it.label },
+                    selectedLabel = timelineMonth?.let { "只看 ${it.monthValue} 月" } ?: filter.time.label
+                ) { i ->
+                    val activeMonth = timelineMonth
+                    if (activeMonth != null) {
+                        if (i == 0) return@FilterSectionSpec
+                        val picked = TimeBucket.entries[i - 1]
+                        filter = filter.copy(time = picked)
+                        if (picked == TimeBucket.ALL) timelineMonth = null
+                    } else {
+                        filter = filter.copy(time = TimeBucket.entries[i])
+                    }
+                },
+                FilterSectionSpec(
+                    label = "排序",
+                    optionLabels = CollectionSort.entries.map { it.label },
+                    selectedLabel = sort.label
+                ) { i -> sort = CollectionSort.entries[i] },
+                FilterSectionSpec(
+                    label = "分组",
+                    optionLabels = GalleryGrouping.Period.entries.map { it.label },
+                    selectedLabel = groupPeriod.label
+                ) { i -> groupPeriod = GalleryGrouping.Period.entries[i] }
+            )
+            val dockActiveCount = listOf(
+                filter.kind != MediaFilter.ALL,
+                filter.size != SizeBucket.ALL,
+                filter.duration != DurationBucket.ALL,
+                filter.time != TimeBucket.ALL,
+                sort != CollectionSort.TIME_NEWEST,
+                groupPeriod != GalleryGrouping.Period.NONE,
+                timelineMonth != null
+            ).count { it }
+            Box(Modifier.fillMaxSize()) {
             com.tabula.v3.ui.components.PullRefreshGrid(
                 refreshing = refreshing,
                 onRefresh = { onRefresh?.invoke() },
@@ -1080,7 +1102,8 @@ private fun AlbumContentView(
                     end = 4.dp,
                     top = 4.dp,
                     // 底部留出导航栏空间 + 多选模式下的操作栏空间
-                    bottom = navBarHeight + if (isSelectionMode) 80.dp else 4.dp
+                    // r278：底部给筛选 Dock 留位（非多选时多让一截）。
+                    bottom = navBarHeight + if (isSelectionMode) 80.dp else 64.dp
                 ),
                 state = gridState,
                 modifier = Modifier
@@ -1099,21 +1122,33 @@ private fun AlbumContentView(
                 // 注：LazyVerticalGrid 的预取由 Compose 自动管理
                 // 图片加载优化主要通过 Coil 的缓存策略实现
             ) {
-                // r179 任务F：按天/月/年分组的宫格（NONE = 平铺，行为同旧版）
-                val gridCells = GalleryGrouping.cells(sortedImages, groupPeriod)
+                // r179 任务F：按天/月/年分组的宫格（NONE = 平铺，行为同旧版）。
+                // r278：gridCells 已外提到宫格容器（时间轴的月份索引要用同一份）。
                 gridCells.forEach { cell ->
                     when (cell) {
                         is GalleryCell.Header -> item(
                             key = "h-${cell.label}",
                             span = { GridItemSpan(gridColumns) }
                         ) {
-                            Text(
-                                text = cell.label + " · " + cell.count + " " + AlbumCountLabel.unit(photoCount, videoCount),
-                                fontSize = LqFont.Title,
-                                fontWeight = FontWeight.Bold,
-                                color = textColor,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                            )
+                            // r278（方案一）：组头升格「大标题左 + 张数右」——iOS 相册同款层级。
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    text = cell.label,
+                                    fontSize = LqFont.Title,
+                                    fontWeight = FontWeight.Bold,
+                                    color = textColor
+                                )
+                                Text(
+                                    text = "${cell.count} " + AlbumCountLabel.unit(photoCount, videoCount),
+                                    fontSize = LqFont.Caption,
+                                    color = secondaryTextColor
+                                )
+                            }
                         }
                         is GalleryCell.Tile -> {
                             val image = cell.image
@@ -1166,6 +1201,46 @@ private fun AlbumContentView(
                         }
                     }
                 }
+            }
+            }
+
+            // r278（方案三/六）：右侧月度时间轴——单击跳月，长按（可拖）松手「只看这月」。
+            if (!isSelectionMode && timelineMonths.size >= 3) {
+                MonthTimelineRail(
+                    labels = timelineMonths.map {
+                        MonthTimelinePolicy.label(it, java.time.YearMonth.now().year)
+                    },
+                    enabledFor = { idx -> monthIndexMap.containsKey(timelineMonths[idx]) },
+                    onTap = { idx ->
+                        monthIndexMap[timelineMonths[idx]]?.let { target ->
+                            gridScope.launch { gridState.animateScrollToItem(target) }
+                        }
+                    },
+                    onPickMonth = { idx ->
+                        val picked = MonthTimelinePolicy.keyToYearMonth(timelineMonths[idx])
+                        timelineMonth = if (timelineMonth == picked) null else picked
+                    },
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .padding(top = 8.dp, end = 2.dp, bottom = 80.dp)
+                )
+            }
+
+            // r278（方案五）：底部筛选 Dock——多选模式让位给批量操作栏。
+            if (!isSelectionMode) {
+                FilterDock(
+                    activeCount = dockActiveCount,
+                    sections = dockSections,
+                    resultLine = "结果 ${sortedImages.size} 张 · 原共 ${images.size} 张",
+                    onReset = {
+                        filter = CollectionFilter()
+                        timelineMonth = null
+                    },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(bottom = 10.dp)
+                )
             }
             }
         }
