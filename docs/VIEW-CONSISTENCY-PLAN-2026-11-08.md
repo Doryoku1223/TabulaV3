@@ -22,25 +22,31 @@
 | 重复照片清理 | `DuplicateListScreen.kt` | 两两对比专属 `LazyColumn` |
 | 牌堆 | `DeckScreen.kt` / `NasDeckScreen.kt` | 卡片堆叠，本质不是浏览页 |
 
-## 2. 能力矩阵（代码事实，带行号；「未找到」= 全文件 grep 无命中）
+## 2. 能力矩阵（**2026-11-08 独立审计校正后**，代码事实带行号）
+
+> ⚠️ 初版有 3 处结论性错误（系统相册页误写成有多选/拖选/批量条），已按只读审计逐行核对更正；行号也按 §10 第 16 条当场重量。校正清单见文末 §7。
+> 「四清单 + 隔离区」＝ NAS 独有 / 手机独有 / 大小不同 / 隔离区 **共 4 页**，共用一份 `CollectionScreen` + `MediaBrowser`，改一处全覆盖（`MediaBrowser.kt:225-226` 自证）。
 
 | 能力 | 手机图集（基准） | 系统相册 | 回收站 | NAS 四清单 / 隔离区 |
 |---|---|---|---|---|
-| 宫格 ↔ 列表切换 | `AlbumViewScreen.kt:848` `ViewModeToggle` | **未找到**（只有 `LazyVerticalGrid:296`） | **未找到**（`LazyVerticalStaggeredGrid:341`） | `CollectionScreen.kt:418` `ViewModeToggle` |
-| 筛选 Dock | `:1386` `FilterDock` | `:357` `FilterDock` | **未找到** | `CollectionScreen.kt:477` `FilterDock` |
-| 下拉刷新 | r118 全覆盖 | `:291` `PullRefreshGrid` | **未找到** | `MediaBrowser.kt:208` `PullRefreshGrid` |
-| 月度时间轴 `MonthTimelineRail` | `:1344` | `:330` | **未找到** | **未找到**（`com.liangqing.photos.ui` 全包 grep 无命中） |
-| 顶部逐日信息「YYYY年M月D日 + 地点」 | `:561 firstVisibleMillis` / `:577 scrollInfoVisible` / `:805-810` | `:246 scrollInfoVisible` | **未找到** | **未找到** |
-| 地点（EXIF GPS + Geocoder） | `:611-621 MediaInfoReader.placeNameIfEnabled` | 待核 | 不适用 | **无数据来源**（见 §4.1） |
-| 点顶部回最新 / 统计列可点 | `:787`、`:844`、`:781` | 待核 | **未找到** | **未找到**（`animateScrollToItem(0)` 全包无命中） |
-| 多选态 `BackHandler` | `:699` | `:135`（仅 `viewerState`） | `:245`（viewer + 多选） | **未找到**（`com.liangqing.photos.ui` 全包无命中） |
-| 顶栏多选态 / 全选 / 批量条 | 有 | 有 | `:287-295` / `:480` | `CollectionScreen.kt:357-389` / `:527 BatchActionBar` |
-| 拖选 | `StringDragSelectState` | `StringDragSelectState` | `:346 gridDragHandlerString` | `MediaBrowser.detectSelectionDrag`（r293 已接共享路径栈） |
-| 选中圈仅多选出现 | r290 | r290 | r290 | `MediaBrowser.kt:443` |
-| 时间分组（天/月/年） | 有 | 有 | 有 | `CollectionScreen.kt:298-335`（r189，按 `timeMillis` 分组，含「时间未知」组） |
-| 查看器 | `SwipeableViewerOverlay` 全 opt-in | `:420` | `:449` + `actions` 槽 | 四页 opt-in 参差（见 §4.4） |
+| 宫格 ↔ 列表切换 | ✅ `AlbumViewScreen.kt:840` `ViewModeToggle`（GRID `:1232` / LIST `:1085`） | ❌ 只有 `:296` `LazyVerticalGrid` | ❌ `:341` `LazyVerticalStaggeredGrid` 3 列瀑布流（全库唯一） | ✅ `CollectionScreen.kt:418`（构件定义在 `MediaBrowser.kt:556`） |
+| 筛选 Dock | ✅ `:1378` | ✅ `:357` | ❌ 未找到 | ✅ `CollectionScreen.kt:480` |
+| 下拉刷新 | ✅ `:1227 PullRefreshGrid` | ✅ `:291` | ❌ 全文件无 `PullRefresh`/`onRefresh` | ✅ `MediaBrowser.kt:227` |
+| 多选模式（顶栏计数/全选/批量条） | ✅ `:717-749` + `:1413 BatchActionBar` | ❌ **整条多选链缺失**（无 `isSelectionMode`/`selected`/`BatchActionBar`） | ⚠️ `:886-918` 顶栏**只有取消+计数、无全选**；`:480-489` 批量条 | ✅ `:357-389` + `:535 BatchActionBar` |
+| 拖选 | ✅ `StringDragSelectState` `:647-654` + `:1091`/`:1245` | ❌ 未找到 | ✅ `:227-228` + `:346 gridDragHandlerString` | ✅ `MediaBrowser.detectSelectionDrag` `:478-513` + `DragSelectPathState` `:157` |
+| 选中圈仅多选出现（r290） | ✅ | ❌ 不适用（无多选态） | ✅ `:717-727` | ✅ `MediaBrowser.kt:461-462` |
+| 月度时间轴 `MonthTimelineRail` | ✅ `:1344` | ✅ `:330` | ❌ | ❌（`com.liangqing.photos.ui` 全包无命中） |
+| 顶部逐日信息 | ✅ `:561 firstVisibleMillis` + `:801-807`「YYYY年M月D日 · 地点」 | ⚠️ **部分**：`:245-289` 只有月度 + 地点（`:276-285` EXIF GPS），**无逐日** | ❌ | ❌（全包无 `firstVisibleMillis`/`scrollInfoVisible`） |
+| 地点 | ✅ `:611-621` `MediaInfoReader.placeNameIfEnabled` | ✅ `:276-285` | ➖ 不适用 | ❌ **无数据来源**（`CollectionEntry` / `BrowserItem` 均无经纬度） |
+| 点顶部回最新 / 统计列可点 | ✅ `:773-781`、`:829-838`、`:836` | ⚠️ `:185` 仅「筛选变化回顶」 | ❌ | ❌（`animateScrollToItem(0)` 全包无命中） |
+| 多选态 `BackHandler` | ✅ `:691` | ❌ `:135` 仅查看器态 | ✅ `:245` | ❌ 全包无命中 |
+| 查看器入口 + opt-in | ✅ `:379-402` 全 opt-in | ✅ `:420-439` 全 opt-in | ✅ `:449-478` + `actions` 槽 `:461` | ⚠️ 四页参差，见 §4.4 |
+| 上滑/下滑处置手势 + 提示条 | ✅ | ✅ | ➖ `actions` 槽代替 | 手机独有 ✅，其余 3 页 ❌ |
+| 底部 `actions` 槽 | ❌ | ❌ | ✅ `:461` | ❌ |
+| 时间分组 | ✅ 天/月/年 | ❌ 未找到 `groupPeriod`/`GalleryGrouping` | ⚠️ `RecycleGrouping.kt:22-48` 按**相册名 + `deletedAt` 删除时间**（语义不同） | ✅ `CollectionScreen.kt:298-335` r189 按 `timeMillis` |
+| 深浅主题 token | ⚠️ 各页都是 `if (isDarkTheme)` 硬编码三元式；`LqColor.kt:8-84` **没有背景/卡片/主文字 token** ⇒ 事实一致但未 token 化 | ⚠️ 同 | ⚠️ 同 | ⚠️ 同（`CollectionScreen.kt:290-293`、`MediaBrowser.kt:574`） |
 
-**r293 已统一的部分**（别重复做）：两套拖选都是「回退即取消」、点选可加可减、点掉最后一张统一不退出多选、单击 toggle 语义。
+**已统一、别重复做**：查看器组件本身（8 处全 `SwipeableViewerOverlay`）、`BatchActionBar` 外壳（r152）、两套拖选的 r293 回退语义 / 点选 toggle / 点空不退出、选中圈 r290、下拉刷新（4 页）、宫格↔列表（手机图集 + 4 页）、筛选 Dock（手机图集 + 系统相册 + 4 页）。
 
 ## 3. 能直接统一的（按改动代价从低到高）
 
@@ -73,7 +79,7 @@
 
 ### 4.4 查看器手势与批量动作：历史有意不做，且触碰 NAS 删除红线
 - 手机独有页 `CollectionPages.kt:419-459` 有 `onDeleteEntry / onClassifyEntry / onShareEntry`；**NAS 独有 `:187`、大小不同 `:563`、隔离区 `QuarantineScreen.kt:206-229` 只传 `viewerState + onDismiss`**。
-- 历史拍板：`HANDOFF.md:81`「手机独有等三清单不做查看器手势（远端管线）」、`:1270`「**NAS 独有 / 大小不同不接（镜像删除危险区）**」、`:1827` 远端页有意不加 ⊙LIVE、`SwipeableViewerOverlay.kt:179-180` 远端分享要先落本地缓存。
+- 历史拍板：`HANDOFF.md:82`「手机独有等三清单不做查看器手势（远端管线）」、`:772` / `:1280`「**NAS 独有 / 大小不同不接（镜像删除危险区）**」、`:416` / `:1854` 远端页有意不加 ⊙LIVE、`SwipeableViewerOverlay.kt:179-180` 远端分享要先落本地缓存。
 - ⇒ 要不要推翻这些红线、以及「在查看器里删 NAS 侧文件」到底做什么，必须你明确；模拟器连真 NAS，按 §11 红线**连设备验证都做不了**。
 
 ### 4.5 结构本质不同的页面要不要纳入「统一」
@@ -96,3 +102,32 @@
 4. 单测：新增逻辑抽纯函数并补用例；`gate.sh` 全量、APK、`aapt2`、dexdump 按七件套。
 5. **红线**：模拟器连真 NAS，只做只读查看 / 选择手势；不点执行 / 隔离 / 清空 / 删除；不 `cat shared_prefs/liangqing-nas.xml`；真机照片不碰。真机本轮不在线，补装 263/264/265 与真人手感仍挂 B1。
 6. 数字是快照，引用前按 §10 第 16 条当场重量。
+---
+
+## 7. 独立只读审计校正（2026-11-08 · `consistency-audit`，方案初版 6 处错）
+
+1. **结论性错误 ×3**：初版把系统相册页写成「有拖选 `StringDragSelectState` / 选中圈 r290 / 顶栏多选态+全选+批量条」。实测 `SystemAlbumViewScreen.kt` 全文 grep `isSelectionMode|StringDragSelectState|gridDragHandler|BatchActionBar|全选|selected|combinedClickable` 只命中 `:370,375,380,387,402` 的 `selectedLabel`（**FilterDock 的选项标签**，与多选无关）⇒ 该页**没有整条多选链**，`:135` 的 `BackHandler` 也只针对查看器。这是本轮新发现的**最大不一致**，已并入 §2 与后续轮次。
+2. **行号漂移**：`ViewModeToggle :848→:840`、`FilterDock :1386→:1378`、`MonthTimelineRail :1352→:1344`、`BackHandler :699→:691`、`animateScrollToItem(0) :787/:844/:781→:773-781/:836/:829-838`（初版沿用了上一轮方案的旧快照，按 §10 第 16 条已当场重量）。
+3. **时间分组**：系统相册「有」→ 未找到 `groupPeriod`；回收站「有（天/月/年）」→ 实为 `RecycleGrouping` 按**相册名 + `deletedAt` 删除时间**分组，语义不同。
+4. **顶部逐日信息 / 地点**：系统相册「✅ `scrollInfoVisible`」→ 只有月度+地点、无逐日；「地点待核」→ ✅ `:276-285` 有 EXIF GPS。
+5. **§4.4 历史引用行号**：`HANDOFF.md:81→:82`、`:1270→:772/:1280`、`:1827→:416/:1854`。
+6. **范围补漏**：含 `LazyColumn`/`LazyVerticalGrid` 但非照片浏览页的还有 `OtherAlbumsScreen.kt:131`、`AlbumTagManagementScreen.kt:212`、`AlbumCleanupScopePage.kt:763,835`、`NasSyncScreen.kt:671`、`NasHistoryScreen.kt:109`、`StatisticsScreen.kt:216`；另 `spec` 里的 B1-2/B1-3/B1-4 是 r95/r96/r97「查看器统一四步」，与 HANDOFF 的 **B1 真机挂账不是同一套编号**，引用别混。
+
+### 审计新增的两个待拍板点（按新硬规矩必须先问，不自行判定）
+- **A. 结构本质不同的页面统一到哪一层**：牌堆（`DeckScreen.kt:1932` 卡片堆叠 + 旧 `ViewerOverlay`）、重复照片清理（`DuplicateListScreen.kt:965` 两两对比）、图库主页瓦片（`CategorizedAlbumsView.kt:213`）不适用「宫格↔列表 + 月度时间轴 + 拖选照片」；审计建议统一到「共用查看器 / `BatchActionBar` / `LqColor` token / 信息面板」这一层。用户第 4 问选了「连结构不同页面一起盘」，但「盘到哪一层」仍需明确。
+- **B. 主题 token 化要不要做**：`LqColor.kt` 无背景/卡片/主文字 token，各页硬编码三元式但**事实一致**（不算「不统一」，属代码整洁）。改动面广、纯视觉零语义，用户未拍板 ⇒ 本轮不擅自做，列为挂账。
+- **C. 历史与现状不符（如实说明，不需拍板）**：`HANDOFF.md:413`（r278）记「回收站/隔离区不进这套（无筛选行不硬造）」，但**当前隔离区经 `CollectionScreen.kt:480` 已有 `FilterDock`**（`HANDOFF.md:1207` 也记「隔离区：按类型/大小/时间筛选」）；未找到明确推翻该条的轮次，按 §10 第 16 条以当前代码为准。
+
+### 审计对改动面的补充
+- 系统相册页补整条多选链（多选态 / 拖选 / 批量条 / 选中圈 / 全选 / BackHandler）是**单文件但大改**，加上「宫格/列表切换」后工作量接近重写浏览体 ⇒ 与回收站双模式一起排到 r295 之后，不塞进 r294。
+- `MediaBrowser.kt` 改一处覆盖 4 页；`SwipeableViewerOverlay.kt` 改一处影响全库 8 个调用点 ⇒ 本轮只动 `CollectionScreen.kt` + `MediaBrowser.kt` + 新纯函数，不碰共用查看器。
+
+---
+
+## 8. r294 落地回执（2026-11-08 · 265 / 0.54.17-liangqing）
+
+- **四项拍板**：① 顶部标「文件日期」；② 回收站改双模式；③ 保持 NAS 删除红线；④ 连结构不同页面一起盘。**按改动风险拆轮**：本轮 r294 先做 NAS 四清单/隔离区（§3 第 1–4 项），回收站双模式 + 系统相册页整条多选链/列表切换排 r295，不把三种大改塞进一轮。
+- **已落地**：`CollectionViewInfo`（5 单测）；`MediaBrowser` 注入 `gridState`/`listState`；`CollectionScreen` 补**多选 BackHandler、点顶部回最新、滚动时顶部「文件日期」、右缘 MonthTimelineRail**（月份 ≥3 且非多选态）。远端无 EXIF GPS ⇒ 不显示地点；`timeMillis` 语义混杂 ⇒ 统一标「文件日期」，不冒充拍摄日期。
+- **门禁**：GATE **902/0/0/8**、`aapt2` **265 / 0.54.17**、dex 28,789 类 / `DeckScreenKt` 239；出货包 `两清-r294-浏览页一致性-文件日期与时间轴-0.54.17.apk`。
+- ⚠️ **设备留白**：模拟器四清单全 **0 项**（前三个「已熔断」），入口点不进去 ⇒ 新增顶部信息与时间轴**本轮无目视证据**（只有 5 条纯函数单测 + 构件复用）；深浅主题切换与冷启动 FATAL 0。真机（r269 有 1927 项）回来必须补目视。
+- **仍按新硬规矩待用户拍板**：§7 的 A（结构本质不同页面统一到哪一层）与 B（`LqColor` token 化要不要做）。本轮没有自行判定、没有默默跳过。

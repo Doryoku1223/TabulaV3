@@ -125,6 +125,14 @@ fun MediaBrowser(
     onDeselect: (String) -> Unit,
     /** 宫格列数。调用方持有它，才能让"捏合放大"跨筛选、跨重扫保持住。 */
     columns: Int = 3,
+    /**
+     * r294：滚动状态由调用方注入，浏览页才能读「第一个可见项」做顶部逐日信息、
+     * 点顶部回最新、以及月度时间轴的比例拖动。默认值保持其它潜在调用点不变。
+     */
+    gridState: androidx.compose.foundation.lazy.grid.LazyGridState =
+        androidx.compose.foundation.lazy.grid.rememberLazyGridState(),
+    listState: androidx.compose.foundation.lazy.LazyListState =
+        androidx.compose.foundation.lazy.rememberLazyListState(),
     /** 双指捏合后应当显示的新列数（已夹在 [GridZoom.MIN_COLUMNS]..[GridZoom.MAX_COLUMNS]）。 */
     onColumnsChange: (Int) -> Unit = {},
     tileColor: Color,
@@ -137,8 +145,7 @@ fun MediaBrowser(
     refreshing: Boolean = false,
     thumbnail: @Composable (BrowserItem, Modifier) -> Unit
 ) {
-    val gridState = rememberLazyGridState()
-    val listState = rememberLazyListState()
+    // r294：gridState / listState 改为调用方注入（见参数），这里不再各自 remember 一份。
     val slackPx = with(LocalDensity.current) { 6.dp.toPx() }
     val columnsState by rememberUpdatedState(columns)
     // 捏合是连续的，列数却是离散的：先累计，跨过一档再落一次，避免"捏一下就跳三档"。

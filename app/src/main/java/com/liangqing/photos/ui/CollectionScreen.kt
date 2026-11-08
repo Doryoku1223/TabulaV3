@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,6 +20,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -35,13 +38,17 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import com.tabula.v3.ui.components.FilterDock
 import com.tabula.v3.ui.components.FilterSectionSpec
+import com.tabula.v3.ui.components.MonthTimelineRail
 import com.tabula.v3.ui.screens.CustomBottomSheet
 import com.tabula.v3.ui.screens.OptionItem
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,6 +64,9 @@ import com.tabula.v3.ui.theme.LqFont
 import java.time.Instant
 import java.time.ZoneId
 import com.tabula.v3.ui.theme.LqColor
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * 「NAS 多 / 手机多 / 大小不同 / 隔离区」四份清单共用的整理页。
@@ -301,6 +311,48 @@ fun CollectionScreen(
     var selectionMode by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf(setOf<String>()) }
 
+    // r294：与手机图集页对齐的滚动状态。state 注入 MediaBrowser，顶部「文件日期」、
+    // 点顶部回最新、月度时间轴比例拖动都读同一份，宫格与列表两种模式分别取。
+    val gridState = rememberLazyGridState()
+    val listState = rememberLazyListState()
+    val viewScope = rememberCoroutineScope()
+    fun scrollToIndex(index: Int) {
+        viewScope.launch {
+            if (mode == MediaViewMode.GRID) gridState.scrollToItem(index) else listState.scrollToItem(index)
+        }
+    }
+    val firstVisibleIndex by remember(mode) {
+        derivedStateOf {
+            if (mode == MediaViewMode.GRID) gridState.firstVisibleItemIndex else listState.firstVisibleItemIndex
+        }
+    }
+    val isScrolling by remember(mode) {
+        derivedStateOf {
+            if (mode == MediaViewMode.GRID) gridState.isScrollInProgress else listState.isScrollInProgress
+        }
+    }
+    var scrollInfoVisible by remember { mutableStateOf(false) }
+    var scrollInfoHideJob by remember { mutableStateOf<Job?>(null) }
+    var scrubLines by remember { mutableStateOf<List<String>>(emptyList()) }
+    LaunchedEffect(isScrolling) {
+        if (isScrolling) {
+            scrollInfoVisible = true
+            scrollInfoHideJob?.cancel()
+        } else {
+            scrollInfoHideJob?.cancel()
+            scrollInfoHideJob = launch {
+                delay(1000)
+                scrollInfoVisible = false
+            }
+        }
+    }
+
+    // r294：多选态按返回键先退出多选（与手机图集页 / 回收站同款），不再直接退页。
+    BackHandler(enabled = selectionMode) {
+        selectionMode = false
+        selected = emptySet()
+    }
+
     val now = remember(entries) { System.currentTimeMillis() }
     val shown = remember(entries, filter, sort, now) {
         CollectionSorts.apply(CollectionFilters.apply(entries, filter, now), sort)
@@ -334,6 +386,23 @@ fun CollectionScreen(
                 }
         }
     }
+
+    // r294：与 displayItems 逐项对齐的时间数组（分组标题项为 null）。
+    // 四份清单的 timeMillis 语义不统一（有的拍摄时间、有的文件修改时间），
+    // 所以文案统一标「文件日期」，不冒充拍摄日期、也不假装能显示地点（远端无 EXIF GPS）。
+    val displayTimes = remember(shown, groupPeriod) {
+        if (groupPeriod == com.tabula.v3.ui.screens.GalleryGrouping.Period.NONE) {
+            shown.map { it.timeMillis }
+        } else {
+            com.tabula.v3.ui.screens.GalleryGrouping
+                .groupByTime(shown, groupPeriod, millisOf = { it.timeMillis })
+                .flatMap { g -> listOf<Long?>(null) + g.items.map { it.timeMillis } }
+        }
+    }
+    val monthKeys = remember(displayTimes) { CollectionViewInfo.monthKeys(displayTimes) }
+    val topInfo = if (scrollInfoVisible) {
+        CollectionViewInfo.topInfoText(displayTimes.getOrNull(firstVisibleIndex))
+    } else null
 
     // 勾选必须跟着筛出结果走：筛到「视频」之后，之前勾的照片就不该还算在"已选"里 ——
     // 否则按钮上写着 3 项，实际会去隔离 3 张你根本看不见的照片。
@@ -392,7 +461,12 @@ fun CollectionScreen(
                 Modifier
                     .fillMaxWidth()
                     .height(56.dp)
-                    .padding(horizontal = 8.dp),
+                    .padding(horizontal = 8.dp)
+                    // r294：点顶部固定区回最新（与手机图集页同款，宫格/列表 mode-aware）。
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) { scrollToIndex(0) },
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = onBack) {
@@ -408,10 +482,14 @@ fun CollectionScreen(
                         overflow = TextOverflow.Ellipsis
                     )
                     if (entries.isNotEmpty()) {
+                        // r294：滚动时原位变蓝字显示「文件日期 YYYY年M月D日」，停止 1s 淡回计数；
+                        // 与手机图集页同一形态，只是不带地点（远端条目没有 EXIF GPS）。
                         Text(
-                            if (shown.size == entries.size) "${entries.size} 项" else "筛出 ${shown.size} / 共 ${entries.size} 项",
-                            color = secondaryTextColor,
-                            fontSize = LqFont.Caption
+                            topInfo ?: (if (shown.size == entries.size) "${entries.size} 项" else "筛出 ${shown.size} / 共 ${entries.size} 项"),
+                            color = if (topInfo != null) LqColor.AccentBlue else secondaryTextColor,
+                            fontSize = LqFont.Caption,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -451,6 +529,8 @@ fun CollectionScreen(
                 MediaBrowser(
                 items = displayItems,
                 mode = mode,
+                gridState = gridState,
+                listState = listState,
                 columns = columns,
                 onColumnsChange = { columns = it },
                 selected = selected,
@@ -519,6 +599,37 @@ fun CollectionScreen(
                         .navigationBarsPadding()
                         .padding(bottom = 24.dp)  // r280：与首页「卡片/图库」胶囊同一放置（navigationBarsPadding+24）
                 )
+
+                // r294：与手机图集页同款右缘月度时间轴（复用既有构件，不新造轮子）。
+                // 月份数 < 3 或多选态不显示；远端条目没有地点，药丸只报「年月 + 项数」。
+                if (!selectionMode && monthKeys.size >= 3) {
+                    MonthTimelineRail(
+                        onScrub = { frac ->
+                            val target = CollectionViewInfo.scrubTarget(frac, displayItems.size)
+                            if (target != null) {
+                                scrollToIndex(target)
+                                val key = displayTimes.getOrNull(target)
+                                    ?.let { CollectionViewInfo.monthKeys(listOf(it)).firstOrNull() }
+                                    ?: monthKeys.firstOrNull()
+                                scrubLines = listOfNotNull(
+                                    key?.let { CollectionViewInfo.monthLabel(it) },
+                                    "${displayItems.size} 项"
+                                )
+                                scrollInfoVisible = true
+                                scrollInfoHideJob?.cancel()
+                                scrollInfoHideJob = viewScope.launch {
+                                    delay(1000)
+                                    scrollInfoVisible = false
+                                }
+                            }
+                        },
+                        scrubLines = scrubLines,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .fillMaxHeight()
+                            .padding(top = 60.dp, bottom = 240.dp)
+                    )
+                }
             }
         }
 
