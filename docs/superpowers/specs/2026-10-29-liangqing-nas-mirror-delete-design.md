@@ -5898,3 +5898,11 @@ dump 读到「全局 / 图集 / 时间 / NAS / 筛选 / 已扫 13325 项 / 重�
   - ⚠️ 小坑留档：失败态横幅比成功态高，按钮被推下（bounds y 725→808）——**注入前先 dump 拿当下 bounds**，别沿用上一屏坐标。
   - 验完已停 mock（8645 回 000）、还原浅色。
 - ⚠️ 真机仍未装 244–247（掉线），B1/B2 目视照旧挂着。
+
+## 276（2026-11-08）r276 / #85：设置/教程深色次要灰并 token（248/0.54.00）
+
+- **背景**：r271 #81 三页主题化时把「引导/须知/个性化」的次要文字收进了全 App token（8E8E93 → 666666 / B0B0B0），但交接梳理（r270）发现**深色侧还剩 2 处字面 `8E8E93`**：`SettingsScreen.kt:203` / `TutorialScreen.kt:107` 的 `isDarkTheme` 分支（5.22:1 过 AA、只是没并到 token 的 7.85）——挂 #85。
+- **落地**：两处 `val secondaryTextColor = when { isLiquidGlass -> …; isDarkTheme -> Color(0xFF8E8E93); else -> LqColor.secondaryText() }` 删掉深色分支，收成 `if (isLiquidGlass) … else LqColor.secondaryText()`——**浅色零变化**（原浅色分支本就调 token），深色 8E8E93 → B0B0B0（对 1C1C1E 背景 4.6:1 → 7.85:1，达小字 AA）。全仓 `Color(0xFF8E8E93)` 现只剩 `LqColor.kt` 历史注释里的引用。
+- **门禁**：GATE PASS **882/0/0/8**（无新增单测：纯色值收编，token 护栏同族）、包内 `aapt2` **248 / 0.54.00-liangqing** 一致；dex `DeckScreenKt` **239 不变**（余 16）。出货包 `两清-r276-深色次要灰并token-0.54.00.apk`（旧包不删），模拟器装 248。
+- **设备目视（双主题，界面改动按规矩跑）**：深色——设置页段头（外观/浏览体验/实验室）与教程页副标题/卡片描述（即 `secondaryTextColor` 的消费点）更亮、无破坏（`.shots/r276_dark_settings.png` / `r276_dark_tutorial.png`）；浅色——两页零变化（`.shots/r276_light_settings.png` / `r276_light_tutorial.png`）。`FATAL EXCEPTION` 0。
+- 📌 **§12「方向已明确的小项」队列清空**（R274-V→r275、#85→r276）：接下来只剩等真机（补装+§0.2-B 目视）、等拍板（§0.4 #3/#6/#7/#9/#10、A3、P0-6/P1-4/P2、G15 四选一、r243 通知常驻入口）、模拟器随手项（C2 分步注入、G4 等 G3 数字）。

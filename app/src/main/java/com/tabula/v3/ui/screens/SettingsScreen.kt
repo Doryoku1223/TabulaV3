@@ -198,10 +198,11 @@ fun SettingsScreen(
         isDarkTheme -> Color.White
         else -> Color.Black
     }
-    val secondaryTextColor = when {
-        isLiquidGlass -> TabulaColors.LiquidGlass.TextSecondary
-        isDarkTheme -> Color(0xFF8E8E93)
-        else -> LqColor.secondaryText()
+    // r276/#85：深色不再自留 8E8E93 档（对黑背景 4.6:1 不达小字 AA），并入 LqColor.secondaryText —— 浅色零变化。
+    val secondaryTextColor = if (isLiquidGlass) {
+        TabulaColors.LiquidGlass.TextSecondary
+    } else {
+        LqColor.secondaryText()
     }
     
     // 品牌强调色
