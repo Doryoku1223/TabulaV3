@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>两清 · 浏览页一致性对齐效果图</title>
+<style>
+  :root{--bg:#f2f2f7;--card:#fff;--txt:#1a1a1a;--sub:#666;--line:#e5e5ea;--blue:#0a84ff;--gold:#ffd54f;--rail:rgba(255,255,255,.86)}
+  body.dark{--bg:#111;--card:#1c1c1e;--txt:#f5f5f5;--sub:#9a9a9f;--line:#333;--blue:#64b5ff;--gold:#ffd54f;--rail:rgba(255,255,255,.22)}
+  *{box-sizing:border-box}
+  body{margin:0;padding:18px;background:var(--bg);color:var(--txt);font:14px/1.55 -apple-system,"Microsoft YaHei",sans-serif}
+  h2{margin:0 0 4px;font-size:18px}
+  .lead{color:var(--sub);margin-bottom:14px;font-size:13px}
+  .bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;align-items:center}
+  .lbl{color:var(--sub);font-size:12px;margin-right:2px}
+  button{border:1px solid var(--line);background:var(--card);color:var(--txt);padding:6px 12px;border-radius:8px;cursor:pointer;font-size:13px}
+  button.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+  button.ghost{opacity:.75}
+  .wrap{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start}
+  .phone{width:300px;min-height:610px;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:12px 10px;position:relative;overflow:hidden;box-shadow:0 6px 22px rgba(0,0,0,.08)}
+  .status{height:16px;font-size:10px;color:var(--sub);display:flex;justify-content:space-between;padding:0 6px}
+  .topbar{display:flex;align-items:center;gap:8px;padding:10px 4px 6px;border-bottom:1px solid var(--line)}
+  .topbar .t{font-weight:700;font-size:15px;flex:1}
+  .topbar .c{font-size:11px;color:var(--sub);display:block;font-weight:400;margin-top:2px}
+  .toggle{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;font-size:11px}
+  .toggle span{padding:4px 8px;color:var(--sub)}
+  .toggle span.on{background:var(--gold);color:#1a1a1a}
+  .dayinfo{margin:6px 4px 0;padding:6px 8px;border-radius:8px;background:rgba(10,132,255,.10);color:var(--blue);font-size:12px;font-weight:600}
+  .dayinfo.off{background:transparent;color:var(--sub);font-weight:400}
+  .subtitle{color:var(--sub);font-size:11px;padding:5px 6px 8px}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;padding:0 2px}
+  .grid.list{grid-template-columns:1fr;gap:4px}
+  .cell{aspect-ratio:1;background:linear-gradient(135deg,#c9d6e8,#e8d5c9);border-radius:3px;position:relative;font-size:9px;color:#555;display:flex;align-items:flex-end;padding:3px}
+  .grid.list .cell{aspect-ratio:auto;height:44px;background:var(--card);border:1px solid var(--line);align-items:center;padding:0 8px;color:var(--txt)}
+  .cell.sel::after{content:"✓";position:absolute;right:3px;top:3px;width:14px;height:14px;border-radius:50%;background:var(--blue);color:#fff;font-size:9px;text-align:center;line-height:14px}
+  .grid.list .cell.sel::after{top:14px;right:8px}
+  .rail{position:absolute;right:7px;top:180px;width:16px;height:250px;background:var(--rail);border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+  .rail::after{content:"";position:absolute;left:3px;top:60px;width:10px;height:54px;border-radius:8px;background:rgba(0,0,0,.28)}
+  body.dark .rail::after{background:rgba(255,255,255,.65)}
+  .pill{position:absolute;right:28px;top:250px;background:rgba(0,0,0,.72);color:#fff;border-radius:9px;padding:5px 9px;font-size:10px;line-height:1.5;text-align:right}
+  .bottom{position:absolute;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:10px 4px;font-size:11px;color:var(--sub)}
+  .bottom b{color:var(--blue);display:block;text-align:center;font-size:15px}
+  .panel{flex:1;min-width:320px;max-width:560px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+  table{width:100%;border-collapse:collapse;font-size:12px}
+  th,td{border-bottom:1px solid var(--line);padding:6px 5px;text-align:left}
+  th{color:var(--sub);font-weight:600}
+  .yes{color:#1a9c4b;font-weight:600}
+  .no{color:#d0453b;font-weight:600}
+  .warn{color:#b8860b;font-weight:600}
+  .note{margin-top:12px;color:var(--sub);font-size:12px;border-top:1px dashed var(--line);padding-top:10px}
+  code{background:rgba(127,127,127,.14);padding:1px 4px;border-radius:4px;font-size:11px}
+</style>
+</head>
+<body>
+<h2>浏览页一致性对齐 · 可交互效果图</h2>
+<div class="lead">左侧是页面形态示意（非最终视觉稿），右侧是代码实测的能力矩阵。先选页面，再选对齐方案，重点看「顶部逐日信息」与「回收站形态」两处做不到统一的差异。</div>
+
+<div class="bar">
+  <span class="lbl">页面</span>
+  <button data-p="album" class="on">手机图集（基准）</button>
+  <button data-p="nas">NAS 清单</button>
+  <button data-p="bin">回收站</button>
+  <span class="lbl" style="margin-left:10px">对齐方案</span>
+  <button data-s="now" class="on">现状</button>
+  <button data-s="date">A 只显示日期</button>
+  <button data-s="file">B 标注「文件日期」</button>
+  <button data-s="rail">C 只补时间轴</button>
+  <button data-m="grid" class="on">宫格</button>
+  <button data-m="list">列表</button>
+  <button id="theme" class="ghost">深/浅</button>
+</div>
+
+<div class="wrap">
+  <div class="phone" id="phone"></div>
+  <div class="panel">
+    <div id="matrix"></div>
+    <div class="note" id="note"></div>
+  </div>
+</div>
+
+<script>
+var page='album', scheme='now', mode='grid';
+var phone=document.getElementById('phone');
+var matrix=document.getElementById('matrix');
+var note=document.getElementById('note');
+
+var PAGES={
+  album:{title:'Camera',count:'25 张照片 · 4 个视频',sub:'按拍摄时间排序'},
+  nas:{title:'NAS 独有',count:'1927 项',sub:'同步差异 · 12:49 更新'},
+  bin:{title:'回收站',count:'84 项',sub:'删除 = 可从这里还原'}
+};
+
+function hasTimeline(){ return page==='album' || (page==='nas' && scheme!=='now'); }
+function dayText(){
+  if(page==='album') return '2026年10月31日 · 成都';
+  if(page==='nas'){
+    if(scheme==='now') return null;
+    if(scheme==='rail') return null;
+    if(scheme==='date') return '2026年10月31日';
+    return '文件日期 2026年10月31日';
+  }
+  return null;
+}
+function hasToggle(){ return page==='album' || page==='nas' || (page==='bin' && scheme!=='now'); }
+function hasRail(){ return page==='album' || (page==='nas' && (scheme==='date'||scheme==='file'||scheme==='rail')); }
+function hasDock(){ return page==='album' || page==='nas'; }
+
+function cells(){
+  var h='';
+  var n=page==='bin'?12:12;
+  for(var i=0;i<n;i++){
+    var sel=(i===2||i===5||i===7)?' sel':'';
+    if(mode==='list') h+='<div class="cell'+sel+'">'+(page==='bin'?'已删除照片':'IMG_'+(1000+i)+'.jpg')+' · 5 KB · 2026-10-31</div>';
+    else h+='<div class="cell'+sel+'"></div>';
+  }
+  return '<div class="grid'+(mode==='list'?' list':'')+'">'+h+'</div>';
+}
+
+function render(){
+  var p=PAGES[page];
+  var t=hasToggle()?'<div class="toggle"><span class="'+(mode==='grid'?'on':'')+'">宫格</span><span class="'+(mode==='list'?'on':'')+'">列表</span></div>':'<span style="font-size:11px;color:var(--sub)">仅宫格</span>';
+  var d=dayText();
+  var day=d?'<div class="dayinfo">'+d+'</div>':'<div class="dayinfo off">顶部只显示「'+p.count+'」（无逐日信息）</div>';
+  var rail=hasRail()?'<div class="rail"></div>'+(scheme==='rail'||page==='album'?'<div class="pill">'+(page==='album'?'2026年10月<br>成都':'2026年10月<br>1927 项')+'</div>':''):'';
+  var bottom=hasDock()?'<div class="bottom"><span><b>⌕</b>筛选</span><span><b>▤</b>分组</span><span><b>✓</b>已选 3 项</span><span><b>⋯</b>更多</span></div>':'<div class="bottom"><span><b>↺</b>还原</span><span><b>✕</b>彻底删除</span><span><b>✓</b>已选 3 项</span></div>';
+  phone.innerHTML='<div class="status"><span>9:41</span><span>●●●</span></div>'+
+    '<div class="topbar"><div class="t">'+p.title+'<span class="c">'+p.count+'</span></div>'+t+'</div>'+
+    day+'<div class="subtitle">'+p.sub+'</div>'+cells()+rail+bottom;
+
+  var rows=[
+    ['宫格 / 列表切换', page==='album'||page==='nas'?'有':'无'],
+    ['筛选 Dock', hasDock()?'有':'无'],
+    ['顶部逐日信息', d?d:'无'],
+    ['地点', page==='album'?'有（EXIF GPS）':'无数据来源'],
+    ['月度时间轴（右缘胶囊）', hasRail()?'有':'无'],
+    ['多选返回键', page==='album'||page==='bin'?'有':'无'],
+    ['批量动作', page==='bin'?'还原 / 彻底删除':(page==='nas'?'隔离 / 手机端删除':'归类 / 复制 / 移动')]
+  ];
+  var html='<table><tr><th>能力</th><th>'+p.title+'</th></tr>';
+  rows.forEach(function(r){
+    var v=r[1], cls=v==='有'?'yes':(v==='无'||v==='无数据来源'?'no':'');
+    html+='<tr><td>'+r[0]+'</td><td class="'+cls+'">'+v+'</td></tr>';
+  });
+  html+='</table>';
+  matrix.innerHTML=html;
+
+  var n='';
+  if(page==='nas') n='<b>做不到统一：</b>地点来自本地 EXIF GPS（<code>AlbumViewScreen.kt:611-621</code>），<code>CollectionEntry</code> 无经纬度字段 ⇒ NAS 页永远没有地点。且 NAS 独有的 <code>timeMillis = lastModifiedMillis</code>（<code>CollectionPages.kt:121</code>）是<b>文件修改时间</b>，不是拍摄时间 ⇒ 方案 B 用「文件日期」文案避免误读。';
+  else if(page==='bin') n='<b>做不到统一：</b>回收站是 <code>LazyVerticalStaggeredGrid</code> 3 列瀑布流（<code>RecycleBinScreen.kt:341</code>），动作是还原 / 彻底删除；改成双模式要重写内容区。⚠️ r254 曾实测「回收站查看器边距不统一」<b>前提不成立</b>，这次也先量再改。';
+  else n='<b>基准页</b>：手机图集详情页具备全部能力，是本次对齐的参照。顶部信息带地点，时间轴可比例拖动。';
+  note.innerHTML=n;
+}
+
+document.querySelectorAll('button[data-p]').forEach(function(b){b.onclick=function(){
+  page=b.dataset.p; document.querySelectorAll('button[data-p]').forEach(function(x){x.classList.toggle('on',x===b);}); render();};});
+document.querySelectorAll('button[data-s]').forEach(function(b){b.onclick=function(){
+  scheme=b.dataset.s; document.querySelectorAll('button[data-s]').forEach(function(x){x.classList.toggle('on',x===b);}); render();};});
+document.querySelectorAll('button[data-m]').forEach(function(b){b.onclick=function(){
+  mode=b.dataset.m; document.querySelectorAll('button[data-m]').forEach(function(x){x.classList.toggle('on',x===b);}); render();};});
+document.getElementById('theme').onclick=function(){document.body.classList.toggle('dark');};
+render();
+</script>
+</body>
+</html>
