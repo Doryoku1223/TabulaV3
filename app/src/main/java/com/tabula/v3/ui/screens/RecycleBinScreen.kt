@@ -42,6 +42,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items as lazyItems
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
@@ -108,6 +111,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.foundation.Image
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import com.liangqing.photos.ui.MediaViewMode
+import com.liangqing.photos.ui.ViewModeToggle
+import com.tabula.v3.ui.util.itemDragReceiverString
 import com.tabula.v3.data.model.ImageFile
 import com.tabula.v3.di.CoilSetup
 import com.tabula.v3.ui.components.LocalLiquidGlassEnabled
@@ -205,6 +211,12 @@ fun RecycleBinScreen(
     // 网格滚动状态（以排序/分组方式为 key，切换时重建 state，直接从顶部开始）
     val staggeredGridState = remember(sortDescending, groupByAlbum) { LazyStaggeredGridState() }
 
+    // r295b：宫格 / 列表双模式。宫格保留原来的 3 列瀑布流（用户要的是「能切换」，
+    // 不是把宫格改成等高网格）；列表复用同一份 gridCells 与同一套拖选 / 选中 / 查看器链路，
+    // 顶栏切换控件复用全 App 唯一的 ViewModeToggle 单图标构件。
+    var viewMode by remember { mutableStateOf(MediaViewMode.GRID) }
+    val listState = rememberLazyListState()
+
     // 排序后的图片列表（按移入回收站的时间排序）
     val sortedImages = remember(deletedImages, sortDescending) {
         if (sortDescending) {
@@ -295,6 +307,8 @@ fun RecycleBinScreen(
                     itemCount = deletedImages.size,
                     textColor = textColor,
                     secondaryTextColor = secondaryTextColor,
+                    viewMode = viewMode,
+                    onViewModeChange = { viewMode = it },
                     sortDescending = sortDescending,
                     onToggleSort = { sortDescending = !sortDescending },
                     groupByAlbum = groupByAlbum,
@@ -338,6 +352,7 @@ fun RecycleBinScreen(
                 val navBarHeight = WindowInsets.navigationBars
                     .asPaddingValues().calculateBottomPadding()
                 
+                if (viewMode == MediaViewMode.GRID) {
                 LazyVerticalStaggeredGrid(
                     columns = StaggeredGridCells.Fixed(3),
                     state = staggeredGridState,
@@ -432,6 +447,73 @@ fun RecycleBinScreen(
                                 onLongClick = {
                                     if (!isSelectionMode) {
                                         // 进入多选模式，触发振动
+                                        HapticFeedback.mediumTap(context)
+                                        isSelectionMode = true
+                                        selectedImages = setOf(image.key)
+                                    }
+                                }
+                            )
+                        }
+                    }
+                }
+                } else {
+                    // r295b：列表视图。同一份 gridCells（含分组标题）、同一套拖选 / 选中 /
+                    // 查看器 / 长按进多选链路，只是把方形瓦片换成横排图文。
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .gridDragHandlerString(dragSelectState, isSelectionMode = isSelectionMode),
+                        // 列表视图几何与另两页列表一致（MediaBrowser.kt:409 /
+                        // AlbumViewScreen.kt:1087 都是 12dp 横、8dp 纵、8dp 行间距）。
+                        // 宫格分支仍是 4dp/2dp，因为宫格是密排、列表是卡片，两套几何本来就是分开的。
+                        contentPadding = PaddingValues(
+                            start = 12.dp,
+                            end = 12.dp,
+                            top = 8.dp,
+                            bottom = 8.dp + navBarHeight
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        lazyItems(
+                            gridCells,
+                            key = { cell ->
+                                when (cell) {
+                                    is RecycleCell.Tile -> cell.image.key
+                                    is RecycleCell.Header -> "album:${cell.album}"
+                                }
+                            }
+                        ) { cell ->
+                            if (cell is RecycleCell.Header) {
+                                RecycleAlbumHeader(cell.album, cell.count, secondaryTextColor)
+                                return@lazyItems
+                            }
+                            val image = (cell as RecycleCell.Tile).image
+                            val isSelected = selectedImages.contains(image.key)
+                            RecycleListRow(
+                                image = image,
+                                imageLoader = imageLoader,
+                                isSelected = isSelected,
+                                isSelectionMode = isSelectionMode,
+                                textColor = textColor,
+                                secondaryTextColor = secondaryTextColor,
+                                cardColor = if (isDarkTheme) Color(0xFF1C1C1E) else Color.White,
+                                dragSelectState = dragSelectState,
+                                onClick = {
+                                    if (isSelectionMode) {
+                                        selectedImages = if (isSelected) {
+                                            selectedImages - image.key
+                                        } else {
+                                            selectedImages + image.key
+                                        }
+                                    } else {
+                                        // 列表行没有宫格卡片坐标，Genie 入场退化为中央展开。
+                                        viewerRect = com.tabula.v3.ui.components.SourceRect()
+                                        viewerIndex = sortedImages.indexOf(image)
+                                    }
+                                },
+                                onLongClick = {
+                                    if (!isSelectionMode) {
                                         HapticFeedback.mediumTap(context)
                                         isSelectionMode = true
                                         selectedImages = setOf(image.key)
@@ -655,6 +737,114 @@ fun TabulaDialog(
                             fontWeight = FontWeight.Bold
                         )
                     }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * r295b：回收站列表视图的一行。
+ * 与宫格共用同一套 onClick / onLongClick / 拖选注册 / 查看器 / 批量动作链路，
+ * 只是把方形瓦片换成「56dp 缩略图 + 文件名 + 大小·类型 + 选中圈」的横排，
+ * 几何与 NAS 四清单的列表行保持一致（12dp 圆角、8dp 内边距、12dp 间距）。
+ */
+@Composable
+private fun RecycleListRow(
+    image: ImageFile,
+    imageLoader: coil.ImageLoader,
+    isSelected: Boolean,
+    isSelectionMode: Boolean,
+    textColor: Color,
+    secondaryTextColor: Color,
+    cardColor: Color,
+    dragSelectState: StringDragSelectState<ImageFile>,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
+) {
+    val context = LocalContext.current
+    val isDarkTheme = LocalIsDarkTheme.current
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(cardColor)
+            .itemDragReceiverString(dragSelectState, image.key)
+            .combinedClickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+                onLongClick = onLongClick
+            )
+            .padding(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(
+            Modifier
+                .size(56.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(if (isDarkTheme) Color(0xFF2C2C2E) else Color(0xFFE5E5EA)),
+            contentAlignment = Alignment.Center
+        ) {
+            if (image.isVideo) {
+                // 与宫格同一条视频首帧链路，避免列表里出现透明空格子。
+                RecycleBinVideoThumb(image, 1f)
+                Icon(
+                    imageVector = Icons.Filled.PlayArrow,
+                    contentDescription = "视频",
+                    tint = Color.White,
+                    modifier = Modifier
+                        .size(18.dp)
+                        .background(Color.Black.copy(alpha = 0.35f), CircleShape)
+                )
+            } else {
+                AsyncImage(
+                    model = ImageRequest.Builder(context)
+                        .data(image.uri)
+                        .crossfade(100)
+                        .build(),
+                    contentDescription = image.displayName,
+                    imageLoader = imageLoader,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(56.dp)
+                )
+            }
+        }
+        Column(Modifier.weight(1f)) {
+            Text(
+                image.displayName,
+                color = textColor,
+                fontSize = LqFont.Body,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1
+            )
+            Text(
+                android.text.format.Formatter.formatFileSize(context, image.size) +
+                    " · " + (if (image.isVideo) "视频" else "照片"),
+                color = secondaryTextColor,
+                fontSize = LqFont.Caption,
+                maxLines = 1
+            )
+        }
+        // r290 同一取舍：选中圈只在多选模式出现。
+        if (isSelectionMode) {
+            Box(
+                Modifier
+                    .size(22.dp)
+                    .background(
+                        if (isSelected) LqColor.AccentBlue else Color.Black.copy(alpha = 0.28f),
+                        CircleShape
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                if (isSelected) {
+                    Icon(
+                        Icons.Filled.Check,
+                        contentDescription = "已选中",
+                        tint = Color.White,
+                        modifier = Modifier.size(14.dp)
+                    )
                 }
             }
         }
@@ -949,6 +1139,9 @@ private fun RecycleBinTopBar(
     itemCount: Int,
     textColor: Color,
     secondaryTextColor: Color,
+    /** r295b：与手机图集页 / NAS 四清单同一枚单图标切换构件。 */
+    viewMode: MediaViewMode,
+    onViewModeChange: (MediaViewMode) -> Unit,
     sortDescending: Boolean,
     onToggleSort: () -> Unit,
     groupByAlbum: Boolean,
@@ -996,6 +1189,9 @@ private fun RecycleBinTopBar(
         }
 
         Row(verticalAlignment = Alignment.CenterVertically) {
+            // r295b：宫格/列表切换，复用全 App 唯一的 ViewModeToggle 单图标构件（34dp，不占地方）。
+            ViewModeToggle(viewMode, textColor) { onViewModeChange(it) }
+
             // r255：自动清理开关。形态与旁边排序/分组完全一致（20dp 图标 + 状态色 +
             // contentDescription 写当前状态），只是少了一整行常驻。
             IconButton(onClick = onToggleAutoExpire) {
