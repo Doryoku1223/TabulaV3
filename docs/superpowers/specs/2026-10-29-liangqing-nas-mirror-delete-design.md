@@ -6071,3 +6071,13 @@ dump 读到「全局 / 图集 / 时间 / NAS / 筛选 / 已扫 13325 项 / 重�
 - **修法**：相册详情列表 LazyColumn 挂 `gridDragHandlerString(dragSelectState, isSelectionMode)` + 每项 Row 加 `onGloballyPositioned` 注册 `ItemBounds`（与宫格模式同一套 `StringDragSelectState` 机制，key 均为 `image.key`）。SelectionBadge 守卫（r290）不变。
 - **门禁**：GATE PASS **887/0/0/8**、`aapt2` **262 / 0.54.14-liangqing** 一致；出货包 `两清-r291-列表模式拖选-0.54.14.apk`（旧包不删）；真机+模拟器装 262。
 - ⚠️ 待用户真机实测：长按进多选后手指滑动批量选中。
+
+## 292（2026-11-08）r292 / 列表拖选真正生效 + 顶部信息精确到日（263/0.54.15）
+
+- **用户真机反馈（262 实测）**：① 列表模式拖选完全没反应；② 列表滚动时顶部日期/地点不实时变化。
+- **① 拖选根因（两处叠加）**：
+  1. **手势被列表项吃掉**：列表项 `combinedClickable` 消费了 down，`gridDragHandlerString` 内的 `detectDragGestures`（默认 `requireUnconsumed = true`）根本看不到 down。修法：改 `awaitEachGesture` + `awaitFirstDown(requireUnconsumed = false)` + 主动消费，拖动期间阻断 LazyColumn 滚动。
+  2. **语义导致"看起来没反应"**：`StringDragSelectState.onDragStart` 原语义是「起点项已选中 → 取消它」；而多选模式下**选区清空会自动退出多选** ⇒ 从已选中那张起手拖 = 当场退出多选，用户看到的就是"一拖全没了/没反应"。修法：拖选改**只加选**（`initialSelected` 恒 false，起点已选中也不移除），单项取消仍走点击 toggle。既有单测 `dragSelect_removesWhenInitiallySelected` 按新语义改名重写（`dragSelect_keepsSelectionWhenStartItemAlreadySelected`），KDoc 写明理由。
+- **② 顶部信息根因**：功能本身通（`isScrolling` r288 已 mode-aware），但文案只到「年月」——**同一个月的几十屏照片滚动时文字不变**，观感就是"不更新"。修法：新增 `firstVisibleMillis`（两种视图各自取第一个可见项的时间戳），顶部行优先显示**「YYYY年M月D日」**，取不到时间戳才退回月份；地点仍按月份缓存。
+- **验证（模拟器，探针即建即删）**：① 列表长按进多选（已选 1 项）→ 手指下滑 → **已选 3 项** ✓（`.shots/r292_drag2.png`）；② 宫格同样长按+拖动 → **已选 2 项** ✓（改动没有破坏宫格）；③ 列表滚动中顶部变蓝字 **「2026年10月31日」**（此前只有「2025年5月」，`.shots/u2.png`）✓；④ 24 张探针删净复查 0 残留，FATAL 0。
+- **门禁**：GATE PASS **887/0/0/8**（改写了 1 条既有单测，总数不变）、`aapt2` **263 / 0.54.15-liangqing** 一致；出货包 `两清-r292-列表拖选与逐日信息-0.54.15.apk`（旧包不删）；模拟器装 263。⚠️ **真机未装**（无线调试在验证前掉线，`adb devices` 只剩 emulator-5554）——下轮重连后按装机新规补装 263。

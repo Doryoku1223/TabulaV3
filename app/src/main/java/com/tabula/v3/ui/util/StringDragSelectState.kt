@@ -1,6 +1,7 @@
 package com.tabula.v3.ui.util
 
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,19 +47,19 @@ class StringDragSelectState<T>(
         if (hitItem != null) {
             isDragging = true
             dragStartId = hitItem
-            initialSelected = hitItem in selectedIds()
+            // r292：拖选一律「只加选」——原语义是「起点已选中就取消它」，
+            // 于是从已选中的那张起手拖会把选区清空、多选模式当场退出，看起来像"拖选没反应"。
+            // 单项取消仍走点击 toggle；拖动只做累加，行为可预期。
+            initialSelected = false
             lastHoveredId = hitItem
             selectedDuringDrag.clear()
             selectedDuringDrag.add(hitItem)
 
             onEnterSelectionMode()
 
-            val newSelection = if (initialSelected) {
-                selectedIds() - hitItem
-            } else {
-                selectedIds() + hitItem
+            if (hitItem !in selectedIds()) {
+                onSelectionChange(selectedIds() + hitItem)
             }
-            onSelectionChange(newSelection)
 
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         }
@@ -148,21 +149,22 @@ fun <T> Modifier.gridDragHandlerString(
                 dragSelectState.registerGridPosition(coordinates.positionInWindow())
             }
             .pointerInput(dragSelectState, isSelectionMode) {
-                detectDragGestures(
-                    onDragStart = { offset ->
-                        dragSelectState.onDragStart(offset, haptic)
-                    },
-                    onDrag = { change, _ ->
-                        change.consume()
-                        dragSelectState.onDrag(change.position, haptic)
-                    },
-                    onDragEnd = {
-                        dragSelectState.onDragEnd()
-                    },
-                    onDragCancel = {
-                        dragSelectState.onDragCancel()
+                awaitEachGesture {
+                    // r292：requireUnconsumed = false——列表项 combinedClickable 消费了 down，
+                    // 默认 true 会让父级看不到 down → 拖选死。主动消费 down 阻断 LazyColumn 滚动。
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    down.consume()
+                    dragSelectState.onDragStart(down.position, haptic)
+                    dragSelectState.onDrag(down.position, haptic)
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val changes = event.changes.firstOrNull() ?: break
+                        if (!changes.pressed) break
+                        changes.consume()
+                        dragSelectState.onDrag(changes.position, haptic)
                     }
-                )
+                    dragSelectState.onDragEnd()
+                }
             }
     } else {
         this

@@ -556,6 +556,24 @@ private fun AlbumContentView(
             timelineMonths.indexOf(tileMonthsByIndex[info.index])
         }
     }
+    // r292：顶部信息精确到「日」——只显示年月时，同一个月里滚几十屏文字都不变，
+    // 看起来就是"顶部不更新"。取当前第一个可见项的时间戳，滚动时逐日变化。
+    val firstVisibleMillis by remember(viewMode, gridCells) {
+        derivedStateOf {
+            val listMode = viewMode == MediaViewMode.LIST
+            val idx = if (listMode) {
+                listState.layoutInfo.visibleItemsInfo.firstOrNull()?.index
+            } else {
+                gridState.layoutInfo.visibleItemsInfo
+                    .firstOrNull { tileMonthsByIndex.getOrNull(it.index) != null }?.index
+            } ?: return@derivedStateOf null
+            if (listMode) {
+                sortedImages.getOrNull(idx)?.dateModified
+            } else {
+                (gridCells.getOrNull(idx) as? GalleryCell.Tile)?.image?.dateModified
+            }
+        }
+    }
     var scrollInfoVisible by remember { mutableStateOf(false) }
     var scrollInfoHideJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     val monthPlaceCache = remember { androidx.compose.runtime.mutableStateMapOf<Int, String>() }
@@ -788,8 +806,13 @@ private fun AlbumContentView(
                         val scrollInfoText = if (scrollInfoActive && currentMonthIndex >= 0) {
                             val mk = timelineMonths[currentMonthIndex]
                             val place = monthPlaceCache[mk]?.takeIf { it.isNotBlank() }
-                            MonthTimelinePolicy.label(mk, java.time.YearMonth.now().year) +
-                                (place?.let { " · $it" } ?: "")
+                            // r292：优先用「年·月·日」（滚动时逐日变化）；取不到时间戳退回月份。
+                            val stamp = firstVisibleMillis?.let { millis ->
+                                val d = java.time.Instant.ofEpochMilli(millis)
+                                    .atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+                                "${d.year}年${d.monthValue}月${d.dayOfMonth}日"
+                            } ?: MonthTimelinePolicy.label(mk, java.time.YearMonth.now().year)
+                            stamp + (place?.let { " · $it" } ?: "")
                         } else null
                         Text(
                             text = when {
