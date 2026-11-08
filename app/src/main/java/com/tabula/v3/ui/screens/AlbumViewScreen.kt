@@ -1071,13 +1071,28 @@ private fun AlbumContentView(
                     state = listState,
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .gridDragHandlerString(dragSelectState, isSelectionMode = isSelectionMode)
                 ) {
                     items(sortedImages.size, key = { sortedImages[it].key }) { index ->
                         val image = sortedImages[index]
                         val isSelected = image.key in selectedImageIds
                         Row(
                             Modifier
+                                .onGloballyPositioned { coordinates ->
+                                    val position = coordinates.positionInWindow()
+                                    val size = coordinates.size
+                                    dragSelectState.registerItemBounds(
+                                        image.key,
+                                        ItemBounds(
+                                            left = position.x,
+                                            top = position.y,
+                                            right = position.x + size.width,
+                                            bottom = position.y + size.height
+                                        )
+                                    )
+                                }
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(if (isDarkTheme) Color(0xFF1C1C1E) else Color.White)
                                 .combinedClickable(interactionSource = remember { MutableInteractionSource() }, indication = null, 

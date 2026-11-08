@@ -6064,3 +6064,10 @@ dump 读到「全局 / 图集 / 时间 / NAS / 筛选 / 已扫 13325 项 / 重�
 - **根因**：`SelectionBadge`（22dp 圆圈，未选中=半透明黑底、选中=蓝底白勾）在列表项中**无条件渲染**，不看 `isSelectionMode`。
 - **修法**：两处调用点加 `if (isSelectionMode)` / `if (selectionMode)` 守卫——① 相册详情列表项（AlbumViewScreen）② MediaBrowser（四清单共用）。宫格模式的选中圈此前已有 `!isSelectionMode` 守卫，不受影响。
 - **门禁**：GATE PASS **887/0/0/8**、`aapt2` **262 / 0.54.14-liangqing** 一致；出货包 `两清-r290-选中圈仅多选显示-0.54.14.apk`（旧包不删）；真机+模拟器装 262。
+
+## 291（2026-11-08）r291 / 列表模式拖选（262/0.54.14）
+
+- **用户反馈**：列表模式下也要能拖选（长按进多选后手指滑动经过多张照片批量选中）。
+- **修法**：相册详情列表 LazyColumn 挂 `gridDragHandlerString(dragSelectState, isSelectionMode)` + 每项 Row 加 `onGloballyPositioned` 注册 `ItemBounds`（与宫格模式同一套 `StringDragSelectState` 机制，key 均为 `image.key`）。SelectionBadge 守卫（r290）不变。
+- **门禁**：GATE PASS **887/0/0/8**、`aapt2` **262 / 0.54.14-liangqing** 一致；出货包 `两清-r291-列表模式拖选-0.54.14.apk`（旧包不删）；真机+模拟器装 262。
+- ⚠️ 待用户真机实测：长按进多选后手指滑动批量选中。
