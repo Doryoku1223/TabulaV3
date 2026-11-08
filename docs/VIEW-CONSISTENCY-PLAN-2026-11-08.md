@@ -160,3 +160,32 @@
 ### 9.4 ✅ 取色基准已拍板（2026-11-08 22:0x）
 用户选 **「以多数页为准」**：浅背景 `#F2F2F7`、深背景纯黑 `#000000`、主文字纯黑/纯白、卡片 `Color.White` / 深色 `0xFF1C1C1E`。
 ⇒ r296 把 `MainActivity.kt:2306-2307`（`WarmWhite #FAF9F7` / `CatBlack #1A1A1A`）与弹窗类 `0xFF2C2C2E` 等少数派**改成多数派取值**，全 App 视觉变化最小；`LqColor` 新增 `Background(dark)` / `Card(dark)` / `PrimaryText(dark)` 等 token，38 个文件逐处替换（Kotlin 一律用 Edit 工具，不用脚本打补丁），并**逐页跑浅色 + 深色回归截图**确认没有漏改或误改。这是「做不到零变化统一」按新规矩问清后的结论，不是自行选的。
+
+---
+
+## 10. 宫格/列表切换改图标（用户 22:1x 追加，全 App 统一）
+
+> **用户原话**：「宫格/列表 要改为图标，免得占地方，先把这个效果出了，整个app统一改到。其他请继续」
+
+### 10.1 盘点（代码事实）
+- 构件只有一份：`MediaBrowser.kt:563` `ViewModeToggle(current, textColor, onChange)`，内部两个 `ModeChip` 文字标签「宫格 / 列表」，约 **108dp** 宽。
+- 调用点 **2 处**：`AlbumViewScreen.kt:840`（手机图集页）、`CollectionScreen.kt:496`（**一处覆盖 NAS 四清单 + 隔离区 4 页**）⇒ 现有共 5 页。
+- 系统相册页、回收站**当前没有**切换；r295b 给它们加双模式时复用同一枚构件 ⇒ 全 App **7 页同款**。
+- 项目只依赖 `libs.androidx.material3`（核心图标集），**没有** `material-icons-extended` ⇒ `GridView` / `ViewList` 不可用；但项目已有 `Canvas + drawRoundRect` 自绘惯例（`SettingsScreen.kt:2594` 等）与 `Toast.makeText` 短暂提示惯例（`CollectionPages.kt:324`），照此复用，不引新依赖。
+
+### 10.2 可交互效果图与拍板
+`docs/view-mode-icon-prototype.html`（可切现状 / A 双图标 / B 单图标、4 类页面、宫格↔列表、深浅主题；直接点顶栏控件即可试切换；JS `node --check` 通过）。宽度对比：现状 108dp / A 双图标 64dp（省 41%）/ **B 单图标 34dp（省 68%）**。
+用户拍板：**B 单图标切换 + 白底黑图标**（沿用现状 `ModeChip` 激活白底与 `0xFF1C1C1E` 图标色，深浅主题都保持白底；深色下偏亮的缺点已在选项里如实提示，用户仍选它）。
+
+### 10.3 落地口径（r295a，出货 266）
+- `ViewModeToggle` 改为一枚 **34dp 白底圆角按钮**：图标表示**当前模式**，点一下切到另一种；保留函数签名，两处既有调用点一行不改 ⇒ 5 页自动统一。
+- 图标用 `Canvas` 自绘：宫格 = 2×2 方块，列表 = 两行方块+横线（项目没引 extended icons）。
+- 点击后 `Toast` 短暂提示「已切到宫格 / 已切到列表」（弥补单图标不易看出可切）；`contentDescription` 写「当前宫格，点按切换到列表」供无障碍。
+- 纯函数 `ViewModeTogglePolicy`（`next` / `switchMessage` / `contentDescription`）+ 3 条单测，语义可测。
+- r295b（回收站双模式 + 系统相册页整条多选链/列表切换）新增的切换控件**必须复用这枚构件**，一处不落；按新硬规矩改一处要盘点其它同类页面并一并对齐，深浅主题各验一遍。
+
+### 10.4 ✅ r295a 落地回执（266 / 0.54.18-liangqing）
+- 共享构件 `ViewModeToggle` 改单图标（约 108dp → 34dp，省 68%），**两处既有调用点零改动** ⇒ 手机图集页 + NAS 四清单/隔离区共 5 页自动统一；r295b 新增系统相册页、回收站复用 ⇒ 7 页一处不落。
+- GATE **905/0/0/8**（902→+3）、`aapt2` 266/0.54.18、dexdump 28,790 类 / `DeckScreenKt` 239；出货包 `两清-r295-宫格列表切换改图标-0.54.18.apk`。
+- 设备实测：文字 chip 消失、`content-desc` 随模式变化、宫格→列表→宫格来回可逆；浅色宫格 / 浅色列表 / 深色宫格截图齐备，FATAL 0。⚠️ Toast 文本未被 UI dump 捕获（系统窗口）；深色下白底偏亮按用户拍板保留，未擅自改。
+- **其它项按用户「其他请继续」排定**：r295b 回收站双模式 + 系统相册页整条多选链/列表切换（出货 267），r296 `LqColor` 全页 token 化 + 结构不同页底层构件核对（出货 268）。

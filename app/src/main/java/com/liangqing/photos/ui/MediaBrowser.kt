@@ -1,5 +1,7 @@
 package com.liangqing.photos.ui
 
+import android.widget.Toast
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.clickable
@@ -50,13 +52,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -558,34 +565,92 @@ internal fun SelectionBadge(selected: Boolean, modifier: Modifier) {
     }
 }
 
-/** 宫格 / 列表切换。两边共用一份，避免同一件事有两种样子。 */
+/**
+ * 宫格 / 列表切换。r295（用户 2026-11-08 22:1x 拍板）：文字 chip → **单图标按钮**，
+ * 约 108dp → 34dp，给顶栏标题腾地方。全 App 共用这一份，避免同一件事有两种样子。
+ *
+ * - 图标表示**当前模式**，点一下切到另一种（[ViewModeTogglePolicy.next]）；
+ * - 点击后给一句短暂 Toast 提示「已切到列表 / 已切到宫格」，弥补单图标不易看出可切；
+ * - 白底黑图标沿用现状 ModeChip 的激活色，深浅主题都保持白底（用户拍板口径）。
+ *
+ * `textColor` 保留在签名里，两处既有调用点一行都不用改。
+ */
 @Composable
 fun ViewModeToggle(current: MediaViewMode, textColor: Color, onChange: (MediaViewMode) -> Unit) {
-    Row(
+    val context = LocalContext.current
+    Box(
         Modifier
+            .size(34.dp)
             .clip(RoundedCornerShape(9.dp))
-            .background(LqColor.secondaryText().copy(alpha = 0.16f))
-            .padding(2.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp)
+            .background(Color.White)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null
+            ) {
+                val next = ViewModeTogglePolicy.next(current)
+                onChange(next)
+                Toast.makeText(context, ViewModeTogglePolicy.switchMessage(next), Toast.LENGTH_SHORT).show()
+            }
+            .semantics { contentDescription = ViewModeTogglePolicy.contentDescription(current) },
+        contentAlignment = Alignment.Center
     ) {
-        ModeChip("宫格", current == MediaViewMode.GRID, textColor) { onChange(MediaViewMode.GRID) }
-        ModeChip("列表", current == MediaViewMode.LIST, textColor) { onChange(MediaViewMode.LIST) }
+        ModeIcon(current, Color(0xFF1C1C1E))
     }
 }
 
+/**
+ * 自绘图标：项目只依赖 `material3` 核心图标集，没有 GridView / ViewList，
+ * 所以按项目既有惯例用 Canvas + drawRoundRect 画 2×2 方块（宫格）/ 两行图文（列表），
+ * 不引入 `material-icons-extended`。
+ */
 @Composable
-private fun ModeChip(label: String, active: Boolean, textColor: Color, onClick: () -> Unit) {
-    Text(
-        text = label,
-        fontSize = LqFont.Caption,
-        color = if (active) Color(0xFF1C1C1E) else textColor,
-        fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
-        modifier = Modifier
-            .clip(RoundedCornerShape(7.dp))
-            .background(if (active) Color.White else Color.Transparent)
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onClick() }
-            .padding(horizontal = 10.dp, vertical = 5.dp)
-    )
+private fun ModeIcon(mode: MediaViewMode, tint: Color) {
+    Canvas(Modifier.size(18.dp)) {
+        val s = size.minDimension
+        val gap = s * 0.12f
+        val radius = CornerRadius(s * 0.08f)
+        when (mode) {
+            MediaViewMode.GRID -> {
+                val cell = (s - gap) / 2f
+                for (row in 0..1) {
+                    for (col in 0..1) {
+                        drawRoundRect(
+                            color = tint,
+                            topLeft = Offset(col * (cell + gap), row * (cell + gap)),
+                            size = Size(cell, cell),
+                            cornerRadius = radius
+                        )
+                    }
+                }
+            }
+            MediaViewMode.LIST -> {
+                val rowH = (s - gap) / 2f
+                val boxW = s * 0.32f
+                val lineX = boxW + gap
+                for (row in 0..1) {
+                    val top = row * (rowH + gap)
+                    drawRoundRect(
+                        color = tint,
+                        topLeft = Offset(0f, top),
+                        size = Size(boxW, rowH),
+                        cornerRadius = radius
+                    )
+                    drawRoundRect(
+                        color = tint,
+                        topLeft = Offset(lineX, top + rowH * 0.16f),
+                        size = Size(s - lineX, rowH * 0.24f),
+                        cornerRadius = radius
+                    )
+                    drawRoundRect(
+                        color = tint.copy(alpha = 0.55f),
+                        topLeft = Offset(lineX, top + rowH * 0.58f),
+                        size = Size((s - lineX) * 0.72f, rowH * 0.20f),
+                        cornerRadius = radius
+                    )
+                }
+            }
+        }
+    }
 }
 
 /** 格子根坐标 → 查看器入场动画的源矩形；取不到就退默认（中央展开）。 */
