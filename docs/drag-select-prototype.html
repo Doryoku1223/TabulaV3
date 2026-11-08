@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>两清 · 拖选语义可交互效果图（方案轮，未改代码）</title>
+<style>
+  :root{
+    --bg:#f5f5f7; --card:#ffffff; --line:rgba(0,0,0,.10); --text:#1a1a1a;
+    --sub:#666; --gold:#FFD54F; --goldText:#1a1a1a; --blue:#0A7AFF;
+    --sel:#0A7AFF; --selBg:rgba(10,122,255,.12); --danger:#FF3B30;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+  .wrap{max-width:900px;margin:0 auto;padding:28px 20px 48px}
+  h1{font-size:20px;font-weight:600;margin:0 0 4px}
+  .lead{color:var(--sub);font-size:13px;margin-bottom:20px}
+  .badge{display:inline-block;background:var(--gold);color:var(--goldText);border-radius:6px;padding:2px 8px;font-size:12px;font-weight:600;margin-right:8px}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .lbl{font-size:12px;color:var(--sub);margin-right:4px}
+  button{font:inherit;font-size:13px;border:1px solid var(--line);background:transparent;color:var(--text);border-radius:9px;padding:7px 13px;cursor:pointer}
+  button.on{background:var(--gold);border-color:var(--gold);color:var(--goldText);font-weight:600}
+  button.ghost{background:transparent}
+  .desc{font-size:12px;color:var(--sub);margin-top:10px;line-height:1.7}
+  .desc b{color:var(--text)}
+  .stat{display:flex;gap:18px;align-items:center;flex-wrap:wrap;font-size:13px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+  .stat strong{font-size:17px}
+  .pill{font-size:12px;border-radius:20px;padding:3px 10px;background:rgba(10,122,255,.10);color:var(--blue)}
+  .pill.warn{background:rgba(255,59,48,.10);color:var(--danger)}
+  #stage{display:grid;gap:6px;touch-action:none;user-select:none;margin-top:14px;padding:6px;border-radius:10px;background:rgba(0,0,0,.025)}
+  #stage.grid{grid-template-columns:repeat(6,1fr)}
+  #stage.list{grid-template-columns:1fr}
+  .cell{background:#e9e9ed;border-radius:8px;height:74px;display:flex;align-items:center;justify-content:center;position:relative;font-size:12px;color:#8a8a8f;border:2px solid transparent;transition:background .12s,border-color .12s}
+  #stage.list .cell{height:44px;justify-content:flex-start;padding-left:14px}
+  .cell.sel{background:var(--selBg);border-color:var(--sel);color:var(--blue);font-weight:600}
+  .cell .tick{position:absolute;top:5px;right:7px;width:15px;height:15px;border-radius:50%;background:var(--sel);color:#fff;font-size:10px;line-height:15px;text-align:center;display:none}
+  .cell.sel .tick{display:block}
+  .cell.visited{outline:2px dashed rgba(255,213,79,.95);outline-offset:-4px}
+  .hint{font-size:12px;color:var(--sub);margin-top:10px}
+  .cmp{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}
+  .cmp th,.cmp td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top}
+  .cmp th{color:var(--sub);font-weight:500}
+  .yes{color:#1a8a44} .no{color:var(--danger)}
+  footer{font-size:12px;color:var(--sub);margin-top:18px;line-height:1.8}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>拖选语义 · 可交互效果图</h1>
+  <div class="lead"><span class="badge">方案轮</span>只用于拍板，<b>代码零改动</b>。按住鼠标／手指在下方格子里拖动即可试三种语义；预置了 4 张已选中，请<b>特意从已选中的那张起手拖</b>，那是 r292 出问题的场景。</div>
+
+  <div class="panel">
+    <div class="row"><span class="lbl">拖选语义</span>
+      <button data-s="A" class="on">A · 起点决定整轮（推荐）</button>
+      <button data-s="B">B · 经过即切换</button>
+      <button data-s="C">C · 现状：只加选</button>
+    </div>
+    <div class="row" style="margin-top:10px"><span class="lbl">视图</span>
+      <button data-m="grid" class="on">宫格</button>
+      <button data-m="list">列表</button>
+      <button id="reset" class="ghost">重置选中</button>
+    </div>
+    <div id="desc" class="desc"></div>
+    <div class="stat">
+      <span>已选 <strong id="count">4</strong> 项</span>
+      <span id="state" class="pill">未拖动</span>
+      <span class="lbl" id="visited">本轮经过 0 项</span>
+    </div>
+    <div id="stage" class="grid"></div>
+    <div class="hint">蓝色＝已选中；黄色虚线框＝本轮拖过（每项只处理一次，来回拖不会反复切换）。</div>
+  </div>
+
+  <div class="panel">
+    <div style="font-weight:600;margin-bottom:6px">三种语义对照</div>
+    <table class="cmp">
+      <tr><th>场景</th><th>A 起点决定整轮</th><th>B 经过即切换</th><th>C 现状（r292）</th></tr>
+      <tr><td>从未选中项起手拖</td><td class="yes">整轮加选</td><td>经过项反转</td><td class="yes">整轮加选</td></tr>
+      <tr><td>从已选中项起手拖</td><td class="yes">整轮减选</td><td>经过项反转</td><td class="no">仍然加选（不能取消）</td></tr>
+      <tr><td>减选到选区为空</td><td class="yes">拖动期间锁定多选，不退出</td><td class="yes">同上</td><td class="no">会退出多选（r292 的坑）</td></tr>
+      <tr><td>来回拖过同一项</td><td class="yes">只处理一次</td><td class="yes">只处理一次</td><td class="yes">只处理一次</td></tr>
+      <tr><td>需要新增手势/提示</td><td class="yes">不需要</td><td class="yes">不需要</td><td class="yes">不需要</td></tr>
+      <tr><td>改动面</td><td>两套拖选状态 + 多选退出条件 + 单测</td><td>同 A，另需确认「反转」预期</td><td>无</td></tr>
+    </table>
+    <div class="desc"><b>为什么不能直接回退到 r292 之前：</b>旧实现是「起点已选中就取消它」，而页面在选区为空时会自动退出多选（<code>AlbumViewScreen.kt:652-658</code>），于是从已选中那张起手拖＝当场清空并退出，用户看到的就是「一拖全没了／拖选没反应」。r292 因此改成只加选。方案 A 的关键是<b>恢复减选判定的同时，在拖动期间锁住多选模式</b>，两个问题一起解决。</div>
+  </div>
+
+  <footer>
+    证据：<code>StringDragSelectState.kt:50-53,76-80</code>（手机图集页宫格+列表共用）、<code>MediaBrowser.kt:115-118,174-183</code>（NAS 四清单页宫格+列表共用，<code>onSelect</code> 明确「幂等，不做切换」）、<code>AlbumViewScreen.kt:652-658</code>（选区空即退出多选）。<br>
+    本效果图只演示语义，不代表最终视觉稿；落地时仍复用 App 既有构件与配色。
+  </footer>
+</div>
+
+<script>
+  var scheme='A', mode='grid';
+  var preset=[2,7,12,17];
+  var selected=new Set(preset);
+  var visited=new Set();
+  var dragging=false, dragMode='add';
+  var TOTAL=30;
+  var stage=document.getElementById('stage');
+  var countEl=document.getElementById('count');
+  var stateEl=document.getElementById('state');
+  var visitedEl=document.getElementById('visited');
+  var descEl=document.getElementById('desc');
+
+  var DESCS={
+    A:'<b>A 起点决定整轮（推荐）</b>：起点未选中 → 本轮加选；起点已选中 → 本轮减选。拖动期间锁定多选模式，减到空也不退出；松手后才按结果决定。最贴近「原版有而现版无」，不引入新手势。',
+    B:'<b>B 经过即切换</b>：不看起点，拖过每项就反转一次（每项只处理一次）。风险是从已选中区域起手时，用户预期可能是「全部取消」，却会得到「有的取消有的选中」的混合结果。',
+    C:'<b>C 现状（r292 起）</b>：拖动只做累加，单项取消靠点击。你已经反馈「不能拖选取消」，这一档只作为对照。'
+  };
+
+  function build(){
+    stage.innerHTML='';
+    for(var i=0;i<TOTAL;i++){
+      var d=document.createElement('div');
+      d.className='cell'+(selected.has(i)?' sel':'');
+      d.dataset.i=i;
+      d.innerHTML='<span>'+(i+1)+'</span><span class="tick">✓</span>';
+      stage.appendChild(d);
+    }
+    render();
+  }
+  function render(){
+    countEl.textContent=selected.size;
+    visitedEl.textContent='本轮经过 '+visited.size+' 项';
+    var cells=stage.children;
+    for(var i=0;i<cells.length;i++){
+      cells[i].classList.toggle('sel',selected.has(i));
+      cells[i].classList.toggle('visited',visited.has(i));
+    }
+    descEl.innerHTML=DESCS[scheme];
+  }
+  function idxAt(x,y){
+    var el=document.elementFromPoint(x,y);
+    if(!el) return null;
+    var cell=el.closest ? el.closest('.cell') : null;
+    return cell ? parseInt(cell.dataset.i,10) : null;
+  }
+  function apply(i){
+    if(i===null||visited.has(i)) return;
+    visited.add(i);
+    if(scheme==='A'){
+      if(dragMode==='remove') selected.delete(i); else selected.add(i);
+    } else if(scheme==='B'){
+      if(selected.has(i)) selected.delete(i); else selected.add(i);
+    } else {
+      selected.add(i);
+    }
+    var empty=selected.size===0;
+    if(scheme==='C' && empty){
+      stateEl.className='pill warn';
+      stateEl.textContent='选区清空 → 退出多选（r292 坑）';
+    } else if(empty){
+      stateEl.className='pill';
+      stateEl.textContent='拖动中锁定多选：不退出';
+    } else {
+      stateEl.className='pill';
+      stateEl.textContent='拖动中 · '+(dragMode==='remove'?'减选':'加选')+'模式';
+    }
+    render();
+  }
+  function down(e){
+    var i=idxAt(e.clientX,e.clientY);
+    if(i===null) return;
+    dragging=true; visited.clear();
+    dragMode=(scheme==='A' && selected.has(i))?'remove':'add';
+    if(stage.setPointerCapture && e.pointerId!==undefined){ try{stage.setPointerCapture(e.pointerId);}catch(_){} }
+    apply(i);
+    e.preventDefault();
+  }
+  function move(e){
+    if(!dragging) return;
+    apply(idxAt(e.clientX,e.clientY));
+    e.preventDefault();
+  }
+  function up(){
+    if(!dragging) return;
+    dragging=false;
+    stateEl.className='pill';
+    stateEl.textContent='拖动结束 · 共处理 '+visited.size+' 项';
+    var cells=stage.children;
+    for(var i=0;i<cells.length;i++) cells[i].classList.remove('visited');
+  }
+  stage.addEventListener('pointerdown',down);
+  stage.addEventListener('pointermove',move);
+  window.addEventListener('pointerup',up);
+  window.addEventListener('pointercancel',up);
+
+  document.querySelectorAll('button[data-s]').forEach(function(b){
+    b.onclick=function(){
+      scheme=b.dataset.s;
+      document.querySelectorAll('button[data-s]').forEach(function(x){x.classList.toggle('on',x===b);});
+      selected=new Set(preset); visited.clear(); dragging=false;
+      stateEl.className='pill'; stateEl.textContent='未拖动';
+      build();
+    };
+  });
+  document.querySelectorAll('button[data-m]').forEach(function(b){
+    b.onclick=function(){
+      mode=b.dataset.m;
+      document.querySelectorAll('button[data-m]').forEach(function(x){x.classList.toggle('on',x===b);});
+      stage.className=mode;
+    };
+  });
+  document.getElementById('reset').onclick=function(){
+    selected=new Set(preset); visited.clear(); dragging=false;
+    stateEl.className='pill'; stateEl.textContent='未拖动';
+    build();
+  };
+  build();
+</script>
+</body>
+</html>
