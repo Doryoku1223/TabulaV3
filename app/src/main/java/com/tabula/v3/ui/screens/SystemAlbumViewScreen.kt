@@ -340,9 +340,9 @@ fun SystemAlbumViewScreen(
                         if (target >= 0) gridScope.launch { gridState.scrollToItem(target) }
                     },
                     modifier = Modifier
-                        .align(Alignment.CenterEnd)
+                        .align(Alignment.TopEnd)
                         .fillMaxHeight()
-                        .padding(top = 60.dp, bottom = 90.dp)
+                        .padding(top = 60.dp)
                 )
             }
 

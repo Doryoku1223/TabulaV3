@@ -17,12 +17,10 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -30,19 +28,16 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.tabula.v3.ui.theme.LqFont
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 /**
- * r284（用户拍板）：**常驻**滚动条——交互大简化。
+ * r285（用户拍板 V5）：**常驻**滚动条，停靠在右缘**靠上**（照片起始位置）。
  *
- * - 滚动条固定在右缘垂直居中，**始终可见**、不随宫格滚动移动（r283 的"滚动显影 1s 淡出"
- *   在几万张、同月滚几十页时等于消失——用户明确否定该逻辑）；
- * - **按住滚动条上下拖**才动：高亮月跟随手指、[onScrubTo] 实时跳月，滚动条本体跟随手指、
- *   旁边浮现**两行药丸**（第一行时间、第二行地点；[placeFor] null/空 = 无定位，
- *   **地点行整体省略、药丸只有时间一行**）；松手滚动条回居中、药丸消失；
- * - 命中区域只有滚动条本体（16×64dp），不挡宫格瓦片的点击。
+ * - 平时：深色胶囊（1C1C1E 65%，白握点）停在顶部——颜色够深、浅色/深色照片上都清楚，
+ *   长度 80dp；**不随宫格滚动移动、不淡出**（r284 口径）；
+ * - **按住上下拖**：滚动条跟随手指，高亮月实时变化、[onScrubTo] 跳月，旁边浮现
+ *   **两行药丸**（时间 / 地点；[placeFor] 空 = 无定位 → 只有时间一行）；松手回停靠位、药丸消失；
+ * - 手势区 = 整条右缘轨道（全高），但**只有拖动才消费**——轻触不消费，瓦片点击不受影响；
+ *   从轨道任意位置按下即开始拖动（不必精确捏住胶囊）。
  *
  * 月份跨度 ≥3 才由调用方挂载；回调一律走 [rememberUpdatedState]——
  * pointerInput 的 key 放 lambda/每次重组重建的 List，都会在拖动中掐断手势（r281/r282 教训）。
@@ -65,92 +60,83 @@ fun MonthTimelineRail(
     val railHeight = with(LocalDensity.current) { railHeightPx.toDp() }
     var dragging by remember { mutableStateOf(false) }
     var dragIndex by remember { mutableIntStateOf(-1) }
-    var dragY by remember { mutableFloatStateOf(0f) }
-    var scrubJob by remember { mutableStateOf<Job?>(null) }
-    val scope = rememberCoroutineScope()
+    var dragFrac by remember { mutableFloatStateOf(0f) }
 
-    fun idxAtY(y: Float): Int? {
+    fun applyDrag(yPx: Float) {
+        val frac = (yPx / railHeightPx.coerceAtLeast(1f)).coerceIn(0f, 1f)
+        dragFrac = frac
         val list = monthsState.value
-        if (list.isEmpty() || railHeightPx <= 0f) return null
-        val raw = (y / railHeightPx * list.size).toInt().coerceIn(0, list.size - 1)
-        if (enabledForState.value(raw)) return raw
-        var best: Int? = null
-        var bestDist = Int.MAX_VALUE
-        for (i in list.indices) {
-            if (!enabledForState.value(i)) continue
-            val d = kotlin.math.abs(i - raw)
-            if (d < bestDist) {
-                bestDist = d
-                best = i
+        if (list.isEmpty()) return
+        var idx = (frac * list.size).toInt().coerceIn(0, list.size - 1)
+        if (!enabledForState.value(idx)) {
+            var best: Int? = null
+            var bestDist = Int.MAX_VALUE
+            for (i in list.indices) {
+                if (!enabledForState.value(i)) continue
+                val d = kotlin.math.abs(i - idx)
+                if (d < bestDist) {
+                    bestDist = d
+                    best = i
+                }
             }
+            idx = best ?: return
         }
-        return best
+        if (idx != dragIndex) {
+            dragIndex = idx
+            onScrubToState.value(idx)
+        }
     }
+
+    val thumbHeight = 80.dp
+    // 拖动中胶囊跟随手指；平时停靠顶部。
+    val thumbTop = if (dragging) {
+        railHeight * dragFrac - thumbHeight / 2
+    } else {
+        0.dp
+    }
+    val pillTop = (railHeight * dragFrac - 28.dp).coerceIn(0.dp, railHeight - 60.dp)
 
     Box(
         modifier
             .onSizeChanged { railHeightPx = it.height.toFloat() }
+            .pointerInput(months) {
+                detectDragGestures(
+                    onDragStart = { offset ->
+                        dragging = true
+                        applyDrag(offset.y)
+                    },
+                    onDrag = { change, _ ->
+                        change.consume()
+                        applyDrag(change.position.y)
+                    },
+                    onDragEnd = {
+                        dragging = false
+                        dragIndex = -1
+                    },
+                    onDragCancel = {
+                        dragging = false
+                        dragIndex = -1
+                    }
+                )
+            }
     ) {
-        // 常驻滚动条：右缘垂直居中，拖动时跟随手指。
-        val dragOffsetY = if (dragging) {
-            // 手指 y 相对 rail 中心，夹在轨道范围内（留出半根滚动条）。
-            val half = (railHeight - 64.dp) / 2
-            (dragY.dp - railHeight / 2).coerceIn(-half, half)
-        } else {
-            0.dp
-        }
+        // 常驻滚动条：停靠顶部，拖动跟随手指。
         Box(
             Modifier
-                .align(Alignment.CenterEnd)
-                .offset(y = dragOffsetY)
+                .align(Alignment.TopEnd)
+                .offset(y = thumbTop)
                 .padding(end = 5.dp)
-                .size(width = 16.dp, height = 64.dp)
-                .alpha(if (dragging) 0.85f else 0.6f)
+                .size(width = 16.dp, height = thumbHeight)
                 .background(
-                    Color(0xFF78787A).copy(alpha = if (dragging) 0.8f else 0.55f),
+                    Color(0xFF1C1C1E).copy(alpha = if (dragging) 0.8f else 0.65f),
                     RoundedCornerShape(8.dp)
                 )
-                .pointerInput(months) {
-                    detectDragGestures(
-                        onDragStart = { offset ->
-                            dragging = true
-                            dragY = offset.y
-                            idxAtY(offset.y)?.let {
-                                dragIndex = it
-                                onScrubToState.value(it)
-                            }
-                        },
-                        onDrag = { change, _ ->
-                            change.consume()
-                            dragY = change.position.y
-                            idxAtY(change.position.y)?.let {
-                                if (it != dragIndex) {
-                                    dragIndex = it
-                                    // 拖动跳月走防抖：每月界只发一次（scrubJob 串行化）。
-                                    scrubJob?.cancel()
-                                    scrubJob = scope.launch {
-                                        onScrubToState.value(it)
-                                    }
-                                }
-                            }
-                        },
-                        onDragEnd = {
-                            dragging = false
-                            dragIndex = -1
-                        },
-                        onDragCancel = {
-                            dragging = false
-                            dragIndex = -1
-                        }
-                    )
-                }
         ) {
-            // 三道白色握点。
             repeat(3) { i ->
                 Box(
                     Modifier
                         .align(Alignment.Center)
-                        .offset(y = ((i - 1) * 6).dp)
+                        .offset(y = ((i - 1) * 7).dp)
                         .width(10.dp)
                         .height(2.5.dp)
                         .background(Color.White.copy(alpha = 0.92f), RoundedCornerShape(2.dp))
@@ -162,12 +148,10 @@ fun MonthTimelineRail(
         if (dragging && dragIndex in monthsState.value.indices) {
             val mk = monthsState.value[dragIndex]
             val place = placeFor(mk)?.takeIf { it.isNotBlank() }
-            val half = (railHeight - 64.dp) / 2
-            val pillOffsetY = (dragY.dp - railHeight / 2).coerceIn(-half, half)
             Column(
                 Modifier
-                    .align(Alignment.CenterEnd)
-                    .offset(y = pillOffsetY)
+                    .align(Alignment.TopEnd)
+                    .offset(y = pillTop)
                     .padding(end = 30.dp)
                     .background(
                         Color(0xFFFFFFFF).copy(alpha = 0.95f),

@@ -547,17 +547,20 @@ private fun AlbumContentView(
         }
     }
     var scrollInfoVisible by remember { mutableStateOf(false) }
-    var scrollInfoMonth by remember { mutableIntStateOf(-1) }
     var scrollInfoHideJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     val monthPlaceCache = remember { androidx.compose.runtime.mutableStateMapOf<Int, String>() }
-    LaunchedEffect(currentMonthIndex, timelineMonths) {
-        if (currentMonthIndex < 0 || timelineMonths.isEmpty()) return@LaunchedEffect
-        scrollInfoMonth = currentMonthIndex
-        scrollInfoHideJob?.cancel()
-        scrollInfoVisible = true
-        scrollInfoHideJob = launch {
-            kotlinx.coroutines.delay(1000)
-            scrollInfoVisible = false
+    // r285：只要宫格在滚动就持续显示「时间 · 地点」，停止 1s 后淡出（同月滚几十页也持续显示）。
+    val isScrolling by remember { derivedStateOf { gridState.isScrollInProgress } }
+    LaunchedEffect(isScrolling) {
+        if (isScrolling) {
+            scrollInfoVisible = true
+            scrollInfoHideJob?.cancel()
+        } else {
+            scrollInfoHideJob?.cancel()
+            scrollInfoHideJob = launch {
+                kotlinx.coroutines.delay(1000)
+                scrollInfoVisible = false
+            }
         }
     }
 
@@ -1298,9 +1301,9 @@ private fun AlbumContentView(
                         }
                     },
                     modifier = Modifier
-                        .align(Alignment.CenterEnd)
+                        .align(Alignment.TopEnd)
                         .fillMaxHeight()
-                        .padding(top = 60.dp, bottom = 90.dp)
+                        .padding(top = 60.dp)
                 )
             }
 
