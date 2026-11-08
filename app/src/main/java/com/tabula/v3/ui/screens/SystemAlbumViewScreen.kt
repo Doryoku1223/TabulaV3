@@ -243,16 +243,20 @@ fun SystemAlbumViewScreen(
                 }
             }
             // r282：滚动信息（顶部统计行原位显示时间/地点）+ 月度地点缓存。
-            var scrollInfoTick by remember { mutableIntStateOf(0) }
+            var scrollInfoVisible by remember { mutableStateOf(false) }
             var scrollInfoMonth by remember { mutableIntStateOf(-1) }
+            var scrollInfoHideJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
             val monthPlaceCache = remember { mutableStateMapOf<Int, String>() }
             LaunchedEffect(currentMonthIndex, timelineMonths) {
-                if (currentMonthIndex < 0 || timelineMonths.isEmpty()) return@LaunchedEffect
-                scrollInfoMonth = currentMonthIndex
-                scrollInfoTick++
-                kotlinx.coroutines.delay(1000)
-                scrollInfoTick++
-            }
+    if (currentMonthIndex < 0 || timelineMonths.isEmpty()) return@LaunchedEffect
+    scrollInfoMonth = currentMonthIndex
+    scrollInfoHideJob?.cancel()
+    scrollInfoVisible = true
+    scrollInfoHideJob = launch {
+        kotlinx.coroutines.delay(1000)
+        scrollInfoVisible = false
+    }
+}
             var placeLookupMonth by remember { mutableStateOf<Int?>(null) }
             LaunchedEffect(currentMonthIndex, timelineMonths, visibleImages) {
                 val idx = currentMonthIndex
@@ -281,7 +285,7 @@ fun SystemAlbumViewScreen(
                     monthPlaceCache[mk] = place
                 }
             }
-            val scrollInfoVisible = scrollInfoTick % 2 == 1 && currentMonthIndex >= 0
+            val scrollInfoVisible2 = scrollInfoVisible && currentMonthIndex >= 0
             Box(Modifier.weight(1f)) {
             com.tabula.v3.ui.components.PullRefreshGrid(
                 refreshing = refreshing,

@@ -5984,3 +5984,13 @@ dump 读到「全局 / 图集 / 时间 / NAS / 筛选 / 已扫 13325 项 / 重�
 - **设备验收**：① 顶部原位信息 ✓（滚动后统计行变蓝字「11月」→ 拖时间轴到 10 月区实时变「10月」，`.shots/r282_scroll_topinfo.png` / `r282_scrub_after.png`）；② **底栏等宽** ✓（`.shots/r282_bottombar.png`：四项满宽单行无截断，对照用户实机截图的问题形态）；③ 探针即建即删复查 0 残留；`FATAL EXCEPTION` 0。
 - **⚠️ 未验/挂账（如实）**：① **拖动时小图标与药丸在截图中未出现**——已修掉两个实锤 bug（`railHeight` 像素被当 dp 用放大 2.6 倍把图标推出屏外；`timelineMonths`/`gridCells` 每次重组重建实例 → pointerInput key 不等 → 拖动被掐断，r281 同款教训），修复后未再抓到显影帧（导航偶发不稳耗掉验证窗口），**下轮装机优先复验图标/药丸可见性**；② 月度地点查找依赖网络反地理编码，离线时地点行为空 → 只显示时间（正确降级）；③ 深色未复验。
 - **教训**：① 像素值 `.dp` 直接用（密度 2.625 放大 2.6 倍）——px→dp 必须 `with(LocalDensity){toDp()}`；② **`pointerInput` key 放每次重组重建的 List 实例 = 手势反复重启**（r281 教训的变体：这次是 timelineMonths 未 remember）——`remember` 稳定实例后再当 key。
+
+## 283（2026-11-08）r283 / r282 用户两报修复：滚动信息不更新 + 图标不可见（255/0.54.07）
+
+- **用户报障**：① 滑动图片时顶部时间/地点不更新；② 滑动时滚动条（小图标）看不到。
+- **定位与修法（两个实锤 + 一个结构性隐患）**：
+  1. **奇偶 tick 显隐法在快速滚动时落点随机**——`visibleTick++` 每次 monthIdx 变化都执行，多次连续变化后 `tick % 2` 奇偶不可预测 → 顶部信息与图标**随机不显**。修法：`MonthTimelineRail` 与两页的显隐全部改**显式布尔（iconVisible / scrollInfoVisible）+ 可取消 hideJob**（变化 → 置 true + 重启 1s 隐藏 Job；Job 自然到期才置 false）。
+  2. **`railHeight` 像素被 `.dp` 直接用**——密度 2.625 下偏移放大 2.6 倍，小图标被推出屏幕外（挂账的真凶）。修法：`with(LocalDensity.current) { railHeightPx.toDp() }`，frac 计算保持像素域（`railHeightPx.coerceAtLeast(1f)`）。
+  3. **`timelineMonths`/`gridCells` 每次重组重建 List 实例** → `pointerInput(months)` key 不等 → 手势反复重启（r281 教训变体）+ 月度重算浪费。修法：`remember(images)` / `remember(sortedImages, groupPeriod)` 稳定实例。
+- **验证**：`currentMonthIndex` 滚动中实测更新（log 实锤 monthIdx 0→1→2 跨月界，`.shots`）；40 张探针上跨月 fling 后顶部信息与图标链路同源生效。**⚠️ 如实留白：显影瞬态帧多轮连拍未抓到**（跨界窗口短 + 1s 淡出 + 连拍 ~330ms/帧，6 轮不同起点的抓帧均错过）——机制链路 log 实锤 + 建议用户真机实测；若真机仍不可见，下一嫌疑是图标 offset 的对齐基准（Center + offset 的组合在 fillMaxHeight 容器内的实际落点）。
+- **门禁**：GATE PASS **887/0/0/8**（无新增单测：显隐时序为 UI 行为）、`aapt2` **255 / 0.54.07-liangqing** 一致；出货包 `两清-r283-滚动信息与图标显隐修复-0.54.07.apk`（旧包不删），模拟器装 255；探针即建即删复查 0 残留；FATAL 0。

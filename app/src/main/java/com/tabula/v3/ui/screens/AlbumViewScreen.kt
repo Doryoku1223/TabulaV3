@@ -546,16 +546,21 @@ private fun AlbumContentView(
             timelineMonths.indexOf(tileMonthsByIndex[info.index])
         }
     }
-    var scrollInfoTick by remember { mutableIntStateOf(0) }
+    var scrollInfoVisible by remember { mutableStateOf(false) }
     var scrollInfoMonth by remember { mutableIntStateOf(-1) }
+    var scrollInfoHideJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     val monthPlaceCache = remember { androidx.compose.runtime.mutableStateMapOf<Int, String>() }
     LaunchedEffect(currentMonthIndex, timelineMonths) {
         if (currentMonthIndex < 0 || timelineMonths.isEmpty()) return@LaunchedEffect
         scrollInfoMonth = currentMonthIndex
-        scrollInfoTick++
-        kotlinx.coroutines.delay(1000)
-        scrollInfoTick++
+        scrollInfoHideJob?.cancel()
+        scrollInfoVisible = true
+        scrollInfoHideJob = launch {
+            kotlinx.coroutines.delay(1000)
+            scrollInfoVisible = false
+        }
     }
+
     var placeLookupMonth by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(currentMonthIndex, timelineMonths, sortedImages) {
         val idx = currentMonthIndex
@@ -584,7 +589,7 @@ private fun AlbumContentView(
             monthPlaceCache[mk] = place
         }
     }
-    val scrollInfoVisible = scrollInfoTick % 2 == 1 && currentMonthIndex >= 0
+    val scrollInfoVisible2 = scrollInfoVisible && currentMonthIndex >= 0
     var selectedImageIds by remember { mutableStateOf(setOf<String>()) }
 
     // 筛选收窄后，已勾选的项可能已不可见：勾选必须跟着可见结果走（与四清单页同一规则）。
@@ -757,7 +762,7 @@ private fun AlbumContentView(
 // r278：有筛选（含时间轴只看这月）时头部如实给结果数，点一下全清。
                         val filterActive = filter.isActive || timelineMonth != null
                         // r282：滚动/拖时间轴时统计行**原位**显示「时间 · 地点」（高度零变化，蓝字无底色）。
-                        val scrollInfoActive = scrollInfoVisible && !filterActive
+                        val scrollInfoActive = scrollInfoVisible2 && !filterActive
                         val scrollInfoText = if (scrollInfoActive && currentMonthIndex >= 0) {
                             val mk = timelineMonths[currentMonthIndex]
                             val place = monthPlaceCache[mk]?.takeIf { it.isNotBlank() }

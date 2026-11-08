@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,25 +29,27 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.platform.LocalDensity
 import com.tabula.v3.ui.theme.LqFont
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * r282（用户拍板 V4c）：宫格滚动指示小图标 + 拖动时两行时间/地点药丸。
+ * r282/r283（用户拍板 V4c）：宫格滚动指示小图标 + 拖动时两行时间/地点药丸。
  *
  * - **滚动宫格时**右缘浮现一枚**半透明小图标**（24dp 圆角方块 + 三道白握点），垂直位置 =
- *   当前可视月在全部月份里的比例；停止滚动 1s 后淡出（显隐由 [currentMonthIndex] 的变化驱动）；
+ *   当前可视月在全部月份里的比例；停止滚动 1s 后淡出（显隐 = [iconVisible] 显式布尔，
+ *   由 [currentMonthIndex] 的变化驱动——r283 教训：奇偶 tick 法在快速滚动时落点随机）；
  * - **按住小图标上下拖** → 高亮月跟随手指、[onScrubTo] 实时跳月，同时 thumb 旁浮现
- *   **两行药丸**：第一行时间、第二行地点（[placeFor] 返回 null = 该月无定位，**地点行整体省略、
- *   药丸只有时间一行**，不留空位）；
+ *   **两行药丸**：第一行时间、第二行地点（[placeFor] 返回 null/空 = 该月无定位，
+ *   **地点行整体省略、药丸只有时间一行**，不留空位）；
  * - 单击小图标任意位置 = 跳到对应比例的月份。
  *
  * 月份跨度 ≥3 才由调用方挂载；回调一律走 [rememberUpdatedState]——
- * pointerInput 的 key 放 lambda 会在拖动中被重组掐断（r281 教训）。
+ * pointerInput 的 key 放 lambda/每次重组重建的 List，都会在拖动中掐断手势（r281/r282 教训）。
  */
 @Composable
 fun MonthTimelineRail(
@@ -70,23 +71,28 @@ fun MonthTimelineRail(
     val railHeight = with(LocalDensity.current) { railHeightPx.toDp() }
     var dragging by remember { mutableStateOf(false) }
     var dragIndex by remember { mutableIntStateOf(-1) }
-    var visibleTick by remember { mutableIntStateOf(0) }
+    var iconVisible by remember { mutableStateOf(false) }
+    var hideJob by remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
-    var fadeJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
 
-    // 滚动中（currentMonthIndex 变化）→ 显影 1s 后淡出；拖动中常显。
-    androidx.compose.runtime.LaunchedEffect(currentMonthIndex) {
-        if (currentMonthIndex < 0 || dragging) return@LaunchedEffect
-        visibleTick++
-        fadeJob?.cancel()
-        fadeJob = scope.launch {
+    fun scheduleIconHide() {
+        hideJob?.cancel()
+        hideJob = scope.launch {
             delay(1000)
-            visibleTick++
+            iconVisible = false
         }
     }
 
+    // 滚动中（currentMonthIndex 变化）→ 显影 1s 后淡出；拖动中常显。
+    androidx.compose.runtime.LaunchedEffect(currentMonthIndex) {
+        if (currentMonthIndex < 0) return@LaunchedEffect
+        hideJob?.cancel()
+        iconVisible = true
+        scheduleIconHide()
+    }
+
     val alpha by animateFloatAsState(
-        targetValue = if (dragging || visibleTick % 2 == 1) 1f else 0f,
+        targetValue = if (dragging || iconVisible) 1f else 0f,
         animationSpec = tween(durationMillis = 180),
         label = "tl_icon_alpha"
     )
@@ -95,7 +101,6 @@ fun MonthTimelineRail(
         val list = monthsState.value
         if (list.isEmpty()) return null
         val raw = (frac * list.size).toInt().coerceIn(0, list.size - 1)
-        // 命中被筛掉的月份 → 找最近的可选月份。
         if (enabledForState.value(raw)) return raw
         var best: Int? = null
         var bestDist = Int.MAX_VALUE
@@ -125,7 +130,7 @@ fun MonthTimelineRail(
         Box(
             Modifier
                 .align(Alignment.CenterEnd)
-                .offset(y = ((railHeight - 48.dp) * (frac - 0.5f)))
+                .offset(y = (railHeight - 48.dp) * (frac - 0.5f))
                 .alpha(alpha)
                 .padding(end = 6.dp)
                 .size(24.dp)
@@ -135,7 +140,7 @@ fun MonthTimelineRail(
                 )
                 .pointerInput(months) {
                     detectTapGestures { offset ->
-                        val fracTap = (offset.y + 12f) / railHeightPx.coerceAtLeast(1f)
+                        val fracTap = offset.y / railHeightPx.coerceAtLeast(1f)
                         idxAtFrac(fracTap)?.let { onScrubToState.value(it) }
                     }
                 }
@@ -143,13 +148,13 @@ fun MonthTimelineRail(
                     detectDragGestures(
                         onDragStart = { offset ->
                             dragging = true
-                            fadeJob?.cancel()
-                            val fracDown = (offset.y + 12f) / railHeightPx.coerceAtLeast(1f)
+                            hideJob?.cancel()
+                            val fracDown = offset.y / railHeightPx.coerceAtLeast(1f)
                             dragIndex = idxAtFrac(fracDown) ?: currentMonthIndex
                         },
                         onDrag = { change, _ ->
                             change.consume()
-                            val fracDrag = (change.position.y + 12f) / railHeightPx.coerceAtLeast(1f)
+                            val fracDrag = change.position.y / railHeightPx.coerceAtLeast(1f)
                             idxAtFrac(fracDrag)?.let {
                                 if (it != dragIndex) {
                                     dragIndex = it
@@ -159,43 +164,26 @@ fun MonthTimelineRail(
                         },
                         onDragEnd = {
                             dragging = false
-                            visibleTick++
-                            scope.launch {
-                                delay(1000)
-                                visibleTick++
-                            }
+                            scheduleIconHide()
                         },
                         onDragCancel = {
                             dragging = false
-                            visibleTick++
+                            scheduleIconHide()
                         }
                     )
                 }
         ) {
             // 三道白色握点。
-            Box(
-                Modifier
-                    .align(Alignment.Center)
-                    .width(12.dp)
-                    .height(2.dp)
-                    .background(Color.White.copy(alpha = 0.9f), RoundedCornerShape(1.dp))
-            )
-            Box(
-                Modifier
-                    .align(Alignment.Center)
-                    .width(12.dp)
-                    .height(2.dp)
-                    .background(Color.White.copy(alpha = 0.9f), RoundedCornerShape(1.dp))
-                    .offset(y = (-5).dp)
-            )
-            Box(
-                Modifier
-                    .align(Alignment.Center)
-                    .width(12.dp)
-                    .height(2.dp)
-                    .background(Color.White.copy(alpha = 0.9f), RoundedCornerShape(1.dp))
-                    .offset(y = 5.dp)
-            )
+            repeat(3) { i ->
+                Box(
+                    Modifier
+                        .align(Alignment.Center)
+                        .offset(y = ((i - 1) * 5).dp)
+                        .width(12.dp)
+                        .height(2.dp)
+                        .background(Color.White.copy(alpha = 0.9f), RoundedCornerShape(1.dp))
+                )
+            }
         }
 
         // 拖动中的两行药丸（时间 / 地点；无定位 → 只有时间一行）。
@@ -205,7 +193,7 @@ fun MonthTimelineRail(
             Column(
                 Modifier
                     .align(Alignment.CenterEnd)
-                    .offset(y = ((railHeight - 48.dp) * (frac - 0.5f)))
+                    .offset(y = (railHeight - 48.dp) * (frac - 0.5f))
                     .padding(end = 40.dp)
                     .background(
                         Color(0xFFFFFFFF).copy(alpha = 0.94f),
