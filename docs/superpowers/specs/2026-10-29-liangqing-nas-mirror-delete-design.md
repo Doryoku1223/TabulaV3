@@ -6057,3 +6057,10 @@ dump 读到「全局 / 图集 / 时间 / NAS / 筛选 / 已扫 13325 项 / 重�
 - **修法**：`pillTop` 加 `railHeightPx <= 0f → 0.dp` 守卫。全文件 coerceIn 逐条核对：line 65（pillTop，已守卫 ✓）、line 74/80（frac，已 `coerceAtLeast(1f)` ✓）——**无第四处**。
 - **门禁**：GATE PASS **887/0/0/8**、`aapt2` **261 / 0.54.13-liangqing** 一致；出货包 `两清-r289-同源闪退全量守卫-0.54.13.apk`（旧包不删）；**真机 + 模拟器装 261**。
 - **教训（升级版）**：**`remember { mutableFloatStateOf(0f) }` + `onSizeChanged` 的尺寸状态模式，所有依赖它的 Dp 运算都必须在状态声明处统一判零**——而不是在每个使用点打补丁（r283/r286/r288 三连的根因）。下次新文件引入 `onSizeChanged` 尺寸时，声明处就写好 `val measured: Boolean` 守卫。
+
+## 290（2026-11-08）r290 / 选中圈仅在多选模式下出现（262/0.54.14）
+
+- **用户反馈**：列表模式下，刚进相册（还没长按进多选）时，每项右侧就有供选中的圆圈——应该长按进多选后才出现。
+- **根因**：`SelectionBadge`（22dp 圆圈，未选中=半透明黑底、选中=蓝底白勾）在列表项中**无条件渲染**，不看 `isSelectionMode`。
+- **修法**：两处调用点加 `if (isSelectionMode)` / `if (selectionMode)` 守卫——① 相册详情列表项（AlbumViewScreen）② MediaBrowser（四清单共用）。宫格模式的选中圈此前已有 `!isSelectionMode` 守卫，不受影响。
+- **门禁**：GATE PASS **887/0/0/8**、`aapt2` **262 / 0.54.14-liangqing** 一致；出货包 `两清-r290-选中圈仅多选显示-0.54.14.apk`（旧包不删）；真机+模拟器装 262。

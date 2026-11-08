@@ -439,7 +439,8 @@ fun MediaBrowser(
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
-                        SelectionBadge(isSelected, Modifier)
+                        // r290：选中圈只在多选模式下出现。
+                        if (selectionMode) SelectionBadge(isSelected, Modifier)
                     }
                 }
             }

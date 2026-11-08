@@ -1130,7 +1130,8 @@ private fun AlbumContentView(
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
-                            SelectionBadge(isSelected, Modifier)
+                            // r290：选中圈只在多选模式下出现（此前无条件渲染，一进列表就有圈）。
+                            if (isSelectionMode) SelectionBadge(isSelected, Modifier)
                         }
                     }
                 }
