@@ -70,7 +70,7 @@
       <span class="lbl" id="visited">本轮路径 0 步</span>
     </div>
     <div id="stage" class="grid"></div>
-    <div class="hint">蓝色＝已选中；黄色虚线框＝本轮拖过；<b>金色实框＝手指当前位置</b>。R 档里往回拖会撤销「本轮新加的」选中，<b>不会动拖动前就已选中的那 4 张</b>。</div>
+    <div class="hint">蓝色＝已选中；黄色虚线框＝本轮拖过；<b>金色实框＝手指当前位置</b>。R 档里往回拖会撤销「本轮新加的」选中，<b>不会动拖动前就已选中的那 4 张</b>。<br><b>单击某一格＝单独点选</b>（已选中→取消，未选中→增加；现有 App 已有此能力，四档通用）；按住并跨格移动＝拖选。<b>拖完再点掉一张、再点回来</b>可以直接试「拖选 + 点选」并存。</div>
   </div>
 
   <div class="panel">
@@ -83,6 +83,7 @@
       <tr><td>同一轮里「既选中又取消」</td><td class="yes">能</td><td class="no">不能（整轮单一模式）</td><td class="no">不能（每项只一次）</td><td class="no">不能</td></tr>
       <tr><td>减到选区为空</td><td class="yes">拖动期间锁定多选</td><td class="yes">拖动期间锁定多选</td><td class="yes">同上</td><td class="no">会退出多选（r292 坑）</td></tr>
       <tr><td>拖动前已选中的项</td><td class="yes">不会被本轮撤销</td><td class="yes">可整轮减掉</td><td>可能被反转掉</td><td class="yes">保留</td></tr>
+      <tr><td><b>单击单张取消 / 增加</b></td><td class="yes">能（保持现状）</td><td class="yes">能（保持现状）</td><td class="yes">能（保持现状）</td><td class="yes">能（现状唯一减选通道）</td></tr>
       <tr><td>需要新增手势/提示</td><td class="yes">不需要</td><td class="yes">不需要</td><td class="yes">不需要</td><td class="yes">不需要</td></tr>
     </table>
     <div class="desc"><b>为什么不能直接回退到 r292 之前：</b>旧实现是「起点已选中就取消它」，而页面在选区为空时会自动退出多选（<code>AlbumViewScreen.kt:652-658</code>），于是从已选中那张起手拖＝当场清空并退出，用户看到的就是「一拖全没了／拖选没反应」。r292 因此改成只加选。<b>R 与 A 都必须同时锁住拖动期间的退出逻辑</b>，否则会把 r292 修好的问题放回来。</div>
@@ -90,6 +91,7 @@
 
   <footer>
     证据：<code>StringDragSelectState.kt:50-53,76-80</code>（手机图集页宫格+列表共用）、<code>MediaBrowser.kt:115-118,174-183</code>（NAS 四清单页宫格+列表共用，<code>onSelect</code> 明确「幂等，不做切换」）、<code>AlbumViewScreen.kt:652-658</code>（选区空即退出多选）。<code>DragSelectState.kt:80,89,119</code> 里还留着 r292 之前「按起点加减」的完整实现可供参照。<br>
+    点选证据：<code>MediaBrowser.kt:289,416</code>（选择模式单击 → <code>onToggle</code>；长按 → <code>onSelect</code> 幂等加）、<code>CollectionScreen.kt:462-465</code>（<code>onToggle</code> 可加可减）、<code>AlbumViewScreen.kt:674-684</code>（手机图集 <code>toggleSelection</code>）、<code>SelectionUtils.kt:3-5</code> + <code>SelectionUtilsTest</code>（纯函数 3 条）。非多选态单击是 <code>onOpen</code> 打开大图，不是选中。<br>
     本效果图只演示语义，不代表最终视觉稿；落地时仍复用 App 既有构件与配色。
   </footer>
 </div>
@@ -103,6 +105,8 @@
   var dragPath=[];
   var addedByDrag=new Set();
   var headIndex=null;
+  // 单击（没跨格）= 单独点选 toggle；snapshot 用于回滚 down 时 apply(i) 造成的那一下加选。
+  var downIndex=null, moved=false, snapshot=null;
   var TOTAL=30;
   var stage=document.getElementById('stage');
   var countEl=document.getElementById('count');
@@ -193,7 +197,9 @@
   function down(e){
     var i=idxAt(e.clientX,e.clientY);
     if(i===null) return;
-    dragging=true; visited.clear(); dragPath=[]; addedByDrag=new Set(); headIndex=null;
+    dragging=true; moved=false; downIndex=i;
+    snapshot=new Set(selected);
+    visited.clear(); dragPath=[]; addedByDrag=new Set(); headIndex=null;
     dragMode=(scheme==='A' && selected.has(i))?'remove':'add';
     if(scheme==='R') dragMode='前进加选';
     if(stage.setPointerCapture && e.pointerId!==undefined){ try{stage.setPointerCapture(e.pointerId);}catch(_){} }
@@ -202,17 +208,35 @@
   }
   function move(e){
     if(!dragging) return;
-    apply(idxAt(e.clientX,e.clientY));
+    var i=idxAt(e.clientX,e.clientY);
+    if(i!==null && i!==downIndex) moved=true;
+    apply(i);
     e.preventDefault();
+  }
+  function clearDragMarks(){
+    var cells=stage.children;
+    for(var i=0;i<cells.length;i++) cells[i].classList.remove('visited','head');
+    visited.clear(); dragPath=[]; addedByDrag=new Set(); headIndex=null;
   }
   function up(){
     if(!dragging) return;
     dragging=false;
+    if(!moved && downIndex!==null){
+      // 单击：选择模式下的既有 onToggle —— 已选中则取消，未选中则增加。四档都一样。
+      selected=new Set(snapshot);
+      var was=selected.has(downIndex);
+      if(was) selected.delete(downIndex); else selected.add(downIndex);
+      clearDragMarks();
+      stateEl.className='pill';
+      stateEl.textContent='单击第 '+(downIndex+1)+' 张 → '+(was?'取消选中':'增加选中')+'（点选 toggle）';
+      render();
+      downIndex=null; snapshot=null;
+      return;
+    }
     stateEl.className='pill';
     stateEl.textContent='拖动结束 · 共 '+(scheme==='R'?dragPath.length:visited.size)+' 步 · 已选 '+selected.size+' 项';
-    headIndex=null;
-    var cells=stage.children;
-    for(var i=0;i<cells.length;i++) cells[i].classList.remove('visited','head');
+    clearDragMarks();
+    downIndex=null; snapshot=null;
   }
   stage.addEventListener('pointerdown',down);
   stage.addEventListener('pointermove',move);
@@ -225,6 +249,7 @@
       document.querySelectorAll('button[data-s]').forEach(function(x){x.classList.toggle('on',x===b);});
       selected=new Set(preset); visited.clear(); dragging=false;
       dragPath=[]; addedByDrag=new Set(); headIndex=null;
+      downIndex=null; moved=false; snapshot=null;
       stateEl.className='pill'; stateEl.textContent='未拖动';
       build();
     };
@@ -239,6 +264,7 @@
   document.getElementById('reset').onclick=function(){
     selected=new Set(preset); visited.clear(); dragging=false;
     dragPath=[]; addedByDrag=new Set(); headIndex=null;
+    downIndex=null; moved=false; snapshot=null;
     stateEl.className='pill'; stateEl.textContent='未拖动';
     build();
   };
