@@ -5956,3 +5956,18 @@ dump 读到「全局 / 图集 / 时间 / NAS / 筛选 / 已扫 13325 项 / 重�
 - **门禁**：GATE PASS **887/0/0/8**（无新增单测）、`aapt2` **252 / 0.54.04-liangqing** 一致；出货包 `两清-r280-Dock放置对齐-0.54.04.apk`（旧包不删），模拟器装 252。
 - **验收**：模拟器实拍相册详情 Dock 位置（`.shots/r280_dock_pos.png` / `r280_dock_strip.png`）——胶囊底缘距导航条 24dp，与首页胶囊一致；dump 实测 bounds 底缘 2248（= 2400 − 导航 126 − 24dp 63px）吻合。
 - 时间轴「密密麻麻 + 底色挡照片」的重设计**本轮只出效果图等拍板**（spec 281 落实现）。
+
+## 281（2026-11-08）r281 / T2+T1 混搭：时间轴触摸显影 + 素轴（253/0.54.05）
+
+- **用户拍板**：时间轴重设计取「T2 触摸显影 + T1 素轴文字」混搭——看照片时零遮挡，按住右缘才浮现，浮现的轴不带底衬。
+- **`MonthTimelineRail` 重写（签名变更）**：
+  - 平时：整列 alpha 0 隐藏，右缘只留 **3dp 细滑轨 + thumb**（14×34 白胶囊，停在「当前可视月」的比例位置——调用方 `currentMonthIndex` 用 `derivedStateOf` 从 `gridState.layoutInfo` 第一个可见瓦片派生，相册详情走 `tileMonthsByIndex`、系统相册直接 `visibleImages`）。
+  - **按下右缘** → 整列 150ms 淡入（素轴：无底衬纯文字 Caption，高亮月蓝色加粗、其余半透明白 + 黑投影 45%）；
+  - **拖动** = 实时跳月（`onScrubTo` → `scrollToItem` 即时滚动，非动画）；
+  - **长按不动** → 「只看这月」气泡（pickMode），松手回调 `onPickMonth`（与时间维度互通不变）；拖动了就不算 pick；
+  - 松手 0.6s 淡出（`scheduleFade` 协程，可被下一次按下取消）。
+  - API：`onTap` 拆成 `currentMonthIndex` + `onScrubTo`；`waitForUpOrCancel` 在 drag-gesture 作用域不存在 → 用 `currentEvent.changes.all { !it.pressed }` 轮询替代。
+- **⚠️ 本轮最该记的教训：`pointerInput` 的 key 不能放 lambda。** 首版把 `enabledFor` lambda 当 key，拖动中每次 `scrollToItem` → `currentMonthIndex` 变 → 重组 → lambda 不等 → 手势检测**当场重启、拖动被掐断**（表现为 onScrubTo 只发了几帧、宫格不滚）。修法 = 回调全部走 `rememberUpdatedState`，pointerInput 只以 labels 为 key。次坑：`idxAtY` 最后一档的 bottom 兜底用了 railHeight（1900px）→ 最后一个 midpoint 被推到 950px，轴下方一大段都会命中最后一档（小相册上表现为「永远高亮最旧月」）——探针只有 8 张时还误判成「scrollToItem 失效」，实际是**相册内容不满一屏、无可滚动范围，scrollToItem 本就是 no-op**（40 张探针复验 firstVisible 0→27 才实锤）。教训：**验证滚动类功能前先确认内容超出视口**。
+- **门禁**：GATE PASS **887/0/0/8**（无新增单测：手势/显影为 UI 行为，MonthTimelinePolicy 纯逻辑已有 5 条）、`aapt2` **253 / 0.54.05-liangqing** 一致；出货包 `两清-r281-时间轴触摸显影素轴-0.54.05.apk`（旧包不删），模拟器装 253。
+- **设备验收（三个月份+40 张滚动量探针，即建即删）**：① idle 态整列消失、右缘仅细滑轨+thumb（`.shots/r281_idle.png`）；② 按住右缘整列淡入、素轴高亮跟随手指（拖到 2025年8月 → 蓝色加粗，其余半透明白，`.shots/r281_h2.png`）；③ 松手 0.6s 淡出（`.shots/r281_after.png` 回到滑轨态）；④ **拖动实时跳月**：40 张探针（2025-06/07 两月×20 + 原 4 个月）上 scrub → log `firstVisible 0→27`、宫格滚入探针月份区（`.shots/r281_scrub_scroll.png`、`.shots/r281_scrub_log.txt`）；⑤ 「只看这月」长按链路沿用（pickMode 逻辑与 r278 同源，未重复点验）。`FATAL EXCEPTION` 0；探针 44+3 张全部 content delete + rm，复查 0 残留。
+- ⚠️ 留白：深色未复验（素轴文字白+黑投影，理论上双主题皆可读）；月份超长列表（>18 档）纵向溢出未处理（与 r278 相同，实际遇到再说）。

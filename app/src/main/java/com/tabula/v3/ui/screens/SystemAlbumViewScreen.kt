@@ -77,6 +77,8 @@ import com.liangqing.photos.ui.CollectionSorts
 import com.tabula.v3.ui.components.FilterDock
 import com.tabula.v3.ui.components.FilterSectionSpec
 import com.tabula.v3.ui.components.MonthTimelinePolicy
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import com.tabula.v3.ui.components.MonthTimelineRail
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
@@ -226,6 +228,15 @@ fun SystemAlbumViewScreen(
             // r278：宫格容器包一层 Box——右侧月度时间轴与底部筛选 Dock 都是宫格的悬浮层。
             val timelineMonths = MonthTimelinePolicy.distinctMonthsDesc(images.map { it.dateModified })
             val gridScope = rememberCoroutineScope()
+            // r281：当前可视月（thumb 停位用）。
+            val currentMonthIndex by remember(visibleImages, timelineMonths) {
+                derivedStateOf {
+                    val info = gridState.layoutInfo.visibleItemsInfo.firstOrNull()
+                        ?: return@derivedStateOf -1
+                    val img = visibleImages.getOrNull(info.index) ?: return@derivedStateOf -1
+                    timelineMonths.indexOf(MonthTimelinePolicy.monthKey(img.dateModified))
+                }
+            }
             Box(Modifier.weight(1f)) {
             com.tabula.v3.ui.components.PullRefreshGrid(
                 refreshing = refreshing,
@@ -274,10 +285,11 @@ fun SystemAlbumViewScreen(
                         val key = timelineMonths[idx]
                         visibleImages.any { MonthTimelinePolicy.monthKey(it.dateModified) == key }
                     },
-                    onTap = { idx ->
+                    currentMonthIndex = currentMonthIndex,
+                    onScrubTo = { idx ->
                         val key = timelineMonths[idx]
                         val target = visibleImages.indexOfFirst { MonthTimelinePolicy.monthKey(it.dateModified) == key }
-                        if (target >= 0) gridScope.launch { gridState.animateScrollToItem(target) }
+                        if (target >= 0) gridScope.launch { gridState.scrollToItem(target) }
                     },
                     onPickMonth = { idx ->
                         val picked = MonthTimelinePolicy.keyToYearMonth(timelineMonths[idx])

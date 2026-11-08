@@ -13,6 +13,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import com.tabula.v3.ui.components.FilterDock
@@ -1027,12 +1028,22 @@ private fun AlbumContentView(
             // r278：宫格容器包一层 Box——右侧月度时间轴与底部筛选 Dock 都是宫格的悬浮层。
             val gridCells = GalleryGrouping.cells(sortedImages, groupPeriod)
             val timelineMonths = MonthTimelinePolicy.distinctMonthsDesc(images.map { it.dateModified })
-            val monthIndexMap = remember(gridCells, gridColumns, timelineMonths) {
-                MonthTimelinePolicy.firstIndexByMonth(
-                    gridCells.map { cell ->
-                        (cell as? GalleryCell.Tile)?.let { MonthTimelinePolicy.monthKey(it.image.dateModified) }
-                    }
-                )
+            val tileMonthsByIndex = remember(gridCells, gridColumns) {
+                gridCells.map { cell ->
+                    (cell as? GalleryCell.Tile)?.let { MonthTimelinePolicy.monthKey(it.image.dateModified) }
+                }
+            }
+            val monthIndexMap = remember(tileMonthsByIndex) {
+                MonthTimelinePolicy.firstIndexByMonth(tileMonthsByIndex)
+            }
+            // r281：当前可视月（thumb 停位用）——第一个可见瓦片的月份在轴上的序号。
+            val currentMonthIndex by remember(tileMonthsByIndex, timelineMonths) {
+                derivedStateOf {
+                    val info = gridState.layoutInfo.visibleItemsInfo
+                        .firstOrNull { tileMonthsByIndex.getOrNull(it.index) != null }
+                        ?: return@derivedStateOf -1
+                    timelineMonths.indexOf(tileMonthsByIndex[info.index])
+                }
             }
             val gridScope = rememberCoroutineScope()
             val dockSections = listOf(
@@ -1211,9 +1222,11 @@ private fun AlbumContentView(
                         MonthTimelinePolicy.label(it, java.time.YearMonth.now().year)
                     },
                     enabledFor = { idx -> monthIndexMap.containsKey(timelineMonths[idx]) },
-                    onTap = { idx ->
-                        monthIndexMap[timelineMonths[idx]]?.let { target ->
-                            gridScope.launch { gridState.animateScrollToItem(target) }
+                    currentMonthIndex = currentMonthIndex,
+                    onScrubTo = { idx ->
+                        val t = monthIndexMap[timelineMonths[idx]]
+                        if (t != null) gridScope.launch {
+                            gridState.scrollToItem(t)
                         }
                     },
                     onPickMonth = { idx ->
