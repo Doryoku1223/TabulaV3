@@ -94,7 +94,12 @@ fun MonthTimelineRail(
     } else {
         0.dp
     }
-    val pillTop = (railHeight * dragFrac - 28.dp).coerceIn(0.dp, railHeight - 60.dp)
+    // r286：首组合时 railHeightPx 尚未量出（=0），railHeight-60dp 为负 → coerceIn 空区间崩溃（真机实锤）。
+    val pillTop = if (railHeightPx <= 0f) {
+        0.dp
+    } else {
+        (railHeight * dragFrac - 28.dp).coerceIn(0.dp, railHeight - 60.dp)
+    }
 
     Box(
         modifier

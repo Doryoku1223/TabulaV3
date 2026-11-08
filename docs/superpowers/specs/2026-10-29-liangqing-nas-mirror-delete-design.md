@@ -6017,3 +6017,13 @@ dump 读到「全局 / 图集 / 时间 / NAS / 筛选 / 已扫 13325 项 / 重�
   4. 长度 64→**80dp**。
 - **门禁**：GATE PASS **887/0/0/8**、`aapt2` **257 / 0.54.09-liangqing** 一致；出货包 `两清-r285-常驻滚动条V5-0.54.09.apk`（旧包不删）；**真机 + 模拟器都装 257**。
 - ⚠️ 待用户真机复验：可见度、停靠位、拖动手感、顶部持续显示；顶栏点击回最新（r282）也在本轮真机包内待验。
+
+## 286（2026-11-08）r286 / 真机闪退修复：railHeight 未量出时 coerceIn 空区间（258/0.54.10）
+
+- **用户真机报障**：打开 App → 图库 → 进具体相册，**闪退**。真机 logcat 实锤：
+  `IllegalArgumentException: Cannot coerce value to an empty range: maximum -60.0.dp is less than minimum 0.0.dp` at `MonthTimelineRail.kt:97`（r285 的 `pillTop = (...).coerceIn(0.dp, railHeight - 60.dp)`）。
+- **根因**：`railHeightPx` 是 `remember { mutableFloatStateOf(0f) }`——**首次组合时尺寸还没量出来（=0）**，`railHeight - 60.dp = -60dp`，`coerceIn(0.dp, -60dp)` 空区间直接抛。r285 重写时引入（v5 的 pillTop），模拟器此前没炸是时序侥幸；真机一进相册必现。
+- **修法**：`pillTop` 加守卫——`railHeightPx <= 0f` 时直接 `0.dp`，量出尺寸后才做 coerceIn（度量完成后不会再出现负上界）。
+- **门禁**：GATE PASS **887/0/0/8**（无新增单测：首组合尺寸为零是布局时序，非纯函数）、`aapt2` **258 / 0.54.10-liangqing** 一致；出货包 `两清-r286-相册闪退修复-0.54.10.apk`（旧包不删）。
+- **真机验证**：258 于 16:27:49 装入 → `logcat -d -t 16:29` 起 **FATAL 0**（此前 257 上 5 次 FATAL 全在装前）；模拟器同路径进相册 FATAL 0 ✓。
+- **教训**：**`onSizeChanged` 驱动的尺寸状态在首次组合时必然是初始值（0）**——任何依赖它的 coerceIn/除法/比例计算都必须先判零。r283 修的 `railHeightPx.coerceAtLeast(1f)`（frac 除法）是同类问题的另一处，本轮的 pillTop 是漏掉的第三处。
