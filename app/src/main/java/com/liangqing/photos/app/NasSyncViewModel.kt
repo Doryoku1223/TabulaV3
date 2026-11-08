@@ -667,6 +667,10 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
 
         activeRoot = root
         state = SyncUiState.Scanning(SyncPhase.SCAN)
+        // r275：扫描本身就有连通性证据，扫完顺手刷新横幅（零额外请求）。
+        // 在 launch 前捕获配置键：扫描期间 saveConnection() 可能已用新配置探过一轮
+        //（它不 cancel scanJob），只有配置没换过才允许这轮扫描写横幅。
+        val scopeKey = cacheScopeKey()
         scanJob = viewModelScope.launch {
             withClient(root) { client ->
                 val proposal = coordinator(client, root).scanAndPlan(listOf(root), preferences.syncFolders, prune)
@@ -677,10 +681,16 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                 // r267：probe 一路走到 WebDavNasClient 的同步 execute()，而这里还在
                 // viewModelScope 的 Main.immediate 上。不切 IO 会抛 NetworkOnMainThreadException，
                 // 被 withClient 吞成 Failed，把真实失败原因覆盖掉。与 testConnection() 的写法一致。
-                lastProbe = if (proposal.scanProblems.isEmpty()) {
+                val probe = if (proposal.scanProblems.isEmpty()) {
                     null
                 } else {
                     withContext(Dispatchers.IO) { NasConnectivityProbe(client).probe(root) }
+                }
+                lastProbe = probe
+                // r275（R274-V）：成功扫描必须清掉旧的「连接失败」横幅；失败扫描把
+                // 已经跑过的探针结果喂给横幅。见 NasConnectionBannerPolicy。
+                if (cacheScopeKey() == scopeKey) {
+                    connectionStatus = NasConnectionBannerPolicy.afterScan(root, probe)
                 }
                 state = proposal.planned().also { lastPlanned = it }
                 showingCachedBacklog = false
@@ -1057,19 +1067,8 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
             val client = WebDavNasClient(WebDavConfig(preferences.endpoint, preferences.username, preferences.password))
             try {
                 val report = withContext(Dispatchers.IO) { NasConnectivityProbe(client).probe(root) }
-                val failure = report.firstFailure
-                connectionStatus = if (failure == null) {
-                    ConnectionStatus.Ok(root.value)
-                } else {
-                    ConnectionStatus.Failed(
-                        reason = "${failure.path.value} · ${failure.outcome}",
-                        hint = when {
-                            report.failedAtShareRoot ->
-                                "共享根就不通：多半是共享名写错，或手机没连上家里的 WiFi。"
-                            else -> "共享根能通，问题在更深的路径，检查「相册备份相对路径」。"
-                        }
-                    )
-                }
+                // r275：映射提为 NasConnectionBannerPolicy.fromProbe（与扫描后刷新共用一份），文案零变化。
+                connectionStatus = NasConnectionBannerPolicy.fromProbe(report, root)
             } catch (e: Exception) {
                 connectionStatus = ConnectionStatus.Failed(
                     reason = e.message ?: e.javaClass.simpleName,

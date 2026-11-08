@@ -5879,3 +5879,22 @@ dump 读到「全局 / 图集 / 时间 / NAS / 筛选 / 已扫 13325 项 / 重�
 ⚠️ **顺带看到一处不属于本轮的旧行为**：扫描成功后顶部连接横幅仍挂着上一次探针的「连接失败」，要点了「重新检测」才刷新
 （ViewModel 的 `state` 与扫描结果不同源）。**本轮没动它**，记进 HANDOFF 待办，别当本轮回归。
 ⚠️ 真机未装 246（掉线），B1/B2 那批目视仍挂着。
+
+## 275（2026-11-08）r275 / R274-V：扫描后自动刷新 NAS 连接横幅（247/0.53.99）
+
+- **症状**（r274 冒烟时发现并记入待办）：扫描成功后顶部连接横幅仍挂着上一次探针的「连接失败」，必须点「重新检测」才变「已连接」。**不是 r274 回归**——`scanAndPlan()` 从不写 `connectionStatus`（写点只有配置不全 / `testConnection()` / `updateNasEnabled(false)` 三处）。
+- **根因链（r275 交接时已用代码核实）**：扫描失败不走异常——`WebDavNasClient.listDirectory` 重试完返回 `DirListing.Failed`（网络失败不抛），`NasScanner` 把 NotFound/Failed 记进 `problems`，`withClient` 的 catch 对连通性故障基本不触发 ⇒ 横幅收不到任何信号。
+- **修法（零额外请求）**：扫描本身已有连通性证据——`scanProblems` 为空 ⇒ 整棵树列成功 ⇒ 等价探针全 OK；非空 ⇒ `scanAndPlan` 已跑过 `NasConnectivityProbe`（:680 存进 `lastProbe`），只是没喂给横幅。
+  1. 新纯函数 `NasConnectionBannerPolicy`：`fromProbe(report, root)` = `testConnection()` 现有映射的**逐字提取**（reason/hint 文案一个字不改）；`afterScan(root, probe)` = `probe == null → Ok(root.value)`，否则 `fromProbe`。
+  2. `testConnection()` 改调 `fromProbe`——两个写点共用一份映射，文案零变化。
+  3. `scanAndPlan()`：launch 前捕获 `scopeKey = cacheScopeKey()`；probe 结果算出后 **`if (cacheScopeKey() == scopeKey)` 才写横幅**——扫描期间 `saveConnection()` 可能已用新配置探过一轮（它不 cancel scanJob），配置换过就不允许这轮旧扫描覆盖。
+  4. **没改** `withClient` 的 catch（那是手机侧/Room 等非网络失败，无新连通性证据）；**否决**「扫描后调 testConnection()」——成功时白打一串 PROPFIND 且会闪 `Checking`。
+- **红测试先行**：`NasConnectionBannerPolicyTest` 5 条（纯 JVM，仿 NasDuplicateUiPolicyTest）——核心回归 `afterScan(root, null) → Ok`（成功扫描必须清掉旧的 Failed）/ 共享根失败文案 / 更深层失败文案 / 探针全 OK / `afterScan` 与 `fromProbe` 等价。首轮跑红（Unresolved reference）→ 落实现 → 绿。
+  ⚠️ 工具坑：`:app:testDebugUnitTest --tests <类名>` 过滤器在本项目配置下**连老测试类也报 No tests found**（配置缓存所致，此前各轮全跑全量）——单类过滤不可用，跑全量即可。
+- **门禁与产物**：GATE PASS **882/0/0/8**（877 + 5，与预期一致）、包内 `aapt2` **247 / 0.53.99-liangqing** 一致；全量 dex `DeckScreenKt` **239 不变**（余 16）、新类已在 dex。出货包 `两清-r275-扫描后刷新连接横幅-0.53.99.apk`（旧包不删），模拟器装 247。
+- **设备验收（模拟器 + mock，全只读；横幅属界面行为变化 → 按规矩跑双主题）**：
+  - **浅色**：① 起 mock（判死活用 `curl --noproxy '*'`，普通 curl 的 502 是系统代理假象）→ NAS 同步页横幅「已连接」；② 停 mock → 点扫描 → 扫描失败后横幅**自动**变「连接失败」+ `/lqshare · 失败：Failed to connect to /10.0.2.2:8645` + 共享根 hint（`.shots/r275_banner_failed.png`，dump 实锤）——新行为的一半；③ 再起 mock → 再扫 → 横幅**自动**回「已连接」，**全程没点「重新检测」**（`.shots/r275_banner_ok.png`）——核心验收；Ok→Failed→Ok 全由扫描驱动闭环。`FATAL EXCEPTION` 0。
+  - **深色**：`cmd uimode night yes` 冷启动 → NAS 页横幅深色渲染正常（`.shots/r275_dark_banner.png`）。
+  - ⚠️ 小坑留档：失败态横幅比成功态高，按钮被推下（bounds y 725→808）——**注入前先 dump 拿当下 bounds**，别沿用上一屏坐标。
+  - 验完已停 mock（8645 回 000）、还原浅色。
+- ⚠️ 真机仍未装 244–247（掉线），B1/B2 目视照旧挂着。
