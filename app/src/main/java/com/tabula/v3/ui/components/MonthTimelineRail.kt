@@ -22,6 +22,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.theme.LqFont
 import kotlin.math.roundToInt
 
@@ -43,6 +44,7 @@ fun MonthTimelineRail(
     onPickMonth: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val isDarkTheme = LocalIsDarkTheme.current
     var picking by remember { mutableStateOf<Int?>(null) }
     var itemTop by remember { mutableStateOf<List<Float>>(emptyList()) }
     var railHeight by remember { mutableStateOf(0f) }
@@ -93,21 +95,26 @@ fun MonthTimelineRail(
             labels.forEachIndexed { idx, label ->
                 val enabled = enabledFor(idx)
                 val isPicking = picking == idx
+                // r279：Micro→Caption 放大；每档带底衬胶囊（浅色白底/深色深灰底），照片上读得清。
                 Text(
                     label,
-                    fontSize = LqFont.Micro,
+                    fontSize = LqFont.Caption,
                     fontWeight = if (isPicking) FontWeight.Bold else FontWeight.Medium,
                     color = when {
                         isPicking -> Color(0xFF0A84FF)
-                        enabled -> Color(0xFF6C6C70)
-                        else -> Color(0xFF6C6C70).copy(alpha = 0.35f)
+                        enabled -> if (isDarkTheme) Color.White else Color(0xFF3C3C43)
+                        else -> (if (isDarkTheme) Color.White else Color(0xFF3C3C43)).copy(alpha = 0.35f)
                     },
                     modifier = Modifier
                         .background(
-                            if (isPicking) Color(0xFF0A84FF).copy(alpha = 0.12f) else Color.Transparent,
+                            when {
+                                isPicking -> Color(0xFF0A84FF).copy(alpha = 0.15f)
+                                isDarkTheme -> Color(0xFF1C1C1E).copy(alpha = 0.55f)
+                                else -> Color.White.copy(alpha = 0.8f)
+                            },
                             RoundedCornerShape(50)
                         )
-                        .padding(horizontal = 5.dp, vertical = 3.dp)
+                        .padding(horizontal = 7.dp, vertical = 4.dp)
                         .onGloballyPositioned { coords ->
                             val top = coords.boundsInParent().top
                             if (idx < itemTop.size) {

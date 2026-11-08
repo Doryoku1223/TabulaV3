@@ -1,6 +1,8 @@
 package com.tabula.v3.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.shadow
+import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -80,7 +82,7 @@ fun FilterSheetPanel(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                    .padding(horizontal = 24.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
@@ -110,12 +112,13 @@ fun FilterSheetPanel(
                     section.label,
                     fontSize = LqFont.Caption,
                     color = secondaryTextColor,
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 2.dp)
                 )
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 24.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     section.optionLabels.forEachIndexed { index, label ->
@@ -149,6 +152,7 @@ fun FilterSheetPanel(
             fontWeight = FontWeight.Medium,
             modifier = Modifier
                 .fillMaxWidth()
+                .padding(horizontal = 24.dp)
                 .clip(RoundedCornerShape(50))
                 .background(LqColor.AccentBlue)
                 .clickable(
@@ -176,29 +180,73 @@ fun FilterDock(
     secondaryTextColor: Color = LqColor.secondaryText()
 ) {
     var open by remember { mutableStateOf(false) }
-    Row(
-        modifier
-            .background(Color(0xFF1C1C1E).copy(alpha = 0.72f), RoundedCornerShape(50))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null
-            ) { open = true }
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
+    val isDarkTheme = LocalIsDarkTheme.current
+    // r279：与首页「卡片/图库」胶囊同一套玻璃壳（AdaptiveGlass），观感统一。
+    val containerTint = if (isDarkTheme) {
+        Color(0xFFFFFFFF).copy(alpha = 0.18f)
+    } else {
+        Color.White.copy(alpha = 0.72f)
+    }
+    val highlightBrush = if (isDarkTheme) {
+        androidx.compose.ui.graphics.Brush.verticalGradient(
+            colors = listOf(Color.Transparent, Color.Transparent)
+        )
+    } else {
+        androidx.compose.ui.graphics.Brush.verticalGradient(
+            colors = listOf(Color.White.copy(alpha = 0.45f), Color.White.copy(alpha = 0.08f))
+        )
+    }
+    val borderBrush = if (isDarkTheme) {
+        androidx.compose.ui.graphics.Brush.verticalGradient(
+            colors = listOf(Color.Transparent, Color.Transparent)
+        )
+    } else {
+        androidx.compose.ui.graphics.Brush.verticalGradient(
+            colors = listOf(Color.White.copy(alpha = 0.8f), Color.White.copy(alpha = 0.2f))
+        )
+    }
+    val dockText = if (isDarkTheme) Color.White else Color.Black
+    AdaptiveGlass(
+        modifier = modifier
+            .shadow(
+                elevation = if (isDarkTheme) 2.dp else 12.dp,
+                shape = RoundedCornerShape(100),
+                spotColor = Color.Black.copy(alpha = if (isDarkTheme) 0.05f else 0.15f),
+                ambientColor = Color.Black.copy(alpha = if (isDarkTheme) 0.03f else 0.09f)
+            ),
+        shape = RoundedCornerShape(100),
+        blurRadius = if (isDarkTheme) 16.dp else 20.dp,
+        tint = containerTint,
+        borderBrush = borderBrush,
+        borderWidth = if (isDarkTheme) 0.dp else 1.dp,
+        highlightBrush = highlightBrush,
+        noiseAlpha = if (isDarkTheme) 0f else 0.06f,
+        backdropConfig = BackdropLiquidGlassConfig.Bar.copy(cornerRadius = 100.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Icon(
-            Icons.Outlined.Tune,
-            contentDescription = null,
-            tint = Color.White,
-            modifier = Modifier.size(15.dp)
-        )
-        Spacer(Modifier.width(5.dp))
-        Text(
-            if (activeCount > 0) "筛选 · $activeCount" else "筛选",
-            fontSize = LqFont.Caption,
-            color = Color.White,
-            fontWeight = FontWeight.Medium
-        )
+        Row(
+            Modifier
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null
+                ) { open = true }
+                .padding(horizontal = 18.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                Icons.Outlined.Tune,
+                contentDescription = null,
+                tint = dockText,
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                if (activeCount > 0) "筛选 · $activeCount" else "筛选",
+                fontSize = LqFont.Body,
+                color = dockText,
+                fontWeight = FontWeight.Medium
+            )
+        }
     }
     if (open) {
         FilterSheetPanel(
