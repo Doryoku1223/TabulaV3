@@ -62,6 +62,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tabula.v3.ui.theme.LqFont
+import com.tabula.v3.ui.util.DragSelectPathState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import com.tabula.v3.ui.theme.LqColor
@@ -116,6 +117,12 @@ fun MediaBrowser(
      * 长按时格子的 `onLongClick` 与父层拖选会同时触发同一个起点，只有幂等才不会互相抵消。
      */
     onSelect: (String) -> Unit = {},
+    /**
+     * r293：取消这一项。拖选「原路回退」时用来撤销本轮新增的项；
+     * 拖动前就已选中的项不会走到这里（见 [DragSelectPathState]）。
+     * 单项点击的取消走 [onToggle]，不经过这里。
+     */
+    onDeselect: (String) -> Unit,
     /** 宫格列数。调用方持有它，才能让"捏合放大"跨筛选、跨重扫保持住。 */
     columns: Int = 3,
     /** 双指捏合后应当显示的新列数（已夹在 [GridZoom.MIN_COLUMNS]..[GridZoom.MAX_COLUMNS]）。 */
@@ -141,10 +148,13 @@ fun MediaBrowser(
     // 长按刚把 selectionMode 置真时重启协程，这一次手势就断了 —— 拖选恰好从第一下开始失效。
     val currentItems by rememberUpdatedState(items)
     val selectState by rememberUpdatedState(onSelect)
+    val deselectState by rememberUpdatedState(onDeselect)
+    val selectedState by rememberUpdatedState(selected)
     val modeState by rememberUpdatedState(mode)
     val edgeScrollPx = with(LocalDensity.current) { EDGE_SCROLL_ZONE.toPx() }
     val maxScrollPx = with(LocalDensity.current) { EDGE_SCROLL_MAX.toPx() }
-    var dragVisited by remember(items) { mutableStateOf(emptySet<Int>()) }
+    // r293：路径栈取代「每格只勾一次」的 dragVisited —— 支持原路回退撤销与重做。
+    val dragPath = remember { DragSelectPathState() }
 
     /** 拖到边缘时的自动滚动：手指不动、内容在滚，所以位置要单独记下来给滚动循环用。 */
     var autoScrollSpeed by remember { mutableFloatStateOf(0f) }
@@ -171,19 +181,28 @@ fun MediaBrowser(
             ?.index
     }
 
+    /** r293：按路径栈算出「加 / 减」，再落到调用方的多选状态里。 */
+    fun applyDrag(id: String) {
+        val delta = dragPath.apply(id)
+        delta.added.forEach { itemId -> selectState(itemId) }
+        delta.removed.forEach { itemId -> deselectState(itemId) }
+    }
+
     fun dragStart(index: Int?) {
-        dragVisited = if (index == null) emptySet() else setOf(index)
-        index?.let { currentItems.getOrNull(it)?.let { item -> selectState(item.id) } }
+        // 只在起点取一次外部选区；之后同一帧里的连续 pointer 事件都由状态机维护快照。
+        dragPath.begin(selectedState)
+        val id = index?.let { currentItems.getOrNull(it)?.id } ?: return
+        applyDrag(id)
     }
 
     fun dragMove(index: Int?) {
-        if (index == null || index in dragVisited) return
-        dragVisited = dragVisited + index
-        currentItems.getOrNull(index)?.let { item -> selectState(item.id) }
+        val id = index?.let { currentItems.getOrNull(it)?.id } ?: return
+        if (dragPath.head == id) return // 手指还停在同一格，不重复处理
+        applyDrag(id)
     }
 
     fun endDrag() {
-        dragVisited = emptySet()
+        dragPath.reset()
         lastDragPos = null
         autoScrollSpeed = 0f
     }
@@ -486,7 +505,7 @@ private suspend fun PointerInputScope.detectSelectionDrag(
             if (change.changedToUpIgnoreConsumed()) break
             change.consume()
             // consume 之后 positionChange() 恒为 Zero（它默认忽略已消费的事件），
-            // 所以这里不再用它做判据 —— 每格只勾一次由 dragVisited 保证。
+            // 所以这里不再用它做判据 —— 同一格重复事件由 DragSelectPathState 的路径栈去重。
             onDrag(change.position)
         }
         onEnd()

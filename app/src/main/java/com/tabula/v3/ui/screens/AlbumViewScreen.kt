@@ -629,7 +629,7 @@ private fun AlbumContentView(
         val visible = sortedImages.mapTo(HashSet()) { it.key }
         if (!visible.containsAll(selectedImageIds)) {
             selectedImageIds = selectedImageIds.filter { it in visible }.toSet()
-            if (selectedImageIds.isEmpty() && isSelectionMode) isSelectionMode = false
+            // r293：筛选收窄把选区清成空集也不自动退出多选，只剩顶栏「取消」/返回键能退出。
         }
     }
     
@@ -651,10 +651,7 @@ private fun AlbumContentView(
             selectedIds = { selectedImageIds },
             onSelectionChange = { newSelection ->
                 selectedImageIds = newSelection
-                // 如果取消选中所有项，退出多选模式
-                if (newSelection.isEmpty() && isSelectionMode) {
-                    isSelectionMode = false
-                }
+                // r293：拖选回退把选区减到空也不退出多选（否则一撤销就"一拖全没了"）。
             },
             onEnterSelectionMode = {
                 if (!isSelectionMode) {
@@ -677,10 +674,7 @@ private fun AlbumContentView(
         } else {
             selectedImageIds + imageKey
         }
-        // 如果取消选中后没有选中项，退出多选模式
-        if (selectedImageIds.isEmpty()) {
-            isSelectionMode = false
-        }
+        // r293：单选取消到空集也不退出多选，与拖选回退、四清单页统一。
     }
     
     // 全选/取消全选
@@ -690,9 +684,7 @@ private fun AlbumContentView(
         } else {
             images.map { it.key }.toSet()
         }
-        if (selectedImageIds.isEmpty()) {
-            isSelectionMode = false
-        }
+        // r293：「取消全选」把选区清成空集也不自动退出多选。
     }
     
     // 返回处理：多选模式下先退出多选

@@ -231,10 +231,7 @@ fun RecycleBinScreen(
             selectedIds = { selectedImages },
             onSelectionChange = { newSelection ->
                 selectedImages = newSelection
-                // 如果取消选中所有项，退出多选模式
-                if (newSelection.isEmpty() && isSelectionMode) {
-                    isSelectionMode = false
-                }
+                // r293：拖选回退把选区减到空也不退出多选（只有返回键 / 顶栏取消 / 批量动作才退出）。
             },
             onEnterSelectionMode = {
                 if (!isSelectionMode) {

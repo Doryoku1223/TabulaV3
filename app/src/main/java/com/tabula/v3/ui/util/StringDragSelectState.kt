@@ -29,9 +29,12 @@ class StringDragSelectState<T>(
 
     internal var isDragging by mutableStateOf(false)
     internal var dragStartId: String? = null
-    internal var initialSelected: Boolean = false
     internal var lastHoveredId: String? = null
-    internal var selectedDuringDrag = mutableSetOf<String>()
+    // r293：两套浏览页共用的「回退即取消」路径栈，取代 r292 的只加选。
+    private val dragPath = DragSelectPathState()
+    private var pendingStartId: String? = null
+    /** 只有手指真正跨到另一格，这一轮才升级成「拖选」。 */
+    private var dragActivated = false
 
     fun registerGridPosition(position: Offset) {
         gridPositionInWindow = position
@@ -47,21 +50,12 @@ class StringDragSelectState<T>(
         if (hitItem != null) {
             isDragging = true
             dragStartId = hitItem
-            // r292：拖选一律「只加选」——原语义是「起点已选中就取消它」，
-            // 于是从已选中的那张起手拖会把选区清空、多选模式当场退出，看起来像"拖选没反应"。
-            // 单项取消仍走点击 toggle；拖动只做累加，行为可预期。
-            initialSelected = false
             lastHoveredId = hitItem
-            selectedDuringDrag.clear()
-            selectedDuringDrag.add(hitItem)
-
-            onEnterSelectionMode()
-
-            if (hitItem !in selectedIds()) {
-                onSelectionChange(selectedIds() + hitItem)
-            }
-
-            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            pendingStartId = hitItem
+            dragActivated = false
+            // r293 设备实测：同一格内的「单击」不在这里改选区，完全交给列表项的
+            // combinedClickable.onClick 做 toggle（取消 / 增加）。否则点一下未选中项会
+            // 被父层先加选、再被 onClick 取消，净效果为零 —— 点选增加就失效了。
         }
     }
 
@@ -69,18 +63,23 @@ class StringDragSelectState<T>(
         if (!isDragging) return
         val windowPosition = position + gridPositionInWindow
         val hitItem = findItemAt(windowPosition)
-        if (hitItem != null && hitItem != lastHoveredId) {
-            lastHoveredId = hitItem
-            if (hitItem !in selectedDuringDrag) {
-                selectedDuringDrag.add(hitItem)
-                val newSelection = if (initialSelected) {
-                    selectedIds() - hitItem
-                } else {
-                    selectedIds() + hitItem
+        if (hitItem == null || hitItem == lastHoveredId) return
+        lastHoveredId = hitItem
+        if (!dragActivated) {
+            // 第一次真正跨格：此刻才用点击前的真实选区初始化路径栈并补上起点。
+            dragActivated = true
+            dragPath.begin(selectedIds())
+            onEnterSelectionMode()
+            pendingStartId?.let { startId ->
+                if (dragPath.apply(startId).changed) {
+                    onSelectionChange(dragPath.selection)
                 }
-                onSelectionChange(newSelection)
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             }
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
+        if (dragPath.apply(hitItem).changed) {
+            onSelectionChange(dragPath.selection)
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         }
     }
 
@@ -88,7 +87,9 @@ class StringDragSelectState<T>(
         isDragging = false
         dragStartId = null
         lastHoveredId = null
-        selectedDuringDrag.clear()
+        pendingStartId = null
+        dragActivated = false
+        dragPath.reset()
     }
 
     fun onDragCancel() {

@@ -181,9 +181,8 @@ internal fun AlbumsGridContent(
         if (clamped != selectedAlbumIds) {
             selectedAlbumIds = clamped
         }
-        if (selectedAlbumIds.isEmpty() && isSelectionMode) {
-            isSelectionMode = false
-        }
+        // r293：相册瓦片也用 StringDragSelectState，选区清空不自动退出多选，
+        // 否则拖选回退到空会当场退出；退出只走下面的返回键。
     }
 
     // 多选模式返回键处理

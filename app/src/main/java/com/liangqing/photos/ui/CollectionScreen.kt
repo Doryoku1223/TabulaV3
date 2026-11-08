@@ -459,6 +459,9 @@ fun CollectionScreen(
                     selectionMode = true
                     selected = selected + id
                 },
+                // r293：拖选原路回退时撤销本轮新增；选区减到空也不自动退出多选
+                // （退出只走顶栏「取消」或返回动作，与手机图集页统一）。
+                onDeselect = { id -> selected = selected - id },
                 onToggle = { id ->
                     selectionMode = true
                     selected = if (id in selected) selected - id else selected + id

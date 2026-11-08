@@ -4,18 +4,19 @@
 
 1. **这是什么**：个人用 Android 相册整理 App（`com.liangqing.photos`，代码基底 `com.tabula.v3`），手机滑动整理 + 删除双向镜像到家里极空间 NAS（WebDAV）+ 隔离区可放回。
 2. **他是谁**：唯一用户 + 唯一验收人。中文交流；会逐页挑视觉不一致；会审查你的输出——**没实测就直说没实测，"已修复"必须带截图 / bounds / 像素**。
-3. **现在在哪**：**263 / 0.54.15-liangqing**，GATE **887/0/0/8**，模拟器装 263，**真机装 262（263 未装：无线调试在验证前掉线）**。最近四轮：**r289** 修 r288 引入的同源闪退（`railHeightPx` 未量出时 `coerceIn` 空区间，P0）→ **r290** 选中圈只在多选模式出现 → **r291** 列表模式接拖选 → **r292** 拖选真正生效（手势 `requireUnconsumed=false` + 改「只加选」语义）+ 顶部信息精确到日。细节 §0.1 + §13，欠账 §0.2 + §8。**等用户复测 263**。
+3. **现在在哪**：**264 / 0.54.16-liangqing**，GATE **897/0/0/8**，模拟器装 264，**真机仍装 262（263/264 均未装，本轮无线调试不在线）**。最近：**r292** 列表拖选真正生效 + 顶部信息精确到日 → **r293 拖选「回退即取消」+ 点选通道修复 + 统一不退出多选**（共享 `DragSelectPathState` 路径栈；设备实测抓到并修掉「点选增加」被父层手势处理器抵消的旧 bug）。细节 §0.1 + §13，欠账 §0.2 + §8。**浏览页对齐（月度时间轴/逐日信息/回顶/返回键，见 `docs/DRAG-SELECT-AND-VIEWER-ALIGN-PLAN-2026-11-08.md` §6.2）本轮按用户拍板未做**。
 4. **每轮的固定动作**：改 → 七件套收尾（§3 末尾：单测 / 抬版本 / spec / HANDOFF / APK 到根目录 / aapt2 核对 / dexdump / 深浅截图 / commit）。**旧 APK 一律不删。**
 5. **三条红线**：NAS 凭据不入仓库不入日志（**别 cat `shared_prefs/liangqing-nas.xml`**）；真机照片一律不碰、删除类实验只动自建 `lq-*` / `zz-lq-*` 探针；**模拟器绝不 `-wipe-data`**。
 6. **最容易翻车的一条**：引用本文档里任何"某处仍是坏的 / 某个数字是 X"之前，**当场重新量一次**（r265 就吃过这个亏，见 §10 第 16 条）。
 
 > **📄 换手速览（历史，只当索引）**：`docs/handoff-20261108-0631.md`（r271–r273）、`docs/handoff-20261108-0744.md`（r275）—— 两份的「当前事实」都已过时，别从那里取数字。**`docs/HANDOFF.md` 是唯一真相源。**
-> **最新动态（r279–r292 十四轮，全部是「用户真机实测 → 报障 → 修」的收敛环）**：主题是**相册宫格/列表的时间轴与顶部信息**。最终形态（263/0.54.15）：右缘一枚**常驻透明白胶囊**（TopEnd 停靠、54dp、不随滚动移动不淡出）→ **按住可拖**，拖动时 thumb 旁浮现两行「时间/地点」药丸、宫格按**比例**跟随（线性阻尼）→ 滚动时**顶部统计行原位**变蓝字显示**「YYYY年M月D日」+地点**（滚完 1s 淡回）→ **点顶部任意固定区回最新**（宫格/列表都行）→ 多选底栏四钮**等宽单行**、选中圈**只在多选时出现**、列表模式**也能拖选**。⚠️ 期间**两次 P0 闪退**（r286/r289，同一个 `onSizeChanged` 尺寸未量出的 `coerceIn` 空区间坑，见 §0.3-1）；用户真机是**在用的主力机**（17756 张照片），adb 注入别和他抢手势。详 §13 / spec 279–292。
+> **最新动态（r293 · 已出货 264 / 0.54.16-liangqing）**：**拖选「回退即取消」+ 点选通道修复**。用户三项拍板：统一不退出多选 / 回退只撤销本轮新增 / 本轮只做拖选 R 档。新增共享 `DragSelectPathState`（路径栈 + 本轮选区快照，规避 `rememberUpdatedState` 重组时序），两套拖选体系接入；6 处「选区空自动退出多选」移除，退出只走顶栏取消 / 返回键。**设备实测抓到并修掉一个旧 bug**：多选态下点未选中项会被父层 `gridDragHandlerString` 先加选、再被 `onClick` toggle 取消 ⇒ 点选增加失效；改成「只在真正跨格时才激活拖选」。模拟器列表模式 A/B：回退撤销 3 项 / 点选取消 2 项 / 点选增加 3 项 / 点空仍显示「已选 0 项 · 全选」。GATE **897/0/0/8**、dex 239、浅+深双主题截图齐备。详 §4/§8/§13、spec 293、方案 `docs/DRAG-SELECT-AND-VIEWER-ALIGN-PLAN-2026-11-08.md`。⚠️ 真机不在线，264 未装。
+> **上一轮动态（r279–r292 十四轮，全部是「用户真机实测 → 报障 → 修」的收敛环）**：主题是**相册宫格/列表的时间轴与顶部信息**。最终形态（263/0.54.15）：右缘一枚**常驻透明白胶囊**（TopEnd 停靠、54dp、不随滚动移动不淡出）→ **按住可拖**，拖动时 thumb 旁浮现两行「时间/地点」药丸、宫格按**比例**跟随（线性阻尼）→ 滚动时**顶部统计行原位**变蓝字显示**「YYYY年M月D日」+地点**（滚完 1s 淡回）→ **点顶部任意固定区回最新**（宫格/列表都行）→ 多选底栏四钮**等宽单行**、选中圈**只在多选时出现**、列表模式**也能拖选**。⚠️ 期间**两次 P0 闪退**（r286/r289，同一个 `onSizeChanged` 尺寸未量出的 `coerceIn` 空区间坑，见 §0.3-1）；用户真机是**在用的主力机**（17756 张照片），adb 注入别和他抢手势。详 §13 / spec 279–292。
 > **上一轮动态（r273 · 已出货 245 / 0.53.97-liangqing）**：**D1/D2 月份旧 UI 死链清理**（纯删除）—— `CalendarRangePicker.kt` 整文件 476 行、`MonthInfoBuilderTest.kt` 58 行、`AlbumCleanupScopePage.kt` 三个旧声明约 211 行、两处残留 import，合计约 745 行；`git log -S` 考古确认最后一次引用在 r222。⚠️ **勘误**：D1 文档写「4 条单测」实测是 **2 条**，基线 874 → **872**。⚠️ 第一版用大括号计数切段把 `NasBacklogCounts` 一起删了（编译报 20+ 未解析），回退后改用**文本锚点**精确切段才通过 ⇒ 删顶层声明别用大括号计数。GATE **872/0/0/8**、dex 239 不变、旧组件已从 dex 消失、冷启动 + 时间 Tab 冒烟 0 崩溃；模拟器装 245，真机掉线未装。详 §4 / §8 / §13 / spec 273。
 > **上一轮动态（r272 · 已出货 244 / 0.53.96-liangqing）**：**C3 验收抓到真 bug 并修掉** —— NAS 同步页「NAS 内重复文件」首次点击只变右值、要点两次才展开；根因是局部 `remember` 展开态在异步盘点重组中丢失 + loading 时整块隐藏。新增 `NasDuplicateUiPolicy`(4 单测) + 展开态提到 ViewModel + Loading 占位，修后全新进程**首次点击即展开**（`6 组 · 可释放 584.2 MB`）、二次点击正常收起。另更正 C3 入口：报告在「设置 → NAS 同步 → 常用」，不在整理范围 NAS 段。C1 浅色月 Tab 截图销账、G3 量到 244 包基线（8 帧 / 90th 500ms，样本小、无对比基准，不写「修好了」）。GATE **874/0/0/8**、dex 239 不变、模拟器装 244；真机掉线未装。详 §4 / §13 / spec 272。
 > **上一轮动态（r271 · 已出货 243 / 0.53.95-liangqing）**：**#81 三页整页主题化** —— `LqColor` 加 4 个纯函数、三页 4 个 `private val` 改 `@Composable get()`（引用点零改动），深色整屏由纯白 `(255,255,255)` 变成 `0xFF1A1A1A` `(26,26,26)`，三页像素实测一致；浅色保持历史观感，次要文字顺带收进 r262 的全 App token（8E8E93 → 666666 / B0B0B0）。TDD 红 4 条 → 绿 4 条，GATE **870/0/0/8**、dex 239 不变、真机与模拟器都装 243。详 §4 / §13 / spec 271。
 > **r270 及更早（r263–r270）的文首动态已整段搬到 `docs/HANDOFF-存档-2026-11-07.md`「文首旧动态」段**（原样保留）。本页只留最近四轮；更早的逐轮细节看 §13 与 spec。
-> **最后更新：2026-11-08 19:10 · r292 已出货（交接定稿）** · 当前 **263 / 0.54.15-liangqing** · 最新包 `两清-r292-列表拖选与逐日信息-0.54.15.apk` · GATE **PASS 887/0/0/8** · spec **第 292 条** · 模拟器装 263；**真机装 262，263 未装（无线调试在验证前掉线）**。详 §13。
+> **最后更新：2026-11-08 21:2x · r293 已出货（264 / 0.54.16-liangqing）** · 最新包 `两清-r293-拖选回退即取消-0.54.16.apk` · GATE **PASS 897/0/0/8** · spec **第 293 条** · 模拟器装 264、浅+深双主题复验；**真机仍 262，263/264 未装（本轮无线调试不在线）**。详 §4 / §8 / §13。
 > **r262 及更早的逐轮速记已整段搬到 `docs/HANDOFF-存档-2026-11-07.md`**（原样保留，内含若干已被推翻的旧结论，**别从那里取事实**）。当前事实只看：§0.1 速览 → §0.2 未完成项总表 → §8 待办池 → §13 本轮细节。
 > 仓库根目录：`C:\Users\Xingcong\Documents\Qoder\2026-10-29\79e8bb2c` · 分支 `master`
 > 版本：**`versionCode = 246`，`versionName = "0.53.98-liangqing"`**（`aapt2 dump badging` 包内实测，见 3.1）· 最新包 `两清-r274-NAS单目录超时真正生效-0.53.98.apk`
@@ -380,7 +381,16 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 
 ## 4. 版本与产物
 
-- 当前：`versionCode = 263`，`versionName = "0.54.15-liangqing"`（r146 起包内版本与文件名重新对上，见 3.1）
+- 当前：`versionCode = 264`，`versionName = "0.54.16-liangqing"`（r146 起包内版本与文件名重新对上，见 3.1）
+- ✅ **r293 已于 2026-11-08 出货**：`两清-r293-拖选回退即取消-0.54.16.apk`（spec 293）· **本轮**。
+  · 需求：用户回项目报「宫格/列表都只能拖选选中、不能取消」「NAS 清单查看器没和手机图集查看器对齐」，随后补充「同一轮里既能选中又能取消（回退就是取消）」「宫格/列表的功能·UI·交互没同步到 NAS 清单」，再确认「回退即取消没问题，还需要能单独点选取消和增加」。按 §10 第 8 条先出方案 + 可交互效果图（`docs/DRAG-SELECT-AND-VIEWER-ALIGN-PLAN-2026-11-08.md`、`docs/drag-select-prototype.html`，提交 `3d1cdaf` / `6e94510` / `4bc61ec`），等用户三项拍板才开工。
+  · **拍板**：① 点掉最后一张**统一不退出多选**（原先手机图集页会退、NAS 四清单不退）；② 回退**只撤销本轮新增**，拖动前已选中的不动；③ 本轮**只做拖选 R 档**，浏览页对齐另开一轮。
+  · 实现：新增 `com.tabula.v3.ui.util.DragSelectPathState`（路径栈 + `DragSelectDelta` + **自己维护本轮选区快照**，避免 Compose 重组时序导致增量 diff 算错）；`StringDragSelectState`（手机图集/回收站/相册瓦片）与 `MediaBrowser`（NAS 四清单+隔离区）两套都接入，`MediaBrowser` 新增 `onDeselect` 回调、`CollectionScreen.kt` 落地；删除 6 处「选区空即退出多选」（`AlbumViewScreen.kt` 4 处、`RecycleBinScreen.kt` 1 处、`DeckGalleryGrid.kt` 1 处），退出只走顶栏「取消」/返回键/批量动作。**单击 toggle 一行未动**（`CollectionScreen.onToggle` / `AlbumViewScreen.toggleSelection` / `SelectionUtils.toggleSelection`）。
+  · ⚠️ **设备实测抓到的旧 bug（同轮修正）**：多选态下点未选中项，父层 `gridDragHandlerString` 在 DOWN 时先 `onDragStart` 加选起点，随后列表项 `combinedClickable.onClick` 的 toggle 看到已选中又取消 ⇒ **点选增加净效果为零**（实测 2→2）。修法：`onDragStart` 只记起点、不改选区，**第一次真正跨格**才 `begin(selectedIds())` + 补加起点 + 进多选；同格单击完全交给 onClick。补 `dragSelect_singleTapDoesNotTouchSelection` 红 1 条 → 绿，既有 `dragSelect_addsItemsDuringDrag` 按新语义改写。
+  · TDD：第一轮共享路径栈红 **6 条**（`895/6/0/8`）→ 绿 895；点选 bug 再红 1 条（897/1）→ 绿；最终 **GATE PASS 897/0/0/8**（887 → +10：8 条 `DragSelectPathStateTest` + `StringDragSelectStateTest` 净增 2）。`aapt2` 包内 **264 / 0.54.16-liangqing**；最终 APK dexdump 28,778 类 / 233,597,571 字节、最高 `DeckScreenKt` **239**（`AlbumViewScreenKt` 234）。
+  · **设备复验（模拟器 264，列表模式，`input motionevent` 分步注入）**：长按进多选 1 项 → 前进 行2/行3/行4 再回退到行3 ⇒ **已选 3 项**（R 档撤销生效；只加选会是 4）✓；点选取消 ⇒ 2 项 ✓；点选增加 ⇒ **3 项** ✓；连点 3 项清空 ⇒ **「已选 0 项 / 全选」仍在，未退出多选** ✓。浅色首屏 / 浅色多选态 / 深色相册列表多选态截图 + UI dump 齐备（`.shots/r293_light.png`、`r293_light_sel.png`、`r293_dark_album.png`），`FATAL EXCEPTION`/`VerifyError` **0**，验完切回浅色。
+  · 红线：只导航 / 截图 / dump / 注入选择手势，**没点执行 / 隔离 / 清空 / 删除**；切图库时弹出的「删除原位置的照片」一律点「稍后处理」；没 `cat` 凭据文件；真机照片没碰。
+  · **剩余挂账**：浏览页对齐（§6.2 五项，另一轮）、全屏看图页 opt-in 参数与 NAS 删除红线（本轮不讨论）、真机补装 263/264 + 真机拖选手感目视（真机不在线）。
 - ✅ **r292 已于 2026-11-08 出货（交接轮）**：`两清-r292-列表拖选与逐日信息-0.54.15.apk`（spec 292）· 用户两报：① **列表拖选完全没反应**（两处根因：列表项 `combinedClickable` 吃掉了 down → `gridDragHandlerString` 改 `awaitEachGesture + awaitFirstDown(requireUnconsumed=false)`；`onDragStart` 原语义「起点已选中就取消它」→ 选区清空 → 多选自动退出 ⇒ 改**只加选**，既有单测按新语义重写）② **顶部日期/地点不"实时变化"**（其实通了，但只显示到「年月」，同月滚几十屏文字不变 ⇒ 新增 `firstVisibleMillis`，显示**「YYYY年M月D日」**逐日变化）。验证：列表拖选 1→3 项 ✓、宫格 1→2 项 ✓、顶部显示「2026年10月31日」✓、24 张探针删净。GATE 887/0/0/8、aapt2 263/0.54.15；**模拟器装 263，真机未装（掉线）**。
 - ✅ **r291 已于 2026-11-08 出货**：`两清-r291-列表模式拖选-0.54.14.apk`（spec 291）· 列表 LazyColumn 挂 `gridDragHandlerString` + 每项 `onGloballyPositioned` 注册 `ItemBounds`（与宫格同一套）。⚠️ 当时只接上线、真机实测仍无效 → 由 r292 修真正生效。
 - ✅ **r290 已于 2026-11-08 出货**：`两清-r290-选中圈仅多选显示-0.54.14.apk`（spec 290）· 用户反馈：列表模式刚进相册就有选中圈——`SelectionBadge` 无条件渲染改仅多选模式出现（相册列表 + MediaBrowser 两处）。GATE 887/0/0/8；真机+模拟器装 262。
@@ -1304,6 +1314,7 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 
 | # | 事项 | 说明 / 前置条件 |
 |---|---|---|
+| **R293 ✅** | ~~宫格/列表只能拖选选中、不能取消；点选增加失效；两边点空行为不一致~~ | ✅ **r293 已出货（spec 293，264/0.54.16）**：共享 `DragSelectPathState` 路径栈（回退只撤销本轮新增）+ 两套体系接入 + 6 处自动退出多选移除（统一不退出）+ 延迟激活拖选修好点选增加。GATE **897/0/0/8**、dex 239、模拟器深浅双主题 A/B 全过；**真机不在线、264 未装**。方案与效果图见 `docs/DRAG-SELECT-AND-VIEWER-ALIGN-PLAN-2026-11-08.md`；**浏览页对齐（§6.2 五项）按拍板另开一轮，未做** |
 | **R292 ✅** | ~~列表拖选无效 / 顶部日期地点不实时变化~~ | ✅ **r292 已出货（spec 292，263/0.54.15）**：① 拖选两处根因一起修（子节点 `combinedClickable` 吃 down → `requireUnconsumed=false`；`onDragStart` 改**只加选**，否则「起点已选中→取消→选区空→退出多选」看起来就是没反应），改写了 1 条既有单测；② 顶部信息从「年月」改**精确到日**（`firstVisibleMillis`，同月滚几十屏也会变化）。验证：列表 1→3 项 / 宫格 1→2 项 / 顶部「2026年10月31日」✓。⚠️ 真机未装 263（掉线） |
 | **R291 ✅** | ~~列表模式要能拖选~~ | ✅ **r291 已出货（spec 291，262/0.54.14）**：列表 LazyColumn 挂 `gridDragHandlerString` + 每项注册 `ItemBounds`。⚠️ 只接线、真机仍无效 → r292 才真修好（留档：**别以为接上 modifier 就完事**） |
 | **R290 ✅** | ~~列表模式刚进相册就有选中圈~~ | ✅ **r290 已出货（spec 290，262/0.54.14）**：`SelectionBadge` 两处调用（相册列表 + MediaBrowser）加 `isSelectionMode` 守卫 |
@@ -1775,9 +1786,19 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
    uiautomator 偶尔吐 0 个节点要以截图为准、模拟器图库那张探针会反复弹「删除原位置的照片」⇒ 一律点**稍后处理**）。
 ---
 
-## 13. 交接时的即时状态（2026-11-08 19:10 · **r292 已出货 · 263/0.54.15 · 交接定稿**）
+## 13. 交接时的即时状态（2026-11-08 21:2x · **r293 已出货 · 264/0.54.16**）
 
-**✅ r292（交接轮，2026-11-08）：列表拖选真正生效 + 顶部信息精确到日，出货 263 / 0.54.15-liangqing**
+**✅ r293（本轮）：拖选「回退即取消」+ 点选通道修复 + 统一不退出多选，出货 264 / 0.54.16-liangqing**
+- **来路**：用户回项目报两条 → 按 §10 第 8 条先出方案 + 可交互效果图（3 次文档提交 `3d1cdaf`/`6e94510`/`4bc61ec`，代码零改动）→ 用户三项拍板（统一不退出多选 / 只撤销本轮新增 / 本轮只做拖选 R 档）→ 开工。查看器指代已锁定为**浏览页**，全屏看图页与 NAS 删除红线本轮不讨论。
+- **代码**：新增 `DragSelectPathState.kt` + `DragSelectPathStateTest.kt`；改 `StringDragSelectState.kt`、`MediaBrowser.kt`（新增 `onDeselect`）、`CollectionScreen.kt`、`AlbumViewScreen.kt`、`RecycleBinScreen.kt`、`DeckGalleryGrid.kt`、`StringDragSelectStateTest.kt`、`app/build.gradle.kts`。`DragSelectState.kt`（Long 版，死代码）**未动**；单击 toggle 的 `onToggle`/`toggleSelection`/`SelectionUtils.toggleSelection` **一行未动**。
+- **关键设计**：状态机自己维护本轮选区快照 —— Compose 的 `rememberUpdatedState` 要等重组才更新，同一帧连续 pointer 事件会一直读到旧选区，增量 diff 会算错、回退撤销失效。所以一轮只在 `begin()` 取一次外部真值，之后用 `DragSelectDelta(added, removed)` 落到各自的多选状态（体系 A 全量替换 / 体系 B 幂等加减）。
+- **设备实测发现的旧 bug（同轮修）**：多选态下点未选中项 = 父层 `gridDragHandlerString` 在 DOWN 先加选 + `onClick` toggle 再取消 ⇒ 净效果 0（实测 2→2）。改为「第一次真正跨格才激活拖选」，同格单击完全交给 onClick。第一版 264 包因此重打包覆盖（同名文件为最终版，旧包未删）。
+- **设备 A/B（模拟器 264，Camera 相册列表模式，5 行探针，分步 `motionevent`）**：长按 1 项 → 前进 3 格再回退 1 格 ⇒ **3 项** ✓；点选取消 ⇒ 2 ✓；点选增加 ⇒ **3** ✓；连点清空 ⇒ **「已选 0 项 / 全选」仍在** ✓。浅色首屏 / 浅色多选态 / 深色相册列表多选态截图与 UI dump：`.shots/r293_light.png`、`r293_light_sel.png`、`r293_dark_album.png`；切主题会 Activity 重建回牌堆，深色首拍抓到「正在准备…」过渡态作废后重拍。FATAL/VerifyError **0**，验完切回浅色。
+- **门禁**：TDD 红 6 → 绿 895 → 点选 bug 红 1 → 绿；最终 `gate.sh` **PASS 897/0/0/8**、包内 **264 / 0.54.16**、dex 28,778 类 / 最高 `DeckScreenKt` 239。出货包 `两清-r293-拖选回退即取消-0.54.16.apk`（67MB）。
+- **红线**：切图库弹出的「删除原位置的照片」只点「稍后处理」；没点执行/隔离/清空/删除，没 `cat` 凭据文件，真机照片没碰。真机本轮不在线（`adb devices` 只有 `emulator-5554`），仍 262 ⇒ **263/264 真机补装与拖选手感目视挂 B1**。
+- **剩余挂账**：浏览页对齐五项（另一轮）、B1 真机、C3 报告 UI、方案里的 P0-6/P1-1/P1-4/P2 NAS 加固项。
+
+**✅ r292（上一轮，交接轮）：列表拖选真正生效 + 顶部信息精确到日，出货 263 / 0.54.15-liangqing**
 - **用户两报（262 真机实测）**：① 列表模式拖选完全没反应；② 列表滚动时顶部日期/地点不实时变化。
 - **① 拖选两个根因叠在一起**：
   1. **手势被列表项吃掉**——列表项 `combinedClickable` 消费了 down，`gridDragHandlerString` 里的 `detectDragGestures`（默认 `requireUnconsumed = true`）根本收不到。改 `awaitEachGesture` + `awaitFirstDown(requireUnconsumed = false)` + 主动 `consume()`，拖动期间阻断列表滚动。
