@@ -53,6 +53,7 @@ import com.liangqing.photos.app.QuarantineViewModel
 import com.liangqing.photos.app.restoreFailureText
 import com.liangqing.photos.nas.QuarantinedItem
 import com.tabula.v3.ui.components.RemoteViewerEntry
+import com.tabula.v3.ui.components.BatchActionItem
 import com.tabula.v3.ui.components.SwipeableViewerOverlay
 import com.tabula.v3.ui.components.SwipeableViewerState
 import kotlinx.coroutines.Dispatchers
@@ -172,13 +173,13 @@ fun QuarantineScreen(onBack: () -> Unit) {
             val picked = items.filter { it.path.value in selected }
             // 外壳（渐变底 + SpaceEvenly）由 CollectionScreen 的 BatchActionBar 统一提供，
             // 这里只放动作项，与回收站 / 相册页一致，不再自带一层 BatchActionRow。
-            com.tabula.v3.ui.components.BatchActionItem(
+            BatchActionItem(
                 icon = Icons.Outlined.Restore,
                 label = "还原",
                 tint = com.tabula.v3.ui.theme.TabulaColors.SuccessGreen,
                 onClick = { if (picked.isNotEmpty() && !vm.working) vm.restoreMany(picked) }
             )
-            com.tabula.v3.ui.components.BatchActionItem(
+            BatchActionItem(
                 icon = Icons.Outlined.Delete,
                 label = "删除",
                 tint = com.tabula.v3.ui.theme.TabulaColors.DangerRed,

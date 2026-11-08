@@ -78,6 +78,10 @@ import com.tabula.v3.ui.components.FilterDock
 import com.tabula.v3.ui.components.FilterSectionSpec
 import com.tabula.v3.ui.components.MonthTimelinePolicy
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.runtime.mutableIntStateOf
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.getValue
 import com.tabula.v3.ui.components.MonthTimelineRail
 import androidx.compose.runtime.rememberCoroutineScope
@@ -226,8 +230,9 @@ fun SystemAlbumViewScreen(
                 .asPaddingValues().calculateBottomPadding()
             
             // r278：宫格容器包一层 Box——右侧月度时间轴与底部筛选 Dock 都是宫格的悬浮层。
-            val timelineMonths = MonthTimelinePolicy.distinctMonthsDesc(images.map { it.dateModified })
+            val timelineMonths = remember(images) { MonthTimelinePolicy.distinctMonthsDesc(images.map { it.dateModified }) }
             val gridScope = rememberCoroutineScope()
+
             // r281：当前可视月（thumb 停位用）。
             val currentMonthIndex by remember(visibleImages, timelineMonths) {
                 derivedStateOf {
@@ -237,6 +242,46 @@ fun SystemAlbumViewScreen(
                     timelineMonths.indexOf(MonthTimelinePolicy.monthKey(img.dateModified))
                 }
             }
+            // r282：滚动信息（顶部统计行原位显示时间/地点）+ 月度地点缓存。
+            var scrollInfoTick by remember { mutableIntStateOf(0) }
+            var scrollInfoMonth by remember { mutableIntStateOf(-1) }
+            val monthPlaceCache = remember { mutableStateMapOf<Int, String>() }
+            LaunchedEffect(currentMonthIndex, timelineMonths) {
+                if (currentMonthIndex < 0 || timelineMonths.isEmpty()) return@LaunchedEffect
+                scrollInfoMonth = currentMonthIndex
+                scrollInfoTick++
+                kotlinx.coroutines.delay(1000)
+                scrollInfoTick++
+            }
+            var placeLookupMonth by remember { mutableStateOf<Int?>(null) }
+            LaunchedEffect(currentMonthIndex, timelineMonths, visibleImages) {
+                val idx = currentMonthIndex
+                if (idx < 0) return@LaunchedEffect
+                val mk = timelineMonths.getOrNull(idx) ?: return@LaunchedEffect
+                if (monthPlaceCache.containsKey(mk)) return@LaunchedEffect
+                placeLookupMonth = mk
+            }
+            LaunchedEffect(placeLookupMonth, visibleImages) {
+                val mk = placeLookupMonth ?: return@LaunchedEffect
+                if (monthPlaceCache.containsKey(mk)) return@LaunchedEffect
+                val img = visibleImages.firstOrNull { MonthTimelinePolicy.monthKey(it.dateModified) == mk }
+                if (img == null) {
+                    monthPlaceCache[mk] = ""
+                } else {
+                    val place = withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        runCatching {
+                            val exif = com.tabula.v3.data.repository.MediaInfoReader.readImage(
+                                context, img.uri, com.tabula.v3.ui.components.FileFacts(name = img.displayName)
+                            ).first
+                            com.tabula.v3.data.repository.MediaInfoReader.placeNameIfEnabled(
+                                context, exif.latitude, exif.longitude
+                            )
+                        }.getOrNull()
+                    }.let { p -> p ?: "" }
+                    monthPlaceCache[mk] = place
+                }
+            }
+            val scrollInfoVisible = scrollInfoTick % 2 == 1 && currentMonthIndex >= 0
             Box(Modifier.weight(1f)) {
             com.tabula.v3.ui.components.PullRefreshGrid(
                 refreshing = refreshing,
@@ -278,26 +323,22 @@ fun SystemAlbumViewScreen(
             // r278（方案三/六）：右侧月度时间轴（无分组头，月份 → visibleImages 序号直查）。
             if (timelineMonths.size >= 3) {
                 MonthTimelineRail(
-                    labels = timelineMonths.map {
-                        MonthTimelinePolicy.label(it, java.time.YearMonth.now().year)
-                    },
-                    enabledFor = { idx ->
-                        val key = timelineMonths[idx]
-                        visibleImages.any { MonthTimelinePolicy.monthKey(it.dateModified) == key }
+                    months = timelineMonths,
+                    labelFor = { mk -> MonthTimelinePolicy.label(mk, java.time.YearMonth.now().year) },
+                    enabledFor = { mk ->
+                        visibleImages.any { MonthTimelinePolicy.monthKey(it.dateModified) == mk }
                     },
                     currentMonthIndex = currentMonthIndex,
+                    placeFor = { mk -> monthPlaceCache[mk] },
                     onScrubTo = { idx ->
                         val key = timelineMonths[idx]
                         val target = visibleImages.indexOfFirst { MonthTimelinePolicy.monthKey(it.dateModified) == key }
                         if (target >= 0) gridScope.launch { gridState.scrollToItem(target) }
                     },
-                    onPickMonth = { idx ->
-                        val picked = MonthTimelinePolicy.keyToYearMonth(timelineMonths[idx])
-                        timelineMonth = if (timelineMonth == picked) null else picked
-                    },
                     modifier = Modifier
                         .align(Alignment.CenterEnd)
-                        .padding(top = 8.dp, end = 2.dp, bottom = 80.dp)
+                        .fillMaxHeight()
+                        .padding(top = 60.dp, bottom = 90.dp)
                 )
             }
 

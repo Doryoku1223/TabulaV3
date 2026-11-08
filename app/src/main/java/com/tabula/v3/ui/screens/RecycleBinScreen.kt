@@ -111,6 +111,7 @@ import coil.request.ImageRequest
 import com.tabula.v3.data.model.ImageFile
 import com.tabula.v3.di.CoilSetup
 import com.tabula.v3.ui.components.LocalLiquidGlassEnabled
+import com.tabula.v3.ui.components.BatchActionItem
 import com.tabula.v3.ui.components.MediaBadgeRow
 import com.tabula.v3.ui.components.MotionPhotoPlayer
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
@@ -480,13 +481,13 @@ fun RecycleBinScreen(
             modifier = Modifier.align(Alignment.BottomCenter)
         ) {
             com.tabula.v3.ui.components.BatchActionBar {
-                com.tabula.v3.ui.components.BatchActionItem(
+                BatchActionItem(
                     icon = Icons.Outlined.Restore,
                     label = "还原",
                     tint = TabulaColors.SuccessGreen,
                     onClick = { restoreSelected() }
                 )
-                com.tabula.v3.ui.components.BatchActionItem(
+                BatchActionItem(
                     icon = Icons.Outlined.DeleteForever,
                     label = "彻底删除",
                     tint = TabulaColors.DangerRed,

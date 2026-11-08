@@ -280,7 +280,7 @@ fun CollectionScreen(
     /** 额外的提示块（熔断说明、已忽略恢复等），放在筛选行下面。 */
     notice: (@Composable () -> Unit)? = null,
     /** 底部批量动作。只在有选中时可用，具体动作由四份清单各自决定。 */
-    actions: @Composable (selectedIds: Set<String>) -> Unit,
+    actions: @Composable androidx.compose.foundation.layout.RowScope.(selectedIds: Set<String>) -> Unit,
     /** 下拉刷新：给真实的重载（重扫 NAS / 重查 MediaStore）。null = 这页不支持。 */
     onRefresh: (() -> Unit)? = null,
     refreshing: Boolean = false,

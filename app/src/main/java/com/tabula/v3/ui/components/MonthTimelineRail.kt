@@ -3,240 +3,231 @@ package com.tabula.v3.ui.components
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.boundsInParent
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.platform.LocalDensity
 import com.tabula.v3.ui.theme.LqFont
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * r281（T2 触摸显影 + T1 素轴，用户拍板）：宫格右侧月度时间轴的最终形态。
+ * r282（用户拍板 V4c）：宫格滚动指示小图标 + 拖动时两行时间/地点药丸。
  *
- * - **看照片时零遮挡**：整列隐藏，右缘只留一条 3dp 细滑轨 + thumb（停在当前可视月的比例位置）；
- * - **按住右缘** → 整列淡入（素轴：无底衬纯文字，拖到的月蓝色加粗、其余半透明白 + 深色投影）；
- * - **拖动** = 实时跳月（[onScrubTo]，调用方即时滚动宫格）；
- * - **按住不动**（长按后未拖）→ 「只看这月」气泡，松手回调 [onPickMonth]（调用方落成月份筛选）；
- * - 松手 0.6s 后整列淡出。
+ * - **滚动宫格时**右缘浮现一枚**半透明小图标**（24dp 圆角方块 + 三道白握点），垂直位置 =
+ *   当前可视月在全部月份里的比例；停止滚动 1s 后淡出（显隐由 [currentMonthIndex] 的变化驱动）；
+ * - **按住小图标上下拖** → 高亮月跟随手指、[onScrubTo] 实时跳月，同时 thumb 旁浮现
+ *   **两行药丸**：第一行时间、第二行地点（[placeFor] 返回 null = 该月无定位，**地点行整体省略、
+ *   药丸只有时间一行**，不留空位）；
+ * - 单击小图标任意位置 = 跳到对应比例的月份。
  *
- * 月份跨度 ≥3 才由调用方挂载；被筛掉的月份 [enabledFor] = false，淡显且不可选。
+ * 月份跨度 ≥3 才由调用方挂载；回调一律走 [rememberUpdatedState]——
+ * pointerInput 的 key 放 lambda 会在拖动中被重组掐断（r281 教训）。
  */
 @Composable
 fun MonthTimelineRail(
-    labels: List<String>,
+    months: List<Int>,
+    labelFor: (Int) -> String,
     enabledFor: (Int) -> Boolean,
-    /** 当前可视月在轴上的序号；-1 = 未知（thumb 居中兜底）。 */
+    /** 当前可视月在 [months] 里的序号；-1 = 未知。 */
     currentMonthIndex: Int,
+    /** 该月地点（页面缓存查询）；null / 空串 = 无定位 → 药丸只显示时间一行。 */
+    placeFor: (Int) -> String?,
     onScrubTo: (Int) -> Unit,
-    onPickMonth: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var revealed by remember { mutableStateOf(false) }
-    var highlight by remember { mutableStateOf(-1) }
-    var pickMode by remember { mutableStateOf(false) }
-    var itemTop by remember { mutableStateOf<List<Float>>(emptyList()) }
-    var railHeight by remember { mutableStateOf(0f) }
-    var fadeJob by remember { mutableStateOf<Job?>(null) }
-    val scope = rememberCoroutineScope()
-    // r281 教训：pointerInput 的 key 不能放 lambda——拖动中每次重组（滚动→currentMonthIndex 变）
-    // 都会让手势检测重启、拖动被掐断。回调一律走 rememberUpdatedState。
     val enabledForState = rememberUpdatedState(enabledFor)
     val onScrubToState = rememberUpdatedState(onScrubTo)
-    val onPickMonthState = rememberUpdatedState(onPickMonth)
-    val labelAlpha by animateFloatAsState(
-        targetValue = if (revealed) 1f else 0f,
-        animationSpec = tween(durationMillis = 150),
-        label = "timeline_reveal"
+    val monthsState = rememberUpdatedState(months)
+
+    var railHeightPx by remember { mutableFloatStateOf(0f) }
+    val railHeight = with(LocalDensity.current) { railHeightPx.toDp() }
+    var dragging by remember { mutableStateOf(false) }
+    var dragIndex by remember { mutableIntStateOf(-1) }
+    var visibleTick by remember { mutableIntStateOf(0) }
+    val scope = rememberCoroutineScope()
+    var fadeJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+
+    // 滚动中（currentMonthIndex 变化）→ 显影 1s 后淡出；拖动中常显。
+    androidx.compose.runtime.LaunchedEffect(currentMonthIndex) {
+        if (currentMonthIndex < 0 || dragging) return@LaunchedEffect
+        visibleTick++
+        fadeJob?.cancel()
+        fadeJob = scope.launch {
+            delay(1000)
+            visibleTick++
+        }
+    }
+
+    val alpha by animateFloatAsState(
+        targetValue = if (dragging || visibleTick % 2 == 1) 1f else 0f,
+        animationSpec = tween(durationMillis = 180),
+        label = "tl_icon_alpha"
     )
 
-    fun cancelFade() {
-        fadeJob?.cancel()
-        fadeJob = null
-    }
-
-    fun scheduleFade() {
-        cancelFade()
-        fadeJob = scope.launch {
-            delay(600)
-            revealed = false
-            pickMode = false
-            highlight = -1
+    fun idxAtFrac(frac: Float): Int? {
+        val list = monthsState.value
+        if (list.isEmpty()) return null
+        val raw = (frac * list.size).toInt().coerceIn(0, list.size - 1)
+        // 命中被筛掉的月份 → 找最近的可选月份。
+        if (enabledForState.value(raw)) return raw
+        var best: Int? = null
+        var bestDist = Int.MAX_VALUE
+        for (i in list.indices) {
+            if (!enabledForState.value(i)) continue
+            val d = kotlin.math.abs(i - raw)
+            if (d < bestDist) {
+                bestDist = d
+                best = i
+            }
         }
+        return best
     }
 
-    fun idxAtY(y: Float): Int? {
-        if (labels.isEmpty() || itemTop.size != labels.size) return null
-        val midpoints = itemTop.mapIndexed { i, top ->
-            val bottom = itemTop.getOrNull(i + 1) ?: railHeight
-            (top + bottom) / 2f
-        }
-        return midpoints.count { it <= y }.coerceIn(0, labels.size - 1)
-    }
-
-    fun applyAt(y: Float, scrub: Boolean) {
-        val idx = idxAtY(y) ?: return
-        if (!enabledForState.value(idx)) return
-        highlight = idx
-        if (scrub) onScrubToState.value(idx)
+    val activeIndex = if (dragging) dragIndex else currentMonthIndex
+    val frac = if (activeIndex in months.indices) {
+        (activeIndex + 0.5f) / months.size
+    } else {
+        0.5f
     }
 
     Box(
         modifier
-            .onSizeChanged { railHeight = it.height.toFloat() }
-            .pointerInput(labels) {
-                // 任何按下先显影并掐掉淡出；抬起由各手势回调收尾（这里兜底安排淡出）。
-                awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false)
-                    revealed = true
-                    cancelFade()
-                    while (true) {
-                        val ev = currentEvent
-                        if (ev.changes.all { !it.pressed }) break
-                        awaitPointerEvent()
-                    }
-                    scheduleFade()
-                }
-            }
-            .pointerInput(labels) {
-                detectTapGestures { offset ->
-                    val idx = idxAtY(offset.y) ?: return@detectTapGestures
-                    if (enabledForState.value(idx)) onScrubToState.value(idx)
-                }
-            }
-            .pointerInput(labels) {
-                detectDragGesturesAfterLongPress(
-                    onDragStart = { offset ->
-                        revealed = true
-                        cancelFade()
-                        pickMode = true
-                        applyAt(offset.y, scrub = false)
-                    },
-                    onDrag = { change, _ ->
-                        change.consume()
-                        pickMode = false
-                        applyAt(change.position.y, scrub = true)
-                    },
-                    onDragEnd = {
-                        highlight.takeIf { it >= 0 }?.let { if (pickMode) onPickMonthState.value(it) }
-                        pickMode = false
-                        scheduleFade()
-                    },
-                    onDragCancel = {
-                        pickMode = false
-                        scheduleFade()
-                    }
-                )
-            }
+            .onSizeChanged { railHeightPx = it.height.toFloat() }
     ) {
-        // 素轴文字列（平时 alpha 0，按住右缘淡入）。
-        Column(
-            Modifier
-                .align(Alignment.CenterEnd)
-                .alpha(labelAlpha)
-                .padding(end = 12.dp),
-            horizontalAlignment = Alignment.End
-        ) {
-            labels.forEachIndexed { idx, label ->
-                val enabled = enabledFor(idx)
-                val isHi = highlight == idx
-                Text(
-                    label,
-                    fontSize = LqFont.Caption,
-                    fontWeight = if (isHi) FontWeight.Bold else FontWeight.Medium,
-                    color = when {
-                        isHi -> Color(0xFF0A84FF)
-                        enabled -> Color.White.copy(alpha = 0.78f)
-                        else -> Color.White.copy(alpha = 0.32f)
-                    },
-                    style = TextStyle(
-                        shadow = Shadow(
-                            color = Color.Black.copy(alpha = 0.45f),
-                            blurRadius = 4f
-                        )
-                    ),
-                    modifier = Modifier
-                        .padding(vertical = 3.dp)
-                        .onGloballyPositioned { coords ->
-                            val top = coords.boundsInParent().top
-                            if (idx < itemTop.size) {
-                                if (itemTop[idx] != top) {
-                                    itemTop = itemTop.toMutableList().also { it[idx] = top }
-                                }
-                            } else {
-                                itemTop = itemTop + listOf(top)
-                            }
-                        }
-                )
-            }
-        }
-
-        // 「只看这月」气泡（长按未拖时）。
-        if (pickMode && highlight >= 0) {
-            Text(
-                "只看这月",
-                fontSize = LqFont.Caption,
-                color = Color.White,
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .padding(end = 96.dp)
-                    .background(Color(0xFF0A84FF).copy(alpha = 0.92f), RoundedCornerShape(50))
-                    .padding(horizontal = 10.dp, vertical = 5.dp)
-            )
-        }
-
-        // 细滑轨 + thumb（平时唯一可见的部分）。
-        val trackHeight = railHeight.dp.coerceAtLeast(120.dp)
+        // 小图标（拖动手柄 + 滚动指示）。
         Box(
             Modifier
                 .align(Alignment.CenterEnd)
-                .padding(end = 3.dp)
-                .width(3.dp)
-                .height(trackHeight)
-                .background(Color.White.copy(alpha = 0.45f), RoundedCornerShape(2.dp))
-        )
-        if (labels.isNotEmpty()) {
-            val frac = if (currentMonthIndex in labels.indices) {
-                (currentMonthIndex + 0.5f) / labels.size
-            } else {
-                0.5f
-            }
+                .offset(y = ((railHeight - 48.dp) * (frac - 0.5f)))
+                .alpha(alpha)
+                .padding(end = 6.dp)
+                .size(24.dp)
+                .background(
+                    Color(0xFF78787A).copy(alpha = if (dragging) 0.6f else 0.42f),
+                    RoundedCornerShape(8.dp)
+                )
+                .pointerInput(months) {
+                    detectTapGestures { offset ->
+                        val fracTap = (offset.y + 12f) / railHeightPx.coerceAtLeast(1f)
+                        idxAtFrac(fracTap)?.let { onScrubToState.value(it) }
+                    }
+                }
+                .pointerInput(months) {
+                    detectDragGestures(
+                        onDragStart = { offset ->
+                            dragging = true
+                            fadeJob?.cancel()
+                            val fracDown = (offset.y + 12f) / railHeightPx.coerceAtLeast(1f)
+                            dragIndex = idxAtFrac(fracDown) ?: currentMonthIndex
+                        },
+                        onDrag = { change, _ ->
+                            change.consume()
+                            val fracDrag = (change.position.y + 12f) / railHeightPx.coerceAtLeast(1f)
+                            idxAtFrac(fracDrag)?.let {
+                                if (it != dragIndex) {
+                                    dragIndex = it
+                                    onScrubToState.value(it)
+                                }
+                            }
+                        },
+                        onDragEnd = {
+                            dragging = false
+                            visibleTick++
+                            scope.launch {
+                                delay(1000)
+                                visibleTick++
+                            }
+                        },
+                        onDragCancel = {
+                            dragging = false
+                            visibleTick++
+                        }
+                    )
+                }
+        ) {
+            // 三道白色握点。
             Box(
                 Modifier
-                    .align(Alignment.CenterEnd)
-                    .offset(y = ((frac - 0.5f) * trackHeight.value).dp)
-                    .width(14.dp)
-                    .height(34.dp)
-                    .background(Color.White.copy(alpha = 0.9f), RoundedCornerShape(7.dp))
+                    .align(Alignment.Center)
+                    .width(12.dp)
+                    .height(2.dp)
+                    .background(Color.White.copy(alpha = 0.9f), RoundedCornerShape(1.dp))
             )
+            Box(
+                Modifier
+                    .align(Alignment.Center)
+                    .width(12.dp)
+                    .height(2.dp)
+                    .background(Color.White.copy(alpha = 0.9f), RoundedCornerShape(1.dp))
+                    .offset(y = (-5).dp)
+            )
+            Box(
+                Modifier
+                    .align(Alignment.Center)
+                    .width(12.dp)
+                    .height(2.dp)
+                    .background(Color.White.copy(alpha = 0.9f), RoundedCornerShape(1.dp))
+                    .offset(y = 5.dp)
+            )
+        }
+
+        // 拖动中的两行药丸（时间 / 地点；无定位 → 只有时间一行）。
+        if (dragging && activeIndex in months.indices) {
+            val mk = months[activeIndex]
+            val place = placeFor(mk)?.takeIf { it.isNotBlank() }
+            Column(
+                Modifier
+                    .align(Alignment.CenterEnd)
+                    .offset(y = ((railHeight - 48.dp) * (frac - 0.5f)))
+                    .padding(end = 40.dp)
+                    .background(
+                        Color(0xFFFFFFFF).copy(alpha = 0.94f),
+                        RoundedCornerShape(14.dp)
+                    )
+                    .padding(horizontal = 14.dp, vertical = 8.dp)
+            ) {
+                Text(
+                    labelFor(mk),
+                    fontSize = LqFont.Caption,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF1C1C1E)
+                )
+                if (place != null) {
+                    Text(
+                        place,
+                        fontSize = LqFont.Caption,
+                        fontWeight = FontWeight.Medium,
+                        color = Color(0xFF1C1C1E).copy(alpha = 0.72f)
+                    )
+                }
+            }
         }
     }
 }

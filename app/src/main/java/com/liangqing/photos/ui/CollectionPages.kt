@@ -57,6 +57,7 @@ import com.tabula.v3.data.model.ImageFile
 import com.tabula.v3.ui.theme.LqFont
 
 import com.tabula.v3.ui.components.RemoteViewerEntry
+import com.tabula.v3.ui.components.BatchActionItem
 import com.tabula.v3.ui.components.ShareIntents
 import com.tabula.v3.ui.components.rememberShareLauncher
 import com.tabula.v3.ui.components.SwipeableViewerOverlay
@@ -156,13 +157,13 @@ fun NasOnlyCollectionScreen(onBack: () -> Unit) {
         actions = { selected ->
             // 外壳（渐变底 + SpaceEvenly）由 CollectionScreen 的 BatchActionBar 统一提供，
             // 这里只放动作项，与回收站 / 相册页一致。
-            com.tabula.v3.ui.components.BatchActionItem(
+            BatchActionItem(
                 icon = androidx.compose.material.icons.Icons.Outlined.Block,
                 label = "忽略",
                 tint = LqColor.secondaryText(),
                 onClick = { if (selected.isNotEmpty()) vm.ignoreIdentities(selected) }
             )
-            com.tabula.v3.ui.components.BatchActionItem(
+            BatchActionItem(
                 icon = androidx.compose.material.icons.Icons.Outlined.Inventory2,
                 label = "隔离",
                 tint = com.tabula.v3.ui.theme.TabulaColors.EyeGold,
@@ -364,14 +365,14 @@ fun PhoneOnlyCollectionScreen(
         actions = { selected ->
             val selectedItems = items.filter { it.identity.key in selected }
             // 外壳由 CollectionScreen 统一提供，这里只放动作项。
-            com.tabula.v3.ui.components.BatchActionItem(
+            BatchActionItem(
                 icon = androidx.compose.material.icons.Icons.Outlined.Block,
                 label = "忽略",
                 tint = LqColor.secondaryText(),
                 onClick = { if (selectedItems.isNotEmpty()) vm.ignoreIdentities(selected) }
             )
             // r231：多选批量分享（删除类动作继续排最后）。
-            com.tabula.v3.ui.components.BatchActionItem(
+            BatchActionItem(
                 icon = Icons.Outlined.Share,
                 label = "分享",
                 tint = LqColor.AccentBlue,
@@ -379,7 +380,7 @@ fun PhoneOnlyCollectionScreen(
                     share(selectedItems.mapNotNull { it.toRecycleImageFile()?.let(ShareIntents::targetOf) })
                 }
             )
-            com.tabula.v3.ui.components.BatchActionItem(
+            BatchActionItem(
                 icon = androidx.compose.material.icons.Icons.Outlined.Delete,
                 // 与相册页同名同语义：先进 App 回收站（可恢复），清空时才进系统最近删除。
                 label = "移入回收站",
@@ -535,7 +536,7 @@ fun SizeMismatchCollectionScreen(
         actions = { selected ->
             val picked = items.filter { it.nasIdentity.key + "|" + it.phoneIdentity.key in selected }
             // 外壳由 CollectionScreen 统一提供，这里只放动作项。
-            com.tabula.v3.ui.components.BatchActionItem(
+            BatchActionItem(
                 icon = androidx.compose.material.icons.Icons.Outlined.Inventory2,
                 label = "移入隔离区",
                 tint = com.tabula.v3.ui.theme.TabulaColors.EyeGold,

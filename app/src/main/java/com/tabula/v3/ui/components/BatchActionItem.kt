@@ -37,7 +37,7 @@ import com.tabula.v3.ui.theme.LqFont
  * 长相（用户实测反馈）。现在所有批量动作栏都用这一个构件。
  */
 @Composable
-fun BatchActionItem(
+fun androidx.compose.foundation.layout.RowScope.BatchActionItem(
     icon: ImageVector,
     label: String,
     tint: Color,
@@ -47,13 +47,16 @@ fun BatchActionItem(
     val haptic = LocalHapticFeedback.current
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
+        // r282：每项等宽 weight(1f) 满宽分布（原 SpaceEvenly + 每项 24dp 横向内边距，
+        // 四项总宽超屏，「删除」被顶出右缘文字竖排截断——用户实机截图实锤）。
         modifier = modifier
+            .weight(1f)
             .clip(RoundedCornerShape(12.dp))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 onClick()
             }
-            .padding(horizontal = 24.dp, vertical = 8.dp)
+            .padding(horizontal = 4.dp, vertical = 8.dp)
     ) {
         Icon(
             imageVector = icon,
@@ -66,12 +69,14 @@ fun BatchActionItem(
             text = label,
             color = tint,
             fontSize = LqFont.Caption,
-            fontWeight = FontWeight.Medium
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Visible
         )
     }
 }
 
-/** 批量动作栏的横向排布容器：SpaceEvenly，与相册页一致。 */
+/** 批量动作栏的横向排布容器：SpaceEvenly（r282 起各项等宽 weight(1f)，均布由等宽保证）。 */
 @Composable
 fun BatchActionRow(
     modifier: Modifier = Modifier,

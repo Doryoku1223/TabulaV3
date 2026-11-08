@@ -16,7 +16,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.tabula.v3.ui.components.FilterDock
+import com.tabula.v3.ui.components.BatchActionItem
 import com.tabula.v3.ui.components.FilterSectionSpec
 import com.tabula.v3.ui.components.MonthTimelinePolicy
 import com.tabula.v3.ui.components.MonthTimelineRail
@@ -34,6 +36,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -485,6 +488,7 @@ private fun AlbumContentView(
 
     // 筛选/排序/视图变化时重置 grid state，直接从顶部开始
     val gridState = remember(filter, sort, viewMode, gridColumns) { LazyGridState() }
+    val pageScope = rememberCoroutineScope()
 
     // 深扫类型（实况/屏幕录制）只在选中它们时才查缓存：上万张逐条查库不值得。
     val needsFeatureLookup =
@@ -522,6 +526,65 @@ private fun AlbumContentView(
     
     // 多选模式状态
     var isSelectionMode by remember { mutableStateOf(false) }
+
+    // r282（页面级）：分组 cells + 月度轴 + 滚动信息（头部统计行原位显示时间/地点用）。
+    val gridCells = remember(sortedImages, groupPeriod) { GalleryGrouping.cells(sortedImages, groupPeriod) }
+    val timelineMonths = remember(images) { MonthTimelinePolicy.distinctMonthsDesc(images.map { it.dateModified }) }
+    val tileMonthsByIndex = remember(gridCells, gridColumns) {
+        gridCells.map { cell ->
+            (cell as? GalleryCell.Tile)?.let { MonthTimelinePolicy.monthKey(it.image.dateModified) }
+        }
+    }
+    val monthIndexMap = remember(tileMonthsByIndex) {
+        MonthTimelinePolicy.firstIndexByMonth(tileMonthsByIndex)
+    }
+    val currentMonthIndex by remember(tileMonthsByIndex, timelineMonths) {
+        derivedStateOf {
+            val info = gridState.layoutInfo.visibleItemsInfo
+                .firstOrNull { tileMonthsByIndex.getOrNull(it.index) != null }
+                ?: return@derivedStateOf -1
+            timelineMonths.indexOf(tileMonthsByIndex[info.index])
+        }
+    }
+    var scrollInfoTick by remember { mutableIntStateOf(0) }
+    var scrollInfoMonth by remember { mutableIntStateOf(-1) }
+    val monthPlaceCache = remember { androidx.compose.runtime.mutableStateMapOf<Int, String>() }
+    LaunchedEffect(currentMonthIndex, timelineMonths) {
+        if (currentMonthIndex < 0 || timelineMonths.isEmpty()) return@LaunchedEffect
+        scrollInfoMonth = currentMonthIndex
+        scrollInfoTick++
+        kotlinx.coroutines.delay(1000)
+        scrollInfoTick++
+    }
+    var placeLookupMonth by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(currentMonthIndex, timelineMonths, sortedImages) {
+        val idx = currentMonthIndex
+        if (idx < 0) return@LaunchedEffect
+        val mk = timelineMonths.getOrNull(idx) ?: return@LaunchedEffect
+        if (monthPlaceCache.containsKey(mk)) return@LaunchedEffect
+        placeLookupMonth = mk
+    }
+    LaunchedEffect(placeLookupMonth, sortedImages) {
+        val mk = placeLookupMonth ?: return@LaunchedEffect
+        if (monthPlaceCache.containsKey(mk)) return@LaunchedEffect
+        val img = sortedImages.firstOrNull { MonthTimelinePolicy.monthKey(it.dateModified) == mk }
+        if (img == null) {
+            monthPlaceCache[mk] = ""
+        } else {
+            val place = withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    val exif = com.tabula.v3.data.repository.MediaInfoReader.readImage(
+                        context, img.uri, com.tabula.v3.ui.components.FileFacts(name = img.displayName)
+                    ).first
+                    com.tabula.v3.data.repository.MediaInfoReader.placeNameIfEnabled(
+                        context, exif.latitude, exif.longitude
+                    )
+                }.getOrNull()
+            }.let { p -> p ?: "" }
+            monthPlaceCache[mk] = place
+        }
+    }
+    val scrollInfoVisible = scrollInfoTick % 2 == 1 && currentMonthIndex >= 0
     var selectedImageIds by remember { mutableStateOf(setOf<String>()) }
 
     // 筛选收窄后，已勾选的项可能已不可见：勾选必须跟着可见结果走（与四清单页同一规则）。
@@ -693,15 +756,25 @@ private fun AlbumContentView(
                         }
 // r278：有筛选（含时间轴只看这月）时头部如实给结果数，点一下全清。
                         val filterActive = filter.isActive || timelineMonth != null
+                        // r282：滚动/拖时间轴时统计行**原位**显示「时间 · 地点」（高度零变化，蓝字无底色）。
+                        val scrollInfoActive = scrollInfoVisible && !filterActive
+                        val scrollInfoText = if (scrollInfoActive && currentMonthIndex >= 0) {
+                            val mk = timelineMonths[currentMonthIndex]
+                            val place = monthPlaceCache[mk]?.takeIf { it.isNotBlank() }
+                            MonthTimelinePolicy.label(mk, java.time.YearMonth.now().year) +
+                                (place?.let { " · $it" } ?: "")
+                        } else null
                         Text(
-                            text = if (filterActive) {
-                                AlbumCountLabel.filtered(sortedImages.size, images.size, photoCount, videoCount) + " · 点此清除"
-                            } else {
-                                AlbumCountLabel.summary(photoCount, videoCount)
+                            text = when {
+                                scrollInfoActive -> scrollInfoText ?: ""
+                                filterActive ->
+                                    AlbumCountLabel.filtered(sortedImages.size, images.size, photoCount, videoCount) + " · 点此清除"
+                                else -> AlbumCountLabel.summary(photoCount, videoCount)
                             },
-                            color = if (filterActive) LqColor.AccentBlue else secondaryTextColor,
+                            color = if (scrollInfoActive || filterActive) LqColor.AccentBlue else secondaryTextColor,
+                            fontWeight = if (scrollInfoActive) FontWeight.SemiBold else FontWeight.Normal,
                             fontSize = LqFont.Caption,
-                            modifier = if (filterActive) Modifier.clickable(
+                            modifier = if (filterActive && !scrollInfoActive) Modifier.clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null
                             ) {
@@ -711,7 +784,16 @@ private fun AlbumContentView(
                         )
                     }
 
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    // r282：点顶部空白区回最新照片（已滚动过才响应，防误触）。
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = if (gridState.firstVisibleItemIndex > 0) Modifier.clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null
+                        ) {
+                            pageScope.launch { gridState.animateScrollToItem(0) }
+                        } else Modifier
+                    ) {
                         // 宫格/列表切换：与四清单页同一枚构件
                         ViewModeToggle(viewMode, textColor) { viewMode = it }
                         Spacer(modifier = Modifier.width(4.dp))
@@ -1026,25 +1108,7 @@ private fun AlbumContentView(
                 }
             } else {
             // r278：宫格容器包一层 Box——右侧月度时间轴与底部筛选 Dock 都是宫格的悬浮层。
-            val gridCells = GalleryGrouping.cells(sortedImages, groupPeriod)
-            val timelineMonths = MonthTimelinePolicy.distinctMonthsDesc(images.map { it.dateModified })
-            val tileMonthsByIndex = remember(gridCells, gridColumns) {
-                gridCells.map { cell ->
-                    (cell as? GalleryCell.Tile)?.let { MonthTimelinePolicy.monthKey(it.image.dateModified) }
-                }
-            }
-            val monthIndexMap = remember(tileMonthsByIndex) {
-                MonthTimelinePolicy.firstIndexByMonth(tileMonthsByIndex)
-            }
-            // r281：当前可视月（thumb 停位用）——第一个可见瓦片的月份在轴上的序号。
-            val currentMonthIndex by remember(tileMonthsByIndex, timelineMonths) {
-                derivedStateOf {
-                    val info = gridState.layoutInfo.visibleItemsInfo
-                        .firstOrNull { tileMonthsByIndex.getOrNull(it.index) != null }
-                        ?: return@derivedStateOf -1
-                    timelineMonths.indexOf(tileMonthsByIndex[info.index])
-                }
-            }
+            // r282：gridCells/月份/地点/滚动信息已上提到页面级（头部统计行原位显示要用）。
             val gridScope = rememberCoroutineScope()
             val dockSections = listOf(
                 FilterSectionSpec(
@@ -1218,24 +1282,20 @@ private fun AlbumContentView(
             // r278（方案三/六）：右侧月度时间轴——单击跳月，长按（可拖）松手「只看这月」。
             if (!isSelectionMode && timelineMonths.size >= 3) {
                 MonthTimelineRail(
-                    labels = timelineMonths.map {
-                        MonthTimelinePolicy.label(it, java.time.YearMonth.now().year)
-                    },
-                    enabledFor = { idx -> monthIndexMap.containsKey(timelineMonths[idx]) },
+                    months = timelineMonths,
+                    labelFor = { mk -> MonthTimelinePolicy.label(mk, java.time.YearMonth.now().year) },
+                    enabledFor = { mk -> monthIndexMap.containsKey(mk) },
                     currentMonthIndex = currentMonthIndex,
+                    placeFor = { mk -> monthPlaceCache[mk] },
                     onScrubTo = { idx ->
-                        val t = monthIndexMap[timelineMonths[idx]]
-                        if (t != null) gridScope.launch {
-                            gridState.scrollToItem(t)
+                        monthIndexMap[timelineMonths[idx]]?.let { target ->
+                            gridScope.launch { gridState.scrollToItem(target) }
                         }
-                    },
-                    onPickMonth = { idx ->
-                        val picked = MonthTimelinePolicy.keyToYearMonth(timelineMonths[idx])
-                        timelineMonth = if (timelineMonth == picked) null else picked
                     },
                     modifier = Modifier
                         .align(Alignment.CenterEnd)
-                        .padding(top = 8.dp, end = 2.dp, bottom = 80.dp)
+                        .fillMaxHeight()
+                        .padding(top = 60.dp, bottom = 90.dp)
                 )
             }
 
@@ -1278,7 +1338,7 @@ private fun AlbumContentView(
         ) {
             com.tabula.v3.ui.components.BatchActionBar {
                 if (onCopyToAlbum != null) {
-                    com.tabula.v3.ui.components.BatchActionItem(
+                    BatchActionItem(
                         icon = Icons.Outlined.ContentCopy,
                         label = "复制到图集",
                         tint = Color(0xFF30D158),
@@ -1289,7 +1349,7 @@ private fun AlbumContentView(
                     )
                 }
                 if (onMoveToAlbum != null) {
-                    com.tabula.v3.ui.components.BatchActionItem(
+                    BatchActionItem(
                         icon = Icons.AutoMirrored.Outlined.DriveFileMove,
                         label = "移动到图集",
                         tint = LqColor.AccentBlue,
@@ -1300,7 +1360,7 @@ private fun AlbumContentView(
                     )
                 }
                 // r231：多选批量分享。删除放最后，与本页既有动作顺序一致。
-                com.tabula.v3.ui.components.BatchActionItem(
+                BatchActionItem(
                     icon = Icons.Outlined.Share,
                     label = "分享",
                     tint = LqColor.AccentBlue,
@@ -1308,7 +1368,7 @@ private fun AlbumContentView(
                         .map { ShareIntents.targetOf(it) }) }
                 )
                 if (onDeleteImages != null) {
-                    com.tabula.v3.ui.components.BatchActionItem(
+                    BatchActionItem(
                         icon = Icons.Outlined.Delete,
                         label = "删除",
                         tint = Color(0xFFFF3B30),
