@@ -6132,3 +6132,30 @@ dump 读到「全局 / 图集 / 时间 / NAS / 筛选 / 已扫 13325 项 / 重�
 - **仍存在的不一致（按规矩报用户，不擅自改）**：① 列表行副标题 —— 回收站是「大小 · 类型」，而 NAS 四清单是「路径尾 · 大小 · 时间」（`CollectionPages.kt:116/289`）；回收站条目**有** `deletedAt`，技术上可补「· 删除时间」，但会与同页宫格（瓦片无任何文字）以及其它页字段组合产生新的不齐，故留待用户拍板；② `viewMode` 全 App 都是 `remember`（不持久化），离开再进一律回宫格 —— 三页行为一致，属**共同行为**而非分歧，记一笔备将来统一做「记忆上次视图」。
 - **红线**：「删除原位置的照片」弹窗只点「稍后处理」；只点了 `还原` 1 项（模拟器测试文件 `zz-a1.jpg`，回收站内可再进）；`彻底删除` 与 `清空` 都没有执行；没 `cat` 凭据文件；真机照片没碰。
 - **剩余挂账**：**r297** 系统相册页补整条多选链（多选态 / 拖选 / `BatchActionBar` / 选中圈 / 全选 / `BackHandler`）+ 列表切换，该页比 NAS 四清单缺得更彻底；**r298** `LqColor` 全页 token 化（基准：以多数页为准 = 浅 `#F2F2F7`、深纯黑、主文字纯黑白、卡片 `White`/`#1C1C1E`）与结构本质不同页（牌堆 / 重复清理 / 图库主页瓦片）只统一底层构件核对；真机不在线仍 262 ⇒ 263–267 补装与真人目视 / 拖选手感 / 关 WiFi A/B 仍挂 B1；NAS 加固 P0-6 / P1-1 / P1-4 / P2、C3 重复报告 UI、执行断点卡片未动。
+
+
+---
+
+## 297（2026-11-09）r297 / 系统相册页补整条多选链 + 宫格·列表双模式（268/0.54.20-liangqing）
+
+- **来路**：§0.2 R297 / §8 待办池 / `docs/VIEW-CONSISTENCY-PLAN-2026-11-08.md` §7 独立审计结论「该页整条多选链缺失」。用户原话「这个项目回来了，让仔细阅读交接文档，继续完成未完成的任务」。开工基线：HEAD `3c4e9dd`、**267/0.54.19**、GATE **905/0/0/8**、仅 `emulator-5554` 在线、真机仍 262（263–267 未装）。
+- **按用户 21:25 硬规矩先做逐项对照（结论先行）**：系统相册页与手机图集页同属「本地 ImageFile 列表 + 宫格/列表 + 筛选 Dock + 月度时间轴 + 查看器」的同类结构，**没有「做不到统一」的项**，所以本轮不需要替用户拍板；对照结果落在下面「仍不一致」与「剩余挂账」。回收站（瀑布流 + 还原/彻底删除专属动作）、NAS 四清单（远端条目无 EXIF GPS / timeMillis 语义混杂）属另两类，历史已分别拍板，不硬套。
+- **TDD**：先写 `SystemAlbumSelectionPolicyTest` 7 条 → `gate.sh --fast` 红 **8 处 `Unresolved reference 'SystemAlbumSelectionPolicy'`** → 新建纯函数 `com/liangqing/photos/ui/SystemAlbumSelectionPolicy.kt`（`toggle` / `toggleAll` / `pruneToVisible` / `orderedKeys` / `subtitle` / `showBulkBar`）→ 绿 **912/0/0/8**（905→+7）。口径全部沿用 r293：选区只含当前可见结果、取消到空集**不退出多选**、退出只走顶栏取消/返回键、批量动作按可见顺序输出。副标题复用 `formatBytes`/`formatStamp`，与手机图集页同为「大小 · 日期」，不另造一种。
+- **实现（`SystemAlbumViewScreen.kt` 单文件 + 纯函数 + 单测 + 版本号）**：复用 **r293 `StringDragSelectState`**（内部已含 `DragSelectPathState` 回退路径栈）、**r295a `ViewModeToggle`**、**`SelectionBadge`**、**`BatchActionBar`/`BatchActionItem`**、**`AlbumPickerDialog`**，没有另起一套。补齐：`isSelectionMode` / `selectedImageIds` / `AnimatedContent` 双态顶栏（取消 · 已选 N 项 · 全选）/ 多选态 `BackHandler` / 筛选变化裁选区 / 宫格与列表两套 `gridDragHandlerString` + `ItemBounds` / 长按进多选 / 点选 toggle / 选中圈仅多选态 / 批量条（复制到图集 · 分享 · 删除）/ 删除确认框（文案与基准页同，走 `softDeleteToRecycleBin`）/ `viewMode` + `listState` 双模式。顺带把「点标题·统计列回最新」与「时间轴比例拖动 / 当前月」改成 **mode-aware**（列表模式读 `listState`，宫格读 `gridState`），多选态筛选 Dock 与时间轴让位给批量条。
+- **几何现场对齐**：列表行与手机图集页 / 回收站逐项一致 —— 横 12dp / 纵 8dp / 行距 8dp、56dp 缩略图、8dp 缩略图圆角、12dp 卡片圆角、8dp 内边距、12dp 图文间距、卡片 `White`/`#1C1C1E`、选中圈门控。设备实测行左缘 **53px**、行步长 **210px**（密度 2.625），与 r296 回收站同款。宫格选中态用基准页那套 24dp 遮罩 + 勾选圈，列表用 22dp `SelectionBadge`，两边各自沿用既有构件不混用。
+- **编译期两处小坑（已解）**：① `lazy.items` 与 `lazy.grid.items` 同名 ⇒ 列表分支用 `import ...items as lazyItems`（r296 同款）；② 新增 `AnimatedContent` 后顶栏从 `padding(vertical=8.dp)` 改成与基准页一致的 `height(56.dp)`，避免双态切换时顶栏跳高。
+- **门禁 / 产物**：完整 `gate.sh` **PASS 912/0/0/8**、`aapt2` 包内 **268/0.54.20-liangqing**、根目录出货包 `两清-r297-系统相册页多选链与列表切换-0.54.20.apk`（67MB，旧包不删）。全量 **18 dex** dexdump（r296 统一口径）：**30,049 类 / 67,217,108 字节**（r296 为 29,999 / 67,134,700）；最高 `DeckScreenKt` **239 不变**（余 16）、`AlbumViewScreenKt` 234、本轮改的 `SystemAlbumViewScreenKt` **169**、`RecycleBinScreenKt` 148。
+- **⚠️ 取证口径（必须如实交代）**：考古发现 `DeckGalleryGrid.kt:202` 把 `AlbumsGridContent` 收到的 `systemBuckets` 参数**硬编码成 `null` 再传给 `CategorizedAlbumsView`**（注释「简化：只显示 App 图集」），而后者只有 `systemBuckets != null` 才渲染系统相册段 ⇒ **正式出货包里 `SystemAlbumViewScreen` 在 UI 上不可达**（`onSystemBucketClick` → `SYSTEM_ALBUM_VIEW` 整条回调链是死链）。这与 §8 r158 的修正归因一致。为拿到真实设备证据，临时编译了一个**验机包**：仅把那一行改为 `systemBuckets = systemBuckets` 打开入口，验完**立刻还原**（`git status` 复核只剩本轮 4 个预期文件），并重装根目录的正式 268 包、主题切回浅色。**出货包不含该改动**；下面所有设备证据来自验机包（同一份 R297 代码 + 这一行入口开关）。
+- **设备验收（模拟器 · 验机包 · 全程 `uiautomator dump` + `input motionevent` 分步注入 + 截图）**：
+  · 进目标页：顶栏「`zzlqBBB` / 4 张照片」+ **`content-desc="当前宫格，点按切换到列表"` [952,147][1078,273]** ⇒ r295a 共享构件接入成功，全 App 第 7 页。
+  · 双模式：点一下 → `当前列表，点按切换到宫格`，出现 4 行「`zz-b2.jpg` · `414 B · 2026-11-04`」，行左缘 53px / 步长 210px；再点回宫格可逆。
+  · 多选链：长按第一行 → 顶栏「取消 / 已选 1 项 / 全选」、该行蓝色选中圈、其余灰圈、筛选 Dock 与时间轴隐藏、底部三钮等宽「复制到图集 / 分享 / 删除」。
+  · 点选与全选：**1 → 2（加选）→ 1（取消）→ 4（全选）→ 0（取消全选）**，0 项时**仍留在多选态**（顶栏还有「全选」），与 r293 口径一致。
+  · 拖选（重置到 1 项后）：**1 → 3（前进到第 3 行）→ 2（回退到第 2 行）→ 1（回退到起点，起点保留）** ⇒ r293「回退即取消」在第三套页面生效。⚠️ 第一次测「回退无效」是因为拖前 3 项已全选中，按 r293 规则「拖动前已选中的项不属于本轮新增，回退不会动它」，**不是 bug**；重置前提后复测通过。
+  · 删除确认框：点「删除」→「删除图片 / 确定要把选中的 1 张图片移入回收站吗？移入后可在回收站还原 / 取消 / 删除」，**只点「取消」**，选区保持「已选 1 项」、未执行任何删除。
+  · 深浅双主题各一遍：浅色 `#F2F2F7` 底 + 白卡片；深色纯黑底 + `#1C1C1E` 卡片 + 白字/灰次要字，蓝选中圈与三色批量条均清晰、无遮挡。截图 `.shots/r297_multiselect_light.png`、`r297_dark_multiselect.png`、`r297_list_light.png`、`r297_target_light.png`、`r297_delete_confirm_light.png`。
+  · 全程 `FATAL EXCEPTION` / `VerifyError` **0**；图库「删除原位置的照片」弹窗一律点「稍后处理」。
+- **红线**：没 `cat` 任何凭据文件；没碰真机照片；删除类只点到确认框并取消，没有执行删除/隔离/清空；连真 NAS 全程只读；没有 `-wipe-data`；验机包的一行改动已还原并 `git status` 复核。
+- **按硬规矩报用户待拍板（不擅自改）**：**系统相册区入口要不要恢复**（`DeckGalleryGrid.kt:202`）。不恢复 ⇒ 本轮补齐的能力在正式包里看不到；恢复 ⇒ 图库页会多出一段系统相册列表（改变既有「只显示 App 图集」的简化形态）。推荐恢复，但这是产品形态选择，**必须先问他**。
+- **仍不一致（同类页逐项对照结果，按规矩如实列出，不擅自扩大本轮改动面）**：① 顶部滚动信息在这页只有「月度 + 地点」，基准页已精确到日（r292）；② 没有时间分组（`GalleryGrouping` 天/月/年）与双指 pinch 变列数；③ 列表模式没包 `PullRefreshGrid`（与基准页一致，属既有取舍）。建议排 **r299**，别塞进 r298。
+- **剩余挂账**：**r298** `LqColor` 全页 token 化（基准已拍板「以多数页为准」）+ 结构本质不同页只核对底层构件；**B1** 真机补装 268（真机仍 262，263–268 全未装）；**A5/A6** 回收站列表副标题 / 深色切换图标底色仍等用户回话；**G4 / P0-6 / P1-4 / §0.4 #3/#6/#7/#9/#10** 按原样挂着。
