@@ -43,7 +43,7 @@ Kotlin + Jetpack Compose + Room + Coil，`minSdk 31` / `targetSdk 36`。
 
 > ⚠️ 本段 **2026-11-09 r304 出货后重写**；任何数字在引用前按 §10 第 16 条当场重量。
 
-**现在在哪**：**`versionCode 276` / `0.54.28-liangqing`**、GATE **942/0/0/8**、spec 到 **第 305 条**、工作区干净（HEAD 见 `git log`，r305 出货提交）。**模拟器 `tdashcam_phone` 装 276（浅色）；真机 Xiaomi 14 仍是 262**（263–276 全没上车，无线调试掉线，`adb devices` 只剩 emulator-5554）。**没有半成品、没有改到一半的重构**。
+**现在在哪**：**`versionCode 276` / `0.54.28-liangqing`**、GATE **942/0/0/8**、spec 到 **第 305 条**、工作区干净（HEAD `4697aca` = r305 出货提交）。**模拟器 `tdashcam_phone` 装 276（浅色）；真机 Xiaomi 14 仍是 262**（263–276 全没上车，无线调试掉线，`adb devices` 只剩 emulator-5554）。**没有半成品、没有改到一半的重构**。
 
 **最近三轮（细节见 spec 与 §13 顶部三条）**：
 - **r305 `LqColor` 页面级 token 化**（一致性收尾）：37 个文件里 **170 处** `if (isDarkTheme) X else Y` 聚成 **14 个角色 token**，其中 **143 处 / 33 文件**换成 `LqColor.background(dark)` 这类调用（`git diff` 34 files、+222/−131）。口径是「两个拍板归一的角色（`primaryText` 纯黑白、`background` 深纯黑/浅 `#F2F2F7`）会变色，其余 12 个 token **与旧字面量逐位相等**」⇒ 没有计划外的观感变化。余 24 处未 token（半透明 / 一次性单例色 / 选中反色胶囊 / 非颜色分支），逐条写进 spec 305。新增 12 条 `LqColorTokenTest` 把取值钉死。
