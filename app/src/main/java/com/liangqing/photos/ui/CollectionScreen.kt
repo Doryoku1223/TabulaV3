@@ -390,6 +390,9 @@ fun CollectionScreen(
         shown.map { BrowserItem(it.id, it.title, it.subtitle, it.isVideo, it.badgeLabels()) }
     }
     // r189：分组开时把「标题项」插进列表（MediaBrowser 按 isHeader 整行渲染）。
+    // r319：逐项 firstOrNull 是 O(n²)——真机 NAS 独有 1840 项开分组 ≈ 340 万次比较，
+    // 切分组/刷新瞬间会卡。browserItems 本就按 shown 同序生成，associateBy 一次建索引 O(1) 查。
+    val browserItemsById = remember(browserItems) { browserItems.associateBy { it.id } }
     val displayItems = remember(browserItems, groupPeriod) {
         if (groupPeriod == com.tabula.v3.ui.screens.GalleryGrouping.Period.NONE) {
             browserItems
@@ -406,7 +409,7 @@ fun CollectionScreen(
                             isHeader = true
                         )
                     ) + g.items.map { entry ->
-                        browserItems.firstOrNull { it.id == entry.id }
+                        browserItemsById[entry.id]
                             ?: BrowserItem(entry.id, entry.title, entry.subtitle, entry.isVideo, entry.badgeLabels())
                     }
                 }

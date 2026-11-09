@@ -6877,3 +6877,10 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **§0.1 速览拉齐**：版本/最新包/spec 条数/设备状态全部从 r310 时代更新到 r317 后现状。
 - **dex 寄存器当场重跑**（18 dex 全量）：`AlbumViewScreenKt` 238 不变；唯一漂移 `CollectionPagesKt` 83→84 已订正；类总数 30,049→29,962（两波死码清理降 87）。遵循文首第 6 条「引用前当场重新量」。
 - §0.2 核对日期 → r318。零代码改动，未跑 gate 未出货（r313 先例）。
+
+## 319（2026-11-10）r319 / 四清单分组 displayItems O(n²) 索引化 + 既有 bug B11（282/0.54.34，未抬版本）
+
+- **性能**：`CollectionScreen.displayItems` 分组路径逐项 `browserItems.firstOrNull{it.id==entry.id}` = O(n²)（真机 NAS 独有 1840 项 ≈ 340 万次比较/次重算）。改 `remember(browserItems){associateBy{id}}` O(1) 查，fallback 构造分支保留。GATE PASS **962/0/0/8**、dex 最高 238（`CollectionScreenKt` 207 不变）、`两清-r319-分组清单索引化-0.54.34.apk`（md5 见 §4）。
+- **端到端**：起 mock NAS（8645）⇒ NAS 独有 226 项，宫格渲染正常、Dock 切分组「筛选 · 1」生效、FATAL/ANR 0。
+- **⚠️ 新发现既有 bug（B11，非本轮回归）**：四清单**宫格模式**分组标题不渲染（「2026年10月 · 119 项」在**列表模式正常**显示）；A/B 定责——r317（改前）与 r319 同路径表现逐像素一致 ⇒ 与 r319 无关。dump 实证宫格组件树无 header 节点，而 `MediaBrowser` 宫格分支代码在（:287-297 渲染分支存在、`items` 参数无遮蔽、`displayItems` 含 header）——成因未定位，疑点 `GridItemSpan(maxLineSpan)`（r180 教训：该版本 span API 与文档不符）或 span lambda 实际未生效。r189 当年只目视过相册页（GalleryCell 另一段代码），MediaBrowser 宫格 header 可能从未被验证过（r190 时分组 chip 还藏在横滑第二屏不可达）。**专项处理，别在本轮顺手修**。
+- mock NAS 起停：`node tools/mock-nas/server.mjs 8645`（判活 `curl --noproxy '*'`），本轮起后留着（夜间后续轮可复用）。
