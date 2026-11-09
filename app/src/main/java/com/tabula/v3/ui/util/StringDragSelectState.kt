@@ -2,10 +2,17 @@ package com.tabula.v3.ui.util
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
+import com.liangqing.photos.ui.DragAutoScroll
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,6 +40,10 @@ class StringDragSelectState<T>(
     internal var isDragging by mutableStateOf(false)
     internal var dragStartId: String? = null
     internal var lastHoveredId: String? = null
+    // r335：拖选中的手指位置与边缘自动滚动速度，供修饰符层的自动续滚循环读取
+    //（拖到屏幕上/下边缘时列表自动续滚并补选新露出的格子，r293 从四清单移植）。
+    internal var lastDragPos: Offset? = null
+    internal var autoScrollSpeed: Float = 0f
     // r293：两套浏览页共用的「回退即取消」路径栈，取代 r292 的只加选。
     private val dragPath = DragSelectPathState()
     private var pendingStartId: String? = null
@@ -143,9 +154,29 @@ fun <T> rememberStringDragSelectState(
 @Composable
 fun <T> Modifier.gridDragHandlerString(
     dragSelectState: StringDragSelectState<T>,
-    isSelectionMode: Boolean = false
+    isSelectionMode: Boolean = false,
+    autoScrollBy: (suspend (Float) -> Unit)? = null
 ): Modifier {
     val haptic = LocalHapticFeedback.current
+    val edgeScrollPx = with(LocalDensity.current) { 64.dp.toPx() }
+    val maxScrollPx = with(LocalDensity.current) { 18.dp.toPx() }
+
+    if (isSelectionMode && autoScrollBy != null) {
+        // r335：拖选中手指停在上/下边缘时自动续滚并补选新露出的格子
+        //（r293 从四清单 DragAutoScroll 移植——相册/回收站此前没有这套，
+        // 长拖只能选中一屏内的格子，用户报障「只能抬手重新滑动」）。
+        LaunchedEffect(dragSelectState, autoScrollBy) {
+            while (true) {
+                val pos = dragSelectState.lastDragPos
+                val speed = dragSelectState.autoScrollSpeed
+                if (speed != 0f && pos != null) {
+                    autoScrollBy(speed)
+                    dragSelectState.onDrag(pos, haptic)
+                }
+                delay(16)
+            }
+        }
+    }
 
     return if (isSelectionMode) {
         this
@@ -155,9 +186,7 @@ fun <T> Modifier.gridDragHandlerString(
             .pointerInput(dragSelectState, isSelectionMode) {
                 awaitEachGesture {
                     // r333/r334（用户报障整体修复）：选择模式下必须能**自由滚动**。
-                    // r292 的无条件 down.consume + 全量消费移动把 LazyGrid/LazyColumn 滚动
-                    // 全部挡死。改为长按门控（与四清单 r333 同款）：
-                    // 普通滑动（超时内移动/抬起）= 不消费，交给网格自己滚；
+                    // 长按门控：普通滑动（超时内移动/抬起）= 不消费，交给网格自己滚；
                     // 停住超过 longPressTimeout 才升级拖选（r291「长按拖框」原设计）。
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                     val interrupted = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
@@ -173,6 +202,7 @@ fun <T> Modifier.gridDragHandlerString(
                     }
                     if (interrupted != null) return@awaitEachGesture
 
+                    dragSelectState.lastDragPos = down.position
                     dragSelectState.onDragStart(down.position, haptic)
                     dragSelectState.onDrag(down.position, haptic)
                     while (true) {
@@ -184,9 +214,15 @@ fun <T> Modifier.gridDragHandlerString(
                         if ((changes.position - down.position).getDistance() > viewConfiguration.touchSlop) {
                             changes.consume()
                         }
+                        dragSelectState.lastDragPos = changes.position
+                        dragSelectState.autoScrollSpeed = DragAutoScroll.speedFor(
+                            changes.position.y, size.height.toFloat(), edgeScrollPx, maxScrollPx
+                        )
                         dragSelectState.onDrag(changes.position, haptic)
                     }
                     dragSelectState.onDragEnd()
+                    dragSelectState.autoScrollSpeed = 0f
+                    dragSelectState.lastDragPos = null
                 }
             }
     } else {

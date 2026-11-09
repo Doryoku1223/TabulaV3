@@ -15,6 +15,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -362,7 +363,11 @@ fun RecycleBinScreen(
                     state = staggeredGridState,
                     modifier = Modifier
                         .fillMaxSize()
-                        .gridDragHandlerString(dragSelectState, isSelectionMode = isSelectionMode),
+                        .gridDragHandlerString(
+                        dragSelectState,
+                        isSelectionMode = isSelectionMode,
+                        autoScrollBy = { delta -> staggeredGridState.scrollBy(delta) }
+                    ),
                     // r189：网格规格统一到相册宫格（4dp 边距、2dp 缝隙）——
                     // 此前 16dp 边距 + 12dp 间距让选中圆圈比其他页面偏离屏幕 12dp+，用户报不统一。
                     contentPadding = PaddingValues(
@@ -467,7 +472,11 @@ fun RecycleBinScreen(
                         state = listState,
                         modifier = Modifier
                             .fillMaxSize()
-                            .gridDragHandlerString(dragSelectState, isSelectionMode = isSelectionMode),
+                            .gridDragHandlerString(
+                            dragSelectState,
+                            isSelectionMode = isSelectionMode,
+                            autoScrollBy = { delta -> listState.scrollBy(delta) }
+                        ),
                         // 列表视图几何与另两页列表一致（MediaBrowser.kt:409 /
                         // AlbumViewScreen.kt:1087 都是 12dp 横、8dp 纵、8dp 行间距）。
                         // 宫格分支仍是 4dp/2dp，因为宫格是密排、列表是卡片，两套几何本来就是分开的。

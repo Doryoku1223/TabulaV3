@@ -214,7 +214,11 @@ fun CategorizedAlbumsView(
         state = listState,
         modifier = modifier
             .fillMaxSize()
-            .gridDragHandlerString(dragSelectState, isSelectionMode),
+            .gridDragHandlerString(
+            dragSelectState,
+            isSelectionMode,
+            autoScrollBy = { delta -> listState.scrollBy(delta) }
+        ),
         contentPadding = PaddingValues(top = topPadding, bottom = 100.dp),
         userScrollEnabled = userScrollEnabled && !isDraggingAlbum  // ???????????
     ) {

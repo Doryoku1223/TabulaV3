@@ -23,6 +23,7 @@ import com.tabula.v3.ui.components.FilterSectionSpec
 import com.tabula.v3.ui.components.MonthTimelinePolicy
 import com.tabula.v3.ui.components.MonthTimelineRail
 import com.tabula.v3.ui.components.ScrollbarProgress
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -1147,7 +1148,11 @@ private fun AlbumContentView(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier
                         .fillMaxSize()
-                        .gridDragHandlerString(dragSelectState, isSelectionMode = isSelectionMode)
+                        .gridDragHandlerString(
+                        dragSelectState,
+                        isSelectionMode = isSelectionMode,
+                        autoScrollBy = { delta -> listState.scrollBy(delta) }
+                    )
                 ) {
                     items(sortedImages.size, key = { sortedImages[it].key }) { index ->
                         val image = sortedImages[index]
@@ -1301,7 +1306,11 @@ private fun AlbumContentView(
                 state = gridState,
                 modifier = Modifier
                     .fillMaxSize()
-                    .gridDragHandlerString(dragSelectState, isSelectionMode = isSelectionMode)
+                    .gridDragHandlerString(
+                        dragSelectState,
+                        isSelectionMode = isSelectionMode,
+                        autoScrollBy = { delta -> gridState.scrollBy(delta) }
+                    )
                     .pointerInput(Unit) {
                         // 双指捏合变列数：与四清单页同一套（GridZoom 分档防抖）。
                         detectPinchToZoom { scale ->

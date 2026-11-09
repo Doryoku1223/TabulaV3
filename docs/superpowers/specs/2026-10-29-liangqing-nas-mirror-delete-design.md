@@ -6983,3 +6983,10 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **门禁**：GATE PASS **962/0/0/8**、dex 最高 **238** 不变、`两清-r334-相册选择模式恢复滚动-0.54.34.apk`、FATAL/ANR 0。
 - **⚠️ e2e 受限如实标注**：模拟器无可滚相册（lq242 自建图集=映射制，文件夹播种不进图集；Camera bucket 不在手机图集列表）——长按进多选已实测 ✓，滚动/拖选行为与已实测的 r333（MediaBrowser 226 项）**同构实现**，待用户真机大相册复测（晨起清单第 7 项扩展）。
 - 探针清理：Camera/lq242 各 12 张已清零（MediaStore + 磁盘），原 4 张不动；顺带处理 r263/r264 已知探针弹窗一次。
+
+## 335（2026-11-10）r335 / 用户报障修复：拖选中边缘自动续滚移植到相册/回收站（282/0.54.34，未抬版本）
+
+- **用户报障第二部分**：拖选进行中（手指按住），拖到屏幕上/下边缘列表不会自动续滚，只能抬手重新来。实锤：`DragAutoScroll`（r293）只接在四清单 MediaBrowser 上；相册/回收站/其他相册区（`gridDragHandlerString`）**从来没有这套**。
+- **修法**：`gridDragSelectState` 增 `lastDragPos`/`autoScrollSpeed` 字段（手势循环写入），`gridDragHandlerString` 增可选 `autoScrollBy: (suspend (Float)->Unit)?` + 修饰符层 `LaunchedEffect` 16ms 循环（读字段 → scrollBy → 重发 onDrag 补选新露出的格子）；四个调用点各自接自己的滚动状态（相册宫格 gridState / 相册列表 listState / 回收站 staggeredGridState+listState / 其他相册区 listState）。⚠️ 技术注：PointerInputScope 非 CoroutineScope，循环必须放修饰符层 LaunchedEffect。
+- **验证**：四清单 226 项实测——长按起点 → 拖到底缘按住 ⇒ **列表自动续滚约一屏多、col1 连续补选至「已选 5 项」** ✓；FATAL/ANR 0。相册/回收站同构实现待真机复测（模拟器无可滚相册，同 r334 限制）。
+- GATE PASS **962/0/0/8**、dex 最高 **237**（相册页 238→237 净删）、`两清-r335-拖选边缘自动续滚-0.54.34.apk`。
