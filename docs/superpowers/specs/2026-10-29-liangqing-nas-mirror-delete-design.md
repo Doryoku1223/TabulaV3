@@ -6205,3 +6205,19 @@ dump 读到「全局 / 图集 / 时间 / NAS / 筛选 / 已扫 13325 项 / 重�
 - 四页接线现状：**只有手机独有**传了 `onDeleteEntry`(`CollectionPages.kt:441`) / `onClassifyEntry`(`:448`) / `onShareEntry`(`:454`)，可当模板（删除→`onDeleteBatch`+`viewerRemovedKeys`；归类→`AlbumPickerDialog:463`）；NAS 独有(`:187`)、大小不同(`:563`)、隔离区(`QuarantineScreen.kt:206`) 都只传 `viewerState + onDismiss`。
 - 业务函数全部现成，查看器没接线：隔离 `NasSyncViewModel.cleanBacklog`(`:835`)、还原 `QuarantineViewModel.restoreMany`(`:121`)、删除 `QuarantineViewModel.deleteMany`(`:154`)；`MainActivity.kt:1997/2032/2039` 三页目前是裸调用。
 - ⚠️ **NAS 删除红线**：实机验证一律不执行隔离/删除，只验手势提示与取消；用户已拍板语义，但「远端删除」实现要单独一轮并写清确认/撤销护栏。
+
+## 299（2026-11-09）r299 / 删除图库「系统相册」入口（与手机图集重复）（270/0.54.22-liangqing）
+
+**来路**：用户回归原话「这个项目回来了，请仔细阅读交接文档，然后推进未完成任务，同时删掉图库里面的系统相册入口，内容和手机图集的重复了。」⇒ 推翻 r298 第 1 项「恢复入口」的决定（用户看过恢复后的效果，仍要删）。开工基线 HEAD `379abc2`、269/0.54.21、GATE 912/0/0/8。
+
+**改动（单行 choke point）**：`DeckGalleryGrid.kt:204` 把传给 `CategorizedAlbumsView` 的 `systemBuckets` 由 r298 的透传实参改回 **`null`**。`CategorizedAlbumsView.kt:479` 只有 `if (systemBuckets != null)` 才渲染「系统相册」段头 + `SystemBucketRow` 列表 ⇒ 传 null 整段不渲染，精确回到 r158–r297 的隐藏态。
+- **数据加载不动**：`systemBuckets` 数据仍由 `AlbumManager` 用来构建「手机图集」列表（系统相册内容本就并入手机图集显示），只删图库里的重复入口，不删数据源。函数签名里 `systemBuckets` 形参（`:82`）与 `onSystemBucketClick`（`:86`）保留（与 r298 前 dormant 态一致，保可逆）；调用方 `DeckScreen.kt:1201` 仍传实参，零改动。
+- **dormant 死代码（D 组待清理，本轮不删）**：`SystemAlbumViewScreen.kt`（1047 行）+ `SystemAlbumSelectionPolicy`（7 单测仍跑，故测试数不变）+ `SYSTEM_ALBUM_VIEW` 导航路由 + `AlbumDeleteConfirmDialog`（`AlbumDialogs.kt:413`，spec 298 已认定死代码）。该入口历史上「删→r298 恢复→r299 再删」反复，保留代码作可逆 dormant，**别擅自再加回来**。
+
+**门禁 / 产物**：完整 `gate.sh` **PASS 912/0/0/8**（纯 UI、无新增单测）、`aapt2` 包内 **270/0.54.22**、根目录 `两清-r299-删除图库系统相册入口-0.54.22.apk`（67MB，旧包不删）。dexdump 重跑（project dex 15 文件）：最高 **`DeckScreenKt` 239 不变**（<250，余 16）、本轮动的 `DeckGalleryGridKt` **223**、`AlbumViewScreenKt` 234、`CollectionScreenKt` 210。
+
+**设备实测（模拟器 `tdashcam_phone` · 270）**：浅色 + 深色各一遍。图库页只剩「**手机图集 · 7 个图集**」（新建图集 / Camera 3 张 / zzlqBBB 4 张 / lq242 5 张 / zzlqCC 3 张 / Pictures 1 张 / zzlqA 1 张 / zz-r258-empty 0 张）+「NAS 清单」段；**`系统相册` 文本计数 = 0**（`uiautomator dump` 全量 text 节点核对），系统相册内容已并入手机图集、无重复段。深色纯黑底 + `#1C1C1E` 卡片、文字清晰。`FATAL EXCEPTION` / `ANR in com.liangqing` 全程 **0**。截图 `.shots/r299_light_gallery.png` / `.shots/r299_dark_gallery.png`。图库「删除原位置的照片」弹窗两次都只点「**稍后处理**」，没点「删除原图」。
+
+**⚠️ 本轮重大环境插曲（已自愈，记录给下一手）**：出货前模拟器陷入 **SurfaceFlinger `RenderEngine` SIGABRT 启动循环**（`Fatal signal 6 … (RenderEngine), pid surfaceflinger`，约每 20s 一次、累计 28 次），表现为花屏（粉色竖条纹）+ App 首扫 `No response to onStopJob` ANR 被杀 + `sys.boot_completed` 永远空。根因是 AVD `config.ini` 的 `hw.gpu.enabled=no` + `hw.gpu.mode=auto` 这套软件 RenderEngine 配置崩溃，**与 r299 代码无关**（传 null 给已 null 门控的 composable 不可能引发 native 崩溃）。恢复：`adb emu kill` 干净关机 → 用原启动命令加 **`-gpu swiftshader_indirect`** 重启（`emulator.exe -avd tdashcam_phone -no-snapshot-save -no-audio -no-boot-anim -gpu swiftshader_indirect`，**未 `-wipe-data`，数据全保留**）⇒ 32s 干净启动、RenderEngine 崩溃 0、App 稳定渲染。**下一手若再遇花屏/启动循环，直接用这个 GPU flag 重启，别怀疑业务代码。** 验完主题已切回浅色。
+
+**剩余挂账**：r298 文末 3.5 项调研结论仍有效（第 2 回收站弹窗简化需先出方案给用户选 / 第 4 图库卡顿先量 `dumpsys gfxinfo` 基线 / 第 5 NAS 大图清晰度方向明确 / 第 8 远端手势 NAS 删除红线单独一轮）；**#85** 深色侧 2 处灰字面量并入 token；**B1** 真机补装 270（263–270 全未装）；D 组 dormant 清理候选见上。

@@ -199,9 +199,10 @@ internal fun AlbumsGridContent(
         // 内容区域
         CategorizedAlbumsView(
                 appAlbums = displayAlbums,
-                // r298（用户拍板恢复入口）：此前硬编码 null 让系统相册段整段不渲染，
-                // SystemAlbumViewScreen 在 UI 上完全不可达。改为把页面收到的实参透传下去。
-                systemBuckets = systemBuckets,
+                // r299（用户拍板删除入口）：系统相册段内容与手机图集重复，整段不渲染 ⇒ 传 null。
+                // 这会推翻 r298 第 1 项的「恢复入口」决定（用户看过恢复后的效果，仍要删）。
+                // SystemAlbumViewScreen 因此在 UI 上不可达；代码保留作 dormant（D 组待清理），别擅自再加回来。
+                systemBuckets = null,
                 allImages = allImages,
                 onAppAlbumClick = onAlbumClick,
                 onSystemBucketClick = onSystemBucketClick,
