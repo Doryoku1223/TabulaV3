@@ -22,21 +22,34 @@ description: 两清（LiangQing）Android 相册整理 App 的开发交接与每
 - 全量单测每轮必跑（`--rerun-tasks`）；任务 UP-TO-DATE 等于没跑；XML 聚合数字才算数。
 - `DeckScreen` 寄存器上限 255（当前基线 242）；门禁必须在 `assembleDebug --rerun-tasks` 的**全量 dex** 上量，增量会虚报 254。
 - 版本只认 `aapt2 dump badging` 的包内输出，不信文件名或提交信息。
-- 用户立的总原则：**准确性绝对优先于 token 消耗**；验证不设上限，宁可慢不可错。
+- 用户立的总原则：**准确性绝对优先于 token 消耗**；验证不设上限，宁可慢不可错。但（用户 2026-11-09 21:3x 补充）**不重复验证已确认的事实、不重复造轮子**：固定动作一律走 `tools/lq_*.py`，一次取证多处复用；省 token 靠「判据一次钉死 + 脚本化」，**不靠砍证据**。
+- **判据先钉死（用户 2026-11-09 21:3x 立，省 token 最有效的一条）**：接到对齐 / 报障类需求，开工前先用一句话确认「用户看的是哪一层」——可见文字墨迹 / 可见笔画 / 图标盒 / 布局框，并**当场量一次给他看**。r306→r307→r308 连续三轮返工，就是判据逐层下沉（布局框→图标盒→可见笔画→可见文字墨迹）造成的；每省一步确认就多赔一整轮出货。判据与所有取舍（方案 / 范围 / 例外）**合并到一次 `AskUserQuestion` 问完**（最多 4 问），不许分两轮挤牙膏。
 - **跨页面一致性硬规矩（用户 2026-11-08 21:25 立）**：App 各处的**浏览页 / 详情页 / 宫格图 / 列表图**必须统一，**特别是回收站、手机图集、NAS 清单**；宫格与列表两种模式也要同能力同观感。新增或改动任一页面的能力（时间轴、顶部信息、回顶、多选/拖选、选中圈、批量条、筛选 Dock、查看器入口、返回键、主题 token 等）时，**必须同步检查其它同类页面并一并对齐**，不许只改一处就出货。**因数据模型 / 业务语义 / 安全红线而做不到统一的地方，必须先询问用户，不许擅自决定或默默跳过**；把「哪些已对齐、哪些做不到、为什么」写进方案与 spec。
 - **对齐口径与量法（用户 2026-11-09 r307 拍板，硬性）**：顶栏 / 小字说「对齐」时默认指**可见笔画**，不是图标盒。Material 图标 path 各自带内缩（`ArrowBack` 4dp、`Close` 5dp、"⋯" 约 10dp），自绘 `ModeIcon` 只画 `iconSize × 0.83` 内盒；左右按钮盒尺寸不同时，两端 padding **必须做光学补偿**（数值可以不对称，视觉才对称，别为了「代码对称」改回同值）。要验「严丝合缝」，必须用 `screencap -p` 的真实截图像素量（可自写 `struct`+`zlib` PNG 解码 + 逐行 unfilter，浅色找暗像素 / 深色找亮像素）；**`uiautomator dump` 的 bounds 会被 Compose 最小触控区扩展干扰，量不了笔画**。跨图标没有统一笔画数值的页面属「做不到统一」，按上一条先问用户，不许擅自推广。
 - **中文说明文字排版（用户 2026-11-09 r308 拍板，硬性）**：Compose 的 `TextAlign.Justify` **对中文无效**（只按词间空白拉伸，中文没空格），别以为写了 Justify 就两端对齐。要说「右边和图标对齐」，判据是**可见文字墨迹**，不是布局框（`uiautomator` 的 bounds 也量不了，必须 `screencap -p` + PNG 解码数像素）。实现走 `JustifySpacing` + `JustifiedNoteText`：非末行按余量均摊字距，**末行与单行短文案不拉伸**（用户拍板接受）。⚠️ 两个坑：① `TextLayoutResult.getLineRight−getLineLeft` 是行边界不是文字自然宽，必须每行单独 `measure(softWrap=false)`；② `bodySmall` 自带 `letterSpacing≈0.4sp`，拉伸量是**增量必须叠加**（`baseSp + 增量`），`style.copy` 覆盖会让文字更窄。放大字距会把末尾字裁掉，不可行。跨文案的短句页无法贴右边界，属「做不到统一」，先问用户。
 
-## 每轮收尾七件套
-1. 编译 + 全量单测 `BUILD SUCCESSFUL`
-2. `app/build.gradle.kts` 的 `versionCode + 1` / `versionName` 递增
-3. spec 追加一条（编号顺延）
-4. HANDOFF 第 4 / 8 节同步
-5. 全量 APK 复制到项目根目录：`两清-r<轮次>-<主题>-<versionName>.apk`，**旧包不删**
-6. `aapt2 dump badging` 核对
-7. `git add -A && git commit`（别带临时脚本 / 截图 / 测试图）
+## 每轮收尾：轻量五步（用户 2026-11-09 21:3x 拍板取代原「七件套」）
+1. **一次全量门禁**：`bash .workbuddy/skills/liangqing-dev/gate.sh`（全量单测 + 打包 + XML 聚合 + 包内版本核对）。
+   调试阶段只用 `cmd //c ".\\gradlew.bat :app:assembleDebug --console=plain"` 增量打包（约 40s）；**砍掉单独的 `gate.sh --fast`**，最后只跑一次全量。
+2. **产物三件套（一条命令）**：`python tools/lq_ship.py --name "<APK 名>"` ⇒ 复制 APK 到根目录（旧包不删）+ `aapt2` 核对 + 18 dex `dexdump` 汇总 + 清理临时大文件。
+3. **文档瘦身**：spec 每轮**≤20 行**（只记需求原文 / 判据 / 实测数字 / 踩坑 / 遗留，不复制提交信息）；
+   HANDOFF 只改 **文首 6 行 + §13 本轮段 + §4 一行 + §8 一行**，**不再全文替换历史轮次里的版本号 / 单测数**（文首已声明「历史数字只作历史」）。
+   MEMORY 日报一条；SKILL 只有新规则才动。
+4. **一次 commit**：`git add -A && git commit`。**取消「回填 HEAD 号」的第二次 docs commit** —— 提交号一律 `git log` 动态取，不写死在文档里。commit message **≤10 行**，细节交给 spec。
+5. 别带临时脚本 / 截图 / 测试图（`.shots/` 已被 gitignore）。
 
-**一条命令跑机器门禁**：`bash .workbuddy/skills/liangqing-dev/gate.sh`（全量单测 + 打包 + XML 聚合 + 包内版本核对，输出一行 PASS/FAIL；`--fast` 只跑单测）。脚本不做的事按上面清单人工核对。
+**不能砍**（安全与准确性底线）：先重量再动手、数字是快照引用前当场重量、UI 改动跑浅+深双主题、像素级证据、
+dexdump 255 红线、aapt2 包内版本、旧 APK 不删、NAS 凭据不 cat、真机只装不点 UI（除非用户在场授权）、绝不 `-wipe-data`、
+「做不到统一先问用户」。
+
+## 常驻脚本（别再每轮重写 heredoc）
+| 脚本 | 作用 |
+|---|---|
+| `tools/lq_probe.py` | 导航进页 + `screencap` + `uiautomator dump` + PNG 解码逐像素量墨迹。参数 `--device --page --dark --no-nav --shot`。深浅都支持，输出关键 bounds 与左右缘 px/dp |
+| `tools/lq_env.py` | 环境与验收辅助：`check`（设备/版本/前台/主题/FATAL/ANR 一次读完）、`theme LIGHT\|DARK`（改 `tabula_prefs.xml` 并重启）、`mdns` |
+| `tools/lq_ship.py` | 产物三件套：APK 复制 + `aapt2` + 18 dex `dexdump` 汇总 + 临时大文件清理 |
+
+⚠️ 三个脚本是**常驻工具，入库**；`.shots/` 是一次性截图/中间产物，不入库。
 
 ## 按需查（别提前读）
 | 要查 | 去哪 |

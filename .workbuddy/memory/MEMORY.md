@@ -9,6 +9,7 @@
 - 同步位置：`.workbuddy/skills/liangqing-dev/SKILL.md` 硬规矩、`docs/HANDOFF.md` §10、当轮 spec。
 
 ## 其它已确立的协作口径
+- **精简流程（用户 2026-11-09 21:3x 拍板）**：判据一次钉死（墨迹/笔画/盒/布局框）+ 取舍一次问完；调试只跑增量 assemble、最后只跑一次全量 gate；固定动作走 `tools/lq_probe.py` / `lq_env.py` / `lq_ship.py`；spec ≤20 行、HANDOFF 只改文首/§13/§4/§8、取消第二次 docs commit、commit message ≤10 行。**不砍**：先重量、双主题、像素证据、dex 255、aapt2、真机只装不点、不 wipe-data、做不到统一先问。
 - 准确性绝对优先；数字是快照，引用前当场重量（HANDOFF §10 第 16 条）。
 - 方向不明先出方案 + 效果图，等用户拍板才动代码；任何修改前需用户明确确认。
 - 对话中新提出的工作规则 / 约束，需即时同步到对应 skill 的 `SKILL.md` 与本 `MEMORY.md`。
