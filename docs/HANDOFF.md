@@ -787,7 +787,7 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 | # | 事项 | 说明 / 前置条件 |
 |---|---|---|
 | **R323 ✅** | ~~拖选会把分组标题选进选区~~ | ✅ **r323 已出货（spec 323，282/0.54.34 未抬版本）**：`dragStart/dragMove` 对 `isHeader` 项 return（与点击分支对齐）；mock NAS 分组模式端到端：拖选划过 header 行「已选 1 项」不含 header |
-| **B12** | 四清单宫格**拖选累加**从未被真实验证（熔断期清单恒空）；r323 注入回归测试两次独立 swipe 手势链断开未累加，**非 r323 回归**（guard 不动非 header 路径）；多点连续手势注入（scrcpy 类）专项验 |
+| **B12 ✅→精化** | ~~四清单宫格拖选累加从未被真实验证~~ | ✅ **r324 单次连续 swipe 实测**：「已选 2 项」起点终点均勾 ⇒ 拖选累加**正常**，r323 s2 失败=两次独立 swipe 手势链断开的注入假象。**精化遗留**：斜线拖选中间瓦片漏勾（row3 col2 应中未中），疑 `DragSelectHitTest` 采样/slack 边缘，专项复测；直线拖选（r292 主场景）不受影响 |
 | **R322 ✅** | ~~四清单分组标题与相册页组头不一致~~ | ✅ **r322 已出货（spec 322，282/0.54.34 未抬版本）**：MediaBrowser 宫格+列表 header 改 r278 相册页同款「大标题左+张数右小字灰」（原「label · count 项」全大字一行）；mock NAS 226 项双主题实测（深色用 `lq_env.py theme DARK`，系统 uimode 对本 App 无效）、FATAL 0 |
 | **R320 ✅** | ~~B11 宫格分组标题不渲染~~ | ✅ **r320 已出货（spec 320，282/0.54.34 未抬版本）**：`GridItemSpan(maxLineSpan)` 本版本求值无效 ⇒ header 宽 0（改 `GridItemSpan(columns)`）+ LazyGrid key 锚定滚动次因；mock NAS 复现修复、FATAL 0。遗留拍板：切分组自动回顶 |
 | **R317 ✅** | ~~死符号清仓第二波~~ | ✅ **r317 已出货（spec 317，282/0.54.34 未抬版本）**：零引用普查删 `EmojiOption`（55 行+9 孤儿 import）与 `calculateGenieVerticesOptimized`（108 行，r161 挂账销账）；AboutScreen 两个死符号维持挂账（等真机验收关于页） |
@@ -1283,7 +1283,12 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
    uiautomator 偶尔吐 0 个节点要以截图为准、模拟器图库那张探针会反复弹「删除原位置的照片」⇒ 一律点**稍后处理**）。
 ---
 
-## 13. 交接时的即时状态（2026-11-10 04:2x · **r322 夜间轮 11 · 282/0.54.34 未抬版本**）
+## 13. 交接时的即时状态（2026-11-10 04:5x · **r324 夜间轮 13（docs only）· 282/0.54.34 未抬版本**）
+
+**✅ r324（夜间轮 13，2026-11-10）：B12 降级销账（docs only，未出货）**
+- 单次连续 swipe 实测四清单宫格拖选累加：**「已选 2 项」起点终点均勾 ⇒ 功能正常**；r323 s2 失败确认为两次独立 swipe 手势链断开的注入假象。
+- **精化遗留**：斜线拖选中间瓦片漏勾（疑 DragSelectHitTest 采样/slack 边缘），专项复测；直线拖选不受影响。零代码未跑 gate（r313 先例）。spec 324。
+
 
 **✅ r322（夜间轮 11，2026-11-10）：分组标题跨页对齐相册页组头，出货 282 / 0.54.34 未抬版本**
 - 跨页不一致实锤（r320 修活四清单宫格 header 后才可对比）：相册页组头是 r278 拍板的「大标题左 + 张数右（Caption 灰）」双元素；四清单 header 是「label · count 项」全大字一行。
