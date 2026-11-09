@@ -6838,3 +6838,12 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **删除**：FilterChipMenu + optionLabel + KDoc 共 69 行；AlbumViewScreen 的孤儿 import 1 行；CollectionScreen 的孤儿 import 2 行。
 - **单测**：`CollectionFiltersTest.durationBucketOptionLabelsAreChinese` 原钉 `optionLabel(DurationBucket.*)`，改钉 `DurationBucket` 自身的 `label` 属性（r292 起 Dock 直接读枚举 label 渲染，分支漏配结构上不可能；label 本身仍值得钉，防改回英文/改名）。
 - **门禁**：GATE PASS **962/0/0/8**、`aapt2` **282 / 0.54.34-liangqing**（未抬版本：纯删除零行为变化）。
+
+## 314（2026-11-10）r314 / 归类弹窗封面 O(相册×图) 组合期热点消除（282/0.54.34，未抬版本）
+
+- **来路**：夜间轮 3「流畅度排查」。全仓扫主线程 IO / 缺 key 列表 / 主线程解码——MonthDrilldownPicker（Dispatchers.Default）、QuarantineThumbs（Dispatchers.IO）、各主宫格 items 均有 key，全健康；实锤一处：`AlbumPickerDialog`（下滑归类弹窗）每个图集项对全量 `allImages` 做 `find`。
+- **量级**：真机 500+ 图集 × 上万张图 ⇒ 每次打开弹窗组合期 ~850 万次比较，属可感知卡顿；模拟器 5 图集无可测差值（如实标注：收益是代码级论证，未在真机量）。
+- **修法**：`remember(albums, allImages)` 一次 `filter{!isVideo && id in coverIds}.associateBy{id}` 建索引，逐项 O(1) 查；`items` 补 `key = albums[it].id`。语义等价：id 唯一，`!isVideo` 口径不变（原注释「不限定就可能拿同号的视频当封面画」保留）。
+- **验证（模拟器 282+r314，浅色）**：图库→lq242→大图（1/4）→下滑 ⇒ 弹窗渲染正常（标题/四行/计数/箭头，无封面回退 emoji 与旧行为一致）；返回关弹窗 FATAL/ANR 0。
+- **门禁**：GATE PASS **962/0/0/8**、dex 最高 **238**（AlbumViewScreenKt 238 不变）、`两清-r314-归类弹窗封面索引-0.54.34.apk`（69,373,337 B，md5 d8525f8815f01ab3fb2a963fc34c98d0）。
+- **顺带排查记录**：AboutScreen `fetchLatestRelease`/`isNewerVersion` 等为不可达死代码，但前轮 KDoc 有意挂账（等真机验收关于页时一并清理），本轮不动。

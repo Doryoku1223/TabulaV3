@@ -1921,6 +1921,15 @@ internal fun AlbumPickerDialog(
     // 每个图集项高度约 72dp，最多显示 3.5 个（可以看到下面还有内容）
     val maxListHeight = 72.dp * 3.5f
 
+    // r314：封面查找从逐项 find 改为一次遍历建索引。真机 500+ 图集 × 上万张图，
+    // 弹窗每次重组都要跑 O(相册×图) 次比较（下滑归类时能感知的卡顿）；
+    // 只需覆盖被引用到的 coverImageId，一次 filter+associateBy 搞定。
+    // 封面 id 来自照片表，池子里现在混着视频，不限定就可能拿同号的视频当封面画。
+    val coverImagesById = remember(albums, allImages) {
+        val coverIds = albums.mapNotNull { it.coverImageId }.toSet()
+        allImages.filter { !it.isVideo && it.id in coverIds }.associateBy { it.id }
+    }
+
     // r202：下滑归类弹窗淡入 + 轻微上移，接住查看器卡片让位的那段动画。
     // 原来 Dialog 是"啪"地整块出现，与查看器的飞出过渡接不上。
     var appeared by remember { mutableStateOf(false) }
@@ -2013,13 +2022,9 @@ internal fun AlbumPickerDialog(
                             .fillMaxWidth()
                             .heightIn(max = maxListHeight)
                     ) {
-                        items(albums.size) { index ->
+                        items(albums.size, key = { albums[it].id }) { index ->
                             val album = albums[index]
-                            // 查找封面图片 —— 封面 id 来自照片表，池子里现在混着视频，
-                            // 不限定就可能拿同号的视频当封面画。
-                            val coverImage = album.coverImageId?.let { coverId ->
-                                allImages.find { it.id == coverId && !it.isVideo }
-                            }
+                            val coverImage = album.coverImageId?.let { coverImagesById[it] }
                             
                             Row(
                                 modifier = Modifier

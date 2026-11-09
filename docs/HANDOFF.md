@@ -4,7 +4,7 @@
 
 1. **这是什么**：个人用 Android 相册整理 App（`com.liangqing.photos`，代码基底 `com.tabula.v3`），手机滑动整理 + 删除双向镜像到家里极空间 NAS（WebDAV）+ 隔离区可放回。
 2. **他是谁**：唯一用户 + 唯一验收人。中文交流；会逐页挑视觉不一致；会审查你的输出——**没实测就直说没实测，"已修复"必须带截图 / bounds / 像素**。
-3. **现在在哪**：**282 / 0.54.34-liangqing**，GATE **962/0/0/8**，模拟器装 282；**真机装 281，282 未装（无线调试又掉线）**。最新两轮：**r311 修掉用户复测实锤的「相册删除→刷新→复活」**：相册页重建 albumImages 的两条路（DB 映射 + queryImageFromUri 直查 MediaStore）都没过回收站过滤，现加 `recycledKeys` 参数 + 重建后 `RecycleVisibility.hide` + keys 触发重过滤。模拟器端到端实测：删 3 张→刷新→不复活→冷启动仍隐藏→FATAL 0；**r312（夜间轮 1）**：FilterChipMenu 死代码清理（69 行 + 3 孤儿 import，遗留挂账销账；单测改钉 `DurationBucket.label`）。细节 §0.1 + §13，欠账 §0.2 + §8。**等用户复测**。**r313（夜间轮 2）**：项目文件夹无用文件清理——仓库剔除 11 个混入的 UI dump / patch 脚本，tmp_scan 8.1G→50M（旧 dexdump），磁盘共释放约 8.6G；零代码改动，未抬版本未出货。
+3. **现在在哪**：**282 / 0.54.34-liangqing**，GATE **962/0/0/8**，模拟器装 282；**真机装 281，282 未装（无线调试又掉线）**。最新两轮：**r311 修掉用户复测实锤的「相册删除→刷新→复活」**：相册页重建 albumImages 的两条路（DB 映射 + queryImageFromUri 直查 MediaStore）都没过回收站过滤，现加 `recycledKeys` 参数 + 重建后 `RecycleVisibility.hide` + keys 触发重过滤。模拟器端到端实测：删 3 张→刷新→不复活→冷启动仍隐藏→FATAL 0；**r312（夜间轮 1）**：FilterChipMenu 死代码清理（69 行 + 3 孤儿 import，遗留挂账销账；单测改钉 `DurationBucket.label`）。细节 §0.1 + §13，欠账 §0.2 + §8。**等用户复测**。**r313（夜间轮 2）**：项目文件夹无用文件清理——仓库剔除 11 个混入的 UI dump / patch 脚本，tmp_scan 8.1G→50M（旧 dexdump），磁盘共释放约 8.6G；零代码改动，未抬版本未出货。**r314（夜间轮 3）**：归类弹窗（AlbumPickerDialog）封面查找从逐项 find 改一次性建索引——真机 500+ 图集 × 上万张图的组合期热点；模拟器弹窗回归 + FATAL 0，出货 282 未抬版本。
 4. **每轮的固定动作**：改 → **轻量五步**（用户 2026-11-09 拍板取代原「七件套」，详见 `.workbuddy/skills/liangqing-dev/SKILL.md`：一次全量 gate → `tools/lq_ship.py` 产物三件套 → 文档瘦身 → 一次 commit → 不入库临时产物）。**旧 APK 一律不删**；历史七件套细节见 §3 末尾。
 5. **三条红线**：NAS 凭据不入仓库不入日志（**别 cat `shared_prefs/liangqing-nas.xml`**）；真机照片一律不碰、删除类实验只动自建 `lq-*` / `zz-lq-*` 探针；**模拟器绝不 `-wipe-data`**。
 6. **最容易翻车的一条**：引用本文档里任何"某处仍是坏的 / 某个数字是 X"之前，**当场重新量一次**（r265 就吃过这个亏，见 §10 第 16 条）。
@@ -410,6 +410,7 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 ## 4. 版本与产物
 
 - 当前：`versionCode = 282`，`versionName = "0.54.34-liangqing"`（r146 起包内版本与文件名重新对上，见 3.1）
+- ✅ **r314 已于 2026-11-10 出货**：`两清-r314-归类弹窗封面索引-0.54.34.apk`（69,373,337 B，md5 `d8525f8815f01ab3fb2a963fc34c98d0`，spec 314）· 归类弹窗封面查找 O(相册×图)→O(图) 建索引 + items 补 key；未抬版本（性能等价改写）。
 - ✅ **r311 已于 2026-11-09 出货**：`两清-r311-相册删除刷新复活修复-0.54.34.apk`（spec 311）· **用户复测实锤的「相册删除→刷新→复活」修复**：相册页重建 albumImages 的两条路（`getMediaByBucket` DB 缓存 + `queryImageFromUri` 直查 MediaStore）都没过回收站过滤——加 `recycledKeys` 参数、重建后 `RecycleVisibility.hide`、keys 触发重过滤。模拟器端到端：删 3 张→刷新不复活→冷启动仍隐藏→FATAL 0；探针删净。GATE 962/0/0/8、dex 238。**真机掉线未装 282**。
 - ✅ **r310 已于 2026-11-09 出货**：`两清-r310-跨页删除实时刷新-0.54.33.apk`（69,373,337 B，md5 `24c750361dbec5798523f51e03f3c7f6`，spec 310）· **本轮**。补齐 r309 的跨页一致性欠账 **B10**：`CollectionPages.kt` 三页（NAS 独有 / 手机独有 / 大小不同）把 `viewerRemovedKeys` 从只过滤 `viewerItems` 提到 `items`（`entries` / `byId` / `subtitle` 同步）；新增 `BacklogReport.hidingQuarantinedNas` 纯函数，`NasSyncViewModel.cleanBacklog` 成功后仅当 `nasFailures` 为空时回写 `proposed`（与 r304 `applyIgnored` 同源）。盘点结论：隔离区 `QuarantineScreen:209` 早已是正确范式、牌堆 `DuplicateListScreen` 结构不同不动。TDD +2 ⇒ GATE **962/0/0/8**、dex 最高 **238 不变**；深浅双主题像素一致、FATAL/ANR 0。⚠️ 隔离/删除行为未设备实测（红线）。
 - ✅ **r309 已于 2026-11-09 出货**：`两清-r309-删除后实时刷新-0.54.32.apk`（69,373,341 B，md5 `87322c197a2f5b278a3b85712d43b6d3`，spec 309）· **本轮**。用户报障「选中删除 / 大图手势删除后照片还在、回收站里又有、彻底删除并刷新图库才消失」；根因是两条入口都不碰 `albumImages`、只依赖 `LaunchedEffect(allImages)` 间接过滤。`AlbumViewScreen` 新增 `handleDeleteImages` 就地剔除（纯展示态），`:367`/`:390` 共用，+1 单测 ⇒ GATE 960/0/0/8、dex 238 不变；模拟器 `lq242` 探针实测删除后**立即** 5 张→4 张、深色目视通过、FATAL/ANR 0。⚠️ 大图手势入口设备未单独复现；同类页面（NAS/手机独有清单页）列为 B10，动前先问。
@@ -778,6 +779,7 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 
 | # | 事项 | 说明 / 前置条件 |
 |---|---|---|
+| **R314 ✅** | ~~归类弹窗卡顿（组合期 O(相册×图) 封面扫描）~~ | ✅ **r314 已出货（spec 314，282/0.54.34 未抬版本）**：`AlbumPickerDialog` 逐项 `find` 改 `remember` 一次性建索引 + items 补 key；真机 500+ 图集场景的代码级优化，模拟器（5 图集）回归弹窗渲染 + FATAL 0，性能收益未在真机量 |
 | **R310 ✅** | ~~其它浏览页删除后实时刷新（B10）~~ | ✅ **r310 已出货（spec 310，281/0.54.33）**：r309 只改相册页一页 ⇒ 按跨页一致性硬规矩盘点，`QuarantineScreen:209` 已是正确范式、只有 `CollectionPages` 三页漏了。三页剔除提到 `items` 层；`cleanBacklog` 成功后回写 `proposed`（新增 `hidingQuarantinedNas`，失败时不摘除）。TDD +2 ⇒ GATE **962/0/0/8**、dex 238 不变、深浅像素一致、FATAL/ANR 0。⚠️ 行为无设备实测（红线） |
 | **R309 ✅** | ~~相册页删除后实时刷新~~ | ✅ **r309 已出货（spec 309，280/0.54.32）**：`handleDeleteImages` 就地剔除 `albumImages`，模拟器 `lq242` 探针实测删除后立即「5 张→4 张」 |
 | **R308 ✅** | ~~说明小字右边与右上图标对齐~~ | ✅ **r308 已出货（spec 308，279/0.54.31）**：用户报障 r307 只对齐了布局框。查出中文 `TextAlign.Justify` 无效（三页墨迹 995/993/520px vs 图标 1027px）⇒ 效果图 + 两问拍板（逐行两端对齐 / 末行短文案接受例外）。新增 `JustifySpacing` + `JustifiedNoteText`，`CollectionScreen` subtitle 一处换五页生效。像素实测 995→**1023px**、993→**1011px**、短句 520px 不变、末行 379px 不变；浅深一致、文字完整无裁切。TDD +8 ⇒ GATE **959/0/0/8**、dex 最高 238 不变、FATAL/ANR 0。⚠️ 字形尾留白仍差 4/16px |
@@ -1267,7 +1269,14 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
    uiautomator 偶尔吐 0 个节点要以截图为准、模拟器图库那张探针会反复弹「删除原位置的照片」⇒ 一律点**稍后处理**）。
 ---
 
-## 13. 交接时的即时状态（2026-11-10 01:2x · **r313 夜间轮 2 · 282/0.54.34 未抬版本**）
+## 13. 交接时的即时状态（2026-11-10 01:5x · **r314 夜间轮 3 · 282/0.54.34 未抬版本**）
+
+**✅ r314（夜间轮 3，2026-11-10）：归类弹窗封面组合期热点消除，出货 282 / 0.54.34 未抬版本**
+- 流畅度排查：主线程 IO / 主线程解码 / 缺 key 列表全仓扫——MonthDrilldownPicker、QuarantineThumbs、各主宫格全健康；实锤 `AlbumPickerDialog`（下滑归类弹窗）逐图集对全量 `allImages` 做 `find`，真机 500+ 图集 × 上万张 ≈ 每次打开 ~850 万次比较。
+- 修法：`remember(albums, allImages)` 一次 `filter+associateBy` 建封面索引 + `items` 补 key。GATE PASS **962/0/0/8**、dex **238** 不变；出货 `两清-r314-归类弹窗封面索引-0.54.34.apk`。
+- 模拟器回归：lq242→大图→下滑 ⇒ 弹窗渲染正常（无封面回退 emoji 与旧一致）、FATAL/ANR 0。⚠️ 性能收益未在真机量（模拟器仅 5 图集），代码级论证；spec 314。
+- 排查记录：AboutScreen `fetchLatestRelease` 死代码链维持前轮挂账不删（等真机验收关于页一并清理）。
+
 
 **✅ r313（夜间轮 2，2026-11-10）：项目文件夹无用文件清理，零代码改动、未出货**
 - **仓库剔除 11 个混入 git 的临时调试产物**（11-03/04 某轮 UI 调试遗留）：`d_deck.xml`、`w0–w3.xml`（uiautomator dump）、`m_s8.png`（截图）、`patch_main/ops/ops2/qa/qa2.js`（当时改 MainActivity 的 node 补丁脚本，改完即弃）。删前 grep docs/ + skills/ 零引用。
