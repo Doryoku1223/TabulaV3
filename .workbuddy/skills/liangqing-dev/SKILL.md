@@ -7,6 +7,14 @@ description: 两清（LiangQing）Android 相册整理 App 的开发交接与每
 
 **唯一真相源**：`docs/HANDOFF.md`（现状、雷区、待办）与 `docs/superpowers/specs/*.md`（需求原文、按编号的轮次记录）。本文件只做索引；与文档冲突时以文档为准并回头修文档。
 
+## 新 agent 接手 30 秒自检（跨 agent 切换必做）
+换 agent 会丢对话上下文，但**不会丢 git 仓库里的文件**。本文件、`gate.sh`、`tools/lq_*.py`、`docs/HANDOFF.md`、`.workbuddy/memory/` 都已入库且 `.gitignore` 明确放行；`.workbuddy-ai/`（本机智能体数据）与 `.shots/`（临时截图）不入库。
+1. `git pull`；确认当前任务**打开的是同一个仓库目录**（WorkBuddy 会话按 cwd 登记）。
+2. Read 本文件 + `docs/HANDOFF.md` 文首「换手第一屏」+ §0.2 + §8 + §13。
+3. `python tools/lq_env.py check --device emulator-5554` 验证设备/版本/工具可用。
+4. 自动发现入口 `.codebuddy/skills/liangqing-handoff/SKILL.md`（官方项目级技能目录）只做转发，**不复制规则**；若客户端没自动注入技能，按上面第 2 条手动 Read 即可，这是 100% 生效的兜底路径。
+5. 项目专有流程**不要**放 `~/.workbuddy/skills/`（用户级不随 git 走，跨设备要重装）。
+
 ## 触发后先做
 1. 分段读 HANDOFF 的 0.1 / 1 / 3.1 / 7.1 / 8 / 10 / 11 节（用 offset+limit，别整份灌进上下文）。
 2. `git log --oneline -10`、`git status --short`；`aapt2 dump badging` 核对最新包版本。
