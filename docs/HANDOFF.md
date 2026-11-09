@@ -4,7 +4,7 @@
 
 1. **这是什么**：个人用 Android 相册整理 App（`com.liangqing.photos`，代码基底 `com.tabula.v3`），手机滑动整理 + 删除双向镜像到家里极空间 NAS（WebDAV）+ 隔离区可放回。
 2. **他是谁**：唯一用户 + 唯一验收人。中文交流；会逐页挑视觉不一致；会审查你的输出——**没实测就直说没实测，"已修复"必须带截图 / bounds / 像素**。
-3. **现在在哪**：**282 / 0.54.34-liangqing**，GATE **962/0/0/8**，模拟器装 282；**真机装 281，282 未装（无线调试又掉线）**。最新两轮：**r311 修掉用户复测实锤的「相册删除→刷新→复活」**：相册页重建 albumImages 的两条路（DB 映射 + queryImageFromUri 直查 MediaStore）都没过回收站过滤，现加 `recycledKeys` 参数 + 重建后 `RecycleVisibility.hide` + keys 触发重过滤。模拟器端到端实测：删 3 张→刷新→不复活→冷启动仍隐藏→FATAL 0；**r312（夜间轮 1）**：FilterChipMenu 死代码清理（69 行 + 3 孤儿 import，遗留挂账销账；单测改钉 `DurationBucket.label`）。细节 §0.1 + §13，欠账 §0.2 + §8。**等用户复测**。**r313（夜间轮 2）**：项目文件夹无用文件清理——仓库剔除 11 个混入的 UI dump / patch 脚本，tmp_scan 8.1G→50M（旧 dexdump），磁盘共释放约 8.6G；零代码改动，未抬版本未出货。**r314（夜间轮 3）**：归类弹窗（AlbumPickerDialog）封面查找从逐项 find 改一次性建索引——真机 500+ 图集 × 上万张图的组合期热点；模拟器弹窗回归 + FATAL 0，出货 282 未抬版本。**r315（夜间轮 4）**：相册重建链路（DB 映射+缺项直查 MediaStore）整体挪 `Dispatchers.IO`——原来整段 binder IPC 跑主线程；模拟器重建路径回归 + FATAL 0，出货 282 未抬版本。**定时任务已改每 5 分钟巡检+忙判定（上轮一结束就接上）**。
+3. **现在在哪**：**282 / 0.54.34-liangqing**，GATE **962/0/0/8**，模拟器装 282；**真机装 281，282 未装（无线调试又掉线）**。最新两轮：**r311 修掉用户复测实锤的「相册删除→刷新→复活」**：相册页重建 albumImages 的两条路（DB 映射 + queryImageFromUri 直查 MediaStore）都没过回收站过滤，现加 `recycledKeys` 参数 + 重建后 `RecycleVisibility.hide` + keys 触发重过滤。模拟器端到端实测：删 3 张→刷新→不复活→冷启动仍隐藏→FATAL 0；**r312（夜间轮 1）**：FilterChipMenu 死代码清理（69 行 + 3 孤儿 import，遗留挂账销账；单测改钉 `DurationBucket.label`）。细节 §0.1 + §13，欠账 §0.2 + §8。**等用户复测**。**r313（夜间轮 2）**：项目文件夹无用文件清理——仓库剔除 11 个混入的 UI dump / patch 脚本，tmp_scan 8.1G→50M（旧 dexdump），磁盘共释放约 8.6G；零代码改动，未抬版本未出货。**r314（夜间轮 3）**：归类弹窗（AlbumPickerDialog）封面查找从逐项 find 改一次性建索引——真机 500+ 图集 × 上万张图的组合期热点；模拟器弹窗回归 + FATAL 0，出货 282 未抬版本。**r315（夜间轮 4）**：相册重建链路（DB 映射+缺项直查 MediaStore）整体挪 `Dispatchers.IO`——原来整段 binder IPC 跑主线程；模拟器重建路径回归 + FATAL 0，出货 282 未抬版本。**r316（夜间轮 5）**：实况播放数据源 `openFileDescriptor` 挪 IO（r315 同类主线程 IPC）；主线程 IO 扫描收口；出货 282 未抬版本。**定时任务：排程在走但 dispatch 从未执行（runCount 恒 1），已删掉重建为 automation-7eb59c95（每 5 分钟巡检+忙判定）**。
 4. **每轮的固定动作**：改 → **轻量五步**（用户 2026-11-09 拍板取代原「七件套」，详见 `.workbuddy/skills/liangqing-dev/SKILL.md`：一次全量 gate → `tools/lq_ship.py` 产物三件套 → 文档瘦身 → 一次 commit → 不入库临时产物）。**旧 APK 一律不删**；历史七件套细节见 §3 末尾。
 5. **三条红线**：NAS 凭据不入仓库不入日志（**别 cat `shared_prefs/liangqing-nas.xml`**）；真机照片一律不碰、删除类实验只动自建 `lq-*` / `zz-lq-*` 探针；**模拟器绝不 `-wipe-data`**。
 6. **最容易翻车的一条**：引用本文档里任何"某处仍是坏的 / 某个数字是 X"之前，**当场重新量一次**（r265 就吃过这个亏，见 §10 第 16 条）。
@@ -410,6 +410,7 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 ## 4. 版本与产物
 
 - 当前：`versionCode = 282`，`versionName = "0.54.34-liangqing"`（r146 起包内版本与文件名重新对上，见 3.1）
+- ✅ **r316 已于 2026-11-10 出货**：`两清-r316-实况播放数据源挪IO-0.54.34.apk`（69,373,337 B，md5 `b8a58ec5bb40b4baba9ed08c8f477b84`，spec 316）· MotionPhotoDataSource openFileDescriptor 挪 Dispatchers.IO；未抬版本（线程等价改写）。
 - ✅ **r315 已于 2026-11-10 出货**：`两清-r315-相册重建挪IO-0.54.34.apk`（69,373,337 B，md5 `393808e4fc18e74315e649f1c8a3fe1b`，spec 315）· 相册重建链路（binder IPC）挪 Dispatchers.IO；未抬版本（线程等价改写）。
 - ✅ **r314 已于 2026-11-10 出货**：`两清-r314-归类弹窗封面索引-0.54.34.apk`（69,373,337 B，md5 `d8525f8815f01ab3fb2a963fc34c98d0`，spec 314）· 归类弹窗封面查找 O(相册×图)→O(图) 建索引 + items 补 key；未抬版本（性能等价改写）。
 - ✅ **r311 已于 2026-11-09 出货**：`两清-r311-相册删除刷新复活修复-0.54.34.apk`（spec 311）· **用户复测实锤的「相册删除→刷新→复活」修复**：相册页重建 albumImages 的两条路（`getMediaByBucket` DB 缓存 + `queryImageFromUri` 直查 MediaStore）都没过回收站过滤——加 `recycledKeys` 参数、重建后 `RecycleVisibility.hide`、keys 触发重过滤。模拟器端到端：删 3 张→刷新不复活→冷启动仍隐藏→FATAL 0；探针删净。GATE 962/0/0/8、dex 238。**真机掉线未装 282**。
@@ -780,6 +781,7 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 
 | # | 事项 | 说明 / 前置条件 |
 |---|---|---|
+| **R316 ✅** | ~~实况播放数据源主线程 IPC~~ | ✅ **r316 已出货（spec 316，282/0.54.34 未抬版本）**：`MotionPhotoDataSource` 构造挪 `Dispatchers.IO` + 无效源立即 close；模拟器冒烟 FATAL 0；实况播放未端到端复现（无现成素材），机械线程平移 + 编译兜底。**主线程 IO 扫描至此收口** |
 | **R315 ✅** | ~~相册重建主线程 binder IPC~~ | ✅ **r315 已出货（spec 315，282/0.54.34 未抬版本）**：r311 的重建链路（DB 映射+缺项直查 MediaStore）整体挪 `Dispatchers.IO`，状态回写留主线程，取消语义不变；模拟器重建路径回归 + FATAL 0，改善未在真机量 |
 | **R314 ✅** | ~~归类弹窗卡顿（组合期 O(相册×图) 封面扫描）~~ | ✅ **r314 已出货（spec 314，282/0.54.34 未抬版本）**：`AlbumPickerDialog` 逐项 `find` 改 `remember` 一次性建索引 + items 补 key；真机 500+ 图集场景的代码级优化，模拟器（5 图集）回归弹窗渲染 + FATAL 0，性能收益未在真机量 |
 | **R310 ✅** | ~~其它浏览页删除后实时刷新（B10）~~ | ✅ **r310 已出货（spec 310，281/0.54.33）**：r309 只改相册页一页 ⇒ 按跨页一致性硬规矩盘点，`QuarantineScreen:209` 已是正确范式、只有 `CollectionPages` 三页漏了。三页剔除提到 `items` 层；`cleanBacklog` 成功后回写 `proposed`（新增 `hidingQuarantinedNas`，失败时不摘除）。TDD +2 ⇒ GATE **962/0/0/8**、dex 238 不变、深浅像素一致、FATAL/ANR 0。⚠️ 行为无设备实测（红线） |
@@ -1271,7 +1273,13 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
    uiautomator 偶尔吐 0 个节点要以截图为准、模拟器图库那张探针会反复弹「删除原位置的照片」⇒ 一律点**稍后处理**）。
 ---
 
-## 13. 交接时的即时状态（2026-11-10 02:0x · **r315 夜间轮 4 · 282/0.54.34 未抬版本**）
+## 13. 交接时的即时状态（2026-11-10 02:1x · **r316 夜间轮 5 · 282/0.54.34 未抬版本**）
+
+**✅ r316（夜间轮 5，2026-11-10）：实况播放数据源挪 IO + 主线程 IO 扫描收口，出货 282 / 0.54.34 未抬版本**
+- `MotionPhotoPlayer` 的 `MotionPhotoDataSource` 构造（`openFileDescriptor` = binder IPC）从 LaunchedEffect 主线程挪 `Dispatchers.IO`；无效数据源改立即 close 不赋状态。GATE PASS **962/0/0/8**、dex **238** 不变、出货 `两清-r316-实况播放数据源挪IO-0.54.34.apk`；模拟器冒烟 FATAL 0。⚠️ 实况播放未端到端复现（无现成素材，r277 探针已清），机械线程平移 + 编译兜底，spec 316 如实标注。
+- **主线程 IO 扫描收口**：剩余 `openInputStream` 全在 GenieEffect（r207 有意保留清单）与 QuarantineThumbs（已 IO）；`fetchLatestRelease` 死代码链维持前轮挂账。
+- **⚠️ 自动化排障（用户报「自动任务没有运行」）**：旧 automation-8b94d222 排程器活着（nextRunAt 正常推进）但 **runCount 自创建起恒为 1、lastRunAt 停在 23:51**——定时触发的 dispatch 一次都没真正执行过。已删掉重建为 **automation-7eb59c95**（同 prompt：每 5 分钟巡检+忙判定，07:00 自停），runCount 从 0 起步观察。**晨起请看 CronList 的 runCount 是否在涨；若仍不涨，说明派发层问题在宿主侧（如会话忙时调度被抑制），夜间连续性只能靠会话内循环兜底**。
+
 
 **✅ r315（夜间轮 4，2026-11-10）：相册重建链路挪 IO，出货 282 / 0.54.34 未抬版本**
 - r311 修复的相册重建链路（DB 映射 + 缺项 `queryImageFromUri` 直查 MediaStore）整段跑在 LaunchedEffect 主线程上下文——`ContentResolver.query` 是 binder IPC，缺项多的相册进页/刷新逐批（50/批）主线程 IPC = 掉帧源。

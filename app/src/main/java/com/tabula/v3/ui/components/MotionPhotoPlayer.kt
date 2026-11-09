@@ -16,6 +16,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.viewinterop.AndroidView
 import com.tabula.v3.data.model.MotionPhotoInfo
 import java.io.FileInputStream
@@ -43,16 +45,21 @@ fun MotionPhotoPlayer(
         mediaPlayer.reset()
         isPrepared = false
         dataSource?.close()
-        dataSource = MotionPhotoDataSource(
-            context = context,
-            uri = imageUri,
-            videoStart = motionInfo.videoStart,
-            videoLength = motionInfo.videoLength
-        )
-        val source = dataSource
-        if (source == null || !source.isValid) {
+        // r316：openFileDescriptor 是 binder IPC，原来在 LaunchedEffect 的主线程上下文里开——
+        // 挪到 Dispatchers.IO，数据源回写留主线程（r315 同款）。
+        val source = withContext(Dispatchers.IO) {
+            MotionPhotoDataSource(
+                context = context,
+                uri = imageUri,
+                videoStart = motionInfo.videoStart,
+                videoLength = motionInfo.videoLength
+            )
+        }
+        if (!source.isValid) {
+            source.close()
             return@LaunchedEffect
         }
+        dataSource = source
         mediaPlayer.setDataSource(source)
         mediaPlayer.setSurface(targetSurface)
         mediaPlayer.isLooping = true

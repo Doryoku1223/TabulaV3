@@ -6855,3 +6855,11 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **门禁**：GATE PASS **962/0/0/8**、dex 最高 **238**（AlbumViewScreenKt 238 不变）、`两清-r315-相册重建挪IO-0.54.34.apk`（69,373,337 B，md5 393808e4fc18e74315e649f1c8a3fe1b）。
 - **验证（模拟器 282+r315，浅色）**：冷启动→图库→lq242 ⇒ 相册 4 张正常渲染（重建路径端到端）+ FATAL/ANR 0。⚠️ 掉帧改善未在真机量（模拟器缺项少），代码级论证；spec 315。
 - **自动化改进（同轮）**：夜间 cron 从「每 30 分钟一跳」改「**每 5 分钟巡检 + 忙判定**」（工作区脏=上轮在跑⇒空转；提交 <4 分钟⇒空转；脏超 40 分钟=异常中断⇒stash 留证后收殓续轮）——上一轮结束最多 5 分钟接上，不断档。
+
+## 316（2026-11-10）r316 / 实况播放数据源挪 IO（282/0.54.34，未抬版本）
+
+- **来路**：夜间轮 5，主线程 IO 扫描续（r315 同类）。`MotionPhotoPlayer` 的 `MotionPhotoDataSource` 构造在 `LaunchedEffect` 主线程上下文里调 `contentResolver.openFileDescriptor`（binder IPC + 磁盘），点开实况照片瞬间主线程阻塞。
+- **修法**：数据源构造包 `withContext(Dispatchers.IO)`；顺带把「无效数据源仍赋给状态、靠下次 dispose 兜底」改为**立即 close + 不赋值**（泄漏面更小，close 对 null channel 安全）。播放链路 `prepareAsync` 本就异步，未动。
+- **门禁**：GATE PASS **962/0/0/8**、dex 最高 **238** 不变、`两清-r316-实况播放数据源挪IO-0.54.34.apk`（69,373,337 B，md5 b8a58ec5bb40b4baba9ed08c8f477b84）。
+- **验证**：模拟器装 r316 冷启动 FATAL/ANR 0（冒烟）。⚠️ 实况播放路径未端到端复现（模拟器无现成实况素材，r277 探针已清）；改动是机械线程平移 + 编译/单测兜底，spec 如实标注。
+- **排查全景（夜间 3–5 轮）**：主线程 IO/解码/缺 key 扫描至此收口——剩余 `openInputStream` 全在 GenieEffect（r207 有意保留清单）与 QuarantineThumbs（已 Dispatchers.IO）；`fetchLatestRelease` 死代码链维持挂账。
