@@ -6241,3 +6241,37 @@ dump 读到「全局 / 图集 / 时间 / NAS / 筛选 / 已扫 13325 项 / 重�
 **⚠️ 设备验证缺口（如实标注，未目视）**：本轮改的是**远端查看器解码管线**，触发条件 = 远端条目（`entry.localUri == null` 且带 authHeader）。模拟器四清单 0 项、手机图集本地图走 Coil 分支（`entry.localUri != null` 直接 return，不进本管线）⇒ **模拟器无法构图该路径**；真机离线（`adb devices` 只剩 emulator-5554）。故**「清晰度变好」无设备目视证据**，只有单测（硬封顶数学）+ 代码路径核对。需真机 + 真实 NAS 大图复验：中间帧更清、原图 3072 封顶且**大图不 OOM**（重点观察 5000px+ 原图）。连真 NAS 一律只读，不点任何隔离/删除/清空。
 
 **剩余挂账**：r298 文末 3.5 项剩 3 项（第 2 回收站弹窗简化需先出方案给用户选 / 第 4 图库卡顿先量 `dumpsys gfxinfo` 基线 / 第 8 远端手势 NAS 删除红线单独一轮）；**B1** 真机补装 271（263–271 全未装）；D 组 dormant 清理候选（SystemAlbum 系）见 r299。
+
+## 301（2026-11-09）r301 / 回收站删除弹窗三层压到两层（方案 A）（272/0.54.24-liangqing）
+
+**来路**：r298 用户 8 项报障第 2 项「App 回收站删除照片/清空回收站需要点击的弹窗太多，能否简化」。r301 提案轮先出方案 + 可点原型（提交 `17c750a`，代码零改动，`docs/RECYCLE-DIALOG-SIMPLIFY-PLAN-2026-11-09.md` + `docs/recycle-dialog-prototype.html`），用户看后回「**就按照推荐的来**」⇒ 方案 A。开工基线 HEAD `17c750a`、271/0.54.23、GATE 915/0/0/8。
+
+**改造前实测（三层串联，不是 bug）**：
+- 页面层：单张 `RecycleBinScreen.kt:610`、清空 `:581`（含 r147 分相册明细）；**批量 `:276` 没有这一层**。
+- 全局层：`pendingTrashChoice`（`MainActivity.kt:465` 声明、`:1401-1405` 三入口写入、`:2112` AlertDialog 唯一消费点；全仓库只有回收站用）。
+- 系统层：`MediaStore.createDeleteRequest`（小米链路由 `SystemTrashStyle` 决定，非小米 SYSTEM 分支走 `createTrashRequest`）——Android 强制，去不掉。
+- 确认次数：单张 **3** / 批量 **2** / 清空 **3**，且三入口不一致。
+
+**改动**：
+- 新增纯函数 `TrashConfirmCopy`（`com.tabula.v3.ui.screens`）：`DESTINATION`（「照片会进系统相册的「最近删除」，30 天内还能找回。」）、`FREE_SPACE`（「要真正释放空间，之后还要在系统相册的「最近删除」里再删一次。」）、`singleBody()`、`batchTitle(count)`、`batchBody(count)`、`clearBody(images)`（内部复用 `RecycleClearSummary.lines`，明细为空不留空行）。全局层被砍前，它那句「要真正释放空间…」是唯一增量信息，先收进来再删层。
+- `RecycleBinScreen`：新增 `pendingBatchDelete` 状态；`deleteSelected()` 不再直接回调，改为先写状态；新增第 3 个 `TabulaDialog`（标题「移入系统最近删除（N 项）」）；单张/清空文案改为调 `TrashConfirmCopy`。
+- `MainActivity`：删 `pendingTrashChoice` 状态与 `:2112` 的全局 `AlertDialog`；`onPermanentDelete` / `onPermanentDeleteBatch` / `onClearAll` 三个回调直连 `commitTrashDelete(..., TrashDestination.SYSTEM)`。`commitTrashDelete` 与系统链路**一行未动**；其它页面零改动（`pendingTrashChoice` 只回收站用）。
+
+**结果**：单张 3→**2**、批量 2→**2**、清空 3→**2**，三入口行为一致；去向 + 30 天 + 释放空间提示三处同源；清空仍保留分相册明细（r147）；护栏一个没少（应用内仍有一次可取消的确认 + 系统框）。
+
+**TDD**：`TrashConfirmCopyTest` 6 条（三处都含去向与释放空间句 / 单张措辞 / 批量标题正文带项数 / 清空保留明细且逐行出现 / 六相册时折叠行「另有 4 个相册 · 4 项」/ 空列表无明细行）→ 先红（`Unresolved reference 'TrashConfirmCopy'`）→ 实现 → 绿。
+
+**门禁 / 产物**：完整 `gate.sh` **PASS 921/0/0/8**（915+6）、`aapt2` 包内 **272/0.54.24-liangqing**、根目录 `两清-r301-回收站弹窗两层-0.54.24.apk`（67MB，旧包不删）。全量 18 个 dex `dexdump -d`：最高 **`DeckScreenKt` 239 不变**（<250，余 16）；本轮动的 `RecycleBinScreenKt` **149**、新文件 `TrashConfirmCopy` **25**。（口径：dexdump 打印的 4 位十六进制原值。）
+
+**设备实测（模拟器 `tdashcam_phone` · 272）**：
+- **清空**：7 项 → 页面弹窗「把回收站里这 7 项移入系统相册的「最近删除」？」+ 明细 `Camera · 2 项 / lqb178 · 2 项 / 另有 3 个相册 · 3 项`（合计 7，守恒）+ 两句新提示 → 点「清空」**直接**弹系统框（MediaProvider「Allow 两清 to move 7 items to trash?」，**没有**中间全局层）→ 点 Deny → 回到回收站仍 7 项、明细不变。
+- **批量**：长按 1 项进多选（「已选 1 项」）→ 底栏「彻底删除」→ 页面弹窗「移入系统最近删除（1 项）」+ 新文案 → 确认 → 系统框「Allow 两清 to move this photo to trash?」→ Deny。
+- **单张**：查看器「3 / 7」→ 底栏「彻底删除」→ 页面弹窗「移入系统最近删除」+ 新文案 → 确认 → 系统框 `zz-b1.jpg` → **Allow** → 账本 7→6（`recycle_bin.json` 实测）、查看器变「3 / 6」、`FATAL EXCEPTION` / `ANR in com.liangqing` **0**。
+- **深色**：清空弹窗深色卡片 + 可读文字 + 红色「清空」，明细与两句提示完整（`.shots/r301_dark_clear_dialog.png`）。验完主题已切回浅色（`theme_mode=LIGHT` 实测）。
+- 截图：`.shots/r301_clear_dialog.png` / `r301_clear_system.png` / `r301_batch_dialog.png` / `r301_batch_system.png` / `r301_single_dialog.png` / `r301_single_system.png` / `r301_dark_clear_dialog.png`。
+
+**环境插曲（记录给下一手）**：模拟器本轮**两次自行退出**——`adb devices` 空、`tasklist` 零 qemu；emu 日志尾部是「Wait for emulator … shutdown gracefully before kill」+「Saving snapshot」，**不是** r299 那种 `RenderEngine` SIGABRT 循环。按 r299 的办法用 `-gpu swiftshader_indirect` 重启（**未 `-wipe-data`**），数据核对无丢失（账本 6 项、探针目录完好）。主题切回浅色是在 app `force-stop` 后用 `run-as com.liangqing.photos sed -i` 改 `shared_prefs/tabula_prefs.xml` 的 `theme_mode`（未 cat 任何 NAS 凭据文件）。
+
+**红线**：只真删了模拟器探针 `zz-b1.jpg` 一个（前后均核对账本；未碰真机照片）；未连 NAS、未执行任何 NAS 侧操作；系统框另外两次都只点 Deny；账本从开工前备份还原（并剔除已删的 `zz-b1`，避免复活死条目）。
+
+**剩余挂账**：U2 图库进浏览页卡顿（需真机 `dumpsys gfxinfo` 基线，模拟器 15 张图复现不了）、U4 远端查看器手势（NAS 删除红线，单独一轮带护栏）、r300 大图清晰度**仍未目视**、A5/A6 等用户拍板、D 组 dormant 清理、**B1** 真机补装 272（263–272 全未装）。

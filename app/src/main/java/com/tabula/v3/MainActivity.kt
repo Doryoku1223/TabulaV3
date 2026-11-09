@@ -461,9 +461,6 @@ fun TabulaApp(
     // r232：软删后的一行撤销条；null = 没有待撤销的动作。
     var undoableSoftDelete by remember { mutableStateOf<List<ImageFile>?>(null) }
 
-    // 回收站「彻底删除」的去向选择弹窗；null = 未打开。
-    var pendingTrashChoice by remember { mutableStateOf<List<ImageFile>?>(null) }
-
     // 软删的照片**文件仍在 MediaStore 里**，所以每个列表都必须先减掉回收站中的项 ——
     // 否则用户看到的就是"删了又回来了"。此前牌堆上滑只改内存、没有这层过滤，
     // 重启或刷新后照片会重新出现在牌堆和相册里（这次一起补上）。
@@ -1396,13 +1393,16 @@ fun TabulaApp(
                 // r232：与删除后的「撤销」同一条链路（原先这里自己写了一份回滚逻辑）。
                 restoreSoftDeleted(listOf(image))
             },
-            // 三个删除入口都不再直接删，统一先弹「去向」选择：
-            // 软删之后文件一直留在手机上，去向必须由用户此刻决定，不能由设置页替他决定。
-            onPermanentDelete = { image -> pendingTrashChoice = listOf(image) },
-            onPermanentDeleteBatch = { images -> pendingTrashChoice = images },
+            // r301：去向固定的场景（移入系统最近删除）原本还要在全局层再确认一次，与页面层
+            // 重复；现改为三个入口各自在页面确认后直接进系统框（系统框是 Android 强制的）。
+            onPermanentDelete = { image ->
+                commitTrashDelete(listOf(image), TrashDestination.SYSTEM)
+            },
+            onPermanentDeleteBatch = { images ->
+                commitTrashDelete(images, TrashDestination.SYSTEM)
+            },
             onClearAll = {
-                val imagesToDelete = deletedImages
-                pendingTrashChoice = imagesToDelete
+                commitTrashDelete(deletedImages, TrashDestination.SYSTEM)
             },
             onNavigateBack = {
                 currentScreen = AppScreen.DECK
@@ -2108,34 +2108,6 @@ fun TabulaApp(
             foregroundContent = foregroundContent ?: {}
         )
         
-        // ========== 回收站「彻底删除」的去向选择 ==========
-        pendingTrashChoice?.let { targets ->
-            androidx.compose.material3.AlertDialog(
-                onDismissRequest = { pendingTrashChoice = null },
-                title = { Text("移入系统最近删除（${targets.size} 项）") },
-                text = {
-                    Text(
-                        "系统会再弹一次确认框。照片会进系统相册的「最近删除」，30 天内还能找回。\n\n" +
-                            "要真正释放空间，之后在系统相册的「最近删除」里再删一次。"
-                    )
-                },
-                confirmButton = {
-                    androidx.compose.material3.TextButton(
-                        onClick = {
-                            val chosen = targets
-                            pendingTrashChoice = null
-                            commitTrashDelete(chosen, TrashDestination.SYSTEM)
-                        }
-                    ) { Text("移入系统最近删除") }
-                },
-                dismissButton = {
-                    androidx.compose.material3.TextButton(
-                        onClick = { pendingTrashChoice = null }
-                    ) { Text("取消") }
-                }
-            )
-        }
-
         // ========== 原图删除提醒对话框 ==========
         if (showSourceImageDeletionDialog) {
             SourceImageDeletionDialog(

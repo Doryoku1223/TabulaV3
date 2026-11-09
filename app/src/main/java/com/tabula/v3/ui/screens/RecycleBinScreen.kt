@@ -181,6 +181,9 @@ fun RecycleBinScreen(
     
     // 单项删除确认
     var imageToDelete by remember { mutableStateOf<ImageFile?>(null) }
+
+    // r301：批量彻底删除的页面确认（此前批量直接跳到全局去向层，三个入口不一致）
+    var pendingBatchDelete by remember { mutableStateOf<List<ImageFile>?>(null) }
     
     // 帮助提示对话框
 
@@ -278,7 +281,8 @@ fun RecycleBinScreen(
             deletedImages.find { it.key == key }
         }
         if (imagesToDelete.isNotEmpty()) {
-            onPermanentDeleteBatch(imagesToDelete)
+            // r301：先弹页面确认（与单张 / 清空同一条），确认后才交给系统框。
+            pendingBatchDelete = imagesToDelete
         }
         isSelectionMode = false
         selectedImages = emptySet()
@@ -582,19 +586,13 @@ fun RecycleBinScreen(
     if (showClearDialog) {
         // 按下"清空"前先说清这堆东西来自哪些相册（回收站是混装抽屉，不分相册就看不出丢了什么）。
         // 明细最多三行，超出的折叠成"另有 N 个相册"，项数守恒由 RecycleClearSummaryTest 守着。
-        val breakdown = remember(deletedImages) { RecycleClearSummary.lines(deletedImages) }
+        // r301：文案与另两个入口同源（`TrashConfirmCopy`）——去向 + 分相册明细 + 释放空间提示。
+        val body = remember(deletedImages) { TrashConfirmCopy.clearBody(deletedImages) }
         TabulaDialog(
             title = "清空回收站",
             // 文案必须跟真实去向一致：现在这些照片是**移入系统相册的「最近删除」**（30 天内可捞回），
             // 不是"无法撤销"。旧文案写"彻底删除、无法撤销"，会让人以为点下去就没了。
-            text = buildString {
-                append("把回收站里这 ${deletedImages.size} 项移入系统相册的「最近删除」？")
-                if (breakdown.isNotEmpty()) {
-                    append("\n\n")
-                    append(breakdown.joinToString("\n"))
-                }
-                append("\n\n之后 30 天内还能在系统相册里恢复。")
-            },
+            text = body,
             confirmText = "清空",
             cancelText = "取消",
             isDestructive = true,
@@ -610,7 +608,7 @@ fun RecycleBinScreen(
     if (imageToDelete != null) {
         TabulaDialog(
             title = "移入系统最近删除",
-            text = "要允许两清把这张照片移入系统相册的「最近删除」吗？30 天内还能捞回。",
+            text = TrashConfirmCopy.singleBody(),
             confirmText = "删除",
             cancelText = "取消",
             isDestructive = true,
@@ -624,6 +622,22 @@ fun RecycleBinScreen(
                 imageToDelete = null
             },
             onDismiss = { imageToDelete = null }
+        )
+    }
+
+    // 3. 批量彻底删除确认（r301：三个入口统一在页面层确认一次，再去系统框）
+    pendingBatchDelete?.let { targets ->
+        TabulaDialog(
+            title = TrashConfirmCopy.batchTitle(targets.size),
+            text = TrashConfirmCopy.batchBody(targets.size),
+            confirmText = "删除",
+            cancelText = "取消",
+            isDestructive = true,
+            onConfirm = {
+                onPermanentDeleteBatch(targets)
+                pendingBatchDelete = null
+            },
+            onDismiss = { pendingBatchDelete = null }
         )
     }
 }
