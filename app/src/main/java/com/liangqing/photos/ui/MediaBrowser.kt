@@ -66,6 +66,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tabula.v3.ui.theme.LqFont
@@ -579,7 +580,17 @@ internal fun SelectionBadge(selected: Boolean, modifier: Modifier) {
  * `textColor` 现在是图标着色来源，签名不变，所有调用点一行都不用改。
  */
 @Composable
-fun ViewModeToggle(current: MediaViewMode, textColor: Color, onChange: (MediaViewMode) -> Unit) {
+fun ViewModeToggle(
+    current: MediaViewMode,
+    textColor: Color,
+    /**
+     * r303（用户 2026-11-09）：「切换图标太大了」，要与所在顶栏的其他图标同尺寸。
+     * 传**同一行 Material 图标所在的盒子尺寸**（回收站/四清单 20dp、手机图集页 24dp），
+     * ModeIcon 内部再按 Material 的 83% 光学尺寸内缩，视觉上才会和旁边图标一样大。
+     */
+    iconSize: Dp = 20.dp,
+    onChange: (MediaViewMode) -> Unit
+) {
     val context = LocalContext.current
     Box(
         Modifier
@@ -595,7 +606,7 @@ fun ViewModeToggle(current: MediaViewMode, textColor: Color, onChange: (MediaVie
             .semantics { contentDescription = ViewModeTogglePolicy.contentDescription(current) },
         contentAlignment = Alignment.Center
     ) {
-        ModeIcon(current, textColor)
+        ModeIcon(current, textColor, iconSize)
     }
 }
 
@@ -605,50 +616,54 @@ fun ViewModeToggle(current: MediaViewMode, textColor: Color, onChange: (MediaVie
  * 不引入 `material-icons-extended`。
  */
 @Composable
-private fun ModeIcon(mode: MediaViewMode, tint: Color) {
-    // r298：与同一行 Material Icon 的默认尺寸一致（24dp），不再是白框里那枚 18dp 小图。
-    Canvas(Modifier.size(24.dp)) {
-        val s = size.minDimension
-        val gap = s * 0.12f
-        val radius = CornerRadius(s * 0.08f)
-        when (mode) {
-            MediaViewMode.GRID -> {
-                val cell = (s - gap) / 2f
-                for (row in 0..1) {
-                    for (col in 0..1) {
+private fun ModeIcon(mode: MediaViewMode, tint: Color, iconSize: Dp) {
+    // r303：Material 图标在 iconSize 盒子里只画到约 83%（四周留白），自绘图形原先铺满整盒
+    // 24dp ⇒ 视觉比旁边图标大一圈（用户报「切换图标太大了」）。这里画在 83% 的内盒里，
+    // 外盒仍由 34dp 点击区保证好点。
+    Box(Modifier.size(iconSize), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(iconSize * 0.83f)) {
+            val s = size.minDimension
+            val gap = s * 0.12f
+            val radius = CornerRadius(s * 0.08f)
+            when (mode) {
+                MediaViewMode.GRID -> {
+                    val cell = (s - gap) / 2f
+                    for (row in 0..1) {
+                        for (col in 0..1) {
+                            drawRoundRect(
+                                color = tint,
+                                topLeft = Offset(col * (cell + gap), row * (cell + gap)),
+                                size = Size(cell, cell),
+                                cornerRadius = radius
+                            )
+                        }
+                    }
+                }
+                MediaViewMode.LIST -> {
+                    val rowH = (s - gap) / 2f
+                    val boxW = s * 0.32f
+                    val lineX = boxW + gap
+                    for (row in 0..1) {
+                        val top = row * (rowH + gap)
                         drawRoundRect(
                             color = tint,
-                            topLeft = Offset(col * (cell + gap), row * (cell + gap)),
-                            size = Size(cell, cell),
+                            topLeft = Offset(0f, top),
+                            size = Size(boxW, rowH),
+                            cornerRadius = radius
+                        )
+                        drawRoundRect(
+                            color = tint,
+                            topLeft = Offset(lineX, top + rowH * 0.16f),
+                            size = Size(s - lineX, rowH * 0.24f),
+                            cornerRadius = radius
+                        )
+                        drawRoundRect(
+                            color = tint.copy(alpha = 0.55f),
+                            topLeft = Offset(lineX, top + rowH * 0.58f),
+                            size = Size((s - lineX) * 0.72f, rowH * 0.20f),
                             cornerRadius = radius
                         )
                     }
-                }
-            }
-            MediaViewMode.LIST -> {
-                val rowH = (s - gap) / 2f
-                val boxW = s * 0.32f
-                val lineX = boxW + gap
-                for (row in 0..1) {
-                    val top = row * (rowH + gap)
-                    drawRoundRect(
-                        color = tint,
-                        topLeft = Offset(0f, top),
-                        size = Size(boxW, rowH),
-                        cornerRadius = radius
-                    )
-                    drawRoundRect(
-                        color = tint,
-                        topLeft = Offset(lineX, top + rowH * 0.16f),
-                        size = Size(s - lineX, rowH * 0.24f),
-                        cornerRadius = radius
-                    )
-                    drawRoundRect(
-                        color = tint.copy(alpha = 0.55f),
-                        topLeft = Offset(lineX, top + rowH * 0.58f),
-                        size = Size((s - lineX) * 0.72f, rowH * 0.20f),
-                        cornerRadius = radius
-                    )
                 }
             }
         }

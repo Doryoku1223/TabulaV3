@@ -6307,3 +6307,34 @@ dump 读到「全局 / 图集 / 时间 / NAS / 筛选 / 已扫 13325 项 / 重�
 **红线**：未连 NAS、未碰真机照片、未改账本/偏好。
 
 **剩余挂账**：U2（需真机 gfxinfo 基线）、U4（NAS 删除红线，单独一轮带护栏）、r300 大图清晰度仍未目视、A5/A6 等用户拍板、**B1 真机补装 273**（263–273 全未装）。
+
+## 303（2026-11-09）r303 / 浏览页滚动条随页同步 + 行程端点落在首/末行中线 + 切换图标收敛（274/0.54.26-liangqing）
+
+**来路**：用户四项报障（同一条消息）：① 宫格/列表切换图标太大、不协调，回收站浏览页要与顶栏其它图标同尺寸、图库浏览页要与最右「⋯」同尺寸；② 浏览页滚动条要随手指滑动页面**精确同步**上下；③ 滚动条行程顶部到**第一行图片高度的中间**、底部到**最后一行图片高度的中间**；④「目前滚动的高度太矮了」（③④ 是同一件事的两面）。开工基线 HEAD `8d65ecb`、273/0.54.25、GATE 914/0/0/8。
+
+**① 切换图标收敛（7 页共用一处改）**：
+- `MediaBrowser.kt`：`ViewModeToggle` 增 `iconSize: Dp = 20.dp`；`ModeIcon` 在 `iconSize × 0.83` 的内盒里绘制（Material 字形自带光学留白，按外框给满会显得比同排图标壮一圈），点击区仍 **34dp** 不变。
+- 相册浏览页先试 24dp（实测 52px，与「⋯」41px 差距仍大）⇒ 回落到默认 20dp。**没有一个调用点需要单独传参**。
+
+**②③ 滚动条同步 + 行程端点**：
+- 新增纯函数 `app/src/main/java/com/tabula/v3/ui/components/ScrollbarProgress.kt`：`fraction(firstIndex, firstOffsetPx, itemHeightPx, totalItems, visibleItems)`，分母是 `totalItems - visibleItems`（列表滚到底时 `firstVisible` 恰为 `total - visible`，用它当分母，拇指末端才与末行对齐），`itemHeightPx <= 0` / `total <= visible` 时返回 0（防除零）。
+- `MonthTimelineRail.kt`：新增 `progress: Float = 0f`，拇指位置 = `track × progress`（拖动时仍用 `dragFrac` 抢占），位移走 `Modifier.offset { IntOffset(0, (trackPx * frac).roundToInt()) }` —— 在 **layout 阶段**读取，逐帧跟手，不靠重组；配 `rememberUpdatedState(progress)` 避免旧闭包。
+- `AlbumViewScreen.kt`：`railItemHeightPx`（宫格取 key 以 `t-` 开头的项，绕开比图片矮的分组标题 `h-*`）+ `railProgress`（`derivedStateOf`，读 `gridState`）+ `railHalfRow`；rail 的 `padding` 由写死的 `top=60.dp / bottom=240.dp` 改成**内容 padding + 半行高**（`4.dp + railHalfRow` / `navBarHeight + 64.dp + railHalfRow`）⇒ 行程两端正好落在首行 / 末行中线。
+- `CollectionScreen.kt`：同样把 `railProgress` 传给 rail（该页 rail 两种模式都渲染，故 `if (viewMode == LIST) listState else gridState`）。
+- **中途发现并收掉的一处死代码**：`MonthTimelineRail` 在 `AlbumViewScreen` 里只由宫格分支渲染（r278 起），我为「列表模式也同步」加的 `LazyListItemInfo.size` / 列表 `scrollToItem` 分支实际不可达 ⇒ 收掉，只算宫格；`CollectionScreen` 保留模式判断（那里确实两种模式都显示）。
+
+**TDD**：`ScrollbarProgressTest` 7 条（顶部=0 / 底部=1 / 中点 / `total<=visible` / `itemHeight=0` / 越界 index 夹紧 / 小数 offset 线性）。先红后绿。
+
+**门禁 / 产物**：完整 `gate.sh` **PASS 921/0/0/8**（914 + 7 新测试，无新增 skip）、`aapt2` 包内 **274/0.54.26-liangqing**、根目录 `两清-r303-滚动条同步与图标收敛-0.54.26.apk`（69,340,573 B，旧包不删）。18 dex `dexdump -d` 全量最高仍 **`DeckScreenKt` 239**（<250，余 16，未上涨）。
+
+**设备实测（模拟器 `tdashcam_phone` · 274）**：造了跨 3 个月的探针相册 `/sdcard/Pictures/zzr303`（30 张 414B JPEG，mtime 落 6/7/8 月，逐张 `MEDIA_SCANNER_SCAN_FILE` 重建索引，`date_modified` = 1780660800 / 1783252800 / 1785931200）。
+- **图标**：相册页切换字形 **52×52 → 44×44 px**，同行「⋯」11×41 px；回收站切换 44×44、排序 29×39、分组 43×35（相机钟是蓝色，未被暗色阈值计入）。
+- **滚动条行程**：浅色顶部拇指 y **473..608**（136px ≈ 49dp，首行中线 ≈470）；滚到底拇指 y **1855..1986**，末行中线 ≈1989 ⇒ 端点与要求一致；中间态截图 `r303_b_mid`。改动前后同一坐标法复量：471..610 → 473..608（±2px 抗锯齿差异，无回归）。
+- **深色**：`run-as … sed -i 's|>DARK<|>LIGHT<|'` 之前那版 sed 写错没生效（截图仍是浅色）——本轮改用按整行 `<string name="theme_mode">…</string>` 精确替换，深色下 rail 是**灰白胶囊 + 深色短线**，在纯黑背景上清晰可见；验完已切回 `LIGHT`。
+- **列表模式没有这条 rail**（r278 设计：rail 只在宫格分支），列表滚动的观感不在本轮范围。
+
+**探针清理**：`rm -rf /sdcard/Pictures/zzr303` + `content delete --where "_data LIKE '/storage/emulated/0/Pictures/zzr303/%'"`，`content query` 回 `No result found`，图库回到 7 个图集。
+
+**红线**：未连 NAS、未碰真机照片、未改账本/偏好、模拟器未 `-wipe-data`。
+
+**剩余挂账**：`CollectionScreen`（NAS 四清单/隔离区）的 `railProgress` **无设备目视**（模拟器该清单 0 项）；真机仍 262（263–274 未装）；U2/U4/`LqColor` 照旧。

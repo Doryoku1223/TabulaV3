@@ -22,6 +22,7 @@ import com.tabula.v3.ui.components.BatchActionItem
 import com.tabula.v3.ui.components.FilterSectionSpec
 import com.tabula.v3.ui.components.MonthTimelinePolicy
 import com.tabula.v3.ui.components.MonthTimelineRail
+import com.tabula.v3.ui.components.ScrollbarProgress
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -578,6 +579,31 @@ private fun AlbumContentView(
     val monthPlaceCache = remember { androidx.compose.runtime.mutableStateMapOf<Int, String>() }
     // r285：只要宫格在滚动就持续显示「时间 · 地点」，停止 1s 后淡出（同月滚几十页也持续显示）。
     val isScrolling by remember { derivedStateOf { if (viewMode == MediaViewMode.LIST) listState.isScrollInProgress else gridState.isScrollInProgress } }
+    // r303（用户 2026-11-09 报障）：浏览页滚动条要**跟着页面滚**，不再死停顶部；
+    // 行程端点 = 第一行图片中线 / 最后一行图片中线（由 railHalfRow 内缩，不再用写死的 60/240dp）。
+    // 进度条只在宫格分支渲染（r278），所以这里只算宫格；列表模式没有这条 rail。
+    val railItemHeightPx by remember {
+        derivedStateOf {
+            // 宫里分组标题（h-*）比图片矮，行高要取图片那一行。
+            gridState.layoutInfo.visibleItemsInfo
+                .firstOrNull { item -> (item.key as? String)?.startsWith("t-") == true }?.let { item: androidx.compose.foundation.lazy.grid.LazyGridItemInfo -> item.size.height }
+                ?: gridState.layoutInfo.visibleItemsInfo.firstOrNull()?.let { item: androidx.compose.foundation.lazy.grid.LazyGridItemInfo -> item.size.height }
+                ?: 0
+        }
+    }
+    val railProgress by remember {
+        derivedStateOf {
+            val info = gridState.layoutInfo
+            ScrollbarProgress.fraction(
+                gridState.firstVisibleItemIndex,
+                gridState.firstVisibleItemScrollOffset,
+                railItemHeightPx,
+                info.totalItemsCount,
+                info.visibleItemsInfo.size
+            )
+        }
+    }
+    val railHalfRow = with(LocalDensity.current) { (railItemHeightPx / 2f).toDp() }
     LaunchedEffect(isScrolling) {
         if (isScrolling) {
             scrollInfoVisible = true
@@ -836,6 +862,7 @@ private fun AlbumContentView(
                         } else Modifier
                     ) {
                         // 宫格/列表切换：与四清单页同一枚构件
+                        // r303：与同一行最右「⋯」的**字形**同口径（20dp 盒 × 83% 光学内缩）。
                         ViewModeToggle(viewMode, textColor) { viewMode = it }
                         Spacer(modifier = Modifier.width(4.dp))
                         Box(modifier = Modifier.wrapContentSize(Alignment.TopEnd)) {
@@ -1365,10 +1392,14 @@ private fun AlbumContentView(
                         }
                     },
                     scrubLines = scrubLines,
+                    progress = railProgress,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .fillMaxHeight()
-                        .padding(top = 60.dp, bottom = 240.dp)
+                        .padding(
+                            top = 4.dp + railHalfRow,
+                            bottom = navBarHeight + 64.dp + railHalfRow
+                        )
                 )
             }
 

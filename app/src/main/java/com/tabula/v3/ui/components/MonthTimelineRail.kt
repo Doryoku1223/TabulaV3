@@ -25,8 +25,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.tabula.v3.ui.theme.LqFont
+import kotlin.math.roundToInt
 
 /**
  * r288（用户拍板 V7）：**常驻**滚动条 + 比例拖动（线性阻尼）。
@@ -47,20 +49,27 @@ fun MonthTimelineRail(
     onScrub: (Float) -> Unit,
     /** 拖动中药丸内容：第一行时间，第二行地点（可无）。 */
     scrubLines: List<String>,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /**
+     * r303（用户报障）：页面当前滚动进度 0..1 —— 拇指平时跟着页面走，
+     * 拖动时以手指为准。调用方用 `ScrollbarProgress.fraction` 算。
+     */
+    progress: Float = 0f
 ) {
     val onScrubState = rememberUpdatedState(onScrub)
     val scrubLinesState = rememberUpdatedState(scrubLines)
 
     var railHeightPx by remember { mutableFloatStateOf(0f) }
-    val railHeight = with(LocalDensity.current) { railHeightPx.toDp() }
+    val density = LocalDensity.current
+    val railHeight = with(density) { railHeightPx.toDp() }
     var dragging by remember { mutableStateOf(false) }
     var dragFrac by remember { mutableFloatStateOf(0f) }
+    // r303：进度每帧都变，用 State 包一层，拇指位置在 layout 阶段读取，避免逐帧重组。
+    val progressState = rememberUpdatedState(progress)
 
     val thumbHeight = 54.dp
+    val thumbHeightPx = with(density) { thumbHeight.toPx() }
     val trackHeight = railHeight - thumbHeight
-    // 拖动中拇指跟随手指（映射到轨道范围）；平时停靠顶部。
-    val thumbTop = if (dragging) trackHeight * dragFrac else 0.dp
     // r289：首组合 railHeightPx=0 → trackHeight 负 → coerceIn 空区间崩溃（r286 同类漏网）。
     val pillTop = if (railHeightPx <= 0f) 0.dp else (trackHeight * dragFrac).coerceIn(0.dp, railHeight - 130.dp)
 
@@ -92,11 +101,15 @@ fun MonthTimelineRail(
                 )
             }
     ) {
-        // 常驻滚动条：停靠顶部，拖动跟随手指。
+        // 常驻滚动条：位置 = 页面滚动进度（拖动时 = 手指）。
         Box(
             Modifier
                 .align(Alignment.TopEnd)
-                .offset(y = thumbTop)
+                .offset {
+                    val frac = if (dragging) dragFrac else progressState.value.coerceIn(0f, 1f)
+                    val trackPx = (railHeightPx - thumbHeightPx).coerceAtLeast(0f)
+                    IntOffset(0, (trackPx * frac).roundToInt())
+                }
                 .padding(end = 12.dp)
                 .size(width = 16.dp, height = thumbHeight)
                 .background(

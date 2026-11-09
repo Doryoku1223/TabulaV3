@@ -39,6 +39,7 @@ import androidx.compose.material3.TextButton
 import com.tabula.v3.ui.components.FilterDock
 import com.tabula.v3.ui.components.FilterSectionSpec
 import com.tabula.v3.ui.components.MonthTimelineRail
+import com.tabula.v3.ui.components.ScrollbarProgress
 import com.tabula.v3.ui.screens.CustomBottomSheet
 import com.tabula.v3.ui.screens.OptionItem
 import androidx.activity.compose.BackHandler
@@ -329,6 +330,30 @@ fun CollectionScreen(
     val isScrolling by remember(mode) {
         derivedStateOf {
             if (mode == MediaViewMode.GRID) gridState.isScrollInProgress else listState.isScrollInProgress
+        }
+    }
+    // r303：右缘滚动条跟着页面滚（与手机图集页同一口径，用 ScrollbarProgress 算进度）。
+    val railProgress by remember(mode) {
+        derivedStateOf {
+            if (mode == MediaViewMode.GRID) {
+                val info = gridState.layoutInfo
+                ScrollbarProgress.fraction(
+                    gridState.firstVisibleItemIndex,
+                    gridState.firstVisibleItemScrollOffset,
+                    info.visibleItemsInfo.firstOrNull()?.let { item: androidx.compose.foundation.lazy.grid.LazyGridItemInfo -> item.size.height } ?: 0,
+                    info.totalItemsCount,
+                    info.visibleItemsInfo.size
+                )
+            } else {
+                val info = listState.layoutInfo
+                ScrollbarProgress.fraction(
+                    listState.firstVisibleItemIndex,
+                    listState.firstVisibleItemScrollOffset,
+                    info.visibleItemsInfo.firstOrNull()?.let { item: androidx.compose.foundation.lazy.LazyListItemInfo -> item.size } ?: 0,
+                    info.totalItemsCount,
+                    info.visibleItemsInfo.size
+                )
+            }
         }
     }
     var scrollInfoVisible by remember { mutableStateOf(false) }
@@ -633,6 +658,7 @@ fun CollectionScreen(
                             }
                         },
                         scrubLines = scrubLines,
+                        progress = railProgress,
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .fillMaxHeight()
