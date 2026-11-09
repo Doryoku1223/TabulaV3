@@ -166,6 +166,8 @@ fun MediaBrowser(
     val deselectState by rememberUpdatedState(onDeselect)
     val selectedState by rememberUpdatedState(selected)
     val modeState by rememberUpdatedState(mode)
+    // r325：选择模式下拖 = 拖选（对齐相册页），这个真值要穿透到手势协程。
+    val selectingState by rememberUpdatedState(selectionMode)
     val edgeScrollPx = with(LocalDensity.current) { EDGE_SCROLL_ZONE.toPx() }
     val maxScrollPx = with(LocalDensity.current) { EDGE_SCROLL_MAX.toPx() }
     // r293：路径栈取代「每格只勾一次」的 dragVisited —— 支持原路回退撤销与重做。
@@ -274,6 +276,7 @@ fun MediaBrowser(
                     .pointerInput(Unit) {
                         val viewportHeight = size.height.toFloat()
                         detectSelectionDrag(
+                            alreadySelecting = { selectingState },
                             onStart = {
                                 lastDragPos = it
                                 autoScrollSpeed = 0f
@@ -435,6 +438,7 @@ fun MediaBrowser(
                     .pointerInput(Unit) {
                         val viewportHeight = size.height.toFloat()
                         detectSelectionDrag(
+                            alreadySelecting = { selectingState },
                             onStart = {
                                 lastDragPos = it
                                 autoScrollSpeed = 0f
@@ -529,6 +533,7 @@ fun MediaBrowser(
  * 走 Initial，事件还没到格子，长按判定就已经完成；之后把移动 consume 掉，网格也不会跟着滚。
  */
 private suspend fun PointerInputScope.detectSelectionDrag(
+    alreadySelecting: () -> Boolean,
     onStart: (Offset) -> Unit,
     onDrag: (Offset) -> Unit,
     onEnd: () -> Unit
@@ -536,19 +541,25 @@ private suspend fun PointerInputScope.detectSelectionDrag(
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
 
-        // 超时前抬起或滑动 = 不是长按，老老实实让网格滚动。
-        val interrupted = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
-            while (true) {
-                val event = awaitPointerEvent(PointerEventPass.Initial)
-                // 第二根手指落下 = 用户要捏合缩放，不是拖选。
-                if (event.changes.size > 1) break
-                val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                if (change.changedToUpIgnoreConsumed()) break
-                if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) break
+        // r325（跨页一致性）：已处于多选时 down 即升级拖选——与相册页 r289/r292 同款
+        // （那边选择模式下拖动就是拖选，用户真机验收过）；四清单原先必须
+        // 「长按停顿后再拖」，选择模式下直接拖会被当成滚动，用户在相册页学会的
+        // 手势到这边失效。非选择模式保留长按门控（长按 = 进入多选的入口）。
+        if (!alreadySelecting()) {
+            // 超时前抬起或滑动 = 不是长按，老老实实让网格滚动。
+            val interrupted = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    // 第二根手指落下 = 用户要捏合缩放，不是拖选。
+                    if (event.changes.size > 1) break
+                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                    if (change.changedToUpIgnoreConsumed()) break
+                    if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) break
+                }
+                true
             }
-            true
+            if (interrupted != null) return@awaitEachGesture
         }
-        if (interrupted != null) return@awaitEachGesture
 
         onStart(down.position)
         while (true) {
@@ -556,9 +567,13 @@ private suspend fun PointerInputScope.detectSelectionDrag(
             if (event.changes.size > 1) break
             val change = event.changes.firstOrNull { it.id == down.id } ?: break
             if (change.changedToUpIgnoreConsumed()) break
-            change.consume()
-            // consume 之后 positionChange() 恒为 Zero（它默认忽略已消费的事件），
-            // 所以这里不再用它做判据 —— 同一格重复事件由 DragSelectPathState 的路径栈去重。
+            // r325：只消费真正超过 slop 的移动——无移动的轻点必须让 up 完整落到
+            // 瓦片的 combinedClickable 上（选择模式下单击 = 勾选/取消），
+            // 否则拖选手势会把单击吞掉。超 slop 即消费，同时挡住网格滚动。
+            if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
+                change.consume()
+            }
+            // 同一格重复事件由 DragSelectPathState 的路径栈去重。
             onDrag(change.position)
         }
         onEnd()

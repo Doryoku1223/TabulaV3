@@ -411,6 +411,7 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 
 - 当前：`versionCode = 282`，`versionName = "0.54.34-liangqing"`（r146 起包内版本与文件名重新对上，见 3.1）
 - ✅ **r322 已于 2026-11-10 出货**：`两清-r322-分组标题对齐相册页-0.54.34.apk`（spec 322）· 四清单分组标题（宫格+列表）对齐相册页组头 r278 同款「大标题左+张数右小字灰」；未抬版本（UI 一致性）。
+- ✅ **r325 已于 2026-11-10 出货**：`两清-r325-选择模式直接拖选对齐-0.54.34.apk`（spec 325）· 四清单选择模式 down 即拖选（对齐相册页 r289/r292，原须长按停顿）+ 轻点不再被拖选手势吞；未抬版本（交互一致性）
 - ✅ **r323 已于 2026-11-10 出货**：`两清-r323-拖选跳过分组标题-0.54.34.apk`（spec 323）· 拖选 dragStart/dragMove 跳过分组标题（header id 不再混入选区）；未抬版本（防御性修复）
 - ✅ **r320 已于 2026-11-10 出货**：`两清-r320-宫格分组标题修复-0.54.34.apk`（spec 320）· B11 修复：`GridItemSpan(maxLineSpan)` 本版本求值无效 header 宽 0 → 改 `GridItemSpan(columns)`（LazyGrid key 锚定滚动为次因）；未抬版本。
 - ✅ **r319 已于 2026-11-10 出货**：`两清-r319-分组清单索引化-0.54.34.apk`（spec 319）· displayItems 分组路径 O(n²)→O(1) 索引化；未抬版本（性能等价改写）。
@@ -786,8 +787,9 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 
 | # | 事项 | 说明 / 前置条件 |
 |---|---|---|
+| **R325 ✅** | ~~选择模式下四清单直拖=滚动（与相册页不一致）~~ | ✅ **r325 已出货（spec 325，282/0.54.34 未抬版本）**：`detectSelectionDrag` 增 `alreadySelecting` 门（已多选 down 即拖选），非选择模式保留长按门控；拖选循环只 consume 超 slop 移动保住单击 toggle；mock NAS 端到端 长按→直拖→单击 全通、FATAL 0 |
 | **R323 ✅** | ~~拖选会把分组标题选进选区~~ | ✅ **r323 已出货（spec 323，282/0.54.34 未抬版本）**：`dragStart/dragMove` 对 `isHeader` 项 return（与点击分支对齐）；mock NAS 分组模式端到端：拖选划过 header 行「已选 1 项」不含 header |
-| **B12 ✅→精化** | ~~四清单宫格拖选累加从未被真实验证~~ | ✅ **r324 单次连续 swipe 实测**：「已选 2 项」起点终点均勾 ⇒ 拖选累加**正常**，r323 s2 失败=两次独立 swipe 手势链断开的注入假象。**精化遗留**：斜线拖选中间瓦片漏勾（row3 col2 应中未中），疑 `DragSelectHitTest` 采样/slack 边缘，专项复测；直线拖选（r292 主场景）不受影响 |
+| **B12 ✅（终案）** | ~~四清单宫格拖选累加~~ | ✅ **r325 终案（spec 325，282/0.54.34 未抬版本）**：真根因=`detectSelectionDrag` 长按门控——选择模式下直拖=滚动（相册页无此门控），r324「已选 2」实为残留选区+长按（诊断日志证实 dragMove 从未触发）。修：已多选时 down 即拖选 + 轻点 up 不吞（首版吞单击已实测修正）；端到端 长按→直拖累加→单击 toggle 全通；斜线中间格漏勾同根因消灭 |
 | **R322 ✅** | ~~四清单分组标题与相册页组头不一致~~ | ✅ **r322 已出货（spec 322，282/0.54.34 未抬版本）**：MediaBrowser 宫格+列表 header 改 r278 相册页同款「大标题左+张数右小字灰」（原「label · count 项」全大字一行）；mock NAS 226 项双主题实测（深色用 `lq_env.py theme DARK`，系统 uimode 对本 App 无效）、FATAL 0 |
 | **R320 ✅** | ~~B11 宫格分组标题不渲染~~ | ✅ **r320 已出货（spec 320，282/0.54.34 未抬版本）**：`GridItemSpan(maxLineSpan)` 本版本求值无效 ⇒ header 宽 0（改 `GridItemSpan(columns)`）+ LazyGrid key 锚定滚动次因；mock NAS 复现修复、FATAL 0。遗留拍板：切分组自动回顶 |
 | **R317 ✅** | ~~死符号清仓第二波~~ | ✅ **r317 已出货（spec 317，282/0.54.34 未抬版本）**：零引用普查删 `EmojiOption`（55 行+9 孤儿 import）与 `calculateGenieVerticesOptimized`（108 行，r161 挂账销账）；AboutScreen 两个死符号维持挂账（等真机验收关于页） |
@@ -1283,7 +1285,14 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
    uiautomator 偶尔吐 0 个节点要以截图为准、模拟器图库那张探针会反复弹「删除原位置的照片」⇒ 一律点**稍后处理**）。
 ---
 
-## 13. 交接时的即时状态（2026-11-10 04:5x · **r324 夜间轮 13（docs only）· 282/0.54.34 未抬版本**）
+## 13. 交接时的即时状态（2026-11-10 05:0x · **r325 夜间轮 14 · 282/0.54.34 未抬版本**）
+
+**✅ r325（夜间轮 14，2026-11-10）：选择模式直接拖选对齐相册页 + 单击保住，出货 282 / 0.54.34 未抬版本**
+- **真根因（修正 r324 乐观结论）**：`detectSelectionDrag` 长按门控——四清单选择模式「直接拖」= 滚动（相册页 down 即拖选）；r324 的「已选 2」实为残留选区+长按，诊断日志证实 dragMove 从未触发。真实的跨页交互不一致。
+- **修法**：① `alreadySelecting` 门（已多选 down 即拖选，非选择模式保留长按门控）；② 拖选循环只 consume 超 slop 移动——首版把单击 toggle 吞了，实测发现后修正（轻点 up 完整落到 combinedClickable）。
+- **端到端**：长按进多选（1）→ 直拖累加 ✓ → 单击 toggle ✓ ⇒「已选 4 项」全对；边缘自动滚动照常；FATAL/ANR 0。GATE PASS **962/0/0/8**、dex **238** 不变、出货 `两清-r325-选择模式直接拖选对齐-0.54.34.apk`。列表模式同构件同改未单独实测（如实标注）。**B12 关闭**（拖选行为与相册页完全一致）。
+
+
 
 **✅ r324（夜间轮 13，2026-11-10）：B12 降级销账（docs only，未出货）**
 - 单次连续 swipe 实测四清单宫格拖选累加：**「已选 2 项」起点终点均勾 ⇒ 功能正常**；r323 s2 失败确认为两次独立 swipe 手势链断开的注入假象。
