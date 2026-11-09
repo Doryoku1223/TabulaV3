@@ -6847,3 +6847,11 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **验证（模拟器 282+r314，浅色）**：图库→lq242→大图（1/4）→下滑 ⇒ 弹窗渲染正常（标题/四行/计数/箭头，无封面回退 emoji 与旧行为一致）；返回关弹窗 FATAL/ANR 0。
 - **门禁**：GATE PASS **962/0/0/8**、dex 最高 **238**（AlbumViewScreenKt 238 不变）、`两清-r314-归类弹窗封面索引-0.54.34.apk`（69,373,337 B，md5 d8525f8815f01ab3fb2a963fc34c98d0）。
 - **顺带排查记录**：AboutScreen `fetchLatestRelease`/`isNewerVersion` 等为不可达死代码，但前轮 KDoc 有意挂账（等真机验收关于页时一并清理），本轮不动。
+
+## 315（2026-11-10）r315 / 相册重建链路挪 IO——主线程 binder IPC 消除（282/0.54.34，未抬版本）
+
+- **来路**：夜间轮 4 性能排查续。r311 修复「删除→刷新→复活」时确认的重建链路（DB 映射 + 缺项 `queryImageFromUri` 直查 MediaStore）整段跑在 `LaunchedEffect` = **主线程上下文**——`ContentResolver.query` 是 binder IPC，缺项多的相册进页/下拉刷新时逐批（50/批）在主线程跑 IPC，是进相册页掉帧的直接来源。
+- **修法**：重建计算（mappings 拉取 + imageMap 分流 + 批量直查 + distinctBy 去重）整体包进 `withContext(Dispatchers.IO)`，`isActive` 取消检查语义不变（穿透 withContext），结果 `?: return@LaunchedEffect` 后**状态回写留主线程**；r311 的共享 `RecycleVisibility.hide` 仍对两条路生效（结构未动）。
+- **门禁**：GATE PASS **962/0/0/8**、dex 最高 **238**（AlbumViewScreenKt 238 不变）、`两清-r315-相册重建挪IO-0.54.34.apk`（69,373,337 B，md5 393808e4fc18e74315e649f1c8a3fe1b）。
+- **验证（模拟器 282+r315，浅色）**：冷启动→图库→lq242 ⇒ 相册 4 张正常渲染（重建路径端到端）+ FATAL/ANR 0。⚠️ 掉帧改善未在真机量（模拟器缺项少），代码级论证；spec 315。
+- **自动化改进（同轮）**：夜间 cron 从「每 30 分钟一跳」改「**每 5 分钟巡检 + 忙判定**」（工作区脏=上轮在跑⇒空转；提交 <4 分钟⇒空转；脏超 40 分钟=异常中断⇒stash 留证后收殓续轮）——上一轮结束最多 5 分钟接上，不断档。

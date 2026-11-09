@@ -93,6 +93,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import com.tabula.v3.ui.theme.LqFont
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -275,47 +276,51 @@ fun AlbumViewScreen(
             hasMoreImages = true
             
             if (getImageMappingsForAlbum != null) {
-                // 使用新的加载方式：支持已清理原图的图片
-                val mappings = getImageMappingsForAlbum(currentAlbum.id)
-                
-                // 协程取消检查：如果在获取 mappings 后协程已被取消，直接返回
-                if (!isActive) return@LaunchedEffect
-                
-                // 使用 Map 进行 O(1) 查找，而非 O(n) 的 find
-                // 收集需要从 MediaStore 查询的 URI（不在 imageMap 中的）
-                val foundImages = mutableListOf<ImageFile>()
-                val missingUris = mutableListOf<android.net.Uri>()
-                
-                for ((imageId, imageUri) in mappings) {
-                    // 按 URI 而不是按 id 命中：映射里本来就存了 URI，而 imageMap 的键就是 URI 字符串。
-                    // 用 id 查在照片/视频混池后会命中同号的另一张表，直接把错的那张当图集内容显示出来。
-                    val image = imageMap[imageUri]
-                    if (image != null) {
-                        foundImages.add(image)
-                    } else {
-                        missingUris.add(android.net.Uri.parse(imageUri))
+                // r315：DB 映射后的缺失项走 queryImageFromUri 逐条直查 MediaStore ——
+                // 那是 binder IPC，原来整段跑在 LaunchedEffect 的主线程上下文里，
+                // 缺项多的相册进页/刷新必掉帧。计算整体挪到 Dispatchers.IO，
+                // 状态回写留在主线程；取消检查语义不变（isActive 穿透 withContext）。
+                val rebuilt = withContext(Dispatchers.IO) {
+                    val mappings = getImageMappingsForAlbum(currentAlbum.id)
+
+                    // 协程取消检查：如果在获取 mappings 后协程已被取消，直接返回
+                    if (!isActive) return@withContext null
+
+                    // 使用 Map 进行 O(1) 查找，而非 O(n) 的 find
+                    // 收集需要从 MediaStore 查询的 URI（不在 imageMap 中的）
+                    val foundImages = mutableListOf<ImageFile>()
+                    val missingUris = mutableListOf<android.net.Uri>()
+
+                    for ((imageId, imageUri) in mappings) {
+                        // 按 URI 而不是按 id 命中：映射里本来就存了 URI，而 imageMap 的键就是 URI 字符串。
+                        // 用 id 查在照片/视频混池后会命中同号的另一张表，直接把错的那张当图集内容显示出来。
+                        val image = imageMap[imageUri]
+                        if (image != null) {
+                            foundImages.add(image)
+                        } else {
+                            missingUris.add(android.net.Uri.parse(imageUri))
+                        }
                     }
-                }
-                
-                // 批量查询缺失的图片（限制批量大小避免 ANR）
-                val batchSize = 50
-                val queriedImages = mutableListOf<ImageFile>()
-                for (i in missingUris.indices step batchSize) {
-                    // 协程取消检查：在每个批次前检查，避免已取消的协程继续执行耗时操作
-                    if (!isActive) return@LaunchedEffect
-                    
-                    val batch = missingUris.subList(i, minOf(i + batchSize, missingUris.size))
-                    batch.mapNotNull { uri ->
-                        queryImageFromUri(contentResolver, uri)
-                    }.let { queriedImages.addAll(it) }
-                }
-                
-                // 协程取消检查：在更新状态前检查，避免更新已无效的状态
-                if (!isActive) return@LaunchedEffect
-                
-                // 合并结果并去重 —— 按 URI：照片与视频同号是必然，按 id 去重会把
-                // 图集里的一对同号照片+视频吞掉一条，观感就是「混排还是没生效」。
-                albumImages = (foundImages + queriedImages).distinctBy { it.key }
+
+                    // 批量查询缺失的图片（限制批量大小避免 ANR）
+                    val batchSize = 50
+                    val queriedImages = mutableListOf<ImageFile>()
+                    for (i in missingUris.indices step batchSize) {
+                        // 协程取消检查：在每个批次前检查，避免已取消的协程继续执行耗时操作
+                        if (!isActive) return@withContext null
+
+                        val batch = missingUris.subList(i, minOf(i + batchSize, missingUris.size))
+                        batch.mapNotNull { uri ->
+                            queryImageFromUri(contentResolver, uri)
+                        }.let { queriedImages.addAll(it) }
+                    }
+
+                    // 合并结果并去重 —— 按 URI：照片与视频同号是必然，按 id 去重会把
+                    // 图集里的一对同号照片+视频吞掉一条，观感就是「混排还是没生效」。
+                    (foundImages + queriedImages).distinctBy { it.key }
+                } ?: return@LaunchedEffect
+
+                albumImages = rebuilt
             } else {
                 // 兼容旧的加载方式 - 也使用 Set 优化
                 val imageIds = getImagesForAlbum(currentAlbum.id).toSet()
