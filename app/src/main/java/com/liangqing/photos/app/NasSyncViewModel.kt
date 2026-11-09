@@ -24,6 +24,7 @@ import com.liangqing.photos.sync.PhoneDeletion
 import com.liangqing.photos.sync.SyncExecutor
 import com.liangqing.photos.sync.SyncPolicy
 import com.liangqing.photos.sync.hidingIgnored
+import com.liangqing.photos.sync.hidingQuarantinedNas
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -844,12 +845,26 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
             selectedNasIdentities.none { key -> proposal.backlog.nasOnly.any { it.identity.key == key } }
         ) return
 
+        // r310：emptySet 沿用旧行为（搬全部 NAS 独有）；先把这批身份记下来供展示态摘除。
+        val processedKeys = selectedNasIdentities.ifEmpty {
+            proposal.backlog.nasOnly.map { it.identity.key }.toSet()
+        }
         state = SyncUiState.Scanning(SyncPhase.CLEANUP)
         viewModelScope.launch {
             withClient(root) { client ->
-                state = SyncUiState.BacklogCleaned(
-                    coordinator(client, root).cleanBacklog(proposal, selectedNasIdentities)
-                )
+                val report = coordinator(client, root).cleanBacklog(proposal, selectedNasIdentities)
+                state = SyncUiState.BacklogCleaned(report)
+                // r310（与 r304 applyIgnored 同源）：currentBacklog 首读 proposed?.backlog，
+                // 以前只改 state ⇒ 隔离完清单纹丝不动，必须重扫才更新。
+                // 只在 NAS 侧零失败时摘除；有失败就无法知道哪些真搬走了，宁可留着让用户重扫确认。
+                if (report.nasFailures.isEmpty()) {
+                    val current = proposed
+                    if (current != null) {
+                        proposed = current.copy(
+                            backlog = current.backlog.hidingQuarantinedNas(processedKeys)
+                        )
+                    }
+                }
                 markSynced()
             }
         }

@@ -98,6 +98,21 @@ fun BacklogReport.hidingIgnored(ignored: Set<String>): BacklogReport {
 }
 
 /**
+ * r310：NAS 那份已移入隔离区后，把对应身份从**展示态**就地摘除。
+ *
+ * 与 [hidingIgnored] 的区别：隔离不动手机侧、只把 NAS 文件搬进隔离区，
+ * 所以只摘 `nasOnly` 与 NAS 身份相同的 `sizeMismatch` 组；`phoneOnly` / 对齐统计一概不动。
+ * 不重新 analyze —— `observed` 里那份文件还在，重算会把它又列回来。
+ */
+fun BacklogReport.hidingQuarantinedNas(keys: Set<String>): BacklogReport {
+    if (keys.isEmpty()) return this
+    val nas = nasOnly.filter { it.identity.key !in keys }
+    val mismatch = sizeMismatch.filter { it.nasIdentity.key !in keys }
+    if (nas.size == nasOnly.size && mismatch.size == sizeMismatch.size) return this
+    return copy(nasOnly = nas, sizeMismatch = mismatch)
+}
+
+/**
  * 纯函数。注意它**不读方向开关** —— 积压不是"镜像删除"，是"承认历史"，
  * 因此 `mirrorOnPhoneDelete` / `mirrorOnNasDelete` 拨到哪边都不改变观测到的分歧。
  */

@@ -1,6 +1,7 @@
 package com.liangqing.photos.sync
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -83,6 +84,34 @@ class BacklogIgnoreTest {
         assertEquals(full.alignedCount, hidden.alignedCount)
         assertEquals(full.nasTotal, hidden.nasTotal)
         assertEquals(full.phoneTotal, hidden.phoneTotal)
+    }
+
+    // r310：NAS 隔离成功后 currentBacklog 首读 proposed?.backlog，
+    // 不就地摘除就还是老清单（与 r304 忽略同源）。
+    @Test
+    fun hidingQuarantinedNasRemovesOnlyNasSideEntries() {
+        val observed = observed(nas = listOf("a.jpg", "b.jpg", "c.jpg"), phone = listOf("a.jpg"))
+        val full = BacklogPlanner.analyze(observed, Fixtures.phoneOnly())
+        assertEquals(2, full.nasOnly.size)
+
+        val hidden = full.hidingQuarantinedNas(setOf(Fixtures.identity("b.jpg").key))
+
+        assertEquals(1, hidden.nasOnly.size)
+        // 隔离不动手机侧，也不许美化对齐统计。
+        assertEquals(full.phoneOnly, hidden.phoneOnly)
+        assertEquals(full.phoneOnlyCount, hidden.phoneOnlyCount)
+        assertEquals(full.alignedCount, hidden.alignedCount)
+        assertEquals(full.nasTotal, hidden.nasTotal)
+        assertEquals(full.phoneTotal, hidden.phoneTotal)
+    }
+
+    @Test
+    fun hidingQuarantinedNasKeepsReportWhenNothingMatches() {
+        val observed = observed(nas = listOf("a.jpg", "b.jpg"), phone = listOf("a.jpg"))
+        val full = BacklogPlanner.analyze(observed, Fixtures.phoneOnly())
+
+        assertSame(full, full.hidingQuarantinedNas(emptySet()))
+        assertEquals(full, full.hidingQuarantinedNas(setOf(Fixtures.identity("zzz.jpg").key)))
     }
 
     @Test

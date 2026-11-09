@@ -6800,3 +6800,25 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 **如实标注**：大图手势入口与选中删除共用同一 `handleDeleteImages`，代码路径已核对，但设备只单独复现了「选中删除」（手势注入不稳定，未单独验）。
 **同类待对齐（跨页一致性）**：`CollectionPages.kt` NAS 独有 / 大小不同 / 手机独有页的 `viewerRemovedKeys` 只过滤 `viewerItems`、未接到 `items→entries`；`NasSyncViewModel.cleanBacklog` 不回写 `proposed`。按「最小闭环」本轮未动，列为下一项，动前先问。
 **红线**：只在模拟器自建 `lq242` 探针上做软删，没碰真机照片、没碰 NAS、没执行隔离/清空/永久删除；未 `-wipe-data`。
+
+
+---
+
+## 310（2026-11-09）r310 / 跨页删除实时刷新对齐 B10（281/0.54.33-liangqing）
+
+**来路**：用户「请继续，弄完了然后更新交接文档，我要切换agent了」。基线 HEAD `80ca872`、280/0.54.32、GATE 960/0/0/8。r309 只修了 `AlbumViewScreen`（相册浏览页）一页，按「跨页一致性」硬规矩必须盘点同类页。
+
+**盘点**：全项目 grep `viewerRemovedKeys` ⇒ 隔离区 `QuarantineScreen.kt:209` **早已是正确范式**（`listing?.items.orEmpty().filter { it.path.value !in viewerRemovedKeys }` 直接作用于 `items`）；只有 `CollectionPages.kt` 三页（NAS 独有 :96 / 手机独有 :276 / 大小不同 :523）`viewerItems = items.filter{…}`，但 `entries = remember(items, …)` 仍用未过滤 `items`，注释却写「本页列表已摘除」。`DuplicateListScreen` 是牌堆两两对比页，按 21:5x 拍板「结构本质不同只统一底层构件」不动。
+
+**改动（纯展示态，不碰删除语义 / NAS 搬家 / 闸门 / 自动重扫）**：
+- 三页把 `viewerRemovedKeys` 声明提前，`items = remember(rawItems, keys) { rawItems.filter{…} }`、`viewerItems = items`；`entries` / `byId` / `subtitle` 计数同步生效。手机独有页把 `recycledKeys` 过滤与查看器剔除合到同一层。`remember` 保证引用稳定，避免每次重组重算 entries。
+- 新增 `Backlog.kt:hidingQuarantinedNas(keys)` 纯函数：只摘 `nasOnly` 与 NAS 身份相同的 `sizeMismatch` 组，不动 `phoneOnly` / 对齐统计；**不重新 analyze**（`observed` 里文件还在，重算会把它又列回来）。
+- `NasSyncViewModel.cleanBacklog` 成功后按 `processedKeys`（emptySet ⇒ 全部 nasOnly）就地回写 `proposed`（与 r304 `applyIgnored` 同源：`currentBacklog` 首读 `proposed?.backlog`），**仅当 `report.nasFailures.isEmpty()`**；部分失败无法知道哪些真搬走，宁可留着让用户重扫确认。
+
+**TDD / 产物**：+2 条 `BacklogIgnoreTest`（只摘 NAS 侧、不动手机侧与对齐统计；无匹配时保持同一实例）⇒ GATE **962/0/0/8**、`aapt2` **281/0.54.33**、18 dex 最高 `AlbumViewScreenKt` **238 不变**。`两清-r310-跨页删除实时刷新-0.54.33.apk`（69,373,337 B，md5 `24c750361dbec5798523f51e03f3c7f6`；旧包不删）。
+
+**设备**：模拟器 281 深浅双主题 `tools/lq_probe.py --page nas` 像素逐像素一致（说明文字第一行墨迹 1023px / 右上图标 1027px / 返回箭头 54px；未破坏 r306–r308 基准），深色空态页文字链接清晰、无压字裁切；FATAL/ANR **0**、主题还原 `LIGHT`。两台均装 281（**真机只装机未点 UI**，前台是小红书，不打扰用户）。
+
+**如实标注**：① 本轮**未执行任何隔离 / 删除动作**（NAS 搬家不可逆、红线），两条修复的行为只有代码 + 单测证据，设备只验渲染与双主题；② 新发现 `cleanBacklog` 的 `selectedNasIdentities` 只在 `proposal.backlog.nasOnly` 里校验，大小不同页上滑传的 `nasKey` 可能在 `sizeMismatch` 而不在 `nasOnly` ⇒ 可能被 `none{…}` 直接 return、隔离不执行，挂 **B7** 待授权后验；③ 项目技能自动注入仍待用户在客户端 UI 配置与验证。
+
+**交接**：本轮同时把 HANDOFF 文首所有过时数字订正、补 r309/r310 文首动态、写「🚨 切换 agent 交接快照」、存档补 r305/r304 动态；文首第 7 条与 SKILL.md「接手 30 秒自检」继续作为跨 agent 兜底。

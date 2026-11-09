@@ -93,13 +93,19 @@ fun NasOnlyCollectionScreen(onBack: () -> Unit) {
     val vm: NasSyncViewModel = nasSyncViewModel()
     val nasRescan = rememberNasRescan(vm)
     val backlog = vm.currentBacklog
-    val items = backlog?.nasOnly.orEmpty()
-    var viewing by remember { mutableStateOf<NasOnlyItem?>(null) }
-    var viewingRect by remember { mutableStateOf(com.tabula.v3.ui.components.SourceRect()) }
     // r304（用户拍板）：查看器里上滑隔离 / 下滑忽略掉的那一项先从本页列表摘除 ——
     // 隔离会触发一次重扫（有延迟），不能让用户看着画面以为没生效。
     var viewerRemovedKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
-    val viewerItems = items.filter { it.identity.key !in viewerRemovedKeys }
+    val rawItems = backlog?.nasOnly.orEmpty()
+    // r310（跨页一致性）：以前只过滤 viewerItems，宫格 entries 仍用未过滤的 items，
+    // 于是「查看器里删了、退回宫格那一项还在」（隔离区页 QuarantineScreen:209 早就是正确范式）。
+    // 提到 items 这一层 ⇒ entries / byId / subtitle 计数同时生效；remember 保证引用稳定。
+    val items = remember(rawItems, viewerRemovedKeys) {
+        rawItems.filter { it.identity.key !in viewerRemovedKeys }
+    }
+    var viewing by remember { mutableStateOf<NasOnlyItem?>(null) }
+    var viewingRect by remember { mutableStateOf(com.tabula.v3.ui.components.SourceRect()) }
+    val viewerItems = items
     // 熔断（backlog.canCleanUp = false）时不给隔离手势：回调传 null ⇒ 提示条也不出现，
     // 与批量条里「隔离」按钮的 canCleanUp 门控同一套口径。
     val canIsolateHere = backlog?.canCleanUp == true
@@ -270,20 +276,25 @@ fun PhoneOnlyCollectionScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val backlog = vm.currentBacklog
+    // r188：查看器里上滑软删的项先从本页列表摘除（回收站过滤要到下次扫描才反映）。
+    var viewerRemovedKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
+    val rawItems = backlog?.phoneOnly.orEmpty()
     // 软删的文件还在 MediaStore，下次扫描仍会扫到 —— 与相册页同一条规矩：按回收站过滤。
     // 同一身份可能有多个副本 URI，全部都在回收站里才整项隐藏；**uris 为空的项必须保留**
     // （r137 实测：340 项的 uris 全空时 `all` 恒真会把整页清空——空 uris 保留显示，缩略图退图标占位）。
-    val items = backlog?.phoneOnly.orEmpty()
-        .filter { item -> item.uris.isEmpty() || item.uris.none { it in recycledKeys } }
+    // r310：回收站过滤 + 查看器剔除合到同一层，宫格 entries 才会同步更新。
+    val items = remember(rawItems, recycledKeys, viewerRemovedKeys) {
+        rawItems
+            .filter { item -> item.uris.isEmpty() || item.uris.none { it in recycledKeys } }
+            .filter { item -> item.identity.key !in viewerRemovedKeys }
+    }
     var viewing by remember { mutableStateOf<PhoneOnlyItem?>(null) }
     var viewingRect by remember { mutableStateOf(com.tabula.v3.ui.components.SourceRect()) }
-    // r188：查看器里上滑软删的项先从本页列表摘除（回收站过滤要到下次扫描才反映）。
-    var viewerRemovedKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
     // r191：下滑归类的待归类图与选图集弹窗开关
     var pendingClassifyImage by remember { mutableStateOf<ImageFile?>(null) }
     var showClassifyPicker by remember { mutableStateOf(false) }
     val isDarkTheme = LocalIsDarkTheme.current
-    val viewerItems = items.filter { it.identity.key !in viewerRemovedKeys }
+    val viewerItems = items
     val nasLive = rememberNasLiveResolver()
     // r231：系统分享。本页条目其实是本机 content URI，走的是查看器的远端管线。
     val share = rememberShareLauncher()
@@ -520,13 +531,17 @@ fun SizeMismatchCollectionScreen(
     val vm: NasSyncViewModel = nasSyncViewModel()
     val nasRescan = rememberNasRescan(vm)
     val backlog = vm.currentBacklog
-    val items = backlog?.sizeMismatch.orEmpty()
-    var viewing by remember { mutableStateOf<SizeMismatchItem?>(null) }
-    var viewingRect by remember { mutableStateOf(com.tabula.v3.ui.components.SourceRect()) }
     // r304（用户拍板）：与 NAS 独有同款 —— 上滑把 NAS 那份移入隔离区、下滑忽略整组。
     // 本页一组两副本，身份键是「nasKey|phoneKey」，摘除时用同一个复合键。
     var viewerRemovedKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
-    val viewerItems = items.filter { it.nasIdentity.key + "|" + it.phoneIdentity.key !in viewerRemovedKeys }
+    val rawItems = backlog?.sizeMismatch.orEmpty()
+    // r310（跨页一致性）：同 NAS 独有页，把剔除提到 items 这一层，宫格 entries 才会同步。
+    val items = remember(rawItems, viewerRemovedKeys) {
+        rawItems.filter { it.nasIdentity.key + "|" + it.phoneIdentity.key !in viewerRemovedKeys }
+    }
+    var viewing by remember { mutableStateOf<SizeMismatchItem?>(null) }
+    var viewingRect by remember { mutableStateOf(com.tabula.v3.ui.components.SourceRect()) }
+    val viewerItems = items
     val canIsolateHere = backlog?.canCleanUp == true
 
     val byId = remember(items) { items.associateBy { it.nasIdentity.key + "|" + it.phoneIdentity.key } }

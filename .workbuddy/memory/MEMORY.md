@@ -8,6 +8,9 @@
 - **例外**：因数据模型（如 NAS 远端条目没有本地拍摄时间 / GPS）、业务语义（如回收站是「还原 / 彻底删除」）、安全红线（如 NAS 侧删除 = 镜像删除危险区）而**做不到统一**时，**先询问用户**，不许擅自决定、不许默默跳过；方案与 spec 里要写清「哪些已对齐 / 哪些做不到 / 为什么」。
 - 同步位置：`.workbuddy/skills/liangqing-dev/SKILL.md` 硬规矩、`docs/HANDOFF.md` §10、当轮 spec。
 
+- **r310 跨页一致性补齐（2026-11-09，硬性）**：`CollectionPages.kt` 三页（NAS 独有 / 手机独有 / 大小不同）的 `viewerRemovedKeys` **必须作用在 `items`**（不是只过滤 `viewerItems`），否则宫格 `entries` / `byId` / `subtitle` 计数用的还是旧列表；隔离区 `QuarantineScreen:209` 是正确范式。`NasSyncViewModel.cleanBacklog` 成功后必须回写 `proposed`（`currentBacklog` 首读它，与 r304 `applyIgnored` 同源），用 `BacklogReport.hidingQuarantinedNas`，且**仅当 `nasFailures` 为空**。⚠️ 新发现：`cleanBacklog` 只在 `nasOnly` 校验 `selectedNasIdentities`，大小不同页传 nasKey 可能被直接 return ⇒ 挂 B7 待授权验。
+- **交接文档纪律（用户 2026-11-09 换 agent 前确立）**：出货轮必须同时订正文首**所有**过时数字（版本 / GATE / 设备 / 单测 / spec 号 / 队列），补当轮文首动态与「切换 agent 快照」；历史轮次「来路」段里的旧数字属真实历史，**不要改**（文首第 6 条已警告引用前当场重量）。
+
 ## 其它已确立的协作口径
 - **精简流程（用户 2026-11-09 21:3x 拍板）**：判据一次钉死（墨迹/笔画/盒/布局框）+ 取舍一次问完；调试只跑增量 assemble、最后只跑一次全量 gate；固定动作走 `tools/lq_probe.py` / `lq_env.py` / `lq_ship.py`；spec ≤20 行、HANDOFF 只改文首/§13/§4/§8、取消第二次 docs commit、commit message ≤10 行。**不砍**：先重量、双主题、像素证据、dex 255、aapt2、真机只装不点、不 wipe-data、做不到统一先问。
 - 准确性绝对优先；数字是快照，引用前当场重量（HANDOFF §10 第 16 条）。
