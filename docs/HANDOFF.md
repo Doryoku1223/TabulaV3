@@ -43,7 +43,7 @@ Kotlin + Jetpack Compose + Room + Coil，`minSdk 31` / `targetSdk 36`。
 
 > ⚠️ 本段 **2026-11-09 r308 出货后重写**；任何数字在引用前按 §10 第 16 条当场重量。
 
-**现在在哪**：**`versionCode 279` / `0.54.31-liangqing`**、GATE **959/0/0/8**、spec 到 **第 308 条**、工作区干净（基线 HEAD `742f30a`；r308 出货提交号见 §13）。**模拟器 `tdashcam_phone` 装 279（浅色）；真机 Xiaomi 14 仍是 262**（263–279 全没上车；mDNS 短暂上线但未装，留 B1）。**没有半成品、没有改到一半的重构**。
+**现在在哪**：**`versionCode 279` / `0.54.31-liangqing`**、GATE **959/0/0/8**、spec 到 **第 308 条**、工作区干净（HEAD = **`b8fd1c9`**，r308 出货提交）。**模拟器 `tdashcam_phone` 装 279（浅色）；真机 Xiaomi 14 仍是 262**（263–279 全没上车；mDNS 短暂上线但未装，留 B1）。**没有半成品、没有改到一半的重构**。
 
 **最近五轮（细节见 spec 与 §13 顶部）**：
 - **r308 说明小字右缘对齐**（用户报障「右边没和上面图标对齐」）：r307 只对齐了布局框，中文 `TextAlign.Justify` 对 CJK 无效 ⇒ 三页墨迹 995 / 993 / 520px vs 图标 1027px。两问拍板「逐行两端对齐 + 末行/短文案接受例外」⇒ 新增 `JustifySpacing` 纯函数 + `JustifiedNoteText` 组件，`CollectionScreen` subtitle 一处换五页生效。像素实测 995→**1023px**、993→**1011px**、短句 **520px 不变**、末行 379px 不变；浅深逐像素一致。TDD +8。⚠️ 两处真坑：`getLineRight` 是行边界不是自然宽、`bodySmall` 自带 0.4sp 字距必须叠加而非覆盖。
@@ -1261,6 +1261,7 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
 - 实现：新增 `JustifySpacing.kt`（纯函数 `plan`：余量 `(target−natural)/(字数×pxPerSp)`，末行恒 0，超宽/单字/非法密度/空行归零）+ `JustifiedNoteText.kt`（`rememberTextMeasurer` 自然断行 → 每行单独 `Text` → 非末行 `letterSpacing` 叠加拉伸，`maxLines=1 / softWrap=false` 防二次断行，不引入 AndroidView）。`CollectionScreen` 的 `Text(subtitle)` 换成组件，四清单 + 隔离区五页一处生效；**7 处 notice 是单行状态提示（=末行），按拍板不换**。
 - ⚠️ **两个真坑（务必记住）**：① `TextLayoutResult.getLineRight(i)−getLineLeft(i)` 是**行边界**，在 `fillMaxWidth` 下等于容器宽 ⇒ 余量恒 0、拉伸完全不生效（第一版设备实测 994px）；必须把每行文本单独 `measure(softWrap=false)` 拿自然宽。② `Material3 bodySmall` 自带 `letterSpacing ≈ 0.4sp`，`plan` 算的是**增量**，必须 `baseSp + 增量`；用 `style.copy(letterSpacing=增量)` 覆盖后 0.127sp < 0.4sp，文字反而变窄（第二版实测 993px）。
 - TDD +8 条 `JustifySpacingTest`（末行/单行不拉伸、余量精确均摊、超宽/单字/零密度/空行）⇒ 先 `Unresolved reference` 红后绿。GATE **PASS 959/0/0/8**（951 + 8）、`aapt2` **279/0.54.31**、`两清-r308-说明小字右缘对齐-0.54.31.apk`（**69,373,337 B**，md5 `7459165e7013d00545c2c84d7be453d7`）。dexdump 18 dex：最高 **`AlbumViewScreenKt` 238 不变**、`CollectionScreenKt` **209→207**（换组件后少 2）、新类 `JustifiedNoteTextKt` 81 / `JustifySpacing` 20。
+- 出货提交：**`b8fd1c9`**（12 files changed，+657 / −45；基线 `742f30a`）。
 - 设备（模拟器 279，浅 + 深）：NAS 独有第一行 **995 → 1023px**（图标 1027px，差 **4px / 1.5dp**）、隔离区 **993 → 1011px**（差 **16px / 5.8dp**）、手机独有短句 **520px 不变**、末行 **379px 不变**；文字完整无裁切、字距自然；深浅**逐像素一致**；FATAL/ANR **0**、主题还原 `LIGHT`。
 - ⚠️ **如实标注（未销账）**：长文案页墨迹与图标仍差 4 / 16px，来自字形尾部留白与文案里半角符号数量，**没有统一补偿量**（放大字距 10 倍会把末尾字裁掉，已验证不可行）；短文案页与多行末行按拍板不拉伸。
 - 顺手修：r307 回填时 §4 复制出的**重复 r306 出货条目**已删除，剩下那条改为「历史轮次」。
