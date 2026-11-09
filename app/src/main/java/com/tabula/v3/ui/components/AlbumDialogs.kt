@@ -135,10 +135,10 @@ fun AlbumEditDialog(
     val isNameValid = validationError == null && name.isNotBlank()
 
     // 颜色
-    val backgroundColor = if (isDarkTheme) Color(0xFF2C2C2E) else Color.White
-    val textColor = if (isDarkTheme) Color.White else Color(0xFF1C1C1E)
+    val backgroundColor = LqColor.cardElevated(isDarkTheme)
+    val textColor = LqColor.primaryText(isDarkTheme)
     val secondaryColor = LqColor.secondaryText()
-    val inputBgColor = if (isDarkTheme) Color(0xFF3A3A3C) else Color(0xFFF2F2F7)
+    val inputBgColor = LqColor.inputFill(isDarkTheme)
     val accentColor = LqColor.AccentBlue // iOS 蓝
     val errorColor = Color(0xFFFF3B30) // iOS 红
 
@@ -278,7 +278,7 @@ fun AlbumEditDialog(
                     ) {
                         Text(
                             text = name.ifBlank { "图集名称" },
-                            color = if (isDarkTheme) Color.White else Color.Black,
+                            color = LqColor.primaryText(isDarkTheme),
                             fontSize = LqFont.Caption,
                             fontWeight = FontWeight.SemiBold,
                             letterSpacing = 0.2.sp,

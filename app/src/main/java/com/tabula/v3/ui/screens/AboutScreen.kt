@@ -89,7 +89,7 @@ fun AboutScreen(
     val context = LocalContext.current
     val isDarkTheme = LocalIsDarkTheme.current
     val cardColor = if (isDarkTheme) TabulaColors.CatBlackLight.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.9f)
-    val textColor = if (isDarkTheme) Color.White else TabulaColors.CatBlack
+    val textColor = LqColor.primaryText(isDarkTheme)
     val secondaryTextColor = LqColor.secondaryText(isDarkTheme)
     val accentColor = TabulaColors.EyeGold
     val scope = rememberCoroutineScope()
@@ -960,7 +960,7 @@ private fun UpdateDialog(
                         Button(
                             onClick = { onConfirm(UpdateDialogAction.Dismiss) },
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = if (isDarkTheme) Color(0xFF2C2C2E) else Color(0xFFF2F2F7),
+                                containerColor = LqColor.fillOnCard(isDarkTheme),
                                 contentColor = textColor
                             ),
                             shape = RoundedCornerShape(12.dp),

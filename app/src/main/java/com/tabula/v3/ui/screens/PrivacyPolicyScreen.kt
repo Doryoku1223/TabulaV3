@@ -1,5 +1,6 @@
 package com.tabula.v3.ui.screens
 
+import com.tabula.v3.ui.theme.LqColor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -37,8 +38,8 @@ fun PrivacyPolicyScreen(
     val context = LocalContext.current
     val isDarkTheme = LocalIsDarkTheme.current
     
-    val backgroundColor = if (isDarkTheme) Color.Black else Color(0xFFF2F2F7)
-    val textColor = if (isDarkTheme) Color.White else Color.Black
+    val backgroundColor = LqColor.background(isDarkTheme)
+    val textColor = LqColor.primaryText(isDarkTheme)
     val secondaryTextColor = if (isDarkTheme) Color.White.copy(alpha = 0.7f) else Color.Black.copy(alpha = 0.6f)
     
     Column(

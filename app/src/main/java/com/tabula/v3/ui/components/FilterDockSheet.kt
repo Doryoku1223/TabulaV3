@@ -205,7 +205,7 @@ fun FilterDock(
             colors = listOf(Color.White.copy(alpha = 0.8f), Color.White.copy(alpha = 0.2f))
         )
     }
-    val dockText = if (isDarkTheme) Color.White else Color.Black
+    val dockText = LqColor.primaryText(isDarkTheme)
     AdaptiveGlass(
         modifier = modifier
             .shadow(

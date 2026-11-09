@@ -1,5 +1,6 @@
 package com.tabula.v3.ui.components
 
+import com.tabula.v3.ui.theme.LqColor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -127,7 +128,7 @@ fun MonthDrilldownPicker(
 ) {
     val context = LocalContext.current
     val cardColor = if (isDarkTheme) Color(0xFF1C1C1E) else Color(0xFFF2F2F7)
-    val cellColor = if (isDarkTheme) Color(0xFF2C2C2E) else Color.White
+    val cellColor = LqColor.cardElevated(isDarkTheme)
     val rangeFill = if (isDarkTheme) Color(0xFF123A5E) else Color(0xFFE6F1FB)
 
     val agg by produceState(initialValue = emptyMap<Int, YearAgg>(), key1 = images) {

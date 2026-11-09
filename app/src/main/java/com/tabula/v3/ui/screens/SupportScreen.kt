@@ -56,7 +56,7 @@ fun SupportScreen(
     val context = LocalContext.current
     val isDarkTheme = LocalIsDarkTheme.current
     val cardColor = if (isDarkTheme) TabulaColors.CatBlackLight.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.9f)
-    val textColor = if (isDarkTheme) Color.White else TabulaColors.CatBlack
+    val textColor = LqColor.primaryText(isDarkTheme)
     val secondaryTextColor = LqColor.secondaryText(isDarkTheme)
     val accentColor = TabulaColors.EyeGold
 

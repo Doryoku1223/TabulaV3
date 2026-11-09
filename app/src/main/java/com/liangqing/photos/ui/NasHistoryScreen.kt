@@ -63,7 +63,7 @@ fun NasHistoryScreen(onBack: () -> Unit) {
     val vm: NasSyncViewModel = viewModel(factory = ViewModelProvider.AndroidViewModelFactory(application))
 
     val isDarkTheme = LocalIsDarkTheme.current
-    val backgroundColor = if (isDarkTheme) Color.Black else Color(0xFFF2F2F7)
+    val backgroundColor = LqColor.background(isDarkTheme)
     val cardColor = when {
         LocalLiquidGlassEnabled.current -> TabulaColors.LiquidGlass.GlassSurface
         isDarkTheme -> Color(0xFF1C1C1E)

@@ -429,7 +429,7 @@ private fun SwipeGestureAnimationDemo(
         label = "rightArrow"
     )
     
-    val cardBgColor = if (isDarkTheme) Color(0xFF2C2C2E) else Color.White
+    val cardBgColor = LqColor.cardElevated(isDarkTheme)
     
     Box(
         modifier = Modifier
@@ -792,7 +792,7 @@ private fun AlbumGridDemo(
                     Text(
                         text = names[index],
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (isDarkTheme) Color.White else Color.Black,
+                        color = LqColor.primaryText(isDarkTheme),
                         textAlign = TextAlign.Center
                     )
                 }
@@ -1139,7 +1139,7 @@ private fun SettingsDemoItem(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
-            .background(if (isDarkTheme) Color(0xFF2C2C2E) else Color(0xFFF2F2F7))
+            .background(LqColor.fillOnCard(isDarkTheme))
             .padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
@@ -1147,7 +1147,7 @@ private fun SettingsDemoItem(
         Text(
             text = title,
             style = MaterialTheme.typography.bodyMedium,
-            color = if (isDarkTheme) Color.White else Color.Black
+            color = LqColor.primaryText(isDarkTheme)
         )
         
         // 模拟开关

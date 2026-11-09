@@ -100,9 +100,9 @@ fun TopBar(
 ) {
     val context = LocalContext.current
     val isDarkTheme = LocalIsDarkTheme.current
-    val textColor = if (isDarkTheme) Color.White else TabulaColors.CatBlack
-    val buttonBgColor = if (isDarkTheme) TabulaColors.CatBlackLight else Color.White
-    val buttonIconColor = if (isDarkTheme) Color.White else TabulaColors.CatBlack
+    val textColor = LqColor.primaryText(isDarkTheme)
+    val buttonBgColor = LqColor.elevatedControl(isDarkTheme)
+    val buttonIconColor = LqColor.onElevatedControl(isDarkTheme)
     val accentColor = LqColor.AccentBlue
 
     Row(
@@ -345,7 +345,7 @@ fun BottomIndicator(
     modifier: Modifier = Modifier
 ) {
     val isDarkTheme = LocalIsDarkTheme.current
-    val activeColor = if (isDarkTheme) Color.White else TabulaColors.CatBlack
+    val activeColor = LqColor.primaryText(isDarkTheme)
     val inactiveColor = if (isDarkTheme) Color(0xFF666666) else Color(0xFFBDBDBD)
 
     Row(

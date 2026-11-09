@@ -1,5 +1,6 @@
 package com.tabula.v3.ui.screens
 
+import com.tabula.v3.ui.theme.LqColor
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,7 +47,7 @@ internal fun EmptyState(
     onAction: () -> Unit = {}
 ) {
     val isDarkTheme = LocalIsDarkTheme.current
-    val textColor = if (isDarkTheme) Color.White else TabulaColors.CatBlack
+    val textColor = LqColor.primaryText(isDarkTheme)
 
     Box(
         modifier = Modifier.fillMaxSize(),

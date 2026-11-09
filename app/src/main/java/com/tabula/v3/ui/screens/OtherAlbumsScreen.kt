@@ -66,9 +66,9 @@ fun OtherAlbumsScreen(
     val context = LocalContext.current
     val isDarkTheme = LocalIsDarkTheme.current
 
-    val backgroundColor = if (isDarkTheme) Color.Black else Color(0xFFF2F2F7)
-    val cardColor = if (isDarkTheme) Color(0xFF1C1C1E) else Color.White
-    val textColor = if (isDarkTheme) Color.White else Color.Black
+    val backgroundColor = LqColor.background(isDarkTheme)
+    val cardColor = LqColor.card(isDarkTheme)
+    val textColor = LqColor.primaryText(isDarkTheme)
     val secondaryTextColor = LqColor.secondaryText()
     val accentColor = LqColor.AccentBlue
 
@@ -190,7 +190,7 @@ private fun OtherAlbumRow(
             modifier = Modifier
                 .size(44.dp)
                 .clip(RoundedCornerShape(8.dp))
-                .background(if (isDarkTheme) Color(0xFF2C2C2E) else Color(0xFFE5E5EA))
+                .background(LqColor.fillStrong(isDarkTheme))
         ) {
             if (coverUri != null) {
                 AsyncImage(

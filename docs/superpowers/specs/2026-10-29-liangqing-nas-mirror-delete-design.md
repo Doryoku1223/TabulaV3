@@ -6427,3 +6427,80 @@ data class ViewerSwipeHints(
 **环境插曲（记录给下一手）**：模拟器本轮三次 **SIGSEGV（exit 139）**，模式统一为「一进设置页/图库就崩」，日志是 `Critical: Failed to load opengl32sw` + `UpdateLayeredWindowIndirect failed` + `Warning: Software OpenGL failed. Falling back to system OpenGL` ⇒ 崩在**宿主窗口合成路径**，与业务代码无关。改用 **`-no-window`** 启动后整轮再没崩（数据、偏好、账本全在，未 wipe-data）。若再遇，先 `-no-window` 或 `-gpu swiftshader_indirect`，别怀疑代码。
 
 **剩余挂账**：U4 **已销账**（尺寸不同页待真机补验）；U2 图库进浏览页卡顿（需真机 `gfxinfo` 基线）；`LqColor` 全页 token 化（基准「以多数页为准」已拍板）；r300 大图清晰度仍未目视；A3 / A5 / A6 / §0.4 #3#6#7#9#10 等拍板；**B1 真机补装 275**（263–275 全未装）。
+
+## 305（2026-11-09）r305 / `LqColor` 页面级 token 化：143 处三元式归到 14 个角色（276/0.54.28-liangqing）
+
+**来路**：用户「请继续吧」。HANDOFF §8 的 `R305+` 队列里，真机侧三项（B1 补装 275、B7 两处远端手势补验、U2 图库 `gfxinfo` 基线）**全部卡在真机离线**，只剩代码侧这件已拍板的事：`LqColor` 全页 token 化（基准 2026-11-08 22:0x 已拍板「以多数页为准」，方案见 `docs/VIEW-CONSISTENCY-PLAN-2026-11-08.md` §9.3 排的 r296，一直被前几轮压后）。开工基线 HEAD `b8a2dd4`、275/0.54.27、GATE 930/0/0/8。
+
+**开工前先重量，不引用旧数字**（§10 第 16 条）：实际是 **37 个文件 / 170 处 `if (dark) X else Y`**，比方案文档记的「38 文件 / 150 处」略多（r294–r304 又新增了几处）。按下表的**角色 + 取值**聚类成 32 种形态。
+
+**为什么要做**：同一角色在不同页写成了不同值，这才是「各页不一致」的根。量出来的分歧：
+
+| 角色 | 多数页 | 少数页 | 处数 |
+|---|---|---|---|
+| 浅色页面底色 | `#F2F2F7` | `WarmWhite` `#FAF9F7` | 1（`MainActivity:2213`） |
+| 深色页面底色 | `Color.Black` | `CatBlack` `#1A1A1A` | 同上 |
+| 浅色主文字 | `Color.Black` | `CatBlack` `#1A1A1A` / `#1C1C1E` | 19 |
+| 深色主文字 | `Color.White` | —（一致） | — |
+
+**落地的 14 个 token（都在 `ui/theme/LqColor.kt`，一个角色只有一处定义）**
+
+| token | 深色 | 浅色 | 语义 | 替换处数 |
+|---|---|---|---|---|
+| `background` | 纯黑 | `#F2F2F7` | 页面 / 整屏底 | 21 |
+| `card` | `#1C1C1E` | 白 | 卡片 / 列表行 / 面板 | 23 |
+| `cardElevated` | `#2C2C2E` | 白 | 弹窗、浮层、贴页面的小卡 | 6 |
+| `fillOnCard` | `#2C2C2E` | `#F2F2F7` | 卡片**内部**次级填充 | 10 |
+| `fillStrong` | `#2C2C2E` | `#E5E5EA` | 胶囊轨道 / 占位块 | 12 |
+| `primaryText` | 白 | 纯黑 | 主文字 / 图标 | 43 |
+| `divider` | `#38383A` | `#E5E5EA` | 分隔线 / 描边 | 4 |
+| `controlTrack` | `#3A3A3C` | `#E5E5EA` | 开关未激活轨道 | 3 |
+| `inputFill` | `#3A3A3C` | `#F2F2F7` | 输入框填充 | 2 |
+| `elevatedControl` | `#2D2D2D` | 白 | 反色按钮底 | 7 |
+| `onElevatedControl` | 白 | `#1A1A1A` | 其上的文字 / 图标 | 4 |
+| `actionSurface` | `#FFD54F` | `#1A1A1A` | 金黄主按钮面 | 3 |
+| `onActionSurface` | `#1A1A1A` | 白 | 金底黑字 | 3 |
+| `inverseSurface` | `#2C2C2E` | `#1C1C1E` | 反色浮层（浅色主题下深底 toast） | 2 |
+
+合计 **143 处 / 33 个文件**（第 34 个是 `LqColor.kt` 自身）。`git diff --stat`：**34 files changed, +222 / −131**。
+
+**关键设计口径：除两个拍板归一的角色，其余角色逐位沿用替换前取值。**
+- 只有 `primaryText`（19 处 `CatBlack`/`1C1C1E` → 纯黑）与 `background`（1 处 `WarmWhite`/`CatBlack` → `#F2F2F7`/纯黑）**会改变颜色**，这正是用户拍板的「少数派改成多数派」。
+- 其余 12 个 token 的深浅值与被替换的字面量**逐位相等**，所以这一轮**不产生任何计划外的观感变化**。这也是敢一次动 34 个文件的底气：不是「看着差不多」，是值相等。
+- 主文字归一后的对比度变化：`#1A1A1A` 对 `#F2F2F7` 是 17.4:1、`#1C1C1E` 是 15.9:1、纯黑 19.6:1 —— 都在 AAA 之上，肉眼几不可辨。
+
+**中途踩的坑（值得记一笔）**：首版替换脚本按「`if (任意 dark) 深色 else 浅色`」匹配，把 **`LqColor.kt` 自己的 token 函数体也一起替换了**，14 个函数全变成 `fun background(dark) = LqColor.background(dark)` —— 自递归，能编译但一运行必栈溢出。当场发现并修：① 逐函数回填正确函数体；② 给脚本加护栏「跳过 `LqColor.kt`」；③ 加自检断言「定义体内不得再出现 `LqColor.xxx(dark)`」。教训写进 §13：**token 定义文件必须与调用点替换隔离**，否则工具会吃掉自己的根。
+
+**替换后做了两道自检（都是脚本跑的，不是眼看）**
+1. **语义配对审计**：按调用点参数名判断角色（`textColor`/`contentColor`/`iconColor` 等 = 前景；`background`/`container`/`fill`/`track`/`divider` 等 = 容器），查「文字 token 用在容器角色」「容器 token 用在文字角色」「前景 token 用在非前景角色」⇒ **真错配 0 处**。唯二命中的是 `DraggableAlbumsGrid.kt:271` 与 `AlbumViewScreen.kt:882` 的 `color = ...`，人工核对确认都是 `Modifier.background(color = ...)` 的容器参数，判定正确。
+2. **残余盘点**：替换后仍有 **24 处**深浅三元式，逐个定性（见下），不是漏改。
+
+**未 token 化的 24 处（如实列出，均为一角色一处、无跨页不一致风险）**
+
+| 类别 | 处数 | 例子 | 为什么不并 |
+|---|---|---|---|
+| 半透明变体 | 10 | `Color.White.copy(alpha = 0.25f)`、`CatBlackLight.copy(alpha = 0.85f)` | alpha 与底色共同决定观感，并进 token 会把「透明度」这一维藏起来；各处 alpha 还不一样 |
+| 一次性单例色 | 7 | `selectedBgColor 0xFF48484A`、`rangeFill 0xFF123A5E/0xFFE6F1FB`、`inactiveColor 0xFF666666/0xFFBDBDBD`、`inactiveTrackColor 0xFF2C2C2E/0xFFE0E0E0`、`backgroundGradientEnd`、`Color.Gray/Gray` | 全 App 只此一处用，不构成「同一角色多档取值」 |
+| 选中态反色胶囊 | 2 | `AlbumChips:128`、`AlbumDropTarget:256`（深色白底黑字 / 浅色黑底白字） | 是**反色**对，方向与其他角色相反；单独养两个 token 只为 2 处，得不偿失 |
+| 非颜色 / 分支结构 | 5 | `ModeToggle:142` 的 `Modifier.shadow`、`AboutScreen:864` 的 `isLiquidGlass` 分支、`AlbumChips:180` 与 `MonthDrilldownPicker:130`（`#1C1C1E`/`#F2F2F7` 组合）、`NasActionStyle:34`（金底上的字） | 不是纯页面级配色；`#1C1C1E`+`#F2F2F7` 这一组合全 App 只 2 处，值上介于 card 与 fillOnCard 之间，强行归类会改观感 |
+
+**⚠️ 留给用户拍板的一处真不一致（本轮没动）**
+`LqColor` 里 r271 那三个「引导 / 须知 / 个性化」页的 token 自成一套：`onboardingBackground` 深色是 `#1A1A1A`（不是页面底色的纯黑）、`onboardingSheet` 深色 `#2D2D2D`（不是 `#1C1C1E`）。当时的注释写明「深色对齐 `DarkColorScheme.background(CatBlack)`」，属于**有意为之**，与 22:0x 拍的「深背景纯黑」相抵。改动会让这三页在深色下从「深灰底」变「纯黑底」，观感有可见差异 ⇒ 按用户立的规矩**先问不擅自改**，挂 §0.2 新条目。
+
+**TDD**：新增 `app/src/test/java/com/tabula/v3/ui/theme/LqColorTokenTest.kt`（**12 条**）。不是走形式 —— 它把 22:0x 的拍板钉在断言里（`background` 浅 `#F2F2F7` / 深纯黑、`primaryText` 纯黑白、且**不等于** `WarmWhite`/`CatBlack`/`1C1C1E`），任何人再改 token 取值都必须同时改测试，等于强制过一遍「你是故意的吗」。另含成对前景/背景的对比色检查（防白底白字）。GATE **930 → 942**。
+
+**门禁 / 产物**：`gate.sh` **PASS 942/0/0/8**（930 + 12）、`aapt2 dump badging` 包内 **276 / 0.54.28-liangqing**、根目录 `两清-r305-LqColor全页token化-0.54.28.apk`（**69,356,957 B**，md5 `61a631c5bc427f4eaf00c5cf12c2fa41`，旧包一律不删）。
+
+**dexdump（18 dex 全量，口径 = dexdump 打印的十六进制原值）**：最高 **`AlbumViewScreenKt` 238**（余 17）、`DeckScreenKt` **234**、`DeckGalleryGridKt` 221、`MonthDrilldownPickerKt` 214、`CollectionScreenKt` 208、`CardStackKt` 204、`CategorizedAlbumsViewKt` 163、`RecycleBinScreenKt` 149、`NasDeckScreenKt` 163、`MainActivity` 23、`LqColor` 9。⚠️ 与 r304 记载对照：`DeckScreenKt` 239→**234**、`AlbumViewScreenKt` 237→**238**，本轮**正是改了这两个文件**（三元式换成静态方法调用，寄存器分配随之变化），属预期内；两者均远低于 255 红线。
+
+**设备实测（模拟器 `tdashcam_phone` · 276）**
+- 浅色：首页（牌堆 `#F2F2F7` 底 + 白纸卡 + 黑字）、回收站（宫格 + 顶部图标 + 红色「清空」）、设置（白卡片分组 + 分隔线 + 彩色图标块）、图库（`#F2F2F7` 底 + 金色图集卡 + 白胶囊「卡片/图库」）、图库确认弹窗（白底黑字 + 浅暖黄提示框 + 黑/红按钮）✓
+- 深色：首页（**纯黑底**、深灰顶栏按钮、白字）、回收站（黑底 + `#1C1C1E` 瓦片）、设置（黑底 + `#1C1C1E` 卡片 + 白字 + 分隔线可见）、整理范围（分段控件选中态与未选中态分得开、`重新扫描` 蓝色描边按钮）、图库确认弹窗（`#2C2C2E` 面 + 白字 + 金调提示框）、图库（黑底 + 图集卡）、相册宫格与**列表模式**（行底 `#1C1C1E`、白文件名、灰副标题「71 KB · 2026-11-01」）✓
+- 全轮 `FATAL EXCEPTION` **0** / `ANR in com.liangqing` **0**；验完主题还原 `LIGHT`。
+- 对照结论：**没有一处出现白底白字/黑底黑字**，滚动、切换、弹窗均正常。
+
+**环境插曲（比 r304 的结论更进一步，下一手照着做）**：`-no-window -gpu swiftshader_indirect` 本轮**连崩两次**（第一次 5m30s、第二次启动后几分钟），都是 `SIGSEGV / exit 139`，崩在宿主侧 gfxstream 合成路径。换 **`-gpu guest`**（guest 侧自己画，宿主不做合成）之后跑了整轮十余分钟、二十余次 `screencap` + `input tap` **全程稳定**。⇒ 以后在这台机器上跑无头模拟器，**首选 `-no-window -gpu guest`**，`swiftshader_indirect` 只作备选。全程**未 `-wipe-data`**，应用数据、主题偏好都在。
+
+**红线**：本轮全是颜色取值与结构重排，**没碰任何文件系统 / NAS / 删除逻辑**；`shared_prefs/liangqing-nas.xml` 未 cat；模拟器未 wipe。
+
+**剩余挂账**：`LqColor` token 化的**收尾缺口**只有上面那处 onboarding 三页（待拍板）；其余挂账不变 —— B1 真机补装 **276**、B7 两处远端手势补验、U2 图库卡顿（需真机 `gfxinfo`）、r300 大图清晰度仍未目视、A3 与 §0.4 #3/#6/#7/#9/#10 等拍板。

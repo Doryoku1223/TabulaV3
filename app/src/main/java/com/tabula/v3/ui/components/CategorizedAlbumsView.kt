@@ -674,14 +674,14 @@ internal fun AppAlbumCard(
             modifier = Modifier
                 .size(coverSize)
                 .clip(RoundedCornerShape(16.dp))
-                .background(if (isDarkTheme) Color(0xFF1C1C1E) else Color.White)
+                .background(LqColor.card(isDarkTheme))
         ) {
             if (disableImageLoading) {
                 // ????????????????????????
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(if (isDarkTheme) Color(0xFF2C2C2E) else Color(0xFFE5E5EA))
+                        .background(LqColor.fillStrong(isDarkTheme))
                 )
             } else if (coverUri != null && !loadFailed) {
                 // ??????? - ?????????????????????????
@@ -821,14 +821,14 @@ private fun AppAlbumGridCard(
                     shadowElevation = if (isDragging) 16f else 0f
                 }
                 .clip(RoundedCornerShape(12.dp))  // 3???????????
-                .background(if (isDarkTheme) Color(0xFF1C1C1E) else Color.White)
+                .background(LqColor.card(isDarkTheme))
         ) {
             if (disableImageLoading) {
                 // ????????????????????????
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(if (isDarkTheme) Color(0xFF2C2C2E) else Color(0xFFE5E5EA))
+                        .background(LqColor.fillStrong(isDarkTheme))
                 )
             } else if (coverUri != null && !loadFailed) {
                 // ??????? - ?????????????????????????
@@ -933,7 +933,7 @@ internal fun NasGalleryTile(
             modifier = Modifier
                 .size(coverSize)
                 .clip(RoundedCornerShape(16.dp))
-                .background(if (isDarkTheme) Color(0xFF2C2C2E) else Color(0xFFE5E5EA))
+                .background(LqColor.fillStrong(isDarkTheme))
         ) {
             val coverLocalUri = row.coverLocalUri
             val coverNasPath = row.coverNasPath
@@ -1076,7 +1076,7 @@ internal fun SystemBucketRow(
             modifier = Modifier
                 .size(60.dp)
                 .clip(RoundedCornerShape(8.dp))
-                .background(if (isDarkTheme) Color(0xFF2C2C2E) else Color(0xFFE5E5EA))
+                .background(LqColor.fillStrong(isDarkTheme))
         ) {
             if (coverImage != null) {
                 AsyncImage(
@@ -1164,7 +1164,7 @@ private fun CreateAlbumCard(
                 .fillMaxWidth()
                 .aspectRatio(1f)
                 .clip(RoundedCornerShape(12.dp))
-                .background(if (isDarkTheme) Color(0xFF2C2C2E) else Color(0xFFE5E5EA)),
+                .background(LqColor.fillStrong(isDarkTheme)),
             contentAlignment = Alignment.Center
         ) {
             Text(
@@ -1225,7 +1225,7 @@ internal fun CreateAlbumCardHorizontal(
             modifier = Modifier
                 .size(coverSize)
                 .clip(RoundedCornerShape(16.dp))
-                .background(if (isDarkTheme) Color(0xFF2C2C2E) else Color(0xFFE5E5EA)),
+                .background(LqColor.fillStrong(isDarkTheme)),
             contentAlignment = Alignment.Center
         ) {
             Text(
@@ -1278,7 +1278,7 @@ internal fun OtherAlbumsCard(
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(if (isDarkTheme) Color(0xFF1C1C1E) else Color.White)
+            .background(LqColor.card(isDarkTheme))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null
@@ -1294,7 +1294,7 @@ internal fun OtherAlbumsCard(
             modifier = Modifier
                 .size(40.dp)
                 .clip(RoundedCornerShape(8.dp))
-                .background(if (isDarkTheme) Color(0xFF2C2C2E) else Color(0xFFE5E5EA)),
+                .background(LqColor.fillStrong(isDarkTheme)),
             contentAlignment = Alignment.Center
         ) {
             Text(

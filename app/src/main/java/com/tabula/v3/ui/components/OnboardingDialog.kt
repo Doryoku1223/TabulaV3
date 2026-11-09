@@ -80,8 +80,8 @@ fun OnboardingDialog(
     val isDarkTheme = LocalIsDarkTheme.current
     
     // 主题颜色
-    val backgroundColor = if (isDarkTheme) Color(0xFF2C2C2E) else Color.White
-    val textColor = if (isDarkTheme) Color.White else TabulaColors.CatBlack
+    val backgroundColor = LqColor.cardElevated(isDarkTheme)
+    val textColor = LqColor.primaryText(isDarkTheme)
     val secondaryTextColor = LqColor.secondaryText(isDarkTheme)
     val accentColor = TabulaColors.EyeGold
     

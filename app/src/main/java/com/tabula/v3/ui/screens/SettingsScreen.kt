@@ -2464,7 +2464,7 @@ private fun TagSettingSliderItem(
     val context = LocalContext.current
     val isDarkTheme = LocalIsDarkTheme.current
     val accentColor = TabulaColors.EyeGold
-    val inactiveTrackColor = if (isDarkTheme) Color(0xFF3A3A3C) else Color(0xFFE5E5EA)
+    val inactiveTrackColor = LqColor.controlTrack(isDarkTheme)
     
     // 记录上一次的值，只有在值真正变化时才触发振动
     var lastHapticValue by remember { mutableStateOf(value) }
@@ -2840,7 +2840,7 @@ private fun BeautifulSliderItem(
     // 记录上一次触发振动的值，只在首次组合时初始化
     var lastHapticValue by remember { mutableIntStateOf(value.coerceIn(0, 100)) }
     val isDarkTheme = LocalIsDarkTheme.current
-    val inactiveTrackColor = if (isDarkTheme) Color(0xFF3A3A3C) else Color(0xFFE5E5EA)
+    val inactiveTrackColor = LqColor.controlTrack(isDarkTheme)
     
     Column(modifier = Modifier.fillMaxWidth()) {
         // 标题行

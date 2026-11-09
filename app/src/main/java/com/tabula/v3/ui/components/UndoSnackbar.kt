@@ -1,5 +1,6 @@
 package com.tabula.v3.ui.components
 
+import com.tabula.v3.ui.theme.LqColor
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -99,7 +100,7 @@ fun UndoSnackbar(
                     )
                     .clip(RoundedCornerShape(16.dp))
                     .background(
-                        if (isDarkTheme) Color(0xFF2C2C2E) else Color(0xFF1C1C1E)
+                        LqColor.inverseSurface(isDarkTheme)
                     )
                     .padding(horizontal = 20.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,

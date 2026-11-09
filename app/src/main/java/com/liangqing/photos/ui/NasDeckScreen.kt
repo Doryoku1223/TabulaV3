@@ -76,8 +76,8 @@ fun NasDeckScreen(
     onOpenSettings: () -> Unit = {}
 ) {
     val isDarkTheme = com.tabula.v3.ui.theme.LocalIsDarkTheme.current
-    val textColor = if (isDarkTheme) Color.White else com.tabula.v3.ui.theme.TabulaColors.CatBlack
-    val backgroundColor = if (isDarkTheme) Color.Black else Color(0xFFF2F2F7)
+    val textColor = LqColor.primaryText(isDarkTheme)
+    val backgroundColor = LqColor.background(isDarkTheme)
     val secondary = LqColor.secondaryText()
 
     if (items.isEmpty()) {
@@ -93,8 +93,8 @@ fun NasDeckScreen(
     // 叠在后面的两张占位：与本机 ImageCardPlaceholder 同一个浅灰，
     // 深色底上这张浅灰露出来，就是"后面还压着几张"的视觉信号。
     val placeholderColor = Color(0xFFE8E8E8)
-    val iconButtonBg = if (isDarkTheme) com.tabula.v3.ui.theme.TabulaColors.CatBlackLight else Color.White
-    val iconButtonFg = if (isDarkTheme) Color.White else com.tabula.v3.ui.theme.TabulaColors.CatBlack
+    val iconButtonBg = LqColor.elevatedControl(isDarkTheme)
+    val iconButtonFg = LqColor.onElevatedControl(isDarkTheme)
 
     Column(
         modifier

@@ -119,7 +119,7 @@ private fun AlbumChip(
     // 选中：纯黑色背景 (Dark Mode 下为纯白)，文字反色
     // 未选中：极浅灰背景，深灰文字
     val targetBackgroundColor = when {
-        isSelected -> if (isDarkTheme) Color.White else Color.Black
+        isSelected -> LqColor.primaryText(isDarkTheme)
         isDarkTheme -> Color(0xFF1C1C1E)
         else -> Color(0xFFF2F2F7)
     }

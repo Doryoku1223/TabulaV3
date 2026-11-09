@@ -151,7 +151,7 @@ private fun CleanupScopeSection(
     /** 时间预设的点选语义由调用方给（要动 prefs 的只有时间 Tab，见 parent 的 onPickTimePreset）。 */
     onPickTimePreset: (TimePreset) -> Unit = {}
 ) {
-    val chipBackground = if (isDarkTheme) Color(0xFF2C2C2E) else Color(0xFFF2F2F7)
+    val chipBackground = LqColor.fillOnCard(isDarkTheme)
     var filtersOpen by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.padding(horizontal = 24.dp)) {
@@ -515,8 +515,8 @@ fun AlbumCleanupScopePage(
     val isDarkTheme = LocalIsDarkTheme.current
     val context = LocalContext.current
     
-    val containerColor = if (isDarkTheme) Color(0xFF1C1C1E) else Color.White
-    val textColor = if (isDarkTheme) Color.White else TabulaColors.CatBlack
+    val containerColor = LqColor.card(isDarkTheme)
+    val textColor = LqColor.primaryText(isDarkTheme)
     val secondaryTextColor = LqColor.secondaryText()
     val accentColor = LqColor.AccentBlue
 
@@ -1083,7 +1083,7 @@ private fun AlbumCleanupItem(
             modifier = Modifier
                 .size(56.dp)
                 .clip(RoundedCornerShape(8.dp))
-                .background(if (isDarkTheme) Color(0xFF2C2C2E) else Color(0xFFF2F2F7))
+                .background(LqColor.fillOnCard(isDarkTheme))
         ) {
             album.coverImageId?.let { coverId ->
                 AsyncImage(
@@ -1287,13 +1287,13 @@ private fun CleanupModeToggle(
     modifier: Modifier = Modifier
 ) {
     // 容器背景色
-    val containerColor = if (isDarkTheme) Color(0xFF2C2C2E) else Color(0xFFF2F2F7)
+    val containerColor = LqColor.fillOnCard(isDarkTheme)
     
     // 滑块背景色
     val selectedBgColor = if (isDarkTheme) Color(0xFF48484A) else Color.White
     
     // 文字颜色
-    val selectedTextColor = if (isDarkTheme) Color.White else Color.Black
+    val selectedTextColor = LqColor.primaryText(isDarkTheme)
     val unselectedTextColor = LqColor.secondaryText()
     
     // 三个按钮的配置

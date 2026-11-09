@@ -16,6 +16,20 @@
 
 ## 21:5x 拍板补充（2026-11-08）
 - **结构本质不同页**（牌堆 / 重复照片清理 / 图库主页瓦片）：**只统一底层构件**（共用查看器 / `BatchActionBar` / `LqColor` token / 信息面板），保留各自卡片堆叠、两两对比、瓦片分组形态，不硬套宫格↔列表 + 时间轴 + 拖选照片。
+
+## LqColor 页面级 token（r305 已落地，2026-11-09）
+- **已收官**：37 文件 / 170 处 `if (isDarkTheme) X else Y` → **14 个角色 token**，**143 处 / 33 文件**换成调用；`git diff` 34 files、+222/−131。门禁 942、包内 276/0.54.28。
+- **14 个 token**：`background`(深纯黑/浅#F2F2F7) `card`(#1C1C1E/白) `cardElevated`(#2C2C2E/白) `fillOnCard`(#2C2C2E/#F2F2F7) `fillStrong`(#2C2C2E/#E5E5EA) `primaryText`(白/纯黑) `divider`(#38383A/#E5E5EA) `controlTrack`(#3A3A3C/#E5E5EA) `inputFill`(#3A3A3C/#F2F2F7) `elevatedControl`(#2D2D2D/白) `onElevatedControl`(白/#1A1A1A) `actionSurface`(金/#1A1A1A) `onActionSurface`(#1A1A1A/白) `inverseSurface`(#2C2C2E/#1C1C1E)。
+- **口径（重要，以后改配色照此办）**：新页面一律 `LqColor.xxx(isDarkTheme)`，**不再写深浅三元式**；要加新角色先在 `LqColor` 定义并同时在 `LqColorTokenTest` 加断言。取值被测试钉死，改值必须同步改测试。
+- **未 token 化的 24 处**是允许的：半透明变体（`.copy(alpha)`）10、一次性单例色 7、选中态反色胶囊 2（`AlbumChips`/`AlbumDropTarget`）、非颜色分支 5。判据：**同一角色只出现一处**就不算不一致。
+- **遗留待拍板 A9**：引导/须知/个性化三页的 `onboardingBackground` 深色仍是 `#1A1A1A`（非纯黑）、`onboardingSheet` `#2D2D2D`，属 r271 有意为之，与「深背景纯黑」相抵 ⇒ 未擅自改。
+- ⚠️ **工具踩坑**：批量替换脚本**必须跳过 `LqColor.kt`**，否则 token 函数体会被换成自递归调用（`fun background(dark) = LqColor.background(dark)`，能编译、一跑就栈溢出）。
+
+## 模拟器启动参数（2026-11-09 实测更新）
+- 无头跑 UI 回归：**首选 `-no-window -gpu guest`**。`-no-window -gpu swiftshader_indirect` 会随机 `SIGSEGV / exit 139`（崩在宿主 gfxstream 合成路径，与业务代码无关），r304 与 r305 各崩 2 次；换 `-gpu guest` 后整轮稳定（十余分钟、二十余次 screencap+tap 无事故）。
+- 位置参数仍要 `MSYS_NO_PATHCONV=1`，否则 `/sdcard/u.xml` 会被 Git Bash 吃掉；`adb exec-out cat` 落盘用仓库内相对路径（`.shots/`），**别写 `/tmp/`**（Windows 版 python 不认）。
+- 改主题不靠系统夜色：`run-as com.liangqing.photos sed -i` 改 `shared_prefs/tabula_prefs.xml` 的 `theme_mode`（先 force-stop），验完改回 `LIGHT`。
+
 - **`LqColor` token 化：做，全页一次替换**。⚠️ 但实测 38 个文件的三元式取值**并不一致**（浅背景多数 `#F2F2F7`、少数 `WarmWhite #FAF9F7`；深背景多数纯黑、少数 `CatBlack #1A1A1A`；卡片多套）⇒ 全页替换必然变色，**基准已于 22:0x 拍板：以多数页为准**（浅背景 `#F2F2F7` / 深背景纯黑 / 主文字纯黑白 / 卡片白与 `#1C1C1E`），少数派页改成多数派，r296 逐页跑深浅回归。详见 `docs/VIEW-CONSISTENCY-PLAN-2026-11-08.md` §9。
 - 拆轮：r295 回收站双模式 + 系统相册页多选链；r296 token 化 + 结构不同页底层构件核对。
 

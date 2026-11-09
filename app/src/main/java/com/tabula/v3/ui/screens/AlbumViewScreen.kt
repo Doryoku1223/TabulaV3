@@ -207,8 +207,8 @@ fun AlbumViewScreen(
     val context = LocalContext.current
     val contentResolver = context.contentResolver
 
-    val backgroundColor = if (isDarkTheme) Color.Black else Color(0xFFF2F2F7)
-    val textColor = if (isDarkTheme) Color.White else Color(0xFF1C1C1E)
+    val backgroundColor = LqColor.background(isDarkTheme)
+    val textColor = LqColor.primaryText(isDarkTheme)
     val secondaryTextColor = LqColor.secondaryText()
 
     // 查找当前相册
@@ -718,7 +718,7 @@ private fun AlbumContentView(
     }
     
     // 背景色（确保覆盖整个屏幕包括导航栏区域）
-    val backgroundColor = if (isDarkTheme) Color.Black else Color(0xFFF2F2F7)
+    val backgroundColor = LqColor.background(isDarkTheme)
 
     Box(
         modifier = Modifier
@@ -879,7 +879,7 @@ private fun AlbumContentView(
                             onDismissRequest = { showMenu = false },
                             modifier = Modifier
                                 .background(
-                                    color = if (isDarkTheme) Color(0xFF2C2C2E) else Color.White,
+                                    color = LqColor.cardElevated(isDarkTheme),
                                     shape = RoundedCornerShape(16.dp)
                                 )
                                 .width(180.dp)
@@ -1135,7 +1135,7 @@ private fun AlbumContentView(
                                     )
                                 }
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(if (isDarkTheme) Color(0xFF1C1C1E) else Color.White)
+                                .background(LqColor.card(isDarkTheme))
                                 .combinedClickable(interactionSource = remember { MutableInteractionSource() }, indication = null, 
                                     onClick = {
                                         if (isSelectionMode) toggleSelection(image.key)
@@ -1486,11 +1486,11 @@ private fun AlbumContentView(
         if (showDeleteImagesConfirm) {
             androidx.compose.material3.AlertDialog(
                 onDismissRequest = { showDeleteImagesConfirm = false },
-                containerColor = if (isDarkTheme) Color(0xFF1C1C1E) else Color.White,
+                containerColor = LqColor.card(isDarkTheme),
                 title = {
                     Text(
                         text = "删除图片",
-                        color = if (isDarkTheme) Color.White else Color.Black,
+                        color = LqColor.primaryText(isDarkTheme),
                         fontWeight = FontWeight.Bold
                     )
                 },
@@ -1555,11 +1555,11 @@ private fun AlbumContentView(
         if (showHideConfirm) {
             androidx.compose.material3.AlertDialog(
                 onDismissRequest = { showHideConfirm = false },
-                containerColor = if (isDarkTheme) Color(0xFF1C1C1E) else Color.White,
+                containerColor = LqColor.card(isDarkTheme),
                 title = {
                     Text(
                         text = "隐藏相册",
-                        color = if (isDarkTheme) Color.White else Color.Black,
+                        color = LqColor.primaryText(isDarkTheme),
                         fontWeight = FontWeight.Bold
                     )
                 },
@@ -1684,7 +1684,7 @@ private fun PhotoGridItem(
 
         // 占位符背景色 - 在图片加载前显示，避免空白闪烁
         val isDarkTheme = LocalIsDarkTheme.current
-        val placeholderColor = if (isDarkTheme) Color(0xFF2C2C2E) else Color(0xFFE5E5EA)
+        val placeholderColor = LqColor.fillStrong(isDarkTheme)
 
         // 先绘制占位符背景
         Box(
@@ -1886,8 +1886,8 @@ internal fun AlbumPickerDialog(
 ) {
     val context = LocalContext.current
     val imageLoader = remember { CoilSetup.getImageLoader(context) }
-    val backgroundColor = if (isDarkTheme) Color(0xFF1C1C1E) else Color.White
-    val textColor = if (isDarkTheme) Color.White else Color.Black
+    val backgroundColor = LqColor.card(isDarkTheme)
+    val textColor = LqColor.primaryText(isDarkTheme)
     val secondaryTextColor = LqColor.secondaryText()
     
     // 每个图集项高度约 72dp，最多显示 3.5 个（可以看到下面还有内容）

@@ -1,5 +1,6 @@
 package com.tabula.v3.ui.components
 
+import com.tabula.v3.ui.theme.LqColor
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -254,7 +255,7 @@ private fun DropTargetChip(
     val chipTextColor = if (isSelected) {
         if (isDarkTheme) Color.Black else Color.White
     } else {
-        if (isDarkTheme) Color.White else Color.Black
+        LqColor.primaryText(isDarkTheme)
     }
     
     // 圆角

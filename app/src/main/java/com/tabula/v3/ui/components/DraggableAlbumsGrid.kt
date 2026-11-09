@@ -1,5 +1,6 @@
 package com.tabula.v3.ui.components
 
+import com.tabula.v3.ui.theme.LqColor
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -267,7 +268,7 @@ private fun AlbumGridItem(
                 .aspectRatio(1f)
                 .clip(RoundedCornerShape(20.dp))
                 .background(
-                    color = if (isDarkTheme) Color(0xFF1C1C1E) else Color.White
+                    color = LqColor.card(isDarkTheme)
                 )
                 .then(
                     if (isDragging) Modifier.shadow(8.dp, RoundedCornerShape(20.dp))

@@ -1491,9 +1491,9 @@ fun TabulaApp(
     val vibrationSoundContent: @Composable () -> Unit = {
         val isDark = LocalIsDarkTheme.current
         VibrationSoundScreen(
-            backgroundColor = if (isDark) Color.Black else Color(0xFFF2F2F7),
-            cardColor = if (isDark) Color(0xFF1C1C1E) else Color.White,
-            textColor = if (isDark) Color.White else Color.Black,
+            backgroundColor = LqColor.background(isDark),
+            cardColor = LqColor.card(isDark),
+            textColor = LqColor.primaryText(isDark),
             secondaryTextColor = LqColor.secondaryText(),
             accentColor = TabulaColors.EyeGold,
             showMotionBadges = showMotionBadges,
@@ -1531,9 +1531,9 @@ fun TabulaApp(
     val labContent: @Composable () -> Unit = {
         val isDark = LocalIsDarkTheme.current
         LabScreen(
-            backgroundColor = if (isDark) Color.Black else Color(0xFFF2F2F7),
-            cardColor = if (isDark) Color(0xFF1C1C1E) else Color.White,
-            textColor = if (isDark) Color.White else Color.Black,
+            backgroundColor = LqColor.background(isDark),
+            cardColor = LqColor.card(isDark),
+            textColor = LqColor.primaryText(isDark),
             secondaryTextColor = LqColor.secondaryText(),
             fluidCloudEnabled = fluidCloudEnabled,
             onFluidCloudEnabledChange = { enabled ->
@@ -1567,9 +1567,9 @@ fun TabulaApp(
         val isDark = LocalIsDarkTheme.current
         val context = LocalContext.current
         ReminderSettingsScreen(
-            backgroundColor = if (isDark) Color.Black else Color(0xFFF2F2F7),
-            cardColor = if (isDark) Color(0xFF1C1C1E) else Color.White,
-            textColor = if (isDark) Color.White else Color.Black,
+            backgroundColor = LqColor.background(isDark),
+            cardColor = LqColor.card(isDark),
+            textColor = LqColor.primaryText(isDark),
             secondaryTextColor = LqColor.secondaryText(),
             accentColor = TabulaColors.EyeGold,
             showDeleteConfirm = showDeleteConfirm,
@@ -1637,9 +1637,9 @@ fun TabulaApp(
     val displaySettingsContent: @Composable () -> Unit = {
         val isDark = LocalIsDarkTheme.current
         DisplaySettingsScreen(
-            backgroundColor = if (isDark) Color.Black else Color(0xFFF2F2F7),
-            cardColor = if (isDark) Color(0xFF1C1C1E) else Color.White,
-            textColor = if (isDark) Color.White else Color.Black,
+            backgroundColor = LqColor.background(isDark),
+            cardColor = LqColor.card(isDark),
+            textColor = LqColor.primaryText(isDark),
             secondaryTextColor = LqColor.secondaryText(),
             accentColor = TabulaColors.EyeGold,
             batchSize = currentBatchSize,
@@ -2110,8 +2110,8 @@ private fun SourceImageDeletionDialog(
     onDismiss: () -> Unit,
     isDarkTheme: Boolean
 ) {
-    val containerColor = if (isDarkTheme) Color(0xFF1C1C1E) else Color.White
-    val textColor = if (isDarkTheme) Color.White else Color.Black
+    val containerColor = LqColor.card(isDarkTheme)
+    val textColor = LqColor.primaryText(isDarkTheme)
     val secondaryTextColor = LqColor.secondaryText(isDarkTheme)
     val accentColor = LqColor.AccentBlue
     val warningColor = Color(0xFFFF9F0A)
@@ -2210,10 +2210,10 @@ private fun PermissionRequestScreen(
     onRequestPermission: () -> Unit
 ) {
     val isDarkTheme = LocalIsDarkTheme.current
-    val backgroundColor = if (isDarkTheme) TabulaColors.CatBlack else TabulaColors.WarmWhite
-    val textColor = if (isDarkTheme) Color.White else TabulaColors.CatBlack
-    val buttonBgColor = if (isDarkTheme) TabulaColors.EyeGold else TabulaColors.CatBlack
-    val buttonTextColor = if (isDarkTheme) TabulaColors.CatBlack else Color.White
+    val backgroundColor = LqColor.background(isDarkTheme)
+    val textColor = LqColor.primaryText(isDarkTheme)
+    val buttonBgColor = LqColor.actionSurface(isDarkTheme)
+    val buttonTextColor = LqColor.onActionSurface(isDarkTheme)
 
     Box(
         modifier = Modifier

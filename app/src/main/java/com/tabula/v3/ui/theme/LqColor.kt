@@ -81,4 +81,87 @@ object LqColor {
 
     /** 三页次要文字：直接复用全 App 唯一一档，避免再养一套灰。 */
     fun onboardingTextSecondary(dark: Boolean): Color = secondaryText(dark)
+
+    // ===== r305：页面级配色 token（浅/深成对取值）=====
+    //
+    // 来路：2026-11-08 审计量出「37 个文件、150 处 `if (isDarkTheme) X else Y`」，
+    // 同一角色在各页写法不一致（主文字有纯黑 / CatBlack #1A1A1A / #1C1C1E 三档；
+    // 页面底色有 #F2F2F7 / WarmWhite #FAF9F7 两档）。用户 2026-11-08 22:0x 拍板
+    // **「以多数页为准」**：浅背景 #F2F2F7 / 深背景纯黑 / 主文字纯黑白 / 卡片白与 #1C1C1E。
+    //
+    // 口径：**一个角色只在这里定义一次**，页面里不再出现深浅三元式。
+    // 除上面拍板归一的 [background] 与 [primaryText]，其余角色一律**逐位沿用**替换前的取值，
+    // 所以这轮不产生计划外的观感变化（spec 305 有逐角色取值对照表）。
+    //
+    // 为什么不直接用 `MaterialTheme.colorScheme`：液态玻璃主题会把 background / surface
+    // 换成另一套值（`Theme.kt` 的 LiquidGlassColorScheme），而当前实验开关强制 false；
+    // token 要的是「此刻真相 + 改一档全 App 一起改」，不跟着实验开关抖动。
+
+    /** 页面 / 整屏底色。拍板归一：深色纯黑、浅色 #F2F2F7（`WarmWhite` #FAF9F7 已并入此档）。 */
+    fun background(dark: Boolean): Color =
+        if (dark) Color.Black else Color(0xFFF2F2F7)
+
+    /** 卡片 / 列表行 / 面板底色：深色 #1C1C1E、浅色纯白。 */
+    fun card(dark: Boolean): Color =
+        if (dark) Color(0xFF1C1C1E) else Color.White
+
+    /** 抬升一层的卡片（弹窗、浮层、贴在页面底色上的小卡）：深色 #2C2C2E、浅色纯白。 */
+    fun cardElevated(dark: Boolean): Color =
+        if (dark) Color(0xFF2C2C2E) else Color.White
+
+    /** 卡片**内部**的次级填充块（输入框底、小图标底、chip 底）：深色 #2C2C2E、浅色 #F2F2F7。 */
+    fun fillOnCard(dark: Boolean): Color =
+        if (dark) Color(0xFF2C2C2E) else Color(0xFFF2F2F7)
+
+    /** 胶囊轨道 / 占位块这类「比 fillOnCard 再深一档的浅色」：深色 #2C2C2E、浅色 #E5E5EA。 */
+    fun fillStrong(dark: Boolean): Color =
+        if (dark) Color(0xFF2C2C2E) else Color(0xFFE5E5EA)
+
+    /**
+     * 主文字（标题、正文、图标）。
+     *
+     * 拍板归一：深色纯白、浅色纯黑。替换前有 `TabulaColors.CatBlack`(#1A1A1A)、
+     * `0xFF1C1C1E` 两档少数派，对浅背景 #F2F2F7 的对比度分别是 17.4:1 / 15.9:1，
+     * 归一成纯黑 19.6:1 —— 观感几乎不变，但从此只有一档。
+     */
+    fun primaryText(dark: Boolean): Color =
+        if (dark) Color.White else Color.Black
+
+    /** 分隔线 / 描边：深色 #38383A、浅色 #E5E5EA。 */
+    fun divider(dark: Boolean): Color =
+        if (dark) Color(0xFF38383A) else Color(0xFFE5E5EA)
+
+    /** 开关 / 滑块的未激活轨道：深色 #3A3A3C、浅色 #E5E5EA。 */
+    fun controlTrack(dark: Boolean): Color =
+        if (dark) Color(0xFF3A3A3C) else Color(0xFFE5E5EA)
+
+    /** 输入框填充（位于卡片或页面之上）：深色 #3A3A3C、浅色 #F2F2F7。 */
+    fun inputFill(dark: Boolean): Color =
+        if (dark) Color(0xFF3A3A3C) else Color(0xFFF2F2F7)
+
+    /**
+     * 反色按钮底（深色下浅、浅色下白——即「在浅色页上看起来像白按钮」那一类）：
+     * 深色 `CatBlackLight` #2D2D2D、浅色纯白。文字走 [onElevatedControl]。
+     */
+    fun elevatedControl(dark: Boolean): Color =
+        if (dark) TabulaColors.CatBlackLight else Color.White
+
+    /** [elevatedControl] 上的文字 / 图标：深色纯白、浅色 `CatBlack` #1A1A1A。 */
+    fun onElevatedControl(dark: Boolean): Color =
+        if (dark) Color.White else TabulaColors.CatBlack
+
+    /**
+     * 主动作面（金黄按钮 / 金黄开关）：深色 `EyeGold` #FFD54F、浅色 `CatBlack` #1A1A1A。
+     * 文字走 [onActionSurface]。
+     */
+    fun actionSurface(dark: Boolean): Color =
+        if (dark) TabulaColors.EyeGold else TabulaColors.CatBlack
+
+    /** [actionSurface] 上的文字：深色 `CatBlack` #1A1A1A（金底黑字）、浅色纯白。 */
+    fun onActionSurface(dark: Boolean): Color =
+        if (dark) TabulaColors.CatBlack else Color.White
+
+    /** 反色浮层（深色 toast / snackbar：浅色主题下是深底）：深色 #2C2C2E、浅色 #1C1C1E。 */
+    fun inverseSurface(dark: Boolean): Color =
+        if (dark) Color(0xFF2C2C2E) else Color(0xFF1C1C1E)
 }

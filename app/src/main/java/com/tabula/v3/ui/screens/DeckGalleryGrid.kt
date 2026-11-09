@@ -118,8 +118,8 @@ internal fun AlbumsGridContent(
 ) {
     val isDarkTheme = LocalIsDarkTheme.current
     val context = LocalContext.current
-    val backgroundColor = if (isDarkTheme) Color.Black else Color(0xFFF2F2F7)
-    val textColor = if (isDarkTheme) Color.White else Color(0xFF1C1C1E)
+    val backgroundColor = LqColor.background(isDarkTheme)
+    val textColor = LqColor.primaryText(isDarkTheme)
     val secondaryTextColor = LqColor.secondaryText()
 
     var showCreateDialog by remember { mutableStateOf(false) }
@@ -348,8 +348,8 @@ internal fun AlbumsGridContent(
                         )
                         
                         // 右侧按钮组
-                        val buttonBgColor = if (isDarkTheme) TabulaColors.CatBlackLight else Color.White
-                        val buttonIconColor = if (isDarkTheme) Color.White else TabulaColors.CatBlack
+                        val buttonBgColor = LqColor.elevatedControl(isDarkTheme)
+                        val buttonIconColor = LqColor.onElevatedControl(isDarkTheme)
                         
                         Row(
                             modifier = Modifier.align(Alignment.CenterEnd),
@@ -506,9 +506,9 @@ internal fun AlbumBulkActionSheet(
     onApply: (exclude: Boolean, hide: Boolean) -> Unit
 ) {
     val isDarkTheme = LocalIsDarkTheme.current
-    val textColor = if (isDarkTheme) Color.White else Color(0xFF1C1C1E)
+    val textColor = LqColor.primaryText(isDarkTheme)
     val secondaryTextColor = LqColor.secondaryText()
-    val containerColor = if (isDarkTheme) TabulaColors.CatBlackLight else Color.White
+    val containerColor = LqColor.elevatedControl(isDarkTheme)
     var checkExclude by remember { mutableStateOf(false) }
     var checkHide by remember { mutableStateOf(false) }
 

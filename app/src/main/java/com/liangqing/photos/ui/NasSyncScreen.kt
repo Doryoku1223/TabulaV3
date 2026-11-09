@@ -141,7 +141,7 @@ fun NasSyncScreen(
     val isDarkTheme = LocalIsDarkTheme.current
     // 配色逐条对齐 SettingsScreen 的同名变量，液态玻璃模式下由 SettingsGroup 自己换玻璃底，
     // 这里不能再叠一层半透明白，否则卡片会比其他设置页更亮。
-    val backgroundColor = if (isDarkTheme) Color.Black else Color(0xFFF2F2F7)
+    val backgroundColor = LqColor.background(isDarkTheme)
     val isLiquidGlass = LocalLiquidGlassEnabled.current
     val cardColor = when {
         isLiquidGlass -> TabulaColors.LiquidGlass.GlassSurface
@@ -590,8 +590,8 @@ private fun FolderPickerDialog(
 ) {
     var draft by remember(folders) { mutableStateOf(selected) }
     val isDarkTheme = LocalIsDarkTheme.current
-    val backgroundColor = if (isDarkTheme) Color.Black else Color(0xFFF2F2F7)
-    val cardColor = if (isDarkTheme) Color(0xFF1C1C1E) else Color.White
+    val backgroundColor = LqColor.background(isDarkTheme)
+    val cardColor = LqColor.card(isDarkTheme)
 
     // 用整页而不是 AlertDialog：一是与其余页面同一种外壳（返回箭头 + 居中标题 + 右上确定），
     // 二是弹窗高度受限时列表会被裁掉（实测只看得见五六行，几百个文件夹根本翻不完）。
@@ -1225,7 +1225,7 @@ private fun NasResultSection(
  */
 @Composable
 private fun neutralButtonColors() = ButtonDefaults.outlinedButtonColors(
-    contentColor = if (LocalIsDarkTheme.current) Color.White else TabulaColors.CatBlack
+    contentColor = LqColor.primaryText(LocalIsDarkTheme.current)
 )
 
 /**

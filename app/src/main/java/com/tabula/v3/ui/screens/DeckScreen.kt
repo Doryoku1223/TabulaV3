@@ -1,5 +1,6 @@
 package com.tabula.v3.ui.screens
 
+import com.tabula.v3.ui.theme.LqColor
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -215,7 +216,7 @@ fun DeckScreen(
     val imageLoader = remember(context) { CoilSetup.getImageLoader(context) }
     
     // 背景颜色 - 纯白/纯黑，液态玻璃效果只在卡片上
-    val backgroundColor = if (isDarkTheme) Color.Black else Color(0xFFF2F2F7)
+    val backgroundColor = LqColor.background(isDarkTheme)
 
     // ========== 批次状态 ==========
     var currentBatch by remember { mutableStateOf<List<ImageFile>>(emptyList()) }
@@ -1861,7 +1862,7 @@ private fun DeckContent(
     cleanupArgs: DeckCleanupArgs = DeckCleanupArgs()
 ) {
     val isDarkTheme = LocalIsDarkTheme.current
-    val textColor = if (isDarkTheme) Color.White else TabulaColors.CatBlack
+    val textColor = LqColor.primaryText(isDarkTheme)
 
     val hasPrev = currentIndex > 0
     val hasNext = currentIndex < images.lastIndex

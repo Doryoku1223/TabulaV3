@@ -98,16 +98,16 @@ fun BatchCompletionScreen(
     val isDarkTheme = LocalIsDarkTheme.current
 
     // 主题色
-    val backgroundColor = if (isDarkTheme) Color.Black else Color(0xFFF2F2F7)
+    val backgroundColor = LqColor.background(isDarkTheme)
     val backgroundGradientEnd = if (isDarkTheme) Color(0xFF1C1C1E) else Color(0xFFE5E5EA)
-    val cardColor = if (isDarkTheme) TabulaColors.CatBlackLight else Color.White
-    val textColor = if (isDarkTheme) Color.White else TabulaColors.CatBlack
+    val cardColor = LqColor.elevatedControl(isDarkTheme)
+    val textColor = LqColor.primaryText(isDarkTheme)
     val secondaryTextColor = LqColor.secondaryText(isDarkTheme)
-    val dividerColor = if (isDarkTheme) Color(0xFF3D3D3D) else Color(0xFFEEEEEE)
-    val primaryButtonColor = if (isDarkTheme) TabulaColors.EyeGold else TabulaColors.CatBlack
-    val primaryButtonTextColor = if (isDarkTheme) TabulaColors.CatBlack else Color.White
-    val secondaryButtonColor = if (isDarkTheme) TabulaColors.CatBlackLight else Color.White
-    val secondaryButtonTextColor = if (isDarkTheme) Color.White else TabulaColors.CatBlack
+    val dividerColor = LqColor.divider(isDarkTheme)
+    val primaryButtonColor = LqColor.actionSurface(isDarkTheme)
+    val primaryButtonTextColor = LqColor.onActionSurface(isDarkTheme)
+    val secondaryButtonColor = LqColor.elevatedControl(isDarkTheme)
+    val secondaryButtonTextColor = LqColor.onElevatedControl(isDarkTheme)
 
     // 延迟显示内容和礼花
     LaunchedEffect(Unit) {

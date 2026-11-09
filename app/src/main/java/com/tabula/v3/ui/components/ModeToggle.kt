@@ -1,5 +1,6 @@
 package com.tabula.v3.ui.components
 
+import com.tabula.v3.ui.theme.LqColor
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
@@ -89,7 +90,7 @@ fun ModeToggle(
         Color(0xFFF2F2F7).copy(alpha = 0.9f)
     }
     
-    val textColor = if (isDarkTheme) Color.White else Color.Black
+    val textColor = LqColor.primaryText(isDarkTheme)
     val unselectedTextColor = if (isDarkTheme) Color.Gray else Color.Gray
 
     // 滑块动画

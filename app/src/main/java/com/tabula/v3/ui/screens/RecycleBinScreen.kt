@@ -159,8 +159,8 @@ fun RecycleBinScreen(
     val imageLoader = CoilSetup.getImageLoader(context)
 
     val isDarkTheme = LocalIsDarkTheme.current
-    val backgroundColor = if (isDarkTheme) Color.Black else Color(0xFFF2F2F7)
-    val textColor = if (isDarkTheme) Color.White else TabulaColors.CatBlack
+    val backgroundColor = LqColor.background(isDarkTheme)
+    val textColor = LqColor.primaryText(isDarkTheme)
     val secondaryTextColor = LqColor.secondaryText(isDarkTheme)
 
     // 清空确认对话框
@@ -501,7 +501,7 @@ fun RecycleBinScreen(
                                 isSelectionMode = isSelectionMode,
                                 textColor = textColor,
                                 secondaryTextColor = secondaryTextColor,
-                                cardColor = if (isDarkTheme) Color(0xFF1C1C1E) else Color.White,
+                                cardColor = LqColor.card(isDarkTheme),
                                 dragSelectState = dragSelectState,
                                 onClick = {
                                     if (isSelectionMode) {
@@ -661,14 +661,14 @@ fun TabulaDialog(
     Dialog(onDismissRequest = onDismiss) {
         val isDarkTheme = LocalIsDarkTheme.current
         val isLiquidGlassEnabled = LocalLiquidGlassEnabled.current
-        val backgroundColor = if (isDarkTheme) Color(0xFF1C1C1E) else Color.White
+        val backgroundColor = LqColor.card(isDarkTheme)
         // 液态玻璃模式下使用更不透明的背景
         val effectiveBgColor = if (isLiquidGlassEnabled) {
             backgroundColor.copy(alpha = 0.98f)
         } else {
             backgroundColor
         }
-        val textColor = if (isDarkTheme) Color.White else Color.Black
+        val textColor = LqColor.primaryText(isDarkTheme)
         
         Surface(
             shape = RoundedCornerShape(28.dp),
@@ -715,8 +715,8 @@ fun TabulaDialog(
                         Button(
                             onClick = onDismiss,
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = if (isDarkTheme) Color(0xFF2C2C2E) else Color(0xFFF2F2F7),
-                                contentColor = if (isDarkTheme) Color.White else Color.Black
+                                containerColor = LqColor.fillOnCard(isDarkTheme),
+                                contentColor = LqColor.primaryText(isDarkTheme)
                             ),
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
@@ -798,7 +798,7 @@ private fun RecycleListRow(
             Modifier
                 .size(56.dp)
                 .clip(RoundedCornerShape(8.dp))
-                .background(if (isDarkTheme) Color(0xFF2C2C2E) else Color(0xFFE5E5EA)),
+                .background(LqColor.fillStrong(isDarkTheme)),
             contentAlignment = Alignment.Center
         ) {
             if (image.isVideo) {
@@ -920,7 +920,7 @@ private fun RecycleBinItem(
                     spotColor = Color.Black.copy(alpha = 0.2f)
                 )
                 .clip(RoundedCornerShape(cornerRadius))
-                .background(if (isDarkTheme) Color(0xFF2C2C2E) else Color(0xFFE5E5EA))
+                .background(LqColor.fillStrong(isDarkTheme))
                 .combinedClickable(interactionSource = remember { MutableInteractionSource() }, indication = null, 
                     onClick = onClick,
                     onLongClick = onLongClick

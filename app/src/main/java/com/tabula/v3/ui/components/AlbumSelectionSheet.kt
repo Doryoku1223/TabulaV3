@@ -86,10 +86,10 @@ fun AlbumSelectionSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     
     // 颜色配置
-    val backgroundColor = if (isDarkTheme) Color(0xFF1C1C1E) else Color.White
-    val textColor = if (isDarkTheme) Color.White else Color(0xFF1C1C1E)
+    val backgroundColor = LqColor.card(isDarkTheme)
+    val textColor = LqColor.primaryText(isDarkTheme)
     val secondaryTextColor = LqColor.secondaryText()
-    val dividerColor = if (isDarkTheme) Color(0xFF38383A) else Color(0xFFE5E5EA)
+    val dividerColor = LqColor.divider(isDarkTheme)
     
     // 图片映射
     val imageMap = remember(allImages) { allImages.associateBy { it.id } }
@@ -200,7 +200,7 @@ private fun CreateNewAlbumRow(
     secondaryTextColor: Color,
     isDarkTheme: Boolean
 ) {
-    val iconBgColor = if (isDarkTheme) Color(0xFF2C2C2E) else Color(0xFFF2F2F7)
+    val iconBgColor = LqColor.fillOnCard(isDarkTheme)
     val iconColor = LqColor.secondaryText()
     
     Row(
@@ -294,7 +294,7 @@ private fun AlbumSelectionRow(
             modifier = Modifier
                 .size(56.dp)
                 .clip(RoundedCornerShape(10.dp))
-                .background(if (isDarkTheme) Color(0xFF2C2C2E) else Color(0xFFF2F2F7))
+                .background(LqColor.fillOnCard(isDarkTheme))
         ) {
             if (coverUri != null && !loadFailed) {
                 val cacheKey = remember(album.id) { "album_select_${album.id}" }
