@@ -284,7 +284,11 @@ fun MediaBrowser(
                     }
             ) {
                 items(items, key = { it.id }, span = { item ->
-                    if (item.isHeader) GridItemSpan(maxLineSpan) else GridItemSpan(1)
+                    // r320（B11）：maxLineSpan 在本版本实测求值无效 ⇒ header 宽 0 完全不可见
+                    // （r180「MaxLineSpan 不可解析」同源）。改用调用方注入的列数横跨整行。
+                    // 注意 LazyGrid 还会按首可见项 key 锚定滚动：切分组后 header 可能停在
+                    // 视口上方，滚一下就出来——「切分组自动回顶」是交互拍板项，未代做。
+                    if (item.isHeader) GridItemSpan(columns) else GridItemSpan(1)
                 }) { item ->
                     if (item.isHeader) {
                         // r189：时间分组标题（按天/月/年），占满整行、不可点选

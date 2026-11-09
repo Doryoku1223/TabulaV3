@@ -6884,3 +6884,10 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **端到端**：起 mock NAS（8645）⇒ NAS 独有 226 项，宫格渲染正常、Dock 切分组「筛选 · 1」生效、FATAL/ANR 0。
 - **⚠️ 新发现既有 bug（B11，非本轮回归）**：四清单**宫格模式**分组标题不渲染（「2026年10月 · 119 项」在**列表模式正常**显示）；A/B 定责——r317（改前）与 r319 同路径表现逐像素一致 ⇒ 与 r319 无关。dump 实证宫格组件树无 header 节点，而 `MediaBrowser` 宫格分支代码在（:287-297 渲染分支存在、`items` 参数无遮蔽、`displayItems` 含 header）——成因未定位，疑点 `GridItemSpan(maxLineSpan)`（r180 教训：该版本 span API 与文档不符）或 span lambda 实际未生效。r189 当年只目视过相册页（GalleryCell 另一段代码），MediaBrowser 宫格 header 可能从未被验证过（r190 时分组 chip 还藏在横滑第二屏不可达）。**专项处理，别在本轮顺手修**。
 - mock NAS 起停：`node tools/mock-nas/server.mjs 8645`（判活 `curl --noproxy '*'`），本轮起后留着（夜间后续轮可复用）。
+
+## 320（2026-11-10）r320 / B11 破案：宫格分组标题修复（282/0.54.34，未抬版本）
+
+- **两个叠加根因**（r319 只看到现象没定位到因）：① `MediaBrowser` 宫格 span 用 `GridItemSpan(maxLineSpan)`，本版本实测求值无效 ⇒ header **宽 0 不可见**（r180「MaxLineSpan 不可解析」同源，span API 二连坑）；② LazyGrid 按**首可见项的 key 锚定**滚动——切分组瞬间原首项（现在 index 1）把 header 推到视口上方。①不修则滚到顶也看不见；②滚一下就出来（属 LazyGrid 标准语义）。
+- **诊断法**：三层 Log（MediaBrowser 入口 items 内容 / span lambda / header content lambda）逐层收窄——上游 displayItems 正常（228 项含 2 header）→ span/composition 都触发 → 唯独不可见 ⇒ 锁定 span；滚顶后可见 ⇒ 叠加锚定因素。诊断日志已全部移除。
+- **修法**：span 改 `GridItemSpan(columns)`（调用方注入列数，r180 先例 `GridItemSpan(2)`），KDoc 注明锚定行为。**遗留（交互拍板项）**：切分组后是否自动 `scrollToItem(0)` 回顶——属交互细节，未代做，等用户拍板。
+- **门禁**：GATE PASS **962/0/0/8**、dex 最高 **238** 不变、`两清-r320-宫格分组标题修复-0.54.34.apk`；mock NAS 226 项复现：宫格按月分组标题「2026年10月 · 119 项」正常渲染（浅色截图），FATAL/ANR 0。
