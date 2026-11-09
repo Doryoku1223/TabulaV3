@@ -195,6 +195,10 @@ fun AlbumViewScreen(
     onMoveToAlbum: ((List<String>, String) -> Unit)? = null,
     onCopyToAlbum: ((List<String>, String) -> Unit)? = null,
     onDeleteImages: ((List<String>) -> Unit)? = null,
+    /** r311：当前回收站里所有项的 key。软删文件留在盘上，MediaStore/DB 缓存都还能查到它们，
+     *  相册页每次重建 albumImages（进页 / 下拉刷新 / 图集映射重读）都必须再过一遍这层过滤，
+     *  否则「删了又回来」——r309 只在删除瞬间做了本地剔除，刷新重建路径漏了这层（用户 2026-11-09 复测实锤）。 */
+    recycledKeys: Set<String> = emptySet(),
     /** 深扫缓存（实况/屏幕录制），传给相册内容页的细分筛选。null = 当不知道。 */
     featureLookup: com.tabula.v3.data.model.MediaFeatureLookup? = null,
     /** 下拉刷新：真的重读 MediaStore。null = 这页不支持。 */
@@ -264,7 +268,9 @@ fun AlbumViewScreen(
     }
     
     // 加载图片逻辑 - 优化版：渐进式加载 + Map 查找 + 协程取消检查
-    LaunchedEffect(currentAlbum?.id, contentRefreshKey) {
+    // r311：recycledKeys 进 keys——回收站变化（删除/恢复/清空）时整表重载并重过滤，
+    // 否则「删除→刷新→复活」在这条重建路径上必然复现（r309 只盖了删除瞬间）。
+    LaunchedEffect(currentAlbum?.id, contentRefreshKey, recycledKeys) {
         if (currentAlbum != null) {
             // 重置加载状态
             hasMoreImages = true
@@ -316,6 +322,10 @@ fun AlbumViewScreen(
                 val imageIds = getImagesForAlbum(currentAlbum.id).toSet()
                 albumImages = allImages.filter { it.id in imageIds }
             }
+            // r311：重建完成后必须再过一遍回收站过滤 —— 映射走 DB 缓存、缺项走
+            // queryImageFromUri 直查 MediaStore，两条路都「看得见」软删文件（文件留在盘上），
+            // 不过滤就是「删除→刷新→复活」。recycledKeys 已进本 effect 的 keys。
+            albumImages = com.liangqing.photos.recycle.RecycleVisibility.hide(albumImages, recycledKeys)
         } else {
             albumImages = emptyList()
         }

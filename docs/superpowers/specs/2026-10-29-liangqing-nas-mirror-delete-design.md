@@ -6822,3 +6822,11 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 **如实标注**：① 本轮**未执行任何隔离 / 删除动作**（NAS 搬家不可逆、红线），两条修复的行为只有代码 + 单测证据，设备只验渲染与双主题；② 新发现 `cleanBacklog` 的 `selectedNasIdentities` 只在 `proposal.backlog.nasOnly` 里校验，大小不同页上滑传的 `nasKey` 可能在 `sizeMismatch` 而不在 `nasOnly` ⇒ 可能被 `none{…}` 直接 return、隔离不执行，挂 **B7** 待授权后验；③ 项目技能自动注入仍待用户在客户端 UI 配置与验证。
 
 **交接**：本轮同时把 HANDOFF 文首所有过时数字订正、补 r309/r310 文首动态、写「🚨 切换 agent 交接快照」、存档补 r305/r304 动态；文首第 7 条与 SKILL.md「接手 30 秒自检」继续作为跨 agent 兜底。
+
+## 311（2026-11-09）r311 / 相册页「删除→刷新→复活」修复（282/0.54.34）
+
+- **用户报障**：图库→手机图集→任一相册，长按批量删或大图手势删后，**刷新页面删掉的又出现**；回收站里有、从回收站彻底删除后才消失。
+- **根因**：r309 只在删除瞬间做了 `albumImages` 本地剔除；但相册页每次**重建** albumImages（进页 / 下拉刷新 / `contentRefreshKey` 变化）都走 `getImageMappingsForAlbum` = `getMediaByBucket`（**DB 缓存，软删项还在**）→ 不在过滤后的 imageMap 里的 URI 落入 `queryImageFromUri` **直查 MediaStore**（软删文件留在盘上，查得到）→ 复活。两条重建路都没有再过 `RecycleVisibility.hide`。
+- **修法**：`AlbumViewScreen` 加 `recycledKeys: Set<String>` 参数（MainActivity 传入既有 `recycledKeys`），重建完成后 `albumImages = RecycleVisibility.hide(albumImages, recycledKeys)`；`recycledKeys` 进 LaunchedEffect keys——删除/恢复/清空回收站都会触发重过滤。
+- **验证（模拟器，3 张探针即建即删）**：长按进多选选 3 张 → 删除 → 相册只剩 3 视频 ✓ → **下拉刷新 → lq311 可见数 0（不复活）** ✓ → 冷启动重进 → 仍隐藏 ✓ → FATAL 0 ✓。探针 content delete + rm 删净复查 0 残留。
+- **门禁**：GATE PASS **962/0/0/8**、`aapt2` **282 / 0.54.34-liangqing** 一致、dex 最高 **238**（AlbumViewScreenKt，<255）✓；出货包 `两清-r311-相册删除刷新复活修复-0.54.34.apk`。⚠️ 真机掉线未装 282。

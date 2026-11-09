@@ -4,7 +4,7 @@
 
 1. **这是什么**：个人用 Android 相册整理 App（`com.liangqing.photos`，代码基底 `com.tabula.v3`），手机滑动整理 + 删除双向镜像到家里极空间 NAS（WebDAV）+ 隔离区可放回。
 2. **他是谁**：唯一用户 + 唯一验收人。中文交流；会逐页挑视觉不一致；会审查你的输出——**没实测就直说没实测，"已修复"必须带截图 / bounds / 像素**。
-3. **现在在哪**：**281 / 0.54.33-liangqing**，GATE **962/0/0/8**，模拟器与真机均装 281、浅色。最近两轮：**r309 删除后相册页实时刷新**（`handleDeleteImages` 就地剔除 `albumImages`）；**r310 跨页一致性补齐**（三页 `viewerRemovedKeys` 接到 `items` + `cleanBacklog` 回写 `proposed`）。**B1 / B10 已销账，U2 真机专项未复现卡顿（建议降级，待用户拍板）**；仍是欠账：B7 两处远端手势补验（涉删除红线，需授权）、B8 图库三处、B9 选择模式 Close 笔画、A9 深色底待拍板。细节 §0.1 + §13，欠账 §0.2 + §8。
+3. **现在在哪**：**282 / 0.54.34-liangqing**，GATE **962/0/0/8**，模拟器装 282；**真机装 281，282 未装（无线调试又掉线）**。最新一轮 **r311 修掉用户复测实锤的「相册删除→刷新→复活」**：相册页重建 albumImages 的两条路（DB 映射 + queryImageFromUri 直查 MediaStore）都没过回收站过滤，现加 `recycledKeys` 参数 + 重建后 `RecycleVisibility.hide` + keys 触发重过滤。模拟器端到端实测：删 3 张→刷新→不复活→冷启动仍隐藏→FATAL 0。细节 §0.1 + §13，欠账 §0.2 + §8。**等用户复测**。
 4. **每轮的固定动作**：改 → **轻量五步**（用户 2026-11-09 拍板取代原「七件套」，详见 `.workbuddy/skills/liangqing-dev/SKILL.md`：一次全量 gate → `tools/lq_ship.py` 产物三件套 → 文档瘦身 → 一次 commit → 不入库临时产物）。**旧 APK 一律不删**；历史七件套细节见 §3 末尾。
 5. **三条红线**：NAS 凭据不入仓库不入日志（**别 cat `shared_prefs/liangqing-nas.xml`**）；真机照片一律不碰、删除类实验只动自建 `lq-*` / `zz-lq-*` 探针；**模拟器绝不 `-wipe-data`**。
 6. **最容易翻车的一条**：引用本文档里任何"某处仍是坏的 / 某个数字是 X"之前，**当场重新量一次**（r265 就吃过这个亏，见 §10 第 16 条）。
@@ -28,7 +28,7 @@
 > **上一轮动态（r306 · 已出货 277 / 0.54.29-liangqing）**：**顶部边距统一** —— 用户报障「NAS 清单里面浏览器，顶部小字的左右页边距不统一，和其他组件的边距也没有统一」+「全 APP 统一」。先重量再动手：模拟器实测一屏里并排 **4dp（宫格）/ 15.3dp（说明文字）/ 53.5dp（标题与小字）/ 61.1dp（回收站）** 四条左基准线。新增 `PageInsets`（`TOP_BAR_HORIZONTAL = 8dp` / `CONTENT_HORIZONTAL = 20dp`），把 **8 处**散写的字面量换成常量（`subtitle` 1 处 + `notice` 7 处 + 顶栏 2 处，注意 `notice` 是调用方槽位，只改 subtitle 会让同一页出现 20/16 两条线）；回收站删掉返回按钮后多余的 8dp `Spacer`。实测：说明文字 **15.3 → 19.3dp**（左缘 53px 与返回图标盒左缘 53px 完全相等、右侧同为 19.3dp）、回收站标题 **61.1 → 53.5dp**（与 NAS 清单页 / 相册页三页同线）。TDD +4 条 `PageInsetsTest`（含 `20 == 8 + (48−24)/2` 几何自洽断言）；GATE **946/0/0/8**、包内 **277/0.54.29**、dex 最高 `AlbumViewScreenKt` 238 不变；模拟器浅+深逐页实测、FATAL/ANR 0。⚠️ **如实标注**：20dp 对齐的是返回图标的**盒子**，箭头笔画本身在盒内还有约 4dp 内缩，所以文字左缘仍比箭头尖端略靠左约 4dp（改前 8dp，已收窄一半）；用户拍板「左右都 20dp」（对称、可维护），若要改 24dp 需先问。⚠️ 图库页三处可完善项（顶栏左右差 9.4dp / 无封面图集同款 / 段头右侧重心）用户拍板**本轮不动**，挂 §0.2-B8。详 spec 306。
 
 > **文首只保留最近五轮动态（r306–r310）**；更早的文首动态在 `docs/HANDOFF-存档-2026-11-07.md`「文首旧动态（r271–r292）」与 `docs/HANDOFF-存档-2026-11-09.md`「D. 文首旧动态（r305→r293）」；逐轮细节看 §13 与 spec。
-> **最后更新：2026-11-09 22:5x · r310 已出货（281 / 0.54.33-liangqing）** · 最新包 `两清-r310-跨页删除实时刷新-0.54.33.apk` · GATE **PASS 962/0/0/8** · spec **第 310 条** · 模拟器与真机均装 281、浅色。本轮 **补齐 r309 留下的跨页一致性欠账 B10**：三页 `viewerRemovedKeys` 提到 `items` 层、`cleanBacklog` 成功后回写 `proposed`；TDD +2 条、dex 最高 238 不变、深浅双主题像素一致、FATAL/ANR 0。⚠️ 隔离/删除行为未设备实测（红线）。**同时把文首所有过时数字订正干净并写了切换 agent 交接快照**（用户要换 agent）。详 §4 / §8 / §13。
+> **最后更新：2026-11-09 23:5x · r311 已出货** · 当前 **282 / 0.54.34-liangqing** · 最新包 `两清-r311-相册删除刷新复活修复-0.54.34.apk` · GATE **PASS 962/0/0/8** · spec **第 311 条** · 模拟器装 282；**真机装 281，282 未装（掉线）**。详 §13。
 > **r262 及更早的逐轮速记已整段搬到 `docs/HANDOFF-存档-2026-11-07.md`**（原样保留，内含若干已被推翻的旧结论，**别从那里取事实**）。当前事实只看：§0.1 速览 → §0.2 未完成项总表 → §8 待办池 → §13 本轮细节。
 > 仓库根目录：`C:\Users\Xingcong\Documents\Qoder\2026-10-29\79e8bb2c` · 分支 `master`
 > 版本：**`versionCode = 281`，`versionName = "0.54.33-liangqing"`**（`aapt2 dump badging` 包内实测，见 3.1）· 最新包 `两清-r310-跨页删除实时刷新-0.54.33.apk`（69,373,337 B，md5 `24c750361dbec5798523f51e03f3c7f6`）
@@ -409,7 +409,8 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 
 ## 4. 版本与产物
 
-- 当前：`versionCode = 281`，`versionName = "0.54.33-liangqing"`（r146 起包内版本与文件名重新对上，见 3.1）
+- 当前：`versionCode = 282`，`versionName = "0.54.34-liangqing"`（r146 起包内版本与文件名重新对上，见 3.1）
+- ✅ **r311 已于 2026-11-09 出货**：`两清-r311-相册删除刷新复活修复-0.54.34.apk`（spec 311）· **用户复测实锤的「相册删除→刷新→复活」修复**：相册页重建 albumImages 的两条路（`getMediaByBucket` DB 缓存 + `queryImageFromUri` 直查 MediaStore）都没过回收站过滤——加 `recycledKeys` 参数、重建后 `RecycleVisibility.hide`、keys 触发重过滤。模拟器端到端：删 3 张→刷新不复活→冷启动仍隐藏→FATAL 0；探针删净。GATE 962/0/0/8、dex 238。**真机掉线未装 282**。
 - ✅ **r310 已于 2026-11-09 出货**：`两清-r310-跨页删除实时刷新-0.54.33.apk`（69,373,337 B，md5 `24c750361dbec5798523f51e03f3c7f6`，spec 310）· **本轮**。补齐 r309 的跨页一致性欠账 **B10**：`CollectionPages.kt` 三页（NAS 独有 / 手机独有 / 大小不同）把 `viewerRemovedKeys` 从只过滤 `viewerItems` 提到 `items`（`entries` / `byId` / `subtitle` 同步）；新增 `BacklogReport.hidingQuarantinedNas` 纯函数，`NasSyncViewModel.cleanBacklog` 成功后仅当 `nasFailures` 为空时回写 `proposed`（与 r304 `applyIgnored` 同源）。盘点结论：隔离区 `QuarantineScreen:209` 早已是正确范式、牌堆 `DuplicateListScreen` 结构不同不动。TDD +2 ⇒ GATE **962/0/0/8**、dex 最高 **238 不变**；深浅双主题像素一致、FATAL/ANR 0。⚠️ 隔离/删除行为未设备实测（红线）。
 - ✅ **r309 已于 2026-11-09 出货**：`两清-r309-删除后实时刷新-0.54.32.apk`（69,373,341 B，md5 `87322c197a2f5b278a3b85712d43b6d3`，spec 309）· **本轮**。用户报障「选中删除 / 大图手势删除后照片还在、回收站里又有、彻底删除并刷新图库才消失」；根因是两条入口都不碰 `albumImages`、只依赖 `LaunchedEffect(allImages)` 间接过滤。`AlbumViewScreen` 新增 `handleDeleteImages` 就地剔除（纯展示态），`:367`/`:390` 共用，+1 单测 ⇒ GATE 960/0/0/8、dex 238 不变；模拟器 `lq242` 探针实测删除后**立即** 5 张→4 张、深色目视通过、FATAL/ANR 0。⚠️ 大图手势入口设备未单独复现；同类页面（NAS/手机独有清单页）列为 B10，动前先问。
 - ✅ **r308 已于 2026-11-09 出货**：`两清-r308-说明小字右缘对齐-0.54.31.apk`（69,373,337 B，md5 `7459165e7013d00545c2c84d7be453d7`，spec 308）· **本轮**。
@@ -1266,7 +1267,15 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
    uiautomator 偶尔吐 0 个节点要以截图为准、模拟器图库那张探针会反复弹「删除原位置的照片」⇒ 一律点**稍后处理**）。
 ---
 
-## 13. 交接时的即时状态（2026-11-09 22:5x · **r310 已出货 · 281/0.54.33**）
+## 13. 交接时的即时状态（2026-11-09 23:5x · **r311 已出货 · 282/0.54.34**）
+
+
+**✅ r311（交接轮，2026-11-09）：「相册删除→刷新→复活」修复，出货 282 / 0.54.34-liangqing**
+- **用户复测实锤**（r309/r310 之后仍在）：图库→手机图集→任一相册，长按批量删或大图手势删后，**刷新页面删掉的又出现**；回收站里有，从回收站彻底删除后才消失。
+- **根因**：r309 只在删除瞬间做了 `albumImages` 本地剔除；相册页每次**重建** albumImages（进页 / 下拉刷新 / `contentRefreshKey` 变化）都走 `getImageMappingsForAlbum` = `getMediaByBucket`（**DB 缓存，软删项还在**）→ 不在过滤后 imageMap 里的 URI 落入 `queryImageFromUri` **直查 MediaStore**（软删文件留在盘上）→ 复活。两条重建路都没再过 `RecycleVisibility.hide`。
+- **修法**：`AlbumViewScreen` 加 `recycledKeys: Set<String>`（MainActivity 传入既有 `recycledKeys`），重建后 `albumImages = RecycleVisibility.hide(albumImages, recycledKeys)`；`recycledKeys` 进 LaunchedEffect keys——删除/恢复/清空都触发重过滤。
+- **验证（模拟器，3 张探针即建即删）**：长按进多选选 3 张 → 删除 → 只剩 3 视频 ✓ → **下拉刷新 → lq311 可见数 0（不复活）** ✓ → 冷启动重进 → 仍隐藏 ✓ → FATAL 0 ✓。
+- **门禁**：GATE PASS **962/0/0/8**、`aapt2` **282 / 0.54.34-liangqing**、dex 最高 **238** ✓；出货包 `两清-r311-相册删除刷新复活修复-0.54.34.apk`。⚠️ **真机掉线未装 282**——补装后请用户复测。
 
 **✅ r310（本轮）：补齐跨页一致性欠账 B10，出货 281 / 0.54.33-liangqing**
 - 来路：用户「请继续，弄完了然后更新交接文档，我要切换agent了」；基线 HEAD `80ca872`、280/0.54.32、GATE 960/0/0/8。

@@ -1728,6 +1728,9 @@ fun TabulaApp(
             albums = shownAlbums,
             // 图集内容按 URI 命中这个池子，所以视频也要在里面；封面项仍按照片 id 取。
             allImages = mediaForAlbums,
+            // r311：相册页重建 albumImages 的两条路（DB 映射 + queryImageFromUri 直查）
+            // 都会「看见」软删文件，必须带全量回收站 key 重过滤。
+            recycledKeys = recycledKeys,
             getImagesForAlbum = { albumId -> albumManager.getImageIdsForAlbum(albumId) },
             getImageMappingsForAlbum = { albumId -> albumManager.getImageMappingsForAlbum(albumId) },
             featureLookup = mediaFeatures.lookupInterface,
