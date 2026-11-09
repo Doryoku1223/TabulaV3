@@ -222,6 +222,21 @@ fun AlbumViewScreen(
     // r231：查看器单张的系统分享（这里只到覆盖层，网格/批量那条在 AlbumContentView 里）。
     val shareViewer = rememberShareLauncher()
     var albumImages by remember { mutableStateOf<List<ImageFile>>(emptyList()) }
+
+    // r309（用户报障「删除后照片还在，回收站里又有，要把回收站删掉再刷新图库才消失」）：
+    // 多选删除（AlbumContentView 的确认回调）与大图手势删除以前**都只调外部软删**，
+    // 大图那条只更新 viewerState（查看器内部序列），谁都不碰本页 albumImages ——
+    // 而宫格 images 正是 albumImages（:331），全靠下面 LaunchedEffect(allImages) 那层间接过滤。
+    // 一旦 allImages 没变 / effect 没触发，已删照片就一直留在宫格。
+    // 这里在删除回调里做一次**本地乐观剔除**：纯展示态，不改删除语义、不自动重扫、
+    // 不碰回收站记账；复用已被 RecycleVisibilityTest 钉住的 hide()。LaunchedEffect 保留作全局兜底。
+    val handleDeleteImages: (List<String>) -> Unit = { keys ->
+        onDeleteImages?.invoke(keys)
+        if (keys.isNotEmpty()) {
+            albumImages = com.liangqing.photos.recycle.RecycleVisibility.hide(albumImages, keys.toSet())
+        }
+    }
+
     // r179：下滑归类的待归类图与选图集弹窗开关
     var pendingClassifyImage by remember { mutableStateOf<ImageFile?>(null) }
     var showClassifyPicker by remember { mutableStateOf(false) }
@@ -364,7 +379,9 @@ fun AlbumViewScreen(
                 allImages = allImages,
                 onMoveToAlbum = onMoveToAlbum,
                 onCopyToAlbum = onCopyToAlbum,
-                onDeleteImages = onDeleteImages,
+                // r309：换成包装过的回调，删完立刻把选中项从本页 albumImages 摘掉。
+                // 保持 null 语义 —— AlbumContentView 用它决定要不要显示「删除」按钮。
+                onDeleteImages = if (onDeleteImages != null) handleDeleteImages else null,
                 featureLookup = featureLookup,
                 onRefresh = onRefresh,
                 refreshing = refreshing
@@ -387,7 +404,9 @@ fun AlbumViewScreen(
                 onShare = { image -> shareViewer(listOf(ShareIntents.targetOf(image))) },
                 // r179 牌堆同款手势：上滑软删（与多选删除同一链路），下滑归类（复用复制到图集）。
                 onDeleteImage = { image ->
-                    onDeleteImages?.invoke(listOf(image.key))
+                    // r309：除了下面的 viewerState，也要同步摘掉宫格 albumImages，
+                    // 否则「大图里删了、退出查看器宫格还在」。
+                    if (onDeleteImages != null) handleDeleteImages(listOf(image.key))
                     // 从查看器列表摘掉这张；删空了就关查看器
                     val remaining = state.images.filterNot { it.key == image.key }
                     viewerState = if (remaining.isEmpty()) null

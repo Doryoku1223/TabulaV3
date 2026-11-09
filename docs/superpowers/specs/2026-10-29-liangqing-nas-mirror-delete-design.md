@@ -6782,3 +6782,21 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 纯 Compose 排版组件，**没碰文件系统 / NAS / 删除逻辑**；`liangqing-nas.xml` 未 cat
 （只 cat 了 `tabula_prefs.xml` 的 `theme_mode`）；模拟器未 wipe；临时 PNG 解码探针 `.shots/probe.py`
 与 223MB dexdump 产物用完即删，`.shots` 被 gitignore。
+
+
+---
+
+## 309（2026-11-09）r309 / 删除后相册页实时刷新（280/0.54.32-liangqing）
+
+**来路**：用户「在浏览器选中进行删除、或者打开大图手势删除，照片还是会存在，删不掉，但是回收站里面又有，把回收站里面删掉了，刷新图库，浏览器里面之前删掉的内容才会消失，不会实时刷新」。拍板：报障页 = **手机相册浏览页 + App 回收站**；修复 = **方案 A 最小闭环**。
+
+**取证（静态）**：`MainActivity.kt:831-839` `softDeleteToRecycleBin` → `deletedImages` → `recycledKeys`(:465) → `visibleImages`(:468) → `mediaForAlbums`(:477) → `AlbumViewScreen(allImages)`(:1730) → `LaunchedEffect(allImages)`(:238) 过滤 `albumImages` → `AlbumContentView(images=albumImages)`(:331)。这层**间接**过滤是闭环的，但两条删除入口都没直接碰 `albumImages`：批量(:1508) 只调 `onDeleteImages`；大图(:389-395) 只更新 `viewerState`（查看器内部序列）。一旦 `allImages` 未变 / effect 未触发，宫格就一直显示已删照片，必须刷新才消失。
+（子代理另报 NAS 链路 `cleanBacklog` 只改 `state` 不回写 `proposed`，与 r304 同源；因用户指定本地页，本轮未动，见下。）
+
+**改动**：`AlbumViewScreen` 新增 `handleDeleteImages`，回调里复用已被 `RecycleVisibilityTest` 钉住的 `hide()` 就地剔除 `albumImages`；`:367`、`:390` 两处改走它；`LaunchedEffect(allImages)` 保留作全局兜底。纯展示态，**不碰删除语义、不自动重扫、不碰回收站记账**。+1 条回归单测。
+
+**验收**：GATE **960/0/0/8**、`aapt2` **280/0.54.32**、`两清-r309-删除后实时刷新-0.54.32.apk`（69,373,341 B，md5 `87322c197a2f5b278a3b85712d43b6d3`）、18 dex 最高 `AlbumViewScreenKt` **238 不变**。模拟器自建探针相册 `lq242`（红线允许）选中删除 `lq242_pa.png` 后**立即**「5 张→4 张」、该项从宫格消失、其余正常重排；回收站里确有该项；深色主题目视正常、FATAL/ANR **0**。
+
+**如实标注**：大图手势入口与选中删除共用同一 `handleDeleteImages`，代码路径已核对，但设备只单独复现了「选中删除」（手势注入不稳定，未单独验）。
+**同类待对齐（跨页一致性）**：`CollectionPages.kt` NAS 独有 / 大小不同 / 手机独有页的 `viewerRemovedKeys` 只过滤 `viewerItems`、未接到 `items→entries`；`NasSyncViewModel.cleanBacklog` 不回写 `proposed`。按「最小闭环」本轮未动，列为下一项，动前先问。
+**红线**：只在模拟器自建 `lq242` 探针上做软删，没碰真机照片、没碰 NAS、没执行隔离/清空/永久删除；未 `-wipe-data`。

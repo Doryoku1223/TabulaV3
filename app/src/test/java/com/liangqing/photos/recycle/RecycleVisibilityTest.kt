@@ -46,6 +46,22 @@ class RecycleVisibilityTest {
         assertSame(library, RecycleVisibility.hide(library, emptySet()))
     }
 
+    /**
+     * r309 用户报障：多选删除 / 大图手势删除后照片仍在宫格里，要到回收站彻底删除、
+     * 刷新图库才消失。根因是两条入口都只调外部软删、不碰本页 albumImages，
+     * 全靠 LaunchedEffect(allImages) 的间接过滤。这里钉住「拿到选中 keys 立即就地剔除」。
+     */
+    @Test
+    fun `删除回调拿到的选中 keys 立即从相册列表剔除，不依赖重新扫描`() {
+        val selectedKeys = listOf(library[1].key, library[3].key).toSet()
+
+        val afterDelete = RecycleVisibility.hide(library, selectedKeys)
+
+        assertEquals(listOf(1L, 3L, 5L), afterDelete.map { it.id })
+        // 连点 / 重复回调同一批 keys 不误伤其它项
+        assertEquals(afterDelete, RecycleVisibility.hide(afterDelete, selectedKeys))
+    }
+
     @Test
     fun `从回收站移除后照片重新出现（恢复语义）`() {
         val recycled = image(3)

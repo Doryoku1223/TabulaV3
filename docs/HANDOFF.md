@@ -4,7 +4,7 @@
 
 1. **这是什么**：个人用 Android 相册整理 App（`com.liangqing.photos`，代码基底 `com.tabula.v3`），手机滑动整理 + 删除双向镜像到家里极空间 NAS（WebDAV）+ 隔离区可放回。
 2. **他是谁**：唯一用户 + 唯一验收人。中文交流；会逐页挑视觉不一致；会审查你的输出——**没实测就直说没实测，"已修复"必须带截图 / bounds / 像素**。
-3. **现在在哪**：**279 / 0.54.31-liangqing**，GATE **959/0/0/8**，模拟器装 279、浅色，**真机已 279（2026-11-09 21:4x `dumpsys` 实测，B1 装机与目视已补）**。最近两轮：**r307 顶栏可见笔画严丝合缝**（箭头 `−4dp` 抵消 path 内缩、右 `end 11.3dp` 光学补偿）；**r308 说明小字逐行两端对齐**（中文 `TextAlign.Justify` 无效 ⇒ 新组件 `JustifiedNoteText`，NAS 独有第一行墨迹 995→1023px、图标 1027px；末行/短文案页按拍板不拉伸）。U4 / token 化 / 顶部边距 / 可见笔画 / 小字右缘均已销账；**B1 已销账、U2 已专项量过且真机未复现明显卡顿（建议降级，待用户拍板）**；仍是欠账：B7 两处远端手势补验（涉删除红线，需授权）、B8 图库三处、B9 选择模式 Close 笔画、A9 深色底待拍板。细节 §0.1 + §13，欠账 §0.2 + §8。
+3. **现在在哪**：**280 / 0.54.32-liangqing**，GATE **960/0/0/8**，模拟器装 280、浅色，**真机已 280**。最近两轮：**r308 说明小字逐行两端对齐**（`JustifiedNoteText`）；**r309 删除后相册页实时刷新**（两条删除入口同步剔除 `albumImages`）（中文 `TextAlign.Justify` 无效 ⇒ 新组件 `JustifiedNoteText`，NAS 独有第一行墨迹 995→1023px、图标 1027px；末行/短文案页按拍板不拉伸）。U4 / token 化 / 顶部边距 / 可见笔画 / 小字右缘均已销账；**B1 已销账、U2 已专项量过且真机未复现明显卡顿（建议降级，待用户拍板）**；仍是欠账：B7 两处远端手势补验（涉删除红线，需授权）、B8 图库三处、B9 选择模式 Close 笔画、**B10 其它浏览页同类剔除未对齐**、A9 深色底待拍板。细节 §0.1 + §13，欠账 §0.2 + §8。
 4. **每轮的固定动作**：改 → **轻量五步**（用户 2026-11-09 拍板取代原「七件套」，详见 `.workbuddy/skills/liangqing-dev/SKILL.md`：一次全量 gate → `tools/lq_ship.py` 产物三件套 → 文档瘦身 → 一次 commit → 不入库临时产物）。**旧 APK 一律不删**；历史七件套细节见 §3 末尾。
 5. **三条红线**：NAS 凭据不入仓库不入日志（**别 cat `shared_prefs/liangqing-nas.xml`**）；真机照片一律不碰、删除类实验只动自建 `lq-*` / `zz-lq-*` 探针；**模拟器绝不 `-wipe-data`**。
 6. **最容易翻车的一条**：引用本文档里任何"某处仍是坏的 / 某个数字是 X"之前，**当场重新量一次**（r265 就吃过这个亏，见 §10 第 16 条）。
@@ -21,9 +21,9 @@
 > **最后更新：2026-11-09 21:30 · r308 已出货（279 / 0.54.31-liangqing）** · 最新包 `两清-r308-说明小字右缘对齐-0.54.31.apk` · GATE **PASS 959/0/0/8** · spec **第 308 条** · 模拟器装 279、浅色；**真机仍 262，263–279 未装**。本轮 **说明小字右边与右上图标对齐**（用户报障 r307 只对齐了布局框、可见文字没到）：查出中文 `TextAlign.Justify` 无效，两问拍板后新增 `JustifySpacing` + `JustifiedNoteText`（非末行逐行拉伸、末行/短文案不拉伸）。像素实测 NAS 独有 995→**1023px**（图标 1027px）、隔离区 993→**1011px**、手机独有 **520px 不变**；深浅逐像素一致。TDD +8 条；FATAL/ANR 0、主题还原 LIGHT。⚠️ 字形尾部留白仍有 4 / 16px 残留差，如实挂账。详 §4 / §8 / §13。**2026-11-09 21:4x 工具/验收轮（未抬版本、未改 App 代码）**：真机连上并补装/目视、精简流程落地（SKILL.md + MEMORY.md + `tools/lq_probe.py` / `lq_env.py` / `lq_ship.py`）。
 > **r262 及更早的逐轮速记已整段搬到 `docs/HANDOFF-存档-2026-11-07.md`**（原样保留，内含若干已被推翻的旧结论，**别从那里取事实**）。当前事实只看：§0.1 速览 → §0.2 未完成项总表 → §8 待办池 → §13 本轮细节。
 > 仓库根目录：`C:\Users\Xingcong\Documents\Qoder\2026-10-29\79e8bb2c` · 分支 `master`
-> 版本：**`versionCode = 279`，`versionName = "0.54.31-liangqing"`**（`aapt2 dump badging` 包内实测，见 3.1）· 最新包 `两清-r308-说明小字右缘对齐-0.54.31.apk`（69,373,337 B，md5 `7459165e7013d00545c2c84d7be453d7`）
-> 单测基线：**959 tests / 0 failures / 0 errors / 8 skipped**（r308 新增 8 条 `JustifySpacingTest`：末行/单行不拉伸、余量精确均摊到字距、超宽/单字/非法密度/空行边界；951 + 8 = 959）· spec 已追加到 **第 308 条**（`docs/superpowers/specs/2026-10-29-liangqing-nas-mirror-delete-design.md`）
-> dex 寄存器（每轮出货前重跑 dexdump，别引用旧值；**口径是 dexdump 打印的原值**）：**最高 `AlbumViewScreenKt` 238**（距离 255 余 17，r308 18 dex 全量重跑；本轮未改该文件）、`DeckScreenKt` 234、`DeckGalleryGridKt` 221、`MonthDrilldownPickerKt` 214、`CollectionScreenKt` **207**（r307 209，换组件后少 2）、`CardStackKt` 204、`RecycleBinScreenKt` 149、`CollectionPagesKt` 83、`QuarantineScreenKt` 86、`LqColor` 9、`PageInsets` 4、新类 `JustifiedNoteTextKt` **81**、`JustifySpacing` **20**
+> 版本：**`versionCode = 280`，`versionName = "0.54.32-liangqing"`**（`aapt2 dump badging` 包内实测，见 3.1）· 最新包 `两清-r308-说明小字右缘对齐-0.54.31.apk`（69,373,337 B，md5 `7459165e7013d00545c2c84d7be453d7`）
+> 单测基线：**960 tests / 0 failures / 0 errors / 8 skipped**（r309 新增 1 条 `RecycleVisibilityTest` 回归断言；r308 曾 +8 条 `JustifySpacingTest`：末行/单行不拉伸、余量精确均摊到字距、超宽/单字/非法密度/空行边界；959 + 1 = 960）· spec 已追加到 **第 308 条**（`docs/superpowers/specs/2026-10-29-liangqing-nas-mirror-delete-design.md`）
+> dex 寄存器（每轮出货前重跑 dexdump，别引用旧值；**口径是 dexdump 打印的原值**）：**最高 `AlbumViewScreenKt` 238**（距离 255 余 17，r309 18 dex 全量重跑；本轮未改该文件）、`DeckScreenKt` 234、`DeckGalleryGridKt` 221、`MonthDrilldownPickerKt` 214、`CollectionScreenKt` **207**（r307 209，换组件后少 2）、`CardStackKt` 204、`RecycleBinScreenKt` 149、`CollectionPagesKt` 83、`QuarantineScreenKt` 86、`LqColor` 9、`PageInsets` 4、新类 `JustifiedNoteTextKt` **81**、`JustifySpacing` **20**
 > dex 体量口径（**r296 起统一**）：`classes*.dex` 里 `Class descriptor` 行计数 + 各 dex 字节合计 ⇒ r298 = **30,049 类 / 67,217,836 字节**（18 dex；r297 为 30,049 / 67,217,108）。⚠️ 历史条目写的「28,7xx 类 / 233,69x,xxx 字节」是另一套口径，**别再混用**
 > 设备：**真机 Xiaomi 14（23127PN0CC / Android 16）= 279 / 0.54.31-liangqing**（2026-11-09 21:4x `dumpsys package` 实测；旧记录「仍 262、263–279 未装」**已作废**，B1 装机与目视已补）、**模拟器 `tdashcam_phone` = 279**，浅色。⚠️ mDNS 端口每次重连都变：先 `adb mdns services` 取当前 `_adb-tls-connect._tcp` 的 `IP:端口` 再 `adb connect`；`192.168.6.232:5555`（X4-50）是外部设备，**按规矩不装两清**。⚠️ 无头模拟器**首选 `-no-window -gpu guest`**；绝不 `-wipe-data`。⚠️ 真机 px/dp 从 `wm density` 实读（真机 480 ⇒ 3.0，模拟器 420 ⇒ 2.625）；旧文档用的 `1080/393≈2.748` 是近似值，相对对齐结论不受影响。
 > mock NAS：`node tools/mock-nas/server.mjs 8645`（判死活必须 `curl --noproxy '*'`，本机有 `HTTP_PROXY`）；宿主 `com.tdashcam.studio` 按 §9.1 禁用。
@@ -400,6 +400,7 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 ## 4. 版本与产物
 
 - 当前：`versionCode = 279`，`versionName = "0.54.31-liangqing"`（r146 起包内版本与文件名重新对上，见 3.1）
+- ✅ **r309 已于 2026-11-09 出货**：`两清-r309-删除后实时刷新-0.54.32.apk`（69,373,341 B，md5 `87322c197a2f5b278a3b85712d43b6d3`，spec 309）· **本轮**。用户报障「选中删除 / 大图手势删除后照片还在、回收站里又有、彻底删除并刷新图库才消失」；根因是两条入口都不碰 `albumImages`、只依赖 `LaunchedEffect(allImages)` 间接过滤。`AlbumViewScreen` 新增 `handleDeleteImages` 就地剔除（纯展示态），`:367`/`:390` 共用，+1 单测 ⇒ GATE 960/0/0/8、dex 238 不变；模拟器 `lq242` 探针实测删除后**立即** 5 张→4 张、深色目视通过、FATAL/ANR 0。⚠️ 大图手势入口设备未单独复现；同类页面（NAS/手机独有清单页）列为 B10，动前先问。
 - ✅ **r308 已于 2026-11-09 出货**：`两清-r308-说明小字右缘对齐-0.54.31.apk`（69,373,337 B，md5 `7459165e7013d00545c2c84d7be453d7`，spec 308）· **本轮**。
   · 需求来源：用户「**nas清单里面的浏览器的顶部小字，右边没有和上面的图标对齐**」。
   · 开工先重量（不引用 r307 结论）：布局框右缘与右上图标同为 **1027px**，但可见文字第一行墨迹 **NAS 独有 995px / 隔离区 993px / 手机独有 520px**（短句）。根因 = r298 的 `TextAlign.Justify` 对中文无效（只拉伸词间空白）。
@@ -1253,6 +1254,14 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
 ---
 
 ## 13. 交接时的即时状态（2026-11-09 21:30 · **r308 已出货 · 279/0.54.31**）
+
+**✅ r309（本轮）：删除后相册页实时刷新，出货 280 / 0.54.32-liangqing**
+- 用户报障「在浏览器选中进行删除、或者打开大图手势删除，照片还是会存在…把回收站里面删掉了，刷新图库…才会消失」。两问拍板：报障页 = 手机相册浏览页 + App 回收站；修复 = 方案 A 最小闭环。
+- 静态取证：`softDeleteToRecycleBin` → `deletedImages` → `recycledKeys` → `visibleImages` → `mediaForAlbums` → `AlbumViewScreen(allImages)` → `LaunchedEffect(allImages)` 过滤 `albumImages` → `AlbumContentView(images)`。这层间接过滤闭环，但**批量删除(:1508)与大图手势(:389-395)都没直接碰 `albumImages`**（后者只改 `viewerState`）。
+- 改动：`handleDeleteImages` 复用 `RecycleVisibility.hide()` 就地剔除 `albumImages`，`:367`/`:390` 共用，`LaunchedEffect` 保留兜底；纯展示态、不碰删除语义/回收站记账/重扫。+1 条回归单测。
+- 验收：GATE **960/0/0/8**、`aapt2` **280/0.54.32**、18 dex 最高 `AlbumViewScreenKt` **238 不变**。模拟器自建探针 `lq242` 选中删除 `lq242_pa.png` 后**立即**「5 张→4 张」、该项消失、其余重排正常；回收站确有该项；深色主题目视正常、FATAL/ANR 0、主题已还原 `LIGHT`。
+- ⚠️ 如实标注：大图手势入口与选中删除共用同一回调，代码路径已核对，设备只单独复现了「选中删除」。**B10**（跨页一致性）：`CollectionPages.kt` NAS 独有 / 大小不同 / 手机独有页 `viewerRemovedKeys` 只过滤 `viewerItems`，`NasSyncViewModel.cleanBacklog` 不回写 `proposed`（与 r304 同源）；本轮按「最小闭环」未动，动前先问。
+- 红线：只在模拟器自建 `lq242` 探针上做软删，没碰真机照片 / NAS / 隔离 / 清空 / 永久删除；未 wipe。
 
 **🛠 工具/验收轮（2026-11-09 21:4x，非出货轮，279 未变）**
 - 用户拍板「精简流程全部采纳并写入规则」+「授权真机点 UI 做 B1 目视」。
