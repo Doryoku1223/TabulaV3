@@ -6275,3 +6275,35 @@ dump 读到「全局 / 图集 / 时间 / NAS / 筛选 / 已扫 13325 项 / 重�
 **红线**：只真删了模拟器探针 `zz-b1.jpg` 一个（前后均核对账本；未碰真机照片）；未连 NAS、未执行任何 NAS 侧操作；系统框另外两次都只点 Deny；账本从开工前备份还原（并剔除已删的 `zz-b1`，避免复活死条目）。
 
 **剩余挂账**：U2 图库进浏览页卡顿（需真机 `dumpsys gfxinfo` 基线，模拟器 15 张图复现不了）、U4 远端查看器手势（NAS 删除红线，单独一轮带护栏）、r300 大图清晰度**仍未目视**、A5/A6 等用户拍板、D 组 dormant 清理、**B1** 真机补装 272（263–272 全未装）。
+
+## 302（2026-11-09）r302 / D 组 dormant 清理：删系统相册页 + 选择策略 + 死确认框（273/0.54.25-liangqing）
+
+**来路**：r299 用户拍板删掉图库「系统相册」入口后，§0.2-D 一直挂着这批不可达代码。真机仍 262 离线、U2 要真机 `dumpsys gfxinfo` 基线、U4 是 NAS 删除红线（需单独一轮带护栏）⇒ 本轮清 D 组。开工基线 HEAD `927c0c3`、272/0.54.24、GATE 921/0/0/8。
+
+**先量引用面，再删**：
+- `SystemAlbumViewScreen()`：全仓库只有 `MainActivity` 一处调用（`:1864`）+ import（`:91`）+ `systemAlbumViewContent` 整块（`:1830-1889`，60 行）+ `when` 映射（`:2078`）+ 路由赋值（`:1209-1211`）+ `selectedBucketName`（`:446`）。
+- `SystemAlbumSelectionPolicy`：45 行，只被该页 import 使用；`SystemAlbumSelectionPolicyTest` 7 条单测。
+- `AlbumDeleteConfirmDialog`：`AlbumDialogs.kt:409-517`（109 行）；`AlbumViewScreen.kt:148` 只有一条无用 import（r298 换新流程后无调用点）。
+- `AppScreen.SYSTEM_ALBUM_VIEW`：枚举值 + `parent` 映射列表。
+
+**改动**：
+- 删 `app/src/main/java/com/tabula/v3/ui/screens/SystemAlbumViewScreen.kt`（1047 行）。
+- 删 `app/src/main/java/com/liangqing/photos/ui/SystemAlbumSelectionPolicy.kt`（45 行）+ `app/src/test/java/com/liangqing/photos/ui/SystemAlbumSelectionPolicyTest.kt`（7 条）。
+- `AlbumDialogs.kt` 删文末 `AlbumDeleteConfirmDialog`（109 行）；`AlbumViewScreen.kt` 删 import。
+- `AppScreen.kt` 删枚举值与 `parent` 映射项；`MainActivity.kt` 删 import / `selectedBucketName` / `systemAlbumViewContent` 整块 / `when` 分支，`onSystemBucketClick = { }`（形参链保留，注释指 r302）。
+- `DeckGalleryGrid.kt` 注释改写：形参仍保留，恢复入口请 `git revert` r302。
+
+**刻意保留（不能顺手删）**：
+- `CategorizedAlbumsView` 的 `systemBuckets` / `onSystemBucketClick` 形参与 `if (systemBuckets != null)` 段（永远 `null` ⇒ 不渲染）；
+- `DeckGalleryGrid` 的 `systemBuckets = null`（r299 拍板）；
+- `AlbumManager.refreshAlbumsFromSystem` 与 `LocalImageRepository` 的 `SystemBucket` 数据源 —— **手机图集仍靠它构建**，r299 只是不渲染重复段。
+
+**结果**：净删约 1151 行源码；用户可见行为零变化（该页自 r299 起 UI 不可达）。
+
+**门禁 / 产物**：完整 `gate.sh`（`--rerun-tasks` 全量）**PASS 914/0/0/8**（921 − 7 条 dormant 测试，**无新增 skip**）、`aapt2` 包内 **273/0.54.25-liangqing**、根目录 `两清-r302-D组dormant清理-0.54.25.apk`（69,324,185 B，旧包不删）。18 dex `dexdump -d`：最高 `DeckScreenKt` **239 不变**（<250，余 16）、`AlbumViewScreenKt` 234、`AlbumDialogsKt` 178、`RecycleBinScreenKt` 149、`TrashConfirmCopy` 19；APK 内 `SystemAlbumViewScreenKt` **0 命中**（`classes*.dex` 直搜）。
+
+**设备实测（模拟器 `tdashcam_phone` · 273）**：冷启 Deck → 图库「手机图集 · 7 个图集」（无系统相册段，与 r299 一致）→ 点 Camera 瓦片 → 相册页「Camera / 1 张照片 · 4 个视频」→ 返回回图库（`AppScreen.parent` 删值后仍正确）→ 顶栏回收站「6 项待处理」正常 → `FATAL EXCEPTION` / `ANR in com.liangqing` **0**。**非 UI 改动**，未做深浅截图（界面应与 272 逐像素相同）。
+
+**红线**：未连 NAS、未碰真机照片、未改账本/偏好。
+
+**剩余挂账**：U2（需真机 gfxinfo 基线）、U4（NAS 删除红线，单独一轮带护栏）、r300 大图清晰度仍未目视、A5/A6 等用户拍板、**B1 真机补装 273**（263–273 全未装）。

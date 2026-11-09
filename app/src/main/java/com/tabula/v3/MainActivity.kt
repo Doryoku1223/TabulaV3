@@ -88,7 +88,6 @@ import com.tabula.v3.ui.screens.DisplaySettingsScreen
 import com.tabula.v3.ui.screens.ReminderSettingsScreen
 import com.tabula.v3.ui.screens.StatisticsScreen
 import com.tabula.v3.ui.screens.AlbumViewScreen
-import com.tabula.v3.ui.screens.SystemAlbumViewScreen
 import com.tabula.v3.ui.screens.OnboardingScreen
 import com.tabula.v3.ui.screens.PersonalizationScreen
 import com.tabula.v3.ui.screens.DisclaimerScreen
@@ -443,7 +442,6 @@ fun TabulaApp(
         )
     }
     var selectedAlbumId by remember { mutableStateOf<String?>(null) }
-    var selectedBucketName by remember { mutableStateOf<String?>(null) }
     var isAlbumMode by remember { mutableStateOf(false) }
     // 「NAS 同步」页的图库入口每次点击都 +1：图库列表据此自动滚到「NAS 清单」段头
     var scrollToNasSignal by remember { mutableStateOf(0) }
@@ -1205,10 +1203,8 @@ fun TabulaApp(
                     albumManager.reorderAlbums(newOrder)
                 }
             },
-            onSystemBucketClick = { bucketName ->
-                selectedBucketName = bucketName
-                currentScreen = AppScreen.SYSTEM_ALBUM_VIEW
-            }
+            // r302：系统相册段 r299 已整段不渲染，该页与路由已删；形参保留（与 r298 前 dormant 态一致），无跳转。
+            onSystemBucketClick = { }
             ),
             // 推荐算法回调 - 使用 RecommendationEngine
             getRecommendedBatch = { images, size ->
@@ -1827,66 +1823,6 @@ fun TabulaApp(
         )
     }
 
-    val systemAlbumViewContent: @Composable () -> Unit = {
-        var bucketImages by remember(selectedBucketName) { mutableStateOf<List<ImageFile>>(emptyList()) }
-        // 下拉刷新：真的重查 MediaStore（重跑下面那个 LaunchedEffect），不是重画旧列表。
-        var bucketTick by remember { mutableIntStateOf(0) }
-        var bucketLoading by remember { mutableStateOf(false) }
-        val bucketRefresh = com.tabula.v3.ui.components.rememberRefreshAction {
-            // 同上：先置位再催重查，然后等它真的查完，圈才收。
-            bucketLoading = true
-            bucketTick++
-            snapshotFlow { bucketLoading }.first { !it }
-        }
-        LaunchedEffect(selectedBucketName, recycledKeys, bucketTick) {
-            bucketLoading = true
-            try {
-            val bucketName = selectedBucketName
-            if (bucketName.isNullOrBlank()) {
-                bucketImages = emptyList()
-                return@LaunchedEffect
-            }
-
-            val loaded = runCatching {
-                withContext(Dispatchers.IO) {
-                    LocalImageRepository(context).getMediaByBucket(bucketName)
-                }
-            }.onFailure { error ->
-                Log.e("TabulaApp", "Failed to load system bucket: $bucketName", error)
-            }.getOrDefault(emptyList())
-            // 系统相册页同样要减掉回收站里的项，否则软删的照片在这里"复活"。
-            bucketImages = com.liangqing.photos.recycle.RecycleVisibility.hide(loaded, recycledKeys)
-            } finally {
-                bucketLoading = false
-            }
-        }
-        
-        SystemAlbumViewScreen(
-            albumName = selectedBucketName ?: "",
-            images = bucketImages,
-            onNavigateBack = { currentScreen = AppScreen.DECK },
-            showHdrBadges = showHdrBadges,
-            showMotionBadges = showMotionBadges,
-            playMotionSound = playMotionSound,
-            motionSoundVolume = motionSoundVolume,
-            featureLookup = mediaFeatures.lookupInterface,
-            onRefresh = bucketRefresh.second,
-            refreshing = bucketRefresh.first,
-            // r179：查看器处置手势（上滑软删 / 下滑归类到图集）
-            onDeleteImages = { imagesToDelete ->
-                softDeleteToRecycleBin(imagesToDelete)
-                bucketTick++
-            },
-            onCopyToAlbum = { imageKeys, targetAlbumId ->
-                scope.launch {
-                    val result = albumManager.copyImagesToAlbum(imageKeys, targetAlbumId)
-                    Toast.makeText(context, result.message(true, targetAlbumId), Toast.LENGTH_SHORT).show()
-                }
-            },
-            albums = shownAlbums
-        )
-    }
-    
     val otherAlbumsContent: @Composable () -> Unit = {
         OtherAlbumsScreen(
             albums = otherAlbumsForNavigation,
@@ -2075,7 +2011,6 @@ fun TabulaApp(
         AppScreen.SUPPORT -> settingsContent to supportContent
         AppScreen.STATISTICS -> settingsContent to statisticsContent
         AppScreen.ALBUM_VIEW -> deckContent to albumViewContent
-        AppScreen.SYSTEM_ALBUM_VIEW -> deckContent to systemAlbumViewContent
         AppScreen.OTHER_ALBUMS -> deckContent to otherAlbumsContent
         AppScreen.VIBRATION_SOUND -> settingsContent to vibrationSoundContent
         AppScreen.DISPLAY_SETTINGS -> settingsContent to displaySettingsContent

@@ -201,7 +201,8 @@ internal fun AlbumsGridContent(
                 appAlbums = displayAlbums,
                 // r299（用户拍板删除入口）：系统相册段内容与手机图集重复，整段不渲染 ⇒ 传 null。
                 // 这会推翻 r298 第 1 项的「恢复入口」决定（用户看过恢复后的效果，仍要删）。
-                // SystemAlbumViewScreen 因此在 UI 上不可达；代码保留作 dormant（D 组待清理），别擅自再加回来。
+                // r302（D 组清理）：该页、路由与 SystemAlbumSelectionPolicy 已删除；
+                // 这里 systemBuckets 形参仍保留（永远 null），要恢复入口请 git revert r302，别只把这里改成非 null。
                 systemBuckets = null,
                 allImages = allImages,
                 onAppAlbumClick = onAlbumClick,

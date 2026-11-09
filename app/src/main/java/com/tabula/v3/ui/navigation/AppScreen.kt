@@ -14,7 +14,6 @@ enum class AppScreen {
     SUPPORT,     // 支持
     STATISTICS,  // 综合统计
     ALBUM_VIEW,  // 相册视图
-    SYSTEM_ALBUM_VIEW, // 系统相册视图
     VIBRATION_SOUND,     // 振动与声音
     DISPLAY_SETTINGS,    // 显示设置
     LAB,                 // 实验室
@@ -44,7 +43,7 @@ enum class AppScreen {
         get() = when (this) {
             DISCLAIMER, ONBOARDING, DECK -> null
             PERSONALIZATION -> ONBOARDING
-            RECYCLE_BIN, SETTINGS, ALBUM_VIEW, SYSTEM_ALBUM_VIEW, OTHER_ALBUMS -> DECK
+            RECYCLE_BIN, SETTINGS, ALBUM_VIEW, OTHER_ALBUMS -> DECK
             ABOUT, SUPPORT, STATISTICS, VIBRATION_SOUND, DISPLAY_SETTINGS, LAB,
             REMINDER_SETTINGS, HIDDEN_ALBUMS, PRIVACY_POLICY, TUTORIAL -> SETTINGS
             NAS_SYNC -> SETTINGS

@@ -145,7 +145,6 @@ import com.tabula.v3.data.model.MediaClassification
 import com.tabula.v3.data.model.MediaFilter
 import com.tabula.v3.data.model.SyncMode
 import com.tabula.v3.di.CoilSetup
-import com.tabula.v3.ui.components.AlbumDeleteConfirmDialog
 import com.tabula.v3.ui.components.AlbumEditDialog
 import com.tabula.v3.ui.components.ShareIntents
 import com.tabula.v3.ui.components.rememberShareLauncher
