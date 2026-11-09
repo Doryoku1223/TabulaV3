@@ -43,7 +43,7 @@ Kotlin + Jetpack Compose + Room + Coil，`minSdk 31` / `targetSdk 36`。
 
 > ⚠️ 本段 **2026-11-09 r304 出货后重写**；任何数字在引用前按 §10 第 16 条当场重量。
 
-**现在在哪**：**`versionCode 275` / `0.54.27-liangqing`**、GATE **930/0/0/8**、spec 到 **第 304 条**、工作区干净（HEAD `b61aa41`，r304 提交后更新）。**模拟器 `tdashcam_phone` 装 275（浅色）；真机 Xiaomi 14 仍是 262**（263–275 全没上车，无线调试掉线，`adb devices` 只剩 emulator-5554）。**没有半成品、没有改到一半的重构**。
+**现在在哪**：**`versionCode 275` / `0.54.27-liangqing`**、GATE **930/0/0/8**、spec 到 **第 304 条**、工作区干净（HEAD `691ad90` = r304 出货提交）。**模拟器 `tdashcam_phone` 装 275（浅色）；真机 Xiaomi 14 仍是 262**（263–275 全没上车，无线调试掉线，`adb devices` 只剩 emulator-5554）。**没有半成品、没有改到一半的重构**。
 
 **最近三轮（细节见 spec 与 §13 顶部三条）**：
 - **r304 远端查看器手势 + 回收站删除时间**（U4 销账）：提示条文案/配色/图标从写死改成 `ViewerSwipeHints` 三套语义（`Local` / `NasQuarantine` / `Quarantine`），默认值保既有 7 个调用点零改动；NAS 独有 / 大小不同 / 隔离区三页接上滑下滑；顺带修 `coerceIn(0,-1)` 空区间崩溃隐患（+零条目自动收起）与「忽略后清单不刷新」的长期真 bug（`ignoreIdentities` 不改 `proposed`）。
