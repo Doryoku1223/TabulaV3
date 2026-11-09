@@ -4,7 +4,7 @@
 
 1. **这是什么**：个人用 Android 相册整理 App（`com.liangqing.photos`，代码基底 `com.tabula.v3`），手机滑动整理 + 删除双向镜像到家里极空间 NAS（WebDAV）+ 隔离区可放回。
 2. **他是谁**：唯一用户 + 唯一验收人。中文交流；会逐页挑视觉不一致；会审查你的输出——**没实测就直说没实测，"已修复"必须带截图 / bounds / 像素**。
-3. **现在在哪**：**277 / 0.54.29-liangqing**，GATE **946/0/0/8**，模拟器装 277、浅色，**真机仍 262（263–277 未装，无线调试不在线）**。最近两轮：**r304 远端查看器手势 + 回收站列表补删除时间**（NAS 独有/大小不同/隔离区三页接上滑下滑，提示条文案参数化；顺带修掉「忽略后清单不刷新」的长期真 bug）；**r305 `LqColor` 页面级 token 化**（170 处深浅三元式聚成 14 个角色 token、143 处替换；除两个已拍板归一的角色外**逐位等价**，无计划外观感变化）。**U4 与 token 化均已销账**；仍是欠账的是 U2 图库卡顿（需真机 gfxinfo 基线）、B1 真机补装、B7 两处远端手势补验、A9 三页深色底待拍板。细节 §0.1 + §13，欠账 §0.2 + §8。
+3. **现在在哪**：**277 / 0.54.29-liangqing**，GATE **946/0/0/8**，模拟器装 277、浅色，**真机仍 262（263–277 未装，无线调试不在线）**。最近两轮：**r305 `LqColor` 页面级 token 化**（170 处深浅三元式聚成 14 个角色 token、143 处替换；除两个已拍板归一的角色外**逐位等价**，无计划外观感变化）；**r306 顶部边距统一**（新增 `PageInsets` 8dp/20dp，8 处散写字面量换常量，说明小字 15.3→19.3dp 与返回图标盒左缘齐平、回收站标题 61.1→53.5dp 与另两页同线）。**U4、token 化、顶部边距均已销账**；仍是欠账的是 U2 图库卡顿（需真机 gfxinfo 基线）、B1 真机补装、B7 两处远端手势补验、B8 图库页三处可完善项、A9 三页深色底待拍板。细节 §0.1 + §13，欠账 §0.2 + §8。
 4. **每轮的固定动作**：改 → 七件套收尾（§3 末尾：单测 / 抬版本 / spec / HANDOFF / APK 到根目录 / aapt2 核对 / dexdump / 深浅截图 / commit）。**旧 APK 一律不删。**
 5. **三条红线**：NAS 凭据不入仓库不入日志（**别 cat `shared_prefs/liangqing-nas.xml`**）；真机照片一律不碰、删除类实验只动自建 `lq-*` / `zz-lq-*` 探针；**模拟器绝不 `-wipe-data`**。
 6. **最容易翻车的一条**：引用本文档里任何"某处仍是坏的 / 某个数字是 X"之前，**当场重新量一次**（r265 就吃过这个亏，见 §10 第 16 条）。
@@ -43,7 +43,7 @@ Kotlin + Jetpack Compose + Room + Coil，`minSdk 31` / `targetSdk 36`。
 
 > ⚠️ 本段 **2026-11-09 r306 出货后重写**；任何数字在引用前按 §10 第 16 条当场重量。
 
-**现在在哪**：**`versionCode 277` / `0.54.29-liangqing`**、GATE **946/0/0/8**、spec 到 **第 306 条**、工作区干净（HEAD 见 `git log`，r306 出货提交）。**模拟器 `tdashcam_phone` 装 277（浅色）；真机 Xiaomi 14 仍是 262**（263–277 全没上车，无线调试掉线，`adb devices` 只剩 emulator-5554）。**没有半成品、没有改到一半的重构**。
+**现在在哪**：**`versionCode 277` / `0.54.29-liangqing`**、GATE **946/0/0/8**、spec 到 **第 306 条**、工作区干净（HEAD = **`72efb1d`**，r306 出货提交）。**模拟器 `tdashcam_phone` 装 277（浅色）；真机 Xiaomi 14 仍是 262**（263–277 全没上车，无线调试掉线，`adb devices` 只剩 emulator-5554）。**没有半成品、没有改到一半的重构**。
 
 **最近三轮（细节见 spec 与 §13 顶部三条）**：
 - **r306 顶部边距统一**（用户报障「顶部小字的左右页边距不统一」）：实测一屏里并排 **4dp / 15.3dp / 53.5dp / 61.1dp** 四条左基准线 ⇒ 新增 `PageInsets`（`TOP_BAR_HORIZONTAL 8dp` / `CONTENT_HORIZONTAL 20dp`），**8 处**字面量换常量（subtitle 1 + notice 7 + 顶栏 2），回收站删掉多余 8dp `Spacer`。实测：说明文字 **15.3 → 19.3dp**（左缘与返回图标盒左缘同为 53px）、回收站标题 **61.1 → 53.5dp**。TDD +4 条 `PageInsetsTest`。⚠️ 20dp 对齐的是图标**盒**，箭头笔画本身还有约 4dp 内缩（细则见 spec 306 末段）。
@@ -1240,6 +1240,7 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
 - **关键点（容易漏）**：`notice` 是调用方传进来的 Composable 槽位。只改 `subtitle` 会让同一页出现 20dp 与 16dp 两条线（隔离区页最明显：说明 20 + 提示 16）⇒ 7 处 notice 必须一起改。
 - TDD +4 条 `PageInsetsTest`（`contentHorizontalIs20dp` / `topBarHorizontalIs8dp` / `20 == 8 + (48−24)/2` 几何自洽 / `contentIsNotLooserThanOldValue` 防回退）：先跑出 `Unresolved reference 'PageInsets'` 确认红，再建常量转绿。
 - 门禁/产物：`gate.sh` **PASS 946/0/0/8**、`aapt2` **277/0.54.29**、`两清-r306-顶部边距统一-0.54.29.apk`（69,356,957 B，md5 `e80e8a8bb917bc34d90b6707622b864e`）。
+- 出货提交：**`72efb1d`**（14 files changed，+684 / −44；基线 `2e090f9`）。
 - dexdump（18 dex 全量，口径 = 打印的十六进制原值）：最高 **`AlbumViewScreenKt` 238**（本轮未改该文件，与 r305 一致）、`DeckScreenKt` 234、`DeckGalleryGridKt` 221、`MonthDrilldownPickerKt` 214、`CollectionScreenKt` 208、`CardStackKt` 204、`RecycleBinScreenKt` 149、`QuarantineScreenKt` 86、`CollectionPagesKt` 83、新类 `PageInsets` **3**。
 - 设备实测（模拟器 277，浅 + 深）：说明文字 **15.3 → 19.3dp（42→53px）**，**左缘 53px 与返回图标盒左缘 53px 完全相等**、右距同为 19.3dp；「已忽略 2 项」行 15.3 → 19.3dp；隔离区「读取不完整」提示同步 19.3dp；回收站标题与小字 **61.1 → 53.5dp**（168→147px），与 NAS 清单页 / 相册页三页同线；相册页作对照不变（53.5dp）；FATAL/ANR **0**；主题还原 `LIGHT`。
 - ⚠️ **观感差异（写清，别当 bug）**：20dp 对齐的是返回图标的**盒子**。Material 箭头笔画本身在 24dp 盒里还有约 4dp 内缩（path 从 4/24 起画）⇒ 截图上看，文字左缘仍比箭头尖端略靠左约 4dp（改前是 8dp，已收窄一半）。用户拍板的就是「左右都 20dp」；要改 24dp 得先问（届时左右同步变 24dp，右侧会比切换图标盒多缩 9dp）。
