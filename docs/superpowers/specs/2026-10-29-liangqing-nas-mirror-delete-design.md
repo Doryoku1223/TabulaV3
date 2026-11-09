@@ -6990,3 +6990,9 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **修法**：`gridDragSelectState` 增 `lastDragPos`/`autoScrollSpeed` 字段（手势循环写入），`gridDragHandlerString` 增可选 `autoScrollBy: (suspend (Float)->Unit)?` + 修饰符层 `LaunchedEffect` 16ms 循环（读字段 → scrollBy → 重发 onDrag 补选新露出的格子）；四个调用点各自接自己的滚动状态（相册宫格 gridState / 相册列表 listState / 回收站 staggeredGridState+listState / 其他相册区 listState）。⚠️ 技术注：PointerInputScope 非 CoroutineScope，循环必须放修饰符层 LaunchedEffect。
 - **验证**：四清单 226 项实测——长按起点 → 拖到底缘按住 ⇒ **列表自动续滚约一屏多、col1 连续补选至「已选 5 项」** ✓；FATAL/ANR 0。相册/回收站同构实现待真机复测（模拟器无可滚相册，同 r334 限制）。
 - GATE PASS **962/0/0/8**、dex 最高 **237**（相册页 238→237 净删）、`两清-r335-拖选边缘自动续滚-0.54.34.apk`。
+
+## 336（2026-11-10）r336 / 注入工具沉淀 --drag-hold（docs+tools，未改 app 未出货）
+
+- r333 方法论（`input motionevent DOWN/停/MOVE…/UP` 序列注入真单手势，两条独立 input swipe 手势链必断）沉淀进 `tools/lq_probe.py` 新参数 `--drag-hold X0,Y0,X1,Y1[,hold_ms]`（默认停 700ms，8 步 MOVE 插值）。
+- 验证：四清单 226 项一次注入即复现 r335 全链路——长按起点 → 拖到底缘 → **边缘自动续滚补选至「已选 73 项」** ✓（r335 修复的强回归证据）。真机补装再试：mDNS 广播已消失（息屏断连），如实记录。
+- 零 app 代码改动，未跑 gate 未出货（r313 先例）。

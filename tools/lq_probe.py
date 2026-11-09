@@ -31,6 +31,8 @@ ap.add_argument('--dark', action='store_true', help='深色主题：找亮像素
 ap.add_argument('--no-nav', action='store_true', help='不导航，只量当前屏（真机用）')
 ap.add_argument('--tap-text', default=None, help='先按 uiautomator 里的文字找 bounds 并点它（跨分辨率通用）')
 ap.add_argument('--swipe-up', action='store_true', help='按屏幕比例上滑一屏')
+ap.add_argument('--drag-hold', default=None,
+                 help='单手势「长按停顿后拖」注入（X0,Y0,X1,Y1[,hold_ms]）：DOWN→停→MOVE→UP，手势链不断（r333 方法论）')
 ap.add_argument('--shot', default=None)
 a = ap.parse_args()
 
@@ -161,6 +163,19 @@ if a.tap_text:
     if not cand:
         sys.exit('未找到可点文字：%s' % a.tap_text)
     x, y = center(cand[0]); tap(x, y); time.sleep(2)
+if a.drag_hold:
+    parts = [int(v) for v in a.drag_hold.split(',')]
+    x0, y0, x1, y1 = parts[0], parts[1], parts[2], parts[3]
+    hold_ms = parts[4] if len(parts) > 4 else 700
+    sh('shell', 'input', 'motionevent', 'DOWN', str(x0), str(y0))
+    time.sleep(hold_ms / 1000.0)
+    steps = 8
+    for i in range(1, steps + 1):
+        ix = x0 + (x1 - x0) * i // steps
+        iy = y0 + (y1 - y0) * i // steps
+        sh('shell', 'input', 'motionevent', 'MOVE', str(ix), str(iy))
+    sh('shell', 'input', 'motionevent', 'UP', str(x1), str(y1))
+    time.sleep(2)
 if a.swipe_up:
     m = re.search(r'(\d+)x(\d+)', sh('shell', 'wm', 'size'))
     sw, sh_ = (int(m.group(1)), int(m.group(2))) if m else (1080, 2400)
