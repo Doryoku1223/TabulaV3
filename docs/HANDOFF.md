@@ -4,7 +4,7 @@
 
 1. **这是什么**：个人用 Android 相册整理 App（`com.liangqing.photos`，代码基底 `com.tabula.v3`），手机滑动整理 + 删除双向镜像到家里极空间 NAS（WebDAV）+ 隔离区可放回。
 2. **他是谁**：唯一用户 + 唯一验收人。中文交流；会逐页挑视觉不一致；会审查你的输出——**没实测就直说没实测，"已修复"必须带截图 / bounds / 像素**。
-3. **现在在哪**：**282 / 0.54.34-liangqing**，GATE **962/0/0/8**，模拟器装 282；**真机装 281，282 未装（无线调试又掉线）**。最新两轮：**r311 修掉用户复测实锤的「相册删除→刷新→复活」**：相册页重建 albumImages 的两条路（DB 映射 + queryImageFromUri 直查 MediaStore）都没过回收站过滤，现加 `recycledKeys` 参数 + 重建后 `RecycleVisibility.hide` + keys 触发重过滤。模拟器端到端实测：删 3 张→刷新→不复活→冷启动仍隐藏→FATAL 0；**r312（夜间轮 1）**：FilterChipMenu 死代码清理（69 行 + 3 孤儿 import，遗留挂账销账；单测改钉 `DurationBucket.label`）。细节 §0.1 + §13，欠账 §0.2 + §8。**等用户复测**。
+3. **现在在哪**：**282 / 0.54.34-liangqing**，GATE **962/0/0/8**，模拟器装 282；**真机装 281，282 未装（无线调试又掉线）**。最新两轮：**r311 修掉用户复测实锤的「相册删除→刷新→复活」**：相册页重建 albumImages 的两条路（DB 映射 + queryImageFromUri 直查 MediaStore）都没过回收站过滤，现加 `recycledKeys` 参数 + 重建后 `RecycleVisibility.hide` + keys 触发重过滤。模拟器端到端实测：删 3 张→刷新→不复活→冷启动仍隐藏→FATAL 0；**r312（夜间轮 1）**：FilterChipMenu 死代码清理（69 行 + 3 孤儿 import，遗留挂账销账；单测改钉 `DurationBucket.label`）。细节 §0.1 + §13，欠账 §0.2 + §8。**等用户复测**。**r313（夜间轮 2）**：项目文件夹无用文件清理——仓库剔除 11 个混入的 UI dump / patch 脚本，tmp_scan 8.1G→50M（旧 dexdump），磁盘共释放约 8.6G；零代码改动，未抬版本未出货。
 4. **每轮的固定动作**：改 → **轻量五步**（用户 2026-11-09 拍板取代原「七件套」，详见 `.workbuddy/skills/liangqing-dev/SKILL.md`：一次全量 gate → `tools/lq_ship.py` 产物三件套 → 文档瘦身 → 一次 commit → 不入库临时产物）。**旧 APK 一律不删**；历史七件套细节见 §3 末尾。
 5. **三条红线**：NAS 凭据不入仓库不入日志（**别 cat `shared_prefs/liangqing-nas.xml`**）；真机照片一律不碰、删除类实验只动自建 `lq-*` / `zz-lq-*` 探针；**模拟器绝不 `-wipe-data`**。
 6. **最容易翻车的一条**：引用本文档里任何"某处仍是坏的 / 某个数字是 X"之前，**当场重新量一次**（r265 就吃过这个亏，见 §10 第 16 条）。
@@ -1267,7 +1267,14 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
    uiautomator 偶尔吐 0 个节点要以截图为准、模拟器图库那张探针会反复弹「删除原位置的照片」⇒ 一律点**稍后处理**）。
 ---
 
-## 13. 交接时的即时状态（2026-11-10 00:3x · **r312 夜间轮 1 · 282/0.54.34 未抬版本**）
+## 13. 交接时的即时状态（2026-11-10 01:2x · **r313 夜间轮 2 · 282/0.54.34 未抬版本**）
+
+**✅ r313（夜间轮 2，2026-11-10）：项目文件夹无用文件清理，零代码改动、未出货**
+- **仓库剔除 11 个混入 git 的临时调试产物**（11-03/04 某轮 UI 调试遗留）：`d_deck.xml`、`w0–w3.xml`（uiautomator dump）、`m_s8.png`（截图）、`patch_main/ops/ops2/qa/qa2.js`（当时改 MainActivity 的 node 补丁脚本，改完即弃）。删前 grep docs/ + skills/ 零引用。
+- **`tmp_scan/` 8.1G → 50M**：清掉历史轮次的 dexdump 原始输出（`dexNNN/` 目录 9 个 + `dex*.txt` 10 个，单文件 817M；tools/ 与 gate.sh 零引用，gate 每轮重新 dump）；保留 r252/r253 时代的截图、clean 脚本、日志（小文件，供考古）。
+- `.shots/`（1.3G）按约定保留（gitignore 已覆盖）；**APK 旧包一律未动**。
+- 共释放磁盘约 **8.6G**。零 Kotlin 改动 ⇒ 本轮**未跑 gate、未出货 APK、版本未抬**（无产物可验，下一轮代码改动时 gate 照常全量兜底）。
+
 
 **✅ r312（夜间轮 1，2026-11-10）：FilterChipMenu 死代码清理（遗留销账），282 / 0.54.34 未抬版本**
 - r278 筛选 Dock 上线后 `FilterChipMenu` 零调用（HANDOFF 一直挂账的考古清理项）。
