@@ -411,6 +411,7 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 
 - 当前：`versionCode = 282`，`versionName = "0.54.34-liangqing"`（r146 起包内版本与文件名重新对上，见 3.1）
 - ✅ **r322 已于 2026-11-10 出货**：`两清-r322-分组标题对齐相册页-0.54.34.apk`（spec 322）· 四清单分组标题（宫格+列表）对齐相册页组头 r278 同款「大标题左+张数右小字灰」；未抬版本（UI 一致性）。
+- ✅ **r323 已于 2026-11-10 出货**：`两清-r323-拖选跳过分组标题-0.54.34.apk`（spec 323）· 拖选 dragStart/dragMove 跳过分组标题（header id 不再混入选区）；未抬版本（防御性修复）
 - ✅ **r320 已于 2026-11-10 出货**：`两清-r320-宫格分组标题修复-0.54.34.apk`（spec 320）· B11 修复：`GridItemSpan(maxLineSpan)` 本版本求值无效 header 宽 0 → 改 `GridItemSpan(columns)`（LazyGrid key 锚定滚动为次因）；未抬版本。
 - ✅ **r319 已于 2026-11-10 出货**：`两清-r319-分组清单索引化-0.54.34.apk`（spec 319）· displayItems 分组路径 O(n²)→O(1) 索引化；未抬版本（性能等价改写）。
 - ✅ **r317 已于 2026-11-10 出货**：`两清-r317-死符号清仓二波-0.54.34.apk`（69,373,337 B，md5 `a38ecf7aa6826cc143f92c35b682b484`，spec 317）· EmojiOption + calculateGenieVerticesOptimized + 9 孤儿 import；未抬版本（纯删除）。
@@ -785,6 +786,8 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 
 | # | 事项 | 说明 / 前置条件 |
 |---|---|---|
+| **R323 ✅** | ~~拖选会把分组标题选进选区~~ | ✅ **r323 已出货（spec 323，282/0.54.34 未抬版本）**：`dragStart/dragMove` 对 `isHeader` 项 return（与点击分支对齐）；mock NAS 分组模式端到端：拖选划过 header 行「已选 1 项」不含 header |
+| **B12** | 四清单宫格**拖选累加**从未被真实验证（熔断期清单恒空）；r323 注入回归测试两次独立 swipe 手势链断开未累加，**非 r323 回归**（guard 不动非 header 路径）；多点连续手势注入（scrcpy 类）专项验 |
 | **R322 ✅** | ~~四清单分组标题与相册页组头不一致~~ | ✅ **r322 已出货（spec 322，282/0.54.34 未抬版本）**：MediaBrowser 宫格+列表 header 改 r278 相册页同款「大标题左+张数右小字灰」（原「label · count 项」全大字一行）；mock NAS 226 项双主题实测（深色用 `lq_env.py theme DARK`，系统 uimode 对本 App 无效）、FATAL 0 |
 | **R320 ✅** | ~~B11 宫格分组标题不渲染~~ | ✅ **r320 已出货（spec 320，282/0.54.34 未抬版本）**：`GridItemSpan(maxLineSpan)` 本版本求值无效 ⇒ header 宽 0（改 `GridItemSpan(columns)`）+ LazyGrid key 锚定滚动次因；mock NAS 复现修复、FATAL 0。遗留拍板：切分组自动回顶 |
 | **R317 ✅** | ~~死符号清仓第二波~~ | ✅ **r317 已出货（spec 317，282/0.54.34 未抬版本）**：零引用普查删 `EmojiOption`（55 行+9 孤儿 import）与 `calculateGenieVerticesOptimized`（108 行，r161 挂账销账）；AboutScreen 两个死符号维持挂账（等真机验收关于页） |

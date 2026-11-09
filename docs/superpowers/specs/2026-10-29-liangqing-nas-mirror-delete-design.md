@@ -6905,3 +6905,11 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **门禁**：GATE PASS **962/0/0/8**、dex 最高 **238** 不变、`两清-r322-分组标题对齐相册页-0.54.34.apk`。
 - **双主题实测（mock NAS 226 项，按月分组）**：浅色「2026年10月」+「119 项」右缘小字灰 ✓；深色（`lq_env.py theme DARK`，app 自有 prefs，非系统 uimode）白字层级一致、无裁切 ✓；还原 LIGHT、FATAL/ANR 0。
 - 教训补记：`cmd uimode night yes` 对本 App 无效（theme_mode 是自有 prefs）——双主题切换用 `python tools/lq_env.py theme DARK`。
+
+## 323（2026-11-10）r323 / 拖选跳过分组标题（282/0.54.34，未抬版本）
+
+- **隐患实锤**：r319 起 items 混入 header（`id="header:…"`），`MediaBrowser` 拖选 `dragStart/dragMove` 直接取 `currentItems[index].id`、无 isHeader 拦截 ⇒ 分组开着拖选划过标题行会把 header id 加进选区（顶栏「已选 N 项」虚高、批量动作收到无效 id）。点击分支本就忽略 header，只有拖选路径漏。
+- **修法**：`dragStart/dragMove` 对 `isHeader` 项直接 return（划过标题行不选，与点击行为对齐）。
+- **端到端（mock NAS 226 项按月分组，浅色）**：长按瓦片进多选 → 拖选划过 header 行 ⇒ 「已选 1 项」不含 header ✓。
+- **⚠️ 如实记录**：多瓦片累加的注入回归测试不干净（两次独立 `input swipe` 手势链断开，拖选未累加）——**非 r323 回归**（guard 只对 header 加 skip，非 header 路径未动，代码可读证据）；宫格拖选累加在四清单页面此前从未被真实验证过（熔断期清单恒空），多点连续手势注入待专项（scrcpy 类），挂 **B12**。
+- GATE PASS **962/0/0/8**、dex 最高 **238** 不变、`两清-r323-拖选跳过分组标题-0.54.34.apk`、FATAL/ANR 0。

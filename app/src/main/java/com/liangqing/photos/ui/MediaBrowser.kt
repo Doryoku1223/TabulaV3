@@ -206,12 +206,17 @@ fun MediaBrowser(
     fun dragStart(index: Int?) {
         // 只在起点取一次外部选区；之后同一帧里的连续 pointer 事件都由状态机维护快照。
         dragPath.begin(selectedState)
-        val id = index?.let { currentItems.getOrNull(it)?.id } ?: return
-        applyDrag(id)
+        val item = index?.let { currentItems.getOrNull(it) } ?: return
+        // r323：分组标题不是可选条目（点击分支也直接忽略它），拖选划过时同样跳过，
+        // 否则 "header:…" 会混进选区——顶栏「已选 N 项」虚高、批量动作收到无效 id。
+        if (item.isHeader) return
+        applyDrag(item.id)
     }
 
     fun dragMove(index: Int?) {
-        val id = index?.let { currentItems.getOrNull(it)?.id } ?: return
+        val item = index?.let { currentItems.getOrNull(it) } ?: return
+        if (item.isHeader) return
+        val id = item.id
         if (dragPath.head == id) return // 手指还停在同一格，不重复处理
         applyDrag(id)
     }
