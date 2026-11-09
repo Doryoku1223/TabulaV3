@@ -300,28 +300,13 @@ fun MediaBrowser(
                 }) { item ->
                     if (item.isHeader) {
                         // r189：时间分组标题（按天/月/年），占满整行、不可点选。
-                        // r322：对齐相册页组头（r278 方案一）——大标题左 + 张数右（小字灰），
-                        // 取代原先「label · count 项」全大字一行。
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = item.title,
-                                fontSize = LqFont.Title,
-                                fontWeight = FontWeight.Bold,
-                                color = textColor
-                            )
-                            if (item.subtitle.isNotBlank()) {
-                                Text(
-                                    text = item.subtitle,
-                                    fontSize = LqFont.Caption,
-                                    color = secondaryTextColor
-                                )
-                            }
-                        }
+                        // r322/r328：相册页组头同款（r278 方案一），共用 GroupHeaderRow。
+                        com.tabula.v3.ui.components.GroupHeaderRow(
+                            label = item.title,
+                            countText = item.subtitle,
+                            textColor = textColor,
+                            secondaryTextColor = secondaryTextColor
+                        )
                         return@items
                     }
                     val isSelected = item.id in selected
@@ -455,28 +440,15 @@ fun MediaBrowser(
             ) {
                 items(items, key = { it.id }) { item ->
                     if (item.isHeader) {
-                        // r189：列表模式同样渲染分组标题。
-                        // r322：与宫格 / 相册页组头同款——大标题左 + 张数右（小字灰）。
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 4.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = item.title,
-                                fontSize = LqFont.Title,
-                                fontWeight = FontWeight.Bold,
-                                color = textColor
-                            )
-                            if (item.subtitle.isNotBlank()) {
-                                Text(
-                                    text = item.subtitle,
-                                    fontSize = LqFont.Caption,
-                                    color = secondaryTextColor
-                                )
-                            }
-                        }
+                        // r189：列表模式同样渲染分组标题。r322/r328：共用 GroupHeaderRow
+                        // （列表行水平 4dp 与宫格 12dp 不同，r306 口径各自维持）。
+                        com.tabula.v3.ui.components.GroupHeaderRow(
+                            label = item.title,
+                            countText = item.subtitle,
+                            textColor = textColor,
+                            secondaryTextColor = secondaryTextColor,
+                            horizontalPadding = 4.dp
+                        )
                         return@items
                     }
                     val isSelected = item.id in selected

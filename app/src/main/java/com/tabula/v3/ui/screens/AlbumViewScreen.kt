@@ -1324,24 +1324,13 @@ private fun AlbumContentView(
                             span = { GridItemSpan(gridColumns) }
                         ) {
                             // r278（方案一）：组头升格「大标题左 + 张数右」——iOS 相册同款层级。
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Text(
-                                    text = cell.label,
-                                    fontSize = LqFont.Title,
-                                    fontWeight = FontWeight.Bold,
-                                    color = textColor
-                                )
-                                Text(
-                                    text = "${cell.count} " + AlbumCountLabel.unit(photoCount, videoCount),
-                                    fontSize = LqFont.Caption,
-                                    color = secondaryTextColor
-                                )
-                            }
+                            // r328：结构收敛进 GroupHeaderRow，与四清单组头共用一份实现。
+                            com.tabula.v3.ui.components.GroupHeaderRow(
+                                label = cell.label,
+                                countText = "${cell.count} " + AlbumCountLabel.unit(photoCount, videoCount),
+                                textColor = textColor,
+                                secondaryTextColor = secondaryTextColor
+                            )
                         }
                         is GalleryCell.Tile -> {
                             val image = cell.image

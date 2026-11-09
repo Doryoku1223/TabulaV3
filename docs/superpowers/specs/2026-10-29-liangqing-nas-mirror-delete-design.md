@@ -6938,3 +6938,9 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - §13 轮次细节段只保留最近十轮（r326–r317）；**r316 → r296 共 21 段 246 行原文搬** `docs/HANDOFF-存档-2026-11-09.md` 新增「G. §13 旧轮次细节（r316 → r296，原文照搬）」段（接续 A–F 编号）；更早轮次在该档 B 段与 2026-11-07 档。
 - HANDOFF 1605 → **1365 行**；每轮完整记录在 `docs/superpowers/specs/` 对应编号永不丢失，§13 尾注已写明检索路径。
 - 零代码改动，未跑 gate 未出货（r313/r318 先例）。
+
+## 328（2026-11-10）r328 / 组头构件收敛 GroupHeaderRow（282/0.54.34，未抬版本）
+
+- 「大标题左 + 张数右（Caption 灰）」组头结构此前有 3 处副本（相册页 GalleryCell.Header r278、MediaBrowser 宫格 + 列表 r322）——r322 的跨页漂移就是这么长出来的。收敛为新构件 `ui/components/GroupHeaderRow.kt`（label/countText/textColor/secondaryTextColor/horizontalPadding，默认 12dp，列表行传 4dp 维持 r306 口径），三处调用点替换。
+- GATE PASS **962/0/0/8**、dex 最高 **238** 不变（相册页净删代码）、`两清-r328-组头构件收敛-0.54.34.apk`。
+- 双主题实测（mock NAS 226 项按月分组）：浅色/深色组头渲染与 r322 基线一致（「2026年10月」+「119 项」）、FATAL/ANR 0、主题还原 LIGHT。
