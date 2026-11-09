@@ -115,11 +115,17 @@ else:
            delta.get('slow_draw_commands')))
     print('百分位（结束值，分布不可相减）: P50 %s / P90 %s / P95 %s / P99 %s ms' %
           (cur.get('p50'), cur.get('p90'), cur.get('p95'), cur.get('p99')))
+    # ⚠️ 百分位是**从 App 启动以来的累计分布**，不可相减、也不代表这一段，
+    # 所以它只作展示参考，绝不参与判据（第一版误用 P99=121ms 报了假警）。
     if frames == 0:
         print('判据: 这段时间没有新帧（App 静止），判据不适用 —— 请确认确实点进了图库页再测')
+    elif pct > 5 or (delta.get('slow_ui_thread') or 0) > 5 or (delta.get('missed_vsync') or 0) > 10:
+        print('判据: ⚠️ 值得继续查（只看增量：Janky %.2f%% / MissedVsync +%s / SlowUIThread +%s）' %
+              (pct, delta.get('missed_vsync'), delta.get('slow_ui_thread')))
     else:
-        print('判据: %s' % ('⚠️ 值得继续查（Janky>5% 或 P99>100ms；P99 为结束分布值，仅供参考）'
-                       if pct > 5 or (cur.get('p99') or 0) > 100 else '✅ 未见明显卡顿'))
+        print('判据: ✅ 这一段未见明显卡顿（Janky %.2f%% / MissedVsync +%s / SlowUIThread +%s）；'
+              '上方百分位是累计分布，仅供参考' %
+              (pct, delta.get('missed_vsync'), delta.get('slow_ui_thread')))
     out = '.shots/u2-report-%s.txt' % datetime.now().strftime('%Y%m%d-%H%M%S')
     with open(out, 'w', encoding='utf-8') as f:
         json.dump({'device': a.device, 'start': prev['at'], 'delta': delta,
