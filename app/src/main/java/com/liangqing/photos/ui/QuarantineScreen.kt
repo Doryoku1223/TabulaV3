@@ -55,6 +55,7 @@ import com.liangqing.photos.nas.QuarantinedItem
 import com.tabula.v3.ui.components.RemoteViewerEntry
 import com.tabula.v3.ui.components.BatchActionItem
 import com.tabula.v3.ui.components.SwipeableViewerOverlay
+import com.tabula.v3.ui.components.PageInsets
 import com.tabula.v3.ui.components.SwipeableViewerState
 import com.tabula.v3.ui.components.ViewerSwipeHints
 import kotlinx.coroutines.Dispatchers
@@ -140,11 +141,11 @@ fun QuarantineScreen(onBack: () -> Unit) {
                     message,
                     style = MaterialTheme.typography.bodySmall,
                     color = LqColor.secondaryText(),
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
+                    modifier = Modifier.padding(horizontal = PageInsets.CONTENT_HORIZONTAL, vertical = 2.dp)
                 )
             }
             vm.lastRestoreFailure?.let { message ->
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 2.dp)) {
+                Column(Modifier.padding(horizontal = PageInsets.CONTENT_HORIZONTAL, vertical = 2.dp)) {
                     Text(
                         "上一次操作失败：" + restoreFailureText(message),
                         style = MaterialTheme.typography.bodySmall,
@@ -169,7 +170,7 @@ fun QuarantineScreen(onBack: () -> Unit) {
                     "读取不完整：$reason",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
+                    modifier = Modifier.padding(horizontal = PageInsets.CONTENT_HORIZONTAL, vertical = 2.dp)
                 )
             }
         },

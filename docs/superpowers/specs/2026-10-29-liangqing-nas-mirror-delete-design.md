@@ -6504,3 +6504,86 @@ data class ViewerSwipeHints(
 **红线**：本轮全是颜色取值与结构重排，**没碰任何文件系统 / NAS / 删除逻辑**；`shared_prefs/liangqing-nas.xml` 未 cat；模拟器未 wipe。
 
 **剩余挂账**：`LqColor` token 化的**收尾缺口**只有上面那处 onboarding 三页（待拍板）；其余挂账不变 —— B1 真机补装 **276**、B7 两处远端手势补验、U2 图库卡顿（需真机 `gfxinfo`）、r300 大图清晰度仍未目视、A3 与 §0.4 #3/#6/#7/#9/#10 等拍板。
+
+## 306（2026-11-09）r306 / 顶栏下方内容横向边距统一到 20dp + 回收站去掉多余 8dp（277/0.54.29-liangqing）
+
+**来路**：用户报障原文「**NAS清单里面浏览器，顶部小字的左右页边距不统一，和其他组件的边距也没有统一。图库这个页面还有优化完善的地方吗**」，并给了方向「**全 APP 统一**」。开工基线 HEAD `2e090f9`、276/0.54.28、GATE 942/0/0/8。
+
+**开工先重量，不猜**（模拟器 1080px 宽 / 2.748 px 每 dp，`uiautomator dump` 取 bounds，2026-11-09 19:0x）：
+
+| 元素 | NAS 清单浏览页 | 相册浏览页 | 回收站 |
+|---|---|---|---|
+| 返回图标盒左缘 | 19.3dp（53px） | 19.3dp | 19.3dp |
+| 标题左缘 | **53.5dp**（147px） | **53.5dp** | **61.1dp**（168px） |
+| 小字（项数）左缘 | **53.5dp** | **53.5dp** | **61.1dp** |
+| 说明文字左/右 | **15.3dp / 15.3dp**（42px / 1038px） | — | — |
+| 宫格瓦片左/右 | 4dp / 4dp | 4dp | 4dp |
+
+⇒ 一屏里并排 **4dp / 15.3dp / 53.5dp / 61.1dp** 四条左基准线；回收站还比另两页多 8dp。这就是用户看到的「不统一」。
+
+**几何根源（算式推导 + dump 实测吻合，2.748 px/dp）**
+- 顶栏 Row `padding(horizontal = 8.dp)`，返回是 `IconButton(48dp)` 里一枚 24dp 图标 ⇒ **图标盒左缘 = 8 + (48−24)/2 = 20dp**（实测 19.3dp，差的是字形留白）。
+- 右上宫格/列表切换是 `ViewModeToggle(34.dp)` 里一枚 20dp 自绘图标 ⇒ **图标盒右缘距右 = 8 + (34−20)/2 = 15dp**。
+- 说明文字原来是 `padding(horizontal = 16.dp)` ⇒ 比箭头少探 4dp、比切换图标多出 1dp。
+
+**开工前两问（按硬规矩：跨页一致性要问、不代选）**，`AskUserQuestion` 全部拿到拍板：
+1. **说明文字按哪个改？** → 用户选「**改法 2：左右都 20dp**」（不是「左 20 / 右 15 精确贴图标」，理由是数值对称、以后好维护；本轮效果图 `docs/padding-note-align-2026-11-09.html` 里两个改法并列给他看过）。
+2. **回收站那 8dp 要不要一并去掉？** → 用户选「**去掉，全部统一到 56dp**」（即实测 53.5dp）。
+3. 图库页的三处可完善项（顶栏左右不对称 / 无封面图集观感 / 段头右侧信息对齐）→ 用户选「**这轮先不动图库**」，只记进 §8 待办。
+
+**改动 1 · 新增 `PageInsets`（唯一来源，`ui/components/PageInsets.kt`）**
+```kotlin
+object PageInsets {
+    val TOP_BAR_HORIZONTAL = 8.dp     // 顶栏自身；8dp 是为了让 48dp 按钮里的 24dp 图标字形落在 20dp
+    val CONTENT_HORIZONTAL = 20.dp    // 顶栏下方内容 = 返回箭头图标盒左缘
+}
+```
+- 为什么不散着写字面量：这一轮要改 8 处（subtitle 1 + notice 7），下一轮再散就会重演「各写各的」。以后新增顶栏下方内容一律取 `PageInsets.CONTENT_HORIZONTAL`。
+- 常量注释里写清「**20dp 是用户拍板的对称值**，不要为了精确贴图标把 end 单独改成 15dp」—— 免得后来人以为是笔误。
+
+**改动 2 · 8 处调用点全部换成常量**
+| 文件:行 | 位置 | 原值 |
+|---|---|---|
+| `CollectionScreen.kt:539` | `subtitle`（四清单+隔离区共用） | 16dp |
+| `CollectionScreen.kt:457 / :490` | 顶栏两处（选择模式 / 普通模式） | 8dp → `TOP_BAR_HORIZONTAL` |
+| `QuarantineScreen.kt:144 / :148 / :173` | 隔离区 `notice` 三条（操作结果 / 还原失败 / 读取不完整） | 16dp |
+| `CollectionPages.kt:152` | 「已忽略 N 项（不再列出）· 恢复」行 | 16dp |
+| `CollectionPages.kt:343` | 「待系统确认的移入回收站」列 | 16dp |
+| `CollectionPages.kt:705` | `RescanNotice` 的「重新扫描」按钮 | 16dp |
+- 关键点：`notice` 是调用方传进来的 Composable 槽位，**只改 `subtitle` 会让同一页出现 20dp 与 16dp 两条线**（隔离区页尤其明显：说明 20 + 提示 16）。所以 7 处 notice 必须一起改 —— 这是「跨页统一」落到实处的部分。
+
+**改动 3 · 回收站去掉多余的 8dp Spacer（`RecycleBinScreen.kt:1192`）**
+```kotlin
+IconButton(onClick = onBack) { Icon(...) }
+// r306：这里原本多一个 Spacer(8.dp) ⇒ 标题落在 8+48+8 = 64dp，而另两页是 8+48 = 56dp
+Column { Text("回收站"); Text("$itemCount 项待处理") }
+```
+- 删掉后实测 **61.1dp → 53.5dp**，与 NAS 清单页 / 相册页完全同一条线。
+
+**TDD（+4 条，先红后绿）**：新增 `PageInsetsTest`，先跑 `Unresolved reference 'PageInsets'` 确认红，再建 `PageInsets.kt`。
+- `contentHorizontalIs20dp` / `topBarHorizontalIs8dp`：把拍板值钉死。
+- `contentHorizontalEqualsArrowGlyphLeftEdge`：断言 `20 == 8 + (48−24)/2` —— 顶栏几何一变，这条先挂，等于提醒「20dp 得重算」。
+- `contentIsNotLooserThanOldValue`：断言新值 > 旧的 16dp（防回退）。
+
+**门禁 / 产物**：`gate.sh` **PASS 946/0/0/8**（942 + 4）、`aapt2 dump badging` 包内 **277 / 0.54.29-liangqing**、根目录 `两清-r306-顶部边距统一-0.54.29.apk`（**69,356,957 B**，md5 `e80e8a8bb917bc34d90b6707622b864e`，旧包一律不删）。
+
+**dexdump（18 dex 全量，口径 = dexdump 打印的十六进制原值）**：最高 **`AlbumViewScreenKt` 238**（本轮未改该文件，与 r305 一致）、`DeckScreenKt` 234、`DeckGalleryGridKt` 221、`MonthDrilldownPickerKt` 214、`CollectionScreenKt` **208**、`CardStackKt` 204、`RecycleBinScreenKt` 149、`QuarantineScreenKt` 86、`CollectionPagesKt` 83、新类 `PageInsets` **3**。全部远低于 255。
+
+**设备实测（模拟器 `tdashcam_phone` · 277 · 浅 + 深）**
+| 页面 | 元素 | 改前 | 改后 |
+|---|---|---|---|
+| NAS 独有 | 说明文字左 / 右 | 15.3 / 15.3dp（42/1038px） | **19.3 / 19.3dp（53/1027px）** |
+| NAS 独有 | 「已忽略 2 项」行 | 15.3dp | **19.3dp** |
+| NAS 独有 | 标题 / 小字 | 53.5dp | 53.5dp（不变） |
+| 隔离区 | 说明文字 + 「读取不完整」提示 | 15.3dp | **19.3dp**（两处都变，notice 一起改到了） |
+| 回收站 | 标题 / 「6 项待处理」 | 61.1dp | **53.5dp** |
+| 相册浏览 | 标题 / 「1 张照片」 | 53.5dp | 53.5dp（不变，作对照） |
+- 关键对照：说明文字左缘 **53px 与返回图标盒左缘 53px 完全相等**，即「和箭头对齐」在布局上精确成立。
+- 深色复测同上（19.3 / 19.3、53.5），灰字在纯黑底上对比度正常；`FATAL EXCEPTION` **0** / `ANR in com.liangqing` **0**；验完主题还原 `LIGHT`。
+
+**⚠️ 一处必须如实说明的观感差异（留给下一手，别当成 bug）**
+Material 的返回箭头**笔画本身**在 24dp 图标盒里还有约 4dp 内缩（path 从 4/24 起画）。所以「说明文字 20dp」对齐的是**图标盒**，不是箭头笔画的视觉边缘 —— 截图上看，文字左缘仍比箭头尖端略靠左约 4dp（改前是 8dp，已经收窄一半）。用户拍板的是「左右都 20dp」（布局对称、可解释），已在 `PageInsets` 注释里写明。若用户后续仍觉得不齐，唯一改动是 `CONTENT_HORIZONTAL` 改 24dp，届时左右会同步变 24dp（右侧比切换图标盒多缩 9dp），要先问再动。
+
+**本轮没做（用户拍板「先不动图库」）**：图库页三处可完善项已写进 HANDOFF §0.2-B8 —— ① 顶栏「图库」左 19.3dp / 设置按钮右 28.7dp，左右差 9.4dp；② 无封面的图集卡片长得一模一样（同款黄底 + 黑勾），7 个图集里 5 个只能靠下面小字区分；③ 「7 个图集」是纯文字、「同步差异 · 10:54 更新」带刷新按钮，两段头右缘与视觉重心不一致。
+
+**红线**：纯布局常量替换，**没碰文件系统 / NAS / 删除逻辑**；`shared_prefs/liangqing-nas.xml` 未 cat；模拟器未 wipe。

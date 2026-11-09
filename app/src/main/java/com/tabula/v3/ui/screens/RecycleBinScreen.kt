@@ -1189,7 +1189,9 @@ private fun RecycleBinTopBar(
                     tint = textColor
                 )
             }
-            Spacer(modifier = Modifier.width(8.dp))
+            // r306（用户报障「顶部小字的左右页边距不统一」）：这里原本多一个 8dp Spacer，
+            // 让「回收站 / 6 项待处理」落在 8+48+8 = 64dp，而 NAS 清单页 / 相册页是 8+48 = 56dp。
+            // 删掉后三页标题与小字回到同一条竖线（实测 61.1dp → 53.5dp，差的就是这 8dp）。
             Column {
                 Text(
                     text = "回收站",

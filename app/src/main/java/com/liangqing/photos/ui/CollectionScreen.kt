@@ -39,6 +39,7 @@ import androidx.compose.material3.TextButton
 import com.tabula.v3.ui.components.FilterDock
 import com.tabula.v3.ui.components.FilterSectionSpec
 import com.tabula.v3.ui.components.MonthTimelineRail
+import com.tabula.v3.ui.components.PageInsets
 import com.tabula.v3.ui.components.ScrollbarProgress
 import com.tabula.v3.ui.screens.CustomBottomSheet
 import com.tabula.v3.ui.screens.OptionItem
@@ -453,7 +454,7 @@ fun CollectionScreen(
                 Modifier
                     .fillMaxWidth()
                     .height(56.dp)
-                    .padding(horizontal = 8.dp),
+                    .padding(horizontal = PageInsets.TOP_BAR_HORIZONTAL),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = {
@@ -486,7 +487,7 @@ fun CollectionScreen(
                 Modifier
                     .fillMaxWidth()
                     .height(56.dp)
-                    .padding(horizontal = 8.dp)
+                    .padding(horizontal = PageInsets.TOP_BAR_HORIZONTAL)
                     // r294：点顶部固定区回最新（与手机图集页同款，宫格/列表 mode-aware）。
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
@@ -531,7 +532,11 @@ fun CollectionScreen(
             textAlign = androidx.compose.ui.text.style.TextAlign.Justify,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 2.dp)
+                // r306（用户报障「顶部小字的左右页边距不统一，和其他组件的边距也没统一」）：
+                // 原来 16dp，比返回箭头字形左缘（20dp）少探 4dp，一屏里出现 16/20 两条线。
+                // 统一取 PageInsets.CONTENT_HORIZONTAL = 20dp，与顶栏两侧图标对齐；
+                // 四份清单 + 隔离区共用此外壳，改这一处五页同时生效。
+                .padding(horizontal = PageInsets.CONTENT_HORIZONTAL, vertical = 2.dp)
         )
 
         notice?.invoke()

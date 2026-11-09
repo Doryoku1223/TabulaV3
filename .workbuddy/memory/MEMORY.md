@@ -25,6 +25,12 @@
 - **遗留待拍板 A9**：引导/须知/个性化三页的 `onboardingBackground` 深色仍是 `#1A1A1A`（非纯黑）、`onboardingSheet` `#2D2D2D`，属 r271 有意为之，与「深背景纯黑」相抵 ⇒ 未擅自改。
 - ⚠️ **工具踩坑**：批量替换脚本**必须跳过 `LqColor.kt`**，否则 token 函数体会被换成自递归调用（`fun background(dark) = LqColor.background(dark)`，能编译、一跑就栈溢出）。
 
+## 页面横向边距口径（r306 已统一，2026-11-09）
+- **新增顶栏下方内容（说明文字 / 提示条 / 操作行）一律用 `PageInsets.CONTENT_HORIZONTAL = 20dp`**，别再写字面量。顶栏自身用 `PageInsets.TOP_BAR_HORIZONTAL = 8dp`。文件：`ui/components/PageInsets.kt`，取值被 `PageInsetsTest` 钉死（含 `20 == 8 + (48-24)/2` 几何自洽断言）。
+- **20dp 的来历**：顶栏 8dp + `IconButton(48dp)` 里 24dp 图标居中 ⇒ 图标盒左缘 20dp。回收站原本在返回按钮后多一个 8dp `Spacer`（64dp），r306 已删，三页标题统一到实测 53.5dp。
+- **坑**：`CollectionScreen` 的 `notice` 是调用方传的槽位，改 `subtitle` 必须同时改 7 处 `notice`（隔离区 3 + 清单页 3 + RescanNotice 1），否则同页出现 20/16 两条线。
+- **已知观感差异**：Material 返回箭头笔画在 24dp 盒内还有约 4dp 内缩，所以 20dp 对齐的是图标**盒子**，文字左缘仍比箭头尖端靠左约 4dp。用户拍板就是「左右都 20dp」，要改 24dp 必须先问。
+
 ## 模拟器启动参数（2026-11-09 实测更新）
 - 无头跑 UI 回归：**首选 `-no-window -gpu guest`**。`-no-window -gpu swiftshader_indirect` 会随机 `SIGSEGV / exit 139`（崩在宿主 gfxstream 合成路径，与业务代码无关），r304 与 r305 各崩 2 次；换 `-gpu guest` 后整轮稳定（十余分钟、二十余次 screencap+tap 无事故）。
 - 位置参数仍要 `MSYS_NO_PATHCONV=1`，否则 `/sdcard/u.xml` 会被 Git Bash 吃掉；`adb exec-out cat` 落盘用仓库内相对路径（`.shots/`），**别写 `/tmp/`**（Windows 版 python 不认）。

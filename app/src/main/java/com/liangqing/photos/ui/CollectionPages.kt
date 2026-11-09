@@ -62,6 +62,7 @@ import com.tabula.v3.ui.components.ShareIntents
 import com.tabula.v3.ui.components.rememberShareLauncher
 import com.tabula.v3.ui.components.SwipeableViewerOverlay
 import com.tabula.v3.ui.components.SwipeableViewerState
+import com.tabula.v3.ui.components.PageInsets
 import com.tabula.v3.ui.components.ViewerSwipeHints
 import com.tabula.v3.ui.theme.TabulaColors
 import java.time.Instant
@@ -148,7 +149,7 @@ fun NasOnlyCollectionScreen(onBack: () -> Unit) {
             RescanNotice(vm, backlog == null)
             if (vm.ignoredCount > 0) {
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                    Modifier.fillMaxWidth().padding(horizontal = PageInsets.CONTENT_HORIZONTAL, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text("已忽略 ${vm.ignoredCount} 项（不再列出）", fontSize = LqFont.Caption, color = LqColor.secondaryText())
@@ -339,7 +340,7 @@ fun PhoneOnlyCollectionScreen(
             // 待系统确认的移入回收站请求必须**始终**能看见：之前放在"有勾选才显示"的动作区里，
             // 一旦勾选被清空（重进页面/切筛选），用户就再也找不到那个确认入口了。
             if (vm.phoneOnlyAwaitingConsent > 0) {
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                Column(Modifier.padding(horizontal = PageInsets.CONTENT_HORIZONTAL, vertical = 4.dp)) {
                     OutlinedButton(
                         onClick = {
                             val sender = vm.pendingConsentRequest()
@@ -701,7 +702,7 @@ internal fun RescanNotice(vm: NasSyncViewModel, hasNoBacklog: Boolean) {
         shape = RoundedCornerShape(12.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .padding(horizontal = PageInsets.CONTENT_HORIZONTAL, vertical = 8.dp)
     ) {
         Text(if (scanning) "扫描中…" else "重新扫描", fontSize = LqFont.Caption)
     }
