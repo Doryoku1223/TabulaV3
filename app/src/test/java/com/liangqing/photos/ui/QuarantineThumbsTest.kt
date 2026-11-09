@@ -25,6 +25,34 @@ class QuarantineThumbsTest {
     }
 
     @Test
+    fun hardCapKeepsLongestSideAtOrBelowMaxPx() {
+        // 与 sampleSizeFor 的「软封顶 [target,2target)」相反：硬封顶取最小 2 的幂使最长边 <= maxPx，
+        // 结果落在 (maxPx/2, maxPx]，内存有界。5000px 原图按 3072 封顶降到 2500px（≈28MB ARGB），不会近全尺寸解码。
+        assertEquals(2, sampleSizeForCap(5000, 3750, 3072))
+        assertEquals(2, sampleSizeForCap(6144, 4096, 3072))
+        assertEquals(4, sampleSizeForCap(4000, 3000, 1600))
+        // 已经不超过封顶就不降采样，避免无谓损失清晰度。
+        assertEquals(1, sampleSizeForCap(3000, 2000, 3072))
+        assertEquals(1, sampleSizeForCap(3072, 2304, 3072))
+    }
+
+    @Test
+    fun hardCapResultNeverExceedsMaxPxAcrossSizes() {
+        for (src in intArrayOf(1600, 3000, 4000, 5000, 6144, 8000, 12000)) {
+            val sample = sampleSizeForCap(src, src * 3 / 4, 3072)
+            assertTrue("sample>=1", sample >= 1)
+            assertTrue("最长边 $src/$sample 必须 <= 3072", src / sample <= 3072)
+        }
+    }
+
+    @Test
+    fun hardCapGuardsZeroAndUnknownDimensions() {
+        assertEquals(1, sampleSizeForCap(0, 0, 3072))
+        assertEquals(1, sampleSizeForCap(1, 1, 3072))
+        assertEquals(1, sampleSizeForCap(4000, 3000, 0))
+    }
+
+    @Test
     fun videoDetectionIsCaseInsensitiveAndExtensionOnly() {
         assertTrue(isVideoName("VID_20250613_143019.mp4"))
         assertTrue(isVideoName("Clip.MOV"))

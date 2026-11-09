@@ -1346,9 +1346,10 @@ internal fun RemoteViewerEntry.isViewerVideo(): Boolean =
 /**
  * 统一查看器的远端页面：翻页、信息面板、视频控制栏与本地页一致。
  *
- * 图片三级加载：网格位图立刻顶上 → 文件头出整图缩略（1024）→ 原图降采样（2048）。
- * 前两级走 ThumbCache 与 NAS 网格共享，第三级与旧查看器 loadOriginalBitmap 同一管线，
- * 统一后不吃清晰度。远端页暂不支持双指缩放（手势移植是查看器统一的下一子步）。
+ * 图片三级加载：网格位图立刻顶上 → 文件头/整图缩略（1600，ARGB_8888）→ 原图硬封顶降采样（最长边 <= 3072）。
+ * 预览帧复用网格已解出的位图；1600 两级按独立 targetPx 走 ThumbCache（与网格 RGB_565 小图不撞键），
+ * 第三级 loadOriginalBitmap 用 sampleSizeForCap 把内存钉在 3072 量级（≈28MB），高分辨率原图不近全尺寸解码。
+ * 远端页暂不支持双指缩放（手势移植是查看器统一的下一子步）。
  */
 @Composable
 private fun RemoteViewerPage(
@@ -1419,7 +1420,7 @@ private fun RemoteViewerPage(
         reportAspect(frame)
         loading = true
         failed = false
-        val thumb = com.liangqing.photos.ui.loadImageThumbnail(entry.url, auth, 1024, prefixOnly = true)
+        val thumb = com.liangqing.photos.ui.loadImageThumbnail(entry.url, auth, 1600, prefixOnly = true, config = android.graphics.Bitmap.Config.ARGB_8888)
         if (thumb == null && frame == null) {
             // 头部都取不到（预览也没有），基本是连不上或文件没了 —— 直接给失败态，不再等整图。
             loading = false
@@ -1427,11 +1428,11 @@ private fun RemoteViewerPage(
             return@LaunchedEffect
         }
         thumb?.let { frame = it; reportAspect(it) }
-        com.liangqing.photos.ui.loadImageThumbnail(entry.url, auth, 1024, prefixOnly = false)
+        com.liangqing.photos.ui.loadImageThumbnail(entry.url, auth, 1600, prefixOnly = false, config = android.graphics.Bitmap.Config.ARGB_8888)
             ?.let { frame = it }
         loading = false
-        // 原图级：与网格管线解耦，拉全量降采样到 2048，只有比当前帧大才值得换。
-        com.liangqing.photos.ui.loadOriginalBitmap(entry.url, auth, maxPx = 2048)?.let { original ->
+        // 原图级：与网格管线解耦，拉全量硬封顶降采样到 3072（最长边 <= 3072，内存有界），只有比当前帧大才值得换。
+        com.liangqing.photos.ui.loadOriginalBitmap(entry.url, auth, maxPx = 3072)?.let { original ->
             val current = frame
             val currentPx = current?.let { maxOf(it.width, it.height) } ?: 0
             if (maxOf(original.width, original.height) >= currentPx) frame = original

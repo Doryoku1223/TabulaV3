@@ -60,7 +60,8 @@ internal suspend fun loadImageThumbnail(
     url: String,
     authHeader: String,
     targetPx: Int,
-    prefixOnly: Boolean = false
+    prefixOnly: Boolean = false,
+    config: Bitmap.Config = Bitmap.Config.RGB_565
 ): Bitmap? = withContext(Dispatchers.IO) {
     ThumbCache.get(url, targetPx, prefixOnly)?.let { return@withContext it }
     fetchGate.withPermit {
@@ -72,7 +73,7 @@ internal suspend fun loadImageThumbnail(
             if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withPermit null
             val options = BitmapFactory.Options().apply {
                 inSampleSize = sampleSizeFor(bounds.outWidth, bounds.outHeight, targetPx)
-                inPreferredConfig = Bitmap.Config.RGB_565
+                inPreferredConfig = config
             }
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
                 ?.also { ThumbCache.put(url, targetPx, prefixOnly, it) }
@@ -108,7 +109,8 @@ internal suspend fun loadVideoFrame(url: String, authHeader: String, targetPx: I
 
 /**
  * 原图。整份字节先量边界再降采样，**不**在这里做 Range —— 用户在查看器里要看的是细节，
- * 只要头部会缺掉画面下半部分。
+ * 只要头部会缺掉画面下半部分。降采样用 [sampleSizeForCap] 硬封顶：最长边 <= maxPx，
+ * 高分辨率原图也不会近全尺寸解码（3072 ARGB_8888 峰值 ≈ 28MB，内存有界）。
  */
 internal suspend fun loadOriginalBitmap(url: String, authHeader: String, maxPx: Int = 2048): Bitmap? =
     withContext(Dispatchers.IO) {
@@ -118,7 +120,7 @@ internal suspend fun loadOriginalBitmap(url: String, authHeader: String, maxPx: 
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
             if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withPermit null
             val options = BitmapFactory.Options().apply {
-                inSampleSize = sampleSizeFor(bounds.outWidth, bounds.outHeight, maxPx)
+                inSampleSize = sampleSizeForCap(bounds.outWidth, bounds.outHeight, maxPx)
             }
             runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) }.getOrNull()
         }
@@ -128,6 +130,19 @@ internal suspend fun loadOriginalBitmap(url: String, authHeader: String, maxPx: 
 internal fun sampleSizeFor(width: Int, height: Int, targetPx: Int): Int {
     var sample = 1
     while (width / (sample * 2) >= targetPx || height / (sample * 2) >= targetPx) sample *= 2
+    return sample
+}
+
+/**
+ * 硬封顶降采样：取**最小** 2 的幂使最长边 / sample <= maxPx，结果落在 (maxPx/2, maxPx]。
+ * 与 [sampleSizeFor] 的软封顶 [target, 2target) 相反 —— 查看器原图级用它把内存钉死在
+ * maxPx 量级（3072 ARGB_8888 ≈ 28MB），高分辨率原图不会近全尺寸解码把进程顶爆。
+ */
+internal fun sampleSizeForCap(width: Int, height: Int, maxPx: Int): Int {
+    if (maxPx <= 0 || width <= 0 || height <= 0) return 1
+    val longest = maxOf(width, height)
+    var sample = 1
+    while (longest / sample > maxPx) sample *= 2
     return sample
 }
 

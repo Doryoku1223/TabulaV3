@@ -6221,3 +6221,23 @@ dump 读到「全局 / 图集 / 时间 / NAS / 筛选 / 已扫 13325 项 / 重�
 **⚠️ 本轮重大环境插曲（已自愈，记录给下一手）**：出货前模拟器陷入 **SurfaceFlinger `RenderEngine` SIGABRT 启动循环**（`Fatal signal 6 … (RenderEngine), pid surfaceflinger`，约每 20s 一次、累计 28 次），表现为花屏（粉色竖条纹）+ App 首扫 `No response to onStopJob` ANR 被杀 + `sys.boot_completed` 永远空。根因是 AVD `config.ini` 的 `hw.gpu.enabled=no` + `hw.gpu.mode=auto` 这套软件 RenderEngine 配置崩溃，**与 r299 代码无关**（传 null 给已 null 门控的 composable 不可能引发 native 崩溃）。恢复：`adb emu kill` 干净关机 → 用原启动命令加 **`-gpu swiftshader_indirect`** 重启（`emulator.exe -avd tdashcam_phone -no-snapshot-save -no-audio -no-boot-anim -gpu swiftshader_indirect`，**未 `-wipe-data`，数据全保留**）⇒ 32s 干净启动、RenderEngine 崩溃 0、App 稳定渲染。**下一手若再遇花屏/启动循环，直接用这个 GPU flag 重启，别怀疑业务代码。** 验完主题已切回浅色。
 
 **剩余挂账**：r298 文末 3.5 项调研结论仍有效（第 2 回收站弹窗简化需先出方案给用户选 / 第 4 图库卡顿先量 `dumpsys gfxinfo` 基线 / 第 5 NAS 大图清晰度方向明确 / 第 8 远端手势 NAS 删除红线单独一轮）；**B1** 真机补装 270（263–270 全未装）；D 组 dormant 清理候选见上。（**#85 早已在 r276 落地**，commit `49dae16`：`SettingsScreen`/`TutorialScreen` 深色 `8E8E93` 分支已并 `LqColor.secondaryText()`，全 App 主源码已无该字面量，仅余测试守卫值；旧任务表误标 pending，r299 后核实勘误。）
+
+## 300（2026-11-09）r300 / NAS 大图清晰度：查看器中间帧与原图升分辨率 + ARGB_8888 硬封顶（271/0.54.23-liangqing）
+
+**来路**：r298 用户 8 项报障第 5 项（「NAS 清单里打开图片清晰度不够」）的后半（清晰度），r298 已做完只读调研，本轮实现。用户拍板方案「硬封顶 3072」（否决「按 spec 软封顶」的全尺寸近解码 OOM 风险、否决「只升中间帧」的原图级无改善）。开工基线 HEAD `59f571e`、270/0.54.22、GATE 912/0/0/8。
+
+**根因（r298 已定位，本轮实测确认）**：远端查看器三级 `SwipeableViewerOverlay.kt:1412-1438` 中间帧 `loadImageThumbnail(1024, RGB_565)`、原图 `loadOriginalBitmap(maxPx=2048)`；且 `sampleSizeFor` 是**软封顶**（结果落在 `[target, 2×target)`），`maxPx=3072` 时 5000px 原图会**近全尺寸解码**（≈75MB ARGB，6000px 峰值≈113MB）——直接照抄「2048→3072」会 OOM。
+
+**改动**：
+- **硬封顶采样** `sampleSizeForCap(width,height,maxPx)`（`QuarantineThumbs.kt`）：取最小 2 的幂使最长边/`sample` ≤ `maxPx`，结果落在 `(maxPx/2, maxPx]`；`maxPx<=0` 或尺寸未知返回 1。`loadOriginalBitmap` 改用此函数（其唯一调用点就是查看器），3072 ARGB_8888 峰值 ≈ 28MB，内存有界。
+- **`loadImageThumbnail` 加 `config` 参数**（默认 `RGB_565` 保网格不变）：查看器传 `ARGB_8888`。网格 / 隔离区 / NAS 缩略 / 整理范围六处调用零改动。
+- **查看器三级**（`SwipeableViewerOverlay.kt`）：中间帧 `1024→1600` + `ARGB_8888`（两级 prefixOnly true/false 都改），原图 `maxPx 2048→3072`。中间帧 1600 ARGB ≈ 7.7MB 有界。
+- ThumbCache 键 `"$targetPx|p/f|$url"` 未改：查看器用 1600，与网格小图 targetPx 不同，不撞键。
+
+**TDD**：先加 3 组失败用例（`sampleSizeForCap` 未定义 ⇒ `Unresolved reference` 红）→ 实现 → 绿。`QuarantineThumbsTest` 3→6 条：硬封顶值（5000→2 即 2500px、6144→2 即 3072px、4000@1600→4 即 1000px、3000@3072→1 不降采样、3072→1 恰贴顶）、跨尺寸「最长边 ≤ maxPx」性质测试、零维/`maxPx<=0` 守卫。全量门禁 **915/0/0/8**（912+3）。
+
+**门禁 / 产物**：`gate.sh` **PASS tests=915/0/0/8**、`aapt2` 包内 **271/0.54.23**、根目录 `两清-r300-NAS大图清晰度-0.54.23.apk`（69.5MB，旧包不删）。全量 15 个 project dex `dexdump -d` 最高寄存器 **239 不变**（<250，余 11）、本轮动的 `QuarantineThumbsKt` / `SwipeableViewerOverlayKt` 未逼近上限。
+
+**⚠️ 设备验证缺口（如实标注，未目视）**：本轮改的是**远端查看器解码管线**，触发条件 = 远端条目（`entry.localUri == null` 且带 authHeader）。模拟器四清单 0 项、手机图集本地图走 Coil 分支（`entry.localUri != null` 直接 return，不进本管线）⇒ **模拟器无法构图该路径**；真机离线（`adb devices` 只剩 emulator-5554）。故**「清晰度变好」无设备目视证据**，只有单测（硬封顶数学）+ 代码路径核对。需真机 + 真实 NAS 大图复验：中间帧更清、原图 3072 封顶且**大图不 OOM**（重点观察 5000px+ 原图）。连真 NAS 一律只读，不点任何隔离/删除/清空。
+
+**剩余挂账**：r298 文末 3.5 项剩 3 项（第 2 回收站弹窗简化需先出方案给用户选 / 第 4 图库卡顿先量 `dumpsys gfxinfo` 基线 / 第 8 远端手势 NAS 删除红线单独一轮）；**B1** 真机补装 271（263–271 全未装）；D 组 dormant 清理候选（SystemAlbum 系）见 r299。
