@@ -199,7 +199,9 @@ internal fun AlbumsGridContent(
         // 内容区域
         CategorizedAlbumsView(
                 appAlbums = displayAlbums,
-                systemBuckets = null,  // 简化：只显示 App 图集
+                // r298（用户拍板恢复入口）：此前硬编码 null 让系统相册段整段不渲染，
+                // SystemAlbumViewScreen 在 UI 上完全不可达。改为把页面收到的实参透传下去。
+                systemBuckets = systemBuckets,
                 allImages = allImages,
                 onAppAlbumClick = onAlbumClick,
                 onSystemBucketClick = onSystemBucketClick,

@@ -473,17 +473,17 @@ fun CategorizedAlbumsView(
             }
         }
 
-        // ?????????? (???? systemBuckets ??? null ????)
+        // r298（用户拍板恢复入口）：系统相册段现在真的会渲染，段头必须无条件给 ——
+        // 图库页传 hideHeaders=true，此前连这段段头一起被藏掉，只剩一堆无名列表行。
+        // 本构件唯一调用点就是图库页（hideHeaders 恒为 true），所以这里去掉门控。
         if (systemBuckets != null) {
-            if (!hideHeaders) {
-                item {
-                    SectionHeader(
-                        title = "系统相册",
-                        subtitle = "${systemBuckets.size} 个",
-                        textColor = textColor,
-                        secondaryTextColor = secondaryTextColor
-                    )
-                }
+            item {
+                SectionHeader(
+                    title = "系统相册",
+                    subtitle = "${systemBuckets.size} 个",
+                    textColor = textColor,
+                    secondaryTextColor = secondaryTextColor
+                )
             }
 
             if (systemBuckets.isEmpty()) {

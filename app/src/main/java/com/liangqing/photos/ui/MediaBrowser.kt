@@ -566,14 +566,17 @@ internal fun SelectionBadge(selected: Boolean, modifier: Modifier) {
 }
 
 /**
- * 宫格 / 列表切换。r295（用户 2026-11-08 22:1x 拍板）：文字 chip → **单图标按钮**，
- * 约 108dp → 34dp，给顶栏标题腾地方。全 App 共用这一份，避免同一件事有两种样子。
+ * 宫格 / 列表切换。r295（用户 2026-11-08 22:1x 拍板）：文字 chip → **单图标按钮**。
+ * r298（用户 2026-11-09 拍板）：**去掉白底方框** —— 深色下那块白太突兀；图标改用
+ * 与同一行其它图标一致的 24dp，颜色跟随 `textColor`（深浅主题都读得清）。
+ * 全 App 共用这一份，4 个调用点（手机图集 / NAS 四清单+隔离区 / 回收站 / 系统相册）
+ * 覆盖 7 页，改这里一处即全改。
  *
  * - 图标表示**当前模式**，点一下切到另一种（[ViewModeTogglePolicy.next]）；
  * - 点击后给一句短暂 Toast 提示「已切到列表 / 已切到宫格」，弥补单图标不易看出可切；
- * - 白底黑图标沿用现状 ModeChip 的激活色，深浅主题都保持白底（用户拍板口径）。
+ * - 保留 34dp 的透明点击区（无底色、无圆角框），保证手指好点。
  *
- * `textColor` 保留在签名里，两处既有调用点一行都不用改。
+ * `textColor` 现在是图标着色来源，签名不变，所有调用点一行都不用改。
  */
 @Composable
 fun ViewModeToggle(current: MediaViewMode, textColor: Color, onChange: (MediaViewMode) -> Unit) {
@@ -581,8 +584,6 @@ fun ViewModeToggle(current: MediaViewMode, textColor: Color, onChange: (MediaVie
     Box(
         Modifier
             .size(34.dp)
-            .clip(RoundedCornerShape(9.dp))
-            .background(Color.White)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null
@@ -594,7 +595,7 @@ fun ViewModeToggle(current: MediaViewMode, textColor: Color, onChange: (MediaVie
             .semantics { contentDescription = ViewModeTogglePolicy.contentDescription(current) },
         contentAlignment = Alignment.Center
     ) {
-        ModeIcon(current, Color(0xFF1C1C1E))
+        ModeIcon(current, textColor)
     }
 }
 
@@ -605,7 +606,8 @@ fun ViewModeToggle(current: MediaViewMode, textColor: Color, onChange: (MediaVie
  */
 @Composable
 private fun ModeIcon(mode: MediaViewMode, tint: Color) {
-    Canvas(Modifier.size(18.dp)) {
+    // r298：与同一行 Material Icon 的默认尺寸一致（24dp），不再是白框里那枚 18dp 小图。
+    Canvas(Modifier.size(24.dp)) {
         val s = size.minDimension
         val gap = s * 0.12f
         val radius = CornerRadius(s * 0.08f)

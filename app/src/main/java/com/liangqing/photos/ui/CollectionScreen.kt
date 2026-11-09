@@ -501,7 +501,12 @@ fun CollectionScreen(
             subtitle,
             style = MaterialTheme.typography.bodySmall,
             color = secondaryTextColor,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
+            // r298（用户报障）：说明文字此前是 wrapContent 宽度，多行时右缘参差、左右不齐；
+            // 补 fillMaxWidth + 两端对齐。四清单 + 隔离区共用此外壳，改一处全改。
+            textAlign = androidx.compose.ui.text.style.TextAlign.Justify,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 2.dp)
         )
 
         notice?.invoke()
@@ -557,6 +562,9 @@ fun CollectionScreen(
                 byId[item.id]?.let { thumbnail(it, thumbModifier) }
             }
                 // r278（方案五）：底部筛选 Dock（本页五维度，无时长）。
+                // r298（用户报障）：多选态必须让位给批量动作条，否则两条都贴底互相压住。
+                // 与 AlbumViewScreen / SystemAlbumViewScreen / 回收站同一口径。
+                if (!selectionMode) {
                 FilterDock(
                     activeCount = listOf(
                         filter.kind != MediaFilter.ALL,
@@ -599,6 +607,7 @@ fun CollectionScreen(
                         .navigationBarsPadding()
                         .padding(bottom = 24.dp)  // r280：与首页「卡片/图库」胶囊同一放置（navigationBarsPadding+24）
                 )
+                }
 
                 // r294：与手机图集页同款右缘月度时间轴（复用既有构件，不新造轮子）。
                 // 月份数 < 3 或多选态不显示；远端条目没有地点，药丸只报「年月 + 项数」。

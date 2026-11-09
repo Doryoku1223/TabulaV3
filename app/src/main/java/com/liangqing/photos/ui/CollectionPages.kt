@@ -394,19 +394,28 @@ fun PhoneOnlyCollectionScreen(
                 thumbModifier.background(LqColor.secondaryText().copy(alpha = 0.12f)),
                 contentAlignment = Alignment.Center
             ) {
-                // 底图先放类型图标：本地 URI 解不出画面时是空白格的观感，比"加载失败"更让人以为丢了。
-                Icon(
-                    Icons.Outlined.Image,
-                    contentDescription = null,
-                    tint = LqColor.secondaryText()
-                )
-                if (uri != null) {
-                    coil.compose.AsyncImage(
-                        model = uri,
-                        contentDescription = entry.title,
-                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
+                if (entry.isVideo && uri != null) {
+                    // r298（用户报障）：视频瓦片此前只有 AsyncImage，而 Coil 不解码视频 URI
+                    // ⇒ 只剩底下的占位图标。改用回收站/相册页同一份首帧构件（自带播放角标）。
+                    com.tabula.v3.ui.components.VideoTileFrame(
+                        uri = android.net.Uri.parse(uri),
+                        displayName = entry.title
                     )
+                } else {
+                    // 底图先放类型图标：本地 URI 解不出画面时是空白格的观感，比"加载失败"更让人以为丢了。
+                    Icon(
+                        Icons.Outlined.Image,
+                        contentDescription = null,
+                        tint = LqColor.secondaryText()
+                    )
+                    if (uri != null) {
+                        coil.compose.AsyncImage(
+                            model = uri,
+                            contentDescription = entry.title,
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
                 }
             }
         }

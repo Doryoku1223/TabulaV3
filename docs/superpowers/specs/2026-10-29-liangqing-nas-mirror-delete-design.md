@@ -6159,3 +6159,49 @@ dump 读到「全局 / 图集 / 时间 / NAS / 筛选 / 已扫 13325 项 / 重�
 - **按硬规矩报用户待拍板（不擅自改）**：**系统相册区入口要不要恢复**（`DeckGalleryGrid.kt:202`）。不恢复 ⇒ 本轮补齐的能力在正式包里看不到；恢复 ⇒ 图库页会多出一段系统相册列表（改变既有「只显示 App 图集」的简化形态）。推荐恢复，但这是产品形态选择，**必须先问他**。
 - **仍不一致（同类页逐项对照结果，按规矩如实列出，不擅自扩大本轮改动面）**：① 顶部滚动信息在这页只有「月度 + 地点」，基准页已精确到日（r292）；② 没有时间分组（`GalleryGrouping` 天/月/年）与双指 pinch 变列数；③ 列表模式没包 `PullRefreshGrid`（与基准页一致，属既有取舍）。建议排 **r299**，别塞进 r298。
 - **剩余挂账**：**r298** `LqColor` 全页 token 化（基准已拍板「以多数页为准」）+ 结构本质不同页只核对底层构件；**B1** 真机补装 268（真机仍 262，263–268 全未装）；**A5/A6** 回收站列表副标题 / 深色切换图标底色仍等用户回话；**G4 / P0-6 / P1-4 / §0.4 #3/#6/#7/#9/#10** 按原样挂着。
+
+
+---
+
+## 298（2026-11-09）r298 / 恢复系统相册入口 + 切换图标去白框 + 四清单一致性四修（269/0.54.21-liangqing）
+
+- **用户原话（8 项一次给全，原样留档，后续轮次按此逐条销账）**：
+  1. 恢复系统相册区入口；
+  2. App 回收站删除照片/清空回收站需要点击的弹窗太多，能否简化；
+  3. 宫格/列表的切换图标，去掉底部的白框，图标大小和同所在行的图标大小保持一致，所有地方的都要改；
+  4. 图库里面打开瓦片进入浏览器有点卡，如果里面图片多的话；
+  5. NAS 清单里面打开图片清晰度不够，手机独有视频没有缩略图；
+  6. 点开手机独有和大小不同，两个浏览器顶部的小字说明没有两端对齐，导致排版不美观，其他地方都排查一下；
+  7. NAS 清单里面的四个图集，选中图片，底部的筛选按钮不会自动隐藏，导致和多选的选项冲突；
+  8. NAS 独有，点击进入大图或者视频后也要有手势，向上隔离、向下恢复；隔离区向上删除、向下还原；大小不同同理。
+- **本轮销账：1 / 3 / 6 / 7 + 5 的一半（视频缩略图）**；2 / 4 / 5（清晰度）/ 8 已做完只读调研，结论写在文末，留给下一轮。
+- **A7 恢复入口（第 1 项）**：`DeckGalleryGrid.kt:202` 的 `systemBuckets = null` 改为透传实参。⚠️ 恢复后立刻暴露第二个问题：图库页传 `hideHeaders = true`，而 `CategorizedAlbumsView` 的系统相册段头被 `if (!hideHeaders)` 门控 ⇒ **段头被一起藏掉，只剩一堆无名列表行**。已改为**无条件渲染「系统相册 N 个」段头**（该构件唯一调用点就是图库页，`hideHeaders` 恒为 true，门控本就没意义）。`nasHeaderIndex` 的复刻计算不受影响（系统相册段在 NAS 段之后）。
+- **切换图标（第 3 项）**：共享构件 `ViewModeToggle`（`MediaBrowser.kt`）去掉 `.clip(RoundedCornerShape(9.dp))` + `.background(Color.White)` 白底方框；`ModeIcon` 18dp → **24dp**（与同一行 Material Icon 默认尺寸一致）；着色从写死的 `#1C1C1E` 改为跟随 `textColor`（深浅主题都可读）。**4 个调用点**（`AlbumViewScreen:840` / `CollectionScreen:496` / `RecycleBinScreen:1193` / `SystemAlbumViewScreen:361`）零改动，覆盖手机图集 + NAS 四清单 + 隔离区 + 回收站 + 系统相册共 **7 页**。⇒ **A6「深色下白底偏亮」随之销账**（不再有白底）。
+- **四清单多选态隐藏筛选 Dock（第 7 项）**：`CollectionScreen.kt` 的 `FilterDock` 此前**无条件渲染**（时间轴有 `!selectionMode` 门控、它没有），多选底栏 `BatchActionBar` 也是 `align(BottomCenter)` ⇒ 两条贴底互相压。改为 `if (!selectionMode) { FilterDock(...) }`，与 `AlbumViewScreen` / `SystemAlbumViewScreen` / 回收站同一条口径。
+- **顶部说明两端对齐（第 6 项）**：`CollectionScreen.kt:500` 的说明 `Text` 此前是 wrapContent 宽度、默认 Start 对齐 ⇒ 多行右缘参差。补 `Modifier.fillMaxWidth()` + `textAlign = TextAlign.Justify`。四清单 + 隔离区共用此外壳（`CollectionPages.kt:101/270/498`、`QuarantineScreen.kt:104`），**一处改 5 页全覆盖**；其余页面（相册详情 / 系统相册 / 回收站）各自独立实现、无此文案，不需要改。
+- **手机独有视频缩略图（第 5 项一半）**：`CollectionPages.kt` 手机独有的 `thumbnail` lambda 此前对所有条目只用 `AsyncImage(model = uri)`，而 **Coil 不解码视频 URI** ⇒ 视频瓦片只剩底下的占位图标。改为 `entry.isVideo` 时走 `VideoTileFrame(uri, title)`（与回收站 / 相册详情 / 系统相册同一份首帧构件，自带播放角标），非视频保持原逻辑。
+- **门禁 / 产物**：完整 `gate.sh` **PASS 912/0/0/8**（本轮纯 UI 改动，无新增单测，如实记录）；`aapt2` **269/0.54.21-liangqing**；根目录 `两清-r298-恢复系统相册入口与图标统一-0.54.21.apk`（67MB，旧包不删）。
+- **设备实测（模拟器 269）**：图库页恢复后**确实出现系统相册列表行**（`lq242 / zzlqBBB / zzlqCC …`，形态与 App 图集瓦片不同、是行式），段头修复后补验；切换图标在顶栏可见、无白底方框、尺寸与同行图标一致；`FATAL EXCEPTION` / `VerifyError` **0**。⚠️ 四清单在模拟器全 0 项（前三个「已熔断」）⇒ 第 6/7 项与视频缩略图**无设备目视证据**，只有代码对照（与已验过的页面同款）——真机（r269 有 1927 项）回来后必须补。
+- **红线**：图库「删除原位置的照片」弹窗只点「稍后处理」；没 `cat` 凭据文件；没碰真机照片；没执行任何删除/隔离/清空；连真 NAS 全程只读。
+
+### 298 附：第 2 / 4 / 5（清晰度）/ 8 项的只读调研结论（给下一手省时间，**不要重查**）
+
+**第 2 项 · 回收站弹窗太多（现状是三层串联，不是 bug）**
+- 链：页内 `TabulaDialog`（`RecycleBinScreen.kt:582` 清空 / `:610` 单张）→ 全局去向 `AlertDialog`（`MainActivity.kt:2112`，文案自己写着「系统会再弹一次确认框」）→ 系统 `MediaStore.createDeleteRequest`（`FileOperationManager.kt:89`；非小米 SYSTEM 分支走 `createTrashRequest:172`）。
+- 三个入口（清空 `:330`、单张 `:549`、批量 `:276`）都汇流到 `MainActivity.kt:1401-1405` 的 `pendingTrashChoice`；**批量少第一层**，走同一后两层。
+- 可简化的基础已具备：`UndoSnackbar`（3 秒撤销）已用于软删（`MainActivity.kt:2179`）与牌堆延迟提交（`DeckScreen.kt:1338`），回收站 `onRestore` 复用 `restoreSoftDeleted`。方向：**去掉页内层 + 去掉全局去向层，只保留系统框 + 撤销条**（系统框是 Android 强制的，去不掉）；代价是「移入系统最近删除」后撤销窗口内要先延迟提交。⚠️ 需先出方案给用户选，不许直接砍护栏。
+- 顺带：`AlbumDeleteConfirmDialog`（`AlbumDialogs.kt:413`）是**死代码**（只有 import、无调用点），可并入 D 组清理。
+
+**第 4 项 · 图库进浏览页卡**
+- 根因两层：① 图库瓦片走 `hideHeaders = true` 分支（`CategorizedAlbumsView.kt:284`），把全部瓦片塞进**单个 LazyColumn item**（`DraggableAlbumsGridInternal` / `SimpleAlbumsGridInternal` 内部 `Column{for Row{for col}}`），无懒加载 —— 即 G15 那条，历史已拍板「不为它重写拖拽网格」；② 进入浏览页首帧在 composition 主线程做全库派生：`MainActivity.kt:482` 把整份 `visibleImages` 传下去、`AlbumViewScreen.kt:234` 全库 `associateBy`、`:302` `allImages.filter { it.id in imageIds }`、`:499-539` 全量 `associateBy` + 排序 + `GalleryGrouping.cells` + 月度轴派生。图片本身已是 `LazyVerticalGrid` 懒加载，所以「图越多越卡」来自前置派生而非渲染。
+- 低风险方向（按性价比）：① 上述派生挪 `Dispatchers.Default` / `produceState`，首帧先出骨架；② 按 albumId 建索引替代每次进页全库 `filter`；③ 图库瓦片 `items(appAlbums.chunked(3))` 懒加载（= G15 选项①，需拖拽回归，代价最高）。⚠️ 动之前先量基线（`dumpsys gfxinfo`），别凭感觉。
+
+**第 5 项 · NAS 清单大图清晰度**
+- `RemoteViewerPage`（`SwipeableViewerOverlay.kt:1412-1438`）三级：网格 220dp 预览 → `loadImageThumbnail(1024, prefixOnly=false, RGB_565)` → `loadOriginalBitmap(maxPx = 2048)`；`fetchBytes` 对 >24MB 直接返回 null（`:150`）。所以「不够清晰」= 原图级没换成 / 被 2048 与 24MB 封顶，加上中间帧是 RGB_565。
+- 方向：查看器中间帧 targetPx 1024→1600、`loadOriginalBitmap` maxPx 2048→3072、查看器帧改 ARGB_8888（注意内存与取图时间）；`loadImageThumbnail` 是网格共用函数，**别直接改它的全局 config**，要加参数或单独函数。
+
+**第 8 项 · 远端查看器手势（用户已明确拍板语义）**
+- 构件签名已支持远端：`SwipeableViewerOverlay(..., onDeleteEntry / onClassifyEntry / onShareEntry: ((RemoteViewerEntry) -> Unit)?)`；但**提示条文案写死**「松手移入回收站」（`:742`）/「松手选择图集归类」（`:769`），要表达「隔离 / 恢复 / 还原」必须先把文案参数化（`ViewerSwipePolicy` 同步）。
+- 四页接线现状：**只有手机独有**传了 `onDeleteEntry`(`CollectionPages.kt:441`) / `onClassifyEntry`(`:448`) / `onShareEntry`(`:454`)，可当模板（删除→`onDeleteBatch`+`viewerRemovedKeys`；归类→`AlbumPickerDialog:463`）；NAS 独有(`:187`)、大小不同(`:563`)、隔离区(`QuarantineScreen.kt:206`) 都只传 `viewerState + onDismiss`。
+- 业务函数全部现成，查看器没接线：隔离 `NasSyncViewModel.cleanBacklog`(`:835`)、还原 `QuarantineViewModel.restoreMany`(`:121`)、删除 `QuarantineViewModel.deleteMany`(`:154`)；`MainActivity.kt:1997/2032/2039` 三页目前是裸调用。
+- ⚠️ **NAS 删除红线**：实机验证一律不执行隔离/删除，只验手势提示与取消；用户已拍板语义，但「远端删除」实现要单独一轮并写清确认/撤销护栏。
