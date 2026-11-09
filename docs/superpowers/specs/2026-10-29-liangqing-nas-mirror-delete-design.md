@@ -6695,3 +6695,90 @@ val ARROW_BACK_OFFSET = (-4).dp           // 正好抵消，让可见笔画落�
 ### 九、红线
 纯布局常量 + 一个 `offset`，**没碰文件系统 / NAS / 删除逻辑**；`shared_prefs/liangqing-nas.xml` 未 cat
 （只 cat 了 `tabula_prefs.xml` 的 `theme_mode` 用于切主题）；模拟器未 wipe；临时 223MB dexdump 产物已删、`.shots` 被 gitignore。
+
+
+---
+
+## 308（2026-11-09）r308 / 说明小字右缘与右上图标对齐：中文逐行两端对齐（279/0.54.31-liangqing）
+
+**来路**：用户「**nas清单里面的浏览器的顶部小字，右边没有和上面的图标对齐**」。
+基线 HEAD `742f30a`、278/0.54.30、GATE 951/0/0/8。
+
+### 一、用户是对的：r307 用错了判据
+r307 把「布局框右缘」当作小字右缘。当场重新截屏 + 自写 PNG 解码逐像素量（1080px / 2.748092 px·dp⁻¹）：
+
+| 元素 | 右缘 | 距右 |
+|---|---|---|
+| 右上切换图标可见笔画 | 1027px | 18.92dp |
+| 说明小字**布局框**右缘 | 1027px | 19.3dp（r307 认为已齐） |
+| NAS 独有第一行**墨迹** | 995px | 30.57dp |
+| 隔离区第一行**墨迹** | 993px | 31.29dp |
+| 手机独有（单行短句）墨迹 | 520px | 203.41dp |
+| 多行末行墨迹 | 379px | 254.72dp |
+
+**根因**：r298 加的 `TextAlign.Justify` **对中文无效** —— Compose 只按「词间空白」拉伸，中文没有空格，
+每行右缘完全由文案字数决定。⇒ 按「可见文字」当基准，短文案页物理上做不到贴图标，属硬规矩「做不到的地方」，先问不代选。
+
+### 二、效果图 + 两条拍板
+`docs/padding-note-right-align-prototype-2026-11-09.html`：三页实测表 + 方案 A（逐行两端对齐）/ B（右缩进改 8.4dp）/
+C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比。两轮 `AskUserQuestion`：
+1. **方案 A 逐行两端对齐**（非 B/C/D）
+2. **末行 / 短文案页接受为标准排版**（不强行拉伸、不给文字块加可见右边界）
+
+### 三、实现（纯 Compose，不引入 AndroidView）
+- `ui/components/JustifySpacing.kt`：纯函数 `plan(lines, targetWidthPx, pxPerSp)`。
+  余量 `(target − natural) / (字数 × pxPerSp)` 均摊到 `letterSpacing`；**末行恒 0**；
+  超宽 / 单字 / 密度非法 / 空行一律归零，绝不产生负字距或除零。
+- `ui/components/JustifiedNoteText.kt`：`rememberTextMeasurer` 按可用宽度自然断行 →
+  每行文本单独 `measure(softWrap=false)` 拿自然宽 → 每行独立 `Text`（`maxLines=1 / softWrap=false` 防二次断行）→
+  非末行 `letterSpacing = baseSp + 增量`。字体 / 行高 / 主题色 / 无障碍仍走 Material3。
+- `CollectionScreen` 的 `Text(subtitle)` 换成 `JustifiedNoteText`：四清单 + 隔离区共用此外壳，一处改动五页生效。
+  **7 处 `notice` 是单行状态提示（=末行），按拍板不换**。
+
+### 四、⚠️ 两个真坑（下一手别重踩）
+1. `TextLayoutResult.getLineRight(i) − getLineLeft(i)` 是**行边界**，在 `fillMaxWidth` 下等于容器宽，
+   余量恒 0 ⇒ 第一版拉伸完全没生效（设备实测第一行仍 994px）。必须把每行文本单独 `measure` 拿自然宽。
+2. `Material3 bodySmall` 自带 `letterSpacing ≈ 0.4sp`，`plan` 算的是**增量**。
+   用 `style.copy(letterSpacing = 增量)` 覆盖 → 0.127sp < 0.4sp，文字反而变窄（第二版实测 993px）。
+   正确：`baseSp = style.letterSpacing.value`（`isSpecified && type == Sp`），`letterSpacing = (baseSp + 增量).sp`。
+3. 放大字距 10 倍虽能让墨迹到 1026px，但**末尾字被裁掉**（截图目视确认「或者你已经」缺字），不可行。
+
+### 五、TDD（红 → 绿）
+`JustifySpacingTest` +8 条：末行不拉伸 / 单行（=末行）不拉伸 / 余量精确均摊（`natural + n×spacing×pxPerSp == target`）/
+超宽归零 / 单字归零 / 零或负密度不崩 / 空行 / plan 长度恒等于行数。
+先编译出 `Unresolved reference 'JustifySpacing'` 确认红，再实现转绿。
+
+### 六、门禁 / 产物 / dex
+- `gate.sh` **PASS 959/0/0/8**（951 + 8）、`aapt2 dump badging` **279 / 0.54.31-liangqing**
+- `两清-r308-说明小字右缘对齐-0.54.31.apk`（**69,373,337 B**，md5 `7459165e7013d00545c2c84d7be453d7`；旧包不删）
+- dexdump 18 dex：最高 **`AlbumViewScreenKt` 238 不变**、`CollectionScreenKt` **209→207**（换组件后少 2）、
+  新类 `JustifiedNoteTextKt` **81** / `JustifySpacing` **20**。全部远低于 255。
+
+### 七、设备实测（模拟器 279，浅 + 深）
+自写纯 Python PNG 解码探针（`struct` + `zlib` 解 IHDR/IDAT + 逐行 unfilter）数真实像素；
+深色找亮像素（`min(r,g,b)>100`），浅色找暗像素（`max(r,g,b)<165`）。
+
+| 页面 | 改前第一行 | 改后第一行 | 与图标 1027px 差 | 末行 |
+|---|---|---|---|---|
+| NAS 独有 | 995px | **1023px** | 4px（1.5dp） | 379px 不变 |
+| 隔离区 | 993px | **1011px** | 16px（5.8dp） | 379px 不变 |
+| 手机独有（短句） | 520px | **520px 不变** | 507px（拍板接受） | — |
+
+- 文字完整无裁切、字距自然（浅深两张截图目视）；深浅**逐像素一致**
+- 左缘仍 **55px = 20.01dp**、右图标 1027px 不变 ⇒ 未推翻 r306/r307 的左右基准
+- `FATAL EXCEPTION` **0** / `ANR in com.liangqing` **0**；主题还原 `LIGHT`
+- 环境：`-no-window -gpu guest` 稳定；`run-as sed -i 's/LIGHT/DARK/'`（不含尖括号）切主题；
+  `grep -c` 命中 0 返回码 1 会截断 `&&` 链，需 `|| true`
+
+### 八、如实标注 / 挂账
+- 长文案页墨迹与图标仍差 **4 / 16px**，来自字形尾部留白与文案里半角符号数量，**没有统一补偿量**；
+  放大字距会把末尾字裁掉，已验证不可行。是否要进一步校准，等用户拍板。
+- 短文案页与多行末行按拍板不拉伸。
+- **B1** 真机补装 279（本轮真机 mDNS 仍在线但按「别塞进一轮」未装）、**B7** 两处远端手势补验、
+  **B8** 图库三处、**B9** 选择模式 `Close` 笔画、U2 图库卡顿、A3/A9 待拍板。
+- 顺手修：r307 回填时 §4 复制出的重复 r306 出货条目已删，余下那条改为「历史轮次」。
+
+### 九、红线
+纯 Compose 排版组件，**没碰文件系统 / NAS / 删除逻辑**；`liangqing-nas.xml` 未 cat
+（只 cat 了 `tabula_prefs.xml` 的 `theme_mode`）；模拟器未 wipe；临时 PNG 解码探针 `.shots/probe.py`
+与 223MB dexdump 产物用完即删，`.shots` 被 gitignore。

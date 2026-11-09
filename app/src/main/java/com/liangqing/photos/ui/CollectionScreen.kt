@@ -39,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import com.tabula.v3.ui.components.FilterDock
 import com.tabula.v3.ui.components.FilterSectionSpec
+import com.tabula.v3.ui.components.JustifiedNoteText
 import com.tabula.v3.ui.components.MonthTimelineRail
 import com.tabula.v3.ui.components.PageInsets
 import com.tabula.v3.ui.components.ScrollbarProgress
@@ -543,22 +544,19 @@ fun CollectionScreen(
             }
         }
 
-        Text(
-            subtitle,
+        // r308（用户报障「顶部小字右边没有和上面的图标对齐」）：r298 加的
+        // `TextAlign.Justify` 对中文**根本没生效**（Compose 只拉伸词间空白，中文没空格），
+        // 所以布局框右缘虽与右上图标同在 1027px，真正写出来的字只到 995 / 993 / 520px。
+        // 换成 JustifiedNoteText：按可用宽度自然断行，非末行用 letterSpacing 拉伸到满宽。
+        // 末行与单行短文案（手机独有页）按用户拍板不拉伸，保持标准排版。
+        // 四份清单 + 隔离区共用此外壳，改这一处五页同时生效；7 处 notice 是单行状态提示，不换。
+        JustifiedNoteText(
+            text = subtitle,
             style = MaterialTheme.typography.bodySmall,
             color = secondaryTextColor,
-            // r298（用户报障）：说明文字此前是 wrapContent 宽度，多行时右缘参差、左右不齐；
-            // 补 fillMaxWidth + 两端对齐。四清单 + 隔离区共用此外壳，改一处全改。
-            textAlign = androidx.compose.ui.text.style.TextAlign.Justify,
             modifier = Modifier
                 .fillMaxWidth()
-                // r306（用户报障「顶部小字的左右页边距不统一，和其他组件的边距也没统一」）：
-                // 原来 16dp，比返回箭头图标盒左缘（20dp）少探 4dp，一屏里出现 16/20 两条线。
-                // r307 改口「精确贴图标」+「左右一致」+「连可见笔画也要严丝合缝」：
-                // 顶栏左箭头加 −4dp 抵消 path 内缩、右 end padding 取 11.3dp，
-                // 于是 20dp 这条线同时是「左侧可见笔画 / 右侧可见笔画 / 小字左右缘」。
-                // 取值不变，改的是顶栏那两处，让它真正名副其实。
-                // 四份清单 + 隔离区共用此外壳，改这一处五页同时生效。
+                // r306/r307：20dp 这条线同时是「左侧可见笔画 / 右侧可见笔画 / 小字左右缘」。
                 .padding(horizontal = PageInsets.CONTENT_HORIZONTAL, vertical = 2.dp)
         )
 

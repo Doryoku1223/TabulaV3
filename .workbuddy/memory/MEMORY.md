@@ -35,6 +35,11 @@
 - **实测（278，浅深逐像素一致）**：箭头可见笔画 54px / 小字 55px（差 1px）；右切换图标 1027px / 小字布局框 1027px（完全相等）。回收站标题仍 147px ⇒ 其它页未误改。
 - **做不到的地方（已问过用户）**：图集页 / 回收站最右图标（"⋯"、定时器）path 内缩各异，**没有跨图标的统一笔画数值** ⇒ 那两页只在图标盒层面 20/20，维持现状。**B9**：选择模式顶栏 `Close` path 内缩 5dp 未抵消（模拟器 0 项熔断、无法实测），动前先问。
 
+- **r308 追加：小字「右边」也算可见文字，不是布局框**（用户第三次报障后确立）。r307 只把布局框右缘对到图标（同为 1027px），但真正写出来的字只到 995/993/520px。根因：**Compose `TextAlign.Justify` 对中文无效**（只拉伸词间空白，中文没空格），r298 加的「两端对齐」一直没起作用。
+- **现行解法**：`JustifySpacing`（纯函数，余量均摊到字距、末行恒 0）+ `JustifiedNoteText`（`TextMeasurer` 自然断行 → 每行单独 `Text` → 非末行叠加 `letterSpacing`）。`CollectionScreen` subtitle 一处换五页生效；7 处 notice 是单行状态提示不换。用户拍板 **末行 / 短文案页接受为标准排版**。
+- ⚠️ **两个 Compose 坑**：① `TextLayoutResult.getLineRight−getLineLeft` 是**行边界**（fillMaxWidth 下=容器宽），不是文字自然宽 ⇒ 必须每行单独 `measure(softWrap=false)`；② `Material3 bodySmall` 自带 `letterSpacing≈0.4sp`，计算的拉伸量是**增量必须叠加**（`baseSp + 增量`），用 `style.copy` 覆盖反而让文字变窄。放大字距 10 倍会把末尾字裁掉，不可行。
+- **实测**：NAS 独有 995→1023px（图标 1027，差 4px）、隔离区 993→1011px（差 16px）、手机独有短句 520px 不变、末行 379px 不变；浅深逐像素一致。残留 4/16px 字形尾留白无统一补偿量，如实挂账。
+
 ## 模拟器启动参数（2026-11-09 实测更新）
 - 无头跑 UI 回归：**首选 `-no-window -gpu guest`**。`-no-window -gpu swiftshader_indirect` 会随机 `SIGSEGV / exit 139`（崩在宿主 gfxstream 合成路径，与业务代码无关），r304 与 r305 各崩 2 次；换 `-gpu guest` 后整轮稳定（十余分钟、二十余次 screencap+tap 无事故）。
 - 位置参数仍要 `MSYS_NO_PATHCONV=1`，否则 `/sdcard/u.xml` 会被 Git Bash 吃掉；`adb exec-out cat` 落盘用仓库内相对路径（`.shots/`），**别写 `/tmp/`**（Windows 版 python 不认）。
