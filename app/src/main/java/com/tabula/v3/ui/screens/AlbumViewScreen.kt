@@ -128,7 +128,6 @@ import com.liangqing.photos.ui.CollectionFilter
 import com.liangqing.photos.ui.CollectionFilters
 import com.liangqing.photos.ui.CollectionSort
 import com.liangqing.photos.ui.CollectionSorts
-import com.liangqing.photos.ui.FilterChipMenu
 import com.liangqing.photos.ui.GridZoom
 import com.liangqing.photos.ui.MediaViewMode
 import com.liangqing.photos.ui.SelectionBadge

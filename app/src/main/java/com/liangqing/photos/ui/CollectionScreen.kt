@@ -43,8 +43,6 @@ import com.tabula.v3.ui.components.JustifiedNoteText
 import com.tabula.v3.ui.components.MonthTimelineRail
 import com.tabula.v3.ui.components.PageInsets
 import com.tabula.v3.ui.components.ScrollbarProgress
-import com.tabula.v3.ui.screens.CustomBottomSheet
-import com.tabula.v3.ui.screens.OptionItem
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -716,70 +714,3 @@ fun CollectionScreen(
  * 外壳只有一份，别再在这里长第二份。
  */
 
-/**
- * 筛选标签：标签名 + 当前值，点开是选项面板。各维度共用这一个，保证长相一致；相册详情页也复用它。
- *
- * 选项面板用 App 自己的 `CustomBottomSheet` + `OptionItem`，**不用 Material 的 DropdownMenu** ——
- * 后者是浅色 Material 面板、没有选中标记，和设置页 / NAS 同步页里"选一项"的形态完全两样，
- * 在深色主题下尤其突兀（用户报"下拉筛选的条件列表 UI 没有和 APP 统一"）。
- */
-@Composable
-internal fun <T> FilterChipMenu(
-    label: String,
-    value: String,
-    active: Boolean,
-    textColor: Color,
-    options: List<T>,
-    onPick: (T) -> Unit
-) {
-    var expanded by remember { mutableStateOf(false) }
-    Row(
-        Modifier
-            .clip(RoundedCornerShape(9.dp))
-            .background(if (active) LqColor.AccentBlue else LqColor.secondaryText().copy(alpha = 0.18f))
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { expanded = true }
-            .padding(horizontal = 12.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        // r253：未激活（默认值）只显示维度名——五个 chip 平铺进第一屏，「分组」不再藏
-        // 在横滑第二屏（用户拍板 A1①）；激活时才带值（高亮蓝底已示意，值给细节）。
-        Text(
-            if (active) "$label · $value" else label,
-            fontSize = LqFont.Caption,
-            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-            color = if (active) Color.White else textColor
-        )
-    }
-    if (expanded) {
-        CustomBottomSheet(
-            title = label,
-            onDismiss = { expanded = false },
-            containerColor = MaterialTheme.colorScheme.surface,
-            textColor = textColor
-        ) {
-            options.forEach { option ->
-                OptionItem(
-                    text = optionLabel(option),
-                    isSelected = optionLabel(option) == value,
-                    accentColor = LqColor.AccentBlue,
-                    textColor = textColor
-                ) {
-                    expanded = false
-                    onPick(option)
-                }
-            }
-        }
-    }
-}
-
-internal fun optionLabel(option: Any?): String = when (option) {
-    is MediaFilter -> com.tabula.v3.data.model.MediaClassification.labelOf(option)
-    is SizeBucket -> option.label
-    // r239：r234 接进时长筛时漏了这一支，弹窗曾显示 ALL / OVER_30S / ... 枚举名。
-    // 相册详情与系统相册两页共用 FilterChipMenu，这一行一起覆盖。
-    is DurationBucket -> option.label
-    is TimeBucket -> option.label
-    is CollectionSort -> option.label
-    is com.tabula.v3.ui.screens.GalleryGrouping.Period -> option.label
-    else -> option.toString()
-}

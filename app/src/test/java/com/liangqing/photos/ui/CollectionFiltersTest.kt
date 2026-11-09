@@ -165,15 +165,16 @@ class CollectionFiltersTest {
     }
 
     /**
-     * r239：时长筛弹窗的四档必须显示中文 label。
-     * r234 把 DurationBucket 接进 FilterChipMenu 却漏了 optionLabel 的分支，
-     * 界面上出现 ALL / OVER_30S / OVER_1MIN / OVER_5MIN —— 匹配逻辑全绿也挡不住这种漏。
+     * r239 引入：时长筛的四档必须显示中文 label（当年 FilterChipMenu 的 optionLabel 漏了分支，
+     * 界面出现 ALL / OVER_30S / ... 枚举名）。r292 起 FilterDockSheet 直接读枚举自身的
+     * `label` 属性渲染——分支漏配在结构上不可能了，但 label 本身仍值得钉住：
+     * 谁改枚举名 / 改回英文，这条会红。
      */
     @Test
     fun durationBucketOptionLabelsAreChinese() {
-        assertEquals("不限", optionLabel(DurationBucket.ALL))
-        assertEquals("30 秒以上", optionLabel(DurationBucket.OVER_30S))
-        assertEquals("1 分钟以上", optionLabel(DurationBucket.OVER_1MIN))
-        assertEquals("5 分钟以上", optionLabel(DurationBucket.OVER_5MIN))
+        assertEquals("不限", DurationBucket.ALL.label)
+        assertEquals("30 秒以上", DurationBucket.OVER_30S.label)
+        assertEquals("1 分钟以上", DurationBucket.OVER_1MIN.label)
+        assertEquals("5 分钟以上", DurationBucket.OVER_5MIN.label)
     }
 }

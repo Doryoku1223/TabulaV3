@@ -6830,3 +6830,11 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **修法**：`AlbumViewScreen` 加 `recycledKeys: Set<String>` 参数（MainActivity 传入既有 `recycledKeys`），重建完成后 `albumImages = RecycleVisibility.hide(albumImages, recycledKeys)`；`recycledKeys` 进 LaunchedEffect keys——删除/恢复/清空回收站都会触发重过滤。
 - **验证（模拟器，3 张探针即建即删）**：长按进多选选 3 张 → 删除 → 相册只剩 3 视频 ✓ → **下拉刷新 → lq311 可见数 0（不复活）** ✓ → 冷启动重进 → 仍隐藏 ✓ → FATAL 0 ✓。探针 content delete + rm 删净复查 0 残留。
 - **门禁**：GATE PASS **962/0/0/8**、`aapt2` **282 / 0.54.34-liangqing** 一致、dex 最高 **238**（AlbumViewScreenKt，<255）✓；出货包 `两清-r311-相册删除刷新复活修复-0.54.34.apk`。⚠️ 真机掉线未装 282。
+
+## 312（2026-11-10）r312 / FilterChipMenu 死代码清理（282/0.54.34，未抬版本）
+
+- **背景**：r278 筛选 Dock 上线后 `FilterChipMenu` 零调用（HANDOFF 一直挂账的考古清理项）。
+- **考古**：`grep` 全仓只有定义（CollectionScreen.kt:727）与注释引用；其依赖 `optionLabel`（775）也只被 FilterChipMenu 自己用；`OptionItem`/`CustomBottomSheet` 在设置页 / NAS 同步页仍有别的用户，保留。
+- **删除**：FilterChipMenu + optionLabel + KDoc 共 69 行；AlbumViewScreen 的孤儿 import 1 行；CollectionScreen 的孤儿 import 2 行。
+- **单测**：`CollectionFiltersTest.durationBucketOptionLabelsAreChinese` 原钉 `optionLabel(DurationBucket.*)`，改钉 `DurationBucket` 自身的 `label` 属性（r292 起 Dock 直接读枚举 label 渲染，分支漏配结构上不可能；label 本身仍值得钉，防改回英文/改名）。
+- **门禁**：GATE PASS **962/0/0/8**、`aapt2` **282 / 0.54.34-liangqing**（未抬版本：纯删除零行为变化）。
