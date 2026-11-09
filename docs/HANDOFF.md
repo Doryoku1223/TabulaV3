@@ -410,6 +410,9 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 ## 4. 版本与产物
 
 - 当前：`versionCode = 282`，`versionName = "0.54.34-liangqing"`（r146 起包内版本与文件名重新对上，见 3.1）
+- ✅ **r322 已于 2026-11-10 出货**：`两清-r322-分组标题对齐相册页-0.54.34.apk`（spec 322）· 四清单分组标题（宫格+列表）对齐相册页组头 r278 同款「大标题左+张数右小字灰」；未抬版本（UI 一致性）。
+- ✅ **r320 已于 2026-11-10 出货**：`两清-r320-宫格分组标题修复-0.54.34.apk`（spec 320）· B11 修复：`GridItemSpan(maxLineSpan)` 本版本求值无效 header 宽 0 → 改 `GridItemSpan(columns)`（LazyGrid key 锚定滚动为次因）；未抬版本。
+- ✅ **r319 已于 2026-11-10 出货**：`两清-r319-分组清单索引化-0.54.34.apk`（spec 319）· displayItems 分组路径 O(n²)→O(1) 索引化；未抬版本（性能等价改写）。
 - ✅ **r317 已于 2026-11-10 出货**：`两清-r317-死符号清仓二波-0.54.34.apk`（69,373,337 B，md5 `a38ecf7aa6826cc143f92c35b682b484`，spec 317）· EmojiOption + calculateGenieVerticesOptimized + 9 孤儿 import；未抬版本（纯删除）。
 - ✅ **r316 已于 2026-11-10 出货**：`两清-r316-实况播放数据源挪IO-0.54.34.apk`（69,373,337 B，md5 `b8a58ec5bb40b4baba9ed08c8f477b84`，spec 316）· MotionPhotoDataSource openFileDescriptor 挪 Dispatchers.IO；未抬版本（线程等价改写）。
 - ✅ **r315 已于 2026-11-10 出货**：`两清-r315-相册重建挪IO-0.54.34.apk`（69,373,337 B，md5 `393808e4fc18e74315e649f1c8a3fe1b`，spec 315）· 相册重建链路（binder IPC）挪 Dispatchers.IO；未抬版本（线程等价改写）。
@@ -782,6 +785,7 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 
 | # | 事项 | 说明 / 前置条件 |
 |---|---|---|
+| **R322 ✅** | ~~四清单分组标题与相册页组头不一致~~ | ✅ **r322 已出货（spec 322，282/0.54.34 未抬版本）**：MediaBrowser 宫格+列表 header 改 r278 相册页同款「大标题左+张数右小字灰」（原「label · count 项」全大字一行）；mock NAS 226 项双主题实测（深色用 `lq_env.py theme DARK`，系统 uimode 对本 App 无效）、FATAL 0 |
 | **R320 ✅** | ~~B11 宫格分组标题不渲染~~ | ✅ **r320 已出货（spec 320，282/0.54.34 未抬版本）**：`GridItemSpan(maxLineSpan)` 本版本求值无效 ⇒ header 宽 0（改 `GridItemSpan(columns)`）+ LazyGrid key 锚定滚动次因；mock NAS 复现修复、FATAL 0。遗留拍板：切分组自动回顶 |
 | **R317 ✅** | ~~死符号清仓第二波~~ | ✅ **r317 已出货（spec 317，282/0.54.34 未抬版本）**：零引用普查删 `EmojiOption`（55 行+9 孤儿 import）与 `calculateGenieVerticesOptimized`（108 行，r161 挂账销账）；AboutScreen 两个死符号维持挂账（等真机验收关于页） |
 | **R316 ✅** | ~~实况播放数据源主线程 IPC~~ | ✅ **r316 已出货（spec 316，282/0.54.34 未抬版本）**：`MotionPhotoDataSource` 构造挪 `Dispatchers.IO` + 无效源立即 close；模拟器冒烟 FATAL 0；实况播放未端到端复现（无现成素材），机械线程平移 + 编译兜底。**主线程 IO 扫描至此收口** |
@@ -1276,7 +1280,14 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
    uiautomator 偶尔吐 0 个节点要以截图为准、模拟器图库那张探针会反复弹「删除原位置的照片」⇒ 一律点**稍后处理**）。
 ---
 
-## 13. 交接时的即时状态（2026-11-10 03:5x · **r320 夜间轮 9 · 282/0.54.34 未抬版本**）
+## 13. 交接时的即时状态（2026-11-10 04:2x · **r322 夜间轮 11 · 282/0.54.34 未抬版本**）
+
+**✅ r322（夜间轮 11，2026-11-10）：分组标题跨页对齐相册页组头，出货 282 / 0.54.34 未抬版本**
+- 跨页不一致实锤（r320 修活四清单宫格 header 后才可对比）：相册页组头是 r278 拍板的「大标题左 + 张数右（Caption 灰）」双元素；四清单 header 是「label · count 项」全大字一行。
+- 修法：`CollectionScreen` header 构造拆 title/subtitle；`MediaBrowser` 宫格+列表两处渲染改 `Row(SpaceBetween)` 双 Text（padding 各自维持）。
+- GATE PASS **962/0/0/8**、dex **238** 不变、出货 `两清-r322-分组标题对齐相册页-0.54.34.apk`。
+- 双主题实测（mock NAS 226 项按月分组）：浅色 ✓、深色（`lq_env.py theme DARK`）✓、还原 LIGHT、FATAL/ANR 0。教训：**系统 `cmd uimode` 对本 App 无效**（theme_mode 是自有 prefs），双主题切换一律用 `lq_env.py theme`。
+
 
 **✅ r320（夜间轮 9，2026-11-10）：B11 破案——宫格分组标题修复，出货 282 / 0.54.34 未抬版本**
 - 双根因：① `GridItemSpan(maxLineSpan)` 本版本求值无效 ⇒ header 宽 0 不可见（r180 span API 二连坑），改 `GridItemSpan(columns)`；② LazyGrid 按首可见项 **key 锚定**滚动，切分组后 header 在视口上方（滚顶即见，标准语义非 bug）。

@@ -6897,3 +6897,11 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - 文首「最新/上一轮动态」按约定只留最近五轮：r310→r306 五段原文搬 `docs/HANDOFF-存档-2026-11-09.md` 新增「F. 文首旧动态（r310 → r306，原文照搬）」段（接续 A–E 编号）。
 - 文首动态区重写为 **r320–r316 五段**（各 1–3 句 + spec 指针），尾注更新指向存档 F 段；「最后更新」行从 r311 时代订正到 r320（最新包 r320、spec 第 320 条、模拟器 282+r320）。
 - 零代码改动，未跑 gate 未出货（r313/r318 先例）。至此文首三处（item 3 速记、动态区、最后更新行）全部对齐 r320 现状。
+
+## 322（2026-11-10）r322 / 分组标题跨页对齐相册页组头（282/0.54.34，未抬版本）
+
+- **跨页不一致实锤**（r320 修活四清单宫格 header 后才能对比）：相册页组头是 r278 拍板的「**大标题左 + 张数右**（Caption 灰）」双元素层级（GalleryCell.Header，iOS 同款）；四清单 header 是「label · count 项」**全大字拼一行**（r189）——同为分组标题、两种笔画。
+- **修法**：`CollectionScreen` header 构造拆开（`title = g.label`、`subtitle = "${count} 项"`）；`MediaBrowser` 宫格与列表两处 header 渲染改成相册页同款 `Row(SpaceBetween)` 双 Text。padding 各自维持（宫格 12/8、列表 4/8，r306 口径）。
+- **门禁**：GATE PASS **962/0/0/8**、dex 最高 **238** 不变、`两清-r322-分组标题对齐相册页-0.54.34.apk`。
+- **双主题实测（mock NAS 226 项，按月分组）**：浅色「2026年10月」+「119 项」右缘小字灰 ✓；深色（`lq_env.py theme DARK`，app 自有 prefs，非系统 uimode）白字层级一致、无裁切 ✓；还原 LIGHT、FATAL/ANR 0。
+- 教训补记：`cmd uimode night yes` 对本 App 无效（theme_mode 是自有 prefs）——双主题切换用 `python tools/lq_env.py theme DARK`。

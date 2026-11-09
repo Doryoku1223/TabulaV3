@@ -403,8 +403,11 @@ fun CollectionScreen(
                     listOf(
                         BrowserItem(
                             id = "header:${g.label}",
-                            title = g.label + " · " + g.count + " 项",
-                            subtitle = "",
+                            // r322：对齐相册页组头（r278 方案一，iOS 同款层级）——大标题左、
+                            // 张数右（Caption 灰）。原先「label · count 项」全大字拼一行，
+                            // 与相册页 GalleryCell.Header 可见笔画明显不一致。
+                            title = g.label,
+                            subtitle = "${g.count} 项",
                             isVideo = false,
                             isHeader = true
                         )
