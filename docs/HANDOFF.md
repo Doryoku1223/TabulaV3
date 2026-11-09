@@ -4,27 +4,27 @@
 
 1. **这是什么**：个人用 Android 相册整理 App（`com.liangqing.photos`，代码基底 `com.tabula.v3`），手机滑动整理 + 删除双向镜像到家里极空间 NAS（WebDAV）+ 隔离区可放回。
 2. **他是谁**：唯一用户 + 唯一验收人。中文交流；会逐页挑视觉不一致；会审查你的输出——**没实测就直说没实测，"已修复"必须带截图 / bounds / 像素**。
-3. **现在在哪**：**274 / 0.54.26-liangqing**，GATE **921/0/0/8**，模拟器装 274、浅色，**真机仍 262（263–274 未装，无线调试不在线）**。最近两轮：**r302 D 组 dormant 清理**（`SystemAlbumViewScreen` 1047 行 + `SystemAlbumSelectionPolicy` + `SYSTEM_ALBUM_VIEW` 路由 + 死确认框一次删掉，行为零变化）；**r303 浏览页滚动条与切换图标**（回收站/图库切换图标与同排顶栏图标同尺寸 44px、「⋯」41px；滚动条随手指逐帧同步，行程端点落首/末行中线，拇指从死停顶部变成顶部 473px ↔ 底部 1855px）。**r298 剩 2 项调研结论仍在 spec 298 文末**（图库卡顿两层根因、远端查看器手势接线点）。细节 §0.1 + §13，欠账 §0.2 + §8。
+3. **现在在哪**：**275 / 0.54.27-liangqing**，GATE **930/0/0/8**，模拟器装 275、浅色，**真机仍 262（263–275 未装，无线调试不在线）**。最近两轮：**r303 浏览页滚动条与切换图标**（切换图标 44px 与「⋯」41px 齐平；滚动条逐帧跟手，行程端点落首/末行中线）；**r304 远端查看器手势 + 回收站列表补删除时间**（NAS 独有/大小不同/隔离区三页接上滑下滑手势，提示条文案参数化；顺带修掉「忽略后清单不刷新」的长期真 bug）。**U4 已销账**；仍是欠账的是 U2 图库卡顿（需真机 gfxinfo 基线）、`LqColor` token 化、B1 真机补装。细节 §0.1 + §13，欠账 §0.2 + §8。
 4. **每轮的固定动作**：改 → 七件套收尾（§3 末尾：单测 / 抬版本 / spec / HANDOFF / APK 到根目录 / aapt2 核对 / dexdump / 深浅截图 / commit）。**旧 APK 一律不删。**
 5. **三条红线**：NAS 凭据不入仓库不入日志（**别 cat `shared_prefs/liangqing-nas.xml`**）；真机照片一律不碰、删除类实验只动自建 `lq-*` / `zz-lq-*` 探针；**模拟器绝不 `-wipe-data`**。
 6. **最容易翻车的一条**：引用本文档里任何"某处仍是坏的 / 某个数字是 X"之前，**当场重新量一次**（r265 就吃过这个亏，见 §10 第 16 条）。
 
 > **📄 换手速览（历史，只当索引）**：`docs/handoff-20261108-0631.md`（r271–r273）、`docs/handoff-20261108-0744.md`（r275）—— 两份的「当前事实」都已过时，别从那里取数字。**`docs/HANDOFF.md` 是唯一真相源。**
-> **最新动态（r303 · 已出货 274 / 0.54.26-liangqing）**：**用户四项 UI 报障一轮销完**。① 宫格/列表切换图标太大 ⇒ `ViewModeToggle` 增 `iconSize: Dp = 20.dp`，`ModeIcon` 在 `iconSize × 0.83` 内盒绘制（Material 字形自带光学留白），点击区仍 34dp，**7 页一处改零调用点改动**；相册页先试 24dp（52px）仍偏大 ⇒ 回落 20dp，设备实测字形 52×52 → **44×44 px**，与同行「⋯」11×41 px 齐平，回收站同为 44×44（排序 29×39 / 分组 43×35）。②③④ 滚动条随页同步 + 端点收进半行 + 行程太矮：新增纯函数 `ScrollbarProgress.fraction`（分母 `total - visible`，`itemHeight<=0`/`total<=visible` 归零防除零，7 条单测）；`MonthTimelineRail` 增 `progress`，拇指位移走 `Modifier.offset { IntOffset(...) }` **layout 阶段**读取（逐帧跟手，不靠重组）+ `rememberUpdatedState`；`AlbumViewScreen` 用 `railItemHeightPx`（取 `t-*` 图片行，绕开矮的 `h-*` 分组标题）/`railProgress`/`railHalfRow`，rail 的 `padding` 从写死 `60/240dp` 改成**内容 padding + 半行高**；`CollectionScreen` 同样接 `progress`（那里 rail 两模式都显示，保留模式判断）。**中途发现**：`AlbumViewScreen` 的 rail 只在宫格分支渲染（r278 起），我加的「列表模式也同步」分支不可达 ⇒ 已收掉。GATE **921/0/0/8**（914+7）、包内 **274/0.54.26**、根目录 `两清-r303-滚动条同步与图标收敛-0.54.26.apk`（69,340,573 B）、18 dex 最高 **239 不变**。设备（模拟器 274，浅+深）：拇指浅色顶部 **473..608**（首行中线 ≈470）↔ 滚到底 **1855..1986**（末行中线 ≈1989），深色 rail 灰白胶囊清晰可见；探针相册 `zzr303` 已删净（含媒体索引）。⚠️ `CollectionScreen` 的 rail progress **无设备目视**（模拟器 NAS 清单 0 项）。详 spec 303。
+> **最新动态（r304 · 已出货 275 / 0.54.27-liangqing）**：**U4 远端查看器手势落地 + 回收站列表补删除时间**（用户回归「请继续」；真机离线挡住 B1、U2 要真机 gfxinfo ⇒ 取唯一可落地项）。开工前按硬规矩三问并拿到拍板：**远端下滑 = 忽略/放行**（不是恢复）、**隔离区上滑 = 松手即删**（不加二次确认）、**回收站列表副标题 = 补删除时间**。① 提示条文案/配色/图标此前**写死**在 `SwipeableViewerOverlay`（`:742/:769`）⇒ 新文件 `ViewerSwipeHints`（68 行）三套语义 `Local` / `NasQuarantine`（金黄「松手移入隔离区」+ 灰「松手忽略这一项」）/ `Quarantine`（红「松手彻底删除」+ 蓝「松手下滑还原」），组件增 `swipeHints` 默认 `Local` ⇒ **既有 7 个调用点零改动、观感逐像素不变**。② 三页接线：NAS 独有 / 大小不同（**复合键 `nasKey|phoneKey`**，回调 `substringBefore('|')`）/ 隔离区；`onDeleteEntry` 仍接 `canCleanUp` 熔断闸（熔断时按设计不出提示条）。③ **顺手修掉空区间崩溃隐患**：`coerceIn(0, total-1)` 在列表被处置空时抛 `IllegalArgumentException` ⇒ 抽 `ViewerSwipePolicy.initialPage` + 零条目守卫（删空自动收起，不留黑壳），+2 单测。④ **揪出并修掉一个长期真 bug**：`ignoreIdentities` 只改 `state` 不改 `proposed`，而 `currentBacklog` 首读 `proposed?.backlog` ⇒ 忽略后清单纹丝不动（设备实测 228 项不变）；新增 `BacklogReport.hidingIgnored` 覆盖缓存态 + `applyIgnored` 双路，修后 **227→226**、查看器页码同步 `26/226`，+2 单测。⑤ 新增纯函数 `RecycleRowLabel`（46 行）给回收站列表行补 `MM-dd HH:mm`，**2000 年门槛**挡住迁移时补的假时间戳（`index+1`），+5 单测。GATE **930/0/0/8**（921+9）、包内 **275/0.54.27**、根目录 `两清-r304-远端查看器手势与回收站时间-0.54.27.apk`（69,356,957 B）、18 dex 最高 **239 不变**。设备（模拟器 275 + mock NAS）：三页四条提示条全部目视通过；隔离区上滑真删（PROPFIND 2→1）、下滑还原（MOVE 回原路径 + 查看器自动收起）、回收站深浅双主题带时间；FATAL/ANR **0**。⚠️ **未验**：大小不同页（模拟器 0 项已熔断）、NAS 独有上滑隔离的实际执行（`matchRate 0 < 0.8` 被 `canCleanUp=false` 设计性挡住）。环境插曲：模拟器三次 SIGSEGV（`opengl32sw` 加载失败，崩在宿主窗口合成路径），`-no-window` 后自愈、未 wipe-data。详 spec 304。
+> **上一轮动态（r303 · 已出货 274 / 0.54.26-liangqing）**：**用户四项 UI 报障一轮销完**。① 宫格/列表切换图标太大 ⇒ `ViewModeToggle` 增 `iconSize: Dp = 20.dp`，`ModeIcon` 在 `iconSize × 0.83` 内盒绘制（Material 字形自带光学留白），点击区仍 34dp，**7 页一处改零调用点改动**；相册页先试 24dp（52px）仍偏大 ⇒ 回落 20dp，设备实测字形 52×52 → **44×44 px**，与同行「⋯」11×41 px 齐平，回收站同为 44×44（排序 29×39 / 分组 43×35）。②③④ 滚动条随页同步 + 端点收进半行 + 行程太矮：新增纯函数 `ScrollbarProgress.fraction`（分母 `total - visible`，`itemHeight<=0`/`total<=visible` 归零防除零，7 条单测）；`MonthTimelineRail` 增 `progress`，拇指位移走 `Modifier.offset { IntOffset(...) }` **layout 阶段**读取（逐帧跟手，不靠重组）+ `rememberUpdatedState`；`AlbumViewScreen` 用 `railItemHeightPx`（取 `t-*` 图片行，绕开矮的 `h-*` 分组标题）/`railProgress`/`railHalfRow`，rail 的 `padding` 从写死 `60/240dp` 改成**内容 padding + 半行高**；`CollectionScreen` 同样接 `progress`（那里 rail 两模式都显示，保留模式判断）。**中途发现**：`AlbumViewScreen` 的 rail 只在宫格分支渲染（r278 起），我加的「列表模式也同步」分支不可达 ⇒ 已收掉。GATE **921/0/0/8**（914+7）、包内 **274/0.54.26**、根目录 `两清-r303-滚动条同步与图标收敛-0.54.26.apk`（69,340,573 B）、18 dex 最高 **239 不变**。设备（模拟器 274，浅+深）：拇指浅色顶部 **473..608**（首行中线 ≈470）↔ 滚到底 **1855..1986**（末行中线 ≈1989），深色 rail 灰白胶囊清晰可见；探针相册 `zzr303` 已删净（含媒体索引）。⚠️ `CollectionScreen` 的 rail progress **无设备目视**（模拟器 NAS 清单 0 项）。详 spec 303。
 > **上一轮动态（r302 · 已出货 273 / 0.54.25-liangqing）**：**D 组 dormant 清理**（真机仍离线、U2 要真机基线、U4 涉 NAS 删除红线 ⇒ 选本轮唯一可安全落地的事项）。删 **`ui/screens/SystemAlbumViewScreen.kt`（1047 行）** + **`com/liangqing/photos/ui/SystemAlbumSelectionPolicy.kt`（45 行）及其 7 条单测** + `AlbumDialogs.kt` 文末 **`AlbumDeleteConfirmDialog`（109 行，r298 换新流程后无调用）** + **`AppScreen.SYSTEM_ALBUM_VIEW` 枚举值/`parent` 映射**；`MainActivity` 删 import、`selectedBucketName` 状态、`systemAlbumViewContent` 整块（60 行）与 `when` 映射分支，`onSystemBucketClick = { }`（形参链保留，注释指 r302）。**刻意没动**：`CategorizedAlbumsView` 的 `systemBuckets`/`onSystemBucketClick` 形参与 `if (systemBuckets != null)` 段、`DeckGalleryGrid` 的 `systemBuckets = null`（r299 拍板不渲染）、`AlbumManager` 的手机图集构建（**数据源仍在用**，不能一并删）。GATE **914/0/0/8**（921 − 被删策略 7 条，无新增 skip）、包内 **273/0.54.25**、根目录 `两清-r302-D组dormant清理-0.54.25.apk`（69,324,185 B）；APK 内 `SystemAlbumViewScreenKt` **0 命中**，18 dex 最高仍 **`DeckScreenKt` 239**。设备（模拟器 273）：图库 7 个图集（无系统相册段）→ Camera 相册页「1 张照片 · 4 个视频」→ 返回回图库 → 回收站「6 项待处理」，FATAL/ANR **0**。非 UI 改动，未做双主题截图。详 spec 302。
 > **上一轮动态（r301 · 已出货 272 / 0.54.24-liangqing）**：**回收站删除弹窗三层→两层（r298 第 2 项，用户「就按照推荐的来」拍板方案 A）**。删掉 `MainActivity` 里重复的全局去向 `AlertDialog`（`pendingTrashChoice` 状态一并删除），三个入口统一在**页面层**确认一次后直接进系统框：单张 3→**2**、批量 2→**2**（本轮补齐页面层，此前它没有）、清空 3→**2**；文案收进纯函数 `TrashConfirmCopy`（`DESTINATION` / `FREE_SPACE` / `singleBody` / `batchTitle` / `batchBody` / `clearBody`），清空仍保留 r147 分相册明细，「要真正释放空间还得去系统里再删一次」这句并入页面层。TDD 6 条先红后绿（915→**921/0/0/8**）、包内 **272/0.54.24**、dex 18 文件最高 **239 不变**（`RecycleBinScreenKt` 0x149 / 新文件 `TrashConfirmCopy` 0x19）。设备（模拟器 272）：清空 7 项→页面弹窗明细 2+2+3 守恒→确认后**直接**系统框（无中间层）→ Deny→7 项原样；批量长按 1 项→页面弹窗「（1 项）」→系统框→Deny；单张查看器 3/7→页面弹窗新文案→系统框→**Allow 真删探针 `zz-b1.jpg`**→账本 7→6、查看器 3/6、FATAL 0；深色清空弹窗截图齐备。详 spec 301。
 > **上一轮动态（r300 · 已出货 271 / 0.54.23-liangqing）**：**NAS 大图清晰度（r298 第 5 项后半）**。远端查看器中间帧 `1024→1600` + `ARGB_8888`、原图 `maxPx 2048→3072`，并新增**硬封顶采样** `sampleSizeForCap`（取最小 2 的幂使最长边 ≤ maxPx，结果落 `(maxPx/2, maxPx]`）替换 `loadOriginalBitmap` 的软封顶——否则 5000px 原图近全尺寸解码 ≈75MB（6000px ≈113MB）会 OOM；现 3072 ARGB ≈ 28MB 封顶。`loadImageThumbnail` 加 `config` 参数（默认 RGB_565 保网格六处调用零改动），只有查看器传 ARGB。TDD +3 单测（`QuarantineThumbsTest` 3→6）→ GATE **915/0/0/8**、包内 **271/0.54.23**、dexdump 最高 239 不变。⚠️ **清晰度未目视**：改的是远端解码路径（`entry.localUri==null`），模拟器四清单 0 项 + 本地图走 Coil 分支不进此管线、真机离线 ⇒ 需真机 + NAS 大图复验（重点看 5000px+ 原图不 OOM）。详 spec 300。
-> **上一轮动态（r299 · 已出货 270 / 0.54.22-liangqing）**：**用户回归指令「删掉图库系统相册入口」**（与手机图集重复）⇒ 推翻 r298 第 1 项恢复决定：`DeckGalleryGrid.kt:204` 把 `systemBuckets` 改回 **`null`**（`CategorizedAlbumsView.kt:479` 只有非 null 才渲染）⇒ 整段不渲染、精确回 r158–r297 隐藏态；**数据源不动**（`AlbumManager` 仍用 `systemBuckets` 构建手机图集，内容并入手机图集显示）。`SystemAlbumViewScreen`（1047 行）+ policy + 路由变 dormant 死代码（D 组待清理，保可逆）。深浅双主题实测图库只剩「手机图集 · 7 个图集」+「NAS 清单」，**`系统相册` 文本计数 0**、FATAL/ANR **0**；GATE **912/0/0/8**、包内 **270/0.54.22**、dexdump `DeckScreenKt` 239 / `DeckGalleryGridKt` 223。⚠️ 模拟器曾陷 SurfaceFlinger `RenderEngine` SIGABRT 启动循环（与代码无关），`-gpu swiftshader_indirect` 重启修复（未 wipe-data）。详 spec 299。
 
-> **文首只保留最近五轮动态（r299–r303）**；更早的文首动态在 `docs/HANDOFF-存档-2026-11-07.md`「文首旧动态（r271–r292）」与 `docs/HANDOFF-存档-2026-11-09.md`「D. 文首旧动态（r298→r293）」；逐轮细节看 §13 与 spec。
-> **最后更新：2026-11-09 12:44 · r303 已出货（274 / 0.54.26-liangqing）** · 最新包 `两清-r303-滚动条同步与图标收敛-0.54.26.apk` · GATE **PASS 921/0/0/8** · spec **第 303 条** · 模拟器装 274、浅色；**真机仍 262，263–274 未装**。本轮 **浏览页滚动条随页同步 + 行程端点落首/末行中线 + 切换图标收敛**（44px 与「⋯」41px 齐平；拇指 473..608 ↔ 1855..1986），浅+深双主题实测，FATAL 0。⚠️ r300 的**大图清晰度仍未目视**（远端解码路径，需真机 + NAS 大图）。**r298 剩 2 项见 spec 298 文末**。详 §4 / §8 / §13。
+> **文首只保留最近五轮动态（r300–r304）**；更早的文首动态在 `docs/HANDOFF-存档-2026-11-07.md`「文首旧动态（r271–r292）」与 `docs/HANDOFF-存档-2026-11-09.md`「D. 文首旧动态（r299→r293）」；逐轮细节看 §13 与 spec。
+> **最后更新：2026-11-09 13:55 · r304 已出货（275 / 0.54.27-liangqing）** · 最新包 `两清-r304-远端查看器手势与回收站时间-0.54.27.apk` · GATE **PASS 930/0/0/8** · spec **第 304 条** · 模拟器装 275、浅色；**真机仍 262，263–275 未装**。本轮 **U4 远端查看器手势**（提示条参数化 `ViewerSwipeHints`，NAS 独有/大小不同/隔离区三页接上滑下滑；顺带修「忽略后清单不刷新」的长期 bug + `coerceIn(0,-1)` 崩溃隐患）+ **回收站列表补删除时间**（`RecycleRowLabel`，2000 年门槛挡假时间戳）。设备（模拟器 + mock NAS）四条提示条全目视、隔离区真删 + 还原闭环、深浅双主题；FATAL 0。⚠️ **未验**：大小不同页（熔断 0 项）、NAS 独有上滑隔离执行（`canCleanUp=false` 设计性挡住）；r300 大图清晰度仍未目视。**U4 已销账，剩 U2 / `LqColor` / B1**。详 §4 / §8 / §13。
 > **r262 及更早的逐轮速记已整段搬到 `docs/HANDOFF-存档-2026-11-07.md`**（原样保留，内含若干已被推翻的旧结论，**别从那里取事实**）。当前事实只看：§0.1 速览 → §0.2 未完成项总表 → §8 待办池 → §13 本轮细节。
 > 仓库根目录：`C:\Users\Xingcong\Documents\Qoder\2026-10-29\79e8bb2c` · 分支 `master`
-> 版本：**`versionCode = 274`，`versionName = "0.54.26-liangqing"`**（`aapt2 dump badging` 包内实测，见 3.1）· 最新包 `两清-r303-滚动条同步与图标收敛-0.54.26.apk`（69,340,573 B）
-> 单测基线：**921 tests / 0 failures / 0 errors / 8 skipped**（r303 新增 `ScrollbarProgressTest` 7 条：914 + 7 = 921）· spec 已追加到 **第 303 条**（`docs/superpowers/specs/2026-10-29-liangqing-nas-mirror-delete-design.md`）
-> dex 寄存器（每轮出货前重跑 dexdump，别引用旧值；**口径是 dexdump 打印的 4 位十六进制原值**，别转成十进制）：**最高 `DeckScreenKt` 239**（距离 255 余 16，r303 全量重跑仍 239 不变）、`AlbumViewScreenKt` 234（不变）、`DeckGalleryGridKt` 223、`CollectionScreenKt` 210、`AlbumDialogsKt` 178、`RecycleBinScreenKt` 149、`TrashConfirmCopy` 19
+> 版本：**`versionCode = 275`，`versionName = "0.54.27-liangqing"`**（`aapt2 dump badging` 包内实测，见 3.1）· 最新包 `两清-r304-远端查看器手势与回收站时间-0.54.27.apk`（69,356,957 B）
+> 单测基线：**930 tests / 0 failures / 0 errors / 8 skipped**（r304 新增 9 条：`ViewerSwipePolicyTest` +2、`RecycleRowLabelTest` 新 5、`BacklogIgnoreTest` +2；921 + 9 = 930）· spec 已追加到 **第 304 条**（`docs/superpowers/specs/2026-10-29-liangqing-nas-mirror-delete-design.md`）
+> dex 寄存器（每轮出货前重跑 dexdump，别引用旧值；**口径是 dexdump 打印的 4 位十六进制原值**，别转成十进制）：**最高 `DeckScreenKt` 239**（距离 255 余 16，r304 全量重跑仍 239 不变）、`AlbumViewScreenKt` 237、`DeckGalleryGridKt` 223、`CollectionScreenKt` 209、`SwipeableViewerOverlayKt` 121、`RecycleBinScreenKt` 149、`CollectionPagesKt` 83、`QuarantineScreenKt` 86、`ViewerSwipeHints` 20、`RecycleRowLabel` 15、`BacklogKt` 16、`NasSyncViewModel` 40
 > dex 体量口径（**r296 起统一**）：`classes*.dex` 里 `Class descriptor` 行计数 + 各 dex 字节合计 ⇒ r298 = **30,049 类 / 67,217,836 字节**（18 dex；r297 为 30,049 / 67,217,108）。⚠️ 历史条目写的「28,7xx 类 / 233,69x,xxx 字节」是另一套口径，**别再混用**
-> 设备：**真机 Xiaomi 14（23127PN0CC / Android 16）= 262**（263–274 全未装；无线调试掉线）、**模拟器 `tdashcam_phone` = 274**，浅色。⚠️ mDNS 只剩陈旧记录 ⇒ 手机端重开无线调试；端口每次重连都变：先 `adb mdns services` 取当前 `_adb-tls-connect._tcp` 的 `IP:端口` 再 `adb connect`；`192.168.6.232:5555`（X4-50）是外部设备，**按规矩不装两清**。⚠️ **模拟器 GPU 坑（r299 自愈）**：AVD `hw.gpu.enabled=no`+`mode=auto` 会触发 SurfaceFlinger `RenderEngine` SIGABRT 启动循环（花屏+ANR）；恢复用 `adb emu kill` 后以 `-gpu swiftshader_indirect` 重启（**绝不 `-wipe-data`**），详 spec 299。
+> 设备：**真机 Xiaomi 14（23127PN0CC / Android 16）= 262**（263–275 全未装；无线调试掉线）、**模拟器 `tdashcam_phone` = 275**，浅色。⚠️ mDNS 只剩陈旧记录 ⇒ 手机端重开无线调试；端口每次重连都变：先 `adb mdns services` 取当前 `_adb-tls-connect._tcp` 的 `IP:端口` 再 `adb connect`；`192.168.6.232:5555`（X4-50）是外部设备，**按规矩不装两清**。⚠️ **模拟器 GPU 坑（r299 自愈）**：AVD `hw.gpu.enabled=no`+`mode=auto` 会触发 SurfaceFlinger `RenderEngine` SIGABRT 启动循环（花屏+ANR）；恢复用 `adb emu kill` 后以 `-gpu swiftshader_indirect` 重启（**绝不 `-wipe-data`**），详 spec 299。
 > mock NAS：`node tools/mock-nas/server.mjs 8645`（判死活必须 `curl --noproxy '*'`，本机有 `HTTP_PROXY`）；宿主 `com.tdashcam.studio` 按 §9.1 禁用。
 
 ---
@@ -41,21 +41,21 @@ Kotlin + Jetpack Compose + Room + Coil，`minSdk 31` / `targetSdk 36`。
 
 ### 0.1 换手速览（新 agent 第一个 10 分钟）
 
-> ⚠️ 本段 **2026-11-09 r303 出货后重写**；任何数字在引用前按 §10 第 16 条当场重量。
+> ⚠️ 本段 **2026-11-09 r304 出货后重写**；任何数字在引用前按 §10 第 16 条当场重量。
 
-**现在在哪**：**`versionCode 274` / `0.54.26-liangqing`**、GATE **921/0/0/8**、spec 到 **第 303 条**、工作区干净（HEAD `6bf884d`）。**模拟器 `tdashcam_phone` 装 274（浅色）；真机 Xiaomi 14 仍是 262**（263–274 全没上车，无线调试掉线，`adb devices` 只剩 emulator-5554）。**没有半成品、没有改到一半的重构**。
+**现在在哪**：**`versionCode 275` / `0.54.27-liangqing`**、GATE **930/0/0/8**、spec 到 **第 304 条**、工作区干净（HEAD `b61aa41`，r304 提交后更新）。**模拟器 `tdashcam_phone` 装 275（浅色）；真机 Xiaomi 14 仍是 262**（263–275 全没上车，无线调试掉线，`adb devices` 只剩 emulator-5554）。**没有半成品、没有改到一半的重构**。
 
 **最近三轮（细节见 spec 与 §13 顶部三条）**：
+- **r304 远端查看器手势 + 回收站删除时间**（U4 销账）：提示条文案/配色/图标从写死改成 `ViewerSwipeHints` 三套语义（`Local` / `NasQuarantine` / `Quarantine`），默认值保既有 7 个调用点零改动；NAS 独有 / 大小不同 / 隔离区三页接上滑下滑；顺带修 `coerceIn(0,-1)` 空区间崩溃隐患（+零条目自动收起）与「忽略后清单不刷新」的长期真 bug（`ignoreIdentities` 不改 `proposed`）。
 - **r303 浏览页滚动条 + 切换图标**（用户四项 UI 报障）：`ViewModeToggle` 图标按 20dp 绘制、字形 52→44px 与「⋯」41px 齐平（7 页共用）；`MonthTimelineRail` 增 `progress`，拇指在 layout 阶段 `offset{IntOffset}` 逐帧跟手；rail 行程由写死 60/240dp 改「内容 padding + 半行高」，实测顶部 473px ↔ 底部 1855px，端点落在首/末行中线。
 - **r302 删 dormant**：`SystemAlbumViewScreen`（1047 行）+ `SystemAlbumSelectionPolicy`（45 行 + 7 单测）+ `SYSTEM_ALBUM_VIEW` 路由 + 死确认框，净 −1151 行，行为零变化。
-- **r301 回收站弹窗三层→两层**（方案 A）：单张/批量/清空统一「页面确认 → 系统框」2/2/2，文案收进 `TrashConfirmCopy`。
 
 **真正的欠账（按优先级）**：
-1. **真机补装 274 + 目视**：真机停 262，B1 清单在 §0.2-B（含 r294 的「文件日期」/ 时间轴、r279–r303 全部界面改动）。
+1. **真机补装 275 + 目视**：真机停 262，B1 清单在 §0.2-B（含 r294 的「文件日期」/ 时间轴、r279–r304 全部界面改动）。
 2. **U2 图库进浏览页卡顿**：需真机 `dumpsys gfxinfo` 基线，模拟器复现不了。
-3. **U4 远端查看器手势**：NAS 删除红线，单独一轮带护栏；语义用户已拍板。
-4. **`LqColor` 全页 token 化**：基准已拍板「以多数页为准」。
-5. 等用户拍板的 A3 / A5 / A6、§0.4 的 #3/#6/#7/#9/#10 —— **不要代选**。
+3. **`LqColor` 全页 token 化**：基准已拍板「以多数页为准」。
+4. **r304 的两处真机补验**：大小不同页的远端手势（模拟器熔断 0 项）、NAS 独有上滑隔离的实际执行（mock 素材 `matchRate` 不够）。
+5. 等用户拍板的 A3 / §0.4 的 #3/#6/#7/#9/#10 —— **不要代选**。（**A5 / A6 已于 r304 销账**：A5 补删除时间已落地；A6 白底在 r298 就去掉了，§0.2 里那条是漏改的过时条目。）
 
 **文档地图（哪份可信）**：
 
@@ -71,31 +71,32 @@ Kotlin + Jetpack Compose + Room + Coil，`minSdk 31` / `targetSdk 36`。
 
 **环境两个高频坑**：模拟器 GPU（`hw.gpu.enabled=no`+`mode=auto` 触发 SurfaceFlinger `RenderEngine` SIGABRT 启动循环）用 `adb emu kill` 后以 `-gpu swiftshader_indirect` 重启，**绝不 `-wipe-data`**；模拟器会自己安静退出（graceful shutdown + saving snapshot），同法重启，数据不丢。
 
-### 0.2 未完成项总表（交接重点，2026-11-09 **r303** 核对；A/B/C/D/E/G/F 七组，逐条带"该看什么"；**版本 / 单测 / 设备数字一律以文首与 §13 为准，本表内旧轮次的数字只作历史**）
+### 0.2 未完成项总表（交接重点，2026-11-09 **r304** 核对；A/B/C/D/E/G/F 七组，逐条带"该看什么"；**版本 / 单测 / 设备数字一律以文首与 §13 为准，本表内旧轮次的数字只作历史**）
 
-#### A. 等用户拍板 → **A1/A2（r253）、A7（r299 删）、A8（r301 方案 A）已收官；只剩 A3/A5/A6 等回话**
+#### A. 等用户拍板 → **A1/A2（r253）、A5/A6（r304 销账）、A7（r299 删）、A8（r301 方案 A）已收官；只剩 A3 等回话**
 
 | # | 事项 | 需要用户定什么 | 现状 |
 |---|---|---|---|
 | **A1** | ~~r190 分组 chip 发现性~~ | ✅ **r253 已落地**（用户拍板①）：FilterChipMenu 未激活只显示维度名（类型/大小/时间/排序/分组五 chip 平铺第一屏），分组不再藏横滑第二屏 | 已完成 |
 | **A2** | ~~分组 1970 边缘~~ | ✅ **r253 已落地**（用户拍板①）：归一后年份<1971 → 「未知时间」组（与四清单同语义），+3 单测 | 已完成 |
 | **A3** | 牌堆混排观感 + 卡顺序 A/B/C 归属 | 仍等用户回话；不影响功能，可长期搁置 |
-| **A5** | **回收站列表行副标题要不要补「删除时间」** | 现状「`414 B · 照片`」（大小 · 类型），而 NAS 四清单是「`路径尾 · 大小 · 时间`」。回收站条目**有** `deletedAt`，技术上可补成「`414 B · 照片 · 11-08 13:58`」。但同页宫格瓦片**没有任何文字**，补了会让「列表比宫格多一项信息」，且与清单页字段组合仍差一个「路径」（回收站条目无原路径语义）。**q1** 保持现状 / **q2** 补删除时间（更贴近「还剩几天」） |
-| **A6** | **深色下宫格/列表切换图标要不要改深色底** | r295a 按用户拍板做成**白底 + `#1C1C1E` 图标**，深色主题下这块白底偏亮（已如实提示过）。**q1** 保持白底（跨主题一致）/ **q2** 深色下改 `#2C2C2E` 底 + 浅色图标（观感柔和，但与浅色版不再是同一块视觉） |
+| ~~A5~~ | ~~回收站列表行副标题要不要补「删除时间」~~ | ✅ **r304 已收官（用户拍板 q2「补删除时间」）**：新增纯函数 `RecycleRowLabel.subtitle(sizeText, isVideo, deletedAtMillis, zone)` ⇒ 「`58.55 kB · 视频 · 11-08 07:02`」。**2000 年门槛**（`TRUSTED_AFTER_MILLIS = 946_656_000_000L`）挡住 `RecycleBinManager` 迁移旧账本时补的假时间戳（`index + 1` → 1970 年附近），低于门槛只显示尺寸与类型。+5 单测；深浅双主题设备实测无截断。宫格瓦片仍无文字（有意，宫格形态如此）。详 spec 304 |
+| ~~A6~~ | ~~深色下宫格/列表切换图标要不要改深色底~~ | ✅ **r298 已销账（r304 补记勘误：本节此前一直没改，属漏改的过时条目）**：`ViewModeToggle` 在 r298 **已去掉白底**、图标改跟随 `textColor`，尺寸由 r303 收敛到 20dp（字形 44px）。深色主题下不再有偏亮的白方块。当前形态见 spec 298 / 303 |
 | ~~A8~~ | ~~回收站「彻底删除 / 清空」弹窗简化选哪个方案~~ | ✅ **r301 已收官**（用户「就按照推荐的来」）：方案 A 落地——删掉 `MainActivity` 重复的全局去向 `AlertDialog`，三入口统一「页面确认 → 系统框」2/2/2，文案收进 `TrashConfirmCopy`；批量补上页面确认。设备三入口各验一遍、系统框 Deny 两次 + Allow 真删 1 个探针。方案归档：`docs/RECYCLE-DIALOG-SIMPLIFY-PLAN-2026-11-09.md` + 原型 `docs/recycle-dialog-prototype.html`（保留作历史，别按它再改代码）。详 spec 301 | 已完成 |
 | ~~A7~~ | ~~系统相册区入口要不要恢复~~ | ✅ **最终态 r299：用户拍板「删除」**（推翻 r298 的恢复）：`DeckGalleryGrid.kt:204` 传 `null` ⇒ 系统相册段整段不渲染，内容并入手机图集（数据源不动）。深浅双主题实测图库 `系统相册` 文本计数 0、FATAL/ANR 0（`.shots/r299_*_gallery.png`）。`SystemAlbumViewScreen` 变 dormant 死代码（D 组待清理）。历史：r297 硬编码 null 隐藏 → r298 曾恢复（含补段头）→ r299 再删。详 spec 299 |
 | ~~A4~~ | ~~横屏怎么救~~ | ✅ **已定案并落地（r228 方案①锁竖屏）**：`.MainActivity` 加 `android:screenOrientation="portrait"`；查看器的 `LandscapeFullscreenEffect` 靠运行时 `requestedOrientation` 覆盖清单初值，横屏看视频不受影响，`configChanges` 保留。产物级证据：`aapt2 dump xmltree` 读到 `screenOrientation=1`。剩「转手机不跟转」「视频全屏仍能横屏」两条真机目视（G7） |
 
-> 已拍板无需再问的：U6 归类勾标 ✅r160 / 系统相册区 ❌不做 / NAS 备份提示 ❌不做 / 增量同步 ❌不做 / 镜像删除红线不碰 / 手机独有等三清单不做查看器手势（远端管线）。
+> 已拍板无需再问的：U6 归类勾标 ✅r160 / 系统相册区 ❌不做 / NAS 备份提示 ❌不做 / 增量同步 ❌不做 / 镜像删除红线不碰 / ~~手机独有等三清单不做查看器手势（远端管线）~~ ⇒ **r304 已推翻并落地**（用户拍板：远端下滑=忽略、隔离区上滑=松手即删），见 spec 304 / **`LqColor` token 化基准「以多数页为准」** 已拍板
 
-#### B. 等真机（**r303 核对：真机装 262，263–274 全未装；无线调试掉线**；手机回来后直接补装 274，重连方法见本节末「无线调试重连」与 §9）
+#### B. 等真机（**r304 核对：真机装 262，263–275 全未装；无线调试掉线**；手机回来后直接补装 275，重连方法见本节末「无线调试重连」与 §9）
 
 | # | 事项 |
 |---|---|
-| **B1** | **补装 274**：真机当前 262 / 0.54.14，274 一次吃下 r293–r303 全部改动（拖选回退即取消 / 浏览页一致性 / 单图标切换 / 回收站双模式 / 系统相册页多选链 / 恢复系统相册入口 + 图标去白框）。流程：`adb mdns services` 现取端口 → `adb connect` → `install -r 两清-r303-滚动条同步与图标收敛-0.54.26.apk` → `dumpsys package` 核对 **274 / 0.54.26-liangqing**。⚠️ 本会话真机是**用户手里在用的主力机**（17756 张照片 · 270 视频），adb 注入时曾与用户本人触摸混淆——注入前先确认人机分离，或只用 UI dump/截图取证，别用长按拖拽这类易混手势 |
+| **B1** | **补装 275**：真机当前 262 / 0.54.14，275 一次吃下 r293–r304 全部改动（拖选回退即取消 / 浏览页一致性 / 单图标切换 / 回收站双模式 / 系统相册页多选链 / 恢复再删除系统相册入口 / 导航滚动条同步与图标收敛 / **远端查看器手势 + 回收站列表删除时间**）。流程：`adb mdns services` 现取端口 → `adb connect` → `install -r 两清-r304-远端查看器手势与回收站时间-0.54.27.apk` → `dumpsys package` 核对 **275 / 0.54.27-liangqing**。⚠️ 本会话真机是**用户手里在用的主力机**（17756 张照片 · 270 视频），adb 注入时曾与用户本人触摸混淆——注入前先确认人机分离，或只用 UI dump/截图取证，别用长按拖拽这类易混手势 |
 | **B2** | **r222 三级下钻真机目视**（最重要的一项）：① 年行 12 根柱分布是否一眼看懂 ② 月沉浸网格封面加载（**模拟器探针素材大量坏图，真机真实照片才能验封面**）③ **长按拖选日段的人手手感**（adb 注入起点恒偏一格，只有真人能验）④ 切年/切月是否跟手不卡 ⑤ 重开 App 是否恢复上次选择 |
 | **B3** | **r279–r296 界面改动真机目视清单**（装完 267 按轮过）：**时间轴/滚动条**（常驻透明白胶囊停靠右上、按住可拖、拖动时 thumb 旁两行「时间/地点」药丸、地点为空只有时间）→ **顶部信息**（滚动时统计行原位变蓝字、精确到日、停止 1s 淡回；宫格与列表**都要**验）→ **点顶部回最新**（宫格 + 列表两模式）→ **拖选**（宫格 + 列表两模式：长按进多选后手指滑动批量选中，**前进加选 / 原路回退撤销 / 点选单独加取消**，重点验人手手感）→ **宫格·列表切换图标**（34dp 白底单图标，点一下就切、Toast 提示；**深色下白底偏亮**观感请用户拍板是否改深色底）→ **回收站双模式**（宫格 ↔ 列表切换、列表行「大小 · 类型」副标题是否够用、还原/彻底删除动作条、确认框观感）→ **多选底栏**四钮等宽单行（原「删除」被顶出右缘竖排）→ **选中圈**只在多选模式出现 → **筛选 Dock/面板**（玻璃壳、24dp 边距、点选即时生效）→ 再把 r246–r253 的历史项过一遍（r246 手势条观感、r249 空态两行、r250 回收站 30 天实删链路、r252 NAS 报告只读、r253 未知时间组） → **r303 两项**：相册页右缘时间轴**按住拖动是否逐帧跟手**（拇指顶部贴在首行中线、拖到底贴末行中线）、顶栏切换图标与「⋯」是否视觉等大（模拟器量到 44px vs 41px）|
 | **B6** | **r294 的「文件日期」与时间轴仍无目视证据**：模拟器四清单全 0 项（前三个标「已熔断」）⇒ 入口点不进去，只有纯函数单测 + 构件复用证据。真机（r269 实测有 1927 项）回来后**必须补**：滚起来看顶部统计行是否原位变蓝字显示「文件日期 YYYY年M月D日」、右缘时间轴是否出现且比例拖动跟手 |
+| **B7** | **r304 远端查看器手势的两处真机补验**（模拟器验不到）：① **大小不同页**（模拟器该清单 `0 项 · 已熔断`）——下滑出灰「松手忽略这一项」、上滑出金黄「松手移入隔离区」，且复合键 `nasKey\|phoneKey` 能被正确拆开（忽略后清单真的少一项，不是纹丝不动）；② **NAS 独有上滑隔离的实际执行** —— 需 `matchRate ≥ 0.8` 的真实素材才能解锁 `canCleanUp=true`，验完确认 NAS 侧文件真进了隔离区、页面回到 N−1 项。⚠️ 真机连真 NAS 时**只点这一项、不点批量清空**，且先确认这是自己愿意隔离的重复项 |
 | **B4** | 其余历史待验项（§8 表逐条，**按价值排序**）：r202 手机独有清单绿/蓝拖动提示条与查看器飞出动画手感 → r201 真机深色主题 + 关 WiFi 时 NAS 自动扫不发请求的 A/B → r200 后台扫描开关/通知/断点卡片 → r196 NAS 侧实况识别（30k 规模）→ r195 整理范围 NAS 段「扫描 NAS」、牌堆视频「全屏」按钮 → r194 601 视频/17 图集观感与首屏张数跳变、系统相册页 → r173/r174 多选底栏浅色、复制/移动到图集 → r163 拖动排序/标签列表尾行圆角 → r162 夜间冷启动白闪 → r170 逐项放行/412 重试 → r150 下拉刷新观感 → r147 回收站清空弹窗折叠分支 |
 | **B5** | r145「整理范围实际入口」需用户演示（长期悬案，spec 107 时代起） |
 
@@ -153,16 +154,17 @@ Kotlin + Jetpack Compose + Room + Coil，`minSdk 31` / `targetSdk 36`。
 
 ```bash
 cd "C:\Users\Xingcong\Documents\Qoder\2026-10-29\79e8bb2c"
-git log --oneline -3                      # 顶部应是 r297 出货提交；看得到 spec 297 / 268 版本号
-grep -n "versionCode\|versionName" app/build.gradle.kts | head -2   # 269 / 0.54.21-liangqing
+git log --oneline -3                      # 顶部应是 r304 出货提交；看得到 spec 304 / 275 版本号
+grep -n "versionCode\|versionName" app/build.gradle.kts | head -2   # 275 / 0.54.27-liangqing
 adb devices                                # 只有 emulator-5554 正常；真机无线调试掉线是常态
-bash .workbuddy/skills/liangqing-dev/gate.sh 2>&1 | grep GATE:     # 期望 PASS 912/0/0/8
+bash .workbuddy/skills/liangqing-dev/gate.sh 2>&1 | grep GATE:     # 期望 PASS 930/0/0/8
 ```
-- 以上数字是 **2026-11-09 08:2x 出货时实测**；过了一轮就会变，引用前按 §10 第 16 条当场重量。
+- 以上数字是 **2026-11-09 13:4x 出货时实测**；过了一轮就会变，引用前按 §10 第 16 条当场重量。
 - `gate.sh` 偶发 `build_ok=0` 但 stats 正常 = gradle daemon 瞬断，**重跑一次**；连续两次失败才是真错。
 - 若模拟器不在线：`emulator -avd tdashcam_phone -no-snapshot-load`（AVD 名 `tdashcam_phone`），冷启约 40–60s；
   **绝不 `-wipe-data`**。先 `tasklist` 查 qemu/emulator 进程，它会自己退出，不是 adb 坏了。
-- 接管本轮号：**r299 起**（先做用户 8 项报料里剩下的 3.5 项，调研结论在 spec 298 文末；`LqColor` token 化排 r300）。
+  ⚠️ 若出现「一进设置页/图库就 SIGSEGV（exit 139）」+ `Failed to load opengl32sw` ⇒ 加 **`-no-window`** 启动，别怀疑业务代码。
+- 接管本轮号：**r305 起**（队列：B1 真机补装 275 与目视、B7 两处远端手势补验、U2 图库卡顿（先真机 `dumpsys gfxinfo`）、`LqColor` 全页 token 化）。
 
 ### 0.3 已解决的历史报障（背景知识，别当新 bug 重修）
 
@@ -389,8 +391,15 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 
 ## 4. 版本与产物
 
-- 当前：`versionCode = 274`，`versionName = "0.54.26-liangqing"`（r146 起包内版本与文件名重新对上，见 3.1）
-- ✅ **r303 已于 2026-11-09 出货**：`两清-r303-滚动条同步与图标收敛-0.54.26.apk`（69,340,573 B，spec 303）· **本轮**。
+- 当前：`versionCode = 275`，`versionName = "0.54.27-liangqing"`（r146 起包内版本与文件名重新对上，见 3.1）
+- ✅ **r304 已于 2026-11-09 出货**：`两清-r304-远端查看器手势与回收站时间-0.54.27.apk`（69,356,957 B，md5 `d1d5e5dee88c5480b2abb75a81ceed09`，spec 304）· **本轮**。
+  · 需求来源：用户回归「这个项目回来了，请仔细阅读相关文档，然后继续。」⇒ 按 §0.1 欠账优先级取 **U4 远端查看器手势**（真机离线挡 B1、U2 要真机 gfxinfo、`LqColor` 需逐页回归）。开工前三问按硬规矩拿到拍板：**远端下滑 = 忽略/放行**、**隔离区上滑 = 松手即删**、**回收站列表副标题 = 补删除时间**。
+  · 实现：① 新文件 `ViewerSwipeHints`（68 行）把提示条文案/配色/图标参数化，三套语义 `Local` / `NasQuarantine`（金黄「松手移入隔离区」+ 灰「松手忽略这一项」）/ `Quarantine`（红「松手彻底删除」+ 蓝「松手下滑还原」）；`SwipeableViewerOverlay` 增 `swipeHints` 默认 `Local` ⇒ 既有 7 个调用点零改动。② NAS 独有 / 大小不同（复合键 `nasKey|phoneKey`，回调 `substringBefore('|')`）/ 隔离区三页接线，`onDeleteEntry` 仍接 `canCleanUp` 熔断闸。③ 修 `coerceIn(0, total-1)` 空区间崩溃隐患（`ViewerSwipePolicy.initialPage` + 零条目自动收起）。④ **修长期真 bug**：`ignoreIdentities` 只改 `state` 不改 `proposed`，而 `currentBacklog` 首读 `proposed?.backlog` ⇒ 忽略后清单不刷新；新增 `BacklogReport.hidingIgnored` + `applyIgnored` 双路。⑤ 新文件 `RecycleRowLabel`（46 行）给回收站列表行补 `MM-dd HH:mm`，2000 年门槛挡旧账本迁移补的假时间戳。
+  · TDD +9 条（`ViewerSwipePolicyTest` +2 / `RecycleRowLabelTest` 新 5 / `BacklogIgnoreTest` +2）⇒ 完整 `gate.sh` **PASS 930/0/0/8**、`aapt2` **275/0.54.27**、18 dex `dexdump` 最高 **239 不变**（`SwipeableViewerOverlayKt` 121 / `ViewerSwipeHints` 20 / `RecycleRowLabel` 15 / `BacklogKt` 16）。
+  · 设备（模拟器 275 + mock NAS）：NAS 独有上滑/下滑两条提示条、隔离区上滑/下滑两条提示条**全部目视**；忽略后 **228→227→226**（修 bug 后）、查看器页码 `26/226`；隔离区上滑真删（PROPFIND **2→1**）、下滑还原（MOVE 回原路径 + **查看器自动收起**）；回收站列表深浅双主题带时间；FATAL/ANR **0**。
+  · ⚠️ **未验**：大小不同页（模拟器 `0 项 · 已熔断`，代码与 NAS 独有同款）、NAS 独有上滑隔离的实际执行（`matchRate 0 < 0.8` ⇒ `canCleanUp=false` 被既有安全设计挡住，非 bug）⇒ 挂 **B7**。
+  · 环境插曲：模拟器三次 SIGSEGV（`Failed to load opengl32sw`，崩在宿主窗口合成路径），`-no-window` 启动后自愈，未 wipe-data。
+- ✅ **r303 已于 2026-11-09 出货**：`两清-r303-滚动条同步与图标收敛-0.54.26.apk`（69,340,573 B，spec 303）。
   · 需求来源：用户一条消息里的四项 UI 报障（切换图标太大 / scrollbar 要跟手 / 行程端点到首末行中线 / 现在滚动高度太矮）。
   · 实现：`ViewModeToggle` 增 `iconSize: Dp = 20.dp`，`ModeIcon` 在 83% 内盒绘制（点击区仍 34dp，7 页零调用点改动）；新增纯函数 `ScrollbarProgress.fraction`（分母 `total - visible`，防除零）+ 7 单测；`MonthTimelineRail` 增 `progress`，拇指走 layout 阶段 `Modifier.offset { IntOffset(...) }` 逐帧跟手；`AlbumViewScreen` 用 `railItemHeightPx` / `railProgress` / `railHalfRow` 把 rail 行程从写死 `60/240dp` 改成「内容 padding + 半行高」；`CollectionScreen` 接 `progress`。中途发现相册页 rail 只由宫格分支渲染（r278）⇒ 我为列表加的同步分支不可达，已收掉。
   · 门禁：完整 `gate.sh` **PASS 921/0/0/8**（914 + 7 新测试，无新增 skip）、`aapt2` **274/0.54.26**、18 dex `dexdump` 最高 **239 不变**。
@@ -712,17 +721,18 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 
 | # | 事项 | 说明 / 前置条件 |
 |---|---|---|
+| **R304 ✅** | ~~U4 远端查看器手势 + 回收站列表补删除时间~~ | ✅ **r304 已出货（spec 304，275/0.54.27）**：`ViewerSwipeHints` 参数化提示条（`Local` / `NasQuarantine` / `Quarantine` 三套语义，默认值保既有 7 调用点零改动）；NAS 独有 / 大小不同（复合键）/ 隔离区三页接上滑下滑，`onDeleteEntry` 仍接 `canCleanUp` 熔断闸；顺带修 `coerceIn(0,total-1)` 空区间崩溃隐患（+零条目自动收起）与 **`ignoreIdentities` 不改 `proposed` 导致「忽略后清单不刷新」的长期真 bug**（新增 `BacklogReport.hidingIgnored` + `applyIgnored` 双路）；新纯函数 `RecycleRowLabel` 给回收站列表补 `MM-dd HH:mm`（2000 年门槛挡假时间戳）。TDD +9 ⇒ GATE **930/0/0/8**、dex 239 不变；设备（模拟器 275 + mock NAS）四条提示条全目视、忽略 228→226、隔离区真删 + 还原闭环 + 查看器自动收起、深浅双主题回收站带时间、FATAL/ANR 0。⚠️ **未验**：大小不同页（0 项熔断）、NAS 独有上滑隔离的实际执行（`matchRate` 不够被设计性挡住）⇒ **B7** |
 | **R303 ✅** | ~~浏览页滚动条不跟手 / 行程太矮 / 切换图标过大~~ | ✅ **r303 已出货（spec 303，274/0.54.26）**：`ViewModeToggle` 增 `iconSize=20.dp` + `ModeIcon` 83% 内盒（字形 52→44px，与「⋯」41px 齐平，7 页零调用点改动）；新增 `ScrollbarProgress.fraction`（分母 `total-visible`、防除零）+ 7 单测；`MonthTimelineRail` 增 `progress`（layout 阶段 `IntOffset` 逐帧跟手）；`AlbumViewScreen` rail 行程由写死 60/240dp 改「内容 padding + 半行高」（拇指 473..608 ↔ 1855..1986，端点=首/末行中线），`CollectionScreen` 同步接 `progress`。GATE **921/0/0/8**、dex 239 不变；浅+深实测；⚠️ `CollectionScreen` 的该改动无设备目视（模拟器 0 项） |
 | **R302 ✅** | ~~D 组 dormant 清理~~ | ✅ **r302 已出货（spec 302，273/0.54.25）**：`SystemAlbumViewScreen`（1047 行）+ `SystemAlbumSelectionPolicy`（45 行 + 7 单测）+ `SYSTEM_ALBUM_VIEW` 路由 + `AlbumDeleteConfirmDialog`（109 行）一并删除；`MainActivity` 去 import / `selectedBucketName` / `systemAlbumViewContent` / `when` 分支。**行为零变化**（r299 起该页 UI 不可达）。保留 `CategorizedAlbumsView` 的 `systemBuckets`/`onSystemBucketClick` 形参与 `DeckGalleryGrid` 的 `null`，`AlbumManager` 手机图集数据源未动。GATE **914/0/0/8**（921−7 dormant 测试）、APK 内 `SystemAlbumViewScreenKt` 0 命中、dex 239 不变；模拟器 273 回归图库/相机相册页/返回/回收站、FATAL/ANR 0 |
 | **R300 ✅** | ~~NAS 大图清晰度（r298 第 5 项后半）~~ | ✅ **r300 已出货（spec 300，271/0.54.23）**：查看器中间帧 1024→1600 + ARGB_8888、原图 2048→3072，新增**硬封顶** `sampleSizeForCap`（最长边 ≤ maxPx，原图 3072 ARGB ≈ 28MB 封顶，防 5000px+ 原图近全尺寸 OOM）；`loadImageThumbnail` 加 `config` 参数默认 RGB_565（网格六处零改动）。TDD +3 单测（3→6）→ GATE 915/0/0/8、dex 239 不变。⚠️ **清晰度未目视**（远端解码路径，模拟器无 NAS 素材、真机离线），需真机 + NAS 大图复验 |
 | **R299 ✅** | ~~删掉图库「系统相册」入口（与手机图集重复）~~ | ✅ **r299 已出货（spec 299，270/0.54.22）**：用户回归指令推翻 r298 恢复决定。`DeckGalleryGrid.kt:204` 传 `null` ⇒ 系统相册段整段不渲染、内容并入手机图集（数据源不动）；`SystemAlbumViewScreen` 变 dormant（D 组待清理）。GATE 912/0/0/8、dex 239 不变（`DeckGalleryGridKt` 223）、深浅双主题实测 `系统相册` 计数 0、FATAL/ANR 0。⚠️ 模拟器 GPU 启动循环用 `-gpu swiftshader_indirect` 自愈（未 wipe-data） |
 | **R298 ✅** | ~~恢复系统相册入口 + 图标去白框 + 四清单一致性~~ | ✅ **r298 已出货（spec 298，269/0.54.21）**：A7 入口恢复（+补回「系统相册」段头，**已被 r299 推翻**）、`ViewModeToggle` 去白底 24dp 跟随主题色（7 页）、四清单多选态隐藏 `FilterDock`、顶部说明两端对齐（5 页）、手机独有视频缩略图接 `VideoTileFrame`。GATE 912/0/0/8、dex 239 不变。⚠️ 四清单模拟器 0 项 ⇒ 后三项无设备目视 |
-| **U2/U4 ⏭** | **用户 8 项报障剩余 2 项**（U3 已 r300、U1 已 r301 出货） | ~~**U1** 回收站删除/清空弹窗三层~~ ⇒ ✅ **r301 方案 A 落地**（三层→两层，2/2/2，文案同源 `TrashConfirmCopy`）；**U2** 图库进浏览页卡顿（瓦片走 `hideHeaders` 单 item 全量组合 + 进页全库派生在主线程，先量 `dumpsys gfxinfo` 基线）；**U4** 远端查看器手势（NAS 独有上滑隔离/下滑恢复、隔离区上滑删除/下滑还原、大小不同同理；提示条文案需参数化，业务函数现成；**NAS 删除红线，单独一轮带护栏**）。**详细行号与结论见 spec 298 文末，别重查** |
+| **U2 ⏭** | **用户 8 项报障只剩 1 项**（U1/U3/U4 已 r300/r301/r304 出货） | ~~**U1** 回收站弹窗三层~~ ⇒ ✅ r301 方案 A（2/2/2 + `TrashConfirmCopy`）；~~**U4** 远端查看器手势~~ ⇒ ✅ **r304 已落地**（见上，未验项挂 B7）；**U2 图库进浏览页卡顿**（瓦片走 `hideHeaders` 单 item 全量组合 + 进页全库派生在主线程）⇒ **必须先量真机 `dumpsys gfxinfo` 基线**，模拟器 15 张图复现不了。2026-11-09 核账时 G15 旧记录显示真机只有 46 个图集、点图库 16 秒无 ANR ⇒ 风险可能被高估，**先量再动**。根因与三层方向见 spec 298 文末「第 4 项」，别重查 |
 | **R297 ✅** | ~~系统相册页补整条多选链 + 宫格/列表切换~~ | ✅ **r297 已出货（spec 297，268/0.54.20）**：复用 r293 拖选栈 / r295a 切换图标 / `SelectionBadge` / `BatchActionBar`，补齐双态顶栏、全选、拖选、选中圈、批量条、删除确认框、`BackHandler`、列表分支（几何 12/8/8 对齐）；TDD +7 单测 → GATE **912/0/0/8**、dex 239 不变、本页 169；验机包深浅双主题实测 1→3→2→1 回退即取消、FATAL 0。⚠️ **正式包里该页 UI 不可达**（`DeckGalleryGrid.kt:202` 硬编码 `null`），设备证据来自临时验机包、验完已还原 ⇒ **A7 入口是否恢复待拍板**；该页顶部逐日信息/时间分组/双指变列数仍未对齐 ⇒ **R299** |
 | **R298 ⏭** | **`LqColor` 全页 token 化 + 结构不同页只核对底层构件** | 基准已拍板「以多数页为准」：浅 `#F2F2F7`、深纯黑、主文字纯黑白、卡片 `White` / `#1C1C1E`。38 个文件逐处 Edit 替换、**逐页深浅回归**；牌堆 / 重复照片清理 / 图库主页瓦片这三类结构本质不同的页面只统一「共用查看器 / `BatchActionBar` / token / 信息面板」。已知例外：`MainActivity.kt:2306` 用 `WarmWhite #FAF9F7`、深色有 `CatBlack #1A1A1A`，改前先问是否保留 |
-| **A5/A6 ⏳** | **r296 新提的两个待拍板** | A5 回收站列表副标题要不要补「删除时间」；A6 深色下宫格/列表切换图标要不要改深色底。详见 §0.2-A |
+| ~~A5/A6~~ ✅ | ~~r296 新提的两个待拍板~~ | ✅ **两个都已收官**：A5 回收站列表补删除时间 ⇒ **r304 落地**（`RecycleRowLabel`，2000 年门槛挡假时间戳，+5 单测）；A6 深色下切换图标改深色底 ⇒ **r298 就已销账**（白底已去掉、图标跟随 `textColor`，r303 再收敛到 20dp）；§0.2 里那条「白底待拍板」是**漏改的过时条目**，r304 已勘误 |
 | ~~A7~~ ✅ | ~~系统相册区入口要不要恢复~~ | ✅ **最终态 r299：用户拍板「删除」**（推翻 r298 恢复）：`DeckGalleryGrid.kt:204` 传 `null` ⇒ 系统相册段整段不渲染、内容并入手机图集（数据源不动）。深浅双主题实测 `系统相册` 计数 0、FATAL/ANR 0。`SystemAlbumViewScreen` 变 dormant 死代码（D 组待清理）。历史：r297 硬编码 null 隐藏 → r298 曾恢复（含补段头）→ r299 再删。详 spec 299 |
-| **R304+ ⏭** | 下一轮队列：U2/U4 + `LqColor` 全页 token 化 | ~~U1 回收站弹窗简化~~（✅ r301 方案 A）/ U2 图库卡顿（先量 gfxinfo 基线，模拟器 15 张图复现不了）/ U4 远端查看器手势（用户已拍板语义，NAS 删除红线，单独一轮带护栏）；`LqColor` 全页 token 化（基准「以多数页为准」）；~~D 组 dormant 清理~~ ✅ **r302 已清**（见上）；~~r299 UI 报障批次~~ ✅ r300/r301/r302/r303 全清（大图清晰度待真机目视）；新队列里剩 U2/U4 与 `LqColor`。别塞进一轮 |
+| **R305+ ⏭** | 下一轮队列 | **优先真机侧**：B1 补装 275 + 目视 r293–r304、B7 两处远端手势补验（大小不同页 / NAS 独有上滑隔离）、B6 r294「文件日期」与时间轴。**代码侧**：U2 图库卡顿（先 `dumpsys gfxinfo` 基线）、`LqColor` 全页 token 化（基准「以多数页为准」，38 文件逐处替换 + 逐页深浅回归）、r300 大图清晰度仍需真机 + NAS 大图复验。~~U4~~ ✅ r304、~~U1~~ ✅ r301、~~D 组 dormant~~ ✅ r302、~~r299 UI 报障批次~~ ✅ r300–r304 全清。**别塞进一轮** |
 | **R296 ✅** | ~~回收站只有宫格，没有列表模式~~ | ✅ **r296 已出货（spec 296，267/0.54.19）**：宫格/列表双模式，复用同一枚图标构件与同一份 `gridCells`、同一套拖选链路；列表行几何对齐另两页、容器间距按「以多数页为准」统一 12/8/8。GATE 905/0/0/8、dex 新口径 29,999 类 / `RecycleBinScreenKt` 148、设备实测点选/拖选/回退/还原/确认框/深浅全过、FATAL 0。⚠️ 纯 UI 复用**未新增单测**（如实记录）；真机 263–267 未装 |
 | **R295a ✅** | ~~宫格/列表文字 chip 占地方~~ | ✅ **r295a 已出货（spec 295，266/0.54.18）**：共享构件 `ViewModeToggle` 改单图标（108dp→34dp），白底黑图标、Canvas 自绘、Toast 提示、无障碍描述；现有 5 页自动统一，回收站 + 待补的系统相册页复用 ⇒ 7 页同款。GATE 905/0/0/8、dex 239、深浅截图、设备实测来回切换可逆、FATAL 0。⚠️ 深色白底偏亮按用户拍板保留（A6 重提）；Toast 文本未被 dump 捕获 |
 | **R294 ✅** | ~~NAS 四清单缺多选返回键 / 点顶部回顶 / 顶部逐日信息 / 月度时间轴~~ | ✅ **r294 已出货（spec 294，265/0.54.17）**：`CollectionViewInfo` 纯函数 + `MediaBrowser` 注入滚动 state + `CollectionScreen` 四项能力；远端无 GPS / 时间语义不同 ⇒ 统一标「文件日期」、不显示地点（按新规矩问过用户）。GATE 902/0/0/8、dex 239、深浅截图、FATAL 0。⚠️ 模拟器四清单 0 项/熔断 ⇒ **新增 UI 未目视，真机补验（B6）**；回收站双模式已由 r296 销账 |
@@ -925,9 +935,9 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 > ✅ 已收官：r222 三级下钻（spec 222–225）、r253 A1/A2、r271 #81 三页主题化、r272 C3+G3 基线、r273 D1/D2 死链清理、r274 P1-1 超时错配、r294 浏览页一致性第一轮、r295a 单图标切换、r296 回收站双模式、**r297 系统相册页多选链与双模式**。
 
 1. **r298 八项报障只剩 2 项**：NAS 清晰度已做（r300，**未目视**）、回收站弹窗简化已做（**r301 方案 A**，三层→两层）。**剩 U2 图库进浏览页卡顿**（需先 `dumpsys gfxinfo` 基线；模拟器只有 15 张图，结构性复现不了，等真机）与 **U4 远端查看器手势**（NAS 删除红线，单独一轮带护栏；提示条文案需参数化、业务函数现成，接线点见 spec 298 文末）。
-2. **真机回来 → 补装 274**（含 r271–r303），然后按 §0.2-B 过：B1 目视清单 → B2 r222 三级下钻（封面 + 长按拖选手感，只有真人能验）→ B3/B4 历史清单 → B6 NAS「文件日期」与时间轴（模拟器四清单全 0 项，只有真机能验）。
+2. **真机回来 → 补装 275**（含 r271–r304），然后按 §0.2-B 过：B1 目视清单 → B2 r222 三级下钻（封面 + 长按拖选手感，只有真人能验）→ B3/B4 历史清单 → B6 NAS「文件日期」与时间轴（模拟器四清单全 0 项，只有真机能验）。
 3. **`LqColor` 全页 token 化**（基准已拍板「以多数页为准」）+ 结构本质不同页只核对底层构件；~~**D 组 dormant 清理**~~ ✅ **r302 已清**（`SystemAlbumViewScreen` 1047 行 + `SystemAlbumSelectionPolicy` + nav route + `AlbumDeleteConfirmDialog`）——别把大改塞进一轮。
-4. **等用户拍板（别代选）**：§0.4 `#3/#6/#7/#9/#10`、A3 牌堆混排与卡顺序、A5/A6 回收站副标题 / 深色切换图标底色、G15 图库 ANR 修法四选一、P0-6 MOVE 重试幂等（⚠️ **先读 spec 268 的否决理由**）、P1-4 隔离区批删撤销（#74，不可逆动作需单独一轮）、P2 快照差量 / 快速扫描档、r243 `POST_NOTIFICATIONS` 常驻授权入口。
+4. **等用户拍板（别代选）**：§0.4 `#3/#6/#7/#9/#10`、A3 牌堆混排与卡顺序（~~A5/A6~~ ✅ r304 销账）、G15 图库 ANR 修法四选一、P0-6 MOVE 重试幂等（⚠️ **先读 spec 268 的否决理由**）、P1-4 隔离区批删撤销（#74，不可逆动作需单独一轮）、P2 快照差量 / 快速扫描档、r243 `POST_NOTIFICATIONS` 常驻授权入口。
 5. **模拟器随手可做**：C2 长按拖选分步注入（验不出就等真机）；G4 两个 pool 主线程全库筛选要等 G3 有可比数字才决定动不动。
 6. **D 组只剩 D3**：r207 保留的 14 条编译警告是**有意保留**的行为风险类，别当噪音清。
 
@@ -1160,7 +1170,7 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
    `docs/HANDOFF-存档-2026-11-09.md`（r303 交接整理时搬出的 §4 旧出货条目 / §13 旧轮次细节 / 旧 §0.1 / 旧文首动态 / 旧验收行）。
    **两份存档里的结论有相当一部分已被后来推翻，只当历史，别当事实源。**
 1. **跑基线，确认你接手的是同一个世界**：`bash .workbuddy/skills/liangqing-dev/gate.sh`
-⇒ 期望 **GATE PASS 921/0/0/8**、`aapt2` 包内 **274 / 0.54.26-liangqing**（**数字每轮会变，引用前按 §10 第 16 条当场重量**；文首与 §13 是最新快照）。对不上就先查 `git log`，别急着改代码。
+⇒ 期望 **GATE PASS 930/0/0/8**、`aapt2` 包内 **275 / 0.54.27-liangqing**（**数字每轮会变，引用前按 §10 第 16 条当场重量**；文首与 §13 是最新快照）。对不上就先查 `git log`，别急着改代码。
 2. **看设备在不在**：`adb devices -l` + `adb mdns services`。
    真机走无线调试，**端口每次重连都变** ⇒ 取 `_adb-tls-connect._tcp` 那行的 `IP:端口` 再 `adb connect`；
    连不上且报「积极拒绝」多半是 mdns 记录陈旧。模拟器 AVD 名 **`tdashcam_phone`**，
@@ -1171,7 +1181,8 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
    **§9.2 只装不点 UI**，除非用户在场授权。根目录只放 APK，**旧包一律不删不挪**。
 4. **当前真正欠着的几件事**（细节都在 §0.2 / §8，这里只给排序）：
    ⓪ ~~A7 入口恢复~~ ✅ **最终态 r299：用户拍板「删除」**（r298 曾恢复，r299 推翻）：图库系统相册段与手机图集重复，整段不渲染、内容并入手机图集；
-   ① **真机补装 274**：真机停 262，r263–r303 全没上手机；开机后先 `adb connect`（端口现取）再 `install -r 两清-r303-滚动条同步与图标收敛-0.54.26.apk` + `dumpsys package` 核对 **274 / 0.54.26**；
+   ① **真机补装 275**：真机停 262，r263–r304 全没上手机；开机后先 `adb connect`（端口现取）再 `install -r 两清-r304-远端查看器手势与回收站时间-0.54.27.apk` + `dumpsys package` 核对 **275 / 0.54.27**；
+   ①-b **r304 两处真机补验**（B7）：大小不同页的远端手势（模拟器熔断 0 项）、NAS 独有上滑隔离的实际执行（mock `matchRate` 不够被设计性挡住）。
    ② **B1 只剩一条主观判断**：相册详情两处确认框正文"变浅一档"的观感，只有他能判；
    ③ ~~**#81** 引导/须知/个性化三页的 `iOS18*` 调色板**整页**主题化~~ ✅ **r271 已落地（243/0.53.95，spec 271）**；余项：真机早已过引导，要看这三页得做可还原注入或加「重新看引导」入口（待拍板）；
    ④ ~~**P1-1 超时错配**~~ ✅ **r274 已落地（246/0.53.98，spec 274）**；~~R274-V~~ ✅ r275（spec 275）；~~#85 深色次要灰并 token~~ ✅ r276（spec 276）——小项队列清空；
@@ -1193,9 +1204,25 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
    uiautomator 偶尔吐 0 个节点要以截图为准、模拟器图库那张探针会反复弹「删除原位置的照片」⇒ 一律点**稍后处理**）。
 ---
 
-## 13. 交接时的即时状态（2026-11-09 12:44 · **r303 已出货 · 274/0.54.26**）
+## 13. 交接时的即时状态（2026-11-09 13:55 · **r304 已出货 · 275/0.54.27**）
 
-**✅ r303（本轮）：浏览页滚动条随页同步 + 行程端点落首/末行中线 + 切换图标收敛，出货 274 / 0.54.26-liangqing**
+**✅ r304（本轮）：U4 远端查看器手势接线 + 回收站列表补删除时间，出货 275 / 0.54.27-liangqing**
+- 来路：用户回归「这个项目回来了，请仔细阅读相关文档，然后继续。」⇒ 取 §0.1 欠账里**唯一可落地**的一项（真机离线挡 B1、U2 要真机 `dumpsys gfxinfo`、`LqColor` 需逐页回归）。开工基线 HEAD `b61aa41`、274/0.54.26、GATE 921/0/0/8。r298 文末第 8 项已把接线点查清（提示条文案写死 `:742/:769`、四页里只有手机独有传回调）。
+- **开工前三问（按硬规矩：跨页一致性做不到要问、不可逆动作不许裸做）**：① 远端下滑 = **忽略/放行**（不是"恢复"，远端条目没有本地副本）② 隔离区上滑 = **松手即删**（不加二次确认，注释里写明别按批量删除的直觉加回确认框）③ 回收站列表副标题 = **补删除时间**。
+- 提示条参数化：新文件 `ui/components/ViewerSwipeHints.kt`（68 行）三套语义 `Local`（绿「松手移入回收站」/ 蓝「松手选择图集归类」）、`NasQuarantine`（金黄「松手移入隔离区」+ `Inventory2` / 灰「松手忽略这一项」+ `Block`）、`Quarantine`（红「松手彻底删除」+ `Delete` / 蓝「松手下滑还原」+ `Restore`）；`SwipeableViewerOverlay` 增 `swipeHints: ViewerSwipeHints = ViewerSwipeHints.Local`（`:199`），两处提示条改读参数（`:743/:749/:755`、`:770/:776/:782`）⇒ **既有 7 个调用点零改动、观感逐像素不变**。图标只用 `material3` 核心集（项目无 `material-icons-extended`）。
+- 三页接线：NAS 独有（`CollectionPages.kt:225-234`，键 `identity.key`）、大小不同（`:630-639`，**复合键 `nasKey|phoneKey`** ⇒ 回调 `substringBefore('|')`）、隔离区（`QuarantineScreen.kt:237-250`）。`onDeleteEntry` 一律 `if (canIsolateHere)` 门控（`canCleanUp == true`），熔断时**按设计不出提示条**；`viewerRemovedKeys` 做乐观剔除，与手机独有页 r264 起同款。
+- **顺手修掉崩溃隐患（自己读代码发现，非用户报）**：`rememberPagerState(initialPage = index.coerceIn(0, total - 1))` 在远端列表被处置空时 `coerceIn(0, -1)` 是空区间 ⇒ `IllegalArgumentException`。抽 `ViewerSwipePolicy.initialPage(index, total)`（`total <= 0` 回 0），组件再加零条目守卫（`totalCount == 0` ⇒ `onDismiss()` 后 return）⇒ 删空是「自动收起」，不是留黑壳。设备实证：隔离区删完最后一项后查看器自动收起、页面变「隔离区是空的」、无崩溃。
+- **揪出并修掉一个长期真 bug（与手势无关）**：首版接线后实测「忽略」时 Toast 说成功、**清单 228 项纹丝不动**。根因 `currentBacklog` 首读 `proposed?.backlog`，而 `ignoreIdentities` / `clearIgnoredIdentities` 只改 `state` 不改 `proposed` ⇒ 读回旧清单。修法：新增 `BacklogReport.hidingIgnored(ignored)`（`sync/Backlog.kt`，就地过滤 `nasOnly`/`phoneOnly`/`sizeMismatch` 并下调 `phoneOnlyCount`，无变化原样返回）+ `NasSyncViewModel.applyIgnored` 双路（有 `proposal` 就 `BacklogPlanner.analyze` 重算并回写 `proposed`，只有缓存态则就地过滤）。修后实测 **227 → 226**、查看器 `26/226`。
+- 回收站删除时间：新文件 `ui/screens/RecycleRowLabel.kt`（46 行）`subtitle(sizeText, isVideo, deletedAtMillis, zone)` ⇒ 「`58.55 kB · 视频 · 11-08 07:02`」。**2000 年门槛** `TRUSTED_AFTER_MILLIS = 946_656_000_000L` 挡住 `RecycleBinManager` 迁移旧账本时补的假时间戳（`index + 1` → 1970 年附近），低于门槛只显示尺寸与类型。
+- TDD +9（`ViewerSwipePolicyTest` +2 先红 `Unresolved reference 'initialPage'` / `RecycleRowLabelTest` 新 5 / `BacklogIgnoreTest` +2）：完整 `gate.sh` **PASS 930/0/0/8**、`aapt2` **275/0.54.27**、`两清-r304-远端查看器手势与回收站时间-0.54.27.apk`（69,356,957 B，md5 `d1d5e5dee88c5480b2abb75a81ceed09`）。
+- dexdump（18 dex 全量，口径 = 打印的十六进制原值）：最高 **`DeckScreenKt` 239 不变**（余 16）、`AlbumViewScreenKt` 237、`SwipeableViewerOverlayKt` 121、`RecycleBinScreenKt` 149、`CollectionPagesKt` 83、`QuarantineScreenKt` 86、`ViewerSwipeHints` 20、`RecycleRowLabel` 15、`BacklogKt` 16、`NasSyncViewModel` 40。新符号进包已核（`hidingIgnored` 在 classes5、`RecycleRowLabel` 在 classes8）。⚠️ `AlbumViewScreenKt` 234→237、`CollectionScreenKt` 210→209 两处差异是本轮**未改**的两个文件，来自旧测量偏差，以本轮实测为准。
+- 设备实测（模拟器 275 + **mock NAS**）：NAS 独有上滑金黄「松手移入隔离区」✓ / 下滑灰「松手忽略这一项」→ 出「已忽略 1 项（不再列出）· 恢复」，228→227（修 bug 后 227→226）✓；隔离区上滑红「松手彻底删除」→ mock 上文件真删（PROPFIND **2→1**）✓、下滑蓝「松手下滑还原」→「已还原 1 项」+ MOVE 回原路径 + **查看器自动收起** ✓；回收站列表浅/深双主题读到「`58.55 kB · 视频 · 11-08 07:02`」，无截断 ✓；FATAL/ANR **0**；验完主题还原 `LIGHT`。
+- **未验（如实标注）**：① **大小不同页**（模拟器 `0 项 · 已熔断`，只有同款代码对照）② **NAS 独有上滑隔离的实际执行**（mock 名字与手机侧零匹配 ⇒ `matchRate 0 < 0.8` ⇒ `canCleanUp=false` ⇒ 按既有安全设计不出提示条，非 bug）③ 真机侧全部未验（仍 262 离线）⇒ ①② 挂 **B7**。
+- 环境插曲：模拟器三次 **SIGSEGV（exit 139）**，统一模式「一进设置页/图库就崩」，日志 `Failed to load opengl32sw` + `UpdateLayeredWindowIndirect failed` ⇒ 崩在宿主窗口合成路径，与业务代码无关；改 **`-no-window`** 启动后整轮无崩溃，**未 wipe-data**。
+- 红线：NAS 侧写操作**全部打在 mock NAS**（`tools/mock-nas`），没连真 NAS、没碰真机照片；`shared_prefs/liangqing-nas.xml` 未 cat。
+- 剩余挂账：U2（真机 gfxinfo 基线）、`LqColor` token 化、r300 大图清晰度仍未目视、A3 / §0.4 #3#6#7#9#10 等拍板、**B1 真机补装 275**（263–275 全未装）。
+
+**✅ r303：浏览页滚动条随页同步 + 行程端点落首/末行中线 + 切换图标收敛，出货 274 / 0.54.26-liangqing**
 - 来路：用户一条消息四项 UI 报障。开工基线 HEAD `8d65ecb`、273/0.54.25、GATE 914/0/0/8。
 - 图标：`ViewModeToggle(iconSize: Dp = 20.dp)`，`ModeIcon` 在 `iconSize × 0.83` 内盒绘制（Material 字形自带光学留白）；点击区仍 34dp；**7 页共用一处改，无调用点传参**。相册页先试 24dp（实测 52px）仍大于「⋯」41px ⇒ 回落 20dp。
 - 滚动条：新增 `ScrollbarProgress.fraction(firstIndex, firstOffsetPx, itemHeightPx, total, visible)`，分母 `total - visible`（滚到底时 `firstVisible == total - visible`，拇指末端才对齐末行），`itemHeight<=0`/`total<=visible` 归零；`MonthTimelineRail` 增 `progress`，拇指位移走 `Modifier.offset { IntOffset(0, (track*frac).roundToInt()) }` —— **layout 阶段**读状态，逐帧跟手（拖动时 `dragFrac` 仍抢占）；`AlbumViewScreen` 的 `railItemHeightPx` 取 key 以 `t-` 开头的项（绕开矮的分组标题 `h-*`），rail padding 改「内容 padding + 半行高」。

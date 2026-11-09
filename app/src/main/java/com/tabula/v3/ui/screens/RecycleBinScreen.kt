@@ -834,8 +834,13 @@ private fun RecycleListRow(
                 maxLines = 1
             )
             Text(
-                android.text.format.Formatter.formatFileSize(context, image.size) +
-                    " · " + (if (image.isVideo) "视频" else "照片"),
+                // r304（用户 2026-11-09 拍板）：补「删除时间」，字段组合向 NAS 清单的
+                // 「… · 大小 · 时间」靠。老账本迁移补的假时间戳（index+1）由纯函数挡掉。
+                RecycleRowLabel.subtitle(
+                    sizeText = android.text.format.Formatter.formatFileSize(context, image.size),
+                    isVideo = image.isVideo,
+                    deletedAtMillis = image.deletedAt
+                ),
                 color = secondaryTextColor,
                 fontSize = LqFont.Caption,
                 maxLines = 1

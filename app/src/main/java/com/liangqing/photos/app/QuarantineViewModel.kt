@@ -150,7 +150,9 @@ class QuarantineViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
-    /** 批量彻底删除。调用方必须先做二次确认 —— 这里没有撤销。 */
+    /** 批量彻底删除。调用方必须先做二次确认 —— 这里没有撤销。
+     *  ⚠️ r304 例外：查看器「上滑 = 彻底删除」是用户 2026-11-09 明确拍板的**松手即删、不加确认框**，
+     *  护栏只有 180px 阈值 + 红色提示条。别按「批量删除有确认框」的直觉把它补回去。 */
     fun deleteMany(items: List<QuarantinedItem>) {
         val root = root() ?: run { state = QuarantineUiState.MissingConfiguration; return }
         if (items.isEmpty() || working) return

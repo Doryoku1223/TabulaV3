@@ -62,6 +62,7 @@ import com.tabula.v3.ui.components.ShareIntents
 import com.tabula.v3.ui.components.rememberShareLauncher
 import com.tabula.v3.ui.components.SwipeableViewerOverlay
 import com.tabula.v3.ui.components.SwipeableViewerState
+import com.tabula.v3.ui.components.ViewerSwipeHints
 import com.tabula.v3.ui.theme.TabulaColors
 import java.time.Instant
 import java.time.ZoneId
@@ -94,6 +95,13 @@ fun NasOnlyCollectionScreen(onBack: () -> Unit) {
     val items = backlog?.nasOnly.orEmpty()
     var viewing by remember { mutableStateOf<NasOnlyItem?>(null) }
     var viewingRect by remember { mutableStateOf(com.tabula.v3.ui.components.SourceRect()) }
+    // r304（用户拍板）：查看器里上滑隔离 / 下滑忽略掉的那一项先从本页列表摘除 ——
+    // 隔离会触发一次重扫（有延迟），不能让用户看着画面以为没生效。
+    var viewerRemovedKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
+    val viewerItems = items.filter { it.identity.key !in viewerRemovedKeys }
+    // 熔断（backlog.canCleanUp = false）时不给隔离手势：回调传 null ⇒ 提示条也不出现，
+    // 与批量条里「隔离」按钮的 canCleanUp 门控同一套口径。
+    val canIsolateHere = backlog?.canCleanUp == true
 
     val byId = remember(items) { items.associateBy { it.identity.key } }
     val nasLive = rememberNasLiveResolver()
@@ -187,9 +195,9 @@ fun NasOnlyCollectionScreen(onBack: () -> Unit) {
         SwipeableViewerOverlay(
             viewerState = SwipeableViewerState(
                 images = emptyList(),
-                initialIndex = items.indexOfFirst { it.identity.key == item.identity.key }.coerceAtLeast(0),
+                initialIndex = viewerItems.indexOfFirst { it.identity.key == item.identity.key }.coerceAtLeast(0),
                 sourceRect = viewingRect,
-                remoteItems = items.map { entry ->
+                remoteItems = viewerItems.map { entry ->
                     val path = entry.paths.firstOrNull()
                     val name = entry.identity.key.substringBeforeLast('@')
                     val url = path?.let { vm.urlFor(it) } ?: ""
@@ -209,7 +217,22 @@ fun NasOnlyCollectionScreen(onBack: () -> Unit) {
                     )
                 }
             ),
-            onDismiss = { viewing = null }
+            onDismiss = { viewing = null },
+            // r304（用户 2026-11-09 拍板）：上滑 = 移入隔离区（可还原），下滑 = 忽略（放行）。
+            // 隔离：与批量条「隔离」同一个 vm.cleanBacklog(setOf(key))，会触发重扫；
+            // 忽略：与批量条「忽略」同一个 vm.ignoreIdentities，NAS 同步页可一键恢复；
+            // 熔断时 onDeleteEntry 传 null ⇒ 上滑不出提示条，与批量条的 canCleanUp 门控一致。
+            swipeHints = ViewerSwipeHints.NasQuarantine,
+            onDeleteEntry = if (canIsolateHere) {
+                { entry: RemoteViewerEntry ->
+                    vm.cleanBacklog(setOf(entry.key))
+                    viewerRemovedKeys = viewerRemovedKeys + entry.key
+                }
+            } else null,
+            onClassifyEntry = { entry ->
+                vm.ignoreIdentities(setOf(entry.key))
+                viewerRemovedKeys = viewerRemovedKeys + entry.key
+            }
         )
     }
 }
@@ -499,6 +522,11 @@ fun SizeMismatchCollectionScreen(
     val items = backlog?.sizeMismatch.orEmpty()
     var viewing by remember { mutableStateOf<SizeMismatchItem?>(null) }
     var viewingRect by remember { mutableStateOf(com.tabula.v3.ui.components.SourceRect()) }
+    // r304（用户拍板）：与 NAS 独有同款 —— 上滑把 NAS 那份移入隔离区、下滑忽略整组。
+    // 本页一组两副本，身份键是「nasKey|phoneKey」，摘除时用同一个复合键。
+    var viewerRemovedKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
+    val viewerItems = items.filter { it.nasIdentity.key + "|" + it.phoneIdentity.key !in viewerRemovedKeys }
+    val canIsolateHere = backlog?.canCleanUp == true
 
     val byId = remember(items) { items.associateBy { it.nasIdentity.key + "|" + it.phoneIdentity.key } }
     val nasLive = rememberNasLiveResolver()
@@ -572,11 +600,11 @@ fun SizeMismatchCollectionScreen(
         SwipeableViewerOverlay(
             viewerState = SwipeableViewerState(
                 images = emptyList(),
-                initialIndex = items.indexOfFirst {
+                initialIndex = viewerItems.indexOfFirst {
                     it.nasIdentity.key == item.nasIdentity.key && it.phoneIdentity.key == item.phoneIdentity.key
                 }.coerceAtLeast(0),
                 sourceRect = viewingRect,
-                remoteItems = items.map { entry ->
+                remoteItems = viewerItems.map { entry ->
                     val path = entry.nasPaths.firstOrNull()
                     val url = path?.let { vm.urlFor(it) } ?: ""
                     RemoteViewerEntry(
@@ -596,7 +624,20 @@ fun SizeMismatchCollectionScreen(
                     )
                 }
             ),
-            onDismiss = { viewing = null }
+            onDismiss = { viewing = null },
+            // r304（用户拍板）：上滑把 NAS 上的旧版本移入隔离区（手机那份不动），下滑忽略整组。
+            // 键是「nasKey|phoneKey」复合键：摘除和身份比对必须两边一致，否则会留下半组。
+            swipeHints = ViewerSwipeHints.NasQuarantine,
+            onDeleteEntry = if (canIsolateHere) {
+                { entry: RemoteViewerEntry ->
+                    vm.cleanBacklog(setOf(entry.key.substringBefore('|')))
+                    viewerRemovedKeys = viewerRemovedKeys + entry.key
+                }
+            } else null,
+            onClassifyEntry = { entry ->
+                vm.ignoreIdentities(setOf(entry.key.substringBefore('|')))
+                viewerRemovedKeys = viewerRemovedKeys + entry.key
+            }
         )
     }
 }

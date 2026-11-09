@@ -191,7 +191,12 @@ fun SwipeableViewerOverlay(
      * 走远端管线没有 ImageFile，删除/归类以 RemoteViewerEntry 报给调用方再各自落地。
      */
     onDeleteEntry: ((RemoteViewerEntry) -> Unit)? = null,
-    onClassifyEntry: ((RemoteViewerEntry) -> Unit)? = null
+    onClassifyEntry: ((RemoteViewerEntry) -> Unit)? = null,
+    /**
+     * r304：上下滑提示条的文案 / 配色 / 图标。默认沿用本机页老观感（移入回收站 / 归类到图集）；
+     * 远端三页传 [ViewerSwipeHints.NasQuarantine] 或 [ViewerSwipeHints.Quarantine]。
+     */
+    swipeHints: ViewerSwipeHints = ViewerSwipeHints.Local
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -203,6 +208,14 @@ fun SwipeableViewerOverlay(
     val initialIndex = viewerState.initialIndex
     // 统一序列：本地在前、远端在后（调用方一次只传一种，这里只为取页写法统一）。
     val totalCount = images.size + remoteItems.size
+
+    // r304：远端页在查看器里把最后一项隔离 / 忽略 / 删除 / 还原掉之后，列表会变空。
+    // 空列表继续渲染只剩一副黑壳，而旧写法 `initialIndex.coerceIn(0, total - 1)` 在
+    // total = 0 时是空区间（直接抛 IllegalArgumentException）⇒ 这里直接收起回列表。
+    if (totalCount == 0) {
+        LaunchedEffect(Unit) { onDismiss() }
+        return
+    }
     fun isRemotePage(pageIndex: Int) = pageIndex >= images.size
     fun remoteItemAt(pageIndex: Int): RemoteViewerEntry? =
         remoteItems.getOrNull(pageIndex - images.size)
@@ -229,7 +242,7 @@ fun SwipeableViewerOverlay(
 
     // Pager 状态 - 用于滑动切换图片
     val pagerState = rememberPagerState(
-        initialPage = initialIndex.coerceIn(0, totalCount - 1),
+        initialPage = ViewerSwipePolicy.initialPage(initialIndex, totalCount),
         pageCount = { totalCount }
     )
     
@@ -727,19 +740,19 @@ fun SwipeableViewerOverlay(
                         .padding(top = 24.dp)
                         .graphicsLayer { alpha = upProgress }
                         .clip(RoundedCornerShape(20.dp))
-                        .background(Color(0xFF34C759).copy(alpha = 0.85f))
+                        .background(swipeHints.upTint.copy(alpha = 0.85f))
                         .padding(horizontal = 14.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Icon(
-                        Icons.Filled.Delete,
+                        swipeHints.upIcon,
                         contentDescription = null,
                         tint = Color.White,
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
-                        "松手移入回收站",
+                        swipeHints.upText,
                         color = Color.White,
                         fontSize = LqFont.Caption,
                         fontWeight = FontWeight.Medium
@@ -754,19 +767,19 @@ fun SwipeableViewerOverlay(
                         .padding(bottom = 120.dp)
                         .graphicsLayer { alpha = downProgress }
                         .clip(RoundedCornerShape(20.dp))
-                        .background(LqColor.AccentBlue.copy(alpha = 0.85f))
+                        .background(swipeHints.downTint.copy(alpha = 0.85f))
                         .padding(horizontal = 14.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Icon(
-                        Icons.Filled.Create,
+                        swipeHints.downIcon,
                         contentDescription = null,
                         tint = Color.White,
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
-                        "松手选择图集归类",
+                        swipeHints.downText,
                         color = Color.White,
                         fontSize = LqFont.Caption,
                         fontWeight = FontWeight.Medium

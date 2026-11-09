@@ -6338,3 +6338,92 @@ dump 读到「全局 / 图集 / 时间 / NAS / 筛选 / 已扫 13325 项 / 重�
 **红线**：未连 NAS、未碰真机照片、未改账本/偏好、模拟器未 `-wipe-data`。
 
 **剩余挂账**：`CollectionScreen`（NAS 四清单/隔离区）的 `railProgress` **无设备目视**（模拟器该清单 0 项）；真机仍 262（263–274 未装）；U2/U4/`LqColor` 照旧。
+
+## 304（2026-11-09）r304 / 远端查看器手势接线 + 回收站列表补删除时间（275/0.54.27-liangqing）
+
+**来路**：用户回归一句「这个项目回来了，请仔细阅读相关文档，然后继续。」⇒ 按 HANDOFF §0.1 欠账优先级取**唯一可落地的一项**：U4 远端查看器手势（真机仍 262 离线 ⇒ B1 补装做不了；U2 要真机 `dumpsys gfxinfo` 基线 ⇒ 做不了；`LqColor` 全页 token 化要逐页回归、代价大 ⇒ 排后）。r298 文末第 8 项已把接线点查清（提示条文案写死在 `SwipeableViewerOverlay.kt:742/:769`，四页里只有「手机独有」传了回调）。开工基线 HEAD `b61aa41`、274/0.54.26、GATE 921/0/0/8。
+
+**开工前三问（按用户立的硬规矩：跨页面一致性做不到统一要问、不可逆动作不许裸做）**，`AskUserQuestion` 全部拿到拍板：
+1. **远端「下滑」到底等于什么？** → 用户选「**忽略 / 放行**」（不是"恢复"：远端条目没有本地副本，恢复无意义）。落点 `NasSyncViewModel.ignoreIdentities`（写偏好 + 从清单剔除）。
+2. **隔离区上滑删除要不要二次确认？** → 用户选「**松手即删**」，不加确认框（隔离区本身就是回收站，且旁边批量删除另有确认）。已在 `QuarantineScreen.kt` 注释里写明「别按批量删除的直觉加回确认框」。
+3. **回收站列表副标题要不要补删除时间？** → 用户选「**补删除时间**」。落点 `RecycleListRow`。
+
+**改动 1 · 提示条参数化（新文件 `ui/components/ViewerSwipeHints.kt`，68 行）**
+r298 查到的硬伤：上下两条提示条的文案 / 配色 / 图标**全部写死在** `SwipeableViewerOverlay` 内部，语义恒为「移入回收站 / 选择图集归类」，要把远端表达成「隔离 / 忽略 / 彻底删除 / 还原」必须先把这套表达抽出来。
+```kotlin
+data class ViewerSwipeHints(
+    val upText: String,   val upTint: Color, val upIcon: ImageVector,
+    val downText: String, val downTint: Color, val downIcon: ImageVector
+) {
+    companion object {
+        val Local        = ViewerSwipeHints("松手移入回收站", Color(0xFF34C759), Icons.Filled.Delete,
+                                            "松手选择图集归类", LqColor.AccentBlue, Icons.Filled.Create)
+        val NasQuarantine = ViewerSwipeHints("松手移入隔离区", TabulaColors.EyeGold, Icons.Outlined.Inventory2,
+                                            "松手忽略这一项", Color(0xFF8E8E93), Icons.Outlined.Block)
+        val Quarantine   = ViewerSwipeHints("松手彻底删除", TabulaColors.DangerRed, Icons.Filled.Delete,
+                                            "松手下滑还原", LqColor.AccentBlue, Icons.Outlined.Restore)
+    }
+}
+```
+- `SwipeableViewerOverlay` 增 `swipeHints: ViewerSwipeHints = ViewerSwipeHints.Local`（`:199`），默认值 = 原写死效果 ⇒ **手机独有 / 手机图集等既有 7 个调用点零改动、观感逐像素不变**。
+- 两处提示条改读 `swipeHints.upTint/upIcon/upText`（`:743/:749/:755`）与 `downTint/downIcon/downText`（`:770/:776/:782`）。
+- 图标只用 `material3` 核心集（项目**无** `material-icons-extended`）：`Inventory2` / `Block` / `Restore` / `Delete` / `Create` 全部实测可解析。
+
+**改动 2 · 四页接线（含 `viewerRemovedKeys` 乐观剔除）**
+| 页面 | 文件:行 | 上滑 | 下滑 |
+|---|---|---|---|
+| NAS 独有 | `CollectionPages.kt:225` | `NasQuarantine` → `cleanBacklog(setOf(key))` | → `ignoreIdentities(setOf(key))` |
+| 大小不同 | `CollectionPages.kt:630` | `NasQuarantine` → `cleanBacklog`（键取 `substringBefore('|')`） | → `ignoreIdentities`（同上） |
+| 隔离区 | `QuarantineScreen.kt:237` | `Quarantine` → `deleteMany(listOf(it))` | → `restoreMany(listOf(it))` |
+| 手机独有 | 未动 | `Local`（默认值） | `Local`（默认值） |
+
+- 键的差异：独有页用 `identity.key`；大小不同页是**复合键** `"nasKey|phoneKey"`（`viewerItems` 在 `:528` 用同法拼），回调里必须 `substringBefore('|')` 才能命中后端。
+- **熔断门控沿用既有安全设计**：`onDeleteEntry = if (canIsolateHere) {...} else null`（`canIsolateHere = backlog?.canCleanUp == true`）。`canCleanUp=false` 时**不上滑出提示条**，与批量条的 `canCleanUp` 门控、与 `BacklogBlock` 三态熔断完全一致 —— 不是本轮新加的判断，是把查看器接到同一根闸上。
+- `viewerRemovedKeys` 是**乐观剔除**（回调解完立刻把键塞进集合、查看器列表与宫格同时少一项），失败由后端 Toast 兜；与手机独有页 r264 起的做法同款。
+
+**改动 3 · 顺手修掉一段空区间崩溃隐患（自己读代码发现，非用户报）**
+`rememberPagerState(initialPage = index.coerceIn(0, total - 1))`：远端列表被逐项处置空后 `total = 0` ⇒ `coerceIn(0, -1)` 是**空区间**，抛 `IllegalArgumentException` 直接崩。
+- 抽纯函数 `ViewerSwipePolicy.initialPage(index, total)`：`total <= 0` 回 `0`，否则 `index.coerceIn(0, total - 1)`。
+- 组件层再加一道**零条目守卫**（`:215`）：`totalCount == 0` 时 `LaunchedEffect { onDismiss() }` 后 `return` —— 列表删空应该是「自动收起回列表」，不是留一个黑壳。
+- 设备实证：隔离区删掉最后一项后查看器**自动收起**、同时 Grid 变「隔离区是空的」，无崩溃。
+
+**改动 4 · 修一个长期存在、与手势无关的真 bug（设备实测揪出来的）**
+首版接线后实测：NAS 独有页下滑忽略，Toast 说「已忽略 1 项」，**清单 228 项纹丝不动**。
+根因：`NasSyncViewModel.currentBacklog` 的优先级链是 `proposed?.backlog` → `state.Planned` → …，而 `ignoreIdentities` / `clearIgnoredIdentities` 只改了 `state`（`state = current.copy(backlog = ...)`），**`proposed` 那份快照没动** ⇒ 读回来还是旧清单。这个 bug 从 `ignoreIdentities` 落地起就在，只是此前没有从查看器触发的入口、没人撞上。
+- 新增纯函数 `BacklogReport.hidingIgnored(ignored)`（`sync/Backlog.kt`）：就地过滤 `nasOnly` / `phoneOnly` / `sizeMismatch`（复合键两边都比），并同步下调 `phoneOnlyCount`；过滤后条数没变化就原样返回（不白造对象）。
+- `NasSyncViewModel` 抽 `applyIgnored(ignored)` 双路：有 `proposal` ⇒ `BacklogPlanner.analyze(observed, policy, ignored)` 重算并**回写 `proposed`** 同时刷 `state`；只有缓存态 ⇒ `hidingIgnored` 就地过滤。两个公开函数都走它。
+- 修复后实测：227 → **226**，查看器页码同步变 `26/226`，宫格与查看器一致。
+
+**改动 5 · 回收站列表副标题补删除时间**
+`RecycleListRow` 原副标题是 `"$sizeText · 照片/视频"` 直接拼。
+- 新增纯函数 `RecycleRowLabel.subtitle(sizeText, isVideo, deletedAtMillis, zone)`（`ui/screens/RecycleRowLabel.kt`，46 行）：`"$sizeText · $kind · MM-dd HH:mm"`。
+- **为什么要有 2000 年这条门槛**：`RecycleBinManager` 迁移旧账本时给缺 `deletedAt` 的条目补的是 `index + 1`（假时间戳，1970 年附近），直接格式化会显示「01-01 08:00」这种胡话 ⇒ `TRUSTED_AFTER_MILLIS = 946_656_000_000L`（2000-01-01 00:00 +08）以下**只显示尺寸与类型**，不显示时间。
+- 视频判断走 `image.isVideo`，跟回收站既有口径一致。
+
+**TDD（+9 条，先红后绿）**
+- `ViewerSwipePolicyTest` +2：`空列表的初始页回 0 而不是抛异常`、`初始页越界要夹回合法区间`（先红：`Unresolved reference 'initialPage'`）。
+- `RecycleRowLabelTest`（新，5 条）：照片/视频措辞、时间格式补零、`2000-01-01` 门槛上下分开处理、迁移补的假时间戳不显示时间、两千年这条线本身算可信。（毫秒值用 python 现取：`1794117480000` / `1767294240000` / `946656000000`，不手算。）
+- `BacklogIgnoreTest` +2：`hidingIgnoredFiltersExistingReportWithoutReplanning`、`hidingIgnoredKeepsReportWhenNothingMatches`。
+
+**门禁 / 产物**：完整 `gate.sh` **PASS 930/0/0/8**（921 + 9）、`aapt2 dump badging` 包内 **275 / 0.54.27-liangqing**、根目录 `两清-r304-远端查看器手势与回收站时间-0.54.27.apk`（**69,356,957 B**，md5 `d1d5e5dee88c5480b2abb75a81ceed09`，旧包一律不删）。
+
+**dexdump（本轮全量重跑，18 dex；口径 = dexdump 打印的十六进制原值）**：最高仍 **`DeckScreenKt` 239**（余 16，未上涨）、`AlbumViewScreenKt` **237**、`DeckGalleryGridKt` 223、`CollectionScreenKt` 209、`SwipeableViewerOverlayKt` **121**、`RecycleBinScreenKt` 149、`CollectionPagesKt` **83**、`QuarantineScreenKt` **86**、新文件 `ViewerSwipeHints` **20**、`RecycleRowLabel` **15**、`BacklogKt` **16**、`NasSyncViewModel` **40**。新符号进包已核对：`hidingIgnored` 在 `classes5.dex`、`RecycleRowLabel` 在 `classes8.dex`。⚠️ 与 r303 记载对照：`AlbumViewScreenKt` 234→237、`CollectionScreenKt` 210→209，两处均**本轮未改这两个文件**，差异来自版本推进（r303 那条记录是旧测量），**以本轮实测为准**。
+
+**设备实测（模拟器 `tdashcam_phone` · 275 · mock NAS `node tools/mock-nas/server.mjs 8645`）**
+- **NAS 独有 · 上滑**：金黄提示条「**松手移入隔离区**」+ `Inventory2` 图标（截图 `.shots/r304_nas_only_up.png`）✓
+- **NAS 独有 · 下滑**：灰提示条「**松手忽略这一项**」+ `Block` 图标；松手后页面出「已忽略 1 项（不再列出）· 恢复」，计数 **228 → 227**；修完改动 4 后重测 **227 → 226**、查看器页码 `26/226` ✓
+- **隔离区 · 上滑**：红提示条「**松手彻底删除**」；松手后 mock NAS 上文件**真删**（PROPFIND 计数 **2 → 1**）✓
+- **隔离区 · 下滑**：蓝提示条「**松手下滑还原**」；松手后出「已还原 1 项」，文件 MOVE 回 `originalPath` 语义路径，**查看器自动收起**、页面变「隔离区是空的」✓（正是改动 3 的零条目守卫）
+- **回收站列表**：浅 + 深双主题读到「`58.55 kB · 视频 · 11-08 07:02`」「`414 B · 照片 · 11-06 15:05`」，卡片宽度够、无截断（`.shots/r304_recycle_list_light.png` / `r304_recycle_list_dark.png`）✓
+- `FATAL EXCEPTION` / `ANR in com.liangqing` 全程 **0**；验完主题已还原 `LIGHT`。
+
+**⚠️ 未验项（如实标注）**
+1. **大小不同页**：模拟器该清单 `0 项 · 已熔断` ⇒ 进不去、无目视证据。代码与 NAS 独有页**同款**（`canIsolateHere` 门控 + 复合键 `substringBefore('|')`），但只有代码对照。
+2. **NAS 独有「上滑隔离」的实际执行**：mock 的 228 个文件名与手机侧零匹配 ⇒ `matchRate 0 < 0.8` ⇒ `canCleanUp = false` ⇒ `onDeleteEntry = null` ⇒ 提示条按设计不画。判定为**既有安全设计、非 bug**；隔离区那条链路（真删 + 还原）是在隔离区页验通的。
+3. 真机侧全部未验（真机仍 262 离线）。
+
+**红线**：所有 NAS 侧写操作都打在 **mock NAS**（`tools/mock-nas`）上，**没连真 NAS、没碰真机照片**；模拟器未 `-wipe-data`；`shared_prefs/liangqing-nas.xml` 未 cat。
+
+**环境插曲（记录给下一手）**：模拟器本轮三次 **SIGSEGV（exit 139）**，模式统一为「一进设置页/图库就崩」，日志是 `Critical: Failed to load opengl32sw` + `UpdateLayeredWindowIndirect failed` + `Warning: Software OpenGL failed. Falling back to system OpenGL` ⇒ 崩在**宿主窗口合成路径**，与业务代码无关。改用 **`-no-window`** 启动后整轮再没崩（数据、偏好、账本全在，未 wipe-data）。若再遇，先 `-no-window` 或 `-gpu swiftshader_indirect`，别怀疑代码。
+
+**剩余挂账**：U4 **已销账**（尺寸不同页待真机补验）；U2 图库进浏览页卡顿（需真机 `gfxinfo` 基线）；`LqColor` 全页 token 化（基准「以多数页为准」已拍板）；r300 大图清晰度仍未目视；A3 / A5 / A6 / §0.4 #3#6#7#9#10 等拍板；**B1 真机补装 275**（263–275 全未装）。

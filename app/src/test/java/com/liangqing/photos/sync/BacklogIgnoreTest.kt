@@ -65,4 +65,32 @@ class BacklogIgnoreTest {
 
         assertEquals(full.nasOnly.size, filtered.nasOnly.size)
     }
+
+    /**
+     * r304：缓存态（`restoreCachedBacklog` 造的 Planned，`proposed == null`）没有 `observed`，
+     * 忽略只能对现有报告做过滤。这条钉住「过滤口径与 analyze 的 ignored 一致」。
+     */
+    @Test
+    fun hidingIgnoredFiltersExistingReportWithoutReplanning() {
+        val observed = observed(nas = listOf("a.jpg", "b.jpg", "c.jpg"), phone = listOf("a.jpg"))
+        val full = BacklogPlanner.analyze(observed, Fixtures.phoneOnly())
+        assertEquals(2, full.nasOnly.size)
+
+        val hidden = full.hidingIgnored(setOf(Fixtures.identity("b.jpg").key))
+
+        assertEquals(1, hidden.nasOnly.size)
+        // 对齐统计不许被忽略名单美化（与 analyze 那条同口径）。
+        assertEquals(full.alignedCount, hidden.alignedCount)
+        assertEquals(full.nasTotal, hidden.nasTotal)
+        assertEquals(full.phoneTotal, hidden.phoneTotal)
+    }
+
+    @Test
+    fun hidingIgnoredKeepsReportWhenNothingMatches() {
+        val observed = observed(nas = listOf("a.jpg", "b.jpg"), phone = listOf("a.jpg"))
+        val full = BacklogPlanner.analyze(observed, Fixtures.phoneOnly())
+
+        assertEquals(full, full.hidingIgnored(setOf(Fixtures.identity("zzz.jpg").key)))
+        assertEquals(full, full.hidingIgnored(emptySet()))
+    }
 }

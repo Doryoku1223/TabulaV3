@@ -23,6 +23,7 @@ import com.liangqing.photos.sync.BacklogReport
 import com.liangqing.photos.sync.PhoneDeletion
 import com.liangqing.photos.sync.SyncExecutor
 import com.liangqing.photos.sync.SyncPolicy
+import com.liangqing.photos.sync.hidingIgnored
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -891,21 +892,43 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
      */
     fun ignoreIdentities(identityKeys: Set<String>) {
         if (identityKeys.isEmpty()) return
-        preferences.ignoredIdentities = preferences.ignoredIdentities + identityKeys
-        // 立刻重算报告，避免用户以为点了没反应（重新扫描也省了）。
-        val proposal = proposed ?: return
-        state = proposal.copy(backlog = com.liangqing.photos.sync.BacklogPlanner.analyze(
-            proposal.observed, policy, preferences.ignoredIdentities
-        )).planned()
+        val merged = preferences.ignoredIdentities + identityKeys
+        preferences.ignoredIdentities = merged
+        applyIgnored(merged)
     }
 
     /** 清空忽略名单：让所有差异重新出现。 */
     fun clearIgnoredIdentities() {
         preferences.ignoredIdentities = emptySet()
-        val proposal = proposed ?: return
-        state = proposal.copy(backlog = com.liangqing.photos.sync.BacklogPlanner.analyze(
-            proposal.observed, policy, emptySet()
-        )).planned()
+        applyIgnored(emptySet())
+    }
+
+    /**
+     * r304：把忽略名单落到**两处**，不只是 `state`。
+     *
+     * `currentBacklog` 的第一优先级是 `proposed?.backlog`，以前这里只更新 `state`
+     * ⇒ 界面「已忽略 N 项」的计数涨了、清单数量却纹丝不动（设备实测 228 项不变）。
+     *
+     * - 有 `proposed`（本次会话刚扫过）：重新 analyze，proposed 与 state 一起换。
+     * - 只有缓存态（`restoreCachedBacklog` 造的 Planned，`proposed == null`）：没有 `observed`
+     *   可以重算，按同一口径过滤现有报告（[com.liangqing.photos.sync.hidingIgnored]）。
+     */
+    private fun applyIgnored(ignored: Set<String>) {
+        val proposal = proposed
+        if (proposal != null) {
+            val refreshed = proposal.copy(
+                backlog = com.liangqing.photos.sync.BacklogPlanner.analyze(
+                    proposal.observed, policy, ignored
+                )
+            )
+            proposed = refreshed
+            state = refreshed.planned()
+            return
+        }
+        val current = state
+        if (current is SyncUiState.Planned) {
+            state = current.copy(backlog = current.backlog.hidingIgnored(ignored))
+        }
     }
 
     val ignoredCount: Int get() = preferences.ignoredIdentities.size

@@ -75,4 +75,18 @@ class ViewerSwipePolicyTest {
         assertFalse(ViewerSwipePolicy.shouldAct(-200f, 180f))
         assertTrue(ViewerSwipePolicy.shouldAct(200f, 100f))
     }
+
+    // r304：远端页在查看器里处置完最后一项时，列表会变空 ——
+    // 旧写法 initialIndex.coerceIn(0, total - 1) 在 total = 0 时是 coerceIn(0, -1)，
+    // 空区间直接抛 IllegalArgumentException（崩溃）。这条钉住「空列表给 0，不崩」。
+    @Test fun `空列表的初始页回 0 而不是抛异常`() {
+        assertEquals(0, ViewerSwipePolicy.initialPage(0, 0))
+        assertEquals(0, ViewerSwipePolicy.initialPage(3, 0))
+    }
+
+    @Test fun `初始页越界要夹回合法区间`() {
+        assertEquals(0, ViewerSwipePolicy.initialPage(-1, 5))
+        assertEquals(4, ViewerSwipePolicy.initialPage(9, 5))
+        assertEquals(2, ViewerSwipePolicy.initialPage(2, 5))
+    }
 }

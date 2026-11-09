@@ -41,4 +41,14 @@ object ViewerSwipePolicy {
     /** 过阈值且垂直主导才真的处置；横向翻页不该被误判成删除。 */
     fun shouldAct(totalY: Float, totalX: Float): Boolean =
         abs(totalY) > THRESHOLD_PX && abs(totalY) > abs(totalX) * 1.2f
+
+    /**
+     * r304：查看器的初始页。
+     *
+     * 以前调用方自己写 `initialIndex.coerceIn(0, totalCount - 1)`，`totalCount = 0` 时
+     * 变成 `coerceIn(0, -1)` —— Kotlin 的空区间会直接抛 `IllegalArgumentException`。
+     * 远端页在查看器里把**最后一项**隔离/忽略/删除掉之后列表就会变空，这条路径不再是理论问题。
+     */
+    fun initialPage(index: Int, total: Int): Int =
+        if (total <= 0) 0 else index.coerceIn(0, total - 1)
 }

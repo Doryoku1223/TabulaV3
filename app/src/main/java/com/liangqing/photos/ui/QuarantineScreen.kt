@@ -56,6 +56,7 @@ import com.tabula.v3.ui.components.RemoteViewerEntry
 import com.tabula.v3.ui.components.BatchActionItem
 import com.tabula.v3.ui.components.SwipeableViewerOverlay
 import com.tabula.v3.ui.components.SwipeableViewerState
+import com.tabula.v3.ui.components.ViewerSwipeHints
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -82,6 +83,9 @@ fun QuarantineScreen(onBack: () -> Unit) {
     var viewing by remember { mutableStateOf<QuarantinedItem?>(null) }
     var viewingRect by remember { mutableStateOf(com.tabula.v3.ui.components.SourceRect()) }
     var pendingDelete by remember { mutableStateOf<List<QuarantinedItem>>(emptyList()) }
+    // r304：查看器里上滑删除 / 下滑还原掉的条目，先从查看器序列里摘除 ——
+    // 远端 MOVE/DELETE 有往返，listing 刷新前不能让画面停在已处置的那张上。
+    var viewerRemovedKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
     // 网格里已经解出来的位图复用给查看器，点开立刻有画面
     val frames = remember { androidx.compose.runtime.mutableStateMapOf<String, Bitmap>() }
 
@@ -201,7 +205,7 @@ fun QuarantineScreen(onBack: () -> Unit) {
     // 查看器统一（B1-2）：隔离区从单项 MediaViewerOverlay 切到 SwipeableViewerOverlay 远端分支，
     // 获得与图库一致的左右翻页/页码指示器；网格位图随条目传入当预览。
     viewing?.let { item ->
-        val items = listing?.items.orEmpty()
+        val items = listing?.items.orEmpty().filter { it.path.value !in viewerRemovedKeys }
         val initialIndex = items.indexOfFirst { it.path.value == item.path.value }.coerceAtLeast(0)
         SwipeableViewerOverlay(
             viewerState = SwipeableViewerState(
@@ -225,7 +229,28 @@ fun QuarantineScreen(onBack: () -> Unit) {
                     )
                 }
             ),
-            onDismiss = { viewing = null }
+            onDismiss = { viewing = null },
+            // r304（用户 2026-11-09 拍板）：上滑 = 彻底删除、下滑 = 还原。
+            // ⚠️ 删除是**不可逆**的（NAS 上没有第二层回收站），用户明确选了「松手即删、
+            // 不加二次确认」—— 护栏只有 180px 阈值 + 红色提示条「松手彻底删除」。
+            // 以后要加确认框请先问用户，别按「批量删除有确认框」的直觉改回去。
+            swipeHints = ViewerSwipeHints.Quarantine,
+            onDeleteEntry = { entry ->
+                byId[entry.key]?.let { target ->
+                    if (!vm.working) {
+                        vm.deleteMany(listOf(target))
+                        viewerRemovedKeys = viewerRemovedKeys + entry.key
+                    }
+                }
+            },
+            onClassifyEntry = { entry ->
+                byId[entry.key]?.let { target ->
+                    if (!vm.working) {
+                        vm.restoreMany(listOf(target))
+                        viewerRemovedKeys = viewerRemovedKeys + entry.key
+                    }
+                }
+            }
         )
     }
 

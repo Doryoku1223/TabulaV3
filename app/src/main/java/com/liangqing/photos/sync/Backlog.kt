@@ -66,6 +66,38 @@ data class BacklogReport(
 }
 
 /**
+ * r304：按忽略名单**就地过滤**现有报告，不重算。
+ *
+ * 为什么需要它：`NasSyncViewModel.currentBacklog` 优先读 `proposed?.backlog`，而缓存态
+ * （`restoreCachedBacklog` 造出来的 Planned）根本没有 `proposed`、也就没有 `observed`。
+ * 忽略操作在缓存态下无法重新 analyze，只能对现有报告做同一口径的过滤，
+ * 否则界面表现是「已忽略 N 项」的计数涨了、清单还是原来那些项（r304 设备实测）。
+ *
+ * 口径与 [BacklogPlanner.analyze] 的 `ignored` 完全一致：
+ * - NAS 独有 / 手机独有：按各自身份键过滤
+ * - 大小不同：任一侧身份被忽略就整组隐藏（那组已经没意义了）
+ * - **对齐统计不动**：忽略不允许美化匹配率
+ */
+fun BacklogReport.hidingIgnored(ignored: Set<String>): BacklogReport {
+    if (ignored.isEmpty()) return this
+    val nas = nasOnly.filter { it.identity.key !in ignored }
+    val phone = phoneOnly.filter { it.identity.key !in ignored }
+    val mismatch = sizeMismatch.filter {
+        it.nasIdentity.key !in ignored && it.phoneIdentity.key !in ignored
+    }
+    if (nas.size == nasOnly.size && phone.size == phoneOnly.size && mismatch.size == sizeMismatch.size) {
+        return this
+    }
+    val removedPhone = phoneOnly.size - phone.size
+    return copy(
+        nasOnly = nas,
+        phoneOnly = phone,
+        phoneOnlyCount = (phoneOnlyCount - removedPhone).coerceAtLeast(0),
+        sizeMismatch = mismatch
+    )
+}
+
+/**
  * 纯函数。注意它**不读方向开关** —— 积压不是"镜像删除"，是"承认历史"，
  * 因此 `mirrorOnPhoneDelete` / `mirrorOnNasDelete` 拨到哪边都不改变观测到的分歧。
  */
