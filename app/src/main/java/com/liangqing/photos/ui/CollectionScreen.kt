@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -487,7 +488,15 @@ fun CollectionScreen(
                 Modifier
                     .fillMaxWidth()
                     .height(56.dp)
-                    .padding(horizontal = PageInsets.TOP_BAR_HORIZONTAL)
+                    // r307（用户改口「精确贴图标」+「顶部图标左右一致」+「连可见笔画也要严丝合缝」）：
+                    // 右端不取 8dp。右侧是 34dp ViewModeToggle、ModeIcon 只画 20×0.83=16.6dp，
+                    // 可见笔画距 34dp 盒边 8.7dp ⇒ end = 20 − 8.7 = 11.3dp，笔画右缘才落在 20dp。
+                    // 两端数值不同是**光学补偿**（左右按钮盒 48 vs 34），别为了「对称」改回 8。
+                    // 选择模式那个 Row 右侧是「全选」TextButton，不适用，仍用两端 8dp。
+                    .padding(
+                        start = PageInsets.TOP_BAR_HORIZONTAL,
+                        end = PageInsets.TOP_BAR_END_TOGGLE
+                    )
                     // r294：点顶部固定区回最新（与手机图集页同款，宫格/列表 mode-aware）。
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
@@ -496,7 +505,18 @@ fun CollectionScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, "返回", tint = textColor, modifier = Modifier.size(24.dp))
+                    Icon(
+                        Icons.AutoMirrored.Outlined.ArrowBack,
+                        "返回",
+                        tint = textColor,
+                        // r307 路线 A：Material ArrowBack 的 path 在 24dp viewport 里从 x=4 画到
+                        // x=20，可见笔画比 24dp 图标盒内缩 4dp。用 −4dp offset 正好抵消，
+                        // 让**可见笔画**（不是盒子）落在 20dp，与下方小字、右侧切换图标同线。
+                        // 箭头形状/大小/48dp 点击区一概不变，用户拍板范围只限这 5 页。
+                        modifier = Modifier
+                            .size(24.dp)
+                            .offset(x = PageInsets.ARROW_BACK_OFFSET)
+                    )
                 }
                 Column(Modifier.weight(1f)) {
                     Text(
@@ -533,8 +553,11 @@ fun CollectionScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 // r306（用户报障「顶部小字的左右页边距不统一，和其他组件的边距也没统一」）：
-                // 原来 16dp，比返回箭头字形左缘（20dp）少探 4dp，一屏里出现 16/20 两条线。
-                // 统一取 PageInsets.CONTENT_HORIZONTAL = 20dp，与顶栏两侧图标对齐；
+                // 原来 16dp，比返回箭头图标盒左缘（20dp）少探 4dp，一屏里出现 16/20 两条线。
+                // r307 改口「精确贴图标」+「左右一致」+「连可见笔画也要严丝合缝」：
+                // 顶栏左箭头加 −4dp 抵消 path 内缩、右 end padding 取 11.3dp，
+                // 于是 20dp 这条线同时是「左侧可见笔画 / 右侧可见笔画 / 小字左右缘」。
+                // 取值不变，改的是顶栏那两处，让它真正名副其实。
                 // 四份清单 + 隔离区共用此外壳，改这一处五页同时生效。
                 .padding(horizontal = PageInsets.CONTENT_HORIZONTAL, vertical = 2.dp)
         )

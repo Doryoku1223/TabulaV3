@@ -25,11 +25,15 @@
 - **遗留待拍板 A9**：引导/须知/个性化三页的 `onboardingBackground` 深色仍是 `#1A1A1A`（非纯黑）、`onboardingSheet` `#2D2D2D`，属 r271 有意为之，与「深背景纯黑」相抵 ⇒ 未擅自改。
 - ⚠️ **工具踩坑**：批量替换脚本**必须跳过 `LqColor.kt`**，否则 token 函数体会被换成自递归调用（`fun background(dark) = LqColor.background(dark)`，能编译、一跑就栈溢出）。
 
-## 页面横向边距口径（r306 已统一，2026-11-09）
+## 页面横向边距口径（r306 统一 20dp → r307 升级「可见笔画」口径，2026-11-09）
 - **新增顶栏下方内容（说明文字 / 提示条 / 操作行）一律用 `PageInsets.CONTENT_HORIZONTAL = 20dp`**，别再写字面量。顶栏自身用 `PageInsets.TOP_BAR_HORIZONTAL = 8dp`。文件：`ui/components/PageInsets.kt`，取值被 `PageInsetsTest` 钉死（含 `20 == 8 + (48-24)/2` 几何自洽断言）。
 - **20dp 的来历**：顶栏 8dp + `IconButton(48dp)` 里 24dp 图标居中 ⇒ 图标盒左缘 20dp。回收站原本在返回按钮后多一个 8dp `Spacer`（64dp），r306 已删，三页标题统一到实测 53.5dp。
 - **坑**：`CollectionScreen` 的 `notice` 是调用方传的槽位，改 `subtitle` 必须同时改 7 处 `notice`（隔离区 3 + 清单页 3 + RescanNotice 1），否则同页出现 20/16 两条线。
-- **已知观感差异**：Material 返回箭头笔画在 24dp 盒内还有约 4dp 内缩，所以 20dp 对齐的是图标**盒子**，文字左缘仍比箭头尖端靠左约 4dp。用户拍板就是「左右都 20dp」，要改 24dp 必须先问。
+- ⚠️ **下面这条 r306 结论已被 r307 推翻（别再照办）**：用户撤回「左右都 20dp 图省事」，改选「精确贴图标」+ 追加「顶部图标左右一致、小字也一致」，并拍板**连可见笔画也要严丝合缝**。20dp 不再只是「图标盒」线。
+- **现行口径（照此办）**：`PageInsets` 共 5 个常量 —— `TOP_BAR_HORIZONTAL 8dp` / `CONTENT_HORIZONTAL 20dp` / `TOP_BAR_END_TOGGLE 11.3dp` / `ARROW_BACK_GLYPH_INSET 4dp` / `ARROW_BACK_OFFSET −4dp`。NAS 四清单 + 隔离区（共用 `CollectionScreen` 顶栏）用 `start=8 / end=11.3` + 返回箭头 `−4dp offset`；**其它页顶栏仍两端 8dp**，箭头形状/大小/48dp 点击区不变。
+- **为什么 11.3 / −4**：两端 padding 相同时左右图标盒**恒差 5dp**（`(48−24)/2 − (34−20)/2`，与 padding 无关）；Material `ArrowBack` path 内缩 4dp、`ModeIcon` 画 `20×0.83=16.6dp` 内盒内缩 1.7dp ⇒ 抵消后可见笔画左右都落 20dp。**两端 padding 数值不对称是刻意的光学补偿，别为了「代码对称」把 11.3 改回 8**。
+- **实测（278，浅深逐像素一致）**：箭头可见笔画 54px / 小字 55px（差 1px）；右切换图标 1027px / 小字布局框 1027px（完全相等）。回收站标题仍 147px ⇒ 其它页未误改。
+- **做不到的地方（已问过用户）**：图集页 / 回收站最右图标（"⋯"、定时器）path 内缩各异，**没有跨图标的统一笔画数值** ⇒ 那两页只在图标盒层面 20/20，维持现状。**B9**：选择模式顶栏 `Close` path 内缩 5dp 未抵消（模拟器 0 项熔断、无法实测），动前先问。
 
 ## 模拟器启动参数（2026-11-09 实测更新）
 - 无头跑 UI 回归：**首选 `-no-window -gpu guest`**。`-no-window -gpu swiftshader_indirect` 会随机 `SIGSEGV / exit 139`（崩在宿主 gfxstream 合成路径，与业务代码无关），r304 与 r305 各崩 2 次；换 `-gpu guest` 后整轮稳定（十余分钟、二十余次 screencap+tap 无事故）。

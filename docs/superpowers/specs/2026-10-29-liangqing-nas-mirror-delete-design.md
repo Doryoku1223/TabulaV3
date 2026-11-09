@@ -6587,3 +6587,111 @@ Material 的返回箭头**笔画本身**在 24dp 图标盒里还有约 4dp 内�
 **本轮没做（用户拍板「先不动图库」）**：图库页三处可完善项已写进 HANDOFF §0.2-B8 —— ① 顶栏「图库」左 19.3dp / 设置按钮右 28.7dp，左右差 9.4dp；② 无封面的图集卡片长得一模一样（同款黄底 + 黑勾），7 个图集里 5 个只能靠下面小字区分；③ 「7 个图集」是纯文字、「同步差异 · 10:54 更新」带刷新按钮，两段头右缘与视觉重心不一致。
 
 **红线**：纯布局常量替换，**没碰文件系统 / NAS / 删除逻辑**；`shared_prefs/liangqing-nas.xml` 未 cat；模拟器未 wipe。
+
+
+---
+
+## 307（2026-11-09）r307 / 顶栏左右图标与小字的「可见笔画」严丝合缝（278/0.54.30-liangqing）
+
+**来路**：用户先改口「**改法 1 · 左边 20 / 右边 15 精确 我之前选错了，应该是这个**」（撤回 r306 的「左右都 20dp」），
+紧接着追加「**能不能顶部图标，左右两边的边距都是一致的，下面的小字也是一致的，目前两边边距不统一**」。
+基线 HEAD `54d9cb5`、277/0.54.29、GATE 946/0/0/8。设备当时 `adb devices` 为空（本轮稍后重启模拟器）。
+
+### 一、两句指令互斥，先摊开再问（按硬规矩：方向不明先出效果图，不代选）
+「精确贴图标」= 小字左缘贴左图标 20dp、右缘贴右图标 15dp ⇒ 小字左右**必然不对称**；
+「左右一致」要求两者相等。要同时满足，只能**先把右图标从 15dp 挪到 20dp**，挪完后「精确贴图标」的结果自然就是四条线全 20dp。
+两张效果图：
+- `docs/padding-icon-symmetry-prototype-2026-11-09.html` —— 现状 / 字面改法 1 / 方案③推荐 / 其它页对照，含三方案对比表
+- `docs/padding-glyph-precision-prototype-2026-11-09.html` —— 像素级：现状③ / 路线 A 抵消内缩 / 路线 B 自绘箭头 / 路线 C 目标改 24dp
+
+### 二、几何根因（与 padding 无关，这是 r306 没修好的那一层）
+```
+左（返回）：padding 8 + (IconButton 48 − 图标 24)/2 = 图标盒 20dp
+右（切换）：padding 8 + (点击盒 34 − 图标 20)/2 = 图标盒 15dp
+恒差 = (48−24)/2 − (34−20)/2 = 12 − 7 = 5dp   ← 两端 padding 相同就消不掉
+```
+可见笔画还要再算内缩：Material `ArrowBack` 的 path 在 24dp viewport 里从 x=4 画到 x=20 ⇒ **内缩 4dp**；
+`ModeIcon` 画在 `20dp × 0.83 = 16.6dp` 的 Canvas 里 ⇒ **内缩 1.7dp**。
+⇒ 可见笔画 左 24dp / 右 16.7dp，**差约 7.3dp**（r306 只标记了 4dp，没修）。
+
+**覆盖面复核**（这一步决定了范围）：`ViewModeToggle` 3 个调用点覆盖 7 页，但
+- `CollectionScreen`（NAS 四清单 + 隔离区，5 页）：右侧**只有** 34dp `ViewModeToggle` 收尾 ⇒ 15dp ❌
+- `AlbumViewScreen`（手机图集）：切换图标后面还有 4dp Spacer + 48dp `MoreVert IconButton`，最右 20dp ✅
+- `RecycleBinScreen`（回收站）：切换图标后面还有 48dp 定时器 `IconButton`，最右 20dp ✅
+⇒ **只需改 `CollectionScreen` 一处顶栏，全 App 即统一**。
+
+### 三、四条拍板（两轮 `AskUserQuestion`）
+| # | 问题 | 用户选择 |
+|---|---|---|
+| 1 | 两句互斥，走哪条 | **方案③ 右图标内移 5dp**（非字面改法 1、非改共享按钮 34→44dp） |
+| 2 | 对齐口径 | **连可见笔画也要严丝合缝**（不是只对齐图标盒） |
+| 3 | 实现路线 | **路线 A 抵消内缩**（非自绘箭头、非目标改 24dp） |
+| 4 | 范围 | **只 NAS 清单 5 页**（其它页最右图标 path 内缩各异，无统一数值） |
+
+### 四、实现
+`PageInsets.kt` 新增 3 个常量并**改写 r306 的 KDoc**（旧注释「不要把 end 单独改成 15dp」在新口径下已过时，留着会误导下一手）：
+```kotlin
+val TOP_BAR_END_TOGGLE = 11.3.dp          // 20 − (34 − 20×0.83)/2
+val ARROW_BACK_GLYPH_INSET = 4.dp         // Material path x=4..20，属图标事实
+val ARROW_BACK_OFFSET = (-4).dp           // 正好抵消，让可见笔画落在 20dp
+```
+`CollectionScreen.kt`：
+- 加 `import androidx.compose.foundation.layout.offset`
+- **非选择模式**顶栏 `.padding(horizontal = TOP_BAR_HORIZONTAL)` → `.padding(start = TOP_BAR_HORIZONTAL, end = TOP_BAR_END_TOGGLE)`
+- 返回箭头 `Modifier.size(24.dp).offset(x = PageInsets.ARROW_BACK_OFFSET)` —— **形状 / 大小 / 48dp 点击区一概不变**
+- `subtitle` 的 `CONTENT_HORIZONTAL = 20.dp` **取值不变**，只更新注释（20dp 现在是「可见笔画」线，不再只是图标盒线）
+- **选择模式那个 Row 保持两端 8dp**（右侧是「全选」TextButton，不适用）
+
+⚠️ 两端 padding 数值不对称（8 / 11.3）是**刻意的光学补偿**：左右按钮盒 48 vs 34、图标内缩 4dp vs 1.7dp，
+只要两端取相同 padding，视觉就永远差 5dp 以上。**别把 11.3 改回 8「为了代码对称」**。
+
+### 五、TDD（红 → 绿）
+先写 5 条断言引用不存在的常量 ⇒ `:app:compileDebugUnitTestKotlin` 报 **8 处 `Unresolved reference`** 确认红；实现后转绿。
+- `topBarEndToggleIs11_3dp` / `arrowBackGlyphInsetIs4dp`：取值钉死
+- `arrowBackOffsetCancelsMaterialGlyphInset`：`4 + (−4) = 0`
+- `arrowVisibleGlyphLeftEdgeEqualsContentEdge`：`8 + (48−24)/2 + 4 − 4 = 20`
+- `toggleVisibleGlyphRightEdgeEqualsContentEdge`：`11.3 + (34 − 20×0.83)/2 = 20`
+
+⇒ `gate.sh --fast` **PASS 951/0/0/8**（946 + 5）；全量 `gate.sh` 同数。
+
+### 六、门禁 / 产物 / dex
+- `aapt2 dump badging`：**278 / 0.54.30-liangqing**
+- 出货包 `两清-r307-顶部图标可见笔画对齐-0.54.30.apk`（**69,356,953 B**，md5 `4877f593d49deebadd6fcd7265d986bd`；旧包一律不删）
+- dexdump 18 dex 全量：最高 **`AlbumViewScreenKt` 238 不变**（与 r306 一致）、`DeckScreenKt` 234、`DeckGalleryGridKt` 221、
+  `MonthDrilldownPickerKt` 214、`CollectionScreenKt` **208 → 209**、`CardStackKt` 204、`RecycleBinScreenKt` 149、
+  `CollectionPagesKt` 83、`QuarantineScreenKt` 86、`LqColor` 9、`PageInsets` **3 → 4**。全部远低于 255。
+
+### 七、设备实测（模拟器 `tdashcam_phone` · 278 · 浅 + 深）
+**测量方法**：`uiautomator dump` 的 bounds 会被 Compose 自动扩展的最小触控区干扰，量不了「可见笔画」；
+故自写纯 Python PNG 解码探针（`struct`+`zlib` 解 IHDR/IDAT + 逐行 unfilter）直接数 `screencap -p` 的真实像素。
+浅色找暗像素（`max(r,g,b)<165`），深色找亮像素（`min(r,g,b)>100`）。密度 `wm density 420` / `1080px ÷ 393dp = 2.748092`。
+
+| 元素 | 浅色 | 深色 | 换算 |
+|---|---|---|---|
+| 返回箭头可见笔画最左 | 54px | 54px | **19.65dp** |
+| 说明小字墨迹最左 | 55px | 55px | **20.01dp** |
+| 右侧切换图标可见笔画最右 | 1027px | 1027px | 距右 **18.92dp** |
+| 说明小字**布局框**右缘（dump `[53,288][1027,379]`） | 1027px | 1027px | 距右 **19.3dp** |
+| 说明小字**墨迹**最右 | 995px | 995px | 距右 30.57dp（末行未写满，两端对齐正常排版，非边距问题） |
+
+⇒ 左侧**差 1px（0.36dp）**；右侧图标 **1027px = 小字框 1027px 完全相等**。浅深**逐像素一致**。
+对照页：回收站标题 `[147,148][307,223]` 左缘 **147px**，与 r306 实测 147px 一致 ⇒ **其它页未被误改**。
+`FATAL EXCEPTION` **0** / `ANR in com.liangqing` **0**；主题已还原 `LIGHT`。
+
+**环境**：本轮开工时 `adb devices` 空，按 r305 结论用 `-no-window -gpu guest` 重启模拟器（未 `-wipe-data`），全程稳定无 SIGSEGV。
+`run-as ... sed -i 's/>LIGHT</>DARK</'` 会因尖括号被多层 shell 当重定向而报 `can't create LIGHT: Read-only file system`
+⇒ 改用**不含尖括号**的 `'s/LIGHT/DARK/'` 与 `'s/DARK/LIGHT/'`。`grep -c` 命中 0 时返回码 1，会截断 `&&` 链，记得 `|| true`。
+⚠️ 本轮 `adb devices` 还出现 `adb-e152f205-LjxeRr ... _adb-tls-connect._tcp`（`getprop ro.product.model` = `23127PN0CC`，**真机上线**），
+按 §8「别塞进一轮」只读确认身份、**未擅自安装**，留 B1。
+
+### 八、⚠️ 本轮没做 / 如实挂账
+1. **B9 选择模式顶栏 `Close` 笔画未抵消**：该 Row 仍是两端 8dp + `Icons.Rounded.Close`，path 从 x=5 到 x=19 ⇒ 内缩 **5dp**，
+   可见笔画约 25dp，比下方小字 20dp 多 5dp。要齐需加 `−5dp offset` + 常量 + 单测。
+   ⚠️ 模拟器四清单本轮全 `0 项 · 已熔断`，**无法进选择模式实测**，只有代码层推断、无设备证据。**动前先问用户**。
+2. 其它页各 Material 图标（"⋯" 约 10dp、定时器约 2dp）path 内缩互不相同，**没有跨图标的统一笔画数值**；
+   这些页在图标盒层面早已 20/20，维持现状。
+3. 图库页三处可完善项（§0.2-B8）用户 r306 拍板「这轮先不动」，本轮继续未动。
+
+### 九、红线
+纯布局常量 + 一个 `offset`，**没碰文件系统 / NAS / 删除逻辑**；`shared_prefs/liangqing-nas.xml` 未 cat
+（只 cat 了 `tabula_prefs.xml` 的 `theme_mode` 用于切主题）；模拟器未 wipe；临时 223MB dexdump 产物已删、`.shots` 被 gitignore。

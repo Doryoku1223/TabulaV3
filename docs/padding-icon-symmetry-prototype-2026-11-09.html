@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>顶栏左右图标 + 小字：四条基准线统一（r307 效果图）</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; padding:30px 22px 80px; background:#1b1b1d; color:#e8e8ea;
+         font-family:-apple-system,"PingFang SC","Microsoft YaHei",system-ui,sans-serif; }
+  h1 { font-size:19px; margin:0 0 8px; }
+  h2 { font-size:14px; margin:30px 0 10px; color:#fff; }
+  .sub { font-size:12.5px; color:#9a9aa0; line-height:1.9; margin:0 0 6px; max-width:1240px; }
+  .sub code { background:#2a2a2e; padding:1px 5px; border-radius:4px; font-size:11.5px; color:#c8c8cc; }
+  .sub b { color:#e8e8ea; }
+  .warn { background:#33240f; border-left:3px solid #ff9f0a; padding:10px 14px; margin:14px 0 22px;
+          font-size:12.5px; color:#ffd79a; line-height:1.9; border-radius:0 6px 6px 0; max-width:1240px; }
+  .warn b { color:#fff; }
+  .ok { background:#122a1c; border-left:3px solid #30d158; padding:10px 14px; margin:14px 0 22px;
+        font-size:12.5px; color:#a9e8bf; line-height:1.9; border-radius:0 6px 6px 0; max-width:1240px; }
+  .ok b { color:#fff; }
+  .formula { font-family:ui-monospace,Menlo,monospace; font-size:12px; color:#c8c8cc;
+             background:#242428; padding:10px 14px; border-radius:6px; margin:8px 0 20px; line-height:1.9; }
+  .formula em { color:#ff9f0a; font-style:normal; font-weight:700; }
+  .key { font-size:12px; color:#c8c8cc; margin:10px 0 22px; line-height:2; }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:7px; vertical-align:0px; }
+
+  .row { display:flex; gap:26px; flex-wrap:wrap; }
+  .col { width:393px; }
+  .name { font-size:13px; font-weight:700; margin-bottom:3px; }
+  .desc { font-size:11.5px; color:#9a9aa0; line-height:1.7; min-height:72px; margin-bottom:9px; }
+  .badge { font-size:9.5px; padding:1.5px 7px; border-radius:99px; margin-left:6px; font-weight:700; vertical-align:1.5px; }
+  .b-now { background:#4a2a2a; color:#ff8a80; }
+  .b-no  { background:#3a2a2a; color:#ffb0a8; }
+  .b-fix { background:#1f3a2c; color:#6fdc9b; }
+  .b-ref { background:#1f3040; color:#6ab8f0; }
+
+  /* 手机内容区：1 CSS px = 1 dp，宽 393dp */
+  .screen { width:393px; height:352px; background:#F2F2F7; position:relative; overflow:hidden;
+            border-radius:16px; box-shadow:0 8px 28px rgba(0,0,0,.55), 0 0 0 6px #2c2c2e; }
+  .status { height:26px; display:flex; align-items:center; justify-content:space-between;
+            padding:0 20px; font-size:10px; font-weight:600; color:#1c1c1e; }
+  .bar { position:absolute; top:26px; left:0; right:0; height:56px; }
+  .backbtn { position:absolute; left:8px; top:4px; width:48px; height:48px; }
+  .backglyph { position:absolute; left:20px; top:16px; width:24px; height:24px; }
+  .ttl { position:absolute; left:56px; top:12px; font-size:17px; font-weight:700; color:#1c1c1e; letter-spacing:.2px; }
+  .sub2 { position:absolute; left:56px; top:33px; font-size:11.5px; color:#8a8a8e; }
+
+  /* 切换按钮：34dp 透明点击盒 + 居中 20dp 图标盒 */
+  .tbox { position:absolute; width:34px; height:34px; top:11px; }
+  .ticon { position:absolute; left:7px; top:7px; width:20px; height:20px; }
+  .t34-now { right:8px; }   /* 图标盒右缘距右 8+7 = 15dp */
+  .t34-fix { right:13px; }  /* 图标盒右缘距右 13+7 = 20dp */
+  /* 48dp IconButton（图集页/回收站最右） */
+  .morebtn { position:absolute; right:8px; top:4px; width:48px; height:48px; }
+  .moreglyph { position:absolute; right:20px; top:16px; width:24px; height:24px; }
+
+  .note { position:absolute; font-size:11.5px; line-height:1.62; color:#6f6f74; top:88px; }
+  .grid { position:absolute; left:4px; right:4px; top:150px;
+          display:grid; grid-template-columns:repeat(3,1fr); gap:2px; }
+  .tile { aspect-ratio:1/1; background:#e4e4e8; border-radius:2px; }
+
+  /* 辅助线 */
+  .ln { position:absolute; top:0; bottom:0; width:0; z-index:8; }
+  .ln-o { border-left:1.5px dashed #ff9f0a; }
+  .ln-b { border-left:1.5px dashed #0a84ff; }
+  .ln-g { border-left:1.5px dashed #30d158; }
+  .tagline { position:absolute; font-size:9px; font-weight:700; padding:1px 4px; border-radius:3px; z-index:9; }
+  .tl-o { background:#ff9f0a; color:#241800; }
+  .tl-b { background:#0a84ff; color:#00131f; }
+  .tl-g { background:#30d158; color:#04220f; }
+  .measure { position:absolute; top:64px; font-size:9.5px; font-weight:700; color:#c0392b;
+             background:#ffe6e2; padding:1px 4px; border-radius:3px; z-index:9; }
+
+  table { border-collapse:collapse; margin-top:14px; font-size:12px; }
+  th,td { border:1px solid #333; padding:7px 12px; text-align:left; vertical-align:top; }
+  th { background:#242428; font-weight:600; color:#c8c8cc; }
+  td.num { font-family:ui-monospace,Menlo,monospace; }
+  tr.hi td { background:#172a1e; }
+  .foot { font-size:11.5px; color:#7f7f86; margin-top:26px; line-height:1.9; }
+</style>
+</head>
+<body>
+
+<h1>顶栏左右图标 + 下方小字：四条基准线统一</h1>
+<p class="sub">
+用户改口：「<b>改法 1 · 左边 20 / 右边 15 精确，我之前选错了，应该是这个</b>」；追加：「<b>能不能顶部图标，左右两边的边距都是一致的，下面的小字也是一致的，目前两边边距不统一</b>」。
+1 CSS px = 1 dp，屏宽 393dp（与模拟器 1080px / 2.748 折算一致）。数字沿用 <b>277 包 r306 当场实测</b> + 代码几何推导；<b>本轮设备离线，未重新上机量</b>。
+</p>
+
+<div class="warn">
+<b>⚠️ 两句指令在几何上互斥，必须先定一个。</b>
+「精确贴图标」= 小字左缘贴左图标（20dp）、右缘贴右图标（15dp）⇒ 小字左右<b>不对称</b>；
+而「左右边距一致」要求两者相等。要同时满足，唯一的办法是<b>先把右图标从 15dp 挪到 20dp</b> ——
+挪完之后「精确贴图标」的结果自然就是<b>四条线全 20dp</b>，不会再是 20/15。
+</div>
+
+<h2>为什么现在左右图标天生差 5dp（与 padding 无关）</h2>
+<div class="formula">
+左（返回）：padding <em>8</em> + (IconButton <em>48</em> − 图标 <em>24</em>) / 2 = <em>20dp</em><br>
+右（切换）：padding <em>8</em> + (点击盒 <em>34</em> − 图标 <em>20</em>) / 2 = <em>15dp</em><br>
+差值 = (48−24)/2 − (34−20)/2 = 12 − 7 = <em>5dp</em>　→　只要两端 padding 相同，这 5dp 消不掉
+</div>
+<p class="sub">
+再查了另外两页：<b>手机图集页、回收站页顶栏最右都是 48dp <code>IconButton</code></b>（"⋯" / 自动清理），本来就是 20dp；
+<b>只有 NAS 四清单 + 隔离区这 5 页，右侧以 34dp 的 <code>ViewModeToggle</code> 收尾，才落在 15dp</b>。
+⇒ 所以「全 APP 统一」只需把这一处右图标往里挪 5dp，其它页不用动。
+</p>
+
+<div class="key">
+  <span class="dot" style="background:#0a84ff"></span><b>蓝虚线</b> = 小字左/右缘&nbsp;&nbsp;
+  <span class="dot" style="background:#ff9f0a"></span><b>橙虚线</b> = 顶栏图标盒基准线&nbsp;&nbsp;
+  <span class="dot" style="background:#30d158"></span><b>绿虚线</b> = 标题左缘 56dp
+</div>
+
+<div class="row">
+
+  <!-- 1. 现状 -->
+  <div class="col">
+    <div class="name">① 现状 277 <span class="badge b-now">左右差 5dp</span></div>
+    <div class="desc">小字左右都 20dp（r306 出货）。左图标盒 20dp ✅，右切换图标盒 15dp ❌ ⇒ 右边比小字多探出 5dp。这就是您看到的「两边不统一」。</div>
+    <div class="screen">
+      <div class="ln ln-g" style="left:56px"></div>
+      <div class="ln ln-o" style="left:20px"></div>
+      <div class="ln ln-b" style="left:20px"></div>
+      <div class="ln ln-o" style="left:378px"></div>
+      <div class="ln ln-b" style="left:373px"></div>
+      <div class="tagline tl-o" style="left:20px; top:56px">20</div>
+      <div class="tagline tl-o" style="left:366px; top:56px">15</div>
+      <div class="tagline tl-b" style="left:12px; top:72px">20</div>
+      <div class="tagline tl-b" style="left:362px; top:72px">20</div>
+      <div class="measure" style="left:350px">差 5dp ↔</div>
+      <div class="status"><span>10:56</span><span>▲ ▮ 40</span></div>
+      <div class="bar">
+        <div class="backbtn"></div>
+        <div class="backglyph"><svg viewBox="0 0 24 24" fill="none" stroke="#1c1c1e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5L8 12l7 7"/></svg></div>
+        <div class="ttl">NAS 独有</div><div class="sub2">226 项</div>
+        <div class="tbox t34-now"><div class="ticon"><svg viewBox="0 0 20 20"><g fill="#1c1c1e"><rect x="1" y="1" width="8" height="8" rx="1.5"/><rect x="11" y="1" width="8" height="8" rx="1.5"/><rect x="1" y="11" width="8" height="8" rx="1.5"/><rect x="11" y="11" width="8" height="8" rx="1.5"/></g></svg></div></div>
+      </div>
+      <div class="note" style="left:20px; right:20px;">这 226 项 NAS 上有、手机上没有。隔离 = 把 NAS 上的文件搬进隔离区，随时可还原。</div>
+      <div class="grid"><div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div></div>
+    </div>
+  </div>
+
+  <!-- 2. 字面改法1 -->
+  <div class="col">
+    <div class="name">② 字面执行「左 20 / 右 15」 <span class="badge b-no">不满足第二句</span></div>
+    <div class="desc">小字改成左 20 / 右 15，确实精确贴住两个图标盒了，<b>但左右仍不对称</b>，右图标依旧比其它页靠外 5dp。只解决「贴图标」，没解决「一致」。</div>
+    <div class="screen">
+      <div class="ln ln-g" style="left:56px"></div>
+      <div class="ln ln-o" style="left:20px"></div>
+      <div class="ln ln-b" style="left:20px"></div>
+      <div class="ln ln-o" style="left:378px"></div>
+      <div class="ln ln-b" style="left:378px"></div>
+      <div class="tagline tl-o" style="left:20px; top:56px">20</div>
+      <div class="tagline tl-o" style="left:366px; top:56px">15</div>
+      <div class="tagline tl-b" style="left:12px; top:72px">20</div>
+      <div class="tagline tl-b" style="left:368px; top:72px">15</div>
+      <div class="measure" style="left:330px">小字左右仍差 5dp</div>
+      <div class="status"><span>10:56</span><span>▲ ▮ 40</span></div>
+      <div class="bar">
+        <div class="backbtn"></div>
+        <div class="backglyph"><svg viewBox="0 0 24 24" fill="none" stroke="#1c1c1e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5L8 12l7 7"/></svg></div>
+        <div class="ttl">NAS 独有</div><div class="sub2">226 项</div>
+        <div class="tbox t34-now"><div class="ticon"><svg viewBox="0 0 20 20"><g fill="#1c1c1e"><rect x="1" y="1" width="8" height="8" rx="1.5"/><rect x="11" y="1" width="8" height="8" rx="1.5"/><rect x="1" y="11" width="8" height="8" rx="1.5"/><rect x="11" y="11" width="8" height="8" rx="1.5"/></g></svg></div></div>
+      </div>
+      <div class="note" style="left:20px; right:15px;">这 226 项 NAS 上有、手机上没有。隔离 = 把 NAS 上的文件搬进隔离区，随时可还原。</div>
+      <div class="grid"><div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div></div>
+    </div>
+  </div>
+
+  <!-- 3. 推荐 -->
+  <div class="col">
+    <div class="name">③ 推荐：右图标内移 5dp <span class="badge b-fix">四条线全 20dp</span></div>
+    <div class="desc">把 NAS 清单页顶栏右端 padding 从 8dp → <b>13dp</b>（= 20 − (34−20)/2）。右切换图标盒右缘随之到 20dp；小字保持左右 20dp。<b>「精确贴图标」与「左右一致」同时成立</b>。</div>
+    <div class="screen">
+      <div class="ln ln-g" style="left:56px"></div>
+      <div class="ln ln-o" style="left:20px"></div>
+      <div class="ln ln-b" style="left:20px"></div>
+      <div class="ln ln-o" style="left:373px"></div>
+      <div class="ln ln-b" style="left:373px"></div>
+      <div class="tagline tl-o" style="left:20px; top:56px">20</div>
+      <div class="tagline tl-o" style="left:361px; top:56px">20</div>
+      <div class="tagline tl-b" style="left:12px; top:72px">20</div>
+      <div class="tagline tl-b" style="left:361px; top:72px">20</div>
+      <div class="tagline tl-g" style="left:340px; top:64px; background:#30d158; color:#04220f">✓ 全齐</div>
+      <div class="status"><span>10:56</span><span>▲ ▮ 40</span></div>
+      <div class="bar">
+        <div class="backbtn"></div>
+        <div class="backglyph"><svg viewBox="0 0 24 24" fill="none" stroke="#1c1c1e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5L8 12l7 7"/></svg></div>
+        <div class="ttl">NAS 独有</div><div class="sub2">226 项</div>
+        <div class="tbox t34-fix"><div class="ticon"><svg viewBox="0 0 20 20"><g fill="#1c1c1e"><rect x="1" y="1" width="8" height="8" rx="1.5"/><rect x="11" y="1" width="8" height="8" rx="1.5"/><rect x="1" y="11" width="8" height="8" rx="1.5"/><rect x="11" y="11" width="8" height="8" rx="1.5"/></g></svg></div></div>
+      </div>
+      <div class="note" style="left:20px; right:20px;">这 226 项 NAS 上有、手机上没有。隔离 = 把 NAS 上的文件搬进隔离区，随时可还原。</div>
+      <div class="grid"><div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div></div>
+    </div>
+  </div>
+
+  <!-- 4. 其它页对照 -->
+  <div class="col">
+    <div class="name">④ 其它页对照 <span class="badge b-ref">本来就 20dp</span></div>
+    <div class="desc">手机图集页 / 回收站页顶栏最右是 <code>48dp IconButton</code>（"⋯" / 定时器）⇒ 图标盒右缘 = 8 + (48−24)/2 = <b>20dp</b>，与左箭头已经对称。<b>这两页不用动</b>，方案 ③ 改完即全 App 一致。</div>
+    <div class="screen">
+      <div class="ln ln-g" style="left:56px"></div>
+      <div class="ln ln-o" style="left:20px"></div>
+      <div class="ln ln-b" style="left:20px"></div>
+      <div class="ln ln-o" style="left:373px"></div>
+      <div class="ln ln-b" style="left:373px"></div>
+      <div class="tagline tl-o" style="left:20px; top:56px">20</div>
+      <div class="tagline tl-o" style="left:361px; top:56px">20</div>
+      <div class="status"><span>10:56</span><span>▲ ▮ 40</span></div>
+      <div class="bar">
+        <div class="backbtn"></div>
+        <div class="backglyph"><svg viewBox="0 0 24 24" fill="none" stroke="#1c1c1e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5L8 12l7 7"/></svg></div>
+        <div class="ttl">Camera</div><div class="sub2">12 张照片 · 3 个视频</div>
+        <div class="morebtn"></div>
+        <div class="moreglyph"><svg viewBox="0 0 24 24" fill="#1c1c1e"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></div>
+      </div>
+      <div class="note" style="left:20px; right:20px; color:#8a8a8e;">（相册页没有这行说明文字，此处仅示意顶栏基准线）</div>
+      <div class="grid"><div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div></div>
+    </div>
+  </div>
+
+</div>
+
+<h2>三种走法对比</h2>
+<table>
+<tr><th>方案</th><th>改什么</th><th>左图标 / 右图标</th><th>小字左 / 右</th><th>是否满足「左右一致」</th><th>副作用</th></tr>
+<tr><td>② 字面改法 1</td><td>小字 end: 20 → 15dp</td><td class="num">20 / 15</td><td class="num">20 / 15</td><td>❌ 不对称</td><td>小字宽度少 5dp；右图标仍与别的页不同</td></tr>
+<tr class="hi"><td><b>③ 推荐</b></td><td>NAS 清单页顶栏 end padding: 8 → 13dp（抽成 <code>PageInsets.TOP_BAR_END_TOGGLE</code>）</td><td class="num">20 / 20</td><td class="num">20 / 20</td><td>✅ 四条线全齐</td><td>仅切换按钮左移 5dp；两端 padding 数值不同（<b>为视觉对称做的光学补偿</b>），需写进注释与测试</td></tr>
+<tr><td>③′ 等价替代</td><td>把 <code>ViewModeToggle</code> 点击盒 34 → 44dp（一处共享构件，7 页生效）</td><td class="num">20 / 20</td><td class="num">20 / 20</td><td>✅ 四条线全齐</td><td>两端 padding 仍都是 8dp，代码更对称；但会挤压图集页 / 回收站同行其它图标（本来 34+4+48，变 44+4+48），需逐页验</td></tr>
+</table>
+
+<div class="ok">
+<b>推荐 ③</b>：改动最小、只碰 NAS 清单页那一处、不回退 r303「切换图标太大」的拍板、不动其它 4 页已经正确的顶栏。
+<code>13 = 20 − (34−20)/2</code> 会写进 <code>PageInsets</code> 并加一条几何自洽断言，避免以后有人把 13 改回 8。
+</div>
+
+<div class="warn">
+<b>⚠️ 如实说明一处仍存在的细微差异</b>：以上对齐的是<b>图标盒</b>。Material 返回箭头笔画在 24dp 盒内还有约 4dp 内缩，
+自绘切换图标在 20dp 盒内约 1.7dp 内缩（<code>ModeIcon</code> 画 83% 内盒）⇒ 按<b>可见笔画</b>量，方案 ③ 后左约 24dp / 右约 21.7dp，仍差约 2.3dp（现状差约 7.3dp）。
+要连笔画都严丝合缝，得把返回箭头也换成自绘满幅图标（动全 App 所有返回按钮），属另一轮工作，<b>未经拍板不做</b>。
+</div>
+
+<p class="foot">
+效果图文件：<code>docs/padding-icon-symmetry-prototype-2026-11-09.html</code> · 关联上轮：<code>docs/padding-note-align-2026-11-09.html</code>、<code>docs/padding-alignment-prototype-2026-11-09.html</code><br>
+数据来源：277 包（r306 出货）<code>uiautomator dump</code> 实测 bounds + 源码几何推导；本轮 <code>adb devices</code> 为空，<b>未重新上机实测</b>，改完须补量。
+</p>
+
+</body>
+</html>

@@ -44,4 +44,60 @@ class PageInsetsTest {
         val oldValue = 16.dp
         assertEquals(true, PageInsets.CONTENT_HORIZONTAL > oldValue)
     }
+
+    // ---- r307：用户改口「精确贴图标」+ 追加「顶部图标左右一致、小字也一致」，
+    //      并进一步拍板「连可见笔画也要严丝合缝」→ 路线 A（抵消内缩，不动箭头形状）。
+
+    @Test
+    fun topBarEndToggleIs11_3dp() {
+        assertEquals(11.3f, PageInsets.TOP_BAR_END_TOGGLE.value, 0.001f)
+    }
+
+    /** Material `ArrowBack` 的 path 在 24dp viewport 里从 x=4 画到 x=20，内缩 4dp。 */
+    @Test
+    fun arrowBackGlyphInsetIs4dp() {
+        assertEquals(4.dp, PageInsets.ARROW_BACK_GLYPH_INSET)
+    }
+
+    /** offset 必须**正好**抵消 path 内缩，多一点少一点都会让笔画离开 20dp 基准线。 */
+    @Test
+    fun arrowBackOffsetCancelsMaterialGlyphInset() {
+        assertEquals(
+            0.dp,
+            PageInsets.ARROW_BACK_GLYPH_INSET + PageInsets.ARROW_BACK_OFFSET
+        )
+    }
+
+    /** 抵消后，左箭头**可见笔画**左缘 = 8 + (48−24)/2 + 4 − 4 = 20dp = 小字左缘。 */
+    @Test
+    fun arrowVisibleGlyphLeftEdgeEqualsContentEdge() {
+        val buttonBox = 48.dp
+        val iconBox = 24.dp
+        val visibleGlyphLeft = PageInsets.TOP_BAR_HORIZONTAL +
+            (buttonBox - iconBox) / 2f +
+            PageInsets.ARROW_BACK_GLYPH_INSET +
+            PageInsets.ARROW_BACK_OFFSET
+        assertEquals(
+            PageInsets.CONTENT_HORIZONTAL.value,
+            visibleGlyphLeft.value,
+            0.01f
+        )
+    }
+
+    /**
+     * 右侧切换图标：`34dp` 点击盒里 `20dp` 图标盒，`ModeIcon` 只画 83% 内盒（16.6dp）。
+     * 可见笔画距右 = end padding + (34 − 20×0.83)/2 = 11.3 + 8.7 = 20dp = 小字右缘。
+     */
+    @Test
+    fun toggleVisibleGlyphRightEdgeEqualsContentEdge() {
+        val clickBox = 34.dp
+        val iconBox = 20.dp
+        val visibleRatio = 0.83f
+        val visibleGlyphInset = (clickBox - iconBox * visibleRatio) / 2f
+        assertEquals(
+            PageInsets.CONTENT_HORIZONTAL.value,
+            (PageInsets.TOP_BAR_END_TOGGLE + visibleGlyphInset).value,
+            0.01f
+        )
+    }
 }
