@@ -43,7 +43,7 @@ Kotlin + Jetpack Compose + Room + Coil，`minSdk 31` / `targetSdk 36`。
 
 > ⚠️ 本段 **2026-11-09 r307 出货后重写**；任何数字在引用前按 §10 第 16 条当场重量。
 
-**现在在哪**：**`versionCode 278` / `0.54.30-liangqing`**、GATE **951/0/0/8**、spec 到 **第 307 条**、工作区干净（基线 HEAD `54d9cb5`；r307 出货提交号见 §13）。**模拟器 `tdashcam_phone` 装 278（浅色）；真机 Xiaomi 14 仍是 262**（263–278 全没上车；本轮 mDNS 短暂上线但未装，留 B1）。**没有半成品、没有改到一半的重构**。
+**现在在哪**：**`versionCode 278` / `0.54.30-liangqing`**、GATE **951/0/0/8**、spec 到 **第 307 条**、工作区干净（HEAD = **`0a9d188`**，r307 出货提交）。**模拟器 `tdashcam_phone` 装 278（浅色）；真机 Xiaomi 14 仍是 262**（263–278 全没上车；本轮 mDNS 短暂上线但未装，留 B1）。**没有半成品、没有改到一半的重构**。
 
 **最近四轮（细节见 spec 与 §13 顶部）**：
 - **r307 顶栏可见笔画严丝合缝**（用户改口 + 追加诉求）：两句互斥先出两张效果图解冲突 ⇒ 四条拍板。`PageInsets` 增 `TOP_BAR_END_TOGGLE 11.3dp` / `ARROW_BACK_GLYPH_INSET 4dp` / `ARROW_BACK_OFFSET −4dp`；`CollectionScreen` 非选择模式顶栏 `start 8 / end 11.3` + 箭头 `−4dp offset`（形状大小点击区不变）。像素实测箭头 54px ↔ 小字 55px（差 1px）、右图标 1027px ↔ 小字框 1027px；浅深逐像素一致。TDD +5。⚠️ 两端 padding 数值不对称是**光学补偿**；选择模式未覆盖 ⇒ B9。
@@ -1252,6 +1252,7 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
 - **关键点**：两端 padding 数值不对称（8 / 11.3）是**刻意的光学补偿** —— 左右按钮盒 48 vs 34、图标内缩 4dp vs 1.7dp，只要两端取相同 padding，视觉就永远差 5dp 以上。别为了「代码对称」把 11.3 改回 8。
 - TDD +5 条 `PageInsetsTest`：先编译出 8 处 `Unresolved reference` 确认红，再实现转绿。断言 `11.3f` / `4.dp` / `−4.dp` 取值、`4 + (−4) = 0`（offset 正好抵消）、`8 + (48−24)/2 + 4 − 4 = 20`（左可见笔画）、`11.3 + (34 − 20×0.83)/2 = 20`（右可见笔画）。
 - 门禁/产物：`gate.sh` **PASS 951/0/0/8**、`aapt2` **278/0.54.30**、`两清-r307-顶部图标可见笔画对齐-0.54.30.apk`（69,356,953 B，md5 `4877f593d49deebadd6fcd7265d986bd`）。dexdump 18 dex 全量：最高 **`AlbumViewScreenKt` 238 不变**、`CollectionScreenKt` **208→209**、`PageInsets` **3→4**，远低于 255。
+- 出货提交：**`0a9d188`**（12 files changed，+820 / −53；基线 `54d9cb5`）。
 - 设备（模拟器 278，浅 + 深）：**自写纯 Python PNG 解码探针数真实像素**（`uiautomator` 的 bounds 会被 Compose 自动扩展的触控区干扰，量不了笔画）。浅色：箭头可见笔画最左 **54px = 19.65dp**、说明小字 **55px = 20.01dp** ⇒ **差 1px（0.36dp）**；右侧切换图标最右 **1027px = 距右 18.92dp**、小字**布局框**右缘 `[53,288][1027,379]` = 距右 19.3dp ⇒ **1027px = 1027px 完全相等**。深色逐像素一致（54 / 55 / 1027 / 995）。小字**墨迹**最右 995px 是末行未写满，属两端对齐正常排版，非边距问题。对照页：回收站标题仍 **147px**（r306 实测 147px）⇒ 其它页未被误改。FATAL/ANR **0**、主题还原 `LIGHT`。⚠️ 本轮真机 mDNS 上线 `23127PN0CC`，只读确认身份，**按 §8「别塞进一轮」未装**，留 B1。
 - ⚠️ **本轮没做**：① 选择模式顶栏用 `Icons.Rounded.Close`（path 内缩 5dp）未抵消 ⇒ 该态下可见笔画约 25dp、小字 20dp，仍差 5dp；模拟器四清单 0 项熔断**无法进选择模式实测**，只有代码层推断，挂 §0.2-**B9**，动前先问。② 其它页各 Material 图标（"⋯" 约 10dp、定时器约 2dp）path 内缩互不相同，**没有跨图标的统一笔画数值**，这些页在图标盒层面已 20/20，维持现状。③ 图库页三处（§0.2-B8）用户 r306 拍板先不动。
 - 红线：纯布局常量 + 一个 `offset`，**没碰文件系统 / NAS / 删除逻辑**；`shared_prefs/liangqing-nas.xml` 未 cat；只 cat 了 `tabula_prefs.xml` 的 theme_mode 用于切主题；模拟器未 wipe；临时 223MB dexdump 已删、`.shots` 被 gitignore。
