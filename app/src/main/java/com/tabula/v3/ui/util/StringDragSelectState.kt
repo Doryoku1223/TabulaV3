@@ -2,6 +2,9 @@ package com.tabula.v3.ui.util
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -151,17 +154,36 @@ fun <T> Modifier.gridDragHandlerString(
             }
             .pointerInput(dragSelectState, isSelectionMode) {
                 awaitEachGesture {
-                    // r292：requireUnconsumed = false——列表项 combinedClickable 消费了 down，
-                    // 默认 true 会让父级看不到 down → 拖选死。主动消费 down 阻断 LazyColumn 滚动。
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    down.consume()
+                    // r333/r334（用户报障整体修复）：选择模式下必须能**自由滚动**。
+                    // r292 的无条件 down.consume + 全量消费移动把 LazyGrid/LazyColumn 滚动
+                    // 全部挡死。改为长按门控（与四清单 r333 同款）：
+                    // 普通滑动（超时内移动/抬起）= 不消费，交给网格自己滚；
+                    // 停住超过 longPressTimeout 才升级拖选（r291「长按拖框」原设计）。
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    val interrupted = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            // 第二根手指落下 = 捏合缩放，不是拖选。
+                            if (event.changes.size > 1) break
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (change.changedToUpIgnoreConsumed()) break
+                            if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) break
+                        }
+                        true
+                    }
+                    if (interrupted != null) return@awaitEachGesture
+
                     dragSelectState.onDragStart(down.position, haptic)
                     dragSelectState.onDrag(down.position, haptic)
                     while (true) {
-                        val event = awaitPointerEvent()
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
                         val changes = event.changes.firstOrNull() ?: break
                         if (!changes.pressed) break
-                        changes.consume()
+                        // 只消费真正超过 slop 的移动（挡住滚动、接管拖选），
+                        // 轻点让 up 完整落到瓦片的 combinedClickable（选择模式单击 = 勾选/取消）。
+                        if ((changes.position - down.position).getDistance() > viewConfiguration.touchSlop) {
+                            changes.consume()
+                        }
                         dragSelectState.onDrag(changes.position, haptic)
                     }
                     dragSelectState.onDragEnd()
