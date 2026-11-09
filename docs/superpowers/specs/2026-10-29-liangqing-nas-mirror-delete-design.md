@@ -6870,3 +6870,10 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **删除**：① `AlbumDialogs.EmojiOption`（~55 行 Composable + 9 个连坐孤儿 import——animateColorAsState/floatAsState/spring/Spring/border/InteractionSource×2/CircleShape/scale 逐个 grep 实锤零余用后删）；② `GenieEffect.calculateGenieVerticesOptimized`（108 行，r161 当年「脚本切割切坏已回滚、留 Edit 手工删」清单的最后一项，本次 Edit 整块删除；`smoothstepFast`/`fastSin`/`lerp` 有存活调用者逐个核实后保留）。
 - **门禁**：GATE PASS **962/0/0/8**、dex 最高 **238** 不变、`两清-r317-死符号清仓二波-0.54.34.apk`（md5 a38ecf7aa6826cc143f92c35b682b484）；模拟器装机冷启动 FATAL/ANR 0。
 - **考古**：`git log -S` 两符号最后触及均在 V3.x 旧基线（调用方早已随功能演化消失），非本轮新增死码。
+
+## 318（2026-11-10）r318 / HANDOFF 校对（docs only，282/0.54.34 未抬版本，未出货）
+
+- **文首 item 3 瘦身**：r311–r316 六段流水账压成七轮速记一行一条（细节在 §13/spec 不丢）；过时 cron 句改为 7eb59c95 已自主开工的现状。
+- **§0.1 速览拉齐**：版本/最新包/spec 条数/设备状态全部从 r310 时代更新到 r317 后现状。
+- **dex 寄存器当场重跑**（18 dex 全量）：`AlbumViewScreenKt` 238 不变；唯一漂移 `CollectionPagesKt` 83→84 已订正；类总数 30,049→29,962（两波死码清理降 87）。遵循文首第 6 条「引用前当场重新量」。
+- §0.2 核对日期 → r318。零代码改动，未跑 gate 未出货（r313 先例）。

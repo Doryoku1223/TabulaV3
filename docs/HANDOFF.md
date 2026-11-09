@@ -4,7 +4,7 @@
 
 1. **这是什么**：个人用 Android 相册整理 App（`com.liangqing.photos`，代码基底 `com.tabula.v3`），手机滑动整理 + 删除双向镜像到家里极空间 NAS（WebDAV）+ 隔离区可放回。
 2. **他是谁**：唯一用户 + 唯一验收人。中文交流；会逐页挑视觉不一致；会审查你的输出——**没实测就直说没实测，"已修复"必须带截图 / bounds / 像素**。
-3. **现在在哪**：**282 / 0.54.34-liangqing**，GATE **962/0/0/8**，模拟器装 282；**真机装 281，282 未装（无线调试又掉线）**。最新两轮：**r311 修掉用户复测实锤的「相册删除→刷新→复活」**：相册页重建 albumImages 的两条路（DB 映射 + queryImageFromUri 直查 MediaStore）都没过回收站过滤，现加 `recycledKeys` 参数 + 重建后 `RecycleVisibility.hide` + keys 触发重过滤。模拟器端到端实测：删 3 张→刷新→不复活→冷启动仍隐藏→FATAL 0；**r312（夜间轮 1）**：FilterChipMenu 死代码清理（69 行 + 3 孤儿 import，遗留挂账销账；单测改钉 `DurationBucket.label`）。细节 §0.1 + §13，欠账 §0.2 + §8。**等用户复测**。**r313（夜间轮 2）**：项目文件夹无用文件清理——仓库剔除 11 个混入的 UI dump / patch 脚本，tmp_scan 8.1G→50M（旧 dexdump），磁盘共释放约 8.6G；零代码改动，未抬版本未出货。**r314（夜间轮 3）**：归类弹窗（AlbumPickerDialog）封面查找从逐项 find 改一次性建索引——真机 500+ 图集 × 上万张图的组合期热点；模拟器弹窗回归 + FATAL 0，出货 282 未抬版本。**r315（夜间轮 4）**：相册重建链路（DB 映射+缺项直查 MediaStore）整体挪 `Dispatchers.IO`——原来整段 binder IPC 跑主线程；模拟器重建路径回归 + FATAL 0，出货 282 未抬版本。**r316（夜间轮 5）**：实况播放数据源 `openFileDescriptor` 挪 IO（r315 同类主线程 IPC）；主线程 IO 扫描收口；出货 282 未抬版本。**定时任务：排程在走但 dispatch 从未执行（runCount 恒 1），已删掉重建为 automation-7eb59c95（每 5 分钟巡检+忙判定）**。
+3. **现在在哪**：**282 / 0.54.34-liangqing**，GATE **962/0/0/8**，模拟器装 282+r317；**真机装 281，282 未装（无线调试又掉线）**。**等用户复测**。r311–r317 七轮速记（细节 §0.1 + §13，欠账 §0.2 + §8）：**r311** 修用户复测实锤的「相册删除→刷新→复活」（重建两条路补 `RecycleVisibility.hide` + `recycledKeys` 入 keys，模拟器端到端实测）；**r312** FilterChipMenu 死代码清理（69 行，遗留销账）；**r313** 项目文件清理（git rm 11 个混入 dump/patch、tmp_scan 8.1G→50M，零代码）；**r314** 归类弹窗封面索引（逐项 find → remember 建索引，真机 500+ 图集组合期热点）；**r315** 相册重建链路挪 `Dispatchers.IO`（binder IPC 跑主线程的掉帧源）；**r316** 实况播放数据源挪 IO（主线程 IO 扫描收口）；**r317** 死符号清仓二波（EmojiOption + calculateGenieVerticesOptimized，r161 挂账销账）。r314–r317 均出货 282 未抬版本（等价改写/纯删除）。**定时任务：automation-7eb59c95 每 5 分钟巡检+忙判定（上轮一结束即接续），07:00 自停**——8b94d222 旧任务排程在走但 dispatch 从未执行（runCount 恒 1），已删。
 4. **每轮的固定动作**：改 → **轻量五步**（用户 2026-11-09 拍板取代原「七件套」，详见 `.workbuddy/skills/liangqing-dev/SKILL.md`：一次全量 gate → `tools/lq_ship.py` 产物三件套 → 文档瘦身 → 一次 commit → 不入库临时产物）。**旧 APK 一律不删**；历史七件套细节见 §3 末尾。
 5. **三条红线**：NAS 凭据不入仓库不入日志（**别 cat `shared_prefs/liangqing-nas.xml`**）；真机照片一律不碰、删除类实验只动自建 `lq-*` / `zz-lq-*` 探针；**模拟器绝不 `-wipe-data`**。
 6. **最容易翻车的一条**：引用本文档里任何"某处仍是坏的 / 某个数字是 X"之前，**当场重新量一次**（r265 就吃过这个亏，见 §10 第 16 条）。
@@ -31,11 +31,11 @@
 > **最后更新：2026-11-09 23:5x · r311 已出货** · 当前 **282 / 0.54.34-liangqing** · 最新包 `两清-r311-相册删除刷新复活修复-0.54.34.apk` · GATE **PASS 962/0/0/8** · spec **第 311 条** · 模拟器装 282；**真机装 281，282 未装（掉线）**。详 §13。
 > **r262 及更早的逐轮速记已整段搬到 `docs/HANDOFF-存档-2026-11-07.md`**（原样保留，内含若干已被推翻的旧结论，**别从那里取事实**）。当前事实只看：§0.1 速览 → §0.2 未完成项总表 → §8 待办池 → §13 本轮细节。
 > 仓库根目录：`C:\Users\Xingcong\Documents\Qoder\2026-10-29\79e8bb2c` · 分支 `master`
-> 版本：**`versionCode = 281`，`versionName = "0.54.33-liangqing"`**（`aapt2 dump badging` 包内实测，见 3.1）· 最新包 `两清-r310-跨页删除实时刷新-0.54.33.apk`（69,373,337 B，md5 `24c750361dbec5798523f51e03f3c7f6`）
-> 单测基线：**962 tests / 0 failures / 0 errors / 8 skipped**（r310 新增 2 条 `BacklogIgnoreTest`：`hidingQuarantinedNas` 只摘 NAS 侧、不动手机侧与对齐统计 / 无匹配时保持同一实例；960 + 2 = 962）· spec 已追加到 **第 310 条**（`docs/superpowers/specs/2026-10-29-liangqing-nas-mirror-delete-design.md`）
-> dex 寄存器（每轮出货前重跑 dexdump，别引用旧值；**口径是 dexdump 打印的原值**）：**最高 `AlbumViewScreenKt` 238**（距离 255 余 17，r310 18 dex 全量重跑；本轮未改该文件）、`DeckScreenKt` 234、`DeckGalleryGridKt` 221、`MonthDrilldownPickerKt` 214、`CollectionScreenKt` 207、`CardStackKt` 204、`RecycleBinScreenKt` 149、`CollectionPagesKt` 83、`QuarantineScreenKt` 86、`LqColor` 9、`PageInsets` 4、`JustifiedNoteTextKt` 81、`JustifySpacing` 20
-> dex 体量口径（**r296 起统一**）：`classes*.dex` 里 `Class descriptor` 行计数 + 各 dex 字节合计 ⇒ r298 = **30,049 类 / 67,217,836 字节**（18 dex；r297 为 30,049 / 67,217,108）。⚠️ 历史条目写的「28,7xx 类 / 233,69x,xxx 字节」是另一套口径，**别再混用**
-> 设备：**真机 Xiaomi 14（23127PN0CC / Android 16）= 281 / 0.54.33-liangqing**、**模拟器 `tdashcam_phone` = 281**，浅色（2026-11-09 22:5x `dumpsys package` 实测，两台都重装成功）。⚠️ 本轮**只在模拟器点 UI**，真机只装机未点（前台是小红书，不打扰用户）。⚠️ mDNS 端口每次重连都变：先 `adb mdns services` 取当前 `_adb-tls-connect._tcp` 的 `IP:端口` 再 `adb connect`；`192.168.6.232:5555`（X4-50）是外部设备，**按规矩不装两清**。⚠️ 无头模拟器**首选 `-no-window -gpu guest`**；绝不 `-wipe-data`。⚠️ 真机 px/dp 从 `wm density` 实读（真机 480 ⇒ 3.0，模拟器 420 ⇒ 2.625）；旧文档 `1080/393≈2.748` 是近似值，相对对齐结论不受影响。
+> 版本：**`versionCode = 282`，`versionName = "0.54.34-liangqing"`**（r146 起包内版本与文件名对上）· 最新包 `两清-r317-死符号清仓二波-0.54.34.apk`（69,373,337 B，md5 `a38ecf7aa6826cc143f92c35b682b484`；r314–r317 未抬版本）
+> 单测基线：**962 tests / 0 failures / 0 errors / 8 skipped**（r310 起 962；r312 改钉 `DurationBucket.label` 未加条数）· spec 已追加到 **第 317 条**（`docs/superpowers/specs/2026-10-29-liangqing-nas-mirror-delete-design.md`）
+> dex 寄存器（每轮出货前重跑 dexdump，别引用旧值；**口径是 dexdump 打印的原值**；**r318 18 dex 全量重跑实量**）：**最高 `AlbumViewScreenKt` 238**（距离 255 余 17）、`DeckScreenKt` 234、`DeckGalleryGridKt` 221、`MonthDrilldownPickerKt` 214、`CollectionScreenKt` 207、`CardStackKt` 204、`RecycleBinScreenKt` 149、`QuarantineScreenKt` 86、`CollectionPagesKt` **84**（r318 实量，旧记录 83 已订正）、`JustifiedNoteTextKt` 81、`JustifySpacing` 20、`LqColor` 9、`PageInsets` 4
+> dex 体量口径（**r296 起统一**）：`classes*.dex` 里 `Class descriptor` 行计数 + 各 dex 字节合计 ⇒ **r318 = 29,962 类**（r312/r317 两波死码清理后自 r298 的 30,049 降 87）。⚠️ 历史条目写的「28,7xx 类 / 233,69x,xxx 字节」是另一套口径，**别再混用**
+> 设备：**真机 Xiaomi 14（23127PN0CC / Android 16）= 281 / 0.54.33-liangqing（掉线，282 未装）**、**模拟器 `tdashcam_phone` = 282 / 0.54.34（含 r317 改动，r317 装机冷启动 FATAL 0）**，浅色。⚠️ 夜间轮只在模拟器点 UI；真机连上后按装机新规补装最新包。⚠️ mDNS 端口每次重连都变：先 `adb mdns services` 取当前 `_adb-tls-connect._tcp` 的 `IP:端口` 再 `adb connect`；`192.168.6.232:5555`（X4-50）是外部设备，**按规矩不装两清**。⚠️ 无头模拟器**首选 `-no-window -gpu guest`**；绝不 `-wipe-data`。⚠️ 真机 px/dp 从 `wm density` 实读（真机 480 ⇒ 3.0，模拟器 420 ⇒ 2.625）；旧文档 `1080/393≈2.748` 是近似值，相对对齐结论不受影响。
 > mock NAS：`node tools/mock-nas/server.mjs 8645`（判死活必须 `curl --noproxy '*'`，本机有 `HTTP_PROXY`）；宿主 `com.tdashcam.studio` 按 §9.1 禁用。
 
 ---
@@ -85,7 +85,7 @@ Kotlin + Jetpack Compose + Room + Coil，`minSdk 31` / `targetSdk 36`。
 
 **环境两个高频坑**：模拟器 GPU（`hw.gpu.enabled=no`+`mode=auto` 触发 SurfaceFlinger `RenderEngine` SIGABRT 启动循环）用 `adb emu kill` 后以 `-gpu swiftshader_indirect` 重启，**绝不 `-wipe-data`**；模拟器会自己安静退出（graceful shutdown + saving snapshot），同法重启，数据不丢。
 
-### 0.2 未完成项总表（交接重点，2026-11-09 **r308** 核对；A/B/C/D/E/G/F 七组，逐条带"该看什么"；**版本 / 单测 / 设备数字一律以文首与 §13 为准，本表内旧轮次的数字只作历史**）
+### 0.2 未完成项总表（交接重点，2026-11-10 **r318** 核对；A/B/C/D/E/G/F 七组，逐条带"该看什么"；**版本 / 单测 / 设备数字一律以文首与 §13 为准，本表内旧轮次的数字只作历史**）
 
 #### A. 等用户拍板 → **A1/A2（r253）、A5/A6（r304 销账）、A7（r299 删）、A8（r301 方案 A）已收官；只剩 A3 与 r305 新提的 A9 等回话**
 
@@ -1275,7 +1275,15 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
    uiautomator 偶尔吐 0 个节点要以截图为准、模拟器图库那张探针会反复弹「删除原位置的照片」⇒ 一律点**稍后处理**）。
 ---
 
-## 13. 交接时的即时状态（2026-11-10 02:3x · **r317 夜间轮 6（cron 首次自主触发）· 282/0.54.34 未抬版本**）
+## 13. 交接时的即时状态（2026-11-10 02:5x · **r318 夜间轮 7（docs only）· 282/0.54.34 未抬版本**）
+
+**✅ r318（夜间轮 7，2026-11-10）：HANDOFF 校对（零代码，未出货）**
+- **文首 item 3 瘦身**：r311–r316 六段流水账压成七轮速记（细节本就在 §13/spec），过时的 cron 句（8b94d222 dispatch 不执行）改为 7eb59c95 已验证自主开工的现状。
+- **§0.1 速览从 r310 时代拉齐到现状**：版本 282/0.54.34、最新包 r317、spec 第 317 条、设备（模拟器 282+r317 / 真机 281 未装 282）。
+- **dex 寄存器当场重跑实量**（18 dex，`AlbumViewScreenKt` 238 不变）：唯一漂移 `CollectionPagesKt` 83→**84**（订正）；类总数 30,049→**29,962**（r312/r317 两波死码清理降 87，自洽）。
+- §0.2 核对日期更新为 r318。spec 318（本轮 docs-only 不涉代码）。
+- 未跑 gate / 未出货（零代码改动，r313 先例）。
+
 
 **✅ r317（夜间轮 6，2026-11-10）：死符号清仓第二波，出货 282 / 0.54.34 未抬版本**
 - 脚本普查 private 顶层符号零引用：删 `AlbumDialogs.EmojiOption`（~55 行 + 9 连坐孤儿 import）与 `GenieEffect.calculateGenieVerticesOptimized`（108 行，r161「留 Edit 手工删」清单最后一项）；`smoothstepFast/fastSin/lerp` 存活核实后保留；AboutScreen 两个死符号维持前轮挂账。
