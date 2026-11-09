@@ -410,6 +410,7 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 ## 4. 版本与产物
 
 - 当前：`versionCode = 282`，`versionName = "0.54.34-liangqing"`（r146 起包内版本与文件名重新对上，见 3.1）
+- ✅ **r317 已于 2026-11-10 出货**：`两清-r317-死符号清仓二波-0.54.34.apk`（69,373,337 B，md5 `a38ecf7aa6826cc143f92c35b682b484`，spec 317）· EmojiOption + calculateGenieVerticesOptimized + 9 孤儿 import；未抬版本（纯删除）。
 - ✅ **r316 已于 2026-11-10 出货**：`两清-r316-实况播放数据源挪IO-0.54.34.apk`（69,373,337 B，md5 `b8a58ec5bb40b4baba9ed08c8f477b84`，spec 316）· MotionPhotoDataSource openFileDescriptor 挪 Dispatchers.IO；未抬版本（线程等价改写）。
 - ✅ **r315 已于 2026-11-10 出货**：`两清-r315-相册重建挪IO-0.54.34.apk`（69,373,337 B，md5 `393808e4fc18e74315e649f1c8a3fe1b`，spec 315）· 相册重建链路（binder IPC）挪 Dispatchers.IO；未抬版本（线程等价改写）。
 - ✅ **r314 已于 2026-11-10 出货**：`两清-r314-归类弹窗封面索引-0.54.34.apk`（69,373,337 B，md5 `d8525f8815f01ab3fb2a963fc34c98d0`，spec 314）· 归类弹窗封面查找 O(相册×图)→O(图) 建索引 + items 补 key；未抬版本（性能等价改写）。
@@ -781,6 +782,7 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 
 | # | 事项 | 说明 / 前置条件 |
 |---|---|---|
+| **R317 ✅** | ~~死符号清仓第二波~~ | ✅ **r317 已出货（spec 317，282/0.54.34 未抬版本）**：零引用普查删 `EmojiOption`（55 行+9 孤儿 import）与 `calculateGenieVerticesOptimized`（108 行，r161 挂账销账）；AboutScreen 两个死符号维持挂账（等真机验收关于页） |
 | **R316 ✅** | ~~实况播放数据源主线程 IPC~~ | ✅ **r316 已出货（spec 316，282/0.54.34 未抬版本）**：`MotionPhotoDataSource` 构造挪 `Dispatchers.IO` + 无效源立即 close；模拟器冒烟 FATAL 0；实况播放未端到端复现（无现成素材），机械线程平移 + 编译兜底。**主线程 IO 扫描至此收口** |
 | **R315 ✅** | ~~相册重建主线程 binder IPC~~ | ✅ **r315 已出货（spec 315，282/0.54.34 未抬版本）**：r311 的重建链路（DB 映射+缺项直查 MediaStore）整体挪 `Dispatchers.IO`，状态回写留主线程，取消语义不变；模拟器重建路径回归 + FATAL 0，改善未在真机量 |
 | **R314 ✅** | ~~归类弹窗卡顿（组合期 O(相册×图) 封面扫描）~~ | ✅ **r314 已出货（spec 314，282/0.54.34 未抬版本）**：`AlbumPickerDialog` 逐项 `find` 改 `remember` 一次性建索引 + items 补 key；真机 500+ 图集场景的代码级优化，模拟器（5 图集）回归弹窗渲染 + FATAL 0，性能收益未在真机量 |
@@ -1273,7 +1275,13 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
    uiautomator 偶尔吐 0 个节点要以截图为准、模拟器图库那张探针会反复弹「删除原位置的照片」⇒ 一律点**稍后处理**）。
 ---
 
-## 13. 交接时的即时状态（2026-11-10 02:1x · **r316 夜间轮 5 · 282/0.54.34 未抬版本**）
+## 13. 交接时的即时状态（2026-11-10 02:3x · **r317 夜间轮 6（cron 首次自主触发）· 282/0.54.34 未抬版本**）
+
+**✅ r317（夜间轮 6，2026-11-10）：死符号清仓第二波，出货 282 / 0.54.34 未抬版本**
+- 脚本普查 private 顶层符号零引用：删 `AlbumDialogs.EmojiOption`（~55 行 + 9 连坐孤儿 import）与 `GenieEffect.calculateGenieVerticesOptimized`（108 行，r161「留 Edit 手工删」清单最后一项）；`smoothstepFast/fastSin/lerp` 存活核实后保留；AboutScreen 两个死符号维持前轮挂账。
+- GATE PASS **962/0/0/8**、dex **238** 不变、出货 `两清-r317-死符号清仓二波-0.54.34.apk`；模拟器冷启动 FATAL/ANR 0（spec 317）。
+- **cron 修复确认**：automation-7eb59c95（每 5 分钟巡检+忙判定）已自主触发并按忙判定空转两轮后正常开工——「自动任务没有运行」问题闭环。
+
 
 **✅ r316（夜间轮 5，2026-11-10）：实况播放数据源挪 IO + 主线程 IO 扫描收口，出货 282 / 0.54.34 未抬版本**
 - `MotionPhotoPlayer` 的 `MotionPhotoDataSource` 构造（`openFileDescriptor` = binder IPC）从 LaunchedEffect 主线程挪 `Dispatchers.IO`；无效数据源改立即 close 不赋状态。GATE PASS **962/0/0/8**、dex **238** 不变、出货 `两清-r316-实况播放数据源挪IO-0.54.34.apk`；模拟器冒烟 FATAL 0。⚠️ 实况播放未端到端复现（无现成素材，r277 探针已清），机械线程平移 + 编译兜底，spec 316 如实标注。

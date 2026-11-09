@@ -6863,3 +6863,10 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **门禁**：GATE PASS **962/0/0/8**、dex 最高 **238** 不变、`两清-r316-实况播放数据源挪IO-0.54.34.apk`（69,373,337 B，md5 b8a58ec5bb40b4baba9ed08c8f477b84）。
 - **验证**：模拟器装 r316 冷启动 FATAL/ANR 0（冒烟）。⚠️ 实况播放路径未端到端复现（模拟器无现成实况素材，r277 探针已清）；改动是机械线程平移 + 编译/单测兜底，spec 如实标注。
 - **排查全景（夜间 3–5 轮）**：主线程 IO/解码/缺 key 扫描至此收口——剩余 `openInputStream` 全在 GenieEffect（r207 有意保留清单）与 QuarantineThumbs（已 Dispatchers.IO）；`fetchLatestRelease` 死代码链维持挂账。
+
+## 317（2026-11-10）r317 / 死符号清仓第二波（282/0.54.34，未抬版本）
+
+- **普查法**：脚本对全仓 `private` 顶层 fun/val 做声明↔全仓引用计数（occurrences ≤ 声明数 = 零引用），得 4 候选；AboutScreen `fetchLatestRelease`/`isNewerVersion` 是前轮 KDoc 有意挂账（等真机验收关于页一并清理），不动。
+- **删除**：① `AlbumDialogs.EmojiOption`（~55 行 Composable + 9 个连坐孤儿 import——animateColorAsState/floatAsState/spring/Spring/border/InteractionSource×2/CircleShape/scale 逐个 grep 实锤零余用后删）；② `GenieEffect.calculateGenieVerticesOptimized`（108 行，r161 当年「脚本切割切坏已回滚、留 Edit 手工删」清单的最后一项，本次 Edit 整块删除；`smoothstepFast`/`fastSin`/`lerp` 有存活调用者逐个核实后保留）。
+- **门禁**：GATE PASS **962/0/0/8**、dex 最高 **238** 不变、`两清-r317-死符号清仓二波-0.54.34.apk`（md5 a38ecf7aa6826cc143f92c35b682b484）；模拟器装机冷启动 FATAL/ANR 0。
+- **考古**：`git log -S` 两符号最后触及均在 V3.x 旧基线（调用方早已随功能演化消失），非本轮新增死码。
