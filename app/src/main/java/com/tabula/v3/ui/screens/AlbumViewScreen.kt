@@ -20,6 +20,7 @@ import kotlinx.coroutines.withContext
 import com.tabula.v3.ui.components.FilterDock
 import com.tabula.v3.ui.components.BatchActionItem
 import com.tabula.v3.ui.components.FilterSectionSpec
+import com.tabula.v3.ui.components.yearFilterSection
 import com.tabula.v3.ui.components.MonthTimelinePolicy
 import com.tabula.v3.ui.components.MonthTimelineRail
 import com.tabula.v3.ui.components.ScrollbarProgress
@@ -1293,7 +1294,12 @@ private fun AlbumContentView(
             // r278：宫格容器包一层 Box——右侧月度时间轴与底部筛选 Dock 都是宫格的悬浮层。
             // r282：gridCells/月份/地点/滚动信息已上提到页面级（头部统计行原位显示要用）。
             val gridScope = rememberCoroutineScope()
-            val dockSections = listOf(
+            // r361：年份选项与 buildAlbumPipeline 的 CollectionEntry.timeMillis 同源（img.dateModified）。
+            // remember 缓存，避免 17k 图集每次重组都做一次 O(N) 的年份换算。
+            val dockYears = remember(images) {
+                CollectionFilters.availableYears(images.map { it.dateModified })
+            }
+            val dockSections = listOfNotNull(
                 FilterSectionSpec(
                     label = "类型",
                     optionLabels = MediaFilter.entries.map { MediaClassification.labelOf(it) },
@@ -1327,6 +1333,7 @@ private fun AlbumContentView(
                         filter = filter.copy(time = TimeBucket.entries[i])
                     }
                 },
+                yearFilterSection(dockYears, filter.year) { y -> filter = filter.copy(year = y) },
                 FilterSectionSpec(
                     label = "排序",
                     optionLabels = CollectionSort.entries.map { it.label },
@@ -1343,6 +1350,7 @@ private fun AlbumContentView(
                 filter.size != SizeBucket.ALL,
                 filter.duration != DurationBucket.ALL,
                 filter.time != TimeBucket.ALL,
+                filter.year != null,
                 sort != CollectionSort.TIME_NEWEST,
                 groupPeriod != GalleryGrouping.Period.NONE,
                 timelineMonth != null

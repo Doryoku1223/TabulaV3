@@ -7403,3 +7403,28 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 **环境坑**：PATH 里 scrcpy 版 adb 每次调用重启 daemon ⇒ 命令开头把 SDK `platform-tools` 插到 PATH 最前；无头模拟器 `-no-window -gpu guest` 本轮仍反复 exit 1，重启后短暂在线随即 offline，最后 `adb devices` 已无 emulator。
 
 **红线**：纯统计展示 + 只读导航；未删任何照片、未碰 NAS、未 cat `liangqing-nas.xml`；真机只装机未点 UI；模拟器未 wipe；临时脚本已删、`.shots` gitignore。
+
+
+---
+
+## 361（2026-11-10）r361 / §0.4 #9 精确年份筛选（293/0.54.45-liangqing）
+
+**来路**：用户「请继续，弄好了然后更新交接文档，我要切换agent了」⇒ 按 r359 拍板顺序（#7 → #9 → #10 → #6 → #3）推进；r360 已交付 #7，本轮**直接开工 #9，未再出方案 / 未再问方向**。基线 HEAD `016f7a8`、292/0.54.44、GATE 986/0/0/8。
+
+**跨页盘点（硬规矩）**：全项目 `FilterDock` 只有两处 —— `CollectionScreen.kt:633`（NAS 四清单 + 隔离区共 5 页）与 `AlbumViewScreen.kt:1504`（手机相册浏览页）；回收站无该构件，也不存在 `SystemAlbumViewScreen.kt`。两处必须同段同文案同语义。
+
+**当场重量**：`SizeBucket` / `TimeBucket`（`CollectionScreen.kt:124-151`）**早已存在**，r359 已把 #9 从 1 轮降为半轮 ⇒ 本轮只补精确年份。相册页 `CollectionEntry.timeMillis = img.dateModified`（`AlbumViewScreen.kt:516`）⇒ 选项与判据同源。
+
+**改动（纯筛选逻辑 + 共享 Dock 构件，不碰 NAS / 删除语义 / 数据源）**：
+- `CollectionFilter` 加 `year: Int?`（`isActive` 计入）；`CollectionFilters.matches` 加年份分支：**时间读不到的条目不参与**（与 `TimeBucket` / `month` 同一硬规矩），与其余维度按 AND 叠加。
+- 新增纯函数 `CollectionFilters.availableYears(timesMillis)`：去重降序、与 `matches` 同时区，供 Dock 生成选项。
+- `FilterDockSheet.kt` 新增共享 `yearFilterSection(years, selectedYear, onSelectYear): FilterSectionSpec?`：**无已知时间时返回 null 不显示该段**（与 `DurationBucket`「四清单没有时长列就不显示 chip」同口径，数据决定显隐、不是能力缺失）；选中年份即便已不在当前数据也补进选项，避免 Dock 无 chip 高亮。
+- 两处 Dock：`sections` 改 `listOfNotNull`、`activeCount` 加 `filter.year != null`；年份选项 `remember(entries / images)` 缓存，**避免 17k 图集每次重组 O(N)**（r355/r356 教训）。`onReset` 用 `CollectionFilter()` 自然清空 year。
+
+**TDD / 产物**：+5 条 `CollectionFiltersTest`（精确年份只收该年 / 未知时间不参与 / 与其它维度按 AND / `availableYears` 去重降序且跳过未知 / `year` 使 `isActive` 为真且重置清空）⇒ 门禁**一次通过 991/0/0/8**、`aapt2` **293/0.54.45**、18 dex 最高 **`AlbumViewScreenKt` 243**（<255，`CollectionScreenKt` 211）。`两清-r361-精确年份筛选-0.54.45.apk`（69,471,641 B，md5 `c0b0d7de4e4814df2ae8e25144aeb9a5`；旧包不删）。
+
+**设备（模拟器 293，浅 + 深）**：进 `lq242` 相册 → 筛选面板，「年份」行 =「不限」(高亮) +「2026 年」，两主题 bounds 完全一致（`年份 [63,1520][134,1575]`、`2026 年 [214,1575][404,1701]`），目视无白底白字 / 裁切 / 重叠；点「2026 年」后顶部「筛出 4 / 共 4 张 · 点此清除」、底部胶囊变「**筛选 · 1**」⇒ `filter.year` 写入且 `activeCount` 生效。两台均装 293（真机只装机未点 UI），FATAL/ANR 0、主题还原 `LIGHT`。
+
+**如实标注**：① 模拟器探针只有 2026 一个年份 ⇒ **跨年份多选项与「选早年→结果数变化」无设备证据**，只有 `availableYears` 单测；② 模拟器在双主题验收完成后**再次进程退出**（`-no-window -gpu guest` 亦 exit 1、无 emulator 进程、截图 zlib 截断），r360 欠的「点段直达」二次补验仍被环境阻断，继续留白；③ `year` 与 `time` 按 AND 叠加（「今年 + 2023 年」结果为空是正常语义，不是 bug）。
+
+**交接**：用户本轮明确要换 agent ⇒ HANDOFF 文首所有过时数字订正（含 §4「当前」288→293、§0.1「现在在哪」281→293）、快照重写、§8 队列指到 **r362**、PENDING A-5 销账、MEMORY / 日报同步。历史轮次「来路」段旧数字属真实历史，未改。

@@ -4,22 +4,23 @@
 
 1. **这是什么**：个人用 Android 相册整理 App（`com.liangqing.photos`，代码基底 `com.tabula.v3`），手机滑动整理 + 删除双向镜像到家里极空间 NAS（WebDAV）+ 隔离区可放回。
 2. **他是谁**：唯一用户 + 唯一验收人。中文交流；会逐页挑视觉不一致；会审查你的输出——**没实测就直说没实测，"已修复"必须带截图 / bounds / 像素**。
-3. **现在在哪**：**292 / 0.54.44-liangqing**，GATE **986/0/0/8**，模拟器与真机均装 292、浅色。**r360（本轮）= §0.4 #7 存储占用增量**（21:4x 拍板「下一轮先做 #7」，本轮直接开工、未再出方案）：在既有 `StatisticsScreen` 补「视频占用 + 约可释放 + 点段直达」，**不新建页**。当场重量发现 `getAllImages()` 只查图片表 ⇒ 视频走 `loadVideos()` 单独统计；MainActivity **没有本机重复组可释放字节数据源** ⇒ 可释放**只含回收站**，重复照片只给「去清理」直达入口、不计入估算（留 `duplicateWastedBytes` 扩展口，文案写明估算口径）。TDD +4 条 `ReleasableEstimateTest`、门禁一次过 **986/0/0/8**、dex 244。⚠️ **点段直达未单独设备复现**（模拟器进程反复退出），只有代码证据 + 按钮可见截图。下一轮 **#9 精确年份筛选**。队列 §8，细节 §13。
+3. **现在在哪**：**293 / 0.54.45-liangqing**，GATE **991/0/0/8**，模拟器与真机均装 293、浅色。**r361（本轮）= §0.4 #9 精确年份筛选**（r359 拍板「#7 → #9 → #10 → #6 → #3」，r360 已交付 #7，本轮直接开工、未再出方案）：`CollectionFilter` 加 `year: Int?`，`CollectionFilters.matches` 加年份分支（未知时间不参与、与 time/month 按 AND 叠加），新增 `availableYears()` 纯函数 + 共享 `yearFilterSection()` 构件，**两处 `FilterDock`（四清单+隔离区 / 相册浏览页）同时对齐**；选项由未筛选条目实际年份生成并 `remember` 缓存（避免组合期 O(N)），无已知时间时不显示该段（与 DurationBucket 同口径）。TDD +5 条、门禁一次过 **991/0/0/8**、dex 最高 243。设备：模拟器浅+深双主题筛选面板「年份」段 bounds 完全一致、目视无压字；点「2026 年」后顶部出现「筛出 4 / 共 4 张」、底部胶囊变「筛选 · 1」⇒ `activeCount` 生效。⚠️ 模拟器本轮验完后再次进程退出，r360「点段直达」二次补验仍被环境阻断；跨年份多选项未设备复现（只有单测）。下一轮 **#10 克制版周提醒**。队列 §8，细节 §13。
 4. **每轮的固定动作**：改 → **轻量五步**（用户 2026-11-09 拍板取代原「七件套」，详见 `.workbuddy/skills/liangqing-dev/SKILL.md`：一次全量 gate → `tools/lq_ship.py` 产物三件套 → 文档瘦身 → 一次 commit → 不入库临时产物）。**旧 APK 一律不删**；历史七件套细节见 §3 末尾。
 5. **三条红线**：NAS 凭据不入仓库不入日志（**别 cat `shared_prefs/liangqing-nas.xml`**）；真机照片一律不碰、删除类实验只动自建 `lq-*` / `zz-lq-*` 探针；**模拟器绝不 `-wipe-data`**。
 6. **最容易翻车的一条**：引用本文档里任何"某处仍是坏的 / 某个数字是 X"之前，**当场重新量一次**（r265 就吃过这个亏，见 §10 第 16 条）。
 7. **接手先加载项目能力（跨 agent 关键）**：本仓库可共享的开发 skill 在 `.workbuddy/skills/liangqing-dev/SKILL.md`（硬规矩 / 轻量五步 / 常驻工具清单），自动发现入口在 `.codebuddy/skills/liangqing-handoff/SKILL.md`（项目级技能目录，只做转发不复制规则）；常驻脚本 `tools/lq_probe.py` / `lq_env.py` / `lq_ship.py` / `lq_u2.py` / `gate.sh`。**先读 SKILL.md 再动手**，并跑一次 `python tools/lq_env.py check --device emulator-5554` 验证工具可用。⚠️ 这些资产**随 git 走**：换设备 / 换 agent 先 `git pull`，并用**同一个仓库目录**打开任务（WorkBuddy 会话按 cwd 登记上下文），否则读不到本项目 skill 与记忆。不要依赖客户端自动注入 skill（本会话的可用 skill 列表里就没有 `liangqing-dev`）；若需自动注入，可在 WorkBuddy「项目」配置里把该技能设为项目技能。
 
 > **📄 换手速览（历史，只当索引）**：`docs/handoff-20261108-0631.md`（r271–r273）、`docs/handoff-20261108-0744.md`（r275）—— 两份的「当前事实」都已过时，别从那里取数字。**`docs/HANDOFF.md` 是唯一真相源。**
-> ## 🚨 2026-11-10 切换 agent 交接快照（**r354 出货后更新**，下一手先读这段）
+> ## 🚨 2026-11-10 切换 agent 交接快照（**r361 出货后更新**，下一手先读这段）
 
-> - **当前**：`292 / 0.54.44-liangqing`、GATE **986/0/0/8**、spec **第 360 条**、dex 最高 **244**、模拟器与真机**均装 292**、主题 `LIGHT`、工作区干净（HEAD 用 `git log -1` 现取）。`两清-r360-存储占用视频段与可释放-0.54.44.apk`（69,471,641 B，md5 `c00718246adddc9f7cfb99af97f2360c`）。
+> - **当前**：`293 / 0.54.45-liangqing`、GATE **991/0/0/8**、spec **第 361 条**、dex 最高 **243**、模拟器与真机**均装 293**、主题 `LIGHT`、工作区干净（HEAD 用 `git log -1` 现取）。`两清-r361-精确年份筛选-0.54.45.apk`（69,471,641 B，md5 `c0b0d7de4e4814df2ae8e25144aeb9a5`）。⚠️ 模拟器在本轮双主题验收完成后**再次进程退出**（`-no-window -gpu guest` 亦 exit 1），收尾时 `adb devices` 只剩真机；下次要用模拟器先按 §9 重启。
 >
-> ### ✅ 已完成（r311–r354；版本 282→290）
-> - **r358（本轮）P1-4 隔离区批删延迟提交**：新增纯状态机 `StagedDeleteState`（5 条单测钉死「标记阶段零 DELETE / 提交才返回真删队列 / 离开页面必须提交」），VM 加 stage/unstage/cancel/commit/leave，Screen 用现成 `notice` 槽位做待删条 + 待删红角标 + 提交确认框（复述总数），查看器上滑改为只标记（用户 21:1x 拍板推翻 r304「松手即删」，提示改「松手标记待删」），`BackHandler` 注册在 `CollectionScreen` 之前 ⇒ 多选态由外壳内层优先消费。**不改 DELETE / MOVE 实现、不改共用外壳、不碰 P0-6**。TDD +5 ⇒ GATE 982/0/0/8、dex 244。模拟器浅+深双主题**只读**验页面渲染、FATAL/ANR 0。⚠️ 逐条 DELETE 真实行为、待删条/角标**无设备截图证据**（红线禁点真删 + 模拟器 mock NAS 8645 未运行），只有单测 + 静态证据，待用户真机手动验。
+> ### ✅ 已完成（r311–r361；版本 282→293）
+> - ✅ **r361（本轮）§0.4 #9 精确年份筛选**：`CollectionFilter.year: Int?` + `matches` 年份分支 + `availableYears()` 纯函数 + 共享 `yearFilterSection()`；两处 `FilterDock` 同段同文案同语义（跨页一致性）。TDD +5 ⇒ GATE 991/0/0/8、dex 243；模拟器浅深双主题年份段 bounds 一致、点击年份后 `筛选 · 1` 生效。⚠️ 跨年份多选项无设备证据（单测钉死去重降序）；模拟器验完即退出 ⇒ r360 点段直达二次补验仍阻断。
+> - **r358（历史轮次）P1-4 隔离区批删延迟提交**：新增纯状态机 `StagedDeleteState`（5 条单测钉死「标记阶段零 DELETE / 提交才返回真删队列 / 离开页面必须提交」），VM 加 stage/unstage/cancel/commit/leave，Screen 用现成 `notice` 槽位做待删条 + 待删红角标 + 提交确认框（复述总数），查看器上滑改为只标记（用户 21:1x 拍板推翻 r304「松手即删」，提示改「松手标记待删」），`BackHandler` 注册在 `CollectionScreen` 之前 ⇒ 多选态由外壳内层优先消费。**不改 DELETE / MOVE 实现、不改共用外壳、不碰 P0-6**。TDD +5 ⇒ GATE 982/0/0/8、dex 244。模拟器浅+深双主题**只读**验页面渲染、FATAL/ANR 0。⚠️ 逐条 DELETE 真实行为、待删条/角标**无设备截图证据**（红线禁点真删 + 模拟器 mock NAS 8645 未运行），只有单测 + 静态证据，待用户真机手动验。
 > - **r354（上一轮）B13 实况播放修复**：点按 LIVE 的收尾从「点击起算固定 2500ms」改成 「`onPrepared` 后按视频时长 +300ms / 保底 2500ms 起算」（spec 352 根因：解码器 1.87s 才 ready，可见窗口曾 <0.2s）；新增「准备中」胶囊、8s 保底、`setOnErrorListener` 记 what/extra；**长按链路不变**。TDD +4 条 `LivePlaybackTimingTest` ⇒ GATE 977/0/0/8。真机真实 MVIMG 实测窗口 **2.532s**、7s 后回静态图、FATAL/ANR 0；模拟器浅+深双主题逐像素一致。⚠️「准备中」截图未抓到（真机解码快于截图），真机日常体感仍待用户复测。
 > - **r353（上一轮，零代码/零版本）**：真机解锁后补做 289 下的 UI 复测 —— 第 5 项四清单组头 ✅、第 7 项选择模式三态 ✅、r351 单月可滚场景轨道功能 ✅；**U2 真机 17k 专项首次复现**（冷首进 Janky 10% / SlowUIThread +7，热态二次 4.55% / +3）⇒ 卡顿集中在首次进入，第三刀查首进初始化/解码。版本仍 289、GATE 973、工作区干净。
-> - **r351（本轮）**：`CollectionScreen.kt` 的 `MonthTimelineRail` 闸门 `monthKeys.size >= 3` → `railAvailable`（`gridState.layoutInfo.totalItemsCount > visibleItemsInfo.size`），与 r350 `AlbumViewScreen` 对齐；两处调用的是同一个共享构件、`onScrub` 都是按比例跳 index，跨页一致性硬规矩要求同款判定。同时修 `AlbumUsageTrackerResetTest` 定时炸弹（硬编码过期时间戳 2026-11-10 18:55 到期，改相对 now）。模拟器 289 浅+深双主题通过、FATAL/ANR 0；GATE 973/0/0/8、dex 244。⚠️ 真机 289 下的 UI 复测未做（手机息屏落锁屏，按承诺不解锁），只有装机与版本核对。
+> - **r351（历史轮次）**：`CollectionScreen.kt` 的 `MonthTimelineRail` 闸门 `monthKeys.size >= 3` → `railAvailable`（`gridState.layoutInfo.totalItemsCount > visibleItemsInfo.size`），与 r350 `AlbumViewScreen` 对齐；两处调用的是同一个共享构件、`onScrub` 都是按比例跳 index，跨页一致性硬规矩要求同款判定。同时修 `AlbumUsageTrackerResetTest` 定时炸弹（硬编码过期时间戳 2026-11-10 18:55 到期，改相对 now）。模拟器 289 浅+深双主题通过、FATAL/ANR 0；GATE 973/0/0/8、dex 244。⚠️ 真机 289 下的 UI 复测未做（手机息屏落锁屏，按承诺不解锁），只有装机与版本核对。
 > - **修复**：相册删除→刷新→复活（r311，模拟器端到端）；宫格分组组头不可见 B11（r320，span API 二连坑）；**用户报障拖选四连**——四清单选择模式恢复自由滚动（r333 回滚 r325 门）、相册/回收站长按门控整体修复（r334）、拖选中边缘自动续滚移植（r335）、图库手机图集**第一次拖选不成功**（r339，pointerInput key 带 isSelectionMode 致重启丢手势）。
 > - **浏览页滚动条（r350，288/0.54.40）**：右缘滚条原来只在 `timelineMonths.size >= 3` 时渲染（r278 月度索引轴的老闸门，r303 改成位置滚动条后没跟着改）⇒ 单月相册、管线未算完的相册整条不见，用户看到的就是「部分瓦片没有滚动条」。改成 `railAvailable`（`layoutInfo.totalItemsCount > visibleItemsInfo.size`）。实测：40 张单月相册出现且跟随滚动（471→542→751px）/可拖动跳底；4 张滚不动的相册仍不显示。
 > - **U2 第二刀（r349，287/0.54.39）**：宫格内容由 `gridCells.forEach { item(key,span){} }` 改为单条 `items(count,key,span,contentType)` + `GalleryCell.lazyKey()`——组合期分配从 O(张数) 降到 O(1)（2775 张原来每次组合造 ~8k 对象）。**量出新事实：进页成本与张数无关**（4 张 968ms ≈ 2775 张 1277–1456ms 主线程中位数；热缓存不变），atrace 指向「点击→整页首帧→转场动画」：`traversal` 754ms / `animation` 354ms / `Record View#draw()` 239ms / `deliverInputEvent` 237ms。⚠️ A/B 差异在噪声内，**不声称提速**。
@@ -34,11 +35,11 @@
 > - **知会（非决策项，r342 从拍板清单移回此处）**：r339 顺带移除相册宫格「多选模式长按设封面」分支——r292 起因 down 被消费本就不可达的死分支，**产品行为无变化**，知晓即可。
 >
 > ### ⬜ 未完成（下一手队列，**别塞进一轮**）
-> - ✅ **21:0x 用户拍板①（r357 末）**：收口 U2（不销账）⇒ P1-4 已由 r358 出货；§0.4 五项方案 + #3 效果图已由 r359 出齐；**#7 存储占用增量已由 r360 出货完成（292/0.54.44）**。**下一轮（r361）先做 #9 精确年份筛选**（半轮：只补 `CollectionFilter.year`，别按原提案做两个维度 —— `SizeBucket`/`TimeBucket` 早已存在）。其后 #10 克制版周提醒 → #6 清理中心 → #3（效果图已出，排到时拍板，推荐维持 r240）。
+> - ✅ **21:0x 用户拍板①（r357 末）**：收口 U2（不销账）⇒ P1-4 已由 r358 出货；§0.4 五项方案 + #3 效果图已由 r359 出齐；**#7 已由 r360（292/0.54.44）、#9 已由 r361（293/0.54.45）出货完成**。**下一轮（r362）先做 #10 克制版周提醒**（口径已拍板：有重复才提醒 + 默认关 + 可关 + 一周最多一条；需先实现「本周新增/疑似重复」统计，1–2 轮）；其后 #6 清理中心 → #3（效果图已出，排到时拍板，推荐维持 r240）。A-11 P2 快照差量先出方案、B7（需授权）、B8/B9（动前先出效果图）仍排队。
 > 1. ✅ **真机补装已销账**：真机 2026-11-10 19:0x 实测已是 288（文档旧记录 281 作废），r351 装 289、r354 装 **290** 均 `dumpsys` 核对；r353 已在 289 上补完第 5/7 项与 r351 闸门正向证据。⚠️ 仍未验：第 7/9 项连续拖选 / 边缘续滚 / 首拖（adb 手势局限，只有真人能验）、第 8 项实况播放的**日常体感**（r354 已用真机真实 MVIMG 拿到 2.532s 播放窗口与收尾证据，但用户主观是否还「1–2s 断」待本人复测）、第 1 项真机删除链路（红线）、B1 真机深色主题。
-> 2. **U2 已收口（不销账）**：r355/r356/r357 三轮只读诊断 + r347/r349 两刀已把业务侧排除干净；「仅冷启动后首次进页的一次性 draw 尖峰（147–304ms）」记为**已知限制**。r357 A/B 证伪「首屏缩略图降载」（不解码反而更慢）。**A-11 P1-4 已由 r358 出货**（见已完成）。**§0.4 五项方案已由 r359 出齐、#7 已由 r360 出货**；下一轮 #9。A-11 **P2 快照差量先出方案**仍排队；其余 B7（需授权）、B8/B9（先出效果图）、第 7/9 项真人拖选、B13 日常体感、r308 残留 4/16px。
-> 3. **环境**：真机 2026-11-10 21:3x 亮屏在线、无线调试 `192.168.6.189:45839`，r358 **只装机未点 UI**（前台是别的应用）。⚠️ **当场重量新事实**：模拟器隔离区 PROPFIND 指向 `10.0.2.2:8645`（mock NAS 未运行）⇒ 报 `Failed to connect`，隔离区是空态、**别再按旧文档「模拟器连真 NAS 有 2126 项」去估可验内容**；HANDOFF §11「模拟器连真 NAS 只许 PROPFIND」红线**仍然成立**（更保守）。⚠️ PowerShell 下 adb daemon 每次调用都被重启 ⇒ 单条命令内 `kill-server/start-server` + 等 14s + 显式 connect。模拟器 291 浅+深双主题已过、FATAL/ANR 0、主题 `LIGHT`；B1 深色主题真机仍未验。 **r360 环境坑**：PATH 里 scrcpy 版 adb 每次调用重启 daemon ⇒ `lq_env.py`/`lq_probe.py` 偶发 `device offline` / 截图 zlib 截断；本轮已在命令开头把 SDK `platform-tools` 插到 PATH 最前缓解。⚠️ 无头模拟器 `-no-window -gpu guest` **本轮仍反复退出（exit 1）**，重启后短暂在线随即 offline ⇒ 点段直达补验未成；下一手若要补验先确认 AVD 进程稳定。
-> 4. **本轮收尾已清干净**：r349 的 4332 张探针（`Pictures/zzu2` + MediaStore 行 + `/data/local/tmp/zzu2.tar`）、r350 的 40 张探针（`Pictures/zzq1` + MediaStore 行）与宿主 `.shots/u2big`、`.shots/zzq1` 全部删净（`content query` 均回 `No result found`）；工作区干净、无未提交改动。 r355 诊断轮同样零残留（未抬版本、未产出货包、未改产品代码）。
+> 2. **U2 已收口（不销账）**：r355/r356/r357 三轮只读诊断 + r347/r349 两刀已把业务侧排除干净；「仅冷启动后首次进页的一次性 draw 尖峰（147–304ms）」记为**已知限制**。r357 A/B 证伪「首屏缩略图降载」（不解码反而更慢）。**A-11 P1-4 已由 r358 出货**（见已完成）。**§0.4 五项方案已由 r359 出齐、#7 已由 r360、#9 已由 r361 出货**；下一轮 #10。A-11 **P2 快照差量先出方案**仍排队；其余 B7（需授权）、B8/B9（先出效果图）、第 7/9 项真人拖选、B13 日常体感、r308 残留 4/16px。
+> 3. **环境**：真机 2026-11-10 21:3x 亮屏在线、无线调试 `192.168.6.189:45839`，r358 **只装机未点 UI**（前台是别的应用）。⚠️ **当场重量新事实**：模拟器隔离区 PROPFIND 指向 `10.0.2.2:8645`（mock NAS 未运行）⇒ 报 `Failed to connect`，隔离区是空态、**别再按旧文档「模拟器连真 NAS 有 2126 项」去估可验内容**；HANDOFF §11「模拟器连真 NAS 只许 PROPFIND」红线**仍然成立**（更保守）。⚠️ PowerShell 下 adb daemon 每次调用都被重启 ⇒ 单条命令内 `kill-server/start-server` + 等 14s + 显式 connect。模拟器 291 浅+深双主题已过、FATAL/ANR 0、主题 `LIGHT`；B1 深色主题真机仍未验。 **r360 环境坑**：PATH 里 scrcpy 版 adb 每次调用重启 daemon ⇒ `lq_env.py`/`lq_probe.py` 偶发 `device offline` / 截图 zlib 截断；本轮已在命令开头把 SDK `platform-tools` 插到 PATH 最前缓解。⚠️ 无头模拟器 `-no-window -gpu guest` **本轮仍反复退出（exit 1）**，重启后短暂在线随即 offline ⇒ 点段直达补验未成；下一手若要补验先确认 AVD 进程稳定。 **r361 环境**：模拟器按 `-no-window -gpu guest` 重启成功并完成浅+深双主题验收，但在补验 r360 点段直达时**再次进程退出**（无 emulator 进程、`device not found`、截图 zlib 截断）⇒ 该补验第二次阻断，如实留白；`theme LIGHT` 已下发后进程才退出，下次启动即浅色。PATH 前置 SDK `platform-tools` 仍是必要动作。
+> 4. **本轮收尾已清干净**：r349 的 4332 张探针（`Pictures/zzu2` + MediaStore 行 + `/data/local/tmp/zzu2.tar`）、r350 的 40 张探针（`Pictures/zzq1` + MediaStore 行）与宿主 `.shots/u2big`、`.shots/zzq1` 全部删净（`content query` 均回 `No result found`）；工作区干净、无未提交改动。 r355 诊断轮同样零残留（未抬版本、未产出货包、未改产品代码）。 **r361 临时脚本 `.shots/r361_impl.py` / `r361_backfill.py` 用完即删，不入库。**
 >
 > ### 🙋 需用户拍板（agent 不要代选）→ **完整清单 `docs/PENDING-DECISIONS-2026-11-10.md`**（10:4x 初版 → **16:2x 复核，r350 后**；换手先读它）
 > - **口径**：A 组纯待拍板 **8 条**（A-2…A-8、A-11；**A-12 B13 已由用户 2026-11-10 立项 ⇒ 转待修**，见 spec 352）／ B 组有硬前置 6 条／ **D 组僵尸条目已由 r348 勘误清零（原 5 处）**／ E 组非决策 5 条。**A-9 U2 已由用户 2026-11-10 明确答复「不销账」** ⇒ 从拍板项转成待修项（症状：点瓦片进入浏览页的过程卡，图片越多越明显），编号保留。
@@ -56,14 +57,14 @@
 > **上一轮动态（r317 · 已出货 282 / 0.54.34，未抬版本）**：**死符号清仓第二波** —— 脚本普查 private 顶层符号零引用：删 `AlbumDialogs.EmojiOption`（~55 行 + 9 个连坐孤儿 import）与 `GenieEffect.calculateGenieVerticesOptimized`（108 行，r161「留 Edit 手工删」清单最后一项）；`smoothstepFast/fastSin/lerp` 存活核实保留；AboutScreen `fetchLatestRelease` 死链维持前轮挂账。spec 317。
 > **上一轮动态（r316 · 已出货 282 / 0.54.34，未抬版本）**：**实况播放数据源挪 IO** —— `MotionPhotoDataSource` 构造（`openFileDescriptor` = binder IPC）从 LaunchedEffect 主线程挪 `Dispatchers.IO`，无效源改立即 close；与 r314（归类弹窗封面索引）、r315（相册重建链路挪 IO）同属「主线程 IO/组合期热点」收口系列，该系列 r316 收官（剩余 `openInputStream` 全在 GenieEffect 有意保留清单与已 IO 的 QuarantineThumbs）。spec 316。
 > **文首动态块（r316–r320）是历史速记，当前轮次一律看上方「🚨 切换 agent 交接快照」与 §13**；更早的文首动态在 docs/HANDOFF-存档-2026-11-07.md 与 docs/HANDOFF-存档-2026-11-09.md；逐轮细节看 §13 与 spec。；r310→r306 段已搬 `docs/HANDOFF-存档-2026-11-09.md`「F. 文首旧动态（r310→r306，原文照搬）」，更早在该档 D 段与 `docs/HANDOFF-存档-2026-11-07.md`；逐轮细节看 §13 与 spec。
-> **最后更新：2026-11-10 22:0x · r360 已出货（292 / 0.54.44-liangqing）** · 最新包 `两清-r360-存储占用视频段与可释放-0.54.44.apk` · GATE **PASS 986/0/0/8** · spec **第 360 条** · 模拟器与真机均装 292、浅色。本轮 **§0.4 #7 存储占用增量**：既有统计页补视频占用段 + 约可释放（仅回收站，明确标注估算）+ 点段直达，不新建页。模拟器浅+深双主题统计页像素/元素一致、视频占用实测 234.3 MB、可释放 895 KB、FATAL/ANR 0。⚠️ 点段直达未单独设备复现（模拟器反复退出），只有代码证据。详 §4 / §8 / §13。
+> **最后更新：2026-11-10 22:3x · r361 已出货（293 / 0.54.45-liangqing）** · 最新包 `两清-r361-精确年份筛选-0.54.45.apk` · GATE **PASS 991/0/0/8** · spec **第 361 条** · 模拟器与真机均装 293、浅色。本轮 **§0.4 #9 精确年份筛选**：两处筛选 Dock 共享年份段、`CollectionFilter.year` 与 `matches` 按 AND 叠加、选项 `remember` 缓存；模拟器浅+深双主题面板 bounds 一致、点年份后 `筛选 · 1` 生效、无压字裁切、FATAL/ANR 0。⚠️ 跨年份多选项未设备复现、r360 点段直达二次补验仍被模拟器退出阻断。**用户本轮要求「更新交接文档，要切换 agent」⇒ 文首所有过时数字已订正、快照已重写、队列指到 r362**。详 §4 / §8 / §13。
 > **r262 及更早的逐轮速记已整段搬到 `docs/HANDOFF-存档-2026-11-07.md`**（原样保留，内含若干已被推翻的旧结论，**别从那里取事实**）。当前事实只看：§0.1 速览 → §0.2 未完成项总表 → §8 待办池 → §13 本轮细节。
 > 仓库根目录：`C:\Users\Xingcong\Documents\Qoder\2026-10-29\79e8bb2c` · 分支 `master`
-> 版本：**`versionCode = 292`，`versionName = "0.54.44-liangqing"`**（`aapt2 dump badging` 包内实测）· 最新包 `两清-r360-存储占用视频段与可释放-0.54.44.apk`（69,471,641 B，md5 `c00718246adddc9f7cfb99af97f2360c`）
-> 单测基线：**986 tests / 0 failures / 0 errors / 8 skipped**（r360 新增 4 条 `ReleasableEstimateTest`：仅回收站计入 / 重复组参数可加 / 负值归零 / 空态为 0；982 + 4 = 986）· spec 已追加到 **第 360 条**
-> dex 寄存器（每轮出货前重跑 dexdump，别引用旧值；**口径是 dexdump 打印的原值**）：**最高 `AlbumViewScreenKt` 244**（距离 255 余 11，r360 18 dex 全量重跑）、`DeckScreenKt` 234、`CollectionScreenKt` 212、`RecycleBinScreenKt` 150、`JustifiedNoteTextKt` 81、`JustifySpacing` 20、`LqColor` 9、`PageInsets` 4
+> 版本：**`versionCode = 293`，`versionName = "0.54.45-liangqing"`**（`aapt2 dump badging` 包内实测）· 最新包 `两清-r361-精确年份筛选-0.54.45.apk`（69,471,641 B，md5 `c0b0d7de4e4814df2ae8e25144aeb9a5`）
+> 单测基线：**991 tests / 0 failures / 0 errors / 8 skipped**（r361 新增 5 条 `CollectionFiltersTest`：精确年份只收该年 / 未知时间不参与 / 与其它维度按 AND / `availableYears` 去重降序且跳过未知 / `year` 使 `isActive` 为真且重置清空；986 + 5 = 991）· spec 已追加到 **第 361 条**
+> dex 寄存器（每轮出货前重跑 dexdump，别引用旧值；**口径是 dexdump 打印的原值**）：**最高 `AlbumViewScreenKt` 243**（距离 255 余 12，r361 18 dex 全量重跑）、`DeckScreenKt` 234、`CollectionScreenKt` 211、`RecycleBinScreenKt` 150、`JustifiedNoteTextKt` 81、`JustifySpacing` 20、`LqColor` 9、`PageInsets` 4
 > dex 体量口径（**r296 起统一**）：`classes*.dex` 里 `Class descriptor` 行计数 + 各 dex 字节合计 ⇒ **r318 = 29,962 类**（r312/r317 两波死码清理后自 r298 的 30,049 降 87）。⚠️ 历史条目写的「28,7xx 类 / 233,69x,xxx 字节」是另一套口径，**别再混用**
-> 设备：**真机 Xiaomi 14（23127PN0CC / Android 16）= 292 / 0.54.44-liangqing**、**模拟器 `tdashcam_phone` = 292**，浅色（2026-11-10 22:0x `dumpsys package` 实测，两台都装成功）。⚠️ 本轮真机**只装机未点 UI**；模拟器只做只读统计页渲染 + 一次只读扫描（未删任何数据）。⚠️ 模拟器进程本轮反复退出（`-no-window -gpu guest` 亦 exit 1），最后 `adb devices` 已无 emulator。⚠️ 真机 px/dp 从 `wm density` 实读（真机 480 ⇒ 3.0，模拟器 420 ⇒ 2.625）。
+> 设备：**真机 Xiaomi 14（23127PN0CC / Android 16）= 293 / 0.54.45-liangqing**、**模拟器 `tdashcam_phone` = 293**（2026-11-10 22:3x `dumpsys package` 实测，两台都装成功）。⚠️ 本轮真机**只装机未点 UI**；模拟器完成浅+深双主题筛选面板验收后**进程退出**，`adb devices` 收尾时只剩真机。⚠️ 真机 px/dp 从 `wm density` 实读（真机 480 ⇒ 3.0，模拟器 420 ⇒ 2.625）。⚠️ PowerShell 下 adb daemon 每次调用都被重启 ⇒ 单条命令内 `kill-server/start-server` + 等 14s + 显式 connect，并把 SDK `platform-tools` 插到 PATH 最前。
 > mock NAS：`node tools/mock-nas/server.mjs 8645`（判死活必须 `curl --noproxy '*'`，本机有 `HTTP_PROXY`）；宿主 `com.tdashcam.studio` 按 §9.1 禁用。
 
 ---
@@ -80,11 +81,12 @@ Kotlin + Jetpack Compose + Room + Coil，`minSdk 31` / `targetSdk 36`。
 
 ### 0.1 换手速览（新 agent 第一个 10 分钟）
 
-> ⚠️ 本段 **2026-11-09 r310 出货后重写**；任何数字在引用前按 §10 第 16 条当场重量。
+> ⚠️ 本段 **2026-11-10 r361 出货后订正**；任何数字在引用前按 §10 第 16 条当场重量。
 
-**现在在哪**：**`versionCode 281` / `0.54.33-liangqing`**、GATE **962/0/0/8**、spec 到 **第 310 条**、工作区干净（HEAD 用 `git log -1` 现取；轻量五步不再回填 HEAD 号）。**模拟器 `tdashcam_phone` 与真机 Xiaomi 14 均装 281（浅色）**。**没有半成品、没有改到一半的重构**。
+**现在在哪**：**`versionCode 293` / `0.54.45-liangqing`**、GATE **991/0/0/8**、spec 到 **第 361 条**、工作区干净（HEAD 用 `git log -1` 现取；轻量五步不再回填 HEAD 号）。**模拟器 `tdashcam_phone` 与真机 Xiaomi 14 均装 293（浅色）**；模拟器本轮验收后进程退出，下次要用先按 §9 重启。**没有半成品、没有改到一半的重构**。
 
 **最近五轮（细节见 spec 与 §13 顶部）**：
+- **r361 精确年份筛选（本轮，293/0.54.45）**：`CollectionFilter.year` + 共享 `yearFilterSection`，两处筛选 Dock 跨页对齐；TDD +5 ⇒ GATE 991/0/0/8、浅深双主题年份段一致、点年份后 `筛选 · 1` 生效。
 - **r308 说明小字右缘对齐**（用户报障「右边没和上面图标对齐」）：r307 只对齐了布局框，中文 `TextAlign.Justify` 对 CJK 无效 ⇒ 三页墨迹 995 / 993 / 520px vs 图标 1027px。两问拍板「逐行两端对齐 + 末行/短文案接受例外」⇒ 新增 `JustifySpacing` 纯函数 + `JustifiedNoteText` 组件，`CollectionScreen` subtitle 一处换五页生效。像素实测 995→**1023px**、993→**1011px**、短句 **520px 不变**、末行 379px 不变；浅深逐像素一致。TDD +8。⚠️ 两处真坑：`getLineRight` 是行边界不是自然宽、`bodySmall` 自带 0.4sp 字距必须叠加而非覆盖。
 - **r307 顶栏可见笔画严丝合缝**（用户改口 + 追加诉求）：两句互斥先出两张效果图解冲突 ⇒ 四条拍板。`PageInsets` 增 `TOP_BAR_END_TOGGLE 11.3dp` / `ARROW_BACK_GLYPH_INSET 4dp` / `ARROW_BACK_OFFSET −4dp`；`CollectionScreen` 非选择模式顶栏 `start 8 / end 11.3` + 箭头 `−4dp offset`（形状大小点击区不变）。像素实测箭头 54px ↔ 小字 55px（差 1px）、右图标 1027px ↔ 小字框 1027px；浅深逐像素一致。TDD +5。⚠️ 两端 padding 数值不对称是**光学补偿**；选择模式未覆盖 ⇒ B9。
 - **r306 顶部边距统一**（用户报障「顶部小字的左右页边距不统一」）：实测一屏里并排 **4dp / 15.3dp / 53.5dp / 61.1dp** 四条左基准线 ⇒ 新增 `PageInsets`（`TOP_BAR_HORIZONTAL 8dp` / `CONTENT_HORIZONTAL 20dp`），**8 处**字面量换常量（subtitle 1 + notice 7 + 顶栏 2），回收站删掉多余 8dp `Spacer`。实测：说明文字 **15.3 → 19.3dp**（左缘与返回图标盒左缘同为 53px）、回收站标题 **61.1 → 53.5dp**。TDD +4 条 `PageInsetsTest`。⚠️ 20dp 对齐的是图标**盒**，箭头笔画本身还有约 4dp 内缩（细则见 spec 306 末段）。
@@ -211,7 +213,7 @@ bash .workbuddy/skills/liangqing-dev/gate.sh 2>&1 | grep GATE:     # 期望 PASS
   **绝不 `-wipe-data`**。先 `tasklist` 查 qemu/emulator 进程，它会自己退出，不是 adb 坏了。
   ⚠️ 若出现「一进设置页/图库就 SIGSEGV（exit 139）」+ `Failed to load opengl32sw` ⇒ 先加 **`-no-window`**；
   **仍崩就换 `-gpu guest`**（r305 实测：`-no-window -gpu swiftshader_indirect` 连崩两次，换 `-gpu guest` 后整轮稳定）。崩的是宿主侧合成器，不是业务代码。
-- 接管本轮号：**r361 起**（r360 = #7 存储占用增量 292）。**下一轮直接开工 #9 精确年份筛选**（`CollectionFilter` 加 `year: Int?` + `CollectionFilters.matches` + 筛选 Dock 一段，半轮；⚠️ `SizeBucket`/`TimeBucket` 已存在，别按原提案做两个维度；跨页一致性盘点四个筛选 Dock）。其后 #10 克制版周提醒（有重复才提醒 + 默认关 + 可关 + 一周最多一条）→ #6 清理中心 → #3（效果图已出，排到时拍板，推荐维持 r240）。**补验**：r360 点段直达、r358 P1-4 真删行为（真机手动）。A-11 P2 快照差量先出方案、B7（需授权）、B8/B9（动前先出效果图）。**待拍板 9 条统一看 `docs/PENDING-DECISIONS-2026-11-10.md`**，**别塞进一轮**。
+- 接管本轮号：**r362 起**（r361 = #9 精确年份筛选 293）。**下一轮直接开工 #10 克制版周提醒**（口径已拍板：有重复才提醒 + 默认关 + 可关 + 一周最多一条；需先实现「本周新增/疑似重复」统计，1–2 轮）。其后 #6 清理中心（无聚合页且「相似/大视频」无独立入口）→ #3（效果图已出，排到时拍板，推荐维持 r240）。**补验**：r360 点段直达（模拟器两次退出未完成）、r361 跨年份多选项（只有单测）、r358 P1-4 真删行为（真机手动）。A-11 P2 快照差量先出方案、B7（需授权）、B8/B9（动前先出效果图）。**待拍板统一看 `docs/PENDING-DECISIONS-2026-11-10.md`**，**别塞进一轮**。
 
 ### 0.3 已解决的历史报障（背景知识，别当新 bug 重修）
 
@@ -438,7 +440,8 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 
 ## 4. 版本与产物
 
-- 当前：`versionCode = 288`，`versionName = "0.54.40-liangqing"`（r146 起包内版本与文件名重新对上，见 3.1）
+- 当前：`versionCode = 293`，`versionName = "0.54.45-liangqing"`（r146 起包内版本与文件名重新对上，见 3.1）
+- ✅ **r361 已于 2026-11-10 出货**：`两清-r361-精确年份筛选-0.54.45.apk`（69,471,641 B，md5 `c0b0d7de4e4814df2ae8e25144aeb9a5`，spec 361）· **本轮**。§0.4 #9：`CollectionFilter.year` + `CollectionFilters.matches` 年份分支 + `availableYears()` 纯函数 + 共享 `yearFilterSection()`；`CollectionScreen`（四清单+隔离区）与 `AlbumViewScreen`（相册页）两处 `FilterDock` 同段对齐，选项 `remember` 缓存避免组合期 O(N)。TDD +5 ⇒ GATE 991/0/0/8、dex 最高 243；模拟器浅+深双主题年份段 bounds 一致、点年份后 `筛选 · 1` 生效、FATAL/ANR 0。⚠️ 跨年份多选项未设备复现；模拟器验完即退出 ⇒ r360 点段直达二次补验阻断。
 - ✅ **r354 已于 2026-11-10 出货**：`两清-r354-B13实况播放完整播完-0.54.42.apk`（69,422,489 B，md5 `16a4c2c891db2b802f2b61245c8ae3fc`，spec 354）· **本轮**。B13 实况播放修复（20:0x 用户选择题拍板的主攻项）：点按 LIVE 收尾改从 `onPrepared` 起算（`LivePlaybackTiming.autoStopDelayMs`），新增「准备中」胶囊、8s 保底、onError 日志；长按链路不变。TDD +4 ⇒ GATE **977/0/0/8**、dex 最高 **244**。真机真实 MVIMG 实测窗口 **2.532s**、7s 后回静态图、FATAL/ANR 0；模拟器浅+深双主题逐像素一致。⚠️「准备中」截图未抓到（真机解码快于截图），真机日常体感待用户复测。
 - ✅ **r351 已于 2026-11-10 出货**：`两清-r351-集合页滚动条闸门对齐-0.54.41.apk`（69,406,105 B，md5 `aa344292cdb2b463d30da5909ddc24e3`，spec 351）· **本轮**。`CollectionScreen.kt` 的 `MonthTimelineRail` 闸门 `monthKeys.size >= 3` → `railAvailable`，与 r350 `AlbumViewScreen` 对齐（同一共享构件、同一按比例跳 index 语义）。顺带修 `AlbumUsageTrackerResetTest` 定时炸弹（硬编码锁过期时间 2026-11-10 18:55 到期）。GATE **973/0/0/8**、dex 最高 **244**；模拟器 289 浅+深双主题通过、FATAL/ANR 0、主题还原 LIGHT。真机非破坏性复测（288 上）：第 10 项通知权限行、第 4 项组头、r350 滚动条通过；⚠️ 第 7/9 项拖选手感与 289 下 UI 未验（adb 手势局限 + 手机息屏锁屏）。
 - ✅ **r350 已于 2026-11-10 出货**：`两清-r350-浏览页滚动条按可滚动判定-0.54.40.apk`（69,406,105 B，md5 `a95b5eb76c268dbb897b7f3d31bc44e9`，spec 350）· 用户报障「部分瓦片进浏览页右边不显示滚动条」：闸门 `timelineMonths.size >= 3` → `railAvailable`（可滚才显示），单测仍 973、dex 244
@@ -863,7 +866,8 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 | ~~**R298**~~ ✅ | ~~`LqColor` 全页 token 化 + 结构不同页只核对底层构件~~ | ✅ **r305 已出货销账**（基准「以多数页为准」：浅 `#F2F2F7`、深纯黑、主文字纯黑白、卡片 `White` / `#1C1C1E`）：143 处配色归到 14 个 token，`WarmWhite #FAF9F7` 已并入 `LqColor.background`；牌堆 / 重复照片清理 / 图库主页瓦片这三类结构本质不同的页面只统一共用构件。**唯一残留 = A9**（引导/须知/个性化三页的 `onboardingBackground #1A1A1A` / `onboardingSheet #2D2D2D` 仍自成一套，等拍板）。r342 勘误：本行原标 ⏭ 未做，与同表 R311+ 行的「✅ r305」打架 |
 | ~~A5/A6~~ ✅ | ~~r296 新提的两个待拍板~~ | ✅ **两个都已收官**：A5 回收站列表补删除时间 ⇒ **r304 落地**（`RecycleRowLabel`，2000 年门槛挡假时间戳，+5 单测）；A6 深色下切换图标改深色底 ⇒ **r298 就已销账**（白底已去掉、图标跟随 `textColor`，r303 再收敛到 20dp）；§0.2 里那条「白底待拍板」是**漏改的过时条目**，r304 已勘误 |
 | ~~A7~~ ✅ | ~~系统相册区入口要不要恢复~~ | ✅ **最终态 r299：用户拍板「删除」**（推翻 r298 恢复）：`DeckGalleryGrid.kt:204` 传 `null` ⇒ 系统相册段整段不渲染、内容并入手机图集（数据源不动）。深浅双主题实测 `系统相册` 计数 0、FATAL/ANR 0。`SystemAlbumViewScreen` 变 dormant 死代码（D 组待清理）。历史：r297 硬编码 null 隐藏 → r298 曾恢复（含补段头）→ r299 再删。详 spec 299 |
-| **R361+ ⏭** | 下一轮队列 | **① #9 精确年份筛选**（下一轮直接开工，半轮；现状见 spec 359）→ **② #10 克制版周提醒**（有重复才提醒 + 默认关 + 可关 + 一周最多一条，1–2 轮）→ **③ #6 清理中心**（无聚合页且「相似/大视频」无独立入口，1–2 轮）→ **④ #3 整组交互**（效果图已出，排到时拍板是否推翻 r240，推荐维持）。**补验**：r360 点段直达（模拟器退出未完成）、r358 P1-4 真删（真机手动）。其余：A-11 P2 快照差量先出方案、B7（需授权）、B8/B9（动前先出效果图）、第 7/9 项真人拖选、B13 日常体感。~~#7 存储占用~~ ✅ **r360**、~~§0.4 五项方案~~ ✅ r359、~~P1-4 延迟提交~~ ✅ r358。**别塞进一轮** |
+| **R361 ✅** | ~~#9 精确年份筛选~~ | ✅ **r361 已出货（spec 361，293/0.54.45）**：`CollectionFilter.year` + `availableYears()` + 共享 `yearFilterSection()`，两处 `FilterDock` 跨页对齐。TDD +5 ⇒ GATE **991/0/0/8**、dex 243；浅深双主题年份段一致、点年份后 `筛选 · 1` 生效。⚠️ 跨年份多选项只有单测证据；模拟器验完退出 |
+| **R362+ ⏭** | 下一轮队列 | **① #10 克制版周提醒**（下一轮直接开工，口径已拍板：有重复才提醒 + 默认关 + 可关 + 一周最多一条；需先实现「本周新增/疑似重复」统计，1–2 轮）→ **② #6 清理中心**（无聚合页且「相似/大视频」无独立入口，1–2 轮）→ **③ #3 整组交互**（效果图已出，排到时拍板是否推翻 r240，推荐维持）。**补验**：r360 点段直达（模拟器两次退出未完成）、r361 跨年份多选项（只有单测）、r358 P1-4 真删（真机手动）。其余：A-11 P2 快照差量先出方案、B7（需授权）、B8/B9（动前先出效果图）、第 7/9 项真人拖选、B13 日常体感。~~#9 精确年份筛选~~ ✅ **r361**、~~#7 存储占用~~ ✅ r360、~~§0.4 五项方案~~ ✅ r359、~~P1-4 延迟提交~~ ✅ r358。**别塞进一轮** |
 | **R296 ✅** | ~~回收站只有宫格，没有列表模式~~ | ✅ **r296 已出货（spec 296，267/0.54.19）**：宫格/列表双模式，复用同一枚图标构件与同一份 `gridCells`、同一套拖选链路；列表行几何对齐另两页、容器间距按「以多数页为准」统一 12/8/8。GATE 905/0/0/8、dex 新口径 29,999 类 / `RecycleBinScreenKt` 148、设备实测点选/拖选/回退/还原/确认框/深浅全过、FATAL 0。⚠️ 纯 UI 复用**未新增单测**（如实记录）；真机 263–267 未装 |
 | **R295a ✅** | ~~宫格/列表文字 chip 占地方~~ | ✅ **r295a 已出货（spec 295，266/0.54.18）**：共享构件 `ViewModeToggle` 改单图标（108dp→34dp），白底黑图标、Canvas 自绘、Toast 提示、无障碍描述；现有 5 页自动统一，回收站 + 待补的系统相册页复用 ⇒ 7 页同款。GATE 905/0/0/8、dex 239、深浅截图、设备实测来回切换可逆、FATAL 0。⚠️ 深色白底偏亮按用户拍板保留（A6 重提）；Toast 文本未被 dump 捕获 |
 | **R294 ✅** | ~~NAS 四清单缺多选返回键 / 点顶部回顶 / 顶部逐日信息 / 月度时间轴~~ | ✅ **r294 已出货（spec 294，265/0.54.17）**：`CollectionViewInfo` 纯函数 + `MediaBrowser` 注入滚动 state + `CollectionScreen` 四项能力；远端无 GPS / 时间语义不同 ⇒ 统一标「文件日期」、不显示地点（按新规矩问过用户）。GATE 902/0/0/8、dex 239、深浅截图、FATAL 0。⚠️ 模拟器四清单 0 项/熔断 ⇒ **新增 UI 未目视，真机补验（B6）**；回收站双模式已由 r296 销账 |
@@ -1352,7 +1356,7 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
 > ⇒ **卡顿集中在首次进入大图集**，热态明显减轻；第三刀应查首进初始化/解码，别再无差别搬线程。结束值百分位（P90 121 / P95 250 / P99 800ms）是累计分布，不可相减、不参与判据。
 
 
-## 13. 交接时的即时状态（2026-11-10 22:0x · **r360 已出货 · 292/0.54.44**）
+## 13. 交接时的即时状态（2026-11-10 22:3x · **r361 已出货 · 293/0.54.45**）
 
 **🔧 r352（2026-11-10 16:5x，docs only）：B13 立项后首次复现——根因指向「启动慢 + 固定 2.5s 收尾」（未改代码，未出货）**
 - 用户「B13 立项，然后你接着干，现在真机不在电脑前」⇒ 转待修、只走模拟器 + 代码侧。
@@ -1363,7 +1367,18 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
 - 探针已删净（文件 + MediaStore 行，`content query` 无 `zzb13`）。**没改任何 Kotlin、没跑 gate、没抬版本**，模拟器仍 288。详 spec 352。
 - ⚠️ 同轮（r351）另把 `docs/PENDING-DECISIONS-2026-11-10.md` 校准到 r350 并把 HANDOFF 的 §0.1/§0.2/§F/§12 指引段落同步——那部分已提交在 `0ea5cfd`。
 
-**✅ r360（本轮）：§0.4 #7 存储占用增量，出货 292 / 0.54.44-liangqing**
+**✅ r361（本轮）：§0.4 #9 精确年份筛选，出货 293 / 0.54.45-liangqing**
+- 来路：用户「请继续，弄好了然后更新交接文档，我要切换agent了」⇒ 按 r359 拍板顺序推进（#7 已由 r360 完成），**直接开工 #9、未再出方案/未再问方向**；基线 HEAD `016f7a8`、292/0.54.44、GATE 986/0/0/8。
+- **跨页盘点（硬规矩）**：全项目 `FilterDock` 只有两处 —— `CollectionScreen.kt:633`（NAS 四清单 + 隔离区共 5 页）与 `AlbumViewScreen.kt:1504`（手机相册浏览页）；回收站没有该构件、也不存在 `SystemAlbumViewScreen.kt`。两处都必须挂同一段（同一套选项 / 文案 / 语义），否则又是「只改一处」。
+- **当场重量**：`SizeBucket`（<1MB / 1–10MB / >10MB）与 `TimeBucket`（近30天 / 今年 / 今年以前）在 `CollectionScreen.kt:124-151` **早已存在**，r359 已据此把 #9 从「1 轮」降为「半轮」；本轮只补精确年份。相册页 `CollectionEntry.timeMillis = img.dateModified`（`AlbumViewScreen.kt:516`）⇒ 选项与判据同源。
+- 改动：① `CollectionFilter` 加 `year: Int?`（`isActive` 计入）；② `CollectionFilters.matches` 加年份分支，**时间读不到的条目不参与**（与 `TimeBucket` / `month` 同一硬规矩），与其余维度按 AND 叠加；③ 新增纯函数 `availableYears(timesMillis)`（去重降序、与 `matches` 同时区）；④ `FilterDockSheet.kt` 新增共享 `yearFilterSection(years, selectedYear, onSelectYear): FilterSectionSpec?` —— 无已知时间时返回 null 不显示该段（与 `DurationBucket`「四清单没有时长列就不显示 chip」同口径，属数据决定显隐、不是能力缺失），选中年份即便已不在数据中也补进选项避免「无 chip 高亮」；⑤ 两处 Dock 的 `sections` 改 `listOfNotNull`、`activeCount` 加 `filter.year != null`，年份选项 `remember(entries/images)` 缓存（**避免 17k 图集每次重组 O(N)**，r355/r356 的教训）。
+- TDD +5 条 `CollectionFiltersTest` ⇒ 门禁**一次通过 991/0/0/8**（986 + 5）、`aapt2` **293/0.54.45**、18 dex 最高 **`AlbumViewScreenKt` 243**（<255；`CollectionScreenKt` 211）。产物 `两清-r361-精确年份筛选-0.54.45.apk`（**69,471,641 B**，md5 `c0b0d7de4e4814df2ae8e25144aeb9a5`；旧包不删）。
+- 设备（模拟器 293，浅 + 深）：进 `lq242` 相册 → 筛选面板，「年份」行 =「不限」(高亮) +「2026 年」，两主题 bounds 完全一致（`年份 [63,1520][134,1575]`、`2026 年 [214,1575][404,1701]`），目视无白底白字 / 裁切 / 重叠；点「2026 年」后顶部出现「筛出 4 / 共 4 张 · 点此清除」、底部胶囊由「筛选」变「**筛选 · 1**」⇒ `filter.year` 写入且 `activeCount` 生效；两台均装 293（**真机只装机未点 UI**）。FATAL/ANR 0、主题还原 `LIGHT`。
+- ⚠️ **如实标注**：① 模拟器探针只有 2026 一个年份，**跨年份多选项与「选早年→结果数变化」没有设备证据**，只有 `availableYears` 单测（去重降序、跳过未知时间）；② 模拟器在双主题验收完成后**再次进程退出**（`-no-window -gpu guest` 亦 exit 1、无 emulator 进程），r360 欠的「点段直达」二次补验仍被环境阻断，继续留白；③ `year` 与 `time` 按 AND 叠加（如「今年 + 2023 年」结果为空是正常语义，不是 bug）。
+- **交接（用户本轮明确要换 agent）**：文首所有过时数字（版本 / GATE / 设备 / 单测 / spec 号 / 队列）已订正，§4「当前」从 288 改到 293、§0.1「现在在哪」从 281 改到 293；快照重写、§8 队列指到 **r362**、PENDING A-5 销账、spec 361 / MEMORY / 日报同步。历史轮次「来路」段里的旧数字属真实历史，未改。
+- 剩余挂账：**#10**（下一轮优先）、**#6**、**#3**、A-11 P2 快照差量出方案、B7（需授权）、B8/B9（先出效果图）、r360 点段直达、r361 跨年份多选项、r358 P1-4 真删（真机手动）、第 7/9 项真人拖选、B13 日常体感；U2 已收口不销账。项目技能自动注入仍待用户在客户端 UI 配置与验证。
+
+**✅ r360（上一轮）：§0.4 #7 存储占用增量，出货 292 / 0.54.44-liangqing**
 - 来路：用户「请继续」⇒ 按 r359 拍板「下一轮先做 #7」，**直接开工、未再出方案/未再问方向**。方案要点（spec 359）：在既有 `StatisticsScreen` 补视频段 + 约可释放 + 点段直达，不新建页。
 - ⚠️ **当场重量两处事实**：① `LocalImageRepository.getAllImages()` 只查图片表（`:55-80`），视频在 `loadVideos()`（`:716`）⇒ 视频占用必须单独统计，不能从 `totalImageStorage` 拆；② MainActivity **没有本机重复组可释放字节数据源**（只有 `deletedImages` 软删记账，`:457`）⇒ 「约可释放」**只含回收站**，重复照片只给「去清理」直达入口、不计入估算；`ReleasableEstimate.of(recycleBinBytes, duplicateWastedBytes = 0L)` 留扩展口，UI 明写「估算仅含回收站待清理」。
 - 改动：① 新增纯函数 `ReleasableEstimate`（负值归零、默认重复组 0）+ 4 条单测；② `StorageScanResult` 加 `totalVideoStorage: Long = 0L`（默认 0 兼容旧缓存）；③ `StorageStatsManager.performScan` 用 `loadVideos().sumOf { it.size }` 单独算视频（catch 异常归 0），`saveScanResult` / `loadScanResult` 同步读写该字段（`optLong` 兼容旧 JSON）；④ `StatisticsScreen` 新增 `StorageOpportunityCard`（可释放估算 + 回收站行 + 重复照片行 + 视频占用行 + 两个直达按钮 + 估算说明），签名加 `recycleBinBytes / onOpenRecycleBin / onOpenDuplicates` 三个带默认值参数；⑤ `MainActivity.statisticsContent` 传 `deletedImages.sumOf { it.size }` 与 `currentScreen = AppScreen.RECYCLE_BIN / DUPLICATE_LIST`。**不改共用外壳、不新建页面、不碰 NAS**。

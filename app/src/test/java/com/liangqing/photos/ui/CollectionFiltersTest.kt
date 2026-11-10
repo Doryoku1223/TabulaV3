@@ -13,6 +13,57 @@ import java.time.Instant
  */
 class CollectionFiltersTest {
 
+    // ── r361：精确年份筛选（§0.4 #9）──
+
+    @Test
+    fun exactYearMatchesOnlyThatYear() {
+        val y2023 = entry(id = "a", time = Instant.parse("2023-08-01T00:00:00Z").toEpochMilli())
+        val y2025 = entry(id = "b", time = Instant.parse("2025-08-01T00:00:00Z").toEpochMilli())
+        val filter = CollectionFilter(year = 2023)
+        assertTrue(CollectionFilters.matches(y2023, filter, now))
+        assertFalse(CollectionFilters.matches(y2025, filter, now))
+        assertEquals(listOf(y2023), CollectionFilters.apply(listOf(y2023, y2025), filter, now))
+    }
+
+    @Test
+    fun unknownTimeIsExcludedFromYearFilterButShownOtherwise() {
+        val unknown = entry(time = null)
+        assertFalse(CollectionFilters.matches(unknown, CollectionFilter(year = 2023), now))
+        assertTrue("不限年份时它照常显示", CollectionFilters.matches(unknown, CollectionFilter(), now))
+    }
+
+    @Test
+    fun yearCombinesWithOtherDimensionsByAnd() {
+        val oldBigVideo = entry(id = "v", video = true, size = 20 * mb,
+            time = Instant.parse("2023-03-01T00:00:00Z").toEpochMilli())
+        val filter = CollectionFilter(kind = MediaFilter.VIDEO, size = SizeBucket.LARGE, year = 2023)
+        assertTrue(CollectionFilters.matches(oldBigVideo, filter, now))
+        assertFalse(CollectionFilters.matches(oldBigVideo.copy(sizeBytes = mb), filter, now))
+        assertFalse(CollectionFilters.matches(oldBigVideo.copy(isVideo = false), filter, now))
+        // 年份与「今年」互斥时结果为空是 AND 的必然结果，不是 bug。
+        assertFalse(CollectionFilters.matches(oldBigVideo,
+            CollectionFilter(time = TimeBucket.THIS_YEAR, year = 2023), now))
+    }
+
+    @Test
+    fun availableYearsIsDistinctDescendingAndSkipsUnknowns() {
+        val times = listOf(
+            Instant.parse("2023-01-01T00:00:00Z").toEpochMilli(),
+            Instant.parse("2025-06-01T00:00:00Z").toEpochMilli(),
+            Instant.parse("2023-12-31T00:00:00Z").toEpochMilli(),
+            Instant.parse("2024-01-01T00:00:00Z").toEpochMilli()
+        )
+        assertEquals(listOf(2025, 2024, 2023), CollectionFilters.availableYears(times))
+        assertTrue(CollectionFilters.availableYears(emptyList<Long>()).isEmpty())
+    }
+
+    @Test
+    fun yearMakesFilterActiveAndResetClearsIt() {
+        assertFalse(CollectionFilter().isActive)
+        assertTrue(CollectionFilter(year = 2023).isActive)
+        assertFalse(CollectionFilter(year = 2023).copy(year = null).isActive)
+    }
+
     private val now = Instant.parse("2026-06-15T00:00:00Z").toEpochMilli()
     private val mb = 1024L * 1024L
 

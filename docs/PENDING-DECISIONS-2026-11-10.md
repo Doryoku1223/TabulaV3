@@ -2,7 +2,7 @@
 
 > **用途**：换 agent / 用户回来时，这一份就是「需要他点头的事」的唯一入口。
 > **整理口径**：不照抄 HANDOFF（它自承「历史数字只作历史」，且多处条目已被后续轮次销账却没改），逐条回 spec / HANDOFF 原文核对时间点。
-> **现状基线（r360 出货后复核）**：`292 / 0.54.44-liangqing`、GATE `986/0/0/8`、模拟器与真机均装 292、spec **第 360 条**、dex 最高 244。✅ **§0.4 #7「存储占用增量」已由 r360 出货**（视频占用 + 约可释放 + 点段直达，不新建页）。**下一轮 r361 先做 #9 精确年份筛选**；其后 #10 → #6 → #3。
+> **现状基线（r361 出货后复核）**：`293 / 0.54.45-liangqing`、GATE `991/0/0/8`、模拟器与真机均装 293、spec **第 361 条**、dex 最高 243。✅ **§0.4 #9「精确年份筛选」已由 r361 出货**（`CollectionFilter.year` + 共享 `yearFilterSection`，两处筛选 Dock 跨页对齐；跨年份多选项只有单测证据）。**下一轮 r362 先做 #10 克制版周提醒**；其后 #6 → #3。
 > **✅ 已装技能**：WorkBuddy 用户级 `~/.workbuddy-ai/skills/` 补齐 6 个（karpathy-guidelines / ecc-android-kit / skill-vetter / xaction-tdd / android-native-dev / handoff）；项目级 `liangqing-dev`（主工作流）与 `liangqing-handoff`（自动发现转发）随 git 走、已加载；ZCode `.zcode/skills` 8 个、Qoder `.qoder-cn/skills` 15 个已盘点备用。
 > **⚠️ 红线**：本轮（含 16:2x 复核）零代码、零版本、零 APK；工作区**干净**——10 个 `docs/*-prototype*.html` 已按用户「是我主动删的」提交删除（`ba29881`），不再有未提交的删除。
 > **✅ 2026-11-10 r346 已执行三件**：① **A-1 / A9 q2 落地**（`onboardingBackground`/`onboardingSheet` 转发 `background`/`card`，深 `(0,0,0)` + `(28,28,30)`、浅 `(242,242,247)` + `(255,255,255)`，三页深浅各一遍实测，285/0.54.37，spec 346）；② **A-10 HTML 去留**：用户答「是我主动删的」⇒ 已按删除提交（`ba29881`）；③ **A-9 U2**：用户答「没有销账」⇒ **转待修，症状见下**。
@@ -93,6 +93,7 @@
 
 ### A-5　§0.4 #9「大文件 / 旧照片筛选维度」
 - ✅ **21:4x 拍板：立项**，排 #7 之后。⚠️ 当场重量：`SizeBucket`/`TimeBucket` 已存在 ⇒ **只补精确年份**，别按原提案做两个维度。
+- ✅ **已由 r361 出货（293/0.54.45）销账**：`CollectionFilter.year: Int?` + `CollectionFilters.matches` 年份分支（未知时间不参与、与 time/month 按 AND）+ `availableYears()` 纯函数 + 共享 `yearFilterSection()`；`CollectionScreen`（四清单+隔离区）与 `AlbumViewScreen`（相册页）两处 `FilterDock` 同段对齐，选项 `remember` 缓存避免组合期 O(N)。TDD +5 ⇒ GATE 991/0/0/8、浅深双主题年份段 bounds 一致、点年份后「筛选 · 1」生效。⚠️ 模拟器探针只有 2026 一个年份 ⇒ **跨年份多选项未设备复现**，只有 `availableYears` 单测；模拟器验完即退出 ⇒ r360 点段直达二次补验仍阻断。详 spec 361。
 - 时长筛已有（r239）；再加「大小 ≥ X MB」「拍摄年份」筛选，直接列最占空间的。与月份三级下钻的时间筛选并存不冲突。量级 1 轮。
 - **选项**：做 / 不做 / 只做其中一个维度。
 

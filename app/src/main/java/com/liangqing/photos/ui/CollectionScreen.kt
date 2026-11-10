@@ -39,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import com.tabula.v3.ui.components.FilterDock
 import com.tabula.v3.ui.components.FilterSectionSpec
+import com.tabula.v3.ui.components.yearFilterSection
 import com.tabula.v3.ui.components.JustifiedNoteText
 import com.tabula.v3.ui.components.MonthTimelineRail
 import com.tabula.v3.ui.components.PageInsets
@@ -160,11 +161,17 @@ data class CollectionFilter(
      * 与 time 档位正交（month != null 时优先看这一位）；时间读不到的条目不参与，
      * 与 time 档位同一条硬规矩。四清单永远为 null，只有相册详情/系统相册的时间轴会用。
      */
-    val month: java.time.YearMonth? = null
+    val month: java.time.YearMonth? = null,
+    /**
+     * r361（§0.4 #9）：精确拍摄年份（如 2023 年）。与 time / month 正交，按 AND 叠加；
+     * 时间读不到的条目在任何年份档都不出现 —— 与 TimeBucket / month 同一条硬规矩。
+     * 选项由「未筛选条目的实际年份」生成，见 [CollectionFilters.availableYears]。
+     */
+    val year: Int? = null
 ) {
     val isActive: Boolean
         get() = kind != MediaFilter.ALL || size != SizeBucket.ALL ||
-            time != TimeBucket.ALL || duration != DurationBucket.ALL || month != null
+            time != TimeBucket.ALL || duration != DurationBucket.ALL || month != null || year != null
 }
 
 /** 排序。默认「新→旧」—— 相册类应用的直觉顺序；每个键都给正序与倒序。标签短：挂在"排序" chip 后面读作"排序 · 新→旧"。 */
@@ -256,6 +263,12 @@ object CollectionFilters {
             )
             if (ym != filter.month) return false
         }
+        if (filter.year != null) {
+            // r361：精确年份。时间读不到的条目不参与，不把「不知道」演成「不在这一年」。
+            val time = entry.timeMillis ?: return false
+            val y = Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()).year
+            if (y != filter.year) return false
+        }
         if (filter.time != TimeBucket.ALL) {
             val time = entry.timeMillis ?: return false
             val yearStart = startOfYear(nowMillis)
@@ -277,6 +290,15 @@ object CollectionFilters {
         Instant.ofEpochMilli(nowMillis).atZone(ZoneId.systemDefault()).toLocalDate()
             .withDayOfMonth(1).withMonth(1)
             .atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+
+    /**
+     * r361：筛选 Dock「年份」段的选项来源 —— 取**未筛选**条目里能读到时间的年份，去重降序。
+     * 与 [matches] 的 year 分支用同一个时区 / 同一个时间字段，保证选项与判据不会错位。
+     * 调用方必须 remember 缓存（大图集是 O(N)），并在返回空表时不显示这一段。
+     */
+    fun availableYears(timesMillis: Iterable<Long>): List<Int> =
+        timesMillis.map { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).year }
+            .distinct().sortedDescending()
 }
 
 @Composable
@@ -630,15 +652,20 @@ fun CollectionScreen(
                 // r298（用户报障）：多选态必须让位给批量动作条，否则两条都贴底互相压住。
                 // 与 AlbumViewScreen / SystemAlbumViewScreen / 回收站同一口径。
                 if (!selectionMode) {
+                // r361：年份选项由未筛选条目的实际年份生成并缓存，避免组合期 O(N)（r355/r356 的教训）。
+                val dockYears = remember(entries) {
+                    CollectionFilters.availableYears(entries.mapNotNull { it.timeMillis })
+                }
                 FilterDock(
                     activeCount = listOf(
                         filter.kind != MediaFilter.ALL,
                         filter.size != SizeBucket.ALL,
                         filter.time != TimeBucket.ALL,
+                        filter.year != null,
                         sort != CollectionSort.TIME_NEWEST,
                         groupPeriod != com.tabula.v3.ui.screens.GalleryGrouping.Period.NONE
                     ).count { it },
-                    sections = listOf(
+                    sections = listOfNotNull(
                         FilterSectionSpec(
                             label = "类型",
                             optionLabels = MediaFilter.entries.map { com.tabula.v3.data.model.MediaClassification.labelOf(it) },
@@ -654,6 +681,7 @@ fun CollectionScreen(
                             optionLabels = TimeBucket.entries.map { it.label },
                             selectedLabel = filter.time.label
                         ) { i -> filter = filter.copy(time = TimeBucket.entries[i]) },
+                        yearFilterSection(dockYears, filter.year) { y -> filter = filter.copy(year = y) },
                         FilterSectionSpec(
                             label = "排序",
                             optionLabels = CollectionSort.entries.map { it.label },

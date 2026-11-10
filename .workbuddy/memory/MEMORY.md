@@ -11,6 +11,8 @@
 - **r310 跨页一致性补齐（2026-11-09，硬性）**：`CollectionPages.kt` 三页（NAS 独有 / 手机独有 / 大小不同）的 `viewerRemovedKeys` **必须作用在 `items`**（不是只过滤 `viewerItems`），否则宫格 `entries` / `byId` / `subtitle` 计数用的还是旧列表；隔离区 `QuarantineScreen:209` 是正确范式。`NasSyncViewModel.cleanBacklog` 成功后必须回写 `proposed`（`currentBacklog` 首读它，与 r304 `applyIgnored` 同源），用 `BacklogReport.hidingQuarantinedNas`，且**仅当 `nasFailures` 为空**。⚠️ 新发现：`cleanBacklog` 只在 `nasOnly` 校验 `selectedNasIdentities`，大小不同页传 nasKey 可能被直接 return ⇒ 挂 B7 待授权验。
 - **交接文档纪律（用户 2026-11-09 换 agent 前确立）**：出货轮必须同时订正文首**所有**过时数字（版本 / GATE / 设备 / 单测 / spec 号 / 队列），补当轮文首动态与「切换 agent 快照」；历史轮次「来路」段里的旧数字属真实历史，**不要改**（文首第 6 条已警告引用前当场重量）。
 
+- **筛选维度跨页一致性（r361 落地，硬性）**：新增任何筛选维度必须同时挂到**两处** `FilterDock` —— `CollectionScreen`（NAS 四清单 + 隔离区）与 `AlbumViewScreen`（手机相册页）；共享段构造放 `FilterDockSheet.kt` 的 `yearFilterSection`，不许各页各写一份。选项必须由**未筛选**条目生成并 `remember` 缓存（大图集组合期不能 O(N)）；数据里没有该维度时返回 null 不显示该段，属「数据决定显隐」而非能力缺失。`CollectionFilters.matches` 里**时间读不到的条目不参与任何时间档**（TimeBucket / month / year 同口径），各维度按 AND 叠加。
+
 ## 其它已确立的协作口径
 - **拍板口径（用户 2026-11-10 19:5x 立，硬性）**：后面所有需要拍板的事项一律做成**选择题**，每个选项要有**详细解释**（具体做什么 / 影响面 / 代价 / 风险 / 为什么），并标注**推荐项**（第一项 + 「（推荐）」）；一次把相关取舍问完、不分轮挤牙膏；不许开放式提问或代选，答完才动代码。同步位置：`.workbuddy/skills/liangqing-dev/SKILL.md` 硬规矩区。
 - **精简流程（用户 2026-11-09 21:3x 拍板）**：判据一次钉死（墨迹/笔画/盒/布局框）+ 取舍一次问完；调试只跑增量 assemble、最后只跑一次全量 gate；固定动作走 `tools/lq_probe.py` / `lq_env.py` / `lq_ship.py`；spec ≤20 行、HANDOFF 只改文首/§13/§4/§8、取消第二次 docs commit、commit message ≤10 行。**不砍**：先重量、双主题、像素证据、dex 255、aapt2、真机只装不点、不 wipe-data、做不到统一先问。

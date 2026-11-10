@@ -61,6 +61,29 @@ data class FilterSectionSpec(
     val onSelectIndex: (Int) -> Unit
 )
 
+/**
+ * r361（§0.4 #9）：精确年份筛选的唯一共享段构造 —— 四清单 + 隔离区（CollectionScreen）
+ * 与手机相册浏览页（AlbumViewScreen）都调它，保证跨页一致性：同一套选项、同一套文案、
+ * 同一套「不限」语义。years 由调用方用未筛选条目算好并 remember。
+ *
+ * 返回 null 表示这一页没有任何已知时间的条目 ⇒ 不显示年份段，
+ * 与 DurationBucket「四清单没有时长列就不显示 chip」是同一条口径（数据决定显隐，不是能力缺失）。
+ * 选中年份即使已不在当前数据里也补进选项，避免 Dock 出现「没有任何 chip 高亮」。
+ */
+fun yearFilterSection(
+    years: List<Int>,
+    selectedYear: Int?,
+    onSelectYear: (Int?) -> Unit
+): FilterSectionSpec? {
+    val all = (years + listOfNotNull(selectedYear)).distinct().sortedDescending()
+    if (all.isEmpty()) return null
+    return FilterSectionSpec(
+        label = "年份",
+        optionLabels = listOf("不限") + all.map { "$it 年" },
+        selectedLabel = selectedYear?.let { "$it 年" } ?: "不限"
+    ) { i -> onSelectYear(if (i == 0) null else all[i - 1]) }
+}
+
 /** 底部半屏筛选面板。由 [FilterDock] 打开；也可以单独使用（页面自管开关状态）。 */
 @Composable
 fun FilterSheetPanel(
