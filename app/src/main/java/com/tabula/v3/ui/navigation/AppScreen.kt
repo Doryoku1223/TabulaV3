@@ -26,7 +26,6 @@ enum class AppScreen {
     PHONE_ONLY,          // 只存在于手机的清单（全屏整理页）
     SIZE_MISMATCH,       // 同名不同大小的两组版本（全屏整理页）
     DUPLICATE_LIST,      // 重复/相似照片清单（专项清理）
-    CLEANUP_HUB,         // r363：清理中心（各清理专项入口聚合，§0.4 #6）
     OTHER_ALBUMS,        // 其他图集（收纳的小图集）
     PRIVACY_POLICY,      // 隐私政策
     TUTORIAL;            // 使用教程
@@ -52,6 +51,6 @@ enum class AppScreen {
             NAS_HISTORY -> NAS_SYNC
             // 四份 NAS 清单与隔离区现在都在「图库」里（与浏览其它文件夹同一套页面），
             // 返回就回图库，而不是回到同步设置 —— 用户是从图库点进来的。
-            QUARANTINE, NAS_ONLY, PHONE_ONLY, SIZE_MISMATCH, DUPLICATE_LIST, CLEANUP_HUB -> DECK
+            QUARANTINE, NAS_ONLY, PHONE_ONLY, SIZE_MISMATCH, DUPLICATE_LIST -> DECK
         }
 }

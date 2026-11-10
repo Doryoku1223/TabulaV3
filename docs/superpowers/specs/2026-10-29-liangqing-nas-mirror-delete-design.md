@@ -7516,3 +7516,9 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **删的链**：`AlbumsGridContent` 图标块+参数+DeleteSweep import → `DeckScreen` 参数与透传 → `MainActivity` 接线。**保留 dormant**（r299→r302 先例：先删入口，dormant 待清）：`AppScreen.CLEANUP_HUB` 枚举、`cleanupHubContent`、`CleanupHubScreen.kt` 全套（265 行）——下轮清仓或用户反悔恢复。
 - **验证**：浅/深双主题图库顶栏均只剩设置单键 ✓；GATE PASS **999/0/0/8**、dex 最高 **243** 不变（`DeckScreenKt` 236→**234** 删透传顺带降 2）、FATAL/ANR 0。出货 `两清-r374-删除清理中心入口-0.54.49.apk`。
 - 关联：复测清单第 11/12 行（清理中心角标/子清单批删）随入口删除**作废**；r364 的 recycledKeys 过滤修复代码随 dormant 保留（清仓时一并删）。
+
+## 375（2026-11-11）r375 / CleanupHubScreen dormant 清仓（297/0.54.49 不变，未抬版本）
+
+- **来路**：r374 用户拍板删图库顶栏清理中心入口后，按 r299→r302 先例本轮清 dormant 全套。引用普查（AppScreen ×2 / MainActivity ×2 / 页面文件本体）后逐一删除：`AppScreen.CLEANUP_HUB` 枚举 + parent 分支、MainActivity `cleanupHubContent` lambda + 路由行、`CleanupHubScreen.kt` 整文件（371 行，git 历史可找回）。
+- 验证：全仓 `CleanupHub|CLEANUP_HUB` 零引用、编译零错误；GATE PASS **999/0/0/8**、dex 最高 **243** 不变、FATAL/ANR 0。
+- 纯删除零行为变化未抬版本（r312/r317 先例）。周提醒（r362）独立存活不受影响。
