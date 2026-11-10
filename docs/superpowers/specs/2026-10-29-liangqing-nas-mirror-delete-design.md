@@ -7263,3 +7263,33 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 **如实标注**：① 「准备中」态**未抓到截图**（真机 NuPlayer created→GenericSource start 仅 43ms，截屏赶不上），由状态机与收尾时间线间接证实；② 真机解码本来就快，修复前后窗口差别不如模拟器明显，**B13 在真机上的「1–2s 中断」主观体感仍需用户本人日常复测**；③ 长按路径未做专项 A/B（该分支代码未改）。
 
 **红线**：真机只点查看器与 LIVE 胶囊，未删照片 / 未清空 / 未隔离 / 未改系统授权；未 cat `liangqing-nas.xml`；模拟器未 `-wipe-data`。
+
+
+---
+
+## 355（2026-11-10）r355 / U2 第三刀第一步：只读插桩量首进各段耗时（**零产品代码，290 不变**）
+
+**来路**：用户「按推荐顺序来」⇒ 按 20:0x 四条拍板顺序推进，本轮只做队列第一项（U2 方向 = 先插桩量首进各段耗时）。基线 HEAD `4375604`、290/0.54.42、GATE 977/0/0/8。
+
+**方法**：临时在 `AlbumViewScreen.kt` 首进链路插 17 处 `Log.d("U2P")` 分段计时（覆盖 `albumImages` 重建 6 段 / `buildAlbumPipeline` 6 段 / 组合期 `videoCount` / `pipeline_total`），只增量 `assembleDebug`（不跑单测、不抬版本）装真机，跑 3 轮后**用完即还原**（`git diff` 空）并 `install -r` 装回正式 290 包。
+
+**三轮分段**（真机 Camera **17877 项** / 全池 **28543 条**，单位 ms）：
+
+| 段 | 冷首进 | 热态二次 | 冷态静置22s后首进 |
+|---|---|---|---|
+| `rebuild_associateBy`（全池 28543） | 18 | 4 | — |
+| **`rebuild_mappings`（DB 17877 行，IO）** | **199** | **155** | — |
+| `rebuild_mapLoop` | 22 | 19 | — |
+| **`rebuild_queryImageFromUri`** | **0（missing=0）** | **0（0）** | — |
+| `rebuild_total` | **243** | **181** | **216** |
+| **`pipeline_total`（Default）** | **182** | **103** | **179** |
+| └ `PIPE months` / `tileMonths` | 63 / 34 | 34 / 33 | — |
+| **主线程 `compose_videoCount`** | **5** | **7** | **6** |
+
+`gfxinfo` 增量：热态二次 +60 帧 / Janky **1.67%** ✅；冷启动静置 22s 后首次进页 +76 帧 / **Janky 6.58% / MissedVsync +2 / SlowDraw +2 / SlowUIThread +5** ⚠️。本进程 logcat 全程**无 Skipped frames / Slow dispatch**。⚠️ **设备时钟比 PC 快约 38 秒**（PC `20:41:16.969` ↔ DEV `20:41:55`），时间戳须先对齐；冷启动阶段系统层 `Skipped 263 frames` 属 App 启动 / 全池首扫，不是进页。
+
+**结论（推翻原猜测）**：① `queryImageFromUri` 不是瓶颈（全命中、missing=0、0ms），r315/r347 已收口；② rebuild 181–243ms 与 pipeline 103–182ms **全在 IO / Default 线程**，主线程 ≤7ms、无掉帧日志 ⇒ **不是 Janky 主因**，但两段串行（先 `albumImages =` 才触发 pipeline）造成「内容晚 300–425ms 出现」的等待感；③ 6.58% 落在**未插桩的首帧渲染 / Coil 缩略图首次解码**（SlowDraw +2 亦指向绘制侧）；④ r353 冷首进 10% 里**确有进页本身成分**（静置 22s 后仍 6.58%），不全是启动首扫残留。
+
+**第三刀方向因此再变，待拍板**（选择题，详见 `docs/PENDING-DECISIONS-2026-11-10.md`）：① 继续给首帧渲染 / Coil 解码插桩定位〔**推荐**，零产品行为改动〕／② 并行化等待链（DB 映射缓存 + pipeline 预热，改产品行为）／③ 只修确定性浪费（`PIPE months` 复用 sorted、`tileMonths`、DB 映射缓存，风险低但对 Janky 无直接收益）／④ 暂缓 U2 先做 P1-4。
+
+**红线**：未抬版本、未产出货包、未改产品代码；诊断包已卸载还原（`dumpsys` 290/0.54.42、FATAL/ANR 0）；只在真机点导航（图库 tab / Camera 瓦片 / 返回），未删照片、未改系统授权、未碰 NAS、模拟器未 wipe；临时插桩脚本与备份已删，日志留 `.shots/`（gitignore）。
