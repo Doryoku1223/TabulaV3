@@ -60,6 +60,7 @@ import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.PanTool
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Replay
 import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material.icons.outlined.Widgets
@@ -184,6 +185,7 @@ fun SettingsScreen(
     onNavigateToNasSync: () -> Unit = {},  // 导航到 NAS 双向删除同步
     onNavigateToPrivacyPolicy: () -> Unit = {},  // 导航到隐私政策
     onNavigateToTutorial: () -> Unit = {},  // 导航到使用教程
+    onNavigateToOnboarding: () -> Unit = {},  // 重新走一遍引导/个性化/须知（不重置任何偏好）
     scrollState: ScrollState? = null  // 外部传入的滚动状态，用于保持导航返回时的位置
 ) {
     val context = LocalContext.current
@@ -488,6 +490,21 @@ fun SettingsScreen(
                     onClick = {
                         HapticFeedback.lightTap(context)
                         onNavigateToTutorial()
+                    }
+                )
+
+                Divider(isDarkTheme)
+
+                SettingsItem(
+                    icon = Icons.Outlined.Replay,
+                    iconTint = Color(0xFF5E5CE6), // Indigo
+                    title = "重新看引导",
+                    value = "",
+                    textColor = textColor,
+                    secondaryTextColor = secondaryTextColor,
+                    onClick = {
+                        HapticFeedback.lightTap(context)
+                        onNavigateToOnboarding()
                     }
                 )
             }

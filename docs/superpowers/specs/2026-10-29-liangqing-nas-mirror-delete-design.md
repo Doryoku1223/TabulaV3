@@ -7048,3 +7048,13 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **门禁与产物**：`gate.sh` 全量 **PASS 968/0/0/8**（962+6）；aapt2 包内 **283 / 0.54.35-liangqing**；`两清-r343-通知权限常驻入口-0.54.35.apk`（69,406,105 B，md5 `9966bc0193f9f76e9f1d2a511d98ee86`，旧包未删）；18 dex 全量最高 **237**（`AlbumViewScreenKt`，`DeckScreenKt` 234）<255。
 - **双主题目视**：`.shots/r343_notify_light_granted.png` / `r343_notify_light_denied.png` / `r343_notify_dark.png`；行 bounds `[221,1780][802,1844]`、值 `[802,1784][922,1840]`，与上下兄弟行同一 169px 行距。模拟器主题与授权状态实验后已还原（LIGHT + granted）。
 - **证据边界**：**真机未验**（真机仍装 281，需补装后看这行是否显示「未开启」并点一次）。⚠️ 工作区 10 个 `docs/*-prototype*.html` 删除仍未提交、去留仍等用户拍板，本轮同样只 stage 指定文件。
+
+## 344（2026-11-10）r344 / 重新看引导入口（283→284，0.54.36-liangqing）
+
+- **需求与授权**：用户「就按照你推荐的顺序推进」⇒ r342 勘误、r343 通知入口之后，本项是「重新看引导入口 + A9 q2」这条链的前半。r271 余项 ① 原话「真机早已过引导，明早需可还原注入才能目视（或另加『重新看引导』入口，待拍板）」——本入口同时解掉 A9 的目视前置。
+- **落地（零新构件，1 参 + 1 行 + 1 处接线）**：`SettingsScreen` 新增 `onNavigateToOnboarding`（默认空实现，与同段其它回调一致）；浏览体验段末尾（「使用教程」之后）加一行 `SettingsItem`「重新看引导」，图标 `Icons.Outlined.Replay`（Indigo），**不显示值**（它不是开关，无可展示状态）；`MainActivity` 接到 `currentScreen = AppScreen.ONBOARDING`。
+- **语义安全性（动前核过）**：`PersonalizationScreen` 的 7 个局部状态全部初值取自 `preferences`（`topBarDisplayMode` / `cardStyleMode` / `swipeStyle` / `recommendMode` / `showHdrBadges` / `showMotionBadges` / `quickActionButtonEnabled`）⇒ **重走一遍不会把用户现有设置重置成默认值**；`hasCompletedOnboarding` 只会被重新置 true，不会被清掉；走完 引导→个性化→须知 后照常回到主界面。
+- **设备实测（emulator-5554，深色）**：设置 → 点「重新看引导」→ 引导第 1/3 页「欢迎使用 两清」→ 滑到第 3 页 →「个性化设置」→ 个性化第 1 页「顶部显示方式」（单选项**停在用户当前的「日期」**，证明未重置）→「跳过」→「使用前须知」→ 滚到底 →「我已知晓，开始使用」→ 回到主界面。全程 FATAL 0。
+- **门禁与产物**：`gate.sh` 全量 **PASS 968/0/0/8**；aapt2 包内 **284 / 0.54.36-liangqing**；`两清-r344-重新看引导入口-0.54.36.apk`（69,406,109 B，md5 `65664cfe00e24a8b38abfa4849329450`，旧包未删）；18 dex 最高 **237**（`AlbumViewScreenKt`，`DeckScreenKt` 234）。
+- **双主题**：`.shots/r344_entry_light.png`（浅色，行 bounds `[221,1179][922,1243]`，与兄弟行 169px 行距一致）+ 深色 `.shots/r344_before_onboarding_dark.png` / `r344_before_personalization_dark.png` / `r344_before_disclaimer_dark.png`。
+- **⚠️ 未做：A9 q2**（引导/须知/个性化三页深色底 `#1A1A1A` → 并入 `LqColor.background` 纯黑 / 卡片 `#1C1C1E`）。本轮只到「把入口做出来 + 拍下三页 q1 基线」，**没改任何颜色**，交下一手。改法已定：`onboardingBackground`/`onboardingSheet` 直接转发 `background`/`card`；`LqColorOnboardingTest` 里两条写死 `1A1A1A`/`2D2D2D` 的断言属被 q2 取代的旧决策，要一并改。三页 q1 基线截图见上（深色底明显是灰而非纯黑）。

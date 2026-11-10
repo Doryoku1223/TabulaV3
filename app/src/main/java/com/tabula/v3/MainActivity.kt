@@ -1477,6 +1477,7 @@ fun TabulaApp(
             onNavigateToNasSync = { currentScreen = AppScreen.NAS_SYNC },
             onNavigateToPrivacyPolicy = { currentScreen = AppScreen.PRIVACY_POLICY },
             onNavigateToTutorial = { currentScreen = AppScreen.TUTORIAL },
+            onNavigateToOnboarding = { currentScreen = AppScreen.ONBOARDING },
             scrollState = settingsScrollState
         )
     }
