@@ -7495,3 +7495,10 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - 用户问「函数是不是有增长？」⇒ 当场实量 18 dex：**30,051 类 / 214,244 方法 / 67,233,420 字节**。解读：类数自 r318 的 29,962 净增 +89（~0.3%），对应 r342–r364 的用户可感知新功能（周提醒/清理中心/年份筛选/存储卡/P1-4 等），非冗余膨胀；r368 死符号普查确认零新增死码。
 - **方法数口径 r371 起建立**（历史从未量过）——§0.1 体量行已更新，此后每轮出货可对比增长。
 - 零代码未出货（r313 先例）。
+
+## 372（2026-11-11）r372 / 寄存器分布基线建立（docs only，296 不变，未出货）
+
+- 用户追问「寄存器呢」⇒ 当场 18 dex 全量 dexdump 实量分布：**≥240 全库仅 1 类**（AlbumViewScreenKt 243，距 255 余 12）/ 200-239 共 7 类 / 100-199 共 55 类 / **其余 28,788 类（99.6%）<100**。
+- Top10：AlbumViewScreenKt 243、DeckScreenKt 236、DeckGalleryGridKt 223、MonthDrilldownPickerKt 214、CollectionScreenKt 211、SettingsScreenKt 209、CardStackKt 204、DuplicateListScreenKt 200、RecycleBinScreenKt 150、Compose 内部 TonalPalette 189。
+- 判读：自 r133-r141 DeckScreen 寄存器战役（242→234）与 r347/r349 拆分以来，**Top 榜已从「DeckScreen 一家独大 252-242」变为多页 200-243 均衡分布**；r364 新入口使 DeckGalleryGridKt 223 进榜（安全）。无逼近 255 项，无需手术。
+- §0.1 寄存器行已更新为分布口径。零代码未出货（r313 先例）。
