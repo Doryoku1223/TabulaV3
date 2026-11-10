@@ -4,7 +4,7 @@
 
 1. **这是什么**：个人用 Android 相册整理 App（`com.liangqing.photos`，代码基底 `com.tabula.v3`），手机滑动整理 + 删除双向镜像到家里极空间 NAS（WebDAV）+ 隔离区可放回。
 2. **他是谁**：唯一用户 + 唯一验收人。中文交流；会逐页挑视觉不一致；会审查你的输出——**没实测就直说没实测，"已修复"必须带截图 / bounds / 像素**。
-3. **现在在哪**：**297 / 0.54.49-liangqing**，GATE **999/0/0/8**，模拟器装 297 浅色、真机装 293；**r374（本轮）= 用户拍板删除图库顶栏清理中心入口**（不实用）：入口链删（图标/参数/接线），`CleanupHubScreen` 全套 **dormant** 保留（r299→r302 先例），下轮清仓或反悔恢复。r373=警告复查；r372/r371=寄存器分布与 dex 方法数基线（§0.1）。r362–r364 的周提醒/清理中心功能随入口删除 dormant（周提醒不受影响仍可用）。**下一轮队列：CleanupHubScreen dormant 清仓（r302 先例）→ 等拍板项**（P2 q1/q2、#3、A3、B8/B9 见 PENDING-DECISIONS）。**等用户复测**：复测清单（11/12 行清理中心两项已作废）。定时任务 automation-11ac96ac 每 20 分钟巡检，08:30 自停。
+3. **现在在哪**：**297 / 0.54.49-liangqing**，GATE **999/0/0/8**，模拟器装 297 浅色、真机装 293；**r375（本轮）= CleanupHubScreen dormant 清仓**（r374 删入口后的既定步骤，r302 先例）：枚举/路由/content lambda/371 行页面文件全删，全仓零引用，编译零错误。r374=删入口（用户拍板不实用）；r373=警告复查；r372/r371=寄存器分布与 dex 方法数基线。**下一轮队列：等拍板项**（P2 q1/q2、#3、A3、B8/B9 见 PENDING-DECISIONS）；无拍板可做时巡检/校对。定时任务 automation-11ac96ac 每 20 分钟巡检，08:30 自停。
 4. **每轮的固定动作**：改 → **轻量五步**（用户 2026-11-09 拍板取代原「七件套」，详见 `.workbuddy/skills/liangqing-dev/SKILL.md`：一次全量 gate → `tools/lq_ship.py` 产物三件套 → 文档瘦身 → 一次 commit → 不入库临时产物）。**旧 APK 一律不删**；历史七件套细节见 §3 末尾。
 5. **三条红线**：NAS 凭据不入仓库不入日志（**别 cat `shared_prefs/liangqing-nas.xml`**）；真机照片一律不碰、删除类实验只动自建 `lq-*` / `zz-lq-*` 探针；**模拟器绝不 `-wipe-data`**。
 6. **最容易翻车的一条**：引用本文档里任何"某处仍是坏的 / 某个数字是 X"之前，**当场重新量一次**（r265 就吃过这个亏，见 §10 第 16 条）。
@@ -1380,6 +1380,12 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
 - UI 开开关 → JOB #u0a218/13（7 天周期）→ `cmd jobscheduler run -f` 强制执行 ⇒ **Worker 完整跑通**：`weekly_last_notified_week=2966` 持久化（四闸决策+检测全过）+ 渠道 lastUpdate 时间戳实锤 post 调用。
 - ⚠️ 通知抽屉未目视到（模拟器系统侧疑似静默抑制；App 路径无异常——prefs 写入证明 notify 正常返回）→ **真机复验通知可见性**列入待验。
 - 开关恢复默认关（job 同步取消）。零代码未出货。spec 369。
+
+## 13. 交接时的即时状态（2026-11-11 04:2x · **r375 夜间轮 10 · 297/0.54.49 不变**）
+
+**✅ r375（夜间轮 10，2026-11-11 04:2x）：CleanupHubScreen dormant 清仓（纯删除，未抬版本）**
+- r374 删入口后的既定步骤（r302 先例）：引用普查（AppScreen ×2 / MainActivity ×2 / 文件本体）后全删——枚举+parent 分支、cleanupHubContent lambda+路由行、CleanupHubScreen.kt 371 行（git 历史可找回）。
+- 验证：全仓零引用、编译零错误；GATE PASS **999/0/0/8**、dex **243** 不变、FATAL/ANR 0。纯删除未抬版本（r312/r317 先例）。周提醒独立存活。
 
 ## 13. 交接时的即时状态（2026-11-11 04:1x · **r374 日间轮 · 297/0.54.49**）
 
