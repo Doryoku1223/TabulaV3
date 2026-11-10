@@ -687,6 +687,17 @@ private fun AlbumContentView(
         }
     }
     val railHalfRow = with(LocalDensity.current) { (railItemHeightPx / 2f).toDp() }
+    // r350（用户 2026-11-10 报障「部分瓦片进浏览页右边不显示滚动条」）：
+    // 闸门原来是 `timelineMonths.size >= 3` —— 那是 r278「月度索引轴」时代的条件。
+    // r303 起这条轨道已经变成**位置滚动条**（拇指跟页面走、拖动按比例跳），
+    // 于是「只有一个月的相册」「pipeline 还没算完的相册」就整条不见，
+    // 用户看到的就是「有些瓦片进去没有滚动条」。改成按**能不能滚**判定。
+    val railAvailable by remember {
+        derivedStateOf {
+            val info = gridState.layoutInfo
+            info.totalItemsCount > info.visibleItemsInfo.size
+        }
+    }
     LaunchedEffect(isScrolling) {
         if (isScrolling) {
             scrollInfoVisible = true
@@ -1449,7 +1460,8 @@ private fun AlbumContentView(
             }
 
             // r278（方案三/六）：右侧月度时间轴——单击跳月，长按（可拖）松手「只看这月」。
-            if (!isSelectionMode && timelineMonths.size >= 3) {
+            // r350：可见性改由「宫格能否滚动」决定，不再要求 ≥3 个月份（见 railAvailable）。
+            if (!isSelectionMode && railAvailable) {
                 val railScope = gridScope
                 MonthTimelineRail(
                     onScrub = { frac ->
