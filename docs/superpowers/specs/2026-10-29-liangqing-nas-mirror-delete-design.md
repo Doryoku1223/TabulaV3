@@ -7322,3 +7322,25 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 **下一刀修法待拍板**（选择题，见 `docs/PENDING-DECISIONS-2026-11-10.md`）：① 首屏缩略图降载（Coil 首屏小尺寸 + placeholder）〔**推荐**〕／② 延迟非首屏内容组合／③ 查转场动画与主线程等待／④ 先做稳定性复测。
 
 **红线**：未抬版本、未产出货包、未改源码、未装包；只在真机点导航，未删照片 / 未改授权 / 未碰 NAS / 模拟器未 wipe；临时脚本已删，原始数据留 `.shots/u2_frames_full.txt`（gitignore）。
+
+
+---
+
+## 357（2026-11-10）r357 / U2 A/B 判据实验：否定「首屏缩略图降载」（零产品代码，290 不变）
+
+**来路**：用户「请继续」⇒ 按 r356 后拍板①准备落地首屏缩略图降载。**当场重量发现前提不成立**：`AlbumViewScreen.kt:1795-1814` 的 `PhotoGridItem` 早已有 `Size(240,240)` + `Precision.INEXACT` + `RGB_565` + `allowHardware(true)` + `crossfade(false)` + 占位背景（`ImageCard` 卡片页另有 720px 降采样）。再降尺寸只会牺牲清晰度。
+
+**做法（零产品代码）**：临时把该请求 `.data(image.uri)` → `.data(null)`（完全不解码、只留原占位背景），增量 `assembleDebug` 装真机，跑同一套「冷启动 → 静置 22s → 图库 tab → 点 Camera(17877 项) → 1.6s 取 framestats」**2 次**，`finally` 无条件还原源码。对照基线 = r356 正式包 `draw_record` max **147.49ms** / TOTAL max 187.01ms。
+
+| 实验 | 新增帧 | `draw_record` mean/max | `TOTAL` mean/max | traversal max | sync_upload max |
+|---|---|---|---|---|---|
+| A/B #1 | 33 | 9.08 / **235.93ms** | 33.90 / **309.48ms** | 0.20ms | 0.80ms |
+| A/B #2 | 27 | 13.61 / **303.97ms** | 38.28 / **373.78ms** | 0.14ms | 0.53ms |
+
+最慢帧里 draw 占 **76% / 81%**。
+
+**结论**：完全不解码图片，draw 峰值**反而更高** ⇒ **首帧 draw 尖峰与缩略图解码无关，① 无效、不落地**。尖峰三次独立测量波动 **147 → 236 → 304ms**，`traversal` 全程 ≤0.20ms、`sync_upload` ≤0.80ms ⇒ 高度疑似 **RenderThread / shader 编译 / 窗口首次合成的系统级一次性预热**（r349 atrace 曾见 `animation 354ms` / `draw 239ms`，当时 A/B 差异在噪声内、未声称提速，与此一致）。结合 r355（两条异步链全在 IO/Default、主线程 ≤7ms）与 r347/r349（O(N) 派生管线已搬走、宫格改 `items(count)`）：**业务侧可搬的都搬过了，继续降载/搬线程投入产出比极低**。
+
+**U2 方向需重新拍板**（选择题，见 `docs/PENDING-DECISIONS-2026-11-10.md`）：① 冷/热态各 3–5 次判据稳定性复测〔推荐，零代码〕／② atrace / Perfetto 查系统级首帧预热／③ 承认「仅冷启动首进一次性尖峰」为已知限制但**不销账**／④ 转做队列其它项（P1-4 / §0.4 方案）。
+
+**红线**：未抬版本、未产出货包、源码 `git diff` 空；实验包已 `install -r` 装回正式 `两清-r354-B13实况播放完整播完-0.54.42.apk` 并 `dumpsys` 核对 290/0.54.42、FATAL/ANR 0；只在真机点导航，未删照片 / 未改授权 / 未碰 NAS / 模拟器未 wipe；临时脚本与备份已删。
