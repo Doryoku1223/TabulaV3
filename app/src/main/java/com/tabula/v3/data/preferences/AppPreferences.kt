@@ -144,6 +144,16 @@ class AppPreferences(context: Context) {
         set(value) = prefs.edit().putBoolean(KEY_LOCATION_PERMISSION_ASKED, value).apply()
 
     /**
+     * 已经为"发通知"（POST_NOTIFICATIONS）问过一次权限了吗。
+     *
+     * 系统对「从没问过」和「永久拒绝」都返回 shouldShowRationale=false，
+     * 没有这一位就分不开两者，只能一律 launch —— 永久拒绝时那一声不响就是 r243 的报障。
+     */
+    var notificationPermissionAsked: Boolean
+        get() = prefs.getBoolean(KEY_NOTIFICATION_PERMISSION_ASKED, false)
+        set(value) = prefs.edit().putBoolean(KEY_NOTIFICATION_PERMISSION_ASKED, value).apply()
+
+    /**
      * Show Live photo badges
      */
     var showMotionBadges: Boolean
@@ -1108,6 +1118,7 @@ class AppPreferences(context: Context) {
         private const val KEY_SHOW_CARD_METADATA = "show_card_metadata"
         private const val KEY_VIDEO_PERMISSION_ASKED = "video_permission_asked"
         private const val KEY_LOCATION_PERMISSION_ASKED = "location_permission_asked"
+        private const val KEY_NOTIFICATION_PERMISSION_ASKED = "notification_permission_asked"
         private const val KEY_SHOW_CARD_LOCATION = "show_card_location"
         private const val KEY_SHOW_MOTION_BADGES = "show_motion_badges"
         private const val KEY_PLAY_MOTION_SOUND = "play_motion_sound"

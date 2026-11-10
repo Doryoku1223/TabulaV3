@@ -7037,3 +7037,14 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **B9 核实未做**：`PageInsets.kt` 只有 `ARROW_BACK_GLYPH_INSET = 4.dp`，无 `CLOSE_GLYPH_INSET`。**B13 两嫌疑点仍在**：`MotionPhotoPlayer.kt:65 isLooping=true`、`:114 isOpaque=false`。**r243 核实**：`POST_NOTIFICATIONS` 只在 `NasSyncScreen:137` / `DuplicateListScreen:375` 两处临时细条 launch，设置页无入口。
 - **⚠️ 工作区异常（未处理，等用户拍板）**：10 个 `docs/*-prototype*.html` 在工作区被删且未提交（非本轮所为，r341 提交里没有）。其中 `recycle-dialog-prototype.html` 被 §0.2-A8 写明「保留作历史」⇒ **本轮 commit 只 stage 指定文件，不用 `git add -A`**，不把删除带进提交。
 - **技能**：项目两份 SKILL.md 已读（随 git 走、无需安装；Qoder 无项目级技能目录，走手动 Read 兜底）；本机 workbuddy/zcode/.agents 盘点后新装 3 个纯 markdown 参考技能到 `~/.qoder-cn/skills/`（android-native-dev / ecc-android-kit / karpathy-guidelines，装前审过 0 可执行文件、无外传模式）。
+
+## 343（2026-11-10）r343 / 通知权限常驻入口（销 r243 遗留，283/0.54.35-liangqing）
+
+- **需求与授权**：用户「就按照你推荐的顺序推进」⇒ ①D 组勘误（r342）后做②本项。r243 起「开启通知」只挂在重复清单顶部细条上，算完即消失；真机拒绝过一次后再也找不到入口。
+- **根因（读代码得来）**：`POST_NOTIFICATIONS` 只在 `NasSyncScreen.kt:137` / `DuplicateListScreen.kt:375` 两处临时细条 `launch()`。永久拒绝后 `launch()` 系统一声不响 ⇒ 用户视角「点了没反应」。系统对「从没问过」与「永久拒绝」都返回 `shouldShowRationale=false`，**没有持久化的 askedBefore 就分不开两者**。
+- **落地（1 新纯函数 + 1 偏好位 + 1 行 UI）**：`permission/NotificationPermissionPolicy.kt`（`entryVisible(sdk>=33)` / `statusText` / `actionFor`）；`AppPreferences.notificationPermissionAsked`（照抄既有 `mediaLocationPermissionAsked` 形态）；`SettingsScreen` 浏览体验段「提醒设置」之后加一行 `SettingsItem`「通知权限」，值=已开启/未开启，图标 tint 跟状态（绿/红），点击按 policy 走弹框或 `ACTION_APP_NOTIFICATION_SETTINGS`。回前台重查授权复用同文件 `:932` 的 `LifecycleEventObserver` 写法。**没动**两处临时细条、通知渠道、`NasNotifier.canNotify`、任何扫描/删除语义。
+- **TDD**：先写 6 条 JVM 测试 → 实测编译红（13 处 `Unresolved reference`）→ 实现 → 绿 `tests=6 failures=0 errors=0`。
+- **设备实测（emulator-5554，四条分支全过）**：已开启点行 → `Settings$AppNotificationSettingsActivity`；`pm revoke` 后值变「未开启」；首次点 → 系统弹框「Allow 两清 to send you notifications?」；拒 1 次再点 → 仍弹框；拒 2 次再点 → 系统通知设置页（**不再静默**）。出货包上再复核一次永久拒绝分支同样进设置页。
+- **门禁与产物**：`gate.sh` 全量 **PASS 968/0/0/8**（962+6）；aapt2 包内 **283 / 0.54.35-liangqing**；`两清-r343-通知权限常驻入口-0.54.35.apk`（69,406,105 B，md5 `9966bc0193f9f76e9f1d2a511d98ee86`，旧包未删）；18 dex 全量最高 **237**（`AlbumViewScreenKt`，`DeckScreenKt` 234）<255。
+- **双主题目视**：`.shots/r343_notify_light_granted.png` / `r343_notify_light_denied.png` / `r343_notify_dark.png`；行 bounds `[221,1780][802,1844]`、值 `[802,1784][922,1840]`，与上下兄弟行同一 169px 行距。模拟器主题与授权状态实验后已还原（LIGHT + granted）。
+- **证据边界**：**真机未验**（真机仍装 281，需补装后看这行是否显示「未开启」并点一次）。⚠️ 工作区 10 个 `docs/*-prototype*.html` 删除仍未提交、去留仍等用户拍板，本轮同样只 stage 指定文件。

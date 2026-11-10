@@ -46,6 +46,7 @@ import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Numbers
 import androidx.compose.material.icons.outlined.Shuffle
 import androidx.compose.material.icons.outlined.Speed
@@ -65,7 +66,14 @@ import androidx.compose.material.icons.outlined.Widgets
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
+import android.Manifest
+import android.provider.Settings
 import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import com.liangqing.photos.nas.NasNotifier
+import com.tabula.v3.permission.NotificationPermissionPolicy
+import com.tabula.v3.ui.util.findActivity
 import android.util.Log
 import android.widget.Toast
 import com.tabula.v3.ui.theme.LqFont
@@ -217,6 +225,45 @@ fun SettingsScreen(
     var showThemeSheet by remember { mutableStateOf(false) }
     var showTopBarModeSheet by remember { mutableStateOf(false) }
     var showRecommendModeSheet by remember { mutableStateOf(false) }
+
+    // r343：通知权限常驻入口（销 r243 遗留 —— 原来只有重复清单细条上一枚「开启通知」，算完就没了）。
+    // 与下面显示设置页的 locationPermissionGranted 同一套：授权可能在系统设置里被改，回前台重查。
+    val notificationEntryVisible = NotificationPermissionPolicy.entryVisible(Build.VERSION.SDK_INT)
+    var notifyGranted by remember { mutableStateOf(NasNotifier.canNotify(context)) }
+    val notificationPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { notifyGranted = NasNotifier.canNotify(context) }
+    val notificationLifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(notificationLifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                notifyGranted = NasNotifier.canNotify(context)
+            }
+        }
+        notificationLifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { notificationLifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    fun openNotificationPermission() {
+        val rationale = context.findActivity()
+            ?.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) ?: false
+        when (
+            NotificationPermissionPolicy.actionFor(
+                granted = notifyGranted,
+                askedBefore = preferences.notificationPermissionAsked,
+                shouldShowRationale = rationale
+            )
+        ) {
+            NotificationPermissionPolicy.Action.REQUEST_DIALOG -> {
+                preferences.notificationPermissionAsked = true
+                notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+            NotificationPermissionPolicy.Action.SYSTEM_SETTINGS -> context.startActivity(
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            )
+        }
+    }
 
     Column(
             modifier = Modifier
@@ -396,6 +443,23 @@ fun SettingsScreen(
                         onNavigateToReminderSettings()
                     }
                 )
+
+                if (notificationEntryVisible) {
+                    Divider(isDarkTheme)
+
+                    SettingsItem(
+                        icon = Icons.Outlined.NotificationsActive,
+                        iconTint = if (notifyGranted) Color(0xFF30D158) else Color(0xFFFF453A),
+                        title = "通知权限",
+                        value = NotificationPermissionPolicy.statusText(notifyGranted),
+                        textColor = textColor,
+                        secondaryTextColor = secondaryTextColor,
+                        onClick = {
+                            HapticFeedback.lightTap(context)
+                            openNotificationPermission()
+                        }
+                    )
+                }
 
                 Divider(isDarkTheme)
 
