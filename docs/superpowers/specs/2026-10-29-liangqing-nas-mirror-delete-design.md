@@ -7179,3 +7179,19 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **修正 `PENDING-DECISIONS-2026-11-10.md` 自身漂移 6 处**：标题时间→16:2x；红线仍写「HTML 未提交」→改「工作区干净、已提交删除」；A 组标题「11 条」→9 条 + 口径说明；计数小结 11→9；E-1 补装版本 284→288（r350 包）；§八第 4 条仍指向 spec 344→改「三件不用再问」。另补「16:2x 复核」段与 r350 自述未做的 `CollectionScreen:669` 旧闸门（代码侧待办、非决策）。
 - **修正 HANDOFF 4 类指引段落**：§0.1 欠账第 2 条（U2「建议销账」→「不销账、已做两刀」）与第 5 条（拍板项指向清单）；§0.2 核对轮次 r346→r350、A 组标题与 A3 行（补三案失传）；§F 接管轮号 r345→r351；§12 第 2/3/4 条（复测 10 项、拍板 9 条、代码队列含 U2 第三刀）；文首快照拍板段（16:2x、D 组清零）。**历史轮次里的旧数字按瘦身规矩不动**。
 - **红线**：零 Kotlin / gradle / 版本 / APK，未跑 gate（§3 口径：零代码不需要）；没碰真机、没连 NAS、没执行删除；commit 只 stage 指定 docs 文件。
+
+---
+
+## 352（2026-11-10）r352 / B13 立项后的首次复现：根因指向「启动慢 + 固定 2.5s 收尾」（未改代码，未出货）
+
+- **授权**：用户「B13 立项，然后你接着干，现在真机不在电脑前」⇒ 转待修，按代码侧做，真机侧全部跳过。
+- **探针**：复用 r277 合成实况 `lq277_live.jpg`（15,063 B；mp4 起点 **6023**、尾长 **9040**、XMP `MicroVideoOffset=9040` 自洽）→ push `/sdcard/DCIM/lq242/zzb13_live.jpg` → `MEDIA_SCANNER_SCAN_FILE` 入库（`_id=83594`、`is_pending=0`）。**测完已删净**：文件 + MediaStore 行，`content query` 无 `zzb13` 命中。
+- **触发**：查看器内 LIVE 胶囊 bounds `[152,1002][217,1065]`，点按中心 (184,1033)。
+- **日志时间线（08:53:12.143 点击 → 14.220 reset）**：12.366 `NuPlayerDriver created` → 12.409 `onSetVideoSurface(no video decoder)` → 13.515 MediaCodec init → 13.752 `[c2.goldfish.h264.decoder] setting surface generation` → 14.014 `MediaCodec async mode` → **14.220 `NuPlayerDriver reset at state 5`**。从点击到 reset **2.08 s**，而解码器 **1.87 s** 才 ready ⇒ **可见播放窗口 < 0.2 s**。
+- **根因候选（按证据强度）**：
+  1. **固定 2.5 s 收尾 + 启动慢**（最强）：`SwipeableViewerOverlay.kt:1042-1048` 点按后 `delay(2500)` 无条件 `isLivePressed=false` ⇒ `MotionPhotoPlayer` 被移出组合 ⇒ `DisposableEffect.onDispose` 调 `mediaPlayer.reset()`。用户看到的「1–2 s 就中断」正是这段固定窗口，**不是播放器报错**。
+  2. **MediaPlayer 启动开销**：`setDataSource(MediaDataSource)` + `prepareAsync` 在本机 NuPlayer 上约 1.9 s（含 MediaCodec 初始化）。真机可能更快，但仍是固定成本。
+  3. 旧包 `error(1,-38)` / `error(1,-19)` **本次未复现**（本次全程无 MediaPlayer error）；疑与当时用 `bounce.mp4`（2.3 s / 72 KB）或旧数据源实现有关，需用同款素材再验一次才能定。
+- **修法（下一手，①②一起做才有效）**：① **收尾改为「播完一遍」**——`MotionPhotoPlayer` 增 `onPrepared(durationMs)` / `onCompletion` 回调，查看器在 prepared 后才起计时（`max(2500, duration+300)`）或直接 `onCompletion` 收尾；长按路径（`isPressing`）不受影响。② **预准备或「准备中」态**——点开查看器就 prepare 会受 `TextureView isOpaque=false` 覆盖 HDR 的限制，更稳的是点 LIVE 后先显示「准备中」胶囊，`onPrepared` 再变黄并起计时。③ 顺带把 `setOnErrorListener { _, _, _ -> true }` 改成记录 `what/extra` 的日志（当前静默吞错，-38/-19 无法定位）。
+- **验收判据**：点 LIVE 后**可见视频帧持续 ≥ 视频时长**（9 KB 探针约 1 s，`bounce.mp4` 2.3 s），超时/松手后回静态图；长按路径同样成立；FATAL/ANR 0；`gfxinfo` 无新增 jank 不强制。
+- **未做**：没改任何 Kotlin（不交半改的包）、没跑 gate、没抬版本；模拟器仍 288。下一手直接从「修法 ①」开工。
