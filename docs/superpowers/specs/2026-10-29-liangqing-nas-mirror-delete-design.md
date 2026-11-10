@@ -7476,3 +7476,10 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **死符号普查第三波**（r317 脚本方法复用）：仅剩 AboutScreen `isNewerVersion`/`fetchLatestRelease` 两个前轮 KDoc 有意挂账项（等真机验收关于页一并清理），**零新死码**——夜间新代码（WeeklyReminder/CleanupHubScreen/GroupHeaderRow 等）全部存活。
 - **文件巡检**：根目录无新增杂物（r313 后保持干净）；`tmp_scan` 50M（r313 已从 8.1G 削减，gitignored 历史取证保留）；`.shots` 1.4G 按约定保留；`tools/__pycache__` 12K 忽略。无可清项，不动。
 - 零代码未出货（r313 先例）。FATAL/ANR 0。
+
+## 369（2026-11-11）r369 / 周提醒 Worker 端到端首跑（docs only，296 不变，未出货）
+
+- **方法**：UI 开周提醒开关（重排 7 天 PeriodicWork）→ `dumpsys jobscheduler` 确认 JOB #u0a218/13（latency +6d23h59m59s988ms）→ `cmd jobscheduler run -f com.liangqing.photos 13` **强制执行** → 验证。
+- **实锤**：`weekly_last_notified_week=2966`（当前滚动周）被 Worker 持久化 = doWork 完整执行（开关✓ 权限✓ 检测✓〔模拟器 4 组疑似重复〕决策✓）；渠道 `liangqing_hash_backfill` 的 `mLastNotificationUpdateTimeMs=1794325117167` 与执行时刻一致 = 通知 post 调用发生、渠道复用 ✓。
+- **⚠️ 通知抽屉未目视到**（展开截图只有系统通知）——post 成功但模拟器系统侧疑似静默抑制（IMPORTANCE_DEFAULT 排序/折叠），非 App 代码路径问题（prefs 写入证明 notify() 无异常返回）。**真机复验通知可见性**列入待验。
+- 收尾：开关恢复默认关 ✓（job 同步取消）。零代码未出货。
