@@ -7293,3 +7293,32 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 **第三刀方向因此再变，待拍板**（选择题，详见 `docs/PENDING-DECISIONS-2026-11-10.md`）：① 继续给首帧渲染 / Coil 解码插桩定位〔**推荐**，零产品行为改动〕／② 并行化等待链（DB 映射缓存 + pipeline 预热，改产品行为）／③ 只修确定性浪费（`PIPE months` 复用 sorted、`tileMonths`、DB 映射缓存，风险低但对 Janky 无直接收益）／④ 暂缓 U2 先做 P1-4。
 
 **红线**：未抬版本、未产出货包、未改产品代码；诊断包已卸载还原（`dumpsys` 290/0.54.42、FATAL/ANR 0）；只在真机点导航（图库 tab / Camera 瓦片 / 返回），未删照片、未改系统授权、未碰 NAS、模拟器未 wipe；临时插桩脚本与备份已删，日志留 `.shots/`（gitignore）。
+
+
+---
+
+## 356（2026-11-10）r356 / U2 framestats 逐帧分段定位：瓶颈 = 首帧 record View#draw（零源码改动，290 不变）
+
+**来路**：用户「按推荐顺序来」并在 r355 后拍板 **① 继续定位首帧/解码**。改用零源码改动、比插 Coil 回调更省的办法：读 `dumpsys gfxinfo com.liangqing.photos framestats`，**按输出里的真实表头动态映射列名**。
+
+**⚠️ 踩坑**：Android 16 的 framestats 是 **24 列新格式**（多 `FrameTimelineVsyncId` / `FrameDeadline` / `FrameStartTime` / `FrameInterval` / `WorkloadTarget` / `GpuCompleted` 等）。第一版按旧版 **16 列硬编码**索引 ⇒ 整段错位，报出「`draw_record` 59ms 均值 / 慢帧 100%」与天文数字 `input_latency`，**全部作废**。下一手别硬编码列索引，从 `Flags,` 表头取列名。
+
+**取样**：冷启动 → 静置 22s → 图库 tab → 点 Camera（17877 项）→ **1.6s 后**取第二次快照（保证进页首帧还在 120 帧环形缓冲内）。快照1 57 / 快照2 90 / **新增 33 帧**。
+
+| 阶段 | mean(ms) | max(ms) | p90(ms) |
+|---|---|---|---|
+| `input_to_handle` | 7.80 | 43.18 | 26.35 |
+| `anim_to_traversal_wait` | 6.57 | 56.96 | 17.58 |
+| **`traversal(measure/layout)`** | **0.06** | **0.09** | 0.07 |
+| **`draw_record`（record View#draw）** | **6.30** | **147.49** | 10.50 |
+| `sync_wait` / `sync_upload` | 0.07 / 0.27 | 0.28 / 0.70 | 0.10 / 0.35 |
+| `swap_to_complete` | 2.63 | 9.24 | 2.59 |
+| **`TOTAL`(vsync→completed)** | **24.91** | **187.01** | 42.23 |
+
+最慢帧 **187ms 中 draw 占 147.5ms**；第二慢 93.4ms = 主线程等待 57ms + draw 23ms。`FrameInterval` 均值 8.31ms（120Hz）。⚠️ `FrameDeadline` 含较大余量 ⇒ 超 deadline **0/33**，与 r355 的 8s 聚合 Janky 6.58% **不矛盾**（framestats 只覆盖最初 1.6s 且判据不同），别当成「没掉帧」。
+
+**结论**：measure/layout 0.06ms、bitmap 上传 0.27ms、GPU 2.63ms 全不是瓶颈；首帧慢集中在 **`DrawStart → SyncQueued`**（record View#draw，峰值 147ms）与转场期间主线程等待（57ms）。结合 r355「主线程 ≤7ms 且两条异步链都不在主线程」，**第三刀应聚焦首屏缩略图首次解码/绘制与转场首帧，不是继续搬线程、不是改 DB 映射**。
+
+**下一刀修法待拍板**（选择题，见 `docs/PENDING-DECISIONS-2026-11-10.md`）：① 首屏缩略图降载（Coil 首屏小尺寸 + placeholder）〔**推荐**〕／② 延迟非首屏内容组合／③ 查转场动画与主线程等待／④ 先做稳定性复测。
+
+**红线**：未抬版本、未产出货包、未改源码、未装包；只在真机点导航，未删照片 / 未改授权 / 未碰 NAS / 模拟器未 wipe；临时脚本已删，原始数据留 `.shots/u2_frames_full.txt`（gitignore）。

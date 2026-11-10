@@ -4,7 +4,7 @@
 
 1. **这是什么**：个人用 Android 相册整理 App（`com.liangqing.photos`，代码基底 `com.tabula.v3`），手机滑动整理 + 删除双向镜像到家里极空间 NAS（WebDAV）+ 隔离区可放回。
 2. **他是谁**：唯一用户 + 唯一验收人。中文交流；会逐页挑视觉不一致；会审查你的输出——**没实测就直说没实测，"已修复"必须带截图 / bounds / 像素**。
-3. **现在在哪**：**290 / 0.54.42-liangqing**，GATE **977/0/0/8**，模拟器与真机均装 290、浅色。**r354（上一轮）= B13 实况播放修复**（用户 20:0x 选择题拍板的主攻项）：点按 LIVE 后不再从「点击」起算固定 2.5s，改为等 `onPrepared` 回报时长后按 `LivePlaybackTiming.autoStopDelayMs`（至少播完一遍 +300ms、保底 2500ms）收尾；新增「准备中」胶囊态、8s 保底、onError 记 what/extra；长按链路完全不动。真机真实 MVIMG 实测播放窗口 **2.532s**（`GenericSource start 20:23:22.117 → NuPlayerDriver reset 24.649`），7s 后回静态图。**20:0x 四条拍板结论**：① 本轮主攻 B13（已做）；② U2 第三刀方向 = **先插桩量首进各段耗时**（只读诊断，别再搬线程）；③ A-11 = **P0-6 不做 / P1-4 做 / P2 先出方案**；④ §0.4 五项 = **先出五项方案再逐项定**。**r355（本轮）= U2 第三刀第一步「只读插桩」，零产品代码、版本仍 290**：临时在 `AlbumViewScreen` 首进链路插 17 处分段计时，真机 17k 冷首进跑 3 轮后**用完即还原**并装回正式 290 包。结论推翻原猜测 —— `queryImageFromUri` 0ms（missing=0）、两条异步链（rebuild 181–243ms + pipeline 103–182ms）全在 IO/Default 线程，**主线程最长仅 7ms、本进程无 Skipped frames**；但冷态静置 22s 后首次进页仍 **Janky 6.58% / SlowUIThread +5** ⇒ 掉帧在**未插桩的首帧渲染 / Coil 解码路径**，异步链只造成「内容晚 300–425ms 出现」的等待感。**第三刀方向已再变，待拍板**（选择题见 PENDING）。余账：B7（需授权）、B8/B9、B13 真机日常体感复测、A 组其余待拍板。细节 §13，队列 §8。
+3. **现在在哪**：**290 / 0.54.42-liangqing**，GATE **977/0/0/8**，模拟器与真机均装 290、浅色。**r354（上一轮）= B13 实况播放修复**（用户 20:0x 选择题拍板的主攻项）：点按 LIVE 后不再从「点击」起算固定 2.5s，改为等 `onPrepared` 回报时长后按 `LivePlaybackTiming.autoStopDelayMs`（至少播完一遍 +300ms、保底 2500ms）收尾；新增「准备中」胶囊态、8s 保底、onError 记 what/extra；长按链路完全不动。真机真实 MVIMG 实测播放窗口 **2.532s**（`GenericSource start 20:23:22.117 → NuPlayerDriver reset 24.649`），7s 后回静态图。**20:0x 四条拍板结论**：① 本轮主攻 B13（已做）；② U2 第三刀方向 = **先插桩量首进各段耗时**（只读诊断，别再搬线程）；③ A-11 = **P0-6 不做 / P1-4 做 / P2 先出方案**；④ §0.4 五项 = **先出五项方案再逐项定**。**r355（本轮）= U2 第三刀第一步「只读插桩」，零产品代码、版本仍 290**：临时在 `AlbumViewScreen` 首进链路插 17 处分段计时，真机 17k 冷首进跑 3 轮后**用完即还原**并装回正式 290 包。结论推翻原猜测 —— `queryImageFromUri` 0ms（missing=0）、两条异步链（rebuild 181–243ms + pipeline 103–182ms）全在 IO/Default 线程，**主线程最长仅 7ms、本进程无 Skipped frames**；但冷态静置 22s 后首次进页仍 **Janky 6.58% / SlowUIThread +5** ⇒ 掉帧在**未插桩的首帧渲染 / Coil 解码路径**，异步链只造成「内容晚 300–425ms 出现」的等待感。**第三刀方向已再变，待拍板**（选择题见 PENDING）。余账：B7（需授权）、B8/B9、B13 真机日常体感复测、A 组其余待拍板。细节 §13，队列 §8。 **r356（本轮续）= framestats 逐帧分段定位**：零源码改动读取 `gfxinfo framestats` 24 列新格式，进页最初 1.6s 的 33 帧里 **`draw_record` 峰值 147.49ms**（最慢帧 TOTAL 187ms 中占 147.5ms），而 `traversal(measure/layout)` 仅 0.06ms、`sync_upload` 0.27ms ⇒ **瓶颈在首帧的 record View#draw（首屏缩略图首次解码/绘制），不是 measure/layout、不是线程搬运**。下一刀修法待拍板（选择题，见 PENDING）。
 4. **每轮的固定动作**：改 → **轻量五步**（用户 2026-11-09 拍板取代原「七件套」，详见 `.workbuddy/skills/liangqing-dev/SKILL.md`：一次全量 gate → `tools/lq_ship.py` 产物三件套 → 文档瘦身 → 一次 commit → 不入库临时产物）。**旧 APK 一律不删**；历史七件套细节见 §3 末尾。
 5. **三条红线**：NAS 凭据不入仓库不入日志（**别 cat `shared_prefs/liangqing-nas.xml`**）；真机照片一律不碰、删除类实验只动自建 `lq-*` / `zz-lq-*` 探针；**模拟器绝不 `-wipe-data`**。
 6. **最容易翻车的一条**：引用本文档里任何"某处仍是坏的 / 某个数字是 X"之前，**当场重新量一次**（r265 就吃过这个亏，见 §10 第 16 条）。
@@ -13,7 +13,7 @@
 > **📄 换手速览（历史，只当索引）**：`docs/handoff-20261108-0631.md`（r271–r273）、`docs/handoff-20261108-0744.md`（r275）—— 两份的「当前事实」都已过时，别从那里取数字。**`docs/HANDOFF.md` 是唯一真相源。**
 > ## 🚨 2026-11-10 切换 agent 交接快照（**r354 出货后更新**，下一手先读这段）
 
-> - **当前**：`290 / 0.54.42-liangqing`、GATE **977/0/0/8**、spec **第 354 条**、dex 最高 **244**（`AlbumViewScreenKt`）、模拟器与真机**均装 290**、主题 `LIGHT`、工作区干净（HEAD 用 `git log -1` 现取）。`两清-r354-B13实况播放完整播完-0.54.42.apk`（69,422,489 B，md5 `16a4c2c891db2b802f2b61245c8ae3fc`）。 **r355 只读诊断轮：版本/GATE/spec 基线未变（290 / 977 / 354），工作区干净。**
+> - **当前**：`290 / 0.54.42-liangqing`、GATE **977/0/0/8**、spec **第 354 条**、dex 最高 **244**（`AlbumViewScreenKt`）、模拟器与真机**均装 290**、主题 `LIGHT`、工作区干净（HEAD 用 `git log -1` 现取）。`两清-r354-B13实况播放完整播完-0.54.42.apk`（69,422,489 B，md5 `16a4c2c891db2b802f2b61245c8ae3fc`）。 **r355 只读诊断轮：版本/GATE/spec 基线未变（290 / 977 / 354），工作区干净。** **r356 亦为零代码诊断轮，基线仍 290 / 977 / 354，spec 到 356。**
 >
 > ### ✅ 已完成（r311–r354；版本 282→290）
 > - **r354（上一轮）B13 实况播放修复**：点按 LIVE 的收尾从「点击起算固定 2500ms」改成 「`onPrepared` 后按视频时长 +300ms / 保底 2500ms 起算」（spec 352 根因：解码器 1.87s 才 ready，可见窗口曾 <0.2s）；新增「准备中」胶囊、8s 保底、`setOnErrorListener` 记 what/extra；**长按链路不变**。TDD +4 条 `LivePlaybackTimingTest` ⇒ GATE 977/0/0/8。真机真实 MVIMG 实测窗口 **2.532s**、7s 后回静态图、FATAL/ANR 0；模拟器浅+深双主题逐像素一致。⚠️「准备中」截图未抓到（真机解码快于截图），真机日常体感仍待用户复测。
@@ -34,8 +34,8 @@
 >
 > ### ⬜ 未完成（下一手队列，**别塞进一轮**）
 > 1. ✅ **真机补装已销账**：真机 2026-11-10 19:0x 实测已是 288（文档旧记录 281 作废），r351 装 289、r354 装 **290** 均 `dumpsys` 核对；r353 已在 289 上补完第 5/7 项与 r351 闸门正向证据。⚠️ 仍未验：第 7/9 项连续拖选 / 边缘续滚 / 首拖（adb 手势局限，只有真人能验）、第 8 项实况播放的**日常体感**（r354 已用真机真实 MVIMG 拿到 2.532s 播放窗口与收尾证据，但用户主观是否还「1–2s 断」待本人复测）、第 1 项真机删除链路（红线）、B1 真机深色主题。
-> 2. **代码侧 / U2（用户明确不销账）**：**r355 只读插桩已完成（20:3x–20:4x，零产品代码、290 不变）**。真机 Camera 17877 项 / 全池 28543 条，三轮分段（冷首进 / 热态二次 / 冷态静置 22s 后首进）：`rebuild_mappings` **199 / 155ms**（DB 映射 17877 行，IO）、`rebuild_total` **243 / 181 / 216ms**、`queryImageFromUri` **0ms 且 missing=0**、`pipeline_total` **182 / 103 / 179ms**（Default）、其中 `PIPE months` 34–63ms、`tileMonths` 33–34ms；**主线程 `compose_videoCount` 仅 5–7ms**，本进程 logcat 全程**无 Skipped frames / Slow dispatch**。gfxinfo 增量：热态二次 Janky **1.67%** ✅、冷态静置 22s 后首次进页 **6.58% / SlowUIThread +5 / MissedVsync +2** ⚠️ ⇒ **掉帧不在已插桩的两条异步链，而在首帧渲染 / Coil 缩略图首次解码**。⚠️ 设备时钟比 PC **快约 38 秒**（PC 20:41:16.969 ↔ DEV 20:41:55），时间戳必须先对齐再比较。**第三刀方向待拍板**（① 继续给首帧/解码插桩〔推荐〕／② 并行化等待链／③ 只修确定性浪费 months+tileMonths+DB 映射缓存／④ 暂缓转做 P1-4）；详见 spec 355 与 §13。真机 17k 复测仍是唯一判据，结束值百分位是累计分布不参与判据。其余：r308 残留 4/16px 属已知限制。
-> 3. **环境**：真机 2026-11-10 19:4x 解锁并保持亮屏，无线调试 `192.168.6.189:45839` 可用；r354 在其上用**真实 MVIMG 实况照片**完成 B13 播放时间线验收（非破坏性，未删照片 / 未改系统授权）。⚠️ PowerShell 下 adb daemon 每次调用都被重启 ⇒ 单条命令内 `kill-server/start-server` + 等 14s + 显式 connect。B1 深色主题真机仍未验；模拟器 290 浅+深双主题已过、FATAL/ANR 0、主题 `LIGHT`。 **r355：诊断包已卸载还原**（源码 `git diff` 空、`install -r` 装回正式 290、
+> 2. **代码侧 / U2（用户明确不销账）**：**r355 只读插桩已完成（20:3x–20:4x，零产品代码、290 不变）**。真机 Camera 17877 项 / 全池 28543 条，三轮分段（冷首进 / 热态二次 / 冷态静置 22s 后首进）：`rebuild_mappings` **199 / 155ms**（DB 映射 17877 行，IO）、`rebuild_total` **243 / 181 / 216ms**、`queryImageFromUri` **0ms 且 missing=0**、`pipeline_total` **182 / 103 / 179ms**（Default）、其中 `PIPE months` 34–63ms、`tileMonths` 33–34ms；**主线程 `compose_videoCount` 仅 5–7ms**，本进程 logcat 全程**无 Skipped frames / Slow dispatch**。gfxinfo 增量：热态二次 Janky **1.67%** ✅、冷态静置 22s 后首次进页 **6.58% / SlowUIThread +5 / MissedVsync +2** ⚠️ ⇒ **掉帧不在已插桩的两条异步链，而在首帧渲染 / Coil 缩略图首次解码**。⚠️ 设备时钟比 PC **快约 38 秒**（PC 20:41:16.969 ↔ DEV 20:41:55），时间戳必须先对齐再比较。**第三刀方向待拍板**（① 继续给首帧/解码插桩〔推荐〕／② 并行化等待链／③ 只修确定性浪费 months+tileMonths+DB 映射缓存／④ 暂缓转做 P1-4）；详见 spec 355 与 §13。真机 17k 复测仍是唯一判据，结束值百分位是累计分布不参与判据。其余：r308 残留 4/16px 属已知限制。 **r356 续（用户拍板①「继续定位首帧/解码」）**：改用 `dumpsys gfxinfo framestats` 逐帧 24 列
+> 3. **环境**：真机 2026-11-10 19:4x 解锁并保持亮屏，无线调试 `192.168.6.189:45839` 可用；r354 在其上用**真实 MVIMG 实况照片**完成 B13 播放时间线验收（非破坏性，未删照片 / 未改系统授权）。⚠️ PowerShell 下 adb daemon 每次调用都被重启 ⇒ 单条命令内 `kill-server/start-server` + 等 14s + 显式 connect。B1 深色主题真机仍未验；模拟器 290 浅+深双主题已过、FATAL/ANR 0、主题 `LIGHT`。 **r355：诊断包已卸载还原**（源码 `git diff` 空、`install -r` 装回正式 290、 r356 全程零源码改动、未装包、未重启 App 之外的动作；临时分析脚本已删，逐帧原始数据留 `.shots/u2_frames_full.txt`（gitignore）。
 > 4. **本轮收尾已清干净**：r349 的 4332 张探针（`Pictures/zzu2` + MediaStore 行 + `/data/local/tmp/zzu2.tar`）、r350 的 40 张探针（`Pictures/zzq1` + MediaStore 行）与宿主 `.shots/u2big`、`.shots/zzq1` 全部删净（`content query` 均回 `No result found`）；工作区干净、无未提交改动。 r355 诊断轮同样零残留（未抬版本、未产出货包、未改产品代码）。
 >
 > ### 🙋 需用户拍板（agent 不要代选）→ **完整清单 `docs/PENDING-DECISIONS-2026-11-10.md`**（10:4x 初版 → **16:2x 复核，r350 后**；换手先读它）
@@ -54,7 +54,7 @@
 > **上一轮动态（r317 · 已出货 282 / 0.54.34，未抬版本）**：**死符号清仓第二波** —— 脚本普查 private 顶层符号零引用：删 `AlbumDialogs.EmojiOption`（~55 行 + 9 个连坐孤儿 import）与 `GenieEffect.calculateGenieVerticesOptimized`（108 行，r161「留 Edit 手工删」清单最后一项）；`smoothstepFast/fastSin/lerp` 存活核实保留；AboutScreen `fetchLatestRelease` 死链维持前轮挂账。spec 317。
 > **上一轮动态（r316 · 已出货 282 / 0.54.34，未抬版本）**：**实况播放数据源挪 IO** —— `MotionPhotoDataSource` 构造（`openFileDescriptor` = binder IPC）从 LaunchedEffect 主线程挪 `Dispatchers.IO`，无效源改立即 close；与 r314（归类弹窗封面索引）、r315（相册重建链路挪 IO）同属「主线程 IO/组合期热点」收口系列，该系列 r316 收官（剩余 `openInputStream` 全在 GenieEffect 有意保留清单与已 IO 的 QuarantineThumbs）。spec 316。
 > **文首动态块（r316–r320）是历史速记，当前轮次一律看上方「🚨 切换 agent 交接快照」与 §13**；更早的文首动态在 docs/HANDOFF-存档-2026-11-07.md 与 docs/HANDOFF-存档-2026-11-09.md；逐轮细节看 §13 与 spec。；r310→r306 段已搬 `docs/HANDOFF-存档-2026-11-09.md`「F. 文首旧动态（r310→r306，原文照搬）」，更早在该档 D 段与 `docs/HANDOFF-存档-2026-11-07.md`；逐轮细节看 §13 与 spec。
-> **最后更新：2026-11-10 20:4x · r355 只读诊断轮（版本仍 290 / 0.54.42-liangqing）** · 最新包仍是 `两清-r354-B13实况播放完整播完-0.54.42.apk` · GATE **977/0/0/8** 未变 · spec **第 355 条** · 模拟器与真机均装 290、浅色。本轮按 20:0x 拍板执行 **U2 第三刀第一步「先插桩量首进各段耗时」**：临时 17 处 `Log.d("U2P")` 分段计时、增量 assemble 装真机、跑 3 轮冷/热态，**用完即还原并装回正式包**。结论：`queryImageFromUri` 不是瓶颈（0ms / missing=0）；rebuild 181–243ms 与 pipeline 103–182ms 全在 IO/Default，主线程 ≤7ms、无 Skipped frames；但冷态首次进页 Janky **6.58%** ⇒ 掉帧在**未插桩的首帧渲染 / Coil 解码**。**第三刀方向待拍板**（选择题，见 PENDING-DECISIONS）。详 §13 / spec 355。
+> **最后更新：2026-11-10 20:5x · r356 逐帧定位轮（版本仍 290 / 0.54.42-liangqing）** · 最新包仍是 `两清-r354-B13实况播放完整播完-0.54.42.apk` · GATE **977/0/0/8** 未变 · spec **第 356 条** · 模拟器与真机均装 290、浅色。本轮按用户拍板①「继续定位首帧/解码」，用 `gfxinfo framestats` **24 列按表头动态映射**（零源码改动）解析进页最初 1.6s 的 33 帧：**`draw_record` 峰值 147.49ms**，`traversal` 0.06ms、`sync_upload` 0.27ms ⇒ **瓶颈在首帧 record View#draw**，不是 measure/layout / 线程搬运。⚠️ 第一版 16 列硬编码错位作废。**下一刀修法待拍板**（选择题，见 PENDING-DECISIONS）。详 §13 / spec 356。
 > **r262 及更早的逐轮速记已整段搬到 `docs/HANDOFF-存档-2026-11-07.md`**（原样保留，内含若干已被推翻的旧结论，**别从那里取事实**）。当前事实只看：§0.1 速览 → §0.2 未完成项总表 → §8 待办池 → §13 本轮细节。
 > 仓库根目录：`C:\Users\Xingcong\Documents\Qoder\2026-10-29\79e8bb2c` · 分支 `master`
 > 版本：**`versionCode = 290`，`versionName = "0.54.42-liangqing"`**（`aapt2 dump badging` 包内实测）· 最新包 `两清-r354-B13实况播放完整播完-0.54.42.apk`（69,422,489 B，md5 `16a4c2c891db2b802f2b61245c8ae3fc`）
@@ -209,7 +209,7 @@ bash .workbuddy/skills/liangqing-dev/gate.sh 2>&1 | grep GATE:     # 期望 PASS
   **绝不 `-wipe-data`**。先 `tasklist` 查 qemu/emulator 进程，它会自己退出，不是 adb 坏了。
   ⚠️ 若出现「一进设置页/图库就 SIGSEGV（exit 139）」+ `Failed to load opengl32sw` ⇒ 先加 **`-no-window`**；
   **仍崩就换 `-gpu guest`**（r305 实测：`-no-window -gpu swiftshader_indirect` 连崩两次，换 `-gpu guest` 后整轮稳定）。崩的是宿主侧合成器，不是业务代码。
-- 接管本轮号：**r356 起**（r355 = U2 只读插桩诊断，零版本）。**下一项看文首快照「⬜ 未完成」**：U2 第三刀（方向已因 r355 结论改变，**待拍板**）、A-11 的 P1-4 隔离区批删撤销单独一轮 + P2 先出方案、§0.4 先出五项方案再逐项定、B7（需授权）、B8/B9（先出效果图）、第 7/9 项真人拖选、B13 真机日常体感复测。**待拍板 9 条统一看 `docs/PENDING-DECISIONS-2026-11-10.md`**（20:0x 已收齐四条答复 + r355 诊断结论），**别塞进一轮**。
+- 接管本轮号：**r357 起**（r355/r356 = U2 两轮只读诊断，零版本）。**下一项看文首快照「⬜ 未完成」**：U2 第三刀（已定位到首帧 draw，**修法待拍板**）、A-11 的 P1-4 隔离区批删撤销单独一轮 + P2 先出方案、§0.4 先出五项方案再逐项定、B7（需授权）、B8/B9（先出效果图）、第 7/9 项真人拖选、B13 真机日常体感复测。**待拍板 9 条统一看 `docs/PENDING-DECISIONS-2026-11-10.md`**，**别塞进一轮**。
 
 ### 0.3 已解决的历史报障（背景知识，别当新 bug 重修）
 
@@ -861,7 +861,7 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 | ~~**R298**~~ ✅ | ~~`LqColor` 全页 token 化 + 结构不同页只核对底层构件~~ | ✅ **r305 已出货销账**（基准「以多数页为准」：浅 `#F2F2F7`、深纯黑、主文字纯黑白、卡片 `White` / `#1C1C1E`）：143 处配色归到 14 个 token，`WarmWhite #FAF9F7` 已并入 `LqColor.background`；牌堆 / 重复照片清理 / 图库主页瓦片这三类结构本质不同的页面只统一共用构件。**唯一残留 = A9**（引导/须知/个性化三页的 `onboardingBackground #1A1A1A` / `onboardingSheet #2D2D2D` 仍自成一套，等拍板）。r342 勘误：本行原标 ⏭ 未做，与同表 R311+ 行的「✅ r305」打架 |
 | ~~A5/A6~~ ✅ | ~~r296 新提的两个待拍板~~ | ✅ **两个都已收官**：A5 回收站列表补删除时间 ⇒ **r304 落地**（`RecycleRowLabel`，2000 年门槛挡假时间戳，+5 单测）；A6 深色下切换图标改深色底 ⇒ **r298 就已销账**（白底已去掉、图标跟随 `textColor`，r303 再收敛到 20dp）；§0.2 里那条「白底待拍板」是**漏改的过时条目**，r304 已勘误 |
 | ~~A7~~ ✅ | ~~系统相册区入口要不要恢复~~ | ✅ **最终态 r299：用户拍板「删除」**（推翻 r298 恢复）：`DeckGalleryGrid.kt:204` 传 `null` ⇒ 系统相册段整段不渲染、内容并入手机图集（数据源不动）。深浅双主题实测 `系统相册` 计数 0、FATAL/ANR 0。`SystemAlbumViewScreen` 变 dormant 死代码（D 组待清理）。历史：r297 硬编码 null 隐藏 → r298 曾恢复（含补段头）→ r299 再删。详 spec 299 |
-| **R356+ ⏭** | 下一轮队列 | **代码侧**：U2 第三刀 —— r355 插桩已把方向改到「首帧渲染 / Coil 解码」，**待拍板**（① 继续插桩定位〔推荐〕／② 并行化等待链／③ 只修确定性浪费／④ 暂缓）；A-11 的 **P1-4 隔离区批删撤销**单独一轮（确认弹窗 + 延迟提交 + 离开页面必须提交）、**P2 快照差量先出方案**；**§0.4 先出五项方案再逐项定**（#3 与 r240 冲突须先推翻，#7 已有一大半降为半轮增量）。**真机侧**：B13 日常体感复测、第 7/9 项真人拖选、第 1 项删除链路（红线未授权）、B1 深色、B7（需授权）。其余：B8/B9（动前先出效果图）、r308 残留 4/16px（已知限制）。~~U2 只读插桩~~ ✅ **r355**、~~B13 实况播放~~ ✅ r354、~~真机补验 + U2 专项~~ ✅ r353、~~集合页闸门对齐~~ ✅ r351。**别塞进一轮** |
+| **R357+ ⏭** | 下一轮队列 | **代码侧**：U2 第三刀 —— r355/r356 已把瓶颈定位到**首帧 `draw_record` 147ms**，**修法待拍板**（① 首屏缩略图降载〔推荐〕／② 延迟非首屏内容组合／③ 查转场动画与主线程等待／④ 先做稳定性复测）；A-11 的 **P1-4 隔离区批删撤销**单独一轮、**P2 快照差量先出方案**；**§0.4 先出五项方案再逐项定**。**真机侧**：B13 日常体感复测、第 7/9 项真人拖选、第 1 项删除链路（红线未授权）、B1 深色、B7（需授权）。其余：B8/B9（动前先出效果图）、r308 残留 4/16px。~~逐帧定位~~ ✅ **r356**、~~只读插桩~~ ✅ r355、~~B13 实况播放~~ ✅ r354、~~真机补验 + U2 专项~~ ✅ r353。**别塞进一轮** |
 | **R296 ✅** | ~~回收站只有宫格，没有列表模式~~ | ✅ **r296 已出货（spec 296，267/0.54.19）**：宫格/列表双模式，复用同一枚图标构件与同一份 `gridCells`、同一套拖选链路；列表行几何对齐另两页、容器间距按「以多数页为准」统一 12/8/8。GATE 905/0/0/8、dex 新口径 29,999 类 / `RecycleBinScreenKt` 148、设备实测点选/拖选/回退/还原/确认框/深浅全过、FATAL 0。⚠️ 纯 UI 复用**未新增单测**（如实记录）；真机 263–267 未装 |
 | **R295a ✅** | ~~宫格/列表文字 chip 占地方~~ | ✅ **r295a 已出货（spec 295，266/0.54.18）**：共享构件 `ViewModeToggle` 改单图标（108dp→34dp），白底黑图标、Canvas 自绘、Toast 提示、无障碍描述；现有 5 页自动统一，回收站 + 待补的系统相册页复用 ⇒ 7 页同款。GATE 905/0/0/8、dex 239、深浅截图、设备实测来回切换可逆、FATAL 0。⚠️ 深色白底偏亮按用户拍板保留（A6 重提）；Toast 文本未被 dump 捕获 |
 | **R294 ✅** | ~~NAS 四清单缺多选返回键 / 点顶部回顶 / 顶部逐日信息 / 月度时间轴~~ | ✅ **r294 已出货（spec 294，265/0.54.17）**：`CollectionViewInfo` 纯函数 + `MediaBrowser` 注入滚动 state + `CollectionScreen` 四项能力；远端无 GPS / 时间语义不同 ⇒ 统一标「文件日期」、不显示地点（按新规矩问过用户）。GATE 902/0/0/8、dex 239、深浅截图、FATAL 0。⚠️ 模拟器四清单 0 项/熔断 ⇒ **新增 UI 未目视，真机补验（B6）**；回收站双模式已由 r296 销账 |
@@ -1350,7 +1350,7 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
 > ⇒ **卡顿集中在首次进入大图集**，热态明显减轻；第三刀应查首进初始化/解码，别再无差别搬线程。结束值百分位（P90 121 / P95 250 / P99 800ms）是累计分布，不可相减、不参与判据。
 
 
-## 13. 交接时的即时状态（2026-11-10 20:4x · **r355 只读诊断轮 · 290/0.54.42 未变**）
+## 13. 交接时的即时状态（2026-11-10 20:5x · **r356 逐帧定位轮 · 290/0.54.42 未变**）
 
 **🔧 r352（2026-11-10 16:5x，docs only）：B13 立项后首次复现——根因指向「启动慢 + 固定 2.5s 收尾」（未改代码，未出货）**
 - 用户「B13 立项，然后你接着干，现在真机不在电脑前」⇒ 转待修、只走模拟器 + 代码侧。
@@ -1361,7 +1361,26 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
 - 探针已删净（文件 + MediaStore 行，`content query` 无 `zzb13`）。**没改任何 Kotlin、没跑 gate、没抬版本**，模拟器仍 288。详 spec 352。
 - ⚠️ 同轮（r351）另把 `docs/PENDING-DECISIONS-2026-11-10.md` 校准到 r350 并把 HANDOFF 的 §0.1/§0.2/§F/§12 指引段落同步——那部分已提交在 `0ea5cfd`。
 
-**✅ r355（本轮）：U2 第三刀第一步「只读插桩量首进各段耗时」，零产品代码 / 零版本**
+**✅ r356（本轮）：framestats 逐帧分段定位，瓶颈 = 首帧 record View#draw（零源码改动 / 零版本）**
+- 来路：用户「按推荐顺序来」并在 r355 后拍板 **① 继续定位首帧/解码**。改用比插 Coil 回调更省、零源码改动的办法：直接读 `dumpsys gfxinfo com.liangqing.photos framestats`，**按 dumpsys 输出的真实表头动态映射列名**。
+- ⚠️ **踩坑并作废一版结论**：Android 16 的 framestats 是 **24 列新格式**（多了 `FrameTimelineVsyncId` / `FrameDeadline` / `FrameStartTime` / `FrameInterval` / `WorkloadTarget` / `GpuCompleted` 等）。第一版按旧版 16 列硬编码索引 ⇒ 整段错位，报出「`draw_record` 59ms 均值 / 慢帧 100%」与天文数字的 `input_latency`；**该版全部作废**，按表头重解析后才得到下表。下一手别再硬编码列索引。
+- 取样：冷启动 → 静置 22s（全池首扫结束）→ 图库 tab → 点 Camera（17877 项）→ **1.6s 后**取第二次 framestats 快照（保证进页最初的首帧还在 120 帧环形缓冲里）。快照1 57 帧 / 快照2 90 帧 / **新增 33 帧**。
+- 逐帧阶段（单位 ms，mean / max / p90）：
+  | 阶段 | mean | max | p90 |
+  |---|---|---|---|
+  | `input_to_handle` | 7.80 | 43.18 | 26.35 |
+  | `anim_to_traversal_wait` | 6.57 | 56.96 | 17.58 |
+  | **`traversal(measure/layout)`** | **0.06** | **0.09** | 0.07 |
+  | **`draw_record`（record View#draw）** | **6.30** | **147.49** | 10.50 |
+  | `sync_wait` / `sync_upload` | 0.07 / 0.27 | 0.28 / 0.70 | 0.10 / 0.35 |
+  | `swap_to_complete` | 2.63 | 9.24 | 2.59 |
+  | **`TOTAL`(vsync→completed)** | **24.91** | **187.01** | 42.23 |
+- 最慢帧 **187ms 里 `draw_record` 占 147.5ms**；第二慢 93.4ms 是 `anim_to_traversal_wait` 57ms + draw 23ms。`FrameInterval` 均值 8.31ms（120Hz）。⚠️ `FrameDeadline` 含较大余量 ⇒ 超 deadline **0/33**，与 r355 的 8s 聚合 Janky 6.58% 不矛盾：framestats 只覆盖最初 1.6s 的 33 帧，且两者判据不同，**别把「超 deadline 0」当成没掉帧**。
+- **结论**：`measure/layout` 0.06ms、`bitmap 上传` 0.27ms、`GPU` 2.63ms 全都**不是瓶颈**；首帧慢集中在 **`DrawStart → SyncQueued`（record View#draw，峰值 147ms）** 与转场期间主线程等待（57ms）。结合 r355「主线程 ≤7ms 且两条异步链都不在主线程」，第三刀应聚焦**首屏缩略图首次解码/绘制与转场首帧**，**不是继续搬线程、不是改 DB 映射**。
+- **下一刀修法待拍板**（选择题，见 PENDING-DECISIONS）：① 首屏缩略图降载（Coil 首屏小尺寸 + placeholder）〔推荐〕／② 延迟非首屏内容组合（分组头/时间轴/筛选 Dock 延后一帧）／③ 查转场动画与主线程等待（缩短共享元素转场）／④ 先做冷/热态各 3 次稳定性复测再决定。
+- 红线：**未抬版本、未产出货包、未改源码、未装包**；只在真机点导航，未删照片 / 未改授权 / 未碰 NAS / 模拟器未 wipe；临时分析脚本已删，逐帧原始数据留 `.shots/u2_frames_full.txt`（gitignore，不入库）。
+
+**✅ r355（上一轮）：U2 第三刀第一步「只读插桩量首进各段耗时」，零产品代码 / 零版本**
 - 来路：用户「按推荐顺序来」⇒ 按 20:0x 四条拍板顺序推进，本轮只做队列第一项（U2 只读诊断），遵守「别塞进一轮」。基线 HEAD `4375604`、290/0.54.42、GATE 977/0/0/8、真机亮屏解锁且无线调试在线。
 - 做法：临时在 `AlbumViewScreen.kt` 首进链路插 **17 处** `Log.d("U2P", …)` 分段计时（`SystemClock.elapsedRealtime()`），覆盖 `albumImages` 重建 6 段、`buildAlbumPipeline` 6 段、组合期 `videoCount`、`pipeline_total`；**只增量 `assembleDebug`（不跑单测、不抬版本）**装真机，跑 3 轮后**用完即还原**（`git diff` 空）并 `install -r` 装回正式 290 包。
 - 三轮分段（真机 Camera **17877 项** / 全池 **28543 条**；单位 ms）：
@@ -1382,7 +1401,7 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
 - **第三刀方向因此再变，待用户拍板**（按新规矩做成选择题，见 PENDING-DECISIONS）：① 继续给首帧渲染 / Coil 解码插桩定位（推荐，零产品行为改动）／② 并行化等待链（缓存 DB 映射 + pipeline 预热，改产品行为）／③ 只修确定性浪费（`months` 复用 sorted、`tileMonths`、DB 映射缓存，风险低但**对 Janky 无直接收益**）／④ 暂缓转做 P1-4。
 - 红线：**未抬版本、未产出货包、未改产品代码**；诊断包已卸载还原，`dumpsys` 核对 290/0.54.42、FATAL/ANR 0；只在真机点导航（图库 tab / Camera 瓦片 / 返回），未删除照片、未改系统授权、未碰 NAS、模拟器未 wipe；临时插桩脚本与备份已删，诊断日志留 `.shots/`（gitignore，不入库）。
 
-**✅ r354（上一轮）：B13 实况播放修复 + 四条拍板结论，出货 290 / 0.54.42-liangqing**
+**✅ r354（历史轮次）：B13 实况播放修复 + 四条拍板结论，出货 290 / 0.54.42-liangqing**
 - 来路：用户「请继续，后面需要拍板的都做成选择题，要有详细解释和推荐」⇒ 先把规则写进 `SKILL.md` 硬规矩 / 工作区 `MEMORY.md` / 用户级跨项目记忆（`639d428`），再按新口径一次 `AskUserQuestion` 四问（每题含详细解释 + 推荐项）。
 - **四条拍板**：① 本轮主攻 **B13**（已做）；② U2 第三刀方向 = **先插桩量首进各段耗时**（只读诊断，别再搬线程）；③ A-11 = **P0-6 不做 / P1-4 做 / P2 先出方案**；④ §0.4 五项 = **先出五项方案再逐项定**。按「别塞进一轮」，②③④ 只落文档、不动代码。
 - **改动（spec 352 既定修法）**：① `MotionPhotoPlayer.kt` 新增 `onPrepared(durationMs)` / `onPlaybackError(what,extra)` （回调走 `rememberUpdatedState`）、`setOnErrorListener` 由静默吞错改成 `Log.w` 记录 what/extra，并抽出纯函数 `LivePlaybackTiming.autoStopDelayMs(duration) = max(2500, duration+300)`；② `SwipeableViewerOverlay.kt` 点按 LIVE 不再 `delay(2500)` 从点击起算，改为 `livePreparing` + `livePreparedDurationMs` 两个状态：等 onPrepared 后按 autoStopDelayMs 收尾，另加 8s 保底（解码失败也要收回静态图）；**长按路径（isPressing）完全不动**；③ `LivePhotoBadge.kt` 的 `LivePhotoPill` 新增 `preparing` 参数，点按后先显示白字「准备中」、onPrepared 后才转黄。

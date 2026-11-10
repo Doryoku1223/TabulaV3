@@ -2,7 +2,7 @@
 
 > **用途**：换 agent / 用户回来时，这一份就是「需要他点头的事」的唯一入口。
 > **整理口径**：不照抄 HANDOFF（它自承「历史数字只作历史」，且多处条目已被后续轮次销账却没改），逐条回 spec / HANDOFF 原文核对时间点。
-> **现状基线（r355 诊断轮后复核）**：`290 / 0.54.42-liangqing`、GATE `977/0/0/8`、模拟器与真机均装 290、spec **第 355 条**、dex 最高 244。✅ **2026-11-10 20:0x 四条拍板已收齐**（选择题口径，详见下方决策块），B13 已于 r354 出货；**r355 已执行拍板第 2 项「U2 只读插桩」**（零代码/零版本，结论见下节与 spec 355），第三刀方向因此**改了，需重新拍板**。
+> **现状基线（r356 后复核）**：`290 / 0.54.42-liangqing`、GATE `977/0/0/8`、模拟器与真机均装 290、spec **第 356 条**、dex 最高 244。✅ 20:0x 四条拍板已收齐；**r355 只读插桩 + r356 framestats 逐帧定位均已执行**（两轮零代码/零版本），U2 瓶颈已定位到**首帧 `draw_record` 147ms**，第三刀**修法需重新拍板**。
 > **✅ 已装技能**：WorkBuddy 用户级 `~/.workbuddy-ai/skills/` 补齐 6 个（karpathy-guidelines / ecc-android-kit / skill-vetter / xaction-tdd / android-native-dev / handoff）；项目级 `liangqing-dev`（主工作流）与 `liangqing-handoff`（自动发现转发）随 git 走、已加载；ZCode `.zcode/skills` 8 个、Qoder `.qoder-cn/skills` 15 个已盘点备用。
 > **⚠️ 红线**：本轮（含 16:2x 复核）零代码、零版本、零 APK；工作区**干净**——10 个 `docs/*-prototype*.html` 已按用户「是我主动删的」提交删除（`ba29881`），不再有未提交的删除。
 > **✅ 2026-11-10 r346 已执行三件**：① **A-1 / A9 q2 落地**（`onboardingBackground`/`onboardingSheet` 转发 `background`/`card`，深 `(0,0,0)` + `(28,28,30)`、浅 `(242,242,247)` + `(255,255,255)`，三页深浅各一遍实测，285/0.54.37，spec 346）；② **A-10 HTML 去留**：用户答「是我主动删的」⇒ 已按删除提交（`ba29881`）；③ **A-9 U2**：用户答「没有销账」⇒ **转待修，症状见下**。
@@ -22,6 +22,14 @@
 > ⚠️ 按「别塞进一轮」，本轮只做了第 1 项；其余三条是下一轮队列，agent 不要代选、不要顺手开工。
 
 ---
+
+> ### 🎯 2026-11-10 20:5x r356 逐帧结论（第三刀修法**待拍板**）
+> - 用 `gfxinfo framestats` **24 列按表头动态映射**（零源码改动）解析进页最初 1.6s 的 33 帧：**`draw_record` 峰值 147.49ms**（最慢帧 TOTAL 187ms 中占 147.5ms），`traversal` 仅 0.06ms、`sync_upload` 0.27ms、`swap_to_complete` 2.63ms。
+> - ⚠️ 第一版按 16 列硬编码整体错位，**那版结论已作废**；`FrameDeadline` 含较大余量 ⇒ 超 deadline 0/33，与 8s 聚合 Janky 6.58% 不矛盾（取样窗口与判据都不同）。
+> - ⇒ 瓶颈在**首帧 record View#draw（首屏缩略图首次解码/绘制）+ 转场期间主线程等待 57ms**，不是 measure/layout、不是线程搬运、不是 DB 映射。
+> - **下一刀四个修法（含推荐）**：① **首屏缩略图降载**〔**推荐**：首屏先请求小尺寸 + placeholder，直接压 147ms 的 draw，不动数据源语义、风险低〕；② 延迟非首屏内容组合（分组头/时间轴/筛选 Dock 延后一帧，影响交互时序需全回归）；③ 查转场动画与主线程等待（缩短共享元素转场，跨查看器页影响面大）；④ 先做冷/热态各 3 次复测确认稳定性（零代码但多一轮）。
+> - 详见 `docs/HANDOFF.md` §13 与 spec 356。
+
 
 > ### 🔬 2026-11-10 20:4x r355 只读插桩结论（U2 第三刀方向已改变，**需重新拍板**）
 > - 真机 Camera 17877 项 / 全池 28543 条，三轮分段：`rebuild_mappings` 155–199ms（IO）、`rebuild_total` 181–243ms、`queryImageFromUri` **0ms 且 missing=0**、`pipeline_total` 103–182ms（Default）、**主线程 `compose_videoCount` 仅 5–7ms、本进程无 Skipped frames**。
