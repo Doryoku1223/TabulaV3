@@ -7483,3 +7483,9 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **实锤**：`weekly_last_notified_week=2966`（当前滚动周）被 Worker 持久化 = doWork 完整执行（开关✓ 权限✓ 检测✓〔模拟器 4 组疑似重复〕决策✓）；渠道 `liangqing_hash_backfill` 的 `mLastNotificationUpdateTimeMs=1794325117167` 与执行时刻一致 = 通知 post 调用发生、渠道复用 ✓。
 - **⚠️ 通知抽屉未目视到**（展开截图只有系统通知）——post 成功但模拟器系统侧疑似静默抑制（IMPORTANCE_DEFAULT 排序/折叠），非 App 代码路径问题（prefs 写入证明 notify() 无异常返回）。**真机复验通知可见性**列入待验。
 - 收尾：开关恢复默认关 ✓（job 同步取消）。零代码未出货。
+
+## 370（2026-11-11）r370 / 周提醒「同周不重发」设备实证（docs only，296 不变，未出货）
+
+- **方法**：UI 开开关（重排 JOB #u0a218/16）→ `cmd jobscheduler run -f` 强制执行**第二次**（同周 2966，r369 已发过）。
+- **实锤**：`weekly_last_notified_week` 仍 2966 不变 ⇒ Worker 走 `shouldNotify=false`（同周已提醒）分支，不发通知不重写——「一周最多一条」的设备行为与单测一致。开关已关回默认。
+- 零代码未出货。r369（首跑发通知）+ r370（同周幂等）合起来 = Worker 设备行为全部实证，仅剩真机通知可见性。
