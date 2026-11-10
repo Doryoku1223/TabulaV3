@@ -7436,3 +7436,10 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **🐛 自测实锤修一真 bug**：MainActivity 接线首版直读 `preferences.weeklyReminderEnabled`（非 Compose 状态）⇒ 点开关写 prefs 不重组、开关视觉不动——改 `remember { mutableStateOf }` 写穿模式（对齐 showDeleteConfirm 先例）。教训：**开关类接线必须走 remember 状态，不能直读 prefs**。
 - **验证（模拟器 294）**：单测 8 条 ✓；浅/深双主题提醒设置页截图 ✓（新 section 渲染正常无裁切）；开关点按 checked=true→回 false ✓；prefs 持久化 ✓；`dumpsys jobscheduler` JOB 最小延迟 **+6d23h59m59s** = 7 天排程实锤 ✓；FATAL/ANR 0。默认态还原为关。
 - GATE PASS **999/0/0/8**（991+8）、dex 最高 **243** 不变。
+
+## 363（2026-11-11）r363 / §0.4 #6 清理中心 v1（295/0.54.47-liangqing）
+
+- **范围拆分**（spec 预估 1–2 轮）：本轮 v1 = 聚合页 + 入口 + 3 个实数角标；大视频/截图录屏子清单（需查看器+删除接线）留 r364 做完整。
+- **实现**：① `AppScreen.CLEANUP_HUB`（parent=DECK）；② 新页 `CleanupHubScreen`：四卡（重复照片清理【角标=后台即时算的疑似重复组数，dHash 缓存比对，计算中显「…」异常归没有】/ 回收站【=deletedImages 张数】/ 存储占用 / 大视频与截图录屏【如实标「即将上线」】）；③ 入口=图库 tab 顶栏新增常驻 DeleteSweep 图标（AlbumsGridContent，与设置并列；DeckScreen 透传 +MainActivity 接线，DeckScreenKt 234→236 寄存器在 255 内）。
+- **验证（模拟器 295，浅色）**：图库顶栏双图标 ✓；点入聚合页四卡渲染 ✓，**「疑似重复 4 组」为真实后台计算**（非写死）、「待处理 10 张」真实回收站 ✓；点重复照片卡跳专项页（11 对）✓；深色图库顶栏图标 ✓（页面级深色截图被主题重启节奏打断，如实标注下轮补）；FATAL/ANR 0。
+- GATE PASS **999/0/0/8**、dex 最高 **243** 不变。

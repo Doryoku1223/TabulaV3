@@ -1363,7 +1363,9 @@ fun TabulaApp(
             // NAS 整理页右上角的「隔离区」：上滑就是把 NAS 那份搬进去，用户常问"刚搬走的那几张在哪"。
             onNavigateToQuarantine = { currentScreen = AppScreen.QUARANTINE },
             // r233：顶栏「重复照片清理」入口（专项清理）。
-            onNavigateToDuplicateList = { currentScreen = AppScreen.DUPLICATE_LIST }
+            onNavigateToDuplicateList = { currentScreen = AppScreen.DUPLICATE_LIST },
+            // r363：清理中心聚合页入口（§0.4 #6）。
+            onNavigateToCleanupHub = { currentScreen = AppScreen.CLEANUP_HUB }
         )
     }
 
@@ -2019,6 +2021,18 @@ fun TabulaApp(
         )
     }
 
+    // r363：清理中心聚合页（§0.4 #6）——各清理专项入口收拢，角标全是真实数据源。
+    val cleanupHubContent: @Composable () -> Unit = {
+        com.tabula.v3.ui.screens.CleanupHubScreen(
+            recycleCount = recycleSnapshot.first,
+            images = visibleImages,
+            onNavigateBack = { currentScreen = AppScreen.DECK },
+            onNavigateToDuplicates = { currentScreen = AppScreen.DUPLICATE_LIST },
+            onNavigateToRecycleBin = { currentScreen = AppScreen.RECYCLE_BIN },
+            onNavigateToStatistics = { currentScreen = AppScreen.STATISTICS }
+        )
+    }
+
     // 根据当前屏幕决定 前景 和 背景
     val (backgroundContent, foregroundContent) = when (currentScreen) {
         AppScreen.DISCLAIMER -> deckContent to null  // 不会到达这里，但需要完整的 when
@@ -2045,6 +2059,7 @@ fun TabulaApp(
         AppScreen.PHONE_ONLY -> deckContent to phoneOnlyContent
         AppScreen.SIZE_MISMATCH -> deckContent to sizeMismatchContent
         AppScreen.DUPLICATE_LIST -> deckContent to duplicateListContent
+        AppScreen.CLEANUP_HUB -> deckContent to cleanupHubContent
         AppScreen.PRIVACY_POLICY -> settingsContent to privacyPolicyContent
         AppScreen.TUTORIAL -> settingsContent to tutorialContent
     }
