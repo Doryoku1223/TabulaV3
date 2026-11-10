@@ -63,17 +63,19 @@ object LqColor {
     //
     // 这三页从 iOS18 样稿搬来时把「背景纯白 + 主文字纯黑 + 次要文字 8E8E93 + 卡片 F2F2F7」
     // 写成文件级常量，深色系统主题下整页仍是白板；只改文字不改背景更糟（白底白字）。
-    // 这里四个角色按同一份 dark 一起取，浅色保持历史观感，深色对齐主题层的
-    // DarkColorScheme.background(CatBlack 1A1A1A) / surface(CatBlackLight 2D2D2D)。
+    // 这里四个角色按同一份 dark 一起取。
     // 次要文字不再自己留一档 8E8E93（浅色背景上 2.92:1，不达小字 AA），统一走 [secondaryText]。
+    //
+    // r346 / A9 q2：底色与卡片**并入全 App 口径**（用户 2026-11-10 拍板「按推荐继续做」）。
+    // 原先是自成一套的 1A1A1A / 2D2D2D（深）与 FFFFFF / F2F2F7（浅），与 2026-11-08 22:0x
+    // 拍板的「深背景纯黑、卡片 1C1C1E；浅背景 F2F2F7、卡片纯白」相抵。现在直接转发
+    // [background] / [card]，三页不再有自己的底色，也不再随主题层实验开关抖动。
 
-    /** 三页整屏底色。 */
-    fun onboardingBackground(dark: Boolean): Color =
-        if (dark) Color(0xFF1A1A1A) else Color(0xFFFFFFFF)
+    /** 三页整屏底色：并入全 App [background]（深色纯黑、浅色 #F2F2F7）。 */
+    fun onboardingBackground(dark: Boolean): Color = background(dark)
 
-    /** 三页里的浅灰卡片 / 浮层底色。 */
-    fun onboardingSheet(dark: Boolean): Color =
-        if (dark) Color(0xFF2D2D2D) else Color(0xFFF2F2F7)
+    /** 三页里的卡片 / 浮层底色：并入全 App [card]（深色 #1C1C1E、浅色纯白）。 */
+    fun onboardingSheet(dark: Boolean): Color = card(dark)
 
     /** 三页主文字（标题、正文）。 */
     fun onboardingTextPrimary(dark: Boolean): Color =

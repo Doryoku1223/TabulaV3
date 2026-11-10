@@ -7069,3 +7069,13 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **同步**：文首快照「🙋 需用户拍板」段改指向新清单并标 D 组僵尸条目；§8 待办池加 `DECISIONS 📋` 一行；§13 追加本段；本 spec。
 - **环境核对（本轮实跑）**：`python tools/lq_env.py check --device emulator-5554` ⇒ `versionCode=284 / 0.54.36-liangqing`、前台 `com.liangqing.photos`、`theme_mode=LIGHT`、FATAL 0 / ANR 0。
 - **红线**：零 Kotlin / 零 gradle / 零版本 / 零 APK，未跑 gate（§3 口径：零代码不需要）；10 个 HTML 删除**仍未提交**，commit 只 stage 指定文件。
+
+## 346（2026-11-10）r346 / A9 q2：引导·须知·个性化三页底色并入全 App 口径（284→285，0.54.37-liangqing）
+
+- **需求与授权**：用户「A9 q2 按照推荐继续做，之前切换 agent 中断了」⇒ r344 做入口、r343 之前那条推荐链的最后一格。r305 把 143 处配色归到 14 个 token 后，只剩这三页自带一套（深 `1A1A1A` / `2D2D2D`，浅 `FFFFFF` / `F2F2F7`），与 2026-11-08 22:0x 拍的「深背景纯黑、卡片 `1C1C1E`；浅背景 `F2F2F7`、卡片纯白」相抵。
+- **落地（改法即 spec 344 末条，两函数两行）**：`LqColor.onboardingBackground(dark)` = `background(dark)`、`onboardingSheet(dark)` = `card(dark)`；三页调用点（`OnboardingScreen` / `DisclaimerScreen` / `PersonalizationScreen` 各 2 行 `@Composable get()`）零改动。主文字 `White`/`Black` 与次要文字 `secondaryText` 本来已与全 App 同源，未动。
+- **浅色也随之变（预先讲清）**：并入 `background`/`card` 后浅色整屏 `#FFFFFF → #F2F2F7`、卡片 `#F2F2F7 → #FFFFFF`（两者互换），与其余页面一致；不是只改深色。
+- **测试**：`LqColorOnboardingTest` 两条断言从写死字面量改为「与 token 同源」+ 新值（深 `Color.Black` / `0x1C1C1E`，浅 `0xF2F2F7` / `0xFFFFFFFF`），并保留「不得再等于 `1A1A1A`/`2D2D2D`」的负向断言；对比度测试原样通过（深 白/1C1C1E = 15.9:1、B0B0B0/1C1C1E = 7.85:1；浅 黑/白 = 21:1、666666/白 = 5.74:1）。
+- **门禁与产物**：`gate.sh` 全量 **PASS 968/0/0/8**（数量不变，只改断言内容）；aapt2 包内 **285 / 0.54.37-liangqing**；`两清-r346-A9并入全App底色-0.54.37.apk`（69,406,109 B，md5 `0444242e978fbe849c355c02b88b3693`，旧包未删）；18 dex 最高 **237**（`AlbumViewScreenKt`，`DeckScreenKt` 234）、`LqColor=9` 寄存器，均不变。
+- **设备实测（emulator-5554，浅+深各一遍，三页全走）**：路径「图库 → 设置 → 重新看引导 → 引导 1/3 → 个性化设置 → 跳过 → 使用前须知」。像素取样 —— **深色**：引导整屏 `(0,0,0)`×2 点、须知整屏 `(0,0,0)` + 卡片 `(28,28,30)`、个性化选项卡 `(28,28,30)`；**浅色**：三页整屏 `(242,242,247)`、须知卡片 `(255,255,255)`、个性化选项卡 `(255,255,255)`。截图 `.shots/r346_onboarding_{dark,light}.png` / `r346_personalization_*` / `r346_disclaimer_*`。FATAL / ANR **0**，测完主题已切回 LIGHT（用户原值）。
+- **红线**：零 NAS 操作、零删除、未碰真机；只装模拟器。

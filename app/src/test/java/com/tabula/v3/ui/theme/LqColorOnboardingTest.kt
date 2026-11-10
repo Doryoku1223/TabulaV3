@@ -16,21 +16,31 @@ import kotlin.math.pow
  *
  * 次要文字复用 r262 的全 App 唯一一档（浅 666666 / 深 B0B0B0）：
  * 原来那档 8E8E93 在浅色背景上只有 2.92:1，低于小字 AA 4.5:1。
+ *
+ * r346 / A9 q2：底色与卡片**并入全 App 口径**（用户 2026-11-10 拍板），
+ * 三页不再自带 `1A1A1A` / `2D2D2D` / `FFFFFF` / `F2F2F7` 一套，改为转发 `background` / `card`。
+ * 所以本测试现在钉的是「三页与全 App 同源」——直接拿 token 对比，而不是写死字面量。
  */
 class LqColorOnboardingTest {
 
     @Test
-    fun `浅色保持历史观感_白底浅灰卡片黑字`() {
-        assertEquals(Color(0xFFFFFFFF), LqColor.onboardingBackground(dark = false))
-        assertEquals(Color(0xFFF2F2F7), LqColor.onboardingSheet(dark = false))
+    fun `浅色并入全 App 口径_灰底白卡片黑字`() {
+        assertEquals(LqColor.background(dark = false), LqColor.onboardingBackground(dark = false))
+        assertEquals(LqColor.card(dark = false), LqColor.onboardingSheet(dark = false))
+        assertEquals(Color(0xFFF2F2F7), LqColor.onboardingBackground(dark = false))
+        assertEquals(Color(0xFFFFFFFF), LqColor.onboardingSheet(dark = false))
         assertEquals(Color(0xFF000000), LqColor.onboardingTextPrimary(dark = false))
         assertEquals(LqColor.SecondaryTextLight, LqColor.onboardingTextSecondary(dark = false))
     }
 
     @Test
-    fun `深色整页一起换_背景卡片主文字次要文字都不再是浅色值`() {
-        assertEquals(Color(0xFF1A1A1A), LqColor.onboardingBackground(dark = true))
-        assertEquals(Color(0xFF2D2D2D), LqColor.onboardingSheet(dark = true))
+    fun `深色整页一起换_底色纯黑卡片 1C1C1E_不再是自成一套的 1A1A1A 2D2D2D`() {
+        assertEquals(LqColor.background(dark = true), LqColor.onboardingBackground(dark = true))
+        assertEquals(LqColor.card(dark = true), LqColor.onboardingSheet(dark = true))
+        assertEquals(Color.Black, LqColor.onboardingBackground(dark = true))
+        assertEquals(Color(0xFF1C1C1E), LqColor.onboardingSheet(dark = true))
+        assertNotEquals(Color(0xFF1A1A1A), LqColor.onboardingBackground(dark = true))
+        assertNotEquals(Color(0xFF2D2D2D), LqColor.onboardingSheet(dark = true))
         assertEquals(Color.White, LqColor.onboardingTextPrimary(dark = true))
         assertEquals(LqColor.SecondaryTextDark, LqColor.onboardingTextSecondary(dark = true))
 
