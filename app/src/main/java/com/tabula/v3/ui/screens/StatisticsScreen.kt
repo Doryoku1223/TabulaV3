@@ -45,6 +45,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -73,6 +74,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tabula.v3.data.model.AlbumStorageInfo
+import com.tabula.v3.data.model.ReleasableEstimate
 import com.tabula.v3.data.model.StorageScanResult
 import com.tabula.v3.data.repository.StorageStatsManager
 import com.tabula.v3.ui.components.GlassDivider
@@ -94,7 +96,11 @@ import com.tabula.v3.ui.theme.LqColor
  */
 @Composable
 fun StatisticsScreen(
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    /** r360：回收站待清理字节（来自 MainActivity 的软删记账），用于「约可释放」估算。 */
+    recycleBinBytes: Long = 0L,
+    onOpenRecycleBin: () -> Unit = {},
+    onOpenDuplicates: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val isDarkTheme = LocalIsDarkTheme.current
@@ -351,6 +357,23 @@ fun StatisticsScreen(
                 }
             }
             
+            // r360 / §0.4 #7：视频占用 + 约可释放 + 点段直达（不新建页，复用既有统计页）。
+            if (scanResult.scanTimestamp > 0 && !isScanning) {
+                item {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    StorageOpportunityCard(
+                        videoBytes = scanResult.totalVideoStorage,
+                        recycleBinBytes = recycleBinBytes,
+                        onOpenRecycleBin = onOpenRecycleBin,
+                        onOpenDuplicates = onOpenDuplicates,
+                        cardColor = cardColor,
+                        textColor = textColor,
+                        secondaryTextColor = secondaryTextColor,
+                        accentColor = accentColor
+                    )
+                }
+            }
+            
             // ========== 图集存储列表标题 ==========
             if (scanResult.albumStorageList.isNotEmpty() && !isScanning) {
                 item {
@@ -594,6 +617,93 @@ private fun StorageCircularChart(
                 style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
             )
         }
+    }
+}
+
+
+/**
+ * r360 / §0.4 #7：可释放空间 + 视频占用 + 点段直达。
+ * ⚠️ 可释放是**保守估算**：只含回收站待清理，重复照片未提供可释放字节数据源，
+ * 所以只给「去清理」入口、不计入估算，文案必须写清（见 [ReleasableEstimate]）。
+ */
+@Composable
+private fun StorageOpportunityCard(
+    videoBytes: Long,
+    recycleBinBytes: Long,
+    onOpenRecycleBin: () -> Unit,
+    onOpenDuplicates: () -> Unit,
+    cardColor: Color,
+    textColor: Color,
+    secondaryTextColor: Color,
+    accentColor: Color
+) {
+    val isDarkTheme = LocalIsDarkTheme.current
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .background(cardColor)
+            .padding(16.dp)
+    ) {
+        Text(
+            text = "可释放空间 · 估算",
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = textColor
+        )
+        Text(
+            text = StorageStatsManager.formatBytesShort(ReleasableEstimate.of(recycleBinBytes)),
+            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+            color = accentColor
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("回收站待清理", style = MaterialTheme.typography.bodyMedium, color = textColor)
+                Text(
+                    StorageStatsManager.formatBytesShort(recycleBinBytes),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = secondaryTextColor
+                )
+            }
+            TextButton(onClick = onOpenRecycleBin) { Text("去回收站") }
+        }
+        GlassDivider(isDarkTheme = isDarkTheme, startPadding = 0.dp)
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("重复照片", style = MaterialTheme.typography.bodyMedium, color = textColor)
+                Text(
+                    "未计入估算 · 逐项确认后清理",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = secondaryTextColor
+                )
+            }
+            TextButton(onClick = onOpenDuplicates) { Text("去清理") }
+        }
+        GlassDivider(isDarkTheme = isDarkTheme, startPadding = 0.dp)
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("视频占用", style = MaterialTheme.typography.bodyMedium, color = textColor)
+                Text(
+                    "独立统计，不计入上方图片总量",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = secondaryTextColor
+                )
+            }
+            Text(
+                StorageStatsManager.formatBytesShort(videoBytes),
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = textColor
+            )
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            "估算仅含回收站待清理；实际以清理页为准。",
+            style = MaterialTheme.typography.bodySmall,
+            color = secondaryTextColor
+        )
     }
 }
 

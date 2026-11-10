@@ -134,8 +134,15 @@ class StorageStatsManager(private val context: Context) {
             val (totalStorage, usedStorage) = getPhoneStorageInfo()
             updateProgress(0.2f, 150)
             
-            // 2. 获取所有图片
+            // 2. 获取所有图片（getAllImages 只查图片表，视频在另一张表）
             val allImages = imageRepository.getAllImages()
+            // r360 / §0.4 #7：视频占用单独统计。读不到就按 0 处理，不让统计页整个挂掉。
+            val totalVideoSize = try {
+                imageRepository.loadVideos().sumOf { it.size }
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to load videos for storage stats", e)
+                0L
+            }
             updateProgress(0.4f, 200)
             
             // 3. 计算图片总大小
@@ -176,6 +183,7 @@ class StorageStatsManager(private val context: Context) {
                 totalPhoneStorage = totalStorage,
                 usedPhoneStorage = usedStorage,
                 totalImageStorage = totalImageSize,
+                totalVideoStorage = totalVideoSize,
                 albumStorageList = albumStorageList,
                 scanTimestamp = System.currentTimeMillis(),
                 previousTotalImageStorage = if (previousResult.scanTimestamp > 0) {
@@ -248,6 +256,7 @@ class StorageStatsManager(private val context: Context) {
                 put("totalPhoneStorage", result.totalPhoneStorage)
                 put("usedPhoneStorage", result.usedPhoneStorage)
                 put("totalImageStorage", result.totalImageStorage)
+                put("totalVideoStorage", result.totalVideoStorage)
                 put("albumStorageList", albumsArray)
                 put("scanTimestamp", result.scanTimestamp)
                 result.previousTotalImageStorage?.let { put("previousTotalImageStorage", it) }
@@ -292,6 +301,7 @@ class StorageStatsManager(private val context: Context) {
                 totalPhoneStorage = jsonObject.getLong("totalPhoneStorage"),
                 usedPhoneStorage = jsonObject.getLong("usedPhoneStorage"),
                 totalImageStorage = jsonObject.getLong("totalImageStorage"),
+                totalVideoStorage = jsonObject.optLong("totalVideoStorage", 0L),
                 albumStorageList = albumStorageList,
                 scanTimestamp = jsonObject.getLong("scanTimestamp"),
                 previousTotalImageStorage = jsonObject.optLong("previousTotalImageStorage", -1)

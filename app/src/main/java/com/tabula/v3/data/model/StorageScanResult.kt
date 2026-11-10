@@ -38,6 +38,7 @@ data class AlbumStorageInfo(
  * @param albumStorageList 各图集存储详情列表
  * @param scanTimestamp 扫描时间戳（毫秒）
  * @param previousTotalImageStorage 上次扫描的图片总大小（字节）
+ * @param totalVideoStorage 视频占用（字节）。`getAllImages` 只查图片表，视频单独统计（r360）；默认 0 兼容旧缓存。
  */
 data class StorageScanResult(
     val totalPhoneStorage: Long,
@@ -45,7 +46,9 @@ data class StorageScanResult(
     val totalImageStorage: Long,
     val albumStorageList: List<AlbumStorageInfo>,
     val scanTimestamp: Long,
-    val previousTotalImageStorage: Long? = null
+    val previousTotalImageStorage: Long? = null,
+    /** r360：视频占用。独立统计，不计入 [totalImageStorage]，也不计入「可释放」。 */
+    val totalVideoStorage: Long = 0L
 ) {
     /**
      * 图片占手机总存储的比例 (0.0 ~ 1.0)

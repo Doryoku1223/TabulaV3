@@ -7382,3 +7382,24 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 **下一轮（r360）开工指令**：直接在既有 `StatisticsScreen` 补视频占用段 + 约可释放（重复组 + 回收站，标注估算）+ 点段直达清理，**不新建页**；涉 UI 跑浅+深双主题；不必再出方案、不必再问方向。
 
 **红线**：未抬版本、未产出货包、未改源码；只读取证（未执行任何删除 / 隔离 / 清空）；不 cat `liangqing-nas.xml`；真机照片不碰；模拟器未 wipe；临时脚本已删、`.shots` gitignore。
+
+
+---
+
+## 360（2026-11-10）r360 / §0.4 #7 存储占用增量（292/0.54.44-liangqing）
+
+**来路**：用户「请继续」⇒ 按 r359 拍板「下一轮先做 #7」，直接开工、未再出方案/未再问方向。方案见 `docs/SECTION-0.4-PROPOSALS-2026-11-10.md`：在既有 `StatisticsScreen` 补视频段 + 约可释放 + 点段直达，**不新建页**。
+
+**⚠️ 当场重量两处事实**：① `LocalImageRepository.getAllImages()` 只查图片表（`:55-80`），视频在 `loadVideos()`（`:716`）⇒ 视频占用必须单独统计；② MainActivity **没有本机重复组可释放字节数据源**（只有 `deletedImages` 软删记账，`:457`）⇒ 「约可释放」**只含回收站**，重复照片只给「去清理」直达入口、不计入估算，`ReleasableEstimate.of(recycleBinBytes, duplicateWastedBytes = 0L)` 留扩展口，UI 明写「估算仅含回收站待清理」。
+
+**改动**：① 新增纯函数 `ReleasableEstimate`（负值归零）+ 4 条 `ReleasableEstimateTest`；② `StorageScanResult` 加 `totalVideoStorage: Long = 0L`（默认 0 兼容旧缓存）；③ `StorageStatsManager.performScan` 用 `loadVideos().sumOf { it.size }` 单独算视频（异常归 0），save/load JSON 同步加字段（`optLong` 兼容旧缓存）；④ `StatisticsScreen` 新增 `StorageOpportunityCard`（可释放估算 + 回收站行 + 重复照片行 + 视频占用行 + 两个直达按钮 + 估算说明），签名加三个带默认值参数；⑤ `MainActivity.statisticsContent` 传 `deletedImages.sumOf { it.size }` 与 `currentScreen = AppScreen.RECYCLE_BIN / DUPLICATE_LIST`。**不改共用外壳、不新建页、不碰 NAS**。
+
+**TDD / 产物**：+4 条 ⇒ 门禁**一次通过 986/0/0/8**（982 + 4）、`aapt2` **292/0.54.44**、18 dex 最高 **`AlbumViewScreenKt` 244**（<255）。`两清-r360-存储占用视频段与可释放-0.54.44.apk`（69,471,641 B，md5 `c00718246adddc9f7cfb99af97f2360c`；旧包不删）。
+
+**设备**：模拟器 292 浅+深双主题，进设置→综合统计→**一次只读「立即扫描」**后截图。新卡元素两主题 bounds 完全一致；实测**视频占用 234.3 MB**（`loadVideos()` 生效）、**可释放 895 KB**（与回收站一致）、图片总量 2.6 MB、设备存储 9.7 GB；深浅目视无裁切/重叠/白底白字、FATAL/ANR **0**、主题还原 `LIGHT`。两台均装 292（真机只装机未点 UI）。
+
+**如实标注**：① **「点段直达」未单独设备复现** —— 两次探测因模拟器进程反复退出 / adb daemon 抖动（`device offline`、截图 zlib 截断）失败；只有代码证据（两个 lambda → `AppScreen.RECYCLE_BIN` / `DUPLICATE_LIST`，when 里都有对应 content）+ 深浅截图按钮可见，**下一轮补验**；② 「约可释放」是保守估算、只含回收站、不含重复照片（无数据源），文案已写明，别夸大成全量可释放；③ 视频读不到按 0 处理，不阻断统计页。
+
+**环境坑**：PATH 里 scrcpy 版 adb 每次调用重启 daemon ⇒ 命令开头把 SDK `platform-tools` 插到 PATH 最前；无头模拟器 `-no-window -gpu guest` 本轮仍反复 exit 1，重启后短暂在线随即 offline，最后 `adb devices` 已无 emulator。
+
+**红线**：纯统计展示 + 只读导航；未删任何照片、未碰 NAS、未 cat `liangqing-nas.xml`；真机只装机未点 UI；模拟器未 wipe；临时脚本已删、`.shots` gitignore。

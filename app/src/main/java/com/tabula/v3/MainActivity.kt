@@ -1712,7 +1712,12 @@ fun TabulaApp(
 
     val statisticsContent: @Composable () -> Unit = {
         StatisticsScreen(
-            onBack = { currentScreen = AppScreen.SETTINGS }
+            onBack = { currentScreen = AppScreen.SETTINGS },
+            // r360 / §0.4 #7：软删记账是「约可释放」唯一现成的数据源；
+            // 重复组没有可释放字节，只在统计页给直达入口、不计入估算。
+            recycleBinBytes = deletedImages.sumOf { it.size },
+            onOpenRecycleBin = { currentScreen = AppScreen.RECYCLE_BIN },
+            onOpenDuplicates = { currentScreen = AppScreen.DUPLICATE_LIST }
         )
     }
 
