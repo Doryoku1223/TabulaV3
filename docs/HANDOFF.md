@@ -4,19 +4,20 @@
 
 1. **这是什么**：个人用 Android 相册整理 App（`com.liangqing.photos`，代码基底 `com.tabula.v3`），手机滑动整理 + 删除双向镜像到家里极空间 NAS（WebDAV）+ 隔离区可放回。
 2. **他是谁**：唯一用户 + 唯一验收人。中文交流；会逐页挑视觉不一致；会审查你的输出——**没实测就直说没实测，"已修复"必须带截图 / bounds / 像素**。
-3. **现在在哪**：**289 / 0.54.41-liangqing**，GATE **973/0/0/8**，模拟器与真机均装 289、浅色，**本轮零代码、零出货包**（r353 真机补验轮）。**真机 289 补验**：第 5 项四清单宫格组头 ✅、第 7 项选择模式三态（长按/单击勾选/普通滑动自由滚动）✅、r351 闸门正向效果 ✅（单月可滚场景拖轨道跳转生效）；第 7/9 项连续拖选与首拖仍需真人。**U2 真机 17k 图集专项首次复现**：冷启动首进 Camera Janky **10.00%** / SlowUIThread **+7**（判据 ⚠️），热态二次进入 Janky **4.55%** / +3（✅）⇒ **卡顿集中在首次进入**，第三刀应查首进初始化/解码而非继续搬线程；用户「不销账」判断正确。欠账：U2 第三刀（待拍板开工）、B7（需授权）、B8/B9、B13（已立项）、A 组待拍板 9 条。细节 §13，队列 §8。
+3. **现在在哪**：**290 / 0.54.42-liangqing**，GATE **977/0/0/8**，模拟器与真机均装 290、浅色。**r354（本轮）= B13 实况播放修复**（用户 20:0x 选择题拍板的主攻项）：点按 LIVE 后不再从「点击」起算固定 2.5s，改为等 `onPrepared` 回报时长后按 `LivePlaybackTiming.autoStopDelayMs`（至少播完一遍 +300ms、保底 2500ms）收尾；新增「准备中」胶囊态、8s 保底、onError 记 what/extra；长按链路完全不动。真机真实 MVIMG 实测播放窗口 **2.532s**（`GenericSource start 20:23:22.117 → NuPlayerDriver reset 24.649`），7s 后回静态图。**20:0x 四条拍板结论**：① 本轮主攻 B13（已做）；② U2 第三刀方向 = **先插桩量首进各段耗时**（只读诊断，别再搬线程）；③ A-11 = **P0-6 不做 / P1-4 做 / P2 先出方案**；④ §0.4 五项 = **先出五项方案再逐项定**。余账：U2 第三刀（待开工）、B7（需授权）、B8/B9、B13 真机日常体感复测、A 组其余待拍板。细节 §13，队列 §8。
 4. **每轮的固定动作**：改 → **轻量五步**（用户 2026-11-09 拍板取代原「七件套」，详见 `.workbuddy/skills/liangqing-dev/SKILL.md`：一次全量 gate → `tools/lq_ship.py` 产物三件套 → 文档瘦身 → 一次 commit → 不入库临时产物）。**旧 APK 一律不删**；历史七件套细节见 §3 末尾。
 5. **三条红线**：NAS 凭据不入仓库不入日志（**别 cat `shared_prefs/liangqing-nas.xml`**）；真机照片一律不碰、删除类实验只动自建 `lq-*` / `zz-lq-*` 探针；**模拟器绝不 `-wipe-data`**。
 6. **最容易翻车的一条**：引用本文档里任何"某处仍是坏的 / 某个数字是 X"之前，**当场重新量一次**（r265 就吃过这个亏，见 §10 第 16 条）。
 7. **接手先加载项目能力（跨 agent 关键）**：本仓库可共享的开发 skill 在 `.workbuddy/skills/liangqing-dev/SKILL.md`（硬规矩 / 轻量五步 / 常驻工具清单），自动发现入口在 `.codebuddy/skills/liangqing-handoff/SKILL.md`（项目级技能目录，只做转发不复制规则）；常驻脚本 `tools/lq_probe.py` / `lq_env.py` / `lq_ship.py` / `lq_u2.py` / `gate.sh`。**先读 SKILL.md 再动手**，并跑一次 `python tools/lq_env.py check --device emulator-5554` 验证工具可用。⚠️ 这些资产**随 git 走**：换设备 / 换 agent 先 `git pull`，并用**同一个仓库目录**打开任务（WorkBuddy 会话按 cwd 登记上下文），否则读不到本项目 skill 与记忆。不要依赖客户端自动注入 skill（本会话的可用 skill 列表里就没有 `liangqing-dev`）；若需自动注入，可在 WorkBuddy「项目」配置里把该技能设为项目技能。
 
 > **📄 换手速览（历史，只当索引）**：`docs/handoff-20261108-0631.md`（r271–r273）、`docs/handoff-20261108-0744.md`（r275）—— 两份的「当前事实」都已过时，别从那里取数字。**`docs/HANDOFF.md` 是唯一真相源。**
-> ## 🚨 2026-11-10 切换 agent 交接快照（**r353 真机补验后更新**，下一手先读这段）
+> ## 🚨 2026-11-10 切换 agent 交接快照（**r354 出货后更新**，下一手先读这段）
 
-> - **当前**：`289 / 0.54.41-liangqing`、GATE **973/0/0/8**、spec **第 351 条**、dex 最高 **244**（`AlbumViewScreenKt`，r351 全量 18 dex；`CollectionScreenKt` 212）、模拟器与真机**均装 289**、主题 `LIGHT`。工作区干净（HEAD 用 `git log -1` 现取）。`两清-r351-集合页滚动条闸门对齐-0.54.41.apk`（69,406,105 B，md5 `aa344292cdb2b463d30da5909ddc24e3`）。
+> - **当前**：`290 / 0.54.42-liangqing`、GATE **977/0/0/8**、spec **第 354 条**、dex 最高 **244**（`AlbumViewScreenKt`）、模拟器与真机**均装 290**、主题 `LIGHT`、工作区干净（HEAD 用 `git log -1` 现取）。`两清-r354-B13实况播放完整播完-0.54.42.apk`（69,422,489 B，md5 `16a4c2c891db2b802f2b61245c8ae3fc`）。
 >
-> ### ✅ 已完成（r311–r351；版本 282→289）
-> - **r353（本轮，零代码/零版本）**：真机解锁后补做 289 下的 UI 复测 —— 第 5 项四清单组头 ✅、第 7 项选择模式三态 ✅、r351 单月可滚场景轨道功能 ✅；**U2 真机 17k 专项首次复现**（冷首进 Janky 10% / SlowUIThread +7，热态二次 4.55% / +3）⇒ 卡顿集中在首次进入，第三刀查首进初始化/解码。版本仍 289、GATE 973、工作区干净。
+> ### ✅ 已完成（r311–r354；版本 282→290）
+> - **r354（本轮）B13 实况播放修复**：点按 LIVE 的收尾从「点击起算固定 2500ms」改成 「`onPrepared` 后按视频时长 +300ms / 保底 2500ms 起算」（spec 352 根因：解码器 1.87s 才 ready，可见窗口曾 <0.2s）；新增「准备中」胶囊、8s 保底、`setOnErrorListener` 记 what/extra；**长按链路不变**。TDD +4 条 `LivePlaybackTimingTest` ⇒ GATE 977/0/0/8。真机真实 MVIMG 实测窗口 **2.532s**、7s 后回静态图、FATAL/ANR 0；模拟器浅+深双主题逐像素一致。⚠️「准备中」截图未抓到（真机解码快于截图），真机日常体感仍待用户复测。
+> - **r353（上一轮，零代码/零版本）**：真机解锁后补做 289 下的 UI 复测 —— 第 5 项四清单组头 ✅、第 7 项选择模式三态 ✅、r351 单月可滚场景轨道功能 ✅；**U2 真机 17k 专项首次复现**（冷首进 Janky 10% / SlowUIThread +7，热态二次 4.55% / +3）⇒ 卡顿集中在首次进入，第三刀查首进初始化/解码。版本仍 289、GATE 973、工作区干净。
 > - **r351（本轮）**：`CollectionScreen.kt` 的 `MonthTimelineRail` 闸门 `monthKeys.size >= 3` → `railAvailable`（`gridState.layoutInfo.totalItemsCount > visibleItemsInfo.size`），与 r350 `AlbumViewScreen` 对齐；两处调用的是同一个共享构件、`onScrub` 都是按比例跳 index，跨页一致性硬规矩要求同款判定。同时修 `AlbumUsageTrackerResetTest` 定时炸弹（硬编码过期时间戳 2026-11-10 18:55 到期，改相对 now）。模拟器 289 浅+深双主题通过、FATAL/ANR 0；GATE 973/0/0/8、dex 244。⚠️ 真机 289 下的 UI 复测未做（手机息屏落锁屏，按承诺不解锁），只有装机与版本核对。
 > - **修复**：相册删除→刷新→复活（r311，模拟器端到端）；宫格分组组头不可见 B11（r320，span API 二连坑）；**用户报障拖选四连**——四清单选择模式恢复自由滚动（r333 回滚 r325 门）、相册/回收站长按门控整体修复（r334）、拖选中边缘自动续滚移植（r335）、图库手机图集**第一次拖选不成功**（r339，pointerInput key 带 isSelectionMode 致重启丢手势）。
 > - **浏览页滚动条（r350，288/0.54.40）**：右缘滚条原来只在 `timelineMonths.size >= 3` 时渲染（r278 月度索引轴的老闸门，r303 改成位置滚动条后没跟着改）⇒ 单月相册、管线未算完的相册整条不见，用户看到的就是「部分瓦片没有滚动条」。改成 `railAvailable`（`layoutInfo.totalItemsCount > visibleItemsInfo.size`）。实测：40 张单月相册出现且跟随滚动（471→542→751px）/可拖动跳底；4 张滚不动的相册仍不显示。
@@ -32,9 +33,9 @@
 > - **知会（非决策项，r342 从拍板清单移回此处）**：r339 顺带移除相册宫格「多选模式长按设封面」分支——r292 起因 down 被消费本就不可达的死分支，**产品行为无变化**，知晓即可。
 >
 > ### ⬜ 未完成（下一手队列，**别塞进一轮**）
-> 1. ✅ **真机 289 补验已完成（2026-11-10 19:4x，用户解锁手机）**：第 5 项四清单「按月」分组滚顶，组头「2026年11月」左大标题 +「23 项」右小字灰（与相册页第 4 项同款）；第 7 项长按进多选（已选 1 项 + 选中圈 + 全选/取消）、单击勾选 +1 / 再点 -1、普通快速滑动后首项变化而「已选 1 项」不变 ⇒ 自由滚动未被拖选吞掉（r333/r334 真机成立）；**r351 正向效果**：筛「近 30 天 / 89 项 / 无分组」构造单月可滚场景，拖右缘轨道 (1140,600→1700) 后首项从 11-04 跳到 10-20 ⇒ `onScrub→scrollToIndex` 生效、轨道在渲染（旧闸门 `monthKeys>=3` 本应漏掉）。白色胶囊叠白底截图对比度低属 r287 拍板的透明白口径，非回归。⚠️ 仍未验：第 7/9 项连续拖选、边缘自动续滚、首拖（adb 无法在起点停顿到长按阈值，只有真人能验）、第 8 项实况播放、第 1 项真机删除（红线）、真机深色主题。
-> 2. **代码侧 / U2（用户明确不销账）**：✅ **真机 17k 图集专项已量（r353，`tools/lq_u2.py start/stop`，累计值相减不 reset）**：冷启动后首进 Camera（17608 张照片 · 269 视频）+70 帧 / Janky **7 (10.00%)** / MissedVsync +4 / SlowUIThread **+7** / SlowDraw +2 ⇒ 判据 ⚠️ 值得继续查；热态二次进入 +66 帧 / Janky **3 (4.55%)** / MissedVsync +2 / SlowUIThread +3 ⇒ ✅ 未见明显卡顿。**结论：卡顿集中在冷启动后首次进入大图集**，热态明显减轻 ⇒ 第三刀应查首进初始化与解码（`AlbumViewScreen` 首屏 Coil 解码、`albumImages` 重建 `getImageMappingsForAlbum` + `queryImageFromUri` 时序），**别再无差别搬线程**。⚠️ 结束值百分位 P90 121 / P95 250 / P99 800ms 是累计分布，不可相减、不参与判据。r347/r349 两刀在模拟器 A/B 差异在噪声内、未声称提速，与此结论不冲突。其余：r308 残留 4/16px 字形尾留白属已知限制；B13 已立项（spec 352）。
-> 3. **环境**：真机 2026-11-10 19:4x 已解锁并保持亮屏，无线调试 `192.168.6.189:45839` 可用（点 UI 全程只在导航/手势/筛选范围内，未碰删除与系统授权）；⚠️ PowerShell 下 adb daemon 每次调用都被重启 ⇒ 单条命令内 `kill-server/start-server` + 等 14s + 显式 connect。B1 深色主题真机仍未验；模拟器 289 浅+深双主题已过、FATAL/ANR 0、主题 `LIGHT`。
+> 1. ✅ **真机补装已销账**：真机 2026-11-10 19:0x 实测已是 288（文档旧记录 281 作废），r351 装 289、r354 装 **290** 均 `dumpsys` 核对；r353 已在 289 上补完第 5/7 项与 r351 闸门正向证据。⚠️ 仍未验：第 7/9 项连续拖选 / 边缘续滚 / 首拖（adb 手势局限，只有真人能验）、第 8 项实况播放的**日常体感**（r354 已用真机真实 MVIMG 拿到 2.532s 播放窗口与收尾证据，但用户主观是否还「1–2s 断」待本人复测）、第 1 项真机删除链路（红线）、B1 真机深色主题。
+> 2. **代码侧 / U2（用户明确不销账）**：r353 真机专项已量（冷首进 Janky 10% / SlowUIThread +7，热态 4.55% / +3）⇒ **卡顿集中在首次进入大图集**。**20:0x 用户拍板第三刀方向 = 先插桩量首进各段耗时**（只读诊断：Coil 首次解码 / `albumImages` 重建 `getImageMappingsForAlbum` + `queryImageFromUri` 时序），拿到分段毫秒数后再决定搬哪段，**别再无差别搬线程**；真机 17k 复测仍是唯一判据。结束值百分位是累计分布、不参与判据。其余：B13 已由 r354 修复（见已完成）；r308 残留 4/16px 属已知限制。
+> 3. **环境**：真机 2026-11-10 19:4x 解锁并保持亮屏，无线调试 `192.168.6.189:45839` 可用；r354 在其上用**真实 MVIMG 实况照片**完成 B13 播放时间线验收（非破坏性，未删照片 / 未改系统授权）。⚠️ PowerShell 下 adb daemon 每次调用都被重启 ⇒ 单条命令内 `kill-server/start-server` + 等 14s + 显式 connect。B1 深色主题真机仍未验；模拟器 290 浅+深双主题已过、FATAL/ANR 0、主题 `LIGHT`。
 > 4. **本轮收尾已清干净**：r349 的 4332 张探针（`Pictures/zzu2` + MediaStore 行 + `/data/local/tmp/zzu2.tar`）、r350 的 40 张探针（`Pictures/zzq1` + MediaStore 行）与宿主 `.shots/u2big`、`.shots/zzq1` 全部删净（`content query` 均回 `No result found`）；工作区干净、无未提交改动。
 >
 > ### 🙋 需用户拍板（agent 不要代选）→ **完整清单 `docs/PENDING-DECISIONS-2026-11-10.md`**（10:4x 初版 → **16:2x 复核，r350 后**；换手先读它）
@@ -53,14 +54,14 @@
 > **上一轮动态（r317 · 已出货 282 / 0.54.34，未抬版本）**：**死符号清仓第二波** —— 脚本普查 private 顶层符号零引用：删 `AlbumDialogs.EmojiOption`（~55 行 + 9 个连坐孤儿 import）与 `GenieEffect.calculateGenieVerticesOptimized`（108 行，r161「留 Edit 手工删」清单最后一项）；`smoothstepFast/fastSin/lerp` 存活核实保留；AboutScreen `fetchLatestRelease` 死链维持前轮挂账。spec 317。
 > **上一轮动态（r316 · 已出货 282 / 0.54.34，未抬版本）**：**实况播放数据源挪 IO** —— `MotionPhotoDataSource` 构造（`openFileDescriptor` = binder IPC）从 LaunchedEffect 主线程挪 `Dispatchers.IO`，无效源改立即 close；与 r314（归类弹窗封面索引）、r315（相册重建链路挪 IO）同属「主线程 IO/组合期热点」收口系列，该系列 r316 收官（剩余 `openInputStream` 全在 GenieEffect 有意保留清单与已 IO 的 QuarantineThumbs）。spec 316。
 > **文首动态块（r316–r320）是历史速记，当前轮次一律看上方「🚨 切换 agent 交接快照」与 §13**；更早的文首动态在 docs/HANDOFF-存档-2026-11-07.md 与 docs/HANDOFF-存档-2026-11-09.md；逐轮细节看 §13 与 spec。；r310→r306 段已搬 `docs/HANDOFF-存档-2026-11-09.md`「F. 文首旧动态（r310→r306，原文照搬）」，更早在该档 D 段与 `docs/HANDOFF-存档-2026-11-07.md`；逐轮细节看 §13 与 spec。
-> **最后更新：2026-11-10 19:5x · r353 真机补验轮（零代码，版本仍 289 / 0.54.41-liangqing）** · GATE **973/0/0/8**、spec **第 353 条**、模拟器与真机均装 289、浅色、工作区干净。本轮补齐真机 289 下的第 5/7 项与 r351 闸门正向证据，并首次在真机 17k 图集上复现 U2（冷首进 Janky 10% vs 热态 4.55%）⇒ 第三刀方向改为查首进初始化/解码。⚠️ 连续拖选/首拖仍需真人。详 §8 / §13。
+> **最后更新：2026-11-10 20:2x · r354 已出货（290 / 0.54.42-liangqing）** · 最新包 `两清-r354-B13实况播放完整播完-0.54.42.apk` · GATE **PASS 977/0/0/8** · spec **第 354 条** · 模拟器与真机均装 290、浅色。本轮 **B13 实况播放修复**（prepared 后起算收尾 + 准备中态 + onError 日志），真机真实 MVIMG 实测播放窗口 2.532s、7s 后回静态图。**同时把「拍板一律做成选择题」写入 SKILL.md / 工作区 MEMORY.md / 用户级记忆**（`639d428`），并一次收齐四条拍板：主攻 B13（已做）、U2 方向、A-11、§0.4。详 §4 / §8 / §13。
 > **r262 及更早的逐轮速记已整段搬到 `docs/HANDOFF-存档-2026-11-07.md`**（原样保留，内含若干已被推翻的旧结论，**别从那里取事实**）。当前事实只看：§0.1 速览 → §0.2 未完成项总表 → §8 待办池 → §13 本轮细节。
 > 仓库根目录：`C:\Users\Xingcong\Documents\Qoder\2026-10-29\79e8bb2c` · 分支 `master`
-> 版本：**`versionCode = 289`，`versionName = "0.54.41-liangqing"`**（`aapt2 dump badging` 包内实测）· 最新包 `两清-r351-集合页滚动条闸门对齐-0.54.41.apk`（69,406,105 B，md5 `aa344292cdb2b463d30da5909ddc24e3`）
-> 单测基线：**973 tests / 0 failures / 0 errors / 8 skipped**（r351 未新增测试；把 `AlbumUsageTrackerResetTest` 的硬编码过期时间戳改成相对 `now`，消除了到点必挂的定时炸弹）· spec 已追加到 **第 351 条**
-> dex 寄存器（每轮出货前重跑 dexdump，别引用旧值；**口径是 dexdump 打印的原值**；**r351 18 dex 全量重跑实量**）：**最高 `AlbumViewScreenKt` 244**（距离 255 余 11）、`DeckScreenKt` 234、`DeckGalleryGridKt` 221、`MonthDrilldownPickerKt` 214、`CollectionScreenKt` 212、`CardStackKt` 204、`RecycleBinScreenKt` 150、`QuarantineScreenKt` 86、`CollectionPagesKt` 83、`JustifiedNoteTextKt` 81、`JustifySpacing` 20、`LqColor` 9、`PageInsets` 4
+> 版本：**`versionCode = 290`，`versionName = "0.54.42-liangqing"`**（`aapt2 dump badging` 包内实测）· 最新包 `两清-r354-B13实况播放完整播完-0.54.42.apk`（69,422,489 B，md5 `16a4c2c891db2b802f2b61245c8ae3fc`）
+> 单测基线：**977 tests / 0 failures / 0 errors / 8 skipped**（r354 新增 4 条 `LivePlaybackTimingTest`：短片保底 2500ms / 长片播完一遍 +300ms / 2200ms 边界 / 非法时长不产生负延时；973 + 4 = 977）· spec 已追加到 **第 354 条**
+> dex 寄存器（每轮出货前重跑 dexdump，别引用旧值；**口径是 dexdump 打印的原值**；**r354 18 dex 全量重跑实量**）：**最高 `AlbumViewScreenKt` 244**（距离 255 余 11）、`DeckScreenKt` 234、`DeckGalleryGridKt` 221、`MonthDrilldownPickerKt` 214、`CollectionScreenKt` 212、`CardStackKt` 204、`RecycleBinScreenKt` 150、`QuarantineScreenKt` 86、`CollectionPagesKt` 83、`JustifiedNoteTextKt` 81、`JustifySpacing` 20、`LqColor` 9、`PageInsets` 4、`LivePlaybackTiming` 3
 > dex 体量口径（**r296 起统一**）：`classes*.dex` 里 `Class descriptor` 行计数 + 各 dex 字节合计 ⇒ **r318 = 29,962 类**（r312/r317 两波死码清理后自 r298 的 30,049 降 87）。⚠️ 历史条目写的「28,7xx 类 / 233,69x,xxx 字节」是另一套口径，**别再混用**
-> 设备：**真机 Xiaomi 14（23127PN0CC / Android 16）= 289 / 0.54.41-liangqing**、**模拟器 `tdashcam_phone` = 289**，浅色（2026-11-10 19:2x `dumpsys package` 两台实测）。⚠️ 真机无线调试：先 `adb mdns services` 取当前 `_adb-tls-connect._tcp` 的 `IP:端口` 再 `adb connect`；本轮真机 `192.168.6.189:45839`（端口每次重连都变）。⚠️ **PowerShell 工具下 adb daemon 每次调用都被重启**，所有设备操作要放在**单条命令内**（`kill-server`→`start-server`→等 12s→`connect`→后续 adb），否则报 not found / offline。`192.168.6.232:5555`（X4-50）是外部设备，**按规矩不装两清**。⚠️ 无头模拟器**首选 `-no-window -gpu guest`**；绝不 `-wipe-data`。⚠️ 真机 px/dp 从 `wm density` 实读（真机 480 ⇒ 3.0，模拟器 420 ⇒ 2.625）。
+> 设备：**真机 Xiaomi 14（23127PN0CC / Android 16）= 290 / 0.54.42-liangqing**、**模拟器 `tdashcam_phone` = 290**，浅色（2026-11-10 20:2x `dumpsys package` 两台实测）。⚠️ 真机无线调试 `192.168.6.189:45839`（端口每次重连都变，先 `adb mdns services`）；**PowerShell 下 adb daemon 每次调用都被重启**，所有设备操作放进单条命令（`kill-server`→`start-server`→等 14s→`connect`→后续 adb）。⚠️ `bash gate.sh` 被 PowerShell 工具安全策略拒绝，改用 `& .\gradlew.bat :app:testDebugUnitTest :app:assembleDebug --rerun-tasks --console=plain` + python 聚合 XML。⚠️ 无头模拟器首选 `-no-window -gpu guest`；绝不 `-wipe-data`；真机 px/dp 3.0、模拟器 2.625。
 > mock NAS：`node tools/mock-nas/server.mjs 8645`（判死活必须 `curl --noproxy '*'`，本机有 `HTTP_PROXY`）；宿主 `com.tdashcam.studio` 按 §9.1 禁用。
 
 ---
@@ -208,7 +209,7 @@ bash .workbuddy/skills/liangqing-dev/gate.sh 2>&1 | grep GATE:     # 期望 PASS
   **绝不 `-wipe-data`**。先 `tasklist` 查 qemu/emulator 进程，它会自己退出，不是 adb 坏了。
   ⚠️ 若出现「一进设置页/图库就 SIGSEGV（exit 139）」+ `Failed to load opengl32sw` ⇒ 先加 **`-no-window`**；
   **仍崩就换 `-gpu guest`**（r305 实测：`-no-window -gpu swiftshader_indirect` 连崩两次，换 `-gpu guest` 后整轮稳定）。崩的是宿主侧合成器，不是业务代码。
-- 接管本轮号：**r354 起**（r351 = 集合页闸门对齐 289 出货；r353 = 真机补验 + U2 专项，零代码）。**下一项看文首快照「⬜ 未完成」**：U2 第三刀（先拍板方向：查首进初始化/解码，别再搬线程）、B13 实况播放（已立项）、第 7/9 项拖选真人验、B7（需授权）、B8/B9（先出效果图）；**待拍板 9 条统一看 `docs/PENDING-DECISIONS-2026-11-10.md`**，**别塞进一轮**。
+- 接管本轮号：**r355 起**（r351 = 集合页闸门对齐 289；r353 = 真机补验 + U2 专项零代码；r354 = B13 修复 290）。**下一项看文首快照「⬜ 未完成」**：U2 第三刀（方向已拍板 = 先插桩量首进各段耗时）、A-11 的 P1-4 隔离区批删撤销单独一轮 + P2 先出方案、§0.4 先出五项方案再逐项定、B7（需授权）、B8/B9（先出效果图）、第 7/9 项真人拖选、B13 真机日常体感复测。**待拍板 9 条统一看 `docs/PENDING-DECISIONS-2026-11-10.md`**（20:0x 已收齐四条答复），**别塞进一轮**。
 
 ### 0.3 已解决的历史报障（背景知识，别当新 bug 重修）
 
@@ -293,7 +294,7 @@ bash .workbuddy/skills/liangqing-dev/gate.sh 2>&1 | grep GATE:     # 期望 PASS
 **用户 2026-11-04 23:04 口径（仍是现行）**：只有涉及 **UI/界面** 的改动才浅色+深色各测一遍；
 纯逻辑/数据/文案不用跑双主题。他说「我手动测试」= 免掉 agent 代跑截图验收，**不免装机**。
 
-### 0.4 优化提案（r247 后全面审计；#1/#2/#4/#5/#8 已落地 r248–r252；**余 #3/#6/#7/#9/#10 等用户拍板——agent 不要代选**）
+### 0.4 优化提案（r247 后全面审计；#1/#2/#4/#5/#8 已落地 r248–r252；**余 #3/#6/#7/#9/#10 — 用户 2026-11-10 20:0x 拍板「先出五项方案再逐项定」，agent 不要代选**）
 
 > 用户 2026-11-07 原话：「作为一个相册+照片视频清理功能的 APP，还能在哪些地方优化、完善的，明早我来确认。」
 > 以下按「清理价值」排序，✅=建议做、❓=需要用户表态、量级=预估轮数。
@@ -436,6 +437,7 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 ## 4. 版本与产物
 
 - 当前：`versionCode = 288`，`versionName = "0.54.40-liangqing"`（r146 起包内版本与文件名重新对上，见 3.1）
+- ✅ **r354 已于 2026-11-10 出货**：`两清-r354-B13实况播放完整播完-0.54.42.apk`（69,422,489 B，md5 `16a4c2c891db2b802f2b61245c8ae3fc`，spec 354）· **本轮**。B13 实况播放修复（20:0x 用户选择题拍板的主攻项）：点按 LIVE 收尾改从 `onPrepared` 起算（`LivePlaybackTiming.autoStopDelayMs`），新增「准备中」胶囊、8s 保底、onError 日志；长按链路不变。TDD +4 ⇒ GATE **977/0/0/8**、dex 最高 **244**。真机真实 MVIMG 实测窗口 **2.532s**、7s 后回静态图、FATAL/ANR 0；模拟器浅+深双主题逐像素一致。⚠️「准备中」截图未抓到（真机解码快于截图），真机日常体感待用户复测。
 - ✅ **r351 已于 2026-11-10 出货**：`两清-r351-集合页滚动条闸门对齐-0.54.41.apk`（69,406,105 B，md5 `aa344292cdb2b463d30da5909ddc24e3`，spec 351）· **本轮**。`CollectionScreen.kt` 的 `MonthTimelineRail` 闸门 `monthKeys.size >= 3` → `railAvailable`，与 r350 `AlbumViewScreen` 对齐（同一共享构件、同一按比例跳 index 语义）。顺带修 `AlbumUsageTrackerResetTest` 定时炸弹（硬编码锁过期时间 2026-11-10 18:55 到期）。GATE **973/0/0/8**、dex 最高 **244**；模拟器 289 浅+深双主题通过、FATAL/ANR 0、主题还原 LIGHT。真机非破坏性复测（288 上）：第 10 项通知权限行、第 4 项组头、r350 滚动条通过；⚠️ 第 7/9 项拖选手感与 289 下 UI 未验（adb 手势局限 + 手机息屏锁屏）。
 - ✅ **r350 已于 2026-11-10 出货**：`两清-r350-浏览页滚动条按可滚动判定-0.54.40.apk`（69,406,105 B，md5 `a95b5eb76c268dbb897b7f3d31bc44e9`，spec 350）· 用户报障「部分瓦片进浏览页右边不显示滚动条」：闸门 `timelineMonths.size >= 3` → `railAvailable`（可滚才显示），单测仍 973、dex 244
 - ✅ **r349 已于 2026-11-10 出货**：`两清-r349-宫格惰性声明-0.54.39.apk`（69,406,105 B，md5 `41c8844cbae5e52f1e21e9d3661b80bb`，spec 349）· 宫格 `forEach{item()}` → `items(count)`，key 收口 `GalleryCell.lazyKey()`，单测仍 973、dex 243
@@ -859,7 +861,7 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 | ~~**R298**~~ ✅ | ~~`LqColor` 全页 token 化 + 结构不同页只核对底层构件~~ | ✅ **r305 已出货销账**（基准「以多数页为准」：浅 `#F2F2F7`、深纯黑、主文字纯黑白、卡片 `White` / `#1C1C1E`）：143 处配色归到 14 个 token，`WarmWhite #FAF9F7` 已并入 `LqColor.background`；牌堆 / 重复照片清理 / 图库主页瓦片这三类结构本质不同的页面只统一共用构件。**唯一残留 = A9**（引导/须知/个性化三页的 `onboardingBackground #1A1A1A` / `onboardingSheet #2D2D2D` 仍自成一套，等拍板）。r342 勘误：本行原标 ⏭ 未做，与同表 R311+ 行的「✅ r305」打架 |
 | ~~A5/A6~~ ✅ | ~~r296 新提的两个待拍板~~ | ✅ **两个都已收官**：A5 回收站列表补删除时间 ⇒ **r304 落地**（`RecycleRowLabel`，2000 年门槛挡假时间戳，+5 单测）；A6 深色下切换图标改深色底 ⇒ **r298 就已销账**（白底已去掉、图标跟随 `textColor`，r303 再收敛到 20dp）；§0.2 里那条「白底待拍板」是**漏改的过时条目**，r304 已勘误 |
 | ~~A7~~ ✅ | ~~系统相册区入口要不要恢复~~ | ✅ **最终态 r299：用户拍板「删除」**（推翻 r298 恢复）：`DeckGalleryGrid.kt:204` 传 `null` ⇒ 系统相册段整段不渲染、内容并入手机图集（数据源不动）。深浅双主题实测 `系统相册` 计数 0、FATAL/ANR 0。`SystemAlbumViewScreen` 变 dormant 死代码（D 组待清理）。历史：r297 硬编码 null 隐藏 → r298 曾恢复（含补段头）→ r299 再删。详 spec 299 |
-| **R354+ ⏭** | 下一轮队列 | **代码侧**：U2 第三刀 —— 按 r353 真机结论查**冷启动首进大图集**的初始化/解码（Coil 首次解码、`albumImages` 重建与 `queryImageFromUri` 时序），别再无差别搬线程；B13 实况播放中断（已立项，spec 352 根因）。**真机侧**：第 7/9 项连续拖选 / 边缘续滚 / 首拖（真人）、第 8 项实况播放、第 1 项删除链路（红线未授权）、B1 深色、B7 两处远端手势（需授权）。**代码侧其余**：B8/B9（动前先出效果图）、r308 残留 4/16px（已知限制别当 bug 修）。待拍板 9 条见 `docs/PENDING-DECISIONS-2026-11-10.md`。~~真机 289 补验 + U2 专项~~ ✅ **r353**、~~集合页闸门对齐~~ ✅ r351。**别塞进一轮** |
+| **R355+ ⏭** | 下一轮队列 | **代码侧**：U2 第三刀 —— 按 20:0x 拍板**先插桩量首进各段耗时**（Coil 首次解码 / `albumImages` 重建时序），只读诊断后再决定搬哪段；A-11 的 **P1-4 隔离区批删撤销**单独一轮（确认弹窗 + 延迟提交 + 离开页面必须提交）、**P2 快照差量先出方案**；**§0.4 先出五项方案再逐项定**（#3 与 r240 冲突须先推翻，#7 已有一大半降为半轮增量）。**真机侧**：B13 日常体感复测、第 7/9 项真人拖选、第 1 项删除链路（红线未授权）、B1 深色、B7（需授权）。其余：B8/B9（动前先出效果图）、r308 残留 4/16px（已知限制）。~~B13 实况播放~~ ✅ **r354**、~~真机补验 + U2 专项~~ ✅ r353、~~集合页闸门对齐~~ ✅ r351。**别塞进一轮** |
 | **R296 ✅** | ~~回收站只有宫格，没有列表模式~~ | ✅ **r296 已出货（spec 296，267/0.54.19）**：宫格/列表双模式，复用同一枚图标构件与同一份 `gridCells`、同一套拖选链路；列表行几何对齐另两页、容器间距按「以多数页为准」统一 12/8/8。GATE 905/0/0/8、dex 新口径 29,999 类 / `RecycleBinScreenKt` 148、设备实测点选/拖选/回退/还原/确认框/深浅全过、FATAL 0。⚠️ 纯 UI 复用**未新增单测**（如实记录）；真机 263–267 未装 |
 | **R295a ✅** | ~~宫格/列表文字 chip 占地方~~ | ✅ **r295a 已出货（spec 295，266/0.54.18）**：共享构件 `ViewModeToggle` 改单图标（108dp→34dp），白底黑图标、Canvas 自绘、Toast 提示、无障碍描述；现有 5 页自动统一，回收站 + 待补的系统相册页复用 ⇒ 7 页同款。GATE 905/0/0/8、dex 239、深浅截图、设备实测来回切换可逆、FATAL 0。⚠️ 深色白底偏亮按用户拍板保留（A6 重提）；Toast 文本未被 dump 捕获 |
 | **R294 ✅** | ~~NAS 四清单缺多选返回键 / 点顶部回顶 / 顶部逐日信息 / 月度时间轴~~ | ✅ **r294 已出货（spec 294，265/0.54.17）**：`CollectionViewInfo` 纯函数 + `MediaBrowser` 注入滚动 state + `CollectionScreen` 四项能力；远端无 GPS / 时间语义不同 ⇒ 统一标「文件日期」、不显示地点（按新规矩问过用户）。GATE 902/0/0/8、dex 239、深浅截图、FATAL 0。⚠️ 模拟器四清单 0 项/熔断 ⇒ **新增 UI 未目视，真机补验（B6）**；回收站双模式已由 r296 销账 |
@@ -1348,7 +1350,7 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
 > ⇒ **卡顿集中在首次进入大图集**，热态明显减轻；第三刀应查首进初始化/解码，别再无差别搬线程。结束值百分位（P90 121 / P95 250 / P99 800ms）是累计分布，不可相减、不参与判据。
 
 
-## 13. 交接时的即时状态（2026-11-10 · **r351 出货 289/0.54.41**；19:5x r353 真机补验 + U2 专项，零代码）
+## 13. 交接时的即时状态（2026-11-10 · **r354 出货 290/0.54.42**；20:2x 四条拍板收齐）
 
 **🔧 r352（2026-11-10 16:5x，docs only）：B13 立项后首次复现——根因指向「启动慢 + 固定 2.5s 收尾」（未改代码，未出货）**
 - 用户「B13 立项，然后你接着干，现在真机不在电脑前」⇒ 转待修、只走模拟器 + 代码侧。
@@ -1359,7 +1361,17 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
 - 探针已删净（文件 + MediaStore 行，`content query` 无 `zzb13`）。**没改任何 Kotlin、没跑 gate、没抬版本**，模拟器仍 288。详 spec 352。
 - ⚠️ 同轮（r351）另把 `docs/PENDING-DECISIONS-2026-11-10.md` 校准到 r350 并把 HANDOFF 的 §0.1/§0.2/§F/§12 指引段落同步——那部分已提交在 `0ea5cfd`。
 
-**✅ r353（本轮）：真机 289 补验 + U2 真机 17k 专项首次复现（零代码、版本仍 289）**
+**✅ r354（本轮）：B13 实况播放修复 + 四条拍板结论，出货 290 / 0.54.42-liangqing**
+- 来路：用户「请继续，后面需要拍板的都做成选择题，要有详细解释和推荐」⇒ 先把规则写进 `SKILL.md` 硬规矩 / 工作区 `MEMORY.md` / 用户级跨项目记忆（`639d428`），再按新口径一次 `AskUserQuestion` 四问（每题含详细解释 + 推荐项）。
+- **四条拍板**：① 本轮主攻 **B13**（已做）；② U2 第三刀方向 = **先插桩量首进各段耗时**（只读诊断，别再搬线程）；③ A-11 = **P0-6 不做 / P1-4 做 / P2 先出方案**；④ §0.4 五项 = **先出五项方案再逐项定**。按「别塞进一轮」，②③④ 只落文档、不动代码。
+- **改动（spec 352 既定修法）**：① `MotionPhotoPlayer.kt` 新增 `onPrepared(durationMs)` / `onPlaybackError(what,extra)` （回调走 `rememberUpdatedState`）、`setOnErrorListener` 由静默吞错改成 `Log.w` 记录 what/extra，并抽出纯函数 `LivePlaybackTiming.autoStopDelayMs(duration) = max(2500, duration+300)`；② `SwipeableViewerOverlay.kt` 点按 LIVE 不再 `delay(2500)` 从点击起算，改为 `livePreparing` + `livePreparedDurationMs` 两个状态：等 onPrepared 后按 autoStopDelayMs 收尾，另加 8s 保底（解码失败也要收回静态图）；**长按路径（isPressing）完全不动**；③ `LivePhotoBadge.kt` 的 `LivePhotoPill` 新增 `preparing` 参数，点按后先显示白字「准备中」、onPrepared 后才转黄。
+- TDD +4 条 `LivePlaybackTimingTest`（短片保底 / 长片播完一遍 / 2200ms 边界 / 非法时长）。首跑门禁因**自己把 2300ms 的期望写成 2500**（实际 2300+300=2600）挂 1 条，改测试不改实现后转绿。
+- 门禁/产物：`BUILD SUCCESSFUL`、XML **977/0/0/8**、`aapt2` **290/0.54.42**、`两清-r354-B13实况播放完整播完-0.54.42.apk`（**69,422,489 B**，md5 `16a4c2c891db2b802f2b61245c8ae3fc`）、18 dex 最高 **`AlbumViewScreenKt` 244**（<255）。两台均装 290 并核对。
+- 设备（真机真实实况照片，**非合成探针**）：Camera 相册第一张 `MVIMG_20261110_094945.jpg`，查看器 LIVE 胶囊点按 → `logcat -v time` 抓到 `GenericSource start 20:23:22.117` → `NuPlayerDriver reset at state 5 20:23:24.649` ⇒ **实际播放窗口 2.532s**，与「从 prepared 起算 2500ms 保底」吻合（修复前 spec 352 在模拟器是「点击→2.08s reset、可见窗口 <0.2s」）；7s 后胶囊回到白色 LIVE、画面回静态图 ✓；FATAL/ANR **0**。模拟器 290 浅+深双主题 `lq_probe.py --page nas` 逐像素一致、主题还原 `LIGHT`。
+- ⚠️ **如实标注**：① 「准备中」态**未抓到截图** —— 真机解码快于截屏，prepared 瞬时就过（功能由状态机与收尾时间线间接证实）；② 真机解码本来就快（NuPlayer created→GenericSource start 仅 43ms），修复前后窗口差别不如模拟器明显，**B13 在真机上的「1–2s 中断」主观体感仍需用户本人日常复测**；③ 未跑长按路径的专项对比（代码未改动该分支）。
+- 红线：真机只点查看器与 LIVE 胶囊，未删照片 / 未清空 / 未隔离 / 未改系统授权；未 cat `liangqing-nas.xml`；模拟器未 wipe。
+
+**✅ r353（上一轮）：真机 289 补验 + U2 真机 17k 专项首次复现（零代码、版本仍 289）**
 - 来路：用户「请继续，手机解锁了」⇒ 补上一轮因息屏锁屏留白的真机 289 UI 复测；真机已亮屏解锁、前台两清、`dumpsys` 289，非破坏性授权延续。
 - 第 5 项：NAS 独有页（2050 项）「按月」分组滚顶，组头「2026年11月」+「23 项」与相册页同款 ✅。第 7 项三态：长按进多选 / 单击 +1 -1 / 普通滑动自由滚动 ✅；连续拖选、边缘续滚、首拖仍留真人。
 - **r351 正向效果**：筛「近 30 天 / 89 项 / 无分组」构造单月可滚场景，拖右缘轨道 (1140,600→1700) 后首项从 11-04 跳到 10-20 ⇒ 轨道在渲染且 `onScrub` 生效。ViewImage 与像素探针一度误判「没有滚动条」，根因是白色胶囊 alpha 0.78 叠在本页大量白底截图上；**功能验证才是硬证据**。这是 r287 用户拍板的透明白形态，非回归，不擅自改色。

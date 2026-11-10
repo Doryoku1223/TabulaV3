@@ -960,6 +960,9 @@ private fun SwipeableImagePage(
     var isLivePressed by remember { mutableStateOf(false) }
     // r277 方案 B：点左上角 LIVE 胶囊 = 播放一次实况（与长按同一链路）。tick 驱动自动收尾。
     var liveTapTick by remember { mutableStateOf(0) }
+    // r354（B13）：点按后先等 onPrepared 再变黄 / 起收尾计时；长按路径不碰这两个状态。
+    var livePreparing by remember { mutableStateOf(false) }
+    var livePreparedDurationMs by remember { mutableStateOf(-1) }
     var isPressing by remember { mutableStateOf(false) }
     var wasLongPressing by remember { mutableStateOf(false) }
     val pressDelayMs = 80L
@@ -1038,11 +1041,28 @@ private fun SwipeableImagePage(
         }
     }
 
-    // r277 方案 B：LIVE 胶囊点按 → 播放一次（2.5s 自动收尾，与松开长按等效）。
+    // r354（B13，spec 352）：原来从「点击」起算固定 2500ms，但解码器约 1.87s 才
+    // onPrepared ⇒ 可见播放窗口 <0.2s，用户看到的就是「1–2s 就中断」。
+    // 改成：点按先进入「准备中」，等 onPrepared 回报时长后按
+    // LivePlaybackTiming.autoStopDelayMs(duration) 从 prepared 起算收尾（至少播完一遍）。
+    // 长按路径（isPressing → isLivePressed）不设 livePreparing，行为完全不变。
     LaunchedEffect(liveTapTick) {
-        if (liveTapTick > 0) {
-            isLivePressed = true
-            kotlinx.coroutines.delay(2500)
+        if (liveTapTick == 0) return@LaunchedEffect
+        livePreparing = true
+        livePreparedDurationMs = -1
+        isLivePressed = true
+        // 保底：8s 内没 prepared（解码失败 / 格式不支持 / 错误没回）也要收回静态图。
+        kotlinx.coroutines.delay(8000)
+        if (livePreparing) {
+            livePreparing = false
+            isLivePressed = false
+        }
+    }
+
+    LaunchedEffect(liveTapTick, livePreparedDurationMs) {
+        if (liveTapTick == 0 || livePreparedDurationMs < 0) return@LaunchedEffect
+        kotlinx.coroutines.delay(LivePlaybackTiming.autoStopDelayMs(livePreparedDurationMs))
+        if (!livePreparing && !isPressing) {
             isLivePressed = false
         }
     }
@@ -1326,7 +1346,19 @@ private fun SwipeableImagePage(
                         modifier = Modifier.fillMaxSize(),
                         playWhen = true,
                         playAudio = playMotionSound,
-                        volumePercent = motionSoundVolume
+                        volumePercent = motionSoundVolume,
+                        onPrepared = { durationMs ->
+                            if (livePreparing) {
+                                livePreparing = false
+                                livePreparedDurationMs = durationMs
+                            }
+                        },
+                        onPlaybackError = { _, _ ->
+                            if (livePreparing) {
+                                livePreparing = false
+                                isLivePressed = false
+                            }
+                        }
                     )
                 }
             }
@@ -1337,7 +1369,8 @@ private fun SwipeableImagePage(
         // 不随缩放变换；clickable 会消费掉 up，不会误触发底下的单击退出。
         if (motionInfo != null && !image.isVideo) {
             com.tabula.v3.ui.components.LivePhotoPill(
-                playing = isLivePressed,
+                playing = isLivePressed && !livePreparing,
+                preparing = livePreparing,
                 onClick = { liveTapTick++ },
                 modifier = Modifier
                     .align(Alignment.TopStart)

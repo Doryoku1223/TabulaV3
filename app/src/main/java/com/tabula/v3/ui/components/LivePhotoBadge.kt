@@ -66,9 +66,11 @@ fun LivePhotoMiniBadge(modifier: Modifier = Modifier) {
 fun LivePhotoPill(
     playing: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** r354（B13）：点按后解码器还没 ready 时先显示「准备中」，别先变黄假装已播。 */
+    preparing: Boolean = false
 ) {
-    val tint = if (playing) LiveActiveColor else Color.White.copy(alpha = 0.55f)
+    val tint = if (playing && !preparing) LiveActiveColor else Color.White.copy(alpha = 0.55f)
     Row(
         modifier = modifier
             .background(Color(0xFF1C1C1E).copy(alpha = 0.62f), RoundedCornerShape(50))
@@ -90,7 +92,7 @@ fun LivePhotoPill(
         }
         Spacer(Modifier.width(5.dp))
         androidx.compose.material3.Text(
-            text = "LIVE",
+            text = if (preparing) "准备中" else "LIVE",
             color = tint,
             fontSize = LqFont.Micro,
             fontWeight = FontWeight.Bold,

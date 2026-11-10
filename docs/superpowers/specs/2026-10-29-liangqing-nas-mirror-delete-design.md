@@ -7242,3 +7242,24 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 **红线 / 产物**：版本 289、GATE 973/0/0/8 未变，**零代码、零出货包**；真机只点导航/手势/筛选；报表 `.shots/u2-report-20261110-1953xx.txt` 与临时探针均在 `.shots/`（gitignore、用完即删）。未 cat `liangqing-nas.xml`、模拟器未 wipe。
 
 **剩余**：U2 第三刀（需拍板开工）、B13（已立项 spec 352）、B7（需授权）、B8/B9、第 7/9 项真人拖选、第 8 项实况播放、真机深色、A 组待拍板 9 条。
+
+
+---
+
+## 354（2026-11-10）r354 / B13 实况播放：点按 LIVE 从 prepared 起算收尾（290/0.54.42-liangqing）
+
+**来路**：用户「请继续，后面需要拍板的都做成选择题，要有详细解释和推荐」⇒ 规则先落地（`639d428`），再一次 `AskUserQuestion` 四问（每题详细解释 + 推荐项）。四答：主攻 **B13**；U2 方向 = 先插桩量首进各段耗时；A-11 = P0-6 不做 / P1-4 做 / P2 出方案；§0.4 = 先出五项方案再逐项定。按「别塞进一轮」本轮只做 B13，其余三条只落文档。
+
+**根因（spec 352 已复现）**：`SwipeableViewerOverlay.kt:1042-1048` 点 LIVE 后无条件 `delay(2500)` 从**点击**起算，而解码器约 1.87s 才 `onPrepared` 后 `start()` ⇒ 可见播放窗口 <0.2s；不是播放器报错。本次无 `error(1,-38/-19)`。
+
+**改动**：① `MotionPhotoPlayer.kt` 新增 `onPrepared(durationMs)` / `onPlaybackError(what,extra)`（均走 `rememberUpdatedState`），`setOnErrorListener` 由静默吞错改为 `Log.w` 记 what/extra；抽纯函数 `LivePlaybackTiming.autoStopDelayMs(duration) = max(2500, duration+300)`。② `SwipeableViewerOverlay.kt` 增 `livePreparing` / `livePreparedDurationMs`，点按后先「准备中」，等 onPrepared 再按 autoStopDelayMs 收尾；另加 **8s 保底**（解码失败/无回调也要收回静态图）；**长按路径 `isPressing` 完全不动**，`isLooping=true` 保持。③ `LivePhotoBadge.kt` 的 `LivePhotoPill` 增 `preparing`：点按后白字「准备中」、`onPrepared` 后转黄 LIVE。
+
+**TDD**：+4 条 `LivePlaybackTimingTest`（短片保底 2500 / 长片播完一遍 +300 / 2200ms 边界 / 非法时长不产生负延时）。首跑门禁因**测试自己把 2300ms 期望写成 2500**（实际 2300+300=2600）挂 1 条 ⇒ 改测试不改实现后转绿。
+
+**门禁 / 产物**：`BUILD SUCCESSFUL`、XML **977/0/0/8**（973+4）、`aapt2` **290/0.54.42**、`两清-r354-B13实况播放完整播完-0.54.42.apk`（**69,422,489 B**，md5 `16a4c2c891db2b802f2b61245c8ae3fc`）、18 dex 最高 **`AlbumViewScreenKt` 244**（<255）。两台均装 290 并 `dumpsys` 核对。
+
+**设备（真机真实实况照片，非合成探针）**：Camera 相册第一张 `MVIMG_20261110_094945.jpg` → 查看器 LIVE 胶囊 → `logcat -v time`：`GenericSource start 20:23:22.117` → `NuPlayerDriver reset at state 5 20:23:24.649` ⇒ **实际播放窗口 2.532s**，与「prepared 后起算 2500ms 保底」吻合；7s 后胶囊回白色 LIVE、画面回静态图；FATAL/ANR **0**。模拟器 290 浅+深双主题 `lq_probe.py --page nas` 逐像素一致、主题还原 `LIGHT`。
+
+**如实标注**：① 「准备中」态**未抓到截图**（真机 NuPlayer created→GenericSource start 仅 43ms，截屏赶不上），由状态机与收尾时间线间接证实；② 真机解码本来就快，修复前后窗口差别不如模拟器明显，**B13 在真机上的「1–2s 中断」主观体感仍需用户本人日常复测**；③ 长按路径未做专项 A/B（该分支代码未改）。
+
+**红线**：真机只点查看器与 LIVE 胶囊，未删照片 / 未清空 / 未隔离 / 未改系统授权；未 cat `liangqing-nas.xml`；模拟器未 `-wipe-data`。

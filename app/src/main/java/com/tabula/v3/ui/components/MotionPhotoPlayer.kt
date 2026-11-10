@@ -12,6 +12,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -24,6 +25,16 @@ import java.io.FileInputStream
 import java.nio.ByteBuffer
 import kotlin.math.min
 
+/**
+ * r354（B13）：点按 LIVE 后的自动收尾延时，从 **onPrepared** 起算。
+ * spec 352 实测解码器 1.87s 才 ready，原来从「点击」起算固定 2500ms ⇒ 可见播放窗口 <0.2s。
+ * 这里保证至少播完一遍（视频时长 + 300ms 余量），同时不低于原 2500ms 口径。
+ */
+object LivePlaybackTiming {
+    fun autoStopDelayMs(durationMs: Int): Long =
+        maxOf(2500L, durationMs.coerceAtLeast(0).toLong() + 300L)
+}
+
 @Composable
 fun MotionPhotoPlayer(
     imageUri: Uri,
@@ -31,8 +42,14 @@ fun MotionPhotoPlayer(
     modifier: Modifier = Modifier,
     playWhen: Boolean = false,
     playAudio: Boolean = true,
-    volumePercent: Int = 100
+    volumePercent: Int = 100,
+    /** r354：解码 ready 后回报视频时长（ms），供查看器从 prepared 起算收尾。 */
+    onPrepared: ((Int) -> Unit)? = null,
+    /** r354：播放器报错时回报 what/extra，让点按态能及时收回静态图。 */
+    onPlaybackError: ((Int, Int) -> Unit)? = null
 ) {
+    val onPreparedState = rememberUpdatedState(onPrepared)
+    val onPlaybackErrorState = rememberUpdatedState(onPlaybackError)
     val context = LocalContext.current
     var surface by remember { mutableStateOf<Surface?>(null) }
     val mediaPlayer = remember { MediaPlayer() }
@@ -67,11 +84,18 @@ fun MotionPhotoPlayer(
         mediaPlayer.setVolume(volume, volume)
         mediaPlayer.setOnPreparedListener { player ->
             isPrepared = true
+            val durationMs = runCatching { player.duration }.getOrDefault(0)
+            onPreparedState.value?.invoke(durationMs)
             if (playWhen) {
                 player.start()
             }
         }
-        mediaPlayer.setOnErrorListener { _, _, _ -> true }
+        mediaPlayer.setOnErrorListener { _, what, extra ->
+            // r354（B13）：原来静默吞错，spec 352 提到的 -38/-19 一直无法定位。
+            android.util.Log.w("MotionPhotoPlayer", "MediaPlayer error what=$what extra=$extra")
+            onPlaybackErrorState.value?.invoke(what, extra)
+            true
+        }
         mediaPlayer.prepareAsync()
     }
 
