@@ -22,6 +22,8 @@ import androidx.compose.material.icons.outlined.AutoDelete
 import androidx.compose.material.icons.outlined.Compare
 import androidx.compose.material.icons.outlined.DataUsage
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Screenshot
+import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -39,6 +41,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.tabula.v3.data.cache.ImageHashCache
+import com.tabula.v3.ui.components.BatchActionItem
 import com.tabula.v3.data.repository.LocalImageRepository
 import com.tabula.v3.data.repository.SimilarGroupDetector
 import com.tabula.v3.ui.theme.LqColor
@@ -60,7 +63,11 @@ fun CleanupHubScreen(
     onNavigateBack: () -> Unit,
     onNavigateToDuplicates: () -> Unit,
     onNavigateToRecycleBin: () -> Unit,
-    onNavigateToStatistics: () -> Unit
+    onNavigateToStatistics: () -> Unit,
+    /** r364：子清单批量删除走与各页同一条软删链路（softDeleteToRecycleBin）。 */
+    onDeleteImages: (List<com.tabula.v3.data.model.ImageFile>) -> Unit = {},
+    /** r364：软删过滤（r311 同类教训——原始 MediaStore 查询不过滤，删除会在子清单复活）。 */
+    recycledKeys: Set<String> = emptySet()
 ) {
     val context = LocalContext.current
     val isDarkTheme = com.tabula.v3.ui.theme.LocalIsDarkTheme.current
@@ -68,6 +75,28 @@ fun CleanupHubScreen(
     val cardColor = LqColor.card(isDarkTheme)
     val textColor = LqColor.primaryText(isDarkTheme)
     val secondaryTextColor = LqColor.secondaryText()
+
+    // r364：子清单状态。videos 一次性加载（IO）；子列表用本地可变副本，
+    // 批删后就地摘除（计数与列表一致），回收站角标由调用方状态自然更新。
+    var videos by remember { mutableStateOf<List<com.tabula.v3.data.model.ImageFile>?>(null) }
+    var subFiles by remember { mutableStateOf<List<com.tabula.v3.data.model.ImageFile>?>(null) }
+    var subKind by remember { mutableStateOf<String?>(null) } // "big_video" | "screenshot"
+    var viewerIndex by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(Unit) {
+        videos = try {
+            LocalImageRepository(context).loadVideos()
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+    val bigVideoFiles = videos
+        ?.filter { it.size >= BIG_VIDEO_BYTES }
+        ?.filterNot { it.key in recycledKeys }
+        ?.sortedByDescending { it.size }
+    val screenshotFiles = images.filter {
+        it.bucketDisplayName?.equals("Screenshots", ignoreCase = true) == true ||
+            it.displayName.startsWith("Screenshot", ignoreCase = true)
+    }.filterNot { it.key in recycledKeys }
 
     // 重复组数：后台即时计算（dHash 缓存命中不解码；r243 补算过的照片比对是纯内存操作）。
     // 计算中显示「…」，异常归「没有」——绝不让角标比页面本身更重要。
@@ -172,22 +201,110 @@ fun CleanupHubScreen(
             onNavigateToStatistics()
         }
 
-        // r364 预留：大视频 / 截图录屏子清单（需查看器与删除接线后一并上）。
+        // r364：大视频与截图录屏两张实卡（子清单进 CollectionScreen 形态，批量软删）。
         HubCard(
-            icon = Icons.Outlined.Delete,
+            icon = Icons.Outlined.Videocam,
             iconTint = Color(0xFFFF9F0A),
-            title = "大视频与截图录屏",
-            badge = "即将上线",
-            description = "按大小找视频、按来源找截图录屏，批量清理。",
+            title = "大视频",
+            badge = when {
+                bigVideoFiles == null -> "…"
+                bigVideoFiles.isEmpty() -> "没有 ≥10MB 的视频"
+                else -> "${bigVideoFiles.size} 个 ≥10MB"
+            },
+            description = "按大小找视频，勾选批量移入回收站。",
             cardColor = cardColor,
             textColor = textColor,
             secondaryTextColor = secondaryTextColor
         ) {
+            bigVideoFiles?.let {
+                subFiles = it
+                subKind = "big_video"
+            }
+        }
+
+        HubCard(
+            icon = Icons.Outlined.Screenshot,
+            iconTint = Color(0xFFBF5AF2),
+            title = "截图录屏",
+            badge = if (screenshotFiles.isEmpty()) "没有截图" else "共 ${screenshotFiles.size} 张",
+            description = "按来源找截图与录屏，勾选批量移入回收站。",
+            cardColor = cardColor,
+            textColor = textColor,
+            secondaryTextColor = secondaryTextColor
+        ) {
+            if (screenshotFiles.isNotEmpty()) {
+                subFiles = screenshotFiles
+                subKind = "screenshot"
+            }
         }
 
         Spacer(modifier = Modifier.height(32.dp))
     }
+
+    // r364：子清单（CollectionScreen 形态，与四清单同款筛选/多选/批量条）。
+    // 批删走与各页同一条软删链路；就地摘除让列表与角标一致。
+    val currentSub = subFiles
+    if (currentSub != null && subKind != null) {
+        val isBigVideo = subKind == "big_video"
+        val entries = currentSub.map { f ->
+            com.liangqing.photos.ui.CollectionEntry(
+                id = f.uri.toString(),
+                title = f.displayName,
+                subtitle = com.tabula.v3.data.repository.StorageStatsManager.formatBytesShort(f.size),
+                isVideo = f.isVideo,
+                sizeBytes = f.size,
+                timeMillis = f.dateModified
+            )
+        }
+        com.liangqing.photos.ui.CollectionScreen(
+            title = if (isBigVideo) "大视频" else "截图录屏",
+            subtitle = if (isBigVideo) "≥10MB 的视频，共 ${currentSub.size} 个" else "截图与录屏，共 ${currentSub.size} 张",
+            entries = entries,
+            emptyText = if (isBigVideo) "没有 ≥10MB 的视频" else "没有截图与录屏",
+            onBack = { subFiles = null; subKind = null },
+            onOpen = { id, _ ->
+                viewerIndex = currentSub.indexOfFirst { it.uri.toString() == id }
+            },
+            actions = { selected ->
+                BatchActionItem(
+                    icon = androidx.compose.material.icons.Icons.Outlined.Delete,
+                    label = "移入回收站",
+                    tint = Color(0xFFFF453A),
+                    onClick = {
+                        val victims = currentSub.filter { it.uri.toString() in selected }
+                        if (victims.isNotEmpty()) {
+                            onDeleteImages(victims)
+                            subFiles = currentSub.filterNot { it.uri.toString() in selected }
+                        }
+                    }
+                )
+            },
+            thumbnail = { entry, thumbModifier ->
+                coil.compose.AsyncImage(
+                    model = entry.id,
+                    contentDescription = entry.title,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = thumbModifier
+                )
+            }
+        )
+    }
+
+    // 子清单查看器（本地管线）：预览用，批量删除走列表勾选。
+    viewerIndex?.let { idx ->
+        val viewerFiles = subFiles ?: emptyList()
+        com.tabula.v3.ui.components.SwipeableViewerOverlay(
+            viewerState = com.tabula.v3.ui.components.SwipeableViewerState(
+                images = viewerFiles,
+                initialIndex = idx.coerceIn(0, (viewerFiles.size - 1).coerceAtLeast(0))
+            ),
+            onDismiss = { viewerIndex = null }
+        )
+    }
 }
+
+/** r364：大视频判据与 #7 存储占用同口径（≥10MB）。 */
+private const val BIG_VIDEO_BYTES: Long = 10L * 1024L * 1024L
 
 @Composable
 private fun HubCard(

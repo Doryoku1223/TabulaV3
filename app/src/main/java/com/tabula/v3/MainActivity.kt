@@ -2029,7 +2029,10 @@ fun TabulaApp(
             onNavigateBack = { currentScreen = AppScreen.DECK },
             onNavigateToDuplicates = { currentScreen = AppScreen.DUPLICATE_LIST },
             onNavigateToRecycleBin = { currentScreen = AppScreen.RECYCLE_BIN },
-            onNavigateToStatistics = { currentScreen = AppScreen.STATISTICS }
+            onNavigateToStatistics = { currentScreen = AppScreen.STATISTICS },
+            // r364：子清单批量删除 = 各页同一条软删链路。
+            onDeleteImages = { victims -> softDeleteToRecycleBin(victims) },
+            recycledKeys = recycledKeys
         )
     }
 

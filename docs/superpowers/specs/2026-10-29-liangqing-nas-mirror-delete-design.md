@@ -7443,3 +7443,10 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **实现**：① `AppScreen.CLEANUP_HUB`（parent=DECK）；② 新页 `CleanupHubScreen`：四卡（重复照片清理【角标=后台即时算的疑似重复组数，dHash 缓存比对，计算中显「…」异常归没有】/ 回收站【=deletedImages 张数】/ 存储占用 / 大视频与截图录屏【如实标「即将上线」】）；③ 入口=图库 tab 顶栏新增常驻 DeleteSweep 图标（AlbumsGridContent，与设置并列；DeckScreen 透传 +MainActivity 接线，DeckScreenKt 234→236 寄存器在 255 内）。
 - **验证（模拟器 295，浅色）**：图库顶栏双图标 ✓；点入聚合页四卡渲染 ✓，**「疑似重复 4 组」为真实后台计算**（非写死）、「待处理 10 张」真实回收站 ✓；点重复照片卡跳专项页（11 对）✓；深色图库顶栏图标 ✓（页面级深色截图被主题重启节奏打断，如实标注下轮补）；FATAL/ANR 0。
 - GATE PASS **999/0/0/8**、dex 最高 **243** 不变。
+
+## 364（2026-11-11）r364 / 清理中心子清单：大视频 + 截图录屏（296/0.54.48-liangqing）
+
+- **实现**：清理中心两张占位卡转实卡（大视频【≥10MB，角标=个数，loadVideos IO 一次性加载】/ 截图录屏【角标=张数，bucket=Screenshots 或 Screenshot 前缀】）；点击进 **CollectionScreen 形态子清单**（title/subtitle/entries 由 ImageFile 映射、筛选/多选/批量条全套复用）；批量「移入回收站」= `BatchActionItem` → `onDeleteImages` → `softDeleteToRecycleBin`（与各页同链路），就地摘除；查看器本地管线（SwipeableViewerState images）预览。
+- **🐛 自测实锤修一真 bug（r311 同类）**：子清单数据源是原始 MediaStore 查询（loadVideos）不过回收站过滤 ⇒ 软删后视频在「大视频」复活。修=`CleanupHubScreen` 增 `recycledKeys: Set<String>` 参数（MainActivity 派生状态传入），bigVideo/screenshot 双列表 `filterNot { it.key in recycledKeys }`。探针实测：修复前角标「1 个 ≥10MB」→ 修复后「没有 ≥10MB 的视频」。
+- **e2e（探针 11MB mp4 即建即删）**：卡片角标检出 ✓ → 子清单渲染 ✓ → 长按多选「已选 1 项」✓ → 批删「移入回收站」✓（子列表摘除 + 回收站角标 10→11 + MediaStore 行保留=软删语义正确）→ 记账清零（11→10）✓。探针已清零（MediaStore/盘/记账三处）。⚠️ 彻底删除走 createDeleteRequest 时模拟器系统确认框延迟弹出（巡检时才 Allow）——真机正常路径不受影响，如实记录。
+- GATE PASS **999/0/0/8**、dex 最高 **243** 不变、FATAL/ANR 0。
