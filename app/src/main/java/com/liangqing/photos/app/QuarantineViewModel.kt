@@ -10,6 +10,7 @@ import com.liangqing.photos.nas.NasClient
 import com.liangqing.photos.nas.NasOutcome
 import com.liangqing.photos.nas.QuarantineListing
 import com.liangqing.photos.nas.QuarantineRepository
+import com.liangqing.photos.nas.StagedDeleteState
 import com.liangqing.photos.nas.QuarantinedItem
 import com.liangqing.photos.nas.WebDavConfig
 import com.liangqing.photos.nas.WebDavNasClient
@@ -78,6 +79,14 @@ class QuarantineViewModel(application: Application) : AndroidViewModel(applicati
         private set
 
     var working: Boolean by mutableStateOf(false)
+        private set
+
+    /**
+     * r358 / P1-4：隔离区批删的「待提交」状态机（纯数据，见 [StagedDeleteState]）。
+     * ⚠️ WebDAV DELETE 不可逆：stage 只标记、**不发任何请求**；只有 [commitStaged]
+     * 才真正逐条 DELETE。用户 2026-11-10 拍板「离开页面必须提交，不能静默取消」。
+     */
+    var staged: StagedDeleteState by mutableStateOf(StagedDeleteState())
         private set
 
     /**
@@ -150,10 +159,39 @@ class QuarantineViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
-    /** 批量彻底删除。调用方必须先做二次确认 —— 这里没有撤销。
-     *  ⚠️ r304 例外：查看器「上滑 = 彻底删除」是用户 2026-11-09 明确拍板的**松手即删、不加确认框**，
-     *  护栏只有 180px 阈值 + 红色提示条。别按「批量删除有确认框」的直觉把它补回去。 */
-    fun deleteMany(items: List<QuarantinedItem>) {
+    /** 批量「删除」/ 查看器上滑：只标记待删，零网络请求、零 DELETE。 */
+    fun stageDelete(items: List<QuarantinedItem>) {
+        if (items.isEmpty() || working) return
+        staged = staged.stage(items.map { it.path.value })
+    }
+
+    fun unstage(key: String) { staged = staged.unstage(key) }
+
+    fun cancelStaged() { staged = staged.cancelAll() }
+
+    fun isStaged(key: String): Boolean = key in staged
+
+    /**
+     * 点「提交」并确认、或离开页面时：把待删队列真正逐条删掉（不静默取消）。
+     * VM 是 Activity 级 owner（MainActivity 无 NavHost），离开页面组合不会清 VM，
+     * 这里的 viewModelScope 协程能跑完。失败项在下次 refresh 时重新出现在清单里。
+     */
+    fun commitStaged() {
+        val keys = staged.requestsOnSubmit()
+        if (keys.isEmpty() || working) return
+        val targets = (state as? QuarantineUiState.Listed)?.listing?.items
+            ?.filter { it.path.value in keys }.orEmpty()
+        // 页面还没加载完时保留意图，别把用户勾的 N 项静默丢掉。
+        if (targets.isEmpty()) return
+        staged = staged.cancelAll()
+        executeDelete(targets)
+    }
+
+    /** 顶栏返回 / 系统返回键 / 切页：必须提交，不能把离开当成隐式取消键。 */
+    fun leaveWithCommit() = commitStaged()
+
+    /** 真正的逐条 WebDAV DELETE。只允许由 [commitStaged] 调用；界面上必须已有确认。 */
+    private fun executeDelete(items: List<QuarantinedItem>) {
         val root = root() ?: run { state = QuarantineUiState.MissingConfiguration; return }
         if (items.isEmpty() || working) return
         working = true

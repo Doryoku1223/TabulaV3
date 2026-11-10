@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>P1-4 隔离区批删「延迟提交」方案对比 · 2026-11-10</title>
+<style>
+  :root{--bg:#f2f2f7;--card:#fff;--line:#e5e5ea;--txt:#1a1a1a;--sub:#6b6b70;--red:#d70015;--green:#1a7f37;--gold:#b8860b}
+  *{box-sizing:border-box}
+  body{margin:0;padding:28px;background:var(--bg);color:var(--txt);font:14px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+  h1{font-size:21px;margin:0 0 6px}
+  .lead{color:var(--sub);margin-bottom:16px}
+  .warn{background:#fff2f2;border:1px solid #ffb3b3;border-left:4px solid var(--red);padding:12px 16px;border-radius:8px;margin-bottom:20px}
+  .warn b{color:var(--red)}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+  .card h2{font-size:16px;margin:0 0 2px}
+  .tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:10px;background:#eee;color:var(--sub);margin-bottom:10px}
+  .tag.rec{background:#e8f5e9;color:var(--green);font-weight:600}
+  .phone{border:1px solid #d8d8dc;border-radius:12px;background:#fafafa;height:330px;overflow:hidden;display:flex;flex-direction:column;margin-bottom:12px}
+  .top{padding:10px 12px;border-bottom:1px solid var(--line);background:#fff;font-weight:600;font-size:13px}
+  .mini{font-size:11px;color:var(--sub);font-weight:400}
+  .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:8px;flex:1;align-content:start}
+  .tile{aspect-ratio:1;background:linear-gradient(135deg,#cfd6dd,#aab6c2);border-radius:5px;position:relative}
+  .tile.sel{outline:3px solid var(--gold);outline-offset:-3px}
+  .tile.staged::after{content:"待删";position:absolute;right:2px;top:2px;background:var(--red);color:#fff;font-size:9px;padding:1px 4px;border-radius:4px}
+  .bar{padding:8px 10px;border-top:1px solid var(--line);background:#fff;font-size:12px}
+  .bar.stage{display:flex;align-items:center;gap:8px;background:#fff6f6}
+  .bar .grow{flex:1;color:var(--red);font-weight:600}
+  button{font:inherit;font-size:12px;padding:5px 10px;border-radius:8px;border:1px solid var(--line);background:#fff;cursor:pointer}
+  button:hover{border-color:#999}
+  button.primary{background:var(--red);color:#fff;border-color:var(--red)}
+  button.ghost{background:#fff}
+  .demo{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+  .state{font-size:12px;color:var(--sub);min-height:34px}
+  .state b{color:var(--txt)}
+  table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:22px}
+  th,td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left;font-size:13px;vertical-align:top}
+  th{background:#f7f7f9;font-weight:600}
+  tr:last-child td{border-bottom:none}
+  .no{color:var(--red);font-weight:600}.yes{color:var(--green);font-weight:600}
+  .foot{margin-top:18px;color:var(--sub);font-size:12px}
+</style>
+</head>
+<body>
+<h1>P1-4 隔离区批删「延迟提交」— 方案效果图</h1>
+<div class="lead">2026-11-10 · r358 开工前 · 点击各卡里的按钮可切换状态，看三条路径的区别</div>
+
+<div class="warn">
+<b>⚠️ 必须先讲清的事实：</b>隔离区「删除」是逐条 WebDAV <code>DELETE</code>（<code>QuarantineRepository.kt:86</code> → <code>WebDavNasClient.kt:151-159</code>），
+NAS 上没有二级回收站、没有 PUT 回写、没有内容副本，还原靠 <code>MOVE</code> 且源文件必须还在（<code>:95</code>）。
+<b>DELETE 成功之后，代码里没有任何办法撤销</b>。下面所有方案提供的都是「<b>提交前可取消</b>」，不是「删完还能捞回来」。
+界面文案因此不能写「已删除 · 撤销」，只能写「待删除 / 即将删除 · 取消」。
+</div>
+
+<div class="grid">
+  <!-- 现状 -->
+  <div class="card">
+    <h2>现状</h2><span class="tag">确认即删</span>
+    <div class="phone">
+      <div class="top">NAS 隔离区 <span class="mini">· 还原 / 删除</span></div>
+      <div class="tiles" id="t0"></div>
+      <div class="bar" id="b0">底部批量动作条：还原 ｜ <span style="color:var(--red)">删除</span></div>
+    </div>
+    <div class="demo">
+      <button onclick="s0(1)">勾选 3 项</button>
+      <button onclick="s0(2)">点「删除」</button>
+      <button class="primary" onclick="s0(3)">确认删除</button>
+    </div>
+    <div class="state" id="s0">点按钮看状态变化。确认弹窗一点「确认删除」立即逐条 DELETE，无回旋余地。</div>
+  </div>
+
+  <!-- 方案 A -->
+  <div class="card">
+    <h2>方案 A · 待删集合 + 显式提交</h2><span class="tag rec">推荐</span>
+    <div class="phone">
+      <div class="top">NAS 隔离区 <span class="mini">· 待删项带红角标</span></div>
+      <div class="tiles" id="t1"></div>
+      <div class="bar" id="b1">底部批量动作条：还原 ｜ 删除</div>
+    </div>
+    <div class="demo">
+      <button onclick="s1(1)">勾选 3 项</button>
+      <button onclick="s1(2)">点「删除」</button>
+      <button onclick="s1(3)" class="ghost">撤销</button>
+      <button class="primary" onclick="s1(4)">提交（弹确认）</button>
+    </div>
+    <div class="state" id="s1">「删除」只标记，<b>零网络请求</b>；待删项仍留在列表并带角标。撤销 = 取消标记；提交 = 弹确认后真删。离开页面自动提交（不静默取消）。</div>
+  </div>
+
+  <!-- 方案 B -->
+  <div class="card">
+    <h2>方案 B · 倒计时取消条</h2><span class="tag">复用 UndoSnackbar 形态</span>
+    <div class="phone">
+      <div class="top">NAS 隔离区 <span class="mini">· 确认后倒计时</span></div>
+      <div class="tiles" id="t2"></div>
+      <div class="bar" id="b2">底部批量动作条：还原 ｜ 删除</div>
+    </div>
+    <div class="demo">
+      <button onclick="s2(1)">勾选 3 项</button>
+      <button onclick="s2(2)">删除 + 确认</button>
+      <button onclick="s2(3)" class="ghost">取消</button>
+      <button class="primary" onclick="s2(4)">倒计时归零</button>
+    </div>
+    <div class="state" id="s2">确认弹窗后出现「即将永久删除 3 项 · 取消」倒计时条，归零才发 DELETE。语义最易被误解成「已删除可撤销」，且离开页面时更难保证必提交。</div>
+  </div>
+</div>
+
+<table>
+  <tr><th>维度</th><th>现状</th><th>A 待删集合（推荐）</th><th>B 倒计时条</th></tr>
+  <tr><td>DELETE 时机</td><td class="no">确认弹窗点确认瞬间</td><td>点「提交」并确认后</td><td>倒计时归零 / 离开页面</td></tr>
+  <tr><td>提交前可取消</td><td class="no">无</td><td class="yes">有（「撤销」按钮）</td><td class="yes">有（倒计时内「取消」）</td></tr>
+  <tr><td>DELETE 之后可撤销</td><td class="no">不可能</td><td class="no">不可能</td><td class="no">不可能</td></tr>
+  <tr><td>离开页面</td><td>已删完</td><td>自动提交（拍板要求）</td><td>立即提交（更难保证）</td></tr>
+  <tr><td>改动文件</td><td>—</td><td>VM + Screen（+BackHandler 兜底）</td><td>VM + Screen + Snackbar 状态机</td></tr>
+  <tr><td>第二个不可逆入口</td><td colspan="3">查看器「上滑松手即删」<code>QuarantineScreen.kt:239-246</code>（r304 用户拍板不加确认）— <b>是否纳入需单独拍板</b></td></tr>
+  <tr><td>设备真删验收</td><td colspan="3"><b class="no">做不到</b>：模拟器连的是真 NAS，红线只许 PROPFIND；真机连真 NAS 需授权且「不点批量清空」。本轮只能单测 + 静态证据 + 只读页面渲染验收</td></tr>
+</table>
+
+<div class="foot">
+源码核对：<code>QuarantineScreen.kt:187-197 / 234-246 / 258-272</code>、<code>QuarantineViewModel.kt:156-182</code>、
+<code>QuarantineRepository.kt:85-96</code>、<code>MainActivity.kt:1978-1980</code>。<br>
+VM 生命周期已确认：无 NavHost，<code>viewModel()</code> 绑定 Activity 级 owner ⇒ 离开页面组合不会清 VM，<code>viewModelScope</code> 能跑完提交；但系统返回键需补 <code>BackHandler</code> 兜住。<br>
+红线：P0-6 不碰（spec 268 否决）；不改 DELETE / MOVE 实现；不改共用外壳 <code>CollectionScreen</code>（一处改五页生效）。
+</div>
+
+<script>
+function tiles(id, n, sel, staged){
+  const e=document.getElementById(id); let h='';
+  for(let i=0;i<9;i++) h+=`<div class="tile${i<n&&sel?' sel':''}${i<n&&staged?' staged':''}"></div>`;
+  e.innerHTML=h;
+}
+['t0','t1','t2'].forEach(x=>tiles(x,3,false,false));
+function s0(k){
+  if(k===1){tiles('t0',3,true,false);document.getElementById('b0').innerHTML='已选 3 项 · 还原 ｜ <span style="color:var(--red)">删除</span>';document.getElementById('s0').innerHTML='<b>已选 3 项</b>，尚未发生任何网络请求。';}
+  if(k===2){document.getElementById('s0').innerHTML='弹出「<b>永久删除 3 项？</b>」确认框（含「删掉后无法恢复」）。';}
+  if(k===3){tiles('t0',3,false,false);document.getElementById('b0').innerHTML='已永久删除 3 项。';document.getElementById('s0').innerHTML='<b class="no">已逐条发出 3 次 DELETE</b>。此刻起无法撤销。';}
+}
+function s1(k){
+  if(k===1){tiles('t1',3,true,false);document.getElementById('b1').innerHTML='已选 3 项 · 还原 ｜ 删除';document.getElementById('s1').innerHTML='<b>已选 3 项</b>，零 DELETE。';}
+  if(k===2){tiles('t1',3,false,true);document.getElementById('b1').className='bar stage';document.getElementById('b1').innerHTML='<span class="grow">3 项待删除</span><button>撤销</button><button class="primary">提交</button>';document.getElementById('s1').innerHTML='<b>仅标记待删</b>，列表仍显示 3 项 + 红角标，<b>零 DELETE</b>。';}
+  if(k===3){tiles('t1',3,false,false);document.getElementById('b1').className='bar';document.getElementById('b1').innerHTML='已取消待删标记';document.getElementById('s1').innerHTML='<b>已撤销</b>，角标消失、条目数不变、仍零 DELETE。';}
+  if(k===4){tiles('t1',3,false,false);document.getElementById('b1').className='bar';document.getElementById('b1').innerHTML='已永久删除 3 项。';document.getElementById('s1').innerHTML='提交时弹确认框（复述总数 3）→ 确认后逐条 DELETE。<b class="no">此后无法撤销</b>。';}
+}
+function s2(k){
+  if(k===1){tiles('t2',3,true,false);document.getElementById('s2').innerHTML='<b>已选 3 项</b>。';}
+  if(k===2){tiles('t2',3,false,false);document.getElementById('b2').className='bar stage';document.getElementById('b2').innerHTML='<span class="grow">即将永久删除 3 项 · 5s</span><button>取消</button>';document.getElementById('s2').innerHTML='确认框确认后<b>暂不删</b>，出现倒计时条；文案不能写「已删除 · 撤销」。';}
+  if(k===3){document.getElementById('b2').className='bar';document.getElementById('b2').innerHTML='已取消删除';document.getElementById('s2').innerHTML='<b>倒计时内取消</b>，零 DELETE。';}
+  if(k===4){document.getElementById('b2').className='bar';document.getElementById('b2').innerHTML='已永久删除 3 项。';document.getElementById('s2').innerHTML='倒计时归零 / 离开页面 ⇒ 逐条 DELETE。<b class="no">此后无法撤销</b>。';}
+}
+</script>
+</body>
+</html>

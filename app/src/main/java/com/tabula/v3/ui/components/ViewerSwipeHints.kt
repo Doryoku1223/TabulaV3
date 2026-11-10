@@ -22,7 +22,7 @@ import com.tabula.v3.ui.theme.TabulaColors
  * ＋ 2026-11-09 追问后拍板「下滑 = 忽略/放行」）：
  * - 本机页：上滑移入回收站（可撤销）／下滑归类到图集
  * - NAS 独有、大小不同：上滑移入隔离区（可还原）／下滑忽略（NAS 同步页可「恢复」忽略名单）
- * - 隔离区：上滑彻底删除（**不可逆，用户拍板松手即删、不加二次确认**）／下滑还原
+ * - 隔离区：上滑标记待删（r358 起纳入延迟提交，用户 21:1x 拍板推翻 r304 松手即删）／下滑还原
  */
 data class ViewerSwipeHints(
     /** 上滑提示。 */
@@ -55,9 +55,9 @@ data class ViewerSwipeHints(
             downIcon = Icons.Outlined.Block
         )
 
-        /** 隔离区：上滑彻底删除（不可逆）、下滑还原。 */
+        /** 隔离区：上滑标记待删（提交后才真删、不可逆）、下滑还原。 */
         val Quarantine = ViewerSwipeHints(
-            upText = "松手彻底删除",
+            upText = "松手标记待删",
             upTint = TabulaColors.DangerRed,
             upIcon = Icons.Filled.Delete,
             downText = "松手下滑还原",

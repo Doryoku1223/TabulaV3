@@ -7344,3 +7344,24 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 **U2 方向需重新拍板**（选择题，见 `docs/PENDING-DECISIONS-2026-11-10.md`）：① 冷/热态各 3–5 次判据稳定性复测〔推荐，零代码〕／② atrace / Perfetto 查系统级首帧预热／③ 承认「仅冷启动首进一次性尖峰」为已知限制但**不销账**／④ 转做队列其它项（P1-4 / §0.4 方案）。
 
 **红线**：未抬版本、未产出货包、源码 `git diff` 空；实验包已 `install -r` 装回正式 `两清-r354-B13实况播放完整播完-0.54.42.apk` 并 `dumpsys` 核对 290/0.54.42、FATAL/ANR 0；只在真机点导航，未删照片 / 未改授权 / 未碰 NAS / 模拟器未 wipe；临时脚本与备份已删。
+
+
+---
+
+## 358（2026-11-10）r358 / A-11 P1-4 隔离区批删「延迟提交」（291/0.54.43-liangqing）
+
+**来路**：用户「开工」⇒ 按 r357 末拍板做 P1-4。先只读取证 + 出可交互效果图 `docs/quarantine-staged-delete-prototype-2026-11-10.html`，四条选择题一次问完且**全选推荐项**：方案 A 待删集合 / 查看器上滑纳入 / 离开即自动提交 / 单测+静态+只读渲染验收。
+
+**⚠️ 事实边界**：隔离区删除是逐条 WebDAV DELETE（`QuarantineRepository.kt:86` → `WebDavNasClient.kt:151-159`），NAS 无二级回收站、无 PUT、无内容副本，还原靠 `MOVE`（`:95`）且源文件必须还在 ⇒ **DELETE 成功后无法撤销**。本轮交付的是「**提交前可取消**」；文案写「先标记待删，提交后永久删除且无法撤销」，绝不写「已删除·撤销」。
+
+**可行性**：`MainActivity.kt:1978-1980` 无 NavHost、只用 `currentScreen` 切组合 ⇒ `viewModel()` 绑定 Activity 级 owner，离开组合不清 VM，`viewModelScope` 能跑完提交；系统返回键补 `BackHandler`（注册在 `CollectionScreen` 之前，多选态由外壳内层优先消费）。
+
+**改动**：① 新增纯状态机 `nas/StagedDeleteState.kt`（`requestsWhileStaged()` 恒空＝零 DELETE、`requestsOnSubmit()` 才返回真删队列、`shouldCommitOnLeave()` 离开必提交）；`QuarantineViewModel` 加 stage/unstage/cancel/isStaged/commit/leaveWithCommit，原 `deleteMany` 降级为 `private executeDelete`，`targets` 为空时保留意图。② `QuarantineScreen` 用现成 `notice` 槽位（**不改共用 `CollectionScreen`**）做「N 项待删除 · 撤销 / 提交」条 + 提交确认框（复述总数）；`thumbnail` 外包 `Box` + 「待删」红角标（`LqFont.Micro`）；`onBack` 与 `BackHandler` 都走 `leave()`。③ `ViewerSwipeHints.Quarantine` 改「松手标记待删」，查看器 `onDeleteEntry` 改 `stageDelete` —— **用户 21:1x 明确拍板推翻 r304「松手即删、不加确认」**。不碰 P0-6（spec 268 否决）、不改 DELETE/MOVE 实现。
+
+**TDD / 产物**：+5 条 `StagedDeleteStateTest` ⇒ 首跑 **982/1/0/8** 挂 `FontSizeTokenTest`（角标误用字面量 `10.sp`，违反「字号走 LqFont 八档」）⇒ 改 `LqFont.Micro` 后转绿 **982/0/0/8**。`aapt2` **291/0.54.43**、18 dex 最高 **`AlbumViewScreenKt` 244**（<255）。`两清-r358-隔离区批删延迟提交-0.54.43.apk`（71,010,439 B，md5 `9516cdb4052d7630fede38323d4e2d5e`；旧包不删）。
+
+**设备**：模拟器 291 浅+深双主题**只读**验页面渲染 —— 顶栏 / 两行说明文字 / 空态占位逐像素一致（第一行墨迹 1011px、左 54–55px）、新文案生效、无压字裁切、FATAL/ANR **0**、主题还原 `LIGHT`；两台均装 291（**真机只装机未点 UI**）。
+
+**如实标注**：① **一次 DELETE 都没发**，逐条真删行为无设备证据（红线「模拟器只许 PROPFIND」+ 真机未授权）；② 待删条 / 红角标 / 提交确认框无设备截图 —— 模拟器隔离区 PROPFIND 指向 mock `10.0.2.2:8645` 且未运行（**当场重量推翻旧文档「模拟器连真 NAS 有 2126 项」**），隔离区空态、无条目可勾，按拍板边界也没点按钮 ⇒ 只有单测 + 静态证据，**待用户在真机手动验**；③ 提交仍逐条串行，中途杀进程会留「删一半」；失败项明细 / 重试入口本轮未补。
+
+**红线**：不 cat `liangqing-nas.xml`；模拟器未点执行 / 隔离 / 清空 / 删除；真机只装机未点 UI；模拟器未 wipe；临时脚本已删、`.shots` gitignore。

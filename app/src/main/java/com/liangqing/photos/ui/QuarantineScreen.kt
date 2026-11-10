@@ -3,6 +3,7 @@ package com.liangqing.photos.ui
 import android.app.Activity
 import android.app.Application
 import android.graphics.Bitmap
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -62,6 +64,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.tabula.v3.ui.theme.LqColor
+import com.tabula.v3.ui.theme.LqFont
 
 /** 手机端恢复请求的 requestCode（系统弹窗自己完成，这里不读结果）。 */
 const val PHONE_RESTORE_REQUEST = 4021
@@ -80,10 +83,11 @@ fun QuarantineScreen(onBack: () -> Unit) {
     // r267：「去手机端恢复」要查 MediaStore 全表，放进协程而不是点击回调的 UI 线程。
     val restoreScope = rememberCoroutineScope()
 
-    var confirmDelete by remember { mutableStateOf(false) }
+    // r358 / P1-4：批量删除与查看器上滑都只「标记待删」（零网络请求），
+    // 只有点「提交」并确认 / 离开页面才真正逐条 WebDAV DELETE。
+    var confirmSubmit by remember { mutableStateOf(false) }
     var viewing by remember { mutableStateOf<QuarantinedItem?>(null) }
     var viewingRect by remember { mutableStateOf(com.tabula.v3.ui.components.SourceRect()) }
-    var pendingDelete by remember { mutableStateOf<List<QuarantinedItem>>(emptyList()) }
     // r304：查看器里上滑删除 / 下滑还原掉的条目，先从查看器序列里摘除 ——
     // 远端 MOVE/DELETE 有往返，listing 刷新前不能让画面停在已处置的那张上。
     var viewerRemovedKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -91,6 +95,16 @@ fun QuarantineScreen(onBack: () -> Unit) {
     val frames = remember { androidx.compose.runtime.mutableStateMapOf<String, Bitmap>() }
 
     LaunchedEffect(Unit) { vm.refresh() }
+
+    // r358 / P1-4（用户 21:1x 拍板）：离开页面必须提交待删队列，不能静默取消。
+    // VM 是 Activity 级 owner（MainActivity 无 NavHost），提交协程能跑完。
+    // 这个 BackHandler 注册在 CollectionScreen 之前 ⇒ 多选态由外壳内层
+    // BackHandler(enabled=selectionMode) 优先消费（先退多选），非多选态才轮到这里。
+    val leave: () -> Unit = {
+        vm.leaveWithCommit()
+        onBack()
+    }
+    BackHandler(enabled = true) { leave() }
 
     // 下拉刷新：重新 PROPFIND 隔离区。带最短停留，避免本地几十毫秒返回后指示器一闪而过。
     // 圈要转到 PROPFIND 真结束才收：refresh 内部是 launch 不挂起（r150 在 NAS 四清单
@@ -108,7 +122,7 @@ fun QuarantineScreen(onBack: () -> Unit) {
     Box(Modifier.fillMaxSize()) {
     CollectionScreen(
         title = "NAS 隔离区",
-        subtitle = "被同步删除的照片会先搬到这里。还原 = 搬回原路径；删除 = 永久删除，无法撤销。",
+        subtitle = "被同步删除的照片会先搬到这里。还原 = 搬回原路径；删除 = 先标记待删，提交后永久删除且无法撤销。",
         entries = remember(items) {
             items.map { item ->
                 CollectionEntry(
@@ -130,12 +144,37 @@ fun QuarantineScreen(onBack: () -> Unit) {
             vm.state is QuarantineUiState.Failed -> "失败：${(vm.state as QuarantineUiState.Failed).message}"
             else -> "隔离区是空的。"
         },
-        onBack = onBack,
+        onBack = leave,
         // 下拉刷新 = 真的重新拉一遍隔离区清单（PROPFIND），不是重画旧列表。
         onRefresh = quarantineRefresh.second,
         refreshing = quarantineRefresh.first,
         onOpen = { id, rect -> viewing = byId[id]; viewingRect = rect },
         notice = {
+            if (!vm.staged.isEmpty) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = PageInsets.CONTENT_HORIZONTAL, vertical = 4.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(MaterialTheme.colorScheme.errorContainer)
+                        .padding(horizontal = 10.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "${vm.staged.size} 项待删除 · 提交后无法恢复",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        maxLines = 1,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = { vm.cancelStaged() }) {
+                        Text("撤销", color = MaterialTheme.colorScheme.onErrorContainer)
+                    }
+                    TextButton(onClick = { confirmSubmit = true }) {
+                        Text("提交", color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
             vm.lastActionMessage?.let { message ->
                 Text(
                     message,
@@ -189,16 +228,31 @@ fun QuarantineScreen(onBack: () -> Unit) {
                 label = "删除",
                 tint = com.tabula.v3.ui.theme.TabulaColors.DangerRed,
                 onClick = {
-                    if (picked.isNotEmpty() && !vm.working) {
-                        pendingDelete = picked
-                        confirmDelete = true
-                    }
+                    // r358：只标记待删，零网络请求；提交 / 离开页面才真删。
+                    if (picked.isNotEmpty() && !vm.working) vm.stageDelete(picked)
                 }
             )
         },
         thumbnail = { entry, thumbModifier ->
             byId[entry.id]?.let { item ->
-                QuarantineThumbnail(item, vm, thumbModifier) { bitmap -> frames[item.path.value] = bitmap }
+                Box(modifier = thumbModifier) {
+                    QuarantineThumbnail(item, vm, Modifier.fillMaxSize()) { bitmap -> frames[item.path.value] = bitmap }
+                    // r358：待删项仍留在宫格里，用红角标标出来；提交后才从清单摘除。
+                    if (vm.isStaged(entry.id)) {
+                        Text(
+                            "待删",
+                            color = Color.White,
+                            fontSize = LqFont.Micro,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(4.dp)
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(MaterialTheme.colorScheme.error)
+                                .padding(horizontal = 5.dp, vertical = 2.dp)
+                        )
+                    }
+                }
             }
         }
     )
@@ -231,15 +285,14 @@ fun QuarantineScreen(onBack: () -> Unit) {
                 }
             ),
             onDismiss = { viewing = null },
-            // r304（用户 2026-11-09 拍板）：上滑 = 彻底删除、下滑 = 还原。
-            // ⚠️ 删除是**不可逆**的（NAS 上没有第二层回收站），用户明确选了「松手即删、
-            // 不加二次确认」—— 护栏只有 180px 阈值 + 红色提示条「松手彻底删除」。
-            // 以后要加确认框请先问用户，别按「批量删除有确认框」的直觉改回去。
+            // r358（用户 21:1x 拍板「纳入延迟提交」，明确推翻 r304 的「松手即删」）：
+            // 上滑只标记待删，与批量入口共用同一条提交链；仍从查看器序列摘除，
+            // 免得画面停在已标记的那一张上（宫格仍显示 + 红角标）。
             swipeHints = ViewerSwipeHints.Quarantine,
             onDeleteEntry = { entry ->
                 byId[entry.key]?.let { target ->
                     if (!vm.working) {
-                        vm.deleteMany(listOf(target))
+                        vm.stageDelete(listOf(target))
                         viewerRemovedKeys = viewerRemovedKeys + entry.key
                     }
                 }
@@ -255,19 +308,20 @@ fun QuarantineScreen(onBack: () -> Unit) {
         )
     }
 
-    if (confirmDelete) {
+    // r358：确认框移到「提交」这一步。标题复述总数；文案明确「提交后无法恢复」，
+    // 不写「已删除 · 撤销」—— DELETE 之后代码里没有任何撤销手段。
+    if (confirmSubmit) {
         AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text("永久删除 ${pendingDelete.size} 项？") },
-            text = { Text("这会从 NAS 隔离区里删掉文件，删掉后无法恢复；手机上的照片不受影响。") },
+            onDismissRequest = { confirmSubmit = false },
+            title = { Text("永久删除 ${vm.staged.size} 项？") },
+            text = { Text("提交后会从 NAS 隔离区逐条删除，删掉后无法恢复；手机上的照片不受影响。") },
             confirmButton = {
                 TextButton(onClick = {
-                    confirmDelete = false
-                    vm.deleteMany(pendingDelete)
-                    pendingDelete = emptyList()
-                }) { Text("确认删除", color = MaterialTheme.colorScheme.error) }
+                    confirmSubmit = false
+                    vm.commitStaged()
+                }) { Text("确认提交", color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("取消") } }
+            dismissButton = { TextButton(onClick = { confirmSubmit = false }) { Text("取消") } }
         )
     }
 
