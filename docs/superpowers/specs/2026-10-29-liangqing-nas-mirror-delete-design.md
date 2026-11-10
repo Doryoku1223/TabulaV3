@@ -7502,3 +7502,10 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - Top10：AlbumViewScreenKt 243、DeckScreenKt 236、DeckGalleryGridKt 223、MonthDrilldownPickerKt 214、CollectionScreenKt 211、SettingsScreenKt 209、CardStackKt 204、DuplicateListScreenKt 200、RecycleBinScreenKt 150、Compose 内部 TonalPalette 189。
 - 判读：自 r133-r141 DeckScreen 寄存器战役（242→234）与 r347/r349 拆分以来，**Top 榜已从「DeckScreen 一家独大 252-242」变为多页 200-243 均衡分布**；r364 新入口使 DeckGalleryGridKt 223 进榜（安全）。无逼近 255 项，无需手术。
 - §0.1 寄存器行已更新为分布口径。零代码未出货（r313 先例）。
+
+## 373（2026-11-11）r373 / 警告复查：冗余安全调用清理（296/0.54.48 不变）
+
+- **全量编译警告复查**（对照 r207 定案清单）：过滤既定项后新增 4 处——DeckScreen 恒假守卫 ×3 + DuplicateListScreen 冗余 safe call ×1。
+- **修 1 处**：`DuplicateListScreen.keepBoth` 的 `current?.third?.key` → `current.third.key`——上一行 `current?.second ?: return` 数据流保证 current 非空（Kotlin 2.x 跨行推定），编译器实锤 safe call 冗余；修后编译零警告该处。
+- **3 处 DeckScreen 恒假守卫转专项不做**：`cleanupId == null || cleanupImages.isEmpty()`（:450/:500/:759），编译器只能实锤 `cleanupId` 非空（definite assignment），`cleanupImages.isEmpty()` 非静态可证——整段移除有行为风险；且在 236 寄存器高压区。定性需读 `resolveAlbumCleanupImages` 全链路，**转专项**（顺带可降寄存器）。
+- GATE PASS **999/0/0/8**、dex 最高 **243** 不变、FATAL/ANR 0。

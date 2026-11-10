@@ -293,7 +293,9 @@ fun DuplicateListScreen(
 
     fun keepBoth() {
         val keep = current?.second ?: return
-        val candidateKey = current?.third?.key ?: return
+        // r373：r372 警告复查——上一行 `?: return` 已保证 current 非空（否则早返回），
+        // 编译器实锤此处的 safe call 冗余；改为直取。
+        val candidateKey = current.third.key
         handledKeys = handledKeys + candidateKey
         // r248：持久化「两张都保留」——重开 App 这对不再回来；恢复走已处理记录页。
         handledStore.add(DuplicateHandledStore.pairId(keep.key, candidateKey), DuplicateHandledStore.DECISION_KEEP)
