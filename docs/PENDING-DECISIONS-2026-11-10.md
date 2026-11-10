@@ -2,7 +2,7 @@
 
 > **用途**：换 agent / 用户回来时，这一份就是「需要他点头的事」的唯一入口。
 > **整理口径**：不照抄 HANDOFF（它自承「历史数字只作历史」，且多处条目已被后续轮次销账却没改），逐条回 spec / HANDOFF 原文核对时间点。
-> **现状基线**：`287 / 0.54.39-liangqing`、GATE `973/0/0/8`、模拟器 287、真机仍 281（282–349 未装）。
+> **现状基线**：`288 / 0.54.40-liangqing`、GATE `973/0/0/8`、模拟器 288、真机仍 281（282–350 未装，真机离线）。
 > **✅ 已装技能**：WorkBuddy 用户级 `~/.workbuddy-ai/skills/` 补齐 6 个（karpathy-guidelines / ecc-android-kit / skill-vetter / xaction-tdd / android-native-dev / handoff）；项目级 `liangqing-dev`（主工作流）与 `liangqing-handoff`（自动发现转发）随 git 走、已加载；ZCode `.zcode/skills` 8 个、Qoder `.qoder-cn/skills` 15 个已盘点备用。
 > **⚠️ 红线**：本轮零代码、零版本、零 APK；`git status` 里 10 个 `docs/*-prototype*.html` 删除**未提交、去留待拍板**，commit 只 stage 指定文件，绝不用 `git add -A`。
 > **✅ 2026-11-10 r346 已执行三件**：① **A-1 / A9 q2 落地**（`onboardingBackground`/`onboardingSheet` 转发 `background`/`card`，深 `(0,0,0)` + `(28,28,30)`、浅 `(242,242,247)` + `(255,255,255)`，三页深浅各一遍实测，285/0.54.37，spec 346）；② **A-10 HTML 去留**：用户答「是我主动删的」⇒ 已按删除提交（`ba29881`）；③ **A-9 U2**：用户答「没有销账」⇒ **转待修，症状见下**。
