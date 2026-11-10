@@ -56,4 +56,13 @@ object PageInsets {
 
     /** r307 路线 A：抵消 [ARROW_BACK_GLYPH_INSET]，让可见笔画而非图标盒落在 20dp。 */
     val ARROW_BACK_OFFSET = (-4).dp
+
+    /**
+     * r374：Material `Rounded.Close` path 在 24dp viewport 中的两侧内缩（x=5..19）⇒ **5dp**，
+     * 比 [ARROW_BACK_GLYPH_INSET] 深 1dp（B9，用户拍板抵消）。
+     */
+    val CLOSE_GLYPH_INSET = 5.dp
+
+    /** r374（B9）：抵消 [CLOSE_GLYPH_INSET]，让选择模式 Close 的可见笔画与下方小字 20dp 对齐。 */
+    val CLOSE_OFFSET = (-5).dp
 }

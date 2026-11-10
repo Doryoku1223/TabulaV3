@@ -499,7 +499,14 @@ fun CollectionScreen(
                     selectionMode = false
                     selected = emptySet()
                 }) {
-                    Icon(Icons.Rounded.Close, "取消", tint = textColor, modifier = Modifier.size(24.dp))
+                    // r374（B9）：Rounded.Close path 两侧内缩 5dp，抵消后可见笔画与下方小字 20dp 对齐
+                    //（r307 只拍了非选择模式的 ArrowBack；本处经用户拍板同款处理）。
+                    Icon(
+                        Icons.Rounded.Close, "取消", tint = textColor,
+                        modifier = Modifier
+                            .size(24.dp)
+                            .offset(x = PageInsets.CLOSE_OFFSET)
+                    )
                 }
                 Text(
                     "已选 ${selected.size} 项",
