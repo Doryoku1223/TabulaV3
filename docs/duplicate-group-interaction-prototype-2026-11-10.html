@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>§0.4 #3 整组交互 · 现状 vs 提案（2026-11-10）</title>
+<style>
+  :root{--bg:#f2f2f7;--card:#fff;--line:#e5e5ea;--txt:#1a1a1a;--sub:#6b6b70;--red:#d70015;--green:#1a7f37;--gold:#b8860b}
+  *{box-sizing:border-box}
+  body{margin:0;padding:26px;background:var(--bg);color:var(--txt);font:14px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+  h1{font-size:21px;margin:0 0 6px}.lead{color:var(--sub);margin-bottom:16px}
+  .warn{background:#fff2f2;border:1px solid #ffb3b3;border-left:4px solid var(--red);padding:12px 16px;border-radius:8px;margin-bottom:20px}
+  .warn b{color:var(--red)}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+  .card h2{font-size:16px;margin:0 0 2px}.tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:10px;background:#eee;color:var(--sub);margin-bottom:12px}
+  .phone{border:1px solid #d8d8dc;border-radius:12px;background:#fafafa;min-height:340px;overflow:hidden;display:flex;flex-direction:column;margin-bottom:12px}
+  .top{padding:10px 12px;border-bottom:1px solid var(--line);background:#fff;font-weight:600;font-size:13px}
+  .mini{font-size:11px;color:var(--sub);font-weight:400}
+  .body{padding:12px;flex:1}
+  .pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .quad{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  .ph{aspect-ratio:1;border-radius:8px;background:linear-gradient(135deg,#cfd6dd,#aab6c2);position:relative;cursor:pointer;display:flex;align-items:flex-end;justify-content:center;padding-bottom:5px;font-size:11px;color:#fff;text-shadow:0 1px 2px #0006}
+  .ph:nth-child(2){background:linear-gradient(135deg,#d8c9b8,#b09a80)}
+  .ph:nth-child(3){background:linear-gradient(135deg,#b9cdd6,#8aa9b6)}
+  .ph:nth-child(4){background:linear-gradient(135deg,#c9c2d8,#9a8fb0)}
+  .ph.keep{outline:3px solid var(--green);outline-offset:-3px}
+  .ph.keep::after{content:"保留";position:absolute;top:4px;right:4px;background:var(--green);color:#fff;font-size:9px;padding:1px 5px;border-radius:4px}
+  .ph.del{opacity:.45}
+  .ph.del::after{content:"待删";position:absolute;top:4px;right:4px;background:var(--red);color:#fff;font-size:9px;padding:1px 5px;border-radius:4px}
+  .cap{text-align:center;font-size:11px;color:var(--sub);margin-top:6px}
+  .bar{padding:9px 12px;border-top:1px solid var(--line);background:#fff;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .bar .grow{flex:1;font-size:12px}
+  button{font:inherit;font-size:12px;padding:6px 11px;border-radius:8px;border:1px solid var(--line);background:#fff;cursor:pointer}
+  button:hover{border-color:#999}button.primary{background:var(--red);color:#fff;border-color:var(--red)}
+  button.ghost{background:#fff}button:disabled{opacity:.4;cursor:not-allowed}
+  .demo{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+  .state{font-size:12px;color:var(--sub);min-height:52px}.state b{color:var(--txt)}
+  table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:22px}
+  th,td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left;font-size:13px;vertical-align:top}
+  th{background:#f7f7f9;font-weight:600}tr:last-child td{border-bottom:none}
+  .no{color:var(--red);font-weight:600}.yes{color:var(--green);font-weight:600}
+  .foot{margin-top:18px;color:var(--sub);font-size:12px}
+</style>
+</head>
+<body>
+<h1>§0.4 #3「组内 &gt;2 张整组交互」— 现状 vs 提案</h1>
+<div class="lead">2026-11-10 · r359 方案轮 · 用户拍板「先出效果图再定」· 点下方按钮可走一遍两种交互</div>
+
+<div class="warn">
+<b>⚠️ 与 r240 旧拍板直接冲突：</b><code>spec:4391-4394</code> 您明确拍板「<b>两两对比</b>」+「<b>『一键清掉这些』整个下线</b>」。
+右侧提案的「勾 1 保留、其余全删」正是被下线的形态 ⇒ <b>要做必须您明确推翻 r240</b>，spec 里要写清旧拍板原文与推翻理由。
+本项目结构本质不同的牌堆页按 21:5x 拍板「只统一底层构件」，所以这里不改共用外壳。
+</div>
+
+<div class="grid">
+  <div class="card">
+    <h2>现状 · 两两配对逐对看</h2><span class="tag">r240 拍板形态</span>
+    <div class="phone">
+      <div class="top">重复照片清理 <span class="mini" id="t0">· 第 1 / 3 对</span></div>
+      <div class="body">
+        <div class="pair">
+          <div><div class="ph">A</div><div class="cap">基准张（保留）</div></div>
+          <div><div class="ph" id="p0">B</div><div class="cap" id="c0">候选 B</div></div>
+        </div>
+        <div class="cap" style="margin-top:14px">一组 4 张 → 展平成 3 对，逐对决定留/删/跳过</div>
+      </div>
+      <div class="bar">
+        <span class="grow">这组还剩 <b id="n0">3</b> 对要看</span>
+        <button onclick="s0('skip')">跳过</button>
+        <button onclick="s0('del')">删候选</button>
+      </div>
+    </div>
+    <div class="demo"><button onclick="reset0()">重置演示</button></div>
+    <div class="state" id="s0">点「跳过 / 删候选」走完 3 对。<b>每张候选都要单独看一次</b>，连拍 8 张就是 7 对。</div>
+  </div>
+
+  <div class="card">
+    <h2>提案 · 整组 N 张勾 1 保留</h2><span class="tag">需推翻 r240</span>
+    <div class="phone">
+      <div class="top">重复照片清理 <span class="mini">· 第 1 组 · 4 张</span></div>
+      <div class="body">
+        <div class="quad" id="quad"></div>
+        <div class="cap" style="margin-top:10px">点任意一张设为「保留」，其余自动标为待删</div>
+      </div>
+      <div class="bar">
+        <span class="grow" id="g1">请先选一张保留</span>
+        <button class="primary" id="b1" disabled onclick="commit1()">删其余 3 张</button>
+      </div>
+    </div>
+    <div class="demo"><button onclick="reset1()">重置演示</button></div>
+    <div class="state" id="s1">一次看全组、一次决定。<b>但「一键清掉这些」正是 r240 下线的形态</b> —— 误选保留张的代价从「一对」放大到「一组」。</div>
+  </div>
+</div>
+
+<table>
+  <tr><th>维度</th><th>现状（两两配对）</th><th>提案（整组批次）</th></tr>
+  <tr><td>一组 4 张的操作次数</td><td>3 次逐对决定</td><td class="yes">1 次</td></tr>
+  <tr><td>误操作影响面</td><td class="yes">只影响当前 1 对</td><td class="no">整组 3 张一起删</td></tr>
+  <tr><td>与 r240</td><td>一致（用户拍板）</td><td class="no">冲突，须明确推翻</td></tr>
+  <tr><td>改动落点</td><td>—</td><td><code>DuplicateListScreen.kt:253-275</code>（pairKeys/cursorIndex）、<code>SimilarPairPolicy.kt:57-60</code>、删除链路、效果图</td></tr>
+  <tr><td>代价 / 回归</td><td>—</td><td>1–2 轮；删除链路全回归；跨页一致性盘点（牌堆 / 重复清单 / 回收站）</td></tr>
+  <tr><td>建议</td><td colspan="2"><b>推荐维持 r240</b>：没有实测证据表明大组配对真的难用，推翻自己刚拍过的板成本高；若您觉得连拍组确实烦，再选「推翻重做」。</td></tr>
+</table>
+
+<div class="foot">
+源码核对：<code>DuplicateListScreen.kt:253-275</code>（组经 pairKeys 展平成 (keep,candidate) 对、cursorIndex 逐对呈现）、
+<code>SimilarPairPolicy.kt:57-60</code>（基准张 + 其余各配一对）、<code>TopBar.kt:204-214</code>（牌堆入口）。<br>
+本图零代码、零版本；仅用于拍板，不代表已决定推翻 r240。
+</div>
+
+<script>
+let i0=0; const cand=['B','C','D'];
+function reset0(){i0=0;document.getElementById('p0').textContent='B';document.getElementById('c0').textContent='候选 B';document.getElementById('t0').textContent='· 第 1 / 3 对';document.getElementById('n0').textContent='3';document.getElementById('s0').innerHTML='点「跳过 / 删候选」走完 3 对。<b>每张候选都要单独看一次</b>，连拍 8 张就是 7 对。';}
+function s0(a){ if(i0>=3){document.getElementById('s0').innerHTML='<b>这组已看完</b>，进入下一组。4 张共 3 次操作。';return;} i0++;
+ if(i0>=3){document.getElementById('t0').textContent='· 已完成';document.getElementById('n0').textContent='0';document.getElementById('s0').innerHTML='<b>这组已看完</b>（'+ (a==='del'?'最后一次删了候选':'最后一次跳过') +'）。4 张共 3 次操作，连拍 8 张就是 7 对。';return;}
+ document.getElementById('p0').textContent=cand[i0];document.getElementById('c0').textContent='候选 '+cand[i0];document.getElementById('t0').textContent='· 第 '+(i0+1)+' / 3 对';document.getElementById('n0').textContent=String(3-i0);
+ document.getElementById('s0').innerHTML='刚才<b>'+(a==='del'?'删了候选':'跳过')+'</b>，现在看第 '+(i0+1)+' 对（'+cand[i0]+'）。';}
+
+let keep=-1, done=false;
+function draw1(){const e=document.getElementById('quad');let h='';for(let i=0;i<4;i++){const L='ABCD'[i];let cls='ph';if(keep===i)cls+=' keep';else if(keep>=0&&!done)cls+=' del';h+='<div class="'+cls+'" onclick="pick1('+i+')">'+L+'</div>';}e.innerHTML=h;
+ const g=document.getElementById('g1'),b=document.getElementById('b1');
+ if(done){g.innerHTML='<b>已提交</b>：保留 '+ 'ABCD'[keep] +'，其余 3 张进回收站';b.disabled=true;b.textContent='已提交';}
+ else if(keep<0){g.textContent='请先选一张保留';b.disabled=true;b.textContent='删其余 3 张';}
+ else{g.innerHTML='保留 <b>'+'ABCD'[keep]+'</b>，其余 3 张待删（可释放约 12.4 MB）';b.disabled=false;b.textContent='删其余 3 张';}}
+function pick1(i){if(done)return;keep=i;draw1();document.getElementById('s1').innerHTML='已选 <b>'+'ABCD'[i]+'</b> 为保留张。点「删其余 3 张」才真正执行（走现有可撤销软删链路）。';}
+function commit1(){done=true;draw1();document.getElementById('s1').innerHTML='<b>一次提交完成</b>。好处是操作次数少；风险是<b>误选保留张会一次删掉 3 张</b> —— 这正是 r240 下线「一键清掉这些」的理由。';}
+function reset1(){keep=-1;done=false;draw1();document.getElementById('s1').innerHTML='一次看全组、一次决定。<b>但「一键清掉这些」正是 r240 下线的形态</b> —— 误选保留张的代价从「一对」放大到「一组」。';}
+reset1();
+</script>
+</body>
+</html>
