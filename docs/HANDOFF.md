@@ -63,7 +63,7 @@
 > 版本：**`versionCode = 293`，`versionName = "0.54.45-liangqing"`**（`aapt2 dump badging` 包内实测）· 最新包 `两清-r361-精确年份筛选-0.54.45.apk`（69,471,641 B，md5 `c0b0d7de4e4814df2ae8e25144aeb9a5`）
 > 单测基线：**991 tests / 0 failures / 0 errors / 8 skipped**（r361 新增 5 条 `CollectionFiltersTest`：精确年份只收该年 / 未知时间不参与 / 与其它维度按 AND / `availableYears` 去重降序且跳过未知 / `year` 使 `isActive` 为真且重置清空；986 + 5 = 991）· spec 已追加到 **第 361 条**
 > dex 寄存器（每轮出货前重跑 dexdump，别引用旧值；**口径是 dexdump 打印的原值**）：**最高 `AlbumViewScreenKt` 243**（距离 255 余 12，r361 18 dex 全量重跑）、`DeckScreenKt` 234、`CollectionScreenKt` 211、`RecycleBinScreenKt` 150、`JustifiedNoteTextKt` 81、`JustifySpacing` 20、`LqColor` 9、`PageInsets` 4
-> dex 体量口径（**r296 起统一**）：`classes*.dex` 里 `Class descriptor` 行计数 + 各 dex 字节合计 ⇒ **r318 = 29,962 类**（r312/r317 两波死码清理后自 r298 的 30,049 降 87）。⚠️ 历史条目写的「28,7xx 类 / 233,69x,xxx 字节」是另一套口径，**别再混用**
+> dex 体量口径（**r296 起统一**）：`classes*.dex` 里 `Class descriptor` 行计数 + 各 dex 字节合计 ⇒ **r371 实量 = 30,051 类 / 214,244 方法 / 67,233,420 字节**（18 dex；r362–r364 新功能净增 +89 类自 r318 的 29,962，**方法数口径 r371 起建立**，此后每轮出货可对比）。⚠️ 历史条目写的「28,7xx 类 / 233,69x,xxx 字节」是另一套口径，**别再混用**
 > 设备：**真机 Xiaomi 14（23127PN0CC / Android 16）= 293 / 0.54.45-liangqing**、**模拟器 `tdashcam_phone` = 293**（2026-11-10 22:3x `dumpsys package` 实测，两台都装成功）。⚠️ 本轮真机**只装机未点 UI**；模拟器完成浅+深双主题筛选面板验收后**进程退出**，`adb devices` 收尾时只剩真机。⚠️ 真机 px/dp 从 `wm density` 实读（真机 480 ⇒ 3.0，模拟器 420 ⇒ 2.625）。⚠️ PowerShell 下 adb daemon 每次调用都被重启 ⇒ 单条命令内 `kill-server/start-server` + 等 14s + 显式 connect，并把 SDK `platform-tools` 插到 PATH 最前。
 > mock NAS：`node tools/mock-nas/server.mjs 8645`（判死活必须 `curl --noproxy '*'`，本机有 `HTTP_PROXY`）；宿主 `com.tdashcam.studio` 按 §9.1 禁用。
 
@@ -1378,6 +1378,12 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
 - UI 开开关 → JOB #u0a218/13（7 天周期）→ `cmd jobscheduler run -f` 强制执行 ⇒ **Worker 完整跑通**：`weekly_last_notified_week=2966` 持久化（四闸决策+检测全过）+ 渠道 lastUpdate 时间戳实锤 post 调用。
 - ⚠️ 通知抽屉未目视到（模拟器系统侧疑似静默抑制；App 路径无异常——prefs 写入证明 notify 正常返回）→ **真机复验通知可见性**列入待验。
 - 开关恢复默认关（job 同步取消）。零代码未出货。spec 369。
+
+## 13. 交接时的即时状态（2026-11-11 03:4x · **r371 夜间轮 9（docs only）· 296/0.54.48 不变**）
+
+**✅ r371（夜间轮 9，2026-11-11 03:4x）：dex 方法数基线建立（docs only）**
+- 用户问「函数是不是有增长？」⇒ 当场 18 dex 实量：**30,051 类 / 214,244 方法 / 67,233,420 字节**。类数自 r318 净增 +89（~0.3%）= r342–r364 新功能的正常迭代节奏，非膨胀（r368 普查零新死码佐证）。
+- **方法数口径 r371 起建立**（历史从未量过），§0.1 体量行已更新，此后每轮可对比。零代码未出货。spec 371。
 
 ## 13. 交接时的即时状态（2026-11-11 02:4x · **r368 夜间轮 6（docs only）· 296/0.54.48 不变**）
 
