@@ -1702,10 +1702,10 @@ private fun PhotoGridItem(
                     if (!isSelectionMode) {
                         // 长按进入多选模式
                         onLongPress()
-                    } else if (onSetCover != null) {
-                        // 多选模式下长按可以设置封面（可选）
-                        showCoverMenu = true
                     }
+                    // r339：移除「多选模式长按设封面」分支——r292 起拖选处理器在多选模式
+                    // 消费 down，该分支本就不可达；r334 门控不再吃 down 后它会在拖选
+                    // 起手时误弹封面菜单。多选中的长按现在只属于拖选起手。
                 }
             )
     ) {

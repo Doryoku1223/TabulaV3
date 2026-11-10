@@ -161,7 +161,7 @@ fun <T> Modifier.gridDragHandlerString(
     val edgeScrollPx = with(LocalDensity.current) { 64.dp.toPx() }
     val maxScrollPx = with(LocalDensity.current) { 18.dp.toPx() }
 
-    if (isSelectionMode && autoScrollBy != null) {
+    if (autoScrollBy != null) {
         // r335：拖选中手指停在上/下边缘时自动续滚并补选新露出的格子
         //（r293 从四清单 DragAutoScroll 移植——相册/回收站此前没有这套，
         // 长拖只能选中一屏内的格子，用户报障「只能抬手重新滑动」）。
@@ -178,56 +178,56 @@ fun <T> Modifier.gridDragHandlerString(
         }
     }
 
-    return if (isSelectionMode) {
-        this
-            .onGloballyPositioned { coordinates ->
-                dragSelectState.registerGridPosition(coordinates.positionInWindow())
-            }
-            .pointerInput(dragSelectState, isSelectionMode) {
-                awaitEachGesture {
-                    // r333/r334（用户报障整体修复）：选择模式下必须能**自由滚动**。
-                    // 长按门控：普通滑动（超时内移动/抬起）= 不消费，交给网格自己滚；
-                    // 停住超过 longPressTimeout 才升级拖选（r291「长按拖框」原设计）。
-                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                    val interrupted = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
-                        while (true) {
-                            val event = awaitPointerEvent(PointerEventPass.Initial)
-                            // 第二根手指落下 = 捏合缩放，不是拖选。
-                            if (event.changes.size > 1) break
-                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                            if (change.changedToUpIgnoreConsumed()) break
-                            if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) break
-                        }
-                        true
-                    }
-                    if (interrupted != null) return@awaitEachGesture
-
-                    dragSelectState.lastDragPos = down.position
-                    dragSelectState.onDragStart(down.position, haptic)
-                    dragSelectState.onDrag(down.position, haptic)
+    // r339（用户报障「第一次选中不成功」）：与四清单 MediaBrowser 对齐——手势处理器
+    // **常驻**，不再以 isSelectionMode 为挂载条件、也不进 pointerInput key。
+    // 旧写法（仅在多选时挂载 + key 带 isSelectionMode）下，第一次长按瓦片由瓦片自身
+    // onLongClick 进多选 ⇒ key 变化 ⇒ pointerInput 当场重启 ⇒ 正在进行的手势丢失，
+    // 后续拖动无人接收，只能抬手重来。常驻后长按门控贯穿整个手势：
+    // 普通滑动（超时内移动/抬起）= 不消费，交给网格自己滚；
+    // 停住超过 longPressTimeout 才升级拖选（r291「长按拖框」原设计）。
+    return this
+        .onGloballyPositioned { coordinates ->
+            dragSelectState.registerGridPosition(coordinates.positionInWindow())
+        }
+        .pointerInput(dragSelectState) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                val interrupted = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
-                        val changes = event.changes.firstOrNull() ?: break
-                        if (!changes.pressed) break
-                        // 只消费真正超过 slop 的移动（挡住滚动、接管拖选），
-                        // 轻点让 up 完整落到瓦片的 combinedClickable（选择模式单击 = 勾选/取消）。
-                        if ((changes.position - down.position).getDistance() > viewConfiguration.touchSlop) {
-                            changes.consume()
-                        }
-                        dragSelectState.lastDragPos = changes.position
-                        dragSelectState.autoScrollSpeed = DragAutoScroll.speedFor(
-                            changes.position.y, size.height.toFloat(), edgeScrollPx, maxScrollPx
-                        )
-                        dragSelectState.onDrag(changes.position, haptic)
+                        // 第二根手指落下 = 捏合缩放，不是拖选。
+                        if (event.changes.size > 1) break
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if (change.changedToUpIgnoreConsumed()) break
+                        if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) break
                     }
-                    dragSelectState.onDragEnd()
-                    dragSelectState.autoScrollSpeed = 0f
-                    dragSelectState.lastDragPos = null
+                    true
                 }
+                if (interrupted != null) return@awaitEachGesture
+
+                dragSelectState.lastDragPos = down.position
+                dragSelectState.onDragStart(down.position, haptic)
+                dragSelectState.onDrag(down.position, haptic)
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    val changes = event.changes.firstOrNull() ?: break
+                    if (!changes.pressed) break
+                    // 只消费真正超过 slop 的移动（挡住滚动、接管拖选），
+                    // 轻点让 up 完整落到瓦片的 combinedClickable（选择模式单击 = 勾选/取消）。
+                    if ((changes.position - down.position).getDistance() > viewConfiguration.touchSlop) {
+                        changes.consume()
+                    }
+                    dragSelectState.lastDragPos = changes.position
+                    dragSelectState.autoScrollSpeed = DragAutoScroll.speedFor(
+                        changes.position.y, size.height.toFloat(), edgeScrollPx, maxScrollPx
+                    )
+                    dragSelectState.onDrag(changes.position, haptic)
+                }
+                dragSelectState.onDragEnd()
+                dragSelectState.autoScrollSpeed = 0f
+                dragSelectState.lastDragPos = null
             }
-    } else {
-        this
-    }
+        }
 }
 
 fun <T> Modifier.itemDragReceiverString(
