@@ -432,6 +432,16 @@ fun CollectionScreen(
         }
     }
     val monthKeys = remember(displayTimes) { CollectionViewInfo.monthKeys(displayTimes) }
+    // r351（跨页一致性）：r350 已把浏览页 AlbumViewScreen 的轨道闸门从「月份数 ≥ 3」改成
+    // 「能不能滚」，这里（四清单 + 隔离区共用外壳）漏改。两处调用的是同一个 MonthTimelineRail，
+    // onScrub 也是 scrubTarget(frac, displayItems.size) 按位置比例跳 index，药丸只报该位置的月份，
+    // 所以「跨几个月」跟轨道该不该出现毫无关系。列表模式沿用 r350 口径：gridState 无布局 ⇒ 不显示。
+    val railAvailable by remember {
+        derivedStateOf {
+            val info = gridState.layoutInfo
+            info.totalItemsCount > info.visibleItemsInfo.size
+        }
+    }
     val topInfo = if (scrollInfoVisible) {
         CollectionViewInfo.topInfoText(displayTimes.getOrNull(firstVisibleIndex))
     } else null
@@ -665,8 +675,9 @@ fun CollectionScreen(
                 }
 
                 // r294：与手机图集页同款右缘月度时间轴（复用既有构件，不新造轮子）。
-                // 月份数 < 3 或多选态不显示；远端条目没有地点，药丸只报「年月 + 项数」。
-                if (!selectionMode && monthKeys.size >= 3) {
+                // r351：闸门由「月份数 ≥ 3」改成「能不能滚」（见 railAvailable），与 r350 的
+                // AlbumViewScreen 对齐；多选态仍不显示；远端条目没有地点，药丸只报「年月 + 项数」。
+                if (!selectionMode && railAvailable) {
                     MonthTimelineRail(
                         onScrub = { frac ->
                             val target = CollectionViewInfo.scrubTarget(frac, displayItems.size)

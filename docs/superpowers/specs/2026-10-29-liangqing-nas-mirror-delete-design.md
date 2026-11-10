@@ -7195,3 +7195,26 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **修法（下一手，①②一起做才有效）**：① **收尾改为「播完一遍」**——`MotionPhotoPlayer` 增 `onPrepared(durationMs)` / `onCompletion` 回调，查看器在 prepared 后才起计时（`max(2500, duration+300)`）或直接 `onCompletion` 收尾；长按路径（`isPressing`）不受影响。② **预准备或「准备中」态**——点开查看器就 prepare 会受 `TextureView isOpaque=false` 覆盖 HDR 的限制，更稳的是点 LIVE 后先显示「准备中」胶囊，`onPrepared` 再变黄并起计时。③ 顺带把 `setOnErrorListener { _, _, _ -> true }` 改成记录 `what/extra` 的日志（当前静默吞错，-38/-19 无法定位）。
 - **验收判据**：点 LIVE 后**可见视频帧持续 ≥ 视频时长**（9 KB 探针约 1 s，`bounce.mp4` 2.3 s），超时/松手后回静态图；长按路径同样成立；FATAL/ANR 0；`gfxinfo` 无新增 jank 不强制。
 - **未做**：没改任何 Kotlin（不交半改的包）、没跑 gate、没抬版本；模拟器仍 288。下一手直接从「修法 ①」开工。
+
+
+---
+
+## 351（2026-11-10）r351 / 集合页滚动条闸门与 r350 对齐 + 真机非破坏性复测（289/0.54.41-liangqing）
+
+**来路**：用户「这个项目回来了，我手机打开无线调试了，请仔细阅读交接文档接着干」。两问一次拍板：① 授权**非破坏性**真机复测（不删照片 / 不清空 / 不隔离 / 不改系统授权结果）；② 下一项 = **r351 集合页闸门对齐**。
+
+**接手当场重量**：真机 `dumpsys package` 实测**已是 288**（`lastUpdateTime=2026-11-10 15:46:08`），文档「真机仍 281、282–350 未装」作废 ⇒ 补装 288 直接销账，本轮改补 289。`master` 领先 origin 423 提交，无需 pull。
+
+**改动①（主体，跨页一致性硬规矩）**：核实 `CollectionScreen.kt:669` 与 `AlbumViewScreen.kt:1464` 调用的是**同一个** `MonthTimelineRail`，且 `CollectionScreen.onScrub` 也是 `CollectionViewInfo.scrubTarget(frac, displayItems.size)` 按位置比例跳 index（药丸只报该位置的月份）⇒ `monthKeys.size >= 3` 确是与 r350 同源的 r278 遗留闸门。改为 `railAvailable = derivedStateOf { gridState.layoutInfo.totalItemsCount > visibleItemsInfo.size }`，列表模式沿用 r350 口径（gridState 无布局 ⇒ 不显示）。**不碰删除语义 / NAS / 闸门之外任何逻辑**。
+
+**改动②（门禁红灯附带）**：首次全量门禁 BUILD FAILED，`AlbumUsageTrackerResetTest`「前置：应读到手动锁」挂。根因是种子把 `manualLocks` 过期时间硬编码成 `1794308108000` = **2026-11-10 18:55**，而 `hasAnyManualOrderLock()` 判 `it > now` —— 到点后恒 false，是**定时炸弹**，与本轮 UI 改动无关。改成相对 `System.currentTimeMillis()`（锁 +1 天、记录 -1/-2/-3 小时）消除时间依赖；已 grep 其它硬编码时间戳，均作固定日期输入、不参与 `> now` 判定，未扩大改动。
+
+**门禁 / 产物**：`BUILD SUCCESSFUL`、XML 聚合 **973/0/0/8**（未加新测试）、`aapt2` **289 / 0.54.41-liangqing**、`两清-r351-集合页滚动条闸门对齐-0.54.41.apk`（**69,406,105 B**，md5 `aa344292cdb2b463d30da5909ddc24e3`）。`lq_ship.py` 18 dex：最高 **`AlbumViewScreenKt` 244**（<255）、`CollectionScreenKt` 212。
+
+**设备**：模拟器 289 浅+深双主题 `lq_probe.py --page nas` 像素一致（小字第一行 1023px / 图标 1027px），FATAL/ANR **0**、主题还原 `LIGHT`；两台均装 289 并 `dumpsys` 核对。⚠️ 模拟器四清单 0 项熔断，**新闸门「单月但能滚」的正向效果未设备复现**，只有代码同构证据；真机 289 下 UI 未复测（息屏落锁屏，按承诺只点亮一次不解锁）。
+
+**真机 288 非破坏性复测**：第 10 项通知权限行完整通过（右值「未开启」→ 点击弹 `GrantPermissionsActivity` → 返回，未改授权结果）；第 4 项开「按月」分组滚到顶，组头「2026 年 11 月」左大标题 +「24 项」右小字灰（r320 锚定语义）；r350 滚动条在 17608 张 Camera 图集右缘可见；B8 ②「无封面图集」再次确认被真机推翻。⚠️ 第 7/9 项拖选四态与首拖：长按进多选正常（「已选 1 项」+ 选中圈 + 全选/取消），但 adb 两段式 swipe 模拟不了「按住不抬手连续拖」，留真人验；第 1 项真机删除属红线未做，第 2/3/5/6/8 项未验。
+
+**环境坑（换 agent 必读）**：PowerShell 工具下 **adb daemon 每次调用都被重启**、PATH 里是 scrcpy 的 adb ⇒ 用 SDK 绝对路径，且所有设备操作放进**单条命令**（`kill-server → start-server → 等 12s → mdns 解析 IP:端口 → connect → 后续 adb`）；`bash gate.sh` 被安全策略拒绝（不允许派生非 PowerShell shell），改用 `& .\gradlew.bat :app:testDebugUnitTest :app:assembleDebug --rerun-tasks --console=plain` + python 聚合 XML。
+
+**红线**：真机未删任何照片 / 未清空 / 未隔离 / 未还原 / 未改系统授权结果；未 cat `liangqing-nas.xml`；模拟器未 `-wipe-data`；手机息屏落锁屏后不尝试解锁。

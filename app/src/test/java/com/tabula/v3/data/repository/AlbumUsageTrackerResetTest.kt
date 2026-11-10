@@ -25,18 +25,24 @@ class AlbumUsageTrackerResetTest {
     private val context: Application
         get() = ApplicationProvider.getApplicationContext()
 
-    /** 直接写文件播种，避免 recordUsage 的异步写盘和本测试的同步写盘抢时序。 */
+    /**
+     * 直接写文件播种，避免 recordUsage 的异步写盘和本测试的同步写盘抢时序。
+     * r351：原来把时间戳硬编码成绝对毫秒值，`manualLocks` 的过期时间 1794308108000
+     * = 2026-11-10 18:55，而 `hasAnyManualOrderLock()` 判的是 `it > now` ⇒ 到点后前置断言恒挂，
+     * 是颗定时炸弹（本轮门禁首次踩到）。改成相对 now：锁在未来一天、记录在过去几小时。
+     */
     private fun seedUsageFile() {
+        val now = System.currentTimeMillis()
         val file = File(context.filesDir, "album_usage.json")
         file.writeText(
             """
             {
               "records": [
-                {"albumId": "C-家人", "timestamp": 1793708108000},
-                {"albumId": "B-旅行", "timestamp": 1793704508000},
-                {"albumId": "A-老照片", "timestamp": 1793697308000}
+                {"albumId": "C-家人", "timestamp": ${now - 3_600_000L}},
+                {"albumId": "B-旅行", "timestamp": ${now - 7_200_000L}},
+                {"albumId": "A-老照片", "timestamp": ${now - 10_800_000L}}
               ],
-              "manualLocks": {"C-家人": 1794308108000}
+              "manualLocks": {"C-家人": ${now + 86_400_000L}}
             }
             """.trimIndent()
         )

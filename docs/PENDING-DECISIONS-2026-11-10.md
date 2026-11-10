@@ -2,14 +2,14 @@
 
 > **用途**：换 agent / 用户回来时，这一份就是「需要他点头的事」的唯一入口。
 > **整理口径**：不照抄 HANDOFF（它自承「历史数字只作历史」，且多处条目已被后续轮次销账却没改），逐条回 spec / HANDOFF 原文核对时间点。
-> **现状基线**：`288 / 0.54.40-liangqing`、GATE `973/0/0/8`、模拟器 288、真机仍 281（282–350 未装，真机离线）。
+> **现状基线（r351 后复核）**：`289 / 0.54.41-liangqing`、GATE `973/0/0/8`、模拟器与真机均装 289、spec 351。✅ 真机 2026-11-10 19:0x 已连上无线调试（非离线）；补装 288 一项实测已销账（真机本来就是 288），本轮直接装 289。
 > **✅ 已装技能**：WorkBuddy 用户级 `~/.workbuddy-ai/skills/` 补齐 6 个（karpathy-guidelines / ecc-android-kit / skill-vetter / xaction-tdd / android-native-dev / handoff）；项目级 `liangqing-dev`（主工作流）与 `liangqing-handoff`（自动发现转发）随 git 走、已加载；ZCode `.zcode/skills` 8 个、Qoder `.qoder-cn/skills` 15 个已盘点备用。
 > **⚠️ 红线**：本轮（含 16:2x 复核）零代码、零版本、零 APK；工作区**干净**——10 个 `docs/*-prototype*.html` 已按用户「是我主动删的」提交删除（`ba29881`），不再有未提交的删除。
 > **✅ 2026-11-10 r346 已执行三件**：① **A-1 / A9 q2 落地**（`onboardingBackground`/`onboardingSheet` 转发 `background`/`card`，深 `(0,0,0)` + `(28,28,30)`、浅 `(242,242,247)` + `(255,255,255)`，三页深浅各一遍实测，285/0.54.37，spec 346）；② **A-10 HTML 去留**：用户答「是我主动删的」⇒ 已按删除提交（`ba29881`）；③ **A-9 U2**：用户答「没有销账」⇒ **转待修，症状见下**。
 > **✅ 2026-11-10 r348 已执行：D 组 5 处僵尸条目全部勘误**——逐条回 spec（253 / 299+302 / 304 / 334）核实后改掉 HANDOFF 正文与文首提示，本清单 D 组归零（详见第五节或与 HANDOFF 的既有做法一致）。零代码、零版本、零 APK、无新单测，故不改 GATE 计数。
 > **🔍 2026-11-10 10:5x 复核（r345 收尾）**：① 环境实跑 `lq_env.py check` ⇒ 模拟器 `284 / 0.54.36`、前台两清、LIGHT、FATAL/ANR 0，与基线一致；② D 组行号逐条 `sed -n` 抽查后发现**原行号整体偏 1–2 行**（HANDOFF 文首改过），已按现值重标，并**改以「可 grep 的锚点句」为主、行号为辅**——HANDOFF 每次改动行号都会漂；③ 复核后 **D-5 / D-6 已不存在**（r342/r343 已把 §12 的 G15 四选一与通知入口两行改掉）⇒ D 组 **7 → 5 处**。
 
-> **🔁 2026-11-10 16:2x 复核（r350 出货后，换 agent 重读）**：① `git log` 已到 `04d9d91`（r350 文档刷新）、`git status` **干净**、`versionCode 288 / 0.54.40-liangqing`、GATE 973/0/0/8、dex 最高 244；② 逐条回 spec 345–350 核对：r346 销 A9 q2 与 HTML 去留、r347/r349 是 U2 两刀（**用户明确「不销账」⇒ 待修非待拍板**）、r348 清 D 组、r350 修滚动条闸门 ⇒ **r345–r350 没有新增「需用户点头」项**；③ 技能复核：`~/.workbuddy-ai/skills/` 6 个、`~/.qoder-cn/skills` 15 个、`~/.zcode/skills` 8 个、项目 `.workbuddy/skills/liangqing-dev` + `.codebuddy/skills/liangqing-handoff` 全部在位；④ 修正本文件 5 处自身漂移（标题时间 / 红线仍写「HTML 未提交」/ A 组标题仍写 11 条 / E-1 补装版本仍写 284 / §八第 4 条仍指向 spec 344）。⑤ r350 自述「未做」的 `CollectionScreen.kt:669` 集合页旧闸门（`monthKeys.size >= 3`，与浏览页同一行改法）属**代码侧待办、非决策**，按跨页一致性硬规矩下一手可顺手对齐，不必问用户。**当前真实待拍板 = 9 条**，见第一节。
+> **🔁 2026-11-10 16:2x 复核（r350 出货后，换 agent 重读）**：① `git log` 已到 `04d9d91`（r350 文档刷新）、`git status` **干净**、`versionCode 288 / 0.54.40-liangqing`、GATE 973/0/0/8、dex 最高 244；② 逐条回 spec 345–350 核对：r346 销 A9 q2 与 HTML 去留、r347/r349 是 U2 两刀（**用户明确「不销账」⇒ 待修非待拍板**）、r348 清 D 组、r350 修滚动条闸门 ⇒ **r345–r350 没有新增「需用户点头」项**；③ 技能复核：`~/.workbuddy-ai/skills/` 6 个、`~/.qoder-cn/skills` 15 个、`~/.zcode/skills` 8 个、项目 `.workbuddy/skills/liangqing-dev` + `.codebuddy/skills/liangqing-handoff` 全部在位；④ 修正本文件 5 处自身漂移（标题时间 / 红线仍写「HTML 未提交」/ A 组标题仍写 11 条 / E-1 补装版本仍写 284 / §八第 4 条仍指向 spec 344）。⑤ r350 自述「未做」的 `CollectionScreen.kt:669` 集合页旧闸门（`monthKeys.size >= 3`，与浏览页同一行改法）属**代码侧待办、非决策**，**✅ r351 已对齐**（`monthKeys.size >= 3` → `railAvailable`，289/0.54.41，spec 351），此项销账。**当前真实待拍板 = 9 条**，见第一节。
 
 ---
 
