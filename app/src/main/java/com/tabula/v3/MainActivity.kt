@@ -407,6 +407,8 @@ fun TabulaApp(
     var currentBatchSize by remember { mutableIntStateOf(preferences.batchSize) }
     var currentTopBarMode by remember { mutableStateOf(preferences.topBarDisplayMode) }
     var showDeleteConfirm by remember { mutableStateOf(preferences.showDeleteConfirm) }
+    // r362：§0.4 #10 周提醒开关——必须是 Compose 状态（直读 prefs 不会触发重组，开关点了不动）。
+    var weeklyReminderEnabled by remember { mutableStateOf(preferences.weeklyReminderEnabled) }
     var showHdrBadges by remember { mutableStateOf(preferences.showHdrBadges) }
     var showMotionBadges by remember { mutableStateOf(preferences.showMotionBadges) }
     var showCardMetadata by remember { mutableStateOf(preferences.showCardMetadata) }
@@ -1583,6 +1585,15 @@ fun TabulaApp(
                 sourceImageDeletionStrategy = strategy
                 preferences.sourceImageDeletionStrategy = strategy
                 val message = if (strategy == SourceImageDeletionStrategy.ASK_EVERY_TIME) "归档提醒已开启" else "归档提醒已关闭"
+                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+            },
+            // r362：§0.4 #10 克制版周提醒——开关一变即重排/取消唯一任务（默认关）。
+            weeklyReminderEnabled = weeklyReminderEnabled,
+            onWeeklyReminderEnabledChange = { enabled ->
+                weeklyReminderEnabled = enabled
+                preferences.weeklyReminderEnabled = enabled
+                com.tabula.v3.notify.WeeklyReminderScheduler.apply(context, enabled)
+                val message = if (enabled) "每周重复提醒已开启（仅在有疑似重复时提醒）" else "每周重复提醒已关闭"
                 Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
             },
             onNavigateBack = { currentScreen = AppScreen.SETTINGS }

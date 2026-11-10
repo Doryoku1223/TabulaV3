@@ -273,6 +273,19 @@ class AppPreferences(context: Context) {
         set(value) = prefs.edit().putInt(KEY_LAST_KNOWN_IMAGE_COUNT, value).apply()
 
     /**
+     * r362：§0.4 #10 克制版周提醒开关——**默认关**（用户 2026-11-10 21:4x 拍板口径）。
+     * 只有用户显式打开才有每周一次的打扰资格。
+     */
+    var weeklyReminderEnabled: Boolean
+        get() = prefs.getBoolean(KEY_WEEKLY_REMINDER_ENABLED, false)
+        set(value) = prefs.edit().putBoolean(KEY_WEEKLY_REMINDER_ENABLED, value).apply()
+
+    /** 上次发出周提醒时的滚动周序号（0 = 从未提醒过）。 */
+    var weeklyLastNotifiedWeek: Long
+        get() = prefs.getLong(KEY_WEEKLY_LAST_NOTIFIED_WEEK, 0L)
+        set(value) = prefs.edit().putLong(KEY_WEEKLY_LAST_NOTIFIED_WEEK, value).apply()
+
+    /**
      * 流体云（灵动岛）功能开关
      */
     var fluidCloudEnabled: Boolean
@@ -1178,6 +1191,10 @@ class AppPreferences(context: Context) {
         private const val KEY_CURRENT_CLEANUP_ALBUM_ID = "current_cleanup_album_id"
         private const val KEY_COMPLETED_CLEANUP_ALBUMS = "completed_cleanup_albums"
         private const val KEY_ALBUM_CLEANUP_DISPLAY_MODE = "album_cleanup_display_mode"
+
+        // r362：§0.4 #10 克制版周提醒（默认关；有疑似重复才提醒；一周最多一条）。
+        private const val KEY_WEEKLY_REMINDER_ENABLED = "weekly_reminder_enabled"
+        private const val KEY_WEEKLY_LAST_NOTIFIED_WEEK = "weekly_last_notified_week"
 
         const val DEFAULT_BATCH_SIZE = 15
         const val DEFAULT_TAGS_PER_ROW = 7

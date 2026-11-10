@@ -7428,3 +7428,11 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 **如实标注**：① 模拟器探针只有 2026 一个年份 ⇒ **跨年份多选项与「选早年→结果数变化」无设备证据**，只有 `availableYears` 单测；② 模拟器在双主题验收完成后**再次进程退出**（`-no-window -gpu guest` 亦 exit 1、无 emulator 进程、截图 zlib 截断），r360 欠的「点段直达」二次补验仍被环境阻断，继续留白；③ `year` 与 `time` 按 AND 叠加（「今年 + 2023 年」结果为空是正常语义，不是 bug）。
 
 **交接**：用户本轮明确要换 agent ⇒ HANDOFF 文首所有过时数字订正（含 §4「当前」288→293、§0.1「现在在哪」281→293）、快照重写、§8 队列指到 **r362**、PENDING A-5 销账、MEMORY / 日报同步。历史轮次「来路」段旧数字属真实历史，未改。
+
+## 362（2026-11-10）r362 / §0.4 #10 克制版周提醒（294/0.54.46-liangqing）
+
+- **口径**（r359 拍板③）：有疑似重复才提醒 + 默认关 + 可关 + 一周最多一条。
+- **实现**：① 纯决策函数 `WeeklyReminder`（四闸 AND：开关/有重复/权限/滚动周序号推进；+8 单测）；② `AppPreferences` 两键（`weekly_reminder_enabled` 默认 false + `weekly_last_notified_week`）；③ `WeeklyReminderWorker`（CoroutineWorker：检测走 `SimilarGroupDetector` dHash 缓存不解码，失败归「没有」绝不打扰；组数入通知文案）；④ 通知复用 r243「重复照片识别」渠道（`HashBackfillNotifier.CHANNEL_ID`/`ensureChannel` 放开 internal，独立 id 3620）；⑤ `WeeklyReminderScheduler`（7 天 PeriodicWork，开关一变即 apply/cancel）；⑥ 提醒设置页新增「每周重复提醒」开关节。
+- **🐛 自测实锤修一真 bug**：MainActivity 接线首版直读 `preferences.weeklyReminderEnabled`（非 Compose 状态）⇒ 点开关写 prefs 不重组、开关视觉不动——改 `remember { mutableStateOf }` 写穿模式（对齐 showDeleteConfirm 先例）。教训：**开关类接线必须走 remember 状态，不能直读 prefs**。
+- **验证（模拟器 294）**：单测 8 条 ✓；浅/深双主题提醒设置页截图 ✓（新 section 渲染正常无裁切）；开关点按 checked=true→回 false ✓；prefs 持久化 ✓；`dumpsys jobscheduler` JOB 最小延迟 **+6d23h59m59s** = 7 天排程实锤 ✓；FATAL/ANR 0。默认态还原为关。
+- GATE PASS **999/0/0/8**（991+8）、dex 最高 **243** 不变。

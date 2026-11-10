@@ -19,9 +19,12 @@ import java.util.Locale
  */
 object HashBackfillNotifier {
 
-    private const val CHANNEL_ID = "liangqing_hash_backfill"
+    // r362：放开为 internal——周提醒（WeeklyReminderNotifier）复用同一渠道，语义同为「重复照片识别」。
+    internal const val CHANNEL_ID = "liangqing_hash_backfill"
     private const val CHANNEL_NAME = "重复照片识别"
     private const val ID_DONE = 2401
+
+    internal fun ensureChannel(context: Context) = ensureChannelImpl(context)
 
     fun notifyDone(context: Context, computed: Int) {
         if (!NasNotifier.canNotify(context)) return
@@ -40,7 +43,7 @@ object HashBackfillNotifier {
         )
     }
 
-    private fun ensureChannel(context: Context) {
+    private fun ensureChannelImpl(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         if (manager.getNotificationChannel(CHANNEL_ID) != null) return

@@ -2109,6 +2109,9 @@ fun ReminderSettingsScreen(
     // 原图删除提醒
     sourceImageDeletionStrategy: SourceImageDeletionStrategy,
     onSourceImageDeletionStrategyChange: (SourceImageDeletionStrategy) -> Unit,
+    // r362：§0.4 #10 克制版周提醒（默认关）
+    weeklyReminderEnabled: Boolean,
+    onWeeklyReminderEnabledChange: (Boolean) -> Unit,
     onNavigateBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -2227,7 +2230,39 @@ fun ReminderSettingsScreen(
                     )
                 }
             }
-            
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            // ========== r362：每周重复提醒（§0.4 #10，克制版） ==========
+            SectionHeader("每周重复提醒", textColor)
+            SettingsGroup(cardColor) {
+                SettingsSwitchItem(
+                    icon = Icons.Outlined.NotificationsActive,
+                    iconTint = Color(0xFF64D2FF), // Light Blue
+                    title = "每周重复照片提醒",
+                    textColor = textColor,
+                    checked = weeklyReminderEnabled,
+                    onCheckedChange = { enabled ->
+                        HapticFeedback.lightTap(context)
+                        onWeeklyReminderEnabledChange(enabled)
+                    }
+                )
+
+                // 说明文字
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .padding(bottom = 12.dp)
+                ) {
+                    Text(
+                        text = "默认关闭。开启后每周最多提醒一条，且只在检测到疑似重复照片时才发；没有重复绝不打扰。通知走系统的「重复照片识别」渠道，随时可以关。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = secondaryTextColor.copy(alpha = 0.7f)
+                    )
+                }
+            }
+
             Spacer(modifier = Modifier.height(20.dp))
             
             // 安全说明
