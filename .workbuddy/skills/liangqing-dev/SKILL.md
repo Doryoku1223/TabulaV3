@@ -36,6 +36,8 @@ description: 两清（LiangQing）Android 相册整理 App 的开发交接与每
 - **对齐口径与量法（用户 2026-11-09 r307 拍板，硬性）**：顶栏 / 小字说「对齐」时默认指**可见笔画**，不是图标盒。Material 图标 path 各自带内缩（`ArrowBack` 4dp、`Close` 5dp、"⋯" 约 10dp），自绘 `ModeIcon` 只画 `iconSize × 0.83` 内盒；左右按钮盒尺寸不同时，两端 padding **必须做光学补偿**（数值可以不对称，视觉才对称，别为了「代码对称」改回同值）。要验「严丝合缝」，必须用 `screencap -p` 的真实截图像素量（可自写 `struct`+`zlib` PNG 解码 + 逐行 unfilter，浅色找暗像素 / 深色找亮像素）；**`uiautomator dump` 的 bounds 会被 Compose 最小触控区扩展干扰，量不了笔画**。跨图标没有统一笔画数值的页面属「做不到统一」，按上一条先问用户，不许擅自推广。
 - **中文说明文字排版（用户 2026-11-09 r308 拍板，硬性）**：Compose 的 `TextAlign.Justify` **对中文无效**（只按词间空白拉伸，中文没空格），别以为写了 Justify 就两端对齐。要说「右边和图标对齐」，判据是**可见文字墨迹**，不是布局框（`uiautomator` 的 bounds 也量不了，必须 `screencap -p` + PNG 解码数像素）。实现走 `JustifySpacing` + `JustifiedNoteText`：非末行按余量均摊字距，**末行与单行短文案不拉伸**（用户拍板接受）。⚠️ 两个坑：① `TextLayoutResult.getLineRight−getLineLeft` 是行边界不是文字自然宽，必须每行单独 `measure(softWrap=false)`；② `bodySmall` 自带 `letterSpacing≈0.4sp`，拉伸量是**增量必须叠加**（`baseSp + 增量`），`style.copy` 覆盖会让文字更窄。放大字距会把末尾字裁掉，不可行。跨文案的短句页无法贴右边界，属「做不到统一」，先问用户。
 
+- **拍板一律做成选择题（用户 2026-11-10 19:5x 立，硬性）**：任何需要用户决定的事（方案 / 范围 / 取舍 / 例外 / 是否开工 / 是否销账 / 颜色与观感 / 是否授权真机操作），一律用 `AskUserQuestion` 出**选择题**，不许开放式提问、不许代选、不许先斩后奏。每个选项必须带**详细解释**（这条具体做什么、影响面涉及哪些页面、代价与工作量、风险、为什么这样），并明确标注**推荐项**（放第一个、标签带「（推荐）」）。相关取舍**一次问完**（最多 4 问），别分轮挤牙膏。用户答完才动代码；答之前只做只读取证与方案准备。选项里的数字必须当场重量，别抄 HANDOFF 旧值。
+
 ## 每轮收尾：轻量五步（用户 2026-11-09 21:3x 拍板取代原「七件套」）
 1. **一次全量门禁**：`bash .workbuddy/skills/liangqing-dev/gate.sh`（全量单测 + 打包 + XML 聚合 + 包内版本核对）。
    调试阶段只用 `cmd //c ".\\gradlew.bat :app:assembleDebug --console=plain"` 增量打包（约 40s）；**砍掉单独的 `gate.sh --fast`**，最后只跑一次全量。
