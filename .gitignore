@@ -37,3 +37,6 @@ tmp_scan/
 # Python 临时产物（tools/lq_*.py 的编译缓存，别入库）
 __pycache__/
 *.pyc
+
+# Freebuff 本机智能体技能副本（同 .workbuddy-ai/，本机专用，不进仓库）
+.freebuff/skills/

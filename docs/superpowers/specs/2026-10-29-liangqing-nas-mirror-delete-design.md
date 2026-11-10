@@ -7058,3 +7058,14 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **门禁与产物**：`gate.sh` 全量 **PASS 968/0/0/8**；aapt2 包内 **284 / 0.54.36-liangqing**；`两清-r344-重新看引导入口-0.54.36.apk`（69,406,109 B，md5 `65664cfe00e24a8b38abfa4849329450`，旧包未删）；18 dex 最高 **237**（`AlbumViewScreenKt`，`DeckScreenKt` 234）。
 - **双主题**：`.shots/r344_entry_light.png`（浅色，行 bounds `[221,1179][922,1243]`，与兄弟行 169px 行距一致）+ 深色 `.shots/r344_before_onboarding_dark.png` / `r344_before_personalization_dark.png` / `r344_before_disclaimer_dark.png`。
 - **⚠️ 未做：A9 q2**（引导/须知/个性化三页深色底 `#1A1A1A` → 并入 `LqColor.background` 纯黑 / 卡片 `#1C1C1E`）。本轮只到「把入口做出来 + 拍下三页 q1 基线」，**没改任何颜色**，交下一手。改法已定：`onboardingBackground`/`onboardingSheet` 直接转发 `background`/`card`；`LqColorOnboardingTest` 里两条写死 `1A1A1A`/`2D2D2D` 的断言属被 q2 取代的旧决策，要一并改。三页 q1 基线截图见上（深色底明显是灰而非纯黑）。
+
+## 345（2026-11-10）r345 / 交接回锅：技能就位 + 待拍板历史遗留全量整理（docs only，零代码，未出货）
+
+- **需求原文**：用户「这个项目回来了，请仔细阅读交接文档 handoff，安装必要技能 skill（handoff 里面有提到），搜索一下本机 workbuddy、zcode、coder 安装的 skill，为你所用。重点整理还没有拍板的一些历史遗留问题」。
+- **技能盘点**：项目级 `liangqing-dev`（`.workbuddy/skills/`，主工作流）+ 转发入口 `.codebuddy/skills/liangqing-handoff/` 随 git 走，照旧是唯一规则源；用户级 `~/.workbuddy-ai/skills/` 6 个（android-native-dev / ecc-android-kit / handoff / karpathy-guidelines / skill-vetter / xaction-tdd）已在位；本机另有 ZCode `~/.zcode/skills`（code-review / design-review / diagnosing-bugs / handoff / tdd / to-spec / reverse-engineer-anything / letv-tv-ad-free）、Qoder `~/.qoder-cn/skills` 与 `~/.agents/skills`（reverse-engineer-anything / tabbit）——逐目录 `ls` 过，按需 Read，不重复灌上下文。
+- **本轮补装（Freebuff 侧）**：上述 6 个 + `liangqing-handoff` 转发件复制到项目内 `.freebuff/skills/`（Freebuff 自动扫描目录），逐个验 `SKILL.md` front matter 在位；`.gitignore` 增 `.freebuff/skills/`（与 `.workbuddy-ai/` 同性质，本机专用不进仓库），`git status` 保持只有 docs 改动。
+- **主产出**：`docs/PENDING-DECISIONS-2026-11-10.md`（179 行）——不照抄 HANDOFF，逐条回 spec 原文核对时间点后分五组：**A 纯待拍板 11 条**（§0.4 #3/#6/#7/#9/#10、B8 剩两项、B9、U2 销账、HTML 去留、NAS 三项加固、B13 立项）、**B 硬前置 6 条**（A3 三案原文已失传需重出效果图、B8 效果图、B9 真机实测、G11 重复组数、G13 字号目视、G4 等 G3 数字）、**C 已批准未执行 1 条**（A9 q2）、**D 僵尸条目 7 处**（附行号与销账轮次 r334/r253/r299+r302/r304/r239/r343/考古区）、**E 非决策 6 条**；附「一次性答复格式」。
+- **最需先回三件**：① A9 q2 算不算已批准；② 10 个 `docs/*-prototype*.html` 删除去留（`recycle-dialog-prototype.html` 被 §0.2-A8 写明保留作历史）；③ U2 卡顿是否销账（真机三条增量 0.88% / 3.49% 均低于判据）。
+- **同步**：文首快照「🙋 需用户拍板」段改指向新清单并标 D 组僵尸条目；§8 待办池加 `DECISIONS 📋` 一行；§13 追加本段；本 spec。
+- **环境核对（本轮实跑）**：`python tools/lq_env.py check --device emulator-5554` ⇒ `versionCode=284 / 0.54.36-liangqing`、前台 `com.liangqing.photos`、`theme_mode=LIGHT`、FATAL 0 / ANR 0。
+- **红线**：零 Kotlin / 零 gradle / 零版本 / 零 APK，未跑 gate（§3 口径：零代码不需要）；10 个 HTML 删除**仍未提交**，commit 只 stage 指定文件。
