@@ -250,8 +250,8 @@ fun AlbumViewScreen(
     var isLoadingMore by remember { mutableStateOf(false) }
     var hasMoreImages by remember { mutableStateOf(true) }
     
-    // 使用 Map 优化查找，将 O(n) 降为 O(1)
-    val imageMap = remember(allImages) { allImages.associateBy { it.key } }
+    // r347：`allImages` 是**全池**（真机上万条），建索引原来在组合期主线程做一次；
+    // 它只有下面那段 IO 重建会用到，直接挪进 withContext(Dispatchers.IO) 里算。
 
     // 响应 allImages 变化：当图片被删除时，自动从 albumImages 中移除
     // 这解决了在图集中删除图片后不能实时刷新的问题
@@ -282,6 +282,8 @@ fun AlbumViewScreen(
                 // 缺项多的相册进页/刷新必掉帧。计算整体挪到 Dispatchers.IO，
                 // 状态回写留在主线程；取消检查语义不变（isActive 穿透 withContext）。
                 val rebuilt = withContext(Dispatchers.IO) {
+                    // r347：全池 key 索引挪到这里算（原来在组合期主线程 remember）。
+                    val imageMap = allImages.associateBy { it.key }
                     val mappings = getImageMappingsForAlbum(currentAlbum.id)
 
                     // 协程取消检查：如果在获取 mappings 后协程已被取消，直接返回
@@ -473,6 +475,73 @@ fun AlbumViewScreen(
 }
 
 /**
+ * r347 / U2：相册内容的派生管线快照。
+ *
+ * 这条管线（建 key 索引 → 逐条造 CollectionEntry → 筛选 → 排序 → 分组 cells →
+ * 月份索引）成本全是 O(图集张数)，原来整条在组合期主线程跑：2000 张的图集实测
+ * 冻住一帧 **4950ms**（4 张的图集 105ms），用户看到的就是「点瓦片进浏览页卡住、
+ * 图片越多越明显」。现在整体挪到 [Dispatchers.Default]，组合期只读结果。
+ *
+ * [source] 认的是输入列表身份：同一个图集换筛选/排序时保留上一版结果（不闪空），
+ * 换了图集立即失效（绝不把上一个图集的 cells 闪出来）。
+ */
+internal data class AlbumPipelineCache(
+    val source: List<ImageFile>? = null,
+    val sortedImages: List<ImageFile> = emptyList(),
+    val gridCells: List<GalleryCell> = emptyList(),
+    val timelineMonths: List<Int> = emptyList(),
+    val tileMonthsByIndex: List<Int?> = emptyList(),
+    val monthIndexMap: Map<Int, Int> = emptyMap()
+)
+
+/** 纯计算、无状态：所有输入显式传参，跑在 IO/Default 线程上（r347）。 */
+internal fun buildAlbumPipeline(
+    images: List<ImageFile>,
+    filter: CollectionFilter,
+    sort: CollectionSort,
+    needsFeatureLookup: Boolean,
+    timelineMonth: java.time.YearMonth?,
+    groupPeriod: GalleryGrouping.Period,
+    featureLookup: com.tabula.v3.data.model.MediaFeatureLookup?
+): AlbumPipelineCache {
+    val byKey = images.associateBy { it.key }
+    val entries = images.map { img ->
+        val feature = if (needsFeatureLookup) featureLookup?.lookup(img.uri.toString()) else null
+        CollectionEntry(
+            id = img.key,
+            title = img.displayName,
+            subtitle = "",
+            isVideo = img.isVideo,
+            sizeBytes = img.size,
+            timeMillis = img.dateModified,
+            relativePath = img.relativePath,
+            mimeType = img.mimeType ?: mimeFromName(img.displayName),
+            isLive = feature?.isLive,
+            isScreenRecording = feature?.isScreenRecording,
+            durationMillis = img.durationMillis
+        )
+    }
+    val sorted = CollectionSorts.apply(
+        CollectionFilters.apply(entries, filter.copy(month = timelineMonth), System.currentTimeMillis()),
+        sort
+    ).mapNotNull { byKey[it.id] }
+
+    val cells = GalleryGrouping.cells(sorted, groupPeriod)
+    val months = MonthTimelinePolicy.distinctMonthsDesc(images.map { it.dateModified })
+    val tileMonths = cells.map { cell ->
+        (cell as? GalleryCell.Tile)?.let { MonthTimelinePolicy.monthKey(it.image.dateModified) }
+    }
+    return AlbumPipelineCache(
+        source = images,
+        sortedImages = sorted,
+        gridCells = cells,
+        timelineMonths = months,
+        tileMonthsByIndex = tileMonths,
+        monthIndexMap = MonthTimelinePolicy.firstIndexByMonth(tileMonths)
+    )
+}
+
+/**
  * 相册内容视图
  */
 @Composable
@@ -529,31 +598,16 @@ private fun AlbumContentView(
     val needsFeatureLookup =
         filter.kind == MediaFilter.LIVE || filter.kind == MediaFilter.SCREEN_RECORDING
 
-    // 筛选 + 排序后的图片列表
-    val sortedImages = remember(images, filter, sort, needsFeatureLookup, timelineMonth) {
-        val byKey = images.associateBy { it.key }
-        val entries = images.map { img ->
-            val feature = if (needsFeatureLookup) featureLookup?.lookup(img.uri.toString()) else null
-            CollectionEntry(
-                id = img.key,
-                title = img.displayName,
-                subtitle = "",
-                isVideo = img.isVideo,
-                sizeBytes = img.size,
-                timeMillis = img.dateModified,
-                relativePath = img.relativePath,
-                mimeType = img.mimeType ?: mimeFromName(img.displayName),
-                isLive = feature?.isLive,
-                isScreenRecording = feature?.isScreenRecording,
-                durationMillis = img.durationMillis
-            )
+    // 筛选 + 排序 + 分组 + 月份索引：整条走 [buildAlbumPipeline]，跑在 Default 线程（r347 / U2）。
+    // 组合期只读结果，主线程不再按图集张数线性开跑；计算期间沿用上一版（同图集）。
+    var pipeline by remember { mutableStateOf(AlbumPipelineCache()) }
+    LaunchedEffect(images, filter, sort, needsFeatureLookup, timelineMonth, groupPeriod) {
+        pipeline = withContext(Dispatchers.Default) {
+            buildAlbumPipeline(images, filter, sort, needsFeatureLookup, timelineMonth, groupPeriod, featureLookup)
         }
-        CollectionSorts.apply(
-            CollectionFilters.apply(entries, filter.copy(month = timelineMonth), System.currentTimeMillis()),
-            sort
-        )
-            .mapNotNull { byKey[it.id] }
     }
+    val pipelineFresh = pipeline.source === images
+    val sortedImages = if (pipelineFresh) pipeline.sortedImages else emptyList()
 
     // 副标题的量词按这批条目里到底有什么来写，而不是按页面叫什么来写。
     val videoCount = remember(images) { images.count { it.isVideo } }
@@ -563,16 +617,11 @@ private fun AlbumContentView(
     var isSelectionMode by remember { mutableStateOf(false) }
 
     // r282（页面级）：分组 cells + 月度轴 + 滚动信息（头部统计行原位显示时间/地点用）。
-    val gridCells = remember(sortedImages, groupPeriod) { GalleryGrouping.cells(sortedImages, groupPeriod) }
-    val timelineMonths = remember(images) { MonthTimelinePolicy.distinctMonthsDesc(images.map { it.dateModified }) }
-    val tileMonthsByIndex = remember(gridCells, gridColumns) {
-        gridCells.map { cell ->
-            (cell as? GalleryCell.Tile)?.let { MonthTimelinePolicy.monthKey(it.image.dateModified) }
-        }
-    }
-    val monthIndexMap = remember(tileMonthsByIndex) {
-        MonthTimelinePolicy.firstIndexByMonth(tileMonthsByIndex)
-    }
+    // r347：这四份也一起由管线产出（同一次 O(N) 扫描），不再各自 remember 在组合期算。
+    val gridCells = if (pipelineFresh) pipeline.gridCells else emptyList()
+    val timelineMonths = if (pipelineFresh) pipeline.timelineMonths else emptyList()
+    val tileMonthsByIndex = if (pipelineFresh) pipeline.tileMonthsByIndex else emptyList()
+    val monthIndexMap = if (pipelineFresh) pipeline.monthIndexMap else emptyMap()
     val currentMonthIndex by remember(tileMonthsByIndex, timelineMonths) {
         derivedStateOf {
             // r288：列表模式走 listState（同月直查），宫格走 gridState。

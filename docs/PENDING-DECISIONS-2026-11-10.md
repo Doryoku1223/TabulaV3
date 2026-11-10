@@ -79,6 +79,8 @@
 - ⇒ 之前 `lq_u2.py` 量的「卡片→图库」「图库→Camera 相册」两条增量（Janky 0.88% / 3.49%）**不代表这条路径**：真正要量的是「点图库瓦片 → 浏览页首屏可见」这一段，且与**该瓦片内图片数量**正相关。
 - **下一步量法（建议）**：`gfxinfo reset` → 点瓦片 → 等浏览页首屏 → `gfxinfo` 取增量，分别取「图片多」「图片少」两个图集做 A/B；同时看 `AlbumViewScreen` 首屏一次组合的 item 数与主线程派生（是否整本一次派生/一次布局）。
 - 结算判据仍沿用 Janky>5% / MissedVsync>10 / SlowUIThread>5，但要按「首屏可见」这段算，不用全局聚合。
+- **✅ 2026-11-10 r347 已做第一刀（286/0.54.38）**：相册页整条 O(N) 派生管线（建索引 / 造 `CollectionEntry` / 筛选 / 排序 / 分组 cells / 月份索引）挪到 `Dispatchers.Default` 的纯函数 `buildAlbumPipeline`，全池 `allImages` 索引挪进 IO；新增 `AlbumPipelineTest` 5 条守恒。2000 张探针实测：管线 **308ms** 已在 Default 线程、窗口跳帧 0。
+- **仍未闭环**：模拟器复现不出这条卡顿（285/286 都是跳帧 0）⇒ **只有真机 17k 图集能判**。若真机仍卡，下一处看首屏 Coil 解码与 `albumImages` 重建时序。
 
 ### A-10　~~10 个 `docs/*-prototype*.html` 删除的去留~~ ✅ **已按「确认删除」提交**
 

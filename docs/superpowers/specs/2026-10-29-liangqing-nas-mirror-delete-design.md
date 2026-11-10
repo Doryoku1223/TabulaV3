@@ -7079,3 +7079,15 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **门禁与产物**：`gate.sh` 全量 **PASS 968/0/0/8**（数量不变，只改断言内容）；aapt2 包内 **285 / 0.54.37-liangqing**；`两清-r346-A9并入全App底色-0.54.37.apk`（69,406,109 B，md5 `0444242e978fbe849c355c02b88b3693`，旧包未删）；18 dex 最高 **237**（`AlbumViewScreenKt`，`DeckScreenKt` 234）、`LqColor=9` 寄存器，均不变。
 - **设备实测（emulator-5554，浅+深各一遍，三页全走）**：路径「图库 → 设置 → 重新看引导 → 引导 1/3 → 个性化设置 → 跳过 → 使用前须知」。像素取样 —— **深色**：引导整屏 `(0,0,0)`×2 点、须知整屏 `(0,0,0)` + 卡片 `(28,28,30)`、个性化选项卡 `(28,28,30)`；**浅色**：三页整屏 `(242,242,247)`、须知卡片 `(255,255,255)`、个性化选项卡 `(255,255,255)`。截图 `.shots/r346_onboarding_{dark,light}.png` / `r346_personalization_*` / `r346_disclaimer_*`。FATAL / ANR **0**，测完主题已切回 LIGHT（用户原值）。
 - **红线**：零 NAS 操作、零删除、未碰真机；只装模拟器。
+
+## 347（2026-11-10）r347 / U2 第一刀：相册页派生管线移出主线程（285→286，0.54.38-liangqing）
+
+- **需求原文**：用户「U2 没有销账，主要是在图库打开瓦片，进入浏览器视图的过程中卡页面，如果要点击的瓦片里面图片多的话」⇒ 定位到「点瓦片 → 相册页首屏」这条路径，与图集张数正相关。
+- **代码定位（动前读的全路径）**：`AlbumViewScreen` 的 `LaunchedEffect` 里重建 `albumImages` 早在 r315 就挪到 IO；但**首屏派生整条还在组合期主线程**——`images.associateBy` + 逐条 `CollectionEntry` + `CollectionFilters` + `CollectionSorts` + `GalleryGrouping.cells` + `MonthTimelinePolicy.distinctMonthsDesc/firstIndexByMonth`，全是 O(图集张数)。另有一处 `allImages.associateBy`（**全池**，真机上万条）也在组合期。
+- **改法（结构修复，输出不变）**：新增 `AlbumPipelineCache`（快照）与**纯函数** `buildAlbumPipeline(images, filter, sort, needsFeatureLookup, timelineMonth, groupPeriod, featureLookup)`，把上面整条管线一次算完；`AlbumContentView` 用 `LaunchedEffect(keys…) { withContext(Dispatchers.Default) { … } }` 驱动，组合期只读结果。`source` 认输入列表身份：同图集换筛选/排序时保留上一版（不闪空），换图集立即失效（绝不闪出上一个图集的 cells）。`allImages` 的全池索引挪进原有 `withContext(Dispatchers.IO)` 重建块内。
+- **量法（先量再动）**：造探针相册 `Pictures/zzu2`（2000 张 32×32 JPEG，`scan_volume` 入库，**测完已删净**：文件 + MediaStore 行，`content query` 回 No result found）。临时插桩日志（测完已移除）在 286 上实测：点瓦片 → 相册页组合 **446ms** → 重建 2000 项 **456ms（IO 线程）** → 管线 **308ms（Default 线程）**，该窗口 **Choreographer 跳帧 0**。
+- **⚠️ 老实说量不到的部分**：模拟器上 285/286 两版在「点 2000 张的瓦片」这条路径都测不到跳帧（干净 A/B：`gfxinfo` 单帧 150ms → 93ms，跳帧事件均 0）⇒ **模拟器不是复现设备**；先前一次「4950ms」的读数是启动期噪声（清零时点太早），已作废。真机 281 离线，**17k 图集的效果未验证**；按 2000 张 308ms 线性外推，真机原先是主线程 ~1.4s 级阻塞，这轮把它挪出主线程，但**这仍是外推、不是实测**。
+- **测试**：新增 `AlbumPipelineTest` 5 条（不分组同数且新→旧 / 按月分组 Tile 数守恒 / 月份索引表与 cells 逐格对齐且组头为 null / 月份降序且首下标正确 / 空输入不炸）⇒ 968 + 5 = **973**。
+- **门禁与产物**：`gate.sh` **PASS 973/0/0/8**；aapt2 包内 **286 / 0.54.38-liangqing**；`两清-r347-相册页派生管线移出主线程-0.54.38.apk`（69,406,109 B，md5 `4206b41fcb51355e8a6f294cd950ff66`，旧包未删）；18 dex 最高 **243**（`AlbumViewScreenKt`，237→243，`DeckScreenKt` 234 不变；<255 红线 PASS）。
+- **设备回归（emulator-5554，286）**：探针相册 2000 张 → 页头「2000 张照片」、首屏 18 张瓦片、上滑后 21 张且继续滚、FATAL/ANR 0。非 UI 改动，按用户口径不跑双主题。
+- **红线**：只动了模拟器自建探针目录，探针已彻底清理；未碰真机、未连 NAS。
