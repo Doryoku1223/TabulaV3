@@ -7450,3 +7450,10 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **🐛 自测实锤修一真 bug（r311 同类）**：子清单数据源是原始 MediaStore 查询（loadVideos）不过回收站过滤 ⇒ 软删后视频在「大视频」复活。修=`CleanupHubScreen` 增 `recycledKeys: Set<String>` 参数（MainActivity 派生状态传入），bigVideo/screenshot 双列表 `filterNot { it.key in recycledKeys }`。探针实测：修复前角标「1 个 ≥10MB」→ 修复后「没有 ≥10MB 的视频」。
 - **e2e（探针 11MB mp4 即建即删）**：卡片角标检出 ✓ → 子清单渲染 ✓ → 长按多选「已选 1 项」✓ → 批删「移入回收站」✓（子列表摘除 + 回收站角标 10→11 + MediaStore 行保留=软删语义正确）→ 记账清零（11→10）✓。探针已清零（MediaStore/盘/记账三处）。⚠️ 彻底删除走 createDeleteRequest 时模拟器系统确认框延迟弹出（巡检时才 Allow）——真机正常路径不受影响，如实记录。
 - GATE PASS **999/0/0/8**、dex 最高 **243** 不变、FATAL/ANR 0。
+
+## 365（2026-11-11）r365 / A-11 P2 快照差量方案出（docs only，296 不变，未实施）
+
+- **来路**：用户 2026-11-10 20:0x 拍板「P0-6 不做 / P1-4 做（✅r358）/ P2 先出方案」；P2 是队列最后一项。
+- **当场复读代码**：`SyncCoordinator.scanAndPlan(prune)` —— 冷启动自动扫描 `prune=true`（r108 差量：mtime 未变目录跳过 PROPFIND 并回放子树，320 目录 322→1 次）；**手动刷新刻意 `prune=false` 全量**（注释：「用户点刷新就是要确定的新答案」）；快照仅整轮完整时落库。
+- **方案文档** `docs/P2-SNAPSHOT-DELTA-PROPOSAL-2026-11-11.md`：方案 A（推荐）=手动刷新默认差量 + 长按「深度刷新」兜底（1 轮；mtime 语义与冷启动同源、数百轮无事故；深度刷新+完整轮落库两道闸保「确定」）；方案 B=快速/深度设置档（多一个持久化 UI）；文件级差量不做（省不掉 PROPFIND 往返）。风险（mtime 欺骗/同秒精度）与回滚（单点改回 prune=false）、验收判据（mock 8645 请求计数 / plan 逐字段一致 / 拔网退全量）已写清。
+- **决策请求**：q1 按方案 A 实施 / q2 维持现状销账。待拍板清单（PENDING-DECISIONS）同步。
