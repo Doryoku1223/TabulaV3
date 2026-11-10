@@ -1375,12 +1375,20 @@ private fun AlbumContentView(
             ) {
                 // r179 任务F：按天/月/年分组的宫格（NONE = 平铺，行为同旧版）。
                 // r278：gridCells 已外提到宫格容器（时间轴的月份索引要用同一份）。
-                gridCells.forEach { cell ->
-                    when (cell) {
-                        is GalleryCell.Header -> item(
-                            key = "h-${cell.label}",
-                            span = { GridItemSpan(gridColumns) }
-                        ) {
+                // r349：改成按**下标**惰性声明。原来是 `gridCells.forEach { item(...) }`，
+                // 每次组合都要为**每一个**格子各建一条 lazy 条目（外加 key/span 两个 lambda）——
+                // 4333 张就是一万多个对象、17k 图集更多，全在组合期主线程上造；而 lazy 的意义
+                // 本来就是「只为可见项跑 itemContent」。现在只声明一条 items(count)。
+                items(
+                    count = gridCells.size,
+                    key = { index -> gridCells[index].lazyKey() },
+                    span = { index ->
+                        if (gridCells[index] is GalleryCell.Header) GridItemSpan(gridColumns) else GridItemSpan(1)
+                    },
+                    contentType = { index -> if (gridCells[index] is GalleryCell.Header) "header" else "tile" }
+                ) { index ->
+                    when (val cell = gridCells[index]) {
+                        is GalleryCell.Header -> {
                             // r278（方案一）：组头升格「大标题左 + 张数右」——iOS 相册同款层级。
                             // r328：结构收敛进 GroupHeaderRow，与四清单组头共用一份实现。
                             com.tabula.v3.ui.components.GroupHeaderRow(
@@ -1392,51 +1400,47 @@ private fun AlbumContentView(
                         }
                         is GalleryCell.Tile -> {
                             val image = cell.image
-                            // key 用 uri 基的 key 而非 id：照片/视频两张表 _ID 各自自增、已实测同号
-                            // （spec「照片与视频在 MediaStore 里是两张表」条），混排后同号会撞 LazyGrid key。
-                            item(key = "t-${image.key}") {
-                    // 使用 Box 包装并注册位置（窗口坐标系），支持滑动多选
-                    Box(
-                        modifier = Modifier.onGloballyPositioned { coordinates ->
-                            val position = coordinates.positionInWindow()
-                            val size = coordinates.size
-                            dragSelectState.registerItemBounds(
-                                image.key,
-                                ItemBounds(
-                                    left = position.x,
-                                    top = position.y,
-                                    right = position.x + size.width,
-                                    bottom = position.y + size.height
-                                )
-                            )
-                        }
-                    ) {
-                        PhotoGridItem(
-                            image = image,
-                            showHdrBadge = showHdrBadges,
-                            showMotionBadge = showMotionBadges,
-                            onClick = { sourceRect ->
-                                onImageClick(image, sourceRect, sortedImages)
-                            },
-                            // r193：视频不提供「设为封面」——封面加载走照片表 id，视频 id 会串号
-                            onSetCover = onSetCover?.takeIf { !image.isVideo }?.let { callback ->
-                                { callback(image.id) }
-                            },
-                            isSelectionMode = isSelectionMode,
-                            isSelected = image.key in selectedImageIds,
-                            onLongPress = {
-                                // 长按进入多选模式并选中当前图片
-                                if (!isSelectionMode) {
-                                    HapticFeedback.heavyTap(context)
-                                    isSelectionMode = true
-                                    selectedImageIds = setOf(image.key)
+                            // 使用 Box 包装并注册位置（窗口坐标系），支持滑动多选
+                            Box(
+                                modifier = Modifier.onGloballyPositioned { coordinates ->
+                                    val position = coordinates.positionInWindow()
+                                    val size = coordinates.size
+                                    dragSelectState.registerItemBounds(
+                                        image.key,
+                                        ItemBounds(
+                                            left = position.x,
+                                            top = position.y,
+                                            right = position.x + size.width,
+                                            bottom = position.y + size.height
+                                        )
+                                    )
                                 }
-                            },
-                            onToggleSelect = {
-                                toggleSelection(image.key)
-                            }
-                        )
-                    }
+                            ) {
+                                PhotoGridItem(
+                                    image = image,
+                                    showHdrBadge = showHdrBadges,
+                                    showMotionBadge = showMotionBadges,
+                                    onClick = { sourceRect ->
+                                        onImageClick(image, sourceRect, sortedImages)
+                                    },
+                                    // r193：视频不提供「设为封面」——封面加载走照片表 id，视频 id 会串号
+                                    onSetCover = onSetCover?.takeIf { !image.isVideo }?.let { callback ->
+                                        { callback(image.id) }
+                                    },
+                                    isSelectionMode = isSelectionMode,
+                                    isSelected = image.key in selectedImageIds,
+                                    onLongPress = {
+                                        // 长按进入多选模式并选中当前图片
+                                        if (!isSelectionMode) {
+                                            HapticFeedback.heavyTap(context)
+                                            isSelectionMode = true
+                                            selectedImageIds = setOf(image.key)
+                                        }
+                                    },
+                                    onToggleSelect = {
+                                        toggleSelection(image.key)
+                                    }
+                                )
                             }
                         }
                     }

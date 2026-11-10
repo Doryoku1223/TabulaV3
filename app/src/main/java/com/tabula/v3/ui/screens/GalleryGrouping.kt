@@ -6,6 +6,16 @@ import com.tabula.v3.data.model.ImageFile
 sealed interface GalleryCell {
     data class Tile(val image: ImageFile) : GalleryCell
     data class Header(val label: String, val count: Int) : GalleryCell
+
+    /**
+     * LazyGrid 的稳定 key（r349）。原来这条规则散在宫格的两个 `item(key = …)` 调用点，
+     * 改成按下标惰性声明后收在这儿：瓦片用 uri 基 key（照片/视频两张表 _ID 会撞号），
+     * 组头用标签，前缀 `t-` / `h-` 防止两类 key 撞名。语义与改动前逐字一致。
+     */
+    fun lazyKey(): String = when (this) {
+        is Tile -> "t-${image.key}"
+        is Header -> "h-$label"
+    }
 }
 
 /**

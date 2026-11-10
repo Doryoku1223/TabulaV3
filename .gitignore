@@ -40,3 +40,6 @@ __pycache__/
 
 # Freebuff 本机智能体技能副本（同 .workbuddy-ai/，本机专用，不进仓库）
 .freebuff/skills/
+
+# Kotlin 2.x 增量编译会话目录（构建产物，不入库）
+.kotlin/

@@ -2,7 +2,7 @@
 
 > **用途**：换 agent / 用户回来时，这一份就是「需要他点头的事」的唯一入口。
 > **整理口径**：不照抄 HANDOFF（它自承「历史数字只作历史」，且多处条目已被后续轮次销账却没改），逐条回 spec / HANDOFF 原文核对时间点。
-> **现状基线**：`286 / 0.54.38-liangqing`、GATE `973/0/0/8`、模拟器 286、真机仍 281（282–347 未装）。
+> **现状基线**：`287 / 0.54.39-liangqing`、GATE `973/0/0/8`、模拟器 287、真机仍 281（282–349 未装）。
 > **✅ 已装技能**：WorkBuddy 用户级 `~/.workbuddy-ai/skills/` 补齐 6 个（karpathy-guidelines / ecc-android-kit / skill-vetter / xaction-tdd / android-native-dev / handoff）；项目级 `liangqing-dev`（主工作流）与 `liangqing-handoff`（自动发现转发）随 git 走、已加载；ZCode `.zcode/skills` 8 个、Qoder `.qoder-cn/skills` 15 个已盘点备用。
 > **⚠️ 红线**：本轮零代码、零版本、零 APK；`git status` 里 10 个 `docs/*-prototype*.html` 删除**未提交、去留待拍板**，commit 只 stage 指定文件，绝不用 `git add -A`。
 > **✅ 2026-11-10 r346 已执行三件**：① **A-1 / A9 q2 落地**（`onboardingBackground`/`onboardingSheet` 转发 `background`/`card`，深 `(0,0,0)` + `(28,28,30)`、浅 `(242,242,247)` + `(255,255,255)`，三页深浅各一遍实测，285/0.54.37，spec 346）；② **A-10 HTML 去留**：用户答「是我主动删的」⇒ 已按删除提交（`ba29881`）；③ **A-9 U2**：用户答「没有销账」⇒ **转待修，症状见下**。
@@ -81,7 +81,8 @@
 - **下一步量法（建议）**：`gfxinfo reset` → 点瓦片 → 等浏览页首屏 → `gfxinfo` 取增量，分别取「图片多」「图片少」两个图集做 A/B；同时看 `AlbumViewScreen` 首屏一次组合的 item 数与主线程派生（是否整本一次派生/一次布局）。
 - 结算判据仍沿用 Janky>5% / MissedVsync>10 / SlowUIThread>5，但要按「首屏可见」这段算，不用全局聚合。
 - **✅ 2026-11-10 r347 已做第一刀（286/0.54.38）**：相册页整条 O(N) 派生管线（建索引 / 造 `CollectionEntry` / 筛选 / 排序 / 分组 cells / 月份索引）挪到 `Dispatchers.Default` 的纯函数 `buildAlbumPipeline`，全池 `allImages` 索引挪进 IO；新增 `AlbumPipelineTest` 5 条守恒。2000 张探针实测：管线 **308ms** 已在 Default 线程、窗口跳帧 0。
-- **仍未闭环**：模拟器复现不出这条卡顿（285/286 都是跳帧 0）⇒ **只有真机 17k 图集能判**。若真机仍卡，下一处看首屏 Coil 解码与 `albumImages` 重建时序。
+- **仍未闭环**：- **2026-11-10 r349 第二刀（287/0.54.39）**：用户回报「好很多了，但还是有点卡」。换 640×480 / 4332 张探针后**模拟器能复现**，量出关键事实：**进页成本与张数无关**（4 张 968ms ≈ 2775 张 1277–1456ms 主线程中位数，热缓存不变）⇒ 剩余卡顿是**进页固定成本**，atrace 指向「点击 237ms → 整页首帧（traversal 754ms / draw 239ms）→ 转场 animation 354ms」。宫格已改 `items(count)` 惰性声明（O(N) 条目→O(1)），但 A/B 差异在噪声内，**不声称提速**。
+- **仍未闭环**：下一刀要按 composable 粒度拆首帧三连，别再无差别搬线程；**真机 17k 图集复测仍是最终判据**。
 
 ### A-10　~~10 个 `docs/*-prototype*.html` 删除的去留~~ ✅ **已按「确认删除」提交**
 
