@@ -172,9 +172,7 @@ fun DeckScreen(
     /** NAS 整理页右上角的「隔离区」：上滑的目的地，用户常问"刚搬走的那几张在哪"。 */
     onNavigateToQuarantine: () -> Unit = {},
     /** r233：顶栏「重复照片清理」入口。 */
-    onNavigateToDuplicateList: () -> Unit = {},
-    /** r363：清理中心聚合页入口（§0.4 #6，图库 tab 顶栏）。 */
-    onNavigateToCleanupHub: () -> Unit = {}
+    onNavigateToDuplicateList: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val isDarkTheme = LocalIsDarkTheme.current
@@ -1212,7 +1210,6 @@ fun DeckScreen(
                     isAlbumExcluded = albumOps.isAlbumExcluded,
                     onSyncClick = albumOps.onSyncClick,
                     onSettingsClick = onNavigateToSettings,
-                    onCleanupHubClick = onNavigateToCleanupHub,
                     showHiddenAlbums = showHiddenAlbums,
                     onToggleShowHidden = onToggleShowHidden,
                     onNavigateToOtherAlbums = navArgs.onNavigateToOtherAlbums,

@@ -1363,9 +1363,7 @@ fun TabulaApp(
             // NAS 整理页右上角的「隔离区」：上滑就是把 NAS 那份搬进去，用户常问"刚搬走的那几张在哪"。
             onNavigateToQuarantine = { currentScreen = AppScreen.QUARANTINE },
             // r233：顶栏「重复照片清理」入口（专项清理）。
-            onNavigateToDuplicateList = { currentScreen = AppScreen.DUPLICATE_LIST },
-            // r363：清理中心聚合页入口（§0.4 #6）。
-            onNavigateToCleanupHub = { currentScreen = AppScreen.CLEANUP_HUB }
+            onNavigateToDuplicateList = { currentScreen = AppScreen.DUPLICATE_LIST }
         )
     }
 

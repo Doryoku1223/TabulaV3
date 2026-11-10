@@ -7509,3 +7509,10 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **修 1 处**：`DuplicateListScreen.keepBoth` 的 `current?.third?.key` → `current.third.key`——上一行 `current?.second ?: return` 数据流保证 current 非空（Kotlin 2.x 跨行推定），编译器实锤 safe call 冗余；修后编译零警告该处。
 - **3 处 DeckScreen 恒假守卫转专项不做**：`cleanupId == null || cleanupImages.isEmpty()`（:450/:500/:759），编译器只能实锤 `cleanupId` 非空（definite assignment），`cleanupImages.isEmpty()` 非静态可证——整段移除有行为风险；且在 236 寄存器高压区。定性需读 `resolveAlbumCleanupImages` 全链路，**转专项**（顺带可降寄存器）。
 - GATE PASS **999/0/0/8**、dex 最高 **243** 不变、FATAL/ANR 0。
+
+## 374（2026-11-11）r374 / 用户拍板：删除图库顶栏清理中心入口（297/0.54.49-liangqing）
+
+- **用户拍板**（原话「删掉 图库 右上角 清理中心 的入口，不实用」）⇒ 图库 tab 顶栏 DeleteSweep 图标删除。
+- **删的链**：`AlbumsGridContent` 图标块+参数+DeleteSweep import → `DeckScreen` 参数与透传 → `MainActivity` 接线。**保留 dormant**（r299→r302 先例：先删入口，dormant 待清）：`AppScreen.CLEANUP_HUB` 枚举、`cleanupHubContent`、`CleanupHubScreen.kt` 全套（265 行）——下轮清仓或用户反悔恢复。
+- **验证**：浅/深双主题图库顶栏均只剩设置单键 ✓；GATE PASS **999/0/0/8**、dex 最高 **243** 不变（`DeckScreenKt` 236→**234** 删透传顺带降 2）、FATAL/ANR 0。出货 `两清-r374-删除清理中心入口-0.54.49.apk`。
+- 关联：复测清单第 11/12 行（清理中心角标/子清单批删）随入口删除**作废**；r364 的 recycledKeys 过滤修复代码随 dormant 保留（清仓时一并删）。

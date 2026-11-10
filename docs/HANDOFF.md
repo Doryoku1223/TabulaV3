@@ -4,7 +4,7 @@
 
 1. **这是什么**：个人用 Android 相册整理 App（`com.liangqing.photos`，代码基底 `com.tabula.v3`），手机滑动整理 + 删除双向镜像到家里极空间 NAS（WebDAV）+ 隔离区可放回。
 2. **他是谁**：唯一用户 + 唯一验收人。中文交流；会逐页挑视觉不一致；会审查你的输出——**没实测就直说没实测，"已修复"必须带截图 / bounds / 像素**。
-3. **现在在哪**：**296 / 0.54.48-liangqing**，GATE **999/0/0/8**，模拟器装 296 浅色、真机装 293；**r364（本轮）= 清理中心子清单**：大视频（≥10MB）/ 截图录屏两卡转实卡，CollectionScreen 形态子清单 + 批量软删 + 查看器；自测修一真 bug（子清单原始 MediaStore 查询不过回收站过滤 ⇒ 软删复活，补 recycledKeys 过滤，探针实测前后角标对比）。r363=清理中心 v1；r362=#10 周提醒。**P2 方案已出（r365）等拍板 q1/q2；下一轮队列：HANDOFF 校对 / 复测清单补验，拍板后开 P2 实施**。**等用户复测**：复测清单 9 项 + 周提醒开关 + 清理中心全链路（入口→重复/回收站/大视频/截图）。定时任务 automation-11ac96ac 每 20 分钟巡检，08:30 自停。
+3. **现在在哪**：**297 / 0.54.49-liangqing**，GATE **999/0/0/8**，模拟器装 297 浅色、真机装 293；**r374（本轮）= 用户拍板删除图库顶栏清理中心入口**（不实用）：入口链删（图标/参数/接线），`CleanupHubScreen` 全套 **dormant** 保留（r299→r302 先例），下轮清仓或反悔恢复。r373=警告复查；r372/r371=寄存器分布与 dex 方法数基线（§0.1）。r362–r364 的周提醒/清理中心功能随入口删除 dormant（周提醒不受影响仍可用）。**下一轮队列：CleanupHubScreen dormant 清仓（r302 先例）→ 等拍板项**（P2 q1/q2、#3、A3、B8/B9 见 PENDING-DECISIONS）。**等用户复测**：复测清单（11/12 行清理中心两项已作废）。定时任务 automation-11ac96ac 每 20 分钟巡检，08:30 自停。
 4. **每轮的固定动作**：改 → **轻量五步**（用户 2026-11-09 拍板取代原「七件套」，详见 `.workbuddy/skills/liangqing-dev/SKILL.md`：一次全量 gate → `tools/lq_ship.py` 产物三件套 → 文档瘦身 → 一次 commit → 不入库临时产物）。**旧 APK 一律不删**；历史七件套细节见 §3 末尾。
 5. **三条红线**：NAS 凭据不入仓库不入日志（**别 cat `shared_prefs/liangqing-nas.xml`**）；真机照片一律不碰、删除类实验只动自建 `lq-*` / `zz-lq-*` 探针；**模拟器绝不 `-wipe-data`**。
 6. **最容易翻车的一条**：引用本文档里任何"某处仍是坏的 / 某个数字是 X"之前，**当场重新量一次**（r265 就吃过这个亏，见 §10 第 16 条）。
@@ -441,7 +441,8 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 ## 4. 版本与产物
 
 - 当前：`versionCode = 293`，`versionName = "0.54.45-liangqing"`（r146 起包内版本与文件名重新对上，见 3.1）
-- ✅ **r364 已于 2026-11-11 出货**：`两清-r364-大视频截图子清单-0.54.48.apk`（spec 364）· 清理中心子清单（大视频 ≥10MB / 截图录屏）CollectionScreen 形态 + 批量软删 + 查看器；自测修「原始 MediaStore 查询不过回收站过滤」真 bug（recycledKeys 过滤）；GATE 999/0/0/8
+
+- ✅ **r374 已于 2026-11-11 出货**：`两清-r374-删除清理中心入口-0.54.49.apk`（spec 374）· **用户拍板**：图库顶栏清理中心入口删除（不实用），CleanupHubScreen 转 dormant；`DeckScreenKt` 236→234；抬版本- ✅ **r364 已于 2026-11-11 出货**：`两清-r364-大视频截图子清单-0.54.48.apk`（spec 364）· 清理中心子清单（大视频 ≥10MB / 截图录屏）CollectionScreen 形态 + 批量软删 + 查看器；自测修「原始 MediaStore 查询不过回收站过滤」真 bug（recycledKeys 过滤）；GATE 999/0/0/8
 - ✅ **r363 已于 2026-11-11 出货**：`两清-r363-清理中心-0.54.47.apk`（spec 363）· **§0.4 #6 清理中心 v1**：聚合页+图库顶栏入口+实数角标（重复组数后台即时算）；子清单留 r364；GATE 999/0/0/8
 - ✅ **r362 已于 2026-11-10 出货**：`两清-r362-每周重复提醒-0.54.46.apk`（spec 362）· **§0.4 #10 克制版周提醒**：四闸决策+Worker+渠道复用+提醒设置开关（默认关）；自测修「开关接线直读 prefs 不重组」真 bug；GATE 999/0/0/8
 - ✅ **r361 已于 2026-11-10 出货**：`两清-r361-精确年份筛选-0.54.45.apk`（69,471,641 B，md5 `c0b0d7de4e4814df2ae8e25144aeb9a5`，spec 361）· **本轮**。§0.4 #9：`CollectionFilter.year` + `CollectionFilters.matches` 年份分支 + `availableYears()` 纯函数 + 共享 `yearFilterSection()`；`CollectionScreen`（四清单+隔离区）与 `AlbumViewScreen`（相册页）两处 `FilterDock` 同段对齐，选项 `remember` 缓存避免组合期 O(N)。TDD +5 ⇒ GATE 991/0/0/8、dex 最高 243；模拟器浅+深双主题年份段 bounds 一致、点年份后 `筛选 · 1` 生效、FATAL/ANR 0。⚠️ 跨年份多选项未设备复现；模拟器验完即退出 ⇒ r360 点段直达二次补验阻断。
@@ -835,6 +836,7 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 
 | # | 事项 | 说明 / 前置条件 |
 |---|---|---|
+| **R374 ✅** | ~~图库顶栏清理中心入口~~ | ✅ **r374 已出货（spec 374，297/0.54.49）**：**用户拍板「不实用」**，入口链删除（图标/参数/接线）；CleanupHubScreen 全套 dormant 保留（r299→r302 先例，下轮清仓）；复测清单 11/12 行作废 |
 | **R364 ✅** | ~~清理中心大视频/截图子清单~~ | ✅ **r364 已出货（spec 364，296/0.54.48）**：两卡转实卡 + CollectionScreen 形态子清单 + 批量软删 + 查看器；自测修 recycledKeys 过滤缺失（软删复活，r311 同类）；探针 11MB e2e 全链路 + 记账清零 |
 | **R363 ✅** | ~~§0.4 #6 清理中心（v1）~~ | ✅ **r363 已出货（spec 363，295/0.54.47）**：聚合页四卡（重复组数后台即时算/回收站张数/存储占用/大视频占位）+ 图库顶栏常驻入口；跳转实测通；大视频/截图子清单留 r364 |
 | **R362 ✅** | ~~§0.4 #10 周提醒~~ | ✅ **r362 已出货（spec 362，294/0.54.46）**：四闸决策纯函数（默认关/有重复/权限/一周一条）+ Worker（dHash 缓存）+ 渠道复用 + 提醒设置页开关；双主题实测 + dumpsys 7 天排程实锤；修「开关直读 prefs 不重组」真 bug |
@@ -1378,6 +1380,14 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
 - UI 开开关 → JOB #u0a218/13（7 天周期）→ `cmd jobscheduler run -f` 强制执行 ⇒ **Worker 完整跑通**：`weekly_last_notified_week=2966` 持久化（四闸决策+检测全过）+ 渠道 lastUpdate 时间戳实锤 post 调用。
 - ⚠️ 通知抽屉未目视到（模拟器系统侧疑似静默抑制；App 路径无异常——prefs 写入证明 notify 正常返回）→ **真机复验通知可见性**列入待验。
 - 开关恢复默认关（job 同步取消）。零代码未出货。spec 369。
+
+## 13. 交接时的即时状态（2026-11-11 04:1x · **r374 日间轮 · 297/0.54.49**）
+
+**✅ r374（日间轮，2026-11-11 04:1x）：用户拍板删除图库顶栏清理中心入口，出货 297 / 0.54.49**
+- 用户拍板（原话「删掉 图库 右上角 清理中心 的入口，不实用」）⇒ 入口链删除：AlbumsGridContent 图标块+参数+DeleteSweep import → DeckScreen 参数与透传 → MainActivity 接线。
+- **CleanupHubScreen 全套 dormant 保留**（r299→r302 先例：先删入口、dormant 下轮清仓或反悔恢复）——AppScreen.CLEANUP_HUB 枚举、cleanupHubContent、265 行页面文件、r364 的 recycledKeys 过滤修复代码都在。
+- 验证：浅/深双主题图库顶栏均只剩设置单键 ✓；GATE PASS **999/0/0/8**、dex 最高 **243**（DeckScreenKt 236→**234** 删透传顺带降 2）、FATAL/ANR 0。出货 `两清-r374-删除清理中心入口-0.54.49.apk`。
+- 关联：复测清单第 11/12 行（清理中心角标/子清单批删）作废；spec 374。
 
 ## 13. 交接时的即时状态（2026-11-11 03:4x · **r371 夜间轮 9（docs only）· 296/0.54.48 不变**）
 

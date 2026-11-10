@@ -22,7 +22,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -91,8 +90,6 @@ internal fun AlbumsGridContent(
     isAlbumExcluded: ((Album) -> Boolean)? = null,  // 检查图集是否被屏蔽
     onSyncClick: () -> Unit = {},
     onSettingsClick: () -> Unit = {},
-    /** r363：清理中心聚合页入口（§0.4 #6）。 */
-    onCleanupHubClick: () -> Unit = {},
     showHiddenAlbums: Boolean = false,
     onToggleShowHidden: () -> Unit = {},
     onNavigateToOtherAlbums: (List<Album>) -> Unit = {},
@@ -394,18 +391,6 @@ internal fun AlbumsGridContent(
                                 )
                             }
                             
-                            // 清理中心按钮（r363：§0.4 #6 入口聚合，与设置并列常驻）
-                            ActionIconButton(
-                                icon = Icons.Outlined.DeleteSweep,
-                                contentDescription = "清理中心",
-                                onClick = {
-                                    com.tabula.v3.ui.util.HapticFeedback.lightTap(context)
-                                    onCleanupHubClick()
-                                },
-                                backgroundColor = buttonBgColor,
-                                iconColor = buttonIconColor
-                            )
-
                             // 设置按钮
                             ActionIconButton(
                                 icon = Icons.Outlined.Settings,
