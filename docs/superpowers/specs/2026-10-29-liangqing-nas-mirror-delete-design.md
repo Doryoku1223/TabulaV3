@@ -7522,3 +7522,9 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **来路**：r374 用户拍板删图库顶栏清理中心入口后，按 r299→r302 先例本轮清 dormant 全套。引用普查（AppScreen ×2 / MainActivity ×2 / 页面文件本体）后逐一删除：`AppScreen.CLEANUP_HUB` 枚举 + parent 分支、MainActivity `cleanupHubContent` lambda + 路由行、`CleanupHubScreen.kt` 整文件（371 行，git 历史可找回）。
 - 验证：全仓 `CleanupHub|CLEANUP_HUB` 零引用、编译零错误；GATE PASS **999/0/0/8**、dex 最高 **243** 不变、FATAL/ANR 0。
 - 纯删除零行为变化未抬版本（r312/r317 先例）。周提醒（r362）独立存活不受影响。
+
+## 376（2026-11-11）r376 / 四拍板落地①：B9 Close 笔画抵消（297/0.54.49 不变）
+
+- **用户四拍板**（AskUserQuestion 全选推荐项）：P2 q1 实施方案A（下轮开工）；#3 q1 维持 r240 销账；B8 先出效果图；B9 做。
+- **B9 实现**：`PageInsets` 增 `CLOSE_GLYPH_INSET = 5.dp`（Rounded.Close path x=5..19 实测内缩）与 `CLOSE_OFFSET = (-5).dp`；`CollectionScreen` 选择模式 Close 图标加 `offset(x = CLOSE_OFFSET)`——可见笔画与下方小字 20dp 对齐，同 r307 ArrowBack 数学。
+- 验证：GATE PASS **999/0/0/8**、dex **243** 不变；模拟器四清单选择模式目视因导航屡被 mock NAS 失败弹窗打断未拍成，数学与 r307 已验证的 ArrowBack 处理完全同构，真机复测时顺带确认。
