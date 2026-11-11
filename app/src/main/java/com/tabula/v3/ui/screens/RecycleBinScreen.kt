@@ -119,6 +119,7 @@ import com.tabula.v3.ui.util.itemDragReceiverString
 import com.tabula.v3.data.model.ImageFile
 import com.tabula.v3.di.CoilSetup
 import com.tabula.v3.ui.components.LocalLiquidGlassEnabled
+import com.tabula.v3.ui.components.LqConfirmDialog
 import com.tabula.v3.ui.components.BatchActionItem
 import com.tabula.v3.ui.components.MediaBadgeRow
 import com.tabula.v3.ui.components.MotionPhotoPlayer
@@ -598,7 +599,7 @@ fun RecycleBinScreen(
         // 明细最多三行，超出的折叠成"另有 N 个相册"，项数守恒由 RecycleClearSummaryTest 守着。
         // r301：文案与另两个入口同源（`TrashConfirmCopy`）——去向 + 分相册明细 + 释放空间提示。
         val body = remember(deletedImages) { TrashConfirmCopy.clearBody(deletedImages) }
-        TabulaDialog(
+        LqConfirmDialog(
             title = "清空回收站",
             // 文案必须跟真实去向一致：现在这些照片是**移入系统相册的「最近删除」**（30 天内可捞回），
             // 不是"无法撤销"。旧文案写"彻底删除、无法撤销"，会让人以为点下去就没了。
@@ -616,7 +617,7 @@ fun RecycleBinScreen(
 
     // 2. 单张删除确认 (在全屏查看时)
     if (imageToDelete != null) {
-        TabulaDialog(
+        LqConfirmDialog(
             title = "移入系统最近删除",
             text = TrashConfirmCopy.singleBody(),
             confirmText = "删除",
@@ -637,7 +638,7 @@ fun RecycleBinScreen(
 
     // 3. 批量彻底删除确认（r301：三个入口统一在页面层确认一次，再去系统框）
     pendingBatchDelete?.let { targets ->
-        TabulaDialog(
+        LqConfirmDialog(
             title = TrashConfirmCopy.batchTitle(targets.size),
             text = TrashConfirmCopy.batchBody(targets.size),
             confirmText = "删除",
@@ -649,122 +650,6 @@ fun RecycleBinScreen(
             },
             onDismiss = { pendingBatchDelete = null }
         )
-    }
-}
-
-// ========== 组件定义 ==========
-
-/**
- * 优雅的自定义对话框
- * 自动适配液态玻璃主题
- */
-@Composable
-fun TabulaDialog(
-    title: String,
-    text: String,
-    confirmText: String,
-    cancelText: String,
-    isDestructive: Boolean = false,
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    Dialog(onDismissRequest = onDismiss) {
-        val isDarkTheme = LocalIsDarkTheme.current
-        val isLiquidGlassEnabled = LocalLiquidGlassEnabled.current
-        val backgroundColor = LqColor.card(isDarkTheme)
-        // 液态玻璃模式下使用更不透明的背景
-        // r390：玻璃下不再把 alpha 顶回 0.98（那等于一块不透明白板），走统一弹层色
-        val effectiveBgColor = if (isLiquidGlassEnabled) {
-            com.tabula.v3.ui.components.lqSheetColor(isDarkTheme)
-        } else {
-            backgroundColor
-        }
-        val textColor = LqColor.primaryText(isDarkTheme)
-        
-        Surface(
-            shape = RoundedCornerShape(28.dp),
-            color = effectiveBgColor,
-            tonalElevation = 6.dp,
-            modifier = Modifier
-                .width(320.dp)
-                .shadow(elevation = 12.dp, shape = RoundedCornerShape(28.dp))
-        ) {
-            Column(
-                modifier = Modifier.padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = LqFont.Title
-                    ),
-                    textAlign = TextAlign.Center,
-                    color = textColor
-                )
-                
-                Spacer(modifier = Modifier.height(16.dp))
-                
-                Text(
-                    text = text,
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontSize = LqFont.Body,
-                        lineHeight = 22.sp
-                    ),
-                    textAlign = TextAlign.Center,
-                    color = textColor.copy(alpha = 0.8f)
-                )
-                
-                Spacer(modifier = Modifier.height(24.dp))
-                
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = if (cancelText.isNotEmpty()) Arrangement.SpaceBetween else Arrangement.Center
-                ) {
-                    // 取消按钮（仅当 cancelText 不为空时显示）
-                    if (cancelText.isNotEmpty()) {
-                        Button(
-                            onClick = onDismiss,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = LqColor.fillOnCard(isDarkTheme),
-                                contentColor = LqColor.primaryText(isDarkTheme)
-                            ),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp),
-                            elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp)
-                        ) {
-                            Text(
-                                text = cancelText,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                        
-                        Spacer(modifier = Modifier.width(12.dp))
-                    }
-                    
-                    // 确认按钮
-                    Button(
-                        onClick = onConfirm,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (isDestructive) TabulaColors.DangerRed else TabulaColors.EyeGold,
-                            contentColor = if (isDestructive) Color.White else TabulaColors.CatBlack
-                        ),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .then(if (cancelText.isNotEmpty()) Modifier.weight(1f) else Modifier.fillMaxWidth())
-                            .height(48.dp),
-                        elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp)
-                    ) {
-                        Text(
-                            text = confirmText,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-            }
-        }
     }
 }
 

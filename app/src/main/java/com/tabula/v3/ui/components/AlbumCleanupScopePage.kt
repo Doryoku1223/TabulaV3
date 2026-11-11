@@ -47,7 +47,6 @@ import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.automirrored.outlined.Rule
 import androidx.compose.material.icons.outlined.Smartphone
 import androidx.compose.material.icons.rounded.Public
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -970,57 +969,26 @@ fun AlbumCleanupScopePage(
         }
     
     // 重新整理确认弹窗（r222：月份分支随旧列表退役，只剩图集）
+    // r400：改用统一的 `LqConfirmDialog` —— 此处原本是 Material `AlertDialog`（左对齐 + 右上文字按钮），
+    // 与回收站「清空 / 彻底删除」的居中胶囊按钮是两套观感。
     if (showResetConfirmDialog && pendingResetAlbum != null) {
         val targetName = pendingResetAlbum?.name ?: ""
 
-        AlertDialog(
-            onDismissRequest = {
+        LqConfirmDialog(
+            title = "重新整理",
+            text = "「$targetName」已经整理完毕。\n\n是否重新整理这个图集？",
+            confirmText = "重新整理",
+            cancelText = "取消",
+            onConfirm = {
+                pendingResetAlbum?.let { album ->
+                    onResetAndStartCleanup?.invoke(album)
+                }
                 showResetConfirmDialog = false
                 pendingResetAlbum = null
             },
-            containerColor = containerColor,
-            title = {
-                Text(
-                    text = "重新整理",
-                    color = textColor,
-                    fontWeight = FontWeight.Bold
-                )
-            },
-            text = {
-                Text(
-                    text = "「$targetName」已经整理完毕。\n\n是否重新整理这个图集？",
-                    color = LqColor.secondaryText()
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        pendingResetAlbum?.let { album ->
-                            onResetAndStartCleanup?.invoke(album)
-                        }
-                        showResetConfirmDialog = false
-                        pendingResetAlbum = null
-                    }
-                ) {
-                    Text(
-                        text = "重新整理",
-                        color = accentColor,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        showResetConfirmDialog = false
-                        pendingResetAlbum = null
-                    }
-                ) {
-                    Text(
-                        text = "取消",
-                        color = secondaryTextColor
-                    )
-                }
+            onDismiss = {
+                showResetConfirmDialog = false
+                pendingResetAlbum = null
             }
         )
     }

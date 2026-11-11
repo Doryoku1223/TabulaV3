@@ -19,6 +19,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.tabula.v3.ui.components.FilterDock
+import com.tabula.v3.ui.components.LqConfirmDialog
 import com.tabula.v3.ui.components.BatchActionItem
 import com.tabula.v3.ui.components.FilterSectionSpec
 import com.tabula.v3.ui.components.yearFilterSection
@@ -1604,49 +1605,24 @@ private fun AlbumContentView(
         }
         
         // 删除图片确认弹窗
+        // r400：改用全 App 统一的 `LqConfirmDialog` —— 此前这里是 Material `AlertDialog`
+        // （左对齐 + 右上角文字按钮），与回收站「清空 / 彻底删除」的居中胶囊按钮是两套观感。
         if (showDeleteImagesConfirm) {
-            androidx.compose.material3.AlertDialog(
-                onDismissRequest = { showDeleteImagesConfirm = false },
-                containerColor = com.tabula.v3.ui.components.lqSheetColor(isDarkTheme),
-                title = {
-                    Text(
-                        text = "删除图片",
-                        color = LqColor.primaryText(isDarkTheme),
-                        fontWeight = FontWeight.Bold
-                    )
+            LqConfirmDialog(
+                title = "删除图片",
+                // r184：r174 起这里的删除走 softDeleteToRecycleBin（可从回收站还原），
+                // 旧文案「永久删除，无法恢复」是失实的——按实际行为改。
+                text = "确定要把选中的 ${selectedImageIds.size} 张图片移入回收站吗？\n\n移入后可在回收站还原。",
+                confirmText = "删除",
+                cancelText = "取消",
+                isDestructive = true,
+                onConfirm = {
+                    onDeleteImages?.invoke(selectedImageIds.toList())
+                    showDeleteImagesConfirm = false
+                    exitSelectionMode()
+                    HapticFeedback.mediumTap(context)
                 },
-                text = {
-                    Text(
-                        // r184：r174 起这里的删除走 softDeleteToRecycleBin（可从回收站还原），
-                        // 旧文案「永久删除，无法恢复」是失实的——按实际行为改。
-                        text = "确定要把选中的 ${selectedImageIds.size} 张图片移入回收站吗？\n\n移入后可在回收站还原。",
-                        color = LqColor.secondaryText()
-                    )
-                },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            onDeleteImages?.invoke(selectedImageIds.toList())
-                            showDeleteImagesConfirm = false
-                            exitSelectionMode()
-                            HapticFeedback.mediumTap(context)
-                        }
-                    ) {
-                        Text(
-                            text = "删除",
-                            color = Color(0xFFFF3B30),
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showDeleteImagesConfirm = false }) {
-                        Text(
-                            text = "取消",
-                            color = LqColor.AccentBlue
-                        )
-                    }
-                }
+                onDismiss = { showDeleteImagesConfirm = false }
             )
         }
         
@@ -1673,46 +1649,19 @@ private fun AlbumContentView(
         }
         
         // 隐藏相册确认对话框
+        // r400：与删除确认同源，一起走 `LqConfirmDialog`（普通动作 ⇒ 金色确认按钮）。
         if (showHideConfirm) {
-            androidx.compose.material3.AlertDialog(
-                onDismissRequest = { showHideConfirm = false },
-                containerColor = com.tabula.v3.ui.components.lqSheetColor(isDarkTheme),
-                title = {
-                    Text(
-                        text = "隐藏相册",
-                        color = LqColor.primaryText(isDarkTheme),
-                        fontWeight = FontWeight.Bold
-                    )
+            LqConfirmDialog(
+                title = "隐藏相册",
+                text = "隐藏「${album.name}」？\n\n隐藏后相册不会在列表中显示，但不会删除任何文件。你可以通过图库导航栏的眼睛图标重新显示隐藏的相册。",
+                confirmText = "隐藏",
+                cancelText = "取消",
+                onConfirm = {
+                    onHideClick?.invoke()
+                    showHideConfirm = false
+                    HapticFeedback.mediumTap(context)
                 },
-                text = {
-                    Text(
-                        text = "隐藏「${album.name}」？\n\n隐藏后相册不会在列表中显示，但不会删除任何文件。你可以通过图库导航栏的眼睛图标重新显示隐藏的相册。",
-                        color = LqColor.secondaryText()
-                    )
-                },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            onHideClick?.invoke()
-                            showHideConfirm = false
-                            HapticFeedback.mediumTap(context)
-                        }
-                    ) {
-                        Text(
-                            text = "隐藏",
-                            color = LqColor.AccentBlue,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showHideConfirm = false }) {
-                        Text(
-                            text = "取消",
-                            color = LqColor.secondaryText()
-                        )
-                    }
-                }
+                onDismiss = { showHideConfirm = false }
             )
         }
         
