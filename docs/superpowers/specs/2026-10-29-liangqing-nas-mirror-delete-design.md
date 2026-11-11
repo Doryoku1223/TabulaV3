@@ -7831,3 +7831,10 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **复现确认**：实验室页液态玻璃开关仍是 iOS 黄实心（r394 漏接，模拟器 316）。回收站空态页观感正常（无穿透；「清空」按钮空态不出现，玻璃化验证仍欠）。
 - **浅色目视清单（模拟器 316，玻璃开）**：牌堆 ✓ / 设置 ✓ / 实验室（黄开关）✗ / 整理范围（穿透）✗✗ / 回收站空态 ✓ / 综合统计（r401 已拍）✓。深色轮被 theme 切换崩溃打断，下一轮补。
 - 模拟器遗留状态：已崩。数据：新装 316 + 探针图 6 张（zz_t1–t6）+ 主题已切 DARK（下次启动即深色）。GATE 未跑（零源码改动）。
+
+## 405（2026-11-12 凌晨）r405 / 整理范围页背景穿透：根因定位 + 修复（编译过未验证）
+
+- **根因（代码实锤）**：`AlbumCleanupScopePage` 根容器 `.background(containerColor)` 的 `containerColor = lqSheetColor(isDarkTheme)`——r390 把它当「弹层」接了**半透明弹层底**（浅 84% / 深 72% 白）。但本页 r273 起就是**整屏导航页**（`DeckScreen` 里 `AnimatedVisibility` slide-in 叠在牌堆上、**底层牌堆持续渲染**），半透明底 ⇒ 底层牌堆整个透上来（r404 截图实锤）。
+- **修复**：根容器底换 `lqScreenBackground(isDarkTheme, LqColor.background(isDarkTheme))`（r389 十三页同款：玻璃开=不透明整屏渐变、玻璃关=纯色 background）——与全 App 整页语言一致。一处改动。
+- **坑**：`lqScreenBackground` 是 `@Composable` 顶层函数**不是 Modifier 扩展**，不能 `Modifier.lqScreenBackground(...)` 链式调用（编译器报 Unresolved），要 `modifier = lqScreenBackground(...).fillMaxSize()`。
+- **验证欠账**：DARK 下模拟器 3 连崩（崩率在深色/重启路径上更高），修复未目视；r404 穿透截图是修复前证据。**下一手**：真机或环境恢复后进整理范围页截浅深各一张对比。GATE 未跑（无逻辑改动，纯背景一处；随验证轮一起跑）。

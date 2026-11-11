@@ -101,6 +101,7 @@ import com.tabula.v3.ui.theme.TabulaColors
 import com.tabula.v3.ui.util.HapticFeedback
 import java.text.SimpleDateFormat
 import java.util.Locale
+import com.tabula.v3.ui.components.lqScreenBackground
 import com.tabula.v3.ui.theme.LqColor
 import com.tabula.v3.ui.theme.LqRadius
 
@@ -514,7 +515,10 @@ fun AlbumCleanupScopePage(
     val isDarkTheme = LocalIsDarkTheme.current
     val context = LocalContext.current
     
-    val containerColor = com.tabula.v3.ui.components.lqSheetColor(isDarkTheme)
+    // r405：本页 r273 起是整屏导航页（AnimatedVisibility 叠在牌堆上、底层持续渲染），
+    // 之前误用 r390 的弹层半透明底（lqSheetColor 浅 84%/深 72% 白）⇒ 底层牌堆整个透上来（r404 实锤截图）。
+    // 整页底回归 r389 十三页同款：玻璃开=不透明整屏渐变，玻璃关=纯色 background。
+    val pageBackground = lqScreenBackground(isDarkTheme, LqColor.background(isDarkTheme))
     val textColor = LqColor.primaryText(isDarkTheme)
     val secondaryTextColor = LqColor.secondaryText()
     val accentColor = LqColor.AccentBlue
@@ -622,9 +626,8 @@ fun AlbumCleanupScopePage(
     BackHandler(enabled = true) { onDismiss() }
 
     Column(
-        modifier = Modifier
+        modifier = pageBackground
             .fillMaxSize()
-            .background(containerColor)
             .statusBarsPadding()
             .padding(bottom = maxOf(navigationBarPadding, 16.dp))  // 沉浸式：内容底部留出导航栏安全距离，最小16dp
     ) {
