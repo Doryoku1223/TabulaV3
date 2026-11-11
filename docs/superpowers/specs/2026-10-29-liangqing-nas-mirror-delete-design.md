@@ -7956,3 +7956,9 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
   - 面板填充已 0.06（r416）、bloom 已砍微光（r418 大面板 0.06）。
 - **结论**：用户截图「内层白色方框」= **bloom 0.23 白**（0.54.73 时代），r418（323 包）已砍至 0.06——**等用户装 323 复验即可，无需再查**。若 323 复验仍见白框 ⇒ 才启用 A/B（关玻璃开关对比）定第二来源。
 - 零代码改动。
+
+## 421（2026-11-12 凌晨）r421 / r373 挂账收口：DeckScreen 恒假守卫清理，出货 324/0.54.76
+
+- **r373 转专项的 DeckScreen 恒假守卫 ×3 收口**：类型考古实锤——`Album.id: String`（非空）+ `resolveAlbumCleanupImages` 返回非空 `List<ImageFile>` ⇒ 三处 `cleanupId == null` **恒假**（分支内 definite assignment + else return），`cleanupImages.isEmpty()` 为运行时真检查**保留**。
+- **改动**：三处守卫删 `cleanupId == null ||` 前缀；三处 `val cleanupId: String?` 收紧为 `val cleanupId: String`（decl 实际 3 处：437/483/744，比 r373 记录的 2 处多 1——全满足 definite assignment，编译实锤）。
+- **出货** `两清-r421-恒假守卫清理-0.54.76.apk`（324/0.54.76）：GATE PASS **1018/0/0/8**、dex **241**（DeckScreenKt 235 不变——守卫清理未降寄存器，收益=逻辑干净+警告消除）。**含 323（r418 bloom 微光化）全部改动**——用户验证 324 一张包盖全部。

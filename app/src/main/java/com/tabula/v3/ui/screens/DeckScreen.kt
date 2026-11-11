@@ -434,7 +434,7 @@ fun DeckScreen(
 
         // 获取当前清理的 ID 和图片列表
         // （r222 之后的月份整理走范围虚拟图集，同样从 selectedCleanupAlbum 进来）
-        val cleanupId: String?
+        val cleanupId: String
         val cleanupImages: List<ImageFile>
 
         if (selectedCleanupAlbum != null) {
@@ -445,7 +445,7 @@ fun DeckScreen(
             return@LaunchedEffect
         }
         
-        if (cleanupId == null || cleanupImages.isEmpty()) return@LaunchedEffect
+        if (cleanupImages.isEmpty()) return@LaunchedEffect
         
         val remaining = (currentBatch.size - currentIndex - 1).coerceAtLeast(0)
         // 【性能优化】更积极的预加载：从 ≤3 改成 ≤5，给预加载更多时间完成
@@ -480,7 +480,7 @@ fun DeckScreen(
         if (isAlbumCleanupMode && currentCleanupBatch == null &&
             !isLoading && albumCleanupEngine != null) {
 
-            val cleanupId: String?
+            val cleanupId: String
             val cleanupImages: List<ImageFile>
             val cleanupName: String?
 
@@ -495,7 +495,7 @@ fun DeckScreen(
                 return@LaunchedEffect
             }
 
-            if (cleanupId == null || cleanupImages.isEmpty()) {
+            if (cleanupImages.isEmpty()) {
                 // 没有图片，退出清理模式
                 onAlbumCleanupModeChange(false)
                 onSelectedCleanupAlbumChange(null)
@@ -741,7 +741,7 @@ fun DeckScreen(
             isLoadingNextBatch = true
             try {
                 // 获取当前清理的 ID 和图片列表
-                val cleanupId: String?
+                val cleanupId: String
                 val cleanupImages: List<ImageFile>
 
                 if (selectedCleanupAlbum != null) {
@@ -754,7 +754,7 @@ fun DeckScreen(
                     return@launch
                 }
                 
-                if (cleanupId == null || cleanupImages.isEmpty()) {
+                if (cleanupImages.isEmpty()) {
                     deckState = DeckState.COMPLETED
                     return@launch
                 }
