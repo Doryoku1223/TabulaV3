@@ -806,7 +806,9 @@ private fun PhysicalLiquidGlassBoxImpl(
     Layout(
         content = {
             // 层 0: 背景模糊
-            Box(modifier = Modifier.blur(config.blurRadius, BlurredEdgeTreatment.Unbounded))
+            // r410：层 0 清理——这个空 Box 带 Modifier.blur，模糊的是「空内容」，
+            // 画不出任何东西却每次组合都付一次 RenderEffect 管线成本（r403 发现、用户授权按推荐清理）。
+            Box(modifier = Modifier)
             
             // 层 1: AGSL 玻璃表面
             Box(modifier = Modifier.graphicsLayer {
@@ -1063,7 +1065,9 @@ private fun FallbackGlassBox(
     Layout(
         content = {
             // 层 0: 背景模糊
-            Box(modifier = Modifier.blur(config.blurRadius, BlurredEdgeTreatment.Unbounded))
+            // r410：层 0 清理——这个空 Box 带 Modifier.blur，模糊的是「空内容」，
+            // 画不出任何东西却每次组合都付一次 RenderEffect 管线成本（r403 发现、用户授权按推荐清理）。
+            Box(modifier = Modifier)
             
             // 层 1: 玻璃表面（r391）
             // 不再走旧的 drawPhysicalGlassEffect：它那套灰色环带/反射条在近白底上会糊成
