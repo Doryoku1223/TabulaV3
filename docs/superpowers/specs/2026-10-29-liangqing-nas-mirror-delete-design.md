@@ -7563,3 +7563,145 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **已知残差（如实披露，非测量误差）**：(a) INDEX 模式落 19.05–21.33dp——tabular figures 各数字 bearing 1.333–3.619dp 不同，单个固定 offset 不可能全精确；改前抖动同样是 6px，只是基线错了。要归零需运行时 `TextLayoutResult.getPathForRange` + `graphicsLayer.translationX`，本轮**有意不做**（过度设计）。(b) 卡片页**图集清理模式**左文字**有意不加 offset**：任意图集名没有固定字形内缩可抵消。(c) 所有 bearing 常量依赖字体，真机 MiSans 需重量。
 - **TDD**：13 条新单测先写先看红（含一条真断言失败：中值 2.475 vs 常量 2.48 差 0.005 超容差 ⇒ 改用像素精确 1.333/3.619 + 0.001 容差，**没有放宽容差掩盖**）。
 - GATE PASS **1012/0/0/8**（999→+13）；dex(18) max **243** `AlbumViewScreenKt` 不变，红线 PASS；出货 `两清-r379-两页顶栏归一20dp-0.54.49.apk`（69504409 B，md5 b346e543e9845e749bc2380bdc3adfab，aapt2 **297/0.54.49-liangqing**）。
+
+
+---
+
+> ⚠️ **r380–r387 文档缺口**：这 8 轮是上一个 agent 会话连续出货的，交接时只留下 APK 文件名，
+> 没有逐轮实现记录。下面 380–387 依据「APK 名 + 当前工作区最终 `git diff`」概述，**细节以源码为准、
+> 未留文档的部分明确标注**；388–394 有 r394 切换快照的详述，按原文记录。补记于 r395（2026-11-11）。
+
+
+---
+
+## 380（2026-11-11）r380 / 图库秒开 + 统计卡重排（0.54.50）
+
+- **来路**：APK `两清-r380-图库秒开+统计卡重排-0.54.50.apk`；逐轮文档未留，以下按最终 diff 概述。
+- **统计卡重排**（`StatisticsScreen.kt` +162 行的最终态）：`StorageOpportunityCard` 标题行改「左侧『可释放空间』+ 估算 chip / 右侧弱化说明，与大数字同基线」；chip 用 999dp 圆角 + 深浅两档弱底。卡片色 `LqColor.card` → `lqCardColor()`，根背景 → `lqScreenBackground()`。
+- **图库秒开**：图库主页首进提速（具体手法未留文档）。产物 0.54.50，旧包保留。
+
+
+---
+
+## 381（2026-11-11）r381 / 图库秒开修 + 统计图标统一（0.54.51）
+
+- **来路**：APK `两清-r381-图库秒开修+统计图标统一-0.54.51.apk`；逐轮文档未留。
+- 修 r380 图库秒开引入的问题（细节未留文档）；统计卡图标统一为 Material `icons.outlined`（`Collections` / `Delete` / `Movie`），替换原先各自为政的图标。产物 0.54.51。
+
+
+---
+
+## 382（2026-11-11）r382 / 流体云修复：前台服务启动不再崩进程（0.54.52）
+
+- **来路**：APK `两清-r382-流体云修复-0.54.52.apk`；`FluidCloudService.kt` +24 行 diff 可对上。
+- `onStop` 里 `startForegroundService` / `startService` 包 `try/catch`：Android 12+ 后台启动限制会抛 `ForegroundServiceStartNotAllowedException` ⇒ 记 `Log.w` 不让「退出应用」直接崩进程。
+- `startForeground(NOTIFICATION_ID, createNotification())` 同样包 `try/catch`：Android 14+ 对 `mediaPlayback` 类型前台服务有额外校验，失败则 `stopSelf()` + `START_NOT_STICKY`。产物 0.54.52。
+
+
+---
+
+## 383（2026-11-11）r383 / 液态玻璃主题实验版：LAB 开关解封（0.54.53）
+
+- **来路**：APK `两清-r383-液态玻璃主题实验版-0.54.53.apk`；`AppPreferences.kt` + `Theme.kt` diff 可对上。
+- `AppPreferences.liquidGlassLabEnabled` 原来 **getter 恒 `false`、setter 注释掉不保存**（注释写「功能未完善，强制关闭」）⇒ 改为真实 `prefs.getBoolean/putBoolean`，KDoc 改「Android 13+，AGSL RuntimeShader 起支持；实验性默认关闭」。
+- `Theme.kt` 新增 `LiquidGlassDarkColorScheme` / `LiquidGlassColorScheme`（深底 + 白字 + 低透明玻璃表面；深色半透明白表面发灰，所以单独一套）。产物 0.54.53。
+
+
+---
+
+## 384（2026-11-11）r384 / 液态玻璃黑屏修复（0.54.54）
+
+- **来路**：APK `两清-r384-液态玻璃黑屏修复-0.54.54.apk`；逐轮文档未留。
+- 开启 LAB 后整屏黑（快照「能力边界」写明：ColorOS 上 AGSL/RenderEffect 会出黑块）⇒ 转向**纯 Canvas 绘制**、不依赖真实背景模糊。具体改动点未留文档。产物 0.54.54。
+
+
+---
+
+## 385（2026-11-11）r385 / 液态玻璃黑屏修复二（0.54.55）
+
+- **来路**：APK `两清-r385-液态玻璃黑屏修复-0.54.55.apk`；逐轮文档未留，与 r384 的具体差异未记录。
+- 继续收敛黑屏；最终结论见 r394 快照「一律纯 Canvas，别再尝试 `Modifier.blur` / `BlurEffect`」。产物 0.54.55。
+
+
+---
+
+## 386（2026-11-11）r386 / LIVE 胶囊跟随照片（0.54.56）
+
+- **来路**：APK `两清-r386-LIVE胶囊跟随照片-0.54.56.apk`；`SwipeableViewerOverlay.kt` / `ViewerOverlay.kt` 各 +25 行 diff 可对上。
+- 原胶囊固定在整屏左上（`.statusBarsPadding().padding(start=16, top=10)`），照片居中并套 `scale`/`translation` ⇒ 横图留黑边、放大、拖动时胶囊与照片脱节。
+- 改为按 `currentScale` / `currentOffset` 反算照片可见矩形：`photoLeft=(maxWidth-shownW)/2+offset.x`、`photoTop` 同理，胶囊 `.offset { IntOffset((photoLeft+12dp).coerceIn(8dp, maxX), ...) }`，`maxX/maxY` 预留 88×32dp 防止越界。ViewerOverlay 同款。产物 0.54.56。
+
+
+---
+
+## 387（2026-11-11）r387 / 液态玻璃优化（0.54.58）
+
+- **来路**：APK `两清-r387-液态玻璃优化-0.54.58.apk`；**versionName 跳过 0.54.57**（中间包未出货或回滚，未留文档）。
+- 玻璃参数优化（具体数值未留文档）；后续 r388–r394 的参数变化见各自条目。产物 0.54.58。
+
+
+---
+
+## 388（2026-11-11）r388 / 玻璃高光层 + LIVE 角标（0.54.59）
+
+- `PhysicalLiquidGlass.FallbackGlassBox` 插入「层 2.5 高光层」：左上主光斑 / 对角反光带 / 右下冷光 / 顶亮线 / 底暗线 / 内壁折射 / 色散边。
+- ⚠️ **加层后内容层索引从 4 变 5**（`measurables[5]` + `if (i == 5)`）；漏改会让所有玻璃面板被量成 0 高、设置页和底部胶囊整块消失——当时就是这么炸的，改前必看。
+- 3 处 `LivePhotoMiniBadge` 统一到**左上角**（`ImageCard` / `AlbumViewScreen` / `RecycleBinScreen`），HDR 文字签让位（牌堆 28dp、回收站 26dp）。产物 0.54.59。
+
+
+---
+
+## 389（2026-11-11）r389 / 底色统一 13 屏（0.54.60）
+
+- 新增 `Modifier.lqScreenBackground(isDark, fallback)`，13 个全屏页面根背景从 `LqColor.background()` 纯色改为玻璃渐变：图集标签管理 / NAS 同步 / NAS 牌堆 / NAS 历史 / 相册宫格 / 图集总览 / 图库分类 / 回收站 / 数据统计 / 使用教程 / 隐私政策 / NAS 清单 / AlbumView 根。产物 0.54.60。
+
+
+---
+
+## 390（2026-11-11）r390 / 卡片与弹层玻璃化（0.54.61）
+
+- 新增 `lqCardColor()`（浅 16% 白 / 深 8% 白）与 `lqSheetColor()`（浅 84% / 深 72%）。
+- 接入统计 / 图集总览 / NAS 清单 / 文件夹选择 / 相册删除确认 / 选图集面板 / 清理范围页 / 回收站确认 / `MainActivity` 危险操作框；图集标签管理的白卡改半透明。产物 0.54.61。
+
+
+---
+
+## 391（2026-11-11）r391 / 底色去蓝（0.54.62）
+
+- 用户明确反馈「偏蓝」⇒ `liquidGlassBackdrop` 浅色 `#6D7FE8→#8B9DC3→#A8C0FF` 改 **`#F1F3FA→#E8EDF6→#EAE6F2`**（近白冷灰），青色光斑 38% → 白色 55%，紫光 34%→18%；深色改低饱和藏青 `#0A0D14→#121828→#191C2E`。
+- **弃用旧的 `drawPhysicalGlassEffect`**（灰环带在浅底上糊成脏灰、卡片比底色还暗），表面只填 tint。产物 0.54.62。
+
+
+---
+
+## 392（2026-11-11）r392 / 玻璃强化（0.54.63）
+
+- 面板填白系数 1.8→1.15（浅）、深色 ×0.85；主光斑 66%、反光带 46%、冷光 20%；2dp 内壁折射环、青/品红色散边。产物 0.54.63。
+
+
+---
+
+## 393（2026-11-11）r393 / 观感收敛（0.54.64）
+
+- 用户反馈「不自然 / 玻璃和非玻璃混在一起，特别是设置页」⇒ 外阴影**收进 `BackdropLiquidGlassSettings`（4dp）**（此前只有设置主页 `SettingsGroup` 手动加 5dp，子页没有 ⇒ 主页浮、子页贴）。
+- 色散边降到 7%/6%、折射环降到 50/20/8/24、光斑 52%。产物 0.54.64。
+
+
+---
+
+## 394（2026-11-11）r394 / 开关图标玻璃化（0.54.65）
+
+- 新增 `GlassControls.kt`（83 行）：`lqGlassChipColor(tint)`（玻璃下白色小玻璃块，不再彩色淡底）、`Modifier.lqGlassChip(shape)`（1dp 白/灰细边）、`lqGlassSwitchColors(accent)`（**干掉 iOS 黄色实心开关**：开=主题色 55% + 白边 + 白滑块，关=半透明白轨道 + 细边）。
+- 接入设置主页 / 开关行 / 图集标签管理 / 个性化页；**非玻璃主题下原样返回旧配色**。产物 `两清-r394-开关图标玻璃化-0.54.65.apk`（69,553,561 B，md5 `fe7172cfef1696d331a02b21c771cb4f`）。
+- ⚠️ 能力边界：ColorOS 上 AGSL/RenderEffect 出黑块 ⇒ 一律纯 Canvas，**没有真实背景虚化**；别再尝试 `Modifier.blur` / `BlurEffect`。
+
+
+---
+
+## 395（2026-11-11）r395 / 补技术债：两笔 commit + 补 spec 380–394（docs/git only，313 不变）
+
+- **来路**：用户「这个项目回来了，请仔细阅读交接文档 handoff，然后处理未完成事项」；三问拍板：主攻补齐技术债 / 真机授权补装+目视 / 两笔 commit + 15 条 spec。
+- **当场重量**：HEAD `ae7d671`(r379)、`git status` 32 项未提交、版本 313/0.54.65、spec 停 379、设备全离线；全量门禁 `BUILD SUCCESSFUL / 1012/0/0/8`（验证这批从未提交过的代码完整可编译，无新增用例）。
+- **⚠️ 拆分调整（如实说明）**：原计划按轮次拆 `r380–r393` / `r394`，但 32 项是**累计最终态**（`GlassControls.kt` 被 `SettingsScreen` / `AlbumTagManagementScreen` / `PersonalizationScreen` 引用，这 3 个文件又同时含 r388–r393 改动）⇒ 按轮次切会让第一笔**无法编译**。改为按可编译边界切：**① 全部代码（31 改 + 1 新增 + build.gradle.kts）** / **② 全部文档（spec 15 条 + HANDOFF 快照 + 存档 + 效果图）**，每笔自洽。
+- **spec 缺口**：r380–r387 只留 APK 文件名、无逐轮记录 ⇒ 380–387 依「APK 名 + 最终 diff」概述并标注「细节未留文档」；388–394 按 r394 快照原文。已写进 spec 开头的缺口声明。
+- **零产品代码改动、零版本、零 APK**：本轮不抬版本、不跑产物三件套；真机补装与目视见 HANDOFF 快照。

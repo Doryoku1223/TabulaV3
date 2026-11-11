@@ -1,6 +1,67 @@
 # 两清（LiangQing）交接文档
 
+## 🚨 r395 切换快照（2026-11-11 19:5x 更新 · 下一手先读这一段）
+
+> 下方「换手第一屏」七行与 `> ## 🚨 切换 agent 交接快照（r379…）` 整块是 **r379 时代的事实**，版本号/设备/待办都已过时，**只当历史读**。r379 原文已归档：`docs/HANDOFF-存档-2026-11-11-r379.md`。
+
+### 现在在哪
+- **版本**：`versionCode = 313` / `versionName = "0.54.65-liangqing"`（r394 当场 `aapt2 dump badging` 核对）。
+- **最新包**：`两清-r394-开关图标玻璃化-0.54.65.apk`（**69,553,561 B**，md5 **`fe7172cfef1696d331a02b21c771cb4f`**）。本会话连续出货 r388–r394，旧包按规矩全部保留：r388 液态玻璃高光+LIVE 角标 0.54.59 / r389 底色统一 0.54.60 / r390 卡片弹层玻璃化 0.54.61 / r391 底色去蓝 0.54.62 / r392 玻璃强化 0.54.63 / r393 玻璃观感收敛 0.54.64 / r394 开关图标玻璃化 0.54.65。
+- **门禁**：本会话每轮都跑 `:app:testDebugUnitTest :app:assembleDebug`（均 BUILD SUCCESSFUL），**但没有新增用例**，单测基线仍是 **1012/0/0/8**；dex 最高 **`AlbumViewScreenKt` 242**（PASS <255），`DeckScreenKt` 235、`CollectionScreenKt` 208、`RecycleBinScreenKt` 150、`JustifiedNoteTextKt` 103、`JustifySpacing` 20、`PageInsets` 4、`LqColor` 9。
+- **模拟器**：`emulator-5554` / `tdashcam_phone`（1080×2400）装 **313**，**最后停在浅色主题 + 液态玻璃开启**，FATAL/ANR 0。
+- **真机**：本会话未连（`adb devices` 只有模拟器）。真机上次装 293，需补装 313。
+
+### ⚠️ 交接时最大的两个坑
+1. ✅ **r395 已补齐 commit**：原 `ae7d671`(r379) 之后 32 项改动按「代码 / 文档」两笔提交（按轮次拆会让第一笔无法编译，原因见 spec 395）。
+2. ✅ **r395 已补 spec 380–395**（15 轮实现记录 + 1 条本轮）。⚠️ r380–r387 原会话未留逐轮文档 ⇒ 按 APK 名 + 最终 `git diff` 概述并标注「细节未留文档」，别当成完整实现记录。
+
+### 本会话做了什么（r380–r394 归一主题：液态玻璃重做 + 控件统一）
+- **r388 玻璃高光层 + LIVE 角标**：`PhysicalLiquidGlass.FallbackGlassBox` 插入「层 2.5 高光层」（左上主光斑 / 对角反光带 / 右下冷光 / 顶亮线 / 底暗线 / 内壁折射 / 色散边）。⚠️ **加层后内容层索引从 4 变 5**（`measurables[5]` + `if (i == 5)`），漏改会让所有玻璃面板被量成 0 高、设置页和底部胶囊整块消失——当时就是这么炸的，改前必看。同时 3 处 `LivePhotoMiniBadge` 统一到**左上角**（`ImageCard` / `AlbumViewScreen` / `RecycleBinScreen`），HDR 文字签让位（牌堆 28dp、回收站 26dp）。
+- **r389 底色统一**：新增 `Modifier.lqScreenBackground(isDark, fallback)`，13 个全屏页面根背景从 `LqColor.background()` 纯色改为玻璃渐变（图集标签管理 / NAS 同步 / NAS 牌堆 / NAS 历史 / 相册宫格 / 图集总览 / 图库分类 / 回收站 / 数据统计 / 使用教程 / 隐私政策 / NAS 清单 / AlbumView 根）。
+- **r390 卡片与弹层**：新增 `lqCardColor()`（浅 16% 白 / 深 8% 白）与 `lqSheetColor()`（浅 84% / 深 72%），接入统计 / 图集总览 / NAS 清单 / 文件夹选择 / 相册删除确认 / 选图集面板 / 清理范围页 / 回收站确认 / MainActivity 危险操作框。图集标签管理的白卡改成半透明。
+- **r391 底色去蓝**：`liquidGlassBackdrop` 浅色 `#6D7FE8→#8B9DC3→#A8C0FF`（蓝紫，用户明确说“偏蓝”）改为 **`#F1F3FA → #E8EDF6 → #EAE6F2`**（近白冷灰），青色光斑 38% 改白色 55%，紫光 34%→18%；深色改低饱和藏青 `#0A0D14 → #121828 → #191C2E`；同时**弃用旧的 `drawPhysicalGlassEffect`**（它的灰环带在浅底上糊成脏灰，卡片比底色还暗），表面只填 tint。
+- **r392 玻璃强化**：面板填白系数 1.8→1.15（浅）、深色 ×0.85，主光斑 66%、反光带 46%、冷光 20%、2dp 内壁折射环、青/品红色散边。
+- **r393 观感收敛**：用户反馈“不自然 / 玻璃和非玻璃混在一起，特别是设置页” ⇒ 外阴影**收进 `BackdropLiquidGlassSettings`（4dp）**（此前只有设置主页 `SettingsGroup` 手动加 5dp，子页没有 ⇒ 主页浮、子页贴），色散边降到 7%/6%、折射环降到 50/20/8/24、光斑 52%。
+- **r394 开关图标玻璃化**：新增 `GlassControls.kt`——`lqGlassChipColor(tint)`（玻璃下白色小玻璃块，不再彩色淡底）、`Modifier.lqGlassChip(shape)`（1dp 白/灰细边）、`lqGlassSwitchColors(accent)`（**干掉 iOS 黄色实心开关**：开=主题色 55% + 白边 + 白滑块，关=半透明白轨道 + 细边），接入设置主页/开关行/图集标签管理/个性化页。
+
+### 液态玻璃现在的结构（改之前先认这四份文件）
+| 文件 | 作用 | 关键点 |
+|---|---|---|
+| `ui/components/LiquidGlass.kt` | 整屏底色 + 页面/卡片/弹层取色 | `liquidGlassBackdrop(isDark)`、`lqScreenBackground()`、`lqCardColor()`、`lqSheetColor()` |
+| `ui/components/PhysicalLiquidGlass.kt` | 面板绘制（实际走 `FallbackGlassBox`，`shouldUseShader=false`） | 7 层顺序固定；**内容层索引 5**；`glassFillAlpha` 按主题分支；高光层参数全在这 |
+| `ui/components/BackdropLiquidGlass.kt` | 预设与开关 | `surfaceAlpha` 0.24–0.30、`borderAlpha` 0.40–0.62；`BackdropLiquidGlassSettings` 自带 4dp 阴影 |
+| `ui/components/GlassControls.kt` | 行内控件玻璃化 | 图标块 / 开关配色，**非玻璃主题下原样返回旧配色** |
+
+**能力边界（别重复踩）**：ColorOS 上 AGSL/RenderEffect 会出黑块，所以一律纯 Canvas，**没有真实背景虚化**；“模糊感”靠低透明 + 大光斑 + 内壁折射暗示。别再尝试加 `Modifier.blur` / `BlurEffect` 去真糊。
+
+### 本会话已完成但**没有目视验证**的部分
+- **综合统计页**（`StatisticsScreen`）卡片换色后没截到图（多次导航都落到相邻行）。
+- **各类弹窗/底部面板**（删除确认、选图集、清理范围页、回收站确认）只做了编译验证，没实际弹出看过。
+- **LIVE 左上角小圆圈**：模拟器相册里没有实况照片，**改的是代码位置，没在画面里看过**——真机必须补看牌堆/宫格/回收站三处。
+
+### 下一手优先级（r395 更新）
+
+**r395 本轮（2026-11-11 19:5x，docs/git only，313 不变）**：用户「这个项目回来了，请仔细阅读交接文档 handoff，然后处理未完成事项」。三问拍板：主攻**补齐技术债** / 真机**授权补装+目视** / **两笔 commit + 15 条 spec**。
+- ✅ 当场重量：HEAD `ae7d671`(r379)、32 项未提交、版本 313/0.54.65、spec 停 379、设备全离线；全量门禁 **BUILD SUCCESSFUL / 1012/0/0/8**（无新增用例），确认这批从未提交的代码完整可编译。
+- ✅ 两笔 commit 已补（按可编译边界切：① 全部代码 31 改 + `GlassControls.kt` 新增 + `build.gradle.kts`；② 全部文档 spec 15 条 + 本快照 + 存档 + 效果图）。**按轮次拆不可行**：32 项是累计最终态，r394 的 `GlassControls.kt` 被 3 个同时含 r388–r393 改动的文件引用，切开会让第一笔编译失败。
+- ✅ spec 380–395 已补（每条 ≤20 行）；r380–r387 只有 APK 名 + 最终 diff 可依，已在 spec 开头写明「细节未留文档」，不冒充完整记录。
+- **下一手队列**：① **真机验收**（唯一硬前置）：补装 `两清-r394-开关图标玻璃化-0.54.65.apk`，浅/深各一轮看设置主页 + 显示设置 + 图集标签管理 + 综合统计 + 删除确认框/选图集面板 + **实况照片左上角圆圈**；快照记载统计页/弹窗/LIVE 角标**从未目视验证过**。② 若真机觉得深色面板仍偏灰：`glassFillAlpha` 深色 0.85→0.60、`lqSheetColor` 深色 0.72→0.60；边缘太亮则折射环 50→40、顶亮线 0.72→0.58。③ 可选收尾：实验室页与弹窗按钮仍是非玻璃实心块，按 `GlassControls` 同一套继续收。④ **别塞进一轮**。
+
+### 环境与工具坑（本会话实测）
+- **Git Bash 会改写 `/sdcard/...` 路径**（`adb shell cat /sdcard/ui.xml` 报 Windows 路径不存在）⇒ 先 `export MSYS_NO_PATHCONV=1`，或改用 `adb exec-out cat`。
+- **截图要先降采样再读**：`python -c` + PIL 把 1080×2400 缩到 **640 宽 jpg q82**，否则超过工具读图上限（本机无 ImageMagick）。
+- **导航坐标（1080×2400）**：齿轮 `969 226`；设置「显示设置」`540 967`；「图集标签管理」`540 1290`；设置底部「综合统计」大约 `540 1642`（列表滚动位置会变，最好用 uiautomator dump 按 text 定位；中文在控制台显示乱码但 python 内部比对正常）。
+- **主题切换**：`run-as com.liangqing.photos cat shared_prefs/tabula_prefs.xml` → `sed` 改 `theme_mode` 为 `LIGHT`/`DARK` → `run-as … sh -c 'cat > shared_prefs/tabula_prefs.xml'` 写回 → `am force-stop` 再 `monkey` 启动。
+- **真机装包会弹「开发者未验证」**（Android 开发者验证，2026 起的新拦截）⇒ 用 `adb install -r` 直接绕过（官方对 ADB 豁免）；手机侧要绕则需开发者选项里的「允许未经验证开发者的应用」一次性流程，含 24 小时等待。
+
+### 红线（继承，不变）
+NAS 凭据不入仓库/日志（别 cat `shared_prefs/liangqing-nas.xml`）；真机照片一律不碰、删除类实验只动自建 `lq-*` / `zz-lq-*` 探针；**模拟器绝不 `-wipe-data`**；连真 NAS 只读 PROPFIND；旧 APK 一律不删；**没实测不许写「已修复」**，UI 改动必须浅+深两轮截图为证。
+
+---
+
 **换手第一屏（新 agent 先读这 7 行，再按 §12 走）**
+
+> ⚠️ 以下七行是 **r379 版**，版本号/设备/待办均已过时，**以本文最上方「r394 切换快照」为准**。
 
 1. **这是什么**：个人用 Android 相册整理 App（`com.liangqing.photos`，代码基底 `com.tabula.v3`），手机滑动整理 + 删除双向镜像到家里极空间 NAS（WebDAV）+ 隔离区可放回。
 2. **他是谁**：唯一用户 + 唯一验收人。中文交流；会逐页挑视觉不一致；会审查你的输出——**没实测就直说没实测，"已修复"必须带截图 / bounds / 像素**。

@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>可释放空间 估算 · 重排版原型</title>
+<style>
+  :root {
+    --bg: #F2F2F7; --card: #FFFFFF; --text: #000000; --sec: #6B6B70; --accent: #007AFF;
+    --div: rgba(0,0,0,0.06); --fill: #E5E5EA;
+  }
+  body.dark {
+    --bg: #000000; --card: #1C1C1E; --text: #FFFFFF; --sec: #8E8E93; --accent: #0A84FF;
+    --div: rgba(255,255,255,0.08); --fill: #2C2C2E;
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: -apple-system, "SF Pro Text", "PingFang SC", "Microsoft YaHei", sans-serif;
+         background: var(--bg); color: var(--text); }
+  .phone { max-width: 420px; margin: 24px auto; background: var(--bg); border-radius: 28px;
+           box-shadow: 0 8px 40px rgba(0,0,0,.15); overflow: hidden; min-height: 900px; }
+  .bar { padding: 16px 20px 8px; display:flex; align-items:center; gap:12px; }
+  .bar h1 { font-size: 20px; font-weight: 700; margin:0; flex:1; }
+  .toggle { border: none; background: var(--fill); color: var(--text); border-radius: 999px;
+            padding: 6px 14px; font-size: 13px; cursor: pointer; }
+  .scroll { padding: 8px 16px 32px; display:flex; flex-direction:column; gap: 12px; }
+  .card { background: var(--card); border-radius: 24px; padding: 16px; }
+  .title { font-size: 17px; font-weight: 600; margin: 0 0 4px; }
+  .sub { font-size: 13px; color: var(--sec); margin: 0 0 12px; }
+  .row { display:flex; align-items:center; gap: 12px; padding: 10px 0; }
+  .row + .row { border-top: 1px solid var(--div); }
+  .icon { width: 36px; height: 36px; border-radius: 10px; background: var(--fill);
+          display:flex; align-items:center; justify-content:center; font-size: 18px; flex-shrink:0; }
+  .rowbody { flex:1; min-width:0; }
+  .rowtitle { font-size: 15px; font-weight: 500; margin:0; }
+  .rowhint { font-size: 12px; color: var(--sec); margin: 2px 0 0; }
+  .rowval { font-size: 15px; font-weight: 600; color: var(--text); text-align:right; }
+  .btn { border:none; background: transparent; color: var(--accent); font-size: 14px; font-weight: 600;
+         padding: 6px 10px; border-radius: 10px; cursor:pointer; }
+  .btn:hover { background: var(--fill); }
+  .big { font-size: 28px; font-weight: 700; color: var(--accent); margin: 2px 0 10px; letter-spacing: -0.5px; }
+  .foot { font-size: 12px; color: var(--sec); margin-top: 8px; }
+  .chip { display:inline-block; font-size: 11px; color: var(--sec); background: var(--fill);
+          padding: 3px 8px; border-radius: 999px; margin-left: 6px; }
+  .sectionhead { display:flex; justify-content:space-between; align-items:center; margin: 4px 4px 6px; }
+  .sectionhead h2 { font-size: 17px; font-weight: 600; margin:0; }
+  .sectionhead span { font-size: 13px; color: var(--sec); }
+  .albumrow { display:flex; align-items:center; gap: 12px; padding: 10px 0; }
+  .albumrow + .albumrow { border-top: 1px solid var(--div); }
+  .thumb { width: 44px; height: 44px; border-radius: 10px; background: var(--fill); flex-shrink:0; }
+  .ring { width: 120px; height: 120px; border-radius: 50%; background: conic-gradient(var(--accent) 0 62%, var(--fill) 62% 100%);
+          display:flex; align-items:center; justify-content:center; margin: 0 auto 8px; }
+  .ringinner { width: 92px; height: 92px; border-radius: 50%; background: var(--card); display:flex;
+               flex-direction:column; align-items:center; justify-content:center; }
+  .ringnum { font-size: 18px; font-weight: 700; }
+  .ringlab { font-size: 11px; color: var(--sec); }
+  /* Option label */
+  .optlabel { font-size: 12px; font-weight: 700; color: var(--accent); letter-spacing: .5px;
+              margin: 18px 4px 6px; text-transform: uppercase; }
+  .compare { display:grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .compare .card { padding: 12px; }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="bar">
+    <button class="toggle" onclick="document.body.classList.toggle('dark')">浅/深</button>
+    <h1>综合统计</h1>
+    <button class="toggle">重新扫描</button>
+  </div>
+  <div class="scroll">
+
+    <div class="card">
+      <div class="ring"><div class="ringinner"><div class="ringnum">42%</div><div class="ringlab">已用</div></div></div>
+      <div style="text-align:center; font-size:13px; color:var(--sec);">图片 12.4 GB · 其他 3.1 GB</div>
+    </div>
+
+    <div class="optlabel">方案 A · 独立卡片重排（推荐）</div>
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:baseline;">
+        <div>
+          <div class="title">可释放空间 <span class="chip">估算</span></div>
+          <div class="big">1.2 GB</div>
+        </div>
+        <div style="text-align:right; font-size:12px; color:var(--sec);">仅含回收站待清理</div>
+      </div>
+      <div class="row">
+        <div class="icon">🗑</div>
+        <div class="rowbody">
+          <p class="rowtitle">回收站待清理</p>
+          <p class="rowhint">328 张 · 可直接释放</p>
+        </div>
+        <button class="btn">去回收站</button>
+      </div>
+      <div class="row">
+        <div class="icon">Sparkles</div>
+        <div class="rowbody">
+          <p class="rowtitle">重复照片</p>
+          <p class="rowhint">未计入估算 · 逐项确认后清理</p>
+        </div>
+        <button class="btn">去清理</button>
+      </div>
+      <div class="row">
+        <div class="icon">🎬</div>
+        <div class="rowbody">
+          <p class="rowtitle">视频占用</p>
+          <p class="rowhint">独立统计，不计入上方图片总量</p>
+        </div>
+        <div class="rowval">4.8 GB</div>
+      </div>
+      <div class="foot">估算仅含回收站待清理；实际以清理页为准。</div>
+    </div>
+
+    <div class="optlabel">方案 B · 合并进存储概览卡片（底部 band）</div>
+    <div class="card">
+      <div class="ring"><div class="ringinner"><div class="ringnum">42%</div><div class="ringlab">已用</div></div></div>
+      <div style="text-align:center; font-size:13px; color:var(--sec); margin-bottom:12px;">图片 12.4 GB · 其他 3.1 GB</div>
+      <div style="background:var(--fill); border-radius:16px; padding:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:8px;">
+          <div style="font-size:14px; font-weight:600;">可释放 · 估算 <span class="chip">1.2 GB</span></div>
+          <div style="font-size:12px; color:var(--sec);">仅回收站</div>
+        </div>
+        <div class="row" style="padding:6px 0;">
+          <div class="rowbody"><p class="rowtitle" style="font-size:14px;">回收站待清理</p></div>
+          <button class="btn" style="font-size:13px;">去回收站</button>
+        </div>
+        <div class="row" style="padding:6px 0;">
+          <div class="rowbody"><p class="rowtitle" style="font-size:14px;">重复照片</p></div>
+          <button class="btn" style="font-size:13px;">去清理</button>
+        </div>
+        <div class="row" style="padding:6px 0;">
+          <div class="rowbody"><p class="rowtitle" style="font-size:14px;">视频占用</p></div>
+          <div class="rowval" style="font-size:14px;">4.8 GB</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="optlabel">相册占用详情（参照，保持不变）</div>
+    <div class="sectionhead"><h2>相册占用详情</h2><span>3 个相册</span></div>
+    <div class="card" style="padding: 4px 16px;">
+      <div class="albumrow">
+        <div class="thumb"></div>
+        <div style="flex:1;"><div style="font-size:14px; font-weight:500;">相机</div><div style="font-size:12px; color:var(--sec);">1.2 GB · 328 张</div></div>
+        <div style="font-size:14px; font-weight:600;">28%</div>
+      </div>
+      <div class="albumrow">
+        <div class="thumb"></div>
+        <div style="flex:1;"><div style="font-size:14px; font-weight:500;">截图</div><div style="font-size:12px; color:var(--sec);">420 MB · 96 张</div></div>
+        <div style="font-size:14px; font-weight:600;">9%</div>
+      </div>
+    </div>
+
+    <div style="font-size:12px; color:var(--sec); padding: 8px 4px;">
+      说明：方案 A 保持独立卡片但统一图标/行高/分隔线与「相册占用详情」一致；方案 B 把可释放 band 嵌进概览卡减少卡片数量。推荐 A（信息密度与页面节奏更稳定），B 适合想减少滚动长度时。
+    </div>
+  </div>
+</div>
+<script>
+  // default light; toggle button handles dark
+</script>
+</body>
+</html>
