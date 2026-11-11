@@ -1202,7 +1202,70 @@ private fun AlbumContentView(
                 }
             }
         } else {
-            // 照片网格 - 使用 WindowInsets 获取导航栏高度，让内容沉浸到导航栏下方
+            // r414：筛选 Dock 的数据源从「宫格分支」上提到主内容区 —— 列表视图（r414 用户报障：
+            // 列表模式没有筛选按钮）与宫格视图共用同一份 dock 计算与构件，跨视图一致。
+            // r361：年份选项与 buildAlbumPipeline 的 CollectionEntry.timeMillis 同源（img.dateModified）。
+            // remember 缓存，避免 17k 图集每次重组都做一次 O(N) 的年份换算。
+            val dockYears = remember(images) {
+                CollectionFilters.availableYears(images.map { it.dateModified })
+            }
+            val dockSections = listOfNotNull(
+                FilterSectionSpec(
+                    label = "类型",
+                    optionLabels = MediaFilter.entries.map { MediaClassification.labelOf(it) },
+                    selectedLabel = MediaClassification.labelOf(filter.kind)
+                ) { i -> filter = filter.copy(kind = MediaFilter.entries[i]) },
+                FilterSectionSpec(
+                    label = "大小",
+                    optionLabels = SizeBucket.entries.map { it.label },
+                    selectedLabel = filter.size.label
+                ) { i -> filter = filter.copy(size = SizeBucket.entries[i]) },
+                FilterSectionSpec(
+                    label = "时长",
+                    optionLabels = DurationBucket.entries.map { it.label },
+                    selectedLabel = filter.duration.label
+                ) { i -> filter = filter.copy(duration = DurationBucket.entries[i]) },
+                FilterSectionSpec(
+                    label = "时间",
+                    // 时间轴「只看这月」也挂在这一维度下：选中项显示月份，点「不限」连月份一起清。
+                    optionLabels = timelineMonth
+                        ?.let { listOf("只看 ${it.monthValue} 月") + TimeBucket.entries.map { b -> b.label } }
+                        ?: TimeBucket.entries.map { it.label },
+                    selectedLabel = timelineMonth?.let { "只看 ${it.monthValue} 月" } ?: filter.time.label
+                ) { i ->
+                    val activeMonth = timelineMonth
+                    if (activeMonth != null) {
+                        if (i == 0) return@FilterSectionSpec
+                        val picked = TimeBucket.entries[i - 1]
+                        filter = filter.copy(time = picked)
+                        if (picked == TimeBucket.ALL) timelineMonth = null
+                    } else {
+                        filter = filter.copy(time = TimeBucket.entries[i])
+                    }
+                },
+                yearFilterSection(dockYears, filter.year) { y -> filter = filter.copy(year = y) },
+                FilterSectionSpec(
+                    label = "排序",
+                    optionLabels = CollectionSort.entries.map { it.label },
+                    selectedLabel = sort.label
+                ) { i -> sort = CollectionSort.entries[i] },
+                FilterSectionSpec(
+                    label = "分组",
+                    optionLabels = GalleryGrouping.Period.entries.map { it.label },
+                    selectedLabel = groupPeriod.label
+                ) { i -> groupPeriod = GalleryGrouping.Period.entries[i] }
+            )
+            val dockActiveCount = listOf(
+                filter.kind != MediaFilter.ALL,
+                filter.size != SizeBucket.ALL,
+                filter.duration != DurationBucket.ALL,
+                filter.time != TimeBucket.ALL,
+                filter.year != null,
+                sort != CollectionSort.TIME_NEWEST,
+                groupPeriod != GalleryGrouping.Period.NONE,
+                timelineMonth != null
+            ).count { it }
+
             val navBarInsets = WindowInsets.navigationBars
             val navBarHeight = with(LocalDensity.current) { navBarInsets.getBottom(this).toDp() }
 
@@ -1221,6 +1284,8 @@ private fun AlbumContentView(
                 }
             } else if (viewMode == MediaViewMode.LIST) {
                 // 列表模式：与四清单页的列表同一观感（56dp 缩略图 + 名称 + 大小/日期 + 勾选）。
+                // r414：包一层 Box —— 底部筛选 Dock 是列表的悬浮层（与宫格分支同款同条件）。
+                Box(Modifier.fillMaxSize()) {
                 androidx.compose.foundation.lazy.LazyColumn(
                     state = listState,
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
@@ -1308,71 +1373,29 @@ private fun AlbumContentView(
                         }
                     }
                 }
+
+                // r414：列表视图底部筛选 Dock —— 与宫格分支同款同条件（多选让位）。
+                // 之前列表分支没有挂 Dock，用户实锤「列表模式没有筛选功能」。
+                if (!isSelectionMode) {
+                    FilterDock(
+                        activeCount = dockActiveCount,
+                        sections = dockSections,
+                        resultLine = "结果 ${sortedImages.size} 张 · 原共 ${images.size} 张",
+                        onReset = {
+                            filter = CollectionFilter()
+                            timelineMonth = null
+                        },
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .navigationBarsPadding()
+                            .padding(bottom = 24.dp)
+                    )
+                }
+                } // r414 列表 Box 闭合
             } else {
             // r278：宫格容器包一层 Box——右侧月度时间轴与底部筛选 Dock 都是宫格的悬浮层。
             // r282：gridCells/月份/地点/滚动信息已上提到页面级（头部统计行原位显示要用）。
             val gridScope = rememberCoroutineScope()
-            // r361：年份选项与 buildAlbumPipeline 的 CollectionEntry.timeMillis 同源（img.dateModified）。
-            // remember 缓存，避免 17k 图集每次重组都做一次 O(N) 的年份换算。
-            val dockYears = remember(images) {
-                CollectionFilters.availableYears(images.map { it.dateModified })
-            }
-            val dockSections = listOfNotNull(
-                FilterSectionSpec(
-                    label = "类型",
-                    optionLabels = MediaFilter.entries.map { MediaClassification.labelOf(it) },
-                    selectedLabel = MediaClassification.labelOf(filter.kind)
-                ) { i -> filter = filter.copy(kind = MediaFilter.entries[i]) },
-                FilterSectionSpec(
-                    label = "大小",
-                    optionLabels = SizeBucket.entries.map { it.label },
-                    selectedLabel = filter.size.label
-                ) { i -> filter = filter.copy(size = SizeBucket.entries[i]) },
-                FilterSectionSpec(
-                    label = "时长",
-                    optionLabels = DurationBucket.entries.map { it.label },
-                    selectedLabel = filter.duration.label
-                ) { i -> filter = filter.copy(duration = DurationBucket.entries[i]) },
-                FilterSectionSpec(
-                    label = "时间",
-                    // 时间轴「只看这月」也挂在这一维度下：选中项显示月份，点「不限」连月份一起清。
-                    optionLabels = timelineMonth
-                        ?.let { listOf("只看 ${it.monthValue} 月") + TimeBucket.entries.map { b -> b.label } }
-                        ?: TimeBucket.entries.map { it.label },
-                    selectedLabel = timelineMonth?.let { "只看 ${it.monthValue} 月" } ?: filter.time.label
-                ) { i ->
-                    val activeMonth = timelineMonth
-                    if (activeMonth != null) {
-                        if (i == 0) return@FilterSectionSpec
-                        val picked = TimeBucket.entries[i - 1]
-                        filter = filter.copy(time = picked)
-                        if (picked == TimeBucket.ALL) timelineMonth = null
-                    } else {
-                        filter = filter.copy(time = TimeBucket.entries[i])
-                    }
-                },
-                yearFilterSection(dockYears, filter.year) { y -> filter = filter.copy(year = y) },
-                FilterSectionSpec(
-                    label = "排序",
-                    optionLabels = CollectionSort.entries.map { it.label },
-                    selectedLabel = sort.label
-                ) { i -> sort = CollectionSort.entries[i] },
-                FilterSectionSpec(
-                    label = "分组",
-                    optionLabels = GalleryGrouping.Period.entries.map { it.label },
-                    selectedLabel = groupPeriod.label
-                ) { i -> groupPeriod = GalleryGrouping.Period.entries[i] }
-            )
-            val dockActiveCount = listOf(
-                filter.kind != MediaFilter.ALL,
-                filter.size != SizeBucket.ALL,
-                filter.duration != DurationBucket.ALL,
-                filter.time != TimeBucket.ALL,
-                filter.year != null,
-                sort != CollectionSort.TIME_NEWEST,
-                groupPeriod != GalleryGrouping.Period.NONE,
-                timelineMonth != null
-            ).count { it }
             Box(Modifier.fillMaxSize()) {
             com.tabula.v3.ui.components.PullRefreshGrid(
                 refreshing = refreshing,

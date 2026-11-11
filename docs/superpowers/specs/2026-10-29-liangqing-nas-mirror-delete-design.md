@@ -7906,3 +7906,11 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **改动②**：面板浅色填白 `(surfaceAlpha*1.15).cap(0.62)` → `(surfaceAlpha*0.55).cap(0.24)`（实际 ~0.13–0.17）——底面明度流动透过薄面板可见；r411 的 largePanel ×0.7 叠加保留（大面板更透）。
 - **预期**：设置组等大面板从「白板」变「能隐约透出底面明暗起伏的玻璃」；外壳边框玻璃感与内部一致化。
 - **出货** `两清-r413-底色明度流动-0.54.71.apk`（319/0.54.71）。模拟器 Segfault 未目视——**用户真机验收**：设置页大板块通透感、其它玻璃页（统计/回收站/相册）整体协调性。若底面明暗流动太强/太弱，参数在 liquidGlassBackdrop 一处可调。
+
+## 414（2026-11-12）r414 / 用户报障：相册浏览器列表视图没有筛选按钮——dock 上提 + 列表挂同款 Dock，出货 320/0.54.72
+
+- **用户报障**：图库浏览器列表视图下，底部没有筛选按钮，没有筛选功能。
+- **根因（结构实锤）**：AlbumViewScreen 主内容区三分支——空相册态 / `else if (viewMode == LIST)` 列表 / `else` 宫格。**dockYears/dockSections/dockActiveCount 三个计算与 FilterDock 全在宫格分支内**，列表分支从 r278 引入悬浮层时就漏挂。
+- **修复**：① 三个 dock val 上提到主内容区分支之前（页面级，数据源 filter/sort/groupPeriod/timelineMonth/images 全是页面级状态）；② 列表分支包 `Box(fillMaxSize)`，LazyColumn 后挂**同款 FilterDock**（同条件 `!isSelectionMode`、同放置 navigationBarsPadding+24dp）；③ 宫格分支引用不变。
+- **验证**：模拟器 2 连崩（Segfault）未目视——**用户真机验收**（列表视图底部应出现筛选 Dock，点开筛选/重置/结果行与宫格一致）。GATE PASS **1018/0/0/8**、dex **241**。
+- **出货** `两清-r414-列表视图筛选Dock-0.54.72.apk`（320/0.54.72）。
