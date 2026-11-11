@@ -166,20 +166,22 @@ fun ImageCard(
             )
         }
 
-        // r388：实况小圆圈统一贴左上角；HDR 文字签同步右移让位。
+        // r396：LIVE 小圆点回到右下角 —— 左上角 24dp 选择勾选圈独占，两者分处对角不再撞。
+        // 底部元数据是 BottomStart 且文字靠左（maxLines=1），右下角空着，不会压字。
         if (isLive) {
             com.tabula.v3.ui.components.LivePhotoMiniBadge(
                 Modifier
-                    .align(Alignment.TopStart)
+                    .align(Alignment.BottomEnd)
                     .padding(8.dp)
             )
         }
 
+        // r396：LIVE 圆点已不在左上角 ⇒ 撤销 r388 的 28dp 让位，HDR 文字签回到原位。
         MediaBadgeRow(
             badges = badges,
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .padding(start = if (isLive) 28.dp else 8.dp, top = 8.dp, end = 8.dp)
+                .padding(start = 8.dp, top = 8.dp, end = 8.dp)
         )
 
         // 元数据分两行：第一行「何时·何地」负责唤醒记忆，第二行「在哪个相册·多大」负责识别文件。

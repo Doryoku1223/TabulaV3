@@ -17,7 +17,7 @@ import com.tabula.v3.ui.theme.LqFont
 
 /**
  * r277（方案 B）徽标检测结果：文字方签（HDR）与实况位分开传——
- * 实况不再以「Live」文字方签出现，改由 [LivePhotoMiniBadge]（宫格右下角）/ 卡片右上角小徽标承担。
+ * 实况不再以「Live」文字方签出现，改由 [LivePhotoMiniBadge] 承担：牌堆 / 相册宫格 / 回收站三处统一贴**右下角**（r396），左上角留给选择勾选圈。
  */
 data class MediaBadgeInfo(
     val textBadges: List<String>,

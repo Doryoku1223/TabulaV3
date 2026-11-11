@@ -1924,11 +1924,12 @@ private fun PhotoGridItem(
             }
         }
         
-        // r388：实况小圆圈统一到宫格左上角（HDR 文字签仍在右上角，互不遮挡）
-        if (badgeInfo.isLive && !isSelectionMode) {
+        // r396：LIVE 小圆点回到右下角，左上角留给 24dp 选择勾选圈。
+        // 分处对角后不再冲突 ⇒ 撤销 r388 的 !isSelectionMode 隐藏，选择模式下照常显示。
+        if (badgeInfo.isLive) {
             com.tabula.v3.ui.components.LivePhotoMiniBadge(
                 Modifier
-                    .align(Alignment.TopStart)
+                    .align(Alignment.BottomEnd)
                     .padding(5.dp)
             )
         }

@@ -965,21 +965,23 @@ private fun RecycleBinItem(
                 )
             }
             
-            // 多选时让位给左上角圆勾（与图库相册页 / NAS 清单宫格同一取舍）。
+            // r396：LIVE 小圆点回到右下角，与左上角 24dp 选择勾选圈分处对角
+            // ⇒ 不再需要「多选时隐藏」，选择模式下照常显示（与牌堆 / 相册宫格同口径）。
+            if (isLive) {
+                com.tabula.v3.ui.components.LivePhotoMiniBadge(
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(6.dp)
+                )
+            }
+
+            // HDR 文字签仍在左上角，多选时继续让位给圆勾；撤销 r388 为 LIVE 留的 26dp 空隙。
             if (!isSelectionMode) {
-                // r388：实况小圆圈统一贴左上角，HDR 文字签右移让位。
-                if (isLive) {
-                    com.tabula.v3.ui.components.LivePhotoMiniBadge(
-                        Modifier
-                            .align(Alignment.TopStart)
-                            .padding(6.dp)
-                    )
-                }
                 MediaBadgeRow(
                     badges = badges,
                     modifier = Modifier
                         .align(Alignment.TopStart)
-                        .padding(start = if (isLive) 26.dp else 6.dp, top = 6.dp, end = 6.dp)
+                        .padding(start = 6.dp, top = 6.dp, end = 6.dp)
                 )
             }
 
