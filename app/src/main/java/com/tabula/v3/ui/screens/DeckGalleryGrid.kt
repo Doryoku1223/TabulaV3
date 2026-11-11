@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
@@ -61,6 +62,7 @@ import com.tabula.v3.data.repository.LocalImageRepository
 import com.tabula.v3.ui.components.ActionIconButton
 import com.tabula.v3.ui.components.AlbumEditDialog
 import com.tabula.v3.ui.components.CategorizedAlbumsView
+import com.tabula.v3.ui.components.PageInsets
 import com.tabula.v3.ui.components.TAGS_PER_ROW
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.theme.LqFont
@@ -256,16 +258,22 @@ internal fun AlbumsGridContent(
                     .statusBarsPadding()
                     .padding(bottom = 8.dp)
             ) {
-                // 顶部栏内容 - 与照片界面保持一致的padding
+                // 顶部栏内容 - r379：横向 padding 下放到两个分支，因为正常模式与选择模式
+                // 末尾构件不同（44dp chip vs TextButton），光学补偿量也不同。
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 12.dp, start = 20.dp, end = 20.dp)
+                        .padding(top = 12.dp)
                 ) {
                     if (isSelectionMode) {
                         // ========== 多选模式顶部栏 ==========
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(
+                                    start = PageInsets.TOP_BAR_HORIZONTAL,
+                                    end = PageInsets.TOP_BAR_END_SELECTION
+                                ),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
@@ -281,7 +289,9 @@ internal fun AlbumsGridContent(
                                     imageVector = Icons.Outlined.Close,
                                     contentDescription = "退出选择",
                                     tint = textColor,
-                                    modifier = Modifier.size(24.dp)
+                                    modifier = Modifier
+                                        .size(24.dp)
+                                        .offset(x = PageInsets.CLOSE_OFFSET)
                                 )
                             }
 
@@ -344,7 +354,10 @@ internal fun AlbumsGridContent(
                             color = textColor,
                             fontSize = LqFont.Display,
                             fontWeight = FontWeight.Bold,
-                            modifier = Modifier.align(Alignment.CenterStart)
+                            modifier = Modifier
+                                .align(Alignment.CenterStart)
+                                .padding(start = PageInsets.CONTENT_HORIZONTAL)
+                                .offset(x = PageInsets.GALLERY_TITLE_OFFSET)
                         )
                         
                         // 右侧按钮组
@@ -352,7 +365,9 @@ internal fun AlbumsGridContent(
                         val buttonIconColor = LqColor.onElevatedControl(isDarkTheme)
                         
                         Row(
-                            modifier = Modifier.align(Alignment.CenterEnd),
+                            modifier = Modifier
+                                .align(Alignment.CenterEnd)
+                                .padding(end = PageInsets.TOP_BAR_END_ACTION),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             // 显示/隐藏 隐藏图集按钮（仅当有隐藏图集时显示）

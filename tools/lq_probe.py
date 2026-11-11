@@ -34,6 +34,13 @@ ap.add_argument('--swipe-up', action='store_true', help='按屏幕比例上滑�
 ap.add_argument('--drag-hold', default=None,
                  help='单手势「长按停顿后拖」注入（X0,Y0,X1,Y1[,hold_ms]）：DOWN→停→MOVE→UP，手势链不断（r333 方法论）')
 ap.add_argument('--shot', default=None)
+ap.add_argument('--ymax', type=int, default=700,
+                help='只量 bounds 顶边在此像素行以内的节点（默认 700）。'
+                     '同屏比两个段头右缘时调大，例如 --ymax 2400')
+ap.add_argument('--ink', default='strict', choices=['strict', 'any'],
+                help='strict=旧判据（浅色 max<165 / 深色 min>100），量不到 AccentBlue #007AFF；'
+                     'any=「与背景不同」（浅色 min<200 / 深色 max>60），蓝字也能量，'
+                     '但抗锯齿边缘多算约 1px，两种模式的数不要混用')
 a = ap.parse_args()
 
 ADB = ['adb', '-s', a.device]
@@ -203,7 +210,7 @@ for m in re.finditer(r'<node[^>]*>', s):
         continue
     mm = re.search(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', b.group(1))
     x0, y0, x1, y1 = map(int, mm.groups())
-    if y0 > 700 or y1 - y0 < 8:
+    if y0 > a.ymax or y1 - y0 < 8:
         continue
     nodes.append((label, x0, y0, x1, y1))
 
@@ -218,13 +225,15 @@ def ink(x0, x1, y0, y1):
     def hit(x, y):
         o = x * bpp
         r, g, b = rows[y][o], rows[y][o + 1], rows[y][o + 2]
+        if a.ink == 'any':
+            return max(r, g, b) > 60 if a.dark else min(r, g, b) < 200
         return min(r, g, b) > 100 if a.dark else max(r, g, b) < 165
     xs = [x for y in range(y0, min(y1, len(rows))) for x in range(x0, min(x1, w)) if hit(x, y)]
     return (min(xs), max(xs)) if xs else (None, None)
 
 
-print('device=%s page=%s dark=%s png_width=%d decoded_rows=%d px/dp=%.6f' %
-      (a.device, a.page, a.dark, w, len(rows), DP))
+print('device=%s page=%s dark=%s ink=%s png_width=%d decoded_rows=%d px/dp=%.6f' %
+      (a.device, a.page, a.dark, a.ink, w, len(rows), DP))
 print('%-46s %-24s %s' % ('节点', 'bounds', '墨迹左 / 右（px, dp）'))
 for label, x0, y0, x1, y1 in nodes:
     lo, hi = ink(x0, x1, y0, y1)

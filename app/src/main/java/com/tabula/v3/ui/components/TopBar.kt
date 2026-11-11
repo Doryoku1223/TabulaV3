@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -108,13 +109,19 @@ fun TopBar(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .padding(
+                start = PageInsets.CONTENT_HORIZONTAL,
+                top = 12.dp,
+                end = PageInsets.TOP_BAR_END_ACTION,
+                bottom = 12.dp
+            ),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
         // 左侧：索引/时间 或 图集清理进度
         if (isAlbumCleanupMode && albumCleanupName != null) {
             // 图集清理模式：显示图集名称和进度（点击可切换显示模式）
+            // r379 有意不加 bearing offset：左文字是任意图集名，没有固定字形内缩可抵消。
             androidx.compose.foundation.layout.Column(
                 modifier = Modifier.clickable(
                     interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
@@ -158,7 +165,8 @@ fun TopBar(
                             fontWeight = FontWeight.Bold,
                             fontSize = LqFont.Hero
                         ),
-                        color = textColor
+                        color = textColor,
+                        modifier = Modifier.offset(x = PageInsets.DECK_INDEX_OFFSET)
                     )
                 }
                 TopBarDisplayMode.DATE -> {
@@ -172,7 +180,8 @@ fun TopBar(
                             fontWeight = FontWeight.Bold,
                             fontSize = LqFont.Display
                         ),
-                        color = textColor
+                        color = textColor,
+                        modifier = Modifier.offset(x = PageInsets.DECK_DATE_OFFSET)
                     )
                 }
             }

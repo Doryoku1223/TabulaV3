@@ -33,6 +33,13 @@ import androidx.compose.ui.unit.dp
  * （"⋯" 约 10dp、定时器约 2dp），**没有跨图标的统一笔画数值**，故维持两端 8dp 不动。
  * 这些页在**图标盒**层面早已是 20/20，属已统一。
  *
+ * **r379（2026-11-11，用户三拍板）**：口径推广到**图库页 + 卡片页**——两页顶栏可见墨迹也做成
+ * 20/20（[TOP_BAR_END_ACTION] / [GALLERY_TITLE_OFFSET] / [DECK_DATE_OFFSET] / [DECK_INDEX_OFFSET]），
+ * 图库**选择模式**一并归一（[TOP_BAR_END_SELECTION] + [CLOSE_OFFSET]），
+ * NAS 段头刷新钮与副标题右缘同线（[NAS_REFRESH_OFFSET]，③C1）。
+ * ⚠️ 与 r307 那批不同：r379 里有几个常量的内缩来自**文字字形 bearing**，
+ * 换字体（真机 MiSans）或换字号会变，属**带已知残差的近似**，各项残差写在各自 KDoc 里。
+ *
  * ⚠️ 若以后改了 `ViewModeToggle` 的 34dp 点击盒 / 20dp 图标盒 / `ModeIcon` 的 0.83 比例，
  * 或换了返回箭头图标，**必须同步重算这里**：[PageInsetsTest] 的两条几何自洽断言会立刻变红。
  * 19/21dp 都不算「差不多」，取值被测试钉死。
@@ -65,4 +72,80 @@ object PageInsets {
 
     /** r374（B9）：抵消 [CLOSE_GLYPH_INSET]，让选择模式 Close 的可见笔画与下方小字 20dp 对齐。 */
     val CLOSE_OFFSET = (-5).dp
+
+    // ---- r379（用户 2026-11-11 三拍板）：图库页 + 卡片页顶栏归一到 20/20；
+    //      图库选择模式也归一；NAS 段头刷新钮与副标题右缘同线（③C1）。
+    //      下面带「实测」的 dp 值都是 emulator-5554（1080×2400 / density 420 / 2.625px per dp）
+    //      浅色下 `screencap` 逐像素量出来的，不是算出来的。换字体/换字号必须重量。
+
+    /**
+     * 实测：Material `Outlined.Settings` 齿轮 path 在 24dp viewport 里的右侧内缩 **2.38dp**。
+     * 与 [ARROW_BACK_GLYPH_INSET] 同性质——图标事实，不是拍板值。
+     */
+    val SETTINGS_GLYPH_INSET = 2.38.dp
+
+    /**
+     * 图库页 / 卡片页**正常模式**顶栏右端内边距：`20 − (44−24)/2 − 2.38 = 7.62dp`。
+     * 44dp 是 `ActionIconButton` 的 chip、24dp 是里面的图标盒。
+     * 改前 end=20dp 时齿轮墨迹距右 32.38dp，比左侧「图库」的 22.10dp 深 10.28dp。
+     *
+     * ⚠️ 只给正常模式用。选择模式末尾是 TextButton 不是 chip，走 [TOP_BAR_END_SELECTION]。
+     */
+    val TOP_BAR_END_ACTION = 7.62.dp
+
+    /** 实测：「图库」`LqFont.Display` Bold 首字左侧 bearing **2.10dp**（墨迹左 22.10dp）。 */
+    val GALLERY_TITLE_GLYPH_INSET = 2.1.dp
+
+    /** 抵消 [GALLERY_TITLE_GLYPH_INSET]，让「图库」可见墨迹左缘落在 20dp。 */
+    val GALLERY_TITLE_OFFSET = (-2.1).dp
+
+    /**
+     * 实测：卡片页日期模式文案恒为 `yyyy MMM`（"2026 Nov"），首位永远是「2」，
+     * `LqFont.Display` Bold 下 bearing **1.33dp** ⇒ 定值，可精确抵消。
+     */
+    val DECK_DATE_GLYPH_INSET = 1.33.dp
+
+    /** 抵消 [DECK_DATE_GLYPH_INSET]。日期模式可见墨迹左缘正好 20dp。 */
+    val DECK_DATE_OFFSET = (-1.33).dp
+
+    /**
+     * 卡片页索引模式（"1/15"，`LqFont.Hero` Bold）首位数字 bearing **随数字变**：
+     * `3/4/7` = 1.333dp（墨迹左 56px）、`2/9` = 1.714dp、`5/6/8` = 2.095dp、`1` = 3.619dp（62px）。
+     * 根因是等宽数字（tabular figures）把窄字形「1」居中，左留白最大。
+     *
+     * 取中值 `(56+62)/2 − 52.5 = 6.5px = 2.476dp` 使最大误差最小 ⇒ 墨迹左缘 **18.86…21.14dp**。
+     * **这是已知残差，不是没量准**：单个固定 offset 做不到每个索引都正好 20dp。
+     * 这个 ±1.14dp 的左右微动在 r379 之前就存在（6px），只是基准线偏了 2.1dp。
+     * 要彻底消除得运行时读字形 path（`TextLayoutResult.getPathForRange`），本轮有意不做。
+     */
+    val DECK_INDEX_OFFSET = (-2.476).dp
+
+    /**
+     * 实测：图库选择模式末尾「操作」`TextButton` 的横向内缩 **14dp**
+     * = M3 `TextButtonContentPadding` 12dp + `minWidth 58dp` 居中补的 2dp。
+     * ⚠️ 那 2dp 随文案宽度变（「全选」/「取消」都是两个汉字，宽度相同故稳定）。
+     */
+    val SELECTION_TEXT_BUTTON_INSET = 14.dp
+
+    /** 实测：「操作」末字「作」`LqFont.Body` Medium 的右侧 bearing **1.05dp**。 */
+    val SELECTION_TRAILING_GLYPH_INSET = 1.05.dp
+
+    /**
+     * 图库**选择模式**顶栏右端内边距：`20 − 14 − 1.05 = 4.95dp`。
+     * 改前 end=20dp 时「操作」墨迹距右 35.05dp。左端同时回到 [TOP_BAR_HORIZONTAL] + [CLOSE_OFFSET]。
+     */
+    val TOP_BAR_END_SELECTION = 4.95.dp
+
+    /** 实测：`Outlined.Refresh` path 在 18dp 图标盒里的右侧内缩 **2.90dp**。 */
+    val NAS_REFRESH_GLYPH_INSET = 2.9.dp
+
+    /** 实测：段头副标题「N 个图集」末字「集」右侧 bearing **1.14dp**（16dp padding ⇒ 距右 17.14dp）。 */
+    val SECTION_SUBTITLE_GLYPH_INSET = 1.14.dp
+
+    /**
+     * ③C1：NAS 段头刷新钮右移量 `(32−18)/2 + 2.90 − 1.14 = 8.76dp`，
+     * 让刷新笔画右缘与「N 个图集」右缘同落在距右 17.14dp。
+     * 代价：32dp 点击盒右缘离屏缘只剩 `16 − 8.76 = 7.24dp`（仍在屏内）。
+     */
+    val NAS_REFRESH_OFFSET = 8.76.dp
 }

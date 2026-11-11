@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -429,7 +430,9 @@ fun CategorizedAlbumsView(
                         if (onNasRefresh != null) {
                             IconButton(
                                 onClick = onNasRefresh,
-                                modifier = Modifier.size(32.dp)
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .offset(x = PageInsets.NAS_REFRESH_OFFSET)
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Refresh,

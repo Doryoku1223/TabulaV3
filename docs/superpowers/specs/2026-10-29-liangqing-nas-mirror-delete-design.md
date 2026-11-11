@@ -7552,3 +7552,14 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **实现轮改动面**：① PageInsets 新常量 + DeckGalleryGrid 顶栏 Box end padding（仅图库页，不碰 r307 四清单范围）；③ CategorizedAlbumsView NAS 段头刷新钮 margin（C1）或 SectionHeader 副标题 padding（C2）。验收 = 墨迹探针 + 双主题 + PageInsets 式单测。
 - 验证：浏览器渲染复核（方案 A / C1 切换后基准线穿过字形右缘，无压字重叠）；IAB 不支持 file: ⇒ docs 起临时 http.server 8791 查看。零代码 / 零版本 / 零 APK / GATE 不重跑（无源码改动）。
 - **等用户拍板**：「①A ③C1」或「①不做 ③C2」等组合；拍板后进实现轮。
+
+## 379（2026-11-11）r379 / B8 实现轮：①③ 落地 + 两页顶栏归一 20dp（297/0.54.49 未抬版本）
+
+- **用户三项拍板**（本轮 AskUserQuestion，两项否掉了我的推荐、扩大了范围）：① 两页（图库 + 卡片）**都归一到 20dp 基准**（不是效果图的 ①A 22.1/22.1）；② 图库选择模式**不跟着右移**；③ 图库选择模式两端 37.33/35.05dp **本轮一并修到 20dp**（r376 四清单已 20dp）。⇒ end padding 重算为 **7.62dp**，效果图的 9.7dp 作废。
+- **探针扩能**：`tools/lq_probe.py` 增 `--ink any`（浅色 min<200 / 深色 max>60 =「与背景不同」），旧 strict 判据量不到 AccentBlue 蓝字（操作/全选/取消）。灰/黑节点两模式返回同值（987px）已验证，无阈值漂移；**两种模式的数不许混用**。另 `--ymax` 可调（默认 700）。
+- **PageInsets 新增 13 常量**（含字形内缩，随字体/字号变，KDoc 已声明）：`SETTINGS_GLYPH_INSET 2.38` / `TOP_BAR_END_ACTION 7.62`（=20−(44−24)/2−2.38）/ `GALLERY_TITLE_GLYPH_INSET 2.1` + `OFFSET −2.1` / `DECK_DATE_GLYPH_INSET 1.33` + `OFFSET −1.33` / `DECK_INDEX_OFFSET −2.476`（=6.5px，全数字 bearing 中值）/ `SELECTION_TEXT_BUTTON_INSET 14`（M3 12 + minWidth 58 居中 2）/ `SELECTION_TRAILING_GLYPH_INSET 1.05` / `TOP_BAR_END_SELECTION 4.95` / `NAS_REFRESH_GLYPH_INSET 2.9` / `SECTION_SUBTITLE_GLYPH_INSET 1.14` / `NAS_REFRESH_OFFSET 8.76`。
+- **改动面**：`DeckGalleryGrid` 顶栏 Box 横向 padding **下放到两个分支**（②要求正常/选择模式补偿量不同），选择模式 Close 加 `CLOSE_OFFSET`、末尾 end 用 `TOP_BAR_END_SELECTION`；`TopBar` Row start=20 / end=7.62，INDEX/DATE 两个 Text 各加 offset；`CategorizedAlbumsView` NAS 段头刷新钮 `offset(+8.76)`。`SectionHeader` 无尾图标 ⇒ ③ 无跨页扩散。
+- **实测**（emulator-5554，2.625px/dp，W=1080；20dp=52.5px 非整数 ⇒ 验收 ±1px≈0.19dp）改前→改后（LIGHT=DARK 除注明）：图库墨迹左 58px/22.10dp→**52/19.81**；图库设置距右 994/32.38→**1027/19.81**；卡片 DATE 左 56/21.33→**53/20.19**（DARK 52/19.81）；卡片设置距右同图库；选择模式 Close 左 98/37.33→**53/20.19**；选择模式操作距右 987/35.05→**1027/19.81**（未选/已选1/全选三态恒 1027）；NAS 刷新距右 1011/25.90→**1034/17.14**，同帧「6 个图集」也是 **1034** ⇒ ③ 同线钉死。FATAL/ANR 0；模拟器已还原 LIGHT + 顶部显示模式「日期」。
+- **已知残差（如实披露，非测量误差）**：(a) INDEX 模式落 19.05–21.33dp——tabular figures 各数字 bearing 1.333–3.619dp 不同，单个固定 offset 不可能全精确；改前抖动同样是 6px，只是基线错了。要归零需运行时 `TextLayoutResult.getPathForRange` + `graphicsLayer.translationX`，本轮**有意不做**（过度设计）。(b) 卡片页**图集清理模式**左文字**有意不加 offset**：任意图集名没有固定字形内缩可抵消。(c) 所有 bearing 常量依赖字体，真机 MiSans 需重量。
+- **TDD**：13 条新单测先写先看红（含一条真断言失败：中值 2.475 vs 常量 2.48 差 0.005 超容差 ⇒ 改用像素精确 1.333/3.619 + 0.001 容差，**没有放宽容差掩盖**）。
+- GATE PASS **1012/0/0/8**（999→+13）；dex(18) max **243** `AlbumViewScreenKt` 不变，红线 PASS；出货 `两清-r379-两页顶栏归一20dp-0.54.49.apk`（69504409 B，md5 b346e543e9845e749bc2380bdc3adfab，aapt2 **297/0.54.49-liangqing**）。
