@@ -7809,3 +7809,16 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **新观测**：DeckScreen 常驻可稳 8 分钟，**导航去渲染新玻璃页（tap 回收站）瞬间崩** ⇒ 高危面 = 新玻璃页面的渲染组合，不只是首帧。
 - **下一步（r403+）**：r380–r394 是一笔 squash 提交（`c6eec1d`）⇒ 无法 commit 级二分，改**按功能模块减法**：在 c6eec1d 上（a）13 页 `lqScreenBackground` 换回 fallback 纯色；（b）`PhysicalLiquidGlass.FallbackGlassBox` 7 层砍到 1 层；（c）`BackdropLiquidGlassSettings` 阴影/参数归零——每次一刀编包测试，锁定具体渲染特性（嫌疑排序：FallbackGlassBox 多层 blend > 13 页整屏渐变 > 卡片取色）。
 - 环境旁证：`-feature -Vulkan` 照崩（排除 Vulkan guest 路径）；emulator 37.2.12 gfxstream 强制；qemu 崩时 stdout 无渲染错误（硬崩无 flush）。
+
+## 403（2026-11-12 凌晨）r403 / 模拟器崩溃 bisect②：排除整屏渐变与 Modifier.blur，崩溃定位到「玻璃 Deck 渲染」掷骰
+
+- **实验矩阵（单次观测，崩率 60–80% 概率性下证据力有限，如实标注）**：
+  - (a) 禁整屏渐变（`lqScreenBackground` 强制 fallback）→ 仍崩 ⇒ **13 页渐变排除**（改动已还原）。
+  - (b) 禁 `PhysicalLiquidGlass.kt` 两处 `Modifier.blur`（:809/:1066，FallbackGlassBox 层 0 空 Box 带 blur——**注意 HANDOFF「纯 Canvas 别加 blur」与代码事实不符，玻璃组件里有真 blur**）→ 仍崩 ⇒ blur 排除（已还原）。
+  - (e) **prefs 直改 `liquid_glass_lab_enabled=false`**（adb root + sed，绕过 UI）→ **launch 稳 150s+** ⇒ 玻璃开是崩的相关条件。
+  - (f) 新装数据 + 玻璃开：fresh 稳 4 分钟（卡在权限弹窗时）+ seeded 后进 Deck 稳 2 分钟 ⇒ 新数据曾幸存；但随后同配置一次进 Deck 即崩 ⇒ **无清晰数据边界，本质概率掷骰**。
+  - **最干净的一次因果观测**：同一实例上引导页/须知页（**无玻璃渲染**）稳定操作 5+ 分钟 → 点「我已知晓，开始使用」进入玻璃 Deck → **瞬间崩**。
+- **结论修正**：崩溃触发面 = **玻璃组件树的渲染**（Deck/玻璃页），概率 ~60–80%，与渐变/blur/数据状态无单一因果；r402 的 r379/r390 对照（3 分钟间隔一稳一崩）仍是最强版本差异证据，但单次观测统计力不足，最终定论需每配置 ≥5 次 launch 采样。
+- **给 r394 的勘误输入**：`PhysicalLiquidGlass.kt` 层 0 的空 Box `Modifier.blur`（两处）模糊的是空内容——本身画不出东西还白付一次 RenderEffect 管线成本，**建议清理**（待拍板：属观感零影响删冗余）。
+- **给 HANDOFF 的勘误输入**：「能力边界：纯 Canvas，别加 blur」与代码事实不符（层 0 就有 blur）。
+- 模拟器数据状态：新装（引导已走完）、玻璃开关开、6 张探针图（zz_t1–t6）入库。GATE 未跑（实验改动均已还原，工作区干净）。
