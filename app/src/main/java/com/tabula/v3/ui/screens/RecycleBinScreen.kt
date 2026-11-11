@@ -13,6 +13,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.background
+import com.tabula.v3.ui.components.lqScreenBackground
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.scrollBy
@@ -293,7 +294,7 @@ fun RecycleBinScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(backgroundColor)
+                .then(lqScreenBackground(com.tabula.v3.ui.theme.LocalIsDarkTheme.current, backgroundColor))
                 .statusBarsPadding()
                 // navigationBarsPadding 移到内容底部，实现沉浸式效果
         ) {
@@ -672,8 +673,9 @@ fun TabulaDialog(
         val isLiquidGlassEnabled = LocalLiquidGlassEnabled.current
         val backgroundColor = LqColor.card(isDarkTheme)
         // 液态玻璃模式下使用更不透明的背景
+        // r390：玻璃下不再把 alpha 顶回 0.98（那等于一块不透明白板），走统一弹层色
         val effectiveBgColor = if (isLiquidGlassEnabled) {
-            backgroundColor.copy(alpha = 0.98f)
+            com.tabula.v3.ui.components.lqSheetColor(isDarkTheme)
         } else {
             backgroundColor
         }
@@ -965,20 +967,20 @@ private fun RecycleBinItem(
             
             // 多选时让位给左上角圆勾（与图库相册页 / NAS 清单宫格同一取舍）。
             if (!isSelectionMode) {
+                // r388：实况小圆圈统一贴左上角，HDR 文字签右移让位。
+                if (isLive) {
+                    com.tabula.v3.ui.components.LivePhotoMiniBadge(
+                        Modifier
+                            .align(Alignment.TopStart)
+                            .padding(6.dp)
+                    )
+                }
                 MediaBadgeRow(
                     badges = badges,
                     modifier = Modifier
                         .align(Alignment.TopStart)
-                        .padding(6.dp)
+                        .padding(start = if (isLive) 26.dp else 6.dp, top = 6.dp, end = 6.dp)
                 )
-                // r277 方案 B：实况照片 → 右下角白描边同心圆小徽标（无文字）
-                if (isLive) {
-                    com.tabula.v3.ui.components.LivePhotoMiniBadge(
-                        Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(6.dp)
-                    )
-                }
             }
 
             // 选中时的覆盖蒙版（与图库相册页同为 0.3）

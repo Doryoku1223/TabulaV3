@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
@@ -27,9 +28,9 @@ data class BackdropLiquidGlassConfig(
     val contrast: Float = 0.05f,
     val whitePoint: Float = 0.02f,
     val chromaMultiplier: Float = 1.1f,
-    val surfaceAlpha: Float = 0.4f,
+    val surfaceAlpha: Float = 0.24f,
     val surfaceColor: Color = Color.White,
-    val borderAlpha: Float = 0.3f,
+    val borderAlpha: Float = 0.45f,
     val highlightAlpha: Float = 0.2f
 ) {
     /**
@@ -43,7 +44,9 @@ data class BackdropLiquidGlassConfig(
             dispersionEdge = chromaticAberration * 0.008f,
             edgeThickness = depthEffect + 0.1f,
             bulgeHeight = depthEffect * 0.8f,
-            surfaceAlpha = surfaceAlpha * 1.8f,
+            // r388：以前这里乘 1.8，面板被抬成一层奶白灰，渐变全被盖掉；
+            // 现在原样透传，玻璃的"透"靠低 alpha + 高光层来做。
+            surfaceAlpha = surfaceAlpha,
             tintColor = surfaceColor,
             tintStrength = contrast + 0.08f,
             borderAlpha = borderAlpha
@@ -58,9 +61,9 @@ data class BackdropLiquidGlassConfig(
             blurRadius = 16.dp,
             refractionHeight = 16.dp,
             refractionAmount = 32.dp,
-            surfaceAlpha = 0.35f,
-            borderAlpha = 0.35f,
-            highlightAlpha = 0.25f
+            surfaceAlpha = 0.26f,
+            borderAlpha = 0.62f,
+            highlightAlpha = 0.26f
         )
         
         val Settings = BackdropLiquidGlassConfig(
@@ -68,9 +71,9 @@ data class BackdropLiquidGlassConfig(
             blurRadius = 12.dp,
             refractionHeight = 12.dp,
             refractionAmount = 24.dp,
-            surfaceAlpha = 0.4f,
-            borderAlpha = 0.3f,
-            highlightAlpha = 0.2f
+            surfaceAlpha = 0.26f,
+            borderAlpha = 0.62f,
+            highlightAlpha = 0.24f
         )
         
         val Button = BackdropLiquidGlassConfig(
@@ -78,8 +81,8 @@ data class BackdropLiquidGlassConfig(
             blurRadius = 16.dp,
             refractionHeight = 12.dp,
             refractionAmount = 28.dp,
-            surfaceAlpha = 0.45f,
-            borderAlpha = 0.35f,
+            surfaceAlpha = 0.30f,
+            borderAlpha = 0.50f,
             highlightAlpha = 0.22f
         )
         
@@ -88,8 +91,8 @@ data class BackdropLiquidGlassConfig(
             blurRadius = 20.dp,
             refractionHeight = 10.dp,
             refractionAmount = 24.dp,
-            surfaceAlpha = 0.38f,
-            borderAlpha = 0.28f,
+            surfaceAlpha = 0.26f,
+            borderAlpha = 0.45f,
             highlightAlpha = 0.18f
         )
         
@@ -98,8 +101,8 @@ data class BackdropLiquidGlassConfig(
             blurRadius = 16.dp,
             refractionHeight = 8.dp,
             refractionAmount = 20.dp,
-            surfaceAlpha = 0.35f,
-            borderAlpha = 0.25f,
+            surfaceAlpha = 0.24f,
+            borderAlpha = 0.40f,
             highlightAlpha = 0.15f
         )
     }
@@ -169,8 +172,14 @@ fun BackdropLiquidGlassSettings(
     contentAlignment: Alignment = Alignment.TopStart,
     content: @Composable BoxScope.() -> Unit
 ) {
+    // r393：阴影收到组件里 —— 之前只有设置主页的 SettingsGroup 手动加了 5dp 外阴影，
+    // 子页面同样的面板没有，导致「主页浮起来、子页贴在背景上」两种观感混在一起。
     BackdropLiquidGlassBox(
-        modifier = modifier,
+        modifier = modifier.shadow(
+            elevation = 4.dp,
+            shape = shape ?: RoundedCornerShape(16.dp),
+            clip = false
+        ),
         shape = shape,
         config = BackdropLiquidGlassConfig.Settings,
         contentAlignment = contentAlignment,

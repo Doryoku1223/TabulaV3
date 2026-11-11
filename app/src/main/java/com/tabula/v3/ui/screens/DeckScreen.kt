@@ -886,10 +886,12 @@ fun DeckScreen(
     var hasEverEnteredAlbumMode by remember { mutableStateOf(isAlbumMode) }
     if (isAlbumMode) hasEverEnteredAlbumMode = true
     
+    // 液态玻璃开启时让出整屏渐变给玻璃组件折射；其余主题维持原底色。
+    val liquidGlassOn = com.tabula.v3.ui.components.LocalLiquidGlassEnabled.current
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(backgroundColor)
+            .background(if (liquidGlassOn) Color.Transparent else backgroundColor)
     ) {
         // 卡片上滑与查看器里上滑都走这里：提交待确认的删除、记撤销、移除、判断批次完成。
         fun removeFromViewer(image: ImageFile) {

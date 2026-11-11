@@ -515,7 +515,7 @@ fun AlbumCleanupScopePage(
     val isDarkTheme = LocalIsDarkTheme.current
     val context = LocalContext.current
     
-    val containerColor = LqColor.card(isDarkTheme)
+    val containerColor = com.tabula.v3.ui.components.lqSheetColor(isDarkTheme)
     val textColor = LqColor.primaryText(isDarkTheme)
     val secondaryTextColor = LqColor.secondaryText()
     val accentColor = LqColor.AccentBlue

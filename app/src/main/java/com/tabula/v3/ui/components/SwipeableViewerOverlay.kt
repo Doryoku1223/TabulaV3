@@ -76,6 +76,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -926,6 +927,7 @@ private fun SwipeableImagePage(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
 
     // 使用 Animatable 实现丝滑的缩放和位移动画
     val animatedScale = remember { Animatable(1f) }
@@ -1365,17 +1367,32 @@ private fun SwipeableImagePage(
             }
         }
 
-        // r277 方案 B：实况照片左上角「⊙ LIVE」胶囊（Apple 式）。放在手势 Box 外，
-        // 不随缩放变换；clickable 会消费掉 up，不会误触发底下的单击退出。
+        // r386：LIVE 胶囊贴「照片」左上角，而不是整屏左上角。
+        // 照片以容器中心布局，再套 scale/translation；这里按同一组数值反算可见矩形，
+        // 横图/竖图留黑边、放大、拖动时胶囊都跟着照片左上角走。
         if (motionInfo != null && !image.isVideo) {
+            val insetPx = with(density) { 12.dp.toPx() }
+            val edgePx = with(density) { 8.dp.toPx() }
+            val reserveWpx = with(density) { 88.dp.toPx() }
+            val reserveHpx = with(density) { 32.dp.toPx() }
+            val shownW = with(density) { targetWidth.toPx() } * currentScale
+            val shownH = with(density) { targetHeight.toPx() } * currentScale
+            val photoLeft = (constraints.maxWidth - shownW) / 2f + currentOffset.x
+            val photoTop = (constraints.maxHeight - shownH) / 2f + currentOffset.y
+            val maxX = (constraints.maxWidth - reserveWpx).coerceAtLeast(edgePx)
+            val maxY = (constraints.maxHeight - reserveHpx).coerceAtLeast(edgePx)
             com.tabula.v3.ui.components.LivePhotoPill(
                 playing = isLivePressed && !livePreparing,
                 preparing = livePreparing,
                 onClick = { liveTapTick++ },
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .statusBarsPadding()
-                    .padding(start = 16.dp, top = 10.dp)
+                    .offset {
+                        androidx.compose.ui.unit.IntOffset(
+                            (photoLeft + insetPx).coerceIn(edgePx, maxX).roundToInt(),
+                            (photoTop + insetPx).coerceIn(edgePx, maxY).roundToInt()
+                        )
+                    }
             )
         }
     }

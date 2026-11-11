@@ -51,10 +51,17 @@ class FluidCloudService : Service() {
                 putExtra(EXTRA_REMAINING_COUNT, remainingCount)
             }
             
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(intent)
-            } else {
-                context.startService(intent)
+            // r382：onStop 里启动前台服务在 Android 12+ 可能撞上后台启动限制
+            // （ForegroundServiceStartNotAllowedException）。捕获后记日志，
+            // 不让一次「退出应用」直接把进程崩掉。
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    context.startForegroundService(intent)
+                } else {
+                    context.startService(intent)
+                }
+            } catch (e: Exception) {
+                android.util.Log.w("FluidCloud", "start service failed: ${e.javaClass.simpleName}", e)
             }
         }
         
@@ -98,7 +105,14 @@ class FluidCloudService : Service() {
         }
         
         updateMediaSession()
-        startForeground(NOTIFICATION_ID, createNotification())
+        try {
+            startForeground(NOTIFICATION_ID, createNotification())
+        } catch (e: Exception) {
+            // Android 14+ 对 mediaPlayback 类型前台服务有额外校验；失败就退出，不崩进程。
+            android.util.Log.w("FluidCloud", "startForeground failed: ${e.javaClass.simpleName}", e)
+            stopSelf()
+            return START_NOT_STICKY
+        }
         
         return START_NOT_STICKY
     }

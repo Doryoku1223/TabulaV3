@@ -12,6 +12,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import com.tabula.v3.ui.components.lqScreenBackground
 import androidx.compose.foundation.clickable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -228,6 +229,18 @@ fun AlbumViewScreen(
     // r231：查看器单张的系统分享（这里只到覆盖层，网格/批量那条在 AlbumContentView 里）。
     val shareViewer = rememberShareLauncher()
     var albumImages by remember { mutableStateOf<List<ImageFile>>(emptyList()) }
+    // r381：图集内容要等 DB 映射 + MediaStore 直查返回才填充，之前这一段宫格是整片空白。
+    // 系统图集的 id 就是 BUCKET_DISPLAY_NAME（与 getMediaByBucket 同一口径），而 allImages
+    // 已在内存里 —— 首帧直接按 bucket 过滤出一份「即时图」，等权威结果回来再换掉。
+    val instantAlbumImages = remember(currentAlbum?.id, allImages, recycledKeys) {
+        val album = currentAlbum ?: return@remember emptyList()
+        com.liangqing.photos.recycle.RecycleVisibility.hide(
+            allImages.filter { it.bucketDisplayName == album.id },
+            recycledKeys
+        )
+    }
+    // 只有权威加载完成后才用 albumImages（可能真为空），避免删空后又从 allImages 复活。
+    var albumImagesLoaded by remember(initialAlbumId) { mutableStateOf(false) }
 
     // r309（用户报障「删除后照片还在，回收站里又有，要把回收站删掉再刷新图库才消失」）：
     // 多选删除（AlbumContentView 的确认回调）与大图手势删除以前**都只调外部软删**，
@@ -334,8 +347,10 @@ fun AlbumViewScreen(
             // queryImageFromUri 直查 MediaStore，两条路都「看得见」软删文件（文件留在盘上），
             // 不过滤就是「删除→刷新→复活」。recycledKeys 已进本 effect 的 keys。
             albumImages = com.liangqing.photos.recycle.RecycleVisibility.hide(albumImages, recycledKeys)
+            albumImagesLoaded = true
         } else {
             albumImages = emptyList()
+            albumImagesLoaded = true
         }
     }
     
@@ -355,13 +370,13 @@ fun AlbumViewScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(backgroundColor)
+            .then(lqScreenBackground(com.tabula.v3.ui.theme.LocalIsDarkTheme.current, backgroundColor))
     ) {
         if (currentAlbum != null) {
             // 直接显示详情
              AlbumContentView(
                 album = currentAlbum,
-                images = albumImages,
+                images = if (albumImagesLoaded) albumImages else instantAlbumImages,
                 textColor = textColor,
                 secondaryTextColor = secondaryTextColor,
                 isDarkTheme = isDarkTheme,
@@ -608,7 +623,9 @@ private fun AlbumContentView(
         }
     }
     val pipelineFresh = pipeline.source === images
-    val sortedImages = if (pipelineFresh) pipeline.sortedImages else emptyList()
+    // r380：打开相册时管线还在 Default 线程算，gridCells/sortedImages 为空 ⇒ 宫格整片空白。
+    // 先用原始 images 立即渲染（无分组/无排序），管线完成后再切到排序版，避免「空白一会儿」。
+    val sortedImages = if (pipelineFresh) pipeline.sortedImages else images
 
     // 副标题的量词按这批条目里到底有什么来写，而不是按页面叫什么来写。
     val videoCount = remember(images) { images.count { it.isVideo } }
@@ -619,7 +636,7 @@ private fun AlbumContentView(
 
     // r282（页面级）：分组 cells + 月度轴 + 滚动信息（头部统计行原位显示时间/地点用）。
     // r347：这四份也一起由管线产出（同一次 O(N) 扫描），不再各自 remember 在组合期算。
-    val gridCells = if (pipelineFresh) pipeline.gridCells else emptyList()
+    val gridCells = if (pipelineFresh) pipeline.gridCells else images.map { GalleryCell.Tile(it) }
     val timelineMonths = if (pipelineFresh) pipeline.timelineMonths else emptyList()
     val tileMonthsByIndex = if (pipelineFresh) pipeline.tileMonthsByIndex else emptyList()
     val monthIndexMap = if (pipelineFresh) pipeline.monthIndexMap else emptyMap()
@@ -818,7 +835,7 @@ private fun AlbumContentView(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(backgroundColor)
+            .then(lqScreenBackground(com.tabula.v3.ui.theme.LocalIsDarkTheme.current, backgroundColor))
     ) {
         Column(
             modifier = Modifier
@@ -1590,7 +1607,7 @@ private fun AlbumContentView(
         if (showDeleteImagesConfirm) {
             androidx.compose.material3.AlertDialog(
                 onDismissRequest = { showDeleteImagesConfirm = false },
-                containerColor = LqColor.card(isDarkTheme),
+                containerColor = com.tabula.v3.ui.components.lqSheetColor(isDarkTheme),
                 title = {
                     Text(
                         text = "删除图片",
@@ -1659,7 +1676,7 @@ private fun AlbumContentView(
         if (showHideConfirm) {
             androidx.compose.material3.AlertDialog(
                 onDismissRequest = { showHideConfirm = false },
-                containerColor = LqColor.card(isDarkTheme),
+                containerColor = com.tabula.v3.ui.components.lqSheetColor(isDarkTheme),
                 title = {
                     Text(
                         text = "隐藏相册",
@@ -1907,12 +1924,12 @@ private fun PhotoGridItem(
             }
         }
         
-        // r277 方案 B：实况照片 → 右下角白描边同心圆小徽标（无文字）
+        // r388：实况小圆圈统一到宫格左上角（HDR 文字签仍在右上角，互不遮挡）
         if (badgeInfo.isLive && !isSelectionMode) {
             com.tabula.v3.ui.components.LivePhotoMiniBadge(
                 Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(6.dp)
+                    .align(Alignment.TopStart)
+                    .padding(5.dp)
             )
         }
         
@@ -1990,7 +2007,7 @@ internal fun AlbumPickerDialog(
 ) {
     val context = LocalContext.current
     val imageLoader = remember { CoilSetup.getImageLoader(context) }
-    val backgroundColor = LqColor.card(isDarkTheme)
+    val backgroundColor = com.tabula.v3.ui.components.lqSheetColor(isDarkTheme)
     val textColor = LqColor.primaryText(isDarkTheme)
     val secondaryTextColor = LqColor.secondaryText()
     

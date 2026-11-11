@@ -45,7 +45,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.platform.LocalDensity
+import kotlin.math.roundToInt
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -770,16 +772,31 @@ fun ViewerOverlay(
             }
         }
 
-        // r277 方案 B：实况照片左上角「⊙ LIVE」胶囊（Apple 式）。放在手势 Box 外不随缩放；
-        // 视频页没有 motionInfo 自然不渲染。clickable 消费 up，不会误触发退出。
+        // r386：LIVE 胶囊贴「照片」左上角，而不是整屏左上角。
+        // 照片是按 currentWidth/currentHeight 布局、再以中心为原点做 scale + translation 的，
+        // 这里用同一组数值反算可见矩形；横图/竖图、放大、拖动、入场动画都会跟着照片走。
         if (motionInfo != null && !image.isVideo) {
+            val insetPx = with(density) { 12.dp.toPx() }
+            val edgePx = with(density) { 8.dp.toPx() }
+            val reserveWpx = with(density) { 88.dp.toPx() }
+            val reserveHpx = with(density) { 32.dp.toPx() }
+            val shownW = currentWidth * animScale
+            val shownH = currentHeight * animScale
+            val photoLeft = currentX + animOffsetX + (currentWidth - shownW) / 2f
+            val photoTop = currentY + animOffsetY + (currentHeight - shownH) / 2f
+            val maxX = (constraints.maxWidth - reserveWpx).coerceAtLeast(edgePx)
+            val maxY = (constraints.maxHeight - reserveHpx).coerceAtLeast(edgePx)
             com.tabula.v3.ui.components.LivePhotoPill(
                 playing = isLivePressed,
                 onClick = { liveTapTick++ },
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .statusBarsPadding()
-                    .padding(start = 16.dp, top = 10.dp)
+                    .offset {
+                        androidx.compose.ui.unit.IntOffset(
+                            (photoLeft + insetPx).coerceIn(edgePx, maxX).roundToInt(),
+                            (photoTop + insetPx).coerceIn(edgePx, maxY).roundToInt()
+                        )
+                    }
             )
         }
 

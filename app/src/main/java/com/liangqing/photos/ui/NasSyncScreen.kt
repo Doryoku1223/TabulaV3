@@ -17,6 +17,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.widget.Toast
 import androidx.compose.foundation.background
+import com.tabula.v3.ui.components.lqScreenBackground
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -151,11 +152,13 @@ fun NasSyncScreen(
         else -> Color.White
     }
     val textColor = when {
-        isLiquidGlass -> TabulaColors.LiquidGlass.TextPrimary
+        // 液态玻璃深色档是深色渐变底，必须白字。
+        isLiquidGlass -> if (isDarkTheme) Color.White else Color.Black
         isDarkTheme -> Color.White
         else -> Color.Black
     }
-    val secondaryTextColor = LqColor.secondaryText()
+    val secondaryTextColor = if (isLiquidGlass && isDarkTheme)
+        Color(0xFFD0D0D0) else LqColor.secondaryText()
 
     val state = vm.state
     val policy = vm.policy
@@ -178,7 +181,7 @@ fun NasSyncScreen(
     Column(
         Modifier
             .fillMaxSize()
-            .background(backgroundColor)
+            .then(lqScreenBackground(com.tabula.v3.ui.theme.LocalIsDarkTheme.current, backgroundColor))
             .statusBarsPadding()
     ) {
         Box(
@@ -593,7 +596,7 @@ private fun FolderPickerDialog(
     var draft by remember(folders) { mutableStateOf(selected) }
     val isDarkTheme = LocalIsDarkTheme.current
     val backgroundColor = LqColor.background(isDarkTheme)
-    val cardColor = LqColor.card(isDarkTheme)
+    val cardColor = com.tabula.v3.ui.components.lqCardColor(isDarkTheme)
 
     // 用整页而不是 AlertDialog：一是与其余页面同一种外壳（返回箭头 + 居中标题 + 右上确定），
     // 二是弹窗高度受限时列表会被裁掉（实测只看得见五六行，几百个文件夹根本翻不完）。

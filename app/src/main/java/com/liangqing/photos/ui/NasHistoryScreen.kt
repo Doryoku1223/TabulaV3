@@ -1,6 +1,7 @@
 package com.liangqing.photos.ui
 
 import androidx.compose.foundation.background
+import com.tabula.v3.ui.components.lqScreenBackground
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -70,11 +71,13 @@ fun NasHistoryScreen(onBack: () -> Unit) {
         else -> Color.White
     }
     val textColor = when {
-        LocalLiquidGlassEnabled.current -> TabulaColors.LiquidGlass.TextPrimary
+        // 液态玻璃深色档是深色渐变底，必须白字。
+        LocalLiquidGlassEnabled.current -> if (isDarkTheme) Color.White else Color.Black
         isDarkTheme -> Color.White
         else -> Color.Black
     }
-    val secondaryTextColor = LqColor.secondaryText()
+    val secondaryTextColor = if (LocalLiquidGlassEnabled.current && isDarkTheme)
+        Color(0xFFD0D0D0) else LqColor.secondaryText()
 
     LaunchedEffect(Unit) { vm.refreshScanHistory() }
 
@@ -83,7 +86,7 @@ fun NasHistoryScreen(onBack: () -> Unit) {
     Column(
         Modifier
             .fillMaxSize()
-            .background(backgroundColor)
+            .then(lqScreenBackground(com.tabula.v3.ui.theme.LocalIsDarkTheme.current, backgroundColor))
             .statusBarsPadding()
     ) {
         Box(

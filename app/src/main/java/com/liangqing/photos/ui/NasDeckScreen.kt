@@ -1,6 +1,7 @@
 package com.liangqing.photos.ui
 
 import androidx.compose.foundation.background
+import com.tabula.v3.ui.components.lqScreenBackground
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -99,7 +100,7 @@ fun NasDeckScreen(
     Column(
         modifier
             .fillMaxSize()
-            .background(backgroundColor)
+            .then(lqScreenBackground(com.tabula.v3.ui.theme.LocalIsDarkTheme.current, backgroundColor))
             .statusBarsPadding()
             .navigationBarsPadding()
             .padding(horizontal = 20.dp)

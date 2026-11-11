@@ -26,6 +26,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -38,6 +39,7 @@ import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
@@ -684,7 +686,10 @@ fun PhysicalLiquidGlassBox(
         )
     }
     
-    val shouldUseShader = enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+    // r384：AGSL 着色器分支在部分 ColorOS 设备上会把整块表面画成黑色
+    // （Shader 层没有可采样的内容，RenderEffect 输出不透明黑），实验室一开就"很多界面变黑"。
+    // 在真机逐台验证前统一走 Canvas 版 FallbackGlassBox：同样有折射/高光/边框，但不会出黑块。
+    val shouldUseShader = false
     
     if (shouldUseShader) {
         PhysicalLiquidGlassBoxImpl(
@@ -1060,14 +1065,119 @@ private fun FallbackGlassBox(
             // 层 0: 背景模糊
             Box(modifier = Modifier.blur(config.blurRadius, BlurredEdgeTreatment.Unbounded))
             
-            // 层 1: 玻璃表面 (Canvas)
+            // 层 1: 玻璃表面（r391）
+            // 不再走旧的 drawPhysicalGlassEffect：它那套灰色环带/反射条在近白底上会糊成
+            // 一层脏灰，卡片看着比底色还暗。这里只填一层 tint，光感全部交给 2.5 高光层。
+            // r391：浅色底子是近白的，26% 白涂上去反而比底色暗、看着发灰；
+            // 浅色把表面填白抬到 ~1.8 倍，深色保持原值。
+            // r392：面板要更“透” —— 填白从 1.8 倍降到 1.15 倍，底色能透上来，
+            // 立体感完全交给内壁折射环和色散边。
+            val glassFillAlpha = if (com.tabula.v3.ui.theme.LocalIsDarkTheme.current) {
+                (config.surfaceAlpha * 0.85f)
+            } else {
+                (config.surfaceAlpha * 1.15f).coerceAtMost(0.62f)
+            }
             Box(modifier = Modifier.drawWithCache {
-                onDrawBehind { drawPhysicalGlassEffect(size.width, size.height, config, scrollOffset) }
+                val radius = CornerRadius(config.cornerRadius.toPx())
+                onDrawBehind {
+                    drawRoundRect(
+                        color = config.tintColor.copy(alpha = glassFillAlpha),
+                        cornerRadius = radius
+                    )
+                }
             })
             
             // 层 2: 噪点
             Box(modifier = Modifier.drawWithCache {
                 onDrawBehind { drawRect(noiseBrush, alpha = config.noiseAlpha) }
+            })
+
+            // 层 2.5（r388）：高光层 —— 玻璃像不像玻璃，主要看这层。
+            // 左上主光斑 + 对角反光带 + 顶边亮线 + 内侧白描边 + 底部内阴影，全走 Canvas。
+            Box(modifier = Modifier.drawWithCache {
+                val cornerPx = config.cornerRadius.toPx()
+                val minDim = min(size.width, size.height)
+                val bloom = Brush.radialGradient(
+                    0f to Color.White.copy(alpha = 0.52f),
+                    0.40f to Color.White.copy(alpha = 0.20f),
+                    1f to Color.Transparent,
+                    center = Offset(size.width * 0.14f, size.height * -0.06f),
+                    radius = minDim * 1.15f
+                )
+                val band = Brush.linearGradient(
+                    0f to Color.White.copy(alpha = 0.46f),
+                    0.30f to Color.White.copy(alpha = 0.10f),
+                    0.55f to Color.Transparent,
+                    start = Offset.Zero,
+                    end = Offset(size.width * 0.78f, size.height)
+                )
+                // 右下冷光：让面板两端有“光从左边来”的方向感
+                val coolGlow = Brush.radialGradient(
+                    0f to Color(0xFFA9DBFF).copy(alpha = 0.20f),
+                    1f to Color.Transparent,
+                    center = Offset(size.width * 0.94f, size.height * 1.05f),
+                    radius = minDim * 0.95f
+                )
+                val bottomShade = Brush.verticalGradient(
+                    0.70f to Color.Transparent,
+                    1f to Color.Black.copy(alpha = 0.06f)
+                )
+                // r392：内壁折射环 —— 上亮下暗的一圈 2dp 内壁，比单根描边更像玻璃有厚度
+                val rim = Brush.verticalGradient(
+                    0f to Color.White.copy(alpha = 0.50f),
+                    0.35f to Color.White.copy(alpha = 0.20f),
+                    0.75f to Color.White.copy(alpha = 0.08f),
+                    1f to Color.White.copy(alpha = 0.24f)
+                )
+                onDrawBehind {
+                    drawRoundRect(bloom, cornerRadius = CornerRadius(cornerPx))
+                    drawRoundRect(band, cornerRadius = CornerRadius(cornerPx))
+                    drawRoundRect(coolGlow, cornerRadius = CornerRadius(cornerPx))
+                    drawRoundRect(bottomShade, cornerRadius = CornerRadius(cornerPx))
+
+                    val lineW = 1.dp.toPx()
+
+                    // r393：色散边收轻 —— 之前 18%/14% 在浅底上像一道彩色描边，不自然。
+                    // 现在只留 7%/6%，要在深色下才看得出来。
+                    drawRoundRect(
+                        color = Color(0xFF7FE3FF).copy(alpha = 0.07f),
+                        topLeft = Offset(lineW * 0.4f, lineW * 0.4f),
+                        size = Size(size.width - lineW * 0.8f, size.height - lineW * 0.8f),
+                        cornerRadius = CornerRadius(cornerPx),
+                        style = Stroke(width = lineW)
+                    )
+                    drawRoundRect(
+                        color = Color(0xFFFF9BD1).copy(alpha = 0.06f),
+                        topLeft = Offset(-lineW * 0.4f, -lineW * 0.4f),
+                        size = Size(size.width + lineW * 0.8f, size.height + lineW * 0.8f),
+                        cornerRadius = CornerRadius(cornerPx + lineW * 0.4f),
+                        style = Stroke(width = lineW)
+                    )
+
+                    // 内壁折射环
+                    drawRoundRect(
+                        brush = rim,
+                        topLeft = Offset(lineW, lineW),
+                        size = Size(size.width - lineW * 2f, size.height - lineW * 2f),
+                        cornerRadius = CornerRadius((cornerPx - lineW).coerceAtLeast(0f)),
+                        style = Stroke(width = lineW * 2f)
+                    )
+
+                    // 顶边亮线：只走直线段，避开圆角
+                    drawLine(
+                        color = Color.White.copy(alpha = 0.72f),
+                        start = Offset(cornerPx * 0.9f, lineW * 0.7f),
+                        end = Offset(size.width - cornerPx * 0.9f, lineW * 0.7f),
+                        strokeWidth = lineW * 1.4f
+                    )
+                    // 底边暗线：有亮有暗，边界才像“一块玻璃的厚度”
+                    drawLine(
+                        color = Color.Black.copy(alpha = 0.14f),
+                        start = Offset(cornerPx * 0.9f, size.height - lineW * 0.7f),
+                        end = Offset(size.width - cornerPx * 0.9f, size.height - lineW * 0.7f),
+                        strokeWidth = lineW
+                    )
+                }
             })
             
             // 层 3: 内阴影
@@ -1151,14 +1261,15 @@ private fun FallbackGlassBox(
             .clip(shape)
             .border(0.5.dp, borderGradient, shape)
     ) { measurables, constraints ->
-        val contentPlaceable = measurables[4].measure(constraints)
+        // r388：高光层插在噪点之后，内容层索引从 4 变 5，否则面板会被量成 0 高。
+        val contentPlaceable = measurables[5].measure(constraints)
         val w = contentPlaceable.width
         val h = contentPlaceable.height
         val fixed = Constraints.fixed(w, h)
         
-        // Fallback 简化为 6 层
+        // Fallback 共 7 层
         val placeables = measurables.mapIndexed { i, m ->
-            if (i == 4) contentPlaceable else m.measure(fixed)
+            if (i == 5) contentPlaceable else m.measure(fixed)
         }
         
         layout(w, h) { placeables.forEach { it.place(0, 0) } }

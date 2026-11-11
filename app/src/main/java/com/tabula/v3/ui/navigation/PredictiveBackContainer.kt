@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import com.tabula.v3.ui.components.liquidGlassBackdrop
 import com.tabula.v3.ui.util.HapticFeedback
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -179,11 +180,20 @@ fun PredictiveBackContainer(
     // 如果需要在屏幕外开始（LaunchedEffect 还没执行），使用 1.0
     val effectiveEnterValue = if (needsOffScreenStart) 1f else enterValue
 
-    // 根容器背景设为黑色（兜底）
+    // 根容器兜底背景：普通主题纯黑；液态玻璃主题用整屏渐变，
+    // 否则首页/设置页让出透明后会在页面切换层看到一片黑。
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black) 
+            .then(
+                if (com.tabula.v3.ui.components.LocalLiquidGlassEnabled.current) {
+                    Modifier.liquidGlassBackdrop(
+                        com.tabula.v3.ui.theme.LocalIsDarkTheme.current
+                    )
+                } else {
+                    Modifier.background(Color.Black)
+                }
+            )
     ) {
         // ========== 背景层 ==========
         // 始终渲染背景内容，避免闪烁

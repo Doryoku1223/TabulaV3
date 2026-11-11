@@ -1,6 +1,7 @@
 package com.liangqing.photos.ui
 
 import androidx.compose.foundation.background
+import com.tabula.v3.ui.components.lqScreenBackground
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -322,7 +323,7 @@ fun CollectionScreen(
 ) {
     val isDarkTheme = LocalIsDarkTheme.current
     val backgroundColor = LqColor.background(isDarkTheme)
-    val cardColor = LqColor.card(isDarkTheme)
+    val cardColor = com.tabula.v3.ui.components.lqCardColor(isDarkTheme)
     val textColor = LqColor.primaryText(isDarkTheme)
     val secondaryTextColor = LqColor.secondaryText()
 
@@ -480,7 +481,7 @@ fun CollectionScreen(
     Box(
         Modifier
             .fillMaxSize()
-            .background(backgroundColor)
+            .then(lqScreenBackground(com.tabula.v3.ui.theme.LocalIsDarkTheme.current, backgroundColor))
             .statusBarsPadding()
     ) {
         Column(Modifier.fillMaxSize()) {

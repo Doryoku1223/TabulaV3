@@ -363,15 +363,12 @@ class AppPreferences(context: Context) {
         set(value) = prefs.edit().putInt(KEY_TAGS_PER_ROW, value.coerceIn(4, 10)).apply()
 
     /**
-     * 液态玻璃实验室功能开关（仅在 Android 15+ 生效）
-     * 注意：该功能还未完善，暂时强制关闭
+     * 液态玻璃实验室功能开关（Android 13+，AGSL RuntimeShader 起支持）
+     * 实验性：默认关闭；开启后走 LiquidGlassColorScheme + 真实折射组件。
      */
     var liquidGlassLabEnabled: Boolean
-        get() = false // 功能未完善，强制返回 false
-        set(value) {
-            // 功能未完善，不保存启用状态
-            // prefs.edit().putBoolean(KEY_LIQUID_GLASS_LAB_ENABLED, value).apply()
-        }
+        get() = prefs.getBoolean(KEY_LIQUID_GLASS_LAB_ENABLED, false)
+        set(value) = prefs.edit().putBoolean(KEY_LIQUID_GLASS_LAB_ENABLED, value).apply()
 
     /**
      * 是否已完成引导流程

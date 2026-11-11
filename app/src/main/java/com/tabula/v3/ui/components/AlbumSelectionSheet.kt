@@ -86,7 +86,7 @@ fun AlbumSelectionSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     
     // 颜色配置
-    val backgroundColor = LqColor.card(isDarkTheme)
+    val backgroundColor = com.tabula.v3.ui.components.lqSheetColor(isDarkTheme)
     val textColor = LqColor.primaryText(isDarkTheme)
     val secondaryTextColor = LqColor.secondaryText()
     val dividerColor = LqColor.divider(isDarkTheme)

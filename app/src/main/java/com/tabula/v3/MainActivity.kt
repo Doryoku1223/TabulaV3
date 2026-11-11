@@ -75,6 +75,7 @@ import com.tabula.v3.data.repository.RecommendationEngine
 import com.tabula.v3.data.repository.AlbumCleanupEngine
 import com.tabula.v3.data.repository.AlbumCleanupInfo
 import com.tabula.v3.permission.MediaPermissionPolicy
+import com.tabula.v3.ui.components.liquidGlassBackdrop
 import com.tabula.v3.ui.navigation.AppScreen
 import com.tabula.v3.ui.navigation.PredictiveBackContainer
 import com.tabula.v3.ui.screens.AboutScreen
@@ -138,9 +139,8 @@ class MainActivity : ComponentActivity() {
     var permissionGrantTick by mutableIntStateOf(0)
         private set
     
-    // 流体云：跟踪当前批次剩余数量
+    // 流体云：跟踪当前批次剩余数量（开关每次从 prefs 现读，见 onStop）
     private var currentBatchRemaining = 0
-    private var isFluidCloudEnabled = false
 
     // 权限请求
     private val permissionLauncher = registerForActivityResult(
@@ -232,8 +232,9 @@ class MainActivity : ComponentActivity() {
                 ThemeMode.LIQUID_GLASS -> false  // 兼容旧数据，降级为 SYSTEM 行为
             }
             
-            // 是否启用液态玻璃效果（来自实验室设置，而非主题）
-            val liquidGlassEnabled = liquidGlassLabEnabled && android.os.Build.VERSION.SDK_INT >= 35
+            // 是否启用液态玻璃效果（来自实验室设置，而非主题）。
+            // AGSL RuntimeShader 从 API 33 起可用，与 isBackdropLiquidGlassSupported 对齐。
+            val liquidGlassEnabled = liquidGlassLabEnabled && android.os.Build.VERSION.SDK_INT >= 33
 
             TabulaTheme(darkTheme = darkTheme, liquidGlassEnabled = liquidGlassEnabled) {
                 if (hasPermission) {
@@ -272,8 +273,11 @@ class MainActivity : ComponentActivity() {
     
     override fun onStop() {
         super.onStop()
-        // 离开应用时，如果有未完成的批次且流体云已启用，则显示流体云
-        if (isFluidCloudEnabled && currentBatchRemaining > 0) {
+        // 离开应用时，如果有未完成的批次，则显示流体云。
+        // r382：开关状态不再依赖 DeckScreen 回调里带过来的旧值（在实验室刚打开时，
+        // 那个回调要等批次下标变化才触发，isFluidCloudEnabled 会一直是 false），
+        // 直接由 FluidCloudService.show 现读 prefs.fluidCloudEnabled。
+        if (currentBatchRemaining > 0) {
             FluidCloudService.show(this, currentBatchRemaining)
         }
     }
@@ -281,9 +285,8 @@ class MainActivity : ComponentActivity() {
     /**
      * 更新批次剩余数量（供 Composable 调用）
      */
-    fun updateBatchRemaining(remaining: Int, fluidCloudEnabled: Boolean) {
+    fun updateBatchRemaining(remaining: Int) {
         currentBatchRemaining = remaining
-        isFluidCloudEnabled = fluidCloudEnabled
     }
 
     private fun checkPermission() {
@@ -386,6 +389,7 @@ fun TabulaApp(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val isLiquidGlass = LocalLiquidGlassEnabled.current
 
     // ========== 使用前须知状态 ==========
     // 只在首次启动时显示，确认后不再弹出
@@ -1294,7 +1298,7 @@ fun TabulaApp(
             onToggleShowHidden = { showHiddenAlbums = !showHiddenAlbums },
             onBatchRemainingChange = { remaining ->
                 // 更新流体云的批次剩余数量
-                (context as? MainActivity)?.updateBatchRemaining(remaining, fluidCloudEnabled)
+                (context as? MainActivity)?.updateBatchRemaining(remaining)
             },
             // 快捷操作按钮
             quickActionArgs = com.tabula.v3.ui.screens.DeckQuickActionArgs(
@@ -1495,7 +1499,7 @@ fun TabulaApp(
         val isDark = LocalIsDarkTheme.current
         VibrationSoundScreen(
             backgroundColor = LqColor.background(isDark),
-            cardColor = LqColor.card(isDark),
+            cardColor = com.tabula.v3.ui.components.lqCardColor(isDark),
             textColor = LqColor.primaryText(isDark),
             secondaryTextColor = LqColor.secondaryText(),
             accentColor = TabulaColors.EyeGold,
@@ -1535,7 +1539,7 @@ fun TabulaApp(
         val isDark = LocalIsDarkTheme.current
         LabScreen(
             backgroundColor = LqColor.background(isDark),
-            cardColor = LqColor.card(isDark),
+            cardColor = com.tabula.v3.ui.components.lqCardColor(isDark),
             textColor = LqColor.primaryText(isDark),
             secondaryTextColor = LqColor.secondaryText(),
             fluidCloudEnabled = fluidCloudEnabled,
@@ -1571,7 +1575,7 @@ fun TabulaApp(
         val context = LocalContext.current
         ReminderSettingsScreen(
             backgroundColor = LqColor.background(isDark),
-            cardColor = LqColor.card(isDark),
+            cardColor = com.tabula.v3.ui.components.lqCardColor(isDark),
             textColor = LqColor.primaryText(isDark),
             secondaryTextColor = LqColor.secondaryText(),
             accentColor = TabulaColors.EyeGold,
@@ -1650,7 +1654,7 @@ fun TabulaApp(
         val isDark = LocalIsDarkTheme.current
         DisplaySettingsScreen(
             backgroundColor = LqColor.background(isDark),
-            cardColor = LqColor.card(isDark),
+            cardColor = com.tabula.v3.ui.components.lqCardColor(isDark),
             textColor = LqColor.primaryText(isDark),
             secondaryTextColor = LqColor.secondaryText(),
             accentColor = TabulaColors.EyeGold,
@@ -2052,7 +2056,15 @@ fun TabulaApp(
     // ========== 渲染容器 ==========
     // 液态玻璃效果现在由 AGSL 着色器在各个组件内部处理
     // 不再需要全局的 Backdrop Provider
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .then(
+                if (isLiquidGlass) {
+                    Modifier.liquidGlassBackdrop(LocalIsDarkTheme.current)
+                } else Modifier
+            )
+    ) {
         PredictiveBackContainer(
             currentScreen = currentScreen,
             onNavigateBack = {
@@ -2130,7 +2142,7 @@ private fun SourceImageDeletionDialog(
     onDismiss: () -> Unit,
     isDarkTheme: Boolean
 ) {
-    val containerColor = LqColor.card(isDarkTheme)
+    val containerColor = com.tabula.v3.ui.components.lqSheetColor(isDarkTheme)
     val textColor = LqColor.primaryText(isDarkTheme)
     val secondaryTextColor = LqColor.secondaryText(isDarkTheme)
     val accentColor = LqColor.AccentBlue

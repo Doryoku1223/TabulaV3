@@ -10,6 +10,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import com.tabula.v3.ui.components.lqScreenBackground
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -98,13 +99,14 @@ fun TutorialScreen(
         else -> Color.White
     }
     val textColor = when {
-        isLiquidGlass -> TabulaColors.LiquidGlass.TextPrimary
+        // 液态玻璃深色档是深色渐变底，必须白字。
+        isLiquidGlass -> if (isDarkTheme) Color.White else Color.Black
         isDarkTheme -> Color.White
         else -> Color.Black
     }
     // r276/#85：深色不再自留 8E8E93 档（对黑背景 4.6:1 不达小字 AA），并入 LqColor.secondaryText —— 浅色零变化。
     val secondaryTextColor = if (isLiquidGlass) {
-        TabulaColors.LiquidGlass.TextSecondary
+        if (isDarkTheme) Color(0xFFD0D0D0) else TabulaColors.LiquidGlass.TextSecondary
     } else {
         LqColor.secondaryText()
     }
@@ -116,7 +118,7 @@ fun TutorialScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(backgroundColor)
+            .then(lqScreenBackground(com.tabula.v3.ui.theme.LocalIsDarkTheme.current, backgroundColor))
             .statusBarsPadding()
     ) {
         // ========== 顶部标题栏 ==========

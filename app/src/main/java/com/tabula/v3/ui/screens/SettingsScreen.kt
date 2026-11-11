@@ -132,7 +132,12 @@ import com.tabula.v3.data.preferences.ThemeMode
 import com.tabula.v3.data.preferences.TopBarDisplayMode
 import com.tabula.v3.ui.components.GlassBottomSheet
 import com.tabula.v3.ui.components.GlassDivider
+import androidx.compose.ui.draw.shadow
+import com.tabula.v3.ui.components.lqGlassChipColor
+import com.tabula.v3.ui.components.lqGlassChip
+import com.tabula.v3.ui.components.lqGlassSwitchColors
 import com.tabula.v3.ui.components.LocalLiquidGlassEnabled
+import com.tabula.v3.ui.components.liquidGlassBackdrop
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.theme.TabulaColors
 import com.tabula.v3.ui.util.HapticFeedback
@@ -204,13 +209,14 @@ fun SettingsScreen(
         else -> Color.White
     }
     val textColor = when {
-        isLiquidGlass -> TabulaColors.LiquidGlass.TextPrimary
+        // 液态玻璃深色档下底色是深色渐变，必须用白字，否则黑字糊在深色玻璃上。
+        isLiquidGlass -> if (isDarkTheme) Color.White else Color.Black
         isDarkTheme -> Color.White
         else -> Color.Black
     }
     // r276/#85：深色不再自留 8E8E93 档（对黑背景 4.6:1 不达小字 AA），并入 LqColor.secondaryText —— 浅色零变化。
     val secondaryTextColor = if (isLiquidGlass) {
-        TabulaColors.LiquidGlass.TextSecondary
+        if (isDarkTheme) Color(0xFFD0D0D0) else TabulaColors.LiquidGlass.TextSecondary
     } else {
         LqColor.secondaryText()
     }
@@ -270,7 +276,11 @@ fun SettingsScreen(
     Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(backgroundColor)
+                // r387：自己铺不透明渐变，不能让底下的牌堆透上来（双重曝光）。
+                .then(
+                    if (isLiquidGlass) Modifier.liquidGlassBackdrop(isDarkTheme)
+                    else Modifier.background(backgroundColor)
+                )
                 .statusBarsPadding()
                 // navigationBarsPadding 移到滚动内容底部，实现沉浸式效果
         ) {
@@ -822,7 +832,7 @@ fun VibrationSoundScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(backgroundColor)
+            .then(if (com.tabula.v3.ui.components.LocalLiquidGlassEnabled.current) Modifier.liquidGlassBackdrop(com.tabula.v3.ui.theme.LocalIsDarkTheme.current) else Modifier.background(backgroundColor))
             .statusBarsPadding()
             // navigationBarsPadding 移到滚动内容底部，实现沉浸式效果
     ) {
@@ -1032,7 +1042,7 @@ fun DisplaySettingsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(backgroundColor)
+            .then(if (com.tabula.v3.ui.components.LocalLiquidGlassEnabled.current) Modifier.liquidGlassBackdrop(com.tabula.v3.ui.theme.LocalIsDarkTheme.current) else Modifier.background(backgroundColor))
             .statusBarsPadding()
     ) {
         // 顶部栏
@@ -1435,6 +1445,16 @@ fun LabScreen(
     val context = LocalContext.current
     val isDarkTheme = LocalIsDarkTheme.current
     val accentColor = TabulaColors.EyeGold
+
+    // r382：流体云靠前台通知 + MediaSession 触发，Android 13+ 没 POST_NOTIFICATIONS
+    // 通知会被系统丢掉，开关看起来就是「打开不起作用」。开启时顺手申请一次。
+    val fluidCloudPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (!granted) {
+            Toast.makeText(context, "未授予通知权限，流体云无法显示", Toast.LENGTH_SHORT).show()
+        }
+    }
     
     // 小组件引导对话框状态
     var showWidgetGuideSheet by remember { mutableStateOf(false) }
@@ -1445,7 +1465,7 @@ fun LabScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(backgroundColor)
+            .then(if (com.tabula.v3.ui.components.LocalLiquidGlassEnabled.current) Modifier.liquidGlassBackdrop(com.tabula.v3.ui.theme.LocalIsDarkTheme.current) else Modifier.background(backgroundColor))
             .statusBarsPadding()
             // navigationBarsPadding 移到滚动内容底部，实现沉浸式效果
     ) {
@@ -1508,15 +1528,16 @@ fun LabScreen(
                     iconTint = Color(0xFF667EEA), // 靛蓝紫
                     title = "液态玻璃主题",
                     textColor = textColor,
-                    checked = false, // 功能未完善，强制关闭
+                    checked = liquidGlassLabEnabled,
                     onCheckedChange = { enabled ->
-                        if (enabled) {
-                            // 功能未完善，显示提示
-                            HapticFeedback.lightTap(context)
-                            Toast.makeText(context, "该功能还未完善", Toast.LENGTH_SHORT).show()
+                        HapticFeedback.lightTap(context)
+                        if (enabled && Build.VERSION.SDK_INT < 33) {
+                            Toast.makeText(context, "需要 Android 13 及以上", Toast.LENGTH_SHORT).show()
+                        } else {
+                            onLiquidGlassLabEnabledChange(enabled)
                         }
                     },
-                    enabled = true // 允许点击以显示提示
+                    enabled = true
                 )
                 
                 // 液态玻璃说明
@@ -1527,9 +1548,12 @@ fun LabScreen(
                         .padding(bottom = 12.dp)
                 ) {
                     Text(
-                        text = "该功能还在开发中，敬请期待",
+                        text = if (Build.VERSION.SDK_INT >= 33)
+                            "实验性：开启后设置页与首页卡片改用真实折射玻璃；部分页面仍是普通背景。"
+                        else
+                            "需要 Android 13 及以上（AGSL RuntimeShader）。",
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFFFF9F0A).copy(alpha = 0.8f) // 警告色
+                        color = secondaryTextColor.copy(alpha = 0.8f)
                     )
                 }
             }
@@ -1544,7 +1568,12 @@ fun LabScreen(
                     title = "启用模拟流体云",
                     textColor = textColor,
                     checked = fluidCloudEnabled,
-                    onCheckedChange = onFluidCloudEnabledChange
+                    onCheckedChange = { enabled ->
+                        onFluidCloudEnabledChange(enabled)
+                        if (enabled && Build.VERSION.SDK_INT >= 33 && !NasNotifier.canNotify(context)) {
+                            fluidCloudPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                    }
                 )
                 
                 // 流体云说明
@@ -1555,7 +1584,7 @@ fun LabScreen(
                         .padding(bottom = 12.dp)
                 ) {
                     Text(
-                        text = "退出应用时在状态栏显示剩余照片数量（模拟流体云效果）",
+                        text = "整理照片时退出应用，状态栏会显示本批剩余张数（需通知权限，ColorOS 上呈现为流体云）。",
                         style = MaterialTheme.typography.bodySmall,
                         color = secondaryTextColor.copy(alpha = 0.7f)
                     )
@@ -2120,7 +2149,7 @@ fun ReminderSettingsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(backgroundColor)
+            .then(if (com.tabula.v3.ui.components.LocalLiquidGlassEnabled.current) Modifier.liquidGlassBackdrop(com.tabula.v3.ui.theme.LocalIsDarkTheme.current) else Modifier.background(backgroundColor))
             .statusBarsPadding()
     ) {
         // 顶部栏
@@ -2332,6 +2361,8 @@ fun SettingsGroup(
     if (isLiquidGlass) {
         // 液态玻璃模式下使用 Backdrop 液态玻璃效果
         com.tabula.v3.ui.components.BackdropLiquidGlassSettings(
+            // r393：外阴影已收进 BackdropLiquidGlassSettings 本身（4dp），
+            // 这里只留尺寸和圆角 —— 否则主页叠两层阴影、子页只有一层，两种观感。
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp)
         ) {
@@ -2345,7 +2376,7 @@ fun SettingsGroup(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
-                .background(backgroundColor)
+                .then(if (com.tabula.v3.ui.components.LocalLiquidGlassEnabled.current) Modifier.liquidGlassBackdrop(com.tabula.v3.ui.theme.LocalIsDarkTheme.current) else Modifier.background(backgroundColor))
         ) {
             content()
         }
@@ -2375,7 +2406,8 @@ fun SettingsItem(
             modifier = Modifier
                 .size(32.dp)
                 .clip(RoundedCornerShape(8.dp))
-                .background(iconTint.copy(alpha = 0.15f)),
+                .background(lqGlassChipColor(iconTint))
+                .then(Modifier.lqGlassChip(RoundedCornerShape(8.dp))),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -2440,7 +2472,8 @@ fun SettingsSwitchItem(
             modifier = Modifier
                 .size(32.dp)
                 .clip(RoundedCornerShape(8.dp))
-                .background(iconTint.copy(alpha = 0.15f)),
+                .background(lqGlassChipColor(iconTint))
+                .then(Modifier.lqGlassChip(RoundedCornerShape(8.dp))),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -2470,12 +2503,7 @@ fun SettingsSwitchItem(
                 checked = checked,
                 onCheckedChange = onCheckedChange,
                 enabled = enabled,
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = Color.White,
-                    checkedTrackColor = TabulaColors.EyeGold,
-                    uncheckedThumbColor = Color.White,
-                    uncheckedTrackColor = Color(0xFFE9E9EB)
-                ),
+                colors = lqGlassSwitchColors(TabulaColors.EyeGold),
                 // 只保留视觉缩放（graphicsLayer，不改布局），去掉原先的 height(20.dp) ——
                 // 那个把布局高度硬压到 20dp，把 Material 的 48dp 最小触摸区顶掉了。
                 modifier = Modifier.scale(0.85f)
@@ -2922,12 +2950,7 @@ private fun BeautifulSwitchItem(
                 onCheckedChange(newValue)
             },
             enabled = enabled,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
-                checkedTrackColor = TabulaColors.EyeGold,
-                uncheckedThumbColor = Color.White,
-                uncheckedTrackColor = Color(0xFFE9E9EB)
-            ),
+            colors = lqGlassSwitchColors(TabulaColors.EyeGold),
             modifier = Modifier
                 .height(24.dp)
                 .scale(0.9f)

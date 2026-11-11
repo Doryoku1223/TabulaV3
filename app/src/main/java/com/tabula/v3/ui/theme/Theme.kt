@@ -147,6 +147,41 @@ private val LiquidGlassColorScheme = lightColorScheme(
 )
 
 /**
+ * 液态玻璃主题 · 深色档
+ *
+ * 半透明白表面在深色下会发灰、白字对比度也不稳，所以深色单独一套：
+ * 深底 + 白色文字 + 低透明度玻璃表面。
+ */
+private val LiquidGlassDarkColorScheme = darkColorScheme(
+    primary = EyeGold,
+    onPrimary = CatBlack,
+    primaryContainer = EyeGoldDark,
+    onPrimaryContainer = CatBlack,
+
+    secondary = Color.White,
+    onSecondary = CatBlack,
+    secondaryContainer = Color(0x30000000),
+    onSecondaryContainer = Color.White,
+
+    tertiary = SuccessGreen,
+    onTertiary = Color.White,
+
+    background = Color(0xFF0B1020),
+    onBackground = Color.White,
+
+    surface = Color(0x1FFFFFFF),
+    onSurface = Color.White,
+    surfaceVariant = Color(0x18FFFFFF),
+    onSurfaceVariant = Color(0xFFD0D0D0),
+
+    outline = Color(0x33FFFFFF),
+    outlineVariant = Color(0x1FFFFFFF),
+
+    error = Color(0xFFFF6B6B),
+    onError = CatBlack
+)
+
+/**
  * 用于在组件中获取当前是否为深色模式
  * 这会响应用户设置而非系统设置
  */
@@ -168,8 +203,8 @@ fun TabulaTheme(
     content: @Composable () -> Unit
 ) {
     val colorScheme = when {
-        // 液态玻璃主题优先
-        liquidGlassEnabled -> LiquidGlassColorScheme
+        // 液态玻璃主题优先（浅/深各一套，避免深色下仍用浅色玻璃方案）
+        liquidGlassEnabled -> if (darkTheme) LiquidGlassDarkColorScheme else LiquidGlassColorScheme
         // 动态取色
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             val context = LocalContext.current

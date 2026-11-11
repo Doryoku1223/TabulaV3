@@ -1,5 +1,6 @@
 package com.tabula.v3.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -9,6 +10,9 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
@@ -265,4 +269,73 @@ object LiquidGlassColors {
     
     // 通用强调色（带透明度）
     val AccentOverlay = Color(0x15FFD54F)
+}
+
+/**
+ * 卡片底色（r390）：玻璃开启时改成半透明白，让渐变能透上来；关闭时保持原来的纯色卡片。
+ */
+@Composable
+fun lqCardColor(isDark: Boolean): Color =
+    if (LocalLiquidGlassEnabled.current) Color.White.copy(alpha = if (isDark) 0.08f else 0.16f)
+    else com.tabula.v3.ui.theme.LqColor.card(isDark)
+
+/**
+ * 弹层/底部面板底色（r390）：玻璃下也不能太透，否则下面照片文字全糊上来，
+ * 所以用高 alpha 的半透明白而不是卡片的 0.08。
+ */
+@Composable
+fun lqSheetColor(isDark: Boolean): Color =
+    if (LocalLiquidGlassEnabled.current) Color.White.copy(alpha = if (isDark) 0.72f else 0.84f)
+    else com.tabula.v3.ui.theme.LqColor.card(isDark)
+
+/**
+ * 页面底色（r390）：液态玻璃开启时铺整屏渐变，否则保留原来的纯色底。
+ *
+ * 全屏页面统一走这里，避免「有的页有渐变、有的页还是白底」的半成品观感。
+ */
+@Composable
+fun lqScreenBackground(isDark: Boolean, fallback: Color): Modifier =
+    if (LocalLiquidGlassEnabled.current) Modifier.liquidGlassBackdrop(isDark)
+    else Modifier.background(fallback)
+
+/**
+ * 液态玻璃主题的整屏底：底层线性渐变 + 两枚径向光晕。
+ *
+ * 纯 Compose 绘制，不依赖 RenderEffect / AGSL，所有设备都不会黑屏。
+ * 玻璃面板靠这层渐变提供可读的明暗差；普通主题不要用。
+ */
+fun Modifier.liquidGlassBackdrop(isDark: Boolean): Modifier = drawBehind {
+    // r391：底色去饱和。之前是蓝紫渐变（#6D7FE8→#A8C0FF）+ 强光斑，
+    // 玻璃面板只有 10% 白，底下的蓝紫整片透上来，观感就成了「发蓝、发花」。
+    // 现在浅色用近白冷灰、只留一点点紫；深色压成低饱和藏青。
+    val base = if (isDark) {
+        listOf(Color(0xFF0A0D14), Color(0xFF121828), Color(0xFF191C2E))
+    } else {
+        listOf(Color(0xFFF1F3FA), Color(0xFFE8EDF6), Color(0xFFEAE6F2))
+    }
+    drawRect(Brush.linearGradient(base))
+
+    // 左上冷光：只做一点空气感，不再压一层青蓝
+    drawRect(
+        Brush.radialGradient(
+            colors = listOf(
+                Color.White.copy(alpha = if (isDark) 0.08f else 0.55f),
+                Color.Transparent
+            ),
+            center = Offset(size.width * 0.18f, size.height * 0.06f),
+            radius = size.maxDimension * 0.85f
+        )
+    )
+
+    // 右下暖紫光：饱和度降下来，避免和蓝底撞出灰块
+    drawRect(
+        Brush.radialGradient(
+            colors = listOf(
+                Color(0xFFC9B8F0).copy(alpha = if (isDark) 0.10f else 0.18f),
+                Color.Transparent
+            ),
+            center = Offset(size.width * 0.92f, size.height * 0.92f),
+            radius = size.maxDimension * 0.95f
+        )
+    )
 }

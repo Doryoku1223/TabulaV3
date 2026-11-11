@@ -6,6 +6,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import com.tabula.v3.ui.components.lqScreenBackground
+import com.tabula.v3.ui.components.lqGlassSwitchColors
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.scrollBy
@@ -113,7 +115,12 @@ fun AlbumTagManagementScreen(
     val isDarkTheme = LocalIsDarkTheme.current
 
     val backgroundColor = LqColor.background(isDarkTheme)
-    val cardColor = LqColor.card(isDarkTheme)
+    // r390：液态玻璃开启时，卡片改成半透明白，否则整页自卡白底在渐变上很突内。
+    val cardColor = if (com.tabula.v3.ui.components.LocalLiquidGlassEnabled.current) {
+        Color.White.copy(alpha = if (isDarkTheme) 0.08f else 0.16f)
+    } else {
+        LqColor.card(isDarkTheme)
+    }
     val textColor = LqColor.primaryText(isDarkTheme)
     val secondaryTextColor = LqColor.secondaryText()
     val accentBlue = LqColor.AccentBlue
@@ -174,7 +181,7 @@ fun AlbumTagManagementScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(backgroundColor)
+            .then(lqScreenBackground(com.tabula.v3.ui.theme.LocalIsDarkTheme.current, backgroundColor))
             .statusBarsPadding()
     ) {
         // ========== 顶部栏 ==========
@@ -923,12 +930,7 @@ private fun ExcludeAlbumItem(
             Switch(
                 checked = isExcluded,
                 onCheckedChange = { onToggleExcluded() },
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = Color.White,
-                    checkedTrackColor = TabulaColors.EyeGold,
-                    uncheckedThumbColor = Color.White,
-                    uncheckedTrackColor = Color(0xFFE9E9EB)
-                ),
+                colors = lqGlassSwitchColors(TabulaColors.EyeGold),
                 modifier = Modifier
                     .height(20.dp)
                     .scale(0.85f)

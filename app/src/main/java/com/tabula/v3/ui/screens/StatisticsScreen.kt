@@ -16,6 +16,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import com.tabula.v3.ui.components.lqScreenBackground
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,7 +38,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.TrendingDown
 import androidx.compose.material.icons.automirrored.outlined.TrendingUp
+import androidx.compose.material.icons.outlined.Collections
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Storage
@@ -149,7 +153,7 @@ fun StatisticsScreen(
     
     // 配色
     val backgroundColor = LqColor.background(isDarkTheme)
-    val cardColor = LqColor.card(isDarkTheme)
+    val cardColor = com.tabula.v3.ui.components.lqCardColor(isDarkTheme)
     val textColor = LqColor.primaryText(isDarkTheme)
     val secondaryTextColor = LqColor.secondaryText()
     val accentColor = TabulaColors.EyeGold
@@ -185,7 +189,7 @@ fun StatisticsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(backgroundColor)
+            .then(lqScreenBackground(com.tabula.v3.ui.theme.LocalIsDarkTheme.current, backgroundColor))
             .statusBarsPadding()
     ) {
         // ========== 顶部栏 ==========
@@ -645,65 +649,133 @@ private fun StorageOpportunityCard(
             .background(cardColor)
             .padding(16.dp)
     ) {
-        Text(
-            text = "可释放空间 · 估算",
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-            color = textColor
-        )
-        Text(
-            text = StorageStatsManager.formatBytesShort(ReleasableEstimate.of(recycleBinBytes)),
-            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-            color = accentColor
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text("回收站待清理", style = MaterialTheme.typography.bodyMedium, color = textColor)
+        // 标题行：左「可释放空间」+ 估算 chip；右弱化说明，与大数字同基线。
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Bottom
+        ) {
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "可释放空间",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = textColor
+                    )
+                    // 估算 chip：与标题同基线、弱底，标明口径。
+                    Box(
+                        modifier = Modifier
+                            .padding(start = 8.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(if (isDarkTheme) Color(0xFF2C2C2E) else Color(0xFFE5E5EA))
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = "估算",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = secondaryTextColor
+                        )
+                    }
+                }
                 Text(
-                    StorageStatsManager.formatBytesShort(recycleBinBytes),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = secondaryTextColor
-                )
-            }
-            TextButton(onClick = onOpenRecycleBin) { Text("去回收站") }
-        }
-        GlassDivider(isDarkTheme = isDarkTheme, startPadding = 0.dp)
-
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text("重复照片", style = MaterialTheme.typography.bodyMedium, color = textColor)
-                Text(
-                    "未计入估算 · 逐项确认后清理",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = secondaryTextColor
-                )
-            }
-            TextButton(onClick = onOpenDuplicates) { Text("去清理") }
-        }
-        GlassDivider(isDarkTheme = isDarkTheme, startPadding = 0.dp)
-
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text("视频占用", style = MaterialTheme.typography.bodyMedium, color = textColor)
-                Text(
-                    "独立统计，不计入上方图片总量",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = secondaryTextColor
+                    text = StorageStatsManager.formatBytesShort(ReleasableEstimate.of(recycleBinBytes)),
+                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                    color = accentColor
                 )
             }
             Text(
-                StorageStatsManager.formatBytesShort(videoBytes),
-                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = textColor
+                text = "仅含回收站待清理",
+                style = MaterialTheme.typography.bodySmall,
+                color = secondaryTextColor
             )
         }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // 行：36dp 圆角图标 + 标题/副标题 + 操作，与「相册占用详情」行节奏一致。
+        OpportunityRow(
+            icon = Icons.Outlined.Delete,
+            iconTint = accentColor,
+            title = "回收站待清理",
+            hint = "${StorageStatsManager.formatBytesShort(recycleBinBytes)} · 可直接释放",
+            trailing = { TextButton(onClick = onOpenRecycleBin) { Text("去回收站") } },
+            textColor = textColor,
+            secondaryTextColor = secondaryTextColor
+        )
+        GlassDivider(isDarkTheme = isDarkTheme, startPadding = 0.dp)
+
+        OpportunityRow(
+            icon = Icons.Outlined.Collections,
+            iconTint = accentColor,
+            title = "重复照片",
+            hint = "未计入估算 · 逐项确认后清理",
+            trailing = { TextButton(onClick = onOpenDuplicates) { Text("去清理") } },
+            textColor = textColor,
+            secondaryTextColor = secondaryTextColor
+        )
+        GlassDivider(isDarkTheme = isDarkTheme, startPadding = 0.dp)
+
+        OpportunityRow(
+            icon = Icons.Outlined.Movie,
+            iconTint = accentColor,
+            title = "视频占用",
+            hint = "独立统计，不计入上方图片总量",
+            trailing = {
+                Text(
+                    StorageStatsManager.formatBytesShort(videoBytes),
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = textColor
+                )
+            },
+            textColor = textColor,
+            secondaryTextColor = secondaryTextColor
+        )
+
         Spacer(modifier = Modifier.height(8.dp))
         Text(
             "估算仅含回收站待清理；实际以清理页为准。",
             style = MaterialTheme.typography.bodySmall,
             color = secondaryTextColor
         )
+    }
+}
+
+@Composable
+private fun OpportunityRow(
+    icon: ImageVector,
+    iconTint: Color,
+    title: String,
+    hint: String,
+    trailing: @Composable () -> Unit,
+    textColor: Color,
+    secondaryTextColor: Color
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(if (LocalIsDarkTheme.current) Color(0xFF2C2C2E) else Color(0xFFE5E5EA)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = title, style = MaterialTheme.typography.bodyMedium, color = textColor)
+            Text(text = hint, style = MaterialTheme.typography.bodySmall, color = secondaryTextColor)
+        }
+        trailing()
     }
 }
 

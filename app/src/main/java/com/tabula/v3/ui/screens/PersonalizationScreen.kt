@@ -36,6 +36,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
+import com.tabula.v3.ui.components.lqGlassSwitchColors
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -1001,12 +1002,7 @@ private fun iOS18ToggleItem(
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
-                checkedTrackColor = iOS18Blue,
-                uncheckedThumbColor = Color.White,
-                uncheckedTrackColor = Color(0xFFE9E9EB)
-            ),
+            colors = lqGlassSwitchColors(iOS18Blue),
             modifier = Modifier.scale(0.9f)
         )
     }
