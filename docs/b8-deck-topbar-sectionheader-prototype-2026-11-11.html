@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>B8 效果图 · 图库顶栏对称 ① + 段头右缘 ③（2026-11-11）</title>
+<style>
+  :root {
+    --bg: #f5f5f7; --card: #ffffff; --ink: #1c1c1e; --sub: #8a8a8e;
+    --accent: #f6b73c; --line: #e5e5ea; --guide: #ff3b30;
+    --chip: #ececee;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "PingFang SC", "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--ink); padding: 24px 16px 64px; }
+  .wrap { max-width: 1060px; margin: 0 auto; }
+  h1 { font-size: 22px; margin-bottom: 6px; }
+  .meta { color: var(--sub); font-size: 13px; line-height: 1.8; margin-bottom: 20px; }
+  .meta b { color: var(--ink); }
+  .card { background: var(--card); border-radius: 14px; padding: 20px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,.05); }
+  .card h2 { font-size: 17px; margin-bottom: 4px; }
+  .card .desc { color: var(--sub); font-size: 13px; line-height: 1.7; margin-bottom: 14px; }
+  .radios { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+  .radios label { display: flex; align-items: center; gap: 6px; border: 1.5px solid var(--line); border-radius: 10px; padding: 8px 12px; font-size: 13px; cursor: pointer; user-select: none; }
+  .radios input { accent-color: var(--accent); }
+  .radios label:has(input:checked) { border-color: var(--accent); background: #fffaf0; }
+  .rec { color: #b47a00; font-weight: 600; }
+  .frame { background: #f2f2f7; border: 1px solid var(--line); border-radius: 12px; width: 720px; max-width: 100%; overflow: hidden; margin: 0 auto; position: relative; }
+  .topbar { position: relative; height: 116px; }
+  .topbar .title { position: absolute; left: 44px; top: 50%; transform: translateY(-50%); font-size: 56px; font-weight: 700; letter-spacing: 1px; }
+  .chiprow { position: absolute; right: var(--endpad, 40px); top: 50%; transform: translateY(-50%); display: flex; transition: right .25s; }
+  .chip { width: 88px; height: 88px; border-radius: 24px; background: var(--chip); display: flex; align-items: center; justify-content: center; }
+  .chip svg { width: 48px; height: 48px; fill: var(--ink); }
+  .guide-v { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1.5px dashed var(--guide); }
+  .guide-v span { position: absolute; top: 2px; left: 4px; font-size: 10px; color: var(--guide); white-space: nowrap; }
+  .note { position: absolute; font-size: 11px; line-height: 1.5; color: var(--ink); background: rgba(255,255,255,.94); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; max-width: 300px; }
+  .note b { color: var(--guide); }
+  .sec { padding: 14px 0 10px 34px; }
+  .secrow { display: flex; justify-content: space-between; align-items: center; padding: 10px 34px 10px 0; margin-left: 34px; position: relative; }
+  .secrow .t { font-size: 40px; font-weight: 700; }
+  .secrow .s { font-size: 30px; color: var(--sub); display: flex; align-items: center; transition: margin-right .25s; }
+  .refreshbox { width: 64px; height: 64px; display: flex; align-items: center; justify-content: center; transition: margin-right .25s; }
+  .refreshbox svg { width: 36px; height: 36px; fill: var(--sub); }
+  .hguide { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1.5px dashed var(--guide); }
+  .hguide span { position: absolute; top: 4px; left: 4px; font-size: 10px; color: var(--guide); white-space: nowrap; }
+  .verdict { margin-top: 14px; font-size: 13px; line-height: 1.8; background: #fafafa; border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; margin-top: 10px; }
+  th, td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; line-height: 1.6; }
+  th { background: #fafafa; font-weight: 600; }
+  .pill { display: inline-block; font-size: 11px; border-radius: 999px; padding: 2px 9px; background: #fff3d6; color: #8a6100; margin-left: 6px; vertical-align: 1px; }
+  .ask { border-left: 4px solid var(--accent); background: #fffdf5; border-radius: 0 10px 10px 0; padding: 12px 16px; font-size: 13.5px; line-height: 1.9; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>B8 效果图 · 图库页两处可完善项（A-7）</h1>
+  <div class="meta">
+    <b>性质</b>：只出效果图，零代码 / 零版本；拍板后才排实现轮。<b>决策入口</b>：docs/PENDING-DECISIONS-2026-11-10.md §A-7。<br>
+    <b>数字全部为 2026-11-11 当场墨迹实测</b>（模拟器 297，密度 2.625，lq_probe 墨迹左/右 + 截图逐像素；<b>审计旧值 19.3/28.7/Δ9.4 与实机不符，已作废</b>——r265「引用数字前当场重量」教训应验）：<br>
+    ①「图库」字形左缘 <b>22.1dp</b>（顶栏容器 padding 20dp + 中文字形 bearing）；设置键字形右缘 <b>32.4dp</b>（chip 44dp 右缘在 20dp + 图标 24dp 居中余 10dp + 字形内缩 2.4dp）⇒ <b>两端差 10.3dp</b>。<br>
+    ③ 两段头同 <b>padding(horizontal = 16dp)</b>：「6 个图集」右缘 <b>17.1dp</b>；NAS 段头右侧多一枚 32dp 刷新钮（18dp 图标）⇒ 笔画右缘 <b>26.3dp</b> ⇒ <b>两右缘差 9.2dp</b>。<br>
+    本页手机帧按 <b>1dp = 2px</b> 绘制（360dp 宽）；配色/字形为示意，实现轮以真机墨迹复测钉死。
+  </div>
+
+  <!-- ============ ① 顶栏 ============ -->
+  <div class="card">
+    <h2>① 顶栏左右对称 <span class="pill">两端可见墨迹等距</span></h2>
+    <div class="desc">
+      目标：设置键<b>可见字形右缘</b>与「图库」<b>字形左缘</b>等距（22.1dp / 22.1dp）。图库页顶栏下方没有 20dp 小字基准（段头是 16dp），所以对齐口径取<b>字形对字形</b>，比 r307 的「20dp 基准线」更贴合「左右对称」本意。r307 已验证的口径同样适用：<b>数值不对称，视觉才对称</b>。
+    </div>
+    <div class="radios" id="r1">
+      <label><input type="radio" name="v1" value="now" checked>现状（右 32.4 / 左 22.1，差 10.3dp）</label>
+      <label><input type="radio" name="v1" value="optical"><span class="rec">方案 A · 光学补偿（end 20→9.7dp，推荐）</span></label>
+    </div>
+    <div class="frame" id="frame1">
+      <div class="topbar">
+        <div class="guide-v" style="left: 44px;"><span>22.1dp（左字形）</span></div>
+        <div class="guide-v" style="left: 676px;"><span>22.1dp（目标）</span></div>
+        <div class="title">图库</div>
+        <div class="chiprow" id="chiprow">
+          <div class="chip">
+            <svg viewBox="0 0 24 24"><path d="M19.14,12.94c0.04-0.3,0.06-0.61,0.06-0.94c0-0.32-0.02-0.64-0.07-0.94l2.03-1.58c0.18-0.14,0.23-0.41,0.12-0.61 l-1.92-3.32c-0.12-0.22-0.37-0.29-0.59-0.22l-2.39,0.96c-0.5-0.38-1.03-0.7-1.62-0.94l-0.36-2.54C14.35,2.18,14.16,2,13.92,2 h-3.84c-0.24,0-0.43,0.17-0.47,0.41L9.25,4.95C8.66,5.19,8.12,5.51,7.63,5.88L5.24,4.92c-0.22-0.08-0.47,0-0.59,0.22L2.74,8.87 C2.62,9.08,2.66,9.34,2.86,9.48l2.03,1.58C4.84,11.36,4.8,11.69,4.8,12s0.02,0.64,0.07,0.94l-2.03,1.58 c-0.18,0.14-0.23,0.41-0.12,0.61l1.92,3.32c0.12,0.22,0.37,0.29,0.59,0.22l2.39-0.96c0.5,0.38,1.03,0.7,1.62,0.94l0.36,2.54 C9.65,21.83,9.84,22,10.08,22h3.84c0.24,0,0.44-0.17,0.47-0.41l0.36-2.54c0.59-0.24,1.13-0.56,1.62-0.94l2.39,0.96 c0.22,0.08,0.47,0,0.59-0.22l1.92-3.32c0.12-0.22,0.07-0.47-0.12-0.61L19.14,12.94z M12,15.6c-1.98,0-3.6-1.62-3.6-3.6 s1.62-3.6,3.6-3.6s3.6,1.62,3.6,3.6S13.98,15.6,12,15.6z"/></svg>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="note" id="note1" style="display: block; position: static; margin: 10px auto 0; max-width: 660px;"></div>
+    <div class="verdict" id="verdict1"></div>
+  </div>
+
+  <!-- ============ ③ 段头 ============ -->
+  <div class="card">
+    <h2>③ 段头右侧重心 <span class="pill">两段头可见右缘统一</span></h2>
+    <div class="desc">
+      「手机图集」右端是纯文字（右缘 17.1dp，段头既有口径）；「NAS 清单」右端多一枚刷新钮（笔画右缘 26.3dp）。方向与 r307 一致：<b>图标向文字基准看齐，不动文字</b>。
+    </div>
+    <div class="radios" id="r3">
+      <label><input type="radio" name="v3" value="now" checked>现状（右缘差 9.2dp）</label>
+      <label><input type="radio" name="v3" value="c1"><span class="rec">方案 C1 · 刷新钮右移贴 17.1dp（推荐）</span></label>
+      <label><input type="radio" name="v3" value="c2">方案 C2 · 文字内收对齐刷新笔画（26.3dp）</label>
+    </div>
+    <div class="frame" id="frame3" style="height: 310px;">
+      <div class="hguide" style="left: 686px;"><span>17.1dp 基准</span></div>
+      <div class="hguide" style="left: 667px; border-left-style: dotted;"><span>26.3dp</span></div>
+      <div class="sec">
+        <div class="secrow">
+          <div class="t">手机图集</div>
+          <div class="s" id="phsub">6 个图集</div>
+        </div>
+        <div class="secrow">
+          <div class="t">NAS 清单</div>
+          <div class="s" id="nassub">同步差异 · 00:44 更新
+            <span class="refreshbox" id="refreshbox">
+              <svg viewBox="0 0 24 24"><path d="M17.65,6.35C16.2,4.9,14.21,4,12,4c-4.42,0-7.99,3.58-7.99,8s3.57,8,7.99,8c3.73,0,6.84-2.55,7.73-6h-2.08 c-0.82,2.33-3.04,4-5.65,4c-3.31,0-6-2.69-6-6s2.69-6,6-6c1.66,0,3.14,0.69,4.22,1.78L13,11h7V4L17.65,6.35z"/></svg>
+            </span>
+          </div>
+        </div>
+      </div>
+      <div class="note" id="note3" style="left: 24px; bottom: 8px;"></div>
+    </div>
+    <div class="verdict" id="verdict3"></div>
+  </div>
+
+  <!-- ============ 影响面 ============ -->
+  <div class="card">
+    <h2>实现轮改动面预估（拍板后才动代码）</h2>
+    <table>
+      <tr><th>项</th><th>文件</th><th>改动</th><th>验收</th></tr>
+      <tr>
+        <td>① 光学补偿</td>
+        <td>PageInsets.kt + DeckGalleryGrid.kt</td>
+        <td>新增常量（如 <b>DECK_TOP_BAR_END_GLYPH = 9.7dp</b>）；顶栏 Box 的 end padding 20→9.7dp。<b>仅图库页顶栏</b>，不动四清单（r307 范围）</td>
+        <td>墨迹探针实测设置字形右缘 ≈22.1dp（与「图库」左缘等距）；浅+深双主题截图；PageInsets 式单测钉死数值</td>
+      </tr>
+      <tr>
+        <td>③ C1</td>
+        <td>CategorizedAlbumsView.kt</td>
+        <td>NAS 段头刷新钮负 end margin ≈9.2dp（布局右移，点击区随行，32dp 盒右缘到 ≈6.8dp）；「N 个图集」不动</td>
+        <td>墨迹探针实测刷新笔画右缘 ≈17.1dp、与「N 个图集」右缘同线；双主题</td>
+      </tr>
+      <tr>
+        <td>③ C2</td>
+        <td>CategorizedAlbumsView.kt</td>
+        <td>SectionHeader 副标题加 end padding ≈9.2dp；刷新钮不动</td>
+        <td>同上（右缘都落 ≈26.3dp）</td>
+      </tr>
+    </table>
+    <div class="verdict" style="margin-top:12px;">⚠️ ①会让设置 chip 的<b>灰色圆角背景</b>更贴屏缘（9.7dp vs 20dp）——这是光学补偿的必然代价（r307 在四清单已按同口径拍板过一次：数值不对称，视觉才对称）；若觉得 chip 背景贴边难看，可组合「chip 背景改透明 / 缩小 chip」另行出图，拍板时说明即可。</div>
+  </div>
+
+  <!-- ============ 拍板 ============ -->
+  <div class="card">
+    <h2>要拍板的事（可直接回复）</h2>
+    <div class="ask">
+      ① 顶栏对称：<b>A 做</b>（end 20→9.7dp 光学补偿，两端字形等距 22.1/22.1，推荐）／ <b>维持现状</b>（差 10.3dp）。<br>
+      ③ 段头右缘：<b>C1 刷新钮右移</b>（两段头右缘统一 17.1dp，推荐）／ <b>C2 文字内收</b>（统一 26.3dp）／ <b>维持现状</b>。<br>
+      回复格式如：「①A ③C1」或「①不做 ③C2」。
+    </div>
+  </div>
+</div>
+
+<script>
+  // ===== ① =====
+  // 画布换算：1dp=2px；chip 44dp=88px；icon 24dp=48px 居中余 10dp=20px；字形内缩（本 path）≈2.7dp=5.4px
+  var S1 = {
+    now: { pad: '40px', note: '现状：chip 右缘 <b>20dp</b>，设置字形右缘 <b>32.4dp</b>，离左字形基准（22.1dp）<b>10.3dp</b>。', verdict: '<b>现状</b>：两端墨迹 22.1 / 32.4，差 10.3dp——用户在 A-7 审计里报的就是这个不对称；图库是全 App 顶栏里唯一一处两端字形不等距的页面。' },
+    optical: { pad: '19.4px', note: '方案 A：chip 右缘 <b>9.7dp</b>，设置字形右缘 <b>≈22.1dp</b> ✓ 与「图库」左字形等距（32.4 − 10.3 = 22.1）。', verdict: '<b>方案 A · 光学补偿（推荐）</b>：顶栏 end padding 20→9.7dp，两端可见字形等距。代价：chip 灰色背景更贴屏缘 10.3dp；44dp 点击区不变，只是整体右移。与 r307「数值不对称，视觉才对称」同一套数学。' }
+  };
+  document.getElementById('r1').addEventListener('change', function (e) {
+    var s = S1[e.target.value];
+    document.getElementById('chiprow').style.right = s.pad;
+    document.getElementById('note1').innerHTML = s.note;
+    document.getElementById('verdict1').innerHTML = s.verdict;
+  });
+  document.getElementById('note1').innerHTML = S1.now.note;
+  document.getElementById('verdict1').innerHTML = S1.now.verdict;
+
+  // ===== ③ =====
+  var S3 = {
+    now: { ph: '0', rb: '0', note: '现状：「6 个图集」右缘 <b>17.1dp</b>；刷新笔画右缘 <b>26.3dp</b>。两段头右缘差 <b>9.2dp</b>。', verdict: '<b>现状</b>：两段头结构不同（纯文字 vs 文字+图标），上下滚过时右缘跳变 9.2dp。' },
+    c1: { ph: '0', rb: '-18.4px', note: '方案 C1：刷新钮右移 <b>9.2dp</b>，笔画右缘落 <b>17.1dp</b> ✓；两段头可见右缘同线。32dp 点击区随行（右缘 ≈6.8dp，仍在屏内安全区）。', verdict: '<b>方案 C1（推荐）</b>：图标向文字基准看齐（r307 方向）。NAS 段头刷新钮负 end margin ≈9.2dp；「N 个图集」不动；两段头右缘统一 17.1dp。' },
+    c2: { ph: '18.4px', rb: '0', note: '方案 C2：「N 个图集」左移 <b>9.2dp</b>，右缘对齐刷新笔画 <b>26.3dp</b> ✓；刷新钮不动。', verdict: '<b>方案 C2</b>：反向对齐——文字内收。两段头右缘统一 26.3dp，但段头副标题全部离屏缘更远，与既有 16dp 段头口径漂移；以后复用 SectionHeader 需记得这条 padding。' }
+  };
+  document.getElementById('r3').addEventListener('change', function (e) {
+    var s = S3[e.target.value];
+    document.getElementById('phsub').style.marginRight = s.ph;
+    document.getElementById('refreshbox').style.marginRight = s.rb;
+    document.getElementById('note3').innerHTML = s.note;
+    document.getElementById('verdict3').innerHTML = s.verdict;
+  });
+  document.getElementById('note3').innerHTML = S3.now.note;
+  document.getElementById('verdict3').innerHTML = S3.now.verdict;
+</script>
+</body>
+</html>
