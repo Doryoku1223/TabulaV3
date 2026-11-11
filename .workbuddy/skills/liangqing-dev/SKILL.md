@@ -11,7 +11,7 @@ description: 两清（LiangQing）Android 相册整理 App 的开发交接与每
 换 agent 会丢对话上下文，但**不会丢 git 仓库里的文件**。本文件、`gate.sh`、`tools/lq_*.py`、`docs/HANDOFF.md`、`.workbuddy/memory/` 都已入库且 `.gitignore` 明确放行；`.workbuddy-ai/`（本机智能体数据）与 `.shots/`（临时截图）不入库。
 1. `git pull`；确认当前任务**打开的是同一个仓库目录**（WorkBuddy 会话按 cwd 登记）。
 2. Read 本文件 + `docs/HANDOFF.md` 文首「换手第一屏」+ §0.2 + §8 + §13。
-3. `python tools/lq_env.py check --device emulator-5554` 验证设备/版本/工具可用。
+3. `python tools/lq_env.py check` 验证设备/版本/工具可用（**默认走真机**；设备参数传在线 serial，别硬编码 `emulator-5554`——r397 起判据级浅深截图都由真机做，模拟器只剩补充用途且 `-no-window -gpu guest` 曾 SIGSEGV exit 139）。
 4. 自动发现入口 `.codebuddy/skills/liangqing-handoff/SKILL.md`（官方项目级技能目录）只做转发，**不复制规则**；若客户端没自动注入技能，按上面第 2 条手动 Read 即可，这是 100% 生效的兜底路径。
 5. 项目专有流程**不要**放 `~/.workbuddy/skills/`（用户级不随 git 走，跨设备要重装）。
 
@@ -35,6 +35,8 @@ description: 两清（LiangQing）Android 相册整理 App 的开发交接与每
 - **跨页面一致性硬规矩（用户 2026-11-08 21:25 立）**：App 各处的**浏览页 / 详情页 / 宫格图 / 列表图**必须统一，**特别是回收站、手机图集、NAS 清单**；宫格与列表两种模式也要同能力同观感。新增或改动任一页面的能力（时间轴、顶部信息、回顶、多选/拖选、选中圈、批量条、筛选 Dock、查看器入口、返回键、主题 token 等）时，**必须同步检查其它同类页面并一并对齐**，不许只改一处就出货。**因数据模型 / 业务语义 / 安全红线而做不到统一的地方，必须先询问用户，不许擅自决定或默默跳过**；把「哪些已对齐、哪些做不到、为什么」写进方案与 spec。
 - **对齐口径与量法（用户 2026-11-09 r307 拍板，硬性）**：顶栏 / 小字说「对齐」时默认指**可见笔画**，不是图标盒。Material 图标 path 各自带内缩（`ArrowBack` 4dp、`Close` 5dp、"⋯" 约 10dp），自绘 `ModeIcon` 只画 `iconSize × 0.83` 内盒；左右按钮盒尺寸不同时，两端 padding **必须做光学补偿**（数值可以不对称，视觉才对称，别为了「代码对称」改回同值）。要验「严丝合缝」，必须用 `screencap -p` 的真实截图像素量（可自写 `struct`+`zlib` PNG 解码 + 逐行 unfilter，浅色找暗像素 / 深色找亮像素）；**`uiautomator dump` 的 bounds 会被 Compose 最小触控区扩展干扰，量不了笔画**。跨图标没有统一笔画数值的页面属「做不到统一」，按上一条先问用户，不许擅自推广。
 - **中文说明文字排版（用户 2026-11-09 r308 拍板，硬性）**：Compose 的 `TextAlign.Justify` **对中文无效**（只按词间空白拉伸，中文没空格），别以为写了 Justify 就两端对齐。要说「右边和图标对齐」，判据是**可见文字墨迹**，不是布局框（`uiautomator` 的 bounds 也量不了，必须 `screencap -p` + PNG 解码数像素）。实现走 `JustifySpacing` + `JustifiedNoteText`：非末行按余量均摊字距，**末行与单行短文案不拉伸**（用户拍板接受）。⚠️ 两个坑：① `TextLayoutResult.getLineRight−getLineLeft` 是行边界不是文字自然宽，必须每行单独 `measure(softWrap=false)`；② `bodySmall` 自带 `letterSpacing≈0.4sp`，拉伸量是**增量必须叠加**（`baseSp + 增量`），`style.copy` 覆盖会让文字更窄。放大字距会把末尾字裁掉，不可行。跨文案的短句页无法贴右边界，属「做不到统一」，先问用户。
+
+- **确认框唯一入口（用户 2026-11-11 r400 拍板，硬性）**：全 App 的确认框一律调 `ui/components/LqConfirmDialog.kt`（居中标题/正文 + 两个等宽胶囊按钮，危险动作 `isDestructive=true` 走红）。**不许再 new Material `AlertDialog` 当确认框、也不许复活旧 `TabulaDialog`** —— 这条由 `LqConfirmDialogOnlyTest` 四条静态断言钉死（组件唯一实现 / 回收站 3 处 / 相册 2 处且无 `material3.AlertDialog` / 整理范围页 1 处）。允许的例外只有两个，且已写进测试注释：`MainActivity` 的 NAS 镜像删除警示框（危险图标 + 多段红线说明）、`DuplicateListScreen` 的「已处理记录」（展示型列表）。另外：**弹层不接 `PhysicalLiquidGlass` 七层质感**（拍板理由：背后是 70% 黑遮罩，无内容可采，加高光只会让 320dp 小卡片显脏并吃掉文字对比度），只走 `lqSheetColor` 底色。
 
 - **拍板一律做成选择题（用户 2026-11-10 19:5x 立，硬性）**：任何需要用户决定的事（方案 / 范围 / 取舍 / 例外 / 是否开工 / 是否销账 / 颜色与观感 / 是否授权真机操作），一律用 `AskUserQuestion` 出**选择题**，不许开放式提问、不许代选、不许先斩后奏。每个选项必须带**详细解释**（这条具体做什么、影响面涉及哪些页面、代价与工作量、风险、为什么这样），并明确标注**推荐项**（放第一个、标签带「（推荐）」）。相关取舍**一次问完**（最多 4 问），别分轮挤牙膏。用户答完才动代码；答之前只做只读取证与方案准备。选项里的数字必须当场重量，别抄 HANDOFF 旧值。
 

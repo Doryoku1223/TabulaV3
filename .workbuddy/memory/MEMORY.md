@@ -60,3 +60,14 @@
 - 拍板：**B 单图标切换 + 白底黑图标**（108dp → 34dp，省约 68%）。效果图 `docs/view-mode-icon-prototype.html`。
 - `ViewModeToggle` 是**唯一共享构件**（`MediaBrowser.kt:563`）：现有 2 处调用覆盖手机图集页 + NAS 四清单/隔离区共 5 页；r295b 新增的系统相册页、回收站必须复用同一枚 ⇒ **全 App 7 页同款**。
 - 图标表示当前模式、点一下切换；点击给 Toast「已切到宫格/列表」；`contentDescription` 说明当前与点击结果；自绘 Canvas 图标（项目无 material-icons-extended）。深浅主题都保持白底（用户拍板，深色偏亮的缺点已如实提示）。
+
+## 确认框唯一入口 LqConfirmDialog（r400 落地，硬性）
+- 全 App 确认框一律用 `ui/components/LqConfirmDialog.kt`：居中标题/正文 + 两个等宽胶囊按钮，`isDestructive=true` 走红。**禁止再 new Material `AlertDialog` 当确认框，禁止复活旧 `TabulaDialog`**（实现已从 `RecycleBinScreen.kt` 整体搬出）。
+- 护栏：`LqConfirmDialogOnlyTest` 四条静态断言（组件唯一实现 / 回收站 3 处 / 相册 2 处且无 `material3.AlertDialog` / 整理范围页 1 处）。改这块先看这条测试，别硬闯。
+- 允许例外（已写进测试注释）：`MainActivity` NAS 镜像删除警示框（危险图标 + 多段红线说明）、`DuplicateListScreen`「已处理记录」（展示型）。
+- **弹层不接 `PhysicalLiquidGlass` 七层质感**（r400 拍板）：背后 70% 黑遮罩无内容可采，加高光只会让 320dp 小卡片显脏、吃文字对比度；只走 `lqSheetColor`。
+- 当前调用点 6 处：回收站 3（清空 / 单张彻底删除 / 批量彻底删除）+ 相册 2（删除图片 / 隐藏相册）+ 整理范围页 1（重新整理）。
+
+## 牌堆 LIVE 圆点必须在渐变之后声明（r398，硬性）
+- `ImageCard.kt` 里 `LivePhotoMiniBadge` 必须声明在「底部元数据渐变 Column」**之后**——Compose Box 按声明顺序绘制，先声明会被 `Color.Black 0.72` 渐变盖住（浅色深灰环、深色几乎看不见）。`ImageCardLiveBadgeOrderTest` 两条断言钉死。
+- 三处调用点必须保持 `Alignment.BottomEnd`（右上留给选择勾选圈，两者分处对角）。
