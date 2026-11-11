@@ -7888,3 +7888,13 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **根因②（混杂）**：设置页三个选择弹窗（主题/顶部显示/推荐模式）`containerColor = cardColor`——cardColor 玻璃档 = `GlassSurface 0x30FFFFFF`（**19% 白**），比 r400 定稿语言 `lqSheetColor`（84%/72%）透明得多 ⇒ 弹窗内容浮在 70% 遮罩上几乎无底。
 - **修复②**：三处弹窗底换 `lqSheetColor(isDarkTheme)`（对齐 r400「弹层用 lqSheetColor」定稿）。
 - **验证欠账**：模拟器 launch 2 连崩（Segfault），改动编译过未目视。**用户可自验**：`app/build/outputs/apk/debug/app-debug.apk`（317 含 r401/r405/r410/r411 全部改动）直接装真机，看设置页大板块（应不再白块实心）+ 主题选择弹窗（应不再透）。版本停在 317——318 等验证轮一起打，不叠加验证债。
+
+## 412（2026-11-12）r412 / 细节玻璃化四项（用户勾选全做），出货 318/0.54.70
+
+- **用户报「细节要打磨，很多地方还没实现液态玻璃」** ⇒ 全仓盘点（页面根背景/实色容器/符号级 grep）产出散点清单，AskUserQuestion 四项用户**全选**（含我标「不推荐」的也做——用户要全面玻璃化）：
+  1. **月历下钻弹层**（MonthDrilldownPicker）：写死实色（0xFFF2F2F7/0xFF1C1C1E）→ `lqSheetColor`（r400 弹层语言）；chip 与日历卡容器随色联动。
+  2. **批量完成页**（BatchCompletionScreen）：实色渐变底 → `lqScreenBackground` 整页底 + 卡片 `lqCardColor`（玻璃开）/elevatedControl（关）。
+  3. **图集 chips**（AlbumChips）：**未选中态** → `lqGlassChipColor` + `lqGlassChip(CircleShape)` 细边（r394 图标块同套）；**选中态纯黑反色保留**（交互语义）；AddAlbumChip 同款。
+  4. **首启权限页**（MainActivity PermissionRequestScreen）：实色底 → `liquidGlassBackdrop`。⚠️ **须知页（DisclaimerScreen）不动**——受 r346 A9 q2 拍板保护（引导/须知/个性化三页 onboarding 底色口径），玻璃化它=推翻 A9，另议。
+- **坑**：① `Modifier.com.tabula...run{}` 全限定塞链式调用是语法错误（扩展函数必须 import+简单名）；② `liquidGlassBackdrop(isDark)` 缺 `Modifier.` 接收者 ⇒ Unresolved（扩展函数不能裸调）。
+- **出货** `两清-r412-细节玻璃化四项-0.54.70.apk`：GATE PASS **1018/0/0/8**、dex **241**。⚠️ 设备验证欠账（模拟器不可用）——用户可自验：月历下钻/批量完成页/chips/权限页 + r410 三处。BatchActionBar（多选底栏）刻意实底维持（按钮可读性）。

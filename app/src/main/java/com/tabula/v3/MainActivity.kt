@@ -2250,7 +2250,12 @@ private fun PermissionRequestScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(backgroundColor),
+            // r412：首启权限页玻璃化（用户勾选）
+            .then(
+                if (com.tabula.v3.ui.components.LocalLiquidGlassEnabled.current)
+                    Modifier.liquidGlassBackdrop(isDarkTheme)
+                else Modifier.background(backgroundColor)
+            ),
         contentAlignment = Alignment.Center
     ) {
         Column(

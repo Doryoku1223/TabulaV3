@@ -36,6 +36,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tabula.v3.ui.components.lqGlassChip
 import com.tabula.v3.data.model.Album
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.theme.LqFont
@@ -116,10 +117,12 @@ private fun AlbumChip(
     )
 
     // 颜色系统 - 高级感配色
-    // 选中：纯黑色背景 (Dark Mode 下为纯白)，文字反色
-    // 未选中：极浅灰背景，深灰文字
+    // 选中：纯黑色背景 (Dark Mode 下为纯白)，文字反色（交互语义，不玻璃化）
+    // 未选中：r412 玻璃主题=白玻璃 + 细边（r394 图标块同套）；非玻璃维持极浅灰
+    val isGlass = com.tabula.v3.ui.components.LocalLiquidGlassEnabled.current
     val targetBackgroundColor = when {
         isSelected -> LqColor.primaryText(isDarkTheme)
+        isGlass -> com.tabula.v3.ui.components.lqGlassChipColor(Color(0xFF636366))
         isDarkTheme -> Color(0xFF1C1C1E)
         else -> Color(0xFFF2F2F7)
     }
@@ -138,6 +141,7 @@ private fun AlbumChip(
             .scale(scale)
             .clip(CircleShape) // 保持圆润，现代感
             .background(backgroundColor)
+            .then(if (isGlass && !isSelected) Modifier.lqGlassChip(CircleShape) else Modifier)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null
@@ -177,7 +181,11 @@ private fun AddAlbumChip(
         label = "add_scale"
     )
 
-    val backgroundColor = if (isDarkTheme) Color(0xFF1C1C1E) else Color(0xFFF2F2F7)
+    // r412：玻璃主题=白玻璃 + 细边；非玻璃维持实色
+    val isGlass = com.tabula.v3.ui.components.LocalLiquidGlassEnabled.current
+    val backgroundColor = if (isGlass) {
+        com.tabula.v3.ui.components.lqGlassChipColor(LqColor.secondaryText())
+    } else if (isDarkTheme) Color(0xFF1C1C1E) else Color(0xFFF2F2F7)
     val contentColor = LqColor.secondaryText()
 
     Box(
@@ -185,6 +193,7 @@ private fun AddAlbumChip(
             .scale(scale)
             .clip(CircleShape)
             .background(backgroundColor)
+            .then(if (isGlass) Modifier.lqGlassChip(CircleShape) else Modifier)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null

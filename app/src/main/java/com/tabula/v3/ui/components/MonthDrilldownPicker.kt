@@ -127,7 +127,8 @@ fun MonthDrilldownPicker(
     onPeriodsChange: (List<TimePeriod>) -> Unit
 ) {
     val context = LocalContext.current
-    val cardColor = if (isDarkTheme) Color(0xFF1C1C1E) else Color(0xFFF2F2F7)
+    // r412：月历下钻弹层玻璃化（用户勾选）——实色 cardColor 改 lqSheetColor 弹层语言（r400 定稿）
+    val cardColor = com.tabula.v3.ui.components.lqSheetColor(isDarkTheme)
     val cellColor = LqColor.cardElevated(isDarkTheme)
     val rangeFill = if (isDarkTheme) Color(0xFF123A5E) else Color(0xFFE6F1FB)
 

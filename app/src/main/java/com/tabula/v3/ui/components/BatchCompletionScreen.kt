@@ -99,8 +99,10 @@ fun BatchCompletionScreen(
 
     // 主题色
     val backgroundColor = LqColor.background(isDarkTheme)
-    val backgroundGradientEnd = if (isDarkTheme) Color(0xFF1C1C1E) else Color(0xFFE5E5EA)
-    val cardColor = LqColor.elevatedControl(isDarkTheme)
+    // r412：批量完成页玻璃化（用户勾选）——整页底走 r389 语言，卡片走 lqCardColor 半透明
+    val pageBackground = com.tabula.v3.ui.components.lqScreenBackground(isDarkTheme, backgroundColor)
+    val cardColor = if (com.tabula.v3.ui.components.LocalLiquidGlassEnabled.current)
+        com.tabula.v3.ui.components.lqCardColor(isDarkTheme) else LqColor.elevatedControl(isDarkTheme)
     val textColor = LqColor.primaryText(isDarkTheme)
     val secondaryTextColor = LqColor.secondaryText(isDarkTheme)
     val dividerColor = LqColor.divider(isDarkTheme)
@@ -123,11 +125,7 @@ fun BatchCompletionScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(
-                brush = Brush.verticalGradient(
-                    colors = listOf(backgroundColor, backgroundGradientEnd)
-                )
-            ),
+            .then(pageBackground),
         contentAlignment = Alignment.Center
     ) {
         // 礼花效果
