@@ -1113,8 +1113,11 @@ private fun FallbackGlassBox(
                 val minDim = min(size.width, size.height)
                 // r411：大面板高光自适应（同层 1）—— bloom/band 是 small card 调的强度，
                 // 全宽面板上白色大渐变铺满中央 = 用户实锤的「大面积不透明」。
+                // r418（用户 0.54.73 复验：中央仍白 ⇒ 0.45 衰减不够，bloom 0.23 白的径向
+                // 渐变照样铺满）——大面板衰减 0.45 → **0.12**（bloom 中央 0.06，微光级）；
+                // 玻璃面板的可见性交给边框/rim/色散边，中央完全让给底面明暗流动。深色同尺。
                 val largePanel = minDim >= 240.dp.toPx()
-                val hlScale = if (largePanel) 0.45f else 1f
+                val hlScale = if (largePanel) 0.12f else 1f
                 val bloom = Brush.radialGradient(
                     0f to Color.White.copy(alpha = 0.52f * hlScale),
                     0.40f to Color.White.copy(alpha = 0.20f * hlScale),
