@@ -119,6 +119,8 @@ import com.tabula.v3.ui.util.itemDragReceiverString
 import com.tabula.v3.data.model.ImageFile
 import com.tabula.v3.di.CoilSetup
 import com.tabula.v3.ui.components.LocalLiquidGlassEnabled
+import com.tabula.v3.ui.components.lqGlassChip
+import com.tabula.v3.ui.components.lqGlassChipColor
 import com.tabula.v3.ui.components.LqConfirmDialog
 import com.tabula.v3.ui.components.BatchActionItem
 import com.tabula.v3.ui.components.MediaBadgeRow
@@ -1153,15 +1155,25 @@ private fun RecycleBinTopBar(
             }
 
             if (itemCount > 0) {
+                // r401（液态玻璃续收，r400 队列①）：玻璃主题下「清空」从红色半透明实心块
+                // 换成 GlassControls 同套的「白玻璃 + 细边」，危险语义由红字承载
+                // （与确认框内 isDestructive 红字同一语言）；非玻璃主题维持旧红色淡底零改动。
+                val isGlass = LocalLiquidGlassEnabled.current
                 Button(
                     onClick = onClearAll,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = TabulaColors.DangerRed.copy(alpha = 0.1f),
+                        containerColor = if (isGlass) lqGlassChipColor(TabulaColors.DangerRed)
+                                         else TabulaColors.DangerRed.copy(alpha = 0.1f),
                         contentColor = TabulaColors.DangerRed
                     ),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                     shape = RoundedCornerShape(20.dp),
-                    elevation = ButtonDefaults.buttonElevation(0.dp)
+                    elevation = ButtonDefaults.buttonElevation(0.dp),
+                    modifier = if (isGlass) {
+                        Modifier.lqGlassChip(RoundedCornerShape(20.dp))
+                    } else {
+                        Modifier
+                    }
                 ) {
                     Text(
                         text = "清空",
