@@ -308,18 +308,24 @@ fun Modifier.liquidGlassBackdrop(isDark: Boolean): Modifier = drawBehind {
     // r391：底色去饱和。之前是蓝紫渐变（#6D7FE8→#A8C0FF）+ 强光斑，
     // 玻璃面板只有 10% 白，底下的蓝紫整片透上来，观感就成了「发蓝、发花」。
     // 现在浅色用近白冷灰、只留一点点紫；深色压成低饱和藏青。
+    //
+    // r413（用户报「玻璃/非玻璃混杂、板块大面积不透明」拍板方案 A 修正版）：
+    // 本质 = 浅色底下（近白）+ 面板白填充叠一起，玻璃的「透」无从体现。
+    // 用户要求底色**保持无彩** ⇒ 改用「明度流动」：底面用白→中灰的大起伏
+    // （明度差 ~10%，肉眼可见的流动），面板叠上去才有「透到底面不同区域」的可感性。
+    // 左上光斑改纯白强、右下光斑改中性灰（原暖紫去掉——无彩要求）。
     val base = if (isDark) {
         listOf(Color(0xFF0A0D14), Color(0xFF121828), Color(0xFF191C2E))
     } else {
-        listOf(Color(0xFFF1F3FA), Color(0xFFE8EDF6), Color(0xFFEAE6F2))
+        listOf(Color(0xFFFFFFFF), Color(0xFFE7E9EE), Color(0xFFD6D9E0))
     }
     drawRect(Brush.linearGradient(base))
 
-    // 左上冷光：只做一点空气感，不再压一层青蓝
+    // 左上高光：纯白，明度流动的主光源
     drawRect(
         Brush.radialGradient(
             colors = listOf(
-                Color.White.copy(alpha = if (isDark) 0.08f else 0.55f),
+                Color.White.copy(alpha = if (isDark) 0.08f else 0.9f),
                 Color.Transparent
             ),
             center = Offset(size.width * 0.18f, size.height * 0.06f),
@@ -327,11 +333,11 @@ fun Modifier.liquidGlassBackdrop(isDark: Boolean): Modifier = drawBehind {
         )
     )
 
-    // 右下暖紫光：饱和度降下来，避免和蓝底撞出灰块
+    // 右下中性灰暗部：与左上白形成明暗对流（无彩，无暖紫）
     drawRect(
         Brush.radialGradient(
             colors = listOf(
-                Color(0xFFC9B8F0).copy(alpha = if (isDark) 0.10f else 0.18f),
+                Color(0xFF9FA3AD).copy(alpha = if (isDark) 0.10f else 0.35f),
                 Color.Transparent
             ),
             center = Offset(size.width * 0.92f, size.height * 0.92f),

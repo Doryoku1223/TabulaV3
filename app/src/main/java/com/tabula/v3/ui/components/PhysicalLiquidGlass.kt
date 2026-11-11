@@ -1076,10 +1076,13 @@ private fun FallbackGlassBox(
             // 浅色把表面填白抬到 ~1.8 倍，深色保持原值。
             // r392：面板要更“透” —— 填白从 1.8 倍降到 1.15 倍，底色能透上来，
             // 立体感完全交给内壁折射环和色散边。
+            // r413（用户拍板方案 A 修正版：底色无彩明度流动）：浅色填白再大降
+            // （1.15→0.55 倍，cap 0.28→0.24）——底面有了明度流动之后，面板白越薄
+            // 「透到底面起伏」越明显；之前 30% 白把流动完全盖死 = 白板。
             val glassFillAlpha = if (com.tabula.v3.ui.theme.LocalIsDarkTheme.current) {
                 (config.surfaceAlpha * 0.85f)
             } else {
-                (config.surfaceAlpha * 1.15f).coerceAtMost(0.62f)
+                (config.surfaceAlpha * 0.55f).coerceAtMost(0.24f)
             }
             Box(modifier = Modifier.drawWithCache {
                 val radius = CornerRadius(config.cornerRadius.toPx())
