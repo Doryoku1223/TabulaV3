@@ -166,16 +166,6 @@ fun ImageCard(
             )
         }
 
-        // r396：LIVE 小圆点回到右下角 —— 左上角 24dp 选择勾选圈独占，两者分处对角不再撞。
-        // 底部元数据是 BottomStart 且文字靠左（maxLines=1），右下角空着，不会压字。
-        if (isLive) {
-            com.tabula.v3.ui.components.LivePhotoMiniBadge(
-                Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(8.dp)
-            )
-        }
-
         // r396：LIVE 圆点已不在左上角 ⇒ 撤销 r388 的 28dp 让位，HDR 文字签回到原位。
         MediaBadgeRow(
             badges = badges,
@@ -218,6 +208,17 @@ fun ImageCard(
                     )
                 }
             }
+        }
+
+        // r398：LIVE 小圆点必须声明在底部渐变之后 —— Box 按声明顺序绘制，先声明会被
+        // Color.Black 0.72 的渐变盖住，浅色压成深灰环、深色几乎看不见（r397 真机实证）。
+        // 位置仍是 r396 的右下角：左上留给 24dp 选择勾选圈，底部文字靠左、右下角空着不压字。
+        if (isLive) {
+            com.tabula.v3.ui.components.LivePhotoMiniBadge(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(8.dp)
+            )
         }
     }
 }

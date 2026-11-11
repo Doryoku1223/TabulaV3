@@ -7742,3 +7742,17 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 **如实留白**：删除确认 / 回收站确认 / 选图集面板 / 清理范围页四类弹窗**本轮未弹出**（红线：不点删除/清空，只做只读目视）；牌堆选择模式「圆点 + 勾选圈并存」未单独取证（r396 已在相册宫格验过）；本轮未起模拟器。
 **环境坑**：PowerShell 每次调用重启 adb daemon ⇒ 连接与取证须在同一条命令 / 同一次执行内；mDNS 自动连的设备名带空格 `(2)`，`-s` 与 `ANDROID_SERIAL` 均失配，须显式 `adb connect IP:port` 拿标准 serial；PIL 本机不可用 ⇒ 自写 `struct+zlib` PNG 裁剪放大（`.shots/crop.py`，不入库）。
 **零产品代码改动、零版本、零 APK、未跑全量门禁**（代码与 r396 出货包完全一致，按「不重复验证已确认事实」不重跑）；`git status` 干净，`.shots/` 已 gitignore。
+
+---
+
+## 398（2026-11-11）r398 / 牌堆 LIVE 圆点脱离底部渐变压暗（315 / 0.54.67）
+
+**来路**：用户「继续」；四问拍板全选推荐（修法=调声明顺序 / 深色观感微调=销账不改 / 验收=真机浅深+全量门禁 / 回归防护=加静态源码断言）。基线 HEAD `56c6498`(r397)、314/0.54.66、GATE 1012、spec 397、工作区干净。
+**根因**：`ImageCard.kt` 的 `Box` 内 `LivePhotoMiniBadge` 先声明，底部元数据渐变 `Column`（`Brush.verticalGradient`、`Color.Black 0.72`、`fillMaxWidth()`）后声明 ⇒ Compose 按声明顺序绘制，渐变盖住右下角圆点。全场只有牌堆这一处有渐变；`AlbumViewScreen:1929`、`RecycleBinScreen:970` 两处宫格本就清晰 ⇒ 单点修复，不触发「做不到统一」例外。
+**改法**：把 `LivePhotoMiniBadge` 整段移到渐变 `Column` **之后**（注释写明「必须在底部渐变之后声明」）；渐变语义、圆点位置 `BottomEnd`、8dp padding、HDR 文字签位置均未动；其余两页零改动。
+**TDD**：新增 `app/src/test/java/com/tabula/v3/ui/components/ImageCardLiveBadgeOrderTest.kt`（2 条断言：徽标声明位置在 `Brush.verticalGradient` 之后；三处调用点仍为 `BottomEnd`）；先跑确认 `AssertionError` 红灯，改后转绿。
+**门禁/产物**：全量 `--rerun-tasks` **PASS 1014/0/0/8**（较 r396 +2）；314→**315 / 0.54.67**；`两清-r398-牌堆LIVE圆点脱离渐变压暗-0.54.67.apk` **69,553,565 B / md5 `99d83894deace0bb865c159b9e8f6ef9`**；dex 最高 `AlbumViewScreenKt` **244**（PASS <255），`DeckScreenKt` 235。
+**真机验收（装 315）**：浅色顶卡 `MVIMG_20260521_142550.jpg`、深色顶卡 `MVIMG_20260517_154102.jpg`；两轮 4× 裁图均为**明亮白描边同心圆 + 白内芯**（r397 同位置是深灰环 / 几乎不可见），与回收站宫格观感一致；与左下两行元数据不重叠、左上干净、白字仍被渐变正常压暗；夜色还原 `no`、FATAL/ANR 0。
+**深色观感微调销账**：深色截图到手后目视无明显偏灰、边缘不过亮 ⇒ r395 的 4 个候选值不采用，参数维持 `glassFillAlpha` 深色 `surfaceAlpha*0.85f`、`lqSheetColor` `0.72f`、折射环 `0.50f`、顶亮线 `0.72f`；理由：现状是 r391–r393 连三轮按用户反馈收敛的结果，拿印象值覆盖实测证据会把观感推回去。
+**环境坑**：① `adb install` 必须带 `-s <serial>`——`adb devices` 同时有 mDNS 名与 IP:port 时，不带 `-s` 报「more than one device」并写到 **stderr**，只打印 stdout 会误判「装成功但版本没变」（本轮真实踩过，浪费两轮）。② 牌堆翻卡探针只认**最上层卡**＝面积最小且卡宽 ≥800px，否则会抓到滑动动画中途飞出的 119px 窄条。
+**留白**：四类弹窗仍从未弹出目视（需用户授权触发删除类确认框）；牌堆选择模式「圆点 + 勾选圈并存」未单独取证（r396 已在相册宫格验过）。
