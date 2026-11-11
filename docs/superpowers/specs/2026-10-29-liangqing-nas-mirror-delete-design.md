@@ -7821,6 +7821,7 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **结论修正**：崩溃触发面 = **玻璃组件树的渲染**（Deck/玻璃页），概率 ~60–80%，与渐变/blur/数据状态无单一因果；r402 的 r379/r390 对照（3 分钟间隔一稳一崩）仍是最强版本差异证据，但单次观测统计力不足，最终定论需每配置 ≥5 次 launch 采样。
 - **给 r394 的勘误输入**：`PhysicalLiquidGlass.kt` 层 0 的空 Box `Modifier.blur`（两处）模糊的是空内容——本身画不出东西还白付一次 RenderEffect 管线成本，**建议清理**（待拍板：属观感零影响删冗余）。
 - **给 HANDOFF 的勘误输入**：「能力边界：纯 Canvas，别加 blur」与代码事实不符（层 0 就有 blur）。
+- **🔴 r406 勘误（推翻本条上文的「死代码」提法）**：`Glassmorphism.kt` / `LiquidGlassV2.kt` **不是死代码**——符号级 grep：`AdaptiveGlass` 16 处引用（**FixedTagBar 牌堆底栏在用**！）、`FrostedGlass` 5 处、`LiquidGlassConfigV2` 20 处。r403 只 grep 了文件名（Glassmorphism( 零调用）漏了文件内**其它顶层符号**。⚠️ **不许清仓这两个文件**。另：`AdaptiveGlass` 分支=玻璃关走 `FrostedGlass`（真 BlurEffect+Offscreen）、玻璃开走 `BackdropLiquidGlassBox`（纯 Canvas）——玻璃关路径有真模糊却稳定运行 ⇒ blur 与崩溃无关（与实验 (b) 互证）。「Backdrop 库」为项目内自绘（无第三方依赖）。
 - 模拟器数据状态：新装（引导已走完）、玻璃开关开、6 张探针图（zz_t1–t6）入库。GATE 未跑（实验改动均已还原，工作区干净）。
 
 ## 404（2026-11-12 凌晨）r404 / 模拟器崩溃多采样定档 + 玻璃目视（浅色 6 页）
@@ -7838,3 +7839,11 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **修复**：根容器底换 `lqScreenBackground(isDarkTheme, LqColor.background(isDarkTheme))`（r389 十三页同款：玻璃开=不透明整屏渐变、玻璃关=纯色 background）——与全 App 整页语言一致。一处改动。
 - **坑**：`lqScreenBackground` 是 `@Composable` 顶层函数**不是 Modifier 扩展**，不能 `Modifier.lqScreenBackground(...)` 链式调用（编译器报 Unresolved），要 `modifier = lqScreenBackground(...).fillMaxSize()`。
 - **验证欠账**：DARK 下模拟器 3 连崩（崩率在深色/重启路径上更高），修复未目视；r404 穿透截图是修复前证据。**下一手**：真机或环境恢复后进整理范围页截浅深各一张对比。GATE 未跑（无逻辑改动，纯背景一处；随验证轮一起跑）。
+
+## 406（2026-11-12 凌晨）r406 / 玻璃代码审查收口 + 🔴 防误删勘误
+
+- **🔴 勘误（推翻 spec 403）**：`Glassmorphism.kt` / `LiquidGlassV2.kt` **不是死代码，不许清仓**——符号级 grep：`AdaptiveGlass` 16 处（**FixedTagBar 牌堆底栏在用**）、`FrostedGlass` 5 处、`LiquidGlassConfigV2` 20 处。r403 只按文件名 grep（`Glassmorphism(` 零调用）漏了文件内其它顶层符号——**教训：死码普查必须按顶层符号逐个 grep，不能按文件名**。附带的「死码清仓」提案作废。
+- **审查结论（玻璃开渲染树穷尽）**：FallbackGlassBox 7 层全为常规 Canvas draw（无离屏/无 RenderEffect〔层 0 空 blur 除外，已列清理〕/无 saveLayer/rotate/超大缓冲）；`BackdropLiquidGlassBox` 同（项目内自绘、无第三方库）。**崩面 = 玻璃开时纯 Canvas 多层 blend 的总量组合**（牌堆一屏几百次 blend draw），gfxstream/qemu 内部段错误，guest/host 均无日志可抓。
+- **反证入库**：玻璃关路径 `FrostedGlass`（真 BlurEffect + CompositingStrategy.Offscreen——全项目唯一离屏合成）在模拟器**稳定运行** ⇒ offscreen/blur 合成本身无辜，r403 的 (b) 实验互证。
+- **给用户的建议（记 HANDOFF）**：① 宿主机重启后复测模拟器（20+ 次 qemu 崩溃可能污染宿主图形栈；r377 中午同 AVD 长跑稳定是旁证）；② 玻璃验收正式走真机（r397 起已跑通），模拟器目视需求降级为「崩溃复现实验场」；③ 模拟器崩溃问题挂账，emulator 升级（37.2.12 → 最新）是下一个值得试的变量。
+- GATE 未跑（零源码改动，纯审查 + 文档勘误）。
