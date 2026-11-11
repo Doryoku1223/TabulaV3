@@ -7914,3 +7914,13 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **修复**：① 三个 dock val 上提到主内容区分支之前（页面级，数据源 filter/sort/groupPeriod/timelineMonth/images 全是页面级状态）；② 列表分支包 `Box(fillMaxSize)`，LazyColumn 后挂**同款 FilterDock**（同条件 `!isSelectionMode`、同放置 navigationBarsPadding+24dp）；③ 宫格分支引用不变。
 - **验证**：模拟器 2 连崩（Segfault）未目视——**用户真机验收**（列表视图底部应出现筛选 Dock，点开筛选/重置/结果行与宫格一致）。GATE PASS **1018/0/0/8**、dex **241**。
 - **出货** `两清-r414-列表视图筛选Dock-0.54.72.apk`（320/0.54.72）。
+
+## 415（2026-11-12）r415 / 模拟器崩溃根因定位到模块级：libGLESv2.dll 堆上执行（用户问「模拟器到底咋回事」的完整答案）
+
+- **用户要求彻底排查模拟器**。新增两个证据源，拿到**决定性诊断**：
+  1. **Windows 事件日志**（Event ID 1000）：`qemu-system-x86_64-headless.exe` 异常 **0xc0000005 访问违例**、出错模块 **unknown**。
+  2. **CrashDumps minidump 解析**（python minidump 库，4 个 dump 留存——**最早 11-09 18:23**，与玻璃开发期吻合）：异常地址 `0x2091107ebd6` **不在任何已加载模块内（堆/动态区域）**；崩溃线程 RIP 同址；**栈扫描调用链 = libGLESv2.dll（emulator 自带 GL 处理层）→ kernel32 → ntdll**。
+- **结论**：两清（玻璃渲染）→ guest GL 命令 → gfxstream 编码 → **host `libGLESv2.dll` 处理时跳到堆上执行（函数指针/回调损坏，use-after-free 类）**——emulator 内部 bug，两清的玻璃命令流是触发器（r402 版本对照实锤：r379 命令流不触发）。guest 侧完全无辜。
+- **已试无效**：emulator 升级 37.2.12 → **37.2.13 照崩**；Vulkan 禁用；GPU 后端切换（37.x 强制 gfxstream）；快照/预热/锁文件清理。
+- **可行路径（按序）**：① **宿主机重启**——概率性堆损坏 bug 对 ASLR 布局敏感，重启换布局可能不再触发（r377 中午同 AVD 长跑稳定是旁证）；② 玻璃验收**正式走真机**（r397 起已跑通）；③ 向 Google issuetracker 报 emulator bug（附 dump 与触发描述）；④ 长期等 emulator 修复。
+- **旁证新增**：`IntelGraphicsSoftware.exe`（Intel 核显组件）在 CrashDumps 里也有（11-11 13:59）——宿主图形栈当晚已在崩。
