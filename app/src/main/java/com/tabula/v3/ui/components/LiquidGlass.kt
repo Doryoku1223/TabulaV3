@@ -317,7 +317,7 @@ fun Modifier.liquidGlassBackdrop(isDark: Boolean): Modifier = drawBehind {
     val base = if (isDark) {
         listOf(Color(0xFF0A0D14), Color(0xFF121828), Color(0xFF191C2E))
     } else {
-        listOf(Color(0xFFFFFFFF), Color(0xFFE7E9EE), Color(0xFFD6D9E0))
+        listOf(Color(0xFFFFFFFF), Color(0xFFE4E7ED), Color(0xFFCDD1D9))
     }
     drawRect(Brush.linearGradient(base))
 

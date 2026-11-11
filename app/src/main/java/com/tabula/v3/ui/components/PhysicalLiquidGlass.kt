@@ -1077,14 +1077,15 @@ private fun FallbackGlassBox(
             // r392：面板要更“透” —— 填白从 1.8 倍降到 1.15 倍，底色能透上来，
             // 立体感完全交给内壁折射环和色散边。
             // r413：浅色填白 1.15→0.55 倍（底面明度流动透出）。
-            // r416（用户 320 上复验仍白板 ⇒ 结构性去白化）：浅色下面板**不再铺白**
-            // （0.06 极轻烟熏只为防完全裸奔）——玻璃感全靠边框/高光/内壁折射环/阴影，
-            // 底面明度流动直接透过面板，与 iOS 浅色玻璃「只见边与光、不见底板」一致。
-            // 深色不动（深浅反差大，用户无抱怨）。
+            // r416：结构性去白化（0.06 极轻烟熏）。
+            // r425（真机红板实验判读）：玻璃分支正常、底面流动生效——但面板残留 ~0.13 白
+            // （fill 0.06 + bloom 残余）把流动冲淡到肉眼难辨 = 用户的「白板感」。
+            // ⇒ 浅色 fill 归零（完全透明，玻璃感全靠边框/折射环/高光/阴影），流动 100% 直透。
+            // 深色不动。
             val glassFillAlpha = if (com.tabula.v3.ui.theme.LocalIsDarkTheme.current) {
                 (config.surfaceAlpha * 0.85f)
             } else {
-                0.06f
+                0f
             }
             Box(modifier = Modifier.drawWithCache {
                 val radius = CornerRadius(config.cornerRadius.toPx())
@@ -1117,7 +1118,7 @@ private fun FallbackGlassBox(
                 // 渐变照样铺满）——大面板衰减 0.45 → **0.12**（bloom 中央 0.06，微光级）；
                 // 玻璃面板的可见性交给边框/rim/色散边，中央完全让给底面明暗流动。深色同尺。
                 val largePanel = minDim >= 240.dp.toPx()
-                val hlScale = if (largePanel) 0.12f else 1f
+                val hlScale = if (largePanel) 0.06f else 1f
                 val bloom = Brush.radialGradient(
                     0f to Color.White.copy(alpha = 0.52f * hlScale),
                     0.40f to Color.White.copy(alpha = 0.20f * hlScale),
