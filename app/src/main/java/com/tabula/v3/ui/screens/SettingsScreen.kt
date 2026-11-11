@@ -672,7 +672,7 @@ fun SettingsScreen(
             CustomBottomSheet(
                 title = "选择主题",
                 onDismiss = { showThemeSheet = false },
-                containerColor = cardColor,
+                containerColor = com.tabula.v3.ui.components.lqSheetColor(isDarkTheme),
                 textColor = textColor
             ) {
                 OptionItem("跟随系统", currentTheme == ThemeMode.SYSTEM, accentColor, textColor) {
@@ -705,7 +705,7 @@ fun SettingsScreen(
             CustomBottomSheet(
                 title = "顶部显示模式",
                 onDismiss = { showTopBarModeSheet = false },
-                containerColor = cardColor,
+                containerColor = com.tabula.v3.ui.components.lqSheetColor(isDarkTheme),
                 textColor = textColor
             ) {
                 OptionItem("索引 (1/15)", currentTopBarMode == TopBarDisplayMode.INDEX, accentColor, textColor) {
@@ -730,7 +730,7 @@ fun SettingsScreen(
             CustomBottomSheet(
                 title = "推荐模式",
                 onDismiss = { showRecommendModeSheet = false },
-                containerColor = cardColor,
+                containerColor = com.tabula.v3.ui.components.lqSheetColor(isDarkTheme),
                 textColor = textColor
             ) {
                 OptionItem(

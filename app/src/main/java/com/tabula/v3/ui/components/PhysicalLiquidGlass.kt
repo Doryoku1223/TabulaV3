@@ -1083,9 +1083,14 @@ private fun FallbackGlassBox(
             }
             Box(modifier = Modifier.drawWithCache {
                 val radius = CornerRadius(config.cornerRadius.toPx())
+                // r411：大面板（设置组等全宽容器，短边 ≥240dp）填白自适应收敛 ——
+                // bloom/band 参数是 small card 调的，全宽大面板上高光覆盖面积比例失控，
+                // 用户实锤「每个设置板块中间大面积不透明」。小卡片零变化。
+                val largePanel = min(size.width, size.height) >= 240.dp.toPx()
+                val fillAlpha = if (largePanel) glassFillAlpha * 0.7f else glassFillAlpha
                 onDrawBehind {
                     drawRoundRect(
-                        color = config.tintColor.copy(alpha = glassFillAlpha),
+                        color = config.tintColor.copy(alpha = fillAlpha),
                         cornerRadius = radius
                     )
                 }
@@ -1101,23 +1106,27 @@ private fun FallbackGlassBox(
             Box(modifier = Modifier.drawWithCache {
                 val cornerPx = config.cornerRadius.toPx()
                 val minDim = min(size.width, size.height)
+                // r411：大面板高光自适应（同层 1）—— bloom/band 是 small card 调的强度，
+                // 全宽面板上白色大渐变铺满中央 = 用户实锤的「大面积不透明」。
+                val largePanel = minDim >= 240.dp.toPx()
+                val hlScale = if (largePanel) 0.45f else 1f
                 val bloom = Brush.radialGradient(
-                    0f to Color.White.copy(alpha = 0.52f),
-                    0.40f to Color.White.copy(alpha = 0.20f),
+                    0f to Color.White.copy(alpha = 0.52f * hlScale),
+                    0.40f to Color.White.copy(alpha = 0.20f * hlScale),
                     1f to Color.Transparent,
                     center = Offset(size.width * 0.14f, size.height * -0.06f),
                     radius = minDim * 1.15f
                 )
                 val band = Brush.linearGradient(
-                    0f to Color.White.copy(alpha = 0.46f),
-                    0.30f to Color.White.copy(alpha = 0.10f),
+                    0f to Color.White.copy(alpha = 0.46f * hlScale),
+                    0.30f to Color.White.copy(alpha = 0.10f * hlScale),
                     0.55f to Color.Transparent,
                     start = Offset.Zero,
                     end = Offset(size.width * 0.78f, size.height)
                 )
                 // 右下冷光：让面板两端有“光从左边来”的方向感
                 val coolGlow = Brush.radialGradient(
-                    0f to Color(0xFFA9DBFF).copy(alpha = 0.20f),
+                    0f to Color(0xFFA9DBFF).copy(alpha = 0.20f * hlScale),
                     1f to Color.Transparent,
                     center = Offset(size.width * 0.94f, size.height * 1.05f),
                     radius = minDim * 0.95f
