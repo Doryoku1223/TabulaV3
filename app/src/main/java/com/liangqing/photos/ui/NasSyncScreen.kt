@@ -1,6 +1,7 @@
 package com.liangqing.photos.ui
 
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -57,6 +58,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -810,22 +812,30 @@ private fun PrimaryActionButton(
     dark: Boolean,
     enabled: Boolean = true,
     modifier: Modifier = Modifier,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    // r377（P2 方案 A）：长按 = 深度刷新（全量 PROPFIND）。null = 无长按。
+    onLongClick: (() -> Unit)? = null
 ) {
     val spec = NasActionStyle.spec(NasActionKind.PRIMARY, dark)
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = spec.containerColor,
-            contentColor = spec.contentColor,
-            disabledContainerColor = spec.containerColor.copy(alpha = 0.38f),
-            disabledContentColor = spec.contentColor.copy(alpha = 0.5f)
-        ),
+    val interactionSource = remember { MutableInteractionSource() }
+    Surface(
         shape = RoundedCornerShape(LqRadius.Tile),
-        elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
-        modifier = modifier.fillMaxWidth().height(spec.heightDp.dp)
-    ) { Text(text, fontWeight = FontWeight.Bold) }
+        color = if (enabled) spec.containerColor else spec.containerColor.copy(alpha = 0.38f),
+        modifier = modifier
+            .fillMaxWidth()
+            .height(spec.heightDp.dp)
+            .combinedClickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = enabled,
+                onClick = onClick,
+                onLongClick = onLongClick
+            )
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(text, fontWeight = FontWeight.Bold)
+        }
+    }
 }
 
 @Composable
@@ -971,12 +981,18 @@ private fun NasStatusCard(
                 Text("还没扫描过", fontSize = LqFont.Caption, color = secondaryTextColor)
             }
         }
+        val toastCtx = androidx.compose.ui.platform.LocalContext.current
         PrimaryActionButton(
             text = if (state is SyncUiState.Scanning) state.progressText() else "扫描并预览",
             dark = isDarkTheme,
             enabled = state !is SyncUiState.Scanning,
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-            onClick = { vm.scanAndPlan() }
+            // r377（P2 方案 A）：点按 = 差量刷新；长按 = 深度刷新（全量 PROPFIND，Toast 明示）。
+            onClick = { vm.scanAndPlan() },
+            onLongClick = {
+                android.widget.Toast.makeText(toastCtx, "全量扫描中（忽略目录快照）", android.widget.Toast.LENGTH_SHORT).show()
+                vm.scanAndPlanDeep()
+            }
         )
     }
 }

@@ -599,8 +599,10 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
      * 0 = 每次都扫；15/30 = 距上次成功扫描不足间隔就跳过（只摆缓存清单）；-1 = 只手动扫。
      * r201 起**自动扫描只在 WiFi（非计费网络）下跑**：移动数据 / 计费热点 / 无网络都跳过，
      * 但「从未扫过」的下次冷启动仍会重试（跳过不写 lastScanAtMillis）。
-     * 手动刷新（NAS 同步页按钮 / 图库刷新 / 清单页重新扫描）走 [scanAndPlan]，永远不受限，
-     * 而且**永远全量扫** —— 用户点刷新就是要一份确定的新答案，不能拿目录快照糊弄。
+     * 手动刷新（NAS 同步页按钮 / 图库刷新 / 清单页重新扫描）走 [scanAndPlan]，永远不受限。
+     * r377（P2 方案 A，用户拍板 q1）：手动刷新**默认差量**（mtime 未变目录跳过并回放子树，
+     * 与冷启动同一信任级别）；需要"确定的新答案"时长按「扫描并预览」触发 [scanAndPlanDeep]
+     * （全量 PROPFIND，Toast 提示）。两道闸：快照只在整轮完整时落库 + 深度刷新兜底。
      */
     fun autoScanIfNeeded() {
         val network = NasAutoScanNetwork.current(getApplication())
@@ -657,7 +659,16 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
             .first { it !is SyncUiState.Scanning }
     }
 
-    fun scanAndPlan(prune: Boolean = false) {
+    fun scanAndPlan(prune: Boolean = true) {
+        scanAndPlanInternal(prune)
+    }
+
+    /** r377（P2 方案 A）：长按「扫描并预览」= 深度刷新（全量 PROPFIND，忽略目录快照）。 */
+    fun scanAndPlanDeep() {
+        scanAndPlanInternal(prune = false)
+    }
+
+    private fun scanAndPlanInternal(prune: Boolean) {
         if (!nasEnabled) return
         // 手动刷新与开机自动扫描共用这一个入口；扫描中再点直接忽略。
         if (scanJob?.isActive == true) return

@@ -149,6 +149,21 @@ const send = (res, code, headers, body) => {
   res.end(body)
 }
 
+// ── 请求计数（r377 差量扫描验收用）：/__reset 清零，/__requests 看逐条日志与汇总 ──
+const requestLog = []
+const bump = (method, path) => {
+  requestLog.push({ method, path, at: new Date().toISOString() })
+}
+const summarize = () => {
+  const byMethod = {}
+  const propfindPaths = []
+  for (const r of requestLog) {
+    byMethod[r.method] = (byMethod[r.method] || 0) + 1
+    if (r.method === 'PROPFIND') propfindPaths.push(r.path)
+  }
+  return { total: requestLog.length, byMethod, propfindPaths }
+}
+
 const server = http.createServer((req, res) => {
   let path = decodeURIComponent(new URL(req.url, 'http://x').pathname)
   if (path.length > 1 && path.endsWith('/')) path = path.slice(0, -1)
@@ -157,6 +172,16 @@ const server = http.createServer((req, res) => {
   if (req.headers.authorization !== EXPECTED_AUTH) {
     return send(res, 401, { ...base, 'WWW-Authenticate': 'Basic realm="mock-nas"' }, 'need auth')
   }
+  // 管理端点（带鉴权，curl -u lqtest:lqtest）：不影响 WebDAV 语义
+  if (path === '/__reset' && req.method === 'POST') {
+    requestLog.length = 0
+    return send(res, 200, base, 'reset')
+  }
+  if (path === '/__requests' && req.method === 'GET') {
+    return send(res, 200, { ...base, 'Content-Type': 'application/json; charset=utf-8' },
+      JSON.stringify(summarize(), null, 1))
+  }
+  bump(req.method, path)
   const node = tree.get(path)
 
   if (req.method === 'OPTIONS') {

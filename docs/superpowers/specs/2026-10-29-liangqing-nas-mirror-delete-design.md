@@ -7528,3 +7528,18 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **用户四拍板**（AskUserQuestion 全选推荐项）：P2 q1 实施方案A（下轮开工）；#3 q1 维持 r240 销账；B8 先出效果图；B9 做。
 - **B9 实现**：`PageInsets` 增 `CLOSE_GLYPH_INSET = 5.dp`（Rounded.Close path x=5..19 实测内缩）与 `CLOSE_OFFSET = (-5).dp`；`CollectionScreen` 选择模式 Close 图标加 `offset(x = CLOSE_OFFSET)`——可见笔画与下方小字 20dp 对齐，同 r307 ArrowBack 数学。
 - 验证：GATE PASS **999/0/0/8**、dex **243** 不变；模拟器四清单选择模式目视因导航屡被 mock NAS 失败弹窗打断未拍成，数学与 r307 已验证的 ArrowBack 处理完全同构，真机复测时顺带确认。
+
+## 377（2026-11-11）r377 / 四拍板落地②：P2 方案 A 手动刷新默认差量（297/0.54.49 未抬版本）
+
+- **用户拍板**（r376 AskUserQuestion）：P2 q1 实施方案A ⇒ 本轮开工。改动面与 r365 提案一致，`SyncCoordinator` 零改动（`prune` 参数本就存在）。
+- **VM**（`NasSyncViewModel.kt`）：`scanAndPlan(prune: Boolean = true)` 默认差量（mtime 未变目录跳过并回放子树，与冷启动同一信任级别）；新增 `scanAndPlanDeep()`（`prune = false` 全量 PROPFIND）；原函数体改名 `private fun scanAndPlanInternal(prune)`；KDoc 更新为「两道闸」——快照只在整轮完整时落库 + 深度刷新兜底。
+- **UI**（`NasSyncScreen.kt`）：`PrimaryActionButton` 增 `onLongClick` 参数（`Surface` 包 `combinedClickable`，`indication = null` + interactionSource 保语义）；主按钮长按 → Toast「全量扫描中（忽略目录快照）」+ `vm.scanAndPlanDeep()`（:993-994）。点按仍走 `scanAndPlan()`（现为差量）。
+- **e2e 设备实证**（mock NAS 8645，server 新增带鉴权计数端点 `/__requests` `/__reset`）：
+  - 差量（tap）：**仅 1 个 PROPFIND**（`/lqshare/Backup/Albums` 备份根），两子目录被快照剪枝零请求；UI「上次扫描（列 1 个目录，跳过 2 个未变）」+「查看跳过的目录 2 个」卡片出现。
+  - 深度（长按）：**3 个 PROPFIND**（Albums/相机/Camera 全量）复现 3 次；UI「列 3 个目录」无跳过段、跳过卡片隐藏。
+  - 回放完整性：NAS **228 项** 三轮一致（= mock 全量文件数，剪枝没丢数据）；「两端一致，无需操作」。
+  - FATAL/ANR 0。
+- 证据截图 `.shots/r377_delta.png`（差量计数+跳过卡片）/ `r377_deep.png`（全量计数）/ `r377_done.png`。Toast 未入镜（2s 窗口未赶上，行为由计数器钉死，辅助证据不缺）。
+- **mock server 工具化**：`tools/mock-nas/server.mjs` 增请求计数（bump 在鉴权之后，管理端点带鉴权，不影响 WebDAV 语义）；旧进程占 8645 跑旧代码（EADDRINUSE）先 taskkill 再启。
+- 探针弹窗经验：「删除原位置的照片」归档残留弹窗**每次 Activity 重启都弹**（lq_probe --page 会重启应用）；绕法=会话内关掉后用 raw tap / --tap-text 逐页导航，不再触发重启。
+- GATE PASS **999/0/0/8**、dex **243** 不变；出货 `两清-r377-手动刷新默认差量-0.54.49.apk`（行为变化未抬版本，297 延续）。
