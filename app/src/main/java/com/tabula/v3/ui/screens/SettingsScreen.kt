@@ -1511,6 +1511,12 @@ fun LabScreen(
         ) {
             Spacer(modifier = Modifier.height(12.dp))
 
+            // r444：iOS Liquid Glass 复刻验证卡（实时模糊 + 边缘色散 + 菲涅尔）。
+            // 背景是高对比彩色条纹 —— 只有这种底才看得出「模糊是否实时」「色散是否克制」。
+            com.tabula.v3.ui.components.liquidglass.IosLiquidGlassDemo()
+
+            Spacer(modifier = Modifier.height(20.dp))
+
             // r427 POC 玻璃库对比卡【r430 下架止血 → r431 根因定位并彻底移除】：
             // 上游 Kyant0/Backdrop 官方 FAQ 明确「layerBackdrop 把内容画进 backdrop，
             // 而内容又 drawBackdrop 采样同一个 backdrop」= 自引用循环 ⇒ RenderThread

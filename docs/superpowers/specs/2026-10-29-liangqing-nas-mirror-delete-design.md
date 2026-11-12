@@ -8187,3 +8187,21 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **实测**：截图确认卡片更亮、边缘有光泽、左上光斑可见；未出现过白发脏。App FATAL 0。
 - **出货** 336/0.54.88；GATE 全量 PASS **1018/0/0/8**；dex 最高 **235** 未增。
 - **天花板仍在**：纯色渐变底上玻璃透不出「内容」，亮度可以继续加，但「通透」的上限由底色决定。若要真通透，需给底加纹理/光斑（有「发花」风险，需用户拍板）。
+
+## 444（2026-11-12）r444 / iOS Liquid Glass 复刻（实时模糊 + 边缘色散 + 菲涅尔），出货 337/0.54.89
+
+- **用户要求**：完整复刻 iOS Liquid Glass（非 BackdropBlur / 非 Material3 磨砂），并给出自检清单。
+- **技术路线（四段，全原生 GPU）**：
+  1. **实时背景**：`background` 插槽画真实背后内容（非静态图）；
+  2. **真实模糊**：内层 `graphicsLayer { renderEffect = createBlurEffect(...) }`（API 31+）；
+  3. **边缘色散**：外层 `graphicsLayer { createRuntimeShaderEffect(AGSL, "content") }`（API 33+），对「已模糊结果」做 R/B ±offset 采样，**offset × 边缘权重**（中心 0）⇒ 克制不彩虹；
+  4. **菲涅尔**：纯 Canvas 三层低 alpha（边缘环 / 左上光斑 / 顶部亮线）。
+  - **必须嵌套两层 graphicsLayer**：内层糊背景、外层再色散；单层会让色散作用在原图上出现硬彩边。
+  - **不能用 `Modifier.blur`**：它只作用于自身内容，而这里要模糊「背后」。
+- **源码**：`ui/components/liquidglass/IosLiquidGlass.kt`（`LiquidGlassSpec` 七参数 / `IosLiquidGlass` / `LiquidGlassCapability`）；验证 demo `IosLiquidGlassDemo.kt` 挂实验室页顶部；文档 `docs/IOS-LIQUID-GLASS.md`（路线 / 参数 / 示例 / 性能 / 降级 / 局限 / 自检逐条）。
+- **降级**：API ≥33 完整；API 31–32 模糊+菲涅尔（无色散）；API <31 或 `forceFallback` → 柔和磨砂；**ColorOS/HyperOS 建议 `forceFallback=true`**（历史 AGSL 黑块）。
+- **性能**：单卡静态 <1ms/帧；**列表 6+ 实例是主要卡顿源**，建议 `dispersionPx=0` 或降级；模糊半径每 +4dp 采样核 ×1.4。
+- **实测（模拟器 `-gpu host`，实验室页 demo）**：彩色条纹在玻璃内**真实糊掉**、边缘有极轻青/品红分离（非彩虹）、左上柔光、橙蓝紫清晰透出；**无黑块、无白蒙版**；App FATAL 0。截图 `.shots/r444_demo_crop.png`。
+- **踩坑**：① 当前 Compose 无 `DrawScope.drawLayer`，`GraphicsLayer` 路线编译不过 ⇒ 改嵌套 `graphicsLayer`；② Compose 的 `renderEffect` 要 `asComposeRenderEffect()`；③ demo 用硬编码 `fontSize` 触发 `FontSizeTokenTest` 失败（1018/1/0/8）⇒ 改 `LqFont` 档位后恢复 1018/0/0/8。
+- **出货** 337/0.54.89；GATE 全量 PASS **1018/0/0/8**；dex 最高 **235** 未增（新组件未推高）。
+- **未做**：尚未替换设置页的 `GlassGroupCard` —— 真实集成需按卡片在页面中的位置**偏移绘制背景**（`IosLiquidGlass` 要求背景与玻璃同尺寸），且 ColorOS 风险未验；先用实验室 demo 对照，真机确认后再换。
