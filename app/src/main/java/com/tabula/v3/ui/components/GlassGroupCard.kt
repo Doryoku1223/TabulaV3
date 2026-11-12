@@ -16,9 +16,11 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -44,43 +46,61 @@ val LocalGroupPressSource = staticCompositionLocalOf<MutableInteractionSource?> 
  * 用法：替换原来的 `.clip(shape).background(cardColor)` 一行即可，**不动布局与 padding**。
  */
 @Composable
-fun Modifier.glassCardSurface(isDark: Boolean, shape: Shape): Modifier = this
-    .clip(shape)
-    .background(
-        if (isDark) lqCardColor(isDark) else Color.White.copy(alpha = 0.20f),
-        shape
-    )
-    .border(
-        width = 1.dp,
-        color = Color.White.copy(alpha = if (isDark) 0.22f else 0.75f),
-        shape = shape
-    )
-    .drawWithContent {
-        val w = size.width
-        val h = size.height
-        drawRect(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    Color.White.copy(alpha = if (isDark) 0.06f else 0.10f),
-                    Color.Transparent
-                ),
-                center = Offset(w * 0.22f, h * 0.06f),
-                radius = maxOf(w, h) * 0.95f
+fun Modifier.glassCardSurface(isDark: Boolean, cornerRadius: Dp): Modifier {
+    val shape = RoundedCornerShape(cornerRadius)
+    return this
+        .clip(shape)
+        // r438 第二轮（用户四项全选「整体偏弱」）：填充 0.20 → 0.26，玻璃板有实体感
+        .background(
+            if (isDark) lqCardColor(isDark) else Color.White.copy(alpha = 0.26f),
+            shape
+        )
+        // 边框 1dp/0.75 → 1.5dp/0.92，边界更明确
+        .border(
+            width = 1.5.dp,
+            color = Color.White.copy(alpha = if (isDark) 0.30f else 0.92f),
+            shape = shape
+        )
+        .drawWithContent {
+            val w = size.width
+            val h = size.height
+            drawRect(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = if (isDark) 0.10f else 0.18f),
+                        Color.Transparent
+                    ),
+                    center = Offset(w * 0.22f, h * 0.06f),
+                    radius = maxOf(w, h) * 0.95f
+                )
             )
-        )
-        drawRect(
-            brush = Brush.verticalGradient(
-                colors = listOf(
-                    Color.White.copy(alpha = if (isDark) 0.10f else 0.28f),
-                    Color.Transparent
+            // 顶部亮线 0.28 → 0.45
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = if (isDark) 0.18f else 0.45f),
+                        Color.Transparent
+                    ),
+                    startY = 0f,
+                    endY = 2.dp.toPx()
                 ),
-                startY = 0f,
-                endY = 2.dp.toPx()
-            ),
-            size = Size(w, 2.dp.toPx())
-        )
-        drawContent()
-    }
+                size = Size(w, 2.dp.toPx())
+            )
+            // 内壁折射环（r438 新增）：边缘内侧 2dp 的亮环，模拟玻璃厚度。
+            // 这是「像贴纸」和「像玻璃板」的分界线 —— 之前完全没有这一层。
+            val inset = 1.5.dp.toPx()
+            drawRoundRect(
+                color = Color.White.copy(alpha = if (isDark) 0.12f else 0.30f),
+                topLeft = Offset(inset, inset),
+                size = Size(w - inset * 2, h - inset * 2),
+                cornerRadius = CornerRadius(
+                    (cornerRadius.toPx() - inset).coerceAtLeast(0f)
+                ),
+                style = Stroke(width = 2.dp.toPx())
+            )
+            drawContent()
+        }
+}
 
 /**
  * 设置分组的玻璃底框（r437）。
@@ -127,15 +147,15 @@ fun GlassGroupCard(
                 scaleY = 1f + 0.008f * progress
             }
             .clip(shape)
-            // 填充：浅色 0.20（比 lqCardColor 的 0.16 略白，避免读成灰卡片）
+            // 填充：r438 第二轮 0.20 → 0.26（用户四项全选「整体偏弱」，要更实）
             .background(
-                if (isDark) lqCardColor(isDark) else Color.White.copy(alpha = 0.20f),
+                if (isDark) lqCardColor(isDark) else Color.White.copy(alpha = 0.26f),
                 shape
             )
-            // 边：纯白均匀（渐变边在 1dp 描边上左右取中间值，会读成灰框）
+            // 边：1dp/0.75 → 1.5dp/0.92，边界更明确
             .border(
-                width = 1.dp,
-                color = Color.White.copy(alpha = if (isDark) 0.22f else 0.75f),
+                width = 1.5.dp,
+                color = Color.White.copy(alpha = if (isDark) 0.30f else 0.92f),
                 shape = shape
             )
             .drawWithContent {
@@ -143,27 +163,39 @@ fun GlassGroupCard(
                 val h = size.height
 
                 // 层 1：常驻左上高光（画在内容之下，不压文字对比度）
+                // r438 第二轮：0.10 → 0.18，让「光从左上打过来」看得出来
                 drawRect(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            Color.White.copy(alpha = if (isDark) 0.06f else 0.10f),
+                            Color.White.copy(alpha = if (isDark) 0.10f else 0.18f),
                             Color.Transparent
                         ),
                         center = Offset(w * 0.22f, h * 0.06f),
                         radius = maxOf(w, h) * 0.95f
                     )
                 )
-                // 顶部亮线：光从上方来的暗示（玻璃厚度）
+                // 顶部亮线 0.28 → 0.45
                 drawRect(
                     brush = Brush.verticalGradient(
                         colors = listOf(
-                            Color.White.copy(alpha = if (isDark) 0.10f else 0.28f),
+                            Color.White.copy(alpha = if (isDark) 0.18f else 0.45f),
                             Color.Transparent
                         ),
                         startY = 0f,
                         endY = 2.dp.toPx()
                     ),
                     size = Size(w, 2.dp.toPx())
+                )
+                // 内壁折射环（r438 新增）：边缘内侧 2dp 亮环，模拟玻璃厚度
+                val inset = 1.5.dp.toPx()
+                drawRoundRect(
+                    color = Color.White.copy(alpha = if (isDark) 0.12f else 0.30f),
+                    topLeft = Offset(inset, inset),
+                    size = Size(w - inset * 2, h - inset * 2),
+                    cornerRadius = CornerRadius(
+                        (cornerRadius.toPx() - inset).coerceAtLeast(0f)
+                    ),
+                    style = Stroke(width = 2.dp.toPx())
                 )
 
                 drawContent()

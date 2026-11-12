@@ -236,10 +236,7 @@ fun StatisticsScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .glassCardSurface(
-                            com.tabula.v3.ui.theme.LocalIsDarkTheme.current,
-                            RoundedCornerShape(28.dp)
-                    )
+                        .glassCardSurface(com.tabula.v3.ui.theme.LocalIsDarkTheme.current, 28.dp)
                         .padding(28.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -411,10 +408,7 @@ fun StatisticsScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .glassCardSurface(
-                                com.tabula.v3.ui.theme.LocalIsDarkTheme.current,
-                                RoundedCornerShape(24.dp)
-                        )
+                            .glassCardSurface(com.tabula.v3.ui.theme.LocalIsDarkTheme.current, 24.dp)
                     ) {
                         scanResult.albumStorageList.forEachIndexed { index, album ->
                             AlbumStorageRow(
@@ -650,10 +644,7 @@ private fun StorageOpportunityCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .glassCardSurface(
-                com.tabula.v3.ui.theme.LocalIsDarkTheme.current,
-                RoundedCornerShape(24.dp)
-        )
+            .glassCardSurface(com.tabula.v3.ui.theme.LocalIsDarkTheme.current, 24.dp)
             .padding(16.dp)
     ) {
         // 标题行：左「可释放空间」+ 估算 chip；右弱化说明，与大数字同基线。
@@ -852,10 +843,7 @@ private fun StorageInfoItem(
 ) {
     Column(
         modifier = modifier
-            .glassCardSurface(
-                com.tabula.v3.ui.theme.LocalIsDarkTheme.current,
-                RoundedCornerShape(20.dp)
-        )
+            .glassCardSurface(com.tabula.v3.ui.theme.LocalIsDarkTheme.current, 20.dp)
             .padding(16.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
