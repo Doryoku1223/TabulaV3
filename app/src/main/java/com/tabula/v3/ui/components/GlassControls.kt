@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
+import com.kyant.backdrop.backdrops.LayerBackdrop
 
 /**
  * 图标底块（r394）：玻璃主题下不再是「彩色淡底方块」，而是同一块小白玻璃 + 细白边，
@@ -81,3 +82,9 @@ fun lqGlassSwitchColors(accent: Color): SwitchColors {
         )
     }
 }
+
+/**
+ * r427 POC：设置页主页的 LayerBackdrop 实例通过 CompositionLocal 下发，
+ * SettingsGroup 玻璃分支有值时走 Kyant0/Backdrop 库路径（真模糊+折射）。
+ */
+val LocalSettingsBackdrop = androidx.compose.runtime.staticCompositionLocalOf<LayerBackdrop?> { null }

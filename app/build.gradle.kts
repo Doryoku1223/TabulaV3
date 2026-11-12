@@ -28,8 +28,8 @@ android {
         applicationId = "com.liangqing.photos"
         minSdk = 31
         targetSdk = 36
-        versionCode = 324
-        versionName = "0.54.76-liangqing"
+        versionCode = 325
+        versionName = "0.54.77-liangqing"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -62,6 +62,9 @@ android {
 }
 
 dependencies {
+    // r427 POC：Kyant0/Backdrop 液态玻璃库（真背景折射/模糊，替换手写 FallbackGlassBox 试点）
+    implementation("io.github.kyant0:backdrop:1.0.4")
+
     // AndroidX Core
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)

@@ -1509,6 +1509,11 @@ fun LabScreen(
                 .padding(horizontal = 20.dp)
         ) {
             Spacer(modifier = Modifier.height(12.dp))
+
+            // r427 POC：Kyant0/Backdrop 库真折射玻璃对比卡（临时实验组件，拍板后移除或全面替换）
+            com.tabula.v3.ui.components.GlassLibraryPocDemo()
+
+            Spacer(modifier = Modifier.height(12.dp))
             
             // 实验室说明
             Text(

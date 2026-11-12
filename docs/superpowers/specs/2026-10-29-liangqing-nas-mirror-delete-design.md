@@ -7984,3 +7984,11 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
   8. ✅ **主题弹窗实底**（r411 弹窗修复附带验证）
 - **留尾**：真机验收中息屏断连（端口刷新常态），主题还原「跟随系统」未执行——App 内一键可回（设置 → 主题模式）。深色 ModeToggle 截图时 tap 序列打到系统无线调试页一次（用户停留界面，注意 force-stop 后重导航）。
 - **结论**：r410–r425 玻璃专项**全部改动真机验收通过**。历史遗留待验只剩：月历下钻/批量完成页/chips/首启页（r412 四项，低频路径）、批量统计页深色（r395 已验过浅色）。
+
+## 427（2026-11-12 早上）r427 / 玻璃库调研+POC：Kyant0/Backdrop 1.0.4 集成成功，dex 红线 FAIL 待拆（325 不出货）
+
+- **用户求外部库** ⇒ GitHub 调研：**Kyant0/Backdrop**（4.6k★，`io.github.kyant0:backdrop`）为首选——真背景折射/模糊（AGSL，API 33+），正是手写 FallbackGlassBox 做不到的。2.0.1 要求 AGP 9.1+（冲突）⇒ **1.0.4 编译通过**（依赖兼容）。
+- **API 考古**（javap Gradle 缓存 jar）：`rememberLayerBackdrop()` + `Modifier.layerBackdrop(bd)`（采样源登记）+ `Modifier.drawBackdrop(bd, shape, effects, highlight, shadow, innerShadow)`（玻璃面板）+ `BackdropEffectScope.blur(radius)/lens(height, amount)`。
+- **POC**（`components/GlassLibraryPoc.kt` 独立文件，挂 LabScreen 顶部）：彩色渐变底+白条纹上叠库版折射玻璃 vs 手写 Canvas 版并排对比。坑：`blur` 顶层函数与 AndroidX `Modifier.blur` 名冲突须 `this.blur(8f)` 显式接收者；`SettingsScreen` 大文件手工 patch 括号错位两次（fun 实际闭合 810 行，误补到 2351）已回滚——**POC 走独立文件零侵入**。
+- **🔴 dex 红线 FAIL**：`AlbumViewScreenKt.AlbumContentView` 256（≥255，超 1）——本轮没改 AlbumViewScreen，涨因=backdrop 依赖 classpath 变化触发 D8 重排。**325 不出货**（红线铁律）。**下一手第一优先**：拆 AlbumContentView（565-1100 行，如把弹窗/Dialog 块抽成私有 @Composable）压回 <255 后出货 325。
+- 工作区状态：依赖+POC 文件+LabScreen 挂载已 commit；GlassControls 的 LocalSettingsBackdrop（r427 早先 patch）保留未用（后续全面替换时用）。
