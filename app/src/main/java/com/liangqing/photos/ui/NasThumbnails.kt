@@ -50,14 +50,11 @@ internal fun RemoteNasThumbnail(
         if (isVideo) {
             frame = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { loadVideoFrame(url, auth, targetPx) }
         } else {
-            // 两级：先取头部出"上半张"当占位，稍后换完整图。只取头部会把大图显示成半张。
+            // r457（用户报障）：去掉「先出上半张」的两级加载（与 QuarantineThumbnail 同修）——
+            // 快速滑动时每格闪变；直接完整图 + ThumbCache 缓存，回滚命中零闪变。
             frame = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                loadImageThumbnail(url, auth, targetPx, prefixOnly = true)
-            }
-            kotlinx.coroutines.delay(300)
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 loadImageThumbnail(url, auth, targetPx, prefixOnly = false)
-            }?.let { frame = it }
+            }
         }
     }
 

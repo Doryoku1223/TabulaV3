@@ -8326,3 +8326,12 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **验证**：GATE PASS **1040/0/0/8**、dex **222**（`DeckGalleryGridKt`，较 r455 基线 223 还降 1）；真机不在线（息屏断连）**目视欠账**——下一手连线补：顶栏三颗小块应透出背后图集区内容的模糊折射。
 - **出货** `两清-r456-顶栏真玻璃-0.54.98.apk`（346/0.54.98）。
 - **iOS 27 剩余 gap**（r451 §7.4）：FilterDock(3) 同款接线 / ⑨ 小玻璃随内容翻明暗 / ⑧ lensing / N7 无障碍 / ⑦ clear 变体 / 滑块极值验证。
+
+## 457（2026-11-13 凌晨）r457 / 用户报障修复：NAS 缩略图「上半张+下半黑」闪变——两级加载撤除，出货 347/0.54.99
+
+- **用户报障**：① 图库-NAS 清单、隔离区瓦片缩略图显示不正常；② 快速滑动 NAS 隔离区（宫格/列表）照片先只显示上半、下半黑再变完整——**要求全 app 排查同类**。
+- **根因**：`loadImageThumbnail` 的**两级加载模式**（`prefixOnly=true` 只取头部 1.5MB 解出「上半张」当占位 → 300ms → 完整图替换）——快速滑动时每格都经历半张闪变。全仓排查：该模式仅 **2 处**（QuarantineScreen.QuarantineThumbnail 隔离区宫格+列表 / NasThumbnails.kt NAS 四格瓦片）；其余 5 处已是 `prefixOnly=false` 或有 preview 兜底（NasDeckCard r44x 先例注释明确「截断 JPEG 解出来就是上半张+下半黑」；NasRowRemoteThumb/AlbumCleanupScopePage 正确；SwipeableViewerOverlay 查看器保留两级——有网格位图 preview 兜底+用户停留场景，1600px prefix 对多数图完整）。
+- **修复**：两处撤两级 → **单级完整图**（`prefixOnly = false` 直接显示；NAS 局域网缩略图 <300ms，`fetchGate(4)` 限流防带宽挤兑，`ThumbCache` 缓存使回滚零闪变）。对齐 NasDeckCard 先例。
+- **真机验证**（小米 14 无线 adb，用户测试现场）：装 347 ✓；隔离区 **2654 项静置全部完整显示**；快速 fling 中间帧 = **干净灰底占位图标，无半张闪变** ✓。⚠️ 滑动意外触发拖选进多选（120ms swipe 门控）——退出正常，非回归。
+- **待定位（如实留白）**：「图库 NAS 清单隔离区瓦片灰封面」——瓦片封面链路正确（`quarantineCoverPath = listing.firstOrNull()`，与页内同排序源 month+path），但瓦片显示灰图而页内第一格是清晰照片 ⇒ 疑似 ① 排序源不一致（count listing vs 页面 listing 缓存时点）或 ② 2654 项里 firstOrNull 恰为灰色照片。下一手：点开页内滚到排序首位比对、或打印 cover path 与页内首格 path 对齐。
+- **出货** `两清-r457-NAS缩略图闪变修复-0.54.99.apk`（347/0.54.99）：GATE PASS **1040/0/0/8**、dex **222**。

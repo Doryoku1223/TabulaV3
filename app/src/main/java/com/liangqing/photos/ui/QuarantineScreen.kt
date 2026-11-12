@@ -371,12 +371,11 @@ private fun QuarantineThumbnail(
         if (isVideo) {
             frame = withContext(Dispatchers.IO) { loadVideoFrame(url, auth, targetPx) }
         } else {
-            // 两级：先取头部出"上半张"当占位（很快），停下 300ms 再换完整图。
-            // 只取头部直接当缩略图会把大图显示成半张（实测），所以第二级必须来。
-            frame = withContext(Dispatchers.IO) { loadImageThumbnail(url, auth, targetPx, prefixOnly = true) }
-            kotlinx.coroutines.delay(300)
-            withContext(Dispatchers.IO) { loadImageThumbnail(url, auth, targetPx, prefixOnly = false) }
-                ?.let { frame = it }
+            // r457（用户报障）：去掉「先出上半张」的两级加载——快速滑动时每格都经历
+            // 「上半张→完整」的闪变，体验差。直接取完整图：NAS 局域网一张缩略图
+            // 通常 <300ms，fetchGate(4) 限流防挤兑；ThumbCache 缓存使回滚命中零闪变。
+            // 与 NasDeckCard r44x 的先例一致（截断 JPEG 解出来就是"上半张+下半黑"）。
+            frame = withContext(Dispatchers.IO) { loadImageThumbnail(url, auth, targetPx, prefixOnly = false) }
         }
         frame?.let(onLoaded)
     }
