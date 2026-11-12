@@ -94,6 +94,12 @@ data class PhysicalLiquidGlassConfig(
     // 避免误伤首页卡片 / 底部胶囊。null = 沿用原判定（小卡片 1f / 大面板 0.06）。
     val highlightScaleOverride: Float? = null,
 
+    // === 填充覆盖（r438）===
+    // 顶栏图标按钮这类 44dp 小方块：全局浅色 fill 只有 0.05，边界全靠边框，
+    // 而 0.50 白边在近白背景上几乎不可见 ⇒ 图标像「浮」着、底框糊成一片。
+    // 给调用方一个显式填充值，小方块才能读成一块白玻璃。null = 用全局规则。
+    val fillAlphaOverride: Float? = null,
+
     // === 高光系统 ===
     // 主反射条
     val primarySpecularIntensity: Float = 0.14f,
@@ -1092,11 +1098,12 @@ private fun FallbackGlassBox(
             // r433（用户 2026-11-12 报「玻璃开/关看不出变化」）：归零后浅色面板只剩细边，
             // 与关闭态的纯白卡片区分太弱。给一层 0.05 的极轻膜 —— 低于 r425 判定白板的
             // 0.13 总白度，但足够让「玻璃片」在渐变底上可感。
-            val glassFillAlpha = if (com.tabula.v3.ui.theme.LocalIsDarkTheme.current) {
-                (config.surfaceAlpha * 0.85f)
-            } else {
-                0.05f
-            }
+            val glassFillAlpha = config.fillAlphaOverride
+                ?: if (com.tabula.v3.ui.theme.LocalIsDarkTheme.current) {
+                    (config.surfaceAlpha * 0.85f)
+                } else {
+                    0.05f
+                }
             Box(modifier = Modifier.drawWithCache {
                 val radius = CornerRadius(config.cornerRadius.toPx())
                 // r411：大面板（设置组等全宽容器，短边 ≥240dp）填白自适应收敛 ——

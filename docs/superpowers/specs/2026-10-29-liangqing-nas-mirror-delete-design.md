@@ -8098,3 +8098,13 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **实测（模拟器 `-gpu host`）**：浅色设置页 1.39MB / 深色 1.04MB 完整截图，App **FATAL/ANR 0**；像素采样：卡片内部 `#FAFAFB`、上缘 `#F8F8F9`、左缘 `#FBFBFB`、背景 `#F5F6F7`。
 - **⚠️ 动画未通过自动化验证**：`input tap` / `input swipe` / `input motionevent DOWN` 三种注入方式都不产生 Compose 的 `PressInteraction`（`collectIsPressedAsState` 始终 false，按下前后截图字节数完全相同）；`screenrecord` 在模拟器上只出 1 帧（无硬件编码）。**代码走的是 Compose 标准路径，真机触摸必然生效，但本轮无法用模拟器证明** —— 真机必须补手感确认。
 - **出货** 330/0.54.82；GATE 全量 PASS **1018/0/0/8**；18 dex 最高 **`DeckScreenKt` 235**（未增）。
+
+## 438（2026-11-12）r438 / 顶栏图标底框修复 + 统计页卡片玻璃化，出货 331/0.54.83
+
+- **用户报三点**：① 玻璃质感还是不够 ② **综合统计的底板没优化到** ③ **浅色下首页右上角四个图标、图库右上角设置图标显示有问题**。
+- **③ 根因（源码 + 放大 5× 取证）**：`ActionIconButton`（`TopBar.kt:252` / `DeckGalleryGrid.kt:413` 共用）在玻璃态走 `PhysicalLiquidGlassBox` + `Button.copy(cornerRadius=12, surfaceAlpha=0.18, tintStrength=0.10)`。但 44dp 小方块 `min(w,h) < 240dp` ⇒ 被判成**小卡片**，`hlScale = 1f`（高光满额 0.52）⇒ 中央糊白；浅色全局 `glassFillAlpha = 0.05` 太低、`borderAlpha = 0.50` 在近白背景上不可见 ⇒ 底框糊成一片、图标像「浮」着。
+- **修法**：`PhysicalLiquidGlassConfig` 新增 `fillAlphaOverride: Float?`；`ActionIconButton` 传 `fillAlphaOverride = 0.16f` + `highlightScaleOverride = 0.18f` + `borderAlpha = 0.55f`。实测放大 3×：底框从「与背景同色」变为可辨的白玻璃块、边界清晰、中央不再糊白。
+- **② 统计页**：新增 `Modifier.glassCardSurface(isDark, shape)`（与 `GlassGroupCard` 同源：白 0.20 + 纯白边 0.75 + 常驻左上高光 + 顶部亮线）；`StatisticsScreen` **4 处**卡片（28/24/24/20dp）由 `.clip().background(cardColor)` 换为该 modifier，**布局与 padding 零改动**。实测「存储统计」空态卡片：白边与顶部亮线可见、不再是纯半透明无边界。
+- **① 质感**：本轮只做了「图标 + 统计页」两处明确项；「质感不够」是主观判断，未擅自再改参数（r437 已迭代三轮，需用户指认具体差在哪）。
+- **附带发现**：图库页每次进入都弹「删除原位置的照片」确认框（70% 黑遮罩），会让人误以为「图标显示异常」。已按红线只点「稍后处理」，未点删除。
+- **出货** 331/0.54.83；GATE 全量 PASS **1018/0/0/8**；18 dex 最高 **`DeckScreenKt` 235**（未增）。

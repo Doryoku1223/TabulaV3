@@ -307,7 +307,12 @@ fun ActionIconButton(
             config = PhysicalLiquidGlassConfig.Button.copy(
                 cornerRadius = 12.dp,
                 surfaceAlpha = 0.18f,
-                tintStrength = 0.10f
+                tintStrength = 0.10f,
+                // r438：44dp 小方块被判成「小卡片」，高光满额 0.52 ⇒ 中央糊白、
+                // 底框边界看不见。收高光 + 提边框 + 显式填充，才读得出一块白玻璃。
+                highlightScaleOverride = 0.18f,
+                borderAlpha = 0.55f,
+                fillAlphaOverride = 0.16f
             ),
             contentAlignment = Alignment.Center
         ) {

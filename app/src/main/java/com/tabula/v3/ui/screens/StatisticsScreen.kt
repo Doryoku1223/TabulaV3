@@ -76,6 +76,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.tabula.v3.ui.components.glassCardSurface
 import androidx.compose.ui.unit.sp
 import com.tabula.v3.data.model.AlbumStorageInfo
 import com.tabula.v3.data.model.ReleasableEstimate
@@ -235,8 +236,10 @@ fun StatisticsScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(28.dp))
-                        .background(cardColor)
+                        .glassCardSurface(
+                            com.tabula.v3.ui.theme.LocalIsDarkTheme.current,
+                            RoundedCornerShape(28.dp)
+                    )
                         .padding(28.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -408,8 +411,10 @@ fun StatisticsScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(24.dp))
-                            .background(cardColor)
+                            .glassCardSurface(
+                                com.tabula.v3.ui.theme.LocalIsDarkTheme.current,
+                                RoundedCornerShape(24.dp)
+                        )
                     ) {
                         scanResult.albumStorageList.forEachIndexed { index, album ->
                             AlbumStorageRow(
@@ -645,8 +650,10 @@ private fun StorageOpportunityCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(cardColor)
+            .glassCardSurface(
+                com.tabula.v3.ui.theme.LocalIsDarkTheme.current,
+                RoundedCornerShape(24.dp)
+        )
             .padding(16.dp)
     ) {
         // 标题行：左「可释放空间」+ 估算 chip；右弱化说明，与大数字同基线。
@@ -845,8 +852,10 @@ private fun StorageInfoItem(
 ) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(cardColor)
+            .glassCardSurface(
+                com.tabula.v3.ui.theme.LocalIsDarkTheme.current,
+                RoundedCornerShape(20.dp)
+        )
             .padding(16.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {

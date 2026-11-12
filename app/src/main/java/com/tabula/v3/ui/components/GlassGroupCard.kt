@@ -21,7 +21,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
@@ -34,6 +36,51 @@ import androidx.compose.ui.unit.dp
  * 由它上报 press / release，卡片再 `collectIsPressedAsState()` 读取。
  */
 val LocalGroupPressSource = staticCompositionLocalOf<MutableInteractionSource?> { null }
+
+/**
+ * 展示型玻璃卡片表面（r438）：给综合统计这类「不需要按压」的卡片复用同一套材质。
+ *
+ * 与 [GlassGroupCard] 同源：白 0.20 填充 + 纯白边 + 常驻左上高光 + 顶部亮线。
+ * 用法：替换原来的 `.clip(shape).background(cardColor)` 一行即可，**不动布局与 padding**。
+ */
+@Composable
+fun Modifier.glassCardSurface(isDark: Boolean, shape: Shape): Modifier = this
+    .clip(shape)
+    .background(
+        if (isDark) lqCardColor(isDark) else Color.White.copy(alpha = 0.20f),
+        shape
+    )
+    .border(
+        width = 1.dp,
+        color = Color.White.copy(alpha = if (isDark) 0.22f else 0.75f),
+        shape = shape
+    )
+    .drawWithContent {
+        val w = size.width
+        val h = size.height
+        drawRect(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = if (isDark) 0.06f else 0.10f),
+                    Color.Transparent
+                ),
+                center = Offset(w * 0.22f, h * 0.06f),
+                radius = maxOf(w, h) * 0.95f
+            )
+        )
+        drawRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = if (isDark) 0.10f else 0.28f),
+                    Color.Transparent
+                ),
+                startY = 0f,
+                endY = 2.dp.toPx()
+            ),
+            size = Size(w, 2.dp.toPx())
+        )
+        drawContent()
+    }
 
 /**
  * 设置分组的玻璃底框（r437）。
@@ -53,15 +100,18 @@ val LocalGroupPressSource = staticCompositionLocalOf<MutableInteractionSource?> 
 fun GlassGroupCard(
     isDark: Boolean,
     modifier: Modifier = Modifier,
+    cornerRadius: Dp = 20.dp,
+    // 展示型卡片（综合统计等）不需要按压反馈，传 false 即可复用同一套材质
+    enablePress: Boolean = true,
     content: @Composable () -> Unit
 ) {
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(cornerRadius)
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
 
     // spring(0.5, 300)：0.5 阻尼 → 有回弹，和上游 LiquidButton 一致
     val progress by animateFloatAsState(
-        targetValue = if (pressed) 1f else 0f,
+        targetValue = if (enablePress && pressed) 1f else 0f,
         animationSpec = spring(
             dampingRatio = 0.5f,
             stiffness = 300f,
