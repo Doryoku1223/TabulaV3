@@ -8370,3 +8370,24 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **N7①②（降透明度/增强对比度）不做**：Android 无标准系统开关（iOS 专有）——等价物已存在（实验室玻璃强度滑块本身就是手动降透明度/升着色手段），记 spec 说明即可，不造伪检测。
 - **⑧ lensing 边缘折射推迟**：排查发现 PhysicalLiquidGlass.kt 的 AGSL shader（LIQUID_GLASS_SURFACE_SHADER，SDF/法线/菲涅尔/环带折射/色散全套数学）**不采样内容纹理**（输出表面合成色）——真 lensing 需 shader 手术加 `uniform shader uBackdrop` + UV 折射采样 + BackdropGlassSurface 接 RuntimeShader 管线（capability-gate，API 33+）。**夜间无人值守不做 shader 手术**（AGSL 编译错误运行时才爆、真机不在线），排白天用户在场轮。
 - **出货** `两清-r461-减弱动态适配-0.55.3.apk`（351/0.55.3）：GATE PASS **1040/0/0/8**、dex **222**。真机验证方法：开发者选项把三个动画缩放调 0 → 首页「卡片/图库」切换滑块应瞬时跳变（无弹性）。
+
+## 462（2026-11-13 凌晨）r462 / iOS 27 专项⑤：⑦ clear 变体设计（查看器浮层）——docs only，动前需拍板
+
+- **用户指令**「完全对齐 iOS 27」+ r451 gap ⑦。**为什么只出设计**：查看器（SwipeableViewerOverlay）是核心浏览界面 + 真机不在线无法目视 + 观感影响大 ⇒ 夜间不出代码，设计待用户拍板（SKILL：拿不准先问；凌晨 AskUserQuestion 会吵醒用户）。
+- **现状（四类浮层实测代码）**：
+  1. 顶部页码条：黑 0.4→透明渐变（:708）
+  2. 处置手势提示胶囊：tint 0.85（:750 附近，上滑删除/下滑归类淡入）
+  3. ViewerActionPill 操作胶囊：`0xFF141416` @ 62%（:874）
+  4. 照片底部元数据：黑渐变 + 白字（SwipeableImagePage 内，日期/地点/大小）
+- **clear 变体设计**（iOS 27 clear 语义：几乎无 tint/blur 轻微 + 亮底 35% 暗化层〔N10 唯一官方数字〕）：
+  | 浮层 | 现状 | clear 方案 | 风险 |
+  |---|---|---|---|
+  | 顶部页码条 | 黑渐变 0.4 | clear 玻璃（blur 12dp + 黑 0.35 暗化 + 白字）——背后是照片，`Pager` 根挂 `recordBackdrop` | 低（面积小） |
+  | 处置提示胶囊 | tint 0.85 | **维持现状**（强调浮层，0.85 是警示语义，clear 会削弱） | — |
+  | 操作胶囊 ×n | 0x141416@62% | clear 同款（blur 12dp + 0.35 黑） | 中（胶囊小，折射可能显脏——r400 弹层教训） |
+  | 底部元数据 | 黑渐变+白字 | clear 玻璃（同页码条）——iOS Photos 即此形态 | 中（功能性文字，可读性必须真机验） |
+- **实现面**：Pager 照片根挂 `recordBackdrop(viewerLayer)`（满屏照片层）；页码条/元数据条换 `BackdropGlassSurface(viewerLayer, blur 12dp, tint Black@0.35, 无暗边——N10)`；操作胶囊试点同款小面积。
+- **寄存器**：`SwipeableViewerOverlayKt` 现状未量（1687 行），接线后必查 <255。
+- **验收判据（拍板后真机）**：① 明亮照片上页码/元数据文字仍清晰（35% 暗化兜底）② 深色照片上不刺眼 ③ 翻页时玻璃跟随（layer 自动更新）④ FATAL/ANR 0。
+- **拍板选项**：A 全做（页码+操作胶囊+元数据）/ B 只做页码条（最小试点）/ C 不做（维持渐变）。**等用户回复，夜间不代选。**
+- 零代码 / 零版本。
