@@ -8421,3 +8421,12 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **✅ 已对齐（扫描实锤）**：Dynamic Type（LqFont 全 sp、无 dp 字号字面量）、Predictive Back（容器接入）、触感（35 文件）、底部浮动胶囊（iOS 26+ tab bar 对应）、语义色主体（LqColor+token，残留 14 处品牌色量小）。
 - **gap ×7（进夜间队列，本报告只审计不动代码）**：G1 Reduce Motion 全局化（54 处 spring 只 1 处适配，分批推进）→ G3 VoiceOver 5 处 null 逐个判定 → G2 QuickActionButton 32dp 触控区核对 → G4 N8 滚动边缘（设计先行）→ G5 Sheets detents 核对 → G6 玻璃残留调用点铺开（r456 模式延续）→ G7 N7①②（平台限制维持）。
 - **排序建议**：G3（半小时零风险）→ G2 → G1 分批 → G4 设计 → G5/G6。零代码 / 零版本。
+
+## 472（2026-11-13 凌晨）r472 / HIG G1 第一批：Reduce Motion 基础设施 + MediaBrowser 首接，出货 353/0.55.5
+
+- **接 HIG 审计 G1**（54 处 spring 只 1 处适配）：新增 `components/ReduceMotion.kt`——`rememberReduceMotion()`（系统动画缩放全关判定：`ANIMATOR_DURATION_SCALE == 0 && TRANSITION_ANIMATION_SCALE == 0`，进程内 remember 一次）。
+- **统一入口**：ModeToggle 的 r461 内联读改调 `rememberReduceMotion()`（行为同）。
+- **首接**：`MediaBrowser`（四清单+图库共用高频列表）选中缩放 spring → `if (reduceMotion) snap() else spring(...)`；`reduceMotion` 提升到函数级（items 内 54 格共用一次读取，避免逐 item binder 调用）。
+- **出货** `两清-r472-减弱动态基础与首批-0.55.5.apk`（353/0.55.5）：GATE PASS **1048/0/0/8**、dex **222**。
+- **真机验证方法（需用户配合）**：开发者选项把三个动画缩放调 0 → 进任一 NAS 清单勾选照片：格子缩放**瞬时**（无弹性）；还原后弹性恢复。
+- **G1 剩余批次**：~52 处 spring 分批接（每轮一个文件簇：CategorizedAlbumsView / DeckScreen / AlbumViewScreen / 转场动画……），`rememberReduceMotion()` 已就绪。

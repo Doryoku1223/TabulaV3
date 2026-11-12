@@ -73,6 +73,7 @@ import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.util.DragSelectPathState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
+import com.tabula.v3.ui.components.rememberReduceMotion
 import com.tabula.v3.ui.theme.LqColor
 
 private val EDGE_SCROLL_ZONE = 64.dp
@@ -161,6 +162,8 @@ fun MediaBrowser(
 
     // 手势协程里要读最新的回调与清单，但**不能**把它们（尤其 selectionMode）当 pointerInput 的 key：
     // 长按刚把 selectionMode 置真时重启协程，这一次手势就断了 —— 拖选恰好从第一下开始失效。
+    // r472 / iOS 27 N7③：减弱动态（系统动画缩放全关）——函数级读一次，items 内共用。
+    val reduceMotion = rememberReduceMotion()
     val currentItems by rememberUpdatedState(items)
     val selectState by rememberUpdatedState(onSelect)
     val deselectState by rememberUpdatedState(onDeselect)
@@ -309,12 +312,17 @@ fun MediaBrowser(
                     val isSelected = item.id in selected
                     // 选中态三件套与相册页宫格（ImageGridItem）完全一致：
                     // ① 勾选时格子缩小到 0.85（spring 弹性动画）② 选中遮罩 ③ 左上圆形勾选。
+                    // r472 / iOS 27 N7③：系统减弱动态（动画缩放全关）⇒ 选中缩放瞬时（无弹性）。
                     val selectionScale by androidx.compose.animation.core.animateFloatAsState(
                         targetValue = if (isSelected) 0.85f else 1f,
-                        animationSpec = androidx.compose.animation.core.spring(
-                            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy,
-                            stiffness = androidx.compose.animation.core.Spring.StiffnessLow
-                        ),
+                        animationSpec = if (reduceMotion) {
+                            androidx.compose.animation.core.snap()
+                        } else {
+                            androidx.compose.animation.core.spring(
+                                dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy,
+                                stiffness = androidx.compose.animation.core.Spring.StiffnessLow
+                            )
+                        },
                         label = "gridSelectionScale"
                     )
                     // 格子的根坐标：点开查看器时回传，入场动画从这张卡片展开。

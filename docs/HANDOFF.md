@@ -1,5 +1,13 @@
 # 两清（LiangQing）交接文档
 
+## ✅ r472 本轮（2026-11-13 凌晨，**HIG G1 第一批：Reduce Motion 基础设施 + MediaBrowser 首接 · 出货 353/0.55.5**）
+
+**当前真相源（当场重量）**：`versionCode = 353` / `0.55.5-liangqing`；GATE **1048/0/0/8**；dex 最高 **222**；APK `两清-r472-减弱动态基础与首批-0.55.5.apk`。**本段以下轮次均为历史快照。**
+
+**改动**（接 HIG 审计 G1，54 处 spring 只 1 处适配的第一批）：新增 `components/ReduceMotion.kt`（`rememberReduceMotion()`：系统动画缩放全关判定，进程内一次）；ModeToggle 统一入口；**MediaBrowser 选中缩放首接**（`if (reduceMotion) snap() else spring(...)`，函数级读一次 items 共用）。
+**真机验证（需用户配合）**：开发者选项动画缩放全 0 → NAS 清单勾选格子瞬时缩放。
+**G1 剩余**：~52 处 spring 分批（CategorizedAlbumsView/DeckScreen/AlbumViewScreen/转场……`rememberReduceMotion()` 已就绪）。详 spec 472。
+
 ## ✅ r465 本轮（2026-11-13 凌晨，**清理轮：.shots 一次性产物 5.0G→670M · 零代码**）
 
 **用户指令含「清理无用文件（APK 旧包不删）」**⇒ `.shots`（gitignore 内临时产物）清理：实验对照 APK ×9（~620MB，bisect/实验结论已入 spec）、历史 dex dump ~3.6G（r274_dex 885M/dex 文本 ×7/各 dexchk 解包——寄存器检查一次性产物，每轮重新生成）、pull 真机 db 取证 ~48M（r453 结论已入 spec）、`bd` AAR 解包。**保留**：截图 PNG 历史证据 ×1277、spec 引用实锤截图。**例行提醒入库：dexdump/对照包类实验产物用完即删。**

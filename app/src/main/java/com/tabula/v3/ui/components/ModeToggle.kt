@@ -114,11 +114,7 @@ fun ModeToggle(
 
     // r461 / iOS 27 N7③「减弱动态效果」：系统动画缩放全关（无障碍/开发者选项常见）
     // ⇒ 滑块弹性动画换成瞬时 snap，与 iOS「Reduce Motion 关闭弹性」同语义。
-    val reduceMotion = remember {
-        val r = context.contentResolver
-        android.provider.Settings.Global.getFloat(r, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f &&
-            android.provider.Settings.Global.getFloat(r, android.provider.Settings.Global.TRANSITION_ANIMATION_SCALE, 1f) == 0f
-    }
+    val reduceMotion = com.tabula.v3.ui.components.rememberReduceMotion()
     val offsetX by animateDpAsState(
         targetValue = if (isAlbumMode) segmentWidth else 0.dp,
         animationSpec = if (reduceMotion) {
