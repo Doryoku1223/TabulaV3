@@ -8398,3 +8398,14 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **TDD +8 条 `GlassIntensityMappingTest`**：锚点钉死——**默认档 50 浅色 = 0.08（r450 真机验收过的通透度，不许漂）**、50 深色 = 0.10、0 = ultra clear 0.03、100 = fully tinted 0.34、coerce 边界、默认档两侧线性无跳变、N11 色相翻转不改 alpha、未判定原样返回。
 - **两坑**：① `--tests` 单类过滤失效跑全量（r99 坑再现）⇒ 失败详情从 test-results XML 解析；② **Compose sRGB Color 构造时 alpha 量化到 8bit**（0.08f → 20/255 = 0.078431375）⇒ 断言不锚字面量、用「与 base.alpha 一致」相对断言；③ 源码护栏 grep 字符串被重构搬走（`glassMix(` → `glassTintAlpha(`）⇒ 护栏随重构更新（意图不变）。
 - **出货** `两清-r458-FilterDock真玻璃-0.55.0.apk` 已被覆盖为 `两清-r464-强度映射抽测-0.55.4.apk`（352/0.55.4）：GATE PASS **1048/0/0/8**（+8 新锚点测试）、dex **222**。
+
+## 465（2026-11-13 凌晨）r465 / 清理轮：`.shots` 一次性产物清理 5.0G → 670M（零代码）
+
+- **用户指令含「清理无用文件（APK 旧包不删）」**⇒ 清理 gitignore 内的 `.shots`（临时产物目录）：
+  - **实验对照 APK ×9**（r379_control bisect 包 / r403_nobg·noblur 实验包 / r451-r455 probe 包，~620MB）——实验结论已入 spec（r402/r403/r451-r455），可随时重编；
+  - **历史 dex dump**：`r274_dex`(885M)/`dex4-9.txt`(224M×6)/`r302_dex`/`dexchk0-9` 解包目录/`dex258` 等（~3.6G）——寄存器检查一次性产物，`lq_ship` 每轮重新生成；
+  - **pull 的真机数据库取证**（r453_nas_cache.db / r453_index.db / phone_hash_cache.xml，~48M）——r453 结论已入 spec；
+  - **`bd` AAR 解包**（r427 API 考古产物）。
+- **保留**：截图 PNG（1277 张历史证据）/ 关键 XML dump / spec 引用的实锤截图（r404_s2_page2 等）。
+- **成果**：`.shots` 5.0G → **670M**（-4.3G）。工作区 gitignore 内零仓库影响、工作区仍干净。
+- **例行提醒入库**：dexdump/对照包类实验产物**用完即删**（本轮已养成习惯的产物存量清理从 r465 开始做一次性的）。
