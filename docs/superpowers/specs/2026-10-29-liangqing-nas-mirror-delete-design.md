@@ -8205,3 +8205,10 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **踩坑**：① 当前 Compose 无 `DrawScope.drawLayer`，`GraphicsLayer` 路线编译不过 ⇒ 改嵌套 `graphicsLayer`；② Compose 的 `renderEffect` 要 `asComposeRenderEffect()`；③ demo 用硬编码 `fontSize` 触发 `FontSizeTokenTest` 失败（1018/1/0/8）⇒ 改 `LqFont` 档位后恢复 1018/0/0/8。
 - **出货** 337/0.54.89；GATE 全量 PASS **1018/0/0/8**；dex 最高 **235** 未增（新组件未推高）。
 - **未做**：尚未替换设置页的 `GlassGroupCard` —— 真实集成需按卡片在页面中的位置**偏移绘制背景**（`IosLiquidGlass` 要求背景与玻璃同尺寸），且 ColorOS 风险未验；先用实验室 demo 对照，真机确认后再换。
+
+## 445（2026-11-12）r445 / 移除实验室 Liquid Glass demo 卡 + 交接，出货 338/0.54.90
+
+- **用户**：「不要实验室里面的那个 demo 卡，然后更新交接文档，我要切换 agent 了」。
+- **改动**：删 `IosLiquidGlassDemo.kt`；`LabScreen` 里的挂载调用换成一行注释。**组件本身保留**（`ui/components/liquidglass/IosLiquidGlass.kt`），集成方式见 `docs/IOS-LIQUID-GLASS.md`。
+- **出货** 338/0.54.90；GATE 全量 PASS **1018/0/0/8**；dex 最高 **235** 未增。
+- **交接重点见 HANDOFF 文首 r445 快照**。
