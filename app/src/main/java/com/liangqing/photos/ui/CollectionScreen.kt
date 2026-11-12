@@ -67,6 +67,8 @@ import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.theme.LqFont
 import java.time.Instant
 import java.time.ZoneId
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import com.tabula.v3.ui.components.liquidglass.recordBackdrop
 import com.tabula.v3.ui.theme.LqColor
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -606,6 +608,10 @@ fun CollectionScreen(
 
         notice?.invoke()
 
+        // r458：FilterDock 真 backdrop 玻璃的内容采样层——挂在下方 MediaBrowser 上
+        //（Dock 在其外，不自我采样）。
+        val contentLayer = rememberGraphicsLayer()
+
         when {
             entries.isEmpty() -> Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
                 // 空态统一（U4）：图标圆底 + 描述，与回收站/相册详情同一观感。
@@ -650,7 +656,7 @@ fun CollectionScreen(
                 tileColor = cardColor,
                 textColor = textColor,
                 secondaryTextColor = secondaryTextColor,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().recordBackdrop(contentLayer),
                 onRefresh = onRefresh,
                 refreshing = refreshing
             ) { item, thumbModifier ->
@@ -665,6 +671,7 @@ fun CollectionScreen(
                     CollectionFilters.availableYears(entries.mapNotNull { it.timeMillis })
                 }
                 FilterDock(
+                    backdropLayer = contentLayer,
                     activeCount = listOf(
                         filter.kind != MediaFilter.ALL,
                         filter.size != SizeBucket.ALL,

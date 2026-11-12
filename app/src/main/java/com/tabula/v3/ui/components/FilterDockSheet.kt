@@ -200,7 +200,10 @@ fun FilterDock(
     modifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.colorScheme.surface,
     textColor: Color = MaterialTheme.colorScheme.onSurface,
-    secondaryTextColor: Color = LqColor.secondaryText()
+    secondaryTextColor: Color = LqColor.secondaryText(),
+    // r458：传入已录制的内容层时走真 backdrop 玻璃（iOS 27 对标⑤铺开）；
+    // null 时保持 AdaptiveGlass 手写版（原观感零变化）。
+    backdropLayer: androidx.compose.ui.graphics.layer.GraphicsLayer? = null
 ) {
     var open by remember { mutableStateOf(false) }
     val isDarkTheme = LocalIsDarkTheme.current
@@ -232,6 +235,50 @@ fun FilterDock(
         )
     }
     val dockText = LqColor.primaryText(isDarkTheme)
+    if (backdropLayer != null && LocalLiquidGlassEnabled.current) {
+        // r458：真 backdrop 玻璃（iOS 27 对标⑤）——采样背后内容，与 ModeToggle 同套参数。
+        com.tabula.v3.ui.components.liquidglass.BackdropGlassSurface(
+            layer = backdropLayer,
+            modifier = modifier
+                .shadow(
+                    elevation = if (isDarkTheme) 6.dp else 12.dp,
+                    shape = RoundedCornerShape(100),
+                    spotColor = Color.Black.copy(alpha = if (isDarkTheme) 0.30f else 0.15f),
+                    ambientColor = Color.Black.copy(alpha = if (isDarkTheme) 0.18f else 0.09f)
+                ),
+            shape = RoundedCornerShape(100),
+            blurRadius = 26.dp,
+            tint = if (isDarkTheme) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.08f),
+            borderColor = Color.White.copy(alpha = 0.70f),
+            borderWidth = 0.8.dp,
+            darkEdgeColor = Color.Black.copy(alpha = 0.22f),
+            darkEdgeWidth = 1.8.dp
+        ) {
+            Row(
+                Modifier
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) { open = true }
+                    .padding(horizontal = 18.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    Icons.Outlined.Tune,
+                    contentDescription = null,
+                    tint = dockText,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    if (activeCount > 0) "筛选 · $activeCount" else "筛选",
+                    fontSize = LqFont.Body,
+                    color = dockText,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+        }
+    } else {
     AdaptiveGlass(
         modifier = modifier
             .shadow(
@@ -274,6 +321,7 @@ fun FilterDock(
             )
         }
     }
+    } // r458 else（AdaptiveGlass 手写版）闭合
     if (open) {
         FilterSheetPanel(
             sections = sections,

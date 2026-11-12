@@ -164,6 +164,8 @@ import com.tabula.v3.ui.util.gridDragHandlerString
 import com.tabula.v3.ui.util.gridDragHandlerLongPress
 import com.tabula.v3.ui.util.HapticFeedback
 import com.tabula.v3.ui.util.ItemBounds
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import com.tabula.v3.ui.components.liquidglass.recordBackdrop
 import com.tabula.v3.ui.theme.LqColor
 
 /**
@@ -1093,6 +1095,11 @@ private fun AlbumContentView(
                 timelineMonth != null
             ).count { it }
 
+            // r458：FilterDock 真 backdrop 玻璃的内容采样层——列表/宫格各一层，
+            // 挂在各自内容组件上（Dock 在其外，不自我采样）。
+            val listLayer = rememberGraphicsLayer()
+            val gridLayer = rememberGraphicsLayer()
+
             val navBarInsets = WindowInsets.navigationBars
             val navBarHeight = with(LocalDensity.current) { navBarInsets.getBottom(this).toDp() }
 
@@ -1119,6 +1126,7 @@ private fun AlbumContentView(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier
                         .fillMaxSize()
+                        .recordBackdrop(listLayer)
                         .gridDragHandlerString(
                         dragSelectState,
                         isSelectionMode = isSelectionMode,
@@ -1205,6 +1213,7 @@ private fun AlbumContentView(
                 // 之前列表分支没有挂 Dock，用户实锤「列表模式没有筛选功能」。
                 if (!isSelectionMode) {
                     FilterDock(
+                        backdropLayer = listLayer,
                         activeCount = dockActiveCount,
                         sections = dockSections,
                         resultLine = "结果 ${sortedImages.size} 张 · 原共 ${images.size} 张",
@@ -1227,7 +1236,7 @@ private fun AlbumContentView(
             com.tabula.v3.ui.components.PullRefreshGrid(
                 refreshing = refreshing,
                 onRefresh = { onRefresh?.invoke() },
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize().recordBackdrop(gridLayer)
             ) {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(gridColumns),
@@ -1378,6 +1387,7 @@ private fun AlbumContentView(
             // r278（方案五）：底部筛选 Dock——多选模式让位给批量操作栏。
             if (!isSelectionMode) {
                 FilterDock(
+                    backdropLayer = gridLayer,
                     activeCount = dockActiveCount,
                     sections = dockSections,
                     resultLine = "结果 ${sortedImages.size} 张 · 原共 ${images.size} 张",

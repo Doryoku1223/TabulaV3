@@ -8335,3 +8335,13 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **真机验证**（小米 14 无线 adb，用户测试现场）：装 347 ✓；隔离区 **2654 项静置全部完整显示**；快速 fling 中间帧 = **干净灰底占位图标，无半张闪变** ✓。⚠️ 滑动意外触发拖选进多选（120ms swipe 门控）——退出正常，非回归。
 - **待定位（如实留白）**：「图库 NAS 清单隔离区瓦片灰封面」——瓦片封面链路正确（`quarantineCoverPath = listing.firstOrNull()`，与页内同排序源 month+path），但瓦片显示灰图而页内第一格是清晰照片 ⇒ 疑似 ① 排序源不一致（count listing vs 页面 listing 缓存时点）或 ② 2654 项里 firstOrNull 恰为灰色照片。下一手：点开页内滚到排序首位比对、或打印 cover path 与页内首格 path 对齐。
 - **出货** `两清-r457-NAS缩略图闪变修复-0.54.99.apk`（347/0.54.99）：GATE PASS **1040/0/0/8**、dex **222**。
+
+## 458（2026-11-13 凌晨）r458 / iOS 27 专项②：FilterDock(3 处) 接真 backdrop 玻璃，出货 348/0.55.0
+
+- **接 r451 gap ⑤ 第二刀**：`FilterDock`（图库 NAS 清单区 / 相册浏览列表 / 相册浏览宫格，3 处调用）加 `backdropLayer: GraphicsLayer?` 参数——非 null 且玻璃开时走 `BackdropGlassSurface`（blur 26dp / N4 暗边 / specular，胶囊 RoundedCornerShape(100)，与 ModeToggle 同套）；null 走 AdaptiveGlass 手写版（r417 深色对比观感保留）。
+- **各页内容层登记**（`recordBackdrop` 挂内容组件、Dock 在其外不自我采样）：
+  - CollectionScreen（NAS 四清单+隔离区共用）：`contentLayer` 挂 `MediaBrowser`（网格分支），Dock 只在该分支出现 ⇒ 无空态采样问题；
+  - AlbumViewScreen 列表：`listLayer` 挂 LazyColumn；宫格：`gridLayer` 挂 PullRefreshGrid。
+- **坑**：python 多锚点脚本中途 assert 失败 ⇒ 已执行的 replace 全部丢失（write_text 在尾部）——**多步补丁必须逐个落盘或全程无 assert 中断**；`} else {` 行重复问题再现一次（抓准缩进后修）。
+- **出货** `两清-r458-FilterDock真玻璃-0.55.0.apk`（348/**0.55.0**，小版本号进位）。GATE PASS **1040/0/0/8**、dex **222**。
+- **目视欠账**：真机息屏断连未验——下一手连线验三处 Dock 采样效果（预期：胶囊透出背后列表内容的模糊折射）。

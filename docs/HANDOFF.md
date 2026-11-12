@@ -1,6 +1,14 @@
 # 两清（LiangQing）交接文档
 
-## ✅ r457 本轮（2026-11-13 凌晨，**用户报障：NAS 缩略图「上半张+下半黑」闪变修复 · 出货 347/0.54.99**）
+## ✅ r458 本轮（2026-11-13 凌晨，**iOS 27 专项②：FilterDock×3 接真 backdrop 玻璃 · 出货 348/0.55.0**）
+
+**当前真相源（当场重量）**：`versionCode = 348` / `0.55.0-liangqing`；GATE **1040/0/0/8**；dex 最高 **222**（`DeckGalleryGridKt`）；APK `两清-r458-FilterDock真玻璃-0.55.0.apk`。**本段以下轮次均为历史快照。**
+
+**改动**（接 r451 gap ⑤ 第二刀）：`FilterDock` 加 `backdropLayer` 参数——真玻璃分支（BackdropGlassSurface blur26/N4/胶囊）+ 各页内容层登记（CollectionScreen contentLayer 挂 MediaBrowser；AlbumViewScreen listLayer 挂 LazyColumn、gridLayer 挂 PullRefreshGrid；Dock 在其外不自我采样）。null 走 AdaptiveGlass 手写版原观感。
+**坑**：python 多锚点脚本中途 assert 失败=已执行 replace 全丢（write_text 在尾部）——多步补丁逐个落盘。
+**目视欠账**：真机息屏断连，三处 Dock 采样效果待连线验证。详 spec 458。
+
+## ✅ r457 上一轮（2026-11-13 凌晨，**用户报障：NAS 缩略图「上半张+下半黑」闪变修复 · 出货 347/0.54.99**）
 
 **当前真相源（当场重量）**：`versionCode = 347` / `0.54.99-liangqing`；GATE **1040/0/0/8**；dex 最高 **222**（`DeckGalleryGridKt`）；APK `两清-r457-NAS缩略图闪变修复-0.54.99.apk`。**本段以下轮次均为历史快照。**
 
