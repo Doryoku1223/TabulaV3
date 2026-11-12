@@ -8391,3 +8391,10 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **验收判据（拍板后真机）**：① 明亮照片上页码/元数据文字仍清晰（35% 暗化兜底）② 深色照片上不刺眼 ③ 翻页时玻璃跟随（layer 自动更新）④ FATAL/ANR 0。
 - **拍板选项**：A 全做（页码+操作胶囊+元数据）/ B 只做页码条（最小试点）/ C 不做（维持渐变）。**等用户回复，夜间不代选。**
 - 零代码 / 零版本。
+
+## 464（2026-11-13 凌晨）r464 / r451 留白补齐：玻璃强度映射抽离 + 锚点单测，出货 352/0.55.4
+
+- **接 r451 留白「滑块极值/分段映射未验」的代码侧**：`glassMix` 与分段映射从 ModeToggle（private）抽到新文件 `components/GlassIntensityMapping.kt`（internal 纯函数）：`glassIntensityNormalized`（0..100 → 0..1 coerce）/ `glassTintAlpha`（分段+深色补偿）/ `glassDarkEdgeAlpha` / `glassBrightEdgeAlpha` / `glassHighlightTopAlpha` / `glassAdaptiveTint`（r460 的 N11 翻明暗）。ModeToggle 改为调用（行为零变化）。
+- **TDD +8 条 `GlassIntensityMappingTest`**：锚点钉死——**默认档 50 浅色 = 0.08（r450 真机验收过的通透度，不许漂）**、50 深色 = 0.10、0 = ultra clear 0.03、100 = fully tinted 0.34、coerce 边界、默认档两侧线性无跳变、N11 色相翻转不改 alpha、未判定原样返回。
+- **两坑**：① `--tests` 单类过滤失效跑全量（r99 坑再现）⇒ 失败详情从 test-results XML 解析；② **Compose sRGB Color 构造时 alpha 量化到 8bit**（0.08f → 20/255 = 0.078431375）⇒ 断言不锚字面量、用「与 base.alpha 一致」相对断言；③ 源码护栏 grep 字符串被重构搬走（`glassMix(` → `glassTintAlpha(`）⇒ 护栏随重构更新（意图不变）。
+- **出货** `两清-r458-FilterDock真玻璃-0.55.0.apk` 已被覆盖为 `两清-r464-强度映射抽测-0.55.4.apk`（352/0.55.4）：GATE PASS **1048/0/0/8**（+8 新锚点测试）、dex **222**。

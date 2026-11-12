@@ -31,10 +31,6 @@ import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.util.HapticFeedback
 
-/** r451：玻璃强度线性插值（t 已归一到 0..1）。 */
-private fun glassMix(start: Float, end: Float, t: Float): Float =
-    start + (end - start) * t.coerceIn(0f, 1f)
-
 /**
  * 模式切换器组件
  *
@@ -68,16 +64,10 @@ fun ModeToggle(
 
     // r451 / iOS 27：分段映射保证**默认档（50）正好落在 r450 真机验收过的 0.08/0.10 通透度**，
     // 只叠加 N3 更强扩散 + N4 暗化边缘/更亮高光；滑块右端才逐步走向 fully tinted（0.34）。
-    val tintAlpha = (if (intensity <= 0.5f) {
-        glassMix(0.03f, 0.08f, intensity / 0.5f)
-    } else {
-        glassMix(0.08f, 0.34f, (intensity - 0.5f) / 0.5f)
-    }) + if (isDarkTheme) 0.02f else 0f
-    val darkEdgeAlpha = glassMix(0.10f, 0.34f, intensity)
-    val brightEdgeAlpha = if (isDarkTheme) glassMix(0.35f, 0.60f, intensity)
-    else glassMix(0.55f, 0.85f, intensity)
-    val highlightTopAlpha = if (isDarkTheme) glassMix(0.10f, 0.28f, intensity)
-    else glassMix(0.45f, 0.85f, intensity)
+    val tintAlpha = glassTintAlpha(intensity, isDarkTheme)
+    val darkEdgeAlpha = glassDarkEdgeAlpha(intensity)
+    val brightEdgeAlpha = glassBrightEdgeAlpha(intensity, isDarkTheme)
+    val highlightTopAlpha = glassHighlightTopAlpha(intensity, isDarkTheme)
 
     // 容器背景色：iOS 风格 - 高透明度，让背景内容透过来
     // r417：深色原 18% 白 + 高光/边框全透明 ⇒ 胶囊轮廓在深色底上消失（用户报「夜间不清楚」同族），

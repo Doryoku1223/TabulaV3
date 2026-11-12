@@ -72,7 +72,7 @@ class Ios27GlassMaterialTest {
         assertTrue("设置页缺少强度滑块，或滑块没跟着总闸禁用",
             settings.contains("StyledSlider(") && settings.contains("enabled = liquidGlassLabEnabled"))
         assertTrue("ModeToggle 未读强度 ⇒ 滑块只改数字不改观感",
-            toggle.contains("LocalLiquidGlassIntensity.current") && toggle.contains("glassMix("))
+            toggle.contains("LocalLiquidGlassIntensity.current") && toggle.contains("glassTintAlpha("))
     }
 
     @Test
