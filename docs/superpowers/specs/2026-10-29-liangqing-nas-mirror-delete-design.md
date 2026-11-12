@@ -8025,3 +8025,13 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **GitHub 资产**：`Kyant0/AndroidLiquidGlass`（4.6k★，2.0.1，官方 FAQ/教程）、`MeyouOSS/AndroidLiquidGlass`（alpha 分支，SDK33 守卫示例）、`hamen/compose_skill`（MIT）、`new-silvermoon/awesome-android-agent-skills`（Apache-2.0，17 技能）。安装 `compose-agent` / `android-emulator-skill` / `compose-performance-audit` 到 `.workbuddy/skills/`（附 LICENSE，安全审查无恶意指令）；新增 `docs/LIQUID-GLASS-UPSTREAM.md`（正确用法/崩溃红线/版本 1.0.4→2.0.1 不兼容/重启库路线强制流程）。
 - **出货**：327/0.54.79；GATE 全量 PASS **1018/0/0/8**（无新增单测，纯清理如实记）；APK 67MB、18 dex 最高 `DeckScreenKt` **235**（r430 基线 243，移除库后回落 8）。**327 装机验收（模拟器浅色）**：包内 327、玻璃偏好 true、冷启动 FATAL/ANR 0、前台 MainActivity、玻璃质感正常（`.shots/r431_327_light.png`）。⚠️ **深色未验**：切夜色时模拟器实例掉线（窗口波动 1~30 分钟），如实留白；真机判据待补。
 - **遗留**：真机仍 324（r425 debug），263–327 全未装；无线调试息屏即断，端口要用户现报。真机回来后先装 327 再复测 B1/B2/B3。库路线若重启，按参考卡先真机最小验证再挂页面。
+
+## 432（2026-11-12）r432 / 🎨 效果图轮：设置页「连续玻璃面」方案（零 Kotlin / 零版本 / 零 APK）
+
+- **用户原话**：「目前的玻璃主题界面很粗糙，特别是设置页面，每类设置，一个框，中间是一个不透明的方框，没在一个整体，很割裂」。
+- **判据量到源码层**：① 每类一个框 = `SettingsGroup`(`SettingsScreen.kt:2365`) → `BackdropLiquidGlassSettings`(`BackdropLiquidGlass.kt:169`，**设置页唯一调用点**)，圆角 16dp + 4dp 外阴影 + 填充 0.26/边框 0.62，组间 `Spacer(28.dp)`；② 中间不透明方框 = `SettingsItem` 图标底块 32dp 圆角 8dp，`lqGlassChipColor` 浅白 0.55 / 深白 0.10 + `lqGlassChip` 1dp 白边 0.75/0.18；③ 组内 `GlassDivider(startPadding=52.dp)`。
+- **四问拍板**：① 两层都改 ② 连续玻璃面 ③ 全 App 同类一起对齐 ④ **先出效果图再改代码** ⇒ 本轮只交静态效果图，Kotlin/版本/APK 一律不动。
+- **方案要点**：整页一张连续玻璃面（圆角 20dp、填充沿用 `lqCardColor` 浅 0.16/深 0.08、**无外阴影**），段标题浮在面内 `start=16dp`，组内只留细分隔线；图标白块在玻璃主题下返回 `Transparent` 且不加边，**非玻璃主题原样保留** `tint 0.15`；开关 `lqGlassSwitchColors` 不动（r394 定案）。结构改动不外溢，图标块共享构件 3 文件 6 处（`SettingsScreen.kt` 2 / `AlbumChips.kt` 2 / `RecycleBinScreen.kt` 2）一并改 ⇒ 满足跨页一致性硬规矩。
+- **产物**：`docs/r432-glass-continuous-prototype-2026-11-12.html`（浅/深切换、连续面填充 0.10/0.16/0.22 三档、改前改后并排、三处对齐示意、参数对照表）；顺手修正 `GLASS-TUNING-CHEATSHEET.md` 里 r415 的过时模拟器结论。
+- **⚠️ 无设备目视证据**：模拟器 host GL bug（r431）导致设置页 3 张截图全为纯黑帧、首页为「正在准备…」加载态。参数全部来自源码当场读取，效果图是静态示意，**不是验收**。
+- **下一手**：等用户确认效果图方向 → 改 Kotlin → 全量 gate → 出 328 包 → 浅/深双主题截图（真机优先，模拟器窗口不稳拿不到就如实留白）→ 文档同步 → 一次 commit。⚠️ 若复用 `FallbackGlassBox`，内容层索引现 **5**（r388 教训），漏改会把整块量成 0 高；更稳妥用 `lqCardColor()` + 细边铺普通 `Column`。

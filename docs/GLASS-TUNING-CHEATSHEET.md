@@ -35,7 +35,7 @@
 | ModeToggle（卡片/图库） | 同套 | `ModeToggle.kt` |
 
 ## 5. 已排除/已定案（别再试）
-- 模拟器崩溃：**emulator libGLESv2.dll 堆上执行**（r415 minidump 实锤），emulator 37.2.13 照崩——修复前模拟器目视不可用，**别再 launch**。
+- 模拟器崩溃（**r431 修正 r415 旧结论**）：host `libGLESv2.dll` 堆上执行确实存在，但**显式 `-gpu` 才 4–6 分钟崩，不传 `-gpu` 撑到 30m22s**；窗口波动 1–30 分钟、host bug 未根治，够跑完一轮取证但不是长稳设备 ⇒ 一律 `python tools/lq_emu.py start`（`-gpu` 防呆）。玻璃验收仍优先真机。
 - 整屏渐变/Modifier.blur/offscreen 合成：与崩溃无关（r403 排除）。
 - `Glassmorphism.kt`/`LiquidGlassV2.kt`：**活代码不许删**（FixedTagBar 用 AdaptiveGlass，r406 勘误）。
 - 弹层不接七层玻璃（r400 拍板）；BatchActionBar 刻意实底；须知页受 A9 保护。
