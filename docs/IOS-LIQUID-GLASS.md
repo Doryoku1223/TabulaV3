@@ -77,7 +77,7 @@ IosLiquidGlass(
 ) { /* ... */ }
 ```
 
-**ColorOS / HyperOS 上必须降级**（历史实测 AGSL 出黑块）：
+**降级策略（r448 实测后修正）**：小米 14 / HyperOS 3.0 / Android 16 上 AGSL 与 RenderEffect **实测可用、无黑块**⇒ 本机不必强制降级；
 
 ```kotlin
 val spec = if (isColorOsOrHyperOs()) LiquidGlassSpec(forceFallback = true)
@@ -106,7 +106,8 @@ val spec = if (isColorOsOrHyperOs()) LiquidGlassSpec(forceFallback = true)
 | **API ≥ 33**（TIRAMISU） | 模糊 + 色散 + 菲涅尔（完整） |
 | API 31–32 | 模糊 + 菲涅尔（**无色散**，AGSL 不可用） |
 | API < 31 或 `forceFallback = true` | 柔和磨砂（半透明 + 菲涅尔，**无真实背景采样**） |
-| ColorOS / HyperOS | **建议 `forceFallback = true`** |
+| 小米 14 / HyperOS 3.0 / A16 | **实测完整可用**（r448，见 `docs/GLASS-VERIFY-2026-11-12.md`） |
+| 其它厂商（含 ColorOS） | 未验；保守起见可 `forceFallback = true` |
 
 本项目 `minSdk = 31`，所以最低档是「模糊 + 菲涅尔」。
 
@@ -115,7 +116,7 @@ val spec = if (isColorOsOrHyperOs()) LiquidGlassSpec(forceFallback = true)
 ## 6. 已知局限
 
 1. **背景必须与玻璃同尺寸**。`IosLiquidGlass` 的 `background` 是「玻璃区域背后的那片内容」。若要玻璃只占页面一块（如设置页卡片），调用方需要按卡片在页面中的位置**偏移绘制**背景（`translate(-offsetX, -offsetY)`），否则背景会错位。当前 demo 是整块铺满，无此问题。
-2. **ColorOS / HyperOS 的 AGSL 风险**。历史实测会出黑块，必须 `forceFallback`。
+2. ~~ColorOS / HyperOS 的 AGSL 风险~~ **r448 已实测推翻（小米 14 / HyperOS 3.0 / A16 无黑块）**；其它机型未验，保守可 `forceFallback`。
 3. **嵌套两层 `graphicsLayer` 各是一次离屏合成**。列表滚动时是主要成本。
 4. **色散只做 R/B 两通道**（不是完整光谱），所以是「极轻红蓝分离」而非真实棱镜色散 —— 这也是它不刺眼的原因。
 5. **菲涅尔是 2D 近似**（径向渐变），不是真的法线计算。曲率感靠「边缘环 + 顶部亮线」暗示，正面看够用，极端角度看会露。
@@ -153,7 +154,7 @@ val spec = if (isColorOsOrHyperOs()) LiquidGlassSpec(forceFallback = true)
 ## 8. 与现有手写玻璃的关系
 
 本组件**独立**，不影响现有的 `PhysicalLiquidGlass` / `GlassGroupCard` / `glassCardSurface`。
-- 现有实现：纯 Canvas 分层绘制，**没有真实背景采样**，兼容性最好（ColorOS 也不黑）。
+- 现有实现：纯 Canvas 分层绘制，**没有真实背景采样**，兼容性最好（任何机型都不黑）。
 - 本组件：真实背景模糊 + 色散，效果接近 iOS，但依赖 `RenderEffect`/AGSL。
 
 **建议**：真机验证通过后再替换设置页的 `GlassGroupCard`；未验证前保持并存，用实验室页的 demo 卡做对照。

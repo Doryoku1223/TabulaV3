@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- r448 探针：只在 debug 变体生效，不进 release 包。
+     目的：验证 HyperOS 3.0 上 RenderEffect 模糊 + AGSL 色散是否可用（文档说会黑块，但从未真机验过）。 -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <activity
+            android:name="com.tabula.v3.GlassProbeActivity"
+            android:exported="true"
+            android:theme="@style/Theme.TabulaV3"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:screenOrientation="portrait" />
+    </application>
+
+</manifest>

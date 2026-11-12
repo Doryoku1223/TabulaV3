@@ -1,5 +1,23 @@
 # 两清（LiangQing）交接文档
 
+## 🔬 r448 本轮（2026-11-12 19:4x，技术验证轮 · 零产品代码 · 版本仍 339/0.54.91）
+
+**用户**：打开无线调试接手；纠正「小米 14 是 **HyperOS（澎湃 OS）**，不是 ColorOS，别搞混」。
+
+**① 真机体检内容层 C 版（r447 的成果）**：真机装 **339/0.54.91**（装前实测为 **337/0.54.89**，文档里「真机停 324」已作废）。设置页 + 统计页浅/深各一轮：近实色分组、组内分隔线、组标题外置、**无高光/无亮边/无脏灰**，统计页 4 张卡同构 ⇒ **C 版真机落地成功**，FATAL/ANR 0、夜色已还原。
+
+**② 推翻一条旧结论（重要）**：`LIQUID-GLASS-UPSTREAM.md` §3 原写「ColorOS/HyperOS 上 AGSL/RenderEffect 会出黑块 ⇒ 一律纯 Canvas」。本轮用 **debug-only 探针**（`app/src/debug/…/GlassProbeActivity.kt`）在小米 14 / **HyperOS 3.0 / Android 16** 上实测：**模糊真实生效、色散生效、无黑块、无崩溃**（`Fatal signal 0 / SIGSEGV 0`）。⇒ **真玻璃路线对本机可行**。
+
+**③ 打通浮层 backdrop 采样（关键突破）**：浮层控件（底部胶囊/顶栏）原来做不出真玻璃，因为 `IosLiquidGlass` 的 `background` 插槽拿不到背后的滚动内容。本轮验证 `rememberGraphicsLayer` + 兄弟节点方案（**绝不能自引用**，r427 就是死在这）：背景录进 layer、胶囊作为兄弟节点用 `graphicsLayer{renderEffect=blur}` + 负偏移画整屏 layer + 外层 clip。**实测：实心白胶囊纯白；真玻璃胶囊透出背后模糊色，滚动后颜色从红绿变蓝紫，实时跟随**。
+
+**产物**：`docs/GLASS-VERIFY-2026-11-12.md`（完整验证报告 + 参数 + 限制）；探针留在 `app/src/debug/`（不进 release sourceSet，用户界面无入口）；dex 最高仍 **235（`DeckScreenKt`）**，PASS <255。
+
+**如实留白**：滚动帧率未测（未跑 `gfxinfo`）；深色下真玻璃观感未看；低端机未验；**产品控件层尚未接入**（等拍板）。
+
+**下一手**：把 Tab ② 的方案搬到产品控件层，第一处建议**底部「卡片/图库」胶囊**（现状 `ModeToggle` 的 `containerTint` 浅色 `White 0.72` 近实心白 + `PhysicalLiquidGlass` 不采样背景 ⇒ 看着像白卡）。接入要解决：背景 layer 录在哪一层（不能把胶囊录进去）、滚动性能、深色参数。
+
+---
+
 ## 🚨 r431 切换快照（2026-11-12 中午更新 · 下一手先读本段）
 
 **✅ r447 本轮（2026-11-12 18:5x，出货 339/0.54.91 · 内容层去玻璃化）**：用户看 r446 三版效果图后拍板「**C 定内容层 + 玻璃力气转到控件层**」。
@@ -7,7 +25,7 @@
 **为什么**：HIG 规定 Liquid Glass 不得用于内容层，r439→r443 五轮加高光是在错误方向上加码。现按 iOS 做法：内容层靠留白与分隔线分组。
 **护栏**：`ContentCardMaterialTest`（禁 `verticalGradient` / `drawRoundRect` / 必须有 0.92f / 两入口共用实现）⇒ GATE **1020/0/0/8**、dex **235** 未涨。
 **验收**：模拟器浅+深两张设置页截图通过（`.shots/r447_settings_light.png` / `r447_settings_dark.png`），FATAL/ANR 0、夜色已还原。
-**如实留白**：① 统计页四张卡没截到图（模拟器启动后 1 分钟内静默崩溃，host GPU 老问题）；② 真机仍装 324，**控件层真折射（`IosLiquidGlass`）尚未开工**——那是下一步，且必须先真机验 ColorOS。
+**如实留白**：① 统计页四张卡没截到图（模拟器启动后 1 分钟内静默崩溃，host GPU 老问题）；② 真机仍装 324，**控件层真折射（`IosLiquidGlass`）尚未接入产品**——技术前置已由 **r448 探针打通**（真机验过无黑块 + backdrop 采样可行）。
 
 **📐 r446 本轮（2026-11-12 18:2x，docs only · 零代码零 APK · 版本仍 338/0.54.90）**：用户要求「读交接文档 + 熟读 iOS 玻璃规范 + GitHub 装 skill/resources + 持续优化玻璃」。已装技能 `apple-ui-design`（HIG 全量，含 Liquid Glass 材质与数值）。
 **两步产出（下一手先读这两份，别再重做调研）**：① `docs/GLASS-HIG-GAP-2026-11-12.md` —— Apple HIG 六条硬规则 + 本项目现状对照 + G1–G7 差距 + 三条路线；② `docs/glass-3versions-2026-11-12.html` —— 设置页 A 现状玻璃 / B 标准材质 / C iOS 分组列表三版并排（浅深可切，真实分组与真实底色）。
@@ -24,7 +42,7 @@ GATE 全量 **1018/0/0/8**、aapt2 **338/0.54.90**、dex **235**。
    两者都是**纯 Canvas 分层绘制**（白填充 0.46 + 1dp 白边 0.85 + 左上高光 0.32 + 顶部亮线 0.62 + 1.5dp 折射环 0.30），**没有真实背景采样**。
    用户最近四轮反馈轨迹：r439「四项全选加强」→ r441「脏灰/不通透」→ r442「边框改过头」→ r443「要更亮」。**338 的观感用户还没确认。**
 2. **iOS Liquid Glass 组件已交付但未集成**：`IosLiquidGlass` 能真实模糊背后 + 边缘色散 + 菲涅尔（模拟器实测通过，截图 `.shots/r444_demo_crop.png`）。
-   未接入设置页有两个卡点：① 它要求「背景与玻璃同尺寸」，设置页卡片只占一块，需按位置**偏移绘制背景**；② **ColorOS 的 AGSL 黑块风险未验**（真机必须先验或直接 `forceFallback`）。
+   未接入设置页有两个卡点：① 它要求「背景与玻璃同尺寸」，设置页卡片只占一块，需按位置**偏移绘制背景**；② ~~ColorOS 的 AGSL 黑块风险未验~~ **r448 已在小米 14 / HyperOS 3.0 / A16 实测无黑块**。
 3. **按压动画未验证**：`GlassGroupCard` 用共享 `interactionSource` + `collectIsPressedAsState` + `spring(0.5,300)`，
    但 adb 三种注入都不产生 `PressInteraction`、`screenrecord` 只出 1 帧 ⇒ **只能真机手感确认**。
 4. **模拟器**：一律 `python tools/lq_emu.py start`（默认 `-gpu host`，90s 浸泡 0 崩溃）；
@@ -32,10 +50,10 @@ GATE 全量 **1018/0/0/8**、aapt2 **338/0.54.90**、dex **235**。
 5. **真机仍 324**（r425 debug），**263–338 一次都没上过手机**；无线调试息屏即断，端口要用户现报。
 6. **环境坑（本机特有）**：Bash 工具被沙箱拦（读不到 shell-runtime）；`gradlew.bat` 直接跑会报 `could not open jvm.cfg` ⇒
    **必须用 PowerShell 工具 + `dangerouslyDisableSandbox: true`** 跑 gradle；PowerShell 的 `>` 重定向会破坏 PNG 二进制，取图一律走 Python。
-7. **下一手建议顺序**：① 真机装 338 → 确认玻璃观感（用户连续 5 轮在追这件事）；② 观感 OK 后再谈「Liquid Glass 接入设置页」（先解决背景偏移 + ColorOS 验证）；
+7. **下一手建议顺序**：① 真机装 338 → 确认玻璃观感（用户连续 5 轮在追这件事）；② 观感 OK 后再谈「Liquid Glass 接入控件层」（背景偏移方案 r448 已验证）；
    ③ 统计页与设置页材质参数已同步，改一处要改两处（`GlassGroupCard` + `glassCardSurface`）。
 
-**🎨 r444 本轮（2026-11-12 17:5x，出货 337/0.54.89）**：用户要求**完整复刻 iOS Liquid Glass**（非 BackdropBlur / 非磨砂）并附自检清单。新增 `ui/components/liquidglass/IosLiquidGlass.kt`：四段 = 实时背景插槽 → 内层 `createBlurEffect` 模糊 → 外层 `createRuntimeShaderEffect(AGSL)` 边缘色散（offset × 边缘权重，中心干净）→ 纯 Canvas 菲涅尔三层。**关键**：必须嵌套两层 `graphicsLayer`（内层糊、外层色散），且不能用 `Modifier.blur`（只糊自身）。`LiquidGlassSpec` 七参数全可调；降级 API≥33 完整 / 31–32 无色散 / <31 或 `forceFallback` 柔和磨砂；**ColorOS 建议 forceFallback**。demo 挂实验室页顶部，实测：条纹真实糊掉、边缘极轻青品红分离、左上柔光、透出橙蓝紫、无黑块白蒙版、FATAL 0。文档 `docs/IOS-LIQUID-GLASS.md`（路线/参数/示例/性能/降级/局限/自检逐条）。**踩坑**：Compose 无 `drawLayer` ⇒ 改嵌套 graphicsLayer；`renderEffect` 要 `asComposeRenderEffect()`；demo 硬编码 fontSize 触发 `FontSizeTokenTest` 失败（1018/1/0/8）⇒ 改 LqFont 后恢复。GATE 全量 **1018/0/0/8**、aapt2 **337/0.54.89**、dex **235** 未增。**尚未替换设置页**（需按位置偏移绘背景 + ColorOS 风险未验）。
+**🎨 r444 本轮（2026-11-12 17:5x，出货 337/0.54.89）**：用户要求**完整复刻 iOS Liquid Glass**（非 BackdropBlur / 非磨砂）并附自检清单。新增 `ui/components/liquidglass/IosLiquidGlass.kt`：四段 = 实时背景插槽 → 内层 `createBlurEffect` 模糊 → 外层 `createRuntimeShaderEffect(AGSL)` 边缘色散（offset × 边缘权重，中心干净）→ 纯 Canvas 菲涅尔三层。**关键**：必须嵌套两层 `graphicsLayer`（内层糊、外层色散），且不能用 `Modifier.blur`（只糊自身）。`LiquidGlassSpec` 七参数全可调；降级 API≥33 完整 / 31–32 无色散 / <31 或 `forceFallback` 柔和磨砂；**r448 实测 HyperOS 3.0 可用、不必强制 forceFallback**。demo 挂实验室页顶部，实测：条纹真实糊掉、边缘极轻青品红分离、左上柔光、透出橙蓝紫、无黑块白蒙版、FATAL 0。文档 `docs/IOS-LIQUID-GLASS.md`（路线/参数/示例/性能/降级/局限/自检逐条）。**踩坑**：Compose 无 `drawLayer` ⇒ 改嵌套 graphicsLayer；`renderEffect` 要 `asComposeRenderEffect()`；demo 硬编码 fontSize 触发 `FontSizeTokenTest` 失败（1018/1/0/8）⇒ 改 LqFont 后恢复。GATE 全量 **1018/0/0/8**、aapt2 **337/0.54.89**、dex **235** 未增。**尚未替换设置页**（需按位置偏移绘背景 + ColorOS 风险未验）。
 **🎨 r443 本轮（2026-11-12 17:3x，出货 336/0.54.88）**：用户「玻璃要更亮更通透一些」。按 r442 教训**只动亮度一项**：左上高光 **0.18→0.32**、顶部亮线 **0.45→0.62**、边框 **0.72→0.85**、折射环 **0.22→0.30**、填充 **0.42→0.46**（只微提，保「透」）。原则：**亮给高光和边，不给填充** —— 填充高就不透，白度与通透是矛盾的。两处同步。GATE 全量 **1018/0/0/8**、aapt2 **336/0.54.88**、dex **235** 未增。**天花板**：纯色渐变底透不出内容，「通透」上限由底色决定；要真通透需给底加纹理（有发花风险，需拍板）。
 **🎨 r442 本轮（2026-11-12 17:2x，出货 335/0.54.87）**：用户「底板边框不好看，还没之前好看，改过头了」。回退 r441 的三样：边框 **1.5dp/0.92 → 1dp/0.72**、折射环 **3dp/0.46 → 1.5dp/0.22**、**删除内侧 1dp 灰环**（双线框的来源）。保留 r441 的有效项：右下暗部减淡（末档 223）、填充 0.42、高光 0.18、顶部亮线 0.45、图标彩色淡底 tint@0.12。两处（`GlassGroupCard` / `glassCardSurface`）同步。**教训**：r439 四项一次全上 → r441 再加强 → 连续两次「过头」。**以后加强类需求按单项递进**，每次只动一项 + 截图对比。GATE 全量 **1018/0/0/8**、aapt2 **335/0.54.87**、dex **235** 未增。
 **🎨 r441 本轮（2026-11-12 17:0x，出货 334/0.54.86）**：用户报「不通透 / 脏灰 / 厚度薄」。逐像素采样：背景末档 **216**（下 2/3 发灰）、卡片与紧邻背景同色 249（玻璃「消失」）。⚠️ 方法纠错：不能用「x=20 背景 vs x=700 卡片」比，背景有径向光斑，同 y 不同 x 本就不同色。改动：① 右下暗部 `#9FA3AD@0.35 → #C4C8D0@0.15`（末档 216→223）；② 卡片填充 **0.26→0.42**；③ 折射环 **2dp/0.30→3dp/0.46** + 内侧 **1dp 淡灰内环**（白→灰→面 三层 = 厚度，顶栏小块不加）；④ 图标底框：白 0.30 在白卡上消失、冷灰 0.10 显脏 ⇒ 改**同色系淡底 `tint@0.12`（深 0.22）**。GATE 全量 **1018/0/0/8**、aapt2 **334/0.54.86**、dex **235**。**天花板**：纯色渐变底上玻璃只能透出渐变、透不出内容，「通透」有上限。
@@ -105,7 +123,7 @@ GATE 全量 **1018/0/0/8**、aapt2 **338/0.54.90**、dex **235**。
 | `ui/components/BackdropLiquidGlass.kt` | 预设与开关 | `surfaceAlpha` 0.24–0.30、`borderAlpha` 0.40–0.62；`BackdropLiquidGlassSettings` 自带 4dp 阴影 |
 | `ui/components/GlassControls.kt` | 行内控件玻璃化 | 图标块 / 开关配色，**非玻璃主题下原样返回旧配色** |
 
-**能力边界（别重复踩）**：ColorOS 上 AGSL/RenderEffect 会出黑块，所以一律纯 Canvas，**没有真实背景虚化**；“模糊感”靠低透明 + 大光斑 + 内壁折射暗示。别再尝试加 `Modifier.blur` / `BlurEffect` 去真糊。
+**能力边界（r448 已订正）**：~~ColorOS 上 AGSL/RenderEffect 会出黑块 ⇒ 一律纯 Canvas~~ **已被实测推翻** —— 小米 14 / **HyperOS 3.0** / Android 16 上 `createBlurEffect` + AGSL **完全可用、无黑块**（`docs/GLASS-VERIFY-2026-11-12.md`）。**注意：小米的系统叫 HyperOS（澎湃 OS），不是 ColorOS（OPPO/一加），此前文档把两者混写。** 仍然有效的部分：`Modifier.blur` 只糊自身、糊不了「背后」；浮层真玻璃必须走 `GraphicsLayer` 兄弟节点（禁止自引用）。纯 Canvas 的 `PhysicalLiquidGlass` 保留作兜底/低端机降级。
 
 ### 目视验证状态（r400 更新）
 - ✅ **综合统计页**：r395 真机浅/深各截一次，圆环 / 视频占用 / 可释放估算 / 深色玻璃卡片清晰，无脏灰、裁切、白底白字（原「没截到图」已销）。

@@ -8232,3 +8232,15 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **验收**：模拟器浅+深各一张（`.shots/r447_settings_light.png` / `r447_settings_dark.png`）——近实色分组列表、组标题外置、组内分隔线、无高光无亮边无脏灰，深色 `#1C1C1E` 卡片与深底分明；FATAL/ANR 0；夜色已还原 `no`。
 - **如实留白**：① 统计页四张卡**未取到截图**（模拟器第二次启动后 1 分钟内静默崩溃，host GPU 老问题），只做了同构代码与静态断言核对；② 真机仍未安装（最新仍是 r425 的 324），控件层真折射试点也因此未开工。
 - **出货**：339 / 0.54.91，APK 69,586,329 B / md5 `74ab3c6c35eb24cdbf705afeeca4cf26`，dex 最高 **235**（未涨）。
+
+## 448（2026-11-12）r448 / 真机体检 + 推翻「HyperOS 黑块」旧结论 + 打通浮层 backdrop 采样（技术验证轮）
+
+- **用户**：打开无线调试接手；纠正「小米 14 是 **HyperOS**，不是 ColorOS」。
+- **环境当场重量**：Xiaomi 14 `23127PN0CC`/`houji`、**HyperOS 3.0**（`OS3.0.307.0.WNCCNXM`）、Android 16/SDK 36、1200×2670/density 480；真机装 **339/0.54.91**（装前 **337/0.54.89**，文档「真机停 324」作废）。
+- **① 内容层 C 版真机验收**：设置页 + 统计页浅/深各一轮——近实色分组、分隔线、组标题外置、无高光/亮边/脏灰，统计页 4 卡同构 ⇒ r447 落地成功。FATAL/ANR 0、夜色还原 `no`。
+- **② 推翻旧结论**：`LIQUID-GLASS-UPSTREAM.md` §3 原写「ColorOS/HyperOS 上 AGSL/RenderEffect 出黑块 ⇒ 一律纯 Canvas」。本轮 debug-only 探针实测：**模糊真实生效、色散生效、无黑块、无崩溃**（`Fatal signal 0 / SIGSEGV 0 / FATAL EXCEPTION 0`；`canBlur=true canShader=true`）。`forceFallback` 对照正常。⇒ 真玻璃对本机可行。
+- **③ 浮层 backdrop 采样打通**：`rememberGraphicsLayer` 录制背景 → 玻璃胶囊作**兄弟节点**（禁自引用，r427 死因）→ `graphicsLayer{renderEffect=createBlurEffect}` + 负偏移画整屏 layer + 外层 clip。实测：实心白对照纯白；真玻璃胶囊透出背后模糊色，**滚动后颜色红绿→蓝紫实时跟随**。
+- **探针落位**：`app/src/debug/AndroidManifest.xml` + `app/src/debug/java/com/tabula/v3/GlassProbeActivity.kt`（debug-only，不进 release sourceSet，用户界面无入口）；启动 `am start -n com.liangqing.photos/com.tabula.v3.GlassProbeActivity`。
+- **dex**：最高仍 **235（`DeckScreenKt`）**，PASS <255（探针未推高）。
+- **文档**：新增 `docs/GLASS-VERIFY-2026-11-12.md`；订正 `LIQUID-GLASS-UPSTREAM.md` §3、`IOS-LIQUID-GLASS.md` 4 处、`GLASS-HIG-GAP` 3 处、`HANDOFF` 5 处的 ColorOS/HyperOS 混写与「会黑块」结论。
+- **如实留白**：滚动帧率未测（未跑 `gfxinfo`）；深色真玻璃观感未看；低端机未验；**产品控件层未接入**（等拍板）。零产品代码改动、零版本、零 APK。

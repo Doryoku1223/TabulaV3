@@ -59,7 +59,9 @@ r427 的 `GlassLibraryPoc.kt` 把 `.layerBackdrop(backdrop)` 挂在父 Box、又
 
 - 项目曾用 **1.0.4**，上游已到 **2.0.1**；API 在 1.0.0-alpha09 前后**不兼容**（旧 `liquidGlassProvider` / `GlassStyle` → 新 `Backdrop` / `drawBackdrop`）。升级等于重写，不能只改版本号。
 - AGSL `RuntimeShader` 硬要求 **API 33+**；上游示例把 `saturation/blur/refraction` 全部包在 `Build.VERSION.SDK_INT >= TIRAMISU` 里。本项目 `isBackdropLiquidGlassSupported` 也是同一口径。
-- 项目能力边界（HANDOFF 已定案）：ColorOS/HyperOS 上 AGSL / `RenderEffect` 会出黑块，所以一律走纯 Canvas，**没有真实背景虚化**；「模糊感」靠低透明 + 大光斑 + 内壁折射暗示。别再加 `Modifier.blur` / `BlurEffect` 去真糊。
+- ~~项目能力边界：ColorOS/HyperOS 上 AGSL / `RenderEffect` 会出黑块，所以一律走纯 Canvas~~ **⚠️ r448 实测已推翻（对本机）**：小米 14 / HyperOS 3.0 / Android 16 上 `createBlurEffect` + AGSL 色散 **完全可用**，无黑块、无崩溃，浮层 backdrop 采样也跑通。详见 `docs/GLASS-VERIFY-2026-11-12.md`。
+  - 准确口径：**ColorOS 的黑块是历史传闻，本项目无设备可验，不再替它下结论**；小米的系统中名是 **HyperOS（澎湃 OS）**，不是 ColorOS——此前文档把两者混写，r448 已订正。
+  - 仍然有效的部分：**别用 `Modifier.blur` 去「糊背后」**（它只糊自身）；要真背景必须走 `GraphicsLayer`/`RenderEffect` 且注意自引用红线（§2）。纯 Canvas 版本（`PhysicalLiquidGlass`）仍是兜底与低端机降级路径。
 
 ## 4. 重启库路线的强制流程（r430 教训）
 
