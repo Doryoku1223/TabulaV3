@@ -2,6 +2,27 @@
 
 ## 🚨 r431 切换快照（2026-11-12 中午更新 · 下一手先读本段）
 
+**🔚 r445 本轮（2026-11-12 18:0x，出货 338/0.54.90 · 交接轮）**：用户要求移除实验室的 Liquid Glass demo 卡并交接。
+已删 `IosLiquidGlassDemo.kt` 与 LabScreen 挂载；**组件保留**（`IosLiquidGlass.kt`，文档 `docs/IOS-LIQUID-GLASS.md`）。
+GATE 全量 **1018/0/0/8**、aapt2 **338/0.54.90**、dex **235**。
+
+**⚠️ 下一手必须先读的「真实状态」（2026-11-12 18:0x 当场核对）**
+
+1. **玻璃现状**：设置页分组 = `GlassGroupCard`（r437 建，r439/r441/r442/r443 多轮调参），统计页卡片 = `Modifier.glassCardSurface`。
+   两者都是**纯 Canvas 分层绘制**（白填充 0.46 + 1dp 白边 0.85 + 左上高光 0.32 + 顶部亮线 0.62 + 1.5dp 折射环 0.30），**没有真实背景采样**。
+   用户最近四轮反馈轨迹：r439「四项全选加强」→ r441「脏灰/不通透」→ r442「边框改过头」→ r443「要更亮」。**338 的观感用户还没确认。**
+2. **iOS Liquid Glass 组件已交付但未集成**：`IosLiquidGlass` 能真实模糊背后 + 边缘色散 + 菲涅尔（模拟器实测通过，截图 `.shots/r444_demo_crop.png`）。
+   未接入设置页有两个卡点：① 它要求「背景与玻璃同尺寸」，设置页卡片只占一块，需按位置**偏移绘制背景**；② **ColorOS 的 AGSL 黑块风险未验**（真机必须先验或直接 `forceFallback`）。
+3. **按压动画未验证**：`GlassGroupCard` 用共享 `interactionSource` + `collectIsPressedAsState` + `spring(0.5,300)`，
+   但 adb 三种注入都不产生 `PressInteraction`、`screenrecord` 只出 1 帧 ⇒ **只能真机手感确认**。
+4. **模拟器**：一律 `python tools/lq_emu.py start`（默认 `-gpu host`，90s 浸泡 0 崩溃）；
+   **显式 `-gpu swiftshader/swangle/software/guest` 会在 20s~6min 内 SIGSEGV**，脚本已防呆。**宿主重启无效**（已证伪）。
+5. **真机仍 324**（r425 debug），**263–338 一次都没上过手机**；无线调试息屏即断，端口要用户现报。
+6. **环境坑（本机特有）**：Bash 工具被沙箱拦（读不到 shell-runtime）；`gradlew.bat` 直接跑会报 `could not open jvm.cfg` ⇒
+   **必须用 PowerShell 工具 + `dangerouslyDisableSandbox: true`** 跑 gradle；PowerShell 的 `>` 重定向会破坏 PNG 二进制，取图一律走 Python。
+7. **下一手建议顺序**：① 真机装 338 → 确认玻璃观感（用户连续 5 轮在追这件事）；② 观感 OK 后再谈「Liquid Glass 接入设置页」（先解决背景偏移 + ColorOS 验证）；
+   ③ 统计页与设置页材质参数已同步，改一处要改两处（`GlassGroupCard` + `glassCardSurface`）。
+
 **🎨 r444 本轮（2026-11-12 17:5x，出货 337/0.54.89）**：用户要求**完整复刻 iOS Liquid Glass**（非 BackdropBlur / 非磨砂）并附自检清单。新增 `ui/components/liquidglass/IosLiquidGlass.kt`：四段 = 实时背景插槽 → 内层 `createBlurEffect` 模糊 → 外层 `createRuntimeShaderEffect(AGSL)` 边缘色散（offset × 边缘权重，中心干净）→ 纯 Canvas 菲涅尔三层。**关键**：必须嵌套两层 `graphicsLayer`（内层糊、外层色散），且不能用 `Modifier.blur`（只糊自身）。`LiquidGlassSpec` 七参数全可调；降级 API≥33 完整 / 31–32 无色散 / <31 或 `forceFallback` 柔和磨砂；**ColorOS 建议 forceFallback**。demo 挂实验室页顶部，实测：条纹真实糊掉、边缘极轻青品红分离、左上柔光、透出橙蓝紫、无黑块白蒙版、FATAL 0。文档 `docs/IOS-LIQUID-GLASS.md`（路线/参数/示例/性能/降级/局限/自检逐条）。**踩坑**：Compose 无 `drawLayer` ⇒ 改嵌套 graphicsLayer；`renderEffect` 要 `asComposeRenderEffect()`；demo 硬编码 fontSize 触发 `FontSizeTokenTest` 失败（1018/1/0/8）⇒ 改 LqFont 后恢复。GATE 全量 **1018/0/0/8**、aapt2 **337/0.54.89**、dex **235** 未增。**尚未替换设置页**（需按位置偏移绘背景 + ColorOS 风险未验）。
 **🎨 r443 本轮（2026-11-12 17:3x，出货 336/0.54.88）**：用户「玻璃要更亮更通透一些」。按 r442 教训**只动亮度一项**：左上高光 **0.18→0.32**、顶部亮线 **0.45→0.62**、边框 **0.72→0.85**、折射环 **0.22→0.30**、填充 **0.42→0.46**（只微提，保「透」）。原则：**亮给高光和边，不给填充** —— 填充高就不透，白度与通透是矛盾的。两处同步。GATE 全量 **1018/0/0/8**、aapt2 **336/0.54.88**、dex **235** 未增。**天花板**：纯色渐变底透不出内容，「通透」上限由底色决定；要真通透需给底加纹理（有发花风险，需拍板）。
 **🎨 r442 本轮（2026-11-12 17:2x，出货 335/0.54.87）**：用户「底板边框不好看，还没之前好看，改过头了」。回退 r441 的三样：边框 **1.5dp/0.92 → 1dp/0.72**、折射环 **3dp/0.46 → 1.5dp/0.22**、**删除内侧 1dp 灰环**（双线框的来源）。保留 r441 的有效项：右下暗部减淡（末档 223）、填充 0.42、高光 0.18、顶部亮线 0.45、图标彩色淡底 tint@0.12。两处（`GlassGroupCard` / `glassCardSurface`）同步。**教训**：r439 四项一次全上 → r441 再加强 → 连续两次「过头」。**以后加强类需求按单项递进**，每次只动一项 + 截图对比。GATE 全量 **1018/0/0/8**、aapt2 **335/0.54.87**、dex **235** 未增。
@@ -566,7 +587,7 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 
 ## 4. 版本与产物
 
-- **当前（r444 出货）**：`versionCode = 337` / `versionName = "0.54.89-liangqing"` · 最新包 `两清-r444-iOS液态玻璃复刻-0.54.89.apk` · GATE **1018/0/0/8** · spec 第 433 条 · dex 最高 **235 `DeckScreenKt`**（r430 基线 243，移除玻璃库后回落，r433 持平）。**r410–r421 玻璃专项十二轮（真机 8 项验收 PASS r426）+ r431 彻底移除 r427-r429 玻璃库 POC（根因已定位）**。出货链：317（r410）→ 318（r412）→ 319（r413）→ 320（r414）→ 321（r416）→ 322（r417）→ 323（r418）→ 324（r421）→ 325（r428/r429，玻璃库 POC）→ 326（r430 下架止血）→ 327（r431 玻璃库清理）→ 328（r433 材质精修）→ 329（r436 无框列表）→ 330（r437 玻璃底框+按压动画）→ 331（r438 图标与统计页）→ 332（r439 质感加强）→ 333（r440 图标去灰线）→ 334（r441 通透与厚度）→ 335（r442 边框回退）→ 336（r443 玻璃提亮）→ **337（r444 iOS 液态玻璃复刻，现行）**。⚠️ 下方 r400/r379 时代的条目均为历史。
+- **当前（r445 出货）**：`versionCode = 338` / `versionName = "0.54.90-liangqing"` · 最新包 `两清-r445-移除玻璃demo卡-0.54.90.apk` · GATE **1018/0/0/8** · spec 第 433 条 · dex 最高 **235 `DeckScreenKt`**（r430 基线 243，移除玻璃库后回落，r433 持平）。**r410–r421 玻璃专项十二轮（真机 8 项验收 PASS r426）+ r431 彻底移除 r427-r429 玻璃库 POC（根因已定位）**。出货链：317（r410）→ 318（r412）→ 319（r413）→ 320（r414）→ 321（r416）→ 322（r417）→ 323（r418）→ 324（r421）→ 325（r428/r429，玻璃库 POC）→ 326（r430 下架止血）→ 327（r431 玻璃库清理）→ 328（r433 材质精修）→ 329（r436 无框列表）→ 330（r437 玻璃底框+按压动画）→ 331（r438 图标与统计页）→ 332（r439 质感加强）→ 333（r440 图标去灰线）→ 334（r441 通透与厚度）→ 335（r442 边框回退）→ 336（r443 玻璃提亮）→ 337（r444 iOS 液态玻璃复刻）→ **338（r445 移除 demo 卡，现行）**。⚠️ 下方 r400/r379 时代的条目均为历史。
 - ~~历史 316（r400）~~：`两清-r400-确认框归一LqConfirmDialog-0.54.68.apk`（69,537,181 B，md5 `3fb44d7f5b4814f4de33a633bb7bfaee`）。
 
 - ✅ **r379 已于 2026-11-11 出货**：`两清-r379-两页顶栏归一20dp-0.54.49.apk`（69,504,409 B，spec 379）· **B8 ①③ 实现轮**：用户三拍板（两页都归一 20dp／选择模式不跟着移／选择模式本轮一并修到 20dp）⇒ `PageInsets` +13 常量、`DeckGalleryGrid` 顶栏 padding 下放两分支、`TopBar` INDEX/DATE bearing offset、NAS 刷新钮 +8.76dp；`lq_probe.py` 增 `--ink any`；TDD +13 ⇒ GATE **1012/0/0/8**、dex 243 不变；双主题逐像素实测通过；未抬版本
