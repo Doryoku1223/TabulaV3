@@ -5,12 +5,16 @@
   python tools/lq_emu.py soak               # 浸泡测试：冷启动两清后每 10s 探活+截图，默认 120s
   python tools/lq_emu.py stop               # 正常关机（不 -wipe-data）
 
-r434 补充（2026-11-12）：**启动参数层面已无解**，实测 `-gpu guest` / `-skin 540x1200` /
-`-feature -Gfxstream`（后者日志 `Bad feature name` = 开关根本没生效）全部在 20~30s 内崩。
-机制 = host `libGLESv2.dll` 函数指针被写坏、跳到堆地址执行（minidump 实锤），
-emulator C++ 层 use-after-free，guest 无辜；玻璃 7 层 + 22 分组密集 draw call 是触发器。
-新线索：宿主 4 个显示适配器（Intel Xe + 向日葵 OrayIddDriver + GameViewer + RDP）。
-完整分析见 `docs/EMULATOR-CRASH-2026-11-12.md`。**宿主重启是当前唯一待验的恢复手段。**
+🟢 r435 突破（2026-11-12 14:0x）：**`-gpu host` 完全可用**！
+  实测 boot 23s → 冷启动两清 → **撑满 90s，每 10s 截图全是 1MB+ 且 IEND 完整**，
+  玻璃主题下首页/设置页浅深两套截图全部拿到、App FATAL/ANR = 0。
+  ⇒ `-gpu host` 走宿主真核显（Intel Iris Xe），**绕开了出问题的 SwiftShader host 路径**。
+  已证伪的取值（都会 20s~6min 崩）：`swiftshader` / `swangle` / `software` / `guest`，
+  以及 `-skin 540x1200`、`-feature -GLDirectMem -GLAsyncSwap`、`-feature -Vulkan`。
+  ⚠️ **宿主重启无效**（重启后仍 20s 掉线，ASLR 假设被否）。
+  机制 = host `libGLESv2.dll` 函数指针被写坏、跳到堆地址执行（minidump 实锤），
+  emulator C++ 层 use-after-free，guest 无辜；玻璃 7 层 + 22 分组密集 draw call 是触发器。
+  完整分析见 `docs/EMULATOR-CRASH-2026-11-12.md`。
 
 🔴 r431 实测结论（2026-11-12，emulator 37.2.13 / AVD tdashcam_phone / API 36）：
   ⚠️ **host bug 未根治**：所有配置最终都会 SIGSEGV(139)（host gfxstream →
@@ -37,13 +41,13 @@ SERIAL = 'emulator-5554'
 LOG = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                    '.shots', 'lq_emu.log')
 
-# 已验证稳定的启动参数。绝不要往这里加 -gpu。
+# 🟢 r435：`-gpu host` 是唯一实测稳定的组合（走真核显，绕开 SwiftShader host 路径）。
+# 90s 浸泡 0 崩溃、浅深设置页截图全拿到；其余取值 20s~6min 必崩。
 START_ARGS = [EMU, '-avd', AVD, '-no-window', '-no-audio',
-              '-no-snapshot-load', '-no-boot-anim']
+              '-no-snapshot-load', '-no-boot-anim', '-gpu', 'host']
 
-# 已知会把 host gfxstream 推上崩溃路径的参数，start 会主动拒绝。
-CRASH_FLAGS = {'-gpu', '-gpu swiftshader', '-gpu swangle', '-gpu software',
-               '-gpu host', '-gpu auto', '-gpu lavapipe'}
+# 已知会把 host gfxstream 推上崩溃路径的取值，start 会主动拒绝。
+CRASH_VALUES = {'swiftshader', 'swangle', 'software', 'guest', 'lavapipe', 'auto'}
 
 
 def adb(*args, timeout=20):
@@ -67,7 +71,7 @@ def cmd_start(wait=90):
         return 0
     os.makedirs(os.path.dirname(LOG), exist_ok=True)
     print('启动：' + ' '.join(START_ARGS[1:]))
-    print('注意：未传 -gpu —— 这是 r431 实测唯一稳定的组合')
+    print('注意：-gpu host —— r435 实测唯一稳定组合（90s 浸泡 0 崩溃）')
     with open(LOG, 'w', encoding='utf-8') as f:
         subprocess.Popen(START_ARGS, stdout=f, stderr=subprocess.STDOUT,
                          creationflags=getattr(subprocess, 'CREATE_NEW_PROCESS_GROUP', 0))
@@ -170,13 +174,22 @@ def cmd_stop():
 
 
 # 防呆必须在 argparse 之前：argparse 不认识 -gpu 会直接报错，看不到真正的拒绝理由。
-gpu_args = [x for x in sys.argv[1:] if x.startswith('-gpu') or x in CRASH_FLAGS]
-if gpu_args:
-    print('❌ 检测到 -gpu：r431 实测 swiftshader / swangle / software 三种取值'
-          '均导致 host gfxstream SIGSEGV(139)，已拒绝启动。'
-          '\n   稳定解法=不带 -gpu（沿用 AVD 的 hw.gpu.enabled=no）。'
-          '\n   详见本文件顶部注释、docs/HANDOFF.md 与 docs/LIQUID-GLASS-UPSTREAM.md')
-    sys.exit(2)
+# r435：允许 `-gpu host`（唯一稳定值），拒绝其余已知会崩的取值。
+argv = sys.argv[1:]
+for i, tok in enumerate(argv):
+    if tok == '-gpu' and i + 1 < len(argv):
+        val = argv[i + 1]
+        if val in CRASH_VALUES:
+            print(f'❌ -gpu {val}：r435 实测会在 20s~6min 内触发 host gfxstream SIGSEGV。'
+                  '\n   唯一稳定值是 `-gpu host`（走真核显，90s 浸泡 0 崩溃），'
+                  'start 已默认带上，不需要手动传。'
+                  '\n   详见 docs/EMULATOR-CRASH-2026-11-12.md')
+            sys.exit(2)
+        # 显式 `-gpu host` 等价于默认值：从 argv 剔除，否则 argparse 会报 unrecognized
+        if val == 'host':
+            del argv[i:i + 2]
+            sys.argv = [sys.argv[0]] + argv
+            break
 
 ap = argparse.ArgumentParser(description=__doc__,
                              formatter_class=argparse.RawDescriptionHelpFormatter)

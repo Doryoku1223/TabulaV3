@@ -8061,3 +8061,12 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **对「永远用不了」的回答**：不是。✅ 可用：boot/装包/adb/logcat/非玻璃页/逻辑验证/门禁；❌ 不可用：**玻璃主题开启时的 App 渲染与观感截图**。崩率概率性（r402 早期 3/20 幸存、r431 曾撑 30m22s），当前会话恶化到 ~100% ⇒ 重启宿主最可能拉回概率。长期做法不变：玻璃验收走真机，模拟器降级为「非玻璃 + 自动化」工具。
 - **产物**：`docs/EMULATOR-CRASH-2026-11-12.md`（完整机制 + 矩阵 + 方案）；修正 r433 里「设置页触发」的归因；`tools/lq_emu.py` 新增 `soak` 子命令（冷启动后每 10s 探活+截图，PNG 校验 IEND 区分完整/残帧）。
 - **重启前基线**：boot 37s → 装 328 → 冷启动 → **t=10s 在线但截图 0B、t=20s 掉线**，App FATAL/ANR **0**。用户拍板先重启宿主再复测（`soak --seconds 120`）：撑满 120s = 恢复；仍 20s 掉线 = 重启无效。
+
+## 435（2026-11-12）r435 / 🟢 模拟器恢复：`-gpu host` 是解（零 Kotlin / 零版本 / 零 APK）
+
+- **用户重启宿主后复测** ⇒ **重启无效**：仍 20s 掉线、崩溃模块 `unknown`、4 个显示适配器全在 ⇒ r415「ASLR 换布局」假设证伪。
+- **突破**：`-gpu host`（走宿主真核显 Intel Iris Xe）→ boot 23s、冷启动两清、**90s 浸泡 0 崩溃**，每 10s 截图全 1MB+ 且 **IEND 完整**。
+- **修正 r434 结论**：不是「启动参数无解」，而是**之前换的全是 SwiftShader 家族**（`swiftshader`/`swangle`/`software` 4–6min 崩、`guest` 20s 崩）。37.x 仍强制 gfxstream 传输层，但 `-gpu host` 把 host 侧 GL 实现从 SwiftShader 换成真驱动 ⇒ 绕开函数指针被写坏的路径。
+- **设备证据（首次拿到玻璃设置页）**：`-gpu host` 下进设置页（齿轮坐标 **(1002,226)**）→ 浅色 1.75MB / 深色 1.47MB / 各滚动一屏，共 6 张完整截图，App FATAL/ANR **0**。观感：分组框保留、中央白板感已消除、图标为半透明玻璃底框；深色下框偏「灰磨砂 + 亮白边」、玻璃通透感仍不足（待用户定方向）。
+- **固化**：`tools/lq_emu.py` 的 `START_ARGS` 默认加 `-gpu host`；`CRASH_VALUES` 拒绝 swiftshader/swangle/software/guest/lavapipe/auto；显式传 `-gpu host` 会被静默剔除（等价默认）。
+- **坑**：`cmd uimode night yes|no` 会重建 Activity 退回首页 ⇒ 切主题后必须**重新点齿轮**再截图；PowerShell 的 `>` 重定向会破坏 PNG 二进制，取图一律走 Python。
