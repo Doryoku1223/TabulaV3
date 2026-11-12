@@ -8318,3 +8318,11 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **真机（Xiaomi 14 / HyperOS 3.0 / Android 16，浅+深）**：装 345 时首次 `INSTALL_FAILED_USER_RESTRICTED`（HyperOS 安装确认框，重试即成功）；`关于 Tabula v0.54.97-liangqing`。浅色与深色「浏览体验」组顺序均为 **显示设置 → 推荐模式（随机漫步）→ 已看过的照片（0 张 · 重置）→ 图集标签管理**；「实验室」与「数据统计」之间**已无「整理记录」分组**；深色下文字清晰、图标正常、无黑块；FATAL/ANR **0**、夜色还原 `no`。截图 `.shots/r455_settings_light2.png` / `r455_settings_dark.png`。
 - **出货**：345/0.54.97，69,701,061 B / md5 `1387d1f5e617f37725ab6e653b7ae380`；GATE **1040/0/0/8**（+2 新护栏）；dex 最高 223、`DeckScreenKt` 208 未涨。
 - **留白**：未点开重置确认框（r454 已验过同一组件同一文案，本轮仅搬位置）；r452 / r451 留白未动。
+
+## 456（2026-11-12 深夜）r456 / iOS 27 专项①：顶栏 ActionIconButton 接真 backdrop 玻璃，出货 346/0.54.98
+
+- **用户指令**：「液态玻璃主题下 UI、交互要完全对齐 iOS 27，重点搞」⇒ 接 r451 gap 清单未做项⑤「真玻璃铺到其它控件层」，第一刀 = 牌堆顶栏三颗 ActionIconButton（隐藏图集/清理原图/设置，44dp 小块）。
+- **接线**（复用 r450 已验证构件，零新轮子）：`ActionIconButton` 加 `backdropLayer: GraphicsLayer? = null`——非 null 且玻璃开时走 `BackdropGlassSurface`（blur 26dp / N4 暗边 0.22/1.8dp / specular 0.70 / tint 0.10，与 ModeToggle 同套参数，`MatchParentSize` 内采样 `deckAlbumBackdrop` 全屏录制层）；null 走手写版（其它调用点零影响）。链路：`DeckScreen:1178 → AlbumsGridContent(backdropLayer=deckAlbumBackdrop) → 三处调用`。
+- **验证**：GATE PASS **1040/0/0/8**、dex **222**（`DeckGalleryGridKt`，较 r455 基线 223 还降 1）；真机不在线（息屏断连）**目视欠账**——下一手连线补：顶栏三颗小块应透出背后图集区内容的模糊折射。
+- **出货** `两清-r456-顶栏真玻璃-0.54.98.apk`（346/0.54.98）。
+- **iOS 27 剩余 gap**（r451 §7.4）：FilterDock(3) 同款接线 / ⑨ 小玻璃随内容翻明暗 / ⑧ lensing / N7 无障碍 / ⑦ clear 变体 / 滑块极值验证。

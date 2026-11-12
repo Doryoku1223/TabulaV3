@@ -292,12 +292,40 @@ fun ActionIconButton(
     backgroundColor: Color,
     iconColor: Color,
     modifier: Modifier = Modifier,
-    forceNormalStyle: Boolean = false  // 强制使用普通样式（用于高亮状态）
+    forceNormalStyle: Boolean = false,  // 强制使用普通样式（用于高亮状态）
+    // r456：传入已录制的背景层时走 Kyant0 式真 backdrop 玻璃（blur 26dp + N4 暗边/specular，
+    // 与牌堆底部 ModeToggle 同套参数，r450/r451 真机验收过）；null 时保持手写 Canvas 版。
+    backdropLayer: androidx.compose.ui.graphics.layer.GraphicsLayer? = null
 ) {
     val isLiquidGlassEnabled = LocalLiquidGlassEnabled.current
-    
-    // 当需要特殊高亮背景时，不使用液态玻璃模式
-    if (isLiquidGlassEnabled && !forceNormalStyle) {
+    val useRealBackdrop = backdropLayer != null && isLiquidGlassEnabled && !forceNormalStyle
+
+    if (useRealBackdrop) {
+        Box(
+            modifier = modifier
+                .size(44.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
+        ) {
+            com.tabula.v3.ui.components.liquidglass.BackdropGlassSurface(
+                layer = backdropLayer,
+                modifier = Modifier.matchParentSize(),
+                shape = RoundedCornerShape(12.dp),
+                blurRadius = 26.dp,
+                tint = Color.White.copy(alpha = 0.10f),
+                borderColor = Color.White.copy(alpha = 0.70f),
+                borderWidth = 0.8.dp,
+                darkEdgeColor = Color.Black.copy(alpha = 0.22f),
+                darkEdgeWidth = 1.8.dp
+            )
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                modifier = Modifier.align(Alignment.Center).size(24.dp),
+                tint = iconColor
+            )
+        }
+    } else if (isLiquidGlassEnabled && !forceNormalStyle) {
         // 液态玻璃模式：使用玻璃按钮
         PhysicalLiquidGlassBox(
             modifier = modifier

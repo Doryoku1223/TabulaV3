@@ -117,7 +117,9 @@ internal fun AlbumsGridContent(
      * 重读相册列表（图库主页下拉刷新用）。**挂起版**：调用方要等这一轮重读真的收尾，
      * 指示器才有意义（r167 拆开：圈只等相册）。
      */
-    onReloadAlbums: (suspend () -> Unit)? = null
+    onReloadAlbums: (suspend () -> Unit)? = null,
+    /** r456：真 backdrop 玻璃的采样层（牌堆图集区录制层）；null = 手写 Canvas 版。 */
+    backdropLayer: androidx.compose.ui.graphics.layer.GraphicsLayer? = null
 ) {
     val isDarkTheme = LocalIsDarkTheme.current
     val context = LocalContext.current
@@ -389,7 +391,8 @@ internal fun AlbumsGridContent(
                                         LqColor.AccentBlue
                                     } else {
                                         buttonIconColor
-                                    }
+                                    },
+                                    backdropLayer = backdropLayer
                                 )
                             }
                             
@@ -403,7 +406,8 @@ internal fun AlbumsGridContent(
                                         onCleanupSourceImages()
                                     },
                                     backgroundColor = Color(0xFFFF9500).copy(alpha = 0.15f),
-                                    iconColor = Color(0xFFFF9500)
+                                    iconColor = Color(0xFFFF9500),
+                                    backdropLayer = backdropLayer
                                 )
                             }
                             
@@ -416,7 +420,8 @@ internal fun AlbumsGridContent(
                                     onSettingsClick()
                                 },
                                 backgroundColor = buttonBgColor,
-                                iconColor = buttonIconColor
+                                iconColor = buttonIconColor,
+                                backdropLayer = backdropLayer
                             )
                         }
                     }

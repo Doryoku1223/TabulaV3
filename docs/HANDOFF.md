@@ -1,6 +1,12 @@
 # 两清（LiangQing）交接文档
 
-## ✅ r455 本轮（2026-11-12 23:0x，**「已看过的照片」并入浏览体验 · 出货 345/0.54.97**）
+## ✅ r456 本轮（2026-11-12 深夜，**iOS 27 专项①：顶栏真 backdrop 玻璃 · 出货 346/0.54.98**）
+
+**当前真相源（当场重量）**：`versionCode = 346` / `0.54.98-liangqing`；GATE **1040/0/0/8**；dex 最高 **222**（`DeckGalleryGridKt`）；APK `两清-r456-顶栏真玻璃-0.54.98.apk`（69,701,061 B / md5 `4d03e07f00e2ebddbdced571bb5c00db`）。**本段以下轮次均为历史快照。**
+
+**改动**（接 r451 gap ⑤「真玻璃铺开」第一刀）：`ActionIconButton` 加 `backdropLayer` 可选参数——非 null 且玻璃开时走 `BackdropGlassSurface`（blur 26dp/N4 暗边/specular，与 ModeToggle 同套）；`AlbumsGridContent` 透传 `deckAlbumBackdrop`，顶栏三颗小块（隐藏图集/清理原图/设置）真采样。**真机目视欠账**（息屏断连）——下一手连线补截顶栏三块透出折射。
+
+## ✅ r455 上一轮（2026-11-12 23:0x，**「已看过的照片」并入浏览体验 · 出货 345/0.54.97**）
 
 **当前真相源（当场重量）**：`versionCode = 345` / `0.54.97-liangqing`；GATE **1040/0/0/8**；dex 最高 **223**（`DeckGalleryGridKt`）、`DeckScreenKt` **208**（未涨）；APK `两清-r455-已看过照片并入浏览体验-0.54.97.apk`（69,701,061 B / md5 `1387d1f5e617f37725ab6e653b7ae380`）。**本段以下轮次均为历史快照。**
 
