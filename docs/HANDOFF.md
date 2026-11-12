@@ -1,6 +1,15 @@
 # 两清（LiangQing）交接文档
 
-## ✅ r460 本轮（2026-11-13 凌晨，**iOS 27 专项③：⑨ 小玻璃随内容翻明暗（N11）· 出货 350/0.55.2**）
+## ✅ r461 本轮（2026-11-13 凌晨，**iOS 27 专项④：N7③ 减弱动态适配 · 出货 351/0.55.3**）
+
+**当前真相源（当场重量）**：`versionCode = 351` / `0.55.3-liangqing`；GATE **1040/0/0/8**；dex 最高 **222**；APK `两清-r461-减弱动态适配-0.55.3.apk`。**本段以下轮次均为历史快照。**
+
+**改动**：`ModeToggle` 滑块 spring → 系统动画缩放全关（ANIMATOR_DURATION_SCALE==0 且 TRANSITION_ANIMATION_SCALE==0）时瞬时 snap（iOS 27 N7③「Reduce Motion」同语义）。
+**⑧ lensing 推迟**：PhysicalLiquidGlass 的 AGSL shader 不采样内容纹理，真 lensing 需 shader 手术（uniform shader uBackdrop + UV 折射采样 + RuntimeShader 管线 capability-gate）——**夜间不做 shader 手术**（编译错误运行时才爆），排白天在场轮。
+**N7①② 不做**：Android 无降透明度/高对比度标准开关，等价物=强度滑块本身。
+**真机验证方法**：开发者选项动画缩放全 0 → 首页切换滑块瞬时跳变。详 spec 461。
+
+## ✅ r460 上一轮（2026-11-13 凌晨，**iOS 27 专项③：⑨ 小玻璃随内容翻明暗（N11）· 出货 350/0.55.2**）
 
 **当前真相源（当场重量）**：`versionCode = 350` / `0.55.2-liangqing`；GATE **1040/0/0/8**；dex 最高 **222**（`DeckGalleryGridKt`）；APK `两清-r460-玻璃随内容翻明暗-0.55.2.apk`。**本段以下轮次均为历史快照。**
 

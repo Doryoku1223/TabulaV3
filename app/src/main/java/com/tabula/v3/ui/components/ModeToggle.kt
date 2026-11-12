@@ -2,6 +2,7 @@ package com.tabula.v3.ui.components
 
 import com.tabula.v3.ui.theme.LqColor
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -121,12 +122,23 @@ fun ModeToggle(
     // 字体排版
     val fontSize = LqFont.Body
 
+    // r461 / iOS 27 N7③「减弱动态效果」：系统动画缩放全关（无障碍/开发者选项常见）
+    // ⇒ 滑块弹性动画换成瞬时 snap，与 iOS「Reduce Motion 关闭弹性」同语义。
+    val reduceMotion = remember {
+        val r = context.contentResolver
+        android.provider.Settings.Global.getFloat(r, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f &&
+            android.provider.Settings.Global.getFloat(r, android.provider.Settings.Global.TRANSITION_ANIMATION_SCALE, 1f) == 0f
+    }
     val offsetX by animateDpAsState(
         targetValue = if (isAlbumMode) segmentWidth else 0.dp,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
+        animationSpec = if (reduceMotion) {
+            snap()
+        } else {
+            spring(
+                dampingRatio = Spring.DampingRatioMediumBouncy,
+                stiffness = Spring.StiffnessMedium
+            )
+        },
         label = "toggle_offset"
     )
 

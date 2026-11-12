@@ -8363,3 +8363,10 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **已知限制（如实）**：luma 只在**首绘采样一次**，滚动后内容变化不跟踪（iOS 的翻明暗是持续采样；逐帧全层重绘成本高——若真机观感需要动态跟踪，下一步用 `LaunchedEffect` + 500ms 轮询或滚动停止事件触发重算）。
 - **出货** `两清-r460-玻璃随内容翻明暗-0.55.2.apk`（350/0.55.2）：GATE PASS **1040/0/0/8**、dex **222**。
 - **目视欠账**：真机息屏断连——下一手连线验证：牌堆滑动到明/暗照片上，底部胶囊 tint 色相应翻转（首绘时点的静态判定）。
+
+## 461（2026-11-13 凌晨）r461 / iOS 27 专项④：N7③「减弱动态效果」适配，出货 351/0.55.3
+
+- **接 r451 gap N7**：iOS「Reduce Motion 关闭弹性」的 Android 对应 = 系统**动画缩放全关**（`ANIMATOR_DURATION_SCALE == 0` 且 `TRANSITION_ANIMATION_SCALE == 0`，无障碍/开发者选项常见设置）。`ModeToggle` 滑块弹性 spring → 瞬时 `snap()`。
+- **N7①②（降透明度/增强对比度）不做**：Android 无标准系统开关（iOS 专有）——等价物已存在（实验室玻璃强度滑块本身就是手动降透明度/升着色手段），记 spec 说明即可，不造伪检测。
+- **⑧ lensing 边缘折射推迟**：排查发现 PhysicalLiquidGlass.kt 的 AGSL shader（LIQUID_GLASS_SURFACE_SHADER，SDF/法线/菲涅尔/环带折射/色散全套数学）**不采样内容纹理**（输出表面合成色）——真 lensing 需 shader 手术加 `uniform shader uBackdrop` + UV 折射采样 + BackdropGlassSurface 接 RuntimeShader 管线（capability-gate，API 33+）。**夜间无人值守不做 shader 手术**（AGSL 编译错误运行时才爆、真机不在线），排白天用户在场轮。
+- **出货** `两清-r461-减弱动态适配-0.55.3.apk`（351/0.55.3）：GATE PASS **1040/0/0/8**、dex **222**。真机验证方法：开发者选项把三个动画缩放调 0 → 首页「卡片/图库」切换滑块应瞬时跳变（无弹性）。
