@@ -2,7 +2,15 @@
 
   python tools/lq_emu.py start              # 用已验证的稳定参数启动，等 boot 完成
   python tools/lq_emu.py check              # 在线状态 + 存活时长 + 版本 + 前台 + FATAL
+  python tools/lq_emu.py soak               # 浸泡测试：冷启动两清后每 10s 探活+截图，默认 120s
   python tools/lq_emu.py stop               # 正常关机（不 -wipe-data）
+
+r434 补充（2026-11-12）：**启动参数层面已无解**，实测 `-gpu guest` / `-skin 540x1200` /
+`-feature -Gfxstream`（后者日志 `Bad feature name` = 开关根本没生效）全部在 20~30s 内崩。
+机制 = host `libGLESv2.dll` 函数指针被写坏、跳到堆地址执行（minidump 实锤），
+emulator C++ 层 use-after-free，guest 无辜；玻璃 7 层 + 22 分组密集 draw call 是触发器。
+新线索：宿主 4 个显示适配器（Intel Xe + 向日葵 OrayIddDriver + GameViewer + RDP）。
+完整分析见 `docs/EMULATOR-CRASH-2026-11-12.md`。**宿主重启是当前唯一待验的恢复手段。**
 
 🔴 r431 实测结论（2026-11-12，emulator 37.2.13 / AVD tdashcam_phone / API 36）：
   ⚠️ **host bug 未根治**：所有配置最终都会 SIGSEGV(139)（host gfxstream →
@@ -105,6 +113,56 @@ def cmd_check():
     return 0
 
 
+def cmd_soak(seconds=120, apk=None, step=10):
+    """浸泡测试：冷启动两清，每 step 秒探活 + 截图，判断崩在第几秒。
+
+    用于验证「宿主重启后崩率是否回落」——重启前每次都在 15~30s 内掉线。
+    """
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    shots = os.path.join(repo, '.shots')
+    os.makedirs(shots, exist_ok=True)
+
+    if not online():
+        print('设备不在线，先 start'); return 1
+    pkg = adb('shell', 'dumpsys', 'package', 'com.liangqing.photos')
+    ver = next((l.strip() for l in pkg.splitlines() if 'versionCode=' in l), '(未安装)')
+    print('装机 :', ver)
+
+    adb('shell', 'am', 'force-stop', 'com.liangqing.photos')
+    adb('shell', 'logcat', '-c')
+    adb('shell', 'monkey', '-p', 'com.liangqing.photos',
+        '-c', 'android.intent.category.LAUNCHER', '1')
+    print(f'冷启动，每 {step}s 探活 + 截图，共 {seconds}s')
+
+    last_ok = 0
+    t = 0
+    while t < seconds:
+        time.sleep(step)
+        t += step
+        ok = online()
+        data = adb('exec-out', 'screencap', '-p', timeout=25)
+        n = len(data) if data else 0
+        # 完整 PNG 才有 IEND；截到一半的是残帧
+        intact = n > 30000 and b'IEND' in data[-16:]
+        print(f'  t={t:3d}s  在线={str(ok):5s}  截图={n:7d}B  '
+              f'{"完整" if intact else ("残帧" if n else "空")}')
+        if intact:
+            with open(os.path.join(shots, f'soak_{t}s.png'), 'wb') as f:
+                f.write(data)
+            last_ok = t
+        if not ok:
+            print(f'❌ 第 {t}s 掉线 —— host 崩溃仍在')
+            break
+    else:
+        print(f'✅ 撑满 {seconds}s 未掉线（最后一张完整截图 {last_ok}s）')
+
+    lg = adb('logcat', '-d', '-v', 'brief')
+    fatal = [l for l in lg.splitlines()
+             if any(k in l for k in ('FATAL EXCEPTION', 'Fatal signal', 'ANR in '))]
+    print('App FATAL/ANR:', len(fatal), '条')
+    return 0
+
+
 def cmd_stop():
     adb('emu', 'kill')
     print('已发送 emu kill（不 -wipe-data）')
@@ -125,6 +183,9 @@ ap = argparse.ArgumentParser(description=__doc__,
 sub = ap.add_subparsers(dest='cmd', required=True)
 s = sub.add_parser('start'); s.add_argument('--wait', type=int, default=90)
 sub.add_parser('check')
+sk = sub.add_parser('soak')
+sk.add_argument('--seconds', type=int, default=120)
+sk.add_argument('--step', type=int, default=10)
 sub.add_parser('stop')
 a = ap.parse_args()
 
@@ -132,5 +193,7 @@ if a.cmd == 'start':
     sys.exit(cmd_start(a.wait))
 elif a.cmd == 'check':
     sys.exit(cmd_check())
+elif a.cmd == 'soak':
+    sys.exit(cmd_soak(a.seconds, step=a.step))
 else:
     sys.exit(cmd_stop())
