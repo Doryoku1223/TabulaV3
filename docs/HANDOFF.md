@@ -2,7 +2,7 @@
 
 ## 🚨 r400 切换快照（2026-11-11 22:5x 更新 · **r401 增补 2026-11-12 01:1x：见文末「r401 本轮」段——🔴 模拟器跑 316+ 必杀 qemu**）
 
-> **r401–r428 速记（下一手必读，历史轮详情全在 §13 与 spec 401–428；**调参速查 GLASS-TUNING-CHEATSHEET.md、验收清单 VERIFY-324.md**）**：**出货**：**325/0.54.77（r428 dex 红线解除——AlbumContentView 双抽取：下拉菜单 AlbumViewDropdownMenu + TaTa 空状态 TataEmptyAlbumState，256→243 以下；GATE PASS 1018/0/0/8、dex 243）**——一包含 r410-r421 十二轮玻璃专项（真机 8 项验收 PASS r426）+ **r427 Kyant0/Backdrop 1.0.4 库 + POC 对比组件（LabScreen 顶部「玻璃库对比实验」卡）**。**等用户**：① 体验 325 设置页通透 + 实验室 POC 对比 → 拍板「玻璃库全面替换」与否；② 手机主题还原（被我改深色，App 内一键回跟随系统）。**🔴 模拟器崩溃根因（r415 模块级）**：libGLESv2.dll 堆上执行（minidump 实锤）——emulator bug 37.2.13 照崩，**修复前模拟器目视不可用别再 launch**；可行=宿主重启（ASLR）/报 Google issuetracker。**Compose 寄存器教训（r428）**：抽低频 if 块省不了寄存器（静态全方法分配）、抽常驻大块（65 行 UI+少量参数）才有效；菜单抽取时 `} else {` 行易被重复。玻璃待拍板仅剩：「重新扫描」黄按钮维持品牌色（已执行）。须知页受 A9 保护。BatchActionBar 刻意实底。**🔴 Glassmorphism.kt/LiquidGlassV2.kt 非死代码不许删**（FixedTagBar 用 AdaptiveGlass；死码普查按顶层符号逐个 grep）。坑：lqScreenBackground 是 Composable 函数不能链式调；扩展函数裸调要 `Modifier.xxx`；blur 名冲突须 `this.blur`；`install -r -d` 才能降级装；下「漏接」结论前先读实现（r409）。
+> **r401–r429 速记（下一手必读，历史轮详情全在 §13 与 spec 401–429；**调参速查 GLASS-TUNING-CHEATSHEET.md、验收清单 VERIFY-324.md**）**：**出货**：**325/0.54.77 = `两清-r429-玻璃库POC出货-0.54.77.apk`（GATE PASS 1018/0/0/8、dex 243）**——一包含：① r410-r421 十二轮玻璃专项（**真机 8 项验收 PASS**，r426）：设置页通透（r416/r425 fill 归零+底色明度流动）/列表筛选 Dock（r414）/穿透修复（r405）/清空按钮玻璃化（r401）/深色设置页+双胶囊（r417）/主题弹窗实底；② r421 守卫清理；③ **r427-r429 Kyant0/Backdrop 1.0.4 玻璃库 + POC 对比组件**（`components/GlassLibraryPoc.kt`，LabScreen 顶部「玻璃库对比实验」卡，**带 LocalLiquidGlassEnabled+SDK33 守卫**，库版真折射 AGSL vs 手写 Canvas 版并排）。**等用户**：① 装 325 复验设置页通透 + 看 POC 对比 → **拍板「玻璃库全面替换」**（替换轮预估：玻璃面板调用点 ~10 处换 drawBackdrop，1-2 轮）；② 手机主题还原（App 内 → 跟随系统）。**🔴 模拟器崩溃根因（r415 模块级）**：libGLESv2.dll 堆上执行（minidump 实锤，4 dump 最早 11-09）——emulator bug，37.2.13 照崩，**修复前模拟器目视不可用别再 launch**；可行=宿主重启（ASLR 换布局）/报 Google issuetracker。**Compose 寄存器教训（r428）**：dex 红线解除=AlbumContentView 双抽取（下拉菜单+TaTa 空状态）256→243；**抽低频 if 块不省寄存器、抽常驻大块才有效；`} else {` 行易被替换重复**。其它坑：lqScreenBackground 是 Composable 函数不能链式调；扩展函数裸调要 `Modifier.xxx`；blur 名冲突须 `this.blur`；`install -r -d` 才能降级装；下「漏接」结论前先读实现（r409）；真机无线 adb 端口随息屏刷新。已定案：须知页受 A9 保护不动玻璃；BatchActionBar 刻意实底；「重新扫描」黄按钮维持品牌色；实验室黄开关=EyeGold 55% 设计（r409）；**Glassmorphism.kt/LiquidGlassV2.kt 非死代码不许删**（FixedTagBar 用 AdaptiveGlass）。
 
 > ⚠️ **历史块声明（r400）**：本文档正文里 `§0.1 现在在哪(297)` / `§0.2-B 真机 293` / `§8 R380 队列` / `§12 复测清单` / `> ## 🚨 切换 agent 交接快照（r379…）` 整块等 **r379/r380 时代的段落全部只当历史读**——里面的「真机 293 / 需补装 297 / 297·0.54.49」都已作废。**当前状态一律以本页上方「🚨 r400 切换快照」＋下方「换手第一屏（已按 r400 刷新）」＋ §13 顶部 r400 段为准**（真机 316、最新包 0.54.68、GATE 1018）。r379 原文已归档：`docs/HANDOFF-存档-2026-11-11-r379.md`。⚠️ 下文「r399 本轮」「r398 本轮」「r397 本轮」「r396 本轮」段是历史轮次记录，其队列已被本页「下一手优先级」取代。
 
@@ -942,6 +942,7 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 
 | # | 事项 | 说明 / 前置条件 |
 |---|---|---|
+| **R428/R429 ✅** | ~~dex 红线 FAIL~~ + 玻璃库 POC | ✅ **r428 dex 解除**（AlbumContentView 双抽取：AlbumViewDropdownMenu + TataEmptyAlbumState，256→243；教训=抽低频 if 块不省寄存器、抽常驻大块才有效）+ **r429 POC 守卫**（SDK33 闸）；**出货 325/0.54.77**（GATE 1018/0/0/8、dex 243）——一包含 r410-r421 玻璃专项（真机 8 项 PASS）+ Kyant0/Backdrop 1.0.4 库 + POC 对比卡（LabScreen）。**等用户拍板「玻璃库全面替换」** |
 | **R410–R421 ✅（玻璃专项十二轮）** | **液态玻璃对标 iOS：设置页通透 + 细节玻璃化 + 底部胶囊深色对比 + 列表筛选 Dock** | ✅ **全部出货，最新 324/0.54.76**（GATE 1018/0/0/8、dex 241）：r410 三合一（清空按钮玻璃化/整理范围穿透修复/层0 blur 清理）→ r411 设置页大面板高光自适应 → r412 细节玻璃化四项（月历下钻/批量完成/chips/首启页）→ r413 底色无彩明度流动（用户拍板无彩）→ r414 列表视图筛选 Dock（用户报障）→ r416 浅色面板去白化（用户 320 复验仍白板）→ r417 底部胶囊深色对比（用户报夜间不清楚）→ r418 大面板高光微光化（0.54.73 复验中央仍白）→ r421 r373 挂账守卫清理。**⚠️ r410–r421 全部未真机目视——验收清单 docs/VERIFY-324.md（15 项），等用户装 324**。残留待定位：「内层白框」第二来源等用户 A/B（关玻璃对比）；调参速查 docs/GLASS-TUNING-CHEATSHEET.md |
 | **R400 ✅** | ~~同类确认框两套视觉体系~~ | ✅ **r400 已出货（spec 400，316/0.54.68）**：新建 `ui/components/LqConfirmDialog.kt`（实现从 `RecycleBinScreen.kt` 搬出，注释写明「新增确认框一律调本组件」）；回收站 3 处（清空 / 单张彻底删除 / 批量彻底删除）+ 相册 2 处（删除图片 / 隐藏相册）+ 整理范围页 1 处（重新整理）全部改调 ⇒ 全 App 只剩一种确认框。删掉 Material `AlertDialog` 与旧 `TabulaDialog`；新增 `LqConfirmDialogOnlyTest`（4 条静态断言）。真机 316 浅深实测「删除图片」与「清空回收站」几何完全同构（取消 341–433 / 删除 767–859）、回收站无回归、FATAL/ANR 0。**弹层不接七层玻璃**（拍板：背后 70% 黑遮罩无内容可采） |
 | **R399 ✅** | ~~四类弹窗 / 底部面板首次目视~~ | ✅ **r399 已销（部分）**：真机浅+深取到「回收站清空确认」「相册删除确认」「移动到图集面板」共 6 张；均无白底白字 / 脏灰 / 裁切 / 按钮重叠；**全程未点确认**，事后回收站仍 89 项（零数据变更）、夜色 `no`、FATAL/ANR 0。⚠️ `AlbumSelectionSheet`（牌堆加入图集那个 `ModalBottomSheet`）仍留白：r399 验的是相册侧「移动到图集」面板，属不同组件 |
@@ -1485,6 +1486,10 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
 > | 热态二次进入 | +66 | 3 (4.55%) | +2 | +3 | +3 | ✅ 未见明显卡顿 |
 > ⇒ **卡顿集中在首次进入大图集**，热态明显减轻；第三刀应查首进初始化/解码，别再无差别搬线程。结束值百分位（P90 121 / P95 250 / P99 800ms）是累计分布，不可相减、不参与判据。
 
+
+## 13. 交接时的即时状态（2026-11-12 · **r429 出货 325/0.54.77 · 玻璃库 POC + 守卫**）
+
+**✅ r429（2026-11-12）：POC 挂载加 SDK33 守卫 + 出货确认**——POC 卡仅玻璃开启时显示（MainActivity 玻璃开关已带 SDK≥33 闸；防 API 31/32 设备 RuntimeShader 崩溃）。`两清-r429-玻璃库POC出货-0.54.77.apk`：GATE PASS 1018/0/0/8、dex 243。**等用户**：装 325 → 设置页通透复验 + 实验室 POC 对比 → 拍板玻璃库全面替换。详 spec 429。
 
 ## 13. 交接时的即时状态（2026-11-12 · **r414 出货 320/0.54.72 · 列表视图筛选 Dock**）
 
