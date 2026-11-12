@@ -16,14 +16,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -40,88 +36,65 @@ import androidx.compose.ui.unit.dp
 val LocalGroupPressSource = staticCompositionLocalOf<MutableInteractionSource?> { null }
 
 /**
- * 展示型玻璃卡片表面（r438）：给综合统计这类「不需要按压」的卡片复用同一套材质。
+ * 内容层卡片的统一材质（r447 按 Apple HIG 收口）。
  *
- * 与 [GlassGroupCard] 同源：白 0.20 填充 + 纯白边 + 常驻左上高光 + 顶部亮线。
- * 用法：替换原来的 `.clip(shape).background(cardColor)` 一行即可，**不动布局与 padding**。
+ * ## 为什么不再用「玻璃」
+ * r399 之后就一直在加高光 / 亮线 / 折射环，r439→r443 连调四轮仍被判定「白雾 / 脏灰 / 塑料倒角」。
+ * r446 对照 Apple HIG 才定位到根因：**Liquid Glass 是控件层材质，规范明确「不要用在内容层」**，
+ * 内容层应当使用**标准材质**。设置分组、统计卡片都属于内容层，所以越往「玻璃」上堆，越不像 iOS。
+ *
+ * ## 现在的做法（对应效果图 `docs/glass-3versions-2026-11-12.html` 的 C 版）
+ * - 近实色填充：浅色白 **0.92**、深色 `lqCardColor`（#1C1C1E）——iOS 分组列表的底就是接近实色
+ * - 圆角 **12dp**（iOS 分组列表口径；大卡片传 16dp）
+ * - **去掉**：左上高光、顶部亮线、内壁折射环、白色亮边（那些是玻璃语言，用错层了）
+ * - 保留：极淡描边（浅 3% 黑 / 深 6% 白），否则浅色下卡片与渐变底几乎同色、边界消失
+ * - 保留按压动画（r437 起的 spring 鼓起）：用户明确要过「要有动画」，换材质不该把它一起砍掉
+ *
+ * ⚠️ 纯 Canvas / 无 AGSL：ColorOS 历史上对 RenderEffect 出黑块，这条红线不变。
+ * ⚠️ 玻璃仍保留在**控件层**（顶栏图标 `ActionIconButton`、底部胶囊 `FilterDock` / `ModeToggle`），别把这里当借口一起改平。
  */
 @Composable
-fun Modifier.glassCardSurface(isDark: Boolean, cornerRadius: Dp): Modifier {
+fun Modifier.lqContentCardSurface(isDark: Boolean, cornerRadius: Dp = 12.dp): Modifier {
     val shape = RoundedCornerShape(cornerRadius)
     return this
         .clip(shape)
-        // r441：填充 0.26 → 0.42。背景已接近 249，0.26 只能抬 1 阶 = 看不出卡片；
-        // 0.42 在灰底（216~249）上能抬 6~16 阶，玻璃板才「立」得起来。
         .background(
-            if (isDark) lqCardColor(isDark) else Color.White.copy(alpha = 0.46f),
+            if (isDark) lqCardColor(isDark) else Color.White.copy(alpha = 0.92f),
             shape
         )
-        // r442：用户「边框不好看、改过头了」⇒ 1.5dp/0.92 回退到 1dp/0.72
         .border(
             width = 1.dp,
-            color = Color.White.copy(alpha = if (isDark) 0.26f else 0.85f),
+            color = if (isDark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.03f),
             shape = shape
         )
-        .drawWithContent {
-            val w = size.width
-            val h = size.height
-            drawRect(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = if (isDark) 0.14f else 0.32f),
-                        Color.Transparent
-                    ),
-                    center = Offset(w * 0.22f, h * 0.06f),
-                    radius = maxOf(w, h) * 0.95f
-                )
-            )
-            // 顶部亮线 0.28 → 0.45
-            drawRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = if (isDark) 0.24f else 0.62f),
-                        Color.Transparent
-                    ),
-                    startY = 0f,
-                    endY = 2.dp.toPx()
-                ),
-                size = Size(w, 2.dp.toPx())
-            )
-            // 内壁折射环（r438 新增）：边缘内侧 2dp 的亮环，模拟玻璃厚度。
-            // 这是「像贴纸」和「像玻璃板」的分界线 —— 之前完全没有这一层。
-            val inset = 1.5.dp.toPx()
-            drawRoundRect(
-                color = Color.White.copy(alpha = if (isDark) 0.14f else 0.30f),
-                topLeft = Offset(inset, inset),
-                size = Size(w - inset * 2, h - inset * 2),
-                cornerRadius = CornerRadius(
-                    (cornerRadius.toPx() - inset).coerceAtLeast(0f)
-                ),
-                style = Stroke(width = 1.5.dp.toPx())
-            )
-            drawContent()
-        }
 }
 
 /**
- * 设置分组的玻璃底框（r437）。
+ * 展示型卡片表面（r438 建、r447 改为标准材质）：给综合统计这类「不需要按压」的卡片复用同一套材质。
  *
- * 形态参考「存储统计」页的卡片（大圆角 + 半透明底），补齐它缺的三样玻璃质感：
- * **亮白边 + 常驻左上高光 + 顶部亮线**，并加按压反馈。
+ * 用法：替换原来的 `.clip(shape).background(cardColor)` 一行即可，**不动布局与 padding**。
+ */
+@Composable
+fun Modifier.glassCardSurface(isDark: Boolean, cornerRadius: Dp): Modifier =
+    lqContentCardSurface(isDark, cornerRadius)
+
+/**
+ * 设置分组的底框（r437 建、r447 改为标准材质）。
  *
- * 动画参数取自上游 `Kyant0/AndroidLiquidGlass` 的 LiquidButton：
- * `spring(dampingRatio = 0.5, stiffness = 300)` + 鼓起 `1 + 0.008 * progress`。
- * 上游的「高光跟随手指」需要按压坐标，而 interactionSource 拿不到坐标，
- * 所以这里做**中心径向高光**（按下即亮、松开即淡出），效果接近且实现可靠。
+ * 历史：r437 加亮白边 + 左上高光 + 顶部亮线 + 内壁折射环；r439 加强、r441 通透、r442 回退、r443 提亮。
+ * r446 对照 HIG 后确认这条路是错的——内容层不该是玻璃。现在只保留「近实色底 + 12dp 圆角 + 极淡描边」，
+ * 让分组靠**留白与分隔线**分组（iOS 的做法），不再靠材质。
  *
- * ⚠️ 纯 Canvas + graphicsLayer：不碰 AGSL / RenderEffect（ColorOS 会出黑块）。
- * ⚠️ 阴影已去掉（r437 像素采样实锤：那圈「灰框」是 1.5dp 黑阴影晕出来的）。
+ * 按压：保留 r437 的 spring(0.5, 300) 鼓起 `1 + 0.008 * progress`；中心径向高光保留
+ * （它是**交互反馈**，不是静态材质，属规范允许的「瞬态交互强调」）。
+ *
+ * ⚠️ 阴影不要加回来：r437 像素采样实锤，那圈「灰框」就是 1.5dp 黑阴影晕出来的。
  */
 @Composable
 fun GlassGroupCard(
     isDark: Boolean,
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = 20.dp,
+    cornerRadius: Dp = 12.dp,
     // 展示型卡片（综合统计等）不需要按压反馈，传 false 即可复用同一套材质
     enablePress: Boolean = true,
     content: @Composable () -> Unit
@@ -130,7 +103,7 @@ fun GlassGroupCard(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
 
-    // spring(0.5, 300)：0.5 阻尼 → 有回弹，和上游 LiquidButton 一致
+    // spring(0.5, 300)：0.5 阻尼 → 有回弹
     val progress by animateFloatAsState(
         targetValue = if (enablePress && pressed) 1f else 0f,
         animationSpec = spring(
@@ -147,66 +120,17 @@ fun GlassGroupCard(
                 scaleX = 1f + 0.008f * progress
                 scaleY = 1f + 0.008f * progress
             }
-            .clip(shape)
-            // 填充：r438 第二轮 0.20 → 0.26（用户四项全选「整体偏弱」，要更实）
-            .background(
-                if (isDark) lqCardColor(isDark) else Color.White.copy(alpha = 0.46f),
-                shape
-            )
-            // 边：r442 回退到 1dp/0.72
-            .border(
-                width = 1.dp,
-                color = Color.White.copy(alpha = if (isDark) 0.26f else 0.85f),
-                shape = shape
-            )
+            .lqContentCardSurface(isDark, cornerRadius)
             .drawWithContent {
                 val w = size.width
                 val h = size.height
-
-                // 层 1：常驻左上高光（画在内容之下，不压文字对比度）
-                // r438 第二轮：0.10 → 0.18，让「光从左上打过来」看得出来
-                drawRect(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = if (isDark) 0.14f else 0.32f),
-                            Color.Transparent
-                        ),
-                        center = Offset(w * 0.22f, h * 0.06f),
-                        radius = maxOf(w, h) * 0.95f
-                    )
-                )
-                // 顶部亮线 0.28 → 0.45
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = if (isDark) 0.24f else 0.62f),
-                            Color.Transparent
-                        ),
-                        startY = 0f,
-                        endY = 2.dp.toPx()
-                    ),
-                    size = Size(w, 2.dp.toPx())
-                )
-                // 内壁折射环（r438 新增）：边缘内侧 2dp 亮环，模拟玻璃厚度
-                val inset = 1.5.dp.toPx()
-                drawRoundRect(
-                    color = Color.White.copy(alpha = if (isDark) 0.14f else 0.30f),
-                    topLeft = Offset(inset, inset),
-                    size = Size(w - inset * 2, h - inset * 2),
-                    cornerRadius = CornerRadius(
-                        (cornerRadius.toPx() - inset).coerceAtLeast(0f)
-                    ),
-                    style = Stroke(width = 1.5.dp.toPx())
-                )
-
                 drawContent()
-
-                // 层 2：按压高光（中心径向，叠加在内容之上）
+                // 按下时的中心径向高光（交互反馈，松手即散）
                 if (progress > 0.01f) {
                     drawRect(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                Color.White.copy(alpha = 0.12f * progress),
+                                Color.White.copy(alpha = 0.10f * progress),
                                 Color.Transparent
                             ),
                             center = Offset(w * 0.5f, h * 0.42f),
