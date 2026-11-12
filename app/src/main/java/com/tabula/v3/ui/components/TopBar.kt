@@ -308,11 +308,29 @@ fun ActionIconButton(
                 cornerRadius = 12.dp,
                 surfaceAlpha = 0.18f,
                 tintStrength = 0.10f,
-                // r438：44dp 小方块被判成「小卡片」，高光满额 0.52 ⇒ 中央糊白、
-                // 底框边界看不见。收高光 + 提边框 + 显式填充，才读得出一块白玻璃。
+                // r440：逐像素扫描实锤三处「边缘问题」的根因 ——
+                // ① 默认 tintColor = 0xFFF0F0F2（灰白），填充叠上去把背景**压暗**
+                //    （卡片内部 #F3F4F4 比背景 #F5F6F8 还暗 3 阶）⇒ 读成「灰玻璃」。
+                // ② 上下缘的 #E3E3E5 / #CED0D3 暗线是 shadowAlpha / innerShadowAlpha 画的。
+                // ⇒ 改纯白 tint + 关掉内外阴影，才是一块干净的白玻璃。
+                tintColor = Color.White,
                 highlightScaleOverride = 0.18f,
                 borderAlpha = 0.55f,
-                fillAlphaOverride = 0.16f
+                // r440：填充 0.16 → 0.40。浅色底本身已 245，0.16 白只能抬 1 阶，
+                // 读不出「一块玻璃」；0.40 能抬到 249，配合白边才立得住。
+                fillAlphaOverride = 0.40f,
+                // 边缘线归零（r440 第二轮）：0.25 时下缘仍有 #E1E3E5 灰线（1dp 线
+                // 抗锯齿后的残留）。顶亮线/底暗线本是给大面板做厚度的，44dp 小块上
+                // 只会读成「垫了一条灰边」⇒ 直接关掉，厚度交给 rim + 白边。
+                edgeLineScale = 0f,
+                // r440 第三轮：灰线的真身是「层 5-8」的两条硬边线 ——
+                // 底部 `separatorColor`（iOS 分隔色 #3C3C43 @0.29，0.5dp）和
+                // 顶部内侧暗边 `topInnerDarkAlpha`（黑 0.10，1dp）。
+                // 这两条在 44dp 小块上就是「垫了一条灰边」，直接关掉。
+                bottomSeparatorHeight = 0.dp,
+                topInnerDarkAlpha = 0f,
+                shadowAlpha = 0f,
+                innerShadowAlpha = 0f
             ),
             contentAlignment = Alignment.Center
         ) {

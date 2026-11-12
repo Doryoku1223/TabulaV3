@@ -8125,3 +8125,18 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **实测（模拟器 `-gpu host`）**：设置页浅色 1.38MB / 深色 1.18MB 完整截图，统计页卡片 1.08MB；App **FATAL/ANR 0**。视觉确认：边框清晰、边缘内侧可见亮环、卡片更实、顶部亮线明显。
 - **出货** 332/0.54.84；GATE 全量 PASS **1018/0/0/8**；18 dex 最高 **`DeckScreenKt` 235**（未增）。
 - **遗留**：真机仍 324，263–332 全未装；按压动画（r437）仍未通过自动化验证。
+
+## 440（2026-11-12）r440 / 顶栏图标边缘去灰线（逐像素定位），出货 333/0.54.85
+
+- **用户报**：「顶栏 4 个图标和图库齿轮在浅色模式下，边缘依然有问题」（r438 已改过一轮填充/高光，边缘仍不对）。
+- **方法**：对 1080×2400 截图沿图标中心竖线 **逐 2px 采样 RGB**，不再靠肉眼判断。
+- **扫出三处根因**：
+  1. **卡片内部比背景还暗**：`#F3F4F4`(243) vs 背景 `#F5F6F8`(245) ⇒ 读成「灰玻璃」。原因是 `PhysicalLiquidGlassConfig.Button` 默认 `tintColor = 0xFFF0F0F2`（灰白），填充把背景**压暗**了。
+  2. **上缘 `#E3E3E5` 暗线**：层 5-8 的 `topInnerDarkAlpha`（黑 0.10，1dp）。
+  3. **下缘 `#D0D3D4` 灰线**：层 5-8 的「底部 separator」用 `iOSSeparatorColor`（#3C3C43 @0.29，0.5dp）；另有硬编码的顶亮线 0.72 / 底暗线 0.14 / 底部暗渐变 0.06。
+- **修法**：
+  - `PhysicalLiquidGlassConfig` 新增 `edgeLineScale: Float = 1f`（顶亮线/底暗线/底部暗渐变三条硬编码线统一乘系数，默认 1f 不影响其它面板）。
+  - `ActionIconButton` 的 config：`tintColor = White`（消灰填充）、`fillAlphaOverride = 0.16 → 0.40`（浅底 245，0.16 只能抬 1 阶，0.40 抬到 249 才立得住）、`edgeLineScale = 0f`、`bottomSeparatorHeight = 0.dp`、`topInnerDarkAlpha = 0f`、`shadowAlpha/innerShadowAlpha = 0`。
+- **实测（逐像素复扫）**：下缘 `#D0D3D4`(208) → **`#F8FBFD`(248)**（比背景还亮 = 白边，不再是灰边）；内部 243 → 247–248（比背景亮 2–3 阶）；放大 8× 目视：无灰线、无双线框、边缘干净。
+- **出货** 333/0.54.85；GATE 全量 PASS **1018/0/0/8**；18 dex 最高 **`DeckScreenKt` 235**（未增）。
+- **教训（值得写进 SKILL）**：玻璃面板的「边缘问题」不要先调 border/阴影 —— 先逐像素扫，`tintColor` 灰白、`separatorColor`、`topInnerDarkAlpha` 这三处都可能压出暗边。

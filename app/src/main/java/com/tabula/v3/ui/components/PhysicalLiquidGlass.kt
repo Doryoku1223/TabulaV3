@@ -100,6 +100,12 @@ data class PhysicalLiquidGlassConfig(
     // 给调用方一个显式填充值，小方块才能读成一块白玻璃。null = 用全局规则。
     val fillAlphaOverride: Float? = null,
 
+    // === 边缘线强度（r440）===
+    // 顶亮线 0.72 / 底暗线 0.14 / 底部暗渐变 0.06 原本都是硬编码。
+    // 在 44dp 的小图标块上，这两条线会读成「双线描边」——用户报的「边缘依然有问题」。
+    // 1f = 原样（大面板）；小控件传 0.2~0.3 弱化，边缘才柔和。
+    val edgeLineScale: Float = 1f,
+
     // === 高光系统 ===
     // 主反射条
     val primarySpecularIntensity: Float = 0.14f,
@@ -1161,7 +1167,7 @@ private fun FallbackGlassBox(
                 )
                 val bottomShade = Brush.verticalGradient(
                     0.70f to Color.Transparent,
-                    1f to Color.Black.copy(alpha = 0.06f)
+                    1f to Color.Black.copy(alpha = 0.06f * config.edgeLineScale)
                 )
                 // r392：内壁折射环 —— 上亮下暗的一圈 2dp 内壁，比单根描边更像玻璃有厚度
                 val rim = Brush.verticalGradient(
@@ -1206,14 +1212,14 @@ private fun FallbackGlassBox(
 
                     // 顶边亮线：只走直线段，避开圆角
                     drawLine(
-                        color = Color.White.copy(alpha = 0.72f),
+                        color = Color.White.copy(alpha = 0.72f * config.edgeLineScale),
                         start = Offset(cornerPx * 0.9f, lineW * 0.7f),
                         end = Offset(size.width - cornerPx * 0.9f, lineW * 0.7f),
                         strokeWidth = lineW * 1.4f
                     )
                     // 底边暗线：有亮有暗，边界才像“一块玻璃的厚度”
                     drawLine(
-                        color = Color.Black.copy(alpha = 0.14f),
+                        color = Color.Black.copy(alpha = 0.14f * config.edgeLineScale),
                         start = Offset(cornerPx * 0.9f, size.height - lineW * 0.7f),
                         end = Offset(size.width - cornerPx * 0.9f, size.height - lineW * 0.7f),
                         strokeWidth = lineW
