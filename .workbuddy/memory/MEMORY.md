@@ -83,3 +83,11 @@
 - **旧 bug（已修）**：可用为空时从冷却池按打戳时间取最旧 15 张且**不重新打戳** ⇒ 每批恒定同一组；`clearAllPickRecords()` 只在总数 ≤15 触发，大池永不自愈。
 - **现行策略**在纯函数 `RandomWalkPick.kt`（4 条单测护栏）：可用为空 → 清冷却、全库随机重抽一轮；可用不足 → 从冷却补且**补回的也重新打戳**（轮转）。`getRandomWalkBatch` 只负责翻译成 ImageFile 与写 prefs。⚠️ 改这块先看 `RandomWalkPickTest`，别把「补回不打戳」改回去。
 - **未治本**：冷却戳仍在批次生成时打；若要「本轮看过的绝不重复」，需改成浏览时打戳（要动 `DeckScreen` 手势链，有 r449 寄存器墙风险，须单独一轮 + 每步装机实测）。
+
+## NAS 四清单计数与整理范围口径（r453，硬性，别再重查）
+- `NasBacklogCountsCalc.computeNasBacklogCounts` 的 `timeOk` 必须与 `CleanupScopeFilter.apply` **同一时间口径**：RANGE 下 `scope.periods` 非空按每段 `toStartMillis..toEndMillis` 取并集，为空才退回 `rangeStartMillis/rangeEndMillis` 单区间。
+- **为什么**：`DeckScreen:250-255` 冷启动从 `cleanup_periods` 恢复时只设 `time=RANGE + periods`，单区间保持 0；只认单区间会把四类条目全筛掉 ⇒ 图库 NAS 四瓦片恒显 0（r453 真机报障，缓存 2201 行其实完好）。
+- `timeOk(millis == null)` 只在 ALL 可见（r361 口径），**别改成「无时间就放行」**。
+- **隔离区不特殊化**，与 NAS 独有 / 手机独有 / 大小不同同口径（用户 2026-11-12 拍板）；未加载时回退 `quarantineCount` 的既有行为保留。
+- 新增任何时间档 / 筛选维度，必须同时改 `CleanupScopeFilter` 与 `NasBacklogCountsCalc`，并补 `NasBacklogCountsCalcTest` 用例 —— 只改一处就会重演「四个 0」。
+- 真机取证注意：牌堆页 `undoMessage="已移入回收站"` 的 Snackbar 可能是**用户自己在连续删除**（`files/recycle_bin.json` 按 `deletedAt` 可查），别看到提示就擅自去回收站点还原。

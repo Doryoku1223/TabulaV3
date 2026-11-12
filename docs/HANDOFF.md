@@ -1,6 +1,22 @@
 # 两清（LiangQing）交接文档
 
-## ✅ r452 本轮（2026-11-12 21:4x，**牌堆批次恒定重复修复 · 出货 342/0.54.94**）
+## ✅ r453 本轮（2026-11-12 22:0x，**NAS 四清单计数被整理范围筛成 0 修复 · 出货 343/0.54.95**）
+
+**当前真相源（当场重量）**：`versionCode = 343` / `0.54.95-liangqing`；GATE **1033/0/0/8**；dex 最高 **223**（`DeckGalleryGridKt`）、`DeckScreenKt` **208**；APK `两清-r453-NAS四清单计数修复-0.54.95.apk`（69,701,061 B / md5 `1cd238083cb73fdbadecc479f351cd04`）。**本段以下轮次均为历史快照。**
+
+**用户报障**：「图库 - NAS 清单下的四个瓦片，不显示具体数目了，目前都是 0」。四问拍板全选推荐：补齐 periods 同口径 / 隔离区跟三格同口径 / 授权还原+完整验证 / 只做本次修复。
+
+**根因（真机 + 代码实锤，别再重查）**：r222 起整理范围用 `CleanupScope.periods`（多段日期）表达，`DeckScreen.kt:250-255` 冷启动从 `cleanup_periods` 恢复时只设 `time=RANGE + periods`，`rangeStartMillis/rangeEndMillis` 仍是默认 **0**；本机侧 `CleanupScope.kt:77-86`（`CleanupScopeFilter`）已按每段 `toStartMillis..toEndMillis` 取并集，而 NAS 侧 `NasBacklogCountsCalc.kt:43-45` 还只认单区间（`rangeStart>0 && rangeEnd>0`）⇒ 四类条目全被筛掉，四瓦片恒显 0。真机 `cleanup_periods=2026|9|1|30`；缓存 `nas_backlog_item` **2201 行**、`nas_backlog_meta` 完整（NAS 30084 / 手机 28185）、隔离区持久化 **2124** ⇒ 数据没丢，纯筛选问题。原有 6 条单测只覆盖 ALL / 今天 / 往年今日 / 类型，无 RANGE 与 periods ⇒ 一直漏网。
+
+**改动（只动纯函数 + 测试，`DeckScreen` 一行未改，避开 r449 寄存器墙）**：`NasBacklogCountsCalc.kt` 在循环外预算 `rangeSpans`（对齐 r226 性能口径）；`timeOk` 的 RANGE 分支改为 periods 非空按并集、为空退回旧单区间；`timeOk(null)` 保持只在 ALL 可见（r361 口径）。新增 **5 条单测**：单段命中 / 多段并集 / null 时间不参与 / periods 空退回单区间 / 隔离区与三格同口径。
+
+**真机验收（Xiaomi 14 / HyperOS / Android 16，浅+深）**：装 343 核对 `343/0.54.95`；用缓存 DB 独立算出 9 月范围期望 `NAS_ONLY=20 / PHONE_ONLY=0 / SIZE_MISMATCH=0`。浅色图库页四格显示 **NAS 独有 20 项 / 手机独有 0 项 / 大小不同 0 项 / 隔离区 19 项**（修复前四个 0），20 与期望值精确吻合；深色同组数字（前三格带「对齐中」缓存态后缀），文字清晰、无黑块；FATAL/ANR **0**、夜色还原 `no`。截图 `.shots/r453_343_nas_light.png` / `r453_343_nas_dark.png`。
+
+**⚠️「误删」澄清（别再照着执行还原）**：取证时界面闪过「已移入回收站 · 撤销」，一度判断为误触。查 `files/recycle_bin.json` 后推翻：21:43–22:03 有 **149 条** 2026 年 9 月照片陆续进回收站（每隔几秒一张），是**用户自己在连续整理删除**（当前范围正是 2026 Sep）。⇒ **没有执行任何还原**，否则会把用户刚删的照片恢复回来。授权里「把整理范围切回全部」也**未执行**（用户正在用 9 月范围整理，切走会打断；改用缓存期望值比对，证据更硬且不改用户设置）。`cleanup_periods` 保持原值。
+
+**如实留白**：① 未目视「全部」范围下的大数字（1846/337/2124 级），只验了 9 月范围；② 隔离区 19 项是 9 月范围内真实值，未与 NAS 实时清单逐条核对；③ 四格 `fromCache` 时带「对齐中」属既有行为；④ r452 三条留白、r451 滑块极值/帧率仍未验。
+
+## r452 上一轮（2026-11-12 21:4x，**牌堆批次恒定重复修复 · 出货 342/0.54.94**）
 
 **当前真相源（当场重量）**：`versionCode = 342` / `0.54.94-liangqing`；GATE **1028/0/0/8**；dex 最高 **223**（`DeckGalleryGridKt`）、`DeckScreenKt` **208**；APK `两清-r452-牌堆批次重复修复-0.54.94.apk`（69,684,677 B / md5 `885792b3e9c0959eca1dd1c707c95a2e`）。**本段以下轮次均为历史快照。**
 

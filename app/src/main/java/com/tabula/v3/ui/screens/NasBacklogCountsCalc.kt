@@ -27,7 +27,18 @@ internal fun computeNasBacklogCounts(
 ): NasBacklogCounts? {
     if (!nasEnabled) return null
 
+    // r453：r222 起整理范围用 periods（多段日期）表达，DeckScreen 冷启动恢复时只设
+    // time=RANGE + periods，rangeStartMillis/rangeEndMillis 仍是默认 0。本机侧
+    // CleanupScopeFilter 已经按每段 toStartMillis..toEndMillis 取并集，这里若还只认
+    // 单区间，四条判断恒 false ⇒ 四个瓦片全显示 0（真机报障，缓存里其实有 2201 条）。
+    // 段的起止在循环外只算一次，对齐 r226 的性能口径。
+    val rangeSpans: List<Pair<Long, Long>> =
+        if (scope.time == TimePreset.RANGE && scope.periods.isNotEmpty()) {
+            scope.periods.map { it.toStartMillis() to it.toEndMillis() }
+        } else emptyList()
+
     fun timeOk(millis: Long?): Boolean {
+        // r361 口径：时间读不到的条目不参与任何时间档，只在「全部」下可见。
         if (millis == null) return scope.time == TimePreset.ALL
         val itemCal = java.util.Calendar.getInstance().apply { timeInMillis = millis }
         val nowCal = java.util.Calendar.getInstance().apply { timeInMillis = nowMillis }
@@ -40,9 +51,14 @@ internal fun computeNasBacklogCounts(
                 itemCal.get(java.util.Calendar.MONTH) == nowCal.get(java.util.Calendar.MONTH) &&
                 itemCal.get(java.util.Calendar.DAY_OF_MONTH) == nowCal.get(java.util.Calendar.DAY_OF_MONTH)
             // r203：选日期范围——NAS 四清单与本机整理范围同一口径（半成品交接清单第一项）
-            TimePreset.RANGE ->
+            // r453：periods 多段优先并集；为空才退回旧的单区间兼容位，与 CleanupScopeFilter 一致。
+            TimePreset.RANGE -> if (rangeSpans.isNotEmpty()) {
+                val m = millis
+                rangeSpans.any { (lo, hi) -> m in lo..hi }
+            } else {
                 scope.rangeStartMillis > 0 && scope.rangeEndMillis > 0 &&
                 millis in scope.rangeStartMillis..scope.rangeEndMillis
+            }
             else -> true
         }
     }

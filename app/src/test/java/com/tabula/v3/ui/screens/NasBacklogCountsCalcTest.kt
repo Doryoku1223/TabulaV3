@@ -8,6 +8,7 @@ import com.liangqing.photos.sync.PhoneOnlyItem
 import com.liangqing.photos.sync.MediaType
 import com.tabula.v3.data.model.CleanupScope
 import com.tabula.v3.data.model.MediaFilter
+import com.tabula.v3.data.model.TimePeriod
 import com.tabula.v3.data.model.TimePreset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -134,5 +135,99 @@ class NasBacklogCountsCalcTest {
         )!!
         // 往年今日 = 月日相同（11-03），跨年也命中
         assertEquals(2, counts.nasOnly)
+    }
+
+    // r453：真机报障「NAS 四个瓦片全是 0」。冷启动恢复的 RANGE 只带 periods，
+    // rangeStart/End 为 0；旧实现只认单区间，四类条目被全部筛掉。以下钉住同口径修复。
+
+    @Test fun `periods单段只保留段内条目`() {
+        val report = BacklogReport(
+            nasOnly = listOf(
+                nasOnlyItem("sep", millisAt(2026, 9, 15, 10, 0)),
+                nasOnlyItem("oct", millisAt(2026, 10, 15, 10, 0))
+            ),
+            phoneOnlyCount = 0, phoneOnly = emptyList(), block = null, alignedCount = 0, phoneTotal = 0, nasTotal = 2
+        )
+        val counts = computeNasBacklogCounts(
+            nasEnabled = true, report = report, quarantineItems = emptyList(),
+            quarantineCount = 0, showingCachedBacklog = false, quarantineCoverPath = null,
+            scope = CleanupScope(time = TimePreset.RANGE, periods = listOf(TimePeriod(2026, 9, 1, 30))),
+            nowMillis = now
+        )!!
+        assertEquals(1, counts.nasOnly)
+    }
+
+    @Test fun `periods多段取并集`() {
+        val report = BacklogReport(
+            nasOnly = listOf(
+                nasOnlyItem("sep", millisAt(2026, 9, 15, 10, 0)),
+                nasOnlyItem("oct", millisAt(2026, 10, 15, 10, 0)),
+                nasOnlyItem("nov", millisAt(2026, 11, 5, 10, 0))
+            ),
+            phoneOnlyCount = 0, phoneOnly = emptyList(), block = null, alignedCount = 0, phoneTotal = 0, nasTotal = 3
+        )
+        val counts = computeNasBacklogCounts(
+            nasEnabled = true, report = report, quarantineItems = emptyList(),
+            quarantineCount = 0, showingCachedBacklog = false, quarantineCoverPath = null,
+            scope = CleanupScope(
+                time = TimePreset.RANGE,
+                periods = listOf(TimePeriod(2026, 9, 1, 30), TimePeriod(2026, 11, 1, 30))
+            ),
+            nowMillis = now
+        )!!
+        assertEquals(2, counts.nasOnly)
+    }
+
+    @Test fun `时间读不到的条目不参与periods范围`() {
+        val report = BacklogReport(
+            nasOnly = listOf(
+                nasOnlyItem("unknown", null),
+                nasOnlyItem("sep", millisAt(2026, 9, 15, 10, 0))
+            ),
+            phoneOnlyCount = 0, phoneOnly = emptyList(), block = null, alignedCount = 0, phoneTotal = 0, nasTotal = 2
+        )
+        val counts = computeNasBacklogCounts(
+            nasEnabled = true, report = report, quarantineItems = emptyList(),
+            quarantineCount = 0, showingCachedBacklog = false, quarantineCoverPath = null,
+            scope = CleanupScope(time = TimePreset.RANGE, periods = listOf(TimePeriod(2026, 9, 1, 30))),
+            nowMillis = now
+        )!!
+        assertEquals(1, counts.nasOnly)
+    }
+
+    @Test fun `periods为空时退回旧单区间`() {
+        val report = BacklogReport(
+            nasOnly = listOf(
+                nasOnlyItem("sep", millisAt(2026, 9, 15, 10, 0)),
+                nasOnlyItem("oct", millisAt(2026, 10, 15, 10, 0))
+            ),
+            phoneOnlyCount = 0, phoneOnly = emptyList(), block = null, alignedCount = 0, phoneTotal = 0, nasTotal = 2
+        )
+        val counts = computeNasBacklogCounts(
+            nasEnabled = true, report = report, quarantineItems = emptyList(),
+            quarantineCount = 0, showingCachedBacklog = false, quarantineCoverPath = null,
+            scope = CleanupScope(
+                time = TimePreset.RANGE,
+                rangeStartMillis = millisAt(2026, 9, 1, 0, 0),
+                rangeEndMillis = millisAt(2026, 9, 30, 23, 59)
+            ),
+            nowMillis = now
+        )!!
+        assertEquals(1, counts.nasOnly)
+    }
+
+    @Test fun `隔离区与另三格共用periods范围`() {
+        val counts = computeNasBacklogCounts(
+            nasEnabled = true, report = null,
+            quarantineItems = listOf(
+                quarantineItem("sep", millisAt(2026, 9, 15, 10, 0)),
+                quarantineItem("oct", millisAt(2026, 10, 15, 10, 0))
+            ),
+            quarantineCount = 2, showingCachedBacklog = false, quarantineCoverPath = null,
+            scope = CleanupScope(time = TimePreset.RANGE, periods = listOf(TimePeriod(2026, 9, 1, 30))),
+            nowMillis = now
+        )!!
+        // r453 拍板：隔离区不特殊化，与 NAS 独有 / 手机独有 / 大小不同同一口径。
+        assertEquals(1, counts.quarantine)
     }
 }
