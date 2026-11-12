@@ -53,7 +53,12 @@ class RecommendationEngine(
         if (allImages.isEmpty()) return@withContext emptyList()
         
         // 过滤掉被屏蔽图集的照片
-        val filteredImages = filterExcludedAlbums(allImages)
+        val excludedAlbums = filterExcludedAlbums(allImages)
+        // r454：左滑 / 下一张翻过去的照片永久排除，直到设置页重置；所有推荐模式同一口径。
+        // 已在入池处剔除，r452 的「抽干清冷却重开一轮」只会在未看过的照片里轮转。
+        val filteredImages = SeenKeysFilter.withoutSeen(
+            excludedAlbums, preferences.getSeenKeys(), keyOf = { it.key }
+        )
         if (filteredImages.isEmpty()) {
             android.util.Log.d(TAG, "No images available after filtering excluded albums")
             return@withContext emptyList()

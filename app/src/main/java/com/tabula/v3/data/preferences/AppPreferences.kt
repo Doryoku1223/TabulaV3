@@ -473,6 +473,14 @@ class AppPreferences(context: Context) {
         Context.MODE_PRIVATE
     )
 
+    // r454：已浏览照片集合（左滑 / 下一张 = 翻过去，重置前不再进整理池）。
+    // 独立文件，不与 7/12/24 天冷却池混存 —— 否则 r452 的「抽干清冷却重开一轮」
+    // 会把看过的照片一起放回来。
+    private val seenKeysPrefs: SharedPreferences = context.getSharedPreferences(
+        SEEN_KEYS_PREFS_NAME,
+        Context.MODE_PRIVATE
+    )
+
     /**
      * 可选的冷却天数（随机分配）- 用于随机漫步模式
      */
@@ -619,6 +627,24 @@ class AppPreferences(context: Context) {
      */
     fun clearAllPickRecords() {
         pickTimestampsPrefs.edit().clear().commit()
+    }
+
+    // ── r454 已浏览照片（永久排除，直到手动重置）─────────────────────────
+    /** 逐条 boolean 写入，每次左滑只写一项，不做全量 putStringSet（几千条时会卡）。 */
+    fun markSeen(imageKey: String) {
+        if (imageKey.isBlank()) return
+        seenKeysPrefs.edit().putBoolean(imageKey, true).apply()
+    }
+
+    fun getSeenKeys(): Set<String> =
+        seenKeysPrefs.all.filterValues { it is Boolean }.keys.toSet()
+
+    val seenCount: Int
+        get() = seenKeysPrefs.all.count { it.value is Boolean }
+
+    /** 设置页「重置已看过的照片」：清空后这些照片重新进入整理池。 */
+    fun clearSeenKeys() {
+        seenKeysPrefs.edit().clear().commit()
     }
     
     // ==================== 相似组冷却机制（独立于随机漫步模式）====================
@@ -1192,6 +1218,7 @@ class AppPreferences(context: Context) {
         private const val PICK_TIMESTAMPS_PREFS_NAME = "tabula_pick_timestamps"
         private const val SIMILAR_GROUPS_PREFS_NAME = "tabula_similar_groups"
         private const val ALBUM_CLEANUP_PREFS_NAME = "tabula_album_cleanup"
+        private const val SEEN_KEYS_PREFS_NAME = "tabula_seen_keys"
         
         // 图集清理相关 KEY
         private const val KEY_CURRENT_CLEANUP_ALBUM_ID = "current_cleanup_album_id"

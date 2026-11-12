@@ -120,7 +120,9 @@ fun DeckScreen(
     isLoading: Boolean,
     topBarDisplayMode: TopBarDisplayMode = TopBarDisplayMode.INDEX,
     onRemove: (ImageFile) -> Unit,
-    onKeep: () -> Unit = {},
+    // r454：回调带「刚翻过去那张」的 key —— 所有「下一张」路径都会触发，
+    // MainActivity 收到后写入已浏览集合，这张照片重置前不再进整理池。
+    onKeep: (String) -> Unit = {},
     onNavigateToTrash: () -> Unit,
     onNavigateToSettings: () -> Unit,
     onNavigateToAlbumDetail: (Album) -> Unit = {},
@@ -1016,7 +1018,7 @@ fun DeckScreen(
                                 }
                             } else {
                                 if (newIndex > currentIndex) {
-                                    onKeep()
+                                    currentBatch.getOrNull(currentIndex)?.key?.let(onKeep)
                                 }
                                 // 防止空列表时索引越界
                                 currentIndex = if (currentBatch.isEmpty()) {
@@ -1058,10 +1060,10 @@ fun DeckScreen(
                                 albumArgs.onAlbumSelect(image.id, image.uri.toString(), album.id)
                                 undoMessage = "已添加到「${album.name}」"
                                 showUndoSnackbar = true
-                                // 自动进入下一张
+                                // 自动进入下一张：先 ++，所以要标记的是刚归档的这张 image。
                                 if (currentIndex < currentBatch.lastIndex) {
                                     currentIndex++
-                                    onKeep()
+                                    onKeep(image.key)
                                 }
                             }
                         },
@@ -1269,7 +1271,7 @@ fun DeckScreen(
             },
             onNext = {
                 if (currentIndex < currentBatch.lastIndex) {
-                    onKeep()
+                    currentBatch.getOrNull(currentIndex)?.key?.let(onKeep)
                     currentIndex++
                 }
             },
@@ -1291,7 +1293,7 @@ fun DeckScreen(
                 // 翻页时把牌堆索引同步过去，关掉大图后停在当前这张。
                 onPageChanged = { newIndex ->
                     if (newIndex in currentBatch.indices) {
-                        if (newIndex > currentIndex) onKeep()
+                        if (newIndex > currentIndex) currentBatch.getOrNull(currentIndex)?.key?.let(onKeep)
                         currentIndex = newIndex
                     }
                 },
@@ -1305,7 +1307,7 @@ fun DeckScreen(
                 },
                 onKeepCurrent = {
                     if (currentIndex < currentBatch.lastIndex) {
-                        onKeep()
+                        currentBatch.getOrNull(currentIndex)?.key?.let(onKeep)
                         currentIndex++
                     }
                     viewerState = null

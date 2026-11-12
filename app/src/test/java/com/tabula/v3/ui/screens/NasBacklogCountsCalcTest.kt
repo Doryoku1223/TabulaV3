@@ -19,8 +19,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * 图库「NAS 清单」四格计数/封面的筛选计算（r135 从 DeckScreen 主函数抽出）。
- * 钉住：未启用返回 null、隔离区未加载回退持久化计数、时间/类型筛选边界。
+ * 图库「NAS 清单」四格计数/封面的计算（r135 从 DeckScreen 主函数抽出）。
+ *
+ * r454 护栏：四格必须与点进去的清单页**同一份全量数据**，整理范围
+ * （今天 / 往年今日 / 选日期 / periods 多段 / 类型筛选）一概不影响。
  * 构造 BacklogReport/QuarantinedItem 触碰 Uri/路径类，走 Robolectric。
  */
 @RunWith(RobolectricTestRunner::class)
@@ -48,6 +50,12 @@ class NasBacklogCountsCalcTest {
         lastModifiedMillis = modified
     )
 
+    private fun report(vararg items: NasOnlyItem) = BacklogReport(
+        nasOnly = items.toList(),
+        phoneOnlyCount = 0, phoneOnly = emptyList(), block = null,
+        alignedCount = 0, phoneTotal = 0, nasTotal = items.size
+    )
+
     @Test fun `未启用NAS时返回null`() {
         assertNull(
             computeNasBacklogCounts(
@@ -68,13 +76,10 @@ class NasBacklogCountsCalcTest {
         assertTrue(counts.fromCache)
     }
 
-    @Test fun `全部筛选下四格计数等于条目数`() {
-        val report = BacklogReport(
-            nasOnly = listOf(nasOnlyItem("a", now), nasOnlyItem("b", now)),
-            phoneOnlyCount = 0, phoneOnly = emptyList(), block = null, alignedCount = 0, phoneTotal = 0, nasTotal = 2
-        )
+    @Test fun `四格计数等于清单条目数`() {
         val counts = computeNasBacklogCounts(
-            nasEnabled = true, report = report,
+            nasEnabled = true,
+            report = report(nasOnlyItem("a", now), nasOnlyItem("b", now)),
             quarantineItems = listOf(quarantineItem("q1", now), quarantineItem("q2", now)),
             quarantineCount = 0, showingCachedBacklog = false, quarantineCoverPath = null,
             scope = CleanupScope(), nowMillis = now
@@ -83,129 +88,113 @@ class NasBacklogCountsCalcTest {
         assertEquals(2, counts.quarantine)
     }
 
-    @Test fun `时间筛选今天会把昨天排除`() {
-        val report = BacklogReport(
-            nasOnly = listOf(nasOnlyItem("today", now), nasOnlyItem("yesterday", now - 86_400_000L)),
-            phoneOnlyCount = 0, phoneOnly = emptyList(), block = null, alignedCount = 0, phoneTotal = 0, nasTotal = 2
-        )
+    @Test fun `今天范围不影响四格计数`() {
         val counts = computeNasBacklogCounts(
-            nasEnabled = true, report = report, quarantineItems = emptyList(),
-            quarantineCount = 0, showingCachedBacklog = false, quarantineCoverPath = null,
+            nasEnabled = true,
+            report = report(nasOnlyItem("today", now), nasOnlyItem("yesterday", now - 86_400_000L)),
+            quarantineItems = emptyList(), quarantineCount = 0,
+            showingCachedBacklog = false, quarantineCoverPath = null,
             scope = CleanupScope(time = TimePreset.TODAY), nowMillis = now
         )!!
-        assertEquals(1, counts.nasOnly)
-    }
-
-    @Test fun `类型筛选视频会把照片排除`() {
-        val report = BacklogReport(
-            nasOnly = emptyList(),
-            phoneOnlyCount = 2, phoneOnly = listOf(
-                PhoneOnlyItem(
-                    identity = Identity("v.mp4@1"), uris = listOf("content://media/external/video/media/1"),
-                    relativePaths = listOf("DCIM/"), mediaType = MediaType.VIDEO, takenAtMillis = now
-                ),
-                PhoneOnlyItem(
-                    identity = Identity("p.jpg@1"), uris = listOf("content://media/external/images/media/2"),
-                    relativePaths = listOf("DCIM/"), mediaType = MediaType.IMAGE, takenAtMillis = now
-                )
-            ),
-            block = null, alignedCount = 0, phoneTotal = 2, nasTotal = 0
-        )
-        val counts = computeNasBacklogCounts(
-            nasEnabled = true, report = report, quarantineItems = emptyList(),
-            quarantineCount = 0, showingCachedBacklog = false, quarantineCoverPath = null,
-            scope = CleanupScope(filter = MediaFilter.VIDEO), nowMillis = now
-        )!!
-        assertEquals(1, counts.phoneOnly)
-    }
-
-    @Test fun `往年今日按月日匹配不按年`() {
-        val report = BacklogReport(
-            nasOnly = listOf(
-                nasOnlyItem("thisyear", millisAt(2026, 11, 3, 9, 0)),
-                nasOnlyItem("lastyear", millisAt(2025, 11, 3, 9, 0)),
-                nasOnlyItem("otherday", millisAt(2025, 11, 4, 9, 0))
-            ),
-            phoneOnlyCount = 0, phoneOnly = emptyList(), block = null, alignedCount = 0, phoneTotal = 0, nasTotal = 3
-        )
-        val counts = computeNasBacklogCounts(
-            nasEnabled = true, report = report, quarantineItems = emptyList(),
-            quarantineCount = 0, showingCachedBacklog = false, quarantineCoverPath = null,
-            scope = CleanupScope(time = TimePreset.ANNIVERSARY), nowMillis = now
-        )!!
-        // 往年今日 = 月日相同（11-03），跨年也命中
         assertEquals(2, counts.nasOnly)
     }
 
-    // r453：真机报障「NAS 四个瓦片全是 0」。冷启动恢复的 RANGE 只带 periods，
-    // rangeStart/End 为 0；旧实现只认单区间，四类条目被全部筛掉。以下钉住同口径修复。
+    @Test fun `往年今日范围不影响四格计数`() {
+        val counts = computeNasBacklogCounts(
+            nasEnabled = true,
+            report = report(
+                nasOnlyItem("thisyear", now),
+                nasOnlyItem("lastyear", millisAt(2025, 11, 3, 9, 0)),
+                nasOnlyItem("otherday", millisAt(2025, 11, 4, 9, 0))
+            ),
+            quarantineItems = emptyList(), quarantineCount = 0,
+            showingCachedBacklog = false, quarantineCoverPath = null,
+            scope = CleanupScope(time = TimePreset.ANNIVERSARY), nowMillis = now
+        )!!
+        assertEquals(3, counts.nasOnly)
+    }
 
-    @Test fun `periods单段只保留段内条目`() {
-        val report = BacklogReport(
-            nasOnly = listOf(
+    @Test fun `类型筛选不影响四格计数`() {
+        val counts = computeNasBacklogCounts(
+            nasEnabled = true,
+            report = BacklogReport(
+                nasOnly = emptyList(),
+                phoneOnlyCount = 2,
+                phoneOnly = listOf(
+                    PhoneOnlyItem(
+                        identity = Identity("v.mp4@1"), uris = listOf("content://media/external/video/media/1"),
+                        relativePaths = listOf("DCIM/"), mediaType = MediaType.VIDEO, takenAtMillis = now
+                    ),
+                    PhoneOnlyItem(
+                        identity = Identity("p.jpg@1"), uris = listOf("content://media/external/images/media/2"),
+                        relativePaths = listOf("DCIM/"), mediaType = MediaType.IMAGE, takenAtMillis = now
+                    )
+                ),
+                block = null, alignedCount = 0, phoneTotal = 2, nasTotal = 0
+            ),
+            quarantineItems = emptyList(), quarantineCount = 0,
+            showingCachedBacklog = false, quarantineCoverPath = null,
+            scope = CleanupScope(filter = MediaFilter.VIDEO), nowMillis = now
+        )!!
+        assertEquals(2, counts.phoneOnly)
+    }
+
+    @Test fun `periods单段不影响四格计数`() {
+        val counts = computeNasBacklogCounts(
+            nasEnabled = true,
+            report = report(
                 nasOnlyItem("sep", millisAt(2026, 9, 15, 10, 0)),
                 nasOnlyItem("oct", millisAt(2026, 10, 15, 10, 0))
             ),
-            phoneOnlyCount = 0, phoneOnly = emptyList(), block = null, alignedCount = 0, phoneTotal = 0, nasTotal = 2
-        )
-        val counts = computeNasBacklogCounts(
-            nasEnabled = true, report = report, quarantineItems = emptyList(),
-            quarantineCount = 0, showingCachedBacklog = false, quarantineCoverPath = null,
+            quarantineItems = emptyList(), quarantineCount = 0,
+            showingCachedBacklog = false, quarantineCoverPath = null,
             scope = CleanupScope(time = TimePreset.RANGE, periods = listOf(TimePeriod(2026, 9, 1, 30))),
             nowMillis = now
         )!!
-        assertEquals(1, counts.nasOnly)
+        assertEquals(2, counts.nasOnly)
     }
 
-    @Test fun `periods多段取并集`() {
-        val report = BacklogReport(
-            nasOnly = listOf(
+    @Test fun `periods多段不影响四格计数`() {
+        val counts = computeNasBacklogCounts(
+            nasEnabled = true,
+            report = report(
                 nasOnlyItem("sep", millisAt(2026, 9, 15, 10, 0)),
                 nasOnlyItem("oct", millisAt(2026, 10, 15, 10, 0)),
                 nasOnlyItem("nov", millisAt(2026, 11, 5, 10, 0))
             ),
-            phoneOnlyCount = 0, phoneOnly = emptyList(), block = null, alignedCount = 0, phoneTotal = 0, nasTotal = 3
-        )
-        val counts = computeNasBacklogCounts(
-            nasEnabled = true, report = report, quarantineItems = emptyList(),
-            quarantineCount = 0, showingCachedBacklog = false, quarantineCoverPath = null,
+            quarantineItems = emptyList(), quarantineCount = 0,
+            showingCachedBacklog = false, quarantineCoverPath = null,
             scope = CleanupScope(
                 time = TimePreset.RANGE,
                 periods = listOf(TimePeriod(2026, 9, 1, 30), TimePeriod(2026, 11, 1, 30))
             ),
             nowMillis = now
         )!!
-        assertEquals(2, counts.nasOnly)
+        assertEquals(3, counts.nasOnly)
     }
 
-    @Test fun `时间读不到的条目不参与periods范围`() {
-        val report = BacklogReport(
-            nasOnly = listOf(
-                nasOnlyItem("unknown", null),
-                nasOnlyItem("sep", millisAt(2026, 9, 15, 10, 0))
-            ),
-            phoneOnlyCount = 0, phoneOnly = emptyList(), block = null, alignedCount = 0, phoneTotal = 0, nasTotal = 2
-        )
+    @Test fun `时间读不到的条目仍计入`() {
         val counts = computeNasBacklogCounts(
-            nasEnabled = true, report = report, quarantineItems = emptyList(),
-            quarantineCount = 0, showingCachedBacklog = false, quarantineCoverPath = null,
+            nasEnabled = true,
+            report = report(nasOnlyItem("unknown", null), nasOnlyItem("sep", millisAt(2026, 9, 15, 10, 0))),
+            quarantineItems = emptyList(), quarantineCount = 0,
+            showingCachedBacklog = false, quarantineCoverPath = null,
             scope = CleanupScope(time = TimePreset.RANGE, periods = listOf(TimePeriod(2026, 9, 1, 30))),
             nowMillis = now
         )!!
-        assertEquals(1, counts.nasOnly)
+        // NAS 远端条目读不到时间时也要显示（清单页的 items 里有它），不能凭空少一项。
+        assertEquals(2, counts.nasOnly)
     }
 
-    @Test fun `periods为空时退回旧单区间`() {
-        val report = BacklogReport(
-            nasOnly = listOf(
+    @Test fun `旧单区间不影响四格计数`() {
+        val counts = computeNasBacklogCounts(
+            nasEnabled = true,
+            report = report(
                 nasOnlyItem("sep", millisAt(2026, 9, 15, 10, 0)),
                 nasOnlyItem("oct", millisAt(2026, 10, 15, 10, 0))
             ),
-            phoneOnlyCount = 0, phoneOnly = emptyList(), block = null, alignedCount = 0, phoneTotal = 0, nasTotal = 2
-        )
-        val counts = computeNasBacklogCounts(
-            nasEnabled = true, report = report, quarantineItems = emptyList(),
-            quarantineCount = 0, showingCachedBacklog = false, quarantineCoverPath = null,
+            quarantineItems = emptyList(), quarantineCount = 0,
+            showingCachedBacklog = false, quarantineCoverPath = null,
             scope = CleanupScope(
                 time = TimePreset.RANGE,
                 rangeStartMillis = millisAt(2026, 9, 1, 0, 0),
@@ -213,21 +202,21 @@ class NasBacklogCountsCalcTest {
             ),
             nowMillis = now
         )!!
-        assertEquals(1, counts.nasOnly)
+        assertEquals(2, counts.nasOnly)
     }
 
-    @Test fun `隔离区与另三格共用periods范围`() {
+    @Test fun `隔离区取实时条目数且不受范围筛`() {
         val counts = computeNasBacklogCounts(
             nasEnabled = true, report = null,
             quarantineItems = listOf(
                 quarantineItem("sep", millisAt(2026, 9, 15, 10, 0)),
                 quarantineItem("oct", millisAt(2026, 10, 15, 10, 0))
             ),
-            quarantineCount = 2, showingCachedBacklog = false, quarantineCoverPath = null,
+            quarantineCount = 2126, showingCachedBacklog = false, quarantineCoverPath = null,
             scope = CleanupScope(time = TimePreset.RANGE, periods = listOf(TimePeriod(2026, 9, 1, 30))),
             nowMillis = now
         )!!
-        // r453 拍板：隔离区不特殊化，与 NAS 独有 / 手机独有 / 大小不同同一口径。
-        assertEquals(1, counts.quarantine)
+        // r454 拍板：隔离区不特殊化，与另三格同一口径（清单页 listing 有几项就显示几项）。
+        assertEquals(2, counts.quarantine)
     }
 }

@@ -141,6 +141,7 @@ import com.tabula.v3.ui.components.settingsScreenBackground
 import com.tabula.v3.ui.components.lqGlassChip
 import com.tabula.v3.ui.components.lqGlassSwitchColors
 import com.tabula.v3.ui.components.LocalLiquidGlassEnabled
+import com.tabula.v3.ui.components.LqConfirmDialog
 import com.tabula.v3.ui.components.LocalLiquidGlassIntensity
 import com.tabula.v3.ui.components.LocalGlassIntensityChange
 import com.tabula.v3.ui.components.liquidGlassBackdrop
@@ -197,11 +198,17 @@ fun SettingsScreen(
     onNavigateToPrivacyPolicy: () -> Unit = {},  // 导航到隐私政策
     onNavigateToTutorial: () -> Unit = {},  // 导航到使用教程
     onNavigateToOnboarding: () -> Unit = {},  // 重新走一遍引导/个性化/须知（不重置任何偏好）
+    // r454：已浏览照片数量与重置入口（左滑过的照片直到重置前不再进整理池）。
+    seenPhotosCount: Int = 0,
+    onResetSeenPhotos: () -> Unit = {},
     scrollState: ScrollState? = null  // 外部传入的滚动状态，用于保持导航返回时的位置
 ) {
     val context = LocalContext.current
     val isDarkTheme = LocalIsDarkTheme.current
     val isLiquidGlass = LocalLiquidGlassEnabled.current
+    // r454：重置确认走全 App 唯一的 LqConfirmDialog；数量随参数变化刷新，重置后立刻归零。
+    var showResetSeenDialog by remember { mutableStateOf(false) }
+    var seenCountShown by remember(seenPhotosCount) { mutableStateOf(seenPhotosCount) }
     
     // 主题色配置 - 根据主题类型调整
     // 液态玻璃主题使用纯白/纯黑背景，只有卡片有玻璃效果
@@ -525,6 +532,41 @@ fun SettingsScreen(
             Spacer(modifier = Modifier.height(28.dp))
             
             // ========== 实验室 ==========
+            // r454：左滑过的照片永久排除，这里给数量与重置入口。
+            // 不删照片，只是清空「已浏览」记录，所以确认框不用红色破坏态。
+            SectionHeader("整理记录", textColor)
+            SettingsGroup(cardColor) {
+                SettingsItem(
+                    icon = Icons.Outlined.Refresh,
+                    iconTint = Color(0xFF30D158),
+                    title = "已看过的照片",
+                    value = "$seenCountShown 张 · 重置",
+                    textColor = textColor,
+                    secondaryTextColor = secondaryTextColor,
+                    showArrow = false,
+                    onClick = {
+                        HapticFeedback.lightTap(context)
+                        showResetSeenDialog = true
+                    }
+                )
+            }
+
+            // r454：重置确认走全 App 唯一的 LqConfirmDialog（不删照片，仅清空记录）。
+            if (showResetSeenDialog) {
+                LqConfirmDialog(
+                    title = "重置已看过的照片",
+                    text = "当前已标记 $seenCountShown 张照片不再进入整理。重置后它们会重新回到整理池；不会删除或还原任何照片。",
+                    confirmText = "重置",
+                    cancelText = "取消",
+                    onConfirm = {
+                        seenCountShown = 0
+                        onResetSeenPhotos()
+                        showResetSeenDialog = false
+                    },
+                    onDismiss = { showResetSeenDialog = false }
+                )
+            }
+
             SectionHeader("实验室", textColor)
             
             SettingsGroup(cardColor) {

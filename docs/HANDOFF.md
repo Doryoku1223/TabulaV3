@@ -1,6 +1,22 @@
 # 两清（LiangQing）交接文档
 
-## ✅ r453 本轮（2026-11-12 22:0x，**NAS 四清单计数被整理范围筛成 0 修复 · 出货 343/0.54.95**）
+## ✅ r454 本轮（2026-11-12 22:4x，**NAS 计数统一 + 已浏览永久去重 + 重置设置 · 出货 344/0.54.96**）
+
+**当前真相源（当场重量）**：`versionCode = 344` / `0.54.96-liangqing`；GATE **1038/0/0/8**；dex 最高 **223**（`DeckGalleryGridKt`）、`DeckScreenKt` **208**（未涨）；APK `两清-r454-NAS计数统一与已浏览永久去重-0.54.96.apk`（69,701,061 B / md5 `ab5a20e78f302848ba03d922c0497809`）。**本段以下轮次均为历史快照。**
+
+**用户报障 + 需求**：①「NAS 清单瓦片下面的数据有误，点开后顶部的小字才是正确数据，这两处数据应该统一」；②「看过的照片隔若干批后又回来了，体验不好，左滑过后除非重置（增加相关设置），就不要再出现了」。四问拍板：Q1 瓦片改显全量 / Q2 独立已浏览集合 + 入口过滤 / Q3 设置页显示数量 + 重置按钮 / **Q4 选「一轮全做」（非推荐项，按用户拍板执行）**。
+
+**① 数字口径（r453 方案被现场推翻）**：r453 补齐 periods 后瓦片显示 20（9 月范围筛后），而清单页顶栏「N 项」与 subtitle「这 N 项…」都来自 `vm.currentBacklog` 的全量 items ⇒ 「瓦片 20 / 进去 1850」两套数字。**改动**：`NasBacklogCountsCalc.kt` 删掉 `timeOk/typeOk`，四格直接取 report 各列表 size、隔离区取 `quarantineItems.size`（未加载回退 `quarantineCount`）；`scope`/`nowMillis` 参数保留兼容但函数内不再使用。11 条单测全部改写成「任何整理范围都不影响四格」护栏。整理范围页四类列表读同一份 counts，自动同源。**整理范围只管牌堆**。
+
+**② 永久去重**：r452 只修了「不恒定同一批」，冷却戳 7/12/24 天会过期、`resetCooldown` 还会清池重开一轮 ⇒ 看过的必然回来。**改动**：新增纯函数 `SeenKeysFilter.kt`（+5 单测）与独立 prefs `tabula_seen_keys.xml`（`getSeenKeys/markSeen/seenCount/clearSeenKeys`）；`DeckScreen.onKeep` 签名改 `(String) -> Unit`，五处「下一张」路径传刚翻过去那张的 key（`:1066` 因先 `currentIndex++` 必须传 `image.key`）；`MainActivity.onKeep` 写 `markSeen`；`RecommendationEngine.getRecommendedBatch` 入口 `withoutSeen` 剔除（**所有推荐模式**）。`RandomWalkPick` 的轮转只在未看过照片里发生。设置页新增「整理记录 → 已看过的照片 N 张 · 重置」→ `LqConfirmDialog` → 清空 + `recommendModeRefreshKey++` 重抽。
+
+**真机验收（Xiaomi 14 / HyperOS / Android 16）**：装 344 后**先单独装机实测** `DeckScreen` 签名改动，`logcat -b crash` **0 条 FATAL/VerifyError**（避 r449 寄存器墙）。① 浅色瓦片 **1850 / 116 / 0 / 2654 项**，点开「NAS 独有」清单页顶栏「**1850 项**」+「这 1850 项 NAS 上有…」完全一致；② 左滑一组写入 **14 条** seen，点「再来一组」新抽 15 个 key **与 seen 交集 0**，重启 App 后再抽 15 个 key **交集仍 0**；③ 设置页显示「已看过的照片 14 张 · 重置」、确认框（居中卡片 / 取消白 + 重置金）正常，点重置后 `tabula_seen_keys.xml` 变空 `<map />` —— 测试写入的记录已清干净。FATAL/ANR **0**。截图 `.shots/r454_nas_light.png` / `r454_nas_only_page2.png` / `r454_settings_s2.png` / `r454_reset_dialog.png`。
+
+**如实留白**：设置页**深色未目视**（本轮无线调试多次掉线，且为避免系统夜色残留未强切；新增 UI 全部复用 `SettingsItem` / `LqConfirmDialog` / LqColor token）；「手机独有 / 隔离区」点进去未逐个核对；已浏览集合涨到几千条后的读写性能未压测；r452 三条留白、r451 滑块极值/帧率仍未验。
+
+**⚠️ 口径订正**：r453 写进 `.workbuddy/memory/MEMORY.md` 的「NAS 四清单与整理范围同口径」硬规矩**已作废**，以本段为准；`MEMORY.md` 已同步改写。
+
+## r453 上一轮（2026-11-12 22:0x，**NAS 四清单计数被整理范围筛成 0 修复 · 出货 343/0.54.95**）
 
 **当前真相源（当场重量）**：`versionCode = 343` / `0.54.95-liangqing`；GATE **1033/0/0/8**；dex 最高 **223**（`DeckGalleryGridKt`）、`DeckScreenKt` **208**；APK `两清-r453-NAS四清单计数修复-0.54.95.apk`（69,701,061 B / md5 `1cd238083cb73fdbadecc479f351cd04`）。**本段以下轮次均为历史快照。**
 

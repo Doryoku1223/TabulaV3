@@ -1120,8 +1120,10 @@ fun TabulaApp(
             isLoading = isLoading,
             videosLoading = videosLoading,
             topBarDisplayMode = currentTopBarMode,
-            onKeep = {
+            onKeep = { key ->
                 preferences.totalReviewedCount++
+                // r454：翻过去的照片永久排除，直到设置页「重置已看过的照片」。
+                preferences.markSeen(key)
             },
             onRemove = { image ->
                 val newImages = allImages.toMutableList().apply { remove(image) }
@@ -1429,6 +1431,13 @@ fun TabulaApp(
     val settingsContent: @Composable () -> Unit = {
         SettingsScreen(
             preferences = preferences,
+            // r454：设置页显示「已看过 N 张」并可重置（重置后重新抽一批）。
+            seenPhotosCount = preferences.seenCount,
+            onResetSeenPhotos = {
+                preferences.clearSeenKeys()
+                recommendModeRefreshKey++
+                Toast.makeText(context, "已重置，看过的照片会重新进入整理", Toast.LENGTH_SHORT).show()
+            },
             imageCount = allImages.size,
             trashCount = deletedImages.size,
             onThemeChange = onThemeChange,

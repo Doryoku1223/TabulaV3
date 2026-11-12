@@ -82,12 +82,18 @@
 - 随机漫步批次在**生成时**给整批 15 张打冷却戳（7/12/24 天），不是浏览时打 ⇒ 没看过的照片也进冷却，池子会被虚耗。真机曾出现「419 张全在冷却」的死锁。
 - **旧 bug（已修）**：可用为空时从冷却池按打戳时间取最旧 15 张且**不重新打戳** ⇒ 每批恒定同一组；`clearAllPickRecords()` 只在总数 ≤15 触发，大池永不自愈。
 - **现行策略**在纯函数 `RandomWalkPick.kt`（4 条单测护栏）：可用为空 → 清冷却、全库随机重抽一轮；可用不足 → 从冷却补且**补回的也重新打戳**（轮转）。`getRandomWalkBatch` 只负责翻译成 ImageFile 与写 prefs。⚠️ 改这块先看 `RandomWalkPickTest`，别把「补回不打戳」改回去。
-- **未治本**：冷却戳仍在批次生成时打；若要「本轮看过的绝不重复」，需改成浏览时打戳（要动 `DeckScreen` 手势链，有 r449 寄存器墙风险，须单独一轮 + 每步装机实测）。
+- **r454 已解决「看过的又回来」**：改用独立的 `tabula_seen_keys.xml` 永久排除（见下节），不再依赖「浏览时打戳」这条改法。冷却戳仍在批次生成时打这一事实未变，但已不影响左滑过的照片是否回来。
 
-## NAS 四清单计数与整理范围口径（r453，硬性，别再重查）
-- `NasBacklogCountsCalc.computeNasBacklogCounts` 的 `timeOk` 必须与 `CleanupScopeFilter.apply` **同一时间口径**：RANGE 下 `scope.periods` 非空按每段 `toStartMillis..toEndMillis` 取并集，为空才退回 `rangeStartMillis/rangeEndMillis` 单区间。
-- **为什么**：`DeckScreen:250-255` 冷启动从 `cleanup_periods` 恢复时只设 `time=RANGE + periods`，单区间保持 0；只认单区间会把四类条目全筛掉 ⇒ 图库 NAS 四瓦片恒显 0（r453 真机报障，缓存 2201 行其实完好）。
-- `timeOk(millis == null)` 只在 ALL 可见（r361 口径），**别改成「无时间就放行」**。
-- **隔离区不特殊化**，与 NAS 独有 / 手机独有 / 大小不同同口径（用户 2026-11-12 拍板）；未加载时回退 `quarantineCount` 的既有行为保留。
-- 新增任何时间档 / 筛选维度，必须同时改 `CleanupScopeFilter` 与 `NasBacklogCountsCalc`，并补 `NasBacklogCountsCalcTest` 用例 —— 只改一处就会重演「四个 0」。
-- 真机取证注意：牌堆页 `undoMessage="已移入回收站"` 的 Snackbar 可能是**用户自己在连续删除**（`files/recycle_bin.json` 按 `deletedAt` 可查），别看到提示就擅自去回收站点还原。
+## NAS 四清单计数口径（r454 定案，⚠️ 已推翻 r453 的「同口径」方案）
+- **现行**：`computeNasBacklogCounts` **不套整理范围/类型筛选**，四格直接取 `currentBacklog` 各列表 size；隔离区取 `quarantineItems.size`（未加载回退 `quarantineCount`）。`scope` / `nowMillis` 参数保留只为不动 `DeckScreen` 调用点，函数内不再使用。
+- **为什么**：点开清单页顶栏「N 项」与「这 N 项…」都来自 `vm.currentBacklog` **全量 items**；r453 按 `CleanupScope` 筛成 20 后出现「瓦片 20 / 进去 1850」两套数字，用户 2026-11-12 22:1x 拍板**以清单页为准**。**整理范围只管牌堆**，别再把筛选加回四清单。
+- 同一份 `NasBacklogCounts` 还喂给「整理范围页」四类列表，改口径时那边自动同源，别再单独筛一遍。
+- `NasBacklogCountsCalcTest` 11 条钉死「今天 / 往年今日 / periods 多段 / 旧单区间 / 类型筛选 / 时间读不到」统统不影响四格。
+- 真机取证注意：牌堆页 Snackbar「已移入回收站」可能是**用户自己在连续删除**（`files/recycle_bin.json` 按 `deletedAt` 可查），别看到就擅自去回收站还原。
+
+## 已浏览照片永久排除（r454，硬性）
+- 左滑 / 下一张 = 翻过去。`DeckScreen.onKeep` 签名改为 `(String) -> Unit`，五处调用传「刚翻过去那张」的 key；⚠️ `:1066` 处因为先 `currentIndex++`，**必须传 lambda 的 `image.key`**，不能用 currentIndex。`MainActivity.onKeep` 里 `preferences.markSeen(key)`。
+- 独立持久化 `tabula_seen_keys.xml`（`AppPreferences.getSeenKeys / markSeen / seenCount / clearSeenKeys`），**绝不与 7/12/24 天冷却池混存** —— 否则 r452 的「抽干清冷却重开一轮」会把看过的放回来。
+- `RecommendationEngine.getRecommendedBatch` 入口用 `SeenKeysFilter.withoutSeen` 剔除（**所有推荐模式**）；`RandomWalkPick` 的轮转只在未看过照片里发生。
+- 设置页「整理记录 → 已看过的照片 N 张 · 重置」→ `LqConfirmDialog` → `clearSeenKeys()` + `recommendModeRefreshKey++` 重抽。重置只清记录，**不删照片**。
+- `DeckScreen` 寄存器 208 未涨（改签名不增参数），但**每次动这个文件仍须装机实测**（r449 VerifyError，dexdump 不能当判据）。
