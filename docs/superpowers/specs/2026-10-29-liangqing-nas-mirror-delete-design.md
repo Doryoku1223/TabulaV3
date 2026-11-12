@@ -8414,3 +8414,10 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **保留**：截图 PNG（1277 张历史证据）/ 关键 XML dump / spec 引用的实锤截图（r404_s2_page2 等）。
 - **成果**：`.shots` 5.0G → **670M**（-4.3G）。工作区 gitignore 内零仓库影响、工作区仍干净。
 - **例行提醒入库**：dexdump/对照包类实验产物**用完即删**（本轮已养成习惯的产物存量清理从 r465 开始做一次性的）。
+
+## 471（2026-11-13 凌晨）r471 / 用户指令：「排查还有哪些地方没和苹果最新设计规范对齐」——全维度 HIG 审计报告出（docs only）
+
+- **用户要求系统性排查**（材质之外的全维度）⇒ 代码扫描取事实，产出 **`docs/HIG-AUDIT-2026-11-13.md`**（七维度：Dynamic Type/触控目标/动效与 Reduce Motion/Predictive Back/Sheets/触感/VoiceOver/语义色）。
+- **✅ 已对齐（扫描实锤）**：Dynamic Type（LqFont 全 sp、无 dp 字号字面量）、Predictive Back（容器接入）、触感（35 文件）、底部浮动胶囊（iOS 26+ tab bar 对应）、语义色主体（LqColor+token，残留 14 处品牌色量小）。
+- **gap ×7（进夜间队列，本报告只审计不动代码）**：G1 Reduce Motion 全局化（54 处 spring 只 1 处适配，分批推进）→ G3 VoiceOver 5 处 null 逐个判定 → G2 QuickActionButton 32dp 触控区核对 → G4 N8 滚动边缘（设计先行）→ G5 Sheets detents 核对 → G6 玻璃残留调用点铺开（r456 模式延续）→ G7 N7①②（平台限制维持）。
+- **排序建议**：G3（半小时零风险）→ G2 → G1 分批 → G4 设计 → G5/G6。零代码 / 零版本。
