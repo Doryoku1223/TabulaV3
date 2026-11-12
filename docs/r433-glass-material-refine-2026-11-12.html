@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>r433 效果图 · 保留分组框，只优化材质（图标有玻璃底框 / 开关节奏自然）</title>
+<style>
+  :root{
+    --page:#f5f5f7; --card:#fff; --ink:#1c1c1e; --sub:#8a8a8e; --line:#e5e5ea;
+    --accent:#f6b73c; --ok:#34a853; --danger:#ff3b30;
+    --scr1:#ffffff; --scr2:#E4E7ED; --scr3:#CDD1D9;
+    --txt:#1c1c1e; --txt2:#6b6b70;
+    --flatbg:#F2F2F7; --flatcard:#FFFFFF; --flatchip:#5E5CE61A;
+    --glassfill:rgba(255,255,255,.05); --glassline:rgba(255,255,255,.62);
+    --chip:rgba(255,255,255,.30); --chipline:rgba(255,255,255,.48);
+    --divider:rgba(120,125,135,.22);
+    --shadow:0 2px 6px rgba(20,25,40,.10);
+  }
+  body.is-dark{
+    --page:#16171a; --card:#22242a; --ink:#f2f2f5; --sub:#9a9aa2; --line:#3a3d44;
+    --scr1:#0A0D14; --scr2:#121828; --scr3:#191C2E;
+    --txt:#f2f2f5; --txt2:#b6b8c2;
+    --flatbg:#000000; --flatcard:#1C1C1E; --flatchip:#5E5CE626;
+    --glassfill:rgba(255,255,255,.10); --glassline:rgba(255,255,255,.20);
+    --chip:rgba(255,255,255,.16); --chipline:rgba(255,255,255,.26);
+    --divider:rgba(255,255,255,.13);
+    --shadow:0 2px 8px rgba(0,0,0,.30);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:"PingFang SC","Microsoft YaHei",sans-serif;background:var(--page);color:var(--ink);padding:24px 16px 72px;transition:background .25s,color .25s}
+  .wrap{max-width:1060px;margin:0 auto}
+  h1{font-size:22px;margin-bottom:6px}
+  .meta{color:var(--sub);font-size:13px;line-height:1.85;margin-bottom:18px}
+  .meta b{color:var(--ink)}
+  .toolbar{display:flex;gap:18px;flex-wrap:wrap;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin-bottom:20px}
+  .toolbar .grp{display:flex;align-items:center;gap:8px;font-size:13px}
+  .toolbar label{display:flex;align-items:center;gap:5px;cursor:pointer;user-select:none;border:1.5px solid var(--line);border-radius:9px;padding:6px 11px}
+  .toolbar label:has(input:checked){border-color:var(--accent);background:rgba(246,183,60,.12)}
+  .toolbar input{accent-color:var(--accent)}
+  .note{font-size:12px;color:var(--sub);margin-left:auto}
+
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+  .col{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 16px 20px}
+  .col h2{font-size:16px;margin-bottom:3px}
+  .col .desc{font-size:12.5px;color:var(--sub);line-height:1.7;margin-bottom:14px;min-height:52px}
+  .col.off h2{color:var(--sub)}
+  .col.on h2{color:var(--ok)}
+
+  .phone{width:360px;max-width:100%;height:620px;margin:0 auto;border-radius:22px;overflow:hidden;position:relative;border:1px solid var(--line)}
+  .phone.flat{background:var(--flatbg)}
+  .phone.glass{background:linear-gradient(155deg,var(--scr1) 0%,var(--scr2) 52%,var(--scr3) 100%)}
+  .phone.glass::before{content:"";position:absolute;inset:0;pointer-events:none;
+    background:radial-gradient(circle at 12% 8%,rgba(255,255,255,.85),transparent 46%)}
+  body.is-dark .phone.glass::before{background:radial-gradient(circle at 12% 8%,rgba(255,255,255,.07),transparent 46%)}
+  .status{height:26px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;font-size:11px;color:var(--txt2);position:relative;z-index:2}
+  .topbar{height:52px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;position:relative;z-index:2}
+  .topbar .ttl{font-size:20px;font-weight:700;color:var(--txt)}
+  .gear{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;font-size:15px;color:var(--txt);background:transparent}
+  .scroll{position:relative;z-index:2;height:542px;overflow:auto;padding:0 20px 16px}
+  .scroll::-webkit-scrollbar{width:0}
+
+  .sec{font-size:12px;font-weight:700;color:var(--txt2);opacity:.85;margin:13px 0 7px 4px}
+  .grp{border-radius:16px;margin-bottom:2px;padding:2px 0}
+  /* 关玻璃：纯白实心卡，无边框无阴影 */
+  .phone.flat .grp{background:var(--flatcard);box-shadow:none}
+  /* 开玻璃：半透明玻璃面板 + 细边 + 2dp 阴影（r433 从 4dp 收到 2dp） */
+  .phone.glass .grp{background:var(--glassfill);border:1px solid var(--glassline);box-shadow:var(--shadow);
+    backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+  .gap26{height:26px}
+
+  .row{display:flex;align-items:center;height:54px;padding:0 14px;gap:14px}
+  .row .nm{font-size:13.5px;font-weight:600;color:var(--txt);flex:1}
+  .row .vl{font-size:12.5px;color:var(--txt2)}
+  .row .arw{font-size:13px;color:var(--txt2);opacity:.5}
+  .ico{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;font-size:15px;flex:none}
+  /* 关玻璃：彩色淡底块（原样） */
+  .phone.flat .ico{background:var(--flatchip);border:0}
+  /* 开玻璃：玻璃材质底框（白 0.30 + 细边 0.48） */
+  .phone.glass .ico{background:var(--chip);border:1px solid var(--chipline)}
+  .sw{width:38px;height:22px;border-radius:11px;flex:none;position:relative}
+  .sw.on{background:rgba(94,92,230,.55);border:1px solid rgba(255,255,255,.6)}
+  .sw.off{background:rgba(140,145,155,.35);border:1px solid rgba(255,255,255,.35)}
+  .sw::after{content:"";position:absolute;top:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.18)}
+  .sw.on::after{left:19px}.sw.off::after{left:2px}
+  .div{height:1px;background:var(--divider);margin-left:52px}
+
+  table{width:100%;border-collapse:collapse;margin-top:8px;font-size:12.5px}
+  th,td{border-bottom:1px solid var(--line);padding:9px 8px;text-align:left;vertical-align:top;line-height:1.6}
+  th{color:var(--sub);font-weight:600;white-space:nowrap}
+  td code{background:rgba(127,127,127,.12);border-radius:4px;padding:1px 5px;font-size:12px}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-top:22px}
+  .panel h2{font-size:16px;margin-bottom:6px}
+  .panel .desc{font-size:12.5px;color:var(--sub);line-height:1.75;margin-bottom:10px}
+  .tag{display:inline-block;font-size:11px;padding:2px 7px;border-radius:6px;background:rgba(52,168,83,.14);color:#1e7e34;font-weight:600}
+  body.is-dark .tag{color:#7ee2a8}
+  .warn{font-size:12px;color:var(--sub);line-height:1.85;margin-top:10px}
+  .warn b{color:var(--danger)}
+  @media(max-width:820px){.cols{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>r433 效果图 · 保留分组框，只优化材质</h1>
+  <div class="meta">
+    用户纠正：<b>「不要弄成连续玻璃面，在现有结构、样式上面优化；打开/关闭玻璃界面要看得出变化，过渡也要自然，不能改结构和布局」</b>。<br>
+    并补充：<b>「图标还是要有玻璃材质的底框」</b> ⇒ 底框保留，材质从「实心白片」换成「玻璃」。<br>
+    左=关闭玻璃主题，右=打开。1dp=1px（360dp 宽 ≈ 1080px/3）。静态示意，非真机渲染。
+  </div>
+
+  <div class="toolbar">
+    <div class="grp"><b>主题</b>
+      <label><input type="radio" name="theme" value="light" checked onchange="setTheme(false)">浅色</label>
+      <label><input type="radio" name="theme" value="dark" onchange="setTheme(true)">深色</label>
+    </div>
+    <div class="note">两侧结构完全一致：同样 4 组、同样 26dp 组间距、同样 16dp 圆角 —— 只换材质</div>
+  </div>
+
+  <div class="cols">
+    <div class="col off">
+      <h2>关闭玻璃主题</h2>
+      <div class="desc">纯灰底 + 纯白实心卡（无边框、无阴影）；图标是<b>彩色淡底块</b>。<br>这是 iOS 分组列表的常规形态。</div>
+      <div class="phone flat">
+        <div class="status"><span>12:03</span><span>▮▮▮ ▰</span></div>
+        <div class="topbar"><span class="ttl">设置</span><span class="gear">⚙</span></div>
+        <div class="scroll">
+          <div class="sec">外观</div>
+          <div class="grp">
+            <div class="row"><span class="ico" style="color:#5E5CE6">◐</span><span class="nm">主题模式</span><span class="vl">跟随系统</span><span class="arw">›</span></div>
+            <div class="div"></div>
+            <div class="row"><span class="ico" style="color:#FF9F0A">Aa</span><span class="nm">顶部显示</span><span class="vl">日期</span><span class="arw">›</span></div>
+          </div>
+          <div class="gap26"></div>
+          <div class="sec">浏览体验</div>
+          <div class="grp">
+            <div class="row"><span class="ico" style="color:#3B82F6">▦</span><span class="nm">显示设置</span><span class="vl"></span><span class="arw">›</span></div>
+            <div class="div"></div>
+            <div class="row"><span class="ico" style="color:#34A853">◫</span><span class="nm">分组方式</span><span class="vl">按月</span><span class="arw">›</span></div>
+            <div class="div"></div>
+            <div class="row"><span class="ico" style="color:#8E8E93">⤢</span><span class="nm">双指缩放</span><span class="sw on"></span></div>
+          </div>
+          <div class="gap26"></div>
+          <div class="sec">实验室</div>
+          <div class="grp">
+            <div class="row"><span class="ico" style="color:#667EEA">◑</span><span class="nm">液态玻璃主题</span><span class="sw off"></span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col on">
+      <h2>打开玻璃主题 <span class="tag">r433 改后</span></h2>
+      <div class="desc">明度流动渐变底 + <b>每组一块玻璃面板</b>（填充 0.05 + 白细边 + 2dp 阴影）；图标底框保留，材质换成<b>玻璃</b>（白 0.30 + 细边 0.48）。<br>组与组仍是分开的框 —— 没改成连续面。</div>
+      <div class="phone glass">
+        <div class="status"><span>12:03</span><span>▮▮▮ ▰</span></div>
+        <div class="topbar"><span class="ttl">设置</span><span class="gear">⚙</span></div>
+        <div class="scroll">
+          <div class="sec">外观</div>
+          <div class="grp">
+            <div class="row"><span class="ico" style="color:#5E5CE6">◐</span><span class="nm">主题模式</span><span class="vl">跟随系统</span><span class="arw">›</span></div>
+            <div class="div"></div>
+            <div class="row"><span class="ico" style="color:#FF9F0A">Aa</span><span class="nm">顶部显示</span><span class="vl">日期</span><span class="arw">›</span></div>
+          </div>
+          <div class="gap26"></div>
+          <div class="sec">浏览体验</div>
+          <div class="grp">
+            <div class="row"><span class="ico" style="color:#3B82F6">▦</span><span class="nm">显示设置</span><span class="vl"></span><span class="arw">›</span></div>
+            <div class="div"></div>
+            <div class="row"><span class="ico" style="color:#34A853">◫</span><span class="nm">分组方式</span><span class="vl">按月</span><span class="arw">›</span></div>
+            <div class="div"></div>
+            <div class="row"><span class="ico" style="color:#8E8E93">⤢</span><span class="nm">双指缩放</span><span class="sw on"></span></div>
+          </div>
+          <div class="gap26"></div>
+          <div class="sec">实验室</div>
+          <div class="grp">
+            <div class="row"><span class="ico" style="color:#667EEA">◑</span><span class="nm">液态玻璃主题</span><span class="sw on"></span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>这一轮到底改了什么（四处，都不动结构）</h2>
+    <table>
+      <tr><th>问题</th><th>真因（源码量出来的）</th><th>改法</th><th>位置</th></tr>
+      <tr>
+        <td>「中间一个不透明的方框」</td>
+        <td>大面板判定是 <code>min(宽,高) ≥ 240dp</code>；设置分组宽 320dp、<b>高只有 113–169dp</b>，<code>min</code> 取高度 ⇒ 被判成小卡片，中央白光斑满额 <b>0.52</b>，叠在近白渐变上就是白板</td>
+        <td>给 <code>Settings</code> 预设显式 <code>highlightScaleOverride = 0.22</code>（介于大面板 0.06 与小卡片 1f 之间），中央让给明度流动；首页卡片/底部胶囊不受影响</td>
+        <td><code>PhysicalLiquidGlass.kt</code> / <code>BackdropLiquidGlass.kt</code></td>
+      </tr>
+      <tr>
+        <td>「图标是一块实心白片」</td>
+        <td><code>lqGlassChipColor</code> 浅色 <b>白 0.55</b> + 白边 <b>0.75</b>，几乎不透</td>
+        <td>保留 32dp 底框，改成玻璃材质：填充 <b>0.30</b> + 细边 <b>0.48</b>（深色 0.16 / 0.26）。共享构件 ⇒ 设置页 + 相册 chips + 回收站按钮一起对齐</td>
+        <td><code>GlassControls.kt:19 / :32</code></td>
+      </tr>
+      <tr>
+        <td>「组与组割裂」</td>
+        <td>每组 4dp 外阴影，在 26–28dp 空隙里进一步切开边界</td>
+        <td>阴影 <b>4dp → 2dp</b>：仍有层次，但不再强调边界</td>
+        <td><code>BackdropLiquidGlass.kt:178</code></td>
+      </tr>
+      <tr>
+        <td>「开/关看不出变化、切换生硬」</td>
+        <td>浅色面板填充是 <b>0</b>（r425 归零），只剩细边 ⇒ 与关闭态纯白卡区分太弱；且 if/else 硬切，开关一拨整页「啪」地跳</td>
+        <td>浅色填充 <b>0 → 0.05</b>（极轻膜，低于 r425 判白板的 0.13）；分组容器 + 整页底色各加 <b>220ms Crossfade / 渐变淡入</b></td>
+        <td><code>PhysicalLiquidGlass.kt:1088</code> / <code>SettingsScreen.kt:2365</code> / <code>LiquidGlass.kt</code></td>
+      </tr>
+    </table>
+    <div class="warn">
+      <b>没变的</b>：分组数量、组间距、圆角 16dp、行高、图标尺寸 32dp、开关配色（r394 定案）、弹层不接七层玻璃（r400 定案）。<br>
+      <b>⚠️ 本轮无真机目视</b>：模拟器 host GL bug 导致设置页截图全黑。以上参数全部来自源码当场读取，效果图是静态示意 —— 不是验收。
+    </div>
+  </div>
+</div>
+<script>
+  function setTheme(d){ document.body.classList.toggle('is-dark', d); }
+</script>
+</body>
+</html>

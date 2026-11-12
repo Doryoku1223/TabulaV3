@@ -1,10 +1,13 @@
 package com.tabula.v3.ui.components
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -299,12 +302,37 @@ fun lqScreenBackground(isDark: Boolean, fallback: Color): Modifier =
     else Modifier.background(fallback)
 
 /**
+ * 设置页族专用底色（r433）：纯色底始终铺着，玻璃渐变按 alpha 淡入/淡出。
+ *
+ * 为什么不用 [lqScreenBackground]：那个是 if/else 硬切，用户在实验室拨「液态玻璃主题」
+ * 开关时，整页底色会从纯灰「啪」地跳成渐变。这里让渐变层 220ms 淡入，
+ * 与 [SettingsGroup] 的 Crossfade 同步，开关切换才「过渡自然」。
+ *
+ * 布局零变化：仍是同一个背景层，只是绘制方式从「二选一」改成「叠一层」。
+ */
+@Composable
+fun Modifier.settingsScreenBackground(isDark: Boolean, fallback: Color): Modifier {
+    val glass = LocalLiquidGlassEnabled.current
+    val alpha by animateFloatAsState(
+        targetValue = if (glass) 1f else 0f,
+        animationSpec = tween(durationMillis = 220),
+        label = "settingsScreenBg"
+    )
+    return this
+        .background(fallback)
+        .liquidGlassBackdrop(isDark, alpha)
+}
+
+/**
  * 液态玻璃主题的整屏底：底层线性渐变 + 两枚径向光晕。
  *
  * 纯 Compose 绘制，不依赖 RenderEffect / AGSL，所有设备都不会黑屏。
  * 玻璃面板靠这层渐变提供可读的明暗差；普通主题不要用。
  */
-fun Modifier.liquidGlassBackdrop(isDark: Boolean): Modifier = drawBehind {
+fun Modifier.liquidGlassBackdrop(isDark: Boolean, alpha: Float = 1f): Modifier = drawBehind {
+    // r433：alpha 供「玻璃开/关」过渡用 —— 设置页底层始终铺纯色，渐变按 alpha 淡入，
+    // 避免开关一拨底色从纯灰「啪」地跳成渐变。默认 1f，其余页面零变化。
+    if (alpha <= 0.001f) return@drawBehind
     // r391：底色去饱和。之前是蓝紫渐变（#6D7FE8→#A8C0FF）+ 强光斑，
     // 玻璃面板只有 10% 白，底下的蓝紫整片透上来，观感就成了「发蓝、发花」。
     // 现在浅色用近白冷灰、只留一点点紫；深色压成低饱和藏青。
@@ -319,7 +347,7 @@ fun Modifier.liquidGlassBackdrop(isDark: Boolean): Modifier = drawBehind {
     } else {
         listOf(Color(0xFFFFFFFF), Color(0xFFE4E7ED), Color(0xFFCDD1D9))
     }
-    drawRect(Brush.linearGradient(base))
+    drawRect(Brush.linearGradient(base), alpha = alpha)
 
     // 左上高光：纯白，明度流动的主光源
     drawRect(
@@ -330,7 +358,8 @@ fun Modifier.liquidGlassBackdrop(isDark: Boolean): Modifier = drawBehind {
             ),
             center = Offset(size.width * 0.18f, size.height * 0.06f),
             radius = size.maxDimension * 0.85f
-        )
+        ),
+        alpha = alpha
     )
 
     // 右下中性灰暗部：与左上白形成明暗对流（无彩，无暖紫）
@@ -342,6 +371,7 @@ fun Modifier.liquidGlassBackdrop(isDark: Boolean): Modifier = drawBehind {
             ),
             center = Offset(size.width * 0.92f, size.height * 0.92f),
             radius = size.maxDimension * 0.95f
-        )
+        ),
+        alpha = alpha
     )
 }

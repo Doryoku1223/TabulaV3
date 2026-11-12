@@ -11,16 +11,21 @@ import androidx.compose.ui.unit.dp
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
 
 /**
- * 图标底块（r394）：玻璃主题下不再是「彩色淡底方块」，而是同一块小白玻璃 + 细白边，
- * 只有图标本身保留颜色 —— 这样它和设置卡片是同一套材质语言。
+ * 图标底块（r394 立，r433 改材质）：玻璃主题下保留 32dp 底框，但不再是「实心白片」。
+ *
+ * r433 用户原话：「图标还是要有玻璃材质的底框」。此前浅色 0.55 + 白边 0.75 接近实心，
+ * 在玻璃分组里像一块贴上去的白塑料 ⇒ 降到 0.30 + 细边 0.48：仍是可辨的玻璃块，
+ * 但能透出底下的渐变与面板高光。深色同步 0.10→0.16 / 0.18→0.26（深底上略提才看得见）。
+ *
+ * 共享构件，同时服务设置页图标块、AlbumChips 药丸、回收站动作条按钮 —— 三处一起对齐。
  */
 @Composable
 fun lqGlassChipColor(tint: Color): Color {
     if (!LocalLiquidGlassEnabled.current) return tint.copy(alpha = 0.15f)
     return if (LocalIsDarkTheme.current) {
-        Color.White.copy(alpha = 0.10f)
+        Color.White.copy(alpha = 0.16f)
     } else {
-        Color.White.copy(alpha = 0.55f)
+        Color.White.copy(alpha = 0.30f)
     }
 }
 
@@ -31,9 +36,9 @@ fun lqGlassChipColor(tint: Color): Color {
 fun Modifier.lqGlassChip(shape: Shape): Modifier {
     if (!LocalLiquidGlassEnabled.current) return this
     val borderColor = if (LocalIsDarkTheme.current) {
-        Color.White.copy(alpha = 0.18f)
+        Color.White.copy(alpha = 0.26f)
     } else {
-        Color.White.copy(alpha = 0.75f)
+        Color.White.copy(alpha = 0.48f)
     }
     return border(1.dp, borderColor, shape)
 }

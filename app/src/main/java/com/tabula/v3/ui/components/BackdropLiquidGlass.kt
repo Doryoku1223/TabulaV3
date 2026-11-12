@@ -31,7 +31,9 @@ data class BackdropLiquidGlassConfig(
     val surfaceAlpha: Float = 0.24f,
     val surfaceColor: Color = Color.White,
     val borderAlpha: Float = 0.45f,
-    val highlightAlpha: Float = 0.2f
+    val highlightAlpha: Float = 0.2f,
+    // r433：高光强度覆盖（见 PhysicalLiquidGlassConfig.highlightScaleOverride）。
+    val highlightScaleOverride: Float? = null
 ) {
     /**
      * 转换为 PhysicalLiquidGlassConfig v2
@@ -49,7 +51,8 @@ data class BackdropLiquidGlassConfig(
             surfaceAlpha = surfaceAlpha,
             tintColor = surfaceColor,
             tintStrength = contrast + 0.08f,
-            borderAlpha = borderAlpha
+            borderAlpha = borderAlpha,
+            highlightScaleOverride = highlightScaleOverride
         )
     }
     
@@ -73,7 +76,12 @@ data class BackdropLiquidGlassConfig(
             refractionAmount = 24.dp,
             surfaceAlpha = 0.26f,
             borderAlpha = 0.62f,
-            highlightAlpha = 0.24f
+            highlightAlpha = 0.24f,
+            // r433：设置分组「全宽但矮」（320×113~169dp），min(w,h) 取高度 ⇒ 被判成
+            // 小卡片、bloom 满额 0.52 ⇒ 中央白雾 = 用户报的「不透明方框」。
+            // 显式压到 0.22（介于大面板 0.06 与小卡片 1f 之间）：保留左上光感，
+            // 中央让给底面明度流动。首页卡片 / 底部胶囊不受影响。
+            highlightScaleOverride = 0.22f
         )
         
         val Button = BackdropLiquidGlassConfig(
@@ -176,7 +184,9 @@ fun BackdropLiquidGlassSettings(
     // 子页面同样的面板没有，导致「主页浮起来、子页贴在背景上」两种观感混在一起。
     BackdropLiquidGlassBox(
         modifier = modifier.shadow(
-            elevation = 4.dp,
+            // r433：4dp → 2dp。4dp 让每块分组「浮」在渐变底上，组与组之间 28dp 的空隙
+            // 被阴影进一步切开 = 用户报的「割裂」。2dp 仍有层次，但不再强调边界。
+            elevation = 2.dp,
             shape = shape ?: RoundedCornerShape(16.dp),
             clip = false
         ),

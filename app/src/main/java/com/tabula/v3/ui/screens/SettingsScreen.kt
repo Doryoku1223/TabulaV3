@@ -4,6 +4,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.Image
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -134,6 +136,7 @@ import com.tabula.v3.ui.components.GlassBottomSheet
 import com.tabula.v3.ui.components.GlassDivider
 import androidx.compose.ui.draw.shadow
 import com.tabula.v3.ui.components.lqGlassChipColor
+import com.tabula.v3.ui.components.settingsScreenBackground
 import com.tabula.v3.ui.components.lqGlassChip
 import com.tabula.v3.ui.components.lqGlassSwitchColors
 import com.tabula.v3.ui.components.LocalLiquidGlassEnabled
@@ -277,10 +280,7 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 // r387：自己铺不透明渐变，不能让底下的牌堆透上来（双重曝光）。
-                .then(
-                    if (isLiquidGlass) Modifier.liquidGlassBackdrop(isDarkTheme)
-                    else Modifier.background(backgroundColor)
-                )
+                .settingsScreenBackground(isDarkTheme, backgroundColor)
                 .statusBarsPadding()
                 // navigationBarsPadding 移到滚动内容底部，实现沉浸式效果
         ) {
@@ -832,7 +832,7 @@ fun VibrationSoundScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .then(if (com.tabula.v3.ui.components.LocalLiquidGlassEnabled.current) Modifier.liquidGlassBackdrop(com.tabula.v3.ui.theme.LocalIsDarkTheme.current) else Modifier.background(backgroundColor))
+            .settingsScreenBackground(com.tabula.v3.ui.theme.LocalIsDarkTheme.current, backgroundColor)
             .statusBarsPadding()
             // navigationBarsPadding 移到滚动内容底部，实现沉浸式效果
     ) {
@@ -1042,7 +1042,7 @@ fun DisplaySettingsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .then(if (com.tabula.v3.ui.components.LocalLiquidGlassEnabled.current) Modifier.liquidGlassBackdrop(com.tabula.v3.ui.theme.LocalIsDarkTheme.current) else Modifier.background(backgroundColor))
+            .settingsScreenBackground(com.tabula.v3.ui.theme.LocalIsDarkTheme.current, backgroundColor)
             .statusBarsPadding()
     ) {
         // 顶部栏
@@ -1465,7 +1465,7 @@ fun LabScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .then(if (com.tabula.v3.ui.components.LocalLiquidGlassEnabled.current) Modifier.liquidGlassBackdrop(com.tabula.v3.ui.theme.LocalIsDarkTheme.current) else Modifier.background(backgroundColor))
+            .settingsScreenBackground(com.tabula.v3.ui.theme.LocalIsDarkTheme.current, backgroundColor)
             .statusBarsPadding()
             // navigationBarsPadding 移到滚动内容底部，实现沉浸式效果
     ) {
@@ -2159,7 +2159,7 @@ fun ReminderSettingsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .then(if (com.tabula.v3.ui.components.LocalLiquidGlassEnabled.current) Modifier.liquidGlassBackdrop(com.tabula.v3.ui.theme.LocalIsDarkTheme.current) else Modifier.background(backgroundColor))
+            .settingsScreenBackground(com.tabula.v3.ui.theme.LocalIsDarkTheme.current, backgroundColor)
             .statusBarsPadding()
     ) {
         // 顶部栏
@@ -2361,34 +2361,46 @@ fun SectionHeader(title: String, textColor: Color) {
     )
 }
 
+/**
+ * 设置分组容器。**结构保持「每组一块」不变**（r433 用户明确：不要连续玻璃面、不改布局）。
+ *
+ * r433：玻璃开/关切换加 220ms 淡入淡出 —— 此前是 if/else 硬切，开关一拨整页材质
+ * 「啪」地跳一下。Crossfade 只包容器、不改任何尺寸与位置，观感过渡自然。
+ */
 @Composable
 fun SettingsGroup(
     backgroundColor: Color,
     content: @Composable () -> Unit
 ) {
     val isLiquidGlass = LocalLiquidGlassEnabled.current
-    
-    if (isLiquidGlass) {
-        // 液态玻璃模式下使用 Backdrop 液态玻璃效果
-        com.tabula.v3.ui.components.BackdropLiquidGlassSettings(
-            // r393：外阴影已收进 BackdropLiquidGlassSettings 本身（4dp），
-            // 这里只留尺寸和圆角 —— 否则主页叠两层阴影、子页只有一层，两种观感。
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp)
-        ) {
-            Column {
+
+    Crossfade(
+        targetState = isLiquidGlass,
+        animationSpec = tween(durationMillis = 220),
+        label = "settingsGroupGlass"
+    ) { glass ->
+        if (glass) {
+            // 液态玻璃模式：面板材质（高光强度已在 BackdropLiquidGlassConfig.Settings 收档）
+            com.tabula.v3.ui.components.BackdropLiquidGlassSettings(
+                // r393：外阴影已收进组件本身，这里只留尺寸和圆角。
+                // r433：阴影 4dp→2dp，减少组与组之间的「浮起割裂」。
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Column {
+                    content()
+                }
+            }
+        } else {
+            // 普通模式：纯色卡片，无边框无阴影 —— 与玻璃态形成明确区分
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(backgroundColor)
+            ) {
                 content()
             }
-        }
-    } else {
-        // 普通模式
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .then(if (com.tabula.v3.ui.components.LocalLiquidGlassEnabled.current) Modifier.liquidGlassBackdrop(com.tabula.v3.ui.theme.LocalIsDarkTheme.current) else Modifier.background(backgroundColor))
-        ) {
-            content()
         }
     }
 }

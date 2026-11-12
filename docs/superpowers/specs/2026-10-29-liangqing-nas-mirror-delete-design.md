@@ -8035,3 +8035,17 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **产物**：`docs/r432-glass-continuous-prototype-2026-11-12.html`（浅/深切换、连续面填充 0.10/0.16/0.22 三档、改前改后并排、三处对齐示意、参数对照表）；顺手修正 `GLASS-TUNING-CHEATSHEET.md` 里 r415 的过时模拟器结论。
 - **⚠️ 无设备目视证据**：模拟器 host GL bug（r431）导致设置页 3 张截图全为纯黑帧、首页为「正在准备…」加载态。参数全部来自源码当场读取，效果图是静态示意，**不是验收**。
 - **下一手**：等用户确认效果图方向 → 改 Kotlin → 全量 gate → 出 328 包 → 浅/深双主题截图（真机优先，模拟器窗口不稳拿不到就如实留白）→ 文档同步 → 一次 commit。⚠️ 若复用 `FallbackGlassBox`，内容层索引现 **5**（r388 教训），漏改会把整块量成 0 高；更稳妥用 `lqCardColor()` + 细边铺普通 `Column`。
+
+## 433（2026-11-12）r433 / 设置页玻璃材质精修：保留分组框、图标换玻璃底框、开关过渡自然，出货 328/0.54.80
+
+- **用户纠正 r432 方案**：「我说错了，请在现有结构、样式上面优化，不要弄成连续玻璃面，打开玻璃界面、关闭玻璃界面，要看得出变化，也要过渡自然，不能改变结构、布局了」；并补充「图标还是要有玻璃材质的底框」。⇒ 连续玻璃面方案作废（r432 效果图仅作历史），**分组框结构原样保留**。
+- **「不透明方框」真因（源码实锤，与 r411/r418 的假设不同）**：`FallbackGlassBox` 判大面板用 `min(size.width, size.height) >= 240.dp`；设置分组宽 320dp、高仅 113–169dp（2–3 行），`min` 取到**高度** ⇒ 判成小卡片 ⇒ `hlScale = 1f`，中央 bloom 满额 **0.52** 铺在近白渐变底上 = 用户看到的白板。r411/r418 只调了大面板分支，对设置分组从未生效。
+- **四处改动（全部只动材质，零结构/布局变化）**：
+  1. `PhysicalLiquidGlassConfig` 新增 `highlightScaleOverride: Float?`；`BackdropLiquidGlassConfig` 透传；`Settings` 预设显式 **0.22**（介于大面板 0.06 与小卡片 1f 之间）⇒ 中央白雾消除、左上光感保留。首页卡片/底部胶囊判定逻辑未动。
+  2. 浅色填充 `glassFillAlpha` **0 → 0.05**：r425 归零后只剩细边，与关闭态纯白卡区分太弱（用户「看不出变化」）。0.05 总白度远低于 r425 判白板的 0.13。
+  3. 图标底框保留、材质换玻璃：`lqGlassChipColor` 浅 **0.55 → 0.30**、深 0.10 → 0.16；`lqGlassChip` 边 浅 **0.75 → 0.48**、深 0.18 → 0.26。共享构件 ⇒ 设置页 2 处 + `AlbumChips` 2 处 + `RecycleBinScreen` 2 处一起对齐（跨页一致性）。
+  4. 过渡自然：`SettingsGroup` 两态包 `Crossfade(220ms)`；新增 `Modifier.settingsScreenBackground(isDark, fallback)`（纯色底常驻 + 渐变按 alpha 淡入），替换设置页族 **5 个**根 Column 的 if/else 硬切（`SettingsScreen` / `VibrationSound` / `DisplaySettings` / `Lab` / `Reminder`）。`liquidGlassBackdrop` 加 `alpha: Float = 1f` 默认参数，其余 13 个页面零变化。
+  - 外阴影 **4dp → 2dp**：减少组间「浮起割裂」。
+- **没动的**：分组数量/组间距 26–28dp/圆角 16dp/行高/图标 32dp/开关配色（r394 定案）/弹层不接七层玻璃（r400 定案）/非玻璃主题的彩色淡底 `tint 0.15`。
+- **产物**：`docs/r433-glass-material-refine-2026-11-12.html`（左右并排「关 vs 开」、浅深切换、四处改动对照表）。GATE 全量 PASS **1018/0/0/8**（无新增单测，纯观感改动如实记）；aapt2 **328/0.54.80**、APK 67MB；18 dex 最高 **`DeckScreenKt` 235**（与 327 持平，改动不增寄存器），`AlbumViewScreenKt` 209 / `CollectionScreenKt` 208 / `RecycleBinScreenKt` 150。
+- **⚠️ 无真机目视（本轮实测到新的边界证据）**：模拟器 `-no-window` 不带 `-gpu` 启动、boot 成功、**首页截图 630KB 正常**；但点击进入设置页后连续 4 张截图全是 **0 字节**、adb 掉线 ⇒ **设置页的玻璃面板渲染正是触发 host GL 崩溃的路径**（与 r415「两清玻璃 GL 命令流 → gfxstream → libGLESv2」一致，此前只有首页级证据）。参数全部来自源码当场读取，效果图为静态示意，**不是验收**。真机回来后必须补浅/深两轮设置页截图，重点看「开/关差异」与「图标底框玻璃感」。

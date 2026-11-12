@@ -87,6 +87,13 @@ data class PhysicalLiquidGlassConfig(
     val tintStrength: Float = 0.12f,
     val surfaceAlpha: Float = 0.20f,
     
+    // === 高光强度覆盖（r433）===
+    // 「全宽但矮」的面板（设置分组：宽 320dp、高 113~169dp）用 min(w,h) 判大面板时
+    // 取到的是高度 ⇒ 判成小卡片，bloom 满额 0.52 铺在近白渐变底上 = 用户报的
+    // 「中间一个不透明的方框」。这里给调用方一个显式中档值，不动大面板判定本身，
+    // 避免误伤首页卡片 / 底部胶囊。null = 沿用原判定（小卡片 1f / 大面板 0.06）。
+    val highlightScaleOverride: Float? = null,
+
     // === 高光系统 ===
     // 主反射条
     val primarySpecularIntensity: Float = 0.14f,
@@ -1082,10 +1089,13 @@ private fun FallbackGlassBox(
             // （fill 0.06 + bloom 残余）把流动冲淡到肉眼难辨 = 用户的「白板感」。
             // ⇒ 浅色 fill 归零（完全透明，玻璃感全靠边框/折射环/高光/阴影），流动 100% 直透。
             // 深色不动。
+            // r433（用户 2026-11-12 报「玻璃开/关看不出变化」）：归零后浅色面板只剩细边，
+            // 与关闭态的纯白卡片区分太弱。给一层 0.05 的极轻膜 —— 低于 r425 判定白板的
+            // 0.13 总白度，但足够让「玻璃片」在渐变底上可感。
             val glassFillAlpha = if (com.tabula.v3.ui.theme.LocalIsDarkTheme.current) {
                 (config.surfaceAlpha * 0.85f)
             } else {
-                0f
+                0.05f
             }
             Box(modifier = Modifier.drawWithCache {
                 val radius = CornerRadius(config.cornerRadius.toPx())
@@ -1118,7 +1128,9 @@ private fun FallbackGlassBox(
                 // 渐变照样铺满）——大面板衰减 0.45 → **0.12**（bloom 中央 0.06，微光级）；
                 // 玻璃面板的可见性交给边框/rim/色散边，中央完全让给底面明暗流动。深色同尺。
                 val largePanel = minDim >= 240.dp.toPx()
-                val hlScale = if (largePanel) 0.06f else 1f
+                // r433：调用方可显式指定中档强度（设置分组 0.22），优先级高于自动判定。
+                val hlScale = config.highlightScaleOverride
+                    ?: if (largePanel) 0.06f else 1f
                 val bloom = Brush.radialGradient(
                     0f to Color.White.copy(alpha = 0.52f * hlScale),
                     0.40f to Color.White.copy(alpha = 0.20f * hlScale),
