@@ -136,6 +136,7 @@ import com.tabula.v3.ui.components.GlassBottomSheet
 import com.tabula.v3.ui.components.GlassDivider
 import androidx.compose.ui.draw.shadow
 import com.tabula.v3.ui.components.lqGlassChipColor
+import com.tabula.v3.ui.components.LocalGroupPressSource
 import com.tabula.v3.ui.components.settingsScreenBackground
 import com.tabula.v3.ui.components.lqGlassChip
 import com.tabula.v3.ui.components.lqGlassSwitchColors
@@ -2380,15 +2381,18 @@ fun SettingsGroup(
         label = "settingsGroupGlass"
     ) { glass ->
         if (glass) {
-            // r436（用户拍板「完全去框」）：玻璃模式下不再画圆角面板 —— 没有填充、
-            // 没有白边框、没有外阴影。行直接落在整页渐变底上，只用段标题 + 细分隔线
-            // 区分分组（iOS 无框列表那种）。分组/顺序/行高/间距全部不变，只去掉框。
-            //
-            // 玻璃感改由两处提供：整页 `liquidGlassBackdrop` 的明度流动 + 左上光斑，
-            // 以及行内图标块的玻璃底框（`lqGlassChipColor`）。r433 的
-            // `highlightScaleOverride` 随面板一起不再用于设置页。
-            Column(modifier = Modifier.fillMaxWidth()) {
-                content()
+            // r437（用户改口：分类设置还是要有底框，参考「存储统计」的形态但补足质感）：
+            // 恢复圆角 20dp 底框 + 半透明底，并补齐存储统计缺的三样 ——
+            // 渐变边（上亮下暗）+ 左上高光 + 3dp 柔和阴影；另加按压鼓起与高光跟随。
+            // 动画参数 1:1 取自上游 Kyant0/AndroidLiquidGlass 的 LiquidButton。
+            // 实现放在独立文件 GlassGroupCard.kt，避免撑大本文件的 dex 寄存器。
+            com.tabula.v3.ui.components.GlassGroupCard(
+                isDark = com.tabula.v3.ui.theme.LocalIsDarkTheme.current,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column {
+                    content()
+                }
             }
         } else {
             // 普通模式：纯色卡片 —— 与玻璃态（无框 + 渐变底）形成明确区分
@@ -2415,10 +2419,14 @@ fun SettingsItem(
     showArrow: Boolean = true,
     onClick: () -> Unit
 ) {
+    // r437：把按压状态上报给外层 GlassGroupCard（共享 interactionSource）
+    val sharedPress = LocalGroupPressSource.current
+    val fallbackPress = remember { MutableInteractionSource() }
+    val pressSource = sharedPress ?: fallbackPress
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
+            .clickable(interactionSource = pressSource, indication = null, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -2478,13 +2486,17 @@ fun SettingsSwitchItem(
     onCheckedChange: (Boolean) -> Unit,
     enabled: Boolean = true
 ) {
+    // r437：共享卡片的按压源
+    val sharedPress = LocalGroupPressSource.current
+    val fallbackPress = remember { MutableInteractionSource() }
+    val pressSource = sharedPress ?: fallbackPress
     Row(
         modifier = Modifier
             .fillMaxWidth()
             // 整行可点。之前只有开关那一点能响应，配合下面被压到 20dp 的触摸区，
             // 实测就是"很难打开也很难关闭"。点在开关上时由 Switch 自己消费，不会重复触发。
             .then(
-                if (enabled) Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onCheckedChange(!checked) } else Modifier
+                if (enabled) Modifier.clickable(interactionSource = pressSource, indication = null) { onCheckedChange(!checked) } else Modifier
             )
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically

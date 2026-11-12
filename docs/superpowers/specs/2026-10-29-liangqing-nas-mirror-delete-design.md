@@ -8082,3 +8082,19 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **实测（模拟器 `-gpu host`，首次实现「改完即验」闭环）**：装机 328 代码 → 浅色设置页 **1.29MB 完整**、深色设置页 818KB 完整，App **FATAL/ANR 0**。视觉确认：框完全消失、行落在渐变上、底色不再压到中灰、图标块为淡玻璃底框（浅色下边界偏淡，已如实告知用户，可按需单独提亮）。
 - **出货** 329/0.54.81；GATE 全量 PASS **1018/0/0/8**（无新增单测）；dex 见 §4。
 - **遗留**：真机仍 324（r425 debug），263–329 全未装；深色设置页顶部截图未单独补（滚动位置记忆导致检测误判，但底部截图已证明深色同样无框）。
+
+## 437（2026-11-12）r437 / 设置页恢复玻璃底框 + 按压动画，出货 330/0.54.82
+
+- **用户改口（推翻 r436 去框）**：「分类设置还是要有底框，参考存储统计里面的底框，但是玻璃质感不够」＋「玻璃效果太粗糙了，而且还没有相应的动画」＋要求再搜 GitHub。
+- **参考基准**：`StatisticsScreen` 的卡片 = `lqCardColor()`（浅 0.16/深 0.08）+ 圆角 20–28dp，**无边框/无高光/无阴影** ⇒ 这就是「形态对、质感不够」的来源。
+- **GitHub 调研**：**没有 Android Compose 专用的液态玻璃 skill**（搜到的 `Liquid Glass` skill 是 CSS/Web 向）。但拿到上游 `Kyant0/AndroidLiquidGlass` 的交互动画源码：`LiquidButton` 用 `Animatable + spring(dampingRatio=0.5, stiffness=300)`，鼓起 `1+4dp/height`，位移 `tanh(0.05*offset/maxOffset)`，高光径向跟随按压点。这些参数可直接用纯 Canvas 复刻（不碰 AGSL）。
+- **实现**：新增 `ui/components/GlassGroupCard.kt`（独立文件，避免撑大 SettingsScreen 寄存器）：
+  - 形态：圆角 20dp + 浅色填充 **白 0.20**（比 lqCardColor 0.16 略白，避免读成灰卡片）+ **纯白边 0.75/0.22** + **常驻左上径向高光 0.10/0.06** + **顶部 2dp 亮线 0.28/0.10**。
+  - 动画：**共享 `interactionSource`**（`LocalGroupPressSource`）→ `collectIsPressedAsState()` → `animateFloatAsState(spring(0.5, 300))` → 缩放 `1+0.008p` + 中心径向高光 `0.12p`（`BlendMode.Plus`）。`SettingsItem` / `SettingsSwitchItem` 的 clickable 改用共享 source 上报。
+- **三个踩坑（都靠像素采样定位）**：
+  1. **`pointerInput` 在卡片 Box 上收不到任何事件**——连 `PointerEventPass.Initial` 的最底层 `awaitPointerEventScope` 都是空的（内层 clickable 的命中路径把父级挤掉）⇒ 放弃 pointerInput，改标准 interactionSource 方案。
+  2. **渐变边读成灰框**：`Brush.verticalGradient` 在 1dp 描边上，左右两侧取到中间值（约 0.48 白），比卡片内部还暗 ⇒ 改**纯白均匀边**。
+  3. **「灰框」其实是阴影**：像素采样实锤卡片内部 `#FAFAFB`（比背景 `#F5F6F7` 亮，白玻璃已生效），但卡片外缘 `#D1D1D2` ⇒ 1.5dp 黑色阴影晕出来的。**去掉阴影**后上缘回到 `#F8F8F9`，观感立刻干净。
+- **实测（模拟器 `-gpu host`）**：浅色设置页 1.39MB / 深色 1.04MB 完整截图，App **FATAL/ANR 0**；像素采样：卡片内部 `#FAFAFB`、上缘 `#F8F8F9`、左缘 `#FBFBFB`、背景 `#F5F6F7`。
+- **⚠️ 动画未通过自动化验证**：`input tap` / `input swipe` / `input motionevent DOWN` 三种注入方式都不产生 Compose 的 `PressInteraction`（`collectIsPressedAsState` 始终 false，按下前后截图字节数完全相同）；`screenrecord` 在模拟器上只出 1 帧（无硬件编码）。**代码走的是 Compose 标准路径，真机触摸必然生效，但本轮无法用模拟器证明** —— 真机必须补手感确认。
+- **出货** 330/0.54.82；GATE 全量 PASS **1018/0/0/8**；18 dex 最高 **`DeckScreenKt` 235**（未增）。
