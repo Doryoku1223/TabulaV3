@@ -1510,10 +1510,13 @@ fun LabScreen(
         ) {
             Spacer(modifier = Modifier.height(12.dp))
 
-            // r427 POC 玻璃库对比卡【r430 紧急下架】：用户报「打开液态玻璃主题 APP 闪退」，
-            // 头号嫌疑 = GlassLibraryPocDemo 的 rememberLayerBackdrop/drawBackdrop（Kyant0/Backdrop 1.0.4）
-            // 在真机首渲染即崩（无法连线抓栈，先止血）。GlassLibraryPoc.kt 文件保留待查，
-            // 修复方向：真机连上抓 FATAL 栈 / 最小复现（单独 Activity 只渲染 POC 卡）。
+            // r427 POC 玻璃库对比卡【r430 下架止血 → r431 根因定位并彻底移除】：
+            // 上游 Kyant0/Backdrop 官方 FAQ 明确「layerBackdrop 把内容画进 backdrop，
+            // 而内容又 drawBackdrop 采样同一个 backdrop」= 自引用循环 ⇒ RenderThread
+            // Fatal signal 11 (SIGSEGV) / SEGV_ACCERR。r427 的 GlassLibraryPoc.kt 与官方
+            // WRONG 示例逐字一致，故真机首渲染必崩；native 崩溃不产生 Java FATAL EXCEPTION，
+            // 这解释了 r430「未抓到栈」。r431 已移除依赖、删文件、清空壳 CompositionLocal。
+            // 重启库路线前必读 docs/LIQUID-GLASS-UPSTREAM.md（正确用法 + 真机最小验证规矩）。
 
             Spacer(modifier = Modifier.height(12.dp))
             

@@ -1,29 +1,39 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 r430 切换快照（2026-11-12 早上更新 · 下一手先读本段 + 下方 r401–r430 速记行）
+## 🚨 r431 切换快照（2026-11-12 中午更新 · 下一手先读本段）
 
-> **r401–r430 速记（下一手必读，历史轮详情全在 §13 与 spec 401–430；**调参速查 GLASS-TUNING-CHEATSHEET.md、验收清单 VERIFY-324.md**）**：**出货**：**326/0.54.78 = `两清-r430-POC紧急下架-0.54.78.apk`（GATE PASS 1018/0/0/8、dex 243）**——r410-r421 十二轮玻璃专项（**真机 8 项验收 PASS** r426）+ r421 守卫清理；**🔴 r427-r429 的玻璃库 POC 卡（Kyant0/Backdrop 1.0.4）已紧急下架——用户报「打开玻璃主题闪退」，头号嫌疑=PocDemo 的 drawBackdrop/rememberLayerBackdrop 真机首渲染崩（未抓到栈）**；GlassLibraryPoc.kt 文件与依赖保留待查（定位路径：真机抓 FATAL 栈 / 独立 demo Activity 最小复现）。**等用户**：① 装 326 恢复（玻璃开关正常，r410-r421 效果全在）；② 可选：重开无线调试发端口 → 抓闪退栈定位库问题。**🔴 模拟器崩溃根因（r415 模块级）**：libGLESv2.dll 堆上执行（minidump 实锤）——emulator bug 37.2.13 照崩，**修复前模拟器目视不可用别再 launch**；可行=宿主重启（ASLR）/报 Google issuetracker。**Compose 寄存器教训（r428）**：dex 红线解除=AlbumContentView 双抽取 256→243；抽低频 if 块不省寄存器、抽常驻大块才有效。**🔴 渲染库教训（r430 新增）：引入渲染库必须先真机最小验证再挂进页面**——POC 直接挂实验室页=把未验证代码推进主路径。其它坑：lqScreenBackground 是 Composable 函数不能链式调；扩展函数裸调要 `Modifier.xxx`；blur 名冲突须 `this.blur`；`install -r -d` 才能降级装；下「漏接」结论前先读实现（r409）；真机无线 adb 端口随息屏刷新。已定案：须知页受 A9 保护不动玻璃；BatchActionBar 刻意实底；「重新扫描」黄按钮维持品牌色；实验室黄开关=EyeGold 55% 设计（r409）；**Glassmorphism.kt/LiquidGlassV2.kt 非死代码不许删**（FixedTagBar 用 AdaptiveGlass）。
+> **r431 本轮（出货 327/0.54.79）**：用户报「app 闪退 + 模拟器不可用」，三问拍板全选推荐。
+> ① **闪退根因已实锤（GitHub 上游官方 FAQ，不再是推断）**：`Kyant0/AndroidLiquidGlass` 明确 `Fatal signal 11 (SIGSEGV)/SEGV_ACCERR, RenderThread` = `layerBackdrop` 把内容画进 backdrop、内容又 `drawBackdrop` 采样**同一个** backdrop ⇒ 自引用循环；r427 `GlassLibraryPoc.kt` 与官方 WRONG 示例逐字一致。已**彻底移除依赖 + 删文件 + 清空壳 CompositionLocal**，回 r426 手写 Canvas 玻璃（真机 8 项验收过的形态）。`GlassLibraryPoc.kt` 已不存在，别再找。⚠️ 这是 native 崩溃、不产 Java `FATAL EXCEPTION`，只 grep AndroidRuntime 抓不到。
+> ② **模拟器「不可用」已解决，旧结论作废**：r415/r430 写的「host 崩溃、目视不可用、别再 launch」被本轮推翻。实测 emulator 37.2.13 / AVD tdashcam_phone：**显式 `-gpu swiftshader|swangle|software` 三种都在 4–6 分钟 SIGSEGV(139)**（host gfxstream → libGLESv2.dll），连无 POC 的 326 也崩 ⇒ 与两清代码无关；**不带 `-gpu` 参数**（沿用 config.ini `hw.gpu.enabled=no`）把存活窗口从 4–6 分钟延长到 **30m22s**，期间装包/冷启动/玻璃渲染/截图/logcat 全正常、FATAL/ANR 0。⚠️ **host bug 未根治**：该实例最终仍 SIGSEGV(139)，所以是「够跑完一轮取证」而非「已修复」；**窗口波动很大**（另一轮新实例只撑 1~2 分钟就掉线，疑似僵尸 qemu 占 AVD 锁），每次取证先 `check`、掉线就清残留重起。一律用 `python tools/lq_emu.py start`（脚本带 `-gpu` 防呆拒绝）。详见 `tools/lq_emu.py` 顶部注释。
+> ③ **GitHub 资产已落地**：`.workbuddy/skills/` 新增 `compose-agent`(MIT) / `android-emulator-skill`(Apache-2.0) / `compose-performance-audit`(Apache-2.0)，各附 LICENSE；新增 `docs/LIQUID-GLASS-UPSTREAM.md`（上游正确用法 / 崩溃红线 / 1.0.4→2.0.1 API 不兼容 / 重启库路线强制流程）。**用完随手读单份，别整包灌上下文**。
+> **等用户**：真机仍 324（r425 debug），**327 未装机**；无线调试息屏即断，端口要用户现报 → `adb connect IP:port` 与取证放同一命令块 → `install -r 两清-r431-*.apk` → 复测 B1/B2/B3。真机主题仍是深色未还原（App 内 → 主题模式 → 跟随系统）。
+> **327 装机验收（模拟器，浅色）**：包内 327/0.54.79、玻璃偏好 `true`、冷启动 FATAL/ANR **0**、前台两清 MainActivity、玻璃质感与顶栏白色玻璃图标块正常（`.shots/r431_327_light.png`）。⚠️ **深色未验**（切夜色时模拟器实例掉线）；真机判据仍待补。
+> **代码侧队列**：r412 四项真机复验、玻璃打磨续收（`GLASS-TUNING-CHEATSHEET.md`）、U2 第三刀；**库路线若重启必须先看参考卡并真机最小验证**。其它坑与历史轮仍见下方 r401–r430 速记行。
+
+> **r401–r430 速记（⚠️ 全部为 r430 及更早的历史状态，结论已被 r431 推翻的部分见上方 r431 快照；细节在 §13 与 spec 401–430；**调参速查 GLASS-TUNING-CHEATSHEET.md、验收清单 VERIFY-324.md**）**：**出货**：**326/0.54.78 = `两清-r430-POC紧急下架-0.54.78.apk`（GATE PASS 1018/0/0/8、dex 243）**——r410-r421 十二轮玻璃专项（**真机 8 项验收 PASS** r426）+ r421 守卫清理；**r427-r429 的玻璃库 POC（Kyant0/Backdrop 1.0.4）在 r430 下架止血；r431 已由上游官方 FAQ 定位根因（layerBackdrop/drawBackdrop 自引用循环 → RenderThread SIGSEGV）并彻底移除依赖+文件**。**模拟器（r415 旧结论已修正）**：r431 实测显式传 `-gpu` 4–6 分钟崩、不传撑到 30m22s 仍崩 ⇒ host bug 未根治但窗口够取证；一律用 `python tools/lq_emu.py start`，超时重起。**Compose 寄存器教训（r428）**：dex 红线解除=AlbumContentView 双抽取 256→243；抽低频 if 块不省寄存器、抽常驻大块才有效。**🔴 渲染库教训（r430 新增）：引入渲染库必须先真机最小验证再挂进页面**——POC 直接挂实验室页=把未验证代码推进主路径。其它坑：lqScreenBackground 是 Composable 函数不能链式调；扩展函数裸调要 `Modifier.xxx`；blur 名冲突须 `this.blur`；`install -r -d` 才能降级装；下「漏接」结论前先读实现（r409）；真机无线 adb 端口随息屏刷新。已定案：须知页受 A9 保护不动玻璃；BatchActionBar 刻意实底；「重新扫描」黄按钮维持品牌色；实验室黄开关=EyeGold 55% 设计（r409）；**Glassmorphism.kt/LiquidGlassV2.kt 非死代码不许删**（FixedTagBar 用 AdaptiveGlass）。
 
 > ⚠️ **历史块声明（r400）**：本文档正文里 `§0.1 现在在哪(297)` / `§0.2-B 真机 293` / `§8 R380 队列` / `§12 复测清单` / `> ## 🚨 切换 agent 交接快照（r379…）` 整块等 **r379/r380 时代的段落全部只当历史读**——里面的「真机 293 / 需补装 297 / 297·0.54.49」都已作废。**当前状态一律以本页上方「🚨 r400 切换快照」＋下方「换手第一屏（已按 r400 刷新）」＋ §13 顶部 r400 段为准**（真机 316、最新包 0.54.68、GATE 1018）。r379 原文已归档：`docs/HANDOFF-存档-2026-11-11-r379.md`。⚠️ 下文「r399 本轮」「r398 本轮」「r397 本轮」「r396 本轮」段是历史轮次记录，其队列已被本页「下一手优先级」取代。
 
-### 现在在哪（r430 当场重量 · 2026-11-12 早上）
-- **版本**：`versionCode = 326` / `versionName = "0.54.78-liangqing"`（gate.sh 包内输出核对）。
-- **最新包**：`两清-r430-POC紧急下架-0.54.78.apk`。旧包按规矩全部保留。
-- **HEAD / spec**：`53654b1`(r430)、`git status` 干净、spec 已到**第 430 条**（最近：428 dex 双抽取 / 429 POC 守卫 / 430 紧急下架）。
-- **真机**：Xiaomi 14 / Android 16 / **1200×2670 / density 480**，上一次装机 = r425 debug 通透终版（324/0.54.76 debug）；**326 未装机**（无线调试息屏即断，端口要用户现报）；主题被我验收时切成**深色未还原**（App 内设置 → 主题模式 → 跟随系统，一键可回）。
-- **门禁**：r430 全量 **PASS / 1018/0/0/8**；dex 最高 **243**（`DeckGalleryGridKt`；r428 从 AlbumContentView 256 双抽取压回），`DeckScreenKt` 239、`CollectionScreenKt` 223、`RecycleBinScreenKt` 158。
-- **玻璃专项状态**：r410–r421 十二轮（设置页通透/列表筛选 Dock/穿透修复/清空按钮玻璃化/深色胶囊 ×2）**真机 8 项验收 PASS（r426）**；r427–r429 玻璃库 POC（Kyant0/Backdrop 1.0.4）**已紧急下架**（用户报开玻璃闪退，未抓到栈），依赖与 `GlassLibraryPoc.kt` 保留待查。
+### 现在在哪（r431 当场重量 · 2026-11-12 中午）
+- **版本**：`versionCode = 327` / `versionName = "0.54.79-liangqing"`（gate.sh 包内输出核对）。
+- **最新包**：`两清-r431-玻璃库清理与模拟器解法-0.54.79.apk`。旧包按规矩全部保留。
+- **HEAD / spec**：`git log` 动态取、工作区干净、spec 已到**第 431 条**。
+- **真机**：Xiaomi 14 / Android 16 / **1200×2670 / density 480**，上一次装机 = r425 debug（324/0.54.76）；**327 未装机**（无线调试息屏即断，端口要用户现报）；主题被验收时切成**深色未还原**。
+- **门禁**：r431 全量 **PASS / 1018/0/0/8**；移除库后 dex 见 §4（r430 基线 243）。
+- **玻璃专项状态**：r410–r421 十二轮手写 Canvas 玻璃**真机 8 项验收 PASS（r426）**；r427–r429 的 Kyant0/Backdrop POC **r431 已彻底移除依赖+文件**（根因=官方 FAQ 的自引用循环 SIGSEGV）。当前 App 只剩手写版，无第三方渲染库。
+- **模拟器**：⚠️ **有限窗口可用**（host bug 未根治）。一律 `python tools/lq_emu.py start`（不带 `-gpu`，实测 30m22s 才崩；显式 `-gpu` 4–6 分钟就崩）；`check` 一次读在线/版本/前台/FATAL。**超过 ~25 分钟重新 start**，别当长稳设备。
 - **无线调试坑**：mDNS 端点每次重连都变（本会话见过 45839 / 46457 / 42633 / 34119）；`adb mdns services` 自动连上的名字带空格 `(2)` ⇒ `-s` 会被 PowerShell 拆词，必须显式 `adb connect IP:port` 拿标准 serial；**连接与后续命令要在同一次执行里**（PowerShell 每次调用都会重启 adb daemon）；`adb install` 也必须带 `-s`（多设备条目时报错只写 stderr，会误判成「装成功但版本没变」）。
 
 ### 接手三步（30 秒，别跳）
 1. `git pull` + 用**同一个仓库目录**打开任务（WorkBuddy 会话按 cwd 登记上下文，换目录就读不到本项目 skill 与记忆）；先读 `.workbuddy/skills/liangqing-dev/SKILL.md`（硬规矩 / 轻量五步 / 常驻工具）。
-2. **当场重量**：`git log -1`、`aapt2 dump badging` 最新 APK、`grep versionCode app/build.gradle.kts`、`grep -c '^## 430' docs/superpowers/specs/*.md`。本文所有数字都是快照，引用前先重量（§10 第 16 条）。
-3. 需要真机时：`adb mdns services` 现取端点 → `adb connect IP:port` → **同一次执行内**完成取证（连接与取证要在一个命令块里，无线 adb 端口随息屏刷新）。然后按下面「下一手优先级」推进。
+2. **当场重量**：`git log -1`、`aapt2 dump badging` 最新 APK、`grep versionCode app/build.gradle.kts`、`grep -c '^## 431' docs/superpowers/specs/*.md`。本文所有数字都是快照，引用前先重量（§10 第 16 条）。
+3. 需要真机时：`adb mdns services` 现取端点 → `adb connect IP:port` → **同一次执行内**完成取证（连接与取证要在一个命令块里，无线 adb 端口随息屏刷新）。只需要模拟器时：`python tools/lq_emu.py start` + `check`，不要再传 `-gpu`；**host bug 未根治，窗口约 30 分钟，超时重起**。
+4. 写 Compose 或调模拟器前，按需读单份技能：`.workbuddy/skills/compose-agent/SKILL.md`、`android-emulator-skill/SKILL.md`、`compose-performance-audit/SKILL.md`（上游来源/许可证见 `docs/LIQUID-GLASS-UPSTREAM.md`）。然后按下面「下一手优先级」推进。
 
 ### ⚠️ 交接时最大的三个坑
-1. **🔴 模拟器目视不可用**（r415 模块级定位）：两清玻璃 GL 命令流 → gfxstream → **host libGLESv2.dll 堆上执行**（0xc0000005，minidump 实锤，dump 4 个最早 11-09；栈链 libGLESv2→kernel32→ntdll）——emulator bug，37.2.12→**37.2.13 升级照崩**；Vulkan/后端切换/快照/预热/渐变/blur 全排除（r402/r403）。**修复前别再盲目 launch 两清**（每实例 ~5 分钟且 install 可能不落盘）；可行=宿主重启（ASLR 换布局）/报 Google issuetracker；**玻璃验收一律走真机**（r426 已跑通全程）。
-2. **🔴 玻璃库 POC 闪退未定位**（r430）：Kyant0/Backdrop 1.0.4 的 `drawBackdrop`/`rememberLayerBackdrop` 用户真机首渲染崩（未抓到栈），POC 卡已下架止血；`GlassLibraryPoc.kt` 与依赖保留——下一手若继续库路线，先真机连线抓 FATAL 栈或独立 demo Activity 最小复现；**放弃则移除依赖回 324 形态**。
-3. **Compose 寄存器红线（255）**：引入依赖会推高 dex 寄存器（r427 +15）——解法=抽**常驻大块**成私有 Composable（r428：抽低频 if 块不省寄存器、抽常驻大块才有效；`} else {` 行易被替换重复）。
+1. **⚠️ host `libGLESv2.dll` 崩溃未根治，但窗口可延长 5~7 倍（r431 修正 r415/r430）**：显式 `-gpu swiftshader|swangle|software` 分别 4m26s / 5m41s / ~5min 后 `SIGSEGV(139)`；**不传 `-gpu`**（沿用 config.ini `hw.gpu.enabled=no`）实测撑到 **30m22s** 才崩，期间取证全正常。⇒ 一律 `python tools/lq_emu.py start`（脚本拒绝任何 `-gpu`），**超过 ~25 分钟重新 start**；空跑实例 >7 分钟未崩，说明崩溃强度与 App 的 GL 命令流相关，但连无 POC 的 326/327 也崩 ⇒ 不是两清代码 bug。玻璃验收仍优先真机。
+2. **✅ 玻璃库 POC 闪退已定位并清除（r431）**：根因是上游官方 FAQ 实锤的 `layerBackdrop` / `drawBackdrop` **自引用循环** → RenderThread `SIGSEGV/SEGV_ACCERR`（native 崩溃，没有 Java `FATAL EXCEPTION`，所以 r430 抓不到栈）。依赖、`GlassLibraryPoc.kt`、空壳 `LocalSettingsBackdrop` 已全部删除。若重启库路线，先读 `docs/LIQUID-GLASS-UPSTREAM.md`，按官方 CORRECT 结构 + API33 守卫 + **真机最小验证**再挂页面。
+3. **Compose 寄存器红线（255）**：引入依赖会推高 dex 寄存器（r427 +15，r431 移除已回落）——解法=抽**常驻大块**成私有 Composable（r428：抽低频 if 块不省寄存器、抽常驻大块才有效；`} else {` 行易被替换重复）。
 
 ### 近期主线（r380–r400：液态玻璃重做 → LIVE 圆点 → 确认框归一）
 - **r396 LIVE 小圆点回右下角**：三处 `LivePhotoMiniBadge` 从 `TopStart` 改 `BottomEnd`（`ImageCard` / `AlbumViewScreen` / `RecycleBinScreen`），撤销 r388 的 HDR 让位 padding（28→8 / 26→6dp）。**r388 那条「统一到左上角」已被 r396 推翻，别再照它改**。
@@ -60,16 +70,17 @@
 - 🔴 **r399 发现已销**：同类确认框两套视觉体系 → r400 已归一（见上条）。附带结论：弹层**不接** `PhysicalLiquidGlass` 七层质感（r400 拍板）——背后是 70% 黑遮罩，无内容可采，加高光只会让小卡片显脏、吃掉文字对比度。
 - ⚠️ **仍未目视**：牌堆选择模式「圆点 + 勾选圈并存」未单独取证（r396 已在相册宫格验过）；`AlbumSelectionSheet`（牌堆加入图集时那个 `ModalBottomSheet`，`DeckScreen.kt:1461`）本轮验的是相册侧的「移动到图集」面板，两者是不同组件。
 
-### 下一手优先级（r430 更新）
+### 下一手优先级（r431 更新）
 
-**r430 本轮（2026-11-12 早上，紧急止血，326/0.54.78）**：用户报「打开液态玻璃主题 APP 闪退」（325 上）⇒ 头号嫌疑 = r427 新挂的玻璃库 POC 卡（Kyant0/Backdrop `drawBackdrop`/`rememberLayerBackdrop` 真机首渲染崩，未抓到栈）⇒ POC 卡从 LabScreen 下架止血，`GlassLibraryPoc.kt` 文件与依赖保留待查。出货 326：GATE PASS **1018/0/0/8**、dex **243**，玻璃开关恢复。详 spec 430。
+**r431 本轮（2026-11-12 中午，327/0.54.79）**：用户报「app 闪退 + 模拟器不可用」，三问拍板全选推荐 ⇒ ① 上游官方 FAQ 实锤 POC 自引用循环 SIGSEGV，彻底移除依赖/文件/空壳；② 装 3 个 GitHub 技能 + 写 `docs/LIQUID-GLASS-UPSTREAM.md`；③ 写 `tools/lq_emu.py` 固化「不带 -gpu 才稳定」的模拟器解法。GATE PASS **1018/0/0/8**。详 spec 431。
 
-**下一手队列（r430 重排，别塞进一轮）**：
-1. **玻璃库闪退定位（若继续库路线）**：真机连线复现抓 FATAL 栈（`adb logcat -s AndroidRuntime`）或独立 demo Activity 最小复现——判「参数可修」vs「库与 HyperOS/Android 16 不兼容」；**放弃则移除 `io.github.kyant0:backdrop` 依赖 + 删 GlassLibraryPoc.kt，回 324 形态**。
+**下一手队列（r431 重排，别塞进一轮）**：
+1. **真机回来先补装 327**：真机仍 324，263–327 全未装。现取无线端口 → `adb connect IP:port` 与取证同一命令块 → `install -r 两清-r431-*.apk` → `dumpsys package` 核对 327 → 复测 B1/B2/B3 目视清单。**装完先确认「打开液态玻璃主题不再闪退」**（这是本轮的验收判据）。
 2. **玻璃打磨续收**（手写版已真机验收）：设置页通透参数微调入口在 `GLASS-TUNING-CHEATSHEET.md`；「透太多」回调档=fill 0.10–0.12。
 3. **r412 四项真机复验**（月历下钻/批量完成页/chips/首启页——低频路径，r426 未覆盖）。
 4. **补验池**：A3 重出牌堆混排三案效果图（长期搁置）；r360 点段直达 / r361 跨年份多选 / r358 P1-4 真删 / 真人拖选 / B13 体感。
-5. **用户手机留尾**：主题被我验收时切成深色未还原（App 内 → 主题模式 → 跟随系统）。
+5. **用户手机留尾**：主题被验收时切成深色未还原（App 内 → 主题模式 → 跟随系统）。
+6. ~~玻璃库闪退定位~~ ✅ **r431 已销账**（根因已定、依赖与文件已删）。若将来重启库路线，按 `docs/LIQUID-GLASS-UPSTREAM.md` 的强制流程（官方 CORRECT 结构 + API33 守卫 + 真机最小验证 + 立刻量 dex 寄存器）。
 
 **r399 本轮（2026-11-11 22:2x，真机弹层目视 / 零代码零版本，历史）**：四问拍板全选推荐——三处弹窗首次目视 / 只点开绝不确认 / 玻璃化续收排下一轮 / 补验池继续挂账。取到回收站清空确认、相册删除确认、移动到图集面板的浅+深共 6 张证据；事后回收站仍 89 项；**新发现同类确认框两套视觉体系**（r400 已修）。详 spec 399。
 
@@ -540,7 +551,7 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 
 ## 4. 版本与产物
 
-- **当前（r430 出货）**：`versionCode = 326` / `versionName = "0.54.78-liangqing"` · 最新包 `两清-r430-POC紧急下架-0.54.78.apk` · GATE **1018/0/0/8** · spec 第 430 条 · dex 最高 243（`DeckGalleryGridKt`）。**r410–r421 玻璃专项十二轮（真机 8 项验收 PASS r426）+ r427-r429 玻璃库 POC（已下架止血，r430）**。出货链：317（r410）→ 318（r412）→ 319（r413）→ 320（r414）→ 321（r416）→ 322（r417）→ 323（r418）→ 324（r421）→ 325（r428/r429，玻璃库 POC，闪退已下架）→ **326（r430 现行）**。⚠️ 下方 r400/r379 时代的条目均为历史。
+- **当前（r431 出货）**：`versionCode = 327` / `versionName = "0.54.79-liangqing"` · 最新包 `两清-r431-玻璃库清理与模拟器解法-0.54.79.apk` · GATE **1018/0/0/8** · spec 第 431 条 · dex 最高见本轮 dexdump（r430 基线 243 `DeckGalleryGridKt`，移除库后回落）。**r410–r421 玻璃专项十二轮（真机 8 项验收 PASS r426）+ r431 彻底移除 r427-r429 玻璃库 POC（根因已定位）**。出货链：317（r410）→ 318（r412）→ 319（r413）→ 320（r414）→ 321（r416）→ 322（r417）→ 323（r418）→ 324（r421）→ 325（r428/r429，玻璃库 POC）→ 326（r430 下架止血）→ **327（r431 现行）**。⚠️ 下方 r400/r379 时代的条目均为历史。
 - ~~历史 316（r400）~~：`两清-r400-确认框归一LqConfirmDialog-0.54.68.apk`（69,537,181 B，md5 `3fb44d7f5b4814f4de33a633bb7bfaee`）。
 
 - ✅ **r379 已于 2026-11-11 出货**：`两清-r379-两页顶栏归一20dp-0.54.49.apk`（69,504,409 B，spec 379）· **B8 ①③ 实现轮**：用户三拍板（两页都归一 20dp／选择模式不跟着移／选择模式本轮一并修到 20dp）⇒ `PageInsets` +13 常量、`DeckGalleryGrid` 顶栏 padding 下放两分支、`TopBar` INDEX/DATE bearing offset、NAS 刷新钮 +8.76dp；`lq_probe.py` 增 `--ink any`；TDD +13 ⇒ GATE **1012/0/0/8**、dex 243 不变；双主题逐像素实测通过；未抬版本
@@ -1487,6 +1498,16 @@ MSYS_NO_PATHCONV=1 $ADB shell "ls -lat /sdcard/DCIM/.globalTrash/ | head -20"
 > | 热态二次进入 | +66 | 3 (4.55%) | +2 | +3 | +3 | ✅ 未见明显卡顿 |
 > ⇒ **卡顿集中在首次进入大图集**，热态明显减轻；第三刀应查首进初始化/解码，别再无差别搬线程。结束值百分位（P90 121 / P95 250 / P99 800ms）是累计分布，不可相减、不参与判据。
 
+
+## 13. 交接时的即时状态（2026-11-12 中午 · **r431 出货 327/0.54.79 · 闪退根因定位 + 库清理 + 模拟器解法**）
+
+**✅ r431（本轮）：用户报「app 闪退 + 模拟器不可用」，三问拍板全选推荐**
+- **闪退根因（GitHub 上游官方 FAQ 实锤）**：`Kyant0/AndroidLiquidGlass` 明确 `Fatal signal 11 (SIGSEGV), code 2 (SEGV_ACCERR), RenderThread` = `layerBackdrop` 把内容画进 backdrop、内容又 `drawBackdrop` 采样同一 backdrop ⇒ 自引用循环；官方给出 WRONG/CORRECT 对照，修法为 `exportedBackdrop` 或背景层与玻璃层做兄弟节点。r427 `GlassLibraryPoc.kt` 与 WRONG 示例逐字一致 ⇒ 首渲染必崩。**native 崩溃不产 Java FATAL EXCEPTION**，故 r430「抓不到栈」。
+- **代码止血**：移除 `io.github.kyant0:backdrop:1.0.4`、删 `GlassLibraryPoc.kt`、删 `LocalSettingsBackdrop` 空壳、更新 `SettingsScreen.kt:1513` 注释。回 r426 已真机验收的手写 Canvas 玻璃。全库已无 `com.kyant` 引用。
+- **模拟器解法（推翻 r415/r430）**：显式 `-gpu swiftshader|swangle|software` 分别 4m26s / 5m41s / ~5min 后 `SIGSEGV(139)`（host gfxstream / libGLESv2.dll），连无 POC 的 326 也崩 ⇒ 与两清代码无关；**不传 `-gpu`** 把窗口延到 **30m22s**（玻璃质感正常、FATAL/ANR 0、前台两清），⚠️ 但最终仍 `SIGSEGV(139)` ⇒ **host bug 未根治，只够跑完一轮取证**。已固化 `tools/lq_emu.py start|check|stop`（`-gpu` 防呆拒绝，超时需重起）。
+- **GitHub 资产**：装 `compose-agent`(MIT) / `android-emulator-skill`(Apache-2.0) / `compose-performance-audit`(Apache-2.0) 到 `.workbuddy/skills/`，附 LICENSE；新增 `docs/LIQUID-GLASS-UPSTREAM.md`。安全审查：无网络拉取/凭据读取/破坏性指令。
+- 出货 **327/0.54.79**，GATE 全量 PASS **1018/0/0/8**（纯清理无新增单测）、dex 见 §4；模拟器 326 冷启动+玻璃开实测无崩溃（`.shots/r431_326_home.png`）。**真机仍 324，327 未装机** ⇒ 「不再闪退」的真机判据待补。
+- 红线：没碰真机、没连 NAS 写操作、没执行删除/清空、模拟器没 `-wipe-data`、旧 APK 全留。
 
 ## 13. 交接时的即时状态（2026-11-12 · **r429 出货 325/0.54.77 · 玻璃库 POC + 守卫**）
 

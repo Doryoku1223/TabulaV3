@@ -28,8 +28,8 @@ android {
         applicationId = "com.liangqing.photos"
         minSdk = 31
         targetSdk = 36
-        versionCode = 326
-        versionName = "0.54.78-liangqing"
+        versionCode = 327
+        versionName = "0.54.79-liangqing"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -62,8 +62,11 @@ android {
 }
 
 dependencies {
-    // r427 POC：Kyant0/Backdrop 液态玻璃库（真背景折射/模糊，替换手写 FallbackGlassBox 试点）
-    implementation("io.github.kyant0:backdrop:1.0.4")
+    // r431：移除 io.github.kyant0:backdrop:1.0.4（r427 引入的液态玻璃库 POC）。
+    // 原因：其 layerBackdrop/drawBackdrop 在同一节点形成自引用循环，触发 RenderThread SIGSEGV，
+    // 官方 FAQ 已列为 WRONG 用法；真机报「打开玻璃主题闪退」，r430 下架 POC 卡仅止血。
+    // 回退到 r426 已真机验收的手写 Canvas 玻璃（LiquidGlass.kt / PhysicalLiquidGlass.kt）。
+    // 以后若要重启库路线：先真机最小复现验证，再挂页面；见 docs/LIQUID-GLASS-UPSTREAM.md。
 
     // AndroidX Core
     implementation(libs.androidx.core.ktx)

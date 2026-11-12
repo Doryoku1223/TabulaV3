@@ -8014,3 +8014,14 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **止血**：LabScreen 的 POC 挂载移除（`GlassLibraryPoc.kt` 文件与依赖保留待查）；出货 **326/0.54.78**：GATE PASS **1018/0/0/8**、dex **243**。**用户装 326 玻璃开关即恢复**（r410-r421 全部玻璃效果不受影响）。
 - **库问题定位路径（下一手）**：① 真机连线复现抓 FATAL 栈（`adb logcat -s AndroidRuntime`）；② 或最小复现——独立 demo Activity 只渲染 POC 卡；③ 嫌疑点：AGSL RuntimeShader 编译失败 / blur-lens 参数越界 / 库 1.0.4 与 HyperOS（Android 16）兼容性。
 - **教训**：引入渲染库必须先在真机上最小验证再挂进页面——POC 卡直接挂实验室页等于把未验证代码推给了主路径。
+
+## 431（2026-11-12）r431 / 🔴 闪退根因定位 + 库路线清理 + 模拟器解法 + GitHub 资产落地，出货 327/0.54.79
+
+- **用户报障**：「app 闪退，模拟器不可用，请排查解决」＋「GitHub 找液态玻璃 skill/项目为你所用」；真机不在电脑前。
+- **闪退根因（GitHub 上游实锤，非推断）**：`Kyant0/AndroidLiquidGlass` 官方 FAQ 明写 `Fatal signal 11 (SIGSEGV), code 2 (SEGV_ACCERR), RenderThread` 的成因 = `layerBackdrop` 把内容画进 backdrop、内容又 `drawBackdrop` 采样同一 backdrop ⇒ 自引用循环。官方教程给出 WRONG/CORRECT 对照；修正用 `exportedBackdrop` 或背景层与玻璃层做兄弟节点。r427 的 `GlassLibraryPoc.kt:78/.99` 与 WRONG 示例逐字一致 ⇒ 首渲染必崩。**native 崩溃不产 Java FATAL EXCEPTION**，解释了 r430「未抓到栈」。
+- **用户三问拍板全选推荐**：① 彻底移除依赖 + 删文件（放弃库路线，回 r426 手写 Canvas 形态）；② 精选 3 个技能 + 参考卡；③ 写 `tools/lq_emu.py` 固化模拟器解法。
+- **代码止血**：`app/build.gradle.kts` 移除 `io.github.kyant0:backdrop:1.0.4`（r427 引入时 dex +15 寄存器）；删 `GlassLibraryPoc.kt`；`GlassControls.kt` 删无人 provider/读取的 `LocalSettingsBackdrop` 空壳；`SettingsScreen.kt:1513` 注释换成准确根因。全库已无 `com.kyant` 引用。
+- **模拟器解法（推翻 r415/r430 旧结论）**：emulator 37.2.13 / AVD tdashcam_phone / API36。显式 `-gpu swiftshader|swangle|software` 分别 4m26s / 5m41s / ~5min 后进程 `SIGSEGV(139)`、adb 掉线（host gfxstream → libGLESv2.dll 堆上执行）；连无 POC 的 326 也崩 ⇒ 与两清代码无关。**不带 `-gpu`**（沿用 config.ini `hw.gpu.enabled=no`，guest SwiftShader）把窗口延到 **30m22s**，期间装包/冷启动/玻璃渲染/截图/logcat 全正常、FATAL/ANR 0、前台两清；⚠️ **但最终仍 `SIGSEGV(139)`，host bug 未根治**，只够跑完一轮取证、超过 ~25 分钟要重起。对照：不启两清的空跑实例 >7 分钟未崩。
+- **GitHub 资产**：`Kyant0/AndroidLiquidGlass`（4.6k★，2.0.1，官方 FAQ/教程）、`MeyouOSS/AndroidLiquidGlass`（alpha 分支，SDK33 守卫示例）、`hamen/compose_skill`（MIT）、`new-silvermoon/awesome-android-agent-skills`（Apache-2.0，17 技能）。安装 `compose-agent` / `android-emulator-skill` / `compose-performance-audit` 到 `.workbuddy/skills/`（附 LICENSE，安全审查无恶意指令）；新增 `docs/LIQUID-GLASS-UPSTREAM.md`（正确用法/崩溃红线/版本 1.0.4→2.0.1 不兼容/重启库路线强制流程）。
+- **出货**：327/0.54.79；GATE 全量 PASS **1018/0/0/8**（无新增单测，纯清理如实记）；APK 67MB、18 dex 最高 `DeckScreenKt` **235**（r430 基线 243，移除库后回落 8）。**327 装机验收（模拟器浅色）**：包内 327、玻璃偏好 true、冷启动 FATAL/ANR 0、前台 MainActivity、玻璃质感正常（`.shots/r431_327_light.png`）。⚠️ **深色未验**：切夜色时模拟器实例掉线（窗口波动 1~30 分钟），如实留白；真机判据待补。
+- **遗留**：真机仍 324（r425 debug），263–327 全未装；无线调试息屏即断，端口要用户现报。真机回来后先装 327 再复测 B1/B2/B3。库路线若重启，按参考卡先真机最小验证再挂页面。
