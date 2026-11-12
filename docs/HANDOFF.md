@@ -1,6 +1,14 @@
 # 两清（LiangQing）交接文档
 
-## ✅ r458 本轮（2026-11-13 凌晨，**iOS 27 专项②：FilterDock×3 接真 backdrop 玻璃 · 出货 348/0.55.0**）
+## ✅ r459 本轮（2026-11-13 凌晨，**用户报障：NAS 四瓦片封面不自动更新 · 出货 349/0.55.1**）
+
+**当前真相源（当场重量）**：`versionCode = 349` / `0.55.1-liangqing`；GATE **1040/0/0/8**；dex 最高 **222**（`DeckGalleryGridKt`）；APK `两清-r459-四瓦片封面自动更新-0.55.1.apk`。**本段以下轮次均为历史快照。**
+
+**根因**：隔离区瓦片封面/计数数据源（`quarantineCoverPath`/`quarantineCount`/`quarantineItems`）唯一刷新点 `refreshQuarantineCount()` 的唯一调用点带条件 `if (isAlbumMode || showAlbumCleanupSheet)`——图库 tab 长驻时同步完成这些 state 永不更新（NAS 独有/手机独有/大小不同三行封面随 stickyBacklog 刷新 ✓，隔离区独缺）。
+**修复**：VM 扫描正常收尾后自动调 `refreshQuarantineCount()`（`recordScanReport()` 后；失败静默自带重试）；原条件调用保留。
+**目视欠账**：真机息屏断连——下一手连线验证扫描完成后四瓦片封面自动更新。详 spec 459。
+
+## ✅ r458 上一轮（2026-11-13 凌晨，**iOS 27 专项②：FilterDock×3 接真 backdrop 玻璃 · 出货 348/0.55.0**）
 
 **当前真相源（当场重量）**：`versionCode = 348` / `0.55.0-liangqing`；GATE **1040/0/0/8**；dex 最高 **222**（`DeckGalleryGridKt`）；APK `两清-r458-FilterDock真玻璃-0.55.0.apk`。**本段以下轮次均为历史快照。**
 

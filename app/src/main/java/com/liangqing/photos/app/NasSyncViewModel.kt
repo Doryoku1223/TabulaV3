@@ -720,6 +720,12 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
             // 记历史必须放在 withClient **之后**：withClient 把异常吞成了 Failed 状态，
             // 只有回到这里才知道这一轮到底是拿到了结论，还是什么都没拿到。
             recordScanReport()
+            // r459（用户报障「四瓦片缩略图不会自动更新」）：扫描/整理收尾后顺手刷新
+            // 隔离区清单——封面与计数随最新的 firstOrNull 走，图库四瓦片不再停留在
+            // 上次进卡片模式时的旧值。此前唯一刷新点是进卡片模式/整理范围页，
+            // 图库 tab 长驻时同步完封面永不更新。扫描本身就是网络操作，多一个
+            // 隔离区 PROPFIND 可接受；失败静默（refreshQuarantineCount 自带重试）。
+            refreshQuarantineCount()
         }
     }
 
