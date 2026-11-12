@@ -8255,3 +8255,14 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **真解法**：`DeckScreen` 41 参数（48 ins），需按项目既定做法继续打包 data class，或抽 `AnimatedContent` 230 行成 `DeckCardStage`；每次改完**装机实测**。
 - **回退**：`DeckScreen.kt` / `ModeToggle.kt` `git checkout` 回基线；真机重装后 3s 启动、无崩溃。零版本、零 APK、未跑全量门禁（无产品代码改动）。
 - **文档**：`docs/GLASS-VERIFY-2026-11-12.md` 新增 §7（现象 / dexdump 陷阱 / 试验记录 / 两条解法）。
+
+## 450（2026-11-12）r450 / 删「取回原名」中间变量破寄存器墙 + 底部胶囊真玻璃接入（340/0.54.92）
+
+- **用户拍板**：打包 DeckScreen 参数 / 彻底重构。
+- **真正元凶**：`DeckScreen` 开头有 30 条「把打包对象取回原名」的 `val`（`val albums = albumArgs.albums` 等），这些中间变量**本身全是同时存活的局部寄存器** —— data class 省下的参数位被它们占回去。
+- **改法**：删掉 30 条 `val`，函数体内 56 处引用改为字段直接访问（`albumArgs.albums` / `displayArgs.showHdrBadges`）。**参数签名零改动、MainActivity 零改动**。特殊项 `recommendMode` 改为 `(featureArgs.recommendMode ?: RecommendMode.RANDOM_WALK)`。坑：命名参数左侧（`albums = ...` 的形参名）不能误改，脚本只改右侧引用。
+- **寄存器**：235 → **207**（省 28，装机验证正常）→ 再接真玻璃 **208**（只涨 1，余量 47）。
+- **真玻璃接入**：`DeckScreen` 声明 `deckCardBackdrop` / `deckAlbumBackdrop` 两张 layer；卡片区 `AnimatedContent` 与图集区 `Box` 各挂 `.recordBackdrop(...)`；胶囊 `ModeToggle(backdropLayer = if (isAlbumMode) deckAlbumBackdrop else deckCardBackdrop)`。**均不新增包裹层**。
+- **`ModeToggle`**：新增 `backdropLayer` / `backdropOrigin`；真 backdrop 模式 tint 压到 0.08（浅）/ 0.10（深）—— 染色 >0.2 就会盖成白卡，这是过去「像白卡」的机制原因；不传则退回原 `AdaptiveGlass`（兜底）。
+- **真机验收**：浅色图库页胶囊透出**模糊彩色块**（左侧蓝来自下面 QQ 缩略图）；深色为磨砂玻璃、文字清晰、边框不刺眼；卡片页因背景本身近白/近黑看着仍是白/黑玻璃（正常）。浅深各一轮无黑块无崩溃、夜色还原 `no`、FATAL/ANR 0。
+- **出货**：**340 / 0.54.92**，APK 69,668,293 B / md5 `d03c26a7c52bc8770e8ae0e7e24fb164`；GATE **1020/0/0/8**；dex 最高 **223**（`DeckGalleryGridKt`），`DeckScreenKt` **208**，PASS <255。

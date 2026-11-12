@@ -130,3 +130,54 @@ java.lang.VerifyError: Verifier rejected class com.tabula.v3.ui.screens.DeckScre
 
 `DeckScreen.kt` / `ModeToggle.kt` 已 `git checkout` 回基线，手机上装的是可正常启动的 339。
 `BackdropGlassSurface.kt` 与 `BackdropRecorder.kt` 保留（**尚未接入**），是上面两条路打通后的现成构件。
+
+---
+
+## 8. 突破寄存器墙：删「取回原名」中间变量 → 真玻璃接入成功（r450）
+
+§7 说「接入必须先腾寄存器」。r450 找到了**代价最小**的腾法：
+
+### 8.1 真正的元凶
+
+`DeckScreen` 开头有一整段「把打包对象取回原名」的 `val`（30 条）：
+
+```kotlin
+val albums = albumArgs.albums
+val showHdrBadges = displayArgs.showHdrBadges
+...
+```
+
+这些中间变量**本身全部是同时存活的局部寄存器** —— 打包 data class 省下的参数位，又被它们占了回去。
+
+### 8.2 改法
+
+删掉这 30 条 `val`，把函数体里对它们的引用改为**字段直接访问**（`albumArgs.albums` / `displayArgs.showHdrBadges`）。
+
+- 参数签名**一个字没改**，`MainActivity` 调用点零改动
+- 共替换 56 处引用；注意命名参数左侧不能被误改（`albums = ...` 里左边的 `albums` 是形参名，脚本要只改右侧引用）
+- 有一个特殊项 `recommendMode` 带默认值，改成 `(featureArgs.recommendMode ?: RecommendMode.RANDOM_WALK)`
+
+### 8.3 效果
+
+| 阶段 | DeckScreen registers | 真机 |
+|---|---|---|
+| 重构前 | 235 | ✅ 正常 |
+| 删中间变量后 | **207**（省 28） | ✅ 正常（装机验证） |
+| 再接真玻璃（2 layer + recordBackdrop + 传参） | **208**（只涨 1） | ✅ **正常** |
+
+⇒ 之前接真玻璃要 +13 就崩，现在 +1 就能跑，余量 47。
+
+### 8.4 接入方式
+
+- `DeckScreen` 里声明 `deckCardBackdrop` / `deckAlbumBackdrop` 两张 layer
+- 卡片区 `AnimatedContent` 的 `modifier` 挂 `.recordBackdrop(deckCardBackdrop)`
+- 图集区 `Box` 的 `modifier` 挂 `.recordBackdrop(deckAlbumBackdrop)`
+- 胶囊 `ModeToggle(backdropLayer = if (isAlbumMode) deckAlbumBackdrop else deckCardBackdrop)`
+- **都不新增包裹层**（新增层会再把寄存器顶上去）
+
+### 8.5 真机效果
+
+- **浅色图库页**（背后是彩色缩略图）：胶囊透出**模糊的彩色块**（左侧蓝来自下面的 QQ 缩略图）
+- **深色图库页**：深色磨砂玻璃，透出背后人像的模糊明暗，文字清晰、边框不刺眼
+- 卡片页背景本身是近白/近黑，所以胶囊看着仍是「白/黑玻璃」—— **属正常**，不是没生效
+- 浅/深各一轮：无黑块、无崩溃、夜色已还原 `no`

@@ -39,6 +39,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import com.tabula.v3.ui.components.liquidglass.recordBackdrop
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.tabula.v3.ui.components.TagPosition
@@ -177,41 +179,6 @@ fun DeckScreen(
     val context = LocalContext.current
     val isDarkTheme = LocalIsDarkTheme.current
 
-    // 从打包对象里取回原名字：函数体 1900 行不用跟着改，语义与逐参数写法完全一致。
-    val albums = albumArgs.albums
-    val systemBuckets = albumArgs.systemBuckets
-    val onAlbumSelect = albumArgs.onAlbumSelect
-    val onCreateAlbum = albumArgs.onCreateAlbum
-    val onCreateAlbumAndClassify = albumArgs.onCreateAlbumAndClassify
-    val onUndoAlbumAction = albumArgs.onUndoAlbumAction
-    val onCommitArchive = albumArgs.onCommitArchive
-    val onReorderAlbums = albumArgs.onReorderAlbums
-    val onSystemBucketClick = albumArgs.onSystemBucketClick
-
-    // 推荐 / 深扫特征（打包对象取回原名，函数体不用改）
-    val recommendModeRefreshKey = featureArgs.recommendModeRefreshKey
-    val recommendMode = featureArgs.recommendMode ?: RecommendMode.RANDOM_WALK
-    val onRemoveFromCooldown = featureArgs.onRemoveFromCooldown
-    val onCleanupScopeChange = featureArgs.onCleanupScopeChange
-    val mediaFeatures = featureArgs.mediaFeatures
-    val featureScan = featureArgs.featureScan
-    val onScanFeatures = featureArgs.onScanFeatures
-    val featureVersion = featureArgs.featureVersion
-    val videosBlockedByPermission = featureArgs.videosBlockedByPermission
-
-    // 卡片显示 / 手势 / 标签（打包对象取回原名）
-    val showHdrBadges = displayArgs.showHdrBadges
-    val showMotionBadges = displayArgs.showMotionBadges
-    val showCardMetadata = displayArgs.showCardMetadata
-    val showCardLocation = displayArgs.showCardLocation
-    val playMotionSound = displayArgs.playMotionSound
-    val motionSoundVolume = displayArgs.motionSoundVolume
-    val enableSwipeHaptics = displayArgs.enableSwipeHaptics
-    val isAdaptiveCardStyle = displayArgs.isAdaptiveCardStyle
-    val swipeStyle = displayArgs.swipeStyle
-    val tagSelectionMode = displayArgs.tagSelectionMode
-    val tagsPerRow = displayArgs.tagsPerRow
-    val tagSwitchSpeed = displayArgs.tagSwitchSpeed
     val appPreferences = rememberAppPreferences()
     val imageLoader = remember(context) { CoilSetup.getImageLoader(context) }
     
@@ -287,11 +254,11 @@ fun DeckScreen(
             else CleanupScope(time = TimePreset.RANGE, periods = restored)
         )
     }
-    val cleanupPool = remember(allImagesForCleanup, cleanupScope, featureVersion) {
+    val cleanupPool = remember(allImagesForCleanup, cleanupScope, featureArgs.featureVersion) {
         if (cleanupScope.isDefault) {
             allImagesForCleanup
         } else {
-            CleanupScopeFilter.apply(allImagesForCleanup, cleanupScope, features = mediaFeatures)
+            CleanupScopeFilter.apply(allImagesForCleanup, cleanupScope, features = featureArgs.mediaFeatures)
         }
     }
     // isAlbumCleanupMode 和 selectedCleanupAlbum 现在从外部传入（TabulaApp 级别管理）
@@ -300,11 +267,11 @@ fun DeckScreen(
      * 退出面板后普通滑动也只出视频，否则同一个范围对图集专清生效、对卡片流无效，
      * 用户会以为筛选没保存。
      */
-    val deckPool = remember(allImages, cleanupScope, featureVersion) {
+    val deckPool = remember(allImages, cleanupScope, featureArgs.featureVersion) {
         if (cleanupScope.isDefault) {
             allImages
         } else {
-            CleanupScopeFilter.apply(allImages, cleanupScope, features = mediaFeatures)
+            CleanupScopeFilter.apply(allImages, cleanupScope, features = featureArgs.mediaFeatures)
         }
     }
     // 图集界面只认照片：Album 里存的是照片表的 MediaStore id，而视频表同号会有另一个 id，
@@ -583,19 +550,19 @@ fun DeckScreen(
     // 监听推荐模式切换，实时刷新批次
     // 用于在设置中切换算法后，卡片界面立即显示新算法的推荐结果
     // 用于在设置中切换算法、或在整理范围里换时间/相册/类型后，卡片界面立即换成新的结果
-    var lastRecommendModeRefreshKey by remember { mutableIntStateOf(recommendModeRefreshKey) }
+    var lastRecommendModeRefreshKey by remember { mutableIntStateOf(featureArgs.recommendModeRefreshKey) }
     var lastScope by remember { mutableStateOf(cleanupScope) }
-    androidx.compose.runtime.LaunchedEffect(recommendModeRefreshKey, cleanupScope) {
+    androidx.compose.runtime.LaunchedEffect(featureArgs.recommendModeRefreshKey, cleanupScope) {
         // 首次加载时跳过（防止重复刷新）
-        if (lastRecommendModeRefreshKey == recommendModeRefreshKey && lastScope == cleanupScope) {
+        if (lastRecommendModeRefreshKey == featureArgs.recommendModeRefreshKey && lastScope == cleanupScope) {
             return@LaunchedEffect
         }
         val scopeChanged = lastScope != cleanupScope
-        lastRecommendModeRefreshKey = recommendModeRefreshKey
+        lastRecommendModeRefreshKey = featureArgs.recommendModeRefreshKey
         lastScope = cleanupScope
 
         // 范围一变，旧池子上的扫库位置就没有意义了（换算法与重取池子不算，那两种情况游标仍然有效）
-        if (scopeChanged) onCleanupScopeChange()
+        if (scopeChanged) featureArgs.onCleanupScopeChange()
         
         // 图集清理模式下不响应推荐模式切换
         if (isAlbumCleanupMode) return@LaunchedEffect
@@ -623,7 +590,7 @@ fun DeckScreen(
                     android.util.Log.d("DeckScreen", "Removing ${unviewedIds.size} unviewed images from cooldown")
                     // 在 IO 线程执行移除操作，commit() 会同步完成
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        onRemoveFromCooldown(unviewedIds)
+                        featureArgs.onRemoveFromCooldown(unviewedIds)
                     }
                 }
             }
@@ -761,15 +728,15 @@ fun DeckScreen(
                 
                 // 非「相似推荐」时，专清也按推荐模式排序 —— 用户在外面选了「由大到小」，
                 // 进到图集/月份专清里却按组顺序走，等于那个选择没生效。
-                if (recommendMode != RecommendMode.SIMILAR) {
-                    val ordered = orderForCleanupMode(cleanupImages, recommendMode, batchSize)
+                if ((featureArgs.recommendMode ?: RecommendMode.RANDOM_WALK) != RecommendMode.SIMILAR) {
+                    val ordered = orderForCleanupMode(cleanupImages, (featureArgs.recommendMode ?: RecommendMode.RANDOM_WALK), batchSize)
                     if (ordered.isEmpty()) {
                         deckState = DeckState.COMPLETED
                         return@launch
                     }
                     currentCleanupBatch = AlbumCleanupBatch(
                         images = ordered,
-                        groupIds = listOf("mode_${recommendMode.name}_$cleanupId"),
+                        groupIds = listOf("mode_${(featureArgs.recommendMode ?: RecommendMode.RANDOM_WALK).name}_$cleanupId"),
                         groupBoundaries = listOf(ordered.size)
                     )
                     currentBatch = ordered
@@ -888,6 +855,11 @@ fun DeckScreen(
     
     // 液态玻璃开启时让出整屏渐变给玻璃组件折射；其余主题维持原底色。
     val liquidGlassOn = com.tabula.v3.ui.components.LocalLiquidGlassEnabled.current
+    // r449：底部胶囊的真 backdrop —— 卡片区 / 图集区各录一张，胶囊按当前模式取。
+    // 直接挂在**已有的**容器上（不新增包裹层）：DeckScreen 的寄存器一直贴着 ART 的 255 上限，
+    // 多包一层就会 VerifyError（详见 docs/GLASS-VERIFY-2026-11-12.md §7）。
+    val deckCardBackdrop = rememberGraphicsLayer()
+    val deckAlbumBackdrop = rememberGraphicsLayer()
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -916,7 +888,7 @@ fun DeckScreen(
             if (currentIndex >= newBatch.size && newBatch.isNotEmpty()) {
                 currentIndex = newBatch.lastIndex
             } else if (newBatch.isEmpty()) {
-                if (enableSwipeHaptics) {
+                if (displayArgs.enableSwipeHaptics) {
                     HapticFeedback.doubleTap(context)
                 }
                 if (isAlbumCleanupMode) {
@@ -955,6 +927,7 @@ fun DeckScreen(
             label = "deck_state",
             modifier = Modifier
                 .fillMaxSize()
+                .recordBackdrop(deckCardBackdrop)
                 // 卡片界面：从中间滑向左侧（slideProgress: 0→1 时，offsetX: 0→-30%）
                 // 使用较小的偏移比例，让卡片"被推开"的感觉更自然
                 .graphicsLayer { 
@@ -1029,7 +1002,7 @@ fun DeckScreen(
                         topBarDisplayMode = topBarDisplayMode,
                         videosLoading = videosLoading,
                         displayArgs = displayArgs,
-                        albums = albums.filter { !it.isHidden },
+                        albums = albumArgs.albums.filter { !it.isHidden },
                         onIndexChange = { newIndex ->
                             // 统一批次完成判断：索引超出范围或批次为空
                             if (newIndex >= currentBatch.size || currentBatch.isEmpty()) {
@@ -1082,7 +1055,7 @@ fun DeckScreen(
                                 lastClassifiedIndex = currentIndex
                                 lastClassifyWasSwipe = false
                                 
-                                onAlbumSelect(image.id, image.uri.toString(), album.id)
+                                albumArgs.onAlbumSelect(image.id, image.uri.toString(), album.id)
                                 undoMessage = "已添加到「${album.name}」"
                                 showUndoSnackbar = true
                                 // 自动进入下一张
@@ -1118,7 +1091,7 @@ fun DeckScreen(
                             lastClassifiedIndex = imageIndex
                             lastClassifyWasSwipe = true
                             
-                            onAlbumSelect(image.id, image.uri.toString(), album.id)
+                            albumArgs.onAlbumSelect(image.id, image.uri.toString(), album.id)
                             undoMessage = "已添加到「${album.name}」"
                             showUndoSnackbar = true
                             
@@ -1129,7 +1102,7 @@ fun DeckScreen(
                             
                             if (newBatch.isEmpty()) {
                                 // 如果没有剩余图片
-                                if (enableSwipeHaptics) {
+                                if (displayArgs.enableSwipeHaptics) {
                                     HapticFeedback.doubleTap(context)
                                 }
                                 // 图集/月份清理模式：使用共用函数处理批次完成
@@ -1192,6 +1165,7 @@ fun DeckScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .recordBackdrop(deckAlbumBackdrop)
                     // 图集界面：从右侧滑向中间（slideProgress: 0→1 时，offsetX: 100%→0）
                     .graphicsLayer { 
                         translationX = size.width * (1f - slideProgress)
@@ -1200,13 +1174,13 @@ fun DeckScreen(
                     }
             ) {
                 AlbumsGridContent(
-                    albums = albums,
-                    systemBuckets = systemBuckets,
+                    albums = albumArgs.albums,
+                    systemBuckets = albumArgs.systemBuckets,
                     allImages = albumPool,
-                    onCreateAlbum = onCreateAlbum,
+                    onCreateAlbum = albumArgs.onCreateAlbum,
                     onAlbumClick = onNavigateToAlbumDetail,
-                    onSystemBucketClick = onSystemBucketClick,
-                    onReorderAlbums = onReorderAlbums,
+                    onSystemBucketClick = albumArgs.onSystemBucketClick,
+                    onReorderAlbums = albumArgs.onReorderAlbums,
                     onHideAlbum = albumOps.onHideAlbum,
                     onExcludeAlbum = albumOps.onExcludeAlbum,
                     isAlbumExcluded = albumOps.isAlbumExcluded,
@@ -1258,6 +1232,8 @@ fun DeckScreen(
             ) {
                 ModeToggle(
                     isAlbumMode = isAlbumMode,
+                    // r449：真 backdrop（卡片页 / 图集页各取自己那张录制图）
+                    backdropLayer = if (isAlbumMode) deckAlbumBackdrop else deckCardBackdrop,
                     onModeChange = { album ->
                         // NAS 整理页优先占着内容区：这里不先退出，点「图库」就毫无反应
                         // （切换器状态变了，屏幕还是那张 NAS 卡片）。
@@ -1308,10 +1284,10 @@ fun DeckScreen(
             ViewerOverlay(
                 viewerState = state,
                 onDismiss = { viewerState = null },
-                showHdr = showHdrBadges,
-                showMotionPhoto = showMotionBadges,
-                playMotionSound = playMotionSound,
-                motionSoundVolume = motionSoundVolume,
+                showHdr = displayArgs.showHdrBadges,
+                showMotionPhoto = displayArgs.showMotionBadges,
+                playMotionSound = displayArgs.playMotionSound,
+                motionSoundVolume = displayArgs.motionSoundVolume,
                 // 翻页时把牌堆索引同步过去，关掉大图后停在当前这张。
                 onPageChanged = { newIndex ->
                     if (newIndex in currentBatch.indices) {
@@ -1377,7 +1353,7 @@ fun DeckScreen(
                 } else {
                     // ========== 归档撤销 ==========
                     // 执行数据层撤销（取消待执行的归档操作）
-                    onUndoAlbumAction()
+                    albumArgs.onUndoAlbumAction()
                     
                     // 恢复 UI 状态
                     lastClassifiedImage?.let { image ->
@@ -1432,7 +1408,7 @@ fun DeckScreen(
                     // ========== 确认归档 ==========
                     // Snackbar 超时消失 = 用户确认归档
                     // 执行真正的复制操作
-                    onCommitArchive()
+                    albumArgs.onCommitArchive()
                     
                     // 清理归档撤销状态
                     lastClassifiedImage = null
@@ -1448,18 +1424,18 @@ fun DeckScreen(
     if (showAlbumSelectionSheet) {
         val currentImage = currentBatch.getOrNull(currentIndex)
         // U6：当前照片已属图集（目录名 ↔ 图集路径末段），列表行上打勾防重复归类
-        val sheetAlreadyInAlbumIds = remember(currentImage?.bucketDisplayName, albums) {
+        val sheetAlreadyInAlbumIds = remember(currentImage?.bucketDisplayName, albumArgs.albums) {
             val bucket = currentImage?.bucketDisplayName
             if (bucket.isNullOrEmpty()) {
                 emptySet()
             } else {
-                albums.filter { it.systemAlbumPath?.trimEnd('/')?.substringAfterLast('/') == bucket }
+                albumArgs.albums.filter { it.systemAlbumPath?.trimEnd('/')?.substringAfterLast('/') == bucket }
                     .map { it.id }
                     .toSet()
             }
         }
         AlbumSelectionSheet(
-            albums = albums.filter { !it.isHidden },
+            albums = albumArgs.albums.filter { !it.isHidden },
             alreadyInAlbumIds = sheetAlreadyInAlbumIds,
             allImages = albumPool,
             onAlbumSelected = { album ->
@@ -1480,7 +1456,7 @@ fun DeckScreen(
                     lastClassifiedIndex = currentIndex
                     lastClassifyWasSwipe = true
                     
-                    onAlbumSelect(image.id, image.uri.toString(), album.id)
+                    albumArgs.onAlbumSelect(image.id, image.uri.toString(), album.id)
                     undoMessage = "已添加到「${album.name}」"
                     showUndoSnackbar = true
                     
@@ -1489,7 +1465,7 @@ fun DeckScreen(
                     currentBatch = newBatch
                     
                     if (newBatch.isEmpty()) {
-                        if (enableSwipeHaptics) {
+                        if (displayArgs.enableSwipeHaptics) {
                             HapticFeedback.doubleTap(context)
                         }
                         deckState = DeckState.COMPLETED
@@ -1513,7 +1489,7 @@ fun DeckScreen(
     if (showCreateAlbumDialog) {
         AlbumEditDialog(
             isEdit = false,
-            existingAlbumNames = albums.map { it.name },
+            existingAlbumNames = albumArgs.albums.map { it.name },
             onConfirm = { name, color, emoji ->
                 val pending = pendingClassifyImage
                 if (pending != null) {
@@ -1528,7 +1504,7 @@ fun DeckScreen(
                     }
                     
                     // 有待归档的图片，创建图集后自动归档
-                    onCreateAlbumAndClassify(name, color, emoji, pending)
+                    albumArgs.onCreateAlbumAndClassify(name, color, emoji, pending)
                     pendingClassifyImage = null
                     
                     // 显示成功提示
@@ -1549,7 +1525,7 @@ fun DeckScreen(
                     }
                 } else {
                     // 普通新建图集
-                    onCreateAlbum(name, color, emoji)
+                    albumArgs.onCreateAlbum(name, color, emoji)
                 }
                 showCreateAlbumDialog = false
             },
@@ -1707,19 +1683,19 @@ fun DeckScreen(
             )
         ) {
         AlbumCleanupScopePage(
-            albums = albums,
+            albums = albumArgs.albums,
             albumCleanupInfos = navArgs.albumCleanupInfos,
             selectedAlbumIds = selectedCleanupAlbumIds,
             analyzingAlbumId = analyzingAlbumId,
             analysisProgress = analysisProgress,
-            featureLookup = mediaFeatures,
-            featureScan = featureScan,
-            onScanFeatures = onScanFeatures,
+            featureLookup = featureArgs.mediaFeatures,
+            featureScan = featureArgs.featureScan,
+            onScanFeatures = featureArgs.onScanFeatures,
             // NAS 段那颗按钮该扫 NAS（只读扫描 + 对账出计划，不执行任何东西）。
             // 以前这里挂的是本机深扫，点下去动的是手机 MediaStore，语义错配。
             onScanNas = { nasViewModel.scanAndPlan() },
             nasScanning = nasViewModel.state is com.liangqing.photos.app.SyncUiState.Scanning,
-            videosBlockedByPermission = videosBlockedByPermission,
+            videosBlockedByPermission = featureArgs.videosBlockedByPermission,
             onToggleAlbum = { album ->
                 selectedCleanupAlbumIds = if (album.id in selectedCleanupAlbumIds) {
                     selectedCleanupAlbumIds - album.id
@@ -1786,7 +1762,7 @@ fun DeckScreen(
                 }
             },
             onStartCleanup = {
-                val picked = albums.filter { it.id in selectedCleanupAlbumIds }
+                val picked = albumArgs.albums.filter { it.id in selectedCleanupAlbumIds }
                 when {
                     picked.isEmpty() -> Unit
                     picked.size == 1 -> {
