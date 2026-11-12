@@ -1510,12 +1510,10 @@ fun LabScreen(
         ) {
             Spacer(modifier = Modifier.height(12.dp))
 
-            // r427 POC：Kyant0/Backdrop 库真折射玻璃对比卡（临时实验组件，拍板后移除或全面替换）。
-            // 仅玻璃开启时显示：玻璃开关在 MainActivity 已带 SDK>=33 闸（AGSL RuntimeShader 要求），
-            // 非 33+ 设备走 RuntimeShader 会崩。
-            if (com.tabula.v3.ui.components.LocalLiquidGlassEnabled.current) {
-                com.tabula.v3.ui.components.GlassLibraryPocDemo()
-            }
+            // r427 POC 玻璃库对比卡【r430 紧急下架】：用户报「打开液态玻璃主题 APP 闪退」，
+            // 头号嫌疑 = GlassLibraryPocDemo 的 rememberLayerBackdrop/drawBackdrop（Kyant0/Backdrop 1.0.4）
+            // 在真机首渲染即崩（无法连线抓栈，先止血）。GlassLibraryPoc.kt 文件保留待查，
+            // 修复方向：真机连上抓 FATAL 栈 / 最小复现（单独 Activity 只渲染 POC 卡）。
 
             Spacer(modifier = Modifier.height(12.dp))
             

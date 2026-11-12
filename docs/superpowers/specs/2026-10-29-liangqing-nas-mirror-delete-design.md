@@ -8006,3 +8006,11 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **自查修复**：POC 卡挂载加 `LocalLiquidGlassEnabled.current` 守卫——玻璃开关在 MainActivity 已带 SDK≥33 闸（AGSL RuntimeShader 硬要求），防止 API 31/32 设备（minSdk 31）进实验室页触发 RuntimeShader 崩溃。
 - **出货确认**：`两清-r429-玻璃库POC出货-0.54.77.apk`（325/0.54.77，含 guard）。GATE PASS **1018/0/0/8**、dex **243** PASS。
 - **交接状态**：等用户真机装 325 → ① 设置页通透复验 ② 实验室顶部 POC 对比 → 拍板「玻璃库全面替换」与否。替换改造轮预估：SettingsGroup/胶囊/统计卡等玻璃面板调用点统一换 `drawBackdrop`（调用点 ~10 处，1-2 轮）。
+
+## 430（2026-11-12）r430 / 🔴 紧急止血：用户报「打开液态玻璃主题 APP 闪退」——POC 卡下架，出货 326/0.54.78
+
+- **用户报障**：打开液态玻璃主题，APP 闪退（325 上）。
+- **定责推断**：r427 新增的 POC 卡（GlassLibraryPocDemo = Kyant0/Backdrop 库 rememberLayerBackdrop/drawBackdrop/blur/lens）玻璃开时首渲染崩——**唯一新增的玻璃开时渲染路径**（r421 前 324 玻璃开关正常）。真机不在线抓不到 FATAL 栈 ⇒ 先止血。
+- **止血**：LabScreen 的 POC 挂载移除（`GlassLibraryPoc.kt` 文件与依赖保留待查）；出货 **326/0.54.78**：GATE PASS **1018/0/0/8**、dex **243**。**用户装 326 玻璃开关即恢复**（r410-r421 全部玻璃效果不受影响）。
+- **库问题定位路径（下一手）**：① 真机连线复现抓 FATAL 栈（`adb logcat -s AndroidRuntime`）；② 或最小复现——独立 demo Activity 只渲染 POC 卡；③ 嫌疑点：AGSL RuntimeShader 编译失败 / blur-lens 参数越界 / 库 1.0.4 与 HyperOS（Android 16）兼容性。
+- **教训**：引入渲染库必须先在真机上最小验证再挂进页面——POC 卡直接挂实验室页等于把未验证代码推给了主路径。
