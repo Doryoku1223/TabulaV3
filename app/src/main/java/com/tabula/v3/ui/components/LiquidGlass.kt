@@ -365,11 +365,13 @@ fun Modifier.liquidGlassBackdrop(isDark: Boolean, alpha: Float = 1f): Modifier =
         alpha = alpha
     )
 
-    // 右下中性灰暗部：与左上白形成明暗对流（无彩，无暖紫）
+    // 右下暗部：与左上白形成明暗对流（无彩，无暖紫）
+    // r441（用户报「玻璃脏脏的、带点灰」）：原来 #9FA3AD @0.35 把页面底部压到 **216**，
+    // 下 2/3 全在发灰。改为 #C4C8D0 @0.15 —— 保留一点明暗对流，但不再把底压脏。
     drawRect(
         Brush.radialGradient(
             colors = listOf(
-                Color(0xFF9FA3AD).copy(alpha = if (isDark) 0.10f else 0.35f),
+                Color(0xFFC4C8D0).copy(alpha = if (isDark) 0.10f else 0.15f),
                 Color.Transparent
             ),
             center = Offset(size.width * 0.92f, size.height * 0.92f),

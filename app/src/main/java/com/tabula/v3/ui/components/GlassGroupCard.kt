@@ -50,9 +50,10 @@ fun Modifier.glassCardSurface(isDark: Boolean, cornerRadius: Dp): Modifier {
     val shape = RoundedCornerShape(cornerRadius)
     return this
         .clip(shape)
-        // r438 第二轮（用户四项全选「整体偏弱」）：填充 0.20 → 0.26，玻璃板有实体感
+        // r441：填充 0.26 → 0.42。背景已接近 249，0.26 只能抬 1 阶 = 看不出卡片；
+        // 0.42 在灰底（216~249）上能抬 6~16 阶，玻璃板才「立」得起来。
         .background(
-            if (isDark) lqCardColor(isDark) else Color.White.copy(alpha = 0.26f),
+            if (isDark) lqCardColor(isDark) else Color.White.copy(alpha = 0.42f),
             shape
         )
         // 边框 1dp/0.75 → 1.5dp/0.92，边界更明确
@@ -90,13 +91,24 @@ fun Modifier.glassCardSurface(isDark: Boolean, cornerRadius: Dp): Modifier {
             // 这是「像贴纸」和「像玻璃板」的分界线 —— 之前完全没有这一层。
             val inset = 1.5.dp.toPx()
             drawRoundRect(
-                color = Color.White.copy(alpha = if (isDark) 0.12f else 0.30f),
+                color = Color.White.copy(alpha = if (isDark) 0.16f else 0.46f),
                 topLeft = Offset(inset, inset),
                 size = Size(w - inset * 2, h - inset * 2),
                 cornerRadius = CornerRadius(
                     (cornerRadius.toPx() - inset).coerceAtLeast(0f)
                 ),
-                style = Stroke(width = 2.dp.toPx())
+                style = Stroke(width = 3.dp.toPx())
+            )
+            // 内侧暗环（与 GlassGroupCard 同款厚度层次）
+            val inner = inset + 3.dp.toPx()
+            drawRoundRect(
+                color = Color(0xFF6E7488).copy(alpha = if (isDark) 0.10f else 0.12f),
+                topLeft = Offset(inner, inner),
+                size = Size(w - inner * 2, h - inner * 2),
+                cornerRadius = CornerRadius(
+                    (cornerRadius.toPx() - inner).coerceAtLeast(0f)
+                ),
+                style = Stroke(width = 1.dp.toPx())
             )
             drawContent()
         }
@@ -149,7 +161,7 @@ fun GlassGroupCard(
             .clip(shape)
             // 填充：r438 第二轮 0.20 → 0.26（用户四项全选「整体偏弱」，要更实）
             .background(
-                if (isDark) lqCardColor(isDark) else Color.White.copy(alpha = 0.26f),
+                if (isDark) lqCardColor(isDark) else Color.White.copy(alpha = 0.42f),
                 shape
             )
             // 边：1dp/0.75 → 1.5dp/0.92，边界更明确
@@ -189,13 +201,26 @@ fun GlassGroupCard(
                 // 内壁折射环（r438 新增）：边缘内侧 2dp 亮环，模拟玻璃厚度
                 val inset = 1.5.dp.toPx()
                 drawRoundRect(
-                    color = Color.White.copy(alpha = if (isDark) 0.12f else 0.30f),
+                    color = Color.White.copy(alpha = if (isDark) 0.16f else 0.46f),
                     topLeft = Offset(inset, inset),
                     size = Size(w - inset * 2, h - inset * 2),
                     cornerRadius = CornerRadius(
                         (cornerRadius.toPx() - inset).coerceAtLeast(0f)
                     ),
-                    style = Stroke(width = 2.dp.toPx())
+                    style = Stroke(width = 3.dp.toPx())
+                )
+                // 内侧暗环（r441「厚度薄」）：白环内侧再收一条 1dp 淡灰，
+                // 形成「白边 → 灰线 → 卡面」的层次 = 光穿过玻璃厚度的折射暗示。
+                // 只有大卡片加；顶栏 44dp 小方块上这条会读成灰边（r440 已关）。
+                val inner = inset + 3.dp.toPx()
+                drawRoundRect(
+                    color = Color(0xFF6E7488).copy(alpha = if (isDark) 0.10f else 0.12f),
+                    topLeft = Offset(inner, inner),
+                    size = Size(w - inner * 2, h - inner * 2),
+                    cornerRadius = CornerRadius(
+                        (cornerRadius.toPx() - inner).coerceAtLeast(0f)
+                    ),
+                    style = Stroke(width = 1.dp.toPx())
                 )
 
                 drawContent()

@@ -22,11 +22,12 @@ import com.tabula.v3.ui.theme.LocalIsDarkTheme
 @Composable
 fun lqGlassChipColor(tint: Color): Color {
     if (!LocalLiquidGlassEnabled.current) return tint.copy(alpha = 0.15f)
-    return if (LocalIsDarkTheme.current) {
-        Color.White.copy(alpha = 0.16f)
-    } else {
-        Color.White.copy(alpha = 0.30f)
-    }
+    // r441 三稿：
+    // - 白 0.30 压在白卡上 = 白上加白，底框消失
+    // - 冷灰 0.10 能看见，但读成「脏灰块」（用户说的「脏」）
+    // ⇒ 改用**图标同色系的极淡底**：有颜色才看得见，但 0.12 足够淡、不发脏，
+    //    且和图标本身同色，观感比灰块干净。
+    return tint.copy(alpha = if (LocalIsDarkTheme.current) 0.22f else 0.12f)
 }
 
 /**
