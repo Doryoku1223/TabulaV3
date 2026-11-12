@@ -8244,3 +8244,14 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **dex**：最高仍 **235（`DeckScreenKt`）**，PASS <255（探针未推高）。
 - **文档**：新增 `docs/GLASS-VERIFY-2026-11-12.md`；订正 `LIQUID-GLASS-UPSTREAM.md` §3、`IOS-LIQUID-GLASS.md` 4 处、`GLASS-HIG-GAP` 3 处、`HANDOFF` 5 处的 ColorOS/HyperOS 混写与「会黑块」结论。
 - **如实留白**：滚动帧率未测（未跑 `gfxinfo`）；深色真玻璃观感未看；低端机未验；**产品控件层未接入**（等拍板）。零产品代码改动、零版本、零 APK。
+
+## 449（2026-11-12）r449 / 底部胶囊接真玻璃 → 撞上 DeckScreen 寄存器硬限并回退
+
+- **用户拍板**：底部胶囊接真玻璃 / 先做通透版看真机。
+- **产出构件（保留未接入）**：`ui/components/liquidglass/BackdropGlassSurface.kt`（真 backdrop 玻璃面：layer 采样 + renderEffect 模糊 + 染色/高光/细边）、`BackdropRecorder.kt`（`Modifier.recordBackdrop(layer)`，抽成扩展以压寄存器）、`ModeToggle` 新增 `backdropLayer`/`backdropOrigin` 参数（通透模式 tint 0.08 浅 / 0.10 深，不传则退回原 `AdaptiveGlass`）。
+- **失败**：接入 `DeckScreen` 后启动即 `java.lang.VerifyError: Verifier rejected class DeckScreenKt ... register v259`，真机表现「点图标闪一下回桌面」；`FATAL EXCEPTION`/`Fatal signal` 均无，只有 `logcat -b crash` 能看到。
+- **根因**：`DeckScreen` 方法寄存器超 ART 255 上限。**dexdump 数字不可作判据**：基线 235 正常，本轮 262/257/254/**248** 全崩。
+- **试过的抽取（有效但不够）**：抽 `DeckModeToggleBar`（272→262）、`DeckAlbumsPane`（→257）、`DeckViewerHost`（→254）、改用已有容器挂录制不新增包裹层（→248）。**反效果**：复合条件收成局部 `val` 反而 274。
+- **真解法**：`DeckScreen` 41 参数（48 ins），需按项目既定做法继续打包 data class，或抽 `AnimatedContent` 230 行成 `DeckCardStage`；每次改完**装机实测**。
+- **回退**：`DeckScreen.kt` / `ModeToggle.kt` `git checkout` 回基线；真机重装后 3s 启动、无崩溃。零版本、零 APK、未跑全量门禁（无产品代码改动）。
+- **文档**：`docs/GLASS-VERIFY-2026-11-12.md` 新增 §7（现象 / dexdump 陷阱 / 试验记录 / 两条解法）。

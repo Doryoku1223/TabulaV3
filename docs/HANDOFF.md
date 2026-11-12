@@ -1,5 +1,21 @@
 # 两清（LiangQing）交接文档
 
+## 🧱 r449 本轮（2026-11-12 20:1x，**接入受阻轮 · 产品代码已回退 · 版本仍 339/0.54.91**）
+
+**用户拍板**：底部胶囊接真玻璃 + 先做通透版看真机。
+
+**做完的**：`BackdropGlassSurface`（真 backdrop 玻璃面，可复用于顶栏）、`Modifier.recordBackdrop`（把内容录进 `GraphicsLayer`）、`ModeToggle` 增加 `backdropLayer` 参数走真采样 —— 构件全部就绪，**但一接进 `DeckScreen` 就启动崩溃**。
+
+**根因（重要，别再踩）**：`java.lang.VerifyError: Verifier rejected class DeckScreenKt` —— `register v259`，`DeckScreen` 的方法寄存器超过 ART 的 255 上限，整个类被拒绝加载。真机表现是**点图标闪一下回桌面**，且 `logcat` 里 `FATAL EXCEPTION`/`Fatal signal` 都看不到，**必须 `logcat -b crash`** 才抓到。
+
+**关键坑：dexdump 的数字不能当判据**。`DeckScreen` 基线 235 能跑；本轮依次试过 262 / 257 / 254 / **248**，**全崩**。⇒ 往 `DeckScreen` 加东西必须装机实测，dexdump < 255 不代表安全。
+
+**已试过且不够**：抽底部胶囊（272→262）、抽图集区 `DeckAlbumsPane`（→257）、抽查看器 `DeckViewerHost`（→254）、复用已有容器挂录制不新增包裹层（→248）。**反效果**：把复合条件收成局部 `val` 会涨到 274。
+
+**真解法（下一轮，需独立一轮）**：`DeckScreen` 有 **41 个参数**（48 ins），项目 r140 起就在往 data class 里打包。两条路：① 继续打包剩余 35 个散参数（`DeckCoreArgs` 等）；② 抽 `AnimatedContent` 那 230 行成 `DeckCardStage`。**两条都必须每次装机实测。**
+
+**当前状态**：`DeckScreen.kt` / `ModeToggle.kt` 已 `git checkout` 回基线；手机装的 339 **启动正常**（3s 起来、无崩溃）；`BackdropGlassSurface.kt` / `BackdropRecorder.kt` 保留但**尚未接入**（后续通路打通后直接可用）。详 `docs/GLASS-VERIFY-2026-11-12.md` §7。
+
 ## 🔬 r448 本轮（2026-11-12 19:4x，技术验证轮 · 零产品代码 · 版本仍 339/0.54.91）
 
 **用户**：打开无线调试接手；纠正「小米 14 是 **HyperOS（澎湃 OS）**，不是 ColorOS，别搞混」。

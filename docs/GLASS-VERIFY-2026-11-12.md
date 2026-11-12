@@ -73,3 +73,60 @@ Tab ① 用 5 色竖条作背景，四张卡不同参数：
 3. 查看器浮层
 
 接入前必须解决：产品页的「背景 layer」要录在哪一层（不能把胶囊录进去）、滚动性能、深色参数。
+
+---
+
+## 7. 产品接入受阻：`DeckScreen` 已到 ART 寄存器硬限（r449 实测）
+
+**结论：真玻璃能跑通，但接不进 `DeckScreen` 里的底部胶囊——除非先做参数重构。**
+
+### 7.1 现象
+
+把 `ModeToggle` 接上真 backdrop 后，装到真机点图标**闪一下就回桌面**，且：
+- `logcat` 里**没有** Java 栈（`FATAL EXCEPTION` 之外无 info）
+- `Fatal signal` 也是 0
+- 必须看 `logcat -b crash` 才看得到：
+
+```
+java.lang.VerifyError: Verifier rejected class com.tabula.v3.ui.screens.DeckScreenKt:
+  ... DeckScreen(...41 个参数..., Composer, int×6) failed to verify:
+  [0x13E2] register v259 has type Reference: kotlin.jvm.functions.Function1
+  but expected Float
+```
+
+**`register v259`** —— 方法需要的寄存器超过 255，ART 直接拒绝加载整个类。
+
+### 7.2 关键坑：dexdump 的数字不能当判据
+
+| 状态 | dexdump 报的 registers | 真机结果 |
+|---|---|---|
+| r448 基线（无真玻璃） | 235 | ✅ 正常 |
+| 抽出底部胶囊 | 262 | ❌ VerifyError |
+| 再抽图集区 + 查看器 | 257 | ❌ VerifyError |
+| 只用「已有容器挂录制」最小改法 | **248** | ❌ 仍 VerifyError |
+
+⇒ **248 就已经崩**，说明 ART 验证器的实际需求比 dexdump 的 `registers` 更高（v259 出现在报 248 的包上）。
+**能跑的临界就是原基线的 235。** 以后往 `DeckScreen` 加任何东西，dexdump < 255 **不代表安全**，必须装机实测。
+
+### 7.3 已试过、不够的手段
+
+- ✅ 抽 `DeckModeToggleBar`（底部胶囊整段）→ 272→262
+- ✅ 抽 `DeckAlbumsPane`（图集区 45 行 / 22 参）→ 262→257
+- ✅ 抽 `DeckViewerHost`（查看器覆盖层）→ 257→254
+- ❌ 把复合条件收成局部 `val`：**反而升到 274**（多一个存活变量）
+- ✅ 不新增包裹层、直接复用卡片区/图集区已有 Box 挂 `recordBackdrop` → 248（最小增量）
+
+### 7.4 真正的解法（下一轮）
+
+`DeckScreen` 有 **41 个参数**（+Composer+6 int = 48 ins）。项目历史注释已写明这就是根因
+（r140 起就在做「把成组参数收进 data class」）。要继续加功能，只有两条路：
+
+1. **继续打包参数**：把剩余 35 个散参数按组收进 `DeckCoreArgs` 等 data class，把 ins 压到 20 以内；
+2. **抽卡片区**：把 `AnimatedContent` 那 230 行整块抽成 `DeckCardStage`（参数多但有 setter 回调，改动最大）。
+
+两条都需要独立一轮，且必须**每次改完装机实测**（不能只看 dexdump）。
+
+### 7.5 本轮产品代码已回退
+
+`DeckScreen.kt` / `ModeToggle.kt` 已 `git checkout` 回基线，手机上装的是可正常启动的 339。
+`BackdropGlassSurface.kt` 与 `BackdropRecorder.kt` 保留（**尚未接入**），是上面两条路打通后的现成构件。
