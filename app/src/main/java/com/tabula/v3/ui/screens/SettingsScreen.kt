@@ -141,6 +141,8 @@ import com.tabula.v3.ui.components.settingsScreenBackground
 import com.tabula.v3.ui.components.lqGlassChip
 import com.tabula.v3.ui.components.lqGlassSwitchColors
 import com.tabula.v3.ui.components.LocalLiquidGlassEnabled
+import com.tabula.v3.ui.components.LocalLiquidGlassIntensity
+import com.tabula.v3.ui.components.LocalGlassIntensityChange
 import com.tabula.v3.ui.components.liquidGlassBackdrop
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.theme.TabulaColors
@@ -1554,7 +1556,62 @@ fun LabScreen(
                     },
                     enabled = true
                 )
-                
+
+                // r451 / iOS 27：「设置 → 外观 → Liquid Glass」同款强度滑块。
+                // 0 = ultra clear，50 = 系统默认，100 = fully tinted；总闸关掉时禁用但保留取值。
+                val glassIntensity = LocalLiquidGlassIntensity.current
+                val onGlassIntensityChange = LocalGlassIntensityChange.current
+                val intensityLabel = when {
+                    glassIntensity <= 20 -> "超清"
+                    glassIntensity >= 80 -> "完全着色"
+                    else -> "默认"
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .padding(top = 4.dp, bottom = 12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "玻璃强度",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = textColor
+                        )
+                        Text(
+                            text = "$intensityLabel · $glassIntensity",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = secondaryTextColor.copy(alpha = 0.8f)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    StyledSlider(
+                        value = glassIntensity,
+                        enabled = liquidGlassLabEnabled,
+                        activeColor = Color(0xFF667EEA),
+                        inactiveColor = secondaryTextColor.copy(alpha = 0.25f),
+                        onValueChange = onGlassIntensityChange
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "超清",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = secondaryTextColor.copy(alpha = 0.7f)
+                        )
+                        Text(
+                            text = "完全着色",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = secondaryTextColor.copy(alpha = 0.7f)
+                        )
+                    }
+                }
+
                 // 液态玻璃说明
                 Box(
                     modifier = Modifier
@@ -1564,7 +1621,7 @@ fun LabScreen(
                 ) {
                     Text(
                         text = if (Build.VERSION.SDK_INT >= 33)
-                            "实验性：开启后设置页与首页卡片改用真实折射玻璃；部分页面仍是普通背景。"
+                            "实验性：开启后首页「卡片/图库」胶囊采样并模糊背后内容；滑块可从超清调到完全着色，中间为系统默认。"
                         else
                             "需要 Android 13 及以上（AGSL RuntimeShader）。",
                         style = MaterialTheme.typography.bodySmall,

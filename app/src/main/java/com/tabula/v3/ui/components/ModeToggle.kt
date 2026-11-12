@@ -30,6 +30,10 @@ import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.util.HapticFeedback
 
+/** r451：玻璃强度线性插值（t 已归一到 0..1）。 */
+private fun glassMix(start: Float, end: Float, t: Float): Float =
+    start + (end - start) * t.coerceIn(0f, 1f)
+
 /**
  * 模式切换器组件
  *
@@ -52,8 +56,27 @@ fun ModeToggle(
 ) {
     val context = LocalContext.current
     val isDarkTheme = LocalIsDarkTheme.current
+    // r451：真玻璃必须受「液态玻璃主题」总开关控制。此前只判 layer/canBlur，
+    // 关掉开关胶囊仍是真玻璃 ⇒ 开关在这一个控件上形同虚设。
+    val glassEnabled = LocalLiquidGlassEnabled.current
+    // r451 / iOS 27：0 = ultra clear，50 = 系统默认，100 = fully tinted。
+    val intensity = LocalLiquidGlassIntensity.current.coerceIn(0, 100) / 100f
     val useRealBackdrop = backdropLayer != null &&
-        com.tabula.v3.ui.components.liquidglass.LiquidGlassCapability.canBlur
+        com.tabula.v3.ui.components.liquidglass.LiquidGlassCapability.canBlur &&
+        glassEnabled
+
+    // r451 / iOS 27：分段映射保证**默认档（50）正好落在 r450 真机验收过的 0.08/0.10 通透度**，
+    // 只叠加 N3 更强扩散 + N4 暗化边缘/更亮高光；滑块右端才逐步走向 fully tinted（0.34）。
+    val tintAlpha = (if (intensity <= 0.5f) {
+        glassMix(0.03f, 0.08f, intensity / 0.5f)
+    } else {
+        glassMix(0.08f, 0.34f, (intensity - 0.5f) / 0.5f)
+    }) + if (isDarkTheme) 0.02f else 0f
+    val darkEdgeAlpha = glassMix(0.10f, 0.34f, intensity)
+    val brightEdgeAlpha = if (isDarkTheme) glassMix(0.35f, 0.60f, intensity)
+    else glassMix(0.55f, 0.85f, intensity)
+    val highlightTopAlpha = if (isDarkTheme) glassMix(0.10f, 0.28f, intensity)
+    else glassMix(0.45f, 0.85f, intensity)
 
     // 容器背景色：iOS 风格 - 高透明度，让背景内容透过来
     // r417：深色原 18% 白 + 高光/边框全透明 ⇒ 胶囊轮廓在深色底上消失（用户报「夜间不清楚」同族），
@@ -61,42 +84,27 @@ fun ModeToggle(
     // r449：真 backdrop 模式下染色必须压到 0.08/0.10 —— 玻璃的通透来自「背后被模糊的照片」，
     // 染色一旦上到 0.2 以上就把它盖成白卡（这正是过去「像白卡」的机制原因，不是参数没调）。
     val containerTint = when {
-        useRealBackdrop && isDarkTheme -> Color.White.copy(alpha = 0.10f)
-        useRealBackdrop -> Color.White.copy(alpha = 0.08f)
+        useRealBackdrop -> Color.White.copy(alpha = tintAlpha)
         isDarkTheme -> Color(0xFFFFFFFF).copy(alpha = 0.28f)
         else -> Color.White.copy(alpha = 0.72f)
     }
 
-    // 高光：深色给淡高光（原全透明扁平设计已弃）
-    val highlightBrush = if (isDarkTheme) {
-        androidx.compose.ui.graphics.Brush.verticalGradient(
-            colors = listOf(Color.White.copy(alpha = 0.10f), Color.White.copy(alpha = 0.02f))
+    // r451 / iOS 27 N4：brighter specular highlights。上缘亮度随强度滑块走，
+    // 下缘保持极低，避免整块发白；深色档整体压低防止刺眼。
+    val highlightBrush = androidx.compose.ui.graphics.Brush.verticalGradient(
+        colors = listOf(
+            Color.White.copy(alpha = highlightTopAlpha),
+            Color.White.copy(alpha = if (isDarkTheme) 0.02f else 0.08f)
         )
-    } else {
-        androidx.compose.ui.graphics.Brush.verticalGradient(
-            colors = listOf(
-                Color.White.copy(alpha = 0.45f),
-                Color.White.copy(alpha = 0.08f)
-            )
+    )
+
+    // 边框（AdaptiveGlass 兜底分支用）：与真玻璃分支同一套亮高光边口径。
+    val borderBrush = androidx.compose.ui.graphics.Brush.verticalGradient(
+        colors = listOf(
+            Color.White.copy(alpha = brightEdgeAlpha),
+            Color.White.copy(alpha = brightEdgeAlpha * 0.35f)
         )
-    }
-    
-    // 边框：深色白细边（原全透明已弃）
-    val borderBrush = if (isDarkTheme) {
-        androidx.compose.ui.graphics.Brush.verticalGradient(
-            colors = listOf(
-                Color.White.copy(alpha = 0.38f),
-                Color.White.copy(alpha = 0.16f)
-            )
-        )
-    } else {
-        androidx.compose.ui.graphics.Brush.verticalGradient(
-            colors = listOf(
-                Color.White.copy(alpha = 0.8f),
-                Color.White.copy(alpha = 0.2f)
-            )
-        )
-    }
+    )
 
     // 滑块颜色：iOS 风格 - 深色滑块与透明容器形成对比
     val selectedBgColor = if (isDarkTheme) {
@@ -220,12 +228,13 @@ fun ModeToggle(
             layerOrigin = backdropOrigin,
             modifier = glassModifier,
             shape = RoundedCornerShape(100),
-            blurRadius = 20.dp,
+            blurRadius = 26.dp,  // r451 / iOS 27 N3：更强的内容扩散
             tint = containerTint,
             highlightBrush = highlightBrush,
-            borderColor = if (isDarkTheme) Color.White.copy(alpha = 0.35f)
-            else Color.White.copy(alpha = 0.55f),
-            borderWidth = 1.dp,
+            borderColor = Color.White.copy(alpha = brightEdgeAlpha),
+            borderWidth = 0.8.dp,
+            darkEdgeColor = Color.Black.copy(alpha = darkEdgeAlpha),  // r451 N4 暗化边缘
+            darkEdgeWidth = 1.8.dp,
             content = body
         )
     } else {

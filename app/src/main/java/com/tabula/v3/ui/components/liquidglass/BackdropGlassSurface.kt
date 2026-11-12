@@ -70,13 +70,18 @@ fun BackdropGlassSurface(
     layerOrigin: Offset = Offset.Zero,
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(100.dp),
-    blurRadius: Dp = 20.dp,
-    /** 染色：0.04~0.10 通透；>0.16 变白卡。 */
+    /** r451 / iOS 27 N3：更强的内容扩散（20dp → 26dp；>28dp 会读成磨砂塑料）。 */
+    blurRadius: Dp = 26.dp,
+    /** 染色：0.04~0.10 通透；>0.16 变白卡。iOS 27 滑块右端才走到 fully tinted。 */
     tint: Color = Color.White.copy(alpha = 0.08f),
     /** 自下而上的柔光，出「玻璃厚度」。 */
     highlightBrush: Brush? = null,
-    borderColor: Color = Color.White.copy(alpha = 0.55f),
+    /** r451 / iOS 27 N4：更亮的 specular 高光边（画在暗边内侧）。 */
+    borderColor: Color = Color.White.copy(alpha = 0.70f),
     borderWidth: Dp = 0.8.dp,
+    /** r451 / iOS 27 N4：暗化边缘 —— 与亮高光一起把玻璃与背后内容分开。 */
+    darkEdgeColor: Color = Color.Black.copy(alpha = 0.22f),
+    darkEdgeWidth: Dp = 1.8.dp,
     content: @Composable BoxScope.() -> Unit = {}
 ) {
     val density = LocalDensity.current
@@ -127,6 +132,10 @@ fun BackdropGlassSurface(
                     if (highlightBrush != null) Modifier.background(highlightBrush)
                     else Modifier
                 )
+                // r451 / iOS 27 N4：先画较宽的暗化边缘，再在其内侧压一道更亮的
+                // specular 高光边 —— 两者叠加才是 iOS 27「更清晰的分离度」；
+                // 只有白亮边（r450）在浅色底上会读成一块普通白卡。
+                .border(width = darkEdgeWidth, color = darkEdgeColor, shape = shape)
                 .border(width = borderWidth, color = borderColor, shape = shape)
         )
 

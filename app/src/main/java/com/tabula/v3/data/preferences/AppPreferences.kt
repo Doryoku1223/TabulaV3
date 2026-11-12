@@ -371,6 +371,14 @@ class AppPreferences(context: Context) {
         set(value) = prefs.edit().putBoolean(KEY_LIQUID_GLASS_LAB_ENABLED, value).apply()
 
     /**
+     * r451 / iOS 27：Liquid Glass 强度 0..100（0 超清、50 系统默认、100 完全着色）。
+     * 只影响控件层真玻璃；关掉「液态玻璃主题」时该值不生效但保留，下次开启接着用。
+     */
+    var liquidGlassIntensity: Int
+        get() = prefs.getInt(KEY_LIQUID_GLASS_INTENSITY, 50).coerceIn(0, 100)
+        set(value) = prefs.edit().putInt(KEY_LIQUID_GLASS_INTENSITY, value.coerceIn(0, 100)).apply()
+
+    /**
      * 是否已完成引导流程
      * 首次启动时为 false，完成引导后设为 true
      */
@@ -1150,6 +1158,7 @@ class AppPreferences(context: Context) {
         private const val KEY_CARD_STYLE_MODE = "card_style_mode"
         private const val KEY_SWIPE_STYLE = "swipe_style"
         private const val KEY_LIQUID_GLASS_LAB_ENABLED = "liquid_glass_lab_enabled"
+        private const val KEY_LIQUID_GLASS_INTENSITY = "liquid_glass_intensity"
         private const val KEY_HAS_COMPLETED_ONBOARDING = "has_completed_onboarding"
         private const val KEY_HAS_ACKNOWLEDGED_DISCLAIMER = "has_acknowledged_disclaimer"
         

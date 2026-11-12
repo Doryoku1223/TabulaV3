@@ -13,6 +13,8 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import com.tabula.v3.ui.components.LocalLiquidGlassEnabled
+import com.tabula.v3.ui.components.LocalLiquidGlassIntensity
+import com.tabula.v3.ui.components.LocalGlassIntensityChange
 
 /**
  * Tabula 主题色彩 - 黑猫风格
@@ -200,6 +202,8 @@ fun TabulaTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     liquidGlassEnabled: Boolean = false,
     dynamicColor: Boolean = false,  // 默认关闭动态取色，保持品牌一致性
+    glassIntensity: Int = 50,
+    onGlassIntensityChange: (Int) -> Unit = {},
     content: @Composable () -> Unit
 ) {
     val colorScheme = when {
@@ -219,7 +223,9 @@ fun TabulaTheme(
     // 提供深色模式状态和液态玻璃状态给子组件
     CompositionLocalProvider(
         LocalIsDarkTheme provides darkTheme,
-        LocalLiquidGlassEnabled provides liquidGlassEnabled
+        LocalLiquidGlassEnabled provides liquidGlassEnabled,
+        LocalLiquidGlassIntensity provides glassIntensity,
+        LocalGlassIntensityChange provides onGlassIntensityChange
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

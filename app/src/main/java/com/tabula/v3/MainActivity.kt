@@ -223,6 +223,8 @@ class MainActivity : ComponentActivity() {
             
             // 液态玻璃实验室功能（独立于主题）
             var liquidGlassLabEnabled by remember { mutableStateOf(preferences.liquidGlassLabEnabled) }
+            // r451 / iOS 27：玻璃强度滑块（0 超清 / 50 默认 / 100 完全着色）。
+            var glassIntensity by remember { mutableStateOf(preferences.liquidGlassIntensity) }
 
             // 根据设置决定深色模式
             val darkTheme = when (currentTheme) {
@@ -236,7 +238,15 @@ class MainActivity : ComponentActivity() {
             // AGSL RuntimeShader 从 API 33 起可用，与 isBackdropLiquidGlassSupported 对齐。
             val liquidGlassEnabled = liquidGlassLabEnabled && android.os.Build.VERSION.SDK_INT >= 33
 
-            TabulaTheme(darkTheme = darkTheme, liquidGlassEnabled = liquidGlassEnabled) {
+            TabulaTheme(
+                darkTheme = darkTheme,
+                liquidGlassEnabled = liquidGlassEnabled,
+                glassIntensity = glassIntensity,
+                onGlassIntensityChange = { value ->
+                    glassIntensity = value
+                    preferences.liquidGlassIntensity = value
+                }
+            ) {
                 if (hasPermission) {
                     TabulaApp(
                         preferences = preferences,

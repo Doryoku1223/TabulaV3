@@ -71,3 +71,8 @@
 ## 牌堆 LIVE 圆点必须在渐变之后声明（r398，硬性）
 - `ImageCard.kt` 里 `LivePhotoMiniBadge` 必须声明在「底部元数据渐变 Column」**之后**——Compose Box 按声明顺序绘制，先声明会被 `Color.Black 0.72` 渐变盖住（浅色深灰环、深色几乎看不见）。`ImageCardLiveBadgeOrderTest` 两条断言钉死。
 - 三处调用点必须保持 `Alignment.BottomEnd`（右上留给选择勾选圈，两者分处对角）。
+
+## iOS 27 玻璃规范与 Q3 撤销（r451，硬性）
+- **规范**：iOS 27 改的是**系统渲染实现**，HIG 规则文字未变（Materials change log 最后 2025-09-09）。新增 N3 更强扩散、N4 暗化边缘+更亮高光、N5 透明度滑块（超清↔完全着色，中间默认）、N6 无 opt-out、N7 无障碍、N8 滚动边缘效果。**Apple 不发布玻璃数值**，唯一数字是 clear 亮底 35% 黑暗化层。详 `docs/GLASS-HIG-GAP-2026-11-12.md` §7。
+- **Q3 撤销（别再改回去）**：`ViewModeToggle` 全仓仅 3 处调用、共用 `MediaBrowser.kt` 同一实现 ⇒ 各浏览页**本来就一致**；与首页 `ModeToggle`（「卡片/图库」主模式大胶囊）是**不同层级控件**。按 HIG「玻璃克制使用、只给最重要的功能元素」，顶栏次要切换保持 r295/r298 拍板的裸图标。`Ios27GlassMaterialTest` 第 4 条禁止把 backdrop 加回 `MediaBrowser.kt`。
+- **玻璃强度**：`AppPreferences.liquidGlassIntensity`(0..100, 默认 50) → `LocalLiquidGlassIntensity` / `LocalGlassIntensityChange` → `ModeToggle` 分段映射（默认档 tint 0.08/0.10 与 r450 观感一致，右端 0.34）。真 backdrop 玻璃**必须**读 `LocalLiquidGlassEnabled` 总闸，否则开关失效（r451 修的 bug）。

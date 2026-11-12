@@ -27,6 +27,16 @@ import androidx.compose.ui.unit.dp
 val LocalLiquidGlassEnabled = staticCompositionLocalOf { false }
 
 /**
+ * r451 / iOS 27：Liquid Glass 强度（0 = ultra clear，50 = 系统默认，100 = fully tinted）。
+ * 对应 iOS 27「设置 → 外观 → Liquid Glass」的透明度滑块。
+ * 只作用于控件层真玻璃（BackdropGlassSurface / ModeToggle），内容层不读它。
+ */
+val LocalLiquidGlassIntensity = staticCompositionLocalOf { 50 }
+
+/** 强度滑块的写入口，由 MainActivity 提供（写 SharedPreferences + 触发重组）。 */
+val LocalGlassIntensityChange = staticCompositionLocalOf<(Int) -> Unit> { {} }
+
+/**
  * 液态玻璃效果配置
  * 
  * 模拟 iOS 26 液态玻璃效果的视觉特征

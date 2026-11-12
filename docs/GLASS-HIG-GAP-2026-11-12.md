@@ -76,4 +76,54 @@
 - ✅ **内容层已按 C 落地**（r447 / 339 / 0.54.91）：`GlassGroupCard` 与 `glassCardSurface` 统一到 `Modifier.lqContentCardSurface()`，近实色白 0.92 + 12dp 圆角 + 极淡描边，删掉高光/亮线/折射环；统计页圆角 28/24/24/20 → 16/12/12/12。护栏 `ContentCardMaterialTest`。
 - ⏳ **G1（lensing）/ G2（运动高光）/ G3（自适应染色）未做** —— 它们属于**控件层**，下一步把 `IosLiquidGlass` 接到顶栏图标与底部胶囊时一并解决。
 - ⏳ **G5 同心圆角**：内容层已统一 12dp；控件层（胶囊 34dp 高）待定。
-- ⏳ 真机仍未装新版（停在 r425 的 324），控件层真折射的**技术前置已由 r448 探针打通**（真机验过无黑块 + backdrop 采样可行）。
+- ✅ 真机已于 **r450 装 340**、**r451 装 341** 并双主题验收；控件层真折射由 r448 探针打通、r450 落地、r451 补齐 iOS 27 材质。
+
+---
+
+## 7. iOS 27 对标排查（r451 · 2026-11-12 21:0x）
+
+> 依据（一手）：WWDC26《Discover what's next: The biggest updates from WWDC26》49:0x、Apple Newsroom 2026-09《Major updates…》、HIG《Materials》原文、`What's new in design` 2026-06-08 与 2026-09-09 更新、design-studio iOS 27 资料（reviewed 2026-11-01）。**HIG Materials 的 change log 最后停在 2025-09-09** ⇒ iOS 27 改的是系统渲染实现，规则文字未变。
+
+### 7.1 iOS 27 新增/变更条目
+
+| # | 条目 | 原文 / 要点 |
+|---|---|---|
+| N3 | **更强的内容扩散** | 「Liquid Glass now diffuses content behind it much more effectively」 |
+| N4 | **暗化边缘 + 更亮高光** | 「creates a more distinct separation by using a darkened edge with brighter specular highlights」 |
+| N5 | **透明度滑块** | 设置 → 外观 → Liquid Glass；ultra clear ↔ fully tinted，**中间为系统默认** |
+| N6 | **无 opt-out** | Xcode 27 编译后忽略 `UIDesignRequiresCompatibility`；已采用玻璃的 App **无需重编译**即获 N3/N4 |
+| N7 | 无障碍自动适配 | 降低透明度→更霜化；增强对比度→黑白+对比描边；减弱动态效果→降效果关弹性；滑块改 tint |
+| N8 | 滚动边缘效果 | 2026-06-08 Scroll views 指引更新；`.automatic` 有自己的形态，不再 soft/hard 切换 |
+| N9 | 其它 | 侧边栏延伸边缘/折射延续/图标保色；Tab bars 术语与图更新；App 图标多层玻璃；一个 prominent tab |
+| N10 | **Apple 不发布玻璃数值** | 无 blur/tint/refraction 官方值；唯一数字是 clear 变体亮底 **35% 黑暗化层** |
+| N11 | 沿用规则 | 玻璃只在功能层、内容层用标准材质；克制使用；禁 glass-on-glass；小玻璃随底下内容翻明暗；一栏仅一个着色控件 |
+
+**订正 r446 的简略说法**：此前把 iOS 27 概括为「同层次结构 + 玻璃强度旋钮」**不完整**，漏了 N3/N4。这也解释了用户「C 方案像 iOS 却没有玻璃感」——C 版删掉了高光与亮边，而 iOS 27 恰恰**加强**了高光与边缘分离。
+
+### 7.2 排查矩阵（r451 当场核对 340 / 0.54.92 源码）
+
+| 位置 | 层次 | 现状 | 判定 |
+|---|---|---|---|
+| 设置页分组 / 统计页 4 卡 | 内容层 | `lqContentCardSurface` 近实色白 0.92 + 12dp + 极淡描边 | ✅ 合 N1/N2 |
+| 确认框 / 弹层 | 浮层 | `lqSheetColor`，不接七层折射（r400 拍板） | ✅ 合 regular 语义 |
+| 首页底部 `ModeToggle` | 控件层 | r450 真 backdrop 采样 | ✅ 唯一真玻璃 |
+| 顶栏 `ActionIconButton` / `FilterDock`(3) / `FixedTagBar` / `AlbumDropTarget` / `AlbumDialogs` / `GlassBottomSheet` | 控件层 | 手写 Canvas / `AdaptiveGlass`，无背景采样 | ❌ 待铺开 |
+| `ViewModeToggle`（3 处调用） | 控件层 | r295/r298 拍板的裸图标 | ✅ 刻意不用玻璃（见 7.3） |
+| `IosLiquidGlass`（色散+菲涅尔） | — | **0 调用** | ❌ 闲置 |
+| `BatchActionBar` | 控件层 | 0.95 实色渐变底（r409 拍板刻意实底） | ❌ 撞 N8，但与既有拍板冲突，动前先问 |
+| 查看器浮层 | 浮层 | 纯黑渐变遮罩，非 clear + 35% 暗化 | ❌ 撞 N2 |
+| 无障碍 / 滚动边缘 / lensing / 自适应明暗 | — | 全仓无适配代码 | ❌ 未做 |
+
+### 7.3 Q3 撤销决定（硬性，护栏钉死）
+
+`ViewModeToggle` 全仓仅 **3 处调用**（`CollectionScreen:587`、`AlbumViewScreen:979`、`RecycleBinScreen:1114`），共用 `MediaBrowser.kt` 同一实现；`CollectionScreen` 又被 NAS 三清单与隔离区共用 ⇒ **各浏览页彼此本来就一致，不存在跨页不一致**。它与首页底部 `ModeToggle`（「卡片/图库」主模式大胶囊）是**两个不同层级、不同功能的控件**。按 N11「玻璃克制使用、只给最重要的功能元素」，主模式胶囊用玻璃 + 顶栏次要切换用裸图标**恰好合规**。
+⇒ 用户 2026-11-12 21:0x 复核后**撤销**原选的「7 页接真 backdrop 玻璃」。`Ios27GlassMaterialTest` 第 4 条断言禁止把 `BackdropGlassSurface` / `recordBackdrop` 加回 `MediaBrowser.kt`。
+
+### 7.4 r451 落地 / 未做
+
+- ✅ **N3**：`BackdropGlassSurface` 模糊 20→**26dp**（>28dp 会读成磨砂塑料）。
+- ✅ **N4**：新增 `darkEdgeColor` / `darkEdgeWidth` 暗化边缘（画在较宽外圈），内侧再压一道更亮 specular 亮边；`highlightBrush` 上缘亮度随强度走。
+- ✅ **N5**：新增 `AppPreferences.liquidGlassIntensity`(0..100，默认 50) + `LocalLiquidGlassIntensity` / `LocalGlassIntensityChange` + `TabulaTheme` provide + 实验室页复用 `StyledSlider`。分段映射保证默认档 tint 仍是 r450 验收过的 0.08/0.10，右端 0.34 = fully tinted。
+- ✅ **功能 bug**：`ModeToggle` 真玻璃此前**不读** `LocalLiquidGlassEnabled`，关掉总闸仍是真玻璃 ⇒ 已接进 `useRealBackdrop`。
+- ✅ **真机**：浅/深各一轮，滑块 UI、暗色轮廓边、磨砂透出照片、文字清晰度、FATAL/ANR 0、夜色还原均通过（详 HANDOFF 文首 r451）。
+- ⏳ **未做**：N6 无 opt-out（保留总闸是有意取舍，Android 复刻不必照搬系统强制策略）、N7 无障碍三项、N8 滚动边缘效果、N2 clear+35% 暗化、lensing 边缘折射、小玻璃随内容翻明暗、真玻璃铺到其它控件层、`IosLiquidGlass` 启用、滑块 0/100 极值观感与滚动帧率。

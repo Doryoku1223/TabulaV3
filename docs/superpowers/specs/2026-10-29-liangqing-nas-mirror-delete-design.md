@@ -8266,3 +8266,15 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **`ModeToggle`**：新增 `backdropLayer` / `backdropOrigin`；真 backdrop 模式 tint 压到 0.08（浅）/ 0.10（深）—— 染色 >0.2 就会盖成白卡，这是过去「像白卡」的机制原因；不传则退回原 `AdaptiveGlass`（兜底）。
 - **真机验收**：浅色图库页胶囊透出**模糊彩色块**（左侧蓝来自下面 QQ 缩略图）；深色为磨砂玻璃、文字清晰、边框不刺眼；卡片页因背景本身近白/近黑看着仍是白/黑玻璃（正常）。浅深各一轮无黑块无崩溃、夜色还原 `no`、FATAL/ANR 0。
 - **出货**：**340 / 0.54.92**，APK 69,668,293 B / md5 `d03c26a7c52bc8770e8ae0e7e24fb164`；GATE **1020/0/0/8**；dex 最高 **223**（`DeckGalleryGridKt`），`DeckScreenKt` **208**，PASS <255。
+
+## 451（2026-11-12）r451 / iOS 27 材质对标 + 玻璃强度滑块 + 总闸失效修复（341/0.54.93）
+
+- **四项拍板**：Q1 胶囊单点试点 / Q2 保留开关+加滑块+修失效 / **Q3 撤销**（先误选「7 页接真玻璃」，澄清两个控件后改回）/ Q4 只做试点+修开关。
+- **规范核对（一手）**：WWDC26《Discover what's next》49:0x + Apple Newsroom 2026-09 + HIG Materials。iOS 27 改的是**系统渲染实现**、规则文字未变（Materials change log 最后 2025-09-09）：N3 更强扩散、N4 暗化边缘+更亮高光、N5 透明度滑块（ultra clear↔fully tinted，中间默认）、N6 无 opt-out、N7 无障碍、N8 滚动边缘效果指引更新。**订正**此前「iOS 27 只是强度旋钮」的简略说法。
+- **排查**：已对齐=内容层去玻璃/弹层 regular/胶囊真 backdrop；没改到=总闸失效、N3/N4、N5、N7、真玻璃仅 1 处、滚动边缘效果、clear 35% 暗化、lensing、小玻璃随内容翻明暗、IosLiquidGlass 0 调用。详 `GLASS-HIG-GAP` §7。
+- **Q3 撤销依据**：`ViewModeToggle` 全仓仅 3 处调用（`CollectionScreen:587`/`AlbumViewScreen:979`/`RecycleBinScreen:1114`），共用 `MediaBrowser.kt` 同一实现 ⇒ 各页**已一致**；与首页 `ModeToggle`（卡片/图库主模式胶囊）是**不同层级控件**，HIG 要求玻璃克制使用 ⇒ 裸图标合规。护栏钉死。
+- **改动**：`BackdropGlassSurface` 模糊 20→26dp（N3）+ `darkEdgeColor`/`darkEdgeWidth` 暗边 + 更亮 specular 亮边（N4）；`ModeToggle` 读 `LocalLiquidGlassEnabled`（修失效）+ 强度分段映射（默认档 tint 0.08/0.10 与 r450 一致、右端 0.34）；新增 `AppPreferences.liquidGlassIntensity`(0..100,默认50) + `LocalLiquidGlassIntensity`/`LocalGlassIntensityChange` + `TabulaTheme` provide + 实验室页复用 `StyledSlider`。**`DeckScreen` 零改动**。
+- **护栏**：新增 `Ios27GlassMaterialTest` 4 条（总闸 / N3+N4 / 滑块全链路 / Q3 撤销）。首轮断言写死 `&& glassEnabled` 而源码换行 ⇒ 1 failed，改正则后通过。
+- **出货**：**341 / 0.54.93**，`两清-r451-iOS27材质与强度滑块-0.54.93.apk` 69,684,677 B / md5 `005c6b590c9411663739dd037821445e`；GATE **1024/0/0/8**；dex 最高 **223**（DeckGalleryGridKt）、DeckScreenKt **208**，PASS <255。
+- **真机验收（浅+深）**：用户开无线调试后装 341，`dumpsys package com.liangqing.photos` 核对 341/0.54.93；偏好总闸 `true`、强度默认 50。实验室页目视到新滑块（默认·50 / 超清 ↔ 完全着色）；浅色首页胶囊新增暗色轮廓边可见；浅/深图库页胶囊磨砂透出背后模糊照片、深色文字清晰；FATAL/ANR 0、无 `VerifyError`、夜色还原 `no`。截图 `.shots/r451_light_gallery2.png` / `r451_dark_gallery.png` / `r451_home.png`。
+- **如实留白**：滑块只验默认档 UI 与静态链路，未拖到 0/100 取极值对比；手感、`gfxinfo` 帧率、低端机降级未验。

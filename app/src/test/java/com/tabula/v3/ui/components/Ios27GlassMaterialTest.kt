@@ -1,0 +1,88 @@
+package com.tabula.v3.ui.components
+
+import java.io.File
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * r451 护栏：iOS 27 Liquid Glass 对标（N3 更强扩散 / N4 暗化边缘 + 更亮高光 /
+ * N5 强度滑块）+ 总闸失效修复 + Q3 撤销决定。
+ *
+ * 权威来源：WWDC26《Discover what's next》49:0x、Apple Newsroom 2026-09、
+ * HIG Materials（规则文字最后更新 2025-09-09，iOS 27 改的是系统渲染实现）。
+ *
+ * 这条测试防三件事：
+ * ① 有人把「暗化边缘」当成脏灰边删掉，退回 r450 的纯白亮边；
+ * ② 有人把强度滑块只接到设置页却忘了 provide / 忘了总闸；
+ * ③ 下一手 agent 看到「跨页一致性」又把玻璃加回 ViewModeToggle（Q3 已拍板撤销）。
+ */
+class Ios27GlassMaterialTest {
+
+    private fun sourceRoot(): File =
+        listOf(File("src/main/java"), File("app/src/main/java"))
+            .firstOrNull { it.isDirectory }
+            ?: throw AssertionError("找不到源码目录，测试需在 app 模块目录下运行")
+
+    private fun source(path: String): String {
+        val f = File(sourceRoot(), path)
+        assertTrue("找不到源文件 $path", f.isFile)
+        return f.readText()
+    }
+
+    @Test
+    fun `real backdrop glass obeys the master switch`() {
+        val s = source("com/tabula/v3/ui/components/ModeToggle.kt")
+        assertTrue(
+            "r451：ModeToggle 必须读 LocalLiquidGlassEnabled 并把它接进 useRealBackdrop。" +
+                "此前真玻璃只看 layer/canBlur，关掉「液态玻璃主题」胶囊仍是真玻璃，开关形同虚设",
+            s.contains("glassEnabled = LocalLiquidGlassEnabled.current") &&
+                Regex("val useRealBackdrop[\\s\\S]{0,240}glassEnabled").containsMatchIn(s)
+        )
+    }
+
+    @Test
+    fun `ios27 material keeps stronger diffusion darkened edge and brighter highlight`() {
+        val s = source("com/tabula/v3/ui/components/liquidglass/BackdropGlassSurface.kt")
+        assertTrue(
+            "N4：iOS 27 用「暗化边缘」制造分离度，不能退回 r450 的纯白亮边",
+            s.contains("darkEdgeColor: Color") && s.contains("border(width = darkEdgeWidth")
+        )
+        assertTrue(
+            "N4：暗边之后必须再压一道更亮的 specular 高光边（两层叠加才叫 iOS 27）",
+            s.indexOf("border(width = darkEdgeWidth") < s.indexOf("border(width = borderWidth")
+        )
+        assertTrue(
+            "N3：更强的内容扩散，默认模糊 26dp（>28dp 会读成磨砂塑料），别退回 20dp",
+            s.contains("blurRadius: Dp = 26.dp")
+        )
+    }
+
+    @Test
+    fun `intensity slider is wired end to end and drives control layer only`() {
+        val prefs = source("com/tabula/v3/data/preferences/AppPreferences.kt")
+        val theme = source("com/tabula/v3/ui/theme/Theme.kt")
+        val settings = source("com/tabula/v3/ui/screens/SettingsScreen.kt")
+        val toggle = source("com/tabula/v3/ui/components/ModeToggle.kt")
+
+        assertTrue("偏好里缺少 liquidGlassIntensity（滑块值重启后应保留）",
+            prefs.contains("var liquidGlassIntensity"))
+        assertTrue("TabulaTheme 未 provide 强度或写入口，设置页滑块改了不会重组",
+            theme.contains("LocalLiquidGlassIntensity provides") &&
+                theme.contains("LocalGlassIntensityChange provides"))
+        assertTrue("设置页缺少强度滑块，或滑块没跟着总闸禁用",
+            settings.contains("StyledSlider(") && settings.contains("enabled = liquidGlassLabEnabled"))
+        assertTrue("ModeToggle 未读强度 ⇒ 滑块只改数字不改观感",
+            toggle.contains("LocalLiquidGlassIntensity.current") && toggle.contains("glassMix("))
+    }
+
+    @Test
+    fun `q3 decision keeps view mode toggle as bare icon`() {
+        val s = source("com/liangqing/photos/ui/MediaBrowser.kt")
+        assertTrue(
+            "Q3 已拍板撤销：ViewModeToggle 是顶栏次要的宫格/列表切换（r295/r298 拍板裸图标），" +
+                "与首页底部 ModeToggle 主模式胶囊是两个不同层级控件；iOS 27 要求玻璃克制使用。" +
+                "不许再把 backdrop 玻璃加回来",
+            !s.contains("BackdropGlassSurface") && !s.contains("recordBackdrop")
+        )
+    }
+}

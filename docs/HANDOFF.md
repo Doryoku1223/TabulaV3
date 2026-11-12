@@ -1,6 +1,23 @@
 # 两清（LiangQing）交接文档
 
-## ✅ r450 本轮（2026-11-12 20:3x，**底部胶囊真玻璃接入成功 · 出货 340/0.54.92**）
+## ✅ r451 本轮（2026-11-12 20:5x，**iOS 27 材质对标 + 玻璃强度滑块 · 出货 341/0.54.93**）
+
+**当前真相源（当场重量）**：`versionCode = 341` / `0.54.93-liangqing`；GATE **1024/0/0/8**；dex 最高 **223**（`DeckGalleryGridKt`）、`DeckScreenKt` **208**；APK `两清-r451-iOS27材质与强度滑块-0.54.93.apk`（69,684,677 B / md5 `005c6b590c9411663739dd037821445e`）。**本段以下所有轮次（含「现在在哪（r447）」）均为历史快照，引用前当场重量。**
+
+**四项拍板**：Q1 胶囊单点试点 / Q2 保留开关+加滑块+修失效 / **Q3 撤销**（先误选「7 页接真玻璃」，澄清两个控件后改回）/ Q4 只做试点+修开关。
+
+**iOS 27 规范核对（一手来源，别再重做调研）**：WWDC26《Discover what's next》49:0x、Apple Newsroom 2026-09、HIG Materials。结论：**iOS 27 改的是系统渲染实现，HIG 规则文字未变**（Materials change log 最后 2025-09-09）。新增 N3 更强扩散「diffuses content behind it much more effectively」、N4「a darkened edge with brighter specular highlights」、N5 设置→外观透明度滑块（ultra clear↔fully tinted，中间默认）、N6 无 opt-out、N7 无障碍自动适配、N8 Scroll views 滚动边缘效果指引更新。**订正**：此前回答「iOS 27 = 同层次结构 + 强度旋钮」不完整，漏了 N3/N4 —— 这也解释了「C 方案像 iOS 却没有玻璃感」：C 删掉了高光，iOS 27 反而加强高光。
+
+**排查结果**：已对齐 = 内容层去玻璃(r447) / 弹层 regular 语义(r400) / 胶囊真 backdrop(r450)。没改到 = ① `ModeToggle` 真玻璃不读总闸（本轮已修）② N3/N4（本轮已补）③ N5 滑块（本轮已补）④ N7 无障碍 ⑤ 真玻璃仍只 1 处（顶栏 / FilterDock / 浮层仍手写 Canvas）⑥ 滚动边缘效果 ⑦ clear 变体 35% 暗化 ⑧ lensing 边缘折射 ⑨ 小玻璃随内容翻明暗 ⑩ `IosLiquidGlass` 0 调用。详 `docs/GLASS-HIG-GAP-2026-11-12.md` §7。
+
+**Q3 撤销（重要，别再改回去）**：`ViewModeToggle` 全仓仅 **3 处调用**（`CollectionScreen:587` / `AlbumViewScreen:979` / `RecycleBinScreen:1114`），共用 `MediaBrowser.kt` 同一实现 ⇒ 各页**本来就一致**；它与首页底部 `ModeToggle`（「卡片/图库」主模式大胶囊）是**两个不同层级的控件**。按 HIG「玻璃克制使用、只给最重要的功能元素」，顶栏次要切换用裸图标（r295/r298 拍板）**合规**。护栏 `Ios27GlassMaterialTest` 第 4 条钉死，不许再把 backdrop 加回 `MediaBrowser.kt`。
+
+**改动**：`BackdropGlassSurface` 模糊 20→26dp + `darkEdgeColor`/`darkEdgeWidth` 暗边 + 更亮 specular 亮边；`ModeToggle` 读总闸 + 强度分段映射（默认档 tint 0.08/0.10 与 r450 观感一致，右端 0.34 = fully tinted）；新增 `AppPreferences.liquidGlassIntensity`(0..100, 默认 50)、`LocalLiquidGlassIntensity` / `LocalGlassIntensityChange`、`TabulaTheme` provide、实验室页复用 `StyledSlider`；护栏 4 条。**`DeckScreen` 一行未动**（避开 r449 寄存器墙）。
+
+**真机验收（Xiaomi 14 / HyperOS / Android 16，浅+深各一轮，无线调试）**：装 341 成功、`dumpsys package com.liangqing.photos` 核对 **341 / 0.54.93**；偏好 `liquid_glass_lab_enabled=true`（总闸开）、`liquid_glass_intensity` 未写入 ⇒ 默认档 50 生效。① 实验室页目视到**新滑块**：「玻璃强度 / 默认·50」、滑块居中、两端「超清 / 完全着色」、说明文案正确；② 浅色首页牌堆页胶囊有**本轮新增的暗色轮廓边**（N4 生效）；③ 浅色图库页胶囊半透明磨砂、背后照片宫格模糊透出；④ 深色图库页胶囊深色磨砂玻璃、白色文字清晰、亮边不刺眼；⑤ FATAL/ANR **0**、`logcat -b crash` 无 `VerifyError`、夜色已还原 `no`。截图 `.shots/r451_light_gallery2.png` / `r451_dark_gallery.png` / `r451_home.png` / `r451_light.png`（实验室页）。
+**如实留白**：强度滑块**只验了默认档 50 的 UI 与静态链路**，未拖动到 0/100 取极值对比（观感差异未目视）；滑块手感、滚动帧率（`gfxinfo`）、低端机降级未验。下一手可补极值两档截图。
+
+## r450 上一轮（2026-11-12 20:3x，**底部胶囊真玻璃接入成功 · 出货 340/0.54.92**）
 
 **用户拍板**：打包 `DeckScreen` 参数 / 彻底重构。r449 卡在寄存器墙，这轮找到了代价最小的破法。
 
