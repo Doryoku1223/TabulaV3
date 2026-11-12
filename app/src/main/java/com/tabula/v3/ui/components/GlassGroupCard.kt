@@ -53,13 +53,13 @@ fun Modifier.glassCardSurface(isDark: Boolean, cornerRadius: Dp): Modifier {
         // r441：填充 0.26 → 0.42。背景已接近 249，0.26 只能抬 1 阶 = 看不出卡片；
         // 0.42 在灰底（216~249）上能抬 6~16 阶，玻璃板才「立」得起来。
         .background(
-            if (isDark) lqCardColor(isDark) else Color.White.copy(alpha = 0.42f),
+            if (isDark) lqCardColor(isDark) else Color.White.copy(alpha = 0.46f),
             shape
         )
         // r442：用户「边框不好看、改过头了」⇒ 1.5dp/0.92 回退到 1dp/0.72
         .border(
             width = 1.dp,
-            color = Color.White.copy(alpha = if (isDark) 0.22f else 0.72f),
+            color = Color.White.copy(alpha = if (isDark) 0.26f else 0.85f),
             shape = shape
         )
         .drawWithContent {
@@ -68,7 +68,7 @@ fun Modifier.glassCardSurface(isDark: Boolean, cornerRadius: Dp): Modifier {
             drawRect(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        Color.White.copy(alpha = if (isDark) 0.10f else 0.18f),
+                        Color.White.copy(alpha = if (isDark) 0.14f else 0.32f),
                         Color.Transparent
                     ),
                     center = Offset(w * 0.22f, h * 0.06f),
@@ -79,7 +79,7 @@ fun Modifier.glassCardSurface(isDark: Boolean, cornerRadius: Dp): Modifier {
             drawRect(
                 brush = Brush.verticalGradient(
                     colors = listOf(
-                        Color.White.copy(alpha = if (isDark) 0.18f else 0.45f),
+                        Color.White.copy(alpha = if (isDark) 0.24f else 0.62f),
                         Color.Transparent
                     ),
                     startY = 0f,
@@ -91,7 +91,7 @@ fun Modifier.glassCardSurface(isDark: Boolean, cornerRadius: Dp): Modifier {
             // 这是「像贴纸」和「像玻璃板」的分界线 —— 之前完全没有这一层。
             val inset = 1.5.dp.toPx()
             drawRoundRect(
-                color = Color.White.copy(alpha = if (isDark) 0.10f else 0.22f),
+                color = Color.White.copy(alpha = if (isDark) 0.14f else 0.30f),
                 topLeft = Offset(inset, inset),
                 size = Size(w - inset * 2, h - inset * 2),
                 cornerRadius = CornerRadius(
@@ -150,13 +150,13 @@ fun GlassGroupCard(
             .clip(shape)
             // 填充：r438 第二轮 0.20 → 0.26（用户四项全选「整体偏弱」，要更实）
             .background(
-                if (isDark) lqCardColor(isDark) else Color.White.copy(alpha = 0.42f),
+                if (isDark) lqCardColor(isDark) else Color.White.copy(alpha = 0.46f),
                 shape
             )
             // 边：r442 回退到 1dp/0.72
             .border(
                 width = 1.dp,
-                color = Color.White.copy(alpha = if (isDark) 0.22f else 0.72f),
+                color = Color.White.copy(alpha = if (isDark) 0.26f else 0.85f),
                 shape = shape
             )
             .drawWithContent {
@@ -168,7 +168,7 @@ fun GlassGroupCard(
                 drawRect(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            Color.White.copy(alpha = if (isDark) 0.10f else 0.18f),
+                            Color.White.copy(alpha = if (isDark) 0.14f else 0.32f),
                             Color.Transparent
                         ),
                         center = Offset(w * 0.22f, h * 0.06f),
@@ -179,7 +179,7 @@ fun GlassGroupCard(
                 drawRect(
                     brush = Brush.verticalGradient(
                         colors = listOf(
-                            Color.White.copy(alpha = if (isDark) 0.18f else 0.45f),
+                            Color.White.copy(alpha = if (isDark) 0.24f else 0.62f),
                             Color.Transparent
                         ),
                         startY = 0f,
@@ -190,7 +190,7 @@ fun GlassGroupCard(
                 // 内壁折射环（r438 新增）：边缘内侧 2dp 亮环，模拟玻璃厚度
                 val inset = 1.5.dp.toPx()
                 drawRoundRect(
-                    color = Color.White.copy(alpha = if (isDark) 0.10f else 0.22f),
+                    color = Color.White.copy(alpha = if (isDark) 0.14f else 0.30f),
                     topLeft = Offset(inset, inset),
                     size = Size(w - inset * 2, h - inset * 2),
                     cornerRadius = CornerRadius(
