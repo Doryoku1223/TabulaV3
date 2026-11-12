@@ -41,6 +41,7 @@ import com.tabula.v3.data.model.Album
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.util.HapticFeedback
+import com.tabula.v3.ui.components.rememberReduceMotion
 import com.tabula.v3.ui.theme.LqColor
 
 /**
@@ -112,7 +113,9 @@ private fun AlbumChip(
     // 缩放动画
     val scale by animateFloatAsState(
         targetValue = if (isPressed) 0.96f else 1f,
-        animationSpec = spring(stiffness = Spring.StiffnessMedium),
+        animationSpec = if (com.tabula.v3.ui.components.rememberReduceMotion()) {
+            androidx.compose.animation.core.snap()
+        } else spring(stiffness = Spring.StiffnessMedium),
         label = "chip_scale"
     )
 
@@ -177,7 +180,9 @@ private fun AddAlbumChip(
 
     val scale by animateFloatAsState(
         targetValue = if (isPressed) 0.96f else 1f,
-        animationSpec = spring(stiffness = Spring.StiffnessMedium),
+        animationSpec = if (com.tabula.v3.ui.components.rememberReduceMotion()) {
+            androidx.compose.animation.core.snap()
+        } else spring(stiffness = Spring.StiffnessMedium),
         label = "add_scale"
     )
 

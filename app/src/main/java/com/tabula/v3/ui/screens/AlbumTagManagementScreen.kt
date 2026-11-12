@@ -87,6 +87,7 @@ import coil.request.ImageRequest
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import com.tabula.v3.ui.components.rememberReduceMotion
 import com.tabula.v3.ui.theme.LqColor
 
 /**
@@ -1147,7 +1148,9 @@ private fun TagOrderDraggableRow(
     val isDragging = dragState.draggingId == album.id
     val shift by animateFloatAsState(
         targetValue = if (isDragging) 0f else dragState.shiftForIndex(index),
-        animationSpec = spring(
+        animationSpec = if (com.tabula.v3.ui.components.rememberReduceMotion()) {
+            androidx.compose.animation.core.snap()
+        } else spring(
             dampingRatio = Spring.DampingRatioLowBouncy,
             stiffness = Spring.StiffnessMedium
         ),

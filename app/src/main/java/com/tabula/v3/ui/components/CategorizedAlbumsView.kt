@@ -85,6 +85,7 @@ import com.tabula.v3.ui.util.itemDragReceiverString
 import com.tabula.v3.ui.util.rememberStringDragSelectState
 import com.tabula.v3.ui.util.toggleSelection
 import kotlin.math.roundToInt
+import com.tabula.v3.ui.components.rememberReduceMotion
 import com.tabula.v3.ui.theme.LqColor
 
 /**
@@ -1623,7 +1624,9 @@ private fun DraggableAlbumsGridInternal(
                                 // ???????
                                 val animatedDisplacementX by androidx.compose.animation.core.animateFloatAsState(
                                     targetValue = displacementX,
-                                    animationSpec = androidx.compose.animation.core.spring(
+                                    animationSpec = if (com.tabula.v3.ui.components.rememberReduceMotion()) {
+                                        androidx.compose.animation.core.snap()
+                                    } else androidx.compose.animation.core.spring(
                                         dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy,
                                         stiffness = androidx.compose.animation.core.Spring.StiffnessMedium
                                     ),
@@ -1631,7 +1634,9 @@ private fun DraggableAlbumsGridInternal(
                                 )
                                 val animatedDisplacementY by androidx.compose.animation.core.animateFloatAsState(
                                     targetValue = displacementY,
-                                    animationSpec = androidx.compose.animation.core.spring(
+                                    animationSpec = if (com.tabula.v3.ui.components.rememberReduceMotion()) {
+                                        androidx.compose.animation.core.snap()
+                                    } else androidx.compose.animation.core.spring(
                                         dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy,
                                         stiffness = androidx.compose.animation.core.Spring.StiffnessMedium
                                     ),

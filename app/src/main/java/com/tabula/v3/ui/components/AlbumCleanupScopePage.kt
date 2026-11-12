@@ -102,6 +102,7 @@ import com.tabula.v3.ui.util.HapticFeedback
 import java.text.SimpleDateFormat
 import java.util.Locale
 import com.tabula.v3.ui.components.lqScreenBackground
+import com.tabula.v3.ui.components.rememberReduceMotion
 import com.tabula.v3.ui.theme.LqColor
 import com.tabula.v3.ui.theme.LqRadius
 
@@ -1175,7 +1176,9 @@ private fun CircularProgressRadioButton(
             showProgress -> cleanupProgress
             else -> 0f
         },
-        animationSpec = spring(
+        animationSpec = if (com.tabula.v3.ui.components.rememberReduceMotion()) {
+            androidx.compose.animation.core.snap()
+        } else spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessLow
         ),
@@ -1185,7 +1188,9 @@ private fun CircularProgressRadioButton(
     // 选中状态的内圆动画
     val innerCircleScale by animateFloatAsState(
         targetValue = if (isSelected) 1f else 0f,
-        animationSpec = spring(
+        animationSpec = if (com.tabula.v3.ui.components.rememberReduceMotion()) {
+            androidx.compose.animation.core.snap()
+        } else spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMedium
         ),

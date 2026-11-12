@@ -8,6 +8,14 @@
 **真机验证（需用户配合）**：开发者选项动画缩放全 0 → NAS 清单勾选格子瞬时缩放。
 **G1 剩余**：~52 处 spring 分批（CategorizedAlbumsView/DeckScreen/AlbumViewScreen/转场……`rememberReduceMotion()` 已就绪）。详 spec 472。
 
+## ✅ r473 本轮（2026-11-13 凌晨，**HIG G1 全局化完成：状态动画类 spring 全接 Reduce Motion · 出货 354/0.55.6**）
+
+**当前真相源（当场重量）**：`versionCode = 354` / `0.55.6-liangqing`；GATE **1048/0/0/8**；dex 最高 **222**；APK `两清-r473-减弱动态全局化-0.55.6.apk`。**本段以下轮次均为历史快照。**
+
+**改动**（接 r472 批次，G1 完成度=状态动画类 100%）：状态动画 spring ×13 全接 `rememberReduceMotion()`（AlbumChips×2/CleanupScope×2/CategorizedAlbumsView×2/FixedTagBar/GlassGroupCard/QuickAction×2/TagManagement/AlbumView 宫格选中/Statistics 圆环）。**分诊原则**：手势跟手物理（ViewerOverlay 17/CardStack 4）不动（iOS 同语义）；转场 spring 留后续轮。
+**系统性坑（已入库）**：`} else spring(...)` 多行块 + `))` + 下一行 `label` 错位——**状态机自动修复**（平衡闭合 + 尾部 `))`→`),`），一次修 7 处。
+**真机验证**：动画缩放全 0 → ①顶栏三小块/底部胶囊瞬时 ②NAS 清单勾选瞬时 ③各页选中缩放/进度圆环瞬时。详 spec 473。
+
 ## ✅ r465 本轮（2026-11-13 凌晨，**清理轮：.shots 一次性产物 5.0G→670M · 零代码**）
 
 **用户指令含「清理无用文件（APK 旧包不删）」**⇒ `.shots`（gitignore 内临时产物）清理：实验对照 APK ×9（~620MB，bisect/实验结论已入 spec）、历史 dex dump ~3.6G（r274_dex 885M/dex 文本 ×7/各 dexchk 解包——寄存器检查一次性产物，每轮重新生成）、pull 真机 db 取证 ~48M（r453 结论已入 spec）、`bd` AAR 解包。**保留**：截图 PNG 历史证据 ×1277、spec 引用实锤截图。**例行提醒入库：dexdump/对照包类实验产物用完即删。**

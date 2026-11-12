@@ -92,6 +92,7 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.tabula.v3.ui.components.rememberReduceMotion
 import com.tabula.v3.ui.theme.LqColor
 
 /**
@@ -954,7 +955,9 @@ private fun AlbumStorageRow(
     // 进度条动画
     val animatedRatio by animateFloatAsState(
         targetValue = ratio,
-        animationSpec = spring(
+        animationSpec = if (com.tabula.v3.ui.components.rememberReduceMotion()) {
+            androidx.compose.animation.core.snap()
+        } else spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessLow
         ),

@@ -8430,3 +8430,11 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **出货** `两清-r472-减弱动态基础与首批-0.55.5.apk`（353/0.55.5）：GATE PASS **1048/0/0/8**、dex **222**。
 - **真机验证方法（需用户配合）**：开发者选项把三个动画缩放调 0 → 进任一 NAS 清单勾选照片：格子缩放**瞬时**（无弹性）；还原后弹性恢复。
 - **G1 剩余批次**：~52 处 spring 分批接（每轮一个文件簇：CategorizedAlbumsView / DeckScreen / AlbumViewScreen / 转场动画……），`rememberReduceMotion()` 已就绪。
+
+## 473（2026-11-13 凌晨）r473 / HIG G1 全局化完成：状态动画类 spring 全接 Reduce Motion，出货 354/0.55.6
+
+- **接 r472 批次**：状态动画类 spring（`animate*AsState` 内 13 处）全部接 `rememberReduceMotion()`——AlbumChips ×2 / AlbumCleanupScopePage ×2 / CategorizedAlbumsView ×2（图库 NAS 行位移）/ FixedTagBar / GlassGroupCard / QuickActionButton ×2 / AlbumTagManagementScreen / AlbumViewScreen（宫格选中缩放）/ StatisticsScreen（圆环比例）。
+- **分诊原则（写进 spec 供后续）**：ViewerOverlay(17)/CardStack(4) 等**手势跟手物理不动**（Reduce Motion 不减弱拖拽跟手，iOS 同语义）；AnimatedContent/AnimatedVisibility **transitionSpec 里的转场 spring** 后续轮（涉及页面切换结构）。
+- **系统性坑**：`} else spring(...)` 跨行块后的 `))` + 下一行 `label` 错位模式——**状态机自动修复**（找 else spring( 平衡闭合，闭合行 `))` 尾 + 下行 `label` ⇒ `))`→`),`），一次修 7 处（手工逐处不可持续）。
+- **出货** `两清-r473-减弱动态全局化-0.55.6.apk`（354/0.55.6）：GATE PASS **1048/0/0/8**、dex **222**。
+- **真机验证方法**：开发者选项动画缩放全 0 → ① 图库 tab 顶栏三小块/底部胶囊瞬时 ② NAS 清单勾选格子瞬时 ③ 各页选中缩放/进度圆环瞬时。

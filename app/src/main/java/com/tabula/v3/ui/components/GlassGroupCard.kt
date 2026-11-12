@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.tabula.v3.ui.components.rememberReduceMotion
 
 /**
  * 设置分组内所有行共享的按压状态源（r437）。
@@ -106,7 +107,9 @@ fun GlassGroupCard(
     // spring(0.5, 300)：0.5 阻尼 → 有回弹
     val progress by animateFloatAsState(
         targetValue = if (enablePress && pressed) 1f else 0f,
-        animationSpec = spring(
+        animationSpec = if (com.tabula.v3.ui.components.rememberReduceMotion()) {
+            androidx.compose.animation.core.snap()
+        } else spring(
             dampingRatio = 0.5f,
             stiffness = 300f,
             visibilityThreshold = 0.001f

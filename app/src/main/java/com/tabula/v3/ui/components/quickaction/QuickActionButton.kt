@@ -39,6 +39,7 @@ import com.tabula.v3.ui.components.FrostedGlass
 import com.tabula.v3.ui.theme.TabulaColors
 import com.tabula.v3.ui.util.HapticFeedback
 import kotlin.math.roundToInt
+import com.tabula.v3.ui.components.rememberReduceMotion
 
 /**
  * 快捷操作按钮 - 双向版本
@@ -83,12 +84,16 @@ fun QuickActionButton(
     // 动画值 - 仅在非拖动状态下使用
     val animatedX by animateFloatAsState(
         targetValue = currentX, 
-        animationSpec = spring(stiffness = Spring.StiffnessHigh),
+        animationSpec = if (com.tabula.v3.ui.components.rememberReduceMotion()) {
+            androidx.compose.animation.core.snap()
+        } else spring(stiffness = Spring.StiffnessHigh),
         label = "quickActionX"
     )
     val animatedY by animateFloatAsState(
         targetValue = currentY, 
-        animationSpec = spring(stiffness = Spring.StiffnessHigh),
+        animationSpec = if (com.tabula.v3.ui.components.rememberReduceMotion()) {
+            androidx.compose.animation.core.snap()
+        } else spring(stiffness = Spring.StiffnessHigh),
         label = "quickActionY"
     )
     

@@ -166,6 +166,7 @@ import com.tabula.v3.ui.util.HapticFeedback
 import com.tabula.v3.ui.util.ItemBounds
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import com.tabula.v3.ui.components.liquidglass.recordBackdrop
+import com.tabula.v3.ui.components.rememberReduceMotion
 import com.tabula.v3.ui.theme.LqColor
 
 /**
@@ -1556,7 +1557,9 @@ private fun PhotoGridItem(
     // 选中状态的动画
     val selectionScale by animateFloatAsState(
         targetValue = if (isSelected) 0.85f else 1f,
-        animationSpec = spring(
+        animationSpec = if (com.tabula.v3.ui.components.rememberReduceMotion()) {
+            androidx.compose.animation.core.snap()
+        } else spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessLow
         ),
