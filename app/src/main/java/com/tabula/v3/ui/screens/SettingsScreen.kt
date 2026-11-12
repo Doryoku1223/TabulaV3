@@ -2380,19 +2380,18 @@ fun SettingsGroup(
         label = "settingsGroupGlass"
     ) { glass ->
         if (glass) {
-            // 液态玻璃模式：面板材质（高光强度已在 BackdropLiquidGlassConfig.Settings 收档）
-            com.tabula.v3.ui.components.BackdropLiquidGlassSettings(
-                // r393：外阴影已收进组件本身，这里只留尺寸和圆角。
-                // r433：阴影 4dp→2dp，减少组与组之间的「浮起割裂」。
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Column {
-                    content()
-                }
+            // r436（用户拍板「完全去框」）：玻璃模式下不再画圆角面板 —— 没有填充、
+            // 没有白边框、没有外阴影。行直接落在整页渐变底上，只用段标题 + 细分隔线
+            // 区分分组（iOS 无框列表那种）。分组/顺序/行高/间距全部不变，只去掉框。
+            //
+            // 玻璃感改由两处提供：整页 `liquidGlassBackdrop` 的明度流动 + 左上光斑，
+            // 以及行内图标块的玻璃底框（`lqGlassChipColor`）。r433 的
+            // `highlightScaleOverride` 随面板一起不再用于设置页。
+            Column(modifier = Modifier.fillMaxWidth()) {
+                content()
             }
         } else {
-            // 普通模式：纯色卡片，无边框无阴影 —— 与玻璃态形成明确区分
+            // 普通模式：纯色卡片 —— 与玻璃态（无框 + 渐变底）形成明确区分
             Column(
                 modifier = Modifier
                     .fillMaxWidth()

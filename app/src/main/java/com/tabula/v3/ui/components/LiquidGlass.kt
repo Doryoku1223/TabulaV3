@@ -345,7 +345,10 @@ fun Modifier.liquidGlassBackdrop(isDark: Boolean, alpha: Float = 1f): Modifier =
     val base = if (isDark) {
         listOf(Color(0xFF0A0D14), Color(0xFF121828), Color(0xFF191C2E))
     } else {
-        listOf(Color(0xFFFFFFFF), Color(0xFFE4E7ED), Color(0xFFCDD1D9))
+        // r436（用户报「底色偏灰发脏」）：末档 CDD1D9 → DDE1E8，把最暗处提亮约 6%。
+        // 明度流动仍在（白 → DDE1E8，跨度约 13%），但不再一路压到中灰，
+        // 设置页无框列表落上去才不显脏。⚠️ 这是全局底色，13 个玻璃页会一起变干净。
+        listOf(Color(0xFFFFFFFF), Color(0xFFE9ECF1), Color(0xFFDDE1E8))
     }
     drawRect(Brush.linearGradient(base), alpha = alpha)
 
