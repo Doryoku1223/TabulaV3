@@ -235,6 +235,9 @@ fun ModeToggle(
             borderWidth = 0.8.dp,
             darkEdgeColor = Color.Black.copy(alpha = darkEdgeAlpha),  // r451 N4 暗化边缘
             darkEdgeWidth = 1.8.dp,
+            // r460 / iOS 27 N11：小玻璃随底下内容翻明暗（首绘 luma 判定翻转 tint 色相，
+            // alpha 仍走强度滑块）——牌堆照片墙明暗变化大，试点真机验证。
+            adaptiveTint = true,
             content = body
         )
     } else {

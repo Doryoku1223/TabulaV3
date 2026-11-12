@@ -8354,3 +8354,12 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **出货** `两清-r459-四瓦片封面自动更新-0.55.1.apk`（349/0.55.1）：GATE PASS **1040/0/0/8**、dex **222**。
 - **目视欠账**：真机息屏断连未验——下一手连线：扫描完成后不离开图库 tab，观察四瓦片封面是否随清单变化自动更新。
 - **附带核对**：`ThumbCache` 是内存 LruCache（App 重启即清，无磁盘陈旧问题）；封面 path 相同则缓存命中旧行为正确（第一条未变时封面本就不该变）。
+
+## 460（2026-11-13 凌晨）r460 / iOS 27 专项③：⑨ 小玻璃随内容翻明暗（N11），出货 350/0.55.2
+
+- **接 r451 gap ⑨**：`BackdropGlassSurface` 加 opt-in `adaptiveTint: Boolean = false`——首绘（LaunchedEffect）把录制层经 `CanvasDrawScope.drawLayer` 缩画进 **32×32 RGB_565 位图**求平均 luma（一次性成本），驱动面层 tint **色相翻转**：背后内容偏亮（luma>0.6）→ 深烟熏（tint 色相置黑）、偏暗（<0.3）→ 白玻璃；**alpha 沿用调用方 tint（N5 强度滑块）**——iOS 27 N5（用户设 tint 强度）与 N11（随内容翻明暗）的共存映射：滑块管强度、luma 管方向。
+- **试点**：牌堆底部 `ModeToggle` opt-in（照片墙明暗变化大，最能验证）；其它真玻璃点（ActionIconButton/FilterDock）后续逐个 opt-in。
+- **实现细节**：不用 `GraphicsLayer.toBitmap`（该版本 Unresolved）⇒ `CanvasDrawScope.draw(canvas, size=32×32) { drawLayer(layer) }` 直接缩画；delegated property 不能 smart cast ⇒ `val luma = contentLuma` 局部读取；val 不能写进 `.background()` 参数括号内（提到修饰符链前）。
+- **已知限制（如实）**：luma 只在**首绘采样一次**，滚动后内容变化不跟踪（iOS 的翻明暗是持续采样；逐帧全层重绘成本高——若真机观感需要动态跟踪，下一步用 `LaunchedEffect` + 500ms 轮询或滚动停止事件触发重算）。
+- **出货** `两清-r460-玻璃随内容翻明暗-0.55.2.apk`（350/0.55.2）：GATE PASS **1040/0/0/8**、dex **222**。
+- **目视欠账**：真机息屏断连——下一手连线验证：牌堆滑动到明/暗照片上，底部胶囊 tint 色相应翻转（首绘时点的静态判定）。

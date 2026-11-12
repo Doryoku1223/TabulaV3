@@ -82,11 +82,52 @@ fun BackdropGlassSurface(
     /** r451 / iOS 27 N4：暗化边缘 —— 与亮高光一起把玻璃与背后内容分开。 */
     darkEdgeColor: Color = Color.Black.copy(alpha = 0.22f),
     darkEdgeWidth: Dp = 1.8.dp,
+    /**
+     * r460 / iOS 27 N11「小玻璃随底下内容翻明暗」：开启后首绘采样 layer 平均亮度，
+     * **翻转 tint 的色相**（背后内容偏亮 → 深烟熏；偏暗 → 白玻璃）——玻璃在两种
+     * 内容上都可见。alpha 仍由调用方 tint/强度滑块控制（N5 与 N11 共存映射）。
+     * 采样只在首绘做一次（全层 toBitmap 缩 32×32 求 luma，成本一次性），滚动不跟踪。
+     */
+    adaptiveTint: Boolean = false,
     content: @Composable BoxScope.() -> Unit = {}
 ) {
     val density = LocalDensity.current
     val blurPx = with(density) { blurRadius.toPx() }
     val useRealBackdrop = layer != null && LiquidGlassCapability.canBlur
+
+    // r460 / N11：背后内容平均亮度（0~1；null = 未判定，用调用方 tint 原样）。
+    var contentLuma by remember { mutableStateOf<Float?>(null) }
+    androidx.compose.runtime.LaunchedEffect(layer, adaptiveTint) {
+        if (!adaptiveTint || layer == null) return@LaunchedEffect
+        val luma = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            runCatching {
+                // 全层缩到 32×32 再求 luma：Canvas.drawLayer 把录制层按比例画进小位图。
+                val small = android.graphics.Bitmap.createBitmap(32, 32, android.graphics.Bitmap.Config.RGB_565)
+                val canvas = android.graphics.Canvas(small)
+                val drawScope = androidx.compose.ui.graphics.drawscope.CanvasDrawScope()
+                val density = androidx.compose.ui.unit.Density(1f)
+                val layoutDir = androidx.compose.ui.unit.LayoutDirection.Ltr
+                drawScope.draw(
+                    density = density,
+                    layoutDirection = layoutDir,
+                    canvas = androidx.compose.ui.graphics.Canvas(canvas),
+                    size = androidx.compose.ui.geometry.Size(32f, 32f)
+                ) {
+                    drawLayer(layer)
+                }
+                var sum = 0f
+                for (y in 0 until 32) for (x in 0 until 32) {
+                    val c = small.getPixel(x, y)
+                    sum += (0.299f * android.graphics.Color.red(c) +
+                        0.587f * android.graphics.Color.green(c) +
+                        0.114f * android.graphics.Color.blue(c)) / 255f
+                }
+                small.recycle()
+                sum / (32f * 32f)
+            }.getOrNull()
+        }
+        contentLuma = luma ?: return@LaunchedEffect
+    }
 
     var origin by remember { mutableStateOf(Offset.Zero) }
 
@@ -123,11 +164,20 @@ fun BackdropGlassSurface(
         }
 
         // ── 面层：染色 + 上缘柔光 + 细边 ──
+        // r460 / N11：背后内容偏亮 → 深烟熏玻璃才可见；偏暗 → 白玻璃。
+        // alpha 沿用调用方 tint（强度滑块 N5），只翻转色相。
+        val luma = contentLuma
+        val effectiveTint = when {
+            luma == null -> tint
+            luma > 0.6f -> tint.copy(red = 0f, green = 0f, blue = 0f)
+            luma < 0.3f -> tint.copy(red = 1f, green = 1f, blue = 1f)
+            else -> tint
+        }
         Box(
             modifier = Modifier
                 .matchParentSize()
                 .clip(shape)
-                .background(tint)
+                .background(effectiveTint)
                 .then(
                     if (highlightBrush != null) Modifier.background(highlightBrush)
                     else Modifier
