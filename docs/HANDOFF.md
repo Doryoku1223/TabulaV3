@@ -24,6 +24,13 @@
 **版本事故**：r473 已占 354/0.55.6，本轮 replace 静默跳过同号 ⇒ 抬 355 修正（**replace 后必须断言生效**）。
 **目视欠账**：亮/暗照片页码清晰度、翻页跟随、视频页回退。**扩展拍板**：底部胶囊/元数据条 clear 看页码条效果后定。详 spec 473b。
 
+## ✅ r474 本轮（2026-11-13 凌晨，**⑦ clear 扩展：查看器操作胶囊 clear 化 · 出货 356/0.55.8**）
+
+**当前真相源（当场重量）**：`versionCode = 356` / `0.55.8-liangqing`；GATE **1048/0/0/8**；dex 最高 **222**；APK `两清-r474-操作胶囊clear-0.55.8.apk`。**本段以下轮次均为历史快照。**
+
+**改动**（⑦ clear 扩展第一项）：`ViewerActionPill` 加 `backdropLayer` 参数——非 null 走 `BackdropGlassSurface`（blur 12 + 黑 0.35〔N10〕+ 透明边）；null 维持深色 62% 实底。调用点传 `if (pagerOnVideo) null else viewerLayer`。Row 拆 rowModifier/pillContent 双分支共享。
+**目视欠账**：真机离线——分享胶囊 clear + 页码条 clear（r473b）一并验证。**元数据条 clear 下一轮**（SwipeableImagePage 子页，同模式）。详 spec 474。
+
 ## ✅ r465 本轮（2026-11-13 凌晨，**清理轮：.shots 一次性产物 5.0G→670M · 零代码**）
 
 **用户指令含「清理无用文件（APK 旧包不删）」**⇒ `.shots`（gitignore 内临时产物）清理：实验对照 APK ×9（~620MB，bisect/实验结论已入 spec）、历史 dex dump ~3.6G（r274_dex 885M/dex 文本 ×7/各 dexchk 解包——寄存器检查一次性产物，每轮重新生成）、pull 真机 db 取证 ~48M（r453 结论已入 spec）、`bd` AAR 解包。**保留**：截图 PNG 历史证据 ×1277、spec 引用实锤截图。**例行提醒入库：dexdump/对照包类实验产物用完即删。**

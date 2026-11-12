@@ -860,6 +860,7 @@ fun SwipeableViewerOverlay(
                         if (canShare) {
                             ViewerActionPill(
                                 icon = Icons.Outlined.Share,
+                                backdropLayer = if (pagerOnVideo) null else viewerLayer,
                                 contentDescription = "分享",
                                 onClick = {
                                     shareLocal?.let { onShare?.invoke(it) }
@@ -896,30 +897,53 @@ fun SwipeableViewerOverlay(
 internal fun ViewerActionPill(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     contentDescription: String,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    // r473b / iOS 27 ⑦ clear：传入录制层时走 clear 玻璃（blur 12dp + 黑 35% 暗化〔N10〕）；
+    // null 维持深色 62% 实底。
+    backdropLayer: androidx.compose.ui.graphics.layer.GraphicsLayer? = null
 ) {
     val context = LocalContext.current
-    Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(22.dp))
-            .background(Color(0xFF141416).copy(alpha = 0.62f))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null
-            ) {
-                HapticFeedback.lightTap(context)
-                onClick()
-            }
-            .padding(horizontal = 14.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
+    val rowModifier = Modifier
+        .clickable(
+            interactionSource = remember { MutableInteractionSource() },
+            indication = null
+        ) {
+            HapticFeedback.lightTap(context)
+            onClick()
+        }
+        .padding(horizontal = 14.dp, vertical = 9.dp)
+    val pillContent: @Composable () -> Unit = {
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
             tint = LqColor.AccentBlue,
             modifier = Modifier.size(15.dp)
         )
+    }
+    if (backdropLayer != null) {
+        // r473b / iOS 27 ⑦ clear：真 backdrop 玻璃（blur 12dp + 黑 35% 暗化〔N10〕）。
+        com.tabula.v3.ui.components.liquidglass.BackdropGlassSurface(
+            layer = backdropLayer,
+            modifier = rowModifier,
+            shape = RoundedCornerShape(22.dp),
+            blurRadius = 12.dp,
+            tint = Color.Black.copy(alpha = 0.35f),
+            borderColor = Color.Transparent,
+            darkEdgeColor = Color.Transparent,
+            darkEdgeWidth = 0.dp
+        ) {
+            pillContent()
+        }
+    } else {
+        Row(
+            modifier = rowModifier
+                .clip(RoundedCornerShape(22.dp))
+                .background(Color(0xFF141416).copy(alpha = 0.62f)),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            pillContent()
+        }
     }
 }
 
