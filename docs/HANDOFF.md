@@ -1,27 +1,29 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 r400 切换快照（2026-11-11 22:5x 更新 · **r401 增补 2026-11-12 01:1x：见文末「r401 本轮」段——🔴 模拟器跑 316+ 必杀 qemu**）
+## 🚨 r430 切换快照（2026-11-12 早上更新 · 下一手先读本段 + 下方 r401–r430 速记行）
 
 > **r401–r430 速记（下一手必读，历史轮详情全在 §13 与 spec 401–430；**调参速查 GLASS-TUNING-CHEATSHEET.md、验收清单 VERIFY-324.md**）**：**出货**：**326/0.54.78 = `两清-r430-POC紧急下架-0.54.78.apk`（GATE PASS 1018/0/0/8、dex 243）**——r410-r421 十二轮玻璃专项（**真机 8 项验收 PASS** r426）+ r421 守卫清理；**🔴 r427-r429 的玻璃库 POC 卡（Kyant0/Backdrop 1.0.4）已紧急下架——用户报「打开玻璃主题闪退」，头号嫌疑=PocDemo 的 drawBackdrop/rememberLayerBackdrop 真机首渲染崩（未抓到栈）**；GlassLibraryPoc.kt 文件与依赖保留待查（定位路径：真机抓 FATAL 栈 / 独立 demo Activity 最小复现）。**等用户**：① 装 326 恢复（玻璃开关正常，r410-r421 效果全在）；② 可选：重开无线调试发端口 → 抓闪退栈定位库问题。**🔴 模拟器崩溃根因（r415 模块级）**：libGLESv2.dll 堆上执行（minidump 实锤）——emulator bug 37.2.13 照崩，**修复前模拟器目视不可用别再 launch**；可行=宿主重启（ASLR）/报 Google issuetracker。**Compose 寄存器教训（r428）**：dex 红线解除=AlbumContentView 双抽取 256→243；抽低频 if 块不省寄存器、抽常驻大块才有效。**🔴 渲染库教训（r430 新增）：引入渲染库必须先真机最小验证再挂进页面**——POC 直接挂实验室页=把未验证代码推进主路径。其它坑：lqScreenBackground 是 Composable 函数不能链式调；扩展函数裸调要 `Modifier.xxx`；blur 名冲突须 `this.blur`；`install -r -d` 才能降级装；下「漏接」结论前先读实现（r409）；真机无线 adb 端口随息屏刷新。已定案：须知页受 A9 保护不动玻璃；BatchActionBar 刻意实底；「重新扫描」黄按钮维持品牌色；实验室黄开关=EyeGold 55% 设计（r409）；**Glassmorphism.kt/LiquidGlassV2.kt 非死代码不许删**（FixedTagBar 用 AdaptiveGlass）。
 
 > ⚠️ **历史块声明（r400）**：本文档正文里 `§0.1 现在在哪(297)` / `§0.2-B 真机 293` / `§8 R380 队列` / `§12 复测清单` / `> ## 🚨 切换 agent 交接快照（r379…）` 整块等 **r379/r380 时代的段落全部只当历史读**——里面的「真机 293 / 需补装 297 / 297·0.54.49」都已作废。**当前状态一律以本页上方「🚨 r400 切换快照」＋下方「换手第一屏（已按 r400 刷新）」＋ §13 顶部 r400 段为准**（真机 316、最新包 0.54.68、GATE 1018）。r379 原文已归档：`docs/HANDOFF-存档-2026-11-11-r379.md`。⚠️ 下文「r399 本轮」「r398 本轮」「r397 本轮」「r396 本轮」段是历史轮次记录，其队列已被本页「下一手优先级」取代。
 
-### 现在在哪（r400 当场重量）
-- **版本**：`versionCode = 316` / `versionName = "0.54.68-liangqing"`（`aapt2 dump badging` + 真机 `dumpsys package` 双核对）。
-- **最新包**：`两清-r400-确认框归一LqConfirmDialog-0.54.68.apk`（**69,537,181 B**，md5 **`3fb44d7f5b4814f4de33a633bb7bfaee`**）。旧包按规矩全部保留。
-- **HEAD / spec**：`fc4377b`(r400)、`git status` 干净、spec 已到**第 400 条**（最近三条：398 圆点 / 399 弹层目视 / 400 确认框归一）。
-- **真机**：Xiaomi 14 / Android 16 / **1200×2670 / density 480**，装 **316**；无线调试端点 `192.168.6.189:34119`；夜色 `no`、FATAL/ANR 0。
-- **门禁**：r400 全量 `--rerun-tasks` **PASS / 1018/0/0/8**（较 r398 的 1014 **+4**，即新增 `LqConfirmDialogOnlyTest` 四条断言）；dex 最高 **`AlbumViewScreenKt` 241**（PASS <255，较 r400 改动前的 244 降 3），`DeckScreenKt` 235、`CollectionScreenKt` 208、`RecycleBinScreenKt` 150。
+### 现在在哪（r430 当场重量 · 2026-11-12 早上）
+- **版本**：`versionCode = 326` / `versionName = "0.54.78-liangqing"`（gate.sh 包内输出核对）。
+- **最新包**：`两清-r430-POC紧急下架-0.54.78.apk`。旧包按规矩全部保留。
+- **HEAD / spec**：`53654b1`(r430)、`git status` 干净、spec 已到**第 430 条**（最近：428 dex 双抽取 / 429 POC 守卫 / 430 紧急下架）。
+- **真机**：Xiaomi 14 / Android 16 / **1200×2670 / density 480**，上一次装机 = r425 debug 通透终版（324/0.54.76 debug）；**326 未装机**（无线调试息屏即断，端口要用户现报）；主题被我验收时切成**深色未还原**（App 内设置 → 主题模式 → 跟随系统，一键可回）。
+- **门禁**：r430 全量 **PASS / 1018/0/0/8**；dex 最高 **243**（`DeckGalleryGridKt`；r428 从 AlbumContentView 256 双抽取压回），`DeckScreenKt` 239、`CollectionScreenKt` 223、`RecycleBinScreenKt` 158。
+- **玻璃专项状态**：r410–r421 十二轮（设置页通透/列表筛选 Dock/穿透修复/清空按钮玻璃化/深色胶囊 ×2）**真机 8 项验收 PASS（r426）**；r427–r429 玻璃库 POC（Kyant0/Backdrop 1.0.4）**已紧急下架**（用户报开玻璃闪退，未抓到栈），依赖与 `GlassLibraryPoc.kt` 保留待查。
 - **无线调试坑**：mDNS 端点每次重连都变（本会话见过 45839 / 46457 / 42633 / 34119）；`adb mdns services` 自动连上的名字带空格 `(2)` ⇒ `-s` 会被 PowerShell 拆词，必须显式 `adb connect IP:port` 拿标准 serial；**连接与后续命令要在同一次执行里**（PowerShell 每次调用都会重启 adb daemon）；`adb install` 也必须带 `-s`（多设备条目时报错只写 stderr，会误判成「装成功但版本没变」）。
 
 ### 接手三步（30 秒，别跳）
 1. `git pull` + 用**同一个仓库目录**打开任务（WorkBuddy 会话按 cwd 登记上下文，换目录就读不到本项目 skill 与记忆）；先读 `.workbuddy/skills/liangqing-dev/SKILL.md`（硬规矩 / 轻量五步 / 常驻工具）。
-2. **当场重量**：`git log -1`、`aapt2 dump badging` 最新 APK、`grep versionCode app/build.gradle.kts`、`grep -c '^## 400' docs/superpowers/specs/*.md`。本文所有数字都是快照，引用前先重量（§10 第 16 条）。
-3. 需要真机时：`adb mdns services` 现取端点 → `adb connect IP:port` → **同一次执行内**完成取证（`python .shots/r397_seq.py` 是临时脚本，不入库，按需重写）。然后按下面「下一手队列」推进。
+2. **当场重量**：`git log -1`、`aapt2 dump badging` 最新 APK、`grep versionCode app/build.gradle.kts`、`grep -c '^## 430' docs/superpowers/specs/*.md`。本文所有数字都是快照，引用前先重量（§10 第 16 条）。
+3. 需要真机时：`adb mdns services` 现取端点 → `adb connect IP:port` → **同一次执行内**完成取证（连接与取证要在一个命令块里，无线 adb 端口随息屏刷新）。然后按下面「下一手优先级」推进。
 
-### ⚠️ 交接时最大的两个坑
-1. ✅ **r395 已补齐 commit**：原 `ae7d671`(r379) 之后 32 项改动按「代码 / 文档」两笔提交（按轮次拆会让第一笔无法编译，原因见 spec 395）。
-2. ✅ **r395 已补 spec 380–395**（15 轮实现记录 + 1 条本轮）。⚠️ r380–r387 原会话未留逐轮文档 ⇒ 按 APK 名 + 最终 `git diff` 概述并标注「细节未留文档」，别当成完整实现记录。
+### ⚠️ 交接时最大的三个坑
+1. **🔴 模拟器目视不可用**（r415 模块级定位）：两清玻璃 GL 命令流 → gfxstream → **host libGLESv2.dll 堆上执行**（0xc0000005，minidump 实锤，dump 4 个最早 11-09；栈链 libGLESv2→kernel32→ntdll）——emulator bug，37.2.12→**37.2.13 升级照崩**；Vulkan/后端切换/快照/预热/渐变/blur 全排除（r402/r403）。**修复前别再盲目 launch 两清**（每实例 ~5 分钟且 install 可能不落盘）；可行=宿主重启（ASLR 换布局）/报 Google issuetracker；**玻璃验收一律走真机**（r426 已跑通全程）。
+2. **🔴 玻璃库 POC 闪退未定位**（r430）：Kyant0/Backdrop 1.0.4 的 `drawBackdrop`/`rememberLayerBackdrop` 用户真机首渲染崩（未抓到栈），POC 卡已下架止血；`GlassLibraryPoc.kt` 与依赖保留——下一手若继续库路线，先真机连线抓 FATAL 栈或独立 demo Activity 最小复现；**放弃则移除依赖回 324 形态**。
+3. **Compose 寄存器红线（255）**：引入依赖会推高 dex 寄存器（r427 +15）——解法=抽**常驻大块**成私有 Composable（r428：抽低频 if 块不省寄存器、抽常驻大块才有效；`} else {` 行易被替换重复）。
 
 ### 近期主线（r380–r400：液态玻璃重做 → LIVE 圆点 → 确认框归一）
 - **r396 LIVE 小圆点回右下角**：三处 `LivePhotoMiniBadge` 从 `TopStart` 改 `BottomEnd`（`ImageCard` / `AlbumViewScreen` / `RecycleBinScreen`），撤销 r388 的 HDR 让位 padding（28→8 / 26→6dp）。**r388 那条「统一到左上角」已被 r396 推翻，别再照它改**。
@@ -58,17 +60,16 @@
 - 🔴 **r399 发现已销**：同类确认框两套视觉体系 → r400 已归一（见上条）。附带结论：弹层**不接** `PhysicalLiquidGlass` 七层质感（r400 拍板）——背后是 70% 黑遮罩，无内容可采，加高光只会让小卡片显脏、吃掉文字对比度。
 - ⚠️ **仍未目视**：牌堆选择模式「圆点 + 勾选圈并存」未单独取证（r396 已在相册宫格验过）；`AlbumSelectionSheet`（牌堆加入图集时那个 `ModalBottomSheet`，`DeckScreen.kt:1461`）本轮验的是相册侧的「移动到图集」面板，两者是不同组件。
 
-### 下一手优先级（r400 更新）
+### 下一手优先级（r430 更新）
 
-**r400 本轮（2026-11-11 22:5x，确认框归一，316/0.54.68）**：承接 r399 的目视发现。两问拍板全选推荐——**抽 `LqConfirmDialog` 两处共用** / 弹层**保持现状不接玻璃**。落地：新建 `ui/components/LqConfirmDialog.kt`（实现从 `RecycleBinScreen` 搬出）、回收站 3 处 + 相册 2 处 + 整理范围页 1 处全部改调；删掉 Material `AlertDialog` 与旧 `TabulaDialog`；新增 `LqConfirmDialogOnlyTest` 四条断言。GATE **1018/0/0/8**、dex 241、真机浅深实测两处确认框几何完全同构、回收站无回归、夜色还原 `no`、FATAL/ANR 0。详 spec 400。
+**r430 本轮（2026-11-12 早上，紧急止血，326/0.54.78）**：用户报「打开液态玻璃主题 APP 闪退」（325 上）⇒ 头号嫌疑 = r427 新挂的玻璃库 POC 卡（Kyant0/Backdrop `drawBackdrop`/`rememberLayerBackdrop` 真机首渲染崩，未抓到栈）⇒ POC 卡从 LabScreen 下架止血，`GlassLibraryPoc.kt` 文件与依赖保留待查。出货 326：GATE PASS **1018/0/0/8**、dex **243**，玻璃开关恢复。详 spec 430。
 
-**下一手队列（r401 重排，别塞进一轮）**：
-0. 🔴 **模拟器崩溃 bisect（阻塞「模拟器测试」总目标）**：`git checkout ae7d671`（r379 玻璃重做前）编对照包 → 模拟器 launch 对照 316 → 崩=环境（重建 AVD 需用户拍板）；稳=玻璃改动引入 → 在 r380–r394 间二分（每轮 ~5 分钟，spec 401 有完整排除清单：镜像/Vulkan/锁文件/预热/快照均已排除）。
-1. **清空按钮玻璃化验证出货**（r401 已写好未验证）：改动在 `RecycleBinScreen.kt`（白玻璃+细边+红字）；真机或攻破模拟器后截图浅深 → lq_ship 出包。
-2. ~~实验室页开关玻璃化~~ ✅ **r409 勘误销账**（`SettingsSwitchItem` 已接 `lqGlassSwitchColors(EyeGold)`，黄轨道=主题色 55% 是 r394 设计正常渲染，r401 误判撤销）；仅剩「重新扫描」黄实心大按钮是否玻璃化（主 CTA 倾向维持品牌色，待拍板）。
-3. `AlbumSelectionSheet`（牌堆加入图集面板）单独目视（真机）。
-4. 回收站顶栏 4 图标无玻璃底座 vs 牌堆玻璃 chip 的跨页不一致——核对设计意图，先问。
-5. A3 重出牌堆混排三案效果图（长期搁置）；补验池继续挂账（r360 点段直达 / r361 跨年份多选 / r358 P1-4 真删 / 真人拖选 / B13 体感）。
+**下一手队列（r430 重排，别塞进一轮）**：
+1. **玻璃库闪退定位（若继续库路线）**：真机连线复现抓 FATAL 栈（`adb logcat -s AndroidRuntime`）或独立 demo Activity 最小复现——判「参数可修」vs「库与 HyperOS/Android 16 不兼容」；**放弃则移除 `io.github.kyant0:backdrop` 依赖 + 删 GlassLibraryPoc.kt，回 324 形态**。
+2. **玻璃打磨续收**（手写版已真机验收）：设置页通透参数微调入口在 `GLASS-TUNING-CHEATSHEET.md`；「透太多」回调档=fill 0.10–0.12。
+3. **r412 四项真机复验**（月历下钻/批量完成页/chips/首启页——低频路径，r426 未覆盖）。
+4. **补验池**：A3 重出牌堆混排三案效果图（长期搁置）；r360 点段直达 / r361 跨年份多选 / r358 P1-4 真删 / 真人拖选 / B13 体感。
+5. **用户手机留尾**：主题被我验收时切成深色未还原（App 内 → 主题模式 → 跟随系统）。
 
 **r399 本轮（2026-11-11 22:2x，真机弹层目视 / 零代码零版本，历史）**：四问拍板全选推荐——三处弹窗首次目视 / 只点开绝不确认 / 玻璃化续收排下一轮 / 补验池继续挂账。取到回收站清空确认、相册删除确认、移动到图集面板的浅+深共 6 张证据；事后回收站仍 89 项；**新发现同类确认框两套视觉体系**（r400 已修）。详 spec 399。
 
@@ -116,7 +117,7 @@ NAS 凭据不入仓库/日志（别 cat `shared_prefs/liangqing-nas.xml`）；�
 > **📄 换手速览（历史，只当索引）**：`docs/handoff-20261108-0631.md`（r271–r273）、`docs/handoff-20261108-0744.md`（r275）—— 两份的「当前事实」都已过时，别从那里取数字。**`docs/HANDOFF.md` 是唯一真相源。**
 > ## 🚨 切换 agent 交接快照（**r379 收尾后更新，2026-11-11**，下一手先读这段）
 
-> - **当前**：`297 / 0.54.49-liangqing`、GATE **1012/0/0/8**、spec **第 379 条**、dex 最高 **243**、模拟器装 **297**、**真机当前未连（上次装 293，需补装 297）**、主题 `LIGHT`、顶部显示模式已还原「日期」。最新包 **`两清-r379-两页顶栏归一20dp-0.54.49.apk`**（69,504,409 B，md5 `b346e543e9845e749bc2380bdc3adfab`）。HEAD 用 `git log -1` 现取（轻量五步不回填 HEAD 号）。定时任务 automation-11ac96ac **已 08:30 自停（paused）**。
+> - **【r430 历史标记：本块全过时】当前（r379 时点）**：`297 / 0.54.49-liangqing`、GATE **1012/0/0/8**、spec **第 379 条**、dex 最高 **243**、模拟器装 **297**、**真机当前未连（上次装 293，需补装 297）**、主题 `LIGHT`、顶部显示模式已还原「日期」。最新包 **`两清-r379-两页顶栏归一20dp-0.54.49.apk`**（69,504,409 B，md5 `b346e543e9845e749bc2380bdc3adfab`）。HEAD 用 `git log -1` 现取（轻量五步不回填 HEAD 号）。定时任务 automation-11ac96ac **已 08:30 自停（paused）**。
 >
 > ### ✅ 已完成（r362–r379；版本 294→297）
 > - ✅ **r379（本轮）B8 实现轮：①③ 落地 + 两页顶栏归一 20dp**：用户三拍板——**两页都归一到 20dp 基准**（否掉效果图的 22.1/22.1）／**选择模式不跟着右移**／**图库选择模式本轮一并修到 20dp**。`PageInsets` +13 常量、`DeckGalleryGrid` 顶栏横向 padding 下放到两个分支、`TopBar` INDEX/DATE 各加 bearing offset、`CategorizedAlbumsView` NAS 刷新钮 `offset(+8.76dp)`。**双主题逐像素实测**：图库墨迹左 22.10→**19.81dp**、设置距右 32.38→**19.81dp**、卡片 DATE 左 21.33→**20.19dp**、选择模式 Close 37.33→**20.19dp** / 操作 35.05→**19.81dp**（三态恒定）、NAS 刷新 25.90→**17.14dp** 与同帧「6 个图集」**同线 1034px**。TDD +13 ⇒ GATE **1012/0/0/8**。⚠️ **已知残差**：INDEX 模式 19.05–21.33dp（数字 bearing 1.333–3.619dp 不等，单固定 offset 不可能全精确；改前抖动同样 6px，只是基线错了）；图集清理模式左文字**有意不 offset**（任意图集名无固定 bearing）；所有 bearing 常量随字体变，**真机 MiSans 需重量**。
@@ -129,7 +130,7 @@ NAS 凭据不入仓库/日志（别 cat `shared_prefs/liangqing-nas.xml`）；�
 > - **历史（r311–r361）**：A9 深色主题、通知常驻行、重新看引导、U2 两刀（r347/r349）、滚动条闸门（r350/r351）、B13 实况修复（r354）、StagedDelete（r358）、§0.4 #7 存储占用（r360）、#9 年份筛选（r361）；拖选四连修（r333–r339）；B11 宫格组头（r320）；详见 `docs/HANDOFF-存档-2026-11-09.md` 与 `-存档-2026-11-11.md`。
 >
 > ### ⬜ 未完成（下一手队列，**别塞进一轮**）
-> 1. **真机复测（需用户在电脑前，现在是唯一硬前置）**：真机装 293 落后 4 个版本 ⇒ **先补装 297（`两清-r379-两页顶栏归一20dp-0.54.49.apk`）**；复测清单 **16 项（第 11/12 已作废 ⇒ 14 项有效）**（§「🌅 复测清单」）仍未过——含第 7/9 项真人拖选/边缘续滚/首拖（adb 手势局限，只有真人能验）、第 8 项实况日常体感、第 1 项真机删除链路（红线）、B1 真机深色主题、第 14 项 r377 差量刷新、**第 15 项 r379 顶栏归一（真机 MiSans 字形 bearing 与模拟器不同，必须重量，别照抄 19.81dp）**。
+> 1. **真机复测（需用户在电脑前）**：**先补装 326（`两清-r430-POC紧急下架-0.54.78.apk`，含 r410-r421 全部玻璃专项——其中 8 项已在 r426 真机验收 PASS）**；复测清单 **16 项（第 11/12 已作废 ⇒ 14 项有效）**（§「🌅 复测清单」）仍未过——含第 7/9 项真人拖选/边缘续滚/首拖（adb 手势局限，只有真人能验）、第 8 项实况日常体感、第 1 项真机删除链路（红线）、B1 真机深色主题、第 14 项 r377 差量刷新、**第 15 项 r379 顶栏归一（真机 MiSans 字形 bearing 与模拟器不同，必须重量，别照抄 19.81dp）**。
 > 2. **🙋 A3 牌堆混排（唯一剩下的拍板项）**：A/B/C 三案原文已失传 ⇒ 要拍板得先重出效果图。不影响功能，可长期搁置。
 > 3. **U2 已收口（不销账）**：三轮诊断 + 两刀已把业务侧排除干净；「仅冷启动首次进页的一次性 draw 尖峰（147–304ms）」记为**已知限制**；r357 A/B 已证伪「首屏缩略图降载」。别再开这一项。
 > 4. **其余待修/待验**：B7（需授权）、第 7/9 项真人拖选、B13 日常体感、r308 残留 4/16px、r358 P1-4 真删行为（真机手动）。
@@ -539,8 +540,8 @@ MSYS_NO_PATHCONV=1 "$ADB" -s <serial> shell "am force-stop com.liangqing.photos;
 
 ## 4. 版本与产物
 
-- **当前（r400 出货）**：`versionCode = 316` / `versionName = "0.54.68-liangqing"` · 最新包 `两清-r400-确认框归一LqConfirmDialog-0.54.68.apk`（69,537,181 B，md5 `3fb44d7f5b4814f4de33a633bb7bfaee`）· GATE **1018/0/0/8** · spec 第 400 条 · dex 最高 `AlbumViewScreenKt` 241。**r397 / r399 为纯目视轮**（零代码 / 零版本 / 零 APK）。⚠️ 下方 r379 时代的 297/0.54.49 条目均为历史。
-- ~~历史 297~~：`versionCode = 297`，`versionName = "0.54.49-liangqing"`（r146 起包内版本与文件名重新对上，见 3.1）· `两清-r379-两页顶栏归一20dp-0.54.49.apk`（69,504,409 B，md5 `b346e543e9845e749bc2380bdc3adfab`）
+- **当前（r430 出货）**：`versionCode = 326` / `versionName = "0.54.78-liangqing"` · 最新包 `两清-r430-POC紧急下架-0.54.78.apk` · GATE **1018/0/0/8** · spec 第 430 条 · dex 最高 243（`DeckGalleryGridKt`）。**r410–r421 玻璃专项十二轮（真机 8 项验收 PASS r426）+ r427-r429 玻璃库 POC（已下架止血，r430）**。出货链：317（r410）→ 318（r412）→ 319（r413）→ 320（r414）→ 321（r416）→ 322（r417）→ 323（r418）→ 324（r421）→ 325（r428/r429，玻璃库 POC，闪退已下架）→ **326（r430 现行）**。⚠️ 下方 r400/r379 时代的条目均为历史。
+- ~~历史 316（r400）~~：`两清-r400-确认框归一LqConfirmDialog-0.54.68.apk`（69,537,181 B，md5 `3fb44d7f5b4814f4de33a633bb7bfaee`）。
 
 - ✅ **r379 已于 2026-11-11 出货**：`两清-r379-两页顶栏归一20dp-0.54.49.apk`（69,504,409 B，spec 379）· **B8 ①③ 实现轮**：用户三拍板（两页都归一 20dp／选择模式不跟着移／选择模式本轮一并修到 20dp）⇒ `PageInsets` +13 常量、`DeckGalleryGrid` 顶栏 padding 下放两分支、`TopBar` INDEX/DATE bearing offset、NAS 刷新钮 +8.76dp；`lq_probe.py` 增 `--ink any`；TDD +13 ⇒ GATE **1012/0/0/8**、dex 243 不变；双主题逐像素实测通过；未抬版本
 - ✅ **r378（docs only，未出货）**：B8 交互效果图 `docs/b8-deck-topbar-sectionheader-prototype-2026-11-11.html`；⚠️ 其 ①A「end 9.7dp / 两端 22.1dp」口径**已被 r379 拍板推翻**，只当历史提案；当场墨迹实测推翻 A-7 审计旧值（22.1/32.4/Δ10.3、③Δ9.2）仍成立。spec 378
