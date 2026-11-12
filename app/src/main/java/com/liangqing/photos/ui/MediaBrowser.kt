@@ -252,6 +252,10 @@ fun MediaBrowser(
         onRefresh = { onRefresh?.invoke() },
         modifier = modifier
     ) {
+    // r479：调用方 modifier 只透传上面一处（weight 等单节点语义）。
+    // 内部网格/列表绝不能再复用它——r458 起调用方 modifier 可能带玻璃 backdrop 的
+    // 内容录制层，同实例挂父子两个节点 = 同一 GraphicsLayer 嵌套录制，真机进清单页即
+    // IllegalStateException: Recording currently in progress（r479 真机实锤）。
     when (mode) {
         MediaViewMode.GRID -> {
             LazyVerticalGrid(
@@ -263,7 +267,7 @@ fun MediaBrowser(
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
                 state = gridState,
-                modifier = modifier
+                modifier = Modifier
                     .fillMaxSize()
                     .pointerInput(Unit) {
                         detectPinchToZoom { scale ->
@@ -423,7 +427,8 @@ fun MediaBrowser(
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 state = listState,
-                modifier = modifier
+                // r479：同上——调用方 modifier 已透传 PullRefreshGrid，此处不能再复用。
+                modifier = Modifier
                     .fillMaxSize()
                     .pointerInput(Unit) {
                         val viewportHeight = size.height.toFloat()

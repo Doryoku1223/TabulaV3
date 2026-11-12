@@ -1,6 +1,17 @@
 # 两清（LiangQing）交接文档
 
-## ✅ r472 本轮（2026-11-13 凌晨，**HIG G1 第一批：Reduce Motion 基础设施 + MediaBrowser 首接 · 出货 353/0.55.5**）
+## 🔴✅ r479 本轮（2026-11-13 早 07:0x，**真机在线验收轮：抓到出货级崩溃并修复 · 出货 357/0.55.9**）
+
+**当前真相源（当场重量）**：`versionCode = 357` / `0.55.9-liangqing`；GATE **1048/0/0/8**；dex 最高 **222**（`DeckGalleryGridKt`；DeckScreenKt 208 / CollectionScreenKt 211 / AlbumViewScreenKt 209，红线 PASS）；APK `两清-r479-清单页真机崩溃修复-0.55.9.apk`（69,733,829 B / md5 `953d32407ee1484efd65d9417c5f502f`）；**真机已装 0.55.9**。**本段以下轮次均为历史快照。**
+
+**🔴 出货级崩溃（347~356 全带雷）**：点图库 → NAS 清单四瓦片进集合页即闪退 `IllegalStateException: Recording currently in progress`（`RenderNode.beginRecording` 重入）。**根因**：`MediaBrowser.kt` 把调用方传入的 `modifier` **三处复用**（`PullRefreshGrid` 外层 253 + `LazyVerticalGrid` 266 + `LazyColumn` 426）——r458 起该 modifier 带 `recordBackdrop(contentLayer)`，**同实例挂父子两节点 = 同一 GraphicsLayer 嵌套录制**。此前真机从未打开过清单集合页所以一直没暴露。**修法 ×2**：① modifier 单点透传（内部网格/列表改 `Modifier` 起头，注释 r479）；② `BackdropRecorder.recordBackdrop` 加 **ThreadLocal 重入守卫**（同 layer 嵌套时内层跳过录制直绘——防御层，未来调用方再犯也不崩）。
+**⚠️ 与玻璃库旧案同源**：Kyant0/Backdrop 官方 FAQ 的自引用循环（下方 r446 段）就是这个类问题——**自研 recordBackdrop 同样会踩**，守卫补上了这个洞。**新调用点必查**：`recordBackdrop` 的 modifier 只许挂一个节点。
+
+**真机 18 项验收（r479 修复版跑完，小米 14 / 无线 adb mDNS 自动连接，详 `docs/VERIFY-352.md` 验收结果表）**：#1-5/7-9/12-14/16 ✅（**#2 筛选面板真玻璃最佳实证**：背后宫格内容透过 blur 清晰可见；闪变复核两帧全干净；滑块超清·1 可达后已还原 50）；#6 暗→白翻转（牌堆无深色样本）/#17 亮照分享胶囊/#18 视频页回退 留日常；#11 减弱动态代码侧护栏已钉、真机留用户（改系统设置+杀进程成本大于收益）。
+**顺手闭环**：设置页「主题模式=跟随系统」（**r426 留尾还原完成**）；隔离区灰封面遗留仍在（r457 留尾未动）。
+**真机连接备忘**：`adb kill-server → start-server → mdns services` 拿到新端口后 **mDNS 服务名直连**（`adb devices` 里出现 `adb-xxx._adb-tls-connect._tcp device` 即在线），旧 mDNS 缓存端口会 connection refused。
+
+## ✅ r472 上一批（2026-11-13 凌晨，**HIG G1 第一批：Reduce Motion 基础设施 + MediaBrowser 首接 · 出货 353/0.55.5**）
 
 **当前真相源（当场重量）**：`versionCode = 353` / `0.55.5-liangqing`；GATE **1048/0/0/8**；dex 最高 **222**；APK `两清-r472-减弱动态基础与首批-0.55.5.apk`。**本段以下轮次均为历史快照。**
 
@@ -1238,6 +1249,7 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 
 | # | 事项 | 说明 / 前置条件 |
 |---|---|---|
+| **R479 ✅（真机验收轮）** | **出货级崩溃修复 + 352 批次 18 项真机验收** | ✅ **r479**：真机在线跑 VERIFY-352 清单，第一项就抓到**点 NAS 清单四瓦片进集合页即闪退**（`Recording currently in progress`）——根因=`MediaBrowser` 调用方 modifier **三处复用**，r458 起 modifier 带 `recordBackdrop` ⇒ 同一 GraphicsLayer 嵌套录制（347~356 全带雷，与玻璃库旧案自引用循环同源）；修=modifier 单点透传 + `recordBackdrop` ThreadLocal 重入守卫；**出货 357/0.55.9**（GATE 1048/0/0/8、dex 222、红线 PASS），**真机已装**。验收 #1-5/7-9/12-14/16 ✅（#2 筛选面板真玻璃最佳实证；闪变复核干净；滑块极值可达已还原 50）；#6/#17/#18 留日常，#11 代码侧已钉；**主题模式=跟随系统（r426 留尾闭环）**。详 `docs/VERIFY-352.md` 验收结果表 |
 | **R457/R459 ✅（用户报障 ×2）** | **NAS 缩略图闪变 + 四瓦片封面不更新** | ✅ **r457**：隔离区/NAS 四格瓦片缩略图「上半张+下半黑」闪变修复（loadImageThumbnail 两级加载撤除 → 单级完整图，对齐 NasDeckCard 先例；**真机验证**：隔离区 2654 项快速 fling 无闪变 ✓）+ r459 四瓦片封面自动更新（根因=refreshQuarantineCount 唯一调用点带条件，图库 tab 长驻同步后永不更新 → VM 扫描收尾自动刷新）；**待定位**：隔离区瓦片灰封面（firstOrNull 与页内第一格不同图，疑排序缓存时点）；出货 347/0.54.99 → 349/0.55.1 |
 | **R456–R462 ✅（iOS 27 玻璃专项六轮）** | **①顶栏真玻璃 ②FilterDock×3 真玻璃 ③⑨翻明暗 ④N7③减弱动态 ⑤⑦clear 设计** | ✅ **出货链 346（r456 顶栏真玻璃）→ 348（r458 FilterDock×3）→ 350（r460 翻明暗 N11）→ 351（r461 N7③ 减弱动态）**，GATE 全 PASS（1040/0/0/8、dex 222）；r462 clear 变体设计待拍板（A/B/C）。**⚠️ 真机目视欠账集中**：顶栏三小块/三处 Dock/翻明暗首绘判定/滑块极值——真机在线后一次性补验。调参速查 GLASS-TUNING-CHEATSHEET.md、gap 矩阵 GLASS-HIG-GAP-2026-11-12.md §7 |
 | **R428/R429 ✅** | ~~dex 红线 FAIL~~ + 玻璃库 POC | ✅ **r428 dex 解除**（AlbumContentView 双抽取：AlbumViewDropdownMenu + TataEmptyAlbumState，256→243；教训=抽低频 if 块不省寄存器、抽常驻大块才有效）+ **r429 POC 守卫**（SDK33 闸）；**出货 325/0.54.77**（GATE 1018/0/0/8、dex 243）——一包含 r410-r421 玻璃专项（真机 8 项 PASS）+ Kyant0/Backdrop 1.0.4 库 + POC 对比卡（LabScreen）。**等用户拍板「玻璃库全面替换」** |

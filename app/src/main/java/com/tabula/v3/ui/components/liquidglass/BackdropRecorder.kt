@@ -23,12 +23,30 @@ import androidx.compose.ui.unit.IntSize
  * ```
  */
 fun Modifier.recordBackdrop(layer: GraphicsLayer): Modifier = this.drawWithContent {
-    layer.record(
-        density = this,
-        layoutDirection = layoutDirection,
-        size = IntSize(size.width.toInt(), size.height.toInt())
-    ) {
-        this@drawWithContent.drawContent()
+    // r479：同层重入守卫。同一 layer 的 recordBackdrop 若被嵌套执行（调用方把带
+    // recordBackdrop 的 modifier 同时挂到了父子两个节点——r479 真机实锤 MediaBrowser
+    // modifier 三处复用），内层 beginRecording 会抛
+    // IllegalStateException: Recording currently in progress 直接崩进程。
+    // 守卫下内层跳过录制直绘内容：外层已录下同一份内容，玻璃采样不受影响。
+    if (!recordingLayers.get().add(layer)) {
+        drawContent()
+        return@drawWithContent
     }
-    drawLayer(layer)
+    try {
+        layer.record(
+            density = this,
+            layoutDirection = layoutDirection,
+            size = IntSize(size.width.toInt(), size.height.toInt())
+        ) {
+            this@drawWithContent.drawContent()
+        }
+        drawLayer(layer)
+    } finally {
+        recordingLayers.get().remove(layer)
+    }
+}
+
+/** 本帧正在录制的 GraphicsLayer（按线程隔离，绘制只在主线程，防御用）。 */
+private val recordingLayers = object : ThreadLocal<MutableSet<GraphicsLayer>>() {
+    override fun initialValue(): MutableSet<GraphicsLayer> = mutableSetOf()
 }
