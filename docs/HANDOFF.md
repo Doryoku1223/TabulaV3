@@ -1,6 +1,17 @@
 # 两清（LiangQing）交接文档
 
-## 🔴✅ r479 本轮（2026-11-13 早 07:0x，**真机在线验收轮：抓到出货级崩溃并修复 · 出货 357/0.55.9**）
+## ✅ r480 本轮（2026-11-13 早 07:4x，**用户报障：查看器详情抽屉下滑不关、穿透触发归类 · 出货 359/0.55.11**）
+
+**当前真相源（当场重量）**：`versionCode = 359` / `0.55.11-liangqing`；GATE **1048/0/0/8**；dex 最高 **222**（红线 PASS）；APK `两清-r480-详情抽屉下滑关闭-0.55.11.apk`（69,733,825 B / md5 `ba17440ee97d852dc3698b01a59b2ed0`）。**本段以下轮次均为历史快照。**
+
+**用户报障**：打开照片/视频 → 点底部「详情」→ 抽屉弹出 → 下滑，抽屉不消失，反而**变成「归类到图集」**（整理照片面板）。
+**根因 ×2 叠加**：① `MediaInfoSheet` 是普通 Column 浮层（只有右上 ✕ 能关，无下滑关闭手势）；② 查看器根部的垂直处置手势（r181，**Initial pass** + `awaitFirstDown(requireUnconsumed = false)` 无条件累计、不查 consumed）在抽屉展开时仍监听——下滑穿透触发 `onClassifyImage`。
+**修 ×3**（`SwipeableViewerOverlay.kt` + `MediaInfoSheet.kt`）：① 处置手势**循环内直读 `infoExpanded`**（每帧最新值）抽屉展开即让路——**这是硬闸**；先做的「`swipeGestureEnabled` 加 `!infoExpanded`」（keys 重启方案）真机复验**没拦住**（v03 复现归类面板），Initial pass 无条件累计+keys 重启时序窗口 ⇒ keys 方案靠不住，循环内直读才是正解；② 抽屉展开时照片区盖 tap 层（点照片关抽屉，防穿透到 SwipeableImagePage 的单击退出）；③ `MediaInfoSheet` 头部（把手/标题行）`detectVerticalDragGestures` 下拖跟手（Animatable snapTo），过 240px 松手即关、否则回弹——iOS sheet 语义；`onDismiss` 后 dragY 不清零（滑出动画带位置走），组合销毁 remember 重置。
+**⚠️ r480 教训（入库）**：**Initial pass 的祖先手势对子孙 Main pass 手势是「绝对抢占」**——祖先每帧先看到事件、不看 consumed 标记；想在祖先手势管辖区内做子手势，只能在祖先手势循环里加状态让路，别指望 keys 重启。
+**真机复验欠账**：0.55.10 真机复验时复现（修复前包）；**0.55.11 未装真机**——装包时用户正在用手机（微信前台），立即停止抢机；下轮或用户空档装 0.55.11 复验：详情抽屉头部下拖关闭 ✓、抽屉开着下滑照片无归类触发 ✓、横滑翻页不受影响 ✓、抽屉开着点照片关抽屉 ✓。**机上当前是 0.55.10（bug 仍在），别忘升级**。
+**附带发现**：牌堆卡片页也有同款详情抽屉（IMG_... 详情）——同一 MediaInfoSheet 组件，本修复同覆盖。
+
+## 🔴✅ r479 上一轮（2026-11-13 早 07:0x，**真机在线验收轮：抓到出货级崩溃并修复 · 出货 357/0.55.9**）
 
 **当前真相源（当场重量）**：`versionCode = 357` / `0.55.9-liangqing`；GATE **1048/0/0/8**；dex 最高 **222**（`DeckGalleryGridKt`；DeckScreenKt 208 / CollectionScreenKt 211 / AlbumViewScreenKt 209，红线 PASS）；APK `两清-r479-清单页真机崩溃修复-0.55.9.apk`（69,733,829 B / md5 `953d32407ee1484efd65d9417c5f502f`）；**真机已装 0.55.9**。**本段以下轮次均为历史快照。**
 
@@ -1249,6 +1260,7 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 
 | # | 事项 | 说明 / 前置条件 |
 |---|---|---|
+| **R480 ✅（用户报障）** | **查看器详情抽屉下滑不关、穿透触发归类** | ✅ **r480**：`MediaInfoSheet` 纯 Column 浮层无下滑关闭 + r181 处置手势（Initial pass 无条件累计不查 consumed）抽屉展开时仍监听 ⇒ 下滑穿透触发 onClassifyImage（「变成整理照片了」）；修 ×3=处置手势**循环内直读 infoExpanded**（硬闸；keys 重启方案真机复验没拦住——Initial pass 对子孙 Main 手势绝对抢占，只能祖先循环让路）+ 抽屉展开照片区 tap 层关抽屉 + 抽屉头部下拖跟手关闭（iOS sheet 语义，240px 阈值回弹）；**出货 359/0.55.11**（GATE 1048/0/0/8、dex 222 红线 PASS）；⚠️ **机上 0.55.10 bug 仍在，0.55.11 待装真机复验**（装包时用户在用手机，立即停止抢机） |
 | **R479 ✅（真机验收轮）** | **出货级崩溃修复 + 352 批次 18 项真机验收** | ✅ **r479**：真机在线跑 VERIFY-352 清单，第一项就抓到**点 NAS 清单四瓦片进集合页即闪退**（`Recording currently in progress`）——根因=`MediaBrowser` 调用方 modifier **三处复用**，r458 起 modifier 带 `recordBackdrop` ⇒ 同一 GraphicsLayer 嵌套录制（347~356 全带雷，与玻璃库旧案自引用循环同源）；修=modifier 单点透传 + `recordBackdrop` ThreadLocal 重入守卫；**出货 357/0.55.9**（GATE 1048/0/0/8、dex 222、红线 PASS），**真机已装**。验收 #1-5/7-9/12-14/16 ✅（#2 筛选面板真玻璃最佳实证；闪变复核干净；滑块极值可达已还原 50）；#6/#17/#18 留日常，#11 代码侧已钉；**主题模式=跟随系统（r426 留尾闭环）**。详 `docs/VERIFY-352.md` 验收结果表 |
 | **R457/R459 ✅（用户报障 ×2）** | **NAS 缩略图闪变 + 四瓦片封面不更新** | ✅ **r457**：隔离区/NAS 四格瓦片缩略图「上半张+下半黑」闪变修复（loadImageThumbnail 两级加载撤除 → 单级完整图，对齐 NasDeckCard 先例；**真机验证**：隔离区 2654 项快速 fling 无闪变 ✓）+ r459 四瓦片封面自动更新（根因=refreshQuarantineCount 唯一调用点带条件，图库 tab 长驻同步后永不更新 → VM 扫描收尾自动刷新）；**待定位**：隔离区瓦片灰封面（firstOrNull 与页内第一格不同图，疑排序缓存时点）；出货 347/0.54.99 → 349/0.55.1 |
 | **R456–R462 ✅（iOS 27 玻璃专项六轮）** | **①顶栏真玻璃 ②FilterDock×3 真玻璃 ③⑨翻明暗 ④N7③减弱动态 ⑤⑦clear 设计** | ✅ **出货链 346（r456 顶栏真玻璃）→ 348（r458 FilterDock×3）→ 350（r460 翻明暗 N11）→ 351（r461 N7③ 减弱动态）**，GATE 全 PASS（1040/0/0/8、dex 222）；r462 clear 变体设计待拍板（A/B/C）。**⚠️ 真机目视欠账集中**：顶栏三小块/三处 Dock/翻明暗首绘判定/滑块极值——真机在线后一次性补验。调参速查 GLASS-TUNING-CHEATSHEET.md、gap 矩阵 GLASS-HIG-GAP-2026-11-12.md §7 |

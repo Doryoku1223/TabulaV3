@@ -312,9 +312,13 @@ fun SwipeableViewerOverlay(
     var infoExpanded by remember(currentKey) { mutableStateOf(false) }
     var fullscreen by remember(currentKey) { mutableStateOf(false) }
     var readyForDismiss by remember { mutableStateOf(false) }
+    // r480：详情抽屉展开时禁掉上/下滑处置手势——抽屉是普通 Column 浮层不拦手势，
+    // 之前下滑会穿透到根部的 Initial pass 处置手势，过半阈值直接触发归类（用户报障
+    // 「详情页下滑不消失，变成整理照片了」）。抽屉自己的下滑关闭见 MediaInfoSheet 头部拖拽。
     val swipeGestureEnabled = readyForDismiss &&
         currentPageZoom <= 1.05f &&
         !isDisposing &&
+        !infoExpanded &&
         (canDeleteCurrent || canClassifyCurrent)
     LaunchedEffect(currentKey) {
         val remote = currentRemote
@@ -525,6 +529,16 @@ fun SwipeableViewerOverlay(
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
                         if (!event.changes.any { it.pressed }) break
+                        // r480：详情抽屉展开时本轮手势立即放弃。这里必须**循环内直读**
+                        // infoExpanded（每帧最新值）——pointerInput keys 的重启有时序窗口，
+                        // 靠不住（r480 真机复验实锤）；且本手势在 Initial pass 无条件累计、
+                        // 不查 consumed，抽屉头部的 Main pass 拖拽抢不过它，只能在这里让路。
+                        if (infoExpanded) {
+                            swipeHint = 0f
+                            dragY = 0f
+                            dragScale = 1f
+                            break
+                        }
                         var dy = 0f
                         var dx = 0f
                         event.changes.forEach {
@@ -871,6 +885,19 @@ fun SwipeableViewerOverlay(
                     }
                 }
             }
+        }
+
+        // r480：抽屉展开时照片区整层只收「点一下关抽屉」——不挡抽屉自身（渲染在其上）。
+        // 没有这层时，点照片会穿透到 SwipeableImagePage 的单击退出，把整个查看器带走；
+        // 拖动不拦（此刻处置手势已被 swipeGestureEnabled 的 !infoExpanded 关掉，横滑翻页保持）。
+        if (infoExpanded && info != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(Unit) {
+                        detectTapGestures { infoExpanded = false }
+                    }
+            )
         }
 
         androidx.compose.animation.AnimatedVisibility(

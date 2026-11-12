@@ -6,6 +6,7 @@ import android.net.Uri
 import android.widget.FrameLayout
 import android.widget.VideoView
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -16,6 +17,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,6 +62,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -76,6 +79,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.util.findActivity
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 
 /** 主题里的金色瞳孔色，信息面板用它做唯一强调色。 */
 private val Accent = Color(0xFFFFD54F)
@@ -146,6 +151,12 @@ fun MediaInfoSheet(
     if (info == null) return
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
+    // r480：iOS sheet 语义——头部（把手/标题行）下拖抽屉跟手，松手过阈值即关。
+    // 之前抽屉是纯 Column 浮层只有右上 ✕ 能关，下滑不消失（r480 用户报障修复）。
+    // onDismiss 后 dragY 故意不清零：滑出动画带着拖后位置走；组合销毁 remember 重置。
+    val scope = rememberCoroutineScope()
+    val dragY = remember { Animatable(0f) }
+    val dragThresholdPx = 240f
 
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val sheetMaxHeight = maxHeight * 0.82f
@@ -153,10 +164,29 @@ fun MediaInfoSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(max = sheetMaxHeight)
+                .graphicsLayer { translationY = dragY.value }
                 .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
                 .background(Color(0xFF1C1C1E))
                 .windowInsetsPadding(WindowInsets.navigationBars)
         ) {
+            Column(
+                Modifier
+                    .pointerInput(Unit) {
+                        detectVerticalDragGestures(
+                            onVerticalDrag = { change, dy ->
+                                change.consume()
+                                scope.launch {
+                                    dragY.snapTo((dragY.value + dy).coerceAtLeast(0f))
+                                }
+                            },
+                            onDragEnd = {
+                                if (dragY.value > dragThresholdPx) onDismiss()
+                                else scope.launch { dragY.animateTo(0f) }
+                            },
+                            onDragCancel = { scope.launch { dragY.animateTo(0f) } }
+                        )
+                    }
+            ) {
             Box(
                 Modifier
                     .padding(top = 9.dp, bottom = 4.dp)
@@ -206,6 +236,7 @@ fun MediaInfoSheet(
                     )
                 }
             }
+            } // r480 头部拖拽 Column 闭合
             Column(
                 Modifier
                     .fillMaxWidth()
