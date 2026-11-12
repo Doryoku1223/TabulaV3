@@ -76,3 +76,10 @@
 - **规范**：iOS 27 改的是**系统渲染实现**，HIG 规则文字未变（Materials change log 最后 2025-09-09）。新增 N3 更强扩散、N4 暗化边缘+更亮高光、N5 透明度滑块（超清↔完全着色，中间默认）、N6 无 opt-out、N7 无障碍、N8 滚动边缘效果。**Apple 不发布玻璃数值**，唯一数字是 clear 亮底 35% 黑暗化层。详 `docs/GLASS-HIG-GAP-2026-11-12.md` §7。
 - **Q3 撤销（别再改回去）**：`ViewModeToggle` 全仓仅 3 处调用、共用 `MediaBrowser.kt` 同一实现 ⇒ 各浏览页**本来就一致**；与首页 `ModeToggle`（「卡片/图库」主模式大胶囊）是**不同层级控件**。按 HIG「玻璃克制使用、只给最重要的功能元素」，顶栏次要切换保持 r295/r298 拍板的裸图标。`Ios27GlassMaterialTest` 第 4 条禁止把 backdrop 加回 `MediaBrowser.kt`。
 - **玻璃强度**：`AppPreferences.liquidGlassIntensity`(0..100, 默认 50) → `LocalLiquidGlassIntensity` / `LocalGlassIntensityChange` → `ModeToggle` 分段映射（默认档 tint 0.08/0.10 与 r450 观感一致，右端 0.34）。真 backdrop 玻璃**必须**读 `LocalLiquidGlassEnabled` 总闸，否则开关失效（r451 修的 bug）。
+
+## 牌堆批次冷却机制（r452，硬性，别再重查）
+- **左滑 = 「下一张」**（`CardStack.kt:1527`），不是删除；上滑才涉及删除。别把「左滑后照片又出现」当成删除失效。
+- 随机漫步批次在**生成时**给整批 15 张打冷却戳（7/12/24 天），不是浏览时打 ⇒ 没看过的照片也进冷却，池子会被虚耗。真机曾出现「419 张全在冷却」的死锁。
+- **旧 bug（已修）**：可用为空时从冷却池按打戳时间取最旧 15 张且**不重新打戳** ⇒ 每批恒定同一组；`clearAllPickRecords()` 只在总数 ≤15 触发，大池永不自愈。
+- **现行策略**在纯函数 `RandomWalkPick.kt`（4 条单测护栏）：可用为空 → 清冷却、全库随机重抽一轮；可用不足 → 从冷却补且**补回的也重新打戳**（轮转）。`getRandomWalkBatch` 只负责翻译成 ImageFile 与写 prefs。⚠️ 改这块先看 `RandomWalkPickTest`，别把「补回不打戳」改回去。
+- **未治本**：冷却戳仍在批次生成时打；若要「本轮看过的绝不重复」，需改成浏览时打戳（要动 `DeckScreen` 手势链，有 r449 寄存器墙风险，须单独一轮 + 每步装机实测）。

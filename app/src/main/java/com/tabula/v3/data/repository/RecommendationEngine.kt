@@ -222,57 +222,44 @@ class RecommendationEngine(
      * 随机漫步模式
      * 
      * 真正随机抽取照片，但排除在冷却期内的照片。
-     * 如果可用照片不足，则从冷却期内的照片中补充（按冷却期剩余时间排序）。
+     * r452：可用照片不足时从冷却池按打戳时间升序补充，且补回的会重新打戳（下一批轮转）；
+     * 可用彻底为空时清空冷却池重开一轮。策略本身在 RandomWalkPick（纯函数，有单测）。
      */
     private fun getRandomWalkBatch(
         allImages: List<ImageFile>,
         batchSize: Int
     ): List<ImageFile> {
-        // 一次性获取所有冷却中的图片键
         val cooldownKeys = preferences.getCooldownImageKeys()
-        
-        // 分离可用照片和冷却中的照片
-        val (cooldownImages, availableImages) = allImages.partition { 
-            it.key in cooldownKeys
-        }
-        
-        val result = mutableListOf<ImageFile>()
-        val usedKeys = mutableSetOf<String>()  // 防止批次内重复
-        
-        // 优先从可用照片中随机抽取
-        val shuffledAvailable = availableImages.shuffled()
-        val newlyPicked = shuffledAvailable.take(batchSize)
-        for (img in newlyPicked) {
-            if (img.key !in usedKeys) {
-                result.add(img)
-                usedKeys.add(img.key)
-            }
-        }
-        
-        // 如果可用照片不足，从冷却中的照片补充（优先选择冷却期即将结束的）
-        if (result.size < batchSize && cooldownImages.isNotEmpty()) {
-            val sortedCooldown = cooldownImages.sortedBy { 
-                preferences.getImagePickedTimestamp(it.key) 
-            }
-            for (img in sortedCooldown) {
-                if (result.size >= batchSize) break
-                if (img.key !in usedKeys) {
-                    result.add(img)
-                    usedKeys.add(img.key)
-                }
-            }
-        }
-        
-        // 只记录新抽取的照片（不在冷却中的），避免重置从冷却中补充的照片的冷却期
-        preferences.recordImagesPicked(newlyPicked.map { it.key })
-        
-        // 如果总照片数 <= batchSize，清理冷却池避免无限循环
-        if (allImages.size <= batchSize) {
-            android.util.Log.d(TAG, "Total images (${allImages.size}) <= batchSize ($batchSize), clearing cooldown to prevent loop")
+        val pickedAt = allImages
+            .filter { it.key in cooldownKeys }
+            .distinctBy { it.key }
+            .associate { it.key to preferences.getImagePickedTimestamp(it.key) }
+
+        // r452：挑选策略抽成纯函数（RandomWalkPick），见该文件注释里的真机证据。
+        val outcome = RandomWalkPick.pick(
+            allKeys = allImages.map { it.key },
+            cooldownKeys = cooldownKeys,
+            pickedAt = pickedAt,
+            batchSize = batchSize
+        )
+
+        if (outcome.resetCooldown) {
+            android.util.Log.d(
+                TAG,
+                "Pool exhausted (${allImages.size} images all in cooldown), restarting a round"
+            )
             preferences.clearAllPickRecords()
         }
-        
-        return result
+
+        // r452：新抽的**和从冷却池补回的**都要写戳。旧实现只写新抽的，
+        // 补回的照片时间戳不变 ⇒ 每批恒定同一组最旧 15 张（用户报障的重复）。
+        preferences.recordImagesPicked(outcome.recordKeys)
+
+        val byKey = LinkedHashMap<String, ImageFile>()
+        for (img in allImages) {
+            if (!byKey.containsKey(img.key)) byKey[img.key] = img
+        }
+        return outcome.batchKeys.mapNotNull { byKey[it] }
     }
     
     /**
