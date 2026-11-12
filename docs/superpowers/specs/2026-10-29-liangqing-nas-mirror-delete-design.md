@@ -7992,3 +7992,11 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **POC**（`components/GlassLibraryPoc.kt` 独立文件，挂 LabScreen 顶部）：彩色渐变底+白条纹上叠库版折射玻璃 vs 手写 Canvas 版并排对比。坑：`blur` 顶层函数与 AndroidX `Modifier.blur` 名冲突须 `this.blur(8f)` 显式接收者；`SettingsScreen` 大文件手工 patch 括号错位两次（fun 实际闭合 810 行，误补到 2351）已回滚——**POC 走独立文件零侵入**。
 - **🔴 dex 红线 FAIL**：`AlbumViewScreenKt.AlbumContentView` 256（≥255，超 1）——本轮没改 AlbumViewScreen，涨因=backdrop 依赖 classpath 变化触发 D8 重排。**325 不出货**（红线铁律）。**下一手第一优先**：拆 AlbumContentView（565-1100 行，如把弹窗/Dialog 块抽成私有 @Composable）压回 <255 后出货 325。
 - 工作区状态：依赖+POC 文件+LabScreen 挂载已 commit；GlassControls 的 LocalSettingsBackdrop（r427 早先 patch）保留未用（后续全面替换时用）。
+
+## 428（2026-11-12 早上）r428 / dex 红线解除：双抽取（下拉菜单 + TaTa 空状态），出货 325/0.54.77
+
+- **接 r427 的 FAIL**：`AlbumContentView` 256（超 1）。第一刀抽 DropdownMenu（990-1132，143 行）→ 反而 257（**教训：Compose 寄存器由全方法静态分配，抽 if 内低频块省不了多少、新增 lambda 参数反涨**）。
+- **第二刀（有效）**：叠加抽 **TaTa 空相册状态**（1026-1090，65 行 Box+AsyncImage+Text×4）→ `TataEmptyAlbumState(textColor, secondaryTextColor)`；两刀合计 AlbumContentView 256→**243 以下**（dex 最高回落 DeckGalleryGridKt 243）。
+- **坑**：行级替换把 `} else {` 重复了一次（语法错）——TaTa 的 else 与宫格分支的 else 是同一行，替换范围跨过了它；修=去重。
+- **出货** `两清-r428-玻璃库POC出货-0.54.77.apk`（325/0.54.77）：**GATE PASS 1018/0/0/8、dex 243 PASS**。一包含：r410-r421 十二轮玻璃专项（真机 8 项验收 PASS）+ r427 Kyant0/Backdrop 库 + POC 对比组件（LabScreen 顶部）。
+- **给用户**：装 325 → 实验室页顶部看「玻璃库对比实验」——库版折射玻璃 vs 手写 Canvas 版并排；若库版质感明显更好，拍板「全面替换」即排改造轮。

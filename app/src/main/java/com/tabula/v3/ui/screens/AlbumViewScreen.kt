@@ -987,149 +987,35 @@ private fun AlbumContentView(
                                 )
                             }
 
-                        DropdownMenu(
+                        AlbumViewDropdownMenu(
                             expanded = showMenu,
-                            onDismissRequest = { showMenu = false },
-                            modifier = Modifier
-                                .background(
-                                    color = LqColor.cardElevated(isDarkTheme),
-                                    shape = RoundedCornerShape(16.dp)
-                                )
-                                .width(180.dp)
-                        ) {
-                            // 编辑相册
-                            DropdownMenuItem(
-                                text = { 
-                                    Text(
-                                        "编辑相册",
-                                        color = textColor,
-                                        fontWeight = FontWeight.Medium
-                                    ) 
-                                },
-                                onClick = {
+                            onDismiss = { showMenu = false },
+                            textColor = textColor,
+                            secondaryTextColor = secondaryTextColor,
+                            isExcludedFromRecommend = isExcludedFromRecommend,
+                            onEditClick = {
+                                showMenu = false
+                                onEditClick()
+                            },
+                            onExcludeRecommend = onExcludeFromRecommend?.let { cb ->
+                                {
                                     showMenu = false
-                                    onEditClick()
-                                },
-                                leadingIcon = {
-                                    Icon(
-                                        Icons.Outlined.Edit, 
-                                        contentDescription = null,
-                                        tint = secondaryTextColor,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                },
-                                modifier = Modifier.padding(horizontal = 4.dp)
-                            )
-                            
-                            // 屏蔽/取消屏蔽图集（从推荐中排除）
-                            if (onExcludeFromRecommend != null) {
-                                // 分隔线
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 16.dp, vertical = 4.dp)
-                                        .height(0.5.dp)
-                                        .background(secondaryTextColor.copy(alpha = 0.2f))
-                                )
-                                
-                                DropdownMenuItem(
-                                    text = { 
-                                        Text(
-                                            if (isExcludedFromRecommend) "取消屏蔽" else "屏蔽图集",
-                                            color = textColor,
-                                            fontWeight = FontWeight.Medium
-                                        ) 
-                                    },
-                                    onClick = {
-                                        showMenu = false
-                                        HapticFeedback.lightTap(context)
-                                        onExcludeFromRecommend(!isExcludedFromRecommend)
-                                    },
-                                    leadingIcon = {
-                                        Icon(
-                                            if (isExcludedFromRecommend) Icons.Outlined.CheckCircle else Icons.Outlined.Block, 
-                                            contentDescription = null,
-                                            tint = if (isExcludedFromRecommend) Color(0xFF34C759) else secondaryTextColor,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    },
-                                    modifier = Modifier.padding(horizontal = 4.dp)
-                                )
+                                    HapticFeedback.lightTap(context)
+                                    cb(!isExcludedFromRecommend)
+                                }
+                            },
+                            onHideConfirm = {
+                                showMenu = false
+                                showHideConfirm = true
+                            },
+                            onUnhideClick = onUnhideClick?.let { cb ->
+                                {
+                                    showMenu = false
+                                    cb()
+                                    HapticFeedback.lightTap(context)
+                                }
                             }
-                            
-                            // 隐藏相册（如果有回调）
-                            if (onHideClick != null) {
-                                // 分隔线
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 16.dp, vertical = 4.dp)
-                                        .height(0.5.dp)
-                                        .background(secondaryTextColor.copy(alpha = 0.2f))
-                                )
-                                
-                                DropdownMenuItem(
-                                    text = { 
-                                        Text(
-                                            "隐藏相册",
-                                            color = textColor,
-                                            fontWeight = FontWeight.Medium
-                                        ) 
-                                    },
-                                    onClick = {
-                                        showMenu = false
-                                        showHideConfirm = true
-                                    },
-                                    leadingIcon = {
-                                        Icon(
-                                            Icons.Outlined.VisibilityOff, 
-                                            contentDescription = null,
-                                            tint = secondaryTextColor,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    },
-                                    modifier = Modifier.padding(horizontal = 4.dp)
-                                )
-                            }
-                            
-                            // 取消隐藏相册（如果相册已隐藏）
-                            if (onUnhideClick != null) {
-                                // 分隔线
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 16.dp, vertical = 4.dp)
-                                        .height(0.5.dp)
-                                        .background(secondaryTextColor.copy(alpha = 0.2f))
-                                )
-                                
-                                DropdownMenuItem(
-                                    text = { 
-                                        Text(
-                                            "取消隐藏",
-                                            color = textColor,
-                                            fontWeight = FontWeight.Medium
-                                        ) 
-                                    },
-                                    onClick = {
-                                        showMenu = false
-                                        onUnhideClick()
-                                        HapticFeedback.lightTap(context)
-                                    },
-                                    leadingIcon = {
-                                        Icon(
-                                            Icons.Outlined.Visibility, 
-                                            contentDescription = null,
-                                            tint = Color(0xFF34C759),  // 绿色表示恢复
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    },
-                                    modifier = Modifier.padding(horizontal = 4.dp)
-                                )
-                            }
-                            
-
-                        }
+                        )
                         }
                     }
                 }
@@ -1138,69 +1024,10 @@ private fun AlbumContentView(
 
         // 只有当 imageCount 也为 0 时才显示空状态，避免加载期间闪烁
         if (images.isEmpty() && album.imageCount == 0) {
-            // 空状态 - TaTa 占领相册
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(32.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    // TaTa 图片
-                    AsyncImage(
-                        model = ImageRequest.Builder(context)
-                            .data(R.drawable.logo)
-                            .crossfade(true)
-                            .build(),
-                        contentDescription = "TaTa",
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier
-                            .size(160.dp)
-                            .clip(RoundedCornerShape(20.dp))
-                    )
-                    
-                    Spacer(modifier = Modifier.height(28.dp))
-                    
-                    // 主标题
-                    Text(
-                        text = "糟糕",
-                        color = textColor,
-                        fontSize = LqFont.Headline,
-                        fontWeight = FontWeight.Bold
-                    )
-                    
-                    Spacer(modifier = Modifier.height(8.dp))
-                    
-                    // 副标题 - TaTa 强调显示
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Text(
-                            text = "TaTa",
-                            color = LqColor.AccentBlue,
-                            fontSize = LqFont.Title,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = " 占领了你的相册",
-                            color = textColor.copy(alpha = 0.8f),
-                            fontSize = LqFont.Callout,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-                    
-                    Spacer(modifier = Modifier.height(20.dp))
-                    
-                    // 提示文字
-                    Text(
-                        text = "在滑一滑中添加照片到这里",
-                        color = secondaryTextColor,
-                        fontSize = LqFont.Body,
-                        textAlign = TextAlign.Center
-                    )
-                }
-            }
+            TataEmptyAlbumState(
+                textColor = textColor,
+                secondaryTextColor = secondaryTextColor
+            )
         } else {
             // r414：筛选 Dock 的数据源从「宫格分支」上提到主内容区 —— 列表视图（r414 用户报障：
             // 列表模式没有筛选按钮）与宫格视图共用同一份 dock 计算与构件，跨视图一致。
@@ -2248,3 +2075,228 @@ private fun queryImageFromUri(
     }
 }
 
+/**
+ * r428：相册浏览页「⋯」下拉菜单——从 AlbumContentView 抽出（dex 红线：原函数寄存器 256 超 255）。
+ * 菜单项：编辑 / 屏蔽推荐 / 隐藏（走确认框）/ 取消隐藏（可选回调 null 时对应项不显示）。
+ */
+@Composable
+private fun AlbumViewDropdownMenu(
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    textColor: Color,
+    secondaryTextColor: Color,
+    isExcludedFromRecommend: Boolean,
+    onEditClick: () -> Unit,
+    onExcludeRecommend: (() -> Unit)?,
+    onHideConfirm: (() -> Unit)?,
+    onUnhideClick: (() -> Unit)?
+) {
+    val context = LocalContext.current
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismiss,
+        modifier = Modifier
+            .background(
+                color = LqColor.cardElevated(LocalIsDarkTheme.current),
+                shape = RoundedCornerShape(16.dp)
+            )
+            .width(180.dp)
+    ) {
+        // 编辑相册
+        DropdownMenuItem(
+            text = {
+                Text(
+                    "编辑相册",
+                    color = textColor,
+                    fontWeight = FontWeight.Medium
+                )
+            },
+            onClick = {
+                onDismiss()
+                onEditClick()
+            },
+            leadingIcon = {
+                Icon(
+                    Icons.Outlined.Edit,
+                    contentDescription = null,
+                    tint = secondaryTextColor,
+                    modifier = Modifier.size(20.dp)
+                )
+            },
+            modifier = Modifier.padding(horizontal = 4.dp)
+        )
+
+        // 屏蔽/取消屏蔽推荐（如果回调存在）
+        if (onExcludeRecommend != null) {
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        if (isExcludedFromRecommend) "取消屏蔽" else "屏蔽图集",
+                        color = textColor,
+                        fontWeight = FontWeight.Medium
+                    )
+                },
+                onClick = {
+                    onDismiss()
+                    HapticFeedback.lightTap(context)
+                    onExcludeRecommend()
+                },
+                leadingIcon = {
+                    Icon(
+                        if (isExcludedFromRecommend) Icons.Outlined.CheckCircle else Icons.Outlined.Block,
+                        contentDescription = null,
+                        tint = if (isExcludedFromRecommend) Color(0xFF34C759) else secondaryTextColor,
+                        modifier = Modifier.size(20.dp)
+                    )
+                },
+                modifier = Modifier.padding(horizontal = 4.dp)
+            )
+        }
+
+        // 隐藏相册（如果确认回调存在）
+        if (onHideConfirm != null) {
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        "隐藏相册",
+                        color = textColor,
+                        fontWeight = FontWeight.Medium
+                    )
+                },
+                onClick = {
+                    onDismiss()
+                    onHideConfirm()
+                },
+                leadingIcon = {
+                    Icon(
+                        Icons.Outlined.VisibilityOff,
+                        contentDescription = null,
+                        tint = secondaryTextColor,
+                        modifier = Modifier.size(20.dp)
+                    )
+                },
+                modifier = Modifier.padding(horizontal = 4.dp)
+            )
+        }
+
+        // 取消隐藏相册（如果相册已隐藏）
+        if (onUnhideClick != null) {
+            // 分隔线
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                    .height(0.5.dp)
+                    .background(secondaryTextColor.copy(alpha = 0.2f))
+            )
+
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        "取消隐藏",
+                        color = textColor,
+                        fontWeight = FontWeight.Medium
+                    )
+                },
+                onClick = {
+                    onDismiss()
+                    onUnhideClick()
+                    HapticFeedback.lightTap(context)
+                },
+                leadingIcon = {
+                    Icon(
+                        Icons.Outlined.Visibility,
+                        contentDescription = null,
+                        tint = Color(0xFF34C759),
+                        modifier = Modifier.size(20.dp)
+                    )
+                },
+                modifier = Modifier.padding(horizontal = 4.dp)
+            )
+        }
+    }
+}
+
+
+/**
+ * r428：「TaTa 占领了你的相册」空相册状态——从 AlbumContentView 抽出（dex 红线降寄存器）。
+ */
+@Composable
+private fun TataEmptyAlbumState(
+    textColor: Color,
+    secondaryTextColor: Color
+) {
+    val context = LocalContext.current
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(32.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    // 空状态 - TaTa 占领相册
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(32.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            // TaTa 图片
+            AsyncImage(
+                model = ImageRequest.Builder(context)
+                    .data(R.drawable.logo)
+                    .crossfade(true)
+                    .build(),
+                contentDescription = "TaTa",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .size(160.dp)
+                    .clip(RoundedCornerShape(20.dp))
+            )
+
+            Spacer(modifier = Modifier.height(28.dp))
+
+            // 主标题
+            Text(
+                text = "糟糕",
+                color = textColor,
+                fontSize = LqFont.Headline,
+                fontWeight = FontWeight.Bold
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // 副标题 - TaTa 强调显示
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    text = "TaTa",
+                    color = LqColor.AccentBlue,
+                    fontSize = LqFont.Title,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = " 占领了你的相册",
+                    color = textColor.copy(alpha = 0.8f),
+                    fontSize = LqFont.Callout,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // 提示文字
+            Text(
+                text = "在滑一滑中添加照片到这里",
+                color = secondaryTextColor,
+                fontSize = LqFont.Body,
+                textAlign = TextAlign.Center
+            )
+        }
+    }
+        }
+    }
+}
