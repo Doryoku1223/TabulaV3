@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>两清 · 设置页玻璃 3 版对比（r446 效果图）</title>
+<style>
+  :root{
+    --page-bg:#F2F3F6;
+    --ink:#1A1A1C;
+    --ink-2:#6B6F76;
+    --ink-3:#9AA0A8;
+    --line:rgba(0,0,0,.08);
+    --card-ink:#1A1A1C;
+    --card-sub:#7A7E86;
+    --divider:rgba(60,60,67,.14);
+    --chip:#E9EBEF;
+  }
+  body.dark{
+    --page-bg:#0E0F12;
+    --ink:#F2F3F5;
+    --ink-2:#A9AEB6;
+    --ink-3:#7A7F88;
+    --line:rgba(255,255,255,.10);
+    --card-ink:#F2F3F5;
+    --card-sub:#9BA1AA;
+    --divider:rgba(255,255,255,.12);
+    --chip:#23262B;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;padding:28px 20px 60px;
+    background:var(--page-bg);color:var(--ink);
+    font:14px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    transition:background .2s,color .2s;
+  }
+  .head{max-width:1320px;margin:0 auto 22px}
+  h1{font-size:20px;margin:0 0 6px;font-weight:700;letter-spacing:.2px}
+  .sub{color:var(--ink-2);font-size:13px;margin:0}
+  .bar{display:flex;align-items:center;gap:10px;margin-top:16px;flex-wrap:wrap}
+  button.tg{
+    border:1px solid var(--line);background:transparent;color:var(--ink);
+    padding:7px 14px;border-radius:999px;font-size:13px;cursor:pointer;
+  }
+  button.tg.on{background:var(--ink);color:var(--page-bg);border-color:transparent}
+  .note{
+    margin-top:14px;padding:12px 14px;border-radius:12px;
+    border:1px solid var(--line);color:var(--ink-2);font-size:12.5px;line-height:1.7;
+    max-width:1320px;
+  }
+  .note b{color:var(--ink)}
+
+  .stage{display:flex;gap:26px;max-width:1320px;margin:26px auto 0;align-items:flex-start;flex-wrap:wrap}
+  .col{flex:1 1 380px;min-width:340px;max-width:420px}
+  .tag{display:flex;align-items:baseline;gap:8px;margin-bottom:10px}
+  .tag .k{
+    font-size:12px;font-weight:700;letter-spacing:.06em;padding:2px 8px;border-radius:6px;
+    background:var(--chip);color:var(--ink-2);
+  }
+  .tag .t{font-size:15px;font-weight:700}
+  .tag .h{font-size:11px;color:var(--ink-3);margin-left:auto}
+
+  /* 手机框 */
+  .phone{
+    position:relative;border-radius:34px;overflow:hidden;
+    aspect-ratio:390/760;border:1px solid var(--line);
+    box-shadow:0 18px 40px -22px rgba(0,0,0,.45);
+    /* 真实整页底色：无彩明度流动 + 左上白光斑 + 右下灰暗部 */
+    background:
+      radial-gradient(680px 420px at -10% -14%, rgba(255,255,255,.95), rgba(255,255,255,0) 62%),
+      radial-gradient(560px 420px at 108% 104%, rgba(159,163,173,.35), rgba(159,163,173,0) 64%),
+      linear-gradient(168deg,#FFFFFF 0%,#E7E9EE 52%,#D6D9E0 100%);
+  }
+  body.dark .phone{
+    background:
+      radial-gradient(680px 420px at -10% -14%, rgba(255,255,255,.10), rgba(255,255,255,0) 62%),
+      radial-gradient(560px 420px at 108% 104%, rgba(0,0,0,.45), rgba(0,0,0,0) 64%),
+      linear-gradient(168deg,#0A0D14 0%,#121828 52%,#191C2E 100%);
+  }
+  .status{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;font-size:11px;color:var(--ink-2)}
+  .nav{padding:2px 20px 12px;display:flex;align-items:center;gap:12px}
+  .nav .back{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:16px;color:var(--ink-2)}
+  .nav .title{font-size:19px;font-weight:700;letter-spacing:.2px}
+
+  .scroll{padding:4px 16px 26px}
+
+  /* ---------- A：现状玻璃（无真实模糊，只有半透明+高光边） ---------- */
+  .groupA{padding:0 16px;margin-bottom:14px;border-radius:20px;
+    background:rgba(255,255,255,.46);
+    border:1px solid rgba(255,255,255,.85);
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,.62),
+      inset 0 0 0 1.5px rgba(255,255,255,.30),
+      0 8px 22px -14px rgba(90,95,110,.45);
+    position:relative;overflow:hidden;
+  }
+  .groupA::before{
+    content:"";position:absolute;inset:0;pointer-events:none;
+    background:
+      radial-gradient(260px 150px at 2% 0%, rgba(255,255,255,.32), rgba(255,255,255,0) 70%),
+      linear-gradient(118deg, rgba(255,255,255,.18), rgba(255,255,255,0) 42%);
+  }
+  body.dark .groupA{background:rgba(255,255,255,.10);border-color:rgba(255,255,255,.22)}
+  body.dark .groupA{box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 0 0 1.5px rgba(255,255,255,.10),0 8px 22px -14px rgba(0,0,0,.6)}
+
+  /* ---------- B：标准材质（HIG 内容层推荐） ---------- */
+  .groupB{padding:0 16px;margin-bottom:14px;border-radius:16px;
+    background:rgba(255,255,255,.72);
+    border:1px solid rgba(255,255,255,.5);
+    box-shadow:none;
+  }
+  body.dark .groupB{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.12)}
+
+  /* ---------- C：iOS 分组列表（组标题外置 + 白底块 + 内分隔线） ---------- */
+  .groupC{padding:0 16px;margin-bottom:8px;border-radius:12px;
+    background:rgba(255,255,255,.92);
+    box-shadow:0 1px 2px rgba(0,0,0,.04);
+  }
+  body.dark .groupC{background:rgba(28,28,30,.92)}
+
+  .sec{margin:18px 4px 8px;font-size:12px;color:var(--ink-2);letter-spacing:.04em}
+  .sec.ios{text-transform:none;margin:20px 20px 7px;font-size:12.5px}
+
+  .row{display:flex;align-items:center;gap:12px;padding:13px 0;position:relative;min-height:52px}
+  .groupA .row+.row::before,.groupB .row+.row::before,.groupC .row+.row::before{
+    content:"";position:absolute;left:44px;right:0;top:0;height:1px;background:var(--divider);
+  }
+  .ico{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;font-size:13px;
+    background:rgba(255,255,255,.9);color:#4A4F58;
+    box-shadow:0 1px 2px rgba(0,0,0,.06)}
+  body.dark .ico{background:rgba(255,255,255,.12);color:#DDE1E6;box-shadow:none}
+  .lbl{font-size:14.5px;color:var(--card-ink)}
+  .val{margin-left:auto;font-size:13px;color:var(--card-sub)}
+  .chev{margin-left:8px;color:var(--ink-3);font-size:13px}
+
+  .legend{margin-top:12px;font-size:12px;color:var(--ink-2);line-height:1.75}
+  .legend b{color:var(--ink)}
+  .legend ul{margin:6px 0 0;padding-left:16px}
+  .verdict{
+    margin-top:24px;max-width:1320px;padding:16px 18px;border-radius:14px;
+    border:1px dashed var(--line);color:var(--ink-2);font-size:12.5px;line-height:1.8;
+  }
+  .verdict b{color:var(--ink)}
+  @media (max-width:1200px){.col{max-width:none}}
+</style>
+</head>
+<body>
+<div class="head">
+  <h1>设置页玻璃 · 三版并排对比</h1>
+  <p class="sub">同一块真实内容（设置页五组）＋同一张真实底色渐变，只换材质。左侧 A 是<strong>现在装在你手机上的做法</strong>（模拟器口径）。</p>
+  <div class="bar">
+    <button class="tg on" id="btnLight">浅色</button>
+    <button class="tg" id="btnDark">深色</button>
+    <span style="font-size:12px;color:var(--ink-3)">← 切换主题看两套配色</span>
+  </div>
+  <div class="note">
+    <b>先说一句规范层面的事：</b>Apple HIG 明确「Liquid Glass 是控件层材质，<b>不要用在内容层</b>」。
+    设置页每一组的分组卡属于<b>内容层</b>，严格按规范这里不该是玻璃；iOS 自己的设置页是<b>分组列表</b>（即下面的 C）。
+    而 A 现在的问题不在「不够亮」，在于它是一张<b>没有真实采样的半透明白卡</b>：填充白得发闷、高光糊在中间、边缘亮线像塑料倒角。
+  </div>
+</div>
+
+<div class="stage">
+
+  <!-- ============ A ============ -->
+  <div class="col">
+    <div class="tag"><span class="k">A</span><span class="t">现状玻璃</span><span class="h">当前 0.54.90</span></div>
+    <div class="phone">
+      <div class="status"><span>18:20</span><span>●●● ▮</span></div>
+      <div class="nav"><div class="back">‹</div><div class="title">设置</div></div>
+      <div class="scroll">
+        <div class="sec">外观</div>
+        <div class="groupA">
+          <div class="row"><div class="ico">◐</div><div class="lbl">主题模式</div><div class="val">跟随系统</div><div class="chev">›</div></div>
+          <div class="row"><div class="ico">≡</div><div class="lbl">顶部显示</div><div class="val">日期</div><div class="chev">›</div></div>
+        </div>
+        <div class="sec">浏览体验</div>
+        <div class="groupA">
+          <div class="row"><div class="ico">▦</div><div class="lbl">显示设置</div><div class="chev">›</div></div>
+          <div class="row"><div class="ico">✦</div><div class="lbl">推荐模式</div><div class="val">随机漫步</div><div class="chev">›</div></div>
+          <div class="row"><div class="ico">◈</div><div class="lbl">图集标签管理</div><div class="chev">›</div></div>
+          <div class="row"><div class="ico">☁</div><div class="lbl">NAS 同步</div><div class="chev">›</div></div>
+          <div class="row"><div class="ico">♪</div><div class="lbl">振动与声音</div><div class="chev">›</div></div>
+        </div>
+        <div class="sec">数据统计</div>
+        <div class="groupA">
+          <div class="row"><div class="ico">◔</div><div class="lbl">综合统计</div><div class="chev">›</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="legend"><b>参数</b>
+      <ul>
+        <li>填充 <b>白 46%</b>、1dp 白边 <b>85%</b></li>
+        <li>左上高光 <b>32%</b>、顶亮线 <b>62%</b></li>
+        <li>内壁折射环 1.5dp <b>30%</b></li>
+        <li>❌ 无真实背景采样（不是模糊，只是半透明白）</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ B ============ -->
+  <div class="col">
+    <div class="tag"><span class="k">B</span><span class="t">标准材质（去高光折射）</span><span class="h">合规折中</span></div>
+    <div class="phone">
+      <div class="status"><span>18:20</span><span>●●● ▮</span></div>
+      <div class="nav"><div class="back">‹</div><div class="title">设置</div></div>
+      <div class="scroll">
+        <div class="sec">外观</div>
+        <div class="groupB">
+          <div class="row"><div class="ico">◐</div><div class="lbl">主题模式</div><div class="val">跟随系统</div><div class="chev">›</div></div>
+          <div class="row"><div class="ico">≡</div><div class="lbl">顶部显示</div><div class="val">日期</div><div class="chev">›</div></div>
+        </div>
+        <div class="sec">浏览体验</div>
+        <div class="groupB">
+          <div class="row"><div class="ico">▦</div><div class="lbl">显示设置</div><div class="chev">›</div></div>
+          <div class="row"><div class="ico">✦</div><div class="lbl">推荐模式</div><div class="val">随机漫步</div><div class="chev">›</div></div>
+          <div class="row"><div class="ico">◈</div><div class="lbl">图集标签管理</div><div class="chev">›</div></div>
+          <div class="row"><div class="ico">☁</div><div class="lbl">NAS 同步</div><div class="chev">›</div></div>
+          <div class="row"><div class="ico">♪</div><div class="lbl">振动与声音</div><div class="chev">›</div></div>
+        </div>
+        <div class="sec">数据统计</div>
+        <div class="groupB">
+          <div class="row"><div class="ico">◔</div><div class="lbl">综合统计</div><div class="chev">›</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="legend"><b>参数</b>
+      <ul>
+        <li>填充 <b>白 72%</b>、细边 <b>白 50%</b></li>
+        <li>无高光 / 无亮线 / 无折射环 / 无外阴影</li>
+        <li>✅ 符合 HIG「内容层用标准材质」</li>
+        <li>观感更平，但不会有白雾与塑料倒角</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ C ============ -->
+  <div class="col">
+    <div class="tag"><span class="k">C</span><span class="t">iOS 分组列表</span><span class="h">最接近 iOS</span></div>
+    <div class="phone">
+      <div class="status"><span>18:20</span><span>●●● ▮</span></div>
+      <div class="nav"><div class="back">‹</div><div class="title">设置</div></div>
+      <div class="scroll">
+        <div class="sec ios">外观</div>
+        <div class="groupC">
+          <div class="row"><div class="ico">◐</div><div class="lbl">主题模式</div><div class="val">跟随系统</div><div class="chev">›</div></div>
+          <div class="row"><div class="ico">≡</div><div class="lbl">顶部显示</div><div class="val">日期</div><div class="chev">›</div></div>
+        </div>
+        <div class="sec ios">浏览体验</div>
+        <div class="groupC">
+          <div class="row"><div class="ico">▦</div><div class="lbl">显示设置</div><div class="chev">›</div></div>
+          <div class="row"><div class="ico">✦</div><div class="lbl">推荐模式</div><div class="val">随机漫步</div><div class="chev">›</div></div>
+          <div class="row"><div class="ico">◈</div><div class="lbl">图集标签管理</div><div class="chev">›</div></div>
+          <div class="row"><div class="ico">☁</div><div class="lbl">NAS 同步</div><div class="chev">›</div></div>
+          <div class="row"><div class="ico">♪</div><div class="lbl">振动与声音</div><div class="chev">›</div></div>
+        </div>
+        <div class="sec ios">数据统计</div>
+        <div class="groupC">
+          <div class="row"><div class="ico">◔</div><div class="lbl">综合统计</div><div class="chev">›</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="legend"><b>参数</b>
+      <ul>
+        <li>填充 <b>白 92%</b>（近实色）、圆角 <b>12dp</b></li>
+        <li>组标题在卡外（iOS 原生样式）</li>
+        <li>组内分隔线从图标右侧起 44dp</li>
+        <li>✅ 最接近 iOS 设置页；但会失去「玻璃感」</li>
+      </ul>
+    </div>
+  </div>
+
+</div>
+
+<div class="verdict">
+  <b>怎么选（我的建议）：</b>
+  如果你要的是「一眼像 iOS」→ <b>C</b>；如果要保留「这 App 有玻璃质感」这个特色，又要合规 → <b>B</b>；
+  <b>A 不建议继续</b>——它的「不够亮 / 白雾 / 脏灰」不是参数问题，是没有真实背景采样导致的，
+  再调 r439→r443 那种幅度只会重复第五轮。
+  <br><br>
+  <b>另外提醒：</b>真正该用 Liquid Glass 的是顶栏图标和底部胶囊（控件层），
+  这两处现在反而是顺带做的——如果你愿意，下一步可以把力气放那边，用 r444 的 `IosLiquidGlass` 做真折射（需先真机验 ColorOS）。
+</div>
+
+<script>
+  const btnL = document.getElementById('btnLight'), btnD = document.getElementById('btnDark');
+  btnL.onclick = () => { document.body.classList.remove('dark'); btnL.classList.add('on'); btnD.classList.remove('on'); };
+  btnD.onclick = () => { document.body.classList.add('dark'); btnD.classList.add('on'); btnL.classList.remove('on'); };
+</script>
+</body>
+</html>

@@ -2,6 +2,11 @@
 
 ## 🚨 r431 切换快照（2026-11-12 中午更新 · 下一手先读本段）
 
+**📐 r446 本轮（2026-11-12 18:2x，docs only · 零代码零 APK · 版本仍 338/0.54.90）**：用户要求「读交接文档 + 熟读 iOS 玻璃规范 + GitHub 装 skill/resources + 持续优化玻璃」。已装技能 `apple-ui-design`（HIG 全量，含 Liquid Glass 材质与数值）。
+**两步产出（下一手先读这两份，别再重做调研）**：① `docs/GLASS-HIG-GAP-2026-11-12.md` —— Apple HIG 六条硬规则 + 本项目现状对照 + G1–G7 差距 + 三条路线；② `docs/glass-3versions-2026-11-12.html` —— 设置页 A 现状玻璃 / B 标准材质 / C iOS 分组列表三版并排（浅深可切，真实分组与真实底色）。
+**最关键的结论（照着它别再瞎调参）**：HIG 明确 Liquid Glass 是**控件层**材质、**不要用在内容层**；而本项目玻璃**全铺在内容层**（设置页 `GlassGroupCard` 1 处 + 统计页 `glassCardSurface` 4 处），真正该用的控件层（顶栏图标、底部胶囊）是顺带做的 ⇒ 这是「r439→r443 连调五轮仍不像」的结构性原因，**不是参数问题**。`IosLiquidGlass` 当前 **0 调用**（r444 交付、r445 删 demo，组件保留）。
+**待用户拍板**：设置页取 A/B/C 哪一版（效果图已出）；真机仍不在线，HIG 体检要等真机上了再做。
+
 **🔚 r445 本轮（2026-11-12 18:0x，出货 338/0.54.90 · 交接轮）**：用户要求移除实验室的 Liquid Glass demo 卡并交接。
 已删 `IosLiquidGlassDemo.kt` 与 LabScreen 挂载；**组件保留**（`IosLiquidGlass.kt`，文档 `docs/IOS-LIQUID-GLASS.md`）。
 GATE 全量 **1018/0/0/8**、aapt2 **338/0.54.90**、dex **235**。

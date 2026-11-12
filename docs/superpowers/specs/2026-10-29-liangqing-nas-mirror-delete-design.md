@@ -8212,3 +8212,13 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **改动**：删 `IosLiquidGlassDemo.kt`；`LabScreen` 里的挂载调用换成一行注释。**组件本身保留**（`ui/components/liquidglass/IosLiquidGlass.kt`），集成方式见 `docs/IOS-LIQUID-GLASS.md`。
 - **出货** 338/0.54.90；GATE 全量 PASS **1018/0/0/8**；dex 最高 **235** 未增。
 - **交接重点见 HANDOFF 文首 r445 快照**。
+
+## 446（2026-11-12）r446 / 玻璃规范对照 + 设置页三版效果图（docs only，零代码零 APK）
+
+- **用户**：「仔细阅读交接文档，熟读 iOS 液态玻璃设计规范，在 GitHub 装 skill 和资源，持续优化玻璃」。
+- **当场重量**：HEAD `e2a0a11`(r445)、338/0.54.90、GATE 1018、dex 235、工作区干净；真机不在线（上次 324）、`emulator-5554` offline ⇒ 本轮**不碰设备**（用户拍板）。
+- **规范研读**：Apple HIG《Materials》+ 新装技能 `apple-ui-design`。硬结论：**Liquid Glass 是控件层材质，明确「不要用在内容层」**；内容层应使用标准材质；`regular` 用于文字多的弹层、`clear` 用于富媒体之上（背景亮时加 35% 黑暗化层）；核心视觉 = lensing 折射 + 运动高光 + 自适应染色。
+- **重大对照结论**：本项目玻璃**全铺在内容层**（设置页 `GlassGroupCard` 1 处 + 统计页 `glassCardSurface` 4 处），而真正该用的控件层（顶栏图标、底部胶囊）是顺带做的 ⇒ 这是「连续五轮调参仍不像」的结构性原因，不是参数问题。`IosLiquidGlass` 当前 **0 调用**。
+- **产出**：`docs/GLASS-HIG-GAP-2026-11-12.md`（六条规范 + 现状对照 + G1–G7 差距 + 三条路线）；`docs/glass-3versions-2026-11-12.html`（A 现状玻璃 / B 标准材质 / C iOS 分组列表，浅深可切，用真实分组与真实底色）。
+- **拍板**：设置页口径**先出效果图再定**（用户选）；本轮不碰设备；真机到位后再做 HIG 体检。
+- **零代码 / 零版本 / 零 APK / 未跑门禁**（无 Kotlin 改动）。
