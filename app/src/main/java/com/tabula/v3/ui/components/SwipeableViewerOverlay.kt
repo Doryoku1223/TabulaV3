@@ -34,6 +34,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import com.tabula.v3.ui.components.liquidglass.recordBackdrop
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
@@ -616,6 +618,9 @@ fun SwipeableViewerOverlay(
         // 「小一圈 + 圆角黑框 + 控制栏贴着框底」，与牌堆那边不一致（r195 用户拍板方案 A）。
         val pagerOnVideo = images.getOrNull(pagerState.currentPage)?.isVideo == true ||
             remoteItemAt(pagerState.currentPage)?.isViewerVideo() == true
+        // r463 / iOS 27 ⑦ clear 变体：照片层录进 layer 供浮层 clear 玻璃采样。
+        // 视频页 SurfaceView 不能进录制层 ⇒ 视频分支不 record，浮层回退原渐变。
+        val viewerLayer = rememberGraphicsLayer()
         // 使用 HorizontalPager 实现左右滑动
         // 当图片放大或双指触摸时禁用滑动，避免缩放回弹
         HorizontalPager(
@@ -629,6 +634,7 @@ fun SwipeableViewerOverlay(
             } else {
                 Modifier
                     .offset { IntOffset(0, kotlin.math.round(dragY + flingY.value).toInt()) }
+                    .recordBackdrop(viewerLayer)
                     .graphicsLayer {
                         translationX = displayX
                         translationY = displayY
@@ -700,24 +706,50 @@ fun SwipeableViewerOverlay(
         }
 
         // 顶部页码指示器
+        // 顶部页码指示器
+        // r463 / iOS 27 ⑦ clear：照片页用 clear 玻璃（blur 12dp + 黑 35% 暗化〔N10 唯一官方数字〕+ 白字）；
+        // 视频页 SurfaceView 不进录制层 ⇒ 维持原渐变。
         if (totalCount > 1) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(Color.Black.copy(alpha = 0.4f), Color.Transparent)
+            if (pagerOnVideo) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(Color.Black.copy(alpha = 0.4f), Color.Transparent)
+                            )
                         )
+                        .statusBarsPadding()
+                        .padding(vertical = 12.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "${currentIndex + 1} / ${totalCount}",
+                        color = Color.White,
+                        style = MaterialTheme.typography.bodyMedium
                     )
-                    .statusBarsPadding()
-                    .padding(vertical = 12.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "${currentIndex + 1} / ${totalCount}",
-                    color = Color.White,
-                    style = MaterialTheme.typography.bodyMedium
-                )
+                }
+            } else {
+                com.tabula.v3.ui.components.liquidglass.BackdropGlassSurface(
+                    layer = viewerLayer,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(vertical = 12.dp),
+                    shape = androidx.compose.ui.graphics.RectangleShape,
+                    blurRadius = 12.dp,
+                    tint = Color.Black.copy(alpha = 0.35f),
+                    borderColor = Color.Transparent,
+                    darkEdgeColor = Color.Transparent,
+                    darkEdgeWidth = 0.dp
+                ) {
+                    Text(
+                        text = "${currentIndex + 1} / ${totalCount}",
+                        color = Color.White,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.align(Alignment.Center)
+                    )
+                }
             }
         }
 
