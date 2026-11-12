@@ -1,0 +1,59 @@
+package com.tabula.v3.ui.screens
+
+import java.io.File
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * r455 护栏：「已看过的照片」并入「浏览体验 → 推荐模式」之后，不再单独分组。
+ *
+ * 用户 2026-11-12 拍板原话：设置里「已看过的照片」移动到浏览体验里的「推荐模式」下面，
+ * 就不单独分类了。理由：推荐模式决定怎么抽，这条决定抽过的不再抽，是同一件事的两面，
+ * 拆成独立分组反而让人以为它是另一套机制。
+ *
+ * 这条测试防下一手 agent 看到「重置入口」就习惯性地给它单独开一个 SectionHeader。
+ */
+class SettingsSeenPhotosPlacementTest {
+
+    private fun settingsSource(): String {
+        val f = listOf(File("src/main/java/com/tabula/v3/ui/screens/SettingsScreen.kt"),
+                       File("app/src/main/java/com/tabula/v3/ui/screens/SettingsScreen.kt"))
+            .firstOrNull { it.isFile }
+            ?: throw AssertionError("找不到 SettingsScreen.kt，测试需在 app 模块目录下运行")
+        return f.readText()
+    }
+
+    @Test
+    fun `seen photos item sits right below recommend mode inside browsing group`() {
+        val s = settingsSource()
+        val recommend = s.indexOf("title = \"推荐模式\"")
+        val seen = s.indexOf("title = \"已看过的照片\"")
+        val albumTags = s.indexOf("title = \"图集标签管理\"")
+
+        assertTrue("源码里找不到「推荐模式」设置项", recommend >= 0)
+        assertTrue("源码里找不到「已看过的照片」设置项（r454 的重置入口被删了？）", seen >= 0)
+        assertTrue("找不到「图集标签管理」，无法确认同一分组边界", albumTags >= 0)
+        assertTrue(
+            "「已看过的照片」必须排在「推荐模式」之后（用户 r455 拍板并入浏览体验）",
+            seen > recommend
+        )
+        assertTrue(
+            "「已看过的照片」必须仍在「浏览体验」分组内（图集标签管理之前），" +
+                "跑到别的分组会让「推荐模式 → 看过的照片」这层因果关系断开",
+            seen < albumTags
+        )
+    }
+
+    @Test
+    fun `no dedicated section header for seen photos`() {
+        val s = settingsSource()
+        assertTrue(
+            "r455：「整理记录」这个分组已删除，别给它再加回 SectionHeader",
+            !s.contains("SectionHeader(\"整理记录\"")
+        )
+        assertTrue(
+            "重置确认必须继续走全 App 唯一的 LqConfirmDialog（不删照片、不用红色破坏态）",
+            s.contains("LqConfirmDialog(")
+        )
+    }
+}

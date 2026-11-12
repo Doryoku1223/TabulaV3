@@ -418,8 +418,25 @@ fun SettingsScreen(
 
                 Divider(isDarkTheme)
 
+                // r455：已看过照片的计数与重置并入「浏览体验」，紧接「推荐模式」之后（用户 2026-11-12 拍板：
+                // 它与推荐模式是同一件事的两面——推荐模式决定怎么抽，这里决定抽过的不再抽），不再单独分组。
+                // 顺手修掉此处连续两条 Divider 的重复（原 419/421 行只留一条）。
+                SettingsItem(
+                    icon = Icons.Outlined.Refresh,
+                    iconTint = Color(0xFF30D158),
+                    title = "已看过的照片",
+                    value = "$seenCountShown 张 · 重置",
+                    textColor = textColor,
+                    secondaryTextColor = secondaryTextColor,
+                    showArrow = false,
+                    onClick = {
+                        HapticFeedback.lightTap(context)
+                        showResetSeenDialog = true
+                    }
+                )
+
                 Divider(isDarkTheme)
-                
+
                 SettingsItem(
                     icon = Icons.Outlined.VisibilityOff,
                     iconTint = Color(0xFFFF9500), // Orange-yellow
@@ -532,26 +549,9 @@ fun SettingsScreen(
             Spacer(modifier = Modifier.height(28.dp))
             
             // ========== 实验室 ==========
-            // r454：左滑过的照片永久排除，这里给数量与重置入口。
-            // 不删照片，只是清空「已浏览」记录，所以确认框不用红色破坏态。
-            SectionHeader("整理记录", textColor)
-            SettingsGroup(cardColor) {
-                SettingsItem(
-                    icon = Icons.Outlined.Refresh,
-                    iconTint = Color(0xFF30D158),
-                    title = "已看过的照片",
-                    value = "$seenCountShown 张 · 重置",
-                    textColor = textColor,
-                    secondaryTextColor = secondaryTextColor,
-                    showArrow = false,
-                    onClick = {
-                        HapticFeedback.lightTap(context)
-                        showResetSeenDialog = true
-                    }
-                )
-            }
-
-            // r454：重置确认走全 App 唯一的 LqConfirmDialog（不删照片，仅清空记录）。
+            // r455：「已看过的照片」入口已上移到「浏览体验 → 推荐模式」之后，此处分组删除；
+            // 确认框仍留在这里（条件渲染，挂在树上的位置不影响层级）。
+            // r454：重置走全 App 唯一的 LqConfirmDialog（不删照片，仅清空记录）。
             if (showResetSeenDialog) {
                 LqConfirmDialog(
                     title = "重置已看过的照片",

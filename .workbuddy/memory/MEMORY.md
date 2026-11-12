@@ -95,5 +95,5 @@
 - 左滑 / 下一张 = 翻过去。`DeckScreen.onKeep` 签名改为 `(String) -> Unit`，五处调用传「刚翻过去那张」的 key；⚠️ `:1066` 处因为先 `currentIndex++`，**必须传 lambda 的 `image.key`**，不能用 currentIndex。`MainActivity.onKeep` 里 `preferences.markSeen(key)`。
 - 独立持久化 `tabula_seen_keys.xml`（`AppPreferences.getSeenKeys / markSeen / seenCount / clearSeenKeys`），**绝不与 7/12/24 天冷却池混存** —— 否则 r452 的「抽干清冷却重开一轮」会把看过的放回来。
 - `RecommendationEngine.getRecommendedBatch` 入口用 `SeenKeysFilter.withoutSeen` 剔除（**所有推荐模式**）；`RandomWalkPick` 的轮转只在未看过照片里发生。
-- 设置页「整理记录 → 已看过的照片 N 张 · 重置」→ `LqConfirmDialog` → `clearSeenKeys()` + `recommendModeRefreshKey++` 重抽。重置只清记录，**不删照片**。
+- 设置页「**浏览体验 → 已看过的照片 N 张 · 重置**」（r455 拍板：紧接「推荐模式」之后，**不再单开「整理记录」分组** —— 推荐模式决定怎么抽、它决定抽过的不再抽，是同一件事的两面）→ `LqConfirmDialog` → `clearSeenKeys()` + `recommendModeRefreshKey++` 重抽。重置只清记录，**不删照片**。护栏 `SettingsSeenPhotosPlacementTest` 钉死位置与「不许再加回 `SectionHeader("整理记录")`」。
 - `DeckScreen` 寄存器 208 未涨（改签名不增参数），但**每次动这个文件仍须装机实测**（r449 VerifyError，dexdump 不能当判据）。
