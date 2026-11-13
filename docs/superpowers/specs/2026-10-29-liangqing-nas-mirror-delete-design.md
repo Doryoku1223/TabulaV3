@@ -8483,4 +8483,5 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **修法**：`BackdropGlassSurface` 新增 `layerCoordinates`，偏移 = `layerCoordinates.localPositionOf(selfCoords, Offset.Zero)`（相对量抵消公共祖先平移），且在**绘制期** `sampleOffsetPx()` 求值；绘制改 `translate(-rel.x,-rel.y){ drawLayer(layer) }`，废弃 `size(w,h)+offset`。`recordBackdrop` 增 `onCoordinates`；`FilterDock` 增 `backdropCoordinates`；AlbumViewScreen（宫格/列表）、CollectionScreen 接入。
 - **护栏**：`BackdropSampleOriginTest` 4 条（localPositionOf / 绘制期 / 禁回 `.offset(x=-dx)` / 三页都传 coords）。
 - **门禁/出货**：GATE 1055/0/0/8；dex 222（CollectionScreenKt 214 / AlbumViewScreenKt 213 / DeckScreenKt 209）；APK 69,782,981 B / md5 `6817c381b3073a9571c818611c7734eb`；真机已装 365。
-- **留白**：真机目视未做（用户在用手机，未抢前台）；CollectionScreen 录制节点若在滚动容器内、相对偏移随滚动变化的实际表现未测；Q2/Q3 未做。
+- **真机浅深验收**：相册页胶囊背后红座椅被真实采样并糊开、内外连续；`|dx|/std` 浅色 内 4.74/23.7 vs 外 9.00/65.4，深色 内 4.67/24.1 vs 外 9.01/65.7（r483 基线内外几乎相同）。NAS 页同样能看到背后缩略图被带入。FATAL/ANR 0，theme_mode 还原 LIGHT。
+- **留白**：NAS 页只目视 + 纹理能量（内容不同源，非严格 A/B）；CollectionScreen 若录制节点在滚动容器内的表现未构造场景；折射弯折缺强证据；Q2/Q3 未做。
