@@ -129,3 +129,9 @@
 - `NasGalleryRow.coverNasPaths` 给 4 条候选，`NasRowRemoteThumb` 逐条试、全失败退**图标**（不许留空白方格）；隔离区封面取「最新搬入」。
 - **图片路径不许落到 `loadVideoFrame`**：404 时 MediaMetadataRetriever 会卡 20s+，候选链轮不到下一张。只有视频扩展名才抽帧，整条包 `withTimeoutOrNull(12s)`。
 - 缩略图 URL 一律 `NasEncoding.encode`；`Uri.encode` 不编码 `( ) ! * '`，WebDAV raw 实测 400。
+
+## 操作类按钮不许复制 vm 的闸门（r486 立，硬性）
+- 界面层 `onClick` 里**禁止**再写 `if (… vm 已会判断的条件 …)`：一旦复制，vm 的拒绝回执永远发不出去，用户只看到「点了没反应」。r486 真机报障「NAS 独有选中/手势都没法操作」的直接原因就是 `if (selected.isNotEmpty() && backlog?.canCleanUp == true)` 与 `onDeleteEntry = if (canIsolateHere) … else null`。
+- 现行口径：**闸门只在 ViewModel 里**，`cleanBacklog` 每条分支都必须给 `NasActionOutcome` 回执（`Done`/`Rejected`）；界面只负责 Toast + 按 `Done.keys` 摘项。**失败绝不提前摘项**（以前上滑无条件 `viewerRemovedKeys + key`，MOVE 失败时照片从清单消失、文件还在 NAS）。
+- 清单页的查看器必须按 `shown`（筛选+排序后）顺序构造：`CollectionScreen.onOpen` 第三参传显示顺序，四页（NAS 独有/手机独有/大小不同/隔离区）都用 `viewingOrder`。真机实证错位表现：点第一格打开第 1865 张。
+- 缓存态（`proposed == null`，冷启动 `restoreCachedBacklog` 后是常态）不可隔离；页面必须用 `CacheOnlyNotice` 写明原因 + 一键重扫，不许静默。

@@ -1,5 +1,37 @@
 # 两清（LiangQing）交接文档
 
+## ✅ r486 本轮（2026-11-13 20:2x，**NAS 独有页「选了没反应 / 打开图手势不灵」：隔离回执 + 查看器按显示顺序 · 出货 367/0.55.19**）
+
+**当前真相源（当场重量）**：`versionCode = 367` / `0.55.19-liangqing`；GATE **1069/0/0/8**；dex 最高 **222**（`DeckGalleryGridKt`），`AlbumViewScreenKt` 213 / `DeckScreenKt` 209 / `CollectionScreenKt` 205（红线 PASS）；APK `两清-r486-NAS独有操作回执与查看器顺序-0.55.19.apk`（70,094,239 B / md5 `54b29b879997a54fe27b3578448624d6`）；**真机已装 367**。
+
+**用户报障**：「图库-nas清单-nas独有，选中图片进行操作、打开图片进行手势操作，都没法操作成功」（真机 Xiaomi 14 / 1200×2670 / 480dpi；无线调试 IP 192.168.6.189:45297）。
+
+**真机复现（别再猜）**：
+- 长按选中 OK（「已选 1 项」）；点「隔离」**零回执**：无 Toast、无进度、清单 1878 项纹丝不动。
+- 点第一格打开查看器，页码却显示 **1865 / 1880** —— 打开的是另一张，图片还「加载失败」。
+- 同一排「忽略」点了本页也不变（要退回重进才变 227 项）。
+
+**四个根因（四件事，别只修一件）**：
+1. **界面自己把点击吞了**：`onClick = { if (selected.isNotEmpty() && backlog?.canCleanUp == true) ... }`、查看器 `onDeleteEntry = if (canIsolateHere) ... else null`。熔断/缓存态下这段整块不执行 ⇒ vm 根本没被调用，任何提示都发不出来。
+2. **vm 五条 `return` 全静默**：扫描中 / 无本轮 proposal（缓存态）/ 无 root / `!canCleanUp` / 勾选项不在清单 —— 一律 `return`，没有一句话。真机冷启动后 `restoreCachedBacklog` 只造 `Planned`，`proposed` 仍为 null ⇒ 「缓存态」是常态路径，不是边缘情况。
+3. **查看器顺序错**：四清单页把**未排序未筛选**的原始清单塞进 `SwipeableViewerState`，而宫格显示的是 `shown`（TIME_NEWEST + 筛选）。点第一格 ⇒ `indexOfFirst` 落到 1865。用户「打开图片后手势不对」= 左右翻页翻的是另一套顺序。
+4. **失败也摘项（数据级）**：查看器上滑无条件 `viewerRemovedKeys + key`，MOVE 失败时照片从清单消失、文件其实还在 NAS。
+
+**改动**：
+1. 新增 `sync/NasIsolationFeedback.kt`（纯函数）：五种拦截原因各一句人话 + `result(quarantined, movedPaths, failures)` 三态结论（全失败/部分成功/全成功）文案。
+2. `NasSyncViewModel`：新增 `NasActionOutcome`（`Done(message, keys)` / `Rejected(message)`）+ `lastActionOutcome` Compose state + `consumeActionOutcome()`；`cleanBacklog` **每条分支都发回执**，`Done.keys` **只在 `nasFailures` 为空时非空**；`withClient` 吞异常后补一条 `Rejected`；失败原因写 `Log.i("LqQuarantine", ...)` 留证据。
+3. `CollectionPages`：三页（NAS 独有 / 手机独有 / 大小不同）全部去掉界面层 `canCleanUp` 门控，改由 vm 判断 + Toast 回执；**摘项只由回执 `Done.keys` 驱动**；熔断时页面顶部写 `blockedByScan()` 原因；新增 `CacheOnlyNotice`（清单来自缓存时写明原因 + 一键「重新扫描并预览」）。
+4. `CollectionScreen.onOpen` 增第三参 `List<String>`（当前**显示顺序**），四页（含隔离区）按它构造查看器 ⇒ 点第一格就是第一张，翻页与宫格一致。
+5. `applyIgnored` 两处真 bug 一并修：① `Failed(previous=...)` 分支以前完全没处理（点过隔离失败后忽略只改 stickyBacklog ⇒ 本页不减项）；② 缓存态把**未过滤**的 `current.backlog` 写进 `stickyBacklog` ⇒ 四瓦片计数不跟着变。`ignoredCount` 从普通 getter 改成 Compose state（否则「已忽略 N 项」那行不出现）。
+
+**真机验收（367）**：
+- 点「隔离」→ Toast「隔离没成功：1 项都没搬走。文件可能已在 NAS 上被移走或改名…」（这一项确实已不在 NAS）。
+- 换一张在 NAS 上的图点「隔离」→ **成功**：Toast「已把 1 项移入隔离区（共 1 个文件），可在隔离区还原。」，1878 → 1877。
+- 查看器点第一格 → 页码 **1 / 1876**（修前 1865/1880），图片正常加载；上滑 → Toast 成功回执，项数 1877 → 1876；下滑忽略 → 1879 → 1878 且顶部出现「已忽略 2 项（不再列出）」。
+- **测试数据已复原**：测试搬走的 2 张（`IMG_20261029_192824.png` / `IMG_20261029_192716.png`）用 WebDAV MOVE 移回 `网盘备份/手机/diting/diting相册备份/Pictures/2026-10/`（201×2，两处目录列表已核对）；测试加的忽略名单已点「恢复」清空（prefs `<set name="ignored_identities" />` 空集）。FATAL/ANR 0。
+
+**如实留白**：① 「大小不同」页只做了代码同源（同一回执/同一顺序机制），未单独点验；② 深色未单独截图（本轮只改逻辑与文案，不动配色）；③ 真机一次「隔离失败」的具体 HTTP 码未抓到（文件已在 NAS 上被移走，属预期失败），失败原因只落在 `LqQuarantine` 日志；④ 缓存态自动重扫后仍需用户再点一次隔离（未做「扫完自动续做」）。
+
 ## ✅ r485 本轮（2026-11-13 11:1x，**NAS 四瓦片封面不再「永远同一张」：改取清单里最新一条 + 候选链退让 · 出货 366/0.55.18**）
 
 **当前真相源（当场重量）**：`versionCode = 366` / `0.55.18-liangqing`；GATE **1064/0/0/8**；dex 最高 **222**（`DeckGalleryGridKt`），`CollectionScreenKt` 214 / `AlbumViewScreenKt` 213 / `DeckScreenKt` 209（红线 PASS）；APK `两清-r485-NAS四瓦片封面跟随最新-0.55.18.apk`（69,782,981 B / md5 `1a8100653c87871e383f0ca029e9d82f`）；**真机已装 366**。

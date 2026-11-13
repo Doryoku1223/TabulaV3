@@ -133,6 +133,8 @@ fun QuarantineScreen(onBack: () -> Unit) {
     val listing = (vm.state as? QuarantineUiState.Listed)?.listing
     val items = listing?.items.orEmpty()
     val byId = remember(items) { items.associateBy { it.path.value } }
+    // r486：查看器按屏幕显示顺序翻页（与 NAS 四清单同一条规矩）。
+    var viewingOrder by remember { mutableStateOf<List<String>>(emptyList()) }
 
     // 根容器：查看器覆盖层（SwipeableViewerOverlay）需要显式叠在整理页之上。
     Box(Modifier.fillMaxSize()) {
@@ -164,7 +166,9 @@ fun QuarantineScreen(onBack: () -> Unit) {
         // 下拉刷新 = 真的重新拉一遍隔离区清单（PROPFIND），不是重画旧列表。
         onRefresh = quarantineRefresh.second,
         refreshing = quarantineRefresh.first,
-        onOpen = { id, rect -> viewing = byId[id]; viewingRect = rect },
+        onOpen = { id, rect, order ->
+            viewing = byId[id]; viewingRect = rect; viewingOrder = order
+        },
         notice = {
             if (!vm.staged.isEmpty) {
                 Row(
@@ -276,7 +280,11 @@ fun QuarantineScreen(onBack: () -> Unit) {
     // 查看器统一（B1-2）：隔离区从单项 MediaViewerOverlay 切到 SwipeableViewerOverlay 远端分支，
     // 获得与图库一致的左右翻页/页码指示器；网格位图随条目传入当预览。
     viewing?.let { item ->
-        val items = listing?.items.orEmpty().filter { it.path.value !in viewerRemovedKeys }
+        // r486：按屏幕显示顺序（viewingOrder）而不是 listing 原始顺序，点第一格就是第一张。
+        val all = listing?.items.orEmpty().filter { it.path.value !in viewerRemovedKeys }
+        val ordered = if (viewingOrder.isEmpty()) all
+        else viewingOrder.mapNotNull { key -> all.firstOrNull { it.path.value == key } }
+        val items = ordered
         val initialIndex = items.indexOfFirst { it.path.value == item.path.value }.coerceAtLeast(0)
         SwipeableViewerOverlay(
             viewerState = SwipeableViewerState(

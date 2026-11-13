@@ -20,6 +20,7 @@ import com.liangqing.photos.phone.PhoneFolder
 import com.liangqing.photos.phone.PhoneMediaSource
 import com.liangqing.photos.sync.AbortReason
 import com.liangqing.photos.sync.BacklogReport
+import com.liangqing.photos.sync.NasIsolationFeedback
 import com.liangqing.photos.sync.PhoneDeletion
 import com.liangqing.photos.sync.SyncExecutor
 import com.liangqing.photos.sync.SyncPolicy
@@ -74,6 +75,28 @@ sealed interface SyncUiState {
     /** 出错时保留上一份预览，四份清单不至于整个消失。 */
     data class Failed(val message: String, val previous: Planned? = null) : SyncUiState
     data object MissingConfiguration : SyncUiState
+}
+
+/**
+ * 一次「隔离」给界面的回执。
+ *
+ * r486（用户报障「选中图片、打开图片进行手势操作，都没法操作成功」）：
+ * `cleanBacklog` 以前五条分支全部静默 return，界面既不报错也不提示；
+ * 查看器上滑还会乐观地把该项从列表摘掉（文件其实没搬）——
+ * 用户看到的就是「什么都没发生」，甚至「以为搬走了其实没搬」。
+ * 现在一律回一句话，并且**只有真搬成功才给 keys**，界面绝不再提前摘除。
+ */
+sealed interface NasActionOutcome {
+    val message: String
+
+    /** 真正生效的身份键；被拒绝时为空集。 */
+    val keys: Set<String>
+
+    data class Done(override val message: String, override val keys: Set<String>) : NasActionOutcome
+
+    data class Rejected(override val message: String) : NasActionOutcome {
+        override val keys: Set<String> = emptySet()
+    }
 }
 
 class NasSyncViewModel(application: Application) : AndroidViewModel(application) {
@@ -878,17 +901,32 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    /** §4.8.3 第 ③ 步：清单已由界面勾选并二次确认后才会走到这里。闸门拦下时直接拒绝。 */
+    /** §4.8.3 第 ③ 步：清单已由界面勾选并二次确认后才会走到这里。闸门拦下时**必须说原因**。 */
     fun cleanBacklog(selectedNasIdentities: Set<String> = emptySet()) {
         // 已经在跑就不要再排一次队：搬家是不可逆的，连点两下不该搬两遍。
-        if (state is SyncUiState.Scanning) return
-        val proposal = requireProposal() ?: return
-        val root = activeRoot ?: return
-        if (!proposal.backlog.canCleanUp) return
+        if (state is SyncUiState.Scanning) {
+            reject(NasIsolationFeedback.SCANNING); return
+        }
+        val proposal = proposed
+        if (proposal == null) {
+            // requireProposal() 会把状态切成 Failed（保留上一份预览），这里补一句用户能看见的原因。
+            state = failedState(NasIsolationFeedback.NO_PROPOSAL)
+            reject(NasIsolationFeedback.NO_PROPOSAL); return
+        }
+        val root = activeRoot ?: run { reject(NasIsolationFeedback.NO_ROOT); return }
+        if (!proposal.backlog.canCleanUp) {
+            reject(
+                NasIsolationFeedback.blockedByScan(proposal.backlog.block)
+                    ?: NasIsolationFeedback.EMPTY_BACKLOG
+            )
+            return
+        }
         // 界面勾了具体项时，只搬勾中的那些；空集合沿用旧行为（搬全部 NAS 独有）。
         if (selectedNasIdentities.isNotEmpty() &&
             selectedNasIdentities.none { key -> proposal.backlog.nasOnly.any { it.identity.key == key } }
-        ) return
+        ) {
+            reject(NasIsolationFeedback.NOT_IN_BACKLOG); return
+        }
 
         // r310：emptySet 沿用旧行为（搬全部 NAS 独有）；先把这批身份记下来供展示态摘除。
         val processedKeys = selectedNasIdentities.ifEmpty {
@@ -896,6 +934,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         }
         state = SyncUiState.Scanning(SyncPhase.CLEANUP)
         viewModelScope.launch {
+            var done = false
             withClient(root) { client ->
                 val report = coordinator(client, root).cleanBacklog(proposal, selectedNasIdentities)
                 state = SyncUiState.BacklogCleaned(report)
@@ -910,9 +949,49 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                         )
                     }
                 }
+                // r486：只有零失败才把 keys 交给界面摘除 —— 以前查看器无条件乐观摘除，
+                // 搬失败时照片会从清单里消失（文件其实还在 NAS 上），用户下次扫描又看到它。
+                // 失败原因写进 logcat：真机上「某些项搬不走」是常态（文件已在 NAS 上被移走/改名），
+                // 只给用户一句结论、把细节留给排查，两边都不丢。
+                if (report.nasFailures.isNotEmpty()) {
+                    android.util.Log.i(
+                        "LqQuarantine",
+                        "cleanBacklog failures=${report.nasFailures.size} " +
+                            report.nasFailures.take(3).joinToString(" | ")
+                    )
+                }
+                lastActionOutcome = NasActionOutcome.Done(
+                    message = NasIsolationFeedback.result(
+                        quarantined = report.identitiesQuarantinedOnNas,
+                        movedPaths = report.nasPathsMoved,
+                        failures = report.nasFailures.size
+                    ),
+                    keys = if (report.nasFailures.isEmpty()) processedKeys else emptySet()
+                )
+                done = true
                 markSynced()
             }
+            // withClient 会吞异常并把原因写进 state；这里补一条回执，别让界面空等。
+            if (!done) {
+                val reason = (state as? SyncUiState.Failed)?.message
+                lastActionOutcome = NasActionOutcome.Rejected(
+                    reason?.takeIf { it.isNotBlank() }?.let { "隔离没成功：$it" }
+                        ?: NasIsolationFeedback.FAILED_GENERIC
+                )
+            }
         }
+    }
+
+    /** 最近一次隔离的回执。界面消费后必须调 [consumeActionOutcome] 清空，避免重复弹提示。 */
+    var lastActionOutcome: NasActionOutcome? by mutableStateOf(null)
+        private set
+
+    fun consumeActionOutcome() {
+        lastActionOutcome = null
+    }
+
+    private fun reject(message: String) {
+        lastActionOutcome = NasActionOutcome.Rejected(message)
     }
 
     /**
@@ -974,6 +1053,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
      *   可以重算，按同一口径过滤现有报告（[com.liangqing.photos.sync.hidingIgnored]）。
      */
     private fun applyIgnored(ignored: Set<String>) {
+        ignoredCount = ignored.size
         val proposal = proposed
         if (proposal != null) {
             val refreshed = proposal.copy(
@@ -988,14 +1068,35 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
             return
         }
         val current = state
-        if (current is SyncUiState.Planned) {
-            state = current.copy(backlog = current.backlog.hidingIgnored(ignored))
-            // r481：缓存态同样同步（缓存态的 stickyBacklog 就是那份缓存报告）。
-            stickyBacklog = current.backlog
+        when (current) {
+            is SyncUiState.Planned -> {
+                val filtered = current.backlog.hidingIgnored(ignored)
+                state = current.copy(backlog = filtered)
+                // r486：以前这里写的是 `current.backlog`（**没过滤**的那份）——
+                // 图库四瓦片读 stickyBacklog，于是「忽略了 1 项」瓦片计数还是旧的。
+                stickyBacklog = filtered
+            }
+            // r486：点过隔离失败后 state 会是 Failed(previous=上一份 Planned)，而
+            // currentBacklog 优先读 previous —— 只改 stickyBacklog 不生效（模拟器实测：
+            // 忽略后本页 228 项纹丝不动，退回重进才变 227）。
+            is SyncUiState.Failed -> {
+                val prev = current.previous
+                if (prev != null) {
+                    val filtered = prev.backlog.hidingIgnored(ignored)
+                    state = current.copy(previous = prev.copy(backlog = filtered))
+                    stickyBacklog = filtered
+                } else {
+                    stickyBacklog = stickyBacklog?.hidingIgnored(ignored)
+                }
+            }
+            // 缓存态但 state 已不是 Planned（Idle / BacklogCleaned）：清单由 stickyBacklog 支撑。
+            else -> stickyBacklog = stickyBacklog?.hidingIgnored(ignored)
         }
     }
 
-    val ignoredCount: Int get() = preferences.ignoredIdentities.size
+    /** r486：必须是 Compose state —— 以前是普通 getter，忽略后「已忽略 N 项」那行不会出现。 */
+    var ignoredCount: Int by mutableStateOf(preferences.ignoredIdentities.size)
+        private set
 
     fun updatePolicy(mirrorOnPhoneDelete: Boolean, mirrorOnNasDelete: Boolean, allowBulk: Boolean) {
         preferences.setMirrorOnPhoneDelete(mirrorOnPhoneDelete)

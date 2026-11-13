@@ -33,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -92,9 +93,12 @@ internal fun rememberNasLiveResolver(): com.liangqing.photos.nas.NasLiveResolver
 fun NasOnlyCollectionScreen(onBack: () -> Unit) {
     val vm: NasSyncViewModel = nasSyncViewModel()
     val nasRescan = rememberNasRescan(vm)
+    val context = LocalContext.current
     val backlog = vm.currentBacklog
     // r304（用户拍板）：查看器里上滑隔离 / 下滑忽略掉的那一项先从本页列表摘除 ——
     // 隔离会触发一次重扫（有延迟），不能让用户看着画面以为没生效。
+    // r486：摘除**只由真回执驱动**（见下方 LaunchedEffect），不再乐观摘除 ——
+    // 以前上滑立刻摘掉，但文件其实没搬走（缓存态/熔断/失败），用户以为处理完了。
     var viewerRemovedKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
     val rawItems = backlog?.nasOnly.orEmpty()
     // r310（跨页一致性）：以前只过滤 viewerItems，宫格 entries 仍用未过滤的 items，
@@ -105,12 +109,27 @@ fun NasOnlyCollectionScreen(onBack: () -> Unit) {
     }
     var viewing by remember { mutableStateOf<NasOnlyItem?>(null) }
     var viewingRect by remember { mutableStateOf(com.tabula.v3.ui.components.SourceRect()) }
-    val viewerItems = items
+    // r486：查看器必须按「屏幕上的显示顺序」翻页。以前传给查看器的是未排序的原始清单，
+    // 真机实测点第一格却打开第 1865 张（1865/1880）—— 用户报的「打开图片后手势不对」就是它。
+    var viewingOrder by remember { mutableStateOf<List<String>>(emptyList()) }
     // 熔断（backlog.canCleanUp = false）时不给隔离手势：回调传 null ⇒ 提示条也不出现，
     // 与批量条里「隔离」按钮的 canCleanUp 门控同一套口径。
     val canIsolateHere = backlog?.canCleanUp == true
+    // r486：熔断时页面必须**写出原因**，否则「隔离」按下去像坏了（用户报障的核心观感）。
+    val blockedNotice = com.liangqing.photos.sync.NasIsolationFeedback.blockedByScan(backlog?.block)
+
+    // r486：一次隔离的回执 —— 成功才摘项，失败一律 Toast 说明原因。
+    LaunchedEffect(vm.lastActionOutcome) {
+        val outcome = vm.lastActionOutcome ?: return@LaunchedEffect
+        Toast.makeText(context, outcome.message, Toast.LENGTH_LONG).show()
+        if (outcome.keys.isNotEmpty()) viewerRemovedKeys = viewerRemovedKeys + outcome.keys
+        vm.consumeActionOutcome()
+    }
 
     val byId = remember(items) { items.associateBy { it.identity.key } }
+    val viewerItems = remember(viewingOrder, byId, items) {
+        if (viewingOrder.isEmpty()) items else viewingOrder.mapNotNull { byId[it] }
+    }
     val nasLive = rememberNasLiveResolver()
 
     CollectionScreen(
@@ -150,9 +169,24 @@ fun NasOnlyCollectionScreen(onBack: () -> Unit) {
         onBack = onBack,
         onRefresh = nasRescan.second,
         refreshing = nasRescan.first,
-        onOpen = { id, rect -> viewing = byId[id]; viewingRect = rect },
+        onOpen = { id, rect, order ->
+            viewing = byId[id]; viewingRect = rect; viewingOrder = order
+        },
         notice = {
             RescanNotice(vm, backlog == null)
+            // r486：缓存态必须说出来 —— 否则隔离按下去只得到一句"没有本轮扫描结论"。
+            CacheOnlyNotice(vm, backlog != null)
+            // r486：熔断时必须说明「为什么现在不能隔离」—— 以前一个字都不写，按钮按下去像坏了。
+            if (blockedNotice != null) {
+                Text(
+                    blockedNotice,
+                    fontSize = LqFont.Caption,
+                    color = LqColor.AccentBlue,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = PageInsets.CONTENT_HORIZONTAL, vertical = 4.dp)
+                )
+            }
             if (vm.ignoredCount > 0) {
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = PageInsets.CONTENT_HORIZONTAL, vertical = 4.dp),
@@ -182,7 +216,9 @@ fun NasOnlyCollectionScreen(onBack: () -> Unit) {
                 icon = androidx.compose.material.icons.Icons.Outlined.Inventory2,
                 label = "隔离",
                 tint = com.tabula.v3.ui.theme.TabulaColors.EyeGold,
-                onClick = { if (selected.isNotEmpty() && backlog?.canCleanUp == true) vm.cleanBacklog(selected) }
+                // r486：闸门由 vm.cleanBacklog 自己把关并回一句话。以前这里再判一次
+                // canCleanUp，熔断时 onClick 整个不执行 ⇒ 连提示都弹不出来（用户报「点了没反应」）。
+                onClick = { if (selected.isNotEmpty()) vm.cleanBacklog(selected) }
             )
         },
         thumbnail = { entry, thumbModifier ->
@@ -230,12 +266,12 @@ fun NasOnlyCollectionScreen(onBack: () -> Unit) {
             // 忽略：与批量条「忽略」同一个 vm.ignoreIdentities，NAS 同步页可一键恢复；
             // 熔断时 onDeleteEntry 传 null ⇒ 上滑不出提示条，与批量条的 canCleanUp 门控一致。
             swipeHints = ViewerSwipeHints.NasQuarantine,
-            onDeleteEntry = if (canIsolateHere) {
-                { entry: RemoteViewerEntry ->
-                    vm.cleanBacklog(setOf(entry.key))
-                    viewerRemovedKeys = viewerRemovedKeys + entry.key
-                }
-            } else null,
+            // r486：上滑**永远接**，闸门交给 vm。以前熔断时传 null ⇒ 手势整段不注册，
+            // 用户上滑毫无反应也没有任何解释（「手势没法操作」的观感来源之一）。
+            // 摘项只由回执驱动（见页面顶部 LaunchedEffect），失败时照片会回原位。
+            onDeleteEntry = { entry: RemoteViewerEntry ->
+                vm.cleanBacklog(setOf(entry.key))
+            },
             onClassifyEntry = { entry ->
                 vm.ignoreIdentities(setOf(entry.key))
                 viewerRemovedKeys = viewerRemovedKeys + entry.key
@@ -290,16 +326,20 @@ fun PhoneOnlyCollectionScreen(
     }
     var viewing by remember { mutableStateOf<PhoneOnlyItem?>(null) }
     var viewingRect by remember { mutableStateOf(com.tabula.v3.ui.components.SourceRect()) }
+    // r486：查看器按屏幕显示顺序翻页（与 NAS 独有页同一条规矩）。
+    var viewingOrder by remember { mutableStateOf<List<String>>(emptyList()) }
     // r191：下滑归类的待归类图与选图集弹窗开关
     var pendingClassifyImage by remember { mutableStateOf<ImageFile?>(null) }
     var showClassifyPicker by remember { mutableStateOf(false) }
     val isDarkTheme = LocalIsDarkTheme.current
-    val viewerItems = items
     val nasLive = rememberNasLiveResolver()
     // r231：系统分享。本页条目其实是本机 content URI，走的是查看器的远端管线。
     val share = rememberShareLauncher()
 
     val byId = remember(items) { items.associateBy { it.identity.key } }
+    val viewerItems = remember(viewingOrder, byId, items) {
+        if (viewingOrder.isEmpty()) items else viewingOrder.mapNotNull { byId[it] }
+    }
     val blockNotice = blockedListNotice(backlog?.block)
 
     CollectionScreen(
@@ -345,7 +385,9 @@ fun PhoneOnlyCollectionScreen(
         onBack = onBack,
         onRefresh = nasRescan.second,
         refreshing = nasRescan.first,
-        onOpen = { id, rect -> viewing = byId[id]; viewingRect = rect },
+        onOpen = { id, rect, order ->
+            viewing = byId[id]; viewingRect = rect; viewingOrder = order
+        },
         notice = {
             RescanNotice(vm, backlog == null)
             // 待系统确认的移入回收站请求必须**始终**能看见：之前放在"有勾选才显示"的动作区里，
@@ -541,10 +583,28 @@ fun SizeMismatchCollectionScreen(
     }
     var viewing by remember { mutableStateOf<SizeMismatchItem?>(null) }
     var viewingRect by remember { mutableStateOf(com.tabula.v3.ui.components.SourceRect()) }
-    val viewerItems = items
+    // r486：查看器按屏幕显示顺序翻页（与 NAS 独有页同一条规矩）。
+    var viewingOrder by remember { mutableStateOf<List<String>>(emptyList()) }
     val canIsolateHere = backlog?.canCleanUp == true
+    val context2 = LocalContext.current
+
+    // r486：与 NAS 独有页同一套回执 —— 成功才摘项，失败 Toast 说明原因。
+    LaunchedEffect(vm.lastActionOutcome) {
+        val outcome = vm.lastActionOutcome ?: return@LaunchedEffect
+        android.widget.Toast.makeText(context2, outcome.message, android.widget.Toast.LENGTH_LONG).show()
+        if (outcome.keys.isNotEmpty()) {
+            val compound = items
+                .filter { it.nasIdentity.key in outcome.keys }
+                .map { it.nasIdentity.key + "|" + it.phoneIdentity.key }
+            if (compound.isNotEmpty()) viewerRemovedKeys = viewerRemovedKeys + compound
+        }
+        vm.consumeActionOutcome()
+    }
 
     val byId = remember(items) { items.associateBy { it.nasIdentity.key + "|" + it.phoneIdentity.key } }
+    val viewerItems = remember(viewingOrder, byId, items) {
+        if (viewingOrder.isEmpty()) items else viewingOrder.mapNotNull { byId[it] }
+    }
     val nasLive = rememberNasLiveResolver()
     val blockNotice = blockedListNotice(backlog?.block)
 
@@ -584,7 +644,9 @@ fun SizeMismatchCollectionScreen(
         onBack = onBack,
         onRefresh = nasRescan.second,
         refreshing = nasRescan.first,
-        onOpen = { id, rect -> viewing = byId[id]; viewingRect = rect },
+        onOpen = { id, rect, order ->
+            viewing = byId[id]; viewingRect = rect; viewingOrder = order
+        },
         notice = { RescanNotice(vm, backlog == null) },
         actions = { selected ->
             val picked = items.filter { it.nasIdentity.key + "|" + it.phoneIdentity.key in selected }
@@ -594,7 +656,8 @@ fun SizeMismatchCollectionScreen(
                 label = "移入隔离区",
                 tint = com.tabula.v3.ui.theme.TabulaColors.EyeGold,
                 onClick = {
-                    if (picked.isNotEmpty() && backlog?.canCleanUp == true) {
+                    // r486：同 NAS 独有页 —— 闸门交给 vm，界面不再自己吞掉点击。
+                    if (picked.isNotEmpty()) {
                         vm.cleanBacklog(picked.map { it.nasIdentity.key }.toSet())
                     }
                 }
@@ -644,12 +707,10 @@ fun SizeMismatchCollectionScreen(
             // r304（用户拍板）：上滑把 NAS 上的旧版本移入隔离区（手机那份不动），下滑忽略整组。
             // 键是「nasKey|phoneKey」复合键：摘除和身份比对必须两边一致，否则会留下半组。
             swipeHints = ViewerSwipeHints.NasQuarantine,
-            onDeleteEntry = if (canIsolateHere) {
-                { entry: RemoteViewerEntry ->
-                    vm.cleanBacklog(setOf(entry.key.substringBefore('|')))
-                    viewerRemovedKeys = viewerRemovedKeys + entry.key
-                }
-            } else null,
+            // r486：同 NAS 独有页 —— 上滑永远接，闸门交给 vm 并回一句话；摘项只由回执驱动。
+            onDeleteEntry = { entry: RemoteViewerEntry ->
+                vm.cleanBacklog(setOf(entry.key.substringBefore('|')))
+            },
             onClassifyEntry = { entry ->
                 vm.ignoreIdentities(setOf(entry.key.substringBefore('|')))
                 viewerRemovedKeys = viewerRemovedKeys + entry.key
@@ -720,6 +781,40 @@ internal fun RescanNotice(vm: NasSyncViewModel, hasNoBacklog: Boolean) {
             .padding(horizontal = PageInsets.CONTENT_HORIZONTAL, vertical = 8.dp)
     ) {
         Text(if (scanning) "扫描中…" else "重新扫描", fontSize = LqFont.Caption)
+    }
+}
+
+/**
+ * 缓存态提示 + 就地重扫。
+ *
+ * r486（真机实测）：冷启动后进「NAS 独有」，清单是上次的缓存（`proposed == null`），
+ * 隔离/移入隔离区一律被拒且**当时完全没提示** —— 用户报的「选中图片没法操作」就是这个。
+ * 现在页面顶部把这件事写出来，并直接给一键重扫，不必再回「NAS 同步」页。
+ */
+@Composable
+internal fun CacheOnlyNotice(vm: NasSyncViewModel, hasBacklog: Boolean) {
+    if (!hasBacklog || !vm.showingCachedBacklog) return
+    val scanning = vm.state is SyncUiState.Scanning
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = PageInsets.CONTENT_HORIZONTAL, vertical = 6.dp)
+    ) {
+        Text(
+            "这份清单来自上次扫描（缓存）。隔离需要本轮扫描结论，先重新对齐一次再操作。",
+            fontSize = LqFont.Caption,
+            color = LqColor.AccentBlue
+        )
+        OutlinedButton(
+            onClick = { vm.scanAndPlan() },
+            enabled = !scanning,
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 6.dp)
+        ) {
+            Text(if (scanning) "扫描中…" else "重新扫描并预览", fontSize = LqFont.Caption)
+        }
     }
 }
 

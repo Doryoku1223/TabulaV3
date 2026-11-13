@@ -8496,3 +8496,14 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **护栏**：`NasEncodingTest` 4 条 + `NasBacklogCountsCalcTest` 新增 4 条（最新优先/时间全空退回首条/跳视频/候选链最多 4 条且首项一致）。
 - **门禁/出货**：GATE 1064/0/0/8；dex 222（CollectionScreenKt 214 / AlbumViewScreenKt 213 / DeckScreenKt 209）；APK 69,782,981 B / md5 `1a8100653c87871e383f0ca029e9d82f`；真机已装 366，图库四瓦片封面为真实照片、隔离区为 2026-11 截图，FATAL/ANR 0。
 - **留白**：整理范围页只做代码同源未单独目视；深色未截图（只改图片内容与 URL）；缓存清单过期时封面走候选链/图标，需等下一轮扫描才彻底对齐。
+
+## 486（2026-11-13 20:2x）r486 / NAS 独有页「选中没反应 + 打开图手势不灵」：隔离回执 + 查看器按显示顺序 · 出货 367/0.55.19
+
+- **报障**：「图库-nas清单-nas独有，选中图片进行操作、打开图片进行手势操作，都没法操作成功」（真机 Xiaomi 14，无线调试）。
+- **真机复现**：长按选中 OK；点「隔离」零回执（无 Toast/无进度/1878 项不变）；打开第一格查看器页码是 **1865/1880** 且「加载失败」；「忽略」也要退回重进才生效。
+- **四根因**：① 界面层 `canCleanUp` 门控把点击整块吞掉（vm 没被调用）；② `cleanBacklog` 五条 `return` 全静默，而冷启动后 `restoreCachedBacklog` 只造 `Planned`（`proposed == null`）⇒ 缓存态是常态；③ 查看器拿到的是**未排序未筛选**的原始清单，与宫格 `shown` 顺序不一致 ⇒ 索引错位；④ 查看器上滑无条件 `viewerRemovedKeys + key`，MOVE 失败也摘项（数据级）。
+- **修法**：新增 `NasIsolationFeedback`（纯函数，五种拦截原因 + 三态结论）；`NasSyncViewModel` 新增 `NasActionOutcome{Done,Rejected}` + `lastActionOutcome` + 每分支回执，`Done.keys` 只在零失败时非空；三页去掉界面门控、改 Toast 回执 + 熔断原因上屏 + `CacheOnlyNotice` 一键重扫；`CollectionScreen.onOpen` 增「显示顺序」参数，四页查看器按它构造；`applyIgnored` 补 `Failed(previous)` 分支、修 stickyBacklog 未过滤、`ignoredCount` 改 Compose state。
+- **护栏**：`NasIsolationFeedbackTest` 5 条（熔断三态文案互不相同 / 无熔断返回 null / 全失败与部分成功区分 / 界面禁回 `canCleanUp` 门控与 `if (canIsolateHere)` / 查看器必须有 viewingOrder 且 onOpen 传 shown 顺序）。
+- **门禁/出货**：GATE 1069/0/0/8；dex 222（CollectionScreenKt 205）；APK 70,094,239 B / md5 `54b29b879997a54fe27b3578448624d6`；真机已装 367。
+- **真机验收**：失败项 Toast 说明「文件可能已在 NAS 上被移走」；可搬项隔离成功（1878→1877，Toast 报张数与文件数）；查看器第一格 = 1/1876，上滑成功（1877→1876），下滑忽略生效（1879→1878，「已忽略 2 项」出现）；测试搬走的 2 张已 WebDAV MOVE 回原位（201×2 核对），测试忽略名单已清空。
+- **留白**：「大小不同」页只代码同源未点验；深色未截图（只改逻辑文案）；失败 HTTP 码未抓（只落 `LqQuarantine` 日志）；未做「扫描完自动续做隔离」。

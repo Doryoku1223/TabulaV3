@@ -312,8 +312,15 @@ fun CollectionScreen(
     entries: List<CollectionEntry>,
     emptyText: String,
     onBack: () -> Unit,
-    /** 打开大图；带被点格子的根坐标矩形，查看器据此做 Genie 入场（与相册页一致）。 */
-    onOpen: (String, com.tabula.v3.ui.components.SourceRect) -> Unit,
+    /**
+     * 打开大图；带被点格子的根坐标矩形，查看器据此做 Genie 入场（与相册页一致）。
+     *
+     * r486：第三个参数是**当前屏幕上真正显示的顺序**（筛过、排过、分组标题已剔除）。
+     * 以前四清单页把未排序的原始清单塞进查看器，于是「点第一格却打开第 1865 张」
+     * （真机实证 1865/1880），左右翻页翻的也是另一套顺序 —— 用户报的
+     * 「打开图片后手势不对」就是它。查看器必须按这个顺序构造。
+     */
+    onOpen: (String, com.tabula.v3.ui.components.SourceRect, List<String>) -> Unit,
     /** 额外的提示块（熔断说明、已忽略恢复等），放在筛选行下面。 */
     notice: (@Composable () -> Unit)? = null,
     /** 底部批量动作。只在有选中时可用，具体动作由四份清单各自决定。 */
@@ -657,7 +664,7 @@ fun CollectionScreen(
                     selectionMode = true
                     selected = if (id in selected) selected - id else selected + id
                 },
-                onOpen = onOpen,
+                onOpen = { id, rect -> onOpen(id, rect, shown.map { it.id }) },
                 tileColor = cardColor,
                 textColor = textColor,
                 secondaryTextColor = secondaryTextColor,
