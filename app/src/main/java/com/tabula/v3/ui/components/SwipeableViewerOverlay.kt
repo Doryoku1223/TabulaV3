@@ -503,9 +503,15 @@ fun SwipeableViewerOverlay(
         modifier = modifier
             .fillMaxSize()
             .background(Color.Black.copy(alpha = backgroundAlpha))
-            .pointerInput(readyForDismiss) {
+            .pointerInput(readyForDismiss, infoExpanded) {
                 // 入场动画结束前不接：打开查看器的那一次抬手不能被当成"点背景"。
-                if (readyForDismiss) detectTapGestures(onTap = { exitViewer() })
+                // r480：详情抽屉展开时这个手势**整个不注册**——detectTapGestures 不查
+                // consumed，照片页 onTap（关抽屉）和这里（exitViewer）会**同一次 tap 全触发**，
+                // 顺序无论谁先都会收敛成「抽屉关了+查看器也退了」（真机三轮复验实锤）。
+                // 抽屉开着时的点按关抽屉由照片页/远端页 onTap 直读 infoExpanded 负责。
+                if (readyForDismiss && !infoExpanded) {
+                    detectTapGestures(onTap = { exitViewer() })
+                }
             }
             .pointerInput(
                 swipeGestureEnabled, pagerState.currentPage, currentImage?.key,
@@ -887,18 +893,10 @@ fun SwipeableViewerOverlay(
             }
         }
 
-        // r480：抽屉展开时照片区整层只收「点一下关抽屉」——不挡抽屉自身（渲染在其上）。
-        // 没有这层时，点照片会穿透到 SwipeableImagePage 的单击退出，把整个查看器带走；
-        // 拖动不拦（此刻处置手势已被 swipeGestureEnabled 的 !infoExpanded 关掉，横滑翻页保持）。
-        if (infoExpanded && info != null) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .pointerInput(Unit) {
-                        detectTapGestures { infoExpanded = false }
-                    }
-            )
-        }
+        // r480：抽屉展开时的「点照片关抽屉」不在这里做覆盖层——叶子（照片页/远端页的
+        // detectTapGestures）在 Main pass 先于任何祖先覆盖层，tap 层拦不住（真机两次复验
+        // 实锤：Main pass 和 Initial pass 版本都拦不住，点照片直接退出查看器）。硬闸在
+        // SwipeableImagePage / RemoteViewerPage 的 onTap 里直读 infoExpanded（r480）。
 
         androidx.compose.animation.AnimatedVisibility(
             visible = infoExpanded && info != null,
@@ -1289,11 +1287,18 @@ private fun SwipeableImagePage(
                 })
                 // 单击/双击/长按只在图片区域有效（黑色区域点击不会退出）。
                 // 视频交给播放器的控制栏处理，这里不接手势，否则一点就退出。
-                .pointerInput(isHdr, motionInfo, image.isVideo) {
+                .pointerInput(isHdr, motionInfo, image.isVideo, infoExpanded) {
                     if (!image.isVideo) detectTapGestures(
                         onTap = {
                             if (wasLongPressing) {
                                 wasLongPressing = false
+                                return@detectTapGestures
+                            }
+                            // r480：详情抽屉展开时，单击照片=关抽屉（iOS sheet 语义），
+                            // 绝不退出查看器——之前照片页的单击退出直接把查看器带走，
+                            // 覆盖层方案（Main/Initial pass tap 层）都抢不过这个叶子手势。
+                            if (infoExpanded) {
+                                onToggleInfo()
                                 return@detectTapGestures
                             }
                             val timeSinceTransform = SystemClock.uptimeMillis() - lastTransformTime
@@ -1692,10 +1697,13 @@ private fun RemoteViewerPage(
                             }
                         }
                     }
-                    .pointerInput(currentScale) {
+                    .pointerInput(currentScale, infoExpanded) {
                         detectTapGestures(
                             onTap = {
-                                if (animatedScale.targetValue > 1.05f) animateRemoteToOriginal() else onDismiss()
+                                // r480：抽屉展开时单击=关抽屉（iOS sheet 语义），不退查看器。
+                                if (infoExpanded) {
+                                    onToggleInfo()
+                                } else if (animatedScale.targetValue > 1.05f) animateRemoteToOriginal() else onDismiss()
                             },
                             onDoubleTap = { tapOffset ->
                                 val target = if (currentScale > 1.2f) 1f else 3f

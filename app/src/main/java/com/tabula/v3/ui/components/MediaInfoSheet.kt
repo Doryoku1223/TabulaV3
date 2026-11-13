@@ -16,8 +16,9 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -63,6 +64,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -151,11 +154,16 @@ fun MediaInfoSheet(
     if (info == null) return
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
-    // r480：iOS sheet 语义——头部（把手/标题行）下拖抽屉跟手，松手过阈值即关。
-    // 之前抽屉是纯 Column 浮层只有右上 ✕ 能关，下滑不消失（r480 用户报障修复）。
+    // r480：iOS sheet 语义——**抽屉任意处**下拖跟手，滚到顶（或本来就没滚）继续下拖、
+    // 松手过阈值即关，否则回弹。之前抽屉是纯 Column 浮层只有右上 ✕ 能关，下滑不消失
+    // （r480 用户报障修复）。手势挂在抽屉根部、**Initial pass 手写**：
+    // 必须抢在内容区 verticalScroll（Main pass）之前判定，否则内容区一吃事件就滚走；
+    // 内容没到顶时让路（不消费），由 scroll 正常滚回顶部。
+    // 查看器根部的处置手势已在 infoExpanded 时循环内让路（SwipeableViewerOverlay r480）。
     // onDismiss 后 dragY 故意不清零：滑出动画带着拖后位置走；组合销毁 remember 重置。
     val scope = rememberCoroutineScope()
     val dragY = remember { Animatable(0f) }
+    val scrollState = rememberScrollState()
     val dragThresholdPx = 240f
 
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
@@ -165,28 +173,40 @@ fun MediaInfoSheet(
                 .fillMaxWidth()
                 .heightIn(max = sheetMaxHeight)
                 .graphicsLayer { translationY = dragY.value }
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(
+                            requireUnconsumed = false,
+                            pass = PointerEventPass.Initial
+                        )
+                        var totalY = 0f
+                        var dragging = false
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            if (!event.changes.any { it.pressed }) break
+                            val dy = event.changes
+                                .sumOf { it.positionChange().y.toDouble() }.toFloat()
+                            totalY += dy
+                            // 内容在顶部 + 向下拖 ⇒ 抽屉跟手并消费（抢在子 scroll 前）；
+                            // 其余情况（内容深处上滑/下滑）不消费，交给 verticalScroll。
+                            if (scrollState.value == 0 && totalY > 0f) {
+                                dragging = true
+                                scope.launch {
+                                    dragY.snapTo((dragY.value + dy).coerceAtLeast(0f))
+                                }
+                                event.changes.forEach { it.consume() }
+                            }
+                        }
+                        if (dragging) {
+                            if (dragY.value > dragThresholdPx) onDismiss()
+                            else scope.launch { dragY.animateTo(0f) }
+                        }
+                    }
+                }
                 .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
                 .background(Color(0xFF1C1C1E))
                 .windowInsetsPadding(WindowInsets.navigationBars)
         ) {
-            Column(
-                Modifier
-                    .pointerInput(Unit) {
-                        detectVerticalDragGestures(
-                            onVerticalDrag = { change, dy ->
-                                change.consume()
-                                scope.launch {
-                                    dragY.snapTo((dragY.value + dy).coerceAtLeast(0f))
-                                }
-                            },
-                            onDragEnd = {
-                                if (dragY.value > dragThresholdPx) onDismiss()
-                                else scope.launch { dragY.animateTo(0f) }
-                            },
-                            onDragCancel = { scope.launch { dragY.animateTo(0f) } }
-                        )
-                    }
-            ) {
             Box(
                 Modifier
                     .padding(top = 9.dp, bottom = 4.dp)
@@ -236,11 +256,10 @@ fun MediaInfoSheet(
                     )
                 }
             }
-            } // r480 头部拖拽 Column 闭合
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(scrollState)
                     .padding(start = 18.dp, end = 18.dp, bottom = 20.dp)
             ) {
                 info.sections.forEach { section ->
