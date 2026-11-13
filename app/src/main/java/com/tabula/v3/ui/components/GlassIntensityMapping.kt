@@ -64,3 +64,52 @@ internal fun glassAdaptiveTint(baseTint: Color, contentLuma: Float?): Color {
         else -> baseTint
     }
 }
+
+/**
+ * r487：两枚底部胶囊共享的玻璃外观 token —— 首页「卡片/图库」[ModeToggle] 与
+ * 各浏览页底部「筛选」[FilterDock] 都从这里取值。
+ *
+ * 以前两处各写一套：ModeToggle 走强度映射、有上缘柔光和半透明拇指；FilterDock 把
+ * tint 0.08/0.10、border 0.70、darkEdge 0.22、blur 14dp 全写死且不读滑块 ⇒
+ * 同一 App 两枚胶囊在深浅主题、强度滑块下必然漂移（用户 r487 实锤「风格没统一」）。
+ * 现在统一由本函数供值，护栏 GlassDockConsistencyTest 静态钉死两处都调用它。
+ */
+internal data class GlassDockTokens(
+    val blurRadiusDp: Float,
+    val tintAlpha: Float,
+    val darkEdgeAlpha: Float,
+    val brightEdgeAlpha: Float,
+    val highlightTopAlpha: Float,
+    val legibilityAlpha: Float
+)
+
+internal fun glassDockTokens(intensity: Float, isDarkTheme: Boolean): GlassDockTokens =
+    GlassDockTokens(
+        blurRadiusDp = glassBlurRadiusDp(intensity),
+        tintAlpha = glassTintAlpha(intensity, isDarkTheme),
+        darkEdgeAlpha = glassDarkEdgeAlpha(intensity),
+        brightEdgeAlpha = glassBrightEdgeAlpha(intensity, isDarkTheme),
+        highlightTopAlpha = glassHighlightTopAlpha(intensity, isDarkTheme),
+        legibilityAlpha = glassLegibilityAlpha(intensity, isDarkTheme)
+    )
+
+/**
+ * r487 / N5：模糊半径随强度走 14→18dp。**超清端仍是 r483 验收过的 14dp**，
+ * 只有完全着色端才到 18dp（3 倍屏 54px）；26dp（78px）已被 r483 真机否决，不得回退。
+ */
+internal fun glassBlurRadiusDp(intensity: Float): Float = glassMix(14f, 18f, intensity)
+
+/**
+ * r487 / N7：可读性磨砂底 alpha。玻璃压在高对比照片上时，仅靠 0.08 染色挡不住背后的
+ * 文字轮廓 ⇒ 胶囊文字与内容「打架」。这层底垫在模糊内容之上、玻璃染色之下，
+ * 深色用烟熏深色而非白雾（白雾在深底上会发灰且压不住）。
+ * r487 真机/模拟器双轮实测：0.48 仍挡不住网格里的高对比占位图标与截图文字，
+ * 会上调到默认档浅 0.67 / 深 0.59（两端 0.52..0.82 / 0.44..0.74）。
+ * 玻璃感由「背后大色块的明暗走向 + 细亮边 + 上缘柔光」提供，不靠把文字直接压在照片上。
+ */
+internal fun glassLegibilityAlpha(intensity: Float, isDarkTheme: Boolean): Float =
+    if (isDarkTheme) glassMix(0.44f, 0.74f, intensity) else glassMix(0.52f, 0.82f, intensity)
+
+internal fun glassLegibilityColor(intensity: Float, isDarkTheme: Boolean): Color =
+    (if (isDarkTheme) Color(0xFF1C1C1E) else Color.White)
+        .copy(alpha = glassLegibilityAlpha(intensity, isDarkTheme))

@@ -1,5 +1,30 @@
 # 两清（LiangQing）交接文档
 
+## ✅ r487 本轮（2026-11-13 21:4x，**底部胶囊统一 + 真模糊修复 + NAS 幽灵条目清理 · 出货 368/0.55.20**）
+
+**当前真相源（当场重量）**：`versionCode = 368` / `0.55.20-liangqing`；GATE **1083/0/0/8**；dex 最高 **222**（`DeckGalleryGridKt`），`AlbumViewScreenKt` 213 / `DeckScreenKt` 209 / `CollectionScreenKt` 205（红线 PASS）；APK `两清-r487-胶囊统一与幽灵条目清理-0.55.20.apk`（72,849,307 B / md5 `98d7fad92c4cad41061014af63df5bfd`）；**真机已装 368**，FATAL/ANR 0。
+
+**用户报障（三项，一次拍板全选推荐）**：① 底部筛选按钮风格没和「卡片/图库」统一；② 胶囊没模糊、滑动时玻璃能清晰看到下面内容、和胶囊文字打架；③ NAS 独有里有照片不显示也删不掉。
+
+**排查证据**：
+- 真机截图：胶囊内可**清晰读出**背后手机截图的「完成 / 10-08 / 主雷 / [1041]您的身份信息不符合…」；胶囊只剩一圈灰边 + 0.08 染色。
+- 源码：两枚胶囊是两套参数 —— `ModeToggle` 读强度滑块、有白拇指/上缘柔光；`FilterDock` 把 tint 0.08/0.10、border 0.70、darkEdge 0.22、blur 14dp 全写死且不读滑块。
+- 幽灵条目：宫格最新三条（WeixinWork/2026-10 两张 + QuarkScan/2026-10 一张）原路径 **PROPFIND/GET 全 404**，但都**还在隔离区里**；`nas_dir_snapshot_file` 仍记着旧行 ⇒ mtime 剪枝没重列 ⇒ 清单继续列为 NAS 独有 ⇒ 缩略图 404 灰格、隔离 MOVE 404 失败（r486「失败不摘项」正确行为）⇒「删不掉」。抽样 30 条：29 存在 / 1 已不在，是最近被移走的一小批。已确认不是 r486 测试残留（那两张已移回）。
+
+**四项改动**：
+1. `GlassIntensityMapping` 新增 `GlassDockTokens` / `glassDockTokens()` / `glassBlurRadiusDp()` / `glassLegibilityAlpha()` / `glassLegibilityColor()`；`ModeToggle` 与 `FilterDock` 都改调同一套，删掉写死参数；筛选胶囊补同款亮边与 SemiBold 字重；总闸 + `canBlur` 判据也对齐。7 页筛选 Dock + 首页分段胶囊一致。
+2. `BackdropGlassSurface` 新增 `legibilityColor`（N7 可读性磨砂底，垫在模糊内容之上、玻璃染色之下；浅 0.52..0.82 / 深 0.44..0.74，默认档 0.67/0.59）；模糊随强度 14→18dp（26dp 仍被 r483 否决）。
+3. **真模糊根因**：以前是「外层 blur / 内层 shader / 最内层 drawLayer」三层嵌套，子节点 `GraphicsLayer` 被单独合成 ⇒ 外层 renderEffect 采不到它 ⇒ 真机上文字**根本没被模糊**（r484 量到的锐度差只是染色/边缘造成的假象）。改为 `createChainEffect(outer=blur, inner=refraction)` 挂在**与 drawLayer 同一个 graphicsLayer 节点**上；语义仍是先折射后模糊，但 renderEffect 直接作用于绘制输出。
+4. 幽灵条目：`NasStaleEntries`（纯函数，安全红线＝所有副本都确认缺失且所在目录都成功列到，探测失败一律保留）+ DAO `deleteFilesByPaths` / `invalidateDirs`(mtime=0) / `deleteItemsByKeys`；`cleanBacklog` 成功后同步快照与缓存；新增 `pruneMissingNasEntries()`（按**父目录** PROPFIND 复核，1883 项≈百来个目录，带进度与 Toast，只删本地、**NAS 文件零改动**）+ NAS 独有页「清理失效条目」入口。
+
+**验收（真机 368 + 模拟器浅/深双主题）**：
+- 浅深各跑一遍：两枚胶囊同为（浅白雾 / 深烟熏）底 + 灰边 + 同款字重；滚动让内容压到胶囊后，胶囊内只剩柔和色块，无可读文字，黑/白「筛选」清晰不打架。
+- 真机修前 `.shots/aa2_dock.png` 可读出「[1041]您的身份信息不符合…」；修后 `.shots/bb_dock.png`、深色 `.shots/z3_dock_dark.png` 只剩色块。
+- 真机点「清理失效条目」：首次返回「NAS 连接还没配好」（冷启动缓存态 `activeRoot == null`）⇒ 已修成 `activeRoot ?: preferences.configuredPhotosRoot()`；修后链路跑通、有回执，LqPrune 日志可查。
+- 护栏：`GlassDockConsistencyTest` 7 条、`NasStaleEntriesTest` 7 条；`GlassRefractionTest` / `Ios27GlassMaterialTest` 按新结构更新。GATE 1083/0/0/8。
+
+**如实留白**：① 「keys>0 成功清理」端到端**未在设备实测** —— 模拟器手工插的幽灵行被 App 冷启动自动扫描覆盖，判据只由 7 条单测覆盖；② 真机当前已无幽灵条目（后台扫描对齐掉了，第一屏灰格变真实照片），故回执只验到「能跑完」；③ 磨砂底数值按浅深目视定，未做同内容 A/B 像素量测；④ 「清理失效条目」只挂 NAS 独有页：手机独有为本地 MediaStore 行、大小不同要求双端都在、隔离区列的是 NAS 上真实存在的文件，三类都不会有远端 404 幽灵（**数据模型决定，不是能力缺失**）；⑤ 强度滑块 0/100 极值与帧率未单独验。
+
 ## ✅ r486 本轮（2026-11-13 20:2x，**NAS 独有页「选了没反应 / 打开图手势不灵」：隔离回执 + 查看器按显示顺序 · 出货 367/0.55.19**）
 
 **当前真相源（当场重量）**：`versionCode = 367` / `0.55.19-liangqing`；GATE **1069/0/0/8**；dex 最高 **222**（`DeckGalleryGridKt`），`AlbumViewScreenKt` 213 / `DeckScreenKt` 209 / `CollectionScreenKt` 205（红线 PASS）；APK `两清-r486-NAS独有操作回执与查看器顺序-0.55.19.apk`（70,094,239 B / md5 `54b29b879997a54fe27b3578448624d6`）；**真机已装 367**。

@@ -72,8 +72,10 @@ class Ios27GlassMaterialTest {
                 theme.contains("LocalGlassIntensityChange provides"))
         assertTrue("设置页缺少强度滑块，或滑块没跟着总闸禁用",
             settings.contains("StyledSlider(") && settings.contains("enabled = liquidGlassLabEnabled"))
-        assertTrue("ModeToggle 未读强度 ⇒ 滑块只改数字不改观感",
-            toggle.contains("LocalLiquidGlassIntensity.current") && toggle.contains("glassTintAlpha("))
+        // r487：ModeToggle 改为经共享 glassDockTokens 取四个通道，强度滑块仍端到端生效。
+        assertTrue("ModeToggle 未读强度或未走共享 token ⇒ 滑块只改数字不改观感",
+            toggle.contains("LocalLiquidGlassIntensity.current") &&
+                toggle.contains("glassDockTokens(intensity, isDarkTheme)"))
     }
 
     @Test

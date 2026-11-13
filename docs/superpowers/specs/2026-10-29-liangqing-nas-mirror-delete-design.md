@@ -8507,3 +8507,11 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **门禁/出货**：GATE 1069/0/0/8；dex 222（CollectionScreenKt 205）；APK 70,094,239 B / md5 `54b29b879997a54fe27b3578448624d6`；真机已装 367。
 - **真机验收**：失败项 Toast 说明「文件可能已在 NAS 上被移走」；可搬项隔离成功（1878→1877，Toast 报张数与文件数）；查看器第一格 = 1/1876，上滑成功（1877→1876），下滑忽略生效（1879→1878，「已忽略 2 项」出现）；测试搬走的 2 张已 WebDAV MOVE 回原位（201×2 核对），测试忽略名单已清空。
 - **留白**：「大小不同」页只代码同源未点验；深色未截图（只改逻辑文案）；失败 HTTP 码未抓（只落 `LqQuarantine` 日志）；未做「扫描完自动续做隔离」。
+
+## 487（2026-11-13 21:4x）r487 / 胶囊统一 + 真模糊 + 幽灵条目清理 · 出货 368/0.55.20
+- **报障**：底部筛选按钮没和「卡片/图库」统一；胶囊不模糊、滑动时背后内容清晰透出并与文字打架；NAS 独有有照片不显示也删不掉。三项一次拍板全选推荐。
+- **三根因**：① 两枚胶囊两套参数（ModeToggle 读强度滑块 / FilterDock 全写死）；② 三层嵌套 `外层 blur / 内层 shader / 最内层 drawLayer` 让子 GraphicsLayer 被单独合成，外层 renderEffect 采不到 ⇒ 真机文字根本没糊；③ 文件已进隔离区但 `nas_dir_snapshot_file` 旧行没删、mtime 剪枝没重列 ⇒ 清单继续列它，缩略图 404 + MOVE 404（r486 失败不摘项）。
+- **修法**：`GlassDockTokens` 共享映射（两处同款、含强度滑块与 canBlur 总闸）；`BackdropGlassSurface` 加 `legibilityColor` 磨砂底 + 模糊 14→18dp 随强度；`createChainEffect(blur, refraction)` 与 drawLayer 同节点；`NasStaleEntries` 纯函数安全判据 + 三个 DAO 方法 + `cleanBacklog` 成功后同步快照/缓存 + `pruneMissingNasEntries()` 按父目录 PROPFIND 带进度与 Toast（只删本地，NAS 零改动）。
+- **跨页一致性**：7 页筛选 Dock + 首页分段胶囊全对齐。清理入口只挂 NAS 独有页 —— 手机独有是本地 MediaStore 行、大小不同要求双端都在、隔离区列的是 NAS 真实文件，三类无远端 404 幽灵（数据模型决定，非能力缺失）。
+- **护栏**：`GlassDockConsistencyTest` 7 条 + `NasStaleEntriesTest` 7 条；`GlassRefractionTest`、`Ios27GlassMaterialTest` 按新结构更新。GATE 1083/0/0/8；dex 222；APK 72,849,307 B / md5 `98d7fad92c4cad41061014af63df5bfd`；真机已装 368，FATAL/ANR 0。
+- **留白**：模拟器手工插的幽灵行被冷启动自动扫描覆盖 ⇒「keys>0 成功清理」端到端未设备实测；真机当前已无幽灵条目；磨砂底数值未做同内容 A/B 像素量测；滑块极值与帧率未验。

@@ -202,6 +202,26 @@ fun NasOnlyCollectionScreen(onBack: () -> Unit) {
                     )
                 }
             }
+            // r487：清单里可能残留「NAS 上已不存在」的幽灵条目（文件已进隔离区，目录快照
+            // 因 mtime 剪枝没重列）⇒ 缩略图 404 显示灰格、隔离 MOVE 也 404 失败。
+            // 给一个就地核对与清理的出口。只挂本页：手机独有为本地 MediaStore 行、
+            // 大小不同要求双端都在、隔离区列的是 NAS 上真实存在的文件，三类都不会有远端 404 幽灵。
+            if (backlog?.nasOnly?.isNotEmpty() == true) {
+                Text(
+                    if (vm.pruneProgress.running)
+                        "正在核对失效条目 ${vm.pruneProgress.done}/${vm.pruneProgress.total}…"
+                    else "清理失效条目（核对 NAS，只更新本地清单）",
+                    color = if (vm.pruneProgress.running) LqColor.secondaryText() else LqColor.AccentBlue,
+                    fontSize = LqFont.Caption,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = PageInsets.CONTENT_HORIZONTAL, vertical = 4.dp)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null
+                        ) { if (!vm.pruneProgress.running) vm.pruneMissingNasEntries() }
+                )
+            }
         },
         actions = { selected ->
             // 外壳（渐变底 + SpaceEvenly）由 CollectionScreen 的 BatchActionBar 统一提供，

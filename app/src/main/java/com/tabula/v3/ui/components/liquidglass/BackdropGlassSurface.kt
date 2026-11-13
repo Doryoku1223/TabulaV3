@@ -93,6 +93,14 @@ fun BackdropGlassSurface(
     refractionStrength: Dp = 7.dp,
     /** 染色：0.04~0.10 通透；>0.16 变白卡。iOS 27 滑块右端才走到 fully tinted。 */
     tint: Color = Color.White.copy(alpha = 0.08f),
+    /**
+     * r487 / N7：可读性磨砂底。垫在「已模糊的采样内容」之上、玻璃染色之下 ——
+     * 只加在真 backdrop 分支（AdaptiveGlass 兜底本来就有不透明底）。
+     * 玻璃压在高对比照片上时，0.08 染色挡不住背后文字轮廓，胶囊文字会与内容叠读；
+     * 这层底把对比度托住，同时保留背后色块的明暗走向（不是把玻璃盖成白卡）。
+     * 传 [Color.Unspecified] 关闭。
+     */
+    legibilityColor: Color = Color.Unspecified,
     /** 自下而上的柔光，出「玻璃厚度」。 */
     highlightBrush: Brush? = null,
     /** r451 / iOS 27 N4：更亮的 specular 高光边（画在暗边内侧）。 */
@@ -197,47 +205,43 @@ fun BackdropGlassSurface(
                 }
                 val blurEffect = remember(blurPx) {
                     runCatching {
-                        RenderEffect.createBlurEffect(
-                            blurPx, blurPx, Shader.TileMode.CLAMP
-                        ).asComposeRenderEffect()
+                        RenderEffect.createBlurEffect(blurPx, blurPx, Shader.TileMode.CLAMP)
                     }.getOrNull()
+                }
+                /**
+                 * r487：模糊必须与 [drawLayer] 在**同一个 graphicsLayer 节点**上。
+                 *
+                 * 以前是「外层 blur / 内层 shader / 最内层 drawLayer」三层嵌套：子节点里的
+                 * GraphicsLayer 会被单独合成，外层 renderEffect 采不到它的内容 ⇒ 真机上
+                 * 胶囊内背后截图的文字**依然清晰**，只是被 r487 的磨砂底冲淡，用户仍在报
+                 * 「玻璃没有模糊、能清晰看到下面的内容」。
+                 *
+                 * 现在用 createChainEffect(outer=blur, inner=refraction) 把两者串成一条链，
+                 * 挂在绘制节点本身：先边缘折射、再高斯模糊（与 r483 的顺序结论一致），
+                 * 且 renderEffect 直接作用于 drawLayer 的输出，不再被子层绕过。
+                 */
+                val composeEffect = remember(blurEffect, refractionEffect) {
+                    val chained = when {
+                        blurEffect == null -> refractionEffect
+                        refractionEffect == null -> blurEffect
+                        else -> RenderEffect.createChainEffect(blurEffect, refractionEffect)
+                    }
+                    runCatching { chained?.asComposeRenderEffect() }.getOrNull()
                 }
 
                 Box(
                     modifier = Modifier
                         .matchParentSize()
-                        // 外层：高斯模糊。必须在外（最后一道）——真机实测：把 shader 放外层时，
-                        // createRuntimeShaderEffect 的 "content" 绑到的是节点原始输入，会**绕过**
-                        // 内层的模糊 ⇒ 玻璃变成「未模糊的透明片」（r483 踩到并修正）。
-                        .graphicsLayer { renderEffect = blurEffect }
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            // 内层：边缘折射（对原始内容做 UV 位移，再交给外层一起糊）
-                            .then(
-                                if (refractionEffect != null) {
-                                    Modifier.graphicsLayer {
-                                        renderEffect = refractionEffect.asComposeRenderEffect()
-                                    }
-                                } else Modifier
-                            )
-                    ) {
-                        // r484：偏移改在**绘制期**算，且优先用「相对录制节点」的值。
-                        // 绘制期读取不会有「位置变了但没重组合」的失准；相对偏移则让
-                        // 入场动画的 graphicsLayer.translationX（公共祖先）自动抵消。
-                        Box(
-                            modifier = Modifier
-                                .matchParentSize()
-                                .drawWithContent {
-                                    val rel = sampleOffsetPx()
-                                    translate(-rel.x, -rel.y) {
-                                        this@drawWithContent.drawLayer(layer!!)
-                                    }
-                                }
-                        )
-                    }
-                }
+                        .graphicsLayer { renderEffect = composeEffect }
+                        // r484：偏移在**绘制期**算，优先「相对录制节点」的值；
+                        // 相对偏移让入场动画的 graphicsLayer.translationX 自动抵消。
+                        .drawWithContent {
+                            val rel = sampleOffsetPx()
+                            translate(-rel.x, -rel.y) {
+                                this@drawWithContent.drawLayer(layer!!)
+                            }
+                        }
+                )
             }
         }
 
@@ -255,6 +259,12 @@ fun BackdropGlassSurface(
             modifier = Modifier
                 .matchParentSize()
                 .clip(shape)
+                // r487 / N7：先垫磨砂底托住文字对比度，再叠玻璃染色与高光。
+                // 顺序不能反：染色/高光在上才读得出「玻璃」而不是「一块白药丸」。
+                .then(
+                    if (legibilityColor != Color.Unspecified) Modifier.background(legibilityColor)
+                    else Modifier
+                )
                 .background(effectiveTint)
                 .then(
                     if (highlightBrush != null) Modifier.background(highlightBrush)

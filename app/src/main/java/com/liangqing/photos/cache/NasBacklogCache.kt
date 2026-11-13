@@ -113,6 +113,14 @@ interface NasBacklogCacheDao {
     @Query("DELETE FROM nas_backlog_item")
     suspend fun clearItems()
 
+    /**
+     * r487：只删被判定失效的身份行，不动 meta.savedAtMillis。
+     * 不用 [clearItems] + 整份重写：整份重写会把缓存时间刷成"刚刚"，
+     * 让 isStale() 误判为新鲜、反而不触发下一轮后台对齐。
+     */
+    @Query("DELETE FROM nas_backlog_item WHERE key IN (:keys)")
+    suspend fun deleteItemsByKeys(keys: List<String>)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertItems(rows: List<CachedBacklogRow>)
 
@@ -225,6 +233,12 @@ class NasBacklogCacheRepository(
         db.withTransaction {
             db.dao().clearItems()
         }
+    }
+
+    /** r487：清理失效条目后同步删缓存行，避免重启 App 又把它们摆出来。 */
+    suspend fun removeNasOnly(keys: Set<String>) {
+        if (keys.isEmpty()) return
+        db.withTransaction { db.dao().deleteItemsByKeys(keys.toList()) }
     }
 
     /**

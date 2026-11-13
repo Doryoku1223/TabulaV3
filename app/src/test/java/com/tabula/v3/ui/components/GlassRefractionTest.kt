@@ -70,9 +70,14 @@ class GlassRefractionTest {
                 "会绕过内层模糊 ⇒ 玻璃退化成没模糊的透明片（r483 真机踩到过）",
             s.indexOf("val refractionEffect") in 0 until s.indexOf("val blurEffect")
         )
+        // r487：三层嵌套（外层 blur / 内层 shader / 最内层 drawLayer）在真机上其实**没糊**——
+        // 子节点里的 GraphicsLayer 会被单独合成，外层 renderEffect 采不到它，胶囊内文字依旧清晰。
+        // 现在改成同一个 graphicsLayer 节点上用 createChainEffect(outer=blur, inner=refraction)：
+        // 语义仍是「先边缘折射、再高斯模糊」，但 renderEffect 直接作用于 drawLayer 的输出。
         assertTrue(
-            "外层必须是模糊：graphicsLayer { renderEffect = blurEffect } 要出现在折射节点之前",
-            s.indexOf("renderEffect = blurEffect") < s.indexOf("renderEffect = refractionEffect.asComposeRenderEffect()")
+            "r487：模糊与折射必须串成 createChainEffect(blur, refraction) 并挂在同一绘制节点",
+            s.contains("RenderEffect.createChainEffect(blurEffect, refractionEffect)") &&
+                s.contains(".graphicsLayer { renderEffect = composeEffect }")
         )
     }
 

@@ -79,6 +79,18 @@ interface NasScanSnapshotDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertFiles(rows: List<DirSnapshotFileRow>)
+
+    /**
+     * r487：文件已从 NAS 原路径移走（隔离 MOVE 成功 / 用户在 NAS 上自行删除）后，
+     * 快照里的旧行必须删掉。否则 ScanPruning 继续按 mtime 剪掉该目录，下一轮扫描
+     * 仍用旧文件列表 ⇒ 清单里永远留着「缩略图 404、隔离也 404」的幽灵条目。
+     */
+    @Query("DELETE FROM nas_dir_snapshot_file WHERE scopeKey = :scopeKey AND path IN (:paths)")
+    suspend fun deleteFilesByPaths(scopeKey: String, paths: List<String>)
+
+    /** r487：mtime 置 0 ⇒ 下轮 ScanPruning 必定不剪，强制重新 PROPFIND 该目录。 */
+    @Query("UPDATE nas_dir_snapshot SET mtimeMillis = 0 WHERE scopeKey = :scopeKey AND dirPath IN (:dirs)")
+    suspend fun invalidateDirs(scopeKey: String, dirs: List<String>)
 }
 
 /**
@@ -154,5 +166,24 @@ class NasScanSnapshotRepository(private val dao: NasScanSnapshotDao) {
     suspend fun clear(scopeKey: String) {
         dao.clearDirs(scopeKey)
         dao.clearFiles(scopeKey)
+    }
+
+    /**
+     * r487：把已移走的文件从快照摘掉，并让它所在的目录下一轮强制重列。
+     * 只动本地快照表，NAS 上一个字节都不碰。
+     *
+     * @return 实际处理的路径数（供日志/单测核对）。
+     */
+    @Transaction
+    suspend fun invalidatePaths(scopeKey: String, paths: Set<String>): Int {
+        if (paths.isEmpty()) return 0
+        val list = paths.filter { it.isNotBlank() }.toList()
+        if (list.isEmpty()) return 0
+        val dirs = list.map { it.substringBeforeLast('/', "") }
+            .filter { it.isNotBlank() }
+            .distinct()
+        dao.deleteFilesByPaths(scopeKey, list)
+        if (dirs.isNotEmpty()) dao.invalidateDirs(scopeKey, dirs)
+        return list.size
     }
 }

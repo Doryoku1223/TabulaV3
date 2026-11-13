@@ -65,10 +65,8 @@ fun ModeToggle(
 
     // r451 / iOS 27：分段映射保证**默认档（50）正好落在 r450 真机验收过的 0.08/0.10 通透度**，
     // 只叠加 N3 更强扩散 + N4 暗化边缘/更亮高光；滑块右端才逐步走向 fully tinted（0.34）。
-    val tintAlpha = glassTintAlpha(intensity, isDarkTheme)
-    val darkEdgeAlpha = glassDarkEdgeAlpha(intensity)
-    val brightEdgeAlpha = glassBrightEdgeAlpha(intensity, isDarkTheme)
-    val highlightTopAlpha = glassHighlightTopAlpha(intensity, isDarkTheme)
+    // r487：与底部「筛选」FilterDock 共用同一份玻璃 token，杜绝两枚胶囊参数漂移。
+    val tokens = glassDockTokens(intensity, isDarkTheme)
 
     // 容器背景色：iOS 风格 - 高透明度，让背景内容透过来
     // r417：深色原 18% 白 + 高光/边框全透明 ⇒ 胶囊轮廓在深色底上消失（用户报「夜间不清楚」同族），
@@ -76,7 +74,7 @@ fun ModeToggle(
     // r449：真 backdrop 模式下染色必须压到 0.08/0.10 —— 玻璃的通透来自「背后被模糊的照片」，
     // 染色一旦上到 0.2 以上就把它盖成白卡（这正是过去「像白卡」的机制原因，不是参数没调）。
     val containerTint = when {
-        useRealBackdrop -> Color.White.copy(alpha = tintAlpha)
+        useRealBackdrop -> Color.White.copy(alpha = tokens.tintAlpha)
         isDarkTheme -> Color(0xFFFFFFFF).copy(alpha = 0.28f)
         else -> Color.White.copy(alpha = 0.72f)
     }
@@ -85,7 +83,7 @@ fun ModeToggle(
     // 下缘保持极低，避免整块发白；深色档整体压低防止刺眼。
     val highlightBrush = androidx.compose.ui.graphics.Brush.verticalGradient(
         colors = listOf(
-            Color.White.copy(alpha = highlightTopAlpha),
+            Color.White.copy(alpha = tokens.highlightTopAlpha),
             Color.White.copy(alpha = if (isDarkTheme) 0.02f else 0.08f)
         )
     )
@@ -93,8 +91,8 @@ fun ModeToggle(
     // 边框（AdaptiveGlass 兜底分支用）：与真玻璃分支同一套亮高光边口径。
     val borderBrush = androidx.compose.ui.graphics.Brush.verticalGradient(
         colors = listOf(
-            Color.White.copy(alpha = brightEdgeAlpha),
-            Color.White.copy(alpha = brightEdgeAlpha * 0.35f)
+            Color.White.copy(alpha = tokens.brightEdgeAlpha),
+            Color.White.copy(alpha = tokens.brightEdgeAlpha * 0.35f)
         )
     )
 
@@ -237,12 +235,13 @@ fun ModeToggle(
             layerOrigin = backdropOrigin,
             modifier = glassModifier,
             shape = RoundedCornerShape(100),
-            blurRadius = 14.dp,  // r483：26→14dp，26 在三倍屏等于半个胶囊高，会把背后拌成均匀灰白
+            blurRadius = tokens.blurRadiusDp.dp,  // r487：14→18dp 随强度；26dp 已被 r483 否决
             tint = containerTint,
+            legibilityColor = glassLegibilityColor(intensity, isDarkTheme),
             highlightBrush = highlightBrush,
-            borderColor = Color.White.copy(alpha = brightEdgeAlpha),
+            borderColor = Color.White.copy(alpha = tokens.brightEdgeAlpha),
             borderWidth = 0.8.dp,
-            darkEdgeColor = Color.Black.copy(alpha = darkEdgeAlpha),  // r451 N4 暗化边缘
+            darkEdgeColor = Color.Black.copy(alpha = tokens.darkEdgeAlpha),  // r451 N4 暗化边缘
             darkEdgeWidth = 1.8.dp,
             // r460 / iOS 27 N11：小玻璃随底下内容翻明暗（首绘 luma 判定翻转 tint 色相，
             // alpha 仍走强度滑块）——牌堆照片墙明暗变化大，试点真机验证。

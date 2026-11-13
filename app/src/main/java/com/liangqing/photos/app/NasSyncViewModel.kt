@@ -13,6 +13,7 @@ import com.liangqing.photos.nas.NasConnectivityProbe
 import com.liangqing.photos.nas.PathProbeReport
 import com.liangqing.photos.nas.NasPath
 import com.liangqing.photos.nas.NasScanner
+import com.liangqing.photos.nas.DirListing
 import com.liangqing.photos.nas.WebDavConfig
 import com.liangqing.photos.nas.WebDavNasClient
 import com.liangqing.photos.phone.AndroidMediaRowSource
@@ -21,6 +22,7 @@ import com.liangqing.photos.phone.PhoneMediaSource
 import com.liangqing.photos.sync.AbortReason
 import com.liangqing.photos.sync.BacklogReport
 import com.liangqing.photos.sync.NasIsolationFeedback
+import com.liangqing.photos.sync.NasStaleEntries
 import com.liangqing.photos.sync.PhoneDeletion
 import com.liangqing.photos.sync.SyncExecutor
 import com.liangqing.photos.sync.SyncPolicy
@@ -948,6 +950,12 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                             backlog = current.backlog.hidingQuarantinedNas(processedKeys)
                         )
                     }
+                    // r487：搬走的文件必须从目录快照摘掉 + 目录 mtime 置 0，否则下轮扫描
+                    // 按 mtime 剪枝继续用旧文件列表 ⇒ 清单里永远留着「缩略图 404、隔离也 404」的幽灵条目。
+                    // 同时删缓存行，避免重启 App 又把它们摆出来；NAS 上一个文件都不动。
+                    val movedPaths = NasStaleEntries.pathsOf(proposal.backlog.nasOnly, processedKeys)
+                    scanSnapshots.invalidatePaths(cacheScopeKey(), movedPaths)
+                    cache.removeNasOnly(processedKeys)
                 }
                 // r486：只有零失败才把 keys 交给界面摘除 —— 以前查看器无条件乐观摘除，
                 // 搬失败时照片会从清单里消失（文件其实还在 NAS 上），用户下次扫描又看到它。
@@ -1097,6 +1105,130 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
     /** r486：必须是 Compose state —— 以前是普通 getter，忽略后「已忽略 N 项」那行不会出现。 */
     var ignoredCount: Int by mutableStateOf(preferences.ignoredIdentities.size)
         private set
+
+    /** r487：失效条目核对进度（按父目录 PROPFIND，不是逐文件请求）。 */
+    data class PruneProgress(val running: Boolean = false, val done: Int = 0, val total: Int = 0)
+
+    var pruneProgress: PruneProgress by mutableStateOf(PruneProgress())
+        private set
+
+    /**
+     * r487：核对并清理「NAS 上已不存在」的幽灵条目。
+     *
+     * 按**父目录**发一次 PROPFIND（Depth:1）拿真实文件名集合复核清单路径：1883 项只落在
+     * 百来个目录上，比逐文件请求快一个量级，也不会被单次网络抖动误判。目录探测失败一律
+     * 跳过（[NasStaleEntries] 的安全红线）。只删本地清单/快照/缓存行，**NAS 文件零改动**。
+     */
+    fun pruneMissingNasEntries() {
+        if (pruneProgress.running) return
+        val report = currentBacklog ?: run {
+            lastActionOutcome = NasActionOutcome.Rejected("还没有清单可核对，先扫描一次。")
+            return
+        }
+        val items = report.nasOnly
+        if (items.isEmpty()) {
+            lastActionOutcome = NasActionOutcome.Rejected("这份清单里没有 NAS 独有项可核对。")
+            return
+        }
+        // r487：核对只需要「配置的备份根」，不需要本轮扫描结论。
+        // 冷启动缓存态下 activeRoot 仍是 null（只有 scanAndPlan 会赋值），
+        // 直接拿它会让按钮一按就回「连接没配好」——真机实测踩到。
+        val root = activeRoot ?: preferences.configuredPhotosRoot() ?: run {
+            lastActionOutcome = NasActionOutcome.Rejected(
+                "NAS 连接还没配好（共享或备份路径为空），没法核对。"
+            )
+            return
+        }
+        val dirs = NasStaleEntries.directoriesOf(items)
+        if (dirs.isEmpty()) {
+            lastActionOutcome = NasActionOutcome.Rejected("清单条目缺少可用路径，没法核对。")
+            return
+        }
+        val stateBefore = state
+        android.util.Log.i("LqPrune", "start items=${items.size} dirs=${dirs.size}")
+        pruneProgress = PruneProgress(running = true, done = 0, total = dirs.size)
+        viewModelScope.launch {
+            val listed = HashMap<String, Set<String>>()
+            val unknown = HashSet<String>()
+            var done = 0
+            withClient(root) { client ->
+                withContext(Dispatchers.IO) {
+                    for (dir in dirs) {
+                        val listing = runCatching { client.listDirectory(NasPath.of(dir)) }.getOrNull()
+                        when (listing) {
+                            is DirListing.Found -> {
+                                val names = listing.entries
+                                    .map { NasStaleEntries.fileNameOf(it.path.value) }
+                                    .filter { it.isNotBlank() }
+                                    .toHashSet()
+                                // 空目录当"没读到"处理：宁可漏清，不把解析失败当成文件全没了。
+                                if (names.isEmpty()) unknown += dir else listed[dir] = names
+                            }
+                            else -> unknown += dir
+                        }
+                        done += 1
+                        withContext(Dispatchers.Main.immediate) {
+                            pruneProgress = PruneProgress(running = true, done = done, total = dirs.size)
+                        }
+                    }
+                }
+            }
+            // withClient 会把异常吞成 Failed；核对失败不该把当前清单换成错误页。
+            if (state is SyncUiState.Failed && stateBefore !is SyncUiState.Failed) {
+                state = stateBefore
+            }
+            val keys = NasStaleEntries.keysToPrune(items, listed, unknown)
+            android.util.Log.i(
+                "LqPrune",
+                "done listed=${listed.size} unknown=${unknown.size} keys=${keys.size}"
+            )
+            if (keys.isNotEmpty()) {
+                applyPruned(keys)
+                withContext(Dispatchers.IO) {
+                    scanSnapshots.invalidatePaths(
+                        cacheScopeKey(), NasStaleEntries.pathsOf(items, keys)
+                    )
+                    cache.removeNasOnly(keys)
+                }
+            }
+            pruneProgress = PruneProgress(running = false, done = dirs.size, total = dirs.size)
+            lastActionOutcome = NasActionOutcome.Done(
+                message = NasStaleEntries.result(keys.size, unknown.size),
+                keys = keys
+            )
+        }
+    }
+
+    /** r487：清理结果落到 proposed / state / stickyBacklog 三处，口径与 applyIgnored 同源。 */
+    private fun applyPruned(keys: Set<String>) {
+        val proposal = proposed
+        if (proposal != null) {
+            val filtered = proposal.backlog.hidingQuarantinedNas(keys)
+            val refreshed = proposal.copy(backlog = filtered)
+            proposed = refreshed
+            state = refreshed.planned()
+            stickyBacklog = filtered
+            return
+        }
+        when (val current = state) {
+            is SyncUiState.Planned -> {
+                val filtered = current.backlog.hidingQuarantinedNas(keys)
+                state = current.copy(backlog = filtered)
+                stickyBacklog = filtered
+            }
+            is SyncUiState.Failed -> {
+                val prev = current.previous
+                if (prev != null) {
+                    val filtered = prev.backlog.hidingQuarantinedNas(keys)
+                    state = current.copy(previous = prev.copy(backlog = filtered))
+                    stickyBacklog = filtered
+                } else {
+                    stickyBacklog = stickyBacklog?.hidingQuarantinedNas(keys)
+                }
+            }
+            else -> stickyBacklog = stickyBacklog?.hidingQuarantinedNas(keys)
+        }
+    }
 
     fun updatePolicy(mirrorOnPhoneDelete: Boolean, mirrorOnNasDelete: Boolean, allowBulk: Boolean) {
         preferences.setMirrorOnPhoneDelete(mirrorOnPhoneDelete)

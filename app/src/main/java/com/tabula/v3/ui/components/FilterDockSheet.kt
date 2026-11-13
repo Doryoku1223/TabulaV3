@@ -211,35 +211,35 @@ fun FilterDock(
 ) {
     var open by remember { mutableStateOf(false) }
     val isDarkTheme = LocalIsDarkTheme.current
-    // r279：与首页「卡片/图库」胶囊同一套玻璃壳（AdaptiveGlass），观感统一。
-    // r417：深色分支原来 tint 只有 18% 白 + 边框/高光全透明 + 阴影 0.05 ⇒ 胶囊轮廓在
-    // 深色渐变底上完全消失（用户报「夜间模式下不清楚，普通和玻璃界面都糊」）。
-    // 对齐 r394 深色玻璃语言：白雾底加实 + 白细边 + 淡高光 + 阴影加深。
+    // r487（用户报「底部筛选按钮没和卡片/图库统一」）：两枚底部胶囊共用同一份玻璃 token。
+    // 以前这里把 tint 0.08/0.10、border 0.70、darkEdge 0.22、blur 14dp 全写死，
+    // 也不读强度滑块 ⇒ 深浅主题/滑块一动就和首页 ModeToggle 漂移。
+    val intensity = LocalLiquidGlassIntensity.current.coerceIn(0, 100) / 100f
+    val tokens = glassDockTokens(intensity, isDarkTheme)
+    // 兜底分支（总闸关 / 无采样层 / 不支持模糊）仍用 AdaptiveGlass 的不透明底，
+    // 但 tint、亮边、上缘柔光从同一套 token 取值，观感与首页分段胶囊一致。
     val containerTint = if (isDarkTheme) {
         Color(0xFFFFFFFF).copy(alpha = 0.28f)
     } else {
         Color.White.copy(alpha = 0.72f)
     }
-    val highlightBrush = if (isDarkTheme) {
-        androidx.compose.ui.graphics.Brush.verticalGradient(
-            colors = listOf(Color.White.copy(alpha = 0.10f), Color.White.copy(alpha = 0.02f))
+    val highlightBrush = androidx.compose.ui.graphics.Brush.verticalGradient(
+        colors = listOf(
+            Color.White.copy(alpha = tokens.highlightTopAlpha),
+            Color.White.copy(alpha = if (isDarkTheme) 0.02f else 0.08f)
         )
-    } else {
-        androidx.compose.ui.graphics.Brush.verticalGradient(
-            colors = listOf(Color.White.copy(alpha = 0.45f), Color.White.copy(alpha = 0.08f))
+    )
+    val borderBrush = androidx.compose.ui.graphics.Brush.verticalGradient(
+        colors = listOf(
+            Color.White.copy(alpha = tokens.brightEdgeAlpha),
+            Color.White.copy(alpha = tokens.brightEdgeAlpha * 0.35f)
         )
-    }
-    val borderBrush = if (isDarkTheme) {
-        androidx.compose.ui.graphics.Brush.verticalGradient(
-            colors = listOf(Color.White.copy(alpha = 0.38f), Color.White.copy(alpha = 0.16f))
-        )
-    } else {
-        androidx.compose.ui.graphics.Brush.verticalGradient(
-            colors = listOf(Color.White.copy(alpha = 0.8f), Color.White.copy(alpha = 0.2f))
-        )
-    }
+    )
     val dockText = LqColor.primaryText(isDarkTheme)
-    if (backdropLayer != null && LocalLiquidGlassEnabled.current) {
+    val useRealBackdrop = backdropLayer != null &&
+        LocalLiquidGlassEnabled.current &&
+        com.tabula.v3.ui.components.liquidglass.LiquidGlassCapability.canBlur
+    if (useRealBackdrop) {
         // r458：真 backdrop 玻璃（iOS 27 对标⑤）——采样背后内容，与 ModeToggle 同套参数。
         com.tabula.v3.ui.components.liquidglass.BackdropGlassSurface(
             layer = backdropLayer,
@@ -253,11 +253,15 @@ fun FilterDock(
                     ambientColor = Color.Black.copy(alpha = if (isDarkTheme) 0.18f else 0.09f)
                 ),
             shape = RoundedCornerShape(100),
-            blurRadius = 14.dp,
-            tint = if (isDarkTheme) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.08f),
-            borderColor = Color.White.copy(alpha = 0.70f),
+            blurRadius = tokens.blurRadiusDp.dp,
+            tint = Color.White.copy(alpha = tokens.tintAlpha),
+            // r487 / N7：磨砂可读底 —— 真机实锤胶囊内可清晰读出背后截图文字，
+            // 与「筛选」二字叠读；这层底把文字与内容分开，同时保留背后色块走向。
+            legibilityColor = glassLegibilityColor(intensity, isDarkTheme),
+            highlightBrush = highlightBrush,
+            borderColor = Color.White.copy(alpha = tokens.brightEdgeAlpha),
             borderWidth = 0.8.dp,
-            darkEdgeColor = Color.Black.copy(alpha = 0.22f),
+            darkEdgeColor = Color.Black.copy(alpha = tokens.darkEdgeAlpha),
             darkEdgeWidth = 1.8.dp
         ) {
             Row(
@@ -280,7 +284,8 @@ fun FilterDock(
                     if (activeCount > 0) "筛选 · $activeCount" else "筛选",
                     fontSize = LqFont.Body,
                     color = dockText,
-                    fontWeight = FontWeight.Medium
+                    // r487：与首页 ModeToggle 选中项字重同款。
+                    fontWeight = FontWeight.SemiBold
                 )
             }
         }
@@ -323,7 +328,7 @@ fun FilterDock(
                 if (activeCount > 0) "筛选 · $activeCount" else "筛选",
                 fontSize = LqFont.Body,
                 color = dockText,
-                fontWeight = FontWeight.Medium
+                fontWeight = FontWeight.SemiBold
             )
         }
     }
