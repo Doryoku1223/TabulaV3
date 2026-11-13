@@ -1,6 +1,27 @@
 # 两清（LiangQing）交接文档
 
-## 🔴✅ r483 本轮（2026-11-13 09:5x，**液态玻璃排查：找到「玻璃压根没渲染」的根因 + 折射落地 · 出货 364/0.55.16**）
+## 🟡 r484 本轮（2026-11-13 10:1x，**修相册/清单页玻璃采不到背景的根因：原点改用相对偏移 · 出货 365/0.55.17，真机目视待验**）
+
+**当前真相源（当场重量）**：`versionCode = 365` / `0.55.17-liangqing`；GATE **1055/0/0/8**；dex 最高 **222**（`DeckGalleryGridKt`），`CollectionScreenKt` 214 / `AlbumViewScreenKt` 213 / `DeckScreenKt` 209（红线 PASS）；APK `两清-r484-玻璃采样原点用相对偏移-0.55.17.apk`（69,782,981 B / md5 `6817c381b3073a9571c818611c7734eb`）；**真机已装 365**。
+
+**接 r483 的留白（本轮就干这一件）**：r483 定位到「相册页 / 清单页玻璃采到空白」，但只做了一半（补了 `onOrigin`），实测仍无模糊。
+
+**根因（r484 定案，别再猜）**：前台页的入场动画是
+`PredictiveBackContainer.kt:236-243` → `Modifier.graphicsLayer { translationX = animProgress * screenWidthPx }`。
+这是**绘制期**变换：① `positionInRoot()` 会把 1200px 的滑动算进去，量到 `x=1667`（屏宽只有 1200）；② 动画结束后只剩绘制属性变化、**不触发布局**，`onGloballyPositioned` 不会再回调 ⇒ 原点**永久停在错值**。r483 补的 `onOrigin` 因此没有效果（甚至更糟：两个节点的 origin 各自停在不同的中间帧）。
+判据：`|dx|`（相邻像素亮度差均值）胶囊内 2.86 / 外部 3.42 —— 玻璃内部**根本没有模糊**，只有「描边 + 8% 白」。
+
+**改动（1 个核心组件 + 5 处接线 + 1 条护栏）**：
+1. `BackdropGlassSurface`：采样偏移改为 **`layerCoordinates.localPositionOf(selfCoords, Offset.Zero)`**（相对量，公共祖先平移——含入场动画的 `graphicsLayer.translationX`——自动抵消），并且**在绘制期计算**（`drawWithContent` 里调 `sampleOffsetPx()`），不再依赖组合期状态。绘制方式从「`size(w,h)+offset`」改为 **`translate(-rel.x,-rel.y){ drawLayer(layer) }`**：去掉「size 被父约束夹住」的隐患，且位置变了也不失准。拿不到坐标时仍回退 `origin - layerOrigin`（首页牌堆等无动画场景走这条）。
+2. `recordBackdrop` 新增 `onCoordinates: ((LayoutCoordinates) -> Unit)?`；`onOrigin` 保留（向后兼容）。
+3. 接线：`FilterDock` 新增 `backdropCoordinates` 并传给玻璃；`AlbumViewScreen`（宫格/列表各一份 coords 状态）、`CollectionScreen`（NAS 四清单/隔离区共用）全部回传。
+4. 护栏 `BackdropSampleOriginTest` 4 条：必须用 `localPositionOf` / 偏移在绘制期算 / 禁止回退 `.offset(x=-dx)` 写法 / 三个前台页与 FilterDock 都必须传 coords。
+
+**真机状态**：365 已装、版本核对通过。**目视验证未做**——本轮用户正在手机上使用其它应用（京东/微信/QQ 邮箱），按规矩没有抢前台、没有盲点。**判据留给下一手或用户**：进图库 → 点任一相册 → 底部「筛选」胶囊，背后照片应当在胶囊内明显糊开、贴边有折光；量化口径是同位置 `|dx|` 应从 ~2.9 明显下降（r483 基线 2.86 vs 外部 3.42）。
+
+**如实留白**：① 真机目视未做（见上）；② `CollectionScreen` 的录制节点在 `MediaBrowser`/`PullRefresh`（`fillMaxSize`），若其本身位于滚动容器内，相对偏移会随滚动变化——理论正确（绘制期取值），但未实测；③ Q2（顶栏整条玻璃 + 滚动边缘）、Q3（内容层纸面层次）仍未做。
+
+## 🔴✅ r483 上一轮（2026-11-13 09:5x，**液态玻璃排查：找到「玻璃压根没渲染」的根因 + 折射落地 · 出货 364/0.55.16**）
 
 **当前真相源（当场重量）**：`versionCode = 364` / `0.55.16-liangqing`；GATE **1051/0/0/8**；dex 最高 **222**（`DeckGalleryGridKt`），`AlbumViewScreenKt` 211 / `DeckScreenKt` 210 / `CollectionScreenKt` 211（红线 PASS）；APK `两清-r483-液态玻璃折射与去白雾-0.55.16.apk`（69,766,597 B / md5 `792624e8a77e33fe1290d36848f8328b`）；**真机已装 364**。
 
@@ -383,13 +404,14 @@ GATE 全量 **1018/0/0/8**、aapt2 **338/0.54.90**、dex **235**。
 
 > ⚠️ **历史块声明（r400）**：本文档正文里 `§0.1 现在在哪(297)` / `§0.2-B 真机 293` / `§8 R380 队列` / `§12 复测清单` / `> ## 🚨 切换 agent 交接快照（r379…）` 整块等 **r379/r380 时代的段落全部只当历史读**——里面的「真机 293 / 需补装 297 / 297·0.54.49」都已作废。**当前状态一律以本页上方「🚨 r400 切换快照」＋下方「换手第一屏（已按 r400 刷新）」＋ §13 顶部 r400 段为准**（真机 316、最新包 0.54.68、GATE 1018）。r379 原文已归档：`docs/HANDOFF-存档-2026-11-11-r379.md`。⚠️ 下文「r399 本轮」「r398 本轮」「r397 本轮」「r396 本轮」段是历史轮次记录，其队列已被本页「下一手优先级」取代。
 
-### 现在在哪（r483 当场重量）
-- **版本**：`versionCode = 364` / `versionName = "0.55.16-liangqing"`。
-- **最新包**：`两清-r483-液态玻璃折射与去白雾-0.55.16.apk`（69,766,597 B / md5 `792624e8a77e33fe1290d36848f8328b`）。旧包按规矩全部保留。
-- **HEAD / spec**：`git log` 动态取、工作区干净、spec 已到**第 483 条**。
-- **真机**：Xiaomi 14 / **HyperOS 3.0（不是 ColorOS）** / Android 16 / **1200×2670 / density 480**，已装 **364/0.55.16**；App 内 `theme_mode = LIGHT`、`liquid_glass_lab_enabled = true`、`liquid_glass_intensity = 50`；系统夜色 `no`。
-- **门禁**：r483 全量 **PASS / 1051/0/0/8**；dex 最高 **222**（`DeckGalleryGridKt`）。
-- **玻璃主线现状**：内容层无玻璃（r447）；真 backdrop 已接 顶栏图标（r456）/ FilterDock（r458）/ 胶囊（r450）/ 查看器 clear 条（r473b、r474）；N11 自适应 tint（r460）、Reduce Motion（r461/r472/r473）；**lensing 已在 r483 落地**（AGSL UV 折射）。**仍缺**：顶栏整条玻璃 + 滚动边缘效果（N8，Q2 已拍板排下一轮）、内容层纸面层次（Q3 排下一轮）、8 处手写无采样玻璃（`GlassBottomSheet`×2 / `FixedTagBar` / `AlbumDropTarget` / `AlbumDialogs`）、**相册页/清单页采样原点错位（r483 已定位未修，下一手第一优先）**。
+### 现在在哪（r484 当场重量）
+- **版本**：`versionCode = 365` / `versionName = "0.55.17-liangqing"`。
+- **最新包**：`两清-r484-玻璃采样原点用相对偏移-0.55.17.apk`（69,782,981 B / md5 `6817c381b3073a9571c818611c7734eb`）。旧包按规矩全部保留。
+- **HEAD / spec**：`git log` 动态取、spec 已到**第 484 条**。
+- **真机**：Xiaomi 14 / **HyperOS 3.0（不是 ColorOS）** / Android 16 / **1200×2670 / density 480**，已装 **365/0.55.17**；App 内 `theme_mode = LIGHT`、`liquid_glass_lab_enabled = true`、`liquid_glass_intensity = 50`；系统夜色 `no`。**r484 的真机目视还没做**（用户当时在用手机）。
+- **门禁**：r484 全量 **PASS / 1055/0/0/8**；dex 最高 **222**（`DeckGalleryGridKt`）。
+- **玻璃主线现状**：内容层无玻璃（r447）；真 backdrop 已接 顶栏图标（r456）/ FilterDock（r458）/ 胶囊（r450）/ 查看器 clear 条（r473b、r474）；N11 自适应 tint（r460）、Reduce Motion（r461/r472/r473）；lensing（r483）、**采样原点用相对偏移（r484，待目视）**。**仍缺**：顶栏整条玻璃 + 滚动边缘效果（N8，Q2 已拍板排下一轮）、内容层纸面层次（Q3）、8 处手写无采样玻璃（`GlassBottomSheet`×2 / `FixedTagBar` / `AlbumDropTarget` / `AlbumDialogs`）。
+- **玻璃采样铁律（r484，硬性）**：前台页有 `graphicsLayer.translationX` 入场动画，**禁止用 `positionInRoot()` 的绝对差值**当采样偏移；一律 `layerCoordinates.localPositionOf(selfCoords, …)` 相对量 + **绘制期**计算（`sampleOffsetPx()`），绘制用 `translate{ drawLayer }`。护栏 `BackdropSampleOriginTest` 4 条钉死。
 - **玻璃调参口径（r483 后）**：模糊 **14dp**、上缘柔光 ≤0.16（浅）、specular 亮边 ≤0.55（浅）、选中拇指半透明 白 0.62；染色仍走强度滑块 0.03..0.34。别再回到 26dp / white 0.65。
 - **模拟器**：⚠️ **有限窗口可用**。一律 `python tools/lq_emu.py start`（不带 `-gpu`），`check` 读状态，>25 分钟重起。
 - **无线调试坑**：mDNS 端点会变、名字带空格 `(2)`；`adb connect IP:port` 与取证要放**同一次执行**；`install` 必带 `-s`；HyperOS 装包弹确认框，超时报 `INSTALL_FAILED_USER_RESTRICTED`，**重装一次**即可。**深色验收坑（r483 新增）**：App 内 `theme_mode` 若是 `LIGHT`，`cmd uimode night yes` **不生效**；要用 `adb shell "run-as com.liangqing.photos sed -i s/LIGHT/DARK/ shared_prefs/tabula_prefs.xml"`（**别在 sed 里写 `<`/`>`，run-as 的 sh 会解析失败**），验完 sed 回 LIGHT。

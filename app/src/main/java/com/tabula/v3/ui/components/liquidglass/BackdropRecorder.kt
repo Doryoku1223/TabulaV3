@@ -4,6 +4,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.IntSize
@@ -35,11 +36,26 @@ fun Modifier.recordBackdrop(
      * 偏移错位一整个页宽 ⇒ 采到空白，玻璃退化成「透明 + 一圈描边」，
      * 看起来完全没有模糊（r483 量到胶囊内外锐度相同）。
      */
-    onOrigin: ((androidx.compose.ui.geometry.Offset) -> Unit)? = null
+    onOrigin: ((androidx.compose.ui.geometry.Offset) -> Unit)? = null,
+    /**
+     * r484：把本节点的 [LayoutCoordinates] 交给玻璃——**比 [onOrigin] 可靠**。
+     *
+     * 根因：前台页进入动画用 `graphicsLayer { translationX = ... }`，这是绘制期变换，
+     * `positionInRoot()` 会把它算进去；动画结束后不再触发布局，`onGloballyPositioned`
+     * 也就不会再回调 ⇒ 录到的原点是「滑动过程中」的 1667（屏宽只有 1200），永久错位。
+     * 改为让玻璃用 `layerCoords.localPositionOf(glassCoords, …)` 求**相对偏移**，
+     * 两者的公共祖先平移（含 layer 平移）自动抵消，与动画无关。
+     */
+    onCoordinates: ((LayoutCoordinates) -> Unit)? = null
 ): Modifier = this
     .then(
         if (onOrigin != null) {
             Modifier.onGloballyPositioned { onOrigin(it.positionInRoot()) }
+        } else Modifier
+    )
+    .then(
+        if (onCoordinates != null) {
+            Modifier.onGloballyPositioned { onCoordinates(it) }
         } else Modifier
     )
     .drawWithContent {

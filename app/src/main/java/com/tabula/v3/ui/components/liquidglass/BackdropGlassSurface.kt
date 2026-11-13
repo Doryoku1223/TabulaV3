@@ -26,6 +26,8 @@ import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
@@ -68,6 +70,16 @@ fun BackdropGlassSurface(
     layer: GraphicsLayer?,
     /** 录制层左上角在 root 坐标系里的位置（全屏层传 Offset.Zero）。 */
     layerOrigin: Offset = Offset.Zero,
+    /**
+     * r484：录制节点的 [LayoutCoordinates]。给了就**优先**用它算相对偏移，忽略 [layerOrigin]。
+     *
+     * 为什么必须给：前台页入场动画是 `graphicsLayer { translationX = 1200px }` 这类
+     * 绘制期变换，`positionInRoot()` 会把它算进去，而动画结束后不再触发布局 ⇒
+     * `onGloballyPositioned` 不再回调，原点永久停在错值（相册页实测 x=1667，屏宽 1200），
+     * 玻璃采到空白，看起来就是「透明 + 一圈描边」。
+     * 相对偏移由 `localPositionOf` 求得，公共祖先的平移被抵消，与动画无关。
+     */
+    layerCoordinates: LayoutCoordinates? = null,
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(100.dp),
     /** r483：26dp → **14dp**。26dp 在三倍屏是 78px 高斯半径，≈ 半个胶囊高，
@@ -140,8 +152,31 @@ fun BackdropGlassSurface(
     }
 
     var origin by remember { mutableStateOf(Offset.Zero) }
+    // r484：自身 LayoutCoordinates —— 与录制节点求相对偏移用。
+    var selfCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
 
-    Box(modifier = modifier.onGloballyPositioned { origin = it.positionInRoot() }) {
+    /**
+     * r484：玻璃原点在「录制层坐标系」里的位置（px）。
+     *
+     * 优先 `localPositionOf`（相对量，公共祖先的平移——包括入场动画的
+     * `graphicsLayer.translationX`——两两抵消）；拿不到坐标才退回 root 差值。
+     * 只在绘制期调用，读的是当前值，不会因为「位置变了但没重组合」而失准。
+     */
+    fun sampleOffsetPx(): Offset {
+        val lc = layerCoordinates
+        val sc = selfCoords
+        return if (lc != null && sc != null && lc.isAttached && sc.isAttached) {
+            runCatching { lc.localPositionOf(sc, Offset.Zero) }.getOrNull()
+                ?: (origin - layerOrigin)
+        } else {
+            origin - layerOrigin
+        }
+    }
+
+    Box(modifier = modifier.onGloballyPositioned {
+        origin = it.positionInRoot()
+        selfCoords = it
+    }) {
 
         if (useRealBackdrop) {
             // ── 采样层：把整张 layer 按负偏移画进来，由 clip 切出自己这一块 ──
@@ -188,20 +223,18 @@ fun BackdropGlassSurface(
                                 } else Modifier
                             )
                     ) {
-                        val dx = with(density) { (origin.x - layerOrigin.x).toDp() }
-                        val dy = with(density) { (origin.y - layerOrigin.y).toDp() }
-                        // layer 尺寸未知（录制时才知道），这里用「足够大」——按需覆盖到自身即可：
-                        // 只要负偏移后 layer 的可见区域铺满自己，裁掉的部分不影响结果。
-                        // r483：用外层捕获的 wPx/hPx，不能在这里再读 constraints——
-                        // 嵌套后隐式 receiver 已变成 BoxScope，读不到 BoxWithConstraintsScope。
-                        val w = with(density) { (origin.x - layerOrigin.x + wPx).toDp() }
-                        val h = with(density) { (origin.y - layerOrigin.y + hPx).toDp() }
-
+                        // r484：偏移改在**绘制期**算，且优先用「相对录制节点」的值。
+                        // 绘制期读取不会有「位置变了但没重组合」的失准；相对偏移则让
+                        // 入场动画的 graphicsLayer.translationX（公共祖先）自动抵消。
                         Box(
                             modifier = Modifier
-                                .size(width = w, height = h)
-                                .offset(x = -dx, y = -dy)
-                                .drawWithContent { drawLayer(layer!!) }
+                                .matchParentSize()
+                                .drawWithContent {
+                                    val rel = sampleOffsetPx()
+                                    translate(-rel.x, -rel.y) {
+                                        this@drawWithContent.drawLayer(layer!!)
+                                    }
+                                }
                         )
                     }
                 }

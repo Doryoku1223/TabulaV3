@@ -8475,3 +8475,12 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **真机**：364 装上；浅色胶囊模糊恢复（背后文字在胶囊内糊开、拇指半透明透字）、暗线+内侧亮线；深色磨砂玻璃白字清晰；FATAL/ANR 0；theme_mode 已还原 LIGHT。
 - **未解决（下一手第一优先）**：相册/清单页采样原点仍不稳——`deckAlbumBackdrop` 被两个节点录制（origin 1200 与 0 交替）、玻璃自身 origin 1667 不随 settle 更新。建议把 layer+origin 绑成对象（一页一实例）或改录全屏 root 层，**别再传 offset 补丁**。
 - **留白**：折射「弯折」缺强证据（测试位置背后都是浅色低对比）；gfxinfo 帧率未跑；滑块极值未验。
+
+## 484（2026-11-13 10:1x）r484 / 玻璃采样原点改「相对录制节点」——修相册/清单页采不到背景 · 出货 365/0.55.17
+
+- **接 r483 留白**：r483 只补了 `onOrigin`，相册页/清单页玻璃实测仍无模糊（`|dx|` 内 2.86 / 外 3.42）。
+- **真根因**：前台页入场动画走 `PredictiveBackContainer:236-243` 的 `graphicsLayer { translationX = progress*screenWidth }`——绘制期变换。`positionInRoot()` 会把它算进去（量到 1667，屏宽 1200），动画结束不触发布局 ⇒ `onGloballyPositioned` 不再回调 ⇒ 原点永久错值、采到空白。
+- **修法**：`BackdropGlassSurface` 新增 `layerCoordinates`，偏移 = `layerCoordinates.localPositionOf(selfCoords, Offset.Zero)`（相对量抵消公共祖先平移），且在**绘制期** `sampleOffsetPx()` 求值；绘制改 `translate(-rel.x,-rel.y){ drawLayer(layer) }`，废弃 `size(w,h)+offset`。`recordBackdrop` 增 `onCoordinates`；`FilterDock` 增 `backdropCoordinates`；AlbumViewScreen（宫格/列表）、CollectionScreen 接入。
+- **护栏**：`BackdropSampleOriginTest` 4 条（localPositionOf / 绘制期 / 禁回 `.offset(x=-dx)` / 三页都传 coords）。
+- **门禁/出货**：GATE 1055/0/0/8；dex 222（CollectionScreenKt 214 / AlbumViewScreenKt 213 / DeckScreenKt 209）；APK 69,782,981 B / md5 `6817c381b3073a9571c818611c7734eb`；真机已装 365。
+- **留白**：真机目视未做（用户在用手机，未抢前台）；CollectionScreen 录制节点若在滚动容器内、相对偏移随滚动变化的实际表现未测；Q2/Q3 未做。

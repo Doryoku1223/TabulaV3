@@ -611,6 +611,11 @@ fun CollectionScreen(
         // r458：FilterDock 真 backdrop 玻璃的内容采样层——挂在下方 MediaBrowser 上
         //（Dock 在其外，不自我采样）。
         val contentLayer = rememberGraphicsLayer()
+        // r484：录制节点坐标对象——前台页入场动画用绘制期 translationX，
+        // positionInRoot 会量到「滑动中」的位置且动画后不再回调，必须走相对偏移。
+        var contentCoords by remember {
+            mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null)
+        }
 
         when {
             entries.isEmpty() -> Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
@@ -656,7 +661,10 @@ fun CollectionScreen(
                 tileColor = cardColor,
                 textColor = textColor,
                 secondaryTextColor = secondaryTextColor,
-                modifier = Modifier.fillMaxSize().recordBackdrop(contentLayer),
+                modifier = Modifier.fillMaxSize().recordBackdrop(
+                    contentLayer,
+                    onCoordinates = { contentCoords = it }
+                ),
                 onRefresh = onRefresh,
                 refreshing = refreshing
             ) { item, thumbModifier ->
@@ -672,6 +680,7 @@ fun CollectionScreen(
                 }
                 FilterDock(
                     backdropLayer = contentLayer,
+                    backdropCoordinates = contentCoords,
                     activeCount = listOf(
                         filter.kind != MediaFilter.ALL,
                         filter.size != SizeBucket.ALL,

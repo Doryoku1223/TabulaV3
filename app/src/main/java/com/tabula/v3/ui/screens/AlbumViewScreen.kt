@@ -1104,6 +1104,14 @@ private fun AlbumContentView(
             // 不传这个值玻璃会把采样偏移算错一整个页宽 ⇒ 采到空白、退化成「透明+描边」。
             var listOrigin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
             var gridOrigin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+            // r484：录制节点的坐标对象。前台页入场动画是绘制期 translationX，
+            // positionInRoot 会量到「滑动中」的位置且动画后不再回调 ⇒ 必须用相对偏移。
+            var listCoords by remember {
+                mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null)
+            }
+            var gridCoords by remember {
+                mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null)
+            }
 
             val navBarInsets = WindowInsets.navigationBars
             val navBarHeight = with(LocalDensity.current) { navBarInsets.getBottom(this).toDp() }
@@ -1131,7 +1139,11 @@ private fun AlbumContentView(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier
                         .fillMaxSize()
-                        .recordBackdrop(listLayer) { listOrigin = it }
+                        .recordBackdrop(
+                            listLayer,
+                            onOrigin = { listOrigin = it },
+                            onCoordinates = { listCoords = it }
+                        )
                         .gridDragHandlerString(
                         dragSelectState,
                         isSelectionMode = isSelectionMode,
@@ -1220,6 +1232,7 @@ private fun AlbumContentView(
                     FilterDock(
                         backdropLayer = listLayer,
                         backdropOrigin = listOrigin,
+                        backdropCoordinates = listCoords,
                         activeCount = dockActiveCount,
                         sections = dockSections,
                         resultLine = "结果 ${sortedImages.size} 张 · 原共 ${images.size} 张",
@@ -1242,7 +1255,11 @@ private fun AlbumContentView(
             com.tabula.v3.ui.components.PullRefreshGrid(
                 refreshing = refreshing,
                 onRefresh = { onRefresh?.invoke() },
-                modifier = Modifier.fillMaxSize().recordBackdrop(gridLayer) { gridOrigin = it }
+                modifier = Modifier.fillMaxSize().recordBackdrop(
+                    gridLayer,
+                    onOrigin = { gridOrigin = it },
+                    onCoordinates = { gridCoords = it }
+                )
             ) {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(gridColumns),
@@ -1395,6 +1412,7 @@ private fun AlbumContentView(
                 FilterDock(
                     backdropLayer = gridLayer,
                     backdropOrigin = gridOrigin,
+                    backdropCoordinates = gridCoords,
                     activeCount = dockActiveCount,
                     sections = dockSections,
                     resultLine = "结果 ${sortedImages.size} 张 · 原共 ${images.size} 张",

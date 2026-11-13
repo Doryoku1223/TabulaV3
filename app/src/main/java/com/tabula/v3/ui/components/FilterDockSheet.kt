@@ -205,7 +205,9 @@ fun FilterDock(
     // null 时保持 AdaptiveGlass 手写版（原观感零变化）。
     backdropLayer: androidx.compose.ui.graphics.layer.GraphicsLayer? = null,
     /** r483：录制层在 root 坐标系的原点。不传会被当成 (0,0)，分页页面里采样会整体错位。 */
-    backdropOrigin: androidx.compose.ui.geometry.Offset = androidx.compose.ui.geometry.Offset.Zero
+    backdropOrigin: androidx.compose.ui.geometry.Offset = androidx.compose.ui.geometry.Offset.Zero,
+    /** r484：录制节点的 LayoutCoordinates —— 有它就用「相对偏移」，对入场动画免疫。 */
+    backdropCoordinates: androidx.compose.ui.layout.LayoutCoordinates? = null
 ) {
     var open by remember { mutableStateOf(false) }
     val isDarkTheme = LocalIsDarkTheme.current
@@ -242,6 +244,7 @@ fun FilterDock(
         com.tabula.v3.ui.components.liquidglass.BackdropGlassSurface(
             layer = backdropLayer,
             layerOrigin = backdropOrigin,
+            layerCoordinates = backdropCoordinates,
             modifier = modifier
                 .shadow(
                     elevation = if (isDarkTheme) 6.dp else 12.dp,

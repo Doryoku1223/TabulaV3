@@ -101,6 +101,12 @@
 - 设置页「**浏览体验 → 已看过的照片 N 张 · 重置**」（r455 拍板：紧接「推荐模式」之后，**不再单开「整理记录」分组** —— 推荐模式决定怎么抽、它决定抽过的不再抽，是同一件事的两面）→ `LqConfirmDialog` → `clearSeenKeys()` + `recommendModeRefreshKey++` 重抽。重置只清记录，**不删照片**。护栏 `SettingsSeenPhotosPlacementTest` 钉死位置与「不许再加回 `SectionHeader("整理记录")`」。
 - `DeckScreen` 寄存器 208 未涨（改签名不增参数），但**每次动这个文件仍须装机实测**（r449 VerifyError，dexdump 不能当判据）。
 
+## 玻璃采样原点（r484，硬性，别再踩）
+- **禁止**用 `positionInRoot()` 的绝对差值当采样偏移。前台页入场动画是 `PredictiveBackContainer.kt:236-243` 的 `graphicsLayer { translationX = progress*screenWidthPx }`——**绘制期**变换：`positionInRoot()` 会把滑动算进去（实测 1667，屏宽 1200），动画结束**不触发布局** ⇒ `onGloballyPositioned` 不再回调 ⇒ 原点永久错值 ⇒ 玻璃采到空白，表现是「背后照片原样透出、只剩描边 + 8% 白」。
+- **现行口径**：`recordBackdrop(..., onCoordinates = { coords = it })` 把录制节点 `LayoutCoordinates` 交给玻璃；玻璃用 `layerCoordinates.localPositionOf(selfCoords, Offset.Zero)` 求相对偏移（公共祖先平移自动抵消），且**在绘制期** `sampleOffsetPx()` 取值；绘制用 `translate(-rel.x,-rel.y){ drawLayer(layer) }`，**不要**回到 `size(w,h)+offset`（位置变了不重组合就失准）。
+- 护栏 `BackdropSampleOriginTest` 4 条（localPositionOf / 绘制期 / 禁 `.offset(x=-dx)` / 三个前台页 + FilterDock 都传 coords）。新增接玻璃的页面必须同时接 `onCoordinates`，否则该页玻璃等于没画。
+- 判据：同位置「相邻像素亮度差均值 `|dx|`」胶囊内应明显低于外部（r483 基线 内 2.86 / 外 3.42 = 没模糊）。
+
 ## 液态玻璃材质口径（r483 定，硬性）
 - **模糊 14dp**（不是 26dp）。26dp 在三倍屏 = 78px ≈ 半个胶囊高，背后内容被拌成均匀色块 ⇒ 读作毛玻璃。护栏 `Ios27GlassMaterialTest` 钉死。
 - **白色只能出现在边缘，不能铺满脸**：上缘柔光浅色 ≤0.16（原 0.65 等于刷 65% 白漆）、specular 亮边浅色 ≤0.55（原 0.85）。`GlassIntensityMapping` 里改，护栏 `GlassRefractionTest` 第 3 条防回潮。
