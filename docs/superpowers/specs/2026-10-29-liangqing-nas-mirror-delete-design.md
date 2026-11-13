@@ -8462,3 +8462,16 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **认知修正**：r474 说「元数据条下一轮（SwipeableImagePage 子页）」是**误记**——r426 牌堆截图的「日期/地点/大小」条是**牌堆卡片 ImageCard 底部元数据**（r398 修过 LIVE 圆点的那个渐变），**不是查看器浮层**。查看器（SwipeableViewerOverlay）的浮层清单：① 顶部页码条（✅ r473b clear）② 分享胶囊（✅ r474 clear）③ 处置手势提示胶囊（维持现状警示语义）④ 信息面板 MediaInfoSheet（半屏抽屉，r400 拍板弹层走标准材质）⑤ 动作槽（调用方传入，牌堆的删除/归档按钮）。
 - **⑦ clear 收官**：查看器浮层的 clear 覆盖完成 = 页码条 + 分享胶囊（均为照片页 clear/视频页回退渐变）。无遗留。
 - 零代码 / 零版本。
+
+## 483（2026-11-13 上午）r483 / 液态玻璃排查：缺 lensing + 白雾盖脸 + 采样原点错位，出货 364/0.55.16
+
+> 说明：spec 缺 476–482（那几轮只更新了 HANDOFF），本条接在 475 之后，按 HANDOFF 编号即 r483。
+
+- **报障**：「app 的 ios27 风格感觉不明显，特别是液态玻璃效果，排查一下」。四项拍板：Q1 参数校准+真折射 / Q2 先补「栏」（方向，下一轮）/ Q3 内容层纸面层次（方向，下一轮）/ Q4 本轮只做材质。
+- **诊断（像素）**：采样链路通（胶囊内左 `luma 35` 来自黑视频、右 `(221,200,202)` 来自粉照片），但①26dp=78px 模糊把内容拌死（std 30–56）②上缘柔光默认档 white **0.65** ③亮边 white 0.70 ④选中拇指 `#F2F2F7@0.9` 不透明白片 ⇒ 读作白卡。全仓 0 处 lensing / 0 处滚动边缘效果。
+- **真 bug**：`recordBackdrop` 的 `layerOrigin` 除 `ModeToggle` 外全缺省 0。相册页玻璃 `origin.x=1667`（屏宽 1200）⇒ 偏移错一页宽、采到空白；实测 FilterDock 内外锐度 `2.86 vs 3.42` ⇒ **内部没有模糊**，玻璃只画了描边。
+- **改动**：新增 `GlassRefraction.kt`（AGSL UV 折射，靠外 30% 带 7dp 内移，API33 门禁 + runCatching + 保留 content alpha）；`BackdropGlassSurface` blur 26→14dp 且**内层折射、外层模糊**；`GlassIntensityMapping` 顶光 ≤0.16、亮边 ≤0.55；`ModeToggle` 拇指白 0.62 + 亮边；`recordBackdrop` 加 `onOrigin`、`FilterDock` 加 `backdropOrigin`、AlbumViewScreen 接入。
+- **顺序坑（重要）**：shader 放**外层**时 `createRuntimeShaderEffect` 的 `content` 绑节点原始输入，会**绕过内层模糊** ⇒ 玻璃变「没糊的透明片」。护栏 `GlassRefractionTest` 第 3 条钉死。
+- **真机**：364 装上；浅色胶囊模糊恢复（背后文字在胶囊内糊开、拇指半透明透字）、暗线+内侧亮线；深色磨砂玻璃白字清晰；FATAL/ANR 0；theme_mode 已还原 LIGHT。
+- **未解决（下一手第一优先）**：相册/清单页采样原点仍不稳——`deckAlbumBackdrop` 被两个节点录制（origin 1200 与 0 交替）、玻璃自身 origin 1667 不随 settle 更新。建议把 layer+origin 绑成对象（一页一实例）或改录全屏 root 层，**别再传 offset 补丁**。
+- **留白**：折射「弯折」缺强证据（测试位置背后都是浅色低对比）；gfxinfo 帧率未跑；滑块极值未验。

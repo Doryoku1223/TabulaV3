@@ -203,7 +203,9 @@ fun FilterDock(
     secondaryTextColor: Color = LqColor.secondaryText(),
     // r458：传入已录制的内容层时走真 backdrop 玻璃（iOS 27 对标⑤铺开）；
     // null 时保持 AdaptiveGlass 手写版（原观感零变化）。
-    backdropLayer: androidx.compose.ui.graphics.layer.GraphicsLayer? = null
+    backdropLayer: androidx.compose.ui.graphics.layer.GraphicsLayer? = null,
+    /** r483：录制层在 root 坐标系的原点。不传会被当成 (0,0)，分页页面里采样会整体错位。 */
+    backdropOrigin: androidx.compose.ui.geometry.Offset = androidx.compose.ui.geometry.Offset.Zero
 ) {
     var open by remember { mutableStateOf(false) }
     val isDarkTheme = LocalIsDarkTheme.current
@@ -239,6 +241,7 @@ fun FilterDock(
         // r458：真 backdrop 玻璃（iOS 27 对标⑤）——采样背后内容，与 ModeToggle 同套参数。
         com.tabula.v3.ui.components.liquidglass.BackdropGlassSurface(
             layer = backdropLayer,
+            layerOrigin = backdropOrigin,
             modifier = modifier
                 .shadow(
                     elevation = if (isDarkTheme) 6.dp else 12.dp,
@@ -247,7 +250,7 @@ fun FilterDock(
                     ambientColor = Color.Black.copy(alpha = if (isDarkTheme) 0.18f else 0.09f)
                 ),
             shape = RoundedCornerShape(100),
-            blurRadius = 26.dp,
+            blurRadius = 14.dp,
             tint = if (isDarkTheme) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.08f),
             borderColor = Color.White.copy(alpha = 0.70f),
             borderWidth = 0.8.dp,

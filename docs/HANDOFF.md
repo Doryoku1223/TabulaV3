@@ -1,6 +1,32 @@
 # 两清（LiangQing）交接文档
 
-## 🔴✅ r482 本轮（2026-11-13 09:0x，**四瓦片封面第三轮——终于挖到真根因：软删不进对齐扫描 · 出货 363/0.55.15 真机已装**）
+## 🔴✅ r483 本轮（2026-11-13 09:5x，**液态玻璃排查：找到「玻璃压根没渲染」的根因 + 折射落地 · 出货 364/0.55.16**）
+
+**当前真相源（当场重量）**：`versionCode = 364` / `0.55.16-liangqing`；GATE **1051/0/0/8**；dex 最高 **222**（`DeckGalleryGridKt`），`AlbumViewScreenKt` 211 / `DeckScreenKt` 210 / `CollectionScreenKt` 211（红线 PASS）；APK `两清-r483-液态玻璃折射与去白雾-0.55.16.apk`（69,766,597 B / md5 `792624e8a77e33fe1290d36848f8328b`）；**真机已装 364**。
+
+**用户报障**：「app 的 ios27 风格感觉不明显，特别是液态玻璃效果，排查一下」。四项拍板：Q1 参数校准 + 真折射 / Q2 先补「栏」不补「卡片」（方向，排下一轮）/ Q3 内容层只加纸面层次（方向，排下一轮）/ **Q4 本轮只做材质**（Q2/Q3 未实施）。
+
+**诊断（像素级证据，别再重做）**：
+- 采样链路是**通的**：图库页胶囊内部左侧被背后黑色视频「染黑」`luma 35`、右侧被粉色照片「染粉」`(221,200,202)`。
+- 但**读作白卡**的机制有四条：① 26dp 在三倍屏 = **78px** 高斯半径 ≈ 半个胶囊高，内容被拌成均匀色块（内部 std 仅 30–56）；② 上缘柔光在默认档 50 是 **white 0.65**，等于往脸上刷 65% 白漆；③ 亮边 white 0.70 又叠一层白；④ 选中拇指是 `#F2F2F7 @ 0.9` **不透明白片**。
+- **全仓 0 处 lensing**（`IosLiquidGlass` 的 AGSL 色散不采样内容），所以边缘只有描边，没有「把背后内容推弯」的液态感；也 **0 处滚动边缘效果**。
+- **真 bug（本轮最大发现）**：`recordBackdrop` 的 `layerOrigin` 除 `ModeToggle` 外**全部缺省 0**。相册页实测玻璃自身 `origin.x = 1667`（屏幕宽只有 **1200**）⇒ 采样偏移错一整个页宽、采到空白；实测相册 FilterDock 内部 `|dx| 2.86` vs 外部 `3.42`（**内部没有模糊**）—— 那几处玻璃只画了「描边 + 8% 白」，等于没渲染。
+
+**改动（3 文件 + 1 新组件 + 2 测试）**：
+1. 新增 `liquidglass/GlassRefraction.kt`：AGSL **UV 折射**（靠外 30% 带内、默认 7dp 内移），`RunTimeShader` 构造全程 `runCatching`，返回 `content.eval(uv)` **保留 alpha**（写死 1.0 会溢出实心方块），API 33 门禁。
+2. `BackdropGlassSurface`：`blurRadius` 26→**14dp**；两层嵌套 —— **内层折射、外层模糊**。⚠️ **顺序踩过坑**：shader 放外层时 `createRuntimeShaderEffect` 的 `content` 绑的是节点原始输入，会**绕过内层模糊**，玻璃退化成「没糊的透明片」（本轮真机实测：加 shader 后背后文字突然变清晰）。护栏已钉。
+3. `GlassIntensityMapping`：上缘柔光 浅 `0.45..0.85 → 0.05..0.16`、深 `0.10..0.28 → 0.03..0.10`；specular 亮边 浅 `0.55..0.85 → 0.30..0.55`、深 `0.35..0.60 → 0.22..0.40`。
+4. `ModeToggle`：选中拇指 `#F2F2F7@0.9` → **白 0.62 + 0.6dp 亮边**（半透明玻璃拇指）。
+5. `recordBackdrop` 增加 `onOrigin` 回调；`FilterDock` 增加 `backdropOrigin`；`AlbumViewScreen` 宫格/列表各接一个 origin 状态。
+6. 护栏：`GlassRefractionTest` 3 条（shader 带 alpha / API 门禁 / 嵌套顺序 + 白雾回潮）+ `Ios27GlassMaterialTest` blur 锚点改 14dp。
+
+**真机验收（Xiaomi 14 / HyperOS 3.0 / Android 16）**：装 364 核对版本；浅色图库页胶囊——模糊**恢复**（背后「同步差异 · 09:34」在胶囊内明显糊开、拇指半透明可透字）、边缘暗线 + 内侧亮线；深色（改 `theme_mode` 为 DARK 取证后已还原 LIGHT）胶囊为深色磨砂玻璃、白字清晰、边缘不刺眼；FATAL/ANR **0**、无 `VerifyError`。
+
+**⚠️ 未解决，下一手优先（别当已修）**：相册页 / 清单页的采样原点仍不稳。日志实锤 `deckAlbumBackdrop` 被**两个节点**录制（origin 1200 与 0 交替），而玻璃自身 origin 停在 1667 不随页面 settle 更新 ⇒ 那些玻璃仍可能采到空白。建议下一轮：把「layer + origin」绑成一个对象（一页一实例，`remember` 在页面级），或改成录制**全屏 root 层**（origin 恒 0）。**别再靠传 offset 补丁**。
+
+**如实留白**：折射的「弯折」在真机上未取得强证据（测试位置的背后内容都是浅色低对比，看不清折痕）；`gfxinfo` 帧率未跑（全宽条另说）；强度滑块极值仍未验；Q2（顶栏整条玻璃 + 滚动边缘）与 Q3（内容层纸面层次）按拍板排下一轮。
+
+## 🔴✅ r482 上一轮（2026-11-13 09:0x，**四瓦片封面第三轮——终于挖到真根因：软删不进对齐扫描 · 出货 363/0.55.15 真机已装**）
 
 **当前真相源（当场重量）**：`versionCode = 363` / `0.55.15-liangqing`；GATE **1048/0/0/8**；dex 最高 **222**（DeckScreenKt 209，红线 PASS）；APK `两清-r482-软删进对齐扫描-0.55.15.apk`（aapt2 断言 363/0.55.15）；**真机已装 0.55.15**。**本段以下轮次均为历史快照。**
 
@@ -357,13 +383,16 @@ GATE 全量 **1018/0/0/8**、aapt2 **338/0.54.90**、dex **235**。
 
 > ⚠️ **历史块声明（r400）**：本文档正文里 `§0.1 现在在哪(297)` / `§0.2-B 真机 293` / `§8 R380 队列` / `§12 复测清单` / `> ## 🚨 切换 agent 交接快照（r379…）` 整块等 **r379/r380 时代的段落全部只当历史读**——里面的「真机 293 / 需补装 297 / 297·0.54.49」都已作废。**当前状态一律以本页上方「🚨 r400 切换快照」＋下方「换手第一屏（已按 r400 刷新）」＋ §13 顶部 r400 段为准**（真机 316、最新包 0.54.68、GATE 1018）。r379 原文已归档：`docs/HANDOFF-存档-2026-11-11-r379.md`。⚠️ 下文「r399 本轮」「r398 本轮」「r397 本轮」「r396 本轮」段是历史轮次记录，其队列已被本页「下一手优先级」取代。
 
-### 现在在哪（r455 当场重量）
-- **版本**：`versionCode = 345` / `versionName = "0.54.97-liangqing"`（`aapt2 dump badging` + 真机 `关于 Tabula` 双核对）。
-- **最新包**：`两清-r455-已看过照片并入浏览体验-0.54.97.apk`（69,701,061 B / md5 `1387d1f5e617f37725ab6e653b7ae380`）。旧包按规矩全部保留。
-- **HEAD / spec**：`git log` 动态取、工作区干净、spec 已到**第 455 条**。
-- **真机**：Xiaomi 14 / **HyperOS 3.0（不是 ColorOS）** / Android 16 / **1200×2670 / density 480**，上一次装机 = **r455 的 345/0.54.97**；主题已还原浅色（`cmd uimode night` = `no`）。
-- **门禁**：r455 全量 **PASS / 1040/0/0/8**；dex 最高 **223**（`DeckGalleryGridKt`），`DeckScreenKt` **208**、`AlbumViewScreenKt` **209**、`CollectionScreenKt` **208**。
-- **玻璃主线现状**：内容层已去玻璃（r447）；弹层走 regular 语义（r400）；首页底部 `ModeToggle` 胶囊走真 backdrop + iOS 27 材质（r450/r451）；`ViewModeToggle` 3 处调用维持裸图标（r451 Q3 已撤销「统一加玻璃」）。**未做**：顶栏 `ActionIconButton` / `FilterDock` / `FixedTagBar` / `GlassBottomSheet` 仍是手写 Canvas 玻璃；N7 无障碍三项、滚动边缘效果、clear 变体 35% 暗化、lensing 边缘折射、小玻璃随内容翻明暗全未做。详见 `docs/GLASS-HIG-GAP-2026-11-12.md` §7。
+### 现在在哪（r483 当场重量）
+- **版本**：`versionCode = 364` / `versionName = "0.55.16-liangqing"`。
+- **最新包**：`两清-r483-液态玻璃折射与去白雾-0.55.16.apk`（69,766,597 B / md5 `792624e8a77e33fe1290d36848f8328b`）。旧包按规矩全部保留。
+- **HEAD / spec**：`git log` 动态取、工作区干净、spec 已到**第 483 条**。
+- **真机**：Xiaomi 14 / **HyperOS 3.0（不是 ColorOS）** / Android 16 / **1200×2670 / density 480**，已装 **364/0.55.16**；App 内 `theme_mode = LIGHT`、`liquid_glass_lab_enabled = true`、`liquid_glass_intensity = 50`；系统夜色 `no`。
+- **门禁**：r483 全量 **PASS / 1051/0/0/8**；dex 最高 **222**（`DeckGalleryGridKt`）。
+- **玻璃主线现状**：内容层无玻璃（r447）；真 backdrop 已接 顶栏图标（r456）/ FilterDock（r458）/ 胶囊（r450）/ 查看器 clear 条（r473b、r474）；N11 自适应 tint（r460）、Reduce Motion（r461/r472/r473）；**lensing 已在 r483 落地**（AGSL UV 折射）。**仍缺**：顶栏整条玻璃 + 滚动边缘效果（N8，Q2 已拍板排下一轮）、内容层纸面层次（Q3 排下一轮）、8 处手写无采样玻璃（`GlassBottomSheet`×2 / `FixedTagBar` / `AlbumDropTarget` / `AlbumDialogs`）、**相册页/清单页采样原点错位（r483 已定位未修，下一手第一优先）**。
+- **玻璃调参口径（r483 后）**：模糊 **14dp**、上缘柔光 ≤0.16（浅）、specular 亮边 ≤0.55（浅）、选中拇指半透明 白 0.62；染色仍走强度滑块 0.03..0.34。别再回到 26dp / white 0.65。
+- **模拟器**：⚠️ **有限窗口可用**。一律 `python tools/lq_emu.py start`（不带 `-gpu`），`check` 读状态，>25 分钟重起。
+- **无线调试坑**：mDNS 端点会变、名字带空格 `(2)`；`adb connect IP:port` 与取证要放**同一次执行**；`install` 必带 `-s`；HyperOS 装包弹确认框，超时报 `INSTALL_FAILED_USER_RESTRICTED`，**重装一次**即可。**深色验收坑（r483 新增）**：App 内 `theme_mode` 若是 `LIGHT`，`cmd uimode night yes` **不生效**；要用 `adb shell "run-as com.liangqing.photos sed -i s/LIGHT/DARK/ shared_prefs/tabula_prefs.xml"`（**别在 sed 里写 `<`/`>`，run-as 的 sh 会解析失败**），验完 sed 回 LIGHT。
 - **牌堆推荐现状**：r452 修「冷却池抽干 ⇒ 每组恒定同一批」；r454 新增独立 `tabula_seen_keys.xml` + `SeenKeysFilter`，**左滑/下一张过的不再回来，直到设置里重置**（「浏览体验 → 已看过的照片 N 张 · 重置」）。⚠️ 冷却戳**仍在批次生成时打**（未浏览的也进冷却），治本第二刀（改浏览时打戳）要动 `DeckScreen` 手势链，须单独一轮 + 每步装机实测。
 - **NAS 四清单现状**：四格显示**全量积压数**（不随整理范围变化），与点开清单页顶部「N 项」同源；**整理范围只管牌堆**。
 - **模拟器**：⚠️ **有限窗口可用**（host bug 未根治）。一律 `python tools/lq_emu.py start`（不带 `-gpu`，实测 30m22s 才崩；显式 `-gpu` 4–6 分钟就崩）；`check` 一次读在线/版本/前台/FATAL。**超过 ~25 分钟重新 start**，别当长稳设备。

@@ -70,8 +70,15 @@ fun BackdropGlassSurface(
     layerOrigin: Offset = Offset.Zero,
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(100.dp),
-    /** r451 / iOS 27 N3：更强的内容扩散（20dp → 26dp；>28dp 会读成磨砂塑料）。 */
-    blurRadius: Dp = 26.dp,
+    /** r483：26dp → **14dp**。26dp 在三倍屏是 78px 高斯半径，≈ 半个胶囊高，
+     *  背后内容被拌成均匀色块 ⇒ 读作毛玻璃而不是液态玻璃。14dp 仍属「玻璃」区间
+     *  （8~20dp），保留可辨认的色块与明暗走向。 */
+    blurRadius: Dp = 14.dp,
+    /**
+     * r483 / iOS 27 lensing：边缘折射强度（px 内移量）。0 = 关闭。
+     * 这一圈「把背后内容推弯」才是 Liquid Glass 与毛玻璃的分界，见 [refractionRenderEffect]。
+     */
+    refractionStrength: Dp = 7.dp,
     /** 染色：0.04~0.10 通透；>0.16 变白卡。iOS 27 滑块右端才走到 fully tinted。 */
     tint: Color = Color.White.copy(alpha = 0.08f),
     /** 自下而上的柔光，出「玻璃厚度」。 */
@@ -94,6 +101,9 @@ fun BackdropGlassSurface(
     val density = LocalDensity.current
     val blurPx = with(density) { blurRadius.toPx() }
     val useRealBackdrop = layer != null && LiquidGlassCapability.canBlur
+    // r483：折射要 AGSL（API 33+）；低于此版本或强度为 0 时只做模糊，绝不黑块/崩溃。
+    val useRefraction = useRealBackdrop &&
+        LiquidGlassCapability.canShader && refractionStrength > 0.dp
 
     // r460 / N11：背后内容平均亮度（0~1；null = 未判定，用调用方 tint 原样）。
     var contentLuma by remember { mutableStateOf<Float?>(null) }
@@ -135,31 +145,66 @@ fun BackdropGlassSurface(
 
         if (useRealBackdrop) {
             // ── 采样层：把整张 layer 按负偏移画进来，由 clip 切出自己这一块 ──
+            // r483：两层嵌套 —— 内层做**边缘折射**（对原始内容做 UV 位移），
+            // 外层做**高斯模糊**（把折过的画面一起糊）。
+            // ⚠️ 顺序不能反：shader 放外层会绕过内层模糊（"content" 绑原始输入），
+            // 玻璃会退化成「没糊的透明片」，r483 真机踩到过。
             BoxWithConstraints(
                 modifier = Modifier
                     .matchParentSize()
                     .clip(shape)
-                    .graphicsLayer {
-                        renderEffect = runCatching {
-                            RenderEffect.createBlurEffect(
-                                blurPx, blurPx, Shader.TileMode.CLAMP
-                            ).asComposeRenderEffect()
-                        }.getOrNull()
-                    }
             ) {
-                val dx = with(density) { (origin.x - layerOrigin.x).toDp() }
-                val dy = with(density) { (origin.y - layerOrigin.y).toDp() }
-                // layer 尺寸未知（录制时才知道），这里用「足够大」——按需覆盖到自身即可：
-                // 只要负偏移后 layer 的可见区域铺满自己，裁掉的部分不影响结果。
-                val w = with(density) { (origin.x - layerOrigin.x + constraints.maxWidth).toDp() }
-                val h = with(density) { (origin.y - layerOrigin.y + constraints.maxHeight).toDp() }
+                val wPx = constraints.maxWidth.toFloat()
+                val hPx = constraints.maxHeight.toFloat()
+                val strengthPx = with(density) { refractionStrength.toPx() }
+                val refractionEffect = remember(wPx, hPx, strengthPx, useRefraction) {
+                    if (useRefraction) refractionRenderEffect(wPx, hPx, strengthPx) else null
+                }
+                val blurEffect = remember(blurPx) {
+                    runCatching {
+                        RenderEffect.createBlurEffect(
+                            blurPx, blurPx, Shader.TileMode.CLAMP
+                        ).asComposeRenderEffect()
+                    }.getOrNull()
+                }
 
                 Box(
                     modifier = Modifier
-                        .size(width = w, height = h)
-                        .offset(x = -dx, y = -dy)
-                        .drawWithContent { drawLayer(layer!!) }
-                )
+                        .matchParentSize()
+                        // 外层：高斯模糊。必须在外（最后一道）——真机实测：把 shader 放外层时，
+                        // createRuntimeShaderEffect 的 "content" 绑到的是节点原始输入，会**绕过**
+                        // 内层的模糊 ⇒ 玻璃变成「未模糊的透明片」（r483 踩到并修正）。
+                        .graphicsLayer { renderEffect = blurEffect }
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            // 内层：边缘折射（对原始内容做 UV 位移，再交给外层一起糊）
+                            .then(
+                                if (refractionEffect != null) {
+                                    Modifier.graphicsLayer {
+                                        renderEffect = refractionEffect.asComposeRenderEffect()
+                                    }
+                                } else Modifier
+                            )
+                    ) {
+                        val dx = with(density) { (origin.x - layerOrigin.x).toDp() }
+                        val dy = with(density) { (origin.y - layerOrigin.y).toDp() }
+                        // layer 尺寸未知（录制时才知道），这里用「足够大」——按需覆盖到自身即可：
+                        // 只要负偏移后 layer 的可见区域铺满自己，裁掉的部分不影响结果。
+                        // r483：用外层捕获的 wPx/hPx，不能在这里再读 constraints——
+                        // 嵌套后隐式 receiver 已变成 BoxScope，读不到 BoxWithConstraintsScope。
+                        val w = with(density) { (origin.x - layerOrigin.x + wPx).toDp() }
+                        val h = with(density) { (origin.y - layerOrigin.y + hPx).toDp() }
+
+                        Box(
+                            modifier = Modifier
+                                .size(width = w, height = h)
+                                .offset(x = -dx, y = -dy)
+                                .drawWithContent { drawLayer(layer!!) }
+                        )
+                    }
+                }
             }
         }
 

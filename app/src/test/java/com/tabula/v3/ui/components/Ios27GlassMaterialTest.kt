@@ -52,8 +52,9 @@ class Ios27GlassMaterialTest {
             s.indexOf("border(width = darkEdgeWidth") < s.indexOf("border(width = borderWidth")
         )
         assertTrue(
-            "N3：更强的内容扩散，默认模糊 26dp（>28dp 会读成磨砂塑料），别退回 20dp",
-            s.contains("blurRadius: Dp = 26.dp")
+            "N3：模糊半径 14dp（r483 从 26dp 回调）——26dp 在三倍屏是 78px，≈ 半个胶囊高，" +
+                "背后内容会被拌成均匀灰白，读作毛玻璃而非液态玻璃；>20dp 同样会糊死",
+            s.contains("blurRadius: Dp = 14.dp")
         )
     }
 

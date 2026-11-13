@@ -4,6 +4,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.IntSize
 
 /**
@@ -22,7 +24,25 @@ import androidx.compose.ui.unit.IntSize
  * }
  * ```
  */
-fun Modifier.recordBackdrop(layer: GraphicsLayer): Modifier = this.drawWithContent {
+fun Modifier.recordBackdrop(
+    layer: GraphicsLayer,
+    /**
+     * r483：录制节点在 root 坐标系里的原点回调。
+     *
+     * ⚠️ **必需**，除非录制节点真的位于 root 的 (0,0)。`BackdropGlassSurface` 靠
+     * 「玻璃自身 origin − 录制层 origin」算采样偏移；不给这个值就会当成 0。
+     * 真机实证：相册页（横向分页）里玻璃 origin.x=1667、屏幕宽只有 1200，
+     * 偏移错位一整个页宽 ⇒ 采到空白，玻璃退化成「透明 + 一圈描边」，
+     * 看起来完全没有模糊（r483 量到胶囊内外锐度相同）。
+     */
+    onOrigin: ((androidx.compose.ui.geometry.Offset) -> Unit)? = null
+): Modifier = this
+    .then(
+        if (onOrigin != null) {
+            Modifier.onGloballyPositioned { onOrigin(it.positionInRoot()) }
+        } else Modifier
+    )
+    .drawWithContent {
     // r479：同层重入守卫。同一 layer 的 recordBackdrop 若被嵌套执行（调用方把带
     // recordBackdrop 的 modifier 同时挂到了父子两个节点——r479 真机实锤 MediaBrowser
     // modifier 三处复用），内层 beginRecording 会抛

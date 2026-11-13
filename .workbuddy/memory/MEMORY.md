@@ -100,3 +100,20 @@
 - `RecommendationEngine.getRecommendedBatch` 入口用 `SeenKeysFilter.withoutSeen` 剔除（**所有推荐模式**）；`RandomWalkPick` 的轮转只在未看过照片里发生。
 - 设置页「**浏览体验 → 已看过的照片 N 张 · 重置**」（r455 拍板：紧接「推荐模式」之后，**不再单开「整理记录」分组** —— 推荐模式决定怎么抽、它决定抽过的不再抽，是同一件事的两面）→ `LqConfirmDialog` → `clearSeenKeys()` + `recommendModeRefreshKey++` 重抽。重置只清记录，**不删照片**。护栏 `SettingsSeenPhotosPlacementTest` 钉死位置与「不许再加回 `SectionHeader("整理记录")`」。
 - `DeckScreen` 寄存器 208 未涨（改签名不增参数），但**每次动这个文件仍须装机实测**（r449 VerifyError，dexdump 不能当判据）。
+
+## 液态玻璃材质口径（r483 定，硬性）
+- **模糊 14dp**（不是 26dp）。26dp 在三倍屏 = 78px ≈ 半个胶囊高，背后内容被拌成均匀色块 ⇒ 读作毛玻璃。护栏 `Ios27GlassMaterialTest` 钉死。
+- **白色只能出现在边缘，不能铺满脸**：上缘柔光浅色 ≤0.16（原 0.65 等于刷 65% 白漆）、specular 亮边浅色 ≤0.55（原 0.85）。`GlassIntensityMapping` 里改，护栏 `GlassRefractionTest` 第 3 条防回潮。
+- **选中拇指必须半透明**（白 0.62 + 0.6dp 亮边）。`#F2F2F7@0.9` 那种不透明白片会把整条胶囊读成普通分段控件。
+- **lensing（边缘折射）是液态玻璃的定义性特征**：`liquidglass/GlassRefraction.kt` 的 AGSL 在靠外 30% 带内做 UV 内移（默认 7dp），`runCatching` + API33 门禁，**必须 `return content.eval(uv)` 保留 alpha**（写死 1.0 会溢出实心方块）。
+- **renderEffect 嵌套顺序：内层折射、外层模糊**。反了（shader 在外）时 `createRuntimeShaderEffect` 的 `content` 绑节点原始输入，会**绕过内层模糊** ⇒ 玻璃变成「没糊的透明片」（r483 真机踩到）。护栏断言两层 index 顺序。
+
+## backdrop 采样原点（r483，硬性 + 有个未修完的坑）
+- `BackdropGlassSurface` 用「玻璃自身 `positionInRoot` − 录制层 origin」算采样偏移。**录制节点不在 root (0,0) 时必须传 `layerOrigin`**，否则偏移错位、采到空白 ⇒ 玻璃退化成「透明 + 一圈描边」（真机实测 FilterDock 内外锐度 2.86 vs 3.42，几乎没模糊）。
+- 已接：`recordBackdrop(layer) { origin -> }` 回调 + `FilterDock(backdropOrigin=…)`；`ModeToggle` 一直传的是对的。
+- ⚠️ **仍未修完**：相册页 `deckAlbumBackdrop` 被**两个节点**录制（日志 origin 1200 与 0 交替），玻璃自身 origin 停在 1667 不随页面 settle 更新。下一手正解 = 把「layer + origin」绑成一个对象、一页一实例，或改录**全屏 root 层**（origin 恒 0）；**别再传 offset 补丁**。
+
+## 深色验收坑（r483）
+- App 内 `theme_mode` 若是 `LIGHT`，`cmd uimode night yes` **不生效**（App 不跟随系统）。要改偏好：
+  `adb shell "run-as com.liangqing.photos sed -i s/LIGHT/DARK/ shared_prefs/tabula_prefs.xml"`
+  —— **sed 里不要写 `<`/`>`**，run-as 的 sh 会 `syntax error: unexpected '<'`。验完 sed 回 `LIGHT` 并核对。

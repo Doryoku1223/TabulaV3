@@ -33,13 +33,27 @@ internal fun glassTintAlpha(intensity: Float, isDarkTheme: Boolean): Float =
 /** r451 / iOS 27 N4 暗化边缘 alpha。 */
 internal fun glassDarkEdgeAlpha(intensity: Float): Float = glassMix(0.10f, 0.34f, intensity)
 
-/** r451 / iOS 27 N4 specular 高光边 alpha（深浅不同基线）。 */
+/**
+ * r451 / iOS 27 N4 specular 高光边 alpha（深浅不同基线）。
+ *
+ * ⚠️ r483 下调（浅 0.55..0.85 → 0.30..0.55；深 0.35..0.60 → 0.22..0.40）：
+ * 真机放大取证发现胶囊内部几乎读不出背后内容 —— 原来的亮边 + 上缘柔光把所有
+ * 白都叠在「脸」上，玻璃的通透被自己的高光糊掉。iOS 的 specular 是**细窄边缘**，
+ * 不是整面白雾；高光该在 border 上，不该在面色里。
+ */
 internal fun glassBrightEdgeAlpha(intensity: Float, isDarkTheme: Boolean): Float =
-    if (isDarkTheme) glassMix(0.35f, 0.60f, intensity) else glassMix(0.55f, 0.85f, intensity)
+    if (isDarkTheme) glassMix(0.22f, 0.40f, intensity) else glassMix(0.30f, 0.55f, intensity)
 
-/** 上缘柔光 alpha（N4 更亮高光的强度联动）。 */
+/**
+ * 上缘柔光 alpha（N4 更亮高光的强度联动）。
+ *
+ * ⚠️ r483 大幅下调（浅 0.45..0.85 → 0.05..0.16；深 0.10..0.28 → 0.03..0.10）：
+ * 原默认档 50 时浅色顶部是 **white 0.65** —— 相当于往整块玻璃脸上刷了 65% 白漆，
+ * 这是「像白卡」的第二个机制原因（第一个是染色 >0.16，见 glassTintAlpha 注释）。
+ * iOS 玻璃面上只有极淡的顶部提亮，厚度感交给折射与边缘。
+ */
 internal fun glassHighlightTopAlpha(intensity: Float, isDarkTheme: Boolean): Float =
-    if (isDarkTheme) glassMix(0.10f, 0.28f, intensity) else glassMix(0.45f, 0.85f, intensity)
+    if (isDarkTheme) glassMix(0.03f, 0.10f, intensity) else glassMix(0.05f, 0.16f, intensity)
 
 /** N11 随内容翻明暗的自适应 tint：只翻转色相，alpha 沿用调用方（强度滑块 N5）。 */
 internal fun glassAdaptiveTint(baseTint: Color, contentLuma: Float?): Color {

@@ -6,6 +6,7 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -98,10 +99,13 @@ fun ModeToggle(
     )
 
     // 滑块颜色：iOS 风格 - 深色滑块与透明容器形成对比
+    // r483：原来浅色是 #F2F2F7 @ 0.9 —— 那是一枚**不透明白片**，压在玻璃上直接把
+    // 玻璃读成「普通分段控件」。iOS 26/27 的选中「拇指」本身也是玻璃：半透明白 +
+    // 细亮边，让背后的模糊内容仍能透出来。
     val selectedBgColor = if (isDarkTheme) {
-        Color(0xFF48484A)
+        Color.White.copy(alpha = 0.16f)
     } else {
-        Color(0xFFF2F2F7).copy(alpha = 0.9f)
+        Color.White.copy(alpha = 0.62f)
     }
     
     val textColor = LqColor.primaryText(isDarkTheme)
@@ -159,6 +163,13 @@ fun ModeToggle(
                 )
                 .clip(RoundedCornerShape(100))
                 .background(selectedBgColor)
+                // r483：拇指是半透明玻璃，靠一道细亮边把它从「同色背景」里分出来
+                //（原来是实心白片，自带对比，不需要描边）。
+                .border(
+                    width = 0.6.dp,
+                    color = Color.White.copy(alpha = if (isDarkTheme) 0.18f else 0.55f),
+                    shape = RoundedCornerShape(100)
+                )
                 .padding(vertical = 8.dp)
         ) {
              Text(text = " ", fontSize = fontSize) // Placeholder
@@ -226,7 +237,7 @@ fun ModeToggle(
             layerOrigin = backdropOrigin,
             modifier = glassModifier,
             shape = RoundedCornerShape(100),
-            blurRadius = 26.dp,  // r451 / iOS 27 N3：更强的内容扩散
+            blurRadius = 14.dp,  // r483：26→14dp，26 在三倍屏等于半个胶囊高，会把背后拌成均匀灰白
             tint = containerTint,
             highlightBrush = highlightBrush,
             borderColor = Color.White.copy(alpha = brightEdgeAlpha),

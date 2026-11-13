@@ -311,7 +311,7 @@ fun ActionIconButton(
                 layer = backdropLayer,
                 modifier = Modifier.matchParentSize(),
                 shape = RoundedCornerShape(12.dp),
-                blurRadius = 26.dp,
+                blurRadius = 14.dp,
                 tint = Color.White.copy(alpha = 0.10f),
                 borderColor = Color.White.copy(alpha = 0.70f),
                 borderWidth = 0.8.dp,

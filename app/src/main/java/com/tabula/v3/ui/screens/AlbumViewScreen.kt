@@ -1100,6 +1100,10 @@ private fun AlbumContentView(
             // 挂在各自内容组件上（Dock 在其外，不自我采样）。
             val listLayer = rememberGraphicsLayer()
             val gridLayer = rememberGraphicsLayer()
+            // r483：录制节点在 root 里的原点。相册页是横向分页，节点坐标不是从 (0,0) 起，
+            // 不传这个值玻璃会把采样偏移算错一整个页宽 ⇒ 采到空白、退化成「透明+描边」。
+            var listOrigin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+            var gridOrigin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
 
             val navBarInsets = WindowInsets.navigationBars
             val navBarHeight = with(LocalDensity.current) { navBarInsets.getBottom(this).toDp() }
@@ -1127,7 +1131,7 @@ private fun AlbumContentView(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier
                         .fillMaxSize()
-                        .recordBackdrop(listLayer)
+                        .recordBackdrop(listLayer) { listOrigin = it }
                         .gridDragHandlerString(
                         dragSelectState,
                         isSelectionMode = isSelectionMode,
@@ -1215,6 +1219,7 @@ private fun AlbumContentView(
                 if (!isSelectionMode) {
                     FilterDock(
                         backdropLayer = listLayer,
+                        backdropOrigin = listOrigin,
                         activeCount = dockActiveCount,
                         sections = dockSections,
                         resultLine = "结果 ${sortedImages.size} 张 · 原共 ${images.size} 张",
@@ -1237,7 +1242,7 @@ private fun AlbumContentView(
             com.tabula.v3.ui.components.PullRefreshGrid(
                 refreshing = refreshing,
                 onRefresh = { onRefresh?.invoke() },
-                modifier = Modifier.fillMaxSize().recordBackdrop(gridLayer)
+                modifier = Modifier.fillMaxSize().recordBackdrop(gridLayer) { gridOrigin = it }
             ) {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(gridColumns),
@@ -1389,6 +1394,7 @@ private fun AlbumContentView(
             if (!isSelectionMode) {
                 FilterDock(
                     backdropLayer = gridLayer,
+                    backdropOrigin = gridOrigin,
                     activeCount = dockActiveCount,
                     sections = dockSections,
                     resultLine = "结果 ${sortedImages.size} 张 · 原共 ${images.size} 张",
