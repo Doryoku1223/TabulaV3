@@ -721,6 +721,15 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                 state = proposal.planned().also { lastPlanned = it }
                 showingCachedBacklog = false
                 stickyBacklog = proposal.backlog
+                // r481：扫描结论排查日志（用户报「删了照片四瓦片不更新」）——
+                // 三行清单的首条封面 + 计数，与瓦片加载日志对读。
+                android.util.Log.i(
+                    "LqCover",
+                    "scan done nasOnly=${proposal.backlog.nasOnly.size} " +
+                        "nasOnlyCover=${proposal.backlog.nasOnly.firstOrNull()?.paths?.firstOrNull()} " +
+                        "phoneOnly=${proposal.backlog.phoneOnly.size} " +
+                        "phoneOnlyCover=${proposal.backlog.phoneOnly.firstOrNull { it.mediaType == com.liangqing.photos.sync.MediaType.IMAGE }?.uris?.firstOrNull()}"
+                )
                 // 扫描正常收尾（拿到完整清单）才记时刻 —— 节流只认成功的扫描，
                 // 失败的（熔断/断连）下一次冷启动还要重试。
                 preferences.lastScanAtMillis = System.currentTimeMillis()
@@ -1187,6 +1196,15 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
             ),
             policy = { policy },
             ignoredIdentities = { preferences.ignoredIdentities },
+            // r482：手机侧软删（App 回收站记账，文件不动）的 URI 集合——扫描的手机快照
+            // 必须摘掉这些行，否则软删的照片在扫描眼里「手机上还有」，手机独有清单不减、
+            // NAS 独有不增，四瓦片永远停在删除前（用户复验「刷新都不行」的真正根因）。
+            excludedPhoneUris = {
+                com.tabula.v3.data.repository.RecycleBinManager
+                    .getInstance(getApplication<Application>())
+                    .loadRecycleBin()
+                    .mapTo(HashSet()) { it.uri.toString() }
+            },
             loadSnapshots = { scanSnapshots.load(cacheScopeKey()) },
             saveSnapshots = { scanSnapshots.save(cacheScopeKey(), it) }
         )

@@ -52,6 +52,14 @@ class SyncCoordinator(
     private val policy: () -> SyncPolicy,
     /** 用户显式忽略的身份；这些差异不再进入任何清单。 */
     private val ignoredIdentities: () -> Set<String> = { emptySet() },
+    /**
+     * r482：手机侧「软删进 App 回收站」的 URI 集合（suspend 读取，每次扫描现取）。
+     * 软删是**纯记账**——文件不动、MediaStore 不改（MainActivity.softDeleteToRecycleBin），
+     * 手机快照若不过滤，软删的照片在扫描眼里「手机上还有」：手机独有清单不减、NAS 独有不增，
+     * 用户在手机独有页删完照片，四瓦片的计数与封面就永远停在删除前（真机日志实锤）。
+     * 按 **URI** 过滤而非 Identity：同一身份可能有多份副本，只摘被删的那条，其余副本仍在。
+     */
+    private val excludedPhoneUris: suspend () -> Set<String> = { emptySet() },
     /** 读上一轮的目录快照。没有快照 = 首轮全量扫，正常。 */
     private val loadSnapshots: suspend () -> com.liangqing.photos.nas.DirSnapshots = { emptyMap() },
     /** 存这一轮的目录快照，供下轮剪枝。 */
@@ -78,17 +86,27 @@ class SyncCoordinator(
         val snapshots = if (prune) loadSnapshots() else emptyMap()
         // 两侧互不依赖：NAS 要几百次 PROPFIND（实测 320 目录 2.7 秒），手机侧要查 MediaStore（2.8 万项约 3 秒）。
         // 串行等于把两段相加，并行取较慢的那一段。
+        val excludedUris = excludedPhoneUris()
         val (nasScan, phoneSnapshot) = coroutineScope {
             val nas = async { nasScanner.scan(roots, snapshots) }
             val phone = async { phoneSource.snapshot(phoneScope) }
             nas.await() to phone.await()
+        }
+        // r482：从手机快照里摘掉软删进 App 回收站的那些 URI。整条 identity 的副本全被摘掉
+        // 时身份自然消失（差额交给 NAS 独有），还留着副本的身份保持不变。
+        val effectivePhoneEntries = if (excludedUris.isEmpty()) phoneSnapshot.entriesByIdentity
+        else {
+            val filtered = phoneSnapshot.entriesByIdentity.mapValues { (_, copies) ->
+                copies.filter { it.uri !in excludedUris }
+            }.filterValues { it.isNotEmpty() }
+            filtered
         }
 
         val problems = nasScan.incompleteBecause + phoneSnapshot.unreadableRows.map { "phone $it" }
         val observed = ObservedState(
             scanRun = ScanRun(scanId, complete = problems.isEmpty()),
             nasPathsByIdentity = nasScan.identities,
-            phoneByIdentity = phoneSnapshot.entriesByIdentity,
+            phoneByIdentity = effectivePhoneEntries,
             phoneOutOfScopeIdentities = phoneSnapshot.outOfScopeIdentities,
             nasLastModifiedByIdentity = nasScan.lastModifiedByIdentity
         )

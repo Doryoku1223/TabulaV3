@@ -1,5 +1,17 @@
 # 两清（LiangQing）交接文档
 
+## 🔴✅ r482 本轮（2026-11-13 09:0x，**四瓦片封面第三轮——终于挖到真根因：软删不进对齐扫描 · 出货 363/0.55.15 真机已装**）
+
+**当前真相源（当场重量）**：`versionCode = 363` / `0.55.15-liangqing`；GATE **1048/0/0/8**；dex 最高 **222**（DeckScreenKt 209，红线 PASS）；APK `两清-r482-软删进对齐扫描-0.55.15.apk`（aapt2 断言 363/0.55.15）；**真机已装 0.55.15**。**本段以下轮次均为历史快照。**
+
+**用户第三次报障**：「nas 清单的四瓦片还是不会更新缩略图」。前两轮（r481/r481b）修的是**触发链**，全部无效——因为**数据本身就没变**。
+**真根因（logcat 铁证）**：`MainActivity.softDeleteToRecycleBin` 是**纯记账**——文件不动、MediaStore 不改（注释原文「软删只是记账」）。而 NAS 对齐扫描的手机侧 `PhoneMediaSource.snapshot()` 直接查 MediaStore，**完全不过滤 App 回收站记账**（`sync/` 包零命中 recycled）。⇒ 用户在**手机独有页**软删照片后，扫描眼里「手机上还有」：手机独有清单不减、NAS 独有不增，四瓦片计数/封面**永远停在删除前**，下拉刷新、同步页扫描、重装都没用。
+**取证链**：①用户复验期间 logcat `tick=0`、`count=2654` 恒定 ⇒ 隔离区清单从未变化（排除隔离区提交黑洞）②`scan done nasOnly=1850 phoneOnly=117` 在软删后**完全不变** ⇒ 扫描结论没反映删除 ③`run-as` 读 App 回收站：**25 条**软删记录（含 URI）。
+**修（`SyncCoordinator.kt` + `NasSyncViewModel.kt`）**：`SyncCoordinator` 新增构造参数 `excludedPhoneUris: suspend () -> Set<String>`（默认空），`scanAndPlan` 里**按 URI** 从 `phoneSnapshot.entriesByIdentity` 摘掉这些副本（不是按 Identity——同一身份可能有多份副本，只摘被删那条，其余仍在；全摘光时身份自然消失、差额转成 NAS 独有）。`NasSyncViewModel.coordinator()` 注入 `RecycleBinManager.getInstance(app).loadRecycleBin().map { it.uri.toString() }`，每次扫描现取。
+**真机验证（只读扫描，未碰用户数据）**：修复后同一次下拉刷新 `scan done nasOnly=**1875**`（原 1850，**+25** = 回收站 25 条）——软删记账全部正确从手机清单摘除并转成「NAS 独有」（手机删了、NAS 备份还在 = 待处置语义 ✓）。
+**⚠️ 教训（入库，本轮最重要）**：**排查「数据不更新」先证数据层，别急着加触发点**。前两轮（r481 的 ON_RESUME/动作桥、r481b 的 invalidateTick/stickyBacklog 同步）全是**正确的机制改进但打错靶子**——用户说「刷新都不行」时，就已经在提示「问题在数据不在触发」。**正确顺序：logcat 打数据层日志 → 看数字变没变 → 再决定修哪一层。** 那两轮的改动全部保留（它们修的是真存在的触发缺口，只是不是本次根因）。
+**遗留**：① 用户在 r481 之前的软删已随本轮修复计入（1875）② 「隔离区还原后是否也在手机端恢复」链路不受影响（`urisForIdentities` 走的是原始行，未改）③ 隔离区瓦片灰封面（r457 留尾）仍独立未查。
+
 ## ✅ r481 本轮（2026-11-13 早 08:1x–08:3x，**用户报障：NAS 四瓦片不自动更新（r459 没改全）· 两轮收敛 · 出货 362/0.55.14 真机已装**）
 
 **当前真相源（当场重量）**：`versionCode = 362` / `0.55.14-liangqing`；GATE **1048/0/0/8**；dex 最高 **222**（DeckScreenKt 209，红线 PASS）；APK `两清-r481b-四瓦片动作后对齐-0.55.14.apk`（69,750,213 B / md5 `afa1bbcdc54cb4832148dffd970bc443`，aapt2 断言 362/0.55.14）；**真机已装 0.55.14**。**本段以下轮次均为历史快照。**
@@ -1287,7 +1299,7 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 
 | # | 事项 | 说明 / 前置条件 |
 |---|---|---|
-| **R481 ✅（用户报障两轮）** | **NAS 四瓦片动作后不自动更新（r459 没改全）** | ✅ **r481/r481b**：缺口三层=触发点只挂「扫描收尾+进入图库」／「离开时提交」的异步 DELETE 完成时**无任何活着的观察者**（页面桥已销毁、ON_RESUME 已过）⇒ 封面停在删掉前那张／`markSynced` 只改 proposed 不碰瓦片读的 stickyBacklog（三行被 autoScan 间隔节流挡住）；修 ×4=`QuarantineListCache.invalidateTick` 进程级信号（snapshotFlow 观察）+ markSynced/applyIgnored 同步 stickyBacklog（三行零网络即时）+ ON_RESUME 兜底 + 动作桥；LqCover 日志实锤数据链连通；⚠️ 教训=**ship 前必 assembleDebug**（旧版本号包事故第二次）；**出货 362/0.55.14**（GATE 1048/0/0/8、dex 222）真机已装；动作后更新留用户日常验证 |
+| **R482 ✅（用户报障第三轮）** | **四瓦片封面不更新——真根因：软删不进对齐扫描** | ✅ **r482**：`softDeleteToRecycleBin` 是纯记账（文件不动/MediaStore 不改），而 NAS 对齐扫描的 `PhoneMediaSource.snapshot()` 直接查 MediaStore、**完全不过滤 App 回收站**（`sync/` 包零命中）⇒ 手机独有页软删后扫描眼里「手机上还有」，手机独有不减/NAS 独有不增，四瓦片永远停在删除前（刷新/重扫/重装都无效）；取证链=logcat tick/count 恒定（排除隔离区提交黑洞）+ `scan done nasOnly=1850 phoneOnly=117` 软删后不变 + run-as 读回收站 25 条；修=`SyncCoordinator` 加 `excludedPhoneUris` 参数、`scanAndPlan` **按 URI** 摘掉手机快照副本（非 Identity——同身份可有多副本），`NasSyncViewModel` 注入 `RecycleBinManager.loadRecycleBin()`；**真机验证 nasOnly 1850→1875（+25 = 回收站条数）**，软删正确转成 NAS 独有；⚠️ **教训=排查「数据不更新」先 logcat 证数据层，别急着加触发点**（r481/r481b 两轮正确但打错靶）；**出货 363/0.55.15**（GATE 1048/0/0/8、dex 222 红线 PASS）真机已装 |
 | **R480 ✅（用户报障）** | **查看器详情抽屉下滑不关、穿透触发归类** | ✅ **r480**：`MediaInfoSheet` 纯 Column 浮层无下滑关闭 + r181 处置手势（Initial pass 无条件累计不查 consumed）抽屉展开时仍监听 ⇒ 下滑穿透 onClassifyImage（「变成整理照片了」）；最终修 ×4=处置手势**循环内直读 infoExpanded**（硬闸）+ 抽屉根手势 Initial pass（滚到顶+向下=跟手关闭，240px 阈值回弹，任意位置可关）+ 照片页/远端页 onTap 直读 infoExpanded（单击=关抽屉）+ 根部黑区 tap 手势抽屉展开时整个不注册；**⚠️ 手势教训 ×3**：Initial pass 祖先对子孙 Main 绝对抢占 / detectTapGestures 不查 consumed（父子 tap 全触发）/ compileDebugKotlin 后 install 是旧包（测前必 assembleDebug）；**出货 360/0.55.12**（GATE 1048/0/0/8、dex 222 红线 PASS）**真机已装并全链路复验 ✓**（下拖关抽屉无归类/点照片只关抽屉）；359/0.55.11 作废跳过 |
 | **R479 ✅（真机验收轮）** | **出货级崩溃修复 + 352 批次 18 项真机验收** | ✅ **r479**：真机在线跑 VERIFY-352 清单，第一项就抓到**点 NAS 清单四瓦片进集合页即闪退**（`Recording currently in progress`）——根因=`MediaBrowser` 调用方 modifier **三处复用**，r458 起 modifier 带 `recordBackdrop` ⇒ 同一 GraphicsLayer 嵌套录制（347~356 全带雷，与玻璃库旧案自引用循环同源）；修=modifier 单点透传 + `recordBackdrop` ThreadLocal 重入守卫；**出货 357/0.55.9**（GATE 1048/0/0/8、dex 222、红线 PASS），**真机已装**。验收 #1-5/7-9/12-14/16 ✅（#2 筛选面板真玻璃最佳实证；闪变复核干净；滑块极值可达已还原 50）；#6/#17/#18 留日常，#11 代码侧已钉；**主题模式=跟随系统（r426 留尾闭环）**。详 `docs/VERIFY-352.md` 验收结果表 |
 | **R457/R459 ✅（用户报障 ×2）** | **NAS 缩略图闪变 + 四瓦片封面不更新** | ✅ **r457**：隔离区/NAS 四格瓦片缩略图「上半张+下半黑」闪变修复（loadImageThumbnail 两级加载撤除 → 单级完整图，对齐 NasDeckCard 先例；**真机验证**：隔离区 2654 项快速 fling 无闪变 ✓）+ r459 四瓦片封面自动更新（根因=refreshQuarantineCount 唯一调用点带条件，图库 tab 长驻同步后永不更新 → VM 扫描收尾自动刷新）；**待定位**：隔离区瓦片灰封面（firstOrNull 与页内第一格不同图，疑排序缓存时点）；出货 347/0.54.99 → 349/0.55.1 |
