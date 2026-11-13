@@ -1,5 +1,6 @@
 package com.tabula.v3.ui.screens
 
+import com.liangqing.photos.deck.NasGalleryRow
 import com.liangqing.photos.nas.QuarantinedItem
 import com.liangqing.photos.sync.BacklogReport
 import com.tabula.v3.data.model.CleanupScope
@@ -52,13 +53,52 @@ internal fun computeNasBacklogCounts(
         quarantine = quarantine,
         fromCache = showingCachedBacklog,
         fromScan = report != null,
-        phoneOnlyCoverUri = phoneOnly
-            .firstOrNull { it.mediaType == com.liangqing.photos.sync.MediaType.IMAGE }
-            ?.uris?.firstOrNull(),
-        sizeMismatchCoverUri = sizeMismatch
-            .firstOrNull { !it.isVideo }
-            ?.phoneUris?.firstOrNull(),
-        nasOnlyCoverPath = nasOnly.firstOrNull()?.paths?.firstOrNull(),
-        quarantineCoverPath = quarantineCoverPath
+        phoneOnlyCoverUri = newestPhoneImage(phoneOnly)?.uris?.firstOrNull(),
+        sizeMismatchCoverUri = newestMismatchImage(sizeMismatch)?.phoneUris?.firstOrNull(),
+        nasOnlyCoverPath = newestNasItem(nasOnly)?.paths?.firstOrNull(),
+        quarantineCoverPath = quarantineCoverPath,
+        // r485：封面候选链——缓存清单可能指向已删/已移走的文件（实测 404），
+        // 单条候选会留空白格；这里按时间从新到旧给几条，组件逐个试。
+        nasOnlyCoverPaths = nasOnly
+            .sortedByDescending { it.lastModifiedMillis ?: Long.MIN_VALUE }
+            .mapNotNull { it.paths.firstOrNull() }
+            .distinct()
+            .take(NasGalleryRow.COVER_CANDIDATES),
+        quarantineCoverPaths = if (quarantineItems.isNotEmpty()) {
+            quarantineItems
+                .sortedByDescending { it.lastModifiedMillis ?: Long.MIN_VALUE }
+                .map { it.path.value }
+                .distinct()
+                .take(NasGalleryRow.COVER_CANDIDATES)
+        } else {
+            listOfNotNull(quarantineCoverPath)
+        }
     )
 }
+
+/**
+ * 封面取「清单里最新的一条」（r485，用户报「四瓦片缩略图不会自动刷新」）。
+ *
+ * ── 为什么不能取第一条 ────────────────────────────────────
+ * 积压报告的顺序是 `sortedBy { identity.key }`（`Backlog.kt:149`）——按**身份**排，
+ * 与时间无关，而且头部极其稳定：删掉别的照片不改变头部，于是封面看起来「永远同一张」。
+ * 真机实证：NAS 独有按 key 的第一条是 `1607243341009.jpeg`（**2020-12 知乎**），
+ * 而点进清单页按默认 TIME_NEWEST 排序的第一张是 **2026-10-30** 的扫描件
+ * ⇒ 瓦片封面既「不刷新」又「和点进去看到的第一张不是同一张」。
+ *
+ * 改成取 `maxBy(lastModified/takenAt/time)` 后：
+ * ① 与清单页（默认 `CollectionSort.TIME_NEWEST`）第一张同口径；
+ * ② 内容一变（新增/删掉最新那张）封面立刻跟着变 —— 这才是"自动刷新"。
+ * 时间全为 null 时退回原来的第一条，保证永远有封面可选。
+ */
+private fun newestNasItem(items: List<com.liangqing.photos.sync.NasOnlyItem>) =
+    items.maxByOrNull { it.lastModifiedMillis ?: Long.MIN_VALUE }
+        ?: items.firstOrNull()
+
+private fun newestPhoneImage(items: List<com.liangqing.photos.sync.PhoneOnlyItem>) = items
+    .filter { it.mediaType == com.liangqing.photos.sync.MediaType.IMAGE }
+    .let { images -> images.maxByOrNull { it.takenAtMillis ?: Long.MIN_VALUE } ?: images.firstOrNull() }
+
+private fun newestMismatchImage(items: List<com.liangqing.photos.sync.SizeMismatchItem>) = items
+    .filter { !it.isVideo }
+    .let { images -> images.maxByOrNull { it.timeMillis ?: Long.MIN_VALUE } ?: images.firstOrNull() }

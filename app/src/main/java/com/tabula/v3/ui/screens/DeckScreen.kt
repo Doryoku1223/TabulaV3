@@ -320,7 +320,6 @@ fun DeckScreen(
             scope = cleanupScope
         )
         val rows = counts?.let { c ->
-            val report = nasViewModel.stickyBacklog
             com.liangqing.photos.deck.NasGalleryRows.build(
                 enabled = nasViewModel.nasEnabled,
                 nasOnly = c.nasOnly,
@@ -328,15 +327,16 @@ fun DeckScreen(
                 sizeMismatch = c.sizeMismatch,
                 quarantine = c.quarantine,
                 fromCache = c.fromCache,
-                blocked = report?.block != null,
-                nasOnlyCoverPath = report?.nasOnly?.firstOrNull()?.paths?.firstOrNull(),
-                phoneOnlyCoverUri = report?.phoneOnly
-                    ?.firstOrNull { it.mediaType == com.liangqing.photos.sync.MediaType.IMAGE }
-                    ?.uris?.firstOrNull(),
-                sizeMismatchCoverUri = report?.sizeMismatch
-                    ?.firstOrNull { !it.isVideo }
-                    ?.phoneUris?.firstOrNull(),
-                quarantineCoverPath = nasViewModel.quarantineCoverPath
+                blocked = nasViewModel.stickyBacklog?.block != null,
+                // r485：封面统一由 computeNasBacklogCounts 选（取清单里最新的一条），
+                // 这里只搬值。以前在这里另算一遍 firstOrNull ⇒ 与清单页排序不同源，
+                // 且落在「按身份排序的头部」上永远不变（用户报「缩略图不自动刷新」）。
+                nasOnlyCoverPath = c.nasOnlyCoverPath,
+                phoneOnlyCoverUri = c.phoneOnlyCoverUri,
+                sizeMismatchCoverUri = c.sizeMismatchCoverUri,
+                quarantineCoverPath = c.quarantineCoverPath,
+                nasOnlyCoverPaths = c.nasOnlyCoverPaths,
+                quarantineCoverPaths = c.quarantineCoverPaths
             )
         }
         counts to rows

@@ -21,8 +21,22 @@ data class NasGalleryRow(
      * 两个都为 null 时才显示图标。
      */
     val coverLocalUri: String? = null,
-    val coverNasPath: String? = null
-)
+    val coverNasPath: String? = null,
+    /**
+     * r485：NAS 侧封面**候选链**（按时间从新到旧，最多 [COVER_CANDIDATES] 条）。
+     * 缓存清单可能指向已在 NAS 上删/移走的文件（实测 404）——只认一条就会留空白格，
+     * 这里给几条备选，组件按序试，取到为止。
+     */
+    val coverNasPaths: List<String> = emptyList()
+) {
+    /** 组件真正要试的路径序列：候选链优先，退回单条。 */
+    val nasCoverCandidates: List<String>
+        get() = coverNasPaths.ifEmpty { listOfNotNull(coverNasPath) }
+
+    companion object {
+        const val COVER_CANDIDATES = 4
+    }
+}
 
 /**
  * 四行的构造。**纯函数**，顺序固定为 NAS 独有 → 手机独有 → 大小不同 → 隔离区。
@@ -44,13 +58,17 @@ object NasGalleryRows {
         nasOnlyCoverPath: String? = null,
         phoneOnlyCoverUri: String? = null,
         sizeMismatchCoverUri: String? = null,
-        quarantineCoverPath: String? = null
+        quarantineCoverPath: String? = null,
+        /** r485：封面候选链（按时间从新到旧）。给了就用它，[nasOnlyCoverPath] 退回兜底。 */
+        nasOnlyCoverPaths: List<String> = emptyList(),
+        quarantineCoverPaths: List<String> = emptyList()
     ): List<NasGalleryRow>? {
         if (!enabled) return null
         return listOf(
             NasGalleryRow(
                 DeckListKind.NAS_ONLY, nasOnly, fromCache, actionable = !blocked,
-                coverNasPath = nasOnlyCoverPath
+                coverNasPath = nasOnlyCoverPath,
+                coverNasPaths = nasOnlyCoverPaths
             ),
             NasGalleryRow(
                 DeckListKind.PHONE_ONLY, phoneOnly, fromCache, actionable = !blocked,
@@ -63,7 +81,8 @@ object NasGalleryRows {
             // 隔离区不依赖本轮扫描结论：里面的文件在 NAS 上是真实存在的，随时可以放回。
             NasGalleryRow(
                 DeckListKind.QUARANTINE, quarantine,
-                coverNasPath = quarantineCoverPath
+                coverNasPath = quarantineCoverPath,
+                coverNasPaths = quarantineCoverPaths
             )
         )
     }

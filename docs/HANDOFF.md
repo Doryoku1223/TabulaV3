@@ -1,6 +1,29 @@
 # 两清（LiangQing）交接文档
 
-## ✅ r484 本轮（2026-11-13 10:4x，**修相册/清单页玻璃采不到背景的根因：原点改用相对偏移 · 出货 365/0.55.17 真机浅深已验**）
+## ✅ r485 本轮（2026-11-13 11:1x，**NAS 四瓦片封面不再「永远同一张」：改取清单里最新一条 + 候选链退让 · 出货 366/0.55.18**）
+
+**当前真相源（当场重量）**：`versionCode = 366` / `0.55.18-liangqing`；GATE **1064/0/0/8**；dex 最高 **222**（`DeckGalleryGridKt`），`CollectionScreenKt` 214 / `AlbumViewScreenKt` 213 / `DeckScreenKt` 209（红线 PASS）；APK `两清-r485-NAS四瓦片封面跟随最新-0.55.18.apk`（69,782,981 B / md5 `1a8100653c87871e383f0ca029e9d82f`）；**真机已装 366**。
+
+**用户报障**：「nas 清单的四个相册瓦片不会自动刷新缩略图，包括在图库和选择范围里面，手机图集是正常的，把功能对齐」。
+
+**根因（数据实证，别再重查）**：
+- 封面取的是 `report.nasOnly.firstOrNull()`，而积压报告是 `sortedBy { identity.key }`（`Backlog.kt:149`）——**按身份排、与时间无关**，头部极稳：删别的照片不动头部 ⇒ 看起来「永远同一张」。
+- 真机数据对照：按 key 的第一条是 `1607243341009.jpeg`（**2020-12 知乎**，日志 `tile load path=` 与之吻合）；而清单页默认 `TIME_NEWEST` 排序的第一张是 **2026-10-30** 的夸克扫描件 ⇒ 瓦片封面既「不刷新」又「与点进去看到的第一张不是同一张」。
+- 换最新后立刻暴露第二个坑：该文件**在 NAS 上已不存在**（`PROPFIND` 目录列表里没有它，GET 404）。旧代码取不到就什么都不画 ⇒ 瓦片变成**空白方格**。
+
+**改动（4 类）**：
+1. **封面口径**：`computeNasBacklogCounts` 改为取「清单里最新的一条」——nasOnly 用 `lastModifiedMillis`、phoneOnly 用 `takenAtMillis`（跳过视频）、sizeMismatch 用 `timeMillis`（跳过视频）；时间全空才退回第一条。与清单页 `TIME_NEWEST` 同口径，内容一变封面立刻变。`DeckScreen` 不再自己算一遍（以前两处各写一份），直接搬 counts 的值。
+2. **隔离区封面**：`NasSyncViewModel.refreshQuarantineCount` 由 `items.firstOrNull()`（目录序，恒定）改为**最新搬入**的那条 —— 真机从「2023-10 的 MVIMG 深灰块」变成 2026-11 的截图，顺带销掉 r457「隔离区灰封面」留尾。
+3. **封面候选链**：`NasGalleryRow.coverNasPaths`（最多 4 条，按时间新→旧）；`NasRowRemoteThumb` 逐条试，全失败才回调 `onFailed` → **图标占位**（不再空白）。整理范围页复用同一支组件（删掉了重复的 `NasCoverRemoteThumb`）。
+4. **URL 严格编码（真 bug）**：缩略图 URL 以前用 `Uri.encode` 逐段拼，**不编码 `( ) ! * '`**；改用 `NasEncoding.encode`（与扫描/搬运同一条编码器），WebDAV 的 raw 路径实测返回 400、严格编码后才是合法请求。
+
+**关键坑（入库）**：候选链第一版只试到第 1 条就停——因为图片 404 后还落到 `loadVideoFrame`（MediaMetadataRetriever 打 404 URL），**卡 20s+ 不返回**，后面的候选轮不到。现在按扩展名判断：只有 `mp4/mov/m4v/3gp/mkv/avi/webm/ts/mts` 才抽首帧，且整条候选包在 `withTimeoutOrNull(12s)` 里。
+
+**真机验收**：装 366 后图库 → NAS 清单，`LqCover` 日志可见候选链 4 条依次尝试（`夸克…001(1).jpg` 404 → `IMG_20261029_192925.png` …），最终落在一张真实照片上；隔离区封面为 2026-11 截图；FATAL/ANR **0**。
+
+**如实留白**：① 「整理范围」页的四类封面只做了代码同源（共用 `computeNasBacklogCounts` + 同一组件），**未单独目视**（入口在顶栏菜单里，取值时手机被用户切走）；② 深色未单独截图（本次只改图片内容与 URL，不动任何配色）；③ 缓存清单仍可能整体过期（扫描被 15 分钟节流挡掉），那次封面会走候选链/图标占位，要等下一轮扫描才彻底对齐。
+
+## ✅ r484 上一轮（2026-11-13 10:4x，**修相册/清单页玻璃采不到背景的根因：原点改用相对偏移 · 出货 365/0.55.17 真机浅深已验**）
 
 **当前真相源（当场重量）**：`versionCode = 365` / `0.55.17-liangqing`；GATE **1055/0/0/8**；dex 最高 **222**（`DeckGalleryGridKt`），`CollectionScreenKt` 214 / `AlbumViewScreenKt` 213 / `DeckScreenKt` 209（红线 PASS）；APK `两清-r484-玻璃采样原点用相对偏移-0.55.17.apk`（69,782,981 B / md5 `6817c381b3073a9571c818611c7734eb`）；**真机已装 365**。
 
@@ -408,13 +431,14 @@ GATE 全量 **1018/0/0/8**、aapt2 **338/0.54.90**、dex **235**。
 
 > ⚠️ **历史块声明（r400）**：本文档正文里 `§0.1 现在在哪(297)` / `§0.2-B 真机 293` / `§8 R380 队列` / `§12 复测清单` / `> ## 🚨 切换 agent 交接快照（r379…）` 整块等 **r379/r380 时代的段落全部只当历史读**——里面的「真机 293 / 需补装 297 / 297·0.54.49」都已作废。**当前状态一律以本页上方「🚨 r400 切换快照」＋下方「换手第一屏（已按 r400 刷新）」＋ §13 顶部 r400 段为准**（真机 316、最新包 0.54.68、GATE 1018）。r379 原文已归档：`docs/HANDOFF-存档-2026-11-11-r379.md`。⚠️ 下文「r399 本轮」「r398 本轮」「r397 本轮」「r396 本轮」段是历史轮次记录，其队列已被本页「下一手优先级」取代。
 
-### 现在在哪（r484 当场重量）
-- **版本**：`versionCode = 365` / `versionName = "0.55.17-liangqing"`。
-- **最新包**：`两清-r484-玻璃采样原点用相对偏移-0.55.17.apk`（69,782,981 B / md5 `6817c381b3073a9571c818611c7734eb`）。旧包按规矩全部保留。
-- **HEAD / spec**：`git log` 动态取、spec 已到**第 484 条**。
-- **真机**：Xiaomi 14 / **HyperOS 3.0（不是 ColorOS）** / Android 16 / **1200×2670 / density 480**，已装 **365/0.55.17**；App 内 `theme_mode = LIGHT`（深色验收后已还原）、`liquid_glass_lab_enabled = true`、`liquid_glass_intensity = 50`；系统夜色 `no`。**r484 真机浅/深已验**（见文首验收段）。
-- **门禁**：r484 全量 **PASS / 1055/0/0/8**；dex 最高 **222**（`DeckGalleryGridKt`）。
+### 现在在哪（r485 当场重量）
+- **版本**：`versionCode = 366` / `versionName = "0.55.18-liangqing"`。
+- **最新包**：`两清-r485-NAS四瓦片封面跟随最新-0.55.18.apk`（69,782,981 B / md5 `1a8100653c87871e383f0ca029e9d82f`）。旧包按规矩全部保留。
+- **HEAD / spec**：`git log` 动态取、spec 已到**第 485 条**。
+- **真机**：Xiaomi 14 / **HyperOS 3.0（不是 ColorOS）** / Android 16 / **1200×2670 / density 480**，已装 **366/0.55.18**；App 内 `theme_mode = LIGHT`（深色验收后已还原）、`liquid_glass_lab_enabled = true`、`liquid_glass_intensity = 50`；系统夜色 `no`。**r485 已装并验过图库四瓦片封面**（见文首）；整理范围页未单独目视。
+- **门禁**：r485 全量 **PASS / 1064/0/0/8**；dex 最高 **222**（`DeckGalleryGridKt`）。
 - **玻璃主线现状**：内容层无玻璃（r447）；真 backdrop 已接 顶栏图标（r456）/ FilterDock（r458）/ 胶囊（r450）/ 查看器 clear 条（r473b、r474）；N11 自适应 tint（r460）、Reduce Motion（r461/r472/r473）；lensing（r483）、**采样原点用相对偏移（r484，待目视）**。**仍缺**：顶栏整条玻璃 + 滚动边缘效果（N8，Q2 已拍板排下一轮）、内容层纸面层次（Q3）、8 处手写无采样玻璃（`GlassBottomSheet`×2 / `FixedTagBar` / `AlbumDropTarget` / `AlbumDialogs`）。
+- **NAS 封面口径（r485，硬性）**：四瓦片封面 = 「清单里最新的一条」（nasOnly `lastModifiedMillis` / phoneOnly `takenAtMillis`·跳过视频 / sizeMismatch `timeMillis`·跳过视频），**不是** `report.nasOnly.firstOrNull()`（那个按 identity key 排，头部恒定 ⇒ 永远同一张）。`NasGalleryRow.coverNasPaths` 给 4 条候选，`NasRowRemoteThumb` 逐条试、全失败退图标；**图片路径不许落到 `loadVideoFrame`**（404 时卡 20s+，候选链轮不到），只有视频扩展名才抽首帧，整条包 `withTimeoutOrNull(12s)`。缩略图 URL 一律用 `NasEncoding.encode`（`Uri.encode` 不编码括号，实测 400）。
 - **玻璃采样铁律（r484，硬性）**：前台页有 `graphicsLayer.translationX` 入场动画，**禁止用 `positionInRoot()` 的绝对差值**当采样偏移；一律 `layerCoordinates.localPositionOf(selfCoords, …)` 相对量 + **绘制期**计算（`sampleOffsetPx()`），绘制用 `translate{ drawLayer }`。护栏 `BackdropSampleOriginTest` 4 条钉死。
 - **玻璃调参口径（r483 后）**：模糊 **14dp**、上缘柔光 ≤0.16（浅）、specular 亮边 ≤0.55（浅）、选中拇指半透明 白 0.62；染色仍走强度滑块 0.03..0.34。别再回到 26dp / white 0.65。
 - **模拟器**：⚠️ **有限窗口可用**。一律 `python tools/lq_emu.py start`（不带 `-gpu`），`check` 读状态，>25 分钟重起。

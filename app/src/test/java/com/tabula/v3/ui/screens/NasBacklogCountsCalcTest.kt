@@ -219,4 +219,114 @@ class NasBacklogCountsCalcTest {
         // r454 拍板：隔离区不特殊化，与另三格同一口径（清单页 listing 有几项就显示几项）。
         assertEquals(2, counts.quarantine)
     }
+
+    // ========== r485：封面口径 ==========
+
+    @Test fun `NAS独有封面取清单里最新的一条而非身份排序第一条`() {
+        // 顺序刻意按 identity：「a_old」在前（等于报告 sortedBy{key} 的头部），
+        // 但它是最旧的 2020 年那张 —— 旧实现会一直拿它当封面 ⇒「缩略图永远不刷新」。
+        val counts = computeNasBacklogCounts(
+            nasEnabled = true,
+            report = report(
+                nasOnlyItem("a_old", millisAt(2020, 12, 1, 10, 0)),
+                nasOnlyItem("z_new", millisAt(2026, 10, 30, 10, 0))
+            ),
+            quarantineItems = emptyList(), quarantineCount = 0,
+            showingCachedBacklog = false, quarantineCoverPath = null,
+            scope = CleanupScope(), nowMillis = now
+        )!!
+        assertEquals("/nas/z_new", counts.nasOnlyCoverPath)
+    }
+
+    @Test fun `NAS独有封面在时间全缺失时退回第一条`() {
+        val counts = computeNasBacklogCounts(
+            nasEnabled = true,
+            report = report(nasOnlyItem("a_unknown", null), nasOnlyItem("b_unknown", null)),
+            quarantineItems = emptyList(), quarantineCount = 0,
+            showingCachedBacklog = false, quarantineCoverPath = null,
+            scope = CleanupScope(), nowMillis = now
+        )!!
+        // 没有时间也不能没封面：退回清单第一条，绝不显示图标占位。
+        assertEquals("/nas/a_unknown", counts.nasOnlyCoverPath)
+    }
+
+    @Test fun `手机独有封面跳视频并取最新照片`() {
+        val report = BacklogReport(
+            nasOnly = emptyList(),
+            phoneOnlyCount = 3,
+            phoneOnly = listOf(
+                phoneOnlyItem("old.jpg", 100001, millisAt(2024, 1, 1, 10, 0), MediaType.IMAGE),
+                phoneOnlyItem("new.mp4", 100002, millisAt(2026, 11, 13, 9, 0), MediaType.VIDEO),
+                phoneOnlyItem("mid.jpg", 100003, millisAt(2026, 5, 1, 10, 0), MediaType.IMAGE)
+            ),
+            alignedCount = 0, phoneTotal = 3, nasTotal = 0, block = null
+        )
+        val counts = computeNasBacklogCounts(
+            nasEnabled = true, report = report,
+            quarantineItems = emptyList(), quarantineCount = 0,
+            showingCachedBacklog = false, quarantineCoverPath = null,
+            scope = CleanupScope(), nowMillis = now
+        )!!
+        // 视频不能当封面（没有 Coil 帧管线，会变空白格）；照片里取最新的 mid.jpg。
+        assertEquals("content://media/external/images/media/100003", counts.phoneOnlyCoverUri)
+    }
+
+    @Test fun `大小不同封面跳过视频`() {
+        val report = BacklogReport(
+            nasOnly = emptyList(), phoneOnlyCount = 0, phoneOnly = emptyList(),
+            sizeMismatch = listOf(
+                com.liangqing.photos.sync.SizeMismatchItem(
+                    displayName = "v.mp4", nasIdentity = Identity("v.mp4@1"),
+                    nasPaths = listOf("/nas/v.mp4"), nasSizeBytes = 1,
+                    phoneIdentity = Identity("v.mp4@2"), phoneUris = listOf("content://v"),
+                    phoneSizeBytes = 2, phoneRelativePaths = listOf("DCIM/v.mp4"),
+                    isVideo = true, timeMillis = millisAt(2026, 11, 1, 10, 0)
+                ),
+                com.liangqing.photos.sync.SizeMismatchItem(
+                    displayName = "p.jpg", nasIdentity = Identity("p.jpg@1"),
+                    nasPaths = listOf("/nas/p.jpg"), nasSizeBytes = 1,
+                    phoneIdentity = Identity("p.jpg@2"), phoneUris = listOf("content://p"),
+                    phoneSizeBytes = 2, phoneRelativePaths = listOf("DCIM/p.jpg"),
+                    isVideo = false, timeMillis = millisAt(2025, 1, 1, 10, 0)
+                )
+            ),
+            alignedCount = 0, phoneTotal = 0, nasTotal = 0, block = null
+        )
+        val counts = computeNasBacklogCounts(
+            nasEnabled = true, report = report,
+            quarantineItems = emptyList(), quarantineCount = 0,
+            showingCachedBacklog = false, quarantineCoverPath = null,
+            scope = CleanupScope(), nowMillis = now
+        )!!
+        assertEquals("content://p", counts.sizeMismatchCoverUri)
+    }
+
+    @Test fun `封面候选链按时间从新到旧且最多四条`() {
+        val report = report(
+            *(1..6).map { i -> nasOnlyItem("n$i", millisAt(2026, 1, i, 10, 0)) }.toTypedArray()
+        )
+        val counts = computeNasBacklogCounts(
+            nasEnabled = true, report = report,
+            quarantineItems = emptyList(), quarantineCount = 0,
+            showingCachedBacklog = false, quarantineCoverPath = null,
+            scope = CleanupScope(), nowMillis = now
+        )!!
+        // 缓存清单可能指向已删除文件（真机 404），组件按这个顺序逐条退让。
+        assertEquals(listOf("/nas/n6", "/nas/n5", "/nas/n4", "/nas/n3"), counts.nasOnlyCoverPaths)
+        // 单值字段必须与候选链首项一致，避免两套口径。
+        assertEquals(counts.nasOnlyCoverPaths.first(), counts.nasOnlyCoverPath)
+    }
+
+    private fun phoneOnlyItem(
+        name: String,
+        mediaId: Long,
+        taken: Long?,
+        type: MediaType
+    ) = PhoneOnlyItem(
+        identity = Identity("$name@100"),
+        uris = listOf("content://media/external/images/media/$mediaId"),
+        relativePaths = listOf("DCIM/$name"),
+        mediaType = type,
+        takenAtMillis = taken
+    )
 }

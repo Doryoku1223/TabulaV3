@@ -290,11 +290,14 @@ class QuarantineViewModel(application: Application) : AndroidViewModel(applicati
     /**
      * 缩略图要拼成完整 URL 才能交给 Coil / MediaMetadataRetriever 去取 —— NasPath 里的中文段
      * 必须逐段编码，否则服务器按字面量找路径会 404。
+     *
+     * r485：与 [NasSyncViewModel.urlFor] 同步改用 `NasEncoding.encode`（严格编码，含括号等
+     * 子分隔符）——`Uri.encode` 不编码 `( )`，极空间对这类路径取图失败 ⇒ 空白/灰封面。
      */
     fun thumbnailUrl(item: QuarantinedItem): String =
         preferences.endpoint.trimEnd('/') + item.path.value
             .split('/')
-            .joinToString("/") { android.net.Uri.encode(it) }
+            .joinToString("/") { com.liangqing.photos.nas.NasEncoding.encode(it) }
 
     /** Basic 头自己拼：这条链路不经过 okhttp 的 Credentials，且凭证只在内存里流动、绝不入日志。 */
     fun authHeader(): String {

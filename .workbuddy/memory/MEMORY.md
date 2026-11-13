@@ -123,3 +123,9 @@
 - App 内 `theme_mode` 若是 `LIGHT`，`cmd uimode night yes` **不生效**（App 不跟随系统）。要改偏好：
   `adb shell "run-as com.liangqing.photos sed -i s/LIGHT/DARK/ shared_prefs/tabula_prefs.xml"`
   —— **sed 里不要写 `<`/`>`**，run-as 的 sh 会 `syntax error: unexpected '<'`。验完 sed 回 `LIGHT` 并核对。
+
+## NAS 四瓦片封面口径（r485，硬性）
+- 封面 = **清单里最新的一条**（nasOnly `lastModifiedMillis` / phoneOnly `takenAtMillis` 跳过视频 / sizeMismatch `timeMillis` 跳过视频），**不是** `report.nasOnly.firstOrNull()`——报告按 `identity.key` 排序，头部恒定 ⇒ 永远同一张、看着「不刷新」。
+- `NasGalleryRow.coverNasPaths` 给 4 条候选，`NasRowRemoteThumb` 逐条试、全失败退**图标**（不许留空白方格）；隔离区封面取「最新搬入」。
+- **图片路径不许落到 `loadVideoFrame`**：404 时 MediaMetadataRetriever 会卡 20s+，候选链轮不到下一张。只有视频扩展名才抽帧，整条包 `withTimeoutOrNull(12s)`。
+- 缩略图 URL 一律 `NasEncoding.encode`；`Uri.encode` 不编码 `( ) ! * '`，WebDAV raw 实测 400。

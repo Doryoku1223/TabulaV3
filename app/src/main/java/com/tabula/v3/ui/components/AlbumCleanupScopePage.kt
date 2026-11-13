@@ -1364,6 +1364,9 @@ data class NasBacklogCounts(
     val sizeMismatchCoverUri: String? = null,
     val nasOnlyCoverPath: String? = null,
     val quarantineCoverPath: String? = null,
+    /** r485：NAS 侧封面候选链（按时间从新到旧），缓存清单指向已删文件时逐条退让。 */
+    val nasOnlyCoverPaths: List<String> = emptyList(),
+    val quarantineCoverPaths: List<String> = emptyList(),
     /** 结论来自缓存、还没对齐：界面要说明"正在后台刷新"。 */
     val fromCache: Boolean = false,
     /**
@@ -1437,12 +1440,19 @@ private fun NasBacklogSection(
                     com.liangqing.photos.deck.DeckListKind.QUARANTINE -> counts.quarantineCoverPath
                     else -> null
                 }
+                // r485：与图库四瓦片同一套候选链（缓存清单指向已删文件时逐条退让）。
+                val coverNasPaths = when (kind) {
+                    com.liangqing.photos.deck.DeckListKind.NAS_ONLY -> counts.nasOnlyCoverPaths
+                    com.liangqing.photos.deck.DeckListKind.QUARANTINE -> counts.quarantineCoverPaths
+                    else -> emptyList()
+                }
                 NasKindListItem(
                     kind = kind,
                     count = count,
                     selected = kind in selected,
                     coverLocalUri = coverUri,
                     coverNasPath = coverNasPath,
+                    coverNasPaths = coverNasPaths,
                     nasUrlFor = nasUrlFor,
                     nasAuthHeader = nasAuthHeader,
                     onToggle = onToggle,
@@ -1480,6 +1490,8 @@ private fun NasKindListItem(
     selected: Boolean,
     coverLocalUri: String?,
     coverNasPath: String?,
+    /** r485：NAS 侧封面候选链，与图库四瓦片同源。 */
+    coverNasPaths: List<String> = emptyList(),
     nasUrlFor: ((String) -> String)? = null,
     nasAuthHeader: (() -> String)? = null,
     onToggle: (com.liangqing.photos.deck.DeckListKind) -> Unit,
@@ -1522,6 +1534,9 @@ private fun NasKindListItem(
                 ),
             contentAlignment = Alignment.Center
         ) {
+            // r485：远端封面取不到（缓存清单里的文件已删/移走 ⇒ 404）时退图标，
+            // 与图库四瓦片同一口径 —— 不能留一个空白方格。
+            var remoteFailed by remember(coverNasPath) { mutableStateOf(false) }
             when {
                 coverLocalUri != null -> coil.compose.AsyncImage(
                     model = coverLocalUri,
@@ -1529,11 +1544,14 @@ private fun NasKindListItem(
                     contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                     modifier = Modifier.fillMaxWidth()
                 )
-                coverNasPath != null && nasUrlFor != null && nasAuthHeader != null -> NasCoverRemoteThumb(
-                    nasPath = coverNasPath,
-                    urlFor = nasUrlFor,
-                    authHeader = nasAuthHeader
-                )
+                coverNasPath != null && nasUrlFor != null && nasAuthHeader != null && !remoteFailed ->
+                    // r485：复用图库四瓦片那支组件（同候选链 + 失败退让），别各写一份。
+                    NasRowRemoteThumb(
+                        nasPaths = coverNasPaths.ifEmpty { listOfNotNull(coverNasPath) },
+                        urlFor = nasUrlFor,
+                        authHeader = nasAuthHeader,
+                        onFailed = { remoteFailed = true }
+                    )
                 else -> Icon(
                     imageVector = icon,
                     contentDescription = null,
@@ -1583,35 +1601,3 @@ private fun NasKindListItem(
  * NAS 远端封面缩略图：图片取缩略图、视频取首帧，复用既有 WebDAV 管线（限流+缓存）。
  * 失败静默——封面是装饰，不报错。
  */
-@Composable
-private fun NasCoverRemoteThumb(
-    nasPath: String,
-    urlFor: (String) -> String,
-    authHeader: () -> String
-) {
-    var bitmap by androidx.compose.runtime.remember(nasPath) {
-        androidx.compose.runtime.mutableStateOf<android.graphics.Bitmap?>(null)
-    }
-    androidx.compose.runtime.LaunchedEffect(nasPath) {
-        val loaded = com.liangqing.photos.ui.loadImageThumbnail(
-            url = urlFor(nasPath),
-            authHeader = authHeader(),
-            targetPx = 160,
-            prefixOnly = false
-        ) ?: com.liangqing.photos.ui.loadVideoFrame(
-            url = urlFor(nasPath),
-            authHeader = authHeader(),
-            targetPx = 160
-        )
-        if (loaded != null) bitmap = loaded
-    }
-    val decoded = bitmap
-    if (decoded != null) {
-        androidx.compose.foundation.Image(
-            bitmap = decoded.asImageBitmap(),
-            contentDescription = null,
-            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-            modifier = Modifier.fillMaxWidth()
-        )
-    }
-}

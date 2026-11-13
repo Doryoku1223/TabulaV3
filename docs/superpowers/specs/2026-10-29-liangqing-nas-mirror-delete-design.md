@@ -8485,3 +8485,14 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **门禁/出货**：GATE 1055/0/0/8；dex 222（CollectionScreenKt 214 / AlbumViewScreenKt 213 / DeckScreenKt 209）；APK 69,782,981 B / md5 `6817c381b3073a9571c818611c7734eb`；真机已装 365。
 - **真机浅深验收**：相册页胶囊背后红座椅被真实采样并糊开、内外连续；`|dx|/std` 浅色 内 4.74/23.7 vs 外 9.00/65.4，深色 内 4.67/24.1 vs 外 9.01/65.7（r483 基线内外几乎相同）。NAS 页同样能看到背后缩略图被带入。FATAL/ANR 0，theme_mode 还原 LIGHT。
 - **留白**：NAS 页只目视 + 纹理能量（内容不同源，非严格 A/B）；CollectionScreen 若录制节点在滚动容器内的表现未构造场景；折射弯折缺强证据；Q2/Q3 未做。
+
+## 485（2026-11-13 11:1x）r485 / NAS 四瓦片封面改「取清单最新一条」+ 候选链退让 · 出货 366/0.55.18
+
+- **报障**：「nas 清单四个瓦片不会自动刷新缩略图，图库和选择范围里都是，手机图集正常」。
+- **根因**：封面取 `report.nasOnly.firstOrNull()`，而报告按 `identity.key` 排序（`Backlog.kt:149`）——头部恒定 ⇒ 永远同一张。真机对照：key 首条是 `1607243341009.jpeg`（2020-12 知乎），清单页按 TIME_NEWEST 首张是 2026-10-30 ⇒ 既不刷新、也与点进去第一张不同。
+- **连带发现**：换成最新后该文件在 NAS 上已不存在（PROPFIND 无、GET 404），旧代码取不到就留**空白方格**。
+- **改动**：① 封面取最新（nasOnly/phoneOnly/sizeMismatch 各按时间，跳过视频；时间全空退回首条）；`DeckScreen` 不再自算；② 隔离区封面改「最新搬入」（顺带销 r457 灰封面）；③ `NasGalleryRow.coverNasPaths` 4 条候选，`NasRowRemoteThumb` 逐条试、全失败退图标，整理范围页复用同一组件（删重复实现）；④ URL 改用 `NasEncoding.encode`（`Uri.encode` 不编码 `( ) ! * '`，WebDAV raw 实测 400）。
+- **坑**：图片 404 后落到 `loadVideoFrame`（MediaMetadataRetriever）会卡 20s+，候选链轮不到下一张 ⇒ 现在按扩展名只对视频抽帧，且整条 `withTimeoutOrNull(12s)`。
+- **护栏**：`NasEncodingTest` 4 条 + `NasBacklogCountsCalcTest` 新增 4 条（最新优先/时间全空退回首条/跳视频/候选链最多 4 条且首项一致）。
+- **门禁/出货**：GATE 1064/0/0/8；dex 222（CollectionScreenKt 214 / AlbumViewScreenKt 213 / DeckScreenKt 209）；APK 69,782,981 B / md5 `1a8100653c87871e383f0ca029e9d82f`；真机已装 366，图库四瓦片封面为真实照片、隔离区为 2026-11 截图，FATAL/ANR 0。
+- **留白**：整理范围页只做代码同源未单独目视；深色未截图（只改图片内容与 URL）；缓存清单过期时封面走候选链/图标，需等下一轮扫描才彻底对齐。

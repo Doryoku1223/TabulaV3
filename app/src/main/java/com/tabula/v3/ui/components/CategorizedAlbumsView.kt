@@ -945,25 +945,11 @@ internal fun NasGalleryTile(
         ) {
             val coverLocalUri = row.coverLocalUri
             val coverNasPath = row.coverNasPath
-            when {
-                coverLocalUri != null -> AsyncImage(
-                    model = ImageRequest.Builder(context)
-                        .data(coverLocalUri)
-                        .crossfade(true)
-                        .build(),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-                coverNasPath != null && nasUrlFor != null && nasAuthHeader != null -> NasRowRemoteThumb(
-                    nasPath = coverNasPath,
-                    urlFor = nasUrlFor,
-                    authHeader = nasAuthHeader
-                )
-                else -> Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
+            // r485：远端封面取不到（缓存清单里的文件已在 NAS 上删/移走 ⇒ 404）时，
+            // 退回图标占位。以前这里什么都不画，瓦片是一块**空白方格**，看起来像坏了。
+            var remoteFailed by remember(coverNasPath) { mutableStateOf(false) }
+            val placeholder: @Composable () -> Unit = {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = when (row.kind) {
                             com.liangqing.photos.deck.DeckListKind.NAS_ONLY -> Icons.Outlined.CloudDone
@@ -976,6 +962,25 @@ internal fun NasGalleryTile(
                         modifier = Modifier.size(28.dp)
                     )
                 }
+            }
+            when {
+                coverLocalUri != null -> AsyncImage(
+                    model = ImageRequest.Builder(context)
+                        .data(coverLocalUri)
+                        .crossfade(true)
+                        .build(),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+                coverNasPath != null && nasUrlFor != null && nasAuthHeader != null && !remoteFailed ->
+                    NasRowRemoteThumb(
+                        nasPaths = row.nasCoverCandidates,
+                        urlFor = nasUrlFor,
+                        authHeader = nasAuthHeader,
+                        onFailed = { remoteFailed = true }
+                    )
+                else -> placeholder()
             }
         }
         Spacer(modifier = Modifier.height(8.dp))
@@ -1005,28 +1010,51 @@ internal fun NasGalleryTile(
  * NAS 远端封面：图片取缩略图、视频取首帧，复用隔离区/牌堆那条管线（限流 + 按字节缓存）。
  * 加载失败静默退回占位 —— 封面只是装饰，不该让这一行报错。
  */
+/** r485：按扩展名判断是否值得走「抽视频首帧」那条慢路径。 */
+private fun looksLikeVideo(path: String): Boolean {
+    val ext = path.substringAfterLast('.', "").lowercase()
+    return ext in setOf("mp4", "mov", "m4v", "3gp", "mkv", "avi", "webm", "ts", "mts")
+}
+
 @Composable
 internal fun NasRowRemoteThumb(
-    nasPath: String,
+    /** r485：候选链（按时间从新到旧）。逐个试，第一个取到的就是封面。 */
+    nasPaths: List<String>,
     urlFor: (String) -> String,
-    authHeader: () -> String
+    authHeader: () -> String,
+    /** 全部候选都取不到（404 / 超限 / 解码失败）时回调，调用方退图标占位。 */
+    onFailed: (() -> Unit)? = null
 ) {
-    var bitmap by remember(nasPath) { mutableStateOf<android.graphics.Bitmap?>(null) }
-    LaunchedEffect(nasPath) {
-        // r481：瓦片封面排查日志——与 NasSyncViewModel 的 refreshed 日志对读，
-        // 看路径变没变、加载有没有跟上。
-        android.util.Log.i("LqCover", "tile load path=$nasPath")
-        val loaded = com.liangqing.photos.ui.loadImageThumbnail(
-            url = urlFor(nasPath),
-            authHeader = authHeader(),
-            targetPx = 160,
-            prefixOnly = false
-        ) ?: com.liangqing.photos.ui.loadVideoFrame(
-            url = urlFor(nasPath),
-            authHeader = authHeader(),
-            targetPx = 160
-        )
-        if (loaded != null) bitmap = loaded
+    val key = nasPaths.joinToString("|")
+    var bitmap by remember(key) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    LaunchedEffect(key) {
+        for (path in nasPaths) {
+            // r481：瓦片封面排查日志——与 NasSyncViewModel 的 refreshed 日志对读，
+            // 看路径变没变、加载有没有跟上。
+            android.util.Log.i("LqCover", "tile load path=$path")
+            val loaded = kotlinx.coroutines.withTimeoutOrNull(12_000) {
+                com.liangqing.photos.ui.loadImageThumbnail(
+                    url = urlFor(path),
+                    authHeader = authHeader(),
+                    targetPx = 160,
+                    prefixOnly = false
+                ) ?: if (looksLikeVideo(path)) {
+                    // 只有视频才去抽首帧。图片路径取不到时若也走 MediaMetadataRetriever，
+                    // 404/网络异常会卡到超时（r485 实测 20s+ 不返回，封面一直空白，
+                    // 候选链根本轮不到下一张）。
+                    com.liangqing.photos.ui.loadVideoFrame(
+                        url = urlFor(path),
+                        authHeader = authHeader(),
+                        targetPx = 160
+                    )
+                } else null
+            }
+            if (loaded != null) {
+                bitmap = loaded
+                return@LaunchedEffect
+            }
+        }
+        onFailed?.invoke()
     }
     val decoded = bitmap
     if (decoded != null) {

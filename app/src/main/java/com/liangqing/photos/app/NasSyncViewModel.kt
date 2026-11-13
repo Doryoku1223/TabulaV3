@@ -252,7 +252,13 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                 if (listing != null) {
                     quarantineCount = listing.items.size
                     preferences.quarantineCount = listing.items.size
-                    quarantineCoverPath = listing.items.firstOrNull()?.path?.value
+                    // r485：封面取**最新搬进隔离区**的那条，与清单页默认「按时间最新」同口径。
+                    // 原来取 listing 的第一条（目录序，稳定不变）⇒ 瓦片封面常年同一张，
+                    // 且用户新隔离的文件永远上不了封面（r457「灰封面」留尾同源）。
+                    quarantineCoverPath = (
+                        listing.items.maxByOrNull { it.lastModifiedMillis ?: Long.MIN_VALUE }
+                            ?: listing.items.firstOrNull()
+                        )?.path?.value
                     quarantineItems = listing.items
                     // r481：瓦片封面排查日志（用户报「封面还是删掉的照片」）——
                     // 数据层每次刷新都留痕，与 NasRowRemoteThumb 的加载日志对读。
@@ -998,9 +1004,17 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         policy = preferences.policy()
     }
 
-    /** 拼出 NAS 上某个绝对路径的完整 URL（中文段逐段编码），供清单里的缩略图直接用。 */
+    /**
+     * 拼出 NAS 上某个绝对路径的完整 URL，供清单里的缩略图直接用。
+     *
+     * r485：改用 [NasEncoding.encode] 逐段**严格**编码。`Uri.encode` 不会编码 `( ) ! * '`
+     * 这些子分隔符，而极空间对未编码的括号实测取不到（`QuarkScan/…_001(1).jpg` 取图失败
+     * ⇒ 缩略图空白格，日志里随后落到 `loadVideoFrame` 的 MediaMetadataRetriever）。
+     * WebDAV 的扫描/搬运一直走 `NasEncoding`，所以「文件操作正常、只有缩略图空白」。
+     */
     fun urlFor(nasPath: String): String =
-        preferences.endpoint.trimEnd('/') + nasPath.split('/').joinToString("/") { android.net.Uri.encode(it) }
+        preferences.endpoint.trimEnd('/') +
+            nasPath.split('/').joinToString("/") { com.liangqing.photos.nas.NasEncoding.encode(it) }
 
     /**
      * r196 内容探针的抽样自检状态。

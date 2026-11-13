@@ -161,8 +161,9 @@ private fun fetchBytes(url: String, authHeader: String, range: String? = null): 
     }
     try {
         val declared = connection.contentLength
+        val code = connection.responseCode
         // 宁可这一格空着，也不能让一张意外的超大文件把进程顶爆。
-        if (connection.responseCode >= 400 || declared > MAX_THUMBNAIL_BYTES) null
+        if (code >= 400 || declared > MAX_THUMBNAIL_BYTES) null
         else connection.inputStream.use { it.readBytes() }
     } finally {
         connection.disconnect()
