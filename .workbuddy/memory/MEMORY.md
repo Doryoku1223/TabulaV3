@@ -13,6 +13,9 @@
 
 - **筛选维度跨页一致性（r361 落地，硬性）**：新增任何筛选维度必须同时挂到**两处** `FilterDock` —— `CollectionScreen`（NAS 四清单 + 隔离区）与 `AlbumViewScreen`（手机相册页）；共享段构造放 `FilterDockSheet.kt` 的 `yearFilterSection`，不许各页各写一份。选项必须由**未筛选**条目生成并 `remember` 缓存（大图集组合期不能 O(N)）；数据里没有该维度时返回 null 不显示该段，属「数据决定显隐」而非能力缺失。`CollectionFilters.matches` 里**时间读不到的条目不参与任何时间档**（TimeBucket / month / year 同口径），各维度按 AND 叠加。
 
+- **软删必须进对齐扫描（r482 立，硬性）**：`softDeleteToRecycleBin` 是**纯记账**（文件不动 / MediaStore 不改，MainActivity 注释原文）。任何查 MediaStore 得出「手机侧有什么」的地方，**必须**摘掉 `RecycleBinManager.loadRecycleBin()` 里的 URI，否则软删的照片在扫描眼里「手机上还在」。已落地：`SyncCoordinator.excludedPhoneUris` + `PhoneMediaSource` 快照过滤（按 **URI** 摘副本，不按 Identity——同一身份可有多份副本，只摘被删那条）。新增同类查询点必须同口径。
+- **排查「数据不更新」的顺序（r482 教训，硬性）**：**先 logcat 打数据层日志证明数据变没变，再决定修哪一层**。用户说「刷新都不行」= 强信号指向数据层，不是触发层。r481/r481b 两轮正确机制打错靶的教训：加触发点前必须先有「数据确实变了但界面没跟上」的证据。
+
 ## 其它已确立的协作口径
 - **拍板口径（用户 2026-11-10 19:5x 立，硬性）**：后面所有需要拍板的事项一律做成**选择题**，每个选项要有**详细解释**（具体做什么 / 影响面 / 代价 / 风险 / 为什么），并标注**推荐项**（第一项 + 「（推荐）」）；一次把相关取舍问完、不分轮挤牙膏；不许开放式提问或代选，答完才动代码。同步位置：`.workbuddy/skills/liangqing-dev/SKILL.md` 硬规矩区。
 - **精简流程（用户 2026-11-09 21:3x 拍板）**：判据一次钉死（墨迹/笔画/盒/布局框）+ 取舍一次问完；调试只跑增量 assemble、最后只跑一次全量 gate；固定动作走 `tools/lq_probe.py` / `lq_env.py` / `lq_ship.py`；spec ≤20 行、HANDOFF 只改文首/§13/§4/§8、取消第二次 docs commit、commit message ≤10 行。**不砍**：先重量、双主题、像素证据、dex 255、aapt2、真机只装不点、不 wipe-data、做不到统一先问。
