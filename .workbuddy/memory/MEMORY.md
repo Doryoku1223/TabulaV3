@@ -6,7 +6,7 @@
 - **没实测不许写「已修复」**；数字是快照，引用前当场重量；准确性绝对优先。
 - 任何修改前需用户明确确认；UI 改动跑浅色 + 深色各一遍，纯逻辑 / 数据 / 文案不跑双主题。
 - 对话里新立的规则，即时同步到 `liangqing-dev` 的 `SKILL.md` 与本文件。
-- 交接文档：出货轮订正文首**所有**过时数字（版本 / GATE / 设备 / 单测 / dex / APK），补当轮动态；历史轮「来路」里的旧数字不要改。
+- 交接文档：出货轮订正文首**所有**过时数字（版本 / GATE / 设备 / 单测 / dex / APK / spec 号 / 队列），补当轮动态 +「切换 agent 快照」（含未完成事项总表）；历史轮「来路」里的旧数字不要改。**未完成事项唯一队列 = `docs/HANDOFF.md` 文首快照的 P0/P1/P2/P3**（§8 待办池全是已销账历史，别从那里取队列）。
 
 ## 操作类按钮（r486，硬性）
 - 界面 `onClick` **禁止**再写 vm 已会判断的条件（`canCleanUp` / `canIsolateHere` 之类）：一旦复制，vm 的拒绝回执发不出去，用户只看到「点了没反应」。
@@ -27,7 +27,7 @@
 - 时间读不到的条目**不参与任何时间档**（TimeBucket / month / year 同口径），各维度 AND 叠加。
 
 ## 视觉口径
-- **LqColor token**：新页面一律 `LqColor.xxx(isDarkTheme)`，不再写深浅三元式；新角色先定义并同步 `LqColorTokenTest`。基准：浅背景 `#F2F2F7` / 深背景纯黑 / 卡片白与 `#1C1C1E`。遗留 A9：引导/须知/个性化三页深背景仍是 `#1A1A1A`，动前问。⚠️ 批量替换脚本**必须跳过 `LqColor.kt`**（否则自递归）。
+- **LqColor token**：新页面一律 `LqColor.xxx(isDarkTheme)`，不再写深浅三元式；新角色先定义并同步 `LqColorTokenTest`。基准：浅背景 `#F2F2F7` / 深背景纯黑 / 卡片白与 `#1C1C1E`。**A9 已 r346 收官**（`onboardingBackground/Sheet` 转发 `background/card`），不再是「遗留待拍板」。⚠️ 批量替换脚本**必须跳过 `LqColor.kt`**（否则自递归）。
 - **PageInsets**：顶栏下方 `CONTENT_HORIZONTAL 20dp`；顶栏 `TOP_BAR_HORIZONTAL 8dp`；NAS 四清单 + 隔离区顶栏 `start=8 / end=11.3` + 箭头 `−4dp`（**不对称是光学补偿，别改回 8**）。改 `subtitle` 要同时改 7 处 `notice`。
 - **两端对齐**：`TextAlign.Justify` 对中文无效。用 `JustifySpacing` + `JustifiedNoteText`（每行单独 measure + 非末行叠加 letterSpacing；`bodySmall` 自带 0.4sp 要叠加而非覆盖）。末行 / 短文案不拉伸。
 - **确认框**：全 App 只用 `LqConfirmDialog`（禁 Material `AlertDialog`、禁复活 `TabulaDialog`），护栏 `LqConfirmDialogOnlyTest`。弹层不接七层玻璃质感。

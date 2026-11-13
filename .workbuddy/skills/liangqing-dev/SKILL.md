@@ -10,7 +10,7 @@ description: 两清（LiangQing）Android 相册整理 App 的开发交接与每
 ## 新 agent 接手 30 秒自检（跨 agent 切换必做）
 换 agent 会丢对话上下文，但**不会丢 git 仓库里的文件**。本文件、`gate.sh`、`tools/lq_*.py`、`docs/HANDOFF.md`、`.workbuddy/memory/` 都已入库且 `.gitignore` 明确放行；`.workbuddy-ai/`（本机智能体数据）与 `.shots/`（临时截图）不入库。
 1. `git pull`；确认当前任务**打开的是同一个仓库目录**（WorkBuddy 会话按 cwd 登记）。
-2. Read 本文件 + `docs/HANDOFF.md` 文首「换手第一屏」+ §0.2 + §8 + §13。
+2. Read 本文件 + `docs/HANDOFF.md` **文首「🚨 切换 agent 交接快照」**（当前唯一事实源：当场重量的版本 / GATE / 设备 + **未完成事项 P0/P1/P2/P3 总表**）+ §0.2 + §8 + §13。⚠️ 正文 §0.1「现在在哪」、r400「换手第一屏」、§8 各行都是**历史**，只当背景；队列只认文首快照。
 3. `python tools/lq_env.py check` 验证设备/版本/工具可用（**默认走真机**；设备参数传在线 serial，别硬编码 `emulator-5554`——r397 起判据级浅深截图都由真机做，模拟器只剩补充用途且 `-no-window -gpu guest` 曾 SIGSEGV exit 139）。
 4. 自动发现入口 `.codebuddy/skills/liangqing-handoff/SKILL.md`（官方项目级技能目录）只做转发，**不复制规则**；若客户端没自动注入技能，按上面第 2 条手动 Read 即可，这是 100% 生效的兜底路径。
 5. 项目专有流程**不要**放 `~/.workbuddy/skills/`（用户级不随 git 走，跨设备要重装）。
@@ -45,7 +45,7 @@ description: 两清（LiangQing）Android 相册整理 App 的开发交接与每
    调试阶段只用 `cmd //c ".\\gradlew.bat :app:assembleDebug --console=plain"` 增量打包（约 40s）；**砍掉单独的 `gate.sh --fast`**，最后只跑一次全量。
 2. **产物三件套（一条命令）**：`python tools/lq_ship.py --name "<APK 名>"` ⇒ 复制 APK 到根目录（旧包不删）+ `aapt2` 核对 + 18 dex `dexdump` 汇总 + 清理临时大文件。
 3. **文档瘦身**：spec 每轮**≤20 行**（只记需求原文 / 判据 / 实测数字 / 踩坑 / 遗留，不复制提交信息）；
-   HANDOFF 只改 **文首 6 行 + §13 本轮段 + §4 一行 + §8 一行**，**不再全文替换历史轮次里的版本号 / 单测数**（文首已声明「历史数字只作历史」）。
+   HANDOFF 只改 **文首「切换 agent 快照」（含未完成事项总表）+ 文首 6 行 + §13 本轮段 + §4 一行 + §8 一行**，**不再全文替换历史轮次里的版本号 / 单测数**（文首已声明「历史数字只作历史」）。**换 agent 前必须把未完成事项总表写进文首快照**（用户 2026-11-13 22:4x 要求，r488 落地）；出货轮同步订正快照里所有数字。
    MEMORY 日报一条；SKILL 只有新规则才动。
 4. **一次 commit**：`git add -A && git commit`。**取消「回填 HEAD 号」的第二次 docs commit** —— 提交号一律 `git log` 动态取，不写死在文档里。commit message **≤10 行**，细节交给 spec。
 5. 别带临时脚本 / 截图 / 测试图（`.shots/` 已被 gitignore）。
