@@ -1,16 +1,24 @@
 # 两清（LiangQing）交接文档
 
-## ✅ r481 本轮（2026-11-13 早 08:1x，**用户报障：NAS 四瓦片缩略图动作后不自动更新（r459 没改全）· 出货 361/0.55.13 真机已装**）
+## ✅ r481 本轮（2026-11-13 早 08:1x–08:3x，**用户报障：NAS 四瓦片不自动更新（r459 没改全）· 两轮收敛 · 出货 362/0.55.14 真机已装**）
 
-**当前真相源（当场重量）**：`versionCode = 361` / `0.55.13-liangqing`；GATE **1048/0/0/8**；dex 最高 **222**（DeckScreenKt 209，红线 PASS）；APK `两清-r481-四瓦片动作后自动刷新-0.55.13.apk`（69,750,213 B / md5 `716b30a6f38a6e9047de916d5f83453a`）；**真机已装 0.55.13**。**本段以下轮次均为历史快照。**
+**当前真相源（当场重量）**：`versionCode = 362` / `0.55.14-liangqing`；GATE **1048/0/0/8**；dex 最高 **222**（DeckScreenKt 209，红线 PASS）；APK `两清-r481b-四瓦片动作后对齐-0.55.14.apk`（69,750,213 B / md5 `afa1bbcdc54cb4832148dffd970bc443`，aapt2 断言 362/0.55.14）；**真机已装 0.55.14**。**本段以下轮次均为历史快照。**
 
-**用户报障**：「NAS 清单的四个瓦片缩略图不会自动更新，**之前没有改到**」——即 r459 的修复没覆盖真实场景。
-**r459 修复的缺口（本轮实锤）**：r459 只接了两个触发点——①扫描收尾（recordScanReport 后）②**进入**图库 tab（`LaunchedEffect(isAlbumMode, showAlbumCleanupSheet,…)`）。但用户实际路径是**从隔离区页/四清单页做动作后 back 返回图库**——`isAlbumMode` 一直是 true 没变 ⇒ LaunchedEffect **不重跑** ⇒ 瓦片读到的 `quarantineCount/coverPath` 是动作前的旧值；且动作收尾只 `QuarantineListCache.invalidate()`（清共享缓存），**没人重新拉数据写回瓦片 state**。
-**修 ×2（`DeckScreen.kt` + `QuarantineScreen.kt`）**：
-1. **图库 tab 挂 lifecycle ON_RESUME 刷新**（DisposableEffect + LifecycleEventObserver，keys=isAlbumMode/showAlbumCleanupSheet）：任何子页面返回、切回前台，图库 tab 可见即 `refreshQuarantineCount()` + `autoScanIfNeeded()`（后者管另外三行 NAS 独有/手机独有/大小不同——它们的计数封面来自 stickyBacklog 只有重扫才更新；autoScanIfNeeded 自带间隔节流，刚扫过只摆缓存不联网）。成本：job 防重入 + QuarantineListCache 30s 缓存，频繁 RESUME 不会连打网络；隔离区页动作后缓存已被 invalidate ⇒ 回图库必然真扫。
-2. **QuarantineScreen 动作收尾桥接**（`LaunchedEffect(vm.lastActionMessage, vm.restoredCount)`）：批量还原/删除完成（lastActionMessage 变化）或单项还原（restoredCount 变化）⇒ 直接 `nasVm.refreshQuarantineCount()` + `nasVm.autoScanIfNeeded()`——不等到返回图库，动作当页就刷。nasVm 同 Application 作用域 viewModel 拿到同一实例。
-**边界说明**：还原会改变 NAS 独有行的数据——动作收尾的 autoScanIfNeeded 覆盖；手机独有行的手机侧计数随重扫对齐。隔离区灰封面（r457 留尾）是另一问题（封面排序链已核一致：repository month→path 即页内序），灰=缩略图加载失败另查。
-**真机验证欠账**：动作后刷新链（还原/删除几张 → 回图库看四瓦片）涉及真实数据操作，自动化不碰——**留用户日常验证**：整理几张回图库 tab，四行计数/封面应即时跟着变。
+**用户报障两轮**：①「四瓦片缩略图不会自动更新，之前（r459）没有改到」②修复一轮后「**还是不行，封面甚至还是删掉的照片，我刷新都不行**」。
+**根因（两层，日志实锤）**：
+- **触发缺口**：r459 只挂「扫描收尾 + 进入图库 tab」；动作后 back 返回时 isAlbumMode 没变不重跑；动作收尾只 `QuarantineListCache.invalidate()`（清缓存）没人重拉瓦片 state。
+- **「离开时提交」的通知黑洞**（r358）：隔离区删除=标记待删、**back 时异步 DELETE 提交**——提交完成时回图库的 ON_RESUME 已放过、QuarantineScreen 动作桥随页面销毁，**没有任何活着的观察者** ⇒ 瓦片封面停在删除前那张（用户复验实证）。
+- **三行数据源断链**：NAS 独有/手机独有/大小不同读 `stickyBacklog`，它**只在扫描收尾更新**；`markSynced()`（隔离/清理收尾）只改 proposed/state，`autoScanIfNeeded` 又被用户设置的间隔节流挡掉 ⇒ 三行停在动作前。
+**最终修 ×4**：
+1. **`QuarantineListCache.invalidateTick`**（进程级 Compose state，invalidate 递增）——**DeckScreen `snapshotFlow` 观察它**：任何隔离区变更（还原/删除/搬入收尾）⇒ 必然补一次 `refreshQuarantineCount()`，**不依赖任何页面存活**（对「离开时提交」的异步 DELETE 闭环）。
+2. **`markSynced()` 追加 `stickyBacklog = proposed?.backlog`**——本地摘除后的 backlog 已对齐动作后状态，三行**零网络**立刻跟着变（绕开 autoScan 节流）。
+3. **`applyIgnored()` 同口径**同步 stickyBacklog（忽略也是瓦片可见变化）。
+4. **图库 tab ON_RESUME 刷新**（DisposableEffect+LifecycleEventObserver）+ **QuarantineScreen 动作桥**（lastActionMessage/restoredCount 变化即刷）——r481 第一轮，保留作兜底。
+**数据链日志实证（LqCover tag，debug 留存）**：`refreshed count=2654 cover=…` 与 `tile load path=…` 完全一致 ⇒ 数据层→显示层连通；隔离区封面=MVIMG_20231012_095447.jpg（2654 项 repository 序第一张，month→path 排序即页内序，r457 灰封面「排序不一致」假设排除——灰=缩略图加载失败另查）。
+**⚠️ 教训（入库）**：
+- **ship 前必须 assembleDebug**——lq_ship 只复制 app-debug.apk 不构建，抬版本后直接 ship 出的是旧版本号包（本轮第一版 0.55.14 包里是 0.55.13，aapt2 断言抓到，**废品包已删**——版本事故 r473 同族，第二次踩）。
+- **autoScanIfNeeded 有用户间隔节流 + WiFi 闸**——「动作后自动扫」不能依赖它，动作收尾必须本地对齐（stickyBacklog）或强信号（invalidateTick）。
+**真机验证欠账**：动作后四瓦片即时更新（还原/删除几张回图库看）——涉及真实数据操作，自动化不碰，**留用户日常验证**。
 
 ## ✅ r480 本轮（2026-11-13 早 07:4x–08:0x，**用户报障：查看器详情抽屉下滑不关、穿透触发归类 · 出货 360/0.55.12 真机已装全链路复验 ✓**）
 

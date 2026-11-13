@@ -85,6 +85,7 @@ import com.tabula.v3.data.repository.AlbumCleanupBatch
 import com.liangqing.photos.app.progressText
 import com.tabula.v3.di.CoilSetup
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 /**
@@ -354,6 +355,20 @@ fun DeckScreen(
     // 隔离区条数要现读 NAS 才准，只在**真的打开图库或整理范围**时才读 —— 不能让每次冷启动都打一串请求。
     androidx.compose.runtime.LaunchedEffect(isAlbumMode, showAlbumCleanupSheet, nasViewModel.nasEnabled) {
         if (isAlbumMode || showAlbumCleanupSheet) nasViewModel.refreshQuarantineCount()
+    }
+
+    // r481（真缺口）：隔离区任何变更（还原/删除/搬入的收尾都会 QuarantineListCache.invalidate）
+    // 都递增 invalidateTick。**这里用 snapshotFlow 进程级观察**——隔离区页「标记待删、离开时
+    // 提交」（r358）的 DELETE 是异步的，完成时回图库的 ON_RESUME 已经放过、QuarantineScreen
+    // 的动作桥也随页面销毁，之前没有任何活着的观察者能接到通知 ⇒ 瓦片封面永远是删掉前那张
+    //（用户复验「刷新都不行」的根因）。tick 一动必然补一次刷新；autoScanIfNeeded 节流管三行。
+    androidx.compose.runtime.LaunchedEffect(nasViewModel) {
+        androidx.compose.runtime.snapshotFlow {
+            com.liangqing.photos.app.QuarantineListCache.invalidateTick
+        }.drop(1).collect {
+            nasViewModel.refreshQuarantineCount()
+            nasViewModel.autoScanIfNeeded()
+        }
     }
 
     // r481（用户报障「四瓦片缩略图不自动更新，之前没改到」）：上面那个 LaunchedEffect 只在

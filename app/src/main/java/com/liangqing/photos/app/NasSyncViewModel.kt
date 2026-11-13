@@ -254,6 +254,12 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                     preferences.quarantineCount = listing.items.size
                     quarantineCoverPath = listing.items.firstOrNull()?.path?.value
                     quarantineItems = listing.items
+                    // r481：瓦片封面排查日志（用户报「封面还是删掉的照片」）——
+                    // 数据层每次刷新都留痕，与 NasRowRemoteThumb 的加载日志对读。
+                    android.util.Log.i(
+                        "LqCover",
+                        "refreshed count=$quarantineCount cover=$quarantineCoverPath tick=${com.liangqing.photos.app.QuarantineListCache.invalidateTick}"
+                    )
                     return@launch
                 }
             }
@@ -381,6 +387,13 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         preferences.lastSyncAtMillis = lastSyncAtMillis
         // 这一轮可能往隔离区搬了文件，共享缓存不能继续数旧条目。
         QuarantineListCache.invalidate()
+        // r481（用户复验「封面还是删掉的照片，刷新都不行」）：四瓦片里 NAS 独有/手机独有/
+        // 大小不同三行读的是 stickyBacklog，它只在**扫描收尾**更新——隔离/清理动作的本地
+        // 摘除（cleanBacklog 的 hidingQuarantinedNas）只改了 proposed/state，瓦片三行停在
+        // 动作前，autoScanIfNeeded 又会被用户设置的间隔节流挡掉 ⇒ 回图库看到的一直是
+        // 删掉前那张封面。本地摘除后的 backlog 已对齐动作后状态，直接同步给 stickyBacklog
+        // ⇒ 三行零网络立刻跟着变。隔离区行的刷新走 invalidateTick → DeckScreen snapshotFlow。
+        proposed?.let { stickyBacklog = it.backlog }
     }
 
     /**
@@ -955,11 +968,15 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
             )
             proposed = refreshed
             state = refreshed.planned()
+            // r481：忽略也是瓦片可见的变化（计数会变），与 markSynced 同口径同步 stickyBacklog。
+            stickyBacklog = refreshed.backlog
             return
         }
         val current = state
         if (current is SyncUiState.Planned) {
             state = current.copy(backlog = current.backlog.hidingIgnored(ignored))
+            // r481：缓存态同样同步（缓存态的 stickyBacklog 就是那份缓存报告）。
+            stickyBacklog = current.backlog
         }
     }
 

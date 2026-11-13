@@ -1013,6 +1013,9 @@ internal fun NasRowRemoteThumb(
 ) {
     var bitmap by remember(nasPath) { mutableStateOf<android.graphics.Bitmap?>(null) }
     LaunchedEffect(nasPath) {
+        // r481：瓦片封面排查日志——与 NasSyncViewModel 的 refreshed 日志对读，
+        // 看路径变没变、加载有没有跟上。
+        android.util.Log.i("LqCover", "tile load path=$nasPath")
         val loaded = com.liangqing.photos.ui.loadImageThumbnail(
             url = urlFor(nasPath),
             authHeader = authHeader(),
