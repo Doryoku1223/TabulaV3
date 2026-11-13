@@ -96,6 +96,22 @@ fun QuarantineScreen(onBack: () -> Unit) {
 
     LaunchedEffect(Unit) { vm.refresh() }
 
+    // r481（用户报障「四瓦片缩略图不自动更新，之前没改到」）：隔离区页内的还原/删除动作只
+    // QuarantineListCache.invalidate（清共享缓存），图库四瓦片读的是 NasSyncViewModel 的
+    // quarantineCount/coverPath——没人重拉就一直是旧值，且从本页返回图库时 isAlbumMode 没变、
+    // r459 的 LaunchedEffect(isAlbumMode,…) 不重跑 ⇒ 瓦片不更新。这里在动作收尾信号上桥接：
+    // lastActionMessage 变化（批量还原/删除完成）或 restoredCount 变化（单项还原）即刷新瓦片
+    // 并发起一次节流重扫（autoScanIfNeeded 自带间隔节流），NAS 独有行的计数/封面也跟着对齐。
+    val nasVm: com.liangqing.photos.app.NasSyncViewModel = viewModel(
+        factory = ViewModelProvider.AndroidViewModelFactory(application)
+    )
+    androidx.compose.runtime.LaunchedEffect(vm.lastActionMessage, vm.restoredCount) {
+        if (vm.lastActionMessage != null || vm.restoredCount > 0) {
+            nasVm.refreshQuarantineCount()
+            nasVm.autoScanIfNeeded()
+        }
+    }
+
     // r358 / P1-4（用户 21:1x 拍板）：离开页面必须提交待删队列，不能静默取消。
     // VM 是 Activity 级 owner（MainActivity 无 NavHost），提交协程能跑完。
     // 这个 BackHandler 注册在 CollectionScreen 之前 ⇒ 多选态由外壳内层

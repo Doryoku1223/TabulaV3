@@ -1,5 +1,17 @@
 # 两清（LiangQing）交接文档
 
+## ✅ r481 本轮（2026-11-13 早 08:1x，**用户报障：NAS 四瓦片缩略图动作后不自动更新（r459 没改全）· 出货 361/0.55.13 真机已装**）
+
+**当前真相源（当场重量）**：`versionCode = 361` / `0.55.13-liangqing`；GATE **1048/0/0/8**；dex 最高 **222**（DeckScreenKt 209，红线 PASS）；APK `两清-r481-四瓦片动作后自动刷新-0.55.13.apk`（69,750,213 B / md5 `716b30a6f38a6e9047de916d5f83453a`）；**真机已装 0.55.13**。**本段以下轮次均为历史快照。**
+
+**用户报障**：「NAS 清单的四个瓦片缩略图不会自动更新，**之前没有改到**」——即 r459 的修复没覆盖真实场景。
+**r459 修复的缺口（本轮实锤）**：r459 只接了两个触发点——①扫描收尾（recordScanReport 后）②**进入**图库 tab（`LaunchedEffect(isAlbumMode, showAlbumCleanupSheet,…)`）。但用户实际路径是**从隔离区页/四清单页做动作后 back 返回图库**——`isAlbumMode` 一直是 true 没变 ⇒ LaunchedEffect **不重跑** ⇒ 瓦片读到的 `quarantineCount/coverPath` 是动作前的旧值；且动作收尾只 `QuarantineListCache.invalidate()`（清共享缓存），**没人重新拉数据写回瓦片 state**。
+**修 ×2（`DeckScreen.kt` + `QuarantineScreen.kt`）**：
+1. **图库 tab 挂 lifecycle ON_RESUME 刷新**（DisposableEffect + LifecycleEventObserver，keys=isAlbumMode/showAlbumCleanupSheet）：任何子页面返回、切回前台，图库 tab 可见即 `refreshQuarantineCount()` + `autoScanIfNeeded()`（后者管另外三行 NAS 独有/手机独有/大小不同——它们的计数封面来自 stickyBacklog 只有重扫才更新；autoScanIfNeeded 自带间隔节流，刚扫过只摆缓存不联网）。成本：job 防重入 + QuarantineListCache 30s 缓存，频繁 RESUME 不会连打网络；隔离区页动作后缓存已被 invalidate ⇒ 回图库必然真扫。
+2. **QuarantineScreen 动作收尾桥接**（`LaunchedEffect(vm.lastActionMessage, vm.restoredCount)`）：批量还原/删除完成（lastActionMessage 变化）或单项还原（restoredCount 变化）⇒ 直接 `nasVm.refreshQuarantineCount()` + `nasVm.autoScanIfNeeded()`——不等到返回图库，动作当页就刷。nasVm 同 Application 作用域 viewModel 拿到同一实例。
+**边界说明**：还原会改变 NAS 独有行的数据——动作收尾的 autoScanIfNeeded 覆盖；手机独有行的手机侧计数随重扫对齐。隔离区灰封面（r457 留尾）是另一问题（封面排序链已核一致：repository month→path 即页内序），灰=缩略图加载失败另查。
+**真机验证欠账**：动作后刷新链（还原/删除几张 → 回图库看四瓦片）涉及真实数据操作，自动化不碰——**留用户日常验证**：整理几张回图库 tab，四行计数/封面应即时跟着变。
+
 ## ✅ r480 本轮（2026-11-13 早 07:4x–08:0x，**用户报障：查看器详情抽屉下滑不关、穿透触发归类 · 出货 360/0.55.12 真机已装全链路复验 ✓**）
 
 **当前真相源（当场重量）**：`versionCode = 360` / `0.55.12-liangqing`；GATE **1048/0/0/8**；dex 最高 **222**（红线 PASS）；APK `两清-r480-详情抽屉下滑关闭-0.55.12.apk`（69,733,829 B / md5 `c0b1e76cdf01251ce86a8d5ae4375bde`）；**真机已装 0.55.12 并全链路复验通过**。**本段以下轮次均为历史快照。**
@@ -1267,6 +1279,7 @@ unzip -o app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /tmp/dexdum
 
 | # | 事项 | 说明 / 前置条件 |
 |---|---|---|
+| **R481 ✅（用户报障）** | **NAS 四瓦片动作后不自动更新（r459 没改全）** | ✅ **r481**：r459 只接「扫描收尾+进入图库 tab」两个触发点，从隔离区页/清单页动作后 back 返回时 isAlbumMode 没变 ⇒ 不重跑；动作收尾只 invalidate 缓存没人重拉瓦片 state；修=图库 tab **ON_RESUME 刷新**（refreshQuarantineCount+autoScanIfNeeded 节流）+ QuarantineScreen 动作收尾桥接（lastActionMessage/restoredCount 变化即刷）；**出货 361/0.55.13**（GATE 1048/0/0/8、dex 222 红线 PASS）真机已装；动作后刷新链留用户日常验证（涉及真实数据操作自动化不碰） |
 | **R480 ✅（用户报障）** | **查看器详情抽屉下滑不关、穿透触发归类** | ✅ **r480**：`MediaInfoSheet` 纯 Column 浮层无下滑关闭 + r181 处置手势（Initial pass 无条件累计不查 consumed）抽屉展开时仍监听 ⇒ 下滑穿透 onClassifyImage（「变成整理照片了」）；最终修 ×4=处置手势**循环内直读 infoExpanded**（硬闸）+ 抽屉根手势 Initial pass（滚到顶+向下=跟手关闭，240px 阈值回弹，任意位置可关）+ 照片页/远端页 onTap 直读 infoExpanded（单击=关抽屉）+ 根部黑区 tap 手势抽屉展开时整个不注册；**⚠️ 手势教训 ×3**：Initial pass 祖先对子孙 Main 绝对抢占 / detectTapGestures 不查 consumed（父子 tap 全触发）/ compileDebugKotlin 后 install 是旧包（测前必 assembleDebug）；**出货 360/0.55.12**（GATE 1048/0/0/8、dex 222 红线 PASS）**真机已装并全链路复验 ✓**（下拖关抽屉无归类/点照片只关抽屉）；359/0.55.11 作废跳过 |
 | **R479 ✅（真机验收轮）** | **出货级崩溃修复 + 352 批次 18 项真机验收** | ✅ **r479**：真机在线跑 VERIFY-352 清单，第一项就抓到**点 NAS 清单四瓦片进集合页即闪退**（`Recording currently in progress`）——根因=`MediaBrowser` 调用方 modifier **三处复用**，r458 起 modifier 带 `recordBackdrop` ⇒ 同一 GraphicsLayer 嵌套录制（347~356 全带雷，与玻璃库旧案自引用循环同源）；修=modifier 单点透传 + `recordBackdrop` ThreadLocal 重入守卫；**出货 357/0.55.9**（GATE 1048/0/0/8、dex 222、红线 PASS），**真机已装**。验收 #1-5/7-9/12-14/16 ✅（#2 筛选面板真玻璃最佳实证；闪变复核干净；滑块极值可达已还原 50）；#6/#17/#18 留日常，#11 代码侧已钉；**主题模式=跟随系统（r426 留尾闭环）**。详 `docs/VERIFY-352.md` 验收结果表 |
 | **R457/R459 ✅（用户报障 ×2）** | **NAS 缩略图闪变 + 四瓦片封面不更新** | ✅ **r457**：隔离区/NAS 四格瓦片缩略图「上半张+下半黑」闪变修复（loadImageThumbnail 两级加载撤除 → 单级完整图，对齐 NasDeckCard 先例；**真机验证**：隔离区 2654 项快速 fling 无闪变 ✓）+ r459 四瓦片封面自动更新（根因=refreshQuarantineCount 唯一调用点带条件，图库 tab 长驻同步后永不更新 → VM 扫描收尾自动刷新）；**待定位**：隔离区瓦片灰封面（firstOrNull 与页内第一格不同图，疑排序缓存时点）；出货 347/0.54.99 → 349/0.55.1 |

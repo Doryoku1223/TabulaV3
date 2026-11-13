@@ -356,6 +356,30 @@ fun DeckScreen(
         if (isAlbumMode || showAlbumCleanupSheet) nasViewModel.refreshQuarantineCount()
     }
 
+    // r481（用户报障「四瓦片缩略图不自动更新，之前没改到」）：上面那个 LaunchedEffect 只在
+    // **进入**图库 tab 时跑——从隔离区页/四清单页/查看器返回时 isAlbumMode 一直是 true，
+    // 它不重跑，瓦片读到的 quarantineCount/coverPath 就是动作前的旧值。改为挂在 lifecycle
+    // ON_RESUME 上：任何子页面返回、切回前台，只要图库 tab 可见就刷新一次。成本可控：
+    // refreshQuarantineCount 自带 job 防重入 + QuarantineListCache 30s 缓存，频繁 RESUME
+    // 也不会连打网络；隔离区页动作后缓存已被 invalidate，回到图库必然真扫。
+    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner, isAlbumMode, showAlbumCleanupSheet) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME &&
+                (isAlbumMode || showAlbumCleanupSheet)
+            ) {
+                nasViewModel.refreshQuarantineCount()
+                // r481：四瓦片里另外三行（NAS 独有/手机独有/大小不同）的计数与封面来自
+                // stickyBacklog，只有重扫才更新——清单页里的动作（隔离/软删/对齐）完成后
+                // 返回图库，这里补一次节流重扫：autoScanIfNeeded 自带间隔节流，刚扫过就
+                // 只摆缓存不联网；动作后的缓存若已被作废则会真扫。
+                nasViewModel.autoScanIfNeeded()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     // NAS 清单段头的说明文字：上次扫描/对齐时间。今天只写时刻，更早带日期。
     // （格式化规则已抽成纯函数 nasSyncNote，r134，带单测。）
     // r167 拆开下拉刷新后，NAS 是后台扫的 —— 扫描期间明确写「扫描中…」，
