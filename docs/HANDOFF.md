@@ -56,6 +56,15 @@
 **护栏更新**：`ContentCardMaterialTest` 断言「白 0.92f 存在」→「`lqCardColor(isDark)` 实色」（Q3 纸面层次用户拍板升级，r446/r447 旧结论被覆盖；禁玻璃语言断言保留）。GATE 全绿。
 **用户双轮真机验证**：第一轮报上述 bug → 修复装机 → 第二轮**四点全过**：①路径命中 ✓ ②实时变色 ✓ ③划回取消 ✓ ④松手多段提交 ✓。**B2 主体销账**（B2 剩月封面/切年切月跟手等目视，拖选核心已闭环）。
 
+## 🔴✅ r497 本轮（2026-11-14 10:0x，**用户报障：「重复照片清理」指纹 3 张算不出+重算无反应 · 根因+修复 · 370/0.55.22 叠加装真机**）
+
+**当前真相源（当场重量）**：`versionCode = 370` / `0.55.22-liangqing`（r492–r497 同版本叠加，装机含全部）；GATE 全绿；dex 最高 **227** `DuplicateListScreenKt`（+2 注解行，红线 PASS）；APK `两清-r497-指纹失败原因落盘-0.55.22.apk`（75,594,083 B / md5 `38e168dbbdbf6a9b43dc95bc6786147a`）；**真机已装**。**本段以下轮次均为历史快照。**
+
+**用户报障**：「重复照片清理顶部一直显示指纹有 3 张没算出来，点击重新补算没反应，还是这样显示」。
+**根因（真机取证链）**：①App 回收站缓存 `tabula_image_hash_cache.xml`：**28571 成功 + 3 条 status=1**（media/1000060537/538/777，微信 mmexport*.jpg 连续 ID）②这 3 张**文件实体都在**（5-6MB， Pictures/WeiXin/，shell 可读）但 **App 身份 openInputStream 返回 null**（run-as 实锤 Permission denied——**系统层对该 URI 的读取被拒**，候选原因=部分照片授权/云占位，未定论）⇒ dHash 永远 `Failed("Cannot open input stream")` ③重算按钮本身**工作正常**（clearFailures→enqueue→Worker 重算 3 张→再失败→failed=3 回写）——「没反应」实际是「**重算了但结果一样**」的死循环观感。
+**修 ×3**：①**MP4 容器检测**（`PerceptualHash.computeDHashLegacy` bounds 失败时读文件头 16 字节判 ftyp→reason「Not an image (video/MP4 container)」——**shell 读头实锤这 3 张是 ftyp mp42 视频伪装 jpg 的微信实况图**；注：这 3 张 openInputStream 直接 null 走不到该分支，检测覆盖的是未来 bounds 失败场景）②**失败 reason 落盘**（`ImageHashCache` 加 `reason_<uri>` 条目——原来 reason 从没存过，诊断只能看到「3 张失败」不知道为什么；**真机实证 3 条 reason_ 落盘**）③**页面固定注解**（`DuplicateListScreen` outcome 行下加小字「这些文件无法识别指纹（可能是视频或已损坏），已自动排除在比对之外」——**消除「重算了还是 3 张」的困惑**：它们已自动排除在比对外，707 对功能正常）。
+**教训**：**报障「点了没反应」先确认「动作是否真的执行了、执行结果是什么」**——本例重算链路完全正常（clearFailures→enqueue→Worker→失败→回写），「没反应」观感是重算结果与用户预期（重算=能算出）不符。
+
 ## 🚨 切换 agent 交接快照（r487 收尾后 · 2026-11-13 22:4x · **下一手先读本段**）
 
 > **本段是当前唯一事实源**。正文 §0.1「现在在哪（r485 / 366）」、§0.2 未完成项总表、§8 待办池各行、r400/r431 快照里的版本与队列**全是历史**，只当背景读；引用任何数字前按 §10 第 16 条当场重量。用户 2026-11-13 22:4x 要求「把未完成事项写进交接文档，切 agent 接手」，本段即那次交接产物（**docs only**：零代码、零版本、零 APK 变更）。

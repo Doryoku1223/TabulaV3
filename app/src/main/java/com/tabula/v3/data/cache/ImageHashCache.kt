@@ -21,6 +21,7 @@ class ImageHashCache(context: Context) {
         private const val PREFS_NAME = "tabula_image_hash_cache"
         private const val PREFIX_HASH = "hash_"
         private const val PREFIX_STATUS = "status_"
+        private const val PREFIX_REASON = "reason_"
         /** r242 / G18：缓存格式版本，用来让「旧版本算失败且被永久钉死」的记录整体失效。 */
         private const val KEY_VERSION = "__cache_version__"
         private const val VERSION_INITIAL = 1
@@ -216,6 +217,9 @@ class ImageHashCache(context: Context) {
                 is PerceptualHash.HashResult.Failed -> {
                     editor.putLong(hashKey, NO_HASH_MARKER)
                     editor.putInt(statusKey, STATUS_FAILED)
+                    // r497：失败原因落盘（原来 reason 从没存过，诊断只能看到「3 张失败」
+                    // 却不知道为什么——真机实锤 3 张是 MP4 伪装 jpg）。
+                    editor.putString("$PREFIX_REASON$imageKey", result.reason)
                 }
             }
         }

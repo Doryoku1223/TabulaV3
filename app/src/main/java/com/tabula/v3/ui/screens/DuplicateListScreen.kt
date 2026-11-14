@@ -404,6 +404,9 @@ fun DuplicateListScreen(
 
             // r264：补算没在跑、但上一轮有指纹算不出来时，把结果和原因摊在这一行。
             // 之前这种状态完全安静：整库指纹失败与「确实没有相似照片」看起来一模一样。
+            // r497：failed > 0 时补一句固定注解——算不出的文件（真机实锤 3 张是 MP4 伪装 jpg 的
+            // 微信「实况图」）**已经自动排除在重复比对之外**，点「重新补算」也不会让这行消失，
+            // 消除「重算了还是 3 张」的困惑（真机 logcat：dHash failed Cannot open input stream）。
             val outcome = HashBackfillPolicy.outcomeText(
                 backfill.computed,
                 backfill.failed
@@ -416,14 +419,25 @@ fun DuplicateListScreen(
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = outcome,
-                        color = colors.secondaryText,
-                        fontSize = LqFont.Caption,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = outcome,
+                            color = colors.secondaryText,
+                            fontSize = LqFont.Caption,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        // r497：算不出的文件**已经自动排除在重复比对之外**（重复比对比对的
+                        // 是有指纹的照片），且这类文件（真机实锤=MP4 伪装 jpg 的微信实况图）
+                        // 重算永远失败——固定注解说清这两件事，消除「点了重算还是 3 张」的困惑。
+                        Text(
+                            text = "这些文件无法识别指纹（可能是视频或已损坏），已自动排除在比对之外",
+                            color = colors.secondaryText.copy(alpha = 0.7f),
+                            fontSize = LqFont.Micro,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                     Text(
                         text = "重新补算",
                         color = accentColor,

@@ -84,7 +84,20 @@ object PerceptualHash {
                 } ?: return@withContext HashResult.Failed("Cannot open input stream")
                 
                 if (options.outWidth <= 0 || options.outHeight <= 0) {
-                    return@withContext HashResult.Failed("Invalid image dimensions")
+                    // r497：bounds 解码失败时读文件头 16 字节判容器——微信导出的「实况图」
+                    // 有相当一部分是 **MP4 视频伪装成 .jpg**（ftyp mp42），BitmapFactory/ImageDecoder
+                    // 对它永远失败。真机实锤 3 张（mmexport*.jpg，5-6MB，shell 读头=ftyp mp42），
+                    // reason 从「Cannot open input stream」升级成可读的「视频容器」，诊断一眼定位。
+                    val isVideoContainer = runCatching {
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            val head = ByteArray(16)
+                            val n = input.read(head)
+                            n >= 12 && String(head, 4, 4, Charsets.US_ASCII).startsWith("ftyp")
+                        } ?: false
+                    }.getOrDefault(false)
+                    val why = if (isVideoContainer) "Not an image (video/MP4 container)"
+                    else "Invalid image dimensions"
+                    return@withContext HashResult.Failed(why)
                 }
                 
                 // Step 3: 计算合适的 inSampleSize（目标：宽或高接近 64px）
