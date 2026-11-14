@@ -47,9 +47,9 @@ class ContentCardMaterialTest {
             !s.contains("drawRoundRect")
         )
         assertTrue(
-            "内容层卡片应使用近实色填充（白 0.92）——iOS 分组列表的底接近实色，" +
-                "半透明会让渐变底透上来、显得发灰",
-            s.contains("0.92f")
+            "内容层卡片应使用**完全实色**纸面（lqCardColor 实色，r495 Q3 纸面层次用户拍板）——" +
+                "原「近实色 0.92」仍有 8% 透出让流动底发灰，Q3 语义=内容层彻底不透",
+            s.contains("lqCardColor(isDark)")
         )
     }
 

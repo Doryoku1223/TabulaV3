@@ -176,10 +176,23 @@ fun MonthDrilldownPicker(
         )
     }
 
-    fun dragDays(y: Int, m: Int, lo: Int, hi: Int) {
-        // 拖选 = 该月所有段重设为这一段（与确认原型一致）
+    fun dragDays(y: Int, m: Int, days: Set<Int>) {
+        // r495b（B2 用户报障）：拖选改成**手势路径命中**——选中集合是非连续的日期集，
+        // 按排序拆成连续段（相邻日合并）后与既有段 normalize 合并。
+        // 原「起点-终点整段」会把折线手势没划到的中间日期全选上。
+        if (days.isEmpty()) return
+        val sorted = days.sorted()
+        val segs = mutableListOf<Pair<Int, Int>>()
+        var lo = sorted.first(); var hi = lo
+        for (d in sorted.drop(1)) {
+            if (d == hi + 1) hi = d else { segs += lo to hi; lo = d; hi = d }
+        }
+        segs += lo to hi
         onPeriodsChange(
-            TimePeriod.normalize(periods.filterNot { it.year == y && it.month == m } + TimePeriod.days(y, m, lo, hi))
+            TimePeriod.normalize(
+                periods.filterNot { it.year == y && it.month == m } +
+                    segs.map { TimePeriod.days(y, m, it.first, it.second) }
+            )
         )
     }
 
@@ -421,7 +434,7 @@ fun MonthDrilldownPicker(
                             secondaryTextColor = secondaryTextColor,
                             periods = periods,
                             onTapDay = { day -> tapDay(y, m, day) },
-                            onDragDays = { lo, hi -> dragDays(y, m, lo, hi) }
+                            onDragDays = { y, m, days -> dragDays(y, m, days) }
                         )
                     }
                 }
@@ -443,7 +456,7 @@ private fun CalendarDayGrid(
     secondaryTextColor: Color,
     periods: List<TimePeriod>,
     onTapDay: (Int) -> Unit,
-    onDragDays: (Int, Int) -> Unit
+    onDragDays: (Int, Int, Set<Int>) -> Unit
 ) {
     val context = LocalContext.current
     val total = TimePeriod.daysInMonth(year, month)
@@ -451,8 +464,13 @@ private fun CalendarDayGrid(
         Calendar.getInstance().apply { clear(); set(year, month - 1, 1) }.get(Calendar.DAY_OF_WEEK) - 1
     }
     var gridPx by remember { mutableStateOf(IntSize.Zero) }
+    // r495b（B2 用户报障）：拖选从「起点-终点整段」改成**手势路径命中**——
+    // 手指划过哪些格选哪些格（划回=撤销，r293 同款路径语义，复用 DragSelectPathState），
+    // 拖动中实时变色预览，松手按选中集合拆成连续段提交。原实现只取首尾 lo..hi，
+    // 折线/U 形手势会把没划到的中间日期全选上。
     var dragStart by remember { mutableStateOf<Int?>(null) }
-    var dragCur by remember { mutableStateOf<Int?>(null) }
+    var dragSelected by remember { mutableStateOf(emptySet<Int>()) }
+    val dragPath = remember { com.tabula.v3.ui.util.DragSelectPathState() }
 
     fun dayAt(position: androidx.compose.ui.geometry.Offset, size: IntSize): Int? {
         if (size.width <= 0 || size.height <= 0) return null
@@ -488,20 +506,34 @@ private fun CalendarDayGrid(
                 .pointerInput(days, periods) {
                     detectDragGesturesAfterLongPress(
                         onDragStart = { pos ->
-                            dragStart = dayAt(pos, gridPx)
-                            dragCur = dragStart
+                            val d = dayAt(pos, gridPx)
+                            dragStart = d
+                            dragSelected = emptySet()
+                            dragPath.begin(emptySet())
+                            if (d != null) {
+                                dragPath.apply(d.toString())
+                                dragSelected = setOf(d)
+                            }
                         },
                         onDrag = { change, _ ->
                             change.consume()
-                            dayAt(change.position, gridPx)?.let { dragCur = it }
+                            dayAt(change.position, gridPx)?.let { d ->
+                                val delta = dragPath.apply(d.toString())
+                                if (delta.changed) {
+                                    dragSelected = dragSelected + delta.added.mapNotNull { it.toIntOrNull() } -
+                                        delta.removed.mapNotNull { it.toIntOrNull() }
+                                }
+                            }
                         },
                         onDragEnd = {
-                            val lo = listOfNotNull(dragStart, dragCur).minOrNull()
-                            val hi = listOfNotNull(dragStart, dragCur).maxOrNull()
-                            if (lo != null && hi != null) onDragDays(lo, hi)
-                            dragStart = null; dragCur = null
+                            if (dragSelected.isNotEmpty()) onDragDays(year, month, dragSelected)
+                            dragStart = null; dragSelected = emptySet()
+                            dragPath.begin(emptySet())
                         },
-                        onDragCancel = { dragStart = null; dragCur = null }
+                        onDragCancel = {
+                            dragStart = null; dragSelected = emptySet()
+                            dragPath.begin(emptySet())
+                        }
                     )
                 },
             verticalArrangement = Arrangement.spacedBy(3.dp)
@@ -514,7 +546,7 @@ private fun CalendarDayGrid(
                             Box(Modifier.weight(1f).height(58.dp))
                         } else {
                             val dAgg = days[d]
-                            val inRange = periodAt(d) != null
+                            val inRange = periodAt(d) != null || d in dragSelected
                             val heat = dAgg?.let { a ->
                                 val t = (a.count / 22f).coerceIn(0f, 1f)
                                 accentColor.copy(alpha = 0.10f + t * 0.30f)
