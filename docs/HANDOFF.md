@@ -9,7 +9,7 @@
 | 项 | 值 |
 |---|---|
 | 版本 | `versionCode = 368` / `0.55.20-liangqing` |
-| 门禁 | GATE **1083/0/0/8**（本次 `testDebugUnitTest` 重跑全绿）；dex 18 个、最高 **222** `DeckGalleryGridKt`（`AlbumViewScreenKt` 213 / `DeckScreenKt` 209 / `CollectionScreenKt` 205），红线 **PASS** |
+| 门禁 | GATE **1083/0/0/8**（r491 改动后 `testDebugUnitTest` 重跑全绿）；dex 18 个、最高 **222** `DeckGalleryGridKt`（`AlbumViewScreenKt` 213 / `DeckScreenKt` 209 / `CollectionScreenKt` 205），红线 **PASS** |
 | 产物 | `两清-r487-胶囊统一与幽灵条目清理-0.55.20.apk`，**72,849,307 B / md5 `98d7fad92c4cad41061014af63df5bfd`** |
 | HEAD / 工作区 | `12a0f73`，`git status` 干净；**无半成品、无改到一半的重构**；spec 到 **487**（本次 +488 docs） |
 | 真机 | Xiaomi 14 / HyperOS 3.0 / Android 16 / 1200×2670 / 480dpi，已装 **368**；App 内 `theme_mode=LIGHT`、`liquid_glass_lab_enabled=true`、`liquid_glass_intensity=50`；系统夜色 `no`。无线调试 `192.168.6.189:45297`（**端口会变，先 `adb mdns services` / `adb devices` 现取；连接与取证放同一命令块**） |
@@ -33,6 +33,13 @@ P0-2（磨砂底 A/B 像素量测）未做，留待下一轮。
 - **浅 0.67**：深字清晰可读、背后内容轮廓适度透出（顶部文字轮廓隐约可辨、右侧深色块明暗可见）——合格。
 - **深 0.59**：白字清晰可读、烟熏底明暗走向透出（左侧深色块+文字轮廓隐约）——合格。
 - **结论：两态均满足判据（胶囊内无背后可读文字、仍透出背后色块明暗），0.67/0.59 维持不改，无拍板项。** 现场已还原（主题浅色，与交接快照一致）。
+
+#### **P1-2 ✅ 实现完成（2026-11-14 09:0x，用户拍板 A「自动续做」· 代码落地 + 模拟器链路验证）**
+
+实现（`NasSyncViewModel.kt` + `NasIsolationFeedback.kt`）：① `cleanBacklog` 缓存态被拒时**记意图**（`pendingAutoIsolate=selectedNasIdentities`，key=displayName@size 跨扫描稳定）+ 新文案 `NO_PROPOSAL_QUEUED`（「已记下你选的这些项，重新对齐完成后会自动继续，不用再点一次」）；② 扫描成功收尾（state=Planned）核对——身份仍在 fresh backlog 的 nasOnly 里 ⇒ **自动 `cleanBacklog(stillThere)`**，不在的丢弃留日志（`LqAutoResume`）。
+**模拟器链路验证**：缓存态（上次扫描 NetError 熔断）多选 1 项点隔离 → **QUEUED 文案实锤截图**（「已记下你选的这些项…」）→ 点「重新扫描并预览」→ 扫描成功 → **`LqAutoResume resumed=1 skipped=0` 实锤**（cleanBacklog 被自动调用）。
+**⚠️ mock 环境限制（非缺陷）**：续做被**匹配率熔断**拦下（模拟器手机清单 2572 vs NAS 228 零交集 ⇒ 匹配率 0% ⇒ SCALE_CIRCUIT_BREAKER ⇒ canCleanUp=false，安全闸正确行为；宫格不摘项符合 r486「失败不摘项」）。**真机匹配率高，续做会正常执行 MOVE**——端到端 MOVE 完成留真机日常验证（用户点一次即可观察）。
+**P1-3 ✅ 销账（查证无需改动）**：隔离失败字符串已含 HTTP 码——`SyncExecutor.quarantine` 构造 `"$source -> $dest : ${outcome.lastError}"`，lastError=`HTTP ${code}`（WebDavNasClient），r487 重构后已带码，handoff 该条过时。
 
 ### 未完成事项总表（**一轮一件，别塞进一轮**；涉及观感一律先出选择题 + 效果图等拍板）
 

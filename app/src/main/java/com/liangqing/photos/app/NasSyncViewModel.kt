@@ -779,6 +779,26 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
             // 图库 tab 长驻时同步完封面永不更新。扫描本身就是网络操作，多一个
             // 隔离区 PROPFIND 可接受；失败静默（refreshQuarantineCount 自带重试）。
             refreshQuarantineCount()
+            // r491（P1-2 用户拍板 A）：缓存态被拒的隔离意图——本轮扫描成功收尾
+            //（state=Planned、stickyBacklog 已更新）才核对续做；失败轮保留意图等下次。
+            // 身份仍在 NAS 独有清单里才自动执行，不在的丢弃并留日志（多半已被别的入口处理过）。
+            val pending = pendingAutoIsolate
+            if (pending != null && state is SyncUiState.Planned) {
+                pendingAutoIsolate = null
+                val backlogNow = stickyBacklog
+                val stillThere = pending.filter { key ->
+                    backlogNow?.nasOnly?.any { it.identity.key == key } == true
+                }
+                if (stillThere.isNotEmpty()) {
+                    android.util.Log.i(
+                        "LqAutoResume",
+                        "resumed=${stillThere.size} skipped=${pending.size - stillThere.size}"
+                    )
+                    cleanBacklog(stillThere.toSet())
+                } else {
+                    android.util.Log.i("LqAutoResume", "dropped=${pending.size} (not in fresh backlog)")
+                }
+            }
         }
     }
 
@@ -911,9 +931,16 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         }
         val proposal = proposed
         if (proposal == null) {
+            // r491（P1-2 用户拍板 A）：缓存态点了隔离——**记下意图**，扫描完成后自动续做，
+            // 不让用户再点一次。勾中的身份 key（displayName@size）跨扫描稳定，可直接比对。
             // requireProposal() 会把状态切成 Failed（保留上一份预览），这里补一句用户能看见的原因。
+            if (selectedNasIdentities.isNotEmpty()) pendingAutoIsolate = selectedNasIdentities
             state = failedState(NasIsolationFeedback.NO_PROPOSAL)
-            reject(NasIsolationFeedback.NO_PROPOSAL); return
+            reject(
+                if (pendingAutoIsolate != null) NasIsolationFeedback.NO_PROPOSAL_QUEUED
+                else NasIsolationFeedback.NO_PROPOSAL
+            )
+            return
         }
         val root = activeRoot ?: run { reject(NasIsolationFeedback.NO_ROOT); return }
         if (!proposal.backlog.canCleanUp) {
@@ -1111,6 +1138,13 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
 
     var pruneProgress: PruneProgress by mutableStateOf(PruneProgress())
         private set
+
+    /**
+     * r491（P1-2 用户拍板 A）：缓存态点了隔离但被拒时记下的身份意图。
+     * 扫描成功收尾后核对——身份仍在 NAS 独有清单里就自动续做（[cleanBacklog]），
+     * 已经不在（被别的入口处理过）就丢弃并留日志。空 = 没有待续做的意图。
+     */
+    private var pendingAutoIsolate: Set<String>? = null
 
     /**
      * r487：核对并清理「NAS 上已不存在」的幽灵条目。
