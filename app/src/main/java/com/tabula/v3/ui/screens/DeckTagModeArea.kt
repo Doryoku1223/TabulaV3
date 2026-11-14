@@ -166,7 +166,8 @@ internal fun DeckTagModeArea(
                         tagPositions[index] = tagPosition
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    tagsPerRow = tagsPerRow
+                    tagsPerRow = tagsPerRow,
+                    backdropLayer = backdropLayer
                 )
             }
         }

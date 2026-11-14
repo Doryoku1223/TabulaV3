@@ -24,6 +24,16 @@
 **现场还原**：实验室标签收纳=**下滑自动选择**（用户原设置 ✓）、HDR 标识 on ✓（过程中误关已还原）、滑块 51 ✓。
 **下一处候选（P2-3 余下）**：`GlassBottomSheet`×2 / `AlbumDropTarget` / `AlbumDialogs`（AlbumDialogs 与 r400「确认框不接玻璃」拍板的关系需先确认——r483 拍板含它 vs r400 拍板相反，**建议问用户**）/ `SwipeableViewerOverlay` 部分手写段。
 
+## 🔴✅ r494 本轮（2026-11-14 09:3x，**P2-3 第二处：AlbumDropTarget 拖选目标真玻璃 · 369/0.55.21（未抬版叠加）真机已装**）
+
+**当前真相源（当场重量）**：`versionCode = 369` / `0.55.21-liangqing`（r492→r493→r494 同版本号叠加，**装机包含全部**）；GATE 全绿；dex 最高 **225** 红线 PASS；APK `两清-r493-AlbumDropTarget真玻璃-0.55.21.apk`（72,865,219 B / md5 `f656a050648a29f333fe92f7fcce5414`）；**真机已装**。**本段以下轮次均为历史快照。**
+
+**改动（P2-3 第二处）**：`AlbumDropTarget.kt`——**真正的 chip 组件是 `DropTargetChip`**（227 行起，AlbumDropTarget 是行布局容器）——`DropTargetChip` 加 `backdropLayer` 参数 + **早退真玻璃分支**（与 FixedTagChip 同构：glassDockTokens/glassLegibilityColor 全 token）。**语义区分**：**未选中** chip 走真玻璃；**选中** chip 保持实色反底强调（fillColor 反色 0.80/0.85，与图库 chips 选中语义同口径）。链路：`deckCardBackdrop` → DeckContent → DeckTagModeArea → `AlbumDropTarget`（容器转发）→ 两处 `DropTargetChip`。
+**验证**：编译 ✓ + dex 225 PASS ✓ + 同构复用 FixedTagChip 已目视构件；**滑动归类场景的真机目视未做**（滑动会触发用户照片归类，红线不碰；滑动中抓帧时序抖动大）——**留用户日常体感**。
+**GlassBottomSheet ×2 决策**：**跳过不改**——ModalBottomSheet `skipPartiallyExpanded=true` 全开、背后页面露出少、需给设置页新挂 recordBackdrop，**收益/成本比不划算**（现状 0.92 不透明底可读性稳定）。
+**⚠️ 待用户拍板（P2-3 冲突）**：**AlbumDialogs**——r483 拍板「八处含 AlbumDialogs」vs r400 拍板「确认框不接玻璃（LqConfirmDialog 一律）」**相反**；建议维持 r400（确认框保持不透明），**等你确认**。
+**P1-3 ✅ 补记**：本轮同时确认失败字符串已含 HTTP 码（`SyncExecutor` `source → dest : lastError`）。
+
 ## 🚨 切换 agent 交接快照（r487 收尾后 · 2026-11-13 22:4x · **下一手先读本段**）
 
 > **本段是当前唯一事实源**。正文 §0.1「现在在哪（r485 / 366）」、§0.2 未完成项总表、§8 待办池各行、r400/r431 快照里的版本与队列**全是历史**，只当背景读；引用任何数字前按 §10 第 16 条当场重量。用户 2026-11-13 22:4x 要求「把未完成事项写进交接文档，切 agent 接手」，本段即那次交接产物（**docs only**：零代码、零版本、零 APK 变更）。

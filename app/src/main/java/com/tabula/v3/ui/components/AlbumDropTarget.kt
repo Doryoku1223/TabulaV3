@@ -73,7 +73,9 @@ fun AlbumDropTarget(
     alreadyInAlbumIds: Set<String> = emptySet(),
     onTagPositionChanged: ((Int, TagPosition) -> Unit)? = null,
     modifier: Modifier = Modifier,
-    tagsPerRow: Int = TAGS_PER_ROW
+    tagsPerRow: Int = TAGS_PER_ROW,
+    /** r493（P2-3 用户拍板 A）：真 backdrop 玻璃采样层；null = 维持 AdaptiveGlass 手写版（仅未选中 chip 生效，选中保持实色强调）。 */
+    backdropLayer: androidx.compose.ui.graphics.layer.GraphicsLayer? = null
 ) {
     val isDarkTheme = LocalIsDarkTheme.current
     val verticalScrollState = rememberScrollState()
@@ -179,7 +181,8 @@ fun AlbumDropTarget(
                                 isCreateNew = true,
                                 onPositioned = { coordinates ->
                                     onTagPositionChanged?.invoke(globalIndex, coordinates)
-                                }
+                                },
+                                backdropLayer = backdropLayer
                             )
                         } else {
                             // 相册标签
@@ -194,7 +197,8 @@ fun AlbumDropTarget(
                                     textColor = album.textColor,
                                     onPositioned = { coordinates ->
                                         onTagPositionChanged?.invoke(globalIndex, coordinates)
-                                    }
+                                    },
+                                    backdropLayer = backdropLayer
                                 )
                             }
                         }
@@ -229,12 +233,16 @@ private fun DropTargetChip(
     alreadyIn: Boolean = false,
     backgroundColor: Long? = null,  // 保留参数但不使用，保持接口兼容
     textColor: Long? = null,        // 保留参数但不使用，保持接口兼容
-    onPositioned: ((TagPosition) -> Unit)? = null
+    onPositioned: ((TagPosition) -> Unit)? = null,
+    /** r493（P2-3 用户拍板 A）：真 backdrop 玻璃采样层；null = 维持 AdaptiveGlass 手写版（仅未选中 chip 生效）。 */
+    backdropLayer: androidx.compose.ui.graphics.layer.GraphicsLayer? = null
 ) {
     val isDarkTheme = LocalIsDarkTheme.current
     
     // 缓存上一次的位置，只在位置真正变化时才触发回调，避免不必要的重组
     var lastBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    // r493：真玻璃总闸（glassLegibilityColor 同口径）。
+    val glassEnabled = com.tabula.v3.ui.components.LocalLiquidGlassEnabled.current
     
     // Glassmorphism 颜色配置
     // 填充颜色：选中时使用对比色（浅色模式用深色，深色模式用浅色）
@@ -261,6 +269,69 @@ private fun DropTargetChip(
     // 圆角
     val cornerRadius = 14.dp
     
+    // r493（P2-3 用户拍板 A）：**未选中** chip 走真 backdrop 玻璃（采样牌堆卡片录制层，
+    // 模糊折射随卡片内容变化 iOS 27 N8；磨砂底/亮暗边走 glassDockTokens）。
+    // **选中** chip 保持实色反底强调语义（fillColor 反色），与图库 chips 同口径。
+    if (backdropLayer != null && glassEnabled && !isSelected) {
+        val intensity = com.tabula.v3.ui.components.LocalLiquidGlassIntensity.current.coerceIn(0, 100) / 100f
+        val tokens = com.tabula.v3.ui.components.glassDockTokens(intensity, isDarkTheme)
+        val chipText = LqColor.primaryText(isDarkTheme)
+        com.tabula.v3.ui.components.liquidglass.BackdropGlassSurface(
+            layer = backdropLayer,
+            modifier = Modifier
+                .onGloballyPositioned { coordinates ->
+                    val currentBounds = coordinates.boundsInRoot()
+                    if (lastBounds == null || lastBounds != currentBounds) {
+                        lastBounds = currentBounds
+                        onPositioned?.invoke(
+                            TagPosition(
+                                coordinates = coordinates,
+                                updatedAt = android.os.SystemClock.uptimeMillis()
+                            )
+                        )
+                    }
+                },
+            shape = RoundedCornerShape(cornerRadius),
+            blurRadius = tokens.blurRadiusDp.dp,
+            tint = androidx.compose.ui.graphics.Color.White.copy(alpha = tokens.tintAlpha),
+            legibilityColor = com.tabula.v3.ui.components.glassLegibilityColor(intensity, isDarkTheme),
+            highlightBrush = Brush.verticalGradient(
+                colors = listOf(
+                    androidx.compose.ui.graphics.Color.White.copy(alpha = tokens.highlightTopAlpha),
+                    androidx.compose.ui.graphics.Color.White.copy(alpha = if (isDarkTheme) 0.02f else 0.08f)
+                )
+            ),
+            borderColor = androidx.compose.ui.graphics.Color.White.copy(alpha = tokens.brightEdgeAlpha),
+            borderWidth = 0.8.dp,
+            darkEdgeColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = tokens.darkEdgeAlpha),
+            darkEdgeWidth = 1.8.dp
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+            ) {
+                androidx.compose.material3.Text(
+                    text = text,
+                    color = chipText,
+                    fontSize = LqFont.Body,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    letterSpacing = 0.3.sp
+                )
+                if (alreadyIn) {
+                    Spacer(modifier = Modifier.width(4.dp))
+                    androidx.compose.material3.Icon(
+                        imageVector = androidx.compose.material.icons.Icons.Default.Check,
+                        contentDescription = "已在该图集",
+                        tint = chipText,
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
+            }
+        }
+        return
+    }
+
     // 使用 AdaptiveGlass 组件实现玻璃效果（自动适配液态玻璃/毛玻璃）
     AdaptiveGlass(
         modifier = Modifier
