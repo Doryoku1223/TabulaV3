@@ -58,7 +58,7 @@
 
 ## 🔴✅ r497 本轮（2026-11-14 10:0x，**用户报障：「重复照片清理」指纹 3 张算不出+重算无反应 · 根因+修复 · 370/0.55.22 叠加装真机**）
 
-**当前真相源（当场重量）**：`versionCode = 370` / `0.55.22-liangqing`（r492–r497 同版本叠加，装机含全部）；GATE 全绿；dex 最高 **227** `DuplicateListScreenKt`（+2 注解行，红线 PASS）；APK `两清-r497-指纹失败原因落盘-0.55.22.apk`（75,594,083 B / md5 `38e168dbbdbf6a9b43dc95bc6786147a`）；**真机已装**。**本段以下轮次均为历史快照。**
+**当前真相源（当场重量）**：`versionCode = 370` / `0.55.22-liangqing`（r492–r497 同版本叠加，装机含全部）；GATE 全绿；dex 最高 **227** `DuplicateListScreenKt`（+2 注解行，红线 PASS）；APK **`两清-r498-视频伪装jpg指纹-0.55.22.apk`**（75,594,083 B / md5 `fcbddb438195e0f425856047fe99b666`，aapt2 断言 370/0.55.22；**r497 包被本包取代**）；**真机已装 0.55.22**。**本段以下轮次均为历史快照。**
 
 **用户报障**：「重复照片清理顶部一直显示指纹有 3 张没算出来，点击重新补算没反应，还是这样显示」。
 **根因（真机取证链）**：①App 回收站缓存 `tabula_image_hash_cache.xml`：**28571 成功 + 3 条 status=1**（media/1000060537/538/777，微信 mmexport*.jpg 连续 ID）②这 3 张**文件实体都在**（5-6MB， Pictures/WeiXin/，shell 可读）但 **App 身份 openInputStream 返回 null**（run-as 实锤 Permission denied——**系统层对该 URI 的读取被拒**，候选原因=部分照片授权/云占位，未定论）⇒ dHash 永远 `Failed("Cannot open input stream")` ③重算按钮本身**工作正常**（clearFailures→enqueue→Worker 重算 3 张→再失败→failed=3 回写）——「没反应」实际是「**重算了但结果一样**」的死循环观感。
