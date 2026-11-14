@@ -65,6 +65,13 @@
 **修 ×3**：①**MP4 容器检测**（`PerceptualHash.computeDHashLegacy` bounds 失败时读文件头 16 字节判 ftyp→reason「Not an image (video/MP4 container)」——**shell 读头实锤这 3 张是 ftyp mp42 视频伪装 jpg 的微信实况图**；注：这 3 张 openInputStream 直接 null 走不到该分支，检测覆盖的是未来 bounds 失败场景）②**失败 reason 落盘**（`ImageHashCache` 加 `reason_<uri>` 条目——原来 reason 从没存过，诊断只能看到「3 张失败」不知道为什么；**真机实证 3 条 reason_ 落盘**）③**页面固定注解**（`DuplicateListScreen` outcome 行下加小字「这些文件无法识别指纹（可能是视频或已损坏），已自动排除在比对之外」——**消除「重算了还是 3 张」的困惑**：它们已自动排除在比对外，707 对功能正常）。
 **教训**：**报障「点了没反应」先确认「动作是否真的执行了、执行结果是什么」**——本例重算链路完全正常（clearFailures→enqueue→Worker→失败→回写），「没反应」观感是重算结果与用户预期（重算=能算出）不符。
 
+## 🔴✅ r498 本轮（2026-11-14 11:0x，**用户拍板「视频伪装 jpg 支持指纹」实施完成 · 视频帧兜底路径真机验证 ✓ · 370/0.55.22 叠加装**
+
+**当前真相源（当场重量）**：`versionCode = 370` / `0.55.22-liangqing`（r492–r498 同版本叠加，装机含全部）；GATE 全绿；dex 最高 **227** 红线 PASS；**真机已装**；**重复清理页「指纹有 3 张没算出来」提示已消失、707 对正常**。**本段以下轮次均为历史快照。**
+
+**实现（用户拍板「让这类视频伪装 jpg 支持指纹」）**：`PerceptualHash` 加**第三条计算路径 `computeDHashViaVideoFrame`**——两条图片解码路径都失败后走视频帧兜底：①`query(DATA)` 拿文件路径 → **File 直读头 16 字节确认 `ftyp` 容器**（App 运行时 File 直读 MediaStore 文件**实测可行**——`openInputStream` 返回 null 但 File 直读成功，绕过了权限怪区）②`MediaMetadataRetriever.setDataSource(path).getFrameAtTime(0)` 取首帧 ③首帧缩 9×8 走与图片**完全相同**的 `computeDHashFromBitmap`——hash 语义一致，缓存与比对无缝混用。非 MP4 容器原样报失败不吞诊断。
+**真机验证（铁证）**：清 3 条失败缓存 → 重启 → Worker 自动重算 → **`r498 video-frame dHash ok` ×3** → `backfill 3/3, written=3, failures=0` → 缓存 3 条 **status=0 + 真实 hash 值**（-8946720007034808305 等，非哨兵）→ **重复清理页「指纹有 3 张没算出来」提示消失、707 对正常**。三条微信实况图（MP4 伪装 jpg）正式纳入重复比对。
+
 ## 🚨 切换 agent 交接快照（r487 收尾后 · 2026-11-13 22:4x · **下一手先读本段**）
 
 > **本段是当前唯一事实源**。正文 §0.1「现在在哪（r485 / 366）」、§0.2 未完成项总表、§8 待办池各行、r400/r431 快照里的版本与队列**全是历史**，只当背景读；引用任何数字前按 §10 第 16 条当场重量。用户 2026-11-13 22:4x 要求「把未完成事项写进交接文档，切 agent 接手」，本段即那次交接产物（**docs only**：零代码、零版本、零 APK 变更）。

@@ -58,11 +58,21 @@ object PerceptualHash {
             // 并把两条路径的失败原因都打进 logcat，下一轮能直接定位。
             val fallback = computeDHashViaImageDecoder(context, uri)
             if (fallback is HashResult.Success) return@withContext fallback
+            // r498（用户拍板：视频伪装 jpg 支持指纹）：两条图片解码路径都失败时，
+            // 走**视频帧兜底**——微信导出的「实况图」有相当一部分是 MP4 伪装 .jpg
+            //（真机实锤 3 张 ftyp mp42），用 MediaMetadataRetriever 取首帧算 dHash，
+            // 与图片 hash 语义完全一致（同一份缓存、同一套比对）。
+            val videoFallback = computeDHashViaVideoFrame(context, uri)
+            if (videoFallback is HashResult.Success) {
+                android.util.Log.i("PerceptualHash", "r498 video-frame dHash ok for $uri")
+                return@withContext videoFallback
+            }
             val primaryReason = (primary as? HashResult.Failed)?.reason ?: "unknown"
             val fallbackReason = (fallback as? HashResult.Failed)?.reason ?: "unknown"
+            val videoReason = (videoFallback as? HashResult.Failed)?.reason ?: "unknown"
             android.util.Log.w(
                 "PerceptualHash",
-                "r242 dHash failed: bitmapFactory=$primaryReason / imageDecoder=$fallbackReason"
+                "r242 dHash failed: bitmapFactory=$primaryReason / imageDecoder=$fallbackReason / videoFrame=$videoReason"
             )
             primary
         }
@@ -191,6 +201,57 @@ object PerceptualHash {
                 throw e
             } catch (e: Exception) {
                 HashResult.Failed("ImageDecoder: ${e.message ?: "unknown"}")
+            }
+        }
+
+    /**
+     * r498：**视频帧兜底路径**——微信导出的「实况图」有相当一部分是 MP4 伪装 .jpg
+     *（ftyp mp42 容器），BitmapFactory/ImageDecoder 两条图片解码路径都失败，
+     * 甚至 `openInputStream` 在部分授权模型下会返回 null（真机 3 张实锤）。
+     * 改走 **File 直读**（App 持有媒体权限时对 MediaStore 管理的文件直读合法）：
+     * ① 读文件头 16 字节确认 `ftyp` 容器；② `MediaMetadataRetriever` 取首帧；
+     * ③ 首帧缩 9×8 走与图片完全相同的 `computeDHashFromBitmap` —— hash 语义一致，
+     * 缓存与比对无缝混用。不是 MP4 容器就原样报失败，不吞任何诊断信息。
+     */
+    private suspend fun computeDHashViaVideoFrame(context: Context, uri: Uri): HashResult =
+        withContext(Dispatchers.Default) {
+            try {
+                val dataPath = context.contentResolver.query(
+                    uri, arrayOf(android.provider.MediaStore.MediaColumns.DATA), null, null, null
+                )?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+                    ?: return@withContext HashResult.Failed("videoFrame: no DATA column")
+
+                val file = java.io.File(dataPath)
+                if (!file.exists() || file.length() == 0L) {
+                    return@withContext HashResult.Failed("videoFrame: file missing ($dataPath)")
+                }
+
+                val head = file.inputStream().use { inp ->
+                    val b = ByteArray(16)
+                    val n = inp.read(b)
+                    if (n >= 12) String(b, 4, 4, Charsets.US_ASCII) else ""
+                }
+                if (!head.startsWith("ftyp")) {
+                    return@withContext HashResult.Failed("videoFrame: not an MP4 container ($head)")
+                }
+
+                val retriever = android.media.MediaMetadataRetriever()
+                try {
+                    retriever.setDataSource(dataPath)
+                    val frame = retriever.getFrameAtTime(
+                        0L, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC
+                    ) ?: return@withContext HashResult.Failed("videoFrame: frame null")
+                    val scaled = try {
+                        Bitmap.createScaledBitmap(frame, 9, 8, true)
+                    } catch (e: Exception) {
+                        return@withContext HashResult.Failed("videoFrame scale failed: ${e.message}")
+                    }
+                    HashResult.Success(computeDHashFromBitmap(scaled))
+                } finally {
+                    retriever.release()
+                }
+            } catch (e: Exception) {
+                HashResult.Failed("videoFrame: ${e.message ?: e.javaClass.simpleName}")
             }
         }
 
