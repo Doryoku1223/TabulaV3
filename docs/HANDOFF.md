@@ -15,6 +15,15 @@
 
 **spec 492**。**下一手候选**：P2-2「纸面层次」Q3（**动前出选择题+效果图**）/ P2-3 八处手写玻璃改真玻璃（`GlassBottomSheet`×2/`FixedTagBar`/`AlbumDropTarget`/`AlbumDialogs`，每处装机实测）/ P1-1 大小不同页点验（需该清单非 0 项）/ P1-4 整理范围页四类封面目视。
 
+## 🔴✅ r493 本轮（2026-11-14 09:2x，**P2-3 第一处：FixedTagBar 标签条真玻璃 · 出货 369/0.55.21（未抬版，r492 代码延续）+ 真机目视 ✓**）
+
+**当前真相源（当场重量）**：`versionCode = 369` / `0.55.21-liangqing`（r493 与 r492 同版本号——r492 出货后未分发即叠加 r493，**装机包含两者**）；GATE **1083/0/0/8**；dex 最高 **225**（红线 PASS）；**真机已装**。**本段以下轮次均为历史快照。**
+
+**改动（P2-3 八处手写玻璃改真玻璃的第一处）**：`FixedTagBar.kt` 的 `FixedTagChip`（原 AdaptiveGlass 手写 Canvas 玻璃，blur 20dp）加 `backdropLayer` 参数——**给了采样层且总闸开时早退走真 backdrop 玻璃**（`BackdropGlassSurface`：blur/tint/legibilityColor/brightEdge/darkEdge 全走 `glassDockTokens`+`glassLegibilityColor` 强度滑块；chip 文字样式/alreadyIn 打勾与原分支对齐）；**没有采样层维持 AdaptiveGlass 原样**。采样层链路：`DeckScreen` 主函数 `deckCardBackdrop` → `DeckContent`（新参数）→ `DeckTagModeArea`（新参数）→ `FixedTagBar` → 三处 `FixedTagChip`。
+**真机目视（实验室切「固定标签点击」触发标签条）**：白磨砂 chips、深色文字清晰、WeiXin ✓ 打勾正常、背后内容轮廓隐约透出、细亮边可见——**真玻璃分支工作正常**。
+**现场还原**：实验室标签收纳=**下滑自动选择**（用户原设置 ✓）、HDR 标识 on ✓（过程中误关已还原）、滑块 51 ✓。
+**下一处候选（P2-3 余下）**：`GlassBottomSheet`×2 / `AlbumDropTarget` / `AlbumDialogs`（AlbumDialogs 与 r400「确认框不接玻璃」拍板的关系需先确认——r483 拍板含它 vs r400 拍板相反，**建议问用户**）/ `SwipeableViewerOverlay` 部分手写段。
+
 ## 🚨 切换 agent 交接快照（r487 收尾后 · 2026-11-13 22:4x · **下一手先读本段**）
 
 > **本段是当前唯一事实源**。正文 §0.1「现在在哪（r485 / 366）」、§0.2 未完成项总表、§8 待办池各行、r400/r431 快照里的版本与队列**全是历史**，只当背景读；引用任何数字前按 §10 第 16 条当场重量。用户 2026-11-13 22:4x 要求「把未完成事项写进交接文档，切 agent 接手」，本段即那次交接产物（**docs only**：零代码、零版本、零 APK 变更）。

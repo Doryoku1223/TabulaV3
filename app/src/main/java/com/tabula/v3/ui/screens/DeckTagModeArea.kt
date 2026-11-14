@@ -56,7 +56,9 @@ internal fun DeckTagModeArea(
     tagsPerRow: Int,
     onPickFixedTagAlbum: (Album, Int) -> Unit,
     onSwipeClassifyToAlbum: (ImageFile, Album) -> Unit,
-    onAddAlbumClick: (ImageFile?) -> Unit
+    onAddAlbumClick: (ImageFile?) -> Unit,
+    /** r493（P2-3 用户拍板 A）：真 backdrop 玻璃采样层（牌堆卡片录制层），转发给 FixedTagBar。 */
+    backdropLayer: androidx.compose.ui.graphics.layer.GraphicsLayer? = null
 ) {
     // U6：当前照片已属图集集合——系统相册目录名 ↔ 图集路径末段的既有判断（MainActivity 恢复流程同款）。
     // 标签上打勾，防止把已经在某图集目录里的照片再归类一次。
@@ -203,6 +205,7 @@ internal fun DeckTagModeArea(
                 FixedTagBar(
                     albums = visibleAlbums,
                     alreadyInAlbumIds = alreadyInAlbumIds,
+                    backdropLayer = backdropLayer,
                     onAlbumClick = { album ->
                         currentImage?.let { image ->
                             // 找到相册在可见列表中的索引（+1 因为索引0是新建按钮）

@@ -1039,6 +1039,7 @@ fun DeckScreen(
                     // 过滤掉隐藏的图集，用于下滑归类功能
                     DeckContent(
                         images = currentBatch,
+                        backdropLayer = deckCardBackdrop,
                         currentIndex = currentIndex,
                         topBarDisplayMode = topBarDisplayMode,
                         videosLoading = videosLoading,
@@ -1868,6 +1869,8 @@ private fun DeckContent(
     onAddAlbumClick: (ImageFile?) -> Unit,  // 可选参数：待归档的图片
     onAlbumsClick: () -> Unit,
     isAlbumMode: Boolean = false,
+    /** r493（P2-3 用户拍板 A）：真 backdrop 玻璃采样层（主函数牌堆卡片录制层），转发给 DeckTagModeArea。 */
+    backdropLayer: androidx.compose.ui.graphics.layer.GraphicsLayer? = null,
     onModeChange: (Boolean) -> Unit = {},
     // 下滑归类专用回调（携带图片信息，避免异步回调时 currentImage 变化的问题）
     onSwipeClassifyToAlbum: (ImageFile, Album) -> Unit = { _, album -> onAlbumClick(album) },
@@ -2038,7 +2041,8 @@ private fun DeckContent(
                         fixedTagTriggerIndex = albumIndex
                     },
                     onSwipeClassifyToAlbum = onSwipeClassifyToAlbum,
-                    onAddAlbumClick = onAddAlbumClick
+                    onAddAlbumClick = onAddAlbumClick,
+                    backdropLayer = backdropLayer
                 )
             }
         }

@@ -69,7 +69,9 @@ fun FixedTagBar(
     onAlbumClick: (Album) -> Unit,
     onCreateNewAlbumClick: () -> Unit,
     onTagPositionChanged: ((Int, TagPosition) -> Unit)? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** r493（P2-3 用户拍板 A）：真 backdrop 玻璃采样层；null = 维持 AdaptiveGlass 手写版。 */
+    backdropLayer: androidx.compose.ui.graphics.layer.GraphicsLayer? = null
 ) {
     val scrollState1 = rememberScrollState()
     val scrollState2 = rememberScrollState()
@@ -99,7 +101,8 @@ fun FixedTagBar(
                 onClick = onCreateNewAlbumClick,
                 onPositioned = { coordinates ->
                     onTagPositionChanged?.invoke(0, coordinates)
-                }
+                },
+                backdropLayer = backdropLayer
             )
 
             // 第一行相册标签（索引 0, 1, 2... 到 midPoint-1）
@@ -110,7 +113,8 @@ fun FixedTagBar(
                     onClick = { onAlbumClick(album) },
                     onPositioned = { coordinates ->
                         onTagPositionChanged?.invoke(index + 1, coordinates)
-                    }
+                    },
+                    backdropLayer = backdropLayer
                 )
             }
 
@@ -135,7 +139,8 @@ fun FixedTagBar(
                         onClick = { onAlbumClick(album) },
                         onPositioned = { coordinates ->
                             onTagPositionChanged?.invoke(originalIndex + 1, coordinates)
-                        }
+                        },
+                        backdropLayer = backdropLayer
                     )
                 }
 
@@ -159,7 +164,9 @@ private fun FixedTagChip(
     isCreateNew: Boolean = false,
     alreadyIn: Boolean = false,
     onClick: () -> Unit,
-    onPositioned: ((TagPosition) -> Unit)? = null
+    onPositioned: ((TagPosition) -> Unit)? = null,
+    /** r493（P2-3 用户拍板 A）：真 backdrop 玻璃采样层；null = 维持 AdaptiveGlass 手写版。 */
+    backdropLayer: androidx.compose.ui.graphics.layer.GraphicsLayer? = null
 ) {
     val context = LocalContext.current
     val isDarkTheme = LocalIsDarkTheme.current
@@ -168,7 +175,6 @@ private fun FixedTagChip(
     
     // 缓存上一次的位置，只在位置真正变化时才触发回调，避免不必要的重组
     var lastBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
-
     // 缩放动画
     val scale by animateFloatAsState(
         targetValue = if (isPressed) 0.92f else 1f,
@@ -180,6 +186,91 @@ private fun FixedTagChip(
         ),
         label = "chip_scale"
     )
+
+    // r493（P2-3 用户拍板 A）：给了采样层且总闸开时走**真 backdrop 玻璃**——
+    // 采样牌堆卡片录制层，标签条悬浮在卡片上方，模糊折射随卡片内容变化（iOS 27 N8）。
+    // 磨砂可读底/亮暗边全走 glassDockTokens（与底部胶囊同一套 token）。
+    // 没有采样层（总闸关/能力不支持）维持 AdaptiveGlass 手写版。
+    val glassEnabled = com.tabula.v3.ui.components.LocalLiquidGlassEnabled.current
+    if (backdropLayer != null && glassEnabled) {
+        val intensity = com.tabula.v3.ui.components.LocalLiquidGlassIntensity.current.coerceIn(0, 100) / 100f
+        val tokens = com.tabula.v3.ui.components.glassDockTokens(intensity, isDarkTheme)
+        com.tabula.v3.ui.components.liquidglass.BackdropGlassSurface(
+            layer = backdropLayer,
+            modifier = Modifier
+                .scale(scale)
+                .onGloballyPositioned { coordinates ->
+                    val currentBounds = coordinates.boundsInRoot()
+                    if (lastBounds == null || lastBounds != currentBounds) {
+                        lastBounds = currentBounds
+                        onPositioned?.invoke(
+                            TagPosition(
+                                coordinates = coordinates,
+                                updatedAt = android.os.SystemClock.uptimeMillis()
+                            )
+                        )
+                    }
+                }
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = null
+                ) {
+                    HapticFeedback.lightTap(context)
+                    onClick()
+                },
+            shape = RoundedCornerShape(14.dp),
+            blurRadius = tokens.blurRadiusDp.dp,
+            tint = androidx.compose.ui.graphics.Color.White.copy(alpha = tokens.tintAlpha),
+            legibilityColor = com.tabula.v3.ui.components.glassLegibilityColor(intensity, isDarkTheme),
+            highlightBrush = Brush.verticalGradient(
+                colors = listOf(
+                    androidx.compose.ui.graphics.Color.White.copy(alpha = tokens.highlightTopAlpha),
+                    androidx.compose.ui.graphics.Color.White.copy(alpha = if (isDarkTheme) 0.02f else 0.08f)
+                )
+            ),
+            borderColor = androidx.compose.ui.graphics.Color.White.copy(alpha = tokens.brightEdgeAlpha),
+            borderWidth = 0.8.dp,
+            darkEdgeColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = tokens.darkEdgeAlpha),
+            darkEdgeWidth = 1.8.dp
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+            ) {
+                val chipText = if (isDarkTheme) androidx.compose.ui.graphics.Color.White
+                else androidx.compose.ui.graphics.Color.Black
+                if (isCreateNew) {
+                    androidx.compose.material3.Icon(
+                        imageVector = androidx.compose.material.icons.Icons.Rounded.Add,
+                        contentDescription = null,
+                        tint = chipText.copy(alpha = 0.7f),
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(modifier = Modifier.width(3.dp))
+                }
+                androidx.compose.material3.Text(
+                    text = text,
+                    color = chipText,
+                    fontSize = LqFont.Caption,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    letterSpacing = 0.3.sp
+                )
+                if (alreadyIn) {
+                    Spacer(modifier = Modifier.width(3.dp))
+                    androidx.compose.material3.Icon(
+                        imageVector = androidx.compose.material.icons.Icons.Default.Check,
+                        contentDescription = "已在该图集",
+                        tint = chipText,
+                        modifier = Modifier.size(13.dp)
+                    )
+                }
+            }
+        }
+        return
+    }
+
 
     // Glassmorphism 颜色配置
     val fillColor = if (isDarkTheme) {
