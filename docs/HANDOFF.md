@@ -1,5 +1,20 @@
 # 两清（LiangQing）交接文档
 
+## 🔴✅ r492 本轮（2026-11-14 08:3x–09:1x，**P0 三项销账 + P1-2/P1-3 落地 + Q2 顶栏真玻璃出货 · 369/0.55.21 真机已装**）
+
+**当前真相源（当场重量）**：`versionCode = 369` / `0.55.21-liangqing`；GATE **1083/0/0/8** 全绿；dex 最高 **225** `DeckGalleryGridKt`（**222→225，+3 为顶栏玻璃调用**；DeckScreenKt 209 / AlbumViewScreenKt 213 / CollectionScreenKt 205，红线 PASS）；APK `两清-r492-顶栏真玻璃-0.55.21.apk`（72,570,427 B / md5 `1d4f942960b4b57a3eb9ed9e941e17a4`，aapt2 断言 369）；**真机已装 0.55.21**（dumpsys 确认）。**本段以下轮次均为历史快照（含下方 r487 交接快照的版本/门禁行——已被本段取代）。**
+
+**本轮完成（r488 未完成事项总表逐项）**：
+- **P0-1 ✅ 幽灵条目清理端到端验收**：模拟器 mock NAS 造真幽灵（双表+savedAt/last_scan_at 双保险）→ 点清理 → `LqPrune keys=1`、页面 229→228、DB ghost 行清零、mock 212 文件零改动；Toast 文案 `result(1,0)` 代码保证。**坑 ×2 实证**：插 DB 后节流窗口不保证不被自动扫描覆盖（ghost2/3 被并发扫描吞；**扫描失败/熔断反而保留旧值**）。
+- **P0-2 ✅ 磨砂底 A/B 判读**：真机图库胶囊压高对比网格，`lq_crop` 3× 判读——浅 0.67 深字清晰+轮廓适度透出、深 0.59 白字清晰+烟熏明暗透出，**两态合格，0.67/0.59 维持不改无拍板项**。
+- **P0-3 ✅ 部分**：滑块 0/100 × 浅/深四截图（0 超清极通透、100 浅底文字对比度偏弱属 iOS 同款语义）；**帧率**：牌堆玻璃滑动 526 帧 / **Janky 0.95%** / **P50 14ms**（<16.7ms 预算）健康；legacy 55% 为 adb 注入 input latency 非应用问题。低端机降级未做（无设备）。
+- **P1-2 ✅ 自动续做隔离（用户拍板 A）**：`cleanBacklog` 缓存态被拒记 `pendingAutoIsolate` + 新文案 `NO_PROPOSAL_QUEUED`；扫描成功收尾核对身份仍在 fresh backlog 即自动续做（`LqAutoResume`）。模拟器：QUEUED 文案实锤 + `resumed=1 skipped=0`；⚠️ mock 环境被匹配率熔断拦下（2572 vs 228 零交集，安全闸正确），端到端 MOVE 留真机日常验证。
+- **P1-3 ✅ 销账（查证无需改动）**：隔离失败字符串已含 HTTP 码（`SyncExecutor` 构造 `source→dest : lastError`，lastError=`HTTP ${code}`），handoff 该条过时。
+- **P2-1 ✅ Q2 顶栏真玻璃（用户拍板 A）**：`DeckGalleryGrid` 图库顶栏 `background(backgroundColor)` 条件化为 `Color.Transparent` + 底层铺 `BackdropGlassSurface`（`matchParentSize`、RectangleShape、blur/tint/legibilityColor/brightEdge/darkEdge 全走 `glassDockTokens`+`glassLegibilityColor` 强度滑块；**deckCardBackdrop 全屏层采样**，网格内容滚到顶栏下穿过=模糊折射 N8）。非玻璃主题/无采样层维持实色。**真机目视**：浅=白磨砂压住内容无叠读、过渡自然；深=烟熏近黑+白字清晰（iOS 同语义）。**牌堆顶栏不做**（卡片不滚过顶栏，玻璃无采样收益，spec 记录）。
+- 现场还原：主题浅色 ✓、滑块 51≈默认 ✓、测试幽灵/忽略记录已清 ✓。
+
+**spec 492**。**下一手候选**：P2-2「纸面层次」Q3（**动前出选择题+效果图**）/ P2-3 八处手写玻璃改真玻璃（`GlassBottomSheet`×2/`FixedTagBar`/`AlbumDropTarget`/`AlbumDialogs`，每处装机实测）/ P1-1 大小不同页点验（需该清单非 0 项）/ P1-4 整理范围页四类封面目视。
+
 ## 🚨 切换 agent 交接快照（r487 收尾后 · 2026-11-13 22:4x · **下一手先读本段**）
 
 > **本段是当前唯一事实源**。正文 §0.1「现在在哪（r485 / 366）」、§0.2 未完成项总表、§8 待办池各行、r400/r431 快照里的版本与队列**全是历史**，只当背景读；引用任何数字前按 §10 第 16 条当场重量。用户 2026-11-13 22:4x 要求「把未完成事项写进交接文档，切 agent 接手」，本段即那次交接产物（**docs only**：零代码、零版本、零 APK 变更）。

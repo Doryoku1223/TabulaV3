@@ -122,6 +122,9 @@ internal fun AlbumsGridContent(
     backdropLayer: androidx.compose.ui.graphics.layer.GraphicsLayer? = null
 ) {
     val isDarkTheme = LocalIsDarkTheme.current
+    // r492（Q2 用户拍板 A）：顶栏真玻璃——强度滑块归一化 + 总闸。
+    val liquidGlassOn = com.tabula.v3.ui.components.LocalLiquidGlassEnabled.current
+    val glassIntensity = com.tabula.v3.ui.components.LocalLiquidGlassIntensity.current.coerceIn(0, 100) / 100f
     val context = LocalContext.current
     val backgroundColor = LqColor.background(isDarkTheme)
     val textColor = LqColor.primaryText(isDarkTheme)
@@ -244,17 +247,46 @@ internal fun AlbumsGridContent(
                 refreshing = galleryRefresh.first
             )
 
-        // ========== 顶部导航栏（纯色背景，移除毛玻璃效果以提升性能）==========
+        // ========== 顶部导航栏 ==========
+        // r492（Q2 用户拍板 A）：液态玻璃主题时顶栏从实色改**真玻璃**——
+        // BackdropGlassSurface 采样 deckCardBackdrop（网格内容层），内容滚到顶栏下穿过时
+        // 模糊折射（iOS 27 N8）。可读性磨砂底跟强度滑块（glassLegibilityColor）。
+        // 玻璃面铺在 Box 底层（matchParentSize），标题/按钮 Column 浮其上。
+        // 非玻璃主题 / 无采样层维持实色（原「纯色背景」路径保留）。
         Box(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
-                .background(backgroundColor)
+                .background(
+                    if (liquidGlassOn && backdropLayer != null) androidx.compose.ui.graphics.Color.Transparent
+                    else backgroundColor
+                )
                 .onSizeChanged { size ->
                     topBarHeight = with(density) { size.height.toDp() }
                 },
             contentAlignment = Alignment.TopCenter
         ) {
+            if (liquidGlassOn && backdropLayer != null) {
+                val tokens = com.tabula.v3.ui.components.glassDockTokens(glassIntensity, isDarkTheme)
+                com.tabula.v3.ui.components.liquidglass.BackdropGlassSurface(
+                    layer = backdropLayer,
+                    modifier = Modifier.matchParentSize(),
+                    shape = androidx.compose.ui.graphics.RectangleShape,
+                    blurRadius = tokens.blurRadiusDp.dp,
+                    tint = androidx.compose.ui.graphics.Color.White.copy(alpha = tokens.tintAlpha),
+                    legibilityColor = com.tabula.v3.ui.components.glassLegibilityColor(glassIntensity, isDarkTheme),
+                    highlightBrush = androidx.compose.ui.graphics.Brush.verticalGradient(
+                        colors = listOf(
+                            androidx.compose.ui.graphics.Color.White.copy(alpha = tokens.highlightTopAlpha),
+                            androidx.compose.ui.graphics.Color.White.copy(alpha = if (isDarkTheme) 0.02f else 0.08f)
+                        )
+                    ),
+                    borderColor = androidx.compose.ui.graphics.Color.White.copy(alpha = tokens.brightEdgeAlpha),
+                    borderWidth = 0.8.dp,
+                    darkEdgeColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = tokens.darkEdgeAlpha),
+                    darkEdgeWidth = 1.8.dp
+                ) {}
+            }
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
