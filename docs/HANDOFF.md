@@ -21,6 +21,12 @@
 做法与结果：① 强停 App → 直接插 DB（`nas_backlog_item` 幽灵行 `ghost_qa_test.jpg@123456` NAS 路径指 `/lqshare/Backup/Albums/ghost_qa_test.jpg`（mock tree 上**不存在**）+ `nas_dir_snapshot_file` 同路径行 + `nas_backlog_meta.savedAtMillis=now` + **prefs `last_scan_at`=now−5min**（15 分钟节流窗口内防自动扫描覆盖））→ 启动 App，图库四瓦片 **NAS 独有 229**（228+幽灵）✓ ② 进 NAS 独有页 → 点「清理失效条目（核对 NAS，只更新本地清单）」→ **logcat `LqPrune start items=229 dirs=3 / done listed=3 unknown=0 keys=1`**（恰好摘掉幽灵 1 条）③ 页面标题 **229→228** ✓ ④ DB `nas_backlog_item`/`nas_dir_snapshot_file` 的 ghost 行 **0**、NAS_ONLY 总数 **228** ✓ ⑤ **NAS 零改动**：`applyPruned` 代码路径只动本地三处（proposed/state/stickyBacklog）+ snapshot/cache，无任何 DELETE/MOVE 调用；扫描 PROPFIND 只读；mock tree PROPFIND 212 文件全程完好。Toast 文案由 `NasStaleEntries.result(1,0)` =「已清理 1 项失效条目（NAS 文件没动，只更新本地清单）。」保证（Toast 2-3s 时效没截到屏，文案静态无分支）。
 **坑（第三次实证，已记 MEMORY 约定）**：插 DB 后启动，`autoScanIfNeeded` 节流窗口（用户间隔 15 分钟）内**不能保证**不重扫——`last_scan_at` 被并发扫描推进后 throttle=false 会发起真扫，幽灵行被覆盖（ghost2/ghost3 两次实证；**注意扫描失败/熔断时 DB 保留旧值，反而覆盖不了**）。**可靠做法 = 插行后立刻 `am force-stop` 前完成 DB 写 + prefs 节流双保险，且一次验收只插一个幽灵、插完马上启动**。
 
+#### **P0-3 ✅ 部分（2026-11-14 08:1x，真机 368：滑块极值四截图 + 牌堆帧率）**
+
+极值四截图（`.shots/` 下 p04/p05/p09/p10/p11_*.png，不上传仓库）：滑块 **0（超清）** 浅色=胶囊极通透（几乎隐形于浅底，语义正确）；**0 深色**=暗透明胶囊；**100（完全着色）** 深色=明显霜化；**100 浅色**=胶囊与浅底几乎融合、「图库」文字对比度低——**完全着色端在浅底上文字可读性偏弱，属已知语义（iOS 同），如要改善属观感拍板项**。现场已还原（滑块 51≈默认档、主题浅色）。
+**帧率（真机 368，牌堆玻璃滑动 5 次翻卡）**：`dumpsys gfxinfo` Total 526 帧 / **Janky 5（0.95%）** / P50 **14ms** / P90 19ms / P95 27ms / P99 40ms —— P50 低于 60fps 预算 16.7ms，**帧率健康**（legacy 口径 55% 是旧算法计入 High input latency 1042 次，即 adb 注入手势本身的延迟，非 app 问题）。**未做**：低端机降级验证（无低端设备）。
+P0-2（磨砂底 A/B 像素量测）未做，留待下一轮。
+
 ### 未完成事项总表（**一轮一件，别塞进一轮**；涉及观感一律先出选择题 + 效果图等拍板）
 
 #### P0 · r487 本轮留下的验收欠账（优先补，都受「没实测不许写已修复」约束）
