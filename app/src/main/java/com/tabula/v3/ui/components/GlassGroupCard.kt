@@ -60,7 +60,8 @@ fun Modifier.lqContentCardSurface(isDark: Boolean, cornerRadius: Dp = 12.dp): Mo
     return this
         .clip(shape)
         .background(
-            if (isDark) lqCardColor(isDark) else Color.White.copy(alpha = 0.92f),
+            // r495（Q3 纸面层次）：浅深统一走 lqCardColor 实色纸面（原浅 0.92 近实色但仍有 8% 透）。
+            lqCardColor(isDark),
             shape
         )
         .border(

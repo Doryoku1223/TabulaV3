@@ -289,8 +289,10 @@ object LiquidGlassColors {
  */
 @Composable
 fun lqCardColor(isDark: Boolean): Color =
-    if (LocalLiquidGlassEnabled.current) Color.White.copy(alpha = if (isDark) 0.08f else 0.16f)
-    else com.tabula.v3.ui.theme.LqColor.card(isDark)
+    // r495（Q3 纸面层次，用户拍板 A）：内容层卡片**玻璃态也用实色纸面**——
+    // 原玻璃态是 White 0.08/0.16 半透明，流动底会透进卡片，与「内容层不抢玻璃风头」
+    // 的 Q3 语义相悖。玻璃感只保留在胶囊/顶栏/弹层（N8/N5），内容层纸面化。
+    com.tabula.v3.ui.theme.LqColor.card(isDark)
 
 /**
  * 弹层/底部面板底色（r390）：玻璃下也不能太透，否则下面照片文字全糊上来，

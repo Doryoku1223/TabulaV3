@@ -31,8 +31,20 @@
 **改动（P2-3 第二处）**：`AlbumDropTarget.kt`——**真正的 chip 组件是 `DropTargetChip`**（227 行起，AlbumDropTarget 是行布局容器）——`DropTargetChip` 加 `backdropLayer` 参数 + **早退真玻璃分支**（与 FixedTagChip 同构：glassDockTokens/glassLegibilityColor 全 token）。**语义区分**：**未选中** chip 走真玻璃；**选中** chip 保持实色反底强调（fillColor 反色 0.80/0.85，与图库 chips 选中语义同口径）。链路：`deckCardBackdrop` → DeckContent → DeckTagModeArea → `AlbumDropTarget`（容器转发）→ 两处 `DropTargetChip`。
 **验证**：编译 ✓ + dex 225 PASS ✓ + 同构复用 FixedTagChip 已目视构件；**滑动归类场景的真机目视未做**（滑动会触发用户照片归类，红线不碰；滑动中抓帧时序抖动大）——**留用户日常体感**。
 **GlassBottomSheet ×2 决策**：**跳过不改**——ModalBottomSheet `skipPartiallyExpanded=true` 全开、背后页面露出少、需给设置页新挂 recordBackdrop，**收益/成本比不划算**（现状 0.92 不透明底可读性稳定）。
-**⚠️ 待用户拍板（P2-3 冲突）**：**AlbumDialogs**——r483 拍板「八处含 AlbumDialogs」vs r400 拍板「确认框不接玻璃（LqConfirmDialog 一律）」**相反**；建议维持 r400（确认框保持不透明），**等你确认**。
+**✅ AlbumDialogs 已决（2026-11-14，按建议维持 r400）**：确认框保持不透明（LqConfirmDialog 一律），不接真玻璃——r483「八处含它」被 r400 拍板覆盖；**P2-3 八处收官为七处**（FixedTagBar ✓ / AlbumDropTarget ✓ / GlassBottomSheet×2 跳过 / AlbumDialogs 不做）。**用户如想改此决策随时可推翻。**
 **P1-3 ✅ 补记**：本轮同时确认失败字符串已含 HTTP 码（`SyncExecutor` `source → dest : lastError`）。
+
+## 🔴✅ r495 本轮（2026-11-14 09:4x，**P2-2 Q3 纸面层次实施（用户拍板 A）· 370/0.55.22**）
+
+**当前真相源（当场重量）**：`versionCode = 370` / `0.55.22-liangqing`；GATE 全绿；dex 最高 **225** 红线 PASS；APK `两清-r495-Q3纸面层次-0.55.22.apk`（aapt2 断言 370）；**真机离线（息屏断连）未装——装回后覆盖**；模拟器已装并目视 ✓。**本段以下轮次均为历史快照。**
+
+**Q3「纸面层次」实施（用户拍板 A）**：
+- **`lqCardColor`**（内容卡统一开关，调用点 10 处：四清单卡色/统计卡/NAS 同步页/BatchCompletion）：玻璃态从 White 0.08/0.16 半透明 → **`LqColor.card(isDark)` 实色纸面**（深浅统一）。玻璃感只保留在胶囊/顶栏/弹层（N8/N5），内容层纸面化。
+- **`lqContentCardSurface`**（GlassGroupCard 等组卡材质）：浅色 White 0.92 → **`lqCardColor(isDark)`**（浅深统一实色）。
+- **模拟器目视 ✓**：设置页组卡**纯白实色不透明**、与流动底**明确分界**、组内分隔线分组——Q3 语义完整落地。深色同构（LqColor.card(true) 深灰实色）。
+- **发现（r446 已铺路）**：GlassGroupCard r446 注释早确认「内容层不该是玻璃，近实色底+极淡描边」——本轮是把这个语义**补完到深色与所有 lqCardColor 调用点**。
+**P2-3 收官**：八处中 **FixedTagBar ✓ / AlbumDropTarget ✓ / GlassBottomSheet×2 跳过（收益不划算）/ AlbumDialogs 不做（按建议维持 r400 确认框不接玻璃）**。
+**真机**：息屏断连未装 0.55.22（装回后覆盖安装即可）。
 
 ## 🚨 切换 agent 交接快照（r487 收尾后 · 2026-11-13 22:4x · **下一手先读本段**）
 
