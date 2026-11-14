@@ -31,7 +31,7 @@
 **改动（P2-3 第二处）**：`AlbumDropTarget.kt`——**真正的 chip 组件是 `DropTargetChip`**（227 行起，AlbumDropTarget 是行布局容器）——`DropTargetChip` 加 `backdropLayer` 参数 + **早退真玻璃分支**（与 FixedTagChip 同构：glassDockTokens/glassLegibilityColor 全 token）。**语义区分**：**未选中** chip 走真玻璃；**选中** chip 保持实色反底强调（fillColor 反色 0.80/0.85，与图库 chips 选中语义同口径）。链路：`deckCardBackdrop` → DeckContent → DeckTagModeArea → `AlbumDropTarget`（容器转发）→ 两处 `DropTargetChip`。
 **验证**：编译 ✓ + dex 225 PASS ✓ + 同构复用 FixedTagChip 已目视构件；**滑动归类场景的真机目视未做**（滑动会触发用户照片归类，红线不碰；滑动中抓帧时序抖动大）——**留用户日常体感**。
 **GlassBottomSheet ×2 决策**：**跳过不改**——ModalBottomSheet `skipPartiallyExpanded=true` 全开、背后页面露出少、需给设置页新挂 recordBackdrop，**收益/成本比不划算**（现状 0.92 不透明底可读性稳定）。
-**✅ AlbumDialogs 已决（2026-11-14，按建议维持 r400）**：确认框保持不透明（LqConfirmDialog 一律），不接真玻璃——r483「八处含它」被 r400 拍板覆盖；**P2-3 八处收官为七处**（FixedTagBar ✓ / AlbumDropTarget ✓ / GlassBottomSheet×2 跳过 / AlbumDialogs 不做）。**用户如想改此决策随时可推翻。**
+**✅ AlbumDialogs 已决（2026-11-14，**用户确认拍板维持 r400**）**：确认框保持不透明（LqConfirmDialog 一律），不接真玻璃——理由=确认框是**决策拦截层**（实色底给分量感与绝对可读性，红字危险动作辨识最稳），浏览辅助浮层（胶囊/抽屉）才用玻璃，两层语义分层明确；iOS 的 alert 自身也是高不透明玻璃，实色底对齐度损失很小。**P2-3 八处终局收官**：FixedTagBar ✓ / AlbumDropTarget ✓ / GlassBottomSheet×2 跳过 / AlbumDialogs 用户确认不做。
 **P1-3 ✅ 补记**：本轮同时确认失败字符串已含 HTTP 码（`SyncExecutor` `source → dest : lastError`）。
 
 ## 🔴✅ r495 本轮（2026-11-14 09:4x，**P2-2 Q3 纸面层次实施（用户拍板 A）· 370/0.55.22**）
