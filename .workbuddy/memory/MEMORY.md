@@ -17,6 +17,8 @@
 ## 排查方法论
 - 「数据不更新」类**先 logcat 打数据层日志证明数据变没变**；「点了没反应」类先查 `onClick` 有没有第二道判门，再查 vm 有没有静默 `return`。
 - 判「模糊有没有生效」看**背后文字还读不读得出来**，别只看锐度数字（r484 的 2:1 是染色/边缘假象）。
+- **判「此刻某物是否可见」一律用 `screencap` 截图，不用 `uiautomator dump`**（r510 实测 dump 会抓到「完成页」缓存/过渡节点，同刻截图却是牌堆）；做时序判据前先单次触发建立基线。验撤销条 3 秒窗口要 1 秒内直点已知坐标，别把 dump+截图塞进同一条命令（r509/r511 两次超时误触）。
+- **判「布局是否重叠」要等滑入动画稳定（约 1.2s）再截图**：r511 深色 0.5s 帧抓到 `slideInVertically` 中间态，条正经过胶囊，看着像又叠在一起；1.2s 稳定态才是真相。组件上移后**所有点击坐标要同步平移**（撤销按钮中心 (764,2508)→(764,2358)），否则撤销点空会留软删。
 - 真机测试搬走的文件必须 WebDAV MOVE 搬回并核对两处目录列表；测试加的忽略 / 回收记录要清掉。
 
 ## 软删与扫描（r482）
@@ -58,7 +60,8 @@
 
 ## 环境与工具
 - 模拟器：`-no-window -no-audio -no-snapshot-load -no-boot-anim -gpu host`（唯一稳定组合）；⚠️ **进程必须由当前会话持有**（后台任务直接跑 emulator，别用 `&` / python Popen 包装）。`python tools/lq_emu.py start/check`。
-- 真机无线调试：mDNS 名每次命令间会掉线，**用固定 IP 端口**（`adb connect 192.168.6.189:45297`）并在每条命令开头重连；模拟器 `emulator-5554`。
-- 位置参数要 `MSYS_NO_PATHCONV=1`；`adb push` 落盘用仓库内相对路径（`.shots/`），别写 `/tmp/`。
+- 真机无线调试：**两条通道按现场探测择一**——① `adb connect <ip>:<port>` 能连上就用固定 IP 端口（旧口径，mDNS 名易掉线）；② r509 实测无线调试重开后 IP 仍 `192.168.6.189` 但端口变 37129/38369，`adb connect` 被 **10061 积极拒绝**（TLS 需配对），此时只能用 `adb mdns services` 列出的已配对 mDNS 名，每条命令显式 `adb -s adb-e152f205-LjxeRr._adb-tls-connect._tcp ...`。模拟器 `emulator-5554`。
+- `MSYS_NO_PATHCONV=1` 不只用于位置参数：任何含 `/sdcard/...` 的 adb 命令（`uiautomator dump` / `exec-out cat`）都要加，否则 Git Bash 转成 Windows 路径直接报「No such file」。`adb push` 落盘用仓库内相对路径（`.shots/`），别写 `/tmp/`。
+- 真机截图坐标：r509 实测 `adb exec-out screencap -p` 输出 **1200×2670 与 `wm size` 一致，tap 1:1 无需换算**；旧「900 宽 ×4/3」是另一次会话口径，**用前先读 PNG 头**（`struct.unpack('>II', d[16:24])`）确认，别盲套。
 - 改主题：往 `shared_prefs/tabula_prefs.xml` 写 `<string name="theme_mode">DARK</string>`（模拟器没有这个 key 时 sed 无效），验完改回 LIGHT。
 - 出货 `python tools/lq_ship.py --name "…apk"`（含 dex 红线）；固定动作走 `lq_probe.py` / `lq_env.py` / `lq_emu.py`；`tools/lq_crop.py --px x0,y0,x1,y1 --scale N` 裁图，`decode()` 可逐像素量测。

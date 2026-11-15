@@ -1462,9 +1462,13 @@ fun DeckScreen(
                     lastClassifiedImage = null
                     lastClassifiedIndex = -1
                 }
-                showUndoSnackbar = false 
+                showUndoSnackbar = false
             },
-            modifier = Modifier.align(Alignment.BottomCenter)
+            // r511 D10-A（用户拍板）：真机实测撤销条 y2436–2580 与底部 ModeToggle
+            // 胶囊 y2454–2598 重叠，深色下两组文字叠读。上移 50dp（150px @480dpi）
+            // 让条底边退到胶囊顶边之上并留 8dp 间距。只改本调用处：MainActivity 的
+            // UndoSnackbar（相册详情/系统相册/手机独有共用）无底部胶囊、语义也不同，保持原位。
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 50.dp)
         )
     }
 

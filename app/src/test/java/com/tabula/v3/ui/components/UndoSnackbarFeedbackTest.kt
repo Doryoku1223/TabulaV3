@@ -67,4 +67,23 @@ class UndoSnackbarFeedbackTest {
             d.contains("Snackbar 超时消失 = 用户确认删除") &&
                 d.contains("Snackbar 超时消失 = 用户确认归档"))
     }
+
+    @Test
+    fun `r511 deck undo bar is lifted above the mode toggle only here`() {
+        val d = deck()
+        assertTrue("牌堆撤销条要上移 50dp 到「卡片/图库」胶囊之上（真机 bounds 实测）",
+            d.contains("Modifier.align(Alignment.BottomCenter).padding(bottom = 50.dp)"))
+
+        val s = snackbar()
+        assertFalse("上移量不许写进共享组件 UndoSnackbar.kt，否则会误伤 MainActivity 三页",
+            s.contains("padding(bottom = 50.dp)"))
+
+        val main = source("com/tabula/v3/MainActivity.kt")
+        val mainCall = main.substringAfter("com.tabula.v3.ui.components.UndoSnackbar(")
+            .substringBefore("\n        }")
+        assertTrue("MainActivity 的撤销条仍贴底（那三页没有底部胶囊）",
+            mainCall.contains("Modifier.align(Alignment.BottomCenter)"))
+        assertFalse("MainActivity 的撤销条不许跟着加 bottom padding",
+            mainCall.contains("padding(bottom"))
+    }
 }
