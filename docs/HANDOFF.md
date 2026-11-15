@@ -12,7 +12,7 @@
 
 ## ✅ r519 本轮（2026-11-15 19:3x–19:4x，**ComposeModifierReused ×6 核实修复 · 出货 386/0.55.38 ⚠️ 真机息屏断连未装机**）
 
-**当前真相源**：`386 / 0.55.38-liangqing`；GATE 全绿（lint Error 69→62，**ModifierReused 清零**）；dex 红线 PASS；APK **`r519-reuse-fix.apk`**；**⚠️ 真机息屏断连（mdns 在但 connect 被拒），未装机未目视——下一手先补装+图库页/拖选/牌堆目视**。commit `5dcb5ee`。
+**当前真相源**：`386 / 0.55.38-liangqing`；GATE 全绿（lint Error 69→62，**ModifierReused 清零**）；dex 红线 PASS；APK **`r519-reuse-fix.apk`**；commit `5dcb5ee`。**✅ 2026-11-15 20:1x 真机已补装 386+目视全过**：图库 tab 渲染/滚动零回归（修复所在页）、NAS 独有页说明区收纳形态正常、**单手势 drag-hold 拖选累加「已选 3 项」实锤**（gridDragHandlerString 挂新 Modifier 实例后链路完全正常；两次独立 swipe 手势链断开是注入假象，r323 教训再现）。
 
 **六处逐一核实结果**：
 1. **真雷 ×1（已修）**：`CategorizedAlbumsView` 图库页 `LazyColumn` 复用调用方同一 modifier——外层 `PullRefreshGrid` 已挂一次+内层再挂 = **同帧两个节点共享同一 Modifier 链，r479「Recording currently in progress」出货级崩溃同款模式**。修：LazyColumn 改独立 `Modifier` 实例（保留 fillMaxSize+拖选 handler 布局意图），modifier 单点只挂 PullRefreshGrid。
