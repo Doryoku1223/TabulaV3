@@ -26,6 +26,7 @@ class AppPreferences(context: Context) {
             val mode = try {
                 ThemeMode.valueOf(value ?: ThemeMode.SYSTEM.name)
             } catch (e: Exception) {
+                android.util.Log.w("AppPreferences", "theme_mode 读取失败回默认: ${e.message}")
                 ThemeMode.SYSTEM
             }
             // LIQUID_GLASS 已移至实验室，降级为 SYSTEM
@@ -292,6 +293,7 @@ class AppPreferences(context: Context) {
             return try {
                 SwipeStyle.valueOf(value ?: SwipeStyle.SHUFFLE.name)
             } catch (e: Exception) {
+                android.util.Log.w("AppPreferences", "swipe_style 读取失败回默认: ${e.message}")
                 SwipeStyle.SHUFFLE
             }
         }
@@ -310,6 +312,7 @@ class AppPreferences(context: Context) {
             return try {
                 TagSelectionMode.valueOf(value ?: TagSelectionMode.SWIPE_AUTO.name)
             } catch (e: Exception) {
+                android.util.Log.w("AppPreferences", "tag_selection_mode 读取失败回默认: ${e.message}")
                 TagSelectionMode.SWIPE_AUTO
             }
         }
@@ -389,6 +392,7 @@ class AppPreferences(context: Context) {
             return try {
                 SourceImageDeletionStrategy.valueOf(value ?: SourceImageDeletionStrategy.ASK_EVERY_TIME.name)
             } catch (e: Exception) {
+                android.util.Log.w("AppPreferences", "source_deletion_strategy 读取失败回默认: ${e.message}")
                 SourceImageDeletionStrategy.ASK_EVERY_TIME
             }
         }
@@ -721,6 +725,7 @@ class AppPreferences(context: Context) {
             return try {
                 AlbumCleanupDisplayMode.valueOf(value ?: AlbumCleanupDisplayMode.GROUPS.name)
             } catch (e: Exception) {
+                android.util.Log.w("AppPreferences", "cleanup_display_mode 读取失败回默认: ${e.message}")
                 AlbumCleanupDisplayMode.GROUPS
             }
         }
