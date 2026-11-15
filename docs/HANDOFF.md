@@ -1,6 +1,23 @@
 # 两清（LiangQing）交接文档
 
-## ✅ r540 本轮（2026-11-16 11:0x，**①按文件夹分组修复+②图集页隐藏该选项 · 396/0.55.48 已 ship ⚠️ 真机息屏断连装机目视挂起 · 附 r537 遗留 lint Error 修复**）
+## 🚨 切换快照（2026-11-16 11:5x，r540 收官——**接手先读本段**，下面旧轮段只当历史）
+
+**当前真相源（当场重量）**：`396 / 0.55.48-liangqing` **真机已装+用户目视双项确认 ✓**（①NAS 四清单按文件夹归堆整组 ✓ ②图库页 Dock 无「按文件夹」chip ✓——用户原话「已经看了，改的两处都对了」）；GATE 全绿（testDebugUnitTest+assembleDebug+lintDebug 0 Error+detekt 0+detekt CLI 0）；dex 红线 PASS；安装包 `两清-r540-按文件夹分组修复-0.55.48.apk`（根目录，用户白天在外手动安装）。HEAD=`5f6f7be`（代码 `4e27da5`+docs `5f6f7be`）。
+
+**队列状态**：
+- **待拍板 ×2（各一句话澄清即开工）**：②**已处理标记**——语义定义不清需用户澄清场景（「已处理」数据源模糊：清单里的项本就是未处理、隔离区里全是已处理）；③**整理统计页**——「整理量」口径待拍板（隔离/归类/回收站各算不算），且清理中心 r374 已删无挂载点=需新页面+路由的完整功能轮。
+- **新批次六项全结案**：①缩略图并发 8（r536 实锤零灰格）→ ②按文件夹分组（r536 落地+r540 修复碎组根因，用户目视 ✓）→ ①回收站占用提醒（r537+r539 目视 ✓）→ ④metrics 实测（r538：86% skippable 无热点，勿再开专项）→ ②fontScale 1.3（r539 三主要页无溢出 ✓）→ ②已处理标记/③统计页 ⏸待拍板。
+- **日常体感池**：⑦批量隔离取消真按验证（r527 修复后）/A3 批次手感/B6 时间轴手感/P1-5 回池/深色扫一眼。
+- **长期挂账**：D12 真玻璃探索（等发起）/P0-3 低端机验证（无设备）/JPEG EXIF 内嵌缩略图 Range 提取（8 并发仍不理想时的后手，需 APP1 IFD1 解析器）。
+- **接手指引**：轮号接续 r540 递增；GATE 清单=**testDebugUnitTest + assembleDebug + lintDebug（0 Error）+ detekt CLI（0）+ dex 红线**——lintDebug 自 r540 起进清单（r537 漏跑让 Error 溜进仓库一轮）；行为变化轮抬版（396→397，sed 前 grep versionCode 现值）；ship 用 `tools/lq_ship.py --name X`（产物无 .apk 后缀要手动补）；真机无线 adb mdns 端口随息屏变（断连重连流程见 [[windows-shell-quirks-liangqing]]）。
+
+**r540 两条新教训（进血泪史）**：
+1. **trailing lambda 劫持**：给函数**末尾**加可选 lambda 参数（groupByTime 加 labelOverride），既有尾随 lambda 调用点全被劫持绑到新参（末参）而非原 millisOf——编译红 `No value passed for parameter 'millisOf'`。修复=调用点改具名实参；预防=给已有尾随 lambda 的函数加参时优先插在尾参**前面**。
+2. **lintDebug 漏跑**：r537 ship 只跑 assembleDebug+tests，compose-lint ComposeParameterOrder 1 Error（RecycleBinTopBar totalSizeBytes 参数位置）溜进仓库一轮——GATE 是清单不是印象，逐项跑全。
+
+---
+
+## ✅ r540 本轮（2026-11-16 11:0x–11:5x，**①按文件夹分组修复+②图集页隐藏该选项 · 396/0.55.48 · 附 r537 遗留 lint Error 修复**——细节，快照段为准）
 
 **当前真相源（当场重量）**：`396 / 0.55.48-liangqing`；GATE 全绿（testDebugUnitTest+assembleDebug+lintDebug 0 Error+detekt 0）；dex 红线 PASS（CollectionScreenKt 221）；APK `r540-folder-grouping-fix`；**⚠️ 真机息屏断连（192.168.6.189 连接超时）——重连后补装+目视两项**。commit `4e27da5`。
 
@@ -9,7 +26,7 @@
   - ⚠️ **trailing lambda 教训**：groupByTime 加第 4 参后，GalleryGroupingTest 4 处尾随 lambda 绑到 labelOverride（末参）而非 millisOf——编译红 `No value passed for parameter 'millisOf'`。给函数**末尾**加可选 lambda 参数会劫持既有尾随 lambda 调用点，改 millisOf 具名实参修复。
 - **用户第二问「图集页该隐藏」✅ 采纳**：AlbumViewScreen `galleryGroupingPeriods` 过滤 FOLDER（chip 与偏好恢复都不再可能选中）——手机图集本就按文件夹分类语义冗余，FOLDER 只保留给 NAS 四清单（relativePath 才有文件夹语义）。
 - **附带：r537 遗留 compose-lint ComposeParameterOrder 1 Error**（RecycleBinTopBar totalSizeBytes 带默认值却插在无默认参数前）——挪到回调后；lintDebug 48+1→0。**教训：r537 ship 时只跑了 assembleDebug+tests 没跑 lintDebug，Error 溜进仓库一轮**。
-- **真机目视清单（重连后）**：①NAS 独有页筛选→按文件夹→组头按文件夹归堆不碎组 ②图库页筛选 Dock 无「按文件夹」chip ③回收站副标题占用提醒（r537 已装机 ✓ 可跳过）。
+- **真机目视清单（重连后）**：①NAS 独有页筛选→按文件夹→组头按文件夹归堆不碎组 ②图库页筛选 Dock 无「按文件夹」chip ③回收站副标题占用提醒（r537 已装机 ✓ 可跳过）。**→ 2026-11-16 11:5x 用户手动装包后双项确认 ✓，见文首快照**。
 
 ## ✅ r539 本轮（2026-11-16 10:2x–10:3x，**②fontScale 1.3 走查通过 · 395 补装机+回收站占用提醒目视 · ①已处理标记/③统计页挂待拍板**）
 
