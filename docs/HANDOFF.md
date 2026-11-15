@@ -1,5 +1,16 @@
 # 两清（LiangQing）交接文档
 
+## ✅ r519 本轮（2026-11-15 19:3x–19:4x，**ComposeModifierReused ×6 核实修复 · 出货 386/0.55.38 ⚠️ 真机息屏断连未装机**）
+
+**当前真相源**：`386 / 0.55.38-liangqing`；GATE 全绿（lint Error 69→62，**ModifierReused 清零**）；dex 红线 PASS；APK **`r519-reuse-fix.apk`**；**⚠️ 真机息屏断连（mdns 在但 connect 被拒），未装机未目视——下一手先补装+图库页/拖选/牌堆目视**。commit `5dcb5ee`。
+
+**六处逐一核实结果**：
+1. **真雷 ×1（已修）**：`CategorizedAlbumsView` 图库页 `LazyColumn` 复用调用方同一 modifier——外层 `PullRefreshGrid` 已挂一次+内层再挂 = **同帧两个节点共享同一 Modifier 链，r479「Recording currently in progress」出货级崩溃同款模式**。修：LazyColumn 改独立 `Modifier` 实例（保留 fillMaxSize+拖选 handler 布局意图），modifier 单点只挂 PullRefreshGrid。
+2. **互斥分支误报 ×2（@Suppress+留证）**：`NasDeckScreen`（空态 Box return / 主体 Column）——同帧只挂一个节点。
+3. **互斥分支误报 ×2（@Suppress+留证）**：`SwipeableCardStack`（DRAW 分支透传 DrawModeCardStack / SHUFFLE 分支挂根 Box）——同上。
+4. 处置原则：**静态分析看不出分支互斥 ⇒ 显式抑制+注释写明为什么安全**；真双挂不抑制直接修。
+- 下一手：真机补装+目视（图库 tab 渲染/滚动/拖选、牌堆滑牌、NAS 牌堆）；然后按 r518 队列走（UnusedParameter/SwallowedException 专项 → ⑤≥48dp → ④⑥⑦⑧⑨⑩）。
+
 ## ✅ r518 本轮（2026-11-15 19:1x–19:3x，**审查工具轮：GitHub 规范对照 + 四件工具接入 + 全仓报告 · 零行为变化未抬版 385/0.55.37**）
 
 **用户要求**「GitHub 搜代码审查/UI 交互项目，全面看 app 还能完善什么」→ AskUserQuestion 四组全勾（含追加 [alibaba/open-code-review](https://github.com/alibaba/open-code-review)）。**对照已达标项**（别重复做）：拖选+边缘续滚（Google Photos pattern）/查看器双击缩放（onDoubleTap 1326）/捏合调列数（MediaBrowser pendingZoom 四清单与图集共用）/拖选触感/确认框空态统一/多选返回键/视图记忆三态/Reduce Motion/字号色彩 token+AA/软删回收站。
