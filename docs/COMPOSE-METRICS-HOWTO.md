@@ -37,3 +37,13 @@ composeCompiler {
   记为已知限制（用户拍板不销账）；业务侧异步链/traversal/降载均已排除。
 - 本项目 skippable 率的大头风险在 `List<ImageFile>` 参数（unstable）——若 metrics
   显示大面积不可跳过，优先考虑 `@Immutable` 标注 data class 而非改传参方式。
+
+## r538 实测结论（2026-11-16，全仓一轮）
+
+- 全仓 346 个 composable：**297 skippable（86%）**；49 个非跳过的几乎全是
+  `remember*` 状态辅助函数（rememberNasLiveResolver / nasSyncViewModel /
+  rememberAppPreferences / rememberGenieAnimationController 等）与颜色计算函数——
+  它们本就不是可跳过组件，不可跳过无实际影响。
+- **结论：无重组热点需要修复**——U2 已知限制（冷启动首帧 draw 尖峰）与 skippable
+  无关，勿再按本报告开专项。
+- 本轮 composeCompiler 块已按本文档「用完即撤」原则移除。
