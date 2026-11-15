@@ -83,6 +83,18 @@
 
 **遗留（新开）**：**r499 候选**——整理范围页 NAS 独有/隔离区封面候选链灰格（与 r457 同族）；顺带可查图库瓦片与整理范围页的 NAS 独有封面为何一个有值一个灰格。
 
+## 🔴✅ r505 本轮（2026-11-15 10:3x，**图库页四项优化（用户四项全勾）· 出货 374/0.55.26 真机浅色目视全过**）
+
+**当前真相源（当场重量）**：`versionCode = 374` / `0.55.26-liangqing`；GATE **1094/0/0/8**；dex 最高 **227** 红线 PASS；APK **`r505b-nas-tiles-fix.apk`**（374/0.55.26，md5 见出货记录）；**真机已装 374**。**本段以下轮次均为历史快照。**
+
+**图库 tab 盘点 → 用户勾选四项全部落地**（`CategorizedAlbumsView.kt` 为主）：
+1. **NAS 瓦片封面提速**（①）：`AppPreferences.nasCoverLastHit/recordNasCoverHit`（键=`nas_cover_hit_<kind>`）记忆上次成功封面路径，`NasRowRemoteThumb` 优先试记忆路径、失效才退候选链；超时分层图片 6s / 视频首帧 12s（原统一 12s 串行最坏 12s×N）。真机冷启动三瓦片秒出 ✓。
+2. **段头文案**（②）：`nasSyncNote` 纯函数「同步差异 · HH:mm 更新」→「**上次扫描 HH:mm**」（更早带 MM-dd），单测同步改 3 处；无扫描记录显示「尚未扫描」（原「同步差异」）。
+3. **0 项清单瓦片弱化**（③）：count==0 的 NAS 行不渲染瓦片，收成瓦片区下一行小字「大小不同 0 项 · 对齐中」，非 0 自动回瓦片区。**坑**：父容器是 `BoxWithConstraints`，Text 直接并列会叠在瓦片左上角（真机实测）——包 Column；`maxWidth` 要先在 BoxWithConstraints 层取值带进去。**sed 全局替换 coverSize(maxWidth) 误伤了图集瓦片区的同名调用点**（恢复该处为 maxWidth）。
+4. **其他相册卡封面预览**（④）：`OtherAlbumsCard` 加 `coverUris`（收纳图集前 3 张 `coverImageId→content://media/...`，与 AppAlbumCard 同通路），叠瓦式预览（每张左移 28dp 重叠+白描边）；无封面维持文件夹 emoji。真机显示 2 张（21 个收纳图集只有 2 个有 coverImageId）。
+- **深色**：全部走既有 token（card/fillStrong/secondaryText），代码层自适应；深色目视留日常。
+- **流程警钟再响**：本轮 BUILD FAILED 后 ship+install 链条又跑完一次（装的是旧包）——**出货命令必须显式前置 BUILD SUCCESSFUL 校验**，r504b 已记 §10，同轮内第二次踩，下轮起 ship 命令一律 `testDebugUnitTest assembleDebug && 检查 BUILD SUCCESSFUL && ship` 三段式。
+
 ## 🔴✅ r504b 本轮（2026-11-15 10:1x，**用户真机反馈「新一批日期不是一路往回走」→ 排序口径≠显示口径 · 出货 373/0.55.25 真机已装**）
 
 **当前真相源（当场重量）**：`versionCode = 373` / `0.55.25-liangqing`；GATE **1094/0/0/8**（+1 口径统一测试）；dex 最高 **227** 红线 PASS；APK **`r504b-a3-display-clock.apk`**（69,897,669 B / md5 `7d6ca0a4bee655c05808a9afbc6da16d`）；**真机已装 373**。
