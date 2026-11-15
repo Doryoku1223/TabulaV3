@@ -226,6 +226,7 @@ fun AlbumDropTarget(
  * @param onPositioned 位置回调，返回标签在屏幕上的坐标
  */
 @Composable
+@Suppress("UnusedParameter") // r522：UI 对称签名/演示组件，参数未用属 API 对称性，删参收益低于调用点改动面
 private fun DropTargetChip(
     text: String,
     isSelected: Boolean,

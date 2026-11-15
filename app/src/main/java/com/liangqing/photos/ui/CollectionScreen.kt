@@ -672,7 +672,6 @@ fun CollectionScreen(
             subtitle = subtitle,
             notice = notice,
             pinnedNotice = pinnedNotice,
-            textColor = textColor,
             secondaryTextColor = secondaryTextColor
         )
 
@@ -879,7 +878,8 @@ fun CollectionScreen(
 private fun CollapsibleCollectionHeader(
     subtitle: String,
     notice: (@Composable () -> Unit)?,
-    textColor: Color,
+    // r522：textColor 从未使用（收起态 Text 与展开态 JustifiedNoteText 都走
+    // secondaryTextColor，「详情 ▾」链接用 AccentBlue），删除。
     secondaryTextColor: Color,
     /** r507：常驻操作条（如隔离区「N 项待删除 · 撤销/提交」）——高优先级动作入口，
      *  不许随「详情 ▾」折叠（r506 收纳曾把它藏进折叠区，真机验收抓到）。 */

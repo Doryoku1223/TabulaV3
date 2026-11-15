@@ -156,7 +156,6 @@ fun <T> rememberStringDragSelectState(
 @Composable
 fun <T> Modifier.gridDragHandlerString(
     dragSelectState: StringDragSelectState<T>,
-    isSelectionMode: Boolean = false,
     autoScrollBy: (suspend (Float) -> Unit)? = null
 ): Modifier {
     val haptic = LocalHapticFeedback.current

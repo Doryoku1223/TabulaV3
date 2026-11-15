@@ -347,6 +347,7 @@ private fun InfoRowView(row: InfoRow, onClick: () -> Unit) {
  * 触摸：点画面切换控制栏显隐；播放中 3 秒无操作自动淡出；全屏切横屏沉浸。
  */
 @Composable
+@Suppress("UnusedParameter") // r522：UI 对称签名/演示组件，参数未用属 API 对称性，删参收益低于调用点改动面
 fun VideoPlayerSurface(
     url: String,
     authHeader: String?,

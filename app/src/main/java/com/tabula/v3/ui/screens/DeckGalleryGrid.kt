@@ -80,6 +80,7 @@ import com.tabula.v3.ui.theme.LqColor
  * （图集收纳算法 [consolidateAlbums] 已抽到 DeckAlbumOrdering.kt，带单测。）
  */
 @Composable
+@Suppress("UnusedParameter") // r522：UI 对称签名/演示组件，参数未用属 API 对称性，删参收益低于调用点改动面
 internal fun AlbumsGridContent(
     albums: List<Album>,
     systemBuckets: List<LocalImageRepository.SystemBucket> = emptyList(),

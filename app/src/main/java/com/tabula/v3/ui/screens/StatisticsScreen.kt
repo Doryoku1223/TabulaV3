@@ -558,6 +558,7 @@ private fun ScanButton(
  * 存储圆环图表
  */
 @Composable
+@Suppress("UnusedParameter") // r522：UI 对称签名/演示组件，参数未用属 API 对称性，删参收益低于调用点改动面
 private fun StorageCircularChart(
     progress: Float,
     isScanning: Boolean,
@@ -631,6 +632,7 @@ private fun StorageCircularChart(
  * 所以只给「去清理」入口、不计入估算，文案必须写清（见 [ReleasableEstimate]）。
  */
 @Composable
+@Suppress("UnusedParameter") // r522：UI 对称签名/演示组件，参数未用属 API 对称性，删参收益低于调用点改动面
 private fun StorageOpportunityCard(
     videoBytes: Long,
     recycleBinBytes: Long,
@@ -782,6 +784,7 @@ private fun OpportunityRow(
  * 存储概览卡片
  */
 @Composable
+@Suppress("UnusedParameter") // r522：UI 对称签名/演示组件，参数未用属 API 对称性，删参收益低于调用点改动面
 private fun StorageOverviewCard(
     scanResult: StorageScanResult,
     cardColor: Color,
@@ -830,6 +833,7 @@ private fun StorageOverviewCard(
  * 存储信息项
  */
 @Composable
+@Suppress("UnusedParameter") // r522：UI 对称签名/演示组件，参数未用属 API 对称性，删参收益低于调用点改动面
 private fun StorageInfoItem(
     icon: ImageVector,
     label: String,

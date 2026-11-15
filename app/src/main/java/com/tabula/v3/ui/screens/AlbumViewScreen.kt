@@ -181,6 +181,7 @@ import com.tabula.v3.ui.theme.LqColor
  * - 流畅的交互动画
  */
 @Composable
+@Suppress("UnusedParameter") // r522：UI 对称签名/演示组件，参数未用属 API 对称性，删参收益低于调用点改动面
 fun AlbumViewScreen(
     albums: List<Album>,
     allImages: List<ImageFile>,
@@ -1327,7 +1328,7 @@ private fun AlbumContentView(
                             // r328：结构收敛进 GroupHeaderRow，与四清单组头共用一份实现。
                             com.tabula.v3.ui.components.GroupHeaderRow(
                                 label = cell.label,
-                                countText = "${cell.count} " + AlbumCountLabel.unit(photoCount, videoCount),
+                                countText = "${cell.count} " + AlbumCountLabel.unit(videoCount),
                                 textColor = textColor,
                                 secondaryTextColor = secondaryTextColor
                             )

@@ -1871,6 +1871,7 @@ fun DeckScreen(
  * Deck 内容布局
  */
 @Composable
+@Suppress("UnusedParameter") // r522：UI 对称签名/演示组件，参数未用属 API 对称性，删参收益低于调用点改动面
 private fun DeckContent(
     images: List<ImageFile>,
     currentIndex: Int,

@@ -380,6 +380,7 @@ private fun BottomSwipeHint(
  * 手势动画演示组件 - 使用 Reverse 模式实现平滑来回动画
  */
 @Composable
+@Suppress("UnusedParameter") // r522：UI 对称签名/演示组件，参数未用属 API 对称性，删参收益低于调用点改动面
 private fun SwipeGestureAnimationDemo(
     cardColor: Color,
     accentColor: Color,
@@ -727,6 +728,7 @@ private fun AlbumManagementTutorialPage(
  * 图集网格演示
  */
 @Composable
+@Suppress("UnusedParameter") // r522：UI 对称签名/演示组件，参数未用属 API 对称性，删参收益低于调用点改动面
 private fun AlbumGridDemo(
     cardColor: Color,
     accentColor: Color,
@@ -807,6 +809,7 @@ private fun AlbumGridDemo(
  * 回收站教程页面
  */
 @Composable
+@Suppress("UnusedParameter") // r522：UI 对称签名/演示组件，参数未用属 API 对称性，删参收益低于调用点改动面
 private fun RecycleBinTutorialPage(
     cardColor: Color,
     textColor: Color,
@@ -895,6 +898,7 @@ private fun RecycleBinTutorialPage(
  * 回收站动画演示 - 使用 Reverse 避免跳跃
  */
 @Composable
+@Suppress("UnusedParameter") // r522：UI 对称签名/演示组件，参数未用属 API 对称性，删参收益低于调用点改动面
 private fun RecycleBinDemo(
     cardColor: Color,
     isDarkTheme: Boolean

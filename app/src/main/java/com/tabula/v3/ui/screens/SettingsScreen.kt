@@ -157,6 +157,7 @@ import com.tabula.v3.ui.theme.LqColor
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+@Suppress("UnusedParameter") // r522：UI 对称签名/演示组件，参数未用属 API 对称性，删参收益低于调用点改动面
 fun SettingsScreen(
     preferences: AppPreferences,
     imageCount: Int,
@@ -855,6 +856,7 @@ fun SettingsScreen(
 }
 
 @Composable
+@Suppress("UnusedParameter") // r522：UI 对称签名/演示组件，参数未用属 API 对称性，删参收益低于调用点改动面
 fun VibrationSoundScreen(
     backgroundColor: Color,
     cardColor: Color,
@@ -2238,6 +2240,7 @@ private fun tryOpenWidgetPicker(context: android.content.Context, onSuccess: () 
  * 提醒设置页面 - 整合删除前确认和原图删除提醒
  */
 @Composable
+@Suppress("UnusedParameter") // r522：UI 对称签名/演示组件，参数未用属 API 对称性，删参收益低于调用点改动面
 fun ReminderSettingsScreen(
     backgroundColor: Color,
     cardColor: Color,

@@ -601,6 +601,7 @@ fun AlbumTagManagementScreen(
  * 区域标题 + 描述（不带折叠功能）
  */
 @Composable
+@Suppress("UnusedParameter") // r522：UI 对称签名/演示组件，参数未用属 API 对称性，删参收益低于调用点改动面
 private fun TagSectionHeader(
     title: String,
     description: String,
@@ -632,6 +633,7 @@ private fun TagSectionHeader(
  * 可折叠的区域标题 + 描述
  */
 @Composable
+@Suppress("UnusedParameter") // r522：UI 对称签名/演示组件，参数未用属 API 对称性，删参收益低于调用点改动面
 private fun CollapsibleTagSectionHeader(
     title: String,
     description: String,

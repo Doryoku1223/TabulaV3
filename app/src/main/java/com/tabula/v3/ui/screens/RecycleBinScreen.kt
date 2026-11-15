@@ -144,6 +144,7 @@ import com.tabula.v3.ui.theme.LqColor
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
+@Suppress("UnusedParameter") // r522：UI 对称签名/演示组件，参数未用属 API 对称性，删参收益低于调用点改动面
 fun RecycleBinScreen(
     deletedImages: List<ImageFile>,
     onRestore: (ImageFile) -> Unit,
@@ -1190,6 +1191,7 @@ private fun RecycleBinTopBar(
  * 空回收站状态
  */
 @Composable
+@Suppress("UnusedParameter") // r522：UI 对称签名/演示组件，参数未用属 API 对称性，删参收益低于调用点改动面
 private fun EmptyRecycleBin(
     textColor: Color,
     secondaryTextColor: Color

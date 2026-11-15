@@ -168,6 +168,7 @@ fun GenieEffectOverlay(
  * 直接修改传入的数组，避免每帧创建新数组
  * 使用 smootherstep 获得更丝滑的过渡
  */
+@Suppress("UnusedParameter") // r522：UI 对称签名/演示组件，参数未用属 API 对称性，删参收益低于调用点改动面
 private fun fillGenieVerticesOptimized(
     verts: FloatArray,
     sourceLeft: Float,
@@ -275,6 +276,7 @@ private fun fillGenieVerticesOptimized(
  * 
  * 用于上滑删除动画
  */
+@Suppress("UnusedParameter") // r522：UI 对称签名/演示组件，参数未用属 API 对称性，删参收益低于调用点改动面
 private fun fillGenieVerticesUpwardOptimized(
     verts: FloatArray,
     sourceLeft: Float,
@@ -376,6 +378,7 @@ private fun fillGenieVerticesUpwardOptimized(
 /**
  * 原版 calculateGenieVertices（保留作为参考）
  */
+@Suppress("UnusedParameter") // r522：UI 对称签名/演示组件，参数未用属 API 对称性，删参收益低于调用点改动面
 private fun calculateGenieVertices(
     sourceLeft: Float,
     sourceTop: Float,
@@ -484,6 +487,7 @@ private fun calculateGenieVertices(
 /**
  * 原版 calculateGenieVerticesUpward（保留作为参考）
  */
+@Suppress("UnusedParameter") // r522：UI 对称签名/演示组件，参数未用属 API 对称性，删参收益低于调用点改动面
 private fun calculateGenieVerticesUpward(
     sourceLeft: Float,
     sourceTop: Float,

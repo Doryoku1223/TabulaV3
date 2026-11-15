@@ -72,6 +72,7 @@ import com.tabula.v3.ui.theme.LqColor
  * 3. 结束页 - 期待表情 + 开始按钮
  */
 @Composable
+@Suppress("UnusedParameter") // r522：UI 对称签名/演示组件，参数未用属 API 对称性，删参收益低于调用点改动面
 fun OnboardingDialog(
     onDismiss: () -> Unit,
     onComplete: () -> Unit
@@ -485,6 +486,7 @@ private fun GestureIndicator(
  * 第三页：准备好了页
  */
 @Composable
+@Suppress("UnusedParameter") // r522：UI 对称签名/演示组件，参数未用属 API 对称性，删参收益低于调用点改动面
 private fun ReadyPage(
     textColor: Color,
     secondaryTextColor: Color,

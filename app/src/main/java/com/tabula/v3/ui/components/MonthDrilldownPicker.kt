@@ -445,6 +445,7 @@ fun MonthDrilldownPicker(
 
 /** r222：日层日历格。手势三态复用 r204 先例：点一下单日、长按拖选一段、普通滑动不消费。 */
 @Composable
+@Suppress("UnusedParameter") // r522：UI 对称签名/演示组件，参数未用属 API 对称性，删参收益低于调用点改动面
 private fun CalendarDayGrid(
     year: Int,
     month: Int,

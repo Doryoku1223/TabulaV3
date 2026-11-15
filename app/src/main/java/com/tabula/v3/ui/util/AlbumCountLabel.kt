@@ -15,8 +15,10 @@ internal object AlbumCountLabel {
     }
 
     /** 量词：整批都是照片才说「张」，混进视频就说「项」。 */
-    fun unit(photos: Int, videos: Int): String = if (videos == 0) "张" else "项"
+    // r522（detekt UnusedParameter）：photos 从未参与判定（只看 videos），删参；
+    // 调用点同步（filtered + AlbumViewScreen）。
+    fun unit(videos: Int): String = if (videos == 0) "张" else "项"
 
     fun filtered(shown: Int, total: Int, photos: Int, videos: Int): String =
-        "筛出 $shown / 共 $total ${unit(photos, videos)}"
+        "筛出 $shown / 共 $total ${unit(videos)}"
 }

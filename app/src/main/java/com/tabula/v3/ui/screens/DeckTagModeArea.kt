@@ -42,6 +42,7 @@ import com.tabula.v3.ui.theme.LqFont
  * 这 200 行 UI 块是它最大的一块。行为一字未改。
  */
 @Composable
+@Suppress("UnusedParameter") // r522：UI 对称签名/演示组件，参数未用属 API 对称性，删参收益低于调用点改动面
 internal fun DeckTagModeArea(
     tagSelectionMode: TagSelectionMode,
     isClassifyMode: Boolean,

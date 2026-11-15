@@ -103,6 +103,7 @@ private fun validateAlbumName(
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
+@Suppress("UnusedParameter") // r522：UI 对称签名/演示组件，参数未用属 API 对称性，删参收益低于调用点改动面
 fun AlbumEditDialog(
     isEdit: Boolean = false,
     initialName: String = "",

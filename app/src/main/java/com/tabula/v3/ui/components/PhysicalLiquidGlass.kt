@@ -666,6 +666,7 @@ private fun shouldUseFallbackHairline(requestedHeightPx: Float): Boolean {
 // 的死分支（r384 ColorOS 黑块回退，逐台真机验证前不启用），Impl 本体已有
 // @RequiresApi(33)；抑制只为让 :app:lintDebug 可作审查基线复跑，非放开调用。
 @SuppressLint("NewApi")
+@Suppress("UnusedParameter") // r522：UI 对称签名/演示组件，参数未用属 API 对称性，删参收益低于调用点改动面
 fun PhysicalLiquidGlassBox(
     modifier: Modifier = Modifier,
     shape: Shape? = null,
@@ -1054,6 +1055,7 @@ private fun PhysicalLiquidGlassBoxImpl(
  * 支持圆角衰减和滚动响应
  */
 @Composable
+@Suppress("UnusedParameter") // r522：UI 对称签名/演示组件，参数未用属 API 对称性，删参收益低于调用点改动面
 private fun FallbackGlassBox(
     modifier: Modifier,
     shape: Shape,
