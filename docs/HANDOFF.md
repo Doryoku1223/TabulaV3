@@ -1,5 +1,16 @@
 # 两清（LiangQing）交接文档
 
+## 🤖 r530 计划段（2026-11-15 23:3x，**自动任务接手四组审查优化 · automation-e13af5e4 每 30 分钟一轮 · 完工自停**）
+
+**用户指令**：审查优化四组（①detekt 配置瘦身 ②小死码清扫 ③Warning 批量 ④metrics+lint 查因）全勾，并要求「设置为自动任务，每 30 分钟一轮，把上面未完成的都干了，完工后自动停」。
+**自动化任务**：`automation-e13af5e4-311f-4e52-a354-0d7dde21ae1a`（cron */30 * * * *，active）——prompt 内嵌完整任务清单（四组按序、一轮一件）、完工判定（四组全完成+GATE 全绿 → CronPauseSelf 自停）、硬规矩全套（GATE 红=停止链条/批量脚本先 grep 形态每步编译/不碰红线/不动业务语义/每轮 GATE+commit+HANDOFF）。
+**四组验收标准**：
+1. ①detekt 配置瘦身：`config/detekt.yml` 落地（风格/结构债类规则豁免：FunctionNaming/MaxLineLength/LongMethod/LongParameterList/CyclomaticComplexMethod/ReturnCount/TooManyFunctions/NestedBlockDepth/ComplexCondition/TooGenericExceptionCaught/MatchingDeclarationName/LargeClass/SwallowedException），detekt 复跑报告降到真信号（目标 <300），GATE 全绿
+2. ②小死码：UnusedPrivateMember 8/MatchingDeclarationName 12/MayBeConst/FunctionOnlyReturningConstant/NewLineAtEndOfFile/PrintStackTrace 逐条 grep 实锤清（r520 配方）
+3. ③Warning 批量：UseKtx 158 分批机械替换（每文件即编）+Recycle 40 逐条核实+其余评估——多轮
+4. ④lint FAILED 查因（Error 0 仍红）+Compose metrics 评估（侵入大则出 HOWTO 文档）
+**接手指引**：轮号接续本段递增（r531 起）；这些改动均为 lint/detekt/配置类**不抬版不出货**（389/0.55.41 保持）；若某轮动了运行时行为代码则按规矩抬版。
+
 ## ✅ r529 本轮（2026-11-15 23:1x–23:3x，**compose-lint Error 全部清零（62→0）lint 基线做绿 · 出货 392/0.55.44 真机已装**）
 
 **当前真相源（当场重量）**：`392 / 0.55.44-liangqing`；GATE **1104/0/0/8**；dex 红线 PASS；APK `r529-lint-zero.apk`；**真机已装**。commit `1b9d7d4`。
