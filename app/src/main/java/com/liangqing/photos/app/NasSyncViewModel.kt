@@ -961,6 +961,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         val processedKeys = selectedNasIdentities.ifEmpty {
             proposal.backlog.nasOnly.map { it.identity.key }.toSet()
         }
+        lastCleanSelection = selectedNasIdentities
         state = SyncUiState.Scanning(SyncPhase.CLEANUP)
         // r524（⑦批量进度+取消）：批量隔离上千项耗时以分钟计——存 Job 供「取消」按钮，
         // 进度逐条上报（已处理/总数），已兑现身份的 key 由 executor 构造注入的
@@ -1025,6 +1026,10 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                         "cleanBacklog failures=${report.nasFailures.size} " +
                             report.nasFailures.take(3).joinToString(" | ")
                     )
+                    // r525（⑧失败重试）：失败项数亮在页顶（pinnedNotice），点「重试」原样重跑。
+                    lastCleanFailures = report.nasFailures.size
+                } else {
+                    lastCleanFailures = null
                 }
                 lastActionOutcome = NasActionOutcome.Done(
                     message = NasIsolationFeedback.result(
@@ -1066,11 +1071,23 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
     /** 本轮批量隔离已真正搬走的身份 key（逐条由断点回调回填）。 */
     private var cleanCompletedKeys: MutableSet<String> = mutableSetOf()
 
+    /** r525（⑧失败重试）：上一轮隔离失败的项数；null=没有待重试的失败。 */
+    var lastCleanFailures: Int? by mutableStateOf(null)
+        private set
+
+    /** 上一轮隔离的勾选集合（重试时原样重传；空集合=当时的「全部 NAS 独有」）。 */
+    private var lastCleanSelection: Set<String> = emptySet()
+
     data class CleanProgress(val done: Int, val total: Int)
 
     /** 取消正在跑的批量隔离：已完成项保留在隔离区，剩余仍留在清单里。 */
     fun cancelClean() {
         cleanJob?.cancel()
+    }
+
+    /** r525（⑧）：原样重跑上一轮失败的批量隔离（同一批勾选）。 */
+    fun retryClean() {
+        cleanBacklog(lastCleanSelection)
     }
 
     /**

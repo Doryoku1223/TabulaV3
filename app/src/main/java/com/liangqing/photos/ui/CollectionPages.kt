@@ -140,6 +140,30 @@ fun NasOnlyCollectionScreen(onBack: () -> Unit) {
         // 上千项 MOVE 耗时以分钟计，此前只有「正在清理历史积压…」一句、既看不到进度
         // 也停不下来。进度条走 pinnedNotice（不随「详情 ▾」折叠），取消走 vm.cancelClean。
         pinnedNotice = {
+            // r525（⑧失败重试）：上一轮隔离有失败项时亮出「N 项失败 + 重试」——
+            // 以前只有一句带失败数的 Toast，转瞬即逝且没有再来一次的入口。
+            vm.lastCleanFailures?.let { fails ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = PageInsets.CONTENT_HORIZONTAL, vertical = 4.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(MaterialTheme.colorScheme.errorContainer)
+                        .padding(horizontal = 10.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "上次隔离有 $fails 项失败（多为 NAS 上已被移走/改名）",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        maxLines = 1,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = { vm.retryClean() }) {
+                        Text("重试", color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
             vm.cleanProgress?.let { prog ->
                 Row(
                     modifier = Modifier

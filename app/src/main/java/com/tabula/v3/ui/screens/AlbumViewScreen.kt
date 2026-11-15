@@ -80,6 +80,7 @@ import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DriveFileMove
 import androidx.compose.material.icons.rounded.FileCopy
@@ -524,7 +525,9 @@ internal fun buildAlbumPipeline(
     needsFeatureLookup: Boolean,
     timelineMonth: java.time.YearMonth?,
     groupPeriod: GalleryGrouping.Period,
-    featureLookup: com.tabula.v3.data.model.MediaFeatureLookup?
+    featureLookup: com.tabula.v3.data.model.MediaFeatureLookup?,
+    /** r525（⑨）：文件名模糊搜索词（UI 状态，调用方传）。 */
+    searchQuery: String = ""
 ): AlbumPipelineCache {
     val byKey = images.associateBy { it.key }
     val entries = images.map { img ->
@@ -544,7 +547,12 @@ internal fun buildAlbumPipeline(
         )
     }
     val sorted = CollectionSorts.apply(
-        CollectionFilters.apply(entries, filter.copy(month = timelineMonth), System.currentTimeMillis()),
+        CollectionFilters.apply(
+            entries, filter.copy(month = timelineMonth), System.currentTimeMillis()
+        ).filter {
+            // r525（⑨）：搜索谓词在管线内叠加（管线跑在 Default 线程，searchQuery 由调用方传入）。
+            searchQuery.isBlank() || it.title.contains(searchQuery.trim(), ignoreCase = true)
+        },
         sort
     ).mapNotNull { byKey[it.id] }
 
@@ -601,7 +609,6 @@ private fun AlbumContentView(
     // r278（方案六）：时间轴「只看这月」落的状态。与 time 档位正交，
     // 计算时合并进 CollectionFilter.month；再点同月 = 取消。
     var timelineMonth by remember { mutableStateOf<java.time.YearMonth?>(null) }
-    var sort by remember { mutableStateOf(CollectionSort.TIME_NEWEST) }
     // r179 任务F：宫格按天/月/年分组（无 = 平铺）
     // r506（图库优化②，与 CollectionScreen 同步）：分组/视图/列数记忆到偏好，重进不丢。
     val browsePrefs = com.tabula.v3.data.preferences.rememberAppPreferences()
@@ -618,10 +625,23 @@ private fun AlbumContentView(
         )
     }
     var gridColumns by remember { mutableIntStateOf(browsePrefs.browseColumns.coerceIn(2, 5)) }
-    LaunchedEffect(viewMode, gridColumns, groupPeriod) {
+    // r525（⑨全局搜索）：按文件名模糊搜本图集；与筛选/时间轴月正交叠加。
+    var searchActive by remember { mutableStateOf(false) }
+    var searchText by remember { mutableStateOf("") }
+    // r525（⑩排序持久化）：与 CollectionScreen 同口径——排序也读上次选择（该页此前
+    // 漏接，退出重进回「新→旧」；四清单页另一手已接，本处补齐跨页对称）。
+    var sort by remember {
+        mutableStateOf(
+            CollectionSort.entries.firstOrNull { it.name == browsePrefs.browseSort }
+                ?: CollectionSort.TIME_NEWEST
+        )
+    }
+
+    LaunchedEffect(viewMode, gridColumns, groupPeriod, sort) {
         browsePrefs.browseViewMode = viewMode.name
         browsePrefs.browseColumns = gridColumns
         browsePrefs.browseGroupPeriod = groupPeriod.name
+        browsePrefs.browseSort = sort.name
     }
     var pendingZoom by remember { mutableStateOf(1f) }
     // r231：系统分享（本地张）。查看器单张与多选批量共用这一个出口。
@@ -641,7 +661,7 @@ private fun AlbumContentView(
     var pipeline by remember { mutableStateOf(AlbumPipelineCache()) }
     LaunchedEffect(images, filter, sort, needsFeatureLookup, timelineMonth, groupPeriod) {
         pipeline = withContext(Dispatchers.Default) {
-            buildAlbumPipeline(images, filter, sort, needsFeatureLookup, timelineMonth, groupPeriod, featureLookup)
+            buildAlbumPipeline(images, filter, sort, needsFeatureLookup, timelineMonth, groupPeriod, featureLookup, searchText)
         }
     }
     val pipelineFresh = pipeline.source === images
@@ -997,6 +1017,18 @@ private fun AlbumContentView(
                     ) {
                         // 宫格/列表切换：与四清单页同一枚构件
                         // r303：与同一行最右「⋯」的**字形**同口径（20dp 盒 × 83% 光学内缩）。
+                        // r525（⑨）：搜索开关——与四清单页同一形态。
+                        IconButton(onClick = {
+                            searchActive = !searchActive
+                            if (!searchActive) searchText = ""
+                        }) {
+                            Icon(
+                                if (searchActive) Icons.Rounded.Close else Icons.Rounded.Search,
+                                contentDescription = if (searchActive) "关闭搜索" else "按文件名搜索",
+                                tint = textColor,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
                         ViewModeToggle(viewMode, textColor) { viewMode = it }
                         Spacer(modifier = Modifier.width(4.dp))
                         Box(modifier = Modifier.wrapContentSize(Alignment.TopEnd)) {
@@ -1040,6 +1072,32 @@ private fun AlbumContentView(
                         }
                     }
                 }
+            }
+        }
+
+        // r525（⑨）：搜索输入框——只在 searchActive 时渲染（与四清单页同一形态）。
+        if (searchActive) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    Icons.Rounded.Search,
+                    contentDescription = null,
+                    tint = secondaryTextColor,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                androidx.compose.material3.OutlinedTextField(
+                    value = searchText,
+                    onValueChange = { searchText = it },
+                    placeholder = { Text("按文件名搜索…", color = secondaryTextColor, fontSize = LqFont.Caption) },
+                    singleLine = true,
+                    textStyle = androidx.compose.ui.text.TextStyle(color = textColor, fontSize = LqFont.Body),
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
 

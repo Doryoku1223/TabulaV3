@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.FilterAlt
 import androidx.compose.material.icons.outlined.Image
@@ -350,6 +351,9 @@ fun CollectionScreen(
         )
     }
     var columns by remember { mutableStateOf(browsePrefs.browseColumns.coerceIn(2, 5)) }
+    // r525（⑨全局搜索）：按文件名模糊搜当前清单；与筛选 Dock 正交叠加（AND）。
+    var searchActive by remember { mutableStateOf(false) }
+    var searchText by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf(CollectionFilter()) }
     // r189：清单按天/月/年分组（无 = 平铺）。时间取条目 takenAtMillis（毫秒，可能为 null → 未知时间组）。
     var groupPeriod by remember {
@@ -463,8 +467,10 @@ fun CollectionScreen(
     }
 
     val now = remember(entries) { System.currentTimeMillis() }
-    val shown = remember(entries, filter, sort, now) {
-        CollectionSorts.apply(CollectionFilters.apply(entries, filter, now), sort)
+    val shown = remember(entries, filter, sort, now, searchText) {
+        val base = CollectionSorts.apply(CollectionFilters.apply(entries, filter, now), sort)
+        if (searchText.isBlank()) base
+        else base.filter { it.title.contains(searchText.trim(), ignoreCase = true) }
     }
     val byId = remember(entries) { entries.associateBy { it.id } }
     // 拖选时每勾一格都会重组一次；2 万多项的清单如果每次都重新映射一遍 BrowserItem，
@@ -656,7 +662,46 @@ fun CollectionScreen(
                         )
                     }
                 }
+                // r525（⑨全局搜索）：按文件名模糊搜当前清单。搜索中显示输入框行。
+                IconButton(onClick = {
+                    searchActive = !searchActive
+                    if (!searchActive) searchText = ""
+                }) {
+                    Icon(
+                        if (searchActive) Icons.Rounded.Close else Icons.Rounded.Search,
+                        contentDescription = if (searchActive) "关闭搜索" else "按文件名搜索",
+                        tint = textColor,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
                 ViewModeToggle(mode, textColor) { mode = it }
+            }
+        }
+
+        // r525（⑨）：搜索输入框——只在 searchActive 时渲染；输入即筛（shown 链上
+        // name contains ignoreCase，与筛选 Dock 正交叠加）。
+        if (searchActive) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = PageInsets.CONTENT_HORIZONTAL, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    Icons.Rounded.Search,
+                    contentDescription = null,
+                    tint = secondaryTextColor,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                androidx.compose.material3.OutlinedTextField(
+                    value = searchText,
+                    onValueChange = { searchText = it },
+                    placeholder = { Text("按文件名搜索…", color = secondaryTextColor, fontSize = LqFont.Caption) },
+                    singleLine = true,
+                    textStyle = androidx.compose.ui.text.TextStyle(color = textColor, fontSize = LqFont.Body),
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
 
