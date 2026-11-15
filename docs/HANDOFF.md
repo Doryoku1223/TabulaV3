@@ -1,5 +1,14 @@
 # 两清（LiangQing）交接文档
 
+## ✅ r538 本轮（2026-11-16 10:1x，**④metrics 实测：346 composable 297 skippable（86%）无重组热点 · fontScale 走查挂起 · 版本 393/0.55.45（metrics 块已撤）**）
+
+**当前真相源（当场重量）**：`393 / 0.55.45-liangqing`（metrics 临时块已撤回 r534 版本号）；GATE 全绿；真机息屏断连（395/0.55.47 已 ship 未装、metrics/fontScale 走查挂起）。commit `dae58d6`。
+
+- **④Compose metrics 实测 ✅**：composeCompiler 块临时启用（`reportsDestination/metricsDestination`）→ `--rerun-tasks :app:compileDebugKotlin`（增量不产 metrics，需强制重编译 2m47s）→ 全仓 346 composable：**297 skippable（86%）**，49 非跳过几乎全为 `remember*` 状态辅助函数（本就无需跳过）——**无重组热点需要修复**；U2 已知限制与 skippable 无关勿再开专项。composeCompiler 块已撤（用完即撤），结论写进 COMPOSE-METRICS-HOWTO.md。
+- **②fontScale 走查挂起**：真机息屏断连（`settings put system font_scale 1.3` 未执行）——重连后先还原检查 font_scale 现值再走查（主要页截图+还原 1.0）。
+- r537（①回收站占用提醒）已 ship 395 待装机目视；r534/r536 已装机实锤。
+- **新批次六项状态**：①缩略图并发 ✅装机实锤 → ②按文件夹分组 ✅装机实锤 → ①回收站占用提醒 ✅代码（装机挂起）→ ②已处理标记/③统计页 ⏸待拍板 → ④metrics ✅/②fontScale ⏸挂起。
+
 ## ✅ r537 本轮（2026-11-16 10:0x，**①回收站占用提醒落地 · 395/0.55.47 已 ship ⚠️ 真机息屏断连装机目视挂起**）
 
 **当前真相源（当场重量）**：`395 / 0.55.47-liangqing`；GATE **1104/0/0/8**；dex 红线 PASS；APK `r537-recycle-size.apk`；**⚠️ 真机息屏断连未装机——重连后补装+回收站页目视（副标题「N 项待处理 · 约 M MB」）**。commit `4f732ae`。
