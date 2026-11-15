@@ -860,7 +860,8 @@ fun CollectionScreen(
                 // r294：与手机图集页同款右缘月度时间轴（复用既有构件，不新造轮子）。
                 // r351：闸门由「月份数 ≥ 3」改成「能不能滚」（见 railAvailable），与 r350 的
                 // AlbumViewScreen 对齐；多选态仍不显示；远端条目没有地点，药丸只报「年月 + 项数」。
-                if (!selectionMode && railAvailable) {
+                // r536：按文件夹分组时时间轴语义不适用（分组键不是时间），隐藏。
+                if (!selectionMode && railAvailable && groupPeriod != com.tabula.v3.ui.screens.GalleryGrouping.Period.FOLDER) {
                     MonthTimelineRail(
                         onScrub = { frac ->
                             val target = CollectionViewInfo.scrubTarget(frac, displayItems.size)

@@ -30,11 +30,19 @@ sealed interface GalleryCell {
 object GalleryGrouping {
 
     enum class Period(val label: String) {
-        NONE("无"), DAY("按天"), MONTH("按月"), YEAR("按年")
+        NONE("无"), DAY("按天"), MONTH("按月"), YEAR("按年"),
+        // r536（用户勾选）：四清单按文件夹分组——NAS 备份的 relativePath 前两段
+        // （folderTail）是文件管理的自然单元，比按月份更贴近「找某文件夹的照片」。
+        FOLDER("按文件夹")
     }
 
     fun cells(images: List<ImageFile>, period: Period): List<GalleryCell> {
         if (period == Period.NONE) return images.map { GalleryCell.Tile(it) }
+        // r536：FOLDER 模式下先按文件夹排序——切组按「连续同标签」，输入按时间序时
+        // 同一文件夹的照片不相邻会碎成多组；组内仍保持时间序。
+        val ordered = if (period == Period.FOLDER) {
+            images.sortedBy { com.liangqing.photos.ui.folderTail(it.relativePath) }
+        } else images
         val out = mutableListOf<GalleryCell>()
         var currentLabel: String? = null
         val buffer = mutableListOf<GalleryCell.Tile>()
@@ -46,8 +54,11 @@ object GalleryGrouping {
                 buffer.clear()
             }
         }
-        for (image in images) {
-            val label = labelOf(image, period)
+        for (image in ordered) {
+            val label = if (period == Period.FOLDER) {
+                // r536：FOLDER 标签不走 labelOf（它按时间算），直接取文件夹尾段
+                com.liangqing.photos.ui.folderTail(image.relativePath).ifBlank { "（无路径）" }
+            } else labelOf(image, period)
             if (label != currentLabel) {
                 flush()
                 currentLabel = label
@@ -73,7 +84,8 @@ object GalleryGrouping {
             Period.DAY -> "%04d-%02d-%02d".format(y, m, d)
             Period.MONTH -> "%d年%d月".format(y, m)
             Period.YEAR -> "%d年".format(y)
-            Period.NONE -> ""
+            // r536：FOLDER 标签在 cells 处直接走 folderTail，这里兜底空串
+            Period.FOLDER, Period.NONE -> ""
         }
     }
 
@@ -135,7 +147,8 @@ object GalleryGrouping {
             Period.DAY -> "%04d-%02d-%02d".format(y, m, d)
             Period.MONTH -> "%d年%d月".format(y, m)
             Period.YEAR -> "%d年".format(y)
-            Period.NONE -> ""
+            // r536：FOLDER 模式不走时间标签（时间轴在该模式下隐藏）
+            Period.FOLDER, Period.NONE -> ""
         }
     }
 }
