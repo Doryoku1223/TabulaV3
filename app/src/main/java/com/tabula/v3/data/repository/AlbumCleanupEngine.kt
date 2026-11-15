@@ -648,21 +648,20 @@ class AlbumCleanupEngine(
             else -> State.READY
         }
         
-        // r520（detekt 死码清理，挂嫌疑账）：progress（真实进度 processedGroups/totalGroups）
-        // 算出后从未使用——下方 analysisProgress 写死 `if (ANALYZING) 0f else 1f`，疑似「真实
-        // 进度本该接到 analysisProgress」的半截实现（r157 死字段教训：删除会永久掩盖该意图）。
-        // 保守保留 + detekt 抑制；接上属 UI 行为变化，待用户拍板。
-        @Suppress("UnusedPrivateProperty")
+        // r526（嫌疑账销账，用户「继续」授权）：真实进度（processedGroups/totalGroups）接进
+        // analysisProgress——整理范围页的进度条一直在读这个字段，引擎侧却写死 0/1，
+        // 分析中进度条永远停在 0%（r520 挂的半截实现嫌疑至此坐实并修复）。
+        // ANALYZING 时用真实进度；READY/COMPLETED 分析已结束，保持 1f。
         val progress = if (totalGroups > 0) {
             processedGroups.toFloat() / totalGroups
         } else {
             0f
         }
-        
+
         return AlbumCleanupInfo(
             album = album,
             state = state,
-            analysisProgress = if (state == State.ANALYZING) 0f else 1f,
+            analysisProgress = if (state == State.ANALYZING) progress else 1f,
             totalGroups = totalGroups.coerceAtLeast(0),
             processedGroups = processedGroups,
             isCompleted = isCompleted
