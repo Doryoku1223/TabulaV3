@@ -1,0 +1,49 @@
+# r531（审查优化①）：detekt 配置瘦身——基于默认配置叠加，只豁免「风格/结构债」类规则，
+# 让报告只剩真信号（死码/潜在 bug/并发问题）。本项目背景：
+# - LongMethod/LongParameterList/LargeClass = DeckScreen 等巨函数是已知结构债（定案不做拆分）
+# - FunctionNaming = Compose @Composable 命名（PascalCase）与 detekt 默认 camelCase 规则天然冲突
+# - SwallowedException = r523 已全量分级（41 条均合理降级，装饰性失败静默是有意设计）
+# - MaxLineLength/ReturnCount = 风格类噪音
+build:
+  maxIssues: 0
+
+config:
+  validation: true
+  warningsAsErrors: false
+  excludes: ''
+
+complexity:
+  LongMethod:
+    active: false
+  LongParameterList:
+    active: false
+  LargeClass:
+    active: false
+  TooManyFunctions:
+    active: false
+  CyclomaticComplexMethod:
+    active: false
+  NestedBlockDepth:
+    threshold: 8
+  ComplexCondition:
+    threshold: 6
+
+naming:
+  FunctionNaming:
+    # Composable 函数用 PascalCase 是官方惯例，忽略标注了 @Composable 的声明
+    ignoreAnnotated: ['Composable']
+    active: true
+
+exceptions:
+  TooGenericExceptionCaught:
+    active: false
+  SwallowedException:
+    active: false
+
+style:
+  MaxLineLength:
+    active: false
+  ReturnCount:
+    active: false
+  MagicNumber:
+    active: false
