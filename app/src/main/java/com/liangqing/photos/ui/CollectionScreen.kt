@@ -326,6 +326,8 @@ fun CollectionScreen(
     onOpen: (String, com.tabula.v3.ui.components.SourceRect, List<String>) -> Unit,
     /** 额外的提示块（熔断说明、已忽略恢复等），放在筛选行下面。 */
     notice: (@Composable () -> Unit)? = null,
+    /** r507：常驻操作条（如隔离区「N 项待删除 · 撤销/提交」）——不随「详情 ▾」折叠。 */
+    pinnedNotice: (@Composable () -> Unit)? = null,
     /** 底部批量动作。只在有选中时可用，具体动作由四份清单各自决定。 */
     actions: @Composable androidx.compose.foundation.layout.RowScope.(selectedIds: Set<String>) -> Unit,
     /** 下拉刷新：给真实的重载（重扫 NAS / 重查 MediaStore）。null = 这页不支持。 */
@@ -662,6 +664,7 @@ fun CollectionScreen(
         CollapsibleCollectionHeader(
             subtitle = subtitle,
             notice = notice,
+            pinnedNotice = pinnedNotice,
             textColor = textColor,
             secondaryTextColor = secondaryTextColor
         )
@@ -870,7 +873,10 @@ private fun CollapsibleCollectionHeader(
     subtitle: String,
     notice: (@Composable () -> Unit)?,
     textColor: Color,
-    secondaryTextColor: Color
+    secondaryTextColor: Color,
+    /** r507：常驻操作条（如隔离区「N 项待删除 · 撤销/提交」）——高优先级动作入口，
+     *  不许随「详情 ▾」折叠（r506 收纳曾把它藏进折叠区，真机验收抓到）。 */
+    pinnedNotice: (@Composable () -> Unit)? = null
 ) {
     var headerExpanded by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     Row(
@@ -917,6 +923,10 @@ private fun CollapsibleCollectionHeader(
         androidx.compose.foundation.layout.Column {
             notice.invoke()
         }
+    }
+    // r507：常驻操作条无条件渲染（不随「详情 ▾」折叠）——高优先级动作入口。
+    if (pinnedNotice != null) {
+        pinnedNotice.invoke()
     }
 }
 

@@ -169,7 +169,9 @@ fun QuarantineScreen(onBack: () -> Unit) {
         onOpen = { id, rect, order ->
             viewing = byId[id]; viewingRect = rect; viewingOrder = order
         },
-        notice = {
+        // r507：待删除操作条改走 pinnedNotice——r506 说明区收纳曾把它藏进「详情 ▾」
+        // 折叠区（真机验收抓到：标记后看不到提交入口）；高优先级动作必须常驻。
+        pinnedNotice = {
             if (!vm.staged.isEmpty) {
                 Row(
                     modifier = Modifier
@@ -195,6 +197,8 @@ fun QuarantineScreen(onBack: () -> Unit) {
                     }
                 }
             }
+        },
+        notice = {
             vm.lastActionMessage?.let { message ->
                 Text(
                     message,
@@ -334,41 +338,42 @@ fun QuarantineScreen(onBack: () -> Unit) {
 
     // r358：确认框移到「提交」这一步。标题复述总数；文案明确「提交后无法恢复」，
     // 不写「已删除 · 撤销」—— DELETE 之后代码里没有任何撤销手段。
+    // r507（P1-4 验收轮发现归一漏网）：r400「确认框一律 LqConfirmDialog」没收到本页
+    // （护栏测试也只钉了回收站/相册/整理范围三处），两处 AlertDialog 补归一。
     if (confirmSubmit) {
-        AlertDialog(
-            onDismissRequest = { confirmSubmit = false },
-            title = { Text("永久删除 ${vm.staged.size} 项？") },
-            text = { Text("提交后会从 NAS 隔离区逐条删除，删掉后无法恢复；手机上的照片不受影响。") },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmSubmit = false
-                    vm.commitStaged()
-                }) { Text("确认提交", color = MaterialTheme.colorScheme.error) }
+        com.tabula.v3.ui.components.LqConfirmDialog(
+            title = "永久删除 ${vm.staged.size} 项？",
+            text = "提交后会从 NAS 隔离区逐条删除，删掉后无法恢复；手机上的照片不受影响。",
+            confirmText = "确认提交",
+            cancelText = "取消",
+            isDestructive = true,
+            onConfirm = {
+                confirmSubmit = false
+                vm.commitStaged()
             },
-            dismissButton = { TextButton(onClick = { confirmSubmit = false }) { Text("取消") } }
+            onDismiss = { confirmSubmit = false }
         )
     }
 
     if (vm.phoneRestorePrompt.isNotEmpty()) {
         val prompt = vm.phoneRestorePrompt
-        AlertDialog(
-            onDismissRequest = { vm.dismissPhoneRestorePrompt() },
-            title = { Text("手机上也要恢复吗？") },
-            text = { Text("已把 ${prompt.size} 项还原到 NAS。手机相册里如果还留着它们的回收站记录，可以一并恢复。") },
-            confirmButton = {
-                TextButton(onClick = {
-                    vm.dismissPhoneRestorePrompt()
-                    restoreScope.launch {
-                        // r267：VM 内部切 IO 查 MediaStore，回到这里（Main）再发系统 IntentSender。
-                        val sender = vm.buildPhoneRestoreSender(prompt)
-                        val activity = context as? Activity
-                        if (sender != null && activity != null) {
-                            activity.startIntentSenderForResult(sender, PHONE_RESTORE_REQUEST, null, 0, 0, 0)
-                        }
+        com.tabula.v3.ui.components.LqConfirmDialog(
+            title = "手机上也要恢复吗？",
+            text = "已把 ${prompt.size} 项还原到 NAS。手机相册里如果还留着它们的回收站记录，可以一并恢复。",
+            confirmText = "去手机端恢复",
+            cancelText = "不用了",
+            onConfirm = {
+                vm.dismissPhoneRestorePrompt()
+                restoreScope.launch {
+                    // r267：VM 内部切 IO 查 MediaStore，回到这里（Main）再发系统 IntentSender。
+                    val sender = vm.buildPhoneRestoreSender(prompt)
+                    val activity = context as? Activity
+                    if (sender != null && activity != null) {
+                        activity.startIntentSenderForResult(sender, PHONE_RESTORE_REQUEST, null, 0, 0, 0)
                     }
-                }) { Text("去手机端恢复") }
+                }
             },
-            dismissButton = { TextButton(onClick = { vm.dismissPhoneRestorePrompt() }) { Text("不用了") } }
+            onDismiss = { vm.dismissPhoneRestorePrompt() }
         )
     }
     }

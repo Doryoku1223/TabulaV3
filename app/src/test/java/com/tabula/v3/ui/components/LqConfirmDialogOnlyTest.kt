@@ -17,7 +17,8 @@ import org.junit.Test
  *
  * 允许保留的例外（都有明确理由，不在本测试的检查范围内）：
  * - `MainActivity` 的 NAS 镜像删除警示框：带危险图标 + 多段红线说明，不是简单二选一确认；
- * - `DuplicateListScreen` 的「已处理记录」：展示型列表，不是确认动作。
+ * - `DuplicateListScreen` 的「已处理记录」：展示型列表，不是确认动作；
+ * - `NasSyncScreen` 的「逐项过目并放行」：带勾选列表的复杂弹窗，同 MainActivity 警示框性质（r507 补记）。
  */
 class LqConfirmDialogOnlyTest {
 
@@ -95,6 +96,22 @@ class LqConfirmDialogOnlyTest {
         assertEquals(
             "整理范围页的重新整理确认必须走 LqConfirmDialog",
             1,
+            countOf(s, "LqConfirmDialog(")
+        )
+    }
+
+    @Test
+    fun `quarantine confirmations all use the shared dialog`() {
+        // r507（P1-4 验收轮发现归一漏网）：r358 的「永久删除确认」与「手机上也恢复吗」
+        // 两处 AlertDialog 漏在 r400 归一之外，已补归一；本测试防止再长出来。
+        val s = source("com/liangqing/photos/ui/QuarantineScreen.kt")
+        assertTrue(
+            "QuarantineScreen 里不应再出现 Material AlertDialog —— 永久删除确认 / 恢复提示已改用 LqConfirmDialog",
+            !s.contains("AlertDialog(")
+        )
+        assertEquals(
+            "隔离区两个弹窗（永久删除确认 / 手机也恢复提示）必须走 LqConfirmDialog",
+            2,
             countOf(s, "LqConfirmDialog(")
         )
     }
