@@ -1,5 +1,12 @@
 # 两清（LiangQing）交接文档
 
+## ✅ r522+r523 本轮（2026-11-15 20:4x–21:1x，**UnusedParameter 清零 + SwallowedException 分级 + ⑤触控销账 · detekt→1258 · 未抬版 386/0.55.38**）
+
+**r522（commit `a72aced`）UnusedParameter 剩余 65 条收口（清零）**：①r521 中断遗留补删（gridDragHandlerString 签名 isSelectionMode——当时脚本 FileNotFoundError 中断未执行签名段，5 调用点已删靠默认值编译过）；②AlbumCountLabel.unit 删 photos（只看 videos 判量词）+调用点；③CollapsibleCollectionHeader 删 textColor 死参数；④32 个 UI 函数批量 @Suppress（对称签名/演示组件，注释留证）。
+**r523（commit `2fa03ef`）SwallowedException ×41 分级收官**：全部分级「合理降级」（缩略图/海报退占位 ×8、哈希记 reason ×4、震动/动画 ×9、容错回默认 ×7、取消 ×2、prefs 枚举 ×5、其他 ×6），无业务失败真吞——维持现状；唯一补强=AppPreferences 5 处枚举解析失败补 Log.w（「设置无声变回默认」类报障可查）。
+**⑤触控目标销账（核实不改）**：时间轴拖动手势实挂 rail 全区（外层 pointerInput），16dp 是 thumb 视觉宽度非热区；横向扩热区会拦截右缘网格滚动=可用性退化，滚动条惯例判定已达标。
+- detekt 累计 **1363→1258**（-105）。**下一手队列**：④contentDescription/TalkBack 走查 → ⑥fontScale 1.3 走查 → ⑦批量操作进度+取消 → ⑧失败重试 → ⑨全局搜索 → ⑩排序持久化（⑦⑧⑨⑩ 各一轮功能开发）。
+
 ## ✅ r521+r521b 本轮（2026-11-15 20:1x–20:4x，**detekt UnusedParameter 数据链批次 14 条核实 · detekt→1322 · GATE 1104 真全绿 · 未抬版 386/0.55.38**）
 
 **r521 主体（commit `e6c756b`）**：死参数删除+调用点同步 ×11（withClient(root)×6 / NasLiveResolver.live(sizeBytes)×3 / NasScanner.acceptFile(directory)×2 / planBacklog(policy) / readRemoteImage(file) / computeNasBacklogCounts(scope+nowMillis) / onDragStart(haptic) / gridDragHandlerString(isSelectionMode)×5——r333 拆 alreadySelecting 门后的死链）；死函数整删 ×2（AlbumManager validateAndFixCoverImages+syncAllEnabledAlbumsToSystem，@Deprecated 空壳无调用点）；有意保留 @Suppress ×2（anchorImage/targetSize，注释已声明兼容性保留）。
