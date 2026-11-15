@@ -114,7 +114,14 @@ object GalleryGrouping {
      * 按输入顺序切组（不重排）、标题在组前、时间戳先经 [normalizeMillis] 单位纠偏。
      * millisOf 返回 null 归入 [UNKNOWN_TIME] 组（不猜日期）。
      */
-    fun <T> groupByTime(items: List<T>, period: Period, millisOf: (T) -> Long?): List<Group<T>> {
+    fun <T> groupByTime(
+        items: List<T>,
+        period: Period,
+        millisOf: (T) -> Long?,
+        /** r537（按文件夹分组）：自定义标签（FOLDER 模式按 folderTail 分组）——
+         *  非空时完全接管标签（millisOf 不参与），调用方需自行保证输入按标签有序。 */
+        labelOverride: ((T) -> String)? = null
+    ): List<Group<T>> {
         val out = mutableListOf<Group<T>>()
         var currentLabel: String? = null
         val buffer = mutableListOf<T>()
@@ -125,8 +132,10 @@ object GalleryGrouping {
             }
         }
         for (item in items) {
-            val raw = millisOf(item)
-            val label = if (raw == null) UNKNOWN_TIME else labelOfMillis(normalizeMillis(raw), period)
+            val label = labelOverride?.invoke(item)
+                ?: millisOf(item)?.let { raw ->
+                    if (raw == null) UNKNOWN_TIME else labelOfMillis(normalizeMillis(raw), period)
+                } ?: UNKNOWN_TIME
             if (label != currentLabel) {
                 flush()
                 currentLabel = label

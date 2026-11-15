@@ -1057,8 +1057,6 @@ private fun RecycleAlbumHeader(album: String, count: Int, color: Color) {
 @Composable
 private fun RecycleBinTopBar(
     itemCount: Int,
-    /** r537（①回收站占用提醒）：选中项之外的总占用（软删文件仍在盘上占空间）。 */
-    totalSizeBytes: Long = 0L,
     textColor: Color,
     secondaryTextColor: Color,
     /** r295b：与手机图集页 / NAS 四清单同一枚单图标切换构件。 */
@@ -1072,6 +1070,8 @@ private fun RecycleBinTopBar(
     autoExpire: Boolean,
     onToggleAutoExpire: () -> Unit,
     onBack: () -> Unit,
+    /** r537（①回收站占用提醒）：选中项之外的总占用（软删文件仍在盘上占空间）。r540 挪位：compose-lint ComposeParameterOrder 要求带默认值参数排在回调后。 */
+    totalSizeBytes: Long = 0L,
     onClearAll: () -> Unit
 ) {
     // 与设置 / 整理范围 / 相册页同一套顶栏几何：56dp 行高、8dp 横向内边距、20sp 左对齐标题。

@@ -124,7 +124,7 @@ class GalleryGroupingTest {
             Entry("b", millis(2026, 11, 4)),
             Entry("c", millis(2026, 11, 3))
         )
-        val groups = GalleryGrouping.groupByTime(entries, GalleryGrouping.Period.DAY) { it.millis }
+        val groups = GalleryGrouping.groupByTime(entries, GalleryGrouping.Period.DAY, millisOf = { it.millis })
         assertEquals(2, groups.size)
         assertEquals("2026-11-04", groups[0].label)
         assertEquals(2, groups[0].count)
@@ -135,13 +135,13 @@ class GalleryGroupingTest {
 
     @Test fun `groupByTime 微秒单位纠偏`() {
         val entries = listOf(Entry("a", millis(2026, 3, 18) * 1000))
-        val groups = GalleryGrouping.groupByTime(entries, GalleryGrouping.Period.DAY) { it.millis }
+        val groups = GalleryGrouping.groupByTime(entries, GalleryGrouping.Period.DAY, millisOf = { it.millis })
         assertEquals("2026-03-18", groups[0].label)
     }
 
     @Test fun `groupByTime null 时间归入未知时间组`() {
         val entries = listOf(Entry("a", null), Entry("b", millis(2026, 11, 4)))
-        val groups = GalleryGrouping.groupByTime(entries, GalleryGrouping.Period.MONTH) { it.millis }
+        val groups = GalleryGrouping.groupByTime(entries, GalleryGrouping.Period.MONTH, millisOf = { it.millis })
         assertEquals(2, groups.size)
         assertEquals(GalleryGrouping.UNKNOWN_TIME, groups[0].label)
         assertEquals("2026年11月", groups[1].label)
@@ -149,7 +149,7 @@ class GalleryGroupingTest {
 
     @Test fun `groupByTime 单位纠偏后秒值不再进未知组`() {
         val entries = listOf(Entry("a", millis(2026, 3, 18) / 1000))
-        val groups = GalleryGrouping.groupByTime(entries, GalleryGrouping.Period.DAY) { it.millis }
+        val groups = GalleryGrouping.groupByTime(entries, GalleryGrouping.Period.DAY, millisOf = { it.millis })
         assertEquals("2026-03-18", groups[0].label)
     }
 

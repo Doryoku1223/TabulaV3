@@ -484,12 +484,24 @@ fun CollectionScreen(
     // r319：逐项 firstOrNull 是 O(n²)——真机 NAS 独有 1840 项开分组 ≈ 340 万次比较，
     // 切分组/刷新瞬间会卡。browserItems 本就按 shown 同序生成，associateBy 一次建索引 O(1) 查。
     val browserItemsById = remember(browserItems) { browserItems.associateBy { it.id } }
-    val displayItems = remember(browserItems, groupPeriod) {
+    // r537：FOLDER 模式先按文件夹排序——groupByTime 按「连续同标签」切组，输入是时间序时
+    // 同一文件夹的照片不相邻会碎成多组；displayItems 与 displayTimes 必须同用一份，逐项对齐才不串位。
+    val shownOrdered = remember(shown, groupPeriod) {
+        if (groupPeriod == com.tabula.v3.ui.screens.GalleryGrouping.Period.FOLDER) {
+            shown.sortedBy { it.relativePath?.let { pf -> com.liangqing.photos.ui.folderTail(pf) } ?: "（无路径）" }
+        } else shown
+    }
+    val displayItems = remember(browserItems, groupPeriod, shownOrdered) {
         if (groupPeriod == com.tabula.v3.ui.screens.GalleryGrouping.Period.NONE) {
             browserItems
         } else {
             com.tabula.v3.ui.screens.GalleryGrouping
-                .groupByTime(shown, groupPeriod, millisOf = { it.timeMillis })
+                .groupByTime(
+                    shownOrdered, groupPeriod, millisOf = { it.timeMillis },
+                    labelOverride = if (groupPeriod == com.tabula.v3.ui.screens.GalleryGrouping.Period.FOLDER) {
+                        { it.relativePath?.let { pf -> com.liangqing.photos.ui.folderTail(pf) } ?: "（无路径）" }
+                    } else null
+                )
                 .flatMap { g ->
                     listOf(
                         BrowserItem(
@@ -513,12 +525,17 @@ fun CollectionScreen(
     // r294：与 displayItems 逐项对齐的时间数组（分组标题项为 null）。
     // 四份清单的 timeMillis 语义不统一（有的拍摄时间、有的文件修改时间），
     // 所以文案统一标「文件日期」，不冒充拍摄日期、也不假装能显示地点（远端无 EXIF GPS）。
-    val displayTimes = remember(shown, groupPeriod) {
+    val displayTimes = remember(shownOrdered, groupPeriod) {
         if (groupPeriod == com.tabula.v3.ui.screens.GalleryGrouping.Period.NONE) {
             shown.map { it.timeMillis }
         } else {
             com.tabula.v3.ui.screens.GalleryGrouping
-                .groupByTime(shown, groupPeriod, millisOf = { it.timeMillis })
+                .groupByTime(
+                    shownOrdered, groupPeriod, millisOf = { it.timeMillis },
+                    labelOverride = if (groupPeriod == com.tabula.v3.ui.screens.GalleryGrouping.Period.FOLDER) {
+                        { it.relativePath?.let { pf -> com.liangqing.photos.ui.folderTail(pf) } ?: "（无路径）" }
+                    } else null
+                )
                 .flatMap { g -> listOf<Long?>(null) + g.items.map { it.timeMillis } }
         }
     }

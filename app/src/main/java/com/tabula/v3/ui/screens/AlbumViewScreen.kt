@@ -613,9 +613,11 @@ private fun AlbumContentView(
     // r179 任务F：宫格按天/月/年分组（无 = 平铺）
     // r506（图库优化②，与 CollectionScreen 同步）：分组/视图/列数记忆到偏好，重进不丢。
     val browsePrefs = com.tabula.v3.data.preferences.rememberAppPreferences()
+    // r539：图集页分组选项不含 FOLDER（手机图集本就按文件夹分类，语义冗余，见筛选 dock 处注释）。
+    val galleryGroupingPeriods = GalleryGrouping.Period.entries.filter { it != GalleryGrouping.Period.FOLDER }
     var groupPeriod by remember {
         mutableStateOf(
-            GalleryGrouping.Period.entries.firstOrNull { it.name == browsePrefs.browseGroupPeriod }
+            galleryGroupingPeriods.firstOrNull { it.name == browsePrefs.browseGroupPeriod }
                 ?: GalleryGrouping.Period.NONE
         )
     }
@@ -1164,11 +1166,13 @@ private fun AlbumContentView(
                     optionLabels = CollectionSort.entries.map { it.label },
                     selectedLabel = sort.label
                 ) { i -> sort = CollectionSort.entries[i] },
+                // r539（用户拍板）：图集页隐藏「按文件夹」——手机图集本就按文件夹分类，
+                // 该选项语义冗余；FOLDER 只保留给 NAS 四清单（相对路径才有文件夹语义）。
                 FilterSectionSpec(
                     label = "分组",
-                    optionLabels = GalleryGrouping.Period.entries.map { it.label },
+                    optionLabels = galleryGroupingPeriods.map { it.label },
                     selectedLabel = groupPeriod.label
-                ) { i -> groupPeriod = GalleryGrouping.Period.entries[i] }
+                ) { i -> groupPeriod = galleryGroupingPeriods[i] }
             )
             val dockActiveCount = listOf(
                 filter.kind != MediaFilter.ALL,
