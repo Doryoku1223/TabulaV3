@@ -1,5 +1,16 @@
 # 两清（LiangQing）交接文档
 
+## ✅ r527 本轮（2026-11-15 22:2x，**ocr 规则审查本日 diff：取消路径 3 个真问题修复 · 出货 390/0.55.42 真机已装**）
+
+**当前真相源（当场重量）**：`390 / 0.55.42-liangqing`；GATE **1104/0/0/8**；dex 红线 PASS；APK `r527-ocr-review-fixes.apk`；**真机已装**。commit `15ff70f`。
+**ocr delegate（open-code-review）对本日 diff（58 文件/+1769）按规则审查**（Null Safety/Dead Code/Conciseness），在 **r524 刚写的取消路径里抓到 3 个真问题**：
+1. **withClient 吞 CancellationException**（catch(Exception) 父类截获）⇒ 取消流程永远走不到取消回执、applyPartialClean 不执行、state 卡 Failed 且清单不摘已搬项（幽灵条目）——加 catch(CancellationException) rethrow。
+2. **cleanCompletedKeys 并发竞态**：断点回调（Default 线程）写、UI 读——HashSet→ConcurrentHashMap.newKeySet()。
+3. **取消 catch 内 suspend 调用被立即取消**：applyPartialClean 包 NonCancellable（否则摘除静默失败）。
+附带：取消且零完成时 state 改 failedState（原空成功 report 会误导为「处理完」）。
+**工具价值实锤**：delegate 规则驱动的人工审查在自家刚写的代码上抓到 3 处真问题——⑦的「取消真按留日常」验证**在修复后才有意义**（修复前真按取消=卡 Failed+幽灵条目）。
+- 队列：真机自由测试/等日常反馈。**手机上是 390/0.55.42**。
+
 ## ✅ r526 本轮（2026-11-15 22:1x，**嫌疑账销账：整理范围页真实进度接入 · 出货 389/0.55.41 真机已装**）
 
 **当前真相源（当场重量）**：`389 / 0.55.41-liangqing`；GATE **1104/0/0/8**；dex 红线 PASS；APK `r526-progress-wired.apk`；**真机已装**。commit `877c459`。
