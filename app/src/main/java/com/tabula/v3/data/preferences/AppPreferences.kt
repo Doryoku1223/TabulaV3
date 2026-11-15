@@ -507,6 +507,23 @@ class AppPreferences(context: Context) {
     }
 
     /**
+     * r501（P1-5 用户拍板 A）：**在场短戳**——随机漫步批次生成时打 72 分钟短冷却。
+     *
+     * 语义：这批正在浏览中，防止「再来一组」秒重复；用户没翻到的照片 72 分钟后
+     * 自动回池（原来打 7/12/24 天长冷却，没来得及看的照片会不明不白消失 7-24 天）。
+     * 翻过的照片由 seen keys（r454）**永久排除**，比任何冷却戳都强，无需在此打长戳。
+     */
+    fun recordImagesPickedBrief(imageKeys: List<String>) {
+        val now = System.currentTimeMillis()
+        val editor = pickTimestampsPrefs.edit()
+        for (key in imageKeys) {
+            editor.putLong("time_$key", now)
+            editor.putInt("days_$key", BRIEF_COOLDOWN_DAYS)
+        }
+        editor.apply()
+    }
+
+    /**
      * 获取照片上次被抽取的时间，如果从未被抽取则返回0
      */
     fun getImagePickedTimestamp(imageKey: String): Long {
@@ -525,10 +542,8 @@ class AppPreferences(context: Context) {
      */
     fun isImageInCooldown(imageKey: String): Boolean {
         val pickedTime = getImagePickedTimestamp(imageKey)
-        if (pickedTime == 0L) return false
-        val cooldownDays = getImageCooldownDays(imageKey)
-        val cooldownMillis = cooldownDays.toLong() * 24 * 60 * 60 * 1000
-        return System.currentTimeMillis() - pickedTime < cooldownMillis
+        // r501：冷却判定收口到 companion 纯函数（短戳/长戳共用一套时长语义）。
+        return pickInCooldown(pickedTime, getImageCooldownDays(imageKey), System.currentTimeMillis())
     }
 
     /**
@@ -1216,6 +1231,18 @@ class AppPreferences(context: Context) {
         const val OTHER_ALBUMS_MAX_RATIO = 0.80f
 
         private const val PICK_TIMESTAMPS_PREFS_NAME = "tabula_pick_timestamps"
+        /** r501：在场短戳的冷却天数标记（-1 = 72 分钟，见 recordImagesPickedBrief）。 */
+        const val BRIEF_COOLDOWN_DAYS = -1
+        /** r501：在场短戳的冷却时长（毫秒）。 */
+        const val BRIEF_COOLDOWN_MILLIS = 72L * 60 * 1000
+
+        /** r501：冷却判定纯函数（供 AppPreferences 与单测共用，勿在此重复实现）。 */
+        fun pickInCooldown(pickedTime: Long, cooldownDays: Int, now: Long): Boolean {
+            if (pickedTime == 0L) return false
+            val millis = if (cooldownDays == BRIEF_COOLDOWN_DAYS) BRIEF_COOLDOWN_MILLIS
+            else cooldownDays.toLong() * 24 * 60 * 60 * 1000
+            return now - pickedTime < millis
+        }
         private const val SIMILAR_GROUPS_PREFS_NAME = "tabula_similar_groups"
         private const val ALBUM_CLEANUP_PREFS_NAME = "tabula_album_cleanup"
         private const val SEEN_KEYS_PREFS_NAME = "tabula_seen_keys"

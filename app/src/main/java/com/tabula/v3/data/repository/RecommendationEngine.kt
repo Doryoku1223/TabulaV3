@@ -256,9 +256,11 @@ class RecommendationEngine(
             preferences.clearAllPickRecords()
         }
 
-        // r452：新抽的**和从冷却池补回的**都要写戳。旧实现只写新抽的，
-        // 补回的照片时间戳不变 ⇒ 每批恒定同一组最旧 15 张（用户报障的重复）。
-        preferences.recordImagesPicked(outcome.recordKeys)
+        // r501（P1-5 用户拍板 A）：批次生成改打**在场短戳（72 分钟）**——
+        // 原来生成时打 7/12/24 天长冷却，用户没翻到的照片也会不明不白消失 7-24 天。
+        // 短戳只保证「再来一组」短时间内不重复；翻过的照片由 seen keys（r454）
+        // 永久排除，比冷却戳更强。72 分钟后未翻的照片自动回池。
+        preferences.recordImagesPickedBrief(outcome.recordKeys)
 
         val byKey = LinkedHashMap<String, ImageFile>()
         for (img in allImages) {
