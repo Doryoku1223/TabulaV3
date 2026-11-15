@@ -10,7 +10,7 @@ description: 两清（LiangQing）Android 相册整理 App 的开发交接与每
 ## 新 agent 接手 30 秒自检（跨 agent 切换必做）
 换 agent 会丢对话上下文，但**不会丢 git 仓库里的文件**。本文件、`gate.sh`、`tools/lq_*.py`、`docs/HANDOFF.md`、`.workbuddy/memory/` 都已入库且 `.gitignore` 明确放行；`.workbuddy-ai/`（本机智能体数据）与 `.shots/`（临时截图）不入库。
 1. `git pull`；确认当前任务**打开的是同一个仓库目录**（WorkBuddy 会话按 cwd 登记）。
-2. Read 本文件 + `docs/HANDOFF.md` **文首「🚨 切换 agent 交接快照」**（当前唯一事实源：当场重量的版本 / GATE / 设备 + **未完成事项总表，r511 起仅剩 D1–D7 日常体感/无设备项**；D8/D9/D10 与历史 P0/P1/P2/P3 均已销账，**别从 §8 待办池取队列**）+ §0.2 + §8 + §13。⚠️ 正文 §0.1「现在在哪」、r400「换手第一屏」、§8 各行都是**历史**，只当背景；队列只认文首快照。
+2. Read 本文件 + `docs/HANDOFF.md` **文首「🚨 切换 agent 交接快照」**（当前唯一事实源：当场重量的版本 / GATE / 设备 + **未完成事项总表，r515 起仅剩 D1–D7 日常体感/无设备项 + D12 长期探索项（弹层真 backdrop 模糊，用户未发起主题前别动）**；D8/D9/D10/D11 与历史 P0/P1/P2/P3 均已销账，**别从 §8 待办池取队列**）+ §0.2 + §8 + §13。⚠️ 正文 §0.1「现在在哪」、r400「换手第一屏」、§8 各行都是**历史**，只当背景；队列只认文首快照。
 3. `python tools/lq_env.py check` 验证设备/版本/工具可用（**默认走真机**；设备参数传在线 serial，别硬编码 `emulator-5554`——r397 起判据级浅深截图都由真机做，模拟器只剩补充用途且 `-no-window -gpu guest` 曾 SIGSEGV exit 139）。
 4. 自动发现入口 `.codebuddy/skills/liangqing-handoff/SKILL.md`（官方项目级技能目录）只做转发，**不复制规则**；若客户端没自动注入技能，按上面第 2 条手动 Read 即可，这是 100% 生效的兜底路径。
 5. 项目专有流程**不要**放 `~/.workbuddy/skills/`（用户级不随 git 走，跨设备要重装）。

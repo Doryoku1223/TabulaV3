@@ -100,14 +100,18 @@ class GlassDockConsistencyTest {
     }
 
     @Test
-    fun `legibility alpha is bounded and differs by theme`() {
+    fun `legibility alpha is bounded and r515 dark underlay blocks high contrast backdrops`() {
         val lightDefault = glassLegibilityAlpha(0.5f, false)
         val darkDefault = glassLegibilityAlpha(0.5f, true)
         assertTrue("浅色默认档磨砂底应在 0.52~0.82（0.48 实测挡不住背后图标）",
             lightDefault in 0.52f..0.82f)
-        assertTrue("深色默认档磨砂底应在 0.44~0.74", darkDefault in 0.44f..0.74f)
-        assertTrue("深色底必须比浅色更克制，避免深底发灰", darkDefault < lightDefault)
+        assertTrue("深色默认档磨砂底 r515 提到 0.60~0.90", darkDefault in 0.60f..0.90f)
+        assertTrue("r515：深色默认须 ≥0.72 才压得住背后高对比白字截图（r514 真机实拍叠读）",
+            darkDefault >= 0.72f)
+        // r487 原断言「深色必须比浅色更克制，避免深底发灰」随 r515 拍板作废：
+        // 深色底是 #1C1C1E 深灰黑，提高 alpha 只会更实、不会发灰；0.59 实测会叠读。
         assertTrue("强度右端更不透明", glassLegibilityAlpha(1f, false) > lightDefault)
+        assertTrue("强度右端深色也更不透明", glassLegibilityAlpha(1f, true) > darkDefault)
     }
 
     @Test
@@ -119,5 +123,31 @@ class GlassDockConsistencyTest {
         assertEquals(glassBrightEdgeAlpha(0.5f, false), t.brightEdgeAlpha, 0.001f)
         assertEquals(glassHighlightTopAlpha(0.5f, false), t.highlightTopAlpha, 0.001f)
         assertEquals(glassLegibilityAlpha(0.5f, false), t.legibilityAlpha, 0.001f)
+    }
+
+    private fun sheet() = source("com/tabula/v3/ui/components/GlassBottomSheet.kt")
+
+    @Test
+    fun `r515 glass bottom sheet is truly opaque so the grid cannot bleed through`() {
+        val s = sheet()
+        assertTrue("玻璃弹层背景必须完全不透明（0.92 真机挡不住背后网格，r514 实拍）",
+            s.contains("val glassBackgroundAlpha: Float = 1.0f"))
+        assertTrue("ModalBottomSheet 容器也要给实色，作第二道保险",
+            s.contains("containerColor = effectiveContainerColor"))
+        assertFalse("不许把液态玻璃分支的 sheet 容器退回全透明",
+            s.contains("Color.Transparent else containerColor"))
+    }
+
+    @Test
+    fun `r515 dark legibility is raised through the shared mapping only`() {
+        val m = mapping()
+        assertTrue("深色磨砂底要提到 0.60..0.90（默认约 0.75）",
+            m.contains("glassMix(0.60f, 0.90f, intensity)"))
+        assertTrue("浅色磨砂底不许跟着改（r515 只动深色）",
+            m.contains("glassMix(0.52f, 0.82f, intensity)"))
+        assertFalse("不许退回 r487 的深色区间",
+            m.contains("glassMix(0.44f, 0.74f, intensity)"))
+        assertTrue("磨砂底必须仍是所有玻璃控件共用的同一个函数（跨页一致性）",
+            m.contains("internal fun glassLegibilityColor(intensity: Float, isDarkTheme: Boolean)"))
     }
 }

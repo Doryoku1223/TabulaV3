@@ -108,7 +108,14 @@ internal fun glassBlurRadiusDp(intensity: Float): Float = glassMix(14f, 18f, int
  * 玻璃感由「背后大色块的明暗走向 + 细亮边 + 上缘柔光」提供，不靠把文字直接压在照片上。
  */
 internal fun glassLegibilityAlpha(intensity: Float, isDarkTheme: Boolean): Float =
-    if (isDarkTheme) glassMix(0.44f, 0.74f, intensity) else glassMix(0.52f, 0.82f, intensity)
+    if (isDarkTheme) {
+        // r515 / D11（用户拍板）：r487 的 0.44..0.74 在深色清单页挡不住背后的高对比
+        // 白字截图（r514 真机实拍文字与「筛选」叠读）。0.60..0.90 ⇒ 默认档约 0.75，
+        // 仍随强度滑块联动；r487「深色必须比浅色克制」的假设随之作废，见护栏说明。
+        glassMix(0.60f, 0.90f, intensity)
+    } else {
+        glassMix(0.52f, 0.82f, intensity)
+    }
 
 internal fun glassLegibilityColor(intensity: Float, isDarkTheme: Boolean): Color =
     (if (isDarkTheme) Color(0xFF1C1C1E) else Color.White)

@@ -36,8 +36,9 @@ import androidx.compose.ui.unit.dp
  */
 data class GlassBottomSheetConfig(
     val cornerRadius: Int = 24,
-    // 液态玻璃模式下的背景（需要有足够的不透明度）
-    val glassBackgroundAlpha: Float = 0.92f,
+    // r515 / D11（用户拍板）：0.92 在真机上仍透出背后照片网格与文字（r514 实拍叠读）。
+    // 提到 1.0，与下方 ModalBottomSheet 的实色容器构成双保险。
+    val glassBackgroundAlpha: Float = 1.0f,
     // 文字颜色
     val useAdaptiveTextColor: Boolean = true
 )
@@ -75,7 +76,10 @@ fun GlassBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = if (isLiquidGlassEnabled) Color.Transparent else containerColor,
+        // r515 / D11：液态玻璃分支原本把 sheet 容器设为全透明、只靠内层 Box 画 0.92 底，
+        // 真机实拍该层挡不住背后网格（r514）。这里直接给实色容器作第二道保险，
+        // 内层 Box 保留同色背景，PhysicalLiquidGlassBox 的高光/边框仍在最上层可见。
+        containerColor = effectiveContainerColor,
         shape = RoundedCornerShape(topStart = config.cornerRadius.dp, topEnd = config.cornerRadius.dp),
         dragHandle = {
             // 自定义拖拽手柄
