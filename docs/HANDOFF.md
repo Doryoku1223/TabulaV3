@@ -83,6 +83,18 @@
 
 **遗留（新开）**：**r499 候选**——整理范围页 NAS 独有/隔离区封面候选链灰格（与 r457 同族）；顺带可查图库瓦片与整理范围页的 NAS 独有封面为何一个有值一个灰格。
 
+## 🔴✅ r506 本轮（2026-11-15 10:4x–11:1x，**浏览页三项优化（用户勾选①②③，④撤销单独轮）· 出货 375/0.55.27 ⚠️ 真机掉线未装未目视**）
+
+**当前真相源（当场重量）**：`versionCode = 375` / `0.55.27-liangqing`；GATE **1094/0/0/8**；dex 最高 **227** 红线 PASS（`CollectionScreenKt` 曾被内联块顶到 **274 爆线**，抽顶层 composable 后 **211**）；APK **`r506-browser-polish.apk`**（69,946,821 B / md5 `0f7df9c8b501187d9e16c24c54723702`）；**⚠️ 真机本轮掉线（无线 adb mdns 无服务），375 未装、三项未真机目视——下一手先 `adb connect` 补装**。模拟器 r506 装上了但卡 splash（宿疾，别再耗）。
+
+**浏览页（四清单外壳 CollectionScreen + 手机图集 AlbumViewScreen）三项落地**：
+1. **①说明区收纳**：`CollapsibleCollectionHeader`（新顶层 composable）——默认一行说明（普通 Text 单行截断，JustifiedNoteText 是 r308 精调构件无 maxLines 入口，展开态才用它）+「详情 ▾/收起 ▴」，notice（重新扫描/清理失效条目/恢复忽略等）全部收进展开区。照片网格从第一屏开始。
+2. **②视图状态记忆**：`AppPreferences.browseViewMode/browseColumns/browseGroupPeriod`（全局三键）——四清单外壳（mode/columns/groupPeriod）与手机图集页（viewMode/gridColumns/groupPeriod）进页读上次选择、`LaunchedEffect` 变化即写回。跨页同一语义。
+3. **③筛选 chips**：`FilterChipsRow`（新顶层 composable）——filter.isActive 时在说明行下显示「筛选中」+ 生效维度逐枚 chip（类型/大小/时间/时长/年份/只看某月），点 chip 单删该维度；排序/分组不进 chips（Dock 里常驻可见）。
+4. **④隔离区批量删除撤销**：用户确认单独一轮（P1-4 #74，涉不可逆 WebDAV DELETE）。
+
+**寄存器红线教训（记入 §10 口径）**：往大 composable 里内联 ~100 行新 UI，`CollectionScreenKt` 最大方法寄存器 213→**274 爆线**——**新增 UI 块一律抽顶层私有 composable**（抽完 211，比原值还低）；ship 输出 FAIL 后不要重跑掩盖，先抽函数。
+
 ## 🔴✅ r505 本轮（2026-11-15 10:3x，**图库页四项优化（用户四项全勾）· 出货 374/0.55.26 真机浅色目视全过**）
 
 **当前真相源（当场重量）**：`versionCode = 374` / `0.55.26-liangqing`；GATE **1094/0/0/8**；dex 最高 **227** 红线 PASS；APK **`r505b-nas-tiles-fix.apk`**（374/0.55.26，md5 见出货记录）；**真机已装 374**。**本段以下轮次均为历史快照。**

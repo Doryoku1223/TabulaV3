@@ -1127,6 +1127,27 @@ class AppPreferences(context: Context) {
         get() = prefs.getStringSet(KEY_PINNED_ALBUM_NAMES, emptySet()) ?: emptySet()
         set(value) = prefs.edit().putStringSet(KEY_PINNED_ALBUM_NAMES, value).apply()
 
+    // ==================== 浏览页视图状态记忆（r506 图库优化②） ====================
+    //
+    // 四清单/相册/系统相册浏览页的「宫格/列表、列数、按天月年分组」此前是临时状态，
+    // 退出重进全部回默认（GRID / 3 列 / 不分组）——用户上一次调好的视图全丢。
+    // 全局一套（不分页记）：「上次在浏览页用的视图」语义简单、跨页一致。
+
+    /** 上次浏览页的视图形态（MediaViewMode.name，未知回 GRID）。 */
+    var browseViewMode: String
+        get() = prefs.getString(KEY_BROWSE_VIEW_MODE, "GRID") ?: "GRID"
+        set(value) = prefs.edit().putString(KEY_BROWSE_VIEW_MODE, value).apply()
+
+    /** 上次浏览页的列数（宫格模式）。 */
+    var browseColumns: Int
+        get() = prefs.getInt(KEY_BROWSE_COLUMNS, 3)
+        set(value) = prefs.edit().putInt(KEY_BROWSE_COLUMNS, value).apply()
+
+    /** 上次浏览页的时间分组（GalleryGrouping.Period.name）。 */
+    var browseGroupPeriod: String
+        get() = prefs.getString(KEY_BROWSE_GROUP_PERIOD, "NONE") ?: "NONE"
+        set(value) = prefs.edit().putString(KEY_BROWSE_GROUP_PERIOD, value).apply()
+
     // ==================== NAS 瓦片封面成功记忆（r505 图库优化①） ====================
     //
     // 候选链串行退让（每条 6-12s 超时）是瓦片灰格几十秒的根因；把**上次真正取到图的
@@ -1237,6 +1258,9 @@ class AppPreferences(context: Context) {
         // "其他图集"收纳相关
         private const val KEY_PINNED_ALBUM_NAMES = "pinned_album_names"
         private const val KEY_NAS_COVER_HIT_PREFIX = "nas_cover_hit_"
+        private const val KEY_BROWSE_VIEW_MODE = "browse_view_mode"
+        private const val KEY_BROWSE_COLUMNS = "browse_columns"
+        private const val KEY_BROWSE_GROUP_PERIOD = "browse_group_period"
 
         // 收纳阈值常量
         /** 系统图集总数超过此值时启用收纳 */

@@ -601,10 +601,26 @@ private fun AlbumContentView(
     var timelineMonth by remember { mutableStateOf<java.time.YearMonth?>(null) }
     var sort by remember { mutableStateOf(CollectionSort.TIME_NEWEST) }
     // r179 任务F：宫格按天/月/年分组（无 = 平铺）
-    var groupPeriod by remember { mutableStateOf(GalleryGrouping.Period.NONE) }
+    // r506（图库优化②，与 CollectionScreen 同步）：分组/视图/列数记忆到偏好，重进不丢。
+    val browsePrefs = com.tabula.v3.data.preferences.rememberAppPreferences()
+    var groupPeriod by remember {
+        mutableStateOf(
+            GalleryGrouping.Period.entries.firstOrNull { it.name == browsePrefs.browseGroupPeriod }
+                ?: GalleryGrouping.Period.NONE
+        )
+    }
     // 浏览方式：宫格/列表 + 双指捏合列数，也与四清单页同一套。
-    var viewMode by remember { mutableStateOf(MediaViewMode.GRID) }
-    var gridColumns by remember { mutableIntStateOf(3) }
+    var viewMode by remember {
+        mutableStateOf(
+            MediaViewMode.entries.firstOrNull { it.name == browsePrefs.browseViewMode } ?: MediaViewMode.GRID
+        )
+    }
+    var gridColumns by remember { mutableIntStateOf(browsePrefs.browseColumns.coerceIn(2, 5)) }
+    LaunchedEffect(viewMode, gridColumns, groupPeriod) {
+        browsePrefs.browseViewMode = viewMode.name
+        browsePrefs.browseColumns = gridColumns
+        browsePrefs.browseGroupPeriod = groupPeriod.name
+    }
     var pendingZoom by remember { mutableStateOf(1f) }
     // r231：系统分享（本地张）。查看器单张与多选批量共用这一个出口。
     val share = rememberShareLauncher()

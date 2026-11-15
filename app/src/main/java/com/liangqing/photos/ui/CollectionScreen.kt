@@ -339,14 +339,33 @@ fun CollectionScreen(
     val textColor = LqColor.primaryText(isDarkTheme)
     val secondaryTextColor = LqColor.secondaryText()
 
-    var mode by remember { mutableStateOf(MediaViewMode.GRID) }
-    var columns by remember { mutableStateOf(3) }
+    // r506（图库优化②用户勾选）：视图状态记忆——宫格/列表、列数、分组不再是临时状态，
+    // 进页读上次的选择、变化即写回（全局一套键，四清单与手机图集页同一语义）。
+    val browsePrefs = com.tabula.v3.data.preferences.rememberAppPreferences()
+    var mode by remember {
+        mutableStateOf(
+            MediaViewMode.entries.firstOrNull { it.name == browsePrefs.browseViewMode } ?: MediaViewMode.GRID
+        )
+    }
+    var columns by remember { mutableStateOf(browsePrefs.browseColumns.coerceIn(2, 5)) }
     var filter by remember { mutableStateOf(CollectionFilter()) }
     // r189：清单按天/月/年分组（无 = 平铺）。时间取条目 takenAtMillis（毫秒，可能为 null → 未知时间组）。
-    var groupPeriod by remember { mutableStateOf(com.tabula.v3.ui.screens.GalleryGrouping.Period.NONE) }
+    var groupPeriod by remember {
+        mutableStateOf(
+            com.tabula.v3.ui.screens.GalleryGrouping.Period.entries.firstOrNull {
+                it.name == browsePrefs.browseGroupPeriod
+            } ?: com.tabula.v3.ui.screens.GalleryGrouping.Period.NONE
+        )
+    }
     var sort by remember { mutableStateOf(CollectionSort.TIME_NEWEST) }
     var selectionMode by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf(setOf<String>()) }
+    // r506：视图三态变化即写回偏好（写 String/Int，开销可忽略）。
+    LaunchedEffect(mode, columns, groupPeriod) {
+        browsePrefs.browseViewMode = mode.name
+        browsePrefs.browseColumns = columns
+        browsePrefs.browseGroupPeriod = groupPeriod.name
+    }
 
     // r294：与手机图集页对齐的滚动状态。state 注入 MediaBrowser，顶部「文件日期」、
     // 点顶部回最新、月度时间轴比例拖动都读同一份，宫格与列表两种模式分别取。
@@ -633,20 +652,32 @@ fun CollectionScreen(
         }
 
         // r308（用户报障「顶部小字右边没有和上面的图标对齐」）：r298 加的
-        // `TextAlign.Justify` 对中文**根本没生效**（Compose 只拉伸词间空白，中文没空格），
-        // 所以布局框右缘虽与右上图标同在 1027px，真正写出来的字只到 995 / 993 / 520px。
-        // 换成 JustifiedNoteText：按可用宽度自然断行，非末行用 letterSpacing 拉伸到满宽。
-        // 末行与单行短文案（手机独有页）按用户拍板不拉伸，保持标准排版。
+        // `TextAlign.Justify` 对中文**根本没生效**（Compose 只拉伸词间空白，中文没空格）。
         // 四份清单 + 隔离区共用此外壳，改这一处五页同时生效；7 处 notice 是单行状态提示，不换。
-        JustifiedNoteText(
-            text = subtitle,
-            style = MaterialTheme.typography.bodySmall,
-            color = secondaryTextColor,
-            modifier = Modifier
-                .fillMaxWidth()
-                // r306/r307：20dp 这条线同时是「左侧可见笔画 / 右侧可见笔画 / 小字左右缘」。
-                .padding(horizontal = PageInsets.CONTENT_HORIZONTAL, vertical = 2.dp)
+        // r506（图库优化①用户勾选）：说明+notice 整块收纳——以前标题下两三行说明加
+        // 缓存蓝字加两条操作链接占了小半屏，照片网格被推到半屏以下（真机实测第一屏
+        // y≈874px 才见图）。默认只露一行说明（尾部「详情 ▾」），点开才给完整说明与
+        // notice（重新扫描/清理失效条目/恢复忽略等低频操作都住在里面）。
+        // r506b：块体抽成顶层 composable——直接内联把本函数寄存器顶到 274（红线 255）。
+        CollapsibleCollectionHeader(
+            subtitle = subtitle,
+            notice = notice,
+            textColor = textColor,
+            secondaryTextColor = secondaryTextColor
         )
+
+        // r506（图库优化③用户勾选）：筛选生效时把条件亮在明处——往下翻几百张
+        // 不至于忘了自己在筛什么；每枚可单删。排序/分组不进 chips（它们在 Dock 里
+        // 始终可见，且不属于"筛掉内容"）。r506b：抽顶层 composable 降寄存器。
+        if (filter.isActive) {
+            FilterChipsRow(
+                filter = filter,
+                onFilterChange = { filter = it },
+                textColor = textColor,
+                secondaryTextColor = secondaryTextColor,
+                cardColor = cardColor
+            )
+        }
 
         notice?.invoke()
 
@@ -822,6 +853,135 @@ fun CollectionScreen(
         ) {
             com.tabula.v3.ui.components.BatchActionBar {
                 actions(selected)
+            }
+        }
+    }
+}
+
+/**
+ * r506（图库优化①）：浏览页说明+notice 收纳。默认只露一行说明（尾部「详情 ▾」），
+ * 点开才给完整说明与 notice（重新扫描/清理失效条目/恢复忽略等低频操作都住在里面）。
+ * 独立顶层 composable——内联在 CollectionScreen 里时把该函数寄存器顶爆红线（213→274）。
+ */
+@Composable
+private fun CollapsibleCollectionHeader(
+    subtitle: String,
+    notice: (@Composable () -> Unit)?,
+    textColor: Color,
+    secondaryTextColor: Color
+) {
+    var headerExpanded by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = PageInsets.CONTENT_HORIZONTAL, vertical = 2.dp),
+        verticalAlignment = Alignment.Bottom
+    ) {
+        Box(Modifier.weight(1f)) {
+            if (headerExpanded) {
+                // 展开态用 JustifiedNoteText（r308 精调的逐行拉伸排版）。
+                JustifiedNoteText(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = secondaryTextColor,
+                    modifier = Modifier.fillMaxWidth()
+                    // r306/r307：20dp 这条线同时是「左侧可见笔画 / 右侧可见笔画 / 小字左右缘」。
+                )
+            } else {
+                // 收起态用普通 Text 单行截断（JustifiedNoteText 无 maxLines 入口，不为收纳加参数）。
+                Text(
+                    subtitle,
+                    color = secondaryTextColor,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+        Text(
+            if (headerExpanded) "收起 ▴" else "详情 ▾",
+            color = LqColor.AccentBlue,
+            fontSize = LqFont.Caption,
+            modifier = Modifier
+                .padding(start = 10.dp, bottom = 2.dp)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null
+                ) { headerExpanded = !headerExpanded }
+        )
+    }
+    if (headerExpanded && notice != null) {
+        androidx.compose.foundation.layout.Column {
+            notice.invoke()
+        }
+    }
+}
+
+/**
+ * r506（图库优化③）：筛选生效时把条件亮在明处——往下翻几百张不至于忘了自己在筛什么；
+ * 每枚可单删，「清除全部」在 Dock 的 onReset。排序/分组不进 chips（在 Dock 里始终可见）。
+ * 独立顶层 composable，理由同 [CollapsibleCollectionHeader]。
+ */
+@Composable
+private fun FilterChipsRow(
+    filter: CollectionFilter,
+    onFilterChange: (CollectionFilter) -> Unit,
+    textColor: Color,
+    secondaryTextColor: Color,
+    cardColor: Color
+) {
+    fun CollectionFilter.cleared(): CollectionFilter = CollectionFilter()
+    val chips: List<Pair<String, () -> Unit>> = buildList {
+        if (filter.kind != MediaFilter.ALL) {
+            add(com.tabula.v3.data.model.MediaClassification.labelOf(filter.kind) to { onFilterChange(filter.copy(kind = MediaFilter.ALL)) })
+        }
+        if (filter.size != SizeBucket.ALL) {
+            add(filter.size.label to { onFilterChange(filter.copy(size = SizeBucket.ALL)) })
+        }
+        if (filter.time != TimeBucket.ALL) {
+            add(filter.time.label to { onFilterChange(filter.copy(time = TimeBucket.ALL)) })
+        }
+        if (filter.duration != DurationBucket.ALL) {
+            add(filter.duration.label to { onFilterChange(filter.copy(duration = DurationBucket.ALL)) })
+        }
+        filter.year?.let { y -> add("${y} 年" to { onFilterChange(filter.copy(year = null)) }) }
+        filter.month?.let { m -> add("只看 ${m.monthValue} 月" to { onFilterChange(filter.copy(month = null)) }) }
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = PageInsets.CONTENT_HORIZONTAL, vertical = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            "筛选中",
+            color = LqColor.AccentBlue,
+            fontSize = LqFont.Caption,
+            fontWeight = FontWeight.Medium
+        )
+        chips.forEach { (label, clear) ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(cardColor)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) { clear() }
+                    .padding(horizontal = 10.dp, vertical = 5.dp)
+            ) {
+                Text(label, color = textColor, fontSize = LqFont.Caption)
+                Spacer(Modifier.width(4.dp))
+                Icon(
+                    Icons.Rounded.Close,
+                    contentDescription = "清除筛选 $label",
+                    tint = secondaryTextColor,
+                    modifier = Modifier.size(12.dp)
+                )
             }
         }
     }
