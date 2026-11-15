@@ -1,5 +1,16 @@
 # 两清（LiangQing）交接文档
 
+## ✅ r525 本轮（2026-11-15 21:3x–22:0x，**⑧失败重试+⑨全局搜索+⑩排序持久化+④⑥走查 · 出货 388/0.55.40 真机已装**）
+
+**当前真相源（当场重量）**：`388 / 0.55.40-liangqing`；GATE **1104/0/0/8**；dex 红线 PASS；APK `r525-search-sort-retry.apk`；**真机已装**。commit `0f86298`。**审查四组（①-③ 工具/④⑥ 走查）+⑦⑧⑨⑩ 功能全部落地，本日优化计划清零**。
+
+- **⑧失败重试**：NAS 独有页 pinnedNotice「上次隔离有 N 项失败（多为 NAS 上已被移走/改名）+ 重试」——`lastCleanFailures`/`lastCleanSelection` 字段（失败>0 记、零失败清），`retryClean()` 原样重跑同批勾选；以前只有转瞬即逝的 Toast 无入口。
+- **⑨全局搜索**：四清单外壳+手机图集页顶栏加搜索图标→输入框（按文件名 contains ignoreCase，与筛选 Dock 正交叠加）。四清单走 shown 链；**图集页走 `buildAlbumPipeline` 加 `searchQuery` 参数**——管线跑在 Default 线程拿不到 UI 状态，第一版误插管线函数体（Unresolved searchText）已改参数穿透；图集页字段名是 `title` 非 displayName。
+- **⑩排序持久化**：AlbumViewScreen sort 补接 `browseSort` 偏好（**四清单页另一手已接——发现不对称**，本处补齐；AppPreferences 重复段/常量顺手清理）。
+- **④走查（销账）**：全仓扫描 IconButton 内功能图标 `contentDescription = null` **零命中**——TalkBack 基线达标（装饰性 null 是正确做法）。
+- **⑥走查（销账，实测留日常）**：LqFont 全 sp（跟随系统字体缩放）+主结构 Column/Row weight 弹性，代码层无硬溢出风险点；fontScale 1.3 实测不改用户系统设置，日常切大字体留意即可。
+- 下一手队列：**全部清零**。剩余=嫌疑账（AlbumCleanupEngine progress 接 analysisProgress 待拍板）+日常体感池。
+
 ## ✅ r524 本轮（2026-11-15 21:1x–21:3x，**⑦批量操作进度+取消落地 · 出货 387/0.55.39 真机已装+进度条实锤**）
 
 **当前真相源（当场重量）**：`387 / 0.55.39-liangqing`；GATE **1104/0/0/8**；dex 红线 PASS；APK `r524-batch-progress.apk`；**真机已装**。commit `9f14fed`。
