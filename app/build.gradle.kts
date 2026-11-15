@@ -62,6 +62,9 @@ android {
 }
 
 dependencies {
+    // r518（审查工具轮）：Slack 官方 Compose 专属 lint 规则——Modifier 顺序/可组合命名/状态提升/M2 残留。
+    // 只挂 lintChecks 不进 APK；报告走 :app:lintDebug，逐项修后按需收紧。
+    lintChecks("com.slack.lint.compose:compose-lint-checks:1.4.2")
     // r431：移除 io.github.kyant0:backdrop:1.0.4（r427 引入的液态玻璃库 POC）。
     // 原因：其 layerBackdrop/drawBackdrop 在同一节点形成自引用循环，触发 RenderThread SIGSEGV，
     // 官方 FAQ 已列为 WRONG 用法；真机报「打开玻璃主题闪退」，r430 下架 POC 卡仅止血。

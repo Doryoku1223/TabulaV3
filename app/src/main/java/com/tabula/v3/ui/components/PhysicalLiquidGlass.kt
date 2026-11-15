@@ -5,6 +5,7 @@ import android.graphics.RenderEffect
 import android.graphics.RuntimeShader
 import android.os.Build
 import android.graphics.Color as AndroidColor
+import android.annotation.SuppressLint
 import androidx.annotation.RequiresApi
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -661,6 +662,10 @@ private fun shouldUseFallbackHairline(requestedHeightPx: Float): Boolean {
  * @param scrollOffset 可选的滚动偏移量，用于驱动主反射条微动态
  */
 @Composable
+// r518（审查工具轮）：lint NewApi Error 抑制——函数内 shouldUseShader 为常量 false
+// 的死分支（r384 ColorOS 黑块回退，逐台真机验证前不启用），Impl 本体已有
+// @RequiresApi(33)；抑制只为让 :app:lintDebug 可作审查基线复跑，非放开调用。
+@SuppressLint("NewApi")
 fun PhysicalLiquidGlassBox(
     modifier: Modifier = Modifier,
     shape: Shape? = null,
