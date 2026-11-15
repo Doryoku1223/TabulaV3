@@ -1163,7 +1163,6 @@ private fun AlbumContentView(
                         )
                         .gridDragHandlerString(
                         dragSelectState,
-                        isSelectionMode = isSelectionMode,
                         autoScrollBy = { delta -> listState.scrollBy(delta) }
                     )
                 ) {
@@ -1293,7 +1292,6 @@ private fun AlbumContentView(
                     .fillMaxSize()
                     .gridDragHandlerString(
                         dragSelectState,
-                        isSelectionMode = isSelectionMode,
                         autoScrollBy = { delta -> gridState.scrollBy(delta) }
                     )
                     .pointerInput(Unit) {

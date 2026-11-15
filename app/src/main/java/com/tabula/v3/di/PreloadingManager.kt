@@ -127,6 +127,7 @@ class PreloadingManager(
      * @param image 要预加载的图片
      * @param targetSize 目标尺寸（未使用，改为使用固定尺寸以匹配 ImageCard）
      */
+    @Suppress("UnusedParameter")
     private suspend fun preloadImage(image: ImageFile, targetSize: IntSize) {
         // 如果被暂停，跳过
         if (isPaused.get()) return

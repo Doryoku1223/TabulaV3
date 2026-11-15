@@ -58,7 +58,9 @@ class StringDragSelectState<T>(
         itemBounds[id] = bounds
     }
 
-    fun onDragStart(startPosition: Offset, haptic: HapticFeedback) {
+    // r521（detekt UnusedParameter）：haptic 参数从未使用——拖选触感在 MediaBrowser 的
+    // onDragEnd/单击 toggle 处直接发（HapticFeedback.lightTap），onDragStart 不发。
+    fun onDragStart(startPosition: Offset) {
         val windowPosition = startPosition + gridPositionInWindow
         val hitItem = findItemAt(windowPosition)
         if (hitItem != null) {
@@ -206,7 +208,7 @@ fun <T> Modifier.gridDragHandlerString(
                 if (interrupted != null) return@awaitEachGesture
 
                 dragSelectState.lastDragPos = down.position
-                dragSelectState.onDragStart(down.position, haptic)
+                dragSelectState.onDragStart(down.position)
                 dragSelectState.onDrag(down.position, haptic)
                 while (true) {
                     val event = awaitPointerEvent(PointerEventPass.Initial)

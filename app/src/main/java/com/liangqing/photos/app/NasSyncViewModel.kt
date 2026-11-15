@@ -729,7 +729,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         //（它不 cancel scanJob），只有配置没换过才允许这轮扫描写横幅。
         val scopeKey = cacheScopeKey()
         scanJob = viewModelScope.launch {
-            withClient(root) { client ->
+            withClient { client ->
                 val proposal = coordinator(client, root).scanAndPlan(listOf(root), preferences.syncFolders, prune)
                 proposed = proposal
                 lastScanDirs = proposal.nasDirectoriesVisited to proposal.nasDirectoriesPruned
@@ -869,7 +869,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         executionTotal = effective.plan.actions.size
         state = SyncUiState.Scanning(SyncPhase.EXECUTE)
         viewModelScope.launch {
-            withClient(root) { client ->
+            withClient { client ->
                 val report = coordinator(client, root).apply(effective)
                 markSynced()
                 clearCheckpoint()
@@ -889,7 +889,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
 
         state = SyncUiState.Scanning(SyncPhase.REBASE)
         viewModelScope.launch {
-            withClient(root) { client ->
+            withClient { client ->
                 state = SyncUiState.RebaseReported(coordinator(client, root).rebase(proposal))
                 markSynced()
             }
@@ -914,7 +914,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
 
         state = SyncUiState.Scanning(SyncPhase.RELEASE)
         viewModelScope.launch {
-            withClient(root) { client ->
+            withClient { client ->
                 val report = coordinator(client, root).releaseSelected(proposal, approvedKeys)
                 markSynced()
                 val preview = buildPreview(proposal.plan, proposal.observed, proposal.scanProblems)
@@ -964,7 +964,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         state = SyncUiState.Scanning(SyncPhase.CLEANUP)
         viewModelScope.launch {
             var done = false
-            withClient(root) { client ->
+            withClient { client ->
                 val report = coordinator(client, root).cleanBacklog(proposal, selectedNasIdentities)
                 state = SyncUiState.BacklogCleaned(report)
                 // r310（与 r304 applyIgnored 同源）：currentBacklog 首读 proposed?.backlog，
@@ -1185,7 +1185,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
             val listed = HashMap<String, Set<String>>()
             val unknown = HashSet<String>()
             var done = 0
-            withClient(root) { client ->
+            withClient { client ->
                 withContext(Dispatchers.IO) {
                     for (dir in dirs) {
                         val listing = runCatching { client.listDirectory(NasPath.of(dir)) }.getOrNull()
@@ -1442,7 +1442,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    private suspend fun withClient(root: NasPath, block: suspend (NasClient) -> Unit) {
+    private suspend fun withClient(block: suspend (NasClient) -> Unit) {
         val client = WebDavNasClient(WebDavConfig(preferences.endpoint, preferences.username, preferences.password))
         try {
             block(client)

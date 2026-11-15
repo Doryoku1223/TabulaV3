@@ -48,6 +48,7 @@ class RecommendationEngine(
     suspend fun getRecommendedBatch(
         allImages: List<ImageFile>,
         batchSize: Int,
+        @Suppress("UnusedParameter")
         anchorImage: ImageFile? = null
     ): List<ImageFile> = withContext(Dispatchers.IO) {
         if (allImages.isEmpty()) return@withContext emptyList()

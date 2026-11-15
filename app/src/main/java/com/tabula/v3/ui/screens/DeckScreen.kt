@@ -318,8 +318,7 @@ fun DeckScreen(
             quarantineItems = nasViewModel.quarantineItems,
             quarantineCount = nasViewModel.quarantineCount,
             showingCachedBacklog = nasViewModel.showingCachedBacklog,
-            quarantineCoverPath = nasViewModel.quarantineCoverPath,
-            scope = cleanupScope
+            quarantineCoverPath = nasViewModel.quarantineCoverPath
         )
         val rows = counts?.let { c ->
             com.liangqing.photos.deck.NasGalleryRows.build(

@@ -97,7 +97,7 @@ object MediaInfoReader {
     /**
      * 远端（NAS）图片：只取头部字节。整份下载动辄几十 MB，而信息面板需要的 EXIF 全在前 512 KB。
      */
-    suspend fun readRemoteImage(url: String, authHeader: String, file: FileFacts): ExifSnapshot =
+    suspend fun readRemoteImage(url: String, authHeader: String): ExifSnapshot =
         withContext(Dispatchers.IO) {
             val head = fetchHead(url, authHeader, HEAD_BYTES)
             val exif = head?.let(::parseExif) ?: ExifSnapshot()

@@ -30,8 +30,6 @@ internal fun computeNasBacklogCounts(
     quarantineCount: Int,
     showingCachedBacklog: Boolean,
     quarantineCoverPath: String?,
-    scope: CleanupScope,
-    nowMillis: Long = System.currentTimeMillis()
 ): NasBacklogCounts? {
     if (!nasEnabled) return null
 

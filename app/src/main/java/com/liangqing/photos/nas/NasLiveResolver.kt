@@ -23,7 +23,7 @@ fun nasFeatureKey(url: String) = "nasurl|$url"
  */
 class NasLiveResolver(private val contentVerdicts: Map<String, Boolean>) {
 
-    fun live(url: String?, path: String, name: String, sizeBytes: Long?): Boolean? {
+    fun live(url: String?, path: String, name: String): Boolean? {
         val content = url?.let { contentVerdicts[nasFeatureKey(it)] }
         return NasMediaFeatureRules.live(path, name, content)
     }

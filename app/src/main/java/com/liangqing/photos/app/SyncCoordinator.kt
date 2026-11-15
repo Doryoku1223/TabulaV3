@@ -142,7 +142,7 @@ class SyncCoordinator(
 
     /** §4.5.1：熔断后唯一的出口。零删除，只把"NAS 上已消失"承认进基线。 */
     suspend fun rebase(proposed: ProposedSync): ExecutionReport = withContext(Dispatchers.IO) {
-        executor.execute(SyncPlanner.planRebase(proposed.baseline, proposed.observed, policy()), proposed.observed)
+        executor.execute(SyncPlanner.planRebase(proposed.baseline, proposed.observed), proposed.observed)
     }
 
     /** §4.5（r170）：熔断后的逐项放行。只对用户勾中的身份生成动作，规模闸不再拦。 */
@@ -162,7 +162,7 @@ class SyncCoordinator(
         selectedNasIdentities: Set<String> = emptySet()
     ): ExecutionReport = withContext(Dispatchers.IO) {
         executor.execute(
-            SyncPlanner.planBacklog(proposed.observed, proposed.backlog, policy(), selectedNasIdentities),
+            SyncPlanner.planBacklog(proposed.observed, proposed.backlog, selectedNasIdentities),
             proposed.observed
         )
     }

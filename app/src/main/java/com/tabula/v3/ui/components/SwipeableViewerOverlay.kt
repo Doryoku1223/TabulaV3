@@ -354,7 +354,7 @@ fun SwipeableViewerOverlay(
                     placeDisabled = MediaInfoReader.placeNameDisabled(context)
                 )
             } else {
-                val snapshot = MediaInfoReader.readRemoteImage(remote.url, remote.authHeader ?: "", facts)
+                val snapshot = MediaInfoReader.readRemoteImage(remote.url, remote.authHeader ?: "")
                 val place = MediaInfoReader.placeNameIfEnabled(context, snapshot.latitude, snapshot.longitude)
                 MediaInfoBuilders.image(
                     snapshot, facts,

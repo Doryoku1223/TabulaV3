@@ -155,7 +155,7 @@ fun NasOnlyCollectionScreen(onBack: () -> Unit) {
                     timeMillis = item.lastModifiedMillis,
                     relativePath = item.paths.firstOrNull(),
                     mimeType = mimeFromName(name),
-                    isLive = nasLive.live(url, path, name, item.sizeBytes),
+                    isLive = nasLive.live(url, path, name),
                     isScreenRecording = nasLive.screenRecording(path, name)
                 )
             }
@@ -389,7 +389,7 @@ fun PhoneOnlyCollectionScreen(
                     timeMillis = item.takenAtMillis,
                     relativePath = item.relativePaths.firstOrNull(),
                     mimeType = mimeFromName(name),
-                    isLive = feature?.isLive ?: nasLive.live(null, path, name, size),
+                    isLive = feature?.isLive ?: nasLive.live(null, path, name),
                     isScreenRecording = feature?.isScreenRecording ?: nasLive.screenRecording(path, name)
                 )
             }
@@ -648,7 +648,7 @@ fun SizeMismatchCollectionScreen(
                     relativePath = item.phoneRelativePaths.firstOrNull(),
                     mimeType = mimeFromName(item.displayName),
                     isLive = feature?.isLive
-                        ?: nasLive.live(null, path, item.displayName, item.nasSizeBytes),
+                        ?: nasLive.live(null, path, item.displayName),
                     isScreenRecording = feature?.isScreenRecording
                         ?: nasLive.screenRecording(path, item.displayName)
                 )

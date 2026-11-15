@@ -155,16 +155,16 @@ class NasScanner(
                         // 名单与计数用同一批目录：凡是这轮回放、没真去 PROPFIND 的都列出来。
                         prunedRoots += heldPath.value
                         fresh[heldPath] = held
-                        held.entries.forEach { acceptFile(heldPath, it) }
+                        held.entries.forEach { acceptFile(it) }
                     }
                 }
 
-                else -> acceptFile(directory, item)
+                else -> acceptFile(item)
             }
         }
     }
 
-    private fun acceptFile(directory: NasPath, item: NasItem) {
+    private fun acceptFile(item: NasItem) {
         val extension = item.displayName.substringAfterLast('.', "").lowercase()
         if (extension !in extensions) return
 

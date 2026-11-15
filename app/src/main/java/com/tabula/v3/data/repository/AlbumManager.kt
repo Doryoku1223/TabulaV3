@@ -821,14 +821,8 @@ class AlbumManager(private val context: Context) {
         Log.d(TAG, "AlbumManager initialized with system album integration, sourceImages=${_sourceImages.value.size} albums, excludedAlbums=${_excludedAlbumCount.value}")
     }
 
-    /**
-     * 验证并修复图集（系统相册集成版：直接刷新即可）
-     */
-    suspend fun validateAndFixCoverImages(validImageIds: Set<Long>) = withContext(Dispatchers.IO) {
-        // 系统相册集成后，只需要刷新即可，封面和数量都来自系统
-        refreshAlbumsFromSystem()
-    }
-
+    // r520/r521（detekt 死码清理）：validateAndFixCoverImages（系统相册集成后只剩
+    // refreshAlbumsFromSystem 的空壳，且全仓无调用点）已删除。
     // ========== 原图追踪（用于清理功能） ==========
     
     // 内存缓存：albumId -> 原图 URI 列表
@@ -1038,21 +1032,8 @@ class AlbumManager(private val context: Context) {
 
     // ========== 兼容性方法（标记为废弃，保持编译通过） ==========
 
-    @Deprecated("系统相册集成后不再需要同步")
-    suspend fun syncAllEnabledAlbumsToSystem(
-        onProgress: ((albumIndex: Int, totalAlbums: Int, currentImages: Int, totalImages: Int) -> Unit)? = null
-    ): SyncResult = withContext(Dispatchers.IO) {
-        // 系统相册集成后，不需要同步，直接返回成功
-        Log.d(TAG, "syncAllEnabledAlbumsToSystem is deprecated - albums are already in system")
-        SyncResult(
-            successCount = _albums.value.size,
-            totalAlbums = _albums.value.size,
-            newlySyncedImages = 0,
-            skippedImages = 0,
-            albumResults = emptyList()
-        )
-    }
-
+    // r520/r521（detekt 死码清理）：syncAllEnabledAlbumsToSystem（@Deprecated 空壳，
+    // 全仓无调用点——「兼容性方法保持编译通过」的目的早已不成立）已删除。
     /**
      * 获取所有图集的待清理原图
      * 

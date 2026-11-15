@@ -369,7 +369,6 @@ fun RecycleBinScreen(
                         .fillMaxSize()
                         .gridDragHandlerString(
                         dragSelectState,
-                        isSelectionMode = isSelectionMode,
                         autoScrollBy = { delta -> staggeredGridState.scrollBy(delta) }
                     ),
                     // r189：网格规格统一到相册宫格（4dp 边距、2dp 缝隙）——
@@ -478,7 +477,6 @@ fun RecycleBinScreen(
                             .fillMaxSize()
                             .gridDragHandlerString(
                             dragSelectState,
-                            isSelectionMode = isSelectionMode,
                             autoScrollBy = { delta -> listState.scrollBy(delta) }
                         ),
                         // 列表视图几何与另两页列表一致（MediaBrowser.kt:409 /

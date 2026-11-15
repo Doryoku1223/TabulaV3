@@ -130,7 +130,9 @@ object SyncPlanner {
      * 规模熔断触发后基线永不提交，下一轮会对着同一份旧基线重算出同一批消失并再次熔断，
      * 因此必须有这个出口；但它只能由用户显式发起，普通 [plan] 永远不会自动走到这里。
      */
-    fun planRebase(baseline: SyncBaseline, observed: ObservedState, policy: SyncPolicy): SyncPlan {
+    // r521（detekt UnusedParameter）：baseline 在 rebase 里是**数据的真相源**（旧路径全从
+    // 它读），绝不能删；policy 从未使用（rebase 不走策略闸）⇒ 删的是 policy。
+    fun planRebase(baseline: SyncBaseline, observed: ObservedState): SyncPlan {
         // 完整性优先于恢复：挂载掉了一半时绝不能把"全部消失"当成用户主动清理。
         if (!observed.scanRun.complete) return aborted(AbortReason.INCOMPLETE_SCAN, PlanMode.REBASE_ONLY)
 
@@ -163,7 +165,6 @@ object SyncPlanner {
     fun planBacklog(
         observed: ObservedState,
         backlog: BacklogReport,
-        policy: SyncPolicy,
         selectedNasIdentities: Set<String> = emptySet()
     ): SyncPlan {
         if (!backlog.canCleanUp) {
