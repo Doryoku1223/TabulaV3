@@ -201,6 +201,8 @@ fun DeckScreen(
     var showCreateAlbumDialog by remember { mutableStateOf(false) }
     var showUndoSnackbar by remember { mutableStateOf(false) }
     var undoMessage by remember { mutableStateOf("") }
+    // 每次显示撤销条都递增，交给 UndoSnackbar 当计时 key：连续两次操作各自重新计 3 秒。
+    var undoSequence by remember { mutableIntStateOf(0) }
     
     // 撤销所需的状态：记住最后一次归档操作的图片和位置
     var lastClassifiedImage by remember { mutableStateOf<ImageFile?>(null) }
@@ -922,6 +924,7 @@ fun DeckScreen(
 
             undoMessage = "已移入回收站"
             showUndoSnackbar = true
+            undoSequence++
 
             markedCount++
             val newBatch = currentBatch.toMutableList().apply { remove(image) }
@@ -1100,6 +1103,7 @@ fun DeckScreen(
                                 albumArgs.onAlbumSelect(image.id, image.uri.toString(), album.id)
                                 undoMessage = "已添加到「${album.name}」"
                                 showUndoSnackbar = true
+                                undoSequence++
                                 // 自动进入下一张：先 ++，所以要标记的是刚归档的这张 image。
                                 if (currentIndex < currentBatch.lastIndex) {
                                     currentIndex++
@@ -1136,6 +1140,7 @@ fun DeckScreen(
                             albumArgs.onAlbumSelect(image.id, image.uri.toString(), album.id)
                             undoMessage = "已添加到「${album.name}」"
                             showUndoSnackbar = true
+                            undoSequence++
                             
                             // 从当前批次中移除已归类的图片
                             // 因为 Genie 动画已经播放了图片"飞走"的效果，用户预期图片已被处理
@@ -1359,6 +1364,7 @@ fun DeckScreen(
         UndoSnackbar(
             visible = showUndoSnackbar,
             message = undoMessage,
+            undoToken = undoSequence,
             onUndo = {
                 if (isDeletePending) {
                     // ========== 删除撤销 ==========
@@ -1501,6 +1507,7 @@ fun DeckScreen(
                     albumArgs.onAlbumSelect(image.id, image.uri.toString(), album.id)
                     undoMessage = "已添加到「${album.name}」"
                     showUndoSnackbar = true
+                    undoSequence++
                     
                     // 从当前批次中移除已归类的图片
                     val newBatch = currentBatch.toMutableList().apply { remove(image) }
@@ -1552,6 +1559,7 @@ fun DeckScreen(
                     // 显示成功提示
                     undoMessage = "已添加到「$name」"
                     showUndoSnackbar = true
+                    undoSequence++
                     
                     // 移除当前图片并切换到下一张
                     val imageIndex = currentBatch.indexOf(pending)

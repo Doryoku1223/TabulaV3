@@ -359,14 +359,21 @@ fun CollectionScreen(
             } ?: com.tabula.v3.ui.screens.GalleryGrouping.Period.NONE
         )
     }
-    var sort by remember { mutableStateOf(CollectionSort.TIME_NEWEST) }
+    // 与视图三态同一口径：排序也读上次选择（r506 漏了这一键，退出重进总是回「新→旧」）。
+    var sort by remember {
+        mutableStateOf(
+            CollectionSort.entries.firstOrNull { it.name == browsePrefs.browseSort }
+                ?: CollectionSort.TIME_NEWEST
+        )
+    }
     var selectionMode by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf(setOf<String>()) }
-    // r506：视图三态变化即写回偏好（写 String/Int，开销可忽略）。
-    LaunchedEffect(mode, columns, groupPeriod) {
+    // 视图四态变化即写回偏好（写 String/Int，开销可忽略）。
+    LaunchedEffect(mode, columns, groupPeriod, sort) {
         browsePrefs.browseViewMode = mode.name
         browsePrefs.browseColumns = columns
         browsePrefs.browseGroupPeriod = groupPeriod.name
+        browsePrefs.browseSort = sort.name
     }
 
     // r294：与手机图集页对齐的滚动状态。state 注入 MediaBrowser，顶部「文件日期」、

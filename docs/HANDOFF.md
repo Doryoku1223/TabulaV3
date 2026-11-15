@@ -1,5 +1,25 @@
 # 两清（LiangQing）交接文档
 
+## ✅ r508 本轮（2026-11-15 13:0x，**「不需要拍板」批次：可达性 / 无障碍 / 状态记忆 / 死设置收口 · 出货 379/0.55.31**）
+
+**当前真相源（当场重量）**：`versionCode = 379` / `0.55.31-liangqing`；GATE **1101/0/0/8**（新增 6 条护栏全绿）；dex 18 个、最高 **227** `DuplicateListScreenKt`（`AlbumViewScreenKt` 217 / `DeckScreenKt` 212 / `CollectionScreenKt` 208），红线 **PASS**；APK `两清-r508-零决策可达性与状态记忆修复-0.55.31.apk`（**69,930,437 B / md5 `e8432dad4aa4a45d01854ce1bb359d44`**，aapt2 断言 379）；工作区在本轮提交后干净，HEAD 用 `git log -1` 动态取。**⚠️ 本轮无设备装机实测（真机无线调试掉线 + 模拟器进程已退出，`adb devices` 空）**，只有编译 / 全量单测 / 出货门禁证据。
+
+**范围口径**：用户「请先把不需要拍板的就一起做了」= 只做**零观感方向决策、零新功能、零产品取舍**的修复。功能补齐 5–8、缩略图三态、反馈体系统一、批量动作归一、老页 token 迁移、收藏/导出仍留给用户拍板。
+
+**做了 4 组**：
+1. **撤销条可达性**（`UndoSnackbar.kt` / `DeckScreen.kt`）：撤销按钮由约 28dp 纯文字（`indication=null`）改 `sizeIn(48dp)` + `Role.Button` + `LocalIndication` 涟漪；新增 `undoToken` 参数，`LaunchedEffect(visible, undoToken)` 让连续两次操作各自重新计 3 秒；`DeckScreen` 新增 `undoSequence`，**5 个触发点全部 ++ 并传参**（批量替换曾误伤 2 处缩进造成重复自增，已 grep 复核修正为 5/5）。**明确没改**：`duration=3000L`、超时仍走 `onDismiss`（= 确认删除/确认归档），不动牌堆延迟提交状态机。
+2. **无障碍**：`CategorizedAlbumsView` 勾选图标 `"?????"` → `"已选中"`、两处封面 `"?????????"` → `contentDescription = null`（纯装饰不播报）、乱码 KDoc 头部重写为准确组件说明；`MediaBrowser` 视图切换按钮补 `Role.Button`（**34dp→48dp 未做**：密集工具条放大需浅深目视，属观感改动留拍板）。
+3. **排序记忆 + 死设置收口**：r506 视图三态记忆漏了 `sort` —— `AppPreferences` 新增第四键 `browseSort`（`KEY_BROWSE_SORT`），`CollectionScreen` 进页读 `CollectionSort.entries.firstOrNull`，`LaunchedEffect(mode, columns, groupPeriod, sort)` 写回；同时删掉**从未读写**的 `var sortOrder` / `SortOrderValue` 枚举 / `KEY_SORT_ORDER` 及其 `LocalImageRepository` import（`LocalImageRepository.SortOrder` 本身仍归仓库查询用，未动）。
+4. **死符号与注释**：删 0 调用的 `AlbumManager.removeImageFromAlbum`（@Deprecated 空实现）。`AboutScreen.fetchLatestRelease` 一整套**保留未删** —— 源码注释明确挂账「等能在真机上验收关于页时一并清理」，本轮无设备，不越界。
+
+**主动撤销 2 项（查证后不属于「不需要拍板」）**：
+- **单位进制统一**：`CardMetadataTest:75-76` / `MediaInfoBuildersTest:157-158` 把 **1000 进制钉死在断言里**（`"3.5 MB" = 3_500_000L`）。改 1000→1024 或反向都是口径拍板，且要动 2 个实现 + 8 条断言 ⇒ **不代选**，留给用户。
+- **组合期大列表 filter → derivedStateOf**：核查 `AlbumViewScreen:239`、`AlbumCleanupScopePage:602` 等万级路径**本来就有 remember 键**，剩余 `nasRows.filter`（4 条）加 `derivedStateOf` 只把计算从组合期挪到读取期，还带「数据不更新」风险 ⇒ 无明确收益，不改。
+
+**护栏**：`UndoSnackbarFeedbackTest` 3 条（48dp/Role/无 indication=null、token 与 5 处触发点计数、3000L 与超时即确认语义不许被误改）、`BrowseStateMemoryTest` 3 条（排序四键记忆、死设置不许复活、无障碍占位串不许回退）。
+
+**如实留白**：① **无设备装机实测**——真机 `192.168.6.189:45297` 掉线、模拟器 emulator-5554 进程退出，`adb devices` 空；编译 + GATE + dexdump PASS 不等于装机无 `VerifyError`（r449 前车之鉴），下一手开机后先 `install -r` 冷启动抓 FATAL/ANR；② **浅色/深色双主题目视未做**（本轮含 UI 改动，按硬规矩应各跑一遍）；③ 「撤销条 3 秒是否延长 / 超时是否改为不提交」「视图切换 34→48dp」属行为与布局取舍，均留拍板；④ `CategorizedAlbumsView` 仍有约 150 处历史乱码注释（编码损坏），本轮只修了文件头 KDoc 与实际播报的 3 处属性，全量注释修复另列。
+
 ## 🔴✅ r492 本轮（2026-11-14 08:3x–09:1x，**P0 三项销账 + P1-2/P1-3 落地 + Q2 顶栏真玻璃出货 · 369/0.55.21 真机已装**）
 
 **当前真相源（当场重量）**：`versionCode = 369` / `0.55.21-liangqing`；GATE **1083/0/0/8** 全绿；dex 最高 **225** `DeckGalleryGridKt`（**222→225，+3 为顶栏玻璃调用**；DeckScreenKt 209 / AlbumViewScreenKt 213 / CollectionScreenKt 205，红线 PASS）；APK `两清-r492-顶栏真玻璃-0.55.21.apk`（72,570,427 B / md5 `1d4f942960b4b57a3eb9ed9e941e17a4`，aapt2 断言 369）；**真机已装 0.55.21**（dumpsys 确认）。**本段以下轮次均为历史快照（含下方 r487 交接快照的版本/门禁行——已被本段取代）。**
@@ -169,7 +189,7 @@
 - **之前担心的「动 DeckScreen 手势链」最终不需要**：设计时发现翻过的照片已由 seen keys 永久排除（r454），翻卡侧零改动。
 **真机验证留日常**（随机漫步模式整理一批后退出，72 分钟后再进——未翻的照片应回池）。
 
-## 🚨 切换 agent 交接快照（r507b 收尾后 · 2026-11-15 12:3x · **下一手先读本段**）
+## 🚨 切换 agent 交接快照（r508 收尾后 · 2026-11-15 13:3x · **下一手先读本段**）
 
 > **本段是当前唯一事实源**。文首 r492–r507b 各轮段是 11-14/11-15 两日明细（背景）；正文 §0.1/§0.2/§8/旧交接快照段（下方 r487/r379 时代）**全部过时只当历史**。引用任何数字前当场重量（§10 第 16 条）。用户 2026-11-15 12:3x 要求「更新完善交接文档，切换 agent」，本段即该次交接产物（**docs only**：零代码、零版本、零 APK 变更）。
 
@@ -177,11 +197,11 @@
 
 | 项 | 值 |
 |---|---|
-| 版本 | `versionCode = 378` / `0.55.30-liangqing` |
-| 门禁 | GATE **1095/0/0/8** 全绿；dex 18 个、最高 **227** `DuplicateListScreenKt`（`AlbumViewScreenKt` 217 / `CollectionScreenKt` 211 / `DeckScreenKt` 211），红线 **PASS** |
-| 产物 | `r507b-pinned-notice.apk`（**69,930,437 B / md5 `e76289dcc57113c3ae258e6605fcdab4`**，aapt2 断言 378），**真机已装** |
-| HEAD / 工作区 | `aef4c5e`，`git status` 干净，无半成品 |
-| 真机 | Xiaomi 14（23127PN0CC / HyperOS 3.0 / Android 16 / 1200×2670 / 480dpi），**已装 378**；无线 adb 端口随息屏变（`adb mdns services` → `adb connect`，连接与取证同一执行块）；**真机截图 900 宽 vs 设备 1200 宽 tap ×4/3**（两晚各踩一次） |
+| 版本 | `versionCode = 379` / `0.55.31-liangqing`（r508） |
+| 门禁 | GATE **1101/0/0/8** 全绿；dex 18 个、最高 **227** `DuplicateListScreenKt`（`AlbumViewScreenKt` 217 / `DeckScreenKt` 212 / `CollectionScreenKt` 208），红线 **PASS** |
+| 产物 | `两清-r508-零决策可达性与状态记忆修复-0.55.31.apk`（**69,930,437 B / md5 `e8432dad4aa4a45d01854ce1bb359d44`**，aapt2 断言 379）。⚠️ **本轮无设备，379 未装机** |
+| HEAD / 工作区 | 本轮提交后 `git status` 干净、无半成品；HEAD 用 `git log -1` 动态取（不写死） |
+| 真机 | Xiaomi 14（23127PN0CC / HyperOS 3.0 / Android 16 / 1200×2670 / 480dpi），**上次装机 378；r508 的 379 未装机（本轮设备不在线）**；无线 adb 端口随息屏变（`adb mdns services` → `adb connect`，连接与取证同一执行块）；**真机截图 900 宽 vs 设备 1200 宽 tap ×4/3**（两晚各踩一次） |
 | 模拟器 | `emulator-5554` 在线但**劣化卡 splash**（宿疾）——r506 起目视一律走真机，模拟器少依赖 |
 | 数据状态 | 图库四瓦片：NAS 独有 1906 / 手机独有 138 / 隔离区 ~2650 / 大小不同 0（小字行）。**B7/r507 测试素材只剩 GBI logo 1 项在隔离区**（可还原可不管）；GBI 横幅已在 r507 验收中真删 |
 
@@ -196,7 +216,7 @@
 
 ### 未完成事项总表（大清算后）
 
-**待拍板 = 0；无阻塞实现项；无代码欠账。** 剩余全部是日常体感 / 无设备项：
+**待拍板 = 0 个阻塞实现项；无代码欠账。** r508 另留 3 个「非阻塞但需拍板才能动」的取舍（文件大小单位进制口径 / 视图切换 34→48dp / 撤销条 3 秒与「超时即确认」语义），**别代选**。剩余全部是日常体感 / 无设备项（D1–D8）：
 
 | # | 事项 | 怎么销 |
 |---|---|---|
@@ -207,6 +227,7 @@
 | D5 | **深色目视** | r505/r506/r507 全走既有 token 自适应，日常切夜色扫一眼 |
 | D6 | P0-3 低端机降级 | 无设备，长期挂 |
 | D7 | 隔离区 GBI logo 测试素材 | 用户可还原可忽略，无需处理 |
+| **D8** | **r508（379）装机实测 + 浅深双主题目视** | 本轮真机无线调试掉线、模拟器进程退出 ⇒ 只有编译/GATE/dexdump 证据。设备回来先 `install -r 两清-r508-…apk` 冷启动抓 FATAL/ANR/VerifyError，再浅深各看一眼撤销条与视图切换按钮（r449 教训：dex<255 不代表安全） |
 
 ### 已销账 / 别再开（**加粗 = 11-15 当日新增**）
 
@@ -230,7 +251,7 @@
 
 ### 建议下一手
 
-**无队列压力**。用户发起主题后按规矩 1 走拍板流程；体感池 D1–D7 等用户日常反馈即销。若用户说「继续推进项目」，候选（按性价比）：① HANDOFF 文首轮段搬存档（r492–r507b 已 16 段，按 §0.3 惯例搬到 `docs/HANDOFF-存档-2026-11-15.md`）；② P0-4 折射「弯折」强证据补齐（模拟器高对比条纹，r484 留白）；③ 死符号普查一轮（r505/r506/r507 新增符号外全仓 private 顶层引用计数）。
+**无实现队列压力，但 D8（379 装机 + 浅深目视）是下一手第一件**——本轮无设备，编译/GATE 不等于装机安全（r449）。用户发起主题后按规矩 1 走拍板流程；体感池 D1–D7 等用户日常反馈即销。若用户说「继续推进项目」，候选（按性价比）：① HANDOFF 文首轮段搬存档（r492–r507b 已 16 段，按 §0.3 惯例搬到 `docs/HANDOFF-存档-2026-11-15.md`）；② P0-4 折射「弯折」强证据补齐（模拟器高对比条纹，r484 留白）；③ 死符号普查一轮（r505/r506/r507 新增符号外全仓 private 顶层引用计数）。
 
 ## 📦 历史快照（r487 收尾后 · 2026-11-13 · **已被上方 r507b 快照取代，只当历史**）
 

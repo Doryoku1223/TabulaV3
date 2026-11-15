@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -31,6 +33,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -50,6 +55,9 @@ import kotlinx.coroutines.delay
  * @param duration 自动消失时间（毫秒）
  * @param onUndo 撤销回调
  * @param onDismiss 消失回调
+ * @param undoToken 每次「新一次可撤销操作」递增的令牌：连续两次操作都保持 visible=true 时，
+ *   旧的 3 秒计时不会自动重启，第二条撤销窗口会短到接近 0。把它放进 LaunchedEffect 的 key
+ *   即可每次重新计时。**不改 duration，也不改「超时即确认」的既有语义。**
  */
 @Composable
 fun UndoSnackbar(
@@ -57,14 +65,15 @@ fun UndoSnackbar(
     message: String,
     undoText: String = "撤销",
     duration: Long = 3000L,
+    undoToken: Int = 0,
     onUndo: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val isDarkTheme = LocalIsDarkTheme.current
 
-    // 自动消失计时
-    LaunchedEffect(visible) {
+    // 自动消失计时（key 含 undoToken：连续操作各自重新计时）
+    LaunchedEffect(visible, undoToken) {
         if (visible) {
             delay(duration)
             onDismiss()
@@ -117,21 +126,29 @@ fun UndoSnackbar(
 
                 Spacer(modifier = Modifier.width(16.dp))
 
-                // 撤销按钮
-                Text(
-                    text = undoText,
-                    color = Color(0xFF64D2FF), // iOS 风格的亮蓝色
-                    fontSize = LqFont.Body,
-                    fontWeight = FontWeight.SemiBold,
+                // 撤销按钮：≥48dp 触控目标 + Button 语义 + 默认涟漪。
+                // 修前是一枚约 28dp 高、indication=null 的纯文字，误删后想点撤销经常点空。
+                Box(
                     modifier = Modifier
+                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                        .clip(RoundedCornerShape(8.dp))
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
-                            indication = null
+                            indication = LocalIndication.current
                         ) {
                             onUndo()
                         }
-                        .padding(vertical = 4.dp, horizontal = 8.dp)
-                )
+                        .semantics { role = Role.Button },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = undoText,
+                        color = Color(0xFF64D2FF), // iOS 风格的亮蓝色
+                        fontSize = LqFont.Body,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(vertical = 4.dp, horizontal = 8.dp)
+                    )
+                }
             }
         }
     }

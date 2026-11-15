@@ -579,20 +579,6 @@ class AlbumManager(private val context: Context) {
     }
 
     /**
-     * 从相册移除图片（系统相册集成版：暂不支持，需要决定移动到哪里）
-     */
-    @Deprecated("系统相册集成后，移除图片需要指定目标位置")
-    suspend fun removeImageFromAlbum(
-        imageId: Long,
-        albumId: String,
-        recordUndo: Boolean = true
-    ) = withContext(Dispatchers.IO) {
-        // 系统相册集成后，移除图片 = 移动到其他位置
-        // 暂时不实现，等待产品决策
-        Log.w(TAG, "removeImageFromAlbum is deprecated in system album integration mode")
-    }
-
-    /**
      * 获取图片所属的相册（通过 BUCKET_DISPLAY_NAME）
      */
     suspend fun getAlbumsForImage(imageId: Long): List<Album> = withContext(Dispatchers.IO) {

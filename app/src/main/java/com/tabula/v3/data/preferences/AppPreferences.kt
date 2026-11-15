@@ -5,7 +5,6 @@ import android.content.SharedPreferences
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
-import com.tabula.v3.data.repository.LocalImageRepository
 
 /**
  * 应用设置管理器
@@ -16,33 +15,6 @@ class AppPreferences(context: Context) {
         PREFS_NAME,
         Context.MODE_PRIVATE
     )
-
-    /**
-     * 排序方式
-     */
-    var sortOrder: LocalImageRepository.SortOrder
-        get() {
-            val value = prefs.getString(KEY_SORT_ORDER, SortOrderValue.DATE_DESC.name)
-            return when (SortOrderValue.valueOf(value ?: SortOrderValue.DATE_DESC.name)) {
-                SortOrderValue.DATE_DESC -> LocalImageRepository.SortOrder.DATE_MODIFIED_DESC
-                SortOrderValue.DATE_ASC -> LocalImageRepository.SortOrder.DATE_MODIFIED_ASC
-                SortOrderValue.NAME_ASC -> LocalImageRepository.SortOrder.NAME_ASC
-                SortOrderValue.NAME_DESC -> LocalImageRepository.SortOrder.NAME_DESC
-                SortOrderValue.SIZE_DESC -> LocalImageRepository.SortOrder.SIZE_DESC
-                SortOrderValue.SIZE_ASC -> LocalImageRepository.SortOrder.SIZE_ASC
-            }
-        }
-        set(value) {
-            val enumValue = when (value) {
-                LocalImageRepository.SortOrder.DATE_MODIFIED_DESC -> SortOrderValue.DATE_DESC
-                LocalImageRepository.SortOrder.DATE_MODIFIED_ASC -> SortOrderValue.DATE_ASC
-                LocalImageRepository.SortOrder.NAME_ASC -> SortOrderValue.NAME_ASC
-                LocalImageRepository.SortOrder.NAME_DESC -> SortOrderValue.NAME_DESC
-                LocalImageRepository.SortOrder.SIZE_DESC -> SortOrderValue.SIZE_DESC
-                LocalImageRepository.SortOrder.SIZE_ASC -> SortOrderValue.SIZE_ASC
-            }
-            prefs.edit().putString(KEY_SORT_ORDER, enumValue.name).apply()
-        }
 
     /**
      * 主题模式
@@ -1148,6 +1120,11 @@ class AppPreferences(context: Context) {
         get() = prefs.getString(KEY_BROWSE_GROUP_PERIOD, "NONE") ?: "NONE"
         set(value) = prefs.edit().putString(KEY_BROWSE_GROUP_PERIOD, value).apply()
 
+    /** 上次浏览页的排序（CollectionSort.name；r506 三键漏了这一键，退出重进总是回「新→旧」）。 */
+    var browseSort: String
+        get() = prefs.getString(KEY_BROWSE_SORT, "TIME_NEWEST") ?: "TIME_NEWEST"
+        set(value) = prefs.edit().putString(KEY_BROWSE_SORT, value).apply()
+
     // ==================== NAS 瓦片封面成功记忆（r505 图库优化①） ====================
     //
     // 候选链串行退让（每条 6-12s 超时）是瓦片灰格几十秒的根因；把**上次真正取到图的
@@ -1204,7 +1181,6 @@ class AppPreferences(context: Context) {
         private const val PREFS_NAME = "tabula_prefs"
         private const val KEY_CALENDAR_SELECTION = "calendar_range_selection"
         private const val KEY_CLEANUP_PERIODS = "cleanup_periods"
-        private const val KEY_SORT_ORDER = "sort_order"
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_DELETE_CONFIRM = "delete_confirm"
         private const val KEY_SHOW_HDR_BADGES = "show_hdr_badges"
@@ -1261,6 +1237,7 @@ class AppPreferences(context: Context) {
         private const val KEY_BROWSE_VIEW_MODE = "browse_view_mode"
         private const val KEY_BROWSE_COLUMNS = "browse_columns"
         private const val KEY_BROWSE_GROUP_PERIOD = "browse_group_period"
+        private const val KEY_BROWSE_SORT = "browse_sort"
 
         // 收纳阈值常量
         /** 系统图集总数超过此值时启用收纳 */
@@ -1315,14 +1292,6 @@ class AppPreferences(context: Context) {
         }
     }
 
-    /**
-     * 排序方式枚举（用于存储）
-     */
-    private enum class SortOrderValue {
-        DATE_DESC, DATE_ASC,
-        NAME_ASC, NAME_DESC,
-        SIZE_DESC, SIZE_ASC
-    }
 }
 
 /**

@@ -90,11 +90,13 @@ import com.tabula.v3.ui.components.rememberReduceMotion
 import com.tabula.v3.ui.theme.LqColor
 
 /**
- * ???????????
- * 
- * ???????????
- * 1. App??? - ??????????????
- * 2. ?????? - ??????????????????????
+ * 图库页的分类相册视图。
+ *
+ * 两类数据源分区渲染：
+ * 1. App 图集 —— 应用内自建/置顶的图集，支持拖拽排序。
+ * 2. 系统相册桶 —— 按 BUCKET_DISPLAY_NAME 聚合的 MediaStore 目录。
+ *
+ * 顶部还承载 NAS 清单四瓦片（0 项清单收成瓦片区下的小字，见 r505）。
  */
 @Composable
 fun CategorizedAlbumsView(
@@ -636,7 +638,7 @@ internal fun SelectionIndicator(
         if (isSelected) {
             Icon(
                 imageVector = Icons.Rounded.CheckCircle,
-                contentDescription = "?????",
+                contentDescription = "已选中",
                 tint = Color.White,
                 modifier = Modifier.size(18.dp)
             )
@@ -739,13 +741,13 @@ internal fun AppAlbumCard(
                     onError = { loadFailed = true }
                 )
             } else {
-                // ???????????????????????
+                // 无封面时用应用图标占位（纯装饰，不参与 TalkBack 播报）。
                 AsyncImage(
                     model = ImageRequest.Builder(context)
                         .data(R.drawable.logo)
                         .crossfade(80)
                         .build(),
-                    contentDescription = "?????????",
+                    contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
@@ -886,13 +888,13 @@ private fun AppAlbumGridCard(
                     onError = { loadFailed = true }
                 )
             } else {
-                // ???????????????????????
+                // 无封面时用应用图标占位（纯装饰，不参与 TalkBack 播报）。
                 AsyncImage(
                     model = ImageRequest.Builder(context)
                         .data(R.drawable.logo)
                         .crossfade(80)
                         .build(),
-                    contentDescription = "?????????",
+                    contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )

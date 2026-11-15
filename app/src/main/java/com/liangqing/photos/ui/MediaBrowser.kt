@@ -62,7 +62,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -632,7 +634,10 @@ fun ViewModeToggle(
                 onChange(next)
                 Toast.makeText(context, ViewModeTogglePolicy.switchMessage(next), Toast.LENGTH_SHORT).show()
             }
-            .semantics { contentDescription = ViewModeTogglePolicy.contentDescription(current) },
+            .semantics {
+                contentDescription = ViewModeTogglePolicy.contentDescription(current)
+                role = Role.Button
+            },
         contentAlignment = Alignment.Center
     ) {
         ModeIcon(current, textColor, iconSize)

@@ -8522,3 +8522,10 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **产出**：HANDOFF 文首新增「🚨 切换 agent 交接快照（r487 收尾后）」—— 现在在哪、**P0**（r487 留白 4 条，其中 P0-1 写明造可控幽灵条目的做法与 5 条判据）、**P1**（近几轮未销账 5 条）、**P2**（Q2 顶栏整条玻璃 + N8 滚动边缘 / Q3 内容层纸面层次 / 8 处手写玻璃 / A3 三案效果图 / 实验室页玻璃化，均须先出选择题）、**P3**（B2/B6/B7 等需真机人手或授权）、已销账与别再开、硬规矩 8 条、建议下一手顺序；§8 待办池加 R488 指路行。
 - **同步订正**：MEMORY.md 删掉过时的「遗留 A9 深背景 `#1A1A1A`、动前问」（r346 已收官，代码已转发 `background/card`），并把交接文档纪律补成「切换 agent 快照含未完成事项总表、队列唯一来源在文首」。
 - **未做**：不改历史轮「来路」段的旧数字；不动代码；不代选下一轮范围。
+
+## 508（2026-11-15 13:0x）r508 / 「不需要拍板」批次：可达性、无障碍、状态记忆、死设置收口 · 出货 379/0.55.31
+- **用户指令**：「请先把不需要拍板的就一起做了」。范围口径 = 零观感方向决策、零新功能、零产品取舍；功能补齐 5–8 / 缩略图三态 / 反馈体系统一 / 批量动作归一 / token 迁移 / 收藏导出留给用户。
+- **改动**：① `UndoSnackbar` 撤销按钮 28dp 纯文字 → `sizeIn(48dp)` + `Role.Button` + `LocalIndication` 涟漪；新增 `undoToken`，`LaunchedEffect(visible, undoToken)` 重置连续操作计时；`DeckScreen` 加 `undoSequence`，5 个触发点全部 ++ 并传参（批量替换曾误伤 2 处缩进造成重复自增，grep 复核后修正 5/5）。**未改** `duration=3000L` 与「超时即确认」语义。② `CategorizedAlbumsView` 三处 `"?????"` 占位（勾选→「已选中」、两处封面→`contentDescription=null`）+ 乱码 KDoc 重写；`MediaBrowser` 视图切换补 `Role.Button`（34→48dp 留拍板）。③ r506 视图三态漏 `sort` ⇒ `AppPreferences` 加第四键 `browseSort`，`CollectionScreen` 读回 + 四键写回；删从未读写的 `sortOrder` / `SortOrderValue` / `KEY_SORT_ORDER`。④ 删 0 调用的 `AlbumManager.removeImageFromAlbum`；`AboutScreen.fetchLatestRelease` 整套保留（源码注释挂账「真机验收关于页时一并清理」，本轮无设备）。
+- **主动撤销 2 项（查证后不属于零决策）**：① 单位进制统一 —— `CardMetadataTest:75-76` / `MediaInfoBuildersTest:157-158` 已把 1000 进制钉死在断言里，改哪边是口径拍板，不代选；② 大列表 `filter → derivedStateOf` —— `AlbumViewScreen:239` / `AlbumCleanupScopePage:602` 等万级路径本来就有 remember 键，剩余 4 条瓦片 filter 无收益且有数据不更新风险。
+- **护栏**：`UndoSnackbarFeedbackTest` 3 条 + `BrowseStateMemoryTest` 3 条（含「3000L 与超时即确认不许被误改」「死设置不许复活」的负向断言）。GATE **1101/0/0/8**；dex 227 PASS；APK 69,930,437 B / md5 `e8432dad4aa4a45d01854ce1bb359d44`，aapt2 断言 379。
+- **留白（重要）**：**无设备装机实测** —— 真机无线调试掉线、模拟器进程退出，`adb devices` 空；浅深双主题目视未做。下一手 D8 先装机冷启动抓 FATAL/ANR/VerifyError（r449 教训）。另 `CategorizedAlbumsView` 仍有约 150 处历史乱码注释未清理。
