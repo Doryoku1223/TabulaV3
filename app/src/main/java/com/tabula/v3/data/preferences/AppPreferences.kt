@@ -1127,6 +1127,21 @@ class AppPreferences(context: Context) {
         get() = prefs.getStringSet(KEY_PINNED_ALBUM_NAMES, emptySet()) ?: emptySet()
         set(value) = prefs.edit().putStringSet(KEY_PINNED_ALBUM_NAMES, value).apply()
 
+    // ==================== NAS 瓦片封面成功记忆（r505 图库优化①） ====================
+    //
+    // 候选链串行退让（每条 6-12s 超时）是瓦片灰格几十秒的根因；把**上次真正取到图的
+    // 那条路径**记下来，下次第一条就试它——冷缓存秒出图；失效（文件被移走 404）才
+    // 退回候选链逐条试。键 = 清单 kind，值 = NAS 路径。
+
+    /** 上次成功取到封面的 NAS 路径；没有记忆返回 null。 */
+    fun nasCoverLastHit(kind: String): String? =
+        prefs.getString(KEY_NAS_COVER_HIT_PREFIX + kind, null)
+
+    /** 封面取到图时记下这条路径（每次成功都覆盖，永远指向最近一次可用的）。 */
+    fun recordNasCoverHit(kind: String, path: String) {
+        prefs.edit().putString(KEY_NAS_COVER_HIT_PREFIX + kind, path).apply()
+    }
+
     /**
      * 将图集从"其他图集"中取出（pin）
      */
@@ -1221,6 +1236,7 @@ class AppPreferences(context: Context) {
         
         // "其他图集"收纳相关
         private const val KEY_PINNED_ALBUM_NAMES = "pinned_album_names"
+        private const val KEY_NAS_COVER_HIT_PREFIX = "nas_cover_hit_"
 
         // 收纳阈值常量
         /** 系统图集总数超过此值时启用收纳 */

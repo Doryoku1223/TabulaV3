@@ -17,21 +17,21 @@ class NasSyncNoteTest {
         val now = millisAt(2026, 11, 3, 10, 0)
         val scanned = millisAt(2026, 11, 3, 7, 58)
         val note = nasSyncNote(scanned, now)
-        assertEquals("同步差异 · 07:58 更新", note)
+        assertEquals("上次扫描 07:58", note)
     }
 
     @Test fun `更早的日期带月日`() {
         val now = millisAt(2026, 11, 3, 10, 0)
         val scanned = millisAt(2026, 11, 1, 22, 5)
         val note = nasSyncNote(scanned, now)
-        assertEquals("同步差异 · 11-01 22:05 更新", note)
+        assertEquals("上次扫描 11-01 22:05", note)
     }
 
     @Test fun `跨年也走带日期分支`() {
         val now = millisAt(2026, 1, 1, 0, 30)
         val scanned = millisAt(2025, 12, 31, 23, 10)
         val note = nasSyncNote(scanned, now)
-        assertTrue(note.startsWith("同步差异 · 12-31"))
+        assertTrue(note.startsWith("上次扫描 12-31"))
     }
 
     @Test fun `格式不含年份`() {

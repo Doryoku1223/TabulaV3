@@ -77,6 +77,7 @@ import coil.request.ImageRequest
 import com.tabula.v3.R
 import com.tabula.v3.data.model.Album
 import com.tabula.v3.data.model.ImageFile
+import com.tabula.v3.data.preferences.rememberAppPreferences
 import com.tabula.v3.data.repository.LocalImageRepository
 import com.tabula.v3.ui.util.HapticFeedback
 import com.tabula.v3.ui.util.StringDragSelectState
@@ -400,7 +401,13 @@ fun CategorizedAlbumsView(
                     onClick = onOtherAlbumsClick,
                     textColor = textColor,
                     secondaryTextColor = secondaryTextColor,
-                    isDarkTheme = isDarkTheme
+                    isDarkTheme = isDarkTheme,
+                    // r505：收纳图集的前 3 张封面叠瓦预览（与 AppAlbumCard 同一条 coverImageId→URI 通路）。
+                    coverUris = otherAlbums.mapNotNull { album ->
+                        album.coverImageId?.let {
+                            android.net.Uri.parse("content://media/external/images/media/$it")
+                        }
+                    }.take(3)
                 )
             }
         }
@@ -424,7 +431,7 @@ fun CategorizedAlbumsView(
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = nasSyncNote ?: "同步差异",
+                            text = nasSyncNote ?: "尚未扫描",
                             color = secondaryTextColor,
                             fontSize = LqFont.Body
                         )
@@ -456,24 +463,45 @@ fun CategorizedAlbumsView(
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {
-                    // 减 2dp 余量等细节都在 GalleryTiles 里，图集瓦片与这里同源。
-                    val tileCover = GalleryTiles.coverSize(maxWidth)
-                    androidx.compose.foundation.layout.FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        maxItemsInEachRow = GalleryTiles.COLUMNS,
-                        horizontalArrangement = Arrangement.spacedBy(GalleryTiles.spacing),
-                        verticalArrangement = Arrangement.spacedBy(GalleryTiles.spacing)
-                    ) {
-                        nasRows.forEach { row ->
-                            NasGalleryTile(
-                                row = row,
-                                onClick = { onNasRowClick(row.kind) },
-                                textColor = textColor,
-                                secondaryTextColor = secondaryTextColor,
-                                isDarkTheme = isDarkTheme,
-                                coverSize = tileCover,
-                                nasUrlFor = nasUrlFor,
-                                nasAuthHeader = nasAuthHeader
+                    // r505：瓦片区与 0 项小字要纵向排布——父容器是 BoxWithConstraints，
+                    // 直接并列会把小字叠在瓦片左上角（真机实测），包一层 Column。
+                    // maxWidth 要在 BoxWithConstraints 层取好再带进 Column。
+                    val availableWidth = maxWidth
+                    androidx.compose.foundation.layout.Column {
+                        // 减 2dp 余量等细节都在 GalleryTiles 里，图集瓦片与这里同源。
+                        val tileCover = GalleryTiles.coverSize(availableWidth)
+                        androidx.compose.foundation.layout.FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            maxItemsInEachRow = GalleryTiles.COLUMNS,
+                            horizontalArrangement = Arrangement.spacedBy(GalleryTiles.spacing),
+                            verticalArrangement = Arrangement.spacedBy(GalleryTiles.spacing)
+                        ) {
+                            // r505（图库优化③用户勾选）：0 项清单不再占一格瓦片——
+                            // 「大小不同 0 项 · 对齐中」长期灰在格子里像坏了；收成瓦片区
+                            // 下面的一行小字，清单非 0 自动回到瓦片区。
+                            nasRows.filter { it.count > 0 }.forEach { row ->
+                                NasGalleryTile(
+                                    row = row,
+                                    onClick = { onNasRowClick(row.kind) },
+                                    textColor = textColor,
+                                    secondaryTextColor = secondaryTextColor,
+                                    isDarkTheme = isDarkTheme,
+                                    coverSize = tileCover,
+                                    nasUrlFor = nasUrlFor,
+                                    nasAuthHeader = nasAuthHeader
+                                )
+                            }
+                        }
+                        val zeroRows = nasRows.filter { it.count == 0 }
+                        if (zeroRows.isNotEmpty()) {
+                            Text(
+                                text = zeroRows.joinToString("　") { row ->
+                                    if (row.fromCache) "${row.kind.label} ${row.count} 项 · 对齐中"
+                                    else "${row.kind.label} ${row.count} 项"
+                                },
+                                color = secondaryTextColor,
+                                fontSize = LqFont.Caption,
+                                modifier = Modifier.padding(top = 4.dp)
                             )
                         }
                     }
@@ -973,13 +1001,18 @@ internal fun NasGalleryTile(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
-                coverNasPath != null && nasUrlFor != null && nasAuthHeader != null && !remoteFailed ->
+                coverNasPath != null && nasUrlFor != null && nasAuthHeader != null && !remoteFailed -> {
+                    // r505：上次成功封面的记忆——第一帧就命中，候选链只在它失效时才逐条退让。
+                    val appPrefs = rememberAppPreferences()
                     NasRowRemoteThumb(
                         nasPaths = row.nasCoverCandidates,
                         urlFor = nasUrlFor,
                         authHeader = nasAuthHeader,
+                        preferredPath = appPrefs.nasCoverLastHit(row.kind.name),
+                        onHit = { path -> appPrefs.recordNasCoverHit(row.kind.name, path) },
                         onFailed = { remoteFailed = true }
                     )
+                }
                 else -> placeholder()
             }
         }
@@ -1022,17 +1055,29 @@ internal fun NasRowRemoteThumb(
     nasPaths: List<String>,
     urlFor: (String) -> String,
     authHeader: () -> String,
+    /** r505：上次成功取到图的那条路径（prefs 记忆）；在候选链里时第一条就试它，冷缓存秒出图。 */
+    preferredPath: String? = null,
+    /** r505：封面真的取到图时回调（调用方写 prefs 记忆，永远指向最近一次可用的路径）。 */
+    onHit: ((String) -> Unit)? = null,
     /** 全部候选都取不到（404 / 超限 / 解码失败）时回调，调用方退图标占位。 */
     onFailed: (() -> Unit)? = null
 ) {
     val key = nasPaths.joinToString("|")
     var bitmap by remember(key) { mutableStateOf<android.graphics.Bitmap?>(null) }
     LaunchedEffect(key) {
-        for (path in nasPaths) {
+        // r505：记忆路径优先，其余按候选链原序。
+        val ordered = if (preferredPath != null && preferredPath in nasPaths) {
+            listOf(preferredPath) + nasPaths.filter { it != preferredPath }
+        } else nasPaths
+        for (path in ordered) {
             // r481：瓦片封面排查日志——与 NasSyncViewModel 的 refreshed 日志对读，
             // 看路径变没变、加载有没有跟上。
             android.util.Log.i("LqCover", "tile load path=$path")
-            val loaded = kotlinx.coroutines.withTimeoutOrNull(12_000) {
+            // r505：超时分层——图片缩略图正常几百毫秒，6s 足够；视频抽帧那条慢路径
+            // 保持 12s（r485 实测它才是会卡 20s+ 的）。以前统一 12s，串行候选链最坏
+            // 12s×N，灰格几十秒就是这么来的。
+            val timeoutMs = if (looksLikeVideo(path)) 12_000L else 6_000L
+            val loaded = kotlinx.coroutines.withTimeoutOrNull(timeoutMs) {
                 com.liangqing.photos.ui.loadImageThumbnail(
                     url = urlFor(path),
                     authHeader = authHeader(),
@@ -1050,6 +1095,7 @@ internal fun NasRowRemoteThumb(
                 } else null
             }
             if (loaded != null) {
+                onHit?.invoke(path)
                 bitmap = loaded
                 return@LaunchedEffect
             }
@@ -1308,7 +1354,9 @@ internal fun OtherAlbumsCard(
     onClick: () -> Unit,
     textColor: Color,
     secondaryTextColor: Color,
-    isDarkTheme: Boolean
+    isDarkTheme: Boolean,
+    /** r505（图库优化④用户勾选）：收纳图集的前几张封面（content:// URI，最多 3 张），空 = 维持文件夹图标。 */
+    coverUris: List<android.net.Uri> = emptyList()
 ) {
     val context = LocalContext.current
 
@@ -1328,18 +1376,41 @@ internal fun OtherAlbumsCard(
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // ?????
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(LqColor.fillStrong(isDarkTheme)),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "\uD83D\uDCC1",  // folder emoji (📁)
-                fontSize = LqFont.Title
-            )
+        // r505：有封面时画 iOS 文件夹卡同款的叠瓦预览（3 张、每张左移 28dp 重叠），
+        // 白描边把层与层分开；没有封面维持原文件夹 emoji。
+        if (coverUris.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(LqColor.fillStrong(isDarkTheme)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "\uD83D\uDCC1",  // folder emoji (📁)
+                    fontSize = LqFont.Title
+                )
+            }
+        } else {
+            Box(modifier = Modifier.size(width = (44.dp + 28.dp * (coverUris.size - 1)), height = 44.dp)) {
+                coverUris.forEachIndexed { index, uri ->
+                    coil.compose.AsyncImage(
+                        model = uri,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .offset(x = 28.dp * index)
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .border(
+                                2.dp,
+                                LqColor.card(isDarkTheme),
+                                RoundedCornerShape(10.dp)
+                            )
+                    )
+                }
+            }
         }
 
         Spacer(modifier = Modifier.width(12.dp))
