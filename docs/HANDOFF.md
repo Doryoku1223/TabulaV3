@@ -1,5 +1,12 @@
 # 两清（LiangQing）交接文档
 
+## ✅ r536 本轮（2026-11-16 09:5x–10:0x，**②四清单按文件夹分组落地 · 出货 394/0.55.46 真机已装+真机实锤**）
+
+**当前真相源（当场重量）**：`394 / 0.55.46-liangqing`；GATE **1104/0/0/8**+detekt 0+lint Debug 绿；dex 红线 PASS；APK `r536-folder-grouping.apk`；**真机已装**。commit `5e6ce69`。
+
+**②按文件夹分组（用户勾选）落地**：`GalleryGrouping.Period` 加 `FOLDER("按文件夹")`——cells 在 FOLDER 模式先按 `folderTail(relativePath)` 排序再切组（同文件夹不相邻会碎多组）、labelOf/labelOfMillis 加 FOLDER 分支、筛选 Dock 分组段自动出现 chip（Period.entries）、时间轴 rail 在 FOLDER 模式隐藏（分组键非时间）、groupPeriod 持久化自动覆盖。**真机实锤**：筛选 Dock「按文件夹」chip+组头「DCIM/captured_media 6 张」+captured_media 图集页同验（深色主题）。
+**②已处理标记挂待拍板**：语义定义不清（「已处理」数据源模糊——清单里的项本就是未处理、隔离区里全是已处理），需要用户澄清场景。**剩余排队**：③整理统计页 → ①回收站占用提醒 → metrics 实测+fontScale 走查。
+
 ## ✅ r534 本轮（2026-11-16 09:3x，**新优化批次开工：NAS 缩略图滚动优化第一刀 · 393/0.55.45 已 ship ⚠️ 真机息屏断连未装机**）
 
 **当前真相源（当场重量）**：`393 / 0.55.45-liangqing`；GATE **1104/0/0/8**；dex 红线 PASS；APK `r534b-thumb-concurrency.apk`；commit `976e112`。**✅ 2026-11-16 09:4x 真机已补装 393+目视**：深色主题 NAS 独有页（1954 项）滚动停驻 0.8s 抓拍**几乎零灰格**、停 2s 满屏有图——8 并发优化实锤生效（`.shots/m01.png/m02.png`）。
