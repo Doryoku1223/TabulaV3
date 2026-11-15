@@ -215,9 +215,13 @@ fun CategorizedAlbumsView(
         modifier = modifier,
         indicatorTopInset = topPadding
     ) {
+    // r519：这里原来复用调用方的同一 modifier 实例——外层 PullRefreshGrid 已挂一次，
+    // 内层 LazyColumn 再挂一次 = 同帧两个节点共享同一 Modifier 链（r479 出货级崩溃
+    // 「Recording currently in progress」的同款模式，本仓库实测过会闪退）。改用新实例
+    // 保留布局意图（fillMaxSize + 拖选 handler），modifier 单点只挂 PullRefreshGrid。
     LazyColumn(
         state = listState,
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
             .gridDragHandlerString(
             dragSelectState,

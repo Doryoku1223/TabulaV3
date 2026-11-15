@@ -63,6 +63,10 @@ private val BOTTOM_TOGGLE_CLEARANCE = 92.dp
  * 看清这一张、左右翻、上下处置 —— 且处置语义按来源分派（隔离区只放回）。
  */
 @Composable
+// r519（ComposeModifierReused 审查）：modifier 挂在两个**互斥分支**——空态 Box（return
+// 提前退出）与主体 Column，同帧只挂一个节点，非 r479「同帧双挂」崩溃模式。
+// 静态分析看不出 return 互斥，显式抑制并留证。
+@Suppress("ComposeModifierReused")
 fun NasDeckScreen(
     items: List<DeckMedia>,
     index: Int,

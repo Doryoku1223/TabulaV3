@@ -199,6 +199,11 @@ private fun rememberVideoDisplayAspectRatio(image: ImageFile?, enabled: Boolean)
 }
 
 @Composable
+// r519（ComposeModifierReused 审查）：本函数内 modifier 挂在两个**互斥分支**——
+// DRAW 分支透传给 DrawModeCardStack、SHUFFLE 分支挂根 Box，同帧只挂一个节点，
+// 非 r479「同帧双挂」崩溃模式（那个已在本文件外 CategorizedAlbumsView 真修）。
+// 静态分析看不出分支互斥，显式抑制并留证。
+@Suppress("ComposeModifierReused")
 fun SwipeableCardStack(
     images: List<ImageFile>,
     currentIndex: Int,
