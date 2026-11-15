@@ -1,5 +1,16 @@
 # 两清（LiangQing）交接文档
 
+## ✅ r540 本轮（2026-11-16 11:0x，**①按文件夹分组修复+②图集页隐藏该选项 · 396/0.55.48 已 ship ⚠️ 真机息屏断连装机目视挂起 · 附 r537 遗留 lint Error 修复**）
+
+**当前真相源（当场重量）**：`396 / 0.55.48-liangqing`；GATE 全绿（testDebugUnitTest+assembleDebug+lintDebug 0 Error+detekt 0）；dex 红线 PASS（CollectionScreenKt 221）；APK `r540-folder-grouping-fix`；**⚠️ 真机息屏断连（192.168.6.189 连接超时）——重连后补装+目视两项**。commit `4e27da5`。
+
+- **用户报障「按文件夹在 NAS 清单不起作用」根因**：groupByTime 按「连续同标签」切组，输入却是时间序——同一文件夹的照片不相邻碎成多组，肉眼=没生效（r536 只在图集页 cells 修了排序，四清单 groupByTime 链路漏修）。
+  - 修法：CollectionScreen 新增 `shownOrdered`（FOLDER 时按 folderTail 排序），`displayItems` 与 `displayTimes` **同用一份**（两组 remember 逐项对齐，只改一边会串位）；`groupByTime` 加 `labelOverride` 参数（FOLDER 模式标签走 folderTail，millisOf 不参与）。
+  - ⚠️ **trailing lambda 教训**：groupByTime 加第 4 参后，GalleryGroupingTest 4 处尾随 lambda 绑到 labelOverride（末参）而非 millisOf——编译红 `No value passed for parameter 'millisOf'`。给函数**末尾**加可选 lambda 参数会劫持既有尾随 lambda 调用点，改 millisOf 具名实参修复。
+- **用户第二问「图集页该隐藏」✅ 采纳**：AlbumViewScreen `galleryGroupingPeriods` 过滤 FOLDER（chip 与偏好恢复都不再可能选中）——手机图集本就按文件夹分类语义冗余，FOLDER 只保留给 NAS 四清单（relativePath 才有文件夹语义）。
+- **附带：r537 遗留 compose-lint ComposeParameterOrder 1 Error**（RecycleBinTopBar totalSizeBytes 带默认值却插在无默认参数前）——挪到回调后；lintDebug 48+1→0。**教训：r537 ship 时只跑了 assembleDebug+tests 没跑 lintDebug，Error 溜进仓库一轮**。
+- **真机目视清单（重连后）**：①NAS 独有页筛选→按文件夹→组头按文件夹归堆不碎组 ②图库页筛选 Dock 无「按文件夹」chip ③回收站副标题占用提醒（r537 已装机 ✓ 可跳过）。
+
 ## ✅ r539 本轮（2026-11-16 10:2x–10:3x，**②fontScale 1.3 走查通过 · 395 补装机+回收站占用提醒目视 · ①已处理标记/③统计页挂待拍板**）
 
 **当前真相源（当场重量）**：`395 / 0.55.47-liangqing` 真机已装；GATE 全绿；fontScale **已还原 1.0**（现场还原）。
