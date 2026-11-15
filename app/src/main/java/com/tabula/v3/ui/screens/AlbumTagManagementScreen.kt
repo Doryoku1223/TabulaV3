@@ -100,6 +100,8 @@ import com.tabula.v3.ui.theme.LqColor
  * 2. 推荐屏蔽：控制图集是否参与推荐流
  * 3. 拖动排序保持：拖动后的顺序在设定天数内保持不变，到期恢复按图集张数倒序
  */
+@Suppress("ComposeModifierMissing") // r529：页面级根/对称组件，调用方不传 modifier（导航直调），签名不动消报
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AlbumTagManagementScreen(

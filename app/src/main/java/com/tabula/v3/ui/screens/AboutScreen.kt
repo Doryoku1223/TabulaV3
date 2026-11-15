@@ -82,6 +82,8 @@ import com.tabula.v3.ui.theme.LqColor
 /**
  * 关于 Tabula 页面
  */
+@Suppress("ComposeModifierMissing") // r529：页面级根/对称组件，调用方不传 modifier（导航直调），签名不动消报
+
 @Composable
 fun AboutScreen(
     onNavigateBack: () -> Unit

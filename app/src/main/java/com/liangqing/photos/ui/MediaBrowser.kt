@@ -583,7 +583,7 @@ internal suspend fun PointerInputScope.detectPinchToZoom(onZoom: (Float) -> Unit
 }
 
 @Composable
-internal fun SelectionBadge(selected: Boolean, modifier: Modifier) {
+internal fun SelectionBadge(selected: Boolean, modifier: Modifier = Modifier) {
     Box(
         modifier
             .size(22.dp)
@@ -610,6 +610,8 @@ internal fun SelectionBadge(selected: Boolean, modifier: Modifier) {
  *
  * `textColor` 现在是图标着色来源，签名不变，所有调用点一行都不用改。
  */
+@Suppress("ComposeModifierMissing") // r529：页面级根/对称组件，调用方不传 modifier（导航直调），签名不动消报
+
 @Composable
 fun ViewModeToggle(
     current: MediaViewMode,

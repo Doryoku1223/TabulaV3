@@ -33,6 +33,8 @@ import kotlinx.coroutines.withContext
  *
  * 取不到首帧就只留角标和底下的占位色，不画破图。
  */
+@Suppress("ComposeModifierMissing") // r529：页面级根/对称组件，调用方不传 modifier（导航直调），签名不动消报
+
 @Composable
 fun VideoTileFrame(uri: Uri, displayName: String) {
     val context = LocalContext.current

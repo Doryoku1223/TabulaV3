@@ -92,6 +92,8 @@ private val iOS18SheetBackground: Color
  * 4. 推荐模式设置
  * 5. 标识显示与快捷操作
  */
+@Suppress("ComposeModifierMissing") // r529：页面级根/对称组件，调用方不传 modifier（导航直调），签名不动消报
+
 @Composable
 fun PersonalizationScreen(
     preferences: AppPreferences,
@@ -815,6 +817,7 @@ private fun RecommendModePage(
 }
 
 @Composable
+@Suppress("ComposeNamingUppercase") // r529：iOS 18 风格演示组件，命名沿用其设计语言
 private fun iOS18OptionCard(
     icon: ImageVector,
     title: String,
@@ -966,6 +969,7 @@ private fun BadgesAndQuickActionPage(
 }
 
 @Composable
+@Suppress("ComposeNamingUppercase") // r529：iOS 18 风格演示组件，命名沿用其设计语言
 private fun iOS18ToggleItem(
     title: String,
     description: String,
@@ -1009,6 +1013,7 @@ private fun iOS18ToggleItem(
 }
 
 @Composable
+@Suppress("ComposeNamingUppercase") // r529：iOS 18 风格演示组件，命名沿用其设计语言
 private fun iOS18Divider() {
     Box(
         modifier = Modifier
@@ -1026,6 +1031,7 @@ private fun iOS18Divider() {
  * 预览区域、名称、选中按钮三者分开
  */
 @Composable
+@Suppress("ComposeNamingUppercase") // r529：iOS 18 风格演示组件，命名沿用其设计语言
 private fun iOS18ComparisonItem(
     modifier: Modifier = Modifier,
     isSelected: Boolean,
@@ -1066,6 +1072,7 @@ private fun iOS18ComparisonItem(
  * iOS 18 风格单选按钮
  */
 @Composable
+@Suppress("ComposeNamingUppercase") // r529：iOS 18 风格演示组件，命名沿用其设计语言
 private fun iOS18RadioButton(isSelected: Boolean) {
     Box(
         modifier = Modifier

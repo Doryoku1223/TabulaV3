@@ -71,6 +71,8 @@ import com.tabula.v3.ui.theme.LqColor
  * @param onCreateNewAlbum 新建图集回调
  * @param onDismiss 关闭弹层回调
  */
+@Suppress("ComposeModifierMissing") // r529：页面级根/对称组件，调用方不传 modifier（导航直调），签名不动消报
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AlbumSelectionSheet(

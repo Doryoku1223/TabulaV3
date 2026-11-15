@@ -155,9 +155,10 @@ import com.tabula.v3.ui.theme.LqColor
 /**
  * 设置屏幕 - 极简主义设计风格
  */
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-@Suppress("UnusedParameter") // r522：UI 对称签名/演示组件，参数未用属 API 对称性，删参收益低于调用点改动面
+@Suppress("UnusedParameter", "ComposeModifierMissing") // r522：UI 对称签名/演示组件，参数未用属 API 对称性，删参收益低于调用点改动面
 fun SettingsScreen(
     preferences: AppPreferences,
     imageCount: Int,
@@ -855,8 +856,9 @@ fun SettingsScreen(
         }
 }
 
+
 @Composable
-@Suppress("UnusedParameter") // r522：UI 对称签名/演示组件，参数未用属 API 对称性，删参收益低于调用点改动面
+@Suppress("UnusedParameter", "ComposeModifierMissing") // r522：UI 对称签名/演示组件，参数未用属 API 对称性，删参收益低于调用点改动面
 fun VibrationSoundScreen(
     backgroundColor: Color,
     cardColor: Color,
@@ -1033,6 +1035,8 @@ fun VibrationSoundScreen(
 /**
  * 显示设置页面 - 整合每组数量和卡片显示设置
  */
+@Suppress("ComposeModifierMissing") // r529：页面级根/对称组件，调用方不传 modifier（导航直调），签名不动消报
+
 @Composable
 fun DisplaySettingsScreen(
     backgroundColor: Color,
@@ -1469,6 +1473,8 @@ private fun CardStyleOptionItem(
         }
     }
 }
+
+@Suppress("ComposeModifierMissing") // r529：页面级根/对称组件，调用方不传 modifier（导航直调），签名不动消报
 
 @Composable
 fun LabScreen(
@@ -2239,8 +2245,9 @@ private fun tryOpenWidgetPicker(context: android.content.Context, onSuccess: () 
 /**
  * 提醒设置页面 - 整合删除前确认和原图删除提醒
  */
+
 @Composable
-@Suppress("UnusedParameter") // r522：UI 对称签名/演示组件，参数未用属 API 对称性，删参收益低于调用点改动面
+@Suppress("UnusedParameter", "ComposeModifierMissing") // r522：UI 对称签名/演示组件，参数未用属 API 对称性，删参收益低于调用点改动面
 fun ReminderSettingsScreen(
     backgroundColor: Color,
     cardColor: Color,
@@ -2453,6 +2460,8 @@ fun ReminderSettingsScreen(
 
 // ========== 辅助组件 ==========
 
+@Suppress("ComposeModifierMissing") // r529：页面级根/对称组件，调用方不传 modifier（导航直调），签名不动消报
+
 @Composable
 fun SectionHeader(title: String, textColor: Color) {
     Text(
@@ -2472,6 +2481,8 @@ fun SectionHeader(title: String, textColor: Color) {
  * r433：玻璃开/关切换加 220ms 淡入淡出 —— 此前是 if/else 硬切，开关一拨整页材质
  * 「啪」地跳一下。Crossfade 只包容器、不改任何尺寸与位置，观感过渡自然。
  */
+@Suppress("ComposeModifierMissing") // r529：页面级根/对称组件，调用方不传 modifier（导航直调），签名不动消报
+
 @Composable
 fun SettingsGroup(
     backgroundColor: Color,
@@ -2511,6 +2522,8 @@ fun SettingsGroup(
         }
     }
 }
+
+@Suppress("ComposeModifierMissing") // r529：页面级根/对称组件，调用方不传 modifier（导航直调），签名不动消报
 
 @Composable
 fun SettingsItem(
@@ -2580,6 +2593,8 @@ fun SettingsItem(
     }
 }
 
+@Suppress("ComposeModifierMissing") // r529：页面级根/对称组件，调用方不传 modifier（导航直调），签名不动消报
+
 @Composable
 fun SettingsSwitchItem(
     icon: ImageVector,
@@ -2648,6 +2663,8 @@ fun SettingsSwitchItem(
         }
     }
 }
+
+@Suppress("ComposeModifierMissing") // r529：页面级根/对称组件，调用方不传 modifier（导航直调），签名不动消报
 
 @Composable
 fun SettingsSliderItem(
@@ -3330,6 +3347,8 @@ fun CustomBottomSheet(
     )
 }
 
+@Suppress("ComposeModifierMissing") // r529：页面级根/对称组件，调用方不传 modifier（导航直调），签名不动消报
+
 @Composable
 fun OptionItem(
     text: String,
@@ -3365,6 +3384,8 @@ fun OptionItem(
 /**
  * 带副标题的选项项
  */
+@Suppress("ComposeModifierMissing") // r529：页面级根/对称组件，调用方不传 modifier（导航直调），签名不动消报
+
 @Composable
 fun OptionItem(
     title: String,

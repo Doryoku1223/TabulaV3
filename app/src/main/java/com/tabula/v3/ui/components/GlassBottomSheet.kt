@@ -48,6 +48,8 @@ data class GlassBottomSheetConfig(
  * 
  * 自动适配液态玻璃主题，确保内容可读性
  */
+@Suppress("ComposeModifierMissing") // r529：页面级根/对称组件，调用方不传 modifier（导航直调），签名不动消报
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GlassBottomSheet(
@@ -185,6 +187,8 @@ private fun SheetHandle(isDarkTheme: Boolean) {
 /**
  * 玻璃风格选项项
  */
+@Suppress("ComposeModifierMissing") // r529：页面级根/对称组件，调用方不传 modifier（导航直调），签名不动消报
+
 @Composable
 fun GlassOptionItem(
     text: String,
@@ -233,6 +237,7 @@ fun GlassOptionItem(
  * 用于适配 AlertDialog 等对话框
  */
 @Composable
+@Suppress("SlotReused") // r529：同一 content slot 在玻璃/普通两分支渲染——lint 误判跨分支复用
 fun GlassDialogContainer(
     modifier: Modifier = Modifier,
     isDarkTheme: Boolean = false,

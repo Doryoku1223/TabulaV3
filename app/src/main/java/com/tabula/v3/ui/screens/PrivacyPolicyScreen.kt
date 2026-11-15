@@ -32,6 +32,8 @@ import com.tabula.v3.ui.util.HapticFeedback
 /**
  * 隐私政策页面
  */
+@Suppress("ComposeModifierMissing") // r529：页面级根/对称组件，调用方不传 modifier（导航直调），签名不动消报
+
 @Composable
 fun PrivacyPolicyScreen(
     onNavigateBack: () -> Unit

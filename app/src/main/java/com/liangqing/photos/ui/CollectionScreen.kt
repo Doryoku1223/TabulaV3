@@ -308,6 +308,8 @@ object CollectionFilters {
             .distinct().sortedDescending()
 }
 
+@Suppress("ComposeModifierMissing") // r529：页面级根/对称组件，调用方不传 modifier（导航直调），签名不动消报
+
 @Composable
 fun CollectionScreen(
     title: String,

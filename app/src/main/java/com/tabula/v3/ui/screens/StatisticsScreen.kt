@@ -100,6 +100,8 @@ import com.tabula.v3.ui.theme.LqColor
  *
  * 展示图片存储占用情况和各图集空间大小
  */
+@Suppress("ComposeModifierMissing") // r529：页面级根/对称组件，调用方不传 modifier（导航直调），签名不动消报
+
 @Composable
 fun StatisticsScreen(
     onBack: () -> Unit,

@@ -58,6 +58,8 @@ import com.tabula.v3.ui.theme.LqColor
  * 一屏一行，点开看明细：清单缓存只留最新一份，这里补的是"上一轮到底发生了什么"。
  * 配色、卡片、字号全部沿用 NAS 同步页那一套，不新造构件。
  */
+@Suppress("ComposeModifierMissing") // r529：页面级根/对称组件，调用方不传 modifier（导航直调），签名不动消报
+
 @Composable
 fun NasHistoryScreen(onBack: () -> Unit) {
     val application = LocalContext.current.applicationContext as Application

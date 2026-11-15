@@ -75,6 +75,8 @@ const val PHONE_RESTORE_REQUEST = 4021
  * 「还原后是否也在手机端恢复」单独再问一次 —— 还原只搬 NAS 上的文件；
  * 手机相册里那一份要不要从回收站捞回来是另一件事，不该替用户合并成一个动作。
  */
+@Suppress("ComposeModifierMissing") // r529：页面级根/对称组件，调用方不传 modifier（导航直调），签名不动消报
+
 @Composable
 fun QuarantineScreen(onBack: () -> Unit) {
     val application = LocalContext.current.applicationContext as Application
@@ -387,7 +389,7 @@ fun QuarantineScreen(onBack: () -> Unit) {
 private fun QuarantineThumbnail(
     item: QuarantinedItem,
     vm: QuarantineViewModel,
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
     onLoaded: (Bitmap) -> Unit = {}
 ) {
     val isVideo = isVideoName(item.displayName)

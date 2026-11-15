@@ -278,7 +278,8 @@ private fun BackdropChip(
     var origin by remember { mutableStateOf(Offset.Zero) }
     val density = LocalDensity.current
 
-    BoxWithConstraints(
+    // r529：内容未使用 constraints，BoxWithConstraints 纯属多余（lint UnusedBoxWithConstraintsScope）。
+    Box(
         modifier = Modifier
             .onGloballyPositioned { origin = it.positionInRoot() }
             .size(300.dp, 58.dp)

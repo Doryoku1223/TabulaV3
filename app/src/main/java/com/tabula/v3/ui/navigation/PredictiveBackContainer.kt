@@ -44,6 +44,8 @@ import kotlinx.coroutines.flow.Flow
  * @param backgroundContent 背景内容（返回后显示的页面）
  * @param foregroundContent 前景内容（当前页面）
  */
+@Suppress("ComposeModifierMissing") // r529：页面级根/对称组件，调用方不传 modifier（导航直调），签名不动消报
+
 @Composable
 fun PredictiveBackContainer(
     currentScreen: AppScreen,

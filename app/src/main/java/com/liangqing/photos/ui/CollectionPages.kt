@@ -91,6 +91,8 @@ internal fun rememberNasLiveResolver(): com.liangqing.photos.nas.NasLiveResolver
     return remember(repo.nasVerdicts) { com.liangqing.photos.nas.NasLiveResolver(repo.nasVerdicts) }
 }
 
+@Suppress("ComposeModifierMissing") // r529：页面级根/对称组件，调用方不传 modifier（导航直调），签名不动消报
+
 @Composable
 fun NasOnlyCollectionScreen(onBack: () -> Unit) {
     val vm: NasSyncViewModel = nasSyncViewModel()
@@ -352,6 +354,8 @@ fun NasOnlyCollectionScreen(onBack: () -> Unit) {
         )
     }
 }
+
+@Suppress("ComposeModifierMissing") // r529：页面级根/对称组件，调用方不传 modifier（导航直调），签名不动消报
 
 @Composable
 fun PhoneOnlyCollectionScreen(
@@ -636,6 +640,8 @@ fun PhoneOnlyCollectionScreen(
         )
     }
 }
+
+@Suppress("ComposeModifierMissing") // r529：页面级根/对称组件，调用方不传 modifier（导航直调），签名不动消报
 
 @Composable
 fun SizeMismatchCollectionScreen(

@@ -1590,7 +1590,8 @@ private fun RemoteViewerPage(
         }
     }
 
-    androidx.compose.foundation.layout.BoxWithConstraints(
+    // r529：内容未使用 constraints（缩放/拖动走 px 实测），改普通 Box 消 Unused 报。
+    androidx.compose.foundation.layout.Box(
         Modifier
             .fillMaxSize()
             .background(Color.Black),

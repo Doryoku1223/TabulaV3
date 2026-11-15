@@ -78,6 +78,8 @@ private val iOS18SheetBackground: Color
  * 2. 手势演示页 - 四方向手势说明
  * 3. 结束页 - 期待表情 + 两个选择按钮
  */
+@Suppress("ComposeModifierMissing") // r529：页面级根/对称组件，调用方不传 modifier（导航直调），签名不动消报
+
 @Composable
 fun OnboardingScreen(
     onSkipToMain: () -> Unit,

@@ -142,9 +142,10 @@ import com.tabula.v3.ui.theme.LqColor
 /**
  * 回收站屏幕 - 增强版 (重设计选中样式与弹窗)
  */
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-@Suppress("UnusedParameter") // r522：UI 对称签名/演示组件，参数未用属 API 对称性，删参收益低于调用点改动面
+@Suppress("UnusedParameter", "ComposeModifierMissing") // r522：UI 对称签名/演示组件，参数未用属 API 对称性，删参收益低于调用点改动面
 fun RecycleBinScreen(
     deletedImages: List<ImageFile>,
     onRestore: (ImageFile) -> Unit,

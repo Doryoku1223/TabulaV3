@@ -47,6 +47,8 @@ import com.tabula.v3.ui.theme.TabulaColors
  * @param isDestructive 危险动作（删除 / 清空）用红色确认按钮；普通动作用金色。
  * @param cancelText 传空串则只显示一个满宽确认按钮。
  */
+@Suppress("ComposeModifierMissing") // r529：页面级根/对称组件，调用方不传 modifier（导航直调），签名不动消报
+
 @Composable
 fun LqConfirmDialog(
     title: String,

@@ -69,6 +69,8 @@ private val iOS18SheetBackground: Color
  * 在个性化设置完成后、进入主界面前显示。
  * 用户必须滑动到底部看完所有内容后，才能点击"我已知晓"按钮。
  */
+@Suppress("ComposeModifierMissing") // r529：页面级根/对称组件，调用方不传 modifier（导航直调），签名不动消报
+
 @Composable
 fun DisclaimerScreen(
     onAcknowledged: () -> Unit

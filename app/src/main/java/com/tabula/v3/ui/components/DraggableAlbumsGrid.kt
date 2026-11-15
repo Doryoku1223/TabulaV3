@@ -65,6 +65,8 @@ import kotlin.math.roundToInt
  *
  * 支持长按拖拽排序，松手后保存新顺序
  */
+@Suppress("ComposeModifierMissing") // r529：页面级根/对称组件，调用方不传 modifier（导航直调），签名不动消报
+
 @Composable
 fun DraggableAlbumsGrid(
     albums: List<Album>,

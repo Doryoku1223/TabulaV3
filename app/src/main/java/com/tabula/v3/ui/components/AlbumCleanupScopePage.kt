@@ -469,6 +469,8 @@ private fun ScopeChip(
  * - 图集（可多选，合并成一批）或月份列表
  * - 已完成的图集会显示勾选标记，单选时会弹窗确认重新整理
  */
+@Suppress("ComposeModifierMissing") // r529：页面级根/对称组件，调用方不传 modifier（导航直调），签名不动消报
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AlbumCleanupScopePage(

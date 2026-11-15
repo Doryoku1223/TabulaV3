@@ -114,6 +114,8 @@ import com.tabula.v3.ui.theme.LqColor
  * 外观完全复用应用既有设置页的构件（SectionHeader / SettingsGroup / Divider / SettingsSwitchItem），
  * 因此深色模式与「液态玻璃」模式会自动跟随，不需要在这里另写一套配色。
  */
+@Suppress("ComposeModifierMissing") // r529：页面级根/对称组件，调用方不传 modifier（导航直调），签名不动消报
+
 @Composable
 fun NasSyncScreen(
     onBack: () -> Unit,

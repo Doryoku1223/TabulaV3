@@ -56,6 +56,8 @@ import com.tabula.v3.ui.theme.LqColor
  * 1. 点击图集进入图集详情
  * 2. 点击"取出"将图集固定到主图集列表
  */
+@Suppress("ComposeModifierMissing") // r529：页面级根/对称组件，调用方不传 modifier（导航直调），签名不动消报
+
 @Composable
 fun OtherAlbumsScreen(
     albums: List<Album>,

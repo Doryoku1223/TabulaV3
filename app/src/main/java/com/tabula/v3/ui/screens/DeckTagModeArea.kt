@@ -53,6 +53,10 @@ internal fun DeckTagModeArea(
     albums: List<Album>,
     selectedAlbumIndex: Int,
     currentImage: ImageFile?,
+    // r529：detekt/lint 报 Compose 参数应为不可变类型——但函数体确实**原地回写**
+    // （onTagPositionChanged 里 tagPositions[index] = …，调用方的 mutableStateMapOf
+    // 依赖该 key 触发重组），改回调签名让调用方写属结构重构，本轮保留+抑制。
+    @Suppress("ComposeMutableParameters")
     tagPositions: MutableMap<Int, TagPosition>,
     tagsPerRow: Int,
     onPickFixedTagAlbum: (Album, Int) -> Unit,

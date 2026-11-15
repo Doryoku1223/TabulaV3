@@ -37,7 +37,7 @@ internal fun RemoteNasThumbnail(
     path: String?,
     displayName: String,
     vm: NasSyncViewModel,
-    modifier: Modifier
+    modifier: Modifier = Modifier
 ) {
     val isVideo = isVideoName(displayName)
     val targetPx = with(LocalDensity.current) { THUMB_TARGET_DP.dp.toPx().toInt() }
