@@ -659,9 +659,17 @@ private fun AlbumContentView(
     // 筛选 + 排序 + 分组 + 月份索引：整条走 [buildAlbumPipeline]，跑在 Default 线程（r347 / U2）。
     // 组合期只读结果，主线程不再按图集张数线性开跑；计算期间沿用上一版（同图集）。
     var pipeline by remember { mutableStateOf(AlbumPipelineCache()) }
-    LaunchedEffect(images, filter, sort, needsFeatureLookup, timelineMonth, groupPeriod) {
+    // r528（搜索失效修复）：①**LaunchedEffect 的 key 之前漏了搜索词**——输入不触发管线
+    // 重跑，搜索完全不生效（用户报障实锤）；②管线是重计算（r347 优化对象），每敲一键
+    // 全库重跑会卡——加 300ms 防抖，输入停顿后才重跑。
+    var debouncedSearchText by remember { mutableStateOf("") }
+    LaunchedEffect(searchText) {
+        kotlinx.coroutines.delay(300)
+        debouncedSearchText = searchText
+    }
+    LaunchedEffect(images, filter, sort, needsFeatureLookup, timelineMonth, groupPeriod, debouncedSearchText) {
         pipeline = withContext(Dispatchers.Default) {
-            buildAlbumPipeline(images, filter, sort, needsFeatureLookup, timelineMonth, groupPeriod, featureLookup, searchText)
+            buildAlbumPipeline(images, filter, sort, needsFeatureLookup, timelineMonth, groupPeriod, featureLookup, debouncedSearchText)
         }
     }
     val pipelineFresh = pipeline.source === images
