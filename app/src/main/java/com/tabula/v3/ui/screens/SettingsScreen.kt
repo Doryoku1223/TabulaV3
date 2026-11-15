@@ -1769,7 +1769,7 @@ fun LabScreen(
                         value = tagSwitchSpeed,
                         valueRange = 0.5f..2.0f,
                         steps = 5,
-                        valueText = String.format("%.1fx", tagSwitchSpeed),
+                        valueText = String.format(java.util.Locale.US, "%.1fx", tagSwitchSpeed),
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor,
                         onValueChange = onTagSwitchSpeedChange

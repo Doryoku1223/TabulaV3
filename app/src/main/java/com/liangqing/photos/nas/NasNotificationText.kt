@@ -19,7 +19,8 @@ object NasNotificationText {
     fun shouldNotifyLargeDiff(diff: Int): Boolean =
         diff >= NasSchedulePolicy.LARGE_DIFF_THRESHOLD
 
-    fun scanTitle(): String = "NAS 后台扫描完成"
+    // r532：恒定返回值改 const（detekt FunctionOnlyReturningConstant）
+    const val SCAN_TITLE = "NAS 后台扫描完成"
 
     fun scanBody(
         nasTotal: Int,

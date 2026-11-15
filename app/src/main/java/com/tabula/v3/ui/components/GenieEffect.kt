@@ -25,7 +25,7 @@ import kotlin.math.sin
 
 // ========== 性能优化：预计算正弦值查找表 ==========
 // 避免每帧重复计算 sin 函数，提升 ~30% 性能
-private val SIN_TABLE_SIZE = 256
+private const val SIN_TABLE_SIZE = 256
 private val SIN_TABLE = FloatArray(SIN_TABLE_SIZE) { i ->
     sin(i.toFloat() / (SIN_TABLE_SIZE - 1) * PI.toFloat() * 2f)
 }
@@ -378,7 +378,7 @@ private fun fillGenieVerticesUpwardOptimized(
 /**
  * 原版 calculateGenieVertices（保留作为参考）
  */
-@Suppress("UnusedParameter") // r522：UI 对称签名/演示组件，参数未用属 API 对称性，删参收益低于调用点改动面
+@Suppress("UnusedParameter", "UnusedPrivateMember") // r532：原版实现「保留作为参考」（r161 决策）
 private fun calculateGenieVertices(
     sourceLeft: Float,
     sourceTop: Float,
@@ -487,7 +487,7 @@ private fun calculateGenieVertices(
 /**
  * 原版 calculateGenieVerticesUpward（保留作为参考）
  */
-@Suppress("UnusedParameter") // r522：UI 对称签名/演示组件，参数未用属 API 对称性，删参收益低于调用点改动面
+@Suppress("UnusedParameter", "UnusedPrivateMember") // r532：同上，参考实现保留
 private fun calculateGenieVerticesUpward(
     sourceLeft: Float,
     sourceTop: Float,
@@ -599,29 +599,12 @@ private fun smoothstep(t: Float): Float {
 }
 
 /**
- * 快速 Smoothstep（内联优化版）
- * 假设输入已经在 0-1 范围内，跳过 coerceIn 检查
- */
-@Suppress("NOTHING_TO_INLINE")
-private inline fun smoothstepFast(t: Float): Float {
-    return t * t * (3f - 2f * t)
-}
-
-/**
  * 快速 Smootherstep（Ken Perlin 改进版 - 内联优化）
  * 比 smoothstep 更丝滑，加速和减速都更柔和
  */
 @Suppress("NOTHING_TO_INLINE")
 private inline fun smootherstepFast(t: Float): Float {
     return t * t * t * (t * (t * 6f - 15f) + 10f)
-}
-
-/**
- * 更平滑的 Smootherstep（Ken Perlin 改进版）
- */
-private fun smootherstep(t: Float): Float {
-    val x = t.coerceIn(0f, 1f)
-    return x * x * x * (x * (x * 6f - 15f) + 10f)
 }
 
 /**
@@ -632,19 +615,8 @@ private fun lerp(start: Float, end: Float, fraction: Float): Float {
 }
 
 /**
- * 缓动函数 - 先加速后减速（平滑过渡）
- */
-private fun easeInOutQuad(t: Float): Float {
-    return if (t < 0.5f) {
-        2f * t * t
-    } else {
-        1f - (-2f * t + 2f).pow(2f) / 2f
-    }
-}
-
-/**
  * Genie动画控制器 - 极致丝滑版本
- * 
+ *
  * 优化策略：
  * 1. 使用 Apple 风格的 ease-out 贝塞尔曲线
  * 2. 每帧更新进度，保证 60fps 流畅渲染

@@ -1,3 +1,5 @@
+@file:Suppress("DestructuringDeclarationWithTooManyEntries") // r532：序列化键四/五元解构是有意结构
+
 package com.tabula.v3.data.model
 
 import java.util.Calendar
@@ -82,8 +84,9 @@ data class TimePeriod(
             raw.split(';').forEach { part ->
                 val nums = part.split('|').mapNotNull { it.toIntOrNull() }
                 if (nums.size == 4) {
-                    val (y, m, lo, hi) = nums
-                    if (m in 1..12 && lo in 1..31 && hi in lo..31) {
+                    // r532：四元解构是「year|month|lo|hi」序列化格式的直接映射（文件级 Suppress 消报）
+                val (y, m, lo, hi) = nums
+                if (m in 1..12 && lo in 1..31 && hi in lo..31) {
                         // days() 把 2 月 30 日这类钳回当月天数；钳完仍合法才收
                         val p = TimePeriod.days(y, m, lo, hi)
                         if (p.dayHi >= p.dayLo) out.add(p)

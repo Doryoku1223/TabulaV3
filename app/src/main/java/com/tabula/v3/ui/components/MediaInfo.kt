@@ -177,6 +177,9 @@ object MediaInfoBuilders {
         val rows = listOfNotNull(
             placeName?.takeIf { it.isNotBlank() }?.let { InfoRow("地名", it, accent = true) },
             // 有坐标却拿不到地名，且开关是关的：说清原因，否则用户只会觉得"只给坐标不方便"。
+            // r532：detekt ComplexCondition——六条件是「有坐标但拿不到地名且开关关」的
+            // 完整语义，拆分反而降低可读性，抑制留证。
+            @Suppress("ComplexCondition")
             if (placeName == null && placeDisabled &&
                 latitude != null && longitude != null && latitude != 0.0 && longitude != 0.0
             ) {

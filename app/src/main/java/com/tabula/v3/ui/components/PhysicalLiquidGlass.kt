@@ -1,3 +1,5 @@
+@file:Suppress("MatchingDeclarationName") // r532：相关组件/常量同文件是有意结构
+
 package com.tabula.v3.ui.components
 
 import android.graphics.Bitmap
@@ -1339,6 +1341,9 @@ private fun FallbackGlassBox(
  * - 次级高光：尖锐小点
  * - 边缘门控色散
  */
+// r532：r384 死分支（shouldUseShader=false ColorOS 回退）的渲染实现，与 Impl
+// 成对保留；分支重启用前无调用点，detekt 抑制留证。
+@Suppress("UnusedPrivateMember")
 private fun DrawScope.drawPhysicalGlassEffect(
     width: Float,
     height: Float,

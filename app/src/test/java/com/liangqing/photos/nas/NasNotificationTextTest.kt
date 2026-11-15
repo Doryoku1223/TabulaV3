@@ -51,6 +51,6 @@ class NasNotificationTextTest {
     @Test
     fun `通知渠道固定 不随轮次变`() {
         assertEquals("liangqing_nas_scan", NasNotificationText.CHANNEL_ID)
-        assertEquals("NAS 后台扫描完成", NasNotificationText.scanTitle())
+        assertEquals("NAS 后台扫描完成", NasNotificationText.SCAN_TITLE)
     }
 }

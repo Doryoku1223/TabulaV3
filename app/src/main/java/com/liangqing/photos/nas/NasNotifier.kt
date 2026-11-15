@@ -51,7 +51,7 @@ object NasNotifier {
             ID_SCAN_RESULT,
             NotificationCompat.Builder(context, NasNotificationText.CHANNEL_ID)
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
-                .setContentTitle(NasNotificationText.scanTitle())
+                .setContentTitle(NasNotificationText.SCAN_TITLE)
                 .setContentText(body.replace('\n', ' '))
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body))
                 .setAutoCancel(true)

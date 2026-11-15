@@ -1044,7 +1044,7 @@ private fun AlbumStorageRow(
                     color = secondaryTextColor
                 )
                 Text(
-                    text = " · ${String.format("%.1f", ratio * 100)}%",
+                    text = " · ${String.format(java.util.Locale.US, "%.1f", ratio * 100)}%",
                     style = MaterialTheme.typography.bodySmall,
                     color = secondaryTextColor.copy(alpha = 0.6f)
                 )

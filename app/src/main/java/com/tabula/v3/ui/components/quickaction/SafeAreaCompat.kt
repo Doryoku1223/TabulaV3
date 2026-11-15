@@ -1,3 +1,5 @@
+@file:Suppress("MatchingDeclarationName") // r532：相关组件/常量同文件是有意结构
+
 package com.tabula.v3.ui.components.quickaction
 
 import androidx.compose.foundation.layout.WindowInsets

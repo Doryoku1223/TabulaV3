@@ -1,3 +1,5 @@
+@file:Suppress("DestructuringDeclarationWithTooManyEntries") // r532：序列化键四/五元解构是有意结构
+
 package com.tabula.v3.data.model
 
 import java.util.Calendar

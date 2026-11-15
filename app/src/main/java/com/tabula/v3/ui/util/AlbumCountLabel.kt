@@ -19,6 +19,7 @@ internal object AlbumCountLabel {
     // 调用点同步（filtered + AlbumViewScreen）。
     fun unit(videos: Int): String = if (videos == 0) "张" else "项"
 
-    fun filtered(shown: Int, total: Int, photos: Int, videos: Int): String =
+    // r532：photos 参数在 unit 改单参后成为连锁死参（量词只看 videos），删。
+    fun filtered(shown: Int, total: Int, videos: Int): String =
         "筛出 $shown / 共 $total ${unit(videos)}"
 }

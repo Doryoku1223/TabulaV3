@@ -55,6 +55,13 @@ android {
     }
 
 
+    // r532（审查基线）：存量 lint 问题（48 个 slack 规则族结构类：ViewModelInjection/
+    // ParameterOrder/ContentEmitter 等）固化进 baseline——只拦新增 Error；存量逐条修
+    // 属大签名重构，另有轮次处理。
+    lint {
+        baseline = file("lint-baseline.xml")
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true

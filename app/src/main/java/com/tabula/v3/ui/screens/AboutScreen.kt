@@ -1019,6 +1019,8 @@ private fun parseVersionParts(version: String): List<Int> {
     return Regex("\\d+").findAll(version).mapNotNull { it.value.toIntOrNull() }.toList()
 }
 
+// r532：r508 挂账保留的更新检查链路（API 演进后暂无调用点），detekt 抑制留证
+@Suppress("UnusedPrivateMember")
 private fun isNewerVersion(latest: String, current: String): Boolean {
     val latestParts = parseVersionParts(latest)
     val currentParts = parseVersionParts(current)
@@ -1033,6 +1035,7 @@ private fun isNewerVersion(latest: String, current: String): Boolean {
     return false
 }
 
+@Suppress("UnusedPrivateMember")
 private fun fetchLatestRelease(): UpdateFetchResult {
     val url = java.net.URL("https://api.github.com/repos/Doryoku1223/TabulaV3/releases/latest")
     val connection = (url.openConnection() as java.net.HttpURLConnection).apply {

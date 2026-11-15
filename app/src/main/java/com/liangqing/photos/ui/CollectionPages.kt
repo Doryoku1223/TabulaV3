@@ -830,8 +830,8 @@ private fun rememberNasRescan(vm: NasSyncViewModel): Pair<Boolean, () -> Unit> {
 }
 
 internal fun formatBytes(bytes: Long): String = when {
-    bytes >= 1_000_000_000 -> String.format("%.1f GB", bytes / 1e9)
-    bytes >= 1_000_000 -> String.format("%.1f MB", bytes / 1e6)
+    bytes >= 1_000_000_000 -> String.format(java.util.Locale.US, "%.1f GB", bytes / 1e9)
+    bytes >= 1_000_000 -> String.format(java.util.Locale.US, "%.1f MB", bytes / 1e6)
     bytes >= 1_000 -> "${bytes / 1000} KB"
     else -> "$bytes B"
 }

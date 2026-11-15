@@ -31,7 +31,7 @@ class AlbumCountLabelTest {
 
     @Test
     fun filteredCountUsesTheSameUnitAsTheBatch() {
-        assertEquals("筛出 1 / 共 4 张", AlbumCountLabel.filtered(shown = 1, total = 4, photos = 4, videos = 0))
-        assertEquals("筛出 1 / 共 4 项", AlbumCountLabel.filtered(shown = 1, total = 4, photos = 2, videos = 2))
+        assertEquals("筛出 1 / 共 4 张", AlbumCountLabel.filtered(shown = 1, total = 4, videos = 0))
+        assertEquals("筛出 1 / 共 4 项", AlbumCountLabel.filtered(shown = 1, total = 4, videos = 2))
     }
 }

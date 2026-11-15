@@ -998,7 +998,7 @@ private fun AlbumContentView(
                             text = when {
                                 scrollInfoActive -> scrollInfoText ?: ""
                                 filterActive ->
-                                    AlbumCountLabel.filtered(sortedImages.size, images.size, photoCount, videoCount) + " · 点此清除"
+                                    AlbumCountLabel.filtered(sortedImages.size, images.size, videoCount) + " · 点此清除"
                                 else -> AlbumCountLabel.summary(photoCount, videoCount)
                             },
                             color = if (scrollInfoActive || filterActive) LqColor.AccentBlue else secondaryTextColor,

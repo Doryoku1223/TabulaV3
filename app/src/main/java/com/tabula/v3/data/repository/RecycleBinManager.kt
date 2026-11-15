@@ -162,7 +162,7 @@ class RecycleBinManager(private val context: Context) {
 
             items
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.w("RecycleBinManager", "回收站记账读写失败: ${e.message}")
             emptyList()
         }
     }
@@ -191,7 +191,7 @@ class RecycleBinManager(private val context: Context) {
             }
             recycleBinFile.writeText(jsonArray.toString())
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.w("RecycleBinManager", "回收站记账读写失败: ${e.message}")
         }
     }
 

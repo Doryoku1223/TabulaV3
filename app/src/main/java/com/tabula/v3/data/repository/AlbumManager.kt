@@ -222,7 +222,7 @@ class AlbumManager(private val context: Context) {
         if (relativePath == null) {
             // 系统文件夹创建失败，不保存元数据，避免数据不一致
             Log.e(TAG, "Failed to create system bucket for $name, aborting album creation")
-            throw IllegalStateException("无法创建图集文件夹，请检查存储权限")
+            error("无法创建图集文件夹，请检查存储权限") // r532：detekt UseCheckOrError，error() 等价
         }
 
         // 2. 保存元数据（颜色、排序）- 只有系统文件夹创建成功才保存
