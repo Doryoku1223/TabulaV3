@@ -33,6 +33,9 @@ naming:
     # Composable 函数用 PascalCase 是官方惯例，忽略标注了 @Composable 的声明
     ignoreAnnotated: ['Composable']
     active: true
+  VariableNaming:
+    # 外部数据字段名（MediaStore/JSON key）直用作变量名是合理场景
+    active: false
 
 exceptions:
   TooGenericExceptionCaught:
@@ -47,3 +50,8 @@ style:
     active: false
   MagicNumber:
     active: false
+  LoopWithTooManyJumpStatements:
+    # 拖选/扫描类循环「找到即 break + continue」是合法控制流，阈值 2 过严
+    maxJumpCount: 4
+
+
