@@ -1,5 +1,14 @@
 # 两清（LiangQing）交接文档
 
+## ✅ r521+r521b 本轮（2026-11-15 20:1x–20:4x，**detekt UnusedParameter 数据链批次 14 条核实 · detekt→1322 · GATE 1104 真全绿 · 未抬版 386/0.55.38**）
+
+**r521 主体（commit `e6c756b`）**：死参数删除+调用点同步 ×11（withClient(root)×6 / NasLiveResolver.live(sizeBytes)×3 / NasScanner.acceptFile(directory)×2 / planBacklog(policy) / readRemoteImage(file) / computeNasBacklogCounts(scope+nowMillis) / onDragStart(haptic) / gridDragHandlerString(isSelectionMode)×5——r333 拆 alreadySelecting 门后的死链）；死函数整删 ×2（AlbumManager validateAndFixCoverImages+syncAllEnabledAlbumsToSystem，@Deprecated 空壳无调用点）；有意保留 @Suppress ×2（anchorImage/targetSize，注释已声明兼容性保留）。
+
+**两个教训（如实记录）**：
+1. **planRebase 参数判错**：detekt 报 133:69 列位判读成 baseline 就删了——**baseline 是 rebase 的数据真相源**（旧路径全从它读），编译器立刻 Unresolved；正确答案=policy（rebase 不走策略闸）。**detekt 的行:列指向参数名起点，先算列位再动手**。
+2. **r521b 勘误（commit `fd16b0c`）**：e6c756b 提交时 compileDebugUnitTestKotlin FAILED 但链条照跑（**GATE 红=停止链条的第三次踩，这次连 commit 都带红**）——补修测试调用点 ×18 + **python 全文 replace 误伤**（「, 2_600_000L)」把同文件 needsContentProbe 4 参必填的实参也删了 3 处）+ NasBacklogCountsCalcTest scope/nowMillis 5 种变体括号配对清理 + StringDragSelectStateTest onDragStart ×4。终局 GATE **1104/0/0/8 真全绿**。**教训：批量脚本改测试必须先 grep 目标符号在该文件的所有出现形态**。
+- 下一手：UnusedParameter 剩余 64 条（SettingsScreen 21+UI 回调）→ SwallowedException ×41 分级 → ⑤≥48dp → ④⑥⑦⑧⑨⑩。
+
 ## ✅ r520 本轮（2026-11-15 19:4x–20:0x，**detekt UnusedPrivateProperty 28 条逐条核实清理 · GATE 全绿未抬版 386/0.55.38**）
 
 **方法**：每条先全仓 grep 引用计数=0 实锤，再分五类处置（commit `3957766`，detekt 1363→**1335**）：
