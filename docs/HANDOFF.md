@@ -83,6 +83,15 @@
 
 **遗留（新开）**：**r499 候选**——整理范围页 NAS 独有/隔离区封面候选链灰格（与 r457 同族）；顺带可查图库瓦片与整理范围页的 NAS 独有封面为何一个有值一个灰格。
 
+## 🔴✅ r504b 本轮（2026-11-15 10:1x，**用户真机反馈「新一批日期不是一路往回走」→ 排序口径≠显示口径 · 出货 373/0.55.25 真机已装**）
+
+**当前真相源（当场重量）**：`versionCode = 373` / `0.55.25-liangqing`；GATE **1094/0/0/8**（+1 口径统一测试）；dex 最高 **227** 红线 PASS；APK **`r504b-a3-display-clock.apk`**（69,897,669 B / md5 `7d6ca0a4bee655c05808a9afbc6da16d`）；**真机已装 373**。
+
+- **根因**：卡片显示时间走 `CardMetadata.captureMillis` = `plausibleMillis(dateTaken ?: dateModified)`（截图/转存文件 `DATE_TAKEN` 为 NULL 退回落盘时间 + 部分厂商微秒时间戳纠偏），而 r504 的排序只按**原始 `dateTaken`**——NULL 的整批沉队尾（队尾显示的是落盘时间不单调）、微秒巨值整批冒到最前，**三段拼接处日期乱跳**，正是用户看到的「不是一路往回走」。`recommend_mode` 真机核实 = `RANDOM_WALK`（排序在链路上，不是模式不对）。
+- **修**：排序键改用与显示**同一个函数** `CardMetadata.captureMillis(it)`——翻卡所见即所排。`+1 单测`：null 回退+微秒纠偏组合口径驱动排序（不碰 `Uri`——该包单测 `Uri.parse` 未 mocked，TimePeriodTest 能跑是因其产物目录不同，**别再往 data.repository 测试里塞 ImageFile 构造**）。captureMillis 两分支已有 `CardMetadata{Time}Test` 钉住。
+- **流程教训（再犯即红线）**：第一次 ship 时测试 FAILED 但 `grep` 链没拦住、ship+install 照跑——**出货命令必须显式以 BUILD SUCCESSFUL 为前置**（GATE 红 = 停止链条），与「ship 前必 assembleDebug」同级记入 §10。
+- **验收**：373 装上后当前批仍是 372 口径生成的缓存——**再翻完一批、点「再来一组」后才是新口径批次**（日期严格新→旧一路走）。
+
 ## 🔴✅ r504 本轮（2026-11-15 09:5x–10:0x，**P2-4 A3 牌堆混排拍板 B「时间聚拢」落地 · 出货 372/0.55.24 真机已装**）
 
 **当前真相源（当场重量）**：`versionCode = 372` / `0.55.24-liangqing`；GATE **1093/0/0/8**（+3 `RandomWalkPickTest` 排序语义）；dex 最高 **227** 红线 PASS；APK **`r504-a3-time-clustered.apk`**（69,897,669 B / md5 `7a6d17ed3385d0fc9840b5f6206cddce`）；**真机已装 372**。**本段以下轮次均为历史快照。**

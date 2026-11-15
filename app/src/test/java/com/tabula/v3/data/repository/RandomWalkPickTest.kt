@@ -111,4 +111,23 @@ class RandomWalkPickTest {
         assertEquals(setOf("a", "b", "c"), sorted.map { it.id }.toSet())
         assertEquals(listOf("c", "a", "b"), sorted.map { it.id })
     }
+
+    @Test
+    fun `sort key equals the card display clock so screenshots and micros stay inline`() {
+        // r504b（用户真机反馈「新一批日期不是一路往回走」）：排序键必须与卡片显示
+        // （CardMetadata.captureMillis = plausible(dateTaken ?: dateModified)）同一口径。
+        // 微秒 DATE_TAKEN 不纠偏会整批冒顶、NULL DATE_TAKEN 不退落盘时间会整批沉尾。
+        // 这里复现 captureMillis 的组合语义（plausible(taken ?: modified)）驱动排序；
+        // captureMillis 本身的两条分支已由 ui/util/CardMetadata{Time}Test 钉住。
+        data class Rec(val id: Long, val taken: Long?, val modified: Long)
+        val micro = Rec(1, 1_780_000_000_000_000L, 0L) // 微秒，纠偏后显示 2026-06
+        val cam1 = Rec(2, 1_770_000_000_000L, 0L)      // 2026-02
+        val shot = Rec(3, null, 1_765_000_000_000L)    // 截图 NULL → 显示落盘 2025-12
+        val cam2 = Rec(4, 1_760_000_000_000L, 0L)      // 2025-10
+
+        val sorted = RandomWalkPick.sortByNewestFirst(listOf(cam2, shot, micro, cam1)) {
+            com.tabula.v3.ui.util.CardMetadata.plausibleMillis(it.taken ?: it.modified)
+        }
+        assertEquals(listOf(1L, 2L, 3L, 4L), sorted.map { it.id })
+    }
 }

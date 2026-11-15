@@ -268,7 +268,13 @@ class RecommendationEngine(
         }
         // r504（A3 用户拍板 B「时间聚拢」）：批次内翻卡顺序 = 拍摄时间新→旧，
         // 同一次活动/同一天不被拆散；选哪一批仍由随机漫步决定（上一行 pick）。
-        return RandomWalkPick.sortByNewestFirst(outcome.batchKeys.mapNotNull { byKey[it] }) { it.dateTaken }
+        // r504b（用户真机反馈「新一批日期不是一路往回走」）：**排序键必须与卡片显示
+        // 同一口径**——卡上时间走 CardMetadata.captureMillis（dateTaken ?: dateModified
+        // + 微秒纠偏），只按原始 dateTaken 排会让 DATE_TAKEN 为 NULL 的截图/转存整批沉尾、
+        // 微秒时间戳整批冒顶，段间日期乱跳；排序用同一个函数后翻卡所见即所排。
+        return RandomWalkPick.sortByNewestFirst(outcome.batchKeys.mapNotNull { byKey[it] }) {
+            com.tabula.v3.ui.util.CardMetadata.captureMillis(it)
+        }
     }
     
     /**
