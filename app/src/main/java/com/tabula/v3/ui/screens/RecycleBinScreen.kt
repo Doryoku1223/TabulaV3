@@ -316,6 +316,7 @@ fun RecycleBinScreen(
             } else {
                 RecycleBinTopBar(
                     itemCount = deletedImages.size,
+                    totalSizeBytes = deletedImages.sumOf { it.size },
                     textColor = textColor,
                     secondaryTextColor = secondaryTextColor,
                     viewMode = viewMode,
@@ -1056,6 +1057,8 @@ private fun RecycleAlbumHeader(album: String, count: Int, color: Color) {
 @Composable
 private fun RecycleBinTopBar(
     itemCount: Int,
+    /** r537（①回收站占用提醒）：选中项之外的总占用（软删文件仍在盘上占空间）。 */
+    totalSizeBytes: Long = 0L,
     textColor: Color,
     secondaryTextColor: Color,
     /** r295b：与手机图集页 / NAS 四清单同一枚单图标切换构件。 */
@@ -1100,8 +1103,13 @@ private fun RecycleBinTopBar(
                     fontWeight = FontWeight.Bold
                 )
                 if (itemCount > 0) {
+                    // r537（①回收站占用提醒）：软删文件仍在盘上占空间——把占用亮出来，
+                    // 用户判断「要不要清空」时不必猜。GB/MB 用 Locale.US 固定小数点。
+                    val sizeText = if (totalSizeBytes >= 1_000_000_000L)
+                        "%.1f GB".format(java.util.Locale.US, totalSizeBytes / 1e9)
+                    else "%.0f MB".format(java.util.Locale.US, totalSizeBytes / 1e6)
                     Text(
-                        text = "$itemCount 项待处理",
+                        text = "$itemCount 项待处理 · 约 $sizeText",
                         style = MaterialTheme.typography.labelMedium,
                         color = secondaryTextColor
                     )
