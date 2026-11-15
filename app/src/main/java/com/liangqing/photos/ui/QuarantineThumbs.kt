@@ -40,8 +40,12 @@ private object ThumbCache {
 internal fun cachedThumbnail(url: String, targetPx: Int): Bitmap? =
     ThumbCache.get(url, targetPx, prefixOnly = false) ?: ThumbCache.get(url, targetPx, prefixOnly = true)
 
-/** 同时最多几个远端取图。网格一屏会组合十几格，不限流会互相把带宽和连接池挤死。 */
-private val fetchGate = Semaphore(4)
+/** 同时最多几个远端取图。网格一屏会组合十几格，不限流会互相把带宽和连接池挤死。
+ *  r534（用户勾选「NAS 缩略图滚动优化」）：4 并发是大清单灰格堆积的主因之一——
+ *  一屏 12 格排队等 4 个槽位，局域网带宽足够支撑更高并发；提到 8 并让一屏
+ *  首轮全部在飞，后续滚动按需补位。连接池仍受 OkHttp/HttpURLConnection 默认
+ *  per-host 上限约束，不会真的无限并发。 */
+private val fetchGate = Semaphore(8)
 
 /**
  * 图片缩略图：自己拉字节再降采样解码，而不是交给 Coil。
