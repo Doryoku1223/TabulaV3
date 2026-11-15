@@ -679,7 +679,9 @@ fun CollectionScreen(
             )
         }
 
-        notice?.invoke()
+        // r506b：notice 只在 CollapsibleCollectionHeader 的展开区渲染——这里原来的
+        // 裸调用是抽取时漏删的，导致「详情 ▾」收起态下 notice（清理失效条目等）
+        // 仍然漏在页面上（真机目视实锤）。
 
         // r458：FilterDock 真 backdrop 玻璃的内容采样层——挂在下方 MediaBrowser 上
         //（Dock 在其外，不自我采样）。
