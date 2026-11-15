@@ -1,5 +1,13 @@
 # 两清（LiangQing）交接文档
 
+## ✅ r524 本轮（2026-11-15 21:1x–21:3x，**⑦批量操作进度+取消落地 · 出货 387/0.55.39 真机已装+进度条实锤**）
+
+**当前真相源（当场重量）**：`387 / 0.55.39-liangqing`；GATE **1104/0/0/8**；dex 红线 PASS；APK `r524-batch-progress.apk`；**真机已装**。commit `9f14fed`。
+
+**四层改动**：①`SyncExecutor.execute` 加 `onProgress(done, total)` 逐条上报+循环开头 `ensureActive()`（取消响应；已完成动作由 onActionDone 断点链逐条兑现）；②`SyncCoordinator.cleanBacklog` 穿透 onProgress（executor 构造注入的 onActionDone 已直连 r200 断点链，**不重复穿透**）；③ViewModel：`cleanJob` 存取+`CleanProgress` 状态+`cleanCompletedKeys`（**cleanPhase 开关**让断点回调在 CLEANUP 期间回填——CLEANUP 路径 executionTotal=0 原本不记账）+`cancelClean()`+`applyPartialClean`（取消后只摘已搬走部分：hidingQuarantinedNas(keys)+invalidatePaths+cache.removeNasOnly，**NAS 零改动**）+取消回执「已取消：本次已隔离 N 项，剩余仍在清单里」；④NAS 独有页 pinnedNotice 常驻「**隔离中 N / M 项…+取消**」粉红条（r507 的 pinnedNotice 通道复用）。
+**真机实锤**：进度条+取消按钮渲染正常、执行完成自动消失、清单摘除正常（1950→1944）。**取消真按留日常**（真按会真搬已完成部分进隔离区，代码路径已审：CancellationException catch→回执→applyPartialClean→rethrow）。
+- 下一手队列：⑧失败重试入口 → ⑨全局搜索 → ⑩排序持久化 → ④⑥走查报告。
+
 ## ✅ r522+r523 本轮（2026-11-15 20:4x–21:1x，**UnusedParameter 清零 + SwallowedException 分级 + ⑤触控销账 · detekt→1258 · 未抬版 386/0.55.38**）
 
 **r522（commit `a72aced`）UnusedParameter 剩余 65 条收口（清零）**：①r521 中断遗留补删（gridDragHandlerString 签名 isSelectionMode——当时脚本 FileNotFoundError 中断未执行签名段，5 调用点已删靠默认值编译过）；②AlbumCountLabel.unit 删 photos（只看 videos 判量词）+调用点；③CollapsibleCollectionHeader 删 textColor 死参数；④32 个 UI 函数批量 @Suppress（对称签名/演示组件，注释留证）。
