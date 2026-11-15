@@ -1401,7 +1401,10 @@ private fun AlbumContentView(
                         .align(Alignment.TopEnd)
                         .fillMaxHeight()
                         .padding(
-                            top = 4.dp + railHalfRow,
+                            // r502（B6，与 CollectionScreen 同步）：padding = 拇指中心的活动范围，
+                            // 配合 MonthTimelineRail「端点=拇指中心」语义，起/终点落在
+                            // 第一行/最后一行照片中线。
+                            top = railHalfRow,
                             bottom = navBarHeight + 64.dp + railHalfRow
                         )
                 )

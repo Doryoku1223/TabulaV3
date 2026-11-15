@@ -60,6 +60,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tabula.v3.data.model.MediaFilter
@@ -365,6 +368,26 @@ fun CollectionScreen(
             if (mode == MediaViewMode.GRID) gridState.isScrollInProgress else listState.isScrollInProgress
         }
     }
+    // r500（B6 用户报障对齐）：时间轴行程端点 = 第一行照片中线 / 最后一行照片中线——
+    // 与手机图集页（AlbumViewScreen railHalfRow）同一口径，不再用写死的 60/240dp。
+    // 行高取照片那一行（分组模式下 header 行比图片矮，不取）。
+    val railItemHeightPx by remember(mode) {
+        derivedStateOf {
+            if (mode == MediaViewMode.GRID) {
+                gridState.layoutInfo.visibleItemsInfo
+                    .firstOrNull { item -> (item.key as? String)?.startsWith("header:") != true }
+                    ?.let { item: androidx.compose.foundation.lazy.grid.LazyGridItemInfo -> item.size.height }
+                    ?: gridState.layoutInfo.visibleItemsInfo.firstOrNull()?.let { item: androidx.compose.foundation.lazy.grid.LazyGridItemInfo -> item.size.height }
+                    ?: 0
+            } else {
+                listState.layoutInfo.visibleItemsInfo.firstOrNull()?.size ?: 0
+            }
+        }
+    }
+    val railHalfRow = with(LocalDensity.current) { (railItemHeightPx / 2f).toDp() }
+    val railNavBarHeight = with(LocalDensity.current) {
+        androidx.compose.foundation.layout.WindowInsets.navigationBars.getBottom(this).toDp()
+    }
     // r303：右缘滚动条跟着页面滚（与手机图集页同一口径，用 ScrollbarProgress 算进度）。
     val railProgress by remember(mode) {
         derivedStateOf {
@@ -464,6 +487,18 @@ fun CollectionScreen(
         }
     }
     val monthKeys = remember(displayTimes) { CollectionViewInfo.monthKeys(displayTimes) }
+    // r500（B6）：气泡第二行 = **目标月份的数量**（原来一直显示清单总项数）。
+    // 逐项统计各月份数量，remember 缓存，拖动每帧查表 O(1)。
+    val monthCounts = remember(displayTimes, monthKeys) {
+        val counts = monthKeys.associateWith { 0 }.toMutableMap()
+        displayTimes.forEach { t ->
+            if (t != null) {
+                val k = com.liangqing.photos.ui.CollectionViewInfo.monthKeys(listOf(t)).firstOrNull() ?: return@forEach
+                counts[k]?.let { counts[k] = it + 1 }
+            }
+        }
+        counts
+    }
     // r351（跨页一致性）：r350 已把浏览页 AlbumViewScreen 的轨道闸门从「月份数 ≥ 3」改成
     // 「能不能滚」，这里（四清单 + 隔离区共用外壳）漏改。两处调用的是同一个 MonthTimelineRail，
     // onScrub 也是 scrubTarget(frac, displayItems.size) 按位置比例跳 index，药丸只报该位置的月份，
@@ -747,7 +782,7 @@ fun CollectionScreen(
                                     ?: monthKeys.firstOrNull()
                                 scrubLines = listOfNotNull(
                                     key?.let { CollectionViewInfo.monthLabel(it) },
-                                    "${displayItems.size} 项"
+                                    key?.let { m -> "${monthCounts[m] ?: 0} 项" }
                                 )
                                 scrollInfoVisible = true
                                 scrollInfoHideJob?.cancel()
@@ -762,7 +797,14 @@ fun CollectionScreen(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .fillMaxHeight()
-                            .padding(top = 60.dp, bottom = 240.dp)
+                            .padding(
+                                // r500/r502（B6 对齐手机图集页）：padding = 拇指中心的活动范围——
+                                // 顶/底各内缩 railHalfRow，配合 r502 MonthTimelineRail 的
+                                // 「端点=拇指中心」语义，frac=0/1 时拇指中心正好落在第一行/
+                                // 最后一行照片中线；底部让出导航栏 + 筛选 Dock。
+                                top = railHalfRow,
+                                bottom = railNavBarHeight + 64.dp + railHalfRow
+                            )
                     )
                 }
             }

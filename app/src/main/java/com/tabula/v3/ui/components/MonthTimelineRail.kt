@@ -33,12 +33,14 @@ import kotlin.math.roundToInt
 /**
  * r288（用户拍板 V7）：**常驻**滚动条 + 比例拖动（线性阻尼）。
  *
- * - 滚动条常驻右缘**停靠顶部**，不随宫格滚动移动、不淡出（r284 口径）；
+ * - 滚动条常驻右缘，拇指位置随页面滚动进度走（r303），不随宫格滚动移动、不淡出；
  * - **按住上下拖** → [onScrub] 回报 0..1 比例，调用方按比例 `scrollToItem`——
  *   手指行程与内容位置线性对应（阻尼感），不再按月跳跃（r282「一下子拉到底」实锤）；
  * - 拖动中拇指跟随手指（活动范围 = 轨道全长），旁边浮现 [scrubLines] 药丸
- *   （时间行必有 / 地点行按定位有无，r282 口径）；松手拇指回停靠位、药丸消失；
- * - 轨道下限由调用方的 padding 控制（拇指不会贴到屏幕底）。
+ *   （时间行必有 / 地点行按定位有无，r282 口径）；松手拇指回进度位、药丸消失；
+ * - r502（B6）：**行程端点 = 拇指中心**（frac=0 中心在轨道顶、frac=1 在轨道底），
+ *   调用方 padding 表达拇指中心的活动范围——顶/底内缩 railHalfRow 即可让
+ *   起/终点落在第一行/最后一行照片中线。
  *
  * 回调一律走 [rememberUpdatedState]——pointerInput 的 key 放 lambda/
  * 每次重组重建的 List，都会在拖动中掐断手势（r281/r282 教训）。
@@ -102,13 +104,17 @@ fun MonthTimelineRail(
             }
     ) {
         // 常驻滚动条：位置 = 页面滚动进度（拖动时 = 手指）。
+        // r502（B6 用户拍板）：**行程端点语义 = 拇指中心**——frac=0 时拇指中心在轨道顶、
+        // frac=1 时在轨道底（半颗拇指出界，iOS 滚动条同款）。调用方用 padding 把轨道
+        // 顶/底摆在「第一行/最后一行照片中线」上，拇指中心即精确落在照片中线
+        // （旧语义端点=拇指顶，中心差 thumbHeight/2=27dp，起点永远在中线下方）。
         Box(
             Modifier
                 .align(Alignment.TopEnd)
                 .offset {
                     val frac = if (dragging) dragFrac else progressState.value.coerceIn(0f, 1f)
                     val trackPx = (railHeightPx - thumbHeightPx).coerceAtLeast(0f)
-                    IntOffset(0, (trackPx * frac).roundToInt())
+                    IntOffset(0, (trackPx * frac - thumbHeightPx / 2f).roundToInt())
                 }
                 .padding(end = 12.dp)
                 .size(width = 16.dp, height = thumbHeight)
