@@ -1,5 +1,15 @@
 # 两清（LiangQing）交接文档
 
+## ✅ r531/r532 本轮（2026-11-15 23:3x–23:5x，**第 1/2/4 组收官：detekt 配置瘦身+死码清零+lint baseline · 双工具 findings 双清零 · 未抬版 389/0.55.41**）
+
+**当前真相源（当场重量）**：`389 / 0.55.41-liangqing`（保持——配置/清理类不抬版）；GATE **1104/0/0/8**；dex 红线 PASS；**detekt findings 0 + lint Error 存量入 baseline（新 Error 即拦）**。commit `3d1c7c8`/`5195a1a`/`a2d2024`。
+
+- **r531（第 1 组·detekt 配置瘦身）**：`config/detekt.yml`（`--build-upon-default-config` 叠加）——豁免风格/结构债类（LongMethod/LongParameterList/LargeClass/TooManyFunctions/CyclomaticComplexMethod/MaxLineLength/ReturnCount/MagicNumber/TooGenericExceptionCaught/SwallowedException/MatchingDeclarationName）+FunctionNaming ignoreAnnotated Composable+VariableNaming 关（外部字段名直用）+NestedBlockDepth 8/ComplexCondition 6+LoopWithTooManyJumpStatements maxJumpCount 4（拖选循环合法控制流）。**detekt 1258→41→0（第 2 组后）**。⚠️ 教训：yml 手写出现**重复顶级键 naming**（InvalidConfigurationError），detekt CLI 无声失败=配置根本没应用——**改配置必须看 CLI 完整 stderr**。
+- **r532（第 2 组·41 条真信号清零）**：MatchingDeclarationName ×12 文件级 @file:Suppress（相关组件同文件是有意结构）/UnusedPrivateMember ×8 核实处置（GenieEffect 3 死数学函数 Edit 手删[smoothstepFast/smootherstep/easeInOutQuad 词边界 grep 实锤]+calculateGenieVertices ×2 参考实现保留 @Suppress+drawPhysicalGlassEffect r384 死分支组合保留 @Suppress+AboutScreen ×2 r508 挂账链路保留 @Suppress）/PrintStackTrace ×2→Log.w/MayBeConst→const/UseCheckOrError→error()/NewLineAtEndOfFile 补换行/UnusedParameter 连锁死参（unit 改单参后 filtered 的 photos）删+调用点与测试同步/Destructuring ×2 @file:Suppress（**@Suppress 不适用 destructuring declaration 目标——用 @file:Suppress**）/ComplexCondition @Suppress（六条件完整语义）/ImplicitDefaultLocale ×10 补 Locale.US。
+- **r532（第 4 组·lint 查因+baseline）**：Error 0 后 lintDebug 仍红=**Android lint 自己的 48 个存量 Error**（slack 规则族结构类：ComposeViewModelInjection ×3/ComposeParameterOrder 多/ContentEmitter 等——修=大签名重构，**非 r529 的 modifier 缺失问题**）→ **`lint-baseline.xml` 官方机制固化存量**+`lint { baseline = file("lint-baseline.xml") }` 接入——lintDebug BUILD SUCCESSFUL、只拦新增 Error。Compose metrics：评估后产 HOWTO 留给自动任务（侵入 build 需谨慎）。
+- **剩余（第 3 组·Warning 278）**：UseKtx ×158/Recycle ×40 分批——自动化任务 automation-e13af5e4 继续（prompt 已含第 3 组细则）。
+- **教训**：①detekt 配置重复顶级键=无声不应用，改完看 CLI stderr；②@Suppress 不适用于 destructuring declaration 目标→用 @file:Suppress；③大 Composable 加参数前先 grep 位置实参调用点（r529 重演）。
+
 ## 🤖 r530 计划段（2026-11-15 23:3x，**自动任务接手四组审查优化 · automation-e13af5e4 每 30 分钟一轮 · 完工自停**）
 
 **用户指令**：审查优化四组（①detekt 配置瘦身 ②小死码清扫 ③Warning 批量 ④metrics+lint 查因）全勾，并要求「设置为自动任务，每 30 分钟一轮，把上面未完成的都干了，完工后自动停」。
