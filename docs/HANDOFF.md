@@ -1,5 +1,15 @@
 # 两清（LiangQing）交接文档
 
+## ✅ r520 本轮（2026-11-15 19:4x–20:0x，**detekt UnusedPrivateProperty 28 条逐条核实清理 · GATE 全绿未抬版 386/0.55.38**）
+
+**方法**：每条先全仓 grep 引用计数=0 实锤，再分五类处置（commit `3957766`，detekt 1363→**1335**）：
+- **纯死删 ×22**（各文件加 r520 注释）：isSyncing / scope×3（AlbumManager、AboutScreen、DraggableAlbumsGrid）/ density（DraggableAlbumsGrid）/ pxPerSp（JustifiedNoteText，r308 收口残留）/ strokeWidth（LiquidGlassV2）/ blurRadiusPx+cornerRadiusPx（RealLiquidGlass）/ sysThumbnailCacheKey（ViewerOverlay）/ isAnimating（PredictiveBack）/ sheetState（RecycleBin）/ isAndroid15OrAbove、centerY（SettingsScreen）/ targetAlbumId、hasPrev（DeckScreen）/ **isLoadingMore**（AlbumViewScreen，git log -S 实锤上游 0203V1.0.0 残留）/ **dismissPendingIntent**（FluidCloudService，通知只留「继续」按钮的设计演化残留；service 层 ACTION_DISMISS 分支保留）/ **canIsolateHere ×2**（CollectionPages，r486 后隔离门控改 vm+回执驱动，无读取）/ **tabulaAlbums+displayedSystemAlbums**（DeckAlbumOrdering，收纳算法演化残留）/ albumCleanupEngine（ScopePage，单例创建无副作用）。
+- **副作用保留调用去赋值 ×2**：`ensureHashesComputed`（预计算哈希落缓存，调用必须留）、`awaitFirstDown`（挂起等待，MediaInfoSheet 手势）。
+- **保守保留 ×1**：MainActivity `albumMappings` collectAsState 订阅（mappings 变化触发重组可能被隐式依赖，r157 教训没把握不删，@Suppress）。
+- **挂嫌疑账 ×1**：AlbumCleanupEngine `progress`（真实进度 processedGroups/totalGroups 算出未接，`analysisProgress` 写死 0/1——**疑似半截功能**，接上属 UI 行为变化待拍板；@Suppress 保留）。
+- **构造参数删除 ×1**：`SimilarGroupDetector(context)` 参数 unused，签名+4 个调用点（AlbumCleanupEngine/RecommendationEngine/DuplicateListScreen/WeeklyReminderWorker×2）同步（同样地方一起改），孤儿 import 清理。
+- 下一手：UnusedParameter ×78 核实（死参数，r157 同族）→ SwallowedException ×41（业务吞异常 vs 装饰性静默分级）→ ⑤≥48dp → ④⑥⑦⑧⑨⑩。**r519 装机目视仍挂起**（真机息屏断连）。
+
 ## ✅ r519 本轮（2026-11-15 19:3x–19:4x，**ComposeModifierReused ×6 核实修复 · 出货 386/0.55.38 ⚠️ 真机息屏断连未装机**）
 
 **当前真相源**：`386 / 0.55.38-liangqing`；GATE 全绿（lint Error 69→62，**ModifierReused 清零**）；dex 红线 PASS；APK **`r519-reuse-fix.apk`**；**⚠️ 真机息屏断连（mdns 在但 connect 被拒），未装机未目视——下一手先补装+图库页/拖选/牌堆目视**。commit `5dcb5ee`。
