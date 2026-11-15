@@ -1503,10 +1503,8 @@ fun LabScreen(
     
     // 小组件引导对话框状态
     var showWidgetGuideSheet by remember { mutableStateOf(false) }
-    
-    // 检测是否为 Android 15+ (API 35+)
-    val isAndroid15OrAbove = Build.VERSION.SDK_INT >= 35
-    
+
+    // r520：isAndroid15OrAbove 从未读取（版本分支走了别的判定），删除。
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -2934,7 +2932,7 @@ private fun StyledSlider(
         val trackWidth = (trackEndX - trackStartX).coerceAtLeast(0f)
         val fraction = (clampedValue / 100f).coerceIn(0f, 1f)
         val activeEndX = trackStartX + trackWidth * fraction
-        val centerY = trackHeightPx / 2f
+        // r520：centerY 从未读取（滑轨绘制走 drawLine 的各自 y 换算），删除。
 
         val effectiveActive = if (enabled) activeColor else activeColor.copy(alpha = 0.4f)
         val effectiveInactive = if (enabled) inactiveColor else inactiveColor.copy(alpha = 0.4f)

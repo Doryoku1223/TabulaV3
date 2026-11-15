@@ -1,6 +1,5 @@
 package com.tabula.v3.data.repository
 
-import android.content.Context
 import com.tabula.v3.data.cache.ImageHashCache
 import com.tabula.v3.data.model.ImageFile
 import kotlinx.coroutines.Dispatchers
@@ -44,7 +43,8 @@ data class SimilarGroup(
  * 4. 动态门槛：大组时自动提高合并门槛
  */
 class SimilarGroupDetector(
-    private val context: Context,
+    // r520（detekt 死码清理）：context 构造参数从未被类内使用（哈希走 hashCache、
+    // 检测纯计算），删除；三个构造调用点同步去掉实参。
     private val hashCache: ImageHashCache
 ) {
     companion object {

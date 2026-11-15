@@ -53,7 +53,7 @@ fun JustifiedNoteText(
 
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val targetWidthPx = with(density) { maxWidth.toPx() }
-        val pxPerSp = density.density * density.fontScale
+        // r520：pxPerSp 从未读取（r308 收口后断行走 letterSpacing 实测而非字号换算）。
 
         // 断行 + 拉伸量只依赖这几个输入，用 remember 缓存，滚动时不反复测。
         // r308 收口：不再信任「字符数均分」公式（字形 bearing / 字距舍入会让尾缘差 4/16px），

@@ -63,7 +63,7 @@ class WeeklyReminderWorker(
             return Result.retry()
         }
         val hasDuplicates = if (photos.size < 2) false else try {
-            val detector = SimilarGroupDetector(applicationContext, ImageHashCache.getInstance(applicationContext))
+            val detector = SimilarGroupDetector(ImageHashCache.getInstance(applicationContext))
             detector.detectSimilarGroups(photos).isNotEmpty()
         } catch (_: Exception) {
             // 检测失败 = 当作没有，绝不为了发提醒把异常变成打扰。
@@ -79,7 +79,7 @@ class WeeklyReminderWorker(
         WeeklyReminderNotifier.notify(
             applicationContext,
             groupCount = try {
-                SimilarGroupDetector(applicationContext, ImageHashCache.getInstance(applicationContext))
+                SimilarGroupDetector(ImageHashCache.getInstance(applicationContext))
                     .detectSimilarGroups(photos).size
             } catch (_: Exception) {
                 0

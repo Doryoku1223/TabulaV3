@@ -25,10 +25,9 @@ internal fun consolidateAlbums(
     visibleAlbums: List<Album>,
     pinnedNames: Set<String>
 ): Pair<List<Album>, List<Album>> {
-    // 区分 Tabula 图集和系统图集
-    val tabulaAlbums = visibleAlbums.filter {
-        it.systemAlbumPath?.startsWith("Pictures/Tabula/", ignoreCase = true) == true
-    }
+    // r520（detekt 死码清理）：tabulaAlbums 计算后从未使用（displayed 直接过滤
+    // visibleAlbums）；systemAlbums 仅喂给下方同样未使用的 displayedSystemAlbums，
+    // 两个中间量一并删除——收纳判定走 candidatesForOther，行为不变。
     val systemAlbums = visibleAlbums.filter {
         it.systemAlbumPath?.startsWith("Pictures/Tabula/", ignoreCase = true) != true
     }
@@ -60,7 +59,6 @@ internal fun consolidateAlbums(
     }
 
     val otherIds = candidatesForOther.map { it.id }.toSet()
-    val displayedSystemAlbums = systemAlbums.filter { it.id !in otherIds }
 
     // 保持原始排序：Tabula 图集 + 未被收纳的系统图集
     val displayed = visibleAlbums.filter { it.id !in otherIds }

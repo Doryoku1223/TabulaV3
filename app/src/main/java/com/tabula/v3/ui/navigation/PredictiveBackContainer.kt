@@ -174,7 +174,6 @@ fun PredictiveBackContainer(
     // 是否正在进行动画
     val isEnterAnimating = enterValue > 0.001f || needsOffScreenStart
     val isBackAnimating = renderProgress > 0.001f
-    val isAnimating = isEnterAnimating || isBackAnimating
     
     // 计算实际的进入动画进度
     // 如果需要在屏幕外开始（LaunchedEffect 还没执行），使用 1.0

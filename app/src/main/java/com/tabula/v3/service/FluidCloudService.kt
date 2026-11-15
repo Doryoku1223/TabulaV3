@@ -206,16 +206,10 @@ class FluidCloudService : Service() {
             this, 0, openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        
-        // 关闭按钮
-        val dismissIntent = Intent(this, FluidCloudService::class.java).apply {
-            action = ACTION_DISMISS
-        }
-        val dismissPendingIntent = PendingIntent.getService(
-            this, 1, dismissIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        
+
+        // r520（detekt 死码清理）：dismissIntent/dismissPendingIntent 曾是通知「关闭」
+        // 按钮，后来通知只保留「继续」一个 action（见下方 Builder 的注释），这两段
+        // 从未被引用；service 层的 ACTION_DISMISS 分支仍是活代码（其他入口可能触发），保留。
         return NotificationCompat.Builder(this, CHANNEL_ID)
             // 通知小图标只认单色剪影：用彩色启动图会被系统染成一个白块。
             .setSmallIcon(R.drawable.ic_launcher_monochrome)

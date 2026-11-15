@@ -131,7 +131,7 @@ class AlbumCleanupEngine(
     
     private val preferences = AppPreferences.getInstance(context)
     private val hashCache = ImageHashCache.getInstance(context)
-    private val similarGroupDetector = SimilarGroupDetector(context, hashCache)
+    private val similarGroupDetector = SimilarGroupDetector(hashCache)
     
     // 当前状态
     private var currentState: State = State.IDLE
@@ -183,7 +183,9 @@ class AlbumCleanupEngine(
         
         // 阶段1：预计算哈希（占 70% 进度）
         emit(0.1f)
-        val hashMap = similarGroupDetector.ensureHashesComputed(images)
+        // r520：返回值从未读取，但**调用本身有副作用**（预计算全量哈希并落缓存）——
+        // 只去掉未用的赋值，调用保留。
+        similarGroupDetector.ensureHashesComputed(images)
         emit(0.7f)
         
         // 阶段2：检测相似组（占 25% 进度）
@@ -646,6 +648,11 @@ class AlbumCleanupEngine(
             else -> State.READY
         }
         
+        // r520（detekt 死码清理，挂嫌疑账）：progress（真实进度 processedGroups/totalGroups）
+        // 算出后从未使用——下方 analysisProgress 写死 `if (ANALYZING) 0f else 1f`，疑似「真实
+        // 进度本该接到 analysisProgress」的半截实现（r157 死字段教训：删除会永久掩盖该意图）。
+        // 保守保留 + detekt 抑制；接上属 UI 行为变化，待用户拍板。
+        @Suppress("UnusedPrivateProperty")
         val progress = if (totalGroups > 0) {
             processedGroups.toFloat() / totalGroups
         } else {

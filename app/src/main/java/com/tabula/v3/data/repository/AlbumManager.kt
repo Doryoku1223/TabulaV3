@@ -168,10 +168,10 @@ class AlbumManager(private val context: Context) {
     // 待执行队列（栈结构，后进先撤销）
     // 使用 synchronizedList 保证线程安全，因为 queueImageToAlbum、cancelLastPendingArchive、commitPendingArchive 可能并发调用
     private val pendingArchiveQueue = java.util.Collections.synchronizedList(mutableListOf<PendingArchive>())
-    
-    // 协程作用域
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    
+
+    // r520（detekt 死码清理）：原 CoroutineScope(SupervisorJob()+IO) 从未被使用（全类
+    // 无协程发射点），删除；若未来要加协程能力请重建带 SupervisorJob 的独立 scope。
+
     /**
      * 图集元数据（仅存储自定义信息，不含图片列表）
      */

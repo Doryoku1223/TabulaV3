@@ -629,6 +629,10 @@ fun TabulaApp(
     val shownBuckets = remember(systemBuckets, recycledByBucket) {
         com.liangqing.photos.recycle.RecycleVisibility.adjustBucketCounts(systemBuckets, recycledByBucket)
     }
+    // r520（detekt 死码清理）：albumMappings 订阅后本组合从未读取——**保守保留**：
+    // collectAsState 的订阅会让 mappings 变化触发本组合重组，可能存在隐式依赖
+    // （r157 死字段教训：没考古把握不删）。detekt 抑制见声明行。
+    @Suppress("UnusedPrivateProperty")
     val albumMappings by albumManager.mappings.collectAsState()
     val excludedAlbumCount by albumManager.excludedAlbumCount.collectAsState()
     val hiddenAlbumCount by albumManager.hiddenAlbumCount.collectAsState()
@@ -651,9 +655,6 @@ fun TabulaApp(
     LaunchedEffect(albums) {
         refreshAlbumCleanupInfos()
     }
-
-    // ========== 同步状态 ==========
-    var isSyncing by remember { mutableStateOf(false) }
 
     // ========== 推荐模式刷新触发器 ==========
     // 用于在设置中切换推荐模式后，返回主页时刷新批次

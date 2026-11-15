@@ -112,9 +112,9 @@ fun NasOnlyCollectionScreen(onBack: () -> Unit) {
     // r486：查看器必须按「屏幕上的显示顺序」翻页。以前传给查看器的是未排序的原始清单，
     // 真机实测点第一格却打开第 1865 张（1865/1880）—— 用户报的「打开图片后手势不对」就是它。
     var viewingOrder by remember { mutableStateOf<List<String>>(emptyList()) }
-    // 熔断（backlog.canCleanUp = false）时不给隔离手势：回调传 null ⇒ 提示条也不出现，
-    // 与批量条里「隔离」按钮的 canCleanUp 门控同一套口径。
-    val canIsolateHere = backlog?.canCleanUp == true
+    // r520（detekt 死码清理）：canIsolateHere 曾是隔离手势的熔断门控（r486 口径），
+    // r486 改为「手势永远接、闸门在 vm + 回执驱动」后这两处计算再无人读；批量条的
+    // canCleanUp 门控仍由调用方独立计算（见下方 blockedNotice 同源），删除不改变行为。
     // r486：熔断时页面必须**写出原因**，否则「隔离」按下去像坏了（用户报障的核心观感）。
     val blockedNotice = com.liangqing.photos.sync.NasIsolationFeedback.blockedByScan(backlog?.block)
 
@@ -605,7 +605,6 @@ fun SizeMismatchCollectionScreen(
     var viewingRect by remember { mutableStateOf(com.tabula.v3.ui.components.SourceRect()) }
     // r486：查看器按屏幕显示顺序翻页（与 NAS 独有页同一条规矩）。
     var viewingOrder by remember { mutableStateOf<List<String>>(emptyList()) }
-    val canIsolateHere = backlog?.canCleanUp == true
     val context2 = LocalContext.current
 
     // r486：与 NAS 独有页同一套回执 —— 成功才摘项，失败 Toast 说明原因。

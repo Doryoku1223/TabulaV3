@@ -239,7 +239,7 @@ fun DuplicateListScreen(
 
     LaunchedEffect(images.isNotEmpty(), scanTick) {
         if (images.isEmpty()) return@LaunchedEffect
-        groups = SimilarGroupDetector(context, ImageHashCache.getInstance(context))
+        groups = SimilarGroupDetector(ImageHashCache.getInstance(context))
             .detectSimilarGroups(images)
         removedKeys = emptySet()
         handledKeys = emptySet()

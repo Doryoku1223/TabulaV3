@@ -307,9 +307,8 @@ private fun DrawScope.drawInnerGlow(
     if (config.innerGlowAlpha <= 0f) return
     
     val glowColor = Color.White.copy(alpha = config.innerGlowAlpha)
-    val strokeWidth = cornerRadiusPx * 0.5f
-    
-    // 使用渐变模拟内发光
+    // r520：strokeWidth 从未读取（内发光走 drawRoundRect 的渐变模拟），删除。
+
     drawRoundRect(
         brush = Brush.radialGradient(
             0f to Color.Transparent,

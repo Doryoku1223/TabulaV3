@@ -228,7 +228,7 @@ fun ViewerOverlay(
     
     // 缩略图缓存键（与网格一致，确保立即显示）
     val thumbnailCacheKey = remember(image.id) { "album_grid_${image.id}" }
-    val sysThumbnailCacheKey = remember(image.id) { "sys_grid_${image.id}" }
+    // r520：sysThumbnailCacheKey 从未读取（系统相册查看器走单独的 key 方案），删除。
 
     // 计算目标位置（居中显示，保持原比例）
     // 使用 actualWidth/actualHeight 考虑 EXIF 旋转，确保收缩动画位置正确

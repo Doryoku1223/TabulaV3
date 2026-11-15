@@ -76,9 +76,8 @@ fun DraggableAlbumsGrid(
     isDarkTheme: Boolean
 ) {
     val context = LocalContext.current
-    val density = LocalDensity.current
-    val scope = rememberCoroutineScope()
-    
+    // r520（detekt 死码清理）：density/scope 从未读取（拖拽计算走自身 px 换算），删除。
+
     // 建立 ID 到 ImageFile 的映射
     val imageMap = remember(allImages) { allImages.associateBy { it.id } }
     

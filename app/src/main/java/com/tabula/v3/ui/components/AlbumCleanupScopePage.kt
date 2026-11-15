@@ -541,10 +541,7 @@ fun AlbumCleanupScopePage(
     // 确认弹窗状态（用于已完成图集的重新整理提醒；月份弹窗随旧列表在 r222 退役）
     var showResetConfirmDialog by remember { mutableStateOf(false) }
     var pendingResetAlbum by remember { mutableStateOf<Album?>(null) }
-    
-    // 获取清理引擎实例（用于获取月份的清理信息）
-    val albumCleanupEngine = remember { AlbumCleanupEngine.getInstance(context) }
-    
+        
     // 预先构建 cleanupInfo Map，避免每次重组时 O(n) 查找
     val cleanupInfoMap = remember(albumCleanupInfos) {
         albumCleanupInfos.associateBy { it.album.id }

@@ -92,7 +92,7 @@ fun AboutScreen(
     val textColor = LqColor.primaryText(isDarkTheme)
     val secondaryTextColor = LqColor.secondaryText(isDarkTheme)
     val accentColor = TabulaColors.EyeGold
-    val scope = rememberCoroutineScope()
+    // r520：scope 从未读取（更新检查链路 r508 挂账保留，下载走 DownloadManager 直调），删除。
     val downloadManager = remember {
         context.getSystemService(android.content.Context.DOWNLOAD_SERVICE) as DownloadManager
     }

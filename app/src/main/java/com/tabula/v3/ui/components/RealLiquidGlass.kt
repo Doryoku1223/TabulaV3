@@ -149,9 +149,6 @@ fun RealLiquidGlassBox(
     contentAlignment: Alignment = Alignment.Center,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val density = LocalDensity.current
-    val blurRadiusPx = with(density) { config.blurRadius.toPx() }
-    val cornerRadiusPx = with(density) { config.cornerRadius.toPx() }
     val actualShape = shape ?: RoundedCornerShape(config.cornerRadius)
     
     // 色散渐变色彩

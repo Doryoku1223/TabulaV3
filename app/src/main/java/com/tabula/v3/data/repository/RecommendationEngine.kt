@@ -29,7 +29,7 @@ class RecommendationEngine(
 ) {
     private val preferences = AppPreferences(context)
     private val hashCache = ImageHashCache.getInstance(context)
-    private val similarGroupDetector = SimilarGroupDetector(context, hashCache)
+    private val similarGroupDetector = SimilarGroupDetector(hashCache)
     private val albumManager = AlbumManager.getInstance(context)
     
     // 缓存检测到的相似组（避免重复检测）

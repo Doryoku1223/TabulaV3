@@ -265,7 +265,8 @@ fun AlbumViewScreen(
     var showClassifyPicker by remember { mutableStateOf(false) }
     
     // 渐进式加载状态
-    var isLoadingMore by remember { mutableStateOf(false) }
+    // r520（detekt 死码清理）：isLoadingMore 是上游 0203V1.0.0 带来的状态，git log -S
+    // 实锤从未接线（分页走别的方式）；hasMoreImages 在用，保留。
     var hasMoreImages by remember { mutableStateOf(true) }
     
     // r347：`allImages` 是**全池**（真机上万条），建索引原来在组合期主线程做一次；

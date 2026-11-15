@@ -175,7 +175,8 @@ fun MediaInfoSheet(
                 .graphicsLayer { translationY = dragY.value }
                 .pointerInput(Unit) {
                     awaitEachGesture {
-                        val down = awaitFirstDown(
+                        // r520：down 变量从未读取，但 awaitFirstDown 是挂起等待调用，必须保留。
+                        awaitFirstDown(
                             requireUnconsumed = false,
                             pass = PointerEventPass.Initial
                         )

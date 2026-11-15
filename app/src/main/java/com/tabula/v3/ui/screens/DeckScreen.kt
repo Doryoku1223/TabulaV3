@@ -1607,9 +1607,7 @@ fun DeckScreen(
         // 取消之前的分析任务（避免快速切换时状态混乱）
         currentAnalysisJob?.cancel()
 
-        // 记录当前选中的 albumId，用于在协程中校验
-        val targetAlbumId = album.id
-        
+        // r520：targetAlbumId 从未读取（校验直接用 album.id），删除。
         currentAnalysisJob = scope.launch {
             analyzingAlbumId = album.id
             analysisProgress = 0f
@@ -1907,7 +1905,7 @@ private fun DeckContent(
     val isDarkTheme = LocalIsDarkTheme.current
     val textColor = LqColor.primaryText(isDarkTheme)
 
-    val hasPrev = currentIndex > 0
+    // r520：hasPrev 从未读取（翻上张按钮的可用性走别的判定），删除。
     val hasNext = currentIndex < images.lastIndex
     val remaining = (images.size - currentIndex - 1).coerceAtLeast(0)
     val currentImage = images.getOrNull(currentIndex)

@@ -182,7 +182,7 @@ fun RecycleBinScreen(
     var selectedImages by remember { mutableStateOf<Set<String>>(emptySet()) }
     
     // 长按操作菜单
-    val sheetState = rememberModalBottomSheetState()
+    // r520：sheetState 从未读取（长按菜单走了别的实现），删除。
     
     // 单项删除确认
     var imageToDelete by remember { mutableStateOf<ImageFile?>(null) }
