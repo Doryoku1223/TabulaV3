@@ -128,14 +128,22 @@ class GlassDockConsistencyTest {
     private fun sheet() = source("com/tabula/v3/ui/components/GlassBottomSheet.kt")
 
     @Test
-    fun `r515 glass bottom sheet is truly opaque so the grid cannot bleed through`() {
+    fun `r517 glass bottom sheet keeps single edge - handle lives inside content`() {
         val s = sheet()
-        assertTrue("玻璃弹层背景必须完全不透明（0.92 真机挡不住背后网格，r514 实拍）",
+        // r515 的「容器实色双保险」被 r516 用户报障推翻：外层实色容器自带 M3 圆角实色边，
+        // 与内层玻璃上缘光两条错位 =「顶部两条边框」。r517 两刀：①外层回透明（挡透靠
+        // 内层 alpha=1.0 实底）；②**dragHandle slot 整个放弃**——slot 在 content 之外，
+        // 「手柄区实底 + content 玻璃盒」任何组合都是两个独立块、两条顶边错位（修法 A
+        // 第一版真机实测仍是两条边+手柄不居中）；手柄条画进 content（SheetHandle）后
+        // 手柄与内容同容器，整张 sheet 只剩玻璃盒顶边一条。
+        assertTrue("玻璃弹层背景必须完全不透明（挡透的根本修复，不许退回 0.92）",
             s.contains("val glassBackgroundAlpha: Float = 1.0f"))
-        assertTrue("ModalBottomSheet 容器也要给实色，作第二道保险",
-            s.contains("containerColor = effectiveContainerColor"))
-        assertFalse("不许把液态玻璃分支的 sheet 容器退回全透明",
-            s.contains("Color.Transparent else containerColor"))
+        assertTrue("液态玻璃分支外层容器必须透明（消外层 M3 实色边）",
+            s.contains("containerColor = if (isLiquidGlassEnabled) Color.Transparent else containerColor"))
+        assertTrue("dragHandle slot 必须放弃（slot 与 content 是两个独立块 = 两条顶边的来源）",
+            s.contains("dragHandle = null"))
+        assertTrue("手柄条必须画进 content（SheetHandle 构件，两分支共用）",
+            s.contains("private fun SheetHandle(") && s.contains("SheetHandle(isDarkTheme = isDarkTheme)"))
     }
 
     @Test

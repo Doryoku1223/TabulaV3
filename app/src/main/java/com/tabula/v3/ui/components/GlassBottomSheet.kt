@@ -76,24 +76,19 @@ fun GlassBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        // r515 / D11：液态玻璃分支原本把 sheet 容器设为全透明、只靠内层 Box 画 0.92 底，
-        // 真机实拍该层挡不住背后网格（r514）。这里直接给实色容器作第二道保险，
-        // 内层 Box 保留同色背景，PhysicalLiquidGlassBox 的高光/边框仍在最上层可见。
-        containerColor = effectiveContainerColor,
+        // r515 / D11：曾把容器给实色作「第二道保险」——但 r516 用户报「弹层顶部两条边框」：
+        // 外层实色容器自带一条 M3 圆角实色边缘，与内层 Box(clip 24dp) + PhysicalLiquidGlassBox
+        // 的玻璃上缘光两条错位。r517（D13 修法 A，用户确认）：液态玻璃分支**回退透明**——
+        // 挡透根本修复在 glassBackgroundAlpha=1.0 的内层实底，不需要外层实色；
+        // 手柄区（在 content 之外、无内层覆盖）由下方 dragHandle 的同色实底兜住。
+        // 非玻璃分支维持调用方原色（普通模式本来就只有一条边）。
+        containerColor = if (isLiquidGlassEnabled) Color.Transparent else containerColor,
         shape = RoundedCornerShape(topStart = config.cornerRadius.dp, topEnd = config.cornerRadius.dp),
-        dragHandle = {
-            // 自定义拖拽手柄
-            Box(
-                modifier = Modifier
-                    .padding(vertical = 12.dp)
-                    .background(
-                        color = if (isDarkTheme) Color.White.copy(alpha = 0.3f) 
-                                else Color.Black.copy(alpha = 0.2f),
-                        shape = RoundedCornerShape(2.dp)
-                    )
-                    .padding(horizontal = 20.dp, vertical = 2.dp)
-            )
-        }
+        // r517：dragHandle slot 整个放弃——slot 在 content 之外，任何「手柄区实底 +
+        // content 玻璃盒」的组合都是两个独立块，玻璃盒顶边弧线与 sheet 顶边错位 =
+        // 用户报的「两条边框」。手柄条改画进 content 内部（见下方 SheetHandle），
+        // 手柄与内容同处一个玻璃盒，全 sheet 只剩玻璃盒顶边一条。
+        dragHandle = null
     ) {
         if (isLiquidGlassEnabled) {
             // 液态玻璃模式：使用玻璃容器
@@ -127,6 +122,7 @@ fun GlassBottomSheet(
                             .fillMaxWidth()
                             .padding(bottom = 32.dp)
                     ) {
+                        SheetHandle(isDarkTheme = isDarkTheme)
                         Text(
                             text = title,
                             style = MaterialTheme.typography.titleMedium.copy(
@@ -146,6 +142,7 @@ fun GlassBottomSheet(
                     .fillMaxWidth()
                     .padding(bottom = 32.dp)
             ) {
+                SheetHandle(isDarkTheme = isDarkTheme)
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleMedium.copy(
@@ -157,6 +154,31 @@ fun GlassBottomSheet(
                 content()
             }
         }
+    }
+}
+
+/**
+ * r517（D13）：拖拽手柄条。从 ModalBottomSheet 的 dragHandle slot 挪进 content——
+ * slot 版手柄与内层玻璃盒是两个独立块，两层顶边错位就是「弹层顶部两条边框」的来源。
+ * 手柄进玻璃盒后与内容同容器，整张 sheet 只剩一条顶边。
+ */
+@Composable
+private fun SheetHandle(isDarkTheme: Boolean) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 12.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .background(
+                    color = if (isDarkTheme) Color.White.copy(alpha = 0.3f)
+                            else Color.Black.copy(alpha = 0.2f),
+                    shape = RoundedCornerShape(2.dp)
+                )
+                .padding(horizontal = 20.dp, vertical = 2.dp)
+        )
     }
 }
 
