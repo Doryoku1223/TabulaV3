@@ -979,22 +979,21 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                     )
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     // 用户点了「取消」：已完成的动作已由断点链逐条兑现，剩余保持原位。
-                    android.util.Log.i("LqQuarantine", "cleanBacklog cancelled, done=${cleanCompletedKeys.size}")
-                    lastActionOutcome = NasActionOutcome.Done(
-                        message = "已取消：本次已隔离 ${cleanCompletedKeys.size} 项，剩余仍在清单里。",
-                        keys = cleanCompletedKeys.toSet()
-                    )
-                    cleanProgress = null
-                    cleanJob = null
-                    cleanPhase = false
-                    if (cleanCompletedKeys.isNotEmpty()) {
-                        applyPartialClean(proposal, cleanCompletedKeys.toSet())
-                    } else {
-                        state = proposed?.let {
-                            SyncUiState.BacklogCleaned(
-                                com.liangqing.photos.sync.ExecutionReport(0, 0, emptyList(), 0, 0, emptyList(), 0, false)
-                            )
-                        } ?: state
+                    // r527（ocr 规则审查发现 #3）：协程已取消，suspend 调用必须包
+                    // NonCancellable 才能真正执行（否则摘除静默失败 → 幽灵条目）。
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                        lastActionOutcome = NasActionOutcome.Done(
+                            message = "已取消：本次已隔离 ${cleanCompletedKeys.size} 项，剩余仍在清单里。",
+                            keys = cleanCompletedKeys.toSet()
+                        )
+                        cleanProgress = null
+                        cleanJob = null
+                        cleanPhase = false
+                        if (cleanCompletedKeys.isNotEmpty()) {
+                            applyPartialClean(proposal, cleanCompletedKeys.toSet())
+                        } else {
+                            state = failedState("已取消，本次没有隔离任何项")
+                        }
                     }
                     throw e
                 }
@@ -1068,8 +1067,10 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
     /** CLEANUP 期间为 true：executor 的 onActionDone 断点回调同时回填 [cleanCompletedKeys]。 */
     private var cleanPhase = false
 
-    /** 本轮批量隔离已真正搬走的身份 key（逐条由断点回调回填）。 */
-    private var cleanCompletedKeys: MutableSet<String> = mutableSetOf()
+    /** 本轮批量隔离已真正搬走的身份 key（逐条由断点回调回填）。
+     *  r527（ocr 规则审查发现 #2）：断点回调在 Default 线程、UI 读主线程——并发集合。 */
+    private var cleanCompletedKeys: MutableSet<String> =
+        java.util.concurrent.ConcurrentHashMap.newKeySet()
 
     /** r525（⑧失败重试）：上一轮隔离失败的项数；null=没有待重试的失败。 */
     var lastCleanFailures: Int? by mutableStateOf(null)
@@ -1534,6 +1535,10 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         val client = WebDavNasClient(WebDavConfig(preferences.endpoint, preferences.username, preferences.password))
         try {
             block(client)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            // r527（ocr 规则审查发现 #1）：取消必须放行——吞掉它会让外层的取消回执
+            // （已取消 N 项 + applyPartialClean）永远走不到，state 卡 Failed 且清单不摘。
+            throw e
         } catch (e: Exception) {
             state = failedState(e.message ?: e.javaClass.simpleName)
         } finally {
