@@ -22,7 +22,7 @@ class SyncPlannerBacklogTest {
     ): Pair<SyncPlan, BacklogReport> {
         val observed = observedOf(nas, phones)
         val backlog = BacklogPlanner.analyze(observed, policy)
-        return SyncPlanner.planBacklog(observed, backlog, policy) to backlog
+        return SyncPlanner.planBacklog(observed, backlog) to backlog
     }
 
     @Test
@@ -77,7 +77,7 @@ class SyncPlannerBacklogTest {
         val blocked = BacklogPlanner.analyze(observed, SyncPolicy.default())
 
         assertEquals(BacklogBlock.PHONE_SIDE_EMPTY, blocked.block)
-        assertEquals(0, SyncPlanner.planBacklog(observed, blocked, SyncPolicy.default()).actions.size)
+        assertEquals(0, SyncPlanner.planBacklog(observed, blocked).actions.size)
     }
 
     @Test

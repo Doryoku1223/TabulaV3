@@ -257,7 +257,7 @@ class SyncExecutorTest {
             phoneEntries = Fixtures.phones(listOf("IMG_stay.jpg"))
         )
 
-        val plan = SyncPlanner.planRebase(baseline, observed, SyncPolicy.default())
+        val plan = SyncPlanner.planRebase(baseline, observed)
         val report = executor(nas, phone, ledger).execute(plan, observed)
 
         assertTrue("rebase 不得 MOVE 任何 NAS 文件", nas.moves.isEmpty())

@@ -45,7 +45,7 @@ class SyncPlannerRebaseTest {
             complete = false
         )
 
-        val plan = SyncPlanner.planRebase(baseline, halfScanned, mirrorBoth)
+        val plan = SyncPlanner.planRebase(baseline, halfScanned)
 
         assertEquals("挂载掉了时绝不能把'全部消失'承认为既成事实", AbortReason.INCOMPLETE_SCAN, plan.abort)
     }
@@ -54,7 +54,7 @@ class SyncPlannerRebaseTest {
     fun rebaseProducesZeroDeletionActionsEvenWithBothMirrorsOn() {
         val (baseline, observed) = brokenLibrary()
 
-        val plan = SyncPlanner.planRebase(baseline, observed, mirrorBoth)
+        val plan = SyncPlanner.planRebase(baseline, observed)
 
         assertEquals(null, plan.abort)
         assertEquals(0, plan.actions.count { it is SyncAction.MirrorNasDeletionToPhone })
@@ -84,7 +84,7 @@ class SyncPlannerRebaseTest {
             phoneEntries = Fixtures.phones(kept + freshBackups)
         )
 
-        val plan = SyncPlanner.planRebase(baseline, observed, mirrorBoth)
+        val plan = SyncPlanner.planRebase(baseline, observed)
 
         assertEquals(1, plan.actions.count { it is SyncAction.RewriteNasPaths })
         assertEquals("本轮 NAS 上新出现的 3 项要照常入索引", 3, plan.actions.count { it is SyncAction.IndexNewOnNas })
@@ -94,7 +94,7 @@ class SyncPlannerRebaseTest {
     fun rebasePlanIsMarkedRebaseOnlyAndIsCommittable() {
         val (baseline, observed) = brokenLibrary()
 
-        val plan = SyncPlanner.planRebase(baseline, observed, mirrorBoth)
+        val plan = SyncPlanner.planRebase(baseline, observed)
 
         assertEquals(PlanMode.REBASE_ONLY, plan.mode)
         assertEquals(null, plan.abort)
@@ -116,7 +116,7 @@ class SyncPlannerRebaseTest {
         val (baseline, observed) = brokenLibrary()
         assertEquals(AbortReason.SCALE_CIRCUIT_BREAKER, SyncPlanner.plan(baseline, observed, mirrorBoth).abort)
 
-        val rebased = SyncPlanner.planRebase(baseline, observed, mirrorBoth)
+        val rebased = SyncPlanner.planRebase(baseline, observed)
         assertEquals(null, rebased.abort)
         val committed = Fixtures.baseline(
             nasPathsByIdentity = observed.nasPathsByIdentity,

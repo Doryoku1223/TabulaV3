@@ -26,7 +26,7 @@ class StringDragSelectStateTest {
         state.registerItemBounds("b", ItemBounds(120f, 0f, 220f, 100f))
 
         // r293：DOWN 只记起点，不激活拖选、不改选区（单击交给 onClick toggle）。
-        state.onDragStart(Offset(10f, 10f), NoOpHaptic)
+        state.onDragStart(Offset(10f, 10f))
         assertEquals(emptySet<String>(), selected)
 
         // 手指真正跨到另一格才激活：补上起点 a，再加选 b。
@@ -66,7 +66,7 @@ class StringDragSelectStateTest {
         state.registerItemBounds("b", ItemBounds(120f, 0f, 220f, 100f))
 
         // 一次单击 = down → 同位置的 move → end，父层不该改选区
-        state.onDragStart(Offset(10f, 10f), NoOpHaptic)
+        state.onDragStart(Offset(10f, 10f))
         state.onDrag(Offset(10f, 10f), NoOpHaptic)
         state.onDragEnd()
         assertEquals(emptySet<String>(), selected)
@@ -90,7 +90,7 @@ class StringDragSelectStateTest {
         state.registerItemBounds("b", ItemBounds(120f, 0f, 220f, 100f))
         state.registerItemBounds("c", ItemBounds(240f, 0f, 340f, 100f))
 
-        state.onDragStart(Offset(10f, 10f), NoOpHaptic) // 从已选中的 a 起手，不该被清空
+        state.onDragStart(Offset(10f, 10f)) // 从已选中的 a 起手，不该被清空
         assertEquals(setOf("a"), selected)
         state.onDrag(Offset(150f, 10f), NoOpHaptic) // 前进到 b
         state.onDrag(Offset(270f, 10f), NoOpHaptic) // 前进到 c
@@ -115,7 +115,7 @@ class StringDragSelectStateTest {
         state.registerItemBounds("a", ItemBounds(0f, 0f, 100f, 100f))
         state.registerItemBounds("b", ItemBounds(120f, 0f, 220f, 100f))
 
-        state.onDragStart(Offset(10f, 10f), NoOpHaptic)
+        state.onDragStart(Offset(10f, 10f))
         state.onDrag(Offset(150f, 10f), NoOpHaptic)
         state.onDrag(Offset(10f, 10f), NoOpHaptic) // 回到 a，撤销 b
         assertEquals(setOf("a"), selected)

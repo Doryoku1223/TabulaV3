@@ -20,7 +20,7 @@ class BacklogSelectionTest {
     @Test
     fun emptySelectionQuarantinesEverything() {
         val observed = observed()
-        val plan = SyncPlanner.planBacklog(observed, backlog(observed), Fixtures.phoneOnly())
+        val plan = SyncPlanner.planBacklog(observed, backlog(observed))
 
         assertEquals(3, plan.actions.count { it is SyncAction.QuarantineBacklog })
     }
@@ -31,7 +31,6 @@ class BacklogSelectionTest {
         val plan = SyncPlanner.planBacklog(
             observed,
             backlog(observed),
-            Fixtures.phoneOnly(),
             selectedNasIdentities = setOf(Fixtures.identity("b.jpg").key)
         )
 
@@ -47,7 +46,6 @@ class BacklogSelectionTest {
         val plan = SyncPlanner.planBacklog(
             observed,
             backlog(observed),
-            Fixtures.phoneOnly(),
             selectedNasIdentities = setOf("no-such-key")
         )
 

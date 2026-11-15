@@ -61,7 +61,7 @@ class NasBacklogCountsCalcTest {
             computeNasBacklogCounts(
                 nasEnabled = false, report = null, quarantineItems = emptyList(),
                 quarantineCount = 5, showingCachedBacklog = false, quarantineCoverPath = null,
-                scope = CleanupScope(), nowMillis = now
+                
             )
         )
     }
@@ -70,7 +70,7 @@ class NasBacklogCountsCalcTest {
         val counts = computeNasBacklogCounts(
             nasEnabled = true, report = null, quarantineItems = emptyList(),
             quarantineCount = 2126, showingCachedBacklog = true, quarantineCoverPath = null,
-            scope = CleanupScope(), nowMillis = now
+            
         )!!
         assertEquals(2126, counts.quarantine)
         assertTrue(counts.fromCache)
@@ -82,7 +82,7 @@ class NasBacklogCountsCalcTest {
             report = report(nasOnlyItem("a", now), nasOnlyItem("b", now)),
             quarantineItems = listOf(quarantineItem("q1", now), quarantineItem("q2", now)),
             quarantineCount = 0, showingCachedBacklog = false, quarantineCoverPath = null,
-            scope = CleanupScope(), nowMillis = now
+            
         )!!
         assertEquals(2, counts.nasOnly)
         assertEquals(2, counts.quarantine)
@@ -94,7 +94,7 @@ class NasBacklogCountsCalcTest {
             report = report(nasOnlyItem("today", now), nasOnlyItem("yesterday", now - 86_400_000L)),
             quarantineItems = emptyList(), quarantineCount = 0,
             showingCachedBacklog = false, quarantineCoverPath = null,
-            scope = CleanupScope(time = TimePreset.TODAY), nowMillis = now
+            
         )!!
         assertEquals(2, counts.nasOnly)
     }
@@ -109,7 +109,7 @@ class NasBacklogCountsCalcTest {
             ),
             quarantineItems = emptyList(), quarantineCount = 0,
             showingCachedBacklog = false, quarantineCoverPath = null,
-            scope = CleanupScope(time = TimePreset.ANNIVERSARY), nowMillis = now
+            
         )!!
         assertEquals(3, counts.nasOnly)
     }
@@ -134,7 +134,7 @@ class NasBacklogCountsCalcTest {
             ),
             quarantineItems = emptyList(), quarantineCount = 0,
             showingCachedBacklog = false, quarantineCoverPath = null,
-            scope = CleanupScope(filter = MediaFilter.VIDEO), nowMillis = now
+            
         )!!
         assertEquals(2, counts.phoneOnly)
     }
@@ -147,9 +147,7 @@ class NasBacklogCountsCalcTest {
                 nasOnlyItem("oct", millisAt(2026, 10, 15, 10, 0))
             ),
             quarantineItems = emptyList(), quarantineCount = 0,
-            showingCachedBacklog = false, quarantineCoverPath = null,
-            scope = CleanupScope(time = TimePreset.RANGE, periods = listOf(TimePeriod(2026, 9, 1, 30))),
-            nowMillis = now
+            showingCachedBacklog = false, quarantineCoverPath = null
         )!!
         assertEquals(2, counts.nasOnly)
     }
@@ -163,12 +161,7 @@ class NasBacklogCountsCalcTest {
                 nasOnlyItem("nov", millisAt(2026, 11, 5, 10, 0))
             ),
             quarantineItems = emptyList(), quarantineCount = 0,
-            showingCachedBacklog = false, quarantineCoverPath = null,
-            scope = CleanupScope(
-                time = TimePreset.RANGE,
-                periods = listOf(TimePeriod(2026, 9, 1, 30), TimePeriod(2026, 11, 1, 30))
-            ),
-            nowMillis = now
+            showingCachedBacklog = false, quarantineCoverPath = null
         )!!
         assertEquals(3, counts.nasOnly)
     }
@@ -179,8 +172,6 @@ class NasBacklogCountsCalcTest {
             report = report(nasOnlyItem("unknown", null), nasOnlyItem("sep", millisAt(2026, 9, 15, 10, 0))),
             quarantineItems = emptyList(), quarantineCount = 0,
             showingCachedBacklog = false, quarantineCoverPath = null,
-            scope = CleanupScope(time = TimePreset.RANGE, periods = listOf(TimePeriod(2026, 9, 1, 30))),
-            nowMillis = now
         )!!
         // NAS 远端条目读不到时间时也要显示（清单页的 items 里有它），不能凭空少一项。
         assertEquals(2, counts.nasOnly)
@@ -195,12 +186,6 @@ class NasBacklogCountsCalcTest {
             ),
             quarantineItems = emptyList(), quarantineCount = 0,
             showingCachedBacklog = false, quarantineCoverPath = null,
-            scope = CleanupScope(
-                time = TimePreset.RANGE,
-                rangeStartMillis = millisAt(2026, 9, 1, 0, 0),
-                rangeEndMillis = millisAt(2026, 9, 30, 23, 59)
-            ),
-            nowMillis = now
         )!!
         assertEquals(2, counts.nasOnly)
     }
@@ -213,8 +198,6 @@ class NasBacklogCountsCalcTest {
                 quarantineItem("oct", millisAt(2026, 10, 15, 10, 0))
             ),
             quarantineCount = 2126, showingCachedBacklog = false, quarantineCoverPath = null,
-            scope = CleanupScope(time = TimePreset.RANGE, periods = listOf(TimePeriod(2026, 9, 1, 30))),
-            nowMillis = now
         )!!
         // r454 拍板：隔离区不特殊化，与另三格同一口径（清单页 listing 有几项就显示几项）。
         assertEquals(2, counts.quarantine)
@@ -233,7 +216,7 @@ class NasBacklogCountsCalcTest {
             ),
             quarantineItems = emptyList(), quarantineCount = 0,
             showingCachedBacklog = false, quarantineCoverPath = null,
-            scope = CleanupScope(), nowMillis = now
+            
         )!!
         assertEquals("/nas/z_new", counts.nasOnlyCoverPath)
     }
@@ -244,7 +227,7 @@ class NasBacklogCountsCalcTest {
             report = report(nasOnlyItem("a_unknown", null), nasOnlyItem("b_unknown", null)),
             quarantineItems = emptyList(), quarantineCount = 0,
             showingCachedBacklog = false, quarantineCoverPath = null,
-            scope = CleanupScope(), nowMillis = now
+            
         )!!
         // 没有时间也不能没封面：退回清单第一条，绝不显示图标占位。
         assertEquals("/nas/a_unknown", counts.nasOnlyCoverPath)
@@ -265,7 +248,7 @@ class NasBacklogCountsCalcTest {
             nasEnabled = true, report = report,
             quarantineItems = emptyList(), quarantineCount = 0,
             showingCachedBacklog = false, quarantineCoverPath = null,
-            scope = CleanupScope(), nowMillis = now
+            
         )!!
         // 视频不能当封面（没有 Coil 帧管线，会变空白格）；照片里取最新的 mid.jpg。
         assertEquals("content://media/external/images/media/100003", counts.phoneOnlyCoverUri)
@@ -296,7 +279,7 @@ class NasBacklogCountsCalcTest {
             nasEnabled = true, report = report,
             quarantineItems = emptyList(), quarantineCount = 0,
             showingCachedBacklog = false, quarantineCoverPath = null,
-            scope = CleanupScope(), nowMillis = now
+            
         )!!
         assertEquals("content://p", counts.sizeMismatchCoverUri)
     }
@@ -309,7 +292,7 @@ class NasBacklogCountsCalcTest {
             nasEnabled = true, report = report,
             quarantineItems = emptyList(), quarantineCount = 0,
             showingCachedBacklog = false, quarantineCoverPath = null,
-            scope = CleanupScope(), nowMillis = now
+            
         )!!
         // 缓存清单可能指向已删除文件（真机 404），组件按这个顺序逐条退让。
         assertEquals(listOf("/nas/n6", "/nas/n5", "/nas/n4", "/nas/n3"), counts.nasOnlyCoverPaths)
