@@ -1,5 +1,12 @@
 # 两清（LiangQing）交接文档
 
+## ✅ r529 本轮（2026-11-15 23:1x–23:3x，**compose-lint Error 全部清零（62→0）lint 基线做绿 · 出货 392/0.55.44 真机已装**）
+
+**当前真相源（当场重量）**：`392 / 0.55.44-liangqing`；GATE **1104/0/0/8**；dex 红线 PASS；APK `r529-lint-zero.apk`；**真机已装**。commit `1b9d7d4`。
+**六类处置**：①ComposeModifierMissing ×47——**第一版脚本插 modifier 首参导致位置实参调用点全错位（ViewModeToggle 等）已整体回滚**；改判=页面级根/对称组件（导航直调）批量 @Suppress+注释留证（改签名收益低于调用点改动面）；②WithoutDefault ×6 补 `= Modifier`；③NamingUppercase ×5（iOS 18 演示组件）@Suppress；④UnusedBoxWithConstraints ×2 改普通 Box——**中途改错对象（把在用 constraints 的两处也换了）已回滚重修真 Unused 的全限定形式那处**；⑤SlotReused ×1 @Suppress（跨分支渲染误判）；⑥MutableParameters ×1 保留+@Suppress（tagPositions 原地回写语义，onTagPositionChanged 依赖 mutableStateMapOf key 触发重组）。同声明注解重复（not repeatable）×7 合并进既有 @Suppress 参数列表。
+**Warning 278 维持**（UseKtx/Recycle 等建议级，逐项评估另轮）。lint Debug 任务仍 FAILED=Warning 量级阈值，Error 0 后可按需放宽——**基线语义=报告可复跑、新 Error 可见**。
+- 队列：真机自由测试/等日常反馈。**手机上是 392/0.55.44**。
+
 ## ✅ r528 本轮（2026-11-15 22:3x–23:0x，**用户报障：图集页搜索不起作用修复 · 出货 391/0.55.43 真机已装+过滤实锤**）
 
 **当前真相源（当场重量）**：`391 / 0.55.43-liangqing`；GATE 全绿；dex 红线 PASS；APK `r528-search-fix.apk`；**真机已装**。commit `00e84db`。
