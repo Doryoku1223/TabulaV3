@@ -69,14 +69,18 @@ class UndoSnackbarFeedbackTest {
     }
 
     @Test
-    fun `r511 deck undo bar is lifted above the mode toggle only here`() {
+    fun `r513 deck undo bar clears dock and fully covers the counter`() {
         val d = deck()
-        assertTrue("牌堆撤销条要上移 50dp 到「卡片/图库」胶囊之上（真机 bounds 实测）",
-            d.contains("Modifier.align(Alignment.BottomCenter).padding(bottom = 50.dp)"))
+        assertTrue("撤销条用 74dp：完整盖住「X 张待整理」不露半截，阴影仍在胶囊之上（用户拍板 A）",
+            d.contains("Modifier.align(Alignment.BottomCenter).padding(bottom = 74.dp)"))
+        assertFalse("别退回 90dp（半盖计数文字）或 50dp（压住胶囊）",
+            d.contains("padding(bottom = 90.dp)") || d.contains("padding(bottom = 50.dp)"))
+        assertTrue("注释要留下「量条体可见外框而非按钮」的判据，防止再犯",
+            d.contains("条体可见外框"))
 
         val s = snackbar()
         assertFalse("上移量不许写进共享组件 UndoSnackbar.kt，否则会误伤 MainActivity 三页",
-            s.contains("padding(bottom = 50.dp)"))
+            s.contains("padding(bottom = 74.dp)"))
 
         val main = source("com/tabula/v3/MainActivity.kt")
         val mainCall = main.substringAfter("com.tabula.v3.ui.components.UndoSnackbar(")
