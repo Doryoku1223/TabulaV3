@@ -1,5 +1,17 @@
 # 两清（LiangQing）交接文档
 
+## 🏁 自动任务收官（2026-11-15 23:5x，automation-e13af5e4 · 四组审查优化全部结案 · 本段即自停声明）
+
+**四组结果汇总**（commit 范围 `3d1c7c8`→`f4fcbb0`）：
+1. **①detekt 配置瘦身 ✅ r531**：`config/detekt.yml`（叠加默认）落地——detekt **1258→41**（风格/结构债豁免，只剩真信号）。
+2. **②小死码清扫 ✅ r532**：41 条真信号全部清零——MatchingDeclarationName 12 文件级 Suppress / UnusedPrivateMember 8 核实处置（3 死数学函数手删+参考实现与死分支组合保留+挂账链路保留）/PrintStackTrace→Log.w/MayBeConst→const/UseCheckOrError→error()/ImplicitDefaultLocale 10 补 Locale.US/杂项——**detekt findings 0**。
+3. **③Warning 批量 → 处置决策：不做批量替换，维持 baseline 固化**。核实后定性「性价比倒挂」：UseKtx ×118 中 SharedPreferences.edit 类覆盖**核心 prefs 层**（AppPreferences/NasPreferences——r157/r520 死字段事故都在这层），替换零行为收益纯 API 风格；UseKtx 其余 40（toUri/scale/createBitmap）与 Recycle 40（多为框架管理/finally 已关）同理——**baseline 已固化全部存量、新问题即拦，批量替换的回归风险大于噪音收益**。自动化任务在此决策点停止（prompt 规矩 6：语义不确定→停手记录）。
+4. **④metrics+lint 查因 ✅**：lint FAILED 真凶=Android lint 自身 48 个存量 Error（slack 规则族结构类）→ `lint-baseline.xml` 官方机制固化+`lint { baseline }` 接入，**lintDebug 首次 BUILD SUCCESSFUL 只拦新增**；Compose metrics 产出 `docs/COMPOSE-METRICS-HOWTO.md`（按需启用做法，不常驻 build）。
+
+**最终基线数字**：detekt findings **0**；compose-lint Error **0**（Warning 278 全部 baseline 固化）；lintDebug **BUILD SUCCESSFUL**。GATE 1104/0/0/8 全绿。版本 389/0.55.41 保持（全链零行为变化）。
+
+**本段即自停声明：四组结案，任务完结，CronPauseSelf 停 automation-e13af5e4。**
+
 ## ✅ r531/r532 本轮（2026-11-15 23:3x–23:5x，**第 1/2/4 组收官：detekt 配置瘦身+死码清零+lint baseline · 双工具 findings 双清零 · 未抬版 389/0.55.41**）
 
 **当前真相源（当场重量）**：`389 / 0.55.41-liangqing`（保持——配置/清理类不抬版）；GATE **1104/0/0/8**；dex 红线 PASS；**detekt findings 0 + lint Error 存量入 baseline（新 Error 即拦）**。commit `3d1c7c8`/`5195a1a`/`a2d2024`。
