@@ -1,5 +1,7 @@
 package com.liangqing.photos.sync
 
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import com.liangqing.photos.nas.NasClient
 import com.liangqing.photos.nas.NasOutcome
 import com.liangqing.photos.nas.NasPath
@@ -49,7 +51,12 @@ class SyncExecutor(
 
     private val ensuredDirectories = HashSet<String>()
 
-    suspend fun execute(plan: SyncPlan, observed: ObservedState): ExecutionReport {
+    suspend fun execute(
+        plan: SyncPlan,
+        observed: ObservedState,
+        /** r524（⑦批量进度）：动作循环逐条上报（done 含失败项），零开销默认。 */
+        onProgress: suspend (done: Int, total: Int) -> Unit = { _, _ -> }
+    ): ExecutionReport {
         if (plan.abort != null) {
             return ExecutionReport(0, 0, listOf("本轮被熔断：${plan.abort}"), 0, 0, emptyList(), 0, false)
         }
@@ -85,7 +92,14 @@ class SyncExecutor(
             return failures
         }
 
+        var actionIndex = 0
+        val actionTotal = plan.actions.size
         for (action in plan.actions) {
+            // r524：批量隔离上千项时响应「取消」——协程被 cancel 后这里抛
+            // CancellationException 向上冒，已完成的动作由 onActionDone 逐条兑现断点。
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            actionIndex++
+            onProgress(actionIndex, actionTotal)
             when (action) {
                 is SyncAction.MirrorPhoneDeletionToNas -> {
                     val failures = quarantine(action.identity, action.nasPaths, nasAfter)

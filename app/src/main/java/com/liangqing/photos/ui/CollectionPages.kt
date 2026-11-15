@@ -30,6 +30,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.draw.clip
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -134,6 +136,33 @@ fun NasOnlyCollectionScreen(onBack: () -> Unit) {
 
     CollectionScreen(
         title = "NAS 独有",
+        // r524（⑦批量进度+取消）：批量隔离进行中在页顶常驻「隔离中 N / M + 取消」——
+        // 上千项 MOVE 耗时以分钟计，此前只有「正在清理历史积压…」一句、既看不到进度
+        // 也停不下来。进度条走 pinnedNotice（不随「详情 ▾」折叠），取消走 vm.cancelClean。
+        pinnedNotice = {
+            vm.cleanProgress?.let { prog ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = PageInsets.CONTENT_HORIZONTAL, vertical = 4.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(MaterialTheme.colorScheme.errorContainer)
+                        .padding(horizontal = 10.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "隔离中 ${prog.done} / ${prog.total} 项…",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        maxLines = 1,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = { vm.cancelClean() }) {
+                        Text("取消", color = MaterialTheme.colorScheme.onErrorContainer)
+                    }
+                }
+            }
+        },
         subtitle = if (items.isEmpty()) {
             "只存在于 NAS 上的照片和视频。手机侧从未有过，或者你已经在手机上删掉了它们。"
         } else {

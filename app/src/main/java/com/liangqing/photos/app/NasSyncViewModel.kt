@@ -962,10 +962,41 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
             proposal.backlog.nasOnly.map { it.identity.key }.toSet()
         }
         state = SyncUiState.Scanning(SyncPhase.CLEANUP)
-        viewModelScope.launch {
+        // r524（⑦批量进度+取消）：批量隔离上千项耗时以分钟计——存 Job 供「取消」按钮，
+        // 进度逐条上报（已处理/总数），已兑现身份的 key 由 executor 构造注入的
+        // onActionDone 断点链回收（见 cleanCompletedKeys），取消后只摘已搬走的那部分。
+        cleanCompletedKeys = mutableSetOf()
+        cleanProgress = CleanProgress(0, processedKeys.size)
+        cleanPhase = true
+        cleanJob = viewModelScope.launch {
             var done = false
             withClient { client ->
-                val report = coordinator(client, root).cleanBacklog(proposal, selectedNasIdentities)
+                val report = try {
+                    coordinator(client, root).cleanBacklog(
+                        proposal, selectedNasIdentities,
+                        onProgress = { d, t -> cleanProgress = CleanProgress(d, t) }
+                    )
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    // 用户点了「取消」：已完成的动作已由断点链逐条兑现，剩余保持原位。
+                    android.util.Log.i("LqQuarantine", "cleanBacklog cancelled, done=${cleanCompletedKeys.size}")
+                    lastActionOutcome = NasActionOutcome.Done(
+                        message = "已取消：本次已隔离 ${cleanCompletedKeys.size} 项，剩余仍在清单里。",
+                        keys = cleanCompletedKeys.toSet()
+                    )
+                    cleanProgress = null
+                    cleanJob = null
+                    cleanPhase = false
+                    if (cleanCompletedKeys.isNotEmpty()) {
+                        applyPartialClean(proposal, cleanCompletedKeys.toSet())
+                    } else {
+                        state = proposed?.let {
+                            SyncUiState.BacklogCleaned(
+                                com.liangqing.photos.sync.ExecutionReport(0, 0, emptyList(), 0, 0, emptyList(), 0, false)
+                            )
+                        } ?: state
+                    }
+                    throw e
+                }
                 state = SyncUiState.BacklogCleaned(report)
                 // r310（与 r304 applyIgnored 同源）：currentBacklog 首读 proposed?.backlog，
                 // 以前只改 state ⇒ 隔离完清单纹丝不动，必须重扫才更新。
@@ -1006,6 +1037,9 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                 done = true
                 markSynced()
             }
+            cleanPhase = false
+            cleanProgress = null
+            cleanJob = null
             // withClient 会吞异常并把原因写进 state；这里补一条回执，别让界面空等。
             if (!done) {
                 val reason = (state as? SyncUiState.Failed)?.message
@@ -1015,6 +1049,43 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                 )
             }
         }
+    }
+
+    // ==================== r524（⑦批量进度+取消） ====================
+
+    /** 批量隔离进行中的进度（已处理/总数）；null = 没在跑。界面据此显示进度条+取消按钮。 */
+    var cleanProgress: CleanProgress? by mutableStateOf(null)
+        private set
+
+    /** 批量隔离的协程句柄；null = 没在跑。取消走 [cancelClean]。 */
+    private var cleanJob: kotlinx.coroutines.Job? = null
+
+    /** CLEANUP 期间为 true：executor 的 onActionDone 断点回调同时回填 [cleanCompletedKeys]。 */
+    private var cleanPhase = false
+
+    /** 本轮批量隔离已真正搬走的身份 key（逐条由断点回调回填）。 */
+    private var cleanCompletedKeys: MutableSet<String> = mutableSetOf()
+
+    data class CleanProgress(val done: Int, val total: Int)
+
+    /** 取消正在跑的批量隔离：已完成项保留在隔离区，剩余仍留在清单里。 */
+    fun cancelClean() {
+        cleanJob?.cancel()
+    }
+
+    /**
+     * 取消后的部分摘除：只摘已兑现（真搬进隔离区）的身份——清单缩到真实剩量、
+     * 目录快照摘掉已搬走路径（防幽灵 404），NAS 零改动。与正常完成路径的
+     * 「零失败摘全部」同源，只是 key 集换成 cleanCompletedKeys。
+     */
+    private suspend fun applyPartialClean(proposal: ProposedSync, keys: Set<String>) {
+        val current = proposed
+        if (current != null) {
+            proposed = current.copy(backlog = current.backlog.hidingQuarantinedNas(keys))
+        }
+        val movedPaths = NasStaleEntries.pathsOf(proposal.backlog.nasOnly, keys)
+        scanSnapshots.invalidatePaths(cacheScopeKey(), movedPaths)
+        cache.removeNasOnly(keys)
     }
 
     /** 最近一次隔离的回执。界面消费后必须调 [consumeActionOutcome] 清空，避免重复弹提示。 */
@@ -1468,6 +1539,8 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                 photosRoot = root,
                 quarantineRoot = quarantineRoot,
                 onActionDone = { key ->
+                    // r524（⑦）：隔离批次进行中逐条回填已兑现身份——取消后只摘这一部分。
+                    if (cleanPhase) cleanCompletedKeys.add(key)
                     // 只有 confirmAndExecute 这条批量执行路径记账；其它执行入口不产生断点。
                     if (executionTotal > 0) {
                         preferences.markExecutionDone(executionTotal, key)

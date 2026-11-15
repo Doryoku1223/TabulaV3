@@ -159,11 +159,15 @@ class SyncCoordinator(
     /** §4.8.3：一次性清理历史积压。清单被任何一道闸拦下时计划为空，自然什么都不会动。 */
     suspend fun cleanBacklog(
         proposed: ProposedSync,
-        selectedNasIdentities: Set<String> = emptySet()
+        selectedNasIdentities: Set<String> = emptySet(),
+        /** r524（⑦批量进度）：动作循环逐条上报，零开销默认。已完成的身份兑现由
+         *  executor 构造注入的 onActionDone（r200 断点链）逐条落库，无需再传。 */
+        onProgress: suspend (done: Int, total: Int) -> Unit = { _, _ -> }
     ): ExecutionReport = withContext(Dispatchers.IO) {
         executor.execute(
             SyncPlanner.planBacklog(proposed.observed, proposed.backlog, selectedNasIdentities),
-            proposed.observed
+            proposed.observed,
+            onProgress
         )
     }
 }
