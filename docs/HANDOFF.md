@@ -1,5 +1,18 @@
 # 两清（LiangQing）交接文档
 
+## ✅ r518 本轮（2026-11-15 19:1x–19:3x，**审查工具轮：GitHub 规范对照 + 四件工具接入 + 全仓报告 · 零行为变化未抬版 385/0.55.37**）
+
+**用户要求**「GitHub 搜代码审查/UI 交互项目，全面看 app 还能完善什么」→ AskUserQuestion 四组全勾（含追加 [alibaba/open-code-review](https://github.com/alibaba/open-code-review)）。**对照已达标项**（别重复做）：拖选+边缘续滚（Google Photos pattern）/查看器双击缩放（onDoubleTap 1326）/捏合调列数（MediaBrowser pendingZoom 四清单与图集共用）/拖选触感/确认框空态统一/多选返回键/视图记忆三态/Reduce Motion/字号色彩 token+AA/软删回收站。
+
+**工具三件落地（报告在 `app/build/reports/`，`lint-results-debug.*` / `detekt.md|txt`）**：
+1. **compose-lints**（[slackhq/compose-lints](https://github.com/slackhq/compose-lints)，`lintChecks("com.slack.lint.compose:compose-lint-checks:1.4.2")` 挂 build.gradle.kts，不进 APK）：**347 条（69E/278W）**。最高优先 **ComposeModifierReused ×6 = r479 出货级崩溃（Modifier 三处复用→RenderNode 重入）同模式还有 6 处潜在复用**；ComposeModifierMissing ×47、ModifierParameter ×10、ComposeNamingUppercase ×5、SlotReused ×1。顺手修：`PhysicalLiquidGlass` NewApi Error（shouldUseShader 恒 false 死分支调 @RequiresApi(33) Impl）加 @SuppressLint——lint 基线可复跑（`./gradlew :app:lintDebug || true`，Error 清零前 lint 任务恒红、不阻塞 assembleDebug）。
+2. **detekt**（CLI 1.23.7 jar 在 `.shots/`）：**1363 findings**——高价值：**UnusedParameter ×78（死参数，r157 死字段主题的兄弟账）**、**SwallowedException ×41（吞异常静默失败，与「静默 return」历史呼应）**、LongMethod ×165 / LongParameterList ×141（DeckScreen 巨函数已知账）、TooGenericExceptionCaught ×107；FunctionNaming ×286 是 Compose 命名风格与默认规则冲突（可 ignore 配置）。
+3. **ocr**（open-code-review v1.13.10 npm 全局装好）：`ocr delegate preview/rule` 免 key 模式验证可用——**每轮 commit 前可跑 diff 审查**（spec 给宿主 agent 执行）；全量 AI scan 需 LLM key 未配。
+4. **Compose metrics 未做**（需动 compiler 参数），留下轮。
+
+**用户勾选未做的立项（按序排队，一轮一件）**：④contentDescription 走查+TalkBack 实探 → ⑤触控目标 ≥48dp 审计（实锤：时间轴 thumb 16dp 宽热区窄，扩热区不改视觉）→ ⑥fontScale 1.3 溢出走查 → ⑦**批量操作进度+取消**（隔离/还原上千项无进度反馈，grep 实锤无 cleanProgress 类状态）→ ⑧失败重试入口 → ⑨全局搜索（按文件名搜清单）→ ⑩排序持久化（r506 只记了视图三态）。
+**建议下一手**：r519 = ComposeModifierReused ×6 逐处核实修复（崩溃模式优先级最高）→ r520 UnusedParameter+SwallowedException 专项 → ⑦进度反馈 → 其余按用户节奏。
+
 ## ✅ r517 本轮（2026-11-15 18:3x–19:0x，**D13 筛选弹层双边框修复收官 · 出货 385/0.55.37 真机浅深目视全过**）
 
 **用户点名开工 D13 = 修法确认**。**两刀迭代（如实记录）**：
