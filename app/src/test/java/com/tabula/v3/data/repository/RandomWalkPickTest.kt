@@ -79,4 +79,36 @@ class RandomWalkPickTest {
             second.batchKeys.intersect(first.batchKeys.toSet()).isEmpty()
         )
     }
+
+    // ── r504（A3 用户拍板 B「时间聚拢」）：批次内翻卡顺序 = 拍摄时间新→旧 ──
+
+    private data class Card(val id: String, val taken: Long?)
+
+    @Test
+    fun `batch order is sorted newest first by taken time`() {
+        val cards = listOf(
+            Card("a", 100L), Card("b", 500L), Card("c", 300L), Card("d", 400L)
+        )
+        val sorted = RandomWalkPick.sortByNewestFirst(cards) { it.taken }
+        assertEquals(listOf("b", "d", "c", "a"), sorted.map { it.id })
+    }
+
+    @Test
+    fun `unknown taken time goes to the tail in original order`() {
+        val cards = listOf(
+            Card("a", null), Card("b", 500L), Card("c", null), Card("d", 100L)
+        )
+        val sorted = RandomWalkPick.sortByNewestFirst(cards) { it.taken }
+        assertEquals(listOf("b", "d", "a", "c"), sorted.map { it.id })
+    }
+
+    @Test
+    fun `sorting does not change membership and is stable for equal times`() {
+        val cards = listOf(
+            Card("a", 100L), Card("b", 100L), Card("c", 200L)
+        )
+        val sorted = RandomWalkPick.sortByNewestFirst(cards) { it.taken }
+        assertEquals(setOf("a", "b", "c"), sorted.map { it.id }.toSet())
+        assertEquals(listOf("c", "a", "b"), sorted.map { it.id })
+    }
 }

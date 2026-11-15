@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A3 牌堆混排 · 三案效果图（重出提案 2026-11-15）</title>
+<style>
+  :root{
+    --bg:#F2F4F8; --card:#FFFFFF; --ink:#111114; --sub:#8E8E93;
+    --accent:#0A7AFF; --gold:#D9A514; --line:#E4E6EB;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{background:var(--bg); font-family:"MiSans","PingFang SC","Segoe UI",sans-serif; color:var(--ink); padding:32px 24px 64px;}
+  h1{font-size:26px; margin-bottom:6px;}
+  .sub{color:var(--sub); font-size:14px; line-height:1.7; max-width:880px; margin-bottom:28px;}
+  .sub b{color:var(--ink);}
+  .cols{display:grid; grid-template-columns:repeat(3,minmax(300px,1fr)); gap:20px; max-width:1200px;}
+  @media (max-width:1000px){.cols{grid-template-columns:1fr;}}
+  .col{background:#fff; border-radius:20px; padding:18px 18px 22px; box-shadow:0 8px 24px rgba(20,30,50,.06);}
+  .tag{display:inline-flex; align-items:center; gap:8px; font-size:15px; font-weight:700; margin-bottom:10px;}
+  .tag .dot{width:26px; height:26px; border-radius:8px; color:#fff; display:inline-flex; align-items:center; justify-content:center; font-size:14px;}
+  .a .dot{background:#8E8E93;} .b .dot{background:var(--accent);} .c .dot{background:var(--gold);}
+  .desc{font-size:13px; color:var(--sub); line-height:1.65; min-height:66px; margin-bottom:12px;}
+  .stage{position:relative; height:300px; border-radius:18px; background:linear-gradient(145deg,var(--ph1,#c8d3e0),var(--ph2,#8fa3bd)); overflow:hidden; margin-bottom:14px;}
+  .stage .live{position:absolute; top:10px; left:10px; background:rgba(28,28,30,.72); color:#fff; font-size:11px; padding:3px 8px; border-radius:6px;}
+  .stage .meta{position:absolute; left:0; right:0; bottom:0; padding:26px 14px 10px; color:#fff; background:linear-gradient(transparent,rgba(0,0,0,.55));}
+  .stage .meta .l1{font-size:16px; font-weight:600;}
+  .stage .meta .l2{font-size:12px; opacity:.85; margin-top:2px;}
+  .queue{display:grid; grid-template-columns:repeat(7,1fr); gap:5px; margin-bottom:12px;}
+  .q{position:relative; height:34px; border-radius:7px; background:linear-gradient(145deg,#dfe5ee,#b9c4d4); font-size:10px; color:rgba(255,255,255,.92); display:flex; align-items:flex-end; justify-content:flex-start; padding:2px 4px;}
+  .q.done{opacity:.32;}
+  .q.cur{outline:2.5px solid #FF3B30; outline-offset:1px;}
+  .q.src{position:absolute; top:1px; right:3px; font-size:9px; font-weight:700; color:#fff; text-shadow:0 1px 2px rgba(0,0,0,.4);}
+  .btns{display:flex; gap:10px;}
+  .btn{flex:1; border:none; border-radius:12px; padding:10px 0; font-size:14px; font-weight:600; cursor:pointer;}
+  .btn.next{background:var(--accent); color:#fff;}
+  .btn.reset{background:#EEF0F4; color:var(--ink);}
+  .verdict{margin-top:12px; font-size:12.5px; color:var(--sub); line-height:1.6; border-top:1px solid var(--line); padding-top:10px;}
+  .verdict b{color:var(--ink);}
+</style>
+</head>
+<body>
+<h1>A3 牌堆混排 · 三案效果图</h1>
+<p class="sub">
+  ⚠️ 原 A/B/C 三案原文已失传（r342 全档案查实），<b>本页是 2026-11-15 重新设计的三案</b>，只演示「牌堆翻卡顺序」这一个维度。<br>
+  前提不变：随机漫步每批选<b>哪 14 张</b>由 r452 冷却+seen keys 决定，<b>三案都不改选片，只改这 14 张翻卡时的先后顺序</b>（现状 = 批内纯随机洗牌）。
+  每栏点「下一张」走一遍批次，队列条里 <span style="color:#FF3B30;font-weight:700">红框</span> = 当前卡，灰掉 = 已翻过。编号 1 = 最新照片，14 = 最旧。
+</p>
+
+<div class="cols">
+  <!-- A -->
+  <div class="col a" id="colA">
+    <span class="tag"><span class="dot">A</span>纯随机（现状）</span>
+    <p class="desc">批次内完全随机洗牌。翻卡时日期来回跳（10月→8月→5月→…），<b>每次生成的顺序都不同</b>，没有任何规律可预期。</p>
+    <div class="stage"></div>
+    <div class="queue"></div>
+    <div class="btns"><button class="btn next">下一张</button><button class="btn reset">重来</button></div>
+    <p class="verdict"><b>观感</b>：自由、无重复感最强（每次都像新一批）；<b>代价</b>：连续两张可能差三年，整理时缺少叙事感。</p>
+  </div>
+  <!-- B -->
+  <div class="col b" id="colB">
+    <span class="tag"><span class="dot">B</span>时间聚拢</span>
+    <p class="desc">批次内按拍摄时间<b>新→旧</b>连续排列。同一次活动/同一天的照片不会被拆散，翻起来像<b>顺着一本相册往前翻</b>。</p>
+    <div class="stage"></div>
+    <div class="queue"></div>
+    <div class="btns"><button class="btn next">下一张</button><button class="btn reset">重来</button></div>
+    <p class="verdict"><b>观感</b>：叙事连贯、心情上有「回顾往事」的节奏；<b>代价</b>：批次头尾固定可预期，可能觉得单调，且「最近的照片总排在第一批开头」。</p>
+  </div>
+  <!-- C -->
+  <div class="col c" id="colC">
+    <span class="tag"><span class="dot">C</span>来源穿插</span>
+    <p class="desc">批次内按<b>来源轮转</b>（Camera → 微信 → 截图 → …），各来源内部仍保持时间序。<b>不会连着翻到 5 张同类截图</b>，每张都换换口味。</p>
+    <div class="stage"></div>
+    <div class="queue"></div>
+    <div class="btns"><button class="btn next">下一张</button><button class="btn reset">重来</button></div>
+    <p class="verdict"><b>观感</b>：节奏有变化、类型不扎堆；<b>代价</b>：时间仍然来回跳（比 A 略有规律），实现比 B 多一层来源标注依赖。</p>
+  </div>
+</div>
+
+<script>
+// 14 张示意卡：编号 1=最新 … 14=最旧
+const CARDS = [
+  {n:1,  d:"2026-10-29", p:"成都市 金牛区", s:"C", src:"Camera",     g:["#7f9ab8","#4a6a8f"]},
+  {n:2,  d:"2026-10-28", p:"家里",           s:"C", src:"Camera",     g:["#9db48f","#6a8a5c"]},
+  {n:3,  d:"2026-10-26", p:"微信群聊",       s:"W", src:"WeiXin",     g:["#c9b47f","#a18a4e"]},
+  {n:4,  d:"2026-10-20", p:"成都市 武侯区",  s:"C", src:"Camera",     g:["#a68fb0","#7a5f88"]},
+  {n:5,  d:"2026-10-19", p:"屏幕截图",       s:"S", src:"Screenshots",g:["#8fa7ad","#5c7c85"]},
+  {n:6,  d:"2026-10-12", p:"家庭群",         s:"W", src:"WeiXin",     g:["#b0908f","#855d5c"]},
+  {n:7,  d:"2026-09-30", p:"成都市 青羊区",  s:"C", src:"Camera",     g:["#8fa8c9","#54708f"]},
+  {n:8,  d:"2026-08-15", p:"同学群",         s:"W", src:"WeiXin",     g:["#a9b47f","#7c8a4e"]},
+  {n:9,  d:"2026-07-30", p:"成都市 金牛区",  s:"C", src:"Camera",     g:["#b0a28f","#8a7a5c"]},
+  {n:10, d:"2026-06-21", p:"设置页面",       s:"S", src:"Screenshots",g:["#90a0b5","#5f7288"]},
+  {n:11, d:"2026-05-08", p:"老照片转发",     s:"W", src:"WeiXin",     g:["#af9db5","#866a8c"]},
+  {n:12, d:"2026-04-01", p:"公园",           s:"C", src:"Camera",     g:["#8fb0a0","#5c8a72"]},
+  {n:13, d:"2026-03-18", p:"聊天记录",       s:"S", src:"Screenshots",g:["#a9a090","#7c7260"]},
+  {n:14, d:"2026-01-05", p:"跨年聚会",       s:"C", src:"Camera",     g:["#908fb0","#5f5c8a"]},
+];
+const SRC_LABEL = {C:"C", W:"W", S:"S"};
+// 三案顺序（编号序列）
+const PLANS = {
+  colA: [7,2,11,4,14,1,9,3,12,6,10,5,13,8],               // 纯随机（本轮示例洗牌）
+  colB: [1,2,3,4,5,6,7,8,9,10,11,12,13,14],               // 时间聚拢：新→旧
+  colC: [1,3,5,2,6,10,4,8,13,7,11,9,12,14],               // 来源轮转 C→W→S，来源内新→旧
+};
+for (const [colId, order] of Object.entries(PLANS)) {
+  const col = document.getElementById(colId);
+  const stage = col.querySelector(".stage");
+  const queue = col.querySelector(".queue");
+  let idx = 0;
+  const cells = order.map(n => {
+    const c = CARDS[n-1];
+    const q = document.createElement("div");
+    q.className = "q";
+    q.style.background = `linear-gradient(145deg,${c.g[0]},${c.g[1]})`;
+    q.innerHTML = `<span class="src">${SRC_LABEL[c.s]}</span>${n}`;
+    queue.appendChild(q);
+    return q;
+  });
+  function render(){
+    const c = CARDS[order[idx]-1];
+    stage.style.setProperty("--ph1", c.g[0]);
+    stage.style.setProperty("--ph2", c.g[1]);
+    stage.style.background = `linear-gradient(145deg,${c.g[0]},${c.g[1]})`;
+    stage.innerHTML = `
+      <span class="live">LIVE · ${idx+1} / 14</span>
+      <div class="meta">
+        <div class="l1">${c.d} · ${c.p}</div>
+        <div class="l2">${c.src} · ${(c.n*0.7%5+1).toFixed(1)} MB</div>
+      </div>`;
+    cells.forEach((q,i)=>{
+      q.classList.toggle("cur", i===idx);
+      q.classList.toggle("done", i<idx);
+    });
+  }
+  col.querySelector(".next").onclick = ()=>{ idx = (idx+1)%order.length; render(); };
+  col.querySelector(".reset").onclick = ()=>{ idx = 0; render(); };
+  render();
+}
+</script>
+</body>
+</html>

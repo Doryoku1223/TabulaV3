@@ -266,7 +266,9 @@ class RecommendationEngine(
         for (img in allImages) {
             if (!byKey.containsKey(img.key)) byKey[img.key] = img
         }
-        return outcome.batchKeys.mapNotNull { byKey[it] }
+        // r504（A3 用户拍板 B「时间聚拢」）：批次内翻卡顺序 = 拍摄时间新→旧，
+        // 同一次活动/同一天不被拆散；选哪一批仍由随机漫步决定（上一行 pick）。
+        return RandomWalkPick.sortByNewestFirst(outcome.batchKeys.mapNotNull { byKey[it] }) { it.dateTaken }
     }
     
     /**

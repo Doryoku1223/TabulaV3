@@ -71,4 +71,13 @@ internal object RandomWalkPick {
             recordKeys = newlyPicked + toppedUp
         )
     }
+
+    /**
+     * r504（A3 用户拍板 B「时间聚拢」）：批次内翻卡顺序 = 拍摄时间**新→旧**，
+     * 同一次活动/同一天的照片不被随机拆散（效果图像用户确认）。
+     * 选哪一批仍由 [pick] 的随机漫步决定，这里只重排这批的先后；
+     * 拍摄时间未知（null）的排在队尾，彼此保持原相对顺序。
+     */
+    fun <T> sortByNewestFirst(items: List<T>, timeOf: (T) -> Long?): List<T> =
+        items.sortedWith(compareByDescending { t: T -> timeOf(t) ?: Long.MIN_VALUE })
 }
