@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.IntentSender
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -596,7 +597,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
     fun pendingConsentRequest(): IntentSender? = phoneDeleter.consumeIntentSender()
 
     /** 手机独有清单手删后待系统确认的项数。>0 时界面必须给出"去确认"的入口，否则用户会以为已经删了。 */
-    var phoneOnlyAwaitingConsent: Int by mutableStateOf(0)
+    var phoneOnlyAwaitingConsent: Int by mutableIntStateOf(0)
         private set
 
     /**

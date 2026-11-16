@@ -627,7 +627,7 @@ private fun VideoProgressBar(
     val animated by animateFloatAsState(fraction, tween(120), label = "progress")
     var dragFraction by remember { mutableStateOf<Float?>(null) }
     val shown = dragFraction ?: animated
-    var widthPx by remember { mutableStateOf(0f) }
+    var widthPx by remember { mutableFloatStateOf(0f) }
 
     Box(
         modifier

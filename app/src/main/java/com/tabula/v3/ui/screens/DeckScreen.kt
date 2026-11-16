@@ -34,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -285,7 +286,7 @@ fun DeckScreen(
     // 用混池建 `id -> ImageFile` 映射时同号视频会把同号照片顶掉，封面与数量都会算错。
     val albumPool = remember(allImages) { allImages.filterNot { it.isVideo } }
     var analyzingAlbumId by remember { mutableStateOf<String?>(null) }
-    var analysisProgress by remember { mutableStateOf(0f) }
+    var analysisProgress by remember { mutableFloatStateOf(0f) }
     var currentCleanupBatch by remember { mutableStateOf<AlbumCleanupBatch?>(null) }
     var albumCleanupTotalGroups by remember { mutableIntStateOf(0) }
     var albumCleanupRemainingGroups by remember { mutableIntStateOf(0) }

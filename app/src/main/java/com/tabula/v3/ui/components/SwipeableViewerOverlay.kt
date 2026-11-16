@@ -58,6 +58,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -1046,7 +1047,7 @@ private fun SwipeableImagePage(
     var isHdrComparePressed by remember { mutableStateOf(false) }
     var isLivePressed by remember { mutableStateOf(false) }
     // r277 方案 B：点左上角 LIVE 胶囊 = 播放一次实况（与长按同一链路）。tick 驱动自动收尾。
-    var liveTapTick by remember { mutableStateOf(0) }
+    var liveTapTick by remember { mutableIntStateOf(0) }
     // r354（B13）：点按后先等 onPrepared 再变黄 / 起收尾计时；长按路径不碰这两个状态。
     var livePreparing by remember { mutableStateOf(false) }
     var livePreparedDurationMs by remember { mutableStateOf(-1) }
@@ -1526,7 +1527,7 @@ private fun RemoteViewerPage(
     var loading by remember(entry.key) { mutableStateOf(false) }
     var failed by remember(entry.key) { mutableStateOf(false) }
     // 点「重试」时自增，触发重新拉图。
-    var attempt by remember(entry.key) { mutableStateOf(0) }
+    var attempt by remember(entry.key) { mutableIntStateOf(0) }
 
     // 双指缩放 + 单指拖动：与本地页同一套手感（AnimatedStatus 与 clamp 逻辑同源）。
     val animatedScale = remember(entry.key) { Animatable(1f) }

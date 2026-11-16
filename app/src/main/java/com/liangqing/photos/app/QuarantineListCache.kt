@@ -2,6 +2,7 @@ package com.liangqing.photos.app
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import com.liangqing.photos.nas.QuarantineListing
 
@@ -27,7 +28,7 @@ object QuarantineListCache {
     private var atMillis = 0L
 
     /** r481：每次 [invalidate] 递增；瓦片侧观察它补刷。初始 0，put/get 不动它。 */
-    var invalidateTick by mutableStateOf(0)
+    var invalidateTick by mutableIntStateOf(0)
         private set
 
     fun get(cacheKey: String): QuarantineListing? = synchronized(this) {

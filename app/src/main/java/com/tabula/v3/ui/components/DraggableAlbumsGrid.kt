@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -85,15 +86,15 @@ fun DraggableAlbumsGrid(
     
     // 拖拽状态
     var draggingAlbumId by remember { mutableStateOf<String?>(null) }
-    var dragOffsetX by remember { mutableStateOf(0f) }
-    var dragOffsetY by remember { mutableStateOf(0f) }
+    var dragOffsetX by remember { mutableFloatStateOf(0f) }
+    var dragOffsetY by remember { mutableFloatStateOf(0f) }
     
     // 临时排序列表（拖拽过程中实时更新）
     var orderedAlbums by remember(albums) { mutableStateOf(albums) }
     
     // 网格布局参数
-    val itemWidth = remember { mutableStateOf(0f) }
-    val itemHeight = remember { mutableStateOf(0f) }
+    val itemWidth = remember { mutableFloatStateOf(0f) }
+    val itemHeight = remember { mutableFloatStateOf(0f) }
     
     // 计算拖拽目标位置
     fun getTargetIndex(currentIndex: Int, offsetX: Float, offsetY: Float): Int {

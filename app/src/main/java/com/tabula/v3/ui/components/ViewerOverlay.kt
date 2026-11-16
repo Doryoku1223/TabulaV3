@@ -213,7 +213,7 @@ fun ViewerOverlay(
     var isHdrComparePressed by remember { mutableStateOf(false) }
     var isLivePressed by remember { mutableStateOf(false) }
     // r277 方案 B：点左上角 LIVE 胶囊 = 播放一次实况（与长按同一链路）。tick 驱动自动收尾。
-    var liveTapTick by remember { mutableStateOf(0) }
+    var liveTapTick by remember { mutableIntStateOf(0) }
     var isPressing by remember { mutableStateOf(false) }
     var wasLongPressing by remember { mutableStateOf(false) }
     var pressStartedAt by remember { mutableLongStateOf(0L) }

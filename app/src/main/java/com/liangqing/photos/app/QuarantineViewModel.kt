@@ -3,6 +3,7 @@ package com.liangqing.photos.app
 import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -64,7 +65,7 @@ class QuarantineViewModel(application: Application) : AndroidViewModel(applicati
         private set
 
     /** 本会话已还原成功的条数，界面用它给出"已还原 N 项"的可感知反馈。 */
-    var restoredCount: Int by mutableStateOf(0)
+    var restoredCount: Int by mutableIntStateOf(0)
         private set
 
     var lastRestoreFailure: String? by mutableStateOf(null)

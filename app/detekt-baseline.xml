@@ -110,19 +110,6 @@
     <ID>MultipleEmitters:NasSyncScreen.kt$InfoDetail</ID>
     <ID>MultipleEmitters:NasSyncScreen.kt$TailProbeRow</ID>
     <ID>MutableParams:DeckTagModeArea.kt$tagPositions</ID>
-    <ID>MutableStateAutoboxing:AlbumViewScreen.kt$mutableStateOf(1f)</ID>
-    <ID>MutableStateAutoboxing:CardStack.kt$mutableStateOf(0L)</ID>
-    <ID>MutableStateAutoboxing:DeckScreen.kt$mutableStateOf(0f)</ID>
-    <ID>MutableStateAutoboxing:DraggableAlbumsGrid.kt$mutableStateOf(0f)</ID>
-    <ID>MutableStateAutoboxing:MainActivity.kt$mutableStateOf(0)</ID>
-    <ID>MutableStateAutoboxing:MediaInfoSheet.kt$mutableStateOf(0f)</ID>
-    <ID>MutableStateAutoboxing:NasSyncViewModel.kt$NasSyncViewModel$mutableStateOf(0)</ID>
-    <ID>MutableStateAutoboxing:QuarantineListCache.kt$QuarantineListCache$mutableStateOf(0)</ID>
-    <ID>MutableStateAutoboxing:QuarantineViewModel.kt$QuarantineViewModel$mutableStateOf(0)</ID>
-    <ID>MutableStateAutoboxing:SettingsScreen.kt$mutableStateOf(seenPhotosCount)</ID>
-    <ID>MutableStateAutoboxing:SettingsScreen.kt$mutableStateOf(value)</ID>
-    <ID>MutableStateAutoboxing:SwipeableViewerOverlay.kt$mutableStateOf(0)</ID>
-    <ID>MutableStateAutoboxing:ViewerOverlay.kt$mutableStateOf(0)</ID>
     <ID>ParameterNaming:AlbumDropTarget.kt$onPositioned</ID>
     <ID>ParameterNaming:AlbumDropTarget.kt$onTagPositionChanged</ID>
     <ID>ParameterNaming:AlbumSelectionSheet.kt$onAlbumSelected</ID>

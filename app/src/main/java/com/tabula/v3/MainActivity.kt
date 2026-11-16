@@ -462,7 +462,7 @@ fun TabulaApp(
     var selectedAlbumId by remember { mutableStateOf<String?>(null) }
     var isAlbumMode by remember { mutableStateOf(false) }
     // 「NAS 同步」页的图库入口每次点击都 +1：图库列表据此自动滚到「NAS 清单」段头
-    var scrollToNasSignal by remember { mutableStateOf(0) }
+    var scrollToNasSignal by remember { mutableIntStateOf(0) }
     var showHiddenAlbums by remember { mutableStateOf(false) }
     var otherAlbumsForNavigation by remember { mutableStateOf<List<Album>>(emptyList()) }
 

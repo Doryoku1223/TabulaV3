@@ -95,6 +95,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -210,7 +211,7 @@ fun SettingsScreen(
     val isLiquidGlass = LocalLiquidGlassEnabled.current
     // r454：重置确认走全 App 唯一的 LqConfirmDialog；数量随参数变化刷新，重置后立刻归零。
     var showResetSeenDialog by remember { mutableStateOf(false) }
-    var seenCountShown by remember(seenPhotosCount) { mutableStateOf(seenPhotosCount) }
+    var seenCountShown by remember(seenPhotosCount) { mutableIntStateOf(seenPhotosCount) }
     
     // 主题色配置 - 根据主题类型调整
     // 液态玻璃主题使用纯白/纯黑背景，只有卡片有玻璃效果
@@ -2765,7 +2766,7 @@ private fun TagSettingSliderItem(
     val inactiveTrackColor = LqColor.controlTrack(isDarkTheme)
     
     // 记录上一次的值，只有在值真正变化时才触发振动
-    var lastHapticValue by remember { mutableStateOf(value) }
+    var lastHapticValue by remember { mutableFloatStateOf(value) }
     
     Column(
         modifier = Modifier

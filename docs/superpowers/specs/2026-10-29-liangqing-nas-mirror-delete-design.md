@@ -8606,3 +8606,16 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
   那文件 2000+ 行、状态机耦合重，**必须配真机回归**，单独一轮做，本轮不冒险。
 - **基线**：`detekt-baseline.xml` 重生成，178 → **154** 条（RestartableEffect 18 → 7）。
 - **门禁**：GATE **1117/0/0/8** + detekt 绿；lint 0 Error；dex 232（AlbumViewScreenKt）。
+
+## 547（2026-11-16 15:2x–15:4x）r547 / compose-rules 真债第二刀：状态装箱（MutableStateAutoboxing）· 出货 401/0.55.53
+- **背景**：`mutableStateOf(0)` 这类会走 `MutableState<Int>`，每次读写都**装箱**（`Integer.valueOf`）。
+  Compose 提供 `mutableIntStateOf / mutableFloatStateOf / mutableLongStateOf` 专治这个，纯性能、零行为变化。
+- **改动**：12 个文件共 **22 处**（baseline 只按「文件+签名」记 13 条，实际出现更多）——
+  `mutableStateOf(0)` → `mutableIntStateOf(0)`（MainActivity / NasSyncViewModel / QuarantineListCache /
+  QuarantineViewModel / SwipeableViewerOverlay×2 / ViewerOverlay / SettingsScreen 的 seenPhotosCount）、
+  `mutableStateOf(0f|1f)` → `mutableFloatStateOf`（DeckScreen / DraggableAlbumsGrid×4 / MediaInfoSheet /
+  AlbumViewScreen / SettingsScreen 的滑块 value）、`mutableStateOf(0L)` → `mutableLongStateOf`（CardStack×6）。
+- **等价性**：`MutableIntState` 实现 `MutableState<Int>`，`by remember { ... }` 的委托语义不变；
+  唯一要求是导入 `androidx.compose.runtime.mutableXxxStateOf`（已补）。
+- **结果**：detekt baseline **154 → 141**（MutableStateAutoboxing 13 → **0**；顺带 ContentSlotReused 4 → 3）。
+- **门禁**：GATE **1117/0/0/8** + detekt 绿 + lint 0 Error。

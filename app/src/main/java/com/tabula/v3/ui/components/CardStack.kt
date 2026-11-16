@@ -18,6 +18,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -335,7 +336,7 @@ fun SwipeableCardStack(
     var classifyThresholdHapticTriggered by remember { mutableStateOf(false) }
     
     // 自定义速度计算（解决 VelocityTracker 快速滑动时 speed rezero 的问题）
-    var dragStartTime by remember { mutableStateOf(0L) }
+    var dragStartTime by remember { mutableLongStateOf(0L) }
     var dragStartOffsetX by remember { mutableFloatStateOf(0f) }
     var dragStartOffsetY by remember { mutableFloatStateOf(0f) }
     
@@ -345,12 +346,12 @@ fun SwipeableCardStack(
     var classifyStartX by remember { mutableFloatStateOf(0f) }  // 进入归类模式时的X位置
     var classifyStartY by remember { mutableFloatStateOf(0f) }  // 进入归类模式时的Y位置（用于2D选择）
     var lastSelectedIndex by remember { mutableIntStateOf(-1) }  // 上次选中的索引，用于触发振动
-    var lastSelectionChangeAt by remember { mutableStateOf(0L) }  // 记录上次切换标签的时间
+    var lastSelectionChangeAt by remember { mutableLongStateOf(0L) }  // 记录上次切换标签的时间
     val latestTagPositions by rememberUpdatedState(tagPositions)
     
     // 性能优化：缓存 2D 选择的计算参数，避免每帧重复计算
     var lastCalculatedIndex by remember { mutableIntStateOf(-1) }  // 缓存上次计算的索引
-    var lastIndexUpdateTime by remember { mutableStateOf(0L) }  // 上次索引更新时间（节流用）
+    var lastIndexUpdateTime by remember { mutableLongStateOf(0L) }  // 上次索引更新时间（节流用）
     val indexUpdateThrottleMs = 16L  // 索引更新节流间隔（约60fps）
 
     // ========== Genie动画状态 ==========
@@ -1803,7 +1804,7 @@ private fun DrawModeCardStack(
     var classifyThresholdHapticTriggered by remember { mutableStateOf(false) }
     
     // 自定义速度计算（解决 VelocityTracker 快速滑动时 speed rezero 的问题）
-    var dragStartTime by remember { mutableStateOf(0L) }
+    var dragStartTime by remember { mutableLongStateOf(0L) }
     var dragStartOffsetX by remember { mutableFloatStateOf(0f) }
     var dragStartOffsetY by remember { mutableFloatStateOf(0f) }
     
@@ -1813,12 +1814,12 @@ private fun DrawModeCardStack(
     var classifyStartX by remember { mutableFloatStateOf(0f) }
     var classifyStartY by remember { mutableFloatStateOf(0f) }
     var lastSelectedIndex by remember { mutableIntStateOf(-1) }
-    var lastSelectionChangeAt by remember { mutableStateOf(0L) }
+    var lastSelectionChangeAt by remember { mutableLongStateOf(0L) }
     val latestTagPositions by rememberUpdatedState(tagPositions)
     
     // 性能优化：缓存 2D 选择的计算参数，避免每帧重复计算
     var lastCalculatedIndex by remember { mutableIntStateOf(-1) }
-    var lastIndexUpdateTime by remember { mutableStateOf(0L) }
+    var lastIndexUpdateTime by remember { mutableLongStateOf(0L) }
     val indexUpdateThrottleMs = 16L  // 索引更新节流间隔（约60fps）
 
     // Genie 动画控制器

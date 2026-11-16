@@ -102,6 +102,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -662,7 +663,7 @@ private fun AlbumContentView(
         browsePrefs.browseGroupPeriod = groupPeriod.name
         browsePrefs.browseSort = sort.name
     }
-    var pendingZoom by remember { mutableStateOf(1f) }
+    var pendingZoom by remember { mutableFloatStateOf(1f) }
     // r231：系统分享（本地张）。查看器单张与多选批量共用这一个出口。
     val share = rememberShareLauncher()
 
