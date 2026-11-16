@@ -61,7 +61,13 @@ class UndoSnackbarFeedbackTest {
     fun `timeout still confirms and duration is untouched`() {
         val s = snackbar()
         assertTrue("本轮不改 3 秒时长", s.contains("duration: Long = 3000L"))
-        assertTrue("本轮不改「超时即确认」语义", s.contains("delay(duration)") && s.contains("onDismiss()"))
+        // r548：组件内改成了 latestDismiss()（rememberUpdatedState 取最新回调），
+        // 断言从「字面量 onDismiss()」放宽为「delay(duration) 之后必须调 dismiss」——
+        // 守的仍是语义（超时即确认），不是某个局部变量名。
+        assertTrue(
+            "本轮不改「超时即确认」语义",
+            Regex("delay\\(duration\\)[\\s\\S]{0,120}?ismiss\\(\\)").containsMatchIn(s)
+        )
         val d = deck()
         assertTrue("牌堆 onDismiss 仍执行确认删除/确认归档",
             d.contains("Snackbar 超时消失 = 用户确认删除") &&

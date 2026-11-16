@@ -8619,3 +8619,18 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
   唯一要求是导入 `androidx.compose.runtime.mutableXxxStateOf`（已补）。
 - **结果**：detekt baseline **154 → 141**（MutableStateAutoboxing 13 → **0**；顺带 ContentSlotReused 4 → 3）。
 - **门禁**：GATE **1117/0/0/8** + detekt 绿 + lint 0 Error。
+
+## 548（2026-11-16 15:5x–16:1x）r548 / compose-rules 真债第三刀：DeckScreen 过期回调收尾（RestartableEffect 清零）· 出货 402/0.55.54
+- **背景**：r546 修了 11 条 `LambdaParameterInRestartableEffect`，剩 7 条全在 `DeckScreen`（1800 行巨型 Composable 的批次/清理状态机），当时判断"必须配设备回归"。
+- **改动**：在 `DeckScreen` 函数体开头给六个回调统一取最新（`rememberUpdatedState`），
+  全部调用点（**27 处**）改用 `latestXxx`：`getRecommendedBatch` / `onBatchRemainingChange` /
+  `onAlbumCleanupModeChange` / `onSelectedCleanupAlbumChange` / `onRefreshAlbumCleanupInfos` / `onReloadAlbums`（suspend）。
+  顺带补上 r546 漏掉的 `UndoSnackbar.onDismiss`（3 秒后才调，捕获旧 lambda 会把新操作当旧操作关掉）。
+- **设备验证（模拟器）**：装 402 → 冷启动牌堆 → 连翻 4 张（计数 14→10、卡片内容随之变化）→
+  `logcat` **无 FATAL / ANR**。批次加载、剩余计数、翻牌三条链路都走通了。
+  **留白**：图集清理模式的入口（`showAlbumCleanupSheet` 那条）本轮没走通，清理态回调只做了静态审查。
+- **测试断言调整（不是"改测试迁就代码"）**：`UndoSnackbarFeedbackTest` 原来 grep 源码里的字面量
+  `onDismiss()`，组件改成 `latestDismiss()` 后误报。断言放宽为「`delay(duration)` 之后必须调 dismiss」，
+  守的仍是**语义**（超时即确认），不再绑局部变量名。
+- **结果**：detekt baseline **141 → 134**；`LambdaParameterInRestartableEffect` **7 → 0**。
+- **门禁**：GATE **1117/0/0/8** + detekt 绿 + lint 0 Error。

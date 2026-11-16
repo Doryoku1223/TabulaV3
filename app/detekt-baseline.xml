@@ -57,13 +57,6 @@
     <ID>ContentSlotReused:MediaBrowser.kt$thumbnail</ID>
     <ID>ContentSlotReused:SettingsScreen.kt$content</ID>
     <ID>LambdaParameterEventTrailing:NasSyncScreen.kt$onClick</ID>
-    <ID>LambdaParameterInRestartableEffect:DeckScreen.kt$getRecommendedBatch</ID>
-    <ID>LambdaParameterInRestartableEffect:DeckScreen.kt$onAlbumCleanupModeChange</ID>
-    <ID>LambdaParameterInRestartableEffect:DeckScreen.kt$onBatchRemainingChange</ID>
-    <ID>LambdaParameterInRestartableEffect:DeckScreen.kt$onRefreshAlbumCleanupInfos</ID>
-    <ID>LambdaParameterInRestartableEffect:DeckScreen.kt$onReloadAlbums</ID>
-    <ID>LambdaParameterInRestartableEffect:DeckScreen.kt$onSelectedCleanupAlbumChange</ID>
-    <ID>LambdaParameterInRestartableEffect:UndoSnackbar.kt$onDismiss</ID>
     <ID>ModifierMissing:AboutScreen.kt$AboutScreen</ID>
     <ID>ModifierMissing:AlbumCleanupScopePage.kt$AlbumCleanupScopePage</ID>
     <ID>ModifierMissing:AlbumTagManagementScreen.kt$AlbumTagManagementScreen</ID>

@@ -73,10 +73,13 @@ fun UndoSnackbar(
     val isDarkTheme = LocalIsDarkTheme.current
 
     // 自动消失计时（key 含 undoToken：连续操作各自重新计时）
+    // r548：3 秒后才调 onDismiss，期间调用方可能已经换了一份 lambda（捕获的选中项变了）。
+    // 取最新一份，避免「超时把新操作当成旧操作关掉」。
+    val latestDismiss by androidx.compose.runtime.rememberUpdatedState(onDismiss)
     LaunchedEffect(visible, undoToken) {
         if (visible) {
             delay(duration)
-            onDismiss()
+            latestDismiss()
         }
     }
 
