@@ -99,6 +99,9 @@ fun PhotoSearchScreen(
 
     var query by rememberSaveable { mutableStateOf("") }
     var results by remember { mutableStateOf<List<ImageFile>>(emptyList()) }
+    // r556：OCR 命中的 key 单独留一份状态 —— 结果排序（文字命中优先）与「文字命中 M 张」
+    // 计数都要它，放在 LaunchedEffect 里当局部变量就用不上了。
+    var hitKeys by remember { mutableStateOf(emptySet<String>()) }
     var searching by remember { mutableStateOf(false) }
     var indexedCount by remember { mutableIntStateOf(0) }
     var viewer by remember { mutableStateOf<ViewerState?>(null) }
@@ -116,6 +119,7 @@ fun PhotoSearchScreen(
         val q = query.trim()
         if (q.isEmpty()) {
             results = emptyList()
+            hitKeys = emptySet()
             searching = false
             return@LaunchedEffect
         }
@@ -124,23 +128,22 @@ fun PhotoSearchScreen(
         val hits = withContext(Dispatchers.IO) {
             runCatching { repository.keysMatching(q) }.getOrDefault(emptySet())
         }
+        hitKeys = hits
+        // r556：排序规则搬到 PhotoSearchRanking（纯函数 + 单测），见那边的注释。
         results = withContext(Dispatchers.Default) {
-            images.asSequence()
-                .filter { !it.isVideo && (it.key in hits || it.displayName.contains(q, ignoreCase = true)) }
-                .sortedByDescending { it.dateTaken ?: it.dateModified }
-                .toList()
+            PhotoSearchRanking.rank(images, q, hits)
         }
         searching = false
     }
 
-    // 分组：按来源相册，组序按「组里最新一张」倒序 —— 刚搜的词通常落在最近的照片上。
-    val groups = remember(results) {
-        results.groupBy { image -> image.bucketDisplayName?.takeIf { it.isNotBlank() } ?: "其他" }
-            .toList()
-            .sortedByDescending { (_, list) ->
-                list.maxOfOrNull { it.dateTaken ?: it.dateModified } ?: 0L
-            }
-    }
+    /** 这批结果里有多少张是「照片文字命中」（文件名叫 A、内容也是 A 时只算一次）。 */
+    val textHitCount = remember(results, hitKeys) { results.count { it.key in hitKeys } }
+
+    // 分组：按来源相册。**组序也跟着文字命中走** —— 组内首位是文字命中的组排前面，
+    // 同档再按组里最新一张倒序（刚搜的词通常落在最近的照片上）。
+    // 不这么做的话：Camera 全是文件名命中却因为张数多、时间新排在第一屏，用户翻半天
+    // 才看到真正搜到字的那几张。
+    val groups = remember(results, hitKeys) { PhotoSearchRanking.groupByAlbum(results, hitKeys) }
 
     Box(modifier = Modifier.fillMaxSize().background(backgroundColor)) {
         Column(
@@ -191,7 +194,13 @@ fun PhotoSearchScreen(
 
                 else -> {
                     Text(
-                        text = "找到 ${results.size} 张 · 来自 ${groups.size} 个相册",
+                        // r556：把「文字命中」单列出来 —— 不然搜 IMG 看到一万七千张，
+                        // 用户根本不知道索引到底认出了几张字。
+                        text = if (textHitCount > 0) {
+                            "找到 ${results.size} 张 · 照片文字命中 $textHitCount 张 · ${groups.size} 个相册"
+                        } else {
+                            "找到 ${results.size} 张 · 来自 ${groups.size} 个相册"
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = secondaryTextColor,
                         modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 10.dp)
