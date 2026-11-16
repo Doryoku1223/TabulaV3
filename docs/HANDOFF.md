@@ -13,7 +13,7 @@
 | 版本 | **426 / 0.55.78-liangqing**（aapt2 实测） |
 | HEAD | `73a45f7`（r578 去年今天挂图库顶）+ docs；下轮 `git log -1` 现取 |
 | GATE | 全绿：`testDebugUnitTest` + `assembleDebug` + `:app:detekt`（baseline 127，只拦新增）+ `lintDebug` **0 Error**——r560/r561/r562 各轮改动后均复跑绿（r561 中途红一次 ComposableParamOrder，已销账） |
-| dex 红线 | PASS，最高 **231** `DeckGalleryGridKt`（寄存器第三刀处理）；`DeckScreenKt` 226、`AlbumViewScreenKt` 218、`CollectionScreenKt` 184（上限 255） |
+| dex 红线 | PASS，最高 **224** `DeckScreenKt.DeckScreen`（寄存器三刀后；余量 31）；`AlbumContentView` 217、`DuplicateListScreen` 199、`CollectionScreen` 184、`AlbumsGridContent` 162（上限 255） |
 | 出货包 | `两清-r578-去年今天-0.55.78.apk`；r558/415、r560–r577 已被取代 |
 | 真机 | **装机挂起（416–421 六轮改动）**：真机 23:1x 掉线。**①②③④⑤ 已在模拟器全部实测 ✓（r567/r568，装机后扫一眼即可）**；⑥综合统计页「NAS 隔离区」行+口径注（r570/r571：模拟器已验无 NAS 时行隐藏+口径注渲染；count>0 侧留日常）。r558 场景搜索在 415 上已实测通过 |
 | 用户手机 | 现装 **415**（426 待装）；历史 397 → 403 → 404 → 406 → 410 → 412 → 415 |
@@ -45,6 +45,7 @@
 | **r573**：去年今天回忆条三次评估后搁置 | **建议真机验收后再定** | 三种入口都不理想：图库页顶=DeckGalleryGrid+DeckScreen 寄存器风险（218/232/255 上限）；收藏页区块=语义错位；统计页=不属于整理口径。数据侧纯函数很薄，**入口位置是产品拍板**——晨检时可顺口定夺 |
 | **r572**：夜班二段自查（r565–r571 收藏+统计线） | **全干净** | ①Overlay diff：opt-in 心形与分享同门槛（本地张+非视频）、showBottomRow 拆 val ②pager `rememberPagerState` remember 语义=state.copy 不重置页位，取消收藏非空路径无跳页 ③收藏页 stale id 决策=不过度自清（allMedia 加载失败/扫描滞后时误删收藏的风险 > 停留 prefs 的无害冗余，display 过滤已兜住） |
 | **r577**：收藏迁图库+设置页入口整合（用户拍板，模拟器全链实锤 ✓） | **落地** | 收藏离开设置页回归相册本体：图库瓦片（手机图集最后，AppAlbumCard 同款+实时计数）→ AlbumViewScreen 虚拟相册（FAVORITES_ALBUM_ID 特判，宫格/查看器/搜索/Dock 全共用）→ favoriteIds 变化即重读+取消收藏即时剔除；设置页文字索引+场景识别合一「本地索引」；FavoritesScreen/FAVORITES 路由全删。附带真修 CategorizedAlbumsView 参数顺序（baseline 失配暴露既存违规）。晨检：图库最后看收藏瓦片/相册页/取消即时剔除+设置页本地索引单入口 |
+| **r579**：寄存器降压第三刀（用户要求「优化到最小」） | **全局最高 227→224** | AlbumsGridContent 225→**162**（掉出榜首，顶栏抽 GalleryTopBar 22 参全回调）；工具链固化=锚点定界（玻璃注释→Box(→') {'→深度归零）+缩进无关逐行匹配（splice 支持行数增减）——.shots/extract_gal_topbar2.py 从两次失败沉淀成型，一次成功。剩余：DeckScreen 224 / AlbumContentView 217 / DuplicateListScreen 199（各需一次同型手术）。零行为变化未抬版（426 保持）；GATE 全绿 |
 | **r578**：去年今天挂图库顶（用户拍板，模拟器全链实锤 ✓） | **落地** | 沿用收藏虚拟相册通路：图库顶入口卡（📅 去年的今天 · N 张，N>0 才出现）→ AlbumViewScreen 虚拟相册（memoriesOf 纯函数：month/day 命中今天+年份<当前，dateTaken 优先退 dateModified）→ 宫格/查看器/收藏心形与其他相册全一致；MemoriesOfTest 3 条。晨检：图库顶入口卡（往年今天有照片才出现）+点进相册页 |
 | **r575**：查重余量①「重复照片可释放字节」收官 | **模拟器非零路径实锤 ✓** | 统计页「重复照片」行从「未计入估算」升级为真实数据（一键可清 N 张 · 约 X）；数据=查重页同一检测器+DuplicateInventory.exactDeletePlan/freedBytes（保守口径只算字节+分辨率硬相等）；ReleasableEstimate.of 的 duplicateWastedBytes 参数 r360 预留、本次启用；大数字 headline 并入。晨检看综合统计页 |
 | **r576**：查重余量②「连拍细分」收官（考古更正） | **间隔标签落地** | 考古：连拍滚 30 张大组 r240-r242 阈值改革已解决（MAX_GROUP_SIZE=8+汉明≤6），剩余可做=决策上下文。SimilarPairPolicy.timeGapLabel 四档（≤5s 连拍[同 25 分档口径]/≤10min 同场景重拍[同检测器时间窗]/小时/天）+查重页反馈区标签+TimeGapLabelTest 5 条。晨检：查重页反馈区左侧间隔文案 |
