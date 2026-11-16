@@ -10,13 +10,13 @@
 
 | 项 | 值 |
 |---|---|
-| 版本 | **424 / 0.55.76-liangqing**（aapt2 实测） |
-| HEAD | `6e22d34`（r576 拍摄间隔标签）+ docs；下轮 `git log -1` 现取 |
+| 版本 | **425 / 0.55.77-liangqing**（aapt2 实测） |
+| HEAD | `b8398a7`（r577 收藏迁图库）+ docs；下轮 `git log -1` 现取 |
 | GATE | 全绿：`testDebugUnitTest` + `assembleDebug` + `:app:detekt`（baseline 127，只拦新增）+ `lintDebug` **0 Error**——r560/r561/r562 各轮改动后均复跑绿（r561 中途红一次 ComposableParamOrder，已销账） |
-| dex 红线 | PASS，最高 **232** `AlbumViewScreenKt`；`DeckScreenKt` 218、`CollectionScreenKt` 220（上限 255） |
-| 出货包 | `两清-r576-拍摄间隔标签-0.55.76.apk`；r558/415、r560–r575 已被取代 |
+| dex 红线 | PASS，最高 **232** `DeckGalleryGridKt`（收藏瓦片透传顶的，寄存器第三刀处理）；`AlbumViewScreenKt` 218、`DeckScreenKt` 218、`CollectionScreenKt` 184（上限 255） |
+| 出货包 | `两清-r577-收藏入图库-0.55.77.apk`；r558/415、r560–r576 已被取代 |
 | 真机 | **装机挂起（416–421 六轮改动）**：真机 23:1x 掉线。**①②③④⑤ 已在模拟器全部实测 ✓（r567/r568，装机后扫一眼即可）**；⑥综合统计页「NAS 隔离区」行+口径注（r570/r571：模拟器已验无 NAS 时行隐藏+口径注渲染；count>0 侧留日常）。r558 场景搜索在 415 上已实测通过 |
-| 用户手机 | 现装 **415**（424 待装）；历史 397 → 403 → 404 → 406 → 410 → 412 → 415 |
+| 用户手机 | 现装 **415**（425 待装）；历史 397 → 403 → 404 → 406 → 410 → 412 → 415 |
 | 包体积 | **126MB**（r557 是 99MB）：+26.7MB 全是 ML Kit 图像标签的 native 库（x86_64 22.67MB + arm64 21.04MB）与模型 2.9MB。砍 x86_64 可省 22.7MB，但模拟器（lq_emu.py）就跑不了 |
 | 真机数据 | 手机照片 **27681 张**（不含视频，22 个图集）：Camera 17817 / Screenshots 5958 / WeiXin 2280 / DCIM 675 / WeixinWork 461 / Pictures 143 / MiShare 97 / 知乎 87。**索引进度（23:0x 真机页面读数）**：文字 **8950 / 27681（32%）**、场景 **2985 / 27681（11%）** —— 两个都没跑完，见第三节 P0 |
 | 识别速度 | 文字 OCR 约 **40 张/秒**（全量 12–30 分钟）；场景标签 **7.5 张/秒**（全量 **约 55 分钟**，比 OCR 慢 5 倍，因为瓶颈在 ML Kit 推理不在解码） |
@@ -44,6 +44,7 @@
 | **r573c**：寄存器降压第一刀（用户点名） | **全局最高 232→227** | 新增 .shots/reg_top.py 方法级排行（复用 lq_ship dexdump 管线）；三处抽顶层：StorageOpportunityCard 207→180 / AlbumContentView 232→218（顶栏+搜索行→AlbumTopBarArea，35 参全回调）/ AlbumsGridContent 226→225（按钮组→GalleryTopActions）。剩余大户：DuplicateListScreen 227 / CollectionScreen 220 / DeckScreen 218——各需同等手术量，下轮候选。零行为变化未抬版（422 保持）；GATE 全绿。新教训：局部 fun 传 lambda 要包 {}、CoroutineScope 是 kotlinx.coroutines 不是 compose.runtime |
 | **r573**：去年今天回忆条三次评估后搁置 | **建议真机验收后再定** | 三种入口都不理想：图库页顶=DeckGalleryGrid+DeckScreen 寄存器风险（218/232/255 上限）；收藏页区块=语义错位；统计页=不属于整理口径。数据侧纯函数很薄，**入口位置是产品拍板**——晨检时可顺口定夺 |
 | **r572**：夜班二段自查（r565–r571 收藏+统计线） | **全干净** | ①Overlay diff：opt-in 心形与分享同门槛（本地张+非视频）、showBottomRow 拆 val ②pager `rememberPagerState` remember 语义=state.copy 不重置页位，取消收藏非空路径无跳页 ③收藏页 stale id 决策=不过度自清（allMedia 加载失败/扫描滞后时误删收藏的风险 > 停留 prefs 的无害冗余，display 过滤已兜住） |
+| **r577**：收藏迁图库+设置页入口整合（用户拍板，模拟器全链实锤 ✓） | **落地** | 收藏离开设置页回归相册本体：图库瓦片（手机图集最后，AppAlbumCard 同款+实时计数）→ AlbumViewScreen 虚拟相册（FAVORITES_ALBUM_ID 特判，宫格/查看器/搜索/Dock 全共用）→ favoriteIds 变化即重读+取消收藏即时剔除；设置页文字索引+场景识别合一「本地索引」；FavoritesScreen/FAVORITES 路由全删。附带真修 CategorizedAlbumsView 参数顺序（baseline 失配暴露既存违规）。晨检：图库最后看收藏瓦片/相册页/取消即时剔除+设置页本地索引单入口 |
 | **r575**：查重余量①「重复照片可释放字节」收官 | **模拟器非零路径实锤 ✓** | 统计页「重复照片」行从「未计入估算」升级为真实数据（一键可清 N 张 · 约 X）；数据=查重页同一检测器+DuplicateInventory.exactDeletePlan/freedBytes（保守口径只算字节+分辨率硬相等）；ReleasableEstimate.of 的 duplicateWastedBytes 参数 r360 预留、本次启用；大数字 headline 并入。晨检看综合统计页 |
 | **r576**：查重余量②「连拍细分」收官（考古更正） | **间隔标签落地** | 考古：连拍滚 30 张大组 r240-r242 阈值改革已解决（MAX_GROUP_SIZE=8+汉明≤6），剩余可做=决策上下文。SimilarPairPolicy.timeGapLabel 四档（≤5s 连拍[同 25 分档口径]/≤10min 同场景重拍[同检测器时间窗]/小时/天）+查重页反馈区标签+TimeGapLabelTest 5 条。晨检：查重页反馈区左侧间隔文案 |
 | **r572**：P1-②「已处理标记」晨检澄清题（不猜语义） | **三选一，等用户拍板** | 原始歧义：「已处理」数据源模糊。候选：**A** 四清单/牌堆给已隔离过的照片打角标（数据源=隔离区/回收站记录，可查，改动中）；**B** 统计页加历史累计整理量（需新账本，工作量大）；**C** 用户实际指别的场景，一句话澄清后另行开工。拍板前不动代码 |
