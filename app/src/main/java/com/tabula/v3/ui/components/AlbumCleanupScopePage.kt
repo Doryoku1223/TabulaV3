@@ -584,9 +584,25 @@ fun AlbumCleanupScopePage(
         }
     }
 
+    // r561（夜班拍板「存储占用分析」第一刀）：图集行的占用——张数旁边给「约 X MB/GB」，
+    // 用户挑「先清哪个图集」不必点进每个图集猜。与 scopedCountByBucket 同源（范围过滤后），
+    // O(n) 一次 remember；复用 formatBytes（CollectionPages，回收站占用提醒同一口径）。
+    val sizeByBucket: Map<String?, Long> = remember(scopedImages, cleanupMode) {
+        if (cleanupMode != CleanupMode.ALBUM) {
+            emptyMap()
+        } else {
+            scopedImages
+                .groupingBy { it.bucketDisplayName }
+                .aggregate { _, acc, image, _ -> (acc ?: 0L) + image.size }
+        }
+    }
+
     /** 范围下某图集还剩多少张；默认范围时沿用传入的总数，避免多算一次。 */
     fun countOf(album: Album): Int =
         if (scope.isDefault) album.imageCount else scopedCountByBucket[album.name] ?: 0
+
+    /** r561：范围下某图集的占用字节数；库没传/图集不在列表时 0（行上退回只显示张数）。 */
+    fun sizeOf(album: Album): Long = sizeByBucket[album.name] ?: 0L
 
     // 显示所有图集（包括已完成的），已完成的会有特殊标记
     // 排序规则：
@@ -775,6 +791,7 @@ fun AlbumCleanupScopePage(
                                 AlbumCleanupItem(
                                     album = album,
                                     displayCount = countOf(album),
+                                    displaySizeBytes = sizeOf(album),
                                     info = info,
                                     isSelected = isSelected,
                                     isAnalyzing = isAnalyzing,
@@ -1012,6 +1029,9 @@ private fun AlbumCleanupItem(
     textColor: Color,
     secondaryTextColor: Color,
     isDarkTheme: Boolean,
+    /** r561：范围下该图集占用字节；>0 时张数后追加「约 X MB/GB」，0 退回只显示张数。
+     *  排在回调前（trailing lambda 教训：新加参不插在尾随 lambda 之后）。 */
+    displaySizeBytes: Long = 0L,
     onClick: () -> Unit
 ) {
     val context = LocalContext.current
@@ -1103,7 +1123,12 @@ private fun AlbumCleanupItem(
             Spacer(modifier = Modifier.height(2.dp))
             
             Text(
-                text = "$displayCount 张",
+                text = if (displaySizeBytes > 0) {
+                    // r561：占用与张数同源（scope 过滤后），「约」字与回收站占用提醒同一立场。
+                    "$displayCount 张 · 约 ${com.liangqing.photos.ui.formatBytes(displaySizeBytes)}"
+                } else {
+                    "$displayCount 张"
+                },
                 color = secondaryTextColor,
                 fontSize = LqFont.Caption
             )
