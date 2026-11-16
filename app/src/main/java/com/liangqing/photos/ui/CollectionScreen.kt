@@ -653,144 +653,34 @@ fun CollectionScreen(
         // 顶栏与图集/系统相册页同一套：返回箭头 + 左对齐标题 + 计数，右侧宫格/列表切换。
         // 选择模式下顶栏切换成相册页同款（取消 | 已选 N 项 | 全选）——
         // 此前计数/全选/完成挤在底栏第一行，与相册页（计数在顶栏、底栏只有图标动作）两种形态。
-        if (selectionMode) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .height(56.dp)
-                    .padding(horizontal = PageInsets.TOP_BAR_HORIZONTAL),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = {
-                    selectionMode = false
-                    selected = emptySet()
-                }) {
-                    // r374（B9）：Rounded.Close path 两侧内缩 5dp，抵消后可见笔画与下方小字 20dp 对齐
-                    //（r307 只拍了非选择模式的 ArrowBack；本处经用户拍板同款处理）。
-                    Icon(
-                        Icons.Rounded.Close, "取消", tint = textColor,
-                        modifier = Modifier
-                            .size(24.dp)
-                            .offset(x = PageInsets.CLOSE_OFFSET)
-                    )
-                }
-                Text(
-                    "已选 ${selected.size} 项",
-                    color = textColor,
-                    fontSize = LqFont.Callout,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f)
-                )
-                TextButton(onClick = {
-                    selected = if (selected.size == shown.size && shown.isNotEmpty()) emptySet()
-                    else shown.mapTo(HashSet()) { it.id }
-                }) {
-                    Text(
-                        if (selected.isNotEmpty() && selected.size == shown.size) "取消全选" else "全选",
-                        color = LqColor.AccentBlue,
-                        fontSize = LqFont.Body,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-            }
-        } else {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .height(56.dp)
-                    // r307（用户改口「精确贴图标」+「顶部图标左右一致」+「连可见笔画也要严丝合缝」）：
-                    // 右端不取 8dp。右侧是 34dp ViewModeToggle、ModeIcon 只画 20×0.83=16.6dp，
-                    // 可见笔画距 34dp 盒边 8.7dp ⇒ end = 20 − 8.7 = 11.3dp，笔画右缘才落在 20dp。
-                    // 两端数值不同是**光学补偿**（左右按钮盒 48 vs 34），别为了「对称」改回 8。
-                    // 选择模式那个 Row 右侧是「全选」TextButton，不适用，仍用两端 8dp。
-                    .padding(
-                        start = PageInsets.TOP_BAR_HORIZONTAL,
-                        end = PageInsets.TOP_BAR_END_TOGGLE
-                    )
-                    // r294：点顶部固定区回最新（与手机图集页同款，宫格/列表 mode-aware）。
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) { scrollToIndex(0) },
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        Icons.AutoMirrored.Outlined.ArrowBack,
-                        "返回",
-                        tint = textColor,
-                        // r307 路线 A：Material ArrowBack 的 path 在 24dp viewport 里从 x=4 画到
-                        // x=20，可见笔画比 24dp 图标盒内缩 4dp。用 −4dp offset 正好抵消，
-                        // 让**可见笔画**（不是盒子）落在 20dp，与下方小字、右侧切换图标同线。
-                        // 箭头形状/大小/48dp 点击区一概不变，用户拍板范围只限这 5 页。
-                        modifier = Modifier
-                            .size(24.dp)
-                            .offset(x = PageInsets.ARROW_BACK_OFFSET)
-                    )
-                }
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        title,
-                        color = textColor,
-                        fontSize = LqFont.Title,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (entries.isNotEmpty()) {
-                        // r294：滚动时原位变蓝字显示「文件日期 YYYY年M月D日」，停止 1s 淡回计数；
-                        // 与手机图集页同一形态，只是不带地点（远端条目没有 EXIF GPS）。
-                        Text(
-                            topInfo ?: (if (shown.size == entries.size) "${entries.size} 项" else "筛出 ${shown.size} / 共 ${entries.size} 项"),
-                            color = if (topInfo != null) LqColor.AccentBlue else secondaryTextColor,
-                            fontSize = LqFont.Caption,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-                // r525（⑨全局搜索）：按文件名模糊搜当前清单。搜索中显示输入框行。
-                IconButton(onClick = {
-                    searchActive = !searchActive
-                    if (!searchActive) searchText = ""
-                }) {
-                    Icon(
-                        if (searchActive) Icons.Rounded.Close else Icons.Rounded.Search,
-                        contentDescription = if (searchActive) "关闭搜索" else "按文件名搜索",
-                        tint = textColor,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-                ViewModeToggle(mode, textColor) { mode = it }
-            }
-        }
-
-        // r525（⑨）：搜索输入框——只在 searchActive 时渲染；输入即筛（shown 链上
-        // name contains ignoreCase，与筛选 Dock 正交叠加）。
-        if (searchActive) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = PageInsets.CONTENT_HORIZONTAL, vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    Icons.Rounded.Search,
-                    contentDescription = null,
-                    tint = secondaryTextColor,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(Modifier.width(8.dp))
-                androidx.compose.material3.OutlinedTextField(
-                    value = searchText,
-                    onValueChange = { searchText = it },
-                    placeholder = { Text("按文件名搜索…", color = secondaryTextColor, fontSize = LqFont.Caption) },
-                    singleLine = true,
-                    textStyle = androidx.compose.ui.text.TextStyle(color = textColor, fontSize = LqFont.Body),
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
+        // r573c：顶栏+搜索行抽顶层（寄存器降压，块内不持状态）
+        CollectionTopBarArea(
+            selectionMode = selectionMode,
+            selectedCount = selected.size,
+            selectAllLabel = if (selected.isNotEmpty() && selected.size == shown.size) "取消全选" else "全选",
+            onExitSelection = {
+                selectionMode = false
+                selected = emptySet()
+            },
+            onToggleSelectAll = {
+                selected = if (selected.size == shown.size && shown.isNotEmpty()) emptySet()
+                else shown.mapTo(HashSet()) { it.id }
+            },
+            onBack = onBack,
+            title = title,
+            countLine = topInfo ?: (if (shown.size == entries.size) "${entries.size} 项" else "筛出 ${shown.size} / 共 ${entries.size} 项"),
+            hasEntries = entries.isNotEmpty(),
+            topInfo = topInfo,
+            mode = mode,
+            onViewModeChange = { mode = it },
+            searchActive = searchActive,
+            onSearchActiveChange = { searchActive = it },
+            searchText = searchText,
+            onSearchTextChange = { searchText = it },
+            scrollToTop = { scrollToIndex(0) },
+            textColor = textColor,
+            secondaryTextColor = secondaryTextColor
+        )
 
         // r308（用户报障「顶部小字右边没有和上面的图标对齐」）：r298 加的
         // `TextAlign.Justify` 对中文**根本没生效**（Compose 只拉伸词间空白，中文没空格）。
@@ -1144,3 +1034,164 @@ private fun FilterChipsRow(
  * 外壳只有一份，别再在这里长第二份。
  */
 
+
+// r573c：顶栏（选择/普通双态）+ 搜索输入行——从 CollectionScreen 抽顶层（寄存器降压）。
+// 状态写入全部改为回调；标签文案由调用点算好传入（块内不持状态）。
+@Composable
+private fun CollectionTopBarArea(
+    selectionMode: Boolean,
+    selectedCount: Int,
+    selectAllLabel: String,
+    onExitSelection: () -> Unit,
+    onToggleSelectAll: () -> Unit,
+    onBack: () -> Unit,
+    title: String,
+    countLine: String,
+    hasEntries: Boolean,
+    topInfo: String?,
+    mode: MediaViewMode,
+    onViewModeChange: (MediaViewMode) -> Unit,
+    searchActive: Boolean,
+    onSearchActiveChange: (Boolean) -> Unit,
+    searchText: String,
+    onSearchTextChange: (String) -> Unit,
+    scrollToTop: () -> Unit,
+    textColor: Color,
+    secondaryTextColor: Color,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier) {
+if (selectionMode) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(56.dp)
+            .padding(horizontal = PageInsets.TOP_BAR_HORIZONTAL),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        IconButton(onClick = onExitSelection) {
+            // r374（B9）：Rounded.Close path 两侧内缩 5dp，抵消后可见笔画与下方小字 20dp 对齐
+            //（r307 只拍了非选择模式的 ArrowBack；本处经用户拍板同款处理）。
+            Icon(
+                Icons.Rounded.Close, "取消", tint = textColor,
+                modifier = Modifier
+                    .size(24.dp)
+                    .offset(x = PageInsets.CLOSE_OFFSET)
+            )
+        }
+        Text(
+            "已选 $selectedCount 项",
+            color = textColor,
+            fontSize = LqFont.Callout,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.weight(1f)
+        )
+        TextButton(onClick = onToggleSelectAll) {
+            Text(
+                selectAllLabel,
+                color = LqColor.AccentBlue,
+                fontSize = LqFont.Body,
+                fontWeight = FontWeight.Medium
+            )
+        }
+    }
+} else {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(56.dp)
+            // r307（用户改口「精确贴图标」+「顶部图标左右一致」+「连可见笔画也要严丝合缝」）：
+            // 右端不取 8dp。右侧是 34dp ViewModeToggle、ModeIcon 只画 20×0.83=16.6dp，
+            // 可见笔画距 34dp 盒边 8.7dp ⇒ end = 20 − 8.7 = 11.3dp，笔画右缘才落在 20dp。
+            // 两端数值不同是**光学补偿**（左右按钮盒 48 vs 34），别为了「对称」改回 8。
+            // 选择模式那个 Row 右侧是「全选」TextButton，不适用，仍用两端 8dp。
+            .padding(
+                start = PageInsets.TOP_BAR_HORIZONTAL,
+                end = PageInsets.TOP_BAR_END_TOGGLE
+            )
+            // r294：点顶部固定区回最新（与手机图集页同款，宫格/列表 mode-aware）。
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null
+            ) { scrollToTop() },
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        IconButton(onClick = onBack) {
+            Icon(
+                Icons.AutoMirrored.Outlined.ArrowBack,
+                "返回",
+                tint = textColor,
+                // r307 路线 A：Material ArrowBack 的 path 在 24dp viewport 里从 x=4 画到
+                // x=20，可见笔画比 24dp 图标盒内缩 4dp。用 −4dp offset 正好抵消，
+                // 让**可见笔画**（不是盒子）落在 20dp，与下方小字、右侧切换图标同线。
+                // 箭头形状/大小/48dp 点击区一概不变，用户拍板范围只限这 5 页。
+                modifier = Modifier
+                    .size(24.dp)
+                    .offset(x = PageInsets.ARROW_BACK_OFFSET)
+            )
+        }
+        Column(Modifier.weight(1f)) {
+            Text(
+                title,
+                color = textColor,
+                fontSize = LqFont.Title,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (hasEntries) {
+                // r294：滚动时原位变蓝字显示「文件日期 YYYY年M月D日」，停止 1s 淡回计数；
+                // 与手机图集页同一形态，只是不带地点（远端条目没有 EXIF GPS）。
+                Text(
+                    countLine,
+                    color = if (topInfo != null) LqColor.AccentBlue else secondaryTextColor,
+                    fontSize = LqFont.Caption,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        // r525（⑨全局搜索）：按文件名模糊搜当前清单。搜索中显示输入框行。
+        IconButton(onClick = {
+            onSearchActiveChange(!searchActive)
+            if (!searchActive) onSearchTextChange("")
+        }) {
+            Icon(
+                if (searchActive) Icons.Rounded.Close else Icons.Rounded.Search,
+                contentDescription = if (searchActive) "关闭搜索" else "按文件名搜索",
+                tint = textColor,
+                modifier = Modifier.size(22.dp)
+            )
+        }
+        ViewModeToggle(mode, textColor) { onViewModeChange(it) }
+    }
+}
+
+// r525（⑨）：搜索输入框——只在 searchActive 时渲染；输入即筛（shown 链上
+// name contains ignoreCase，与筛选 Dock 正交叠加）。
+if (searchActive) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = PageInsets.CONTENT_HORIZONTAL, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            Icons.Rounded.Search,
+            contentDescription = null,
+            tint = secondaryTextColor,
+            modifier = Modifier.size(18.dp)
+        )
+        Spacer(Modifier.width(8.dp))
+        androidx.compose.material3.OutlinedTextField(
+            value = searchText,
+            onValueChange = { onSearchTextChange(it) },
+            placeholder = { Text("按文件名搜索…", color = secondaryTextColor, fontSize = LqFont.Caption) },
+            singleLine = true,
+            textStyle = androidx.compose.ui.text.TextStyle(color = textColor, fontSize = LqFont.Body),
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+    }
+}

@@ -351,108 +351,15 @@ fun DuplicateListScreen(
                 }
             }
 
-            // r243 顶部细条：不占图片高度、显示真实进度、算完自动隐藏。
-            if (backfill.running && !HashBackfillPolicy.isComplete(backfill.done, backfill.total)) {
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .background(colors.topBar)
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
-                ) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = HashBackfillPolicy.progressText(backfill.done, backfill.total),
-                            color = colors.secondaryText,
-                            fontSize = LqFont.Caption,
-                            maxLines = 1,
-                            modifier = Modifier.weight(1f)
-                        )
-                        if (!notifyGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            Text(
-                                text = "开启通知",
-                                color = accentColor,
-                                fontSize = LqFont.Caption,
-                                modifier = Modifier
-                                    .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null
-                                    ) { notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS) }
-                                    .padding(start = 8.dp)
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(5.dp))
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(3.dp)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(colors.divider)
-                    ) {
-                        Box(
-                            Modifier
-                                .fillMaxWidth(
-                                    HashBackfillPolicy.progress(backfill.done, backfill.total)
-                                        .coerceAtLeast(0.001f)
-                                )
-                                .height(3.dp)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(accentColor)
-                        )
-                    }
-                }
-            }
-
-
-            // r264：补算没在跑、但上一轮有指纹算不出来时，把结果和原因摊在这一行。
-            // 之前这种状态完全安静：整库指纹失败与「确实没有相似照片」看起来一模一样。
-            // r497：failed > 0 时补一句固定注解——算不出的文件（真机实锤 3 张是 MP4 伪装 jpg 的
-            // 微信「实况图」）**已经自动排除在重复比对之外**，点「重新补算」也不会让这行消失，
-            // 消除「重算了还是 3 张」的困惑（真机 logcat：dHash failed Cannot open input stream）。
-            val outcome = HashBackfillPolicy.outcomeText(
-                backfill.computed,
-                backfill.failed
+            // r573c：补算横幅+结果行抽顶层（寄存器降压，块内不持状态）
+            HashBackfillBanners(
+                backfill = backfill,
+                notifyGranted = notifyGranted,
+                onRequestNotify = { notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS) },
+                onRetry = { retryHashBackfill() },
+                colors = colors,
+                accentColor = accentColor
             )
-            if (!backfill.running && outcome.isNotBlank()) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .background(colors.topBar)
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            text = outcome,
-                            color = colors.secondaryText,
-                            fontSize = LqFont.Caption,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        // r497：算不出的文件**已经自动排除在重复比对之外**（重复比对比对的
-                        // 是有指纹的照片），且这类文件（真机实锤=MP4 伪装 jpg 的微信实况图）
-                        // 重算永远失败——固定注解说清这两件事，消除「点了重算还是 3 张」的困惑。
-                        Text(
-                            text = "这些文件无法识别指纹（可能是视频或已损坏），已自动排除在比对之外",
-                            color = colors.secondaryText.copy(alpha = 0.7f),
-                            fontSize = LqFont.Micro,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    Text(
-                        text = "重新补算",
-                        color = accentColor,
-                        fontSize = LqFont.Caption,
-                        modifier = Modifier
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null
-                            ) { retryHashBackfill() }
-                            .padding(start = 8.dp)
-                    )
-                }
-            }
 
             when {
                 groups == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -1175,5 +1082,123 @@ private fun EmptyState(
                 fontSize = LqFont.Caption
             )
         }
+    }
+}
+
+// r573c：指纹补算横幅（r243）+ 结果行（r264/r497）——从 DuplicateListScreen 抽顶层（寄存器降压）。
+@Composable
+private fun HashBackfillBanners(
+    backfill: HashBackfillProgress.Snapshot,
+    notifyGranted: Boolean,
+    onRequestNotify: () -> Unit,
+    onRetry: () -> Unit,
+    colors: PairColors,
+    accentColor: Color
+) {
+    // r573c：单发射源约束（compose-rules MultipleEmitters）——包一层 Column，
+    // 两条横幅不使用父级 weight/Scope 特性，bounds 与抽前一致。
+    Column {
+// r243 顶部细条：不占图片高度、显示真实进度、算完自动隐藏。
+if (backfill.running && !HashBackfillPolicy.isComplete(backfill.done, backfill.total)) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(colors.topBar)
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = HashBackfillPolicy.progressText(backfill.done, backfill.total),
+                color = colors.secondaryText,
+                fontSize = LqFont.Caption,
+                maxLines = 1,
+                modifier = Modifier.weight(1f)
+            )
+            if (!notifyGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                Text(
+                    text = "开启通知",
+                    color = accentColor,
+                    fontSize = LqFont.Caption,
+                    modifier = Modifier
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null
+                        ) { onRequestNotify() }
+                        .padding(start = 8.dp)
+                )
+            }
+        }
+        Spacer(Modifier.height(5.dp))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(3.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(colors.divider)
+        ) {
+            Box(
+                Modifier
+                    .fillMaxWidth(
+                        HashBackfillPolicy.progress(backfill.done, backfill.total)
+                            .coerceAtLeast(0.001f)
+                    )
+                    .height(3.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(accentColor)
+            )
+        }
+    }
+}
+
+
+// r264：补算没在跑、但上一轮有指纹算不出来时，把结果和原因摊在这一行。
+// 之前这种状态完全安静：整库指纹失败与「确实没有相似照片」看起来一模一样。
+// r497：failed > 0 时补一句固定注解——算不出的文件（真机实锤 3 张是 MP4 伪装 jpg 的
+// 微信「实况图」）**已经自动排除在重复比对之外**，点「重新补算」也不会让这行消失，
+// 消除「重算了还是 3 张」的困惑（真机 logcat：dHash failed Cannot open input stream）。
+val outcome = HashBackfillPolicy.outcomeText(
+    backfill.computed,
+    backfill.failed
+)
+if (!backfill.running && outcome.isNotBlank()) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(colors.topBar)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = outcome,
+                color = colors.secondaryText,
+                fontSize = LqFont.Caption,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            // r497：算不出的文件**已经自动排除在重复比对之外**（重复比对比对的
+            // 是有指纹的照片），且这类文件（真机实锤=MP4 伪装 jpg 的微信实况图）
+            // 重算永远失败——固定注解说清这两件事，消除「点了重算还是 3 张」的困惑。
+            Text(
+                text = "这些文件无法识别指纹（可能是视频或已损坏），已自动排除在比对之外",
+                color = colors.secondaryText.copy(alpha = 0.7f),
+                fontSize = LqFont.Micro,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Text(
+            text = "重新补算",
+            color = accentColor,
+            fontSize = LqFont.Caption,
+            modifier = Modifier
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null
+                ) { onRetry() }
+                .padding(start = 8.dp)
+        )
+    }
+}
     }
 }
