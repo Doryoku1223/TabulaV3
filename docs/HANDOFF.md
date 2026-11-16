@@ -11,7 +11,7 @@
 | 项 | 值 |
 |---|---|
 | 版本 | **420 / 0.55.72-liangqing**（aapt2 实测） |
-| HEAD | `6d7739e`（r566 收藏刀二）+ docs；下轮 `git log -1` 现取 |
+| HEAD | `2570598`（r569 收藏页 golden）+ docs；下轮 `git log -1` 现取 |
 | GATE | 全绿：`testDebugUnitTest` + `assembleDebug` + `:app:detekt`（baseline 127，只拦新增）+ `lintDebug` **0 Error**——r560/r561/r562 各轮改动后均复跑绿（r561 中途红一次 ComposableParamOrder，已销账） |
 | dex 红线 | PASS，最高 **232** `AlbumViewScreenKt`；`DeckScreenKt` 218、`CollectionScreenKt` 220（上限 255） |
 | 出货包 | `两清-r566-收藏浏览页-0.55.72.apk`；r558/415、r560–r565 已被取代 |
