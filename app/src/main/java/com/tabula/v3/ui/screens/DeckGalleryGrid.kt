@@ -273,166 +273,37 @@ internal fun AlbumsGridContent(
         // 模糊折射（iOS 27 N8）。可读性磨砂底跟强度滑块（glassLegibilityColor）。
         // 玻璃面铺在 Box 底层（matchParentSize），标题/按钮 Column 浮其上。
         // 非玻璃主题 / 无采样层维持实色（原「纯色背景」路径保留）。
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .background(
-                    if (liquidGlassOn && backdropLayer != null) androidx.compose.ui.graphics.Color.Transparent
-                    else backgroundColor
-                )
-                .onSizeChanged { size ->
-                    topBarHeight = with(density) { size.height.toDp() }
-                },
-            contentAlignment = Alignment.TopCenter
-        ) {
-            if (liquidGlassOn && backdropLayer != null) {
-                val tokens = com.tabula.v3.ui.components.glassDockTokens(glassIntensity, isDarkTheme)
-                com.tabula.v3.ui.components.liquidglass.BackdropGlassSurface(
-                    layer = backdropLayer,
-                    modifier = Modifier.matchParentSize(),
-                    shape = androidx.compose.ui.graphics.RectangleShape,
-                    blurRadius = tokens.blurRadiusDp.dp,
-                    tint = androidx.compose.ui.graphics.Color.White.copy(alpha = tokens.tintAlpha),
-                    legibilityColor = com.tabula.v3.ui.components.glassLegibilityColor(glassIntensity, isDarkTheme),
-                    highlightBrush = androidx.compose.ui.graphics.Brush.verticalGradient(
-                        colors = listOf(
-                            androidx.compose.ui.graphics.Color.White.copy(alpha = tokens.highlightTopAlpha),
-                            androidx.compose.ui.graphics.Color.White.copy(alpha = if (isDarkTheme) 0.02f else 0.08f)
-                        )
-                    ),
-                    borderColor = androidx.compose.ui.graphics.Color.White.copy(alpha = tokens.brightEdgeAlpha),
-                    borderWidth = 0.8.dp,
-                    darkEdgeColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = tokens.darkEdgeAlpha),
-                    darkEdgeWidth = 1.8.dp
-                ) {}
-            }
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(bottom = 8.dp)
-            ) {
-                // 顶部栏内容 - r379：横向 padding 下放到两个分支，因为正常模式与选择模式
-                // 末尾构件不同（44dp chip vs TextButton），光学补偿量也不同。
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 12.dp)
-                ) {
-                    if (isSelectionMode) {
-                        // ========== 多选模式顶部栏 ==========
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(
-                                    start = PageInsets.TOP_BAR_HORIZONTAL,
-                                    end = PageInsets.TOP_BAR_END_SELECTION
-                                ),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            // 左侧关闭按钮
-                            IconButton(
-                                onClick = {
-                                    HapticFeedback.lightTap(context)
-                                    isSelectionMode = false
-                                    selectedAlbumIds = emptySet()
-                                }
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Close,
-                                    contentDescription = "退出选择",
-                                    tint = textColor,
-                                    modifier = Modifier
-                                        .size(24.dp)
-                                        .offset(x = PageInsets.CLOSE_OFFSET)
-                                )
-                            }
-
-                            // 中间标题 - 使用 weight 避免重叠
-                            Text(
-                                text = "共 ${selectableIds.size} 图集 · 已选 ${selectedAlbumIds.size}",
-                                color = textColor,
-                                fontSize = LqFont.Callout,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(horizontal = 8.dp),
-                                textAlign = TextAlign.Center
-                            )
-
-                            // 右侧按钮组
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                // 全选/取消全选
-                                val allSelected = selectableIds.isNotEmpty() && selectedAlbumIds.containsAll(selectableIds)
-                                TextButton(
-                                    onClick = {
-                                        HapticFeedback.lightTap(context)
-                                        selectedAlbumIds = selectAllOrClear(selectableIds.toList(), selectedAlbumIds)
-                                    }
-                                ) {
-                                    Text(
-                                        text = if (allSelected) "取消" else "全选",
-                                        color = LqColor.AccentBlue,
-                                        fontSize = LqFont.Body,
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                }
-                                // 操作按钮
-                                TextButton(
-                                    onClick = {
-                                        HapticFeedback.lightTap(context)
-                                        showBulkActionDialog = true
-                                    },
-                                    enabled = selectedAlbumIds.isNotEmpty()
-                                ) {
-                                    Text(
-                                        text = "操作",
-                                        color = if (selectedAlbumIds.isNotEmpty()) LqColor.AccentBlue else LqColor.secondaryText(),
-                                        fontSize = LqFont.Body,
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                }
-                            }
-                        }
-                    } else {
-                        // ========== 正常模式顶部栏 ==========
-                        // 标题（与底部切换器的「图库」同名：一个页面只有一个名字）
-                        Text(
-                            text = "图库",
-                            color = textColor,
-                            fontSize = LqFont.Display,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier
-                                .align(Alignment.CenterStart)
-                                .padding(start = PageInsets.CONTENT_HORIZONTAL)
-                                .offset(x = PageInsets.GALLERY_TITLE_OFFSET)
-                        )
-                        
-                        // r573：按钮组抽顶层（寄存器降压）
-                        GalleryTopActions(
-                            hasHiddenAlbums = hasHiddenAlbums,
-                            showHiddenAlbums = showHiddenAlbums,
-                            onToggleShowHidden = onToggleShowHidden,
-                            pendingCleanupCount = pendingCleanupCount,
-                            onCleanupSourceImages = onCleanupSourceImages,
-                            onSearchClick = onSearchClick,
-                            onSettingsClick = onSettingsClick,
-                            backdropLayer = backdropLayer,
-                            modifier = Modifier
-                                .align(Alignment.CenterEnd)
-                                .padding(end = PageInsets.TOP_BAR_END_ACTION)
-                        )
-                    }
-                }
-            }
-        }
+        // r579：顶栏抽顶层（寄存器降压，块内不持状态）
+        GalleryTopBar(
+            liquidGlassOn = liquidGlassOn,
+            backdropLayer = backdropLayer,
+            glassIntensity = glassIntensity,
+            isDarkTheme = isDarkTheme,
+            backgroundColor = backgroundColor,
+            density = density,
+            isSelectionMode = isSelectionMode,
+            selectableCount = selectableIds.size,
+            selectedCount = selectedAlbumIds.size,
+            allSelectedNow = selectableIds.isNotEmpty() && selectedAlbumIds.containsAll(selectableIds),
+            onExitSelection = {
+                isSelectionMode = false
+                selectedAlbumIds = emptySet()
+            },
+            onToggleSelectAll = {
+                selectedAlbumIds = selectAllOrClear(selectableIds.toList(), selectedAlbumIds)
+            },
+            onOpenBulkActions = { showBulkActionDialog = true },
+            hasHiddenAlbums = hasHiddenAlbums,
+            showHiddenAlbums = showHiddenAlbums,
+            onToggleShowHidden = onToggleShowHidden,
+            pendingCleanupCount = pendingCleanupCount,
+            onCleanupSourceImages = onCleanupSourceImages,
+            onSearchClick = onSearchClick,
+            onSettingsClick = onSettingsClick,
+            textColor = textColor,
+            onTopBarHeightChange = { topBarHeight = it },
+            modifier = Modifier.align(Alignment.TopCenter)
+        )
     }
     
     // 新建图集对话框
@@ -732,5 +603,194 @@ Row(
         iconColor = buttonIconColor,
         backdropLayer = backdropLayer
     )
+}
+}
+
+// r579：图库顶栏（玻璃面 + 标题/双态行）——从 AlbumsGridContent 抽顶层（寄存器降压）。
+// 块内不持状态：选择/批量/高度回写全走回调；align 由调用点 modifier 传入。
+@Composable
+private fun GalleryTopBar(
+    liquidGlassOn: Boolean,
+    backdropLayer: androidx.compose.ui.graphics.layer.GraphicsLayer?,
+    glassIntensity: Float,
+    isDarkTheme: Boolean,
+    backgroundColor: Color,
+    density: androidx.compose.ui.unit.Density,
+    onTopBarHeightChange: (androidx.compose.ui.unit.Dp) -> Unit,
+    isSelectionMode: Boolean,
+    selectableCount: Int,
+    selectedCount: Int,
+    allSelectedNow: Boolean,
+    onExitSelection: () -> Unit,
+    onToggleSelectAll: () -> Unit,
+    onOpenBulkActions: () -> Unit,
+    hasHiddenAlbums: Boolean,
+    showHiddenAlbums: Boolean,
+    onToggleShowHidden: () -> Unit,
+    pendingCleanupCount: Int,
+    onCleanupSourceImages: () -> Unit,
+    onSearchClick: () -> Unit,
+    onSettingsClick: () -> Unit,
+    textColor: Color,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+Box(
+modifier = modifier
+.fillMaxWidth()
+.background(
+if (liquidGlassOn && backdropLayer != null) androidx.compose.ui.graphics.Color.Transparent
+else backgroundColor
+)
+.onSizeChanged { size ->
+onTopBarHeightChange(with(density) { size.height.toDp() })
+},
+contentAlignment = Alignment.TopCenter
+) {
+    if (liquidGlassOn && backdropLayer != null) {
+        val tokens = com.tabula.v3.ui.components.glassDockTokens(glassIntensity, isDarkTheme)
+        com.tabula.v3.ui.components.liquidglass.BackdropGlassSurface(
+            layer = backdropLayer,
+            modifier = Modifier.matchParentSize(),
+            shape = androidx.compose.ui.graphics.RectangleShape,
+            blurRadius = tokens.blurRadiusDp.dp,
+            tint = androidx.compose.ui.graphics.Color.White.copy(alpha = tokens.tintAlpha),
+            legibilityColor = com.tabula.v3.ui.components.glassLegibilityColor(glassIntensity, isDarkTheme),
+            highlightBrush = androidx.compose.ui.graphics.Brush.verticalGradient(
+                colors = listOf(
+                    androidx.compose.ui.graphics.Color.White.copy(alpha = tokens.highlightTopAlpha),
+                    androidx.compose.ui.graphics.Color.White.copy(alpha = if (isDarkTheme) 0.02f else 0.08f)
+                )
+            ),
+            borderColor = androidx.compose.ui.graphics.Color.White.copy(alpha = tokens.brightEdgeAlpha),
+            borderWidth = 0.8.dp,
+            darkEdgeColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = tokens.darkEdgeAlpha),
+            darkEdgeWidth = 1.8.dp
+        ) {}
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .padding(bottom = 8.dp)
+    ) {
+        // 顶部栏内容 - r379：横向 padding 下放到两个分支，因为正常模式与选择模式
+        // 末尾构件不同（44dp chip vs TextButton），光学补偿量也不同。
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 12.dp)
+        ) {
+            if (isSelectionMode) {
+                // ========== 多选模式顶部栏 ==========
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            start = PageInsets.TOP_BAR_HORIZONTAL,
+                            end = PageInsets.TOP_BAR_END_SELECTION
+                        ),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    // 左侧关闭按钮
+IconButton(
+onClick = {
+HapticFeedback.lightTap(context)
+onExitSelection()
+}
+) {
+                        Icon(
+                            imageVector = Icons.Outlined.Close,
+                            contentDescription = "退出选择",
+                            tint = textColor,
+                            modifier = Modifier
+                                .size(24.dp)
+                                .offset(x = PageInsets.CLOSE_OFFSET)
+                        )
+                    }
+
+                    // 中间标题 - 使用 weight 避免重叠
+                    Text(
+                        text = "共 $selectableCount 图集 · 已选 $selectedCount",
+                        color = textColor,
+                        fontSize = LqFont.Callout,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(horizontal = 8.dp),
+                        textAlign = TextAlign.Center
+                    )
+
+                    // 右侧按钮组
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        // 全选/取消全选
+val allSelected = allSelectedNow
+TextButton(
+onClick = {
+HapticFeedback.lightTap(context)
+onToggleSelectAll()
+}
+) {
+                            Text(
+                                text = if (allSelected) "取消" else "全选",
+                                color = LqColor.AccentBlue,
+                                fontSize = LqFont.Body,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                        // 操作按钮
+TextButton(
+onClick = {
+HapticFeedback.lightTap(context)
+onOpenBulkActions()
+},
+enabled = selectedCount > 0
+) {
+                            Text(
+                                text = "操作",
+                                color = if (selectedCount > 0) LqColor.AccentBlue else LqColor.secondaryText(),
+                                fontSize = LqFont.Body,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+                }
+            } else {
+                // ========== 正常模式顶部栏 ==========
+                // 标题（与底部切换器的「图库」同名：一个页面只有一个名字）
+                Text(
+                    text = "图库",
+                    color = textColor,
+                    fontSize = LqFont.Display,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .padding(start = PageInsets.CONTENT_HORIZONTAL)
+                        .offset(x = PageInsets.GALLERY_TITLE_OFFSET)
+                )
+                
+                // r573：按钮组抽顶层（寄存器降压）
+                GalleryTopActions(
+                    hasHiddenAlbums = hasHiddenAlbums,
+                    showHiddenAlbums = showHiddenAlbums,
+                    onToggleShowHidden = onToggleShowHidden,
+                    pendingCleanupCount = pendingCleanupCount,
+                    onCleanupSourceImages = onCleanupSourceImages,
+                    onSearchClick = onSearchClick,
+                    onSettingsClick = onSettingsClick,
+                    backdropLayer = backdropLayer,
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .padding(end = PageInsets.TOP_BAR_END_ACTION)
+                )
+            }
+        }
+    }
 }
 }
