@@ -1130,6 +1130,16 @@ class AppPreferences(context: Context) {
         get() = prefs.getString(KEY_BROWSE_SORT, "TIME_NEWEST") ?: "TIME_NEWEST"
         set(value) = prefs.edit().putString(KEY_BROWSE_SORT, value).apply()
 
+    // ==================== 收藏（r565 收藏夹第一刀） ====================
+
+    /**
+     * 用户手选的收藏照片（MediaStore _ID 字符串集）。StringSet 足够——收藏是人为
+     * curated 的量级（几十~几百），「几千条逐条写卡」的教训（见清理记录那条）不适用于这里。
+     */
+    var favoriteImageIds: Set<String>
+        get() = prefs.getStringSet(KEY_FAVORITE_IMAGE_IDS, emptySet())?.toSet() ?: emptySet()
+        set(value) = prefs.edit().putStringSet(KEY_FAVORITE_IMAGE_IDS, value).apply()
+
     // ==================== NAS 瓦片封面成功记忆（r505 图库优化①） ====================
     //
     // 候选链串行退让（每条 6-12s 超时）是瓦片灰格几十秒的根因；把**上次真正取到图的
@@ -1277,6 +1287,9 @@ class AppPreferences(context: Context) {
         // r362：§0.4 #10 克制版周提醒（默认关；有疑似重复才提醒；一周最多一条）。
         private const val KEY_WEEKLY_REMINDER_ENABLED = "weekly_reminder_enabled"
         private const val KEY_WEEKLY_LAST_NOTIFIED_WEEK = "weekly_last_notified_week"
+
+        // r565（收藏夹第一刀）：用户手选的收藏照片。
+        private const val KEY_FAVORITE_IMAGE_IDS = "favorite_image_ids"
 
         const val DEFAULT_BATCH_SIZE = 15
         const val DEFAULT_TAGS_PER_ROW = 7

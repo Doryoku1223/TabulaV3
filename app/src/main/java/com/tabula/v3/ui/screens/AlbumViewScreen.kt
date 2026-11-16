@@ -234,6 +234,10 @@ fun AlbumViewScreen(
     // 状态
     var editingAlbum by remember { mutableStateOf<Album?>(null) }
     var viewerState by remember { mutableStateOf<SwipeableViewerState?>(null) }
+    // r565（收藏夹第一刀）：收藏集状态包一层 mutableStateOf——SharedPreferences 不可观察，
+    // 心形胶囊要靠这个状态重组变实/变空。持久化读写都走 favPrefs。
+    val favPrefs = com.tabula.v3.data.preferences.rememberAppPreferences()
+    var favoriteIds by remember { mutableStateOf(favPrefs.favoriteImageIds) }
     // r231：查看器单张的系统分享（这里只到覆盖层，网格/批量那条在 AlbumContentView 里）。
     val shareViewer = rememberShareLauncher()
     var albumImages by remember { mutableStateOf<List<ImageFile>>(emptyList()) }
@@ -450,6 +454,14 @@ fun AlbumViewScreen(
                 motionSoundVolume = motionSoundVolume,
                 // r231：查看器单张分享（本地张）。
                 onShare = { image -> shareViewer(listOf(ShareIntents.targetOf(image))) },
+                // r565：收藏切换——写偏好+更新状态两步，心形随 favoriteIds 重组。
+                isFavorite = { image -> image.id.toString() in favoriteIds },
+                onToggleFavorite = { image ->
+                    val id = image.id.toString()
+                    val next = if (id in favoriteIds) favoriteIds - id else favoriteIds + id
+                    favPrefs.favoriteImageIds = next
+                    favoriteIds = next
+                },
                 // r179 牌堆同款手势：上滑软删（与多选删除同一链路），下滑归类（复用复制到图集）。
                 onDeleteImage = { image ->
                     // r309：除了下面的 viewerState，也要同步摘掉宫格 albumImages，

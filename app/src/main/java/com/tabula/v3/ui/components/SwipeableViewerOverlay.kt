@@ -43,6 +43,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -196,6 +198,14 @@ fun SwipeableViewerOverlay(
      */
     onDeleteEntry: ((RemoteViewerEntry) -> Unit)? = null,
     onClassifyEntry: ((RemoteViewerEntry) -> Unit)? = null,
+    /**
+     * r565（收藏夹第一刀）：收藏切换（opt-in，与 onShare 同一模式）。传了就在底部动作行
+     * 多一枚心形胶囊（与分享/信息胶囊同排，加宽不加高——见 ViewerActionPill 的注释）；
+     * 收藏状态由调用方持有（AppPreferences.favoriteImageIds），组件只读回调不存状态。
+     * 只对本地页给值——远端条目没有 ImageFile，收藏键也不该跨设备猜。
+     */
+    isFavorite: ((ImageFile) -> Boolean)? = null,
+    onToggleFavorite: ((ImageFile) -> Unit)? = null,
     /**
      * r304：上下滑提示条的文案 / 配色 / 图标。默认沿用本机页老观感（移入回收站 / 归类到图集）；
      * 远端三页传 [ViewerSwipeHints.NasQuarantine] 或 [ViewerSwipeHints.Quarantine]。
@@ -852,7 +862,11 @@ fun SwipeableViewerOverlay(
         val shareLocal = currentImage?.takeIf { onShare != null && !pageIsVideo }
         val shareRemote = currentRemote?.takeIf { onShareEntry != null && it.localUri != null && !pageIsVideo }
         val canShare = shareLocal != null || shareRemote != null
-        if (!isExiting && readyForDismiss && (actions != null || showInfoPill || canShare)) {
+        // r565：当前页能不能收藏（与分享同一门槛：本地张、非视频页）。
+        val favLocal = currentImage?.takeIf { onToggleFavorite != null && !pageIsVideo }
+        // r565：底部动作行要不要渲染（拆命名 val——ComplexCondition 阈值 6，凑到 7 会红）。
+        val showBottomRow = actions != null || showInfoPill || canShare || favLocal != null
+        if (!isExiting && readyForDismiss && showBottomRow) {
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -863,13 +877,13 @@ fun SwipeableViewerOverlay(
             ) {
                 if (actions != null && currentImage != null) {
                     actions(currentImage)
-                    if (showInfoPill || canShare) Spacer(Modifier.height(12.dp))
+                    if (showInfoPill || canShare || favLocal != null) Spacer(Modifier.height(12.dp))
                 }
                 // r236：分享与信息胶囊同一行、同一套外壳。
                 // r231 那版用的是动作槽那种 28dp 大按钮，叠在动作槽之上，底部变成三层
                 // （分享 / 还原·彻底删除 / 信息胶囊）；而画面框只有容器高度的 90%，
                 // 多出来的一行直接压住照片下缘 —— 用户报的「底部菜单栏排版有问题」就是这个。
-                if (showInfoPill || canShare) {
+                if (showInfoPill || canShare || favLocal != null) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -879,6 +893,17 @@ fun SwipeableViewerOverlay(
                                 info = info,
                                 expanded = infoExpanded,
                                 onToggle = { infoExpanded = !infoExpanded }
+                            )
+                        }
+                        if (favLocal != null) {
+                            // r565：心形=收藏切换。实心=已收藏、描边=未收藏，一眼可读；
+                            // 无障碍名随状态切换，TalkBack 不会念成恒「收藏」。
+                            val fav = isFavorite?.invoke(favLocal) == true
+                            ViewerActionPill(
+                                icon = if (fav) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                                backdropLayer = if (pagerOnVideo) null else viewerLayer,
+                                contentDescription = if (fav) "取消收藏" else "收藏",
+                                onClick = { onToggleFavorite?.invoke(favLocal) }
                             )
                         }
                         if (canShare) {
