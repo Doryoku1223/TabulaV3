@@ -29,6 +29,8 @@
 | 原 P0「相册内搜索文字优先」 | **无需再做**——核实 r558 已做（AlbumViewScreen:583 三档排序与 PhotoSearchRanking 同口径，用户已拍板） | 夜班侦察时发现队列条目已被 workbuddy 消化 |
 | 对标调研结论 | 本 App 已覆盖查重/清理/NAS/搜索主干；**存储占用分析两刀已做**（r561 图集行占用 + r562 月份下钻年/月容量，MonthDrillAggTest 3 条护栏）；剩余候选：**①收藏夹/星标**（Fossify 标配，改动中）②**去年今天回忆条**（改动中）。夜班后续轮按此推进，实施前先做小做稳 | 对标来源：FossifyOrg/Gallery、google-photos-alternative topic、find-duplicate-photos topic |
 | **r561**：GATE 中途红一次（ComposableParamOrder） | **修正后复跑全绿，无带红 commit** | displaySizeBytes 带默认值插在无默认参中间——compose-rules 报错；挪到 onClick 前（trailing lambda 教训的正用例）。规则照旧生效：红=停链条不 commit |
+| **r564**：夜班 diff 自查（7bde2ab..4b6af2f 四轮） | **代码全干净，1 个观感观察项** | ①月格「N 张 · 约 X」首行变长，Micro 字号下可能换行溢出格子（真机目视确认；兜底方案=月格容量改短格式或 maxLines）②sizeByBucket/scope 依赖链经 scopedImages 传递安全③MonthDrillAggTest 断言复核无误 |
+| **r564**：收藏夹可行性侦察 | **可行，分两刀** | 持久化走 AppPreferences（StringSet，用户手选量级小不怕 putStringSet 慢的坑——那是指几千条清理记录的场景）；切换按钮挂 SwipeableViewerOverlay 既有 `actions` 底部动作槽（回收站还原/彻底删除同款，签名已有 opt-in 模式先例）；浏览入口最后做。r565=持久化+查看器心形+单测；r566=收藏浏览入口 |
 
 ### 二、本会话（r541–r558）干了什么
 
