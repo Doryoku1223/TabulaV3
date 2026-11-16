@@ -483,6 +483,16 @@ fun TabulaApp(
     val recycledKeys = remember(deletedImages) {
         com.liangqing.photos.recycle.RecycleVisibility.keysOf(deletedImages)
     }
+    // r544：截图文字索引——冷启动后每进程补一批（默认 40 张），不阻塞界面。
+    // 图集页进入时也会补一次（那边有 context 和当前图集），这里保证「没进过图集也能用搜索」。
+    var ocrIndexKicked by remember { mutableStateOf(false) }
+    LaunchedEffect(allImages) {
+        if (!ocrIndexKicked && allImages.isNotEmpty()) {
+            ocrIndexKicked = true
+            runCatching { com.liangqing.photos.ocr.OcrIndexer.indexPending(context, allImages) }
+        }
+    }
+
     val visibleImages = remember(allImages, recycledKeys) {
         com.liangqing.photos.recycle.RecycleVisibility.hide(allImages, recycledKeys)
     }

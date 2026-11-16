@@ -17,6 +17,8 @@ ksp = "2.3.0"
 work = "2.9.1"
 # r543：JVM 截图回归（Robolectric NATIVE 渲染），只进测试，不进 APK
 roborazzi = "1.32.2"
+# r544：截图文字搜索（中文 OCR，bundled 模型不依赖 GMS）
+mlkitTextChinese = "16.0.1"
 
 [libraries]
 androidx-exifinterface = { group = "androidx.exifinterface", name = "exifinterface", version.ref = "exifinterface" }
@@ -63,6 +65,9 @@ roborazzi-compose = { group = "io.github.takahirom.roborazzi", name = "roborazzi
 roborazzi-junit-rule = { group = "io.github.takahirom.roborazzi", name = "roborazzi-junit-rule", version.ref = "roborazzi" }
 androidx-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
 androidx-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-manifest" }
+
+# r544 OCR（bundled 中文模型，离线可用、不依赖 Google Play 服务）
+mlkit-text-recognition-chinese = { group = "com.google.mlkit", name = "text-recognition-chinese", version.ref = "mlkitTextChinese" }
 
 # OkHttp - WebDAV transport for the NAS mirror (PROPFIND / MOVE / MKCOL)
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }

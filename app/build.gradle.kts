@@ -30,10 +30,17 @@ android {
         applicationId = "com.liangqing.photos"
         minSdk = 31
         targetSdk = 36
-        versionCode = 398
-        versionName = "0.55.50-liangqing"
+        versionCode = 399
+        versionName = "0.55.51-liangqing"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // r544：只打 64 位（arm64 真机 + x86_64 模拟器）。
+        // 起因：ML Kit 中文 OCR 的 native 库按 ABI 各带一份，四个 ABI 全打会让包从 70MB 涨到 117MB；
+        // 砍掉 armeabi-v7a / x86 后回到可接受区间。32 位设备从此装不了（本项目只服务自己的手机）。
+        ndk {
+            abiFilters += listOf("arm64-v8a", "x86_64")
+        }
 
         ksp {
             arg("room.schemaLocation", "$projectDir/schemas")
@@ -130,6 +137,10 @@ dependencies {
     implementation(libs.room.runtime)
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)
+
+    // r544：截图文字搜索（中文 OCR）。bundled 模型 = 离线可用、不依赖 GMS，
+    // 代价是 APK 变大（模型随包）。
+    implementation(libs.mlkit.text.recognition.chinese)
 
     // r200 ④ 后台周期扫描（只读 PROPFIND，绝不执行删除）
     implementation(libs.androidx.work.runtime.ktx)

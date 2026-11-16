@@ -8555,3 +8555,14 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **产物**：`docs/SCREENSHOT-TESTS.md`（怎么 record/compare、新增 golden 的写法、三条边界：别整页渲染、固定 qualifiers、动态内容钉死）。
 - **护栏**：GATE **1112/0/0/8**（新增 1 条截图冒烟）；lint 0 Error；dex 不变。
 - **边界（写进文档）**：JVM 截的是 Compose 栅格化结果，`RenderEffect`/AGSL 折射、Genie 动画、HDR 这些走硬件管线的效果**截不出来**——玻璃质感仍要真机看。
+
+## 544（2026-11-16 14:0x–15:0x）r544 / 截图文字搜索（OCR）· 出货 399/0.55.51
+- **需求**（用户）：搜索只按文件名，截图里的订单号 / 地址 / 聊天记录搜不到 —— 补 OCR 文字搜索。
+- **选型**：`com.google.mlkit:text-recognition-chinese:16.0.1`（**bundled 中文模型**：离线可用、不依赖 GMS —— 目标机是国内 ROM，Play Services 版模型下载不可靠）。
+- **范围**：**只索引截图**（`RELATIVE_PATH` 含 screenshot，或文件名以 Screenshot 开头）。13k 张全量 OCR 要十几分钟且费电，而用户真正要搜的就是截图。判据是纯函数 `OcrIndexer.isScreenshot`，有单测。
+- **存储**：独立 Room 库 `ocr_index.db`（可重建缓存，破坏性迁移），表 `ocr_text(key, text, indexedAt, sizeBytes)`。搜索走 **SQL `LIKE`** 只捞命中 key，不把整表读进内存。
+- **索引时机**：① 冷启动后每进程最多 40 张（`OcrIndexer.indexPending`，一张 80–200ms，摊在后台）；② 进图集页再补一次。已索引的靠一次 key 查询跳过，重复调用很便宜。识别不出文字也写一行空串 —— 否则每轮重试同一张，白烧电。
+- **搜索**：`buildAlbumPipeline` 加 `ocrHitKeys: Set<String>`（管线在 Default 线程、拿不到 Context，所以只接结果不查库），谓词 = 文件名命中 **或** OCR 命中。图集页占位文案改「搜文件名或截图文字…」，无障碍描述改「搜索」。
+- **代价（必须记住）**：ML Kit 中文模型 + native 库让 APK 从 70MB 涨到 **117MB**；加 `ndk.abiFilters = arm64-v8a, x86_64`（砍掉 armeabi-v7a / x86）后 **94.3MB**。**32 位设备从此装不了**（本项目只服务自己的手机）。
+- **实测（模拟器）**：把两张含中文/英文的截图推进 `DCIM/Screenshots/` → 冷启动建索引 → 图集页搜 `Camera` → **2 张里只剩内容含 Camera 的那张**（文件名是 `Screenshot_20261116_130000.png`，不含 Camera）⇒ 内容命中链路打通。
+- **护栏**：`OcrSearchTest` 4 条（截图判定 2 条 / 索引库存取与 LIKE 命中 / 搜索谓词「文件名或 OCR」且空词给全量）。

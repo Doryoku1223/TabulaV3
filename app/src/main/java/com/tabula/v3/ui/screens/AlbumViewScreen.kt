@@ -528,7 +528,12 @@ internal fun buildAlbumPipeline(
     groupPeriod: GalleryGrouping.Period,
     featureLookup: com.tabula.v3.data.model.MediaFeatureLookup?,
     /** r525（⑨）：文件名模糊搜索词（UI 状态，调用方传）。 */
-    searchQuery: String = ""
+    searchQuery: String = "",
+    /**
+     * r544：**截图 OCR 命中的 key**（调用方先用 SQL LIKE 查好再传进来）。
+     * 管线跑在 Default 线程、拿不到 Context，所以这里只接结果、不查库。
+     */
+    ocrHitKeys: Set<String> = emptySet()
 ): AlbumPipelineCache {
     val byKey = images.associateBy { it.key }
     val entries = images.map { img ->
@@ -552,7 +557,12 @@ internal fun buildAlbumPipeline(
             entries, filter.copy(month = timelineMonth), System.currentTimeMillis()
         ).filter {
             // r525（⑨）：搜索谓词在管线内叠加（管线跑在 Default 线程，searchQuery 由调用方传入）。
-            searchQuery.isBlank() || it.title.contains(searchQuery.trim(), ignoreCase = true)
+            // r544：文件名 + 截图 OCR 文字，任一命中即保留（截图文件名是 Screenshot_2026...，
+            // 按名字搜「订单号」永远搜不到，这正是要补的那条路）。
+            val q = searchQuery.trim()
+            q.isBlank() ||
+                it.title.contains(q, ignoreCase = true) ||
+                it.id in ocrHitKeys
         },
         sort
     ).mapNotNull { byKey[it.id] }
@@ -670,9 +680,34 @@ private fun AlbumContentView(
         kotlinx.coroutines.delay(300)
         debouncedSearchText = searchText
     }
-    LaunchedEffect(images, filter, sort, needsFeatureLookup, timelineMonth, groupPeriod, debouncedSearchText) {
+    // r544：截图文字索引。
+    // ① 建索引：只索引截图、每进程最多 40 张，冷启动后顺手补，不阻塞任何界面；
+    // ② 搜索时用 SQL LIKE 查命中 key（不把整张表读进内存），再交给管线叠加谓词。
+    val ocrRepository = remember(context) { com.liangqing.photos.ocr.OcrIndexRepository.of(context) }
+    var ocrHitKeys by remember { mutableStateOf(emptySet<String>()) }
+    LaunchedEffect(images) {
+        if (images.isNotEmpty()) {
+            runCatching { com.liangqing.photos.ocr.OcrIndexer.indexPending(context, images, repository = ocrRepository) }
+        }
+    }
+    LaunchedEffect(debouncedSearchText, images) {
+        ocrHitKeys = if (debouncedSearchText.isBlank()) {
+            emptySet()
+        } else {
+            withContext(Dispatchers.IO) {
+                runCatching { ocrRepository.keysMatching(debouncedSearchText) }.getOrDefault(emptySet())
+            }
+        }
+    }
+
+    LaunchedEffect(
+        images, filter, sort, needsFeatureLookup, timelineMonth, groupPeriod, debouncedSearchText, ocrHitKeys
+    ) {
         pipeline = withContext(Dispatchers.Default) {
-            buildAlbumPipeline(images, filter, sort, needsFeatureLookup, timelineMonth, groupPeriod, featureLookup, debouncedSearchText)
+            buildAlbumPipeline(
+                images, filter, sort, needsFeatureLookup, timelineMonth, groupPeriod, featureLookup,
+                debouncedSearchText, ocrHitKeys
+            )
         }
     }
     val pipelineFresh = pipeline.source === images
@@ -1035,7 +1070,7 @@ private fun AlbumContentView(
                         }) {
                             Icon(
                                 if (searchActive) Icons.Rounded.Close else Icons.Rounded.Search,
-                                contentDescription = if (searchActive) "关闭搜索" else "按文件名搜索",
+                                contentDescription = if (searchActive) "关闭搜索" else "搜索",
                                 tint = textColor,
                                 modifier = Modifier.size(22.dp)
                             )
@@ -1104,7 +1139,7 @@ private fun AlbumContentView(
                 androidx.compose.material3.OutlinedTextField(
                     value = searchText,
                     onValueChange = { searchText = it },
-                    placeholder = { Text("按文件名搜索…", color = secondaryTextColor, fontSize = LqFont.Caption) },
+                    placeholder = { Text("搜文件名或截图文字…", color = secondaryTextColor, fontSize = LqFont.Caption) },
                     singleLine = true,
                     textStyle = androidx.compose.ui.text.TextStyle(color = textColor, fontSize = LqFont.Body),
                     modifier = Modifier.weight(1f)

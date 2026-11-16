@@ -1,28 +1,37 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 切换快照（2026-11-16 13:4x，r543 收官——**接手先读本段**，下面旧轮段只当历史）
+## 🚨 切换快照（2026-11-16 15:0x，r544 收官——**接手先读本段**，下面旧轮段只当历史）
 
-**当前真相源（当场重量）**：`398 / 0.55.50-liangqing`；GATE 全绿（testDebugUnitTest **1112/0/0/8** + assembleDebug + lintDebug 0 Error + detekt CLI 0）；dex 红线 PASS（最高 227 `DuplicateListScreenKt`，CollectionScreenKt 220 / DeckScreenKt 212）；安装包 `两清-r543-截图回归基建-0.55.50.apk`（69,996,192 B / md5 `42df1ab0b0b63630fdb80387c06d642e`）。**⚠️ 真机未装**（本机 `adb devices` 空）。
+**当前真相源（当场重量）**：`399 / 0.55.51-liangqing`；GATE 全绿（testDebugUnitTest **1116/0/0/8** + assembleDebug + lintDebug 0 Error）；安装包 `两清-r544-截图文字搜索-0.55.51.apk`。**⚠️ 真机未装**（本机 `adb devices` 空）。
 
-**本轮（r543，质量基建第一刀）**：JVM 截图回归跑通 —— `Roborazzi 1.32.2` + Robolectric 4.12.2→**4.18** + `app/src/test/resources/robolectric.properties`（钉 sdk=34）。**中文渲染正常**（最大不确定项已排除）。用法见 `docs/SCREENSHOT-TESTS.md`。⚠️ 截图**只进测试不进 APK**；`debugImplementation` 的调试工具（LeakCanary/Chucker）**会真装到手机上**，因为本项目 ship 的是 debug 包 —— 这条约束以前没写下来。
+**本轮（r544，OCR 文字搜索）**：截图内容可搜 —— ML Kit 中文 **bundled** 模型（离线、不依赖 GMS），只索引截图，独立 `ocr_index.db`，搜索走 SQL `LIKE` 捞 key 后与文件名谓词并集。实测：两张截图搜 `Camera` 只留内容命中的那张。
+**代价（硬记）**：APK 70MB → **94.3MB**（`ndk.abiFilters` 只留 arm64-v8a + x86_64）；**32 位设备从此装不了**。
 
-**队列状态（用户已拍板「按推荐顺序都做」）**：
-1. ✅ r543 截图回归（Roborazzi）
-2. ⏭ **OCR 文字搜索**（下一手就做；ML Kit 中文**bundled** 版，不依赖 GMS；先只索引截图目录）
-3. ⏭ baseline profile（需设备；**解释**：把冷启动真正跑到的类/方法记成 `.prof` 随包下发，系统提前 AOT 编译，首屏快 20–30%；代价是新建 baselineprofile 模块 + 每次改关键路径要重新生成）
-4. ⏭ compose-rules（detekt 侧 Compose 规则；与 lint 的 compose-lints 重叠较多，先只读量一次再决定）
-5. ⏸ 待拍板 ×2：②已处理标记（语义需澄清）/ ③整理统计页（口径待拍板）
+**队列（用户拍板「按推荐顺序都做」）**：
+1. ✅ r543 截图回归（Roborazzi，`docs/SCREENSHOT-TESTS.md`）
+2. ✅ r544 OCR 文字搜索
+3. ⏭ **baseline profile**（需设备；把冷启动真正跑到的类/方法记成 `.prof` 随包下发，系统提前 AOT，首屏快 20–30%；代价=新建 baselineprofile 模块 + 关键路径改动要重生成）
+4. ⏭ compose-rules（detekt 侧 Compose 规则；与 lint 的 compose-lints 重叠多，先只读量一次）
+5. ⏸ 待拍板 ×2：②已处理标记 / ③整理统计页
 
-**接手指引**：轮号接续 r543 递增；GATE 清单=**testDebugUnitTest + assembleDebug + lintDebug（0 Error）+ detekt CLI（0）+ dex 红线**；**行为变化才抬版**（398→399）；ship 用 `tools/lq_ship.py --name X`。
-- **本机环境**：模拟器 `python tools/lq_emu.py start --wait 180` **必须在后台任务里跟一条 `sleep`**；Git Bash 调 adb 传设备路径要 `MSYS_NO_PATHCONV=1`；mock NAS `node tools/mock-nas/server.mjs <port>`（模拟器填 `http://10.0.2.2:<port>`，改内容后**目录 mtime 必须变**，否则被 mtime 剪枝沿用旧快照）；`run-as com.liangqing.photos cp` 可直写 `shared_prefs/liangqing-nas.xml`；detekt CLI `java -jar %TEMP%\detekt.jar --config config/detekt.yml --build-upon-default-config --input app/src/main/java`（jar 现下，**无配置对照跑一次**证明真扫了）。
+**接手指引**：轮号接续 r544；GATE=**testDebugUnitTest + assembleDebug + lintDebug(0) + detekt CLI(0) + dex 红线**；行为变化才抬版（399→400）；ship 用 `tools/lq_ship.py --name X`。
+- **本机环境**：模拟器 `lq_emu.py start --wait 180` 必须**后台任务里跟 sleep**；adb 传设备路径要 `MSYS_NO_PATHCONV=1`；mock NAS `node tools/mock-nas/server.mjs <port>`（改内容后**目录 mtime 必须变**）；`run-as ... cp` 可写 `shared_prefs/liangqing-nas.xml`；detekt CLI 现下 jar + 无配置对照证明真扫了。
 
-**血泪史**：
-1. **trailing lambda 劫持**（r540）：给函数末尾加可选 lambda 会劫持既有尾随 lambda 调用点。
-2. **lintDebug 漏跑**（r537）：GATE 是清单不是印象。
-3. **ComposeParameterOrder**（r542）：带默认值的参数必须排在所有无默认值参数之后；且 **lint-baseline 按完整参数列表匹配**，改签名就失配、老违规会以「新 Error」冒出来。
-4. **Robolectric 与 targetSdk 的联动**（r543）：`isIncludeAndroidResources = true` 会让它解析 merged manifest；targetSdk=36 超出旧版支持 ⇒ 全量单测 27 条 `initializationError`。4.18 能模拟 36 但要 **JDK 21**，所以 `robolectric.properties` 钉 `sdk=34` 是最省事的解。
+**血泪史**：① trailing lambda 劫持（r540）② lintDebug 漏跑（r537）③ ComposeParameterOrder + lint-baseline 按完整参数列表匹配（r542）④ Robolectric 与 targetSdk 联动：`isIncludeAndroidResources` + targetSdk 36 ⇒ 27 条 initializationError，解法=4.18 + 钉 `sdk=34`（r543）。
 
 ---
+
+## ✅ r544 本轮（2026-11-16 14:0x–15:0x，**截图文字搜索（OCR）· 399/0.55.51**）
+
+**当前真相源（当场重量）**：`399 / 0.55.51-liangqing`；GATE **1116/0/0/8**；lint 0 Error；APK `r544`。**⚠️ 真机未装**。
+
+- **需求**：搜索只按文件名，截图里的订单号/地址/聊天记录搜不到。
+- **选型**：ML Kit `text-recognition-chinese:16.0.1` **bundled**（离线、不依赖 GMS；目标机是国内 ROM）。
+- **范围**：只索引截图（`RELATIVE_PATH` 含 screenshot 或文件名 Screenshot 开头），纯函数判据 + 单测。
+- **存储/搜索**：独立 `ocr_index.db`（可重建缓存）；搜索用 SQL `LIKE` 只捞 key，不读整表；管线加 `ocrHitKeys`，谓词 = 文件名 **或** OCR。
+- **时机**：冷启动每进程 40 张 + 进图集再补；识别不出也写空串（否则每轮重试白烧电）。
+- **代价**：APK 70MB → 117MB → 加 `abiFilters(arm64-v8a, x86_64)` 后 **94.3MB**；32 位设备装不了。
+- **实测**：两张截图（文件名都是 `Screenshot_2026...`）搜 `Camera` → 只留内容含 Camera 的那张。
 
 ## ✅ r543 本轮（2026-11-16 13:0x–13:4x，**JVM 截图回归跑通（Roborazzi）· 未抬版 398/0.55.50**）
 
