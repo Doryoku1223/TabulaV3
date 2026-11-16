@@ -11,7 +11,7 @@
 | 项 | 值 |
 |---|---|
 | 版本 | **418 / 0.55.70-liangqing**（aapt2 实测） |
-| HEAD | `43fef56`（r562 代码）+ docs；下轮 `git log -1` 现取 |
+| HEAD | `4b6af2f`（r563 截图回归）+ docs；下轮 `git log -1` 现取 |
 | GATE | 全绿：`testDebugUnitTest` + `assembleDebug` + `:app:detekt`（baseline 127，只拦新增）+ `lintDebug` **0 Error**——r560/r561/r562 各轮改动后均复跑绿（r561 中途红一次 ComposableParamOrder，已销账） |
 | dex 红线 | PASS，最高 **232** `AlbumViewScreenKt`；`DeckScreenKt` 218、`CollectionScreenKt` 220（上限 255） |
 | 出货包 | `两清-r562-月份容量统计-0.55.70.apk`；r558/415、r560/416、r561/417 已被取代 |
@@ -86,7 +86,9 @@
 4. **③整理统计页**：「整理量」口径未定（隔离/归类/回收站各算不算）；且清理中心 r374 已删无挂载点＝需新页面+路由的完整功能轮
 
 **P2 — 可以做，但要权衡**
-5. **截图回归铺开**：目前只有 2 张 golden（渲染冒烟 / NAS 角标）。设置页、四清单页各补一张能防观感回归
+5. **截图回归铺开**：**r563 部分销账**——四清单 LIST 模式 golden ×2（常规+选中态，
+   `MediaBrowserListScreenshotTest`，compareRoborazziDebug 绿）。余量：设置页/回收站页
+   （SettingsScreen 直渲需 VM 参数多，要预览函数或拆 content composable 才好录，另轮）。
 6. **baseline profile**：**先不做**。Macrobenchmark 拒绝 debuggable 包，要做得先加 `benchmark` 构建类型 + 新模块；而本项目 ship 的就是 debug 包
 
 **明确不要做（已判断过，别重开）**
