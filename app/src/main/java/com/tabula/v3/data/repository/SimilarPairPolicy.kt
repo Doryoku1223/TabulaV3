@@ -51,6 +51,25 @@ object SimilarPairPolicy {
     }
 
     /**
+     * r576（查重余量②）：当前对的拍摄间隔标签——用户决策的关键上下文。
+     * 间隔 1 秒 = 连拍，随便删；间隔几天 = 只是场景相似，删前多看一眼。
+     * 阈值与 metaScore 的「连拍级别」25 分档（≤5s）同一口径，不造第二套；
+     * 10 分钟档与 SimilarGroupDetector.TIME_WINDOW_MS 同值（检测器已引用本对象，不反向依赖）。
+     */
+    fun timeGapLabel(keepMillis: Long, candidateMillis: Long): String {
+        val diff = kotlin.math.abs(keepMillis - candidateMillis)
+        return when {
+            diff <= 5_000L -> "间隔 ${diff / 1000.0} 秒 · 连拍级别"
+            diff <= 10 * 60 * 1000L -> {
+                val minutes = diff / 60_000L
+                if (minutes < 1) "间隔 1 分钟内 · 同场景重拍" else "间隔 $minutes 分钟 · 同场景重拍"
+            }
+            diff <= 3_600_000L * 24 -> "间隔 ${diff / 3_600_000L} 小时"
+            else -> "间隔 ${diff / (3_600_000L * 24)} 天"
+        }
+    }
+
+    /**
      * 把一组拆成「两张一对」：以建议保留那张为基准，其余每张各配一对。
      * 返回的是 key 对（keepKey, candidateKey），UI 自己映射回 ImageFile。
      */

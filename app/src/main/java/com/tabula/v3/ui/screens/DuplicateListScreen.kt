@@ -451,7 +451,19 @@ fun DuplicateListScreen(
                                     .weight(1f)
                             )
                         } else {
-                            Spacer(Modifier.weight(1f))
+                            // r576：当前对的拍摄间隔——连拍级别随便删，隔天的多看一眼。
+                            Text(
+                                text = current?.let { (gid, keep, cand) ->
+                                    SimilarPairPolicy.timeGapLabel(keep.dateModified, cand.dateModified)
+                                } ?: "",
+                                color = colors.secondaryText,
+                                fontSize = LqFont.Caption,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .padding(horizontal = 12.dp)
+                                    .weight(1f)
+                            )
                         }
                         if (handledRecords.isNotEmpty()) {
                             Text(
