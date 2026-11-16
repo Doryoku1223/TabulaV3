@@ -10,7 +10,7 @@
 | 项 | 值 |
 |---|---|
 | 版本 | **415 / 0.55.67-liangqing**（`dumpsys package` 实测：`versionCode=415`、`minSdk=31`、`targetSdk=36`） |
-| HEAD | `bba3860`（r558 文档提交；下轮 `git log -1` 现取） |
+| HEAD | `613a6f9` 起（最近三次：`613a6f9` 本次交接整理 / `bba3860` r558 文档 / `bfe101a` r558 代码）；下轮 `git log -1` 现取 |
 | GATE | 全绿：`testDebugUnitTest` **1138/0/0/8** + `assembleDebug` + `:app:detekt`（baseline 127，只拦新增）+ `lintDebug` **0 Error**（r555 顺手真修两条既存参数顺序违规，**没有** updateLintBaseline） |
 | dex 红线 | PASS，最高 **232** `AlbumViewScreenKt`；`DeckScreenKt` 219（+1，搜索回调走参数组）、`CollectionScreenKt` 220（上限 255） |
 | 出货包 | `两清-r558-场景识别搜索-0.55.67.apk`（**125,797,914 B** / md5 `63c475e97effdd162b0de6363f877f9a`）；r554–414 六版已被取代 |
