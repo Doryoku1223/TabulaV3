@@ -38,6 +38,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.TrendingDown
 import androidx.compose.material.icons.automirrored.outlined.TrendingUp
+import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Collections
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Folder
@@ -108,7 +109,10 @@ fun StatisticsScreen(
     /** r360：回收站待清理字节（来自 MainActivity 的软删记账），用于「约可释放」估算。 */
     recycleBinBytes: Long = 0L,
     onOpenRecycleBin: () -> Unit = {},
-    onOpenDuplicates: () -> Unit = {}
+    onOpenDuplicates: () -> Unit = {},
+    /** r570（夜班拍板 P1-③「整理量」口径）：NAS 隔离区待处置条数。 */
+    quarantineCount: Int = 0,
+    onOpenQuarantine: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val isDarkTheme = LocalIsDarkTheme.current
@@ -373,6 +377,8 @@ fun StatisticsScreen(
                         recycleBinBytes = recycleBinBytes,
                         onOpenRecycleBin = onOpenRecycleBin,
                         onOpenDuplicates = onOpenDuplicates,
+                        quarantineCount = quarantineCount,
+                        onOpenQuarantine = onOpenQuarantine,
                         cardColor = cardColor,
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor,
@@ -643,7 +649,9 @@ private fun StorageOpportunityCard(
     cardColor: Color,
     textColor: Color,
     secondaryTextColor: Color,
-    accentColor: Color
+    accentColor: Color,
+    quarantineCount: Int = 0,
+    onOpenQuarantine: () -> Unit = {}
 ) {
     val isDarkTheme = LocalIsDarkTheme.current
     Column(
@@ -707,6 +715,18 @@ private fun StorageOpportunityCard(
         )
         GlassDivider(isDarkTheme = isDarkTheme, startPadding = 0.dp)
 
+        // r570：NAS 隔离区待处置条数——「整理量」口径的第一处余量（见卡底口径注）。
+        OpportunityRow(
+            icon = Icons.Outlined.Archive,
+            iconTint = accentColor,
+            title = "NAS 隔离区",
+            hint = "$quarantineCount 项待你处置",
+            trailing = { TextButton(onClick = onOpenQuarantine) { Text("去隔离区") } },
+            textColor = textColor,
+            secondaryTextColor = secondaryTextColor
+        )
+        GlassDivider(isDarkTheme = isDarkTheme, startPadding = 0.dp)
+
         OpportunityRow(
             icon = Icons.Outlined.Collections,
             iconTint = accentColor,
@@ -736,7 +756,9 @@ private fun StorageOpportunityCard(
 
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            "估算仅含回收站待清理；实际以清理页为准。",
+            // r570：口径注——「整理量」按待处置余量算（隔离区+回收站），不冒充历史累计。
+            "估算仅含回收站待清理；实际以清理页为准。" +
+                "整理量按待处置余量计（NAS 隔离区+回收站）；已归类进图集的照片不重复计数。",
             style = MaterialTheme.typography.bodySmall,
             color = secondaryTextColor
         )

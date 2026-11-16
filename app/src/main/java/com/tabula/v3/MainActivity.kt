@@ -1853,13 +1853,23 @@ fun TabulaApp(
     }
 
     val statisticsContent: @Composable () -> Unit = {
+        // r570：隔离区条数与 DeckScreen 同一个 Application 作用域 VM（viewModel() 同 owner
+        // 同实例）——进页顺手刷一次，条数不会停留在上次翻牌堆时的旧值。
+        val nasVm: com.liangqing.photos.app.NasSyncViewModel = androidx.lifecycle.viewmodel.compose.viewModel(
+            factory = androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory(
+                LocalContext.current.applicationContext as android.app.Application
+            )
+        )
+        androidx.compose.runtime.LaunchedEffect(Unit) { nasVm.refreshQuarantineCount() }
         StatisticsScreen(
             onBack = { currentScreen = AppScreen.SETTINGS },
             // r360 / §0.4 #7：软删记账是「约可释放」唯一现成的数据源；
             // 重复组没有可释放字节，只在统计页给直达入口、不计入估算。
             recycleBinBytes = deletedImages.sumOf { it.size },
             onOpenRecycleBin = { currentScreen = AppScreen.RECYCLE_BIN },
-            onOpenDuplicates = { currentScreen = AppScreen.DUPLICATE_LIST }
+            onOpenDuplicates = { currentScreen = AppScreen.DUPLICATE_LIST },
+            quarantineCount = nasVm.quarantineCount,
+            onOpenQuarantine = { currentScreen = AppScreen.QUARANTINE }
         )
     }
 
