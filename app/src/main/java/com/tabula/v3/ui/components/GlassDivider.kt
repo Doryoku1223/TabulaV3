@@ -265,6 +265,35 @@ fun GlassDivider(
 }
 
 /**
+ * 卡片内分割线（左右对称内缩，与卡片内 16dp 内容对齐）。
+ *
+ * r554：文字索引页的卡片内容是自写的 `Column(padding(16.dp))`、**没有图标**，
+ * 却套了给「图标 + 标题」设置项用的 [GlassDivider]（`startPadding = 52.dp`）⇒
+ * 线左端空出一大截、右端顶到卡片圆角边，肉眼就是「两条不完整的横杠」。
+ * 卡片内无图标的分组一律用本函数，别再借用 52dp 版。
+ */
+@Composable
+fun GlassCardDivider(
+    isDarkTheme: Boolean,
+    modifier: Modifier = Modifier,
+    inset: Dp = 16.dp
+) {
+    val config = remember(isDarkTheme, inset) {
+        GlassDividerConfig(
+            // 与 52dp 版同一套中性灰与深浅 alpha，只改左右留白口径
+            baseColor = Color(0x3C, 0x3C, 0x43),
+            baseAlpha = if (isDarkTheme) 0.26f else 0.20f,
+            startPadding = 0.dp,
+            horizontalPadding = inset,
+            fadeEnabled = true,
+            fadeLength = 16.dp
+        )
+    }
+
+    GlassDivider(modifier = modifier, config = config)
+}
+
+/**
  * 简化版：用于替换现有 Divider
  * 自动根据主题选择合适的颜色
  */

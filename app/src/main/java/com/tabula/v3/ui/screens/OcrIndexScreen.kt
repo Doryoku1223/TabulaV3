@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import com.liangqing.photos.ocr.OcrIndexer
 import com.liangqing.photos.ocr.OcrIndexRepository
 import com.tabula.v3.data.model.ImageFile
+import com.tabula.v3.ui.components.GlassCardDivider
 import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import kotlinx.coroutines.CancellationException
@@ -189,7 +190,7 @@ fun OcrIndexScreen(
                     }
                 }
 
-                Divider(isDarkTheme)
+                GlassCardDivider(isDarkTheme)
 
                 Column(modifier = Modifier.padding(16.dp)) {
                     if (running) {
@@ -272,7 +273,7 @@ fun OcrIndexScreen(
                     )
                 }
 
-                Divider(isDarkTheme)
+                GlassCardDivider(isDarkTheme)
 
                 Column(modifier = Modifier.padding(16.dp)) {
                     TextButton(
