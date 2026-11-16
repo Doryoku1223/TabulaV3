@@ -1861,6 +1861,38 @@ fun TabulaApp(
             )
         )
         androidx.compose.runtime.LaunchedEffect(Unit) { nasVm.refreshQuarantineCount() }
+        // r575：重复照片「一键清理」可释放字节——与查重页同一检测器（阈值不复制第二份），
+        // 进页后台算一次（dHash 已缓存，纯比对在 Default 线程），算完前 hint 显示估算中。
+        var duplicatePlanBytes by androidx.compose.runtime.remember { androidx.compose.runtime.mutableLongStateOf(0L) }
+        var duplicatePlanCount by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+        var duplicateComputing by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(true) }
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            duplicateComputing = true
+            val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                runCatching {
+                    val photos = visibleImages.filterNot { it.isVideo }
+                    val groups = com.tabula.v3.data.repository.SimilarGroupDetector(
+                        com.tabula.v3.data.cache.ImageHashCache.getInstance(context)
+                    ).detectSimilarGroups(photos)
+                    // SimilarGroup → DupGroup：与查重页 toDupMember 同一映射（key/size/宽高/时间）
+                    val dupGroups = groups.map { g ->
+                        com.tabula.v3.data.repository.DupGroup(
+                            g.id,
+                            g.images.map {
+                                com.tabula.v3.data.repository.DupMember(
+                                    it.key, it.size, it.width, it.height, it.dateModified
+                                )
+                            }
+                        )
+                    }
+                    val plan = com.tabula.v3.data.repository.DuplicateInventory.exactDeletePlan(dupGroups)
+                    plan.size to com.tabula.v3.data.repository.DuplicateInventory.freedBytes(plan)
+                }.getOrDefault(0 to 0L)
+            }
+            duplicatePlanCount = result.first
+            duplicatePlanBytes = result.second
+            duplicateComputing = false
+        }
         StatisticsScreen(
             onBack = { currentScreen = AppScreen.SETTINGS },
             // r360 / §0.4 #7：软删记账是「约可释放」唯一现成的数据源；
@@ -1869,7 +1901,10 @@ fun TabulaApp(
             onOpenRecycleBin = { currentScreen = AppScreen.RECYCLE_BIN },
             onOpenDuplicates = { currentScreen = AppScreen.DUPLICATE_LIST },
             quarantineCount = nasVm.quarantineCount,
-            onOpenQuarantine = { currentScreen = AppScreen.QUARANTINE }
+            onOpenQuarantine = { currentScreen = AppScreen.QUARANTINE },
+            duplicateReleasableBytes = duplicatePlanBytes,
+            duplicatePlanCount = duplicatePlanCount,
+            duplicateComputing = duplicateComputing
         )
     }
 

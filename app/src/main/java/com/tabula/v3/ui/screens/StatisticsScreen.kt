@@ -112,7 +112,11 @@ fun StatisticsScreen(
     onOpenDuplicates: () -> Unit = {},
     /** r570（夜班拍板 P1-③「整理量」口径）：NAS 隔离区待处置条数。 */
     quarantineCount: Int = 0,
-    onOpenQuarantine: () -> Unit = {}
+    onOpenQuarantine: () -> Unit = {},
+    /** r575：重复照片「一键清理」可释放字节与张数（与查重页同一检测器算出）。 */
+    duplicateReleasableBytes: Long = 0L,
+    duplicatePlanCount: Int = 0,
+    duplicateComputing: Boolean = false
 ) {
     val context = LocalContext.current
     val isDarkTheme = LocalIsDarkTheme.current
@@ -379,6 +383,9 @@ fun StatisticsScreen(
                         onOpenDuplicates = onOpenDuplicates,
                         quarantineCount = quarantineCount,
                         onOpenQuarantine = onOpenQuarantine,
+                        duplicateReleasableBytes = duplicateReleasableBytes,
+                        duplicatePlanCount = duplicatePlanCount,
+                        duplicateComputing = duplicateComputing,
                         cardColor = cardColor,
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor,
@@ -651,7 +658,10 @@ private fun StorageOpportunityCard(
     secondaryTextColor: Color,
     accentColor: Color,
     quarantineCount: Int = 0,
-    onOpenQuarantine: () -> Unit = {}
+    onOpenQuarantine: () -> Unit = {},
+    duplicateReleasableBytes: Long = 0L,
+    duplicatePlanCount: Int = 0,
+    duplicateComputing: Boolean = false
 ) {
     val isDarkTheme = LocalIsDarkTheme.current
     Column(
@@ -689,13 +699,13 @@ private fun StorageOpportunityCard(
                     }
                 }
                 Text(
-                    text = StorageStatsManager.formatBytesShort(ReleasableEstimate.of(recycleBinBytes)),
+                    text = StorageStatsManager.formatBytesShort(ReleasableEstimate.of(recycleBinBytes, duplicateReleasableBytes)),
                     style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
                     color = accentColor
                 )
             }
             Text(
-                text = "仅含回收站待清理",
+                text = "回收站 + 完全相同的副本",
                 style = MaterialTheme.typography.bodySmall,
                 color = secondaryTextColor
             )
@@ -711,6 +721,9 @@ private fun StorageOpportunityCard(
             onOpenRecycleBin = onOpenRecycleBin,
             onOpenDuplicates = onOpenDuplicates,
             onOpenQuarantine = onOpenQuarantine,
+            duplicateReleasableBytes = duplicateReleasableBytes,
+            duplicatePlanCount = duplicatePlanCount,
+            duplicateComputing = duplicateComputing,
             textColor = textColor,
             secondaryTextColor = secondaryTextColor,
             accentColor = accentColor
@@ -719,8 +732,8 @@ private fun StorageOpportunityCard(
         Spacer(modifier = Modifier.height(8.dp))
         Text(
             // r570：口径注——「整理量」按待处置余量算（隔离区+回收站），不冒充历史累计。
-            "估算仅含回收站待清理；实际以清理页为准。" +
-                "整理量按待处置余量计（NAS 隔离区+回收站）；已归类进图集的照片不重复计数。",
+            "估算=回收站待清理+完全相同的重复副本（一键清理口径；相似组逐项确认不计入）。" +
+                "实际以清理页为准。整理量按待处置余量计（NAS 隔离区+回收站）；已归类进图集的照片不重复计数。",
             style = MaterialTheme.typography.bodySmall,
             color = secondaryTextColor
         )
@@ -738,7 +751,10 @@ private fun OpportunityRowsContent(
     onOpenQuarantine: () -> Unit,
     textColor: Color,
     secondaryTextColor: Color,
-    accentColor: Color
+    accentColor: Color,
+    duplicateReleasableBytes: Long = 0L,
+    duplicatePlanCount: Int = 0,
+    duplicateComputing: Boolean = false
 ) {
     val isDarkTheme = LocalIsDarkTheme.current
     Column {
@@ -772,7 +788,13 @@ private fun OpportunityRowsContent(
             icon = Icons.Outlined.Collections,
             iconTint = accentColor,
             title = "重复照片",
-            hint = "未计入估算 · 逐项确认后清理",
+            hint = when {
+                duplicateComputing -> "正在估算可释放空间…"
+                duplicatePlanCount > 0 -> "一键可清 $duplicatePlanCount 张 · 约 ${
+                    StorageStatsManager.formatBytesShort(duplicateReleasableBytes)
+                }（仅字节与分辨率完全相同的副本）"
+                else -> "未发现完全相同的副本 · 逐项确认后清理"
+            },
             trailing = { TextButton(onClick = onOpenDuplicates) { Text("去清理") } },
             textColor = textColor,
             secondaryTextColor = secondaryTextColor
