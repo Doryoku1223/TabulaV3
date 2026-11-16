@@ -30,6 +30,7 @@
 | 对标调研结论 | 本 App 已覆盖查重/清理/NAS/搜索主干；**存储占用分析两刀已做**（r561 图集行占用 + r562 月份下钻年/月容量，MonthDrillAggTest 3 条护栏）；**收藏夹两刀收官**（r565 查看器心形+FavoritePrefsTest 3 条 + r566 收藏浏览页：设置→收藏→宫格→查看器，数据=getAllMedia∩favoriteImageIds 不受清理池排除影响）；剩余候选：**去年今天回忆条**（改动中）。 | 对标来源：FossifyOrg/Gallery、google-photos-alternative topic、find-duplicate-photos topic |
 | **r561**：GATE 中途红一次（ComposableParamOrder） | **修正后复跑全绿，无带红 commit** | displaySizeBytes 带默认值插在无默认参中间——compose-rules 报错；挪到 onClick 前（trailing lambda 教训的正用例）。规则照旧生效：红=停链条不 commit |
 | **r564**：夜班 diff 自查（7bde2ab..4b6af2f 四轮） | **代码全干净，1 个观感观察项** | ①月格「N 张 · 约 X」首行变长，Micro 字号下可能换行溢出格子（真机目视确认；兜底方案=月格容量改短格式或 maxLines）②sizeByBucket/scope 依赖链经 scopedImages 传递安全③MonthDrillAggTest 断言复核无误 |
+| **r568**：夜班改动模拟器补验收官（420 装机） | **验证率 100%** | ①r562 月份容量逐字节对账：2025「1 张 · 约 1.1 MB」(aug25=1.06MB)、2024「2 张 · 约 5.3 MB」(3.16+2.11→5.3)、年行含视频 ✓ ②r560 双文案实锤：空态「文件名、照片上的文字和常见场景（河流、猫、车这类）都能搜…已索引 8 张」+无结果「换个词试试。视频搜不到；场景识别只认…」✓。测试素材已清、模拟器已关。**真机装机目视只剩整体扫一眼（模拟器已全验）** |
 | **r567**：收藏链模拟器端到端验证（420 装机） | **全链 ✓ 无 crash** | 播种 2 张测试图→图库→lq_fav_test 图集→查看器底部「收藏/分享」双胶囊渲染 ✓→点心形 desc 变「取消收藏」+prefs 落 `83656` ✓→设置入口「收藏 · 1 张」计数实时 ✓→收藏页宫格渲染 ✓→收藏页开查看器→取消收藏→列表同步「0 张」+空态文案+查看器自动关闭 ✓。测试素材已清（MediaStore 行+文件+收藏集已空）。另顺路实锤 r561：整理范围页图集行「10 张 · 约 621 KB」等真实数据 ✓ |
 | **r564**：收藏夹可行性侦察 | **可行，分两刀** | 持久化走 AppPreferences（StringSet，用户手选量级小不怕 putStringSet 慢的坑——那是指几千条清理记录的场景）；切换按钮挂 SwipeableViewerOverlay 既有 `actions` 底部动作槽（回收站还原/彻底删除同款，签名已有 opt-in 模式先例）；浏览入口最后做。r565=持久化+查看器心形+单测；r566=收藏浏览入口 |
 
