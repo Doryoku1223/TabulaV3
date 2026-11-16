@@ -1,25 +1,39 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 切换快照（2026-11-16 12:5x，r542 收官——**接手先读本段**，下面旧轮段只当历史）
+## 🚨 切换快照（2026-11-16 13:4x，r543 收官——**接手先读本段**，下面旧轮段只当历史）
 
-**当前真相源（当场重量）**：`398 / 0.55.50-liangqing`；GATE 全绿（testDebugUnitTest **1111/0/0/8** + assembleDebug + lintDebug **BUILD SUCCESSFUL/0 Error** + detekt CLI **0**）；dex 红线 PASS（最高 227 `DuplicateListScreenKt`，DeckScreenKt 212 / CollectionScreenKt 220）；安装包 `两清-r542-NAS清单标注统一-0.55.50.apk`（69,995,973 B / md5 `3c4e1805d408355782ce0cf6e1478277`）。**⚠️ 真机未装**（本机 `adb devices` 空）。
+**当前真相源（当场重量）**：`398 / 0.55.50-liangqing`；GATE 全绿（testDebugUnitTest **1112/0/0/8** + assembleDebug + lintDebug 0 Error + detekt CLI 0）；dex 红线 PASS（最高 227 `DuplicateListScreenKt`，CollectionScreenKt 220 / DeckScreenKt 212）；安装包 `两清-r543-截图回归基建-0.55.50.apk`（69,996,192 B / md5 `42df1ab0b0b63630fdb80387c06d642e`）。**⚠️ 真机未装**（本机 `adb devices` 空）。
 
-**本轮结论（r542）**：手机侧标注「消失」**不是 bug** —— 是「设置 → 显示设置 → 标识显示」两个开关被关；NAS 四清单的真问题是**标注常显、不认开关 + 实况还画成老式文字签**，已与手机图集统一（右下同心圆 + 跟随开关）。
+**本轮（r543，质量基建第一刀）**：JVM 截图回归跑通 —— `Roborazzi 1.32.2` + Robolectric 4.12.2→**4.18** + `app/src/test/resources/robolectric.properties`（钉 sdk=34）。**中文渲染正常**（最大不确定项已排除）。用法见 `docs/SCREENSHOT-TESTS.md`。⚠️ 截图**只进测试不进 APK**；`debugImplementation` 的调试工具（LeakCanary/Chucker）**会真装到手机上**，因为本项目 ship 的是 debug 包 —— 这条约束以前没写下来。
 
-**队列状态**：
-- **待拍板 ×2**：②已处理标记（语义需澄清）；③整理统计页（口径待拍板 + 需新页面路由）。
-- **待真机目视**：r541 按文件夹分组（NAS 独有/隔离区）、r542 NAS 标注（开关开/关两态）。
-- **日常体感池**：⑦批量隔离取消真按验证（r527 修复后）/A3 批次手感/B6 时间轴手感/P1-5 回池/深色扫一眼。
-- **长期挂账**：D12 真玻璃探索（等发起）/P0-3 低端机验证（无设备）/JPEG EXIF 内嵌缩略图 Range 提取。
-- **接手指引**：轮号接续 r542 递增；GATE 清单=**testDebugUnitTest + assembleDebug + lintDebug（0 Error）+ detekt CLI（0）+ dex 红线**；行为变化轮抬版（398→399，sed 前 grep versionCode 现值）；ship 用 `tools/lq_ship.py --name X`（产物无 .apk 后缀要手动补）。
-- **本机环境**：模拟器 `python tools/lq_emu.py start --wait 180` **必须在后台任务里跟一条 `sleep`**（否则任务一结束模拟器被带走）；Git Bash 调 adb 传设备路径要 `MSYS_NO_PATHCONV=1`；mock NAS `node tools/mock-nas/server.mjs <port>`，模拟器填 `http://10.0.2.2:<port>`，改内容后**目录 mtime 必须变**（NasScanner 按 mtime 剪枝）；`run-as com.liangqing.photos cp` 可直写 `shared_prefs/liangqing-nas.xml`；detekt CLI 用 `java -jar %TEMP%\detekt.jar --config config/detekt.yml --build-upon-default-config --input app/src/main/java`（jar 需现下，**无配置对照跑一次**才能证明真的扫了）。
+**队列状态（用户已拍板「按推荐顺序都做」）**：
+1. ✅ r543 截图回归（Roborazzi）
+2. ⏭ **OCR 文字搜索**（下一手就做；ML Kit 中文**bundled** 版，不依赖 GMS；先只索引截图目录）
+3. ⏭ baseline profile（需设备；**解释**：把冷启动真正跑到的类/方法记成 `.prof` 随包下发，系统提前 AOT 编译，首屏快 20–30%；代价是新建 baselineprofile 模块 + 每次改关键路径要重新生成）
+4. ⏭ compose-rules（detekt 侧 Compose 规则；与 lint 的 compose-lints 重叠较多，先只读量一次再决定）
+5. ⏸ 待拍板 ×2：②已处理标记（语义需澄清）/ ③整理统计页（口径待拍板）
 
-**血泪史（三条，按时间）**：
+**接手指引**：轮号接续 r543 递增；GATE 清单=**testDebugUnitTest + assembleDebug + lintDebug（0 Error）+ detekt CLI（0）+ dex 红线**；**行为变化才抬版**（398→399）；ship 用 `tools/lq_ship.py --name X`。
+- **本机环境**：模拟器 `python tools/lq_emu.py start --wait 180` **必须在后台任务里跟一条 `sleep`**；Git Bash 调 adb 传设备路径要 `MSYS_NO_PATHCONV=1`；mock NAS `node tools/mock-nas/server.mjs <port>`（模拟器填 `http://10.0.2.2:<port>`，改内容后**目录 mtime 必须变**，否则被 mtime 剪枝沿用旧快照）；`run-as com.liangqing.photos cp` 可直写 `shared_prefs/liangqing-nas.xml`；detekt CLI `java -jar %TEMP%\detekt.jar --config config/detekt.yml --build-upon-default-config --input app/src/main/java`（jar 现下，**无配置对照跑一次**证明真扫了）。
+
+**血泪史**：
 1. **trailing lambda 劫持**（r540）：给函数末尾加可选 lambda 会劫持既有尾随 lambda 调用点。
-2. **lintDebug 漏跑**（r537）：GATE 是清单不是印象，逐项跑全。
-3. **ComposeParameterOrder 又踩一次**（r542）：给 `CollectionScreen` 加 `showMotionBadges: Boolean = true` 插在无默认值参数 `thumbnail` 前面 → lint Error。**修法=带默认值的参数一律排在所有无默认值参数之后**；顺带把 `actions`（无默认值）提到默认值区之前，这个文件的历史违规也清了。⚠️ **lint-baseline 按「完整参数列表」匹配**，改了签名就会失配、老违规会以「新 Error」形式冒出来——加参数后必须重跑 lintDebug，别等 ship。
+2. **lintDebug 漏跑**（r537）：GATE 是清单不是印象。
+3. **ComposeParameterOrder**（r542）：带默认值的参数必须排在所有无默认值参数之后；且 **lint-baseline 按完整参数列表匹配**，改签名就失配、老违规会以「新 Error」冒出来。
+4. **Robolectric 与 targetSdk 的联动**（r543）：`isIncludeAndroidResources = true` 会让它解析 merged manifest；targetSdk=36 超出旧版支持 ⇒ 全量单测 27 条 `initializationError`。4.18 能模拟 36 但要 **JDK 21**，所以 `robolectric.properties` 钉 `sdk=34` 是最省事的解。
 
 ---
+
+## ✅ r543 本轮（2026-11-16 13:0x–13:4x，**JVM 截图回归跑通（Roborazzi）· 未抬版 398/0.55.50**）
+
+**当前真相源（当场重量）**：`398 / 0.55.50-liangqing`；GATE **1112/0/0/8**；lint 0 Error；dex 不变（最高 227）；APK `r543`。**⚠️ 真机未装**。
+
+- **来由**：用户要求「GitHub 找代码审查 / UI 设计 / 功能开发资源，持续完善」。调研结论：本项目最缺的不是库，是**视觉回归只能靠手动 adb 截图**（玻璃 r437–r443 五轮、标注 r541/r542 两次返工）。
+- **选型**：`takahirom/roborazzi` 1.32.2（复用已有 Robolectric，JVM 出图）；**只进 testImplementation**。
+- **可行性验证**：`ScreenshotSmokeTest` 渲染一屏 411×891dp —— **中文正常**（最大不确定项）、自绘 `LivePhotoMiniBadge` 正常、半透明圆角卡正常。产物 `app/build/outputs/roborazzi/r543_cjk_smoke.png`。
+- **两个坑**：① 必须 `isIncludeAndroidResources = true`，否则 `createComposeRule` 报 `Unable to resolve activity ... ComponentActivity`；② 开了它就会解析 merged manifest，targetSdk=36 超旧版支持 ⇒ 27 条 `initializationError`。解法：Robolectric **4.12.2 → 4.18** + `app/src/test/resources/robolectric.properties` 钉 `sdk=34`（4.18 模拟 36 需 JDK 21，构建链是 17）。
+- **产物**：`docs/SCREENSHOT-TESTS.md`（record/compare 命令、新增 golden 写法、三条边界）。
+- **边界**：JVM 截不到 `RenderEffect`/AGSL 折射、Genie 动画、HDR —— 玻璃质感仍要真机看。
 
 ## ✅ r542 本轮（2026-11-16 12:0x–12:5x，**NAS 四清单标注与手机图集统一 · 398/0.55.50**）
 

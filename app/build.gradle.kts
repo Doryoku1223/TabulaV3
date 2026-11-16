@@ -5,6 +5,8 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
+    // r543：截图回归（recordRoborazziDebug / compareRoborazziDebug）
+    alias(libs.plugins.roborazzi)
 }
 
 kotlin {
@@ -65,6 +67,18 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+
+    // r543：截图回归（Roborazzi）。
+    // Robolectric 必须读合并后的 manifest，否则 createComposeRule 找不到 ComponentActivity
+    // （ui-test-manifest 是 debugImplementation，靠 manifest 合并进 debug 变体）。
+    // ⚠️ 因此 Robolectric 必须 ≥4.15：本工程 targetSdk=36，4.12.2 只认到 34，
+    // 开了这个开关会让全量单测以 initializationError 集体变红（实测 27 条）。
+    // NATIVE 图形只在截图测试类上用 @GraphicsMode(NATIVE)，不设全局属性。
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
     }
 }
 
@@ -127,4 +141,10 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
+    // r543：JVM 截图回归（只进测试，不进 APK）
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(libs.roborazzi.junit.rule)
+    testImplementation(libs.androidx.ui.test.junit4)
+    debugImplementation(libs.androidx.ui.test.manifest)
 }

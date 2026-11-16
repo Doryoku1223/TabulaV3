@@ -8546,3 +8546,12 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **实测（模拟器 + mock NAS 8645，宫格）**：开关开 → NAS 独有右下出现同心圆、右上无「Live」文字；开关关（prefs `show_motion_badges=false` 核对）→ 两类标注全部消失。
 - **护栏**：`CollectionBadgesTest` 重写 5 条（实况不再出文字签 / 录屏保留文字签 / 开关关两类都不画 / null 与 false 都不画 / 混清单只命中项带标注）。
 - **留白**：NAS 侧**标不出 HDR**（远端不读 XMP/EXIF，要读得逐文件下载，1.8 万项不现实），已与用户说明；真机未装（本机无设备）。
+
+## 543（2026-11-16 13:0x–13:4x）r543 / 质量基建第一刀：JVM 截图回归（Roborazzi）跑通 · 未抬版 398/0.55.50
+- **来由**：用户要求「在 GitHub 找代码审查 / UI 设计 / 功能开发资源，持续完善」。调研后判断本项目最缺的不是库，而是**视觉回归只能靠手动 adb 截图**（玻璃 r437–r443 五轮、标注 r541/r542 两次返工）。
+- **选型**：`takahirom/roborazzi` 1.32.2 —— 复用已有 Robolectric 做 JVM 截图，**只进 testImplementation，不进 APK**（本项目 ship 的是 debug 包，`debugImplementation` 的工具会真装到手机上，所以 LeakCanary/Chucker 这轮没上）。
+- **可行性验证（关键不确定项：中文会不会变方块）**：`ScreenshotSmokeTest` 渲染 411×891dp 一屏 —— 中文正常、自绘 `LivePhotoMiniBadge` 栅格化正常、半透明圆角卡正常。产物 `app/build/outputs/roborazzi/r543_cjk_smoke.png`。**结论：可行。**
+- **踩的两个坑**：① `isIncludeAndroidResources = true` 是必需的（否则 `createComposeRule` 找不到 ComponentActivity，报 `Unable to resolve activity`）；② 但它会让 Robolectric 解析 merged manifest，而 targetSdk=36 超出旧版支持 ⇒ **27 条 initializationError**。解法：Robolectric 4.12.2 → **4.18** + `app/src/test/resources/robolectric.properties` 钉 `sdk=34`（4.18 模拟 36 要 JDK 21，构建链是 17）。
+- **产物**：`docs/SCREENSHOT-TESTS.md`（怎么 record/compare、新增 golden 的写法、三条边界：别整页渲染、固定 qualifiers、动态内容钉死）。
+- **护栏**：GATE **1112/0/0/8**（新增 1 条截图冒烟）；lint 0 Error；dex 不变。
+- **边界（写进文档）**：JVM 截的是 Compose 栅格化结果，`RenderEffect`/AGSL 折射、Genie 动画、HDR 这些走硬件管线的效果**截不出来**——玻璃质感仍要真机看。
