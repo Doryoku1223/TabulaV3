@@ -1,30 +1,94 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 切换快照（2026-11-16 17:0x，r549 收官——**接手先读本段**，下面旧轮段只当历史）
+## 🚨 换手第一屏（切换 agent 交接快照 · 2026-11-16 18:0x · r549 收官 —— **接手先读本段**，下面所有旧轮段只当历史）
 
-**当前真相源（当场重量）**：`403 / 0.55.55-liangqing`；GATE 全绿（testDebugUnitTest **1117/0/0/8** + assembleDebug + :app:detekt（baseline **127** 条）+ lintDebug 0 Error）；dex 最高 232 `AlbumViewScreenKt`（DeckScreenKt 218，红线 PASS）；APK `两清-r549-多发射与slot收尾-0.55.55.apk`（98,930,532 B / md5 `23d9bd52825f730fb4969f4bee1dcf44`）。**⚠️ 真机未装**（模拟器验过牌堆/标签页/NAS 页）。
+### 一、现在在哪（当场重量，别信记忆）
 
-**compose-rules 收官（r545→r549）**：首跑 **178** → 现在 **127**，清掉的三类是**真债**：
-`LambdaParameterInRestartableEffect` 18→0（过期回调，r546+r548）、`MutableStateAutoboxing` 13→0（r547）、
-`ContentSlotReused` 4→0 与 `MultipleEmitters` 4→0（r549，前者全是互斥分支误报、后者 3 处包 Column + 1 处抑制）。
-**剩余 127 条全是有意为之**：ComposableParamOrder 41 / ModifierMissing 41 / ParameterNaming 23 /
-ViewModelForwarding 6 / ComposableNaming 5 / CompositionLocalAllowlist 5 / ViewModelInjection 4 /
-LambdaParameterEventTrailing 1 / MutableParams 1 —— **不要再逐条清**。
+| 项 | 值 |
+|---|---|
+| 版本 | **403 / 0.55.55-liangqing**（`aapt2 dump badging` 实测） |
+| HEAD | `3dc7438`，工作区干净 |
+| GATE | 全绿：`testDebugUnitTest` **1117/0/0/8** + `assembleDebug` + `:app:detekt`（baseline **127** 条，只拦新增）+ `lintDebug` **0 Error** |
+| dex 红线 | PASS，最高 **232** `AlbumViewScreenKt`；`DeckScreenKt` 218、`CollectionScreenKt` 220（上限 255） |
+| 出货包 | `两清-r549-多发射与slot收尾-0.55.55.apk`（98,930,532 B / md5 `23d9bd52825f730fb4969f4bee1dcf44`） |
+| 真机 | **未装 403**。本机 `adb devices` 为空（无线调试没连）；模拟器可随时起 |
+| 用户手机 | 上一版是 **324**（r435 时代），中间 325–403 全部没上过手机 |
 
-**质量基建（r543–r549）**：截图回归（Roborazzi，`docs/SCREENSHOT-TESTS.md`，2 张 golden）/
-OCR 文字搜索（**APK 94.3MB**，abiFilters 只留 arm64-v8a + x86_64，32 位装不了）/
-compose-rules + detekt 进门禁。
+### 二、本会话（r541–r549）干了什么
 
-**待办**：
-- 真机验证（403 未装机）：牌堆翻牌、NAS 标注开关两态、OCR 搜索、图集清理模式入口。
-- ⏸ baseline profile：先不做（Macrobenchmark 拒绝 debuggable 包）。
-- ⏸ 待拍板 ×2：②已处理标记 / ③整理统计页。
+| 轮 | 主题 | 结果 |
+|---|---|---|
+| r541 | NAS 独有 / 隔离区「按文件夹」一文件一组 | 根因＝**路径形态不统一**（手机侧是目录、NAS 侧是文件全路径）。修 `folderTail(isFilePath)` + `CollectionEntry.folderLabel` |
+| r542 | NAS 标注与手机图集统一 | 手机侧「消失」是**开关**不是 bug；NAS 四清单标注改成右下同心圆 + 跟随开关 |
+| r543 | 质量基建①：JVM 截图回归 | Roborazzi 1.32.2 + Robolectric 4.12.2→**4.18** + `robolectric.properties` 钉 `sdk=34`。见 `docs/SCREENSHOT-TESTS.md` |
+| r544 | 质量基建②：OCR 文字搜索 | ML Kit 中文 **bundled**，只索引截图，独立 `ocr_index.db`。**APK 70MB→94.3MB** |
+| r545 | 质量基建③：compose-rules | Gradle 插件接入，首跑 178 条 → baseline；detekt 进 `gate.sh` |
+| r546 | 清真债：过期回调 | `LambdaParameterInRestartableEffect` 18→7（11 处 `rememberUpdatedState`） |
+| r547 | 清真债：状态装箱 | `MutableStateAutoboxing` 13→0（12 文件 22 处） |
+| r548 | 清真债：DeckScreen 收尾 | 六个回调 + UndoSnackbar → RestartableEffect **0**；模拟器翻 4 张牌验证 |
+| r549 | 清真债：多发射 / slot 复用 | 两类清零；包 Column 后 bounds 与改前完全一致 |
 
-**接手指引**：轮号接续 r549；行为变化才抬版（403→404）；ship 用 `tools/lq_ship.py --name X`。
-- **本机环境**：模拟器 `lq_emu.py start --wait 180` 必须**后台任务里跟 sleep**；adb 传设备路径 `MSYS_NO_PATHCONV=1`；
-  mock NAS `node tools/mock-nas/server.mjs <port>`（改内容后**目录 mtime 必须变**）；`run-as ... cp` 可写 `shared_prefs/liangqing-nas.xml`。
+**compose-rules 线已收官：178 → 127，剩下的 127 条不要再清**（见第四节）。
 
-**血泪史**：① trailing lambda 劫持（r540）② lintDebug 漏跑（r537）③ ComposeParameterOrder + lint-baseline 按完整参数列表匹配（r542）④ Robolectric 与 targetSdk 联动（r543）⑤ compose-rules 必须走 Gradle 插件（r545）⑥ 改完要重生成 detekt baseline ⑦ 源码字面量断言会误伤重构（r548）⑧ **lint 与 detekt 的同义规则名不同**（`SlotReused` vs `ContentSlotReused`），抑制要写两个（r549）。
+### 三、未完成事项总表（唯一队列，按优先级）
+
+**P0 — 有设备/用户在场时立刻做（403 攒了 4 轮改动，必须过一遍真机）**
+1. **装 403 目视 5 项**：
+   - 牌堆翻牌 + 「X 张待整理」计数（r548 改了 27 处回调调用）
+   - NAS 独有 / 隔离区筛选「按文件夹」→ 组头应是纯目录名，**不能带 `.jpg`**（r541 判据）
+   - 设置 → 显示设置 → 标识显示：关掉「显示 Live 照片」→ NAS 四清单标注也应消失（r542）
+   - 图集页搜索框输入截图里可见的文字（如订单号）→ 能搜到（r544）
+   - **图集清理模式入口**（`showAlbumCleanupSheet`）：r548 改的清理态回调**只做了静态审查、没点过**，这是本轮最大盲区
+2. 若发现异常：先看 `logcat` 有无 FATAL/ANR，再用 `tools/lq_probe.py` 取证，别直接改代码
+
+**P1 — 要用户拍板才能开工**
+3. **②已处理标记**：语义未定（「已处理」的数据源模糊：清单里的项本就是未处理、隔离区里全是已处理）
+4. **③整理统计页**：「整理量」口径未定（隔离/归类/回收站各算不算）；且清理中心 r374 已删无挂载点＝需新页面+路由的完整功能轮
+
+**P2 — 可以做，但要权衡**
+5. **截图回归铺开**：目前只有 2 张 golden（渲染冒烟 / NAS 角标）。设置页、四清单页各补一张能防观感回归
+6. **baseline profile**：**先不做**。Macrobenchmark 拒绝 debuggable 包，要做得先加 `benchmark` 构建类型 + 新模块；而本项目 ship 的就是 debug 包
+
+**明确不要做（已判断过，别重开）**
+- compose-rules 剩余 127 条（见第四节）
+- LeakCanary / Chucker：本项目 ship debug 包，`debugImplementation` 的工具**会真装到手机上**
+- 换 WebDAV 库（sardine）/ 换手势缩放库（Zoomable）/ 引 Hilt：现有实现已跑通，换库风险 >> 收益
+
+### 四、硬约束（不知道就会踩）
+
+1. **32 位设备装不了**：r544 加了 `ndk.abiFilters = arm64-v8a, x86_64`（OCR native 库按 ABI 各一份，四 ABI 是 117MB，砍完 94.3MB）
+2. **APK 94.3MB**：ML Kit 中文 bundled 模型（离线、不依赖 GMS —— 目标机是国内 ROM，Play 服务版不可靠）
+3. **ship 的是 debug 包**：所以 `debugImplementation` 的依赖会真的装到用户手机上
+4. **compose-rules 剩余 127 条是有意为之**：ModifierMissing 41（页面级 Composable 导航直调）/ ComposableParamOrder 41 / ParameterNaming 23（回调不写 onXxx）/ ViewModelForwarding 6 + ViewModelInjection 4（VM 下传）/ ComposableNaming 5 / CompositionLocalAllowlist 5 / 其余 2。逐条改签名＝大面积动调用点，收益只有数字好看
+5. **截图回归的边界**：JVM 截的是 Compose 栅格化结果，`RenderEffect`/AGSL 折射、Genie 动画、HDR 显示**截不出来** —— 玻璃质感仍要真机看；别拿 golden 当观感验收
+
+### 五、本机环境坑（照抄就能跑）
+
+| 场景 | 做法 |
+|---|---|
+| 起模拟器 | `python tools/lq_emu.py start --wait 180`，**必须在后台任务里跟一条 `sleep`**（否则任务一结束模拟器被带走） |
+| adb 传设备路径 | 加 `MSYS_NO_PATHCONV=1`（否则 `/data/local/tmp` 被改写成 Windows 路径） |
+| mock NAS | `node tools/mock-nas/server.mjs <port>`，模拟器填 `http://10.0.2.2:<port>`；**改内容后目录 mtime 必须变**（NasScanner 按 mtime 剪枝，不变就沿用旧快照、新文件看不见） |
+| 配 NAS 偏好 | `run-as com.liangqing.photos cp` 直写 `shared_prefs/liangqing-nas.xml` |
+| detekt | 走 Gradle：`./gradlew :app:detekt`（CLI 模式下 compose-rules 会因 Kotlin 版本崩） |
+| 截图回归 | `./gradlew :app:recordRoborazziDebug` / `:app:compareRoborazziDebug` |
+
+### 六、血泪史（每条都真踩过）
+
+1. **trailing lambda 劫持**（r540）：给函数末尾加可选 lambda 会劫持既有尾随 lambda 调用点
+2. **lintDebug 漏跑**（r537）：GATE 是清单不是印象
+3. **ComposeParameterOrder**（r542）：带默认值的参数必须排在所有无默认值参数之后；且 **lint-baseline 按完整参数列表匹配**，改签名就失配
+4. **Robolectric 与 targetSdk**（r543）：`isIncludeAndroidResources` + targetSdk 36 ⇒ 27 条 initializationError；4.18 模拟 36 要 JDK 21 ⇒ `robolectric.properties` 钉 `sdk=34`
+5. **compose-rules 不能走 detekt CLI**（r545）：插件 Kotlin 2.2 vs CLI 1.9，类加载崩；必须 Gradle 插件
+6. **改完要重生成 detekt baseline**（r546/r547/r548/r549 各降一轮），否则旧条目静默豁免
+7. **源码字面量断言会误伤重构**（r548）：`UndoSnackbarFeedbackTest` grep `onDismiss()`，改名就红；断言要守语义
+8. **lint 与 detekt 的同义规则名不同**（r549）：`SlotReused` vs `ContentSlotReused`，抑制要写两个
+
+### 七、建议下一手顺序
+
+1. **先要设备**：装 403，按 P0 五项过一遍（尤其图集清理模式）
+2. 设备顺手时补 P2-5（给设置页/四清单页各加一张 golden）
+3. P1 两项等用户拍板；拍板前不要动代码
 
 ---
 
