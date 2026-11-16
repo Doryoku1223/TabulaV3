@@ -12,7 +12,15 @@ data class DeckGalleryNavArgs(
     /** 「其他图集」导航 */
     val onNavigateToOtherAlbums: (List<Album>) -> Unit = {},
     val onCleanupSourceImages: () -> Unit = {},
-    val albumCleanupInfos: List<AlbumCleanupInfo> = emptyList()
+    val albumCleanupInfos: List<AlbumCleanupInfo> = emptyList(),
+    /**
+     * r555：图库顶栏放大镜 → 全库照片搜索页。
+     *
+     * 走参数组而不是给 DeckScreen 加直参：主函数寄存器已 218，多一个实参就多一份风险
+     * （r449 VerifyError 的教训）。**调用方必须真填**——空实现会让放大镜点了没反应，
+     * 这正是 r157 那类事故的形态（参数组字段恒默认值）。MainActivity 唯一构造点已填。
+     */
+    val onNavigateToSearch: () -> Unit = {}
 )
 // 注：本组曾含 onReloadAlbums / pinnedRefreshKey 两字段（r143 打包时引入），
 // 但调用方从未填充、DeckScreen 也误读这份恒默认值的拷贝，导致「取出图集」不即时刷新、

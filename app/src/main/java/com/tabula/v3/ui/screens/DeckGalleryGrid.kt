@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -83,10 +84,12 @@ import com.tabula.v3.ui.theme.LqColor
 @Suppress("UnusedParameter") // r522：UI 对称签名/演示组件，参数未用属 API 对称性，删参收益低于调用点改动面
 internal fun AlbumsGridContent(
     albums: List<Album>,
-    systemBuckets: List<LocalImageRepository.SystemBucket> = emptyList(),
     allImages: List<ImageFile>,
     onCreateAlbum: (String, Long?, String?) -> Unit,
     onAlbumClick: (Album) -> Unit,
+    // r555：带默认值的参数一律排在无默认之后（Compose 参数顺序规则）。原位置在 allImages
+    // 之前，属既存违规、一直被 lint baseline 压着；baseline 因本轮改动失配后暴露出来，真修。
+    systemBuckets: List<LocalImageRepository.SystemBucket> = emptyList(),
     onSystemBucketClick: (String) -> Unit = {},
     onReorderAlbums: (List<String>) -> Unit = {},
     onHideAlbum: ((Album) -> Unit)? = null,  // 隐藏图集
@@ -120,7 +123,9 @@ internal fun AlbumsGridContent(
      */
     onReloadAlbums: (suspend () -> Unit)? = null,
     /** r456：真 backdrop 玻璃的采样层（牌堆图集区录制层）；null = 手写 Canvas 版。 */
-    backdropLayer: androidx.compose.ui.graphics.layer.GraphicsLayer? = null
+    backdropLayer: androidx.compose.ui.graphics.layer.GraphicsLayer? = null,
+    /** r555：顶栏放大镜 → 全库照片搜索（文件名 + 照片文字）。函数参数放末位，别插在中间。 */
+    onSearchClick: () -> Unit = {}
 ) {
     val isDarkTheme = LocalIsDarkTheme.current
     // r492（Q2 用户拍板 A）：顶栏真玻璃——强度滑块归一化 + 总闸。
@@ -444,6 +449,20 @@ internal fun AlbumsGridContent(
                                 )
                             }
                             
+                            // r555：全库搜索（文件名 + 照片文字）。放在设置左边：
+                            // 搜索是高频动作，比设置更值得先摸到。
+                            ActionIconButton(
+                                icon = Icons.Outlined.Search,
+                                contentDescription = "搜索全部照片",
+                                onClick = {
+                                    com.tabula.v3.ui.util.HapticFeedback.lightTap(context)
+                                    onSearchClick()
+                                },
+                                backgroundColor = buttonBgColor,
+                                iconColor = buttonIconColor,
+                                backdropLayer = backdropLayer
+                            )
+
                             // 设置按钮
                             ActionIconButton(
                                 icon = Icons.Outlined.Settings,

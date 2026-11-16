@@ -87,6 +87,7 @@ import com.tabula.v3.ui.screens.VibrationSoundScreen
 import com.tabula.v3.ui.screens.LabScreen
 import com.tabula.v3.ui.screens.DisplaySettingsScreen
 import com.tabula.v3.ui.screens.OcrIndexScreen
+import com.tabula.v3.ui.screens.PhotoSearchScreen
 import com.tabula.v3.ui.screens.ReminderSettingsScreen
 import com.tabula.v3.ui.screens.StatisticsScreen
 import com.tabula.v3.ui.screens.AlbumViewScreen
@@ -474,10 +475,11 @@ fun TabulaApp(
     var imagesForSorting by remember { mutableStateOf<List<ImageFile>>(emptyList()) }
     var deletedImages by remember { mutableStateOf<List<ImageFile>>(emptyList()) }
 
-    // r551：截图文字索引的进度（设置页「文字索引」条目显示「已索引 X / Y 张」）。
-    // 分母由 allImages 算（只截图），分子每次进设置页从库里重读 —— OCR 页跑完返回时会刷新。
-    val ocrScreenshotCount = remember(allImages) {
-        com.liangqing.photos.ocr.OcrIndexer.screenshotCount(allImages)
+    // r551：文字索引的进度（设置页「文字索引」条目显示「已索引 X / Y 张」）。
+    // r555：分母从「只截图」扩到**全部照片**（不含视频），分子每次进设置页从库里重读 ——
+    // OCR 页跑完返回时会刷新。
+    val ocrIndexableCount = remember(allImages) {
+        com.liangqing.photos.ocr.OcrIndexer.indexableCount(allImages)
     }
     var ocrIndexedCount by remember { mutableIntStateOf(0) }
     LaunchedEffect(currentScreen) {
@@ -499,7 +501,7 @@ fun TabulaApp(
     val recycledKeys = remember(deletedImages) {
         com.liangqing.photos.recycle.RecycleVisibility.keysOf(deletedImages)
     }
-    // r544：截图文字索引——冷启动后每进程补一批（默认 40 张），不阻塞界面。
+    // r544：文字索引——冷启动后每进程补一批（默认 300 张），不阻塞界面。
     // 图集页进入时也会补一次（那边有 context 和当前图集），这里保证「没进过图集也能用搜索」。
     var ocrIndexKicked by remember { mutableStateOf(false) }
     LaunchedEffect(allImages) {
@@ -1380,6 +1382,8 @@ fun TabulaApp(
                     otherAlbumsForNavigation = otherAlbumsList
                     currentScreen = AppScreen.OTHER_ALBUMS
                 },
+                // r555：图库顶栏放大镜 → 全库照片搜索。
+                onNavigateToSearch = { currentScreen = AppScreen.SEARCH },
                 onCleanupSourceImages = {
                     scope.launch {
                         // 重新获取最新的待清理原图（用户可能又归类了新照片）
@@ -1524,7 +1528,7 @@ fun TabulaApp(
             onNavigateToDisplaySettings = { currentScreen = AppScreen.DISPLAY_SETTINGS },
             onNavigateToOcrIndex = { currentScreen = AppScreen.OCR_INDEX },
             ocrIndexedCount = ocrIndexedCount,
-            ocrScreenshotCount = ocrScreenshotCount,
+            ocrIndexableCount = ocrIndexableCount,
             onNavigateToLab = { currentScreen = AppScreen.LAB },
             onNavigateToSupport = { currentScreen = AppScreen.SUPPORT },
             onNavigateToReminderSettings = { currentScreen = AppScreen.REMINDER_SETTINGS },
@@ -1766,6 +1770,21 @@ fun TabulaApp(
 
     // r551：文字索引页（截图 OCR 的进度 / 全量建立 / 清空重建）。
     // images 直接传 allImages：页面只读它算总数、以及在 indexAll 里筛候选，不复制列表。
+    // r555：全库照片搜索（图库顶栏放大镜进入）。搜索池用 visibleImages：回收站里的
+    // 照片文件还在 MediaStore 里，进结果页等于让「已删」的东西又能被搜出来。
+    val searchContent: @Composable () -> Unit = {
+        val isDark = LocalIsDarkTheme.current
+        PhotoSearchScreen(
+            backgroundColor = LqColor.background(isDark),
+            cardColor = com.tabula.v3.ui.components.lqCardColor(isDark),
+            textColor = LqColor.primaryText(isDark),
+            secondaryTextColor = LqColor.secondaryText(),
+            accentColor = LqColor.AccentBlue,
+            images = visibleImages,
+            onNavigateBack = { currentScreen = AppScreen.DECK }
+        )
+    }
+
     val ocrIndexContent: @Composable () -> Unit = {
         val isDark = LocalIsDarkTheme.current
         OcrIndexScreen(
@@ -2125,6 +2144,7 @@ fun TabulaApp(
         AppScreen.PHONE_ONLY -> deckContent to phoneOnlyContent
         AppScreen.SIZE_MISMATCH -> deckContent to sizeMismatchContent
         AppScreen.DUPLICATE_LIST -> deckContent to duplicateListContent
+        AppScreen.SEARCH -> deckContent to searchContent
         AppScreen.PRIVACY_POLICY -> settingsContent to privacyPolicyContent
         AppScreen.TUTORIAL -> settingsContent to tutorialContent
     }

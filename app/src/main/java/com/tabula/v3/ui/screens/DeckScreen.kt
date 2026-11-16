@@ -1246,6 +1246,7 @@ fun DeckScreen(
                     isAlbumExcluded = albumOps.isAlbumExcluded,
                     onSyncClick = albumOps.onSyncClick,
                     onSettingsClick = onNavigateToSettings,
+                    onSearchClick = navArgs.onNavigateToSearch,
                     showHiddenAlbums = showHiddenAlbums,
                     onToggleShowHidden = onToggleShowHidden,
                     onNavigateToOtherAlbums = navArgs.onNavigateToOtherAlbums,

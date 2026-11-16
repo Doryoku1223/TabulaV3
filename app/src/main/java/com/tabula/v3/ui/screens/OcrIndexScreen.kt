@@ -44,6 +44,7 @@ import com.liangqing.photos.ocr.OcrIndexer
 import com.liangqing.photos.ocr.OcrIndexRepository
 import com.tabula.v3.data.model.ImageFile
 import com.tabula.v3.ui.components.GlassCardDivider
+import com.tabula.v3.ui.components.JustifiedNoteText
 import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import kotlinx.coroutines.CancellationException
@@ -55,9 +56,12 @@ import kotlinx.coroutines.withContext
 /**
  * r551：文字索引页（设置 → 浏览体验 → 文字索引）。
  *
- * 为什么要有这一页：r544 上线时只做「每进程补 40 张」，一万张截图要开几百次 App 才可能
- * 索引完 —— 实测真机 5961 张截图只索引到 200 张（3.4%），等于搜索永远只有零头可用。
- * 这里给一个**能看到总量、能一口气跑完、能中途停**的入口，判定范围没变（仍然只截图）。
+ * 为什么要有这一页：r544 上线时只做「每进程补 40 张」，一万张照片要开几百次 App 才可能
+ * 索引完 —— 实测真机 5961 张只索引到 200 张（3.4%），等于搜索永远只有零头可用。
+ * 这里给一个**能看到总量、能一口气跑完、能中途停**的入口。
+ *
+ * r555：判定范围从「只截图」扩到**全部手机照片**（除视频），并按拍摄时间倒序建 ——
+ * 中途停下来留下的是最近的照片，已经能覆盖绝大多数搜索需求。
  */
 // r551：detekt 规则名是 ModifierMissing、lint 叫 ComposeModifierMissing —— 两个都要写
 // （r549 踩过同样的坑）。本页是导航直调的页面级根组件，不对外暴露 modifier。
@@ -77,8 +81,8 @@ fun OcrIndexScreen(
     val repository = remember(context) { OcrIndexRepository.of(context) }
     val isDarkTheme = LocalIsDarkTheme.current
 
-    // 截图总数（分母）：只跟 images 有关，别每次重组都重算。
-    val screenshotTotal = remember(images) { OcrIndexer.screenshotCount(images) }
+    // 可索引总数（分母，r555 起是全部照片、不含视频）：只跟 images 有关，别每次重组都重算。
+    val indexableTotal = remember(images) { OcrIndexer.indexableCount(images) }
 
     var indexedCount by remember { mutableIntStateOf(0) }
     var running by remember { mutableStateOf(false) }
@@ -99,9 +103,9 @@ fun OcrIndexScreen(
 
     // 跑的时候把「本次已处理」叠进去，进度条与百分比才跟着动 —— 否则顶部数字要等整批跑完
     // 才刷新，用户会以为卡住了（真机实测：跑了两分钟数字还停在 500，同屏却写着「正在识别 354」）。
-    val effectiveIndexed = (indexedCount + if (running) batchDone else 0).coerceAtMost(screenshotTotal)
-    val remaining = (screenshotTotal - effectiveIndexed).coerceAtLeast(0)
-    val percent = if (screenshotTotal <= 0) 0 else (effectiveIndexed * 100 / screenshotTotal)
+    val effectiveIndexed = (indexedCount + if (running) batchDone else 0).coerceAtMost(indexableTotal)
+    val remaining = (indexableTotal - effectiveIndexed).coerceAtLeast(0)
+    val percent = if (indexableTotal <= 0) 0 else (effectiveIndexed * 100 / indexableTotal)
 
     Column(
         modifier = Modifier
@@ -151,14 +155,14 @@ fun OcrIndexScreen(
             SettingsGroup(cardColor) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = "已索引 $effectiveIndexed / $screenshotTotal 张截图",
+                        text = "已索引 $effectiveIndexed / $indexableTotal 张照片",
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium,
                         color = textColor
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     LinearProgressIndicator(
-                        progress = { if (screenshotTotal <= 0) 0f else effectiveIndexed.toFloat() / screenshotTotal },
+                        progress = { if (indexableTotal <= 0) 0f else effectiveIndexed.toFloat() / indexableTotal },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(6.dp),
@@ -168,8 +172,8 @@ fun OcrIndexScreen(
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = when {
-                            screenshotTotal <= 0 -> "还没读到截图。相册加载完成后会显示总数。"
-                            remaining == 0 -> "已全部建立，共 $screenshotTotal 张截图可搜。"
+                            indexableTotal <= 0 -> "还没读到截图。相册加载完成后会显示总数。"
+                            remaining == 0 -> "已全部建立，共 $indexableTotal 张照片可搜。"
                             else -> "还剩 $remaining 张（$percent% 已完成）"
                         },
                         style = MaterialTheme.typography.bodySmall,
@@ -206,7 +210,7 @@ fun OcrIndexScreen(
                     } else {
                         Button(
                             onClick = {
-                                if (screenshotTotal <= 0 || remaining == 0) return@Button
+                                if (indexableTotal <= 0 || remaining == 0) return@Button
                                 running = true
                                 finishedHint = null
                                 batchDone = 0
@@ -235,14 +239,14 @@ fun OcrIndexScreen(
                                     }
                                 }
                             },
-                            enabled = remaining > 0 && screenshotTotal > 0,
+                            enabled = remaining > 0 && indexableTotal > 0,
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(containerColor = accentColor),
                             shape = RoundedCornerShape(14.dp)
                         ) {
                             Text(
                                 text = when {
-                                    screenshotTotal <= 0 -> "等相册加载完成"
+                                    indexableTotal <= 0 -> "等相册加载完成"
                                     remaining == 0 -> "已完成"
                                     else -> "开始建立索引（$remaining 张）"
                                 },
@@ -258,18 +262,19 @@ fun OcrIndexScreen(
             SectionHeader("说明", textColor)
             SettingsGroup(cardColor) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        text = "只识别截图里的文字（系统截图目录，或文件名以 Screenshot 开头），" +
-                            "不会扫描普通照片。一张约 0.1–0.2 秒，5961 张约需 10–20 分钟。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = secondaryTextColor
+                    JustifiedNoteText(
+                        text = "识别手机里所有照片上的文字（不含视频），最近拍摄的优先建，" +
+                            "中途停下来也已经覆盖了最可能搜的内容。一张约 0.1–0.2 秒，" +
+                            "一万张约 15–30 分钟，建议插电时跑。",
+                        color = secondaryTextColor,
+                        style = MaterialTheme.typography.bodySmall
                     )
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text(
+                    JustifiedNoteText(
                         text = "识别在后台线程跑，可以边整理边建；离开本页或点停止都会中断，" +
                             "已完成的部分保留，下次接着跑。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = secondaryTextColor
+                        color = secondaryTextColor,
+                        style = MaterialTheme.typography.bodySmall
                     )
                 }
 
@@ -302,10 +307,20 @@ fun OcrIndexScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
+                // r555：原是一句话折成三行，末行只剩「片。」孤字（真机截图实锤）。
+                // 拆成两句各自独占一行，观感才稳；居中说明不做两端对齐（会破坏居中）。
                 Text(
-                    text = "搜索范围仍是当前相册内；索引库可随时重建，不影响任何照片。",
+                    text = "顶栏放大镜搜全部照片，相册内只搜当前相册。",
                     style = MaterialTheme.typography.bodySmall,
-                    color = secondaryTextColor
+                    color = secondaryTextColor,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "索引库可随时重建，不影响任何照片。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = secondaryTextColor,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
                 )
             }
             Spacer(modifier = Modifier.height(28.dp))

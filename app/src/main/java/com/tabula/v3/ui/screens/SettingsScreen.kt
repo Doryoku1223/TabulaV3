@@ -85,6 +85,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import com.tabula.v3.ui.components.JustifiedNoteText
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -164,7 +165,6 @@ fun SettingsScreen(
     preferences: AppPreferences,
     imageCount: Int,
     trashCount: Int,
-    albumCount: Int = 0,
     onThemeChange: (ThemeMode) -> Unit,
     onBatchSizeChange: (Int) -> Unit,
     onTopBarModeChange: (TopBarDisplayMode) -> Unit,
@@ -184,6 +184,8 @@ fun SettingsScreen(
     onSwipeHapticsEnabledChange: (Boolean) -> Unit,
     onNavigateToAbout: () -> Unit,
     onNavigateBack: () -> Unit,
+    // r555：带默认值的参数统一排在无默认之后（Compose 参数顺序规则，r555 lint 报错真修）。
+    albumCount: Int = 0,
     onNavigateToStatistics: () -> Unit = {},
     onNavigateToAlbums: () -> Unit = {},
     onRecommendModeChange: () -> Unit = {},  // 推荐模式变更后通知主页刷新
@@ -191,10 +193,10 @@ fun SettingsScreen(
     onFluidCloudEnabledChange: (Boolean) -> Unit = {},
     onNavigateToVibrationSound: () -> Unit = {},
     onNavigateToDisplaySettings: () -> Unit = {},
-    // r551：文字索引（截图 OCR）进度与本页入口。
+    // r551：文字索引（照片 OCR）进度与本页入口；r555 起覆盖全部照片，不再限于截图。
     onNavigateToOcrIndex: () -> Unit = {},
     ocrIndexedCount: Int = 0,
-    ocrScreenshotCount: Int = 0,
+    ocrIndexableCount: Int = 0,
     onNavigateToLab: () -> Unit = {},
     onNavigateToSupport: () -> Unit = {},
     onNavigateToReminderSettings: () -> Unit = {},
@@ -403,16 +405,16 @@ fun SettingsScreen(
                 
                 Divider(isDarkTheme)
                 
-                // r551：截图文字索引。「搜索框能搜到截图里的文字」这件事的进度与手动入口都在这里——
-                // r544 上线时只有「每进程补 40 张」，实测 5961 张截图只索引到 200 张，用户根本等不到可用。
+                // r551：文字索引。「搜索框能搜到照片上的文字」这件事的进度与手动入口都在这里。
+                // r555：范围从「只截图」扩到全部照片（除视频），分母随之变成全库照片数。
                 SettingsItem(
                     icon = Icons.Outlined.TextFormat,
                     iconTint = Color(0xFF5E5CE6), // Indigo
                     title = "文字索引",
                     value = when {
-                        ocrScreenshotCount <= 0 -> "未建立"
-                        ocrIndexedCount >= ocrScreenshotCount -> "$ocrIndexedCount 张 · 已完成"
-                        else -> "$ocrIndexedCount / $ocrScreenshotCount 张"
+                        ocrIndexableCount <= 0 -> "未建立"
+                        ocrIndexedCount >= ocrIndexableCount -> "$ocrIndexedCount 张 · 已完成"
+                        else -> "$ocrIndexedCount / $ocrIndexableCount 张"
                     },
                     textColor = textColor,
                     secondaryTextColor = secondaryTextColor,
@@ -1186,10 +1188,10 @@ fun DisplaySettingsScreen(
                         .padding(horizontal = 16.dp)
                         .padding(bottom = 12.dp)
                 ) {
-                    Text(
+                    JustifiedNoteText(
                         text = "每次加载的照片数量，数量越多浏览越连贯，但加载时间可能更长",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = secondaryTextColor.copy(alpha = 0.7f)
+                        color = secondaryTextColor.copy(alpha = 0.7f),
+                        style = MaterialTheme.typography.bodySmall
                     )
                 }
             }
@@ -1307,10 +1309,10 @@ fun DisplaySettingsScreen(
                     }
                 )
 
-                Text(
+                JustifiedNoteText(
                     text = "卡片底部两行：拍摄时间 · 地点，以及所在相册 · 大小。数据全部来自本机媒体库与照片 EXIF。",
-                    style = MaterialTheme.typography.bodySmall,
                     color = secondaryTextColor,
+                    style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(start = 64.dp, end = 16.dp, bottom = 14.dp)
                 )
 
@@ -1333,10 +1335,10 @@ fun DisplaySettingsScreen(
 
                 // 权限缺失必须显式说明并给出入口：否则用户只会看到"照片明明有位置，就是不显示"。
                 if (!locationPermissionGranted) {
-                    Text(
+                    JustifiedNoteText(
                         text = "未授予「照片位置」权限：Android 会把照片里的 GPS 抹成 0，地点永远不会显示。点此授权。",
-                        style = MaterialTheme.typography.bodySmall,
                         color = Color(0xFFFF9500),
+                        style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier
                             .padding(start = 64.dp, end = 16.dp, bottom = 8.dp)
                             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
@@ -1346,12 +1348,12 @@ fun DisplaySettingsScreen(
                     )
                 }
 
-                Text(
+                JustifiedNoteText(
                     text = "地点由照片 EXIF 的 GPS 坐标交给系统定位服务解析得到，" +
                         "多数机型下这一步会联网，且解析结果只到城市/区县。默认关闭；" +
                         "关闭时卡片只显示时间、相册与大小，全程不联网。",
-                    style = MaterialTheme.typography.bodySmall,
                     color = secondaryTextColor,
+                    style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(start = 64.dp, end = 16.dp, bottom = 14.dp)
                 )
 
@@ -1360,10 +1362,10 @@ fun DisplaySettingsScreen(
                 val placeOutcome = com.tabula.v3.data.repository.CardPlaceResolver.lastOutcome
                 val probeScope = rememberCoroutineScope()
                 var probing by remember { mutableStateOf(false) }
-                Text(
+                JustifiedNoteText(
                     text = placeOutcome ?: "还没有解析过：打开开关后滑一张卡片，或点下面的按钮立刻测一张。",
+                    color = secondaryTextColor.copy(alpha = 0.7f),
                     style = MaterialTheme.typography.bodySmall,
-                    color = secondaryTextColor.copy(alpha = 0.85f),
                     modifier = Modifier.padding(start = 64.dp, end = 16.dp, bottom = 4.dp)
                 )
                 // 手动检测：不依赖开关、也不依赖牌堆当前是哪张。
@@ -1405,10 +1407,10 @@ fun DisplaySettingsScreen(
                         .padding(horizontal = 16.dp)
                         .padding(bottom = 12.dp)
                 ) {
-                    Text(
+                    JustifiedNoteText(
                         text = "在浏览照片时显示快捷按钮，点击左侧上一张，右侧下一张。长按可拖动调整位置。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = secondaryTextColor.copy(alpha = 0.7f)
+                        color = secondaryTextColor.copy(alpha = 0.7f),
+                        style = MaterialTheme.typography.bodySmall
                     )
                 }
                 
@@ -1602,10 +1604,10 @@ fun LabScreen(
             Spacer(modifier = Modifier.height(12.dp))
             
             // 实验室说明
-            Text(
+            JustifiedNoteText(
                 text = "这里是一些实验性功能，可能不稳定或在未来版本中更改。",
-                style = MaterialTheme.typography.bodySmall,
                 color = secondaryTextColor.copy(alpha = 0.7f),
+                style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
             )
 
@@ -1658,7 +1660,7 @@ fun LabScreen(
                         Text(
                             text = "$intensityLabel · $glassIntensity",
                             style = MaterialTheme.typography.bodySmall,
-                            color = secondaryTextColor.copy(alpha = 0.8f)
+                            color = secondaryTextColor.copy(alpha = 0.7f)
                         )
                     }
                     Spacer(modifier = Modifier.height(6.dp))
@@ -1699,7 +1701,7 @@ fun LabScreen(
                         else
                             "需要 Android 13 及以上（AGSL RuntimeShader）。",
                         style = MaterialTheme.typography.bodySmall,
-                        color = secondaryTextColor.copy(alpha = 0.8f)
+                        color = secondaryTextColor.copy(alpha = 0.7f)
                     )
                 }
             }
@@ -1729,10 +1731,10 @@ fun LabScreen(
                         .padding(horizontal = 16.dp)
                         .padding(bottom = 12.dp)
                 ) {
-                    Text(
+                    JustifiedNoteText(
                         text = "整理照片时退出应用，状态栏会显示本批剩余张数（需通知权限，ColorOS 上呈现为流体云）。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = secondaryTextColor.copy(alpha = 0.7f)
+                        color = secondaryTextColor.copy(alpha = 0.7f),
+                        style = MaterialTheme.typography.bodySmall
                     )
                 }
             }
@@ -1854,10 +1856,10 @@ fun LabScreen(
                         .padding(horizontal = 16.dp)
                         .padding(bottom = 12.dp)
                 ) {
-                    Text(
+                    JustifiedNoteText(
                         text = "在桌面添加小组件，快速查看待整理照片数量",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = secondaryTextColor.copy(alpha = 0.7f)
+                        color = secondaryTextColor.copy(alpha = 0.7f),
+                        style = MaterialTheme.typography.bodySmall
                     )
                 }
             }
@@ -2363,10 +2365,10 @@ fun ReminderSettingsScreen(
                         .padding(horizontal = 16.dp)
                         .padding(bottom = 12.dp)
                 ) {
-                    Text(
+                    JustifiedNoteText(
                         text = "开启后，删除照片时会弹出确认对话框，防止误删",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = secondaryTextColor.copy(alpha = 0.7f)
+                        color = secondaryTextColor.copy(alpha = 0.7f),
+                        style = MaterialTheme.typography.bodySmall
                     )
                 }
             }
@@ -2400,10 +2402,10 @@ fun ReminderSettingsScreen(
                         .padding(horizontal = 16.dp)
                         .padding(bottom = 12.dp)
                 ) {
-                    Text(
+                    JustifiedNoteText(
                         text = "归档照片到图集后，切换到图库界面时弹出提醒询问是否批量删除原图。关闭则需要手动处理。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = secondaryTextColor.copy(alpha = 0.7f)
+                        color = secondaryTextColor.copy(alpha = 0.7f),
+                        style = MaterialTheme.typography.bodySmall
                     )
                 }
             }
@@ -2432,10 +2434,10 @@ fun ReminderSettingsScreen(
                         .padding(horizontal = 16.dp)
                         .padding(bottom = 12.dp)
                 ) {
-                    Text(
+                    JustifiedNoteText(
                         text = "默认关闭。开启后每周最多提醒一条，且只在检测到疑似重复照片时才发；没有重复绝不打扰。通知走系统的「重复照片识别」渠道，随时可以关。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = secondaryTextColor.copy(alpha = 0.7f)
+                        color = secondaryTextColor.copy(alpha = 0.7f),
+                        style = MaterialTheme.typography.bodySmall
                     )
                 }
             }
@@ -2469,10 +2471,10 @@ fun ReminderSettingsScreen(
                             color = Color(0xFFFF9F0A)
                         )
                         Spacer(modifier = Modifier.height(4.dp))
-                        Text(
+                        JustifiedNoteText(
                             text = "系统会确保照片已成功复制到图集后，才会提供删除原图的选项，避免照片丢失。",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = textColor.copy(alpha = 0.8f)
+                            color = textColor.copy(alpha = 0.8f),
+                            style = MaterialTheme.typography.bodySmall
                         )
                     }
                 }

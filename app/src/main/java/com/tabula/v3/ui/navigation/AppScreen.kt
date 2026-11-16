@@ -27,6 +27,7 @@ enum class AppScreen {
     PHONE_ONLY,          // 只存在于手机的清单（全屏整理页）
     SIZE_MISMATCH,       // 同名不同大小的两组版本（全屏整理页）
     DUPLICATE_LIST,      // 重复/相似照片清单（专项清理）
+    SEARCH,              // 全库照片搜索（文件名 + 照片文字，结果按相册分组）
     OTHER_ALBUMS,        // 其他图集（收纳的小图集）
     PRIVACY_POLICY,      // 隐私政策
     TUTORIAL;            // 使用教程
@@ -44,7 +45,7 @@ enum class AppScreen {
         get() = when (this) {
             DISCLAIMER, ONBOARDING, DECK -> null
             PERSONALIZATION -> ONBOARDING
-            RECYCLE_BIN, SETTINGS, ALBUM_VIEW, OTHER_ALBUMS -> DECK
+            RECYCLE_BIN, SETTINGS, ALBUM_VIEW, OTHER_ALBUMS, SEARCH -> DECK
             ABOUT, SUPPORT, STATISTICS, VIBRATION_SOUND, DISPLAY_SETTINGS, OCR_INDEX, LAB,
             REMINDER_SETTINGS, HIDDEN_ALBUMS, PRIVACY_POLICY, TUTORIAL -> SETTINGS
             NAS_SYNC -> SETTINGS

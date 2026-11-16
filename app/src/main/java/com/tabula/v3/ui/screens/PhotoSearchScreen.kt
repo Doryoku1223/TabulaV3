@@ -1,0 +1,416 @@
+package com.tabula.v3.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import com.liangqing.photos.ocr.OcrIndexRepository
+import com.tabula.v3.data.model.ImageFile
+import com.tabula.v3.ui.components.SourceRect
+import com.tabula.v3.ui.components.ViewerOverlay
+import com.tabula.v3.ui.components.ViewerState
+import com.tabula.v3.ui.theme.LqFont
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+
+/**
+ * r555：全库照片搜索（图库顶栏放大镜进入）。
+ *
+ * 为什么要有这一页：r544 的文字搜索只能**在当前相册内**过滤 —— 用户在「相机」里搜
+ * 「发票」，在「截图」里搜不到；而索引本身是全库一份。跨相册搜索就是把索引的能力
+ * 原样交出来：一处输入，结果按来源相册分组，点开就是全屏查看器。
+ *
+ * 两条命中来源（与相册内搜索同一口径，别只留一条）：
+ * - 文件名包含关键词；
+ * - OCR 索引命中（[OcrIndexRepository.keysMatching]，SQL LIKE）。
+ *
+ * 视频不参与：索引本来就不认视频，文件名命中的视频塞进来只会让人以为「搜到了视频里的字」。
+ */
+@Suppress("ModifierMissing", "ComposeModifierMissing")
+@Composable
+fun PhotoSearchScreen(
+    backgroundColor: Color,
+    cardColor: Color,
+    textColor: Color,
+    secondaryTextColor: Color,
+    accentColor: Color,
+    images: List<ImageFile>,
+    onNavigateBack: () -> Unit
+) {
+    val context = LocalContext.current
+    val repository = remember(context) { OcrIndexRepository.of(context) }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusRequester = remember { FocusRequester() }
+
+    var query by rememberSaveable { mutableStateOf("") }
+    var results by remember { mutableStateOf<List<ImageFile>>(emptyList()) }
+    var searching by remember { mutableStateOf(false) }
+    var indexedCount by remember { mutableIntStateOf(0) }
+    var viewer by remember { mutableStateOf<ViewerState?>(null) }
+
+    LaunchedEffect(Unit) {
+        indexedCount = withContext(Dispatchers.IO) {
+            runCatching { repository.indexedCount() }.getOrDefault(0)
+        }
+        // 进页即聚焦：跨相册搜索是「有明确目的」的动作，不该再让用户点一次输入框。
+        runCatching { focusRequester.requestFocus() }
+    }
+
+    // 防抖 260ms：OCR 查的是全库，每敲一键都查会明显卡输入。
+    LaunchedEffect(query, images) {
+        val q = query.trim()
+        if (q.isEmpty()) {
+            results = emptyList()
+            searching = false
+            return@LaunchedEffect
+        }
+        searching = true
+        delay(260)
+        val hits = withContext(Dispatchers.IO) {
+            runCatching { repository.keysMatching(q) }.getOrDefault(emptySet())
+        }
+        results = withContext(Dispatchers.Default) {
+            images.asSequence()
+                .filter { !it.isVideo && (it.key in hits || it.displayName.contains(q, ignoreCase = true)) }
+                .sortedByDescending { it.dateTaken ?: it.dateModified }
+                .toList()
+        }
+        searching = false
+    }
+
+    // 分组：按来源相册，组序按「组里最新一张」倒序 —— 刚搜的词通常落在最近的照片上。
+    val groups = remember(results) {
+        results.groupBy { image -> image.bucketDisplayName?.takeIf { it.isNotBlank() } ?: "其他" }
+            .toList()
+            .sortedByDescending { (_, list) ->
+                list.maxOfOrNull { it.dateTaken ?: it.dateModified } ?: 0L
+            }
+    }
+
+    Box(modifier = Modifier.fillMaxSize().background(backgroundColor)) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+        ) {
+            SearchTopBar(
+                query = query,
+                onQueryChange = { query = it },
+                onNavigateBack = onNavigateBack,
+                cardColor = cardColor,
+                textColor = textColor,
+                secondaryTextColor = secondaryTextColor,
+                accentColor = accentColor,
+                focusRequester = focusRequester,
+                onSearch = { keyboard?.hide() }
+            )
+
+            when {
+                query.trim().isEmpty() -> HintBlock(
+                    title = if (indexedCount > 0) "搜索全部照片" else "文字索引还没建立",
+                    detail = if (indexedCount > 0) {
+                        "文件名和照片上的文字都能搜，结果按相册分组。当前已索引 $indexedCount 张照片。"
+                    } else {
+                        "现在只能搜文件名。到「设置 → 浏览体验 → 文字索引」建立一次，之后照片上的文字也能搜。"
+                    },
+                    secondaryTextColor = secondaryTextColor
+                )
+
+                searching -> Box(
+                    modifier = Modifier.fillMaxWidth().padding(top = 48.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(22.dp), color = accentColor)
+                }
+
+                results.isEmpty() -> HintBlock(
+                    title = "没有找到「${query.trim()}」",
+                    detail = if (indexedCount > 0) {
+                        "换个词试试。只索引了照片，视频不在搜索范围内。"
+                    } else {
+                        "文字索引还没建立，照片上的文字暂时搜不到；先建立索引再搜。"
+                    },
+                    secondaryTextColor = secondaryTextColor
+                )
+
+                else -> {
+                    Text(
+                        text = "找到 ${results.size} 张 · 来自 ${groups.size} 个相册",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = secondaryTextColor,
+                        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 10.dp)
+                    )
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(3),
+                        state = rememberLazyGridState(),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        groups.forEach { (albumName, items) ->
+                            item(
+                                key = "header-$albumName",
+                                span = { GridItemSpan(maxLineSpan) }
+                            ) {
+                                AlbumGroupHeader(
+                                    name = albumName,
+                                    count = items.size,
+                                    textColor = textColor,
+                                    secondaryTextColor = secondaryTextColor
+                                )
+                            }
+                            items(items, key = { it.key }) { image ->
+                                SearchThumb(
+                                    image = image,
+                                    onClick = {
+                                        viewer = ViewerState(
+                                            image = image,
+                                            sourceRect = SourceRect(),
+                                            batch = results,
+                                            index = results.indexOf(image).coerceAtLeast(0)
+                                        )
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        viewer?.let { state ->
+            ViewerOverlay(
+                viewerState = state,
+                onDismiss = { viewer = null },
+                onPageChanged = { index ->
+                    val next = state.batch.getOrNull(index)
+                    if (next != null) viewer = state.copy(image = next, index = index)
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun SearchTopBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onNavigateBack: () -> Unit,
+    cardColor: Color,
+    textColor: Color,
+    secondaryTextColor: Color,
+    accentColor: Color,
+    focusRequester: FocusRequester,
+    onSearch: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 4.dp, end = 16.dp, top = 8.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        IconButton(onClick = onNavigateBack) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                contentDescription = "返回",
+                tint = textColor,
+                modifier = Modifier.size(24.dp)
+            )
+        }
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .height(38.dp)
+                .clip(RoundedCornerShape(11.dp))
+                .background(cardColor)
+                .padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Search,
+                contentDescription = null,
+                tint = secondaryTextColor.copy(alpha = 0.7f),
+                modifier = Modifier.size(17.dp)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Box(modifier = Modifier.weight(1f)) {
+                if (query.isEmpty()) {
+                    Text(
+                        text = "搜索全部照片",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = secondaryTextColor.copy(alpha = 0.6f),
+                        maxLines = 1
+                    )
+                }
+                BasicTextField(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = textColor),
+                    cursorBrush = SolidColor(accentColor),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(
+                        onSearch = { onSearch() }
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(focusRequester)
+                )
+            }
+            if (query.isNotEmpty()) {
+                IconButton(
+                    onClick = { onQueryChange("") },
+                    modifier = Modifier.size(20.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Close,
+                        contentDescription = "清空",
+                        tint = secondaryTextColor.copy(alpha = 0.7f),
+                        modifier = Modifier.size(15.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AlbumGroupHeader(
+    name: String,
+    count: Int,
+    textColor: Color,
+    secondaryTextColor: Color
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 16.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = name,
+            style = MaterialTheme.typography.titleSmall.copy(
+                fontWeight = FontWeight.SemiBold,
+                fontSize = LqFont.Body
+            ),
+            color = textColor.copy(alpha = 0.9f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false)
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = "$count 张",
+            style = MaterialTheme.typography.bodySmall,
+            color = secondaryTextColor.copy(alpha = 0.7f)
+        )
+    }
+}
+
+@Composable
+private fun SearchThumb(
+    image: ImageFile,
+    onClick: () -> Unit
+) {
+    val context = LocalContext.current
+    AsyncImage(
+        model = ImageRequest.Builder(context)
+            .data(image.uri)
+            .crossfade(120)
+            .build(),
+        contentDescription = image.displayName,
+        contentScale = ContentScale.Crop,
+        modifier = Modifier
+            .fillMaxWidth()
+            .aspectRatio(1f)
+            .clip(RoundedCornerShape(4.dp))
+            .clickable(onClick = onClick)
+    )
+}
+
+@Composable
+private fun HintBlock(
+    title: String,
+    detail: String,
+    secondaryTextColor: Color
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 40.dp)
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyLarge,
+            color = secondaryTextColor.copy(alpha = 0.9f)
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        JustifiedText(detail = detail, color = secondaryTextColor)
+    }
+}
+
+@Composable
+private fun JustifiedText(detail: String, color: Color) {
+    com.tabula.v3.ui.components.JustifiedNoteText(
+        text = detail,
+        color = color,
+        style = MaterialTheme.typography.bodySmall
+    )
+}

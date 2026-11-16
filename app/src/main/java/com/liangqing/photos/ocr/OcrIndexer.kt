@@ -16,18 +16,16 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 /**
- * r544：截图文字索引器。
+ * r544 建立、r555 扩范围：照片文字索引器。
  *
- * **只索引截图**，不碰全库：13k 张全量 OCR 要十几分钟且费电，而用户真正想搜的是
- * 「截图里的订单号 / 地址 / 聊天记录」。判定规则见 [isScreenshot]。
+ * **r555：判定范围从「只截图」扩到「全部手机照片」**（用户拍板）。原设计只索引截图，
+ * 是怕一万多张全量 OCR 费电；但真机索引能跑完之后，瓶颈已不在耗时，而是「搜不到实拍里的
+ * 合同/票据/门牌」。现在除视频外全部参与，**按拍摄时间倒序** —— 最近的照片先建，
+ * 中途停下来也已经覆盖了最可能被搜的内容。
  *
- * 增量：每次只处理「还没索引过」的截图，每个进程最多 [DEFAULT_BUDGET] 张
+ * 增量：每次只处理「还没索引过」的图片，每个进程最多 [DEFAULT_BUDGET] 张
  * （冷启动后顺手补一点，不阻塞任何界面）。已索引过的靠一次 key 查询跳过，
- * 所以重复调用很便宜。
- *
- * r551：**原预算 40 张/进程根本跑不完**（5961 张截图要 149 次冷启动，实测只索引到
- * 200 张 ≈ 3.4%），所以②预算提到 [DEFAULT_BUDGET]=300，③另给设置页一个可中断、带进度的
- * [indexAll] 全量入口。判定范围没变，仍然是「只截图」。
+ * 所以重复调用很便宜；全量入口在设置页（[indexAll]，可中断、带进度）。
  */
 object OcrIndexer {
 
@@ -38,30 +36,16 @@ object OcrIndexer {
      *
      * r551 从 40 提到 300（≈30–60 秒，跑在 IO 线程不阻塞界面）。40 张的旧值意味着一万张
      * 截图要开几百次 App 才可能索引完，等于这个功能永远只有个零头可用。
+     * r555 范围扩到全部照片后，冷启动这 300 张只算「顺手补」，全量仍走设置页入口。
      */
     const val DEFAULT_BUDGET = 300
 
-    /** 这批里有多少张是「待索引的截图」（不含已索引、不含视频）。设置页显示总量用。 */
+    /** 这批里有多少张「待索引」（不含视频、不含已索引）。设置页显示总量用。 */
     fun pendingCount(images: List<ImageFile>, indexedKeys: Set<String>): Int =
-        images.count { !it.isVideo && isScreenshot(it.relativePath, it.displayName) && it.key !in indexedKeys }
+        images.count { !it.isVideo && it.key !in indexedKeys }
 
-    /** 这批里一共有多少张截图（分母）。 */
-    fun screenshotCount(images: List<ImageFile>): Int =
-        images.count { !it.isVideo && isScreenshot(it.relativePath, it.displayName) }
-
-    /**
-     * 这条是不是「截图」。
-     *
-     * 只认两种信号（都不猜）：
-     * - MediaStore 的 `RELATIVE_PATH` 里含 `screenshot`（系统截图默认落 `DCIM/Screenshots/`、
-     *   部分机型落 `Pictures/Screenshots/`）；
-     * - 文件名以 `Screenshot` 开头（截图被移动过、目录变了，但命名还留着）。
-     */
-    fun isScreenshot(relativePath: String?, displayName: String): Boolean {
-        val path = relativePath.orEmpty()
-        if (path.contains("screenshot", ignoreCase = true)) return true
-        return displayName.startsWith("screenshot", ignoreCase = true)
-    }
+    /** 这批里一共有多少张可索引的图片（分母，不含视频）。 */
+    fun indexableCount(images: List<ImageFile>): Int = images.count { !it.isVideo }
 
     /**
      * 补齐未索引的截图。
@@ -79,7 +63,7 @@ object OcrIndexer {
     ): Int = run(context, images, budget, repository, onProgress)
 
     /**
-     * r551：一次性把所有待索引截图跑完（设置页「建立文字索引」用）。
+     * 一次性把所有待索引图片跑完（设置页「建立文字索引」用）。
      *
      * 与 [indexPending] 同一条实现，只是预算放到无边。协程取消即中断（离开页面就停，
      * 已写库的行保留，下次接着跑）。
@@ -99,7 +83,11 @@ object OcrIndexer {
         onProgress: (done: Int, total: Int) -> Unit
     ): Int = withContext(Dispatchers.IO) {
         if (budget <= 0) return@withContext 0
-        val candidates = images.filter { !it.isVideo && isScreenshot(it.relativePath, it.displayName) }
+        // r555：除视频外全部参与，**最近的先建**（拍摄时间倒序，读不到拍摄时间退回修改时间）。
+        // 这样即使全量跑到一半被中断，留下的是用户最可能搜的那批照片。
+        val candidates = images
+            .filter { !it.isVideo }
+            .sortedByDescending { it.dateTaken ?: it.dateModified }
         if (candidates.isEmpty()) return@withContext 0
 
         val indexed = repository.indexedKeys()

@@ -17,10 +17,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * r544：截图文字搜索。
+ * r544 建立、r555 扩范围：照片文字搜索。
  *
  * 三件事分开钉：
- * ① 哪些图算「截图」（判错就会去 OCR 一万张照片）；
+ * ① 索引范围是「除视频外全部照片」（r555 用户拍板；旧口径「只截图」已作废）；
  * ② 索引库能存能查（SQL LIKE 命中 key）；
  * ③ 搜索谓词把「文件名命中」和「OCR 命中」并起来，且没命中就不多给。
  */
@@ -28,22 +28,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34])
 class OcrSearchTest {
 
-    // ---- ① 截图判定 ----
-
-    @Test
-    fun screenshotsAreDetectedByFolderOrName() {
-        assertTrue(OcrIndexer.isScreenshot("DCIM/Screenshots/", "Screenshot_20261116.png"))
-        assertTrue(OcrIndexer.isScreenshot("Pictures/Screenshots/", "whatever.png"))
-        assertTrue(OcrIndexer.isScreenshot("Download/", "Screenshot_2026-11-16.png"))
-        assertTrue(OcrIndexer.isScreenshot("", "screenshot_1.jpg"))
-    }
-
-    @Test
-    fun normalPhotosAreNotScreenshots() {
-        assertFalse(OcrIndexer.isScreenshot("DCIM/Camera/", "IMG_20261116_120000.jpg"))
-        assertFalse(OcrIndexer.isScreenshot("Pictures/WeiXin/", "mmexport1700000000.jpg"))
-        assertFalse(OcrIndexer.isScreenshot(null, "MVIMG_20261116.jpg"))
-    }
+    // ---- ① 索引范围（r555：全部照片，不再只截图）----
 
     // ---- ② 索引库 ----
 
@@ -80,6 +65,8 @@ class OcrSearchTest {
         relativePath = path,
         dateTaken = null
     )
+
+    private fun video(id: Long, name: String) = image(id, name, "DCIM/Camera/").copy(isVideo = true)
 
     private fun search(images: List<ImageFile>, query: String, ocrHits: Set<String>) =
         buildAlbumPipeline(
@@ -125,15 +112,29 @@ class OcrSearchTest {
     }
 
     @Test
-    fun countsOnlyScreenshotsAndSkipsAlreadyIndexed() {
+    fun countsAllPhotosAndSkipsVideosAndIndexed() {
         val images = listOf(
-            image(1, "Screenshot_1.png"),                  // 截图（目录命中）
-            image(2, "随便什么名字.png"),                    // 截图（目录命中，名字不像也算）
-            image(3, "IMG_20261116.jpg", "DCIM/Camera/")   // 普通照片，不算
+            image(1, "Screenshot_1.png"),
+            image(2, "IMG_20261116.jpg", "DCIM/Camera/"),
+            video(3, "VID_20261116.mp4")
         )
-        assertEquals("分母只数截图", 2, OcrIndexer.screenshotCount(images))
+        assertEquals("分母 = 除视频外的全部照片", 2, OcrIndexer.indexableCount(images))
         assertEquals("已索引的要扣掉", 1, OcrIndexer.pendingCount(images, setOf(images[0].key)))
         assertEquals("全索引完就不能再有待办", 0, OcrIndexer.pendingCount(images, images.map { it.key }.toSet()))
-        assertEquals("普通照片不参与", 0, OcrIndexer.pendingCount(listOf(images[2]), emptySet()))
+        assertEquals("视频不参与", 0, OcrIndexer.pendingCount(listOf(images[2]), emptySet()))
+    }
+
+    @Test
+    fun indexerKeepsIndexingEveryPhotoNotJustScreenshots() {
+        // r555 用户拍板：范围从「只截图」扩到全部照片。护栏钉住 —— 谁再把 isScreenshot
+        // 这类过滤加回 run() 里，索引就会悄悄退回只覆盖截图，搜索又只能搜到截图。
+        val src = listOf(
+            java.io.File("src/main/java/com/liangqing/photos/ocr/OcrIndexer.kt"),
+            java.io.File("app/src/main/java/com/liangqing/photos/ocr/OcrIndexer.kt")
+        ).first { it.isFile }.readText()
+        assertFalse(
+            "索引范围必须是全部照片，别再引入截图过滤（r555 已拍板扩范围）",
+            src.contains("isScreenshot")
+        )
     }
 }
