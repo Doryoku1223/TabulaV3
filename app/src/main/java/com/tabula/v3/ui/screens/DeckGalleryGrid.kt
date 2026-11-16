@@ -129,7 +129,10 @@ internal fun AlbumsGridContent(
     /** r577：收藏瓦片（手机图集最后面）。null = 不渲染。 */
     favoritesAlbum: Album? = null,
     favoritesCover: com.tabula.v3.data.model.ImageFile? = null,
-    onFavoritesClick: () -> Unit = {}
+    onFavoritesClick: () -> Unit = {},
+    /** r578：往年今天条数（>0 时图库顶出入口卡）。 */
+    memoriesCount: Int = 0,
+    onMemoriesClick: () -> Unit = {}
 ) {
     val isDarkTheme = LocalIsDarkTheme.current
     // r492（Q2 用户拍板 A）：顶栏真玻璃——强度滑块归一化 + 总闸。
@@ -224,6 +227,9 @@ internal fun AlbumsGridContent(
                 systemBuckets = null,
                 allImages = allImages,
                 onAppAlbumClick = onAlbumClick,
+                // r578：往年今天入口卡（图库顶）
+                memoriesCount = memoriesCount,
+                onMemoriesClick = onMemoriesClick,
                 // r577：收藏瓦片（手机图集最后面）
                 favoritesAlbum = favoritesAlbum,
                 favoritesCover = favoritesCover,

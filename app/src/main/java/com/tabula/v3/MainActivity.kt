@@ -1425,6 +1425,14 @@ fun TabulaApp(
                 selectedAlbumId = com.tabula.v3.ui.screens.FAVORITES_ALBUM_ID
                 currentScreen = AppScreen.ALBUM_VIEW
             },
+            // r578：往年今天条数（进牌堆重组时现算，纯内存过滤）
+            memoriesCount = com.tabula.v3.ui.screens.memoriesOf(
+                mediaForAlbums, System.currentTimeMillis()
+            ).size,
+            onMemoriesClick = {
+                selectedAlbumId = com.tabula.v3.ui.screens.MEMORIES_ALBUM_ID
+                currentScreen = AppScreen.ALBUM_VIEW
+            },
                 onCleanupSourceImages = {
                     scope.launch {
                         // 重新获取最新的待清理原图（用户可能又归类了新照片）

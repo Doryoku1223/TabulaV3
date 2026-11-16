@@ -129,6 +129,9 @@ fun CategorizedAlbumsView(
     userScrollEnabled: Boolean = true,
     disableImageLoading: Boolean = false,
     // ???????????????????????????????
+    /** r578：往年今天条数（>0 才在图库顶出入口卡）。调用方用 memoriesOf 现算。 */
+    memoriesCount: Int = 0,
+    onMemoriesClick: () -> Unit = {},
     otherAlbums: List<Album> = emptyList(),
     onFavoritesClick: () -> Unit = {},
     // ????"????"?????
@@ -163,9 +166,10 @@ fun CategorizedAlbumsView(
     // 「NAS 清单」段头在 LazyColumn 里的序号。item 的出现顺序是确定的，按同一套条件数出来；
     // 改动上面的 item 结构时必须同步改这里（两边都有注释互指）。
     val nasHeaderIndex = remember(
-        appAlbums, systemBuckets, otherAlbums, nasRows, headerContent, hideHeaders, phoneSectionTitle
+        appAlbums, systemBuckets, otherAlbums, nasRows, headerContent, hideHeaders, phoneSectionTitle, memoriesCount
     ) {
         var index = 0
+        if (memoriesCount > 0) index += 1        // r578：往年今天入口卡（图库顶）
         if (headerContent != null) index += 1
         if (appAlbums != null) {
             if (!hideHeaders || phoneSectionTitle != null) index += 1 // 段头（App 图集 / 手机图集）
@@ -241,6 +245,50 @@ fun CategorizedAlbumsView(
         contentPadding = PaddingValues(top = topPadding, bottom = 100.dp),
         userScrollEnabled = userScrollEnabled && !isDraggingAlbum  // ???????????
     ) {
+        // r578：往年今天入口卡（图库顶）——N>0 才出现；点进虚拟相册（AlbumViewScreen，
+        // 宫格/查看器/收藏心形与其他相册全一致）。视觉与 OtherAlbumsCard 同语言。
+        if (memoriesCount > 0) {
+            item(key = "memories_banner") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(if (isDarkTheme) Color(0xFF2C2C2E) else Color(0xFFE5E5EA))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = onMemoriesClick
+                        )
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "📅",
+                        fontSize = LqFont.Title,
+                        modifier = Modifier.padding(end = 12.dp)
+                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = "去年的今天",
+                            color = textColor,
+                            fontSize = LqFont.Callout,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = "这个日子在过往年份拍下的 $memoriesCount 张照片",
+                            color = secondaryTextColor,
+                            fontSize = LqFont.Caption
+                        )
+                    }
+                    Text(
+                        text = "›",
+                        color = secondaryTextColor,
+                        fontSize = LqFont.Title
+                    )
+                }
+            }
+        }
         if (headerContent != null) {
             item {
                 Box(

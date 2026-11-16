@@ -186,6 +186,27 @@ import com.tabula.v3.ui.theme.LqColor
 /** r577：收藏虚拟相册的固定 id——图库瓦片、相册页内容装载、统计口径共用这一个值。 */
 internal const val FAVORITES_ALBUM_ID = "favorites"
 
+/** r578：往年今天虚拟相册的固定 id（图库顶入口卡与相册页共用）。 */
+internal const val MEMORIES_ALBUM_ID = "memories"
+
+/**
+ * r578：往年今天——取「今天这个日子」在过往年份拍下的照片。
+ * 时间口径与分组/排序一致（dateTaken 优先，缺了退 dateModified）；
+ * 只认**已过去**的年份（今年的今天还没发生）。纯函数可单测。
+ */
+internal fun memoriesOf(images: List<ImageFile>, nowMillis: Long): List<ImageFile> {
+    val cal = java.util.Calendar.getInstance().apply { timeInMillis = nowMillis }
+    val month = cal.get(java.util.Calendar.MONTH)
+    val day = cal.get(java.util.Calendar.DAY_OF_MONTH)
+    val thisYear = cal.get(java.util.Calendar.YEAR)
+    return images.filter {
+        val m = java.util.Calendar.getInstance().apply { timeInMillis = it.dateTaken ?: it.dateModified }
+        m.get(java.util.Calendar.MONTH) == month &&
+            m.get(java.util.Calendar.DAY_OF_MONTH) == day &&
+            m.get(java.util.Calendar.YEAR) < thisYear
+    }.sortedByDescending { it.dateTaken ?: it.dateModified }
+}
+
 @Composable
 @Suppress("UnusedParameter", "ComposeModifierMissing") // r522：UI 对称签名/演示组件，参数未用属 API 对称性，删参收益低于调用点改动面
 fun AlbumViewScreen(
@@ -234,10 +255,12 @@ fun AlbumViewScreen(
     // 只在这里合成。imageCount 不填（走 0）：空态判定 images.isEmpty() && imageCount==0
     // 恰好只在真空时成立；非空时 images 非空、走宫格。
     val favoritesVirtualAlbum = Album(id = FAVORITES_ALBUM_ID, name = "收藏", emoji = "❤️")
-    val currentAlbum = if (initialAlbumId == FAVORITES_ALBUM_ID) {
-        favoritesVirtualAlbum
-    } else {
-        remember(initialAlbumId, albums) { albums.find { it.id == initialAlbumId } }
+    // r578：往年今天虚拟相册——与收藏同一模式，内容由 memoriesOf 在装载 effect 算出。
+    val memoriesVirtualAlbum = Album(id = MEMORIES_ALBUM_ID, name = "去年今天", emoji = "📅")
+    val currentAlbum = when (initialAlbumId) {
+        FAVORITES_ALBUM_ID -> favoritesVirtualAlbum
+        MEMORIES_ALBUM_ID -> memoriesVirtualAlbum
+        else -> remember(initialAlbumId, albums) { albums.find { it.id == initialAlbumId } }
     }
 
     // 状态
@@ -317,9 +340,9 @@ fun AlbumViewScreen(
     val latestNavigateBack by androidx.compose.runtime.rememberUpdatedState(onNavigateBack)
 
     LaunchedEffect(currentAlbum?.id, contentRefreshKey, recycledKeys) {
-        if (currentAlbum?.id == FAVORITES_ALBUM_ID) {
-            // r577：收藏相册的装载在下面专属 effect（favoriteIds 变化即重读），
-            // 这里早退——DB 映射路径对虚拟相册会返回空集并覆盖掉正确内容。
+        if (currentAlbum?.id == FAVORITES_ALBUM_ID || currentAlbum?.id == MEMORIES_ALBUM_ID) {
+            // r577/r578：收藏与往年今天的装载在下面专属 effect——这里早退，
+            // DB 映射路径对虚拟相册会返回空集并覆盖掉正确内容。
             return@LaunchedEffect
         }
         if (currentAlbum != null) {
@@ -397,6 +420,15 @@ fun AlbumViewScreen(
         val ids = favoriteIds.mapNotNull { it.toLongOrNull() }.toSet()
         albumImages = com.liangqing.photos.recycle.RecycleVisibility.hide(
             allImages.filter { it.id in ids }, recycledKeys
+        )
+        albumImagesLoaded = true
+    }
+
+    // r578：往年今天专属装载——memoriesOf 过滤 + 回收站过滤，进页即算（纯内存，无 IO）。
+    LaunchedEffect(initialAlbumId, allImages, recycledKeys) {
+        if (initialAlbumId != MEMORIES_ALBUM_ID) return@LaunchedEffect
+        albumImages = com.liangqing.photos.recycle.RecycleVisibility.hide(
+            memoriesOf(allImages, System.currentTimeMillis()), recycledKeys
         )
         albumImagesLoaded = true
     }

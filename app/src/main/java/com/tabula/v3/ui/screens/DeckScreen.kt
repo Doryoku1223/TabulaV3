@@ -1251,6 +1251,9 @@ fun DeckScreen(
                     favoritesAlbum = navArgs.favoritesAlbum,
                     favoritesCover = navArgs.favoritesCover,
                     onFavoritesClick = navArgs.onFavoritesClick,
+                    // r578：往年今天入口卡（图库顶）
+                    memoriesCount = navArgs.memoriesCount,
+                    onMemoriesClick = navArgs.onMemoriesClick,
                     showHiddenAlbums = showHiddenAlbums,
                     onToggleShowHidden = onToggleShowHidden,
                     onNavigateToOtherAlbums = navArgs.onNavigateToOtherAlbums,

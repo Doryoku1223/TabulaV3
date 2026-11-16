@@ -27,7 +27,10 @@ data class DeckGalleryNavArgs(
      */
     val favoritesAlbum: Album? = null,
     val favoritesCover: com.tabula.v3.data.model.ImageFile? = null,
-    val onFavoritesClick: () -> Unit = {}
+    val onFavoritesClick: () -> Unit = {},
+    /** r578：往年今天条数与入口跳转（图库顶卡）。 */
+    val memoriesCount: Int = 0,
+    val onMemoriesClick: () -> Unit = {}
 )
 // 注：本组曾含 onReloadAlbums / pinnedRefreshKey 两字段（r143 打包时引入），
 // 但调用方从未填充、DeckScreen 也误读这份恒默认值的拷贝，导致「取出图集」不即时刷新、
