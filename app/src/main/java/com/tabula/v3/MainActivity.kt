@@ -86,6 +86,7 @@ import com.tabula.v3.ui.screens.SupportScreen
 import com.tabula.v3.ui.screens.VibrationSoundScreen
 import com.tabula.v3.ui.screens.LabScreen
 import com.tabula.v3.ui.screens.DisplaySettingsScreen
+import com.tabula.v3.ui.screens.FavoritesScreen
 import com.tabula.v3.ui.screens.OcrIndexScreen
 import com.tabula.v3.ui.screens.PhotoSearchScreen
 import com.tabula.v3.ui.screens.ReminderSettingsScreen
@@ -1554,6 +1555,8 @@ fun TabulaApp(
             onNavigateToVibrationSound = { currentScreen = AppScreen.VIBRATION_SOUND },
             onNavigateToDisplaySettings = { currentScreen = AppScreen.DISPLAY_SETTINGS },
             onNavigateToOcrIndex = { currentScreen = AppScreen.OCR_INDEX },
+            onNavigateToFavorites = { currentScreen = AppScreen.FAVORITES },
+            favoritesCount = preferences.favoriteImageIds.size,
             ocrIndexedCount = ocrIndexedCount,
             ocrIndexableCount = ocrIndexableCount,
             visionIndexedCount = visionIndexedCount,
@@ -1823,6 +1826,16 @@ fun TabulaApp(
             secondaryTextColor = LqColor.secondaryText(),
             accentColor = LqColor.AccentBlue,
             images = allImages,
+            onNavigateBack = { currentScreen = AppScreen.SETTINGS }
+        )
+    }
+
+    val favoritesContent: @Composable () -> Unit = {
+        val isDark = LocalIsDarkTheme.current
+        FavoritesScreen(
+            backgroundColor = LqColor.background(isDark),
+            textColor = LqColor.primaryText(isDark),
+            secondaryTextColor = LqColor.secondaryText(),
             onNavigateBack = { currentScreen = AppScreen.SETTINGS }
         )
     }
@@ -2162,6 +2175,7 @@ fun TabulaApp(
         AppScreen.VIBRATION_SOUND -> settingsContent to vibrationSoundContent
         AppScreen.DISPLAY_SETTINGS -> settingsContent to displaySettingsContent
         AppScreen.OCR_INDEX -> settingsContent to ocrIndexContent
+        AppScreen.FAVORITES -> settingsContent to favoritesContent
         AppScreen.LAB -> settingsContent to labContent
         AppScreen.REMINDER_SETTINGS -> settingsContent to reminderSettingsContent
         AppScreen.HIDDEN_ALBUMS -> settingsContent to hiddenAlbumsContent

@@ -198,6 +198,10 @@ fun SettingsScreen(
     onNavigateToOcrIndex: () -> Unit = {},
     ocrIndexedCount: Int = 0,
     ocrIndexableCount: Int = 0,
+    // r566：收藏浏览入口。计数由调用方在重组时现读偏好（SharedPreferences 不可观察，
+    // 从收藏页返回时 currentScreen 变化会触发重组，数字能跟上）。
+    onNavigateToFavorites: () -> Unit = {},
+    favoritesCount: Int = 0,
     // r558：场景/物品识别（ML Kit 图像标签）进度。
     visionIndexedCount: Int = 0,
     visionIndexableCount: Int = 0,
@@ -425,6 +429,22 @@ fun SettingsScreen(
                     onClick = {
                         HapticFeedback.lightTap(context)
                         onNavigateToOcrIndex()
+                    }
+                )
+
+                Divider(isDarkTheme)
+
+                // r566：收藏浏览（查看器底部 ♥ 收藏的照片都在这里）。
+                SettingsItem(
+                    icon = Icons.Outlined.Favorite,
+                    iconTint = Color(0xFFFF2D55), // iOS 粉红——收藏语义色
+                    title = "收藏",
+                    value = "$favoritesCount 张",
+                    textColor = textColor,
+                    secondaryTextColor = secondaryTextColor,
+                    onClick = {
+                        HapticFeedback.lightTap(context)
+                        onNavigateToFavorites()
                     }
                 )
 
