@@ -1,29 +1,33 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（切换 agent 交接快照 · 2026-11-16 23:2x · **r558 已能按场景搜照片（河流/猫/车）** —— 接手先读本段，下面所有旧轮段只当历史）
+## 🚨 换手第一屏（切换 agent 交接快照 · 2026-11-16 23:15 · **r558 已能按场景搜照片（河流/猫/车）** —— 接手先读本段，下面所有旧轮段只当历史）
+
+> **⚠️ 设备状态：真机于 23:1x 掉线**（`adb devices` 空、`adb mdns services` 也空）。接手要先请用户重开无线调试，
+> 命令模板见第五节。除真机相关项外，下面所有数字都是本轮当场量的。
 
 ### 一、现在在哪（当场重量，别信记忆）
 
 | 项 | 值 |
 |---|---|
-| 版本 | **415 / 0.55.67-liangqing**（`aapt2 dump badging` 实测） |
-| HEAD | `bfe101a`（r558 提交；下轮 `git log -1` 现取） |
+| 版本 | **415 / 0.55.67-liangqing**（`dumpsys package` 实测：`versionCode=415`、`minSdk=31`、`targetSdk=36`） |
+| HEAD | `bba3860`（r558 文档提交；下轮 `git log -1` 现取） |
 | GATE | 全绿：`testDebugUnitTest` **1138/0/0/8** + `assembleDebug` + `:app:detekt`（baseline 127，只拦新增）+ `lintDebug` **0 Error**（r555 顺手真修两条既存参数顺序违规，**没有** updateLintBaseline） |
 | dex 红线 | PASS，最高 **232** `AlbumViewScreenKt`；`DeckScreenKt` 219（+1，搜索回调走参数组）、`CollectionScreenKt` 220（上限 255） |
 | 出货包 | `两清-r558-场景识别搜索-0.55.67.apk`（**125,797,914 B** / md5 `63c475e97effdd162b0de6363f877f9a`）；r554–414 六版已被取代 |
 | 真机 | **415 已装机**：r555 五项 + r556 排序 + r557 自维护 + r558 场景搜索（搜「河流」出河景照）全部实测通过 |
 | 用户手机 | 现装 **415**；历史 397 → 403 → 404 → 406 → 410 → 412 → 415 |
 | 包体积 | **126MB**（r557 是 99MB）：+26.7MB 全是 ML Kit 图像标签的 native 库（x86_64 22.67MB + arm64 21.04MB）与模型 2.9MB。砍 x86_64 可省 22.7MB，但模拟器（lq_emu.py）就跑不了 |
-| 真机数据 | 手机照片 **27678 张**（不含视频，22 个图集）：Camera 17817 / Screenshots 5958 / WeiXin 2280 / DCIM 675 / WeixinWork 461 / Pictures 143 / MiShare 97 / 知乎 87。索引已建 **6478（23%）**，全量约 12–30 分钟（实测约 40 张/秒） |
+| 真机数据 | 手机照片 **27681 张**（不含视频，22 个图集）：Camera 17817 / Screenshots 5958 / WeiXin 2280 / DCIM 675 / WeixinWork 461 / Pictures 143 / MiShare 97 / 知乎 87。**索引进度（23:0x 真机页面读数）**：文字 **8950 / 27681（32%）**、场景 **2985 / 27681（11%）** —— 两个都没跑完，见第三节 P0 |
+| 识别速度 | 文字 OCR 约 **40 张/秒**（全量 12–30 分钟）；场景标签 **7.5 张/秒**（全量 **约 55 分钟**，比 OCR 慢 5 倍，因为瓶颈在 ML Kit 推理不在解码） |
 
-### 二、本会话（r541–r555）干了什么
+### 二、本会话（r541–r558）干了什么
 
 | 轮 | 主题 | 结果 |
 |---|---|---|
 | r541 | NAS 独有 / 隔离区「按文件夹」一文件一组 | 根因＝**路径形态不统一**（手机侧是目录、NAS 侧是文件全路径）。修 `folderTail(isFilePath)` + `CollectionEntry.folderLabel` |
 | r542 | NAS 标注与手机图集统一 | 手机侧「消失」是**开关**不是 bug；NAS 四清单标注改成右下同心圆 + 跟随开关 |
 | r543 | 质量基建①：JVM 截图回归 | Roborazzi 1.32.2 + Robolectric 4.12.2→**4.18** + `robolectric.properties` 钉 `sdk=34`。见 `docs/SCREENSHOT-TESTS.md` |
-| r544 | 质量基建②：OCR 文字搜索 | ML Kit 中文 **bundled**，只索引截图，独立 `ocr_index.db`。**APK 70MB→94.3MB** |
+| r544 | 质量基建②：OCR 文字搜索 | ML Kit 中文 **bundled**，独立 `ocr_index.db`。**APK 70MB→94.3MB**。（范围后来被 r555 改成「除视频外全部照片」，此处只是当时口径） |
 | r545 | 质量基建③：compose-rules | Gradle 插件接入，首跑 178 条 → baseline；detekt 进 `gate.sh` |
 | r546 | 清真债：过期回调 | `LambdaParameterInRestartableEffect` 18→7（11 处 `rememberUpdatedState`） |
 | r547 | 清真债：状态装箱 | `MutableStateAutoboxing` 13→0（12 文件 22 处） |
@@ -33,7 +37,7 @@
 | r551 | **OCR 索引「跑不完」根因修复** | 预算 40→**300**；新增设置页「文字索引」页（进度/全量建立/停止/清空）；`indexAll` 可中断。真机实测 **200→980 条**，进度条与库内条数逐项对齐 |
 | r552 | 文字索引页两处修正 | 补 `statusBarsPadding`（标题原来顶进状态栏）；进度条与顶部数字改用 `indexedCount + batchDone` 实时值 |
 | r553 | 406 真机验收 | 状态栏 padding + 实时进度两条全过；顺手清 r547 装箱遗留（`DraggableAlbumsGrid` 9 处 `.floatValue`），lint baseline 重建 520→498 |
-| r554 | 文字索引页分割线 | 卡片内原本套了给图标项用的 `Divider(startPadding=52dp)`，左端缺一截、右端贴边 ⇒ 新增 `GlassCardDivider`（左右各 16dp，与内容对齐） |
+| r554 | 索引页分割线 | 卡片内原本套了给图标项用的 `Divider(startPadding=52dp)`，左端缺一截、右端贴边 ⇒ 新增 `GlassCardDivider`（左右各 16dp，与内容对齐）。页面 r558 起改名「本地索引」 |
 | r555 | **OCR 扩到全部照片 + 全库跨相册搜索** | 索引范围「只截图」→「除视频外全部照片」（按拍摄时间倒序）；新增 `PhotoSearchScreen`（图库顶栏放大镜进入，文件名+OCR 双命中、按相册分组）；设置页 12 处 + 索引页 2 处备注换 `JustifiedNoteText` 两端对齐；说明文字透明度统一 0.7 |
 | r556 | 搜索排序 | 新 `PhotoSearchRanking` 纯函数：照片文字命中排文件名命中前面，组序同样跟随；统计行单列「照片文字命中 N 张」。真机搜 IMG → 首组由 Camera 17439 变 Screenshots 75。5 条单测 |
 | r557 | **索引跟着图库自维护** | 删照片清索引行（分批 500）、照片被编辑（size 变）自动重跑；两道防误删（只完整图库可清 + ≥100 张阈值）。真机：新增图 30s 内自动索引、删文件后 logcat「清理已删照片的索引 1 条」 |
@@ -44,12 +48,15 @@
 ### 三、未完成事项总表（唯一队列，按优先级）
 
 **P0 — 下轮先做**
-0. **两个索引都还没跑完全量**：文字 8950 / 27681（32%，约 20–30 分钟）、场景 2797 / 27681（10%，**约 55 分钟**）。
-   要让用户在「设置 → 浏览体验 → 本地索引」里分别点一次并插电跑完。场景那条跑完才谈得上「搜什么都有」。
+0. **两个索引都还没跑完全量**：文字 **8950 / 27681（32%）**、场景 **2985 / 27681（11%）**（23:0x 页面读数）。
+   要让用户在「设置 → 浏览体验 → 本地索引」里分别点一次并插电跑完（文字 20–30 分钟、场景 **约 55 分钟**）。
+   场景那条跑完才谈得上「搜什么都有」；文字那条跑完才能确认「实拍照片上的字」真能命中（至今只验过截图 OCR）。
 0. **场景识别的召回边界要写进 UI/文档**：只认 400 类粗粒度（河流/海/山/天空/猫狗/车/食物/建筑…），
    「喷泉」「我家猫」这类细粒度做不到；中文映射表只覆盖 60+ 高频词，映射不到的词直接不命中（不瞎猜）。
+   待拍板：要不要在搜索无结果时给一句「场景识别只认常见类别」的提示（现在是无结果=空白）。
 0. **包体积 126MB 要不要瘦身**：砍 `x86_64` 可省 22.7MB，但模拟器跑不了（lq_emu.py 依赖）；
    或做 ABI split（debug 包多份）。待用户拍板。
+0. **真机复连**：23:1x 掉线（mDNS 也不可见），需用户重开无线调试后才能继续装机/验收。
 
 **P0（已完成）— ✅ r553 已验收（406 装机实测，2026-11-16 19:3x）**
 0. **文字索引页两条**：① 标题「文字索引」与返回箭头已在状态栏下方，不再和电池图标重叠（404 上叠在一起）；② 点「开始建立索引」后顶部数字与进度条**实时跟着动** —— 实测 T+3s `已索引 1088 / 剩余 4879（18%）/ 正在识别 23`，T+7s `已索引 1128 / 正在识别 63`，两个数字严格同步（indexedCount + batchDone）；点停止后 `已索引 1470 / 5967（24%）` + 「已停止，已完成的部分会保留。」+ 按钮回「开始建立索引（4497 张）」，1470+4497=5967 自洽，库内也是 1470 条。
@@ -79,15 +86,22 @@
 
 ### 四、硬约束（不知道就会踩）
 
-1. **32 位设备装不了**：r544 加了 `ndk.abiFilters = arm64-v8a, x86_64`（OCR native 库按 ABI 各一份，四 ABI 是 117MB，砍完 94.3MB）
-2. **APK 94.3MB**：ML Kit 中文 bundled 模型（离线、不依赖 GMS —— 目标机是国内 ROM，Play 服务版不可靠）
+1. **32 位设备装不了**：`ndk.abiFilters = arm64-v8a, x86_64`，两套 native 库各一份（ML Kit 文字识别 + 图像标签都带 native）。
+2. **APK 126MB**（r558 起；r557 是 99MB）：多出来的 26.7MB 是 ML Kit **图像标签**的 native 库（`lib/x86_64` 22.67MB + `lib/arm64-v8a` 21.04MB + 模型 2.9MB）。两个 ML Kit 都用 **bundled** 模型（离线、不依赖 GMS —— 目标机是国内 ROM，Play 服务版不可靠）。
 3. **ship 的是 debug 包**：所以 `debugImplementation` 的依赖会真的装到用户手机上
 4. **compose-rules 剩余 127 条是有意为之**：ModifierMissing 41（页面级 Composable 导航直调）/ ComposableParamOrder 41 / ParameterNaming 23（回调不写 onXxx）/ ViewModelForwarding 6 + ViewModelInjection 4（VM 下传）/ ComposableNaming 5 / CompositionLocalAllowlist 5 / 其余 2。逐条改签名＝大面积动调用点，收益只有数字好看
 5. **截图回归的边界**：JVM 截的是 Compose 栅格化结果，`RenderEffect`/AGSL 折射、Genie 动画、HDR 显示**截不出来** —— 玻璃质感仍要真机看；别拿 golden 当观感验收
-6. **OCR 搜索只覆盖「截图」，且只在当前相册内**（用户 2026-11-16 明确问过，拍板「先修跑不完、范围不变」，别自己扩）：
-   - 判定是**文件级**不是相册级：`relativePath` 含 `screenshot` 或文件名以 `Screenshot` 开头（`OcrIndexer.isScreenshot`）。截图挪到 Camera 相册照样能搜，Camera 里的实拍/文档照永远不索引。
-   - **NAS 完全没有 OCR**：`indexPending` 只吃 MediaStore 的 `allImages`，NAS 条目只有 URL（要下载原图才能识别）；NAS 清单页搜索框文案就是「按文件名搜索…」。
-   - 搜索是「索引库查命中 key ∩ 当前图集条目」，**不跨相册**。要扩范围/扩到全库，属产品或性能取舍，必须先出选择题。
+6. **索引与搜索口径（r555 / r558 后的现状，旧口径已作废）**：
+   - **文字索引范围 = 除视频外全部手机照片**（用户 r555 拍板）。`OcrIndexer` 里**不许再出现 `isScreenshot`**（护栏 `indexerKeepsIndexingEveryPhotoNotJustScreenshots` 直接断言源码）。
+   - **两套独立缓存库**：`ocr_index.db`（ML Kit 中文 OCR）、`vision_index.db`（ML Kit 图像标签）。都是**可重建缓存**，清空不影响任何照片；与 NAS 索引/特征缓存分库。
+   - **两个搜索入口语义不同，别混**：图库顶栏**放大镜 → `PhotoSearchScreen` 全库搜索**（结果按相册分组）；**相册内的搜索框仍只过滤当前相册**（命中 key ∩ 当前条目）。
+   - **命中 = 文件名 contains ∪ OCR key ∪ 场景标签 key**，三处口径必须一致；视频两条都不参与。
+   - **排序三档（用户拍板）**：照片文字(2) > 场景标签(1) > 只有文件名(0)，档内按拍摄时间倒序。全库搜索走 `PhotoSearchRanking`，相册内走 `buildAlbumPipeline` 的 `ordered`，两处规则必须同步改。
+   - **搜索态强制平铺**：文字命中优先后同月照片会被拆成两段，按月分组会冒出重复组头 ⇒ 搜索时 `groupPeriod` 强制 `NONE`，Dock 里「分组」项一并隐藏（不留点了没反应的选项）。
+   - **NAS 既没有 OCR 也没有场景识别**：两条索引都只吃 MediaStore 的 `allImages`，NAS 条目只有 URL；NAS 清单页搜索框文案是「按文件名搜索…」。
+7. **场景识别只能认 400 类粗粒度**：河流/海/山/天空/猫狗/车/食物/建筑这类能搜；「喷泉」「我家那只猫」做不到。中文查询必须经 `VisionQueryMap` 展开成英文标签（模型只产出英文），映射表只有 60+ 高频词，**映射不到就直接不命中、不许拿不相干标签凑数**。
+8. **索引自维护的两道防误删（r557，别拆）**：① 只有拿**完整图库**的调用方（`MainActivity` 冷启动）可以传 `pruneMissing = true`；相册页传的是当前相册子集，护栏断言源码里不许出现该参数。② `PRUNE_MIN_TOTAL = 100` 兜住「列表还没加载完」。删行必须分批 500（SQLite 绑定变量上限 999）。
+9. **两个 ML Kit 任务不许并发**：`MainActivity` 里 OCR 与场景索引是**串行**跑的（场景在 OCR 之后），并发会让真机明显发热。改这块先想清楚。
 
 ### 五、本机环境坑（照抄就能跑）
 
@@ -95,10 +109,15 @@
 |---|---|
 | 起模拟器 | `python tools/lq_emu.py start --wait 180`，**必须在后台任务里跟一条 `sleep`**（否则任务一结束模拟器被带走） |
 | adb 传设备路径 | 加 `MSYS_NO_PATHCONV=1`（否则 `/data/local/tmp` 被改写成 Windows 路径） |
-| 真机无线调试 | 设备名形如 `adb-e152f205-LjxeRr (3)._adb-tls-connect._tcp`（**含空格与括号**）；固定 IP 端口一律 10061 拒绝，只能走已配对的 mDNS 通道；**几乎每条命令都要先 `adb start-server`**，否则 server 被回收成 `no devices`；掉线后 `adb kill-server` + 等 5–6 秒重探 `adb mdns services` |
+| 真机无线调试 | 设备名形如 `adb-e152f205-LjxeRr (3)._adb-tls-connect._tcp`（**含空格与括号**）；固定 IP 端口一律 10061 拒绝，只能走已配对的 mDNS 通道；**几乎每条命令都要先 `adb start-server`**，否则 server 被回收成 `no devices`；掉线后 `adb kill-server` + 等 5–6 秒重探 `adb mdns services`。**掉线时 `adb devices` 与 `adb mdns services` 会同时为空**（r558 23:1x 就是这种），此时只能请用户重开无线调试 |
+| 取设备名（一条命令内搞定） | `adb start-server` → 轮询 `adb devices \| grep _adb-tls-connect \| grep -w device` → `DEV=$(echo "$line" \| cut -f1)`（名字含空格，**必须 cut -f1 取第一列**，别用 awk 后的整行） |
+| 查索引进度（最省事） | 直接进「设置 → 浏览体验 → 本地索引」看页面读数；比拉库快且不会因 WAL 少算 |
+| 拉索引库数条数 | 一条命令拉一个库：`adb -s "$DEV" exec-out run-as com.liangqing.photos cat databases/ocr_index.db > .shots/ocr.db`，再单独拉 `-wal`。**别在多条 exec-out 之间复用同一会话**（r558 连续拉两库直接卡死被 SIGTERM）；`run-as cp` 到 `/sdcard/Download` 会 **Permission denied**（Android 11+ scoped storage） |
+| 造「新增照片」测试 | push 到 `/sdcard/DCIM/Camera/` 后**必须 `touch` 一次**再 `am broadcast MEDIA_SCANNER_SCAN_FILE`：push 保留源 mtime，不 touch 会排在两万多张中间，300 张预算轮不到它，看着像「没自动索引」 |
 | 真机取坐标 | **每次重新 dump 取实时 bounds**，别套历史常量：r550 沿用 NAS 瓦片旧坐标 (220,1700) 直接打偏进单张查看器，实际在 (217,1914) |
 | mock NAS | `node tools/mock-nas/server.mjs <port>`，模拟器填 `http://10.0.2.2:<port>`；**改内容后目录 mtime 必须变**（NasScanner 按 mtime 剪枝，不变就沿用旧快照、新文件看不见） |
-| 配 NAS 偏好 | `run-as com.liangqing.photos cp` 直写 `shared_prefs/liangqing-nas.xml` |
+| 配 NAS 偏好 | `run-as com.liangqing.photos cp` 直写 `shared_prefs/liangqing-nas.xml`（app 私有目录可以写，`/sdcard` 不行） |
+| 依赖下载超时 | `dl.google.com` 拉不动时，`settings.gradle.kts` 的 `dependencyResolutionManagement` 已加阿里云 `google` / `public` 镜像（在 `google()` 之前，`google()` 留作兜底） |
 | detekt | 走 Gradle：`./gradlew :app:detekt`（CLI 模式下 compose-rules 会因 Kotlin 版本崩） |
 | 截图回归 | `./gradlew :app:recordRoborazziDebug` / `:app:compareRoborazziDebug` |
 
@@ -114,13 +133,69 @@
 8. **lint 与 detekt 的同义规则名不同**（r549）：`SlotReused` vs `ContentSlotReused`，抑制要写两个
 9. **系统通知横幅会盖住 App 顶栏，害你把「点了没反应」误判成 Bug**（r550 连踩三次）：MIUI 的「已连接到无线调试」横幅占 y≈150–400，正好压住顶栏按钮与搜索框。`input tap` 点在横幅上会**跳到系统设置页**，看着像 App 把用户踢出去了。当时 `uiautomator dump` 抓到的是 App 层的节点（顶栏按钮 `/设置/搜索`）、`clickable=true`、`logcat` 里 MotionEvent 也确实进了 App 窗口 —— **三条证据全齐，结论却是错的**。真机操作前先 `settings put global heads_up_notifications_enabled 0`（验完记得还原为 1），或先截图确认屏幕上没有浮层。
 10. **`screencap` 也会滞后，别把它当唯一真相**（r551）：点开「文字索引」页后，连续两张 `screencap` 都还是设置页（第二张左侧已露出返回箭头=动画中间帧），可同刻 `uiautomator dump` 已经稳定返回索引页内容。判「现在在哪一页」优先 `dumpsys activity activities | grep topResumedActivity`，再用**两次间隔 1 秒以上的 dump** 交叉验证；截图只用于看观感。
+11. **`TextAlign.Justify` 对中文完全无效**（r555 用户报「右边看起来不整齐」）：必须用 `JustifiedNoteText`（逐行 measure + 非末行叠加 letterSpacing）。单行/末行不拉伸，所以可以整体替换。另外同一页说明文字曾有 0.4/0.5/0.7/0.8/0.85 五档透明度，已收敛成 **0.7（正文说明）/ 0.5（页脚）** 两档。
+12. **卡片内分割线别借用给图标项准备的那版**（r554 用户报「两条不完整的横杠」）：`Divider(isDarkTheme)` 带 `startPadding = 52.dp`（图标缩进），放到无图标的纯文字卡片里就是左端缺一截、右端贴边。无图标分组一律用 `GlassCardDivider`（左右各 16dp）。
+13. **`dl.google.com` 拉新依赖会连续 Read timed out**（r558）：接 ML Kit 图像标签时三次超时、20 分钟没下下来。加阿里云镜像后 30 秒完成 —— 但**只加在 `dependencyResolutionManagement`**，别动插件仓库。
+14. **“以为慢在解码”是假的，先量再改**（r558）：原图 `InputImage.fromFilePath` 6.7 张/秒，降采样到 640 长边后 7.5 张/秒，只快 12% —— 瓶颈是 ML Kit 推理本身。注释已按实测订正。**任何“优化”都要先有加速前后的数字**。
+15. **真机点击会把牌打飞**（r558）：以为在点「开始识别」，实际坐标落在牌堆卡片上，上滑删了一张（14→13），靠撤销条救回。真机脚本操作前先确认当前页面（`topResumedActivity` + 截图），别在牌堆页盲点。
+16. **`MultipleEmitters` 会在新文件里复发**（r558）：`VisionSection` 顶层连续发射 header/卡片/说明，被 compose-rules 拦下 —— 包一层 `Column` 即可，r549 同款解法。
 
 ### 七、建议下一手顺序
 
-1. **P0 五项已在 r550 做完**（403 已装机验收），不用重跑；结论见第三节
-2. 设备顺手时补 P2-5（给设置页/四清单页各加一张 golden）
-3. 清理模式的**写操作**（上滑删除 / 归档）仍需真机验一次，但会动用户照片，**必须先拿到明确同意**
-4. P1 两项等用户拍板；拍板前不要动代码
+1. **先请用户重开无线调试**（23:1x 掉线，mDNS 也看不见），然后装机确认 415 仍在、两个库读数与第三节一致。
+2. **P0-0 跑完两个索引**：让用户插电 → 设置 → 浏览体验 → 本地索引 → 先点「开始建立索引（18731 张）」跑完（20–30 分钟），
+   再点「开始识别（24696 张）」跑完（约 55 分钟）。跑完后**用真实样本验证场景召回**（搜「山」「食物」「猫」「车」各看前几张准不准），
+   并把结果写进本文档 —— 现在只验过「河流」一例。
+3. **P0-2 体积与 P0-1 召回提示**等用户拍板，拍板前不要动代码。
+4. **清理模式的写操作**（上滑删除 / 归档）仍需真机验一次，但会动用户照片，**必须先拿到明确同意**。
+5. P1 两项（已处理标记 / 整理统计页）等用户拍板；设备顺手时补 P2-5（设置页/四清单页各一张 golden）。
+
+---
+
+## ✅ r554–r558 本轮（2026-11-16 20:0x–23:15，**备注两端对齐 + OCR 扩全库 + 跨相册搜索 + 索引自维护 + 场景识别搜索 · 407→415**）
+
+这一段是上面「换手第一屏」的展开细节，**数字以快照段为准**。五轮的真实诉求是用户连续提的四个问题：
+①「文字索引设置页有两条不完整的横杠」②「设置页小字备注没两端对齐；OCR 扩到全部手机照片，搜索跨相册」
+③「OCR 命中排文件名命中前面；自动索引吗；增删照片索引会更新吗」④「搜索改文字优先；能不能搜照片里的物品，比如河流」。
+
+### r554（407 / 0.55.59）— 索引页分割线
+
+- 根因：卡片内用共享 `Divider(isDarkTheme)` ⇒ `GlassDivider(startPadding = 52.dp)`，那 52dp 是给「图标 + 标题」项预留的；本页是纯文字 `Column(padding(16.dp))`，于是左端空 52dp（再叠 20dp 淡出）、右端顶到圆角边。
+- 改法：新增 `GlassCardDivider(isDarkTheme, modifier, inset = 16.dp)`，同色同 alpha（深 0.26 / 浅 0.20），`startPadding = 0`、两侧各 16dp。`OcrIndexScreen` 两处替换。**设置页 25 处 `Divider` 逐一核查过，都是真图标项，无同类问题。**
+
+### r555（410 / 0.55.62）— 两端对齐 + 全库 OCR + 跨相册搜索
+
+用户拍板：索引范围 = **全部手机照片（不含视频）**；搜索入口 = **图库顶栏放大镜**；设置页只顺手统一备注深浅。
+
+- 对齐：设置主页 12 处 + 索引页 2 处 `Text(bodySmall)` → `JustifiedNoteText`；透明度收敛到 0.7 / 0.5 两档（禁用态 0.25/0.3/0.4 不动）。
+- 索引：`OcrIndexer` 删 `isScreenshot`，候选 = `filter { !isVideo }` + `sortedByDescending { dateTaken ?: dateModified }`（最近优先，中断也留下最可能搜的）；`screenshotCount` → `indexableCount`。护栏改为源码级断言「不许再出现 isScreenshot」。
+- 搜索：新 `PhotoSearchScreen.kt`（自动聚焦 + 260ms 防抖 + 按相册分组 + `ViewerOverlay` 点开看大图）。路由 `AppScreen.SEARCH`（parent = DECK），入口走 `DeckGalleryNavArgs.onNavigateToSearch`（**走参数组，不给 DeckScreen 加直参**，寄存器 218→219）。
+- lint 因签名变化 baseline 失配，**挖出两处既存违规真修**：`SettingsScreen.albumCount`、`AlbumsGridContent.systemBuckets` 都是「带默认值参数排在无默认之前」。**没有** updateLintBaseline。
+- 真机：浅/深索引页分割线左右对称；图库放大镜 →「找到 17791 张 · 来自 16 个相册」；纯 OCR 命中「AdBlock」→ 1 张（文件名不含该词）。
+
+### r556（411 / 0.55.63）— 文字命中优先
+
+- 新增 `PhotoSearchRanking` 纯函数（`rank` / `groupByAlbum`），5 条单测钉排序与稳定分组。
+- 真机搜 `IMG`：`找到 17789 张 · 照片文字命中 7 张 · 16 个相册`，首组从 `Camera 17439` 变成 `Screenshots 75`。
+
+### r557（412 / 0.55.64）— 索引跟着图库自维护
+
+用户问「删掉/增加照片，索引会自动更新吗」，查证结果：新增会自动补；**删掉不清理、照片被编辑不重建**。用户拍板「两个都补」，自动节奏保持 300/次。
+
+- `pruneMissing` 分批 500 删（SQLite 变量上限 999）；`pendingCount` 判定从「key 在不在」改为「key + size 都匹配」⇒ 照片被编辑/替换会自动重跑。
+- 两道防误删：① 只有完整图库调用方显式开，相册页护栏断言源码里不许出现该参数；② `PRUNE_MIN_TOTAL = 100`。
+- 真机两段证据：push 带文字截图进 `DCIM/Camera` + `touch` + 媒体扫描 → 30 秒内自动索引（OCR 读出截图内容）；删文件后 logcat `清理已删照片的索引 1 条`，库里该行消失，文件与媒体库无残留。
+
+### r558（415 / 0.55.67）— 相册内文字优先 + 场景/物品识别
+
+用户两个诉求：搜索改文字优先（相册内也要）；能不能搜「照片里的物品」（如河流）。
+
+- 相册内：`buildAlbumPipeline` 三档排序（文字 2 > 场景 1 > 文件名 0），**搜索态强制平铺**（否则同月被切成两段、冒出重复组头），Dock 的「分组」项在搜索态返回 null。2 条护栏测试。
+- 场景识别（用户拍板：本地 ML Kit 400 类、只手机照片）：新包 `com.liangqing.photos.vision` 三件套 —— `VisionIndex`（独立 `vision_index.db`）、`VisionIndexer`（`image-labeling:17.0.9` bundled，置信度 0.55，每张留 5 个标签）、`VisionQueryMap`（中文→英文标签，60+ 词）。
+- UI：索引页改名「**本地索引**」，页内两段（索引进度 / 场景识别），设置页加「场景识别」条目（`Icons.Outlined.Landscape`）。
+- 维护规则与文字索引一致：最近优先、size 变了重跑、删照片清行；冷启动自动补 **200 张**（比 OCR 的 300 少，因为推理更耗电），**两个 ML Kit 串行跑**。
+- 真机：标签抽样 381 张 `sky 16 / building 79 / paper 71 / chair 45 / vehicle 33 / cat 2 / dog 5 / car 6`；搜「河流」→ `找到 3 张 · 文字 2 · 场景 1`，Camera 组第二张就是河景照。
+- 代价：**APK 99 → 126MB**；速度 **7.5 张/秒**（全量约 55 分钟）。原图 vs 降采样的对比见血泪史第 14 条。
 
 ---
 

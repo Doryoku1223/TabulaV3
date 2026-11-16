@@ -38,7 +38,13 @@ description: 两清（LiangQing）Android 相册整理 App 的开发交接与每
 
 - **文案与分割线的两档口径（用户 2026-11-16 r554/r555 拍板，硬性）**：卡片内**无图标**的分组一律用 `GlassCardDivider`（左右各 16dp，与卡片内 16dp 内容对齐）；`Divider(startPadding = 52.dp)` 那版**只给带图标的设置项**，套到纯文字卡片上会左端缺一截、右端贴边（用户报「两条不完整的横杠」）。说明小字透明度只留两档：**0.7 正文说明 / 0.5 页脚次要**，0.25/0.3/0.4 只用于禁用态与图标。**多行说明段落一律 `JustifiedNoteText`**（单行行为等价，可放心全量替换）；居中短句不做两端对齐。
 
-- **OCR 口径（用户 2026-11-16 r555 拍板，硬性）**：索引范围＝**除视频外全部手机照片**，按 `dateTaken ?: dateModified` 倒序（最近优先，中断也留下最可能搜的）；旧口径「只截图」作废，`OcrIndexer` 里不许再出现 `isScreenshot`（有源码级护栏）。**两种搜索入口语义不同**：图库顶栏放大镜 → `PhotoSearchScreen` 全库搜（文件名 ∪ OCR，按相册分组）；相册内搜索框仍只过滤当前相册。NAS 无 OCR，只搜文件名。
+- **索引与搜索口径（用户 2026-11-16 r555/r556/r558 拍板，硬性）**：
+  - **两套独立缓存库**：`ocr_index.db`（ML Kit 中文 OCR，索引范围＝**除视频外全部手机照片**，按 `dateTaken ?: dateModified` 倒序，最近优先）与 `vision_index.db`（ML Kit 图像标签 400+ 类）。旧口径「只截图」作废，`OcrIndexer` 里不许再出现 `isScreenshot`（有源码级护栏）。
+  - **两个搜索入口语义不同**：图库顶栏放大镜 → `PhotoSearchScreen` 全库搜（结果按相册分组）；相册内搜索框仍只过滤当前相册。
+  - **排序三档**：照片文字(2) > 场景标签(1) > 只有文件名(0)，档内按拍摄时间倒序。全库走 `PhotoSearchRanking`，相册内走 `buildAlbumPipeline` 的 `ordered`，**两处必须同步改**。搜索态强制平铺（`groupPeriod = NONE`，Dock 隐藏「分组」），否则同月被切成两段会冒出重复组头。
+  - **中文搜场景必须过 `VisionQueryMap`**（模型只产出英文）；映射不到就**不命中**，不许拿不相干标签凑数。召回只到 400 类粗粒度（河流/海/山/猫狗/车/食物/建筑），细粒度做不到。
+  - **索引自维护两道防误删**：只有拿完整图库的 `MainActivity` 可传 `pruneMissing = true`（相册页护栏断言源码里不许出现）；`PRUNE_MIN_TOTAL = 100` 兜底；删行分批 500（SQLite 变量上限 999）。照片 `size` 变了会自动重跑。
+  - **两个 ML Kit 任务串行跑**（OCR 之后才跑场景），并发会让真机明显发热。NAS 两套都没有识别，只搜文件名。
 
 - **确认框唯一入口（用户 2026-11-11 r400 拍板，硬性）**：全 App 的确认框一律调 `ui/components/LqConfirmDialog.kt`（居中标题/正文 + 两个等宽胶囊按钮，危险动作 `isDestructive=true` 走红）。**不许再 new Material `AlertDialog` 当确认框、也不许复活旧 `TabulaDialog`** —— 这条由 `LqConfirmDialogOnlyTest` 四条静态断言钉死（组件唯一实现 / 回收站 3 处 / 相册 2 处且无 `material3.AlertDialog` / 整理范围页 1 处）。允许的例外只有两个，且已写进测试注释：`MainActivity` 的 NAS 镜像删除警示框（危险图标 + 多段红线说明）、`DuplicateListScreen` 的「已处理记录」（展示型列表）。另外：**弹层不接 `PhysicalLiquidGlass` 七层质感**（拍板理由：背后是 70% 黑遮罩，无内容可采，加高光只会让 320dp 小卡片显脏并吃掉文字对比度），只走 `lqSheetColor` 底色。
 
