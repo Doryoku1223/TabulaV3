@@ -26,11 +26,18 @@
 - **真机导航一律先 `uiautomator dump` 取实时坐标，别套历史常量**：r515 沿用旧 NAS 瓦片坐标 (220,1700) 打偏进单张图片查看器，用户持续整理后瓦片文字已移到 **(217,1914)**。**量「背后内容透出」必须排除前景文字**：r515 用胶囊区平均相邻像素梯度 4.39→4.42 险些误判「没修好」，实为前景白色「筛选」大字主导高频；改量「只含背后文字带的灰度标准差」才看到 17.96→11.53 / 16.29→9.83（−36~40%）。
 - 真机测试搬走的文件必须 WebDAV MOVE 搬回并核对两处目录列表；测试加的忽略 / 回收记录要清掉。
 
-## OCR 文字搜索（r544 / r551）
-- **只索引截图，判定是文件级**：`relativePath` 含 `screenshot` 或文件名以 `Screenshot` 开头。跟相册无关（截图挪到 Camera 也能搜；Camera 里的实拍/文档照永不索引）。
-- **NAS 没有 OCR**：`indexPending` 只吃 MediaStore 的 `allImages`，NAS 条目只有 URL；NAS 清单页搜索框文案就是「按文件名搜索…」。**搜索永远只在当前相册/清单内**（索引命中 key ∩ 当前条目）。
-- **r551 病根**：`DEFAULT_BUDGET` 原为 40（每进程），5961 张截图要 149 次冷启动、真机只跑到 200 张（3.4%）⇒ 提到 **300**，并加设置页「文字索引」页（`indexAll` 可中断 + 进度 + 清空重建）。护栏钉住「预算 ≥300 不许退回」。
+## OCR 文字搜索（r544 / r551 / r555）
+- **r555 起索引范围 = 除视频外全部手机照片**（用户拍板，旧口径「只截图」作废）：`isScreenshot` 已删，候选是 `filter { !isVideo }` + **按 `dateTaken ?: dateModified` 倒序**（最近优先，中断也留下最可能搜的）。护栏 `OcrIndexer` 源码里不许再出现 `isScreenshot`。
+- **两种搜索入口语义不同，别混**：图库顶栏放大镜 → `PhotoSearchScreen` 全库搜（按相册分组）；相册内的搜索框仍只过滤当前相册（索引命中 key ∩ 当前条目）。
+- **命中＝文件名 contains ∪ OCR key**，两处口径必须一致；视频两条都不参与（索引不认视频，文件名命中的视频塞进来会误导）。
+- **NAS 没有 OCR**：`indexPending` 只吃 MediaStore 的 `allImages`，NAS 条目只有 URL；NAS 清单页搜索框文案是「按文件名搜索…」。
+- **r551 病根**：`DEFAULT_BUDGET` 原为 40（每进程）跑不完 ⇒ 提到 **300**，并加设置页「文字索引」页（`indexAll` 可中断 + 进度 + 清空重建）。护栏钉住「预算 ≥300 不许退回」。
 - 索引库 `ocr_index.db` 是**可重建缓存**，与 NAS 索引/特征缓存分库；清空不影响任何照片。
+
+## 文案排版（r308 / r555）
+- **`TextAlign.Justify` 对中文无效**，说明段落两端对齐一律用 `JustifiedNoteText`（逐行 measure + 非末行叠加 letterSpacing；末行/单行不拉伸，所以可全量替换）。
+- 设置页说明文字只有两档：**0.7（正文说明）/ 0.5（页脚次要）**；0.25/0.3/0.4 仅用于禁用态与图标，别拿来当文案色。
+- 卡片内无图标分组的横线用 `GlassCardDivider`（左右各 16dp，与卡片内 16dp 内容对齐）；**52dp 那版只给「图标 + 标题」的设置项**。
 
 ## 软删与扫描（r482）- `softDeleteToRecycleBin` 是**纯记账**（文件不动、MediaStore 不改）。任何查 MediaStore 得出「手机侧有什么」的地方必须摘掉 `RecycleBinManager.loadRecycleBin()` 的 URI（`SyncCoordinator.excludedPhoneUris` + `PhoneMediaSource`，按 **URI** 摘副本，不按 Identity）。
 
