@@ -8566,3 +8566,26 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **代价（必须记住）**：ML Kit 中文模型 + native 库让 APK 从 70MB 涨到 **117MB**；加 `ndk.abiFilters = arm64-v8a, x86_64`（砍掉 armeabi-v7a / x86）后 **94.3MB**。**32 位设备从此装不了**（本项目只服务自己的手机）。
 - **实测（模拟器）**：把两张含中文/英文的截图推进 `DCIM/Screenshots/` → 冷启动建索引 → 图集页搜 `Camera` → **2 张里只剩内容含 Camera 的那张**（文件名是 `Screenshot_20261116_130000.png`，不含 Camera）⇒ 内容命中链路打通。
 - **护栏**：`OcrSearchTest` 4 条（截图判定 2 条 / 索引库存取与 LIKE 命中 / 搜索谓词「文件名或 OCR」且空词给全量）。
+
+## 545（2026-11-16 14:1x–15:3x）r545 / 代码审查第二刀：compose-rules 接入 + detekt 进门禁 + NAS 角标 golden · 未抬版 399/0.55.51
+- **compose-rules 接法（踩了三坑）**：`io.nlopez.compose.rules:detekt` 不能只丢给 detekt **CLI** ——
+  ① 66KB 的 detekt jar 只是壳，缺 `common-detekt`（POM 里才写明）；② 补上后又缺
+  `kotlin.coroutines.jvm.internal.SpillingKt`：插件用 **Kotlin 2.2** 编译，detekt CLI 1.23.8 内置的是 1.9，
+  类加载直接崩。**正解 = 走 Gradle 插件**（`id("io.gitlab.arturbosch.detekt")` + `detektPlugins(...)`，
+  Gradle 按 metadata 解析依赖），顺带把 detekt 从「手动下 jar」变成可复现任务。
+- **首跑数字（178 条）**：ModifierMissing 42 / ComposableParamOrder 41 / ParameterNaming 24 /
+  MutableStateAutoboxing 22 / LambdaParameterInRestartableEffect 18 / ViewModelForwarding 6 /
+  CompositionLocalAllowlist 5 / ComposableNaming 5 / ContentSlotReused 4 / ViewModelInjection 4 /
+  MultipleEmitters 4 / LambdaParameterEventTrailing 2 / MutableParams 1。
+- **处置**：和 lint 同一套 —— **baseline 冻结存量、只拦新增**（`app/detekt-baseline.xml`）。
+  理由：大头（ModifierMissing / ParamOrder / ParameterNaming / ViewModelForwarding）是本项目**有意为之**
+  （页面级 Composable 由导航直调、VM 下传），逐条改签名收益低于风险。
+  **真技术债**（另轮清）：`MutableStateAutoboxing` 22（`mutableStateOf(0)` → `mutableIntStateOf`，纯性能）、
+  `LambdaParameterInRestartableEffect` 18（LaunchedEffect 捕获过期 lambda，可能是真 bug 源）、
+  `ContentSlotReused` 4 / `MultipleEmitters` 4（布局/重复发射）。
+- **门禁变更**：`gate.sh` 的 TASKS 加 `:app:detekt`（从此 detekt 是机器门禁的一部分，不再靠人记着跑 CLI）。
+- **顺带**：`NasBadgesScreenshotTest` 给 r541/r542 改过的 **NAS 宫格角标**上了 golden（实况=右下同心圆 /
+  录屏=右上文字签 / 无标注不画），以后动 MediaBrowser 角标层会直接红。
+- **baseline profile 未做（结论：先不做）**：Macrobenchmark **拒绝 debuggable 包**，要做得先加一个
+  `benchmark` 构建类型 + 新模块；而本项目 ship 的就是 debug 包，profile 的价值大打折扣。
+  ⇒ 等真要出 release 包时再一起做，已写进 HANDOFF 队列并注明原因。

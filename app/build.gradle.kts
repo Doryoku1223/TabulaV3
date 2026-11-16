@@ -7,6 +7,7 @@ plugins {
     alias(libs.plugins.ksp)
     // r543：截图回归（recordRoborazziDebug / compareRoborazziDebug）
     alias(libs.plugins.roborazzi)
+    id("io.gitlab.arturbosch.detekt")
 }
 
 kotlin {
@@ -89,6 +90,20 @@ android {
     }
 }
 
+// r545：detekt 走 Gradle 任务（不再是手动 CLI），并挂上 Compose 专属规则集。
+detekt {
+    buildUponDefaultConfig = true
+    config.setFrom(files("$rootDir/config/detekt.yml"))
+    source.setFrom(files("src/main/java"))
+    // r545：Compose 规则首跑 178 条（ModifierMissing 42 / ComposableParamOrder 41 /
+    // ParameterNaming 24 / MutableStateAutoboxing 22 / LambdaParameterInRestartableEffect 18 …）。
+    // 绝大多数是本项目有意为之（页面级 Composable 不传 modifier、VM 下传），
+    // 所以和 lint 一样走 baseline：**冻结存量、只拦新增**。
+    // 真正的技术债（Autoboxing / RestartableEffect / ContentSlotReused / MultipleEmitters）
+    // 已记进 HANDOFF 待办，逐条另轮清。
+    baseline = file("detekt-baseline.xml")
+}
+
 dependencies {
     // r518（审查工具轮）：Slack 官方 Compose 专属 lint 规则——Modifier 顺序/可组合命名/状态提升/M2 残留。
     // 只挂 lintChecks 不进 APK；报告走 :app:lintDebug，逐项修后按需收紧。
@@ -158,4 +173,8 @@ dependencies {
     testImplementation(libs.roborazzi.junit.rule)
     testImplementation(libs.androidx.ui.test.junit4)
     debugImplementation(libs.androidx.ui.test.manifest)
+
+    // r545：Compose 专属 detekt 规则（Modifier/ContentEmitter/UnstableCollections 等）。
+    // 只进静态检查，不进 APK。
+    detektPlugins("io.nlopez.compose.rules:detekt:0.4.28")
 }

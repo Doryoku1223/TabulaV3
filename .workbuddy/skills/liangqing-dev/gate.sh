@@ -13,7 +13,8 @@ AAPT2="$SDK/build-tools/36.0.0/aapt2.exe"
 if [ "${1:-}" = "--fast" ]; then
   TASKS=":app:testDebugUnitTest"
 else
-  TASKS=":app:testDebugUnitTest :app:assembleDebug"
+  # r545：detekt 从「手动 CLI」并入机器门禁（Gradle 任务 + baseline，只拦新增）。
+  TASKS=":app:testDebugUnitTest :app:assembleDebug :app:detekt"
 fi
 
 echo "GATE: 跑 $TASKS --rerun-tasks ..."

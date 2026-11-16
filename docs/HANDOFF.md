@@ -1,25 +1,48 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 切换快照（2026-11-16 15:0x，r544 收官——**接手先读本段**，下面旧轮段只当历史）
+## 🚨 切换快照（2026-11-16 15:4x，r545 收官——**接手先读本段**，下面旧轮段只当历史）
 
-**当前真相源（当场重量）**：`399 / 0.55.51-liangqing`；GATE 全绿（testDebugUnitTest **1116/0/0/8** + assembleDebug + lintDebug 0 Error）；安装包 `两清-r544-截图文字搜索-0.55.51.apk`。**⚠️ 真机未装**（本机 `adb devices` 空）。
+**当前真相源（当场重量）**：`399 / 0.55.51-liangqing`；GATE 全绿（testDebugUnitTest **1117/0/0/8** + assembleDebug + **:app:detekt（Gradle 任务 + baseline）** + lintDebug 0 Error）；dex 最高 232 `AlbumViewScreenKt`（红线 PASS）；APK `两清-r544-截图文字搜索-0.55.51.apk`（98,914,148 B）。**⚠️ 真机未装**。
 
-**本轮（r544，OCR 文字搜索）**：截图内容可搜 —— ML Kit 中文 **bundled** 模型（离线、不依赖 GMS），只索引截图，独立 `ocr_index.db`，搜索走 SQL `LIKE` 捞 key 后与文件名谓词并集。实测：两张截图搜 `Camera` 只留内容命中的那张。
-**代价（硬记）**：APK 70MB → **94.3MB**（`ndk.abiFilters` 只留 arm64-v8a + x86_64）；**32 位设备从此装不了**。
+**门禁变更（r545，重要）**：`gate.sh` 的 TASKS 现在是 `testDebugUnitTest + assembleDebug + :app:detekt`；
+detekt **不再靠手动下 jar 跑 CLI**，走 Gradle 插件 + `app/detekt-baseline.xml`（只拦新增）。
+lintDebug 仍单独跑（0 Error 才算过）。
 
-**队列（用户拍板「按推荐顺序都做」）**：
-1. ✅ r543 截图回归（Roborazzi，`docs/SCREENSHOT-TESTS.md`）
-2. ✅ r544 OCR 文字搜索
-3. ⏭ **baseline profile**（需设备；把冷启动真正跑到的类/方法记成 `.prof` 随包下发，系统提前 AOT，首屏快 20–30%；代价=新建 baselineprofile 模块 + 关键路径改动要重生成）
-4. ⏭ compose-rules（detekt 侧 Compose 规则；与 lint 的 compose-lints 重叠多，先只读量一次）
-5. ⏸ 待拍板 ×2：②已处理标记 / ③整理统计页
+**质量基建三件（r543–r545，都已落地）**：
+1. **截图回归**（Roborazzi）：`recordRoborazziDebug` / `compareRoborazziDebug`，见 `docs/SCREENSHOT-TESTS.md`；
+   已有 2 张 golden：渲染冒烟（中文+徽标）、NAS 宫格角标（r541/r542 的返工点）。
+2. **OCR 文字搜索**（r544）：只索引截图，独立 `ocr_index.db`，搜索 SQL LIKE 捞 key + 文件名并集。
+3. **compose-rules**（r545）：首跑 **178 条**，已 baseline 冻结。
 
-**接手指引**：轮号接续 r544；GATE=**testDebugUnitTest + assembleDebug + lintDebug(0) + detekt CLI(0) + dex 红线**；行为变化才抬版（399→400）；ship 用 `tools/lq_ship.py --name X`。
-- **本机环境**：模拟器 `lq_emu.py start --wait 180` 必须**后台任务里跟 sleep**；adb 传设备路径要 `MSYS_NO_PATHCONV=1`；mock NAS `node tools/mock-nas/server.mjs <port>`（改内容后**目录 mtime 必须变**）；`run-as ... cp` 可写 `shared_prefs/liangqing-nas.xml`；detekt CLI 现下 jar + 无配置对照证明真扫了。
+**compose-rules 存量技术债（另轮清，按性价比排序）**：
+- `MutableStateAutoboxing` **22** —— `mutableStateOf(0)` → `mutableIntStateOf`，纯性能、机械改
+- `LambdaParameterInRestartableEffect` **18** —— LaunchedEffect 捕获过期 lambda，**可能是真 bug 源**，要逐条看
+- `ContentSlotReused` 4 / `MultipleEmitters` 4 —— 布局/重复发射，逐条核实
+- 其余（ModifierMissing 42 / ComposableParamOrder 41 / ParameterNaming 24 / ViewModelForwarding 6）属**有意为之**，不要再动
 
-**血泪史**：① trailing lambda 劫持（r540）② lintDebug 漏跑（r537）③ ComposeParameterOrder + lint-baseline 按完整参数列表匹配（r542）④ Robolectric 与 targetSdk 联动：`isIncludeAndroidResources` + targetSdk 36 ⇒ 27 条 initializationError，解法=4.18 + 钉 `sdk=34`（r543）。
+**队列**：
+- ⏸ **baseline profile —— 结论：先不做**。Macrobenchmark 拒绝 debuggable 包，要做得先加 `benchmark` 构建类型 + 新模块；
+  而本项目 ship 的就是 debug 包 ⇒ 收益打折。等真要出 release 包时一起做。
+- ⏸ 待拍板 ×2：②已处理标记（语义需澄清）/ ③整理统计页（口径待拍板）
+- ⏭ 可选：图集拖拽排序（`Calvin-LL/Reorderable`）/ LeakCanary+Chucker（**注意：debugImplementation 会真装到手机上**）
+
+**接手指引**：轮号接续 r545；行为变化才抬版（399→400）；ship 用 `tools/lq_ship.py --name X`。
+- **本机环境**：模拟器 `lq_emu.py start --wait 180` 必须**后台任务里跟 sleep**；adb 传设备路径 `MSYS_NO_PATHCONV=1`；
+  mock NAS `node tools/mock-nas/server.mjs <port>`（改内容后**目录 mtime 必须变**）；`run-as ... cp` 可写 `shared_prefs/liangqing-nas.xml`。
+
+**血泪史**：① trailing lambda 劫持（r540）② lintDebug 漏跑（r537）③ ComposeParameterOrder + lint-baseline 按完整参数列表匹配（r542）④ Robolectric 与 targetSdk 联动（r543）⑤ compose-rules 不能走 detekt CLI——Kotlin 2.2 vs 1.9 类加载崩，必须 Gradle 插件（r545）。
 
 ---
+
+## ✅ r545 本轮（2026-11-16 14:1x–15:3x，**compose-rules 接入 + detekt 进门禁 + NAS 角标 golden · 未抬版 399/0.55.51**）
+
+**当前真相源（当场重量）**：`399 / 0.55.51-liangqing`；GATE **1117/0/0/8** + detekt（baseline）绿；lint 0 Error。
+
+- **compose-rules 三坑**：detekt jar 只是壳（缺 `common-detekt`）；补上后缺 `kotlin.coroutines.jvm.internal.SpillingKt`（插件 Kotlin 2.2 vs CLI 1.9）；**正解 = Gradle 插件**。
+- **首跑 178 条**，分布见快照；**baseline 冻结**（大头是项目有意为之的 ModifierMissing/ParamOrder/VM 下传）。
+- **门禁**：`gate.sh` TASKS 加 `:app:detekt`；detekt 从手动 CLI 变可复现任务。
+- **golden**：`NasBadgesScreenshotTest` 钉住 NAS 宫格三态（实况右下同心圆 / 录屏右上文字签 / 无标注不画）。
+- **baseline profile 结论：先不做**（debug 包 + Macrobenchmark 拒绝 debuggable）。
 
 ## ✅ r544 本轮（2026-11-16 14:0x–15:0x，**截图文字搜索（OCR）· 399/0.55.51**）
 
