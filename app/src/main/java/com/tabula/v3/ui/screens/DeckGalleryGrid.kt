@@ -401,81 +401,20 @@ internal fun AlbumsGridContent(
                                 .offset(x = PageInsets.GALLERY_TITLE_OFFSET)
                         )
                         
-                        // 右侧按钮组
-                        val buttonBgColor = LqColor.elevatedControl(isDarkTheme)
-                        val buttonIconColor = LqColor.onElevatedControl(isDarkTheme)
-                        
-                        Row(
+                        // r573：按钮组抽顶层（寄存器降压）
+                        GalleryTopActions(
+                            hasHiddenAlbums = hasHiddenAlbums,
+                            showHiddenAlbums = showHiddenAlbums,
+                            onToggleShowHidden = onToggleShowHidden,
+                            pendingCleanupCount = pendingCleanupCount,
+                            onCleanupSourceImages = onCleanupSourceImages,
+                            onSearchClick = onSearchClick,
+                            onSettingsClick = onSettingsClick,
+                            backdropLayer = backdropLayer,
                             modifier = Modifier
                                 .align(Alignment.CenterEnd)
-                                .padding(end = PageInsets.TOP_BAR_END_ACTION),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            // 显示/隐藏 隐藏图集按钮（仅当有隐藏图集时显示）
-                            if (hasHiddenAlbums) {
-                                ActionIconButton(
-                                    icon = if (showHiddenAlbums) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
-                                    contentDescription = if (showHiddenAlbums) "隐藏已隐藏的图集" else "显示隐藏的图集",
-                                    onClick = {
-                                        com.tabula.v3.ui.util.HapticFeedback.lightTap(context)
-                                        onToggleShowHidden()
-                                    },
-                                    backgroundColor = if (showHiddenAlbums) {
-                                        LqColor.AccentBlue.copy(alpha = 0.15f)
-                                    } else {
-                                        buttonBgColor
-                                    },
-                                    iconColor = if (showHiddenAlbums) {
-                                        LqColor.AccentBlue
-                                    } else {
-                                        buttonIconColor
-                                    },
-                                    backdropLayer = backdropLayer
-                                )
-                            }
-                            
-                            // 清理原图按钮（有待清理的原图时显示）
-                            if (pendingCleanupCount > 0) {
-                                ActionIconButton(
-                                    icon = Icons.Outlined.CleaningServices,
-                                    contentDescription = "清理原图",
-                                    onClick = {
-                                        com.tabula.v3.ui.util.HapticFeedback.lightTap(context)
-                                        onCleanupSourceImages()
-                                    },
-                                    backgroundColor = Color(0xFFFF9500).copy(alpha = 0.15f),
-                                    iconColor = Color(0xFFFF9500),
-                                    backdropLayer = backdropLayer
-                                )
-                            }
-                            
-                            // r555：全库搜索（文件名 + 照片文字）。放在设置左边：
-                            // 搜索是高频动作，比设置更值得先摸到。
-                            ActionIconButton(
-                                icon = Icons.Outlined.Search,
-                                contentDescription = "搜索全部照片",
-                                onClick = {
-                                    com.tabula.v3.ui.util.HapticFeedback.lightTap(context)
-                                    onSearchClick()
-                                },
-                                backgroundColor = buttonBgColor,
-                                iconColor = buttonIconColor,
-                                backdropLayer = backdropLayer
-                            )
-
-                            // 设置按钮
-                            ActionIconButton(
-                                icon = Icons.Outlined.Settings,
-                                contentDescription = "设置",
-                                onClick = {
-                                    com.tabula.v3.ui.util.HapticFeedback.lightTap(context)
-                                    onSettingsClick()
-                                },
-                                backgroundColor = buttonBgColor,
-                                iconColor = buttonIconColor,
-                                backdropLayer = backdropLayer
-                            )
-                        }
+                                .padding(end = PageInsets.TOP_BAR_END_ACTION)
+                        )
                     }
                 }
             }
@@ -691,4 +630,93 @@ internal fun AlbumBulkActionSheet(
             }
         }
     }
+}
+
+// r573：图库顶栏右侧按钮组——从 AlbumsGridContent 抽顶层（寄存器降压）。
+@Composable
+private fun GalleryTopActions(
+    hasHiddenAlbums: Boolean,
+    showHiddenAlbums: Boolean,
+    onToggleShowHidden: () -> Unit,
+    pendingCleanupCount: Int,
+    onCleanupSourceImages: () -> Unit,
+    onSearchClick: () -> Unit,
+    onSettingsClick: () -> Unit,
+    backdropLayer: androidx.compose.ui.graphics.layer.GraphicsLayer?,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+// 右侧按钮组
+val buttonBgColor = LqColor.elevatedControl(LocalIsDarkTheme.current)
+val buttonIconColor = LqColor.onElevatedControl(LocalIsDarkTheme.current)
+
+Row(
+    modifier = modifier,
+    horizontalArrangement = Arrangement.spacedBy(8.dp)
+) {
+    // 显示/隐藏 隐藏图集按钮（仅当有隐藏图集时显示）
+    if (hasHiddenAlbums) {
+        ActionIconButton(
+            icon = if (showHiddenAlbums) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
+            contentDescription = if (showHiddenAlbums) "隐藏已隐藏的图集" else "显示隐藏的图集",
+            onClick = {
+                com.tabula.v3.ui.util.HapticFeedback.lightTap(context)
+                onToggleShowHidden()
+            },
+            backgroundColor = if (showHiddenAlbums) {
+                LqColor.AccentBlue.copy(alpha = 0.15f)
+            } else {
+                buttonBgColor
+            },
+            iconColor = if (showHiddenAlbums) {
+                LqColor.AccentBlue
+            } else {
+                buttonIconColor
+            },
+            backdropLayer = backdropLayer
+        )
+    }
+    
+    // 清理原图按钮（有待清理的原图时显示）
+    if (pendingCleanupCount > 0) {
+        ActionIconButton(
+            icon = Icons.Outlined.CleaningServices,
+            contentDescription = "清理原图",
+            onClick = {
+                com.tabula.v3.ui.util.HapticFeedback.lightTap(context)
+                onCleanupSourceImages()
+            },
+            backgroundColor = Color(0xFFFF9500).copy(alpha = 0.15f),
+            iconColor = Color(0xFFFF9500),
+            backdropLayer = backdropLayer
+        )
+    }
+    
+    // r555：全库搜索（文件名 + 照片文字）。放在设置左边：
+    // 搜索是高频动作，比设置更值得先摸到。
+    ActionIconButton(
+        icon = Icons.Outlined.Search,
+        contentDescription = "搜索全部照片",
+        onClick = {
+            com.tabula.v3.ui.util.HapticFeedback.lightTap(context)
+            onSearchClick()
+        },
+        backgroundColor = buttonBgColor,
+        iconColor = buttonIconColor,
+        backdropLayer = backdropLayer
+    )
+
+    // 设置按钮
+    ActionIconButton(
+        icon = Icons.Outlined.Settings,
+        contentDescription = "设置",
+        onClick = {
+            com.tabula.v3.ui.util.HapticFeedback.lightTap(context)
+            onSettingsClick()
+        },
+        backgroundColor = buttonBgColor,
+        iconColor = buttonIconColor,
+        backdropLayer = backdropLayer
+    )
+}
 }

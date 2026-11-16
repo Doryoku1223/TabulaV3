@@ -703,7 +703,45 @@ private fun StorageOpportunityCard(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // 行：36dp 圆角图标 + 标题/副标题 + 操作，与「相册占用详情」行节奏一致。
+        // r573：四行抽顶层——卡本体只留标题/大数字/口径注，寄存器从 207 降下来。
+        OpportunityRowsContent(
+            recycleBinBytes = recycleBinBytes,
+            quarantineCount = quarantineCount,
+            videoBytes = videoBytes,
+            onOpenRecycleBin = onOpenRecycleBin,
+            onOpenDuplicates = onOpenDuplicates,
+            onOpenQuarantine = onOpenQuarantine,
+            textColor = textColor,
+            secondaryTextColor = secondaryTextColor,
+            accentColor = accentColor
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            // r570：口径注——「整理量」按待处置余量算（隔离区+回收站），不冒充历史累计。
+            "估算仅含回收站待清理；实际以清理页为准。" +
+                "整理量按待处置余量计（NAS 隔离区+回收站）；已归类进图集的照片不重复计数。",
+            style = MaterialTheme.typography.bodySmall,
+            color = secondaryTextColor
+        )
+    }
+}
+
+/** r573：可释放卡的四个行（回收站/隔离区/重复/视频）——36dp 圆角图标+标题/副标题+操作。 */
+@Composable
+private fun OpportunityRowsContent(
+    recycleBinBytes: Long,
+    quarantineCount: Int,
+    videoBytes: Long,
+    onOpenRecycleBin: () -> Unit,
+    onOpenDuplicates: () -> Unit,
+    onOpenQuarantine: () -> Unit,
+    textColor: Color,
+    secondaryTextColor: Color,
+    accentColor: Color
+) {
+    val isDarkTheme = LocalIsDarkTheme.current
+    Column {
         OpportunityRow(
             icon = Icons.Outlined.Delete,
             iconTint = accentColor,
@@ -755,15 +793,6 @@ private fun StorageOpportunityCard(
             },
             textColor = textColor,
             secondaryTextColor = secondaryTextColor
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            // r570：口径注——「整理量」按待处置余量算（隔离区+回收站），不冒充历史累计。
-            "估算仅含回收站待清理；实际以清理页为准。" +
-                "整理量按待处置余量计（NAS 隔离区+回收站）；已归类进图集的照片不重复计数。",
-            style = MaterialTheme.typography.bodySmall,
-            color = secondaryTextColor
         )
     }
 }

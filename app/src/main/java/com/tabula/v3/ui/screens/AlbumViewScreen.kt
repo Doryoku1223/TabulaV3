@@ -985,222 +985,48 @@ private fun AlbumContentView(
                 .fillMaxSize()
                 .statusBarsPadding()
         ) {
-        // 顶部栏 - 根据多选模式切换显示内容
-        AnimatedContent(
-            targetState = isSelectionMode,
-            transitionSpec = {
-                fadeIn(animationSpec = tween(200)) togetherWith
-                fadeOut(animationSpec = tween(200))
+        // r573：顶部栏+搜索行抽顶层（寄存器降压，块内不持状态）
+        AlbumTopBarArea(
+            isSelectionMode = isSelectionMode,
+            selectedImageIds = selectedImageIds,
+            exitSelectionMode = { exitSelectionMode() },
+            toggleSelectAll = { toggleSelectAll() },
+            onNavigateBack = onNavigateBack,
+            album = album,
+            filter = filter,
+            timelineMonth = timelineMonth,
+            onFilterReset = {
+                filter = CollectionFilter()
+                timelineMonth = null
             },
-            label = "topBarTransition"
-        ) { selectionMode ->
-            if (selectionMode) {
-                // 多选模式顶部栏
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp)
-                        .padding(horizontal = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // 取消按钮
-                    IconButton(onClick = { exitSelectionMode() }) {
-                        Icon(
-                            imageVector = Icons.Rounded.Close,
-                            contentDescription = "取消",
-                            tint = textColor
-                        )
-                    }
-                    
-                    // 选中数量
-                    Text(
-                        text = "已选 ${selectedImageIds.size} 项",
-                        color = textColor,
-                        fontSize = LqFont.Title,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.weight(1f)
-                    )
-                    
-                    // 全选按钮
-                    TextButton(
-                        onClick = { toggleSelectAll() }
-                    ) {
-                        Text(
-                            text = if (selectedImageIds.size == images.size) "取消全选" else "全选",
-                            color = LqColor.AccentBlue,
-                            fontSize = LqFont.Callout,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-                }
-            } else {
-                // 普通模式顶部栏
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp)
-                        .padding(horizontal = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "返回",
-                            tint = textColor
-                        )
-                    }
-
-                    Column(modifier = Modifier.weight(1f).clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) {
-                        // r287：点顶部固定区（标题/统计）同样回最新照片，与右侧切换行一致。
-                        if ((if (viewMode == MediaViewMode.LIST) listState.firstVisibleItemIndex else gridState.firstVisibleItemIndex) > 0) {
-                            pageScope.launch { if (viewMode == MediaViewMode.LIST) listState.animateScrollToItem(0) else gridState.animateScrollToItem(0) }
-                        }
-                    }) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (album.emoji != null) {
-                                Text(text = album.emoji, fontSize = LqFont.Title)
-                                Spacer(modifier = Modifier.width(8.dp))
-                            }
-                            Text(
-                                text = album.name,
-                                color = textColor,
-                                fontSize = LqFont.Title,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-// r278：有筛选（含时间轴只看这月）时头部如实给结果数，点一下全清。
-                        val filterActive = filter.isActive || timelineMonth != null
-                        // r282：滚动/拖时间轴时统计行**原位**显示「时间 · 地点」（高度零变化，蓝字无底色）。
-                        val scrollInfoActive = scrollInfoVisible2 && !filterActive
-                        val scrollInfoText = if (scrollInfoActive && currentMonthIndex >= 0) {
-                            val mk = timelineMonths[currentMonthIndex]
-                            val place = monthPlaceCache[mk]?.takeIf { it.isNotBlank() }
-                            // r292：优先用「年·月·日」（滚动时逐日变化）；取不到时间戳退回月份。
-                            val stamp = firstVisibleMillis?.let { millis ->
-                                val d = java.time.Instant.ofEpochMilli(millis)
-                                    .atZone(java.time.ZoneId.systemDefault()).toLocalDate()
-                                "${d.year}年${d.monthValue}月${d.dayOfMonth}日"
-                            } ?: MonthTimelinePolicy.label(mk, java.time.YearMonth.now().year)
-                            stamp + (place?.let { " · $it" } ?: "")
-                        } else null
-                        Text(
-                            text = when {
-                                scrollInfoActive -> scrollInfoText ?: ""
-                                filterActive ->
-                                    AlbumCountLabel.filtered(sortedImages.size, images.size, videoCount) + " · 点此清除"
-                                else -> AlbumCountLabel.summary(photoCount, videoCount)
-                            },
-                            color = if (scrollInfoActive || filterActive) LqColor.AccentBlue else secondaryTextColor,
-                            fontWeight = if (scrollInfoActive) FontWeight.SemiBold else FontWeight.Normal,
-                            fontSize = LqFont.Caption,
-                            modifier = if (filterActive && !scrollInfoActive) Modifier.clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null
-                            ) {
-                                filter = CollectionFilter()
-                                timelineMonth = null
-                            } else Modifier
-                        )
-                    }
-
-                    // r282：点顶部空白区回最新照片（已滚动过才响应，防误触）。
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = if ((if (viewMode == MediaViewMode.LIST) listState.firstVisibleItemIndex else gridState.firstVisibleItemIndex) > 0) Modifier.clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null
-                        ) {
-                            pageScope.launch { if (viewMode == MediaViewMode.LIST) listState.animateScrollToItem(0) else gridState.animateScrollToItem(0) }
-                        } else Modifier
-                    ) {
-                        // 宫格/列表切换：与四清单页同一枚构件
-                        // r303：与同一行最右「⋯」的**字形**同口径（20dp 盒 × 83% 光学内缩）。
-                        // r525（⑨）：搜索开关——与四清单页同一形态。
-                        IconButton(onClick = {
-                            searchActive = !searchActive
-                            if (!searchActive) searchText = ""
-                        }) {
-                            Icon(
-                                if (searchActive) Icons.Rounded.Close else Icons.Rounded.Search,
-                                contentDescription = if (searchActive) "关闭搜索" else "搜索",
-                                tint = textColor,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                        ViewModeToggle(viewMode, textColor) { viewMode = it }
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Box(modifier = Modifier.wrapContentSize(Alignment.TopEnd)) {
-                            IconButton(onClick = { showMenu = true }) {
-                                Icon(
-                                    imageVector = Icons.Rounded.MoreVert,
-                                    contentDescription = "更多",
-                                    tint = textColor
-                                )
-                            }
-
-                        AlbumViewDropdownMenu(
-                            expanded = showMenu,
-                            onDismiss = { showMenu = false },
-                            textColor = textColor,
-                            secondaryTextColor = secondaryTextColor,
-                            isExcludedFromRecommend = isExcludedFromRecommend,
-                            onEditClick = {
-                                showMenu = false
-                                onEditClick()
-                            },
-                            onExcludeRecommend = onExcludeFromRecommend?.let { cb ->
-                                {
-                                    showMenu = false
-                                    HapticFeedback.lightTap(context)
-                                    cb(!isExcludedFromRecommend)
-                                }
-                            },
-                            onHideConfirm = {
-                                showMenu = false
-                                showHideConfirm = true
-                            },
-                            onUnhideClick = onUnhideClick?.let { cb ->
-                                {
-                                    showMenu = false
-                                    cb()
-                                    HapticFeedback.lightTap(context)
-                                }
-                            }
-                        )
-                        }
-                    }
-                }
-            }
-        }
-
-        // r525（⑨）：搜索输入框——只在 searchActive 时渲染（与四清单页同一形态）。
-        if (searchActive) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    Icons.Rounded.Search,
-                    contentDescription = null,
-                    tint = secondaryTextColor,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(Modifier.width(8.dp))
-                androidx.compose.material3.OutlinedTextField(
-                    value = searchText,
-                    onValueChange = { searchText = it },
-                    placeholder = { Text("搜文件名或截图文字…", color = secondaryTextColor, fontSize = LqFont.Caption) },
-                    singleLine = true,
-                    textStyle = androidx.compose.ui.text.TextStyle(color = textColor, fontSize = LqFont.Body),
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
+            viewMode = viewMode,
+            onViewModeChange = { viewMode = it },
+            searchActive = searchActive,
+            onSearchActiveChange = { searchActive = it },
+            searchText = searchText,
+            onSearchTextChange = { searchText = it },
+            showMenu = showMenu,
+            onShowMenuChange = { showMenu = it },
+            onHideMenuConfirm = { showHideConfirm = true },
+            onEditClick = onEditClick,
+            isExcludedFromRecommend = isExcludedFromRecommend,
+            onExcludeFromRecommend = onExcludeFromRecommend,
+            onUnhideClick = onUnhideClick,
+            imagesCount = images.size,
+            sortedImagesCount = sortedImages.size,
+            photoCount = photoCount,
+            videoCount = videoCount,
+            scrollInfoVisible2 = scrollInfoVisible2,
+            currentMonthIndex = currentMonthIndex,
+            timelineMonths = timelineMonths,
+            monthPlaceCache = monthPlaceCache,
+            firstVisibleMillis = firstVisibleMillis,
+            listState = listState,
+            gridState = gridState,
+            pageScope = pageScope,
+            textColor = textColor,
+            secondaryTextColor = secondaryTextColor
+        )
 
         // 只有当 imageCount 也为 0 时才显示空状态，避免加载期间闪烁
         if (images.isEmpty() && album.imageCount == 0) {
@@ -2521,5 +2347,267 @@ private fun TataEmptyAlbumState(
         }
     }
         }
+    }
+}
+
+// r573：顶部栏（多选/普通双态）+ 搜索输入行——从 AlbumContentView 抽顶层（寄存器降压）。
+// 原内联块；状态写入全部改为回调，块内不持有任何状态。
+@Composable
+private fun AlbumTopBarArea(
+    isSelectionMode: Boolean,
+    selectedImageIds: Set<String>,
+    exitSelectionMode: () -> Unit,
+    toggleSelectAll: () -> Unit,
+    onNavigateBack: () -> Unit,
+    album: Album,
+    filter: CollectionFilter,
+    timelineMonth: java.time.YearMonth?,
+    onFilterReset: () -> Unit,
+    viewMode: MediaViewMode,
+    onViewModeChange: (MediaViewMode) -> Unit,
+    searchActive: Boolean,
+    onSearchActiveChange: (Boolean) -> Unit,
+    searchText: String,
+    onSearchTextChange: (String) -> Unit,
+    showMenu: Boolean,
+    onShowMenuChange: (Boolean) -> Unit,
+    onHideMenuConfirm: () -> Unit,
+    onEditClick: () -> Unit,
+    isExcludedFromRecommend: Boolean,
+    onExcludeFromRecommend: ((Boolean) -> Unit)?,
+    onUnhideClick: (() -> Unit)?,
+    imagesCount: Int,
+    sortedImagesCount: Int,
+    photoCount: Int,
+    videoCount: Int,
+    scrollInfoVisible2: Boolean,
+    currentMonthIndex: Int,
+    timelineMonths: List<Int>,
+    monthPlaceCache: Map<Int, String>,
+    firstVisibleMillis: Long?,
+    listState: androidx.compose.foundation.lazy.LazyListState,
+    gridState: androidx.compose.foundation.lazy.grid.LazyGridState,
+    pageScope: kotlinx.coroutines.CoroutineScope,
+    textColor: Color,
+    secondaryTextColor: Color,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    Column(modifier) {
+// 顶部栏 - 根据多选模式切换显示内容
+AnimatedContent(
+    targetState = isSelectionMode,
+    transitionSpec = {
+        fadeIn(animationSpec = tween(200)) togetherWith
+        fadeOut(animationSpec = tween(200))
+    },
+    label = "topBarTransition"
+) { selectionMode ->
+    if (selectionMode) {
+        // 多选模式顶部栏
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // 取消按钮
+            IconButton(onClick = { exitSelectionMode() }) {
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = "取消",
+                    tint = textColor
+                )
+            }
+            
+            // 选中数量
+            Text(
+                text = "已选 ${selectedImageIds.size} 项",
+                color = textColor,
+                fontSize = LqFont.Title,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f)
+            )
+            
+            // 全选按钮
+            TextButton(
+                onClick = { toggleSelectAll() }
+            ) {
+                Text(
+                    text = if (selectedImageIds.size == imagesCount) "取消全选" else "全选",
+                    color = LqColor.AccentBlue,
+                    fontSize = LqFont.Callout,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+        }
+    } else {
+        // 普通模式顶部栏
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onNavigateBack) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = "返回",
+                    tint = textColor
+                )
+            }
+
+            Column(modifier = Modifier.weight(1f).clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null
+            ) {
+                // r287：点顶部固定区（标题/统计）同样回最新照片，与右侧切换行一致。
+                if ((if (viewMode == MediaViewMode.LIST) listState.firstVisibleItemIndex else gridState.firstVisibleItemIndex) > 0) {
+                    pageScope.launch { if (viewMode == MediaViewMode.LIST) listState.animateScrollToItem(0) else gridState.animateScrollToItem(0) }
+                }
+            }) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (album.emoji != null) {
+                        Text(text = album.emoji, fontSize = LqFont.Title)
+                        Spacer(modifier = Modifier.width(8.dp))
+                    }
+                    Text(
+                        text = album.name,
+                        color = textColor,
+                        fontSize = LqFont.Title,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+// r278：有筛选（含时间轴只看这月）时头部如实给结果数，点一下全清。
+                val filterActive = filter.isActive || timelineMonth != null
+                // r282：滚动/拖时间轴时统计行**原位**显示「时间 · 地点」（高度零变化，蓝字无底色）。
+                val scrollInfoActive = scrollInfoVisible2 && !filterActive
+                val scrollInfoText = if (scrollInfoActive && currentMonthIndex >= 0) {
+                    val mk = timelineMonths[currentMonthIndex]
+                    val place = monthPlaceCache[mk]?.takeIf { it.isNotBlank() }
+                    // r292：优先用「年·月·日」（滚动时逐日变化）；取不到时间戳退回月份。
+                    val stamp = firstVisibleMillis?.let { millis ->
+                        val d = java.time.Instant.ofEpochMilli(millis)
+                            .atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+                        "${d.year}年${d.monthValue}月${d.dayOfMonth}日"
+                    } ?: MonthTimelinePolicy.label(mk, java.time.YearMonth.now().year)
+                    stamp + (place?.let { " · $it" } ?: "")
+                } else null
+                Text(
+                    text = when {
+                        scrollInfoActive -> scrollInfoText ?: ""
+                        filterActive ->
+                            AlbumCountLabel.filtered(sortedImagesCount, imagesCount, videoCount) + " · 点此清除"
+                        else -> AlbumCountLabel.summary(photoCount, videoCount)
+                    },
+                    color = if (scrollInfoActive || filterActive) LqColor.AccentBlue else secondaryTextColor,
+                    fontWeight = if (scrollInfoActive) FontWeight.SemiBold else FontWeight.Normal,
+                    fontSize = LqFont.Caption,
+                    modifier = if (filterActive && !scrollInfoActive) Modifier.clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) {
+                        onFilterReset()
+                    } else Modifier
+                )
+            }
+
+            // r282：点顶部空白区回最新照片（已滚动过才响应，防误触）。
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = if ((if (viewMode == MediaViewMode.LIST) listState.firstVisibleItemIndex else gridState.firstVisibleItemIndex) > 0) Modifier.clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null
+                ) {
+                    pageScope.launch { if (viewMode == MediaViewMode.LIST) listState.animateScrollToItem(0) else gridState.animateScrollToItem(0) }
+                } else Modifier
+            ) {
+                // 宫格/列表切换：与四清单页同一枚构件
+                // r303：与同一行最右「⋯」的**字形**同口径（20dp 盒 × 83% 光学内缩）。
+                // r525（⑨）：搜索开关——与四清单页同一形态。
+                IconButton(onClick = {
+                    onSearchActiveChange(!searchActive)
+                    if (!searchActive) onSearchTextChange("")
+                }) {
+                    Icon(
+                        if (searchActive) Icons.Rounded.Close else Icons.Rounded.Search,
+                        contentDescription = if (searchActive) "关闭搜索" else "搜索",
+                        tint = textColor,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+                ViewModeToggle(viewMode, textColor) { onViewModeChange(it) }
+                Spacer(modifier = Modifier.width(4.dp))
+                Box(modifier = Modifier.wrapContentSize(Alignment.TopEnd)) {
+                    IconButton(onClick = { onShowMenuChange(true) }) {
+                        Icon(
+                            imageVector = Icons.Rounded.MoreVert,
+                            contentDescription = "更多",
+                            tint = textColor
+                        )
+                    }
+
+                AlbumViewDropdownMenu(
+                    expanded = showMenu,
+                    onDismiss = { onShowMenuChange(false) },
+                    textColor = textColor,
+                    secondaryTextColor = secondaryTextColor,
+                    isExcludedFromRecommend = isExcludedFromRecommend,
+                    onEditClick = {
+                        onShowMenuChange(false)
+                        onEditClick()
+                    },
+                    onExcludeRecommend = onExcludeFromRecommend?.let { cb ->
+                        {
+                            onShowMenuChange(false)
+                            HapticFeedback.lightTap(context)
+                            cb(!isExcludedFromRecommend)
+                        }
+                    },
+                    onHideConfirm = {
+                        onShowMenuChange(false)
+                        onHideMenuConfirm()
+                    },
+                    onUnhideClick = onUnhideClick?.let { cb ->
+                        {
+                            onShowMenuChange(false)
+                            cb()
+                            HapticFeedback.lightTap(context)
+                        }
+                    }
+                )
+                }
+            }
+        }
+    }
+}
+
+// r525（⑨）：搜索输入框——只在 searchActive 时渲染（与四清单页同一形态）。
+if (searchActive) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            Icons.Rounded.Search,
+            contentDescription = null,
+            tint = secondaryTextColor,
+            modifier = Modifier.size(18.dp)
+        )
+        Spacer(Modifier.width(8.dp))
+        androidx.compose.material3.OutlinedTextField(
+            value = searchText,
+            onValueChange = { onSearchTextChange(it) },
+            placeholder = { Text("搜文件名或截图文字…", color = secondaryTextColor, fontSize = LqFont.Caption) },
+            singleLine = true,
+            textStyle = androidx.compose.ui.text.TextStyle(color = textColor, fontSize = LqFont.Body),
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
     }
 }
