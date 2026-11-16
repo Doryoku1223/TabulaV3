@@ -2482,8 +2482,9 @@ fun SectionHeader(title: String, textColor: Color) {
  * r433：玻璃开/关切换加 220ms 淡入淡出 —— 此前是 if/else 硬切，开关一拨整页材质
  * 「啪」地跳一下。Crossfade 只包容器、不改任何尺寸与位置，观感过渡自然。
  */
-@Suppress("ComposeModifierMissing") // r529：页面级根/对称组件，调用方不传 modifier（导航直调），签名不动消报
-
+// r529：页面级根/对称组件，调用方不传 modifier（导航直调），签名不动消报。
+// r549：`content` 出现在「玻璃 / 普通」两条互斥分支里，同一时刻只组合一个 —— 不是重复发射。
+@Suppress("ComposeModifierMissing", "ContentSlotReused")
 @Composable
 fun SettingsGroup(
     backgroundColor: Color,

@@ -8634,3 +8634,20 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
   守的仍是**语义**（超时即确认），不再绑局部变量名。
 - **结果**：detekt baseline **141 → 134**；`LambdaParameterInRestartableEffect` **7 → 0**。
 - **门禁**：GATE **1117/0/0/8** + detekt 绿 + lint 0 Error。
+
+## 549（2026-11-16 16:2x–16:5x）r549 / compose-rules 真债收尾：多发射与 slot 复用（两类清零）· 出货 403/0.55.55
+- **先判性质，再决定改不改**：这 7 条不是机械债，得逐条看是不是真问题。
+- **`ContentSlotReused` ×3 → 0（全是误报）**：`GlassBottomSheet` / `MediaBrowser` / `SettingsGroup` 的
+  slot 都出现在**两个互斥分支**（玻璃 vs 普通、宫格 vs 列表），同一时刻只组合一个 —— 不是"重复发射"。
+  处置：`@Suppress("ContentSlotReused")` + 注释写清分支关系。
+  ⚠️ **坑**：lint 里这条叫 `SlotReused`、detekt 里叫 `ContentSlotReused`，**两个名字都得写**
+  （`GlassDialogContainer` 只写了 lint 那个，detekt 照报）。
+- **`MultipleEmitters` ×4 → 0**：三处**包一层 Column**（`TagSectionHeader` 标题+描述、`InfoDetail` 折叠按钮+正文、
+  `TailProbeRow` 设置项+进度），把"依赖调用方正好是 Column"变成显式结构；
+  一处**抑制**（`MonthDrilldownPicker`：200 行日历 + 已选摘要，调用点都是 Column、实测堆叠正确，重构收益低于风险）。
+- **设备验证（模拟器）**：包 Column 后，设置页「拖动排序保持」段的 bounds 与改前**完全一致**
+  （标题 1539–1592 / 描述 1603–1694）—— 零视觉变化；NAS 同步页正常渲染、`ⓘ 详情` 可展开、无 FATAL。
+- **结果**：detekt baseline **134 → 127**。剩下的 127 条全是**有意为之的架构/风格**
+  （ComposableParamOrder 41 / ModifierMissing 41 / ParameterNaming 23 / ViewModelForwarding 6 / ComposableNaming 5 /
+  CompositionLocalAllowlist 5 / ViewModelInjection 4 / LambdaParameterEventTrailing 1 / MutableParams 1），不再逐条清。
+- **门禁**：GATE **1117/0/0/8** + detekt 绿 + lint 0 Error。

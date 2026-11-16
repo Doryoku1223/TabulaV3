@@ -50,7 +50,9 @@ data class GlassBottomSheetConfig(
  * 
  * 自动适配液态玻璃主题，确保内容可读性
  */
-@Suppress("ComposeModifierMissing") // r529：页面级根/对称组件，调用方不传 modifier（导航直调），签名不动消报
+// r529：页面级根/对称组件，调用方不传 modifier（导航直调），签名不动消报。
+// r549：`content` 出现在「玻璃 / 普通」两条互斥分支里，同一时刻只组合一个 —— 不是重复发射。
+@Suppress("ComposeModifierMissing", "ContentSlotReused")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -239,7 +241,8 @@ fun GlassOptionItem(
  * 用于适配 AlertDialog 等对话框
  */
 @Composable
-@Suppress("SlotReused") // r529：同一 content slot 在玻璃/普通两分支渲染——lint 误判跨分支复用
+// r529：同一 content slot 在玻璃/普通两分支渲染——lint 与 detekt 各有一条同名规则，两个都要抑制。
+@Suppress("SlotReused", "ContentSlotReused")
 fun GlassDialogContainer(
     modifier: Modifier = Modifier,
     isDarkTheme: Boolean = false,

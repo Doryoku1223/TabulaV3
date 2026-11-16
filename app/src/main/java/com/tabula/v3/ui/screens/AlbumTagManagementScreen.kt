@@ -610,25 +610,28 @@ private fun TagSectionHeader(
     textColor: Color,
     secondaryTextColor: Color
 ) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.titleSmall.copy(
-            fontWeight = FontWeight.SemiBold,
-            fontSize = LqFont.Caption,
-            letterSpacing = 0.5.sp
-        ),
-        color = secondaryTextColor,
-        modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
-    )
-    Text(
-        text = description,
-        style = MaterialTheme.typography.bodySmall.copy(
-            fontSize = LqFont.Caption,
-            lineHeight = 16.sp
-        ),
-        color = secondaryTextColor.copy(alpha = 0.7f),
-        modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
-    )
+    // r549：标题 + 描述是一段话的两行，显式包 Column —— 不依赖「调用方正好是 Column」。
+    Column(Modifier.fillMaxWidth()) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall.copy(
+                fontWeight = FontWeight.SemiBold,
+                fontSize = LqFont.Caption,
+                letterSpacing = 0.5.sp
+            ),
+            color = secondaryTextColor,
+            modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
+        )
+        Text(
+            text = description,
+            style = MaterialTheme.typography.bodySmall.copy(
+                fontSize = LqFont.Caption,
+                lineHeight = 16.sp
+            ),
+            color = secondaryTextColor.copy(alpha = 0.7f),
+            modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
+        )
+    }
 }
 
 /**

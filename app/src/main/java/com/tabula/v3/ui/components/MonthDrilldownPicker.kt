@@ -115,8 +115,10 @@ internal object MonthDrillAgg {
     }
 }
 
-@Suppress("ComposeModifierMissing") // r529：页面级根/对称组件，调用方不传 modifier（导航直调），签名不动消报
-
+// r529：页面级根/对称组件，调用方不传 modifier（导航直调），签名不动消报。
+// r549：两个根节点（已选摘要 Row + 日历 Column）。调用点都在 Column 里、实测垂直堆叠正确
+// （设置页标签区标题 1539–1592 / 描述 1603–1694 不重叠），为它重构 200 行日历收益低于风险，故抑制。
+@Suppress("ComposeModifierMissing", "MultipleEmitters")
 @Composable
 fun MonthDrilldownPicker(
     images: List<ImageFile>,

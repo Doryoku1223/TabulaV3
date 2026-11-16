@@ -108,6 +108,8 @@ data class BrowserItem(
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
+// r549：`thumbnail` 出现在「宫格 / 列表」两条互斥分支里，同一时刻只组合一个 —— 不是重复发射。
+@Suppress("ContentSlotReused")
 fun MediaBrowser(
     items: List<BrowserItem>,
     mode: MediaViewMode,

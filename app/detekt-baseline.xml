@@ -53,9 +53,6 @@
     <ID>CompositionLocalAllowlist:LiquidGlass.kt$LocalLiquidGlassEnabled</ID>
     <ID>CompositionLocalAllowlist:LiquidGlass.kt$LocalLiquidGlassIntensity</ID>
     <ID>CompositionLocalAllowlist:Theme.kt$LocalIsDarkTheme</ID>
-    <ID>ContentSlotReused:GlassBottomSheet.kt$content</ID>
-    <ID>ContentSlotReused:MediaBrowser.kt$thumbnail</ID>
-    <ID>ContentSlotReused:SettingsScreen.kt$content</ID>
     <ID>LambdaParameterEventTrailing:NasSyncScreen.kt$onClick</ID>
     <ID>ModifierMissing:AboutScreen.kt$AboutScreen</ID>
     <ID>ModifierMissing:AlbumCleanupScopePage.kt$AlbumCleanupScopePage</ID>
@@ -98,10 +95,6 @@
     <ID>ModifierMissing:SupportScreen.kt$SupportScreen</ID>
     <ID>ModifierMissing:TutorialScreen.kt$TutorialScreen</ID>
     <ID>ModifierMissing:VideoTileFrame.kt$VideoTileFrame</ID>
-    <ID>MultipleEmitters:AlbumTagManagementScreen.kt$TagSectionHeader</ID>
-    <ID>MultipleEmitters:MonthDrilldownPicker.kt$MonthDrilldownPicker</ID>
-    <ID>MultipleEmitters:NasSyncScreen.kt$InfoDetail</ID>
-    <ID>MultipleEmitters:NasSyncScreen.kt$TailProbeRow</ID>
     <ID>MutableParams:DeckTagModeArea.kt$tagPositions</ID>
     <ID>ParameterNaming:AlbumDropTarget.kt$onPositioned</ID>
     <ID>ParameterNaming:AlbumDropTarget.kt$onTagPositionChanged</ID>

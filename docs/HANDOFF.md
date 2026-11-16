@@ -1,30 +1,41 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 切换快照（2026-11-16 16:1x，r548 收官——**接手先读本段**，下面旧轮段只当历史）
+## 🚨 切换快照（2026-11-16 17:0x，r549 收官——**接手先读本段**，下面旧轮段只当历史）
 
-**当前真相源（当场重量）**：`402 / 0.55.54-liangqing`；GATE 全绿（testDebugUnitTest **1117/0/0/8** + assembleDebug + :app:detekt（baseline **134** 条）+ lintDebug 0 Error）；dex 最高 232 `AlbumViewScreenKt`（DeckScreenKt 212→**218**，红线 PASS）；APK `两清-r548-牌堆回调收尾-0.55.54.apk`（98,930,536 B / md5 `93bdbaa67a992d536e16777928e4ff19`）。**⚠️ 真机未装**（模拟器验过牌堆）。
+**当前真相源（当场重量）**：`403 / 0.55.55-liangqing`；GATE 全绿（testDebugUnitTest **1117/0/0/8** + assembleDebug + :app:detekt（baseline **127** 条）+ lintDebug 0 Error）；dex 最高 232 `AlbumViewScreenKt`（DeckScreenKt 218，红线 PASS）；APK `两清-r549-多发射与slot收尾-0.55.55.apk`（98,930,532 B / md5 `23d9bd52825f730fb4969f4bee1dcf44`）。**⚠️ 真机未装**（模拟器验过牌堆/标签页/NAS 页）。
 
-**质量基建（r543–r548）**：
-1. 截图回归（Roborazzi）——`docs/SCREENSHOT-TESTS.md`，2 张 golden。
-2. OCR 文字搜索（r544）——只索引截图；**APK 94.3MB**（abiFilters 只留 arm64-v8a + x86_64）。
-3. compose-rules（r545）——Gradle 插件 + baseline，detekt 已进 `gate.sh`。
-4. 过期回调（r546+r548）——`LambdaParameterInRestartableEffect` 18 → **0**（r548 把 DeckScreen 六个回调 + UndoSnackbar 收尾）。
-5. 状态装箱（r547）——`MutableStateAutoboxing` 13 → **0**。
-   **detekt baseline 累计 178 → 134。**
+**compose-rules 收官（r545→r549）**：首跑 **178** → 现在 **127**，清掉的三类是**真债**：
+`LambdaParameterInRestartableEffect` 18→0（过期回调，r546+r548）、`MutableStateAutoboxing` 13→0（r547）、
+`ContentSlotReused` 4→0 与 `MultipleEmitters` 4→0（r549，前者全是互斥分支误报、后者 3 处包 Column + 1 处抑制）。
+**剩余 127 条全是有意为之**：ComposableParamOrder 41 / ModifierMissing 41 / ParameterNaming 23 /
+ViewModelForwarding 6 / ComposableNaming 5 / CompositionLocalAllowlist 5 / ViewModelInjection 4 /
+LambdaParameterEventTrailing 1 / MutableParams 1 —— **不要再逐条清**。
 
-**待办（按优先级）**：
-- `MultipleEmitters` 4 / `ContentSlotReused` 3 —— 逐条核实是否真问题（需读代码判断，非机械改）。
-- 图集清理模式入口（`showAlbumCleanupSheet`）**本轮没走通**，r548 改的清理态回调只做了静态审查 —— 下次上真机顺手验一遍。
+**质量基建（r543–r549）**：截图回归（Roborazzi，`docs/SCREENSHOT-TESTS.md`，2 张 golden）/
+OCR 文字搜索（**APK 94.3MB**，abiFilters 只留 arm64-v8a + x86_64，32 位装不了）/
+compose-rules + detekt 进门禁。
+
+**待办**：
+- 真机验证（403 未装机）：牌堆翻牌、NAS 标注开关两态、OCR 搜索、图集清理模式入口。
 - ⏸ baseline profile：先不做（Macrobenchmark 拒绝 debuggable 包）。
 - ⏸ 待拍板 ×2：②已处理标记 / ③整理统计页。
 
-**接手指引**：轮号接续 r548；行为变化才抬版（402→403）；ship 用 `tools/lq_ship.py --name X`。
+**接手指引**：轮号接续 r549；行为变化才抬版（403→404）；ship 用 `tools/lq_ship.py --name X`。
 - **本机环境**：模拟器 `lq_emu.py start --wait 180` 必须**后台任务里跟 sleep**；adb 传设备路径 `MSYS_NO_PATHCONV=1`；
   mock NAS `node tools/mock-nas/server.mjs <port>`（改内容后**目录 mtime 必须变**）；`run-as ... cp` 可写 `shared_prefs/liangqing-nas.xml`。
 
-**血泪史**：① trailing lambda 劫持（r540）② lintDebug 漏跑（r537）③ ComposeParameterOrder + lint-baseline 按完整参数列表匹配（r542）④ Robolectric 与 targetSdk 联动（r543）⑤ compose-rules 不能走 detekt CLI，必须 Gradle 插件（r545）⑥ 改完要重生成 detekt baseline（r546/r547/r548 各降一轮）⑦ **源码字面量断言会误伤重构**：`UndoSnackbarFeedbackTest` grep `onDismiss()`，改名成 `latestDismiss()` 就红——断言要守语义不守变量名（r548 已改成「delay 之后必须调 dismiss」）。
+**血泪史**：① trailing lambda 劫持（r540）② lintDebug 漏跑（r537）③ ComposeParameterOrder + lint-baseline 按完整参数列表匹配（r542）④ Robolectric 与 targetSdk 联动（r543）⑤ compose-rules 必须走 Gradle 插件（r545）⑥ 改完要重生成 detekt baseline ⑦ 源码字面量断言会误伤重构（r548）⑧ **lint 与 detekt 的同义规则名不同**（`SlotReused` vs `ContentSlotReused`），抑制要写两个（r549）。
 
 ---
+
+## ✅ r549 本轮（2026-11-16 16:2x–16:5x，**多发射与 slot 复用收尾 · 403/0.55.55**）
+
+**当前真相源（当场重量）**：`403 / 0.55.55-liangqing`；GATE **1117/0/0/8** + detekt 绿（baseline 127）；lint 0 Error。
+
+- `ContentSlotReused` 3→0：三处都是「同一 slot 在两个互斥分支」，抑制 + 注释；**坑：lint 叫 `SlotReused`、detekt 叫 `ContentSlotReused`，两个都要写**。
+- `MultipleEmitters` 4→0：`TagSectionHeader` / `InfoDetail` / `TailProbeRow` 包 Column；`MonthDrilldownPicker` 抑制（200 行日历，实测堆叠正确）。
+- **模拟器验证**：包 Column 后标签区 bounds 与改前完全一致（1539–1592 / 1603–1694），NAS 页正常、无 FATAL。
+- baseline 134 → **127**，剩余全是架构/风格，不再清。
 
 ## ✅ r548 本轮（2026-11-16 15:5x–16:1x，**DeckScreen 过期回调收尾 · 402/0.55.54**）
 

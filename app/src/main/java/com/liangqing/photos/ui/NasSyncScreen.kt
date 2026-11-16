@@ -884,6 +884,8 @@ private fun TextAction(text: String, modifier: Modifier = Modifier, onClick: () 
 @Composable
 private fun InfoDetail(text: String) {
     var expanded by remember { mutableStateOf(false) }
+    // r549：折叠按钮 + 展开后的正文是上下两段，显式包 Column。
+    Column(Modifier.fillMaxWidth()) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -908,6 +910,7 @@ private fun InfoDetail(text: String) {
             color = LqColor.secondaryText(),
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
         )
+    }
     }
 }
 
@@ -1559,6 +1562,8 @@ private fun NasDuplicateReportRow(vm: NasSyncViewModel, textColor: Color, second
 @Composable
 private fun TailProbeRow(vm: NasSyncViewModel, textColor: Color, secondaryTextColor: Color) {
     val probe = vm.tailProbe
+    // r549：一行设置项 + 进度/备注是上下两段，显式包 Column。
+    Column(Modifier.fillMaxWidth()) {
     SettingsItem(
         icon = Icons.Outlined.Autorenew,
         iconTint = LqColor.secondaryText(),
@@ -1589,6 +1594,7 @@ private fun TailProbeRow(vm: NasSyncViewModel, textColor: Color, secondaryTextCo
             color = secondaryTextColor,
             modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
         )
+    }
     }
 }
 
