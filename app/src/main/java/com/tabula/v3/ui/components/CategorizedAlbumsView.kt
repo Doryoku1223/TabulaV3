@@ -1069,6 +1069,10 @@ internal fun NasRowRemoteThumb(
 ) {
     val key = nasPaths.joinToString("|")
     var bitmap by remember(key) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    // r546：NAS 地址/账号可能被用户改过；这两个 provider 每次重组都是新 lambda，
+    // 不取最新的话封面会一直用旧地址去拉（改了配置也刷不出来）。
+    val latestUrlFor by androidx.compose.runtime.rememberUpdatedState(urlFor)
+    val latestAuthHeader by androidx.compose.runtime.rememberUpdatedState(authHeader)
     LaunchedEffect(key) {
         // r505：记忆路径优先，其余按候选链原序。
         val ordered = if (preferredPath != null && preferredPath in nasPaths) {
@@ -1084,8 +1088,8 @@ internal fun NasRowRemoteThumb(
             val timeoutMs = if (looksLikeVideo(path)) 12_000L else 6_000L
             val loaded = kotlinx.coroutines.withTimeoutOrNull(timeoutMs) {
                 com.liangqing.photos.ui.loadImageThumbnail(
-                    url = urlFor(path),
-                    authHeader = authHeader(),
+                    url = latestUrlFor(path),
+                    authHeader = latestAuthHeader(),
                     targetPx = 160,
                     prefixOnly = false
                 ) ?: if (looksLikeVideo(path)) {
@@ -1093,8 +1097,8 @@ internal fun NasRowRemoteThumb(
                     // 404/网络异常会卡到超时（r485 实测 20s+ 不返回，封面一直空白，
                     // 候选链根本轮不到下一张）。
                     com.liangqing.photos.ui.loadVideoFrame(
-                        url = urlFor(path),
-                        authHeader = authHeader(),
+                        url = latestUrlFor(path),
+                        authHeader = latestAuthHeader(),
                         targetPx = 160
                     )
                 } else null

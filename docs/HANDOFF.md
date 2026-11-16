@@ -1,38 +1,39 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 切换快照（2026-11-16 15:4x，r545 收官——**接手先读本段**，下面旧轮段只当历史）
+## 🚨 切换快照（2026-11-16 15:1x，r546 收官——**接手先读本段**，下面旧轮段只当历史）
 
-**当前真相源（当场重量）**：`399 / 0.55.51-liangqing`；GATE 全绿（testDebugUnitTest **1117/0/0/8** + assembleDebug + **:app:detekt（Gradle 任务 + baseline）** + lintDebug 0 Error）；dex 最高 232 `AlbumViewScreenKt`（红线 PASS）；APK `两清-r544-截图文字搜索-0.55.51.apk`（98,914,148 B）。**⚠️ 真机未装**。
+**当前真相源（当场重量）**：`400 / 0.55.52-liangqing`；GATE 全绿（testDebugUnitTest **1117/0/0/8** + assembleDebug + :app:detekt（baseline **154** 条）+ lintDebug 0 Error）；dex 最高 232 `AlbumViewScreenKt`（红线 PASS）；APK `两清-r546-过期回调修复-0.55.52.apk`（98,914,148 B / md5 `47f9fee4ae8800ff6013d4438896759f`）。**⚠️ 真机未装**。
 
-**门禁变更（r545，重要）**：`gate.sh` 的 TASKS 现在是 `testDebugUnitTest + assembleDebug + :app:detekt`；
-detekt **不再靠手动下 jar 跑 CLI**，走 Gradle 插件 + `app/detekt-baseline.xml`（只拦新增）。
-lintDebug 仍单独跑（0 Error 才算过）。
+**质量基建（r543–r546 已落地）**：
+1. 截图回归（Roborazzi）：`recordRoborazziDebug` / `compareRoborazziDebug`，见 `docs/SCREENSHOT-TESTS.md`；2 张 golden。
+2. OCR 文字搜索（r544）：只索引截图，独立 `ocr_index.db`；**APK 94.3MB**（abiFilters 只留 arm64-v8a + x86_64，32 位装不了）。
+3. compose-rules（r545）：Gradle 插件接入，首跑 178 条 → baseline 冻结。
+4. 过期回调清理（r546）：18 条 `LambdaParameterInRestartableEffect` **修 11 条**，baseline 178→154。
 
-**质量基建三件（r543–r545，都已落地）**：
-1. **截图回归**（Roborazzi）：`recordRoborazziDebug` / `compareRoborazziDebug`，见 `docs/SCREENSHOT-TESTS.md`；
-   已有 2 张 golden：渲染冒烟（中文+徽标）、NAS 宫格角标（r541/r542 的返工点）。
-2. **OCR 文字搜索**（r544）：只索引截图，独立 `ocr_index.db`，搜索 SQL LIKE 捞 key + 文件名并集。
-3. **compose-rules**（r545）：首跑 **178 条**，已 baseline 冻结。
+**待办（按优先级）**：
+- **DeckScreen 剩余 7 条过期回调** —— 批次/清理状态机（getRecommendedBatch / onBatchRemainingChange /
+  onAlbumCleanupModeChange / onSelectedCleanupAlbumChange / onRefreshAlbumCleanupInfos / onReloadAlbums）。
+  2000+ 行、耦合重，**必须配真机回归**再动。
+- `MutableStateAutoboxing` **13** —— `mutableStateOf(0)` → `mutableIntStateOf`，机械改、纯性能。
+- `ContentSlotReused` 4 / `MultipleEmitters` 4 —— 逐条核实是不是真问题。
+- ⏸ baseline profile：**先不做**（Macrobenchmark 拒绝 debuggable 包；本项目 ship debug 包）。
+- ⏸ 待拍板 ×2：②已处理标记 / ③整理统计页。
 
-**compose-rules 存量技术债（另轮清，按性价比排序）**：
-- `MutableStateAutoboxing` **22** —— `mutableStateOf(0)` → `mutableIntStateOf`，纯性能、机械改
-- `LambdaParameterInRestartableEffect` **18** —— LaunchedEffect 捕获过期 lambda，**可能是真 bug 源**，要逐条看
-- `ContentSlotReused` 4 / `MultipleEmitters` 4 —— 布局/重复发射，逐条核实
-- 其余（ModifierMissing 42 / ComposableParamOrder 41 / ParameterNaming 24 / ViewModelForwarding 6）属**有意为之**，不要再动
-
-**队列**：
-- ⏸ **baseline profile —— 结论：先不做**。Macrobenchmark 拒绝 debuggable 包，要做得先加 `benchmark` 构建类型 + 新模块；
-  而本项目 ship 的就是 debug 包 ⇒ 收益打折。等真要出 release 包时一起做。
-- ⏸ 待拍板 ×2：②已处理标记（语义需澄清）/ ③整理统计页（口径待拍板）
-- ⏭ 可选：图集拖拽排序（`Calvin-LL/Reorderable`）/ LeakCanary+Chucker（**注意：debugImplementation 会真装到手机上**）
-
-**接手指引**：轮号接续 r545；行为变化才抬版（399→400）；ship 用 `tools/lq_ship.py --name X`。
+**接手指引**：轮号接续 r546；行为变化才抬版（400→401）；ship 用 `tools/lq_ship.py --name X`。
 - **本机环境**：模拟器 `lq_emu.py start --wait 180` 必须**后台任务里跟 sleep**；adb 传设备路径 `MSYS_NO_PATHCONV=1`；
   mock NAS `node tools/mock-nas/server.mjs <port>`（改内容后**目录 mtime 必须变**）；`run-as ... cp` 可写 `shared_prefs/liangqing-nas.xml`。
 
-**血泪史**：① trailing lambda 劫持（r540）② lintDebug 漏跑（r537）③ ComposeParameterOrder + lint-baseline 按完整参数列表匹配（r542）④ Robolectric 与 targetSdk 联动（r543）⑤ compose-rules 不能走 detekt CLI——Kotlin 2.2 vs 1.9 类加载崩，必须 Gradle 插件（r545）。
+**血泪史**：① trailing lambda 劫持（r540）② lintDebug 漏跑（r537）③ ComposeParameterOrder + lint-baseline 按完整参数列表匹配（r542）④ Robolectric 与 targetSdk 联动（r543）⑤ compose-rules 不能走 detekt CLI，必须 Gradle 插件（r545）⑥ **改完记得重生成 detekt baseline**，否则旧条目会静默豁免（r546 已演示：修完 11 条后 178→154）。
 
 ---
+
+## ✅ r546 本轮（2026-11-16 14:4x–15:1x，**过期回调清理（rememberUpdatedState）· 400/0.55.52**）
+
+**当前真相源（当场重量）**：`400 / 0.55.52-liangqing`；GATE **1117/0/0/8** + detekt 绿（baseline 154）；lint 0 Error；dex 232。
+
+- **修 11 处** `LambdaParameterInRestartableEffect`：RecycleBinScreen.onAutoExpire（真删链路）/ SwipeableViewerOverlay.onDismiss + onZoomChanged×2 / AlbumViewScreen 三个 provider / CategorizedAlbumsView.urlFor + authHeader（改 NAS 地址后封面用旧地址）/ DeckGalleryGrid.onSavedIndex / QuarantineScreen.onLoaded。
+- **剩 7 处在 DeckScreen**，状态机耦合重，需真机回归，单独一轮。
+- **baseline 重生成** 178 → 154。
 
 ## ✅ r545 本轮（2026-11-16 14:1x–15:3x，**compose-rules 接入 + detekt 进门禁 + NAS 角标 golden · 未抬版 399/0.55.51**）
 

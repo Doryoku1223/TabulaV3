@@ -517,6 +517,8 @@ internal fun CleanupCheckpointEffects(
     lastSavedIndex: Int,
     onSavedIndex: (Int) -> Unit
 ) {
+    // r546：延迟 500ms 后才回调，期间调用方可能已换了一份 lambda（捕获的 state 变了）。
+    val latestOnSavedIndex by androidx.compose.runtime.rememberUpdatedState(onSavedIndex)
     androidx.compose.runtime.LaunchedEffect(currentIndex, isAlbumCleanupMode, currentCleanupBatch) {
         if (!isAlbumCleanupMode || albumCleanupEngine == null || currentCleanupBatch == null) return@LaunchedEffect
         // 只在索引真正变化时保存，且至少变化 2 张才保存（减少写入频率）
@@ -525,7 +527,7 @@ internal fun CleanupCheckpointEffects(
         ) {
             kotlinx.coroutines.delay(500)
             albumCleanupEngine.saveCheckpoint(currentCleanupBatch.groupIds, currentIndex)
-            onSavedIndex(currentIndex)
+            latestOnSavedIndex(currentIndex)
         }
     }
 

@@ -404,6 +404,8 @@ private fun QuarantineThumbnail(
     val isVideo = isVideoName(item.displayName)
     val targetPx = with(LocalDensity.current) { THUMB_TARGET_DP.dp.toPx().toInt() }
     var frame by remember(item.path.value) { mutableStateOf<Bitmap?>(null) }
+    // r546：缩略图要等网络回来才回调，onLoaded 必须取最新一份。
+    val latestOnLoaded by androidx.compose.runtime.rememberUpdatedState(onLoaded)
 
     LaunchedEffect(item.path.value) {
         val url = vm.thumbnailUrl(item)
@@ -417,7 +419,7 @@ private fun QuarantineThumbnail(
             // 与 NasDeckCard r44x 的先例一致（截断 JPEG 解出来就是"上半张+下半黑"）。
             frame = withContext(Dispatchers.IO) { loadImageThumbnail(url, auth, targetPx, prefixOnly = false) }
         }
-        frame?.let(onLoaded)
+        frame?.let(latestOnLoaded)
     }
 
     Box(

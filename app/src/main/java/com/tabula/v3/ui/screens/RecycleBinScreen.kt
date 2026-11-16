@@ -203,6 +203,9 @@ fun RecycleBinScreen(
     val appPrefs = com.tabula.v3.data.preferences.rememberAppPreferences()
     var autoExpire by remember { mutableStateOf(appPrefs.recycleAutoExpireEnabled) }
     var purgeDone by remember { mutableStateOf(false) }
+    // r546：自动过期是**真删链路**，回调里带着调用方的作用域与 vm 引用。
+    // 直接捕获 lambda 参数会让它停留在首次组合那份，这里取最新。
+    val latestAutoExpire by androidx.compose.runtime.rememberUpdatedState(onAutoExpire)
     LaunchedEffect(deletedImages.size, autoExpire) {
         if (!autoExpire || purgeDone || deletedImages.isEmpty()) return@LaunchedEffect
         val expired = com.tabula.v3.data.repository.RecycleExpirePolicy.expired(
@@ -210,7 +213,7 @@ fun RecycleBinScreen(
         )
         if (expired.isNotEmpty()) {
             purgeDone = true
-            onAutoExpire(expired)
+            latestAutoExpire(expired)
         }
     }
 

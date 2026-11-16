@@ -216,7 +216,10 @@ fun SwipeableViewerOverlay(
     // 空列表继续渲染只剩一副黑壳，而旧写法 `initialIndex.coerceIn(0, total - 1)` 在
     // total = 0 时是空区间（直接抛 IllegalArgumentException）⇒ 这里直接收起回列表。
     if (totalCount == 0) {
-        LaunchedEffect(Unit) { onDismiss() }
+        // r546：onDismiss 是调用方每次重组新建的 lambda，直接捕获会拿到**首次组合**那个。
+        // rememberUpdatedState 保证回调永远是最新的一份。
+        val latestDismiss by androidx.compose.runtime.rememberUpdatedState(onDismiss)
+        LaunchedEffect(Unit) { latestDismiss() }
         return
     }
     fun isRemotePage(pageIndex: Int) = pageIndex >= images.size
@@ -1026,9 +1029,10 @@ private fun SwipeableImagePage(
     val currentScale = animatedScale.value
     val currentOffset = Offset(animatedOffsetX.value, animatedOffsetY.value)
     
-    // 当缩放变化时通知父组件
+    // 当缩放变化时通知父组件（r546：回调取最新一份，避免停留在首次组合的 lambda）
+    val latestOnZoomChanged by androidx.compose.runtime.rememberUpdatedState(onZoomChanged)
     LaunchedEffect(currentScale) {
-        onZoomChanged(currentScale)
+        latestOnZoomChanged(currentScale)
     }
 
     // HDR / Live Photo 功能
@@ -1532,7 +1536,8 @@ private fun RemoteViewerPage(
     val currentScale = animatedScale.value
     val currentOffset = Offset(animatedOffsetX.value, animatedOffsetY.value)
 
-    LaunchedEffect(currentScale) { onZoomChanged(currentScale) }
+    val latestOnZoomChanged by androidx.compose.runtime.rememberUpdatedState(onZoomChanged)
+    LaunchedEffect(currentScale) { latestOnZoomChanged(currentScale) }
 
     fun clampRemote(offset: Offset, scale: Float, size: Size): Offset {
         if (size.width <= 0f || size.height <= 0f) return Offset.Zero

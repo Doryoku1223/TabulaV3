@@ -8589,3 +8589,20 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **baseline profile 未做（结论：先不做）**：Macrobenchmark **拒绝 debuggable 包**，要做得先加一个
   `benchmark` 构建类型 + 新模块；而本项目 ship 的就是 debug 包，profile 的价值大打折扣。
   ⇒ 等真要出 release 包时再一起做，已写进 HANDOFF 队列并注明原因。
+
+## 546（2026-11-16 14:4x–15:1x）r546 / compose-rules 真债第一刀：过期回调（rememberUpdatedState）· 出货 400/0.55.52
+- **背景**：r545 的 compose-rules 首跑 178 条里有 18 条 `LambdaParameterInRestartableEffect` ——
+  LaunchedEffect 捕获的是**首次组合**那份 lambda，调用方之后换的新 lambda 收不到。这类不是风格问题，
+  是「回调里带着旧 state」的真 bug 温床。
+- **修法**：`rememberUpdatedState(param)` 取最新，effect 内调 `latestX(...)`。
+- **本轮修 11 处**（按风险从高到低）：
+  - `RecycleBinScreen.onAutoExpire` —— **真删链路**（超 30 天自动清），过期回调最危险；
+  - `SwipeableViewerOverlay.onDismiss`（空列表自动收起）、`onZoomChanged`（本地/远端两处）；
+  - `AlbumViewScreen.getImageMappingsForAlbum / getImagesForAlbum / onNavigateBack`；
+  - `CategorizedAlbumsView.urlFor / authHeader` —— 用户改 NAS 地址后封面会一直用旧地址去拉；
+  - `DeckGalleryGrid.onSavedIndex`（延迟 500ms 后才回调）、`QuarantineScreen.onLoaded`。
+- **剩余 7 条**（都在 `DeckScreen` 的批次/清理状态机里：getRecommendedBatch、onBatchRemainingChange、
+  onAlbumCleanupModeChange、onSelectedCleanupAlbumChange、onRefreshAlbumCleanupInfos、onReloadAlbums）——
+  那文件 2000+ 行、状态机耦合重，**必须配真机回归**，单独一轮做，本轮不冒险。
+- **基线**：`detekt-baseline.xml` 重生成，178 → **154** 条（RestartableEffect 18 → 7）。
+- **门禁**：GATE **1117/0/0/8** + detekt 绿；lint 0 Error；dex 232（AlbumViewScreenKt）。

@@ -293,12 +293,18 @@ fun AlbumViewScreen(
     // 加载图片逻辑 - 优化版：渐进式加载 + Map 查找 + 协程取消检查
     // r311：recycledKeys 进 keys——回收站变化（删除/恢复/清空）时整表重载并重过滤，
     // 否则「删除→刷新→复活」在这条重建路径上必然复现（r309 只盖了删除瞬间）。
+    // r546：两个 provider 是调用方每次重组新建的 lambda（捕获 albumManager 等），
+    // 直接捕获会让 effect 一直用首次组合那份；onNavigateBack 同理。
+    val latestGetMappings by androidx.compose.runtime.rememberUpdatedState(getImageMappingsForAlbum)
+    val latestGetImages by androidx.compose.runtime.rememberUpdatedState(getImagesForAlbum)
+    val latestNavigateBack by androidx.compose.runtime.rememberUpdatedState(onNavigateBack)
+
     LaunchedEffect(currentAlbum?.id, contentRefreshKey, recycledKeys) {
         if (currentAlbum != null) {
             // 重置加载状态
             hasMoreImages = true
             
-            if (getImageMappingsForAlbum != null) {
+            if (latestGetMappings != null) {
                 // r315：DB 映射后的缺失项走 queryImageFromUri 逐条直查 MediaStore ——
                 // 那是 binder IPC，原来整段跑在 LaunchedEffect 的主线程上下文里，
                 // 缺项多的相册进页/刷新必掉帧。计算整体挪到 Dispatchers.IO，
@@ -306,7 +312,7 @@ fun AlbumViewScreen(
                 val rebuilt = withContext(Dispatchers.IO) {
                     // r347：全池 key 索引挪到这里算（原来在组合期主线程 remember）。
                     val imageMap = allImages.associateBy { it.key }
-                    val mappings = getImageMappingsForAlbum(currentAlbum.id)
+                    val mappings = latestGetMappings!!(currentAlbum.id)
 
                     // 协程取消检查：如果在获取 mappings 后协程已被取消，直接返回
                     if (!isActive) return@withContext null
@@ -348,7 +354,7 @@ fun AlbumViewScreen(
                 albumImages = rebuilt
             } else {
                 // 兼容旧的加载方式 - 也使用 Set 优化
-                val imageIds = getImagesForAlbum(currentAlbum.id).toSet()
+                val imageIds = latestGetImages(currentAlbum.id).toSet()
                 albumImages = allImages.filter { it.id in imageIds }
             }
             // r311：重建完成后必须再过一遍回收站过滤 —— 映射走 DB 缓存、缺项走
@@ -365,7 +371,7 @@ fun AlbumViewScreen(
     // 如果没有指定相册，直接退出
     LaunchedEffect(initialAlbumId) {
         if (initialAlbumId == null) {
-            onNavigateBack()
+            latestNavigateBack()
         }
     }
 
