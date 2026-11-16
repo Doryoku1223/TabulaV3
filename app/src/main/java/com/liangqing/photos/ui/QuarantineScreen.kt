@@ -154,6 +154,9 @@ fun QuarantineScreen(onBack: () -> Unit) {
                     sizeBytes = item.sizeBytes,
                     timeMillis = item.lastModifiedMillis,
                     relativePath = item.path.value,
+                    // r541：分组键走「原目录」——隔离区物理路径是文件全路径，
+                    // 直接切组会把每个文件当成一个文件夹（用户报障）。
+                    folderLabel = folderOf(item),
                     mimeType = mimeFromName(item.displayName)
                 )
             }
@@ -441,5 +444,12 @@ private fun QuarantineThumbnail(
     }
 }
 
+/**
+ * 隔离条目的「原目录」——副标题与「按文件夹」分组共用。
+ *
+ * 用 [QuarantinedItem.originalPath]（还原目标）而不是隔离区里的物理路径：
+ * 物理路径是 `_liangqing_quarantine/<月份>/<原相对路径>`，按它分组只会切出「批次月份」；
+ * 用户要找的是「这张照片原本在哪个文件夹」。r541 起统一走 [folderTail]（会去掉文件名）。
+ */
 private fun folderOf(item: QuarantinedItem): String =
-    item.originalPath.value.trimEnd('/').substringBeforeLast('/').split('/').takeLast(2).joinToString("/")
+    folderTail(item.originalPath.value, isFilePath = true)

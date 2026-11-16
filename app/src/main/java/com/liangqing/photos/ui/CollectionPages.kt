@@ -202,13 +202,16 @@ fun NasOnlyCollectionScreen(onBack: () -> Unit) {
                 CollectionEntry(
                     id = item.identity.key,
                     title = name,
-                    subtitle = folderTail(item.paths.firstOrNull()) + " · " + formatBytes(item.sizeBytes ?: 0L) +
+                    subtitle = folderTail(item.paths.firstOrNull(), isFilePath = true) + " · " + formatBytes(item.sizeBytes ?: 0L) +
                         if (item.paths.size > 1) " · NAS ${item.paths.size} 处" else "" +
                         " · " + formatStamp(item.lastModifiedMillis),
                     isVideo = isVideoName(name),
                     sizeBytes = item.sizeBytes,
                     timeMillis = item.lastModifiedMillis,
                     relativePath = item.paths.firstOrNull(),
+                    // r541：NAS 侧给的是**文件全路径**，分组/副标题都要先去掉文件名，
+                    // 否则「按文件夹」每个文件自成一组。
+                    folderLabel = folderTail(item.paths.firstOrNull(), isFilePath = true),
                     mimeType = mimeFromName(name),
                     isLive = nasLive.live(url, path, name),
                     isScreenRecording = nasLive.screenRecording(path, name)
@@ -328,7 +331,8 @@ fun NasOnlyCollectionScreen(onBack: () -> Unit) {
                             name = name,
                             sizeBytes = entry.sizeBytes,
                             modifiedMillis = entry.lastModifiedMillis,
-                            folder = folderTail(path),
+                            // r541：NAS 侧是文件全路径，查看器里的「文件夹」也要去掉文件名
+                            folder = folderTail(path, isFilePath = true),
                             path = path
                         ),
                         preview = cachedThumbnail(url, targetPx.toInt())
@@ -445,6 +449,8 @@ fun PhoneOnlyCollectionScreen(
                     sizeBytes = size,
                     timeMillis = item.takenAtMillis,
                     relativePath = item.relativePaths.firstOrNull(),
+                    // r541：手机侧 relativePath 是 MediaStore 的 RELATIVE_PATH（目录），不需要去文件名
+                    folderLabel = folderTail(item.relativePaths.firstOrNull()),
                     mimeType = mimeFromName(name),
                     isLive = feature?.isLive ?: nasLive.live(null, path, name),
                     isScreenRecording = feature?.isScreenRecording ?: nasLive.screenRecording(path, name)
@@ -705,6 +711,8 @@ fun SizeMismatchCollectionScreen(
                     sizeBytes = item.nasSizeBytes,
                     timeMillis = item.timeMillis,
                     relativePath = item.phoneRelativePaths.firstOrNull(),
+                    // r541：本页取的是手机侧 RELATIVE_PATH（目录）；NAS 侧路径只在查看器里当 folder 用
+                    folderLabel = folderTail(item.phoneRelativePaths.firstOrNull()),
                     mimeType = mimeFromName(item.displayName),
                     isLive = feature?.isLive
                         ?: nasLive.live(null, path, item.displayName),
@@ -773,7 +781,7 @@ fun SizeMismatchCollectionScreen(
                             name = entry.displayName,
                             sizeBytes = entry.nasSizeBytes,
                             modifiedMillis = entry.timeMillis,
-                            folder = folderTail(path),
+                            folder = folderTail(path, isFilePath = true),
                             path = path,
                             takenMillis = entry.timeMillis
                         ),
@@ -911,9 +919,27 @@ internal fun blockedListNotice(block: BacklogBlock?): String? = when (block) {
     null -> null
 }
 
-internal fun folderTail(path: String?): String {
+/**
+ * 「这条来自哪个目录」——副标题与「按文件夹」分组都用它。
+ *
+ * ⚠️ 四份清单的路径形态**不统一**：
+ * - 手机侧（手机独有 / 大小不同）取的是 MediaStore 的 `RELATIVE_PATH`，本身**就是目录**（末尾带 `/`）；
+ * - NAS 扫描与隔离区给的是**文件全路径**（`NasScanner` 存的是 WebDAV href，
+ *   `_liangqing_quarantine/<月份>/<原相对路径>` 也一样）。
+ *
+ * r541（用户报障）：以前不区分，直接取最后两段 ⇒ NAS 侧拿到的是「父目录/文件名」，
+ * 每个文件都唯一 ⇒「按文件夹」筛选时**每个文件自成一组**。
+ * 所以文件路径必须传 [isFilePath] = true，先去掉文件名那一段。
+ *
+ * @return 目录的最后两段；文件直接躺在根目录时返回「根目录」（否则会显示成空串）；
+ *   路径为空返回空串，由调用方决定「（无路径）」文案。
+ */
+internal fun folderTail(path: String?, isFilePath: Boolean = false): String {
     if (path.isNullOrBlank()) return ""
-    return path.trimEnd('/').split('/').takeLast(2).joinToString("/")
+    var trimmed = path.trim().trimEnd('/')
+    if (isFilePath) trimmed = trimmed.substringBeforeLast('/', "")
+    val segments = trimmed.split('/').filter { it.isNotEmpty() }
+    return if (segments.isEmpty()) "根目录" else segments.takeLast(2).joinToString("/")
 }
 
 /**

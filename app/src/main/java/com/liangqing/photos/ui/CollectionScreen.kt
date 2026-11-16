@@ -100,6 +100,16 @@ data class CollectionEntry(
      * 拿不到的维度留 null —— 对应分类就匹配不上，绝不靠猜。
      */
     val relativePath: String? = null,
+    /**
+     * r541：**「按文件夹」分组用的目录名**（不含文件名）。
+     *
+     * 不能直接用 [relativePath] 当分组键：手机侧给的是目录（`RELATIVE_PATH`），
+     * NAS 扫描与隔离区给的是**文件全路径** —— 拿文件路径切组，每个文件都会自成一组
+     * （用户报障：NAS 独有 / 隔离区「按文件夹」把每个文件当成一个文件夹）。
+     * 各页用 `folderTail(path, isFilePath = true)` 算好后传进来；
+     * null 时回退到 [relativePath]（手机侧两清单本就给目录，行为不变）。
+     */
+    val folderLabel: String? = null,
     val mimeType: String? = null,
     /** 深扫结论（实况/屏幕录制）。null = 不知道，与 false 严格区分。 */
     val isLive: Boolean? = null,
@@ -127,6 +137,18 @@ data class CollectionEntry(
 fun CollectionEntry.badgeLabels(): List<String> = buildList {
     if (isLive == true) add("Live")
     if (isScreenRecording == true) add("录屏")
+}
+
+/**
+ * r541：「按文件夹」的组头文案 / 排序键。
+ *
+ * 优先用各页算好的 [CollectionEntry.folderLabel]（NAS 侧要先把文件名去掉）；
+ * 没给就回退 [CollectionEntry.relativePath] —— 手机侧 `RELATIVE_PATH` 本身就是目录。
+ * 两者都拿不到时归入「（无路径）」，不拿文件名凑一个假目录。
+ */
+internal fun CollectionEntry.folderGroupLabel(): String {
+    folderLabel?.takeIf { it.isNotBlank() }?.let { return it }
+    return com.liangqing.photos.ui.folderTail(relativePath).ifBlank { "（无路径）" }
 }
 
 enum class SizeBucket(val label: String) {
@@ -486,9 +508,10 @@ fun CollectionScreen(
     val browserItemsById = remember(browserItems) { browserItems.associateBy { it.id } }
     // r537：FOLDER 模式先按文件夹排序——groupByTime 按「连续同标签」切组，输入是时间序时
     // 同一文件夹的照片不相邻会碎成多组；displayItems 与 displayTimes 必须同用一份，逐项对齐才不串位。
+    // r541：分组键改走 [folderLabel]——NAS 侧 relativePath 是文件全路径，直接当键会一文件一组。
     val shownOrdered = remember(shown, groupPeriod) {
         if (groupPeriod == com.tabula.v3.ui.screens.GalleryGrouping.Period.FOLDER) {
-            shown.sortedBy { it.relativePath?.let { pf -> com.liangqing.photos.ui.folderTail(pf) } ?: "（无路径）" }
+            shown.sortedBy { it.folderGroupLabel() }
         } else shown
     }
     val displayItems = remember(browserItems, groupPeriod, shownOrdered) {
@@ -499,7 +522,7 @@ fun CollectionScreen(
                 .groupByTime(
                     shownOrdered, groupPeriod, millisOf = { it.timeMillis },
                     labelOverride = if (groupPeriod == com.tabula.v3.ui.screens.GalleryGrouping.Period.FOLDER) {
-                        { it.relativePath?.let { pf -> com.liangqing.photos.ui.folderTail(pf) } ?: "（无路径）" }
+                        { it.folderGroupLabel() }
                     } else null
                 )
                 .flatMap { g ->
@@ -533,7 +556,7 @@ fun CollectionScreen(
                 .groupByTime(
                     shownOrdered, groupPeriod, millisOf = { it.timeMillis },
                     labelOverride = if (groupPeriod == com.tabula.v3.ui.screens.GalleryGrouping.Period.FOLDER) {
-                        { it.relativePath?.let { pf -> com.liangqing.photos.ui.folderTail(pf) } ?: "（无路径）" }
+                        { it.folderGroupLabel() }
                     } else null
                 )
                 .flatMap { g -> listOf<Long?>(null) + g.items.map { it.timeMillis } }

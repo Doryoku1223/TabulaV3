@@ -39,6 +39,70 @@ class CollectionPagesHelpersTest {
         assertEquals("2026-07/Camera", folderTail("备份/手机/2026-07/Camera/"))
     }
 
+    // ---- r541：NAS 侧给的是**文件全路径**，必须先去掉文件名 ----
+
+    @Test fun `文件路径按目录切不吃文件名`() {
+        assertEquals("DCIM/Camera", folderTail("/photos/DCIM/Camera/IMG_0001.jpg", isFilePath = true))
+        assertEquals("2026-07/Camera", folderTail("备份/手机/2026-07/Camera/IMG.jpg", isFilePath = true))
+    }
+
+    @Test fun `隔离区物理路径取原目录`() {
+        assertEquals(
+            "DCIM/Camera",
+            folderTail("_liangqing_quarantine/2026-11/DCIM/Camera/IMG_0001.jpg", isFilePath = true)
+        )
+    }
+
+    @Test fun `根目录里的文件不返回空串`() {
+        assertEquals("根目录", folderTail("IMG_0001.jpg", isFilePath = true))
+        assertEquals("根目录", folderTail("/IMG_0001.jpg", isFilePath = true))
+    }
+
+    @Test fun `手机侧目录路径不受isFilePath影响`() {
+        assertEquals("DCIM/Camera", folderTail("DCIM/Camera/"))
+        assertEquals("DCIM/Camera", folderTail("DCIM/Camera", isFilePath = false))
+    }
+
+    /**
+     * r541 用户报障的回归钉：NAS 独有 / 隔离区「按文件夹」曾把**每个文件当成一个文件夹**
+     * （分组键用了文件全路径）。同目录的多个文件必须并成一组。
+     */
+    @Test fun `按文件夹分组同目录多文件只出一组`() {
+        fun entry(id: String, path: String) = CollectionEntry(
+            id = id,
+            title = "$id.jpg",
+            subtitle = "",
+            isVideo = false,
+            sizeBytes = 1L,
+            timeMillis = 0L,
+            relativePath = path,
+            folderLabel = folderTail(path, isFilePath = true)
+        )
+        val entries = listOf(
+            entry("a", "/nas/DCIM/Camera/a.jpg"),
+            entry("b", "/nas/DCIM/Camera/b.jpg"),
+            entry("c", "/nas/DCIM/Screenshots/c.jpg")
+        )
+        val groups = com.tabula.v3.ui.screens.GalleryGrouping.groupByTime(
+            entries.sortedBy { it.folderGroupLabel() },
+            com.tabula.v3.ui.screens.GalleryGrouping.Period.FOLDER,
+            millisOf = { it.timeMillis },
+            labelOverride = { it.folderGroupLabel() }
+        )
+        assertEquals("同目录两个文件应并成一组", 2, groups.size)
+        assertEquals("DCIM/Camera", groups[0].label)
+        assertEquals(2, groups[0].count)
+        assertEquals("DCIM/Screenshots", groups[1].label)
+    }
+
+    @Test fun `没给folderLabel时回退手机侧目录`() {
+        val entry = CollectionEntry(
+            id = "x", title = "x.jpg", subtitle = "", isVideo = false,
+            sizeBytes = 1L, timeMillis = 0L, relativePath = "DCIM/Camera/"
+        )
+        assertEquals("DCIM/Camera", entry.folderGroupLabel())
+    }
+
     // ---- mimeFromName：只推分类器真正用到的两类，推不出绝不猜 ----
 
     @Test fun `动图后缀`() {

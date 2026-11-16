@@ -8529,3 +8529,11 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **主动撤销 2 项（查证后不属于零决策）**：① 单位进制统一 —— `CardMetadataTest:75-76` / `MediaInfoBuildersTest:157-158` 已把 1000 进制钉死在断言里，改哪边是口径拍板，不代选；② 大列表 `filter → derivedStateOf` —— `AlbumViewScreen:239` / `AlbumCleanupScopePage:602` 等万级路径本来就有 remember 键，剩余 4 条瓦片 filter 无收益且有数据不更新风险。
 - **护栏**：`UndoSnackbarFeedbackTest` 3 条 + `BrowseStateMemoryTest` 3 条（含「3000L 与超时即确认不许被误改」「死设置不许复活」的负向断言）。GATE **1101/0/0/8**；dex 227 PASS；APK 69,930,437 B / md5 `e8432dad4aa4a45d01854ce1bb359d44`，aapt2 断言 379。
 - **留白（重要）**：**无设备装机实测** —— 真机无线调试掉线、模拟器进程退出，`adb devices` 空；浅深双主题目视未做。下一手 D8 先装机冷启动抓 FATAL/ANR/VerifyError（r449 教训）。另 `CategorizedAlbumsView` 仍有约 150 处历史乱码注释未清理。
+
+## 541（2026-11-16 11:2x）r541 / 「按文件夹」把每个文件当成一个文件夹（NAS 独有 / 隔离区）· 出货 397/0.55.49
+- **报障**（用户）：「图库-nas清单，NAS独有、隔离区两个相册，点击筛选按文件夹，会把每个文件当作一个文件夹在浏览器显示」；并要求一起排查「大小不同」（因无照片未复现）。
+- **根因＝路径形态不统一**：分组键取 `relativePath` 最后两段。手机侧（手机独有 / 大小不同）是 MediaStore `RELATIVE_PATH`＝**目录**（`DCIM/Camera/`）；NAS 扫描与隔离区是**文件全路径**（`NasScanner` 存 WebDAV href；隔离区是 `_liangqing_quarantine/<月份>/<原相对路径>`）⇒ 最后两段＝「父目录/文件名」，每个文件唯一 ⇒ 一文件一组。
+- **修法**：`folderTail(path, isFilePath=false)` 加参数——文件路径先 `substringBeforeLast('/')` 去掉文件名，文件直接躺在根目录时回「根目录」；`CollectionEntry` 新增 `folderLabel`（分组键兼显示名），四页显式传入（NAS 独有＝文件路径 true / 隔离区＝`originalPath` true / 手机独有·大小不同＝目录 false）；`CollectionScreen` 排序与 `labelOverride` 统一走 `folderGroupLabel()`（无 `folderLabel` 时回退 `relativePath`，手机侧行为不变）。隔离区分组改走 `originalPath`（还原目标）——用隔离区物理路径只能切出「批次月份」。
+- **实测（模拟器 + mock NAS 10.0.2.2:8645，浅深双主题）**：旧包 396 NAS 独有＝「Albums/IMG_20260901_200000.jpg · 1 项」一文件一组；新包同页＝「Albums/Camera 12 项 / Albums/相机 6 项 / Backup/Albums 210 项」三组共 228 项。隔离区旧包＝「Camera/Q_0.jpg · 1 项」×5；新包＝「DCIM/Camera 3 项 / DCIM/Screenshots 2 项」。大小不同（构造 1 组同名不同大小）＝「Tabula/zzlqBBB · 1 项」——本来就取目录，无此 bug。FATAL/ANR 0。
+- **护栏**：`CollectionPagesHelpersTest` 新增 6 条（文件路径去文件名 / 隔离区物理路径取原目录 / 根目录文件不返回空串 / 目录路径不受 isFilePath 影响 / 同目录多文件只出一组 / 无 folderLabel 回退手机目录）。
+- **留白**：真机未装（本机 `adb devices` 空）；NAS 独有副标题与查看器「文件夹」一并改为去文件名，未逐项点验；mock 造「大小不同」需匹配率 ≥80% 否则熔断（夹具构造时踩过）。

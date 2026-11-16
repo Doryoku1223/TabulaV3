@@ -1,21 +1,38 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 切换快照（2026-11-16 11:5x，r540 收官——**接手先读本段**，下面旧轮段只当历史）
+## 🚨 切换快照（2026-11-16 11:3x，r541 收官——**接手先读本段**，下面旧轮段只当历史）
 
-**当前真相源（当场重量）**：`396 / 0.55.48-liangqing` **真机已装+用户目视双项确认 ✓**（①NAS 四清单按文件夹归堆整组 ✓ ②图库页 Dock 无「按文件夹」chip ✓——用户原话「已经看了，改的两处都对了」）；GATE 全绿（testDebugUnitTest+assembleDebug+lintDebug 0 Error+detekt 0+detekt CLI 0）；dex 红线 PASS；安装包 `两清-r540-按文件夹分组修复-0.55.48.apk`（根目录，用户白天在外手动安装）。HEAD=`5f6f7be`（代码 `4e27da5`+docs `5f6f7be`）。
+**当前真相源（当场重量）**：`397 / 0.55.49-liangqing`；GATE 全绿（testDebugUnitTest **1110/0/0/8** + assembleDebug + lintDebug BUILD SUCCESSFUL/0 Error + detekt CLI **0**（无配置对照 3032 证明确实扫了））；dex 红线 PASS（最高 227 `DuplicateListScreenKt`，DeckScreenKt 212 / CollectionScreenKt 219）；安装包 `两清-r541-按文件夹分组修复-0.55.49.apk`（69,979,589 B / md5 `be0d32bcd694a1fe078020cbdff31e3b`）。**⚠️ 真机未装**（本机 `adb devices` 空，无线调试未连）——用户装后需目视 NAS 独有 / 隔离区的「按文件夹」组头。
+
+**本轮结论（r541）**：NAS 独有 / 隔离区「按文件夹」一文件一组 = **路径形态不统一**（手机侧 RELATIVE_PATH 是目录，NAS 扫描与隔离区是文件全路径，`folderTail` 取最后两段就把文件名当目录名）。已修，见下「r541 本轮」。
 
 **队列状态**：
-- **待拍板 ×2（各一句话澄清即开工）**：②**已处理标记**——语义定义不清需用户澄清场景（「已处理」数据源模糊：清单里的项本就是未处理、隔离区里全是已处理）；③**整理统计页**——「整理量」口径待拍板（隔离/归类/回收站各算不算），且清理中心 r374 已删无挂载点=需新页面+路由的完整功能轮。
-- **新批次六项全结案**：①缩略图并发 8（r536 实锤零灰格）→ ②按文件夹分组（r536 落地+r540 修复碎组根因，用户目视 ✓）→ ①回收站占用提醒（r537+r539 目视 ✓）→ ④metrics 实测（r538：86% skippable 无热点，勿再开专项）→ ②fontScale 1.3（r539 三主要页无溢出 ✓）→ ②已处理标记/③统计页 ⏸待拍板。
+- **待拍板 ×2（各一句话澄清即开工）**：②**已处理标记**——语义定义不清需用户澄清场景；③**整理统计页**——「整理量」口径待拍板，且清理中心 r374 已删无挂载点=需新页面+路由的完整功能轮。
+- **新批次六项全结案**：①缩略图并发 8 → ②按文件夹分组（r536 落地+r540 修碎组+r541 修文件当目录，待真机目视）→ ①回收站占用提醒 ✓ → ④metrics ✓ → ②fontScale ✓ → ②已处理标记/③统计页 ⏸待拍板。
 - **日常体感池**：⑦批量隔离取消真按验证（r527 修复后）/A3 批次手感/B6 时间轴手感/P1-5 回池/深色扫一眼。
-- **长期挂账**：D12 真玻璃探索（等发起）/P0-3 低端机验证（无设备）/JPEG EXIF 内嵌缩略图 Range 提取（8 并发仍不理想时的后手，需 APP1 IFD1 解析器）。
-- **接手指引**：轮号接续 r540 递增；GATE 清单=**testDebugUnitTest + assembleDebug + lintDebug（0 Error）+ detekt CLI（0）+ dex 红线**——lintDebug 自 r540 起进清单（r537 漏跑让 Error 溜进仓库一轮）；行为变化轮抬版（396→397，sed 前 grep versionCode 现值）；ship 用 `tools/lq_ship.py --name X`（产物无 .apk 后缀要手动补）；真机无线 adb mdns 端口随息屏变（断连重连流程见 [[windows-shell-quirks-liangqing]]）。
+- **长期挂账**：D12 真玻璃探索（等发起）/P0-3 低端机验证（无设备）/JPEG EXIF 内嵌缩略图 Range 提取。
+- **接手指引**：轮号接续 r541 递增；GATE 清单=**testDebugUnitTest + assembleDebug + lintDebug（0 Error）+ detekt CLI（0）+ dex 红线**；行为变化轮抬版（397→398，sed 前 grep versionCode 现值）；ship 用 `tools/lq_ship.py --name X`（产物无 .apk 后缀要手动补）；真机无线 adb mdns 端口随息屏变（断连重连流程见 [[windows-shell-quirks-liangqing]]）。
+- **本机环境（r541 实测）**：`adb devices` 无真机；模拟器用 `python tools/lq_emu.py start --wait 180`，**必须在后台任务里跟一条 `sleep`**（`lq_emu.py` 只 `CREATE_NEW_PROCESS_GROUP`，Bash 任务一结束模拟器就被带走）；Git Bash 调 adb 传设备路径要加 `MSYS_NO_PATHCONV=1`（否则 `/data/local/tmp` 被改写成 Windows 路径）；mock NAS 用 `node tools/mock-nas/server.mjs <port>`，模拟器填 `http://10.0.2.2:<port>`；改 mock 后**目录 mtime 必须变**（NasScanner 按 mtime 剪枝，不变就沿用旧快照、新文件看不见）；`run-as com.liangqing.photos cp` 可直写 `shared_prefs/liangqing-nas.xml` 配 NAS。
 
-**r540 两条新教训（进血泪史）**：
+**r540 两条教训（进血泪史）**：
 1. **trailing lambda 劫持**：给函数**末尾**加可选 lambda 参数（groupByTime 加 labelOverride），既有尾随 lambda 调用点全被劫持绑到新参（末参）而非原 millisOf——编译红 `No value passed for parameter 'millisOf'`。修复=调用点改具名实参；预防=给已有尾随 lambda 的函数加参时优先插在尾参**前面**。
-2. **lintDebug 漏跑**：r537 ship 只跑 assembleDebug+tests，compose-lint ComposeParameterOrder 1 Error（RecycleBinTopBar totalSizeBytes 参数位置）溜进仓库一轮——GATE 是清单不是印象，逐项跑全。
+2. **lintDebug 漏跑**：r537 ship 只跑 assembleDebug+tests，compose-lint ComposeParameterOrder 1 Error 溜进仓库一轮——GATE 是清单不是印象，逐项跑全。
+
+**r541 一条教训（进血泪史）**：
+3. **路径形态不统一是隐性坑**：同一个 `relativePath` 字段，手机侧是**目录**（MediaStore `RELATIVE_PATH`，末尾带 `/`），NAS 扫描与隔离区是**文件全路径**（WebDAV href / `_liangqing_quarantine/<月份>/<原相对路径>`）。任何「取最后 N 段」的显示/分组都必须显式声明形态（`folderTail(path, isFilePath)`），否则文件名会被当目录名，且**只在 NAS 侧发病**、手机侧全绿——r536/r540 两轮都以为修好了。
 
 ---
+
+## ✅ r541 本轮（2026-11-16 11:1x–11:3x，**NAS 独有 / 隔离区「按文件夹」一文件一组修复 · 397/0.55.49 · 模拟器+mock NAS 实测**）
+
+**当前真相源（当场重量）**：`397 / 0.55.49-liangqing`；GATE **1110/0/0/8**；lintDebug 0 Error；detekt CLI 0（无配置对照 3032 条，证明真的扫了）；dex 红线 PASS（最高 227）；APK `r541`。**⚠️ 真机未装（本机无设备）**。
+
+- **报障**：图库 → NAS 清单 → 「NAS 独有」「隔离区」筛选「按文件夹」，每个文件被当成一个文件夹（组头写成 `Albums/IMG_20260901_200000.jpg · 1 项`）；「大小不同」因无照片未复现，要求一并排查。
+- **根因**：分组键 = `relativePath` 最后两段。手机侧是目录（`DCIM/Camera/`）⇒ 正常；NAS 扫描存的是 WebDAV href、隔离区是 `_liangqing_quarantine/<月份>/<原相对路径>`，都是**文件全路径** ⇒ 最后两段 = 「父目录/文件名」⇒ 每个文件唯一。
+- **修法**：`folderTail(path, isFilePath=false)` 加参数（文件路径先去掉最后一段；文件躺根目录回「根目录」）；`CollectionEntry` 加 `folderLabel`，四页显式传（NAS 独有=true / 隔离区=`originalPath`+true / 手机独有·大小不同=false）；`CollectionScreen` 排序与 `labelOverride` 统一走 `folderGroupLabel()`（null 回退 relativePath，手机侧零变化）。隔离区分组改走 `originalPath`——用隔离区物理路径只能切出「批次月份」。
+- **实测（模拟器 + mock NAS 8645，浅深双主题）**：旧包 396 = 一文件一组（`Albums/IMG_...jpg · 1 项`）；新包 NAS 独有 = `Albums/Camera 12 项` / `Albums/相机 6 项` / `Backup/Albums 210 项`（合计 228 ✓）；隔离区旧包 `Camera/Q_0.jpg · 1 项`×5 → 新包 `DCIM/Camera 3 项` / `DCIM/Screenshots 2 项`。**「大小不同」本来就取手机目录**，构造 1 组同名不同大小后实测 `Tabula/zzlqBBB · 1 项`，无此 bug。
+- **护栏**：`CollectionPagesHelpersTest` 新增 6 条（含「同目录多文件只出一组」回归钉）。
+- **留白**：真机未装；NAS 独有副标题与查看器「文件夹」同步改为去文件名，未逐项点验。
 
 ## ✅ r540 本轮（2026-11-16 11:0x–11:5x，**①按文件夹分组修复+②图集页隐藏该选项 · 396/0.55.48 · 附 r537 遗留 lint Error 修复**——细节，快照段为准）
 
