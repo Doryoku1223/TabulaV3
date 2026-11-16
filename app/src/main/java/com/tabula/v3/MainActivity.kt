@@ -86,7 +86,6 @@ import com.tabula.v3.ui.screens.SupportScreen
 import com.tabula.v3.ui.screens.VibrationSoundScreen
 import com.tabula.v3.ui.screens.LabScreen
 import com.tabula.v3.ui.screens.DisplaySettingsScreen
-import com.tabula.v3.ui.screens.FavoritesScreen
 import com.tabula.v3.ui.screens.OcrIndexScreen
 import com.tabula.v3.ui.screens.PhotoSearchScreen
 import com.tabula.v3.ui.screens.ReminderSettingsScreen
@@ -1412,6 +1411,20 @@ fun TabulaApp(
                 },
                 // r555：图库顶栏放大镜 → 全库照片搜索。
                 onNavigateToSearch = { currentScreen = AppScreen.SEARCH },
+            // r577：收藏瓦片（手机图集最后面）——虚拟相册 + 最新收藏做封面
+            favoritesAlbum = com.tabula.v3.data.model.Album(
+                id = com.tabula.v3.ui.screens.FAVORITES_ALBUM_ID,
+                name = "收藏",
+                emoji = "❤️",
+                imageCount = preferences.favoriteImageIds.size
+            ),
+            favoritesCover = mediaForAlbums
+                .filter { it.id.toString() in preferences.favoriteImageIds }
+                .maxByOrNull { it.dateModified },
+            onFavoritesClick = {
+                selectedAlbumId = com.tabula.v3.ui.screens.FAVORITES_ALBUM_ID
+                currentScreen = AppScreen.ALBUM_VIEW
+            },
                 onCleanupSourceImages = {
                     scope.launch {
                         // 重新获取最新的待清理原图（用户可能又归类了新照片）
@@ -1555,8 +1568,6 @@ fun TabulaApp(
             onNavigateToVibrationSound = { currentScreen = AppScreen.VIBRATION_SOUND },
             onNavigateToDisplaySettings = { currentScreen = AppScreen.DISPLAY_SETTINGS },
             onNavigateToOcrIndex = { currentScreen = AppScreen.OCR_INDEX },
-            onNavigateToFavorites = { currentScreen = AppScreen.FAVORITES },
-            favoritesCount = preferences.favoriteImageIds.size,
             ocrIndexedCount = ocrIndexedCount,
             ocrIndexableCount = ocrIndexableCount,
             visionIndexedCount = visionIndexedCount,
@@ -1826,16 +1837,6 @@ fun TabulaApp(
             secondaryTextColor = LqColor.secondaryText(),
             accentColor = LqColor.AccentBlue,
             images = allImages,
-            onNavigateBack = { currentScreen = AppScreen.SETTINGS }
-        )
-    }
-
-    val favoritesContent: @Composable () -> Unit = {
-        val isDark = LocalIsDarkTheme.current
-        FavoritesScreen(
-            backgroundColor = LqColor.background(isDark),
-            textColor = LqColor.primaryText(isDark),
-            secondaryTextColor = LqColor.secondaryText(),
             onNavigateBack = { currentScreen = AppScreen.SETTINGS }
         )
     }
@@ -2220,7 +2221,6 @@ fun TabulaApp(
         AppScreen.VIBRATION_SOUND -> settingsContent to vibrationSoundContent
         AppScreen.DISPLAY_SETTINGS -> settingsContent to displaySettingsContent
         AppScreen.OCR_INDEX -> settingsContent to ocrIndexContent
-        AppScreen.FAVORITES -> settingsContent to favoritesContent
         AppScreen.LAB -> settingsContent to labContent
         AppScreen.REMINDER_SETTINGS -> settingsContent to reminderSettingsContent
         AppScreen.HIDDEN_ALBUMS -> settingsContent to hiddenAlbumsContent

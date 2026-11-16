@@ -105,8 +105,12 @@ fun CategorizedAlbumsView(
     allImages: List<ImageFile>,
     onAppAlbumClick: (Album) -> Unit,
     onSystemBucketClick: (String) -> Unit,
+    /** r577：收藏虚拟相册瓦片（手机图集最后面）。 */
+    favoritesAlbum: Album?,
+    /** r577：收藏瓦片封面 = 最新一张收藏照片。null 时退回 emoji 占位。 */
+    favoritesCover: com.tabula.v3.data.model.ImageFile?,
     onReorderAlbums: (List<String>) -> Unit,
-    onCreateAlbumClick: (() -> Unit)? = null,  // ????????????
+    // ????????????
     isSelectionMode: Boolean,
     selectedIds: Set<String>,
     onSelectionChange: (Set<String>) -> Unit,
@@ -115,14 +119,21 @@ fun CategorizedAlbumsView(
     secondaryTextColor: Color,
     isDarkTheme: Boolean,
     modifier: Modifier = Modifier,
-    hideHeaders: Boolean = false, // ????????????
+    onCreateAlbumClick: (() -> Unit)? = null,
+    hideHeaders: Boolean = false,
+    // ????????????
     listState: LazyListState = rememberLazyListState(),
-    topPadding: Dp = 100.dp, // ????????
+    topPadding: Dp = 100.dp,
+    // ????????
     headerContent: (@Composable () -> Unit)? = null,
     userScrollEnabled: Boolean = true,
-    disableImageLoading: Boolean = false,  // ???????????????????????????????
-    otherAlbums: List<Album> = emptyList(),  // ????"????"?????
-    onOtherAlbumsClick: () -> Unit = {},     // ??"????"?????
+    disableImageLoading: Boolean = false,
+    // ???????????????????????????????
+    otherAlbums: List<Album> = emptyList(),
+    onFavoritesClick: () -> Unit = {},
+    // ????"????"?????
+    onOtherAlbumsClick: () -> Unit = {},
+    // ??"????"?????
     /**
      * 「图库 → NAS 清单」的四行。null = 没启用 NAS 同步，整段不出现 ——
      * 不用 NAS 的人不该在图库里看到四个永远为 0 的入口。
@@ -145,8 +156,7 @@ fun CategorizedAlbumsView(
     onNasRefresh: (() -> Unit)? = null,
     /** 整页下拉刷新：真的重读 MediaStore + 重扫 NAS。null = 不支持。 */
     onRefresh: (() -> Unit)? = null,
-    refreshing: Boolean = false
-) {
+    refreshing: Boolean = false) {
     val context = LocalContext.current
     val imageMap = remember(allImages) { allImages.associateBy { it.id } }
 
@@ -163,6 +173,7 @@ fun CategorizedAlbumsView(
             if (systemBuckets != null) index += 1 // 段后间隔
         }
         if (otherAlbums.isNotEmpty()) index += 1  // 「其他相册」卡
+        if (favoritesAlbum != null) index += 1    // r577：收藏瓦片（手机图集最后面）
         index                                     // nas_section_header
     }
     LaunchedEffect(scrollToNasSignal) {
@@ -414,6 +425,40 @@ fun CategorizedAlbumsView(
                         }
                     }.take(3)
                 )
+            }
+        }
+
+        // r577：收藏瓦片（手机图集最后面）——AppAlbumCard 同款视觉/交互，
+        // 点进=收藏相册页（AlbumViewScreen 虚拟相册），宫格/查看器/心形与其他相册全一致。
+        if (favoritesAlbum != null) {
+            item(key = "favorites_card") {
+                androidx.compose.foundation.layout.BoxWithConstraints(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                ) {
+                    val tileCover = GalleryTiles.coverSize(maxWidth)
+                    androidx.compose.foundation.layout.FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        maxItemsInEachRow = GalleryTiles.COLUMNS,
+                        horizontalArrangement = Arrangement.spacedBy(GalleryTiles.spacing),
+                        verticalArrangement = Arrangement.spacedBy(GalleryTiles.spacing)
+                    ) {
+                        AppAlbumCard(
+                            album = favoritesAlbum,
+                            coverImage = favoritesCover,
+                            onClick = onFavoritesClick,
+                            onLongClick = {},
+                            isSelectionMode = false,
+                            isSelected = false,
+                            textColor = textColor,
+                            secondaryTextColor = secondaryTextColor,
+                            isDarkTheme = isDarkTheme,
+                            disableImageLoading = disableImageLoading,
+                            coverSize = tileCover
+                        )
+                    }
+                }
             }
         }
 

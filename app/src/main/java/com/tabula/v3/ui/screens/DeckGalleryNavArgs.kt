@@ -20,7 +20,14 @@ data class DeckGalleryNavArgs(
      * （r449 VerifyError 的教训）。**调用方必须真填**——空实现会让放大镜点了没反应，
      * 这正是 r157 那类事故的形态（参数组字段恒默认值）。MainActivity 唯一构造点已填。
      */
-    val onNavigateToSearch: () -> Unit = {}
+    val onNavigateToSearch: () -> Unit = {},
+    /**
+     * r577：收藏瓦片（手机图集最后面）。虚拟相册 + 封面（最新收藏照片）+ 点击跳转——
+     * 走参数组：DeckScreen/AlbumsGridContent 都是参数打包区，主函数寄存器余量薄。
+     */
+    val favoritesAlbum: Album? = null,
+    val favoritesCover: com.tabula.v3.data.model.ImageFile? = null,
+    val onFavoritesClick: () -> Unit = {}
 )
 // 注：本组曾含 onReloadAlbums / pinnedRefreshKey 两字段（r143 打包时引入），
 // 但调用方从未填充、DeckScreen 也误读这份恒默认值的拷贝，导致「取出图集」不即时刷新、

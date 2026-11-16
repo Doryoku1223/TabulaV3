@@ -183,6 +183,9 @@ import com.tabula.v3.ui.theme.LqColor
  * - 流畅的交互动画
  */
 
+/** r577：收藏虚拟相册的固定 id——图库瓦片、相册页内容装载、统计口径共用这一个值。 */
+internal const val FAVORITES_ALBUM_ID = "favorites"
+
 @Composable
 @Suppress("UnusedParameter", "ComposeModifierMissing") // r522：UI 对称签名/演示组件，参数未用属 API 对称性，删参收益低于调用点改动面
 fun AlbumViewScreen(
@@ -227,8 +230,14 @@ fun AlbumViewScreen(
     val secondaryTextColor = LqColor.secondaryText()
 
     // 查找当前相册
-    val currentAlbum = remember(initialAlbumId, albums) {
-        albums.find { it.id == initialAlbumId }
+    // r577：收藏虚拟相册——不进 albums 列表（否则「归类到图集」选择器里会多一个假目标），
+    // 只在这里合成。imageCount 不填（走 0）：空态判定 images.isEmpty() && imageCount==0
+    // 恰好只在真空时成立；非空时 images 非空、走宫格。
+    val favoritesVirtualAlbum = Album(id = FAVORITES_ALBUM_ID, name = "收藏", emoji = "❤️")
+    val currentAlbum = if (initialAlbumId == FAVORITES_ALBUM_ID) {
+        favoritesVirtualAlbum
+    } else {
+        remember(initialAlbumId, albums) { albums.find { it.id == initialAlbumId } }
     }
 
     // 状态
@@ -238,6 +247,9 @@ fun AlbumViewScreen(
     // 心形胶囊要靠这个状态重组变实/变空。持久化读写都走 favPrefs。
     val favPrefs = com.tabula.v3.data.preferences.rememberAppPreferences()
     var favoriteIds by remember { mutableStateOf(favPrefs.favoriteImageIds) }
+    // r577：收藏虚拟相册——不进 albums 列表（否则「归类到图集」选择器里会多一个假目标），
+    // 只在这里合成：名字/图标与其他瓦片一致，imageCount 跟随收藏集实时变化。
+    // 声明顺序：favoriteIds 之后（imageCount 依赖它）。
     // r231：查看器单张的系统分享（这里只到覆盖层，网格/批量那条在 AlbumContentView 里）。
     val shareViewer = rememberShareLauncher()
     var albumImages by remember { mutableStateOf<List<ImageFile>>(emptyList()) }
@@ -305,6 +317,11 @@ fun AlbumViewScreen(
     val latestNavigateBack by androidx.compose.runtime.rememberUpdatedState(onNavigateBack)
 
     LaunchedEffect(currentAlbum?.id, contentRefreshKey, recycledKeys) {
+        if (currentAlbum?.id == FAVORITES_ALBUM_ID) {
+            // r577：收藏相册的装载在下面专属 effect（favoriteIds 变化即重读），
+            // 这里早退——DB 映射路径对虚拟相册会返回空集并覆盖掉正确内容。
+            return@LaunchedEffect
+        }
         if (currentAlbum != null) {
             // 重置加载状态
             hasMoreImages = true
@@ -371,6 +388,17 @@ fun AlbumViewScreen(
             albumImages = emptyList()
             albumImagesLoaded = true
         }
+    }
+
+    // r577：收藏相册专属装载——内容=收藏集 ∩ 全量池（同 getImagesForAlbum 的 id 通路），
+    // favoriteIds 变化即重读：查看器里取消收藏，宫格立即同步（与其他相册删除照片的行为对齐）。
+    LaunchedEffect(initialAlbumId, favoriteIds, allImages, recycledKeys) {
+        if (initialAlbumId != FAVORITES_ALBUM_ID) return@LaunchedEffect
+        val ids = favoriteIds.mapNotNull { it.toLongOrNull() }.toSet()
+        albumImages = com.liangqing.photos.recycle.RecycleVisibility.hide(
+            allImages.filter { it.id in ids }, recycledKeys
+        )
+        albumImagesLoaded = true
     }
     
     // 如果没有指定相册，直接退出
@@ -461,6 +489,13 @@ fun AlbumViewScreen(
                     val next = if (id in favoriteIds) favoriteIds - id else favoriteIds + id
                     favPrefs.favoriteImageIds = next
                     favoriteIds = next
+                    // r577：收藏相册内取消收藏 → 宫格即时摘除（与相册删除照片同一反馈节奏）；
+                    // 摘空了就关查看器（列表空态接管）。
+                    if (currentAlbum?.id == FAVORITES_ALBUM_ID) {
+                        val remaining = albumImages.filterNot { it.id == image.id }
+                        albumImages = remaining
+                        if (remaining.isEmpty()) viewerState = null
+                    }
                 },
                 // r179 牌堆同款手势：上滑软删（与多选删除同一链路），下滑归类（复用复制到图集）。
                 onDeleteImage = { image ->

@@ -198,10 +198,6 @@ fun SettingsScreen(
     onNavigateToOcrIndex: () -> Unit = {},
     ocrIndexedCount: Int = 0,
     ocrIndexableCount: Int = 0,
-    // r566：收藏浏览入口。计数由调用方在重组时现读偏好（SharedPreferences 不可观察，
-    // 从收藏页返回时 currentScreen 变化会触发重组，数字能跟上）。
-    onNavigateToFavorites: () -> Unit = {},
-    favoritesCount: Int = 0,
     // r558：场景/物品识别（ML Kit 图像标签）进度。
     visionIndexedCount: Int = 0,
     visionIndexableCount: Int = 0,
@@ -413,53 +409,18 @@ fun SettingsScreen(
                 
                 Divider(isDarkTheme)
                 
-                // r551：文字索引。「搜索框能搜到照片上的文字」这件事的进度与手动入口都在这里。
-                // r555：范围从「只截图」扩到全部照片（除视频），分母随之变成全库照片数。
+                // r577（用户拍板）：文字索引+场景识别两入口合一——本来就在同一页
+                //（r558 页内两节），设置页只留一枚入口，值把两边进度并排亮出来。
                 SettingsItem(
                     icon = Icons.Outlined.TextFormat,
                     iconTint = Color(0xFF5E5CE6), // Indigo
-                    title = "文字索引",
+                    title = "本地索引",
                     value = when {
-                        ocrIndexableCount <= 0 -> "未建立"
-                        ocrIndexedCount >= ocrIndexableCount -> "$ocrIndexedCount 张 · 已完成"
-                        else -> "$ocrIndexedCount / $ocrIndexableCount 张"
-                    },
-                    textColor = textColor,
-                    secondaryTextColor = secondaryTextColor,
-                    onClick = {
-                        HapticFeedback.lightTap(context)
-                        onNavigateToOcrIndex()
-                    }
-                )
-
-                Divider(isDarkTheme)
-
-                // r566：收藏浏览（查看器底部 ♥ 收藏的照片都在这里）。
-                SettingsItem(
-                    icon = Icons.Outlined.Favorite,
-                    iconTint = Color(0xFFFF2D55), // iOS 粉红——收藏语义色
-                    title = "收藏",
-                    value = "$favoritesCount 张",
-                    textColor = textColor,
-                    secondaryTextColor = secondaryTextColor,
-                    onClick = {
-                        HapticFeedback.lightTap(context)
-                        onNavigateToFavorites()
-                    }
-                )
-
-                Divider(isDarkTheme)
-
-                // r558：场景/物品识别。与「文字索引」同一页（页内第二节），入口分开是为了
-                // 让用户能一眼看到「文字」和「场景」各自建到哪了。
-                SettingsItem(
-                    icon = Icons.Outlined.Landscape,
-                    iconTint = Color(0xFF32ADE6), // Cyan
-                    title = "场景识别",
-                    value = when {
-                        visionIndexableCount <= 0 -> "未建立"
-                        visionIndexedCount >= visionIndexableCount -> "$visionIndexedCount 张 · 已完成"
-                        else -> "$visionIndexedCount / $visionIndexableCount 张"
+                        ocrIndexableCount <= 0 && visionIndexableCount <= 0 -> "未建立"
+                        ocrIndexedCount >= ocrIndexableCount &&
+                            visionIndexedCount >= visionIndexableCount &&
+                            ocrIndexableCount > 0 -> "文字 $ocrIndexedCount · 场景 $visionIndexedCount 张 · 已完成"
+                        else -> "文字 $ocrIndexedCount / $ocrIndexableCount · 场景 $visionIndexedCount / $visionIndexableCount"
                     },
                     textColor = textColor,
                     secondaryTextColor = secondaryTextColor,

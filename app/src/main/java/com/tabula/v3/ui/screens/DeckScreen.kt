@@ -1247,6 +1247,10 @@ fun DeckScreen(
                     onSyncClick = albumOps.onSyncClick,
                     onSettingsClick = onNavigateToSettings,
                     onSearchClick = navArgs.onNavigateToSearch,
+                    // r577：收藏瓦片（手机图集最后面）
+                    favoritesAlbum = navArgs.favoritesAlbum,
+                    favoritesCover = navArgs.favoritesCover,
+                    onFavoritesClick = navArgs.onFavoritesClick,
                     showHiddenAlbums = showHiddenAlbums,
                     onToggleShowHidden = onToggleShowHidden,
                     onNavigateToOtherAlbums = navArgs.onNavigateToOtherAlbums,

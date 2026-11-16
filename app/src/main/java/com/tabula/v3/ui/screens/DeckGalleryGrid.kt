@@ -125,7 +125,11 @@ internal fun AlbumsGridContent(
     /** r456：真 backdrop 玻璃的采样层（牌堆图集区录制层）；null = 手写 Canvas 版。 */
     backdropLayer: androidx.compose.ui.graphics.layer.GraphicsLayer? = null,
     /** r555：顶栏放大镜 → 全库照片搜索（文件名 + 照片文字）。函数参数放末位，别插在中间。 */
-    onSearchClick: () -> Unit = {}
+    onSearchClick: () -> Unit = {},
+    /** r577：收藏瓦片（手机图集最后面）。null = 不渲染。 */
+    favoritesAlbum: Album? = null,
+    favoritesCover: com.tabula.v3.data.model.ImageFile? = null,
+    onFavoritesClick: () -> Unit = {}
 ) {
     val isDarkTheme = LocalIsDarkTheme.current
     // r492（Q2 用户拍板 A）：顶栏真玻璃——强度滑块归一化 + 总闸。
@@ -220,6 +224,10 @@ internal fun AlbumsGridContent(
                 systemBuckets = null,
                 allImages = allImages,
                 onAppAlbumClick = onAlbumClick,
+                // r577：收藏瓦片（手机图集最后面）
+                favoritesAlbum = favoritesAlbum,
+                favoritesCover = favoritesCover,
+                onFavoritesClick = onFavoritesClick,
                 onSystemBucketClick = onSystemBucketClick,
                 onReorderAlbums = onReorderAlbums,
                 onCreateAlbumClick = { showCreateDialog = true },
