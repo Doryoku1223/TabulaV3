@@ -200,11 +200,18 @@ internal fun memoriesOf(images: List<ImageFile>, nowMillis: Long): List<ImageFil
     val day = cal.get(java.util.Calendar.DAY_OF_MONTH)
     val thisYear = cal.get(java.util.Calendar.YEAR)
     return images.filter {
-        val m = java.util.Calendar.getInstance().apply { timeInMillis = it.dateTaken ?: it.dateModified }
+        // r583：时间戳过 normalizeMillis 纠偏闸（r186 机制）——DATE_TAKEN 在部分机型上
+        // 本来就是毫秒，repo 层 millisOrNull 再 ×1000 会爆成 5 万年后（真机实测 58846-2-13），
+        // 不纠偏 = 往年今天永远 0 命中。
+        val m = java.util.Calendar.getInstance().apply {
+            timeInMillis = com.tabula.v3.ui.screens.GalleryGrouping.normalizeMillis(it.dateTaken ?: it.dateModified)
+        }
         m.get(java.util.Calendar.MONTH) == month &&
             m.get(java.util.Calendar.DAY_OF_MONTH) == day &&
             m.get(java.util.Calendar.YEAR) < thisYear
-    }.sortedByDescending { it.dateTaken ?: it.dateModified }
+    }.sortedByDescending {
+        com.tabula.v3.ui.screens.GalleryGrouping.normalizeMillis(it.dateTaken ?: it.dateModified)
+    }
 }
 
 @Composable

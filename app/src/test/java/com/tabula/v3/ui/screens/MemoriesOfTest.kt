@@ -50,6 +50,27 @@ class MemoriesOfTest {
     }
 
     @Test
+    fun `dateTaken被repo层二次放大后纠偏`() {
+        // r583 破案：repo millisOrNull 对已是毫秒的 DATE_TAKEN 再 ×1000（真机 58846 年实锤）。
+        // memoriesOf 过 normalizeMillis 纠偏闸后仍能命中。
+        val inflated = java.util.Calendar.getInstance().apply {
+            clear(); set(2025, 10, 17, 9, 0, 0)
+        }.timeInMillis * 1000  // 2025-11-17 被放大成 5 万年后
+        val img = ImageFile(
+            id = 9,
+            uri = android.net.Uri.parse("content://media/external/images/media/9"),
+            displayName = "IMG_9.jpg",
+            dateModified = inflated,
+            size = 100L,
+            width = 100,
+            height = 100,
+            bucketDisplayName = "Camera",
+            dateTaken = inflated
+        )
+        assertEquals(1, memoriesOf(listOf(img), now).size)
+    }
+
+    @Test
     fun `dateTaken缺失退dateModified`() {
         val list = listOf(image(1, 2024, 11, 17, useDateTaken = false))
         assertEquals(1, memoriesOf(list, now).size)

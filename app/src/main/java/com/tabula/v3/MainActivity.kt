@@ -1465,6 +1465,287 @@ fun TabulaApp(
         )
     }
 
+    val albumViewContent: @Composable () -> Unit = {
+        // 下拉刷新 = 真的重读 MediaStore（与"重启 App"同一条路径），不是把旧列表再画一遍。
+        val albumRefresh = com.tabula.v3.ui.components.rememberRefreshAction {
+            // 先抢在 tick 之前置位：LaunchedEffect 是下一帧才跑的，
+            // 不置位的话等待方会读到上一轮留下的 false，等于没等。
+            isLoading = true
+            resumeReloadTick++
+            snapshotFlow { isLoading }.first { !it }
+        }
+        AlbumViewScreen(
+            albums = shownAlbums,
+            // 图集内容按 URI 命中这个池子，所以视频也要在里面；封面项仍按照片 id 取。
+            allImages = mediaForAlbums,
+            // r311：相册页重建 albumImages 的两条路（DB 映射 + queryImageFromUri 直查）
+            // 都会「看见」软删文件，必须带全量回收站 key 重过滤。
+            recycledKeys = recycledKeys,
+            getImagesForAlbum = { albumId -> albumManager.getImageIdsForAlbum(albumId) },
+            getImageMappingsForAlbum = { albumId -> albumManager.getImageMappingsForAlbum(albumId) },
+            featureLookup = mediaFeatures.lookupInterface,
+            onRefresh = albumRefresh.second,
+            refreshing = albumRefresh.first,
+            contentRefreshKey = albumContentRefreshKey,
+            onCreateAlbum = { name, color, emoji ->
+                scope.launch {
+                    try {
+                        albumManager.createAlbum(name, color, emoji)
+                    } catch (e: Exception) {
+                        Log.e("TabulaApp", "Failed to create album in AlbumView: $name", e)
+                        withContext(Dispatchers.Main) {
+                            Toast.makeText(context, "创建图集失败: ${e.message ?: "未知错误"}", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
+            },
+            onUpdateAlbum = { album ->
+                scope.launch { albumManager.updateAlbum(album) }
+            },
+            onDeleteAlbum = { albumId ->
+                scope.launch { albumManager.deleteAlbum(albumId) }
+            },
+            onHideAlbum = { albumId ->
+                scope.launch { 
+                    albumManager.hideAlbum(albumId)
+                    Toast.makeText(context, "相册已隐藏", Toast.LENGTH_SHORT).show()
+                }
+            },
+            onUnhideAlbum = { albumId ->
+                scope.launch {
+                    albumManager.unhideAlbum(albumId)
+                    Toast.makeText(context, "相册已取消隐藏", Toast.LENGTH_SHORT).show()
+                }
+            },
+            onExcludeFromRecommend = { albumId, excluded ->
+                scope.launch {
+                    albumManager.setAlbumExcludedFromRecommend(albumId, excluded)
+                    val message = if (excluded) "已屏蔽，不再推荐此图集的照片" else "已取消屏蔽"
+                    Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                }
+            },
+            isAlbumExcludedFromRecommend = { albumId ->
+                albumManager.isAlbumExcludedFromRecommend(albumId)
+            },
+            onNavigateBack = { currentScreen = AppScreen.DECK },
+            initialAlbumId = selectedAlbumId,
+            showHdrBadges = showHdrBadges,
+            showMotionBadges = showMotionBadges,
+            playMotionSound = playMotionSound,
+            motionSoundVolume = motionSoundVolume,
+            onMoveToAlbum = { imageKeys, targetAlbumId ->
+                scope.launch {
+                    val uris = albumManager.urisForKeys(imageKeys)
+                    if (uris.isEmpty()) {
+                        Toast.makeText(context, "找不到选中的照片，未移动", Toast.LENGTH_SHORT).show()
+                        return@launch
+                    }
+                    // Android 11+ 改「不是本 App 创建」的系统照片需要写授权；先整批申请，
+                    // 授权后才真的执行移动。复用删除链路的 StartIntentSenderForResult launcher，
+                    // 不新造第二个授权入口。以前这里直接 update(RELATIVE_PATH)，
+                    // 抛 RecoverableSecurityException 后被静默吞掉 —— 表现为「点了没反应」。
+                    val sender = android.provider.MediaStore
+                        .createWriteRequest(context.contentResolver, uris).intentSender
+                    onRequestDeletePermission(sender) { granted ->
+                        if (granted) {
+                            scope.launch {
+                                val result = albumManager.moveImagesToAlbum(
+                                    imageKeys, selectedAlbumId.orEmpty(), targetAlbumId
+                                )
+                                Toast.makeText(context, result.message(false, targetAlbumId), Toast.LENGTH_SHORT).show()
+                                if (result.succeeded > 0) albumContentRefreshKey++
+                            }
+                        } else {
+                            Toast.makeText(context, "已取消移动", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
+            },
+            onCopyToAlbum = { imageKeys, targetAlbumId ->
+                scope.launch {
+                    val result = albumManager.copyImagesToAlbum(imageKeys, targetAlbumId)
+                    Toast.makeText(context, result.message(true, targetAlbumId), Toast.LENGTH_SHORT).show()
+                    if (result.succeeded > 0) albumContentRefreshKey++
+                }
+            },
+            onDeleteImages = { imageKeys ->
+                // 找到对应的 ImageFile；软删语义见 softDeleteToRecycleBin 的注释。
+                val imagesToDelete = allImages.filter { it.key in imageKeys }
+                softDeleteToRecycleBin(imagesToDelete)
+            }
+        )
+    }
+
+    val otherAlbumsContent: @Composable () -> Unit = {
+        OtherAlbumsScreen(
+            albums = otherAlbumsForNavigation,
+            allImages = mediaForAlbums,
+            onAlbumClick = { album ->
+                selectedAlbumId = album.id
+                currentScreen = AppScreen.ALBUM_VIEW
+            },
+            onPinAlbum = { albumName ->
+                // 「取出」= 把这个图集从「其他图集」里钉到主列表。
+                // 偏好层早就有 pinAlbum/unpinAlbum（OtherAlbumsScreen 的「取出」一直在用），
+                // 这里以前只弹一句 Toast，等于按钮是假的。
+                com.tabula.v3.data.preferences.AppPreferences(context).pinAlbum(albumName)
+                pinnedRefreshKey++
+                Toast.makeText(context, "已取出「$albumName」", Toast.LENGTH_SHORT).show()
+                currentScreen = AppScreen.DECK
+            },
+            onNavigateBack = { currentScreen = AppScreen.DECK }
+        )
+    }
+
+    // ========== 引导流程处理（全屏，独立于主导航） ==========
+    if (currentScreen == AppScreen.ONBOARDING) {
+        OnboardingScreen(
+            onSkipToMain = {
+                preferences.hasCompletedOnboarding = true
+                showOnboarding = false
+                // 跳过个性化，直接进入须知页
+                currentScreen = AppScreen.DISCLAIMER
+            },
+            onPersonalize = {
+                currentScreen = AppScreen.PERSONALIZATION
+            }
+        )
+        return
+    }
+    
+    if (currentScreen == AppScreen.PERSONALIZATION) {
+        PersonalizationScreen(
+            preferences = preferences,
+            onComplete = {
+                preferences.hasCompletedOnboarding = true
+                showOnboarding = false
+                // 从 preferences 刷新所有个性化设置到 UI 状态
+                currentTopBarMode = preferences.topBarDisplayMode
+                cardStyleMode = preferences.cardStyleMode
+                swipeStyle = preferences.swipeStyle
+                showHdrBadges = preferences.showHdrBadges
+                showMotionBadges = preferences.showMotionBadges
+                quickActionEnabled = preferences.quickActionButtonEnabled
+                // 刷新推荐模式
+                recommendModeRefreshKey++
+                // 个性化完成后进入须知页
+                currentScreen = AppScreen.DISCLAIMER
+            },
+            onSkip = {
+                preferences.hasCompletedOnboarding = true
+                showOnboarding = false
+                // 从 preferences 刷新所有个性化设置到 UI 状态
+                currentTopBarMode = preferences.topBarDisplayMode
+                cardStyleMode = preferences.cardStyleMode
+                swipeStyle = preferences.swipeStyle
+                showHdrBadges = preferences.showHdrBadges
+                showMotionBadges = preferences.showMotionBadges
+                quickActionEnabled = preferences.quickActionButtonEnabled
+                // 刷新推荐模式
+                recommendModeRefreshKey++
+                // 跳过个性化也进入须知页
+                currentScreen = AppScreen.DISCLAIMER
+            }
+        )
+        return
+    }
+
+    // ========== 使用前须知处理（全屏，个性化设置之后、进入主界面之前） ==========
+    if (currentScreen == AppScreen.DISCLAIMER) {
+        DisclaimerScreen(
+            onAcknowledged = {
+                preferences.hasAcknowledgedDisclaimer = true
+                showDisclaimer = false
+                currentScreen = AppScreen.DECK
+            }
+        )
+        return
+    }
+
+    val nasSyncContent: @Composable () -> Unit = {
+        com.liangqing.photos.ui.NasSyncScreen(
+            onBack = { currentScreen = AppScreen.SETTINGS },
+            // 清单与隔离区都在图库里：直接切到图库，不在同步设置里再放一份图片浏览。
+            onOpenGallery = {
+                currentScreen = AppScreen.DECK
+                isAlbumMode = true
+                scrollToNasSignal++
+            },
+            // 执行完若还有"待系统确认"的回收站项，必须在同步页就能一键发起，
+            // 不能只报个数就没了下文。授权必须由 Activity 级 launcher 发起才收得到回调。
+            onRequestTrashConsent = onRequestDeletePermission,
+            onOpenHistory = { currentScreen = AppScreen.NAS_HISTORY }
+        )
+    }
+
+    val nasHistoryContent: @Composable () -> Unit = {
+        com.liangqing.photos.ui.NasHistoryScreen(onBack = { currentScreen = AppScreen.NAS_SYNC })
+    }
+
+    val nasOnlyContent: @Composable () -> Unit = {
+        com.liangqing.photos.ui.NasOnlyCollectionScreen(
+            onBack = { currentScreen = AppScreen.DECK },
+            // r542：NAS 四清单的类型标注也要认「显示 Live 照片」开关
+            showMotionBadges = showMotionBadges
+        )
+    }
+
+    val phoneOnlyContent: @Composable () -> Unit = {
+        com.liangqing.photos.ui.PhoneOnlyCollectionScreen(
+            onBack = { currentScreen = AppScreen.DECK },
+            featureLookup = mediaFeatures.lookupInterface,
+            // 复用「彻底删除」那条 Activity 级 launcher —— 只有它收得到确认回调。
+            // 之前手机独有页自己 startIntentSenderForResult(REQUEST_TRASH_CONSENT)，
+            // 全 App 没人接收那个请求码，所以"点了删除不起作用"。
+            onRequestTrashConsent = onRequestDeletePermission,
+            // 与相册页同一条软删链路：写 App 回收站 + createDeleteRequest。
+            // 之前这页走 createTrashRequest 且不写回收站 —— 小米上文件只改名 .trashed-，
+            // 相册「最近删除」看不到（spec 121），用户要求与相册保持一致。
+            onDeleteBatch = { items ->
+                // 构造规则抽成了纯函数（PhoneOnlyItem.toRecycleImageFile，有单测钉住
+                // 相册名取段与坏 URI 跳过两个易错点）。
+                val images = items.mapNotNull { it.toRecycleImageFile() }
+                // 与相册页删除完全同一条软删路径：文件不动、只记账，不弹系统框。
+                softDeleteToRecycleBin(images)
+            },
+            // 软删的文件还在 MediaStore，列表要按回收站过滤（与相册页同一规矩）。
+            recycledKeys = recycledKeys,
+            // r191：查看器下滑归类——复制进目标图集（与相册页「复制到图集」同一条链路）。
+            onClassifyToAlbum = { imageKeys, targetAlbumId ->
+                scope.launch {
+                    val result = albumManager.copyImagesToAlbum(imageKeys, targetAlbumId)
+                    Toast.makeText(context, result.message(true, targetAlbumId), Toast.LENGTH_SHORT).show()
+                }
+            },
+            albums = shownAlbums,
+            showMotionBadges = showMotionBadges
+        )
+    }
+
+    val sizeMismatchContent: @Composable () -> Unit = {
+        com.liangqing.photos.ui.SizeMismatchCollectionScreen(
+            onBack = { currentScreen = AppScreen.DECK },
+            featureLookup = mediaFeatures.lookupInterface,
+            showMotionBadges = showMotionBadges
+        )
+    }
+
+    val quarantineContent: @Composable () -> Unit = {
+        com.liangqing.photos.ui.QuarantineScreen(
+            onBack = { currentScreen = AppScreen.DECK },
+            showMotionBadges = showMotionBadges
+        )
+    }
+
+    // r233：重复/相似清单。删除只走 softDeleteToRecycleBin 那一条（可撤销、可还原），
+    // 同时把牌堆那份相似组缓存作废 —— 否则牌堆还会把刚删掉的组再端出来一遍。
+    // r247 修「整理过的组再次出现」：此前传的是未过滤的 allImages —— 软删进回收站的
+    // 照片仍在查重池里，重进页面重新分组时刚删的组原样回来（r114「所有列表必须过
+    // RecycleVisibility」在本页的漏网）。改传 visibleImages（已减回收站）。
+    // r249：回收站实时快照（张数+字节）传给空态做「待释放」战果统计。
+    val recycleSnapshot = remember(deletedImages) {
+        deletedImages.size to deletedImages.sumOf { it.size }
+    }
     val recycleBinContent: @Composable () -> Unit = {
         val recyclePrefs = com.tabula.v3.data.preferences.rememberAppPreferences()
         RecycleBinScreen(
@@ -1917,287 +2198,7 @@ fun TabulaApp(
         )
     }
 
-    val albumViewContent: @Composable () -> Unit = {
-        // 下拉刷新 = 真的重读 MediaStore（与"重启 App"同一条路径），不是把旧列表再画一遍。
-        val albumRefresh = com.tabula.v3.ui.components.rememberRefreshAction {
-            // 先抢在 tick 之前置位：LaunchedEffect 是下一帧才跑的，
-            // 不置位的话等待方会读到上一轮留下的 false，等于没等。
-            isLoading = true
-            resumeReloadTick++
-            snapshotFlow { isLoading }.first { !it }
-        }
-        AlbumViewScreen(
-            albums = shownAlbums,
-            // 图集内容按 URI 命中这个池子，所以视频也要在里面；封面项仍按照片 id 取。
-            allImages = mediaForAlbums,
-            // r311：相册页重建 albumImages 的两条路（DB 映射 + queryImageFromUri 直查）
-            // 都会「看见」软删文件，必须带全量回收站 key 重过滤。
-            recycledKeys = recycledKeys,
-            getImagesForAlbum = { albumId -> albumManager.getImageIdsForAlbum(albumId) },
-            getImageMappingsForAlbum = { albumId -> albumManager.getImageMappingsForAlbum(albumId) },
-            featureLookup = mediaFeatures.lookupInterface,
-            onRefresh = albumRefresh.second,
-            refreshing = albumRefresh.first,
-            contentRefreshKey = albumContentRefreshKey,
-            onCreateAlbum = { name, color, emoji ->
-                scope.launch {
-                    try {
-                        albumManager.createAlbum(name, color, emoji)
-                    } catch (e: Exception) {
-                        Log.e("TabulaApp", "Failed to create album in AlbumView: $name", e)
-                        withContext(Dispatchers.Main) {
-                            Toast.makeText(context, "创建图集失败: ${e.message ?: "未知错误"}", Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                }
-            },
-            onUpdateAlbum = { album ->
-                scope.launch { albumManager.updateAlbum(album) }
-            },
-            onDeleteAlbum = { albumId ->
-                scope.launch { albumManager.deleteAlbum(albumId) }
-            },
-            onHideAlbum = { albumId ->
-                scope.launch { 
-                    albumManager.hideAlbum(albumId)
-                    Toast.makeText(context, "相册已隐藏", Toast.LENGTH_SHORT).show()
-                }
-            },
-            onUnhideAlbum = { albumId ->
-                scope.launch {
-                    albumManager.unhideAlbum(albumId)
-                    Toast.makeText(context, "相册已取消隐藏", Toast.LENGTH_SHORT).show()
-                }
-            },
-            onExcludeFromRecommend = { albumId, excluded ->
-                scope.launch {
-                    albumManager.setAlbumExcludedFromRecommend(albumId, excluded)
-                    val message = if (excluded) "已屏蔽，不再推荐此图集的照片" else "已取消屏蔽"
-                    Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-                }
-            },
-            isAlbumExcludedFromRecommend = { albumId ->
-                albumManager.isAlbumExcludedFromRecommend(albumId)
-            },
-            onNavigateBack = { currentScreen = AppScreen.DECK },
-            initialAlbumId = selectedAlbumId,
-            showHdrBadges = showHdrBadges,
-            showMotionBadges = showMotionBadges,
-            playMotionSound = playMotionSound,
-            motionSoundVolume = motionSoundVolume,
-            onMoveToAlbum = { imageKeys, targetAlbumId ->
-                scope.launch {
-                    val uris = albumManager.urisForKeys(imageKeys)
-                    if (uris.isEmpty()) {
-                        Toast.makeText(context, "找不到选中的照片，未移动", Toast.LENGTH_SHORT).show()
-                        return@launch
-                    }
-                    // Android 11+ 改「不是本 App 创建」的系统照片需要写授权；先整批申请，
-                    // 授权后才真的执行移动。复用删除链路的 StartIntentSenderForResult launcher，
-                    // 不新造第二个授权入口。以前这里直接 update(RELATIVE_PATH)，
-                    // 抛 RecoverableSecurityException 后被静默吞掉 —— 表现为「点了没反应」。
-                    val sender = android.provider.MediaStore
-                        .createWriteRequest(context.contentResolver, uris).intentSender
-                    onRequestDeletePermission(sender) { granted ->
-                        if (granted) {
-                            scope.launch {
-                                val result = albumManager.moveImagesToAlbum(
-                                    imageKeys, selectedAlbumId.orEmpty(), targetAlbumId
-                                )
-                                Toast.makeText(context, result.message(false, targetAlbumId), Toast.LENGTH_SHORT).show()
-                                if (result.succeeded > 0) albumContentRefreshKey++
-                            }
-                        } else {
-                            Toast.makeText(context, "已取消移动", Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                }
-            },
-            onCopyToAlbum = { imageKeys, targetAlbumId ->
-                scope.launch {
-                    val result = albumManager.copyImagesToAlbum(imageKeys, targetAlbumId)
-                    Toast.makeText(context, result.message(true, targetAlbumId), Toast.LENGTH_SHORT).show()
-                    if (result.succeeded > 0) albumContentRefreshKey++
-                }
-            },
-            onDeleteImages = { imageKeys ->
-                // 找到对应的 ImageFile；软删语义见 softDeleteToRecycleBin 的注释。
-                val imagesToDelete = allImages.filter { it.key in imageKeys }
-                softDeleteToRecycleBin(imagesToDelete)
-            }
-        )
-    }
 
-    val otherAlbumsContent: @Composable () -> Unit = {
-        OtherAlbumsScreen(
-            albums = otherAlbumsForNavigation,
-            allImages = mediaForAlbums,
-            onAlbumClick = { album ->
-                selectedAlbumId = album.id
-                currentScreen = AppScreen.ALBUM_VIEW
-            },
-            onPinAlbum = { albumName ->
-                // 「取出」= 把这个图集从「其他图集」里钉到主列表。
-                // 偏好层早就有 pinAlbum/unpinAlbum（OtherAlbumsScreen 的「取出」一直在用），
-                // 这里以前只弹一句 Toast，等于按钮是假的。
-                com.tabula.v3.data.preferences.AppPreferences(context).pinAlbum(albumName)
-                pinnedRefreshKey++
-                Toast.makeText(context, "已取出「$albumName」", Toast.LENGTH_SHORT).show()
-                currentScreen = AppScreen.DECK
-            },
-            onNavigateBack = { currentScreen = AppScreen.DECK }
-        )
-    }
-
-    // ========== 引导流程处理（全屏，独立于主导航） ==========
-    if (currentScreen == AppScreen.ONBOARDING) {
-        OnboardingScreen(
-            onSkipToMain = {
-                preferences.hasCompletedOnboarding = true
-                showOnboarding = false
-                // 跳过个性化，直接进入须知页
-                currentScreen = AppScreen.DISCLAIMER
-            },
-            onPersonalize = {
-                currentScreen = AppScreen.PERSONALIZATION
-            }
-        )
-        return
-    }
-    
-    if (currentScreen == AppScreen.PERSONALIZATION) {
-        PersonalizationScreen(
-            preferences = preferences,
-            onComplete = {
-                preferences.hasCompletedOnboarding = true
-                showOnboarding = false
-                // 从 preferences 刷新所有个性化设置到 UI 状态
-                currentTopBarMode = preferences.topBarDisplayMode
-                cardStyleMode = preferences.cardStyleMode
-                swipeStyle = preferences.swipeStyle
-                showHdrBadges = preferences.showHdrBadges
-                showMotionBadges = preferences.showMotionBadges
-                quickActionEnabled = preferences.quickActionButtonEnabled
-                // 刷新推荐模式
-                recommendModeRefreshKey++
-                // 个性化完成后进入须知页
-                currentScreen = AppScreen.DISCLAIMER
-            },
-            onSkip = {
-                preferences.hasCompletedOnboarding = true
-                showOnboarding = false
-                // 从 preferences 刷新所有个性化设置到 UI 状态
-                currentTopBarMode = preferences.topBarDisplayMode
-                cardStyleMode = preferences.cardStyleMode
-                swipeStyle = preferences.swipeStyle
-                showHdrBadges = preferences.showHdrBadges
-                showMotionBadges = preferences.showMotionBadges
-                quickActionEnabled = preferences.quickActionButtonEnabled
-                // 刷新推荐模式
-                recommendModeRefreshKey++
-                // 跳过个性化也进入须知页
-                currentScreen = AppScreen.DISCLAIMER
-            }
-        )
-        return
-    }
-
-    // ========== 使用前须知处理（全屏，个性化设置之后、进入主界面之前） ==========
-    if (currentScreen == AppScreen.DISCLAIMER) {
-        DisclaimerScreen(
-            onAcknowledged = {
-                preferences.hasAcknowledgedDisclaimer = true
-                showDisclaimer = false
-                currentScreen = AppScreen.DECK
-            }
-        )
-        return
-    }
-
-    val nasSyncContent: @Composable () -> Unit = {
-        com.liangqing.photos.ui.NasSyncScreen(
-            onBack = { currentScreen = AppScreen.SETTINGS },
-            // 清单与隔离区都在图库里：直接切到图库，不在同步设置里再放一份图片浏览。
-            onOpenGallery = {
-                currentScreen = AppScreen.DECK
-                isAlbumMode = true
-                scrollToNasSignal++
-            },
-            // 执行完若还有"待系统确认"的回收站项，必须在同步页就能一键发起，
-            // 不能只报个数就没了下文。授权必须由 Activity 级 launcher 发起才收得到回调。
-            onRequestTrashConsent = onRequestDeletePermission,
-            onOpenHistory = { currentScreen = AppScreen.NAS_HISTORY }
-        )
-    }
-
-    val nasHistoryContent: @Composable () -> Unit = {
-        com.liangqing.photos.ui.NasHistoryScreen(onBack = { currentScreen = AppScreen.NAS_SYNC })
-    }
-
-    val nasOnlyContent: @Composable () -> Unit = {
-        com.liangqing.photos.ui.NasOnlyCollectionScreen(
-            onBack = { currentScreen = AppScreen.DECK },
-            // r542：NAS 四清单的类型标注也要认「显示 Live 照片」开关
-            showMotionBadges = showMotionBadges
-        )
-    }
-
-    val phoneOnlyContent: @Composable () -> Unit = {
-        com.liangqing.photos.ui.PhoneOnlyCollectionScreen(
-            onBack = { currentScreen = AppScreen.DECK },
-            featureLookup = mediaFeatures.lookupInterface,
-            // 复用「彻底删除」那条 Activity 级 launcher —— 只有它收得到确认回调。
-            // 之前手机独有页自己 startIntentSenderForResult(REQUEST_TRASH_CONSENT)，
-            // 全 App 没人接收那个请求码，所以"点了删除不起作用"。
-            onRequestTrashConsent = onRequestDeletePermission,
-            // 与相册页同一条软删链路：写 App 回收站 + createDeleteRequest。
-            // 之前这页走 createTrashRequest 且不写回收站 —— 小米上文件只改名 .trashed-，
-            // 相册「最近删除」看不到（spec 121），用户要求与相册保持一致。
-            onDeleteBatch = { items ->
-                // 构造规则抽成了纯函数（PhoneOnlyItem.toRecycleImageFile，有单测钉住
-                // 相册名取段与坏 URI 跳过两个易错点）。
-                val images = items.mapNotNull { it.toRecycleImageFile() }
-                // 与相册页删除完全同一条软删路径：文件不动、只记账，不弹系统框。
-                softDeleteToRecycleBin(images)
-            },
-            // 软删的文件还在 MediaStore，列表要按回收站过滤（与相册页同一规矩）。
-            recycledKeys = recycledKeys,
-            // r191：查看器下滑归类——复制进目标图集（与相册页「复制到图集」同一条链路）。
-            onClassifyToAlbum = { imageKeys, targetAlbumId ->
-                scope.launch {
-                    val result = albumManager.copyImagesToAlbum(imageKeys, targetAlbumId)
-                    Toast.makeText(context, result.message(true, targetAlbumId), Toast.LENGTH_SHORT).show()
-                }
-            },
-            albums = shownAlbums,
-            showMotionBadges = showMotionBadges
-        )
-    }
-
-    val sizeMismatchContent: @Composable () -> Unit = {
-        com.liangqing.photos.ui.SizeMismatchCollectionScreen(
-            onBack = { currentScreen = AppScreen.DECK },
-            featureLookup = mediaFeatures.lookupInterface,
-            showMotionBadges = showMotionBadges
-        )
-    }
-
-    val quarantineContent: @Composable () -> Unit = {
-        com.liangqing.photos.ui.QuarantineScreen(
-            onBack = { currentScreen = AppScreen.DECK },
-            showMotionBadges = showMotionBadges
-        )
-    }
-
-    // r233：重复/相似清单。删除只走 softDeleteToRecycleBin 那一条（可撤销、可还原），
-    // 同时把牌堆那份相似组缓存作废 —— 否则牌堆还会把刚删掉的组再端出来一遍。
-    // r247 修「整理过的组再次出现」：此前传的是未过滤的 allImages —— 软删进回收站的
-    // 照片仍在查重池里，重进页面重新分组时刚删的组原样回来（r114「所有列表必须过
-    // RecycleVisibility」在本页的漏网）。改传 visibleImages（已减回收站）。
-    // r249：回收站实时快照（张数+字节）传给空态做「待释放」战果统计。
-    val recycleSnapshot = remember(deletedImages) {
-        deletedImages.size to deletedImages.sumOf { it.size }
-    }
     val duplicateListContent: @Composable () -> Unit = {
         com.tabula.v3.ui.screens.DuplicateListScreen(
             // r255：视频查重下线（用户判定不实用）——只喂照片池。
