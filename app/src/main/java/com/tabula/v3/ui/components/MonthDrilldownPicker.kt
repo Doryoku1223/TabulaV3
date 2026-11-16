@@ -67,15 +67,15 @@ import java.util.Calendar
  */
 internal class DayAgg(val count: Int, val cover: String?)
 
-internal class MonthAgg(val total: Int, val videos: Int, val cover: String?, val days: Map<Int, DayAgg>)
+internal class MonthAgg(val total: Int, val videos: Int, val cover: String?, val days: Map<Int, DayAgg>, val bytes: Long = 0L)
 
-internal class YearAgg(val total: Int, val videos: Int, val months: Map<Int, MonthAgg>)
+internal class YearAgg(val total: Int, val videos: Int, val months: Map<Int, MonthAgg>, val bytes: Long = 0L)
 
 /** 全库一次性聚合：年 → 月 → 日 的张数/视频数/封面。纯函数，可单测。 */
 internal object MonthDrillAgg {
     fun build(images: List<ImageFile>): Map<Int, YearAgg> {
         val cal = Calendar.getInstance()
-        class Acc { var total = 0; var videos = 0; var cover: String? = null }
+        class Acc { var total = 0; var videos = 0; var cover: String? = null; var bytes = 0L }
         val years = HashMap<Int, Acc>()
         val months = HashMap<Long, Acc>()
         val days = HashMap<Long, HashMap<Int, DayAgg>>()
@@ -88,6 +88,8 @@ internal object MonthDrillAgg {
             val mKey = y * 100L + m
             val mAcc = months.getOrPut(mKey) { Acc() }
             yAcc.total++; mAcc.total++
+            // r562：容量跟着张数一起聚合（存储分析刀二——年/月两层的「约 X」都从这来）
+            yAcc.bytes += img.size; mAcc.bytes += img.size
             val uri = img.uri.toString()
             if (img.isVideo) { yAcc.videos++; mAcc.videos++ }
             else {
@@ -107,9 +109,9 @@ internal object MonthDrillAgg {
             for (m in 1..12) {
                 val mAcc = months[y * 100L + m] ?: continue
                 val dMap = days[y * 10000L + m * 100L] ?: continue
-                yMonths[m] = MonthAgg(mAcc.total, mAcc.videos, mAcc.cover, dMap)
+                yMonths[m] = MonthAgg(mAcc.total, mAcc.videos, mAcc.cover, dMap, mAcc.bytes)
             }
-            out[y] = YearAgg(yAcc.total, yAcc.videos, yMonths)
+            out[y] = YearAgg(yAcc.total, yAcc.videos, yMonths, yAcc.bytes)
         }
         return out
     }
@@ -292,7 +294,9 @@ fun MonthDrilldownPicker(
                 }
                 Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(start = 8.dp)) {
                     Text(
-                        text = "${yAgg?.total ?: 0} 张",
+                        // r562：年行加占用——挑「哪年吃存储」一眼可见（约 X 与回收站同一口径）。
+                        text = yAgg?.let { "${it.total} 张 · 约 ${com.liangqing.photos.ui.formatBytes(it.bytes)}" }
+                            ?: "0 张",
                         color = textColor,
                         fontSize = LqFont.Caption,
                         fontWeight = FontWeight.Medium
@@ -399,8 +403,9 @@ fun MonthDrilldownPicker(
                                             )
                                         }
                                         Text(
+                                            // r562：月格加占用；Micro 字号两行内放得下（与含视频同段）。
                                             text = if (mAgg == null) "—"
-                                            else "${mAgg.total} 张\n含视频 ${mAgg.videos}",
+                                            else "${mAgg.total} 张 · 约 ${com.liangqing.photos.ui.formatBytes(mAgg.bytes)}\n含视频 ${mAgg.videos}",
                                             color = if (mAgg != null) Color.White else secondaryTextColor,
                                             fontSize = LqFont.Micro,
                                             lineHeight = LqFont.Micro * 1.3f,
