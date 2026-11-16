@@ -10,13 +10,13 @@
 
 | 项 | 值 |
 |---|---|
-| 版本 | **417 / 0.55.69-liangqing**（aapt2 实测） |
-| HEAD | `1b60dd5`（r561 代码）+ docs；下轮 `git log -1` 现取 |
-| GATE | 全绿：`testDebugUnitTest` + `assembleDebug` + `:app:detekt`（baseline 127，只拦新增）+ `lintDebug` **0 Error**——r560/r561 各轮改动后均复跑绿（r561 中途红一次 ComposableParamOrder，见决策表） |
+| 版本 | **418 / 0.55.70-liangqing**（aapt2 实测） |
+| HEAD | `43fef56`（r562 代码）+ docs；下轮 `git log -1` 现取 |
+| GATE | 全绿：`testDebugUnitTest` + `assembleDebug` + `:app:detekt`（baseline 127，只拦新增）+ `lintDebug` **0 Error**——r560/r561/r562 各轮改动后均复跑绿（r561 中途红一次 ComposableParamOrder，已销账） |
 | dex 红线 | PASS，最高 **232** `AlbumViewScreenKt`；`DeckScreenKt` 218、`CollectionScreenKt` 220（上限 255） |
-| 出货包 | `两清-r561-整理范围图集占用-0.55.69.apk`（**125,797,914 B** / md5 `40a80ac727989f3194df452b77b30f18`）；r558/415、r560/416 已被取代 |
-| 真机 | **装机挂起（416+r561 两轮改动）**：真机 23:1x 掉线，待装机目视=搜索页空态文案 + 整理范围页图集行「N 张 · 约 X MB/GB」。r558 场景搜索在 415 上已实测通过 |
-| 用户手机 | 现装 **415**（417 待装）；历史 397 → 403 → 404 → 406 → 410 → 412 → 415 |
+| 出货包 | `两清-r562-月份容量统计-0.55.70.apk`；r558/415、r560/416、r561/417 已被取代 |
+| 真机 | **装机挂起（416–418 三轮改动）**：真机 23:1x 掉线，待装机目视=①搜索页空态文案 ②整理范围图集行「N 张 · 约 X MB/GB」③月份 Tab 年行/月格容量。r558 场景搜索在 415 上已实测通过 |
+| 用户手机 | 现装 **415**（418 待装）；历史 397 → 403 → 404 → 406 → 410 → 412 → 415 |
 | 包体积 | **126MB**（r557 是 99MB）：+26.7MB 全是 ML Kit 图像标签的 native 库（x86_64 22.67MB + arm64 21.04MB）与模型 2.9MB。砍 x86_64 可省 22.7MB，但模拟器（lq_emu.py）就跑不了 |
 | 真机数据 | 手机照片 **27681 张**（不含视频，22 个图集）：Camera 17817 / Screenshots 5958 / WeiXin 2280 / DCIM 675 / WeixinWork 461 / Pictures 143 / MiShare 97 / 知乎 87。**索引进度（23:0x 真机页面读数）**：文字 **8950 / 27681（32%）**、场景 **2985 / 27681（11%）** —— 两个都没跑完，见第三节 P0 |
 | 识别速度 | 文字 OCR 约 **40 张/秒**（全量 12–30 分钟）；场景标签 **7.5 张/秒**（全量 **约 55 分钟**，比 OCR 慢 5 倍，因为瓶颈在 ML Kit 推理不在解码） |
@@ -27,7 +27,7 @@
 |---|---|---|
 | **r560**：场景召回边界要不要写进 UI | **写**（已实施，文案 ×2：空查询+无结果空态） | 队列原话「无结果=空白」会让用户以为功能坏了；400 类粗粒度+60+ 中文映射的边界一句话交代，成本一行文案零逻辑改动。晨检看搜索页空态两段文字 |
 | 原 P0「相册内搜索文字优先」 | **无需再做**——核实 r558 已做（AlbumViewScreen:583 三档排序与 PhotoSearchRanking 同口径，用户已拍板） | 夜班侦察时发现队列条目已被 workbuddy 消化 |
-| 对标调研结论 | 本 App 已覆盖查重/清理/NAS/搜索主干；候选增强点（按性价比排序）：**①存储占用分析**（r561 第一刀已做：整理范围页图集行「N 张 · 约 X MB/GB」，与张数同源同范围；后续候选=月份维度容量统计）②**收藏夹/星标**（Fossify 标配，改动中）③**去年今天回忆条**（改动中）。夜班后续轮按此推进，实施前先做小做稳 | 对标来源：FossifyOrg/Gallery、google-photos-alternative topic、find-duplicate-photos topic |
+| 对标调研结论 | 本 App 已覆盖查重/清理/NAS/搜索主干；**存储占用分析两刀已做**（r561 图集行占用 + r562 月份下钻年/月容量，MonthDrillAggTest 3 条护栏）；剩余候选：**①收藏夹/星标**（Fossify 标配，改动中）②**去年今天回忆条**（改动中）。夜班后续轮按此推进，实施前先做小做稳 | 对标来源：FossifyOrg/Gallery、google-photos-alternative topic、find-duplicate-photos topic |
 | **r561**：GATE 中途红一次（ComposableParamOrder） | **修正后复跑全绿，无带红 commit** | displaySizeBytes 带默认值插在无默认参中间——compose-rules 报错；挪到 onClick 前（trailing lambda 教训的正用例）。规则照旧生效：红=停链条不 commit |
 
 ### 二、本会话（r541–r558）干了什么
