@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.tabula.v3.data.model.ImageFile
 import com.liangqing.photos.ui.CollectionFilter
 import com.liangqing.photos.ui.CollectionSort
+import com.tabula.v3.ui.screens.GalleryCell
 import com.tabula.v3.ui.screens.GalleryGrouping
 import com.tabula.v3.ui.screens.buildAlbumPipeline
 import kotlinx.coroutines.runBlocking
@@ -68,6 +69,23 @@ class OcrSearchTest {
 
     private fun video(id: Long, name: String) = image(id, name, "DCIM/Camera/").copy(isVideo = true)
 
+    private fun searchOrdered(
+        images: List<ImageFile>,
+        query: String,
+        ocrHits: Set<String>,
+        groupPeriod: GalleryGrouping.Period = GalleryGrouping.Period.NONE
+    ) = buildAlbumPipeline(
+        images = images,
+        filter = CollectionFilter(),
+        sort = CollectionSort.TIME_NEWEST,
+        needsFeatureLookup = false,
+        timelineMonth = null,
+        groupPeriod = groupPeriod,
+        featureLookup = null,
+        searchQuery = query,
+        ocrHitKeys = ocrHits
+    )
+
     private fun search(images: List<ImageFile>, query: String, ocrHits: Set<String>) =
         buildAlbumPipeline(
             images = images,
@@ -97,6 +115,35 @@ class OcrSearchTest {
         assertEquals(emptySet<String>(), search(images, "订单号", emptySet()))
         // 空搜索词 ⇒ 全给（与 r525 同一口径）
         assertEquals(3, search(images, "   ", setOf(key)).size)
+    }
+
+    // ---- ③b r558：相册内搜索也「文字命中优先」----
+
+    @Test
+    fun albumSearchPutsTextHitsBeforeFileNameHits() {
+        val byName = image(1, "IMG_20261116_9.jpg", "DCIM/Camera/")
+        val byText = image(2, "票据.jpg", "DCIM/Camera/")
+        // 两张都进结果（一张文件名命中、一张文字命中），文字命中必须排第一
+        val ordered = searchOrdered(
+            listOf(byName, byText), "IMG", setOf(byText.key)
+        ).sortedImages.map { it.displayName }
+        assertEquals(listOf("票据.jpg", "IMG_20261116_9.jpg"), ordered)
+    }
+
+    @Test
+    fun albumSearchIgnoresGroupingToAvoidDuplicateHeaders() {
+        val byName = image(1, "IMG_20261116_9.jpg", "DCIM/Camera/")
+        val byText = image(2, "票据.jpg", "DCIM/Camera/")
+        // 用户 Dock 里选了「按月」：搜索态必须平铺，否则同一月会被文字命中切成两段、冒出重复组头
+        val pipeline = searchOrdered(
+            listOf(byName, byText), "IMG", setOf(byText.key), GalleryGrouping.Period.MONTH
+        )
+        assertEquals(
+            "搜索态不应出现任何分组头",
+            0,
+            pipeline.gridCells.count { it is GalleryCell.Header }
+        )
+        assertEquals(2, pipeline.sortedImages.size)
     }
 
     // ---- ④ r551：索引必须真能跑完 ----

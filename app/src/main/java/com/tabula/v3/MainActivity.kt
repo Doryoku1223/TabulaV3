@@ -482,11 +482,21 @@ fun TabulaApp(
         com.liangqing.photos.ocr.OcrIndexer.indexableCount(allImages)
     }
     var ocrIndexedCount by remember { mutableIntStateOf(0) }
+    // r558：场景/物品识别（ML Kit 图像标签）的进度，与文字索引并列显示。
+    val visionIndexableCount = remember(allImages) {
+        com.liangqing.photos.vision.VisionIndexer.indexableCount(allImages)
+    }
+    var visionIndexedCount by remember { mutableIntStateOf(0) }
     LaunchedEffect(currentScreen) {
         if (currentScreen == AppScreen.SETTINGS) {
             ocrIndexedCount = withContext(Dispatchers.IO) {
                 runCatching {
                     com.liangqing.photos.ocr.OcrIndexRepository.of(context).indexedCount()
+                }.getOrDefault(0)
+            }
+            visionIndexedCount = withContext(Dispatchers.IO) {
+                runCatching {
+                    com.liangqing.photos.vision.VisionIndexRepository.of(context).indexedCount()
                 }.getOrDefault(0)
             }
         }
@@ -511,6 +521,15 @@ fun TabulaApp(
             // 相册页传的是子集，绝不能带 pruneMissing。
             runCatching {
                 com.liangqing.photos.ocr.OcrIndexer.indexPending(
+                    context = context,
+                    images = allImages,
+                    pruneMissing = true
+                )
+            }
+            // r558：场景标签同样顺手补一批（预算 200，比文字索引更省，图像推理更耗电）。
+            // 放在 OCR 之后串行跑：两个 ML Kit 识别器同时开会抢 CPU，真机上会明显发热。
+            runCatching {
+                com.liangqing.photos.vision.VisionIndexer.indexPending(
                     context = context,
                     images = allImages,
                     pruneMissing = true
@@ -1537,6 +1556,8 @@ fun TabulaApp(
             onNavigateToOcrIndex = { currentScreen = AppScreen.OCR_INDEX },
             ocrIndexedCount = ocrIndexedCount,
             ocrIndexableCount = ocrIndexableCount,
+            visionIndexedCount = visionIndexedCount,
+            visionIndexableCount = visionIndexableCount,
             onNavigateToLab = { currentScreen = AppScreen.LAB },
             onNavigateToSupport = { currentScreen = AppScreen.SUPPORT },
             onNavigateToReminderSettings = { currentScreen = AppScreen.REMINDER_SETTINGS },

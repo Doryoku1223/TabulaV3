@@ -133,7 +133,7 @@ fun OcrIndexScreen(
                 )
             }
             Text(
-                text = "文字索引",
+                text = "本地索引",
                 style = MaterialTheme.typography.titleLarge.copy(
                     fontWeight = FontWeight.Bold,
                     fontSize = LqFont.Title
@@ -259,6 +259,17 @@ fun OcrIndexScreen(
 
             Spacer(modifier = Modifier.height(20.dp))
 
+            // r558：场景/物品识别（另一套本地索引：ML Kit 图像标签，400+ 类）。
+            VisionSection(
+                images = images,
+                cardColor = cardColor,
+                textColor = textColor,
+                secondaryTextColor = secondaryTextColor,
+                accentColor = accentColor
+            )
+
+            Spacer(modifier = Modifier.height(20.dp))
+
             SectionHeader("说明", textColor)
             SettingsGroup(cardColor) {
                 Column(modifier = Modifier.padding(16.dp)) {
@@ -325,5 +336,169 @@ fun OcrIndexScreen(
             }
             Spacer(modifier = Modifier.height(28.dp))
         }
+    }
+}
+
+/**
+ * r558：场景/物品识别段（与文字索引同一页，第二节）。
+ *
+ * 为什么用两个独立库而不是一张表：识别器、耗时、体积、重建周期都不一样，
+ * 谁坏了都不该牵连另一个（与 NAS 索引分库同一条思路）。
+ *
+ * 和文字索引一样的三件维护：最近优先、文件变了重跑、删照片清行 —— 差异只在
+ * 「自动补」的预算更小（200 张/进程），因为图像推理比 OCR 更耗电。
+ */
+@Composable
+private fun VisionSection(
+    images: List<ImageFile>,
+    cardColor: Color,
+    textColor: Color,
+    secondaryTextColor: Color,
+    accentColor: Color
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val repository = remember(context) { com.liangqing.photos.vision.VisionIndexRepository.of(context) }
+    val isDarkTheme = LocalIsDarkTheme.current
+
+    val total = remember(images) { com.liangqing.photos.vision.VisionIndexer.indexableCount(images) }
+
+    var indexedCount by remember { mutableIntStateOf(0) }
+    var running by remember { mutableStateOf(false) }
+    var batchDone by remember { mutableIntStateOf(0) }
+    var batchTotal by remember { mutableIntStateOf(0) }
+    var finishedHint by remember { mutableStateOf<String?>(null) }
+    var job by remember { mutableStateOf<Job?>(null) }
+
+    fun refreshCounts() {
+        scope.launch {
+            indexedCount = withContext(Dispatchers.IO) {
+                runCatching { repository.indexedCount() }.getOrDefault(0)
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) { refreshCounts() }
+
+    val effectiveIndexed = (indexedCount + if (running) batchDone else 0).coerceAtMost(total)
+    val remaining = (total - effectiveIndexed).coerceAtLeast(0)
+    val percent = if (total <= 0) 0 else (effectiveIndexed * 100 / total)
+
+    // r558：函数体包一层 Column —— 顶层到处发射（Header / 卡片 / 间距 / 说明）会被
+    // compose-rules 判 MultipleEmitters（r549 同类：包 Column 后 bounds 不变）。
+    Column(modifier = Modifier.fillMaxWidth()) {
+    SectionHeader("场景识别", textColor)
+    SettingsGroup(cardColor) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = "已识别 $effectiveIndexed / $total 张照片",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                color = textColor
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            LinearProgressIndicator(
+                progress = { if (total <= 0) 0f else effectiveIndexed.toFloat() / total },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp),
+                color = accentColor,
+                trackColor = secondaryTextColor.copy(alpha = 0.18f)
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = when {
+                    total <= 0 -> "还没读到照片。相册加载完成后会显示总数。"
+                    remaining == 0 -> "已全部识别，可以按场景/物品搜索了。"
+                    else -> "还剩 $remaining 张（$percent% 已完成）"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = secondaryTextColor
+            )
+            if (running && batchTotal > 0) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = "正在识别 $batchDone / $batchTotal…",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = accentColor
+                )
+            }
+            finishedHint?.let {
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(text = it, style = MaterialTheme.typography.bodySmall, color = accentColor)
+            }
+        }
+
+        Divider(isDarkTheme)
+
+        Column(modifier = Modifier.padding(16.dp)) {
+            if (running) {
+                OutlinedButton(
+                    onClick = {
+                        job?.cancel()
+                        job = null
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("停止（已完成的会保留）", color = textColor)
+                }
+            } else {
+                Button(
+                    onClick = {
+                        if (total <= 0 || remaining == 0) return@Button
+                        running = true
+                        finishedHint = null
+                        batchDone = 0
+                        batchTotal = remaining
+                        job = scope.launch {
+                            try {
+                                val n = com.liangqing.photos.vision.VisionIndexer.indexAll(
+                                    context = context,
+                                    images = images,
+                                    repository = repository,
+                                    onProgress = { d, t ->
+                                        batchDone = d
+                                        batchTotal = t
+                                    }
+                                )
+                                finishedHint = "本次新增 $n 张，已完成。"
+                            } catch (cancelled: CancellationException) {
+                                finishedHint = "已停止，已完成的部分会保留。"
+                                throw cancelled
+                            } catch (e: Exception) {
+                                finishedHint = "中断：${e.message ?: "未知错误"}"
+                            } finally {
+                                running = false
+                                job = null
+                                refreshCounts()
+                            }
+                        }
+                    },
+                    enabled = remaining > 0 && total > 0,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = accentColor),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Text(
+                        text = when {
+                            total <= 0 -> "等相册加载完成"
+                            remaining == 0 -> "已完成"
+                            else -> "开始识别（$remaining 张）"
+                        },
+                        color = Color.White
+                    )
+                }
+            }
+        }
+    }
+
+    Spacer(modifier = Modifier.height(12.dp))
+    JustifiedNoteText(
+        text = "认画面里的东西：河流、海、山、天空、猫狗、车、食物、建筑等 400 多类。" +
+            "中文搜索会自动对应到英文标签（模型只产出英文）；认不出的照片就是搜不到，不会瞎猜。",
+        color = secondaryTextColor,
+        style = MaterialTheme.typography.bodySmall,
+        modifier = Modifier.padding(horizontal = 8.dp)
+    )
     }
 }

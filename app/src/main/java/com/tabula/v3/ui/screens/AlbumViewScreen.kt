@@ -540,7 +540,12 @@ internal fun buildAlbumPipeline(
      * r544：**截图 OCR 命中的 key**（调用方先用 SQL LIKE 查好再传进来）。
      * 管线跑在 Default 线程、拿不到 Context，所以这里只接结果、不查库。
      */
-    ocrHitKeys: Set<String> = emptySet()
+    ocrHitKeys: Set<String> = emptySet(),
+    /**
+     * r558：场景/物品标签命中的 key（`VisionQueryMap` 展开成英文词后查到的那批）。
+     * 与 [ocrHitKeys] 同一套用法：管线跑在 Default 线程，只接结果、不查库。
+     */
+    visionHitKeys: Set<String> = emptySet()
 ): AlbumPipelineCache {
     val byKey = images.associateBy { it.key }
     val entries = images.map { img ->
@@ -559,22 +564,42 @@ internal fun buildAlbumPipeline(
             durationMillis = img.durationMillis
         )
     }
-    val sorted = CollectionSorts.apply(
+    val searched = CollectionSorts.apply(
         CollectionFilters.apply(
             entries, filter.copy(month = timelineMonth), System.currentTimeMillis()
         ).filter {
             // r525（⑨）：搜索谓词在管线内叠加（管线跑在 Default 线程，searchQuery 由调用方传入）。
-            // r544：文件名 + 截图 OCR 文字，任一命中即保留（截图文件名是 Screenshot_2026...，
+            // r544：文件名 + 照片 OCR 文字，任一命中即保留（截图文件名是 Screenshot_2026...，
             // 按名字搜「订单号」永远搜不到，这正是要补的那条路）。
             val q = searchQuery.trim()
             q.isBlank() ||
                 it.title.contains(q, ignoreCase = true) ||
-                it.id in ocrHitKeys
+                it.id in ocrHitKeys ||
+                it.id in visionHitKeys
         },
         sort
-    ).mapNotNull { byKey[it.id] }
+    )
+    // r558（用户拍板）：搜索时「照片文字命中」排在「文件名命中」前面 —— 与全库搜索
+    // （PhotoSearchRanking）同一口径。`sortedByDescending` 是稳定排序，命中档内保持用户选的排序。
+    val ordered = if (searchQuery.isBlank()) {
+        searched
+    } else {
+        // 三档：2 照片文字 > 1 场景标签 > 0 只有文件名（与全库搜索 PhotoSearchRanking 同口径）。
+        // 稳定排序 ⇒ 同档内保持用户选的排序。
+        searched.sortedByDescending {
+            when {
+                it.id in ocrHitKeys -> 2
+                it.id in visionHitKeys -> 1
+                else -> 0
+            }
+        }
+    }
+    val sorted = ordered.mapNotNull { byKey[it.id] }
 
-    val cells = GalleryGrouping.cells(sorted, groupPeriod)
+    // r558：搜索态强制平铺。文字命中优先后，同一个月的照片会被拆成「命中段 + 未命中段」，
+    // 按月/年分组就会冒出两个一模一样的组头（真机上一眼就是 bug）。搜索时 Dock 里也不显示分组项。
+    val effectiveGroup = if (searchQuery.isBlank()) groupPeriod else GalleryGrouping.Period.NONE
+    val cells = GalleryGrouping.cells(sorted, effectiveGroup)
     val months = MonthTimelinePolicy.distinctMonthsDesc(images.map { it.dateModified })
     val tileMonths = cells.map { cell ->
         (cell as? GalleryCell.Tile)?.let { MonthTimelinePolicy.monthKey(it.image.dateModified) }
@@ -692,28 +717,39 @@ private fun AlbumContentView(
     // ② 搜索时用 SQL LIKE 查命中 key（不把整张表读进内存），再交给管线叠加谓词。
     val ocrRepository = remember(context) { com.liangqing.photos.ocr.OcrIndexRepository.of(context) }
     var ocrHitKeys by remember { mutableStateOf(emptySet<String>()) }
+    // r558：场景/物品标签命中的 key，与文字命中并行查（两套库、两个识别器）。
+    var visionHitKeys by remember { mutableStateOf(emptySet<String>()) }
     LaunchedEffect(images) {
         if (images.isNotEmpty()) {
             runCatching { com.liangqing.photos.ocr.OcrIndexer.indexPending(context, images, repository = ocrRepository) }
         }
     }
     LaunchedEffect(debouncedSearchText, images) {
-        ocrHitKeys = if (debouncedSearchText.isBlank()) {
-            emptySet()
+        if (debouncedSearchText.isBlank()) {
+            ocrHitKeys = emptySet()
+            visionHitKeys = emptySet()
         } else {
-            withContext(Dispatchers.IO) {
+            ocrHitKeys = withContext(Dispatchers.IO) {
                 runCatching { ocrRepository.keysMatching(debouncedSearchText) }.getOrDefault(emptySet())
+            }
+            // r558：相册内搜索也认场景标签（「河流」→ river/water），与全库搜索同一口径。
+            visionHitKeys = withContext(Dispatchers.IO) {
+                runCatching {
+                    com.liangqing.photos.vision.VisionIndexRepository.of(context)
+                        .keysMatching(com.liangqing.photos.vision.VisionQueryMap.expand(debouncedSearchText))
+                }.getOrDefault(emptySet())
             }
         }
     }
 
     LaunchedEffect(
-        images, filter, sort, needsFeatureLookup, timelineMonth, groupPeriod, debouncedSearchText, ocrHitKeys
+        images, filter, sort, needsFeatureLookup, timelineMonth, groupPeriod, debouncedSearchText,
+        ocrHitKeys, visionHitKeys
     ) {
         pipeline = withContext(Dispatchers.Default) {
             buildAlbumPipeline(
                 images, filter, sort, needsFeatureLookup, timelineMonth, groupPeriod, featureLookup,
-                debouncedSearchText, ocrHitKeys
+                debouncedSearchText, ocrHitKeys, visionHitKeys
             )
         }
     }
@@ -1210,11 +1246,17 @@ private fun AlbumContentView(
                 ) { i -> sort = CollectionSort.entries[i] },
                 // r539（用户拍板）：图集页隐藏「按文件夹」——手机图集本就按文件夹分类，
                 // 该选项语义冗余；FOLDER 只保留给 NAS 四清单（相对路径才有文件夹语义）。
-                FilterSectionSpec(
-                    label = "分组",
-                    optionLabels = galleryGroupingPeriods.map { it.label },
-                    selectedLabel = groupPeriod.label
-                ) { i -> groupPeriod = galleryGroupingPeriods[i] }
+                // r558：搜索态下分组不生效（文字命中优先会打乱时间序），这一项直接给 null，
+                // listOfNotNull 会跳过 —— 别留一个点了没反应的选项。
+                if (searchActive) {
+                    null
+                } else {
+                    FilterSectionSpec(
+                        label = "分组",
+                        optionLabels = galleryGroupingPeriods.map { it.label },
+                        selectedLabel = groupPeriod.label
+                    ) { i -> groupPeriod = galleryGroupingPeriods[i] }
+                }
             )
             val dockActiveCount = listOf(
                 filter.kind != MediaFilter.ALL,

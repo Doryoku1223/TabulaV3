@@ -31,8 +31,8 @@ android {
         applicationId = "com.liangqing.photos"
         minSdk = 31
         targetSdk = 36
-        versionCode = 412
-        versionName = "0.55.64-liangqing"
+        versionCode = 415
+        versionName = "0.55.67-liangqing"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -156,6 +156,8 @@ dependencies {
     // r544：截图文字搜索（中文 OCR）。bundled 模型 = 离线可用、不依赖 GMS，
     // 代价是 APK 变大（模型随包）。
     implementation(libs.mlkit.text.recognition.chinese)
+    // r558：照片场景/物品识别（400+ 类，bundled 模型约 +5.7MB）
+    implementation(libs.mlkit.image.labeling)
 
     // r200 ④ 后台周期扫描（只读 PROPFIND，绝不执行删除）
     implementation(libs.androidx.work.runtime.ktx)

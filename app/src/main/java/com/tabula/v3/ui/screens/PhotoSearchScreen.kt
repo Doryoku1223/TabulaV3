@@ -59,6 +59,8 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.liangqing.photos.ocr.OcrIndexRepository
+import com.liangqing.photos.vision.VisionIndexRepository
+import com.liangqing.photos.vision.VisionQueryMap
 import com.tabula.v3.data.model.ImageFile
 import com.tabula.v3.ui.components.SourceRect
 import com.tabula.v3.ui.components.ViewerOverlay
@@ -94,6 +96,8 @@ fun PhotoSearchScreen(
 ) {
     val context = LocalContext.current
     val repository = remember(context) { OcrIndexRepository.of(context) }
+    // r558：场景/物品标签库（另一套缓存，另一套识别器）。
+    val visionRepository = remember(context) { VisionIndexRepository.of(context) }
     val keyboard = LocalSoftwareKeyboardController.current
     val focusRequester = remember { FocusRequester() }
 
@@ -102,6 +106,8 @@ fun PhotoSearchScreen(
     // r556：OCR 命中的 key 单独留一份状态 —— 结果排序（文字命中优先）与「文字命中 M 张」
     // 计数都要它，放在 LaunchedEffect 里当局部变量就用不上了。
     var hitKeys by remember { mutableStateOf(emptySet<String>()) }
+    // r558：场景标签命中的 key（「河流」→ river/water 等英文标签查到的）。
+    var labelHitKeys by remember { mutableStateOf(emptySet<String>()) }
     var searching by remember { mutableStateOf(false) }
     var indexedCount by remember { mutableIntStateOf(0) }
     var viewer by remember { mutableStateOf<ViewerState?>(null) }
@@ -120,6 +126,7 @@ fun PhotoSearchScreen(
         if (q.isEmpty()) {
             results = emptyList()
             hitKeys = emptySet()
+            labelHitKeys = emptySet()
             searching = false
             return@LaunchedEffect
         }
@@ -129,21 +136,33 @@ fun PhotoSearchScreen(
             runCatching { repository.keysMatching(q) }.getOrDefault(emptySet())
         }
         hitKeys = hits
+        // r558：中文查询先展开成英文标签候选词（「河流」→ river/stream/water）再查标签库。
+        val labelHits = withContext(Dispatchers.IO) {
+            runCatching { visionRepository.keysMatching(VisionQueryMap.expand(q)) }
+                .getOrDefault(emptySet())
+        }
+        labelHitKeys = labelHits
         // r556：排序规则搬到 PhotoSearchRanking（纯函数 + 单测），见那边的注释。
         results = withContext(Dispatchers.Default) {
-            PhotoSearchRanking.rank(images, q, hits)
+            PhotoSearchRanking.rank(images, q, hits, labelHits)
         }
         searching = false
     }
 
     /** 这批结果里有多少张是「照片文字命中」（文件名叫 A、内容也是 A 时只算一次）。 */
     val textHitCount = remember(results, hitKeys) { results.count { it.key in hitKeys } }
+    /** r558：只被场景标签命中、不包含在文字命中里的张数（避免同一张被两个数字各算一次）。 */
+    val labelHitCount = remember(results, hitKeys, labelHitKeys) {
+        results.count { it.key in labelHitKeys && it.key !in hitKeys }
+    }
 
     // 分组：按来源相册。**组序也跟着文字命中走** —— 组内首位是文字命中的组排前面，
     // 同档再按组里最新一张倒序（刚搜的词通常落在最近的照片上）。
     // 不这么做的话：Camera 全是文件名命中却因为张数多、时间新排在第一屏，用户翻半天
     // 才看到真正搜到字的那几张。
-    val groups = remember(results, hitKeys) { PhotoSearchRanking.groupByAlbum(results, hitKeys) }
+    val groups = remember(results, hitKeys, labelHitKeys) {
+        PhotoSearchRanking.groupByAlbum(results, hitKeys, labelHitKeys)
+    }
 
     Box(modifier = Modifier.fillMaxSize().background(backgroundColor)) {
         Column(
@@ -196,10 +215,14 @@ fun PhotoSearchScreen(
                     Text(
                         // r556：把「文字命中」单列出来 —— 不然搜 IMG 看到一万七千张，
                         // 用户根本不知道索引到底认出了几张字。
-                        text = if (textHitCount > 0) {
-                            "找到 ${results.size} 张 · 照片文字命中 $textHitCount 张 · ${groups.size} 个相册"
-                        } else {
-                            "找到 ${results.size} 张 · 来自 ${groups.size} 个相册"
+                        text = when {
+                            textHitCount > 0 && labelHitCount > 0 ->
+                                "找到 ${results.size} 张 · 文字 $textHitCount · 场景 $labelHitCount · ${groups.size} 个相册"
+                            textHitCount > 0 ->
+                                "找到 ${results.size} 张 · 照片文字命中 $textHitCount 张 · ${groups.size} 个相册"
+                            labelHitCount > 0 ->
+                                "找到 ${results.size} 张 · 场景识别命中 $labelHitCount 张 · ${groups.size} 个相册"
+                            else -> "找到 ${results.size} 张 · 来自 ${groups.size} 个相册"
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = secondaryTextColor,

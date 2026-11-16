@@ -19,6 +19,7 @@ work = "2.9.1"
 roborazzi = "1.32.2"
 # r544：截图文字搜索（中文 OCR，bundled 模型不依赖 GMS）
 mlkitTextChinese = "16.0.1"
+mlkitImageLabeling = "17.0.9"
 
 [libraries]
 androidx-exifinterface = { group = "androidx.exifinterface", name = "exifinterface", version.ref = "exifinterface" }
@@ -68,6 +69,7 @@ androidx-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-man
 
 # r544 OCR（bundled 中文模型，离线可用、不依赖 Google Play 服务）
 mlkit-text-recognition-chinese = { group = "com.google.mlkit", name = "text-recognition-chinese", version.ref = "mlkitTextChinese" }
+mlkit-image-labeling = { group = "com.google.mlkit", name = "image-labeling", version.ref = "mlkitImageLabeling" }
 
 # OkHttp - WebDAV transport for the NAS mirror (PROPFIND / MOVE / MKCOL)
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }

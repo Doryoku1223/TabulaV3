@@ -53,6 +53,7 @@ import androidx.compose.material.icons.outlined.Numbers
 import androidx.compose.material.icons.outlined.Shuffle
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.SwipeRight
+import androidx.compose.material.icons.outlined.Landscape
 import androidx.compose.material.icons.outlined.TextFormat
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Vibration
@@ -197,6 +198,9 @@ fun SettingsScreen(
     onNavigateToOcrIndex: () -> Unit = {},
     ocrIndexedCount: Int = 0,
     ocrIndexableCount: Int = 0,
+    // r558：场景/物品识别（ML Kit 图像标签）进度。
+    visionIndexedCount: Int = 0,
+    visionIndexableCount: Int = 0,
     onNavigateToLab: () -> Unit = {},
     onNavigateToSupport: () -> Unit = {},
     onNavigateToReminderSettings: () -> Unit = {},
@@ -415,6 +419,27 @@ fun SettingsScreen(
                         ocrIndexableCount <= 0 -> "未建立"
                         ocrIndexedCount >= ocrIndexableCount -> "$ocrIndexedCount 张 · 已完成"
                         else -> "$ocrIndexedCount / $ocrIndexableCount 张"
+                    },
+                    textColor = textColor,
+                    secondaryTextColor = secondaryTextColor,
+                    onClick = {
+                        HapticFeedback.lightTap(context)
+                        onNavigateToOcrIndex()
+                    }
+                )
+
+                Divider(isDarkTheme)
+
+                // r558：场景/物品识别。与「文字索引」同一页（页内第二节），入口分开是为了
+                // 让用户能一眼看到「文字」和「场景」各自建到哪了。
+                SettingsItem(
+                    icon = Icons.Outlined.Landscape,
+                    iconTint = Color(0xFF32ADE6), // Cyan
+                    title = "场景识别",
+                    value = when {
+                        visionIndexableCount <= 0 -> "未建立"
+                        visionIndexedCount >= visionIndexableCount -> "$visionIndexedCount 张 · 已完成"
+                        else -> "$visionIndexedCount / $visionIndexableCount 张"
                     },
                     textColor = textColor,
                     secondaryTextColor = secondaryTextColor,
