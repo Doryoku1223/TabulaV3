@@ -135,9 +135,26 @@ data class CollectionEntry(
  * 「屏幕录制」全 App 此前没有角标先例，取筛选标签「屏幕录制」的短形"录屏"。
  */
 fun CollectionEntry.badgeLabels(): List<String> = buildList {
-    if (isLive == true) add("Live")
+    // r542：实况不再走文字方签 —— 与手机图集宫格统一成右下角同心圆小徽标
+    // （见 [entryBadges] / MediaBrowser 的 isLive 位），这里只剩「录屏」。
     if (isScreenRecording == true) add("录屏")
 }
+
+/**
+ * r542：NAS 四清单的类型标注（文字方签 + 实况位），**统一受「显示 Live 照片」开关控制**。
+ *
+ * 以前这两类标注是常显的：用户在设置里关掉「显示 Live 照片」后，手机图集/牌堆的标注消失了，
+ * NAS 四清单却照旧挂着老样式的「Live」文字签 —— 既不受开关控制，又和手机侧两套画法。
+ * 录屏没有独立开关，跟随同一个开关（都属于「非普通照片的类型标注」）。
+ */
+internal data class EntryBadges(val texts: List<String>, val isLive: Boolean)
+
+internal fun CollectionEntry.entryBadges(showMotionBadges: Boolean): EntryBadges =
+    if (!showMotionBadges) {
+        EntryBadges(emptyList(), false)
+    } else {
+        EntryBadges(badgeLabels(), isLive == true)
+    }
 
 /**
  * r541：「按文件夹」的组头文案 / 排序键。
@@ -349,12 +366,20 @@ fun CollectionScreen(
      * 「打开图片后手势不对」就是它。查看器必须按这个顺序构造。
      */
     onOpen: (String, com.tabula.v3.ui.components.SourceRect, List<String>) -> Unit,
+    /**
+     * r542：是否显示类型标注（实况同心圆 / 录屏文字签），由「设置 → 标识显示 → 显示 Live 照片」
+     * 驱动。以前 NAS 四清单常显、不认开关，与手机图集/牌堆不一致（用户报障）。
+     *
+     * ⚠️ 必须放在「无默认值」区：compose-lint 的 ComposeParameterOrder 要求
+     * 带默认值的参数排在所有无默认值参数之后（r537 同款教训）。
+     */
+    showMotionBadges: Boolean,
+    /** 底部批量动作。只在有选中时可用，具体动作由四份清单各自决定。 */
+    actions: @Composable androidx.compose.foundation.layout.RowScope.(selectedIds: Set<String>) -> Unit,
     /** 额外的提示块（熔断说明、已忽略恢复等），放在筛选行下面。 */
     notice: (@Composable () -> Unit)? = null,
     /** r507：常驻操作条（如隔离区「N 项待删除 · 撤销/提交」）——不随「详情 ▾」折叠。 */
     pinnedNotice: (@Composable () -> Unit)? = null,
-    /** 底部批量动作。只在有选中时可用，具体动作由四份清单各自决定。 */
-    actions: @Composable androidx.compose.foundation.layout.RowScope.(selectedIds: Set<String>) -> Unit,
     /** 下拉刷新：给真实的重载（重扫 NAS / 重查 MediaStore）。null = 这页不支持。 */
     onRefresh: (() -> Unit)? = null,
     refreshing: Boolean = false,
@@ -499,8 +524,19 @@ fun CollectionScreen(
     val byId = remember(entries) { entries.associateBy { it.id } }
     // 拖选时每勾一格都会重组一次；2 万多项的清单如果每次都重新映射一遍 BrowserItem，
     // 一次拖动就是几万次对象分配。按"当前筛出的结果"缓存。
-    val browserItems = remember(shown) {
-        shown.map { BrowserItem(it.id, it.title, it.subtitle, it.isVideo, it.badgeLabels()) }
+    // r542：标注也要跟着「显示 Live 照片」开关走，所以缓存键要带上它。
+    val browserItems = remember(shown, showMotionBadges) {
+        shown.map { entry ->
+            val badges = entry.entryBadges(showMotionBadges)
+            BrowserItem(
+                id = entry.id,
+                title = entry.title,
+                subtitle = entry.subtitle,
+                isVideo = entry.isVideo,
+                badges = badges.texts,
+                isLive = badges.isLive
+            )
+        }
     }
     // r189：分组开时把「标题项」插进列表（MediaBrowser 按 isHeader 整行渲染）。
     // r319：逐项 firstOrNull 是 O(n²)——真机 NAS 独有 1840 项开分组 ≈ 340 万次比较，
@@ -538,8 +574,17 @@ fun CollectionScreen(
                             isHeader = true
                         )
                     ) + g.items.map { entry ->
-                        browserItemsById[entry.id]
-                            ?: BrowserItem(entry.id, entry.title, entry.subtitle, entry.isVideo, entry.badgeLabels())
+                        browserItemsById[entry.id] ?: run {
+                            val badges = entry.entryBadges(showMotionBadges)
+                            BrowserItem(
+                                id = entry.id,
+                                title = entry.title,
+                                subtitle = entry.subtitle,
+                                isVideo = entry.isVideo,
+                                badges = badges.texts,
+                                isLive = badges.isLive
+                            )
+                        }
                     }
                 }
         }

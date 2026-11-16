@@ -1,27 +1,37 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 切换快照（2026-11-16 11:3x，r541 收官——**接手先读本段**，下面旧轮段只当历史）
+## 🚨 切换快照（2026-11-16 12:5x，r542 收官——**接手先读本段**，下面旧轮段只当历史）
 
-**当前真相源（当场重量）**：`397 / 0.55.49-liangqing`；GATE 全绿（testDebugUnitTest **1110/0/0/8** + assembleDebug + lintDebug BUILD SUCCESSFUL/0 Error + detekt CLI **0**（无配置对照 3032 证明确实扫了））；dex 红线 PASS（最高 227 `DuplicateListScreenKt`，DeckScreenKt 212 / CollectionScreenKt 219）；安装包 `两清-r541-按文件夹分组修复-0.55.49.apk`（69,979,589 B / md5 `be0d32bcd694a1fe078020cbdff31e3b`）。**⚠️ 真机未装**（本机 `adb devices` 空，无线调试未连）——用户装后需目视 NAS 独有 / 隔离区的「按文件夹」组头。
+**当前真相源（当场重量）**：`398 / 0.55.50-liangqing`；GATE 全绿（testDebugUnitTest **1111/0/0/8** + assembleDebug + lintDebug **BUILD SUCCESSFUL/0 Error** + detekt CLI **0**）；dex 红线 PASS（最高 227 `DuplicateListScreenKt`，DeckScreenKt 212 / CollectionScreenKt 220）；安装包 `两清-r542-NAS清单标注统一-0.55.50.apk`（69,995,973 B / md5 `3c4e1805d408355782ce0cf6e1478277`）。**⚠️ 真机未装**（本机 `adb devices` 空）。
 
-**本轮结论（r541）**：NAS 独有 / 隔离区「按文件夹」一文件一组 = **路径形态不统一**（手机侧 RELATIVE_PATH 是目录，NAS 扫描与隔离区是文件全路径，`folderTail` 取最后两段就把文件名当目录名）。已修，见下「r541 本轮」。
+**本轮结论（r542）**：手机侧标注「消失」**不是 bug** —— 是「设置 → 显示设置 → 标识显示」两个开关被关；NAS 四清单的真问题是**标注常显、不认开关 + 实况还画成老式文字签**，已与手机图集统一（右下同心圆 + 跟随开关）。
 
 **队列状态**：
-- **待拍板 ×2（各一句话澄清即开工）**：②**已处理标记**——语义定义不清需用户澄清场景；③**整理统计页**——「整理量」口径待拍板，且清理中心 r374 已删无挂载点=需新页面+路由的完整功能轮。
-- **新批次六项全结案**：①缩略图并发 8 → ②按文件夹分组（r536 落地+r540 修碎组+r541 修文件当目录，待真机目视）→ ①回收站占用提醒 ✓ → ④metrics ✓ → ②fontScale ✓ → ②已处理标记/③统计页 ⏸待拍板。
+- **待拍板 ×2**：②已处理标记（语义需澄清）；③整理统计页（口径待拍板 + 需新页面路由）。
+- **待真机目视**：r541 按文件夹分组（NAS 独有/隔离区）、r542 NAS 标注（开关开/关两态）。
 - **日常体感池**：⑦批量隔离取消真按验证（r527 修复后）/A3 批次手感/B6 时间轴手感/P1-5 回池/深色扫一眼。
 - **长期挂账**：D12 真玻璃探索（等发起）/P0-3 低端机验证（无设备）/JPEG EXIF 内嵌缩略图 Range 提取。
-- **接手指引**：轮号接续 r541 递增；GATE 清单=**testDebugUnitTest + assembleDebug + lintDebug（0 Error）+ detekt CLI（0）+ dex 红线**；行为变化轮抬版（397→398，sed 前 grep versionCode 现值）；ship 用 `tools/lq_ship.py --name X`（产物无 .apk 后缀要手动补）；真机无线 adb mdns 端口随息屏变（断连重连流程见 [[windows-shell-quirks-liangqing]]）。
-- **本机环境（r541 实测）**：`adb devices` 无真机；模拟器用 `python tools/lq_emu.py start --wait 180`，**必须在后台任务里跟一条 `sleep`**（`lq_emu.py` 只 `CREATE_NEW_PROCESS_GROUP`，Bash 任务一结束模拟器就被带走）；Git Bash 调 adb 传设备路径要加 `MSYS_NO_PATHCONV=1`（否则 `/data/local/tmp` 被改写成 Windows 路径）；mock NAS 用 `node tools/mock-nas/server.mjs <port>`，模拟器填 `http://10.0.2.2:<port>`；改 mock 后**目录 mtime 必须变**（NasScanner 按 mtime 剪枝，不变就沿用旧快照、新文件看不见）；`run-as com.liangqing.photos cp` 可直写 `shared_prefs/liangqing-nas.xml` 配 NAS。
+- **接手指引**：轮号接续 r542 递增；GATE 清单=**testDebugUnitTest + assembleDebug + lintDebug（0 Error）+ detekt CLI（0）+ dex 红线**；行为变化轮抬版（398→399，sed 前 grep versionCode 现值）；ship 用 `tools/lq_ship.py --name X`（产物无 .apk 后缀要手动补）。
+- **本机环境**：模拟器 `python tools/lq_emu.py start --wait 180` **必须在后台任务里跟一条 `sleep`**（否则任务一结束模拟器被带走）；Git Bash 调 adb 传设备路径要 `MSYS_NO_PATHCONV=1`；mock NAS `node tools/mock-nas/server.mjs <port>`，模拟器填 `http://10.0.2.2:<port>`，改内容后**目录 mtime 必须变**（NasScanner 按 mtime 剪枝）；`run-as com.liangqing.photos cp` 可直写 `shared_prefs/liangqing-nas.xml`；detekt CLI 用 `java -jar %TEMP%\detekt.jar --config config/detekt.yml --build-upon-default-config --input app/src/main/java`（jar 需现下，**无配置对照跑一次**才能证明真的扫了）。
 
-**r540 两条教训（进血泪史）**：
-1. **trailing lambda 劫持**：给函数**末尾**加可选 lambda 参数（groupByTime 加 labelOverride），既有尾随 lambda 调用点全被劫持绑到新参（末参）而非原 millisOf——编译红 `No value passed for parameter 'millisOf'`。修复=调用点改具名实参；预防=给已有尾随 lambda 的函数加参时优先插在尾参**前面**。
-2. **lintDebug 漏跑**：r537 ship 只跑 assembleDebug+tests，compose-lint ComposeParameterOrder 1 Error 溜进仓库一轮——GATE 是清单不是印象，逐项跑全。
-
-**r541 一条教训（进血泪史）**：
-3. **路径形态不统一是隐性坑**：同一个 `relativePath` 字段，手机侧是**目录**（MediaStore `RELATIVE_PATH`，末尾带 `/`），NAS 扫描与隔离区是**文件全路径**（WebDAV href / `_liangqing_quarantine/<月份>/<原相对路径>`）。任何「取最后 N 段」的显示/分组都必须显式声明形态（`folderTail(path, isFilePath)`），否则文件名会被当目录名，且**只在 NAS 侧发病**、手机侧全绿——r536/r540 两轮都以为修好了。
+**血泪史（三条，按时间）**：
+1. **trailing lambda 劫持**（r540）：给函数末尾加可选 lambda 会劫持既有尾随 lambda 调用点。
+2. **lintDebug 漏跑**（r537）：GATE 是清单不是印象，逐项跑全。
+3. **ComposeParameterOrder 又踩一次**（r542）：给 `CollectionScreen` 加 `showMotionBadges: Boolean = true` 插在无默认值参数 `thumbnail` 前面 → lint Error。**修法=带默认值的参数一律排在所有无默认值参数之后**；顺带把 `actions`（无默认值）提到默认值区之前，这个文件的历史违规也清了。⚠️ **lint-baseline 按「完整参数列表」匹配**，改了签名就会失配、老违规会以「新 Error」形式冒出来——加参数后必须重跑 lintDebug，别等 ship。
 
 ---
+
+## ✅ r542 本轮（2026-11-16 12:0x–12:5x，**NAS 四清单标注与手机图集统一 · 398/0.55.50**）
+
+**当前真相源（当场重量）**：`398 / 0.55.50-liangqing`；GATE **1111/0/0/8**；lint 0 Error；detekt CLI 0；dex 红线 PASS（最高 227）；APK `r542`。**⚠️ 真机未装**。
+
+- **报障**：手机图集宫格 / 大图 / 牌堆都不显示实况与 HDR 标注；NAS 清单里的标注「都是老样式」。
+- **先证伪手机侧**：模拟器造两张可检测图（真 JPEG 插 EXIF `Software=HDR Test`；真 JPEG 尾部拼 `ftyp` 伪 MP4）推回 MediaStore → 宫格分别出现「HDR」方签与右下同心圆 ⇒ **手机侧链路正常**；用户确认「打开开关就有了」⇒ 是「设置 → 显示设置 → 标识显示」两个开关，不是 bug。
+- **真问题（NAS 四清单）**：①标注**常显、不认开关**（手机关了 NAS 还挂着）；②实况画成右上角黑底「Live」文字方签，而 r277 起手机侧已是右下角同心圆 ⇒ 同一语义两套语言。
+- **修法**：`BrowserItem` 加 `isLive`；`MediaBrowser` 宫格按手机 `PhotoGridItem` 同款画 `LivePhotoMiniBadge`（右下、5dp，选择模式照常显示）；`CollectionEntry.badgeLabels()` 只留「录屏」，新增 `entryBadges(showMotionBadges)` 统一门控；`CollectionScreen` 加 `showMotionBadges`（**无默认值**，避开 ComposeParameterOrder），`MainActivity` 传给四页。录屏无独立开关，跟随同一开关（KDoc 已注明）。
+- **实测（模拟器 + mock NAS 8645）**：开关开 → NAS 独有宫格右下出现同心圆、右上无「Live」文字；开关关（prefs `show_motion_badges=false` 核对）→ 两类标注全部消失。手机侧 HDR/Live 双图对照同样成立。
+- **护栏**：`CollectionBadgesTest` 重写 5 条（实况不再出文字签 / 录屏保留 / 开关关两类都不画 / null 与 false 都不画 / 混清单只命中项带标注）。
+- **留白**：NAS 侧**标不出 HDR**（远端不读 XMP/EXIF，逐文件下载不现实），已与用户说明；真机未装。
 
 ## ✅ r541 本轮（2026-11-16 11:1x–11:3x，**NAS 独有 / 隔离区「按文件夹」一文件一组修复 · 397/0.55.49 · 模拟器+mock NAS 实测**）
 

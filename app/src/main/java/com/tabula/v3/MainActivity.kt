@@ -1976,7 +1976,11 @@ fun TabulaApp(
     }
 
     val nasOnlyContent: @Composable () -> Unit = {
-        com.liangqing.photos.ui.NasOnlyCollectionScreen(onBack = { currentScreen = AppScreen.DECK })
+        com.liangqing.photos.ui.NasOnlyCollectionScreen(
+            onBack = { currentScreen = AppScreen.DECK },
+            // r542：NAS 四清单的类型标注也要认「显示 Live 照片」开关
+            showMotionBadges = showMotionBadges
+        )
     }
 
     val phoneOnlyContent: @Composable () -> Unit = {
@@ -2006,19 +2010,24 @@ fun TabulaApp(
                     Toast.makeText(context, result.message(true, targetAlbumId), Toast.LENGTH_SHORT).show()
                 }
             },
-            albums = shownAlbums
+            albums = shownAlbums,
+            showMotionBadges = showMotionBadges
         )
     }
 
     val sizeMismatchContent: @Composable () -> Unit = {
         com.liangqing.photos.ui.SizeMismatchCollectionScreen(
             onBack = { currentScreen = AppScreen.DECK },
-            featureLookup = mediaFeatures.lookupInterface
+            featureLookup = mediaFeatures.lookupInterface,
+            showMotionBadges = showMotionBadges
         )
     }
 
     val quarantineContent: @Composable () -> Unit = {
-        com.liangqing.photos.ui.QuarantineScreen(onBack = { currentScreen = AppScreen.DECK })
+        com.liangqing.photos.ui.QuarantineScreen(
+            onBack = { currentScreen = AppScreen.DECK },
+            showMotionBadges = showMotionBadges
+        )
     }
 
     // r233：重复/相似清单。删除只走 softDeleteToRecycleBin 那一条（可撤销、可还原），

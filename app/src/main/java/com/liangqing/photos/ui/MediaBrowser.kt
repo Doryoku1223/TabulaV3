@@ -95,8 +95,13 @@ data class BrowserItem(
     val title: String,
     val subtitle: String,
     val isVideo: Boolean,
-    /** 右上角类型角标（"Live" / "录屏"）。空 = 不画。见 [CollectionEntry.badgeLabels]。 */
+    /** 右上角文字方签（"录屏"）。空 = 不画。见 [CollectionEntry.badgeLabels]。 */
     val badges: List<String> = emptyList(),
+    /**
+     * r542：实况照片 → 右下角同心圆小徽标（与手机图集宫格同款、同位置）。
+     * 以前 NAS 四清单把「Live」画成右上角文字方签，与手机侧两套语言；统一后不再出文字。
+     */
+    val isLive: Boolean = false,
     /** r189：时间分组标题项。为真时整行渲染标题文字，不渲染瓦片、不可点选。 */
     val isHeader: Boolean = false
 )
@@ -362,8 +367,9 @@ fun MediaBrowser(
                             )
                         }
                         if (item.badges.isNotEmpty() && !selectionMode) {
-                            // 右上角类型角标：样式与相册页宫格逐项一致（黑底 0.6 / 3dp 圆角 / Micro 粗体白字）。
+                            // 右上角文字方签：样式与相册页宫格逐项一致（黑底 0.6 / 3dp 圆角 / Micro 粗体白字）。
                             // 选择模式让位给左上圆勾，与相册页同一取舍。
+                            // r542：只剩「录屏」走这里——实况已改右下角同心圆（见下）。
                             Row(
                                 modifier = Modifier
                                     .align(Alignment.TopEnd)
@@ -388,6 +394,15 @@ fun MediaBrowser(
                                     }
                                 }
                             }
+                        }
+                        // r542（跨页一致性）：实况徽标与手机图集宫格完全同款——右下角同心圆、
+                        // 5dp 内边距、选择模式下照常显示（与 PhotoGridItem 同一取舍）。
+                        if (item.isLive) {
+                            com.tabula.v3.ui.components.LivePhotoMiniBadge(
+                                Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .padding(5.dp)
+                            )
                         }
                         if (selectionMode) {
                             // 选中遮罩（与相册页同款）

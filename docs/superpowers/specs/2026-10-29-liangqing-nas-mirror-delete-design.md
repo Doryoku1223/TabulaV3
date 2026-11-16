@@ -8537,3 +8537,12 @@ C（右对齐，会推翻左侧基准）/ D（改写文案）四条走法对比�
 - **实测（模拟器 + mock NAS 10.0.2.2:8645，浅深双主题）**：旧包 396 NAS 独有＝「Albums/IMG_20260901_200000.jpg · 1 项」一文件一组；新包同页＝「Albums/Camera 12 项 / Albums/相机 6 项 / Backup/Albums 210 项」三组共 228 项。隔离区旧包＝「Camera/Q_0.jpg · 1 项」×5；新包＝「DCIM/Camera 3 项 / DCIM/Screenshots 2 项」。大小不同（构造 1 组同名不同大小）＝「Tabula/zzlqBBB · 1 项」——本来就取目录，无此 bug。FATAL/ANR 0。
 - **护栏**：`CollectionPagesHelpersTest` 新增 6 条（文件路径去文件名 / 隔离区物理路径取原目录 / 根目录文件不返回空串 / 目录路径不受 isFilePath 影响 / 同目录多文件只出一组 / 无 folderLabel 回退手机目录）。
 - **留白**：真机未装（本机 `adb devices` 空）；NAS 独有副标题与查看器「文件夹」一并改为去文件名，未逐项点验；mock 造「大小不同」需匹配率 ≥80% 否则熔断（夹具构造时踩过）。
+
+## 542（2026-11-16 12:0x–12:4x）r542 / NAS 四清单标注与手机图集统一（实况=右下同心圆、跟随开关）· 出货 398/0.55.50
+- **报障**（用户）：「手机图集宫格、点进去的大图、牌堆都不显示实况和 HDR 标注了；NAS 清单里的标注又都是老样式」。
+- **先证伪手机侧**：模拟器造两张可检测图（真 JPEG 插 EXIF `Software=HDR Test`；真 JPEG 尾部拼 `ftyp` 伪 MP4）推回 MediaStore → 宫格分别出现「HDR」文字方签与右下角同心圆，**手机侧链路正常**。用户确认「打开开关就有了」⇒ 手机侧不是 bug，是「设置 → 标识显示」两个开关。
+- **真问题（NAS 四清单）**：①标注常显、**不认这两个开关**（手机关了 NAS 还挂着）；②实况画成右上角黑底「Live」文字方签，而 r277 起手机侧已是右下角同心圆 ⇒ 同一语义两套语言。
+- **修法**：`BrowserItem` 加 `isLive`，`MediaBrowser` 宫格按手机 `PhotoGridItem` 同款画 `LivePhotoMiniBadge`（右下角、5dp）；`CollectionEntry.badgeLabels()` 只留「录屏」，新增 `entryBadges(showMotionBadges)` 做统一门控；`CollectionScreen` 加 `showMotionBadges`（默认 true）并由 `MainActivity` 传给四页（NAS 独有 / 手机独有 / 大小不同 / 隔离区）。录屏没有独立开关，跟随同一个开关（已在 KDoc 注明）。
+- **实测（模拟器 + mock NAS 8645，宫格）**：开关开 → NAS 独有右下出现同心圆、右上无「Live」文字；开关关（prefs `show_motion_badges=false` 核对）→ 两类标注全部消失。
+- **护栏**：`CollectionBadgesTest` 重写 5 条（实况不再出文字签 / 录屏保留文字签 / 开关关两类都不画 / null 与 false 都不画 / 混清单只命中项带标注）。
+- **留白**：NAS 侧**标不出 HDR**（远端不读 XMP/EXIF，要读得逐文件下载，1.8 万项不现实），已与用户说明；真机未装（本机无设备）。

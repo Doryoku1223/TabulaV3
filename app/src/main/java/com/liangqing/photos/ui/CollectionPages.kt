@@ -94,7 +94,11 @@ internal fun rememberNasLiveResolver(): com.liangqing.photos.nas.NasLiveResolver
 @Suppress("ComposeModifierMissing") // r529：页面级根/对称组件，调用方不传 modifier（导航直调），签名不动消报
 
 @Composable
-fun NasOnlyCollectionScreen(onBack: () -> Unit) {
+fun NasOnlyCollectionScreen(
+    onBack: () -> Unit,
+    /** r542：类型标注（实况/录屏）是否显示，由「设置 → 标识显示」驱动。 */
+    showMotionBadges: Boolean = true
+) {
     val vm: NasSyncViewModel = nasSyncViewModel()
     val nasRescan = rememberNasRescan(vm)
     val context = LocalContext.current
@@ -299,6 +303,8 @@ fun NasOnlyCollectionScreen(onBack: () -> Unit) {
                 onClick = { if (selected.isNotEmpty()) vm.cleanBacklog(selected) }
             )
         },
+        // r542：标注跟随「显示 Live 照片」开关（与手机图集/牌堆同一语义）
+        showMotionBadges = showMotionBadges,
         thumbnail = { entry, thumbModifier ->
             RemoteNasThumbnail(
                 path = byId[entry.id]?.paths?.firstOrNull(),
@@ -366,6 +372,8 @@ fun PhoneOnlyCollectionScreen(
     onBack: () -> Unit,
     /** 深扫缓存（实况/屏幕录制）。手机侧条目有 content URI，查得到就用；没传就当不知道。 */
     featureLookup: com.tabula.v3.data.model.MediaFeatureLookup = com.tabula.v3.data.model.MediaFeatureLookup.NONE,
+    /** r542：类型标注（实况/录屏）是否显示，由「设置 → 标识显示」驱动。 */
+    showMotionBadges: Boolean = true,
     /**
      * 批量删除回调：把选中项交给 Activity 走与相册页**同一条软删链路**（写 App 回收站 +
      * createDeleteRequest，小米上文件进相册可见的 .globalTrash）。此前这页走 createTrashRequest
@@ -548,6 +556,8 @@ fun PhoneOnlyCollectionScreen(
                 onClick = { if (selectedItems.isNotEmpty()) onDeleteBatch(selectedItems) }
             )
         },
+        // r542：标注跟随「显示 Live 照片」开关（与手机图集/牌堆同一语义）
+        showMotionBadges = showMotionBadges,
         thumbnail = { entry, thumbModifier ->
             val uri = byId[entry.id]?.uris?.firstOrNull()
             Box(
@@ -653,7 +663,9 @@ fun PhoneOnlyCollectionScreen(
 fun SizeMismatchCollectionScreen(
     onBack: () -> Unit,
     /** 深扫缓存（实况/屏幕录制），按手机侧 URI 查；没传就当不知道。 */
-    featureLookup: com.tabula.v3.data.model.MediaFeatureLookup = com.tabula.v3.data.model.MediaFeatureLookup.NONE
+    featureLookup: com.tabula.v3.data.model.MediaFeatureLookup = com.tabula.v3.data.model.MediaFeatureLookup.NONE,
+    /** r542：类型标注（实况/录屏）是否显示，由「设置 → 标识显示」驱动。 */
+    showMotionBadges: Boolean = true
 ) {
     val vm: NasSyncViewModel = nasSyncViewModel()
     val nasRescan = rememberNasRescan(vm)
@@ -749,6 +761,8 @@ fun SizeMismatchCollectionScreen(
                 }
             )
         },
+        // r542：标注跟随「显示 Live 照片」开关（与手机图集/牌堆同一语义）
+        showMotionBadges = showMotionBadges,
         thumbnail = { entry, thumbModifier ->
             RemoteNasThumbnail(
                 path = byId[entry.id]?.nasPaths?.firstOrNull(),

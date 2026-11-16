@@ -78,7 +78,11 @@ const val PHONE_RESTORE_REQUEST = 4021
 @Suppress("ComposeModifierMissing") // r529：页面级根/对称组件，调用方不传 modifier（导航直调），签名不动消报
 
 @Composable
-fun QuarantineScreen(onBack: () -> Unit) {
+fun QuarantineScreen(
+    onBack: () -> Unit,
+    /** r542：类型标注（实况/录屏）是否显示，由「设置 → 标识显示」驱动。 */
+    showMotionBadges: Boolean = true
+) {
     val application = LocalContext.current.applicationContext as Application
     val vm: QuarantineViewModel = viewModel(factory = ViewModelProvider.AndroidViewModelFactory(application))
     val context = LocalContext.current
@@ -262,6 +266,8 @@ fun QuarantineScreen(onBack: () -> Unit) {
                 }
             )
         },
+        // r542：标注跟随「显示 Live 照片」开关（与手机图集/牌堆同一语义）
+        showMotionBadges = showMotionBadges,
         thumbnail = { entry, thumbModifier ->
             byId[entry.id]?.let { item ->
                 Box(modifier = thumbModifier) {
