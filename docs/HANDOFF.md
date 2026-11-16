@@ -1,20 +1,20 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（切换 agent 交接快照 · 2026-11-16 18:5x · **r550 真机验收已做** —— 接手先读本段，下面所有旧轮段只当历史）
+## 🚨 换手第一屏（切换 agent 交接快照 · 2026-11-16 19:4x · **r553 文字索引已可跑完并真机验收** —— 接手先读本段，下面所有旧轮段只当历史）
 
 ### 一、现在在哪（当场重量，别信记忆）
 
 | 项 | 值 |
 |---|---|
-| 版本 | **403 / 0.55.55-liangqing**（`aapt2 dump badging` 实测） |
-| HEAD | 提交后 `git log -1` 现取；r550 只动文档 |
-| GATE | 全绿：`testDebugUnitTest` **1117/0/0/8** + `assembleDebug` + `:app:detekt`（baseline **127** 条，只拦新增）+ `lintDebug` **0 Error** |
+| 版本 | **406 / 0.55.58-liangqing**（`aapt2 dump badging` 实测） |
+| HEAD | 提交后 `git log -1` 现取 |
+| GATE | 全绿：`testDebugUnitTest` **1119/0/0/8**（162 suites，r551 新增 2 条护栏）+ `assembleDebug` + `:app:detekt`（baseline 127，只拦新增）+ `lintDebug` **0 Error**（r551 因改 `SettingsScreen` 签名导致 baseline 失配，已 `updateLintBaseline`） |
 | dex 红线 | PASS，最高 **232** `AlbumViewScreenKt`；`DeckScreenKt` 218、`CollectionScreenKt` 220（上限 255） |
-| 出货包 | `两清-r549-多发射与slot收尾-0.55.55.apk`（98,930,532 B / md5 `23d9bd52825f730fb4969f4bee1dcf44`） |
-| 真机 | **403 已覆盖安装，P0 五项全部验过（r550，2026-11-16 18:0x–18:4x）**。装机前是 397/0.55.49 |
-| 用户手机 | 现装 **403**；历史 325–396 从未上过手机，397 装过一段时间 |
+| 出货包 | `两清-r553-OCR索引可跑完与文字索引页-0.55.58.apk`（98,996,072 B / md5 `99b01340a053e853a77460da5d08f987`）；r551(404)/r552(405) 两版已被取代 |
+| 真机 | **406 已装机并验完**：OCR 全流程（404）+ 状态栏 padding 与实时进度两处修正（406）全部通过 |
+| 用户手机 | 现装 **406**；历史 397 → 403 → 404 → 406 |
 
-### 二、本会话（r541–r550）干了什么
+### 二、本会话（r541–r552）干了什么
 
 | 轮 | 主题 | 结果 |
 |---|---|---|
@@ -27,13 +27,18 @@
 | r547 | 清真债：状态装箱 | `MutableStateAutoboxing` 13→0（12 文件 22 处） |
 | r548 | 清真债：DeckScreen 收尾 | 六个回调 + UndoSnackbar → RestartableEffect **0**；模拟器翻 4 张牌验证 |
 | r549 | 清真债：多发射 / slot 复用 | 两类清零；包 Column 后 bounds 与改前完全一致 |
-| r550 | **403 真机验收（P0 五项）** | 覆盖安装 403（原 397）→ 冷启动无 FATAL/ANR/VerifyError；P0 五项**全过**；**零代码、零版本、零新 APK** |
+| r550 | **403 真机验收（P0 五项）** | 覆盖安装 403（原 397）→ 冷启动无 FATAL/ANR/VerifyError；P0 五项**全过**；零代码改动 |
+| r551 | **OCR 索引「跑不完」根因修复** | 预算 40→**300**；新增设置页「文字索引」页（进度/全量建立/停止/清空）；`indexAll` 可中断。真机实测 **200→980 条**，进度条与库内条数逐项对齐 |
+| r552 | 文字索引页两处修正 | 补 `statusBarsPadding`（标题原来顶进状态栏）；进度条与顶部数字改用 `indexedCount + batchDone` 实时值 |
 
 **compose-rules 线已收官：178 → 127，剩下的 127 条不要再清**（见第四节）。
 
 ### 三、未完成事项总表（唯一队列，按优先级）
 
-**P0 — ✅ r550 已全部验收通过（403 装机实测，2026-11-16 18:0x–18:4x）**
+**P0 — ✅ r553 已验收（406 装机实测，2026-11-16 19:3x）**
+0. **文字索引页两条**：① 标题「文字索引」与返回箭头已在状态栏下方，不再和电池图标重叠（404 上叠在一起）；② 点「开始建立索引」后顶部数字与进度条**实时跟着动** —— 实测 T+3s `已索引 1088 / 剩余 4879（18%）/ 正在识别 23`，T+7s `已索引 1128 / 正在识别 63`，两个数字严格同步（indexedCount + batchDone）；点停止后 `已索引 1470 / 5967（24%）` + 「已停止，已完成的部分会保留。」+ 按钮回「开始建立索引（4497 张）」，1470+4497=5967 自洽，库内也是 1470 条。
+
+**P0（已完成）— ✅ r550 403 装机验收五项**
 1. **5 项目视结果**：
    - ✅ **牌堆翻牌 + 计数**：左滑连续 3 张，14→13→12→11 正确，卡片与元数据（时间/地点/Camera · 大小）完整，无 FATAL/ANR。
    - ✅ **NAS 独有「按文件夹」组头**：`Camera/2023-10`、`Camera/2024-02` 等**纯目录名，不带 `.jpg`**，各组项数（1 项 / 3 项）正确 —— r541 判据通过。
@@ -63,6 +68,10 @@
 3. **ship 的是 debug 包**：所以 `debugImplementation` 的依赖会真的装到用户手机上
 4. **compose-rules 剩余 127 条是有意为之**：ModifierMissing 41（页面级 Composable 导航直调）/ ComposableParamOrder 41 / ParameterNaming 23（回调不写 onXxx）/ ViewModelForwarding 6 + ViewModelInjection 4（VM 下传）/ ComposableNaming 5 / CompositionLocalAllowlist 5 / 其余 2。逐条改签名＝大面积动调用点，收益只有数字好看
 5. **截图回归的边界**：JVM 截的是 Compose 栅格化结果，`RenderEffect`/AGSL 折射、Genie 动画、HDR 显示**截不出来** —— 玻璃质感仍要真机看；别拿 golden 当观感验收
+6. **OCR 搜索只覆盖「截图」，且只在当前相册内**（用户 2026-11-16 明确问过，拍板「先修跑不完、范围不变」，别自己扩）：
+   - 判定是**文件级**不是相册级：`relativePath` 含 `screenshot` 或文件名以 `Screenshot` 开头（`OcrIndexer.isScreenshot`）。截图挪到 Camera 相册照样能搜，Camera 里的实拍/文档照永远不索引。
+   - **NAS 完全没有 OCR**：`indexPending` 只吃 MediaStore 的 `allImages`，NAS 条目只有 URL（要下载原图才能识别）；NAS 清单页搜索框文案就是「按文件名搜索…」。
+   - 搜索是「索引库查命中 key ∩ 当前图集条目」，**不跨相册**。要扩范围/扩到全库，属产品或性能取舍，必须先出选择题。
 
 ### 五、本机环境坑（照抄就能跑）
 
@@ -88,6 +97,7 @@
 7. **源码字面量断言会误伤重构**（r548）：`UndoSnackbarFeedbackTest` grep `onDismiss()`，改名就红；断言要守语义
 8. **lint 与 detekt 的同义规则名不同**（r549）：`SlotReused` vs `ContentSlotReused`，抑制要写两个
 9. **系统通知横幅会盖住 App 顶栏，害你把「点了没反应」误判成 Bug**（r550 连踩三次）：MIUI 的「已连接到无线调试」横幅占 y≈150–400，正好压住顶栏按钮与搜索框。`input tap` 点在横幅上会**跳到系统设置页**，看着像 App 把用户踢出去了。当时 `uiautomator dump` 抓到的是 App 层的节点（顶栏按钮 `/设置/搜索`）、`clickable=true`、`logcat` 里 MotionEvent 也确实进了 App 窗口 —— **三条证据全齐，结论却是错的**。真机操作前先 `settings put global heads_up_notifications_enabled 0`（验完记得还原为 1），或先截图确认屏幕上没有浮层。
+10. **`screencap` 也会滞后，别把它当唯一真相**（r551）：点开「文字索引」页后，连续两张 `screencap` 都还是设置页（第二张左侧已露出返回箭头=动画中间帧），可同刻 `uiautomator dump` 已经稳定返回索引页内容。判「现在在哪一页」优先 `dumpsys activity activities | grep topResumedActivity`，再用**两次间隔 1 秒以上的 dump** 交叉验证；截图只用于看观感。
 
 ### 七、建议下一手顺序
 
@@ -97,6 +107,31 @@
 4. P1 两项等用户拍板；拍板前不要动代码
 
 ---
+
+## ✅ r551 / r552 / r553 本轮（2026-11-16 18:5x–19:4x，**OCR「索引跑不完」根因修复 + 文字索引页 · 404→406/0.55.58 · 真机验收全过**）
+
+**用户的问题**：OCR 是不是只能在截图相册里用？其他相册（手机 / NAS）能不能用？
+**查证结论（当场读源码 + 真机库）**：①判定是**文件级**（路径含 `screenshot` 或文件名 `Screenshot*`），跟相册无关；②`indexPending` 只吃 MediaStore 的 `allImages`，**NAS 完全没索引**，NAS 清单页搜索只匹配文件名；③搜索永远只在当前图集内。**④真正的病根：`DEFAULT_BUDGET=40` ⇒ 5961 张截图要 149 次冷启动，真机只索引到 200 张（3.4%）。**
+
+**用户拍板（选择题）**：Q1 = 先修「跑不完」，范围仍只截图；Q2 = 搜索维持当前相册内。
+
+**改动**：
+- `OcrIndexer`：`DEFAULT_BUDGET` 40 → **300**；新增 `indexAll()`（预算无边、可中断）、`screenshotCount()` / `pendingCount()`；`indexPending` 加 `onProgress`，循环内 `ensureActive()`（离开页面即停，已写库的行保留）。
+- 新页 `ui/screens/OcrIndexScreen.kt`：已索引 X/Y + 进度条 + 剩余百分比 + 「开始建立索引（N 张）」/「停止」/「清空索引（重新建立）」+ 说明区（只识别截图、耗时量级、可中断）。
+- `AppScreen.OCR_INDEX`（parent=SETTINGS）+ `SettingsScreen` 新增「浏览体验 → 文字索引」条目（显示 `X / Y 张` 或「已完成」）+ MainActivity 路由与计数（进设置页时重读库）。
+- 护栏 `OcrSearchTest` +2：预算 ≥300 不许退回 40；`screenshotCount`/`pendingCount` 只数截图、扣掉已索引、普通照片不参与。
+- 抬版 404 → **405 / 0.55.57**（404 是首版，405 修了两处外观）。
+
+**真机实测（404，2026-11-16 19:0x–19:2x）**：
+- 冷启动后索引 **200 → 500**（正好 +300，证明预算链路生效），无 `LqOcr` 失败日志。
+- 文字索引页：`已索引 500 / 5967 张截图 · 还剩 5467 张（8%）`；点开始后 `正在识别 354 / 5467`，同刻库内 **854 条 = 500 + 354**，逐项对齐；点停止后 `已索引 980 / 5967（16%）` + `已停止，已完成的部分会保留。`，按钮回到「开始建立索引（4987 张）」。
+- 速度实测约 **17 张/秒** ⇒ 5467 张约 5 分钟（比说明里写的 10–20 分钟更快，说明文案偏保守，无需改）。
+
+**r553（406）补的两处修正已真机验收**（404 上发现的问题）：
+1. 页面根 Column 漏 `statusBarsPadding`/`navigationBarsPadding` ⇒ 标题「文字索引」与返回箭头**顶进状态栏**，和电池图标叠在一起 ⇒ 406 已修，实测标题落在状态栏下方。
+2. 顶部数字与进度条只读 `indexedCount`（整批结束才刷新），跑的时候数字卡在 500 不动、同屏却写「正在识别 354」，看着像卡死 ⇒ 406 改用 `indexedCount + batchDone`，实测两个数字严格同步。
+
+**同轮顺手清的真债**：`DraggableAlbumsGrid.kt` 9 处 `MutableFloatState.value` → `.floatValue`（r547 改 `mutableFloatStateOf` 的遗留装箱，lint `AutoboxingStateValueProperty`）。lint baseline 因改签名/gradle 需重建，已 `updateLintBaseline`：520 → **498** 条，且 `AutoboxingStateValueProperty` 归零（不是被吸收，是真修了）。
 
 ## ✅ r549 本轮（2026-11-16 16:2x–16:5x，**多发射与 slot 复用收尾 · 403/0.55.55**）
 

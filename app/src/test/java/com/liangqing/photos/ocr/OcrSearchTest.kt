@@ -68,7 +68,7 @@ class OcrSearchTest {
 
     // ---- ③ 搜索谓词 ----
 
-    private fun image(id: Long, name: String) = ImageFile(
+    private fun image(id: Long, name: String, path: String = "DCIM/Screenshots/") = ImageFile(
         id = id,
         uri = Uri.parse("content://media/external/images/media/$id"),
         displayName = name,
@@ -77,7 +77,7 @@ class OcrSearchTest {
         width = 10,
         height = 10,
         bucketDisplayName = null,
-        relativePath = "DCIM/Screenshots/",
+        relativePath = path,
         dateTaken = null
     )
 
@@ -110,5 +110,30 @@ class OcrSearchTest {
         assertEquals(emptySet<String>(), search(images, "订单号", emptySet()))
         // 空搜索词 ⇒ 全给（与 r525 同一口径）
         assertEquals(3, search(images, "   ", setOf(key)).size)
+    }
+
+    // ---- ④ r551：索引必须真能跑完 ----
+
+    @Test
+    fun perProcessBudgetIsLargeEnoughToFinish() {
+        // 旧值 40 意味着 5961 张截图要开 149 次 App —— 真机实测只跑到 200 张（3.4%），
+        // 等于「搜截图文字」这个功能永远只有零头可用。守住下限，别再退回去。
+        assertTrue(
+            "每进程预算必须 >= 300（原 40 永远索引不完，见 r550 真机实测）",
+            OcrIndexer.DEFAULT_BUDGET >= 300
+        )
+    }
+
+    @Test
+    fun countsOnlyScreenshotsAndSkipsAlreadyIndexed() {
+        val images = listOf(
+            image(1, "Screenshot_1.png"),                  // 截图（目录命中）
+            image(2, "随便什么名字.png"),                    // 截图（目录命中，名字不像也算）
+            image(3, "IMG_20261116.jpg", "DCIM/Camera/")   // 普通照片，不算
+        )
+        assertEquals("分母只数截图", 2, OcrIndexer.screenshotCount(images))
+        assertEquals("已索引的要扣掉", 1, OcrIndexer.pendingCount(images, setOf(images[0].key)))
+        assertEquals("全索引完就不能再有待办", 0, OcrIndexer.pendingCount(images, images.map { it.key }.toSet()))
+        assertEquals("普通照片不参与", 0, OcrIndexer.pendingCount(listOf(images[2]), emptySet()))
     }
 }

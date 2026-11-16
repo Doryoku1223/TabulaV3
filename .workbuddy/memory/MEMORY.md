@@ -18,7 +18,7 @@
 - 「数据不更新」类**先 logcat 打数据层日志证明数据变没变**；「点了没反应」类先查 `onClick` 有没有第二道判门，再查 vm 有没有静默 `return`。
 - 判「模糊有没有生效」看**背后文字还读不读得出来**，别只看锐度数字（r484 的 2:1 是染色/边缘假象）。
 - **「点了没反应」先查有没有系统浮层压在上面，别急着怀疑代码**（r550 连错三次）：MIUI 的「已连接到无线调试」横幅占 y≈150–400，正好压住顶栏按钮/搜索框；`input tap` 落在横幅上会**跳到系统设置页**，看着像 App 自杀。`uiautomator dump` 只抓 App 层节点（顶栏按钮照样 `clickable=true`）、logcat 里 MotionEvent 也确实进了 App 窗口 —— **证据齐≠结论对**，因为 dump 看不见系统浮层窗口。铁律：真机操作前先 `screencap` 看一眼有没有浮层；长期调试先 `settings put global heads_up_notifications_enabled 0`，**验完还原为 1**。
-- **判「此刻某物是否可见」一律用 `screencap` 截图，不用 `uiautomator dump`**（r510 实测 dump 会抓到「完成页」缓存/过渡节点，同刻截图却是牌堆）；做时序判据前先单次触发建立基线。验撤销条 3 秒窗口要 1 秒内直点已知坐标，别把 dump+截图塞进同一条命令（r509/r511 两次超时误触）。
+- **判「此刻某物是否可见」一律用 `screencap` 截图，不用 `uiautomator dump`**（r510 实测 dump 会抓到「完成页」缓存/过渡节点，同刻截图却是牌堆）；做时序判据前先单次触发建立基线。验撤销条 3 秒窗口要 1 秒内直点已知坐标，别把 dump+截图塞进同一条命令（r509/r511 两次超时误触）。**反过来也成立：`screencap` 自己也会滞后**（r551 点开索引页后连续两张截图还是设置页，同刻 dump 已是索引页）⇒ 判「现在在哪一页」用 `dumpsys activity | grep topResumedActivity` + **两次间隔 1 秒以上的 dump** 交叉验证，截图只用于看观感。
 - **判「布局是否重叠」要等滑入动画稳定（约 1.2s）再截图**：r511 深色 0.5s 帧抓到 `slideInVertically` 中间态，条正经过胶囊，看着像又叠在一起；1.2s 稳定态才是真相。组件上移后**所有点击坐标要同步平移**（50dp→(764,2358)、90dp→(764,2238)、74dp→(764,2286)），否则撤销点空会留软删。
 - **判「浮层是否遮挡」必须量浮层可见外框、并盘点底部所有固定元素**：r511 只量 144×144 撤销按钮就宣布达标，漏了 `Row.padding(14dp)` + 外层 `Box.padding(16dp)` + `shadow(12dp)`，条体实际底边比按钮低 81px ⇒ 用户报「还是遮挡」。r512 修好胶囊后又半盖「X 张待整理」——因为没把**卡片元数据 / 计数文字 / 胶囊**三者一起列 y 坐标。**先把所有元素 y 范围列成表，再决定浮层落点**；当两个元素之间空隙小于浮层高度时，「调数值塞进空隙」不可能，只能拍板「完整盖住」或「隐藏其一」（r513 用户选完整盖住，74dp 定稿）。
 - **死符号普查要用「全仓 + 词边界正则」计数，别用单文件子串 `count`**：`smoothstep`/`smoothstepFast`、`smootherstep`/`smootherstepFast` 的包含关系会虚增命中，把真死符号判成活跃（r514 自纠）。`AboutScreen` 的 `isNewerVersion`/`fetchLatestRelease` 是 r508 挂账保留的更新检查链路，**不许当死符号清**。
@@ -26,8 +26,13 @@
 - **真机导航一律先 `uiautomator dump` 取实时坐标，别套历史常量**：r515 沿用旧 NAS 瓦片坐标 (220,1700) 打偏进单张图片查看器，用户持续整理后瓦片文字已移到 **(217,1914)**。**量「背后内容透出」必须排除前景文字**：r515 用胶囊区平均相邻像素梯度 4.39→4.42 险些误判「没修好」，实为前景白色「筛选」大字主导高频；改量「只含背后文字带的灰度标准差」才看到 17.96→11.53 / 16.29→9.83（−36~40%）。
 - 真机测试搬走的文件必须 WebDAV MOVE 搬回并核对两处目录列表；测试加的忽略 / 回收记录要清掉。
 
-## 软删与扫描（r482）
-- `softDeleteToRecycleBin` 是**纯记账**（文件不动、MediaStore 不改）。任何查 MediaStore 得出「手机侧有什么」的地方必须摘掉 `RecycleBinManager.loadRecycleBin()` 的 URI（`SyncCoordinator.excludedPhoneUris` + `PhoneMediaSource`，按 **URI** 摘副本，不按 Identity）。
+## OCR 文字搜索（r544 / r551）
+- **只索引截图，判定是文件级**：`relativePath` 含 `screenshot` 或文件名以 `Screenshot` 开头。跟相册无关（截图挪到 Camera 也能搜；Camera 里的实拍/文档照永不索引）。
+- **NAS 没有 OCR**：`indexPending` 只吃 MediaStore 的 `allImages`，NAS 条目只有 URL；NAS 清单页搜索框文案就是「按文件名搜索…」。**搜索永远只在当前相册/清单内**（索引命中 key ∩ 当前条目）。
+- **r551 病根**：`DEFAULT_BUDGET` 原为 40（每进程），5961 张截图要 149 次冷启动、真机只跑到 200 张（3.4%）⇒ 提到 **300**，并加设置页「文字索引」页（`indexAll` 可中断 + 进度 + 清空重建）。护栏钉住「预算 ≥300 不许退回」。
+- 索引库 `ocr_index.db` 是**可重建缓存**，与 NAS 索引/特征缓存分库；清空不影响任何照片。
+
+## 软删与扫描（r482）- `softDeleteToRecycleBin` 是**纯记账**（文件不动、MediaStore 不改）。任何查 MediaStore 得出「手机侧有什么」的地方必须摘掉 `RecycleBinManager.loadRecycleBin()` 的 URI（`SyncCoordinator.excludedPhoneUris` + `PhoneMediaSource`，按 **URI** 摘副本，不按 Identity）。
 
 ## 筛选 / 排序一致性（r361）
 - 新增筛选维度必须同时挂两处 `FilterDock`（`CollectionScreen` 与 `AlbumViewScreen`），共享段放 `FilterDockSheet.kt`；选项由**未筛选**条目生成并 `remember`；数据没有该维度就返回 null 不显示该段。

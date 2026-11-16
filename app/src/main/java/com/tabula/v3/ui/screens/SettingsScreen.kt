@@ -191,6 +191,10 @@ fun SettingsScreen(
     onFluidCloudEnabledChange: (Boolean) -> Unit = {},
     onNavigateToVibrationSound: () -> Unit = {},
     onNavigateToDisplaySettings: () -> Unit = {},
+    // r551：文字索引（截图 OCR）进度与本页入口。
+    onNavigateToOcrIndex: () -> Unit = {},
+    ocrIndexedCount: Int = 0,
+    ocrScreenshotCount: Int = 0,
     onNavigateToLab: () -> Unit = {},
     onNavigateToSupport: () -> Unit = {},
     onNavigateToReminderSettings: () -> Unit = {},
@@ -399,6 +403,27 @@ fun SettingsScreen(
                 
                 Divider(isDarkTheme)
                 
+                // r551：截图文字索引。「搜索框能搜到截图里的文字」这件事的进度与手动入口都在这里——
+                // r544 上线时只有「每进程补 40 张」，实测 5961 张截图只索引到 200 张，用户根本等不到可用。
+                SettingsItem(
+                    icon = Icons.Outlined.TextFormat,
+                    iconTint = Color(0xFF5E5CE6), // Indigo
+                    title = "文字索引",
+                    value = when {
+                        ocrScreenshotCount <= 0 -> "未建立"
+                        ocrIndexedCount >= ocrScreenshotCount -> "$ocrIndexedCount 张 · 已完成"
+                        else -> "$ocrIndexedCount / $ocrScreenshotCount 张"
+                    },
+                    textColor = textColor,
+                    secondaryTextColor = secondaryTextColor,
+                    onClick = {
+                        HapticFeedback.lightTap(context)
+                        onNavigateToOcrIndex()
+                    }
+                )
+
+                Divider(isDarkTheme)
+
                 SettingsItem(
                     icon = Icons.Outlined.Shuffle,
                     iconTint = Color(0xFFBF5AF2), // Purple

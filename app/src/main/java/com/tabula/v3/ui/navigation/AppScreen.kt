@@ -16,6 +16,7 @@ enum class AppScreen {
     ALBUM_VIEW,  // 相册视图
     VIBRATION_SOUND,     // 振动与声音
     DISPLAY_SETTINGS,    // 显示设置
+    OCR_INDEX,           // 文字索引（截图 OCR：进度 / 全量建立 / 清空重建）
     LAB,                 // 实验室
     REMINDER_SETTINGS,   // 提醒设置
     HIDDEN_ALBUMS,       // 隐藏与屏蔽图集管理
@@ -44,7 +45,7 @@ enum class AppScreen {
             DISCLAIMER, ONBOARDING, DECK -> null
             PERSONALIZATION -> ONBOARDING
             RECYCLE_BIN, SETTINGS, ALBUM_VIEW, OTHER_ALBUMS -> DECK
-            ABOUT, SUPPORT, STATISTICS, VIBRATION_SOUND, DISPLAY_SETTINGS, LAB,
+            ABOUT, SUPPORT, STATISTICS, VIBRATION_SOUND, DISPLAY_SETTINGS, OCR_INDEX, LAB,
             REMINDER_SETTINGS, HIDDEN_ALBUMS, PRIVACY_POLICY, TUTORIAL -> SETTINGS
             NAS_SYNC -> SETTINGS
             // 历史报告是从同步页点进去的：背景与返回都回同步页，回设置页会让人以为跳了两级。

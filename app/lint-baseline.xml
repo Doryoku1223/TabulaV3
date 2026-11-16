@@ -162,7 +162,7 @@
         errorLine2="                                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/tabula/v3/ui/screens/SettingsScreen.kt"
-            line="272"
+            line="277"
             column="52"/>
     </issue>
 
@@ -173,7 +173,7 @@
         errorLine2="                                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/tabula/v3/ui/screens/SettingsScreen.kt"
-            line="282"
+            line="287"
             column="47"/>
     </issue>
 
@@ -206,7 +206,7 @@
         errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/liangqing/photos/ui/QuarantineScreen.kt"
-            line="83"
+            line="87"
             column="5"/>
     </issue>
 
@@ -217,7 +217,7 @@
         errorLine2="    ^">
         <location
             file="src/main/java/com/liangqing/photos/ui/QuarantineScreen.kt"
-            line="107"
+            line="111"
             column="5"/>
     </issue>
 
@@ -690,7 +690,7 @@
         errorLine2="                                                                       ~~~~~~~">
         <location
             file="$HOME/Documents/Qoder/2026-10-29/79e8bb2c/gradle/libs.versions.toml"
-            line="56"
+            line="60"
             column="72"/>
     </issue>
 
@@ -701,7 +701,7 @@
         errorLine2="                                                                       ~~~~~~~">
         <location
             file="$HOME/Documents/Qoder/2026-10-29/79e8bb2c/gradle/libs.versions.toml"
-            line="56"
+            line="60"
             column="72"/>
     </issue>
 
@@ -712,7 +712,7 @@
         errorLine2="                                                                       ~~~~~~~">
         <location
             file="$HOME/Documents/Qoder/2026-10-29/79e8bb2c/gradle/libs.versions.toml"
-            line="56"
+            line="60"
             column="72"/>
     </issue>
 
@@ -723,7 +723,7 @@
         errorLine2="                                                                         ~~~~~~~">
         <location
             file="$HOME/Documents/Qoder/2026-10-29/79e8bb2c/gradle/libs.versions.toml"
-            line="69"
+            line="83"
             column="74"/>
     </issue>
 
@@ -734,7 +734,7 @@
         errorLine2="                                                                         ~~~~~~~">
         <location
             file="$HOME/Documents/Qoder/2026-10-29/79e8bb2c/gradle/libs.versions.toml"
-            line="69"
+            line="83"
             column="74"/>
     </issue>
 
@@ -745,7 +745,7 @@
         errorLine2="                                                                         ~~~~~~~">
         <location
             file="$HOME/Documents/Qoder/2026-10-29/79e8bb2c/gradle/libs.versions.toml"
-            line="69"
+            line="83"
             column="74"/>
     </issue>
 
@@ -866,7 +866,7 @@
         errorLine2="    ~~~~~~~~">
         <location
             file="src/main/java/com/tabula/v3/ui/components/CardStack.kt"
-            line="218"
+            line="219"
             column="5"/>
     </issue>
 
@@ -877,7 +877,7 @@
         errorLine2="    ~~~~~~~~">
         <location
             file="src/main/java/com/tabula/v3/ui/components/CardStack.kt"
-            line="1654"
+            line="1655"
             column="5"/>
     </issue>
 
@@ -976,7 +976,7 @@
         errorLine2="                        ~~~~~">
         <location
             file="src/main/java/com/tabula/v3/ui/screens/AlbumViewScreen.kt"
-            line="2165"
+            line="2211"
             column="25"/>
     </issue>
 
@@ -1658,7 +1658,7 @@
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/tabula/v3/ui/screens/SettingsScreen.kt"
-            line="2082"
+            line="2108"
             column="9"/>
     </issue>
 
@@ -1836,167 +1836,13 @@
 
     <issue
         id="AutoboxingStateCreation"
-        message="Prefer `mutableFloatStateOf` instead of `mutableStateOf`"
-        errorLine1="    var pendingZoom by remember { mutableStateOf(1f) }"
-        errorLine2="                                  ~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/tabula/v3/ui/screens/AlbumViewScreen.kt"
-            line="647"
-            column="35"/>
-    </issue>
-
-    <issue
-        id="AutoboxingStateCreation"
-        message="Prefer `mutableLongStateOf` instead of `mutableStateOf`"
-        errorLine1="    var dragStartTime by remember { mutableStateOf(0L) }"
-        errorLine2="                                    ~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/tabula/v3/ui/components/CardStack.kt"
-            line="338"
-            column="37"/>
-    </issue>
-
-    <issue
-        id="AutoboxingStateCreation"
-        message="Prefer `mutableLongStateOf` instead of `mutableStateOf`"
-        errorLine1="    var lastSelectionChangeAt by remember { mutableStateOf(0L) }  // 记录上次切换标签的时间"
-        errorLine2="                                            ~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/tabula/v3/ui/components/CardStack.kt"
-            line="348"
-            column="45"/>
-    </issue>
-
-    <issue
-        id="AutoboxingStateCreation"
-        message="Prefer `mutableLongStateOf` instead of `mutableStateOf`"
-        errorLine1="    var lastIndexUpdateTime by remember { mutableStateOf(0L) }  // 上次索引更新时间（节流用）"
-        errorLine2="                                          ~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/tabula/v3/ui/components/CardStack.kt"
-            line="353"
-            column="43"/>
-    </issue>
-
-    <issue
-        id="AutoboxingStateCreation"
-        message="Prefer `mutableLongStateOf` instead of `mutableStateOf`"
-        errorLine1="    var dragStartTime by remember { mutableStateOf(0L) }"
-        errorLine2="                                    ~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/tabula/v3/ui/components/CardStack.kt"
-            line="1806"
-            column="37"/>
-    </issue>
-
-    <issue
-        id="AutoboxingStateCreation"
-        message="Prefer `mutableLongStateOf` instead of `mutableStateOf`"
-        errorLine1="    var lastSelectionChangeAt by remember { mutableStateOf(0L) }"
-        errorLine2="                                            ~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/tabula/v3/ui/components/CardStack.kt"
-            line="1816"
-            column="45"/>
-    </issue>
-
-    <issue
-        id="AutoboxingStateCreation"
-        message="Prefer `mutableLongStateOf` instead of `mutableStateOf`"
-        errorLine1="    var lastIndexUpdateTime by remember { mutableStateOf(0L) }"
-        errorLine2="                                          ~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/tabula/v3/ui/components/CardStack.kt"
-            line="1821"
-            column="43"/>
-    </issue>
-
-    <issue
-        id="AutoboxingStateCreation"
-        message="Prefer `mutableFloatStateOf` instead of `mutableStateOf`"
-        errorLine1="    var analysisProgress by remember { mutableStateOf(0f) }"
-        errorLine2="                                       ~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/tabula/v3/ui/screens/DeckScreen.kt"
-            line="288"
-            column="40"/>
-    </issue>
-
-    <issue
-        id="AutoboxingStateCreation"
-        message="Prefer `mutableFloatStateOf` instead of `mutableStateOf`"
-        errorLine1="    var dragOffsetX by remember { mutableStateOf(0f) }"
-        errorLine2="                                  ~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/tabula/v3/ui/components/DraggableAlbumsGrid.kt"
-            line="88"
-            column="35"/>
-    </issue>
-
-    <issue
-        id="AutoboxingStateCreation"
-        message="Prefer `mutableFloatStateOf` instead of `mutableStateOf`"
-        errorLine1="    var dragOffsetY by remember { mutableStateOf(0f) }"
-        errorLine2="                                  ~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/tabula/v3/ui/components/DraggableAlbumsGrid.kt"
-            line="89"
-            column="35"/>
-    </issue>
-
-    <issue
-        id="AutoboxingStateCreation"
-        message="Prefer `mutableFloatStateOf` instead of `mutableStateOf`"
-        errorLine1="    val itemWidth = remember { mutableStateOf(0f) }"
-        errorLine2="                               ~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/tabula/v3/ui/components/DraggableAlbumsGrid.kt"
-            line="95"
-            column="32"/>
-    </issue>
-
-    <issue
-        id="AutoboxingStateCreation"
-        message="Prefer `mutableFloatStateOf` instead of `mutableStateOf`"
-        errorLine1="    val itemHeight = remember { mutableStateOf(0f) }"
-        errorLine2="                                ~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/tabula/v3/ui/components/DraggableAlbumsGrid.kt"
-            line="96"
-            column="33"/>
-    </issue>
-
-    <issue
-        id="AutoboxingStateCreation"
         message="Prefer `mutableIntStateOf` instead of `mutableStateOf`"
         errorLine1="            var glassIntensity by remember { mutableStateOf(preferences.liquidGlassIntensity) }"
         errorLine2="                                             ~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/tabula/v3/MainActivity.kt"
-            line="227"
+            line="228"
             column="46"/>
-    </issue>
-
-    <issue
-        id="AutoboxingStateCreation"
-        message="Prefer `mutableIntStateOf` instead of `mutableStateOf`"
-        errorLine1="    var scrollToNasSignal by remember { mutableStateOf(0) }"
-        errorLine2="                                        ~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/tabula/v3/MainActivity.kt"
-            line="465"
-            column="41"/>
-    </issue>
-
-    <issue
-        id="AutoboxingStateCreation"
-        message="Prefer `mutableFloatStateOf` instead of `mutableStateOf`"
-        errorLine1="    var widthPx by remember { mutableStateOf(0f) }"
-        errorLine2="                              ~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/tabula/v3/ui/components/MediaInfoSheet.kt"
-            line="630"
-            column="31"/>
     </issue>
 
     <issue
@@ -2006,7 +1852,7 @@
         errorLine2="                                ~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/liangqing/photos/app/NasSyncViewModel.kt"
-            line="218"
+            line="219"
             column="33"/>
     </issue>
 
@@ -2017,19 +1863,8 @@
         errorLine2="                                  ~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/liangqing/photos/app/NasSyncViewModel.kt"
-            line="358"
+            line="359"
             column="35"/>
-    </issue>
-
-    <issue
-        id="AutoboxingStateCreation"
-        message="Prefer `mutableIntStateOf` instead of `mutableStateOf`"
-        errorLine1="    var phoneOnlyAwaitingConsent: Int by mutableStateOf(0)"
-        errorLine2="                                         ~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/liangqing/photos/app/NasSyncViewModel.kt"
-            line="599"
-            column="42"/>
     </issue>
 
     <issue
@@ -2039,7 +1874,7 @@
         errorLine2="                                        ~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/liangqing/photos/app/NasSyncViewModel.kt"
-            line="670"
+            line="671"
             column="41"/>
     </issue>
 
@@ -2050,7 +1885,7 @@
         errorLine2="                             ~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/liangqing/photos/app/NasSyncViewModel.kt"
-            line="1222"
+            line="1223"
             column="30"/>
     </issue>
 
@@ -2068,89 +1903,12 @@
     <issue
         id="AutoboxingStateCreation"
         message="Prefer `mutableIntStateOf` instead of `mutableStateOf`"
-        errorLine1="    var invalidateTick by mutableStateOf(0)"
-        errorLine2="                          ~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/liangqing/photos/app/QuarantineListCache.kt"
-            line="30"
-            column="27"/>
-    </issue>
-
-    <issue
-        id="AutoboxingStateCreation"
-        message="Prefer `mutableIntStateOf` instead of `mutableStateOf`"
-        errorLine1="    var restoredCount: Int by mutableStateOf(0)"
-        errorLine2="                              ~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/liangqing/photos/app/QuarantineViewModel.kt"
-            line="67"
-            column="31"/>
-    </issue>
-
-    <issue
-        id="AutoboxingStateCreation"
-        message="Prefer `mutableIntStateOf` instead of `mutableStateOf`"
-        errorLine1="    var seenCountShown by remember(seenPhotosCount) { mutableStateOf(seenPhotosCount) }"
-        errorLine2="                                                      ~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/tabula/v3/ui/screens/SettingsScreen.kt"
-            line="213"
-            column="55"/>
-    </issue>
-
-    <issue
-        id="AutoboxingStateCreation"
-        message="Prefer `mutableFloatStateOf` instead of `mutableStateOf`"
-        errorLine1="    var lastHapticValue by remember { mutableStateOf(value) }"
-        errorLine2="                                      ~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/tabula/v3/ui/screens/SettingsScreen.kt"
-            line="2768"
-            column="39"/>
-    </issue>
-
-    <issue
-        id="AutoboxingStateCreation"
-        message="Prefer `mutableIntStateOf` instead of `mutableStateOf`"
-        errorLine1="    var liveTapTick by remember { mutableStateOf(0) }"
-        errorLine2="                                  ~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/tabula/v3/ui/components/SwipeableViewerOverlay.kt"
-            line="1045"
-            column="35"/>
-    </issue>
-
-    <issue
-        id="AutoboxingStateCreation"
-        message="Prefer `mutableIntStateOf` instead of `mutableStateOf`"
         errorLine1="    var livePreparedDurationMs by remember { mutableStateOf(-1) }"
         errorLine2="                                             ~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/tabula/v3/ui/components/SwipeableViewerOverlay.kt"
-            line="1048"
+            line="1053"
             column="46"/>
-    </issue>
-
-    <issue
-        id="AutoboxingStateCreation"
-        message="Prefer `mutableIntStateOf` instead of `mutableStateOf`"
-        errorLine1="    var attempt by remember(entry.key) { mutableStateOf(0) }"
-        errorLine2="                                         ~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/tabula/v3/ui/components/SwipeableViewerOverlay.kt"
-            line="1525"
-            column="42"/>
-    </issue>
-
-    <issue
-        id="AutoboxingStateCreation"
-        message="Prefer `mutableIntStateOf` instead of `mutableStateOf`"
-        errorLine1="    var liveTapTick by remember { mutableStateOf(0) }"
-        errorLine2="                                  ~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/tabula/v3/ui/components/ViewerOverlay.kt"
-            line="216"
-            column="35"/>
     </issue>
 
     <issue
@@ -2160,7 +1918,7 @@
         errorLine2="                                                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/tabula/v3/ui/screens/AlbumViewScreen.kt"
-            line="1020"
+            line="1064"
             column="77"/>
     </issue>
 
@@ -2171,7 +1929,7 @@
         errorLine2="                                                                                                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/tabula/v3/ui/screens/AlbumViewScreen.kt"
-            line="1020"
+            line="1064"
             column="114"/>
     </issue>
 
@@ -2470,7 +2228,7 @@
         errorLine2="                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/tabula/v3/ui/screens/AlbumViewScreen.kt"
-            line="326"
+            line="333"
             column="45"/>
     </issue>
 
@@ -3350,7 +3108,7 @@
         errorLine2="                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/tabula/v3/ui/components/CardStack.kt"
-            line="559"
+            line="560"
             column="30"/>
     </issue>
 
@@ -3361,7 +3119,7 @@
         errorLine2="                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/tabula/v3/ui/components/CardStack.kt"
-            line="627"
+            line="628"
             column="30"/>
     </issue>
 
@@ -3372,7 +3130,7 @@
         errorLine2="                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/tabula/v3/ui/components/CardStack.kt"
-            line="2247"
+            line="2248"
             column="30"/>
     </issue>
 
@@ -3383,7 +3141,7 @@
         errorLine2="                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/tabula/v3/ui/components/CardStack.kt"
-            line="2312"
+            line="2313"
             column="30"/>
     </issue>
 
@@ -3438,7 +3196,7 @@
         errorLine2="                                                                   ~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/liangqing/photos/ui/CollectionPages.kt"
-            line="598"
+            line="614"
             column="68"/>
     </issue>
 
@@ -3449,7 +3207,7 @@
         errorLine2="              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/liangqing/photos/ui/CollectionPages.kt"
-            line="953"
+            line="993"
             column="15"/>
     </issue>
 
@@ -3460,7 +3218,7 @@
         errorLine2="                                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/tabula/v3/ui/components/DraggableAlbumsGrid.kt"
-            line="243"
+            line="244"
             column="38"/>
     </issue>
 
@@ -4021,7 +3779,7 @@
         errorLine2="                                                                                   ~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/liangqing/photos/app/QuarantineViewModel.kt"
-            line="118"
+            line="119"
             column="84"/>
     </issue>
 
@@ -4110,17 +3868,6 @@
         <location
             file="src/main/java/com/tabula/v3/ui/theme/Theme.kt"
             line="186"
-            column="1"/>
-    </issue>
-
-    <issue
-        id="ComposeMultipleContentEmitters"
-        message="Composable functions should only be emitting content into the composition from one source at their top level.&#xA;&#xA;See https://slackhq.github.io/compose-lints/rules/#do-not-emit-multiple-pieces-of-content for more information."
-        errorLine1="/**"
-        errorLine2="^">
-        <location
-            file="src/main/java/com/tabula/v3/ui/screens/AlbumTagManagementScreen.kt"
-            line="602"
             column="1"/>
     </issue>
 
@@ -4219,7 +3966,7 @@
         errorLine2="                   ^">
         <location
             file="src/main/java/com/tabula/v3/ui/screens/AlbumViewScreen.kt"
-            line="187"
+            line="188"
             column="20"/>
     </issue>
 
@@ -4230,7 +3977,7 @@
         errorLine2="                            ^">
         <location
             file="src/main/java/com/tabula/v3/ui/screens/AlbumViewScreen.kt"
-            line="579"
+            line="596"
             column="29"/>
     </issue>
 
@@ -4241,7 +3988,7 @@
         errorLine2="                         ^">
         <location
             file="src/main/java/com/tabula/v3/ui/screens/AlbumViewScreen.kt"
-            line="1651"
+            line="1697"
             column="26"/>
     </issue>
 
@@ -4252,7 +3999,7 @@
         errorLine2="                              ^">
         <location
             file="src/main/java/com/tabula/v3/ui/screens/AlbumViewScreen.kt"
-            line="1923"
+            line="1969"
             column="31"/>
     </issue>
 
@@ -4285,7 +4032,7 @@
         errorLine2="                      ^">
         <location
             file="src/main/java/com/tabula/v3/ui/components/CardStack.kt"
-            line="207"
+            line="208"
             column="23"/>
     </issue>
 
@@ -4296,7 +4043,7 @@
         errorLine2="                             ^">
         <location
             file="src/main/java/com/tabula/v3/ui/components/CardStack.kt"
-            line="1643"
+            line="1644"
             column="30"/>
     </issue>
 
@@ -4324,17 +4071,6 @@
 
     <issue
         id="ComposeParameterOrder"
-        message="    Parameters in a composable function should be ordered following this pattern: params without defaults, modifiers, params with defaults and optionally, a trailing function that might not have a default param.&#xA;    Current params are: [title: String, /** 一行说明：这份清单是怎么来的、能不能动。 */&#xA;subtitle: String, entries: List&lt;CollectionEntry>, emptyText: String, onBack: () -> Unit, /**&#xA; * 打开大图；带被点格子的根坐标矩形，查看器据此做 Genie 入场（与相册页一致）。&#xA; *&#xA; * r486：第三个参数是**当前屏幕上真正显示的顺序**（筛过、排过、分组标题已剔除）。&#xA; * 以前四清单页把未排序的原始清单塞进查看器，于是「点第一格却打开第 1865 张」&#xA; * （真机实证 1865/1880），左右翻页翻的也是另一套顺序 —— 用户报的&#xA; * 「打开图片后手势不对」就是它。查看器必须按这个顺序构造。&#xA; */&#xA;onOpen: (String, com.tabula.v3.ui.components.SourceRect, List&lt;String>) -> Unit, /** 额外的提示块（熔断说明、已忽略恢复等），放在筛选行下面。 */&#xA;notice: (@Composable () -> Unit)? = null, /** r507：常驻操作条（如隔离区「N 项待删除 · 撤销/提交」）——不随「详情 ▾」折叠。 */&#xA;pinnedNotice: (@Composable () -> Unit)? = null, /** 底部批量动作。只在有选中时可用，具体动作由四份清单各自决定。 */&#xA;actions: @Composable androidx.compose.foundation.layout.RowScope.(selectedIds: Set&lt;String>) -> Unit, /** 下拉刷新：给真实的重载（重扫 NAS / 重查 MediaStore）。null = 这页不支持。 */&#xA;onRefresh: (() -> Unit)? = null, refreshing: Boolean = false, thumbnail: @Composable (CollectionEntry, Modifier) -> Unit] but should be [title: String, /** 一行说明：这份清单是怎么来的、能不能动。 */&#xA;subtitle: String, entries: List&lt;CollectionEntry>, emptyText: String, onBack: () -> Unit, /**&#xA; * 打开大图；带被点格子的根坐标矩形，查看器据此做 Genie 入场（与相册页一致）。&#xA; *&#xA; * r486：第三个参数是**当前屏幕上真正显示的顺序**（筛过、排过、分组标题已剔除）。&#xA; * 以前四清单页把未排序的原始清单塞进查看器，于是「点第一格却打开第 1865 张」&#xA; * （真机实证 1865/1880），左右翻页翻的也是另一套顺序 —— 用户报的&#xA; * 「打开图片后手势不对」就是它。查看器必须按这个顺序构造。&#xA; */&#xA;onOpen: (String, com.tabula.v3.ui.components.SourceRect, List&lt;String>) -> Unit, /** 底部批量动作。只在有选中时可用，具体动作由四份清单各自决定。 */&#xA;actions: @Composable androidx.compose.foundation.layout.RowScope.(selectedIds: Set&lt;String>) -> Unit, /** 额外的提示块（熔断说明、已忽略恢复等），放在筛选行下面。 */&#xA;notice: (@Composable () -> Unit)? = null, /** r507：常驻操作条（如隔离区「N 项待删除 · 撤销/提交」）——不随「详情 ▾」折叠。 */&#xA;pinnedNotice: (@Composable () -> Unit)? = null, /** 下拉刷新：给真实的重载（重扫 NAS / 重查 MediaStore）。null = 这页不支持。 */&#xA;onRefresh: (() -> Unit)? = null, refreshing: Boolean = false, thumbnail: @Composable (CollectionEntry, Modifier) -> Unit].&#xA;    See https://slackhq.github.io/compose-lints/rules/#ordering-composable-parameters-properly for more information."
-        errorLine1="fun CollectionScreen("
-        errorLine2="                    ^">
-        <location
-            file="src/main/java/com/liangqing/photos/ui/CollectionScreen.kt"
-            line="314"
-            column="21"/>
-    </issue>
-
-    <issue
-        id="ComposeParameterOrder"
         message="    Parameters in a composable function should be ordered following this pattern: params without defaults, modifiers, params with defaults and optionally, a trailing function that might not have a default param.&#xA;    Current params are: [albums: List&lt;Album>, systemBuckets: List&lt;LocalImageRepository.SystemBucket> = emptyList(), allImages: List&lt;ImageFile>, onCreateAlbum: (String, Long?, String?) -> Unit, onAlbumClick: (Album) -> Unit, onSystemBucketClick: (String) -> Unit = {}, onReorderAlbums: (List&lt;String>) -> Unit = {}, onHideAlbum: ((Album) -> Unit)? = null, onExcludeAlbum: ((Album, Boolean) -> Unit)? = null, isAlbumExcluded: ((Album) -> Boolean)? = null, onSyncClick: () -> Unit = {}, onSettingsClick: () -> Unit = {}, showHiddenAlbums: Boolean = false, onToggleShowHidden: () -> Unit = {}, onNavigateToOtherAlbums: (List&lt;Album>) -> Unit = {}, pendingCleanupCount: Int = 0, onCleanupSourceImages: () -> Unit = {}, nasRows: List&lt;com.liangqing.photos.deck.NasGalleryRow>? = null, onNasRowClick: (com.liangqing.photos.deck.DeckListKind) -> Unit = {}, /** NAS 侧封面加载：路径 → 完整 URL + Basic 头。传 null 时 NAS 封面退回图标占位。 */&#xA;nasUrlFor: ((String) -> String)? = null, nasAuthHeader: (() -> String)? = null, /** >0 时进图库自动滚到「NAS 清单」段（来自「NAS 同步」页的两个图库入口）。 */&#xA;scrollToNasSignal: Int = 0, /** 递增即重读 pinned 集合（偏好层是普通 SharedPreferences，没有变更通知）。 */&#xA;pinnedRefreshKey: Int = 0, /** 图库第一段段头（手机图集）。 */&#xA;phoneSectionTitle: String? = null, /** NAS 清单段头的说明文字（含上次扫描时间）。 */&#xA;nasSyncNote: String? = null, /** NAS 清单段头的手动刷新按钮回调。 */&#xA;onNasRefresh: (() -> Unit)? = null, /**&#xA; * 重读相册列表（图库主页下拉刷新用）。**挂起版**：调用方要等这一轮重读真的收尾，&#xA; * 指示器才有意义（r167 拆开：圈只等相册）。&#xA; */&#xA;onReloadAlbums: (suspend () -> Unit)? = null, /** r456：真 backdrop 玻璃的采样层（牌堆图集区录制层）；null = 手写 Canvas 版。 */&#xA;backdropLayer: androidx.compose.ui.graphics.layer.GraphicsLayer? = null] but should be [albums: List&lt;Album>, allImages: List&lt;ImageFile>, onCreateAlbum: (String, Long?, String?) -> Unit, onAlbumClick: (Album) -> Unit, systemBuckets: List&lt;LocalImageRepository.SystemBucket> = emptyList(), onSystemBucketClick: (String) -> Unit = {}, onReorderAlbums: (List&lt;String>) -> Unit = {}, onHideAlbum: ((Album) -> Unit)? = null, onExcludeAlbum: ((Album, Boolean) -> Unit)? = null, isAlbumExcluded: ((Album) -> Boolean)? = null, onSyncClick: () -> Unit = {}, onSettingsClick: () -> Unit = {}, showHiddenAlbums: Boolean = false, onToggleShowHidden: () -> Unit = {}, onNavigateToOtherAlbums: (List&lt;Album>) -> Unit = {}, pendingCleanupCount: Int = 0, onCleanupSourceImages: () -> Unit = {}, nasRows: List&lt;com.liangqing.photos.deck.NasGalleryRow>? = null, onNasRowClick: (com.liangqing.photos.deck.DeckListKind) -> Unit = {}, /** NAS 侧封面加载：路径 → 完整 URL + Basic 头。传 null 时 NAS 封面退回图标占位。 */&#xA;nasUrlFor: ((String) -> String)? = null, nasAuthHeader: (() -> String)? = null, /** >0 时进图库自动滚到「NAS 清单」段（来自「NAS 同步」页的两个图库入口）。 */&#xA;scrollToNasSignal: Int = 0, /** 递增即重读 pinned 集合（偏好层是普通 SharedPreferences，没有变更通知）。 */&#xA;pinnedRefreshKey: Int = 0, /** 图库第一段段头（手机图集）。 */&#xA;phoneSectionTitle: String? = null, /** NAS 清单段头的说明文字（含上次扫描时间）。 */&#xA;nasSyncNote: String? = null, /** NAS 清单段头的手动刷新按钮回调。 */&#xA;onNasRefresh: (() -> Unit)? = null, /**&#xA; * 重读相册列表（图库主页下拉刷新用）。**挂起版**：调用方要等这一轮重读真的收尾，&#xA; * 指示器才有意义（r167 拆开：圈只等相册）。&#xA; */&#xA;onReloadAlbums: (suspend () -> Unit)? = null, /** r456：真 backdrop 玻璃的采样层（牌堆图集区录制层）；null = 手写 Canvas 版。 */&#xA;backdropLayer: androidx.compose.ui.graphics.layer.GraphicsLayer? = null].&#xA;    See https://slackhq.github.io/compose-lints/rules/#ordering-composable-parameters-properly for more information."
         errorLine1="internal fun AlbumsGridContent("
         errorLine2="                              ^">
@@ -4351,7 +4087,7 @@
         errorLine2="              ^">
         <location
             file="src/main/java/com/tabula/v3/ui/screens/DeckScreen.kt"
-            line="119"
+            line="120"
             column="15"/>
     </issue>
 
@@ -4362,7 +4098,7 @@
         errorLine2="                       ^">
         <location
             file="src/main/java/com/tabula/v3/ui/screens/DeckScreen.kt"
-            line="1877"
+            line="1889"
             column="24"/>
     </issue>
 
@@ -4450,7 +4186,7 @@
         errorLine2="                ^">
         <location
             file="src/main/java/com/liangqing/photos/ui/MediaBrowser.kt"
-            line="106"
+            line="113"
             column="17"/>
     </issue>
 
@@ -4505,18 +4241,18 @@
         errorLine2="                          ^">
         <location
             file="src/main/java/com/tabula/v3/ui/screens/RecycleBinScreen.kt"
-            line="776"
+            line="780"
             column="27"/>
     </issue>
 
     <issue
         id="ComposeParameterOrder"
-        message="Parameters in a composable function should be ordered following this pattern: params without defaults, modifiers, params with defaults and optionally, a trailing function that might not have a default param.&#xA;Current params are: [preferences: AppPreferences, imageCount: Int, trashCount: Int, albumCount: Int = 0, onThemeChange: (ThemeMode) -> Unit, onBatchSizeChange: (Int) -> Unit, onTopBarModeChange: (TopBarDisplayMode) -> Unit, showHdrBadges: Boolean, showMotionBadges: Boolean, playMotionSound: Boolean, motionSoundVolume: Int, hapticEnabled: Boolean, hapticStrength: Int, swipeHapticsEnabled: Boolean, onShowHdrBadgesChange: (Boolean) -> Unit, onShowMotionBadgesChange: (Boolean) -> Unit, onPlayMotionSoundChange: (Boolean) -> Unit, onMotionSoundVolumeChange: (Int) -> Unit, onHapticEnabledChange: (Boolean) -> Unit, onHapticStrengthChange: (Int) -> Unit, onSwipeHapticsEnabledChange: (Boolean) -> Unit, onNavigateToAbout: () -> Unit, onNavigateBack: () -> Unit, onNavigateToStatistics: () -> Unit = {}, onNavigateToAlbums: () -> Unit = {}, onRecommendModeChange: () -> Unit = {}, fluidCloudEnabled: Boolean = false, onFluidCloudEnabledChange: (Boolean) -> Unit = {}, onNavigateToVibrationSound: () -> Unit = {}, onNavigateToDisplaySettings: () -> Unit = {}, onNavigateToLab: () -> Unit = {}, onNavigateToSupport: () -> Unit = {}, onNavigateToReminderSettings: () -> Unit = {}, excludedAlbumCount: Int = 0, hiddenAlbumCount: Int = 0, onNavigateToHiddenAlbums: () -> Unit = {}, onNavigateToNasSync: () -> Unit = {}, onNavigateToPrivacyPolicy: () -> Unit = {}, onNavigateToTutorial: () -> Unit = {}, onNavigateToOnboarding: () -> Unit = {}, seenPhotosCount: Int = 0, onResetSeenPhotos: () -> Unit = {}, scrollState: ScrollState? = null  // 外部传入的滚动状态，用于保持导航返回时的位置] but should be [preferences: AppPreferences, imageCount: Int, trashCount: Int, onThemeChange: (ThemeMode) -> Unit, onBatchSizeChange: (Int) -> Unit, onTopBarModeChange: (TopBarDisplayMode) -> Unit, showHdrBadges: Boolean, showMotionBadges: Boolean, playMotionSound: Boolean, motionSoundVolume: Int, hapticEnabled: Boolean, hapticStrength: Int, swipeHapticsEnabled: Boolean, onShowHdrBadgesChange: (Boolean) -> Unit, onShowMotionBadgesChange: (Boolean) -> Unit, onPlayMotionSoundChange: (Boolean) -> Unit, onMotionSoundVolumeChange: (Int) -> Unit, onHapticEnabledChange: (Boolean) -> Unit, onHapticStrengthChange: (Int) -> Unit, onSwipeHapticsEnabledChange: (Boolean) -> Unit, onNavigateToAbout: () -> Unit, onNavigateBack: () -> Unit, albumCount: Int = 0, onNavigateToStatistics: () -> Unit = {}, onNavigateToAlbums: () -> Unit = {}, onRecommendModeChange: () -> Unit = {}, fluidCloudEnabled: Boolean = false, onFluidCloudEnabledChange: (Boolean) -> Unit = {}, onNavigateToVibrationSound: () -> Unit = {}, onNavigateToDisplaySettings: () -> Unit = {}, onNavigateToLab: () -> Unit = {}, onNavigateToSupport: () -> Unit = {}, onNavigateToReminderSettings: () -> Unit = {}, excludedAlbumCount: Int = 0, hiddenAlbumCount: Int = 0, onNavigateToHiddenAlbums: () -> Unit = {}, onNavigateToNasSync: () -> Unit = {}, onNavigateToPrivacyPolicy: () -> Unit = {}, onNavigateToTutorial: () -> Unit = {}, onNavigateToOnboarding: () -> Unit = {}, seenPhotosCount: Int = 0, onResetSeenPhotos: () -> Unit = {}, scrollState: ScrollState? = null  // 外部传入的滚动状态，用于保持导航返回时的位置].&#xA;See https://slackhq.github.io/compose-lints/rules/#ordering-composable-parameters-properly for more information."
+        message="Parameters in a composable function should be ordered following this pattern: params without defaults, modifiers, params with defaults and optionally, a trailing function that might not have a default param.&#xA;Current params are: [preferences: AppPreferences, imageCount: Int, trashCount: Int, albumCount: Int = 0, onThemeChange: (ThemeMode) -> Unit, onBatchSizeChange: (Int) -> Unit, onTopBarModeChange: (TopBarDisplayMode) -> Unit, showHdrBadges: Boolean, showMotionBadges: Boolean, playMotionSound: Boolean, motionSoundVolume: Int, hapticEnabled: Boolean, hapticStrength: Int, swipeHapticsEnabled: Boolean, onShowHdrBadgesChange: (Boolean) -> Unit, onShowMotionBadgesChange: (Boolean) -> Unit, onPlayMotionSoundChange: (Boolean) -> Unit, onMotionSoundVolumeChange: (Int) -> Unit, onHapticEnabledChange: (Boolean) -> Unit, onHapticStrengthChange: (Int) -> Unit, onSwipeHapticsEnabledChange: (Boolean) -> Unit, onNavigateToAbout: () -> Unit, onNavigateBack: () -> Unit, onNavigateToStatistics: () -> Unit = {}, onNavigateToAlbums: () -> Unit = {}, onRecommendModeChange: () -> Unit = {}, fluidCloudEnabled: Boolean = false, onFluidCloudEnabledChange: (Boolean) -> Unit = {}, onNavigateToVibrationSound: () -> Unit = {}, onNavigateToDisplaySettings: () -> Unit = {}, onNavigateToOcrIndex: () -> Unit = {}, ocrIndexedCount: Int = 0, ocrScreenshotCount: Int = 0, onNavigateToLab: () -> Unit = {}, onNavigateToSupport: () -> Unit = {}, onNavigateToReminderSettings: () -> Unit = {}, excludedAlbumCount: Int = 0, hiddenAlbumCount: Int = 0, onNavigateToHiddenAlbums: () -> Unit = {}, onNavigateToNasSync: () -> Unit = {}, onNavigateToPrivacyPolicy: () -> Unit = {}, onNavigateToTutorial: () -> Unit = {}, onNavigateToOnboarding: () -> Unit = {}, seenPhotosCount: Int = 0, onResetSeenPhotos: () -> Unit = {}, scrollState: ScrollState? = null  // 外部传入的滚动状态，用于保持导航返回时的位置] but should be [preferences: AppPreferences, imageCount: Int, trashCount: Int, onThemeChange: (ThemeMode) -> Unit, onBatchSizeChange: (Int) -> Unit, onTopBarModeChange: (TopBarDisplayMode) -> Unit, showHdrBadges: Boolean, showMotionBadges: Boolean, playMotionSound: Boolean, motionSoundVolume: Int, hapticEnabled: Boolean, hapticStrength: Int, swipeHapticsEnabled: Boolean, onShowHdrBadgesChange: (Boolean) -> Unit, onShowMotionBadgesChange: (Boolean) -> Unit, onPlayMotionSoundChange: (Boolean) -> Unit, onMotionSoundVolumeChange: (Int) -> Unit, onHapticEnabledChange: (Boolean) -> Unit, onHapticStrengthChange: (Int) -> Unit, onSwipeHapticsEnabledChange: (Boolean) -> Unit, onNavigateToAbout: () -> Unit, onNavigateBack: () -> Unit, albumCount: Int = 0, onNavigateToStatistics: () -> Unit = {}, onNavigateToAlbums: () -> Unit = {}, onRecommendModeChange: () -> Unit = {}, fluidCloudEnabled: Boolean = false, onFluidCloudEnabledChange: (Boolean) -> Unit = {}, onNavigateToVibrationSound: () -> Unit = {}, onNavigateToDisplaySettings: () -> Unit = {}, onNavigateToOcrIndex: () -> Unit = {}, ocrIndexedCount: Int = 0, ocrScreenshotCount: Int = 0, onNavigateToLab: () -> Unit = {}, onNavigateToSupport: () -> Unit = {}, onNavigateToReminderSettings: () -> Unit = {}, excludedAlbumCount: Int = 0, hiddenAlbumCount: Int = 0, onNavigateToHiddenAlbums: () -> Unit = {}, onNavigateToNasSync: () -> Unit = {}, onNavigateToPrivacyPolicy: () -> Unit = {}, onNavigateToTutorial: () -> Unit = {}, onNavigateToOnboarding: () -> Unit = {}, seenPhotosCount: Int = 0, onResetSeenPhotos: () -> Unit = {}, scrollState: ScrollState? = null  // 外部传入的滚动状态，用于保持导航返回时的位置].&#xA;See https://slackhq.github.io/compose-lints/rules/#ordering-composable-parameters-properly for more information."
         errorLine1="fun SettingsScreen("
         errorLine2="                  ^">
         <location
             file="src/main/java/com/tabula/v3/ui/screens/SettingsScreen.kt"
-            line="162"
+            line="163"
             column="19"/>
     </issue>
 
@@ -4527,7 +4263,7 @@
         errorLine2="                             ^">
         <location
             file="src/main/java/com/tabula/v3/ui/screens/SettingsScreen.kt"
-            line="2829"
+            line="2856"
             column="30"/>
     </issue>
 
@@ -4538,7 +4274,7 @@
         errorLine2="                        ^">
         <location
             file="src/main/java/com/tabula/v3/ui/screens/SettingsScreen.kt"
-            line="2930"
+            line="2957"
             column="25"/>
     </issue>
 
@@ -4549,7 +4285,7 @@
         errorLine2="                                 ^">
         <location
             file="src/main/java/com/tabula/v3/ui/screens/SettingsScreen.kt"
-            line="3222"
+            line="3249"
             column="34"/>
     </issue>
 
@@ -4571,7 +4307,7 @@
         errorLine2="                            ^">
         <location
             file="src/main/java/com/tabula/v3/ui/components/SwipeableViewerOverlay.kt"
-            line="1506"
+            line="1511"
             column="29"/>
     </issue>
 
@@ -4791,7 +4527,7 @@
         errorLine2="            ~~~~~~~~~~~">
         <location
             file="src/main/java/com/tabula/v3/ui/screens/AlbumViewScreen.kt"
-            line="188"
+            line="189"
             column="13"/>
     </issue>
 
@@ -4802,7 +4538,7 @@
         errorLine2="               ~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/tabula/v3/ui/screens/AlbumViewScreen.kt"
-            line="189"
+            line="190"
             column="16"/>
     </issue>
 
@@ -4813,7 +4549,7 @@
         errorLine2="                  ~~~~~~~~~~~">
         <location
             file="src/main/java/com/tabula/v3/ui/screens/AlbumViewScreen.kt"
-            line="211"
+            line="212"
             column="19"/>
     </issue>
 
@@ -4824,7 +4560,7 @@
         errorLine2="            ~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/tabula/v3/ui/screens/AlbumViewScreen.kt"
-            line="581"
+            line="598"
             column="13"/>
     </issue>
 
@@ -4835,7 +4571,7 @@
         errorLine2="            ~~~~~~~~~~~">
         <location
             file="src/main/java/com/tabula/v3/ui/screens/AlbumViewScreen.kt"
-            line="595"
+            line="612"
             column="13"/>
     </issue>
 
@@ -4846,7 +4582,7 @@
         errorLine2="               ~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/tabula/v3/ui/screens/AlbumViewScreen.kt"
-            line="596"
+            line="613"
             column="16"/>
     </issue>
 
@@ -4857,7 +4593,7 @@
         errorLine2="            ~~~~~~~~~~~">
         <location
             file="src/main/java/com/tabula/v3/ui/screens/AlbumViewScreen.kt"
-            line="1924"
+            line="1970"
             column="13"/>
     </issue>
 
@@ -4868,7 +4604,7 @@
         errorLine2="               ~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/tabula/v3/ui/screens/AlbumViewScreen.kt"
-            line="1925"
+            line="1971"
             column="16"/>
     </issue>
 
@@ -4879,7 +4615,7 @@
         errorLine2="            ~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/tabula/v3/ui/components/CardStack.kt"
-            line="208"
+            line="209"
             column="13"/>
     </issue>
 
@@ -4890,7 +4626,7 @@
         errorLine2="            ~~~~~~~~~~~">
         <location
             file="src/main/java/com/tabula/v3/ui/components/CardStack.kt"
-            line="230"
+            line="231"
             column="13"/>
     </issue>
 
@@ -4901,7 +4637,7 @@
         errorLine2="                  ~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/tabula/v3/ui/components/CardStack.kt"
-            line="237"
+            line="238"
             column="19"/>
     </issue>
 
@@ -4912,7 +4648,7 @@
         errorLine2="            ~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/tabula/v3/ui/components/CardStack.kt"
-            line="1644"
+            line="1645"
             column="13"/>
     </issue>
 
@@ -4923,7 +4659,7 @@
         errorLine2="            ~~~~~~~~~~~">
         <location
             file="src/main/java/com/tabula/v3/ui/components/CardStack.kt"
-            line="1659"
+            line="1660"
             column="13"/>
     </issue>
 
@@ -4934,7 +4670,7 @@
         errorLine2="                  ~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/tabula/v3/ui/components/CardStack.kt"
-            line="1664"
+            line="1665"
             column="19"/>
     </issue>
 
@@ -5022,7 +4758,7 @@
         errorLine2="               ~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/tabula/v3/ui/components/CategorizedAlbumsView.kt"
-            line="1364"
+            line="1368"
             column="16"/>
     </issue>
 
@@ -5033,7 +4769,7 @@
         errorLine2="            ~~~~~~~~~~~">
         <location
             file="src/main/java/com/tabula/v3/ui/components/CategorizedAlbumsView.kt"
-            line="1456"
+            line="1460"
             column="13"/>
     </issue>
 
@@ -5044,7 +4780,7 @@
         errorLine2="               ~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/tabula/v3/ui/components/CategorizedAlbumsView.kt"
-            line="1457"
+            line="1461"
             column="16"/>
     </issue>
 
@@ -5055,7 +4791,7 @@
         errorLine2="              ~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/tabula/v3/ui/components/CategorizedAlbumsView.kt"
-            line="1458"
+            line="1462"
             column="15"/>
     </issue>
 
@@ -5066,7 +4802,7 @@
         errorLine2="                 ~~~~~~~~~~~">
         <location
             file="src/main/java/com/tabula/v3/ui/components/CategorizedAlbumsView.kt"
-            line="1463"
+            line="1467"
             column="18"/>
     </issue>
 
@@ -5077,7 +4813,7 @@
         errorLine2="            ~~~~~~~~~~~">
         <location
             file="src/main/java/com/tabula/v3/ui/components/CategorizedAlbumsView.kt"
-            line="1944"
+            line="1948"
             column="13"/>
     </issue>
 
@@ -5088,7 +4824,7 @@
         errorLine2="              ~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/tabula/v3/ui/components/CategorizedAlbumsView.kt"
-            line="1945"
+            line="1949"
             column="15"/>
     </issue>
 
@@ -5099,7 +4835,7 @@
         errorLine2="                 ~~~~~~~~~~~">
         <location
             file="src/main/java/com/tabula/v3/ui/components/CategorizedAlbumsView.kt"
-            line="1949"
+            line="1953"
             column="18"/>
     </issue>
 
@@ -5110,7 +4846,7 @@
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/liangqing/photos/ui/CollectionPages.kt"
-            line="378"
+            line="390"
             column="13"/>
     </issue>
 
@@ -5121,7 +4857,7 @@
         errorLine2="                  ~~~~~~~~~~~">
         <location
             file="src/main/java/com/liangqing/photos/ui/CollectionPages.kt"
-            line="385"
+            line="397"
             column="19"/>
     </issue>
 
@@ -5132,7 +4868,7 @@
         errorLine2="             ~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/liangqing/photos/ui/CollectionScreen.kt"
-            line="318"
+            line="357"
             column="14"/>
     </issue>
 
@@ -5187,7 +4923,7 @@
         errorLine2="               ~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/tabula/v3/ui/screens/DeckScreen.kt"
-            line="120"
+            line="121"
             column="16"/>
     </issue>
 
@@ -5198,7 +4934,7 @@
         errorLine2="                         ~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/tabula/v3/ui/screens/DeckScreen.kt"
-            line="121"
+            line="122"
             column="26"/>
     </issue>
 
@@ -5209,7 +4945,7 @@
         errorLine2="                       ~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/tabula/v3/ui/screens/DeckScreen.kt"
-            line="160"
+            line="161"
             column="24"/>
     </issue>
 
@@ -5220,7 +4956,7 @@
         errorLine2="            ~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/tabula/v3/ui/screens/DeckScreen.kt"
-            line="1878"
+            line="1890"
             column="13"/>
     </issue>
 
@@ -5231,7 +4967,7 @@
         errorLine2="            ~~~~~~~~~~~">
         <location
             file="src/main/java/com/tabula/v3/ui/screens/DeckScreen.kt"
-            line="1883"
+            line="1895"
             column="13"/>
     </issue>
 
@@ -5286,7 +5022,7 @@
         errorLine2="            ~~~~~~~~~~~">
         <location
             file="src/main/java/com/tabula/v3/ui/components/DraggableAlbumsGrid.kt"
-            line="72"
+            line="73"
             column="13"/>
     </issue>
 
@@ -5297,7 +5033,7 @@
         errorLine2="               ~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/tabula/v3/ui/components/DraggableAlbumsGrid.kt"
-            line="73"
+            line="74"
             column="16"/>
     </issue>
 
@@ -5418,7 +5154,7 @@
         errorLine2="           ~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/liangqing/photos/ui/MediaBrowser.kt"
-            line="107"
+            line="114"
             column="12"/>
     </issue>
 
@@ -5429,7 +5165,7 @@
         errorLine2="              ~~~~~~~~~~~">
         <location
             file="src/main/java/com/liangqing/photos/ui/MediaBrowser.kt"
-            line="109"
+            line="116"
             column="15"/>
     </issue>
 
@@ -5440,7 +5176,7 @@
         errorLine2="            ~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/tabula/v3/ui/components/MonthDrilldownPicker.kt"
-            line="122"
+            line="124"
             column="13"/>
     </issue>
 
@@ -5451,7 +5187,7 @@
         errorLine2="             ~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/tabula/v3/ui/components/MonthDrilldownPicker.kt"
-            line="124"
+            line="126"
             column="14"/>
     </issue>
 
@@ -5462,7 +5198,7 @@
         errorLine2="          ~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/tabula/v3/ui/components/MonthDrilldownPicker.kt"
-            line="454"
+            line="456"
             column="11"/>
     </issue>
 
@@ -5473,7 +5209,7 @@
         errorLine2="             ~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/tabula/v3/ui/components/MonthDrilldownPicker.kt"
-            line="460"
+            line="462"
             column="14"/>
     </issue>
 
@@ -5528,8 +5264,19 @@
         errorLine2="           ~~~~~~~~~~~~">
         <location
             file="src/main/java/com/liangqing/photos/ui/NasSyncScreen.kt"
-            line="1597"
+            line="1603"
             column="12"/>
+    </issue>
+
+    <issue
+        id="ComposeUnstableCollections"
+        message="The Compose Compiler cannot infer the stability of a parameter if a List&lt;ImageFile> is used in it, even if the item type is stable.&#xA;You should use Kotlinx Immutable Collections instead: `images: ImmutableList&lt;ImageFile>` or create an `@Immutable` wrapper for this class: `@Immutable data class ImagesList(val items: List&lt;ImageFile>)`&#xA;See https://slackhq.github.io/compose-lints/rules/#avoid-using-unstable-collections for more information."
+        errorLine1="    images: List&lt;ImageFile>,"
+        errorLine2="            ~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/com/tabula/v3/ui/screens/OcrIndexScreen.kt"
+            line="71"
+            column="13"/>
     </issue>
 
     <issue
@@ -5572,7 +5319,7 @@
         errorLine2="            ~~~~~~~~~~~~">
         <location
             file="src/main/java/com/tabula/v3/ui/screens/RecycleBinScreen.kt"
-            line="781"
+            line="785"
             column="13"/>
     </issue>
 
@@ -5605,8 +5352,19 @@
         errorLine2="               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="build.gradle.kts"
-            line="74"
+            line="110"
             column="16"/>
+    </issue>
+
+    <issue
+        id="UseTomlInstead"
+        message="Use version catalog instead"
+        errorLine1="    detektPlugins(&quot;io.nlopez.compose.rules:detekt:0.4.28&quot;)"
+        errorLine2="                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="build.gradle.kts"
+            line="179"
+            column="19"/>
     </issue>
 
     <issue

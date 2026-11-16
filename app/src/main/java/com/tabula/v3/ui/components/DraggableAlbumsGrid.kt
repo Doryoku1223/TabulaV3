@@ -98,15 +98,15 @@ fun DraggableAlbumsGrid(
     
     // 计算拖拽目标位置
     fun getTargetIndex(currentIndex: Int, offsetX: Float, offsetY: Float): Int {
-        if (itemWidth.value <= 0 || itemHeight.value <= 0) return currentIndex
+        if (itemWidth.floatValue <= 0 || itemHeight.floatValue <= 0) return currentIndex
         
         val columnsPerRow = 2
         val currentRow = currentIndex / columnsPerRow
         val currentCol = currentIndex % columnsPerRow
         
         // 计算水平和垂直方向的格子偏移
-        val colOffset = (offsetX / itemWidth.value).roundToInt()
-        val rowOffset = (offsetY / itemHeight.value).roundToInt()
+        val colOffset = (offsetX / itemWidth.floatValue).roundToInt()
+        val rowOffset = (offsetY / itemHeight.floatValue).roundToInt()
         
         val newCol = (currentCol + colOffset).coerceIn(0, columnsPerRow - 1)
         val newRow = (currentRow + rowOffset).coerceIn(0, (orderedAlbums.size - 1) / columnsPerRow)
@@ -151,9 +151,9 @@ fun DraggableAlbumsGrid(
                         }
                     }
                     .onGloballyPositioned { coordinates ->
-                        if (itemWidth.value == 0f) {
-                            itemWidth.value = coordinates.size.width.toFloat()
-                            itemHeight.value = coordinates.size.height.toFloat()
+                        if (itemWidth.floatValue == 0f) {
+                            itemWidth.floatValue = coordinates.size.width.toFloat()
+                            itemHeight.floatValue = coordinates.size.height.toFloat()
                         }
                     }
                     .pointerInput(album.id) {
@@ -198,8 +198,8 @@ fun DraggableAlbumsGrid(
                                     
                                     // 重置偏移（相对于新位置）
                                     HapticFeedback.lightTap(context)
-                                    dragOffsetX -= (targetIndex % 2 - currentIndex % 2) * itemWidth.value
-                                    dragOffsetY -= (targetIndex / 2 - currentIndex / 2) * itemHeight.value
+                                    dragOffsetX -= (targetIndex % 2 - currentIndex % 2) * itemWidth.floatValue
+                                    dragOffsetY -= (targetIndex / 2 - currentIndex / 2) * itemHeight.floatValue
                                 }
                             }
                         )

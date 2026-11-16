@@ -86,6 +86,7 @@ import com.tabula.v3.ui.screens.SupportScreen
 import com.tabula.v3.ui.screens.VibrationSoundScreen
 import com.tabula.v3.ui.screens.LabScreen
 import com.tabula.v3.ui.screens.DisplaySettingsScreen
+import com.tabula.v3.ui.screens.OcrIndexScreen
 import com.tabula.v3.ui.screens.ReminderSettingsScreen
 import com.tabula.v3.ui.screens.StatisticsScreen
 import com.tabula.v3.ui.screens.AlbumViewScreen
@@ -469,10 +470,25 @@ fun TabulaApp(
     // ========== 媒体数据状态 ==========
     // 照片与视频混在同一个池子里 —— MediaStore 两张表的 _ID 各自自增，同号必然撞车，
     // 所以池内一律用 ImageFile.key（URI）辨认条目，绝不按裸 id 匹配。
-    var allImages by remember { mutableStateOf<List<ImageFile>>(emptyList()) }
-    // 用于主界面卡片整理的媒体列表（排除已归类到 Tabula 图集的照片；视频不属于图集，全量进池）
+    var allImages by remember { mutableStateOf<List<ImageFile>>(emptyList()) }    // 用于主界面卡片整理的媒体列表（排除已归类到 Tabula 图集的照片；视频不属于图集，全量进池）
     var imagesForSorting by remember { mutableStateOf<List<ImageFile>>(emptyList()) }
     var deletedImages by remember { mutableStateOf<List<ImageFile>>(emptyList()) }
+
+    // r551：截图文字索引的进度（设置页「文字索引」条目显示「已索引 X / Y 张」）。
+    // 分母由 allImages 算（只截图），分子每次进设置页从库里重读 —— OCR 页跑完返回时会刷新。
+    val ocrScreenshotCount = remember(allImages) {
+        com.liangqing.photos.ocr.OcrIndexer.screenshotCount(allImages)
+    }
+    var ocrIndexedCount by remember { mutableIntStateOf(0) }
+    LaunchedEffect(currentScreen) {
+        if (currentScreen == AppScreen.SETTINGS) {
+            ocrIndexedCount = withContext(Dispatchers.IO) {
+                runCatching {
+                    com.liangqing.photos.ocr.OcrIndexRepository.of(context).indexedCount()
+                }.getOrDefault(0)
+            }
+        }
+    }
 
     // r232：软删后的一行撤销条；null = 没有待撤销的动作。
     var undoableSoftDelete by remember { mutableStateOf<List<ImageFile>?>(null) }
@@ -1506,6 +1522,9 @@ fun TabulaApp(
             },
             onNavigateToVibrationSound = { currentScreen = AppScreen.VIBRATION_SOUND },
             onNavigateToDisplaySettings = { currentScreen = AppScreen.DISPLAY_SETTINGS },
+            onNavigateToOcrIndex = { currentScreen = AppScreen.OCR_INDEX },
+            ocrIndexedCount = ocrIndexedCount,
+            ocrScreenshotCount = ocrScreenshotCount,
             onNavigateToLab = { currentScreen = AppScreen.LAB },
             onNavigateToSupport = { currentScreen = AppScreen.SUPPORT },
             onNavigateToReminderSettings = { currentScreen = AppScreen.REMINDER_SETTINGS },
@@ -1741,6 +1760,21 @@ fun TabulaApp(
             onRequestLocationPermission = {
                 (context as? MainActivity)?.requestMediaLocationPermission()
             },
+            onNavigateBack = { currentScreen = AppScreen.SETTINGS }
+        )
+    }
+
+    // r551：文字索引页（截图 OCR 的进度 / 全量建立 / 清空重建）。
+    // images 直接传 allImages：页面只读它算总数、以及在 indexAll 里筛候选，不复制列表。
+    val ocrIndexContent: @Composable () -> Unit = {
+        val isDark = LocalIsDarkTheme.current
+        OcrIndexScreen(
+            backgroundColor = LqColor.background(isDark),
+            cardColor = com.tabula.v3.ui.components.lqCardColor(isDark),
+            textColor = LqColor.primaryText(isDark),
+            secondaryTextColor = LqColor.secondaryText(),
+            accentColor = LqColor.AccentBlue,
+            images = allImages,
             onNavigateBack = { currentScreen = AppScreen.SETTINGS }
         )
     }
@@ -2079,6 +2113,7 @@ fun TabulaApp(
         AppScreen.OTHER_ALBUMS -> deckContent to otherAlbumsContent
         AppScreen.VIBRATION_SOUND -> settingsContent to vibrationSoundContent
         AppScreen.DISPLAY_SETTINGS -> settingsContent to displaySettingsContent
+        AppScreen.OCR_INDEX -> settingsContent to ocrIndexContent
         AppScreen.LAB -> settingsContent to labContent
         AppScreen.REMINDER_SETTINGS -> settingsContent to reminderSettingsContent
         AppScreen.HIDDEN_ALBUMS -> settingsContent to hiddenAlbumsContent
