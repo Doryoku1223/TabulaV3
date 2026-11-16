@@ -40,9 +40,24 @@ object OcrIndexer {
      */
     const val DEFAULT_BUDGET = 300
 
-    /** 这批里有多少张「待索引」（不含视频、不含已索引）。设置页显示总量用。 */
-    fun pendingCount(images: List<ImageFile>, indexedKeys: Set<String>): Int =
-        images.count { !it.isVideo && it.key !in indexedKeys }
+    /**
+     * 这批里有多少张「待索引」（不含视频；已索引且文件没变过的才算已索引）。
+     *
+     * r557：判定从「key 在不在库里」升级为「key 在库里 **且** 文件大小没变」——
+     * 照片被编辑/替换后 size 会变，旧索引里的文字已经不是这张图上的字了，必须重跑。
+     */
+    fun pendingCount(images: List<ImageFile>, indexedSizes: Map<String, Long>): Int =
+        images.count { !it.isVideo && indexedSizes[it.key] != it.size }
+
+    /**
+     * 清理的准入线（r557）：少于这么多张可索引照片时，一律不做清理。
+     *
+     * 为什么要有这条：清理的语义是「图库里没有的都算删了」，一旦调用方给的是**子集**
+     * （相册页只传当前相册）或列表还没加载完，就会把整库索引删空。调用方本来就要显式传
+     * `pruneMissing = true` 才清，这条阈值是第二道保险（真机冷启动实测 allImages 是整体
+     * 赋值、一次到位，但没有代码保证将来不会改成逐条追加）。
+     */
+    const val PRUNE_MIN_TOTAL = 100
 
     /** 这批里一共有多少张可索引的图片（分母，不含视频）。 */
     fun indexableCount(images: List<ImageFile>): Int = images.count { !it.isVideo }
@@ -59,8 +74,14 @@ object OcrIndexer {
         images: List<ImageFile>,
         budget: Int = DEFAULT_BUDGET,
         repository: OcrIndexRepository = OcrIndexRepository.of(context),
-        onProgress: (done: Int, total: Int) -> Unit = { _, _ -> }
-    ): Int = run(context, images, budget, repository, onProgress)
+        onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
+        /**
+         * 是否顺便清理「图库已经没有的照片」的索引行。
+         * **只有传完整图库的调用方才可以置 true**（MainActivity 冷启动那份）；
+         * 相册页传的是当前相册的子集，必须保持 false，否则会把别的相册索引删光。
+         */
+        pruneMissing: Boolean = false
+    ): Int = run(context, images, budget, repository, onProgress, pruneMissing)
 
     /**
      * 一次性把所有待索引图片跑完（设置页「建立文字索引」用）。
@@ -73,14 +94,15 @@ object OcrIndexer {
         images: List<ImageFile>,
         repository: OcrIndexRepository = OcrIndexRepository.of(context),
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> }
-    ): Int = run(context, images, Int.MAX_VALUE, repository, onProgress)
+    ): Int = run(context, images, Int.MAX_VALUE, repository, onProgress, pruneMissing = true)
 
     private suspend fun run(
         context: Context,
         images: List<ImageFile>,
         budget: Int,
         repository: OcrIndexRepository,
-        onProgress: (done: Int, total: Int) -> Unit
+        onProgress: (done: Int, total: Int) -> Unit,
+        pruneMissing: Boolean
     ): Int = withContext(Dispatchers.IO) {
         if (budget <= 0) return@withContext 0
         // r555：除视频外全部参与，**最近的先建**（拍摄时间倒序，读不到拍摄时间退回修改时间）。
@@ -90,8 +112,18 @@ object OcrIndexer {
             .sortedByDescending { it.dateTaken ?: it.dateModified }
         if (candidates.isEmpty()) return@withContext 0
 
-        val indexed = repository.indexedKeys()
-        val pending = candidates.filter { it.key !in indexed }.take(budget)
+        // r557：删掉已不在图库里的索引行（第二道保险：少于 PRUNE_MIN_TOTAL 张时不动手，
+        // 防止「列表还没加载完」被当成「用户把照片删光了」）。
+        if (pruneMissing && candidates.size >= PRUNE_MIN_TOTAL) {
+            val present = candidates.mapTo(HashSet(candidates.size)) { it.key }
+            runCatching { repository.pruneMissing(present) }
+                .onSuccess { removed -> if (removed > 0) Log.i(TAG, "清理已删照片的索引 $removed 条") }
+                .onFailure { Log.w(TAG, "清理索引失败：${it.message}") }
+        }
+
+        // r557：文件大小变了（照片被编辑/替换/重新保存）也要重跑，否则搜到的是旧文字。
+        val indexedSizes = repository.indexedSizes()
+        val pending = candidates.filter { indexedSizes[it.key] != it.size }.take(budget)
         if (pending.isEmpty()) return@withContext 0
 
         val recognizer = TextRecognition.getClient(ChineseTextRecognizerOptions.Builder().build())

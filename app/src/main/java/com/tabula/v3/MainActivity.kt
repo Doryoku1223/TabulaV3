@@ -507,7 +507,15 @@ fun TabulaApp(
     LaunchedEffect(allImages) {
         if (!ocrIndexKicked && allImages.isNotEmpty()) {
             ocrIndexKicked = true
-            runCatching { com.liangqing.photos.ocr.OcrIndexer.indexPending(context, allImages) }
+            // r557：这里传的是**完整图库**，允许顺手清理「已删照片」的索引行；
+            // 相册页传的是子集，绝不能带 pruneMissing。
+            runCatching {
+                com.liangqing.photos.ocr.OcrIndexer.indexPending(
+                    context = context,
+                    images = allImages,
+                    pruneMissing = true
+                )
+            }
         }
     }
 

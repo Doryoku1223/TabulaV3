@@ -119,9 +119,68 @@ class OcrSearchTest {
             video(3, "VID_20261116.mp4")
         )
         assertEquals("分母 = 除视频外的全部照片", 2, OcrIndexer.indexableCount(images))
-        assertEquals("已索引的要扣掉", 1, OcrIndexer.pendingCount(images, setOf(images[0].key)))
-        assertEquals("全索引完就不能再有待办", 0, OcrIndexer.pendingCount(images, images.map { it.key }.toSet()))
-        assertEquals("视频不参与", 0, OcrIndexer.pendingCount(listOf(images[2]), emptySet()))
+        assertEquals(
+            "已索引的要扣掉",
+            1,
+            OcrIndexer.pendingCount(images, mapOf(images[0].key to images[0].size))
+        )
+        assertEquals(
+            "全索引完就不能再有待办",
+            0,
+            OcrIndexer.pendingCount(images, images.associate { it.key to it.size })
+        )
+        assertEquals("视频不参与", 0, OcrIndexer.pendingCount(listOf(images[2]), emptyMap()))
+    }
+
+    // ---- ⑤ r557：索引跟着图库变化自己维护 ----
+
+    @Test
+    fun editedPhotoBecomesPendingAgain() {
+        val photo = image(1, "IMG_1.jpg")
+        // 索引时记的是 100 字节，照片后来被编辑成 200 字节 ⇒ 必须重跑，否则搜到的是旧文字
+        assertEquals(0, OcrIndexer.pendingCount(listOf(photo), mapOf(photo.key to 100L)))
+        assertEquals(1, OcrIndexer.pendingCount(listOf(photo), mapOf(photo.key to 200L)))
+    }
+
+    @Test
+    fun pruneDropsOnlyKeysMissingFromLibrary() = runBlocking {
+        val repo = OcrIndexRepository.forTest(ApplicationProvider.getApplicationContext())
+        repo.save("k1", "订单号", 10L)
+        repo.save("k2", "会议纪要", 10L)
+        repo.save("k3", "发票", 10L)
+
+        val removed = repo.pruneMissing(setOf("k1", "k3"))
+
+        assertEquals("只删图库里已经没了的 k2", 1, removed)
+        assertEquals(setOf("k1", "k3"), repo.indexedKeys())
+        assertEquals("再跑一次没有可删的", 0, repo.pruneMissing(setOf("k1", "k3")))
+    }
+
+    @Test
+    fun pruneChunksBeyondSqliteVariableLimit() = runBlocking {
+        val repo = OcrIndexRepository.forTest(ApplicationProvider.getApplicationContext())
+        val total = 1_234
+        repeat(total) { repo.save("k$it", "文字", 10L) }
+
+        // 全不在图库里 ⇒ 1200+ 条要分批删（SQLite 绑定变量上限 999，一次 IN 会抛异常）
+        assertEquals(total, repo.pruneMissing(emptySet()))
+        assertEquals(0, repo.indexedCount())
+    }
+
+    @Test
+    fun onlyFullLibraryCallerIsAllowedToPrune() {
+        val mainSrc = listOf(
+            java.io.File("src/main/java/com/tabula/v3/MainActivity.kt"),
+            java.io.File("app/src/main/java/com/tabula/v3/MainActivity.kt")
+        ).first { it.isFile }.readText()
+        assertTrue("冷启动那份传的是完整图库，必须开清理", mainSrc.contains("pruneMissing = true"))
+
+        // 相册页传的是当前相册的子集：一旦带上 pruneMissing，会把别的相册索引全删光
+        val albumSrc = listOf(
+            java.io.File("src/main/java/com/tabula/v3/ui/screens/AlbumViewScreen.kt"),
+            java.io.File("app/src/main/java/com/tabula/v3/ui/screens/AlbumViewScreen.kt")
+        ).first { it.isFile }.readText()
+        assertFalse("相册页不许清理索引（传的是子集）", albumSrc.contains("pruneMissing"))
     }
 
     @Test

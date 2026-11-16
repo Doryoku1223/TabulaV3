@@ -35,6 +35,10 @@ interface OcrTextDao {
     @Query("SELECT key FROM ocr_text")
     suspend fun indexedKeys(): List<String>
 
+    /** r557：key + 当时文件大小。文件被编辑/替换后大小变了，就该重跑 OCR。 */
+    @Query("SELECT key, sizeBytes FROM ocr_text")
+    suspend fun indexedSizes(): List<OcrIndexEntry>
+
     @Query("SELECT COUNT(*) FROM ocr_text")
     suspend fun count(): Int
 
@@ -54,9 +58,19 @@ interface OcrTextDao {
     @Query("DELETE FROM ocr_text WHERE key = :key")
     suspend fun delete(key: String)
 
+    /** r557：批量删（调用方必须自己分块，SQLite 绑定变量上限 999）。 */
+    @Query("DELETE FROM ocr_text WHERE key IN (:keys)")
+    suspend fun deleteKeys(keys: List<String>)
+
     @Query("DELETE FROM ocr_text")
     suspend fun clear()
 }
+
+/** r557：索引行的 key 与当时文件大小（清理 / 失效判定用）。 */
+data class OcrIndexEntry(
+    val key: String,
+    val sizeBytes: Long
+)
 
 @Database(entities = [OcrTextRow::class], version = 1, exportSchema = false)
 abstract class OcrDatabase : RoomDatabase() {
@@ -102,7 +116,29 @@ class OcrIndexRepository private constructor(private val dao: OcrTextDao) {
 
     suspend fun indexedKeys(): Set<String> = dao.indexedKeys().toHashSet()
 
+    /** r557：key → 索引时的文件字节数。比对 size 就知道照片有没有被编辑/替换过。 */
+    suspend fun indexedSizes(): Map<String, Long> =
+        dao.indexedSizes().associate { it.key to it.sizeBytes }
+
+    /**
+     * r557：删掉「库里还有、但图库已经没了」的索引行（删照片 / 清理后留下的废弃行）。
+     *
+     * 分批删：SQLite 一条语句的绑定变量上限是 999，全量一次性 IN 会直接抛异常。
+     * 调用方必须先确认 [presentKeys] 是**完整图库**，否则会把没加载出来的相册当成删光。
+     *
+     * @return 实际删除的条数
+     */
+    suspend fun pruneMissing(presentKeys: Set<String>): Int {
+        val stale = dao.indexedKeys().filterNot { it in presentKeys }
+        if (stale.isEmpty()) return 0
+        stale.chunked(PRUNE_CHUNK).forEach { dao.deleteKeys(it) }
+        return stale.size
+    }
+
     companion object {
+        /** SQLite 绑定变量上限 999，留余量取 500。 */
+        private const val PRUNE_CHUNK = 500
+
         @Volatile
         private var instance: OcrIndexRepository? = null
 
