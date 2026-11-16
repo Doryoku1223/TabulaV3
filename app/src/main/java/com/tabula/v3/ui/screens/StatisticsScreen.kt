@@ -715,17 +715,20 @@ private fun StorageOpportunityCard(
         )
         GlassDivider(isDarkTheme = isDarkTheme, startPadding = 0.dp)
 
-        // r570：NAS 隔离区待处置条数——「整理量」口径的第一处余量（见卡底口径注）。
-        OpportunityRow(
-            icon = Icons.Outlined.Archive,
-            iconTint = accentColor,
-            title = "NAS 隔离区",
-            hint = "$quarantineCount 项待你处置",
-            trailing = { TextButton(onClick = onOpenQuarantine) { Text("去隔离区") } },
-            textColor = textColor,
-            secondaryTextColor = secondaryTextColor
-        )
-        GlassDivider(isDarkTheme = isDarkTheme, startPadding = 0.dp)
+        // r570/r571：NAS 隔离区待处置条数——「整理量」口径的第一处余量（见卡底口径注）。
+        // 条数 ≤0 时不渲染：NAS 没开（或已清空）的用户看到「0 项」是噪音，与图库行为一致。
+        if (quarantineCount > 0) {
+            OpportunityRow(
+                icon = Icons.Outlined.Archive,
+                iconTint = accentColor,
+                title = "NAS 隔离区",
+                hint = "$quarantineCount 项待你处置",
+                trailing = { TextButton(onClick = onOpenQuarantine) { Text("去隔离区") } },
+                textColor = textColor,
+                secondaryTextColor = secondaryTextColor
+            )
+            GlassDivider(isDarkTheme = isDarkTheme, startPadding = 0.dp)
+        }
 
         OpportunityRow(
             icon = Icons.Outlined.Collections,
