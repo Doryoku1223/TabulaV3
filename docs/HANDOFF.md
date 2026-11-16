@@ -10,13 +10,13 @@
 
 | 项 | 值 |
 |---|---|
-| 版本 | **419 / 0.55.71-liangqing**（aapt2 实测） |
-| HEAD | `bd889c0`（r565 收藏刀一）+ docs；下轮 `git log -1` 现取 |
+| 版本 | **420 / 0.55.72-liangqing**（aapt2 实测） |
+| HEAD | `6d7739e`（r566 收藏刀二）+ docs；下轮 `git log -1` 现取 |
 | GATE | 全绿：`testDebugUnitTest` + `assembleDebug` + `:app:detekt`（baseline 127，只拦新增）+ `lintDebug` **0 Error**——r560/r561/r562 各轮改动后均复跑绿（r561 中途红一次 ComposableParamOrder，已销账） |
 | dex 红线 | PASS，最高 **232** `AlbumViewScreenKt`；`DeckScreenKt` 218、`CollectionScreenKt` 220（上限 255） |
-| 出货包 | `两清-r562-月份容量统计-0.55.70.apk`；r558/415、r560/416、r561/417 已被取代 |
-| 真机 | **装机挂起（416–419 四轮改动）**：真机 23:1x 掉线，待装机目视=①搜索页空态文案 ②整理范围图集行「N 张 · 约 X MB/GB」③月份 Tab 年行/月格容量 ④查看器底部心形收藏（点变实心+重进还在）。r558 场景搜索在 415 上已实测通过 |
-| 用户手机 | 现装 **415**（419 待装）；历史 397 → 403 → 404 → 406 → 410 → 412 → 415 |
+| 出货包 | `两清-r566-收藏浏览页-0.55.72.apk`；r558/415、r560–r565 已被取代 |
+| 真机 | **装机挂起（416–420 五轮改动）**：真机 23:1x 掉线，待装机目视=①搜索页空态文案 ②整理范围图集行占用 ③月份 Tab 年/月容量 ④查看器心形收藏 ⑤收藏页（设置→收藏→宫格→点开→取消收藏列表同步）。r558 场景搜索在 415 上已实测通过 |
+| 用户手机 | 现装 **415**（420 待装）；历史 397 → 403 → 404 → 406 → 410 → 412 → 415 |
 | 包体积 | **126MB**（r557 是 99MB）：+26.7MB 全是 ML Kit 图像标签的 native 库（x86_64 22.67MB + arm64 21.04MB）与模型 2.9MB。砍 x86_64 可省 22.7MB，但模拟器（lq_emu.py）就跑不了 |
 | 真机数据 | 手机照片 **27681 张**（不含视频，22 个图集）：Camera 17817 / Screenshots 5958 / WeiXin 2280 / DCIM 675 / WeixinWork 461 / Pictures 143 / MiShare 97 / 知乎 87。**索引进度（23:0x 真机页面读数）**：文字 **8950 / 27681（32%）**、场景 **2985 / 27681（11%）** —— 两个都没跑完，见第三节 P0 |
 | 识别速度 | 文字 OCR 约 **40 张/秒**（全量 12–30 分钟）；场景标签 **7.5 张/秒**（全量 **约 55 分钟**，比 OCR 慢 5 倍，因为瓶颈在 ML Kit 推理不在解码） |
@@ -27,7 +27,7 @@
 |---|---|---|
 | **r560**：场景召回边界要不要写进 UI | **写**（已实施，文案 ×2：空查询+无结果空态） | 队列原话「无结果=空白」会让用户以为功能坏了；400 类粗粒度+60+ 中文映射的边界一句话交代，成本一行文案零逻辑改动。晨检看搜索页空态两段文字 |
 | 原 P0「相册内搜索文字优先」 | **无需再做**——核实 r558 已做（AlbumViewScreen:583 三档排序与 PhotoSearchRanking 同口径，用户已拍板） | 夜班侦察时发现队列条目已被 workbuddy 消化 |
-| 对标调研结论 | 本 App 已覆盖查重/清理/NAS/搜索主干；**存储占用分析两刀已做**（r561 图集行占用 + r562 月份下钻年/月容量，MonthDrillAggTest 3 条护栏）；**收藏夹刀一已做**（r565：查看器心形+AppPreferences.favoriteImageIds+FavoritePrefsTest 3 条；**刀二=收藏浏览入口**，下一轮）；剩余候选：**去年今天回忆条**（改动中）。 | 对标来源：FossifyOrg/Gallery、google-photos-alternative topic、find-duplicate-photos topic |
+| 对标调研结论 | 本 App 已覆盖查重/清理/NAS/搜索主干；**存储占用分析两刀已做**（r561 图集行占用 + r562 月份下钻年/月容量，MonthDrillAggTest 3 条护栏）；**收藏夹两刀收官**（r565 查看器心形+FavoritePrefsTest 3 条 + r566 收藏浏览页：设置→收藏→宫格→查看器，数据=getAllMedia∩favoriteImageIds 不受清理池排除影响）；剩余候选：**去年今天回忆条**（改动中）。 | 对标来源：FossifyOrg/Gallery、google-photos-alternative topic、find-duplicate-photos topic |
 | **r561**：GATE 中途红一次（ComposableParamOrder） | **修正后复跑全绿，无带红 commit** | displaySizeBytes 带默认值插在无默认参中间——compose-rules 报错；挪到 onClick 前（trailing lambda 教训的正用例）。规则照旧生效：红=停链条不 commit |
 | **r564**：夜班 diff 自查（7bde2ab..4b6af2f 四轮） | **代码全干净，1 个观感观察项** | ①月格「N 张 · 约 X」首行变长，Micro 字号下可能换行溢出格子（真机目视确认；兜底方案=月格容量改短格式或 maxLines）②sizeByBucket/scope 依赖链经 scopedImages 传递安全③MonthDrillAggTest 断言复核无误 |
 | **r564**：收藏夹可行性侦察 | **可行，分两刀** | 持久化走 AppPreferences（StringSet，用户手选量级小不怕 putStringSet 慢的坑——那是指几千条清理记录的场景）；切换按钮挂 SwipeableViewerOverlay 既有 `actions` 底部动作槽（回收站还原/彻底删除同款，签名已有 opt-in 模式先例）；浏览入口最后做。r565=持久化+查看器心形+单测；r566=收藏浏览入口 |
