@@ -113,6 +113,7 @@ import android.widget.Toast
 import com.tabula.v3.ui.components.isBackdropLiquidGlassSupported
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
@@ -514,27 +515,40 @@ fun TabulaApp(
     // r544：文字索引——冷启动后每进程补一批（默认 300 张），不阻塞界面。
     // 图集页进入时也会补一次（那边有 context 和当前图集），这里保证「没进过图集也能用搜索」。
     var ocrIndexKicked by remember { mutableStateOf(false) }
-    LaunchedEffect(allImages) {
-        if (!ocrIndexKicked && allImages.isNotEmpty()) {
-            ocrIndexKicked = true
-            // r557：这里传的是**完整图库**，允许顺手清理「已删照片」的索引行；
-            // 相册页传的是子集，绝不能带 pruneMissing。
-            runCatching {
+    // r584（用户报障）：原来冷启动只跑一批（预算 300）就 ocrIndexKicked=true 永不再续——
+    // 全量 2.7 万张永远追不完，用户只能进索引页手动点。改为**续跑循环**：每轮 OCR 300+
+    // 场景 200，轮间歇 5 秒让路 CPU/电量，直到两类都追平或 App 退出（协程随 MainActivity
+    // 作用域取消，离开设置页不影响——索引本来就不在设置页里跑）。
+    // r584：循环挂 Unit 生命周期（不随 allImages 重启——池子每次重读都会把上一轮
+    // indexPending 取消，永远跑不完一批）。池子经 rememberUpdatedState 喂最新值。
+    val latestAllImages by androidx.compose.runtime.rememberUpdatedState(allImages)
+    LaunchedEffect(Unit) {
+        // 冷启动首帧池子还空：等装载完成再进（轮询比重启 effect 便宜且不丢 ocrIndexKicked）
+        while (allImages.isEmpty() && isActive) kotlinx.coroutines.delay(1_000)
+        if (ocrIndexKicked) return@LaunchedEffect
+        ocrIndexKicked = true
+        while (isActive) {
+            val ocrDone = runCatching {
                 com.liangqing.photos.ocr.OcrIndexer.indexPending(
                     context = context,
-                    images = allImages,
+                    images = latestAllImages,
                     pruneMissing = true
                 )
-            }
-            // r558：场景标签同样顺手补一批（预算 200，比文字索引更省，图像推理更耗电）。
-            // 放在 OCR 之后串行跑：两个 ML Kit 识别器同时开会抢 CPU，真机上会明显发热。
-            runCatching {
+            }.onFailure { android.util.Log.w("LqOcr", "index round fail: " + it.message) }
+                .getOrDefault(0)
+            val visionDone = runCatching {
                 com.liangqing.photos.vision.VisionIndexer.indexPending(
                     context = context,
-                    images = allImages,
+                    images = latestAllImages,
                     pruneMissing = true
                 )
-            }
+            }.onFailure { android.util.Log.w("LqVision", "index round fail: " + it.message) }
+                .getOrDefault(0)
+            // 两条预算都没吃满 = 两类都追平，收工
+            if (ocrDone < com.liangqing.photos.ocr.OcrIndexer.DEFAULT_BUDGET &&
+                visionDone < com.liangqing.photos.vision.VisionIndexer.DEFAULT_BUDGET
+            ) break
+            kotlinx.coroutines.delay(5_000)
         }
     }
 

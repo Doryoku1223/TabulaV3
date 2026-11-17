@@ -415,12 +415,15 @@ fun SettingsScreen(
                     icon = Icons.Outlined.TextFormat,
                     iconTint = Color(0xFF5E5CE6), // Indigo
                     title = "本地索引",
+                    // r584（用户报障）：长文案（文字 a/b · 场景 c/d）在 360dp 宽行里把标题挤没了
+                    // —— 改百分比短格式，两段并排不超行。
                     value = when {
                         ocrIndexableCount <= 0 && visionIndexableCount <= 0 -> "未建立"
                         ocrIndexedCount >= ocrIndexableCount &&
                             visionIndexedCount >= visionIndexableCount &&
-                            ocrIndexableCount > 0 -> "文字 $ocrIndexedCount · 场景 $visionIndexedCount 张 · 已完成"
-                        else -> "文字 $ocrIndexedCount / $ocrIndexableCount · 场景 $visionIndexedCount / $visionIndexableCount"
+                            ocrIndexableCount > 0 -> "文字 · 场景 已完成"
+                        else -> "文字 ${ocrIndexedCount * 100 / ocrIndexableCount.coerceAtLeast(1)}%" +
+                            " · 场景 ${visionIndexedCount * 100 / visionIndexableCount.coerceAtLeast(1)}%"
                     },
                     textColor = textColor,
                     secondaryTextColor = secondaryTextColor,
