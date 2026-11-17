@@ -10,7 +10,7 @@
 
 | 项 | 值 |
 |---|---|
-| 版本 | **431 / 0.55.83-liangqing**（aapt2 实测） |
+| 版本 | **431 / 0.55.83-liangqing**（aapt2 实测）——r586 收藏瓦片改位**已回滚未出货**（见 1.6） |
 | HEAD | `9be60ba`（r585 分割线统一）+ docs；下轮 `git log -1` 现取 |
 | GATE | 全绿：`testDebugUnitTest` + `assembleDebug` + `:app:detekt`（baseline 127，只拦新增）+ `lintDebug` **0 Error**——r560/r561/r562 各轮改动后均复跑绿（r561 中途红一次 ComposableParamOrder，已销账） |
 | dex 红线 | PASS，最高 **224** `DeckScreenKt.DeckScreen`（寄存器三刀后；余量 31）；`AlbumContentView` 217、`DuplicateListScreen` 199、`CollectionScreen` 184、`AlbumsGridContent` 162（上限 255） |
@@ -20,6 +20,37 @@
 | 包体积 | **126MB**（r557 是 99MB）：+26.7MB 全是 ML Kit 图像标签的 native 库（x86_64 22.67MB + arm64 21.04MB）与模型 2.9MB。砍 x86_64 可省 22.7MB，但模拟器（lq_emu.py）就跑不了 |
 | 真机数据 | 手机照片 **27681 张**（不含视频，22 个图集）：Camera 17817 / Screenshots 5958 / WeiXin 2280 / DCIM 675 / WeixinWork 461 / Pictures 143 / MiShare 97 / 知乎 87。**索引进度（23:0x 真机页面读数）**：文字 **8950 / 27681（32%）**、场景 **2985 / 27681（11%）** —— 两个都没跑完，见第三节 P0 |
 | 识别速度 | 文字 OCR 约 **40 张/秒**（全量 12–30 分钟）；场景标签 **7.5 张/秒**（全量 **约 55 分钟**，比 OCR 慢 5 倍，因为瓶颈在 ML Kit 推理不在解码） |
+
+### 1.6、⚠️ 未完成：r586 收藏瓦片「位置不好看」改到一半（已回滚，勿直接续改）
+
+**用户诉求**：收藏瓦片孤零零占一行（图集网格最后一行 + NAS 段之间），观感差，要优化。
+
+**已查明根因（重要，别重走弯路）**：`CategorizedAlbumsView` 的手机图集段有**两个互斥分支**：
+- `hideHeaders == true`（图库主页走这条）⇒ **`DraggableAlbumsGridInternal`**（r1536 起，自绘行列 +
+  拖拽重排，逐行 `for (colIndex in 0 until columnsPerRow)` + `orderedAlbums[albumIndex]`）
+- `hideHeaders == false` ⇒ `SimpleAlbumsGridInternal`（r2024 起，普通 FlowRow）
+
+**上一手的错误**：把收藏瓦片追加进了 `SimpleAlbumsGridInternal` 的 FlowRow（还删了原来的
+独立 item）——但图库主页走的是 Draggable 分支，结果**收藏瓦片整个消失**（模拟器目视实锤）。
+已 `git checkout` 全量回滚，431/0.55.83 是干净基线，工作区干净。
+
+**正确改法（建议下一手照此做）**：
+1. `DraggableAlbumsGridInternal` 加参数 `favoritesAlbum: Album?`、`favoritesCover: ImageFile?`、
+   `onFavoritesClick: () -> Unit`；
+2. 在该函数的行渲染里，把 `orderedAlbums` 末尾接一个虚拟项（**不改 orderedAlbums 本身**——
+   拖拽重排的索引计算全基于它，塞进去会污染 getTargetIndex/calculateDisplacement）：
+   做法=渲染时判断 `albumIndex == orderedAlbums.size` 就画收藏卡（不可拖、不可多选），
+   同时把行数/最大索引算上 `+1`（`totalGridItems`、`maxGridIndex` 两处）；
+3. `SimpleAlbumsGridInternal` 同步加（保持两分支视觉一致，虽然主页走不到）；
+4. 收藏瓦片**不建议**改成横幅卡——用户原话是「位置不好看」，要求仍是「和其他相册瓦片同款」，
+   只是别孤行。若 Draggable 分支改造风险高，次优解=把独立 item 从「NAS 段之前」移到
+   「手机图集段之前（memories 卡之后）」，观感上也说得过去，且零拖拽风险——**可先用这个方案
+   出货，再评估**。
+
+**另一个更省事的候选（推荐先试）**：收藏瓦片现有独立 item 位置改为紧跟 `other_albums_card`
+之后（现在就是），问题其实是「它上面有 16dp 分隔且瓦片只有 1 个、右边空两格」。可以给它
+`padding(top = 8.dp)` 收紧与上方网格的间距 + 单独一行左对齐（现在已是），观感多半就够——
+先真机看一眼再决定要不要动 Draggable。
 
 ### 1.35、⚠️ 晨检第一件事：真机补装 430
 
@@ -52,6 +83,7 @@
 | **r573**：去年今天回忆条三次评估后搁置 | **建议真机验收后再定** | 三种入口都不理想：图库页顶=DeckGalleryGrid+DeckScreen 寄存器风险（218/232/255 上限）；收藏页区块=语义错位；统计页=不属于整理口径。数据侧纯函数很薄，**入口位置是产品拍板**——晨检时可顺口定夺 |
 | **r572**：夜班二段自查（r565–r571 收藏+统计线） | **全干净** | ①Overlay diff：opt-in 心形与分享同门槛（本地张+非视频）、showBottomRow 拆 val ②pager `rememberPagerState` remember 语义=state.copy 不重置页位，取消收藏非空路径无跳页 ③收藏页 stale id 决策=不过度自清（allMedia 加载失败/扫描滞后时误删收藏的风险 > 停留 prefs 的无害冗余，display 过滤已兜住） |
 | **r577**：收藏迁图库+设置页入口整合（用户拍板，模拟器全链实锤 ✓） | **落地** | 收藏离开设置页回归相册本体：图库瓦片（手机图集最后，AppAlbumCard 同款+实时计数）→ AlbumViewScreen 虚拟相册（FAVORITES_ALBUM_ID 特判，宫格/查看器/搜索/Dock 全共用）→ favoriteIds 变化即重读+取消收藏即时剔除；设置页文字索引+场景识别合一「本地索引」；FavoritesScreen/FAVORITES 路由全删。附带真修 CategorizedAlbumsView 参数顺序（baseline 失配暴露既存违规）。晨检：图库最后看收藏瓦片/相册页/取消即时剔除+设置页本地索引单入口 |
+| **r586**：收藏瓦片位置优化（用户报障） | **未完成，已回滚** | 孤行瓦片要并进网格——但图库主页走 DraggableAlbumsGridInternal（不是 FlowRow 分支），上一手改错分支导致瓦片消失，已 git checkout 回滚。正确改法与三个候选方案见 1.6。基线 431/0.55.83 干净 |
 | **r585**：本地索引页三条分割线统一（用户报障「之前也提过」） | **模拟器目视 ✓** | 页内两条 GlassCardDivider（16dp 卡内线）+场景识别节一条 Divider（52dp 图标款）混用——52dp 那条是从设置页带来的口径，本页卡片内无图标行 ⇒ 贴边线不齐。修=换 GlassCardDivider，三线同口径（设置页自身 52dp 不动，那边有图标行）。⚠️ 口径规则：Divider(52dp)=「图标+文字」行用；GlassCardDivider(16dp)=卡片内容线用，别跨页混带。晨检：本地索引页三条横线左右对齐 |
 | **r584**：本地索引两条修复（用户报障） | **模拟器实锤 ✓** | ①设置行 value 长文案把「本地索引」标题挤出行——改百分比短格式「文字 28% · 场景 0%」（标题完整可见实锤）；②冷启动索引只跑一批 300 永不续——改 LaunchedEffect(Unit) 续跑循环（每轮 OCR 300+场景 200、间歇 5 秒，追平收工；挂 Unit 生命周期，离开设置页不影响；池子 rememberUpdatedState 喂最新值——原挂 allImages 随重读重启 effect 把上一轮取消）。模拟器：制造 pending→冷启动自动补 34 张回满 ✓；全满时一轮即收工不空转 ✓。晨检：设置行标题+装 430 后冷启动看索引进度自动涨 |
 | **r583**：去年今天 0 命中破案修复（用户报障） | **normalizeMillis 闸 + memoriesCount 0→107 真机实锤** | 破案链：MediaStore datetaken 本来就是毫秒（27676/27682 条）→ repo millisOrNull 再 ×1000 → 全部爆成 58846 年（调试日志 sample 实锤）→ 月/日过滤永远不中。修复=memoriesOf 比较/排序键都过 normalizeMillis（r186 机制 >2101 → ÷1000）+回归测试。⚠️ 教训：删调试日志时 python 切段匹配到 `.size,` 的 98 行范围误切 navArgs 参数段——删段必须 diff 确认；修复后 compileDebugKotlin 全绿才过 GATE。真机 427 memoriesCount=107+图库顶卡出现+相册页 107 张宫格 ✓；终版 428=同代码去调试日志已 ship（息屏断连待补装） |
