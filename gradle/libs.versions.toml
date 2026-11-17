@@ -17,6 +17,8 @@ ksp = "2.3.0"
 work = "2.9.1"
 # r543：JVM 截图回归（Robolectric NATIVE 渲染），只进测试，不进 APK
 roborazzi = "1.32.2"
+# r588：ComposablePreviewScanner——扫 @Preview 自动生成截图回归参数，只进测试
+composablePreviewScanner = "0.10.0"
 # r544：截图文字搜索（中文 OCR，bundled 模型不依赖 GMS）
 mlkitTextChinese = "16.0.1"
 mlkitImageLabeling = "17.0.9"
@@ -64,6 +66,7 @@ androidx-media = { group = "androidx.media", name = "media", version = "1.7.0" }
 roborazzi = { group = "io.github.takahirom.roborazzi", name = "roborazzi", version.ref = "roborazzi" }
 roborazzi-compose = { group = "io.github.takahirom.roborazzi", name = "roborazzi-compose", version.ref = "roborazzi" }
 roborazzi-junit-rule = { group = "io.github.takahirom.roborazzi", name = "roborazzi-junit-rule", version.ref = "roborazzi" }
+composable-preview-scanner = { group = "io.github.sergio-sastre.ComposablePreviewScanner", name = "android", version.ref = "composablePreviewScanner" }
 androidx-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
 androidx-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-manifest" }
 

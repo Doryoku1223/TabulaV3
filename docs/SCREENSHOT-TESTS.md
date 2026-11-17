@@ -27,11 +27,14 @@
 # 录制（生成/覆盖基准图）
 ./gradlew :app:recordRoborazziDebug
 
-# 对比（CI/出货前；差异图落在 build/outputs/roborazzi/compare/）
+# 对比（差异图落在 build/outputs/roborazzi/；⚠️ 缺 golden 时静默绿，r588 实测）
 ./gradlew :app:compareRoborazziDebug
 
-# 只跑某一个
-./gradlew :app:recordRoborazziDebug --tests "*ScreenshotSmokeTest*"
+# 回归门禁（缺图红 + 像素漂移红，r588 负向探针实测；出货前跑这个）
+./gradlew :app:verifyRoborazziDebug
+
+# 只跑某一个：--tests 过滤实测失效（No tests found for given includes，r588），全量跑约 1m40s
+./gradlew :app:recordRoborazziDebug
 ```
 
 ⚠️ **普通 `testDebugUnitTest` 不会录制也不会对比**（Roborazzi 只在上面两个任务里生效），
@@ -70,3 +73,30 @@ class SettingsScreenshotTest {
 - 字体度量与真机有细微差异（Robolectric 用宿主字体渲染），所以**别做「文字精确到像素」的断言**，
   只做「整页结构/颜色块/徽标位置」级别的回归。
 - 首次跑会下载 Robolectric 原生图形运行时（约 100MB），之后走缓存。
+
+## r588：ComposablePreviewScanner 预览回归（测试源集 @Preview 自动进回归）
+
+**链路**：`testImplementation io.github.sergio-sastre.ComposablePreviewScanner:android:0.10.0` →
+`AndroidComposablePreviewScanner().scanPackageTrees("com.liangqing.photos.preview").getPreviews()` →
+`ParameterizedRobolectricTestRunner` 每个 @Preview 一条用例 → `captureRoboImage`。
+不用 Roborazzi 插件的 generateComposePreviewRobolectricTests（对测试源集扫描时机不确定）。
+
+**三个文件**（都在 `app/src/test/java/com/liangqing/photos/preview/`）：
+- `ComponentPreviews.kt`：10 个预览（NAS 瓦片/设置项/两档分割线/徽标行 × 浅深），只包既有产码构件+假数据。
+  **internal 不是 public**（Slack lint ComposePreviewPublic 会拦，lint 查测试源集）；深浅显式传 isDarkTheme。
+- `PreviewScreenshotTest.kt`：参数化截图。companion 的参数方法**必须 @JvmStatic**；
+  golden 名 `preview_<methodName>_<light|dark>.png`（@Preview 的 name 跨函数重名，只用 name 会互相覆盖）。
+- `PreviewScanCoverageTest.kt`：plain 门禁护栏——断言扫描数 ≥10 且含浅+深；CPS 链路或预览失效当场红。
+
+**跑法**：录制 `:app:testDebugUnitTest -Proborazzi.test.record=true`（或 recordRoborazziDebug）；
+门禁 `:app:verifyRoborazziDebug`。golden 落 `app/build/outputs/roborazzi/preview_*.png`（build/ 不入库，
+新克隆先 record 再 verify）。
+
+**加覆盖面**：在 ComponentPreviews.kt 加一个 internal @Preview 函数即自动多一条回归用例；
+record 一次补 golden。设置页/回收站页等「VM 依赖重」的页面也走这条路（包纯展示构件，不拆产码）。
+
+**坑（r588 实测，详见 HANDOFF 第六节 20–23）**：
+- compare 缺 golden 静默绿 ⇒ 门禁只认 verify；
+- 测试写 `build/intermediates/roborazzi/`，finalize 任务整目录拷到 outputs ⇒ 清 artefact 要两目录都删；
+  只删文件还可能被 build cache 快照复活 ⇒ 加 `--rerun-tasks`；
+- verify 红时会留 `_actual.png`/`_compare.png` 差异图，也会被 finalize 拷进 outputs，清的时候一起删。

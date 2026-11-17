@@ -1,6 +1,6 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（交接快照 · 2026-11-17 02:5x · **r587：收藏并入网格末尾 + 全页栅格统一 12/8/圆角12 · 432/0.55.84 已出货** —— 接手先读本段，下面所有旧轮段只当历史）
+## 🚨 换手第一屏（交接快照 · 2026-11-17 12:1x · **r588：ComposablePreviewScanner 接入截图回归（test-only 未抬版，APK 维持 432）** —— 接手先读本段，下面所有旧轮段只当历史）
 
 > **设备状态：真机仍掉线**（23:1x 起，`adb devices`/`adb mdns services` 空），需用户重开无线调试。
 > 模拟器 emulator-5554 在役：**已装 432、浅色主题、heads_up=1、adbd 已 unroot**（r587 验收曾临时 root 做注入 A/B，验完还原）。
@@ -11,8 +11,8 @@
 | 项 | 值 |
 |---|---|
 | 版本 | **432 / 0.55.84-liangqing**（aapt2 实测）——r587 收藏并入网格+全页栅格统一**已出货**（见 1.6） |
-| HEAD | `2eeab1e`（r586 交接 docs 同步）；r587 commit 在本轮末尾，下轮 `git log -1` 现取 |
-| GATE | 全绿：**1165 测试 / 0 失败 / 0 错误 / 8 跳过**（XML 聚合）+ `assembleDebug` + `:app:detekt` 无新增 + `lintDebug` **0 Error**（8 issues=6W+2I） |
+| HEAD | `70668b2`（scrcpy 验证结案 docs）；r588 commit 在本轮末尾，下轮 `git log -1` 现取 |
+| GATE | 全绿：**1176 测试 / 0 失败 / 0 错误 / 8 跳过**（XML 聚合；r587 的 1165 + 扫描护栏 1 + 预览参数化 10）+ `assembleDebug` + `:app:detekt` 0 error + `lintDebug` **0 Error**（8 issues=6W+2I）+ `verifyRoborazziDebug` 绿（缺图/像素漂移负向探针均红，见 1.7） |
 | dex 红线 | PASS，最高 **224** `DeckScreenKt`（余量 31）；`AlbumViewScreenKt` 217、`CollectionScreenKt` 184、`RecycleBinScreenKt` 151（上限 255） |
 | 出货包 | `两清-r587-收藏并入网格+栅格统一-0.55.84.apk`（125912602 bytes，md5 `428e4b5f60f29f53b58146c530054160`，含段头对齐修正）；模拟器已装回 432 |
 | 真机 | **装机挂起**：真机 23:1x 掉线未复连。r587 浅+深双主题像素验收在模拟器完成 ✓ |
@@ -49,6 +49,30 @@ root 后单 fd 二进制 sendevent 流（kernel getevent 取证流完整、同�
 - 根目录 `两清-r585-…-0.55.83.apk` 包内实为 **430/0.55.82**、`r584-…终版-0.55.82.apk` 实为 **429**（文件名错标）。
   根因=lq_ship.py 只打印不校验；**本轮已修：aapt2 读包内版本后硬校验文件名，不符即 exit 1 不复制**（错标名探针实测拒绝出货）；
 - 模拟器本轮 NAS 四清单全 0（上次扫描 02:12）⇒ NAS 瓦片不渲染，设备侧只验到段头/零项小字；**NAS 瓦片几何由 JVM 断言（3.0px/dp）兜底**。
+
+### 1.7、✅ 已完成：r588 ComposablePreviewScanner 接入（首批②，test-only 未抬版）
+
+**路线**：手动 CPS（不用 Roborazzi 插件的 generateComposePreviewRobolectricTests——它对测试源集扫描时机不确定）。
+`testImplementation io.github.sergio-sastre.ComposablePreviewScanner:android:0.10.0`（Maven Central 2026-11-02 最新）；
+**全仓原本 0 个 @Preview** ⇒ 新建预览放**测试源集** `com.liangqing.photos.preview.ComponentPreviews.kt`（10 个：
+NAS 瓦片/设置项/两档分割线/徽标行 × 浅深），只包既有产码构件+假数据，**产码零改动 ⇒ APK 维持 432 不重出**（r342 docs-only 先例）。
+
+**三个文件**：`ComponentPreviews.kt`（10 预览，internal——Slack lint ComposePreviewPublic 拦 public）、
+`PreviewScreenshotTest.kt`（ParameterizedRobolectricTestRunner，companion 参数方法**必须 @JvmStatic**；
+golden 名 `preview_<methodName>_<light|dark>.png`——@Preview 的 name 跨函数重名会互相覆盖）、
+`PreviewScanCoverageTest.kt`（plain 门禁护栏：断言扫描数 ≥10 且含浅+深，CPS 链路坏了当场红）。
+
+**验收证据（全实测）**：
+- record 1176/0/0/8，`app/build/outputs/roborazzi/preview_*.png` **10 张**；目视 3 张中文 glyphs 正常
+  （显示地点/已开启、场景识别/2985 / 27681、NAS 独有/128 项），浅深背景正确；
+- **回归门禁用 `:app:verifyRoborazziDebug`，别用 compare**：负向探针实测 compare 缺 golden **静默绿**；
+  verify 缺图红（"original file was not found"）、像素漂移红（"is changed"+_compare 差异图），各只红对应用例 1 条；
+  探针后 golden 已按备份字节还原（md5 复核）；verify 最终绿 1176；
+- gate：plain 1176/0/0/8（--rerun-tasks）+ assembleDebug + detekt 0 error + lintDebug 0 Error（6W+2I）；
+- 根包未动：`两清-r587-…-0.55.84.apk` md5 `428e4b5f…` 复核一致。
+
+**坑（已入第六节 20–23）**：@JvmStatic、compare 缺图跳过、golden 撞名、finalize/build-cache 复活已删 artefact。
+用法与配方见 `docs/SCREENSHOT-TESTS.md` r588 段。
 
 ### 1.35、⚠️ 晨检第一件事：真机补装 432
 
@@ -137,7 +161,7 @@ root 后单 fd 二进制 sendevent 流（kernel getevent 取证流完整、同�
 
 **P0.5 — 用户已拍板的首批落地（r587 对标调研，按此顺序）**
 1. **scrcpy 真机镜像**：本机已装 **5.0.1**（`C:/Users/Xingcong/AppData/Local/Programs/scrcpy/`，自带 adb.exe，PATH 坑见第五节）。**模拟器链路已验证**（--time-limit 录制+抽帧目视，用法见第五节）；剩真机复连后补验。
-2. **ComposablePreviewScanner**：testImplementation 接入，给既有 Composable 预览补截图回归覆盖面（与 r563 Roborazzi 线互补）。
+2. **~~ComposablePreviewScanner~~ ✅ r588 已完成**：testImplementation 0.10.0 + 测试源集 10 预览 + 参数化截图回归（见 1.7）；回归门禁=verifyRoborazziDebug。
 3. **EXIF 详情面板**：查看器详情补 EXIF（光圈/快门/ISO/焦距等），复用既有详情面板构件。
 4. **按地点分组**：图库/相册分组加地点档（GPS 已修 r67/r69，数据侧就绪）。
 其余调研候选（lefthook / diffuse / gradle-versions-plugin / redex 等）**记待办不动**，未拍板。
@@ -161,8 +185,8 @@ root 后单 fd 二进制 sendevent 流（kernel getevent 取证流完整、同�
 
 **P2 — 可以做，但要权衡**
 5. **截图回归铺开**：**r563 部分销账**——四清单 LIST 模式 golden ×2（常规+选中态，
-   `MediaBrowserListScreenshotTest`，compareRoborazziDebug 绿）。余量：设置页/回收站页
-   （SettingsScreen 直渲需 VM 参数多，要预览函数或拆 content composable 才好录，另轮）。
+   `MediaBrowserListScreenshotTest`，compareRoborazziDebug 绿）。余量：设置页/回收站页——
+   **r588 起走测试源集预览路**（ComponentPreviews.kt 加 @Preview 即自动进参数化回归，不必拆产码 content composable）。
 6. **baseline profile**：**先不做**。Macrobenchmark 拒绝 debuggable 包，要做得先加 `benchmark` 构建类型 + 新模块；而本项目 ship 的就是 debug 包
 
 **明确不要做（已判断过，别重开）**
@@ -205,7 +229,7 @@ root 后单 fd 二进制 sendevent 流（kernel getevent 取证流完整、同�
 | 配 NAS 偏好 | `run-as com.liangqing.photos cp` 直写 `shared_prefs/liangqing-nas.xml`（app 私有目录可以写，`/sdcard` 不行） |
 | 依赖下载超时 | `dl.google.com` 拉不动时，`settings.gradle.kts` 的 `dependencyResolutionManagement` 已加阿里云 `google` / `public` 镜像（在 `google()` 之前，`google()` 留作兜底） |
 | detekt | 走 Gradle：`./gradlew :app:detekt`（CLI 模式下 compose-rules 会因 Kotlin 版本崩） |
-| 截图回归 | `./gradlew :app:recordRoborazziDebug` / `:app:compareRoborazziDebug` |
+| 截图回归 | 录制 `./gradlew :app:recordRoborazziDebug`；**回归门禁 `./gradlew :app:verifyRoborazziDebug`**（缺图+像素漂移都红，r588 实测）；**compare 缺 golden 静默绿，别当门禁**。CPS 预览回归（r588）见 `docs/SCREENSHOT-TESTS.md`；`--tests` 过滤实测失效（No tests found），全量跑约 1m40s |
 | scrcpy 镜像 | 已装 5.0.1：`C:/Users/Xingcong/AppData/Local/Programs/scrcpy/scrcpy.exe`；**它自带 adb.exe 会抢 PATH**——脚本里一律用 Android SDK 的 adb 绝对路径或先确认 `where adb`。**模拟器链路已验证（2026-11-17）**：`ADB=<SDK adb> scrcpy.exe -s emulator-5554 --no-window --no-audio --max-fps=15 -m 800 --time-limit=8 --record=.shots/x.mkv --record-format=mkv`，自然退出后 ffmpeg 抽帧目视到 App 牌堆主界面（浅色）。**强杀进程会留 0 字节 mkv**（未 flush），取证一律 `--time-limit`；静态画面帧很少，抽帧用 `-frames:v 1` 别指定帧号。真机复连后同参数补验 |
 | 模拟器注入长按拖拽 | **复现不了，别赌**：`input motionevent` 独立进程 downTime 断裂；root+单 fd 二进制 sendevent（`exec 3>/dev/input/event2` + printf 24 字节 input_event，坐标 ×32767/屏宽高的）流完整、swipe 有效，但长按后第一个 MOVE 即结束手势；**430/432 A/B 同失败 ⇒ 注入兼容问题非回归**。拖拽回归靠源码断言+单测，手感真机手动验 |
 | 模拟器 root | `adb root` 可用（userdebug），验完 **`adb unroot` 还原**；root 期间才能写 /dev/input/event* |
@@ -231,12 +255,15 @@ root 后单 fd 二进制 sendevent 流（kernel getevent 取证流完整、同�
 17. **出货文件名不等于包内版本**（r585/r584 错标，r587 修）：lq_ship.py 原来只 aapt2 打印不校验，根目录留下名 0.55.83 实 430 的包，装机读数对不上浪费一轮排查。现在文件名 x.y.z 与包内不符直接 exit 1 不复制。**引用任何根目录旧包前仍先 aapt2 badging**。
 18. **adb 注入验不了长按拖拽，别把注入失败当回归**（r587）：四种注入法全失败后做 430/432 A/B 才定案是注入兼容问题。教训：①`input motionevent` 每条独立进程 downTime 全新，Compose 判取消；②logcat 中文乱码时「??????」分不清开始/结束，**看伴随参数行**（带屏幕高度的是开始）；③判「是不是本轮改坏的」最便宜的办法是降级装上一版跑同一探针。
 19. **scrcpy 录制被强杀会留 0 字节 mkv**（r587 后验证轮）：TaskStop/kill 不走 flush，ffmpeg 报 Invalid data。取证用 `--time-limit=<秒>` 让它自然退出（日志「Recording complete」）；静态画面只有几帧，抽帧 `-frames:v 1`，别 `select=eq(n,30)` 抽空气。
+20. **Kotlin companion 的 JUnit 参数方法必须 @JvmStatic**（r588）：否则不是 public static，ParameterizedRobolectricTestRunner 反射报 "No public static parameters method"，整类 initializationError——看着像「空参数」其实是可见性。
+21. **Roborazzi compare 缺 golden 静默绿，verify 才是严格门禁**（r588 负向探针实测）：compare 只比存在的图；verifyRoborazziDebug 缺图红（original file was not found）+像素漂移红（is changed）。删图探针时记得 finalize 会从 intermediates 复活 outputs（见 23）。
+22. **golden 文件名必须带 methodName**（r588）：@Preview(name="light"/"dark") 跨函数重名，只用 previewInfo.name 做文件名会 10 张互相覆盖成 2 张；测试全绿但图不对数。ComposablePreview.methodName 是函数名（javap 实证）。
+23. **Roborazzi artefact 删不干净会复活**（r588）：测试写 `build/intermediates/roborazzi/`，finalizeTestRoborazziDebug 整目录拷到 `build/outputs/roborazzi/`——只删 outputs 会被拷回；两目录都删还可能被 test 任务命中的 **build cache 快照**连旧文件一起恢复。清 artefact=两目录都删+`--rerun-tasks`。另：lint **会查测试源集**（ComposePreviewPublic 拦 public @Preview，改 internal 即过）。
 
 ### 七、建议下一手顺序
 
 1. **scrcpy 镜像验证**（用户拍板首批①）：**模拟器已完成**（--time-limit 录制+ffmpeg 抽帧目视，2026-11-17）；真机复连后镜像+装机 432 一起做。
-2. **ComposablePreviewScanner**（首批②）：testImplementation 接入 + 给既有预览补截图回归。
-3. **EXIF 详情面板**（首批③）→ **按地点分组**（首批④）：各走一轮 TDD+gate+双主题+出货。
+2. **~~ComposablePreviewScanner~~ ✅ r588 已完成**（见 1.7）：下一手=**EXIF 详情面板**（首批③）→ **按地点分组**（首批④），各走一轮 TDD+gate+双主题+出货。
 4. **真机复连后**：补装 432（1.35 清单）+ 手动验长按拖拽手感（1.6 诚实边界）+ P0-0 插电跑完两个索引（文字 20–30 分钟、场景约 55 分钟），跑完用真实样本验场景召回（搜「山」「食物」「猫」「车」各看前几张）。
 5. **等拍板不动代码**：包体积 126MB 瘦身、P1-② 已处理标记 A/B/C、清理模式写操作真机验（动用户照片须明确同意）。
 

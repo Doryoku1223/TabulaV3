@@ -173,6 +173,8 @@ dependencies {
     testImplementation(libs.roborazzi)
     testImplementation(libs.roborazzi.compose)
     testImplementation(libs.roborazzi.junit.rule)
+    // r588：ComposablePreviewScanner——扫测试源集 @Preview 生成截图回归参数（只进测试）
+    testImplementation(libs.composable.preview.scanner)
     testImplementation(libs.androidx.ui.test.junit4)
     debugImplementation(libs.androidx.ui.test.manifest)
 
