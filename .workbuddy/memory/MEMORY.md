@@ -86,3 +86,25 @@
 - 真机截图坐标：r509 实测 `adb exec-out screencap -p` 输出 **1200×2670 与 `wm size` 一致，tap 1:1 无需换算**；旧「900 宽 ×4/3」是另一次会话口径，**用前先读 PNG 头**（`struct.unpack('>II', d[16:24])`）确认，别盲套。
 - 改主题：往 `shared_prefs/tabula_prefs.xml` 写 `<string name="theme_mode">DARK</string>`（模拟器没有这个 key 时 sed 无效），验完改回 LIGHT。
 - 出货 `python tools/lq_ship.py --name "…apk"`（含 dex 红线）；固定动作走 `lq_probe.py` / `lq_env.py` / `lq_emu.py`；`tools/lq_crop.py --px x0,y0,x1,y1 --scale N` 裁图，`decode()` 可逐像素量测。
+
+## 弹层底色与深色主题（r593）
+- **弹层/底部面板底色只走 `lqSheetColor(isDark)`**（纯函数版 `sheetSurfaceColor(isDark, glassEnabled)` 可单测）。深色必须给暗底（`#1C1C1E` 0.90），浅色白 0.84。原实现对深色也返回白 0.72，配 `primaryText(dark)`＝白 + `secondaryText` 浅灰 ⇒ **白底白字**，折叠年份行小字对比度只有 1.09:1。护栏 `SheetSurfaceColorTest` 4 条。
+- 深色下判「文字看不清」先量**像素对比度**（`tools/lq_crop.py` + PIL 取暗/亮分位），别凭目视；AA 小字门槛 4.5:1。
+
+## 整理账本口径（r594）
+- `CleanupStatsStore` 有两个口径：**总数**（含升级前历史，`cleanup_stats` 两个 long）与**按日档**（`CleanupLedger`，`yyyyMMdd:count:bytes;…`，只留 400 天）。**总数 ≥ 日档合计是正常状态**，禁止拿「总数 − 日档」反推某天。
+- 「本周」从**周一**起算；区间比较靠 yyyyMMdd 单调性，跨年那一周也成立。
+- 只增不减：回收站还原/彻底删除都不回退累计。
+- NAS 隔离也要记账；**字节只在零失败时记**（有失败不知道哪几项搬走，宁少记不虚报）。
+
+## 缓存态隔离（r594 收口 r486）
+- 缓存态（`proposed == null`）点隔离：**记意图 + 立即补扫**（一拍到底），扫完用 `AutoIsolateResume.plan(pending, present)` 分「续做/跳过」；跳过的项必须进 Done 回执，不许只写 logcat。
+- 顺序：先落 `Failed` 回执再起扫描，反过来会把 `Scanning` 盖掉。
+
+## 改交接文档的硬教训（r594）
+- **禁止用跨段正则改文首**（`## …· [^·]*·` 这类会一路吃到后文，实测删掉过整块内容）。改文首一律**按行索引只在前 40 行内替换**，`| 版本 |` 这类前缀在历史轮段里也出现，全文件 `startswith` 会改坏历史数字。改完必须 `git diff --numstat` 看删除行数对不对。
+
+## adb（r594 环境判决）
+- 本机 adb server **会在两条工具命令之间被回收**（每条命令都打印 `daemon not running`）⇒ 一条命令内要自带 `adb start-server`，并用**轮询**取串名：
+  `for i in $(seq 1 15); do DEV=$(adb devices | grep _adb-tls-connect | head -1 | sed 's/[[:space:]]*device[[:space:]]*$//'); [ -n "$DEV" ] && break; sleep 2; done`
+  串名会带 `(2)`/`(3)` 后缀且有空格，**禁止 awk $1 截断**；`adb push` 必须 `MSYS_NO_PATHCONV=1`。
