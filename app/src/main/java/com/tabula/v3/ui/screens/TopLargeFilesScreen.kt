@@ -144,8 +144,12 @@ fun TopLargeFilesScreen(
                             maxLines = 1,
                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                         )
+                        // r583 同款坑：DATE_TAKEN 部分机型被 repo ×1000 爆 58846 年，
+                        // 过 normalizeMillis 纠偏闸（与 memoriesOf 同源）
                         val cal = java.util.Calendar.getInstance().apply {
-                            timeInMillis = img.dateTaken ?: img.dateModified
+                            timeInMillis = com.tabula.v3.ui.screens.GalleryGrouping.normalizeMillis(
+                                img.dateTaken ?: img.dateModified
+                            )
                         }
                         Text(
                             text = "%04d-%02d-%02d · %s".format(
