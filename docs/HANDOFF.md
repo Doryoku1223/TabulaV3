@@ -18,13 +18,13 @@
 
 | 项 | 值 |
 |---|---|
-| 版本 | **442 / 0.55.94-liangqing**（aapt2 实测）——r598 TopLargeFiles 日期行过 normalizeMillis 闸（r583 同款坑，自查发现修复） |
+| 版本 | **443 / 0.55.95-liangqing**（aapt2 实测）——r599n ImageFile @Immutable（重组跳过率提升，编译器提示零运行时变化）+ r598 日期纠偏 |
 | HEAD | r597 代码 commit `57b11bd`（最大 20 张照片页+统计入口行；r581n Burst ID 修正/审查入 1.44b）+ docs `47641cb`；下轮 `git log -1` 现取 |
 | GATE | 全绿：**1229 测试 / 0 失败 / 0 错误 / 8 跳过**（XML 聚合 179 文件）+ `assembleDebug` + `:app:detekt` 0 error + `lintDebug` **0 Error**（7W）。⚠️ 新增无 modifier 的 `@Composable` 必须**同时** `@Suppress("ModifierMissing", "ComposeModifierMissing")`（detekt 与 lint 是两条不同规则，各报各的）；`SettingsSeenPhotosPlacementTest` 第 1 条按逐行结构改写（见 1.45） |
 | dex 红线 | PASS，最高 **226**（`MonthDrilldownPickerKt` / `DeckScreenKt`，余量 29）；`AlbumViewScreenKt` 215 —— r596 未抬高（行声明拆到独立文件 `SettingsRowSpecKt`） |
-| 出货包 | `两清-r598-日期纠偏-0.55.94.apk`；r560–r597 已被取代 |
+| 出货包 | `两清-r599n-immut-0.55.95.apk`；r560–r598 已被取代 |
 | 真机 | `23127PN0CC`（小米13）现装 **439 / 0.55.91**，**当前不可达**（`adb devices` 无、mDNS 不广播 ⇒ 10061 拒绝）⇒ 先请用户重开无线调试。可用时串名会带 `(2)`/`(3)` 后缀 + 空格且 adb server 在两条命令之间被回收 ⇒ 每条命令自带 `adb start-server` + 用 `grep _adb-tls-connect \| sed` 取串名（**别用 `awk $1`**） |
-| 用户手机 | 现装 **439**（441 待装）；历史 426 → 427 → 439 → 441 待装 |
+| 用户手机 | 现装 **439**（443 待装，一包拿全 r597-r599n）；历史 426 → 427 → 439 → 443 |
 | 包体积 | **129MB / 129244800 bytes**（r595 是 126MB、r557 是 99MB）：+26.7MB 全是 ML Kit 图像标签的 native 库（x86_64 22.67MB + arm64 21.04MB）与模型 2.9MB。砍 x86_64 可省 22.7MB，但模拟器（lq_emu.py）就跑不了 |
 | 真机数据 | 手机照片 **27537 张**（不含视频，22 个图集）：Camera 17794 / Screenshots 5879 / WeiXin 2261 / DCIM 667 / Pictures 143 等。**索引进度（2026-11-17 20:43 当场重量，此后真机掉线未重量，可能已推进）**：文字 **27532 / 27537（100.0%，已收工）**、场景 **16009 / 27537（58.1%）**。文字跑完后场景独占 CPU 恢复 7.5 张/秒，剩 1.15 万张约 **25–30 分钟**（前台挂着，退后台会挂起）。⚠️ 模拟器自身小库索引已跑完，**别把模拟器读数当真机进度** |
 | 识别速度 | **实测（2026-11-17 20:10 真机，两个索引同时跑）**：合计约 **4 张/秒**（文字 2.1 + 场景 1.9）。文字索引**独占**时相机原图（4000×2992）约 **2.8 张/秒**；场景标签**独占**时约 **7.5 张/秒**（瓶颈是 ML Kit 推理不是解码）。⚠️ 旧口径「文字 40 张/秒」是截图类小图的历史读数，**别套到 2.7 万张相机原图上**（会低估 14 倍）。⚠️ **索引只在 App 前台跑**：`MainActivity.onStop` 调 `LocalIndexRunner.setAppForeground(false)` 让循环挂起（防 ANR），回前台叫醒 —— 所以「2 小时」是**前台挂着**的时长，不是后台自动跑 |
