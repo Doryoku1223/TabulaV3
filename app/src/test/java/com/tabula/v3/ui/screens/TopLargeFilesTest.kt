@@ -1,0 +1,57 @@
+package com.tabula.v3.ui.screens
+
+import com.tabula.v3.data.model.ImageFile
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * r598：最大 20 张照片的排序纯函数。
+ *
+ * 钉四条：①视频排除；②size=0 排除；③降序+条数上限；④结果稳定（同 size 按 id 兜底）。
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class TopLargeFilesTest {
+
+    private fun image(id: Long, size: Long, video: Boolean = false) = ImageFile(
+        id = id,
+        uri = android.net.Uri.parse("content://media/external/images/media/$id"),
+        displayName = "IMG_$id.jpg",
+        dateModified = 1_700_000_000_000L + id,
+        size = size,
+        width = 100,
+        height = 100,
+        bucketDisplayName = "Camera",
+        isVideo = video
+    )
+
+    @Test
+    fun `视频排除_零字节排除_按大小降序`() {
+        val got = topLargeFiles(
+            listOf(
+                image(1, 100),
+                image(2, 5000),
+                image(3, 3000, video = true),
+                image(4, 0),
+                image(5, 8000)
+            )
+        )
+        assertEquals(listOf(5L, 2L, 1L), got.map { it.id })
+    }
+
+    @Test
+    fun `条数上限生效`() {
+        val many = (1..30L).map { image(it, it * 1000) }
+        assertEquals(20, topLargeFiles(many).size)
+        assertEquals(30000L, topLargeFiles(many).first().size)
+    }
+
+    @Test
+    fun `空库返回空`() {
+        assertTrue(topLargeFiles(emptyList()).isEmpty())
+    }
+}

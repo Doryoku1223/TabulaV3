@@ -87,6 +87,7 @@ import com.tabula.v3.ui.screens.VibrationSoundScreen
 import com.tabula.v3.ui.screens.TagOrganizeScreen
 import com.tabula.v3.ui.screens.DisplaySettingsScreen
 import com.tabula.v3.ui.screens.OcrIndexScreen
+import com.tabula.v3.ui.screens.TopLargeFilesScreen
 import com.tabula.v3.ui.screens.PhotoSearchScreen
 import com.tabula.v3.ui.screens.ReminderSettingsScreen
 import com.tabula.v3.ui.screens.StatisticsScreen
@@ -2132,6 +2133,18 @@ fun TabulaApp(
         )
     }
 
+    val topLargeFilesContent: @Composable () -> Unit = {
+        val isDark = LocalIsDarkTheme.current
+        TopLargeFilesScreen(
+            backgroundColor = LqColor.background(isDark),
+            textColor = LqColor.primaryText(isDark),
+            secondaryTextColor = LqColor.secondaryText(),
+            accentColor = LqColor.AccentBlue,
+            images = mediaForAlbums,
+            onNavigateBack = { currentScreen = AppScreen.STATISTICS }
+        )
+    }
+
     val aboutContent: @Composable () -> Unit = {
         AboutScreen(
             onNavigateBack = { currentScreen = AppScreen.SETTINGS }
@@ -2195,6 +2208,11 @@ fun TabulaApp(
             quarantineCount = nasVm.quarantineCount,
             onOpenQuarantine = { currentScreen = AppScreen.QUARANTINE },
             duplicateReleasableBytes = duplicatePlanBytes,
+            // r598：Top 20 大文件字节（进页现算，纯内存排序）
+            topLargeFilesBytes = com.tabula.v3.ui.screens.topLargeFiles(
+                mediaForAlbums
+            ).sumOf { it.size },
+            onOpenTopLargeFiles = { currentScreen = AppScreen.TOP_LARGE_FILES },
             duplicatePlanCount = duplicatePlanCount,
             duplicateComputing = duplicateComputing
         )
@@ -2232,6 +2250,7 @@ fun TabulaApp(
         AppScreen.VIBRATION_SOUND -> settingsContent to vibrationSoundContent
         AppScreen.DISPLAY_SETTINGS -> settingsContent to displaySettingsContent
         AppScreen.OCR_INDEX -> settingsContent to ocrIndexContent
+        AppScreen.TOP_LARGE_FILES -> statisticsContent to topLargeFilesContent
         AppScreen.TAG_ORGANIZE -> settingsContent to tagOrganizeContent
         AppScreen.REMINDER_SETTINGS -> settingsContent to reminderSettingsContent
         AppScreen.HIDDEN_ALBUMS -> settingsContent to hiddenAlbumsContent

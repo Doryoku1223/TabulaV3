@@ -116,7 +116,10 @@ fun StatisticsScreen(
     /** r575：重复照片「一键清理」可释放字节与张数（与查重页同一检测器算出）。 */
     duplicateReleasableBytes: Long = 0L,
     duplicatePlanCount: Int = 0,
-    duplicateComputing: Boolean = false
+    duplicateComputing: Boolean = false,
+    /** r598：最大 20 张照片的总字节（对标 LibrePhotos hotspots）。 */
+    topLargeFilesBytes: Long = 0L,
+    onOpenTopLargeFiles: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val isDarkTheme = LocalIsDarkTheme.current
@@ -394,6 +397,8 @@ fun StatisticsScreen(
                         duplicateReleasableBytes = duplicateReleasableBytes,
                         duplicatePlanCount = duplicatePlanCount,
                         duplicateComputing = duplicateComputing,
+                        topLargeFilesBytes = topLargeFilesBytes,
+                        onOpenTopLargeFiles = onOpenTopLargeFiles,
                         cardColor = cardColor,
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor,
@@ -682,7 +687,9 @@ private fun StorageOpportunityCard(
     onOpenQuarantine: () -> Unit = {},
     duplicateReleasableBytes: Long = 0L,
     duplicatePlanCount: Int = 0,
-    duplicateComputing: Boolean = false
+    duplicateComputing: Boolean = false,
+    topLargeFilesBytes: Long = 0L,
+    onOpenTopLargeFiles: () -> Unit = {}
 ) {
     val isDarkTheme = LocalIsDarkTheme.current
     Column(
@@ -873,7 +880,9 @@ private fun OpportunityRowsContent(
     accentColor: Color,
     duplicateReleasableBytes: Long = 0L,
     duplicatePlanCount: Int = 0,
-    duplicateComputing: Boolean = false
+    duplicateComputing: Boolean = false,
+    topLargeFilesBytes: Long = 0L,
+    onOpenTopLargeFiles: () -> Unit = {}
 ) {
     val isDarkTheme = LocalIsDarkTheme.current
     Column {
@@ -935,6 +944,20 @@ private fun OpportunityRowsContent(
             textColor = textColor,
             secondaryTextColor = secondaryTextColor
         )
+        GlassDivider(isDarkTheme = isDarkTheme, startPadding = 0.dp)
+
+        // r598：最大 20 张照片——点进浏览页（纯浏览，清理走查重页/相册页）。
+        if (topLargeFilesBytes > 0L) {
+            OpportunityRow(
+                icon = Icons.Outlined.PhotoLibrary,
+                iconTint = accentColor,
+                title = "最大 20 张照片",
+                hint = "合计 ${StorageStatsManager.formatBytesShort(topLargeFilesBytes)} · 看看最占地方的是哪些",
+                trailing = { TextButton(onClick = onOpenTopLargeFiles) { Text("查看") } },
+                textColor = textColor,
+                secondaryTextColor = secondaryTextColor
+            )
+        }
     }
 }
 
