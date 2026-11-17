@@ -18,11 +18,11 @@
 
 | 项 | 值 |
 |---|---|
-| 版本 | **441 / 0.55.93-liangqing**（aapt2 实测）——r597「最大 20 张照片」页+统计页入口**已出货**（模拟器目视挂起）；真机 439 |
+| 版本 | **442 / 0.55.94-liangqing**（aapt2 实测）——r598 TopLargeFiles 日期行过 normalizeMillis 闸（r583 同款坑，自查发现修复） |
 | HEAD | r597 代码 commit `57b11bd`（最大 20 张照片页+统计入口行；r581n Burst ID 修正/审查入 1.44b）+ docs `47641cb`；下轮 `git log -1` 现取 |
 | GATE | 全绿：**1229 测试 / 0 失败 / 0 错误 / 8 跳过**（XML 聚合 179 文件）+ `assembleDebug` + `:app:detekt` 0 error + `lintDebug` **0 Error**（7W）。⚠️ 新增无 modifier 的 `@Composable` 必须**同时** `@Suppress("ModifierMissing", "ComposeModifierMissing")`（detekt 与 lint 是两条不同规则，各报各的）；`SettingsSeenPhotosPlacementTest` 第 1 条按逐行结构改写（见 1.45） |
 | dex 红线 | PASS，最高 **226**（`MonthDrilldownPickerKt` / `DeckScreenKt`，余量 29）；`AlbumViewScreenKt` 215 —— r596 未抬高（行声明拆到独立文件 `SettingsRowSpecKt`） |
-| 出货包 | `两清-r597-最大20张-0.55.93.apk`；r560–r596 已被取代 |
+| 出货包 | `两清-r598-日期纠偏-0.55.94.apk`；r560–r597 已被取代 |
 | 真机 | `23127PN0CC`（小米13）现装 **439 / 0.55.91**，**当前不可达**（`adb devices` 无、mDNS 不广播 ⇒ 10061 拒绝）⇒ 先请用户重开无线调试。可用时串名会带 `(2)`/`(3)` 后缀 + 空格且 adb server 在两条命令之间被回收 ⇒ 每条命令自带 `adb start-server` + 用 `grep _adb-tls-connect \| sed` 取串名（**别用 `awk $1`**） |
 | 用户手机 | 现装 **439**（441 待装）；历史 426 → 427 → 439 → 441 待装 |
 | 包体积 | **129MB / 129244800 bytes**（r595 是 126MB、r557 是 99MB）：+26.7MB 全是 ML Kit 图像标签的 native 库（x86_64 22.67MB + arm64 21.04MB）与模型 2.9MB。砍 x86_64 可省 22.7MB，但模拟器（lq_emu.py）就跑不了 |
