@@ -895,25 +895,35 @@ internal fun RescanNotice(vm: NasSyncViewModel, hasNoBacklog: Boolean) {
 internal fun CacheOnlyNotice(vm: NasSyncViewModel, hasBacklog: Boolean) {
     if (!hasBacklog || !vm.showingCachedBacklog) return
     val scanning = vm.state is SyncUiState.Scanning
+    // r594：缓存态点过隔离的话，这里要改口 —— 否则用户刚点完「隔离」，页面还写着
+    // 「先重新对齐一次再操作」，看着像没理他。补扫由那次点击直接发起，不需要他再找按钮。
+    val queued = vm.autoIsolateQueued
     Column(
         Modifier
             .fillMaxWidth()
             .padding(horizontal = PageInsets.CONTENT_HORIZONTAL, vertical = 6.dp)
     ) {
         Text(
-            "这份清单来自上次扫描（缓存）。隔离需要本轮扫描结论，先重新对齐一次再操作。",
+            if (queued > 0) "已记下你选的 $queued 项，正在重新对齐，扫完会自动隔离。"
+            else "这份清单来自上次扫描（缓存）。隔离需要本轮扫描结论，先重新对齐一次再操作。",
             fontSize = LqFont.Caption,
             color = LqColor.AccentBlue
         )
         OutlinedButton(
             onClick = { vm.scanAndPlan() },
-            enabled = !scanning,
+            enabled = !scanning && queued == 0,
             shape = RoundedCornerShape(12.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 6.dp)
         ) {
-            Text(if (scanning) "扫描中…" else "重新扫描并预览", fontSize = LqFont.Caption)
+            Text(
+                when {
+                    scanning || queued > 0 -> "扫描中…"
+                    else -> "重新扫描并预览"
+                },
+                fontSize = LqFont.Caption
+            )
         }
     }
 }

@@ -121,6 +121,14 @@ fun StatisticsScreen(
     val context = LocalContext.current
     val isDarkTheme = LocalIsDarkTheme.current
     val scope = rememberCoroutineScope()
+
+    // r594：整理账本（累计 / 今天 / 本周 / 本月）。prefs 同步读，进页面一次即可。
+    val cleanupStats = remember {
+        val store = com.tabula.v3.data.repository.CleanupStatsStore(context)
+        store.load() to store.summary()
+    }
+    val ledgerStats = cleanupStats.first
+    val ledgerSummary = cleanupStats.second
     
     // 存储统计管理器
     val storageStatsManager = remember { StorageStatsManager.getInstance(context) }
@@ -394,6 +402,19 @@ fun StatisticsScreen(
                 }
             }
             
+            // r594（用户拍板 B）：累计整理战果 —— 与「可释放空间」互补：
+            // 那张卡回答「还剩多少要清」，这张卡回答「已经清掉多少」。
+            item {
+                Spacer(modifier = Modifier.height(12.dp))
+                CleanupLedgerCard(
+                    stats = ledgerStats,
+                    summary = ledgerSummary,
+                    textColor = textColor,
+                    secondaryTextColor = secondaryTextColor,
+                    accentColor = accentColor
+                )
+            }
+
             // ========== 图集存储列表标题 ==========
             if (scanResult.albumStorageList.isNotEmpty() && !isScanning) {
                 item {
@@ -736,6 +757,104 @@ private fun StorageOpportunityCard(
                 "实际以清理页为准。整理量按待处置余量计（NAS 隔离区+回收站）；已归类进图集的照片不重复计数。",
             style = MaterialTheme.typography.bodySmall,
             color = secondaryTextColor
+        )
+    }
+}
+
+/**
+ * r594（用户拍板 B）：累计整理战果。
+ *
+ * 与上面「可释放空间」是一对：那张卡回答**还剩多少要清**（待处置余量），
+ * 这张卡回答**已经清掉多少**（历史累计）。两个口径不能混着说。
+ *
+ * 诚实边界（写在卡里，不只写在文档里）：
+ * - 「累计」含升级前的老账（那时没有日期，只有总数）；
+ * - 今天/本周/本月从本版开始按日统计，**不做反推**；
+ * - 回收站还原、彻底删除都不回退累计——它统计「历史上决定清理过多少」。
+ */
+@Composable
+private fun CleanupLedgerCard(
+    stats: com.tabula.v3.data.repository.CleanupStatsStore.Stats,
+    summary: com.tabula.v3.data.repository.CleanupLedger.Summary,
+    textColor: Color,
+    secondaryTextColor: Color,
+    accentColor: Color
+) {
+    val isDarkTheme = LocalIsDarkTheme.current
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .glassCardSurface(isDarkTheme, 12.dp)
+            .padding(16.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Bottom
+        ) {
+            Column {
+                Text(
+                    text = "累计整理",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = textColor
+                )
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        text = "${stats.count}",
+                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                        color = accentColor
+                    )
+                    Text(
+                        text = " 张",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = secondaryTextColor,
+                        modifier = Modifier.padding(bottom = 3.dp, start = 2.dp)
+                    )
+                }
+            }
+            Text(
+                text = "约 ${com.liangqing.photos.ui.formatBytes(stats.bytes)}",
+                style = MaterialTheme.typography.bodySmall,
+                color = secondaryTextColor
+            )
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Row(modifier = Modifier.fillMaxWidth()) {
+            LedgerCell("今天", summary.todayCount, textColor, secondaryTextColor, Modifier.weight(1f))
+            LedgerCell("本周", summary.weekCount, textColor, secondaryTextColor, Modifier.weight(1f))
+            LedgerCell("本月", summary.monthCount, textColor, secondaryTextColor, Modifier.weight(1f))
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            "累计含升级前的记录；今天/本周/本月按日统计、从本版开始记，不回溯。回收站还原或彻底删除都不会让它回退。",
+            style = MaterialTheme.typography.bodySmall,
+            color = secondaryTextColor
+        )
+    }
+}
+
+/** 账本一格：上面标签、下面张数。 */
+@Composable
+private fun LedgerCell(
+    label: String,
+    count: Long,
+    textColor: Color,
+    secondaryTextColor: Color,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = secondaryTextColor
+        )
+        Text(
+            text = "$count 张",
+            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = textColor
         )
     }
 }

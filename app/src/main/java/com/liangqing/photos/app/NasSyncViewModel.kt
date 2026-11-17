@@ -786,18 +786,24 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
             val pending = pendingAutoIsolate
             if (pending != null && state is SyncUiState.Planned) {
                 pendingAutoIsolate = null
-                val backlogNow = stickyBacklog
-                val stillThere = pending.filter { key ->
-                    backlogNow?.nasOnly?.any { it.identity.key == key } == true
-                }
-                if (stillThere.isNotEmpty()) {
-                    android.util.Log.i(
-                        "LqAutoResume",
-                        "resumed=${stillThere.size} skipped=${pending.size - stillThere.size}"
-                    )
-                    cleanBacklog(stillThere.toSet())
+                autoIsolateQueued = 0
+                val present = stickyBacklog?.nasOnly?.mapTo(HashSet()) { it.identity.key }
+                    ?: emptySet()
+                val plan = com.liangqing.photos.sync.AutoIsolateResume.plan(pending, present)
+                // r594：跳过的项必须说出来。以前只写 logcat（dropped=N），界面看着就是
+                // 「点了隔离，结果数字没变」——用户没法判断是失败还是本来就没了。
+                resumeSkippedNote = if (plan.skipped.isEmpty()) null
+                else "另有 ${plan.skipped.size} 项已不在 NAS 上（多半已被处理过），已跳过。"
+                android.util.Log.i(
+                    "LqAutoResume",
+                    "resumed=${plan.run.size} skipped=${plan.skipped.size}"
+                )
+                if (plan.hasWork) {
+                    cleanBacklog(plan.run)
                 } else {
-                    android.util.Log.i("LqAutoResume", "dropped=${pending.size} (not in fresh backlog)")
+                    lastActionOutcome = NasActionOutcome.Rejected(
+                        resumeSkippedNote ?: "补扫后这份清单里没有可隔离的项了。"
+                    )
                 }
             }
         }
@@ -935,12 +941,22 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
             // r491（P1-2 用户拍板 A）：缓存态点了隔离——**记下意图**，扫描完成后自动续做，
             // 不让用户再点一次。勾中的身份 key（displayName@size）跨扫描稳定，可直接比对。
             // requireProposal() 会把状态切成 Failed（保留上一份预览），这里补一句用户能看见的原因。
-            if (selectedNasIdentities.isNotEmpty()) pendingAutoIsolate = selectedNasIdentities
+            //
+            // r594（r486 遗留账收口）：光记意图还不够 —— 用户点完隔离仍要自己找到「重新扫描」
+            // 再点一下，三次交互才做完一件他想一次做完的事。现在**记下意图就立刻补扫**，
+            // 扫完自动续做，一拍到底。
+            // 顺序要紧：先落 Failed 回执，再起扫描（scanAndPlanInternal 会把 state 置 Scanning，
+            // 反过来会把扫描进度盖掉）。
+            if (selectedNasIdentities.isNotEmpty()) {
+                pendingAutoIsolate = selectedNasIdentities
+                autoIsolateQueued = selectedNasIdentities.size
+                state = failedState(NasIsolationFeedback.NO_PROPOSAL)
+                reject(NasIsolationFeedback.NO_PROPOSAL_QUEUED)
+                scanAndPlanInternal(prune = true)
+                return
+            }
             state = failedState(NasIsolationFeedback.NO_PROPOSAL)
-            reject(
-                if (pendingAutoIsolate != null) NasIsolationFeedback.NO_PROPOSAL_QUEUED
-                else NasIsolationFeedback.NO_PROPOSAL
-            )
+            reject(NasIsolationFeedback.NO_PROPOSAL)
             return
         }
         val root = activeRoot ?: run { reject(NasIsolationFeedback.NO_ROOT); return }
@@ -1036,9 +1052,28 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                         quarantined = report.identitiesQuarantinedOnNas,
                         movedPaths = report.nasPathsMoved,
                         failures = report.nasFailures.size
-                    ),
+                    ) + (resumeSkippedNote?.let { " $it" } ?: ""),
                     keys = if (report.nasFailures.isEmpty()) processedKeys else emptySet()
                 )
+                // r594：跳过说明只属于这一次续做，回执发出去就该清掉，别串到下一次隔离。
+                resumeSkippedNote = null
+                // r594（用户拍板 B）：NAS 隔离也进「累计整理」账本 —— 此前只有手机侧软删计入，
+                // 隔离了上千项统计页却一字不提。张数取真正搬成功的身份数；
+                // 字节只在**零失败**时记（有失败就不知道哪几项搬走了，宁可少记也不虚报）。
+                runCatching {
+                    val bytes = if (report.nasFailures.isEmpty()) {
+                        val keys = processedKeys
+                        proposal.backlog.nasOnly
+                            .filter { it.identity.key in keys }
+                            .sumOf { it.sizeBytes ?: 0L }
+                    } else {
+                        0L
+                    }
+                    com.tabula.v3.data.repository.CleanupStatsStore(getApplication())
+                        .addCleaned(count = report.identitiesQuarantinedOnNas, bytes = bytes)
+                }.onFailure {
+                    android.util.Log.w("LqLedger", "记账失败：${it.message}")
+                }
                 done = true
                 markSynced()
             }
@@ -1235,6 +1270,21 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
      * 已经不在（被别的入口处理过）就丢弃并留日志。空 = 没有待续做的意图。
      */
     private var pendingAutoIsolate: Set<String>? = null
+
+    /**
+     * r594：缓存态已排队、正在补扫的隔离项数（0 = 没有排队）。
+     *
+     * 界面用它把「点了没反应」变成「点了已经在办」：清单页顶部提示改口为
+     * 「已记下 N 项，补扫完成后自动隔离」。扫描收尾（成功续做 / 全部丢弃）即清零。
+     */
+    var autoIsolateQueued: Int by mutableIntStateOf(0)
+        private set
+
+    /**
+     * r594：自动续做时被跳过的项数说明，拼进这次隔离的 Done 回执里后即清空。
+     * 只有「缓存态点了隔离 → 补扫 → 部分项已不在」这条路径会写它。
+     */
+    private var resumeSkippedNote: String? = null
 
     /**
      * r487：核对并清理「NAS 上已不存在」的幽灵条目。

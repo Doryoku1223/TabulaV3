@@ -22,22 +22,50 @@ class CleanupStatsStore(context: Context) {
         bytes = prefs.getLong(KEY_BYTES, 0L)
     )
 
-    /** 累加一次清理（张数 + 字节），返回累加后的最新值，调用方直接驱动 UI。 */
-    fun addCleaned(count: Int, bytes: Long): Stats {
+    /**
+     * 累加一次清理（张数 + 字节），返回累加后的最新值，调用方直接驱动 UI。
+     *
+     * r594（用户拍板 B）：同时写一份**按日账本**（[CleanupLedger]），供统计页显示
+     * 今天/本周/本月。总数与日档是两个口径，别混：
+     * - 总数含升级前的历史（那时没有日期），所以**总数 ≥ 日档合计**是正常状态；
+     * - 日档从本版开始记，界面必须写明，不能拿「总数 − 日档」冒充某一天。
+     */
+    fun addCleaned(
+        count: Int,
+        bytes: Long,
+        atMillis: Long = System.currentTimeMillis()
+    ): Stats {
         val next = Stats(
             count = (prefs.getLong(KEY_COUNT, 0L) + count).coerceAtLeast(0L),
             bytes = (prefs.getLong(KEY_BYTES, 0L) + bytes).coerceAtLeast(0L)
         )
+        val days = CleanupLedger.bump(
+            days = CleanupLedger.parse(prefs.getString(KEY_DAILY, null)),
+            nowMillis = atMillis,
+            count = count,
+            bytes = bytes
+        )
         prefs.edit()
             .putLong(KEY_COUNT, next.count)
             .putLong(KEY_BYTES, next.bytes)
+            .putString(KEY_DAILY, CleanupLedger.serialize(days))
             .apply()
         return next
     }
+
+    /** 今天 / 本周 / 本月（日档口径，本版起）。 */
+    fun summary(nowMillis: Long = System.currentTimeMillis()): CleanupLedger.Summary =
+        CleanupLedger.summarize(
+            days = CleanupLedger.parse(prefs.getString(KEY_DAILY, null)),
+            nowMillis = nowMillis
+        )
 
     companion object {
         private const val PREFS_NAME = "cleanup_stats"
         private const val KEY_COUNT = "total_cleaned_count"
         private const val KEY_BYTES = "total_cleaned_bytes"
+
+        /** r594：`yyyyMMdd:count:bytes;…`，见 [CleanupLedger]。 */
+        private const val KEY_DAILY = "daily_ledger"
     }
 }
