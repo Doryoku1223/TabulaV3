@@ -296,12 +296,34 @@ fun lqCardColor(isDark: Boolean): Color =
 
 /**
  * 弹层/底部面板底色（r390）：玻璃下也不能太透，否则下面照片文字全糊上来，
- * 所以用高 alpha 的半透明白而不是卡片的 0.08。
+ * 所以用高 alpha 的半透明而不是卡片的 0.08。
+ *
+ * r593（用户报障「夜间模式下整理范围的时间页文字看不清，特别是小字」）：
+ * 原实现对**深色也返回白底**（`White.copy(alpha = 0.72f)`），但弹层里的文字一律取
+ * `LqColor.primaryText(isDark)`＝白色、小字取 `secondaryText()`＝#B0B0B0 ⇒ 深色下变成
+ * **白底 + 白字/浅灰字**，月份下钻的折叠年份行（2025/2024/2023）几乎读不出来。
+ * 这不是一处笔误：`lqSheetColor` 的 5 个调用点（月份下钻、图集选择、图集页弹层、
+ * 设置页三个主题/顶栏弹窗、通用确认框）全部是这个组合，所以改 token 一处全绿，
+ * 不去逐页调文字色（那样迟早再漏一页）。
+ *
+ * 深色给 #1C1C1E（与卡片同色系）0.90：弹层本身不接 backdrop 模糊（见 LqConfirmDialog 注释），
+ * 太透会把背后的亮照片糊成灰饼，白字反而更糊。
  */
 @Composable
 fun lqSheetColor(isDark: Boolean): Color =
-    if (LocalLiquidGlassEnabled.current) Color.White.copy(alpha = if (isDark) 0.72f else 0.84f)
-    else com.tabula.v3.ui.theme.LqColor.card(isDark)
+    sheetSurfaceColor(isDark, LocalLiquidGlassEnabled.current)
+
+/**
+ * [lqSheetColor] 的纯函数版（r593）：把「深色必须暗底」这条做成可单测的判据。
+ *
+ * 报障现场：深色下折叠的年份行（2025/2024/2023）是浅灰底 + 白字/#B0B0B0 小字，
+ * 小字对比度最低。根因就是这里对深色也返回白底。护栏见 `SheetSurfaceColorTest`。
+ */
+fun sheetSurfaceColor(isDark: Boolean, glassEnabled: Boolean): Color = when {
+    !glassEnabled -> com.tabula.v3.ui.theme.LqColor.card(isDark)
+    isDark -> Color(0xFF1C1C1E).copy(alpha = 0.90f)
+    else -> Color.White.copy(alpha = 0.84f)
+}
 
 /**
  * 页面底色（r390）：液态玻璃开启时铺整屏渐变，否则保留原来的纯色底。
