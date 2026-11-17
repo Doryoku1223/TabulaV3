@@ -108,3 +108,11 @@
 - 本机 adb server **会在两条工具命令之间被回收**（每条命令都打印 `daemon not running`）⇒ 一条命令内要自带 `adb start-server`，并用**轮询**取串名：
   `for i in $(seq 1 15); do DEV=$(adb devices | grep _adb-tls-connect | head -1 | sed 's/[[:space:]]*device[[:space:]]*$//'); [ -n "$DEV" ] && break; sleep 2; done`
   串名会带 `(2)`/`(3)` 后缀且有空格，**禁止 awk $1 截断**；`adb push` 必须 `MSYS_NO_PATHCONV=1`。
+
+## 设置页信息架构（r595，硬性）
+- **分组口径＝「你在改什么」，不按模块切**。现行 6 组：外观与显示 / 整理与手势 / 搜索与索引 / 备份与提醒 / 数据与存储 / 关于与帮助；单组不超过 7 行。
+- **「实验室」已解散**（`LabScreen` 与 `AppScreen.LAB` 都删了）：液态玻璃 → 外观与显示（行内 `badge = "实验"`）；标签收纳 → 独立 `TagOrganizeScreen`（路由 `AppScreen.TAG_ORGANIZE`）；模拟流体云 → 备份与提醒（挨着通知权限）；桌面小组件 → 外观与显示。**别再把「实验性功能可能不稳定」这种整页免责话装回去**，实验性只在行内打徽标。
+- 快捷操作属于「整理与手势」，**不属于显示设置**（r595 从 DisplaySettingsScreen 搬出，参数一并删）。
+- 组件层口径（iOS 26/27）：分区标题 13sp/常规字重/次要色 0.55/左缩 4dp；分组卡圆角统一 **20dp**（r447 的 12dp 是 iOS 17 口径，已作废）；行竖向 padding **11dp**（行高≈54dp）。
+- **任何取底色的新组件一律 `lqCardColor(isDarkTheme)`**，别用玻璃态 `GlassSurface`——深色下几乎全透，在纯黑背景上等于不存在（r595 搜索框踩过）。
+- 设置搜索第一版是**按分组筛选**（命中即整组显示），逐行命中未做。
