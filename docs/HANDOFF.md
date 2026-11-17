@@ -11,7 +11,7 @@
 | 项 | 值 |
 |---|---|
 | 版本 | **431 / 0.55.83-liangqing**（aapt2 实测） |
-| HEAD | `04f8f75`（r584 全部+晨检提醒）+ docs；下轮 `git log -1` 现取 |
+| HEAD | `9be60ba`（r585 分割线统一）+ docs；下轮 `git log -1` 现取 |
 | GATE | 全绿：`testDebugUnitTest` + `assembleDebug` + `:app:detekt`（baseline 127，只拦新增）+ `lintDebug` **0 Error**——r560/r561/r562 各轮改动后均复跑绿（r561 中途红一次 ComposableParamOrder，已销账） |
 | dex 红线 | PASS，最高 **224** `DeckScreenKt.DeckScreen`（寄存器三刀后；余量 31）；`AlbumContentView` 217、`DuplicateListScreen` 199、`CollectionScreen` 184、`AlbumsGridContent` 162（上限 255） |
 | 出货包 | `两清-r585-分割线统一-0.55.83.apk`；r558/415、r560–r584 已被取代 |
