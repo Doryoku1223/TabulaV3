@@ -12,7 +12,7 @@
 | 项 | 值 |
 |---|---|
 | 版本 | **434 / 0.55.86-liangqing**（aapt2 实测）——r590 按地点分组**已出货**（见 1.9） |
-| HEAD | `1283538`（r589）；r590 commit 在本轮末尾，下轮 `git log -1` 现取 |
+| HEAD | `9ea3bee`（r590） |
 | GATE | 全绿：**1189 测试 / 0 失败 / 0 错误 / 8 跳过**（XML 聚合 173 文件；r589 的 1179 + PlaceGrouping 5 + GalleryGrouping PLACE 3 + AlbumPipeline 2）+ `assembleDebug` + `:app:detekt` 0 error + `verifyRoborazziDebug` 绿（**11 张 preview golden**）+ `lintDebug` **0 Error**（8 issues=6W+2I，见 1.9） |
 | dex 红线 | PASS，最高 **224** `DeckScreenKt`（余量 31）；`AlbumViewScreenKt` 215、`CollectionScreenKt` 185、`RecycleBinScreenKt` 151（上限 255） |
 | 出货包 | `两清-r590-按地点分组-0.55.86.apk`（125945370 bytes，md5 `800fdbbca0d5a1655b87f372013d6139`）；模拟器已装 434；旧包 `两清-r589-…-0.55.85.apk`（md5 `6936b141…`）、`两清-r587-…-0.55.84.apk`（md5 `428e4b5f…`）保留不删 |
