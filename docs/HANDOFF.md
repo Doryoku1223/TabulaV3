@@ -18,7 +18,7 @@
 
 | 项 | 值 |
 |---|---|
-| 版本 | **443 / 0.55.95-liangqing**（aapt2 实测）——r599n ImageFile @Immutable（重组跳过率提升，编译器提示零运行时变化）+ r598 日期纠偏 |
+| 版本 | **444 / 0.55.96-liangqing**（aapt2 实测）——r586n @Immutable 推广（CollectionEntry/DupMember/DupGroup 显式钉 stable）+ r599n ImageFile @Immutable |
 | HEAD | r597 代码 commit `57b11bd`（最大 20 张照片页+统计入口行；r581n Burst ID 修正/审查入 1.44b）+ docs `47641cb`；下轮 `git log -1` 现取 |
 | GATE | 全绿：**1229 测试 / 0 失败 / 0 错误 / 8 跳过**（XML 聚合 179 文件）+ `assembleDebug` + `:app:detekt` 0 error + `lintDebug` **0 Error**（7W）。⚠️ 新增无 modifier 的 `@Composable` 必须**同时** `@Suppress("ModifierMissing", "ComposeModifierMissing")`（detekt 与 lint 是两条不同规则，各报各的）；`SettingsSeenPhotosPlacementTest` 第 1 条按逐行结构改写（见 1.45） |
 | dex 红线 | PASS，最高 **226**（`MonthDrilldownPickerKt` / `DeckScreenKt`，余量 29）；`AlbumViewScreenKt` 215 —— r596 未抬高（行声明拆到独立文件 `SettingsRowSpecKt`） |
