@@ -38,7 +38,7 @@ TopLargeFilesTest 3 条。GATE 全绿（detekt 修了 UnusedParameter×2+Modifie
 模拟器目视挂起（UI dump 连续 null root，模拟器忙碌；页面逻辑简单+纯函数已测，风险可控）。
 
 **r599 同轮：P2-5 续——设置页 golden**（浅色整页，r595/r596 两次大改后的防回归基线，
-24 行 title 无重名已验证、compare 绿、test-only 未抬版）。P2-5 余量：四清单页/回收站页。
+24 行 title 无重名已验证、compare 绿、test-only 未抬版）。P2-5 余量：回收站页（RecycleBinScreen 直渲参数多，评估后再决定）。四清单页已钉（r599 浅色 CollectionScreenScreenshotTest，勘误：初版文件名叫 dark 实录浅色——Robolectric LocalIsDarkTheme 默认 false 且 CollectionScreen 内部自画背景）。
 
 ### 1.45、✅ 已完成：r596 设置搜索逐行匹配 + 搜索框可见性 + 标题间距（用户 2026-11-17 22:30 三条报障）
 
