@@ -16,7 +16,11 @@ import kotlin.math.abs
 data class SimilarGroup(
     val images: List<ImageFile>,
     val startTime: Long,
-    val endTime: Long
+    val endTime: Long,
+    /** r585n3：pair key（规范化「小|大」）→ 相似度百分比（视觉哈希距离换算）。
+     *  查重页 pair 视图据此显示「相似度 XX%」——检测器 union-find 合并后分值
+     *  原本被丢弃，这里保留 pairwise 结果供 UI 直接查。 */
+    val pairSimilarity: Map<String, Int> = emptyMap()
 ) {
     /** 组内图片数量 */
     val size: Int get() = images.size
@@ -84,6 +88,8 @@ class SimilarGroupDetector(
 
         // Step 1: 按时间排序
         val sorted = photos.sortedBy { it.dateModified }
+        // r585n3：连边 pair 的相似度百分比（规范化 pair key → percent）
+        val pairSimilarityMap = mutableMapOf<String, Int>()
         
         // Step 2: 元数据预筛选 - 找出时间窗口内的候选图片对
         android.util.Log.d(TAG, "Phase 1: Metadata pre-filtering...")
@@ -156,11 +162,19 @@ class SimilarGroupDetector(
             
             if (canJoinI && canJoinJ) {
                 unionFind.tryUnion(i, j)
+                // r585n3：保留连边 pair 的相似度百分比（视觉哈希 0-64 距离换算，
+                // 真副本兜底 hashDist=null 记 100%）。key 规范化「小 key|大 key」。
+                val simPercent = if (hashDist == null) 100
+                else ((64 - hashDist) * 100 / 64)
+                val pairKey = if (photo1.key < photo2.key)
+                    photo1.key + "|" + photo2.key
+                else photo2.key + "|" + photo1.key
+                pairSimilarityMap[pairKey] = simPercent
             }
         }
         
         // Step 5: 收集结果
-        val groups = collectGroups(sorted, unionFind)
+        val groups = collectGroups(sorted, unionFind, pairSimilarityMap)
         android.util.Log.d(TAG, "Detected ${groups.size} similar groups")
         
         groups
@@ -386,7 +400,8 @@ class SimilarGroupDetector(
      */
     private fun collectGroups(
         sorted: List<ImageFile>,
-        unionFind: ConstrainedUnionFind
+        unionFind: ConstrainedUnionFind,
+        pairSimilarityMap: Map<String, Int>
     ): List<SimilarGroup> {
         val groups = mutableMapOf<Int, MutableList<ImageFile>>()
         
@@ -401,7 +416,12 @@ class SimilarGroupDetector(
                 SimilarGroup(
                     images = groupImages.sortedBy { it.dateModified },
                     startTime = groupImages.minOf { it.dateModified },
-                    endTime = groupImages.maxOf { it.dateModified }
+                    endTime = groupImages.maxOf { it.dateModified },
+                    pairSimilarity = pairSimilarityMap.filterKeys { key ->
+                        val parts = key.split("|")
+                        val groupKeys = groupImages.mapTo(HashSet()) { it.key }
+                        parts.all { it in groupKeys }
+                    }
                 )
             }
             .sortedByDescending { it.images.size }

@@ -266,7 +266,10 @@ fun DuplicateListScreen(
                         val keep = byKey[keepKey]
                         val candidate = byKey[candidateKey]
                         if (keep != null && candidate != null) {
-                            Triple(group.id, keep, candidate)
+                            // r585n4：带上检测器保留的相似度百分比（规范化 pair key 查表）
+                            val pairKey = if (keepKey < candidateKey) keepKey + "|" + candidateKey
+                            else candidateKey + "|" + keepKey
+                            Quadruple(group.id, keep, candidate, group.pairSimilarity[pairKey])
                         } else {
                             null
                         }
@@ -453,9 +456,10 @@ fun DuplicateListScreen(
                         } else {
                             // r576：当前对的拍摄间隔——连拍级别随便删，隔天的多看一眼。
                             Text(
-                                text = current?.let { (gid, keep, cand) ->
-                                    SimilarPairPolicy.timeGapLabel(keep.dateModified, cand.dateModified) +
-                                        " · " + SimilarPairPolicy.pairKindLabel(keep.size, cand.size)
+                                text = current?.let { q ->
+                                    SimilarPairPolicy.timeGapLabel(q.second.dateModified, q.third.dateModified) +
+                                        " · " + SimilarPairPolicy.pairKindLabel(q.second.size, q.third.size) +
+                                        (q.fourth?.let { " · 相似度 $it%" } ?: "")
                                 } ?: "",
                                 color = colors.secondaryText,
                                 fontSize = LqFont.Caption,
@@ -1215,3 +1219,11 @@ if (!backfill.running && outcome.isNotBlank()) {
 }
     }
 }
+
+/** r585n4：查重页 pair 四元组（组 id + 保留张 + 候选张 + 相似度百分比，null=检测器未记）。 */
+data class Quadruple(
+    val first: String,
+    val second: ImageFile,
+    val third: ImageFile,
+    val fourth: Int?
+)
