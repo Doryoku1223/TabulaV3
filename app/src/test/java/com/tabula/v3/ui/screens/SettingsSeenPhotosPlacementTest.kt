@@ -24,23 +24,26 @@ class SettingsSeenPhotosPlacementTest {
     }
 
     @Test
-    fun `seen photos item sits right below recommend mode inside browsing group`() {
+    fun `seen photos item sits right below recommend mode inside search group`() {
         val s = settingsSource()
         val recommend = s.indexOf("title = \"推荐模式\"")
         val seen = s.indexOf("title = \"已看过的照片\"")
-        val albumTags = s.indexOf("title = \"图集标签管理\"")
+        val groupStart = s.indexOf("SectionHeader(\"搜索与索引\"")
+        val groupEnd = s.indexOf("SectionHeader(\"备份与提醒\"")
 
         assertTrue("源码里找不到「推荐模式」设置项", recommend >= 0)
         assertTrue("源码里找不到「已看过的照片」设置项（r454 的重置入口被删了？）", seen >= 0)
-        assertTrue("找不到「图集标签管理」，无法确认同一分组边界", albumTags >= 0)
+        assertTrue("找不到「搜索与索引」分组标题", groupStart >= 0)
+        assertTrue("找不到「备份与提醒」分组标题，无法确认分组边界", groupEnd > groupStart)
         assertTrue(
-            "「已看过的照片」必须排在「推荐模式」之后（用户 r455 拍板并入浏览体验）",
+            "「已看过的照片」必须排在「推荐模式」之后（用户 r455 拍板：同一件事的两面）",
             seen > recommend
         )
+        // r595（用户拍板重排设置页）：「浏览体验」拆成三组，这条仍在同一组里，
+        // 只是组名变成「搜索与索引」。要防的仍然是「给它单独开一个 SectionHeader」。
         assertTrue(
-            "「已看过的照片」必须仍在「浏览体验」分组内（图集标签管理之前），" +
-                "跑到别的分组会让「推荐模式 → 看过的照片」这层因果关系断开",
-            seen < albumTags
+            "「已看过的照片」必须与「推荐模式」同组（r595 后＝搜索与索引组内）",
+            seen > groupStart && seen < groupEnd && recommend > groupStart && recommend < groupEnd
         )
     }
 

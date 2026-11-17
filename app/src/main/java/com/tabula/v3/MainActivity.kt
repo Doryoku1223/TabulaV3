@@ -84,7 +84,7 @@ import com.tabula.v3.ui.screens.RecycleBinScreen
 import com.tabula.v3.ui.screens.SettingsScreen
 import com.tabula.v3.ui.screens.SupportScreen
 import com.tabula.v3.ui.screens.VibrationSoundScreen
-import com.tabula.v3.ui.screens.LabScreen
+import com.tabula.v3.ui.screens.TagOrganizeScreen
 import com.tabula.v3.ui.screens.DisplaySettingsScreen
 import com.tabula.v3.ui.screens.OcrIndexScreen
 import com.tabula.v3.ui.screens.PhotoSearchScreen
@@ -1863,7 +1863,21 @@ fun TabulaApp(
             ocrIndexableCount = ocrIndexableCount,
             visionIndexedCount = visionIndexedCount,
             visionIndexableCount = visionIndexableCount,
-            onNavigateToLab = { currentScreen = AppScreen.LAB },
+            // r595：实验室解散 —— 液态玻璃/标签收纳/流体云/小组件各自归位。
+            liquidGlassLabEnabled = liquidGlassLabEnabled,
+            onLiquidGlassLabEnabledChange = onLiquidGlassLabEnabledChange,
+            tagSelectionMode = tagSelectionMode,
+            onNavigateToTagOrganize = { currentScreen = AppScreen.TAG_ORGANIZE },
+            quickActionEnabled = quickActionEnabled,
+            onQuickActionEnabledChange = { enabled ->
+                quickActionEnabled = enabled
+                preferences.quickActionButtonEnabled = enabled
+            },
+            onResetButtonPosition = {
+                preferences.resetQuickActionButtonPosition()
+                quickActionButtonX = preferences.quickActionButtonX
+                quickActionButtonY = preferences.quickActionButtonY
+            },
             onNavigateToSupport = { currentScreen = AppScreen.SUPPORT },
             onNavigateToReminderSettings = { currentScreen = AppScreen.REMINDER_SETTINGS },
             excludedAlbumCount = excludedAlbumCount,
@@ -1924,21 +1938,14 @@ fun TabulaApp(
         )
     }
 
-    val labContent: @Composable () -> Unit = {
+    // r595：标签收纳独立成页（原实验室页里的 3 种收纳方式 + 2 个滑块）。
+    val tagOrganizeContent: @Composable () -> Unit = {
         val isDark = LocalIsDarkTheme.current
-        LabScreen(
+        TagOrganizeScreen(
             backgroundColor = LqColor.background(isDark),
             cardColor = com.tabula.v3.ui.components.lqCardColor(isDark),
             textColor = LqColor.primaryText(isDark),
             secondaryTextColor = LqColor.secondaryText(),
-            fluidCloudEnabled = fluidCloudEnabled,
-            onFluidCloudEnabledChange = { enabled ->
-                fluidCloudEnabled = enabled
-                preferences.fluidCloudEnabled = enabled
-            },
-            liquidGlassLabEnabled = liquidGlassLabEnabled,
-            onLiquidGlassLabEnabledChange = onLiquidGlassLabEnabledChange,
-            // 标签收纳设置
             tagSelectionMode = tagSelectionMode,
             tagSwitchSpeed = tagSwitchSpeed,
             tagsPerRow = tagsPerRow,
@@ -2088,17 +2095,6 @@ fun TabulaApp(
                 swipeStyle = style
                 preferences.swipeStyle = style
             },
-            // 快捷操作按钮
-            quickActionEnabled = quickActionEnabled,
-            onQuickActionEnabledChange = { enabled ->
-                quickActionEnabled = enabled
-                preferences.quickActionButtonEnabled = enabled
-            },
-            onResetButtonPosition = {
-                preferences.resetQuickActionButtonPosition()
-                quickActionButtonX = preferences.quickActionButtonX
-                quickActionButtonY = preferences.quickActionButtonY
-            },
             onRequestLocationPermission = {
                 (context as? MainActivity)?.requestMediaLocationPermission()
             },
@@ -2236,7 +2232,7 @@ fun TabulaApp(
         AppScreen.VIBRATION_SOUND -> settingsContent to vibrationSoundContent
         AppScreen.DISPLAY_SETTINGS -> settingsContent to displaySettingsContent
         AppScreen.OCR_INDEX -> settingsContent to ocrIndexContent
-        AppScreen.LAB -> settingsContent to labContent
+        AppScreen.TAG_ORGANIZE -> settingsContent to tagOrganizeContent
         AppScreen.REMINDER_SETTINGS -> settingsContent to reminderSettingsContent
         AppScreen.HIDDEN_ALBUMS -> settingsContent to hiddenAlbumsContent
         AppScreen.NAS_SYNC -> settingsContent to nasSyncContent

@@ -70,8 +70,15 @@ class Ios27GlassMaterialTest {
         assertTrue("TabulaTheme 未 provide 强度或写入口，设置页滑块改了不会重组",
             theme.contains("LocalLiquidGlassIntensity provides") &&
                 theme.contains("LocalGlassIntensityChange provides"))
-        assertTrue("设置页缺少强度滑块，或滑块没跟着总闸禁用",
-            settings.contains("StyledSlider(") && settings.contains("enabled = liquidGlassLabEnabled"))
+        // r595：液态玻璃从实验室迁到「设置 → 外观与显示」。滑块仍然只能跟着总闸走，
+        // 只是判据从「滑块 enabled 绑总闸」变成「滑块整块挂 if (liquidGlassLabEnabled) 下」——
+        // 关掉总闸时滑块连渲染都没有，比禁用更彻底。
+        assertTrue("设置页缺少强度滑块", settings.contains("StyledSlider("))
+        assertTrue(
+            "强度滑块必须仍受总闸控制（r595 起是整块 if (liquidGlassLabEnabled) 包住，不是 enabled=false）",
+            settings.contains("if (liquidGlassLabEnabled)") &&
+                settings.contains("onGlassIntensityChange")
+        )
         // r487：ModeToggle 改为经共享 glassDockTokens 取四个通道，强度滑块仍端到端生效。
         assertTrue("ModeToggle 未读强度或未走共享 token ⇒ 滑块只改数字不改观感",
             toggle.contains("LocalLiquidGlassIntensity.current") &&
