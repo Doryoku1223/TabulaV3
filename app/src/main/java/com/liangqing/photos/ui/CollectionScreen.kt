@@ -405,9 +405,13 @@ fun CollectionScreen(
     var searchText by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf(CollectionFilter()) }
     // r189：清单按天/月/年分组（无 = 平铺）。时间取条目 takenAtMillis（毫秒，可能为 null → 未知时间组）。
+    // r590：NAS 四清单不接 PLACE 档（远端无 EXIF GPS，用户拍板只加手机图集页）。
+    // 偏好键与图集页共享，图集页可能写入 PLACE——本页读取与选择都要滤掉。
+    val collectionGroupingPeriods = com.tabula.v3.ui.screens.GalleryGrouping.Period.entries
+        .filter { it != com.tabula.v3.ui.screens.GalleryGrouping.Period.PLACE }
     var groupPeriod by remember {
         mutableStateOf(
-            com.tabula.v3.ui.screens.GalleryGrouping.Period.entries.firstOrNull {
+            collectionGroupingPeriods.firstOrNull {
                 it.name == browsePrefs.browseGroupPeriod
             } ?: com.tabula.v3.ui.screens.GalleryGrouping.Period.NONE
         )
@@ -819,9 +823,9 @@ fun CollectionScreen(
                         ) { i -> sort = CollectionSort.entries[i] },
                         FilterSectionSpec(
                             label = "分组",
-                            optionLabels = com.tabula.v3.ui.screens.GalleryGrouping.Period.entries.map { it.label },
+                            optionLabels = collectionGroupingPeriods.map { it.label },
                             selectedLabel = groupPeriod.label
-                        ) { i -> groupPeriod = com.tabula.v3.ui.screens.GalleryGrouping.Period.entries[i] }
+                        ) { i -> groupPeriod = collectionGroupingPeriods[i] }
                     ),
                     resultLine = "结果 ${shown.size} 项 · 原共 ${entries.size} 项",
                     onReset = { filter = CollectionFilter() },

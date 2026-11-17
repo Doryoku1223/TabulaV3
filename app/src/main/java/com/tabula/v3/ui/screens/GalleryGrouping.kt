@@ -33,16 +33,27 @@ object GalleryGrouping {
         NONE("无"), DAY("按天"), MONTH("按月"), YEAR("按年"),
         // r536（用户勾选）：四清单按文件夹分组——NAS 备份的 relativePath 前两段
         // （folderTail）是文件管理的自然单元，比按月份更贴近「找某文件夹的照片」。
-        FOLDER("按文件夹")
+        FOLDER("按文件夹"),
+        // r590（用户拍板）：手机图集按地点分组——标签由地点索引外部提供（城市+区县），
+        // 只挂在「元数据里显示地点」开关后面；NAS 四清单无 EXIF GPS，不接这一档。
+        PLACE("按地点")
     }
 
-    fun cells(images: List<ImageFile>, period: Period): List<GalleryCell> {
+    fun cells(
+        images: List<ImageFile>,
+        period: Period,
+        /** r590：PLACE 档的标签来源（image.key → 地名）。缺省一律「未知地点」。 */
+        placeLabelOf: (ImageFile) -> String = { UNKNOWN_PLACE }
+    ): List<GalleryCell> {
         if (period == Period.NONE) return images.map { GalleryCell.Tile(it) }
         // r536：FOLDER 模式下先按文件夹排序——切组按「连续同标签」，输入按时间序时
         // 同一文件夹的照片不相邻会碎成多组；组内仍保持时间序。
-        val ordered = if (period == Period.FOLDER) {
-            images.sortedBy { com.liangqing.photos.ui.folderTail(it.relativePath) }
-        } else images
+        // r590：PLACE 同款——先按地点标签稳定排序，组内保持输入（时间）序。
+        val ordered = when (period) {
+            Period.FOLDER -> images.sortedBy { com.liangqing.photos.ui.folderTail(it.relativePath) }
+            Period.PLACE -> images.sortedBy { placeLabelOf(it).ifBlank { UNKNOWN_PLACE } }
+            else -> images
+        }
         val out = mutableListOf<GalleryCell>()
         var currentLabel: String? = null
         val buffer = mutableListOf<GalleryCell.Tile>()
@@ -55,10 +66,13 @@ object GalleryGrouping {
             }
         }
         for (image in ordered) {
-            val label = if (period == Period.FOLDER) {
+            val label = when (period) {
                 // r536：FOLDER 标签不走 labelOf（它按时间算），直接取文件夹尾段
-                com.liangqing.photos.ui.folderTail(image.relativePath).ifBlank { "（无路径）" }
-            } else labelOf(image, period)
+                Period.FOLDER -> com.liangqing.photos.ui.folderTail(image.relativePath).ifBlank { "（无路径）" }
+                // r590：PLACE 标签来自外部索引，空标签归「未知地点」
+                Period.PLACE -> placeLabelOf(image).ifBlank { UNKNOWN_PLACE }
+                else -> labelOf(image, period)
+            }
             if (label != currentLabel) {
                 flush()
                 currentLabel = label
@@ -85,7 +99,8 @@ object GalleryGrouping {
             Period.MONTH -> "%d年%d月".format(y, m)
             Period.YEAR -> "%d年".format(y)
             // r536：FOLDER 标签在 cells 处直接走 folderTail，这里兜底空串
-            Period.FOLDER, Period.NONE -> ""
+            // r590：PLACE 标签在 cells 处走外部索引，同样不走时间标签
+            Period.FOLDER, Period.PLACE, Period.NONE -> ""
         }
     }
 
@@ -108,6 +123,9 @@ object GalleryGrouping {
     data class Group<T>(val label: String, val count: Int, val items: List<T>)
 
     const val UNKNOWN_TIME = "未知时间"
+
+    /** r590：没有 GPS（或索引还没给出标签）的照片归这一组，与「未知时间」同一语义。 */
+    const val UNKNOWN_PLACE = "未知地点"
 
     /**
      * 任意条目序列的时间分组（r189，NAS 四清单用）——与 [cells] 同一套切组规则：
@@ -157,7 +175,8 @@ object GalleryGrouping {
             Period.MONTH -> "%d年%d月".format(y, m)
             Period.YEAR -> "%d年".format(y)
             // r536：FOLDER 模式不走时间标签（时间轴在该模式下隐藏）
-            Period.FOLDER, Period.NONE -> ""
+            // r590：PLACE 同理（月份轴在地点档隐藏）
+            Period.FOLDER, Period.PLACE, Period.NONE -> ""
         }
     }
 }

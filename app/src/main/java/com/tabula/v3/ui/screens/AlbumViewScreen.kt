@@ -631,7 +631,12 @@ internal fun buildAlbumPipeline(
      * r558：场景/物品标签命中的 key（`VisionQueryMap` 展开成英文词后查到的那批）。
      * 与 [ocrHitKeys] 同一套用法：管线跑在 Default 线程，只接结果、不查库。
      */
-    visionHitKeys: Set<String> = emptySet()
+    visionHitKeys: Set<String> = emptySet(),
+    /**
+     * r590：地点索引（image.key → 城市+区县）。PLACE 档的组标签来源；
+     * 管线跑在 Default 线程、不读 EXIF，索引由调用方在 IO 线程建好传进来。
+     */
+    placeLabels: Map<String, String> = emptyMap()
 ): AlbumPipelineCache {
     val byKey = images.associateBy { it.key }
     val entries = images.map { img ->
@@ -685,7 +690,9 @@ internal fun buildAlbumPipeline(
     // r558：搜索态强制平铺。文字命中优先后，同一个月的照片会被拆成「命中段 + 未命中段」，
     // 按月/年分组就会冒出两个一模一样的组头（真机上一眼就是 bug）。搜索时 Dock 里也不显示分组项。
     val effectiveGroup = if (searchQuery.isBlank()) groupPeriod else GalleryGrouping.Period.NONE
-    val cells = GalleryGrouping.cells(sorted, effectiveGroup)
+    val cells = GalleryGrouping.cells(sorted, effectiveGroup) {
+        placeLabels[it.key] ?: GalleryGrouping.UNKNOWN_PLACE
+    }
     val months = MonthTimelinePolicy.distinctMonthsDesc(images.map { it.dateModified })
     val tileMonths = cells.map { cell ->
         (cell as? GalleryCell.Tile)?.let { MonthTimelinePolicy.monthKey(it.image.dateModified) }
@@ -742,7 +749,12 @@ private fun AlbumContentView(
     // r506（图库优化②，与 CollectionScreen 同步）：分组/视图/列数记忆到偏好，重进不丢。
     val browsePrefs = com.tabula.v3.data.preferences.rememberAppPreferences()
     // r539：图集页分组选项不含 FOLDER（手机图集本就按文件夹分类，语义冗余，见筛选 dock 处注释）。
-    val galleryGroupingPeriods = GalleryGrouping.Period.entries.filter { it != GalleryGrouping.Period.FOLDER }
+    // r590（用户拍板）：PLACE 只在「元数据里显示地点」打开时出现——开关关闭全程不读 GPS、不外发坐标。
+    val placeEnabled = browsePrefs.showCardLocation
+    val galleryGroupingPeriods = GalleryGrouping.Period.entries.filter {
+        it != GalleryGrouping.Period.FOLDER &&
+            (it != GalleryGrouping.Period.PLACE || placeEnabled)
+    }
     var groupPeriod by remember {
         mutableStateOf(
             galleryGroupingPeriods.firstOrNull { it.name == browsePrefs.browseGroupPeriod }
@@ -773,6 +785,12 @@ private fun AlbumContentView(
         browsePrefs.browseColumns = gridColumns
         browsePrefs.browseGroupPeriod = groupPeriod.name
         browsePrefs.browseSort = sort.name
+    }
+    // r590：在 PLACE 档期间关掉地点开关（设置页回来）→ 退回平铺，不留一个没有数据来源的档。
+    LaunchedEffect(placeEnabled) {
+        if (!placeEnabled && groupPeriod == GalleryGrouping.Period.PLACE) {
+            groupPeriod = GalleryGrouping.Period.NONE
+        }
     }
     var pendingZoom by remember { mutableFloatStateOf(1f) }
     // r231：系统分享（本地张）。查看器单张与多选批量共用这一个出口。
@@ -828,14 +846,30 @@ private fun AlbumContentView(
         }
     }
 
+    // r590：地点索引（PLACE 档）。后台 IO 建索引，进度可见；开关关闭/离开 PLACE 档即清空。
+    var placeLabels by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var placeIndexProgress by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    LaunchedEffect(groupPeriod, images, placeEnabled) {
+        if (groupPeriod != GalleryGrouping.Period.PLACE || !placeEnabled) {
+            placeLabels = emptyMap()
+            placeIndexProgress = null
+            return@LaunchedEffect
+        }
+        placeIndexProgress = 0 to images.size
+        placeLabels = PlaceIndexBuilder.build(context, images) { done, total ->
+            placeIndexProgress = done to total
+        }
+        placeIndexProgress = null
+    }
+
     LaunchedEffect(
         images, filter, sort, needsFeatureLookup, timelineMonth, groupPeriod, debouncedSearchText,
-        ocrHitKeys, visionHitKeys
+        ocrHitKeys, visionHitKeys, placeLabels
     ) {
         pipeline = withContext(Dispatchers.Default) {
             buildAlbumPipeline(
                 images, filter, sort, needsFeatureLookup, timelineMonth, groupPeriod, featureLookup,
-                debouncedSearchText, ocrHitKeys, visionHitKeys
+                debouncedSearchText, ocrHitKeys, visionHitKeys, placeLabels
             )
         }
     }
@@ -1452,7 +1486,8 @@ private fun AlbumContentView(
 
             // r278（方案三/六）：右侧月度时间轴——单击跳月，长按（可拖）松手「只看这月」。
             // r350：可见性改由「宫格能否滚动」决定，不再要求 ≥3 个月份（见 railAvailable）。
-            if (!isSelectionMode && railAvailable) {
+            // r590：PLACE 档隐藏月份轴（与 CollectionScreen 的 FOLDER 同口径——组序不再是时间序）。
+            if (!isSelectionMode && railAvailable && groupPeriod != GalleryGrouping.Period.PLACE) {
                 val railScope = gridScope
                 MonthTimelineRail(
                     onScrub = { frac ->
@@ -1491,6 +1526,31 @@ private fun AlbumContentView(
                             bottom = navBarHeight + 64.dp + railHalfRow
                         )
                 )
+            }
+
+            // r590：地点解析进度 / 缺权限说明（只在 PLACE 档显示，解析完自动消失）。
+            if (groupPeriod == GalleryGrouping.Period.PLACE && placeEnabled) {
+                val note = when {
+                    !com.tabula.v3.data.repository.CardPlaceResolver.hasLocationPermission(context) ->
+                        "缺少「照片位置」权限，全部归未知地点（设置页可授权）"
+                    placeIndexProgress != null -> {
+                        val (done, total) = placeIndexProgress!!
+                        "正在解析地点 $done/$total"
+                    }
+                    else -> null
+                }
+                note?.let {
+                    Text(
+                        text = it,
+                        fontSize = LqFont.Caption,
+                        color = secondaryTextColor,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 8.dp)
+                            .background(LqColor.background(isDarkTheme), RoundedCornerShape(50))
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
+                }
             }
 
             // r278（方案五）：底部筛选 Dock——多选模式让位给批量操作栏。

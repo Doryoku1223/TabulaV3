@@ -187,7 +187,15 @@ object CardPlaceResolver {
             uri
         }
 
-    private fun readGps(context: Context, uri: Uri): Pair<Double, Double>? = guarding("读取 EXIF GPS") {
+    /**
+     * 只取坐标、不反查地名、不动 [lastOutcome]（r590 地点分组批量扫描用）。
+     * [headBytes] 可缩小读取窗口：EXIF 单段 ≤64KB，批量扫几千张时用 64KB 就够，
+     * 不必每张读 1MB。失败结论仍会写 [lastFailure]/[lastDetail]（只进诊断，不上界面）。
+     */
+    suspend fun coordinatesFor(context: Context, uri: Uri, headBytes: Int = EXIF_HEAD_BYTES): Pair<Double, Double>? =
+        withContext(Dispatchers.IO) { readGps(context, uri, headBytes) }
+
+    private fun readGps(context: Context, uri: Uri, headBytes: Int = EXIF_HEAD_BYTES): Pair<Double, Double>? = guarding("读取 EXIF GPS") {
         val details = mutableListOf<String>()
         lastDetail = details
         val locationGranted = hasLocationPermission(context)
@@ -200,7 +208,7 @@ object CardPlaceResolver {
 
         // 所有按字节读的分支都走 original，否则拿到的是系统抹过 GPS 的副本。
         val original = originalUri(uri)
-        val head = readHead(context, original, EXIF_HEAD_BYTES)
+        val head = readHead(context, original, headBytes)
         details += "头部=${head?.size?.div(1024) ?: 0}KB"
         details += "文件大小=${querySize(context, uri)?.toString() ?: "?"}"
         // 2) 自写解析器：`ExifInterface` 在个别真机上会把同一份字节的 GPS 读成 0/1（见 ExifGps 注释）。
@@ -233,7 +241,7 @@ object CardPlaceResolver {
         // 5) 绕过 ContentProvider 直接从磁盘读同一个文件：实测过 content:// 读到的字节
         //    与磁盘文件不一致的机型，这时只有直读能拿到真实 EXIF。
         //    这里仍用原 URI 查 _data —— original 只是给 open* 用的查询参数。
-        val diskHead = readHeadFromDisk(context, uri)
+        val diskHead = readHeadFromDisk(context, uri, headBytes)
         details += "磁盘直读=${diskHead?.size?.div(1024) ?: 0}KB"
         diskHead?.let { ExifGps.read(it) }?.let { return@guarding it }
         details += "直读解析=${ExifGps.lastStage}"
@@ -273,12 +281,12 @@ object CardPlaceResolver {
     }.getOrNull()
 
     /** 直接按 MediaStore 记的绝对路径读文件头；拿不到路径或没有读权限时返回 null。 */
-    private fun readHeadFromDisk(context: Context, uri: Uri): ByteArray? = runCatching {
+    private fun readHeadFromDisk(context: Context, uri: Uri, maxBytes: Int = EXIF_HEAD_BYTES): ByteArray? = runCatching {
         val path = context.contentResolver.query(uri, arrayOf("_data"), null, null, null)?.use { c ->
             if (c.moveToFirst()) c.getString(0) else null
         } ?: return@runCatching null
         java.io.File(path).takeIf { it.canRead() }?.let { file ->
-            FileInputStream(file).use { readExactly(it, EXIF_HEAD_BYTES) }
+            FileInputStream(file).use { readExactly(it, maxBytes) }
         }
     }.getOrNull()
 

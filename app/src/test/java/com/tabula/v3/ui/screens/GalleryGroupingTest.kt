@@ -186,4 +186,44 @@ class GalleryGroupingTest {
         val header = cells.filterIsInstance<GalleryCell.Header>().single()
         assertTrue(header.label.startsWith("202"))
     }
+
+    // ---- r590 按地点分组：标签由外部索引提供，切组规则与 FOLDER 同款 ----
+
+    @Test fun `PLACE 先按标签排序再切组且守恒`() {
+        val images = listOf(
+            image(1, millis(2026, 11, 4)),
+            image(2, millis(2026, 11, 3)),
+            image(3, millis(2026, 11, 2))
+        )
+        val labels = mapOf(
+            "p1.jpg" to "成都市 金牛区",
+            "p2.jpg" to "成都市 武侯区",
+            "p3.jpg" to "成都市 金牛区"
+        )
+        val cells = GalleryGrouping.cells(images, GalleryGrouping.Period.PLACE) {
+            labels[it.displayName].orEmpty()
+        }
+        val headers = cells.filterIsInstance<GalleryCell.Header>()
+        // 与 FOLDER 同口径：按标签升序排（中文 Unicode 序，武 U+6B66 在金 U+91D1 前）
+        assertEquals(listOf("成都市 武侯区", "成都市 金牛区"), headers.map { it.label })
+        assertEquals(listOf(1, 2), headers.map { it.count })
+        // 组内保持输入（时间）序：金牛区组里 1 在 3 前
+        assertEquals(
+            listOf(2L, 1L, 3L),
+            cells.filterIsInstance<GalleryCell.Tile>().map { it.image.id }
+        )
+    }
+
+    @Test fun `PLACE 空标签归未知地点组`() {
+        val images = listOf(image(1, millis(2026, 11, 4)), image(2, millis(2026, 11, 3)))
+        val cells = GalleryGrouping.cells(images, GalleryGrouping.Period.PLACE)
+        val header = cells.filterIsInstance<GalleryCell.Header>().single()
+        assertEquals(GalleryGrouping.UNKNOWN_PLACE, header.label)
+        assertEquals(2, header.count)
+        assertEquals(2, cells.count { it is GalleryCell.Tile })
+    }
+
+    @Test fun `PLACE 的 labelOf 不走时间标签`() {
+        assertEquals("", GalleryGrouping.labelOf(image(1, millis(2026, 11, 4)), GalleryGrouping.Period.PLACE))
+    }
 }

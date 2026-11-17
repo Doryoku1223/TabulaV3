@@ -111,3 +111,22 @@ record 一次补 golden。设置页/回收站页等「VM 依赖重」的页面�
 设备侧双主题仍要拍（验「没有浅色泄漏进查看器」）：r589 实测浅/深抽屉逐行一致，
 截图 `.shots/r589_light.png` / `r589_dark.png` / `r589_fallback.png`（revoke ACCESS_MEDIA_LOCATION 态，
 验拍摄时间兜底过纠偏闸：显示正确年份而非 58847）。**面板区域两主题相同是设计使然，别当回归红**。
+
+## r590：按地点分组（手机图集页，首批④）
+
+**无新增 @Preview**：分组头/网格复用既有构件（GalleryGrouping 组头与 FOLDER 同路径），
+护栏走 JVM 断言（PlaceGroupingTest 5 + GalleryGroupingTest PLACE 3 + AlbumPipelineTest 2），
+preview golden 维持 11 张不变（verify 绿）。
+
+**设备侧双主题实拍**（模拟器 emulator-5554，434）：
+- `.shots/r590_light.png`：Pictures 11 张按地点三组——Chengdu Jinniu District 2 张 / Dongcheng 1 张 / 未知地点 8 张；组头左缘 43px、计数右缘与 FOLDER 组同口径；
+- `.shots/r590_dark.png`：纯黑底、组头白字、计数浅灰，逐组与浅色一致；验完还原浅色；
+- 隐私链：关「元数据里显示地点」⇒ dock 分组段无「按地点」、网格退平铺、桶缓存 `<map />`；开回 ⇒ 档回归+索引重建（dump 序列 r590_ui37–48 已清，结论入 HANDOFF 1.9）；
+- 干净包冷启动快验：PLACE 持久化+三组+卡片地点行「· Dongcheng」。
+
+**模拟器 Geocoder 英文标签是 locale 使然**（Chengdu Jinniu District / Dongcheng），
+真机 zh_CN 预期中文；**别当回归红、别为它改 labelOf**（HANDOFF 第六节 29）。
+
+**探针**：`.shots/mk_gps_probe.py`（GPS IFD 度分秒 RATIONAL + DateTimeOriginal）→
+/sdcard/Pictures/lq-r590-{cd1,cd2,bj,nogps}.jpg；验完已 rm + content delete（No result found）。
+播种后若图集少照片：先查 `is_pending`（MediaProvider 对 App 隐藏 pending 行，HANDOFF 第六节 27）。

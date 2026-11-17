@@ -122,4 +122,42 @@ class AlbumPipelineTest {
         assertTrue(p.timelineMonths.isEmpty())
         assertTrue(p.monthIndexMap.isEmpty())
     }
+
+    // ---- r590 按地点分组：标签由调用方传入（管线跑在 Default 线程，不读 EXIF）----
+
+    @Test
+    fun `PLACE 分组用外部地点标签_缺标签归未知地点`() {
+        val images = listOf(image(1, jan5), image(2, nov4), image(3, nov1))
+        val p = buildAlbumPipeline(
+            images = images,
+            filter = CollectionFilter(),
+            sort = CollectionSort.TIME_NEWEST,
+            needsFeatureLookup = false,
+            timelineMonth = null,
+            groupPeriod = GalleryGrouping.Period.PLACE,
+            featureLookup = null,
+            placeLabels = mapOf(images[1].key to "成都市 金牛区", images[2].key to "成都市 金牛区")
+        )
+        val headers = p.gridCells.filterIsInstance<GalleryCell.Header>()
+        assertEquals(listOf("成都市 金牛区", GalleryGrouping.UNKNOWN_PLACE), headers.map { it.label })
+        assertEquals(listOf(2, 1), headers.map { it.count })
+        assertEquals(3, p.gridCells.count { it is GalleryCell.Tile })
+    }
+
+    @Test
+    fun `搜索态 PLACE 也强制平铺`() {
+        val images = listOf(image(1, jan5), image(2, nov4))
+        val p = buildAlbumPipeline(
+            images = images,
+            filter = CollectionFilter(),
+            sort = CollectionSort.TIME_NEWEST,
+            needsFeatureLookup = false,
+            timelineMonth = null,
+            groupPeriod = GalleryGrouping.Period.PLACE,
+            featureLookup = null,
+            searchQuery = "p",
+            placeLabels = mapOf(images[0].key to "成都市 金牛区", images[1].key to "成都市 金牛区")
+        )
+        assertTrue(p.gridCells.all { it is GalleryCell.Tile })
+    }
 }

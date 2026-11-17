@@ -1,23 +1,23 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（交接快照 · 2026-11-17 13:0x · **r589：EXIF 详情面板补全（焦距行 + 拍摄时间兜底纠偏）+ CPS 面板预览回归** —— 接手先读本段，下面所有旧轮段只当历史）
+## 🚨 换手第一屏（交接快照 · 2026-11-17 14:3x · **r590：手机图集页按地点分组（首批④收官）** —— 接手先读本段，下面所有旧轮段只当历史）
 
 > **设备状态：真机仍掉线**（23:1x 起，`adb devices`/`adb mdns services` 空），需用户重开无线调试。
-> 模拟器 emulator-5554 在役：**已装 433、浅色主题（ui_night_mode=1）、heads_up=1、adbd 已 unroot**；
-> **ACCESS_MEDIA_LOCATION 已 pm grant**（EXIF 实测前提，见 1.8；真机 r67 起本就授权）。
-> 用户已拍板首批落地四项，顺序：**scrcpy 真机镜像 → ComposablePreviewScanner → EXIF 详情面板 → 按地点分组**（见第七节）；前三项已完成。
+> 模拟器 emulator-5554 在役：**已装 434、浅色主题（ui_night_mode=1）、heads_up=1、adbd 已 unroot**；
+> **ACCESS_MEDIA_LOCATION 已 pm grant**；r590 探针（lq-r590-* 四张）已清尽（文件+MediaStore 行均 No result found）。
+> 用户拍板首批四项 **scrcpy → CPS → EXIF 面板 → 按地点分组 全部完成**（见 1.7/1.8/1.9）。
 
 ### 一、现在在哪（当场重量，别信记忆）
 
 | 项 | 值 |
 |---|---|
-| 版本 | **433 / 0.55.85-liangqing**（aapt2 实测）——r589 EXIF 面板焦距行+兜底纠偏**已出货**（见 1.8） |
-| HEAD | `3d5ea49`（r588 CPS）；r589 commit 在本轮末尾，下轮 `git log -1` 现取 |
-| GATE | 全绿：**1179 测试 / 0 失败 / 0 错误 / 8 跳过**（XML 聚合；r588 的 1176 + 焦距 1 + 兜底纠偏 1 + InfoPanelPreview 参数化 1）+ `assembleDebug` + `:app:detekt` 0 error + `lintDebug` **0 Error**（8 issues=6W+2I）+ `verifyRoborazziDebug` 绿（**11 张 preview golden**） |
-| dex 红线 | PASS，最高 **224** `DeckScreenKt`（余量 31）；`AlbumViewScreenKt` 217、`CollectionScreenKt` 184、`RecycleBinScreenKt` 151（上限 255） |
-| 出货包 | `两清-r589-EXIF面板焦距与兜底纠偏-0.55.85.apk`（125912602 bytes，md5 `6936b141cc71614e1af4a122bf03a24e`）；模拟器已装 433；旧包 `两清-r587-…-0.55.84.apk`（md5 `428e4b5f…`）保留不删 |
-| 真机 | **装机挂起**：真机 23:1x 掉线未复连。r589 浅+深双主题抽屉实测在模拟器完成 ✓ |
-| 用户手机 | 现装 **427**（429–433 五版待补装；433=收藏并入网格+栅格统一+分割线统一+索引两修复+EXIF 焦距/兜底，装 433 一并拿全）；历史 397 → 403 → 404 → 406 → 410 → 412 → 415 → 426 → 427 |
+| 版本 | **434 / 0.55.86-liangqing**（aapt2 实测）——r590 按地点分组**已出货**（见 1.9） |
+| HEAD | `1283538`（r589）；r590 commit 在本轮末尾，下轮 `git log -1` 现取 |
+| GATE | 全绿：**1189 测试 / 0 失败 / 0 错误 / 8 跳过**（XML 聚合 173 文件；r589 的 1179 + PlaceGrouping 5 + GalleryGrouping PLACE 3 + AlbumPipeline 2）+ `assembleDebug` + `:app:detekt` 0 error + `verifyRoborazziDebug` 绿（**11 张 preview golden**）+ `lintDebug` **0 Error**（8 issues=6W+2I，见 1.9） |
+| dex 红线 | PASS，最高 **224** `DeckScreenKt`（余量 31）；`AlbumViewScreenKt` 215、`CollectionScreenKt` 185、`RecycleBinScreenKt` 151（上限 255） |
+| 出货包 | `两清-r590-按地点分组-0.55.86.apk`（125945370 bytes，md5 `800fdbbca0d5a1655b87f372013d6139`）；模拟器已装 434；旧包 `两清-r589-…-0.55.85.apk`（md5 `6936b141…`）、`两清-r587-…-0.55.84.apk`（md5 `428e4b5f…`）保留不删 |
+| 真机 | **装机挂起**：真机 23:1x 掉线未复连。r590 浅+深双主题分组实测在模拟器完成 ✓ |
+| 用户手机 | 现装 **427**（429–434 六版待补装；434=收藏并入网格+栅格统一+分割线统一+索引两修复+EXIF 焦距/兜底+按地点分组，装 434 一并拿全）；历史 397 → 403 → 404 → 406 → 410 → 412 → 415 → 426 → 427 |
 | 包体积 | **126MB**（r557 是 99MB）：+26.7MB 全是 ML Kit 图像标签的 native 库（x86_64 22.67MB + arm64 21.04MB）与模型 2.9MB。砍 x86_64 可省 22.7MB，但模拟器（lq_emu.py）就跑不了 |
 | 真机数据 | 手机照片 **27681 张**（不含视频，22 个图集）：Camera 17817 / Screenshots 5958 / WeiXin 2280 / DCIM 675 / WeixinWork 461 / Pictures 143 / MiShare 97 / 知乎 87。**索引进度（23:0x 真机页面读数，真机掉线无法复量）**：文字 **8950 / 27681（32%）**、场景 **2985 / 27681（11%）**。⚠️ 模拟器自身小库索引已跑完（02:4x 设置行「文字 · 场景 已完成」），**别把模拟器读数当真机进度** |
 | 识别速度 | 文字 OCR 约 **40 张/秒**（全量 12–30 分钟）；场景标签 **7.5 张/秒**（全量 **约 55 分钟**，比 OCR 慢 5 倍，因为瓶颈在 ML Kit 推理不在解码） |
@@ -107,18 +107,43 @@ golden 名 `preview_<methodName>_<light|dark>.png`——@Preview 的 name 跨函
 **坑（已入第六节 24–26）**：ACCESS_MEDIA_LOCATION 是运行时权限（模拟器不授 ⇒ setRequireOriginal 双路失败 ⇒ EXIF 全空，曾误判探针坏）；
 MediaStore 列名是 `datetaken` 不是 `date_taken`；「删除原位置的照片」弹窗在**进图库时**才弹（不是冷启动），导航时序要按 dump 判态。
 
-### 1.35、⚠️ 晨检第一件事：真机补装 433
+### 1.9、✅ 已完成：r590 手机图集页按地点分组（首批④收官）
 
-根目录 `两清-r589-EXIF面板焦距与兜底纠偏-0.55.85.apk`（433）。**手机现装 427——
+**用户三拍板**：只加手机图集页（收藏/NAS 清单不加）；地名只到**城市+区县**；「元数据里显示地点」开关关闭时**不显示「按地点」档**。
+
+**落地**：
+1. `GalleryGrouping.Period.PLACE` + `PlaceGrouping`（0.05° 格桶 `Math.round(lat/0.05)`；无 GPS 归「未知地点」；组序中文 Unicode 升序，与 FOLDER 同「先按标签稳定排序再连续切组」）；
+2. `PlaceIndexBuilder`：整本图集批量读 GPS（64KB 头窗，EXIF 单段 ≤64KB）→ 每桶只反查一个代表点（`CardPlaceResolver.placeNameFor`，Geocoder 外发坐标故挂开关）→ 桶→标签持久化 `SharedPreferences "lq-place-buckets"`（非空即「查过」，失败结论也不重查）；进度每 25 张回调；缺 ACCESS_MEDIA_LOCATION 直接空索引；
+3. `AlbumViewScreen`：placeEnabled 才进分组档候选；关开关 LaunchedEffect 退档 NONE；索引进管线 keys；dock 分组段开关关闭时隐藏 PLACE；`CollectionScreen` 用 collectionGroupingPeriods 滤掉 PLACE（收藏页不泄漏）；
+4. `MainActivity` 关开关时清卡片地名缓存+桶缓存（同一隐私语义）；`CardPlaceResolver.coordinatesFor` 新增只取坐标不动 lastOutcome 的批量入口。
+
+**验收证据（模拟器 emulator-5554，434 干净包）**：
+- 探针 `.shots/mk_gps_probe.py` 注入 GPS IFD：cd1(30.7659,104.1342)/cd2(30.7661,104.1345) 同桶 615:2083、bj(39.9042,116.4074) 桶 798:2328、nogps 无 EXIF；
+- **浅色** `.shots/r590_light.png` 目视：三组头齐全 Chengdu Jinniu District 2 张 / Dongcheng 1 张 / 未知地点 8 张，栅格与 FOLDER 组同口径；**深色** `.shots/r590_dark.png` 纯黑底白组头逐组一致；验完还原浅色；
+- **隐私链复验**：关开关 ⇒ dock 分组段只剩 无/按天/按月/按年、网格退平铺（筛选徽标回无计数）、`run-as cat shared_prefs/lq-place-buckets.xml` = `<map />`；开回 ⇒ 档回归、索引重建、桶缓存两条回填；
+- **干净包冷启动快验**：PLACE 档持久化仍在、三组仍在、卡片地点行「· Dongcheng」正常；
+- gate **1189/0/0/8**（XML 聚合 173 文件）+ verify 11 golden + detekt 0 + dex 224；**lintDebug 0 Error（8 issues=6W+2I）**：r590 新增的 UseKtx×2（PlaceIndexBuilder）已改 `androidx.core.content.edit {}` 消掉（core-ktx 本就在依赖），改后复跑全量 gate+lint 并重出货；余 6W=UseKtx AppPreferences:1193 既有 1 + ComposeUnstableCollections 既有 5（AlbumViewScreen:2492/2519/2520、OcrIndexScreen:353、PhotoSearchScreen:94），门禁口径 0 Error 容忍；
+- 出货 `两清-r590-按地点分组-0.55.86.apk`（md5 `800fdbbc…`，UseKtx 修复后终包）；**终包重装复验**：PLACE 档持久化、Camera 真 GPS 照片分组（Hang Zhou Shi Gong Shu Qu 3 项 / 未知地点 7 项；探针清后 Pictures 7 张让位 Camera 10 张居首瓦）、关开关 ⇒ dock 无档+桶缓存 `<map />`、开回 ⇒ 档回归+桶缓存回填 `605:2403`——`edit {}` 两条写路径真机实测；
+- **探针清残留**：四张 lq-r590-* 已 rm + content delete，查询 No result found；设备临时 dump 已清。
+
+**坑（已入第六节 27–29）**：MediaProvider 对 App 隐藏 `is_pending=1` 的行（播种后扫描未完成 ⇒ 图集少照片，曾误判分组 bug）；
+**KEYCODE_BACK 在图集页直接退 App 到桌面**（导航一律点击）；模拟器 Geocoder 返回**英文标签**（locale en：Chengdu Jinniu District / Dongcheng，北京只给区名）——真机 zh_CN 预期中文，如实记录不算失败。
+
+**排障实录（诚实边界）**：「分组只出 1 张」曾疑 r590 代码 bug，逐层排除（桶缓存/MediaStore 列/md5/JVM ExifGps 三张全解析正确）后加临时逐张日志实锤 build 收到的列表里根本没有 cd2/bj ⇒ 根因 is_pending；修=逐张重发 MEDIA_SCANNER_SCAN_FILE（间隔 2s）。临时日志与 ScratchProbeTest 出货前已还原/删除。另观察：媒体重扫后**图库首页瓦片张数要冷启动或真刷新才更新**（内存旧态），图集页内下拉刷新即正确——非 r590 引入，未改。
+
+### 1.35、⚠️ 晨检第一件事：真机补装 434
+
+根目录 `两清-r590-按地点分组-0.55.86.apk`（434）。**手机现装 427——
 还带着已修的旧问题**：①设置行「本地索引」标题被小字挤出 ②索引只在索引页跑 ③分割线混口径 ④收藏孤行 ⑤EXIF 抽屉缺焦距行、缺 EXIF 时间的照片显示五万年。
-装 433 后点一次 App（不用进设置），索引自动续跑到全量完成
+装 434 后点一次 App（不用进设置），索引自动续跑到全量完成
 （每轮 OCR 300+场景 200，约 40 分钟追完 2.7 万张，可随时退出 App 下次继续）。
 装机后扫一眼：图库末行收藏瓦片与图集同行同款、NAS 段头左缘对齐、长按拖拽手感（模拟器注入验不了，见 1.6）、
-查看器「详情」抽屉有焦距行（真机 ACCESS_MEDIA_LOCATION r67 起已授）。
+查看器「详情」抽屉有焦距行（真机 ACCESS_MEDIA_LOCATION r67 起已授）、
+设置→显示设置开「元数据里显示地点」后图集页筛选 dock 出现「按地点」档（真机 Geocoder 预期中文城市+区县）。
 
 ### 1.4、晨检清单（2026-11-17 早，按此走 15–20 分钟）
 
-1. **装包**：根目录 `两清-r589-EXIF面板焦距与兜底纠偏-0.55.85.apk`（433，最新；覆盖安装）。
+1. **装包**：根目录 `两清-r590-按地点分组-0.55.86.apk`（434，最新；覆盖安装）。
 2. **已验过可跳过的**（模拟器端到端实锤，r567/r568/r571）：收藏全链（心形/持久化/收藏页/取消同步）、图集行占用、月份容量、搜索空态双文案、统计页无 NAS 时隔离区行隐藏。装机后整体扫一眼即可。
 3. **重点看两条**（模拟器验不了 NAS 侧）：①统计页「可释放空间」卡——真机 NAS 已开，应出现「**NAS 隔离区 N 项 · 去隔离区**」行（N>0 才显示）；②设置→浏览体验→收藏——真机点几张收藏后再删一张，收藏页不应残留幽灵瓦片（stale id 过滤）。
 4. **等你拍板**（见 1.5 表 r572 行）：P1-② 已处理标记 A/B/C 三选一。
@@ -296,11 +321,14 @@ MediaStore 列名是 `datetaken` 不是 `date_taken`；「删除原位置的照�
 24. **ACCESS_MEDIA_LOCATION 是运行时权限，模拟器默认不授**（r589）：不授时 `MediaStore.setRequireOriginal` 双路读头全失败 ⇒ EXIF 区/分辨率全空，曾被误判成「探针 EXIF 写坏」。`adb shell pm grant com.liangqing.photos android.permission.ACCESS_MEDIA_LOCATION` 后全行出现；真机 r67 起本就授权。**revoke 态反而是验兜底纠偏的好探针**（EXIF 读不到 ⇒ 走 DATE_TAKEN 兜底）。
 25. **MediaStore 列名是 `datetaken` 不是 `date_taken`**（r589）：content query 投影写错报 Invalid column。另 `adb shell content ... --where "_data LIKE '%x%'"` 的引号会被 adb shell 剥掉 ⇒ LIKE 变独立参数报 Unsupported argument；**整条 shell 命令再包一层引号**（`adb shell "content query ... --where \"...\""`）。
 26. **「删除原位置的照片」弹窗在进图库时才弹，不是冷启动**（r589）：牌堆上点「稍后处理」坐标是空点；进图库后弹窗才出现，导航时序必须按 dump/截图判态再点下一手。uiautomator dump 报 null root 时**旧文件留在 /sdcard**（pull 下来字节数与上次相同=没更新），判态改用 screencap 或换新文件名重 dump。
+27. **MediaProvider 对 App 隐藏 `is_pending=1` 的行**（r590）：adb push 播种后媒体扫描未完成时，shell `content query` 看得到行（width/date_modified 全 NULL），但 App 查询一律看不见 ⇒ 「图集少照片/分组少成员」先查 is_pending，别疑代码。修=逐张 `am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/<name>`（间隔 2s），pending 归 0 后下拉刷新即见。
+28. **KEYCODE_BACK 在图集页直接退 App 到桌面**（r590）：自动化导航一律用点击（图集页返回 (80,240)、收藏页返回 (60,180)），别发 BACK。另：牌堆顶栏左起第一枚图标是**整理范围**入口不是图库；图库切换用底部「卡片/图库」分段pill，且「删除原位置」弹窗会吸掉一次点击——每手之后 dump 判态。
+29. **模拟器 Geocoder 返回英文标签**（r590）：emulator locale=en ⇒ 成都桶="Chengdu Jinniu District"、北京桶="Dongcheng"（只给区名，labelOf 逻辑没变）。真机 zh_CN 预期中文城市+区县；**别把模拟器英文标签当解析失败**，也别为它改 labelOf。
 
 ### 七、建议下一手顺序
 
 1. **scrcpy 镜像验证**（用户拍板首批①）：**模拟器已完成**（--time-limit 录制+ffmpeg 抽帧目视，2026-11-17）；真机复连后镜像+装机 432 一起做。
-2. **~~ComposablePreviewScanner~~ ✅ r588 已完成**（见 1.7）、**~~EXIF 详情面板~~ ✅ r589 已完成**（见 1.8）：下一手=**按地点分组**（首批④），走一轮 TDD+gate+双主题+出货。
+2. **~~ComposablePreviewScanner~~ ✅ r588**（见 1.7）、**~~EXIF 详情面板~~ ✅ r589**（见 1.8）、**~~按地点分组~~ ✅ r590**（见 1.9）：首批四项收官。下一手候选=真机复连补装/补验（第 4 条）与等拍板项（第 5 条）；调研余候选（lefthook/diffuse/gradle-versions/redex）记待办不动。
 4. **真机复连后**：补装 432（1.35 清单）+ 手动验长按拖拽手感（1.6 诚实边界）+ P0-0 插电跑完两个索引（文字 20–30 分钟、场景约 55 分钟），跑完用真实样本验场景召回（搜「山」「食物」「猫」「车」各看前几张）。
 5. **等拍板不动代码**：包体积 126MB 瘦身、P1-② 已处理标记 A/B/C、清理模式写操作真机验（动用户照片须明确同意）。
 

@@ -2086,7 +2086,11 @@ fun TabulaApp(
                 showCardLocation = enabled
                 preferences.showCardLocation = enabled
                 // 关掉地点时清掉已缓存的地名，避免旧结果继续显示在卡片上。
-                if (!enabled) clearCardPlaceCache()
+                // r590：地点分组的桶缓存同一语义，一起清。
+                if (!enabled) {
+                    clearCardPlaceCache()
+                    com.tabula.v3.ui.screens.PlaceIndexBuilder.clearCache(context.applicationContext)
+                }
             },
             onCardStyleModeChange = { mode ->
                 cardStyleMode = mode
