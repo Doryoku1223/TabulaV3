@@ -41,6 +41,12 @@ class TimeGapLabelTest {
     }
 
     @Test
+    fun `pairKindLabel_字节相等为完全相同副本_不等为视觉相似`() {
+        assertEquals("完全相同的副本", SimilarPairPolicy.pairKindLabel(1000L, 1000L))
+        assertEquals("视觉相似", SimilarPairPolicy.pairKindLabel(1000L, 2000L))
+    }
+
+    @Test
     fun `先后顺序不影响标签`() {
         assertEquals(
             SimilarPairPolicy.timeGapLabel(base, base + 2_000),

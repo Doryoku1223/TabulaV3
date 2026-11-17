@@ -70,6 +70,14 @@ object SimilarPairPolicy {
     }
 
     /**
+     * r585n2（轻量对标 DuoBolt「Exact duplicate」标签）：当前对的字节级判定——
+     * 与 keep 字节相等即为「完全相同的副本」（一键清理口径的同源信号），放心删；
+     * 否则只是视觉相似（哈希连边），多看一眼。
+     */
+    fun pairKindLabel(keepBytes: Long, candidateBytes: Long): String =
+        if (keepBytes == candidateBytes) "完全相同的副本" else "视觉相似"
+
+    /**
      * 把一组拆成「两张一对」：以建议保留那张为基准，其余每张各配一对。
      * 返回的是 key 对（keepKey, candidateKey），UI 自己映射回 ImageFile。
      */

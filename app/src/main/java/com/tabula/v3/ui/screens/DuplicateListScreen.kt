@@ -454,7 +454,8 @@ fun DuplicateListScreen(
                             // r576：当前对的拍摄间隔——连拍级别随便删，隔天的多看一眼。
                             Text(
                                 text = current?.let { (gid, keep, cand) ->
-                                    SimilarPairPolicy.timeGapLabel(keep.dateModified, cand.dateModified)
+                                    SimilarPairPolicy.timeGapLabel(keep.dateModified, cand.dateModified) +
+                                        " · " + SimilarPairPolicy.pairKindLabel(keep.size, cand.size)
                                 } ?: "",
                                 color = colors.secondaryText,
                                 fontSize = LqFont.Caption,
