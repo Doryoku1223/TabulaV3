@@ -885,14 +885,21 @@ fun SwipeableViewerOverlay(
                 // 多出来的一行直接压住照片下缘 —— 用户报的「底部菜单栏排版有问题」就是这个。
                 if (showInfoPill || canShare || favLocal != null) {
                     Row(
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
                     ) {
                         if (showInfoPill) {
                             MediaInfoPill(
                                 info = info,
                                 expanded = infoExpanded,
-                                onToggle = { infoExpanded = !infoExpanded }
+                                onToggle = { infoExpanded = !infoExpanded },
+                                // r591（用户报障「加了收藏按钮后分享不见了」）：这一行原本是
+                                // 「信息胶囊（自适应宽度）+ 收藏 + 分享」且没有宽度约束 —— 文件名/摘要一长，
+                                // 三个元素总宽超过屏幕，最右侧的分享被裁到屏幕外（Row 不换行、超出即不可见）。
+                                // 现在信息胶囊吃剩余宽度（内容短时按内容宽、不铺满），超长走 Ellipsis；
+                                // 收藏与分享先按内容测量，位置永远在屏内。
+                                modifier = Modifier.weight(1f, fill = false)
                             )
                         }
                         if (favLocal != null) {

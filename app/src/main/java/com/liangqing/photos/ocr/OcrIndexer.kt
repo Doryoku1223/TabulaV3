@@ -59,6 +59,18 @@ object OcrIndexer {
      */
     const val PRUNE_MIN_TOTAL = 100
 
+    /**
+     * r592（实测 ANR 后新增）：每处理这么多张就主动让一次 CPU。
+     *
+     * 病根：ML Kit 推理把 4 核全吃满（实测 232% CPU），主线程拿不到调度 ⇒
+     * `Input dispatching timed out` ANR ⇒ 系统杀进程。索引是后台尽力而为的事，
+     * 不该把前台操作卡死。20 张 ≈ 0.5 秒，让出 12ms 对总耗时几乎无感
+     * （全量 2.7 万张多花约 16 秒），但足够主线程处理输入事件。
+     */
+    private const val YIELD_EVERY = 20
+
+    private const val YIELD_PAUSE_MS = 12L
+
     /** 这批里一共有多少张可索引的图片（分母，不含视频）。 */
     fun indexableCount(images: List<ImageFile>): Int = images.count { !it.isVideo }
 
@@ -130,7 +142,7 @@ object OcrIndexer {
         var done = 0
         onProgress(0, pending.size)
         try {
-            for (image in pending) {
+            for ((i, image) in pending.withIndex()) {
                 // 离开页面 / 用户点停止 ⇒ 协程取消，这里立刻退出，已完成的行留在库里。
                 coroutineContext.ensureActive()
                 val text = runCatching { recognize(context, recognizer, image.uri) }
@@ -140,6 +152,14 @@ object OcrIndexer {
                 repository.save(image.key, text.orEmpty(), image.size)
                 done++
                 onProgress(done, pending.size)
+                // r592（实测教训）：ML Kit 推理会把 4 核全吃满（真机/模拟器都实测到
+                // 200%+ CPU），主线程被饿死 ⇒ `Input dispatching timed out` ANR ⇒
+                // 系统直接杀进程，索引反而断得更彻底。
+                // 每处理一批就主动让出一次，给主线程（滚动、点击、输入）留出调度窗口。
+                if (i % YIELD_EVERY == YIELD_EVERY - 1) {
+                    kotlinx.coroutines.yield()
+                    kotlinx.coroutines.delay(YIELD_PAUSE_MS)
+                }
             }
         } finally {
             runCatching { recognizer.close() }

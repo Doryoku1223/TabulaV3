@@ -280,12 +280,17 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         // 返回应用时重新检查权限（用户可能在系统设置中撤销了权限）
         checkPermission()
+        // r592：回到前台 ⇒ 叫醒索引循环（onStop 里挂起过）。
+        com.liangqing.photos.index.LocalIndexRunner.setAppForeground(true)
         // 返回应用时隐藏流体云
         FluidCloudService.hide(this)
     }
     
     override fun onStop() {
         super.onStop()
+        // r592：App 整体退到后台 ⇒ 让索引循环挂起（否则满速推理会饿死主线程，
+        // 实测 ANR 后被系统杀进程，索引反而断得更彻底）。
+        com.liangqing.photos.index.LocalIndexRunner.setAppForeground(false)
         // 离开应用时，如果有未完成的批次，则显示流体云。
         // r382：开关状态不再依赖 DeckScreen 回调里带过来的旧值（在实验室刚打开时，
         // 那个回调要等批次下标变化才触发，isFluidCloudEnabled 会一直是 false），
@@ -488,16 +493,24 @@ fun TabulaApp(
         com.liangqing.photos.vision.VisionIndexer.indexableCount(allImages)
     }
     var visionIndexedCount by remember { mutableIntStateOf(0) }
-    LaunchedEffect(currentScreen) {
+    LaunchedEffect(currentScreen, allImages) {
         if (currentScreen == AppScreen.SETTINGS) {
+            // r592（用户报障「场景 109%」）：分子的口径必须与分母一致。
+            // 原来直接读 `indexedCount()`（整库行数），而分母是**当前图库**张数 ——
+            // 库里只要残留几条已删照片的索引行（测试探针、用户删过的图），
+            // 分子就大于分母，设置页显示「场景 109%」。
+            // 现在分子改成「当前图库的 key 里，有多少条已索引」，与分母同源。
+            val keys = allImages.mapTo(HashSet(allImages.size)) { it.key }
             ocrIndexedCount = withContext(Dispatchers.IO) {
                 runCatching {
-                    com.liangqing.photos.ocr.OcrIndexRepository.of(context).indexedCount()
+                    val repo = com.liangqing.photos.ocr.OcrIndexRepository.of(context)
+                    repo.indexedKeys().count { it in keys }
                 }.getOrDefault(0)
             }
             visionIndexedCount = withContext(Dispatchers.IO) {
                 runCatching {
-                    com.liangqing.photos.vision.VisionIndexRepository.of(context).indexedCount()
+                    val repo = com.liangqing.photos.vision.VisionIndexRepository.of(context)
+                    repo.indexedKeys().count { it in keys }
                 }.getOrDefault(0)
             }
         }
@@ -512,44 +525,19 @@ fun TabulaApp(
     val recycledKeys = remember(deletedImages) {
         com.liangqing.photos.recycle.RecycleVisibility.keysOf(deletedImages)
     }
-    // r544：文字索引——冷启动后每进程补一批（默认 300 张），不阻塞界面。
-    // 图集页进入时也会补一次（那边有 context 和当前图集），这里保证「没进过图集也能用搜索」。
-    var ocrIndexKicked by remember { mutableStateOf(false) }
-    // r584（用户报障）：原来冷启动只跑一批（预算 300）就 ocrIndexKicked=true 永不再续——
-    // 全量 2.7 万张永远追不完，用户只能进索引页手动点。改为**续跑循环**：每轮 OCR 300+
-    // 场景 200，轮间歇 5 秒让路 CPU/电量，直到两类都追平或 App 退出（协程随 MainActivity
-    // 作用域取消，离开设置页不影响——索引本来就不在设置页里跑）。
-    // r584：循环挂 Unit 生命周期（不随 allImages 重启——池子每次重读都会把上一轮
-    // indexPending 取消，永远跑不完一批）。池子经 rememberUpdatedState 喂最新值。
-    val latestAllImages by androidx.compose.runtime.rememberUpdatedState(allImages)
+    // r544 建立、r584 续跑、r592 彻底搬到进程级：
+    // 索引的**后台续跑循环**（OCR 300 + 场景 200 一轮，追平后等相册变化）原来写在这里的
+    // `LaunchedEffect(Unit)` 里 —— 它绑的是 Activity 的 composition，用户按返回键退出 App
+    // 或系统回收 Activity，协程立刻被取消（真机日志实测「The coroutine scope left the
+    // composition」）。这正是用户报的「不会自己在后台索引」的根子。
+    //
+    // 现在循环整个搬进 `LocalIndexRunner`（进程级 SupervisorJob），这里只做两件事：
+    // ① 把最新图库推给它；② 确保循环活着（幂等，每次进 Activity 都调一次也无害）。
     LaunchedEffect(Unit) {
-        // 冷启动首帧池子还空：等装载完成再进（轮询比重启 effect 便宜且不丢 ocrIndexKicked）
-        while (allImages.isEmpty() && isActive) kotlinx.coroutines.delay(1_000)
-        if (ocrIndexKicked) return@LaunchedEffect
-        ocrIndexKicked = true
-        while (isActive) {
-            val ocrDone = runCatching {
-                com.liangqing.photos.ocr.OcrIndexer.indexPending(
-                    context = context,
-                    images = latestAllImages,
-                    pruneMissing = true
-                )
-            }.onFailure { android.util.Log.w("LqOcr", "index round fail: " + it.message) }
-                .getOrDefault(0)
-            val visionDone = runCatching {
-                com.liangqing.photos.vision.VisionIndexer.indexPending(
-                    context = context,
-                    images = latestAllImages,
-                    pruneMissing = true
-                )
-            }.onFailure { android.util.Log.w("LqVision", "index round fail: " + it.message) }
-                .getOrDefault(0)
-            // 两条预算都没吃满 = 两类都追平，收工
-            if (ocrDone < com.liangqing.photos.ocr.OcrIndexer.DEFAULT_BUDGET &&
-                visionDone < com.liangqing.photos.vision.VisionIndexer.DEFAULT_BUDGET
-            ) break
-            kotlinx.coroutines.delay(5_000)
-        }
+        com.liangqing.photos.index.LocalIndexRunner.ensureBackgroundLoop(context)
+    }
+    LaunchedEffect(allImages) {
+        com.liangqing.photos.index.LocalIndexRunner.updatePool(allImages)
     }
 
     val visibleImages = remember(allImages, recycledKeys) {

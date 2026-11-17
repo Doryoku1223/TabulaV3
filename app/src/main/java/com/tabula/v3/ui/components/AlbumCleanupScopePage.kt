@@ -800,6 +800,11 @@ fun AlbumCleanupScopePage(
                                     textColor = textColor,
                                     secondaryTextColor = secondaryTextColor,
                                     isDarkTheme = isDarkTheme,
+                                    onReset = {
+                                        HapticFeedback.lightTap(context)
+                                        pendingResetAlbum = album
+                                        showResetConfirmDialog = true
+                                    },
                                     onClick = {
                                         HapticFeedback.lightTap(context)
                                         onToggleAlbum(album)
@@ -1032,6 +1037,8 @@ private fun AlbumCleanupItem(
     /** r561：范围下该图集占用字节；>0 时张数后追加「约 X MB/GB」，0 退回只显示张数。
      *  排在回调前（trailing lambda 教训：新加参不插在尾随 lambda 之后）。 */
     displaySizeBytes: Long = 0L,
+    /** r591（用户报障「已完成的相册怎么重置」）：已完成行右侧「重置」入口。null = 只显示绿勾。 */
+    onReset: (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
     val context = LocalContext.current
@@ -1145,9 +1152,36 @@ private fun AlbumCleanupItem(
         }
         
         Spacer(modifier = Modifier.width(12.dp))
-        
-        // 右侧：带圆环进度的选择按钮
-        Box(
+
+        // r591（用户报障「整理范围里标记已完成的相册怎么重置」）：原来这一格只有一枚
+        // 不可点的绿勾 —— 想再整理一次得「点行选中它 → 底部按钮变成重新整理 → 再确认」，
+        // 入口埋了两层，用户根本找不到。现在已完成行右侧直接给「重置」胶囊，
+        // 点它进的是同一个确认框（pendingResetAlbum → showResetConfirmDialog）。
+        if (info?.isCompleted == true && onReset != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Filled.CheckCircle,
+                    contentDescription = "已完成",
+                    tint = Color(0xFF34C759),
+                    modifier = Modifier.size(22.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "重置",
+                    color = accentColor,
+                    fontSize = LqFont.Caption,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(accentColor.copy(alpha = 0.12f))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null
+                        ) { onReset() }
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                )
+            }
+        } else Box(
             modifier = Modifier.size(48.dp),
             contentAlignment = Alignment.Center
         ) {

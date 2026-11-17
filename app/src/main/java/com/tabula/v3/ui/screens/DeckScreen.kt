@@ -211,6 +211,11 @@ fun DeckScreen(
     // ========== 查看器状态 ==========
     var viewerState by remember { mutableStateOf<ViewerState?>(null) }
 
+    // r591（用户报障「牌堆的照片、视频打开没有分享/收藏」）：牌堆查看器此前只有信息胶囊。
+    // 收藏键与图集查看器同一口径（MediaStore _ID 的字符串），分享走同一个 ShareIntents。
+    var favoriteIds by remember { mutableStateOf(appPreferences.favoriteImageIds) }
+    val shareViewer = com.tabula.v3.ui.components.rememberShareLauncher()
+
     // ========== 相册归类状态 ==========
     var showCreateAlbumDialog by remember { mutableStateOf(false) }
     var showUndoSnackbar by remember { mutableStateOf(false) }
@@ -1377,6 +1382,16 @@ fun DeckScreen(
                         currentIndex++
                     }
                     viewerState = null
+                },
+                onShare = { image ->
+                    shareViewer(listOf(com.tabula.v3.ui.components.ShareIntents.targetOf(image)))
+                },
+                isFavorite = { image -> image.id.toString() in favoriteIds },
+                onToggleFavorite = { image ->
+                    val id = image.id.toString()
+                    val next = if (id in favoriteIds) favoriteIds - id else favoriteIds + id
+                    appPreferences.favoriteImageIds = next
+                    favoriteIds = next
                 }
             )
         }

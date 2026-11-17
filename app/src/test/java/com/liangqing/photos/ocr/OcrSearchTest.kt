@@ -216,11 +216,25 @@ class OcrSearchTest {
 
     @Test
     fun onlyFullLibraryCallerIsAllowedToPrune() {
+        // r592：冷启动的后台续跑循环从 MainActivity 搬进了 LocalIndexRunner（进程级），
+        // 「传完整图库 ⇒ 开清理」这条准入也随之搬过去 —— 护栏改钉新位置。
+        val loopSrc = listOf(
+            java.io.File("src/main/java/com/liangqing/photos/index/LocalIndexRunner.kt"),
+            java.io.File("app/src/main/java/com/liangqing/photos/index/LocalIndexRunner.kt")
+        ).first { it.isFile }.readText()
+        assertTrue(
+            "后台续跑那份传的是完整图库，必须开清理",
+            loopSrc.contains("pruneMissing = true")
+        )
+        // MainActivity 只负责推池子 + 叫醒循环，不该自己再开一份索引任务
         val mainSrc = listOf(
             java.io.File("src/main/java/com/tabula/v3/MainActivity.kt"),
             java.io.File("app/src/main/java/com/tabula/v3/MainActivity.kt")
         ).first { it.isFile }.readText()
-        assertTrue("冷启动那份传的是完整图库，必须开清理", mainSrc.contains("pruneMissing = true"))
+        assertFalse(
+            "索引任务必须只有 LocalIndexRunner 一处入口（两处会各开一个 ML Kit 识别器）",
+            mainSrc.contains("OcrIndexer.indexPending")
+        )
 
         // 相册页传的是当前相册的子集：一旦带上 pruneMissing，会把别的相册索引全删光
         val albumSrc = listOf(

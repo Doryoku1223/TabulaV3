@@ -28,9 +28,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.liangqing.photos.index.LocalIndexRunner
 import com.liangqing.photos.ocr.OcrIndexer
 import com.liangqing.photos.ocr.OcrIndexRepository
 import com.tabula.v3.data.model.ImageFile
@@ -47,9 +48,7 @@ import com.tabula.v3.ui.components.GlassCardDivider
 import com.tabula.v3.ui.components.JustifiedNoteText
 import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -85,21 +84,33 @@ fun OcrIndexScreen(
     val indexableTotal = remember(images) { OcrIndexer.indexableCount(images) }
 
     var indexedCount by remember { mutableIntStateOf(0) }
-    var running by remember { mutableStateOf(false) }
-    var batchDone by remember { mutableIntStateOf(0) }
-    var batchTotal by remember { mutableIntStateOf(0) }
-    var finishedHint by remember { mutableStateOf<String?>(null) }
-    var job by remember { mutableStateOf<Job?>(null) }
+
+    // r592（用户报障「离开『本地索引』的设置页面就暂停了」）：任务归属从本页的
+    // rememberCoroutineScope 挪到进程级的 LocalIndexRunner —— 那个作用域绑的是
+    // **这个 Composable**，一离开页面组合就被销毁、协程被取消，所以「离开就暂停」。
+    // 现在本页只是订阅者：离开再回来，进度还在走、进度条还在动。
+    val runnerState by LocalIndexRunner.state.collectAsState()
+    val running = runnerState.running && runnerState.kind == LocalIndexRunner.Kind.OCR
+    val batchDone = if (running) runnerState.done else 0
+    val batchTotal = if (running) runnerState.total else 0
+    val finishedHint = runnerState.lastResult
+        .takeIf { !runnerState.running && runnerState.lastResultKind == LocalIndexRunner.Kind.OCR }
 
     fun refreshCounts() {
         scope.launch {
             indexedCount = withContext(Dispatchers.IO) {
-                runCatching { repository.indexedCount() }.getOrDefault(0)
+                // r592：分子只数**当前图库内**的 key，与分母（indexableTotal）同源。
+                // 直接读整库行数时，残留的已删照片索引行会让百分比超过 100%
+                //（设置页曾显示「场景 109%」）。
+                val keys = images.mapTo(HashSet(images.size)) { it.key }
+                runCatching { repository.indexedKeys().count { it in keys } }.getOrDefault(0)
             }
         }
     }
 
     LaunchedEffect(Unit) { refreshCounts() }
+    // 任务结束时（无论本页在不在前台）刷新一次真实已索引数。
+    LaunchedEffect(runnerState.running) { if (!runnerState.running) refreshCounts() }
 
     // 跑的时候把「本次已处理」叠进去，进度条与百分比才跟着动 —— 否则顶部数字要等整批跑完
     // 才刷新，用户会以为卡住了（真机实测：跑了两分钟数字还停在 500，同屏却写着「正在识别 354」）。
@@ -199,10 +210,7 @@ fun OcrIndexScreen(
                 Column(modifier = Modifier.padding(16.dp)) {
                     if (running) {
                         OutlinedButton(
-                            onClick = {
-                                job?.cancel()
-                                job = null
-                            },
+                            onClick = { LocalIndexRunner.stopManual() },
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text("停止（已完成的会保留）", color = textColor)
@@ -211,33 +219,12 @@ fun OcrIndexScreen(
                         Button(
                             onClick = {
                                 if (indexableTotal <= 0 || remaining == 0) return@Button
-                                running = true
-                                finishedHint = null
-                                batchDone = 0
-                                batchTotal = remaining
-                                job = scope.launch {
-                                    try {
-                                        val n = OcrIndexer.indexAll(
-                                            context = context,
-                                            images = images,
-                                            repository = repository,
-                                            onProgress = { d, t ->
-                                                batchDone = d
-                                                batchTotal = t
-                                            }
-                                        )
-                                        finishedHint = "本次新增 $n 张，已完成。"
-                                    } catch (cancelled: CancellationException) {
-                                        finishedHint = "已停止，已完成的部分会保留。"
-                                        throw cancelled
-                                    } catch (e: Exception) {
-                                        finishedHint = "中断：${e.message ?: "未知错误"}"
-                                    } finally {
-                                        running = false
-                                        job = null
-                                        refreshCounts()
-                                    }
-                                }
+                                // r592：交给进程级执行器 —— 离开本页也会继续跑完。
+                                LocalIndexRunner.startManual(
+                                    context = context,
+                                    images = images,
+                                    kind = LocalIndexRunner.Kind.OCR
+                                )
                             },
                             enabled = remaining > 0 && indexableTotal > 0,
                             modifier = Modifier.fillMaxWidth(),
@@ -294,13 +281,10 @@ fun OcrIndexScreen(
                 Column(modifier = Modifier.padding(16.dp)) {
                     TextButton(
                         onClick = {
-                            job?.cancel()
-                            job = null
+                            LocalIndexRunner.stopManual()
+                            LocalIndexRunner.clearResult()
                             scope.launch {
                                 withContext(Dispatchers.IO) { runCatching { repository.clear() } }
-                                finishedHint = null
-                                batchDone = 0
-                                batchTotal = 0
                                 refreshCounts()
                             }
                         },
@@ -364,21 +348,29 @@ private fun VisionSection(
     val total = remember(images) { com.liangqing.photos.vision.VisionIndexer.indexableCount(images) }
 
     var indexedCount by remember { mutableIntStateOf(0) }
-    var running by remember { mutableStateOf(false) }
-    var batchDone by remember { mutableIntStateOf(0) }
-    var batchTotal by remember { mutableIntStateOf(0) }
-    var finishedHint by remember { mutableStateOf<String?>(null) }
-    var job by remember { mutableStateOf<Job?>(null) }
+
+    // r592：与文字索引同一套订阅式接入（任务跑在进程级，离开本页不停）。
+    val runnerState by LocalIndexRunner.state.collectAsState()
+    val running = runnerState.running && runnerState.kind == LocalIndexRunner.Kind.VISION
+    val batchDone = if (running) runnerState.done else 0
+    val batchTotal = if (running) runnerState.total else 0
+    val finishedHint = runnerState.lastResult
+        .takeIf { !runnerState.running && runnerState.lastResultKind == LocalIndexRunner.Kind.VISION }
 
     fun refreshCounts() {
         scope.launch {
             indexedCount = withContext(Dispatchers.IO) {
-                runCatching { repository.indexedCount() }.getOrDefault(0)
+                // r592：分子只数**当前图库内**的 key，与分母（indexableTotal）同源。
+                // 直接读整库行数时，残留的已删照片索引行会让百分比超过 100%
+                //（设置页曾显示「场景 109%」）。
+                val keys = images.mapTo(HashSet(images.size)) { it.key }
+                runCatching { repository.indexedKeys().count { it in keys } }.getOrDefault(0)
             }
         }
     }
 
     LaunchedEffect(Unit) { refreshCounts() }
+    LaunchedEffect(runnerState.running) { if (!runnerState.running) refreshCounts() }
 
     val effectiveIndexed = (indexedCount + if (running) batchDone else 0).coerceAtMost(total)
     val remaining = (total - effectiveIndexed).coerceAtLeast(0)
@@ -436,10 +428,7 @@ private fun VisionSection(
         Column(modifier = Modifier.padding(16.dp)) {
             if (running) {
                 OutlinedButton(
-                    onClick = {
-                        job?.cancel()
-                        job = null
-                    },
+                    onClick = { LocalIndexRunner.stopManual() },
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("停止（已完成的会保留）", color = textColor)
@@ -448,33 +437,12 @@ private fun VisionSection(
                 Button(
                     onClick = {
                         if (total <= 0 || remaining == 0) return@Button
-                        running = true
-                        finishedHint = null
-                        batchDone = 0
-                        batchTotal = remaining
-                        job = scope.launch {
-                            try {
-                                val n = com.liangqing.photos.vision.VisionIndexer.indexAll(
-                                    context = context,
-                                    images = images,
-                                    repository = repository,
-                                    onProgress = { d, t ->
-                                        batchDone = d
-                                        batchTotal = t
-                                    }
-                                )
-                                finishedHint = "本次新增 $n 张，已完成。"
-                            } catch (cancelled: CancellationException) {
-                                finishedHint = "已停止，已完成的部分会保留。"
-                                throw cancelled
-                            } catch (e: Exception) {
-                                finishedHint = "中断：${e.message ?: "未知错误"}"
-                            } finally {
-                                running = false
-                                job = null
-                                refreshCounts()
-                            }
-                        }
+                        // r592：同上，交给进程级执行器。
+                        LocalIndexRunner.startManual(
+                            context = context,
+                            images = images,
+                            kind = LocalIndexRunner.Kind.VISION
+                        )
                     },
                     enabled = remaining > 0 && total > 0,
                     modifier = Modifier.fillMaxWidth(),

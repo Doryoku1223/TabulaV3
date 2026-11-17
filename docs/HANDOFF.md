@@ -1,6 +1,6 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（交接快照 · 2026-11-17 14:54 · **r590：手机图集页按地点分组（首批④收官）** —— 接手先读本段，下面所有旧轮段只当历史）
+## 🚨 换手第一屏（交接快照 · 2026-11-17 18:45 · **r592：四项报障修复（年份横条对齐 / 详情胶囊折行 / 地点重复解析 / 后台索引停摆）** —— 接手先读本段，下面所有旧轮段只当历史）
 
 > **设备状态：真机仍掉线**（23:1x 起，`adb devices`/`adb mdns services` 空），需用户重开无线调试。
 > 模拟器 emulator-5554 在役：**已装 434 终包（md5 `800fdbbc…`）、浅色主题（ui_night_mode=1）、heads_up=1、adbd 已 unroot、App 已 force-stop**；
@@ -11,16 +11,49 @@
 
 | 项 | 值 |
 |---|---|
-| 版本 | **434 / 0.55.86-liangqing**（aapt2 实测）——r590 按地点分组**已出货**（见 1.9） |
+| 版本 | **436 / 0.55.88-liangqing**（aapt2 实测）——r592 四项报障修复**已出货**（见 1.5b） |
 | HEAD | r590 功能 commit = `9ea3bee`，其上仅 docs 快照同步提交；精确值下轮 `git log -1` 现取（工作区干净） |
-| GATE | 全绿：**1189 测试 / 0 失败 / 0 错误 / 8 跳过**（XML 聚合 173 文件；r589 的 1179 + PlaceGrouping 5 + GalleryGrouping PLACE 3 + AlbumPipeline 2）+ `assembleDebug` + `:app:detekt` 0 error + `verifyRoborazziDebug` 绿（**11 张 preview golden**）+ `lintDebug` **0 Error**（8 issues=6W+2I，见 1.9） |
-| dex 红线 | PASS，最高 **224** `DeckScreenKt`（余量 31）；`AlbumViewScreenKt` 215、`CollectionScreenKt` 185、`RecycleBinScreenKt` 151（上限 255） |
-| 出货包 | `两清-r590-按地点分组-0.55.86.apk`（125945370 bytes，md5 `800fdbbca0d5a1655b87f372013d6139`）；模拟器已装 434；旧包 `两清-r589-…-0.55.85.apk`（md5 `6936b141…`）、`两清-r587-…-0.55.84.apk`（md5 `428e4b5f…`）保留不删 |
-| 真机 | **装机挂起**：真机 23:1x 掉线未复连。r590 浅+深双主题分组实测在模拟器完成 ✓ |
-| 用户手机 | 现装 **427**（429–434 六版待补装；434=收藏并入网格+栅格统一+分割线统一+索引两修复+EXIF 焦距/兜底+按地点分组，装 434 一并拿全）；历史 397 → 403 → 404 → 406 → 410 → 412 → 415 → 426 → 427 |
+| GATE | 全绿：**1201 测试 / 0 失败 / 0 错误 / 8 跳过**（XML 聚合 175 文件；r590 的 1189 + PlaceCoordPolicy 6 + IndexProgressPercent 4 + 护栏改钉 2）+ `assembleDebug` + `:app:detekt` 0 error + `lintDebug` **0 Error**（6W+2I） |
+| dex 红线 | PASS，最高 **230** `DeckScreenKt`（余量 25）；`AlbumViewScreenKt` 216、`CollectionScreenKt` 185、`RecycleBinScreenKt` 154（上限 255） |
+| 出货包 | `两清-r592-四项报障修复-0.55.88.apk`（129100748 bytes，md5 `07706a6a92f776d005fd7726bf0bb715`）；模拟器已装 436；旧包 r591/r590/r589 保留不删 |
+| 真机 | **装机挂起**：真机 23:1x 掉线未复连。r592 四项修复实测均在模拟器 emulator-5554（436）完成 ✓ |
+| 用户手机 | 现装 **427**（429–436 八版待补装；装 436 一并拿全：收藏并入网格 / 栅格统一 / 分割线统一 / 索引两修复 / EXIF 焦距兜底 / 按地点分组 / r591 九项 / r592 四项）；历史 397 → 403 → 404 → 406 → 410 → 412 → 415 → 426 → 427 |
 | 包体积 | **126MB**（r557 是 99MB）：+26.7MB 全是 ML Kit 图像标签的 native 库（x86_64 22.67MB + arm64 21.04MB）与模型 2.9MB。砍 x86_64 可省 22.7MB，但模拟器（lq_emu.py）就跑不了 |
-| 真机数据 | 手机照片 **27681 张**（不含视频，22 个图集）：Camera 17817 / Screenshots 5958 / WeiXin 2280 / DCIM 675 / WeixinWork 461 / Pictures 143 / MiShare 97 / 知乎 87。**索引进度（23:0x 真机页面读数，真机掉线无法复量）**：文字 **8950 / 27681（32%）**、场景 **2985 / 27681（11%）**。⚠️ 模拟器自身小库索引已跑完（02:4x 设置行「文字 · 场景 已完成」），**别把模拟器读数当真机进度** |
+| 真机数据 | 手机照片 **27681 张**（不含视频，22 个图集）：Camera 17817 / Screenshots 5958 / WeiXin 2280 / DCIM 675 / WeixinWork 461 / Pictures 143 / MiShare 97 / 知乎 87。**索引进度（23:0x 真机页面读数，真机掉线无法复量）**：文字 **8950 / 27681（32%）**、场景 **2985 / 27681（11%）**。r592 已修「后台索引停摆」——装 436 后无需再手动开，插电放前台会自己追平（退到后台会挂起让路，防 ANR）。⚠️ 模拟器自身小库索引已跑完，**别把模拟器读数当真机进度** |
 | 识别速度 | 文字 OCR 约 **40 张/秒**（全量 12–30 分钟）；场景标签 **7.5 张/秒**（全量 **约 55 分钟**，比 OCR 慢 5 倍，因为瓶颈在 ML Kit 推理不在解码） |
+
+### 1.5b、✅ 已完成：r592 四项报障修复（用户 2026-11-17 第二次带回）
+
+**用户原话四条**：
+1. 年份横条，年份和「XX 张」没底部对齐；两块中间空了很多；柱形图底部要贴第二行文字底、最高高度要贴第一行文字顶；
+2. 查看器的信息胶囊，「详情」两个字挤成两行了；
+3. 重新进入浏览器，地点解析还是会重新解析；
+4. 本地索引还是不会自己在后台索引，需要手动开启，离开「本地索引」设置页就暂停了。
+
+**根因与修法**：
+
+| # | 根因 | 修法 |
+|---|---|---|
+| 1 | 柱子块固定 30dp 且整块垂直居中，文字块两行约 39dp ⇒ 上下各空一截；年份与「N 张」两个不同字号按底部行高对齐；文字块写死 158dp，实际最长行只要 ~133dp ⇒ 中间 25dp 空档 | `MonthDrilldownPicker`：柱子块高度 = 文字块 `onGloballyPositioned` 实测高度（首帧 39dp 兜底），底对齐、最高柱顶到第一行顶；两个 Text 改 `alignByBaseline()`；文字块宽度用 `TextMeasurer` 量当年最宽一行（×1.08 + 6dp，夹在 120–220dp） |
+| 2 | `Row` 里无 weight 的子项按顺序各取全部可用宽度 —— 摘要先量完吃光宽度，末尾「详情」只剩两个字宽 ⇒ 折行 | `MediaInfoPill`：摘要加 `Modifier.weight(1f, fill = false)`，「详情」加 `maxLines = 1` + `softWrap = false` |
+| 3 | r591 只缓存**读到坐标**的照片。九成照片本来没 GPS（截图/微信图/导出图），「确认无坐标」没落盘 ⇒ 每次进图集仍要重读 64KB EXIF 头 | `PlaceCoordRow` 加 `hasCoord`（库版本 1→2）；无坐标也写一行。`PlaceIndexBuilder` 不再预置 `0 to total` 进度（全命中缓存时不再闪「正在解析地点 0/27000」）。新增 `PlaceCoordPolicy` 纯函数 + 6 条单测 |
+| 4 | **两层**：① 手动任务是 `rememberCoroutineScope()`，绑设置页这个 Composable，离开即取消；② 后台续跑循环写在 `TabulaApp` 的 `LaunchedEffect(Unit)` 里，绑 Activity composition，退出 App 即取消（实测日志 `The coroutine scope left the composition`） | 新建 `LocalIndexRunner`（进程级 `SupervisorJob` + `Mutex` 串行化手动/后台），设置页改订阅 `state: StateFlow`；`MainActivity` 只剩 `ensureBackgroundLoop` + `updatePool` 两句 |
+
+**同轮顺手修的真 bug（实测发现，非用户报）**：
+- **「场景 109%」**：设置页分子读 `indexedCount()`（整库行数），分母是当前图库张数 ⇒ 库里有 7 条已删照片的残留行就超过 100%。改分子为「当前图库 key ∩ 已索引 key」，`VisionIndexRepository` 补 `indexedKeys()`。护栏 `IndexProgressPercentTest` 4 条。
+- **索引把主线程饿死 ⇒ ANR 杀进程**：把循环搬到进程级后实测 `ANR in com.liangqing.photos (Input dispatching timed out)`，CPU 232%。两道修：① 每 20 张（场景 10 张）`yield()` + 12–15ms；② `onStop` 让循环挂起、`onResume` 叫醒（用户要的是「离开设置页不停」，不是「退到后台也满速跑」）。
+- **A/B 澄清**：`No response to onStopJob` 型 ANR 装 r591 旧包同样出现（GMS 遥测的 `JobInfoSchedulerService`），**非本轮回归**。
+
+**实测证据（模拟器 emulator-5554 / 436）**：
+- 年份横条 dump 坐标：「2026」y 889–952 与「13375 张」y 889–952 **同一行基线齐平**；第二行「约 267.7 MB · 含视频 13304」y 957–1020 完整无省略号；文字块宽 351px ≈ 133dp（原 158dp）。
+- 详情胶囊截图：「640 × 480 · 5.44 KB · JPEG 详情」单行，「详情」未折行；视频控制栏紧凑版同样单行。
+- 后台索引：清空 `ocr_index.db` 后冷启动，30s→16 行、继续增长；**在设置页（已离开本地索引页）观察到「文字 31% → 40%」**，证明离开页面不停。
+- 百分比：「已索引 72 / 72」「已识别 72 / 72」，不再出现 109%。
+- ANR：本轮改动后前台跑 60s **0 次** `ANR in com.liangqing.photos`。
+
+**诚实边界**：
+- 第 3 条（地点不再重解析）**代码 + 6 条单测已绿，但未做端到端二次进入实测** —— 模拟器 1.3 万视频把图库拖得很慢，多次进相册被系统回收/误触删除确认框打断。下轮接手请补：进相册→切「地点」分组→退出→再进，看 `LqPlace` 日志的「坐标缓存命中 N / M」是否 N≈M、重读 EXIF≈0。
+- 真机仍掉线，全部实测在模拟器完成；手机端仍是 **427**。
 
 ### 1.6、✅ 已完成：r587 收藏并入网格末尾 + 全页栅格统一（r586 报障销账）
 

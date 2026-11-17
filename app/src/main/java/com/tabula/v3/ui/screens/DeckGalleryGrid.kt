@@ -39,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -171,7 +172,12 @@ internal fun AlbumsGridContent(
 
     // ========== "其他图集"收纳逻辑 ==========
     val appPreferences = rememberAppPreferences()
-    val pinnedNames = remember(pinnedRefreshKey) { appPreferences.pinnedAlbumNames }
+    // r591：本页自己也要能触发一次收纳重算 —— pinnedRefreshKey 是父层传进来的 Int（不在这里++），
+    // 所以叠一个本地 key，两路任一变化都重建 pinnedNames。
+    var localPinnedRefresh by remember { mutableIntStateOf(0) }
+    val pinnedNames = remember(pinnedRefreshKey, localPinnedRefresh) { appPreferences.pinnedAlbumNames }
+    // r591：把图集放回「其他图集」（与 OtherAlbumsScreen 的「取出」互为反操作）。
+    val unpinAlbum: (String) -> Unit = { name -> appPreferences.unpinAlbum(name) }
 
     // 图库主页下拉刷新（r167 拆开）：**圈只等相册重读**（几十毫秒到几秒），
     // NAS 那一半改成后台扫 —— 以前要等整轮 PROPFIND（实测过 85 秒），圈转到人以为卡死。
@@ -323,12 +329,15 @@ internal fun AlbumsGridContent(
         AlbumBulkActionSheet(
             selectedCount = selectedAlbumIds.size,
             onDismiss = { showBulkActionDialog = false },
-            onApply = { exclude, hide ->
+            onApply = { exclude, hide, unpin ->
                 val selectedAlbumsList = displayAlbums.filter { it.id in selectedAlbumIds }
                 selectedAlbumsList.forEach { album ->
                     if (exclude) onExcludeAlbum?.invoke(album, true)
                     if (hide) onHideAlbum?.invoke(album)
+                    if (unpin) unpinAlbum(album.name)
                 }
+                // 放回后立刻重算收纳（pinnedNames 靠这个 key 重建），被收走的图集当场从网格消失。
+                if (unpin) localPinnedRefresh++
                 showBulkActionDialog = false
                 isSelectionMode = false
                 selectedAlbumIds = emptySet()
@@ -402,7 +411,7 @@ internal fun CleanupCheckpointEffects(
 internal fun AlbumBulkActionSheet(
     selectedCount: Int,
     onDismiss: () -> Unit,
-    onApply: (exclude: Boolean, hide: Boolean) -> Unit
+    onApply: (exclude: Boolean, hide: Boolean, unpin: Boolean) -> Unit
 ) {
     val isDarkTheme = LocalIsDarkTheme.current
     val textColor = LqColor.primaryText(isDarkTheme)
@@ -410,6 +419,9 @@ internal fun AlbumBulkActionSheet(
     val containerColor = LqColor.elevatedControl(isDarkTheme)
     var checkExclude by remember { mutableStateOf(false) }
     var checkHide by remember { mutableStateOf(false) }
+    // r591（用户报障「取出到主列表后放不回去」）：偏好层早有 unpinAlbum，但**零调用点** ——
+    // 取出是单向的。这里补上对称操作，批量面板里就能一次放回多个。
+    var checkUnpin by remember { mutableStateOf(false) }
 
     androidx.compose.material3.ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -487,6 +499,31 @@ internal fun AlbumBulkActionSheet(
                 modifier = Modifier.padding(start = 48.dp)
             )
 
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { checkUnpin = !checkUnpin }
+                    .padding(vertical = 4.dp)
+            ) {
+                Checkbox(
+                    checked = checkUnpin,
+                    onCheckedChange = { checkUnpin = it }
+                )
+                Text(
+                    text = "放回其他图集",
+                    fontSize = LqFont.Callout,
+                    color = textColor,
+                    modifier = Modifier.padding(start = 4.dp)
+                )
+            }
+            Text(
+                text = "照片较少的图集会回到「其他图集」，随时可以再取出",
+                fontSize = LqFont.Caption,
+                color = secondaryTextColor,
+                modifier = Modifier.padding(start = 48.dp)
+            )
+
             Spacer(Modifier.height(20.dp))
 
             Row(
@@ -501,13 +538,13 @@ internal fun AlbumBulkActionSheet(
                     )
                 }
                 TextButton(
-                    onClick = { onApply(checkExclude, checkHide) },
-                    enabled = checkExclude || checkHide,
+                    onClick = { onApply(checkExclude, checkHide, checkUnpin) },
+                    enabled = checkExclude || checkHide || checkUnpin,
                     modifier = Modifier.weight(1f)
                 ) {
                     Text(
                         text = "确定",
-                        color = if (checkExclude || checkHide) LqColor.AccentBlue else LqColor.secondaryText(),
+                        color = if (checkExclude || checkHide || checkUnpin) LqColor.AccentBlue else LqColor.secondaryText(),
                         fontSize = LqFont.Callout,
                         fontWeight = FontWeight.SemiBold
                     )

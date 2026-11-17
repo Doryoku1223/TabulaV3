@@ -51,6 +51,11 @@ object VisionIndexer {
     /** 清理准入线，同文字索引：少于这么多张时认为列表没加载完，不动手。 */
     const val PRUNE_MIN_TOTAL = 100
 
+    /** r592：与文字索引同一条让路节奏（见 OcrIndexer 的同名常量注释）。 */
+    private const val YIELD_EVERY = 10
+
+    private const val YIELD_PAUSE_MS = 15L
+
     fun indexableCount(images: List<ImageFile>): Int = images.count { !it.isVideo }
 
     /** 待识别张数（不含视频；已识别且文件没变过的算已完成）。 */
@@ -105,7 +110,7 @@ object VisionIndexer {
         var done = 0
         onProgress(0, pending.size)
         try {
-            for (image in pending) {
+            for ((i, image) in pending.withIndex()) {
                 coroutineContext.ensureActive()
                 val labels = runCatching { label(context, labeler, image.uri) }
                     .onFailure { Log.w(TAG, "标签失败 ${image.displayName}: ${it.message}") }
@@ -114,6 +119,12 @@ object VisionIndexer {
                 repository.save(image.key, labels, image.size)
                 done++
                 onProgress(done, pending.size)
+                // r592：与文字索引同一条让路机制 —— 图像推理同样会吃满 4 核，
+                // 主线程被饿死就是 ANR 杀进程（实测）。
+                if (i % YIELD_EVERY == YIELD_EVERY - 1) {
+                    kotlinx.coroutines.yield()
+                    kotlinx.coroutines.delay(YIELD_PAUSE_MS)
+                }
             }
         } finally {
             runCatching { labeler.close() }

@@ -115,7 +115,12 @@ data class CollectionEntry(
     val isLive: Boolean? = null,
     val isScreenRecording: Boolean? = null,
     /** r234：视频时长（毫秒）。照片与"拿不到"都是 null —— 见 [DurationBucket] 的匹配规矩。 */
-    val durationMillis: Long? = null
+    val durationMillis: Long? = null,
+    /**
+     * r591：像素总量 = 宽 × 高（已按旋转换过宽高）。null = 读不到分辨率
+     * （NAS 清单只有路径与字节数，拿不到尺寸），**未知一律排末尾**，与时间/大小同一条规矩。
+     */
+    val pixelCount: Long? = null
 ) {
     internal fun toSignals() = com.tabula.v3.data.model.MediaSignals(
         isVideo = isVideo,
@@ -227,7 +232,15 @@ enum class CollectionSort(val label: String) {
     NAME_ASC("A→Z"),
     NAME_DESC("Z→A"),
     SIZE_LARGEST("大→小"),
-    SIZE_SMALLEST("小→大")
+    SIZE_SMALLEST("小→大"),
+
+    /**
+     * r591（用户报障/需求「浏览器里要能按分辨率排，大的在前、反过来也行」）：
+     * 按**像素总量**（宽×高，已考虑旋转）排序，不是文件大小 —— 一张高压缩的大图
+     * 可能比小图还小，两者不能混用一个键。
+     */
+    RESOLUTION_LARGEST("清晰 高→低"),
+    RESOLUTION_SMALLEST("清晰 低→高")
 }
 
 /**
@@ -261,6 +274,12 @@ object CollectionSorts {
             )
             CollectionSort.SIZE_SMALLEST -> entries.sortedWith(
                 compareBy({ it.sizeBytes == null }, { it.sizeBytes ?: Long.MAX_VALUE }, { it.id })
+            )
+            CollectionSort.RESOLUTION_LARGEST -> entries.sortedWith(
+                compareBy({ it.pixelCount == null }, { -(it.pixelCount ?: 0L) }, { it.id })
+            )
+            CollectionSort.RESOLUTION_SMALLEST -> entries.sortedWith(
+                compareBy({ it.pixelCount == null }, { it.pixelCount ?: Long.MAX_VALUE }, { it.id })
             )
         }
     }

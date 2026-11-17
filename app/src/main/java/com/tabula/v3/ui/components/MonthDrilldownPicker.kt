@@ -17,11 +17,14 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -35,8 +38,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
@@ -245,6 +251,45 @@ fun MonthDrilldownPicker(
     // ── 年层 ──
     Column(Modifier.fillMaxWidth()) {
         val years = (agg.keys + currentYear).distinct().sortedDescending()
+
+        // r592（用户报障「年份和 XX 张没底部对齐；两块中间空了很多区域；柱形图底要贴第二行底、
+        // 最高柱顶要贴第一行顶」）：
+        // ① 原来文字块写死 158dp，而实际最宽一行（「约 X · 含视频 N」）通常只要 120dp 上下，
+        //    中间几十 dp 全是空档 —— 现在用 TextMeasurer 量出**当年所有行里最宽的一条**，
+        //    宽度就取它（各年之间仍统一，柱子左缘不会一年一个位置）；
+        // ② 原来柱子块固定 30dp 且垂直居中，而文字块两行约 39dp，柱子上下各空一截 ——
+        //    现在柱子块高度 = 文字块实测高度（首帧用 39dp 兜底），底对齐、最高柱正好顶到第一行顶；
+        // ③ 年份与「N 张」两个不同字号原来按底部行高对齐，看着不齐 —— 改用基线对齐。
+        val density = LocalDensity.current
+        val measurer = rememberTextMeasurer()
+        val yearHeadStyle = remember { TextStyle(fontSize = LqFont.Callout, fontWeight = FontWeight.Bold) }
+        val yearCountStyle = remember { TextStyle(fontSize = LqFont.Caption, fontWeight = FontWeight.Medium) }
+        val yearNoteStyle = remember { TextStyle(fontSize = LqFont.Micro) }
+        val textBlockWidth = remember(agg, years, density) {
+            val gapPx = with(density) { 6.dp.toPx() }
+            val widest: Int = years.maxOfOrNull { y ->
+                val yAgg = agg[y]
+                val head: Int = measurer.measure(y.toString(), yearHeadStyle).size.width +
+                    gapPx.toInt() +
+                    measurer.measure("${yAgg?.total ?: 0} 张", yearCountStyle).size.width
+                val note: Int = measurer.measure(
+                    yAgg?.let {
+                        "约 ${com.liangqing.photos.ui.formatBytes(it.bytes)} · 含视频 ${it.videos}"
+                    } ?: "含视频 0",
+                    yearNoteStyle
+                ).size.width
+                if (head > note) head else note
+            } ?: 0
+            with(density) { widest.toDp() } + 2.dp
+        }
+        // r592：TextMeasurer 量出的宽度比实际渲染略窄（真机实测：按 127dp 给宽，
+        // 实际渲染要 ~140dp，尾巴仍被 Ellipsis 截成「含视频 13…」）。
+        // 两道保险：① 量测值再加 8% + 6dp 余量；② 上限 220dp（柱形图 12 根窄柱仍能分到 ~9dp/根）。
+        val yearTextWidth = (textBlockWidth * 1.08f + 6.dp).coerceIn(120.dp, 220.dp)
+        var textBlockPx by remember { mutableIntStateOf(0) }
+        val barHeight = with(density) { textBlockPx.toDp() }
+            .takeIf { it > 12.dp } ?: 39.dp
+
         years.forEach { y ->
             val yAgg = agg[y]
             val expanded = y == expandedYear
@@ -264,26 +309,65 @@ fun MonthDrilldownPicker(
                     .padding(horizontal = 10.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = y.toString(),
-                    color = if (expanded) accentColor else textColor,
-                    fontSize = LqFont.Callout,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(end = 6.dp)
-                )
-                // 12 根柱：柱高 = 该月张数（当年分布一眼可见）
+                // 左 = 文字块（第一行 年份 + 张数，第二行 占用 · 含视频），右 = 柱子均分剩余宽度。
+                Column(
+                    modifier = Modifier
+                        .width(yearTextWidth)
+                        // 只在第一行量一次：所有年份行结构相同、高度必然一样。
+                        .then(
+                            if (y == years.first()) {
+                                Modifier.onGloballyPositioned { textBlockPx = it.size.height }
+                            } else Modifier
+                        )
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = y.toString(),
+                            color = if (expanded) accentColor else textColor,
+                            fontSize = LqFont.Callout,
+                            fontWeight = FontWeight.Bold,
+                            // 基线对齐：不同字号的两个 Text 按底部行高对不齐，按基线才齐。
+                            modifier = Modifier.alignByBaseline()
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = "${yAgg?.total ?: 0} 张",
+                            color = if (expanded) accentColor else textColor,
+                            fontSize = LqFont.Caption,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.alignByBaseline()
+                        )
+                    }
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        // r562：年行加占用——挑「哪年吃存储」一眼可见（约 X 与回收站同一口径）。
+                        text = yAgg?.let {
+                            "约 ${com.liangqing.photos.ui.formatBytes(it.bytes)} · 含视频 ${it.videos}"
+                        } ?: "含视频 0",
+                        color = secondaryTextColor,
+                        fontSize = LqFont.Micro,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                // 12 根柱：柱高 = 该月张数（当年分布一眼可见），整块高度与文字块等高
                 Row(
-                    modifier = Modifier.weight(1f).height(30.dp),
+                    modifier = Modifier.weight(1f).height(barHeight).padding(start = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(2.dp),
                     verticalAlignment = Alignment.Bottom
                 ) {
                     val maxCount = (yAgg?.months?.values?.maxOfOrNull { it.total } ?: 0).coerceAtLeast(1)
+                    // 柱区可用高度（留 4dp 给「最矮柱也有个可见的高度」）
+                    val usable = (barHeight - 4.dp).coerceAtLeast(0.dp)
                     for (m in 1..12) {
                         val c = yAgg?.months?.get(m)?.total ?: 0
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(if (c == 0) 2.dp else (4.dp + 24.dp * c / maxCount))
+                                .height(
+                                    if (c == 0) 2.dp
+                                    else 4.dp + usable * (c.toFloat() / maxCount)
+                                )
                                 .clip(RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp))
                                 .background(
                                     if (c == 0) secondaryTextColor.copy(alpha = 0.25f)
@@ -291,21 +375,6 @@ fun MonthDrilldownPicker(
                                 )
                         )
                     }
-                }
-                Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(start = 8.dp)) {
-                    Text(
-                        // r562：年行加占用——挑「哪年吃存储」一眼可见（约 X 与回收站同一口径）。
-                        text = yAgg?.let { "${it.total} 张 · 约 ${com.liangqing.photos.ui.formatBytes(it.bytes)}" }
-                            ?: "0 张",
-                        color = textColor,
-                        fontSize = LqFont.Caption,
-                        fontWeight = FontWeight.Medium
-                    )
-                    Text(
-                        text = "含视频 ${yAgg?.videos ?: 0}",
-                        color = secondaryTextColor,
-                        fontSize = LqFont.Micro
-                    )
                 }
             }
 
@@ -568,7 +637,10 @@ private fun CalendarDayGrid(
                                     .clip(RoundedCornerShape(6.dp))
                                     .background(
                                         when {
-                                            dAgg == null -> Color.Transparent
+                                            // r591（用户报障「某一天没照片也要有个框，写上 0 张」）：
+                                            // 原来空格是透明底，整片日历看着缺一块块。
+                                            // 现在空格与有照片的格子同底色，只靠下面的张数文字区分。
+                                            dAgg == null -> cellColor
                                             inRange -> rangeFill
                                             heat != null -> heat
                                             else -> cellColor
@@ -624,19 +696,23 @@ private fun CalendarDayGrid(
                                 val c = dAgg?.count ?: 0
                                 // r235：系统字号放大时先省掉「张」这个单位字，数字与位置都不动 ——
                                 // 这一格是固定高度，撑坏了就是压回封面（r230 刚治好的病）。
+                                // r591（用户报障）：0 张也要占这一行 —— 原来整行不渲染，
+                                // 一格里只有日期数字，七格并排就是「有的有两行、有的只有一行」。
                                 val fontScale = LocalDensity.current.fontScale
-                                if (c > 0) {
-                                    Text(
-                                        text = if (com.tabula.v3.ui.theme.FontScalePolicy.dropCountUnit(fontScale))
-                                            c.toString() else "$c 张",
-                                        color = accentColor,
-                                        fontSize = LqFont.Micro,
-                                        fontWeight = FontWeight.Medium,
-                                        modifier = Modifier
-                                            .align(Alignment.BottomStart)
-                                            .padding(start = 3.dp, bottom = 3.dp)
-                                    )
-                                }
+                                Text(
+                                    text = if (c == 0) "0 张"
+                                    else if (com.tabula.v3.ui.theme.FontScalePolicy.dropCountUnit(fontScale)) {
+                                        c.toString()
+                                    } else {
+                                        "$c 张"
+                                    },
+                                    color = if (c == 0) secondaryTextColor.copy(alpha = 0.7f) else accentColor,
+                                    fontSize = LqFont.Micro,
+                                    fontWeight = if (c == 0) FontWeight.Normal else FontWeight.Medium,
+                                    modifier = Modifier
+                                        .align(Alignment.BottomStart)
+                                        .padding(start = 3.dp, bottom = 3.dp)
+                                )
                             }
                         }
                     }

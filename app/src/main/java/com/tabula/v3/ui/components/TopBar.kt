@@ -1,6 +1,7 @@
 package com.tabula.v3.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -299,12 +300,21 @@ fun ActionIconButton(
 ) {
     val isLiquidGlassEnabled = LocalLiquidGlassEnabled.current
     val useRealBackdrop = backdropLayer != null && isLiquidGlassEnabled && !forceNormalStyle
+    // r591（用户报障「首页右上角四个按钮的边框不清楚，浅色 + 液态玻璃」）：
+    // 浅色下原来走的是「白 0.10 填充 + 白 0.70 描边」——白玻璃叠在近白背景（#F5F6F8）上，
+    // 填充只抬 1 阶、白边与底色同色，两块一起消失，只剩一枚图标浮着。
+    // 深色背景相反（白边恰是唯一能立住的信号），所以只改浅色分支：填充提到 0.62 读成
+    // 一块白玻璃，描边换**黑 8%**（iOS 工具条按钮的语言），另加 1dp 黑 6% 底影当落地感。
+    val isDarkGlass = LocalIsDarkTheme.current
+    val hairlineColor = if (isDarkGlass) Color.Transparent else Color.Black.copy(alpha = 0.08f)
 
     if (useRealBackdrop) {
         Box(
             modifier = modifier
                 .size(44.dp)
                 .clip(RoundedCornerShape(12.dp))
+                // 先描边后 clickable（ModifierClickableOrder：形变类修饰符要在点击区之前）
+                .border(1.dp, hairlineColor, RoundedCornerShape(12.dp))
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
         ) {
             com.tabula.v3.ui.components.liquidglass.BackdropGlassSurface(
@@ -312,11 +322,11 @@ fun ActionIconButton(
                 modifier = Modifier.matchParentSize(),
                 shape = RoundedCornerShape(12.dp),
                 blurRadius = 14.dp,
-                tint = Color.White.copy(alpha = 0.10f),
-                borderColor = Color.White.copy(alpha = 0.70f),
-                borderWidth = 0.8.dp,
-                darkEdgeColor = Color.Black.copy(alpha = 0.22f),
-                darkEdgeWidth = 1.8.dp
+                tint = if (isDarkGlass) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.62f),
+                borderColor = if (isDarkGlass) Color.White.copy(alpha = 0.70f) else Color.Black.copy(alpha = 0.06f),
+                borderWidth = if (isDarkGlass) 0.8.dp else 0.5.dp,
+                darkEdgeColor = if (isDarkGlass) Color.Black.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.05f),
+                darkEdgeWidth = if (isDarkGlass) 1.8.dp else 1.dp
             )
             Icon(
                 imageVector = icon,
@@ -331,6 +341,7 @@ fun ActionIconButton(
             modifier = modifier
                 .size(44.dp)
                 .clip(RoundedCornerShape(12.dp))
+                .border(1.dp, hairlineColor, RoundedCornerShape(12.dp))
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
             config = PhysicalLiquidGlassConfig.Button.copy(
                 cornerRadius = 12.dp,
@@ -343,10 +354,12 @@ fun ActionIconButton(
                 // ⇒ 改纯白 tint + 关掉内外阴影，才是一块干净的白玻璃。
                 tintColor = Color.White,
                 highlightScaleOverride = 0.18f,
-                borderAlpha = 0.55f,
+                borderAlpha = if (isDarkGlass) 0.55f else 0.12f,
                 // r440：填充 0.16 → 0.40。浅色底本身已 245，0.16 白只能抬 1 阶，
                 // 读不出「一块玻璃」；0.40 能抬到 249，配合白边才立得住。
-                fillAlphaOverride = 0.40f,
+                // r591：浅色再提到 0.62 —— 0.40 在 #F5F6F8 上仍只抬 1 阶（真机读作「没有底」），
+                // 用户报「边框不清楚」就是这个。轮廓另由外层 1dp 黑 8% hairline 保证。
+                fillAlphaOverride = if (isDarkGlass) 0.40f else 0.62f,
                 // 边缘线归零（r440 第二轮）：0.25 时下缘仍有 #E1E3E5 灰线（1dp 线
                 // 抗锯齿后的残留）。顶亮线/底暗线本是给大面板做厚度的，44dp 小块上
                 // 只会读成「垫了一条灰边」⇒ 直接关掉，厚度交给 rim + 白边。

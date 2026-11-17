@@ -652,7 +652,14 @@ internal fun buildAlbumPipeline(
             mimeType = img.mimeType ?: mimeFromName(img.displayName),
             isLive = feature?.isLive,
             isScreenRecording = feature?.isScreenRecording,
-            durationMillis = img.durationMillis
+            durationMillis = img.durationMillis,
+            // r591：按分辨率排序的数据源。用 displayWidth/displayHeight（已按 EXIF 旋转换过宽高），
+            // 竖拍 4000×3000 与横拍 3000×4000 是同一个像素量，不会因为拍摄方向被排到两端。
+            pixelCount = if (img.hasDimensionInfo) {
+                img.actualWidth.toLong() * img.actualHeight.toLong()
+            } else {
+                null
+            }
         )
     }
     val searched = CollectionSorts.apply(
@@ -855,7 +862,10 @@ private fun AlbumContentView(
             placeIndexProgress = null
             return@LaunchedEffect
         }
-        placeIndexProgress = 0 to images.size
+        // r592（用户报障「重新进入浏览器，地点解析还是会重新解析」）：
+        // 原来这里先无条件写 `0 to images.size`，于是**即使坐标全部命中缓存**（真的没有
+        // 任何解析工作）也会先闪一帧「正在解析地点 0/27000」再消失，用户读到的就是
+        // 「又在解析」。现在不预置，只在 build 真的开始读 EXIF 时由回调填进来。
         placeLabels = PlaceIndexBuilder.build(context, images) { done, total ->
             placeIndexProgress = done to total
         }

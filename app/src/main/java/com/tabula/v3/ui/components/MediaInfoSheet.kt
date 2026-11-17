@@ -124,11 +124,24 @@ fun MediaInfoPill(
                 color = Color.White.copy(alpha = 0.88f),
                 fontSize = LqFont.Caption,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                // r592（用户报障「信息胶囊里的『详情』两个字挤成两行」）：
+                // Row 里无 weight 的子项按顺序各取全部可用宽度 —— 摘要先量完就把宽度吃光，
+                // 末尾的「详情」只剩两个字宽，于是折成两行。摘要改为「吃剩余宽度、按内容收窄」，
+                // 非加权的「详情」先量、永远拿到完整宽度。
+                modifier = Modifier.weight(1f, fill = false)
             )
         }
         if (!expanded) {
-            Text("详情", color = Accent, fontSize = LqFont.Caption, fontWeight = FontWeight.Medium)
+            Text(
+                text = "详情",
+                color = Accent,
+                fontSize = LqFont.Caption,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                // 不许折行：即使父级给得再窄也保持一行（宁可被裁也不拆字）
+                softWrap = false
+            )
         }
     }
 }

@@ -43,8 +43,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.platform.LocalDensity
 import kotlin.math.roundToInt
@@ -123,7 +129,17 @@ fun ViewerOverlay(
     /** 上滑：移入回收站。为 null 时查看器不接管这个手势。 */
     onRemoveCurrent: (() -> Unit)? = null,
     /** 下滑：保留并前进。为 null 时查看器不接管这个手势。 */
-    onKeepCurrent: (() -> Unit)? = null
+    onKeepCurrent: (() -> Unit)? = null,
+    /**
+     * r591（用户报障「牌堆的照片、视频打开没有分享/收藏按钮」）：
+     * 牌堆用的是这个查看器，而它此前只有信息胶囊 —— 图集里的查看器（SwipeableViewerOverlay）
+     * 早在 r231/r565 就有了分享与收藏，两套查看器能力不一致。
+     * 这两个回调与图集那边同一约定：传了才显示胶囊，null 不占位。
+     */
+    onShare: ((ImageFile) -> Unit)? = null,
+    /** 当前这张是否已收藏（由调用方持有 AppPreferences.favoriteImageIds）。 */
+    isFavorite: ((ImageFile) -> Boolean)? = null,
+    onToggleFavorite: ((ImageFile) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -807,6 +823,10 @@ fun ViewerOverlay(
         // 视频的胶囊放在控制栏里（见上方 trailing），这里只在图片时渲染，避免与控制栏叠在一起。
         // 退出动画期间不渲染：否则背景已经淡了，胶囊还浮在牌堆上。
         if (!image.isVideo && !isExiting && readyForDismiss) {
+            // r591：与图集查看器（SwipeableViewerOverlay）同一条底部动作行 ——
+            // 信息胶囊 + 收藏 + 分享，同一套 ViewerActionPill，图标与无障碍名一致。
+            val favTarget = image.takeIf { onToggleFavorite != null && isFavorite != null }
+            val shareTarget = image.takeIf { onShare != null }
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -814,11 +834,34 @@ fun ViewerOverlay(
                     .padding(horizontal = 16.dp, vertical = 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                MediaInfoPill(
-                    info = info,
-                    expanded = infoExpanded,
-                    onToggle = { infoExpanded = !infoExpanded }
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+                ) {
+                    MediaInfoPill(
+                        info = info,
+                        expanded = infoExpanded,
+                        onToggle = { infoExpanded = !infoExpanded },
+                        // 与 r591 图集查看器同一处防溢出：给收藏/分享留出固定位置。
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (favTarget != null) {
+                        val fav = isFavorite?.invoke(favTarget) == true
+                        ViewerActionPill(
+                            icon = if (fav) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                            contentDescription = if (fav) "取消收藏" else "收藏",
+                            onClick = { onToggleFavorite?.invoke(favTarget) }
+                        )
+                    }
+                    if (shareTarget != null) {
+                        ViewerActionPill(
+                            icon = Icons.Outlined.Share,
+                            contentDescription = "分享",
+                            onClick = { onShare?.invoke(shareTarget) }
+                        )
+                    }
+                }
             }
         }
 

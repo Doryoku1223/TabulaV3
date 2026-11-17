@@ -64,9 +64,12 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -1124,44 +1127,70 @@ private fun RecycleBinTopBar(
             // r295b：宫格/列表切换，复用全 App 唯一的 ViewModeToggle 单图标构件（34dp，不占地方）。
             ViewModeToggle(viewMode, textColor) { onViewModeChange(it) }
 
-            // r255：自动清理开关。形态与旁边排序/分组完全一致（20dp 图标 + 状态色 +
-            // contentDescription 写当前状态），只是少了一整行常驻。
-            IconButton(onClick = onToggleAutoExpire) {
-                Icon(
-                    imageVector = Icons.Outlined.Timer,
-                    contentDescription = if (autoExpire) "超 30 天自动清理：已开启" else "超 30 天自动清理：已关闭",
-                    // r256：开=accent 蓝，不用 MaterialTheme.colorScheme.primary。
-                    // 真机浅色实测 primary 是近黑 rgb(55,55,56)，与"已关闭"的灰 rgb(104,104,104)
-                    // 几乎分不开 —— 这枚图标唯一的开关信号就是颜色，颜色分不开等于没状态。
-                    // 蓝是 App 里"生效态"一直在用的颜色（FilterChipMenu 激活、整理范围分段选中）。
-                    tint = if (autoExpire) LqColor.AccentBlue else secondaryTextColor,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-
-            // 排序按钮
-            if (itemCount > 1) {
-                IconButton(onClick = onToggleSort) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Outlined.SwapVert,
-                            contentDescription = if (sortDescending) "当前：最新在前" else "当前：最早在前",
-                            tint = secondaryTextColor,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
-            }
-            
-            // 分组按钮：与排序按钮同一位置同一形态，只是换一种看法，不是新交互。
-            if (itemCount > 1) {
-                IconButton(onClick = onToggleGroup) {
+            // r591（用户报障「回收站顶部太挤，清空按钮都看不到了」）：
+            // 根因是 r537 把副标题扩成「N 项待处理 · 约 M MB」后，右侧 5 个控件
+            // （宫格切换 + 自动清理 + 排序 + 分组 + 清空）总宽超出屏幕约 43dp，
+            // Row 不换行，最右的「清空」被裁到屏外。
+            // 处置（用户拍板）：清空是这一页唯一高频动作，必须常驻；自动清理/排序/分组
+            // 都是低频设置，收进这枚「⋮」。宫格切换仍在外面（切视图比进菜单更常用）。
+            var menuOpen by remember { mutableStateOf(false) }
+            Box {
+                IconButton(onClick = { menuOpen = true }) {
                     Icon(
-                        imageVector = Icons.Outlined.FolderOpen,
-                        contentDescription = if (groupByAlbum) "当前：按相册分组" else "当前：不分组",
-                        tint = if (groupByAlbum) LqColor.AccentBlue else secondaryTextColor,
+                        imageVector = Icons.Outlined.MoreVert,
+                        contentDescription = "更多选项",
+                        tint = secondaryTextColor,
                         modifier = Modifier.size(20.dp)
                     )
+                }
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuItem(
+                        text = { Text(if (autoExpire) "超 30 天自动清理：已开启" else "超 30 天自动清理：已关闭") },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Outlined.Timer,
+                                contentDescription = null,
+                                tint = if (autoExpire) LqColor.AccentBlue else secondaryTextColor,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        onClick = {
+                            menuOpen = false
+                            onToggleAutoExpire()
+                        }
+                    )
+                    if (itemCount > 1) {
+                        DropdownMenuItem(
+                            text = { Text(if (sortDescending) "最新在前" else "最早在前") },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.SwapVert,
+                                    contentDescription = null,
+                                    tint = secondaryTextColor,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            onClick = {
+                                menuOpen = false
+                                onToggleSort()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(if (groupByAlbum) "按相册分组" else "不分组") },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.FolderOpen,
+                                    contentDescription = null,
+                                    tint = if (groupByAlbum) LqColor.AccentBlue else secondaryTextColor,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            onClick = {
+                                menuOpen = false
+                                onToggleGroup()
+                            }
+                        )
+                    }
                 }
             }
 

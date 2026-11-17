@@ -14,8 +14,9 @@ class CollectionSortsTest {
         id: String,
         title: String = "t",
         size: Long? = 10L,
-        time: Long? = 100L
-    ) = CollectionEntry(id, title, "s", false, size, time)
+        time: Long? = 100L,
+        pixels: Long? = null
+    ) = CollectionEntry(id, title, "s", false, size, time, pixelCount = pixels)
 
     @Test
     fun timeNewestIsTheDefaultOrdering() {
@@ -60,6 +61,34 @@ class CollectionSortsTest {
             CollectionSort.SIZE_LARGEST
         )
         assertEquals(listOf("big", "small", "unknown"), sorted.map { it.id })
+    }
+
+    /** r591：分辨率排序按像素总量，未知（NAS 清单拿不到尺寸）一律垫底。 */
+    @Test
+    fun resolutionSortUsesPixelCountAndSinksUnknown() {
+        val entries = listOf(
+            entry("hd", pixels = 1920L * 1080),
+            entry("uhd", pixels = 3840L * 2160),
+            entry("unknown", pixels = null)
+        )
+        assertEquals(
+            listOf("uhd", "hd", "unknown"),
+            CollectionSorts.apply(entries, CollectionSort.RESOLUTION_LARGEST).map { it.id }
+        )
+        assertEquals(
+            listOf("hd", "uhd", "unknown"),
+            CollectionSorts.apply(entries, CollectionSort.RESOLUTION_SMALLEST).map { it.id }
+        )
+    }
+
+    /** 像素总量相同（横拍 4000×3000 vs 竖拍 3000×4000）时必须按 id 稳定，不能抖动。 */
+    @Test
+    fun resolutionTiesAreStable() {
+        val entries = listOf(entry("b", pixels = 12_000_000L), entry("a", pixels = 12_000_000L))
+        assertEquals(
+            listOf("a", "b"),
+            CollectionSorts.apply(entries, CollectionSort.RESOLUTION_LARGEST).map { it.id }
+        )
     }
 
     @Test

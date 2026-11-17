@@ -92,6 +92,15 @@ class VisionIndexRepository private constructor(private val dao: VisionLabelDao)
 
     suspend fun indexedCount(): Int = dao.count()
 
+    /**
+     * r592：整库已索引的 key 列表。
+     *
+     * 加这个是为了让**分子与分母同源**：设置页/索引页的分母是「当前图库张数」，
+     * 分子若直接取 [indexedCount]（整库行数），库里残留的已删照片行会让百分比超过 100%
+     * （实测显示过「场景 109%」）。
+     */
+    suspend fun indexedKeys(): List<String> = dao.indexedKeys()
+
     suspend fun indexedSizes(): Map<String, Long> =
         dao.indexedSizes().associate { it.key to it.sizeBytes }
 
