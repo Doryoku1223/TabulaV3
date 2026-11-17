@@ -120,6 +120,18 @@ object LqColor {
         if (dark) Color(0xFF2C2C2E) else Color(0xFFE5E5EA)
 
     /**
+     * 输入框 / 搜索框的**描边**（r596）：深色 #3A3A3C、浅色 #D1D1D6。
+     *
+     * 为什么需要它：搜索框原本只有一层填充（浅色取 card＝纯白），垫在 #F2F2F7 的页面底上
+     * 只差 1.07:1，用户报「浅色模式下搜索框看不清楚」。填充换成 [fillStrong]（#E5E5EA）后
+     * 与页面底仍只差 1.11:1 —— iOS 靠系统阴影补足，我们没有，所以补一条真正可分界的描边：
+     * #D1D1D6 对页面底 1.29:1，肉眼一眼能看出「这里有个框」。深色取 #3A3A3C，
+     * 与 [fillStrong] 的 #2C2C2E 差一档，同样能收边。
+     */
+    fun fieldBorder(dark: Boolean): Color =
+        if (dark) Color(0xFF3A3A3C) else Color(0xFFD1D1D6)
+
+    /**
      * 主文字（标题、正文、图标）。
      *
      * 拍板归一：深色纯白、浅色纯黑。替换前有 `TabulaColors.CatBlack`(#1A1A1A)、

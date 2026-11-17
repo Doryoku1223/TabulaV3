@@ -8,6 +8,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -369,14 +370,15 @@ fun SettingsScreen(
             ) {
                 Spacer(modifier = Modifier.height(12.dp))
 
-            // ========== 外观 ==========
+            // ========== 搜索（r596：逐行匹配） ==========
             // r595：设置页重组（用户 2026-11-17 拍板：把实验室提出来 + 按推荐方案重排 + iOS 27 风格）。
             // 分组口径＝「你在改什么」，不按模块切；每组 3–5 行，最长的一组不超过 5 行。
             // 实验室不复存在：液态玻璃 / 标签收纳 / 模拟流体云 / 桌面小组件各有归处，
             // 真正实验性的只在行内打「实验」徽标，不再整页罩一句「可能不稳定」。
+            //
+            // r596（用户 2026-11-17「把逐行搜索补上」）：行是数据（SettingsRowSpec），
+            // 先按查询词筛行再渲染，分隔线由 SettingsRows 按可见行生成 —— 见 SettingsRowSearch.kt。
             var query by remember { mutableStateOf("") }
-            fun visible(vararg keys: String): Boolean =
-                query.isBlank() || keys.any { it.contains(query.trim(), ignoreCase = true) }
 
             SettingsSearchField(
                 query = query,
@@ -386,10 +388,13 @@ fun SettingsScreen(
                 isDarkTheme = isDarkTheme
             )
 
+            // r596：搜索框 → 第一个分组标题之间 28dp，与其他「上一块 → 下一个标题」同口径。
+            // 原来两者贴着（0dp），「外观与显示」看起来像搜索框的附属标签。
+            Spacer(modifier = Modifier.height(28.dp))
+
             // ========== 1 外观与显示 ==========
-            if (visible("外观与显示", "主题", "顶部显示", "显示设置", "液态玻璃", "小组件", "桌面")) {
-                SectionHeader("外观与显示", textColor)
-                SettingsGroup(cardColor) {
+            val appearanceRows = buildList {
+                add(SettingsRowSpec("主题模式", listOf("主题", "深色", "浅色", "跟随系统", "外观", "夜间")) {
                     SettingsItem(
                         icon = Icons.Outlined.DarkMode,
                         iconTint = Color(0xFF5E5CE6), // Indigo
@@ -407,9 +412,8 @@ fun SettingsScreen(
                             showThemeSheet = true
                         }
                     )
-
-                    Divider(isDarkTheme)
-
+                })
+                add(SettingsRowSpec("顶部显示", listOf("顶栏", "索引", "日期", "状态栏")) {
                     SettingsItem(
                         icon = Icons.Outlined.TextFormat,
                         iconTint = Color(0xFFFF9F0A), // Orange
@@ -425,9 +429,8 @@ fun SettingsScreen(
                             showTopBarModeSheet = true
                         }
                     )
-
-                    Divider(isDarkTheme)
-
+                })
+                add(SettingsRowSpec("显示设置", listOf("网格", "列数", "缩略图", "图片大小")) {
                     SettingsItem(
                         icon = Icons.Outlined.Tune,
                         iconTint = LqColor.AccentBlue, // Blue
@@ -440,11 +443,11 @@ fun SettingsScreen(
                             onNavigateToDisplaySettings()
                         }
                     )
-
-                    Divider(isDarkTheme)
-
-                    // r595：从「实验室」迁入。液态玻璃确实是实验性的（Android 13+ AGSL），
-                    // 所以行内打「实验」徽标、低版本置灰，而不是整页劝退。
+                })
+                // r595：从「实验室」迁入。液态玻璃确实是实验性的（Android 13+ AGSL），
+                // 所以行内打「实验」徽标、低版本置灰，而不是整页劝退。
+                // r596：强度滑杆是这一行的**附属内容**，必须跟着行一起筛走，不能留在原地。
+                add(SettingsRowSpec("液态玻璃", listOf("玻璃", "模糊", "强度", "透明", "实验")) {
                     SettingsSwitchItem(
                         icon = Icons.Outlined.Science,
                         iconTint = Color(0xFF667EEA), // 靛蓝紫
@@ -513,10 +516,9 @@ fun SettingsScreen(
                             }
                         }
                     }
-
-                    Divider(isDarkTheme)
-
-                    // r595：从「实验室」迁入。小组件是桌面呈现，与主题/顶部显示同类。
+                })
+                // r595：从「实验室」迁入。小组件是桌面呈现，与主题/顶部显示同类。
+                add(SettingsRowSpec("桌面小组件", listOf("小组件", "桌面", "待整理", "widget")) {
                     val appWidgetManager = AppWidgetManager.getInstance(context)
                     val widgetComponent = ComponentName(context, TabulaWidgetProvider::class.java)
                     val widgetIds = appWidgetManager.getAppWidgetIds(widgetComponent)
@@ -550,15 +552,19 @@ fun SettingsScreen(
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
-                }
+                })
+            }.matching(query, "外观与显示", "显示")
+
+            if (appearanceRows.isNotEmpty()) {
+                SectionHeader("外观与显示", textColor)
+                SettingsGroup(cardColor) { SettingsRows(appearanceRows, isDarkTheme) }
                 Spacer(modifier = Modifier.height(28.dp))
             }
 
             // ========== 2 整理与手势 ==========
-            if (visible("整理与手势", "标签", "快捷操作", "振动", "声音")) {
-                SectionHeader("整理与手势", textColor)
-                SettingsGroup(cardColor) {
-                    // r595：从「实验室」迁入。牌堆核心交互，不是实验功能。
+            val gestureRows = buildList {
+                // r595：从「实验室」迁入。牌堆核心交互，不是实验功能。
+                add(SettingsRowSpec("标签收纳", listOf("标签", "下滑", "弹层", "牌堆", "收纳")) {
                     SettingsItem(
                         icon = Icons.Outlined.SwipeRight,
                         iconTint = Color(0xFF5E5CE6), // Indigo
@@ -575,9 +581,8 @@ fun SettingsScreen(
                             onNavigateToTagOrganize()
                         }
                     )
-
-                    Divider(isDarkTheme)
-
+                })
+                add(SettingsRowSpec("快捷操作按钮", listOf("快捷", "按钮", "上一张", "下一张", "长按", "拖动")) {
                     SettingsSwitchItem(
                         icon = Icons.Outlined.TouchApp,
                         iconTint = Color(0xFF30D158), // Green
@@ -600,7 +605,12 @@ fun SettingsScreen(
                                 style = MaterialTheme.typography.bodySmall
                             )
                         }
-                        Divider(isDarkTheme)
+                    }
+                })
+                // r596：只有快捷按钮开着时这一行才存在。原先靠手写 Divider 兜住，
+                // 现在由 SettingsRows 按可见行生成分隔线，筛走也不会留悬空线。
+                if (quickActionEnabled) {
+                    add(SettingsRowSpec("重置按钮位置", listOf("重置", "位置", "按钮", "拖动")) {
                         SettingsItem(
                             icon = Icons.Outlined.Refresh,
                             iconTint = Color(0xFFFF9F0A), // Orange
@@ -614,10 +624,9 @@ fun SettingsScreen(
                                 Toast.makeText(context, "按钮位置已重置", Toast.LENGTH_SHORT).show()
                             }
                         )
-                    }
-
-                    Divider(isDarkTheme)
-
+                    })
+                }
+                add(SettingsRowSpec("振动与声音", listOf("振动", "声音", "静音", "触感", "音效")) {
                     SettingsItem(
                         icon = Icons.AutoMirrored.Outlined.VolumeUp,
                         iconTint = Color(0xFF64D2FF), // Light Blue
@@ -630,9 +639,8 @@ fun SettingsScreen(
                             onNavigateToVibrationSound()
                         }
                     )
-
-                    Divider(isDarkTheme)
-
+                })
+                add(SettingsRowSpec("图集标签管理", listOf("图集", "标签", "隐藏", "排除", "相册")) {
                     SettingsItem(
                         icon = Icons.Outlined.VisibilityOff,
                         iconTint = Color(0xFFFF9500), // Orange-yellow
@@ -648,14 +656,18 @@ fun SettingsScreen(
                             onNavigateToHiddenAlbums()
                         }
                     )
-                }
+                })
+            }.matching(query, "整理与手势")
+
+            if (gestureRows.isNotEmpty()) {
+                SectionHeader("整理与手势", textColor)
+                SettingsGroup(cardColor) { SettingsRows(gestureRows, isDarkTheme) }
                 Spacer(modifier = Modifier.height(28.dp))
             }
 
             // ========== 3 搜索与索引 ==========
-            if (visible("搜索与索引", "索引", "推荐", "看过")) {
-                SectionHeader("搜索与索引", textColor)
-                SettingsGroup(cardColor) {
+            val indexRows = buildList {
+                add(SettingsRowSpec("本地索引", listOf("索引", "文字", "场景", "识别", "OCR", "搜索")) {
                     SettingsItem(
                         icon = Icons.Outlined.TextFormat,
                         iconTint = Color(0xFF5E5CE6), // Indigo
@@ -676,9 +688,8 @@ fun SettingsScreen(
                             onNavigateToOcrIndex()
                         }
                     )
-
-                    Divider(isDarkTheme)
-
+                })
+                add(SettingsRowSpec("推荐模式", listOf("推荐", "随机", "漫步", "相似", "排序", "新到旧")) {
                     SettingsItem(
                         icon = Icons.Outlined.Shuffle,
                         iconTint = Color(0xFFBF5AF2), // Purple
@@ -698,11 +709,10 @@ fun SettingsScreen(
                             showRecommendModeSheet = true
                         }
                     )
-
-                    Divider(isDarkTheme)
-
-                    // r455/r595：与推荐模式是同一件事的两面——推荐决定怎么抽，这里决定抽过的不再抽。
-                    // iOS 27 口径：重置收进这一行（右侧值即入口），不再单列一条重复项。
+                })
+                // r455/r595：与推荐模式是同一件事的两面——推荐决定怎么抽，这里决定抽过的不再抽。
+                // iOS 27 口径：重置收进这一行（右侧值即入口），不再单列一条重复项。
+                add(SettingsRowSpec("已看过的照片", listOf("看过", "已浏览", "重置", "冷却", "排除")) {
                     SettingsItem(
                         icon = Icons.Outlined.Refresh,
                         iconTint = Color(0xFF30D158),
@@ -716,14 +726,18 @@ fun SettingsScreen(
                             showResetSeenDialog = true
                         }
                     )
-                }
+                })
+            }.matching(query, "搜索与索引")
+
+            if (indexRows.isNotEmpty()) {
+                SectionHeader("搜索与索引", textColor)
+                SettingsGroup(cardColor) { SettingsRows(indexRows, isDarkTheme) }
                 Spacer(modifier = Modifier.height(28.dp))
             }
 
             // ========== 4 备份与提醒 ==========
-            if (visible("备份与提醒", "NAS", "提醒", "通知", "流体云")) {
-                SectionHeader("备份与提醒", textColor)
-                SettingsGroup(cardColor) {
+            val backupRows = buildList {
+                add(SettingsRowSpec("NAS 同步", listOf("nas", "同步", "备份", "备份盘", "webdav")) {
                     SettingsItem(
                         icon = Icons.Outlined.Cloud,
                         iconTint = LqColor.AccentBlue, // Blue
@@ -736,9 +750,8 @@ fun SettingsScreen(
                             onNavigateToNasSync()
                         }
                     )
-
-                    Divider(isDarkTheme)
-
+                })
+                add(SettingsRowSpec("提醒设置", listOf("提醒", "通知", "每日", "每周")) {
                     SettingsItem(
                         icon = Icons.Outlined.Notifications,
                         iconTint = Color(0xFFFF9F0A), // Orange
@@ -751,10 +764,9 @@ fun SettingsScreen(
                             onNavigateToReminderSettings()
                         }
                     )
-
-                    if (notificationEntryVisible) {
-                        Divider(isDarkTheme)
-
+                })
+                if (notificationEntryVisible) {
+                    add(SettingsRowSpec("通知权限", listOf("权限", "通知", "状态栏")) {
                         SettingsItem(
                             icon = Icons.Outlined.NotificationsActive,
                             iconTint = if (notifyGranted) Color(0xFF30D158) else Color(0xFFFF453A),
@@ -767,11 +779,10 @@ fun SettingsScreen(
                                 openNotificationPermission()
                             }
                         )
-                    }
-
-                    Divider(isDarkTheme)
-
-                    // r595：从「实验室」迁入。它本质是通知能力，紧挨「通知权限」才讲得通。
+                    })
+                }
+                // r595：从「实验室」迁入。它本质是通知能力，紧挨「通知权限」才讲得通。
+                add(SettingsRowSpec("模拟流体云", listOf("流体云", "状态栏", "实时", "剩余张数")) {
                     SettingsSwitchItem(
                         icon = Icons.Outlined.Speed,
                         iconTint = Color(0xFF5E5CE6), // Indigo
@@ -798,14 +809,18 @@ fun SettingsScreen(
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
-                }
+                })
+            }.matching(query, "备份与提醒", "备份")
+
+            if (backupRows.isNotEmpty()) {
+                SectionHeader("备份与提醒", textColor)
+                SettingsGroup(cardColor) { SettingsRows(backupRows, isDarkTheme) }
                 Spacer(modifier = Modifier.height(28.dp))
             }
 
             // ========== 5 数据与存储 ==========
-            if (visible("数据与存储", "统计", "照片库", "回收站")) {
-                SectionHeader("数据与存储", textColor)
-                SettingsGroup(cardColor) {
+            val dataRows = buildList {
+                add(SettingsRowSpec("综合统计", listOf("统计", "累计", "整理量", "数字")) {
                     SettingsItem(
                         icon = Icons.Outlined.Analytics,
                         iconTint = Color(0xFFBF5AF2), // Purple
@@ -818,9 +833,8 @@ fun SettingsScreen(
                             onNavigateToStatistics()
                         }
                     )
-
-                    Divider(isDarkTheme)
-
+                })
+                add(SettingsRowSpec("照片库", listOf("照片", "数量", "库", "共")) {
                     SettingsItem(
                         icon = Icons.Outlined.Image,
                         iconTint = LqColor.AccentBlue, // Blue
@@ -831,9 +845,8 @@ fun SettingsScreen(
                         showArrow = false,
                         onClick = { }
                     )
-
-                    Divider(isDarkTheme)
-
+                })
+                add(SettingsRowSpec("回收站", listOf("回收站", "删除", "清除", "恢复")) {
                     SettingsItem(
                         icon = Icons.Outlined.Delete,
                         iconTint = Color(0xFFFF9F0A), // Orange
@@ -844,14 +857,18 @@ fun SettingsScreen(
                         showArrow = false,
                         onClick = { }
                     )
-                }
+                })
+            }.matching(query, "数据与存储", "数据")
+
+            if (dataRows.isNotEmpty()) {
+                SectionHeader("数据与存储", textColor)
+                SettingsGroup(cardColor) { SettingsRows(dataRows, isDarkTheme) }
                 Spacer(modifier = Modifier.height(28.dp))
             }
 
             // ========== 6 关于与帮助 ==========
-            if (visible("关于与帮助", "关于", "支持", "教程", "引导")) {
-                SectionHeader("关于与帮助", textColor)
-                SettingsGroup(cardColor) {
+            val aboutRows = buildList {
+                add(SettingsRowSpec("关于 Tabula", listOf("关于", "版本", "更新", "版本号")) {
                     SettingsItem(
                         icon = Icons.Outlined.Info,
                         iconTint = accentColor,
@@ -864,9 +881,8 @@ fun SettingsScreen(
                             onNavigateToAbout()
                         }
                     )
-
-                    Divider(isDarkTheme)
-
+                })
+                add(SettingsRowSpec("使用教程", listOf("教程", "怎么用", "帮助", "说明")) {
                     SettingsItem(
                         icon = Icons.AutoMirrored.Outlined.MenuBook,
                         iconTint = Color(0xFF30D158), // Green
@@ -879,9 +895,8 @@ fun SettingsScreen(
                             onNavigateToTutorial()
                         }
                     )
-
-                    Divider(isDarkTheme)
-
+                })
+                add(SettingsRowSpec("重新看引导", listOf("引导", "新手", "重看", "欢迎页")) {
                     SettingsItem(
                         icon = Icons.Outlined.Replay,
                         iconTint = Color(0xFF5E5CE6), // Indigo
@@ -894,9 +909,8 @@ fun SettingsScreen(
                             onNavigateToOnboarding()
                         }
                     )
-
-                    Divider(isDarkTheme)
-
+                })
+                add(SettingsRowSpec("支持开发者", listOf("支持", "捐赠", "打赏", "开发者")) {
                     SettingsItem(
                         icon = Icons.Outlined.Favorite,
                         iconTint = Color(0xFFFF2D55), // 粉红
@@ -909,13 +923,27 @@ fun SettingsScreen(
                             onNavigateToSupport()
                         }
                     )
-                }
+                })
+            }.matching(query, "关于与帮助", "关于")
+
+            if (aboutRows.isNotEmpty()) {
+                SectionHeader("关于与帮助", textColor)
+                SettingsGroup(cardColor) { SettingsRows(aboutRows, isDarkTheme) }
                 Spacer(modifier = Modifier.height(28.dp))
             }
 
             if (query.isNotBlank()) {
+                // r596：逐行匹配后的结果说明。命中 0 行时必须明说「没找到」，
+                // 否则用户只看到一页空白，会以为搜索坏了。
+                val anyMatch = appearanceRows.isNotEmpty() || gestureRows.isNotEmpty() ||
+                    indexRows.isNotEmpty() || backupRows.isNotEmpty() ||
+                    dataRows.isNotEmpty() || aboutRows.isNotEmpty()
                 JustifiedNoteText(
-                    text = "正在按分组筛选：只显示标题命中的分组。清空搜索框可看全部。",
+                    text = if (anyMatch) {
+                        "已按逐行匹配筛选：只显示标题或别名命中的设置项。清空搜索框可看全部。"
+                    } else {
+                        "没有找到匹配的设置项。换个更短的关键词试试，例如「主题」「NAS」「回收站」。"
+                    },
                     color = secondaryTextColor.copy(alpha = 0.7f),
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)
@@ -2493,8 +2521,15 @@ private fun SettingsBadge(
 /**
  * r595：设置项搜索（iOS 27 口径：顶部一个圆角搜索框，图标在左、清空在右）。
  *
- * 第一版是**按分组筛选**：命中分组标题/关键词就整组显示，未命中的整组收起。
- * 逐行命中留到下一轮（需要把每行声明成数据，改动面比这一轮大一个量级）。
+ * r596：匹配口径已改为**逐行**（见 [SettingsRowSearch]），本函数只管外观。
+ *
+ * 底色踩过两次坑，写在这里防再踩：
+ * - r595 之前取玻璃态 GlassSurface → 深色几乎全透，纯黑背景上只剩一条细边；
+ * - r595 改成 `lqCardColor`（＝卡片的纯白）→ 垫在 #F2F2F7 的页面底上只差 1.07:1，
+ *   用户 2026-11-17 报「浅色模式下搜索框也看不清楚」。
+ * 现在：填充 `fillStrong`（浅 #E5E5EA / 深 #2C2C2E）+ 1dp `fieldBorder` 描边。
+ * 只有填充不够 —— 我们对齐的那张 iOS 分组页靠系统阴影收边，我们没有阴影，
+ * 必须自己画一条真能分界的描边，否则「框」在浅色下依旧是隐形的。
  */
 @Composable
 private fun SettingsSearchField(
@@ -2508,22 +2543,25 @@ private fun SettingsSearchField(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            // r595：底色必须与分组卡同源（lqCardColor）。原来取的是玻璃态的 GlassSurface，
-            // 深色下几乎全透 ⇒ 搜索框在纯黑背景上看不见，只剩一条细边。
-            .background(com.tabula.v3.ui.components.lqCardColor(isDarkTheme))
+            // r596：填充 + 描边，两档主题都能一眼看出这是个可点的框。
+            .background(LqColor.fillStrong(isDarkTheme))
+            .border(1.dp, LqColor.fieldBorder(isDarkTheme), RoundedCornerShape(12.dp))
             .padding(start = 10.dp, end = 6.dp, top = 2.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
             imageVector = Icons.Outlined.Search,
             contentDescription = null,
-            tint = secondaryTextColor.copy(alpha = 0.8f),
+            // r596：0.8 → 0.9。填充变灰后图标不减透明度才压得住，0.8 在 #E5E5EA 上偏虚。
+            tint = secondaryTextColor.copy(alpha = 0.9f),
             modifier = Modifier.size(18.dp)
         )
         Spacer(modifier = Modifier.width(8.dp))
         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             if (query.isEmpty()) {
-                Text("搜索设置", color = secondaryTextColor.copy(alpha = 0.7f), fontSize = LqFont.Body)
+                // r596：占位文字不再打 0.7 —— 灰底上再压透明度就是「看不清楚」的另一半原因。
+                // secondaryText 本档（浅 #666666 / 深 #B0B0B0）在各自填充上的对比度都过 AA。
+                Text("搜索设置", color = secondaryTextColor, fontSize = LqFont.Body)
             }
             BasicTextField(
                 value = query,

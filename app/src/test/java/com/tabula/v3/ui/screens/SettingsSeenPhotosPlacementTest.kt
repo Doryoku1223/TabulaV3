@@ -28,13 +28,18 @@ class SettingsSeenPhotosPlacementTest {
         val s = settingsSource()
         val recommend = s.indexOf("title = \"推荐模式\"")
         val seen = s.indexOf("title = \"已看过的照片\"")
-        val groupStart = s.indexOf("SectionHeader(\"搜索与索引\"")
-        val groupEnd = s.indexOf("SectionHeader(\"备份与提醒\"")
+        // r596：搜索改成「逐行匹配」后，一个分组的写法变成
+        //   val indexRows = buildList { add(SettingsRowSpec(...)) ... }.matching(query, "搜索与索引")
+        //   if (indexRows.isNotEmpty()) { SectionHeader("搜索与索引"); SettingsGroup { SettingsRows(...) } }
+        // 标题字面量排在行声明**之后**，所以不能再拿「两个 SectionHeader 之间的位置」当分组边界。
+        // 新边界＝这一组的行声明块（`val indexRows = buildList {` 到 `.matching(query, "搜索与索引")`）。
+        val groupStart = s.indexOf("val indexRows = buildList {")
+        val groupEnd = s.indexOf(".matching(query, \"搜索与索引\")")
 
         assertTrue("源码里找不到「推荐模式」设置项", recommend >= 0)
         assertTrue("源码里找不到「已看过的照片」设置项（r454 的重置入口被删了？）", seen >= 0)
-        assertTrue("找不到「搜索与索引」分组标题", groupStart >= 0)
-        assertTrue("找不到「备份与提醒」分组标题，无法确认分组边界", groupEnd > groupStart)
+        assertTrue("找不到「搜索与索引」分组的行声明块（r596 的 buildList 结构被改回去了？）", groupStart >= 0)
+        assertTrue("找不到「搜索与索引」分组的匹配调用，无法确认分组边界", groupEnd > groupStart)
         assertTrue(
             "「已看过的照片」必须排在「推荐模式」之后（用户 r455 拍板：同一件事的两面）",
             seen > recommend
@@ -44,6 +49,11 @@ class SettingsSeenPhotosPlacementTest {
         assertTrue(
             "「已看过的照片」必须与「推荐模式」同组（r595 后＝搜索与索引组内）",
             seen > groupStart && seen < groupEnd && recommend > groupStart && recommend < groupEnd
+        )
+        // r596：分组标题必须仍然存在（筛完这一组还得有标题），只是位置移到行声明之后。
+        assertTrue(
+            "「搜索与索引」分组的 SectionHeader 丢了",
+            s.contains("SectionHeader(\"搜索与索引\"")
         )
     }
 

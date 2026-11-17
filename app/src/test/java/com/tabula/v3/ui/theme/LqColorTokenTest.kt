@@ -69,6 +69,17 @@ class LqColorTokenTest {
         assertEquals(Color(0xFF2C2C2E), LqColor.fillStrong(dark = true))
     }
 
+    /** r596：搜索框描边必须比自己的填充再深一档，且比页面底色深 —— 否则「框」看不见。 */
+    @Test
+    fun `搜索框描边_比填充与页面底都深一档`() {
+        assertEquals(Color(0xFFD1D1D6), LqColor.fieldBorder(dark = false))
+        assertEquals(Color(0xFF3A3A3C), LqColor.fieldBorder(dark = true))
+        // 浅色：描边必须比填充（E5E5EA）深，否则描边等于没画
+        assertNotEquals(LqColor.fillStrong(dark = false), LqColor.fieldBorder(dark = false))
+        // 深色：描边必须比填充（2C2C2E）亮，否则画在深底上同样看不见
+        assertNotEquals(LqColor.fillStrong(dark = true), LqColor.fieldBorder(dark = true))
+    }
+
     @Test
     fun `分隔线与开关轨道在浅色不同档_深色同属灰阶`() {
         assertEquals(Color(0xFFE5E5EA), LqColor.divider(dark = false))
