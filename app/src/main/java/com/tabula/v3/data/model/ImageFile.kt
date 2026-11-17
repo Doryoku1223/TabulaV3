@@ -1,6 +1,7 @@
 package com.tabula.v3.data.model
 
 import android.net.Uri
+import androidx.compose.runtime.Immutable
 
 /**
  * 图片文件领域模型
@@ -16,6 +17,8 @@ import android.net.Uri
  * @param orientation EXIF 旋转角度（0, 90, 180, 270）
  * @param deletedAt 移入回收站的时间戳（毫秒），0 表示未删除
  */
+@Immutable // r599n：全 val data class 本质不可变（编译器因 Uri 是 Android 类推断 unstable）。
+// 承诺兑现 ⇒ 传 List<ImageFile> 的页面在池重读（同内容新实例）时瓦片级可跳过重组。
 data class ImageFile(
     val id: Long,
     val uri: Uri,
