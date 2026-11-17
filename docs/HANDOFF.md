@@ -1,9 +1,9 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（交接快照 · 2026-11-17 14:3x · **r590：手机图集页按地点分组（首批④收官）** —— 接手先读本段，下面所有旧轮段只当历史）
+## 🚨 换手第一屏（交接快照 · 2026-11-17 14:54 · **r590：手机图集页按地点分组（首批④收官）** —— 接手先读本段，下面所有旧轮段只当历史）
 
 > **设备状态：真机仍掉线**（23:1x 起，`adb devices`/`adb mdns services` 空），需用户重开无线调试。
-> 模拟器 emulator-5554 在役：**已装 434、浅色主题（ui_night_mode=1）、heads_up=1、adbd 已 unroot**；
+> 模拟器 emulator-5554 在役：**已装 434 终包（md5 `800fdbbc…`）、浅色主题（ui_night_mode=1）、heads_up=1、adbd 已 unroot、App 已 force-stop**；
 > **ACCESS_MEDIA_LOCATION 已 pm grant**；r590 探针（lq-r590-* 四张）已清尽（文件+MediaStore 行均 No result found）。
 > 用户拍板首批四项 **scrcpy → CPS → EXIF 面板 → 按地点分组 全部完成**（见 1.7/1.8/1.9）。
 
@@ -12,7 +12,7 @@
 | 项 | 值 |
 |---|---|
 | 版本 | **434 / 0.55.86-liangqing**（aapt2 实测）——r590 按地点分组**已出货**（见 1.9） |
-| HEAD | `9ea3bee`（r590） |
+| HEAD | `b59ce57`（docs：HEAD 行同步）；r590 功能 commit = `9ea3bee`，工作区干净 |
 | GATE | 全绿：**1189 测试 / 0 失败 / 0 错误 / 8 跳过**（XML 聚合 173 文件；r589 的 1179 + PlaceGrouping 5 + GalleryGrouping PLACE 3 + AlbumPipeline 2）+ `assembleDebug` + `:app:detekt` 0 error + `verifyRoborazziDebug` 绿（**11 张 preview golden**）+ `lintDebug` **0 Error**（8 issues=6W+2I，见 1.9） |
 | dex 红线 | PASS，最高 **224** `DeckScreenKt`（余量 31）；`AlbumViewScreenKt` 215、`CollectionScreenKt` 185、`RecycleBinScreenKt` 151（上限 255） |
 | 出货包 | `两清-r590-按地点分组-0.55.86.apk`（125945370 bytes，md5 `800fdbbca0d5a1655b87f372013d6139`）；模拟器已装 434；旧包 `两清-r589-…-0.55.85.apk`（md5 `6936b141…`）、`两清-r587-…-0.55.84.apk`（md5 `428e4b5f…`）保留不删 |
@@ -327,10 +327,10 @@ MediaStore 列名是 `datetaken` 不是 `date_taken`；「删除原位置的照�
 
 ### 七、建议下一手顺序
 
-1. **scrcpy 镜像验证**（用户拍板首批①）：**模拟器已完成**（--time-limit 录制+ffmpeg 抽帧目视，2026-11-17）；真机复连后镜像+装机 432 一起做。
+1. **scrcpy 镜像验证**（用户拍板首批①）：**模拟器已完成**（--time-limit 录制+ffmpeg 抽帧目视，2026-11-17）；真机复连后镜像+装机 434 一起做。
 2. **~~ComposablePreviewScanner~~ ✅ r588**（见 1.7）、**~~EXIF 详情面板~~ ✅ r589**（见 1.8）、**~~按地点分组~~ ✅ r590**（见 1.9）：首批四项收官。下一手候选=真机复连补装/补验（第 4 条）与等拍板项（第 5 条）；调研余候选（lefthook/diffuse/gradle-versions/redex）记待办不动。
-4. **真机复连后**：补装 432（1.35 清单）+ 手动验长按拖拽手感（1.6 诚实边界）+ P0-0 插电跑完两个索引（文字 20–30 分钟、场景约 55 分钟），跑完用真实样本验场景召回（搜「山」「食物」「猫」「车」各看前几张）。
-5. **等拍板不动代码**：包体积 126MB 瘦身、P1-② 已处理标记 A/B/C、清理模式写操作真机验（动用户照片须明确同意）。
+3. **真机复连后**：补装 434（1.35 清单）+ 手动验长按拖拽手感（1.6 诚实边界）+ P0-0 插电跑完两个索引（文字 20–30 分钟、场景约 55 分钟），跑完用真实样本验场景召回（搜「山」「食物」「猫」「车」各看前几张）；r590 的「按地点」档顺带真机目视（预期中文城市+区县）。
+4. **等拍板不动代码**：包体积 126MB 瘦身、P1-② 已处理标记 A/B/C、清理模式写操作真机验（动用户照片须明确同意）。
 
 ---
 
