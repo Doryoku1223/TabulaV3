@@ -429,7 +429,9 @@ private fun VisionSection(
             }
         }
 
-        Divider(isDarkTheme)
+        // r585：与页内另外两条统一（GlassCardDivider 16dp 卡内线；此前的
+        // Divider=SettingsScreen 52dp 图标款，本页卡片内没有 52dp 图标行，左右留白对不齐）。
+        GlassCardDivider(isDarkTheme)
 
         Column(modifier = Modifier.padding(16.dp)) {
             if (running) {
