@@ -136,7 +136,7 @@ root 后单 fd 二进制 sendevent 流（kernel getevent 取证流完整、同�
 0. **真机复连**：23:1x 掉线（mDNS 也不可见），需用户重开无线调试后才能继续装机/验收。
 
 **P0.5 — 用户已拍板的首批落地（r587 对标调研，按此顺序）**
-1. **scrcpy 真机镜像**：本机已装 **5.0.1**（`C:/Users/Xingcong/AppData/Local/Programs/scrcpy/`，自带 adb.exe，PATH 坑见第五节）。剩镜像验证；真机掉线中可先对模拟器验证。
+1. **scrcpy 真机镜像**：本机已装 **5.0.1**（`C:/Users/Xingcong/AppData/Local/Programs/scrcpy/`，自带 adb.exe，PATH 坑见第五节）。**模拟器链路已验证**（--time-limit 录制+抽帧目视，用法见第五节）；剩真机复连后补验。
 2. **ComposablePreviewScanner**：testImplementation 接入，给既有 Composable 预览补截图回归覆盖面（与 r563 Roborazzi 线互补）。
 3. **EXIF 详情面板**：查看器详情补 EXIF（光圈/快门/ISO/焦距等），复用既有详情面板构件。
 4. **按地点分组**：图库/相册分组加地点档（GPS 已修 r67/r69，数据侧就绪）。
@@ -206,7 +206,7 @@ root 后单 fd 二进制 sendevent 流（kernel getevent 取证流完整、同�
 | 依赖下载超时 | `dl.google.com` 拉不动时，`settings.gradle.kts` 的 `dependencyResolutionManagement` 已加阿里云 `google` / `public` 镜像（在 `google()` 之前，`google()` 留作兜底） |
 | detekt | 走 Gradle：`./gradlew :app:detekt`（CLI 模式下 compose-rules 会因 Kotlin 版本崩） |
 | 截图回归 | `./gradlew :app:recordRoborazziDebug` / `:app:compareRoborazziDebug` |
-| scrcpy 镜像 | 已装 5.0.1：`C:/Users/Xingcong/AppData/Local/Programs/scrcpy/scrcpy.exe`；**它自带 adb.exe 会抢 PATH**——脚本里一律用 Android SDK 的 adb 绝对路径或先确认 `where adb` |
+| scrcpy 镜像 | 已装 5.0.1：`C:/Users/Xingcong/AppData/Local/Programs/scrcpy/scrcpy.exe`；**它自带 adb.exe 会抢 PATH**——脚本里一律用 Android SDK 的 adb 绝对路径或先确认 `where adb`。**模拟器链路已验证（2026-11-17）**：`ADB=<SDK adb> scrcpy.exe -s emulator-5554 --no-window --no-audio --max-fps=15 -m 800 --time-limit=8 --record=.shots/x.mkv --record-format=mkv`，自然退出后 ffmpeg 抽帧目视到 App 牌堆主界面（浅色）。**强杀进程会留 0 字节 mkv**（未 flush），取证一律 `--time-limit`；静态画面帧很少，抽帧用 `-frames:v 1` 别指定帧号。真机复连后同参数补验 |
 | 模拟器注入长按拖拽 | **复现不了，别赌**：`input motionevent` 独立进程 downTime 断裂；root+单 fd 二进制 sendevent（`exec 3>/dev/input/event2` + printf 24 字节 input_event，坐标 ×32767/屏宽高的）流完整、swipe 有效，但长按后第一个 MOVE 即结束手势；**430/432 A/B 同失败 ⇒ 注入兼容问题非回归**。拖拽回归靠源码断言+单测，手感真机手动验 |
 | 模拟器 root | `adb root` 可用（userdebug），验完 **`adb unroot` 还原**；root 期间才能写 /dev/input/event* |
 
@@ -230,10 +230,11 @@ root 后单 fd 二进制 sendevent 流（kernel getevent 取证流完整、同�
 16. **`MultipleEmitters` 会在新文件里复发**（r558）：`VisionSection` 顶层连续发射 header/卡片/说明，被 compose-rules 拦下 —— 包一层 `Column` 即可，r549 同款解法。
 17. **出货文件名不等于包内版本**（r585/r584 错标，r587 修）：lq_ship.py 原来只 aapt2 打印不校验，根目录留下名 0.55.83 实 430 的包，装机读数对不上浪费一轮排查。现在文件名 x.y.z 与包内不符直接 exit 1 不复制。**引用任何根目录旧包前仍先 aapt2 badging**。
 18. **adb 注入验不了长按拖拽，别把注入失败当回归**（r587）：四种注入法全失败后做 430/432 A/B 才定案是注入兼容问题。教训：①`input motionevent` 每条独立进程 downTime 全新，Compose 判取消；②logcat 中文乱码时「??????」分不清开始/结束，**看伴随参数行**（带屏幕高度的是开始）；③判「是不是本轮改坏的」最便宜的办法是降级装上一版跑同一探针。
+19. **scrcpy 录制被强杀会留 0 字节 mkv**（r587 后验证轮）：TaskStop/kill 不走 flush，ffmpeg 报 Invalid data。取证用 `--time-limit=<秒>` 让它自然退出（日志「Recording complete」）；静态画面只有几帧，抽帧 `-frames:v 1`，别 `select=eq(n,30)` 抽空气。
 
 ### 七、建议下一手顺序
 
-1. **scrcpy 镜像验证**（用户拍板首批①，已装 5.0.1）：真机掉线中先对模拟器起镜像确认链路；真机复连后镜像+装机 432 一起做。
+1. **scrcpy 镜像验证**（用户拍板首批①）：**模拟器已完成**（--time-limit 录制+ffmpeg 抽帧目视，2026-11-17）；真机复连后镜像+装机 432 一起做。
 2. **ComposablePreviewScanner**（首批②）：testImplementation 接入 + 给既有预览补截图回归。
 3. **EXIF 详情面板**（首批③）→ **按地点分组**（首批④）：各走一轮 TDD+gate+双主题+出货。
 4. **真机复连后**：补装 432（1.35 清单）+ 手动验长按拖拽手感（1.6 诚实边界）+ P0-0 插电跑完两个索引（文字 20–30 分钟、场景约 55 分钟），跑完用真实样本验场景召回（搜「山」「食物」「猫」「车」各看前几张）。
