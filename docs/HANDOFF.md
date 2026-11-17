@@ -38,7 +38,7 @@ TopLargeFilesTest 3 条。GATE 全绿（detekt 修了 UnusedParameter×2+Modifie
 模拟器目视挂起（UI dump 连续 null root，模拟器忙碌；页面逻辑简单+纯函数已测，风险可控）。
 
 **r599 同轮：P2-5 续——设置页 golden**（浅色整页，r595/r596 两次大改后的防回归基线，
-24 行 title 无重名已验证、compare 绿、test-only 未抬版）。P2-5 余量：回收站页（RecycleBinScreen 直渲参数多，评估后再决定）。
+24 行 title 无重名已验证、compare 绿、test-only 未抬版）。P2-5 **收官**（r599 五轮：渲染冒烟/NAS 角标/设置页/收藏空态/四清单列表/回收站×2 共 9 张 golden，compare 全绿）。
 
 **r581n 可靠性巡检（2026-11-18 02:1x）**：全仓 111 处 runCatching 逐类过——
 长循环（LocalIndexRunner 后台轮 / DuplicateListScreen backfill 轮询 / NAS Worker）
