@@ -48,6 +48,16 @@ TopLargeFilesTest 3 条。GATE 全绿（detekt 修了 UnusedParameter×2+Modifie
 LocalIndexRunner 全文细读无其他雷（pool/appForeground @Volatile ✓、锁串行 ✓、
 observer 幂等 ✓、前后台让路 ✓）。四清单页已钉（r599 浅色 CollectionScreenScreenshotTest，勘误：初版文件名叫 dark 实录浅色——Robolectric LocalIsDarkTheme 默认 false 且 CollectionScreen 内部自画背景）。
 
+### 1.4b、夜班总账（2026-11-17 23:0x – 11-18 05:4x，24 轮全部 GATE 全绿）
+
+**功能/修复 7 项（已出货或 test-only）**：收藏迁图库+设置整合（r577/r578）/去年今天挂图库顶+0 命中破案（r583 normalizeMillis 闸，真机 107 张实锤）/统计页整理量+隔离区行+可释放字节（r570/r571/r575）/拍摄间隔标签+副本二元标注（r576/r585n3）/场景边界文案+设置两入口合一（r560/r577）/寄存器四刀（232→224）/Top 20 大文件页（r597，对标 LibrePhotos）。
+
+**质量基建**：golden ×9（P2-5 收官）/新增单测 12 条/可靠性巡检 ×2（111 处 runCatching 逐类过+LocalIndexRunner 全文细读）/r583 坑系统性排查闭环（显示类全过闸）/Compose strong skipping 确认（Kotlin 2.3.0 自动受益）+@Immutable 推广/冷启动量化基线（模拟器中位 ≈5s）+主线程阻塞实锤（Perfetto 留深入）。
+
+**待拍板/待办**：P1-② 已处理标记三选一/清理写操作真机验证（需明确同意）/真机补装最新 APK/查重相似度百分比（需改检测器，留评估）。
+
+**对标来源**：immich#1885、idealo/imagededup、PhotoPrism perceptual-hashes、Fossify Gallery、LibrePhotos、DuoBolt/Remo UX、Compose strong skipping 官方文档、Android 性能测量官方指南。
+
 ### 1.45、✅ 已完成：r596 设置搜索逐行匹配 + 搜索框可见性 + 标题间距（用户 2026-11-17 22:30 三条报障）
 
 **用户三条原话**：①「把逐行搜索补上」；②「浅色模式下，搜索框也看不清楚」；③「『外观与显示』这个标题与搜索框的间距太近了，间距请和其他标题和板块的间距保持一致」。
