@@ -177,7 +177,7 @@ fun CategorizedAlbumsView(
             if (systemBuckets != null) index += 1 // 段后间隔
         }
         if (otherAlbums.isNotEmpty()) index += 1  // 「其他相册」卡
-        if (favoritesAlbum != null) index += 1    // r577：收藏瓦片（手机图集最后面）
+        // r587：收藏并入手机图集网格（同一个 item 内），不再单独占 item，这里不 +1。
         index                                     // nas_section_header
     }
     LaunchedEffect(scrollToNasSignal) {
@@ -375,6 +375,9 @@ fun CategorizedAlbumsView(
                             secondaryTextColor = secondaryTextColor,
                             isDarkTheme = isDarkTheme,
                             lazyListState = listState,
+                            favoritesAlbum = favoritesAlbum,
+                            favoritesCover = favoritesCover,
+                            onFavoritesClick = onFavoritesClick,
                             disableImageLoading = disableImageLoading
                         )
                     } else {
@@ -392,6 +395,9 @@ fun CategorizedAlbumsView(
                             textColor = textColor,
                             secondaryTextColor = secondaryTextColor,
                             isDarkTheme = isDarkTheme,
+                            favoritesAlbum = favoritesAlbum,
+                            favoritesCover = favoritesCover,
+                            onFavoritesClick = onFavoritesClick,
                             disableImageLoading = disableImageLoading
                         )
                     }
@@ -476,39 +482,8 @@ fun CategorizedAlbumsView(
             }
         }
 
-        // r577：收藏瓦片（手机图集最后面）——AppAlbumCard 同款视觉/交互，
-        // 点进=收藏相册页（AlbumViewScreen 虚拟相册），宫格/查看器/心形与其他相册全一致。
-        if (favoritesAlbum != null) {
-            item(key = "favorites_card") {
-                androidx.compose.foundation.layout.BoxWithConstraints(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                ) {
-                    val tileCover = GalleryTiles.coverSize(maxWidth)
-                    androidx.compose.foundation.layout.FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        maxItemsInEachRow = GalleryTiles.COLUMNS,
-                        horizontalArrangement = Arrangement.spacedBy(GalleryTiles.spacing),
-                        verticalArrangement = Arrangement.spacedBy(GalleryTiles.spacing)
-                    ) {
-                        AppAlbumCard(
-                            album = favoritesAlbum,
-                            coverImage = favoritesCover,
-                            onClick = onFavoritesClick,
-                            onLongClick = {},
-                            isSelectionMode = false,
-                            isSelected = false,
-                            textColor = textColor,
-                            secondaryTextColor = secondaryTextColor,
-                            isDarkTheme = isDarkTheme,
-                            disableImageLoading = disableImageLoading,
-                            coverSize = tileCover
-                        )
-                    }
-                }
-            }
-        }
+        // r587：收藏瓦片不再单独占 item —— 它现在是手机图集网格的最后一格
+        // （Draggable / Simple 双分支都在 orderedAlbums 末尾渲染），孤行与两套栅格一并消失。
 
         // NAS 四份清单：呈现方式与 App 图集瓦片统一 —— 方块封面在上、名称/计数在下。
         if (nasRows != null) {
@@ -517,7 +492,7 @@ fun CategorizedAlbumsView(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -551,57 +526,57 @@ fun CategorizedAlbumsView(
                     }
                 }
             }
-            // 四枚瓦片：用户定稿「一行放三个，多的换行」。图集卡 140dp 是横滑列表的卡宽，
-            // 一行 3 个需要 476dp 屏宽放不下 —— 封面取一行 3 个铺满格子的最大边长
-            // （(屏宽-32-24)/3，360dp 屏约 101dp），随屏宽自适应；圆角 16dp、间距 12dp、
-            // 字号 14sp/12sp 与 AppAlbumCard 一致。放不下的自然换到第二行。
+            // r587（用户拍板全页统一）：NAS 瓦片改用与手机图集**完全相同**的行栅格 ——
+            // Row + weight(1f)、12dp 边距、8dp 列距、12dp 圆角。以前 FlowRow + coverSize
+            // 带 2dp 防掉行余量，封面比图集瓦片窄约 7dp，两段并排看格子对不齐。
             item(key = "nas_tiles") {
-                androidx.compose.foundation.layout.BoxWithConstraints(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                androidx.compose.foundation.layout.Column(
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    // r505：瓦片区与 0 项小字要纵向排布——父容器是 BoxWithConstraints，
-                    // 直接并列会把小字叠在瓦片左上角（真机实测），包一层 Column。
-                    // maxWidth 要在 BoxWithConstraints 层取好再带进 Column。
-                    val availableWidth = maxWidth
-                    androidx.compose.foundation.layout.Column {
-                        // 减 2dp 余量等细节都在 GalleryTiles 里，图集瓦片与这里同源。
-                        val tileCover = GalleryTiles.coverSize(availableWidth)
-                        androidx.compose.foundation.layout.FlowRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            maxItemsInEachRow = GalleryTiles.COLUMNS,
-                            horizontalArrangement = Arrangement.spacedBy(GalleryTiles.spacing),
-                            verticalArrangement = Arrangement.spacedBy(GalleryTiles.spacing)
+                    // r505（图库优化③用户勾选）：0 项清单不再占一格瓦片——
+                    // 「大小不同 0 项 · 对齐中」长期灰在格子里像坏了；收成瓦片区
+                    // 下面的一行小字，清单非 0 自动回到瓦片区。
+                    val tiles = nasRows.filter { it.count > 0 }
+                    for (rowStart in tiles.indices step GalleryTiles.COLUMNS) {
+                        androidx.compose.foundation.layout.Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(GalleryTiles.spacing)
                         ) {
-                            // r505（图库优化③用户勾选）：0 项清单不再占一格瓦片——
-                            // 「大小不同 0 项 · 对齐中」长期灰在格子里像坏了；收成瓦片区
-                            // 下面的一行小字，清单非 0 自动回到瓦片区。
-                            nasRows.filter { it.count > 0 }.forEach { row ->
-                                NasGalleryTile(
-                                    row = row,
-                                    onClick = { onNasRowClick(row.kind) },
-                                    textColor = textColor,
-                                    secondaryTextColor = secondaryTextColor,
-                                    isDarkTheme = isDarkTheme,
-                                    coverSize = tileCover,
-                                    nasUrlFor = nasUrlFor,
-                                    nasAuthHeader = nasAuthHeader
-                                )
+                            for (col in 0 until GalleryTiles.COLUMNS) {
+                                val i = rowStart + col
+                                if (i < tiles.size) {
+                                    val row = tiles[i]
+                                    Box(modifier = Modifier.weight(1f)) {
+                                        NasGalleryTile(
+                                            row = row,
+                                            onClick = { onNasRowClick(row.kind) },
+                                            textColor = textColor,
+                                            secondaryTextColor = secondaryTextColor,
+                                            isDarkTheme = isDarkTheme,
+                                            modifier = Modifier.fillMaxWidth(),
+                                            nasUrlFor = nasUrlFor,
+                                            nasAuthHeader = nasAuthHeader
+                                        )
+                                    }
+                                } else {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
                             }
                         }
-                        val zeroRows = nasRows.filter { it.count == 0 }
-                        if (zeroRows.isNotEmpty()) {
-                            Text(
-                                text = zeroRows.joinToString("　") { row ->
-                                    if (row.fromCache) "${row.kind.label} ${row.count} 项 · 对齐中"
-                                    else "${row.kind.label} ${row.count} 项"
-                                },
-                                color = secondaryTextColor,
-                                fontSize = LqFont.Caption,
-                                modifier = Modifier.padding(top = 4.dp)
-                            )
-                        }
+                    }
+                    val zeroRows = nasRows.filter { it.count == 0 }
+                    if (zeroRows.isNotEmpty()) {
+                        Text(
+                            text = zeroRows.joinToString("　") { row ->
+                                if (row.fromCache) "${row.kind.label} ${row.count} 项 · 对齐中"
+                                else "${row.kind.label} ${row.count} 项"
+                            },
+                            color = secondaryTextColor,
+                            fontSize = LqFont.Caption,
+                            modifier = Modifier.padding(start = 12.dp, top = 4.dp)
+                        )
                     }
                 }
             }
@@ -673,7 +648,8 @@ private fun SectionHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            // r587：段头左缘与网格瓦片同一条线（全页 12dp）；NAS 段头同款。
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -757,7 +733,8 @@ internal fun SelectionIndicator(
  */
 object GalleryTiles {
     const val COLUMNS = 3
-    val spacing = 12.dp
+    /** r587：与手机图集网格列距同值（全页一套栅格 12dp 边距 / 8dp 列距 / 12dp 圆角）。 */
+    val spacing = 8.dp
 
     /** 减 2dp 余量：px/dp 取整误差可能让第三个差一两个像素掉行。 */
     fun coverSize(rowWidth: androidx.compose.ui.unit.Dp): androidx.compose.ui.unit.Dp =
@@ -1044,8 +1021,8 @@ internal fun NasGalleryTile(
     textColor: Color,
     secondaryTextColor: Color,
     isDarkTheme: Boolean,
-    /** 封面边长由外层按「一行 3 个铺满」计算传入；圆角/字号/间距与 AppAlbumCard 一致。 */
-    coverSize: androidx.compose.ui.unit.Dp,
+    /** r587：宽度由外层 Row 的 weight(1f) 决定（与图集瓦片同源）；圆角 12dp 与图集卡一致。 */
+    modifier: Modifier = Modifier,
     nasUrlFor: ((String) -> String)? = null,
     nasAuthHeader: (() -> String)? = null
 ) {
@@ -1053,8 +1030,7 @@ internal fun NasGalleryTile(
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
-            .width(coverSize)
+        modifier = modifier
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null
@@ -1065,8 +1041,9 @@ internal fun NasGalleryTile(
     ) {
         Box(
             modifier = Modifier
-                .size(coverSize)
-                .clip(RoundedCornerShape(16.dp))
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .clip(RoundedCornerShape(12.dp))
                 .background(LqColor.fillStrong(isDarkTheme))
         ) {
             val coverLocalUri = row.coverLocalUri
@@ -1566,6 +1543,10 @@ private fun DraggableAlbumsGridInternal(
     secondaryTextColor: Color,
     isDarkTheme: Boolean,
     lazyListState: LazyListState,
+    /** r587：收藏虚拟相册，渲染为网格最后一格；不参与拖拽排序与多选。 */
+    favoritesAlbum: Album? = null,
+    favoritesCover: ImageFile? = null,
+    onFavoritesClick: () -> Unit = {},
     disableImageLoading: Boolean = false  // ????????????????????
 ) {
     val context = LocalContext.current
@@ -1788,7 +1769,8 @@ private fun DraggableAlbumsGridInternal(
         modifier = Modifier.fillMaxWidth()
     ) {
         // ??????? - ?????????????
-        val totalItems = if (hasCreateButton) orderedAlbums.size + 1 else orderedAlbums.size
+        val totalItems = (if (hasCreateButton) orderedAlbums.size + 1 else orderedAlbums.size) +
+            (if (favoritesAlbum != null) 1 else 0)
         val rowCount = (totalItems + columnsPerRow - 1) / columnsPerRow
         
         for (rowIndex in 0 until rowCount) {
@@ -2025,6 +2007,24 @@ private fun DraggableAlbumsGridInternal(
                                 )
                             }
                             }  // ??? key ??
+                        } else if (favoritesAlbum != null && albumIndex == orderedAlbums.size) {
+                            // r587：收藏格 = 网格最后一格。不挂拖拽 pointerInput / 多选接收器，
+                            // getTargetIndex 的上限仍按 orderedAlbums 算 ⇒ 它永远不是放置目标。
+                            Box(modifier = Modifier.weight(1f)) {
+                                AppAlbumGridCard(
+                                    album = favoritesAlbum,
+                                    coverImage = favoritesCover,
+                                    onClick = onFavoritesClick,
+                                    onLongClick = null,
+                                    isSelectionMode = false,
+                                    isSelected = false,
+                                    textColor = textColor,
+                                    secondaryTextColor = secondaryTextColor,
+                                    isDarkTheme = isDarkTheme,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    disableImageLoading = disableImageLoading
+                                )
+                            }
                         } else {
                             // ?????
                             Spacer(modifier = Modifier.weight(1f))
@@ -2050,6 +2050,10 @@ private fun SimpleAlbumsGridInternal(
     textColor: Color,
     secondaryTextColor: Color,
     isDarkTheme: Boolean,
+    /** r587：与 Draggable 分支同款收藏末格（前 500ms 走这里，漏改就会闪回孤行）。 */
+    favoritesAlbum: Album? = null,
+    favoritesCover: ImageFile? = null,
+    onFavoritesClick: () -> Unit = {},
     disableImageLoading: Boolean = false
 ) {
     val context = LocalContext.current
@@ -2057,7 +2061,8 @@ private fun SimpleAlbumsGridInternal(
     
     // ????????????????????? + ?????
     val hasCreateButton = onCreateAlbumClick != null
-    val totalItems = if (hasCreateButton) albums.size + 1 else albums.size
+    val totalItems = (if (hasCreateButton) albums.size + 1 else albums.size) +
+        (if (favoritesAlbum != null) 1 else 0)
     val rowCount = (totalItems + columnsPerRow - 1) / columnsPerRow
     
     Column(
@@ -2117,6 +2122,23 @@ private fun SimpleAlbumsGridInternal(
                                                 Modifier
                                             }
                                         ),
+                                    disableImageLoading = disableImageLoading
+                                )
+                            }
+                        } else if (favoritesAlbum != null && albumIndex == albums.size) {
+                            // r587：收藏末格，与 Draggable 分支完全同款（不可拖拽 / 不可多选）。
+                            Box(modifier = Modifier.weight(1f)) {
+                                AppAlbumGridCard(
+                                    album = favoritesAlbum,
+                                    coverImage = favoritesCover,
+                                    onClick = onFavoritesClick,
+                                    onLongClick = null,
+                                    isSelectionMode = false,
+                                    isSelected = false,
+                                    textColor = textColor,
+                                    secondaryTextColor = secondaryTextColor,
+                                    isDarkTheme = isDarkTheme,
+                                    modifier = Modifier.fillMaxWidth(),
                                     disableImageLoading = disableImageLoading
                                 )
                             }
