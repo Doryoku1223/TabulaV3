@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -23,9 +24,14 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.liangqing.photos.deck.DeckListKind
 import com.liangqing.photos.deck.NasGalleryRow
+import com.tabula.v3.ui.components.ExifSnapshot
+import com.tabula.v3.ui.components.FileFacts
 import com.tabula.v3.ui.components.GlassCardDivider
 import com.tabula.v3.ui.components.GlassDivider
 import com.tabula.v3.ui.components.LivePhotoMiniBadge
+import com.tabula.v3.ui.components.MediaInfoBuilders
+import com.tabula.v3.ui.components.MediaInfoPill
+import com.tabula.v3.ui.components.MediaInfoSheet
 import com.tabula.v3.ui.components.NasGalleryTile
 import com.tabula.v3.ui.screens.SettingsItem
 import com.tabula.v3.ui.theme.LqColor
@@ -253,5 +259,44 @@ internal fun BadgeRowDark() {
             Spacer(Modifier.width(12.dp))
             Box(Modifier.size(24.dp).background(LqColor.fillOnCard(true), RoundedCornerShape(6.dp)))
         }
+    }
+}
+
+/** r589：EXIF 详情面板（胶囊 + 抽屉）。抽屉固定深色（查看器暗底），与系统深浅无关，只放一条。 */
+@Preview(name = "panel")
+@Composable
+internal fun InfoPanelPreview() {
+    val info = MediaInfoBuilders.image(
+        exif = ExifSnapshot(
+            dateTimeOriginal = 1_790_000_000_000,
+            make = "Xiaomi",
+            model = "23127PN0CC",
+            lensModel = "23mm f/1.6",
+            focalLengthMm = 24.0,
+            fNumber = 1.6f,
+            exposureSeconds = 1.0 / 640,
+            iso = 50,
+            width = 4032,
+            height = 3024,
+            latitude = 30.66,
+            longitude = 104.06
+        ),
+        file = FileFacts(
+            name = "IMG_20261030_100812.jpg",
+            sizeBytes = 3_600_000,
+            modifiedMillis = 1_790_000_000_000,
+            mime = "image/jpeg",
+            folder = "DCIM/Camera"
+        ),
+        placeName = "成都市 金牛区"
+    )
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        MediaInfoPill(
+            info = info,
+            expanded = false,
+            onToggle = {},
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 24.dp)
+        )
+        MediaInfoSheet(info = info, onDismiss = {}, modifier = Modifier.align(Alignment.BottomCenter))
     }
 }

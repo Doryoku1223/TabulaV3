@@ -1,5 +1,6 @@
 package com.tabula.v3.ui.components
 
+import com.tabula.v3.ui.util.CardMetadata
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -97,9 +98,13 @@ object MediaInfoBuilders {
     ): MediaInfo {
         val sections = buildList {
             val shooting = listOfNotNull(
-                formatStamp(exif.dateTimeOriginal)?.let { InfoRow("拍摄时间", it, mono = true) },
+                // r589：EXIF 缺时间退 MediaStore DATE_TAKEN；repo 层对已是毫秒的列再 ×1000
+                // 是 r583 既定怪癖（repo 不动），消费侧必须过纠偏闸，否则截图/转存显示成五万年。
+                formatStamp(exif.dateTimeOriginal ?: file.takenMillis?.let { CardMetadata.plausibleMillis(it) })
+                    ?.let { InfoRow("拍摄时间", it, mono = true) },
                 cameraLabel(exif.make, exif.model)?.let { InfoRow("相机", it) },
                 exif.lensModel?.takeIf { it.isNotBlank() }?.let { InfoRow("镜头", it) },
+                exif.focalLengthMm?.let { InfoRow("焦距", formatFocalLength(it), mono = true) },
                 exif.fNumber?.let { InfoRow("光圈", formatFNumber(it), mono = true) },
                 exif.exposureSeconds?.let { InfoRow("快门", formatShutter(it), mono = true) },
                 exif.iso?.let { InfoRow("ISO", it.toString(), mono = true) },
@@ -283,6 +288,8 @@ object MediaInfoBuilders {
     }
 
     fun formatFNumber(fNumber: Float): String = "ƒ/${trimDecimal(fNumber.toDouble())}"
+
+    fun formatFocalLength(mm: Double): String = "${trimDecimal(mm)} mm"
 
     fun formatShutter(seconds: Double): String {
         if (seconds <= 0) return "—"

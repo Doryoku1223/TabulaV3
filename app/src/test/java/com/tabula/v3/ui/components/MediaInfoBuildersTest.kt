@@ -66,6 +66,39 @@ class MediaInfoBuildersTest {
     }
 
     @Test
+    fun takenMillisFallbackIsNormalizedNotYear58847() {
+        // r583 已知怪癖：repo 把已是毫秒的 DATE_TAKEN 再 ×1000。面板兜底必须过纠偏闸，
+        // 否则缺 EXIF 时间的照片（截图/转存）在抽屉里显示成五万年。
+        val ms = 1_794_890_292_000L
+        val inflated = FileFacts(name = "shot.jpg", takenMillis = ms * 1000)
+        val info = MediaInfoBuilders.image(ExifSnapshot(), inflated)
+        val row = info.sections.first().rows.first { it.label == "拍摄时间" }
+        assertEquals(MediaInfoBuilders.formatStamp(ms), row.value)
+
+        val exifWins = MediaInfoBuilders.image(
+            ExifSnapshot(dateTimeOriginal = 1_790_000_000_000),
+            inflated
+        )
+        assertEquals(
+            MediaInfoBuilders.formatStamp(1_790_000_000_000),
+            exifWins.sections.first().rows.first { it.label == "拍摄时间" }.value
+        )
+    }
+
+    @Test
+    fun focalLengthRowAppearsOnlyWhenPresent() {
+        val info = MediaInfoBuilders.image(ExifSnapshot(focalLengthMm = 24.0), file)
+        val row = info.sections.first().rows.first { it.label == "焦距" }
+        assertEquals("24 mm", row.value)
+        assertTrue(row.mono)
+
+        val decimal = MediaInfoBuilders.image(ExifSnapshot(focalLengthMm = 4.3), file)
+        assertEquals("4.3 mm", decimal.sections.first().rows.first { it.label == "焦距" }.value)
+
+        assertFalse(labels(MediaInfoBuilders.image(ExifSnapshot(), file)).contains("焦距"))
+    }
+
+    @Test
     fun coordinatesAreCopyableAndNeedBothAxes() {
         val withGps = MediaInfoBuilders.image(
             ExifSnapshot(latitude = 30.2741, longitude = 120.1551),

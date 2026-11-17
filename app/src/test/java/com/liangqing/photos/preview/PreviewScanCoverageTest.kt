@@ -19,7 +19,7 @@ class PreviewScanCoverageTest {
         val previews = AndroidComposablePreviewScanner()
             .scanPackageTrees("com.liangqing.photos.preview")
             .getPreviews()
-        assertTrue("扫描到 0 个预览：CPS 链路或测试源集预览失效", previews.size >= 10)
+        assertTrue("扫描数不足 11：CPS 链路或测试源集预览失效", previews.size >= 11)
         assertTrue("缺深色预览", previews.any { it.previewInfo.uiMode == Configuration.UI_MODE_NIGHT_YES })
         assertTrue("缺浅色预览", previews.any { it.previewInfo.uiMode == Configuration.UI_MODE_NIGHT_NO })
     }

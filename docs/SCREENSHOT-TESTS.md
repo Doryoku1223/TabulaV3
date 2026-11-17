@@ -82,11 +82,11 @@ class SettingsScreenshotTest {
 不用 Roborazzi 插件的 generateComposePreviewRobolectricTests（对测试源集扫描时机不确定）。
 
 **三个文件**（都在 `app/src/test/java/com/liangqing/photos/preview/`）：
-- `ComponentPreviews.kt`：10 个预览（NAS 瓦片/设置项/两档分割线/徽标行 × 浅深），只包既有产码构件+假数据。
+- `ComponentPreviews.kt`：11 个预览（NAS 瓦片/设置项/两档分割线/徽标行 × 浅深 + r589 EXIF 面板单条），只包既有产码构件+假数据。
   **internal 不是 public**（Slack lint ComposePreviewPublic 会拦，lint 查测试源集）；深浅显式传 isDarkTheme。
 - `PreviewScreenshotTest.kt`：参数化截图。companion 的参数方法**必须 @JvmStatic**；
   golden 名 `preview_<methodName>_<light|dark>.png`（@Preview 的 name 跨函数重名，只用 name 会互相覆盖）。
-- `PreviewScanCoverageTest.kt`：plain 门禁护栏——断言扫描数 ≥10 且含浅+深；CPS 链路或预览失效当场红。
+- `PreviewScanCoverageTest.kt`：plain 门禁护栏——断言扫描数 ≥11 且含浅+深；CPS 链路或预览失效当场红。
 
 **跑法**：录制 `:app:testDebugUnitTest -Proborazzi.test.record=true`（或 recordRoborazziDebug）；
 门禁 `:app:verifyRoborazziDebug`。golden 落 `app/build/outputs/roborazzi/preview_*.png`（build/ 不入库，
@@ -100,3 +100,14 @@ record 一次补 golden。设置页/回收站页等「VM 依赖重」的页面�
 - 测试写 `build/intermediates/roborazzi/`，finalize 任务整目录拷到 outputs ⇒ 清 artefact 要两目录都删；
   只删文件还可能被 build cache 快照复活 ⇒ 加 `--rerun-tasks`；
 - verify 红时会留 `_actual.png`/`_compare.png` 差异图，也会被 finalize 拷进 outputs，清的时候一起删。
+
+## r589：EXIF 详情面板预览（固定深色构件只放单条）
+
+`InfoPanelPreview`：`MediaInfoPill`（收起胶囊）+ `MediaInfoSheet`（展开抽屉）同框，假 EXIF 全字段
+（机型/镜头/焦距/光圈/快门/ISO/坐标/地名），黑底 Box 承载。**只有一条预览、不分浅深**：
+抽屉背景固定 `0xFF1C1C1E`、查看器底固定 `Color.Black`（MediaInfoSheet.kt），与系统深浅无关——
+放两条只会得到逐像素相同的两张图。golden=`preview_InfoPanelPreview_light.png`（CPS 无 uiMode 时归 light）。
+
+设备侧双主题仍要拍（验「没有浅色泄漏进查看器」）：r589 实测浅/深抽屉逐行一致，
+截图 `.shots/r589_light.png` / `r589_dark.png` / `r589_fallback.png`（revoke ACCESS_MEDIA_LOCATION 态，
+验拍摄时间兜底过纠偏闸：显示正确年份而非 58847）。**面板区域两主题相同是设计使然，别当回归红**。

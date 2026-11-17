@@ -45,8 +45,6 @@ object MediaInfoReader {
                 path = file.path ?: queryPath(context, uri)
             )
             exif.copy(
-                // EXIF 没写拍摄时间时退回 MediaStore 的 DATE_TAKEN（系统已解析过）。
-                dateTimeOriginal = exif.dateTimeOriginal ?: file.takenMillis,
                 width = exif.width ?: boundsOf(head)?.first,
                 height = exif.height ?: boundsOf(head)?.second
             ) to facts

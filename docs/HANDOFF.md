@@ -1,22 +1,23 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（交接快照 · 2026-11-17 12:1x · **r588：ComposablePreviewScanner 接入截图回归（test-only 未抬版，APK 维持 432）** —— 接手先读本段，下面所有旧轮段只当历史）
+## 🚨 换手第一屏（交接快照 · 2026-11-17 13:0x · **r589：EXIF 详情面板补全（焦距行 + 拍摄时间兜底纠偏）+ CPS 面板预览回归** —— 接手先读本段，下面所有旧轮段只当历史）
 
 > **设备状态：真机仍掉线**（23:1x 起，`adb devices`/`adb mdns services` 空），需用户重开无线调试。
-> 模拟器 emulator-5554 在役：**已装 432、浅色主题、heads_up=1、adbd 已 unroot**（r587 验收曾临时 root 做注入 A/B，验完还原）。
-> 用户已拍板首批落地四项，顺序：**scrcpy 真机镜像 → ComposablePreviewScanner → EXIF 详情面板 → 按地点分组**（见第七节）。
+> 模拟器 emulator-5554 在役：**已装 433、浅色主题（ui_night_mode=1）、heads_up=1、adbd 已 unroot**；
+> **ACCESS_MEDIA_LOCATION 已 pm grant**（EXIF 实测前提，见 1.8；真机 r67 起本就授权）。
+> 用户已拍板首批落地四项，顺序：**scrcpy 真机镜像 → ComposablePreviewScanner → EXIF 详情面板 → 按地点分组**（见第七节）；前三项已完成。
 
 ### 一、现在在哪（当场重量，别信记忆）
 
 | 项 | 值 |
 |---|---|
-| 版本 | **432 / 0.55.84-liangqing**（aapt2 实测）——r587 收藏并入网格+全页栅格统一**已出货**（见 1.6） |
-| HEAD | `70668b2`（scrcpy 验证结案 docs）；r588 commit 在本轮末尾，下轮 `git log -1` 现取 |
-| GATE | 全绿：**1176 测试 / 0 失败 / 0 错误 / 8 跳过**（XML 聚合；r587 的 1165 + 扫描护栏 1 + 预览参数化 10）+ `assembleDebug` + `:app:detekt` 0 error + `lintDebug` **0 Error**（8 issues=6W+2I）+ `verifyRoborazziDebug` 绿（缺图/像素漂移负向探针均红，见 1.7） |
+| 版本 | **433 / 0.55.85-liangqing**（aapt2 实测）——r589 EXIF 面板焦距行+兜底纠偏**已出货**（见 1.8） |
+| HEAD | `3d5ea49`（r588 CPS）；r589 commit 在本轮末尾，下轮 `git log -1` 现取 |
+| GATE | 全绿：**1179 测试 / 0 失败 / 0 错误 / 8 跳过**（XML 聚合；r588 的 1176 + 焦距 1 + 兜底纠偏 1 + InfoPanelPreview 参数化 1）+ `assembleDebug` + `:app:detekt` 0 error + `lintDebug` **0 Error**（8 issues=6W+2I）+ `verifyRoborazziDebug` 绿（**11 张 preview golden**） |
 | dex 红线 | PASS，最高 **224** `DeckScreenKt`（余量 31）；`AlbumViewScreenKt` 217、`CollectionScreenKt` 184、`RecycleBinScreenKt` 151（上限 255） |
-| 出货包 | `两清-r587-收藏并入网格+栅格统一-0.55.84.apk`（125912602 bytes，md5 `428e4b5f60f29f53b58146c530054160`，含段头对齐修正）；模拟器已装回 432 |
-| 真机 | **装机挂起**：真机 23:1x 掉线未复连。r587 浅+深双主题像素验收在模拟器完成 ✓ |
-| 用户手机 | 现装 **427**（429–432 四版待补装；432=收藏并入网格+栅格统一+分割线统一+索引两修复，装 432 一并拿全）；历史 397 → 403 → 404 → 406 → 410 → 412 → 415 → 426 → 427 |
+| 出货包 | `两清-r589-EXIF面板焦距与兜底纠偏-0.55.85.apk`（125912602 bytes，md5 `6936b141cc71614e1af4a122bf03a24e`）；模拟器已装 433；旧包 `两清-r587-…-0.55.84.apk`（md5 `428e4b5f…`）保留不删 |
+| 真机 | **装机挂起**：真机 23:1x 掉线未复连。r589 浅+深双主题抽屉实测在模拟器完成 ✓ |
+| 用户手机 | 现装 **427**（429–433 五版待补装；433=收藏并入网格+栅格统一+分割线统一+索引两修复+EXIF 焦距/兜底，装 433 一并拿全）；历史 397 → 403 → 404 → 406 → 410 → 412 → 415 → 426 → 427 |
 | 包体积 | **126MB**（r557 是 99MB）：+26.7MB 全是 ML Kit 图像标签的 native 库（x86_64 22.67MB + arm64 21.04MB）与模型 2.9MB。砍 x86_64 可省 22.7MB，但模拟器（lq_emu.py）就跑不了 |
 | 真机数据 | 手机照片 **27681 张**（不含视频，22 个图集）：Camera 17817 / Screenshots 5958 / WeiXin 2280 / DCIM 675 / WeixinWork 461 / Pictures 143 / MiShare 97 / 知乎 87。**索引进度（23:0x 真机页面读数，真机掉线无法复量）**：文字 **8950 / 27681（32%）**、场景 **2985 / 27681（11%）**。⚠️ 模拟器自身小库索引已跑完（02:4x 设置行「文字 · 场景 已完成」），**别把模拟器读数当真机进度** |
 | 识别速度 | 文字 OCR 约 **40 张/秒**（全量 12–30 分钟）；场景标签 **7.5 张/秒**（全量 **约 55 分钟**，比 OCR 慢 5 倍，因为瓶颈在 ML Kit 推理不在解码） |
@@ -74,17 +75,50 @@ golden 名 `preview_<methodName>_<light|dark>.png`——@Preview 的 name 跨函
 **坑（已入第六节 20–23）**：@JvmStatic、compare 缺图跳过、golden 撞名、finalize/build-cache 复活已删 artefact。
 用法与配方见 `docs/SCREENSHOT-TESTS.md` r588 段。
 
-### 1.35、⚠️ 晨检第一件事：真机补装 432
+### 1.8、✅ 已完成：r589 EXIF 详情面板补全（首批③）+ CPS 面板预览回归
 
-根目录 `两清-r587-收藏并入网格+栅格统一-0.55.84.apk`（432）。**手机现装 427——
-还带着已修的旧问题**：①设置行「本地索引」标题被小字挤出 ②索引只在索引页跑 ③分割线混口径 ④收藏孤行。
-装 432 后点一次 App（不用进设置），索引自动续跑到全量完成
+**勘误（调研队列说法作废）**：对标调研把「EXIF 详情面板」列为待补——**不准确**。面板早已存在：
+`MediaInfo.kt`（纯函数 builder）+ `MediaInfoSheet.kt`（胶囊+抽屉）+ 两查看器接线
+（`ViewerOverlay.kt:180`、`SwipeableViewerOverlay.kt:352/392`），牌堆经 `DeckScreen.onCardClick → ViewerOverlay` 可达，**不需要新入口**。
+真实余量三块，本轮全做完：
+
+1. **焦距行**：shooting 区镜头后插 `焦距 <mm> mm`（`formatFocalLength`，trimDecimal 去尾零）；
+   TDD 先红（NoSuchElementException）后绿；`focalLengthRowAppearsOnlyWhenPresent` 钉「有才出现/小数保留/mono」。
+2. **拍摄时间兜底纠偏（年 58847 缺陷）**：缺 EXIF 时间的照片（截图/转存）退 MediaStore DATE_TAKEN，
+   但 repo `millisOrNull` 对已是毫秒的列再 ×1000 是 **r583 既定怪癖（repo 不动，MemoriesOfTest:53 钉死）**。
+   旧兜底在 `MediaInfoReader.readImage` 里直接塞未纠偏值 ⇒ 抽屉显示五万年。
+   修法是消费侧补闸：兜底移进 `MediaInfoBuilders.image` 并过 `CardMetadata.plausibleMillis`（与卡片同口径），
+   reader 删旧兜底行（只留 width/height copy）。核实过其余消费方：AlbumViewScreen:967 只取坐标；
+   视频时间走 MediaMetadataRetriever UTC 串解析，不经过 ×1000 路径，不受影响。
+   RED=`takenMillisFallbackIsNormalizedNotYear58847`（全量 1179 仅它红，红因=兜底行缺失）→ GREEN 1179/0/0/8。
+3. **CPS 面板回归**：`ComponentPreviews.kt` 加 `InfoPanelPreview`（胶囊+抽屉同框、假 EXIF 全字段）；
+   抽屉/查看器底**固定深色**（`MediaInfoSheet.kt:208` 0xFF1C1C1E、`:439/528` Color.Black），与系统深浅无关 ⇒ **单条预览**；
+   golden `preview_InfoPanelPreview_light.png`；`PreviewScanCoverageTest` 护栏抬到 ≥11。
+
+**验收证据（全实测，模拟器 433 终包）**：
+- 探针 `.shots/mk_exif_probe.py`（纯 python 插 APP1/TIFF：Make=LQProbe Model=R589、焦距 24/1、光圈 16/10、快门 1/640、ISO 50、DateTimeOriginal 2026:11:17 10:08:12）→ /sdcard/Pictures/lq-r589-exif.jpg；
+- **授权态浅色**抽屉 dump+目视：拍摄时间 2026-11-17 10:08:12 / 相机 LQProbe R589 / **焦距 24 mm** / 光圈 ƒ/1.6 / 快门 1/640 s / ISO 50 / 分辨率 320×240（`.shots/r589_light.png`）；
+- **revoke 态**（`pm revoke ACCESS_MEDIA_LOCATION`）抽屉：拍摄时间 **2026-11-17 04:38:12**（=MediaStore datetaken 推入时刻，纠偏后正确年份，**不再 58847**）、相机/焦距行按预期消失、胶囊无分辨率（`.shots/r589_fallback.png`）；验完 pm grant 还原；
+- **深色**（ui_night_mode=2）抽屉 dump+目视与浅色逐行一致（固定深色设计使然），验完还原 1（`.shots/r589_dark.png`）；
+- gate：1179/0/0/8（--rerun-tasks）+ verifyRoborazziDebug 绿（11 golden）+ assembleDebug + detekt 0 error；
+- 出货 `两清-r589-EXIF面板焦距与兜底纠偏-0.55.85.apk`（433，md5 `6936b141…`），dex 最高 224 不变；
+- **探针清残留**：/sdcard/Pictures/lq-r589-exif.jpg 已 rm、MediaStore 行已 content delete，两条查询均 No result found。
+
+**坑（已入第六节 24–26）**：ACCESS_MEDIA_LOCATION 是运行时权限（模拟器不授 ⇒ setRequireOriginal 双路失败 ⇒ EXIF 全空，曾误判探针坏）；
+MediaStore 列名是 `datetaken` 不是 `date_taken`；「删除原位置的照片」弹窗在**进图库时**才弹（不是冷启动），导航时序要按 dump 判态。
+
+### 1.35、⚠️ 晨检第一件事：真机补装 433
+
+根目录 `两清-r589-EXIF面板焦距与兜底纠偏-0.55.85.apk`（433）。**手机现装 427——
+还带着已修的旧问题**：①设置行「本地索引」标题被小字挤出 ②索引只在索引页跑 ③分割线混口径 ④收藏孤行 ⑤EXIF 抽屉缺焦距行、缺 EXIF 时间的照片显示五万年。
+装 433 后点一次 App（不用进设置），索引自动续跑到全量完成
 （每轮 OCR 300+场景 200，约 40 分钟追完 2.7 万张，可随时退出 App 下次继续）。
-装机后扫一眼：图库末行收藏瓦片与图集同行同款、NAS 段头左缘对齐、长按拖拽手感（模拟器注入验不了，见 1.6）。
+装机后扫一眼：图库末行收藏瓦片与图集同行同款、NAS 段头左缘对齐、长按拖拽手感（模拟器注入验不了，见 1.6）、
+查看器「详情」抽屉有焦距行（真机 ACCESS_MEDIA_LOCATION r67 起已授）。
 
 ### 1.4、晨检清单（2026-11-17 早，按此走 15–20 分钟）
 
-1. **装包**：根目录 `两清-r587-收藏并入网格+栅格统一-0.55.84.apk`（432，最新；覆盖安装）。
+1. **装包**：根目录 `两清-r589-EXIF面板焦距与兜底纠偏-0.55.85.apk`（433，最新；覆盖安装）。
 2. **已验过可跳过的**（模拟器端到端实锤，r567/r568/r571）：收藏全链（心形/持久化/收藏页/取消同步）、图集行占用、月份容量、搜索空态双文案、统计页无 NAS 时隔离区行隐藏。装机后整体扫一眼即可。
 3. **重点看两条**（模拟器验不了 NAS 侧）：①统计页「可释放空间」卡——真机 NAS 已开，应出现「**NAS 隔离区 N 项 · 去隔离区**」行（N>0 才显示）；②设置→浏览体验→收藏——真机点几张收藏后再删一张，收藏页不应残留幽灵瓦片（stale id 过滤）。
 4. **等你拍板**（见 1.5 表 r572 行）：P1-② 已处理标记 A/B/C 三选一。
@@ -162,8 +196,8 @@ golden 名 `preview_<methodName>_<light|dark>.png`——@Preview 的 name 跨函
 **P0.5 — 用户已拍板的首批落地（r587 对标调研，按此顺序）**
 1. **scrcpy 真机镜像**：本机已装 **5.0.1**（`C:/Users/Xingcong/AppData/Local/Programs/scrcpy/`，自带 adb.exe，PATH 坑见第五节）。**模拟器链路已验证**（--time-limit 录制+抽帧目视，用法见第五节）；剩真机复连后补验。
 2. **~~ComposablePreviewScanner~~ ✅ r588 已完成**：testImplementation 0.10.0 + 测试源集 10 预览 + 参数化截图回归（见 1.7）；回归门禁=verifyRoborazziDebug。
-3. **EXIF 详情面板**：查看器详情补 EXIF（光圈/快门/ISO/焦距等），复用既有详情面板构件。
-4. **按地点分组**：图库/相册分组加地点档（GPS 已修 r67/r69，数据侧就绪）。
+3. **~~EXIF 详情面板~~ ✅ r589 已完成**（见 1.8）：面板本就存在（调研「待补」说法勘误）；本轮补焦距行+拍摄时间兜底纠偏（r583 约定消费侧过闸）+ CPS 面板预览回归。
+4. **按地点分组**：图库/相册分组加地点档（GPS 已修 r67/r69，数据侧就绪）。**下一手**。
 其余调研候选（lefthook / diffuse / gradle-versions-plugin / redex 等）**记待办不动**，未拍板。
 
 **P0（已完成）— ✅ r553 已验收（406 装机实测，2026-11-16 19:3x）**
@@ -259,11 +293,14 @@ golden 名 `preview_<methodName>_<light|dark>.png`——@Preview 的 name 跨函
 21. **Roborazzi compare 缺 golden 静默绿，verify 才是严格门禁**（r588 负向探针实测）：compare 只比存在的图；verifyRoborazziDebug 缺图红（original file was not found）+像素漂移红（is changed）。删图探针时记得 finalize 会从 intermediates 复活 outputs（见 23）。
 22. **golden 文件名必须带 methodName**（r588）：@Preview(name="light"/"dark") 跨函数重名，只用 previewInfo.name 做文件名会 10 张互相覆盖成 2 张；测试全绿但图不对数。ComposablePreview.methodName 是函数名（javap 实证）。
 23. **Roborazzi artefact 删不干净会复活**（r588）：测试写 `build/intermediates/roborazzi/`，finalizeTestRoborazziDebug 整目录拷到 `build/outputs/roborazzi/`——只删 outputs 会被拷回；两目录都删还可能被 test 任务命中的 **build cache 快照**连旧文件一起恢复。清 artefact=两目录都删+`--rerun-tasks`。另：lint **会查测试源集**（ComposePreviewPublic 拦 public @Preview，改 internal 即过）。
+24. **ACCESS_MEDIA_LOCATION 是运行时权限，模拟器默认不授**（r589）：不授时 `MediaStore.setRequireOriginal` 双路读头全失败 ⇒ EXIF 区/分辨率全空，曾被误判成「探针 EXIF 写坏」。`adb shell pm grant com.liangqing.photos android.permission.ACCESS_MEDIA_LOCATION` 后全行出现；真机 r67 起本就授权。**revoke 态反而是验兜底纠偏的好探针**（EXIF 读不到 ⇒ 走 DATE_TAKEN 兜底）。
+25. **MediaStore 列名是 `datetaken` 不是 `date_taken`**（r589）：content query 投影写错报 Invalid column。另 `adb shell content ... --where "_data LIKE '%x%'"` 的引号会被 adb shell 剥掉 ⇒ LIKE 变独立参数报 Unsupported argument；**整条 shell 命令再包一层引号**（`adb shell "content query ... --where \"...\""`）。
+26. **「删除原位置的照片」弹窗在进图库时才弹，不是冷启动**（r589）：牌堆上点「稍后处理」坐标是空点；进图库后弹窗才出现，导航时序必须按 dump/截图判态再点下一手。uiautomator dump 报 null root 时**旧文件留在 /sdcard**（pull 下来字节数与上次相同=没更新），判态改用 screencap 或换新文件名重 dump。
 
 ### 七、建议下一手顺序
 
 1. **scrcpy 镜像验证**（用户拍板首批①）：**模拟器已完成**（--time-limit 录制+ffmpeg 抽帧目视，2026-11-17）；真机复连后镜像+装机 432 一起做。
-2. **~~ComposablePreviewScanner~~ ✅ r588 已完成**（见 1.7）：下一手=**EXIF 详情面板**（首批③）→ **按地点分组**（首批④），各走一轮 TDD+gate+双主题+出货。
+2. **~~ComposablePreviewScanner~~ ✅ r588 已完成**（见 1.7）、**~~EXIF 详情面板~~ ✅ r589 已完成**（见 1.8）：下一手=**按地点分组**（首批④），走一轮 TDD+gate+双主题+出货。
 4. **真机复连后**：补装 432（1.35 清单）+ 手动验长按拖拽手感（1.6 诚实边界）+ P0-0 插电跑完两个索引（文字 20–30 分钟、场景约 55 分钟），跑完用真实样本验场景召回（搜「山」「食物」「猫」「车」各看前几张）。
 5. **等拍板不动代码**：包体积 126MB 瘦身、P1-② 已处理标记 A/B/C、清理模式写操作真机验（动用户照片须明确同意）。
 
