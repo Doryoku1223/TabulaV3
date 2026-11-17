@@ -48,6 +48,7 @@ import com.tabula.v3.ui.components.PageInsets
 import com.tabula.v3.ui.components.ScrollbarProgress
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -87,6 +88,7 @@ import kotlinx.coroutines.launch
  */
 
 /** 一条待整理的条目。四份清单各自把自家数据映射成它，页面本身不认识 NAS 或 MediaStore。 */
+@Immutable // r586n：全 val 基础类型本就 stable，显式钉住防未来加 Android 类字段后悄悄退化
 data class CollectionEntry(
     val id: String,
     val title: String,

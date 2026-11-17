@@ -1,5 +1,7 @@
 package com.tabula.v3.data.repository
 
+import androidx.compose.runtime.Immutable
+
 /**
  * r233：重复/相似清单的纯计算层。
  *
@@ -10,6 +12,7 @@ package com.tabula.v3.data.repository
  * 输入刻意用 [DupMember] 而不是 `ImageFile`：`ImageFile` 带 `Uri`（Android 类），
  * 纯 JVM 单测造不出干净的样本；换成这个窄形状后每条规则都能直接钉住。
  */
+@Immutable // r586n：全 val 基础类型本就 stable，显式钉住
 data class DupMember(
     val key: String,
     val sizeBytes: Long,
@@ -19,6 +22,7 @@ data class DupMember(
     val timeMillis: Long
 )
 
+@Immutable // r586n：全 val 成员的不可变容器，显式钉住
 data class DupGroup(val id: String, val members: List<DupMember>)
 
 object DuplicateInventory {
