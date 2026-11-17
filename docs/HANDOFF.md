@@ -12,7 +12,7 @@
 | 项 | 值 |
 |---|---|
 | 版本 | **436 / 0.55.88-liangqing**（aapt2 实测）——r592 四项报障修复**已出货**（见 1.5b） |
-| HEAD | r590 功能 commit = `9ea3bee`，其上仅 docs 快照同步提交；精确值下轮 `git log -1` 现取（工作区干净） |
+| HEAD | r592 功能 commit = `2c87e11`（本轮四项修复 + 两处顺手修）；其上可能仅有 docs 快照同步提交，精确值下轮 `git log -1` 现取 |
 | GATE | 全绿：**1201 测试 / 0 失败 / 0 错误 / 8 跳过**（XML 聚合 175 文件；r590 的 1189 + PlaceCoordPolicy 6 + IndexProgressPercent 4 + 护栏改钉 2）+ `assembleDebug` + `:app:detekt` 0 error + `lintDebug` **0 Error**（6W+2I） |
 | dex 红线 | PASS，最高 **230** `DeckScreenKt`（余量 25）；`AlbumViewScreenKt` 216、`CollectionScreenKt` 185、`RecycleBinScreenKt` 154（上限 255） |
 | 出货包 | `两清-r592-四项报障修复-0.55.88.apk`（129100748 bytes，md5 `07706a6a92f776d005fd7726bf0bb715`）；模拟器已装 436；旧包 r591/r590/r589 保留不删 |
