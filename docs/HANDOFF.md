@@ -4,7 +4,7 @@
 
 > **设备状态（2026-11-17 23:20 当场重量）**：**真机当前完全不可达** —— `adb devices` 无条目、`adb mdns services` 连 `_adb-tls-connect` 都不再广播（本轮曾短暂上线三次又掉，`adb connect 192.168.6.189:<port>` 一律 10061 拒绝）。
 > 要动真机**先请用户重开无线调试**（很可能需要重新配对），别在 10061 上反复重试。
-> 模拟器 emulator-5554 **在线**，装 **440 / 0.55.92**（浅色主题、深色验完已还原 LIGHT、搜索框已清空，停在前台首页）。本轮**未动真机任何数据、未跑真机索引**。
+> 模拟器 emulator-5554 **在线**，装 **440 / 0.55.92**（浅色主题、深色验完已还原 LIGHT、搜索框已清空，**停在设置页**——上次验收位置，按返回即回首页）。本轮**未动真机任何数据、未跑真机索引**。
 > **ACCESS_MEDIA_LOCATION 已 pm grant**；r589/r590 探针均已清尽。
 
 **本会话（r592 → r596）干了什么**：r592 四项报障（年条对齐 / 详情换行 / 地点重复解析 / 索引后台不跑）→ r593 深色弹层白底白字 → r594 累计整理账本 + 缓存态隔离自动续做 → r595 设置页重组（实验室解散 / 6 组 / iOS 27 口径 / 顶部搜索）→ **r596 三条：逐行搜索 · 浅色搜索框 · 标题间距**。详见 1.45（r596）、1.4a（r595）、1.4b（r594）、1.5a（r593）、1.5b（r592）。
@@ -19,7 +19,7 @@
 | 项 | 值 |
 |---|---|
 | 版本 | **440 / 0.55.92-liangqing**（aapt2 实测）——r596 设置搜索逐行匹配**已出货、已装模拟器**；真机仍是 439（本轮无线调试掉线，见 1.45） |
-| HEAD | r596 代码 commit 见 `git log -1`（本轮动 `SettingsScreen.kt` 六组改写为行数据、新增 `ui/screens/SettingsRowSpec.kt`、新增 `LqColor.fieldBorder` token、版本 439→440；含本文档 1.45 / 快照 / 工作区记忆） |
+| HEAD | r596 代码 commit `f5ebbe9`（本轮动 `SettingsScreen.kt` 六组改写为行数据、新增 `ui/screens/SettingsRowSpec.kt`、新增 `LqColor.fieldBorder` token、版本 439→440；含本文档 1.45 / 快照 / 工作区记忆） |
 | GATE | 全绿：**1229 测试 / 0 失败 / 0 错误 / 8 跳过**（XML 聚合 179 文件）+ `assembleDebug` + `:app:detekt` 0 error + `lintDebug` **0 Error**（7W）。⚠️ 新增无 modifier 的 `@Composable` 必须**同时** `@Suppress("ModifierMissing", "ComposeModifierMissing")`（detekt 与 lint 是两条不同规则，各报各的）；`SettingsSeenPhotosPlacementTest` 第 1 条按逐行结构改写（见 1.45） |
 | dex 红线 | PASS，最高 **226**（`MonthDrilldownPickerKt` / `DeckScreenKt`，余量 29）；`AlbumViewScreenKt` 215 —— r596 未抬高（行声明拆到独立文件 `SettingsRowSpecKt`） |
 | 出货包 | `两清-r596-设置逐行搜索-0.55.92.apk`（129244800 bytes，md5 `f87dd65c3c7adeca060c85d70a903ca7`）；模拟器已装该包 |
