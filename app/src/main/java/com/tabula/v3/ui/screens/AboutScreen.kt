@@ -26,9 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Info
@@ -77,6 +75,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.tabula.v3.ui.theme.LqColor
 import com.tabula.v3.ui.components.LqTopBar
+import com.tabula.v3.ui.components.LqDocPage
+import com.tabula.v3.ui.components.lqDocBodyStyle
+import com.tabula.v3.ui.components.lqDocHeadingStyle
 
 /**
  * 关于 Tabula 页面
@@ -359,11 +360,10 @@ fun AboutScreen(
             // 内容
             // 使用 rememberSaveable 保存滚动位置
             val scrollState = rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) }
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(scrollState)
-                    .padding(24.dp),
+            // r602：统一文档版式（左右 20dp / 正文 15sp·行高 24sp / 小标题 17sp 半粗 / 底部安全区）
+            LqDocPage(
+                backgroundColor = Color.Transparent,
+                scrollState = scrollState,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Spacer(modifier = Modifier.height(32.dp))
@@ -414,8 +414,7 @@ fun AboutScreen(
                     Column(modifier = Modifier.padding(20.dp)) {
                         Text(
                             text = "本应用是 Tabula V3 的衍生作品",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
+                            style = lqDocHeadingStyle(),
                             color = textColor
                         )
                         Spacer(modifier = Modifier.height(8.dp))
@@ -425,7 +424,7 @@ fun AboutScreen(
                                 "原作者：Tabula V3 开发团队\n" +
                                 "本衍生版在其基础上新增手机与 NAS 之间的删除同步，仅供个人/家庭使用，不作任何商业用途；" +
                                 "上游 LICENSE 文件随本应用一并保留。",
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = lqDocBodyStyle(),
                             color = secondaryTextColor
                         )
                     }
@@ -443,8 +442,7 @@ fun AboutScreen(
                     Column(modifier = Modifier.padding(20.dp)) {
                         Text(
                             text = "关于联网与隐私",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
+                            style = lqDocHeadingStyle(),
                             color = textColor
                         )
                         Spacer(modifier = Modifier.height(8.dp))
@@ -456,7 +454,7 @@ fun AboutScreen(
                                 "删除动作默认双侧可撤销：手机进系统回收站、NAS 进 _liangqing_quarantine 隔离区。\n" +
                                 "例外：若在「显示设置」里打开「元数据里显示地点」，照片的 GPS 坐标会交给系统定位服务" +
                                 "解析成地名，多数机型下这一步会连到厂商/地图服务器。默认关闭。",
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = lqDocBodyStyle(),
                             color = secondaryTextColor
                         )
                     }
@@ -479,8 +477,7 @@ fun AboutScreen(
                         Column(modifier = Modifier.padding(20.dp)) {
                             Text(
                                 text = "上次异常退出",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
+                                style = lqDocHeadingStyle(),
                                 color = MaterialTheme.colorScheme.error
                             )
                             Spacer(modifier = Modifier.height(8.dp))
@@ -511,15 +508,14 @@ fun AboutScreen(
                     Column(modifier = Modifier.padding(20.dp)) {
                         Text(
                             text = "诊断信息",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
+                            style = lqDocHeadingStyle(),
                             color = textColor
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = "包含版本、机型、NAS 连接配置（不含密码）与上次异常退出的堆栈，" +
                                 "用于定位问题。复制后直接发给对方即可。",
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = lqDocBodyStyle(),
                             color = secondaryTextColor
                         )
                         Spacer(modifier = Modifier.height(12.dp))
@@ -558,9 +554,7 @@ fun AboutScreen(
                     ) {
                         Text(
                             text = "简介",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = FontWeight.Bold
-                            ),
+                            style = lqDocHeadingStyle(),
                             color = textColor
                         )
                         
@@ -568,7 +562,7 @@ fun AboutScreen(
                         
                         Text(
                             text = "两清在 Tabula V3 的卡片式整理之上，增加了手机与 NAS 之间的双向删除同步：手机上删掉的，NAS 备份同步进隔离区；NAS 上删掉的，手机同步进回收站。",
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = lqDocBodyStyle(),
                             color = secondaryTextColor,
                             lineHeight = 22.sp
                         )
@@ -587,7 +581,7 @@ fun AboutScreen(
                         
                         Text(
                             text = "• 简洁高效的卡片式交互\n• 优雅流畅的动画体验\n• 照片内容只留在本机与你自己的局域网\n• 无广告、无遥测、不收集行为数据",
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = lqDocBodyStyle(),
                             color = secondaryTextColor,
                             lineHeight = 24.sp
                         )
@@ -608,9 +602,7 @@ fun AboutScreen(
                     ) {
                         Text(
                             text = "🔒 隐私保护",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = FontWeight.Bold
-                            ),
+                            style = lqDocHeadingStyle(),
                             color = textColor
                         )
 
@@ -618,7 +610,7 @@ fun AboutScreen(
 
                         Text(
                             text = "照片与视频始终只留在您的手机和 NAS 上：本应用不上传任何影像内容，不经第三方服务器，无遥测、无广告；NAS 地址与账号密码只存本机。除同步所需的元数据外，所有处理都在本地完成。",
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = lqDocBodyStyle(),
                             color = secondaryTextColor,
                             lineHeight = 22.sp
                         )
@@ -639,9 +631,7 @@ fun AboutScreen(
                     ) {
                         Text(
                             text = "联系作者",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = FontWeight.Bold
-                            ),
+                            style = lqDocHeadingStyle(),
                             color = textColor
                         )
 
@@ -678,7 +668,7 @@ fun AboutScreen(
                                 )
                                 Text(
                                     text = "2922147939@qq.com",
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    style = lqDocBodyStyle(),
                                     color = textColor
                                 )
                             }
@@ -714,7 +704,7 @@ fun AboutScreen(
                                 )
                                 Text(
                                     text = "github.com/Doryoku1223/TabulaV3",
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    style = lqDocBodyStyle(),
                                     color = textColor
                                 )
                             }
@@ -753,7 +743,7 @@ fun AboutScreen(
                                 )
                                 Text(
                                     text = "1082340405",
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    style = lqDocBodyStyle(),
                                     color = textColor
                                 )
                             }
@@ -811,8 +801,6 @@ fun AboutScreen(
                     )
                 }
 
-                // 底部留出导航栏空间，实现沉浸式效果
-                Spacer(modifier = Modifier.height(32.dp).navigationBarsPadding())
             }
         }
     }

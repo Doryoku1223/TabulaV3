@@ -1,6 +1,6 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（交接快照 · 2026-11-18 14:2x · **r601：UI 一致性（统一顶栏 / 卡片圆角 / 分区标题）已出货 447，真机仍 446** —— 接手先读本段+§1.4b 夜班总账，下面旧轮段只当历史）
+## 🚨 换手第一屏（交接快照 · 2026-11-18 15:0x · **r602：文档版式统一 + 教程翻页 + 统计页密度，448 / 0.56.00 已出货；真机仍 446** —— 接手先读本段+§1.4b 夜班总账，下面旧轮段只当历史）
 
 > **交接背景**：本仓两个 agent 并行——workbuddy（做白班：r592–r596，累计账本/设置页 IA/逐行搜索）与夜班接力（automation-1a3c6b7e，做 r597–r599n + r581n 巡检调研）。**双方已握手无冲突**（夜班所有改动基于 workbuddy 的 r596 基线）。现在用户切换 agent，**本段是唯一权威起点**。
 
@@ -9,6 +9,8 @@
 **443–446 版本链全部出货、真机已装 446/0.55.98 ✓（2026-11-18 07:3x 实测 versionName）**；冷启动/查重页标注/去年的今天 全部真机实锤；工作区干净；**自动化 automation-1a3c6b7e 已到 08:30 时限即停**（交接时手动接管）。
 
 **r601（2026-11-18 白班）：UI 一致性收口 —— 14 处二级页顶栏统一成 `LqTopBar`（56dp / 左右 12dp / 标题居中）、卡片圆角统一（分组 20dp / 内嵌 16dp）、统计页「相册占用详情」改用 `SectionHeader`。已出货 **447 / 0.55.99**，模拟器浅深双主题逐页目视；真机仍 446（无线调试未开）。**
+
+**r602（2026-11-18 白班续）：** 文档类三页（关于/支持/隐私政策）统一 `LqDocPage` 版式（左右 20dp、正文 15sp·行高 24sp、小标题 17sp 半粗）；教程页加「下一步 / 开始使用」+ 页码 N/4；统计页密度对齐设置页（板块 20dp、相册行 56dp）。已出货 **448 / 0.56.00**，模拟器浅深双主题逐页目视；真机仍 446。
 
 ### 0.5、⚠️ 立即注意（接手第一天）
 
@@ -34,16 +36,57 @@
 
 | 项 | 值 |
 |---|---|
-| 版本 | **446 / 0.55.98-liangqing**（aapt2 实测，真机已装 ✓）——r585n3/r585n4 查重页副本标注+相似度百分比 |
-| HEAD | `cc6578c`（r585n4 + 交接终检）+ docs；下轮 `git log -1` 现取 |
-| GATE | 全绿：**1229 测试 / 0 失败 / 0 错误 / 8 跳过**（XML 聚合 179 文件）+ `assembleDebug` + `:app:detekt` 0 error + `lintDebug` **0 Error**（7W）。⚠️ 新增无 modifier 的 `@Composable` 必须**同时** `@Suppress("ModifierMissing", "ComposeModifierMissing")`（detekt 与 lint 是两条不同规则，各报各的）；`SettingsSeenPhotosPlacementTest` 第 1 条按逐行结构改写（见 1.45）；⚠️ 本行是 **r596 时点重量**，其后 r597/r599n 又加了测试与 golden，**出场前必须重跑一次**（`./gradlew :app:testDebugUnitTest :app:detekt :app:lintDebug`） |
-| dex 红线 | PASS，最高 **226**（`MonthDrilldownPickerKt` / `DeckScreenKt`，余量 29）；`AlbumViewScreenKt` 215 —— r596 未抬高（行声明拆到独立文件 `SettingsRowSpecKt`） |
-| 出货包 | `两清-r585n4-相似度百分比-0.55.98.apk`（446 最新）；r560–r597 已被取代 |
+| 版本 | **448 / 0.56.00-liangqing**（aapt2 实测）——r602 文档版式 + 教程翻页 + 统计密度**已出货、已装模拟器**；真机仍是 446（无线调试未开） |
+| HEAD | r602 代码 commit 见 `git log -1`（本轮动 `StatisticsScreen.kt` / `TutorialScreen.kt` / `AboutScreen.kt` / `SupportScreen.kt` / `PrivacyPolicyScreen.kt`，新增 `ui/components/LqDocPage.kt` + `LqDocTokens.kt`；版本 447→448） |
+| GATE | 全绿：**1243 测试 / 0 失败 / 0 错误 / 8 跳过**（XML 聚合 185 文件）+ `assembleDebug` + `:app:detekt` 0 error + `lintDebug` **0 Error**（r602 当场重量）。⚠️ 两条易踩的规则：无 modifier 的 `@Composable` 要**同时** `@Suppress("ModifierMissing", "ComposeModifierMissing")`；新文件的顶层声明必须与文件名同名（detekt `MatchingDeclarationName`） |
+| dex 红线 | PASS，最高 **235**（`SettingsScreenKt`，余量 20）；`DeckScreenKt` 226、`AlbumViewScreenKt` 215 —— r601/r602 未再抬高，但 SettingsScreen 已逼近，下轮动它先拆 |
+| 出货包 | `两清-r602-文档版式与教程翻页-0.56.00.apk`（126141978 bytes，md5 `150bbae5cbde699a3f8d48af9ab027ff`）；模拟器已装该包 |
 | 真机 | `23127PN0CC`（小米13）**昨夜已装 445 / 0.55.97**（r581n6 部分验收 ✓），**此刻不可达**（2026-11-18 07:10：`adb devices` 无、mDNS 不广播 ⇒ `adb connect` 10061）⇒ 先请用户重开无线调试。可用时串名带 `(2)`/`(3)` 后缀 + 空格且 adb server 在两条命令之间被回收 ⇒ 每条命令自带 `adb start-server` + 用 `grep _adb-tls-connect \| sed` 取串名（**别用 `awk $1`**） |
-| 用户手机 | 现装 **446** ✓（2026-11-18 07:3x 装机，相似度百分比已落地）；历史 426 → 427 → 439 → 446 |
-| 包体积 | **129MB / 129244800 bytes**（r595 是 126MB、r557 是 99MB）：+26.7MB 全是 ML Kit 图像标签的 native 库（x86_64 22.67MB + arm64 21.04MB）与模型 2.9MB。砍 x86_64 可省 22.7MB，但模拟器（lq_emu.py）就跑不了 |
+| 用户手机 | 现装 **446** ✓；r601（447）/ r602（448）**只在模拟器验过**，等无线调试补装 |
+| 包体积 | **129MB / 129244800 bytes**（r595 126MB、r557 99MB）：+26.7MB 全是 ML Kit 图像标签 native 库与模型。砍 x86_64 省 22.7MB，但模拟器就跑不了 —— **待用户拍板** |
 | 真机数据 | 手机照片 **27537 张**（不含视频，22 个图集）：Camera 17794 / Screenshots 5879 / WeiXin 2261 / DCIM 667 / Pictures 143 等。**索引进度（2026-11-17 20:43 当场重量，此后真机掉线未重量，可能已推进）**：文字 **27532 / 27537（100.0%，已收工）**、场景 **16009 / 27537（58.1%）**。文字跑完后场景独占 CPU 恢复 7.5 张/秒，剩 1.15 万张约 **25–30 分钟**（前台挂着，退后台会挂起）。⚠️ 模拟器自身小库索引已跑完，**别把模拟器读数当真机进度** |
 | 识别速度 | **实测（2026-11-17 20:10 真机，两个索引同时跑）**：合计约 **4 张/秒**（文字 2.1 + 场景 1.9）。文字索引**独占**时相机原图（4000×2992）约 **2.8 张/秒**；场景标签**独占**时约 **7.5 张/秒**（瓶颈是 ML Kit 推理不是解码）。⚠️ 旧口径「文字 40 张/秒」是截图类小图的历史读数，**别套到 2.7 万张相机原图上**（会低估 14 倍）。⚠️ **索引只在 App 前台跑**：`MainActivity.onStop` 调 `LocalIndexRunner.setAppForeground(false)` 让循环挂起（防 ANR），回前台叫醒 —— 所以「2 小时」是**前台挂着**的时长，不是后台自动跑 |
+
+### 1.47、✅ 已完成：r602 文档版式统一 + 教程翻页 + 统计页密度（448 / 0.56.00）
+
+**来由**：用户 2026-11-18「就按照推荐的来」—— 即 r601 结尾三问全选 A。
+
+**① 文档版式（新构件 `ui/components/LqDocPage.kt` + `LqDocTokens.kt`）**
+
+改前三页各写一套：
+
+| 项 | 改前（关于 / 支持 / 隐私） | 改后 |
+|---|---|---|
+| 左右边距 | 24 / 24 / 24dp（内容 padding 24） | **20dp**（与设置页内容区同一条竖线） |
+| 正文 | bodyMedium + 行高 22/24sp 混用 | **15sp + 行高 24sp（1.6 倍）** |
+| 小标题 | titleMedium(16sp) 与 +Bold 混用 | **17sp SemiBold** |
+| 章节/段落间距 | 16–20dp 各处不同 | **20dp / 14dp** |
+| 底部留白 | 32dp + navigationBarsPadding 各写一遍 | 构件内统一 24dp + 安全区 |
+
+构件：`LqDocPage(backgroundColor, scrollState, horizontalAlignment) { … }` + `lqDocBodyStyle()` / `lqDocHeadingStyle()`。三页的私有 `SectionTitle` / `SectionContent` 全部改为调用共享样式。
+
+**② 教程页（`TutorialScreen.kt`）**
+
+原来只有 4 个点和一行小字「左右滑动切换页面」，用户不知道还有几页。加：
+- 右上 **页码「N/4」**（点阵仍居中，页码靠右，不抢视线）
+- 底部 **「下一步」按钮**（金色实心黑字），末页自动变 **「开始使用」**，点完直接回设置
+- 与手势滑动共用同一个 `pagerState`，翻到哪页按钮文案跟着变
+
+**③ 统计页密度（`StatisticsScreen.kt`）**
+
+设置页是行 54dp / 板块 28dp，统计页原本行 64dp / 板块 16dp —— 同一 App 两种密度。改为：
+- LazyColumn `spacedBy(16.dp)` → **20dp**
+- 相册行 `vertical = 14.dp` → **8dp**、图标 44dp → **40dp**（行高 ≈56dp，与设置页同档）
+
+「可释放空间」「累计整理」两张卡的 `OpportunityRow` 竖 padding 8dp 未动（它们带 hint 副行，压到 11dp 会挤）。
+
+**验证**：模拟器 448 浅色 + 深色逐页目视 —— 教程页（1/4 与 4/4、下一步 → 开始使用 → 返回设置实测）、关于（诊断信息 / 简介 / 设计理念）、支持（作者寄语）、隐私政策（概述 / 数据收集 / 本地数据存储 / 相册访问权限）、统计页（相册行紧凑、板块间距均匀）。
+
+**GATE**：1243 测试 / 0 失败 / 0 错误 / 8 跳过（185 文件）+ assembleDebug + detekt 0 + lint 0 Error；dex 最高仍 **235**（`SettingsScreenKt`，本轮未碰它）。
+
+**护栏**：新增 `LqDocPageConsistencyTest`（2 条：token 数值固定；三页必须走 `LqDocPage` 且不许再直接写 `bodyMedium` / `titleMedium`）。
+
+**注意**：`LqDocTokens` 从 `LqDocPage.kt` 拆到了独立文件 —— detekt `MatchingDeclarationName` 要求文件名与唯一顶层声明同名，一个文件里同时放 object + 多个 fun 会报。
 
 ### 1.46、✅ 已完成：r601 UI 一致性收口（统一顶栏 / 卡片圆角 / 分区标题，447 / 0.55.99）
 
@@ -506,9 +549,10 @@ MediaStore 列名是 `datetaken` 不是 `date_taken`；「删除原位置的照�
 ### 三、未完成事项总表（唯一队列，按优先级）
 
 **P0 — 下轮先做**
-0. **真机补装 440 + 中文关键词逐条目视（r596 遗留）**：本轮无线调试掉线，440 只装在模拟器。
-   具体动作：装 440 → 设置页搜「主题」「深色」「NAS」「按钮」各一次，浅深双主题各一遍，
-   看①只剩命中行 ②行间分隔线首尾不留线 ③中文别名（深色/夜间→主题模式）真能命中 —— 单测已覆盖逻辑，真机只差目视。
+0. **真机补装 448（跳过 447）+ r596/r601/r602 逐条目视**：真机现装 446，447/448 只在模拟器验过。
+   装完看四件事：① 设置搜「主题」「深色」「NAS」只剩命中行、中文别名能命中（r596）；② 二级页顶栏标题居中、
+   进出不再横跳（r601）；③ 教程页「下一步/开始用」+ 页码（r602）；④ 关于/支持/隐私三页版式一致（r602）。
+   **前置条件**：真机需先重开无线调试（见下 P0 最后一条）。
 0. **场景索引还没跑完全量**：**场景 16009 / 27537 ≈ 58%、文字 27532 / 27537 ＝ 100%（2026-11-17 20:43 真机读数；此后真机掉线未重量）**。
    入口已随 r595 迁到「设置 → **搜索与索引** → 本地索引」（旧「浏览体验 → 本地索引」组名作废，别照旧文档找）。
    让用户点「开始」并**插电挂前台**跑（退后台会挂起），场景剩 1.15 万张约 **25–30 分钟**；
@@ -518,6 +562,7 @@ MediaStore 列名是 `datetaken` 不是 `date_taken`；「删除原位置的照�
    晨检看搜索页空态。
 0. **包体积 126MB 要不要瘦身**：砍 `x86_64` 可省 22.7MB，但模拟器跑不了（lq_emu.py 依赖）；
    或做 ABI split（debug 包多份）。待用户拍板。
+0. **~~真机补装 440~~ → 已越过**：真机直接上了 446；447/448 待补（见本段第 0 条）。
 0. **真机复连（阻塞项，非本轮代码问题）**：2026-11-17 23:20 当场重量 —— `adb devices` 无真机条目，`adb mdns services` 连 `_adb-tls-connect` 都不再广播，`adb connect 192.168.6.189:<port>` 一律 **10061 拒绝**。本轮曾三次短暂上线（串名 `adb-e152f205-LjxeRr (3)._adb-tls-connect._tcp`）又掉。
    需要**用户重开无线调试（很可能要重新配对）**；复连前 440 装机、中文逐条目视、scrcpy 真机补验、索引跑完都做不了。
 
@@ -605,7 +650,7 @@ MediaStore 列名是 `datetaken` 不是 `date_taken`；「删除原位置的照�
 5. **compose-rules 不能走 detekt CLI**（r545）：插件 Kotlin 2.2 vs CLI 1.9，类加载崩；必须 Gradle 插件
 6. **改完要重生成 detekt baseline**（r546/r547/r548/r549 各降一轮），否则旧条目静默豁免
 7. **源码字面量断言会误伤重构**（r548）：`UndoSnackbarFeedbackTest` grep `onDismiss()`，改名就红；断言要守语义
-8. **lint 与 detekt 的同义规则名不同**（r549 / r596）：`SlotReused` vs `ContentSlotReused`；`ModifierMissing`（detekt compose-rules）vs `ComposeModifierMissing`（lint compose-lints）—— 无 modifier 的 `@Composable` 必须 `@Suppress("ModifierMissing", "ComposeModifierMissing")`，只写一个会「detekt 绿、lint 红」来回踢皮球
+8. **lint 与 detekt 的同义规则名不同**（r549 / r596 / r601）：`SlotReused` vs `ContentSlotReused`；`ModifierMissing`（detekt compose-rules）vs `ComposeModifierMissing`（lint compose-lints）—— 无 modifier 的 `@Composable` 必须 `@Suppress("ModifierMissing", "ComposeModifierMissing")`，只写一个会「detekt 绿、lint 红」来回踢皮球
 9. **系统通知横幅会盖住 App 顶栏，害你把「点了没反应」误判成 Bug**（r550 连踩三次）：MIUI 的「已连接到无线调试」横幅占 y≈150–400，正好压住顶栏按钮与搜索框。`input tap` 点在横幅上会**跳到系统设置页**，看着像 App 把用户踢出去了。当时 `uiautomator dump` 抓到的是 App 层的节点（顶栏按钮 `/设置/搜索`）、`clickable=true`、`logcat` 里 MotionEvent 也确实进了 App 窗口 —— **三条证据全齐，结论却是错的**。真机操作前先 `settings put global heads_up_notifications_enabled 0`（验完记得还原为 1），或先截图确认屏幕上没有浮层。
 10. **`screencap` 也会滞后，别把它当唯一真相**（r551）：点开「文字索引」页后，连续两张 `screencap` 都还是设置页（第二张左侧已露出返回箭头=动画中间帧），可同刻 `uiautomator dump` 已经稳定返回索引页内容。判「现在在哪一页」优先 `dumpsys activity activities | grep topResumedActivity`，再用**两次间隔 1 秒以上的 dump** 交叉验证；截图只用于看观感。**更狠的一版（r596）**：重装新版 APK 后截到的还是**上一个版本**的设置页（画面上那个「浏览体验」分组在新源码里根本不存在）⇒ 跨版本残留同样会发生，判现实只认 `topResumedActivity` + 两次 dump。
 11. **`TextAlign.Justify` 对中文完全无效**（r555 用户报「右边看起来不整齐」）：必须用 `JustifiedNoteText`（逐行 measure + 非末行叠加 letterSpacing）。单行/末行不拉伸，所以可以整体替换。另外同一页说明文字曾有 0.4/0.5/0.7/0.8/0.85 五档透明度，已收敛成 **0.7（正文说明）/ 0.5（页脚）** 两档。
@@ -628,12 +673,14 @@ MediaStore 列名是 `datetaken` 不是 `date_taken`；「删除原位置的照�
 28. **KEYCODE_BACK 在图集页直接退 App 到桌面**（r590）：自动化导航一律用点击（图集页返回 (80,240)、收藏页返回 (60,180)），别发 BACK。另：牌堆顶栏左起第一枚图标是**整理范围**入口不是图库；图库切换用底部「卡片/图库」分段pill，且「删除原位置」弹窗会吸掉一次点击——每手之后 dump 判态。
 29. **模拟器 Geocoder 返回英文标签**（r590）：emulator locale=en ⇒ 成都桶="Chengdu Jinniu District"、北京桶="Dongcheng"（只给区名，labelOf 逻辑没变）。真机 zh_CN 预期中文城市+区县；**别把模拟器英文标签当解析失败**，也别为它改 labelOf。
 30. **尾随 lambda 被 `MutableList.add` 劫持**（r596）：`buildList { add(SettingsRowSpec(...)) { … } }` 报 `actual type is SettingsRowSpec, but Int was expected` —— 编译器把 lambda 塞给了 `add(index, element)` 重载。lambda 必须留在 `add(` 括号**内**：`add(SettingsRowSpec(...) { … })`。同族于第 1 条，改动量大时**先小样本编译一次**再批量改。
+31. **detekt `MatchingDeclarationName`**（r601/r602 连踩两次）：一个 Kotlin 文件里若有多个顶层声明，文件名必须与其中**某一个**同名 —— `LqTopBar.kt` 里放 enum 报、`LqDocPage.kt` 里放 object 也报。处置＝把枚举/常量对象拆到同名文件（`LqTopBarTitleAlignment.kt`、`LqDocTokens.kt`）。
+32. **`LqDocPage` 这类容器组件传 `Color.Transparent` 背景**：它内部 `.background(backgroundColor)` 会盖掉外层已经画好的 `lqScreenBackground` 渐变。文档页要渐变就传 `Color.Transparent`（当前三页都这么用）。
 
 ### 七、建议下一手顺序
 
-1. **请用户重开无线调试 → 真机补装 440**，装完逐条目视 r596 三条（中文关键词搜「主题」「深色」「NAS」「按钮」，浅深各一遍；看只剩命中行 / 首尾不留悬空线 / 中文别名命中）。
-2. **插电挂前台把场景索引跑完**（真机 16009 / 27537，剩约 25–30 分钟），跑完用真实样本验场景召回（搜「山」「食物」「猫」「车」各看前几张）；r590「按地点」档顺带真机目视。
-3. **scrcpy 真机镜像补验**（模拟器链路 r596 已验，见 §五）；顺手验长按拖拽手感（1.6 诚实边界，注入式复现不了，只能手动）。
+1. **请用户重开无线调试 → 真机补装 448**，装完逐条目视 r596（设置搜索逐行 + 中文别名）、r601（二级页顶栏居中不横跳）、r602（教程「下一步/开始用」+ 页码；关于/支持/隐私三页版式）。
+2. **插电挂前台把场景索引跑完**（真机约 58%，剩 25–30 分钟），跑完用真实样本验场景召回（搜「山」「食物」「猫」「车」各看前几张）；r590「按地点」档顺带真机目视。
+3. **scrcpy 真机镜像补验**（模拟器链路已验，见 §五）；顺手验长按拖拽手感（注入式复现不了，只能手动）。
 4. **等拍板不动代码**：包体积 129MB 瘦身（砍 x86_64 省 22.7MB）、P1-② 已处理标记 A/B/C、清理模式写操作真机验（动用户照片须明确同意）。
 
 ---

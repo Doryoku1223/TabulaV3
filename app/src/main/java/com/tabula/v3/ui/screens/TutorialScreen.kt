@@ -12,6 +12,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import com.tabula.v3.ui.components.lqScreenBackground
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -41,10 +42,13 @@ import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,6 +72,7 @@ import com.tabula.v3.ui.theme.TabulaColors
 import com.tabula.v3.ui.util.HapticFeedback
 import com.tabula.v3.ui.theme.LqColor
 import com.tabula.v3.ui.components.LqTopBar
+import kotlinx.coroutines.launch
 
 /**
  * 使用教程屏幕 - 包含各个界面和功能的使用教程
@@ -115,6 +120,10 @@ fun TutorialScreen(
     
     // Pager 状态
     val pagerState = rememberPagerState(pageCount = { 4 })
+    // r602：底部「下一步」需要主动翻页，与手势滑动共用同一个 pagerState。
+    val scope = rememberCoroutineScope()
+    val pageCount = 4
+    val isLastPage = pagerState.currentPage >= pageCount - 1
     
     Column(
         modifier = Modifier
@@ -132,26 +141,37 @@ fun TutorialScreen(
             }
         )
         
-        // ========== 页面指示器 ==========
-        Row(
+        // ========== 页面指示器（居中的点 + 右端页码） ==========
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.Center
+                .padding(horizontal = 24.dp, vertical = 8.dp)
         ) {
-            repeat(4) { index ->
-                val isSelected = pagerState.currentPage == index
-                Box(
-                    modifier = Modifier
-                        .padding(horizontal = 4.dp)
-                        .size(if (isSelected) 8.dp else 6.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (isSelected) accentColor
-                            else secondaryTextColor.copy(alpha = 0.3f)
-                        )
-                )
+            Row(
+                modifier = Modifier.align(Alignment.Center),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                repeat(pageCount) { index ->
+                    val isSelected = pagerState.currentPage == index
+                    Box(
+                        modifier = Modifier
+                            .padding(horizontal = 4.dp)
+                            .size(if (isSelected) 8.dp else 6.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (isSelected) accentColor
+                                else secondaryTextColor.copy(alpha = 0.3f)
+                            )
+                    )
+                }
             }
+            // r602：页码给确定性——只靠四个点看不出「还剩几页」。
+            Text(
+                text = "${pagerState.currentPage + 1}/$pageCount",
+                color = secondaryTextColor,
+                fontSize = LqFont.Caption,
+                modifier = Modifier.align(Alignment.CenterEnd)
+            )
         }
         
         // ========== 教程内容分页 ==========
@@ -190,6 +210,40 @@ fun TutorialScreen(
                     secondaryTextColor = secondaryTextColor,
                     accentColor = accentColor,
                     isDarkTheme = isDarkTheme
+                )
+            }
+        }
+
+        // ========== 底部翻页按钮（r602） ==========
+        // 只靠手势滑动，用户不知道还有三页；末页改成「开始使用」，点完直接回设置。
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Spacer(modifier = Modifier.weight(1f))
+            Button(
+                onClick = {
+                    HapticFeedback.lightTap(context)
+                    if (isLastPage) {
+                        onNavigateBack()
+                    } else {
+                        scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
+                    }
+                },
+                shape = RoundedCornerShape(20.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = accentColor,
+                    contentColor = Color.Black
+                ),
+                contentPadding = PaddingValues(horizontal = 22.dp, vertical = 10.dp)
+            ) {
+                Text(
+                    text = if (isLastPage) "开始使用" else "下一步",
+                    fontSize = LqFont.Body,
+                    fontWeight = FontWeight.SemiBold
                 )
             }
         }

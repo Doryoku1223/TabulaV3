@@ -8,11 +8,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -26,6 +23,9 @@ import androidx.compose.ui.unit.sp
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.util.HapticFeedback
 import com.tabula.v3.ui.components.LqTopBar
+import com.tabula.v3.ui.components.LqDocPage
+import com.tabula.v3.ui.components.lqDocBodyStyle
+import com.tabula.v3.ui.components.lqDocHeadingStyle
 
 /**
  * 隐私政策页面
@@ -60,14 +60,8 @@ fun PrivacyPolicyScreen(
             }
         )
         
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp)
-        ) {
-            // 标题
-            
+        // r602：统一文档版式（左右 20dp / 正文 15sp·行高 24sp / 小标题 17sp 半粗 / 底部安全区）
+        LqDocPage(backgroundColor = Color.Transparent) {
             Text(
                 text = "最后更新日期：2026年2月",
                 style = MaterialTheme.typography.bodySmall,
@@ -212,13 +206,12 @@ fun PrivacyPolicyScreen(
             // 底部声明
             Text(
                 text = "感谢您选择 Tabula。我们承诺始终尊重并保护您的隐私。",
-                style = MaterialTheme.typography.bodyMedium,
+                style = lqDocBodyStyle(),
                 color = secondaryTextColor.copy(alpha = 0.8f),
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.padding(bottom = 16.dp)
             )
             
-            Spacer(modifier = Modifier.height(40.dp).navigationBarsPadding())
         }
     }
 }
@@ -227,8 +220,7 @@ fun PrivacyPolicyScreen(
 private fun SectionTitle(title: String, textColor: Color) {
     Text(
         text = title,
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.SemiBold,
+        style = lqDocHeadingStyle(),
         color = textColor,
         modifier = Modifier.padding(bottom = 8.dp)
     )
@@ -238,8 +230,7 @@ private fun SectionTitle(title: String, textColor: Color) {
 private fun SectionContent(content: String, textColor: Color) {
     Text(
         text = content,
-        style = MaterialTheme.typography.bodyMedium,
-        color = textColor,
-        lineHeight = 24.sp
+        style = lqDocBodyStyle(),
+        color = textColor
     )
 }

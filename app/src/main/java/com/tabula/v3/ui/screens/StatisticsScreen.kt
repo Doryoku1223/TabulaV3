@@ -230,7 +230,7 @@ fun StatisticsScreen(
                 .fillMaxSize()
                 .padding(horizontal = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             // ========== 顶部圆环卡片 ==========
             item {
@@ -1190,13 +1190,13 @@ private fun AlbumStorageRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         // 图标
         Box(
             modifier = Modifier
-                .size(44.dp)
+                .size(40.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .background(iconColor.copy(alpha = 0.12f)),
             contentAlignment = Alignment.Center

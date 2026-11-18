@@ -15,9 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -42,6 +40,9 @@ import com.tabula.v3.ui.theme.TabulaColors
 import com.tabula.v3.ui.util.HapticFeedback
 import com.tabula.v3.ui.theme.LqColor
 import com.tabula.v3.ui.components.LqTopBar
+import com.tabula.v3.ui.components.LqDocPage
+import com.tabula.v3.ui.components.lqDocBodyStyle
+import com.tabula.v3.ui.components.lqDocHeadingStyle
 
 /**
  * 支持开发者页面
@@ -101,11 +102,10 @@ fun SupportScreen(
             // 内容
             // 使用 rememberSaveable 保存滚动位置
             val scrollState = rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) }
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(scrollState)
-                    .padding(24.dp),
+            // r602：统一文档版式（左右 20dp / 正文 15sp·行高 24sp / 小标题 17sp 半粗 / 底部安全区）
+            LqDocPage(
+                backgroundColor = Color.Transparent,
+                scrollState = scrollState,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Spacer(modifier = Modifier.height(16.dp))
@@ -133,9 +133,7 @@ fun SupportScreen(
                         
                         Text(
                             text = "感谢您的支持！",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = FontWeight.Bold
-                            ),
+                            style = lqDocHeadingStyle(),
                             color = textColor
                         )
                         
@@ -143,7 +141,7 @@ fun SupportScreen(
                         
                         Text(
                             text = "您的支持是我持续开发的动力，每一份鼓励都让 Tabula 变得更好。",
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = lqDocBodyStyle(),
                             color = secondaryTextColor,
                             textAlign = TextAlign.Center,
                             lineHeight = 22.sp
@@ -165,9 +163,7 @@ fun SupportScreen(
                     ) {
                         Text(
                             text = "💌 作者寄语",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = FontWeight.Bold
-                            ),
+                            style = lqDocHeadingStyle(),
                             color = textColor
                         )
                         
@@ -175,7 +171,7 @@ fun SupportScreen(
                         
                         Text(
                             text = "Tabula 的诞生源于一个简单的想法：在这个照片泛滥的时代，做一款纯粹、好用的相册整理工具，帮大家留住珍贵的回忆。",
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = lqDocBodyStyle(),
                             color = secondaryTextColor,
                             lineHeight = 24.sp
                         )
@@ -184,7 +180,7 @@ fun SupportScreen(
                         
                         Text(
                             text = "令我受宠若惊的是，Tabula 至今已获得了超过 30,000 次浏览，见证了 500 多位用户的下载安装，以及 600 多份点赞与收藏。每一份数据的增长，都让我真切感受到 Tabula 正在帮助到更多的人。",
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = lqDocBodyStyle(),
                             color = secondaryTextColor,
                             lineHeight = 24.sp
                         )
@@ -193,7 +189,7 @@ fun SupportScreen(
                         
                         Text(
                             text = "作为独立开发者，我承诺这款软件永远不会走向订阅制或买断制，它将始终免费开放给每一位热爱生活的朋友。",
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = lqDocBodyStyle(),
                             color = secondaryTextColor,
                             lineHeight = 24.sp
                         )
@@ -202,7 +198,7 @@ fun SupportScreen(
                         
                         Text(
                             text = "你们的每一次使用和反馈，都是我坚持打磨细节的动力。如果 Tabula 曾让你感到一丝便利，欢迎通过打赏支持我的后续开发，让这份美好持续迭代！",
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = lqDocBodyStyle(),
                             color = secondaryTextColor,
                             lineHeight = 24.sp
                         )
@@ -225,9 +221,7 @@ fun SupportScreen(
                     ) {
                         Text(
                             text = "☕ 如果觉得有帮助，欢迎打赏",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = FontWeight.Bold
-                            ),
+                            style = lqDocHeadingStyle(),
                             color = textColor
                         )
                         
@@ -334,9 +328,7 @@ fun SupportScreen(
                     ) {
                         Text(
                             text = "🙏 感谢名单",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = FontWeight.Bold
-                            ),
+                            style = lqDocHeadingStyle(),
                             color = textColor
                         )
                         
@@ -344,7 +336,7 @@ fun SupportScreen(
                         
                         Text(
                             text = "感谢以下用户对 Tabula 的支持与贡献：",
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = lqDocBodyStyle(),
                             color = secondaryTextColor,
                             lineHeight = 22.sp
                         )
@@ -371,8 +363,6 @@ fun SupportScreen(
                     }
                 }
                 
-                // 底部留出导航栏空间，实现沉浸式效果
-                Spacer(modifier = Modifier.height(32.dp).navigationBarsPadding())
             }
         }
     }
