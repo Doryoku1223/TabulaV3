@@ -179,60 +179,20 @@ internal fun DeckTagModeArea(
 
         // ========== 模式二：固定标签点击 ==========
         if (tagSelectionMode == TagSelectionMode.FIXED_TAP) {
-            Column(
-                modifier = Modifier.fillMaxSize()
-            ) {
-                // 剩余提示（减少间距让标签往上）
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    // 卡片下方统一显示当前批次剩余张数
-                    val statusText = if (isAlbumCleanupMode) {
-                        "这一组还剩 $remaining 张照片"
-                    } else {
-                        "${remaining} 张待整理"
-                    }
-                    Text(
-                        text = statusText,
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            letterSpacing = 2.sp,
-                            fontWeight = FontWeight.Medium
-                        ),
-                        color = textColor.copy(alpha = 0.5f),
-                        fontSize = LqFont.Caption
-                    )
-                }
-
-                // 固定标签栏（过滤掉隐藏的图集）
-                val visibleAlbums = albums.filter { !it.isHidden }
-                FixedTagBar(
-                    albums = visibleAlbums,
-                    alreadyInAlbumIds = alreadyInAlbumIds,
-                    backdropLayer = backdropLayer,
-                    onAlbumClick = { album ->
-                        currentImage?.let { image ->
-                            // 找到相册在可见列表中的索引（+1 因为索引0是新建按钮）
-                            val albumIndex = visibleAlbums.indexOf(album) + 1
-                            // 设置待归类的相册和触发索引
-                            onPickFixedTagAlbum(album, albumIndex)
-                        }
-                    },
-                    onCreateNewAlbumClick = {
-                        onAddAlbumClick(currentImage)
-                    },
-                    onTagPositionChanged = { index, tagPosition ->
-                        // 直接更新 Map，mutableStateMapOf 只会触发依赖该 key 的重组
-                        tagPositions[index] = tagPosition
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                // 底部留白，为模式切换按钮预留空间
-                Spacer(modifier = Modifier.weight(1f))
-            }
+            // r620：FIXED_TAP 分支整块抽出降寄存器（albums/tagPositions/currentImage 等
+            // 10 个值不再全程存活于 DeckTagModeArea 作用域）。
+            DeckFixedTapArea(
+                remaining = remaining,
+                isAlbumCleanupMode = isAlbumCleanupMode,
+                textColor = textColor,
+                albums = albums,
+                alreadyInAlbumIds = alreadyInAlbumIds,
+                currentImage = currentImage,
+                tagPositions = tagPositions,
+                backdropLayer = backdropLayer,
+                onPickFixedTagAlbum = onPickFixedTagAlbum,
+                onAddAlbumClick = onAddAlbumClick
+            )
         }
 
         // ========== 模式三：弹层列表选择 ==========
@@ -268,5 +228,80 @@ internal fun DeckTagModeArea(
                 Spacer(modifier = Modifier.height(96.dp))
             }
         }
+    }
+}
+
+/**
+ * r620：FIXED_TAP 分支（剩余提示 + FixedTagBar + 底部留白）从 [DeckTagModeArea] 整块抽出
+ * 降寄存器——albums/tagPositions/currentImage 等 10 个值不再全程存活于父作用域。
+ * 行为一字未改；tagPositions 原地回写语义与父函数同一口径（r529 抑制的理由仍成立）。
+ */
+@Composable
+@Suppress("ComposeMutableParameters")
+private fun DeckFixedTapArea(
+    remaining: Int,
+    isAlbumCleanupMode: Boolean,
+    textColor: Color,
+    albums: List<Album>,
+    alreadyInAlbumIds: Set<String>,
+    currentImage: ImageFile?,
+    tagPositions: MutableMap<Int, TagPosition>,
+    backdropLayer: androidx.compose.ui.graphics.layer.GraphicsLayer?,
+    onPickFixedTagAlbum: (Album, Int) -> Unit,
+    onAddAlbumClick: (ImageFile?) -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxSize()
+    ) {
+        // 剩余提示（减少间距让标签往上）
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 4.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            // 卡片下方统一显示当前批次剩余张数
+            val statusText = if (isAlbumCleanupMode) {
+                "这一组还剩 $remaining 张照片"
+            } else {
+                "${remaining} 张待整理"
+            }
+            Text(
+                text = statusText,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    letterSpacing = 2.sp,
+                    fontWeight = FontWeight.Medium
+                ),
+                color = textColor.copy(alpha = 0.5f),
+                fontSize = LqFont.Caption
+            )
+        }
+
+        // 固定标签栏（过滤掉隐藏的图集）
+        val visibleAlbums = albums.filter { !it.isHidden }
+        FixedTagBar(
+            albums = visibleAlbums,
+            alreadyInAlbumIds = alreadyInAlbumIds,
+            backdropLayer = backdropLayer,
+            onAlbumClick = { album ->
+                currentImage?.let { image ->
+                    // 找到相册在可见列表中的索引（+1 因为索引0是新建按钮）
+                    val albumIndex = visibleAlbums.indexOf(album) + 1
+                    // 设置待归类的相册和触发索引
+                    onPickFixedTagAlbum(album, albumIndex)
+                }
+            },
+            onCreateNewAlbumClick = {
+                onAddAlbumClick(currentImage)
+            },
+            onTagPositionChanged = { index, tagPosition ->
+                // 直接更新 Map，mutableStateMapOf 只会触发依赖该 key 的重组
+                tagPositions[index] = tagPosition
+            },
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        // 底部留白，为模式切换按钮预留空间
+        Spacer(modifier = Modifier.weight(1f))
     }
 }
