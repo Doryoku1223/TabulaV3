@@ -1,19 +1,18 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r614 交接快照 · 2026-11-18 23:5x）
+## 🚨 换手第一屏（r615 交接快照 · 2026-11-19 00:4x）
 
-> 本段是**当前唯一权威起点**。下面 r603–r613 各轮段是细节；再往下那个「换手第一屏（r602）」及其 §0.2/§8 表格**已过时，只当历史**。
+> 本段是**当前唯一权威起点**。下面 r603–r614 各轮段是细节；再往下那个「换手第一屏（r602）」及其 §0.2/§8 表格**已过时，只当历史**。
 > 引用任何数字前当场重量（解 APK → dexdump，见 0.5-A）。
 
 ### 0、一句话现状
 
-- **HEAD = r614（`git log -1` 自取，`6399af4`）**，工作区干净；版本 **460 / 0.56.12-liangqing**。
-- 最新包 `两清-r614-报障九连修-0.56.12.apk`（md5 `79ed41652ef39b32a71a6b8062e9ba4c`，126,076,622 bytes），**已装 emulator-5554 并冒烟通过；真机（小米 13）未装**——用户白天在外面，下一轮先装真机。
-- **r614 = 用户 9 条报障一轮修完 8 条**（①筛选胶囊卡死 ②缩略图磁盘缓存 ③启动自动清失效 ④积压口径解释 ⑤重复文件全量展示 ⑥⑦删测试诊断入口 ⑧浅色显色+密码显隐；⑨全面排查留给自动化轮续做）。模拟器全链实测：面板秒开、选项即时生效、浅色连接板块描边清晰、眼睛开关渲染正常。
-- **dex：自研最高仍 180（`PickerYearLayer`），红线 PASS**（ship 工具实测）；单测全绿，r599 设置页 golden 因删了探测行已重录。
-- **重要教训（r614 新增）**：模拟器 `input tap` 快速点注会被部分行**静默吞掉**（同步设置/主题行/眼睛开关），换 `input swipe X Y X+2 Y+2 150` 的按住式手势 100% 命中——别误判成 app bug。
-- GATE 基线：单测 **1246+ / 0 failed**、detekt/lint 此前 0 findings（r614 未重跑 detekt，改动小）。
-- **dex 复量**：`python tools/lq_dex_audit.py --min 150`；§0.1 的 A/B/C 三张表就是这份输出的整理，开工前先跑一遍对一遍。
+- **HEAD = r615（`git log -1` 自取，`c0323d9`）**，工作区干净；版本 **461 / 0.56.13-liangqing**。
+- 最新包 `两清-r615-dex三刀-0.56.13.apk`（md5 `9268dfbe1a58ce6649b9cb332dd14299`，126,076,622 bytes），**已装 emulator-5554（启动正常）；真机（小米 13）未装**。
+- **r615 = dex 作业单三刀完成：「自研最高 <180」目标达成**——①DuplicateListScreen 14 状态收 `DuplicateListLocalState`（179→**161**）②PickerYearLayer 16 参收 `PickerYearLayerParams`（180→**160**）③CalendarDayGrid 11 参收 `CalendarDayGridParams`（179→**158**）。**新自研最高 = 178**，唯一余下的是 C 表「别碰」的 `AlbumEditDialog$lambda$6`（编译器 lambda），可动方法最高 177（CollectionScreen / TabulaApp）。**§0.1-A 表整体作废，下轮复量重排**。
+- r614 的 8 条报障修复全在 461 里（见 r614 快照行）；**晨检**：真机装 461 验①筛选胶囊秒开②浅色连接板块③缩略图回滚秒出；模拟器输入管线 00:3x 后全面失灵（滚动/点击全吞），三个重构页（查重页/月份下钻）未目视——纯参数重排零行为变化、编译器验证全部调用点，风险低，晨检扫一眼即可。
+- GATE：单测全绿、detekt 0、lintDebug 新增 0（42 error 全在 baseline）、dex 红线 PASS。
+- **dex 复量**：`python tools/lq_dex_audit.py --min 150`；**复量前必须 assembleDebug**（compileDebugKotlin 不产 dex，r615 踩过一次假读数）。
 
 ### 0.1、dex 现状（r612 包实测，**方法级**，255 是硬红线）
 
@@ -80,6 +79,7 @@ r612 实测：18 个 dex、**22913 个自研方法**，其中 **≥150 的有 34
 
 | 轮 | 干了什么 | dex 变化 | 版本 |
 |---|---|---|---|
+| r615 | **dex 三刀**：①DuplicateListScreen 14 状态→`DuplicateListLocalState`（新文件，`ZoomViewState` private→internal）②PickerYearLayer 16 参→`PickerYearLayerParams`（照 r612 wrapper 范式）③CalendarDayGrid 11 参→`CalendarDayGridParams` | **179→161 / 180→160 / 179→158，自研最高 180→178**（余下唯一 ≥178=C 表 lambda） | 461 |
 | r614 | **用户报障九连修**：①筛选胶囊卡死=r609 模板错误 `${p.images}.size`（每次重组 toString 整个相册，ANR 元凶，两处）②新增 `NasThumbDiskCache`（cacheDir/nas_thumbs，64MB LRU，`loadImageThumbnail`/`loadVideoFrame` 入口内落盘）③启动自动清失效（`restoreCachedBacklog` 后每进程一次，`autoPruneAttempted` 闸）④PreviewCard 加积压口径解释行（传 `backlog`）⑤重复报告 take(20) → 限高 360dp 滚动全量⑥删「扫描最近 30 张定位」⑦删「抽样检测实况」⑧连接板块显式取色（浅色液态玻璃 `outline=0x40FFFFFF` 隐形根因）+密码显隐 | 最高仍 **180**（AlbumViewScreenKt 类 175） | 460 |
 | r603 | `SettingsScreen` 54 参数收成 3 个容器 | 235 → 170 | 449 |
 | r604 | 统计卡小字真两端对齐；新增 `SettingsSpacing` 间距 token 并收口 | — | 450 |
