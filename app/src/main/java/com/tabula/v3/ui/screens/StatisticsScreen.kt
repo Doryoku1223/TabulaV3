@@ -117,10 +117,9 @@ fun StatisticsScreen(
     /** r575：重复照片「一键清理」可释放字节与张数（与查重页同一检测器算出）。 */
     duplicateReleasableBytes: Long = 0L,
     duplicatePlanCount: Int = 0,
-    duplicateComputing: Boolean = false,
-    /** r598：最大 20 张照片的总字节（对标 LibrePhotos hotspots）。 */
-    topLargeFilesBytes: Long = 0L,
-    onOpenTopLargeFiles: () -> Unit = {}
+    duplicateComputing: Boolean = false
+    // r610：「最大 20 张照片」两个参数已删 —— 它们从 r598 接进来就只被转给可释放卡，
+    // 而那张卡从未再往 OpportunityRowsContent 透传，那一行实际从未渲染。
 ) {
     val context = LocalContext.current
     val isDarkTheme = LocalIsDarkTheme.current
@@ -378,9 +377,6 @@ fun StatisticsScreen(
                         duplicateReleasableBytes = duplicateReleasableBytes,
                         duplicatePlanCount = duplicatePlanCount,
                         duplicateComputing = duplicateComputing,
-                        topLargeFilesBytes = topLargeFilesBytes,
-                        onOpenTopLargeFiles = onOpenTopLargeFiles,
-                        cardColor = cardColor,
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor,
                         accentColor = accentColor
@@ -644,13 +640,11 @@ private fun StorageCircularChart(
  * 所以只给「去清理」入口、不计入估算，文案必须写清（见 [ReleasableEstimate]）。
  */
 @Composable
-@Suppress("UnusedParameter") // r522：UI 对称签名/演示组件，参数未用属 API 对称性，删参收益低于调用点改动面
 private fun StorageOpportunityCard(
     videoBytes: Long,
     recycleBinBytes: Long,
     onOpenRecycleBin: () -> Unit,
     onOpenDuplicates: () -> Unit,
-    cardColor: Color,
     textColor: Color,
     secondaryTextColor: Color,
     accentColor: Color,
@@ -658,57 +652,23 @@ private fun StorageOpportunityCard(
     onOpenQuarantine: () -> Unit = {},
     duplicateReleasableBytes: Long = 0L,
     duplicatePlanCount: Int = 0,
-    duplicateComputing: Boolean = false,
-    topLargeFilesBytes: Long = 0L,
-    onOpenTopLargeFiles: () -> Unit = {}
+    duplicateComputing: Boolean = false
 ) {
-    val isDarkTheme = LocalIsDarkTheme.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .glassCardSurface(com.tabula.v3.ui.theme.LocalIsDarkTheme.current, 20.dp)
             .padding(16.dp)
     ) {
-        // 标题行：左「可释放空间」+ 估算 chip；右弱化说明，与大数字同基线。
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Bottom
-        ) {
-            Column {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "可释放空间",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = textColor
-                    )
-                    // 估算 chip：与标题同基线、弱底，标明口径。
-                    Box(
-                        modifier = Modifier
-                            .padding(start = 8.dp)
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(if (isDarkTheme) Color(0xFF2C2C2E) else Color(0xFFE5E5EA))
-                            .padding(horizontal = 8.dp, vertical = 2.dp)
-                    ) {
-                        Text(
-                            text = "估算",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = secondaryTextColor
-                        )
-                    }
-                }
-                Text(
-                    text = StorageStatsManager.formatBytesShort(ReleasableEstimate.of(recycleBinBytes, duplicateReleasableBytes)),
-                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-                    color = accentColor
-                )
-            }
-            Text(
-                text = "回收站 + 完全相同的副本",
-                style = MaterialTheme.typography.bodySmall,
-                color = secondaryTextColor
-            )
-        }
+        // r610：标题行整块抽成 StorageOpportunityHeader —— 本卡只剩四块拼接，
+        // 寄存器从 186 降下来（与大数字同基线的 chip / 口径说明都在子函数里）。
+        StorageOpportunityHeader(
+            recycleBinBytes = recycleBinBytes,
+            duplicateReleasableBytes = duplicateReleasableBytes,
+            textColor = textColor,
+            secondaryTextColor = secondaryTextColor,
+            accentColor = accentColor
+        )
 
         Spacer(modifier = Modifier.height(12.dp))
 
@@ -736,6 +696,65 @@ private fun StorageOpportunityCard(
                 "实际以清理页为准。整理量按待处置余量计（NAS 隔离区+回收站）；已归类进图集的照片不重复计数。",
             color = secondaryTextColor,
             style = MaterialTheme.typography.bodySmall
+        )
+    }
+}
+
+/**
+ * r610：「可释放空间」卡的标题行 —— 标题 + 估算 chip + 大数字 + 右侧口径说明。
+ *
+ * 从 [StorageOpportunityCard] 抽出来只因为寄存器：这四条文案 / 四个颜色 / 两个 Long 在同一个
+ * 函数里与下方四行明细同时存活，186 就上去了。抽出来后卡本体只剩四块拼接。
+ */
+@Composable
+@Suppress("ModifierMissing", "ComposeModifierMissing") // 只在本文件内被调用，调用方不传 modifier
+private fun StorageOpportunityHeader(
+    recycleBinBytes: Long,
+    duplicateReleasableBytes: Long,
+    textColor: Color,
+    secondaryTextColor: Color,
+    accentColor: Color
+) {
+    val isDarkTheme = LocalIsDarkTheme.current
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.Bottom
+    ) {
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "可释放空间",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = textColor
+                )
+                // 估算 chip：与标题同基线、弱底，标明口径。
+                Box(
+                    modifier = Modifier
+                        .padding(start = 8.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(if (isDarkTheme) Color(0xFF2C2C2E) else Color(0xFFE5E5EA))
+                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                ) {
+                    Text(
+                        text = "估算",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = secondaryTextColor
+                    )
+                }
+            }
+            Text(
+                text = StorageStatsManager.formatBytesShort(
+                    ReleasableEstimate.of(recycleBinBytes, duplicateReleasableBytes)
+                ),
+                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                color = accentColor
+            )
+        }
+        Text(
+            text = "回收站 + 完全相同的副本",
+            style = MaterialTheme.typography.bodySmall,
+            color = secondaryTextColor
         )
     }
 }

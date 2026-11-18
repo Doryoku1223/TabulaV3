@@ -103,13 +103,16 @@ class BackdropSampleOriginTest {
                 album.contains("onCoordinates = { local.gridCoords = it }")
         )
         val collection = source("com/liangqing/photos/ui/CollectionScreen.kt")
+        // r610：contentCoords 收进 CollectionLocalState 后写作 local.contentCoords；两种写法都认，判据不变。
         assertTrue(
             "NAS 四清单/隔离区（共用 CollectionScreen）也必须传录制坐标",
-            collection.contains("backdropCoordinates = contentCoords")
+            collection.contains("backdropCoordinates = contentCoords") ||
+                collection.contains("backdropCoordinates = local.contentCoords")
         )
         assertTrue(
             "CollectionScreen 的 recordBackdrop 必须回传 onCoordinates",
-            collection.contains("onCoordinates = { contentCoords = it }")
+            collection.contains("onCoordinates = { contentCoords = it }") ||
+                collection.contains("onCoordinates = { local.contentCoords = it }")
         )
     }
 }

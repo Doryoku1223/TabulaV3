@@ -415,43 +415,35 @@ fun CollectionScreen(
     // r506（图库优化②用户勾选）：视图状态记忆——宫格/列表、列数、分组不再是临时状态，
     // 进页读上次的选择、变化即写回（全局一套键，四清单与手机图集页同一语义）。
     val browsePrefs = com.tabula.v3.data.preferences.rememberAppPreferences()
-    var mode by remember {
-        mutableStateOf(
-            MediaViewMode.entries.firstOrNull { it.name == browsePrefs.browseViewMode } ?: MediaViewMode.GRID
-        )
-    }
-    var columns by remember { mutableStateOf(browsePrefs.browseColumns.coerceIn(2, 5)) }
     // r525（⑨全局搜索）：按文件名模糊搜当前清单；与筛选 Dock 正交叠加（AND）。
-    var searchActive by remember { mutableStateOf(false) }
-    var searchText by remember { mutableStateOf("") }
-    var filter by remember { mutableStateOf(CollectionFilter()) }
     // r189：清单按天/月/年分组（无 = 平铺）。时间取条目 takenAtMillis（毫秒，可能为 null → 未知时间组）。
     // r590：NAS 四清单不接 PLACE 档（远端无 EXIF GPS，用户拍板只加手机图集页）。
     // 偏好键与图集页共享，图集页可能写入 PLACE——本页读取与选择都要滤掉。
     val collectionGroupingPeriods = com.tabula.v3.ui.screens.GalleryGrouping.Period.entries
         .filter { it != com.tabula.v3.ui.screens.GalleryGrouping.Period.PLACE }
-    var groupPeriod by remember {
-        mutableStateOf(
-            collectionGroupingPeriods.firstOrNull {
+    // r610：宫格/列表、列数、分组、排序、搜索、筛选、多选、滚动提示共 13 个状态
+    // 收进 CollectionLocalState（每个 `by remember` 都是一个寄存器，理由见类注释）。
+    val local = remember {
+        CollectionLocalState(
+            initialMode = MediaViewMode.entries.firstOrNull { it.name == browsePrefs.browseViewMode }
+                ?: MediaViewMode.GRID,
+            initialColumns = browsePrefs.browseColumns.coerceIn(2, 5),
+            // r189/r590 口径：分组偏好读上次选择，PLACE 档对四清单无效。
+            initialGroupPeriod = collectionGroupingPeriods.firstOrNull {
                 it.name == browsePrefs.browseGroupPeriod
-            } ?: com.tabula.v3.ui.screens.GalleryGrouping.Period.NONE
-        )
-    }
-    // 与视图三态同一口径：排序也读上次选择（r506 漏了这一键，退出重进总是回「新→旧」）。
-    var sort by remember {
-        mutableStateOf(
-            CollectionSort.entries.firstOrNull { it.name == browsePrefs.browseSort }
+            } ?: com.tabula.v3.ui.screens.GalleryGrouping.Period.NONE,
+            // r506：排序也读上次选择（退出重进不再总是回「新→旧」）。
+            initialSort = CollectionSort.entries.firstOrNull { it.name == browsePrefs.browseSort }
                 ?: CollectionSort.TIME_NEWEST
         )
     }
-    var selectionMode by remember { mutableStateOf(false) }
-    var selected by remember { mutableStateOf(setOf<String>()) }
+    // 与视图三态同一口径：排序也读上次选择（r506 漏了这一键，退出重进总是回「新→旧」）。
     // 视图四态变化即写回偏好（写 String/Int，开销可忽略）。
-    LaunchedEffect(mode, columns, groupPeriod, sort) {
-        browsePrefs.browseViewMode = mode.name
-        browsePrefs.browseColumns = columns
-        browsePrefs.browseGroupPeriod = groupPeriod.name
-        browsePrefs.browseSort = sort.name
+    LaunchedEffect(local.mode, local.columns, local.groupPeriod, local.sort) {
+        browsePrefs.browseViewMode = local.mode.name
+        browsePrefs.browseColumns = local.columns
+        browsePrefs.browseGroupPeriod = local.groupPeriod.name
+        browsePrefs.browseSort = local.sort.name
     }
 
     // r294：与手机图集页对齐的滚动状态。state 注入 MediaBrowser，顶部「文件日期」、
@@ -461,25 +453,25 @@ fun CollectionScreen(
     val viewScope = rememberCoroutineScope()
     fun scrollToIndex(index: Int) {
         viewScope.launch {
-            if (mode == MediaViewMode.GRID) gridState.scrollToItem(index) else listState.scrollToItem(index)
+            if (local.mode == MediaViewMode.GRID) gridState.scrollToItem(index) else listState.scrollToItem(index)
         }
     }
-    val firstVisibleIndex by remember(mode) {
+    val firstVisibleIndex by remember(local.mode) {
         derivedStateOf {
-            if (mode == MediaViewMode.GRID) gridState.firstVisibleItemIndex else listState.firstVisibleItemIndex
+            if (local.mode == MediaViewMode.GRID) gridState.firstVisibleItemIndex else listState.firstVisibleItemIndex
         }
     }
-    val isScrolling by remember(mode) {
+    val isScrolling by remember(local.mode) {
         derivedStateOf {
-            if (mode == MediaViewMode.GRID) gridState.isScrollInProgress else listState.isScrollInProgress
+            if (local.mode == MediaViewMode.GRID) gridState.isScrollInProgress else listState.isScrollInProgress
         }
     }
     // r500（B6 用户报障对齐）：时间轴行程端点 = 第一行照片中线 / 最后一行照片中线——
     // 与手机图集页（AlbumViewScreen railHalfRow）同一口径，不再用写死的 60/240dp。
     // 行高取照片那一行（分组模式下 header 行比图片矮，不取）。
-    val railItemHeightPx by remember(mode) {
+    val railItemHeightPx by remember(local.mode) {
         derivedStateOf {
-            if (mode == MediaViewMode.GRID) {
+            if (local.mode == MediaViewMode.GRID) {
                 gridState.layoutInfo.visibleItemsInfo
                     .firstOrNull { item -> (item.key as? String)?.startsWith("header:") != true }
                     ?.let { item: androidx.compose.foundation.lazy.grid.LazyGridItemInfo -> item.size.height }
@@ -495,9 +487,9 @@ fun CollectionScreen(
         androidx.compose.foundation.layout.WindowInsets.navigationBars.getBottom(this).toDp()
     }
     // r303：右缘滚动条跟着页面滚（与手机图集页同一口径，用 ScrollbarProgress 算进度）。
-    val railProgress by remember(mode) {
+    val railProgress by remember(local.mode) {
         derivedStateOf {
-            if (mode == MediaViewMode.GRID) {
+            if (local.mode == MediaViewMode.GRID) {
                 val info = gridState.layoutInfo
                 ScrollbarProgress.fraction(
                     gridState.firstVisibleItemIndex,
@@ -518,33 +510,30 @@ fun CollectionScreen(
             }
         }
     }
-    var scrollInfoVisible by remember { mutableStateOf(false) }
-    var scrollInfoHideJob by remember { mutableStateOf<Job?>(null) }
-    var scrubLines by remember { mutableStateOf<List<String>>(emptyList()) }
     LaunchedEffect(isScrolling) {
         if (isScrolling) {
-            scrollInfoVisible = true
-            scrollInfoHideJob?.cancel()
+            local.scrollInfoVisible = true
+            local.scrollInfoHideJob?.cancel()
         } else {
-            scrollInfoHideJob?.cancel()
-            scrollInfoHideJob = launch {
+            local.scrollInfoHideJob?.cancel()
+            local.scrollInfoHideJob = launch {
                 delay(1000)
-                scrollInfoVisible = false
+                local.scrollInfoVisible = false
             }
         }
     }
 
     // r294：多选态按返回键先退出多选（与手机图集页 / 回收站同款），不再直接退页。
-    BackHandler(enabled = selectionMode) {
-        selectionMode = false
-        selected = emptySet()
+    BackHandler(enabled = local.selectionMode) {
+        local.selectionMode = false
+        local.selected = emptySet()
     }
 
     val now = remember(entries) { System.currentTimeMillis() }
-    val shown = remember(entries, filter, sort, now, searchText) {
-        val base = CollectionSorts.apply(CollectionFilters.apply(entries, filter, now), sort)
-        if (searchText.isBlank()) base
-        else base.filter { it.title.contains(searchText.trim(), ignoreCase = true) }
+    val shown = remember(entries, local.filter, local.sort, now, local.searchText) {
+        val base = CollectionSorts.apply(CollectionFilters.apply(entries, local.filter, now), local.sort)
+        if (local.searchText.isBlank()) base
+        else base.filter { it.title.contains(local.searchText.trim(), ignoreCase = true) }
     }
     val byId = remember(entries) { entries.associateBy { it.id } }
     // 拖选时每勾一格都会重组一次；2 万多项的清单如果每次都重新映射一遍 BrowserItem，
@@ -570,19 +559,19 @@ fun CollectionScreen(
     // r537：FOLDER 模式先按文件夹排序——groupByTime 按「连续同标签」切组，输入是时间序时
     // 同一文件夹的照片不相邻会碎成多组；displayItems 与 displayTimes 必须同用一份，逐项对齐才不串位。
     // r541：分组键改走 [folderLabel]——NAS 侧 relativePath 是文件全路径，直接当键会一文件一组。
-    val shownOrdered = remember(shown, groupPeriod) {
-        if (groupPeriod == com.tabula.v3.ui.screens.GalleryGrouping.Period.FOLDER) {
+    val shownOrdered = remember(shown, local.groupPeriod) {
+        if (local.groupPeriod == com.tabula.v3.ui.screens.GalleryGrouping.Period.FOLDER) {
             shown.sortedBy { it.folderGroupLabel() }
         } else shown
     }
-    val displayItems = remember(browserItems, groupPeriod, shownOrdered) {
-        if (groupPeriod == com.tabula.v3.ui.screens.GalleryGrouping.Period.NONE) {
+    val displayItems = remember(browserItems, local.groupPeriod, shownOrdered) {
+        if (local.groupPeriod == com.tabula.v3.ui.screens.GalleryGrouping.Period.NONE) {
             browserItems
         } else {
             com.tabula.v3.ui.screens.GalleryGrouping
                 .groupByTime(
-                    shownOrdered, groupPeriod, millisOf = { it.timeMillis },
-                    labelOverride = if (groupPeriod == com.tabula.v3.ui.screens.GalleryGrouping.Period.FOLDER) {
+                    shownOrdered, local.groupPeriod, millisOf = { it.timeMillis },
+                    labelOverride = if (local.groupPeriod == com.tabula.v3.ui.screens.GalleryGrouping.Period.FOLDER) {
                         { it.folderGroupLabel() }
                     } else null
                 )
@@ -618,14 +607,14 @@ fun CollectionScreen(
     // r294：与 displayItems 逐项对齐的时间数组（分组标题项为 null）。
     // 四份清单的 timeMillis 语义不统一（有的拍摄时间、有的文件修改时间），
     // 所以文案统一标「文件日期」，不冒充拍摄日期、也不假装能显示地点（远端无 EXIF GPS）。
-    val displayTimes = remember(shownOrdered, groupPeriod) {
-        if (groupPeriod == com.tabula.v3.ui.screens.GalleryGrouping.Period.NONE) {
+    val displayTimes = remember(shownOrdered, local.groupPeriod) {
+        if (local.groupPeriod == com.tabula.v3.ui.screens.GalleryGrouping.Period.NONE) {
             shown.map { it.timeMillis }
         } else {
             com.tabula.v3.ui.screens.GalleryGrouping
                 .groupByTime(
-                    shownOrdered, groupPeriod, millisOf = { it.timeMillis },
-                    labelOverride = if (groupPeriod == com.tabula.v3.ui.screens.GalleryGrouping.Period.FOLDER) {
+                    shownOrdered, local.groupPeriod, millisOf = { it.timeMillis },
+                    labelOverride = if (local.groupPeriod == com.tabula.v3.ui.screens.GalleryGrouping.Period.FOLDER) {
                         { it.folderGroupLabel() }
                     } else null
                 )
@@ -655,7 +644,7 @@ fun CollectionScreen(
             info.totalItemsCount > info.visibleItemsInfo.size
         }
     }
-    val topInfo = if (scrollInfoVisible) {
+    val topInfo = if (local.scrollInfoVisible) {
         CollectionViewInfo.topInfoText(displayTimes.getOrNull(firstVisibleIndex))
     } else null
 
@@ -663,7 +652,7 @@ fun CollectionScreen(
     // 否则按钮上写着 3 项，实际会去隔离 3 张你根本看不见的照片。
     LaunchedEffect(shown) {
         val visible = shown.mapTo(HashSet()) { it.id }
-        if (!visible.containsAll(selected)) selected = selected.filter { it in visible }.toSet()
+        if (!visible.containsAll(local.selected)) local.selected = local.selected.filter { it in visible }.toSet()
     }
 
     // 根改成 Box：多选底栏要像相册页 / 回收站一样浮在内容上，
@@ -680,15 +669,15 @@ fun CollectionScreen(
         // 此前计数/全选/完成挤在底栏第一行，与相册页（计数在顶栏、底栏只有图标动作）两种形态。
         // r573c：顶栏+搜索行抽顶层（寄存器降压，块内不持状态）
         CollectionTopBarArea(
-            selectionMode = selectionMode,
-            selectedCount = selected.size,
-            selectAllLabel = if (selected.isNotEmpty() && selected.size == shown.size) "取消全选" else "全选",
+            selectionMode = local.selectionMode,
+            selectedCount = local.selected.size,
+            selectAllLabel = if (local.selected.isNotEmpty() && local.selected.size == shown.size) "取消全选" else "全选",
             onExitSelection = {
-                selectionMode = false
-                selected = emptySet()
+                local.selectionMode = false
+                local.selected = emptySet()
             },
             onToggleSelectAll = {
-                selected = if (selected.size == shown.size && shown.isNotEmpty()) emptySet()
+                local.selected = if (local.selected.size == shown.size && shown.isNotEmpty()) emptySet()
                 else shown.mapTo(HashSet()) { it.id }
             },
             onBack = onBack,
@@ -696,12 +685,12 @@ fun CollectionScreen(
             countLine = topInfo ?: (if (shown.size == entries.size) "${entries.size} 项" else "筛出 ${shown.size} / 共 ${entries.size} 项"),
             hasEntries = entries.isNotEmpty(),
             topInfo = topInfo,
-            mode = mode,
-            onViewModeChange = { mode = it },
-            searchActive = searchActive,
-            onSearchActiveChange = { searchActive = it },
-            searchText = searchText,
-            onSearchTextChange = { searchText = it },
+            mode = local.mode,
+            onViewModeChange = { local.mode = it },
+            searchActive = local.searchActive,
+            onSearchActiveChange = { local.searchActive = it },
+            searchText = local.searchText,
+            onSearchTextChange = { local.searchText = it },
             scrollToTop = { scrollToIndex(0) },
             textColor = textColor,
             secondaryTextColor = secondaryTextColor
@@ -725,10 +714,10 @@ fun CollectionScreen(
         // r506（图库优化③用户勾选）：筛选生效时把条件亮在明处——往下翻几百张
         // 不至于忘了自己在筛什么；每枚可单删。排序/分组不进 chips（它们在 Dock 里
         // 始终可见，且不属于"筛掉内容"）。r506b：抽顶层 composable 降寄存器。
-        if (filter.isActive) {
+        if (local.filter.isActive) {
             FilterChipsRow(
-                filter = filter,
-                onFilterChange = { filter = it },
+                filter = local.filter,
+                onFilterChange = { local.filter = it },
                 textColor = textColor,
                 secondaryTextColor = secondaryTextColor,
                 cardColor = cardColor
@@ -744,9 +733,6 @@ fun CollectionScreen(
         val contentLayer = rememberGraphicsLayer()
         // r484：录制节点坐标对象——前台页入场动画用绘制期 translationX，
         // positionInRoot 会量到「滑动中」的位置且动画后不再回调，必须走相对偏移。
-        var contentCoords by remember {
-            mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null)
-        }
 
         when {
             entries.isEmpty() -> Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
@@ -762,7 +748,7 @@ fun CollectionScreen(
                     icon = Icons.Outlined.FilterAlt,
                     title = "这个筛选下没有内容",
                     actionText = "清除筛选",
-                    onAction = { filter = CollectionFilter() }
+                    onAction = { local.filter = CollectionFilter() }
                 )
             }
 
@@ -770,23 +756,23 @@ fun CollectionScreen(
                 // r278（方案五）：宫格容器包一层 Box，筛选 Dock 悬浮在底部。
                 MediaBrowser(
                 items = displayItems,
-                mode = mode,
+                mode = local.mode,
                 gridState = gridState,
                 listState = listState,
-                columns = columns,
-                onColumnsChange = { columns = it },
-                selected = selected,
-                selectionMode = selectionMode,
+                columns = local.columns,
+                onColumnsChange = { local.columns = it },
+                selected = local.selected,
+                selectionMode = local.selectionMode,
                 onSelect = { id ->
-                    selectionMode = true
-                    selected = selected + id
+                    local.selectionMode = true
+                    local.selected = local.selected + id
                 },
                 // r293：拖选原路回退时撤销本轮新增；选区减到空也不自动退出多选
                 // （退出只走顶栏「取消」或返回动作，与手机图集页统一）。
-                onDeselect = { id -> selected = selected - id },
+                onDeselect = { id -> local.selected = local.selected - id },
                 onToggle = { id ->
-                    selectionMode = true
-                    selected = if (id in selected) selected - id else selected + id
+                    local.selectionMode = true
+                    local.selected = if (id in local.selected) local.selected - id else local.selected + id
                 },
                 onOpen = { id, rect -> onOpen(id, rect, shown.map { it.id }) },
                 tileColor = cardColor,
@@ -794,7 +780,7 @@ fun CollectionScreen(
                 secondaryTextColor = secondaryTextColor,
                 modifier = Modifier.fillMaxSize().recordBackdrop(
                     contentLayer,
-                    onCoordinates = { contentCoords = it }
+                    onCoordinates = { local.contentCoords = it }
                 ),
                 onRefresh = onRefresh,
                 refreshing = refreshing
@@ -804,52 +790,52 @@ fun CollectionScreen(
                 // r278（方案五）：底部筛选 Dock（本页五维度，无时长）。
                 // r298（用户报障）：多选态必须让位给批量动作条，否则两条都贴底互相压住。
                 // 与 AlbumViewScreen / SystemAlbumViewScreen / 回收站同一口径。
-                if (!selectionMode) {
+                if (!local.selectionMode) {
                 // r361：年份选项由未筛选条目的实际年份生成并缓存，避免组合期 O(N)（r355/r356 的教训）。
                 val dockYears = remember(entries) {
                     CollectionFilters.availableYears(entries.mapNotNull { it.timeMillis })
                 }
                 FilterDock(
                     backdropLayer = contentLayer,
-                    backdropCoordinates = contentCoords,
+                    backdropCoordinates = local.contentCoords,
                     activeCount = listOf(
-                        filter.kind != MediaFilter.ALL,
-                        filter.size != SizeBucket.ALL,
-                        filter.time != TimeBucket.ALL,
-                        filter.year != null,
-                        sort != CollectionSort.TIME_NEWEST,
-                        groupPeriod != com.tabula.v3.ui.screens.GalleryGrouping.Period.NONE
+                        local.filter.kind != MediaFilter.ALL,
+                        local.filter.size != SizeBucket.ALL,
+                        local.filter.time != TimeBucket.ALL,
+                        local.filter.year != null,
+                        local.sort != CollectionSort.TIME_NEWEST,
+                        local.groupPeriod != com.tabula.v3.ui.screens.GalleryGrouping.Period.NONE
                     ).count { it },
                     sections = listOfNotNull(
                         FilterSectionSpec(
                             label = "类型",
                             optionLabels = MediaFilter.entries.map { com.tabula.v3.data.model.MediaClassification.labelOf(it) },
-                            selectedLabel = com.tabula.v3.data.model.MediaClassification.labelOf(filter.kind)
-                        ) { i -> filter = filter.copy(kind = MediaFilter.entries[i]) },
+                            selectedLabel = com.tabula.v3.data.model.MediaClassification.labelOf(local.filter.kind)
+                        ) { i -> local.filter = local.filter.copy(kind = MediaFilter.entries[i]) },
                         FilterSectionSpec(
                             label = "大小",
                             optionLabels = SizeBucket.entries.map { it.label },
-                            selectedLabel = filter.size.label
-                        ) { i -> filter = filter.copy(size = SizeBucket.entries[i]) },
+                            selectedLabel = local.filter.size.label
+                        ) { i -> local.filter = local.filter.copy(size = SizeBucket.entries[i]) },
                         FilterSectionSpec(
                             label = "时间",
                             optionLabels = TimeBucket.entries.map { it.label },
-                            selectedLabel = filter.time.label
-                        ) { i -> filter = filter.copy(time = TimeBucket.entries[i]) },
-                        yearFilterSection(dockYears, filter.year) { y -> filter = filter.copy(year = y) },
+                            selectedLabel = local.filter.time.label
+                        ) { i -> local.filter = local.filter.copy(time = TimeBucket.entries[i]) },
+                        yearFilterSection(dockYears, local.filter.year) { y -> local.filter = local.filter.copy(year = y) },
                         FilterSectionSpec(
                             label = "排序",
                             optionLabels = CollectionSort.entries.map { it.label },
-                            selectedLabel = sort.label
-                        ) { i -> sort = CollectionSort.entries[i] },
+                            selectedLabel = local.sort.label
+                        ) { i -> local.sort = CollectionSort.entries[i] },
                         FilterSectionSpec(
                             label = "分组",
                             optionLabels = collectionGroupingPeriods.map { it.label },
-                            selectedLabel = groupPeriod.label
-                        ) { i -> groupPeriod = collectionGroupingPeriods[i] }
+                            selectedLabel = local.groupPeriod.label
+                        ) { i -> local.groupPeriod = collectionGroupingPeriods[i] }
                     ),
                     resultLine = "结果 ${shown.size} 项 · 原共 ${entries.size} 项",
-                    onReset = { filter = CollectionFilter() },
+                    onReset = { local.filter = CollectionFilter() },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
@@ -861,7 +847,7 @@ fun CollectionScreen(
                 // r351：闸门由「月份数 ≥ 3」改成「能不能滚」（见 railAvailable），与 r350 的
                 // AlbumViewScreen 对齐；多选态仍不显示；远端条目没有地点，药丸只报「年月 + 项数」。
                 // r536：按文件夹分组时时间轴语义不适用（分组键不是时间），隐藏。
-                if (!selectionMode && railAvailable && groupPeriod != com.tabula.v3.ui.screens.GalleryGrouping.Period.FOLDER) {
+                if (!local.selectionMode && railAvailable && local.groupPeriod != com.tabula.v3.ui.screens.GalleryGrouping.Period.FOLDER) {
                     MonthTimelineRail(
                         onScrub = { frac ->
                             val target = CollectionViewInfo.scrubTarget(frac, displayItems.size)
@@ -870,19 +856,19 @@ fun CollectionScreen(
                                 val key = displayTimes.getOrNull(target)
                                     ?.let { CollectionViewInfo.monthKeys(listOf(it)).firstOrNull() }
                                     ?: monthKeys.firstOrNull()
-                                scrubLines = listOfNotNull(
+                                local.scrubLines = listOfNotNull(
                                     key?.let { CollectionViewInfo.monthLabel(it) },
                                     key?.let { m -> "${monthCounts[m] ?: 0} 项" }
                                 )
-                                scrollInfoVisible = true
-                                scrollInfoHideJob?.cancel()
-                                scrollInfoHideJob = viewScope.launch {
+                                local.scrollInfoVisible = true
+                                local.scrollInfoHideJob?.cancel()
+                                local.scrollInfoHideJob = viewScope.launch {
                                     delay(1000)
-                                    scrollInfoVisible = false
+                                    local.scrollInfoVisible = false
                                 }
                             }
                         },
-                        scrubLines = scrubLines,
+                        scrubLines = local.scrubLines,
                         progress = railProgress,
                         modifier = Modifier
                             .align(Alignment.TopEnd)
@@ -905,13 +891,13 @@ fun CollectionScreen(
         // 多选底栏：浮在网格上（与相册页 / 回收站的 align(BottomCenter) 一致），
         // 整条随多选滑入、取消多选时滑出，未勾选时不出现。
         androidx.compose.animation.AnimatedVisibility(
-            visible = entries.isNotEmpty() && selectionMode && selected.isNotEmpty(),
+            visible = entries.isNotEmpty() && local.selectionMode && local.selected.isNotEmpty(),
             enter = androidx.compose.animation.slideInVertically(initialOffsetY = { it }),
             exit = androidx.compose.animation.slideOutVertically(targetOffsetY = { it }),
             modifier = Modifier.align(Alignment.BottomCenter)
         ) {
             com.tabula.v3.ui.components.BatchActionBar {
-                actions(selected)
+                actions(local.selected)
             }
         }
     }

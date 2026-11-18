@@ -2221,11 +2221,8 @@ fun TabulaApp(
             quarantineCount = nasVm.quarantineCount,
             onOpenQuarantine = { currentScreen = AppScreen.QUARANTINE },
             duplicateReleasableBytes = duplicatePlanBytes,
-            // r598：Top 20 大文件字节（进页现算，纯内存排序）
-            topLargeFilesBytes = com.tabula.v3.ui.screens.topLargeFiles(
-                mediaForAlbums
-            ).sumOf { it.size },
-            onOpenTopLargeFiles = { currentScreen = AppScreen.TOP_LARGE_FILES },
+            // r610：Top 20 大文件的两个参数从统计页签名上删了（传进去也从未渲染，见 StatisticsScreen 注释），
+            // 最大文件入口仍在图库页 → 最大文件预览里，这里不再重复算一次排序。
             duplicatePlanCount = duplicatePlanCount,
             duplicateComputing = duplicateComputing
         )

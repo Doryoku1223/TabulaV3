@@ -1,5 +1,62 @@
 # 两清（LiangQing）交接文档
 
+## ✅ r610（2026-11-18 16:20）：统计卡 186 → **74**、四清单页 185 → **177**
+
+用户：「请继续」。本轮打的是 r609 列的前两名。
+
+### 1. `StorageOpportunityCard` 186 → **74**
+
+奇怪的地方：它只有 15 个参数、77 行、0 个 remember 却顶到 186。压力全在**内联的标题行树**
+（标题 + 估算 chip + 大数字 + 右侧口径注，四个 Color + 两个 Long 同时存活）。
+标题行整块抽成 `StorageOpportunityHeader`（145），卡本体只剩四块拼接。
+
+**顺手删了三条死参数**：
+
+- `topLargeFilesBytes` / `onOpenTopLargeFiles`：r598 接进统计页后只被转给这张卡，而这张卡
+  **从未往下透传给 `OpportunityRowsContent`**，所以那一行「最大 20 张照片」其实从未渲染过。
+  两份签名 + `MainActivity` 调用点都删了（进页不再白算一次 Top-20 排序）。`OpportunityRowsContent`
+  自己的两个参数没动（它内部有 `if (topLargeFilesBytes > 0L)` 的展示逻辑，要不要接回去是产品决定）。
+- `cardColor`：卡里根本没用（玻璃底走 `glassCardSurface`），之前靠 `@Suppress("UnusedParameter")` 遮着；
+  这次删掉参数，suppress 一并撤掉。
+
+### 2. `CollectionScreen` 185 → **177**
+
+13 个 `var x by remember` 收进 `CollectionLocalState`（新文件、`@Stable`、字段`by mutableStateOf`），
+口径同 r605 的 DeckLocalState / AlbumLocalState；`contentCoords` 也一起收进去了。
+
+| 方法 | 前 | 后 |
+|---|---|---|
+| `StatisticsScreenKt.StorageOpportunityCard` | 186 | **74** |
+| `CollectionScreenKt.CollectionScreen` | 185 | **177** |
+| 全 App 自研代码最高 | 186 | **183**（`MainActivityKt.TabulaApp`） |
+
+### 脚本改名的两个新坑（比前几轮更隐蔽）
+
+1. **`'' in '(,'` 在 Python 里是 True**。判「这个是命名实参标签吗」时写 `prev in '(,'`，当标识符在**行首**
+   （prev 为空串）时会误判成标签而跳过 —— 表现为 `scrollInfoVisible = true`、`selected = emptySet()` 这类
+   行首赋值没被改名，编译报 Unresolved reference。正确写法：`prev in ('(', ',')`（元组）。
+2. **「把误改的标签修回来」的 regex 不要贪**：`local\.(\w+) = local\.\1` 这种模式会把**真正的赋值**
+   `local.selected = local.selected - id` 也改回 `selected = ...`，又打破一轮。教训：行首 `x = ...` 天生歧义
+   （既可能是赋值也可能是标签），别用文本规则猜，**靠编译器报错逐条收**（`Only expressions are allowed` /
+   `Unresolved reference` 两种报错能把两类错误全暴露出来）。
+
+### 源码守卫跟着更新（判据未放宽）
+
+- `BrowseStateMemoryTest`：同时认 `LaunchedEffect(...)` 和 `LaunchedEffect(local....)`、`sort.name` 和 `local.sort.name`；
+  **新增**一条：`CollectionLocalState.kt` 里必须真的有 `var mode/columns/groupPeriod/sort by `（防止只改文本不真搬状态）。
+- `BackdropSampleOriginTest`：`backdropCoordinates = (local.)?contentCoords`、`onCoordinates = { (local.)?contentCoords = it }`。
+
+### 验收
+
+- **GATE 全绿**：`testDebugUnitTest`（1243 / 0 failed / 8 skipped）+ `detekt`（0 findings）+ `lintDebug`。
+- **模拟器实测（emulator-5554，0.56.08）**：设置 → 综合统计 → 存储统计；点「立即扫描」后
+  「可释放空间」卡正常：标题+估算 chip+大数字 923 KB+右侧口径注+三行明细（回收站 144 KB / 重复 ¥779 KB / 视频 234.4 MB）
+  排版与改造前一致；`FATAL EXCEPTION` = 0。
+- 出货 **456 / 0.56.08-liangqing**，md5 `378e13ddb0f4d12f2f84c96f64fa524a`，bytes 126,076,442。
+- 未验证：四清单页（NAS 四清单/隔离区）的交互未逐项点过（代码只是状态搬家，编译期已卡住所有引用）。
+
+---
+
 ## ✅ r609（2026-11-18 15:20）：牌堆页与相册页参数收容，194 → **162** / 189 → **171**
 
 用户：「请继续」。一轮里拿掉 r608 列的前两个热点。

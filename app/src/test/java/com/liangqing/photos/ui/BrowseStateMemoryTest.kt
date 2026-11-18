@@ -32,9 +32,19 @@ class BrowseStateMemoryTest {
         val c = collection()
         assertTrue("进页要读上次排序",
             c.contains("CollectionSort.entries.firstOrNull { it.name == browsePrefs.browseSort }"))
+        // r610：四态收进 CollectionLocalState 后写作 local.xxx；两种写法都认，判据不变。
         assertTrue("写回的 LaunchedEffect 键必须含 sort",
-            c.contains("LaunchedEffect(mode, columns, groupPeriod, sort)"))
-        assertTrue("写回时要落 browseSort", c.contains("browsePrefs.browseSort = sort.name"))
+            c.contains("LaunchedEffect(mode, columns, groupPeriod, sort)") ||
+                c.contains("LaunchedEffect(local.mode, local.columns, local.groupPeriod, local.sort)"))
+        assertTrue("写回时要落 browseSort",
+            c.contains("browsePrefs.browseSort = sort.name") ||
+                c.contains("browsePrefs.browseSort = local.sort.name"))
+        // r610：四个状态必须真的落在容器里，不能只改文本。
+        val state = source("com/liangqing/photos/ui/CollectionLocalState.kt")
+        listOf("mode", "columns", "groupPeriod", "sort").forEach { name ->
+            assertTrue("CollectionLocalState 必须真的记住 $name",
+                state.contains("var $name by "))
+        }
     }
 
     @Test
