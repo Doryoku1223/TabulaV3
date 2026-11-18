@@ -14,6 +14,11 @@
 - **圆角口径**：分组卡 20dp、内嵌小卡 16dp、列表行卡 16dp；按钮 14/16dp、图标底块 8/10/12dp、进度条 2/4dp、胶囊 999dp **不参与统一**。`SectionHeader(title, textColor, trailingText)` 已拆到 `SettingsSectionHeader.kt`（`trailingText` 与标题同基线，右侧弱化说明用）。
 - ⚠️ `SettingsScreenKt` dex 已到 **235**（余量 20）：再往该文件加行前先拆文件，别把红线顶穿。
 
+## 文档页与教程页（r602，硬性）
+- **文档类三页（关于 / 支持 / 隐私政策）只走 `LqDocPage` + `lqDocBodyStyle()` / `lqDocHeadingStyle()`**：左右 20dp、正文 15sp·行高 24sp、小标题 17sp SemiBold、章节 20dp、段落 14dp。护栏 `LqDocPageConsistencyTest` 断言三页不许再直接写 `bodyMedium` / `titleMedium`。**容器传 `Color.Transparent`**（否则盖掉 `lqScreenBackground` 渐变）。
+- 教程页有 **页码 N/4 + 底部「下一步」/末页「开始使用」**，与手势滑动共用 `pagerState`；别再退回「只有四个点 + 一行小字」。
+- 统计页密度已对齐设置页（板块 20dp、相册行 ≈56dp）；`OpportunityRow` 带 hint 副行，竖 padding 保持 8dp 不要压。
+
 ## 设置页（r595 IA / r596 逐行搜索，硬性）
 - **分组口径＝「你在改什么」，不按模块切**。现行 6 组：外观与显示 / 整理与手势 / 搜索与索引 / 备份与提醒 / 数据与存储 / 关于与帮助，单组 ≤7 行。
 - **「实验室」已解散**（`LabScreen` + `AppScreen.LAB` 都删）：液态玻璃 → 外观与显示（行内 `badge="实验"`）；标签收纳 → `TagOrganizeScreen`（`AppScreen.TAG_ORGANIZE`）；模拟流体云 → 备份与提醒；桌面小组件 → 外观与显示。**别把「实验功能可能不稳定」整页免责话装回去**。快捷操作属「整理与手势」，不属显示设置。
