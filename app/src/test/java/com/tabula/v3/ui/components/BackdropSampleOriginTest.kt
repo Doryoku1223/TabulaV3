@@ -94,12 +94,13 @@ class BackdropSampleOriginTest {
         val album = source("com/tabula/v3/ui/screens/AlbumViewScreen.kt")
         assertTrue(
             "相册页（宫格/列表两处）必须把录制坐标传给 FilterDock",
-            Regex("backdropCoordinates = (listCoords|gridCoords)").findAll(album).count() >= 2
+            // r605：录制坐标收进 AlbumLocalState 后写作 local.gridCoords；两种写法都认，判据不变。
+            Regex("backdropCoordinates = (local\\.)?(listCoords|gridCoords)").findAll(album).count() >= 2
         )
         assertTrue(
             "相册页 recordBackdrop 必须回传 onCoordinates",
-            album.contains("onCoordinates = { listCoords = it }") &&
-                album.contains("onCoordinates = { gridCoords = it }")
+            album.contains("onCoordinates = { local.listCoords = it }") &&
+                album.contains("onCoordinates = { local.gridCoords = it }")
         )
         val collection = source("com/liangqing/photos/ui/CollectionScreen.kt")
         assertTrue(

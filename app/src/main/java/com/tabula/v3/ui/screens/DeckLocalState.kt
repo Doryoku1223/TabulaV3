@@ -1,0 +1,65 @@
+package com.tabula.v3.ui.screens
+
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.tabula.v3.data.model.ImageFile
+import com.tabula.v3.data.repository.AlbumCleanupBatch
+import com.tabula.v3.ui.components.ViewerState
+import kotlinx.coroutines.Job
+
+/**
+ * r605：DeckScreen 的本地 UI 状态。
+ *
+ * 为什么打包：每写一个 `var x by remember { mutableStateOf(...) }`，函数里就多一个
+ * `MutableState` 局部值 + 一个 setter，约合两个 dex 寄存器。DeckScreen 原来有 48 个，
+ * 把寄存器顶到 226（ART 上限 255，超了直接 VerifyError）。收进一个 `@Stable` 容器后，
+ * 函数作用域里只剩 `local` 一个引用。
+ *
+ * 依赖外部初值的几个（favoriteIds / cleanupScope / albumCleanupDisplayMode /
+ * lastRecommendModeRefreshKey / hasEverEnteredAlbumMode / lastScope）仍留在函数里，
+ * 它们的初始值来自 preferences 与参数，塞进无参构造反而绕。
+ */
+@Stable
+internal class DeckLocalState {
+    var currentBatch by mutableStateOf<List<ImageFile>>(emptyList())
+    var currentIndex by mutableIntStateOf(0)
+    var markedCount by mutableIntStateOf(0)
+    var deckState by mutableStateOf(DeckState.BROWSING)
+    var viewerState by mutableStateOf<ViewerState?>(null)
+    var showCreateAlbumDialog by mutableStateOf(false)
+    var showUndoSnackbar by mutableStateOf(false)
+    var undoMessage by mutableStateOf("")
+    var undoSequence by mutableIntStateOf(0)
+    var lastClassifiedImage by mutableStateOf<ImageFile?>(null)
+    var lastClassifiedIndex by mutableIntStateOf(-1)
+    var lastClassifyWasSwipe by mutableStateOf(false)
+    var lastDeletedImage by mutableStateOf<ImageFile?>(null)
+    var lastDeletedIndex by mutableIntStateOf(-1)
+    var isDeletePending by mutableStateOf(false)
+    var isClassifyMode by mutableStateOf(false)
+    var pendingClassifyImage by mutableStateOf<ImageFile?>(null)
+    var showAlbumSelectionSheet by mutableStateOf(false)
+    var needsInitialBatch by mutableStateOf(true)
+    var isLoadingNextBatch by mutableStateOf(false)
+    var showAlbumCleanupSheet by mutableStateOf(false)
+    var selectedCleanupAlbumIds by mutableStateOf(setOf<String>())
+    var analyzingAlbumId by mutableStateOf<String?>(null)
+    var analysisProgress by mutableFloatStateOf(0f)
+    var currentCleanupBatch by mutableStateOf<AlbumCleanupBatch?>(null)
+    var albumCleanupTotalGroups by mutableIntStateOf(0)
+    var albumCleanupRemainingGroups by mutableIntStateOf(0)
+    var albumCleanupTotalImages by mutableIntStateOf(0)
+    var albumCleanupRemainingImages by mutableIntStateOf(0)
+    var isNasCleanupMode by mutableStateOf(false)
+    var selectedNasKinds by mutableStateOf(setOf<com.liangqing.photos.deck.DeckListKind>())
+    var nasDeckItems by mutableStateOf<List<com.liangqing.photos.deck.DeckMedia>>(emptyList())
+    var nasDeckIndex by mutableIntStateOf(0)
+    var currentAnalysisJob by mutableStateOf<Job?>(null)
+    var preloadedNextBatch by mutableStateOf<AlbumCleanupBatch?>(null)
+    var isPreloadingNextBatch by mutableStateOf(false)
+    var lastSavedIndex by mutableIntStateOf(-1)
+}

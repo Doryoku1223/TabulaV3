@@ -92,7 +92,7 @@ import kotlinx.coroutines.launch
 /**
  * Deck 屏幕状态
  */
-private enum class DeckState {
+internal enum class DeckState {
     BROWSING,     // 浏览中
     COMPLETED,    // 一组完成
     EMPTY         // 无图片
@@ -197,19 +197,22 @@ fun DeckScreen(
     val latestReloadAlbums by androidx.compose.runtime.rememberUpdatedState(onReloadAlbums)
 
     val appPreferences = rememberAppPreferences()
+    // r605：42 个本地 UI 状态收进一个 @Stable 容器——
+    // `var x by remember` 每个都要占「值 + setter」两个寄存器，48 个就是近百个。
+    val local = remember { DeckLocalState() }
     val imageLoader = remember(context) { CoilSetup.getImageLoader(context) }
     
     // 背景颜色 - 纯白/纯黑，液态玻璃效果只在卡片上
     val backgroundColor = LqColor.background(isDarkTheme)
 
     // ========== 批次状态 ==========
-    var currentBatch by remember { mutableStateOf<List<ImageFile>>(emptyList()) }
-    var currentIndex by remember { mutableIntStateOf(0) }
-    var markedCount by remember { mutableIntStateOf(0) }
-    var deckState by remember { mutableStateOf(DeckState.BROWSING) }
+
+
+
+
 
     // ========== 查看器状态 ==========
-    var viewerState by remember { mutableStateOf<ViewerState?>(null) }
+
 
     // r591（用户报障「牌堆的照片、视频打开没有分享/收藏」）：牌堆查看器此前只有信息胶囊。
     // 收藏键与图集查看器同一口径（MediaStore _ID 的字符串），分享走同一个 ShareIntents。
@@ -217,50 +220,50 @@ fun DeckScreen(
     val shareViewer = com.tabula.v3.ui.components.rememberShareLauncher()
 
     // ========== 相册归类状态 ==========
-    var showCreateAlbumDialog by remember { mutableStateOf(false) }
-    var showUndoSnackbar by remember { mutableStateOf(false) }
-    var undoMessage by remember { mutableStateOf("") }
+
+
+
     // 每次显示撤销条都递增，交给 UndoSnackbar 当计时 key：连续两次操作各自重新计 3 秒。
-    var undoSequence by remember { mutableIntStateOf(0) }
+
     
     // 撤销所需的状态：记住最后一次归档操作的图片和位置
-    var lastClassifiedImage by remember { mutableStateOf<ImageFile?>(null) }
-    var lastClassifiedIndex by remember { mutableIntStateOf(-1) }
-    var lastClassifyWasSwipe by remember { mutableStateOf(false) }  // 是否是下滑归类
+
+
+
     
     // ========== 删除撤销状态 ==========
     // 记住最后一次删除（上滑移入回收站）操作的图片和位置
-    var lastDeletedImage by remember { mutableStateOf<ImageFile?>(null) }
-    var lastDeletedIndex by remember { mutableIntStateOf(-1) }
-    var isDeletePending by remember { mutableStateOf(false) }  // 是否有待确认的删除操作
+
+
+
     
     // 下滑归类模式状态（用于隐藏底部切换按钮）
-    var isClassifyMode by remember { mutableStateOf(false) }
+
     
     // 等待归档的图片（用于新建图集时自动归档）
-    var pendingClassifyImage by remember { mutableStateOf<ImageFile?>(null) }
+
     
     // ========== LIST_POPUP 模式：图集选择弹层状态 ==========
-    var showAlbumSelectionSheet by remember { mutableStateOf(false) }
+
 
     // 用于异步初始化批次
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    var needsInitialBatch by remember { mutableStateOf(true) }
+
     
     // ========== 快捷操作按钮状态 ==========
     val safeArea = rememberSafeArea()
     
     // 加载下一组的状态（用于显示加载指示器）
-    var isLoadingNextBatch by remember { mutableStateOf(false) }
+
     
     // ========== 图集清理模式状态 ==========
-    var showAlbumCleanupSheet by remember { mutableStateOf(false) }
+
 
     /**
      * 「整理范围」里勾选的图集，可多选。整理一批图集不该一次一个来回：
      * 勾几个就按勾中的合并成一个批次。
      */
-    var selectedCleanupAlbumIds by remember { mutableStateOf(setOf<String>()) }
+
 
     /**
      * 整理范围（时间 / 类型）。
@@ -301,13 +304,13 @@ fun DeckScreen(
     // 图集界面只认照片：Album 里存的是照片表的 MediaStore id，而视频表同号会有另一个 id，
     // 用混池建 `id -> ImageFile` 映射时同号视频会把同号照片顶掉，封面与数量都会算错。
     val albumPool = remember(allImages) { allImages.filterNot { it.isVideo } }
-    var analyzingAlbumId by remember { mutableStateOf<String?>(null) }
-    var analysisProgress by remember { mutableFloatStateOf(0f) }
-    var currentCleanupBatch by remember { mutableStateOf<AlbumCleanupBatch?>(null) }
-    var albumCleanupTotalGroups by remember { mutableIntStateOf(0) }
-    var albumCleanupRemainingGroups by remember { mutableIntStateOf(0) }
-    var albumCleanupTotalImages by remember { mutableIntStateOf(0) }
-    var albumCleanupRemainingImages by remember { mutableIntStateOf(0) }
+
+
+
+
+
+
+
     var albumCleanupDisplayMode by remember { mutableStateOf(appPreferences.albumCleanupDisplayMode) }
 
     // r222 收尾：月份专清的单选通路（selectedCleanupMonth/isMonthCleanupMode/startMonthCleanup）
@@ -315,10 +318,10 @@ fun DeckScreen(
 
     // ========== NAS 清单整理模式 ==========
     // 与本机整理共用同一个牌堆：先手机（本机批次照常），再 NAS（四个清单按来源分派处置）。
-    var isNasCleanupMode by remember { mutableStateOf(false) }
-    var selectedNasKinds by remember { mutableStateOf(setOf<com.liangqing.photos.deck.DeckListKind>()) }
-    var nasDeckItems by remember { mutableStateOf<List<com.liangqing.photos.deck.DeckMedia>>(emptyList()) }
-    var nasDeckIndex by remember { mutableIntStateOf(0) }
+
+
+
+
     // 与 NAS 同步页共用同一个 ViewModel（同一个 Application 作用域），扫描结论不会因为翻页而丢。
     val nasViewModel: com.liangqing.photos.app.NasSyncViewModel = androidx.lifecycle.viewmodel.compose.viewModel(
         factory = androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory(
@@ -373,8 +376,8 @@ fun DeckScreen(
     }
 
     // 隔离区条数要现读 NAS 才准，只在**真的打开图库或整理范围**时才读 —— 不能让每次冷启动都打一串请求。
-    androidx.compose.runtime.LaunchedEffect(isAlbumMode, showAlbumCleanupSheet, nasViewModel.nasEnabled) {
-        if (isAlbumMode || showAlbumCleanupSheet) nasViewModel.refreshQuarantineCount()
+    androidx.compose.runtime.LaunchedEffect(isAlbumMode, local.showAlbumCleanupSheet, nasViewModel.nasEnabled) {
+        if (isAlbumMode || local.showAlbumCleanupSheet) nasViewModel.refreshQuarantineCount()
     }
 
     // r481（真缺口）：隔离区任何变更（还原/删除/搬入的收尾都会 QuarantineListCache.invalidate）
@@ -398,10 +401,10 @@ fun DeckScreen(
     // refreshQuarantineCount 自带 job 防重入 + QuarantineListCache 30s 缓存，频繁 RESUME
     // 也不会连打网络；隔离区页动作后缓存已被 invalidate，回到图库必然真扫。
     val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
-    androidx.compose.runtime.DisposableEffect(lifecycleOwner, isAlbumMode, showAlbumCleanupSheet) {
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner, isAlbumMode, local.showAlbumCleanupSheet) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME &&
-                (isAlbumMode || showAlbumCleanupSheet)
+                (isAlbumMode || local.showAlbumCleanupSheet)
             ) {
                 nasViewModel.refreshQuarantineCount()
                 // r481：四瓦片里另外三行（NAS 独有/手机独有/大小不同）的计数与封面来自
@@ -426,27 +429,27 @@ fun DeckScreen(
     }
     
     // 当前分析任务（用于取消快速切换时的旧任务）
-    var currentAnalysisJob by remember { mutableStateOf<Job?>(null) }
+
     
     // 预加载的下一批（用于组切换时无缝衔接）
-    var preloadedNextBatch by remember { mutableStateOf<AlbumCleanupBatch?>(null) }
-    var isPreloadingNextBatch by remember { mutableStateOf(false) }
+
+
     
     // 断点续传：保存当前位置（防抖处理，避免频繁写入）
-    var lastSavedIndex by remember { mutableIntStateOf(-1) }
+
     CleanupCheckpointEffects(
-        currentIndex = currentIndex,
+        currentIndex = local.currentIndex,
         isAlbumCleanupMode = isAlbumCleanupMode,
-        currentCleanupBatch = currentCleanupBatch,
+        currentCleanupBatch = local.currentCleanupBatch,
         albumCleanupEngine = albumCleanupEngine,
-        lastSavedIndex = lastSavedIndex,
-        onSavedIndex = { lastSavedIndex = it }
+        lastSavedIndex = local.lastSavedIndex,
+        onSavedIndex = { local.lastSavedIndex = it }
     )
     
     // 监听批次剩余数量变化，通知流体云
-    androidx.compose.runtime.LaunchedEffect(currentBatch, currentIndex, deckState) {
-        val remaining = if (deckState == DeckState.BROWSING && currentBatch.isNotEmpty()) {
-            (currentBatch.size - currentIndex - 1).coerceAtLeast(0)
+    androidx.compose.runtime.LaunchedEffect(local.currentBatch, local.currentIndex, local.deckState) {
+        val remaining = if (local.deckState == DeckState.BROWSING && local.currentBatch.isNotEmpty()) {
+            (local.currentBatch.size - local.currentIndex - 1).coerceAtLeast(0)
         } else {
             0
         }
@@ -455,10 +458,10 @@ fun DeckScreen(
     
     // 图集清理模式：预加载下一批（当剩余 ≤3 张时开始预加载）
     // 只预加载下一批的前 3 张图片，避免内存压力
-    androidx.compose.runtime.LaunchedEffect(currentBatch, currentIndex, isAlbumCleanupMode, preloadedNextBatch, currentCleanupBatch) {
+    androidx.compose.runtime.LaunchedEffect(local.currentBatch, local.currentIndex, isAlbumCleanupMode, local.preloadedNextBatch, local.currentCleanupBatch) {
         if (!isAlbumCleanupMode || albumCleanupEngine == null) return@LaunchedEffect
-        if (isPreloadingNextBatch || preloadedNextBatch != null) return@LaunchedEffect
-        if (currentCleanupBatch == null) return@LaunchedEffect
+        if (local.isPreloadingNextBatch || local.preloadedNextBatch != null) return@LaunchedEffect
+        if (local.currentCleanupBatch == null) return@LaunchedEffect
 
         // 获取当前清理的 ID 和图片列表
         // （r222 之后的月份整理走范围虚拟图集，同样从 selectedCleanupAlbum 进来）
@@ -475,17 +478,17 @@ fun DeckScreen(
         
         if (cleanupImages.isEmpty()) return@LaunchedEffect
         
-        val remaining = (currentBatch.size - currentIndex - 1).coerceAtLeast(0)
+        val remaining = (local.currentBatch.size - local.currentIndex - 1).coerceAtLeast(0)
         // 【性能优化】更积极的预加载：从 ≤3 改成 ≤5，给预加载更多时间完成
         if (remaining <= 5) {
             // 开始预加载下一批
-            isPreloadingNextBatch = true
+            local.isPreloadingNextBatch = true
             
             // 预取下一批数据，排除当前正在处理的组（避免重复）
-            val currentGroupIds = currentCleanupBatch?.groupIds ?: emptyList()
+            val currentGroupIds = local.currentCleanupBatch?.groupIds ?: emptyList()
             val nextBatch = albumCleanupEngine.getNextBatch(cleanupId, cleanupImages, currentGroupIds)
             if (nextBatch != null) {
-                preloadedNextBatch = nextBatch
+                local.preloadedNextBatch = nextBatch
                 
                 // 只预加载前 3 张图片，使用低优先级
                 nextBatch.images.take(3).forEach { image ->
@@ -498,14 +501,14 @@ fun DeckScreen(
                 }
             }
             
-            isPreloadingNextBatch = false
+            local.isPreloadingNextBatch = false
         }
     }
 
     // 图集清理模式恢复：当从设置返回时，状态已保持但批次数据需要重新加载
     androidx.compose.runtime.LaunchedEffect(isAlbumCleanupMode, selectedCleanupAlbum, allImages, allImagesForCleanup, cleanupScope, isLoading) {
         // 如果处于清理模式，但批次数据为空（组件重建后丢失），需要恢复
-        if (isAlbumCleanupMode && currentCleanupBatch == null &&
+        if (isAlbumCleanupMode && local.currentCleanupBatch == null &&
             !isLoading && albumCleanupEngine != null) {
 
             val cleanupId: String
@@ -536,39 +539,39 @@ fun DeckScreen(
             val checkpointResult = albumCleanupEngine.getCheckpointBatch(cleanupId, cleanupImages)
             if (checkpointResult != null) {
                 val (batch, savedIndex) = checkpointResult
-                currentCleanupBatch = batch
-                currentBatch = batch.images
-                currentIndex = savedIndex
-                lastSavedIndex = savedIndex
-                markedCount = 0
-                deckState = DeckState.BROWSING
-                needsInitialBatch = false
+                local.currentCleanupBatch = batch
+                local.currentBatch = batch.images
+                local.currentIndex = savedIndex
+                local.lastSavedIndex = savedIndex
+                local.markedCount = 0
+                local.deckState = DeckState.BROWSING
+                local.needsInitialBatch = false
                 
-                albumCleanupTotalGroups = albumCleanupEngine.getTotalGroups(cleanupId)
-                albumCleanupRemainingGroups = albumCleanupEngine.getRemainingGroups(cleanupId)
-                albumCleanupTotalImages = albumCleanupEngine.getTotalImages(cleanupId)
-                albumCleanupRemainingImages = albumCleanupEngine.getRemainingImages(cleanupId)
+                local.albumCleanupTotalGroups = albumCleanupEngine.getTotalGroups(cleanupId)
+                local.albumCleanupRemainingGroups = albumCleanupEngine.getRemainingGroups(cleanupId)
+                local.albumCleanupTotalImages = albumCleanupEngine.getTotalImages(cleanupId)
+                local.albumCleanupRemainingImages = albumCleanupEngine.getRemainingImages(cleanupId)
                 
                 android.util.Log.d("DeckScreen", "Restored from checkpoint: index=$savedIndex")
             } else {
                 // 没有断点，获取下一批
                 val batch = albumCleanupEngine.getNextBatch(cleanupId, cleanupImages)
                 if (batch != null) {
-                    currentCleanupBatch = batch
-                    currentBatch = batch.images
-                    currentIndex = 0
-                    lastSavedIndex = -1
-                    markedCount = 0
-                    deckState = DeckState.BROWSING
-                    needsInitialBatch = false
+                    local.currentCleanupBatch = batch
+                    local.currentBatch = batch.images
+                    local.currentIndex = 0
+                    local.lastSavedIndex = -1
+                    local.markedCount = 0
+                    local.deckState = DeckState.BROWSING
+                    local.needsInitialBatch = false
                     
-                    albumCleanupTotalGroups = albumCleanupEngine.getTotalGroups(cleanupId)
-                    albumCleanupRemainingGroups = albumCleanupEngine.getRemainingGroups(cleanupId)
-                    albumCleanupTotalImages = albumCleanupEngine.getTotalImages(cleanupId)
-                    albumCleanupRemainingImages = albumCleanupEngine.getRemainingImages(cleanupId)
+                    local.albumCleanupTotalGroups = albumCleanupEngine.getTotalGroups(cleanupId)
+                    local.albumCleanupRemainingGroups = albumCleanupEngine.getRemainingGroups(cleanupId)
+                    local.albumCleanupTotalImages = albumCleanupEngine.getTotalImages(cleanupId)
+                    local.albumCleanupRemainingImages = albumCleanupEngine.getRemainingImages(cleanupId)
                 } else {
                     // 清理完成
-                    deckState = DeckState.COMPLETED
+                    local.deckState = DeckState.COMPLETED
                     latestRefreshAlbumCleanupInfos()
                 }
             }
@@ -576,34 +579,34 @@ fun DeckScreen(
     }
 
     // 异步初始化批次
-    androidx.compose.runtime.LaunchedEffect(deckPool, isLoading, needsInitialBatch) {
-        android.util.Log.d("DeckScreen", "LaunchedEffect: deckPool.size=${deckPool.size}, isLoading=$isLoading, needsInitialBatch=$needsInitialBatch, currentBatch.isEmpty=${currentBatch.isEmpty()}")
+    androidx.compose.runtime.LaunchedEffect(deckPool, isLoading, local.needsInitialBatch) {
+        android.util.Log.d("DeckScreen", "LaunchedEffect: deckPool.size=${deckPool.size}, isLoading=$isLoading, needsInitialBatch=${local.needsInitialBatch}, currentBatch.isEmpty=${local.currentBatch.isEmpty()}")
         // 图集清理模式下跳过全局批次初始化
         if (isAlbumCleanupMode) return@LaunchedEffect
-        if (currentBatch.isEmpty() && deckPool.isNotEmpty() && !isLoading && needsInitialBatch) {
+        if (local.currentBatch.isEmpty() && deckPool.isNotEmpty() && !isLoading && local.needsInitialBatch) {
             android.util.Log.d("DeckScreen", "Starting batch fetch...")
             try {
                 val newBatch = latestGetRecommendedBatch(deckPool, batchSize)
                 android.util.Log.d("DeckScreen", "Got batch: size=${newBatch.size}")
                 
                 // 只有成功获取后才设置 needsInitialBatch = false
-                needsInitialBatch = false
+                local.needsInitialBatch = false
                 
                 if (newBatch.isNotEmpty()) {
-                    currentBatch = newBatch
-                    currentIndex = 0
-                    markedCount = 0
-                    deckState = DeckState.BROWSING
+                    local.currentBatch = newBatch
+                    local.currentIndex = 0
+                    local.markedCount = 0
+                    local.deckState = DeckState.BROWSING
                 } else {
                     // 如果推荐结果为空（例如都在冷却中），直接显示完成状态
-                    deckState = DeckState.COMPLETED
+                    local.deckState = DeckState.COMPLETED
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 // 协程被取消（例如组件重新创建），不做处理，让下次LaunchedEffect重试
                 android.util.Log.d("DeckScreen", "Batch fetch cancelled, will retry")
             } catch (e: Exception) {
                 android.util.Log.e("DeckScreen", "Error fetching batch", e)
-                needsInitialBatch = false  // 出错时也设置，避免无限重试
+                local.needsInitialBatch = false  // 出错时也设置，避免无限重试
             }
         }
     }
@@ -634,7 +637,7 @@ fun DeckScreen(
         android.util.Log.d("DeckScreen", "Recommend mode changed, refreshing batch...")
         
         // 显示加载状态，避免切换时的视觉闪烁
-        isLoadingNextBatch = true
+        local.isLoadingNextBatch = true
         
         try {
             // 将当前批次中未浏览的照片从冷却池中移除
@@ -644,8 +647,8 @@ fun DeckScreen(
             // currentIndex 是当前正在看的照片索引：
             // - 索引 0 到 currentIndex 的照片用户已经看过，保留在冷却池
             // - 索引 currentIndex+1 及之后的照片用户还没看，从冷却池移除
-            if (currentBatch.isNotEmpty() && currentIndex < currentBatch.size) {
-                val unviewedImages = currentBatch.drop(currentIndex + 1)
+            if (local.currentBatch.isNotEmpty() && local.currentIndex < local.currentBatch.size) {
+                val unviewedImages = local.currentBatch.drop(local.currentIndex + 1)
                 if (unviewedImages.isNotEmpty()) {
                     val unviewedIds = unviewedImages.map { it.key }
                     android.util.Log.d("DeckScreen", "Removing ${unviewedIds.size} unviewed images from cooldown")
@@ -659,14 +662,14 @@ fun DeckScreen(
             // 获取新的批次
             val newBatch = latestGetRecommendedBatch(deckPool, batchSize)
             if (newBatch.isNotEmpty()) {
-                currentBatch = newBatch
-                currentIndex = 0
-                markedCount = 0
-                deckState = DeckState.BROWSING
+                local.currentBatch = newBatch
+                local.currentIndex = 0
+                local.markedCount = 0
+                local.deckState = DeckState.BROWSING
                 android.util.Log.d("DeckScreen", "Got new batch after mode change: size=${newBatch.size}")
             } else {
                 // 如果推荐结果为空（例如都在冷却中），显示完成状态
-                deckState = DeckState.COMPLETED
+                local.deckState = DeckState.COMPLETED
             }
         } catch (e: kotlinx.coroutines.CancellationException) {
             // 协程被取消（例如用户快速切换页面），不做处理
@@ -676,28 +679,28 @@ fun DeckScreen(
             android.util.Log.e("DeckScreen", "Error fetching batch after mode change", e)
             // 出错时保持当前批次，不影响用户体验
         } finally {
-            isLoadingNextBatch = false
+            local.isLoadingNextBatch = false
         }
     }
 
     // 开始新一组
     fun startNewBatch() {
-        if (isLoadingNextBatch) return  // 防止重复点击
+        if (local.isLoadingNextBatch) return  // 防止重复点击
         
         scope.launch {
-            isLoadingNextBatch = true
+            local.isLoadingNextBatch = true
             try {
                 val newBatch = latestGetRecommendedBatch(deckPool, batchSize)
                 if (newBatch.isNotEmpty()) {
-                    currentBatch = newBatch
-                    currentIndex = 0
-                    markedCount = 0
-                    deckState = DeckState.BROWSING
+                    local.currentBatch = newBatch
+                    local.currentIndex = 0
+                    local.markedCount = 0
+                    local.deckState = DeckState.BROWSING
                 } else {
-                    deckState = DeckState.COMPLETED
+                    local.deckState = DeckState.COMPLETED
                 }
             } finally {
-                isLoadingNextBatch = false
+                local.isLoadingNextBatch = false
             }
         }
     }
@@ -710,13 +713,13 @@ fun DeckScreen(
      * 注意：此函数必须在协程中调用
      */
     suspend fun handleCleanupBatchCompletion() {
-        if (albumCleanupEngine == null || currentCleanupBatch == null) {
-            deckState = DeckState.COMPLETED
+        if (albumCleanupEngine == null || local.currentCleanupBatch == null) {
+            local.deckState = DeckState.COMPLETED
             return
         }
         
         // 标记当前批次的所有组为已处理
-        albumCleanupEngine.markGroupsProcessed(currentCleanupBatch!!.groupIds)
+        albumCleanupEngine.markGroupsProcessed(local.currentCleanupBatch!!.groupIds)
         
         // 获取当前清理的 ID 和图片列表
         val cleanupId = selectedCleanupAlbum?.id
@@ -728,17 +731,17 @@ fun DeckScreen(
         cleanupId?.let { id ->
             albumCleanupEngine.clearCheckpoint(id)
         }
-        lastSavedIndex = -1
+        local.lastSavedIndex = -1
         
         // 更新剩余组数和照片数，获取下一批
         if (cleanupId != null) {
-            albumCleanupRemainingGroups = albumCleanupEngine.getRemainingGroups(cleanupId)
-            albumCleanupRemainingImages = albumCleanupEngine.getRemainingImages(cleanupId)
+            local.albumCleanupRemainingGroups = albumCleanupEngine.getRemainingGroups(cleanupId)
+            local.albumCleanupRemainingImages = albumCleanupEngine.getRemainingImages(cleanupId)
             
             // 优先使用预加载的批次
-            val nextBatch = if (preloadedNextBatch != null) {
-                val batch = preloadedNextBatch
-                preloadedNextBatch = null  // 清空预加载
+            val nextBatch = if (local.preloadedNextBatch != null) {
+                val batch = local.preloadedNextBatch
+                local.preloadedNextBatch = null  // 清空预加载
                 batch
             } else {
                 // 没有预加载，实时获取
@@ -746,27 +749,27 @@ fun DeckScreen(
             }
             
             if (nextBatch != null) {
-                currentCleanupBatch = nextBatch
-                currentBatch = nextBatch.images
-                currentIndex = 0
-                markedCount = 0
+                local.currentCleanupBatch = nextBatch
+                local.currentBatch = nextBatch.images
+                local.currentIndex = 0
+                local.markedCount = 0
             } else {
                 // 清理完成
-                deckState = DeckState.COMPLETED
+                local.deckState = DeckState.COMPLETED
                 latestRefreshAlbumCleanupInfos()
             }
         } else {
-            deckState = DeckState.COMPLETED
+            local.deckState = DeckState.COMPLETED
             latestRefreshAlbumCleanupInfos()
         }
     }
     
     // 图集/月份清理模式：开始下一组（图集模式可能切换到其他图集，月份模式只继续当前月份）
     fun startNextCleanupBatch() {
-        if (isLoadingNextBatch || albumCleanupEngine == null) return
+        if (local.isLoadingNextBatch || albumCleanupEngine == null) return
         
         scope.launch {
-            isLoadingNextBatch = true
+            local.isLoadingNextBatch = true
             try {
                 // 获取当前清理的 ID 和图片列表
                 val cleanupId: String
@@ -778,12 +781,12 @@ fun DeckScreen(
                     cleanupId = album.id
                     cleanupImages = resolveAlbumCleanupImages(album, cleanupPool)
                 } else {
-                    deckState = DeckState.COMPLETED
+                    local.deckState = DeckState.COMPLETED
                     return@launch
                 }
                 
                 if (cleanupImages.isEmpty()) {
-                    deckState = DeckState.COMPLETED
+                    local.deckState = DeckState.COMPLETED
                     return@launch
                 }
                 
@@ -792,18 +795,18 @@ fun DeckScreen(
                 if ((featureArgs.recommendMode ?: RecommendMode.RANDOM_WALK) != RecommendMode.SIMILAR) {
                     val ordered = orderForCleanupMode(cleanupImages, (featureArgs.recommendMode ?: RecommendMode.RANDOM_WALK), batchSize)
                     if (ordered.isEmpty()) {
-                        deckState = DeckState.COMPLETED
+                        local.deckState = DeckState.COMPLETED
                         return@launch
                     }
-                    currentCleanupBatch = AlbumCleanupBatch(
+                    local.currentCleanupBatch = AlbumCleanupBatch(
                         images = ordered,
                         groupIds = listOf("mode_${(featureArgs.recommendMode ?: RecommendMode.RANDOM_WALK).name}_$cleanupId"),
                         groupBoundaries = listOf(ordered.size)
                     )
-                    currentBatch = ordered
-                    currentIndex = 0
-                    markedCount = 0
-                    deckState = DeckState.BROWSING
+                    local.currentBatch = ordered
+                    local.currentIndex = 0
+                    local.markedCount = 0
+                    local.deckState = DeckState.BROWSING
                     return@launch
                 }
 
@@ -814,15 +817,15 @@ fun DeckScreen(
                     // 还有剩余组，继续当前清理目标
                     val nextBatch = albumCleanupEngine.getNextBatch(cleanupId, cleanupImages)
                     if (nextBatch != null) {
-                        currentCleanupBatch = nextBatch
-                        currentBatch = nextBatch.images
-                        currentIndex = 0
-                        markedCount = 0
-                        deckState = DeckState.BROWSING
+                        local.currentCleanupBatch = nextBatch
+                        local.currentBatch = nextBatch.images
+                        local.currentIndex = 0
+                        local.markedCount = 0
+                        local.deckState = DeckState.BROWSING
                         
                         // 更新统计信息
-                        albumCleanupRemainingGroups = albumCleanupEngine.getRemainingGroups(cleanupId)
-                        albumCleanupRemainingImages = albumCleanupEngine.getRemainingImages(cleanupId)
+                        local.albumCleanupRemainingGroups = albumCleanupEngine.getRemainingGroups(cleanupId)
+                        local.albumCleanupRemainingImages = albumCleanupEngine.getRemainingImages(cleanupId)
                         return@launch
                     }
                 }
@@ -837,7 +840,7 @@ fun DeckScreen(
                 
                 if (availableAlbums.isEmpty()) {
                     // 所有图集都已完成
-                    deckState = DeckState.COMPLETED
+                    local.deckState = DeckState.COMPLETED
                     return@launch
                 }
                 
@@ -848,7 +851,7 @@ fun DeckScreen(
                 // 切换到新图集
                 latestSelectedCleanupAlbumChange(nextAlbum)
                 albumCleanupEngine.exitCleanupMode()  // 先退出当前模式
-                preloadedNextBatch = null  // 清空旧图集的预加载数据
+                local.preloadedNextBatch = null  // 清空旧图集的预加载数据
                 
                 // 获取新图集的图片
                 val albumImages = resolveAlbumCleanupImages(nextAlbum, cleanupPool)
@@ -856,44 +859,44 @@ fun DeckScreen(
                 // 分析新图集（如果需要）
                 if (randomInfo.totalGroups < 0) {
                     // 需要分析
-                    analyzingAlbumId = nextAlbum.id
-                    analysisProgress = 0f
+                    local.analyzingAlbumId = nextAlbum.id
+                    local.analysisProgress = 0f
                     albumCleanupEngine.analyzeAlbum(nextAlbum, albumImages).collect { progress ->
-                        analysisProgress = progress
+                        local.analysisProgress = progress
                     }
-                    analyzingAlbumId = null
+                    local.analyzingAlbumId = null
                 }
                 
                 // 获取新批次
                 val nextBatch = albumCleanupEngine.getNextBatch(nextAlbum.id, albumImages)
                 if (nextBatch != null) {
-                    currentCleanupBatch = nextBatch
-                    currentBatch = nextBatch.images
-                    currentIndex = 0
-                    markedCount = 0
-                    deckState = DeckState.BROWSING
+                    local.currentCleanupBatch = nextBatch
+                    local.currentBatch = nextBatch.images
+                    local.currentIndex = 0
+                    local.markedCount = 0
+                    local.deckState = DeckState.BROWSING
                     
                     // 更新统计信息
-                    albumCleanupTotalGroups = albumCleanupEngine.getTotalGroups(nextAlbum.id)
-                    albumCleanupRemainingGroups = albumCleanupEngine.getRemainingGroups(nextAlbum.id)
-                    albumCleanupTotalImages = albumCleanupEngine.getTotalImages(nextAlbum.id)
-                    albumCleanupRemainingImages = albumCleanupEngine.getRemainingImages(nextAlbum.id)
+                    local.albumCleanupTotalGroups = albumCleanupEngine.getTotalGroups(nextAlbum.id)
+                    local.albumCleanupRemainingGroups = albumCleanupEngine.getRemainingGroups(nextAlbum.id)
+                    local.albumCleanupTotalImages = albumCleanupEngine.getTotalImages(nextAlbum.id)
+                    local.albumCleanupRemainingImages = albumCleanupEngine.getRemainingImages(nextAlbum.id)
                     
                     // 刷新图集清理信息
                     latestRefreshAlbumCleanupInfos()
                 } else {
                     // 获取失败，显示完成状态
-                    deckState = DeckState.COMPLETED
+                    local.deckState = DeckState.COMPLETED
                 }
             } finally {
-                isLoadingNextBatch = false
+                local.isLoadingNextBatch = false
             }
         }
     }
 
     // 处理返回键（关闭查看器）
-    BackHandler(enabled = viewerState != null) {
-        viewerState = null
+    BackHandler(enabled = local.viewerState != null) {
+        local.viewerState = null
     }
 
     // ========== 预渲染优化：图集界面滑动过渡动画 ==========
@@ -928,27 +931,27 @@ fun DeckScreen(
     ) {
         // 卡片上滑与查看器里上滑都走这里：提交待确认的删除、记撤销、移除、判断批次完成。
         fun removeFromViewer(image: ImageFile) {
-            if (isDeletePending) {
-                lastDeletedImage?.let { pendingImage -> onRemove(pendingImage) }
-                lastDeletedImage = null
-                lastDeletedIndex = -1
-                isDeletePending = false
+            if (local.isDeletePending) {
+                local.lastDeletedImage?.let { pendingImage -> onRemove(pendingImage) }
+                local.lastDeletedImage = null
+                local.lastDeletedIndex = -1
+                local.isDeletePending = false
             }
 
-            val imageIndex = currentBatch.indexOf(image)
-            lastDeletedImage = image
-            lastDeletedIndex = imageIndex
-            isDeletePending = true
+            val imageIndex = local.currentBatch.indexOf(image)
+            local.lastDeletedImage = image
+            local.lastDeletedIndex = imageIndex
+            local.isDeletePending = true
 
-            undoMessage = "已移入回收站"
-            showUndoSnackbar = true
-            undoSequence++
+            local.undoMessage = "已移入回收站"
+            local.showUndoSnackbar = true
+            local.undoSequence++
 
-            markedCount++
-            val newBatch = currentBatch.toMutableList().apply { remove(image) }
-            currentBatch = newBatch
-            if (currentIndex >= newBatch.size && newBatch.isNotEmpty()) {
-                currentIndex = newBatch.lastIndex
+            local.markedCount++
+            val newBatch = local.currentBatch.toMutableList().apply { remove(image) }
+            local.currentBatch = newBatch
+            if (local.currentIndex >= newBatch.size && newBatch.isNotEmpty()) {
+                local.currentIndex = newBatch.lastIndex
             } else if (newBatch.isEmpty()) {
                 if (displayArgs.enableSwipeHaptics) {
                     HapticFeedback.doubleTap(context)
@@ -956,7 +959,7 @@ fun DeckScreen(
                 if (isAlbumCleanupMode) {
                     scope.launch { handleCleanupBatchCompletion() }
                 } else {
-                    deckState = DeckState.COMPLETED
+                    local.deckState = DeckState.COMPLETED
                 }
             }
         }
@@ -965,12 +968,12 @@ fun DeckScreen(
         AnimatedContent(
             targetState = when {
                 // NAS 整理模式独占一屏：它与本机批次是两套数据，混在一个状态机里会让"完成"判断错乱。
-                isNasCleanupMode -> "nas"
+                local.isNasCleanupMode -> "nas"
                 isLoading -> "loading"
                 allImages.isEmpty() -> "empty"
                 deckPool.isEmpty() -> "scope_empty"
-                deckState == DeckState.COMPLETED -> "completed"
-                currentBatch.isEmpty() -> "loading" // 等待批次加载
+                local.deckState == DeckState.COMPLETED -> "completed"
+                local.currentBatch.isEmpty() -> "loading" // 等待批次加载
                 else -> "browsing"
             },
             transitionSpec = {
@@ -1014,12 +1017,12 @@ fun DeckScreen(
                     title = "这个范围里没有媒体",
                     hint = "换一个时间/类型，或在整理范围里选「全部」。",
                     actionLabel = "调整整理范围",
-                    onAction = { showAlbumCleanupSheet = true }
+                    onAction = { local.showAlbumCleanupSheet = true }
                 )
                 "completed" -> {
                     BatchCompletionScreen(
-                        totalReviewed = currentBatch.size,
-                        totalMarked = markedCount,
+                        totalReviewed = local.currentBatch.size,
+                        totalMarked = local.markedCount,
                         onContinue = { 
                             // 图集/月份清理模式使用专门的函数处理
                             if (isAlbumCleanupMode) {
@@ -1029,21 +1032,21 @@ fun DeckScreen(
                             }
                         },
                         onViewMarked = onNavigateToTrash,
-                        isLoading = isLoadingNextBatch
+                        isLoading = local.isLoadingNextBatch
                     )
                 }
                 "nas" -> {
                     com.liangqing.photos.ui.NasDeckScreen(
-                        items = nasDeckItems,
-                        index = nasDeckIndex,
+                        items = local.nasDeckItems,
+                        index = local.nasDeckIndex,
                         vm = nasViewModel,
-                        onIndexChange = { nasDeckIndex = it },
+                        onIndexChange = { local.nasDeckIndex = it },
                         onDismiss = {
-                            isNasCleanupMode = false
-                            nasDeckItems = emptyList()
-                            nasDeckIndex = 0
+                            local.isNasCleanupMode = false
+                            local.nasDeckItems = emptyList()
+                            local.nasDeckIndex = 0
                             // 回到「整理范围」，让用户能看到刷新后的清单数量。
-                            showAlbumCleanupSheet = true
+                            local.showAlbumCleanupSheet = true
                         },
                         // 与本机牌堆用同一个顶栏模式，观感一致。
                         topBarDisplayMode = topBarDisplayMode,
@@ -1054,49 +1057,49 @@ fun DeckScreen(
                 }
                 else -> {
                     // 浏览模式
-                    val currentImage = currentBatch.getOrNull(currentIndex)
+                    val currentImage = local.currentBatch.getOrNull(local.currentIndex)
 
                     
                     // 过滤掉隐藏的图集，用于下滑归类功能
                     DeckContent(
-                        images = currentBatch,
+                        images = local.currentBatch,
                         backdropLayer = deckCardBackdrop,
-                        currentIndex = currentIndex,
+                        currentIndex = local.currentIndex,
                         topBarDisplayMode = topBarDisplayMode,
                         videosLoading = videosLoading,
                         displayArgs = displayArgs,
                         albums = albumArgs.albums.filter { !it.isHidden },
                         onIndexChange = { newIndex ->
                             // 统一批次完成判断：索引超出范围或批次为空
-                            if (newIndex >= currentBatch.size || currentBatch.isEmpty()) {
+                            if (newIndex >= local.currentBatch.size || local.currentBatch.isEmpty()) {
                                 // 图集清理模式：使用共用函数处理批次完成
                                 if (isAlbumCleanupMode) {
                                     scope.launch { handleCleanupBatchCompletion() }
                                 } else {
                                     // 普通模式：进入完成页面
                                     // 不额外触发振动，CardStack 滑动时已触发过
-                                    deckState = DeckState.COMPLETED
+                                    local.deckState = DeckState.COMPLETED
                                 }
                             } else {
-                                if (newIndex > currentIndex) {
-                                    currentBatch.getOrNull(currentIndex)?.key?.let(onKeep)
+                                if (newIndex > local.currentIndex) {
+                                    local.currentBatch.getOrNull(local.currentIndex)?.key?.let(onKeep)
                                 }
                                 // 防止空列表时索引越界
-                                currentIndex = if (currentBatch.isEmpty()) {
+                                local.currentIndex = if (local.currentBatch.isEmpty()) {
                                     0
                                 } else {
-                                    newIndex.coerceIn(0, currentBatch.lastIndex)
+                                    newIndex.coerceIn(0, local.currentBatch.lastIndex)
                                 }
                             }
                         },
                         onRemove = { image -> removeFromViewer(image) },
                         onCardClick = { image, sourceRect ->
                             // 带上整批：查看器里要能左右翻页、上下处置。
-                            viewerState = ViewerState(
+                            local.viewerState = ViewerState(
                                 image = image,
                                 sourceRect = sourceRect,
-                                batch = currentBatch,
-                                index = currentBatch.indexOf(image).coerceAtLeast(0)
+                                batch = local.currentBatch,
+                                index = local.currentBatch.indexOf(image).coerceAtLeast(0)
                             )
                         },
                         onTrashClick = onNavigateToTrash,
@@ -1104,34 +1107,34 @@ fun DeckScreen(
                         onAlbumClick = { album ->
                             currentImage?.let { image ->
                                 // 如果有待确认的删除操作，先提交它
-                                if (isDeletePending) {
-                                    lastDeletedImage?.let { pendingImage ->
+                                if (local.isDeletePending) {
+                                    local.lastDeletedImage?.let { pendingImage ->
                                         onRemove(pendingImage)
                                     }
-                                    lastDeletedImage = null
-                                    lastDeletedIndex = -1
-                                    isDeletePending = false
+                                    local.lastDeletedImage = null
+                                    local.lastDeletedIndex = -1
+                                    local.isDeletePending = false
                                 }
                                 
                                 // 记录撤销信息
-                                lastClassifiedImage = image
-                                lastClassifiedIndex = currentIndex
-                                lastClassifyWasSwipe = false
+                                local.lastClassifiedImage = image
+                                local.lastClassifiedIndex = local.currentIndex
+                                local.lastClassifyWasSwipe = false
                                 
                                 albumArgs.onAlbumSelect(image.id, image.uri.toString(), album.id)
-                                undoMessage = "已添加到「${album.name}」"
-                                showUndoSnackbar = true
-                                undoSequence++
+                                local.undoMessage = "已添加到「${album.name}」"
+                                local.showUndoSnackbar = true
+                                local.undoSequence++
                                 // 自动进入下一张：先 ++，所以要标记的是刚归档的这张 image。
-                                if (currentIndex < currentBatch.lastIndex) {
-                                    currentIndex++
+                                if (local.currentIndex < local.currentBatch.lastIndex) {
+                                    local.currentIndex++
                                     onKeep(image.key)
                                 }
                             }
                         },
                         onAddAlbumClick = { image ->
-                            pendingClassifyImage = image  // 保存待归档的图片
-                            showCreateAlbumDialog = true
+                            local.pendingClassifyImage = image  // 保存待归档的图片
+                            local.showCreateAlbumDialog = true
                         },
                         onAlbumsClick = onNavigateToAlbums,
                         isAlbumMode = isAlbumMode,
@@ -1140,30 +1143,30 @@ fun DeckScreen(
                         // 因为 Genie 动画的 onComplete 是异步的，currentImage 可能已经变化
                         onSwipeClassifyToAlbum = { image, album ->
                             // 如果有待确认的删除操作，先提交它
-                            if (isDeletePending) {
-                                lastDeletedImage?.let { pendingImage ->
+                            if (local.isDeletePending) {
+                                local.lastDeletedImage?.let { pendingImage ->
                                     onRemove(pendingImage)
                                 }
-                                lastDeletedImage = null
-                                lastDeletedIndex = -1
-                                isDeletePending = false
+                                local.lastDeletedImage = null
+                                local.lastDeletedIndex = -1
+                                local.isDeletePending = false
                             }
                             
                             // 记录撤销信息（在移除前记录索引位置）
-                            val imageIndex = currentBatch.indexOf(image)
-                            lastClassifiedImage = image
-                            lastClassifiedIndex = imageIndex
-                            lastClassifyWasSwipe = true
+                            val imageIndex = local.currentBatch.indexOf(image)
+                            local.lastClassifiedImage = image
+                            local.lastClassifiedIndex = imageIndex
+                            local.lastClassifyWasSwipe = true
                             
                             albumArgs.onAlbumSelect(image.id, image.uri.toString(), album.id)
-                            undoMessage = "已添加到「${album.name}」"
-                            showUndoSnackbar = true
-                            undoSequence++
+                            local.undoMessage = "已添加到「${album.name}」"
+                            local.showUndoSnackbar = true
+                            local.undoSequence++
                             
                             // 从当前批次中移除已归类的图片
                             // 因为 Genie 动画已经播放了图片"飞走"的效果，用户预期图片已被处理
-                            val newBatch = currentBatch.toMutableList().apply { remove(image) }
-                            currentBatch = newBatch
+                            val newBatch = local.currentBatch.toMutableList().apply { remove(image) }
+                            local.currentBatch = newBatch
                             
                             if (newBatch.isEmpty()) {
                                 // 如果没有剩余图片
@@ -1175,26 +1178,26 @@ fun DeckScreen(
                                     scope.launch { handleCleanupBatchCompletion() }
                                 } else {
                                     // 普通模式：进入完成页面
-                                    deckState = DeckState.COMPLETED
+                                    local.deckState = DeckState.COMPLETED
                                 }
-                            } else if (currentIndex >= newBatch.size) {
+                            } else if (local.currentIndex >= newBatch.size) {
                                 // 如果当前索引超出范围，调整到最后一张
-                                currentIndex = newBatch.lastIndex
+                                local.currentIndex = newBatch.lastIndex
                             }
                             // 不需要增加 currentIndex，因为图片已被移除，原来的下一张会自动变成当前位置的图片
                         },
                         // 下滑归类模式状态回调
                         onClassifyModeChange = { mode ->
-                            isClassifyMode = mode
+                            local.isClassifyMode = mode
                         },
                         // 图集清理模式参数（打包见 DeckCleanupArgs，r141）
                         cleanupArgs = DeckCleanupArgs(
                             isAlbumCleanupMode = isAlbumCleanupMode,
                             albumCleanupName = selectedCleanupAlbum?.name,
-                            albumCleanupTotalGroups = albumCleanupTotalGroups,
-                            albumCleanupRemainingGroups = albumCleanupRemainingGroups,
-                            albumCleanupTotalImages = albumCleanupTotalImages,
-                            albumCleanupRemainingImages = albumCleanupRemainingImages,
+                            albumCleanupTotalGroups = local.albumCleanupTotalGroups,
+                            albumCleanupRemainingGroups = local.albumCleanupRemainingGroups,
+                            albumCleanupTotalImages = local.albumCleanupTotalImages,
+                            albumCleanupRemainingImages = local.albumCleanupRemainingImages,
                             albumCleanupDisplayMode = albumCleanupDisplayMode,
                             onAlbumCleanupDisplayModeToggle = {
                                 // 切换显示模式并持久化保存
@@ -1210,13 +1213,13 @@ fun DeckScreen(
                                 {
                                     // 打开选择弹窗前先刷新数据，确保显示的剩余组数与当前界面一致
                                     latestRefreshAlbumCleanupInfos()
-                                    showAlbumCleanupSheet = true
+                                    local.showAlbumCleanupSheet = true
                                 }
                             } else null
                         ),
                         // LIST_POPUP 模式：下滑触发图集选择弹层
                         onShowAlbumSelectionSheet = {
-                            showAlbumSelectionSheet = true
+                            local.showAlbumSelectionSheet = true
                         }
                     )
                 }
@@ -1289,8 +1292,8 @@ fun DeckScreen(
         androidx.compose.animation.AnimatedVisibility(
             // 与「图集专清」等模式一致：切换器始终在。NAS 整理页的底部信息自己让出这一块
             // （见 NasDeckScreen 的 bottom = BOTTOM_TOGGLE_CLEARANCE），而不是把入口藏掉。
-            visible = !isLoading && allImages.isNotEmpty() && !isClassifyMode &&
-                deckState != DeckState.COMPLETED,
+            visible = !isLoading && allImages.isNotEmpty() && !local.isClassifyMode &&
+                local.deckState != DeckState.COMPLETED,
             enter = androidx.compose.animation.fadeIn(),
             exit = androidx.compose.animation.fadeOut(),
             modifier = Modifier.align(Alignment.BottomCenter)
@@ -1310,10 +1313,10 @@ fun DeckScreen(
                     onModeChange = { album ->
                         // NAS 整理页优先占着内容区：这里不先退出，点「图库」就毫无反应
                         // （切换器状态变了，屏幕还是那张 NAS 卡片）。
-                        if (isNasCleanupMode && album) {
-                            isNasCleanupMode = false
-                            nasDeckItems = emptyList()
-                            nasDeckIndex = 0
+                        if (local.isNasCleanupMode && album) {
+                            local.isNasCleanupMode = false
+                            local.nasDeckItems = emptyList()
+                            local.nasDeckIndex = 0
                         }
                         onModeChange(album)
                     }
@@ -1325,25 +1328,25 @@ fun DeckScreen(
         QuickActionButton(
             visible = quickActionArgs.quickActionEnabled && 
                 !isLoading && 
-                currentBatch.isNotEmpty() && 
-                !isClassifyMode && 
+                local.currentBatch.isNotEmpty() && 
+                !local.isClassifyMode && 
                 !isAlbumMode &&
-                deckState == DeckState.BROWSING &&
-                viewerState == null,
-            hasPrevious = currentIndex > 0,
-            hasNext = currentIndex < currentBatch.lastIndex,
+                local.deckState == DeckState.BROWSING &&
+                local.viewerState == null,
+            hasPrevious = local.currentIndex > 0,
+            hasNext = local.currentIndex < local.currentBatch.lastIndex,
             positionX = quickActionArgs.leftHandButtonX,  // 使用统一的位置设置
             positionY = quickActionArgs.leftHandButtonY,
             safeArea = safeArea,
             onPrevious = {
-                if (currentIndex > 0) {
-                    currentIndex--
+                if (local.currentIndex > 0) {
+                    local.currentIndex--
                 }
             },
             onNext = {
-                if (currentIndex < currentBatch.lastIndex) {
-                    currentBatch.getOrNull(currentIndex)?.key?.let(onKeep)
-                    currentIndex++
+                if (local.currentIndex < local.currentBatch.lastIndex) {
+                    local.currentBatch.getOrNull(local.currentIndex)?.key?.let(onKeep)
+                    local.currentIndex++
                 }
             },
             onPositionChanged = { x, y ->
@@ -1353,35 +1356,35 @@ fun DeckScreen(
 
         // 查看器覆盖层
 
-        viewerState?.let { state ->
+        local.viewerState?.let { state ->
             ViewerOverlay(
                 viewerState = state,
-                onDismiss = { viewerState = null },
+                onDismiss = { local.viewerState = null },
                 showHdr = displayArgs.showHdrBadges,
                 showMotionPhoto = displayArgs.showMotionBadges,
                 playMotionSound = displayArgs.playMotionSound,
                 motionSoundVolume = displayArgs.motionSoundVolume,
                 // 翻页时把牌堆索引同步过去，关掉大图后停在当前这张。
                 onPageChanged = { newIndex ->
-                    if (newIndex in currentBatch.indices) {
-                        if (newIndex > currentIndex) currentBatch.getOrNull(currentIndex)?.key?.let(onKeep)
-                        currentIndex = newIndex
+                    if (newIndex in local.currentBatch.indices) {
+                        if (newIndex > local.currentIndex) local.currentBatch.getOrNull(local.currentIndex)?.key?.let(onKeep)
+                        local.currentIndex = newIndex
                     }
                 },
                 // 上滑删除 / 下滑保留：走牌堆同一套逻辑（含撤销 Snackbar 与批次完成判断）。
                 onRemoveCurrent = {
-                    val current = currentBatch.getOrNull(currentIndex)
+                    val current = local.currentBatch.getOrNull(local.currentIndex)
                     if (current != null) {
-                        viewerState = null
+                        local.viewerState = null
                         removeFromViewer(current)
                     }
                 },
                 onKeepCurrent = {
-                    if (currentIndex < currentBatch.lastIndex) {
-                        currentBatch.getOrNull(currentIndex)?.key?.let(onKeep)
-                        currentIndex++
+                    if (local.currentIndex < local.currentBatch.lastIndex) {
+                        local.currentBatch.getOrNull(local.currentIndex)?.key?.let(onKeep)
+                        local.currentIndex++
                     }
-                    viewerState = null
+                    local.viewerState = null
                 },
                 onShare = { image ->
                     shareViewer(listOf(com.tabula.v3.ui.components.ShareIntents.targetOf(image)))
@@ -1398,96 +1401,96 @@ fun DeckScreen(
 
         // 撤销 Snackbar（支持归档撤销和删除撤销）
         UndoSnackbar(
-            visible = showUndoSnackbar,
-            message = undoMessage,
-            undoToken = undoSequence,
+            visible = local.showUndoSnackbar,
+            message = local.undoMessage,
+            undoToken = local.undoSequence,
             onUndo = {
-                if (isDeletePending) {
+                if (local.isDeletePending) {
                     // ========== 删除撤销 ==========
-                    lastDeletedImage?.let { image ->
+                    local.lastDeletedImage?.let { image ->
                         // 检查图片是否已在批次中（防止重复插入）
-                        val isDuplicate = currentBatch.any { it.key == image.key }
+                        val isDuplicate = local.currentBatch.any { it.key == image.key }
                         
                         if (!isDuplicate) {
                             // 将图片重新插入 batch
-                            val newBatch = currentBatch.toMutableList()
+                            val newBatch = local.currentBatch.toMutableList()
                             // 使用安全的插入索引：如果原索引仍有效则使用，否则插入到当前位置
-                            val insertIndex = if (lastDeletedIndex >= 0 && lastDeletedIndex <= newBatch.size) {
-                                lastDeletedIndex
+                            val insertIndex = if (local.lastDeletedIndex >= 0 && local.lastDeletedIndex <= newBatch.size) {
+                                local.lastDeletedIndex
                             } else {
                                 // 原索引无效，插入到当前位置或末尾
-                                currentIndex.coerceIn(0, newBatch.size)
+                                local.currentIndex.coerceIn(0, newBatch.size)
                             }
                             newBatch.add(insertIndex, image)
-                            currentBatch = newBatch
-                            currentIndex = insertIndex
+                            local.currentBatch = newBatch
+                            local.currentIndex = insertIndex
                             // 减少删除计数（因为撤销了）
-                            markedCount = (markedCount - 1).coerceAtLeast(0)
+                            local.markedCount = (local.markedCount - 1).coerceAtLeast(0)
                             // 如果之前进入了完成状态，恢复浏览状态
-                            if (deckState == DeckState.COMPLETED) {
-                                deckState = DeckState.BROWSING
+                            if (local.deckState == DeckState.COMPLETED) {
+                                local.deckState = DeckState.BROWSING
                             }
                         }
                     }
                     
                     // 清理删除撤销状态
-                    lastDeletedImage = null
-                    lastDeletedIndex = -1
-                    isDeletePending = false
+                    local.lastDeletedImage = null
+                    local.lastDeletedIndex = -1
+                    local.isDeletePending = false
                 } else {
                     // ========== 归档撤销 ==========
                     // 执行数据层撤销（取消待执行的归档操作）
                     albumArgs.onUndoAlbumAction()
                     
                     // 恢复 UI 状态
-                    lastClassifiedImage?.let { image ->
+                    local.lastClassifiedImage?.let { image ->
                         // 检查图片是否已在批次中（防止重复插入）
-                        val isDuplicate = currentBatch.any { it.key == image.key }
+                        val isDuplicate = local.currentBatch.any { it.key == image.key }
                         
-                        if (lastClassifyWasSwipe && !isDuplicate) {
+                        if (local.lastClassifyWasSwipe && !isDuplicate) {
                             // 下滑归类：将图片重新插入 batch
-                            val newBatch = currentBatch.toMutableList()
+                            val newBatch = local.currentBatch.toMutableList()
                             // 使用安全的插入索引：如果原索引仍有效则使用，否则插入到当前位置
-                            val insertIndex = if (lastClassifiedIndex >= 0 && lastClassifiedIndex <= newBatch.size) {
-                                lastClassifiedIndex
+                            val insertIndex = if (local.lastClassifiedIndex >= 0 && local.lastClassifiedIndex <= newBatch.size) {
+                                local.lastClassifiedIndex
                             } else {
                                 // 原索引无效，插入到当前位置或末尾
-                                currentIndex.coerceIn(0, newBatch.size)
+                                local.currentIndex.coerceIn(0, newBatch.size)
                             }
                             newBatch.add(insertIndex, image)
-                            currentBatch = newBatch
-                            currentIndex = insertIndex
+                            local.currentBatch = newBatch
+                            local.currentIndex = insertIndex
                             // 如果之前进入了完成状态，恢复浏览状态
-                            if (deckState == DeckState.COMPLETED) {
-                                deckState = DeckState.BROWSING
+                            if (local.deckState == DeckState.COMPLETED) {
+                                local.deckState = DeckState.BROWSING
                             }
-                        } else if (!lastClassifyWasSwipe) {
+                        } else if (!local.lastClassifyWasSwipe) {
                             // 点击 Chip 归类：回退索引
-                            if (currentIndex > 0 && currentIndex > lastClassifiedIndex) {
-                                currentIndex = lastClassifiedIndex
+                            if (local.currentIndex > 0 && local.currentIndex > local.lastClassifiedIndex) {
+                                local.currentIndex = local.lastClassifiedIndex
                             }
                         }
                     }
                     
                     // 清理归档撤销状态
-                    lastClassifiedImage = null
-                    lastClassifiedIndex = -1
+                    local.lastClassifiedImage = null
+                    local.lastClassifiedIndex = -1
                 }
-                showUndoSnackbar = false
+                local.showUndoSnackbar = false
             },
             onDismiss = { 
-                if (isDeletePending) {
+                if (local.isDeletePending) {
                     // ========== 确认删除 ==========
                     // Snackbar 超时消失 = 用户确认删除
                     // 执行真正的删除操作
-                    lastDeletedImage?.let { image ->
+                    local.lastDeletedImage?.let { image ->
                         onRemove(image)
                     }
                     
                     // 清理删除撤销状态
-                    lastDeletedImage = null
-                    lastDeletedIndex = -1
-                    isDeletePending = false
+                    local.lastDeletedImage = null
+                    local.lastDeletedIndex = -1
+                    local.isDeletePending = false
                 } else {
                     // ========== 确认归档 ==========
                     // Snackbar 超时消失 = 用户确认归档
@@ -1495,10 +1498,10 @@ fun DeckScreen(
                     albumArgs.onCommitArchive()
                     
                     // 清理归档撤销状态
-                    lastClassifiedImage = null
-                    lastClassifiedIndex = -1
+                    local.lastClassifiedImage = null
+                    local.lastClassifiedIndex = -1
                 }
-                showUndoSnackbar = false
+                local.showUndoSnackbar = false
             },
             // r511 D10-A（用户拍板）+ r512/r513 定稿：撤销条要完全抬到 ModeToggle
             // 胶囊之上，且不能半盖「X 张待整理」。
@@ -1518,8 +1521,8 @@ fun DeckScreen(
     }
 
     // LIST_POPUP 模式：图集选择弹层（过滤掉隐藏的图集）
-    if (showAlbumSelectionSheet) {
-        val currentImage = currentBatch.getOrNull(currentIndex)
+    if (local.showAlbumSelectionSheet) {
+        val currentImage = local.currentBatch.getOrNull(local.currentIndex)
         // U6：当前照片已属图集（目录名 ↔ 图集路径末段），列表行上打勾防重复归类
         val sheetAlreadyInAlbumIds = remember(currentImage?.bucketDisplayName, albumArgs.albums) {
             val bucket = currentImage?.bucketDisplayName
@@ -1536,101 +1539,101 @@ fun DeckScreen(
             alreadyInAlbumIds = sheetAlreadyInAlbumIds,
             allImages = albumPool,
             onAlbumSelected = { album ->
-                showAlbumSelectionSheet = false
+                local.showAlbumSelectionSheet = false
                 currentImage?.let { image ->
                     // 如果有待确认的删除操作，先提交它
-                    if (isDeletePending) {
-                        lastDeletedImage?.let { pendingImage ->
+                    if (local.isDeletePending) {
+                        local.lastDeletedImage?.let { pendingImage ->
                             onRemove(pendingImage)
                         }
-                        lastDeletedImage = null
-                        lastDeletedIndex = -1
-                        isDeletePending = false
+                        local.lastDeletedImage = null
+                        local.lastDeletedIndex = -1
+                        local.isDeletePending = false
                     }
                     
                     // 记录撤销信息
-                    lastClassifiedImage = image
-                    lastClassifiedIndex = currentIndex
-                    lastClassifyWasSwipe = true
+                    local.lastClassifiedImage = image
+                    local.lastClassifiedIndex = local.currentIndex
+                    local.lastClassifyWasSwipe = true
                     
                     albumArgs.onAlbumSelect(image.id, image.uri.toString(), album.id)
-                    undoMessage = "已添加到「${album.name}」"
-                    showUndoSnackbar = true
-                    undoSequence++
+                    local.undoMessage = "已添加到「${album.name}」"
+                    local.showUndoSnackbar = true
+                    local.undoSequence++
                     
                     // 从当前批次中移除已归类的图片
-                    val newBatch = currentBatch.toMutableList().apply { remove(image) }
-                    currentBatch = newBatch
+                    val newBatch = local.currentBatch.toMutableList().apply { remove(image) }
+                    local.currentBatch = newBatch
                     
                     if (newBatch.isEmpty()) {
                         if (displayArgs.enableSwipeHaptics) {
                             HapticFeedback.doubleTap(context)
                         }
-                        deckState = DeckState.COMPLETED
-                    } else if (currentIndex >= newBatch.size) {
-                        currentIndex = newBatch.lastIndex
+                        local.deckState = DeckState.COMPLETED
+                    } else if (local.currentIndex >= newBatch.size) {
+                        local.currentIndex = newBatch.lastIndex
                     }
                 }
             },
             onCreateNewAlbum = {
-                showAlbumSelectionSheet = false
-                pendingClassifyImage = currentImage
-                showCreateAlbumDialog = true
+                local.showAlbumSelectionSheet = false
+                local.pendingClassifyImage = currentImage
+                local.showCreateAlbumDialog = true
             },
             onDismiss = {
-                showAlbumSelectionSheet = false
+                local.showAlbumSelectionSheet = false
             }
         )
     }
 
     // 新建相册对话框
-    if (showCreateAlbumDialog) {
+    if (local.showCreateAlbumDialog) {
         AlbumEditDialog(
             isEdit = false,
             existingAlbumNames = albumArgs.albums.map { it.name },
             onConfirm = { name, color, emoji ->
-                val pending = pendingClassifyImage
+                val pending = local.pendingClassifyImage
                 if (pending != null) {
                     // 如果有待确认的删除操作，先提交它
-                    if (isDeletePending) {
-                        lastDeletedImage?.let { pendingImage ->
+                    if (local.isDeletePending) {
+                        local.lastDeletedImage?.let { pendingImage ->
                             onRemove(pendingImage)
                         }
-                        lastDeletedImage = null
-                        lastDeletedIndex = -1
-                        isDeletePending = false
+                        local.lastDeletedImage = null
+                        local.lastDeletedIndex = -1
+                        local.isDeletePending = false
                     }
                     
                     // 有待归档的图片，创建图集后自动归档
                     albumArgs.onCreateAlbumAndClassify(name, color, emoji, pending)
-                    pendingClassifyImage = null
+                    local.pendingClassifyImage = null
                     
                     // 显示成功提示
-                    undoMessage = "已添加到「$name」"
-                    showUndoSnackbar = true
-                    undoSequence++
+                    local.undoMessage = "已添加到「$name」"
+                    local.showUndoSnackbar = true
+                    local.undoSequence++
                     
                     // 移除当前图片并切换到下一张
-                    val imageIndex = currentBatch.indexOf(pending)
-                    lastClassifiedImage = pending
-                    lastClassifiedIndex = imageIndex
-                    lastClassifyWasSwipe = true
+                    val imageIndex = local.currentBatch.indexOf(pending)
+                    local.lastClassifiedImage = pending
+                    local.lastClassifiedIndex = imageIndex
+                    local.lastClassifyWasSwipe = true
                     
                     if (imageIndex >= 0) {
-                        currentBatch = currentBatch.toMutableList().also { it.removeAt(imageIndex) }
-                        if (currentIndex >= currentBatch.size && currentIndex > 0) {
-                            currentIndex = currentBatch.size - 1
+                        local.currentBatch = local.currentBatch.toMutableList().also { it.removeAt(imageIndex) }
+                        if (local.currentIndex >= local.currentBatch.size && local.currentIndex > 0) {
+                            local.currentIndex = local.currentBatch.size - 1
                         }
                     }
                 } else {
                     // 普通新建图集
                     albumArgs.onCreateAlbum(name, color, emoji)
                 }
-                showCreateAlbumDialog = false
+                local.showCreateAlbumDialog = false
             },
             onDismiss = { 
-                showCreateAlbumDialog = false
-                pendingClassifyImage = null  // 取消时清除待归档图片
+                local.showCreateAlbumDialog = false
+                local.pendingClassifyImage = null  // 取消时清除待归档图片
             }
         )
     }
@@ -1641,12 +1644,12 @@ fun DeckScreen(
         val engine = albumCleanupEngine ?: return  // 确保 engine 非空
         
         // 取消之前的分析任务（避免快速切换时状态混乱）
-        currentAnalysisJob?.cancel()
+        local.currentAnalysisJob?.cancel()
 
         // r520：targetAlbumId 从未读取（校验直接用 album.id），删除。
-        currentAnalysisJob = scope.launch {
-            analyzingAlbumId = album.id
-            analysisProgress = 0f
+        local.currentAnalysisJob = scope.launch {
+            local.analyzingAlbumId = album.id
+            local.analysisProgress = 0f
             
             // 如果是重新整理，先重置状态
             if (forceReset) {
@@ -1657,17 +1660,17 @@ fun DeckScreen(
             val albumImages = imagesOverride ?: resolveAlbumCleanupImages(album, cleanupPool)
             
             if (albumImages.isEmpty()) {
-                analyzingAlbumId = null
+                local.analyzingAlbumId = null
                 Toast.makeText(context, "该图集没有可清理的照片", Toast.LENGTH_SHORT).show()
                 return@launch
             }
             
             // 分析图集
             engine.analyzeAlbum(album, albumImages).collect { progress ->
-                analysisProgress = progress
+                local.analysisProgress = progress
             }
             
-            analyzingAlbumId = null
+            local.analyzingAlbumId = null
             
             // 如果是强制重置，跳过断点恢复
             val checkpointResult = if (forceReset) {
@@ -1680,17 +1683,17 @@ fun DeckScreen(
                 // 有断点，从断点恢复
                 val (batch, savedIndex) = checkpointResult
                 latestAlbumCleanupModeChange(true)
-                currentCleanupBatch = batch
-                currentBatch = batch.images
-                currentIndex = savedIndex
-                lastSavedIndex = savedIndex
-                markedCount = 0
-                deckState = DeckState.BROWSING
+                local.currentCleanupBatch = batch
+                local.currentBatch = batch.images
+                local.currentIndex = savedIndex
+                local.lastSavedIndex = savedIndex
+                local.markedCount = 0
+                local.deckState = DeckState.BROWSING
                 
-                albumCleanupTotalGroups = engine.getTotalGroups(album.id)
-                albumCleanupRemainingGroups = engine.getRemainingGroups(album.id)
-                albumCleanupTotalImages = engine.getTotalImages(album.id)
-                albumCleanupRemainingImages = engine.getRemainingImages(album.id)
+                local.albumCleanupTotalGroups = engine.getTotalGroups(album.id)
+                local.albumCleanupRemainingGroups = engine.getRemainingGroups(album.id)
+                local.albumCleanupTotalImages = engine.getTotalImages(album.id)
+                local.albumCleanupRemainingImages = engine.getRemainingImages(album.id)
                 
                 android.util.Log.d("DeckScreen", "Restored from checkpoint: index=$savedIndex")
             } else {
@@ -1698,35 +1701,35 @@ fun DeckScreen(
                 val batch = engine.getNextBatch(album.id, albumImages)
                 if (batch != null) {
                     latestAlbumCleanupModeChange(true)
-                    currentCleanupBatch = batch
-                    currentBatch = batch.images
-                    currentIndex = 0
-                    lastSavedIndex = -1
-                    markedCount = 0
-                    deckState = DeckState.BROWSING
+                    local.currentCleanupBatch = batch
+                    local.currentBatch = batch.images
+                    local.currentIndex = 0
+                    local.lastSavedIndex = -1
+                    local.markedCount = 0
+                    local.deckState = DeckState.BROWSING
                     
-                    albumCleanupTotalGroups = engine.getTotalGroups(album.id)
-                    albumCleanupRemainingGroups = engine.getRemainingGroups(album.id)
-                    albumCleanupTotalImages = engine.getTotalImages(album.id)
-                    albumCleanupRemainingImages = engine.getRemainingImages(album.id)
+                    local.albumCleanupTotalGroups = engine.getTotalGroups(album.id)
+                    local.albumCleanupRemainingGroups = engine.getRemainingGroups(album.id)
+                    local.albumCleanupTotalImages = engine.getTotalImages(album.id)
+                    local.albumCleanupRemainingImages = engine.getRemainingImages(album.id)
                 } else {
                     // 没有照片需要整理
-                    albumCleanupTotalGroups = 0
-                    albumCleanupRemainingGroups = 0
-                    albumCleanupTotalImages = 0
-                    albumCleanupRemainingImages = 0
+                    local.albumCleanupTotalGroups = 0
+                    local.albumCleanupRemainingGroups = 0
+                    local.albumCleanupTotalImages = 0
+                    local.albumCleanupRemainingImages = 0
                     
                     latestAlbumCleanupModeChange(true)
                     latestSelectedCleanupAlbumChange(album)
-                    currentCleanupBatch = null
-                    currentBatch = emptyList()
-                    deckState = DeckState.COMPLETED
+                    local.currentCleanupBatch = null
+                    local.currentBatch = emptyList()
+                    local.deckState = DeckState.COMPLETED
                 }
             }
             
             // 刷新图集清理信息
             latestRefreshAlbumCleanupInfos()
-            showAlbumCleanupSheet = false
+            local.showAlbumCleanupSheet = false
         }
     }
     
@@ -1761,15 +1764,15 @@ fun DeckScreen(
     
     // 进「整理范围」时重读一次相册列表：在系统相册里新建/删除了相册之后，
     // 以前必须重启 App 才能看到（loadAllData 只在启动和权限变化时跑）。
-    LaunchedEffect(showAlbumCleanupSheet) {
+    LaunchedEffect(local.showAlbumCleanupSheet) {
         // 直参（见 AlbumsGridContent 调用处的注释）：navArgs.onReloadAlbums 从不被调用方填充。
-        if (showAlbumCleanupSheet) latestReloadAlbums()
+        if (local.showAlbumCleanupSheet) latestReloadAlbums()
     }
 
     if (albumCleanupEngine != null) {
         // 「整理范围」是一整页，进出走和其它设置页一样的从右往左动画，而不是自下而上的弹层。
         AnimatedVisibility(
-            visible = showAlbumCleanupSheet,
+            visible = local.showAlbumCleanupSheet,
             enter = slideInHorizontally(
                 animationSpec = tween(280, easing = FastOutSlowInEasing),
                 initialOffsetX = { it }
@@ -1782,9 +1785,9 @@ fun DeckScreen(
         AlbumCleanupScopePage(
             albums = albumArgs.albums,
             albumCleanupInfos = navArgs.albumCleanupInfos,
-            selectedAlbumIds = selectedCleanupAlbumIds,
-            analyzingAlbumId = analyzingAlbumId,
-            analysisProgress = analysisProgress,
+            selectedAlbumIds = local.selectedCleanupAlbumIds,
+            analyzingAlbumId = local.analyzingAlbumId,
+            analysisProgress = local.analysisProgress,
             featureLookup = featureArgs.mediaFeatures,
             featureScan = featureArgs.featureScan,
             onScanFeatures = featureArgs.onScanFeatures,
@@ -1794,72 +1797,72 @@ fun DeckScreen(
             nasScanning = nasViewModel.state is com.liangqing.photos.app.SyncUiState.Scanning,
             videosBlockedByPermission = featureArgs.videosBlockedByPermission,
             onToggleAlbum = { album ->
-                selectedCleanupAlbumIds = if (album.id in selectedCleanupAlbumIds) {
-                    selectedCleanupAlbumIds - album.id
+                local.selectedCleanupAlbumIds = if (album.id in local.selectedCleanupAlbumIds) {
+                    local.selectedCleanupAlbumIds - album.id
                 } else {
-                    selectedCleanupAlbumIds + album.id
+                    local.selectedCleanupAlbumIds + album.id
                 }
             },
             onSwitchToGlobal = {
                 // 保存断点（如果当前正在清理图集或月份）
-                if (isAlbumCleanupMode && currentCleanupBatch != null) {
-                    albumCleanupEngine.saveCheckpoint(currentCleanupBatch!!.groupIds, currentIndex)
+                if (isAlbumCleanupMode && local.currentCleanupBatch != null) {
+                    albumCleanupEngine.saveCheckpoint(local.currentCleanupBatch!!.groupIds, local.currentIndex)
                 }
                 
                 // 切换回全局整理模式
                 latestAlbumCleanupModeChange(false)
                 latestSelectedCleanupAlbumChange(null)
-                selectedCleanupAlbumIds = emptySet()
-                currentCleanupBatch = null
-                lastSavedIndex = -1
+                local.selectedCleanupAlbumIds = emptySet()
+                local.currentCleanupBatch = null
+                local.lastSavedIndex = -1
                 albumCleanupEngine.exitCleanupMode()
-                showAlbumCleanupSheet = false
+                local.showAlbumCleanupSheet = false
                 // 清空当前批次并重置索引，触发 LaunchedEffect 重新加载全局批次
-                currentBatch = emptyList()
-                currentIndex = 0
-                markedCount = 0
-                deckState = DeckState.BROWSING  // 重置为浏览状态，避免显示"完成"页面
-                needsInitialBatch = true
+                local.currentBatch = emptyList()
+                local.currentIndex = 0
+                local.markedCount = 0
+                local.deckState = DeckState.BROWSING  // 重置为浏览状态，避免显示"完成"页面
+                local.needsInitialBatch = true
             },
             onDismiss = {
-                showAlbumCleanupSheet = false
+                local.showAlbumCleanupSheet = false
             },
             nasBacklogCounts = nasBacklogCounts,
             nasUrlFor = nasViewModel::urlFor,
             nasAuthHeader = nasViewModel::authHeader,
-            selectedNasKinds = selectedNasKinds,
+            selectedNasKinds = local.selectedNasKinds,
             onToggleNasKind = { kind ->
                 // 隔离区与另外三类互斥：隔离区是"送回去"，另外三类是"弄走"，同一手势做相反的事会搞混。
-                selectedNasKinds = when {
+                local.selectedNasKinds = when {
                     kind == com.liangqing.photos.deck.DeckListKind.QUARANTINE ->
-                        if (kind in selectedNasKinds) emptySet() else setOf(kind)
-                    kind in selectedNasKinds ->
-                        selectedNasKinds - kind
+                        if (kind in local.selectedNasKinds) emptySet() else setOf(kind)
+                    kind in local.selectedNasKinds ->
+                        local.selectedNasKinds - kind
                     else ->
-                        (selectedNasKinds - com.liangqing.photos.deck.DeckListKind.QUARANTINE) + kind
+                        (local.selectedNasKinds - com.liangqing.photos.deck.DeckListKind.QUARANTINE) + kind
                 }
             },
             onStartNasCleanup = {
                 // 先把清单摊成牌堆条目，再进整理模式。加载在本机批次之后（先手机后 NAS）。
                 scope.launch {
                     // 只把勾中的那几类摊进牌堆 —— 四类不混在一起。
-                    nasDeckItems = com.liangqing.photos.deck.DeckMediaSource.filterByKinds(
+                    local.nasDeckItems = com.liangqing.photos.deck.DeckMediaSource.filterByKinds(
                         nasViewModel.deckItemsFromBacklog(
-                            includeQuarantine = com.liangqing.photos.deck.DeckListKind.QUARANTINE in selectedNasKinds
+                            includeQuarantine = com.liangqing.photos.deck.DeckListKind.QUARANTINE in local.selectedNasKinds
                         ),
-                        selectedNasKinds
+                        local.selectedNasKinds
                     )
-                    nasDeckIndex = 0
-                    isNasCleanupMode = true
+                    local.nasDeckIndex = 0
+                    local.isNasCleanupMode = true
                     latestAlbumCleanupModeChange(false)
                     latestSelectedCleanupAlbumChange(null)
-                    selectedCleanupAlbumIds = emptySet()
-                    showAlbumCleanupSheet = false
-                    deckState = DeckState.BROWSING
+                    local.selectedCleanupAlbumIds = emptySet()
+                    local.showAlbumCleanupSheet = false
+                    local.deckState = DeckState.BROWSING
                 }
             },
             onStartCleanup = {
-                val picked = albumArgs.albums.filter { it.id in selectedCleanupAlbumIds }
+                val picked = albumArgs.albums.filter { it.id in local.selectedCleanupAlbumIds }
                 when {
                     picked.isEmpty() -> Unit
                     picked.size == 1 -> {

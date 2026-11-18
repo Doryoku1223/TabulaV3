@@ -1,5 +1,39 @@
 # 两清（LiangQing）交接文档
 
+## ✅ r605（2026-11-18 12:50）：dex 再降一轮，全 App 最高 226 → **207**
+
+用户：「继续压 Dex」。三个热点全部收口，**现在全 App 没有一个方法超过 210**（r603 定的目标线）。
+
+| 方法 | r604 前 | 现在 | 做法 |
+|---|---|---|---|
+| `MonthDrilldownPickerKt.MonthDrilldownPicker` | 226 | **< 191**（已出头部） | 年层整块抽成 `PickerYearLayer`，月/日面板再抽成 `YearMonthPanel` |
+| `DeckScreenKt.DeckScreen` | 226 | **194** | 42 个 `var x by remember` 收进 `DeckLocalState` |
+| `AlbumViewScreenKt.AlbumContentView` | 215 | **191** | 26 个本地状态收进 `AlbumLocalState` |
+| 现全 App 最高 | 226 | **207**（`ReminderSettingsScreen`） | 未动 |
+
+### 关键认知（下次要压 dex 先看这段）
+
+1. **`var x by remember { mutableStateOf(...) }` 约等于两个寄存器**（状态对象 + setter）。函数里堆到 40 个就先爆了 —— 这比“参数太多”更隐蔽。收进一个 `@Stable` 容器（字段用 `by mutableStateOf`）后，函数作用域只剩 `local` 一个引用。
+2. **参数收容器同理**：每个参数占一个寄存器，r603 的 54 → 5 就是这么大收益。
+3. **抽子函数也能降**：寄存器上限看的是“同时存活的值”，把一整块 UI 连它的局部值搬到另一个 composable，父层立刻降。
+4. 批量改名脚本的两个坑（r603/r605 都踩过）：
+   - **字符串模板**：`"$count 张"` 会变成 `"$local.count 张"`（打印对象 toString）；要单独把 `$name` / `${name...}` 改成 `${local.name}`。
+   - **具名实参**：`currentIndex = currentIndex` 会被改成 `local.currentIndex = local.currentIndex`；要跳过“前一个非空字符是 `(` 或 `,` 且后面紧跟 `=`”的标识符。
+   - 改名必须**一次性从右往左**插入，逐名循环会把后面的下标全推偏。
+
+### 验收
+
+- **GATE 全绿**：`testDebugUnitTest`（1243 / 0 failed / 8 skipped）+ `detekt` + `lintDebug`。
+- 两个源码文本守卫跟着新写法更新（判据未放宽，带不带 `local.` 都认）：`BackdropSampleOriginTest`、`UndoSnackbarFeedbackTest`。
+- **模拟器实测**：牌堆渲染正常（卡片/日期/本轮张数）、图库页、相册详情页（宫格 + 筛选 dock）均正常。
+- 出货 **451 / 0.56.03-liangqing**，md5 `be41593fd7edd7c5b8646d60d66b4cce`。
+
+### 还能继续压的地方（都已 <210，不属必做）
+
+`ReminderSettingsScreen` 207、`CardStackKt.DrawModeCardStack` 204（两处）、`CollectionScreenKt.CollectionScreen` 185。手法同上：先看 `by remember` 个数，再考虑参数收容器。
+
+---
+
 ## ✅ r604（2026-11-18 12:xx）：统计卡两端对齐 + 二级设置分区间距收口
 
 **用户报障（原文）**：「设置-存储统计 里面的可释放空间、累计整理两个板块底部的小字，没有做到两端对齐，改一下。整个二级设置页面，每个板块距离左上角的标题小字的间距没有统一。」

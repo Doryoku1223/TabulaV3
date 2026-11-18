@@ -48,10 +48,11 @@ class UndoSnackbarFeedbackTest {
             s.contains("LaunchedEffect(visible, undoToken)"))
 
         val d = deck()
+        // r605：这两个状态收进 DeckLocalState 后写作 local.undoSequence；带不带前缀都认。
         assertTrue("DeckScreen 必须把令牌传进去",
-            d.contains("undoToken = undoSequence"))
-        val shows = Regex("showUndoSnackbar = true").findAll(d).count()
-        val bumps = Regex("undoSequence\\+\\+").findAll(d).count()
+            Regex("undoToken = (local\\.)?undoSequence").containsMatchIn(d))
+        val shows = Regex("(local\\.)?showUndoSnackbar = true").findAll(d).count()
+        val bumps = Regex("(local\\.)?undoSequence\\+\\+").findAll(d).count()
         assertEquals("每个显示撤销条的分支都要递增令牌（当前 $shows 处显示 / $bumps 处递增）",
             shows, bumps)
         assertTrue("至少要有一个触发点", shows > 0)
