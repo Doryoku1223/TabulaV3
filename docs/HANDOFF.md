@@ -7,6 +7,7 @@
 
 ### 0、一句话现状
 
+- **交付前终验（r630，docs-only，469 保持）**：全量 GATE 重跑 **BUILD SUCCESSFUL**（test/assemble/lint/detekt，lint 新增 0）；模拟器实装版本 dumpsys 实锤 **0.56.21-liangqing（469，最新刀）**；交付包三件套（467/468/469）在仓库根。**夜班交付状态：可交接、可晨检**。
 - **目视收尾（r629，docs-only，469 保持）**：四清单筛选 Dock（r619 CollectionFilterDock）**模拟器验不了**——NAS 不可达 ⇒ 四清单全 0 项 ⇒ CollectionScreen 走空态分支不渲染 Dock。该刀是纯参数装配重排（dockYears/activeCount/六 sections 移位），已过编译+GATE+八项自查；真机 27k 清单晨检点一下筛选胶囊即可补验。**夜班目视至此收官：重构页①查重页全链交互 ✓、②月份下钻三层渲染 ✓**。
 - **模拟器目视轮②（r628，docs-only 零代码，469 保持）——重构页②月份下钻三层渲染验证通过**：设置→牌堆顶栏「选择图集」图标 →整理范围页（图集行带容量 r561 ✓）→时间 Tab→**月份下钻面板全层正常**：年层「2026 13376 张 · 约 267.7 MB · 含视频 13304」+12 根月柱（PickerYearLayerContent r615 ✓）/月层 4×3 沉浸封面网格带勾选与容量（YearMonthPanelContent r612 ✓）/日层热力日历带「0 张」格（CalendarDayGridContent r615 ✓）——**无崩溃无布局错位**。空月格点击注入被吞（怪癖），交互留晨检。**重构页①②均已目视 ✓；剩余（四清单 Dock/牌堆顶栏/相册顶栏）结构更简单，晨检扫一眼即可**。
 - **侦察轮（r627，docs-only 零代码，469 保持）——AlbumContentViewBody 171 裁剪方案备好**：`groupPeriod/viewMode/gridColumns/sort` 四个 `by remember` 是 r605 容器化时的「初始值来自外部」遗留（r615 已证明解法：初值进构造参）——白天刀=AlbumLocalState 加 4 字段+4 构造参、体内 33 处引用换 local.xxx（grep 已点数：groupPeriod 16/viewMode 17）。预计 171→~160s。
