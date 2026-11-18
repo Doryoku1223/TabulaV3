@@ -38,10 +38,11 @@ object NasThumbDiskCache {
 
     /** 进程内装一次；重复调用无害（幂等 mkdirs）。 */
     fun install(context: Context) {
-        if (dir == null) {
+        val want = File(context.cacheDir, "nas_thumbs")
+        if (dir?.absolutePath != want.absolutePath) {
             synchronized(lock) {
-                if (dir == null) {
-                    dir = File(context.cacheDir, "nas_thumbs").apply { mkdirs() }
+                if (dir?.absolutePath != want.absolutePath) {
+                    dir = want.apply { mkdirs() }
                 }
             }
         }
@@ -77,6 +78,8 @@ object NasThumbDiskCache {
         try {
             // r617：压缩+写盘放锁外；tmp 名带线程标识——同 key 并发 put 的两个线程
             // 不再互覆同一个 .tmp。rename 原子落地，读者要么看不到要么看到完整文件。
+            // r636：写前确保父目录存在（install 后系统清理 cacheDir 不会让 put 静默失败）。
+            f.parentFile?.mkdirs()
             val tmp = File(f.parentFile, f.name + ".tmp-" + Thread.currentThread().id)
             tmp.outputStream().use { out ->
                 bitmap.compress(THUMB_FORMAT, THUMB_QUALITY, out)
