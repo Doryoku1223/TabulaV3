@@ -18,8 +18,8 @@
 
 | 项 | 值 |
 |---|---|
-| 版本 | **446 / 0.55.98-liangqing**（aapt2 实测，真机已装 ✓）——r585n3 查重页副本标注（完全相同副本/视觉相似二元标注） |
-| HEAD | r597 代码 commit `57b11bd`（最大 20 张照片页+统计入口行；r581n Burst ID 修正/审查入 1.44b）+ docs `47641cb`；下轮 `git log -1` 现取 |
+| 版本 | **446 / 0.55.98-liangqing**（aapt2 实测，真机已装 ✓）——r585n3/r585n4 查重页副本标注+相似度百分比 |
+| HEAD | `a2c4965`（r585n4 相似度百分比）+ docs；下轮 `git log -1` 现取 |
 | GATE | 全绿：**1229 测试 / 0 失败 / 0 错误 / 8 跳过**（XML 聚合 179 文件）+ `assembleDebug` + `:app:detekt` 0 error + `lintDebug` **0 Error**（7W）。⚠️ 新增无 modifier 的 `@Composable` 必须**同时** `@Suppress("ModifierMissing", "ComposeModifierMissing")`（detekt 与 lint 是两条不同规则，各报各的）；`SettingsSeenPhotosPlacementTest` 第 1 条按逐行结构改写（见 1.45）；⚠️ 本行是 **r596 时点重量**，其后 r597/r599n 又加了测试与 golden，**出场前必须重跑一次**（`./gradlew :app:testDebugUnitTest :app:detekt :app:lintDebug`） |
 | dex 红线 | PASS，最高 **226**（`MonthDrilldownPickerKt` / `DeckScreenKt`，余量 29）；`AlbumViewScreenKt` 215 —— r596 未抬高（行声明拆到独立文件 `SettingsRowSpecKt`） |
 | 出货包 | `两清-r585n4-相似度百分比-0.55.98.apk`（446 最新）；r560–r597 已被取代 |
