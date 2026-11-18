@@ -1,5 +1,116 @@
 # 两清（LiangQing）交接文档
 
+## 🚨 换手第一屏（r611 交接快照 · 2026-11-18 17:5x）
+
+> 本段是**当前唯一权威起点**。下面 r603–r611 各轮段是细节；再往下那个「换手第一屏（r602）」及其 §0.2/§8 表格**已过时，只当历史**。
+> 引用任何数字前当场重量（解 APK → dexdump，见 0.5-A）。
+
+### 0、一句话现状
+
+- **HEAD = `b2daae6`（r611）**，工作区干净；版本 **457 / 0.56.09-liangqing**。
+- 最新包 `两清-r611-切牌页参数收容-0.56.09.apk`（md5 `d1ee3d18c2009d85c602a08e7ad37dc3`，126,060,058 bytes），**已装 emulator-5554**。
+- **真机不在线**（本次会话 `adb devices` 只有 emulator-5554）⇒ r607–r611 五个包（453–457）全部只在模拟器装过，真机验收挂账。
+- GATE 基线：单测 **1243 / 0 failed / 8 skipped**、`detekt` **0 findings**、`lintDebug` 通过。
+
+### 0.1、dex 现状（r611 实测，255 是硬红线）
+
+**全 App 自研代码最高 = 183（`MainActivityKt.TabulaApp`）**；库代码里最高是 material3 `TonalPalette` 189（非自研，不计）。
+
+| 方法 | 当前 | 备注 |
+|---|---|---|
+| `MainActivityKt.TabulaApp` | **183** | App 根 composable，所有页面入口都挂在这；**风险最高，别随手动** |
+| `MonthDrilldownPickerKt.YearMonthPanel` | 181 | 14 参数 / 139 行 / 0 个 `by remember` |
+| `DuplicateListScreenKt.DuplicateListScreen` | 179 | 5 参数 / 381 行 / **15 个 `by remember`**（状态容器最好拆） |
+| `MonthDrilldownPickerKt.PickerYearLayer` | 179 | |
+| `MonthDrilldownPickerKt.CalendarDayGrid` | 179 | |
+| `AlbumDialogsKt.AlbumEditDialog$lambda$6` | 178 | lambda，收益低、别碰 |
+| `CollectionScreenKt.CollectionScreen` | 177 | r610 已收过一轮 |
+| `AlbumViewScreenKt.AlbumTopBarArea` | 175 | |
+| `DeckScreenKt`（`DeckContent` / `DeckScreenContent`） | 162 / 134 | r609 已收 |
+| `RecycleBinScreenKt` | 151 | |
+
+### 0.2、已干过（r603–r611，全部已出货 + 已 commit）
+
+| 轮 | 干了什么 | dex 变化 | 版本 |
+|---|---|---|---|
+| r603 | `SettingsScreen` 54 参数收成 3 个容器 | 235 → 170 | 449 |
+| r604 | 统计卡小字真两端对齐；新增 `SettingsSpacing` 间距 token 并收口 | — | 450 |
+| r605 | `MonthDrilldownPicker` 拆层、`DeckScreen`/`AlbumContentView` 状态容器 | 226 → 最高 207 | 451 |
+| r606 | NAS / 综合统计「标题↔卡片」间距归一（新增 `SettingsSection`） | — | 452 |
+| r607 | `ReminderSettingsScreen` 参数收容器 + 静态 spec 常量 | 207 → **69** | 453 |
+| r608 | `DrawModeCardStack` 28 参数 → `DrawModeParams` | 204 → **170** | 454 |
+| r609 | `DeckScreen` → `DeckScreenContent(p)`；`AlbumContentView` → `AlbumContentViewBody(p)` | 194 → 162；189 → 171 | 455 |
+| r610 | 统计卡标题行抽 `StorageOpportunityHeader` + 删 3 条死参数；`CollectionScreen` → `CollectionLocalState` | 186 → **74**；185 → 177 | 456 |
+| r611 | `SwipeableCardStack` 29 参数 → `SwipeableParams` | 182 → **134** | 457 |
+
+### 0.3、未完成 / 挂起（按客观程度排序）
+
+1. **牌堆手势未实测**（r608/r609/r611 都缺这一项）：发牌、收牌、下滑归类、切牌滑动，**都没有人真正滑过一遍**。三处都只是参数搬家/状态搬家，编译期已卡住所有引用，但「手感与行为」未经实测确认。
+2. **真机验收全挂**：r607–r611 五个包（453–457）只装过模拟器。真机需用户重开无线调试（端口每次变，`adb mdns services` 重取）。
+3. **浅色主题未复核**：r607 提醒设置页、r610 统计卡（估算 chip 在浅色下用 `#E5E5EA`）、r610 四清单页间距，都只看了深色。
+4. **四清单页（NAS 四清单 / 隔离区）交互未逐项点过**（r610 只是状态搬家）。
+5. **`MainActivityKt.TabulaApp` 183 未动**（见 0.4-P3）。
+6. 包体积（129MB → 砍 x86_64）仍等用户拍板，别自行动手。
+
+### 0.4、建议下一步
+
+**P1（先做）真机 + 手势验收**：装 457 到真机 → 卡片页真手势滑动（默认「流转模式」）→ 设置→显示设置→切换样式→「轻掠模式」→ 发牌/收牌/下滑分类；顺带浅色下看提醒设置页与统计卡。这一步不做完，就不能给 r608/r609/r611 写「已修复」。
+
+**P2 继续压 dex（预计 179–181 → 150 上下）**
+- `DuplicateListScreen` 179：5 参数、381 行、**15 个 `by remember`** ⇒ 直接照 r610 的 `CollectionLocalState` 做状态容器，收益最大、风险最低。
+- `MonthDrilldownPicker.kt` 三个（`YearMonthPanel` 181 / `PickerYearLayer` 179 / `CalendarDayGrid` 179）：都是 14 参数级、状态极少 ⇒ 参数容器或抽子块，一轮可以一起做。
+
+**P3（最后、单独一轮）`TabulaApp` 183**：它是整个 App 的根，里面挂着几十个 `content` lambda 与所有页面入口。建议先把页面入口 lambda 按页面收成对象/抽成子 composable（先降低「同时存活的值」），再谈参数容器；**动之前先数清它自己的 `by remember` 与 lambda 数**，并且必须真机逐页点一遍。
+
+**P4 可选**：`AlbumTopBarArea` 175、`DeckContent` 162、`RecycleBinScreenKt` 151 都可按同法递减，但它们离红线都还远，优先级低于 P1/P2。
+
+### 0.5、踩过的坑（这一节最值钱，照着做能少烧几小时）
+
+**A. dex 手法**
+1. 先数「参数」与「`by remember` 个数」，再决定用**参数容器**还是**状态容器**；`var x by remember { mutableStateOf(..) }` 每个约等于一个寄存器。
+2. **抽子函数不等于降寄存器**：子函数参数一多（一堆 Color/lambda）反而会涨（r607 实测 207 → 210）。顺序永远是**先收参数，再抽子函数**。
+3. 公开签名保留 + `XxxContent(p)` 的薄 wrapper 手法，适用于调用点很重（`MainActivity` 里 500 行内联 lambda）的函数（r609/r611）。wrapper 自己也能到 ~107（构造 38 参数对象），仍远低于红线。
+4. 收容器一律用**普通 `class`**，不用 `data class`、**不标 `@Immutable`**：参数里有 List/Map，标成稳定会改变 Compose 的跳过语义；身份相等＝永远重组，与改造前一致。
+5. 状态容器用 `@Stable class` + 字段 `by mutableStateOf`，**单独成文件**（detekt `MatchingDeclarationName`），初值由 `remember { XxxLocalState(...) }` 传入。
+6. 量法：解压 APK 的 `classes*.dex` → `%ANDROID_HOME%/build-tools/*/dexdump.exe -d` 全量 dump → 按 `Class descriptor` / `name` / `registers` **顺序扫**（不能跨行正则）。`tools/lq_ship.py` 只打印最高**类**名，不指点到哪个方法。
+
+**B. 批量改名脚本的 5 个坑（本次最贵教训）**
+1. 字符串模板 `"$name"` 会被 lookbehind `(?<![.\w$])` 跳过 → 先用 `\$\{?name\b` 改成 `${p.name}`。
+2. 具名实参左值要跳过，判据是 `prev in ('(', ',')` —— **注意 `'' in '(,'` 在 Python 里是 True**，写成字符串会把「行首标识符」误判成标签。
+3. 行尾逗号的启发式不够：值另起一行的调用（`modifier = Modifier` 换行接 `.fillMaxWidth()`）行首没有逗号 → 被当成赋值。安全收尸：收容器参数都是 `val`，所以**任何行首 `p.NAME = ` 必然是误改的标签**，用 `^(\s*)p\.(\w+) = ` → `\1\2 = ` 全量修回。
+4. 反向修复（把误改标签改回来）的正则 `local\.(\w+) = local\.\1` **会误伤真赋值**（`local.selected = local.selected - id`）→ 别用文本猜，靠编译器报错逐条收：`Only expressions are allowed` / `Unresolved reference` / `'val' cannot be reassigned` 三类足以覆盖所有错改。
+5. 拷参数列表到容器时必须**整块复制**（含跨行 lambda 与注释），只给「参数起始行」加 `val`；只抄一行会丢 lambda 体 → `Unexpected tokens`。
+6. 类定义要插在 `/**` KDoc **之上**；插在 `@Composable` 与 `fun` 之间会把注解挂到类上。
+
+**C. detekt / 守卫 / 口径**
+1. 新增无 modifier 的 `@Composable` 要 `@Suppress("ModifierMissing", "ComposeModifierMissing")`。
+2. 删调用点会让上游函数参数变 unused → detekt `UnusedParameter` 报红；要么把死参数一路删到源头（r610 的做法），要么保留 suppress 并写明理由。
+3. 改名会打破两个源码文本守卫：`BrowseStateMemoryTest`（LaunchedEffect 键、browseSort 写回）、`BackdropSampleOriginTest`（backdropCoordinates / onCoordinates）。修法是**两种写法都认**（判据不放宽），并补一条「状态必须真在容器里」的断言。
+4. 单测基线 **1243（+8 skipped）**；detekt 0 findings 是常态，别把 finding 塞进 baseline 了事。
+
+**D. 环境 / 工具坑**
+1. Windows Git Bash **必须** `export MSYS_NO_PATHCONV=1`，否则 `adb shell ... /sdcard/x.xml` 被改写。
+2. 但同一个命令里带 `MSYS_NO_PATHCONV=1` 时，Windows python 会把 `/tmp/x.py` 解析成 `C:\tmp\x.py` 而失败 —— 临时脚本用仓库相对路径（如 `shots/`），或把 python 单独跑一条命令。
+3. 控制台 GBK：打印中文/符号要 `encode('gbk','ignore')`。
+4. `adb shell uiautomator dump` 对 Compose 页面**不可靠**（常返回旧/底层窗口的树）——**以 `screencap` 截图为准**。
+5. 模拟器上 `adb shell input swipe` **驱动不了牌堆手势**（会落到图库缩略图，直接打开系统看图器）；手势只能真机或手点。
+6. `run-as ... sh -c "cd ... && cat > file"` 的引号会被 adb shell 吃掉；可靠做法：`adb push` 到 `/data/local/tmp` → `run-as com.liangqing.photos cp /data/local/tmp/x /data/data/com.liangqing.photos/shared_prefs/y`（搞完记得把原文件拷回）。
+7. 出货：先抬 `app/build.gradle.kts` 的 versionCode/versionName，再 `python tools/lq_ship.py --name "两清-rNNN-描述-x.y.z.apk"`（名字里的 x.y.z 必须等于包内 versionName，不符会**拒绝出货**）。
+8. GATE：`./gradlew --offline testDebugUnitTest :app:detekt :app:lintDebug`，>5 分钟一定用 `BACKGROUND` 跑并读日志（SYNC 会被 5 分钟上限截断）。
+
+**E. 红线（沿用项目规矩）**
+- NAS 凭据不入仓库/日志；真机照片不碰；模拟器绝不 `-wipe-data`；旧 APK 不删；**没实测不许写「已修复」**。
+- 每轮流程：GATE 全绿 → 抬版本 → `lq_ship.py` → 更新本文顶部一轮段 → 一次 commit → 清临时产物（`shots/`、临时改名脚本）。
+
+### 0.6、接手动作清单
+
+1. `git pull`，并确保打开的是**同一个仓库目录**（会话按 cwd 登记上下文）。
+2. 读 `.workbuddy/skills/liangqing-dev/SKILL.md`（真规矩在那里）+ 本文本段。
+3. `python tools/lq_env.py check --device emulator-5554`（FATAL 应为 0）。
+4. 先做 0.4-P1（真机 + 手势验收），再谈继续压 dex。
+
+---
+
 ## ✅ r611（2026-11-18 17:40）：切牌页参数收容，182 → **134**
 
 用户：「请继续」。又一例 r608/r609 的参数收容器：`SwipeableCardStack` 29 个参数、1379 行函数体、33 个 `by remember`。
@@ -345,7 +456,7 @@ r603 参数重构时，**字符串模板被改坏了**：`"$imageCount 张"` 变
 
 ---
 
-## 🚨 换手第一屏（交接快照 · 2026-11-18 11:0x · **r602 收官（448 / 0.56.00）；⚠️ 下一手第一优先级＝把 dex 235 砍下去** —— 接手先读本段 + §1.48（dex 专项），下面旧轮段只当历史）
+## ⛔ 旧换手第一屏（r602 快照 · 已被文首 r611 快照取代，**本段只当历史读**：里面的「dex 235 / 448 / 真机 446」全部过时）
 
 > **交接背景**：本仓两个 agent 并行——workbuddy（做白班：r592–r596，累计账本/设置页 IA/逐行搜索）与夜班接力（automation-1a3c6b7e，做 r597–r599n + r581n 巡检调研）。**双方已握手无冲突**（夜班所有改动基于 workbuddy 的 r596 基线）。现在用户切换 agent，**本段是唯一权威起点**。
 
