@@ -809,9 +809,6 @@ private fun AlbumContentView(
 @Composable
 private fun AlbumContentViewBody(p: AlbumContentParams) {
     val context = LocalContext.current
-    // r605：本地 UI 状态收进一个 @Stable 容器（每个 `by remember` 约两个寄存器）。
-    val local = remember { AlbumLocalState() }
-
     // 筛选与排序：与「NAS 清单」四页同一套（CollectionFilters / CollectionSorts / 同款筛选标签）。
 
     // r278（方案六）：时间轴「只看这月」落的状态。与 time 档位正交，
@@ -827,41 +824,32 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
         it != GalleryGrouping.Period.FOLDER &&
             (it != GalleryGrouping.Period.PLACE || placeEnabled)
     }
-    var groupPeriod by remember {
-        mutableStateOf(
-            galleryGroupingPeriods.firstOrNull { it.name == browsePrefs.browseGroupPeriod }
-                ?: GalleryGrouping.Period.NONE
-        )
-    }
-    // 浏览方式：宫格/列表 + 双指捏合列数，也与四清单页同一套。
-    var viewMode by remember {
-        mutableStateOf(
-            MediaViewMode.entries.firstOrNull { it.name == browsePrefs.browseViewMode } ?: MediaViewMode.GRID
-        )
-    }
-    var gridColumns by remember { mutableIntStateOf(browsePrefs.browseColumns.coerceIn(2, 5)) }
-    // r525（⑨全局搜索）：按文件名模糊搜本图集；与筛选/时间轴月正交叠加。
-
-
-    // r525（⑩排序持久化）：与 CollectionScreen 同口径——排序也读上次选择（该页此前
-    // 漏接，退出重进回「新→旧」；四清单页另一手已接，本处补齐跨页对称）。
-    var sort by remember {
-        mutableStateOf(
-            CollectionSort.entries.firstOrNull { it.name == browsePrefs.browseSort }
+    // r605：本地 UI 状态收进一个 @Stable 容器（每个 `by remember` 约两个寄存器）。
+    // r628：偏好四态初值经构造参传入（r615 先例——r605 时「绕不进去」的无参构造已扩）。
+    val local = remember {
+        AlbumLocalState(
+            initialGroupPeriod = galleryGroupingPeriods.firstOrNull { it.name == browsePrefs.browseGroupPeriod }
+                ?: GalleryGrouping.Period.NONE,
+            initialViewMode = MediaViewMode.entries.firstOrNull { it.name == browsePrefs.browseViewMode }
+                ?: MediaViewMode.GRID,
+            initialGridColumns = browsePrefs.browseColumns.coerceIn(2, 5),
+            initialSort = CollectionSort.entries.firstOrNull { it.name == browsePrefs.browseSort }
                 ?: CollectionSort.TIME_NEWEST
         )
     }
+    // r628：local.groupPeriod/local.viewMode/local.gridColumns/local.sort 四个偏好态已收进 AlbumLocalState（构造参初值）。
+    // r525（⑨全局搜索）：按文件名模糊搜本图集；与筛选/时间轴月正交叠加。
 
-    LaunchedEffect(viewMode, gridColumns, groupPeriod, sort) {
-        browsePrefs.browseViewMode = viewMode.name
-        browsePrefs.browseColumns = gridColumns
-        browsePrefs.browseGroupPeriod = groupPeriod.name
-        browsePrefs.browseSort = sort.name
+    LaunchedEffect(local.viewMode, local.gridColumns, local.groupPeriod, local.sort) {
+        browsePrefs.browseViewMode = local.viewMode.name
+        browsePrefs.browseColumns = local.gridColumns
+        browsePrefs.browseGroupPeriod = local.groupPeriod.name
+        browsePrefs.browseSort = local.sort.name
     }
     // r590：在 PLACE 档期间关掉地点开关（设置页回来）→ 退回平铺，不留一个没有数据来源的档。
     LaunchedEffect(placeEnabled) {
-        if (!placeEnabled && groupPeriod == GalleryGrouping.Period.PLACE) {
-            groupPeriod = GalleryGrouping.Period.NONE
+        if (!placeEnabled && local.groupPeriod == GalleryGrouping.Period.PLACE) {
+            local.groupPeriod = GalleryGrouping.Period.NONE
         }
     }
 
@@ -869,7 +857,7 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
     val share = rememberShareLauncher()
 
     // 筛选/排序/视图变化时重置 grid state，直接从顶部开始
-    val gridState = remember(local.filter, sort, viewMode, gridColumns) { LazyGridState() }
+    val gridState = remember(local.filter, local.sort, local.viewMode, local.gridColumns) { LazyGridState() }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     val pageScope = rememberCoroutineScope()
 
@@ -921,8 +909,8 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
     // r590：地点索引（PLACE 档）。后台 IO 建索引，进度可见；开关关闭/离开 PLACE 档即清空。
 
 
-    LaunchedEffect(groupPeriod, p.images, placeEnabled) {
-        if (groupPeriod != GalleryGrouping.Period.PLACE || !placeEnabled) {
+    LaunchedEffect(local.groupPeriod, p.images, placeEnabled) {
+        if (local.groupPeriod != GalleryGrouping.Period.PLACE || !placeEnabled) {
             local.placeLabels = emptyMap()
             local.placeIndexProgress = null
             return@LaunchedEffect
@@ -938,12 +926,12 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
     }
 
     LaunchedEffect(
-        p.images, local.filter, sort, needsFeatureLookup, local.timelineMonth, groupPeriod, local.debouncedSearchText,
+        p.images, local.filter, local.sort, needsFeatureLookup, local.timelineMonth, local.groupPeriod, local.debouncedSearchText,
         local.ocrHitKeys, local.visionHitKeys, local.placeLabels
     ) {
         local.pipeline = withContext(Dispatchers.Default) {
             buildAlbumPipeline(
-                p.images, local.filter, sort, needsFeatureLookup, local.timelineMonth, groupPeriod, p.featureLookup,
+                p.images, local.filter, local.sort, needsFeatureLookup, local.timelineMonth, local.groupPeriod, p.featureLookup,
                 local.debouncedSearchText, local.ocrHitKeys, local.visionHitKeys, local.placeLabels
             )
         }
@@ -969,7 +957,7 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
     val currentMonthIndex by remember(tileMonthsByIndex, timelineMonths) {
         derivedStateOf {
             // r288：列表模式走 listState（同月直查），宫格走 gridState。
-            if (viewMode == MediaViewMode.LIST) {
+            if (local.viewMode == MediaViewMode.LIST) {
                 val lInfo = listState.layoutInfo.visibleItemsInfo.firstOrNull()
                     ?: return@derivedStateOf -1
                 val lImg = sortedImages.getOrNull(lInfo.index)
@@ -985,9 +973,9 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
     }
     // r292：顶部信息精确到「日」——只显示年月时，同一个月里滚几十屏文字都不变，
     // 看起来就是"顶部不更新"。取当前第一个可见项的时间戳，滚动时逐日变化。
-    val firstVisibleMillis by remember(viewMode, gridCells) {
+    val firstVisibleMillis by remember(local.viewMode, gridCells) {
         derivedStateOf {
-            val listMode = viewMode == MediaViewMode.LIST
+            val listMode = local.viewMode == MediaViewMode.LIST
             val idx = if (listMode) {
                 listState.layoutInfo.visibleItemsInfo.firstOrNull()?.index
             } else {
@@ -1005,7 +993,7 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
 
     val monthPlaceCache = remember { androidx.compose.runtime.mutableStateMapOf<Int, String>() }
     // r285：只要宫格在滚动就持续显示「时间 · 地点」，停止 1s 后淡出（同月滚几十页也持续显示）。
-    val isScrolling by remember { derivedStateOf { if (viewMode == MediaViewMode.LIST) listState.isScrollInProgress else gridState.isScrollInProgress } }
+    val isScrolling by remember { derivedStateOf { if (local.viewMode == MediaViewMode.LIST) listState.isScrollInProgress else gridState.isScrollInProgress } }
     // r303（用户 2026-11-09 报障）：浏览页滚动条要**跟着页面滚**，不再死停顶部；
     // 行程端点 = 第一行图片中线 / 最后一行图片中线（由 railHalfRow 内缩，不再用写死的 60/240dp）。
     // 进度条只在宫格分支渲染（r278），所以这里只算宫格；列表模式没有这条 rail。
@@ -1182,8 +1170,8 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
                 local.filter = CollectionFilter()
                 local.timelineMonth = null
             },
-            viewMode = viewMode,
-            onViewModeChange = { viewMode = it },
+            viewMode = local.viewMode,
+            onViewModeChange = { local.viewMode = it },
             searchActive = local.searchActive,
             onSearchActiveChange = { local.searchActive = it },
             searchText = local.searchText,
@@ -1263,8 +1251,8 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
                 FilterSectionSpec(
                     label = "排序",
                     optionLabels = CollectionSort.entries.map { it.label },
-                    selectedLabel = sort.label
-                ) { i -> sort = CollectionSort.entries[i] },
+                    selectedLabel = local.sort.label
+                ) { i -> local.sort = CollectionSort.entries[i] },
                 // r539（用户拍板）：图集页隐藏「按文件夹」——手机图集本就按文件夹分类，
                 // 该选项语义冗余；FOLDER 只保留给 NAS 四清单（相对路径才有文件夹语义）。
                 // r558：搜索态下分组不生效（文字命中优先会打乱时间序），这一项直接给 null，
@@ -1275,8 +1263,8 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
                     FilterSectionSpec(
                         label = "分组",
                         optionLabels = galleryGroupingPeriods.map { it.label },
-                        selectedLabel = groupPeriod.label
-                    ) { i -> groupPeriod = galleryGroupingPeriods[i] }
+                        selectedLabel = local.groupPeriod.label
+                    ) { i -> local.groupPeriod = galleryGroupingPeriods[i] }
                 }
             )
             val dockActiveCount = listOf(
@@ -1285,8 +1273,8 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
                 local.filter.duration != DurationBucket.ALL,
                 local.filter.time != TimeBucket.ALL,
                 local.filter.year != null,
-                sort != CollectionSort.TIME_NEWEST,
-                groupPeriod != GalleryGrouping.Period.NONE,
+                local.sort != CollectionSort.TIME_NEWEST,
+                local.groupPeriod != GalleryGrouping.Period.NONE,
                 local.timelineMonth != null
             ).count { it }
 
@@ -1319,7 +1307,7 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
                         onAction = { local.filter = CollectionFilter() }
                     )
                 }
-            } else if (viewMode == MediaViewMode.LIST) {
+            } else if (local.viewMode == MediaViewMode.LIST) {
                 // 列表模式：与四清单页的列表同一观感（56dp 缩略图 + 名称 + 大小/日期 + 勾选）。
                 // r414：包一层 Box —— 底部筛选 Dock 是列表的悬浮层（与宫格分支同款同条件）。
                 Box(Modifier.fillMaxSize()) {
@@ -1454,7 +1442,7 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
                 )
             ) {
             LazyVerticalGrid(
-                columns = GridCells.Fixed(gridColumns),
+                columns = GridCells.Fixed(local.gridColumns),
                 contentPadding = PaddingValues(
                     start = 4.dp,
                     end = 4.dp,
@@ -1475,7 +1463,7 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
                         detectPinchToZoom { scale ->
                             local.pendingZoom *= scale
                             if (GridZoom.crossedStep(local.pendingZoom)) {
-                                gridColumns = GridZoom.columnsAfter(gridColumns, local.pendingZoom)
+                                local.gridColumns = GridZoom.columnsAfter(local.gridColumns, local.pendingZoom)
                                 local.pendingZoom = 1f
                             }
                         }
@@ -1493,7 +1481,7 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
                     count = gridCells.size,
                     key = { index -> gridCells[index].lazyKey() },
                     span = { index ->
-                        if (gridCells[index] is GalleryCell.Header) GridItemSpan(gridColumns) else GridItemSpan(1)
+                        if (gridCells[index] is GalleryCell.Header) GridItemSpan(local.gridColumns) else GridItemSpan(1)
                     },
                     contentType = { index -> if (gridCells[index] is GalleryCell.Header) "header" else "tile" }
                 ) { index ->
@@ -1561,7 +1549,7 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
             // r278（方案三/六）：右侧月度时间轴——单击跳月，长按（可拖）松手「只看这月」。
             // r350：可见性改由「宫格能否滚动」决定，不再要求 ≥3 个月份（见 railAvailable）。
             // r590：PLACE 档隐藏月份轴（与 CollectionScreen 的 FOLDER 同口径——组序不再是时间序）。
-            if (!local.isSelectionMode && railAvailable && groupPeriod != GalleryGrouping.Period.PLACE) {
+            if (!local.isSelectionMode && railAvailable && local.groupPeriod != GalleryGrouping.Period.PLACE) {
                 val railScope = gridScope
                 MonthTimelineRail(
                     onScrub = { frac ->
@@ -1603,7 +1591,7 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
             }
 
             // r590：地点解析进度 / 缺权限说明（只在 PLACE 档显示，解析完自动消失）。
-            if (groupPeriod == GalleryGrouping.Period.PLACE && placeEnabled) {
+            if (local.groupPeriod == GalleryGrouping.Period.PLACE && placeEnabled) {
                 val note = when {
                     !com.tabula.v3.data.repository.CardPlaceResolver.hasLocationPermission(context) ->
                         "缺少「照片位置」权限，全部归未知地点（设置页可授权）"
