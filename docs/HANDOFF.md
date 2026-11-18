@@ -11,23 +11,68 @@
 - 最新包 `两清-r612-年月面板参数收容-0.56.10.apk`（md5 `4b39fe6e7f81662e567234d39e27e594`，126,060,058 bytes），**已装 emulator-5554**。
 - **真机不在线**（本次会话 `adb devices` 只有 emulator-5554）⇒ r607–r611 五个包（453–457）全部只在模拟器装过，真机验收挂账。
 - GATE 基线：单测 **1243 / 0 failed / 8 skipped**、`detekt` **0 findings**、`lintDebug` 通过。
+- **dex 复量**：`python tools/lq_dex_audit.py --min 150`（r612 入库）；§0.1 的 A/B/C 三张表就是这份输出的整理，开工前先跑一遍对一遍。
 
-### 0.1、dex 现状（r612 实测，255 是硬红线）
+### 0.1、dex 现状（r612 包实测，**方法级**，255 是硬红线）
 
-**全 App 自研代码最高 = 183（`MainActivityKt.TabulaApp`）**；库代码里最高是 material3 `TonalPalette` 189（非自研，不计）。
+> **复量命令（别再手搓 dexdump）**：
+> `python tools/lq_dex_audit.py --min 150`（r612 入库的常驻工具，自动取根目录最新的 `两清-r*.apk`）
+>
+> 它解 `classes*.dex` → `dexdump -d` → 打印 `类.方法 = registers` 倒序表；`[lambda]` 标记的是 inline lambda 的编译器产物。
+> `--apk <路径>` 可指定包（比如还没出货的 `app/build/outputs/apk/debug/app-debug.apk`），`--all` 连库代码一起看，`--top N` 调行数。
+> **`tools/lq_ship.py` 只汇总到「类」，指点不到方法，别拿它当 dex 依据。**
+> 口径：dexdump 十进制 registers 原值；Compose 方法名后的 `-xxxx` 是 mangled 后缀，照原样看。
 
-| 方法 | 当前 | 备注 |
+**全 App 自研代码最高 = 183（`MainActivityKt.TabulaApp`）**，离红线 255 还有 **72 个寄存器余量**；
+库代码最高是 material3 `TonalPalette` 189（非自研，不计）。
+r612 实测：18 个 dex、**22913 个自研方法**，其中 **≥150 的有 34 个**（本表全列）。
+
+#### A. 还没压、值得压的（= 下一轮作业单，已按性价比排序）
+
+| 方法 | dex | 特征 | 建议手法 |
+|---|---|---|---|
+| `DuplicateListScreenKt.DuplicateListScreen` | **179** | 5 参数 / 381 行 / **15 个 `by remember`** / 状态多参数少 | **状态容器**（照 r610 `CollectionLocalState`）——ROI 最高、风险最低，**下一轮首选** |
+| `MonthDrilldownPickerKt.PickerYearLayer` | **180** | 14 参数级、状态极少、同文件已有 r612 的现成范式 | 参数容器（照 `YearMonthPanelParams`） |
+| `MonthDrilldownPickerKt.CalendarDayGrid` | **179** | 同上，14 参数级 | 参数容器，**和上一条同一轮做** |
+| `MainActivityKt.TabulaApp` | **183** | App 根，几十个 `content` lambda + 所有页面入口 | **单独一轮**：先收页面入口 lambda，再谈容器（见 0.4-P3） |
+| `CollectionScreenKt.CollectionScreen` | **177** | r610 已收过一轮（185 → 177），仍有 13 字段级局部值 | 再抽子块 / 再收参数容器 |
+| `TopBarKt.TopBar` | **176** | 参数多、状态少 | 参数容器（文档旧表漏记，r612 前就在） |
+| `DeckTagModeAreaKt.DeckTagModeArea` | **176** | 同上 | 参数容器（旧表漏记） |
+| `AlbumViewScreenKt.AlbumTopBarArea` | **175** | 自带一个 165 的 lambda | 参数容器 / 抽子 composable |
+| `DeckGalleryGridKt.GalleryTopBar` | **173** | | 参数容器（旧表漏记） |
+| `CategorizedAlbumsViewKt.DraggableAlbumsGridInternal` | **171** | | 参数容器（旧表漏记） |
+| `AlbumViewScreenKt.AlbumContentViewBody` | **171** | r609 后的体（wrapper 已存在） | 直接对 `p.xxx` 再收一层容器 |
+| `CardStackKt.DrawModeCardStack` | **170** | r608 后的体；`executeRecallAnimation` 同为 170 | 还能再收一层状态/抽子块 |
+| `SettingsScreenKt.SettingsScreen` | **170** | r603 已从 235 收到 170，剩的多是装饰性局部值 | 收益已不高，属可选 |
+| `StatisticsScreenKt.CleanupLedgerCard` | **166** | | 参数容器（旧表漏记） |
+| `AlbumCleanupScopePageKt.AlbumCleanupScopePage` | **164** | | 参数容器（旧表漏记） |
+| `NasDeckScreenKt.NasDeckScreen` | **163** | | 参数容器（旧表漏记） |
+| `CollectionScreenKt.CollectionTopBarArea` | **162** | | 参数容器 |
+| `DeckScreenKt.DeckContent` | **162** | r609 后的体 | 再收一层 |
+| `AlbumCleanupScopePageKt.CleanupModeToggle` | **161** | | 抽子 composable |
+| `RecycleBinScreenKt.RecycleBinScreen` | **151** | | 同法递减，优先级最低 |
+| `TutorialScreenKt.AlbumGridDemo` | **151** | | 同上 |
+
+#### B. 已压过的现状值（防止重复劳动）
+
+| 方法 | 原 → 现 | 轮 |
 |---|---|---|
-| `MainActivityKt.TabulaApp` | **183** | App 根 composable，所有页面入口都挂在这；**风险最高，别随手动** |
-| ~~`MonthDrilldownPickerKt.YearMonthPanel`~~ | 181 → **154** | r612 已收（参数容器） |
-| `MonthDrilldownPickerKt.PickerYearLayer` | 180 | 14 参数级；r612 之后它成了第二高（`MonthDrilldownPicker.kt` 内下一个自然目标） |
-| `DuplicateListScreenKt.DuplicateListScreen` | 179 | 5 参数 / 381 行 / **15 个 `by remember`**（状态容器最好拆） |
-| `MonthDrilldownPickerKt.CalendarDayGrid` | 179 | |
-| `AlbumDialogsKt.AlbumEditDialog$lambda$6` | 178 | lambda，收益低、别碰 |
-| `CollectionScreenKt.CollectionScreen` | 177 | r610 已收过一轮 |
-| `AlbumViewScreenKt.AlbumTopBarArea` | 175 | |
-| `DeckScreenKt`（`DeckContent` / `DeckScreenContent`） | 162 / 134 | r609 已收 |
-| `RecycleBinScreenKt` | 151 | |
+| `SettingsScreen` | 235 → **170** | r603 |
+| `ReminderSettingsScreen` | 207 → **69** | r607 |
+| `DrawModeCardStack` / `executeRecallAnimation` | 204 → **170** | r608 |
+| `DeckScreen` → `DeckContent` | 194 → **162**（wrapper `DeckScreen` 107） | r609 |
+| `AlbumContentView` → `AlbumContentViewBody` | 189 → **171** | r609 |
+| `StorageOpportunityCard` | 186 → **74**（新 `StorageOpportunityHeader` 145） | r610 |
+| `CollectionScreen` | 185 → **177** | r610 |
+| `SwipeableCardStack` | 182 → **134**（`SwipeableCardStackContent`） | r611 |
+| `YearMonthPanel` → `YearMonthPanelContent` | 181 → **154** | r612 |
+| `MonthDrilldownPicker` | 226 → 已拆成 `PickerYearLayer` 180 / `YearMonthPanelContent` 154 | r605 + r612 |
+
+#### C. 别碰（inline lambda 的编译器产物，收益低）
+
+`AlbumEditDialog$lambda$6` 178、`StatisticsScreen$lambda$17$1$0$0` 176、`AlbumTopBarArea$lambda$0$1` 165、
+`SwipeableViewerOverlay$lambda$67` 156、`DrawModeCardStack$6$17$1.invokeSuspend$lambda$1` 154、`ViewerOverlay$lambda$79` 151。
+这类只能改**调用侧的 lambda 结构**才动得了，性质从「压 dex」变成「改架构」，常规轮不要碰。
 
 ### 0.2、已干过（r603–r612，全部已出货 + 已 commit）
 
@@ -57,9 +102,10 @@
 
 **P1（先做）真机 + 手势验收**：装 457 到真机 → 卡片页真手势滑动（默认「流转模式」）→ 设置→显示设置→切换样式→「轻掠模式」→ 发牌/收牌/下滑分类；顺带浅色下看提醒设置页与统计卡。这一步不做完，就不能给 r608/r609/r611 写「已修复」。
 
-**P2 继续压 dex（预计 179–180 → 150 上下；r612 已随手把 `YearMonthPanel` 181 → 154 收掉）**
-- `DuplicateListScreen` 179：5 参数、381 行、**15 个 `by remember`** ⇒ 直接照 r610 的 `CollectionLocalState` 做状态容器，收益最大、风险最低。
-- `MonthDrilldownPicker.kt` 三个（`YearMonthPanel` 181 / `PickerYearLayer` 179 / `CalendarDayGrid` 179）：都是 14 参数级、状态极少 ⇒ 参数容器或抽子块，一轮可以一起做。
+**P2 继续压 dex（作业单 = §0.1-A，别自己另找）**
+- `DuplicateListScreen` **179**：5 参数、381 行、**15 个 `by remember`** ⇒ 直接照 r610 的 `CollectionLocalState` 做状态容器，收益最大、风险最低，**下一轮首选**。
+- `MonthDrilldownPicker.kt` 剩两个（`PickerYearLayer` 实测 **180**、`CalendarDayGrid` **179**）：都是 14 参数级、状态极少 ⇒ 照 r612 的 `YearMonthPanelParams` 做参数容器，一轮可以一起做完（`YearMonthPanel` 已于 r612 收成 **154**，别重复做）。
+- 再往下是 170–176 一档：`TopBar` 176、`DeckTagModeArea` 176、`AlbumTopBarArea` 175、`GalleryTopBar` 173、`DraggableAlbumsGridInternal` 171、`AlbumContentViewBody` 171、`DrawModeCardStack` 170（详情见 §0.1-A）。
 
 **P3（最后、单独一轮）`TabulaApp` 183**：它是整个 App 的根，里面挂着几十个 `content` lambda 与所有页面入口。建议先把页面入口 lambda 按页面收成对象/抽成子 composable（先降低「同时存活的值」），再谈参数容器；**动之前先数清它自己的 `by remember` 与 lambda 数**，并且必须真机逐页点一遍。
 
@@ -73,7 +119,7 @@
 3. 公开签名保留 + `XxxContent(p)` 的薄 wrapper 手法，适用于调用点很重（`MainActivity` 里 500 行内联 lambda）的函数（r609/r611）。wrapper 自己也能到 ~107（构造 38 参数对象），仍远低于红线。
 4. 收容器一律用**普通 `class`**，不用 `data class`、**不标 `@Immutable`**：参数里有 List/Map，标成稳定会改变 Compose 的跳过语义；身份相等＝永远重组，与改造前一致。
 5. 状态容器用 `@Stable class` + 字段 `by mutableStateOf`，**单独成文件**（detekt `MatchingDeclarationName`），初值由 `remember { XxxLocalState(...) }` 传入。
-6. 量法：解压 APK 的 `classes*.dex` → `%ANDROID_HOME%/build-tools/*/dexdump.exe -d` 全量 dump → 按 `Class descriptor` / `name` / `registers` **顺序扫**（不能跨行正则）。`tools/lq_ship.py` 只打印最高**类**名，不指点到哪个方法。
+6. 量法：**直接用 `python tools/lq_dex_audit.py --min 150`**（r612 入库的常驻工具：自动取根目录最新 `两清-r*.apk` → 解 `classes*.dex` → `dexdump -d` → 打印 `类.方法 = registers` 倒序表，`[lambda]` 已标记，`--apk/--all/--top` 可调）。原理仍是按 `Class descriptor` / `name` / `registers` **顺序扫**（不能跨行正则）；`tools/lq_ship.py` 只汇总到**类**名、指点不到方法，别拿它当 dex 依据。控制台是 GBK，工具打印中文包名可能花屏，看数字行即可。
 7. 正则守卫要写 `(?!\s*=(?!=))` 而不是 `(?!\s*=)`：`x == y` 也会被后面的 `=` 拦住，漏改后只有编译器报 `Unresolved reference`（r612 踩过）。
 8. 被收容函数的 `@Composable` 上方已有 KDoc 时，插 class 要**同时处理注解归属**，否则报 `annotation is not applicable to target 'class'`；wrapper 丢了 `@Composable` 则间接调用会报错。
 9. 改名脚本改完先做「只读体检」：用 `(?<![.\w$])name` 再扫一遍新函数体，把「后面不是 `=` 的」全部打出来人工过一遍（r612 要求扫出 0 条才许往下走）。
@@ -112,7 +158,8 @@
 1. `git pull`，并确保打开的是**同一个仓库目录**（会话按 cwd 登记上下文）。
 2. 读 `.workbuddy/skills/liangqing-dev/SKILL.md`（真规矩在那里）+ 本文本段。
 3. `python tools/lq_env.py check --device emulator-5554`（FATAL 应为 0）。
-4. 先做 0.4-P1（真机 + 手势验收），再谈继续压 dex。
+4. `python tools/lq_dex_audit.py --min 150` 取 dex **方法级**基线，对照 §0.1-A 作业单开工（§0.1-B 里的是已收过的，别重复劳动）。
+5. 先做 0.4-P1（真机 + 手势验收），再谈继续压 dex。
 
 ---
 
