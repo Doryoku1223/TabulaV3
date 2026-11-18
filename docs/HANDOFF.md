@@ -1,18 +1,18 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r620 交接快照 · 2026-11-19 01:4x）
+## 🚨 换手第一屏（r621 交接快照 · 2026-11-19 02:0x）
 
-> 本段是**当前唯一权威起点**。下面 r603–r619 各轮段是细节；再往下那个「换手第一屏（r602）」及其 §0.2/§8 表格**已过时，只当历史**。
+> 本段是**当前唯一权威起点**。下面 r603–r620 各轮段是细节；再往下那个「换手第一屏（r602）」及其 §0.2/§8 表格**已过时，只当历史**。
 > 引用任何数字前当场重量（解 APK → dexdump，见 0.5-A）。
 
 ### 0、一句话现状
 
-- **HEAD = r620（`git log -1` 自取，`d7ce735`）**，工作区干净；版本 **466 / 0.56.18-liangqing**。
-- 最新包 `两清-r620-牌堆标签区抽块-0.56.18.apk`，**已装 emulator-5554；真机（小米 13）未装**。
+- **HEAD = r621（`git log -1` 自取，`0bb2349`）**，工作区干净；版本 **467 / 0.56.19-liangqing**。
+- 最新包 `两清-r621-相册顶栏抽块-0.56.19.apk`，**已装 emulator-5554；真机（小米 13）未装**。
 - **用户 9 条报障全部关闭**（①-⑧ r614、⑨ r616）。
-- **dex 压制夜班累计七刀（r615-r620）**：≥150 项 34→**33**；**当前榜首：AlbumEditDialog$lambda$6 178（C 表别碰）/ TabulaApp 177（作业单标注单独一轮）/ StatisticsScreen$lambda$17$1$0$0 176（C 表别碰）/ AlbumTopBarArea 175**。DeckTagModeArea/TopBar/CollectionScreen/DuplicateListScreen/PickerYearLayer/CalendarDayGrid 已全部出 176+ 区间。
-- r614-r619 修复链全在 466 包内（报障九连修/NasThumbDiskCache+并发修+WebP/计费闸/dex 七刀）。
-- **晨检**：真机装 466 一次性验收——①27k 图集筛选胶囊秒开 ②浅色 NAS 连接板块+密码眼睛 ③缩略图滑远回滚秒出（WebP 磁盘缓存）④启动自动清失效（WiFi 下）⑤r615-r620 重构页扫一眼（查重页/月份下钻/四清单筛选 Dock/牌堆顶栏/牌堆标签区三模式）。
+- **dex 压制夜班累计八刀（r615-r621）**：≥150 项 34→**32**；**当前榜首：AlbumEditDialog$lambda$6 178（C 表别碰）/ TabulaApp 177（作业单标注单独一轮）/ StatisticsScreen$lambda$17$1$0$0 176（C 表别碰）**。非 lambda 自研最高 = TabulaApp 177。AlbumViewScreenKt 类级 175→171。
+- r614-r620 修复链全在 467 包内（报障九连修/NasThumbDiskCache+并发修+WebP/计费闸/dex 八刀）。
+- **晨检**：真机装 467 一次性验收——①27k 图集筛选胶囊秒开 ②浅色 NAS 连接板块+密码眼睛 ③缩略图滑远回滚秒出（WebP 磁盘缓存）④启动自动清失效（WiFi 下）⑤r615-r621 重构页扫一眼（查重页/月份下钻/四清单筛选 Dock/牌堆顶栏/牌堆标签区/相册页顶栏+搜索行+菜单）。
 - GATE：单测全绿、detekt 0、lint 新增 0、dex 红线 PASS；**复量前必须 assembleDebug**；模拟器 input tap 静默吞→`input swipe` 按住式手势。
 
 ### 0.1、dex 现状（r612 包实测，**方法级**，255 是硬红线）
@@ -80,6 +80,7 @@ r612 实测：18 个 dex、**22913 个自研方法**，其中 **≥150 的有 34
 
 | 轮 | 干了什么 | dex 变化 | 版本 |
 |---|---|---|---|
+| r621 | **dex 刀**：AlbumTopBarArea 两块抽出——「⋯」菜单装配块（6 lambda）→`AlbumTopBarMenu`、搜索输入行→`AlbumSearchRow`；⚠️ 坑=LocalContext.current 不能进普通 lambda（菜单回调），新函数各补 val context | 175→出 150 榜（≥150 项 33→**32**；AlbumViewScreenKt 类 175→171） | 467 |
 | r620 | **dex 刀**：DeckTagModeArea 的 FIXED_TAP 分支抽顶层 `DeckFixedTapArea`（albums/tagPositions/currentImage 等 10 值出父作用域；tagPositions 原地回写照 r529 抑制） | 176→出 150 榜（≥150 项 34→33） | 466 |
 | r619 | **dex 双刀**：①CollectionScreen 筛选 Dock 装配块抽 `CollectionFilterDock`（177→**167**）②TopBar cleanup 组 10 参收 `TopBarCleanupParams`+wrapper/Content 拆分（176→**165**）；⚠️ GATE 红一次：`TopBarContent` modifier 缺默认值=ComposeModifierWithoutDefault，补默认参后全绿 | 178→178（榜首仍是 C 表 lambda；TabulaApp 177 下一目标） | 465 |
 | r618 | **对标 immich**：NasThumbDiskCache 落盘格式 JPEG 72 → WebP 有损 75（体积省 ~25-35% 命中率升；内容嗅探解码旧文件零迁移） | dex 不变（最高 178） | 464 |
