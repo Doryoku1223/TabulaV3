@@ -16,6 +16,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import com.tabula.v3.ui.components.lqScreenBackground
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,7 +51,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -72,6 +72,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -891,7 +892,7 @@ private fun OpportunityRowsContent(
             iconTint = accentColor,
             title = "回收站待清理",
             hint = "${StorageStatsManager.formatBytesShort(recycleBinBytes)} · 可直接释放",
-            trailing = { TextButton(onClick = onOpenRecycleBin) { Text("去回收站") } },
+            trailing = { TrailingLink("去回收站", accentColor, onOpenRecycleBin) },
             textColor = textColor,
             secondaryTextColor = secondaryTextColor
         )
@@ -905,7 +906,7 @@ private fun OpportunityRowsContent(
                 iconTint = accentColor,
                 title = "NAS 隔离区",
                 hint = "$quarantineCount 项待你处置",
-                trailing = { TextButton(onClick = onOpenQuarantine) { Text("去隔离区") } },
+                trailing = { TrailingLink("去隔离区", accentColor, onOpenQuarantine) },
                 textColor = textColor,
                 secondaryTextColor = secondaryTextColor
             )
@@ -923,7 +924,7 @@ private fun OpportunityRowsContent(
                 }（仅字节与分辨率完全相同的副本）"
                 else -> "未发现完全相同的副本 · 逐项确认后清理"
             },
-            trailing = { TextButton(onClick = onOpenDuplicates) { Text("去清理") } },
+            trailing = { TrailingLink("去清理", accentColor, onOpenDuplicates) },
             textColor = textColor,
             secondaryTextColor = secondaryTextColor
         )
@@ -953,12 +954,37 @@ private fun OpportunityRowsContent(
                 iconTint = accentColor,
                 title = "最大 20 张照片",
                 hint = "合计 ${StorageStatsManager.formatBytesShort(topLargeFilesBytes)} · 看看最占地方的是哪些",
-                trailing = { TextButton(onClick = onOpenTopLargeFiles) { Text("查看") } },
+                trailing = { TrailingLink("查看", accentColor, onOpenTopLargeFiles) },
                 textColor = textColor,
                 secondaryTextColor = secondaryTextColor
             )
         }
     }
+}
+
+/**
+ * r600：行尾链接（去回收站 / 去隔离区 / 去清理 / 查看）——**右端必须与同卡内的数值同一条竖线**。
+ *
+ * 报障现场（用户 2026-11-18）：「可释放空间、累计整理，右边文字没有整体对齐」。
+ * 量了像素：卡片内容右缘 985px（1080 宽 / 2.5x）；「234.4 MB」「约 0 B」「回收站 + 完全相同的副本」
+ * 都到 985，但「去回收站 / 去清理」只到 **953** —— 正好差 32px（12.8dp）。
+ * 根因是 M3 `TextButton` 的 `TextButtonContentPadding` 左右各 12dp + `defaultMinSize(minWidth = 58dp)`
+ * 把文字往里推、再居中；卡片右列于是参差。
+ *
+ * 所以这里不用 TextButton：裸 `Text` + `clickable`，**右侧不留内边距**（靠卡片自身 16dp 收边），
+ * 左侧留 12dp 与标题列拉开距离，上下各 8dp 保证可点高度（行本身还有 8dp 竖向 padding）。
+ */
+@Composable
+private fun TrailingLink(text: String, color: Color, onClick: () -> Unit) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+        color = color,
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(start = 12.dp, top = 8.dp, bottom = 8.dp)
+    )
 }
 
 @Composable
