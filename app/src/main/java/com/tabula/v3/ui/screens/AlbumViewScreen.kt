@@ -2757,34 +2757,17 @@ AnimatedContent(
                         )
                     }
 
-                AlbumViewDropdownMenu(
+                // r621：菜单装配块（6 个 lambda）抽顶层降寄存器。
+                AlbumTopBarMenu(
                     expanded = showMenu,
-                    onDismiss = { onShowMenuChange(false) },
+                    onShowMenuChange = onShowMenuChange,
                     textColor = textColor,
                     secondaryTextColor = secondaryTextColor,
                     isExcludedFromRecommend = isExcludedFromRecommend,
-                    onEditClick = {
-                        onShowMenuChange(false)
-                        onEditClick()
-                    },
-                    onExcludeRecommend = onExcludeFromRecommend?.let { cb ->
-                        {
-                            onShowMenuChange(false)
-                            HapticFeedback.lightTap(context)
-                            cb(!isExcludedFromRecommend)
-                        }
-                    },
-                    onHideConfirm = {
-                        onShowMenuChange(false)
-                        onHideMenuConfirm()
-                    },
-                    onUnhideClick = onUnhideClick?.let { cb ->
-                        {
-                            onShowMenuChange(false)
-                            cb()
-                            HapticFeedback.lightTap(context)
-                        }
-                    }
+                    onEditClick = onEditClick,
+                    onExcludeFromRecommend = onExcludeFromRecommend,
+                    onHideMenuConfirm = onHideMenuConfirm,
+                    onUnhideClick = onUnhideClick
                 )
                 }
             }
@@ -2793,7 +2776,76 @@ AnimatedContent(
 }
 
 // r525（⑨）：搜索输入框——只在 searchActive 时渲染（与四清单页同一形态）。
+// r621：整行抽顶层降寄存器。
 if (searchActive) {
+    AlbumSearchRow(
+        searchText = searchText,
+        onSearchTextChange = onSearchTextChange,
+        textColor = textColor,
+        secondaryTextColor = secondaryTextColor
+    )
+}
+    }
+}
+
+/**
+ * r621：相册页顶栏「⋯」菜单装配块（6 个 lambda）从 [AlbumTopBarArea] 抽出降寄存器。
+ * 行为一字未改；菜单开关状态仍由调用方持有（onShowMenuChange）。
+ */
+@Composable
+private fun AlbumTopBarMenu(
+    expanded: Boolean,
+    onShowMenuChange: (Boolean) -> Unit,
+    textColor: Color,
+    secondaryTextColor: Color,
+    isExcludedFromRecommend: Boolean,
+    onEditClick: () -> Unit,
+    onExcludeFromRecommend: ((Boolean) -> Unit)?,
+    onHideMenuConfirm: () -> Unit,
+    onUnhideClick: (() -> Unit)?
+) {
+    val context = LocalContext.current
+    AlbumViewDropdownMenu(
+        expanded = expanded,
+        onDismiss = { onShowMenuChange(false) },
+        textColor = textColor,
+        secondaryTextColor = secondaryTextColor,
+        isExcludedFromRecommend = isExcludedFromRecommend,
+        onEditClick = {
+            onShowMenuChange(false)
+            onEditClick()
+        },
+        onExcludeRecommend = onExcludeFromRecommend?.let { cb ->
+            {
+                onShowMenuChange(false)
+                HapticFeedback.lightTap(context)
+                cb(!isExcludedFromRecommend)
+            }
+        },
+        onHideConfirm = {
+            onShowMenuChange(false)
+            onHideMenuConfirm()
+        },
+        onUnhideClick = onUnhideClick?.let { cb ->
+            {
+                onShowMenuChange(false)
+                cb()
+                HapticFeedback.lightTap(context)
+            }
+        }
+    )
+}
+
+/**
+ * r621：相册页搜索输入行（r525 形态）从 [AlbumTopBarArea] 抽出降寄存器。
+ */
+@Composable
+private fun AlbumSearchRow(
+    searchText: String,
+    onSearchTextChange: (String) -> Unit,
+    textColor: Color,
+    secondaryTextColor: Color
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -2815,7 +2867,5 @@ if (searchActive) {
             textStyle = androidx.compose.ui.text.TextStyle(color = textColor, fontSize = LqFont.Body),
             modifier = Modifier.weight(1f)
         )
-    }
-}
     }
 }
