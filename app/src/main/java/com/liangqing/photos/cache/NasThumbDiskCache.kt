@@ -21,7 +21,15 @@ object NasThumbDiskCache {
 
     /** 64MB：约 100-200 张缩略图，一张局域网清单的常用区间基本全被覆盖。 */
     private const val MAX_BYTES = 64L * 1024 * 1024
-    private const val JPEG_QUALITY = 72
+
+    /**
+     * r618（对标 immich）：缩略图落盘格式 JPEG 72 → WebP 有损 75——同观感体积省 ~25-35%，
+     * 64MB 预算多装 ~30% 条目=回滚命中率更高（报障②的后续强化）。
+     * Android 原生解码 WebP（BitmapFactory 按内容嗅探，与扩展名无关，旧 .jpg 文件零迁移；
+     * 下方 .jpg 后缀只是 evict 过滤器用的约定）。WEBP_LOSSY 需 API 30+，minSdk 31 覆盖。
+     */
+    private val THUMB_FORMAT = Bitmap.CompressFormat.WEBP_LOSSY
+    private const val THUMB_QUALITY = 75
 
     @Volatile
     private var dir: File? = null
@@ -71,7 +79,7 @@ object NasThumbDiskCache {
             // 不再互覆同一个 .tmp。rename 原子落地，读者要么看不到要么看到完整文件。
             val tmp = File(f.parentFile, f.name + ".tmp-" + Thread.currentThread().id)
             tmp.outputStream().use { out ->
-                bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)
+                bitmap.compress(THUMB_FORMAT, THUMB_QUALITY, out)
             }
             if (!tmp.renameTo(f)) tmp.delete()
             synchronized(lock) { evictIfNeeded() }
