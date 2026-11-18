@@ -317,7 +317,7 @@ fun SettingsScreen(
 
             // r596：搜索框 → 第一个分组标题之间 28dp，与其他「上一块 → 下一个标题」同口径。
             // 原来两者贴着（0dp），「外观与显示」看起来像搜索框的附属标签。
-            Spacer(modifier = Modifier.height(28.dp))
+            Spacer(modifier = Modifier.height(SettingsSpacing.SectionGap))
 
             // ========== 1 外观与显示 ==========
             val appearanceRows = buildList {
@@ -485,7 +485,7 @@ fun SettingsScreen(
             if (appearanceRows.isNotEmpty()) {
                 SectionHeader("外观与显示", textColor)
                 SettingsGroup(cardColor) { SettingsRows(appearanceRows, isDarkTheme) }
-                Spacer(modifier = Modifier.height(28.dp))
+                Spacer(modifier = Modifier.height(SettingsSpacing.SectionGap))
             }
 
             // ========== 2 整理与手势 ==========
@@ -589,7 +589,7 @@ fun SettingsScreen(
             if (gestureRows.isNotEmpty()) {
                 SectionHeader("整理与手势", textColor)
                 SettingsGroup(cardColor) { SettingsRows(gestureRows, isDarkTheme) }
-                Spacer(modifier = Modifier.height(28.dp))
+                Spacer(modifier = Modifier.height(SettingsSpacing.SectionGap))
             }
 
             // ========== 3 搜索与索引 ==========
@@ -659,7 +659,7 @@ fun SettingsScreen(
             if (indexRows.isNotEmpty()) {
                 SectionHeader("搜索与索引", textColor)
                 SettingsGroup(cardColor) { SettingsRows(indexRows, isDarkTheme) }
-                Spacer(modifier = Modifier.height(28.dp))
+                Spacer(modifier = Modifier.height(SettingsSpacing.SectionGap))
             }
 
             // ========== 4 备份与提醒 ==========
@@ -742,7 +742,7 @@ fun SettingsScreen(
             if (backupRows.isNotEmpty()) {
                 SectionHeader("备份与提醒", textColor)
                 SettingsGroup(cardColor) { SettingsRows(backupRows, isDarkTheme) }
-                Spacer(modifier = Modifier.height(28.dp))
+                Spacer(modifier = Modifier.height(SettingsSpacing.SectionGap))
             }
 
             // ========== 5 数据与存储 ==========
@@ -766,7 +766,7 @@ fun SettingsScreen(
                         icon = Icons.Outlined.Image,
                         iconTint = LqColor.AccentBlue, // Blue
                         title = "照片库",
-                        value = "$display.imageCount 张",
+                        value = "${display.imageCount} 张",
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor,
                         showArrow = false,
@@ -778,7 +778,7 @@ fun SettingsScreen(
                         icon = Icons.Outlined.Delete,
                         iconTint = Color(0xFFFF9F0A), // Orange
                         title = "回收站",
-                        value = "$display.trashCount 项",
+                        value = "${display.trashCount} 项",
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor,
                         showArrow = false,
@@ -790,7 +790,7 @@ fun SettingsScreen(
             if (dataRows.isNotEmpty()) {
                 SectionHeader("数据与存储", textColor)
                 SettingsGroup(cardColor) { SettingsRows(dataRows, isDarkTheme) }
-                Spacer(modifier = Modifier.height(28.dp))
+                Spacer(modifier = Modifier.height(SettingsSpacing.SectionGap))
             }
 
             // ========== 6 关于与帮助 ==========
@@ -856,7 +856,7 @@ fun SettingsScreen(
             if (aboutRows.isNotEmpty()) {
                 SectionHeader("关于与帮助", textColor)
                 SettingsGroup(cardColor) { SettingsRows(aboutRows, isDarkTheme) }
-                Spacer(modifier = Modifier.height(28.dp))
+                Spacer(modifier = Modifier.height(SettingsSpacing.SectionGap))
             }
 
             if (query.isNotBlank()) {
@@ -1176,7 +1176,7 @@ fun VibrationSoundScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(28.dp))
+            Spacer(modifier = Modifier.height(SettingsSpacing.SectionGap))
 
             // 振动区域
             SectionHeader("振动", textColor)
@@ -1717,7 +1717,7 @@ fun TagOrganizeScreen(
             // 只有「下滑自动选择」才用得到这两个滑块 —— 另外两种方式下它们无处生效，
             // 摆在那儿只会让人以为调了没反应。
             if (tagSelectionMode == TagSelectionMode.SWIPE_AUTO) {
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(SettingsSpacing.SectionGap))
 
                 SectionHeader("下滑手感", textColor)
                 SettingsGroup(cardColor) {
@@ -2295,7 +2295,7 @@ fun ReminderSettingsScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(SettingsSpacing.SectionGap))
             
             // 安全说明
             Box(

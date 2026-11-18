@@ -76,6 +76,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.tabula.v3.ui.components.JustifiedNoteText
 import com.tabula.v3.ui.components.glassCardSurface
 import androidx.compose.ui.unit.sp
 import com.tabula.v3.data.model.AlbumStorageInfo
@@ -389,7 +390,8 @@ fun StatisticsScreen(
             // r594（用户拍板 B）：累计整理战果 —— 与「可释放空间」互补：
             // 那张卡回答「还剩多少要清」，这张卡回答「已经清掉多少」。
             item {
-                Spacer(modifier = Modifier.height(12.dp))
+                // r604：与设置页同口径 —— 上一张卡 → 下一块，一律 SettingsSpacing.SectionGap。
+                Spacer(modifier = Modifier.height(SettingsSpacing.SectionGap))
                 CleanupLedgerCard(
                     stats = ledgerStats,
                     summary = ledgerSummary,
@@ -402,6 +404,8 @@ fun StatisticsScreen(
             // ========== 图集存储列表标题 ==========
             if (scanResult.albumStorageList.isNotEmpty() && !isScanning) {
                 item {
+                    // r604：上面那张卡 → 分区标题，同样留 SectionGap（原来贴着，一页里两种间距）。
+                    Spacer(modifier = Modifier.height(SettingsSpacing.SectionGap))
                     // r601：改用设置页同款 SectionHeader（13sp / 常规 / 0.55），
                     // 原来这里自写 16sp SemiBold，与设置主页、本地索引的分区标题不是一套。
                     SectionHeader(
@@ -724,12 +728,13 @@ private fun StorageOpportunityCard(
         )
 
         Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            // r570：口径注——「整理量」按待处置余量算（隔离区+回收站），不冒充历史累计。
-            "估算=回收站待清理+完全相同的重复副本（一键清理口径；相似组逐项确认不计入）。" +
+        // r604（用户 2026-11-18）：底部口径注要两端对齐。`TextAlign.Justify` 对中文无效
+        // （只拉伸词间空格，汉字之间没有空格），所以走 r308 的真·两端对齐组件。
+        JustifiedNoteText(
+            text = "估算=回收站待清理+完全相同的重复副本（一键清理口径；相似组逐项确认不计入）。" +
                 "实际以清理页为准。整理量按待处置余量计（NAS 隔离区+回收站）；已归类进图集的照片不重复计数。",
-            style = MaterialTheme.typography.bodySmall,
-            color = secondaryTextColor
+            color = secondaryTextColor,
+            style = MaterialTheme.typography.bodySmall
         )
     }
 }
@@ -801,10 +806,11 @@ private fun CleanupLedgerCard(
         }
 
         Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            "累计含升级前的记录；今天/本周/本月按日统计、从本版开始记，不回溯。回收站还原或彻底删除都不会让它回退。",
-            style = MaterialTheme.typography.bodySmall,
-            color = secondaryTextColor
+        // r604：同上，两端对齐。
+        JustifiedNoteText(
+            text = "累计含升级前的记录；今天/本周/本月按日统计、从本版开始记，不回溯。回收站还原或彻底删除都不会让它回退。",
+            color = secondaryTextColor,
+            style = MaterialTheme.typography.bodySmall
         )
     }
 }

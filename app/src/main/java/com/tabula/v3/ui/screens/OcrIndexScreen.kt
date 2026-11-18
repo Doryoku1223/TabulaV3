@@ -225,7 +225,7 @@ fun OcrIndexScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(SettingsSpacing.SectionGap))
 
             // r558：场景/物品识别（另一套本地索引：ML Kit 图像标签，400+ 类）。
             VisionSection(
@@ -236,7 +236,7 @@ fun OcrIndexScreen(
                 accentColor = accentColor
             )
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(SettingsSpacing.SectionGap))
 
             SectionHeader("说明", textColor)
             SettingsGroup(cardColor) {
@@ -299,7 +299,7 @@ fun OcrIndexScreen(
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center
                 )
             }
-            Spacer(modifier = Modifier.height(28.dp))
+            Spacer(modifier = Modifier.height(SettingsSpacing.SectionGap))
         }
     }
 }
@@ -443,7 +443,7 @@ private fun VisionSection(
         }
     }
 
-    Spacer(modifier = Modifier.height(12.dp))
+    Spacer(modifier = Modifier.height(SettingsSpacing.SectionGap))
     JustifiedNoteText(
         text = "认画面里的东西：河流、海、山、天空、猫狗、车、食物、建筑等 400 多类。" +
             "中文搜索会自动对应到英文标签（模型只产出英文）；认不出的照片就是搜不到，不会瞎猜。",

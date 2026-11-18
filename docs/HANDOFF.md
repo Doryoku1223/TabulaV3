@@ -1,5 +1,33 @@
 # 两清（LiangQing）交接文档
 
+## ✅ r604（2026-11-18 12:xx）：统计卡两端对齐 + 二级设置分区间距收口
+
+**用户报障（原文）**：「设置-存储统计 里面的可释放空间、累计整理两个板块底部的小字，没有做到两端对齐，改一下。整个二级设置页面，每个板块距离左上角的标题小字的间距没有统一。」
+
+### 1. 底部小字两端对齐
+
+`StatisticsScreen` 两张卡的底部口径注原来用裸 `Text`。**别用 `TextAlign.Justify`** —— Compose 只拉伸词间空白，中文没有空格，等于无效（r308 已踩过）。改成 1 已在仓库的 `JustifiedNoteText`（按行二分调 `letterSpacing` 让右缘落线，末行不拉伸），实测两卡小字每行左右都贴齐。
+
+### 2. 分区间距统一
+
+新增 **`ui/screens/SettingsSpacing.kt`**（`object SettingsSpacing`）：`PageTop=12dp` / `SectionGap=24dp` / `HeaderStart=4dp` / `HeaderBottom=7dp`；`SectionHeader` 自己改用后两个。
+
+原来各页自己摆数字：设置主页 28、显示设置 24、标签收纳 20、振动 28、本地索引 20/28 —— 同层页面四种节奏。现已全部改成 `SettingsSpacing.SectionGap`（SettingsScreen 10 处、OcrIndexScreen 4 处、StatisticsScreen 3 处）；统计页「相册占用详情」标题原来上方 0dp，也补到了 24。
+
+⚠️ detekt 有 `MatchingDeclarationName`：这个 object 不能和 `SectionHeader` 同文 —— 所以单独开 `SettingsSpacing.kt`，别再塞回 `SettingsSectionHeader.kt`。
+
+### 3. 顺手修 r603 的一个真 bug（重要）
+
+r603 参数重构时，**字符串模板被改坏了**：`"$imageCount 张"` 变成了 `"$display.imageCount 张"`，Kotlin 解析成 `${display}.imageCount` —— 设置页「数据与存储」两行会直接显示出整段 `SettingsDisplayState(...)` 的 toString。已修为 `"${display.imageCount} 张"`。教训：**批量改写参数名时，带 `$` 的插值位置要单独过一遍**（`grep '\$display\.'` 现在是干净的）。
+
+### 验收
+
+- **GATE 全绿**：`testDebugUnitTest` + `detekt` + `lintDebug`（BUILD SUCCESSFUL）。
+- **模拟器 DARK 实测**（截图看过）：存储统计两卡小字真两端对齐；卡→标题 24dp、标题→卡 7dp 在两页一致；显示设置页节奏相同。
+- 出货 **450 / 0.56.02-liangqing**，md5 `3200c884160f106c4faa1fe5e9f9f941`，dex 最高仍 226。
+
+---
+
 ## ✅ r603（2026-11-18 11:40）：dex 235 → 170，头部任务已交付
 
 > 下方「换手第一屏（r602 收官）」与 §0.1 / §1.48 的 **dex 235 待办已作废**，保留作历史。

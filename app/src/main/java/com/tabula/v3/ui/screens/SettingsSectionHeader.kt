@@ -35,7 +35,11 @@ fun SectionHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 4.dp, end = 4.dp, bottom = 7.dp),
+            .padding(
+                start = SettingsSpacing.HeaderStart,
+                end = SettingsSpacing.HeaderStart,
+                bottom = SettingsSpacing.HeaderBottom
+            ),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.Bottom
     ) {
