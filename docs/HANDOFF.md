@@ -1,16 +1,16 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r612 交接快照 · 2026-11-18 19:3x）
+## 🚨 换手第一屏（r613 交接快照 · 2026-11-18 21:3x）
 
 > 本段是**当前唯一权威起点**。下面 r603–r612 各轮段是细节；再往下那个「换手第一屏（r602）」及其 §0.2/§8 表格**已过时，只当历史**。
 > 引用任何数字前当场重量（解 APK → dexdump，见 0.5-A）。
 
 ### 0、一句话现状
 
-- **HEAD = r612（`git log -1` 自取）**，工作区干净；版本 **458 / 0.56.10-liangqing**。
-- 最新包 `两清-r612-年月面板参数收容-0.56.10.apk`（md5 `4b39fe6e7f81662e567234d39e27e594`，126,060,058 bytes），**已装 emulator-5554**。
-- **真机不在线**（本次会话 `adb devices` 只有 emulator-5554）⇒ r607–r611 五个包（453–457）全部只在模拟器装过，真机验收挂账。
-- GATE 基线：单测 **1243 / 0 failed / 8 skipped**、`detekt` **0 findings**、`lintDebug` 通过。
+- **HEAD = r613（`git log -1` 自取）**，工作区干净；版本 **459 / 0.56.11-liangqing**。
+- 最新包 `两清-r613-整理进度提醒通用化-0.56.11.apk`（md5 `93599cdbe6d3f5fcb12936f83f80bc69`，126,060,238 bytes），**已装真机（小米 13 / HyperOS 3.0 / Android 16）+ emulator-5554**。
+- **真机本轮在线**（无线调试端口 42441 / 35705 都变过，`adb mdns services` 现取；端口 10061 拒绝＝重新配对前先换端口试）。r607–r612 五个包（453–457）仍未真机验收 —— 本轮只验了 r613 这一件事。
+- GATE 基线：单测 **1246 / 0 failed / 8 skipped**、`detekt` **0 findings**、`lintDebug` 通过。
 - **dex 复量**：`python tools/lq_dex_audit.py --min 150`（r612 入库）；§0.1 的 A/B/C 三张表就是这份输出的整理，开工前先跑一遍对一遍。
 
 ### 0.1、dex 现状（r612 包实测，**方法级**，255 是硬红线）
@@ -23,7 +23,7 @@
 > **`tools/lq_ship.py` 只汇总到「类」，指点不到方法，别拿它当 dex 依据。**
 > 口径：dexdump 十进制 registers 原值；Compose 方法名后的 `-xxxx` 是 mangled 后缀，照原样看。
 
-**全 App 自研代码最高 = 183（`MainActivityKt.TabulaApp`）**，离红线 255 还有 **72 个寄存器余量**；
+**全 App 自研代码最高 = 180（`MonthDrilldownPickerKt.PickerYearLayer`，r613 实测）**，离红线 255 还有 **75 个寄存器余量**；
 库代码最高是 material3 `TonalPalette` 189（非自研，不计）。
 r612 实测：18 个 dex、**22913 个自研方法**，其中 **≥150 的有 34 个**（本表全列）。
 
@@ -34,7 +34,7 @@ r612 实测：18 个 dex、**22913 个自研方法**，其中 **≥150 的有 34
 | `DuplicateListScreenKt.DuplicateListScreen` | **179** | 5 参数 / 381 行 / **15 个 `by remember`** / 状态多参数少 | **状态容器**（照 r610 `CollectionLocalState`）——ROI 最高、风险最低，**下一轮首选** |
 | `MonthDrilldownPickerKt.PickerYearLayer` | **180** | 14 参数级、状态极少、同文件已有 r612 的现成范式 | 参数容器（照 `YearMonthPanelParams`） |
 | `MonthDrilldownPickerKt.CalendarDayGrid` | **179** | 同上，14 参数级 | 参数容器，**和上一条同一轮做** |
-| `MainActivityKt.TabulaApp` | **183** | App 根，几十个 `content` lambda + 所有页面入口 | **单独一轮**：先收页面入口 lambda，再谈容器（见 0.4-P3） |
+| `MainActivityKt.TabulaApp` | **177**（r613 实测） | App 根，几十个 `content` lambda + 所有页面入口 | **单独一轮**：先收页面入口 lambda，再谈容器（见 0.4-P3） |
 | `CollectionScreenKt.CollectionScreen` | **177** | r610 已收过一轮（185 → 177），仍有 13 字段级局部值 | 再抽子块 / 再收参数容器 |
 | `TopBarKt.TopBar` | **176** | 参数多、状态少 | 参数容器（文档旧表漏记，r612 前就在） |
 | `DeckTagModeAreaKt.DeckTagModeArea` | **176** | 同上 | 参数容器（旧表漏记） |
@@ -88,14 +88,16 @@ r612 实测：18 个 dex、**22913 个自研方法**，其中 **≥150 的有 34
 | r610 | 统计卡标题行抽 `StorageOpportunityHeader` + 删 3 条死参数；`CollectionScreen` → `CollectionLocalState` | 186 → **74**；185 → 177 | 456 |
 | r611 | `SwipeableCardStack` 29 参数 → `SwipeableParams` | 182 → **134** | 457 |
 | r612 | `YearMonthPanel` 14 参数 → `YearMonthPanelParams`（简单一刀） | 181 → **154** | 458 |
+| r613 | 「模拟流体云」→「整理进度提醒」：按厂商分流通知（小米走普通通知）、FGS 类型 specialUse、改名字与文案 | —（自研最高 183 → **180**） | 459 |
 
 ### 0.3、未完成 / 挂起（按客观程度排序）
 
+0. **OPPO / 一加 / realme 的流体云胶囊未复验**（r613 改了前台服务类型与分支判据，本机只有小米；详见 r613 §5）。
 1. **牌堆手势未实测**（r608/r609/r611 都缺这一项）：发牌、收牌、下滑归类、切牌滑动，**都没有人真正滑过一遍**。三处都只是参数搬家/状态搬家，编译期已卡住所有引用，但「手感与行为」未经实测确认。
 2. **真机验收全挂**：r607–r611 五个包（453–457）只装过模拟器。真机需用户重开无线调试（端口每次变，`adb mdns services` 重取）。
 3. **浅色主题未复核**：r607 提醒设置页、r610 统计卡（估算 chip 在浅色下用 `#E5E5EA`）、r610 四清单页间距，都只看了深色。
 4. **四清单页（NAS 四清单 / 隔离区）交互未逐项点过**（r610 只是状态搬家）。
-5. **`MainActivityKt.TabulaApp` 183 未动**（见 0.4-P3）。
+5. **`MainActivityKt.TabulaApp` 177（原 183）未动**（见 0.4-P3）。
 6. 包体积（129MB → 砍 x86_64）仍等用户拍板，别自行动手。
 
 ### 0.4、建议下一步
@@ -103,11 +105,13 @@ r612 实测：18 个 dex、**22913 个自研方法**，其中 **≥150 的有 34
 **P1（先做）真机 + 手势验收**：装 457 到真机 → 卡片页真手势滑动（默认「流转模式」）→ 设置→显示设置→切换样式→「轻掠模式」→ 发牌/收牌/下滑分类；顺带浅色下看提醒设置页与统计卡。这一步不做完，就不能给 r608/r609/r611 写「已修复」。
 
 **P2 继续压 dex（作业单 = §0.1-A，别自己另找）**
+> r613 没有动 dex 作业单（本轮做的是用户新提的提醒功能）。作业单仍是那三个：
+> `PickerYearLayer` 180 / `CalendarDayGrid` 179 / `DuplicateListScreen` 179。
 - `DuplicateListScreen` **179**：5 参数、381 行、**15 个 `by remember`** ⇒ 直接照 r610 的 `CollectionLocalState` 做状态容器，收益最大、风险最低，**下一轮首选**。
 - `MonthDrilldownPicker.kt` 剩两个（`PickerYearLayer` 实测 **180**、`CalendarDayGrid` **179**）：都是 14 参数级、状态极少 ⇒ 照 r612 的 `YearMonthPanelParams` 做参数容器，一轮可以一起做完（`YearMonthPanel` 已于 r612 收成 **154**，别重复做）。
 - 再往下是 170–176 一档：`TopBar` 176、`DeckTagModeArea` 176、`AlbumTopBarArea` 175、`GalleryTopBar` 173、`DraggableAlbumsGridInternal` 171、`AlbumContentViewBody` 171、`DrawModeCardStack` 170（详情见 §0.1-A）。
 
-**P3（最后、单独一轮）`TabulaApp` 183**：它是整个 App 的根，里面挂着几十个 `content` lambda 与所有页面入口。建议先把页面入口 lambda 按页面收成对象/抽成子 composable（先降低「同时存活的值」），再谈参数容器；**动之前先数清它自己的 `by remember` 与 lambda 数**，并且必须真机逐页点一遍。
+**P3（最后、单独一轮）`TabulaApp` 177（r613 实测，原记 183）**：它是整个 App 的根，里面挂着几十个 `content` lambda 与所有页面入口。建议先把页面入口 lambda 按页面收成对象/抽成子 composable（先降低「同时存活的值」），再谈参数容器；**动之前先数清它自己的 `by remember` 与 lambda 数**，并且必须真机逐页点一遍。
 
 **P4 可选**：`AlbumTopBarArea` 175、`DeckContent` 162、`RecycleBinScreenKt` 151 都可按同法递减，但它们离红线都还远，优先级低于 P1/P2。
 
@@ -149,7 +153,18 @@ r612 实测：18 个 dex、**22913 个自研方法**，其中 **≥150 的有 34
 7. 出货：先抬 `app/build.gradle.kts` 的 versionCode/versionName，再 `python tools/lq_ship.py --name "两清-rNNN-描述-x.y.z.apk"`（名字里的 x.y.z 必须等于包内 versionName，不符会**拒绝出货**）。
 8. GATE：`./gradlew --offline testDebugUnitTest :app:detekt :app:lintDebug`，>5 分钟一定用 `BACKGROUND` 跑并读日志（SYNC 会被 5 分钟上限截断）。
 
-**E. 红线（沿用项目规矩）**
+**E. 厂商适配（r613 新增）**
+1. **前台服务类型会决定通知长什么样**：`foregroundServiceType="mediaPlayback"` 会让系统（含小米 HyperOS）
+   把这条通知按**音乐播放器**渲染 —— 大卡片 + `00:00` 播放进度条 + 投屏图标。纯展示型进度/状态通知
+   应该用 `specialUse`（Android 14+ 需 `FOREGROUND_SERVICE_SPECIAL_USE` 权限 + `PROPERTY_SPECIAL_USE_FGS_SUBTYPE`）。
+2. **MediaSession + MediaStyle 不是「通用灵动胶囊」**：只有 ColorOS 系（OPPO/一加/realme）会把它渲染成流体云；
+   其它系统一律当音乐播放器。要通用就按 `Build.MANUFACTURER` 分流，别指望一套样式通吃。
+3. **小米「焦点通知 / 灵动通知」第三方调不了**：那是白名单能力。能给小米用户做到的最好效果是
+   「一张干净、点了能回 App 的常驻通知」，不是「在岛上显示」——别向用户承诺胶囊效果。
+4. 改通知后必须**在真机下拉通知栏截图看**：`dumpsys notification` 只能证明「发了」，证明不了「长什么样」。
+   看时注意通知栏顺序会变（第一条常是闹钟），点击验证前先截图确认 y 坐标，否则会点进别的 App。
+
+**F. 红线（沿用项目规矩）**
 - NAS 凭据不入仓库/日志；真机照片不碰；模拟器绝不 `-wipe-data`；旧 APK 不删；**没实测不许写「已修复」**。
 - 每轮流程：GATE 全绿 → 抬版本 → `lq_ship.py` → 更新本文顶部一轮段 → 一次 commit → 清临时产物（`shots/`、临时改名脚本）。
 
@@ -162,6 +177,76 @@ r612 实测：18 个 dex、**22913 个自研方法**，其中 **≥150 的有 34
 5. 先做 0.4-P1（真机 + 手势验收），再谈继续压 dex。
 
 ---
+
+## ✅ r613（2026-11-18 20:4x–21:3x）：把「模拟流体云」改成全安卓通用的「整理进度提醒」
+
+用户原话：「模拟流体云 是针对 oppo 手机的功能，但我是小米手机 14，请把这个功能针对小米手机优化一下，
+同时改一下设置页面内容和这个功能的名字，不要专门提 colorOS，做成安卓手机的通用功能。」
+
+### 1. 实测：旧实现在小米上到底长什么样（真机 23127PN0CC / HyperOS 3.0 / Android 16）
+
+装 r612（458）→ 打开开关 → 进牌堆（14 张待整理）→ 按 Home，拉下通知栏：
+
+| 项 | 旧实现（MediaSession + MediaStyle + `mediaPlayback` 前台类型） |
+|---|---|
+| 样式 | **大号音乐播放器卡片** |
+| 标题/副标题 | 「还剩 14 张」/「两清 · 照片整理」 |
+| 多余元素 | 底部一条 **`00:00 ──── 00:00` 播放进度条**、右侧投屏图标、右侧大图标方块 |
+| 「继续」按钮 | 不可见（compact view 未展示） |
+| 前台服务类型 | `dumpsys` 实测 `types=0x2`（mediaPlayback） |
+
+结论：不是「小米不支持」，而是**被小米按音乐播放器渲染**。ColorOS 会把它认成流体云，小米不会。
+
+### 2. 改法：按厂商能力分流，功能本体通用
+
+`service/FluidCloudService.kt`（类名与 prefs key 都保留，避免丢用户已开的状态）：
+
+| | 认「实时胶囊」的系统（OPPO / 一加 / realme） | 其它（小米 / 红米 / POCO / 三星 / 原生…） |
+|---|---|---|
+| 通知样式 | `MediaStyle` + `MediaSession`（原样保留） | **普通通知**：小图标 + 「还剩 N 张」+「点击继续整理」+ 一个「继续」动作 |
+| 前台服务类型 | `mediaPlayback` | **`specialUse`** |
+| 实测渲染 | 未复验（本机没有 OPPO 设备，见「未验项」） | 小米上是干净的单行通知，无进度条、无投屏图标 |
+
+- 品牌判据：`Build.MANUFACTURER.lowercase()` in (`oppo`,`oneplus`,`realme`) ⇒ `supportsLiveCapsule()`。
+- **刻意不画进度条**：这条通知只在退出应用那一刻生成一次，剩余张数不会实时刷新，
+  画一条静止的进度条反而让人以为整理卡住了。文字「还剩 N 张」本身就是进度。
+- 通知文案去重：旧实现 `setSubText("两清 · 照片整理")` 在小米上会被拼成
+  「还剩 14 张 ・ 两清 · 照片整理」，与系统显示的应用名重复 ⇒ 通用路径去掉 subText 与 largeIcon。
+- `AndroidManifest.xml`：`foregroundServiceType="mediaPlayback|specialUse"` +
+  `FOREGROUND_SERVICE_SPECIAL_USE` 权限 + `PROPERTY_SPECIAL_USE_FGS_SUBTYPE` 用途说明。
+
+### 3. 设置页改动（用户可见）
+
+| | 改前 | 改后 |
+|---|---|---|
+| 行标题 | 模拟流体云 | **整理进度提醒** |
+| 搜索别名 | 流体云 / 状态栏 / 实时 / 剩余张数 | 通知 / 状态栏 / 剩余 / 张数 / 进度 / 提醒 |
+| 说明 | 「…状态栏会显示本批剩余张数（需通知权限，ColorOS 上呈现为流体云）。」 | 「整理照片时退出应用，通知栏会显示本批还剩多少张，点一下直接回到整理。需要通知权限。」 |
+| 无权限 Toast | 「未授予通知权限，流体云无法显示」 | 「未授予通知权限，整理进度提醒无法显示」 |
+
+代码注释、prefs 注释、DeckScreen/MainActivity/SettingsRowSpec 里的旧说法一并清掉（不再出现「流体云」这个用户词汇）。
+
+### 4. 验证（真机 + 模拟器）
+
+真机（小米 13 / HyperOS 3.0 / Android 16，459）：
+- 开关开 → 进牌堆 → Home → 通知栏：**普通通知**「还剩 14 张 / 点击继续整理」，无进度条、无投屏图标 ✓
+- `dumpsys activity services` ⇒ `isForeground=true foregroundId=1001 types=0x40000000`（SPECIAL_USE）✓
+- 回前台 ⇒ 服务停止（`ServiceRecord` 0 个）、通知消失 ✓
+- 关开关 → 重启 → Home ⇒ 无服务、无通知 ✓
+- 真机已还原：`theme_mode=SYSTEM`、`fluid_cloud_enabled=false`、无残留通知（用户原值）
+
+模拟器（深色）：设置页「整理进度提醒」行标题、开关、两行说明小字对比度正常 ✓
+
+### 5. 未验项（诚实边界）
+
+1. **OPPO / 一加 / realme 上的流体云没有复验** —— 本机只有小米。媒体分支的代码路径与 r612 完全一致
+   （`MediaStyle` + `STATE_PLAYING` + duration=-1），但**前台服务类型从 mediaPlayback 改成了按品牌选**，
+   OPPO 上仍走 mediaPlayback，理论上等价；若 OPPO 用户反馈胶囊不显示，先查这条。
+2. **小米的「焦点通知 / 灵动通知」用不了** —— 那是小米给系统应用/合作方的白名单能力，第三方 App
+   无法调用。本轮做到的是「不再显示成音乐播放器」，而不是「在岛上显示」。
+3. 中文搜索别名没实测（`adb shell input text` 打不了中文），只有源码与 `SettingsRowSearchTest` 覆盖。
+4. 设置页里另一处 `isColorOSDevice`（桌面小组件引导）**未动** —— 那是加桌面小组件的系统差异提示，
+   与这个功能无关；用户没提，保持原样。
 
 ## ✅ r612（2026-11-18 19:2x）：年月面板 14 参数收容器，181 → **154**（简单一轮）
 

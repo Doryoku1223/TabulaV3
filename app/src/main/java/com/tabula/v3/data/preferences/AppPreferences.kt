@@ -259,14 +259,15 @@ class AppPreferences(context: Context) {
         set(value) = prefs.edit().putLong(KEY_WEEKLY_LAST_NOTIFIED_WEEK, value).apply()
 
     /**
-     * 流体云（灵动岛）功能开关
+     * 整理进度提醒开关（历史 key 名沿用 fluid_cloud，改名会丢用户已开的状态，故保留 key）。
+     * 功能：退出应用后在通知栏显示本批剩余张数。
      */
     var fluidCloudEnabled: Boolean
         get() = prefs.getBoolean(KEY_FLUID_CLOUD_ENABLED, false)
         set(value) = prefs.edit().putBoolean(KEY_FLUID_CLOUD_ENABLED, value).apply()
 
     /**
-     * 未完成的批次剩余数量（用于流体云显示）
+     * 未完成的批次剩余数量（用于整理进度提醒）
      */
     var pendingBatchRemaining: Int
         get() = prefs.getInt(KEY_PENDING_BATCH_REMAINING, 0)

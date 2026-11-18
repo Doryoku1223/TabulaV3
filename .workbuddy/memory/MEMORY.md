@@ -20,6 +20,13 @@
 - **圆角口径**：分组卡 20dp、内嵌小卡 16dp、列表行卡 16dp；按钮 14/16dp、图标底块 8/10/12dp、进度条 2/4dp、胶囊 999dp **不参与统一**。`SectionHeader(title, textColor, trailingText)` 已拆到 `SettingsSectionHeader.kt`（`trailingText` 与标题同基线，右侧弱化说明用）。
 - ⚠️ `SettingsScreenKt` dex 已到 **235**（余量 20）：再往该文件加行前先拆文件，别把红线顶穿。
 
+## 通知与前台服务（r613，硬性）
+- **前台服务类型决定通知长什么样**：`mediaPlayback` 会让系统（含小米 HyperOS）把通知按**音乐播放器**渲染（大卡片 + `00:00` 进度条 + 投屏图标）。纯展示型进度/状态通知一律用 **`specialUse`**（Android 14+ 要 `FOREGROUND_SERVICE_SPECIAL_USE` 权限 + `PROPERTY_SPECIAL_USE_FGS_SUBTYPE` 用途说明）。
+- **`MediaSession + MediaStyle` 不是通用灵动胶囊**：只有 OPPO/一加/realme 会渲染成流体云，其它系统当音乐播放器。要通用就按 `Build.MANUFACTURER` 分流（`FluidCloudService.supportsLiveCapsule()`）。
+- **小米「焦点通知/灵动通知」第三方调不了**（白名单能力）。能给小米用户的最好效果是「干净、点了回 App 的常驻通知」，不要承诺胶囊。
+- 这个功能对外名字是 **「整理进度提醒」**，不许再写「模拟流体云」「ColorOS 上呈现为流体云」（护栏 `BatchProgressReminderTest` 钉死）。
+- 改通知后必须**真机下拉通知栏截图**验证样式；`dumpsys notification` 只证明发了、不证明长什么样。点通知验证前先截图确认 y 坐标（第一条常是闹钟，容易点错 App）。
+
 ## 文档页与教程页（r602，硬性）
 - **文档类三页（关于 / 支持 / 隐私政策）只走 `LqDocPage` + `lqDocBodyStyle()` / `lqDocHeadingStyle()`**：左右 20dp、正文 15sp·行高 24sp、小标题 17sp SemiBold、章节 20dp、段落 14dp。护栏 `LqDocPageConsistencyTest` 断言三页不许再直接写 `bodyMedium` / `titleMedium`。**容器传 `Color.Transparent`**（否则盖掉 `lqScreenBackground` 渐变）。
 - 教程页有 **页码 N/4 + 底部「下一步」/末页「开始使用」**，与手势滑动共用 `pagerState`；别再退回「只有四个点 + 一行小字」。

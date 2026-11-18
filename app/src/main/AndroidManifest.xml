@@ -28,9 +28,13 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     
-    <!-- 流体云通知权限 -->
+    <!-- 整理进度提醒（原「模拟流体云」）：常驻通知显示本批剩余张数。
+         mediaPlayback 只给会把它渲染成实时胶囊的系统；其余系统走 specialUse —— 
+         Android 14+ 对 mediaPlayback 有「必须真在播放」的约束，拿媒体类型承载进度通知
+         会被系统按音乐播放器渲染（小米上就是一张带 00:00 进度条的大媒体卡）。 -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!--
@@ -90,11 +94,16 @@
                 android:resource="@xml/widget_info" />
         </receiver>
         
-        <!-- 流体云服务 - 使用 MediaSession 触发 ColorOS 流体云 -->
+        <!-- 整理进度提醒服务（原「模拟流体云」）：退出应用时在通知栏显示本批剩余张数。
+             两种前台类型按品牌分流，见 FluidCloudService 顶部注释。 -->
         <service
             android:name=".service.FluidCloudService"
             android:exported="false"
-            android:foregroundServiceType="mediaPlayback" />
+            android:foregroundServiceType="mediaPlayback|specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="用户离开应用后，在通知栏持续显示照片整理批次的剩余张数，直到返回应用或批次结束。" />
+        </service>
             
     </application>
 

@@ -140,7 +140,7 @@ private class DeckScreenParams(
     // 显示/隐藏 隐藏的图集
     val showHiddenAlbums: Boolean = false,
     val onToggleShowHidden: () -> Unit = {},
-    // 流体云：批次剩余数量回调
+    // 整理进度提醒：批次剩余数量回调
     val onBatchRemainingChange: (Int) -> Unit = {},
     // 快捷操作按钮
     val quickActionArgs: DeckQuickActionArgs = DeckQuickActionArgs(),
@@ -565,7 +565,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
         onSavedIndex = { local.lastSavedIndex = it }
     )
     
-    // 监听批次剩余数量变化，通知流体云
+    // 监听批次剩余数量变化，通知整理进度提醒
     androidx.compose.runtime.LaunchedEffect(local.currentBatch, local.currentIndex, local.deckState) {
         val remaining = if (local.deckState == DeckState.BROWSING && local.currentBatch.isNotEmpty()) {
             (local.currentBatch.size - local.currentIndex - 1).coerceAtLeast(0)

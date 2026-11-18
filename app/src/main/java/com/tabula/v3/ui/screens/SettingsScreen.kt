@@ -182,13 +182,13 @@ fun SettingsScreen(
     var showResetSeenDialog by remember { mutableStateOf(false) }
     // r595：桌面小组件从实验室迁入根页，引导弹窗状态跟着上来。
     var showWidgetGuideSheet by remember { mutableStateOf(false) }
-    // r382/r595：流体云靠前台通知触发，Android 13+ 没 POST_NOTIFICATIONS 会被系统丢掉，
+    // r382/r595/r613：整理进度提醒靠前台通知触发，Android 13+ 没 POST_NOTIFICATIONS 会被系统丢掉，
     // 开关看着像「打开了没作用」。开启时顺手申请一次（从实验室页搬过来）。
     val fluidCloudPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (!granted) {
-            Toast.makeText(context, "未授予通知权限，流体云无法显示", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "未授予通知权限，整理进度提醒无法显示", Toast.LENGTH_SHORT).show()
         }
     }
     var seenCountShown by remember(display.seenPhotosCount) { mutableIntStateOf(display.seenPhotosCount) }
@@ -300,7 +300,7 @@ fun SettingsScreen(
             // ========== 搜索（r596：逐行匹配） ==========
             // r595：设置页重组（用户 2026-11-17 拍板：把实验室提出来 + 按推荐方案重排 + iOS 27 风格）。
             // 分组口径＝「你在改什么」，不按模块切；每组 3–5 行，最长的一组不超过 5 行。
-            // 实验室不复存在：液态玻璃 / 标签收纳 / 模拟流体云 / 桌面小组件各有归处，
+            // 实验室不复存在：液态玻璃 / 标签收纳 / 整理进度提醒 / 桌面小组件各有归处，
             // 真正实验性的只在行内打「实验」徽标，不再整页罩一句「可能不稳定」。
             //
             // r596（用户 2026-11-17「把逐行搜索补上」）：行是数据（SettingsRowSpec），
@@ -709,11 +709,14 @@ fun SettingsScreen(
                     })
                 }
                 // r595：从「实验室」迁入。它本质是通知能力，紧挨「通知权限」才讲得通。
-                add(SettingsRowSpec("模拟流体云", listOf("流体云", "状态栏", "实时", "剩余张数")) {
+                // r613：原名「模拟流体云」是 OPPO 专有说法，其它系统上根本不存在这个东西，
+                // 且实现固定走 MediaSession —— 小米上会被渲染成音乐播放器（带 00:00 进度条）。
+                // 改名「整理进度提醒」并改为全安卓通用实现，见 FluidCloudService 顶部注释。
+                add(SettingsRowSpec("整理进度提醒", listOf("通知", "状态栏", "剩余", "张数", "进度", "提醒")) {
                     SettingsSwitchItem(
                         icon = Icons.Outlined.Speed,
                         iconTint = Color(0xFF5E5CE6), // Indigo
-                        title = "模拟流体云",
+                        title = "整理进度提醒",
                         textColor = textColor,
                         checked = display.fluidCloudEnabled,
                         onCheckedChange = { enabled ->
@@ -731,7 +734,7 @@ fun SettingsScreen(
                             .padding(bottom = 12.dp)
                     ) {
                         JustifiedNoteText(
-                            text = "整理照片时退出应用，状态栏会显示本批剩余张数（需通知权限，ColorOS 上呈现为流体云）。",
+                            text = "整理照片时退出应用，通知栏会显示本批还剩多少张，点一下直接回到整理。需要通知权限。",
                             color = secondaryTextColor.copy(alpha = 0.7f),
                             style = MaterialTheme.typography.bodySmall
                         )

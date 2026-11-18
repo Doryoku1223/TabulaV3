@@ -149,7 +149,7 @@ class MainActivity : ComponentActivity() {
     var permissionGrantTick by mutableIntStateOf(0)
         private set
     
-    // 流体云：跟踪当前批次剩余数量（开关每次从 prefs 现读，见 onStop）
+    // 整理进度提醒：跟踪当前批次剩余数量（开关每次从 prefs 现读，见 onStop）
     private var currentBatchRemaining = 0
 
     // 权限请求
@@ -289,7 +289,7 @@ class MainActivity : ComponentActivity() {
         checkPermission()
         // r592：回到前台 ⇒ 叫醒索引循环（onStop 里挂起过）。
         com.liangqing.photos.index.LocalIndexRunner.setAppForeground(true)
-        // 返回应用时隐藏流体云
+        // 返回应用时隐藏整理进度提醒
         FluidCloudService.hide(this)
     }
     
@@ -298,7 +298,7 @@ class MainActivity : ComponentActivity() {
         // r592：App 整体退到后台 ⇒ 让索引循环挂起（否则满速推理会饿死主线程，
         // 实测 ANR 后被系统杀进程，索引反而断得更彻底）。
         com.liangqing.photos.index.LocalIndexRunner.setAppForeground(false)
-        // 离开应用时，如果有未完成的批次，则显示流体云。
+        // 离开应用时，如果有未完成的批次，则显示整理进度提醒。
         // r382：开关状态不再依赖 DeckScreen 回调里带过来的旧值（在实验室刚打开时，
         // 那个回调要等批次下标变化才触发，isFluidCloudEnabled 会一直是 false），
         // 直接由 FluidCloudService.show 现读 prefs.fluidCloudEnabled。
@@ -1376,7 +1376,7 @@ fun TabulaApp(
             showHiddenAlbums = showHiddenAlbums,
             onToggleShowHidden = { showHiddenAlbums = !showHiddenAlbums },
             onBatchRemainingChange = { remaining ->
-                // 更新流体云的批次剩余数量
+                // 更新整理进度提醒的批次剩余数量
                 (context as? MainActivity)?.updateBatchRemaining(remaining)
             },
             // 快捷操作按钮
@@ -1816,7 +1816,7 @@ fun TabulaApp(
             hapticStrength = hapticStrength,
             swipeHapticsEnabled = swipeHapticsEnabled,
             fluidCloudEnabled = fluidCloudEnabled,
-            // r595：实验室解散 —— 液态玻璃/标签收纳/流体云/小组件各自归位。
+            // r595：实验室解散 —— 液态玻璃/标签收纳/进度提醒/小组件各自归位。
             liquidGlassLabEnabled = liquidGlassLabEnabled,
             tagSelectionMode = tagSelectionMode,
             quickActionEnabled = quickActionEnabled,
