@@ -102,6 +102,8 @@ import com.tabula.v3.ui.components.LocalLiquidGlassEnabled
 import com.tabula.v3.ui.theme.TabulaColors
 import com.tabula.v3.ui.screens.Divider
 import com.tabula.v3.ui.screens.SectionHeader
+import com.tabula.v3.ui.screens.SettingsSection
+import com.tabula.v3.ui.screens.SettingsSpacing
 import com.tabula.v3.ui.screens.SettingsGroup
 import com.tabula.v3.ui.screens.CustomBottomSheet
 import com.tabula.v3.ui.screens.OptionItem
@@ -228,21 +230,23 @@ fun NasSyncScreen(
                     onOpenGallery = onOpenGallery,
                     onRequestTrashConsent = onRequestTrashConsent
                 )
-                SectionTitle("常用", textColor)
-                NasCommonCard(
-                    vm = vm,
-                    cardColor = cardColor,
-                    textColor = textColor,
-                    secondaryTextColor = secondaryTextColor,
-                    isDarkTheme = isDarkTheme,
-                    onOpenGallery = onOpenGallery,
-                    onOpenHistory = onOpenHistory
-                )
+                SettingsSection("常用", textColor, topGap = SettingsSpacing.SectionGap - 12.dp) {
+                    NasCommonCard(
+                        vm = vm,
+                        cardColor = cardColor,
+                        textColor = textColor,
+                        secondaryTextColor = secondaryTextColor,
+                        isDarkTheme = isDarkTheme,
+                        onOpenGallery = onOpenGallery,
+                        onOpenHistory = onOpenHistory
+                    )
+                }
             }
 
             // ④ 设置：总开关始终可见（未启用时整页只剩这一张卡）。
-            SectionTitle("设置", textColor)
-            NasEnableCard(vm, cardColor, textColor, isDarkTheme)
+            SettingsSection("设置", textColor, topGap = SettingsSpacing.SectionGap - 12.dp) {
+                NasEnableCard(vm, cardColor, textColor, isDarkTheme)
+            }
 
             if (vm.nasEnabled) {
                 // 连接、备份范围、方向开关都属于「一次性配置」，默认收起。
@@ -259,197 +263,203 @@ fun NasSyncScreen(
                 }
 
             if (showSettings) {
-                SectionTitle("连接", textColor)
-                SettingsGroup(cardColor) {
-                    ConnectionStatusRow(vm, textColor, secondaryTextColor)
-                    Divider(isDarkTheme)
-                    ConnectionFields(vm)
+                SettingsSection("连接", textColor, topGap = SettingsSpacing.SectionGap - 12.dp) {
+                    SettingsGroup(cardColor) {
+                        ConnectionStatusRow(vm, textColor, secondaryTextColor)
+                        Divider(isDarkTheme)
+                        ConnectionFields(vm)
+                    }
                 }
 
-                SectionTitle("备份范围", textColor)
-                SettingsGroup(cardColor) {
-                    // 与设置页的其它条目用同一个 SettingsItem：图标底色块、标题、右侧值、箭头都由它决定。
-                    // 之前这里手搓了一行，图标尺寸、缩进、右侧文字样式都和别处不一样，整页看着"没对齐"。
-                    SettingsItem(
-                        icon = Icons.Outlined.Folder,
-                        iconTint = LqColor.AccentBlue,
-                        title = "同步的手机文件夹",
-                        value = if (vm.syncFolders.isEmpty()) "全部" else "已选 ${vm.syncFolders.size} 个",
-                        textColor = textColor,
-                        secondaryTextColor = secondaryTextColor,
-                        onClick = {
-                            vm.loadPhoneFolders()
-                            showFolderPicker = true
-                        }
-                    )
-                    Divider(isDarkTheme)
-                    Caption(
-                        "只同步这里选中的文件夹。没备份到 NAS 的文件夹如果不排除，会永远出现在「手机独有」里，" +
-                            "清单和匹配率都不准。默认全部。"
-                    )
+                SettingsSection("备份范围", textColor, topGap = SettingsSpacing.SectionGap - 12.dp) {
+                    SettingsGroup(cardColor) {
+                        // 与设置页的其它条目用同一个 SettingsItem：图标底色块、标题、右侧值、箭头都由它决定。
+                        // 之前这里手搓了一行，图标尺寸、缩进、右侧文字样式都和别处不一样，整页看着"没对齐"。
+                        SettingsItem(
+                            icon = Icons.Outlined.Folder,
+                            iconTint = LqColor.AccentBlue,
+                            title = "同步的手机文件夹",
+                            value = if (vm.syncFolders.isEmpty()) "全部" else "已选 ${vm.syncFolders.size} 个",
+                            textColor = textColor,
+                            secondaryTextColor = secondaryTextColor,
+                            onClick = {
+                                vm.loadPhoneFolders()
+                                showFolderPicker = true
+                            }
+                        )
+                        Divider(isDarkTheme)
+                        Caption(
+                            "只同步这里选中的文件夹。没备份到 NAS 的文件夹如果不排除，会永远出现在「手机独有」里，" +
+                                "清单和匹配率都不准。默认全部。"
+                        )
+                    }
                 }
 
-                SectionTitle("同步方向（各自独立）", textColor)
-                SettingsGroup(cardColor) {
-                    SettingsSwitchItem(
-                        icon = Icons.Outlined.CloudOff,
-                        iconTint = Color(0xFFFF9500),
-                        title = "手机删除时：镜像删除",
-                        textColor = textColor,
-                        checked = mirrorPhone,
-                        onCheckedChange = { vm.updatePolicy(it, mirrorNas, policy.allowBulkMirror) }
-                    )
-                    Caption(
-                        if (mirrorPhone)
-                            "手机删掉的会隔离到 NAS 的 _liangqing_quarantine，可在「图库 → 隔离区」逐项放回，直到你手动删除。注意：备份完删手机腾空间也会连带删 NAS 备份。"
-                        else
-                            "NAS 保持不动。后果：手机这份从此没有 NAS 备份，两个库永久分叉，工具不再提示。"
-                    )
+                SettingsSection("同步方向（各自独立）", textColor, topGap = SettingsSpacing.SectionGap - 12.dp) {
+                    SettingsGroup(cardColor) {
+                        SettingsSwitchItem(
+                            icon = Icons.Outlined.CloudOff,
+                            iconTint = Color(0xFFFF9500),
+                            title = "手机删除时：镜像删除",
+                            textColor = textColor,
+                            checked = mirrorPhone,
+                            onCheckedChange = { vm.updatePolicy(it, mirrorNas, policy.allowBulkMirror) }
+                        )
+                        Caption(
+                            if (mirrorPhone)
+                                "手机删掉的会隔离到 NAS 的 _liangqing_quarantine，可在「图库 → 隔离区」逐项放回，直到你手动删除。注意：备份完删手机腾空间也会连带删 NAS 备份。"
+                            else
+                                "NAS 保持不动。后果：手机这份从此没有 NAS 备份，两个库永久分叉，工具不再提示。"
+                        )
 
-                    Divider(isDarkTheme)
+                        Divider(isDarkTheme)
 
-                    SettingsSwitchItem(
-                        icon = Icons.Outlined.CloudDone,
-                        iconTint = LqColor.AccentBlue,
-                        title = "NAS 删除时：镜像删除",
-                        textColor = textColor,
-                        checked = mirrorNas,
-                        onCheckedChange = { vm.updatePolicy(mirrorPhone, it, policy.allowBulkMirror) }
-                    )
-                    Caption(
-                        if (mirrorNas)
-                            "NAS 上消失的照片会进手机系统「最近删除」，保留期限由系统决定，可在那里恢复。"
-                        else
-                            "手机保持不动。后果：手机那份从此没有 NAS 备份，两个库永久分叉，工具不再提示。"
-                    )
+                        SettingsSwitchItem(
+                            icon = Icons.Outlined.CloudDone,
+                            iconTint = LqColor.AccentBlue,
+                            title = "NAS 删除时：镜像删除",
+                            textColor = textColor,
+                            checked = mirrorNas,
+                            onCheckedChange = { vm.updatePolicy(mirrorPhone, it, policy.allowBulkMirror) }
+                        )
+                        Caption(
+                            if (mirrorNas)
+                                "NAS 上消失的照片会进手机系统「最近删除」，保留期限由系统决定，可在那里恢复。"
+                            else
+                                "手机保持不动。后果：手机那份从此没有 NAS 备份，两个库永久分叉，工具不再提示。"
+                        )
 
-                    Divider(isDarkTheme)
+                        Divider(isDarkTheme)
 
-                    SettingsSwitchItem(
-                        icon = Icons.Outlined.RuleFolder,
-                        iconTint = Color(0xFFFF3B30),
-                        title = "允许大批量镜像（临时）",
-                        textColor = textColor,
-                        checked = policy.allowBulkMirror,
-                        onCheckedChange = { vm.updatePolicy(mirrorPhone, mirrorNas, it) }
-                    )
-                    Caption("平时关闭。打开后，相册里一次删超过 300 项也会按上面的档位执行 —— 这是腾空间误删归档的最后闸门。")
+                        SettingsSwitchItem(
+                            icon = Icons.Outlined.RuleFolder,
+                            iconTint = Color(0xFFFF3B30),
+                            title = "允许大批量镜像（临时）",
+                            textColor = textColor,
+                            checked = policy.allowBulkMirror,
+                            onCheckedChange = { vm.updatePolicy(mirrorPhone, mirrorNas, it) }
+                        )
+                        Caption("平时关闭。打开后，相册里一次删超过 300 项也会按上面的档位执行 —— 这是腾空间误删归档的最后闸门。")
+                    }
                 }
 
-                SectionTitle("自动扫描", textColor)
-                SettingsGroup(cardColor) {
-                    SettingsItem(
-                        icon = Icons.Outlined.Autorenew,
-                        iconTint = LqColor.AccentBlue,
-                        title = "打开 App 时自动扫描",
-                        value = when (vm.autoScanIntervalMinutes) {
-                            0 -> "每次都扫"
-                            -1 -> "仅手动扫描"
-                            else -> "间隔 " + vm.autoScanIntervalMinutes + " 分钟"
-                        },
-                        textColor = textColor,
-                        secondaryTextColor = secondaryTextColor,
-                        onClick = { showAutoScanSheet = true }
-                    )
-                    Divider(isDarkTheme)
-                    Caption("只在 WiFi 下自动扫描；手动刷新不受间隔与网络限制。")
-                    InfoDetail(
-                        "自动扫描只在 WiFi（非计费网络）下跑，移动数据下会跳过、下次开 App 再试；" +
-                            "节流期间打开 App 只显示上次扫描结果，不联网；手动刷新（NAS 同步页按钮、图库刷新、" +
-                            "清单页重新扫描）永远立即扫，不受间隔与网络限制。"
-                    )
+                SettingsSection("自动扫描", textColor, topGap = SettingsSpacing.SectionGap - 12.dp) {
+                    SettingsGroup(cardColor) {
+                        SettingsItem(
+                            icon = Icons.Outlined.Autorenew,
+                            iconTint = LqColor.AccentBlue,
+                            title = "打开 App 时自动扫描",
+                            value = when (vm.autoScanIntervalMinutes) {
+                                0 -> "每次都扫"
+                                -1 -> "仅手动扫描"
+                                else -> "间隔 " + vm.autoScanIntervalMinutes + " 分钟"
+                            },
+                            textColor = textColor,
+                            secondaryTextColor = secondaryTextColor,
+                            onClick = { showAutoScanSheet = true }
+                        )
+                        Divider(isDarkTheme)
+                        Caption("只在 WiFi 下自动扫描；手动刷新不受间隔与网络限制。")
+                        InfoDetail(
+                            "自动扫描只在 WiFi（非计费网络）下跑，移动数据下会跳过、下次开 App 再试；" +
+                                "节流期间打开 App 只显示上次扫描结果，不联网；手动刷新（NAS 同步页按钮、图库刷新、" +
+                                "清单页重新扫描）永远立即扫，不受间隔与网络限制。"
+                        )
+                    }
                 }
 
                 // r200 ⑥：上次执行断点。只提示，用户不点就完全不生效。
                 if (vm.offersResume()) {
-                    SectionTitle("上次执行", textColor)
-                    SettingsGroup(cardColor) {
-                        SettingsItem(
-                            icon = Icons.Outlined.History,
-                            iconTint = Color(0xFFFF9500),
-                            title = com.liangqing.photos.sync.ExecutionCheckpointPolicy.progressLabel(vm.checkpoint),
-                            value = "继续",
-                            textColor = textColor,
-                            secondaryTextColor = secondaryTextColor,
-                            onClick = { vm.resumeLastExecution() }
-                        )
-                        Divider(isDarkTheme)
-                        Caption("重新扫描并跳过上次已完成的项；仍需你在预览里确认才会执行，不会自动动文件。")
+                    SettingsSection("上次执行", textColor, topGap = SettingsSpacing.SectionGap - 12.dp) {
+                        SettingsGroup(cardColor) {
+                            SettingsItem(
+                                icon = Icons.Outlined.History,
+                                iconTint = Color(0xFFFF9500),
+                                title = com.liangqing.photos.sync.ExecutionCheckpointPolicy.progressLabel(vm.checkpoint),
+                                value = "继续",
+                                textColor = textColor,
+                                secondaryTextColor = secondaryTextColor,
+                                onClick = { vm.resumeLastExecution() }
+                            )
+                            Divider(isDarkTheme)
+                            Caption("重新扫描并跳过上次已完成的项；仍需你在预览里确认才会执行，不会自动动文件。")
+                        }
                     }
                 }
 
                 // r200 ④/⑤：后台周期扫描与通知。复用设置页同款构件，深浅主题自动跟随。
-                SectionTitle("后台周期扫描", textColor)
-                SettingsGroup(cardColor) {
-                    SettingsSwitchItem(
-                        icon = Icons.Outlined.Autorenew,
-                        iconTint = LqColor.AccentBlue,
-                        title = "启用后台周期扫描",
-                        textColor = textColor,
-                        checked = vm.schedule.enabled,
-                        onCheckedChange = { enabled ->
-                            if (enabled && vm.schedule.notifyEnabled) requestNotificationPermissionIfNeeded()
-                            vm.updateSchedule(vm.schedule.copy(enabled = enabled))
-                        }
-                    )
-                    Divider(isDarkTheme)
-                    SettingsItem(
-                        icon = Icons.Outlined.Autorenew,
-                        iconTint = LqColor.secondaryText(),
-                        title = "扫描周期",
-                        value = com.liangqing.photos.nas.NasSchedulePolicy.periodLabel(vm.schedule.intervalHours),
-                        textColor = textColor,
-                        secondaryTextColor = secondaryTextColor,
-                        onClick = { showPeriodSheet = true }
-                    )
-                    Divider(isDarkTheme)
-                    SettingsSwitchItem(
-                        icon = Icons.Outlined.Cloud,
-                        iconTint = Color(0xFF34C759),
-                        title = "仅充电时扫描",
-                        textColor = textColor,
-                        checked = vm.schedule.requireCharging,
-                        onCheckedChange = { vm.updateSchedule(vm.schedule.copy(requireCharging = it)) }
-                    )
-                    Divider(isDarkTheme)
-                    SettingsSwitchItem(
-                        icon = Icons.Outlined.Cloud,
-                        iconTint = Color(0xFF34C759),
-                        title = "仅 WiFi（非计费网络）",
-                        textColor = textColor,
-                        checked = vm.schedule.requireUnmetered,
-                        onCheckedChange = { vm.updateSchedule(vm.schedule.copy(requireUnmetered = it)) }
-                    )
-                    Divider(isDarkTheme)
-                    SettingsItem(
-                        icon = Icons.Outlined.History,
-                        iconTint = LqColor.secondaryText(),
-                        title = "允许时段",
-                        value = com.liangqing.photos.nas.NasSchedulePolicy.windowLabel(
-                            vm.schedule.startHour, vm.schedule.endHour
-                        ),
-                        textColor = textColor,
-                        secondaryTextColor = secondaryTextColor,
-                        onClick = { showWindowSheet = true }
-                    )
-                    Divider(isDarkTheme)
-                    SettingsSwitchItem(
-                        icon = Icons.Outlined.CloudDone,
-                        iconTint = LqColor.AccentBlue,
-                        title = "扫描完成通知",
-                        textColor = textColor,
-                        checked = vm.schedule.notifyEnabled,
-                        onCheckedChange = { notify ->
-                            if (notify) requestNotificationPermissionIfNeeded()
-                            vm.updateSchedule(vm.schedule.copy(notifyEnabled = notify))
-                        }
-                    )
-                    Divider(isDarkTheme)
-                    Caption("后台只做只读扫描，不执行任何删除 / 隔离。")
-                    InfoDetail(
-                        "后台只做只读扫描与对账，不执行任何删除 / 隔离。App 没打开时按系统调度运行，" +
-                            "国产 ROM 可能延迟；没授权通知时照常扫描，只是不弹提醒。"
-                    )
+                SettingsSection("后台周期扫描", textColor, topGap = SettingsSpacing.SectionGap - 12.dp) {
+                    SettingsGroup(cardColor) {
+                        SettingsSwitchItem(
+                            icon = Icons.Outlined.Autorenew,
+                            iconTint = LqColor.AccentBlue,
+                            title = "启用后台周期扫描",
+                            textColor = textColor,
+                            checked = vm.schedule.enabled,
+                            onCheckedChange = { enabled ->
+                                if (enabled && vm.schedule.notifyEnabled) requestNotificationPermissionIfNeeded()
+                                vm.updateSchedule(vm.schedule.copy(enabled = enabled))
+                            }
+                        )
+                        Divider(isDarkTheme)
+                        SettingsItem(
+                            icon = Icons.Outlined.Autorenew,
+                            iconTint = LqColor.secondaryText(),
+                            title = "扫描周期",
+                            value = com.liangqing.photos.nas.NasSchedulePolicy.periodLabel(vm.schedule.intervalHours),
+                            textColor = textColor,
+                            secondaryTextColor = secondaryTextColor,
+                            onClick = { showPeriodSheet = true }
+                        )
+                        Divider(isDarkTheme)
+                        SettingsSwitchItem(
+                            icon = Icons.Outlined.Cloud,
+                            iconTint = Color(0xFF34C759),
+                            title = "仅充电时扫描",
+                            textColor = textColor,
+                            checked = vm.schedule.requireCharging,
+                            onCheckedChange = { vm.updateSchedule(vm.schedule.copy(requireCharging = it)) }
+                        )
+                        Divider(isDarkTheme)
+                        SettingsSwitchItem(
+                            icon = Icons.Outlined.Cloud,
+                            iconTint = Color(0xFF34C759),
+                            title = "仅 WiFi（非计费网络）",
+                            textColor = textColor,
+                            checked = vm.schedule.requireUnmetered,
+                            onCheckedChange = { vm.updateSchedule(vm.schedule.copy(requireUnmetered = it)) }
+                        )
+                        Divider(isDarkTheme)
+                        SettingsItem(
+                            icon = Icons.Outlined.History,
+                            iconTint = LqColor.secondaryText(),
+                            title = "允许时段",
+                            value = com.liangqing.photos.nas.NasSchedulePolicy.windowLabel(
+                                vm.schedule.startHour, vm.schedule.endHour
+                            ),
+                            textColor = textColor,
+                            secondaryTextColor = secondaryTextColor,
+                            onClick = { showWindowSheet = true }
+                        )
+                        Divider(isDarkTheme)
+                        SettingsSwitchItem(
+                            icon = Icons.Outlined.CloudDone,
+                            iconTint = LqColor.AccentBlue,
+                            title = "扫描完成通知",
+                            textColor = textColor,
+                            checked = vm.schedule.notifyEnabled,
+                            onCheckedChange = { notify ->
+                                if (notify) requestNotificationPermissionIfNeeded()
+                                vm.updateSchedule(vm.schedule.copy(notifyEnabled = notify))
+                            }
+                        )
+                        Divider(isDarkTheme)
+                        Caption("后台只做只读扫描，不执行任何删除 / 隔离。")
+                        InfoDetail(
+                            "后台只做只读扫描与对账，不执行任何删除 / 隔离。App 没打开时按系统调度运行，" +
+                                "国产 ROM 可能延迟；没授权通知时照常扫描，只是不弹提醒。"
+                        )
+                    }
                 }
             }
 
@@ -1091,98 +1101,100 @@ private fun NasResultSection(
     var showRelease by remember { mutableStateOf(false) }
     var approvedKeys by remember { mutableStateOf(emptySet<String>()) }
 
-    SectionTitle("本轮结果", textColor)
-    when (state) {
-        is SyncUiState.MissingConfiguration ->
-            StatusBanner("还没配好 NAS 地址、账号或共享路径。", true, cardColor, textColor)
+    SettingsSection("本轮结果", textColor, topGap = SettingsSpacing.SectionGap - 12.dp) {
+        when (state) {
+            is SyncUiState.MissingConfiguration ->
+                StatusBanner("还没配好 NAS 地址、账号或共享路径。", true, cardColor, textColor)
 
-        is SyncUiState.Failed -> StatusBanner(
-            "失败：${state.message}", true, cardColor, textColor, "重新扫描"
-        ) { vm.scanAndPlan() }
+            is SyncUiState.Failed -> StatusBanner(
+                "失败：${state.message}", true, cardColor, textColor, "重新扫描"
+            ) { vm.scanAndPlan() }
 
-        is SyncUiState.Planned -> {
-            PreviewCard(state.preview, cardColor, textColor, secondaryTextColor, onConfirm = { vm.confirmAndExecute() })
+            is SyncUiState.Planned -> {
+                PreviewCard(state.preview, cardColor, textColor, secondaryTextColor, onConfirm = { vm.confirmAndExecute() })
 
-            state.probe?.firstFailure?.let {
-                SettingsGroup(cardColor) { ProbeCard(state.probe, textColor, secondaryTextColor) }
-            }
+                state.probe?.firstFailure?.let {
+                    SettingsGroup(cardColor) { ProbeCard(state.probe, textColor, secondaryTextColor) }
+                }
 
-            val breaker = state.preview.abort
-            if (breaker == AbortReason.SCALE_CIRCUIT_BREAKER ||
-                breaker == AbortReason.PHONE_SCALE_CIRCUIT_BREAKER
-            ) {
-                SettingsGroup(cardColor) {
-                    Column(Modifier.padding(16.dp), Arrangement.spacedBy(10.dp)) {
-                        Text(
-                            "本轮已被熔断，什么都不会动。",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                            color = textColor
-                        )
-                        Detail(
-                            if (breaker == AbortReason.SCALE_CIRCUIT_BREAKER)
-                                "如果这批消失是你在 NAS 上手动清出来的，可以「只重建基线」承认它（零删除）；" +
-                                    "也可以逐项过目，只对确认过的几项执行镜像删除。"
-                            else
-                                "手机侧读到的条目比上次少得离谱，先确认相册权限没被收回。" +
-                                    "若确实是自己在手机上删的，可以逐项过目后只放行那几项。",
-                            secondaryTextColor
-                        )
-                        if (breaker == AbortReason.SCALE_CIRCUIT_BREAKER) {
+                val breaker = state.preview.abort
+                if (breaker == AbortReason.SCALE_CIRCUIT_BREAKER ||
+                    breaker == AbortReason.PHONE_SCALE_CIRCUIT_BREAKER
+                ) {
+                    SettingsGroup(cardColor) {
+                        Column(Modifier.padding(16.dp), Arrangement.spacedBy(10.dp)) {
+                            Text(
+                                "本轮已被熔断，什么都不会动。",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = textColor
+                            )
+                            Detail(
+                                if (breaker == AbortReason.SCALE_CIRCUIT_BREAKER)
+                                    "如果这批消失是你在 NAS 上手动清出来的，可以「只重建基线」承认它（零删除）；" +
+                                        "也可以逐项过目，只对确认过的几项执行镜像删除。"
+                                else
+                                    "手机侧读到的条目比上次少得离谱，先确认相册权限没被收回。" +
+                                        "若确实是自己在手机上删的，可以逐项过目后只放行那几项。",
+                                secondaryTextColor
+                            )
+                            if (breaker == AbortReason.SCALE_CIRCUIT_BREAKER) {
+                                SecondaryActionButton(
+                                    "只重建基线，本轮不删任何东西",
+                                    dark = isDarkTheme,
+                                    onClick = { vm.rebaseAndCommit() }
+                                )
+                            }
                             SecondaryActionButton(
-                                "只重建基线，本轮不删任何东西",
+                                "逐项过目并放行",
                                 dark = isDarkTheme,
-                                onClick = { vm.rebaseAndCommit() }
+                                onClick = { approvedKeys = emptySet(); showRelease = true }
                             )
                         }
-                        SecondaryActionButton(
-                            "逐项过目并放行",
-                            dark = isDarkTheme,
-                            onClick = { approvedKeys = emptySet(); showRelease = true }
+                    }
+                }
+
+                SettingsSection("历史积压（两侧从未对齐的部分）", textColor, topGap = SettingsSpacing.SectionGap - 12.dp) {
+                    SettingsGroup(cardColor) {
+                        BacklogSummary(
+                            backlog = state.backlog,
+                            textColor = textColor,
+                            secondaryTextColor = secondaryTextColor,
+                            onOpenGallery = onOpenGallery,
+                            vm = vm
                         )
                     }
                 }
             }
 
-            SectionTitle("历史积压（两侧从未对齐的部分）", textColor)
-            SettingsGroup(cardColor) {
-                BacklogSummary(
-                    backlog = state.backlog,
-                    textColor = textColor,
-                    secondaryTextColor = secondaryTextColor,
-                    onOpenGallery = onOpenGallery,
-                    vm = vm
-                )
+            is SyncUiState.Executed -> {
+                PreviewCard(state.preview, cardColor, textColor, secondaryTextColor, onConfirm = { })
+                ResultCard(state, cardColor, textColor, secondaryTextColor, vm, onRequestTrashConsent)
             }
-        }
 
-        is SyncUiState.Executed -> {
-            PreviewCard(state.preview, cardColor, textColor, secondaryTextColor, onConfirm = { })
-            ResultCard(state, cardColor, textColor, secondaryTextColor, vm, onRequestTrashConsent)
-        }
-
-        is SyncUiState.RebaseReported -> SettingsGroup(cardColor) {
-            Column(Modifier.padding(16.dp), Arrangement.spacedBy(6.dp)) {
-                Text("基线已重建", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = textColor)
-                Detail("手机与 NAS 都没有被改动，本轮零删除。", textColor)
-                Detail(
-                    if (state.report.baselineCommitted) "可以重新扫描了。"
-                    else "基线未写入（本轮扫描不完整），重新扫描后再点。",
-                    if (state.report.baselineCommitted) secondaryTextColor else MaterialTheme.colorScheme.error
-                )
+            is SyncUiState.RebaseReported -> SettingsGroup(cardColor) {
+                Column(Modifier.padding(16.dp), Arrangement.spacedBy(6.dp)) {
+                    Text("基线已重建", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = textColor)
+                    Detail("手机与 NAS 都没有被改动，本轮零删除。", textColor)
+                    Detail(
+                        if (state.report.baselineCommitted) "可以重新扫描了。"
+                        else "基线未写入（本轮扫描不完整），重新扫描后再点。",
+                        if (state.report.baselineCommitted) secondaryTextColor else MaterialTheme.colorScheme.error
+                    )
+                }
             }
-        }
 
-        is SyncUiState.BacklogCleaned -> SettingsGroup(cardColor) {
-            Column(Modifier.padding(16.dp), Arrangement.spacedBy(6.dp)) {
-                Text("积压清理完成", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = textColor)
-                Detail("已把 ${state.report.nasPathsMoved} 个副本移入隔离区，手机侧未做任何改动。", textColor)
-                Detail("隔离只是搬走，不释放 NAS 空间；要腾空间需在「图库 → 隔离区」里勾选后手动删除。", secondaryTextColor)
-                state.report.nasFailures.forEach { Detail("NAS 失败：$it", MaterialTheme.colorScheme.error) }
+            is SyncUiState.BacklogCleaned -> SettingsGroup(cardColor) {
+                Column(Modifier.padding(16.dp), Arrangement.spacedBy(6.dp)) {
+                    Text("积压清理完成", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = textColor)
+                    Detail("已把 ${state.report.nasPathsMoved} 个副本移入隔离区，手机侧未做任何改动。", textColor)
+                    Detail("隔离只是搬走，不释放 NAS 空间；要腾空间需在「图库 → 隔离区」里勾选后手动删除。", secondaryTextColor)
+                    state.report.nasFailures.forEach { Detail("NAS 失败：$it", MaterialTheme.colorScheme.error) }
+                }
             }
-        }
 
-        SyncUiState.Idle -> Unit
-        is SyncUiState.Scanning -> Unit
+            SyncUiState.Idle -> Unit
+            is SyncUiState.Scanning -> Unit
+    }
     }
 
     PrunedDirectoriesNote(vm.lastPrunedDirectories, cardColor, textColor, secondaryTextColor)
@@ -1270,16 +1282,8 @@ private fun Caption(text: String, error: Boolean = false) {
     )
 }
 
-/**
- * 区块标题。外层 Column 已有 12dp 间距，这里再补 12dp —— 让每个标题上方都是 24dp，
- * 不能只给其中两处补（原来「同步方向」上面就比「备份范围」少一截）。
- */
-@Composable
-private fun SectionTitle(title: String, textColor: Color) {
-    Box(Modifier.padding(top = 12.dp)) {
-        SectionHeader(title, textColor)
-    }
-}
+// r606：本地 SectionTitle 已换成 SettingsSection（标题 + 卡片包进同一节点），
+// 否则外层 Column 的 spacedBy(12) 会插在标题和卡片之间，和设置页的 7dp 对不上。
 
 @Composable
 private fun Detail(text: String, color: Color, modifier: Modifier = Modifier) {

@@ -1,5 +1,34 @@
 # 两清（LiangQing）交接文档
 
+## ✅ r606（2026-11-18 13:20）：NAS 同步 / 综合统计 的分区间距收口
+
+**用户报障（原文）**：「Nas 同步、综合统计 里面还有板块和左上角板块标题的间距没有统一到。」
+
+### 根因（r604 没收干净的那一半）
+
+r604 只统一了「上一个板块 → 下一个标题」的**上方**间距（`SettingsSpacing.SectionGap = 24dp`），没管标题 → 它下面那张卡的距离。
+
+- **NAS 页**：外层 `Column(verticalArrangement = spacedBy(12.dp))`。标题和卡片是两个兄弟节点时，中间会被 arrangement 再插 12dp，加上 `SectionHeader` 自己的 7dp → **约 19dp**；设置页只有 7dp。
+- **综合统计**：「可释放空间」那张卡上方是 12dp，而「累计整理」「相册占用详情」都是 24dp（r604 只修了后两个）。
+
+### 做法
+
+1. 新增 **`SettingsSection(title, textColor, modifier, trailingText, topGap, content)`**（在 `SettingsSectionHeader.kt`）：把标题和内容包进**同一个节点**，间距就只由 `SettingsSpacing.HeaderBottom` 决定，不再受父布局 arrangement 影响。
+   - 内容自己再套一层 `Column(spacedBy(12.dp))`：一个分区里有好几张卡时（「本轮结果」就是）依旧有间隙，但**标题 → 第一张卡**仍是 7dp。
+   - `topGap` 默认 24dp；父布局已给间距的页面传 `SectionGap - 12.dp`（NAS 页就是这种）。
+2. NAS 页 10 处 `SectionTitle(...)` + 紧随其后的块全部换成 `SettingsSection { }`；本地 `SectionTitle` 已删。
+3. 综合统计：可释放空间卡上方 12dp → `SettingsSpacing.SectionGap`。
+
+### 验收
+
+- **GATE 全绿**：`testDebugUnitTest` + `detekt` + `lintDebug`（detekt 报过两条已修：composable 要 modifier 参数、参数顺序要求 modifier 在带默认值参数之前）。
+- **模拟器实测（深色）**：NAS 页「本轮结果 / 历史积压 / 常用」三个标题都贴到各自卡片上（gap 与设置页一致）；存储统计页四块之间均为 24dp。
+- 出货 **452 / 0.56.04-liangqing**；dex 最高仍 207。
+
+> 后续新增分区直接用 `SettingsSection { }`，不要再手摆 `SectionHeader` + `Spacer`。
+
+---
+
 ## ✅ r605（2026-11-18 12:50）：dex 再降一轮，全 App 最高 226 → **207**
 
 用户：「继续压 Dex」。三个热点全部收口，**现在全 App 没有一个方法超过 210**（r603 定的目标线）。

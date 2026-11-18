@@ -366,7 +366,8 @@ fun StatisticsScreen(
             // r360 / §0.4 #7：视频占用 + 约可释放 + 点段直达（不新建页，复用既有统计页）。
             if (scanResult.scanTimestamp > 0 && !isScanning) {
                 item {
-                    Spacer(modifier = Modifier.height(12.dp))
+                    // r606：与上下其他块同口径（原来 12dp，比「累计整理」「相册占用详情」少一截）。
+                    Spacer(modifier = Modifier.height(SettingsSpacing.SectionGap))
                     StorageOpportunityCard(
                         videoBytes = scanResult.totalVideoStorage,
                         recycleBinBytes = recycleBinBytes,
