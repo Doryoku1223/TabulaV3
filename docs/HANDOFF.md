@@ -7,6 +7,10 @@
 
 ### 0、一句话现状
 
+- **对标轮（r624，docs-only 零代码，467 保持）——LibrePhotos/PhotoPrism 调研收官（对标任务 d 全部完成：Fossify ✓ / immich ✓ / LibrePhotos+PhotoPrism ✓）**：
+  - **PhotoPrism**（[duplicates docs](https://docs.photoprism.app/user-guide/library/duplicates)、[pHash guide](https://docs.photoprism.app/developer-guide/metadata/perceptual-hashes)）：精确重复=SHA1 索引期自动跳过；视觉相似只有 pHash **过滤/排序**、无自动聚类（[issue #3679](https://github.com/photoprism/photoprism/issues/3679) 是 open feature）——**两清的 dHash+阈值+union-find 聚类+配对清理比它完整**。
+  - **LibrePhotos**（[duplicate detection](https://docs.librephotos.com/docs/user-guide/duplicate-detection)）：2026-04 新查重=精确 hash + pHash 距离双路——与两清「字节相等 + 汉明距离」同路线，方法学一致无需引入。
+  - **可借鉴低优先待办（不现在做）**：PhotoPrism 缩略图按 **hash 前缀分子目录**（防单目录海量文件变慢）；两清 NasThumbDiskCache 是单目录平铺（量级 ~300 张远未到瓶颈）——若未来缓存条目上千再分桶。
 - **夜班改动自查轮（r622，docs-only）——r614-r621 八轮 diff（14 文件 +851/-392）八项全过**：①自动清理回执 Toast 可见 ✓ ②applyPruned 缓存态 Idle 有 else→stickyBacklog 兜底 ✓ ③新增 composable lint/detekt 零遗漏 ✓ ④新增代码零 runCatching/零 catch-Exception ✓ ⑤NasThumbDiskCache 并发修+WebP 复认 ✓ ⑥计费闸 ✓ ⑦TopBarCleanupParams 透传完整 ✓ ⑧重构页编译+GATE 验证 ✓。**自查结论：夜班 8 轮无回归风险点**。
 - **模拟器目视轮（r623，docs-only 零代码，467 保持）——r615 重构页①查重页全链交互验证通过**：模拟器重启后输入管线恢复 → 设置→存储统计→立即扫描→重复照片行「去清理」→ **查重页完整渲染**（顶栏 trailing「18 对」/指纹补算横幅/上下双窗/反馈区「间隔 0.0 秒 · 连拍级别 · 完全相同的副本 · 相似度 100%」/三胶囊）→ **点「跳过这组」全链工作**：「已跳过这组」绿字 + 「已处理 1」+ 18→11 对 + 下一对滑入 + 2× 缩放自动复位（resetZoom）。状态容器（r615）交互面验证实锤。
 - **其余重构页（月份下钻/四清单 Dock/牌堆顶栏/牌堆标签区/相册顶栏）**：编译+GATE+八项自查已过、行为零变化，模拟器导航再遇注入怪癖（backspace 清空搜索后退出 app）未遍历——留晨检真机扫一眼即可，风险低。
