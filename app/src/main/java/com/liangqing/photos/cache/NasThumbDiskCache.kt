@@ -48,33 +48,35 @@ object NasThumbDiskCache {
     fun get(url: String, targetPx: Int): Bitmap? {
         val f = fileFor("$targetPx|$url") ?: return null
         if (!f.isFile) return null
-        return synchronized(lock) {
-            try {
-                BitmapFactory.decodeFile(f.absolutePath)
-            } catch (t: Throwable) {
-                null
-            }
-        } ?: run {
-            // 解码失败说明文件坏了，删掉别占位。
-            f.delete()
+        // r617：解码放锁外——全局锁内做重 IO 会把 8 个取图线程串在磁盘缓存上
+        // （fetchGate 8 并发的意义就被吃掉）。decodeFile 读的是 rename 原子落地的完整文件；
+        // 极端并发下文件恰好被逐出删除，解码返回 null 走下面的回退分支，安全。
+        val bmp = try {
+            BitmapFactory.decodeFile(f.absolutePath)
+        } catch (t: Throwable) {
             null
         }
+        if (bmp == null) {
+            // 解码失败说明文件坏了，删掉别占位。
+            f.delete()
+        }
+        return bmp
     }
 
     /** 写入失败静默（磁盘满/IO 异常都不该影响取图主链路）。写入走 temp+rename 防半截文件。 */
     fun put(url: String, targetPx: Int, bitmap: Bitmap) {
         val f = fileFor("$targetPx|$url") ?: return
-        synchronized(lock) {
-            try {
-                val tmp = File(f.parentFile, f.name + ".tmp")
-                tmp.outputStream().use { out ->
-                    bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)
-                }
-                if (!tmp.renameTo(f)) tmp.delete()
-                evictIfNeeded()
-            } catch (t: Throwable) {
-                // 缓存写失败不影响功能。
+        try {
+            // r617：压缩+写盘放锁外；tmp 名带线程标识——同 key 并发 put 的两个线程
+            // 不再互覆同一个 .tmp。rename 原子落地，读者要么看不到要么看到完整文件。
+            val tmp = File(f.parentFile, f.name + ".tmp-" + Thread.currentThread().id)
+            tmp.outputStream().use { out ->
+                bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)
             }
+            if (!tmp.renameTo(f)) tmp.delete()
+            synchronized(lock) { evictIfNeeded() }
+        } catch (t: Throwable) {
+            // 缓存写失败不影响功能。
         }
     }
 
