@@ -276,6 +276,26 @@ fun MonthDrilldownPicker(
  * 展开后的 4×3 月网格＋日层热力日历。父函数原本一个函数里塞了年/月/日三层，
  * 寄存器顶到 226（红线 255），拆开后父层只留状态与回调。
  */
+/** r615：16 个参数收容器（private，签名由 wrapper 保留，调用点不动；口径同 r612 YearMonthPanelParams）。 */
+private class PickerYearLayerParams(
+    val years: List<Int>,
+    val agg: Map<Int, YearAgg>,
+    val periods: List<TimePeriod>,
+    val expandedYear: Int?,
+    val expandedMonth: Int?,
+    val cardColor: Color,
+    val cellColor: Color,
+    val rangeFill: Color,
+    val accentColor: Color,
+    val textColor: Color,
+    val secondaryTextColor: Color,
+    val onToggleYear: (Int) -> Unit,
+    val onToggleMonth: (Int, Int) -> Unit,
+    val onTapMonth: (Int, Boolean) -> Unit,
+    val onTapDay: (Int, Int, Int) -> Unit,
+    val onDragDays: (Int, Int, Set<Int>) -> Unit
+)
+
 @Composable
 private fun PickerYearLayer(
     years: List<Int>,
@@ -295,6 +315,31 @@ private fun PickerYearLayer(
     onTapDay: (Int, Int, Int) -> Unit,
     onDragDays: (Int, Int, Set<Int>) -> Unit
 ) {
+    PickerYearLayerContent(
+        PickerYearLayerParams(
+            years = years,
+            agg = agg,
+            periods = periods,
+            expandedYear = expandedYear,
+            expandedMonth = expandedMonth,
+            cardColor = cardColor,
+            cellColor = cellColor,
+            rangeFill = rangeFill,
+            accentColor = accentColor,
+            textColor = textColor,
+            secondaryTextColor = secondaryTextColor,
+            onToggleYear = onToggleYear,
+            onToggleMonth = onToggleMonth,
+            onTapMonth = onTapMonth,
+            onTapDay = onTapDay,
+            onDragDays = onDragDays
+        )
+    )
+}
+
+/** r615：重函数体（原 180 寄存器收窄）。 */
+@Composable
+private fun PickerYearLayerContent(p: PickerYearLayerParams) {
     val context = LocalContext.current
     // ── 年层 ──
     Column(Modifier.fillMaxWidth()) {
@@ -312,10 +357,10 @@ private fun PickerYearLayer(
         val yearHeadStyle = remember { TextStyle(fontSize = LqFont.Callout, fontWeight = FontWeight.Bold) }
         val yearCountStyle = remember { TextStyle(fontSize = LqFont.Caption, fontWeight = FontWeight.Medium) }
         val yearNoteStyle = remember { TextStyle(fontSize = LqFont.Micro) }
-        val textBlockWidth = remember(agg, years, density) {
+        val textBlockWidth = remember(p.agg, p.years, density) {
             val gapPx = with(density) { 6.dp.toPx() }
-            val widest: Int = years.maxOfOrNull { y ->
-                val yAgg = agg[y]
+            val widest: Int = p.years.maxOfOrNull { y ->
+                val yAgg = p.agg[y]
                 val head: Int = measurer.measure(y.toString(), yearHeadStyle).size.width +
                     gapPx.toInt() +
                     measurer.measure("${yAgg?.total ?: 0} 张", yearCountStyle).size.width
@@ -337,20 +382,20 @@ private fun PickerYearLayer(
         val barHeight = with(density) { textBlockPx.toDp() }
             .takeIf { it > 12.dp } ?: 39.dp
 
-        years.forEach { y ->
-            val yAgg = agg[y]
-            val expanded = y == expandedYear
+        p.years.forEach { y ->
+            val yAgg = p.agg[y]
+            val expanded = y == p.expandedYear
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 3.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(if (expanded) accentColor.copy(alpha = 0.12f) else cardColor)
+                    .background(if (expanded) p.accentColor.copy(alpha = 0.12f) else p.cardColor)
                     .clickable(
                         indication = null,
                         interactionSource = remember { MutableInteractionSource() }
                     ) {
-                        onToggleYear(y)
+                        p.onToggleYear(y)
                     }
                     .padding(horizontal = 10.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -361,7 +406,7 @@ private fun PickerYearLayer(
                         .width(yearTextWidth)
                         // 只在第一行量一次：所有年份行结构相同、高度必然一样。
                         .then(
-                            if (y == years.first()) {
+                            if (y == p.years.first()) {
                                 Modifier.onGloballyPositioned { textBlockPx = it.size.height }
                             } else Modifier
                         )
@@ -369,7 +414,7 @@ private fun PickerYearLayer(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = y.toString(),
-                            color = if (expanded) accentColor else textColor,
+                            color = if (expanded) p.accentColor else p.textColor,
                             fontSize = LqFont.Callout,
                             fontWeight = FontWeight.Bold,
                             // 基线对齐：不同字号的两个 Text 按底部行高对不齐，按基线才齐。
@@ -378,7 +423,7 @@ private fun PickerYearLayer(
                         Spacer(Modifier.width(6.dp))
                         Text(
                             text = "${yAgg?.total ?: 0} 张",
-                            color = if (expanded) accentColor else textColor,
+                            color = if (expanded) p.accentColor else p.textColor,
                             fontSize = LqFont.Caption,
                             fontWeight = FontWeight.Medium,
                             modifier = Modifier.alignByBaseline()
@@ -390,7 +435,7 @@ private fun PickerYearLayer(
                         text = yAgg?.let {
                             "约 ${com.liangqing.photos.ui.formatBytes(it.bytes)} · 含视频 ${it.videos}"
                         } ?: "含视频 0",
-                        color = secondaryTextColor,
+                        color = p.secondaryTextColor,
                         fontSize = LqFont.Micro,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -416,8 +461,8 @@ private fun PickerYearLayer(
                                 )
                                 .clip(RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp))
                                 .background(
-                                    if (c == 0) secondaryTextColor.copy(alpha = 0.25f)
-                                    else accentColor.copy(alpha = 0.75f)
+                                    if (c == 0) p.secondaryTextColor.copy(alpha = 0.25f)
+                                    else p.accentColor.copy(alpha = 0.75f)
                                 )
                         )
                     }
@@ -429,18 +474,18 @@ private fun PickerYearLayer(
                 YearMonthPanel(
                     year = y,
                     months = yAgg?.months ?: emptyMap(),
-                    periods = periods,
-                    expandedMonth = expandedMonth,
-                    cardColor = cardColor,
-                    cellColor = cellColor,
-                    rangeFill = rangeFill,
-                    accentColor = accentColor,
-                    textColor = textColor,
-                    secondaryTextColor = secondaryTextColor,
-                    onToggleMonth = onToggleMonth,
-                    onTapMonth = onTapMonth,
-                    onTapDay = onTapDay,
-                    onDragDays = onDragDays
+                    periods = p.periods,
+                    expandedMonth = p.expandedMonth,
+                    cardColor = p.cardColor,
+                    cellColor = p.cellColor,
+                    rangeFill = p.rangeFill,
+                    accentColor = p.accentColor,
+                    textColor = p.textColor,
+                    secondaryTextColor = p.secondaryTextColor,
+                    onToggleMonth = p.onToggleMonth,
+                    onTapMonth = p.onTapMonth,
+                    onTapDay = p.onTapDay,
+                    onDragDays = p.onDragDays
                 )
             }
         }
@@ -448,8 +493,23 @@ private fun PickerYearLayer(
 }
 
 /** r222：日层日历格。手势三态复用 r204 先例：点一下单日、长按拖选一段、普通滑动不消费。 */
-@Composable
+/** r615：11 个参数收容器（private，签名由 wrapper 保留，调用点不动；口径同 r612 YearMonthPanelParams）。 */
+private class CalendarDayGridParams(
+    val year: Int,
+    val month: Int,
+    val days: Map<Int, DayAgg>,
+    val cellColor: Color,
+    val rangeFill: Color,
+    val accentColor: Color,
+    val textColor: Color,
+    val secondaryTextColor: Color,
+    val periods: List<TimePeriod>,
+    val onTapDay: (Int) -> Unit,
+    val onDragDays: (Int, Int, Set<Int>) -> Unit
+)
+
 @Suppress("UnusedParameter") // r522：UI 对称签名/演示组件，参数未用属 API 对称性，删参收益低于调用点改动面
+@Composable
 private fun CalendarDayGrid(
     year: Int,
     month: Int,
@@ -463,10 +523,30 @@ private fun CalendarDayGrid(
     onTapDay: (Int) -> Unit,
     onDragDays: (Int, Int, Set<Int>) -> Unit
 ) {
+    CalendarDayGridContent(
+        CalendarDayGridParams(
+            year = year,
+            month = month,
+            days = days,
+            cellColor = cellColor,
+            rangeFill = rangeFill,
+            accentColor = accentColor,
+            textColor = textColor,
+            secondaryTextColor = secondaryTextColor,
+            periods = periods,
+            onTapDay = onTapDay,
+            onDragDays = onDragDays
+        )
+    )
+}
+
+/** r615：重函数体（原 179 寄存器收窄）。 */
+@Composable
+private fun CalendarDayGridContent(p: CalendarDayGridParams) {
     val context = LocalContext.current
-    val total = TimePeriod.daysInMonth(year, month)
-    val firstWeekday = remember(year, month) {
-        Calendar.getInstance().apply { clear(); set(year, month - 1, 1) }.get(Calendar.DAY_OF_WEEK) - 1
+    val total = TimePeriod.daysInMonth(p.year, p.month)
+    val firstWeekday = remember(p.year, p.month) {
+        Calendar.getInstance().apply { clear(); set(p.year, p.month - 1, 1) }.get(Calendar.DAY_OF_WEEK) - 1
     }
     var gridPx by remember { mutableStateOf(IntSize.Zero) }
     // r495b（B2 用户报障）：拖选从「起点-终点整段」改成**手势路径命中**——
@@ -487,13 +567,13 @@ private fun CalendarDayGrid(
     }
 
     fun periodAt(day: Int): TimePeriod? =
-        periods.firstOrNull { it.year == year && it.month == month && day in it.dayLo..it.dayHi }
+        p.periods.firstOrNull { it.year == p.year && it.month == p.month && day in it.dayLo..it.dayHi }
 
     Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
         Row(Modifier.fillMaxWidth()) {
             listOf("日", "一", "二", "三", "四", "五", "六").forEach { w ->
                 Text(
-                    text = w, color = secondaryTextColor, fontSize = LqFont.Micro,
+                    text = w, color = p.secondaryTextColor, fontSize = LqFont.Micro,
                     modifier = Modifier.weight(1f), textAlign = TextAlign.Center
                 )
             }
@@ -503,12 +583,12 @@ private fun CalendarDayGrid(
                 .fillMaxWidth()
                 .padding(top = 3.dp)
                 .onGloballyPositioned { gridPx = it.size }
-                .pointerInput(days, periods) {
+                .pointerInput(p.days, p.periods) {
                     detectTapGestures { pos ->
-                        dayAt(pos, gridPx)?.let { onTapDay(it) }
+                        dayAt(pos, gridPx)?.let { p.onTapDay(it) }
                     }
                 }
-                .pointerInput(days, periods) {
+                .pointerInput(p.days, p.periods) {
                     detectDragGesturesAfterLongPress(
                         onDragStart = { pos ->
                             val d = dayAt(pos, gridPx)
@@ -531,7 +611,7 @@ private fun CalendarDayGrid(
                             }
                         },
                         onDragEnd = {
-                            if (dragSelected.isNotEmpty()) onDragDays(year, month, dragSelected)
+                            if (dragSelected.isNotEmpty()) p.onDragDays(p.year, p.month, dragSelected)
                             dragStart = null; dragSelected = emptySet()
                             dragPath.begin(emptySet())
                         },
@@ -550,12 +630,12 @@ private fun CalendarDayGrid(
                         if (d == null) {
                             Box(Modifier.weight(1f).height(58.dp))
                         } else {
-                            val dAgg = days[d]
+                            val dAgg = p.days[d]
                             val inRange = periodAt(d) != null || d in dragSelected
-                            val heat = dAgg?.let { a ->
-                                val t = (a.count / 22f).coerceIn(0f, 1f)
-                                accentColor.copy(alpha = 0.10f + t * 0.30f)
-                            }
+                                val heat = dAgg?.let { a ->
+                                    val t = (a.count / 22f).coerceIn(0f, 1f)
+                                    p.accentColor.copy(alpha = 0.10f + t * 0.30f)
+                                }
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
@@ -566,16 +646,16 @@ private fun CalendarDayGrid(
                                             // r591（用户报障「某一天没照片也要有个框，写上 0 张」）：
                                             // 原来空格是透明底，整片日历看着缺一块块。
                                             // 现在空格与有照片的格子同底色，只靠下面的张数文字区分。
-                                            dAgg == null -> cellColor
-                                            inRange -> rangeFill
+                                            dAgg == null -> p.cellColor
+                                            inRange -> p.rangeFill
                                             heat != null -> heat
-                                            else -> cellColor
+                                            else -> p.cellColor
                                         }
                                     )
                                     // S1：选中多一层与色深无关的形态差异 —— 浅色下选中底色 #E6F1FB
                                     // 比任何有照片的未选中格（≥#E5F2FF）都浅，只换底色是反的。
                                     .then(
-                                        if (inRange) Modifier.border(2.dp, accentColor, RoundedCornerShape(6.dp))
+                                        if (inRange) Modifier.border(2.dp, p.accentColor, RoundedCornerShape(6.dp))
                                         else Modifier
                                     )
                             ) {
@@ -602,7 +682,7 @@ private fun CalendarDayGrid(
                                 // 现在最坏情况（1.3× 字号，文字高 19.3dp）顶边 58−3−19.3 = 35.7dp > 封面 30dp。
                                 Text(
                                     text = d.toString(),
-                                    color = if (dAgg == null) secondaryTextColor else Color.White,
+                                    color = if (dAgg == null) p.secondaryTextColor else Color.White,
                                     fontSize = LqFont.Caption,
                                     fontWeight = FontWeight.Bold,
                                     textAlign = TextAlign.Center,
@@ -614,7 +694,7 @@ private fun CalendarDayGrid(
                                             else Modifier
                                                 .clip(RoundedCornerShape(7.dp))
                                                 .background(
-                                                    if (inRange) accentColor else Color.Black.copy(alpha = 0.45f)
+                                                    if (inRange) p.accentColor else Color.Black.copy(alpha = 0.45f)
                                                 )
                                         )
                                         .padding(horizontal = 4.dp)
@@ -632,7 +712,7 @@ private fun CalendarDayGrid(
                                     } else {
                                         "$c 张"
                                     },
-                                    color = if (c == 0) secondaryTextColor.copy(alpha = 0.7f) else accentColor,
+                                    color = if (c == 0) p.secondaryTextColor.copy(alpha = 0.7f) else p.accentColor,
                                     fontSize = LqFont.Micro,
                                     fontWeight = if (c == 0) FontWeight.Normal else FontWeight.Medium,
                                     modifier = Modifier
@@ -649,7 +729,7 @@ private fun CalendarDayGrid(
         }
         Text(
             text = "点一天选/取消 · 长按拖选一段（覆盖该月已选日段）",
-            color = secondaryTextColor,
+            color = p.secondaryTextColor,
             fontSize = LqFont.Micro,
             modifier = Modifier.padding(top = 5.dp)
         )

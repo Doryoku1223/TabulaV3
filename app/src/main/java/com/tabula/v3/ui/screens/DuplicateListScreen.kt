@@ -106,7 +106,8 @@ import com.tabula.v3.ui.components.LqTopBar
  */
 
 /** 两窗共享的变换状态。放在父层，任一窗写入都会让两窗一起重绘。 */
-private data class ZoomViewState(
+// r615：private → internal——收进 DuplicateListLocalState（独立文件）需要跨文件可见。
+internal data class ZoomViewState(
     val scale: Float = PairZoomPolicy.MIN_SCALE,
     val panX: Float = 0f,
     val panY: Float = 0f,
@@ -179,37 +180,28 @@ fun DuplicateListScreen(
     val accentColor = LqColor.AccentBlue
     // r249：清理战果累计（全 App 软删链路尾端累加，持久化）。
     val statsStore = remember { com.tabula.v3.data.repository.CleanupStatsStore(context) }
-    var cumStats by remember { mutableStateOf(statsStore.load()) }
-
-    var groups by remember { mutableStateOf<List<SimilarGroup>?>(null) }
-    var removedKeys by remember { mutableStateOf(setOf<String>()) }
-    var handledKeys by remember { mutableStateOf(setOf<String>()) }
-    var scanTick by remember { mutableIntStateOf(0) }
-    var feedback by remember { mutableStateOf("") }
-    /** r245：本轮累计删了几张。用户反馈「删多张都是 1」，所以反馈里写累计数。 */
-    var deletedThisSession by remember { mutableIntStateOf(0) }
-    var zoom by remember { mutableStateOf(ZoomViewState()) }
-    var hintName by remember { mutableStateOf<String?>(null) }
-    var fullOpen by remember { mutableStateOf(false) }
-    var fullStartIndex by remember { mutableIntStateOf(0) }
-    // r247：翻看游标——1× 水平滑切上/下一组（不处理当前组）。
-    var cursorIndex by remember { mutableIntStateOf(0) }
-
     // r248（方案 A）：跳过/保留的已处理记录持久化——重开 App 不再回到队列；
     // 反悔走「已处理记录」页（单个恢复 / 全部重置）。删除不进这里（回收站过滤天然管）。
     val handledStore = remember { DuplicateHandledStore(context) }
-    var handledRecords by remember { mutableStateOf(handledStore.load()) }
-    var showHandled by remember { mutableStateOf(false) }
-    val skipIds = remember(handledRecords) {
-        handledRecords.filter { it.decision == DuplicateHandledStore.DECISION_SKIP }.map { it.id }.toSet()
+    // r615：页面本地状态 14 个 `by remember` 收进 DuplicateListLocalState（每个
+    // `by remember` 都是一个寄存器，理由见类注释；口径同 r610 CollectionLocalState）。
+    val local = remember {
+        DuplicateListLocalState(
+            initialCumStats = statsStore.load(),
+            initialHandledRecords = handledStore.load(),
+            initialNotifyGranted = NasNotifier.canNotify(context)
+        )
     }
-    val keepPairIds = remember(handledRecords) {
-        handledRecords.filter { it.decision == DuplicateHandledStore.DECISION_KEEP }.map { it.id }.toSet()
+    val skipIds = remember(local.handledRecords) {
+        local.handledRecords.filter { it.decision == DuplicateHandledStore.DECISION_SKIP }.map { it.id }.toSet()
+    }
+    val keepPairIds = remember(local.handledRecords) {
+        local.handledRecords.filter { it.decision == DuplicateHandledStore.DECISION_KEEP }.map { it.id }.toSet()
     }
 
     fun resetZoom() {
-        zoom = ZoomViewState()
-        hintName = null
+        local.zoom = ZoomViewState()
+        local.hintName = null
     }
 
     // r243：后台补算进度（Worker 写、页面每秒读一次），顶部细条据此显示，算完自动消失。
@@ -220,10 +212,9 @@ fun DuplicateListScreen(
             delay(1000L)
         }
     }
-    var notifyGranted by remember { mutableStateOf(NasNotifier.canNotify(context)) }
     val notificationPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { notifyGranted = NasNotifier.canNotify(context) }
+    ) { local.notifyGranted = NasNotifier.canNotify(context) }
 
     LaunchedEffect(Unit) { HashBackfillScheduler.enqueueIfNeeded(context) }
 
@@ -237,27 +228,27 @@ fun DuplicateListScreen(
         }
     }
 
-    LaunchedEffect(images.isNotEmpty(), scanTick) {
+    LaunchedEffect(images.isNotEmpty(), local.scanTick) {
         if (images.isEmpty()) return@LaunchedEffect
-        groups = SimilarGroupDetector(ImageHashCache.getInstance(context))
+        local.groups = SimilarGroupDetector(ImageHashCache.getInstance(context))
             .detectSimilarGroups(images)
-        removedKeys = emptySet()
-        handledKeys = emptySet()
-        feedback = ""
-        deletedThisSession = 0
-        cursorIndex = 0
+        local.removedKeys = emptySet()
+        local.handledKeys = emptySet()
+        local.feedback = ""
+        local.deletedThisSession = 0
+        local.cursorIndex = 0
         resetZoom()
     }
 
     val byKey = remember(images) { images.associateBy { it.key } }
-    val pairs = remember(groups, removedKeys, handledKeys, skipIds, keepPairIds, byKey) {
-        groups.orEmpty()
+    val pairs = remember(local.groups, local.removedKeys, local.handledKeys, skipIds, keepPairIds, byKey) {
+        local.groups.orEmpty()
             .filterNot { it.id in skipIds }
             .flatMap { group ->
-                val alive = group.images.filterNot { it.key in removedKeys }
+                val alive = group.images.filterNot { it.key in local.removedKeys }
                 SimilarPairPolicy.pairKeys(alive.map { it.toDupMember() })
                     .filterNot { (keepKey, candidateKey) ->
-                        candidateKey in handledKeys ||
+                        candidateKey in local.handledKeys ||
                             DuplicateHandledStore.pairId(keepKey, candidateKey) in keepPairIds
                     }
                     .mapNotNull { (keepKey, candidateKey) ->
@@ -275,23 +266,23 @@ fun DuplicateListScreen(
             }
     }
     // r247：翻看游标——处理掉一组后游标停在原位（下一组滑进来），越界由 clamp 兜住。
-    val current = if (pairs.isEmpty()) null else pairs[cursorIndex.coerceIn(0, pairs.lastIndex)]
+    val current = if (pairs.isEmpty()) null else pairs[local.cursorIndex.coerceIn(0, pairs.lastIndex)]
 
     // 换一对就把共享变换复位，别把上一对的放大倍数/视口带过去。
     LaunchedEffect(current?.second?.key, current?.third?.key) { resetZoom() }
     // 列表缩短（处理掉一组/重新分组）时把游标夹回界内。
     LaunchedEffect(pairs.size) {
-        if (cursorIndex > pairs.lastIndex) cursorIndex = pairs.lastIndex.coerceAtLeast(0)
+        if (local.cursorIndex > pairs.lastIndex) local.cursorIndex = pairs.lastIndex.coerceAtLeast(0)
     }
 
     fun deleteOne(victim: ImageFile, candidateKey: String) {
         onDeleteBatch(listOf(victim))
-        removedKeys = removedKeys + victim.key
-        handledKeys = handledKeys + candidateKey
+        local.removedKeys = local.removedKeys + victim.key
+        local.handledKeys = local.handledKeys + candidateKey
         resetZoom()
-        deletedThisSession += 1
-        cumStats = statsStore.addCleaned(1, victim.size)
-        feedback = "已把 ${deletedThisSession} 张移入回收站 · 可在底部撤销，或到回收站还原"
+        local.deletedThisSession += 1
+        local.cumStats = statsStore.addCleaned(1, victim.size)
+        local.feedback = "已把 ${local.deletedThisSession} 张移入回收站 · 可在底部撤销，或到回收站还原"
     }
 
     fun keepBoth() {
@@ -299,21 +290,21 @@ fun DuplicateListScreen(
         // r373：r372 警告复查——上一行 `?: return` 已保证 current 非空（否则早返回），
         // 编译器实锤此处的 safe call 冗余；改为直取。
         val candidateKey = current.third.key
-        handledKeys = handledKeys + candidateKey
+        local.handledKeys = local.handledKeys + candidateKey
         // r248：持久化「两张都保留」——重开 App 这对不再回来；恢复走已处理记录页。
         handledStore.add(DuplicateHandledStore.pairId(keep.key, candidateKey), DuplicateHandledStore.DECISION_KEEP)
-        handledRecords = handledStore.load()
+        local.handledRecords = handledStore.load()
         resetZoom()
-        feedback = "两张都保留"
+        local.feedback = "两张都保留"
     }
 
     fun skipGroup() {
         val groupId = current?.first ?: return
         // r248：持久化「跳过这组」——重开 App 整组不再回来；恢复走已处理记录页。
         handledStore.add(groupId, DuplicateHandledStore.DECISION_SKIP)
-        handledRecords = handledStore.load()
+        local.handledRecords = handledStore.load()
         resetZoom()
-        feedback = "已跳过这组"
+        local.feedback = "已跳过这组"
     }
 
     Box(Modifier.fillMaxSize().background(colors.pageBg)) {
@@ -329,7 +320,7 @@ fun DuplicateListScreen(
                 onBack = onBack,
                 containerColor = colors.topBar,
                 secondaryTextColor = colors.secondaryText,
-                trailing = if (groups != null) {
+                trailing = if (local.groups != null) {
                     {
                         Text(
                             text = "${pairs.size} 对",
@@ -346,7 +337,7 @@ fun DuplicateListScreen(
             // r573c：补算横幅+结果行抽顶层（寄存器降压，块内不持状态）
             HashBackfillBanners(
                 backfill = backfill,
-                notifyGranted = notifyGranted,
+                notifyGranted = local.notifyGranted,
                 onRequestNotify = { notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS) },
                 onRetry = { retryHashBackfill() },
                 colors = colors,
@@ -354,7 +345,7 @@ fun DuplicateListScreen(
             )
 
             when {
-                groups == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                local.groups == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         CircularProgressIndicator(color = accentColor, modifier = Modifier.size(28.dp))
                         Text(
@@ -370,11 +361,11 @@ fun DuplicateListScreen(
                     textColor = colors.textColor,
                     secondaryTextColor = colors.secondaryText,
                     accentColor = accentColor,
-                    onRescan = { scanTick++ },
-                    handledCount = handledRecords.size,
-                    onOpenHandled = { showHandled = true },
-                    cumCount = cumStats.count,
-                    cumBytes = cumStats.bytes,
+                    onRescan = { local.scanTick++ },
+                    handledCount = local.handledRecords.size,
+                    onOpenHandled = { local.showHandled = true },
+                    cumCount = local.cumStats.count,
+                    cumBytes = local.cumStats.bytes,
                     recycleCount = recycleCount,
                     recycleBytes = recycleBytes
                 )
@@ -386,20 +377,20 @@ fun DuplicateListScreen(
                     // ===== 上下双窗：固定各半高，共享同一份变换 =====
                     // r247：1× 水平滑切上/下一组（翻看，不处理当前组）。
                     fun switchGroup(dir: Int) {
-                        cursorIndex = (cursorIndex + dir).coerceIn(0, pairs.lastIndex)
+                        local.cursorIndex = (local.cursorIndex + dir).coerceIn(0, pairs.lastIndex)
                         resetZoom()
                     }
                     ZoomWindow(
                         image = keep,
                         label = "上窗",
                         modifier = Modifier.weight(1f),
-                        state = zoom,
+                        state = local.zoom,
                         colors = colors,
                         accentColor = accentColor,
-                        onStateChange = { zoom = it },
-                        onHint = { hintName = it },
+                        onStateChange = { local.zoom = it },
+                        onHint = { local.hintName = it },
                         onDelete = { deleteOne(keep, candidate.key) },
-                        onFullScreen = { fullStartIndex = 0; fullOpen = true },
+                        onFullScreen = { local.fullStartIndex = 0; local.fullOpen = true },
                         onSwipeHorizontal = { dir -> switchGroup(dir) }
                     )
                     Box(
@@ -412,13 +403,13 @@ fun DuplicateListScreen(
                         image = candidate,
                         label = "下窗",
                         modifier = Modifier.weight(1f),
-                        state = zoom,
+                        state = local.zoom,
                         colors = colors,
                         accentColor = accentColor,
-                        onStateChange = { zoom = it },
-                        onHint = { hintName = it },
+                        onStateChange = { local.zoom = it },
+                        onHint = { local.hintName = it },
                         onDelete = { deleteOne(candidate, candidate.key) },
-                        onFullScreen = { fullStartIndex = 1; fullOpen = true },
+                        onFullScreen = { local.fullStartIndex = 1; local.fullOpen = true },
                         onSwipeHorizontal = { dir -> switchGroup(dir) }
                     )
 
@@ -431,9 +422,9 @@ fun DuplicateListScreen(
                             .requiredHeight(30.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (feedback.isNotEmpty()) {
+                        if (local.feedback.isNotEmpty()) {
                             Text(
-                                text = feedback,
+                                text = local.feedback,
                                 color = TabulaColors.SuccessGreen,
                                 fontSize = LqFont.Caption,
                                 maxLines = 1,
@@ -459,16 +450,16 @@ fun DuplicateListScreen(
                                     .weight(1f)
                             )
                         }
-                        if (handledRecords.isNotEmpty()) {
+                        if (local.handledRecords.isNotEmpty()) {
                             Text(
-                                text = "已处理 ${handledRecords.size}",
+                                text = "已处理 ${local.handledRecords.size}",
                                 color = accentColor,
                                 fontSize = LqFont.Caption,
                                 modifier = Modifier
                                     .clickable(
                                         interactionSource = remember { MutableInteractionSource() },
                                         indication = null
-                                    ) { showHandled = true }
+                                    ) { local.showHandled = true }
                                     .padding(horizontal = 12.dp)
                             )
                         }
@@ -487,14 +478,14 @@ fun DuplicateListScreen(
                     ) {
                         CapsuleAction("两张都保留", accentColor, colors.chipBg) { keepBoth() }
                         CapsuleAction("跳过这组", colors.secondaryText, colors.chipBg) { skipGroup() }
-                        CapsuleAction("重新比对", accentColor, colors.chipBg) { scanTick++ }
+                        CapsuleAction("重新比对", accentColor, colors.chipBg) { local.scanTick++ }
                     }
                 }
             }
         }
 
         // 只在上滑删除临界时浮出，常态零手势说明（图库查看器同款）。
-        if (hintName != null) {
+        if (local.hintName != null) {
             Box(
                 Modifier
                     .align(Alignment.TopCenter)
@@ -504,7 +495,7 @@ fun DuplicateListScreen(
                     .padding(horizontal = 14.dp, vertical = 7.dp)
             ) {
                 Text(
-                    text = "松手移入回收站 · $hintName",
+                    text = "松手移入回收站 · ${local.hintName}",
                     color = Color.White,
                     fontSize = LqFont.Caption,
                     maxLines = 1,
@@ -517,40 +508,40 @@ fun DuplicateListScreen(
     // r247：全屏改用全 App 统一查看器（r94 起唯一的 SwipeableViewerOverlay）——
     // 缩放/左右翻页/信息面板/上滑删除的提示与动画，和图库、相册完全同一套。
     // 删除沿用软删链路并标记该组已处理（与原 FullScreenCompare 的「删完即关」一致）。
-    if (fullOpen && current != null) {
+    if (local.fullOpen && current != null) {
         val keep = current.second
         val candidate = current.third
         val pages = listOf(keep, candidate)
         SwipeableViewerOverlay(
             viewerState = SwipeableViewerState(
                 images = pages,
-                initialIndex = fullStartIndex.coerceIn(0, pages.lastIndex)
+                initialIndex = local.fullStartIndex.coerceIn(0, pages.lastIndex)
             ),
-            onDismiss = { fullOpen = false },
+            onDismiss = { local.fullOpen = false },
             onDeleteImage = { victim ->
-                fullOpen = false
+                local.fullOpen = false
                 deleteOne(victim, candidate.key)
             }
         )
     }
 
     // r248（方案 A）：已处理记录页——单个「重新处理」+「全部重置」，跳过/保留的反悔通道。
-    if (showHandled) {
+    if (local.showHandled) {
         HandledRecordsDialog(
-            records = handledRecords,
-            groups = groups.orEmpty(),
+            records = local.handledRecords,
+            groups = local.groups.orEmpty(),
             byKey = byKey,
             colors = colors,
             accentColor = accentColor,
-            onDismiss = { showHandled = false },
+            onDismiss = { local.showHandled = false },
             onRestore = { id ->
                 handledStore.remove(id)
-                handledRecords = handledStore.load()
+                local.handledRecords = handledStore.load()
             },
             onResetAll = {
                 handledStore.clear()
-                handledRecords = emptyList()
-                feedback = "已重置，所有组重新出现在队列里"
+                local.handledRecords = emptyList()
+                local.feedback = "已重置，所有组重新出现在队列里"
             }
         )
     }
