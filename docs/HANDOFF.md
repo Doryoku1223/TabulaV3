@@ -1,5 +1,49 @@
 # 两清（LiangQing）交接文档
 
+## ✅ r609（2026-11-18 15:20）：牌堆页与相册页参数收容，194 → **162** / 189 → **171**
+
+用户：「请继续」。一轮里拿掉 r608 列的前两个热点。
+
+### 手法：公开签名不动 + 内部收容器
+
+r608 改牌堆时是直接换掉签名（只有一个调用点）。这两个函数不行：`DeckScreen` 的调用点埋在 `MainActivity` 里 500 多行、
+含大量内联 lambda，硬改括号风险高。改成三层：
+
+```
+DeckScreen(38 个参数) { DeckScreenContent(DeckScreenParams(...)) }   // 公开签名不变，极薄
+DeckScreenContent(p: DeckScreenParams) { ...原函数体（p.xxx）... }      // 重的那个
+```
+
+`AlbumContentView`（`private`，23 个参数）同理：wrapper 保留原名，重的改叫 `AlbumContentViewBody`，容器叫 `AlbumContentParams`。
+
+| 方法 | 前 | 后 |
+|---|---|---|
+| `DeckScreenKt.DeckScreen` | 194 | **162**（重函数体 `DeckScreenContent` 134；新 wrapper 107） |
+| `AlbumViewScreenKt.AlbumContentView` | 189 | **171**（`AlbumContentViewBody`；wrapper 未上 100） |
+| 全 App 自研代码最高 | 189 | **186**（`StatisticsScreenKt.StorageOpportunityCard`） |
+
+### 脚本改名的两个坑（这次都踩了，已写入脚本口径）
+
+1. **参数列表里有跨行 lambda**：`DeckScreen` 的 `getRecommendedBatch` 默认值是个多行 lambda，拷贝参数到容器时必须**整块复制**，
+   只给「参数起始行」加 `val `；只抄参数名那一行会把 lambda 体丢掉，报 `Unexpected tokens`。
+2. **字符串模板**：`"isLoading=$isLoading"` 这种 `$name` 形式，用 `(?<![.\w$])` 做 lookbehind 会直接跳过 → 编译报
+   `Unresolved reference`。正确做法是先用 `\$\{?name\b` 单独把模板改成 `${p.name}`，再跑普通标识符替换。
+
+### 验收
+
+- **GATE 全绿**：`testDebugUnitTest`（1243 / 0 failed）+ `detekt`（0 findings）+ `lintDebug`。
+- **模拟器实测（emulator-5554）**：冷启动牌堆正常；点「图库」切到图库页正常；进「lq242」相册详情页
+  （`AlbumViewScreen` + `AlbumContentView`）标题 / 张数 / 宫格 / 筛选胶囊均正常，logcat `FATAL EXCEPTION` = 0。
+- 出货 **455 / 0.56.07-liangqing**，md5 `fe847bc7920625408a1fceebb0d045b0`，bytes 126,092,826，已 `adb install -r`。
+- 未验证：发牌/收牌/下滑归类手势（同 r608，模拟器上推不到单张照片状态）。
+
+### 剩下的热点（都 <190，不属必做）
+
+`StatisticsScreenKt.StorageOpportunityCard` 186、`CollectionScreen` 185、`SwipeableCardStack` 182、
+`MonthDrilldownPickerKt.YearMonthPanel` 181、`DuplicateListScreen` 179。手法同上：先看参数，再看 `by remember`。
+
+---
+
 ## ✅ r608（2026-11-18 14:40）：摸牌牌堆参数收容，dex 204 → **170**，全 App 最高 194
 
 用户：「请继续」。接着 r607 的头号热点：`CardStackKt.DrawModeCardStack`（204，本函数与其内部 `executeRecallAnimation` 并列 204）。

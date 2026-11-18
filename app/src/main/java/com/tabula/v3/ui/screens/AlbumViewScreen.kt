@@ -715,6 +715,38 @@ internal fun buildAlbumPipeline(
 }
 
 /**
+ * AlbumContentParams —— AlbumContentView 的参数收容器（同 r608/r609 口径）。
+ * 参数逐项占寄存器；收成一个普通 class、不标 @Immutable，保持「身份相等＝永远重组」的原有语义。
+ */
+private class AlbumContentParams(
+    val album: Album,
+    val images: List<ImageFile>,
+    val textColor: Color,
+    val secondaryTextColor: Color,
+    val isDarkTheme: Boolean,
+    val showHdrBadges: Boolean = false,
+    val showMotionBadges: Boolean = false,
+    val onImageClick: (ImageFile, SourceRect, List<ImageFile>) -> Unit,
+    val onEditClick: () -> Unit,
+    val onHideClick: (() -> Unit)? = null,
+    val onUnhideClick: (() -> Unit)? = null,
+    val onExcludeFromRecommend: ((Boolean) -> Unit)? = null,
+    val isExcludedFromRecommend: Boolean = false,
+    val onSetCover: ((Long) -> Unit)? = null,
+    val onNavigateBack: () -> Unit,
+    val albums: List<Album> = emptyList(),
+    val allImages: List<ImageFile> = emptyList(),
+    val onMoveToAlbum: ((List<String>, String) -> Unit)? = null,
+    val onCopyToAlbum: ((List<String>, String) -> Unit)? = null,
+    val onDeleteImages: ((List<String>) -> Unit)? = null,
+    /** 深扫缓存（实况/屏幕录制），只在选中这两类筛选时逐条查。null = 当不知道。 */
+    val featureLookup: com.tabula.v3.data.model.MediaFeatureLookup? = null,
+    /** 下拉刷新：真的重读 MediaStore。null = 这页不支持。 */
+    val onRefresh: (() -> Unit)? = null,
+    val refreshing: Boolean = false
+)
+
+/**
  * 相册内容视图
  */
 @Composable
@@ -745,6 +777,37 @@ private fun AlbumContentView(
     onRefresh: (() -> Unit)? = null,
     refreshing: Boolean = false
 ) {
+    AlbumContentViewBody(
+        AlbumContentParams(
+            album,
+            images,
+            textColor,
+            secondaryTextColor,
+            isDarkTheme,
+            showHdrBadges,
+            showMotionBadges,
+            onImageClick,
+            onEditClick,
+            onHideClick,
+            onUnhideClick,
+            onExcludeFromRecommend,
+            isExcludedFromRecommend,
+            onSetCover,
+            onNavigateBack,
+            albums,
+            allImages,
+            onMoveToAlbum,
+            onCopyToAlbum,
+            onDeleteImages,
+            featureLookup,
+            onRefresh,
+            refreshing,
+        )
+    )
+}
+
+@Composable
+private fun AlbumContentViewBody(p: AlbumContentParams) {
     val context = LocalContext.current
     // r605：本地 UI 状态收进一个 @Stable 容器（每个 `by remember` 约两个寄存器）。
     val local = remember { AlbumLocalState() }
@@ -832,12 +895,12 @@ private fun AlbumContentView(
 
     // r558：场景/物品标签命中的 key，与文字命中并行查（两套库、两个识别器）。
 
-    LaunchedEffect(images) {
-        if (images.isNotEmpty()) {
-            runCatching { com.liangqing.photos.ocr.OcrIndexer.indexPending(context, images, repository = ocrRepository) }
+    LaunchedEffect(p.images) {
+        if (p.images.isNotEmpty()) {
+            runCatching { com.liangqing.photos.ocr.OcrIndexer.indexPending(context, p.images, repository = ocrRepository) }
         }
     }
-    LaunchedEffect(local.debouncedSearchText, images) {
+    LaunchedEffect(local.debouncedSearchText, p.images) {
         if (local.debouncedSearchText.isBlank()) {
             local.ocrHitKeys = emptySet()
             local.visionHitKeys = emptySet()
@@ -858,48 +921,48 @@ private fun AlbumContentView(
     // r590：地点索引（PLACE 档）。后台 IO 建索引，进度可见；开关关闭/离开 PLACE 档即清空。
 
 
-    LaunchedEffect(groupPeriod, images, placeEnabled) {
+    LaunchedEffect(groupPeriod, p.images, placeEnabled) {
         if (groupPeriod != GalleryGrouping.Period.PLACE || !placeEnabled) {
             local.placeLabels = emptyMap()
             local.placeIndexProgress = null
             return@LaunchedEffect
         }
         // r592（用户报障「重新进入浏览器，地点解析还是会重新解析」）：
-        // 原来这里先无条件写 `0 to images.size`，于是**即使坐标全部命中缓存**（真的没有
+        // 原来这里先无条件写 `0 to p.images.size`，于是**即使坐标全部命中缓存**（真的没有
         // 任何解析工作）也会先闪一帧「正在解析地点 0/27000」再消失，用户读到的就是
         // 「又在解析」。现在不预置，只在 build 真的开始读 EXIF 时由回调填进来。
-        local.placeLabels = PlaceIndexBuilder.build(context, images) { done, total ->
+        local.placeLabels = PlaceIndexBuilder.build(context, p.images) { done, total ->
             local.placeIndexProgress = done to total
         }
         local.placeIndexProgress = null
     }
 
     LaunchedEffect(
-        images, local.filter, sort, needsFeatureLookup, local.timelineMonth, groupPeriod, local.debouncedSearchText,
+        p.images, local.filter, sort, needsFeatureLookup, local.timelineMonth, groupPeriod, local.debouncedSearchText,
         local.ocrHitKeys, local.visionHitKeys, local.placeLabels
     ) {
         local.pipeline = withContext(Dispatchers.Default) {
             buildAlbumPipeline(
-                images, local.filter, sort, needsFeatureLookup, local.timelineMonth, groupPeriod, featureLookup,
+                p.images, local.filter, sort, needsFeatureLookup, local.timelineMonth, groupPeriod, p.featureLookup,
                 local.debouncedSearchText, local.ocrHitKeys, local.visionHitKeys, local.placeLabels
             )
         }
     }
-    val pipelineFresh = local.pipeline.source === images
+    val pipelineFresh = local.pipeline.source === p.images
     // r380：打开相册时管线还在 Default 线程算，gridCells/sortedImages 为空 ⇒ 宫格整片空白。
-    // 先用原始 images 立即渲染（无分组/无排序），管线完成后再切到排序版，避免「空白一会儿」。
-    val sortedImages = if (pipelineFresh) local.pipeline.sortedImages else images
+    // 先用原始 p.images 立即渲染（无分组/无排序），管线完成后再切到排序版，避免「空白一会儿」。
+    val sortedImages = if (pipelineFresh) local.pipeline.sortedImages else p.images
 
     // 副标题的量词按这批条目里到底有什么来写，而不是按页面叫什么来写。
-    val videoCount = remember(images) { images.count { it.isVideo } }
-    val photoCount = images.size - videoCount
+    val videoCount = remember(p.images) { p.images.count { it.isVideo } }
+    val photoCount = p.images.size - videoCount
     
     // 多选模式状态
 
 
     // r282（页面级）：分组 cells + 月度轴 + 滚动信息（头部统计行原位显示时间/地点用）。
     // r347：这四份也一起由管线产出（同一次 O(N) 扫描），不再各自 remember 在组合期算。
-    val gridCells = if (pipelineFresh) local.pipeline.gridCells else images.map { GalleryCell.Tile(it) }
+    val gridCells = if (pipelineFresh) local.pipeline.gridCells else p.images.map { GalleryCell.Tile(it) }
     val timelineMonths = if (pipelineFresh) local.pipeline.timelineMonths else emptyList()
     val tileMonthsByIndex = if (pipelineFresh) local.pipeline.tileMonthsByIndex else emptyList()
     val monthIndexMap = if (pipelineFresh) local.pipeline.monthIndexMap else emptyMap()
@@ -1079,10 +1142,10 @@ private fun AlbumContentView(
     
     // 全选/取消全选
     fun toggleSelectAll() {
-        local.selectedImageIds = if (local.selectedImageIds.size == images.size) {
+        local.selectedImageIds = if (local.selectedImageIds.size == p.images.size) {
             emptySet()
         } else {
-            images.map { it.key }.toSet()
+            p.images.map { it.key }.toSet()
         }
         // r293：「取消全选」把选区清成空集也不自动退出多选。
     }
@@ -1093,7 +1156,7 @@ private fun AlbumContentView(
     }
     
     // 背景色（确保覆盖整个屏幕包括导航栏区域）
-    val backgroundColor = LqColor.background(isDarkTheme)
+    val backgroundColor = LqColor.background(p.isDarkTheme)
 
     Box(
         modifier = Modifier
@@ -1111,8 +1174,8 @@ private fun AlbumContentView(
             selectedImageIds = local.selectedImageIds,
             exitSelectionMode = { exitSelectionMode() },
             toggleSelectAll = { toggleSelectAll() },
-            onNavigateBack = onNavigateBack,
-            album = album,
+            onNavigateBack = p.onNavigateBack,
+            album = p.album,
             filter = local.filter,
             timelineMonth = local.timelineMonth,
             onFilterReset = {
@@ -1128,11 +1191,11 @@ private fun AlbumContentView(
             showMenu = local.showMenu,
             onShowMenuChange = { local.showMenu = it },
             onHideMenuConfirm = { local.showHideConfirm = true },
-            onEditClick = onEditClick,
-            isExcludedFromRecommend = isExcludedFromRecommend,
-            onExcludeFromRecommend = onExcludeFromRecommend,
-            onUnhideClick = onUnhideClick,
-            imagesCount = images.size,
+            onEditClick = p.onEditClick,
+            isExcludedFromRecommend = p.isExcludedFromRecommend,
+            onExcludeFromRecommend = p.onExcludeFromRecommend,
+            onUnhideClick = p.onUnhideClick,
+            imagesCount = p.images.size,
             sortedImagesCount = sortedImages.size,
             photoCount = photoCount,
             videoCount = videoCount,
@@ -1144,23 +1207,23 @@ private fun AlbumContentView(
             listState = listState,
             gridState = gridState,
             pageScope = pageScope,
-            textColor = textColor,
-            secondaryTextColor = secondaryTextColor
+            textColor = p.textColor,
+            secondaryTextColor = p.secondaryTextColor
         )
 
         // 只有当 imageCount 也为 0 时才显示空状态，避免加载期间闪烁
-        if (images.isEmpty() && album.imageCount == 0) {
+        if (p.images.isEmpty() && p.album.imageCount == 0) {
             TataEmptyAlbumState(
-                textColor = textColor,
-                secondaryTextColor = secondaryTextColor
+                textColor = p.textColor,
+                secondaryTextColor = p.secondaryTextColor
             )
         } else {
             // r414：筛选 Dock 的数据源从「宫格分支」上提到主内容区 —— 列表视图（r414 用户报障：
             // 列表模式没有筛选按钮）与宫格视图共用同一份 dock 计算与构件，跨视图一致。
             // r361：年份选项与 buildAlbumPipeline 的 CollectionEntry.timeMillis 同源（img.dateModified）。
             // remember 缓存，避免 17k 图集每次重组都做一次 O(N) 的年份换算。
-            val dockYears = remember(images) {
-                CollectionFilters.availableYears(images.map { it.dateModified })
+            val dockYears = remember(p.images) {
+                CollectionFilters.availableYears(p.images.map { it.dateModified })
             }
             val dockSections = listOfNotNull(
                 FilterSectionSpec(
@@ -1295,11 +1358,11 @@ private fun AlbumContentView(
                                     )
                                 }
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(LqColor.card(isDarkTheme))
+                                .background(LqColor.card(p.isDarkTheme))
                                 .combinedClickable(interactionSource = remember { MutableInteractionSource() }, indication = null, 
                                     onClick = {
                                         if (local.isSelectionMode) toggleSelection(image.key)
-                                        else onImageClick(image, SourceRect(), sortedImages)
+                                        else p.onImageClick(image, SourceRect(), sortedImages)
                                     },
                                     onLongClick = {
                                         HapticFeedback.heavyTap(context)
@@ -1334,14 +1397,14 @@ private fun AlbumContentView(
                                 Text(
                                     image.displayName,
                                     fontSize = LqFont.Body,
-                                    color = textColor,
+                                    color = p.textColor,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     "${formatBytes(image.size)} · ${formatStamp(image.dateModified)}",
                                     fontSize = LqFont.Caption,
-                                    color = secondaryTextColor,
+                                    color = p.secondaryTextColor,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -1361,7 +1424,7 @@ private fun AlbumContentView(
                         backdropCoordinates = local.listCoords,
                         activeCount = dockActiveCount,
                         sections = dockSections,
-                        resultLine = "结果 ${sortedImages.size} 张 · 原共 ${images.size} 张",
+                        resultLine = "结果 ${sortedImages.size} 张 · 原共 ${p.images}.size} 张",
                         onReset = {
                             local.filter = CollectionFilter()
                             local.timelineMonth = null
@@ -1379,8 +1442,8 @@ private fun AlbumContentView(
             val gridScope = rememberCoroutineScope()
             Box(Modifier.fillMaxSize()) {
             com.tabula.v3.ui.components.PullRefreshGrid(
-                refreshing = refreshing,
-                onRefresh = { onRefresh?.invoke() },
+                refreshing = p.refreshing,
+                onRefresh = { p.onRefresh?.invoke() },
                 modifier = Modifier.fillMaxSize().recordBackdrop(
                     gridLayer,
                     onOrigin = { local.gridOrigin = it },
@@ -1438,8 +1501,8 @@ private fun AlbumContentView(
                             com.tabula.v3.ui.components.GroupHeaderRow(
                                 label = cell.label,
                                 countText = "${cell.count} " + AlbumCountLabel.unit(videoCount),
-                                textColor = textColor,
-                                secondaryTextColor = secondaryTextColor
+                                textColor = p.textColor,
+                                secondaryTextColor = p.secondaryTextColor
                             )
                         }
                         is GalleryCell.Tile -> {
@@ -1462,13 +1525,13 @@ private fun AlbumContentView(
                             ) {
                                 PhotoGridItem(
                                     image = image,
-                                    showHdrBadge = showHdrBadges,
-                                    showMotionBadge = showMotionBadges,
+                                    showHdrBadge = p.showHdrBadges,
+                                    showMotionBadge = p.showMotionBadges,
                                     onClick = { sourceRect ->
-                                        onImageClick(image, sourceRect, sortedImages)
+                                        p.onImageClick(image, sourceRect, sortedImages)
                                     },
                                     // r193：视频不提供「设为封面」——封面加载走照片表 id，视频 id 会串号
-                                    onSetCover = onSetCover?.takeIf { !image.isVideo }?.let { callback ->
+                                    onSetCover = p.onSetCover?.takeIf { !image.isVideo }?.let { callback ->
                                         { callback(image.id) }
                                     },
                                     isSelectionMode = local.isSelectionMode,
@@ -1551,11 +1614,11 @@ private fun AlbumContentView(
                     Text(
                         text = it,
                         fontSize = LqFont.Caption,
-                        color = secondaryTextColor,
+                        color = p.secondaryTextColor,
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .padding(top = 8.dp)
-                            .background(LqColor.background(isDarkTheme), RoundedCornerShape(50))
+                            .background(LqColor.background(p.isDarkTheme), RoundedCornerShape(50))
                             .padding(horizontal = 12.dp, vertical = 6.dp)
                     )
                 }
@@ -1569,7 +1632,7 @@ private fun AlbumContentView(
                     backdropCoordinates = local.gridCoords,
                     activeCount = dockActiveCount,
                     sections = dockSections,
-                    resultLine = "结果 ${sortedImages.size} 张 · 原共 ${images.size} 张",
+                    resultLine = "结果 ${sortedImages.size} 张 · 原共 ${p.images}.size} 张",
                     onReset = {
                         local.filter = CollectionFilter()
                         local.timelineMonth = null
@@ -1602,7 +1665,7 @@ private fun AlbumContentView(
             modifier = Modifier.align(Alignment.BottomCenter)
         ) {
             com.tabula.v3.ui.components.BatchActionBar {
-                if (onCopyToAlbum != null) {
+                if (p.onCopyToAlbum != null) {
                     BatchActionItem(
                         icon = Icons.Outlined.ContentCopy,
                         label = "复制到图集",
@@ -1613,7 +1676,7 @@ private fun AlbumContentView(
                         }
                     )
                 }
-                if (onMoveToAlbum != null) {
+                if (p.onMoveToAlbum != null) {
                     BatchActionItem(
                         icon = Icons.AutoMirrored.Outlined.DriveFileMove,
                         label = "移动到图集",
@@ -1632,7 +1695,7 @@ private fun AlbumContentView(
                     onClick = { share(sortedImages.filter { it.key in local.selectedImageIds }
                         .map { ShareIntents.targetOf(it) }) }
                 )
-                if (onDeleteImages != null) {
+                if (p.onDeleteImages != null) {
                     BatchActionItem(
                         icon = Icons.Outlined.Delete,
                         label = "删除",
@@ -1656,7 +1719,7 @@ private fun AlbumContentView(
                 cancelText = "取消",
                 isDestructive = true,
                 onConfirm = {
-                    onDeleteImages?.invoke(local.selectedImageIds.toList())
+                    p.onDeleteImages?.invoke(local.selectedImageIds.toList())
                     local.showDeleteImagesConfirm = false
                     exitSelectionMode()
                     HapticFeedback.mediumTap(context)
@@ -1668,22 +1731,22 @@ private fun AlbumContentView(
         // 图集选择弹窗
         if (local.showAlbumPicker) {
             AlbumPickerDialog(
-                albums = albums.filter { it.id != album.id },  // 排除当前图集
-                allImages = allImages,
+                albums = p.albums.filter { it.id != p.album.id },  // 排除当前图集
+                allImages = p.allImages,
                 title = if (local.isCopyMode) "复制到图集" else "移动到图集",
                 onAlbumSelected = { targetAlbumId ->
                     // 根据模式执行复制或移动操作
                     if (local.isCopyMode) {
-                        onCopyToAlbum?.invoke(local.selectedImageIds.toList(), targetAlbumId)
+                        p.onCopyToAlbum?.invoke(local.selectedImageIds.toList(), targetAlbumId)
                     } else {
-                        onMoveToAlbum?.invoke(local.selectedImageIds.toList(), targetAlbumId)
+                        p.onMoveToAlbum?.invoke(local.selectedImageIds.toList(), targetAlbumId)
                     }
                     local.showAlbumPicker = false
                     exitSelectionMode()
                     HapticFeedback.mediumTap(context)
                 },
                 onDismiss = { local.showAlbumPicker = false },
-                isDarkTheme = isDarkTheme
+                isDarkTheme = p.isDarkTheme
             )
         }
         
@@ -1692,11 +1755,11 @@ private fun AlbumContentView(
         if (local.showHideConfirm) {
             LqConfirmDialog(
                 title = "隐藏相册",
-                text = "隐藏「${album.name}」？\n\n隐藏后相册不会在列表中显示，但不会删除任何文件。你可以通过图库导航栏的眼睛图标重新显示隐藏的相册。",
+                text = "隐藏「${p.album}.name}」？\n\n隐藏后相册不会在列表中显示，但不会删除任何文件。你可以通过图库导航栏的眼睛图标重新显示隐藏的相册。",
                 confirmText = "隐藏",
                 cancelText = "取消",
                 onConfirm = {
-                    onHideClick?.invoke()
+                    p.onHideClick?.invoke()
                     local.showHideConfirm = false
                     HapticFeedback.mediumTap(context)
                 },
