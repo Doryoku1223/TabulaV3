@@ -7,6 +7,12 @@
 
 ### 0、一句话现状
 
+- **白天 dex 作业单（r632 整理，docs-only，470 保持）——≥165 剩 7 项（`lq_dex_audit.py --min 165` 实测）**：
+  1. `TabulaApp 177`——**唯一非 lambda 最高点，需整段专注时间（1953 行 App 根）**：作业单口径=先收页面入口 lambda（几十个页面 content lambda），再谈容器。**启动条件：白天/用户可快速验收时做，自动化 20 分钟轮不启动**（手术中途被打断风险）。
+  2. `DraggableAlbumsGridInternal 171`——参数容器（照 r612 范式）。
+  3. `DrawModeCardStack 170` + `executeRecallAnimation 170`——r608 地板，还能抽子块（两刀）。
+  4. `SettingsScreen 170`——r603 已从 235 收过，剩余多为装饰性局部值，收益已不高。
+  5. C 表别碰：`AlbumEditDialog$lambda$6 178` / `StatisticsScreen$lambda$17$1$0$0 176`（编译器 lambda）。
 - **dex 刀（r631）**：AlbumContentViewBody 偏好四态（groupPeriod/viewMode/gridColumns/sort）收进 AlbumLocalState（**构造参初值——r605「初始值来自外部」遗留清零**；**171→164**，AlbumViewScreenKt 类 171→164；commit `6248172`，470/0.56.22 已出货+装机）。**⚠️ python 词边界替换三坑全被编译链拦住**：①命名参数名被替换（`viewMode = local.viewMode` 变 `local.viewMode = local.viewMode`）②声明顺序（local 构造引用了后面才声明的 galleryGroupingPeriods）③重复声明残留——教训：**批量词替换后命名参数（`xxx = value` 形态）必须人工复核**，词边界 \b 管不了参数名。**白天队列只剩 TabulaApp 177**（1953 行 App 根，单独轮）。
 - **交付前终验（r630，docs-only，469 保持）**：全量 GATE 重跑 **BUILD SUCCESSFUL**（test/assemble/lint/detekt，lint 新增 0）；模拟器实装版本 dumpsys 实锤 ~~0.56.21~~ → 现 **0.56.22（470）**；交付包在仓库根。**夜班交付状态：可交接、可晨检**。
 - **目视收尾（r629，docs-only，469 保持）**：四清单筛选 Dock（r619 CollectionFilterDock）**模拟器验不了**——NAS 不可达 ⇒ 四清单全 0 项 ⇒ CollectionScreen 走空态分支不渲染 Dock。该刀是纯参数装配重排（dockYears/activeCount/六 sections 移位），已过编译+GATE+八项自查；真机 27k 清单晨检点一下筛选胶囊即可补验。**夜班目视至此收官：重构页①查重页全链交互 ✓、②月份下钻三层渲染 ✓**。
