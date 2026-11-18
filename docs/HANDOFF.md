@@ -7,6 +7,7 @@
 
 ### 0、一句话现状
 
+- **dex 刀（r625）**：GalleryTopBar 多选模式顶部栏整块抽顶层 `GallerySelectionBar`（selection 组 6 值出父作用域）——**173→出 150 榜，≥150 项 32→31**（commit `186f349`，468/0.56.20 已出货+装机）。⚠️ commit message 有笔误（写成 r621+2~r625），内容正确。
 - **对标轮（r624，docs-only 零代码，467 保持）——LibrePhotos/PhotoPrism 调研收官（对标任务 d 全部完成：Fossify ✓ / immich ✓ / LibrePhotos+PhotoPrism ✓）**：
   - **PhotoPrism**（[duplicates docs](https://docs.photoprism.app/user-guide/library/duplicates)、[pHash guide](https://docs.photoprism.app/developer-guide/metadata/perceptual-hashes)）：精确重复=SHA1 索引期自动跳过；视觉相似只有 pHash **过滤/排序**、无自动聚类（[issue #3679](https://github.com/photoprism/photoprism/issues/3679) 是 open feature）——**两清的 dHash+阈值+union-find 聚类+配对清理比它完整**。
   - **LibrePhotos**（[duplicate detection](https://docs.librephotos.com/docs/user-guide/duplicate-detection)）：2026-04 新查重=精确 hash + pHash 距离双路——与两清「字节相等 + 汉明距离」同路线，方法学一致无需引入。
@@ -15,7 +16,7 @@
 - **模拟器目视轮（r623，docs-only 零代码，467 保持）——r615 重构页①查重页全链交互验证通过**：模拟器重启后输入管线恢复 → 设置→存储统计→立即扫描→重复照片行「去清理」→ **查重页完整渲染**（顶栏 trailing「18 对」/指纹补算横幅/上下双窗/反馈区「间隔 0.0 秒 · 连拍级别 · 完全相同的副本 · 相似度 100%」/三胶囊）→ **点「跳过这组」全链工作**：「已跳过这组」绿字 + 「已处理 1」+ 18→11 对 + 下一对滑入 + 2× 缩放自动复位（resetZoom）。状态容器（r615）交互面验证实锤。
 - **其余重构页（月份下钻/四清单 Dock/牌堆顶栏/牌堆标签区/相册顶栏）**：编译+GATE+八项自查已过、行为零变化，模拟器导航再遇注入怪癖（backspace 清空搜索后退出 app）未遍历——留晨检真机扫一眼即可，风险低。
 - **⚠️ 模拟器 tap 注入新形态**：tap-hold 落在 ZoomWindow 区域会触发**双击缩放**（出现「2× · 复位」徽标）——点胶囊按钮用 real 坐标（截图 y × 1.2），别把窗区当按钮区。
-- **HEAD = r623（`git log -1` 自取）**，工作区干净；版本 **467 / 0.56.19-liangqing**（docs-only 未抬版）。
+- **HEAD = r625（`git log -1` 自取，`186f349`）**，工作区干净；版本 **468 / 0.56.20-liangqing**。
 - 最新包 `两清-r621-相册顶栏抽块-0.56.19.apk`，**已装 emulator-5554；真机（小米 13）未装**。
 - **用户 9 条报障全部关闭**（①-⑧ r614、⑨ r616）。
 - **dex 压制夜班累计八刀（r615-r621）**：≥150 项 34→**32**；**当前榜首：AlbumEditDialog$lambda$6 178（C 表别碰）/ TabulaApp 177（作业单标注单独一轮）/ StatisticsScreen$lambda$17$1$0$0 176（C 表别碰）**。非 lambda 自研最高 = TabulaApp 177。AlbumViewScreenKt 类级 175→171。
@@ -88,6 +89,7 @@ r612 实测：18 个 dex、**22913 个自研方法**，其中 **≥150 的有 34
 
 | 轮 | 干了什么 | dex 变化 | 版本 |
 |---|---|---|---|
+| r625 | **dex 刀**：GalleryTopBar 多选顶部栏抽 `GallerySelectionBar`（selection 组 6 值出父作用域） | 173→出 150 榜（≥150 项 32→**31**） | 468 |
 | r621 | **dex 刀**：AlbumTopBarArea 两块抽出——「⋯」菜单装配块（6 lambda）→`AlbumTopBarMenu`、搜索输入行→`AlbumSearchRow`；⚠️ 坑=LocalContext.current 不能进普通 lambda（菜单回调），新函数各补 val context | 175→出 150 榜（≥150 项 33→**32**；AlbumViewScreenKt 类 175→171） | 467 |
 | r620 | **dex 刀**：DeckTagModeArea 的 FIXED_TAP 分支抽顶层 `DeckFixedTapArea`（albums/tagPositions/currentImage 等 10 值出父作用域；tagPositions 原地回写照 r529 抑制） | 176→出 150 榜（≥150 项 34→33） | 466 |
 | r619 | **dex 双刀**：①CollectionScreen 筛选 Dock 装配块抽 `CollectionFilterDock`（177→**167**）②TopBar cleanup 组 10 参收 `TopBarCleanupParams`+wrapper/Content 拆分（176→**165**）；⚠️ GATE 红一次：`TopBarContent` modifier 缺默认值=ComposeModifierWithoutDefault，补默认参后全绿 | 178→178（榜首仍是 C 表 lambda；TabulaApp 177 下一目标） | 465 |
