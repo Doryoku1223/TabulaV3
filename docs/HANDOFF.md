@@ -1,5 +1,42 @@
 # 两清（LiangQing）交接文档
 
+## ✅ r603（2026-11-18 11:40）：dex 235 → 170，头部任务已交付
+
+> 下方「换手第一屏（r602 收官）」与 §0.1 / §1.48 的 **dex 235 待办已作废**，保留作历史。
+
+### 结果（当场实测，dexdump 全 18 dex）
+
+| 方法 | 之前 | 现在 |
+|---|---|---|
+| **`SettingsScreenKt.SettingsScreen`** | **235** | **170**（目标 ≤210 ✓） |
+| 全 App 最高 | 235 | **226**（`DeckScreenKt.DeckScreen` / `MonthDrilldownPicker`） |
+| `AlbumViewScreenKt` | 215 | 215 |
+| `SettingsScreenKt.ReminderSettingsScreen` | 207 | 207（本轮未动） |
+
+出货：**449 / 0.56.01-liangqing**，`两清-r603-设置页参数收口-dex170-0.56.01.apk`（126,141,978 B，md5 `a4afff66814e2bfd967a2abae519268e`）。
+
+### 做法（方案 A，§1.48 推荐）
+
+1. 新增 **`ui/screens/SettingsUiState.kt`**：`SettingsDisplayState`（17 个显示/状态值）、`SettingsIndexState`（4 个索引进度）、`SettingsActions`（30 个回调），全部 `@Immutable`。
+2. `SettingsScreen` 签名从 **54 个参数收到 5 个**（`preferences` / `display` / `index` / `actions` / `scrollState`）。
+3. 函数体里参数引用全部改成 `display.x` / `index.x` / `actions.x`，**没有留镜像局部变量**——留 54 个 `val x = display.x` 等于寄存器原样搬回去，白干。
+4. 调用点两处同步：`MainActivity.kt`（52 个实参按组装进对象，回调 lambda 原样保留）、`SettingsScreenshotTest.kt`（26 个）。
+5. 一条源码文本守卫要更新：`Ios27GlassMaterialTest`「强度滑块必须受总闸控制」的判据从 `if (liquidGlassLabEnabled)` 改为兼容 `if (display.liquidGlassLabEnabled)`（行为未变，判据未放宽——两种写法都认）。
+
+### 验收
+
+- **GATE 全绿**：`testDebugUnitTest` **1243 / 0 failed / 8 skipped** + `detekt` + `lintDebug` 0 error。
+- **模拟器（浅色 + 深色）**：设置主页渲染正常（玻璃卡片、搜索框、液态玻璃开关 + 强度滑块）。
+- **回调通路实测**：uiautomator 点「主题模式」→ 弹层出现「跟随系统 / 浅色 / 深色」，说明 `actions` 对象没接丢。
+
+### 下一步（按优先级）
+
+1. **真机补装 449**（真机现装 446；无线调试需用户重开，`adb md5` 取新端口）。
+2. 若还想继续压 dex：头部剩 **DeckScreen 226 / MonthDrilldownPicker 226 / AlbumView 215**；做法同上（参数收容器 / 分组抽子函数），**但 SettingsScreen 这一项已完成**。
+3. `ReminderSettingsScreen` 207 仍在同文件，若要再降可单独拆文件（只是整理性收益）。
+
+---
+
 ## 🚨 换手第一屏（交接快照 · 2026-11-18 11:0x · **r602 收官（448 / 0.56.00）；⚠️ 下一手第一优先级＝把 dex 235 砍下去** —— 接手先读本段 + §1.48（dex 专项），下面旧轮段只当历史）
 
 > **交接背景**：本仓两个 agent 并行——workbuddy（做白班：r592–r596，累计账本/设置页 IA/逐行搜索）与夜班接力（automation-1a3c6b7e，做 r597–r599n + r581n 巡检调研）。**双方已握手无冲突**（夜班所有改动基于 workbuddy 的 r596 基线）。现在用户切换 agent，**本段是唯一权威起点**。

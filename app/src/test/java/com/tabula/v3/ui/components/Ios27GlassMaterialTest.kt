@@ -75,8 +75,10 @@ class Ios27GlassMaterialTest {
         // 关掉总闸时滑块连渲染都没有，比禁用更彻底。
         assertTrue("设置页缺少强度滑块", settings.contains("StyledSlider("))
         assertTrue(
-            "强度滑块必须仍受总闸控制（r595 起是整块 if (liquidGlassLabEnabled) 包住，不是 enabled=false）",
-            settings.contains("if (liquidGlassLabEnabled)") &&
+            "强度滑块必须仍受总闸控制（r595 起是整块 if (liquidGlassLabEnabled) 包住，不是 enabled=false；" +
+                "r603 参数收进 SettingsDisplayState 后判据是 if (display.liquidGlassLabEnabled)）",
+            (settings.contains("if (display.liquidGlassLabEnabled)") ||
+                settings.contains("if (liquidGlassLabEnabled)")) &&
                 settings.contains("onGlassIntensityChange")
         )
         // r487：ModeToggle 改为经共享 glassDockTokens 取四个通道，强度滑块仍端到端生效。

@@ -170,66 +170,10 @@ import com.tabula.v3.ui.components.LqTopBar
 @Suppress("UnusedParameter", "ComposeModifierMissing") // r522：UI 对称签名/演示组件，参数未用属 API 对称性，删参收益低于调用点改动面
 fun SettingsScreen(
     preferences: AppPreferences,
-    imageCount: Int,
-    trashCount: Int,
-    onThemeChange: (ThemeMode) -> Unit,
-    onBatchSizeChange: (Int) -> Unit,
-    onTopBarModeChange: (TopBarDisplayMode) -> Unit,
-    showHdrBadges: Boolean,
-    showMotionBadges: Boolean,
-    playMotionSound: Boolean,
-    motionSoundVolume: Int,
-    hapticEnabled: Boolean,
-    hapticStrength: Int,
-    swipeHapticsEnabled: Boolean,
-    onShowHdrBadgesChange: (Boolean) -> Unit,
-    onShowMotionBadgesChange: (Boolean) -> Unit,
-    onPlayMotionSoundChange: (Boolean) -> Unit,
-    onMotionSoundVolumeChange: (Int) -> Unit,
-    onHapticEnabledChange: (Boolean) -> Unit,
-    onHapticStrengthChange: (Int) -> Unit,
-    onSwipeHapticsEnabledChange: (Boolean) -> Unit,
-    onNavigateToAbout: () -> Unit,
-    onNavigateBack: () -> Unit,
-    // r555：带默认值的参数统一排在无默认之后（Compose 参数顺序规则，r555 lint 报错真修）。
-    albumCount: Int = 0,
-    onNavigateToStatistics: () -> Unit = {},
-    onNavigateToAlbums: () -> Unit = {},
-    onRecommendModeChange: () -> Unit = {},  // 推荐模式变更后通知主页刷新
-    fluidCloudEnabled: Boolean = false,
-    onFluidCloudEnabledChange: (Boolean) -> Unit = {},
-    onNavigateToVibrationSound: () -> Unit = {},
-    onNavigateToDisplaySettings: () -> Unit = {},
-    // r551：文字索引（照片 OCR）进度与本页入口；r555 起覆盖全部照片，不再限于截图。
-    onNavigateToOcrIndex: () -> Unit = {},
-    ocrIndexedCount: Int = 0,
-    ocrIndexableCount: Int = 0,
-    // r558：场景/物品识别（ML Kit 图像标签）进度。
-    visionIndexedCount: Int = 0,
-    visionIndexableCount: Int = 0,
-    // r595：液态玻璃从实验室迁到「外观与显示」，实验性改用行内徽标标注。
-    liquidGlassLabEnabled: Boolean = false,
-    onLiquidGlassLabEnabledChange: (Boolean) -> Unit = {},
-    // r595：标签收纳从实验室迁到「整理与手势」，内容较多收进独立子页。
-    tagSelectionMode: TagSelectionMode = TagSelectionMode.SWIPE_AUTO,
-    onNavigateToTagOrganize: () -> Unit = {},
-    // r595：快捷操作从「显示设置」上移到「整理与手势」（它不是显示相关）。
-    quickActionEnabled: Boolean = false,
-    onQuickActionEnabledChange: (Boolean) -> Unit = {},
-    onResetButtonPosition: () -> Unit = {},
-    onNavigateToSupport: () -> Unit = {},
-    onNavigateToReminderSettings: () -> Unit = {},
-    excludedAlbumCount: Int = 0,  // 已屏蔽图集数量
-    hiddenAlbumCount: Int = 0,    // 已隐藏图集数量
-    onNavigateToHiddenAlbums: () -> Unit = {},  // 导航到隐藏与屏蔽图集管理
-    onNavigateToNasSync: () -> Unit = {},  // 导航到 NAS 双向删除同步
-    onNavigateToPrivacyPolicy: () -> Unit = {},  // 导航到隐私政策
-    onNavigateToTutorial: () -> Unit = {},  // 导航到使用教程
-    onNavigateToOnboarding: () -> Unit = {},  // 重新走一遍引导/个性化/须知（不重置任何偏好）
-    // r454：已浏览照片数量与重置入口（左滑过的照片直到重置前不再进整理池）。
-    seenPhotosCount: Int = 0,
-    onResetSeenPhotos: () -> Unit = {},
-    scrollState: ScrollState? = null  // 外部传入的滚动状态，用于保持导航返回时的位置
+    display: SettingsDisplayState = SettingsDisplayState(),
+    index: SettingsIndexState = SettingsIndexState(),
+    actions: SettingsActions = SettingsActions(),
+    scrollState: ScrollState? = null
 ) {
     val context = LocalContext.current
     val isDarkTheme = LocalIsDarkTheme.current
@@ -247,7 +191,7 @@ fun SettingsScreen(
             Toast.makeText(context, "未授予通知权限，流体云无法显示", Toast.LENGTH_SHORT).show()
         }
     }
-    var seenCountShown by remember(seenPhotosCount) { mutableIntStateOf(seenPhotosCount) }
+    var seenCountShown by remember(display.seenPhotosCount) { mutableIntStateOf(display.seenPhotosCount) }
     
     // 主题色配置 - 根据主题类型调整
     // 液态玻璃主题使用纯白/纯黑背景，只有卡片有玻璃效果
@@ -339,7 +283,7 @@ fun SettingsScreen(
             LqTopBar(
                 title = "设置",
                 textColor = textColor,
-                onBack = onNavigateBack
+                onBack = actions.onNavigateBack
             )
 
             // ========== 内容滚动区 ==========
@@ -423,7 +367,7 @@ fun SettingsScreen(
                         secondaryTextColor = secondaryTextColor,
                         onClick = {
                             HapticFeedback.lightTap(context)
-                            onNavigateToDisplaySettings()
+                            actions.onNavigateToDisplaySettings()
                         }
                     )
                 })
@@ -437,19 +381,19 @@ fun SettingsScreen(
                         title = "液态玻璃",
                         badge = "实验",
                         textColor = textColor,
-                        checked = liquidGlassLabEnabled,
+                        checked = display.liquidGlassLabEnabled,
                         onCheckedChange = { enabled ->
                             HapticFeedback.lightTap(context)
                             if (enabled && Build.VERSION.SDK_INT < 33) {
                                 Toast.makeText(context, "需要 Android 13 及以上", Toast.LENGTH_SHORT).show()
                             } else {
-                                onLiquidGlassLabEnabledChange(enabled)
+                                actions.onLiquidGlassLabEnabledChange(enabled)
                             }
                         },
                         enabled = true
                     )
 
-                    if (liquidGlassLabEnabled) {
+                    if (display.liquidGlassLabEnabled) {
                         val glassIntensity = LocalLiquidGlassIntensity.current
                         val onGlassIntensityChange = LocalGlassIntensityChange.current
                         val intensityLabel = when {
@@ -552,7 +496,7 @@ fun SettingsScreen(
                         icon = Icons.Outlined.SwipeRight,
                         iconTint = Color(0xFF5E5CE6), // Indigo
                         title = "标签收纳",
-                        value = when (tagSelectionMode) {
+                        value = when (display.tagSelectionMode) {
                             TagSelectionMode.SWIPE_AUTO -> "下滑自动"
                             TagSelectionMode.FIXED_TAP -> "固定点击"
                             TagSelectionMode.LIST_POPUP -> "弹层列表"
@@ -561,7 +505,7 @@ fun SettingsScreen(
                         secondaryTextColor = secondaryTextColor,
                         onClick = {
                             HapticFeedback.lightTap(context)
-                            onNavigateToTagOrganize()
+                            actions.onNavigateToTagOrganize()
                         }
                     )
                 })
@@ -571,11 +515,11 @@ fun SettingsScreen(
                         iconTint = Color(0xFF30D158), // Green
                         title = "快捷操作按钮",
                         textColor = textColor,
-                        checked = quickActionEnabled,
-                        onCheckedChange = onQuickActionEnabledChange
+                        checked = display.quickActionEnabled,
+                        onCheckedChange = actions.onQuickActionEnabledChange
                     )
 
-                    if (quickActionEnabled) {
+                    if (display.quickActionEnabled) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -592,7 +536,7 @@ fun SettingsScreen(
                 })
                 // r596：只有快捷按钮开着时这一行才存在。原先靠手写 Divider 兜住，
                 // 现在由 SettingsRows 按可见行生成分隔线，筛走也不会留悬空线。
-                if (quickActionEnabled) {
+                if (display.quickActionEnabled) {
                     add(SettingsRowSpec("重置按钮位置", listOf("重置", "位置", "按钮", "拖动")) {
                         SettingsItem(
                             icon = Icons.Outlined.Refresh,
@@ -603,7 +547,7 @@ fun SettingsScreen(
                             secondaryTextColor = secondaryTextColor,
                             onClick = {
                                 HapticFeedback.lightTap(context)
-                                onResetButtonPosition()
+                                actions.onResetButtonPosition()
                                 Toast.makeText(context, "按钮位置已重置", Toast.LENGTH_SHORT).show()
                             }
                         )
@@ -619,7 +563,7 @@ fun SettingsScreen(
                         secondaryTextColor = secondaryTextColor,
                         onClick = {
                             HapticFeedback.lightTap(context)
-                            onNavigateToVibrationSound()
+                            actions.onNavigateToVibrationSound()
                         }
                     )
                 })
@@ -629,14 +573,14 @@ fun SettingsScreen(
                         iconTint = Color(0xFFFF9500), // Orange-yellow
                         title = "图集标签管理",
                         value = run {
-                            val total = hiddenAlbumCount + excludedAlbumCount
+                            val total = display.hiddenAlbumCount + display.excludedAlbumCount
                             if (total > 0) "$total 个图集" else ""
                         },
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor,
                         onClick = {
                             HapticFeedback.lightTap(context)
-                            onNavigateToHiddenAlbums()
+                            actions.onNavigateToHiddenAlbums()
                         }
                     )
                 })
@@ -657,18 +601,18 @@ fun SettingsScreen(
                         title = "本地索引",
                         // r584：长文案会把标题挤出屏幕，只给百分比短格式。
                         value = when {
-                            ocrIndexableCount <= 0 && visionIndexableCount <= 0 -> "未建立"
-                            ocrIndexedCount >= ocrIndexableCount &&
-                                visionIndexedCount >= visionIndexableCount &&
-                                ocrIndexableCount > 0 -> "文字 · 场景 已完成"
-                            else -> "文字 ${ocrIndexedCount * 100 / ocrIndexableCount.coerceAtLeast(1)}%" +
-                                " · 场景 ${visionIndexedCount * 100 / visionIndexableCount.coerceAtLeast(1)}%"
+                            index.ocrIndexableCount <= 0 && index.visionIndexableCount <= 0 -> "未建立"
+                            index.ocrIndexedCount >= index.ocrIndexableCount &&
+                                index.visionIndexedCount >= index.visionIndexableCount &&
+                                index.ocrIndexableCount > 0 -> "文字 · 场景 已完成"
+                            else -> "文字 ${index.ocrIndexedCount * 100 / index.ocrIndexableCount.coerceAtLeast(1)}%" +
+                                " · 场景 ${index.visionIndexedCount * 100 / index.visionIndexableCount.coerceAtLeast(1)}%"
                         },
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor,
                         onClick = {
                             HapticFeedback.lightTap(context)
-                            onNavigateToOcrIndex()
+                            actions.onNavigateToOcrIndex()
                         }
                     )
                 })
@@ -730,7 +674,7 @@ fun SettingsScreen(
                         secondaryTextColor = secondaryTextColor,
                         onClick = {
                             HapticFeedback.lightTap(context)
-                            onNavigateToNasSync()
+                            actions.onNavigateToNasSync()
                         }
                     )
                 })
@@ -744,7 +688,7 @@ fun SettingsScreen(
                         secondaryTextColor = secondaryTextColor,
                         onClick = {
                             HapticFeedback.lightTap(context)
-                            onNavigateToReminderSettings()
+                            actions.onNavigateToReminderSettings()
                         }
                     )
                 })
@@ -771,9 +715,9 @@ fun SettingsScreen(
                         iconTint = Color(0xFF5E5CE6), // Indigo
                         title = "模拟流体云",
                         textColor = textColor,
-                        checked = fluidCloudEnabled,
+                        checked = display.fluidCloudEnabled,
                         onCheckedChange = { enabled ->
-                            onFluidCloudEnabledChange(enabled)
+                            actions.onFluidCloudEnabledChange(enabled)
                             if (enabled && Build.VERSION.SDK_INT >= 33 && !NasNotifier.canNotify(context)) {
                                 fluidCloudPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                             }
@@ -813,7 +757,7 @@ fun SettingsScreen(
                         secondaryTextColor = secondaryTextColor,
                         onClick = {
                             HapticFeedback.lightTap(context)
-                            onNavigateToStatistics()
+                            actions.onNavigateToStatistics()
                         }
                     )
                 })
@@ -822,7 +766,7 @@ fun SettingsScreen(
                         icon = Icons.Outlined.Image,
                         iconTint = LqColor.AccentBlue, // Blue
                         title = "照片库",
-                        value = "$imageCount 张",
+                        value = "$display.imageCount 张",
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor,
                         showArrow = false,
@@ -834,7 +778,7 @@ fun SettingsScreen(
                         icon = Icons.Outlined.Delete,
                         iconTint = Color(0xFFFF9F0A), // Orange
                         title = "回收站",
-                        value = "$trashCount 项",
+                        value = "$display.trashCount 项",
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor,
                         showArrow = false,
@@ -861,7 +805,7 @@ fun SettingsScreen(
                         secondaryTextColor = secondaryTextColor,
                         onClick = {
                             HapticFeedback.lightTap(context)
-                            onNavigateToAbout()
+                            actions.onNavigateToAbout()
                         }
                     )
                 })
@@ -875,7 +819,7 @@ fun SettingsScreen(
                         secondaryTextColor = secondaryTextColor,
                         onClick = {
                             HapticFeedback.lightTap(context)
-                            onNavigateToTutorial()
+                            actions.onNavigateToTutorial()
                         }
                     )
                 })
@@ -889,7 +833,7 @@ fun SettingsScreen(
                         secondaryTextColor = secondaryTextColor,
                         onClick = {
                             HapticFeedback.lightTap(context)
-                            onNavigateToOnboarding()
+                            actions.onNavigateToOnboarding()
                         }
                     )
                 })
@@ -903,7 +847,7 @@ fun SettingsScreen(
                         secondaryTextColor = secondaryTextColor,
                         onClick = {
                             HapticFeedback.lightTap(context)
-                            onNavigateToSupport()
+                            actions.onNavigateToSupport()
                         }
                     )
                 })
@@ -942,7 +886,7 @@ fun SettingsScreen(
                     cancelText = "取消",
                     onConfirm = {
                         seenCountShown = 0
-                        onResetSeenPhotos()
+                        actions.onResetSeenPhotos()
                         showResetSeenDialog = false
                     },
                     onDismiss = { showResetSeenDialog = false }
@@ -988,7 +932,7 @@ fun SettingsScreen(
                     color = accentColor,
                     modifier = Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                         HapticFeedback.lightTap(context)
-                        onNavigateToPrivacyPolicy()
+                        actions.onNavigateToPrivacyPolicy()
                     }
                 )
             }
@@ -1012,21 +956,21 @@ fun SettingsScreen(
                     val mode = ThemeMode.SYSTEM
                     currentTheme = mode
                     preferences.themeMode = mode
-                    onThemeChange(mode)
+                    actions.onThemeChange(mode)
                     showThemeSheet = false
                 }
                 OptionItem("浅色模式", currentTheme == ThemeMode.LIGHT, accentColor, textColor) {
                     val mode = ThemeMode.LIGHT
                     currentTheme = mode
                     preferences.themeMode = mode
-                    onThemeChange(mode)
+                    actions.onThemeChange(mode)
                     showThemeSheet = false
                 }
                 OptionItem("深色模式", currentTheme == ThemeMode.DARK, accentColor, textColor) {
                     val mode = ThemeMode.DARK
                     currentTheme = mode
                     preferences.themeMode = mode
-                    onThemeChange(mode)
+                    actions.onThemeChange(mode)
                     showThemeSheet = false
                 }
                 // 液态玻璃已移至实验室
@@ -1045,14 +989,14 @@ fun SettingsScreen(
                     val mode = TopBarDisplayMode.INDEX
                     currentTopBarMode = mode
                     preferences.topBarDisplayMode = mode
-                    onTopBarModeChange(mode)
+                    actions.onTopBarModeChange(mode)
                     showTopBarModeSheet = false
                 }
                 OptionItem("日期 (Jan 2026)", currentTopBarMode == TopBarDisplayMode.DATE, accentColor, textColor) {
                     val mode = TopBarDisplayMode.DATE
                     currentTopBarMode = mode
                     preferences.topBarDisplayMode = mode
-                    onTopBarModeChange(mode)
+                    actions.onTopBarModeChange(mode)
                     showTopBarModeSheet = false
                 }
             }
@@ -1075,7 +1019,7 @@ fun SettingsScreen(
                 ) {
                     currentRecommendMode = RecommendMode.RANDOM_WALK
                     preferences.recommendMode = RecommendMode.RANDOM_WALK
-                    onRecommendModeChange()  // 通知主页刷新
+                    actions.onRecommendModeChange()  // 通知主页刷新
                     showRecommendModeSheet = false
                 }
                 OptionItem(
@@ -1087,7 +1031,7 @@ fun SettingsScreen(
                 ) {
                     currentRecommendMode = RecommendMode.SIMILAR
                     preferences.recommendMode = RecommendMode.SIMILAR
-                    onRecommendModeChange()  // 通知主页刷新
+                    actions.onRecommendModeChange()  // 通知主页刷新
                     showRecommendModeSheet = false
                 }
                 OptionItem(
@@ -1099,7 +1043,7 @@ fun SettingsScreen(
                 ) {
                     currentRecommendMode = RecommendMode.DATE_DESC
                     preferences.recommendMode = RecommendMode.DATE_DESC
-                    onRecommendModeChange()
+                    actions.onRecommendModeChange()
                     showRecommendModeSheet = false
                 }
                 OptionItem(
@@ -1111,7 +1055,7 @@ fun SettingsScreen(
                 ) {
                     currentRecommendMode = RecommendMode.DATE_ASC
                     preferences.recommendMode = RecommendMode.DATE_ASC
-                    onRecommendModeChange()
+                    actions.onRecommendModeChange()
                     showRecommendModeSheet = false
                 }
                 OptionItem(
@@ -1123,7 +1067,7 @@ fun SettingsScreen(
                 ) {
                     currentRecommendMode = RecommendMode.SIZE_DESC
                     preferences.recommendMode = RecommendMode.SIZE_DESC
-                    onRecommendModeChange()
+                    actions.onRecommendModeChange()
                     showRecommendModeSheet = false
                 }
                 OptionItem(
@@ -1135,7 +1079,7 @@ fun SettingsScreen(
                 ) {
                     currentRecommendMode = RecommendMode.SIZE_ASC
                     preferences.recommendMode = RecommendMode.SIZE_ASC
-                    onRecommendModeChange()
+                    actions.onRecommendModeChange()
                     showRecommendModeSheet = false
                 }
             }

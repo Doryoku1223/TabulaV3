@@ -82,6 +82,9 @@ import com.tabula.v3.ui.screens.AboutScreen
 import com.tabula.v3.ui.screens.DeckScreen
 import com.tabula.v3.ui.screens.RecycleBinScreen
 import com.tabula.v3.ui.screens.SettingsScreen
+import com.tabula.v3.ui.screens.SettingsActions
+import com.tabula.v3.ui.screens.SettingsDisplayState
+import com.tabula.v3.ui.screens.SettingsIndexState
 import com.tabula.v3.ui.screens.SupportScreen
 import com.tabula.v3.ui.screens.VibrationSoundScreen
 import com.tabula.v3.ui.screens.TagOrganizeScreen
@@ -1797,18 +1800,11 @@ fun TabulaApp(
     val settingsContent: @Composable () -> Unit = {
         SettingsScreen(
             preferences = preferences,
+            display = SettingsDisplayState(
             // r454：设置页显示「已看过 N 张」并可重置（重置后重新抽一批）。
             seenPhotosCount = preferences.seenCount,
-            onResetSeenPhotos = {
-                preferences.clearSeenKeys()
-                recommendModeRefreshKey++
-                Toast.makeText(context, "已重置，看过的照片会重新进入整理", Toast.LENGTH_SHORT).show()
-            },
             imageCount = allImages.size,
             trashCount = deletedImages.size,
-            onThemeChange = onThemeChange,
-            onBatchSizeChange = { size -> currentBatchSize = size },
-            onTopBarModeChange = { mode -> currentTopBarMode = mode },
             showHdrBadges = showHdrBadges,
             showMotionBadges = showMotionBadges,
             playMotionSound = playMotionSound,
@@ -1816,6 +1812,29 @@ fun TabulaApp(
             hapticEnabled = hapticEnabled,
             hapticStrength = hapticStrength,
             swipeHapticsEnabled = swipeHapticsEnabled,
+            fluidCloudEnabled = fluidCloudEnabled,
+            // r595：实验室解散 —— 液态玻璃/标签收纳/流体云/小组件各自归位。
+            liquidGlassLabEnabled = liquidGlassLabEnabled,
+            tagSelectionMode = tagSelectionMode,
+            quickActionEnabled = quickActionEnabled,
+            excludedAlbumCount = excludedAlbumCount,
+            hiddenAlbumCount = hiddenAlbumCount,
+            ),
+            index = SettingsIndexState(
+            ocrIndexedCount = ocrIndexedCount,
+            ocrIndexableCount = ocrIndexableCount,
+            visionIndexedCount = visionIndexedCount,
+            visionIndexableCount = visionIndexableCount,
+            ),
+            actions = SettingsActions(
+            onResetSeenPhotos = {
+                preferences.clearSeenKeys()
+                recommendModeRefreshKey++
+                Toast.makeText(context, "已重置，看过的照片会重新进入整理", Toast.LENGTH_SHORT).show()
+            },
+            onThemeChange = onThemeChange,
+            onBatchSizeChange = { size -> currentBatchSize = size },
+            onTopBarModeChange = { mode -> currentTopBarMode = mode },
             onShowHdrBadgesChange = { enabled ->
                 showHdrBadges = enabled
                 preferences.showHdrBadges = enabled
@@ -1852,7 +1871,6 @@ fun TabulaApp(
                 recommendMode = preferences.recommendMode
                 recommendModeRefreshKey++
             },
-            fluidCloudEnabled = fluidCloudEnabled,
             onFluidCloudEnabledChange = { enabled ->
                 fluidCloudEnabled = enabled
                 preferences.fluidCloudEnabled = enabled
@@ -1860,16 +1878,8 @@ fun TabulaApp(
             onNavigateToVibrationSound = { currentScreen = AppScreen.VIBRATION_SOUND },
             onNavigateToDisplaySettings = { currentScreen = AppScreen.DISPLAY_SETTINGS },
             onNavigateToOcrIndex = { currentScreen = AppScreen.OCR_INDEX },
-            ocrIndexedCount = ocrIndexedCount,
-            ocrIndexableCount = ocrIndexableCount,
-            visionIndexedCount = visionIndexedCount,
-            visionIndexableCount = visionIndexableCount,
-            // r595：实验室解散 —— 液态玻璃/标签收纳/流体云/小组件各自归位。
-            liquidGlassLabEnabled = liquidGlassLabEnabled,
             onLiquidGlassLabEnabledChange = onLiquidGlassLabEnabledChange,
-            tagSelectionMode = tagSelectionMode,
             onNavigateToTagOrganize = { currentScreen = AppScreen.TAG_ORGANIZE },
-            quickActionEnabled = quickActionEnabled,
             onQuickActionEnabledChange = { enabled ->
                 quickActionEnabled = enabled
                 preferences.quickActionButtonEnabled = enabled
@@ -1881,14 +1891,13 @@ fun TabulaApp(
             },
             onNavigateToSupport = { currentScreen = AppScreen.SUPPORT },
             onNavigateToReminderSettings = { currentScreen = AppScreen.REMINDER_SETTINGS },
-            excludedAlbumCount = excludedAlbumCount,
-            hiddenAlbumCount = hiddenAlbumCount,
             onNavigateToHiddenAlbums = { currentScreen = AppScreen.HIDDEN_ALBUMS },
             onNavigateToNasSync = { currentScreen = AppScreen.NAS_SYNC },
             onNavigateToPrivacyPolicy = { currentScreen = AppScreen.PRIVACY_POLICY },
             onNavigateToTutorial = { currentScreen = AppScreen.TUTORIAL },
             onNavigateToOnboarding = { currentScreen = AppScreen.ONBOARDING },
-            scrollState = settingsScrollState
+            ),
+            scrollState = settingsScrollState,
         )
     }
     

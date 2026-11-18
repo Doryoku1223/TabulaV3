@@ -38,6 +38,7 @@ class SettingsScreenshotTest {
             MaterialTheme {
                 SettingsScreen(
                     preferences = prefs,
+                    display = SettingsDisplayState(
                     imageCount = 27682,
                     trashCount = 67,
                     showHdrBadges = true,
@@ -47,6 +48,14 @@ class SettingsScreenshotTest {
                     hapticEnabled = true,
                     hapticStrength = 2,
                     swipeHapticsEnabled = true,
+                    ),
+                    index = SettingsIndexState(
+                    ocrIndexedCount = 9679,
+                    ocrIndexableCount = 27682,
+                    visionIndexedCount = 3385,
+                    visionIndexableCount = 27682,
+                    ),
+                    actions = SettingsActions(
                     onThemeChange = {},
                     onBatchSizeChange = {},
                     onTopBarModeChange = {},
@@ -59,10 +68,7 @@ class SettingsScreenshotTest {
                     onSwipeHapticsEnabledChange = {},
                     onNavigateToAbout = {},
                     onNavigateBack = {},
-                    ocrIndexedCount = 9679,
-                    ocrIndexableCount = 27682,
-                    visionIndexedCount = 3385,
-                    visionIndexableCount = 27682
+                    ),
                 )
             }
         }
