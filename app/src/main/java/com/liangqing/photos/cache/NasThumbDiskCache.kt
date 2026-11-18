@@ -1,0 +1,97 @@
+package com.liangqing.photos.cache
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import java.io.File
+import java.security.MessageDigest
+
+/**
+ * r614（用户报障②）：NAS 缩略图**磁盘**二级缓存。
+ *
+ * 内存 ThumbCache 上限 32MB、按字节计费，220dp RGB_565 缩略图一张就是 0.3-0.9MB——
+ * 只装得下几十张，清单滑远一段再滑回来必然被逐出，只能重新走网络（用户实锤
+ * 「上下滑动后会重新刷新，缩略图出来的比较滞后」）。这里把降采样后的缩略图压成
+ * JPEG 落在 cacheDir（系统空间吃紧时可整目录回收，不占用户数据区），回滚直接解码本地文件。
+ *
+ * 用法：进程早期 [install] 一次（NasSyncViewModel init），[get]/[put] 由
+ * loadImageThumbnail / loadVideoFrame 在 IO 线程调用，键与内存缓存同构（targetPx|url）。
+ */
+object NasThumbDiskCache {
+
+    /** 64MB：约 100-200 张缩略图，一张局域网清单的常用区间基本全被覆盖。 */
+    private const val MAX_BYTES = 64L * 1024 * 1024
+    private const val JPEG_QUALITY = 72
+
+    @Volatile
+    private var dir: File? = null
+
+    private val lock = Any()
+
+    /** 进程内装一次；重复调用无害（幂等 mkdirs）。 */
+    fun install(context: Context) {
+        if (dir == null) {
+            synchronized(lock) {
+                if (dir == null) {
+                    dir = File(context.cacheDir, "nas_thumbs").apply { mkdirs() }
+                }
+            }
+        }
+    }
+
+    private fun fileFor(key: String): File? {
+        val d = dir ?: return null
+        return File(d, sha1(key) + ".jpg")
+    }
+
+    /** 命中返回解码好的位图；未装目录/文件缺失/解码失败一律返回 null（回退网络）。 */
+    fun get(url: String, targetPx: Int): Bitmap? {
+        val f = fileFor("$targetPx|$url") ?: return null
+        if (!f.isFile) return null
+        return synchronized(lock) {
+            try {
+                BitmapFactory.decodeFile(f.absolutePath)
+            } catch (t: Throwable) {
+                null
+            }
+        } ?: run {
+            // 解码失败说明文件坏了，删掉别占位。
+            f.delete()
+            null
+        }
+    }
+
+    /** 写入失败静默（磁盘满/IO 异常都不该影响取图主链路）。写入走 temp+rename 防半截文件。 */
+    fun put(url: String, targetPx: Int, bitmap: Bitmap) {
+        val f = fileFor("$targetPx|$url") ?: return
+        synchronized(lock) {
+            try {
+                val tmp = File(f.parentFile, f.name + ".tmp")
+                tmp.outputStream().use { out ->
+                    bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)
+                }
+                if (!tmp.renameTo(f)) tmp.delete()
+                evictIfNeeded()
+            } catch (t: Throwable) {
+                // 缓存写失败不影响功能。
+            }
+        }
+    }
+
+    /** 超 64MB 按 lastModified 从旧到新逐个删，删到限额以内为止。 */
+    private fun evictIfNeeded() {
+        val d = dir ?: return
+        val files = d.listFiles { file -> file.isFile && file.name.endsWith(".jpg") } ?: return
+        var total = files.sumOf { it.length() }
+        if (total <= MAX_BYTES) return
+        files.sortedBy { it.lastModified() }.forEach { file ->
+            if (total <= MAX_BYTES) return
+            val size = file.length()
+            if (file.delete()) total -= size
+        }
+    }
+
+    private fun sha1(s: String): String =
+        MessageDigest.getInstance("SHA-1").digest(s.toByteArray())
+            .joinToString("") { "%02x".format(it) }
+}

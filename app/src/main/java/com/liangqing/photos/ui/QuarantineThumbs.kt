@@ -68,6 +68,14 @@ internal suspend fun loadImageThumbnail(
     config: Bitmap.Config = Bitmap.Config.RGB_565
 ): Bitmap? = withContext(Dispatchers.IO) {
     ThumbCache.get(url, targetPx, prefixOnly)?.let { return@withContext it }
+    // r614（用户报障②）：内存逐出后先问磁盘二级缓存（只有完整图值得落盘；
+    // 头部预览图不是稳定产物，不缓存）。命中直接回填内存缓存，回滚零网络。
+    if (!prefixOnly) {
+        com.liangqing.photos.cache.NasThumbDiskCache.get(url, targetPx)?.let { disk ->
+            ThumbCache.put(url, targetPx, prefixOnly, disk)
+            return@withContext disk
+        }
+    }
     fetchGate.withPermit {
         val range = if (prefixOnly) "bytes=0-${MAX_THUMB_HEAD_BYTES - 1}" else null
         val bytes = fetchBytes(url, authHeader, range) ?: return@withPermit null
@@ -80,7 +88,13 @@ internal suspend fun loadImageThumbnail(
                 inPreferredConfig = config
             }
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
-                ?.also { ThumbCache.put(url, targetPx, prefixOnly, it) }
+                ?.also {
+                    ThumbCache.put(url, targetPx, prefixOnly, it)
+                    // r614：降采样产物落盘（JPEG 72），回滚/下次启动不再走网络。
+                    if (!prefixOnly) {
+                        com.liangqing.photos.cache.NasThumbDiskCache.put(url, targetPx, it)
+                    }
+                }
         } catch (t: Throwable) {
             null
         }
@@ -91,6 +105,11 @@ internal suspend fun loadImageThumbnail(
 internal suspend fun loadVideoFrame(url: String, authHeader: String, targetPx: Int = 220): Bitmap? =
     withContext(Dispatchers.IO) {
         ThumbCache.get(url, targetPx, prefixOnly = false)?.let { return@withContext it }
+        // r614（用户报障②）：视频帧同样走磁盘二级缓存。
+        com.liangqing.photos.cache.NasThumbDiskCache.get(url, targetPx)?.let { disk ->
+            ThumbCache.put(url, targetPx, prefixOnly = false, disk)
+            return@withContext disk
+        }
         fetchGate.withPermit {
             val retriever = MediaMetadataRetriever()
             try {
@@ -98,7 +117,11 @@ internal suspend fun loadVideoFrame(url: String, authHeader: String, targetPx: I
                 val frame = runCatching {
                     retriever.getScaledFrameAtTime(-1, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, targetPx, targetPx)
                 }.getOrNull() ?: retriever.frameAtTime
-                frame?.also { ThumbCache.put(url, targetPx, prefixOnly = false, it) }
+                frame?.also {
+                    ThumbCache.put(url, targetPx, prefixOnly = false, it)
+                    // r614：视频帧同样落盘，回滚/下次启动不再重取帧。
+                    com.liangqing.photos.cache.NasThumbDiskCache.put(url, targetPx, it)
+                }
             } catch (t: Throwable) {
                 null
             } finally {

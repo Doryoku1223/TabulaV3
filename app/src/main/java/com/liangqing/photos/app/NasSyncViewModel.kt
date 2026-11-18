@@ -104,6 +104,11 @@ sealed interface NasActionOutcome {
 
 class NasSyncViewModel(application: Application) : AndroidViewModel(application) {
 
+    init {
+        // r614（用户报障②）：缩略图磁盘二级缓存的目录在这里挂好（进程内一次）。
+        com.liangqing.photos.cache.NasThumbDiskCache.install(application)
+    }
+
     private val preferences = NasPreferences(application)
     private val index = SyncGraph.repository(application)
     private val cache = com.liangqing.photos.cache.NasBacklogCacheRepository(
@@ -476,6 +481,14 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                 cacheSavedAtMillis = savedAt
                 showingCachedBacklog = true
                 stickyBacklog = cached
+                // r614（用户报障③）：缓存恢复后自动核对一次失效条目——用户报「不清理就有
+                // 空白缩略图，每次都要手动清」。核对按父目录 PROPFIND 且只读（NAS 文件零改动），
+                // 目录读不到一律跳过（NasStaleEntries 安全红线），网络不通时无感返回。
+                // 闸门保证本进程只试一次；手动入口（NAS 独有页「清理失效条目」）保持不变。
+                if (!autoPruneAttempted && cached.nasOnly.isNotEmpty()) {
+                    autoPruneAttempted = true
+                    pruneMissingNasEntries()
+                }
                 // 缓存只用于四个清单的展示；同步预览还没跑，给一个空预览。
                 state = SyncUiState.Planned(
                     preview = SyncPreview(
@@ -1270,6 +1283,13 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
      * 已经不在（被别的入口处理过）就丢弃并留日志。空 = 没有待续做的意图。
      */
     private var pendingAutoIsolate: Set<String>? = null
+
+    /**
+     * r614（用户报障③）：启动自动清理失效条目的进程级闸门。
+     * restoreCachedBacklog 在牌堆/同步页/图库多处都会被调，没有这个闸每翻一页就核对一遍 NAS。
+     * true = 本进程已试过一次（用户原话「每次启动APP自动清理」⇒ 每进程一次即可）。
+     */
+    private var autoPruneAttempted = false
 
     /**
      * r594：缓存态已排队、正在补扫的隔离项数（0 = 没有排队）。

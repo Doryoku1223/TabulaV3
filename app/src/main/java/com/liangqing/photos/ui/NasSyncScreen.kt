@@ -50,6 +50,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.RuleFolder
+// r614（用户报障⑧）：密码显隐开关的两个图标。
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -59,6 +62,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+// r614（用户报障⑧）：浅色模式下输入框/按钮描边显式取色用。
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -1080,8 +1085,8 @@ private fun NasCommonCard(
         )
         Divider(isDarkTheme)
         NasDuplicateReportRow(vm, textColor, secondaryTextColor)
-        Divider(isDarkTheme)
-        TailProbeRow(vm, textColor, secondaryTextColor)
+        // r614（用户报障⑦）：「抽样检测实况（200 项）」删除——当时为测试 app 加的
+        // 内容探针自检入口，用户拍板功能稳定后不再需要。
     }
 }
 
@@ -1111,7 +1116,8 @@ private fun NasResultSection(
             ) { vm.scanAndPlan() }
 
             is SyncUiState.Planned -> {
-                PreviewCard(state.preview, cardColor, textColor, secondaryTextColor, onConfirm = { vm.confirmAndExecute() })
+                // r614（用户报障④）：把积压传进预览卡，「两端一致」时解释它与「历史积压」的关系。
+                PreviewCard(state.preview, cardColor, textColor, secondaryTextColor, onConfirm = { vm.confirmAndExecute() }, backlog = state.backlog)
 
                 state.probe?.firstFailure?.let {
                     SettingsGroup(cardColor) { ProbeCard(state.probe, textColor, secondaryTextColor) }
@@ -1354,24 +1360,59 @@ private fun ConnectionFields(vm: NasSyncViewModel) {
     var share by remember { mutableStateOf(vm.shareName) }
     var photosPath by remember { mutableStateOf(vm.photosBackupPath) }
     var quarantinePath by remember { mutableStateOf(vm.quarantinePath) }
+    // r614（用户报障⑧）：密码显隐开关，默认隐藏（维持原口令遮蔽）。
+    var showPassword by remember { mutableStateOf(false) }
+
+    // r614（用户报障⑧）：浅色液态玻璃主题下 colorScheme.outline 是 0x40FFFFFF（25% 透明白），
+    // OutlinedTextField 的边框/标签与 OutlinedButton 的描边在浅色卡片上几乎隐形（用户实锤
+    // 「输入框、按钮浅色模式看不清」）。这里显式取色，不再依赖 scheme：
+    // 深色用透明白、浅色用实灰，聚焦统一 AccentBlue，文字用 LqColor.primaryText。
+    val isDark = LocalIsDarkTheme.current
+    val fieldBorderColor = if (isDark) Color(0x66FFFFFF) else Color(0xFFC7C7CD)
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedTextColor = LqColor.primaryText(isDark),
+        unfocusedTextColor = LqColor.primaryText(isDark),
+        focusedBorderColor = LqColor.AccentBlue,
+        unfocusedBorderColor = fieldBorderColor,
+        focusedLabelColor = LqColor.AccentBlue,
+        unfocusedLabelColor = LqColor.secondaryText(),
+        cursorColor = LqColor.AccentBlue
+    )
 
     Column(Modifier.padding(16.dp), Arrangement.spacedBy(10.dp)) {
-        OutlinedTextField(endpoint, { endpoint = it }, label = { Text("WebDAV 地址") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(username, { username = it }, label = { Text("账号") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(endpoint, { endpoint = it }, label = { Text("WebDAV 地址") }, singleLine = true, colors = fieldColors, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(username, { username = it }, label = { Text("账号") }, singleLine = true, colors = fieldColors, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(
             password, { password = it },
             label = { Text("密码") },
             singleLine = true,
-            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+            // r614：显隐开关——眼睛图标切换口令/明文。
+            visualTransformation = if (showPassword) {
+                androidx.compose.ui.text.input.VisualTransformation.None
+            } else {
+                androidx.compose.ui.text.input.PasswordVisualTransformation()
+            },
+            trailingIcon = {
+                IconButton(onClick = { showPassword = !showPassword }) {
+                    Icon(
+                        if (showPassword) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                        contentDescription = if (showPassword) "隐藏密码" else "显示密码",
+                        tint = LqColor.secondaryText()
+                    )
+                }
+            },
+            colors = fieldColors,
             modifier = Modifier.fillMaxWidth()
         )
-        OutlinedTextField(share, { share = it }, label = { Text("共享名，如 sata11-…") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(photosPath, { photosPath = it }, label = { Text("相册备份相对路径") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(quarantinePath, { quarantinePath = it }, label = { Text("隔离区位置（相对共享名）") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(share, { share = it }, label = { Text("共享名，如 sata11-…") }, singleLine = true, colors = fieldColors, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(photosPath, { photosPath = it }, label = { Text("相册备份相对路径") }, singleLine = true, colors = fieldColors, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(quarantinePath, { quarantinePath = it }, label = { Text("隔离区位置（相对共享名）") }, singleLine = true, colors = fieldColors, modifier = Modifier.fillMaxWidth())
         Detail("请放在相册备份目录之外，否则极空间相册会把这些照片重新索引出来", LqColor.secondaryText())
         OutlinedButton(
             onClick = { vm.saveConnection(endpoint, username, password, share, photosPath, quarantinePath) },
             colors = neutralButtonColors(),
+            // r614：按钮描边同输入框取色——浅色液态玻璃下 scheme.outline 是透明白，描边隐形。
+            border = androidx.compose.foundation.BorderStroke(1.dp, fieldBorderColor),
             shape = RoundedCornerShape(12.dp)
         ) { Text("保存连接设置", fontWeight = FontWeight.Bold) }
         Detail(
@@ -1387,7 +1428,9 @@ private fun PreviewCard(
     cardColor: Color,
     textColor: Color,
     secondaryTextColor: Color,
-    onConfirm: () -> Unit
+    onConfirm: () -> Unit,
+    /** r614（用户报障④）：Planned 态传入积压报告，用于「两端一致」时解释两者口径差异。 */
+    backlog: com.liangqing.photos.sync.BacklogReport? = null
 ) {
     SettingsGroup(cardColor) {
         Column(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) {
@@ -1428,6 +1471,18 @@ private fun PreviewCard(
                 )
             } else if (preview.abort == null) {
                 Detail("两端一致，没有需要执行的动作。", secondaryTextColor)
+                // r614（用户报障④）：用户实锤「明明 NAS 独有、手机独有都有内容，扫描却说两端一致，
+                // 历史积压又显示差异 XXX 项，无法处理」。两个数字不是同一口径：扫描只对比
+                // 「相对上次基线的变化」（没有新变化＝两端一致），历史积压是两侧从未对齐的
+                // 累计存量——它不随扫描处置，要去四个清单逐项处理。这里一句话讲清楚，别让用户猜。
+                val backlogDiff = (backlog?.nasOnly?.size ?: 0) + (backlog?.phoneOnlyCount ?: 0) + (backlog?.sizeMismatch?.size ?: 0)
+                if (backlogDiff > 0) {
+                    Detail(
+                        "注意：下方「历史积压」$backlogDiff 项与本次扫描无关——那是两侧从未对齐的累计存量。" +
+                            "扫描只处理相对上次基线的新变化；存量请在图库的 NAS 独有 / 手机独有清单里逐项处置。",
+                        secondaryTextColor
+                    )
+                }
             }
         }
     }
@@ -1516,33 +1571,34 @@ private fun NasDuplicateReportRow(vm: NasSyncViewModel, textColor: Color, second
                     fontSize = LqFont.Caption,
                     color = secondaryTextColor
                 )
-                vm.nasDuplicateGroups.take(20).forEach { group ->
-                    Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-                        Text(
-                            text = "${group.members.size} 份 × ${StorageStatsManager.formatBytesShort(group.sizeBytes)}" +
-                                " · 可释放 ${StorageStatsManager.formatBytesShort(group.wastedBytes)}",
-                            fontSize = LqFont.Caption,
-                            color = secondaryTextColor
-                        )
-                        group.members.forEach { member ->
+                // r614（用户报障⑤）：原来 take(20) + 「其余 N 组略」——用户实锤「重复文件
+                // 显示不全」。改成限高滚动列，全部组都能翻到（几百组也只是滚动条变长）。
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 360.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    vm.nasDuplicateGroups.forEach { group ->
+                        Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
                             Text(
-                                text = member.path,
-                                fontSize = LqFont.Micro,
-                                color = secondaryTextColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(start = 10.dp)
+                                text = "${group.members.size} 份 × ${StorageStatsManager.formatBytesShort(group.sizeBytes)}" +
+                                    " · 可释放 ${StorageStatsManager.formatBytesShort(group.wastedBytes)}",
+                                fontSize = LqFont.Caption,
+                                color = secondaryTextColor
                             )
+                            group.members.forEach { member ->
+                                Text(
+                                    text = member.path,
+                                    fontSize = LqFont.Micro,
+                                    color = secondaryTextColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(start = 10.dp)
+                                )
+                            }
                         }
                     }
-                }
-                if (vm.nasDuplicateGroups.size > 20) {
-                    Text(
-                        text = "其余 ${vm.nasDuplicateGroups.size - 20} 组略——先处理上面这些。",
-                        fontSize = LqFont.Micro,
-                        color = secondaryTextColor,
-                        modifier = Modifier.padding(top = 4.dp)
-                    )
                 }
                 Text(
                     text = "NAS 侧只读：这里不删任何文件。请到极空间 App 里处理，处理完重新扫描即可更新。",
@@ -1560,45 +1616,6 @@ private fun NasDuplicateReportRow(vm: NasSyncViewModel, textColor: Color, second
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun TailProbeRow(vm: NasSyncViewModel, textColor: Color, secondaryTextColor: Color) {
-    val probe = vm.tailProbe
-    // r549：一行设置项 + 进度/备注是上下两段，显式包 Column。
-    Column(Modifier.fillMaxWidth()) {
-    SettingsItem(
-        icon = Icons.Outlined.Autorenew,
-        iconTint = LqColor.secondaryText(),
-        title = "抽样检测实况（200 项）",
-        value = when {
-            probe.running -> "检测中…"
-            probe.total > 0 -> "已测 ${probe.done} · 命中 ${probe.hits}"
-            else -> ""
-        },
-        textColor = textColor,
-        secondaryTextColor = secondaryTextColor,
-        showArrow = false,
-        onClick = { if (!probe.running) vm.runTailProbe() }
-    )
-    if (probe.total > 0) {
-        Text(
-            "已测 ${probe.done} / ${probe.total} · 命中 ${probe.hits}" +
-                if (probe.failed > 0) " · 拉不到 ${probe.failed}" else "",
-            fontSize = LqFont.Caption,
-            color = secondaryTextColor,
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
-        )
-    }
-    probe.note?.let {
-        Text(
-            it,
-            fontSize = LqFont.Caption,
-            color = secondaryTextColor,
-            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
-        )
-    }
     }
 }
 

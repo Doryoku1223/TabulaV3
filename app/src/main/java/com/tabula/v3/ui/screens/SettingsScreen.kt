@@ -1519,33 +1519,9 @@ fun DisplaySettingsScreen(
                     modifier = Modifier.padding(start = 64.dp, end = 16.dp, bottom = 14.dp)
                 )
 
-                // 打开开关却一直不出地名时，"没生效"和"解析失败"在界面上长得一模一样。
-                // 这行字给出最近一张照片的真实结论（读不到 GPS / 系统没给地名 / 已解析成什么）。
-                val placeOutcome = com.tabula.v3.data.repository.CardPlaceResolver.lastOutcome
-                val probeScope = rememberCoroutineScope()
-                var probing by remember { mutableStateOf(false) }
-                JustifiedNoteText(
-                    text = placeOutcome ?: "还没有解析过：打开开关后滑一张卡片，或点下面的按钮立刻测一张。",
-                    color = secondaryTextColor.copy(alpha = 0.7f),
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(start = 64.dp, end = 16.dp, bottom = 4.dp)
-                )
-                // 手动检测：不依赖开关、也不依赖牌堆当前是哪张。
-                // 开关被启动看门狗关掉、或牌堆里恰好没有带 GPS 的照片时，这里也能给出结论。
-                Text(
-                    text = if (probing) "正在扫描最近 30 张…" else "扫描最近 30 张照片的定位",
-                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                    color = if (probing) secondaryTextColor else LqColor.AccentBlue,
-                    modifier = Modifier
-                        .padding(start = 64.dp, end = 16.dp, bottom = 14.dp)
-                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, enabled = !probing) {
-                            probing = true
-                            probeScope.launch {
-                                com.tabula.v3.data.repository.CardPlaceResolver.probeRecentPhotos(context)
-                                probing = false
-                            }
-                        }
-                )
+                // r614（用户报障⑥）：「扫描最近 30 张照片的定位」整块删除——当时为测试
+                // app 加的诊断入口（lastOutcome 状态行 + probeRecentPhotos 手动探测），
+                // 用户拍板功能稳定后不再需要。
             }
 
             Spacer(modifier = Modifier.height(24.dp))

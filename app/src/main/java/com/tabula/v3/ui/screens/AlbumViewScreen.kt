@@ -1424,7 +1424,10 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
                         backdropCoordinates = local.listCoords,
                         activeCount = dockActiveCount,
                         sections = dockSections,
-                        resultLine = "结果 ${sortedImages.size} 张 · 原共 ${p.images}.size} 张",
+                        // r614（用户报障①）：这里原来是 "${p.images}.size}" —— 少写一层 $ 花括号，
+                        // ${p.images} 把整个相册 List toString（2.7 万张时 MB 级字符串），
+                        // 点开面板每帧重组都重算一次 → ANR 卡死。改成 ${p.images.size}。
+                        resultLine = "结果 ${sortedImages.size} 张 · 原共 ${p.images.size} 张",
                         onReset = {
                             local.filter = CollectionFilter()
                             local.timelineMonth = null
@@ -1632,7 +1635,7 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
                     backdropCoordinates = local.gridCoords,
                     activeCount = dockActiveCount,
                     sections = dockSections,
-                    resultLine = "结果 ${sortedImages.size} 张 · 原共 ${p.images}.size} 张",
+                    resultLine = "结果 ${sortedImages.size} 张 · 原共 ${p.images.size} 张",
                     onReset = {
                         local.filter = CollectionFilter()
                         local.timelineMonth = null
