@@ -485,9 +485,20 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                 // 空白缩略图，每次都要手动清」。核对按父目录 PROPFIND 且只读（NAS 文件零改动），
                 // 目录读不到一律跳过（NasStaleEntries 安全红线），网络不通时无感返回。
                 // 闸门保证本进程只试一次；手动入口（NAS 独有页「清理失效条目」）保持不变。
+                // r616（报障⑨审查发现）：补非计费网络闸——核对是按目录逐个 PROPFIND（几百目录
+                // =几百请求），计费网络（流量）下不该自动打这么多请求；与后台扫描的
+                // schedule.requireUnmetered 同一语义。计费网络下本进程跳过自动核对，
+                // 用户仍可手动点「清理失效条目」。
                 if (!autoPruneAttempted && cached.nasOnly.isNotEmpty()) {
                     autoPruneAttempted = true
-                    pruneMissingNasEntries()
+                    val cm = getApplication<Application>().getSystemService(
+                        android.content.Context.CONNECTIVITY_SERVICE
+                    ) as? android.net.ConnectivityManager
+                    if (cm?.isActiveNetworkMetered == false) {
+                        pruneMissingNasEntries()
+                    } else {
+                        android.util.Log.i("LqPrune", "skip auto-prune: metered network")
+                    }
                 }
                 // 缓存只用于四个清单的展示；同步预览还没跑，给一个空预览。
                 state = SyncUiState.Planned(
