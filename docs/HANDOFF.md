@@ -1,6 +1,6 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（交接快照 · 2026-11-18 15:0x · **r602：文档版式统一 + 教程翻页 + 统计页密度，448 / 0.56.00 已出货；真机仍 446** —— 接手先读本段+§1.4b 夜班总账，下面旧轮段只当历史）
+## 🚨 换手第一屏（交接快照 · 2026-11-18 11:0x · **r602 收官（448 / 0.56.00）；⚠️ 下一手第一优先级＝把 dex 235 砍下去** —— 接手先读本段 + §1.48（dex 专项），下面旧轮段只当历史）
 
 > **交接背景**：本仓两个 agent 并行——workbuddy（做白班：r592–r596，累计账本/设置页 IA/逐行搜索）与夜班接力（automation-1a3c6b7e，做 r597–r599n + r581n 巡检调研）。**双方已握手无冲突**（夜班所有改动基于 workbuddy 的 r596 基线）。现在用户切换 agent，**本段是唯一权威起点**。
 
@@ -12,6 +12,12 @@
 
 **r602（2026-11-18 白班续）：** 文档类三页（关于/支持/隐私政策）统一 `LqDocPage` 版式（左右 20dp、正文 15sp·行高 24sp、小标题 17sp 半粗）；教程页加「下一步 / 开始使用」+ 页码 N/4；统计页密度对齐设置页（板块 20dp、相册行 56dp）。已出货 **448 / 0.56.00**，模拟器浅深双主题逐页目视；真机仍 446。
 
+### 0.1、🔴 下一手第一优先级：把 dex 235 砍下去（用户 2026-11-18 11:0x 明确交代）
+
+> **用户原话**：「其他 agent 的首要任务就是把 dex 的 235 砍下去。」
+> **红线是 255，现在 235，余量只有 20** —— 再往 `SettingsScreen.kt` 加任何一行都有顶穿风险。
+> 完整根因、三个可选方案与推荐做法见 **§1.48**，先读那节再动手，别凭直觉「拆几个小组件」。
+
 ### 0.5、⚠️ 立即注意（接手第一天）
 
 1. **真机现装 446** —— 不要再装 427/439 的旧结论；`adb connect` 需用户重开无线调试，mDNS 端口每次都会变（旧端口 10061 拒绝是正常，重新 `adb mdns services` 取新端口）。
@@ -22,6 +28,7 @@
 
 | 项 | 状态 | 说明 |
 |---|---|---|
+| **dex 235 砍到 ≤210** | 🔴 **下一手第一优先级（用户明确交代）** | 根因＝`SettingsScreen` **54 参数 / 973 行**；方案 A（参数收进 3 个状态对象，预计 →150–170）优先，再叠 C（六组抽子函数）。详见 **§1.48**，含实测表与验收口径 |
 | P1-② 已处理标记 | **三选一**：A 角标（推荐）/ B 历史累计（**r594 已做**，CleanupLedgerCard）/ C 用户澄清 | A=NAS 四清单/牌堆给已隔离过的照片打角标（数据源=隔离区记录现成可查）；用户 2026-11-18 08:4x 说「先缓一下」——**未拍板前不动代码** |
 | 清理写操作真机验证 | **等用户明确同意**（动真照片） | 清理模式上滑删除/归档只做过静态审查+翻牌计数 |
 | 查重相似度百分比 | **已完成 ✓（r585n4，446 已装）** | 检测器 pairSimilarity + UI「相似度 XX%」 |
@@ -32,20 +39,131 @@
 
 ### 一、现在在哪（当场重量，别信记忆）
 
-### 一、现在在哪（当场重量，别信记忆）
-
 | 项 | 值 |
 |---|---|
 | 版本 | **448 / 0.56.00-liangqing**（aapt2 实测）——r602 文档版式 + 教程翻页 + 统计密度**已出货、已装模拟器**；真机仍是 446（无线调试未开） |
 | HEAD | r602 代码 commit 见 `git log -1`（本轮动 `StatisticsScreen.kt` / `TutorialScreen.kt` / `AboutScreen.kt` / `SupportScreen.kt` / `PrivacyPolicyScreen.kt`，新增 `ui/components/LqDocPage.kt` + `LqDocTokens.kt`；版本 447→448） |
 | GATE | 全绿：**1243 测试 / 0 失败 / 0 错误 / 8 跳过**（XML 聚合 185 文件）+ `assembleDebug` + `:app:detekt` 0 error + `lintDebug` **0 Error**（r602 当场重量）。⚠️ 两条易踩的规则：无 modifier 的 `@Composable` 要**同时** `@Suppress("ModifierMissing", "ComposeModifierMissing")`；新文件的顶层声明必须与文件名同名（detekt `MatchingDeclarationName`） |
-| dex 红线 | PASS，最高 **235**（`SettingsScreenKt`，余量 20）；`DeckScreenKt` 226、`AlbumViewScreenKt` 215 —— r601/r602 未再抬高，但 SettingsScreen 已逼近，下轮动它先拆 |
+| dex 红线 | PASS，最高 **235**（`SettingsScreenKt.SettingsScreen`，余量 **20**）——🔴 **下一手第一任务是砍它，见 §1.48**；`DeckScreenKt` 226、`MonthDrilldownPickerKt` 226、`AlbumViewScreenKt` 215 |
 | 出货包 | `两清-r602-文档版式与教程翻页-0.56.00.apk`（126141978 bytes，md5 `150bbae5cbde699a3f8d48af9ab027ff`）；模拟器已装该包 |
 | 真机 | `23127PN0CC`（小米13）**昨夜已装 445 / 0.55.97**（r581n6 部分验收 ✓），**此刻不可达**（2026-11-18 07:10：`adb devices` 无、mDNS 不广播 ⇒ `adb connect` 10061）⇒ 先请用户重开无线调试。可用时串名带 `(2)`/`(3)` 后缀 + 空格且 adb server 在两条命令之间被回收 ⇒ 每条命令自带 `adb start-server` + 用 `grep _adb-tls-connect \| sed` 取串名（**别用 `awk $1`**） |
 | 用户手机 | 现装 **446** ✓；r601（447）/ r602（448）**只在模拟器验过**，等无线调试补装 |
 | 包体积 | **129MB / 129244800 bytes**（r595 126MB、r557 99MB）：+26.7MB 全是 ML Kit 图像标签 native 库与模型。砍 x86_64 省 22.7MB，但模拟器就跑不了 —— **待用户拍板** |
 | 真机数据 | 手机照片 **27537 张**（不含视频，22 个图集）：Camera 17794 / Screenshots 5879 / WeiXin 2261 / DCIM 667 / Pictures 143 等。**索引进度（2026-11-17 20:43 当场重量，此后真机掉线未重量，可能已推进）**：文字 **27532 / 27537（100.0%，已收工）**、场景 **16009 / 27537（58.1%）**。文字跑完后场景独占 CPU 恢复 7.5 张/秒，剩 1.15 万张约 **25–30 分钟**（前台挂着，退后台会挂起）。⚠️ 模拟器自身小库索引已跑完，**别把模拟器读数当真机进度** |
 | 识别速度 | **实测（2026-11-17 20:10 真机，两个索引同时跑）**：合计约 **4 张/秒**（文字 2.1 + 场景 1.9）。文字索引**独占**时相机原图（4000×2992）约 **2.8 张/秒**；场景标签**独占**时约 **7.5 张/秒**（瓶颈是 ML Kit 推理不是解码）。⚠️ 旧口径「文字 40 张/秒」是截图类小图的历史读数，**别套到 2.7 万张相机原图上**（会低估 14 倍）。⚠️ **索引只在 App 前台跑**：`MainActivity.onStop` 调 `LocalIndexRunner.setAppForeground(false)` 让循环挂起（防 ANR），回前台叫醒 —— 所以「2 小时」是**前台挂着**的时长，不是后台自动跑 |
+
+### 1.48、🔴 待办（下一手第一优先级）：dex 235 → 砍到 210 以下
+
+> **本节刻意排在最前**（编号 1.48 却排在 1.47 之前）—— 它是下一手的头号任务，不该埋在已完成记录后面。
+
+**用户 2026-11-18 11:0x 明确交代**：「其他 agent 的首要任务就是把 dex 的 235 砍下去。」
+
+#### 实测数据（2026-11-18 11:0x，对 `两清-r602-…0.56.00.apk` 全 18 个 dex 跑 dexdump）
+
+| 类 | 寄存器 | 说明 |
+|---|---|---|
+| **`SettingsScreenKt.SettingsScreen`** | **235** | 🔴 唯一顶到 235 的**单个方法** |
+| `SettingsScreenKt.ReminderSettingsScreen` | 207 | 同一文件的第二个高值方法 |
+| `DeckScreenKt` | 226 | 历史高位，本轮未动 |
+| `MonthDrilldownPickerKt` | 226 | 同上 |
+| `AlbumViewScreenKt` | 215 | 同上 |
+| `SettingsScreenKt.SettingsSliderItem` | 154 | |
+| `SettingsScreenKt.TagSettingSliderItem` | 149 | |
+| `SettingsScreenKt.BeautifulSliderItem` | 143 | |
+| `StatisticsScreenKt` | 186 | |
+
+**注意**：235 不是「整个文件」的数字，是 **`SettingsScreen` 这一个 Composable 函数**的寄存器数。所以「把组件拆到别的文件」只有在**拆走的组件被该函数直接调用**时才有效；拆一个它不调用的函数，235 一分不降（r601 拆 `SectionHeader` 就是这个坑，拆完还是 235）。
+
+#### 根因（已量化）
+
+`SettingsScreen` 是 **54 个参数 + 973 行函数体**（171–1143 行）。Compose 编译器要为每个参数分配寄存器槽位，54 个参数直接吃掉一半以上预算，再叠加 973 行函数体里的局部变量与嵌套 lambda，就到 235 了。
+
+对比同文件其它页面：`DisplaySettingsScreen` 20 参数 / 324 行 → 108；`ReminderSettingsScreen` 11 参数 / 189 行 → 207（这个偏高，因为内部有大 `when` 分支与滑块）；`TagOrganizeScreen` 12 参数 / 124 行 → 低。
+
+**结论：根因是参数爆炸，不是函数太长。** 只搬代码不搬参数，效果有限。
+
+#### 三个方案（下一手按推荐顺序试，每步都要量 dex 并跑 GATE）
+
+**方案 A（推荐，先做）—— 把 54 个参数收进 2–3 个 UI 状态容器**
+
+现状是「一个页面吃下全 App 的所有设置状态 + 所有回调」。按语义切成三组不可变数据类：
+
+```kotlin
+// ui/screens/SettingsUiState.kt（新文件）
+@Immutable
+data class SettingsDisplayState(          // 显示与外观相关
+    val theme: ThemeMode,
+    val topBarMode: TopBarDisplayMode,
+    val liquidGlassEnabled: Boolean,
+    val glassIntensity: Int,
+    val batchSize: Int,
+    ...
+)
+
+@Immutable
+data class SettingsIndexState(            // 索引与推荐相关
+    val ocrIndexed: Int, val ocrTotal: Int,
+    val visionIndexed: Int, val visionTotal: Int,
+    val recommendMode: RecommendMode,
+    val seenCount: Int,
+    ...
+)
+
+@Immutable
+data class SettingsActions(               // 所有回调打包（用 lambda 字段，不加 @Stable 也能过）
+    val onThemeChange: (ThemeMode) -> Unit,
+    val onNavigateToXxx: (() -> Unit)? = null,
+    ...
+)
+```
+
+签名从 54 个参数缩到 **4–6 个**（三个状态对象 + `preferences` + `scrollState` + `onNavigateBack`）。
+预计降幅：**235 → 约 150–170**（参数槽位是主要开销）。
+
+代价与风险：
+- 调用点 `MainActivity.kt:1798` 要改成构造三个对象（一处，约 60 行，纯搬运）；
+- 三个 data class 都要 `@Immutable`，且**字段类型必须全是稳定类型**（`List` 要换成 `ImmutableList` 或用 `@Immutable` 标注自定义类），否则 Compose 会判不稳定、反而增加重组；
+- 单测若断言参数顺序会挂（当前无此类测试，`SettingsSeenPhotosPlacementTest` 只看源码文本，不受影响）。
+
+**方案 B（次选，可与 A 叠加）—— 把「振动与声音」「显示设置」「标签收纳」「提醒设置」四个子页整体搬到独立文件**
+
+注意：这四个**已经在同一个文件里但各自是独立顶层函数**（`VibrationSoundScreen` 等），搬到独立文件**不会降 `SettingsScreen` 的 235**（它们不被 `SettingsScreen` 调用，是通过导航切页）。真正的好处是：
+- 降低**单文件**规模（3461 行），后续编辑不易踩坑；
+- `ReminderSettingsScreen` 的 **207** 单独成文件后，它的寄存器数不变，但不再和主函数共享 dex 的「方法数/寄存器池」压力（同一 dex 内方法数过多会触发更多寄存器分配）。
+
+所以 B 是**整理性收益**，不是直接砍 235。**别把 B 当主方案交差。**
+
+**方案 C（兜底，最后手段）—— 把主函数里的「六个分组」各抽成一个 Composable**
+
+`SettingsScreen` 内部按 6 个分组渲染（外观与显示 / 整理与手势 / 搜索与索引 / 备份与提醒 / 数据与存储 / 关于与帮助）。每组抽成 `@Composable private fun AppearanceSection(...)` 这样的子函数，主函数只负责串起来。
+
+预计降幅：**235 → 约 120–150**（主函数体从 973 行降到约 200 行，局部变量大幅减少）。
+代价：每组要传 5–10 个参数（因为用了方案 A 之后是传状态对象，成本低）；`SettingsRows` 的 `key` 与状态要保持。
+风险：Compose 的 `remember` 作用域会跟着下沉，**搜索框的 `query` 状态必须留在主函数**，否则每次重组都会重置输入。
+
+**推荐执行顺序**：先 A（砍参数，收益最大且风险可控）→ 量 dex → 若还 >210 再叠 C（拆分组）→ B 作为顺手整理，不计入降幅指标。
+
+#### 验收口径（别只看「数字变小了」）
+
+1. `python tools/lq_ship.py --name "…"` 打印的 dex 最高值 **≤ 210**（目标），最低要求 **≤ 220**；
+2. GATE 全绿：`./gradlew :app:testDebugUnitTest :app:detekt :app:lintDebug`；
+3. 模拟器浅深双主题各过一遍设置主页与 4 个二级页（参数重排最容易漏传回调，表现为「点了没反应」）；
+4. 重点手测：主题切换、液态玻璃开关 + 强度滑块、已看过的照片重置、各二级页进出、搜索框输入（方案 C 最容易把 `query` 状态搞丢）。
+
+#### 已知的死代码（顺手可清，但**不降 235**）
+
+`SettingsScreen.kt` 里这些组件只有定义、没有任何调用（全仓 + 词边界正则已核）：
+
+| 组件 | 行数 | 状态 |
+|---|---|---|
+| `SettingsSliderItem` | 76 行 | 无调用（被 `BeautifulSliderItem` 取代） |
+| `BeautifulStyledSlider` | 103 行 | 无外部调用，仅被 `BeautifulSliderItem` 内部用 |
+| `RangeStyledSlider` | 99 行 | 仅被 `TagSettingSliderItem` 用 |
+| `TagSettingSliderItem` | 73 行 | 被调用（1780/1794） |
+| `StyledSlider` | 91 行 | 被调用（478/2757） |
+| `WidgetGuideButton` | 38 行 | 被调用（3 处） |
+
+**确认无调用的只有 `SettingsSliderItem`（76 行）**。清理它能降文件规模，但**不会降 `SettingsScreen` 的 235**（不是它调用的）。别拿「删了 76 行」当成果汇报。
 
 ### 1.47、✅ 已完成：r602 文档版式统一 + 教程翻页 + 统计页密度（448 / 0.56.00）
 
@@ -629,6 +747,7 @@ MediaStore 列名是 `datetaken` 不是 `date_taken`；「删除原位置的照�
 | 真机无线调试 | 设备名形如 `adb-e152f205-LjxeRr (3)._adb-tls-connect._tcp`（**含空格与括号**）；固定 IP 端口一律 10061 拒绝，只能走已配对的 mDNS 通道；**几乎每条命令都要先 `adb start-server`**，否则 server 被回收成 `no devices`；掉线后 `adb kill-server` + 等 5–6 秒重探 `adb mdns services`。**掉线时 `adb devices` 与 `adb mdns services` 会同时为空**（r558 23:1x 就是这种），此时只能请用户重开无线调试 |
 | 取设备名（一条命令内搞定） | `adb start-server` → 轮询 `adb devices \| grep _adb-tls-connect \| grep -w device` → `DEV=$(echo "$line" \| cut -f1)`（名字含空格，**必须 cut -f1 取第一列**，别用 awk 后的整行） |
 | 查索引进度（最省事） | 直接进「设置 → **搜索与索引** → 本地索引」看页面读数（r595 前的「浏览体验 → 本地索引」组名已作废）；比拉库快且不会因 WAL 少算 |
+| 查 dex 是哪**个方法**顶到 235 | `lq_ship.py` 只打印「最高 N 类名」，不说是哪个方法。定位方法：解压 APK 的 `classes*.dex` → `dexdump.exe` 全量输出 → 按 `Class descriptor` 分段，在目标类内顺序读 `name: 'xxx'` 之后紧跟的 `registers: N`（顺序扫，别用正则跨行匹配）。实测 r602：`SettingsScreenKt.SettingsScreen` = **235**、`ReminderSettingsScreen` = 207 |
 | 拉索引库数条数 | 一条命令拉一个库：`adb -s "$DEV" exec-out run-as com.liangqing.photos cat databases/ocr_index.db > .shots/ocr.db`，再单独拉 `-wal`。**别在多条 exec-out 之间复用同一会话**（r558 连续拉两库直接卡死被 SIGTERM）；`run-as cp` 到 `/sdcard/Download` 会 **Permission denied**（Android 11+ scoped storage） |
 | 造「新增照片」测试 | push 到 `/sdcard/DCIM/Camera/` 后**必须 `touch` 一次**再 `am broadcast MEDIA_SCANNER_SCAN_FILE`：push 保留源 mtime，不 touch 会排在两万多张中间，300 张预算轮不到它，看着像「没自动索引」 |
 | 真机取坐标 | **每次重新 dump 取实时 bounds**，别套历史常量：r550 沿用 NAS 瓦片旧坐标 (220,1700) 直接打偏进单张查看器，实际在 (217,1914) |
@@ -675,9 +794,11 @@ MediaStore 列名是 `datetaken` 不是 `date_taken`；「删除原位置的照�
 30. **尾随 lambda 被 `MutableList.add` 劫持**（r596）：`buildList { add(SettingsRowSpec(...)) { … } }` 报 `actual type is SettingsRowSpec, but Int was expected` —— 编译器把 lambda 塞给了 `add(index, element)` 重载。lambda 必须留在 `add(` 括号**内**：`add(SettingsRowSpec(...) { … })`。同族于第 1 条，改动量大时**先小样本编译一次**再批量改。
 31. **detekt `MatchingDeclarationName`**（r601/r602 连踩两次）：一个 Kotlin 文件里若有多个顶层声明，文件名必须与其中**某一个**同名 —— `LqTopBar.kt` 里放 enum 报、`LqDocPage.kt` 里放 object 也报。处置＝把枚举/常量对象拆到同名文件（`LqTopBarTitleAlignment.kt`、`LqDocTokens.kt`）。
 32. **`LqDocPage` 这类容器组件传 `Color.Transparent` 背景**：它内部 `.background(backgroundColor)` 会盖掉外层已经画好的 `lqScreenBackground` 渐变。文档页要渐变就传 `Color.Transparent`（当前三页都这么用）。
+33. **dex 数字是「单个方法」的寄存器数，不是文件的**（r601 踩过）：`dexdump` 的 `registers:` 出现在每个方法头，`lq_ship.py` 取的是全 dex 最大值。**拆一个主函数不调用的组件，主函数寄存器一分不降** —— r601 把 `SectionHeader` 拆出去，235 依然是 235。要降只有两条路：**减少主函数的参数个数**、或**把主函数体切成被它调用的子函数**。
 
 ### 七、建议下一手顺序
 
+0. **🔴 先砍 dex 235**（用户 2026-11-18 11:0x 明确交代的头号任务）：按 **§1.48** 走 —— 方案 A 把 `SettingsScreen` 的 54 个参数收进 3 个状态对象（预计 235 → 150–170），量完 dex 若仍 >210 再叠方案 C（六个分组各抽子函数）。**验收：dex ≤210（最低 ≤220）+ GATE 全绿 + 浅深双主题过一遍设置主页与 4 个二级页**，重点手测主题切换 / 液态玻璃强度滑块 / 已看过重置 / 搜索框输入。⚠️ 拆不被主函数调用的组件（如 `SectionHeader`、`SettingsSliderItem`）**不会降 235**，别当成果。
 1. **请用户重开无线调试 → 真机补装 448**，装完逐条目视 r596（设置搜索逐行 + 中文别名）、r601（二级页顶栏居中不横跳）、r602（教程「下一步/开始用」+ 页码；关于/支持/隐私三页版式）。
 2. **插电挂前台把场景索引跑完**（真机约 58%，剩 25–30 分钟），跑完用真实样本验场景召回（搜「山」「食物」「猫」「车」各看前几张）；r590「按地点」档顺带真机目视。
 3. **scrcpy 真机镜像补验**（模拟器链路已验，见 §五）；顺手验长按拖拽手感（注入式复现不了，只能手动）。
