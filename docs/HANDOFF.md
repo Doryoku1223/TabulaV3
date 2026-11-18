@@ -7,7 +7,8 @@
 
 ### 0、一句话现状
 
-- **交付前终验（r630，docs-only，469 保持）**：全量 GATE 重跑 **BUILD SUCCESSFUL**（test/assemble/lint/detekt，lint 新增 0）；模拟器实装版本 dumpsys 实锤 **0.56.21-liangqing（469，最新刀）**；交付包三件套（467/468/469）在仓库根。**夜班交付状态：可交接、可晨检**。
+- **dex 刀（r631）**：AlbumContentViewBody 偏好四态（groupPeriod/viewMode/gridColumns/sort）收进 AlbumLocalState（**构造参初值——r605「初始值来自外部」遗留清零**；**171→164**，AlbumViewScreenKt 类 171→164；commit `6248172`，470/0.56.22 已出货+装机）。**⚠️ python 词边界替换三坑全被编译链拦住**：①命名参数名被替换（`viewMode = local.viewMode` 变 `local.viewMode = local.viewMode`）②声明顺序（local 构造引用了后面才声明的 galleryGroupingPeriods）③重复声明残留——教训：**批量词替换后命名参数（`xxx = value` 形态）必须人工复核**，词边界 \b 管不了参数名。**白天队列只剩 TabulaApp 177**（1953 行 App 根，单独轮）。
+- **交付前终验（r630，docs-only，469 保持）**：全量 GATE 重跑 **BUILD SUCCESSFUL**（test/assemble/lint/detekt，lint 新增 0）；模拟器实装版本 dumpsys 实锤 ~~0.56.21~~ → 现 **0.56.22（470）**；交付包在仓库根。**夜班交付状态：可交接、可晨检**。
 - **目视收尾（r629，docs-only，469 保持）**：四清单筛选 Dock（r619 CollectionFilterDock）**模拟器验不了**——NAS 不可达 ⇒ 四清单全 0 项 ⇒ CollectionScreen 走空态分支不渲染 Dock。该刀是纯参数装配重排（dockYears/activeCount/六 sections 移位），已过编译+GATE+八项自查；真机 27k 清单晨检点一下筛选胶囊即可补验。**夜班目视至此收官：重构页①查重页全链交互 ✓、②月份下钻三层渲染 ✓**。
 - **模拟器目视轮②（r628，docs-only 零代码，469 保持）——重构页②月份下钻三层渲染验证通过**：设置→牌堆顶栏「选择图集」图标 →整理范围页（图集行带容量 r561 ✓）→时间 Tab→**月份下钻面板全层正常**：年层「2026 13376 张 · 约 267.7 MB · 含视频 13304」+12 根月柱（PickerYearLayerContent r615 ✓）/月层 4×3 沉浸封面网格带勾选与容量（YearMonthPanelContent r612 ✓）/日层热力日历带「0 张」格（CalendarDayGridContent r615 ✓）——**无崩溃无布局错位**。空月格点击注入被吞（怪癖），交互留晨检。**重构页①②均已目视 ✓；剩余（四清单 Dock/牌堆顶栏/相册顶栏）结构更简单，晨检扫一眼即可**。
 - **侦察轮（r627，docs-only 零代码，469 保持）——AlbumContentViewBody 171 裁剪方案备好**：`groupPeriod/viewMode/gridColumns/sort` 四个 `by remember` 是 r605 容器化时的「初始值来自外部」遗留（r615 已证明解法：初值进构造参）——白天刀=AlbumLocalState 加 4 字段+4 构造参、体内 33 处引用换 local.xxx（grep 已点数：groupPeriod 16/viewMode 17）。预计 171→~160s。
@@ -21,7 +22,7 @@
 - **模拟器目视轮（r623，docs-only 零代码，467 保持）——r615 重构页①查重页全链交互验证通过**：模拟器重启后输入管线恢复 → 设置→存储统计→立即扫描→重复照片行「去清理」→ **查重页完整渲染**（顶栏 trailing「18 对」/指纹补算横幅/上下双窗/反馈区「间隔 0.0 秒 · 连拍级别 · 完全相同的副本 · 相似度 100%」/三胶囊）→ **点「跳过这组」全链工作**：「已跳过这组」绿字 + 「已处理 1」+ 18→11 对 + 下一对滑入 + 2× 缩放自动复位（resetZoom）。状态容器（r615）交互面验证实锤。
 - **其余重构页（月份下钻/四清单 Dock/牌堆顶栏/牌堆标签区/相册顶栏）**：编译+GATE+八项自查已过、行为零变化，模拟器导航再遇注入怪癖（backspace 清空搜索后退出 app）未遍历——留晨检真机扫一眼即可，风险低。
 - **⚠️ 模拟器 tap 注入新形态**：tap-hold 落在 ZoomWindow 区域会触发**双击缩放**（出现「2× · 复位」徽标）——点胶囊按钮用 real 坐标（截图 y × 1.2），别把窗区当按钮区。
-- **HEAD = r626（`git log -1` 自取，`0c94c98`）**，工作区干净；版本 **469 / 0.56.21-liangqing**。
+- **HEAD = r631（`git log -1` 自取）**，工作区干净；版本 **470 / 0.56.22-liangqing**。
 - 最新包 `两清-r621-相册顶栏抽块-0.56.19.apk`，**已装 emulator-5554；真机（小米 13）未装**。
 - **用户 9 条报障全部关闭**（①-⑧ r614、⑨ r616）。
 - **dex 压制夜班累计八刀（r615-r621）**：≥150 项 34→**32**；**当前榜首：AlbumEditDialog$lambda$6 178（C 表别碰）/ TabulaApp 177（作业单标注单独一轮）/ StatisticsScreen$lambda$17$1$0$0 176（C 表别碰）**。非 lambda 自研最高 = TabulaApp 177。AlbumViewScreenKt 类级 175→171。
@@ -94,6 +95,7 @@ r612 实测：18 个 dex、**22913 个自研方法**，其中 **≥150 的有 34
 
 | 轮 | 干了什么 | dex 变化 | 版本 |
 |---|---|---|---|
+| r631 | **dex 刀**：AlbumContentViewBody 偏好四态收 AlbumLocalState（构造参初值，r605 遗留清零）；⚠️ python 词替换三坑（命名参数名/声明顺序/重复声明）全被编译链拦住——**批量词替换后命名参数必须人工复核** | 171→**164**（AlbumViewScreenKt 类 164） | 470 |
 | r626 | **dex 刀**：CleanupLedgerCard 头部行抽 `LedgerHeader`；**TabulaApp 177 评估=1953 行 App 根深夜不动留白天单独轮** | 166→出 160 榜（≥160 项 19→18） | 469 |
 | r625 | **dex 刀**：GalleryTopBar 多选顶部栏抽 `GallerySelectionBar`（selection 组 6 值出父作用域） | 173→出 150 榜（≥150 项 32→**31**） | 468 |
 | r621 | **dex 刀**：AlbumTopBarArea 两块抽出——「⋯」菜单装配块（6 lambda）→`AlbumTopBarMenu`、搜索输入行→`AlbumSearchRow`；⚠️ 坑=LocalContext.current 不能进普通 lambda（菜单回调），新函数各补 val context | 175→出 150 榜（≥150 项 33→**32**；AlbumViewScreenKt 类 175→171） | 467 |
