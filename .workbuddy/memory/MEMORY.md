@@ -8,6 +8,12 @@
 - **交接文档**：出货轮订正文首所有过时数字（版本 / GATE / 设备 / 单测 / dex / APK / 队列），补当轮动态 + 切换 agent 快照；**历史轮「来路」里的旧数字不要改**。未完成事项唯一队列 = `docs/HANDOFF.md` 文首 P0/P1/P2/P3（§8 待办池是已销账历史，别从那取）。
 - **改文首禁止跨段正则**（`## …· [^·]*·` 这类会吃到后文，r594 实测删掉过整块）：一律**按行索引只在前 40 行内替换**；`| 版本 |` 这类前缀在历史段也出现，全文件 `startswith` 会改坏历史。改完 `git diff --numstat` 核删除行数。
 
+## 顶栏与卡片几何（r601，硬性）
+- **二级页顶栏只走 `LqTopBar`**（`ui/components/LqTopBar.kt`）：**56dp 高 / 左右 12dp / 标题居中 20sp 粗体**，返回 44dp 触摸区 + 24dp 图标，可选 `subtitle`（双行居中）与 `trailing` 槽。**禁止再手写 IconButton + Text**（护栏 `LqTopBarConsistencyTest` 断言 11 个二级页不许出现手写 `ArrowBack`、设置页必须有 5 处调用）。
+- 唯一允许 `LqTopBarTitleAlignment.START`（左对齐）的场合：右侧常驻控件合计 >120dp（现为回收站：宫格切换 + ⋮ + 清空 ≈142dp，居中会撞副标题）。用 START 必须显式写 + 注明原因。
+- **圆角口径**：分组卡 20dp、内嵌小卡 16dp、列表行卡 16dp；按钮 14/16dp、图标底块 8/10/12dp、进度条 2/4dp、胶囊 999dp **不参与统一**。`SectionHeader(title, textColor, trailingText)` 已拆到 `SettingsSectionHeader.kt`（`trailingText` 与标题同基线，右侧弱化说明用）。
+- ⚠️ `SettingsScreenKt` dex 已到 **235**（余量 20）：再往该文件加行前先拆文件，别把红线顶穿。
+
 ## 设置页（r595 IA / r596 逐行搜索，硬性）
 - **分组口径＝「你在改什么」，不按模块切**。现行 6 组：外观与显示 / 整理与手势 / 搜索与索引 / 备份与提醒 / 数据与存储 / 关于与帮助，单组 ≤7 行。
 - **「实验室」已解散**（`LabScreen` + `AppScreen.LAB` 都删）：液态玻璃 → 外观与显示（行内 `badge="实验"`）；标签收纳 → `TagOrganizeScreen`（`AppScreen.TAG_ORGANIZE`）；模拟流体云 → 备份与提醒；桌面小组件 → 外观与显示。**别把「实验功能可能不稳定」整页免责话装回去**。快捷操作属「整理与手势」，不属显示设置。
