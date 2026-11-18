@@ -7,7 +7,8 @@
 
 ### 0、一句话现状
 
-- **HEAD = r621（`git log -1` 自取，`0bb2349`）**，工作区干净；版本 **467 / 0.56.19-liangqing**。
+- **夜班改动自查轮（r622，docs-only 零代码，r564 先例）——r614-r621 八轮 diff（14 文件 +851/-392）八项全过**：①自动清理回执 Toast 可见 ✓（CollectionPages 两处 LaunchedEffect(vm.lastActionOutcome)，进 NAS 独有页即弹）②applyPruned 对缓存态 Idle 有 `else -> stickyBacklog=…` 兜底 ✓（四瓦片同步更新）③新增 composable 全过 lint/detekt（modifier 默认值/suppress 无遗漏）✓ ④新增代码零 runCatching/零 catch-Exception ✓ ⑤NasThumbDiskCache 并发修（r617）+WebP（r618）复认 ✓ ⑥计费闸（r616）✓ ⑦TopBarCleanupParams wrapper 默认值透传完整 ✓ ⑧r615-r621 全部重构页编译+GATE 验证、目视留晨检 ✓。**自查结论：夜班 8 轮无回归风险点**。
+- **HEAD = r622（`git log -1` 自取）**，工作区干净；版本 **467 / 0.56.19-liangqing**（docs-only 未抬版）。
 - 最新包 `两清-r621-相册顶栏抽块-0.56.19.apk`，**已装 emulator-5554；真机（小米 13）未装**。
 - **用户 9 条报障全部关闭**（①-⑧ r614、⑨ r616）。
 - **dex 压制夜班累计八刀（r615-r621）**：≥150 项 34→**32**；**当前榜首：AlbumEditDialog$lambda$6 178（C 表别碰）/ TabulaApp 177（作业单标注单独一轮）/ StatisticsScreen$lambda$17$1$0$0 176（C 表别碰）**。非 lambda 自研最高 = TabulaApp 177。AlbumViewScreenKt 类级 175→171。
