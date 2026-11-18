@@ -785,37 +785,8 @@ private fun CleanupLedgerCard(
             .glassCardSurface(isDarkTheme, 20.dp)
             .padding(16.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Bottom
-        ) {
-            Column {
-                Text(
-                    text = "累计整理",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = textColor
-                )
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text(
-                        text = "${stats.count}",
-                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-                        color = accentColor
-                    )
-                    Text(
-                        text = " 张",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = secondaryTextColor,
-                        modifier = Modifier.padding(bottom = 3.dp, start = 2.dp)
-                    )
-                }
-            }
-            Text(
-                text = "约 ${com.liangqing.photos.ui.formatBytes(stats.bytes)}",
-                style = MaterialTheme.typography.bodySmall,
-                color = secondaryTextColor
-            )
-        }
+        // r626：头部行抽顶层降寄存器。
+        LedgerHeader(stats, textColor, secondaryTextColor, accentColor)
 
         Spacer(modifier = Modifier.height(10.dp))
 
@@ -1354,5 +1325,48 @@ private fun formatTimestamp(timestamp: Long): String {
             val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
             sdf.format(Date(timestamp))
         }
+    }
+}
+
+/**
+ * r626：「累计整理」卡头部行（标题 + 大数字 + 约占用）从 [CleanupLedgerCard] 抽出降寄存器。
+ */
+@Composable
+private fun LedgerHeader(
+    stats: com.tabula.v3.data.repository.CleanupStatsStore.Stats,
+    textColor: Color,
+    secondaryTextColor: Color,
+    accentColor: Color
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.Bottom
+    ) {
+        Column {
+            Text(
+                text = "累计整理",
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = textColor
+            )
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(
+                    text = "${stats.count}",
+                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                    color = accentColor
+                )
+                Text(
+                    text = " 张",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = secondaryTextColor,
+                    modifier = Modifier.padding(bottom = 3.dp, start = 2.dp)
+                )
+            }
+        }
+        Text(
+            text = "约 ${com.liangqing.photos.ui.formatBytes(stats.bytes)}",
+            style = MaterialTheme.typography.bodySmall,
+            color = secondaryTextColor
+        )
     }
 }
