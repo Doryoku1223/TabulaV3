@@ -1,5 +1,38 @@
 # 两清（LiangQing）交接文档
 
+## ✅ r611（2026-11-18 17:40）：切牌页参数收容，182 → **134**
+
+用户：「请继续」。又一例 r608/r609 的参数收容器：`SwipeableCardStack` 29 个参数、1379 行函数体、33 个 `by remember`。
+
+- 公开签名不动（`DeckScreen` 的调用点不碰），wrapper 只构造 `SwipeableParams`；
+  重的函数体改成 `SwipeableCardStackContent(p: SwipeableParams)`（**134**）。
+- 类插在 `/**` KDoc 之上（不能插在 `@Composable` 和 `fun` 之间，否则注解会挂到类上）。
+- 全 App 自研代码最高：183（`MainActivityKt.TabulaApp`）→ 本轮后仍 183（那是下一头）；
+  `CardStackKt` 内最高的现在是 `DrawModeCardStack` 170。
+
+### 脚本改名第三个坑：行首标签仍会误判
+
+上一轮用「行尾有逗号」当命名实参的辅助判据，但**参数值另起一行**的调用不认识：
+
+```
+modifier = Modifier
+    .fillMaxWidth()
+```
+
+这种行首 `modifier =` 没有行尾逗号 → 被当成赋值改成 `p.modifier =` → 编译报 `'val' cannot be reassigned`。
+**安全的收尸方式**：收容器参数都是 `val`，所以函数内 **任何行首 `p.NAME = ` 必然是误改的标签**，
+直接 `^(\s*)p\.(\w+) = ` → `\1\2 = ` 全量修回（本轮一次修 7 行）。
+
+### 验收
+
+- **GATE 全绿**：`testDebugUnitTest`（1243 / 0 failed / 8 skipped）+ `detekt`（0 findings）+ `lintDebug`。本轮无守卫测试需要改。
+- **模拟器实测（emulator-5554，0.56.09）**：冷启动牌堆正常渲染（左侧卡、分页箭头、NAS 清单扫描行都在）；
+  `FATAL EXCEPTION` = 0。
+- 出货 **457 / 0.56.09-liangqing**，md5 `d1ee3d18c2009d85c602a08e7ad37dc3`，bytes 126,060,058。
+- 未验证：切牌/发牌手势仍无法在模拟器上用 `input swipe` 驱动（同 r608/r609），只验证了渲染与无崩溃。
+
+---
+
 ## ✅ r610（2026-11-18 16:20）：统计卡 186 → **74**、四清单页 185 → **177**
 
 用户：「请继续」。本轮打的是 r609 列的前两名。

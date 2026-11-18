@@ -198,6 +198,58 @@ private fun rememberVideoDisplayAspectRatio(image: ImageFile?, enabled: Boolean)
     }
     return aspect
 }
+/**
+ * r611：SwipeableCardStack 的 29 个参数收容器（同 r608/r609 口径）。
+ *
+ * 公开签名保持不动（DeckScreen 的调用点不碰），重的函数体换成收容器的版本。
+ * 普通 class、不标 @Immutable：参数里有 List/Map，标成稳定会改变重组跳过语义。
+ */
+private class SwipeableParams(
+    val images: List<ImageFile>,
+    val currentIndex: Int,
+    val onIndexChange: (Int) -> Unit,
+    val onRemove: (ImageFile) -> Unit,
+    val onCardClick: ((ImageFile, SourceRect) -> Unit)? = null,
+    val showHdrBadges: Boolean = false,
+    val showMotionBadges: Boolean = false,
+    val showCardMetadata: Boolean = false,
+    val showCardLocation: Boolean = false,
+    val enableSwipeHaptics: Boolean = true,
+    val modifier: Modifier = Modifier,
+    val cardAspectRatio: Float = 3f / 4f,
+    // 卡片样式模式（固定/自适应）
+    val isAdaptiveCardStyle: Boolean = false,
+    // 卡片切换样式（切牌/摸牌）
+    val swipeStyle: SwipeStyle = SwipeStyle.SHUFFLE,
+    // 是否启用下滑归类手势（固定标签点击模式下禁用）
+    val enableDownSwipeClassify: Boolean = true,
+    // 下滑触发弹层回调（LIST_POPUP 模式使用）
+    // 当 enableDownSwipeClassify = false 但此回调非空时，下滑会触发此回调
+    val onDownSwipeTrigger: (() -> Unit)? = null,
+    // 下滑归类相关参数
+    val albums: List<Album> = emptyList(),
+    val onClassifyToAlbum: ((ImageFile, Album) -> Unit)? = null,
+    val onCreateNewAlbum: ((ImageFile) -> Unit)? = null,
+    // 归类模式状态回调
+    val onClassifyModeChange: ((Boolean) -> Unit)? = null,
+    val onSelectedIndexChange: ((Int) -> Unit)? = null,
+    // 标签位置映射（索引 -> 屏幕坐标）
+    val tagPositions: Map<Int, TagPosition> = emptyMap(),
+    // 每行标签数量（用于下滑归类的2D选择）
+    val tagsPerRow: Int = TAGS_PER_ROW,
+    // 标签切换速度（数值越大越灵敏，默认1.0）
+    val tagSwitchSpeed: Float = 1.0f,
+    // 回收站按钮位置（用于上滑删除的Genie动画目标点）
+    val trashButtonBounds: Rect = Rect.Zero,
+    // 滑动起点回调（用于快捷按钮的拇指侧检测）
+    val onSwipeStart: ((xRatio: Float, yRatio: Float) -> Unit)? = null,
+    // 固定标签点击模式：外部触发 Genie 动画的目标索引（非 null 时触发）
+    val fixedTagTriggerIndex: Int? = null,
+    // 固定标签 Genie 动画完成回调
+    val onFixedTagAnimationComplete: (() -> Unit)? = null,
+    val genieController: GenieAnimationController
+)
+
 
 @Composable
 // r519（ComposeModifierReused 审查）：本函数内 modifier 挂在两个**互斥分支**——
@@ -250,40 +302,77 @@ fun SwipeableCardStack(
     onFixedTagAnimationComplete: (() -> Unit)? = null,
     genieController: GenieAnimationController
 ) {
-    if (images.isEmpty()) return
+    SwipeableCardStackContent(
+        SwipeableParams(
+            images,
+            currentIndex,
+            onIndexChange,
+            onRemove,
+            onCardClick,
+            showHdrBadges,
+            showMotionBadges,
+            showCardMetadata,
+            showCardLocation,
+            enableSwipeHaptics,
+            modifier,
+            cardAspectRatio,
+            isAdaptiveCardStyle,
+            swipeStyle,
+            enableDownSwipeClassify,
+            onDownSwipeTrigger,
+            albums,
+            onClassifyToAlbum,
+            onCreateNewAlbum,
+            onClassifyModeChange,
+            onSelectedIndexChange,
+            tagPositions,
+            tagsPerRow,
+            tagSwitchSpeed,
+            trashButtonBounds,
+            onSwipeStart,
+            fixedTagTriggerIndex,
+            onFixedTagAnimationComplete,
+            genieController,
+        )
+    )
+}
+
+@Composable
+private fun SwipeableCardStackContent(p: SwipeableParams) {
+    if (p.images.isEmpty()) return
     
     // 根据切换样式分发到不同的实现
-    if (swipeStyle == SwipeStyle.DRAW) {
+    if (p.swipeStyle == SwipeStyle.DRAW) {
         DrawModeCardStack(
             DrawModeParams(
-                images = images,
-                currentIndex = currentIndex,
-                onIndexChange = onIndexChange,
-                onRemove = onRemove,
-                onCardClick = onCardClick,
-                showHdrBadges = showHdrBadges,
-                showMotionBadges = showMotionBadges,
-                // showCardMetadata / showCardLocation 本函数没透传（r608 前就没传），
+                images = p.images,
+                currentIndex = p.currentIndex,
+                onIndexChange = p.onIndexChange,
+                onRemove = p.onRemove,
+                onCardClick = p.onCardClick,
+                showHdrBadges = p.showHdrBadges,
+                showMotionBadges = p.showMotionBadges,
+                // p.showCardMetadata / p.showCardLocation 本函数没透传（r608 前就没传），
                 // 保持默认 false，不在容器里多写一行。
-                enableSwipeHaptics = enableSwipeHaptics,
-                modifier = modifier,
-                cardAspectRatio = cardAspectRatio,
-                isAdaptiveCardStyle = isAdaptiveCardStyle,
-                enableDownSwipeClassify = enableDownSwipeClassify,
-                onDownSwipeTrigger = onDownSwipeTrigger,
-                albums = albums,
-                onClassifyToAlbum = onClassifyToAlbum,
-                onCreateNewAlbum = onCreateNewAlbum,
-                onClassifyModeChange = onClassifyModeChange,
-                onSelectedIndexChange = onSelectedIndexChange,
-                tagPositions = tagPositions,
-                tagsPerRow = tagsPerRow,
-                tagSwitchSpeed = tagSwitchSpeed,
-                trashButtonBounds = trashButtonBounds,
-                onSwipeStart = onSwipeStart,
-                fixedTagTriggerIndex = fixedTagTriggerIndex,
-                onFixedTagAnimationComplete = onFixedTagAnimationComplete,
-                genieController = genieController
+                enableSwipeHaptics = p.enableSwipeHaptics,
+                modifier = p.modifier,
+                cardAspectRatio = p.cardAspectRatio,
+                isAdaptiveCardStyle = p.isAdaptiveCardStyle,
+                enableDownSwipeClassify = p.enableDownSwipeClassify,
+                onDownSwipeTrigger = p.onDownSwipeTrigger,
+                albums = p.albums,
+                onClassifyToAlbum = p.onClassifyToAlbum,
+                onCreateNewAlbum = p.onCreateNewAlbum,
+                onClassifyModeChange = p.onClassifyModeChange,
+                onSelectedIndexChange = p.onSelectedIndexChange,
+                tagPositions = p.tagPositions,
+                tagsPerRow = p.tagsPerRow,
+                tagSwitchSpeed = p.tagSwitchSpeed,
+                trashButtonBounds = p.trashButtonBounds,
+                onSwipeStart = p.onSwipeStart,
+                fixedTagTriggerIndex = p.fixedTagTriggerIndex,
+                onFixedTagAnimationComplete = p.onFixedTagAnimationComplete,
+                genieController = p.genieController
             )
         )
         return
@@ -311,12 +400,12 @@ fun SwipeableCardStack(
     val classifyExitThresholdPx = screenHeightPx * 0.03f  // 退出归类模式的阈值
     
     // 2D 标签选择参数（支持斜向滑动选择任意标签）
-    // 切换距离受 tagSwitchSpeed 影响：速度越大，距离越小，切换越灵敏
+    // 切换距离受 p.tagSwitchSpeed 影响：速度越大，距离越小，切换越灵敏
     val baseDistanceX = with(density) { 16.dp.toPx() }
     val baseDistanceY = with(density) { 20.dp.toPx() }
-    val tagSwitchDistanceXPx = baseDistanceX / tagSwitchSpeed.coerceIn(0.5f, 2.0f)
-    val tagSwitchDistanceYPx = baseDistanceY / tagSwitchSpeed.coerceIn(0.5f, 2.0f)
-    val totalTags = albums.size + 1  // 总标签数（+1 是新建按钮）
+    val tagSwitchDistanceXPx = baseDistanceX / p.tagSwitchSpeed.coerceIn(0.5f, 2.0f)
+    val tagSwitchDistanceYPx = baseDistanceY / p.tagSwitchSpeed.coerceIn(0.5f, 2.0f)
+    val totalTags = p.albums.size + 1  // 总标签数（+1 是新建按钮）
 
     // 动画时长（优化：增加时长让动画更丝滑）
     val shuffleAnimDuration = 180  // 从 120ms 增加到 180ms，更平滑的卡片切换
@@ -351,7 +440,7 @@ fun SwipeableCardStack(
     var classifyStartY by remember { mutableFloatStateOf(0f) }  // 进入归类模式时的Y位置（用于2D选择）
     var lastSelectedIndex by remember { mutableIntStateOf(-1) }  // 上次选中的索引，用于触发振动
     var lastSelectionChangeAt by remember { mutableLongStateOf(0L) }  // 记录上次切换标签的时间
-    val latestTagPositions by rememberUpdatedState(tagPositions)
+    val latestTagPositions by rememberUpdatedState(p.tagPositions)
     
     // 性能优化：缓存 2D 选择的计算参数，避免每帧重复计算
     var lastCalculatedIndex by remember { mutableIntStateOf(-1) }  // 缓存上次计算的索引
@@ -403,12 +492,12 @@ fun SwipeableCardStack(
     // 优化：减少预加载范围（从 3 降到 1），减少内存压力
     val preloadingManager = remember { PreloadingManager(context, preloadRange = 1) }
     
-    LaunchedEffect(currentIndex, images) {
+    LaunchedEffect(p.currentIndex, p.images) {
         // 预加载当前索引周围的图片
         // 优化：使用更小的尺寸（720x960）以匹配优化后的 ImageCard
         preloadingManager.preloadAround(
-            images = images,
-            currentIndex = currentIndex,
+            images = p.images,
+            currentIndex = p.currentIndex,
             cardSize = IntSize(720, 960)  // 从 1080x1440 降到 720x960
         )
     }
@@ -427,9 +516,9 @@ fun SwipeableCardStack(
     var containerBounds by remember { mutableStateOf(Rect.Zero) }
 
     // 获取三张卡的数据（不使用取模，避免首尾卡片重复显示）
-    val currentImage = images.getOrNull(currentIndex)
-    val nextImage = images.getOrNull(currentIndex + 1)
-    val prevImage = images.getOrNull(currentIndex - 1)
+    val currentImage = p.images.getOrNull(p.currentIndex)
+    val nextImage = p.images.getOrNull(p.currentIndex + 1)
+    val prevImage = p.images.getOrNull(p.currentIndex - 1)
 
     /**
      * 只有顶牌会播。以 currentImage.id 为 remember key = 换牌即自动停，
@@ -439,19 +528,19 @@ fun SwipeableCardStack(
     var videoPlaying by remember(currentImage?.id) { mutableStateOf(false) }
 
     // 检查边界
-    val hasNext = currentIndex < images.lastIndex
-    val hasPrev = currentIndex > 0
+    val hasNext = p.currentIndex < p.images.lastIndex
+    val hasPrev = p.currentIndex > 0
     
     // 计算实际卡片比例（自适应模式下根据当前图片比例计算，三层卡片统一使用）
     // 视频单独补显示宽高：MediaStore 的宽高对部分视频是 0、且不含旋转信息，直接用会让
     // 竖拍视频拿到横屏比例，观感就是"视频永远是固定比例"。牌堆一次只显一张，逐个补元数据的代价可以接受。
-    val videoDisplayAspectRatio = rememberVideoDisplayAspectRatio(currentImage, isAdaptiveCardStyle)
-    val actualCardAspectRatio = remember(currentImage?.id, isAdaptiveCardStyle, videoDisplayAspectRatio) {
+    val videoDisplayAspectRatio = rememberVideoDisplayAspectRatio(currentImage, p.isAdaptiveCardStyle)
+    val actualCardAspectRatio = remember(currentImage?.id, p.isAdaptiveCardStyle, videoDisplayAspectRatio) {
         when {
-            !isAdaptiveCardStyle || currentImage == null -> cardAspectRatio
+            !p.isAdaptiveCardStyle || currentImage == null -> p.cardAspectRatio
             videoDisplayAspectRatio != null -> calculateCardAspectRatio(videoDisplayAspectRatio, true)
             currentImage.hasDimensionInfo -> calculateCardAspectRatio(currentImage.aspectRatio, true)
-            else -> cardAspectRatio
+            else -> p.cardAspectRatio
         }
     }
 
@@ -484,14 +573,14 @@ fun SwipeableCardStack(
         // 重置归类模式
         // 默认选中第一个相册（索引1，因为索引0是新建按钮）
         isClassifyMode = false
-        selectedAlbumIndex = if (albums.isNotEmpty()) 1 else 0
+        selectedAlbumIndex = if (p.albums.isNotEmpty()) 1 else 0
         lastSelectionChangeAt = SystemClock.uptimeMillis()
         classifyStartX = 0f
         classifyStartY = 0f
         lastSelectedIndex = -1
         lastCalculatedIndex = -1  // 重置缓存的计算索引
         lastIndexUpdateTime = 0L  // 重置节流时间
-        onClassifyModeChange?.invoke(false)
+        p.onClassifyModeChange?.invoke(false)
         
         // 先取消正在进行的预加载任务，再清理 bitmap
         preloadGenieJob?.cancel()
@@ -670,7 +759,7 @@ fun SwipeableCardStack(
         // 防止快速连续滑动时重复触发动画
         if (isTransitioning) {
             debugCardStackLog(
-                "shuffleBlocked idx=$currentIndex direction=$direction pending=$pendingIndexChange"
+                "shuffleBlocked idx=${p.currentIndex} direction=$direction pending=$pendingIndexChange"
             )
             return
         }
@@ -679,7 +768,7 @@ fun SwipeableCardStack(
 
         try {
             // 检查是否滑到最后一张
-            val isLastCard = direction > 0 && currentIndex >= images.lastIndex
+            val isLastCard = direction > 0 && p.currentIndex >= p.images.lastIndex
 
             if (isLastCard) {
                 // 滑动到完成页面：使用平滑的淡出效果，无需显示斜着的卡片
@@ -711,7 +800,7 @@ fun SwipeableCardStack(
                 kotlinx.coroutines.delay(100)
 
                 // 通知进入完成页面
-                onIndexChange(currentIndex + 1)
+                p.onIndexChange(p.currentIndex + 1)
 
                 // 重置状态
                 dragOffsetX.snapTo(0f)
@@ -734,13 +823,13 @@ fun SwipeableCardStack(
 
                 // 计算新索引
                 val newIndex = when {
-                    direction > 0 -> currentIndex + 1
-                    direction < 0 && hasPrev -> currentIndex - 1
-                    else -> currentIndex
+                    direction > 0 -> p.currentIndex + 1
+                    direction < 0 && hasPrev -> p.currentIndex - 1
+                    else -> p.currentIndex
                 }
 
-                if (newIndex != currentIndex) {
-                    onIndexChange(newIndex)
+                if (newIndex != p.currentIndex) {
+                    p.onIndexChange(newIndex)
                 }
 
                 dragOffsetX.snapTo(0f)
@@ -769,7 +858,7 @@ fun SwipeableCardStack(
         
         try {
             // 触发震动反馈
-            if (enableSwipeHaptics && playHaptic) {
+            if (p.enableSwipeHaptics && playHaptic) {
                 HapticFeedback.heavyTap(context)
             }
             
@@ -783,7 +872,7 @@ fun SwipeableCardStack(
             } else {
                 Offset.Zero
             }
-            val target = computeTrashTargetInRoot(trashButtonBounds, fallbackTarget)
+            val target = computeTrashTargetInRoot(p.trashButtonBounds, fallbackTarget)
             val targetCenterX = target.x
             val targetCenterY = target.y
             
@@ -830,7 +919,7 @@ fun SwipeableCardStack(
                 dragAlpha.snapTo(0f)
                 
                 // 启动Genie网格变形动画（向上吸入，下宽上窄）
-                genieController.startAnimation(
+                p.genieController.startAnimation(
                     bitmap = bitmap,
                     sourceBounds = relativeSourceBounds,
                     targetX = targetCenterX,
@@ -840,7 +929,7 @@ fun SwipeableCardStack(
                     durationMs = genieAnimDuration,
                     onComplete = {
                         // 执行删除回调
-                        onRemove(currentImg)
+                        p.onRemove(currentImg)
                     }
                 )
             } else {
@@ -857,7 +946,7 @@ fun SwipeableCardStack(
                 scope.launch { dragAlpha.animateTo(0f, tween(animDuration, easing = easeInOut)) }
                 
                 kotlinx.coroutines.delay(animDuration.toLong())
-                onRemove(currentImg)
+                p.onRemove(currentImg)
             }
         } finally {
             // 确保状态正确重置
@@ -928,7 +1017,7 @@ fun SwipeableCardStack(
      * 
      * 索引说明：
      * - 索引0：新建图集按钮
-     * - 索引1+：对应 albums[index - 1]
+     * - 索引1+：对应 p.albums[index - 1]
      * 
      * 使用 try-finally 确保状态正确重置
      * 
@@ -944,11 +1033,11 @@ fun SwipeableCardStack(
             
             // 获取目标相册（索引0是新建按钮，索引1+是相册）
             val isCreateNew = targetIndex == 0
-            val targetAlbum = if (!isCreateNew && targetIndex > 0 && targetIndex <= albums.size) {
-                albums[targetIndex - 1]
+            val targetAlbum = if (!isCreateNew && targetIndex > 0 && targetIndex <= p.albums.size) {
+                p.albums[targetIndex - 1]
             } else null
             // 触发震动反馈
-            if (enableSwipeHaptics) {
+            if (p.enableSwipeHaptics) {
                 HapticFeedback.heavyTap(context)
             }
 
@@ -1023,7 +1112,7 @@ fun SwipeableCardStack(
                 dragAlpha.snapTo(0f)
                 
                 // 启动Genie网格变形动画
-                genieController.startAnimation(
+                p.genieController.startAnimation(
                     bitmap = bitmap,
                     sourceBounds = relativeSourceBounds,
                     targetX = targetCenterX,
@@ -1033,9 +1122,9 @@ fun SwipeableCardStack(
                     onComplete = {
                         // 执行归类回调
                         if (!isCreateNew && targetAlbum != null) {
-                            onClassifyToAlbum?.invoke(currentImg, targetAlbum)
+                            p.onClassifyToAlbum?.invoke(currentImg, targetAlbum)
                         } else {
-                            onCreateNewAlbum?.invoke(currentImg)
+                            p.onCreateNewAlbum?.invoke(currentImg)
                         }
                     }
                 )
@@ -1052,9 +1141,9 @@ fun SwipeableCardStack(
                 kotlinx.coroutines.delay(genieAnimDuration.toLong())
                 
                 if (!isCreateNew && targetAlbum != null) {
-                    onClassifyToAlbum?.invoke(currentImg, targetAlbum)
+                    p.onClassifyToAlbum?.invoke(currentImg, targetAlbum)
                 } else {
-                    onCreateNewAlbum?.invoke(currentImg)
+                    p.onCreateNewAlbum?.invoke(currentImg)
                 }
             }
         } finally {
@@ -1071,12 +1160,12 @@ fun SwipeableCardStack(
             lastSelectionChangeAt = SystemClock.uptimeMillis()
             classifyStartX = 0f
             lastSelectedIndex = -1
-            onClassifyModeChange?.invoke(false)
+            p.onClassifyModeChange?.invoke(false)
         }
     }
 
     Box(
-        modifier = modifier
+        modifier = p.modifier
             .fillMaxWidth()
             .padding(horizontal = 24.dp, vertical = 16.dp)
             .onGloballyPositioned { coordinates ->
@@ -1088,7 +1177,7 @@ fun SwipeableCardStack(
         // 只有当有前一张图片时才显示，少量图片时不显示 Placeholder 避免视觉混乱
         if (prevImage != null && hasPrev) {
             key(prevImage.id) {
-                val badgeInfo1 = rememberImageBadges(prevImage, showHdrBadges, showMotionBadges)
+                val badgeInfo1 = rememberImageBadges(prevImage, p.showHdrBadges, p.showMotionBadges)
                 ImageCard(
                     imageFile = prevImage,
                     modifier = Modifier
@@ -1108,7 +1197,7 @@ fun SwipeableCardStack(
                     isLive = badgeInfo1.isLive
                 )
             }
-        } else if (images.size >= 3) {
+        } else if (p.images.size >= 3) {
             // 只有当图片数量 >= 3 时才显示 Placeholder，营造堆叠效果
             ImageCardPlaceholder(
                 modifier = Modifier
@@ -1131,7 +1220,7 @@ fun SwipeableCardStack(
         // 只有当有下一张图片时才显示，少量图片时不显示 Placeholder
         if (nextImage != null && hasNext) {
             key(nextImage.id) {
-                val badgeInfo2 = rememberImageBadges(nextImage, showHdrBadges, showMotionBadges)
+                val badgeInfo2 = rememberImageBadges(nextImage, p.showHdrBadges, p.showMotionBadges)
                 ImageCard(
                     imageFile = nextImage,
                     modifier = Modifier
@@ -1151,7 +1240,7 @@ fun SwipeableCardStack(
                     isLive = badgeInfo2.isLive
                 )
             }
-        } else if (images.size >= 3) {
+        } else if (p.images.size >= 3) {
             // 只有当图片数量 >= 3 时才显示 Placeholder
             ImageCardPlaceholder(
                 modifier = Modifier
@@ -1175,7 +1264,7 @@ fun SwipeableCardStack(
             key(currentImage.id) {
                 val velocityTracker = remember { VelocityTracker() }
 
-                val badgeInfo3 = rememberImageBadges(currentImage, showHdrBadges, showMotionBadges)
+                val badgeInfo3 = rememberImageBadges(currentImage, p.showHdrBadges, p.showMotionBadges)
                 ImageCard(
                     imageFile = currentImage,
                     modifier = Modifier
@@ -1194,11 +1283,11 @@ fun SwipeableCardStack(
                             scaleX = dragScale.value
                             scaleY = dragScale.value
                         }
-                        .pointerInput(currentIndex) {
+                        .pointerInput(p.currentIndex) {
                             detectTapGestures(
                                 onTap = {
                                     // 只有没有发生拖动时才触发点击
-                                    if (!hasDragged && onCardClick != null) {
+                                    if (!hasDragged && p.onCardClick != null) {
                                         val sourceRect = SourceRect(
                                             x = topCardBounds.left,
                                             y = topCardBounds.top,
@@ -1206,12 +1295,12 @@ fun SwipeableCardStack(
                                             height = topCardBounds.height,
                                             cornerRadius = 16f
                                         )
-                                        onCardClick(currentImage, sourceRect)
+                                        p.onCardClick(currentImage, sourceRect)
                                     }
                                 }
                             )
                         }
-                        .pointerInput(currentIndex, albums) {
+                        .pointerInput(p.currentIndex, p.albums) {
                             detectDragGestures(
                                 onDragStart = { startOffset ->
                                     isDragging = true
@@ -1232,12 +1321,12 @@ fun SwipeableCardStack(
                                     com.tabula.v3.data.repository.ImageFeatureDetector.setFastMode(true)
                                     
                                     // 采集滑动起点（用于拇指侧检测）
-                                    onSwipeStart?.invoke(
+                                    p.onSwipeStart?.invoke(
                                         startOffset.x / size.width.toFloat(),
                                         startOffset.y / size.height.toFloat()
                                     )
                                     debugCardStackLog(
-                                        "dragStart shuffle idx=$currentIndex img=${currentImage.id} " +
+                                        "dragStart shuffle idx=${p.currentIndex} img=${currentImage.id} " +
                                             "trans=$isTransitioning locked=$lockedDirection hasPrev=$hasPrev hasNext=$hasNext"
                                     )
                                 },
@@ -1272,7 +1361,7 @@ fun SwipeableCardStack(
                                                 lockedDirection = SwipeDirection.UP
                                             } else if (totalDy > totalDx * verticalRatio && 
                                                        dragOffsetY.value + dragAmount.y > 0 && 
-                                                       (enableDownSwipeClassify || onDownSwipeTrigger != null)) {
+                                                       (p.enableDownSwipeClassify || p.onDownSwipeTrigger != null)) {
                                                 // 明显向下滑动，且启用下滑功能
                                                 lockedDirection = SwipeDirection.DOWN
                                             } else if (totalDx > totalDy * 0.58f) {
@@ -1296,7 +1385,7 @@ fun SwipeableCardStack(
                                                 }
                                                 
                                                 // 达到删除阈值时触发振动
-                                                if (enableSwipeHaptics &&
+                                                if (p.enableSwipeHaptics &&
                                                     !deleteThresholdHapticTriggered &&
                                                     -newY > deleteThresholdPx
                                                 ) {
@@ -1305,7 +1394,7 @@ fun SwipeableCardStack(
                                                 }
                                                 
                                                 // 取消删除时触发振动（向下滑动回到阈值以下）
-                                                if (enableSwipeHaptics &&
+                                                if (p.enableSwipeHaptics &&
                                                     deleteThresholdHapticTriggered &&
                                                     -newY <= deleteThresholdPx
                                                 ) {
@@ -1320,15 +1409,15 @@ fun SwipeableCardStack(
                                                 dragOffsetX.snapTo(dragOffsetX.value + dragAmount.x * 0.7f)
                                                 
                                                 // LIST_POPUP 模式：下滑触发弹层
-                                                if (onDownSwipeTrigger != null && !enableDownSwipeClassify) {
+                                                if (p.onDownSwipeTrigger != null && !p.enableDownSwipeClassify) {
                                                     // 达到阈值时触发弹层并重置卡片
                                                     if (newY > classifyThresholdPx && !classifyThresholdHapticTriggered) {
                                                         classifyThresholdHapticTriggered = true
-                                                        if (enableSwipeHaptics) {
+                                                        if (p.enableSwipeHaptics) {
                                                             HapticFeedback.mediumTap(context)
                                                         }
                                                         // 触发弹层
-                                                        onDownSwipeTrigger.invoke()
+                                                        p.onDownSwipeTrigger.invoke()
                                                         // 重置卡片位置（不重置 classifyThresholdHapticTriggered，避免持续触发振动）
                                                         scope.launch {
                                                             lockedDirection = SwipeDirection.NONE
@@ -1348,7 +1437,7 @@ fun SwipeableCardStack(
                                                 }
                                                 
                                                 // 进入归类模式（第一阈值）
-                                                // 注意：不在这里触发 onSelectedIndexChange，由下面的 2D 选择逻辑统一处理
+                                                // 注意：不在这里触发 p.onSelectedIndexChange，由下面的 2D 选择逻辑统一处理
                                                 // 避免快速滑动时连续触发两次回调导致卡顿
                                                 val justEnteredClassifyMode = newY > classifyThresholdPx && !isClassifyMode
                                                 if (justEnteredClassifyMode) {
@@ -1357,7 +1446,7 @@ fun SwipeableCardStack(
                                                     classifyStartX = dragOffsetX.value  // 记录进入归类模式时的X位置
                                                     classifyStartY = newY               // 记录进入归类模式时的Y位置
                                                     // 默认选中第一个相册（索引1），因为索引0是新建按钮
-                                                    val defaultIndex = if (albums.isNotEmpty()) 1 else 0
+                                                    val defaultIndex = if (p.albums.isNotEmpty()) 1 else 0
                                                     selectedAlbumIndex = defaultIndex
                                                     lastSelectionChangeAt = SystemClock.uptimeMillis()
                                                     lastSelectedIndex = defaultIndex
@@ -1366,8 +1455,8 @@ fun SwipeableCardStack(
                                                     // 只触发归类模式变化，不触发索引变化
                                                     // 索引变化由下面的 2D 选择逻辑统一处理
                                                     scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                                                        onClassifyModeChange?.invoke(true)
-                                                        if (enableSwipeHaptics) {
+                                                        p.onClassifyModeChange?.invoke(true)
+                                                        if (p.enableSwipeHaptics) {
                                                             HapticFeedback.mediumTap(context)
                                                         }
                                                     }
@@ -1384,8 +1473,8 @@ fun SwipeableCardStack(
                                                     
                                                     // 异步触发外部回调和振动（使用节流的振动）
                                                     scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                                                        onClassifyModeChange?.invoke(false)
-                                                        if (enableSwipeHaptics) {
+                                                        p.onClassifyModeChange?.invoke(false)
+                                                        if (p.enableSwipeHaptics) {
                                                             HapticFeedback.lightTap(context, throttle = true)
                                                         }
                                                     }
@@ -1415,15 +1504,15 @@ fun SwipeableCardStack(
                                                         val rowOffset = (relativeY / tagSwitchDistanceYPx).toInt()
                                                         
                                                         // 默认起始位置：第一个相册（索引1）
-                                                        val defaultIndex = if (albums.isNotEmpty()) 1 else 0
-                                                        val startRow = defaultIndex / tagsPerRow
-                                                        val startCol = defaultIndex % tagsPerRow
+                                                        val defaultIndex = if (p.albums.isNotEmpty()) 1 else 0
+                                                        val startRow = defaultIndex / p.tagsPerRow
+                                                        val startCol = defaultIndex % p.tagsPerRow
                                                         
                                                         // 计算新的行列并限制范围
-                                                        val totalRows = (totalTags + tagsPerRow - 1) / tagsPerRow
-                                                        val newCol = (startCol + colOffset).coerceIn(0, tagsPerRow - 1)
+                                                        val totalRows = (totalTags + p.tagsPerRow - 1) / p.tagsPerRow
+                                                        val newCol = (startCol + colOffset).coerceIn(0, p.tagsPerRow - 1)
                                                         val newRow = (startRow + rowOffset).coerceIn(0, totalRows - 1)
-                                                        val newIndex = (newRow * tagsPerRow + newCol).coerceIn(0, totalTags - 1)
+                                                        val newIndex = (newRow * p.tagsPerRow + newCol).coerceIn(0, totalTags - 1)
                                                         
                                                         // 只有索引真正变化时才更新状态
                                                         if (newIndex != lastCalculatedIndex || justEnteredClassifyMode) {
@@ -1432,7 +1521,7 @@ fun SwipeableCardStack(
                                                             
                                                             // 检查是否需要更新外部状态
                                                             if (newIndex != selectedAlbumIndex || justEnteredClassifyMode) {
-                                                                val shouldVibrate = enableSwipeHaptics && 
+                                                                val shouldVibrate = p.enableSwipeHaptics && 
                                                                     newIndex != lastSelectedIndex && 
                                                                     !justEnteredClassifyMode
                                                                 selectedAlbumIndex = newIndex
@@ -1441,7 +1530,7 @@ fun SwipeableCardStack(
                                                                 
                                                                 // 异步触发外部回调和振动（使用节流的振动）
                                                                 scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                                                                    onSelectedIndexChange?.invoke(newIndex)
+                                                                    p.onSelectedIndexChange?.invoke(newIndex)
                                                                     if (shouldVibrate) {
                                                                         HapticFeedback.lightTap(context, throttle = true)
                                                                     }
@@ -1459,7 +1548,7 @@ fun SwipeableCardStack(
                                                 val newX = dragOffsetX.value + dragAmount.x
                                                 dragOffsetX.snapTo(newX)
                                                 dragOffsetY.snapTo(dragOffsetY.value + dragAmount.y * 0.2f)
-                                                if (enableSwipeHaptics &&
+                                                if (p.enableSwipeHaptics &&
                                                     !swipeThresholdHapticTriggered &&
                                                     abs(newX) > swipeThresholdPx
                                                 ) {
@@ -1499,7 +1588,7 @@ fun SwipeableCardStack(
                                     val velocityY = if (abs(customVelocityY) > abs(trackerVelocity.y)) customVelocityY else trackerVelocity.y
 
                                     debugCardStackLog(
-                                        "dragEnd shuffle idx=$currentIndex locked=$lockedDirection " +
+                                        "dragEnd shuffle idx=${p.currentIndex} locked=$lockedDirection " +
                                             "dx=${dragOffsetX.value} dy=${dragOffsetY.value} " +
                                             "vX=$velocityX vY=$velocityY trans=$isTransitioning classify=$isClassifyMode"
                                     )
@@ -1540,7 +1629,7 @@ fun SwipeableCardStack(
                                                     // 向前滑(direction > 0)始终允许，即使超出边界（进入完成页）
                                                     // 向后滑(direction < 0)需要有上一张
                                                     if (direction > 0 || (direction < 0 && hasPrev)) {
-                                                        if (enableSwipeHaptics && !swipeThresholdHapticTriggered) {
+                                                        if (p.enableSwipeHaptics && !swipeThresholdHapticTriggered) {
                                                             HapticFeedback.mediumTap(context)
                                                         }
                                                         executeShuffleAnimation(direction)
@@ -1564,7 +1653,7 @@ fun SwipeableCardStack(
                                                     absVelocityX > absVelocityY && absOffsetX > absOffsetY) {
                                                     val direction = if (dragOffsetX.value > 0) -1 else 1
                                                     if (direction > 0 || (direction < 0 && hasPrev)) {
-                                                        if (enableSwipeHaptics && !swipeThresholdHapticTriggered) {
+                                                        if (p.enableSwipeHaptics && !swipeThresholdHapticTriggered) {
                                                             HapticFeedback.mediumTap(context)
                                                         }
                                                         executeShuffleAnimation(direction)
@@ -1584,7 +1673,7 @@ fun SwipeableCardStack(
                                     isDragging = false
                                     hasDragged = false
                                     debugCardStackLog(
-                                        "dragCancel shuffle idx=$currentIndex locked=$lockedDirection " +
+                                        "dragCancel shuffle idx=${p.currentIndex} locked=$lockedDirection " +
                                             "dx=${dragOffsetX.value} dy=${dragOffsetY.value} trans=$isTransitioning"
                                     )
                                     scope.launch { resetDragState() }
@@ -1596,7 +1685,7 @@ fun SwipeableCardStack(
                     badges = badgeInfo3.textBadges,
                     isLive = badgeInfo3.isLive,
                     metadataLines = rememberCardMetadataLines(
-                        currentImage, showCardMetadata, showCardLocation
+                        currentImage, p.showCardMetadata, p.showCardLocation
                     ),
                     videoPlaying = videoPlaying,
                     onTogglePlay = if (currentImage.isVideo) {
@@ -1607,8 +1696,8 @@ fun SwipeableCardStack(
         }
         
         // ========== 固定标签点击模式：外部触发 Genie 动画 ==========
-        LaunchedEffect(fixedTagTriggerIndex) {
-            if (fixedTagTriggerIndex != null && !genieController.isAnimating) {
+        LaunchedEffect(p.fixedTagTriggerIndex) {
+            if (p.fixedTagTriggerIndex != null && !p.genieController.isAnimating) {
                 // 预加载 bitmap（如果还没有）
                 if (preloadedBitmap == null) {
                     preloadBitmapForGenie()
@@ -1620,9 +1709,9 @@ fun SwipeableCardStack(
                     }
                 }
                 // 执行 Genie 动画
-                executeGenieAnimation(fixedTagTriggerIndex)
+                executeGenieAnimation(p.fixedTagTriggerIndex)
                 // 通知外部动画完成
-                onFixedTagAnimationComplete?.invoke()
+                p.onFixedTagAnimationComplete?.invoke()
             }
         }
         
