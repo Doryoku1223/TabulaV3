@@ -9,7 +9,7 @@
 
 - **白天 dex 作业单（r632 整理，docs-only，470 保持）——≥165 剩 7 项（`lq_dex_audit.py --min 165` 实测）**：
   1. `TabulaApp 177`——**唯一非 lambda 最高点，需整段专注时间（1953 行 App 根）**：作业单口径=先收页面入口 lambda（几十个页面 content lambda），再谈容器。**启动条件：白天/用户可快速验收时做，自动化 20 分钟轮不启动**（手术中途被打断风险）。
-  2. `DraggableAlbumsGridInternal 171`——参数容器（照 r612 范式）。
+  2. `DraggableAlbumsGridInternal 171`——参数容器（照 r612 范式）。**r634 复核：509 行体/~250 处引用，量级超深夜安全线——与 TabulaApp 同批留白天整段做，自动化轮不启动**。
   3. `DrawModeCardStack 170` + `executeRecallAnimation 170`——r608 地板，还能抽子块（两刀）。
   4. `SettingsScreen 170`——r603 已从 235 收过，剩余多为装饰性局部值，收益已不高。
   5. C 表别碰：`AlbumEditDialog$lambda$6 178` / `StatisticsScreen$lambda$17$1$0$0 176`（编译器 lambda）。
