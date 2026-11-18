@@ -32,7 +32,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.DragHandle
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Refresh
@@ -89,6 +88,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import com.tabula.v3.ui.components.rememberReduceMotion
 import com.tabula.v3.ui.theme.LqColor
+import com.tabula.v3.ui.components.LqTopBar
 
 /**
  * 图集标签管理页面
@@ -187,36 +187,15 @@ fun AlbumTagManagementScreen(
             .then(lqScreenBackground(com.tabula.v3.ui.theme.LocalIsDarkTheme.current, backgroundColor))
             .statusBarsPadding()
     ) {
-        // ========== 顶部栏 ==========
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-        ) {
-            IconButton(
-                onClick = {
-                    HapticFeedback.lightTap(context)
-                    onNavigateBack()
-                },
-                modifier = Modifier.align(Alignment.CenterStart)
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = "返回",
-                    tint = textColor,
-                    modifier = Modifier.size(24.dp)
-                )
+        // ========== 顶部栏（r601：统一 LqTopBar —— 56dp / 左右 12dp / 标题居中） ==========
+        LqTopBar(
+            title = "图集标签管理",
+            textColor = textColor,
+            onBack = {
+                HapticFeedback.lightTap(context)
+                onNavigateBack()
             }
-            Text(
-                text = "图集标签管理",
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontSize = LqFont.Title
-                ),
-                color = textColor,
-                modifier = Modifier.align(Alignment.Center)
-            )
-        }
+        )
 
         // ========== 内容区域（使用 LazyColumn 实现懒加载，大幅提升首屏性能）==========
         LazyColumn(

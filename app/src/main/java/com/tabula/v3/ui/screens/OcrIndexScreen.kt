@@ -2,7 +2,6 @@ package com.tabula.v3.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,11 +15,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -48,6 +44,8 @@ import com.tabula.v3.ui.components.GlassCardDivider
 import com.tabula.v3.ui.components.JustifiedNoteText
 import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
+import com.tabula.v3.ui.components.LqTopBar
+import com.tabula.v3.ui.util.HapticFeedback
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -127,32 +125,15 @@ fun OcrIndexScreen(
             .navigationBarsPadding()
     ) {
         // 顶部栏
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-        ) {
-            IconButton(
-                onClick = onNavigateBack,
-                modifier = Modifier.align(Alignment.CenterStart)
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = "返回",
-                    tint = textColor,
-                    modifier = Modifier.size(24.dp)
-                )
+        // ========== 顶部栏（r601：统一 LqTopBar —— 56dp / 左右 12dp / 标题居中） ==========
+        LqTopBar(
+            title = "本地索引",
+            textColor = textColor,
+            onBack = {
+                HapticFeedback.lightTap(context)
+                onNavigateBack()
             }
-            Text(
-                text = "本地索引",
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontSize = LqFont.Title
-                ),
-                color = textColor,
-                modifier = Modifier.align(Alignment.Center)
-            )
-        }
+        )
 
         Column(
             modifier = Modifier

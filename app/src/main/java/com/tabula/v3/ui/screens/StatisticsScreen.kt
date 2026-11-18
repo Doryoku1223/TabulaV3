@@ -36,7 +36,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.TrendingDown
 import androidx.compose.material.icons.automirrored.outlined.TrendingUp
 import androidx.compose.material.icons.outlined.Archive
@@ -48,7 +47,6 @@ import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -96,6 +94,7 @@ import java.util.Date
 import java.util.Locale
 import com.tabula.v3.ui.components.rememberReduceMotion
 import com.tabula.v3.ui.theme.LqColor
+import com.tabula.v3.ui.components.LqTopBar
 
 /**
  * 综合统计页面
@@ -216,36 +215,15 @@ fun StatisticsScreen(
             .then(lqScreenBackground(com.tabula.v3.ui.theme.LocalIsDarkTheme.current, backgroundColor))
             .statusBarsPadding()
     ) {
-        // ========== 顶部栏 ==========
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-        ) {
-            IconButton(
-                onClick = {
-                    HapticFeedback.lightTap(context)
-                    onBack()
-                },
-                modifier = Modifier.align(Alignment.CenterStart)
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = "返回",
-                    tint = textColor
-                )
+        // ========== 顶部栏（r601：统一 LqTopBar —— 56dp / 左右 12dp / 标题居中） ==========
+        LqTopBar(
+            title = "存储统计",
+            textColor = textColor,
+            onBack = {
+                HapticFeedback.lightTap(context)
+                onBack()
             }
-            
-            Text(
-                text = "存储统计",
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontSize = LqFont.Title
-                ),
-                color = textColor,
-                modifier = Modifier.align(Alignment.Center)
-            )
-        }
+        )
 
         LazyColumn(
             modifier = Modifier
@@ -259,7 +237,7 @@ fun StatisticsScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .glassCardSurface(com.tabula.v3.ui.theme.LocalIsDarkTheme.current, 16.dp)
+                        .glassCardSurface(com.tabula.v3.ui.theme.LocalIsDarkTheme.current, 20.dp)
                         .padding(28.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -424,26 +402,13 @@ fun StatisticsScreen(
             // ========== 图集存储列表标题 ==========
             if (scanResult.albumStorageList.isNotEmpty() && !isScanning) {
                 item {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 4.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "相册占用详情",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = FontWeight.SemiBold
-                            ),
-                            color = textColor
-                        )
-                        Text(
-                            text = "${scanResult.albumStorageList.size} 个相册",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = secondaryTextColor
-                        )
-                    }
+                    // r601：改用设置页同款 SectionHeader（13sp / 常规 / 0.55），
+                    // 原来这里自写 16sp SemiBold，与设置主页、本地索引的分区标题不是一套。
+                    SectionHeader(
+                        title = "相册占用详情",
+                        textColor = textColor,
+                        trailingText = "${scanResult.albumStorageList.size} 个相册"
+                    )
                 }
                 
                 // ========== 图集存储列表 ==========
@@ -451,7 +416,7 @@ fun StatisticsScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .glassCardSurface(com.tabula.v3.ui.theme.LocalIsDarkTheme.current, 12.dp)
+                            .glassCardSurface(com.tabula.v3.ui.theme.LocalIsDarkTheme.current, 20.dp)
                     ) {
                         scanResult.albumStorageList.forEachIndexed { index, album ->
                             AlbumStorageRow(
@@ -696,7 +661,7 @@ private fun StorageOpportunityCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .glassCardSurface(com.tabula.v3.ui.theme.LocalIsDarkTheme.current, 12.dp)
+            .glassCardSurface(com.tabula.v3.ui.theme.LocalIsDarkTheme.current, 20.dp)
             .padding(16.dp)
     ) {
         // 标题行：左「可释放空间」+ 估算 chip；右弱化说明，与大数字同基线。
@@ -792,7 +757,7 @@ private fun CleanupLedgerCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .glassCardSurface(isDarkTheme, 12.dp)
+            .glassCardSurface(isDarkTheme, 20.dp)
             .padding(16.dp)
     ) {
         Row(
@@ -1094,7 +1059,7 @@ private fun StorageInfoItem(
 ) {
     Column(
         modifier = modifier
-            .glassCardSurface(com.tabula.v3.ui.theme.LocalIsDarkTheme.current, 12.dp)
+            .glassCardSurface(com.tabula.v3.ui.theme.LocalIsDarkTheme.current, 16.dp)
             .padding(16.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {

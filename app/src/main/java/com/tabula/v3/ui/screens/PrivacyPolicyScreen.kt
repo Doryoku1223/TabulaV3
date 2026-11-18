@@ -14,9 +14,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.util.HapticFeedback
+import com.tabula.v3.ui.components.LqTopBar
 
 /**
  * 隐私政策页面
@@ -52,19 +50,15 @@ fun PrivacyPolicyScreen(
             .statusBarsPadding()
     ) {
         // 顶部导航栏
-        IconButton(
-            onClick = {
+        // r601：统一 LqTopBar（原来只有一枚孤立返回键，标题在正文里当大标题）
+        LqTopBar(
+            title = "隐私政策",
+            textColor = textColor,
+            onBack = {
                 HapticFeedback.lightTap(context)
                 onNavigateBack()
-            },
-            modifier = Modifier.padding(start = 8.dp, top = 8.dp)
-        ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                contentDescription = "返回",
-                tint = textColor
-            )
-        }
+            }
+        )
         
         Column(
             modifier = Modifier
@@ -73,13 +67,6 @@ fun PrivacyPolicyScreen(
                 .padding(horizontal = 24.dp)
         ) {
             // 标题
-            Text(
-                text = "隐私政策",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                color = textColor,
-                modifier = Modifier.padding(bottom = 8.dp)
-            )
             
             Text(
                 text = "最后更新日期：2026年2月",

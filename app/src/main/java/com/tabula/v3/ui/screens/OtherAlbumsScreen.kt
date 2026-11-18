@@ -20,11 +20,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -48,6 +46,7 @@ import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.util.HapticFeedback
 import com.tabula.v3.ui.theme.LqColor
+import com.tabula.v3.ui.components.LqTopBar
 
 /**
  * "其他图集"页面
@@ -88,39 +87,18 @@ fun OtherAlbumsScreen(
             .then(lqScreenBackground(com.tabula.v3.ui.theme.LocalIsDarkTheme.current, backgroundColor))
             .statusBarsPadding()
     ) {
-        // ========== 顶部栏 ==========
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 4.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = {
+        // r601：统一 LqTopBar（双行标题：主标题 + 「N 个图集 · M 张照片」）
+        LqTopBar(
+            title = "其他图集",
+            textColor = textColor,
+            onBack = {
                 HapticFeedback.lightTap(context)
                 onNavigateBack()
-            }) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = "返回",
-                    tint = textColor,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
+            },
+            subtitle = "${sortedAlbums.size} 个图集 · ${sortedAlbums.sumOf { it.imageCount }} 张照片",
+            secondaryTextColor = secondaryTextColor
+        )
 
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "其他图集",
-                    color = textColor,
-                    fontSize = LqFont.Title,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "${sortedAlbums.size} 个图集 · ${sortedAlbums.sumOf { it.imageCount }} 张照片",
-                    color = secondaryTextColor,
-                    fontSize = LqFont.Caption
-                )
-            }
-        }
 
         // ========== 说明 ==========
         Text(

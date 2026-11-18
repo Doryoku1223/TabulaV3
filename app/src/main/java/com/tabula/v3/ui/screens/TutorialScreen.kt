@@ -32,7 +32,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Collections
@@ -43,7 +42,6 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -69,6 +67,7 @@ import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.theme.TabulaColors
 import com.tabula.v3.ui.util.HapticFeedback
 import com.tabula.v3.ui.theme.LqColor
+import com.tabula.v3.ui.components.LqTopBar
 
 /**
  * 使用教程屏幕 - 包含各个界面和功能的使用教程
@@ -123,39 +122,15 @@ fun TutorialScreen(
             .then(lqScreenBackground(com.tabula.v3.ui.theme.LocalIsDarkTheme.current, backgroundColor))
             .statusBarsPadding()
     ) {
-        // ========== 顶部标题栏 ==========
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-        ) {
-            // 返回按钮
-            IconButton(
-                onClick = {
-                    HapticFeedback.lightTap(context)
-                    onNavigateBack()
-                },
-                modifier = Modifier.align(Alignment.CenterStart)
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = "返回",
-                    tint = textColor,
-                    modifier = Modifier.size(24.dp)
-                )
+        // ========== 顶部标题栏（r601：统一 LqTopBar —— 56dp / 左右 12dp / 标题居中） ==========
+        LqTopBar(
+            title = "使用教程",
+            textColor = textColor,
+            onBack = {
+                HapticFeedback.lightTap(context)
+                onNavigateBack()
             }
-            
-            // 标题
-            Text(
-                text = "使用教程",
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontSize = LqFont.Title
-                ),
-                color = textColor,
-                modifier = Modifier.align(Alignment.Center)
-            )
-        }
+        )
         
         // ========== 页面指示器 ==========
         Row(

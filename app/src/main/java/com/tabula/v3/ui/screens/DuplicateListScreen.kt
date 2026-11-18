@@ -29,10 +29,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -91,6 +88,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import com.tabula.v3.ui.theme.LqColor
 import com.tabula.v3.ui.theme.LqRadius
+import com.tabula.v3.ui.components.LqTopBar
 
 /**
  * r244：重复/相似清单改「上下双窗 + 共享缩放」。
@@ -324,35 +322,26 @@ fun DuplicateListScreen(
                 .fillMaxSize()
                 .statusBarsPadding()
         ) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .background(colors.topBar)
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
-            ) {
-                IconButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterStart)) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                        contentDescription = "返回",
-                        tint = colors.textColor
-                    )
+            // r601：统一 LqTopBar（56dp / 左右 12dp / 标题居中；右侧「N 对」走 trailing 槽）
+            LqTopBar(
+                title = "重复照片清理",
+                textColor = colors.textColor,
+                onBack = onBack,
+                containerColor = colors.topBar,
+                secondaryTextColor = colors.secondaryText,
+                trailing = if (groups != null) {
+                    {
+                        Text(
+                            text = "${pairs.size} 对",
+                            color = colors.secondaryText,
+                            fontSize = LqFont.Caption,
+                            modifier = Modifier.padding(end = 4.dp)
+                        )
+                    }
+                } else {
+                    null
                 }
-                Text(
-                    text = "重复照片清理",
-                    color = colors.textColor,
-                    fontSize = LqFont.Title,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.align(Alignment.Center)
-                )
-                if (groups != null) {
-                    Text(
-                        text = "${pairs.size} 对",
-                        color = colors.secondaryText,
-                        fontSize = LqFont.Caption,
-                        modifier = Modifier.align(Alignment.CenterEnd)
-                    )
-                }
-            }
+            )
 
             // r573c：补算横幅+结果行抽顶层（寄存器降压，块内不持状态）
             HashBackfillBanners(
@@ -859,41 +848,31 @@ private fun HandledRecordsDialog(
                 .background(colors.pageBg)
                 .statusBarsPadding()
         ) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .background(colors.topBar)
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = onDismiss) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                        contentDescription = "返回",
-                        tint = colors.textColor
-                    )
+            // r601：统一 LqTopBar（右侧「全部重置」走 trailing 槽，标题仍居中）
+            LqTopBar(
+                title = "已处理记录",
+                textColor = colors.textColor,
+                onBack = onDismiss,
+                containerColor = colors.topBar,
+                secondaryTextColor = colors.secondaryText,
+                trailing = if (records.isNotEmpty()) {
+                    {
+                        Text(
+                            text = "全部重置",
+                            color = accentColor,
+                            fontSize = LqFont.Caption,
+                            modifier = Modifier
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) { confirmReset = true }
+                                .padding(horizontal = 10.dp)
+                        )
+                    }
+                } else {
+                    null
                 }
-                Text(
-                    text = "已处理记录",
-                    color = colors.textColor,
-                    fontSize = LqFont.Title,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f)
-                )
-                if (records.isNotEmpty()) {
-                    Text(
-                        text = "全部重置",
-                        color = accentColor,
-                        fontSize = LqFont.Caption,
-                        modifier = Modifier
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null
-                            ) { confirmReset = true }
-                            .padding(horizontal = 10.dp)
-                    )
-                }
-            }
+            )
 
             if (records.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

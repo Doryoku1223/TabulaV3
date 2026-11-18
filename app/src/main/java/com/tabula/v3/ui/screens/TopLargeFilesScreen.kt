@@ -15,9 +15,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,6 +37,7 @@ import com.tabula.v3.data.repository.StorageStatsManager
 import com.tabula.v3.ui.theme.LqColor
 import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
+import com.tabula.v3.ui.components.LqTopBar
 
 /**
  * r598（对标 LibrePhotos storage hotspots）：**最大 20 张照片**浏览页。
@@ -76,28 +74,12 @@ fun TopLargeFilesScreen(
             .background(backgroundColor)
             .statusBarsPadding()
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(52.dp)
-                .padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = onNavigateBack) {
-                Icon(
-                    Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = "返回",
-                    tint = textColor
-                )
-            }
-            Text(
-                text = "最大 20 张照片",
-                color = textColor,
-                fontSize = LqFont.Title,
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier.padding(start = 4.dp)
-            )
-        }
+        // r601：统一 LqTopBar（原 52dp + 左对齐，比其它页矮 4dp）
+        LqTopBar(
+            title = "最大 20 张照片",
+            textColor = textColor,
+            onBack = onNavigateBack
+        )
 
         Text(
             text = "按文件大小降序 · 不含视频。看一眼哪些照片最占地方，清理走查重页或相册页。",

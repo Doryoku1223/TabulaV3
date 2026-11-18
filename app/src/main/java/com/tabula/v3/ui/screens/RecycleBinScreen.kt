@@ -55,7 +55,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import android.widget.Toast
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.filled.PlayArrow
@@ -141,6 +140,8 @@ import com.tabula.v3.ui.util.rememberImageFeatures
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.tabula.v3.ui.theme.LqColor
+import com.tabula.v3.ui.components.LqTopBar
+import com.tabula.v3.ui.components.LqTopBarTitleAlignment
 
 /**
  * 回收站屏幕 - 增强版 (重设计选中样式与弹窗)
@@ -686,7 +687,7 @@ private fun RecycleListRow(
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(cardColor)
             .itemDragReceiverString(dragSelectState, image.key)
             .combinedClickable(
@@ -1080,50 +1081,27 @@ private fun RecycleBinTopBar(
     totalSizeBytes: Long = 0L,
     onClearAll: () -> Unit
 ) {
-    // 与设置 / 整理范围 / 相册页同一套顶栏几何：56dp 行高、8dp 横向内边距、20sp 左对齐标题。
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(56.dp)
-            .padding(horizontal = 8.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        // 把返回按钮和标题放在一起，使其对齐
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = "返回",
-                    tint = textColor
-                )
-            }
-            // r306（用户报障「顶部小字的左右页边距不统一」）：这里原本多一个 8dp Spacer，
-            // 让「回收站 / 6 项待处理」落在 8+48+8 = 64dp，而 NAS 清单页 / 相册页是 8+48 = 56dp。
-            // 删掉后三页标题与小字回到同一条竖线（实测 61.1dp → 53.5dp，差的就是这 8dp）。
-            Column {
-                Text(
-                    text = "回收站",
-                    color = textColor,
-                    fontSize = LqFont.Title,
-                    fontWeight = FontWeight.Bold
-                )
-                if (itemCount > 0) {
-                    // r537（①回收站占用提醒）：软删文件仍在盘上占空间——把占用亮出来，
-                    // 用户判断「要不要清空」时不必猜。GB/MB 用 Locale.US 固定小数点。
-                    val sizeText = if (totalSizeBytes >= 1_000_000_000L)
-                        "%.1f GB".format(java.util.Locale.US, totalSizeBytes / 1e9)
-                    else "%.0f MB".format(java.util.Locale.US, totalSizeBytes / 1e6)
-                    Text(
-                        text = "$itemCount 项待处理 · 约 $sizeText",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = secondaryTextColor
-                    )
-                }
-            }
-        }
+    // r601：统一 LqTopBar（56dp / 左右 12dp）。这一页右侧常驻三件套（宫格切换 / ⋮ / 清空），
+    // 标题居中会与它们撞车，所以这一处用 START 左对齐 —— 高度与内边距仍和其它二级页一致。
+    val subtitleText = if (itemCount > 0) {
+        // r537（①回收站占用提醒）：软删文件仍在盘上占空间——把占用亮出来，
+        // 用户判断「要不要清空」时不必猜。GB/MB 用 Locale.US 固定小数点。
+        val sizeText = if (totalSizeBytes >= 1_000_000_000L)
+            "%.1f GB".format(java.util.Locale.US, totalSizeBytes / 1e9)
+        else "%.0f MB".format(java.util.Locale.US, totalSizeBytes / 1e6)
+        "$itemCount 项待处理 · 约 $sizeText"
+    } else {
+        null
+    }
 
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    LqTopBar(
+        title = "回收站",
+        textColor = textColor,
+        onBack = onBack,
+        subtitle = subtitleText,
+        secondaryTextColor = secondaryTextColor,
+        titleAlignment = LqTopBarTitleAlignment.START,
+        trailing = {
             // r295b：宫格/列表切换，复用全 App 唯一的 ViewModeToggle 单图标构件（34dp，不占地方）。
             ViewModeToggle(viewMode, textColor) { onViewModeChange(it) }
 
@@ -1224,7 +1202,7 @@ private fun RecycleBinTopBar(
                 }
             }
         }
-    }
+    )
 }
 
 

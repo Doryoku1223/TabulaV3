@@ -34,7 +34,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.Analytics
 import androidx.compose.material.icons.outlined.Block
@@ -160,6 +159,7 @@ import com.tabula.v3.ui.util.HapticFeedback
 import androidx.compose.ui.graphics.Brush
 import kotlin.math.roundToInt
 import com.tabula.v3.ui.theme.LqColor
+import com.tabula.v3.ui.components.LqTopBar
 
 /**
  * 设置屏幕 - 极简主义设计风格
@@ -335,29 +335,12 @@ fun SettingsScreen(
         ) {
             // ========== 顶部标题栏 ==========
             // 与回收站 / 整理范围 / 相册页同一套：56dp 行高、返回箭头 + 左对齐标题。
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp)
-                    .padding(horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = onNavigateBack) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                        contentDescription = "返回",
-                        tint = textColor,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-                Text(
-                    text = "设置",
-                    color = textColor,
-                    fontSize = LqFont.Title,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f)
-                )
-            }
+            // r601：统一 LqTopBar —— 56dp / 左右 12dp / 标题居中
+            LqTopBar(
+                title = "设置",
+                textColor = textColor,
+                onBack = onNavigateBack
+            )
 
             // ========== 内容滚动区 ==========
             // 使用外部传入的滚动状态（如果有），否则使用本地状态
@@ -1191,35 +1174,15 @@ fun VibrationSoundScreen(
         val context = LocalContext.current
         val isDarkTheme = LocalIsDarkTheme.current
         // 顶部栏
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-        ) {
-            IconButton(
-                onClick = {
-                    HapticFeedback.lightTap(context)
-                    onNavigateBack()
-                },
-                modifier = Modifier.align(Alignment.CenterStart)
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = "返回",
-                    tint = textColor,
-                    modifier = Modifier.size(24.dp)
-                )
+        // r601：统一 LqTopBar —— 56dp / 左右 12dp / 标题居中
+        LqTopBar(
+            title = "振动与声音",
+            textColor = textColor,
+            onBack = {
+                HapticFeedback.lightTap(context)
+                onNavigateBack()
             }
-            Text(
-                text = "振动与声音",
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontSize = LqFont.Title
-                ),
-                color = textColor,
-                modifier = Modifier.align(Alignment.Center)
-            )
-        }
+        )
 
         // 使用 rememberSaveable 保存滚动位置
         val scrollState = rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) }
@@ -1397,35 +1360,15 @@ fun DisplaySettingsScreen(
             .statusBarsPadding()
     ) {
         // 顶部栏
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-        ) {
-            IconButton(
-                onClick = {
-                    HapticFeedback.lightTap(context)
-                    onNavigateBack()
-                },
-                modifier = Modifier.align(Alignment.CenterStart)
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = "返回",
-                    tint = textColor,
-                    modifier = Modifier.size(24.dp)
-                )
+        // r601：统一 LqTopBar —— 56dp / 左右 12dp / 标题居中
+        LqTopBar(
+            title = "显示设置",
+            textColor = textColor,
+            onBack = {
+                HapticFeedback.lightTap(context)
+                onNavigateBack()
             }
-            Text(
-                text = "显示设置",
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontSize = LqFont.Title
-                ),
-                color = textColor,
-                modifier = Modifier.align(Alignment.Center)
-            )
-        }
+        )
 
         // 使用 rememberSaveable 保存滚动位置
         val scrollState = rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) }
@@ -1766,34 +1709,15 @@ fun TagOrganizeScreen(
             .settingsScreenBackground(isDarkTheme, backgroundColor)
             .statusBarsPadding()
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp)
-                .padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(
-                onClick = {
-                    HapticFeedback.lightTap(context)
-                    onNavigateBack()
-                }
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = "返回",
-                    tint = textColor,
-                    modifier = Modifier.size(24.dp)
-                )
+        // r601：统一 LqTopBar —— 56dp / 左右 12dp / 标题居中
+        LqTopBar(
+            title = "标签收纳",
+            textColor = textColor,
+            onBack = {
+                HapticFeedback.lightTap(context)
+                onNavigateBack()
             }
-            Text(
-                text = "标签收纳",
-                color = textColor,
-                fontSize = LqFont.Title,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1f)
-            )
-        }
+        )
 
         Column(
             modifier = Modifier
@@ -2308,35 +2232,15 @@ fun ReminderSettingsScreen(
             .statusBarsPadding()
     ) {
         // 顶部栏
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-        ) {
-            IconButton(
-                onClick = {
-                    HapticFeedback.lightTap(context)
-                    onNavigateBack()
-                },
-                modifier = Modifier.align(Alignment.CenterStart)
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = "返回",
-                    tint = textColor,
-                    modifier = Modifier.size(24.dp)
-                )
+        // r601：统一 LqTopBar —— 56dp / 左右 12dp / 标题居中
+        LqTopBar(
+            title = "提醒设置",
+            textColor = textColor,
+            onBack = {
+                HapticFeedback.lightTap(context)
+                onNavigateBack()
             }
-            Text(
-                text = "提醒设置",
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontSize = LqFont.Title
-                ),
-                color = textColor,
-                modifier = Modifier.align(Alignment.Center)
-            )
-        }
+        )
 
         // 使用 rememberSaveable 保存滚动位置
         val scrollState = rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) }
@@ -2588,22 +2492,6 @@ private fun SettingsSearchField(
     }
 }
 
-@Suppress("ComposeModifierMissing") // r529：页面级根/对称组件，调用方不传 modifier（导航直调），签名不动消报
-@Composable
-fun SectionHeader(title: String, textColor: Color) {
-    // r595（用户要求 iOS 27 风格）：分区标题按 iOS 分组列表口径 —— 13sp、常规字重、次要色，
-    // 左缩 4dp（与卡片左缘只差一点，视觉上贴住自己那一组）。原来 15sp 粗体、缩进 12dp，
-    // 读起来像第二个小标题，把整页切得太碎。
-    Text(
-        text = title,
-        style = MaterialTheme.typography.titleSmall.copy(
-            fontWeight = FontWeight.Normal,
-            fontSize = LqFont.Caption
-        ),
-        color = textColor.copy(alpha = 0.55f),
-        modifier = Modifier.padding(start = 4.dp, bottom = 7.dp)
-    )
-}
 
 /**
  * 设置分组容器。**结构保持「每组一块」不变**（r433 用户明确：不要连续玻璃面、不改布局）。
