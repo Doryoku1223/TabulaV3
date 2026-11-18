@@ -1,18 +1,19 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r615 交接快照 · 2026-11-19 00:4x）
+## 🚨 换手第一屏（r616 交接快照 · 2026-11-19 00:5x）
 
-> 本段是**当前唯一权威起点**。下面 r603–r614 各轮段是细节；再往下那个「换手第一屏（r602）」及其 §0.2/§8 表格**已过时，只当历史**。
+> 本段是**当前唯一权威起点**。下面 r603–r615 各轮段是细节；再往下那个「换手第一屏（r602）」及其 §0.2/§8 表格**已过时，只当历史**。
 > 引用任何数字前当场重量（解 APK → dexdump，见 0.5-A）。
 
 ### 0、一句话现状
 
-- **HEAD = r615（`git log -1` 自取，`c0323d9`）**，工作区干净；版本 **461 / 0.56.13-liangqing**。
-- 最新包 `两清-r615-dex三刀-0.56.13.apk`（md5 `9268dfbe1a58ce6649b9cb332dd14299`，126,076,622 bytes），**已装 emulator-5554（启动正常）；真机（小米 13）未装**。
-- **r615 = dex 作业单三刀完成：「自研最高 <180」目标达成**——①DuplicateListScreen 14 状态收 `DuplicateListLocalState`（179→**161**）②PickerYearLayer 16 参收 `PickerYearLayerParams`（180→**160**）③CalendarDayGrid 11 参收 `CalendarDayGridParams`（179→**158**）。**新自研最高 = 178**，唯一余下的是 C 表「别碰」的 `AlbumEditDialog$lambda$6`（编译器 lambda），可动方法最高 177（CollectionScreen / TabulaApp）。**§0.1-A 表整体作废，下轮复量重排**。
-- r614 的 8 条报障修复全在 461 里（见 r614 快照行）；**晨检**：真机装 461 验①筛选胶囊秒开②浅色连接板块③缩略图回滚秒出；模拟器输入管线 00:3x 后全面失灵（滚动/点击全吞），三个重构页（查重页/月份下钻）未目视——纯参数重排零行为变化、编译器验证全部调用点，风险低，晨检扫一眼即可。
-- GATE：单测全绿、detekt 0、lintDebug 新增 0（42 error 全在 baseline）、dex 红线 PASS。
-- **dex 复量**：`python tools/lq_dex_audit.py --min 150`；**复量前必须 assembleDebug**（compileDebugKotlin 不产 dex，r615 踩过一次假读数）。
+- **HEAD = r616（`git log -1` 自取，`9c5504b`）**，工作区干净；版本 **462 / 0.56.14-liangqing**。
+- 最新包 `两清-r616-自动核对计费闸-0.56.14.apk`，**已装 emulator-5554；真机（小米 13）未装**。
+- **用户 9 条报障至此全部关闭**：①-⑧ r614 修复（在 461+），**⑨ 本轮（r616）审查收官**——NAS 同步核心链路逐项过检全部健康：withClient 取消放行（r527）/ SyncExecutor ensureActive（r524）/ cleanBacklog 取消 NonCancellable 回执+applyPartialClean（幽灵条目防线）/ Worker 取消原样抛+终态失败留痕（r267/r268）/ WebDAV 15s 连接+120s 读超时+`invokeOnCancellation` 接 `Call.cancel()`（r274）/ NasStaleEntries 宁可漏清红线（r487）。**唯一修复=启动自动核对补非计费网络闸**（r614 引入的自动清理在流量下也会打几百个 PROPFIND——补 `isActiveNetworkMetered` 闸，与后台扫描 requireUnmetered 同语义；计费网络跳过、手动入口不变）。
+- **dex：自研最高 178（r615 达成 <180 目标）**；A 表作废，下轮如继续压 dex 从 CollectionScreen 177 / TabulaApp 177 / TopBar 176 收。
+- **GitHub 对标（r616）**：Fossify Gallery **没有查重清理功能**（discussion #347 只有用户请求），两清查重主干领先开源同类——无需引入新依赖。
+- **晨检**：真机装 462 一次性验收——①27k 图集筛选胶囊秒开（r614 根因修复）②浅色 NAS 连接板块+密码眼睛③缩略图滑远回滚秒出（r614 磁盘缓存）④启动自动清失效（WiFi 下）⑤查重页/月份下钻扫一眼（r615 三刀重构页）。
+- GATE：单测全绿、detekt 0、lint 新增 0、dex 红线 PASS；**复量前必须 assembleDebug**（r615 教训）。
 
 ### 0.1、dex 现状（r612 包实测，**方法级**，255 是硬红线）
 
@@ -79,6 +80,7 @@ r612 实测：18 个 dex、**22913 个自研方法**，其中 **≥150 的有 34
 
 | 轮 | 干了什么 | dex 变化 | 版本 |
 |---|---|---|---|
+| r616 | **报障⑨收官**：NAS 同步链路全面审查（withClient/executor/cleanBacklog 取消链/Worker/超时全过检），唯一修复=启动自动核对补 `isActiveNetworkMetered` 非计费闸；对标确认 Fossify 无查重功能、两清领先 | dex 不变（最高 178） | 462 |
 | r615 | **dex 三刀**：①DuplicateListScreen 14 状态→`DuplicateListLocalState`（新文件，`ZoomViewState` private→internal）②PickerYearLayer 16 参→`PickerYearLayerParams`（照 r612 wrapper 范式）③CalendarDayGrid 11 参→`CalendarDayGridParams` | **179→161 / 180→160 / 179→158，自研最高 180→178**（余下唯一 ≥178=C 表 lambda） | 461 |
 | r614 | **用户报障九连修**：①筛选胶囊卡死=r609 模板错误 `${p.images}.size`（每次重组 toString 整个相册，ANR 元凶，两处）②新增 `NasThumbDiskCache`（cacheDir/nas_thumbs，64MB LRU，`loadImageThumbnail`/`loadVideoFrame` 入口内落盘）③启动自动清失效（`restoreCachedBacklog` 后每进程一次，`autoPruneAttempted` 闸）④PreviewCard 加积压口径解释行（传 `backlog`）⑤重复报告 take(20) → 限高 360dp 滚动全量⑥删「扫描最近 30 张定位」⑦删「抽样检测实况」⑧连接板块显式取色（浅色液态玻璃 `outline=0x40FFFFFF` 隐形根因）+密码显隐 | 最高仍 **180**（AlbumViewScreenKt 类 175） | 460 |
 | r603 | `SettingsScreen` 54 参数收成 3 个容器 | 235 → 170 | 449 |
