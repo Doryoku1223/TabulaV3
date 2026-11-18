@@ -7,6 +7,7 @@
 
 ### 0、一句话现状
 
+- **侦察轮（r627，docs-only 零代码，469 保持）——AlbumContentViewBody 171 裁剪方案备好**：`groupPeriod/viewMode/gridColumns/sort` 四个 `by remember` 是 r605 容器化时的「初始值来自外部」遗留（r615 已证明解法：初值进构造参）——白天刀=AlbumLocalState 加 4 字段+4 构造参、体内 33 处引用换 local.xxx（grep 已点数：groupPeriod 16/viewMode 17）。预计 171→~160s。
 - **dex 刀（r626）**：CleanupLedgerCard 头部行抽 `LedgerHeader`（**166→出 160 榜**，≥160 项 19→18；commit `0c94c98`，469/0.56.21 已出货+装机）。**TabulaApp 177 评估结论：1953 行 App 根（几十个状态变量+全部页面路由），深夜不动——留白天用户在场时单独一轮做（作业单口径：先收页面入口 lambda，再谈容器）**。
 - **dex 刀（r625）**：GalleryTopBar 多选模式顶部栏整块抽顶层 `GallerySelectionBar`（selection 组 6 值出父作用域）——**173→出 150 榜，≥150 项 32→31**（commit `186f349`，468/0.56.20 已出货+装机）。⚠️ commit message 有笔误（写成 r621+2~r625），内容正确。
 - **对标轮（r624，docs-only 零代码，467 保持）——LibrePhotos/PhotoPrism 调研收官（对标任务 d 全部完成：Fossify ✓ / immich ✓ / LibrePhotos+PhotoPrism ✓）**：
