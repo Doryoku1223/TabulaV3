@@ -1,27 +1,27 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r611 交接快照 · 2026-11-18 17:5x）
+## 🚨 换手第一屏（r612 交接快照 · 2026-11-18 19:3x）
 
-> 本段是**当前唯一权威起点**。下面 r603–r611 各轮段是细节；再往下那个「换手第一屏（r602）」及其 §0.2/§8 表格**已过时，只当历史**。
+> 本段是**当前唯一权威起点**。下面 r603–r612 各轮段是细节；再往下那个「换手第一屏（r602）」及其 §0.2/§8 表格**已过时，只当历史**。
 > 引用任何数字前当场重量（解 APK → dexdump，见 0.5-A）。
 
 ### 0、一句话现状
 
-- **HEAD = `b2daae6`（r611）**，工作区干净；版本 **457 / 0.56.09-liangqing**。
-- 最新包 `两清-r611-切牌页参数收容-0.56.09.apk`（md5 `d1ee3d18c2009d85c602a08e7ad37dc3`，126,060,058 bytes），**已装 emulator-5554**。
+- **HEAD = r612（`git log -1` 自取）**，工作区干净；版本 **458 / 0.56.10-liangqing**。
+- 最新包 `两清-r612-年月面板参数收容-0.56.10.apk`（md5 `4b39fe6e7f81662e567234d39e27e594`，126,060,058 bytes），**已装 emulator-5554**。
 - **真机不在线**（本次会话 `adb devices` 只有 emulator-5554）⇒ r607–r611 五个包（453–457）全部只在模拟器装过，真机验收挂账。
 - GATE 基线：单测 **1243 / 0 failed / 8 skipped**、`detekt` **0 findings**、`lintDebug` 通过。
 
-### 0.1、dex 现状（r611 实测，255 是硬红线）
+### 0.1、dex 现状（r612 实测，255 是硬红线）
 
 **全 App 自研代码最高 = 183（`MainActivityKt.TabulaApp`）**；库代码里最高是 material3 `TonalPalette` 189（非自研，不计）。
 
 | 方法 | 当前 | 备注 |
 |---|---|---|
 | `MainActivityKt.TabulaApp` | **183** | App 根 composable，所有页面入口都挂在这；**风险最高，别随手动** |
-| `MonthDrilldownPickerKt.YearMonthPanel` | 181 | 14 参数 / 139 行 / 0 个 `by remember` |
+| ~~`MonthDrilldownPickerKt.YearMonthPanel`~~ | 181 → **154** | r612 已收（参数容器） |
+| `MonthDrilldownPickerKt.PickerYearLayer` | 180 | 14 参数级；r612 之后它成了第二高（`MonthDrilldownPicker.kt` 内下一个自然目标） |
 | `DuplicateListScreenKt.DuplicateListScreen` | 179 | 5 参数 / 381 行 / **15 个 `by remember`**（状态容器最好拆） |
-| `MonthDrilldownPickerKt.PickerYearLayer` | 179 | |
 | `MonthDrilldownPickerKt.CalendarDayGrid` | 179 | |
 | `AlbumDialogsKt.AlbumEditDialog$lambda$6` | 178 | lambda，收益低、别碰 |
 | `CollectionScreenKt.CollectionScreen` | 177 | r610 已收过一轮 |
@@ -29,7 +29,7 @@
 | `DeckScreenKt`（`DeckContent` / `DeckScreenContent`） | 162 / 134 | r609 已收 |
 | `RecycleBinScreenKt` | 151 | |
 
-### 0.2、已干过（r603–r611，全部已出货 + 已 commit）
+### 0.2、已干过（r603–r612，全部已出货 + 已 commit）
 
 | 轮 | 干了什么 | dex 变化 | 版本 |
 |---|---|---|---|
@@ -42,6 +42,7 @@
 | r609 | `DeckScreen` → `DeckScreenContent(p)`；`AlbumContentView` → `AlbumContentViewBody(p)` | 194 → 162；189 → 171 | 455 |
 | r610 | 统计卡标题行抽 `StorageOpportunityHeader` + 删 3 条死参数；`CollectionScreen` → `CollectionLocalState` | 186 → **74**；185 → 177 | 456 |
 | r611 | `SwipeableCardStack` 29 参数 → `SwipeableParams` | 182 → **134** | 457 |
+| r612 | `YearMonthPanel` 14 参数 → `YearMonthPanelParams`（简单一刀） | 181 → **154** | 458 |
 
 ### 0.3、未完成 / 挂起（按客观程度排序）
 
@@ -56,7 +57,7 @@
 
 **P1（先做）真机 + 手势验收**：装 457 到真机 → 卡片页真手势滑动（默认「流转模式」）→ 设置→显示设置→切换样式→「轻掠模式」→ 发牌/收牌/下滑分类；顺带浅色下看提醒设置页与统计卡。这一步不做完，就不能给 r608/r609/r611 写「已修复」。
 
-**P2 继续压 dex（预计 179–181 → 150 上下）**
+**P2 继续压 dex（预计 179–180 → 150 上下；r612 已随手把 `YearMonthPanel` 181 → 154 收掉）**
 - `DuplicateListScreen` 179：5 参数、381 行、**15 个 `by remember`** ⇒ 直接照 r610 的 `CollectionLocalState` 做状态容器，收益最大、风险最低。
 - `MonthDrilldownPicker.kt` 三个（`YearMonthPanel` 181 / `PickerYearLayer` 179 / `CalendarDayGrid` 179）：都是 14 参数级、状态极少 ⇒ 参数容器或抽子块，一轮可以一起做。
 
@@ -73,6 +74,9 @@
 4. 收容器一律用**普通 `class`**，不用 `data class`、**不标 `@Immutable`**：参数里有 List/Map，标成稳定会改变 Compose 的跳过语义；身份相等＝永远重组，与改造前一致。
 5. 状态容器用 `@Stable class` + 字段 `by mutableStateOf`，**单独成文件**（detekt `MatchingDeclarationName`），初值由 `remember { XxxLocalState(...) }` 传入。
 6. 量法：解压 APK 的 `classes*.dex` → `%ANDROID_HOME%/build-tools/*/dexdump.exe -d` 全量 dump → 按 `Class descriptor` / `name` / `registers` **顺序扫**（不能跨行正则）。`tools/lq_ship.py` 只打印最高**类**名，不指点到哪个方法。
+7. 正则守卫要写 `(?!\s*=(?!=))` 而不是 `(?!\s*=)`：`x == y` 也会被后面的 `=` 拦住，漏改后只有编译器报 `Unresolved reference`（r612 踩过）。
+8. 被收容函数的 `@Composable` 上方已有 KDoc 时，插 class 要**同时处理注解归属**，否则报 `annotation is not applicable to target 'class'`；wrapper 丢了 `@Composable` 则间接调用会报错。
+9. 改名脚本改完先做「只读体检」：用 `(?<![.\w$])name` 再扫一遍新函数体，把「后面不是 `=` 的」全部打出来人工过一遍（r612 要求扫出 0 条才许往下走）。
 
 **B. 批量改名脚本的 5 个坑（本次最贵教训）**
 1. 字符串模板 `"$name"` 会被 lookbehind `(?<![.\w$])` 跳过 → 先用 `\$\{?name\b` 改成 `${p.name}`。
@@ -94,6 +98,7 @@
 3. 控制台 GBK：打印中文/符号要 `encode('gbk','ignore')`。
 4. `adb shell uiautomator dump` 对 Compose 页面**不可靠**（常返回旧/底层窗口的树）——**以 `screencap` 截图为准**。
 5. 模拟器上 `adb shell input swipe` **驱动不了牌堆手势**（会落到图库缩略图，直接打开系统看图器）；手势只能真机或手点。
+- **「整理范围」页的导航捷径**（1080×2400 模拟器）：卡片页顶栏**第二个图标**直接进「整理范围」，坐标约 `643 228`，比走相册多选快得多（r612 才发现）；进去后「时间」tab 约 `634 374`；月份网格 y≈`1138`，10月 x≈136 / 11月 x≈490；**空月（显示 `—`）点了没反应**，要验选中效果就点有张数的月。
 6. `run-as ... sh -c "cd ... && cat > file"` 的引号会被 adb shell 吃掉；可靠做法：`adb push` 到 `/data/local/tmp` → `run-as com.liangqing.photos cp /data/local/tmp/x /data/data/com.liangqing.photos/shared_prefs/y`（搞完记得把原文件拷回）。
 7. 出货：先抬 `app/build.gradle.kts` 的 versionCode/versionName，再 `python tools/lq_ship.py --name "两清-rNNN-描述-x.y.z.apk"`（名字里的 x.y.z 必须等于包内 versionName，不符会**拒绝出货**）。
 8. GATE：`./gradlew --offline testDebugUnitTest :app:detekt :app:lintDebug`，>5 分钟一定用 `BACKGROUND` 跑并读日志（SYNC 会被 5 分钟上限截断）。
@@ -108,6 +113,31 @@
 2. 读 `.workbuddy/skills/liangqing-dev/SKILL.md`（真规矩在那里）+ 本文本段。
 3. `python tools/lq_env.py check --device emulator-5554`（FATAL 应为 0）。
 4. 先做 0.4-P1（真机 + 手势验收），再谈继续压 dex。
+
+---
+
+## ✅ r612（2026-11-18 19:2x）：年月面板 14 参数收容器，181 → **154**（简单一轮）
+
+用户：「再弄一轮简单的」。挑的是全表里最干净的一刀：`YearMonthPanel` —— 14 个参数、139 行函数体、
+**0 个 `by remember`**、`private`、全仓只有 1 个调用点。
+
+- 新增 `YearMonthPanelParams`（普通 `class`，不标 `@Immutable`）；原签名保留做薄 wrapper，
+  重函数体改名为 `YearMonthPanelContent(p)` ⇒ **154**。调用点一行没动。
+- 同时验证：`MonthDrilldownPicker.kt` 里 `PickerYearLayer` 现在是 **180**（r612 之前记的是 179），
+  即 `TabulaApp` 183 之后的第二高。
+- 本轮两个新坑（已写进 0.5-A 第 7、8、9 条）：
+  1. 守卫写成 `(?!\s*=)` 会漏掉 `expandedMonth == m`（被 `=` 拦住）→ 必须 `(?!\s*=(?!=))`；
+  2. class 被插到 KDoc 与 `@Composable` 之间 → 报 `annotation is not applicable to target 'class'`。
+
+### 验收
+
+- **GATE 全绿**：`testDebugUnitTest`（1243 / 0 failed / 8 skipped）+ `detekt`（0 findings）+ `lintDebug`。
+- **模拟器实测（emulator-5554，0.56.10）**：卡片页顶栏第二个图标 →「整理范围」→「时间」tab，
+  月层 4×3 网格与日层热力日历渲染正常；点 10 月后两个月份同时选中（顶部出现两枚筛选 chip、「时间: 2 段」）、
+  总数变 13376 张 / 267.7 MB、日层切到 10 月并显示每日张数 ⇒ `year/months/periods/expandedMonth/颜色/回调`
+  全部正确贯通；`FATAL EXCEPTION` = 0。空月（`—`）点击无反应属预期。
+- 出货 **458 / 0.56.10-liangqing**，md5 `4b39fe6e7f81662e567234d39e27e594`，bytes 126,060,058。
+- 未验证：浅色主题下这一页；真机（仍不在线）。
 
 ---
 

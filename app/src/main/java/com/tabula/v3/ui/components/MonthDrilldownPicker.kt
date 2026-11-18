@@ -661,6 +661,24 @@ private fun CalendarDayGrid(
  * 从 [PickerYearLayer] 再拆一层：寄存器上限看的是**同时存活的值**，
  * 把这一整块连同 monthsOfYear / order / 每格 mAgg 等十几个局部值搬出去，父层才降得下来。
  */
+/** r612：14 个参数收容器（private，签名由 wrapper 保留，调用点不动）。 */
+private class YearMonthPanelParams(
+    val year: Int,
+    val months: Map<Int, MonthAgg>,
+    val periods: List<TimePeriod>,
+    val expandedMonth: Int?,
+    val cardColor: Color,
+    val cellColor: Color,
+    val rangeFill: Color,
+    val accentColor: Color,
+    val textColor: Color,
+    val secondaryTextColor: Color,
+    val onToggleMonth: (Int, Int) -> Unit,
+    val onTapMonth: (Int, Boolean) -> Unit,
+    val onTapDay: (Int, Int, Int) -> Unit,
+    val onDragDays: (Int, Int, Set<Int>) -> Unit
+)
+
 @Composable
 private fun YearMonthPanel(
     year: Int,
@@ -678,9 +696,32 @@ private fun YearMonthPanel(
     onTapDay: (Int, Int, Int) -> Unit,
     onDragDays: (Int, Int, Set<Int>) -> Unit
 ) {
+    YearMonthPanelContent(
+        YearMonthPanelParams(
+            year = year,
+            months = months,
+            periods = periods,
+            expandedMonth = expandedMonth,
+            cardColor = cardColor,
+            cellColor = cellColor,
+            rangeFill = rangeFill,
+            accentColor = accentColor,
+            textColor = textColor,
+            secondaryTextColor = secondaryTextColor,
+            onToggleMonth = onToggleMonth,
+            onTapMonth = onTapMonth,
+            onTapDay = onTapDay,
+            onDragDays = onDragDays
+        )
+    )
+}
+
+/** r612：重函数体（原 181 寄存器收窄）。 */
+@Composable
+private fun YearMonthPanelContent(p: YearMonthPanelParams) {
     val context = LocalContext.current
-    val y = year
-            val monthsOfYear = months
+    val y = p.year
+            val monthsOfYear = p.months
             val order = (1..12).filter { monthsOfYear.containsKey(it) } +
                 (1..12).filter { !monthsOfYear.containsKey(it) }
             Column(
@@ -688,7 +729,7 @@ private fun YearMonthPanel(
                     .fillMaxWidth()
                     .padding(top = 4.dp, bottom = 6.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(cardColor)
+                    .background(p.cardColor)
                     .padding(6.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -696,9 +737,9 @@ private fun YearMonthPanel(
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             rowMonths.forEach { m ->
                                 val mAgg = monthsOfYear[m]
-                                val selected = periods.any { it.year == y && it.month == m && it.isWholeMonth }
-                                val hasAny = periods.any { it.year == y && it.month == m }
-                                val isOpen = expandedMonth == m
+                                val selected = p.periods.any { it.year == y && it.month == m && it.isWholeMonth }
+                                val hasAny = p.periods.any { it.year == y && it.month == m }
+                                val isOpen = p.expandedMonth == m
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
@@ -706,9 +747,9 @@ private fun YearMonthPanel(
                                         .clip(RoundedCornerShape(10.dp))
                                         .background(
                                             when {
-                                                selected -> accentColor
-                                                mAgg == null -> secondaryTextColor.copy(alpha = 0.15f)
-                                                else -> cellColor
+                                                selected -> p.accentColor
+                                                mAgg == null -> p.secondaryTextColor.copy(alpha = 0.15f)
+                                                else -> p.cellColor
                                             }
                                         )
                                         .padding(if (selected) 2.dp else 0.dp)
@@ -717,8 +758,8 @@ private fun YearMonthPanel(
                                             interactionSource = remember { MutableInteractionSource() }
                                         ) {
                                             if (mAgg != null) {
-                                                onToggleMonth(y, m)
-                                                onTapMonth(m, isOpen && !hasAny)
+                                                p.onToggleMonth(y, m)
+                                                p.onTapMonth(m, isOpen && !hasAny)
                                             }
                                         }
                                 ) {
@@ -742,7 +783,7 @@ private fun YearMonthPanel(
                                     }
                                     Text(
                                         text = "${m}月",
-                                        color = if (mAgg != null) Color.White else secondaryTextColor,
+                                        color = if (mAgg != null) Color.White else p.secondaryTextColor,
                                         fontSize = LqFont.Body,
                                         fontWeight = FontWeight.Bold,
                                         modifier = Modifier
@@ -759,7 +800,7 @@ private fun YearMonthPanel(
                                                 .align(Alignment.TopEnd)
                                                 .padding(4.dp)
                                                 .clip(RoundedCornerShape(9.dp))
-                                                .background(accentColor)
+                                                .background(p.accentColor)
                                                 .padding(horizontal = 5.dp)
                                         )
                                     } else if (hasAny) {
@@ -775,7 +816,7 @@ private fun YearMonthPanel(
                                         // r562：月格加占用；Micro 字号两行内放得下（与含视频同段）。
                                         text = if (mAgg == null) "—"
                                         else "${mAgg.total} 张 · 约 ${com.liangqing.photos.ui.formatBytes(mAgg.bytes)}\n含视频 ${mAgg.videos}",
-                                        color = if (mAgg != null) Color.White else secondaryTextColor,
+                                        color = if (mAgg != null) Color.White else p.secondaryTextColor,
                                         fontSize = LqFont.Micro,
                                         lineHeight = LqFont.Micro * 1.3f,
                                         modifier = Modifier
@@ -798,21 +839,21 @@ private fun YearMonthPanel(
                 }
 
                 // ── 日层：展开月的热力日历 ──
-                val m = expandedMonth
+                val m = p.expandedMonth
                 val monthAgg = m?.let { monthsOfYear[it] }
                 if (m != null && monthAgg != null) {
                     CalendarDayGrid(
                         year = y,
                         month = m,
                         days = monthAgg.days,
-                        cellColor = cellColor,
-                        rangeFill = rangeFill,
-                        accentColor = accentColor,
-                        textColor = textColor,
-                        secondaryTextColor = secondaryTextColor,
-                        periods = periods,
-                        onTapDay = { day -> onTapDay(y, m, day) },
-                        onDragDays = { yy, mm, ds -> onDragDays(yy, mm, ds) }
+                        cellColor = p.cellColor,
+                        rangeFill = p.rangeFill,
+                        accentColor = p.accentColor,
+                        textColor = p.textColor,
+                        secondaryTextColor = p.secondaryTextColor,
+                        periods = p.periods,
+                        onTapDay = { day -> p.onTapDay(y, m, day) },
+                        onDragDays = { yy, mm, ds -> p.onDragDays(yy, mm, ds) }
                     )
                 }
             }
