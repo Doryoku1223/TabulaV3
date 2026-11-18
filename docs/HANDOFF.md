@@ -1,5 +1,46 @@
 # 两清（LiangQing）交接文档
 
+## ✅ r608（2026-11-18 14:40）：摸牌牌堆参数收容，dex 204 → **170**，全 App 最高 194
+
+用户：「请继续」。接着 r607 的头号热点：`CardStackKt.DrawModeCardStack`（204，本函数与其内部 `executeRecallAnimation` 并列 204）。
+
+### 做法
+
+`DrawModeCardStack` 原有 **28 个参数**，每帧各占一个寄存器；函数体里还叠了 ~30 个 `by remember` 状态与 20 个 `Animatable`。
+参数收进 `private class DrawModeParams`（同文件、紧贴函数上方），函数只剩 `p: DrawModeParams` 一个入口参数。
+
+**两处刻意选择（别改）**：
+
+1. 用**普通 `class`**，不用 `data class`、**不标 `@Immutable`**。参数里有 `List`/`Map`，标成稳定会改变 Compose 的跳过语义
+   （结构相等的 `equals` 可能让“需要重组”的帧被跳过）；身份相等＝永远重组，与改造前完全一致。
+2. 调用点（`SwipeableCardStack` 的 DRAW 分支）构造容器时**只传原来传过的参数**；
+   `showCardMetadata` / `showCardLocation` 自从有这个分发就没透传（默认 false），本次不擅自补上。
+
+改名是脚本做的（只动函数体，按 `(`, 后紧跟 `=` 的具名实参跳过、`.xxx` 成员访问跳过），
+`graphicsLayer { ... }` 块里的 `offsetX.value` 延迟读取语义未变。
+
+| 方法 | 前 | 后 |
+|---|---|---|
+| `CardStackKt.DrawModeCardStack` | 204 | **170** |
+| `CardStackKt.DrawModeCardStack$executeRecallAnimation` | 204 | **170** |
+| `CardStackKt.SwipeableCardStack`（调用点） | 182 | 182（构造容器未推高它） |
+| 全 App 自研代码最高 | 204 | **194**（`DeckScreenKt.DeckScreen`） |
+
+### 验收
+
+- **GATE 全绿**：`testDebugUnitTest`（1243 / 0 failed）+ `detekt`（0 findings）+ `lintDebug`。
+- **模拟器**：装了 454，切到「轻掠模式（DRAW）」后牌堆本体正常渲染（左右侧卡 + 分页箭头都在，无崩溃，无 `FATAL EXCEPTION`）。
+- 出货 **454 / 0.56.06-liangqing**，md5 `2b79c6b181ef88ba7c9c2e1146e87d22`，bytes 126,076,438。
+
+### ⚠️ 未验证（下次补）
+
+**发牌 / 收牌 / 下滑归类三个手势本轮没真正走一遍**。原因：模拟器上把牌堆推到「单张照片」状态推到不动 ——
+合成滑动总被图库里的缩略图抢走，直接打开了系统看图器，`CardStackDebug` 也没捕到 `dragStart draw`。
+DRAW 模式开关是直接改 `shared_prefs/tabula_prefs.xml` 的 `swipe_style=DRAW`（测完已把原文件拷回，键已移除＝回到默认 SHUFFLE），
+以后要测这块建议**从 UI 里切**「设置 → 显示设置 → 切换样式 → 轻掠模式」，再去点单张卡片。
+
+---
+
 ## ✅ r607（2026-11-18 14:10）：提醒设置页 dex 收口 210 → **69**，全 App 最高 207 → 204
 
 用户：「dex继续压」。本轮打的是 r605 列出的头号热点 `SettingsScreenKt.ReminderSettingsScreen`（207）。

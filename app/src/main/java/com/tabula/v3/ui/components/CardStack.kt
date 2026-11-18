@@ -255,32 +255,36 @@ fun SwipeableCardStack(
     // 根据切换样式分发到不同的实现
     if (swipeStyle == SwipeStyle.DRAW) {
         DrawModeCardStack(
-            images = images,
-            currentIndex = currentIndex,
-            onIndexChange = onIndexChange,
-            onRemove = onRemove,
-            onCardClick = onCardClick,
-            showHdrBadges = showHdrBadges,
-            showMotionBadges = showMotionBadges,
-            enableSwipeHaptics = enableSwipeHaptics,
-            modifier = modifier,
-            cardAspectRatio = cardAspectRatio,
-            isAdaptiveCardStyle = isAdaptiveCardStyle,
-            enableDownSwipeClassify = enableDownSwipeClassify,
-            onDownSwipeTrigger = onDownSwipeTrigger,
-            albums = albums,
-            onClassifyToAlbum = onClassifyToAlbum,
-            onCreateNewAlbum = onCreateNewAlbum,
-            onClassifyModeChange = onClassifyModeChange,
-            onSelectedIndexChange = onSelectedIndexChange,
-            tagPositions = tagPositions,
-            tagsPerRow = tagsPerRow,
-            tagSwitchSpeed = tagSwitchSpeed,
-            trashButtonBounds = trashButtonBounds,
-            onSwipeStart = onSwipeStart,
-            fixedTagTriggerIndex = fixedTagTriggerIndex,
-            onFixedTagAnimationComplete = onFixedTagAnimationComplete,
-            genieController = genieController
+            DrawModeParams(
+                images = images,
+                currentIndex = currentIndex,
+                onIndexChange = onIndexChange,
+                onRemove = onRemove,
+                onCardClick = onCardClick,
+                showHdrBadges = showHdrBadges,
+                showMotionBadges = showMotionBadges,
+                // showCardMetadata / showCardLocation 本函数没透传（r608 前就没传），
+                // 保持默认 false，不在容器里多写一行。
+                enableSwipeHaptics = enableSwipeHaptics,
+                modifier = modifier,
+                cardAspectRatio = cardAspectRatio,
+                isAdaptiveCardStyle = isAdaptiveCardStyle,
+                enableDownSwipeClassify = enableDownSwipeClassify,
+                onDownSwipeTrigger = onDownSwipeTrigger,
+                albums = albums,
+                onClassifyToAlbum = onClassifyToAlbum,
+                onCreateNewAlbum = onCreateNewAlbum,
+                onClassifyModeChange = onClassifyModeChange,
+                onSelectedIndexChange = onSelectedIndexChange,
+                tagPositions = tagPositions,
+                tagsPerRow = tagsPerRow,
+                tagSwitchSpeed = tagSwitchSpeed,
+                trashButtonBounds = trashButtonBounds,
+                onSwipeStart = onSwipeStart,
+                fixedTagTriggerIndex = fixedTagTriggerIndex,
+                onFixedTagAnimationComplete = onFixedTagAnimationComplete,
+                genieController = genieController
+            )
         )
         return
     }
@@ -1640,37 +1644,49 @@ fun SwipeableCardStack(
  * - 右滑发牌：中卡向右飞出屏幕
  * - 左滑收牌：最后发出的牌从右侧飞回
  */
+/**
+ * r608：DrawModeCardStack 的 28 个参数收容器。
+ *
+ * r605 记过「参数多也是寄存器大头」：28 个参数在每一帧里各占一个寄存器（`Color`/`Modifier`
+ * 之类的更大），函数体再一叠动画状态就顶到 204/255。收成一个对象后，函数入口只留 `p` 一个引用，
+ * 各字段按需加载。
+ *
+ * 特意用普通 `class`（不是 `data class`、不标 `@Immutable`）：参数里有 `List`/`Map`，
+ * 标成稳定会改变 Compose 的跳过语义；保持身份相等＝永远重组，与改造前完全一致。
+ */
+private class DrawModeParams(
+    val images: List<ImageFile>,
+    val currentIndex: Int,
+    val onIndexChange: (Int) -> Unit,
+    val onRemove: (ImageFile) -> Unit,
+    val onCardClick: ((ImageFile, SourceRect) -> Unit)? = null,
+    val showHdrBadges: Boolean = false,
+    val showMotionBadges: Boolean = false,
+    val showCardMetadata: Boolean = false,
+    val showCardLocation: Boolean = false,
+    val enableSwipeHaptics: Boolean = true,
+    val modifier: Modifier = Modifier,
+    val cardAspectRatio: Float = 3f / 4f,
+    val isAdaptiveCardStyle: Boolean = false,
+    val enableDownSwipeClassify: Boolean = true,
+    val onDownSwipeTrigger: (() -> Unit)? = null,
+    val albums: List<Album> = emptyList(),
+    val onClassifyToAlbum: ((ImageFile, Album) -> Unit)? = null,
+    val onCreateNewAlbum: ((ImageFile) -> Unit)? = null,
+    val onClassifyModeChange: ((Boolean) -> Unit)? = null,
+    val onSelectedIndexChange: ((Int) -> Unit)? = null,
+    val tagPositions: Map<Int, TagPosition> = emptyMap(),
+    val tagsPerRow: Int = TAGS_PER_ROW,
+    val tagSwitchSpeed: Float = 1.0f,
+    val trashButtonBounds: Rect = Rect.Zero,
+    val onSwipeStart: ((xRatio: Float, yRatio: Float) -> Unit)? = null,
+    val fixedTagTriggerIndex: Int? = null,
+    val onFixedTagAnimationComplete: (() -> Unit)? = null,
+    val genieController: GenieAnimationController
+)
+
 @Composable
-private fun DrawModeCardStack(
-    images: List<ImageFile>,
-    currentIndex: Int,
-    onIndexChange: (Int) -> Unit,
-    onRemove: (ImageFile) -> Unit,
-    onCardClick: ((ImageFile, SourceRect) -> Unit)? = null,
-    showHdrBadges: Boolean = false,
-    showMotionBadges: Boolean = false,
-    showCardMetadata: Boolean = false,
-    showCardLocation: Boolean = false,
-    enableSwipeHaptics: Boolean = true,
-    modifier: Modifier = Modifier,
-    cardAspectRatio: Float = 3f / 4f,
-    isAdaptiveCardStyle: Boolean = false,
-    enableDownSwipeClassify: Boolean = true,
-    onDownSwipeTrigger: (() -> Unit)? = null,
-    albums: List<Album> = emptyList(),
-    onClassifyToAlbum: ((ImageFile, Album) -> Unit)? = null,
-    onCreateNewAlbum: ((ImageFile) -> Unit)? = null,
-    onClassifyModeChange: ((Boolean) -> Unit)? = null,
-    onSelectedIndexChange: ((Int) -> Unit)? = null,
-    tagPositions: Map<Int, TagPosition> = emptyMap(),
-    tagsPerRow: Int = TAGS_PER_ROW,
-    tagSwitchSpeed: Float = 1.0f,
-    trashButtonBounds: Rect = Rect.Zero,
-    onSwipeStart: ((xRatio: Float, yRatio: Float) -> Unit)? = null,
-    fixedTagTriggerIndex: Int? = null,
-    onFixedTagAnimationComplete: (() -> Unit)? = null,
-    genieController: GenieAnimationController
-) {
+private fun DrawModeCardStack(p: DrawModeParams) {
     val context = LocalContext.current
     val density = LocalDensity.current
     val configuration = LocalConfiguration.current
@@ -1690,12 +1706,12 @@ private fun DrawModeCardStack(
     val classifyThresholdPx = screenHeightPx * 0.05f
     val classifyExitThresholdPx = screenHeightPx * 0.03f
     
-    // 2D 标签选择参数（受 tagSwitchSpeed 影响）
+    // 2D 标签选择参数（受 p.tagSwitchSpeed 影响）
     val baseDistanceX = with(density) { 16.dp.toPx() }
     val baseDistanceY = with(density) { 20.dp.toPx() }
-    val tagSwitchDistanceXPx = baseDistanceX / tagSwitchSpeed.coerceIn(0.5f, 2.0f)
-    val tagSwitchDistanceYPx = baseDistanceY / tagSwitchSpeed.coerceIn(0.5f, 2.0f)
-    val totalTags = albums.size + 1
+    val tagSwitchDistanceXPx = baseDistanceX / p.tagSwitchSpeed.coerceIn(0.5f, 2.0f)
+    val tagSwitchDistanceYPx = baseDistanceY / p.tagSwitchSpeed.coerceIn(0.5f, 2.0f)
+    val totalTags = p.albums.size + 1
 
     // 动画时长（优化：增加时长让动画更丝滑）
     val drawAnimDuration = 160  // 发牌动画时长（从 120ms 增加到 160ms，更平滑）
@@ -1703,22 +1719,22 @@ private fun DrawModeCardStack(
     val genieAnimDuration = 440  // Genie动画时长（380ms - 更丝滑的吸入效果）
 
     // ========== 摸牌样式状态 ==========
-    var drawState by remember { mutableStateOf(DrawCardState(currentIndex = currentIndex)) }
+    var drawState by remember { mutableStateOf(DrawCardState(currentIndex = p.currentIndex)) }
     
-    // 当外部 currentIndex 变化时同步状态（如删除图片后）
+    // 当外部 p.currentIndex 变化时同步状态（如删除图片后）
     // 改进：保留 dealtStack 中仍然有效的条目，只清理已删除的图片记录
-    LaunchedEffect(currentIndex, images.size) {
-        if (drawState.currentIndex != currentIndex) {
+    LaunchedEffect(p.currentIndex, p.images.size) {
+        if (drawState.currentIndex != p.currentIndex) {
             // 构建当前图片键集合，用于快速查找
-            val currentImageKeys = images.map { it.key }.toSet()
+            val currentImageKeys = p.images.map { it.key }.toSet()
             
             // 过滤 dealtStack，只保留仍然存在的图片记录
             // 同时重新计算 originalIndex（因为删除操作可能改变了索引）
             val validDealtStack = drawState.dealtStack.mapNotNull { dealtCard ->
                 if (dealtCard.cardKey in currentImageKeys) {
                     // 卡片仍然存在，查找新的索引位置
-                    val newIndex = images.indexOfFirst { it.key == dealtCard.cardKey }
-                    if (newIndex != -1 && newIndex < currentIndex) {
+                    val newIndex = p.images.indexOfFirst { it.key == dealtCard.cardKey }
+                    if (newIndex != -1 && newIndex < p.currentIndex) {
                         // 只保留在当前索引之前的条目
                         dealtCard.copy(originalIndex = newIndex)
                     } else {
@@ -1730,7 +1746,7 @@ private fun DrawModeCardStack(
             }
             
             drawState = drawState.copy(
-                currentIndex = currentIndex,
+                currentIndex = p.currentIndex,
                 dealtStack = validDealtStack,
                 // 清除动画状态
                 returningCard = null,
@@ -1740,22 +1756,22 @@ private fun DrawModeCardStack(
     }
     
     // 预加载当前可见卡片的特征（避免 badge 闪烁）
-    LaunchedEffect(drawState.currentIndex, images.size, showHdrBadges, showMotionBadges) {
-        if (!showHdrBadges && !showMotionBadges) return@LaunchedEffect
+    LaunchedEffect(drawState.currentIndex, p.images.size, p.showHdrBadges, p.showMotionBadges) {
+        if (!p.showHdrBadges && !p.showMotionBadges) return@LaunchedEffect
         
         val idx = drawState.currentIndex
         withContext(Dispatchers.IO) {
             // 预加载中卡特征
-            if (idx in images.indices) {
-                preloadImageFeatures(context, images[idx], showHdrBadges, showMotionBadges)
+            if (idx in p.images.indices) {
+                preloadImageFeatures(context, p.images[idx], p.showHdrBadges, p.showMotionBadges)
             }
             // 预加载左卡特征
-            if (idx + 1 in images.indices) {
-                preloadImageFeatures(context, images[idx + 1], showHdrBadges, showMotionBadges)
+            if (idx + 1 in p.images.indices) {
+                preloadImageFeatures(context, p.images[idx + 1], p.showHdrBadges, p.showMotionBadges)
             }
             // 预加载右卡特征
-            if (idx + 2 in images.indices) {
-                preloadImageFeatures(context, images[idx + 2], showHdrBadges, showMotionBadges)
+            if (idx + 2 in p.images.indices) {
+                preloadImageFeatures(context, p.images[idx + 2], p.showHdrBadges, p.showMotionBadges)
             }
         }
     }
@@ -1810,12 +1826,12 @@ private fun DrawModeCardStack(
     
     // 归类模式状态
     var isClassifyMode by remember { mutableStateOf(false) }
-    var selectedAlbumIndex by remember { mutableIntStateOf(if (albums.isNotEmpty()) 1 else 0) }
+    var selectedAlbumIndex by remember { mutableIntStateOf(if (p.albums.isNotEmpty()) 1 else 0) }
     var classifyStartX by remember { mutableFloatStateOf(0f) }
     var classifyStartY by remember { mutableFloatStateOf(0f) }
     var lastSelectedIndex by remember { mutableIntStateOf(-1) }
     var lastSelectionChangeAt by remember { mutableLongStateOf(0L) }
-    val latestTagPositions by rememberUpdatedState(tagPositions)
+    val latestTagPositions by rememberUpdatedState(p.tagPositions)
     
     // 性能优化：缓存 2D 选择的计算参数，避免每帧重复计算
     var lastCalculatedIndex by remember { mutableIntStateOf(-1) }
@@ -1857,9 +1873,9 @@ private fun DrawModeCardStack(
     
     // 图片预加载 - 扩大范围确保流畅
     val preloadingManager = remember { PreloadingManager(context, preloadRange = 5) }
-    LaunchedEffect(drawState.currentIndex, images) {
+    LaunchedEffect(drawState.currentIndex, p.images) {
         preloadingManager.preloadAround(
-            images = images,
+            images = p.images,
             currentIndex = drawState.currentIndex,
             cardSize = IntSize(1080, 1440)
         )
@@ -1871,9 +1887,9 @@ private fun DrawModeCardStack(
             // 预加载接下来的几张卡片
             for (offset in 1..4) {
                 val index = fromIndex + offset
-                if (index < images.size) {
+                if (index < p.images.size) {
                     preloadingManager.preloadAround(
-                        images = images,
+                        images = p.images,
                         currentIndex = index,
                         cardSize = IntSize(1080, 1440)
                     )
@@ -1887,25 +1903,25 @@ private fun DrawModeCardStack(
     var containerBounds by remember { mutableStateOf(Rect.Zero) }
 
     // 获取三张卡的数据（摸牌样式映射：左=i+1, 中=i, 右=i+2）
-    val leftCard = drawState.getLeftCard(images)    // deck[i+1]
-    val centerCard = drawState.getCenterCard(images) // deck[i]
-    val rightCard = drawState.getRightCard(images)   // deck[i+2]
+    val leftCard = drawState.getLeftCard(p.images)    // deck[i+1]
+    val centerCard = drawState.getCenterCard(p.images) // deck[i]
+    val rightCard = drawState.getRightCard(p.images)   // deck[i+2]
     
     // 预览返回牌（左滑收牌时显示）
     val previewReturningCard = remember(drawState.dealtStack) {
         if (drawState.canRecall()) {
-            drawState.dealtStack.lastOrNull()?.let { images.getOrNull(it.originalIndex) }
+            drawState.dealtStack.lastOrNull()?.let { p.images.getOrNull(it.originalIndex) }
         } else null
     }
     
     // 计算卡片比例（视频用旋转换算后的显示宽高，同上）
-    val centerVideoAspectRatio = rememberVideoDisplayAspectRatio(centerCard, isAdaptiveCardStyle)
-    val actualCardAspectRatio = remember(centerCard?.id, isAdaptiveCardStyle, centerVideoAspectRatio) {
+    val centerVideoAspectRatio = rememberVideoDisplayAspectRatio(centerCard, p.isAdaptiveCardStyle)
+    val actualCardAspectRatio = remember(centerCard?.id, p.isAdaptiveCardStyle, centerVideoAspectRatio) {
         when {
-            !isAdaptiveCardStyle || centerCard == null -> cardAspectRatio
+            !p.isAdaptiveCardStyle || centerCard == null -> p.cardAspectRatio
             centerVideoAspectRatio != null -> calculateCardAspectRatio(centerVideoAspectRatio, true)
             centerCard.hasDimensionInfo -> calculateCardAspectRatio(centerCard.aspectRatio, true)
-            else -> cardAspectRatio
+            else -> p.cardAspectRatio
         }
     }
 
@@ -1946,14 +1962,14 @@ private fun DrawModeCardStack(
         
         // 重置归类模式
         isClassifyMode = false
-        selectedAlbumIndex = if (albums.isNotEmpty()) 1 else 0
+        selectedAlbumIndex = if (p.albums.isNotEmpty()) 1 else 0
         lastSelectionChangeAt = SystemClock.uptimeMillis()
         classifyStartX = 0f
         classifyStartY = 0f
         lastSelectedIndex = -1
         lastCalculatedIndex = -1  // 重置缓存的计算索引
         lastIndexUpdateTime = 0L  // 重置节流时间
-        onClassifyModeChange?.invoke(false)
+        p.onClassifyModeChange?.invoke(false)
         
         // 先取消正在进行的预加载任务，再清理 bitmap
         preloadGenieJob?.cancel()
@@ -1993,7 +2009,7 @@ private fun DrawModeCardStack(
      * 使用 try-finally 确保状态正确重置
      */
     suspend fun executeDrawAnimation() {
-        if (!drawState.canDraw(images.size)) return
+        if (!drawState.canDraw(p.images.size)) return
         
         try {
             // 注意：不在这里触发振动，因为 onDrag 中已经触发过了
@@ -2017,21 +2033,21 @@ private fun DrawModeCardStack(
             // 4. 预加载后续图片和特征（避免 badge 闪烁）
             preloadNextCards(drawState.currentIndex + 1)
             val nextIndex = drawState.currentIndex + 1
-            if (nextIndex < images.size) {
+            if (nextIndex < p.images.size) {
                 scope.launch(Dispatchers.IO) {
                     // 预加载新中卡的特征
-                    preloadImageFeatures(context, images[nextIndex], showHdrBadges, showMotionBadges)
+                    preloadImageFeatures(context, p.images[nextIndex], p.showHdrBadges, p.showMotionBadges)
                     // 预加载新左卡的特征
-                    if (nextIndex + 1 < images.size) {
-                        preloadImageFeatures(context, images[nextIndex + 1], showHdrBadges, showMotionBadges)
+                    if (nextIndex + 1 < p.images.size) {
+                        preloadImageFeatures(context, p.images[nextIndex + 1], p.showHdrBadges, p.showMotionBadges)
                     }
                 }
             }
             
             // 5. 更新状态，让新图片开始加载
-            val newState = drawCardReducer(drawState, DrawCardAction.Draw, images)
+            val newState = drawCardReducer(drawState, DrawCardAction.Draw, p.images)
             drawState = newState
-            onIndexChange(newState.currentIndex)
+            p.onIndexChange(newState.currentIndex)
             
             // 动画参数 - 更快更流畅
             val animDuration = drawAnimDuration
@@ -2098,7 +2114,7 @@ private fun DrawModeCardStack(
             
             // 获取返回的牌
             val returningCardData = drawState.dealtStack.lastOrNull()
-            recallReturningCard = returningCardData?.let { images.getOrNull(it.originalIndex) }
+            recallReturningCard = returningCardData?.let { p.images.getOrNull(it.originalIndex) }
             
             // 2. 初始化动画状态（必须在设置标志前）
             outgoingLeftOffsetX.snapTo(0f)
@@ -2115,14 +2131,14 @@ private fun DrawModeCardStack(
             // 4. 预加载返回牌的特征（避免 badge 闪烁）
             if (recallReturningCard != null) {
                 scope.launch(Dispatchers.IO) {
-                    preloadImageFeatures(context, recallReturningCard!!, showHdrBadges, showMotionBadges)
+                    preloadImageFeatures(context, recallReturningCard!!, p.showHdrBadges, p.showMotionBadges)
                 }
             }
             
             // 5. 更新状态，让新图片开始加载
-            val newState = drawCardReducer(drawState, DrawCardAction.Recall, images)
+            val newState = drawCardReducer(drawState, DrawCardAction.Recall, p.images)
             drawState = newState
-            onIndexChange(newState.currentIndex)
+            p.onIndexChange(newState.currentIndex)
             
             // 动画参数 - 更快更流畅
             val animDuration = recallAnimDuration
@@ -2143,7 +2159,7 @@ private fun DrawModeCardStack(
             kotlinx.coroutines.delay(animDuration.toLong())
             
             // 5. 清除动画状态
-            val finalState = drawCardReducer(drawState, DrawCardAction.AnimationComplete, images)
+            val finalState = drawCardReducer(drawState, DrawCardAction.AnimationComplete, p.images)
             drawState = finalState
         } finally {
             // 确保状态正确重置
@@ -2195,7 +2211,7 @@ private fun DrawModeCardStack(
             kotlinx.coroutines.delay(100)
             
             // 通知进入总结页面
-            onIndexChange(drawState.currentIndex + 1)
+            p.onIndexChange(drawState.currentIndex + 1)
         } finally {
             // 确保状态正确重置
             centerDragOffsetX.snapTo(0f)
@@ -2347,7 +2363,7 @@ private fun DrawModeCardStack(
         val currentImg = centerCard ?: return
         
         try {
-            if (enableSwipeHaptics && playHaptic) {
+            if (p.enableSwipeHaptics && playHaptic) {
                 HapticFeedback.heavyTap(context)
             }
             
@@ -2359,7 +2375,7 @@ private fun DrawModeCardStack(
             } else {
                 Offset.Zero
             }
-            val target = computeTrashTargetInRoot(trashButtonBounds, fallbackTarget)
+            val target = computeTrashTargetInRoot(p.trashButtonBounds, fallbackTarget)
             val targetCenterX = target.x
             val targetCenterY = target.y
             
@@ -2399,7 +2415,7 @@ private fun DrawModeCardStack(
             if (bitmap != null) {
                 centerDragAlpha.snapTo(0f)
                 
-                genieController.startAnimation(
+                p.genieController.startAnimation(
                     bitmap = bitmap,
                     sourceBounds = relativeSourceBounds,
                     targetX = targetCenterX,
@@ -2408,7 +2424,7 @@ private fun DrawModeCardStack(
                     direction = GenieDirection.UP,
                     durationMs = genieAnimDuration,
                     onComplete = {
-                        onRemove(currentImg)
+                        p.onRemove(currentImg)
                     }
                 )
             } else {
@@ -2424,7 +2440,7 @@ private fun DrawModeCardStack(
                 scope.launch { centerDragAlpha.animateTo(0f, tween(animDuration, easing = easeInOut)) }
                 
                 kotlinx.coroutines.delay(animDuration.toLong())
-                onRemove(currentImg)
+                p.onRemove(currentImg)
             }
         } finally {
             // 确保状态正确重置
@@ -2493,10 +2509,10 @@ private fun DrawModeCardStack(
             }
             
             val isCreateNew = targetIndex == 0
-            val targetAlbum = if (!isCreateNew && targetIndex > 0 && targetIndex <= albums.size) {
-                albums[targetIndex - 1]
+            val targetAlbum = if (!isCreateNew && targetIndex > 0 && targetIndex <= p.albums.size) {
+                p.albums[targetIndex - 1]
             } else null
-            if (enableSwipeHaptics) {
+            if (p.enableSwipeHaptics) {
                 HapticFeedback.heavyTap(context)
             }
 
@@ -2561,7 +2577,7 @@ private fun DrawModeCardStack(
             if (bitmap != null) {
                 centerDragAlpha.snapTo(0f)
                 
-                genieController.startAnimation(
+                p.genieController.startAnimation(
                     bitmap = bitmap,
                     sourceBounds = relativeSourceBounds,
                     targetX = targetCenterX,
@@ -2570,9 +2586,9 @@ private fun DrawModeCardStack(
                     durationMs = genieAnimDuration,
                     onComplete = {
                         if (!isCreateNew && targetAlbum != null) {
-                            onClassifyToAlbum?.invoke(currentImg, targetAlbum)
+                            p.onClassifyToAlbum?.invoke(currentImg, targetAlbum)
                         } else {
-                            onCreateNewAlbum?.invoke(currentImg)
+                            p.onCreateNewAlbum?.invoke(currentImg)
                         }
                     }
                 )
@@ -2588,9 +2604,9 @@ private fun DrawModeCardStack(
                 kotlinx.coroutines.delay(genieAnimDuration.toLong())
                 
                 if (!isCreateNew && targetAlbum != null) {
-                    onClassifyToAlbum?.invoke(currentImg, targetAlbum)
+                    p.onClassifyToAlbum?.invoke(currentImg, targetAlbum)
                 } else {
-                    onCreateNewAlbum?.invoke(currentImg)
+                    p.onCreateNewAlbum?.invoke(currentImg)
                 }
             }
         } finally {
@@ -2606,12 +2622,12 @@ private fun DrawModeCardStack(
             lastSelectionChangeAt = SystemClock.uptimeMillis()
             classifyStartX = 0f
             lastSelectedIndex = -1
-            onClassifyModeChange?.invoke(false)
+            p.onClassifyModeChange?.invoke(false)
         }
     }
 
     Box(
-        modifier = modifier
+        modifier = p.modifier
             .fillMaxWidth()
             .padding(horizontal = 24.dp, vertical = 16.dp)
             .onGloballyPositioned { coordinates ->
@@ -2624,7 +2640,7 @@ private fun DrawModeCardStack(
         // 收牌过渡时：中卡正在滑到左侧，由 recallTransitionCenter 控制，此时新左卡（旧中卡）不显示
         if (leftCard != null && !isDrawTransitioning && !isRecallTransitioning) {
             key(leftCard.id) {
-                val badgeInfo4 = rememberImageBadges(leftCard, showHdrBadges, showMotionBadges)
+                val badgeInfo4 = rememberImageBadges(leftCard, p.showHdrBadges, p.showMotionBadges)
                 ImageCard(
                     imageFile = leftCard,
                     modifier = Modifier
@@ -2650,7 +2666,7 @@ private fun DrawModeCardStack(
                     isLive = badgeInfo4.isLive
                 )
             }
-        } else if (leftCard == null && !isDrawTransitioning && !isRecallTransitioning && images.size >= 3) {
+        } else if (leftCard == null && !isDrawTransitioning && !isRecallTransitioning && p.images.size >= 3) {
             // 只有当图片数量 >= 3 时才显示 Placeholder，少量图片时不显示避免视觉混乱
             ImageCardPlaceholder(
                 modifier = Modifier
@@ -2673,7 +2689,7 @@ private fun DrawModeCardStack(
         // ========== 发牌过渡时：旧左卡正在补位到中间 ==========
         if (isDrawTransitioning && transitionLeftCard != null) {
             key("incoming_${transitionLeftCard!!.id}") {
-                val badgeInfo5 = rememberImageBadges(transitionLeftCard!!, showHdrBadges, showMotionBadges)
+                val badgeInfo5 = rememberImageBadges(transitionLeftCard!!, p.showHdrBadges, p.showMotionBadges)
                 ImageCard(
                     imageFile = transitionLeftCard!!,
                     modifier = Modifier
@@ -2699,7 +2715,7 @@ private fun DrawModeCardStack(
         // ========== 发牌过渡时：旧中卡正在飞出 ==========
         if (isDrawTransitioning && exitingCenterCard != null) {
             key("exiting_center_${exitingCenterCard!!.id}") {
-                val badgeInfo6 = rememberImageBadges(exitingCenterCard!!, showHdrBadges, showMotionBadges)
+                val badgeInfo6 = rememberImageBadges(exitingCenterCard!!, p.showHdrBadges, p.showMotionBadges)
                 ImageCard(
                     imageFile = exitingCenterCard!!,
                     modifier = Modifier
@@ -2723,7 +2739,7 @@ private fun DrawModeCardStack(
         // ========== 收牌过渡时：旧中卡正在滑到左侧 ==========
         if (isRecallTransitioning && recallTransitionCenter != null) {
             key("outgoing_${recallTransitionCenter!!.id}") {
-                val badgeInfo7 = rememberImageBadges(recallTransitionCenter!!, showHdrBadges, showMotionBadges)
+                val badgeInfo7 = rememberImageBadges(recallTransitionCenter!!, p.showHdrBadges, p.showMotionBadges)
                 ImageCard(
                     imageFile = recallTransitionCenter!!,
                     modifier = Modifier
@@ -2749,7 +2765,7 @@ private fun DrawModeCardStack(
         // ========== 右卡 (deck[i+2]) - 不可滑，消费 pointer 事件 ==========
         if (rightCard != null && drawState.exitingRightCardKey != rightCard.key && !isRecallTransitioning) {
             key(rightCard.id) {
-                val badgeInfo8 = rememberImageBadges(rightCard, showHdrBadges, showMotionBadges)
+                val badgeInfo8 = rememberImageBadges(rightCard, p.showHdrBadges, p.showMotionBadges)
                 ImageCard(
                     imageFile = rightCard,
                     modifier = Modifier
@@ -2775,7 +2791,7 @@ private fun DrawModeCardStack(
                     isLive = badgeInfo8.isLive
                 )
             }
-        } else if (rightCard == null && !isRecallTransitioning && images.size >= 3) {
+        } else if (rightCard == null && !isRecallTransitioning && p.images.size >= 3) {
             // 只有当图片数量 >= 3 时才显示 Placeholder，少量图片时不显示避免视觉混乱
             ImageCardPlaceholder(
                 modifier = Modifier
@@ -2846,7 +2862,7 @@ private fun DrawModeCardStack(
         // ========== 收牌预览：拖动左滑时显示将要返回的牌 ==========
         if (!isRecallTransitioning && previewReturningCard != null && returningCardAlpha.value > 0.01f) {
             key("preview_returning_${previewReturningCard.id}") {
-                val badgeInfo9 = rememberImageBadges(previewReturningCard, showHdrBadges, showMotionBadges)
+                val badgeInfo9 = rememberImageBadges(previewReturningCard, p.showHdrBadges, p.showMotionBadges)
                 ImageCard(
                     imageFile = previewReturningCard,
                     modifier = Modifier
@@ -2869,7 +2885,7 @@ private fun DrawModeCardStack(
         // ========== 正在返回的牌（收牌动画）==========
         if (isRecallTransitioning && recallReturningCard != null) {
             key("returning_${recallReturningCard!!.id}") {
-                val badgeInfo10 = rememberImageBadges(recallReturningCard!!, showHdrBadges, showMotionBadges)
+                val badgeInfo10 = rememberImageBadges(recallReturningCard!!, p.showHdrBadges, p.showMotionBadges)
                 ImageCard(
                     imageFile = recallReturningCard!!,
                     modifier = Modifier
@@ -2896,7 +2912,7 @@ private fun DrawModeCardStack(
             key(centerCard.id) {
                 val velocityTracker = remember { VelocityTracker() }
 
-                val badgeInfo11 = rememberImageBadges(centerCard, showHdrBadges, showMotionBadges)
+                val badgeInfo11 = rememberImageBadges(centerCard, p.showHdrBadges, p.showMotionBadges)
                 ImageCard(
                     imageFile = centerCard,
                     modifier = Modifier
@@ -2918,7 +2934,7 @@ private fun DrawModeCardStack(
                         .pointerInput(drawState.currentIndex) {
                             detectTapGestures(
                                 onTap = {
-                                    if (!hasDragged && onCardClick != null) {
+                                    if (!hasDragged && p.onCardClick != null) {
                                         val sourceRect = SourceRect(
                                             x = centerCardBounds.left,
                                             y = centerCardBounds.top,
@@ -2926,12 +2942,12 @@ private fun DrawModeCardStack(
                                             height = centerCardBounds.height,
                                             cornerRadius = 16f
                                         )
-                                        onCardClick(centerCard, sourceRect)
+                                        p.onCardClick(centerCard, sourceRect)
                                     }
                                 }
                             )
                         }
-                        .pointerInput(drawState.currentIndex, albums) {
+                        .pointerInput(drawState.currentIndex, p.albums) {
                             detectDragGestures(
                                 onDragStart = { startOffset ->
                                     isDragging = true
@@ -2952,7 +2968,7 @@ private fun DrawModeCardStack(
                                     com.tabula.v3.data.repository.ImageFeatureDetector.setFastMode(true)
                                     
                                     // 采集滑动起点（用于拇指侧检测）
-                                    onSwipeStart?.invoke(
+                                    p.onSwipeStart?.invoke(
                                         startOffset.x / size.width.toFloat(),
                                         startOffset.y / size.height.toFloat()
                                     )
@@ -2991,7 +3007,7 @@ private fun DrawModeCardStack(
                                                 lockedDirection = SwipeDirection.UP
                                             } else if (totalDy > totalDx * verticalRatio && 
                                                        centerDragOffsetY.value + dragAmount.y > 0 && 
-                                                       (enableDownSwipeClassify || onDownSwipeTrigger != null)) {
+                                                       (p.enableDownSwipeClassify || p.onDownSwipeTrigger != null)) {
                                                 // 明显向下滑动，且启用下滑功能
                                                 lockedDirection = SwipeDirection.DOWN
                                             } else if (totalDx > totalDy * 0.58f) {
@@ -3013,11 +3029,11 @@ private fun DrawModeCardStack(
                                                     preloadBitmapForDelete()
                                                 }
                                                 
-                                                if (enableSwipeHaptics && !deleteThresholdHapticTriggered && -newY > deleteThresholdPx) {
+                                                if (p.enableSwipeHaptics && !deleteThresholdHapticTriggered && -newY > deleteThresholdPx) {
                                                     deleteThresholdHapticTriggered = true
                                                     HapticFeedback.heavyTap(context)
                                                 }
-                                                if (enableSwipeHaptics && deleteThresholdHapticTriggered && -newY <= deleteThresholdPx) {
+                                                if (p.enableSwipeHaptics && deleteThresholdHapticTriggered && -newY <= deleteThresholdPx) {
                                                     deleteThresholdHapticTriggered = false
                                                     HapticFeedback.lightTap(context, throttle = true)
                                                 }
@@ -3028,15 +3044,15 @@ private fun DrawModeCardStack(
                                                 centerDragOffsetX.snapTo(centerDragOffsetX.value + dragAmount.x * 0.7f)
                                                 
                                                 // LIST_POPUP 模式：下滑触发弹层
-                                                if (onDownSwipeTrigger != null && !enableDownSwipeClassify) {
+                                                if (p.onDownSwipeTrigger != null && !p.enableDownSwipeClassify) {
                                                     // 达到阈值时触发弹层并重置卡片
                                                     if (newY > classifyThresholdPx && !classifyThresholdHapticTriggered) {
                                                         classifyThresholdHapticTriggered = true
-                                                        if (enableSwipeHaptics) {
+                                                        if (p.enableSwipeHaptics) {
                                                             HapticFeedback.mediumTap(context)
                                                         }
                                                         // 触发弹层
-                                                        onDownSwipeTrigger.invoke()
+                                                        p.onDownSwipeTrigger.invoke()
                                                         // 重置卡片位置（不重置 classifyThresholdHapticTriggered，避免持续触发振动）
                                                         scope.launch {
                                                             lockedDirection = SwipeDirection.NONE
@@ -3054,7 +3070,7 @@ private fun DrawModeCardStack(
                                                 }
                                                 
                                                 // 进入归类模式（第一阈值）
-                                                // 注意：不在这里触发 onSelectedIndexChange，由下面的 2D 选择逻辑统一处理
+                                                // 注意：不在这里触发 p.onSelectedIndexChange，由下面的 2D 选择逻辑统一处理
                                                 // 避免快速滑动时连续触发两次回调导致卡顿
                                                 val justEnteredClassifyMode = newY > classifyThresholdPx && !isClassifyMode
                                                 if (justEnteredClassifyMode) {
@@ -3062,7 +3078,7 @@ private fun DrawModeCardStack(
                                                     isClassifyMode = true
                                                     classifyStartX = centerDragOffsetX.value
                                                     classifyStartY = newY
-                                                    val defaultIndex = if (albums.isNotEmpty()) 1 else 0
+                                                    val defaultIndex = if (p.albums.isNotEmpty()) 1 else 0
                                                     selectedAlbumIndex = defaultIndex
                                                     lastSelectionChangeAt = SystemClock.uptimeMillis()
                                                     lastSelectedIndex = defaultIndex
@@ -3071,8 +3087,8 @@ private fun DrawModeCardStack(
                                                     // 只触发归类模式变化，不触发索引变化
                                                     // 索引变化由下面的 2D 选择逻辑统一处理
                                                     scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                                                        onClassifyModeChange?.invoke(true)
-                                                        if (enableSwipeHaptics) {
+                                                        p.onClassifyModeChange?.invoke(true)
+                                                        if (p.enableSwipeHaptics) {
                                                             HapticFeedback.mediumTap(context)
                                                         }
                                                     }
@@ -3089,8 +3105,8 @@ private fun DrawModeCardStack(
                                                     
                                                     // 异步触发外部回调和振动（使用节流的振动）
                                                     scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                                                        onClassifyModeChange?.invoke(false)
-                                                        if (enableSwipeHaptics) {
+                                                        p.onClassifyModeChange?.invoke(false)
+                                                        if (p.enableSwipeHaptics) {
                                                             HapticFeedback.lightTap(context, throttle = true)
                                                         }
                                                     }
@@ -3120,15 +3136,15 @@ private fun DrawModeCardStack(
                                                         val rowOffset = (relativeY / tagSwitchDistanceYPx).toInt()
                                                         
                                                         // 默认起始位置：第一个相册（索引1）
-                                                        val defaultIndex = if (albums.isNotEmpty()) 1 else 0
-                                                        val startRow = defaultIndex / tagsPerRow
-                                                        val startCol = defaultIndex % tagsPerRow
+                                                        val defaultIndex = if (p.albums.isNotEmpty()) 1 else 0
+                                                        val startRow = defaultIndex / p.tagsPerRow
+                                                        val startCol = defaultIndex % p.tagsPerRow
                                                         
                                                         // 计算新的行列并限制范围
-                                                        val totalRows = (totalTags + tagsPerRow - 1) / tagsPerRow
-                                                        val newCol = (startCol + colOffset).coerceIn(0, tagsPerRow - 1)
+                                                        val totalRows = (totalTags + p.tagsPerRow - 1) / p.tagsPerRow
+                                                        val newCol = (startCol + colOffset).coerceIn(0, p.tagsPerRow - 1)
                                                         val newRow = (startRow + rowOffset).coerceIn(0, totalRows - 1)
-                                                        val newIndex = (newRow * tagsPerRow + newCol).coerceIn(0, totalTags - 1)
+                                                        val newIndex = (newRow * p.tagsPerRow + newCol).coerceIn(0, totalTags - 1)
                                                         
                                                         // 只有索引真正变化时才更新状态
                                                         if (newIndex != lastCalculatedIndex || justEnteredClassifyMode) {
@@ -3137,7 +3153,7 @@ private fun DrawModeCardStack(
                                                             
                                                             // 检查是否需要更新外部状态
                                                             if (newIndex != selectedAlbumIndex || justEnteredClassifyMode) {
-                                                                val shouldVibrate = enableSwipeHaptics && 
+                                                                val shouldVibrate = p.enableSwipeHaptics && 
                                                                     newIndex != lastSelectedIndex && 
                                                                     !justEnteredClassifyMode
                                                                 selectedAlbumIndex = newIndex
@@ -3146,7 +3162,7 @@ private fun DrawModeCardStack(
                                                                 
                                                                 // 异步触发外部回调和振动（使用节流的振动）
                                                                 scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                                                                    onSelectedIndexChange?.invoke(newIndex)
+                                                                    p.onSelectedIndexChange?.invoke(newIndex)
                                                                     if (shouldVibrate) {
                                                                         HapticFeedback.lightTap(context, throttle = true)
                                                                     }
@@ -3169,7 +3185,7 @@ private fun DrawModeCardStack(
                                                 // 跟手同步动画：根据拖动进度同步更新左卡/右卡状态
                                                 // 使用屏幕宽度的 50% 作为基准，使动画同步更自然
                                                 val syncDistance = screenWidthPx * 0.5f
-                                                if (newX > 0 && drawState.canDraw(images.size)) {
+                                                if (newX > 0 && drawState.canDraw(p.images.size)) {
                                                     // 右滑发牌：左卡跟手向中间移动，同时旋转归正
                                                     val drawProgress = (newX / syncDistance).coerceIn(0f, 1f)
                                                     leftCardOffsetX.snapTo(-sideCardOffsetPx + sideCardOffsetPx * drawProgress)
@@ -3192,10 +3208,10 @@ private fun DrawModeCardStack(
                                                 }
                                                 
                                                 // 发牌阈值触发振动
-                                                if (enableSwipeHaptics && !swipeThresholdHapticTriggered) {
+                                                if (p.enableSwipeHaptics && !swipeThresholdHapticTriggered) {
                                                     val canTrigger = if (newX > 0) {
                                                         // 右滑发牌：检查是否可以发牌
-                                                        drawState.canDraw(images.size) && newX > swipeThresholdPx
+                                                        drawState.canDraw(p.images.size) && newX > swipeThresholdPx
                                                     } else {
                                                         // 左滑收牌：检查是否可以收牌
                                                         drawState.canRecall() && -newX > swipeThresholdPx
@@ -3271,7 +3287,7 @@ private fun DrawModeCardStack(
                                                     // 右滑 → 发牌
                                                     val triggered = offsetX > swipeThresholdPx || velocityX > velocityThreshold
                                                     if (triggered) {
-                                                        if (drawState.canDraw(images.size)) {
+                                                        if (drawState.canDraw(p.images.size)) {
                                                             executeDrawAnimation()
                                                         } else {
                                                             // 最后一张卡片，进入总结页面
@@ -3304,7 +3320,7 @@ private fun DrawModeCardStack(
                                                     
                                                     if (offsetX > 0) {
                                                         // 右滑 → 发牌
-                                                        if (drawState.canDraw(images.size)) {
+                                                        if (drawState.canDraw(p.images.size)) {
                                                             executeDrawAnimation()
                                                         } else {
                                                             executeLastCardAnimation()
@@ -3342,15 +3358,15 @@ private fun DrawModeCardStack(
                     badges = badgeInfo11.textBadges,
                     isLive = badgeInfo11.isLive,
                     metadataLines = rememberCardMetadataLines(
-                        centerCard, showCardMetadata, showCardLocation
+                        centerCard, p.showCardMetadata, p.showCardLocation
                     )
                 )
             }
         }
         
         // ========== 固定标签点击模式：外部触发 Genie 动画 ==========
-        LaunchedEffect(fixedTagTriggerIndex) {
-            if (fixedTagTriggerIndex != null && !genieController.isAnimating) {
+        LaunchedEffect(p.fixedTagTriggerIndex) {
+            if (p.fixedTagTriggerIndex != null && !p.genieController.isAnimating) {
                 // 预加载 bitmap（如果还没有）
                 if (preloadedBitmap == null) {
                     preloadBitmapForGenie()
@@ -3362,9 +3378,9 @@ private fun DrawModeCardStack(
                     }
                 }
                 // 执行 Genie 动画
-                executeGenieAnimation(fixedTagTriggerIndex)
+                executeGenieAnimation(p.fixedTagTriggerIndex)
                 // 通知外部动画完成
-                onFixedTagAnimationComplete?.invoke()
+                p.onFixedTagAnimationComplete?.invoke()
             }
         }
         
