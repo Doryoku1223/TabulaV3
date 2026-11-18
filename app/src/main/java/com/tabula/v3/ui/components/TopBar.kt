@@ -77,6 +77,21 @@ import com.tabula.v3.ui.theme.LqColor
  * @param onAlbumCleanupClick 图集选择按钮点击回调
  * @param modifier 外部修饰符
  */
+/** r619：图集清理模式一组 10 参收容器（private，签名由 wrapper 保留，调用点不动；口径同 r612 YearMonthPanelParams）。 */
+private class TopBarCleanupParams(
+    val isAlbumCleanupMode: Boolean = false,
+    val albumCleanupName: String? = null,
+    val albumCleanupTotalGroups: Int = 0,
+    val albumCleanupRemainingGroups: Int = 0,
+    val albumCleanupTotalImages: Int = 0,
+    val albumCleanupRemainingImages: Int = 0,
+    val albumCleanupDisplayMode: AlbumCleanupDisplayMode = AlbumCleanupDisplayMode.GROUPS,
+    val onAlbumCleanupDisplayModeToggle: (() -> Unit)? = null,
+    val onAlbumCleanupClick: (() -> Unit)? = null,
+    /** r233：「重复照片清理」入口（专项清理），与「选择图集」并排。 */
+    val onDuplicateCleanupClick: (() -> Unit)? = null
+)
+
 @Composable
 fun TopBar(
     currentIndex: Int,
@@ -100,6 +115,43 @@ fun TopBar(
     onDuplicateCleanupClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    TopBarContent(
+        currentIndex = currentIndex,
+        totalCount = totalCount,
+        currentImage = currentImage,
+        displayMode = displayMode,
+        onTrashClick = onTrashClick,
+        onSettingsClick = onSettingsClick,
+        onTrashButtonBoundsChanged = onTrashButtonBoundsChanged,
+        cleanup = TopBarCleanupParams(
+            isAlbumCleanupMode = isAlbumCleanupMode,
+            albumCleanupName = albumCleanupName,
+            albumCleanupTotalGroups = albumCleanupTotalGroups,
+            albumCleanupRemainingGroups = albumCleanupRemainingGroups,
+            albumCleanupTotalImages = albumCleanupTotalImages,
+            albumCleanupRemainingImages = albumCleanupRemainingImages,
+            albumCleanupDisplayMode = albumCleanupDisplayMode,
+            onAlbumCleanupDisplayModeToggle = onAlbumCleanupDisplayModeToggle,
+            onAlbumCleanupClick = onAlbumCleanupClick,
+            onDuplicateCleanupClick = onDuplicateCleanupClick
+        ),
+        modifier = modifier
+    )
+}
+
+/** r619：重函数体（原 176 寄存器收窄——cleanup 组 10 参经由容器引用，不再全程存活）。 */
+@Composable
+private fun TopBarContent(
+    currentIndex: Int,
+    totalCount: Int,
+    currentImage: ImageFile?,
+    displayMode: TopBarDisplayMode,
+    onTrashClick: () -> Unit,
+    onSettingsClick: () -> Unit,
+    onTrashButtonBoundsChanged: ((Rect) -> Unit)?,
+    cleanup: TopBarCleanupParams,
+    modifier: Modifier = Modifier
+) {
     val context = LocalContext.current
     val isDarkTheme = LocalIsDarkTheme.current
     val textColor = LqColor.primaryText(isDarkTheme)
@@ -120,7 +172,7 @@ fun TopBar(
         verticalAlignment = Alignment.CenterVertically
     ) {
         // 左侧：索引/时间 或 图集清理进度
-        if (isAlbumCleanupMode && albumCleanupName != null) {
+        if (cleanup.isAlbumCleanupMode && cleanup.albumCleanupName != null) {
             // 图集清理模式：显示图集名称和进度（点击可切换显示模式）
             // r379 有意不加 bearing offset：左文字是任意图集名，没有固定字形内缩可抵消。
             androidx.compose.foundation.layout.Column(
@@ -129,12 +181,12 @@ fun TopBar(
                     indication = null,  // 禁用点击反馈效果
                     onClick = {
                         HapticFeedback.lightTap(context)
-                        onAlbumCleanupDisplayModeToggle?.invoke()
+                        cleanup.onAlbumCleanupDisplayModeToggle?.invoke()
                     }
                 )
             ) {
                 Text(
-                    text = albumCleanupName,
+                    text = cleanup.albumCleanupName,
                     style = MaterialTheme.typography.titleLarge.copy(
                         fontWeight = FontWeight.Bold,
                         fontSize = LqFont.Headline
@@ -144,10 +196,10 @@ fun TopBar(
                 )
                 // 根据显示模式显示组数或照片数
                 // 照片模式下，剩余数需要减去当前批次已滑过的数量，实现实时更新
-                val displayRemainingImages = (albumCleanupRemainingImages - currentIndex).coerceAtLeast(0)
-                val statsText = when (albumCleanupDisplayMode) {
-                    AlbumCleanupDisplayMode.GROUPS -> "共 $albumCleanupTotalGroups 组 · 剩余 $albumCleanupRemainingGroups 组"
-                    AlbumCleanupDisplayMode.PHOTOS -> "共 $albumCleanupTotalImages 张 · 剩余 $displayRemainingImages 张"
+                val displayRemainingImages = (cleanup.albumCleanupRemainingImages - currentIndex).coerceAtLeast(0)
+                val statsText = when (cleanup.albumCleanupDisplayMode) {
+                    AlbumCleanupDisplayMode.GROUPS -> "共 ${cleanup.albumCleanupTotalGroups} 组 · 剩余 ${cleanup.albumCleanupRemainingGroups} 组"
+                    AlbumCleanupDisplayMode.PHOTOS -> "共 ${cleanup.albumCleanupTotalImages} 张 · 剩余 $displayRemainingImages 张"
                 }
                 Text(
                     text = statsText,
@@ -194,30 +246,30 @@ fun TopBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
             // 图集选择按钮（仅在有回调时显示）
-            if (onAlbumCleanupClick != null) {
+            if (cleanup.onAlbumCleanupClick != null) {
                 ActionIconButton(
                     icon = Icons.Rounded.PhotoLibrary,
                     contentDescription = "选择图集",
                     onClick = {
                         HapticFeedback.lightTap(context)
-                        onAlbumCleanupClick()
+                        cleanup.onAlbumCleanupClick()
                     },
-                    backgroundColor = if (isAlbumCleanupMode) accentColor.copy(alpha = 0.15f) else buttonBgColor,
-                    iconColor = if (isAlbumCleanupMode) accentColor else buttonIconColor,
-                    forceNormalStyle = isAlbumCleanupMode  // 高亮时强制使用普通样式
+                    backgroundColor = if (cleanup.isAlbumCleanupMode) accentColor.copy(alpha = 0.15f) else buttonBgColor,
+                    iconColor = if (cleanup.isAlbumCleanupMode) accentColor else buttonIconColor,
+                    forceNormalStyle = cleanup.isAlbumCleanupMode  // 高亮时强制使用普通样式
                 )
                 
                 Spacer(modifier = Modifier.width(8.dp))
             }
 
             // r233：专项清理入口。形态与旁边「选择图集」完全一致（同一个 ActionIconButton），不新造按钮。
-            if (onDuplicateCleanupClick != null) {
+            if (cleanup.onDuplicateCleanupClick != null) {
                 ActionIconButton(
                     icon = Icons.Outlined.FilterNone,
                     contentDescription = "重复照片清理",
                     onClick = {
                         HapticFeedback.lightTap(context)
-                        onDuplicateCleanupClick()
+                        cleanup.onDuplicateCleanupClick()
                     },
                     backgroundColor = buttonBgColor,
                     iconColor = buttonIconColor

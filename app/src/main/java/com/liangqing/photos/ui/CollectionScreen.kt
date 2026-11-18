@@ -790,57 +790,21 @@ fun CollectionScreen(
                 // r278（方案五）：底部筛选 Dock（本页五维度，无时长）。
                 // r298（用户报障）：多选态必须让位给批量动作条，否则两条都贴底互相压住。
                 // 与 AlbumViewScreen / SystemAlbumViewScreen / 回收站同一口径。
+                // r619：dockYears/activeCount/六个 sections lambda 整块抽顶层 composable
+                // 降寄存器（同 r506b CollapsibleCollectionHeader 手法）。
                 if (!local.selectionMode) {
-                // r361：年份选项由未筛选条目的实际年份生成并缓存，避免组合期 O(N)（r355/r356 的教训）。
-                val dockYears = remember(entries) {
-                    CollectionFilters.availableYears(entries.mapNotNull { it.timeMillis })
-                }
-                FilterDock(
-                    backdropLayer = contentLayer,
-                    backdropCoordinates = local.contentCoords,
-                    activeCount = listOf(
-                        local.filter.kind != MediaFilter.ALL,
-                        local.filter.size != SizeBucket.ALL,
-                        local.filter.time != TimeBucket.ALL,
-                        local.filter.year != null,
-                        local.sort != CollectionSort.TIME_NEWEST,
-                        local.groupPeriod != com.tabula.v3.ui.screens.GalleryGrouping.Period.NONE
-                    ).count { it },
-                    sections = listOfNotNull(
-                        FilterSectionSpec(
-                            label = "类型",
-                            optionLabels = MediaFilter.entries.map { com.tabula.v3.data.model.MediaClassification.labelOf(it) },
-                            selectedLabel = com.tabula.v3.data.model.MediaClassification.labelOf(local.filter.kind)
-                        ) { i -> local.filter = local.filter.copy(kind = MediaFilter.entries[i]) },
-                        FilterSectionSpec(
-                            label = "大小",
-                            optionLabels = SizeBucket.entries.map { it.label },
-                            selectedLabel = local.filter.size.label
-                        ) { i -> local.filter = local.filter.copy(size = SizeBucket.entries[i]) },
-                        FilterSectionSpec(
-                            label = "时间",
-                            optionLabels = TimeBucket.entries.map { it.label },
-                            selectedLabel = local.filter.time.label
-                        ) { i -> local.filter = local.filter.copy(time = TimeBucket.entries[i]) },
-                        yearFilterSection(dockYears, local.filter.year) { y -> local.filter = local.filter.copy(year = y) },
-                        FilterSectionSpec(
-                            label = "排序",
-                            optionLabels = CollectionSort.entries.map { it.label },
-                            selectedLabel = local.sort.label
-                        ) { i -> local.sort = CollectionSort.entries[i] },
-                        FilterSectionSpec(
-                            label = "分组",
-                            optionLabels = collectionGroupingPeriods.map { it.label },
-                            selectedLabel = local.groupPeriod.label
-                        ) { i -> local.groupPeriod = collectionGroupingPeriods[i] }
-                    ),
-                    resultLine = "结果 ${shown.size} 项 · 原共 ${entries.size} 项",
-                    onReset = { local.filter = CollectionFilter() },
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .navigationBarsPadding()
-                        .padding(bottom = 24.dp)  // r280：与首页「卡片/图库」胶囊同一放置（navigationBarsPadding+24）
-                )
+                    CollectionFilterDock(
+                        local = local,
+                        shownCount = shown.size,
+                        totalCount = entries.size,
+                        yearsSource = entries,
+                        groupingPeriods = collectionGroupingPeriods,
+                        backdropLayer = contentLayer,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .navigationBarsPadding()
+                            .padding(bottom = 24.dp)  // r280：与首页「卡片/图库」胶囊同一放置（navigationBarsPadding+24）
+                    )
                 }
 
                 // r294：与手机图集页同款右缘月度时间轴（复用既有构件，不新造轮子）。
@@ -901,6 +865,70 @@ fun CollectionScreen(
             }
         }
     }
+}
+
+/**
+ * r619：四清单页底部筛选 Dock 的参数装配块（dockYears 缓存 + activeCount + 六个维度
+ * sections）从 [CollectionScreen] 整块抽出降寄存器——177 → 目标 ~155。
+ * 状态写入全部经由 [CollectionLocalState]（与 r610 同一口径），本函数不持任何新状态。
+ */
+@Composable
+private fun CollectionFilterDock(
+    local: CollectionLocalState,
+    shownCount: Int,
+    totalCount: Int,
+    /** 年份选项的数据源（未筛选条目）；remember 缓存避免组合期 O(N)（r355/r356 教训）。 */
+    yearsSource: List<CollectionEntry>,
+    groupingPeriods: List<com.tabula.v3.ui.screens.GalleryGrouping.Period>,
+    backdropLayer: androidx.compose.ui.graphics.layer.GraphicsLayer,
+    modifier: Modifier = Modifier
+) {
+    val dockYears = remember(yearsSource) {
+        CollectionFilters.availableYears(yearsSource.mapNotNull { it.timeMillis })
+    }
+    FilterDock(
+        backdropLayer = backdropLayer,
+        backdropCoordinates = local.contentCoords,
+        activeCount = listOf(
+            local.filter.kind != MediaFilter.ALL,
+            local.filter.size != SizeBucket.ALL,
+            local.filter.time != TimeBucket.ALL,
+            local.filter.year != null,
+            local.sort != CollectionSort.TIME_NEWEST,
+            local.groupPeriod != com.tabula.v3.ui.screens.GalleryGrouping.Period.NONE
+        ).count { it },
+        sections = listOfNotNull(
+            FilterSectionSpec(
+                label = "类型",
+                optionLabels = MediaFilter.entries.map { com.tabula.v3.data.model.MediaClassification.labelOf(it) },
+                selectedLabel = com.tabula.v3.data.model.MediaClassification.labelOf(local.filter.kind)
+            ) { i -> local.filter = local.filter.copy(kind = MediaFilter.entries[i]) },
+            FilterSectionSpec(
+                label = "大小",
+                optionLabels = SizeBucket.entries.map { it.label },
+                selectedLabel = local.filter.size.label
+            ) { i -> local.filter = local.filter.copy(size = SizeBucket.entries[i]) },
+            FilterSectionSpec(
+                label = "时间",
+                optionLabels = TimeBucket.entries.map { it.label },
+                selectedLabel = local.filter.time.label
+            ) { i -> local.filter = local.filter.copy(time = TimeBucket.entries[i]) },
+            yearFilterSection(dockYears, local.filter.year) { y -> local.filter = local.filter.copy(year = y) },
+            FilterSectionSpec(
+                label = "排序",
+                optionLabels = CollectionSort.entries.map { it.label },
+                selectedLabel = local.sort.label
+            ) { i -> local.sort = CollectionSort.entries[i] },
+            FilterSectionSpec(
+                label = "分组",
+                optionLabels = groupingPeriods.map { it.label },
+                selectedLabel = local.groupPeriod.label
+            ) { i -> local.groupPeriod = groupingPeriods[i] }
+        ),
+        resultLine = "结果 $shownCount 项 · 原共 $totalCount 项",
+        onReset = { local.filter = CollectionFilter() },
+        modifier = modifier
+    )
 }
 
 /**
