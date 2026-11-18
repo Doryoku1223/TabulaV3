@@ -1,5 +1,47 @@
 # 两清（LiangQing）交接文档
 
+## ✅ r607（2026-11-18 14:10）：提醒设置页 dex 收口 210 → **69**，全 App 最高 207 → 204
+
+用户：「dex继续压」。本轮打的是 r605 列出的头号热点 `SettingsScreenKt.ReminderSettingsScreen`（207）。
+
+### 踩坑先记：只抽子函数会**变高**
+
+第一版只把三段「标题 + 开关卡 + 说明」整块抽成 `ReminderToggleSection`，参数照旧逐项传（10 个），实测 **207 → 210**：
+子函数自己的寄存器降了，但父函数要为三次调用各留一整排实参（Color 是 `ULong`，一个占 2 个寄存器）。
+**结论：先收参数，再抽子函数；顺序反过来只是把压力挪了个地方。**
+
+### 最终做法（r603 参数收容器 + 常量 spec 两招叠用）
+
+1. **`SettingsColors`**（`SettingsUiState.kt`）：`background / card / text / secondaryText / accent` 五个 Color 打成 `@Immutable` 一个引用；
+   统一用 `@Composable fun settingsColors(isDark, accent = TabulaColors.EyeGold)` 构建 —— **别再手写五连 Color 实参**。
+2. **`ReminderSettingsState` / `ReminderSettingsActions`**：3 个开关状态 + 4 个回调各收成一个 `@Immutable` 对象；
+   `ReminderSettingsScreen(colors, state, actions)` 只剩 3 个参数（原来 11 个）。调用点在 `MainActivity.reminderSettingsContent`。
+3. **`ReminderSectionSpec` 顶层常量**：三段的标题 / 图标 / 图标色 / 开关文案 / 说明都是死字符串，做成 `REMINDER_DELETE_CONFIRM` / `REMINDER_ARCHIVE_NOTICE` / `REMINDER_WEEKLY` 三个顶层 `private val`，调用点只传 `spec + checked + colors + onCheckedChange`（4 个参数）。
+4. 底部橙底「安全提示」整块抽成 `ReminderSafetyNote(colors)`。
+
+| 方法 | 前 | 后 |
+|---|---|---|
+| `SettingsScreenKt.ReminderSettingsScreen` | 207 | **69** |
+| `SettingsScreenKt.ReminderSafetyNote`（新） | — | 122 |
+| 全 App 最高 | 207 | **204**（`CardStackKt.DrawModeCardStack`，本体与其内部 `executeRecallAnimation` 同为 204） |
+
+UI 与间距**逐像素未变**：`SectionHeader` / `SettingsGroup` / `SettingsSwitchItem` / `JustifiedNoteText` 的调用参数原样保留。
+
+### 验收
+
+- **GATE 全绿**：`testDebugUnitTest`（1243 / 0 failed）+ `detekt`（0 findings）+ `lintDebug`。
+- **模拟器实测（深色，emulator-5554）**：提醒设置页三段（删除确认 / 归档提醒 / 每周重复提醒）+ 安全提示块渲染正常；
+  点「删除前确认」开关 → 立刻变金、写回偏好（截图后已点回复原，未改用户设置）。
+- 出货 **453 / 0.56.05-liangqing**，md5 `8b65d8c26c479987498d77297f814129`，bytes 129,171,944，已 `adb install -r`。
+- 未验证：浅色主题下的提醒设置页；真机仍不在线。
+
+### 下一个 dex 热点
+
+`CardStackKt.DrawModeCardStack` 204（33 个参数，800+ 行，内含 `executeRecallAnimation` / `executeGenieAnimation` 两个 100+ 的方法）。
+降它只能走参数收容器（把一个 composable 的 33 参数压成一个 `DrawParams`），但 `p.xxx` 改名面覆盖整个函数体，比本轮风险高，建议单独一轮做、改完必须真机点一遍发牌/收牌/下滑分类。
+
+---
+
 ## ✅ r606（2026-11-18 13:20）：NAS 同步 / 综合统计 的分区间距收口
 
 **用户报障（原文）**：「Nas 同步、综合统计 里面还有板块和左上角板块标题的间距没有统一到。」

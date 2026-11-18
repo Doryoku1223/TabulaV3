@@ -2148,41 +2148,28 @@ private fun tryOpenWidgetPicker(context: android.content.Context, onSuccess: () 
  */
 
 @Composable
-@Suppress("UnusedParameter", "ComposeModifierMissing") // r522：UI 对称签名/演示组件，参数未用属 API 对称性，删参收益低于调用点改动面
+@Suppress("ComposeModifierMissing") // 页面级根组件，调用方不传 modifier（导航直调）
 fun ReminderSettingsScreen(
-    backgroundColor: Color,
-    cardColor: Color,
-    textColor: Color,
-    secondaryTextColor: Color,
-    accentColor: Color,
-    // 删除前确认
-    showDeleteConfirm: Boolean,
-    onShowDeleteConfirmChange: (Boolean) -> Unit,
-    // 原图删除提醒
-    sourceImageDeletionStrategy: SourceImageDeletionStrategy,
-    onSourceImageDeletionStrategyChange: (SourceImageDeletionStrategy) -> Unit,
-    // r362：§0.4 #10 克制版周提醒（默认关）
-    weeklyReminderEnabled: Boolean,
-    onWeeklyReminderEnabledChange: (Boolean) -> Unit,
-    onNavigateBack: () -> Unit
+    colors: SettingsColors,
+    state: ReminderSettingsState,
+    actions: ReminderSettingsActions
 ) {
     val context = LocalContext.current
-    val isDarkTheme = LocalIsDarkTheme.current
-    
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .settingsScreenBackground(com.tabula.v3.ui.theme.LocalIsDarkTheme.current, backgroundColor)
+            .settingsScreenBackground(LocalIsDarkTheme.current, colors.background)
             .statusBarsPadding()
     ) {
         // 顶部栏
         // r601：统一 LqTopBar —— 56dp / 左右 12dp / 标题居中
         LqTopBar(
             title = "提醒设置",
-            textColor = textColor,
+            textColor = colors.text,
             onBack = {
                 HapticFeedback.lightTap(context)
-                onNavigateBack()
+                actions.onNavigateBack()
             }
         )
 
@@ -2196,142 +2183,52 @@ fun ReminderSettingsScreen(
         ) {
             Spacer(modifier = Modifier.height(12.dp))
 
-            // ========== 删除前确认 ==========
-            SectionHeader("删除确认", textColor)
-            SettingsGroup(cardColor) {
-                SettingsSwitchItem(
-                    icon = Icons.Outlined.Delete,
-                    iconTint = Color(0xFFFF453A), // Red
-                    title = "删除前确认",
-                    textColor = textColor,
-                    checked = showDeleteConfirm,
-                    onCheckedChange = {
-                        HapticFeedback.lightTap(context)
-                        onShowDeleteConfirmChange(it)
-                    }
-                )
-                
-                // 说明文字
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                        .padding(bottom = 12.dp)
-                ) {
-                    JustifiedNoteText(
-                        text = "开启后，删除照片时会弹出确认对话框，防止误删",
-                        color = secondaryTextColor.copy(alpha = 0.7f),
-                        style = MaterialTheme.typography.bodySmall
-                    )
+            // r607：三段「分区标题 + 开关卡 + 说明」形状一致，整块抽成 ReminderToggleSection，
+            // 主函数不再内联三份卡片树（dex 寄存器 207 → 见 HANDOFF r607 段）。
+            ReminderToggleSection(
+                spec = REMINDER_DELETE_CONFIRM,
+                checked = state.showDeleteConfirm,
+                colors = colors,
+                onCheckedChange = {
+                    HapticFeedback.lightTap(context)
+                    actions.onShowDeleteConfirmChange(it)
                 }
-            }
+            )
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // ========== 原图删除提醒 ==========
-            SectionHeader("归档提醒", textColor)
-            SettingsGroup(cardColor) {
-                SettingsSwitchItem(
-                    icon = Icons.Outlined.Collections,
-                    iconTint = Color(0xFFFF9F0A), // Orange
-                    title = "切换图库时提醒删除原图",
-                    textColor = textColor,
-                    checked = sourceImageDeletionStrategy == SourceImageDeletionStrategy.ASK_EVERY_TIME,
-                    onCheckedChange = { enabled ->
-                        HapticFeedback.lightTap(context)
-                        val newStrategy = if (enabled) {
+            ReminderToggleSection(
+                spec = REMINDER_ARCHIVE_NOTICE,
+                checked = state.sourceImageDeletionStrategy == SourceImageDeletionStrategy.ASK_EVERY_TIME,
+                colors = colors,
+                onCheckedChange = { enabled ->
+                    HapticFeedback.lightTap(context)
+                    actions.onSourceImageDeletionStrategyChange(
+                        if (enabled) {
                             SourceImageDeletionStrategy.ASK_EVERY_TIME
                         } else {
                             SourceImageDeletionStrategy.MANUAL_IN_ALBUMS
                         }
-                        onSourceImageDeletionStrategyChange(newStrategy)
-                    }
-                )
-                
-                // 说明文字
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                        .padding(bottom = 12.dp)
-                ) {
-                    JustifiedNoteText(
-                        text = "归档照片到图集后，切换到图库界面时弹出提醒询问是否批量删除原图。关闭则需要手动处理。",
-                        color = secondaryTextColor.copy(alpha = 0.7f),
-                        style = MaterialTheme.typography.bodySmall
                     )
                 }
-            }
+            )
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // ========== r362：每周重复提醒（§0.4 #10，克制版） ==========
-            SectionHeader("每周重复提醒", textColor)
-            SettingsGroup(cardColor) {
-                SettingsSwitchItem(
-                    icon = Icons.Outlined.NotificationsActive,
-                    iconTint = Color(0xFF64D2FF), // Light Blue
-                    title = "每周重复照片提醒",
-                    textColor = textColor,
-                    checked = weeklyReminderEnabled,
-                    onCheckedChange = { enabled ->
-                        HapticFeedback.lightTap(context)
-                        onWeeklyReminderEnabledChange(enabled)
-                    }
-                )
-
-                // 说明文字
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                        .padding(bottom = 12.dp)
-                ) {
-                    JustifiedNoteText(
-                        text = "默认关闭。开启后每周最多提醒一条，且只在检测到疑似重复照片时才发；没有重复绝不打扰。通知走系统的「重复照片识别」渠道，随时可以关。",
-                        color = secondaryTextColor.copy(alpha = 0.7f),
-                        style = MaterialTheme.typography.bodySmall
-                    )
+            ReminderToggleSection(
+                spec = REMINDER_WEEKLY,
+                checked = state.weeklyReminderEnabled,
+                colors = colors,
+                onCheckedChange = { enabled ->
+                    HapticFeedback.lightTap(context)
+                    actions.onWeeklyReminderEnabledChange(enabled)
                 }
-            }
+            )
 
             Spacer(modifier = Modifier.height(SettingsSpacing.SectionGap))
             
             // 安全说明
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xFFFF9F0A).copy(alpha = 0.1f))
-                    .padding(16.dp)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.Top
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Info,
-                        contentDescription = null,
-                        tint = Color(0xFFFF9F0A),
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column {
-                        Text(
-                            text = "安全提示",
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = Color(0xFFFF9F0A)
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        JustifiedNoteText(
-                            text = "系统会确保照片已成功复制到图集后，才会提供删除原图的选项，避免照片丢失。",
-                            color = textColor.copy(alpha = 0.8f),
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                }
-            }
+            ReminderSafetyNote(colors)
 
             // 底部留出导航栏空间，实现沉浸式效果
             Spacer(modifier = Modifier.height(28.dp).navigationBarsPadding())
@@ -2340,6 +2237,120 @@ fun ReminderSettingsScreen(
 }
 
 // ========== 辅助组件 ==========
+
+/**
+ * r607：提醒设置页每段的固定文案/图标（常量，不参与重组）。
+ */
+private class ReminderSectionSpec(
+    val header: String,
+    val icon: ImageVector,
+    val iconTint: Color,
+    val switchTitle: String,
+    val note: String
+)
+
+private val REMINDER_DELETE_CONFIRM = ReminderSectionSpec(
+    header = "删除确认",
+    icon = Icons.Outlined.Delete,
+    iconTint = Color(0xFFFF453A), // Red
+    switchTitle = "删除前确认",
+    note = "开启后，删除照片时会弹出确认对话框，防止误删"
+)
+
+private val REMINDER_ARCHIVE_NOTICE = ReminderSectionSpec(
+    header = "归档提醒",
+    icon = Icons.Outlined.Collections,
+    iconTint = Color(0xFFFF9F0A), // Orange
+    switchTitle = "切换图库时提醒删除原图",
+    note = "归档照片到图集后，切换到图库界面时弹出提醒询问是否批量删除原图。关闭则需要手动处理。"
+)
+
+// r362：每周重复提醒（§0.4 #10，克制版）
+private val REMINDER_WEEKLY = ReminderSectionSpec(
+    header = "每周重复提醒",
+    icon = Icons.Outlined.NotificationsActive,
+    iconTint = Color(0xFF64D2FF), // Light Blue
+    switchTitle = "每周重复照片提醒",
+    note = "默认关闭。开启后每周最多提醒一条，且只在检测到疑似重复照片时才发；没有重复绝不打扰。通知走系统的「重复照片识别」渠道，随时可以关。"
+)
+
+/**
+ * r607：提醒设置页的「分区标题 + 单开关卡片 + 说明」整块。
+ *
+ * 三段的形状完全一致，抽出来后主函数只保留三次调用（dex 寄存器 210 → 见 HANDOFF r607 段）；
+ * 说明文字仍走 [JustifiedNoteText]（真两端对齐），间距与旧版逐像素一致。
+ */
+@Composable
+@Suppress("ModifierMissing", "ComposeModifierMissing") // 只在本文件内被调用，调用方不传 modifier
+private fun ReminderToggleSection(
+    spec: ReminderSectionSpec,
+    checked: Boolean,
+    colors: SettingsColors,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    SectionHeader(spec.header, colors.text)
+    SettingsGroup(colors.card) {
+        SettingsSwitchItem(
+            icon = spec.icon,
+            iconTint = spec.iconTint,
+            title = spec.switchTitle,
+            textColor = colors.text,
+            checked = checked,
+            onCheckedChange = onCheckedChange
+        )
+
+        // 说明文字
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 12.dp)
+        ) {
+            JustifiedNoteText(
+                text = spec.note,
+                color = colors.secondaryText.copy(alpha = 0.7f),
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+    }
+}
+
+/** r607：橙底「安全提示」块（提醒设置页底部）。 */
+@Composable
+@Suppress("ModifierMissing", "ComposeModifierMissing") // 只在本文件内被调用
+private fun ReminderSafetyNote(colors: SettingsColors) {
+    val warn = Color(0xFFFF9F0A)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(warn.copy(alpha = 0.1f))
+            .padding(16.dp)
+    ) {
+        Row(verticalAlignment = Alignment.Top) {
+            Icon(
+                imageVector = Icons.Outlined.Info,
+                contentDescription = null,
+                tint = warn,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Column {
+                Text(
+                    text = "安全提示",
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                    color = warn
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                JustifiedNoteText(
+                    text = "系统会确保照片已成功复制到图集后，才会提供删除原图的选项，避免照片丢失。",
+                    color = colors.text.copy(alpha = 0.8f),
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
+    }
+}
 
 /**
  * r595：行内徽标（「实验」）——实验室页面取消后，真正实验性的功能靠它标注。

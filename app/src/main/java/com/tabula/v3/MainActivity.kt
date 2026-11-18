@@ -92,7 +92,10 @@ import com.tabula.v3.ui.screens.DisplaySettingsScreen
 import com.tabula.v3.ui.screens.OcrIndexScreen
 import com.tabula.v3.ui.screens.TopLargeFilesScreen
 import com.tabula.v3.ui.screens.PhotoSearchScreen
+import com.tabula.v3.ui.screens.ReminderSettingsActions
 import com.tabula.v3.ui.screens.ReminderSettingsScreen
+import com.tabula.v3.ui.screens.ReminderSettingsState
+import com.tabula.v3.ui.screens.settingsColors
 import com.tabula.v3.ui.screens.StatisticsScreen
 import com.tabula.v3.ui.screens.AlbumViewScreen
 import com.tabula.v3.ui.screens.OnboardingScreen
@@ -1980,33 +1983,34 @@ fun TabulaApp(
         val isDark = LocalIsDarkTheme.current
         val context = LocalContext.current
         ReminderSettingsScreen(
-            backgroundColor = LqColor.background(isDark),
-            cardColor = com.tabula.v3.ui.components.lqCardColor(isDark),
-            textColor = LqColor.primaryText(isDark),
-            secondaryTextColor = LqColor.secondaryText(),
-            accentColor = TabulaColors.EyeGold,
-            showDeleteConfirm = showDeleteConfirm,
-            onShowDeleteConfirmChange = { enabled ->
-                showDeleteConfirm = enabled
-                preferences.showDeleteConfirm = enabled
-            },
-            sourceImageDeletionStrategy = sourceImageDeletionStrategy,
-            onSourceImageDeletionStrategyChange = { strategy ->
-                sourceImageDeletionStrategy = strategy
-                preferences.sourceImageDeletionStrategy = strategy
-                val message = if (strategy == SourceImageDeletionStrategy.ASK_EVERY_TIME) "归档提醒已开启" else "归档提醒已关闭"
-                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-            },
-            // r362：§0.4 #10 克制版周提醒——开关一变即重排/取消唯一任务（默认关）。
-            weeklyReminderEnabled = weeklyReminderEnabled,
-            onWeeklyReminderEnabledChange = { enabled ->
-                weeklyReminderEnabled = enabled
-                preferences.weeklyReminderEnabled = enabled
-                com.tabula.v3.notify.WeeklyReminderScheduler.apply(context, enabled)
-                val message = if (enabled) "每周重复提醒已开启（仅在有疑似重复时提醒）" else "每周重复提醒已关闭"
-                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-            },
-            onNavigateBack = { currentScreen = AppScreen.SETTINGS }
+            colors = settingsColors(isDark),
+            state = ReminderSettingsState(
+                showDeleteConfirm = showDeleteConfirm,
+                sourceImageDeletionStrategy = sourceImageDeletionStrategy,
+                // r362：§0.4 #10 克制版周提醒（默认关）
+                weeklyReminderEnabled = weeklyReminderEnabled
+            ),
+            actions = ReminderSettingsActions(
+                onShowDeleteConfirmChange = { enabled ->
+                    showDeleteConfirm = enabled
+                    preferences.showDeleteConfirm = enabled
+                },
+                onSourceImageDeletionStrategyChange = { strategy ->
+                    sourceImageDeletionStrategy = strategy
+                    preferences.sourceImageDeletionStrategy = strategy
+                    val message = if (strategy == SourceImageDeletionStrategy.ASK_EVERY_TIME) "归档提醒已开启" else "归档提醒已关闭"
+                    Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                },
+                // 开关一变即重排/取消唯一任务（默认关）。
+                onWeeklyReminderEnabledChange = { enabled ->
+                    weeklyReminderEnabled = enabled
+                    preferences.weeklyReminderEnabled = enabled
+                    com.tabula.v3.notify.WeeklyReminderScheduler.apply(context, enabled)
+                    val message = if (enabled) "每周重复提醒已开启（仅在有疑似重复时提醒）" else "每周重复提醒已关闭"
+                    Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                },
+                onNavigateBack = { currentScreen = AppScreen.SETTINGS }
+            )
         )
     }
     

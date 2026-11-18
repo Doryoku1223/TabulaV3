@@ -1,9 +1,15 @@
 package com.tabula.v3.ui.screens
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.graphics.Color
+import com.tabula.v3.data.preferences.SourceImageDeletionStrategy
+import com.tabula.v3.data.preferences.TagSelectionMode
 import com.tabula.v3.data.preferences.ThemeMode
 import com.tabula.v3.data.preferences.TopBarDisplayMode
-import com.tabula.v3.data.preferences.TagSelectionMode
+import com.tabula.v3.ui.components.lqCardColor
+import com.tabula.v3.ui.theme.LqColor
+import com.tabula.v3.ui.theme.TabulaColors
 
 /**
  * r603：SettingsScreen 的参数容器（方案 A）。
@@ -12,6 +18,50 @@ import com.tabula.v3.data.preferences.TagSelectionMode
  * 按语义收进三个 @Immutable 对象后，签名降到 5 个参数，寄存器预算留给函数体。
  * 字段顺序与既有设置页分组一致，新增设置优先加进对应组，别再往函数签名上加参数。
  */
+/**
+ * r607：二级设置页共用的配色包。
+ *
+ * 五个 Color 逐项传进 composable 要占 10 个寄存器（Color 是 ULong），
+ * 收成一个 @Immutable 对象后只占 1 个引用寄存器 —— ReminderSettingsScreen
+ * 的寄存器从 210 降下来的主因之一。构建统一走 [settingsColors]，不要再手写五连。
+ */
+@Immutable
+data class SettingsColors(
+    val background: Color,
+    val card: Color,
+    val text: Color,
+    val secondaryText: Color,
+    val accent: Color,
+)
+
+@Composable
+fun settingsColors(isDark: Boolean, accent: Color = TabulaColors.EyeGold): SettingsColors =
+    SettingsColors(
+        background = LqColor.background(isDark),
+        card = lqCardColor(isDark),
+        text = LqColor.primaryText(isDark),
+        secondaryText = LqColor.secondaryText(),
+        accent = accent,
+    )
+
+/** r607：「提醒设置」页的开关状态。 */
+@Immutable
+data class ReminderSettingsState(
+    val showDeleteConfirm: Boolean = true,
+    val sourceImageDeletionStrategy: SourceImageDeletionStrategy =
+        SourceImageDeletionStrategy.MANUAL_IN_ALBUMS,
+    val weeklyReminderEnabled: Boolean = false,
+)
+
+/** r607：「提醒设置」页的回调包（与 [ReminderSettingsState] 一一对应）。 */
+@Immutable
+data class ReminderSettingsActions(
+    val onShowDeleteConfirmChange: (Boolean) -> Unit = {},
+    val onSourceImageDeletionStrategyChange: (SourceImageDeletionStrategy) -> Unit = {},
+    val onWeeklyReminderEnabledChange: (Boolean) -> Unit = {},
+    val onNavigateBack: () -> Unit = {},
+)
+
 @Immutable
 data class SettingsDisplayState(
     val imageCount: Int = 0,
