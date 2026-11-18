@@ -719,85 +719,16 @@ contentAlignment = Alignment.TopCenter
                 .padding(top = 12.dp)
         ) {
             if (isSelectionMode) {
-                // ========== 多选模式顶部栏 ==========
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            start = PageInsets.TOP_BAR_HORIZONTAL,
-                            end = PageInsets.TOP_BAR_END_SELECTION
-                        ),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    // 左侧关闭按钮
-IconButton(
-onClick = {
-HapticFeedback.lightTap(context)
-onExitSelection()
-}
-) {
-                        Icon(
-                            imageVector = Icons.Outlined.Close,
-                            contentDescription = "退出选择",
-                            tint = textColor,
-                            modifier = Modifier
-                                .size(24.dp)
-                                .offset(x = PageInsets.CLOSE_OFFSET)
-                        )
-                    }
-
-                    // 中间标题 - 使用 weight 避免重叠
-                    Text(
-                        text = "共 $selectableCount 图集 · 已选 $selectedCount",
-                        color = textColor,
-                        fontSize = LqFont.Callout,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = 8.dp),
-                        textAlign = TextAlign.Center
-                    )
-
-                    // 右侧按钮组
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        // 全选/取消全选
-val allSelected = allSelectedNow
-TextButton(
-onClick = {
-HapticFeedback.lightTap(context)
-onToggleSelectAll()
-}
-) {
-                            Text(
-                                text = if (allSelected) "取消" else "全选",
-                                color = LqColor.AccentBlue,
-                                fontSize = LqFont.Body,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
-                        // 操作按钮
-TextButton(
-onClick = {
-HapticFeedback.lightTap(context)
-onOpenBulkActions()
-},
-enabled = selectedCount > 0
-) {
-                            Text(
-                                text = "操作",
-                                color = if (selectedCount > 0) LqColor.AccentBlue else LqColor.secondaryText(),
-                                fontSize = LqFont.Body,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
-                    }
-                }
+                // r625：多选模式顶部栏整块抽顶层降寄存器。
+                GallerySelectionBar(
+                    selectableCount = selectableCount,
+                    selectedCount = selectedCount,
+                    allSelectedNow = allSelectedNow,
+                    onExitSelection = onExitSelection,
+                    onToggleSelectAll = onToggleSelectAll,
+                    onOpenBulkActions = onOpenBulkActions,
+                    textColor = textColor
+                )
             } else {
                 // ========== 正常模式顶部栏 ==========
                 // 标题（与底部切换器的「图库」同名：一个页面只有一个名字）
@@ -830,4 +761,99 @@ enabled = selectedCount > 0
         }
     }
 }
+}
+
+/**
+ * r625：图库页多选模式顶部栏（关闭/标题/全选/操作）从 [GalleryTopBar] 整块抽出降寄存器
+ * ——selection 组 6 个值不再全程存活于父作用域。行为一字未改。
+ */
+@Composable
+private fun GallerySelectionBar(
+    selectableCount: Int,
+    selectedCount: Int,
+    allSelectedNow: Boolean,
+    onExitSelection: () -> Unit,
+    onToggleSelectAll: () -> Unit,
+    onOpenBulkActions: () -> Unit,
+    textColor: Color
+) {
+    val context = LocalContext.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(
+                start = PageInsets.TOP_BAR_HORIZONTAL,
+                end = PageInsets.TOP_BAR_END_SELECTION
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        // 左侧关闭按钮
+        IconButton(
+            onClick = {
+                HapticFeedback.lightTap(context)
+                onExitSelection()
+            }
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Close,
+                contentDescription = "退出选择",
+                tint = textColor,
+                modifier = Modifier
+                    .size(24.dp)
+                    .offset(x = PageInsets.CLOSE_OFFSET)
+            )
+        }
+
+        // 中间标题 - 使用 weight 避免重叠
+        Text(
+            text = "共 $selectableCount 图集 · 已选 $selectedCount",
+            color = textColor,
+            fontSize = LqFont.Callout,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 8.dp),
+            textAlign = TextAlign.Center
+        )
+
+        // 右侧按钮组
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // 全选/取消全选
+            val allSelected = allSelectedNow
+            TextButton(
+                onClick = {
+                    HapticFeedback.lightTap(context)
+                    onToggleSelectAll()
+                }
+            ) {
+                Text(
+                    text = if (allSelected) "取消" else "全选",
+                    color = LqColor.AccentBlue,
+                    fontSize = LqFont.Body,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+            // 操作按钮
+            TextButton(
+                onClick = {
+                    HapticFeedback.lightTap(context)
+                    onOpenBulkActions()
+                },
+                enabled = selectedCount > 0
+            ) {
+                Text(
+                    text = "操作",
+                    color = if (selectedCount > 0) LqColor.AccentBlue else LqColor.secondaryText(),
+                    fontSize = LqFont.Body,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+        }
+    }
 }
