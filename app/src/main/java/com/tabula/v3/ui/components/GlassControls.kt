@@ -75,14 +75,18 @@ fun lqGlassSwitchColors(accent: Color): SwitchColors {
             uncheckedIconColor = Color.Transparent
         )
     } else {
+        // r640（用户报障⑩）：浅色液态玻璃下关闭态原是「白 55% 轨道 + 白拇指 + 35% 淡边」——
+        // 白上白，整个开关融进白色玻璃卡片（用户实锤「关闭情况下就看不清楚」）。
+        // 改实色浅灰轨道（iOS 关闭态同款 E9E9EB，与非玻璃分支一致）+ 边框加深：
+        // 灰轨道上的白拇指 = 高对比，开/关状态一眼可辨；玻璃质感由卡片本身承担。
         SwitchDefaults.colors(
             checkedThumbColor = Color.White,
             checkedTrackColor = accent.copy(alpha = 0.55f),
             checkedBorderColor = Color.White.copy(alpha = 0.85f),
             checkedIconColor = Color.White,
             uncheckedThumbColor = Color.White,
-            uncheckedTrackColor = Color.White.copy(alpha = 0.55f),
-            uncheckedBorderColor = Color(0xFF7C8698).copy(alpha = 0.35f),
+            uncheckedTrackColor = Color(0xFFE9E9EB),
+            uncheckedBorderColor = Color(0xFF7C8698).copy(alpha = 0.55f),
             uncheckedIconColor = Color.Transparent
         )
     }

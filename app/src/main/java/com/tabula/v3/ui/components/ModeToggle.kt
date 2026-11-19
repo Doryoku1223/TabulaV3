@@ -107,7 +107,9 @@ fun ModeToggle(
     }
     
     val textColor = LqColor.primaryText(isDarkTheme)
-    val unselectedTextColor = if (isDarkTheme) Color.Gray else Color.Gray
+    // r640（用户报障⑩同族）：浅色玻璃下未选中项原用 Gray（两主题同值）——白 0.72 玻璃底上
+    // 对比度不足。浅色改 iOS secondary 灰（更深一档），深色保持 Gray（暗底上已可辨）。
+    val unselectedTextColor = if (isDarkTheme) Color.Gray else Color(0xFF6C6C70)
 
     // 滑块动画
     val segmentWidth = 80.dp
