@@ -502,11 +502,15 @@ private fun DuplicateMemberRow(
                     indication = null
                 ) { onOpen(rect) }
         ) {
+            // r646（用户报障「缩略图出来得慢」）：这一页一行只有 60dp，用 EXIF 内嵌缩略图就够；
+            // 以前每格都下载整份原图（一组 60 份 × 2.7 MB = 162 MB），8 个取图槽位全被吃掉。
             RemoteNasThumbnail(
                 path = entry.path,
                 displayName = entry.displayName,
                 vm = vm,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize(),
+                preferEmbedded = true,
+                targetDp = 60
             )
         }
         Column(Modifier.weight(1f).padding(start = 10.dp, end = 6.dp)) {

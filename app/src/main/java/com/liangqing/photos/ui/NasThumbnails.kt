@@ -37,10 +37,17 @@ internal fun RemoteNasThumbnail(
     path: String?,
     displayName: String,
     vm: NasSyncViewModel,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /**
+     * r646：小格子（列表里 60dp 一行）传 true —— 只拉文件头取 EXIF 内嵌缩略图，
+     * 不再为了一张小图下载整份原图。宫格仍走完整图（大图放内嵌缩略图会糊）。
+     */
+    preferEmbedded: Boolean = false,
+    /** 解码目标边长（dp）。小格子传自己的真实边长，别按宫格的 220dp 去解码。 */
+    targetDp: Int = THUMB_TARGET_DP
 ) {
     val isVideo = isVideoName(displayName)
-    val targetPx = with(LocalDensity.current) { THUMB_TARGET_DP.dp.toPx().toInt() }
+    val targetPx = with(LocalDensity.current) { targetDp.dp.toPx().toInt() }
     var frame by remember(path) { mutableStateOf<Bitmap?>(null) }
 
     LaunchedEffect(path) {
@@ -53,7 +60,13 @@ internal fun RemoteNasThumbnail(
             // r457（用户报障）：去掉「先出上半张」的两级加载（与 QuarantineThumbnail 同修）——
             // 快速滑动时每格闪变；直接完整图 + ThumbCache 缓存，回滚命中零闪变。
             frame = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                loadImageThumbnail(url, auth, targetPx, prefixOnly = false)
+                loadImageThumbnail(
+                    url = url,
+                    authHeader = auth,
+                    targetPx = targetPx,
+                    prefixOnly = false,
+                    preferEmbedded = preferEmbedded
+                )
             }
         }
     }

@@ -65,7 +65,13 @@ internal suspend fun loadImageThumbnail(
     authHeader: String,
     targetPx: Int,
     prefixOnly: Boolean = false,
-    config: Bitmap.Config = Bitmap.Config.RGB_565
+    config: Bitmap.Config = Bitmap.Config.RGB_565,
+    /**
+     * r646：小格子（60dp 一行的缩略图）用它 —— 只拉文件头找 **EXIF 内嵌缩略图**，命中就
+     * 不再下载整份。重复页一组 60 份 × 2.7 MB 以前要 162 MB，现在约 60 × 64 KB。
+     * 拿不到（非 JPEG / 没有内嵌缩略图 / 服务器忽略 Range）自动回退到原来的整份下载。
+     */
+    preferEmbedded: Boolean = false
 ): Bitmap? = withContext(Dispatchers.IO) {
     ThumbCache.get(url, targetPx, prefixOnly)?.let { return@withContext it }
     // r614（用户报障②）：内存逐出后先问磁盘二级缓存（只有完整图值得落盘；
@@ -77,28 +83,89 @@ internal suspend fun loadImageThumbnail(
         }
     }
     fetchGate.withPermit {
+        // r646：走内嵌缩略图捷径（同样是取图，一并占 fetchGate 的槽位，别让它绕过并发限制）。
+        if (preferEmbedded && !prefixOnly && looksLikeJpeg(url)) {
+            val head = fetchHeadBytes(url, authHeader, EMBEDDED_THUMB_HEAD_BYTES)
+            val embedded = head?.let { com.liangqing.photos.nas.JpegExifThumbnail.extract(it) }
+            val decoded = embedded?.let { decodeDownsampled(it, targetPx, config) }
+            if (decoded != null) {
+                ThumbCache.put(url, targetPx, prefixOnly = false, decoded)
+                com.liangqing.photos.cache.NasThumbDiskCache.put(url, targetPx, decoded)
+                return@withPermit decoded
+            }
+            // 没有内嵌缩略图 ⇒ 落到下面的整份下载，行为与以前一致。
+        }
         val range = if (prefixOnly) "bytes=0-${MAX_THUMB_HEAD_BYTES - 1}" else null
         val bytes = fetchBytes(url, authHeader, range) ?: return@withPermit null
-        try {
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withPermit null
-            val options = BitmapFactory.Options().apply {
-                inSampleSize = sampleSizeFor(bounds.outWidth, bounds.outHeight, targetPx)
-                inPreferredConfig = config
+        decodeDownsampled(bytes, targetPx, config)?.also {
+            ThumbCache.put(url, targetPx, prefixOnly, it)
+            // r614：降采样产物落盘（JPEG 72），回滚/下次启动不再走网络。
+            if (!prefixOnly) {
+                com.liangqing.photos.cache.NasThumbDiskCache.put(url, targetPx, it)
             }
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
-                ?.also {
-                    ThumbCache.put(url, targetPx, prefixOnly, it)
-                    // r614：降采样产物落盘（JPEG 72），回滚/下次启动不再走网络。
-                    if (!prefixOnly) {
-                        com.liangqing.photos.cache.NasThumbDiskCache.put(url, targetPx, it)
-                    }
-                }
-        } catch (t: Throwable) {
-            null
         }
     }
+}
+
+/** 量边界再降采样解码：整份与内嵌缩略图两条路共用。 */
+private fun decodeDownsampled(bytes: ByteArray, targetPx: Int, config: Bitmap.Config): Bitmap? = try {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+        null
+    } else {
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = sampleSizeFor(bounds.outWidth, bounds.outHeight, targetPx)
+            inPreferredConfig = config
+        }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+    }
+} catch (t: Throwable) {
+    null
+}
+
+/** EXIF APP1 段永远在最前面，512 KB 足够覆盖绝大多数相机/手机 JPEG。 */
+private const val EMBEDDED_THUMB_HEAD_BYTES = 512 * 1024
+
+private fun looksLikeJpeg(url: String): Boolean {
+    val path = url.substringBefore('?').lowercase()
+    return path.endsWith(".jpg") || path.endsWith(".jpeg")
+}
+
+/**
+ * 只取文件头 [limit] 字节。与 [fetchBytes] 的区别：服务器**忽略 Range**回整份时，
+ * 这里宁可放弃也不把整份读进内存（缩略图不值得为此下载 2.7 MB）。
+ */
+private fun fetchHeadBytes(url: String, authHeader: String, limit: Int): ByteArray? = try {
+    val connection = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
+        requestMethod = "GET"
+        setRequestProperty("Authorization", authHeader)
+        setRequestProperty("Range", "bytes=0-${limit - 1}")
+        connectTimeout = 8_000
+        readTimeout = 20_000
+    }
+    try {
+        val code = connection.responseCode
+        val declared = connection.contentLength
+        if (code !in 200..299 || (code == 200 && declared > limit)) {
+            null
+        } else {
+            connection.inputStream.use { input ->
+                val buffer = ByteArray(if (declared in 1..limit) declared else limit)
+                var read = 0
+                while (read < buffer.size) {
+                    val n = input.read(buffer, read, buffer.size - read)
+                    if (n <= 0) break
+                    read += n
+                }
+                buffer.copyOf(read)
+            }
+        }
+    } finally {
+        connection.disconnect()
+    }
+} catch (t: Throwable) {
+    null
 }
 
 /** 视频首帧。极空间支持 Range，`frameAtTime` 只拉需要的那几段，不会整段下载。 */
