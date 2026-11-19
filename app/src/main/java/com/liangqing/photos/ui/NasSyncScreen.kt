@@ -1286,10 +1286,15 @@ private fun NasResultSection(
  */
 @Composable
 private fun Caption(text: String, error: Boolean = false) {
-    Text(
+    // r644（用户报障：各板块小字备注没有两端对齐）：中文走 TextAlign.Justify 没有效果
+    // （Compose 只拉词间空白，中文没空格），改用全 App 唯一的两端对齐构件 ——
+    // 它按可用宽度自然断行再均摊字距，每行左右缘都落在 20dp 基准线上；末行不拉伸。
+    com.tabula.v3.ui.components.JustifiedNoteText(
         text = text,
-        fontSize = LqFont.Caption,
-        lineHeight = 16.sp,
+        style = MaterialTheme.typography.bodySmall.copy(
+            fontSize = LqFont.Caption,
+            lineHeight = 16.sp
+        ),
         // r266：唯一 Caption 出口，去掉 0.7 透明度 —— 那档在浅色背景上低于小字 AA 4.5:1。
         color = if (error) MaterialTheme.colorScheme.error else LqColor.secondaryText(),
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 12.dp)

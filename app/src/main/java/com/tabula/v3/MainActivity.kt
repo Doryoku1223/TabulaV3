@@ -1702,9 +1702,10 @@ fun TabulaApp(
 
     // r642：NAS 上的冗余副本——与四份清单同一套浏览器，只是数据源是上次扫描快照里的重复分组。
     val nasDuplicateContent: @Composable () -> Unit = {
+        // r644：这一页按组对照（缩略图 / 全路径 / 大小 / 分辨率 / 保留选择），
+        // 不再走四清单那套宫格浏览器，因此不需要类型标注开关。
         com.liangqing.photos.ui.NasDuplicateCollectionScreen(
-            onBack = { currentScreen = AppScreen.DECK },
-            showMotionBadges = showMotionBadges
+            onBack = { currentScreen = AppScreen.DECK }
         )
     }
 

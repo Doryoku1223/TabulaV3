@@ -1,33 +1,36 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r643 交接快照 · 2026-11-19 12:5x）
+## 🚨 换手第一屏（r644 交接快照 · 2026-11-19 16:5x）
 
-> 本段是**当前唯一权威起点**。下面 r603–r642 各轮段是细节；再往下的「换手第一屏（r621 及更早）」及其表格**已过时，只当历史**。
+> 本段是**当前唯一权威起点**。下面 r603–r643 各轮段是细节；再往下的「换手第一屏（r621 及更早）」及其表格**已过时，只当历史**。
 > 引用任何数字前当场重量（解 APK → dexdump，见 0.5-A）。
 
 ### 0、一句话现状
 
-- **HEAD = r643（`git log -1` 自取）**，工作区干净；版本 **476 / 0.56.28-liangqing**。
-- **最新包 `两清-r643-同步设置行与重复路径-0.56.28.apk`（476，126,125,774 bytes，md5 `5a61d5b9371a450714097d217b7b2ad9`）在仓库根**。
-- **装机状态**：模拟器 emulator-5554 **已装 476**（dumpsys 实锤 `0.56.28-liangqing`）并目视验过 r643 两项；真机（小米 13）仍是 **470 / 0.56.22**，待重开无线调试。**NAS 仍连不上（10.0.2.2:8645 被拒）**，重复页缩略图仍是占位。
-- **用户已拍板并落地的六件**：①NAS 重复文件处置动作（r638）②浅色开关显隐色（r640）③执行按钮边框色（r641）④NAS 重复改成图库第五个瓦片 + 同步设置三处观感（r642）⑤同步设置行标题恒定一行（r643）⑥NAS 重复清单显示完整路径 + 同组保留路径（r643）。
+- **HEAD = r644（`git log -1` 自取）**，工作区干净；版本 **477 / 0.56.29-liangqing**。
+- **最新包 `两清-r644-重复内容校验与分组对照-0.56.29.apk`（477，126,224,082 bytes，md5 `c40e81693772f4d25bb459440adc1f0a`）在仓库根**。
+- **装机状态**：模拟器 emulator-5554 **已装 477**（dumpsys 实锤 `0.56.29-liangqing`）并目视验过 r644；真机（小米 13）仍是 **470 / 0.56.22**，待重开无线调试。**NAS 仍连不上（10.0.2.2:8645 被拒）**，重复页缩略图仍是占位、内容校验一律落「拉不到」。
+- **用户已拍板并落地的七件**：①NAS 重复文件处置动作（r638）②浅色开关显隐色（r640）③执行按钮边框色（r641）④NAS 重复改成图库第五个瓦片 + 同步设置三处观感（r642）⑤同步设置行标题恒定一行（r643）⑥NAS 重复清单显示完整路径 + 同组保留路径（r643）⑦**重复判定文案改真 + 内容校验 + 按组对照人工取舍**（r644）。
 
-### 0.0、本轮（r643）用户两条报障
+### 0.0、本轮（r644）用户三条要求
 
-| 报障 | 根因 | 修法 |
-|---|---|---|
-| **「同步设置」行还是两行，标题被右值挤** | `SettingsItem` 的标题 `weight(1f)` 没有行数限制、右值没有宽度上限：右值一变长就把标题挤成两行（r642 只做到「文案恒定」，几何没兜住） | `SettingsItem` 通用几何收紧：标题 **`maxLines=1` + 省略号**；右值 **`fillMaxWidth(0.42f)` + `maxLines=2` + 省略号 + 右对齐**（短值仍贴着箭头）。NAS 同步页右值同时从四项缩成「连接 / 范围 / 方向」，整行回到**一行**（四项时会在「方/向」中间折行） |
-| **NAS 重复清单里看不到重复文件、列表第二行路径显示不全** | 列表行副标题写死 `maxLines=1`，而这一页副标题就是**文件全路径**；也没告诉用户同组另一份在哪，没法取舍 | `BrowserItem` / `CollectionEntry` 各加 `subtitleMaxLines`（默认 1，其他清单行为不变），重复页传 `Int.MAX_VALUE` 让路径整段折行；副标题第二行再加「另 N 份同组保留在：<保留份全路径>」，取舍时两边对照 |
+| 要求 | 落地 |
+|---|---|
+| **「那就要修改判定文案」** | 旧文案「同字节」「字节完全相同」是假话（实际只按大小分组）。全改成「先按文件大小分组（≥1 MB、≥2 份），再按首尾抽样比对内容；没校验过的组只保证大小相同」。改在 `NasDuplicatePolicy` KDoc、重复页页头、组徽标（仅大小相同 / 首尾抽样一致 / 内容不同 / 校验失败·未知）。 |
+| **「加内容校验」** | 新增 `NasContentCheck`（纯策略 +5 单测）+ `NasContentProbe`（Range GET 头 256 KB + 尾 256 KB → SHA-256，顺带解码出分辨率）。`NasSyncViewModel.verifyDuplicateGroups()` 按组并发 3 拉样本、逐组出结论；**拉不到一律记「未知」，绝不冒充「一样」**。 |
+| **「方便我人工来检查」** | 重复页整页重做：**一组一张卡**，组内每份一行（缩略图 / 文件名 / **完整路径折行** / 大小 / **分辨率** / 保留勾选）+ 组头（份数 · 单份大小 · 可释放 · 校验结论）+ 两项动作（校验内容 / 保留这份，其余 N 份移隔离）。点缩略图进统一查看器（按组内顺序翻页）。内容不同的组不给「移隔离」入口。 |
+| （顺带，上一轮被中断的那条）**NAS 同步页小字备注两端对齐** | `NasSyncScreen.Caption` 由普通 `Text` 换成 `JustifiedNoteText`（全 App 唯一两端对齐构件），该页十多处说明文字一处改动全部生效。 |
 
-**新增/改动文件**：`com/tabula/v3/ui/screens/SettingsScreen.kt`（`SettingsItem` 标题/右值几何）、`ui/MediaBrowser.kt`（`BrowserItem.subtitleMaxLines`）、`ui/CollectionScreen.kt`（`CollectionEntry.subtitleMaxLines` + 透传）、`ui/CollectionPages.kt`（重复页副标题 + maxLines）、`ui/NasSyncScreen.kt`（右值缩成三项）。
+**新增/改动文件**：`data/repository/NasContentCheck.kt`（新）、`nas/NasContentProbe.kt`（新）、`ui/NasDuplicateGroupsScreen.kt`（新，整页按组对照）、`app/NasSyncViewModel.kt`（`dupVerify` / `dupGroupVerdicts` / `dupImageSizes` + `verifyDuplicateGroups`）、`ui/CollectionPages.kt`（删旧重复页 182 行、`nasSyncViewModel` 改 internal）、`ui/NasSyncScreen.kt`（`Caption` 两端对齐）、`data/repository/NasDuplicatePolicy.kt`（KDoc 口径纠正）、`tabula/v3/MainActivity.kt`（调用点去掉不再需要的参数）。测试 `NasContentCheckTest`（5 条）。
 
-**GATE**：`testDebugUnitTest` 全绿（1257 通过 / 8 skipped）、detekt、lint 均过。⚠️ 首轮 lint 抓到 `ComposeParameterOrder`（带默认值的参数不能排在 `thumbnail` 之前），最终改成**数据类字段**而不是加参数——签名不动、调用点不用改尾随 lambda。出货 `lq_ship.py` 自检 aapt2 **476 / 0.56.28**、dex 最高仍是库代码 `TonalPalette` 189（自研最高 `CollectionScreenKt` 167），`PASS (<255)`。
+**GATE**：`testDebugUnitTest` **1262 通过 / 8 skipped、0 失败**（1257 + 5 新）、detekt、lint 全绿。⚠️ 首轮 detekt 报 `UnusedParameter`（新页面留着沿用四清单的 `showMotionBadges` 却不用），改成删参数 + 改调用点，**没有加 `@Suppress`**。出货 `lq_ship.py` 自检 aapt2 **477 / 0.56.29**、dex 最高仍是库代码 `TonalPalette` 189（自研最高 `CollectionScreenKt` 167），`PASS (<255)`。
 
-**模拟器 476 目视（深色，NAS 离线）**：
-- 「同步设置」行 = **一行**：「同步设置　连接 / 范围 / 方向 →」，标题完整、不再被挤。
-- 「NAS 内重复文件（202 个副本）」→ 图库 NAS 段「NAS 重复 202 项」瓦片 → 重复页列表：每行 **文件名 / 完整路径（折行不截断）/ 另 11 份同组保留在：<全路径>**，`/lqshare/Backup/Albums/Camera/…` 全部可见。
-- ⚠️ NAS 离线：缩略图仍是占位、查看器黑屏、`移隔离` 未真按（红线：不动真实 NAS 文件）。
-
+**模拟器 477 目视（深色，NAS 离线）**：
+- 图库 NAS 段「NAS 重复 202 项」→ 新页：页头「共 6 组 · 202 个副本 · 可释放 612.6 MB」+ 判定口径说明 + 「校验内容（首尾各 256 KB · 共 6 组）」+ 盘点时间。
+- 第 1 组卡：「第 1 组 `[仅大小相同]` 可释放 160.9 MB」「60 份 · 每份 2.7 MB」+ 每份一行（缩略图占位 / `IMG_20260901_200000.jpg` / 完整路径整段折行 / `2.7 MB · 分辨率未校验` / 保留勾选，路径序第一份默认勾上）。
+- 点「校验内容」→ 进度「正在校验 x / 6 组…」→ 回执「已校验 6 组：首尾抽样一致 0 组，6 组拉不到内容（结论未知）。」、组徽标「校验失败 · 未知」，**无崩溃**（NAS 离线，正是「拉不到不冒充一样」那条）。
+- NAS 同步页「已启用：…」说明行：换 `JustifiedNoteText` 后首行墨迹右缘 **982px**、容器右缘 **993px**（差 11px < 一个汉字宽 ≈36px）⇒ 两端对齐确实在拉伸，不再出现「右边差半个字」的锯齿。
+- ⚠️ NAS 离线：缩略图仍是占位、查看器黑屏、`移隔离` 未真按（红线：不动真实 NAS 文件）；**「首尾抽样一致 / 内容不同」两条真实样本分支没有现场证据**（只有 5 条单测与「拉不到」现场）。
 
 ### 1、本轮（r640-r641）刚修的两个浅色液态玻璃显色问题（用户连续报障）
 
@@ -130,6 +133,7 @@ r612 实测：18 个 dex、**22913 个自研方法**，其中 **≥150 的有 34
 
 | 轮 | 干了什么 | dex 变化 | 版本 |
 |---|---|---|---|
+| r644 | **用户三项要求**：①判定文案改真（旧文案「同字节/字节完全相同」与只按大小分组的实现不符）②加内容校验（`NasContentCheck` + `NasContentProbe`：头 256 KB + 尾 256 KB → SHA-256，顺带解码分辨率；`verifyDuplicateGroups` 按组出结论，拉不到记「未知」）③重复页整页按组对照（一组一卡：缩略图 / 完整路径 / 大小 / 分辨率 / 保留勾选 / 校验内容 / 保留这份其余移隔离）④NAS 同步页 `Caption` 换 `JustifiedNoteText` 两端对齐 | 无变化 | 477 |
 | r643 | **用户两条报障**：①「同步设置」行标题被右值挤成两行——`SettingsItem` 标题 `maxLines=1`+省略号、右值限宽 42% 最多两行右对齐，右值文案同时缩成「连接 / 范围 / 方向」（四项会在「方/向」中间折行）②NAS 重复页列表路径显示不全——`BrowserItem`/`CollectionEntry` 加 `subtitleMaxLines`（重复页 `Int.MAX_VALUE` 整段折行）+ 副标题第二行给出「另 N 份同组保留在：<全路径>」供取舍 | 无变化 | 476 |
 | r642 | **用户四项报障**：①NAS 内重复文件改成图库第五个瓦片（`DeckListKind.NAS_DUPLICATE` + `NasDuplicateCollectionScreen`，与四清单同一套浏览器；设置页那行只跳转）②同步设置行文字恒定不再折成三行 ③「保存连接设置」改用 `SecondaryActionButton`，两档按钮统一 50dp/14dp/Callout SemiBold ④全文案去极空间品牌、兼容不建月份目录的 NAS | 无变化 | 475 |
 | r641 | **用户报障⑩续**：NAS「按上面的内容执行」边框浅色看不清——`NasActionSpec` 加 `borderColor`（SECONDARY 深 White30%/浅 0xFF7C8698 75%），经 BorderStroke 透传 | 无变化 | 474 |

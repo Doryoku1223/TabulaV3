@@ -540,6 +540,105 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    // ===== r644：重复组的内容校验（首尾各 256 KB 抽样） =====
+
+    /** 内容校验进度与结论计数。**分组按单份字节数做键**（快照分组本就按 size 唯一）。 */
+    data class DupVerifyState(
+        val running: Boolean = false,
+        val done: Int = 0,
+        val total: Int = 0,
+        val same: Int = 0,
+        val differs: Int = 0,
+        val unknown: Int = 0,
+        val note: String? = null
+    )
+
+    var dupVerify by mutableStateOf(DupVerifyState())
+        private set
+
+    /** 组（按 sizeBytes 键）→ 首尾抽样结论。没校验过的组不在表里（= 只保证大小相同）。 */
+    var dupGroupVerdicts by mutableStateOf<Map<Long, com.tabula.v3.data.repository.NasContentCheck.Verdict>>(
+        emptyMap()
+    )
+        private set
+
+    /** 文件路径 → 解码出的像素尺寸（只对校验过的组有值；非图片/拿不到就没有这一项）。 */
+    var dupImageSizes by mutableStateOf<Map<String, Pair<Int, Int>>>(emptyMap())
+        private set
+
+    /**
+     * 校验重复组的内容：每份文件拉头 256 KB + 尾 256 KB 算 SHA-256，同组摘要全等才算
+     * 「首尾抽样一致」。
+     *
+     * 为什么由用户触发而不是进页就自动跑：一组 N 份就是 2N 次 Range 请求，真机 NAS 上
+     * 上百个副本一次就是几百个请求、几十 MB 流量。页面把按钮和代价一起写出来，用户决定。
+     *
+     * [groupsToCheck] 为空 = 校验当前清单全部组（单组「校验内容」传一条进来）。
+     */
+    fun verifyDuplicateGroups(groupsToCheck: List<com.tabula.v3.data.repository.NasDuplicatePolicy.Group>? = null) {
+        if (dupVerify.running) return
+        if (!nasEnabled || !isConnectionConfigured) {
+            dupVerify = dupVerify.copy(note = "NAS 连接还没配好，没法校验内容。")
+            return
+        }
+        val targets = (groupsToCheck ?: nasDuplicateGroups)
+            .filter { it.members.size >= 2 }
+            .distinctBy { it.sizeBytes }
+        if (targets.isEmpty()) {
+            dupVerify = DupVerifyState(note = "没有可校验的重复组。")
+            return
+        }
+        dupVerify = DupVerifyState(running = true, total = targets.size)
+        viewModelScope.launch {
+            val verdicts = dupGroupVerdicts.toMutableMap()
+            val sizes = dupImageSizes.toMutableMap()
+            var done = 0
+            var same = 0
+            var differs = 0
+            var unknown = 0
+            try {
+                for (group in targets) {
+                    val samples = com.liangqing.photos.nas.mapLimited(group.members, limit = 3) { member ->
+                        member.path to com.liangqing.photos.nas.NasContentProbe.sample(
+                            url = urlFor(member.path),
+                            authHeader = authHeader(),
+                            sizeBytes = if (member.sizeBytes > 0L) member.sizeBytes else group.sizeBytes
+                        )
+                    }
+                    samples.forEach { (path, sample) ->
+                        if (sample != null && sample.width > 0 && sample.height > 0) {
+                            sizes[path] = sample.width to sample.height
+                        }
+                    }
+                    val verdict = com.tabula.v3.data.repository.NasContentCheck.verdict(
+                        samples.map { it.second?.digest }
+                    )
+                    verdicts[group.sizeBytes] = verdict
+                    when (verdict) {
+                        com.tabula.v3.data.repository.NasContentCheck.Verdict.SAME -> same += 1
+                        com.tabula.v3.data.repository.NasContentCheck.Verdict.DIFFERS -> differs += 1
+                        com.tabula.v3.data.repository.NasContentCheck.Verdict.UNKNOWN -> unknown += 1
+                    }
+                    done += 1
+                    dupVerify = DupVerifyState(
+                        running = true, done = done, total = targets.size,
+                        same = same, differs = differs, unknown = unknown
+                    )
+                }
+            } finally {
+                dupGroupVerdicts = verdicts
+                dupImageSizes = sizes
+                dupVerify = DupVerifyState(
+                    running = false, done = done, total = targets.size,
+                    same = same, differs = differs, unknown = unknown,
+                    note = "已校验 $done 组：首尾抽样一致 $same 组" +
+                        (if (differs > 0) "，内容不同 $differs 组（不是重复，别隔离）" else "") +
+                        (if (unknown > 0) "，$unknown 组拉不到内容（结论未知）" else "") + "。"
+                )
+            }
+        }
+    }
+
     private fun markSynced() {
         lastSyncAtMillis = System.currentTimeMillis()
         preferences.lastSyncAtMillis = lastSyncAtMillis
