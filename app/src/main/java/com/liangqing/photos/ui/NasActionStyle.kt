@@ -17,7 +17,13 @@ data class NasActionSpec(
     val heightDp: Int,
     val containerColor: Color,
     val contentColor: Color,
-    val outlined: Boolean
+    val outlined: Boolean,
+    /**
+     * r640（用户报障⑩同族）：描边按钮的边框色。null = 用 MaterialTheme 默认
+     * （outlineVariant）——浅色液态玻璃主题下它是 19% 透明白，在白玻璃卡上隐形
+     * （用户实锤「按上面的内容执行」边框看不清）。SECONDARY 显式给实色。
+     */
+    val borderColor: Color? = null
 )
 
 object NasActionStyle {
@@ -32,7 +38,9 @@ object NasActionStyle {
             heightDp = 46,
             containerColor = Color.Transparent,
             contentColor = if (dark) Color.White else LqColor.OnPrimaryAction,
-            outlined = true
+            outlined = true,
+            // r640：浅色实色灰边（与 r640 开关闭态 E9E9EB 同语言）；深色透明白在暗底已可辨。
+            borderColor = if (dark) Color.White.copy(alpha = 0.30f) else Color(0xFF7C8698).copy(alpha = 0.75f)
         )
         NasActionKind.TEXT -> NasActionSpec(
             heightDp = 0,

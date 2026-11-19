@@ -872,6 +872,9 @@ private fun SecondaryActionButton(
             containerColor = spec.containerColor,
             contentColor = spec.contentColor
         ),
+        // r640（用户报障⑩同族）：边框显式取色——浅色液态玻璃 outlineVariant 是 19% 白，
+        // 「按上面的内容执行」边框在白玻璃卡上隐形；spec.borderColor 深浅各自给实值。
+        border = spec.borderColor?.let { androidx.compose.foundation.BorderStroke(1.dp, it) },
         shape = RoundedCornerShape(LqRadius.Tile),
         modifier = modifier.fillMaxWidth().height(spec.heightDp.dp)
     ) { Text(text, fontWeight = FontWeight.Bold) }
