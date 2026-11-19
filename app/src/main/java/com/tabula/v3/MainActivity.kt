@@ -1464,6 +1464,7 @@ fun TabulaApp(
                     com.liangqing.photos.deck.DeckListKind.NAS_ONLY -> AppScreen.NAS_ONLY
                     com.liangqing.photos.deck.DeckListKind.PHONE_ONLY -> AppScreen.PHONE_ONLY
                     com.liangqing.photos.deck.DeckListKind.SIZE_MISMATCH -> AppScreen.SIZE_MISMATCH
+                    com.liangqing.photos.deck.DeckListKind.NAS_DUPLICATE -> AppScreen.NAS_DUPLICATE
                     com.liangqing.photos.deck.DeckListKind.QUARANTINE -> AppScreen.QUARANTINE
                 }
             },
@@ -1695,6 +1696,14 @@ fun TabulaApp(
         com.liangqing.photos.ui.NasOnlyCollectionScreen(
             onBack = { currentScreen = AppScreen.DECK },
             // r542：NAS 四清单的类型标注也要认「显示 Live 照片」开关
+            showMotionBadges = showMotionBadges
+        )
+    }
+
+    // r642：NAS 上的冗余副本——与四份清单同一套浏览器，只是数据源是上次扫描快照里的重复分组。
+    val nasDuplicateContent: @Composable () -> Unit = {
+        com.liangqing.photos.ui.NasDuplicateCollectionScreen(
+            onBack = { currentScreen = AppScreen.DECK },
             showMotionBadges = showMotionBadges
         )
     }
@@ -2271,6 +2280,7 @@ fun TabulaApp(
         AppScreen.NAS_ONLY -> deckContent to nasOnlyContent
         AppScreen.PHONE_ONLY -> deckContent to phoneOnlyContent
         AppScreen.SIZE_MISMATCH -> deckContent to sizeMismatchContent
+        AppScreen.NAS_DUPLICATE -> deckContent to nasDuplicateContent
         AppScreen.DUPLICATE_LIST -> deckContent to duplicateListContent
         AppScreen.SEARCH -> deckContent to searchContent
         AppScreen.PRIVACY_POLICY -> settingsContent to privacyPolicyContent

@@ -372,6 +372,9 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
     var nasDupLoadedAt by mutableStateOf<Long?>(null)
         private set
 
+    /** r642：本进程内是否已经盘点过（默认只盘一次，避免每次进图库都读全树快照）。 */
+    private var nasDupLoadedOnce = false
+
     /**
      * r272：报告行的展开状态提到 ViewModel。C3 验收实测旧版把 `expanded` 放在 Composable 的
      * 局部 `remember` 里，首次点击触发异步盘点后状态丢失，导致「点了没反应、要点两次」；
@@ -411,10 +414,31 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
      * `隔离区根/动作年月/原相对路径`（与 [SyncExecutor] 隔离路径规则同源——保留原相对路径
      * 以便在隔离区放回原位）。
      *
-     * 红线保持：只 MOVE 不删除（彻底删除仍请到极空间 App）；失败不摘项（r486 口径），
+     * 红线保持：只 MOVE 不删除（彻底删除要你自己在 NAS 厂商的 App / 网页里做）；失败不摘项（r486 口径），
      * 逐项成功才从快照摘行；报告是快照时点数据，文件已被人为移走时该副本记失败留在原地。
      */
     fun quarantineDuplicateGroup(group: com.tabula.v3.data.repository.NasDuplicatePolicy.Group) {
+        val sorted = group.members.map { it.path }.filter { it.isNotBlank() }.distinct().sorted()
+        if (sorted.size < 2) {
+            dupActionMessage = "这一组只有一份，没有冗余可隔离。"
+            return
+        }
+        quarantineDuplicateVictims(sorted.drop(1), keepHint = sorted.first())
+    }
+
+    /**
+     * r642：「图库 → NAS 清单 → NAS 重复」页的批量隔离。
+     *
+     * 清单里每一条都是**冗余副本**（每组被保留的那份不在列表里），所以按路径隔离
+     * 也不会把一组的最后一份搬走 —— 与 [quarantineDuplicateGroup] 同一条红线。
+     */
+    fun quarantineDuplicatePaths(paths: Collection<String>) {
+        val victims = paths.filter { it.isNotBlank() }.distinct()
+        if (victims.isEmpty()) return
+        quarantineDuplicateVictims(victims, keepHint = null)
+    }
+
+    private fun quarantineDuplicateVictims(victims: List<String>, keepHint: String?) {
         if (dupQuarantineRunning) return
         if (!nasEnabled || !isConnectionConfigured) {
             dupActionMessage = "NAS 连接还没配好，没法隔离。"
@@ -426,13 +450,6 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         }
         val quarantineRoot = preferences.configuredQuarantineRoot()
             ?: root.child(NasPreferences.LEGACY_QUARANTINE_DIR_NAME)
-        val sorted = group.members.map { it.path }.filter { it.isNotBlank() }.distinct().sorted()
-        if (sorted.size < 2) {
-            dupActionMessage = "这一组只有一份，没有冗余可隔离。"
-            return
-        }
-        val keep = sorted.first()
-        val victims = sorted.drop(1)
         dupQuarantineRunning = true
         val stateBefore = state
         viewModelScope.launch {
@@ -476,11 +493,13 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                 QuarantineListCache.invalidate()
                 quarantineCount += moved.size
                 preferences.quarantineCount = quarantineCount
-                loadNasDuplicates()
+                // 搬走的那批要从重复清单里消失 —— 这里必须重盘，不能走「每进程一次」的防抖。
+                loadNasDuplicates(force = true)
             }
             dupActionMessage = when {
                 failures.isEmpty() && moved.isNotEmpty() ->
-                    "已把 ${moved.size} 个冗余副本移入隔离区（保留 $keep），可在隔离区放回。"
+                    "已把 ${moved.size} 个冗余副本移入隔离区" +
+                        (keepHint?.let { "（保留 $it）" } ?: "（每组仍留一份）") + "，可在隔离区放回。"
                 failures.isEmpty() -> "没有可移动的副本。"
                 else -> "已移 ${moved.size} 个，${failures.size} 个失败（文件可能已被移走）：\n" +
                     failures.take(3).joinToString("\n") + if (failures.size > 3) "\n…共 ${failures.size} 个失败" else ""
@@ -488,9 +507,16 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun loadNasDuplicates() {
+    /**
+     * r642：盘点重复副本。数据源是本地全树快照，不打网络；
+     * 默认**每个进程只做一次**（图库瓦片与设置页行都会调）—— 用户拉刷新或点「重新盘点」
+     * 传 `force = true`，隔离完也会走一次（那里需要新结果）。
+     */
+    fun loadNasDuplicates(force: Boolean = false) {
         if (nasDupLoading) return
+        if (!force && nasDupLoadedOnce) return
         if (!nasEnabled || !isConnectionConfigured) return
+        nasDupLoadedOnce = true
         viewModelScope.launch {
             nasDupLoading = true
             try {

@@ -39,10 +39,14 @@ data class NasGalleryRow(
 }
 
 /**
- * 四行的构造。**纯函数**，顺序固定为 NAS 独有 → 手机独有 → 大小不同 → 隔离区。
+ * 行的构造。**纯函数**，顺序固定为 NAS 独有 → 手机独有 → 大小不同 → 隔离区。
  *
  * @param enabled NAS 总开关关掉时返回 null：整段不出现，而不是四个永远为 0 的入口。
  * @param blocked 本轮积压被熔断（扫描不完整 / 手机侧为空 / 匹配率过低）。
+ *
+ * r642：多了一行「NAS 重复」——同步设置里的重复报告只有一个展开区（没缩略图、路径挤一行被截断），
+ * 用户要求改成图库里的第五个瓦片，点进去与其余清单共用同一套浏览器。它不属于同步差异，
+ * 数据源是上次扫描的快照，因此不参与熔断（恒可点）。
  */
 object NasGalleryRows {
 
@@ -61,7 +65,10 @@ object NasGalleryRows {
         quarantineCoverPath: String? = null,
         /** r485：封面候选链（按时间从新到旧）。给了就用它，[nasOnlyCoverPath] 退回兜底。 */
         nasOnlyCoverPaths: List<String> = emptyList(),
-        quarantineCoverPaths: List<String> = emptyList()
+        quarantineCoverPaths: List<String> = emptyList(),
+        /** r642：「NAS 重复」瓦片的冗余副本数与封面（每组留一份，其余才计数）。 */
+        duplicateRedundant: Int = 0,
+        duplicateCoverPath: String? = null
     ): List<NasGalleryRow>? {
         if (!enabled) return null
         return listOf(
@@ -77,6 +84,12 @@ object NasGalleryRows {
             NasGalleryRow(
                 DeckListKind.SIZE_MISMATCH, sizeMismatch, fromCache, actionable = !blocked,
                 coverLocalUri = sizeMismatchCoverUri
+            ),
+            // r642：重复副本不是同步差异，也不依赖本轮熔断结论（数据源是上次扫描的快照），
+            // 所以恒为可点；有内容就一定能进浏览器逐项看。
+            NasGalleryRow(
+                DeckListKind.NAS_DUPLICATE, duplicateRedundant,
+                coverNasPath = duplicateCoverPath
             ),
             // 隔离区不依赖本轮扫描结论：里面的文件在 NAS 上是真实存在的，随时可以放回。
             NasGalleryRow(

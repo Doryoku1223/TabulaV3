@@ -459,7 +459,9 @@ private fun DeckScreenContent(p: DeckScreenParams) {
             quarantineItems = nasViewModel.quarantineItems,
             quarantineCount = nasViewModel.quarantineCount,
             showingCachedBacklog = nasViewModel.showingCachedBacklog,
-            quarantineCoverPath = nasViewModel.quarantineCoverPath
+            quarantineCoverPath = nasViewModel.quarantineCoverPath,
+            // r642：图库里新增的「NAS 重复」瓦片要条数与封面，数据源同上一次扫描的快照。
+            duplicateGroups = nasViewModel.nasDuplicateGroups
         )
         val rows = counts?.let { c ->
             com.liangqing.photos.deck.NasGalleryRows.build(
@@ -478,7 +480,9 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                 sizeMismatchCoverUri = c.sizeMismatchCoverUri,
                 quarantineCoverPath = c.quarantineCoverPath,
                 nasOnlyCoverPaths = c.nasOnlyCoverPaths,
-                quarantineCoverPaths = c.quarantineCoverPaths
+                quarantineCoverPaths = c.quarantineCoverPaths,
+                duplicateRedundant = c.duplicateRedundant,
+                duplicateCoverPath = c.duplicateCoverPath
             )
         }
         counts to rows
@@ -490,6 +494,8 @@ private fun DeckScreenContent(p: DeckScreenParams) {
     androidx.compose.runtime.LaunchedEffect(nasViewModel.nasEnabled) {
         if (!nasViewModel.nasEnabled) return@LaunchedEffect
         nasViewModel.restoreCachedBacklog()
+        // r642：图库「NAS 重复」瓦片要条数——只读本地快照（不联网），进程内只做一次。
+        nasViewModel.loadNasDuplicates()
         // 冷启动自动扫描走节流入口：距上次成功扫描不足间隔就只摆缓存，不联网。
         nasViewModel.autoScanIfNeeded()
     }

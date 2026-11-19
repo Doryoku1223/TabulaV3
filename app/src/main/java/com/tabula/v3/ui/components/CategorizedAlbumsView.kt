@@ -32,6 +32,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.CloudDone
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.automirrored.outlined.Rule
@@ -1058,6 +1059,8 @@ internal fun NasGalleryTile(
                             com.liangqing.photos.deck.DeckListKind.NAS_ONLY -> Icons.Outlined.CloudDone
                             com.liangqing.photos.deck.DeckListKind.PHONE_ONLY -> Icons.Outlined.Smartphone
                             com.liangqing.photos.deck.DeckListKind.SIZE_MISMATCH -> Icons.AutoMirrored.Outlined.Rule
+                            // r642：重复副本 —— 与「大小不同」的 Rule 区分开，用复制图标。
+                            com.liangqing.photos.deck.DeckListKind.NAS_DUPLICATE -> Icons.Outlined.ContentCopy
                             com.liangqing.photos.deck.DeckListKind.QUARANTINE -> Icons.Outlined.Lock
                         },
                         contentDescription = null,

@@ -35,7 +35,9 @@ object NasActionStyle {
             outlined = false
         )
         NasActionKind.SECONDARY -> NasActionSpec(
-            heightDp = 46,
+            // r642（用户报障）：46dp 比全 App 的 50dp 按钮矮一截，「保存连接设置 / 按上面的内容执行」
+            // 与页面上其它动作看着不像同一套。与 PRIMARY 统一 50dp，只靠实心/描边分主次。
+            heightDp = 50,
             containerColor = Color.Transparent,
             contentColor = if (dark) Color.White else LqColor.OnPrimaryAction,
             outlined = true,

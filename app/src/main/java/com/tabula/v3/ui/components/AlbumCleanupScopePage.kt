@@ -43,6 +43,7 @@ import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.CloudDone
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.automirrored.outlined.Rule
 import androidx.compose.material.icons.outlined.Smartphone
@@ -1425,6 +1426,10 @@ data class NasBacklogCounts(
     /** r485：NAS 侧封面候选链（按时间从新到旧），缓存清单指向已删文件时逐条退让。 */
     val nasOnlyCoverPaths: List<String> = emptyList(),
     val quarantineCoverPaths: List<String> = emptyList(),
+    /** r642：「NAS 重复」瓦片的冗余副本数（每组留一份，其余才计数）。 */
+    val duplicateRedundant: Int = 0,
+    /** r642：重复瓦片的封面（第一条冗余副本的路径）。 */
+    val duplicateCoverPath: String? = null,
     /** 结论来自缓存、还没对齐：界面要说明"正在后台刷新"。 */
     val fromCache: Boolean = false,
     /**
@@ -1491,6 +1496,7 @@ private fun NasBacklogSection(
                     com.liangqing.photos.deck.DeckListKind.NAS_ONLY -> null
                     com.liangqing.photos.deck.DeckListKind.PHONE_ONLY -> counts.phoneOnlyCoverUri
                     com.liangqing.photos.deck.DeckListKind.SIZE_MISMATCH -> counts.sizeMismatchCoverUri
+                    com.liangqing.photos.deck.DeckListKind.NAS_DUPLICATE -> counts.duplicateCoverPath
                     com.liangqing.photos.deck.DeckListKind.QUARANTINE -> null
                 }
                 val coverNasPath = when (kind) {
@@ -1563,8 +1569,9 @@ private fun NasKindListItem(
         com.liangqing.photos.deck.DeckListKind.NAS_ONLY -> Icons.Outlined.CloudDone
         com.liangqing.photos.deck.DeckListKind.PHONE_ONLY -> Icons.Outlined.Smartphone
         com.liangqing.photos.deck.DeckListKind.SIZE_MISMATCH -> Icons.AutoMirrored.Outlined.Rule
-        com.liangqing.photos.deck.DeckListKind.QUARANTINE -> Icons.Outlined.Lock
-    }
+                            com.liangqing.photos.deck.DeckListKind.NAS_DUPLICATE -> Icons.Outlined.ContentCopy
+                    com.liangqing.photos.deck.DeckListKind.QUARANTINE -> Icons.Outlined.Lock
+                }
     val bg = when {
         selected -> accentColor.copy(alpha = 0.10f)
         isDarkTheme -> Color(0xFF1C1C1E)

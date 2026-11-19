@@ -30,11 +30,13 @@ class NasGalleryRowsTest {
                 DeckListKind.NAS_ONLY,
                 DeckListKind.PHONE_ONLY,
                 DeckListKind.SIZE_MISMATCH,
+                // r642：重复副本瓦片排在「大小不同」之后、隔离区之前。
+                DeckListKind.NAS_DUPLICATE,
                 DeckListKind.QUARANTINE
             ),
             rows.map { it.kind }
         )
-        assertEquals(listOf(5, 3, 1, 7), rows.map { it.count })
+        assertEquals(listOf(5, 3, 1, 0, 7), rows.map { it.count })
     }
 
     /** 熔断只关掉"动手"，不关掉"看"：用户得能点进去读那句解释。 */
@@ -44,10 +46,29 @@ class NasGalleryRowsTest {
             enabled = true, nasOnly = 9, phoneOnly = 2, sizeMismatch = 0, quarantine = 0, blocked = true
         )!!
 
-        assertEquals(4, rows.size)
+        assertEquals(5, rows.size)
         assertFalse(rows.first { it.kind == DeckListKind.NAS_ONLY }.actionable)
         assertFalse(rows.first { it.kind == DeckListKind.PHONE_ONLY }.actionable)
         assertFalse(rows.first { it.kind == DeckListKind.SIZE_MISMATCH }.actionable)
+    }
+
+    /**
+     * r642：重复副本与同步差异无关 —— 数据源是上次扫描的快照。熔断时仍可点进去逐项看，
+     * 条数与封面各自落在自己那一行。
+     */
+    @Test
+    fun duplicateRowCarriesItsOwnCountAndCoverAndIgnoresTheBreaker() {
+        val rows = NasGalleryRows.build(
+            enabled = true, nasOnly = 0, phoneOnly = 0, sizeMismatch = 0, quarantine = 0,
+            blocked = true,
+            duplicateRedundant = 12,
+            duplicateCoverPath = "/photos/Camera/a.jpg"
+        )!!
+
+        val duplicate = rows.first { it.kind == DeckListKind.NAS_DUPLICATE }
+        assertEquals(12, duplicate.count)
+        assertEquals("/photos/Camera/a.jpg", duplicate.coverNasPath)
+        assertTrue(duplicate.actionable)
     }
 
     /**

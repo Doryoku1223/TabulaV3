@@ -5,7 +5,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.liangqing.photos.app.NasDuplicateUiPolicy
 import com.liangqing.photos.app.progressText
 import com.liangqing.photos.sync.SyncPolicy
 import android.Manifest
@@ -87,10 +86,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.tabula.v3.data.repository.NasDuplicatePolicy
-import com.tabula.v3.data.repository.StorageStatsManager
 import com.tabula.v3.ui.theme.LqFont
-import com.tabula.v3.ui.theme.LqRadius
 import kotlin.math.roundToInt
 import com.liangqing.photos.app.ConnectionStatus
 import com.liangqing.photos.app.NasSyncViewModel
@@ -256,11 +252,14 @@ fun NasSyncScreen(
             if (vm.nasEnabled) {
                 // 连接、备份范围、方向开关都属于「一次性配置」，默认收起。
                 SettingsGroup(cardColor) {
+                    // r642（用户报障）：标题从「同步设置」变「收起同步设置」时行内文字会多折一行
+                    // （4 字 → 6 字，把右侧的值挤成两行 → 整行三行）。标题与右值**恒定不变**，
+                    // 展开与否由下面区块的出现/消失表达，行高再也不变。
                     SettingsItem(
                         icon = Icons.Outlined.Cloud,
                         iconTint = LqColor.secondaryText(),
-                        title = if (showSettings) "收起同步设置" else "同步设置",
-                        value = "连接 / 备份范围 / 方向 / 自动扫描",
+                        title = "同步设置",
+                        value = "连接 / 范围 / 方向 / 自动扫描",
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor,
                         onClick = { showSettings = !showSettings }
@@ -481,12 +480,13 @@ fun NasSyncScreen(
                             textColor
                         )
                     }
+                    // r642（用户报障）：不写死品牌 —— 群晖 / 威联通 / 绿联 / TrueNAS 等都能用；
+                    // 也不假设「按月份建目录」：有的 NAS 会建（Camera/2026-07/），有的不会，代码递归扫描、两种都算。
                     InfoDetail(
-                        "在极空间里就是「" + vm.shareName + "」共享下的 " + vm.photosBackupPath + "。\n" +
-                            "按月份归档是极空间后来才加的功能（2026-10-31 对整库逐层核对：Camera 上层约 15400 个是老备份，" +
-                            "月份目录 2021–2024 只有约 130 个、2025 年 1429 个、2026 年 1986 个）：较早备份的照片仍留在原文件夹，" +
-                            "较新备份的会进月份子目录（如 Camera/2026-07/）。" +
-                            "工具递归扫描，文件在哪一层都算数；同一张照片若有重复副本，隔离时会一起搬走。"
+                        "在你的 NAS 上就是「" + vm.shareName + "」共享下的 " + vm.photosBackupPath + "。\n" +
+                            "不同 NAS 的备份工具归档方式不一样：有的会在里面按月建子目录（如 Camera/2026-07/），" +
+                            "有的直接把文件放在同一层。本工具递归扫描，文件在哪一层都算数，" +
+                            "不需要你手动改成某一种结构；同一张照片如果有多个副本，隔离时会一起搬走。"
                     )
                 }
             }
@@ -839,7 +839,9 @@ private fun PrimaryActionButton(
     val spec = NasActionStyle.spec(NasActionKind.PRIMARY, dark)
     val interactionSource = remember { MutableInteractionSource() }
     Surface(
-        shape = RoundedCornerShape(LqRadius.Tile),
+        // r642：与全 App 主按钮同一几何（14dp 圆角 / 50dp 高 / Callout SemiBold，
+        // 见 DisclaimerScreen / OnboardingScreen），不再自成一套 12dp + Bold。
+        shape = RoundedCornerShape(14.dp),
         color = if (enabled) spec.containerColor else spec.containerColor.copy(alpha = 0.38f),
         modifier = modifier
             .fillMaxWidth()
@@ -853,7 +855,7 @@ private fun PrimaryActionButton(
             )
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Text(text, fontWeight = FontWeight.Bold)
+            Text(text, fontWeight = FontWeight.SemiBold, fontSize = LqFont.Callout)
         }
     }
 }
@@ -875,9 +877,10 @@ private fun SecondaryActionButton(
         // r640（用户报障⑩同族）：边框显式取色——浅色液态玻璃 outlineVariant 是 19% 白，
         // 「按上面的内容执行」边框在白玻璃卡上隐形；spec.borderColor 深浅各自给实值。
         border = spec.borderColor?.let { androidx.compose.foundation.BorderStroke(1.dp, it) },
-        shape = RoundedCornerShape(LqRadius.Tile),
+        // r642：与主按钮同几何（14dp 圆角 / 50dp 高 / Callout SemiBold）。
+        shape = RoundedCornerShape(14.dp),
         modifier = modifier.fillMaxWidth().height(spec.heightDp.dp)
-    ) { Text(text, fontWeight = FontWeight.Bold) }
+    ) { Text(text, fontWeight = FontWeight.SemiBold, fontSize = LqFont.Callout) }
 }
 
 /** 文字动作：唯一蓝，不占固定高度。用于「重新扫描」「重新检测」「详情」这类轻量入口。 */
@@ -1087,7 +1090,16 @@ private fun NasCommonCard(
             }
         )
         Divider(isDarkTheme)
-        NasDuplicateReportRow(vm, textColor, secondaryTextColor)
+        NasDuplicateReportRow(
+            loading = vm.nasDupLoading,
+            redundantCount = com.liangqing.photos.deck.NasDuplicateItems.redundantCount(vm.nasDuplicateGroups),
+            textColor = textColor,
+            secondaryTextColor = secondaryTextColor,
+            onClick = {
+                vm.loadNasDuplicates()
+                onOpenGallery()
+            }
+        )
         // r614（用户报障⑦）：「抽样检测实况（200 项）」删除——当时为测试 app 加的
         // 内容探针自检入口，用户拍板功能稳定后不再需要。
     }
@@ -1265,15 +1277,6 @@ private fun NasResultSection(
 }
 
 /**
- * 次级按钮不继承主题 primary，否则深色模式下会染成金色，跟「扫描并预览」抢视觉权重。
- * 沿用应用次级按钮的配对：深色模式白字、浅色模式黑字（见 BatchCompletionScreen）。
- */
-@Composable
-private fun neutralButtonColors() = ButtonDefaults.outlinedButtonColors(
-    contentColor = LqColor.primaryText(LocalIsDarkTheme.current)
-)
-
-/**
  * 设置项下面的说明文字。
  *
  * **不再缩进到标题下面**：缩进 64dp 是为了对齐图标后的标题，但说明是整段话，
@@ -1410,14 +1413,15 @@ private fun ConnectionFields(vm: NasSyncViewModel) {
         OutlinedTextField(share, { share = it }, label = { Text("共享名，如 sata11-…") }, singleLine = true, colors = fieldColors, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(photosPath, { photosPath = it }, label = { Text("相册备份相对路径") }, singleLine = true, colors = fieldColors, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(quarantinePath, { quarantinePath = it }, label = { Text("隔离区位置（相对共享名）") }, singleLine = true, colors = fieldColors, modifier = Modifier.fillMaxWidth())
-        Detail("请放在相册备份目录之外，否则极空间相册会把这些照片重新索引出来", LqColor.secondaryText())
-        OutlinedButton(
-            onClick = { vm.saveConnection(endpoint, username, password, share, photosPath, quarantinePath) },
-            colors = neutralButtonColors(),
-            // r614：按钮描边同输入框取色——浅色液态玻璃下 scheme.outline 是透明白，描边隐形。
-            border = androidx.compose.foundation.BorderStroke(1.dp, fieldBorderColor),
-            shape = RoundedCornerShape(12.dp)
-        ) { Text("保存连接设置", fontWeight = FontWeight.Bold) }
+        Detail("请放在相册备份目录之外，否则 NAS 自带的相册服务会把这些照片重新索引出来", LqColor.secondaryText())
+        // r642（用户报障）：「保存连接设置」以前是 wrap-content、12dp 圆角、自取文字色的
+        // OutlinedButton，和同页「按上面的内容执行」、与全 App 的 50dp 实心/描边按钮都不一样。
+        // 统一走 SecondaryActionButton（同一档高度 / 圆角 / 字号 / 描边色）。
+        SecondaryActionButton(
+            text = "保存连接设置",
+            dark = isDark,
+            onClick = { vm.saveConnection(endpoint, username, password, share, photosPath, quarantinePath) }
+        )
         Detail(
             "只传文件名与大小等元数据到你自己的局域网 NAS；不上传任何照片或视频内容，无遥测。",
             LqColor.secondaryText()
@@ -1525,148 +1529,37 @@ private fun formatSyncStamp(millis: Long): String =
  * **只读**：一个字节都不往 NAS 写，也不动任何清单。
  */
 /**
- * r252：NAS 内重复文件（只读报告）。同大小 ≥1MB 且 ≥2 份才成组；
- * 展开看每组路径；NAS 红线：本页不删任何 NAS 文件，处理动作在极空间 App 里做。
+ * r642：NAS 内重复文件入口。
+ *
+ * 以前这里是一个紧凑的展开报告：只有文字，没有缩略图，路径单行截断。用户要求改成
+ * 「跳到图库 → NAS 清单，在那里新建一个瓦片，和四份清单共用一套浏览器」。
+ * 现在这一行只负责跳转（并显示冗余副本数）；完整清单（缩略图 / 全路径 / 宫格列表 /
+ * 多选后移隔离 / 查看器）在 `NasDuplicateCollectionScreen`。
+ *
+ * 红线不变：全程只 MOVE 进隔离区，不删除任何文件。
  */
 @Composable
-private fun NasDuplicateReportRow(vm: NasSyncViewModel, textColor: Color, secondaryTextColor: Color) {
-    // r272：展开状态改由 ViewModel 持有 —— 局部 remember 在异步盘点重组中会被弄丢，
-    // C3 验收实测「首次点击只变右值、要点两次才展开」。
-    // r266：从裸 TextButton 换成 SettingsItem —— 图标、右值、点击区与同页其它入口一致。
+private fun NasDuplicateReportRow(
+    loading: Boolean,
+    /** 冗余副本数（每组留一份，只数其余的）—— 与瓦片、清单页同一个口径。 */
+    redundantCount: Int,
+    textColor: Color,
+    secondaryTextColor: Color,
+    onClick: () -> Unit
+) {
     SettingsItem(
         icon = Icons.Outlined.RuleFolder,
         iconTint = LqColor.AccentBlue,
         title = "NAS 内重复文件",
         value = when {
-            vm.nasDupLoading -> "正在盘点…"
-            vm.nasDuplicateGroups.isEmpty() -> "只读报告"
-            else -> "${vm.nasDuplicateGroups.size} 组"
+            loading -> "正在盘点…"
+            redundantCount == 0 -> "在图库中查看"
+            else -> "$redundantCount 个副本"
         },
         textColor = textColor,
         secondaryTextColor = secondaryTextColor,
-        showArrow = false,
-        onClick = { vm.toggleNasDupExpanded() }
+        onClick = onClick
     )
-    val detail = NasDuplicateUiPolicy.detailState(
-        expanded = vm.nasDupExpanded,
-        loading = vm.nasDupLoading,
-        groupsEmpty = vm.nasDuplicateGroups.isEmpty()
-    )
-    if (detail != NasDuplicateUiPolicy.DetailState.Hidden) {
-        Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
-            if (detail == NasDuplicateUiPolicy.DetailState.Loading) {
-                Text(
-                    text = "正在盘点上次扫描的快照…",
-                    fontSize = LqFont.Caption,
-                    color = secondaryTextColor
-                )
-            } else if (vm.nasDuplicateGroups.isEmpty()) {
-                Text(
-                    text = "上次扫描的快照里没有发现同大小 ≥1 MB 的重复文件。",
-                    fontSize = LqFont.Caption,
-                    color = secondaryTextColor
-                )
-            } else {
-                Text(
-                    text = "${vm.nasDuplicateGroups.size} 组 · " +
-                        "可释放 ${StorageStatsManager.formatBytesShort(NasDuplicatePolicy.totalWasted(vm.nasDuplicateGroups))}" +
-                        "（留一份，其余为候选）· 上次扫描时点",
-                    fontSize = LqFont.Caption,
-                    color = secondaryTextColor
-                )
-                // r614（用户报障⑤）：原来 take(20) + 「其余 N 组略」——用户实锤「重复文件
-                // 显示不全」。改成限高滚动列，全部组都能翻到（几百组也只是滚动条变长）。
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 360.dp)
-                        .verticalScroll(rememberScrollState())
-                ) {
-                    // r638（用户拍板）：每组行尾加「移隔离」——组内留一份（路径序第一），
-                    // 其余冗余副本移入 NAS 隔离区（可在隔离区放回）。红线保持：只 MOVE 不删除。
-                    vm.nasDuplicateGroups.forEach { group ->
-                        Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "${group.members.size} 份 × ${StorageStatsManager.formatBytesShort(group.sizeBytes)}" +
-                                        " · 可释放 ${StorageStatsManager.formatBytesShort(group.wastedBytes)}",
-                                    fontSize = LqFont.Caption,
-                                    color = secondaryTextColor,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Text(
-                                    text = "移隔离",
-                                    fontSize = LqFont.Caption,
-                                    fontWeight = FontWeight.Medium,
-                                    color = LqColor.AccentBlue,
-                                    modifier = Modifier
-                                        .clickable(
-                                            interactionSource = remember { MutableInteractionSource() },
-                                            indication = null
-                                        ) { vm.quarantineDuplicateGroup(group) }
-                                        .padding(horizontal = 10.dp, vertical = 4.dp)
-                                )
-                            }
-                            // r638：写明保留哪一份——路径序第一（字节完全相同，留哪份无内容差异）。
-                            val keepPath = group.members.map { it.path }.filter { it.isNotBlank() }.minOrNull()
-                            Text(
-                                text = "保留：$keepPath",
-                                fontSize = LqFont.Micro,
-                                color = secondaryTextColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(start = 10.dp)
-                            )
-                            group.members.forEach { member ->
-                                Text(
-                                    text = member.path,
-                                    fontSize = LqFont.Micro,
-                                    color = secondaryTextColor,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(start = 10.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-                // r638：组级隔离进度 + 回执行。
-                vm.dupQuarantineProgress?.let { (done, total) ->
-                    Text(
-                        text = "正在移入隔离区 $done / $total …",
-                        fontSize = LqFont.Caption,
-                        color = LqColor.AccentBlue,
-                        modifier = Modifier.padding(top = 6.dp)
-                    )
-                }
-                vm.dupActionMessage?.let { msg ->
-                    Text(
-                        text = msg,
-                        fontSize = LqFont.Caption,
-                        color = secondaryTextColor,
-                        modifier = Modifier.padding(top = 4.dp)
-                    )
-                }
-                Text(
-                    text = "「移隔离」只把冗余副本移入隔离区（可在隔离区放回），不删除任何文件；彻底删除请到极空间 App。处理完重新扫描即可更新。",
-                    fontSize = LqFont.Micro,
-                    color = secondaryTextColor,
-                    modifier = Modifier.padding(top = 4.dp)
-                )
-            }
-            vm.nasDupLoadedAt?.let {
-                Text(
-                    text = "盘点于 ${java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date(it))}",
-                    fontSize = LqFont.Micro,
-                    color = secondaryTextColor,
-                    modifier = Modifier.padding(top = 2.dp)
-                )
-            }
-        }
-    }
 }
 
 @Composable

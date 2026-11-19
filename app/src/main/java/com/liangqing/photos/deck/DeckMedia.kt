@@ -40,12 +40,20 @@ enum class DeckListKind(val label: String) {
     NAS_ONLY("NAS 独有"),
     PHONE_ONLY("手机独有"),
     SIZE_MISMATCH("大小不同"),
+
+    /**
+     * r642：「NAS 上的冗余副本」（同字节 ≥1MB 且 ≥2 份，每组留一份）。
+     * 与前三类不同，它**不是同步差异**，也不进牌堆整理范围 —— 只是图库里的清理入口。
+     */
+    NAS_DUPLICATE("NAS 重复"),
     QUARANTINE("隔离区");
 
     fun matches(source: DeckSource): Boolean = when (this) {
         NAS_ONLY -> source == DeckSource.NAS_ONLY
         PHONE_ONLY -> source == DeckSource.PHONE_ONLY
         SIZE_MISMATCH -> source == DeckSource.SIZE_MISMATCH
+        // 重复副本没有对应的 [DeckSource]：它不参与「整理范围 → NAS」的牌堆。
+        NAS_DUPLICATE -> false
         QUARANTINE -> source == DeckSource.QUARANTINE
     }
 }

@@ -31,11 +31,12 @@ class NasActionStyleTest {
     }
 
     @Test
-    fun `次级按钮 46dp 描边透明底 文字按主题取色`() {
+    fun `次级按钮 50dp 描边透明底 文字按主题取色`() {
         val light = NasActionStyle.spec(NasActionKind.SECONDARY, dark = false)
         val dark = NasActionStyle.spec(NasActionKind.SECONDARY, dark = true)
-        assertEquals(46, light.heightDp)
-        assertEquals(46, dark.heightDp)
+        // r642：46 → 50，与全 App 的主/次按钮同高（46 比「保存连接设置」外的按钮矮一截）。
+        assertEquals(50, light.heightDp)
+        assertEquals(50, dark.heightDp)
         assertEquals(Color.Transparent, light.containerColor)
         assertEquals(Color.Transparent, dark.containerColor)
         assertEquals(LqColor.OnPrimaryAction, light.contentColor)

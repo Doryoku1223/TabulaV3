@@ -365,6 +365,183 @@ fun NasOnlyCollectionScreen(
     }
 }
 
+@Suppress("ModifierMissing", "ComposeModifierMissing") // r529/r642：页面级根组件，导航直调不传 modifier
+
+@Composable
+fun NasDuplicateCollectionScreen(
+    onBack: () -> Unit,
+    /** r642：类型标注（实况/录屏）是否显示，与其他 NAS 清单同一开关。 */
+    showMotionBadges: Boolean = true
+) {
+    val vm: NasSyncViewModel = nasSyncViewModel()
+    val nasLive = rememberNasLiveResolver()
+    val scope = rememberCoroutineScope()
+    // 数据源是上次扫描的本地快照（零网络请求）；进程内已盘过就直接用现成结果。
+    LaunchedEffect(Unit) { vm.loadNasDuplicates() }
+    val groups = vm.nasDuplicateGroups
+    val copies = remember(groups) { com.liangqing.photos.deck.NasDuplicateItems.redundantCopies(groups) }
+
+    var refreshing by remember { mutableStateOf(false) }
+    var viewing by remember { mutableStateOf<com.liangqing.photos.deck.NasDuplicateCopy?>(null) }
+    var viewingRect by remember { mutableStateOf(com.tabula.v3.ui.components.SourceRect()) }
+    var viewingOrder by remember { mutableStateOf<List<String>>(emptyList()) }
+
+    // 隔离成功后 ViewModel 会重盘，清单自动少掉那几项；这里不需要乐观摘除。
+    val byId = remember(copies) { copies.associateBy { it.path } }
+    val viewerItems = remember(viewingOrder, byId, copies) {
+        if (viewingOrder.isEmpty()) copies else viewingOrder.mapNotNull { byId[it] }
+    }
+
+    val onRefresh: () -> Unit = {
+        if (!refreshing) {
+            refreshing = true
+            scope.launch {
+                val started = System.currentTimeMillis()
+                runCatching { vm.scanAndPlan(); vm.awaitScanSettled() }
+                vm.loadNasDuplicates(force = true)
+                val elapsed = System.currentTimeMillis() - started
+                if (elapsed < 600L) delay(600L - elapsed)
+                refreshing = false
+            }
+        }
+    }
+
+    CollectionScreen(
+        title = "NAS 重复",
+        subtitle = if (copies.isEmpty()) {
+            "NAS 上同字节 ≥1MB 且 ≥2 份才算重复。每组保留一份，这里列的是其余副本。"
+        } else {
+            "这 ${copies.size} 个副本与同组另一份字节完全相同（每组保留一份）。勾选后移入隔离区，随时可放回。"
+        },
+        entries = remember(copies, nasLive) {
+            copies.map { copy ->
+                val url = runCatching { vm.urlFor(copy.path) }.getOrNull()
+                CollectionEntry(
+                    id = copy.path,
+                    title = copy.displayName,
+                    // 用户报障「看不到重复文件的路径」：这一页的主体就是路径，副标题直接给全路径；
+                    // 列表模式与查看器信息面板都能读到它。
+                    subtitle = copy.path,
+                    isVideo = isVideoName(copy.displayName),
+                    sizeBytes = copy.sizeBytes,
+                    // 快照只有路径与字节数，没有时间 —— 排序/分组都按「未知」如实处理，不拿今天顶替。
+                    timeMillis = null,
+                    relativePath = copy.path,
+                    folderLabel = folderTail(copy.path, isFilePath = true),
+                    mimeType = mimeFromName(copy.displayName),
+                    isLive = nasLive.live(url, copy.path, copy.displayName),
+                    isScreenRecording = nasLive.screenRecording(copy.path, copy.displayName)
+                )
+            }
+        },
+        emptyText = when {
+            vm.nasDupLoading -> "正在读上次扫描的快照…"
+            groups.isNotEmpty() -> "上次扫描没有发现可释放的重复副本。"
+            else -> "上次扫描的快照里没有发现同大小 ≥1 MB 的重复文件。回「NAS 同步」扫描一次再来看。"
+        },
+        onBack = onBack,
+        onRefresh = onRefresh,
+        refreshing = refreshing,
+        onOpen = { id, rect, order ->
+            viewing = byId[id]; viewingRect = rect; viewingOrder = order
+        },
+        pinnedNotice = {
+            vm.dupQuarantineProgress?.let { (done, total) ->
+                Text(
+                    "正在移入隔离区 $done / $total …",
+                    fontSize = LqFont.Caption,
+                    color = LqColor.AccentBlue,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = PageInsets.CONTENT_HORIZONTAL, vertical = 4.dp)
+                )
+            }
+            vm.dupActionMessage?.let { message ->
+                Text(
+                    message,
+                    fontSize = LqFont.Caption,
+                    color = LqColor.secondaryText(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = PageInsets.CONTENT_HORIZONTAL, vertical = 4.dp)
+                )
+            }
+        },
+        notice = {
+            Text(
+                "数据来自上次扫描的全树快照（时点数据）；每组的保留份是路径序第一份，这里列的是其余副本。" +
+                    "移隔离只把副本搬进隔离区（可在那里放回），不删除任何文件。",
+                fontSize = LqFont.Caption,
+                color = LqColor.secondaryText(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = PageInsets.CONTENT_HORIZONTAL, vertical = 4.dp)
+            )
+            vm.nasDupLoadedAt?.let { millis ->
+                Text(
+                    "盘点于 " + java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault())
+                        .format(java.util.Date(millis)),
+                    fontSize = LqFont.Caption,
+                    color = LqColor.secondaryText(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = PageInsets.CONTENT_HORIZONTAL, vertical = 2.dp)
+                )
+            }
+        },
+        actions = { selected ->
+            BatchActionItem(
+                icon = Icons.Outlined.Inventory2,
+                label = "移隔离",
+                tint = TabulaColors.EyeGold,
+                onClick = { if (selected.isNotEmpty()) vm.quarantineDuplicatePaths(selected) }
+            )
+        },
+        showMotionBadges = showMotionBadges,
+        thumbnail = { entry, thumbModifier ->
+            RemoteNasThumbnail(
+                path = byId[entry.id]?.path,
+                displayName = entry.title,
+                vm = vm,
+                modifier = thumbModifier
+            )
+        }
+    )
+
+    // 查看器与 NAS 独有同一条远端管线：左右翻页、信息面板里给出完整路径。
+    viewing?.let { copy ->
+        val targetPx = with(androidx.compose.ui.platform.LocalDensity.current) { THUMB_TARGET_DP.dp.toPx() }
+        SwipeableViewerOverlay(
+            viewerState = SwipeableViewerState(
+                images = emptyList(),
+                initialIndex = viewerItems.indexOfFirst { it.path == copy.path }.coerceAtLeast(0),
+                sourceRect = viewingRect,
+                remoteItems = viewerItems.map { item ->
+                    val url = item.path.let { runCatching { vm.urlFor(it) }.getOrNull() } ?: ""
+                    RemoteViewerEntry(
+                        key = item.path,
+                        displayName = item.displayName,
+                        url = url,
+                        authHeader = vm.authHeader(),
+                        facts = com.tabula.v3.ui.components.FileFacts(
+                            name = item.displayName,
+                            sizeBytes = item.sizeBytes,
+                            modifiedMillis = null,
+                            folder = folderTail(item.path, isFilePath = true),
+                            path = item.path
+                        ),
+                        preview = cachedThumbnail(url, targetPx.toInt())
+                    )
+                }
+            ),
+            onDismiss = { viewing = null },
+            // 上滑 = 把这一个冗余副本移入隔离区（与批量条同一个入口）；下滑不挂动作。
+            swipeHints = ViewerSwipeHints.NasQuarantine,
+            onDeleteEntry = { entry -> vm.quarantineDuplicatePaths(listOf(entry.key)) }
+        )
+    }
+}
+
 @Suppress("ComposeModifierMissing") // r529：页面级根/对称组件，调用方不传 modifier（导航直调），签名不动消报
 
 @Composable

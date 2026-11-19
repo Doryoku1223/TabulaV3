@@ -30,6 +30,8 @@ internal fun computeNasBacklogCounts(
     quarantineCount: Int,
     showingCachedBacklog: Boolean,
     quarantineCoverPath: String?,
+    /** r642：上次扫描快照算出的重复分组（ViewModel 已加载时传入；空集合 = 未盘点）。 */
+    duplicateGroups: List<com.tabula.v3.data.repository.NasDuplicatePolicy.Group> = emptyList(),
 ): NasBacklogCounts? {
     if (!nasEnabled) return null
 
@@ -57,6 +59,9 @@ internal fun computeNasBacklogCounts(
         quarantineCoverPath = quarantineCoverPath,
         // r485：封面候选链——缓存清单可能指向已删/已移走的文件（实测 404），
         // 单条候选会留空白格；这里按时间从新到旧给几条，组件逐个试。
+        // r642：重复副本与积压报告无关，取自同一份全树快照的重复分组（每组留一份，只数冗余）。
+        duplicateRedundant = com.liangqing.photos.deck.NasDuplicateItems.redundantCount(duplicateGroups),
+        duplicateCoverPath = com.liangqing.photos.deck.NasDuplicateItems.coverPath(duplicateGroups),
         nasOnlyCoverPaths = nasOnly
             .sortedByDescending { it.lastModifiedMillis ?: Long.MIN_VALUE }
             .mapNotNull { it.paths.firstOrNull() }
