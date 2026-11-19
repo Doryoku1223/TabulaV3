@@ -2234,7 +2234,26 @@ fun TabulaApp(
             // r610：Top 20 大文件的两个参数从统计页签名上删了（传进去也从未渲染，见 StatisticsScreen 注释），
             // 最大文件入口仍在图库页 → 最大文件预览里，这里不再重复算一次排序。
             duplicatePlanCount = duplicatePlanCount,
-            duplicateComputing = duplicateComputing
+            duplicateComputing = duplicateComputing,
+            // r651（用户要求）：点统计页的相册行 → 直接进图库里的同名相册浏览器。
+            // 统计按 BUCKET_DISPLAY_NAME 分组，图库的系统相册同名（systemAlbumPath 末段也一致），
+            // 先按名字匹配，再按路径末段兜底；找不到就如实提示，不假装跳转。
+            onOpenAlbum = { bucketName ->
+                val target = albums.firstOrNull { it.name == bucketName }
+                    ?: albums.firstOrNull {
+                        it.systemAlbumPath?.trimEnd('/')?.substringAfterLast('/') == bucketName
+                    }
+                if (target != null) {
+                    selectedAlbumId = target.id
+                    currentScreen = AppScreen.ALBUM_VIEW
+                } else {
+                    Toast.makeText(
+                        context,
+                        "图库里没有找到「$bucketName」相册（可能已被隐藏或改名）",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
         )
     }
 

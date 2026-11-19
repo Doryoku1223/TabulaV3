@@ -438,7 +438,34 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         quarantineDuplicateVictims(victims, keepHint = null)
     }
 
-    private fun quarantineDuplicateVictims(victims: List<String>, keepHint: String?) {
+    /**
+     * r651（用户要求「考虑到整组照片都不要的情况」）：整组都不要 —— 这一组的每一份都进隔离区，
+     * **一份不留**。与「保留这份、其余移隔离」是两种意图，回执文案必须分开写，
+     * 否则用户看到「每组仍留一份」会以为还留着一张。
+     *
+     * 红线不变：只 MOVE 进隔离区（可放回），不删除。
+     */
+    fun quarantineDuplicateWholeGroup(group: com.tabula.v3.data.repository.NasDuplicatePolicy.Group) {
+        val paths = group.members.map { it.path }.filter { it.isNotBlank() }.distinct()
+        if (paths.isEmpty()) {
+            dupActionMessage = "这一组没有可隔离的文件。"
+            return
+        }
+        quarantineDuplicateVictims(paths, keepHint = null, receiptNote = "整组都不要，一份未留")
+    }
+
+    /** r651：批量「整组都不要」——多选若干组，全部副本一起进隔离区。 */
+    fun quarantineDuplicateWholeGroups(groups: List<com.tabula.v3.data.repository.NasDuplicatePolicy.Group>) {
+        val paths = com.liangqing.photos.deck.NasDuplicateBatchPlan.allOf(groups)
+        if (paths.isEmpty()) return
+        quarantineDuplicateVictims(paths, keepHint = null, receiptNote = "整组都不要，一份未留")
+    }
+
+    private fun quarantineDuplicateVictims(
+        victims: List<String>,
+        keepHint: String?,
+        receiptNote: String? = null
+    ) {
         if (dupQuarantineRunning) return
         if (!nasEnabled || !isConnectionConfigured) {
             dupActionMessage = "NAS 连接还没配好，没法隔离。"
@@ -498,8 +525,11 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
             }
             dupActionMessage = when {
                 failures.isEmpty() && moved.isNotEmpty() ->
-                    "已把 ${moved.size} 个冗余副本移入隔离区" +
-                        (keepHint?.let { "（保留 $it）" } ?: "（每组仍留一份）") + "，可在隔离区放回。"
+                    "已把 ${moved.size} 个副本移入隔离区" + when {
+                        receiptNote != null -> "（$receiptNote）"
+                        keepHint != null -> "（保留 $keepHint）"
+                        else -> "（每组仍留一份）"
+                    } + "，可在隔离区放回。"
                 failures.isEmpty() -> "没有可移动的副本。"
                 else -> "已移 ${moved.size} 个，${failures.size} 个失败（文件可能已被移走）：\n" +
                     failures.take(3).joinToString("\n") + if (failures.size > 3) "\n…共 ${failures.size} 个失败" else ""
@@ -710,6 +740,12 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                         com.liangqing.photos.phone.PhoneContentProbe.digest(resolver, uri, sizeBytes)
                     }
                     val digests = nasDigests + phoneDigests
+                    // r648 临时诊断（拿到「手机侧取样恒失败」的根因后删除）：
+                    android.util.Log.d(
+                        "LqAudit",
+                        "${identity.key} nasPaths=$nasPaths nasOk=${nasDigests.map { it != null }} " +
+                            "phoneUris=$phoneUris phoneOk=${phoneDigests.map { it != null }}"
+                    )
                     com.liangqing.photos.sync.AlignmentAudit.suspectOf(
                         identity = identity,
                         nasPaths = nasPaths,

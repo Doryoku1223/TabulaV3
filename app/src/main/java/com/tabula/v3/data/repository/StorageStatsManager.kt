@@ -91,6 +91,35 @@ class StorageStatsManager(private val context: Context) {
     }
     
     /**
+     * r651（用户第二次报障「相册占用详情每行还是文件夹图形」）：按**图库同一条规则**重算封面。
+     *
+     * 上一版只在扫描时写 `coverImageId`，旧缓存（升级前扫的）里没有这个键 ⇒ 行首永远是文件夹图标；
+     * 而「实时更新、和图库保持一致」也不能靠用户自己去点重新扫描。
+     *
+     * 这里直接复用图库瓦片的取封面函数 `getAllBucketsWithInfo()`（同样是「该相册最新一张」），
+     * 每次进存储统计页调用一次：旧缓存立刻补上封面，增删照片后下次进来也跟着变。
+     * 只读 MediaStore，1~2 秒（2.7 万张），跑在 IO 线程，不阻塞首屏。
+     */
+    suspend fun refreshAlbumCovers() = withContext(Dispatchers.IO) {
+        val current = _scanResult.value
+        if (current.albumStorageList.isEmpty()) return@withContext
+        val covers = runCatching { imageRepository.getAllBucketsWithInfo() }
+            .getOrElse { return@withContext }
+            .mapNotNull { bucket -> bucket.coverImageId?.let { bucket.name to it } }
+            .toMap()
+        if (covers.isEmpty()) return@withContext
+        val updated = current.albumStorageList.map { album ->
+            val cover = covers[album.bucketName]
+            if (cover != null && cover != album.coverImageId) album.copy(coverImageId = cover) else album
+        }
+        if (updated != current.albumStorageList) {
+            val result = current.copy(albumStorageList = updated)
+            _scanResult.value = result
+            saveScanResult(result)
+        }
+    }
+
+    /**
      * 执行存储扫描
      * 
      * @param onProgress 进度回调 (0.0 ~ 1.0)，在主线程调用

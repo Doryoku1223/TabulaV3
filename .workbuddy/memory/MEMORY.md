@@ -91,6 +91,14 @@
 - **软删（r482）**：`softDeleteToRecycleBin` 是纯记账（文件不动）。查 MediaStore 的地方必须按 **URI** 摘掉回收站条目（`excludedPhoneUris` + `PhoneMediaSource`）。
 - **对齐抽查（r647/r649）**：只提示不动作；必须「扫描并预览」之后才可用；拉不到记「未知」不冒充一致。手机侧取样 `PhoneContentProbe` 目前恒失败（HANDOFF 0.0e④），改完删掉 `LqPhoneProbe`/`LqAudit` 临时日志。
 
+## 统计页与 NAS 牌堆（r651，硬性）
+- **相册封面不能只靠扫描写入**：`coverImageId` 只在扫描时写 ⇒ 旧缓存（升级前扫的）永远没有这个键、行首永远文件夹图标。现在 `StorageStatsManager.refreshAlbumCovers()` 在**每次进统计页**调用，复用图库瓦片同一个 `getAllBucketsWithInfo()`（「最新一张」）重算并回写缓存。行内加载走 `ImageRequest` + 固定缓存键 + `onError` 退回图标。
+- **点统计页相册行 → 图库同名相册**：`StatisticsScreen(onOpenAlbum)` → MainActivity 先按 `Album.name` 匹配，再按 `systemAlbumPath` 末段兜底，找不到 Toast，不假装跳转。
+- **NAS 牌堆与手机牌堆同源的四条**：卡片外观 / `SwipeableViewerOverlay`（含 EXIF 详情）/ 手势（左右翻、上下处置、`BackHandler` 返回退出）/ 元数据「日期 · 地点」。数据层仍是两个适配器（`ImageFile` vs WebDAV 字节），没有泛化 `DeckContent`。
+- **NAS 卡片地点**：`ui/NasDeckPlace.kt` 拉文件头 256 KB → `ExifGps.read` → `CardPlaceResolver.placeNameFor`，只在「卡片显示地点」开关打开时跑；视频直言不给（GPS 在 moov）。
+- **NAS 重复页筛选走 `FilterDock`**（与相册页同款胶囊+半屏面板），维度=类型+排序；批量=右上角「选择」+组头勾选+底部批量条；「整组都不要」必须二次确认且回执写「一份未留」。
+- **detekt 两条硬规则**：① `@Composable` 不能把 VM 转发给子组件（改传 `urlFor`/`authHeader` 回调）；② 回调参数进 `LaunchedEffect` 前必须 `rememberUpdatedState`。
+
 ## 牌堆（r452/r454）
 - 左滑＝下一张（`CardStack.kt`），不是删除；上滑才涉删除。
 - 随机漫步批次**生成时**整批打冷却戳；可用为空→清冷却全库重抽；不足→从冷却补且补回也重打戳（看 `RandomWalkPickTest`）。

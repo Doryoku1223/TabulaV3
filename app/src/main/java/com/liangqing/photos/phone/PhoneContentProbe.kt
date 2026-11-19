@@ -27,6 +27,10 @@ object PhoneContentProbe {
             if (sizeBytes <= 0L) return@withContext null
             val ranges = NasContentCheck.ranges(sizeBytes)
             val descriptor = runCatching { resolver.openFileDescriptor(Uri.parse(uri), "r") }
+                .onFailure {
+                    // r648 临时诊断（拿到根因后与下面两处 Log 一起删）。
+                    android.util.Log.w("LqPhoneProbe", "openFileDescriptor failed uri=$uri", it)
+                }
                 .getOrNull() ?: return@withContext null
             try {
                 descriptor.use { pfd ->
@@ -36,6 +40,7 @@ object PhoneContentProbe {
                     NasContentCheck.digest(head, if (ranges.tail == null) null else tail)
                 }
             } catch (t: Throwable) {
+                android.util.Log.w("LqPhoneProbe", "digest failed uri=$uri size=$sizeBytes", t)
                 null
             }
         }
@@ -51,8 +56,12 @@ object PhoneContentProbe {
             if (n <= 0) break
             read += n
         }
-        if (read == wanted) buffer else null
+        if (read == wanted) buffer else {
+            android.util.Log.w("LqPhoneProbe", "short read ${read}/${wanted} range=$range")
+            null
+        }
     } catch (t: Throwable) {
+        android.util.Log.w("LqPhoneProbe", "readAt failed range=$range", t)
         null
     }
 }

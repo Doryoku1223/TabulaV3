@@ -36,6 +36,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.TrendingDown
 import androidx.compose.material.icons.automirrored.outlined.TrendingUp
 import androidx.compose.material.icons.outlined.Archive
@@ -117,7 +118,9 @@ fun StatisticsScreen(
     /** r575：重复照片「一键清理」可释放字节与张数（与查重页同一检测器算出）。 */
     duplicateReleasableBytes: Long = 0L,
     duplicatePlanCount: Int = 0,
-    duplicateComputing: Boolean = false
+    duplicateComputing: Boolean = false,
+    /** r651：点相册行 → 直接进图库里的同名相册浏览器（用户要求）。 */
+    onOpenAlbum: (String) -> Unit = {}
     // r610：「最大 20 张照片」两个参数已删 —— 它们从 r598 接进来就只被转给可释放卡，
     // 而那张卡从未再往 OpportunityRowsContent 透传，那一行实际从未渲染。
 ) {
@@ -137,6 +140,11 @@ fun StatisticsScreen(
     val storageStatsManager = remember { StorageStatsManager.getInstance(context) }
     val scanResult by storageStatsManager.scanResult.collectAsState()
     val isScanning by storageStatsManager.isScanning.collectAsState()
+
+    // r651（用户第二次报障）：进页面就按图库同一条规则重算相册封面 ——
+    // 旧缓存里没有 coverImageId 也能立刻出缩略图，不必先点「重新扫描」；
+    // 增删照片后下次进来跟着变，和图库瓦片保持一致。
+    LaunchedEffect(Unit) { storageStatsManager.refreshAlbumCovers() }
     
     // 扫描进度（原始值）
     var rawScanProgress by remember { mutableFloatStateOf(0f) }
@@ -427,7 +435,8 @@ fun StatisticsScreen(
                                     secondaryTextColor = secondaryTextColor,
                                     accentColor = accentColor,
                                     surfaceColor = surfaceColor,
-                                    index = index
+                                    index = index,
+                                    onOpen = { onOpenAlbum(album.bucketName) }
                                 )
 
                                 if (index < scanResult.albumStorageList.size - 1) {
@@ -1161,7 +1170,8 @@ private fun AlbumStorageRow(
     secondaryTextColor: Color,
     accentColor: Color,
     surfaceColor: Color,
-    index: Int
+    index: Int,
+    onOpen: () -> Unit = {}
 ) {
     val ratio = if (totalImageStorage > 0) {
         (album.storageSize.toFloat() / totalImageStorage).coerceIn(0f, 1f)
@@ -1190,6 +1200,12 @@ private fun AlbumStorageRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            // r651：整行可点 → 进图库的同名相册（用户要求「点击统计页里面的相册，
+            // 可以直接跳转到图库的对应相册浏览器」）。
+            .clickable(
+                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                indication = null
+            ) { onOpen() }
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -1204,15 +1220,29 @@ private fun AlbumStorageRow(
                 .background(iconColor.copy(alpha = 0.12f)),
             contentAlignment = Alignment.Center
         ) {
-            if (coverId != null) {
+            var coverFailed by remember(coverId) { mutableStateOf(false) }
+            if (coverId != null && !coverFailed) {
+                // 与图库瓦片同一条加载口径：定尺寸 + INEXACT + 内存/磁盘同一个键，
+                // 回滚命中缓存不闪；错了（照片被删 / 旧 ID）退回图标而不是留白。
+                val context = androidx.compose.ui.platform.LocalContext.current
                 coil.compose.AsyncImage(
-                    model = android.content.ContentUris.withAppendedId(
-                        android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-                        coverId
-                    ),
+                    model = coil.request.ImageRequest.Builder(context)
+                        .data(
+                            android.content.ContentUris.withAppendedId(
+                                android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                                coverId
+                            )
+                        )
+                        .size(coil.size.Size(120, 120))
+                        .precision(coil.size.Precision.INEXACT)
+                        .memoryCacheKey("stats_album_cover_$coverId")
+                        .diskCacheKey("stats_album_cover_$coverId")
+                        .crossfade(false)
+                        .build(),
                     contentDescription = null,
                     contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.fillMaxSize(),
+                    onError = { coverFailed = true }
                 )
             } else {
                 Icon(
@@ -1323,6 +1353,15 @@ private fun AlbumStorageRow(
                 }
             }
         }
+
+        // r651：右侧箭头，明确「这一行点得进去」。
+        Spacer(modifier = Modifier.width(6.dp))
+        Icon(
+            imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+            contentDescription = null,
+            tint = secondaryTextColor.copy(alpha = 0.55f),
+            modifier = Modifier.size(18.dp)
+        )
     }
 }
 

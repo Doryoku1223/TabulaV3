@@ -1,19 +1,19 @@
 package com.liangqing.photos.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import com.tabula.v3.ui.components.lqScreenBackground
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -25,8 +25,10 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,12 +37,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.liangqing.photos.app.NasSyncViewModel
 import com.liangqing.photos.deck.DeckMedia
+import com.tabula.v3.ui.components.FileFacts
+import com.tabula.v3.ui.components.RemoteViewerEntry
+import com.tabula.v3.ui.components.SourceRect
+import com.tabula.v3.ui.components.SwipeableViewerOverlay
+import com.tabula.v3.ui.components.SwipeableViewerState
+import com.tabula.v3.ui.components.ViewerSwipeHints
 import com.tabula.v3.ui.theme.LqFont
 import kotlin.math.abs
 import kotlinx.coroutines.launch
@@ -58,9 +68,16 @@ private val BOTTOM_TOGGLE_CLEARANCE = 92.dp
 /**
  * NAS 清单的牌堆整理页。
  *
- * 刻意**不复用** `SwipeableCardStack`：那套组件与本机 `ImageFile`、图集归类、Genie 动画绑得太深，
- * 硬把远端条目塞进去，每一处 `uri`/`id` 的用法都要重新审视。这里只保留整理真正需要的三件事：
- * 看清这一张、左右翻、上下处置 —— 且处置语义按来源分派（隔离区只放回）。
+ * r651（用户报障「没有和整理手机相册共用一个牌堆」）—— 这一轮把**体验层**补齐成与手机牌堆一致：
+ * 1. **点卡片看大图 + EXIF**：走与相册页 / 重复页同一个 `SwipeableViewerOverlay`，
+ *    远端条目的信息面板由 `MediaInfoReader.readRemoteImage` 现读 EXIF（尺寸 / 相机 / 坐标都全）。
+ * 2. **系统返回手势退出**：`BackHandler`，不用再去点右上角的 ✕。
+ * 3. **卡片显示地点**：与手机牌堆同一个开关；NAS 侧从文件头读 EXIF GPS 再反查地名，
+ *    写在同一行「日期 · 地点」上。视频如实不给（GPS 在 moov 里，不为一行地点拉整段）。
+ * 4. **拖动反馈**：位移 / 旋转与手机牌堆同量级，松手回弹。
+ *
+ * 数据层仍是两个适配器：手机侧是 MediaStore 的 `ImageFile`（content:// + 本地解码），
+ * 这里是把 WebDAV 字节按需拉取。卡片外观、手势、查看器、元数据四条都已经同源。
  */
 @Composable
 // r519（ComposeModifierReused 审查）：modifier 挂在两个**互斥分支**——空态 Box（return
@@ -78,12 +95,19 @@ fun NasDeckScreen(
         com.tabula.v3.data.preferences.TopBarDisplayMode.INDEX,
     /** 右上角「隔离区」：牌堆里上滑就是把 NAS 那份搬进隔离区，这个入口与回收站同义。 */
     onOpenQuarantine: () -> Unit = {},
-    onOpenSettings: () -> Unit = {}
+    onOpenSettings: () -> Unit = {},
+    /** r651：与手机牌堆共用的「卡片显示地点」开关（设置里那一枚）。 */
+    showCardLocation: Boolean = false
 ) {
     val isDarkTheme = com.tabula.v3.ui.theme.LocalIsDarkTheme.current
     val textColor = LqColor.primaryText(isDarkTheme)
     val backgroundColor = LqColor.background(isDarkTheme)
     val secondary = LqColor.secondaryText()
+    val scope = rememberCoroutineScope()
+
+    // r651：系统返回 = 退出整理（与手机牌堆同一个习惯），不再只能点右上角的 ✕。
+    // 放在提前 return 之前，保证组合结构稳定。
+    BackHandler { onDismiss() }
 
     if (items.isEmpty()) {
         Box(modifier.fillMaxSize().background(backgroundColor), contentAlignment = Alignment.Center) {
@@ -93,13 +117,38 @@ fun NasDeckScreen(
     }
 
     val current = items.getOrNull(index) ?: items.last()
-    var message by remember(current.key) { mutableStateOf<String?>(null) }
+    // 回执不跟着 current.key 重置：在查看器里上滑处置后卡片已经翻到下一张，回执还得留着让人看见。
+    var message by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    // 查看器：非 null = 打开，值为点击时的卡片位置（入场动画从缩略图放大）。
+    var viewing by remember { mutableStateOf<SourceRect?>(null) }
+    var cardRect by remember { mutableStateOf(SourceRect()) }
+    // 拖动反馈：与手机牌堆同量级的位移与旋转，松手回弹。
+    var dragX by remember(current.key) { mutableFloatStateOf(0f) }
+    var dragY by remember(current.key) { mutableFloatStateOf(0f) }
+
     // 叠在后面的两张占位：与本机 ImageCardPlaceholder 同一个浅灰，
     // 深色底上这张浅灰露出来，就是"后面还压着几张"的视觉信号。
     val placeholderColor = Color(0xFFE8E8E8)
     val iconButtonBg = LqColor.elevatedControl(isDarkTheme)
     val iconButtonFg = LqColor.onElevatedControl(isDarkTheme)
+
+    // 传两个取数回调而不是 VM 本体：否则就成了「VM 从页面转发到另一个 Composable」，
+    // detekt 的 ViewModelForwarding 会拦住（也确实不该让地点解析绑死在这个 ViewModel 上）。
+    val place = rememberNasPlace(
+        item = current,
+        enabled = showCardLocation,
+        urlFor = { path -> vm.urlFor(path) },
+        authProvider = { vm.authHeader() }
+    )
+    val metadataLines = com.liangqing.photos.deck.DeckMetaText.linesFor(current).let { (first, second) ->
+        val withPlace = if (place.isNullOrBlank()) {
+            first
+        } else {
+            com.tabula.v3.ui.util.CardMetadata.line1(first.orEmpty(), place)
+        }
+        withPlace to second
+    }
 
     Column(
         modifier
@@ -117,8 +166,6 @@ fun NasDeckScreen(
             Column(Modifier.weight(1f)) {
                 // 字号与格式逐条对齐本机卡片页的 TopBar：
                 // 索引模式 36sp 显示 "N/M"，日期模式 32sp 显示 "yyyy MMM"（如 "2026 Oct"）。
-                // 不再在标题下面写「NAS · 隔离区」：卡片左上角已经有来源角标，
-                // 两处同时写同一件事，还会让顶栏比本机页高出一行（用户逐页对照挑的就是这种）。
                 Text(
                     text = when (topBarDisplayMode) {
                         com.tabula.v3.data.preferences.TopBarDisplayMode.DATE ->
@@ -132,7 +179,6 @@ fun NasDeckScreen(
             }
             // 本机卡片页右上角是一组 44dp 圆角图标按钮（图集/回收站/设置）。这里给出
             // 功能上真正对应的三个：隔离区（上滑的目的地）、设置、退出。
-            // 只放一个 ✕ 会让同一位置的控件在两页之间长得不一样。
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 com.tabula.v3.ui.components.ActionIconButton(
                     icon = Icons.Outlined.Delete,
@@ -178,7 +224,7 @@ fun NasDeckScreen(
                                 busy = true
                                 message = null
                                 // 交给 ViewModel 按来源分派（隔离区只放回，不会永久删除）。
-                                kotlinx.coroutines.MainScope().launch {
+                                scope.launch {
                                     val result = vm.disposeFromDeck(target)
                                     busy = false
                                     message = result
@@ -188,19 +234,21 @@ fun NasDeckScreen(
                                 // 下滑：保留，前进。
                                 onIndexChange((index + 1).coerceAtMost(items.lastIndex))
                             }
-                        }
+                            dragX = 0f
+                            dragY = 0f
+                        },
+                        onDragCancel = { dragX = 0f; dragY = 0f }
                     ) { change, amount ->
                         dx += amount.x
                         dy += amount.y
+                        dragX += amount.x
+                        dragY += amount.y
                         change.consume()
                     }
                 },
             contentAlignment = Alignment.Center
         ) {
             // 三层叠放，几何与本机 SwipeableCardStack 一致：后一张 +8°/右偏、前一张 -8°/左偏，各自略缩。
-            // 侧位用浅灰占位卡（本机侧位放的是真缩略图，这里为了不额外拉两张远端图，
-            // 只在**该有侧位**时露一张占位）—— "有侧位"的判据照抄本机：
-            // 有前/后一张，或者清单 >= 3 项时本机也会补一张占位。
             val showPrevSlot = index > 0 || items.size >= 3
             val showNextSlot = index < items.lastIndex || items.size >= 3
             if (showPrevSlot) {
@@ -237,18 +285,36 @@ fun NasDeckScreen(
             }
             NasDeckCard(
                 item = current,
-                vm = vm,
-                modifier = Modifier.fillMaxWidth(0.85f).aspectRatio(3f / 4f),
-                metadataLines = com.liangqing.photos.deck.DeckMetaText.linesFor(current)
+                urlFor = { path -> vm.urlFor(path) },
+                authHeader = { vm.authHeader() },
+                modifier = Modifier
+                    .fillMaxWidth(0.85f)
+                    .aspectRatio(3f / 4f)
+                    // 拖动反馈：手机牌堆是跟手位移 + 小幅旋转，这里同量级。
+                    .graphicsLayer {
+                        translationX = dragX
+                        translationY = dragY
+                        rotationZ = if (size.width > 0) (dragX / size.width) * 10f else 0f
+                    }
+                    .onGloballyPositioned { coordinates ->
+                        val bounds = coordinates.boundsInRoot()
+                        cardRect = SourceRect(
+                            x = bounds.left,
+                            y = bounds.top,
+                            width = bounds.width,
+                            height = bounds.height
+                        )
+                    }
+                    // r651：点卡片看大图（查看器里带 EXIF、可左右翻、可上滑隔离）——
+                    // 与手机牌堆的「点卡片 → 查看器」同一条路。
+                    .pointerInput(current.key) {
+                        detectTapGestures(onTap = { viewing = cardRect })
+                    },
+                metadataLines = metadataLines
             )
         }
 
-        // 底部：处置提示与结果。整块上移到悬浮切换器上方 —— 本机卡片页里
-        // "N 张待整理"和"卡片/图库"是上下两段，这里原来两者叠在同一个高度。
-        //
-        // 也不再写「上滑：…　下滑：…」那一行：本机卡片页没有这一行，加上去整页就多一段。
-        // 上滑各自动哪一侧，在「整理范围 → NAS」选清单时已经逐条写明；卡片左上角的来源角标
-        // 也一直标着"这一张来自哪份清单"。动作结果在下面 message 里当场回显。
+        // 底部：处置提示与结果。
         Column(
             Modifier
                 .fillMaxWidth()
@@ -256,7 +322,6 @@ fun NasDeckScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            // 与本机卡片页同一句文案、同一套字距/透明度。
             Text(
                 "${(items.size - index - 1).coerceAtLeast(0)} 张待整理",
                 color = textColor.copy(alpha = 0.5f),
@@ -284,6 +349,55 @@ fun NasDeckScreen(
                 }
             }
         }
+    }
+
+    // ===== 查看器（r651）：与相册页 / 重复页同一个组件 =====
+    viewing?.let { rect ->
+        val targetPx = with(LocalDensity.current) { THUMB_TARGET_DP.dp.toPx().toInt() }
+        SwipeableViewerOverlay(
+            viewerState = SwipeableViewerState(
+                images = emptyList(),
+                initialIndex = index,
+                sourceRect = rect,
+                remoteItems = items.map { item ->
+                    val path = item.primaryNasPath
+                    val url = path?.let { runCatching { vm.urlFor(it) }.getOrNull() }.orEmpty()
+                    // 手机独有清单里的条目没有 NAS 路径：带 localUri，查看器走本地 EXIF 管线。
+                    val localUri = item.phoneUris.firstOrNull()?.let { android.net.Uri.parse(it) }
+                    RemoteViewerEntry(
+                        key = item.key,
+                        displayName = item.displayName,
+                        url = url,
+                        authHeader = if (url.isNotEmpty()) vm.authHeader() else null,
+                        facts = FileFacts(
+                            name = item.displayName,
+                            sizeBytes = item.sizeBytes,
+                            modifiedMillis = item.timeMillis,
+                            folder = path?.let { folderTail(it, isFilePath = true) },
+                            path = path ?: item.phoneUris.firstOrNull()
+                        ),
+                        preview = if (url.isNotEmpty()) cachedThumbnail(url, targetPx) else null,
+                        localUri = localUri
+                    )
+                }
+            ),
+            onDismiss = { viewing = null },
+            swipeHints = ViewerSwipeHints.NasQuarantine,
+            onDeleteEntry = { entry ->
+                val target = items.firstOrNull { it.key == entry.key }
+                if (target != null && !busy) {
+                    busy = true
+                    message = null
+                    scope.launch {
+                        val result = vm.disposeFromDeck(target)
+                        busy = false
+                        message = result
+                        viewing = null
+                        onIndexChange((index + 1).coerceAtMost(items.lastIndex))
+                    }
+                }
+            }
+        )
     }
 }
 

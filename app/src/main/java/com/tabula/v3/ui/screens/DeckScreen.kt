@@ -1177,7 +1177,9 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                         topBarDisplayMode = p.topBarDisplayMode,
                         // 右上角三枚按钮与本机同构：隔离区（上滑的目的地）/ 设置 / 退出。
                         onOpenQuarantine = p.onNavigateToQuarantine,
-                        onOpenSettings = p.onNavigateToSettings
+                        onOpenSettings = p.onNavigateToSettings,
+                        // r651：卡片地点与手机牌堆共用同一个开关 —— 关掉两页一起不显示、也不发 Geocoder。
+                        showCardLocation = p.displayArgs.showCardLocation
                     )
                 }
                 else -> {

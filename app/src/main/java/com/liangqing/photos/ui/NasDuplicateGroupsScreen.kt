@@ -106,12 +106,32 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
     var refreshing by remember { mutableStateOf(false) }
     var viewing by remember { mutableStateOf<DuplicateGroupView?>(null) }
 
-    // r650（用户报障「这个相册的浏览器也要有筛选功能」）：类型筛选在**组内**做，
-    // 一份组剩余不足 2 份就整组隐藏（见 NasDuplicateTypeFiltering）。
+    // r650 / r651（用户：「筛选功能要和其他相册对齐」）：筛选改走**相册页同款底部 Dock 胶囊**
+    // （FilterDock + 半屏面板），不再自写一排 chip。类型仍在组内过滤，一组剩不足 2 份整组隐藏；
+    // 另加「排序」维度（可释放 / 单份最大 / 份数最多），让最该先处理的那组排在最前。
     var typeFilter by remember { mutableStateOf(com.liangqing.photos.deck.NasDuplicateTypeFilter.ALL) }
-    val visibleGroups = remember(groups, typeFilter) {
-        com.liangqing.photos.deck.NasDuplicateTypeFiltering.apply(groups, typeFilter)
+    var sortMode by remember { mutableStateOf(com.liangqing.photos.deck.NasDuplicateSort.WASTED) }
+    val visibleGroups = remember(groups, typeFilter, sortMode) {
+        sortMode.apply(
+            com.liangqing.photos.deck.NasDuplicateTypeFiltering.apply(groups, typeFilter)
+        )
     }
+
+    // r651（用户：「要有批量处理重复照片的功能」）：多选若干组，一次处置。
+    var selectionMode by remember { mutableStateOf(false) }
+    var selectedSizes by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    // 批量处置后快照会重盘（组的 sizeBytes 可能消失），选择集要跟着收缩，避免把已消失的组算进去。
+    LaunchedEffect(groups) {
+        val alive = groups.map { it.sizeBytes }.toSet()
+        selectedSizes = selectedSizes.intersect(alive)
+        if (groups.isEmpty()) selectionMode = false
+    }
+    val selectedGroups = remember(groups, selectedSizes) {
+        groups.filter { it.sizeBytes in selectedSizes }
+    }
+    // 整组都不要 / 批量整组都不要的确认目标（这些动作一份不留，必须二次确认）。
+    var wholeGroupTarget by remember { mutableStateOf<com.tabula.v3.data.repository.NasDuplicatePolicy.Group?>(null) }
+    var batchWholeGroupConfirm by remember { mutableStateOf(false) }
 
     val isDark = LocalIsDarkTheme.current
     val textColor = LqColor.primaryText(isDark)
@@ -179,6 +199,23 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                         )
                     }
                 }
+                // r651：批量入口。与相册页的多选同一习惯：先点「选择」，再点组卡片勾选。
+                Text(
+                    if (selectionMode) "完成" else "选择",
+                    color = if (groups.isEmpty()) secondaryTextColor else LqColor.AccentBlue,
+                    fontSize = LqFont.Body,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            enabled = groups.isNotEmpty()
+                        ) {
+                            selectionMode = !selectionMode
+                            if (!selectionMode) selectedSizes = emptySet()
+                        }
+                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                )
                 IconButton(onClick = onRefresh, enabled = !refreshing) {
                     Icon(
                         Icons.Outlined.Refresh,
@@ -208,18 +245,11 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                         start = PageInsets.CONTENT_HORIZONTAL,
                         end = PageInsets.CONTENT_HORIZONTAL,
                         top = 4.dp,
-                        bottom = 28.dp
+                        bottom = if (selectionMode) 120.dp else 96.dp
                     ),
+                    // 底部留白：筛选胶囊 / 批量操作条都是悬浮的，列表要能滚到它们上方。
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    item(key = "type_filter") {
-                        DuplicateTypeFilterRow(
-                            selected = typeFilter,
-                            onSelect = { typeFilter = it },
-                            secondaryTextColor = secondaryTextColor,
-                            isDark = isDark
-                        )
-                    }
                     item(key = "header") {
                         // r650：标题里的「共 N 组」与「校验内容…共 N 组」都跟着筛选走 ——
                         // 否则筛到「视频 2 组」时按钮还写着 203 组，点下去会校验全部，看着像没生效。
@@ -264,9 +294,18 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                             dimensions = imageSizes,
                             verifying = verify.running,
                             keptPath = keptPath,
+                            selectable = selectionMode,
+                            selected = group.sizeBytes in selectedSizes,
                             textColor = textColor,
                             secondaryTextColor = secondaryTextColor,
                             cardColor = cardColor,
+                            onToggleSelect = {
+                                selectedSizes = if (group.sizeBytes in selectedSizes) {
+                                    selectedSizes - group.sizeBytes
+                                } else {
+                                    selectedSizes + group.sizeBytes
+                                }
+                            },
                             onKeep = { path -> keepChoices = keepChoices + (group.sizeBytes to path) },
                             onVerify = { vm.verifyDuplicateGroups(listOf(group)) },
                             onOpen = { entry, rect ->
@@ -280,7 +319,9 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                             onQuarantine = {
                                 val victims = members.map { it.path }.filter { it != keptPath }
                                 if (victims.isNotEmpty()) vm.quarantineDuplicatePaths(victims)
-                            }
+                            },
+                            // r651：整组都不要 —— 这一组每份都移隔离，一份不留（二次确认）。
+                            onQuarantineAll = { wholeGroupTarget = group }
                         )
                     }
                     item(key = "footer") {
@@ -294,6 +335,126 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                     }
                 }
             }
+        }
+        // ===== 底部：筛选胶囊（浏览态） / 批量操作条（选择态） =====
+        if (visibleGroups.isNotEmpty()) {
+            if (selectionMode) {
+                // 批量条：两种意图分开写 —— 「各留一份」与「全组都不要」不是同一件事，
+                // 后者一份不留，所以走确认框。
+                val redundant = remember(selectedGroups) {
+                    com.liangqing.photos.deck.NasDuplicateBatchPlan.redundantOf(selectedGroups)
+                }
+                val allCount = remember(selectedGroups) {
+                    com.liangqing.photos.deck.NasDuplicateBatchPlan.memberCount(selectedGroups)
+                }
+                Column(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .padding(horizontal = PageInsets.CONTENT_HORIZONTAL)
+                        .navigationBarsPadding()
+                        .padding(bottom = 16.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(cardColor)
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        if (selectedGroups.isEmpty()) "点组卡片选择要处理的组" else
+                            "已选 ${selectedGroups.size} 组 · 共 $allCount 份 · " +
+                                "各留一份可释放 ${formatBytes(selectedGroups.sumOf { it.wastedBytes })}",
+                        color = if (selectedGroups.isEmpty()) secondaryTextColor else textColor,
+                        fontSize = LqFont.Caption
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        com.tabula.v3.ui.components.LqButton(
+                            // 真机实测：44dp 高的按钮里 9 个字会折成两行 —— 说明放在上方那行文字里，
+                            // 按钮只留动作本身。
+                            text = "各留一份",
+                            onClick = { vm.quarantineDuplicatePaths(redundant) },
+                            tone = com.tabula.v3.ui.components.LqButtonTone.Primary,
+                            enabled = redundant.isNotEmpty() && !vm.nasDupLoading,
+                            modifier = Modifier.weight(1f)
+                        )
+                        com.tabula.v3.ui.components.LqButton(
+                            text = "全组都不要",
+                            onClick = { batchWholeGroupConfirm = true },
+                            tone = com.tabula.v3.ui.components.LqButtonTone.Secondary,
+                            enabled = allCount > 0,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            } else {
+                com.tabula.v3.ui.components.FilterDock(
+                    activeCount = (if (typeFilter != com.liangqing.photos.deck.NasDuplicateTypeFilter.ALL) 1 else 0) +
+                        (if (sortMode != com.liangqing.photos.deck.NasDuplicateSort.WASTED) 1 else 0),
+                    sections = listOf(
+                        com.tabula.v3.ui.components.FilterSectionSpec(
+                            label = "类型",
+                            optionLabels = com.liangqing.photos.deck.NasDuplicateTypeFilter.values().map { it.label },
+                            selectedLabel = typeFilter.label
+                        ) { index ->
+                            typeFilter = com.liangqing.photos.deck.NasDuplicateTypeFilter.values()[index]
+                        },
+                        com.tabula.v3.ui.components.FilterSectionSpec(
+                            label = "排序",
+                            optionLabels = com.liangqing.photos.deck.NasDuplicateSort.values().map { it.label },
+                            selectedLabel = sortMode.label
+                        ) { index ->
+                            sortMode = com.liangqing.photos.deck.NasDuplicateSort.values()[index]
+                        }
+                    ),
+                    resultLine = "结果 ${visibleGroups.size} 组 · 原共 ${groups.size} 组",
+                    onReset = {
+                        typeFilter = com.liangqing.photos.deck.NasDuplicateTypeFilter.ALL
+                        sortMode = com.liangqing.photos.deck.NasDuplicateSort.WASTED
+                    },
+                    containerColor = cardColor,
+                    textColor = textColor,
+                    secondaryTextColor = secondaryTextColor,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(bottom = 24.dp)
+                )
+            }
+        }
+
+        // ===== 确认框：整组都不要（一次 / 批量） =====
+        wholeGroupTarget?.let { target ->
+            com.tabula.v3.ui.components.LqConfirmDialog(
+                title = "整组都不要？",
+                text = "这一组的 ${target.members.size} 份全部移入 NAS 隔离区，一份不留。" +
+                    "隔离可放回，不会永久删除。可释放 ${formatBytes(target.sizeBytes * target.members.size)}。",
+                confirmText = "全部移隔离",
+                cancelText = "取消",
+                isDestructive = true,
+                onConfirm = {
+                    vm.quarantineDuplicateWholeGroup(target)
+                    wholeGroupTarget = null
+                    selectedSizes = selectedSizes - target.sizeBytes
+                },
+                onDismiss = { wholeGroupTarget = null }
+            )
+        }
+        if (batchWholeGroupConfirm) {
+            val allBytes = com.liangqing.photos.deck.NasDuplicateBatchPlan.allBytes(selectedGroups)
+            com.tabula.v3.ui.components.LqConfirmDialog(
+                title = "已选 ${selectedGroups.size} 组全部移隔离？",
+                text = "所选每组的所有副本都移入 NAS 隔离区，一份不留，共 " +
+                    "${com.liangqing.photos.deck.NasDuplicateBatchPlan.memberCount(selectedGroups)} 份 · " +
+                    formatBytes(allBytes) + "。隔离可放回，不会永久删除。",
+                confirmText = "全部移隔离",
+                cancelText = "取消",
+                isDestructive = true,
+                onConfirm = {
+                    vm.quarantineDuplicateWholeGroups(selectedGroups)
+                    batchWholeGroupConfirm = false
+                    selectedSizes = emptySet()
+                },
+                onDismiss = { batchWholeGroupConfirm = false }
+            )
         }
     }
 
@@ -330,48 +491,6 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                 { entry: RemoteViewerEntry -> vm.quarantineDuplicatePaths(listOf(entry.key)) }
             } else null
         )
-    }
-}
-
-/**
- * r650：类型筛选（全部 / 图片 / 视频）。
- *
- * 用户报障「nas 重复这个相册的浏览器也要有筛选功能」—— 这一页按同字节分组，
- * 同一份大小的图片与视频会混在一张卡里，想只看视频得一张张翻。
- * 胶囊样式沿用设置页控件口径（选中＝强调色 16% 底 + 强调色字），浅色下用实色轨道底，
- * 不用白底白字（浅色玻璃陷阱，见 HANDOFF）。
- */
-@Composable
-private fun DuplicateTypeFilterRow(
-    selected: com.liangqing.photos.deck.NasDuplicateTypeFilter,
-    onSelect: (com.liangqing.photos.deck.NasDuplicateTypeFilter) -> Unit,
-    secondaryTextColor: Color,
-    isDark: Boolean
-) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        com.liangqing.photos.deck.NasDuplicateTypeFilter.values().forEach { filter ->
-            val isSelected = filter == selected
-            Box(
-                Modifier
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(
-                        if (isSelected) LqColor.AccentBlue.copy(alpha = 0.16f)
-                        else LqColor.controlTrack(isDark)
-                    )
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) { onSelect(filter) }
-                    .padding(horizontal = 14.dp, vertical = 6.dp)
-            ) {
-                Text(
-                    text = filter.label,
-                    color = if (isSelected) LqColor.AccentBlue else secondaryTextColor,
-                    fontSize = LqFont.Caption,
-                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
-                )
-            }
-        }
     }
 }
 
@@ -438,7 +557,13 @@ private fun DuplicateGroupCard(
     onKeep: (String) -> Unit,
     onVerify: () -> Unit,
     onOpen: (NasDuplicatePolicy.Entry, SourceRect) -> Unit,
-    onQuarantine: () -> Unit
+    onQuarantine: () -> Unit,
+    /** r651：批量选择态 —— 组卡头部出现勾选圈，整卡点击改为「选中/取消」。 */
+    selectable: Boolean = false,
+    selected: Boolean = false,
+    onToggleSelect: () -> Unit = {},
+    /** r651：整组都不要 —— 这一组每份都移隔离，一份不留。 */
+    onQuarantineAll: () -> Unit = {}
 ) {
     Column(
         Modifier
@@ -448,7 +573,24 @@ private fun DuplicateGroupCard(
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    enabled = selectable
+                ) { onToggleSelect() }
+        ) {
+            if (selectable) {
+                Icon(
+                    if (selected) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
+                    contentDescription = if (selected) "已选中这一组" else "选中这一组",
+                    tint = if (selected) LqColor.AccentBlue else secondaryTextColor,
+                    modifier = Modifier.size(20.dp).padding(end = 6.dp)
+                )
+            }
             Text(
                 "第 ${index + 1} 组",
                 color = textColor,
@@ -478,28 +620,60 @@ private fun DuplicateGroupCard(
                 dimensions = dimensions[member.path],
                 textColor = textColor,
                 secondaryTextColor = secondaryTextColor,
-                onKeep = { onKeep(member.path) },
+                // 批量选择态下，点条目不再改「保留哪份」—— 那时整卡点击的语义是勾选。
+                onKeep = { if (!selectable) onKeep(member.path) },
                 onOpen = { rect -> onOpen(member, rect) }
             )
         }
 
         Spacer(Modifier.height(2.dp))
+        // r651 真机实测：三个按钮挤一行时「整组都不要」被折成两行（1200px 宽也放不下）。
+        // 拆两行：上行校验与结论，下行两个处置动作，长句给 weight、短句保持原宽。
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onVerify, enabled = !verifying) {
                 Text("校验内容", color = if (verifying) secondaryTextColor else LqColor.AccentBlue, fontSize = LqFont.Caption)
             }
-            when (verdict) {
-                NasContentCheck.Verdict.DIFFERS -> Text(
+            if (verdict == NasContentCheck.Verdict.DIFFERS) {
+                Text(
                     "内容不同，建议先别动",
                     color = Color(0xFFFF9500),
                     fontSize = LqFont.Caption,
                     modifier = Modifier.padding(start = 4.dp)
                 )
-                else -> TextButton(onClick = onQuarantine, enabled = members.size >= 2) {
+            }
+        }
+        if (verdict != NasContentCheck.Verdict.DIFFERS) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(
+                    onClick = onQuarantine,
+                    enabled = members.size >= 2,
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)
+                ) {
                     Text(
                         "保留这份，其余 ${(members.size - 1).coerceAtLeast(0)} 份移隔离",
                         color = LqColor.AccentBlue,
-                        fontSize = LqFont.Caption
+                        fontSize = LqFont.Caption,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                // r651（用户：「考虑到整组照片都不要的情况」）：整组一份不留。
+                // 与「保留这份」并列但用危险色，点了还要二次确认。
+                TextButton(
+                    onClick = onQuarantineAll,
+                    enabled = members.isNotEmpty(),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        "整组都不要",
+                        color = Color(0xFFFF453A),
+                        fontSize = LqFont.Caption,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }

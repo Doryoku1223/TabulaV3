@@ -136,6 +136,13 @@ private fun looksLikeJpeg(url: String): Boolean {
  * 只取文件头 [limit] 字节。与 [fetchBytes] 的区别：服务器**忽略 Range**回整份时，
  * 这里宁可放弃也不把整份读进内存（缩略图不值得为此下载 2.7 MB）。
  */
+/**
+ * r651：牌堆卡片要读 NAS 图的 EXIF 坐标（与手机牌堆同一行「日期 · 地点」），
+ * 只要文件头。与缩略图共用同一道并发闸门，别在牌堆里另开一条无限并发的取图链路。
+ */
+internal suspend fun fetchRemoteHeadBytes(url: String, authHeader: String, limit: Int): ByteArray? =
+    withContext(Dispatchers.IO) { fetchGate.withPermit { fetchHeadBytes(url, authHeader, limit) } }
+
 private fun fetchHeadBytes(url: String, authHeader: String, limit: Int): ByteArray? = try {
     val connection = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
         requestMethod = "GET"

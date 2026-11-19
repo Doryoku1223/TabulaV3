@@ -37,7 +37,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.liangqing.photos.app.NasSyncViewModel
 import com.liangqing.photos.deck.DeckMedia
 import com.liangqing.photos.deck.DeckSource
 import com.tabula.v3.ui.theme.LqFont
@@ -57,13 +56,18 @@ import com.tabula.v3.ui.theme.LqColor
 @Composable
 fun NasDeckCard(
     item: DeckMedia,
-    vm: NasSyncViewModel,
+    /** 取远端 URL / 鉴权头。传回调而不是 VM：卡片只负责画一张图，不该知道同步状态机。 */
+    urlFor: (String) -> String,
+    authHeader: () -> String,
     modifier: Modifier = Modifier,
     cornerRadius: Dp = 16.dp,
     elevation: Dp = 8.dp,
     /** 卡片底部的两行元数据。 */
     metadataLines: Pair<String?, String?> = null to null
 ) {
+    // 与 NasDeckPlace 同一条：回调参数不能直接进 LaunchedEffect。
+    val latestUrlFor by androidx.compose.runtime.rememberUpdatedState(urlFor)
+    val latestAuth by androidx.compose.runtime.rememberUpdatedState(authHeader)
     val targetPx = with(LocalDensity.current) { 360.dp.toPx().toInt() }
     var frame by remember(item.key) { mutableStateOf<Bitmap?>(null) }
     var loading by remember(item.key) { mutableStateOf(true) }
@@ -74,8 +78,8 @@ fun NasDeckCard(
             loading = false
             return@LaunchedEffect
         }
-        val url = vm.urlFor(path)
-        val auth = vm.authHeader()
+        val url = latestUrlFor(path)
+        val auth = latestAuth()
         // **不取头部当画面**。牌堆一次只显示一张，省这点流量不值当；而截断的 JPEG
         // 解出来是"上半张 + 下半部全黑"（实测），配上 Crop 就成了整张卡片下半截发黑、
         // 元数据悬在空处 —— 与本机卡片满版铺开的观感完全对不上。
