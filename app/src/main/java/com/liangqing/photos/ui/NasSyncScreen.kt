@@ -926,10 +926,13 @@ private fun InfoDetail(text: String) {
         )
     }
     if (expanded) {
-        Text(
-            text,
-            fontSize = LqFont.Caption,
-            lineHeight = 16.sp,
+        // r645：展开后的长段落同样两端对齐（以前是普通 Text，右缘参差）。
+        com.tabula.v3.ui.components.JustifiedNoteText(
+            text = text,
+            style = MaterialTheme.typography.bodySmall.copy(
+                fontSize = LqFont.Caption,
+                lineHeight = 16.sp
+            ),
             color = LqColor.secondaryText(),
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
         )
@@ -1304,9 +1307,22 @@ private fun Caption(text: String, error: Boolean = false) {
 // r606：本地 SectionTitle 已换成 SettingsSection（标题 + 卡片包进同一节点），
 // 否则外层 Column 的 spacedBy(12) 会插在标题和卡片之间，和设置页的 7dp 对不上。
 
+/**
+ * r645（用户报障「每个板块的小字备注都没有两端对齐」）：这一页的小字说明**统一走
+ * `JustifiedNoteText`**（全 App 唯一两端对齐构件）。以前这里只是普通 `Text`，中文字形
+ * 天然贴边所以看着差不多，实际每行右缘参差半个字。
+ *
+ * 单行文字不受影响（末行不拉伸）；只有需要挤进 `Row` 的短计数请直接用 `Text`，
+ * 别用这个（它按 `fillMaxWidth` 排版）。
+ */
 @Composable
 private fun Detail(text: String, color: Color, modifier: Modifier = Modifier) {
-    Text(text = text, style = MaterialTheme.typography.bodySmall, color = color, modifier = modifier)
+    com.tabula.v3.ui.components.JustifiedNoteText(
+        text = text,
+        color = color,
+        style = MaterialTheme.typography.bodySmall,
+        modifier = modifier
+    )
 }
 
 @Composable
@@ -1464,10 +1480,12 @@ private fun PreviewCard(
                 )
             }
 
+            // r645：这三个是**同一行里的三段短计数**，必须留在 Row 里（不能用两端对齐构件——
+            // 它按 fillMaxWidth 排版，塞进 Row 会把后两段挤出屏幕）。
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Detail("手机→回收站 ${preview.phoneEntriesToTrash}", secondaryTextColor)
-                Detail("NAS→隔离区 ${preview.nasItemsToQuarantine}", secondaryTextColor)
-                Detail("文件副本 ${preview.nasPathsToMove}", secondaryTextColor)
+                Text("手机→回收站 ${preview.phoneEntriesToTrash}", style = MaterialTheme.typography.bodySmall, color = secondaryTextColor)
+                Text("NAS→隔离区 ${preview.nasItemsToQuarantine}", style = MaterialTheme.typography.bodySmall, color = secondaryTextColor)
+                Text("文件副本 ${preview.nasPathsToMove}", style = MaterialTheme.typography.bodySmall, color = secondaryTextColor)
             }
             if (preview.videos > 0) Detail("其中视频 ${preview.videos} 项", secondaryTextColor)
             if (preview.newlyIndexed > 0) Detail("新索引 ${preview.newlyIndexed} 项（只登记，不动文件）", secondaryTextColor)
