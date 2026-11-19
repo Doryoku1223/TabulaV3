@@ -1579,13 +1579,43 @@ private fun NasDuplicateReportRow(vm: NasSyncViewModel, textColor: Color, second
                         .heightIn(max = 360.dp)
                         .verticalScroll(rememberScrollState())
                 ) {
+                    // r638（用户拍板）：每组行尾加「移隔离」——组内留一份（路径序第一），
+                    // 其余冗余副本移入 NAS 隔离区（可在隔离区放回）。红线保持：只 MOVE 不删除。
                     vm.nasDuplicateGroups.forEach { group ->
                         Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "${group.members.size} 份 × ${StorageStatsManager.formatBytesShort(group.sizeBytes)}" +
+                                        " · 可释放 ${StorageStatsManager.formatBytesShort(group.wastedBytes)}",
+                                    fontSize = LqFont.Caption,
+                                    color = secondaryTextColor,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    text = "移隔离",
+                                    fontSize = LqFont.Caption,
+                                    fontWeight = FontWeight.Medium,
+                                    color = LqColor.AccentBlue,
+                                    modifier = Modifier
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null
+                                        ) { vm.quarantineDuplicateGroup(group) }
+                                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                            // r638：写明保留哪一份——路径序第一（字节完全相同，留哪份无内容差异）。
+                            val keepPath = group.members.map { it.path }.filter { it.isNotBlank() }.minOrNull()
                             Text(
-                                text = "${group.members.size} 份 × ${StorageStatsManager.formatBytesShort(group.sizeBytes)}" +
-                                    " · 可释放 ${StorageStatsManager.formatBytesShort(group.wastedBytes)}",
-                                fontSize = LqFont.Caption,
-                                color = secondaryTextColor
+                                text = "保留：$keepPath",
+                                fontSize = LqFont.Micro,
+                                color = secondaryTextColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(start = 10.dp)
                             )
                             group.members.forEach { member ->
                                 Text(
@@ -1600,8 +1630,25 @@ private fun NasDuplicateReportRow(vm: NasSyncViewModel, textColor: Color, second
                         }
                     }
                 }
+                // r638：组级隔离进度 + 回执行。
+                vm.dupQuarantineProgress?.let { (done, total) ->
+                    Text(
+                        text = "正在移入隔离区 $done / $total …",
+                        fontSize = LqFont.Caption,
+                        color = LqColor.AccentBlue,
+                        modifier = Modifier.padding(top = 6.dp)
+                    )
+                }
+                vm.dupActionMessage?.let { msg ->
+                    Text(
+                        text = msg,
+                        fontSize = LqFont.Caption,
+                        color = secondaryTextColor,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
                 Text(
-                    text = "NAS 侧只读：这里不删任何文件。请到极空间 App 里处理，处理完重新扫描即可更新。",
+                    text = "「移隔离」只把冗余副本移入隔离区（可在隔离区放回），不删除任何文件；彻底删除请到极空间 App。处理完重新扫描即可更新。",
                     fontSize = LqFont.Micro,
                     color = secondaryTextColor,
                     modifier = Modifier.padding(top = 4.dp)

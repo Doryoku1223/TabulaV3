@@ -39,4 +39,26 @@ object NasDuplicatePolicy {
 
     /** 全部组的可释放空间合计。 */
     fun totalWasted(groups: List<Group>): Long = groups.sumOf { it.wastedBytes }
+
+    /**
+     * r638（用户拍板）：重复文件处置动作的隔离路径构造 —— 与 com.liangqing.photos.sync.SyncExecutor
+     * 的 quarantinePathFor 规则**同源**（隔离区根 / 动作年月 / 备份根之下原相对路径）：
+     * 保留原相对路径以便在隔离区「放回原位」无需额外存储；按动作日期分月是因为散落文件多无月份可依。
+     * 独立一份是报告页动作直接走 ViewModel，不经 SyncCoordinator（那里没有 plan/actions 概念）；
+     * 两处规则若要改动必须同步（注释互指）。
+     */
+    fun quarantinePathFor(
+        quarantineRoot: com.liangqing.photos.nas.NasPath,
+        month: String,
+        photosRoot: com.liangqing.photos.nas.NasPath,
+        nasPath: String
+    ): com.liangqing.photos.nas.NasPath {
+        val absolute = com.liangqing.photos.nas.NasPath.of(nasPath)
+        val relative = if (absolute.startsWith(photosRoot)) {
+            absolute.value.removePrefix(photosRoot.value).trim('/')
+        } else {
+            absolute.value.trim('/')
+        }
+        return quarantineRoot.child(month).child(relative)
+    }
 }

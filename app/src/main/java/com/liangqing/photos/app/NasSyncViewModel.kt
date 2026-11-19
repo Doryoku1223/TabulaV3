@@ -393,6 +393,101 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    // ===== r638（用户拍板）：NAS 重复文件处置动作 —— 冗余副本一键移入隔离区 =====
+
+    /** 组级隔离进度（正在搬第 x / y 个副本）；null = 没在跑。 */
+    var dupQuarantineProgress: Pair<Int, Int>? by mutableStateOf(null)
+        private set
+
+    /** 组级隔离回执（写进报告展开区，离开页面不清）；null = 无。 */
+    var dupActionMessage by mutableStateOf<String?>(null)
+        private set
+
+    private var dupQuarantineRunning = false
+
+    /**
+     * 把一组重复的**冗余副本**移入 NAS 隔离区。留哪份：按路径排序后的第一份（字节完全相同，
+     * 留哪份无内容差异；路径序稳定可预期，UI 写明）。其余副本逐个 MOVE 到
+     * `隔离区根/动作年月/原相对路径`（与 [SyncExecutor] 隔离路径规则同源——保留原相对路径
+     * 以便在隔离区放回原位）。
+     *
+     * 红线保持：只 MOVE 不删除（彻底删除仍请到极空间 App）；失败不摘项（r486 口径），
+     * 逐项成功才从快照摘行；报告是快照时点数据，文件已被人为移走时该副本记失败留在原地。
+     */
+    fun quarantineDuplicateGroup(group: com.tabula.v3.data.repository.NasDuplicatePolicy.Group) {
+        if (dupQuarantineRunning) return
+        if (!nasEnabled || !isConnectionConfigured) {
+            dupActionMessage = "NAS 连接还没配好，没法隔离。"
+            return
+        }
+        val root = activeRoot ?: preferences.configuredPhotosRoot() ?: run {
+            dupActionMessage = "NAS 连接还没配好（共享或备份路径为空）。"
+            return
+        }
+        val quarantineRoot = preferences.configuredQuarantineRoot()
+            ?: root.child(NasPreferences.LEGACY_QUARANTINE_DIR_NAME)
+        val sorted = group.members.map { it.path }.filter { it.isNotBlank() }.distinct().sorted()
+        if (sorted.size < 2) {
+            dupActionMessage = "这一组只有一份，没有冗余可隔离。"
+            return
+        }
+        val keep = sorted.first()
+        val victims = sorted.drop(1)
+        dupQuarantineRunning = true
+        val stateBefore = state
+        viewModelScope.launch {
+            val month = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM")
+                .format(java.time.LocalDate.now())
+            val moved = mutableListOf<String>()
+            val failures = mutableListOf<String>()
+            try {
+                withClient { client ->
+                    withContext(Dispatchers.IO) {
+                        victims.forEachIndexed { idx, path ->
+                            dupQuarantineProgress = Pair(idx + 1, victims.size)
+                            val destination = com.tabula.v3.data.repository
+                                .NasDuplicatePolicy.quarantinePathFor(quarantineRoot, month, root, path)
+                            val ensure = client.ensureCollection(destination.parent())
+                            if (ensure is com.liangqing.photos.nas.NasOutcome.Failed) {
+                                failures += "$path（建目录失败：${ensure.lastError}）"
+                                return@forEachIndexed
+                            }
+                            when (val outcome = client.move(NasPath.of(path), destination)) {
+                                is com.liangqing.photos.nas.NasOutcome.Success -> moved += path
+                                is com.liangqing.photos.nas.NasOutcome.Failed ->
+                                    failures += "$path（${outcome.lastError}）"
+                            }
+                        }
+                    }
+                }
+            } finally {
+                // withClient 会把异常吞成 Failed state；报告页不该被换成错误页。
+                if (state is SyncUiState.Failed && stateBefore !is SyncUiState.Failed) {
+                    state = stateBefore
+                }
+                dupQuarantineRunning = false
+                dupQuarantineProgress = null
+            }
+            if (moved.isNotEmpty()) {
+                withContext(Dispatchers.IO) {
+                    scanSnapshots.invalidatePaths(cacheScopeKey(), moved.toSet())
+                }
+                // 隔离区多了 N 个文件：缓存计数与图库四瓦片立刻跟上（markSynced 同源）。
+                QuarantineListCache.invalidate()
+                quarantineCount += moved.size
+                preferences.quarantineCount = quarantineCount
+                loadNasDuplicates()
+            }
+            dupActionMessage = when {
+                failures.isEmpty() && moved.isNotEmpty() ->
+                    "已把 ${moved.size} 个冗余副本移入隔离区（保留 $keep），可在隔离区放回。"
+                failures.isEmpty() -> "没有可移动的副本。"
+                else -> "已移 ${moved.size} 个，${failures.size} 个失败（文件可能已被移走）：\n" +
+                    failures.take(3).joinToString("\n") + if (failures.size > 3) "\n…共 ${failures.size} 个失败" else ""
+            }
+        }
+    }
+
     fun loadNasDuplicates() {
         if (nasDupLoading) return
         if (!nasEnabled || !isConnectionConfigured) return
