@@ -315,7 +315,10 @@ fun NasDeckScreen(
         }
 
         // 底部：处置提示与结果。
-        Column(
+        // r641b（用户报障③）：查看器背景是 95% 黑（baseAlpha=progress*0.95，入场动画用）——
+        // 底部亮色提示（金色回执/白字）会透过 5% 与查看器自己的详情胶囊视觉重叠（用户实锤）。
+        // 查看器打开时整块隐藏；其他页面底部是图片网格没有这个问题，全局查看器背景不动。
+        if (viewing == null) Column(
             Modifier
                 .fillMaxWidth()
                 .padding(top = 12.dp, bottom = BOTTOM_TOGGLE_CLEARANCE),
@@ -351,7 +354,10 @@ fun NasDeckScreen(
         }
     }
 
-    // ===== 查看器（r651）：与相册页 / 重复页同一个组件 =====
+    // r641b（用户报障③）：查看器从带 padding 的 Column 里移出到函数顶层——
+    // 原来困在 Column（horizontal 20dp + navigationBarsPadding）内，fillMaxSize 只占
+    // 卡片区的剩余高度，牌堆顶栏与底部胶囊提示不被盖住，与查看器自己的详情胶囊
+    // 重叠（用户实锤）。移出后 overlay 撑满整个屏幕，正常全屏遮盖。
     viewing?.let { rect ->
         val targetPx = with(LocalDensity.current) { THUMB_TARGET_DP.dp.toPx().toInt() }
         SwipeableViewerOverlay(
