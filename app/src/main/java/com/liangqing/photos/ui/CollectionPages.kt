@@ -420,8 +420,12 @@ fun NasDuplicateCollectionScreen(
                     id = copy.path,
                     title = copy.displayName,
                     // 用户报障「看不到重复文件的路径」：这一页的主体就是路径，副标题直接给全路径；
-                    // 列表模式与查看器信息面板都能读到它。
-                    subtitle = copy.path,
+                    // r643：再补一行「同组另一份在哪」—— 取舍时要两边对照，不能只看自己这一份。
+                    // 列表模式整段换行显示（listSubtitleMaxLines = Int.MAX_VALUE），不再截断。
+                    subtitle = copy.path +
+                        "\n另 " + (copy.groupSize - 1) + " 份同组保留在：" + copy.keptPath,
+                    // 列表整段折行显示，不截断。
+                    subtitleMaxLines = Int.MAX_VALUE,
                     isVideo = isVideoName(copy.displayName),
                     sizeBytes = copy.sizeBytes,
                     // 快照只有路径与字节数，没有时间 —— 排序/分组都按「未知」如实处理，不拿今天顶替。
@@ -498,6 +502,7 @@ fun NasDuplicateCollectionScreen(
             )
         },
         showMotionBadges = showMotionBadges,
+        // r643：完整路径 + 同组保留路径，不再单行截断（由 entry.subtitleMaxLines 控制）。
         thumbnail = { entry, thumbModifier ->
             RemoteNasThumbnail(
                 path = byId[entry.id]?.path,

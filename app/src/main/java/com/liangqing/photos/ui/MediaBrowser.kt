@@ -103,7 +103,13 @@ data class BrowserItem(
      */
     val isLive: Boolean = false,
     /** r189：时间分组标题项。为真时整行渲染标题文字，不渲染瓦片、不可点选。 */
-    val isHeader: Boolean = false
+    val isHeader: Boolean = false,
+    /**
+     * r643（用户报障「列表里第二行的文件路径显示不全」）：列表行副标题最多显示几行。
+     * 默认 1 行（手机侧副标题是日期/大小，够了）；NAS 重复清单的副标题是**文件全路径**，
+     * 取舍就看这一行，那边传 `Int.MAX_VALUE` 让它整段折行，不再截断。
+     */
+    val subtitleMaxLines: Int = 1
 )
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
@@ -511,7 +517,7 @@ fun MediaBrowser(
                                 item.subtitle,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = secondaryTextColor,
-                                maxLines = 1,
+                                maxLines = item.subtitleMaxLines,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }

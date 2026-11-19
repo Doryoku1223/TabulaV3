@@ -122,7 +122,12 @@ data class CollectionEntry(
      * r591：像素总量 = 宽 × 高（已按旋转换过宽高）。null = 读不到分辨率
      * （NAS 清单只有路径与字节数，拿不到尺寸），**未知一律排末尾**，与时间/大小同一条规矩。
      */
-    val pixelCount: Long? = null
+    val pixelCount: Long? = null,
+    /**
+     * r643：列表行副标题最多几行。默认 1 行；NAS 重复清单要给**完整文件路径**，
+     * 那边传 `Int.MAX_VALUE` —— 用户报障「第二行的文件路径显示不全」，而取舍全靠它。
+     */
+    val subtitleMaxLines: Int = 1
 ) {
     internal fun toSignals() = com.tabula.v3.data.model.MediaSignals(
         isVideo = isVideo,
@@ -548,7 +553,8 @@ fun CollectionScreen(
                 subtitle = entry.subtitle,
                 isVideo = entry.isVideo,
                 badges = badges.texts,
-                isLive = badges.isLive
+                isLive = badges.isLive,
+                subtitleMaxLines = entry.subtitleMaxLines
             )
         }
     }
@@ -596,7 +602,8 @@ fun CollectionScreen(
                                 subtitle = entry.subtitle,
                                 isVideo = entry.isVideo,
                                 badges = badges.texts,
-                                isLive = badges.isLive
+                                isLive = badges.isLive,
+                                subtitleMaxLines = entry.subtitleMaxLines
                             )
                         }
                     }

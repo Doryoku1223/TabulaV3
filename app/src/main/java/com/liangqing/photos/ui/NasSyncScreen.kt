@@ -259,7 +259,9 @@ fun NasSyncScreen(
                         icon = Icons.Outlined.Cloud,
                         iconTint = LqColor.secondaryText(),
                         title = "同步设置",
-                        value = "连接 / 范围 / 方向 / 自动扫描",
+                        // r643：右值限宽 42% 后四项会在「方/向」中间折行（难看），这里只留三项，
+                        // 整行回到一行；「自动扫描」那一块展开后就在下面，不必挤在摘要里。
+                        value = "连接 / 范围 / 方向",
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor,
                         onClick = { showSettings = !showSettings }

@@ -126,6 +126,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -2522,19 +2524,28 @@ fun SettingsItem(
         
         Spacer(modifier = Modifier.width(16.dp))
         
+        // r643（用户报障「同步设置行还是两行，标题被右值挤成两行」）：
+        // 标题**恒定一行**（放不下就省略号），右值限宽 42% 且最多两行 —— 右值再长也
+        // 挤不动标题，行高固定 = 最多两行。右对齐让短值仍贴着箭头，不被限宽推离边缘。
         Text(
             text = title,
             style = MaterialTheme.typography.bodyLarge.copy(
                 fontWeight = FontWeight.Medium
             ),
             color = textColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
-        
+
         Text(
             text = value,
             style = MaterialTheme.typography.bodyMedium,
-            color = secondaryTextColor
+            color = secondaryTextColor,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.End,
+            modifier = Modifier.fillMaxWidth(0.42f)
         )
         
         if (showArrow) {
