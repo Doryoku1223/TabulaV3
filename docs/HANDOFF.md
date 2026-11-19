@@ -1,47 +1,54 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r621 交接快照 · 2026-11-19 02:0x）
+## 🚨 换手第一屏（r641 交接快照 · 2026-11-19 09:0x）
 
-> 本段是**当前唯一权威起点**。下面 r603–r620 各轮段是细节；再往下那个「换手第一屏（r602）」及其 §0.2/§8 表格**已过时，只当历史**。
+> 本段是**当前唯一权威起点**。下面 r603–r640 各轮段是细节；再往下的「换手第一屏（r621 及更早）」及其表格**已过时，只当历史**。
 > 引用任何数字前当场重量（解 APK → dexdump，见 0.5-A）。
 
 ### 0、一句话现状
 
-- **白天 dex 作业单（r632 整理，docs-only，470 保持）——≥165 剩 7 项（`lq_dex_audit.py --min 165` 实测）**：
-  1. `TabulaApp 177`——**唯一非 lambda 最高点，需整段专注时间（1953 行 App 根）**：作业单口径=先收页面入口 lambda（几十个页面 content lambda），再谈容器。**启动条件：白天/用户可快速验收时做，自动化 20 分钟轮不启动**（手术中途被打断风险）。
-  2. `DraggableAlbumsGridInternal 171`——参数容器（照 r612 范式）。**r634 复核：509 行体/~250 处引用，量级超深夜安全线——与 TabulaApp 同批留白天整段做，自动化轮不启动**。
-  3. `DrawModeCardStack 170` + `executeRecallAnimation 170`——r608 地板，还能抽子块（两刀）。
-  4. `SettingsScreen 170`——r603 已从 235 收过，剩余多为装饰性局部值，收益已不高。
-  5. C 表别碰：`AlbumEditDialog$lambda$6 178` / `StatisticsScreen$lambda$17$1$0$0 176`（编译器 lambda）。
-- **dex 刀（r631）**：AlbumContentViewBody 偏好四态（groupPeriod/viewMode/gridColumns/sort）收进 AlbumLocalState（**构造参初值——r605「初始值来自外部」遗留清零**；**171→164**，AlbumViewScreenKt 类 171→164；commit `6248172`，470/0.56.22 已出货+装机）。**⚠️ python 词边界替换三坑全被编译链拦住**：①命名参数名被替换（`viewMode = local.viewMode` 变 `local.viewMode = local.viewMode`）②声明顺序（local 构造引用了后面才声明的 galleryGroupingPeriods）③重复声明残留——教训：**批量词替换后命名参数（`xxx = value` 形态）必须人工复核**，词边界 \b 管不了参数名。**白天队列只剩 TabulaApp 177**（1953 行 App 根，单独轮）。
-- **交付前终验（r630，docs-only，469 保持）**：全量 GATE 重跑 **BUILD SUCCESSFUL**（test/assemble/lint/detekt，lint 新增 0）；模拟器实装版本 dumpsys 实锤 ~~0.56.21~~ → 现 **0.56.22（470）**；交付包在仓库根。**夜班交付状态：可交接、可晨检**。
-- **目视收尾（r629，docs-only，469 保持）**：四清单筛选 Dock（r619 CollectionFilterDock）**模拟器验不了**——NAS 不可达 ⇒ 四清单全 0 项 ⇒ CollectionScreen 走空态分支不渲染 Dock。该刀是纯参数装配重排（dockYears/activeCount/六 sections 移位），已过编译+GATE+八项自查；真机 27k 清单晨检点一下筛选胶囊即可补验。**夜班目视至此收官：重构页①查重页全链交互 ✓、②月份下钻三层渲染 ✓**。
-- **模拟器目视轮②（r628，docs-only 零代码，469 保持）——重构页②月份下钻三层渲染验证通过**：设置→牌堆顶栏「选择图集」图标 →整理范围页（图集行带容量 r561 ✓）→时间 Tab→**月份下钻面板全层正常**：年层「2026 13376 张 · 约 267.7 MB · 含视频 13304」+12 根月柱（PickerYearLayerContent r615 ✓）/月层 4×3 沉浸封面网格带勾选与容量（YearMonthPanelContent r612 ✓）/日层热力日历带「0 张」格（CalendarDayGridContent r615 ✓）——**无崩溃无布局错位**。空月格点击注入被吞（怪癖），交互留晨检。**重构页①②均已目视 ✓；剩余（四清单 Dock/牌堆顶栏/相册顶栏）结构更简单，晨检扫一眼即可**。
-- **侦察轮（r627，docs-only 零代码，469 保持）——AlbumContentViewBody 171 裁剪方案备好**：`groupPeriod/viewMode/gridColumns/sort` 四个 `by remember` 是 r605 容器化时的「初始值来自外部」遗留（r615 已证明解法：初值进构造参）——白天刀=AlbumLocalState 加 4 字段+4 构造参、体内 33 处引用换 local.xxx（grep 已点数：groupPeriod 16/viewMode 17）。预计 171→~160s。
-- **dex 刀（r626）**：CleanupLedgerCard 头部行抽 `LedgerHeader`（**166→出 160 榜**，≥160 项 19→18；commit `0c94c98`，469/0.56.21 已出货+装机）。**TabulaApp 177 评估结论：1953 行 App 根（几十个状态变量+全部页面路由），深夜不动——留白天用户在场时单独一轮做（作业单口径：先收页面入口 lambda，再谈容器）**。
-- **dex 刀（r625）**：GalleryTopBar 多选模式顶部栏整块抽顶层 `GallerySelectionBar`（selection 组 6 值出父作用域）——**173→出 150 榜，≥150 项 32→31**（commit `186f349`，468/0.56.20 已出货+装机）。⚠️ commit message 有笔误（写成 r621+2~r625），内容正确。
-- **对标轮（r624，docs-only 零代码，467 保持）——LibrePhotos/PhotoPrism 调研收官（对标任务 d 全部完成：Fossify ✓ / immich ✓ / LibrePhotos+PhotoPrism ✓）**：
-  - **PhotoPrism**（[duplicates docs](https://docs.photoprism.app/user-guide/library/duplicates)、[pHash guide](https://docs.photoprism.app/developer-guide/metadata/perceptual-hashes)）：精确重复=SHA1 索引期自动跳过；视觉相似只有 pHash **过滤/排序**、无自动聚类（[issue #3679](https://github.com/photoprism/photoprism/issues/3679) 是 open feature）——**两清的 dHash+阈值+union-find 聚类+配对清理比它完整**。
-  - **LibrePhotos**（[duplicate detection](https://docs.librephotos.com/docs/user-guide/duplicate-detection)）：2026-04 新查重=精确 hash + pHash 距离双路——与两清「字节相等 + 汉明距离」同路线，方法学一致无需引入。
-  - **可借鉴低优先待办（不现在做）**：PhotoPrism 缩略图按 **hash 前缀分子目录**（防单目录海量文件变慢）；两清 NasThumbDiskCache 是单目录平铺（量级 ~300 张远未到瓶颈）——若未来缓存条目上千再分桶。
-- **夜班改动自查轮（r622，docs-only）——r614-r621 八轮 diff（14 文件 +851/-392）八项全过**：①自动清理回执 Toast 可见 ✓ ②applyPruned 缓存态 Idle 有 else→stickyBacklog 兜底 ✓ ③新增 composable lint/detekt 零遗漏 ✓ ④新增代码零 runCatching/零 catch-Exception ✓ ⑤NasThumbDiskCache 并发修+WebP 复认 ✓ ⑥计费闸 ✓ ⑦TopBarCleanupParams 透传完整 ✓ ⑧重构页编译+GATE 验证 ✓。**自查结论：夜班 8 轮无回归风险点**。
-- **模拟器目视轮（r623，docs-only 零代码，467 保持）——r615 重构页①查重页全链交互验证通过**：模拟器重启后输入管线恢复 → 设置→存储统计→立即扫描→重复照片行「去清理」→ **查重页完整渲染**（顶栏 trailing「18 对」/指纹补算横幅/上下双窗/反馈区「间隔 0.0 秒 · 连拍级别 · 完全相同的副本 · 相似度 100%」/三胶囊）→ **点「跳过这组」全链工作**：「已跳过这组」绿字 + 「已处理 1」+ 18→11 对 + 下一对滑入 + 2× 缩放自动复位（resetZoom）。状态容器（r615）交互面验证实锤。
-- **其余重构页（月份下钻/四清单 Dock/牌堆顶栏/牌堆标签区/相册顶栏）**：编译+GATE+八项自查已过、行为零变化，模拟器导航再遇注入怪癖（backspace 清空搜索后退出 app）未遍历——留晨检真机扫一眼即可，风险低。
-- **⚠️ 模拟器 tap 注入新形态**：tap-hold 落在 ZoomWindow 区域会触发**双击缩放**（出现「2× · 复位」徽标）——点胶囊按钮用 real 坐标（截图 y × 1.2），别把窗区当按钮区。
-- **r640（2026-11-19 08:1x，用户报障⑩：浅色液态玻璃下胶囊开关关闭态看不清）**：根因=GlassControls 的 lqGlassSwitchColors 浅色关闭态「白 55% 轨道+白拇指+35% 淡边」白上白融进白玻璃卡——改**实色浅灰轨道 0xFFE9E9EB**（iOS 关闭态同款，与非玻璃分支一致）+边框 35%→55%；同族修 ModeToggle（卡片/图库分段器）浅色未选中文字 Gray→0xFF6C6C70。设置页所有玻璃开关 + 牌堆底部切换器一起生效。GATE 全绿、**473/0.56.25 已出货**（模拟器已装，真机息屏待亮屏装——此前真机 470 无此修复）。
-- **r638（2026-11-19 07:5x，用户拍板落地：NAS 重复文件加处置动作——待拍板③销账）**：报告每组行尾「**移隔离**」——组内留一份（路径序第一，行内写明保留哪份），其余冗余副本逐个 MOVE 到 `隔离区根/动作年月/原相对路径`（NasDuplicatePolicy 新增 `quarantinePathFor` 与 SyncExecutor 同源+注释互指）；**红线保持=只 MOVE 不删除、失败不摘项（快照逐项摘）、state Failed 回滚不换错误页**；隔离区计数与缓存行即时跟上（QuarantineListCache.invalidate+quarantineCount）；进度/回执行（dupQuarantineProgress/dupActionMessage）写进报告展开区；底部文案更新。**⚠️ 落地三坑**：①NasOutcome 裸名 unresolved（VM 无 import，改全限定）②NasDuplicatePolicy 新函数 cat>> 落在 object 外（VM unresolved）③python 缩进搬运两次搞烂 object 括号结构（depth -1 语法错）——终以 Read+Edit 精准修；**教训=文件尾追加成员函数必须 Read+Edit 进 object，不要 cat>>顶层再搬**。GATE 全绿、472/0.56.24 已出货+模拟器装机；真机 UI 验收随日常使用（模拟器 input 挂死期未演示）。
-- **真机晨检收官（r637，07:2x）——夜班交付五项验收全部通过**：真机装 471（dumpsys 实锤 0.56.23）后补验——③NAS 独有 1782 项清单快速下滑 5 屏瞬间滑回**整屏缩略图零灰格**（缓存命中实锤）；Toast「核对完成：清单里的项在 NAS 上都还在」= **④启动自动清失效真机实锤**（本轮零失效零清理）；**⑤四清单筛选 Dock 面板秒开**（r619 装配块实锤）：结果行纯数字、五维度完整含 NAS 特有「按文件夹」档、**浅色主题渲染正常**（用户已切浅色）。加上 r635 的①②④，**晨检五项 100% 通过，夜班交付闭环**。
-- **r636（2026-11-19 07:0x）——NasThumbDiskCache 单测 5 条补齐**（put/get 往返·未命中·键独立·坏文件自删·诡异 key）+ 两处健壮性（put 写前 mkdirs / install 路径比对——Robolectric 每测试重建 temp 的坑被单测抓出）；**晨检③逻辑层验证补上**（真机 UI 验证仍待亮屏）；471/0.56.23 已出货+模拟器装机，真机息屏未装（纯测试不阻塞，470 功能等价）。
-- **真机晨检（r635，2026-11-19 06:33-06:50）——①筛选胶囊秒开实锤修复**：真机装 470（dumpsys 实锤 0.56.22）→ Camera 17642 张图集面板立即弹出、结果行纯数字、多条件叠加/重置/收起全链无 ANR（r609 模板错误根因修复实锤）；**②密码眼睛双向翻转真机实锤**（模拟器注入不翻转=怪癖）；**④积压口径解释行真机渲染 ✓**；去年的今天卡 49 张 ✓。③缩略图回滚/⑤四清单 Dock 真机半途息屏断连，亮屏后按 docs/MORNING-CHECK-20261119.md 补验。**⚠️ 晨检插曲：验眼睛时密码短暂明文——已立即切回隐藏，含密截图已删未入仓库未外发。**
-- **HEAD = r635（`git log -1` 自取）**，工作区干净；版本 **470 / 0.56.22-liangqing（真机已装）**。
-- 最新包 `两清-r621-相册顶栏抽块-0.56.19.apk`，**已装 emulator-5554；真机（小米 13）未装**。
-- **用户 9 条报障全部关闭**（①-⑧ r614、⑨ r616）。
-- **dex 压制夜班累计八刀（r615-r621）**：≥150 项 34→**32**；**当前榜首：AlbumEditDialog$lambda$6 178（C 表别碰）/ TabulaApp 177（作业单标注单独一轮）/ StatisticsScreen$lambda$17$1$0$0 176（C 表别碰）**。非 lambda 自研最高 = TabulaApp 177。AlbumViewScreenKt 类级 175→171。
-- r614-r620 修复链全在 467 包内（报障九连修/NasThumbDiskCache+并发修+WebP/计费闸/dex 八刀）。
-- **晨检**：真机装 467 一次性验收——①27k 图集筛选胶囊秒开 ②浅色 NAS 连接板块+密码眼睛 ③缩略图滑远回滚秒出（WebP 磁盘缓存）④启动自动清失效（WiFi 下）⑤r615-r621 重构页扫一眼（查重页/月份下钻/四清单筛选 Dock/牌堆顶栏/牌堆标签区/相册页顶栏+搜索行+菜单）。
-- GATE：单测全绿、detekt 0、lint 新增 0、dex 红线 PASS；**复量前必须 assembleDebug**；模拟器 input tap 静默吞→`input swipe` 按住式手势。
+- **HEAD = r641（`git log -1` 自取，`9bd4fb2`）**，工作区干净；版本 **474 / 0.56.26-liangqing**。
+- **最新包 `两清-r640-执行按钮边框显色-0.56.26.apk`（474，126,093,006 bytes）在仓库根**。
+- **装机状态（重要）**：真机（小米 13）装的是 **470 / 0.56.22**（晨检后未再更新，且现在无线调试息屏断连）；模拟器 emulator-5554 装 **472 / 0.56.24**，且**模拟器 package 服务崩了**（`Can't find service: package`，adb 装机/查版本全失败——环境问题非代码，重启模拟器或 `lq_emu.py start --wait 180` 可解）。
+- **用户已拍板并落地的三件**：①NAS 重复文件处置动作（r638）②浅色开关显隐色（r640）③执行按钮边框色（r641）。
 
-### 0.1、dex 现状（r612 包实测，**方法级**，255 是硬红线）
+### 1、本轮（r640-r641）刚修的两个浅色液态玻璃显色问题（用户连续报障）
+
+| 报障 | 根因 | 修法 | 版本 |
+|---|---|---|---|
+| **浅色下胶囊开关关闭态看不清** | `GlassControls.lqGlassSwitchColors` 浅色关闭态=「白 55% 轨道 + 白拇指 + 35% 淡边」→ 白上白融进白玻璃卡 | 轨道改**实色浅灰 0xFFE9E9EB**（iOS 关闭态同款，与非玻璃分支一致）+ 边框 35%→55%；同族把 `ModeToggle` 分段器浅色未选中文字 Gray→0xFF6C6C70 | r640 / 473 |
+| **NAS 同步「按上面的内容执行」按钮边框看不清** | `OutlinedButton` 边框默认取 `colorScheme.outlineVariant`，浅色液态玻璃该值=**19% 透明白**（白卡上隐形） | `NasActionSpec` 加 `borderColor: Color? = null` 字段（默认 null 不破坏既有构造与 `NasActionStyleTest`），SECONDARY 档显式给色：深色 `White 30%` / 浅色 `0xFF7C8698 75%`，`SecondaryActionButton` 经 `BorderStroke` 透传 | r641 / 474 |
+
+> **⭐ 规律（已第三次踩，务必记住）**：浅色液态玻璃主题下，**白系半透明组件（白轨道/白描边/灰字）会融进白色玻璃卡而"隐形"**。新增任何浅色玻璃控件时，**必须检查"关闭态 / 未选中态 / 描边"这三处**，用实色深底或深字分离。
+> 已知同族历史：r614⑧ 连接板块 `outline` 25% 白隐形（已修）→ r640 Switch + ModeToggle（已修）→ r641 OutlinedButton 边框（已修）。
+> **还有哪些组件可能中招（未逐一排查，下轮可做）**：其他 `OutlinedButton`/`OutlinedTextField`（非 NAS 页）、`Checkbox`/`RadioButton` 未选中框、`Divider`、`TabRow` 指示线、`Slider` 未激活轨道。
+
+### 2、用户 9 条报障：全部关闭 ✅
+
+①筛选胶囊卡死（r614 破案：r609 模板笔误 `${p.images}.size` 每次重组 toString 整个相册 → ANR）②NAS 缩略图磁盘缓存（r614 NasThumbDiskCache + r617 并发修 + r618 WebP）③启动自动清失效条目（r614 + r616 计费闸）④「两端一致」加积压口径解释行（r614）⑤重复文件全量展示（r614）+ **处置动作（r638 移隔离）**⑥⑦删测试期诊断入口（r614）⑧连接板块浅色显色+密码眼睛（r614）+ **开关/按钮显色续修（r640/r641）**⑨NAS 同步全面排查（r616 收官）。
+
+### 3、真机晨检结果（r635/r637，五项 100% 通过）
+
+装机 470（dumpsys 实锤 0.56.22）、冷启动 **1.6 秒**；①Camera **17642 张**图集筛选面板秒开、结果行纯数字、多条件叠加 1883 张自洽、全程无 ANR；②密码眼睛双向翻转正常；③NAS 独有 **1782 项**快速下滑 5 屏瞬间滑回**整屏零灰格**；④Toast「核对完成：清单里的项在 NAS 上都还在」= 启动自动核对实跑；⑤四清单 Dock 面板秒开、五维度完整含「按文件夹」、**浅色渲染正常**。
+> ⚠️ **r638 之后的三次修复（移隔离 / 开关显色 / 按钮边框）真机都还没验**——真机是 470，需装 474 才能看到。
+
+### 4、待办队列（按优先级）
+
+1. **真机装 474**（`两清-r640-执行按钮边框显色-0.56.26.apk`）→ 验三项：移隔离按钮、浅色开关关闭态、执行按钮边框。
+2. **浅色玻璃同族组件排查**（见 §1 末「还有哪些组件可能中招」清单）——用户报一个修一个太慢，建议主动扫一遍。
+3. **白天 dex 大手术**（需整段专注，自动化 20 分钟轮**不启动**）：`TabulaApp 177`（1953 行 App 根）+ `DraggableAlbumsGridInternal 171`（509 行体/~250 处引用）。次选：`DrawModeCardStack 170`×2、`SettingsScreen 170`。
+4. **待拍板剩两项**：包体积瘦身（砍 x86_64 省 22.7MB，但模拟器跑不了）/ P1-② 已处理标记三选一。
+5. **模拟器环境修复**：package 服务崩，`python tools/lq_emu.py start --wait 180` 或重启 AVD。
+
+### 5、夜班 + 晨检总账（r614-r641，28 轮）
+
+- 版本 459/0.56.11 → **474/0.56.26**（15 次出货）
+- **dex 十一刀**：≥150 项 34→31、≥160 项 19→18，自研最高 180→**178**（余下是 C 表编译器 lambda），全程零带红 commit
+- **四家 GitHub 对标全完成**：Fossify（无查重，两清领先）/ immich（WebP 已采纳）/ LibrePhotos（同路线）/ PhotoPrism（无聚类，两清更完整）
+- 新增：NasThumbDiskCache（磁盘缓存 64MB）+ 5 条单测、移隔离处置动作、`docs/MORNING-CHECK-20261119.md` 晨检单
+- 关键教训：模拟器/真机 `input tap` 会静默吞 → 用 `input swipe X Y X+2 Y+2 150`；dex 复量前必须 assembleDebug；磁盘缓存锁只包元数据、重 IO 锁外；`const val` 只许基本/String；wrapper/Content 拆分时 Content 的 modifier 必须带默认值；`LocalContext.current` 不能进普通 lambda；python 批量词替换后命名参数必须人工复核；文件尾追加成员函数必须 Read+Edit 进 object（`cat >>` 会落在 object 外）
+
+### 旧·0.1、dex 现状（r612 包实测，**方法级**，255 是硬红线）
 
 > **复量命令（别再手搓 dexdump）**：
 > `python tools/lq_dex_audit.py --min 150`（r612 入库的常驻工具，自动取根目录最新的 `两清-r*.apk`）
@@ -102,7 +109,7 @@ r612 实测：18 个 dex、**22913 个自研方法**，其中 **≥150 的有 34
 `SwipeableViewerOverlay$lambda$67` 156、`DrawModeCardStack$6$17$1.invokeSuspend$lambda$1` 154、`ViewerOverlay$lambda$79` 151。
 这类只能改**调用侧的 lambda 结构**才动得了，性质从「压 dex」变成「改架构」，常规轮不要碰。
 
-### 0.2、已干过（r603–r612，全部已出货 + 已 commit）
+### 旧·0.2、已干过（r603–r612，全部已出货 + 已 commit）
 
 | 轮 | 干了什么 | dex 变化 | 版本 |
 |---|---|---|---|
@@ -129,7 +136,7 @@ r612 实测：18 个 dex、**22913 个自研方法**，其中 **≥150 的有 34
 | r612 | `YearMonthPanel` 14 参数 → `YearMonthPanelParams`（简单一刀） | 181 → **154** | 458 |
 | r613 | 「模拟流体云」→「整理进度提醒」：按厂商分流通知（小米走普通通知）、FGS 类型 specialUse、改名字与文案 | —（自研最高 183 → **180**） | 459 |
 
-### 0.3、未完成 / 挂起（按客观程度排序）
+### 旧·0.3、未完成 / 挂起（按客观程度排序）
 
 0. **r614 真机验收全挂**：460 未装真机。重点验证：①27k 图集点筛选胶囊（r609 前 5s 内开、r609 后卡死、r614 应恢复秒开——这是用户最高优先报障）②浅色模式 NAS 连接板块观感 + 眼睛开关切换（模拟器注入点不翻转，疑为注入怪癖非 bug）③NAS 独有页启动后「正在核对失效条目」自动跑一轮④清单滑远再滑回缩略图秒出（磁盘缓存）。
 1. **报障⑨ NAS 同步全面排查**：自动化轮续做（重点候选：`sync/` 目录的失败重试/断点续传路径、`cleanBacklog` 熔断口径、扫描 mtime 剪枝的正确性）。
@@ -141,7 +148,7 @@ r612 实测：18 个 dex、**22913 个自研方法**，其中 **≥150 的有 34
 5. **`MainActivityKt.TabulaApp` 177（原 183）未动**（见 0.4-P3）。
 6. 包体积（129MB → 砍 x86_64）仍等用户拍板，别自行动手。
 
-### 0.4、建议下一步
+### 旧·0.4、建议下一步
 
 **P1（先做）真机 + 手势验收**：装 457 到真机 → 卡片页真手势滑动（默认「流转模式」）→ 设置→显示设置→切换样式→「轻掠模式」→ 发牌/收牌/下滑分类；顺带浅色下看提醒设置页与统计卡。这一步不做完，就不能给 r608/r609/r611 写「已修复」。
 
