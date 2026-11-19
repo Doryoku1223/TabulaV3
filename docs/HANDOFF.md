@@ -113,6 +113,9 @@ r612 实测：18 个 dex、**22913 个自研方法**，其中 **≥150 的有 34
 
 | 轮 | 干了什么 | dex 变化 | 版本 |
 |---|---|---|---|
+| r641 | **用户报障⑩续**：NAS「按上面的内容执行」边框浅色看不清——`NasActionSpec` 加 `borderColor`（SECONDARY 深 White30%/浅 0xFF7C8698 75%），经 BorderStroke 透传 | 无变化 | 474 |
+| r640 | **用户报障⑩**：浅色玻璃开关关闭态白上白——轨道改实色浅灰 0xFFE9E9EB+边框加深；同族 ModeToggle 浅色未选中字 Gray→0xFF6C6C70 | 无变化 | 473 |
+| r638 | **用户拍板**：NAS 重复文件每组「移隔离」（留一份/余 MOVE 隔离区可放回，红线只移不删） | 无变化 | 472 |
 | r631 | **dex 刀**：AlbumContentViewBody 偏好四态收 AlbumLocalState（构造参初值，r605 遗留清零）；⚠️ python 词替换三坑（命名参数名/声明顺序/重复声明）全被编译链拦住——**批量词替换后命名参数必须人工复核** | 171→**164**（AlbumViewScreenKt 类 164） | 470 |
 | r626 | **dex 刀**：CleanupLedgerCard 头部行抽 `LedgerHeader`；**TabulaApp 177 评估=1953 行 App 根深夜不动留白天单独轮** | 166→出 160 榜（≥160 项 19→18） | 469 |
 | r625 | **dex 刀**：GalleryTopBar 多选顶部栏抽 `GallerySelectionBar`（selection 组 6 值出父作用域） | 173→出 150 榜（≥150 项 32→**31**） | 468 |
