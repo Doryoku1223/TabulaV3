@@ -221,13 +221,15 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                         )
                     }
                     item(key = "header") {
+                        // r650：标题里的「共 N 组」与「校验内容…共 N 组」都跟着筛选走 ——
+                        // 否则筛到「视频 2 组」时按钮还写着 203 组，点下去会校验全部，看着像没生效。
                         DuplicateHeader(
-                            groups = groups,
+                            groups = visibleGroups,
                             verify = verify,
                             loadedAt = vm.nasDupLoadedAt,
                             secondaryTextColor = secondaryTextColor,
                             actionColor = if (verify.running) secondaryTextColor else LqColor.AccentBlue,
-                            onVerifyAll = { vm.verifyDuplicateGroups() }
+                            onVerifyAll = { vm.verifyDuplicateGroups(visibleGroups) }
                         )
                     }
                     vm.dupActionMessage?.let { message ->
