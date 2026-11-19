@@ -87,6 +87,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.tabula.v3.ui.components.LqButton
+import com.tabula.v3.ui.components.LqButtonTone
 import com.tabula.v3.ui.theme.LqFont
 import kotlin.math.roundToInt
 import com.liangqing.photos.app.ConnectionStatus
@@ -840,25 +842,38 @@ private fun PrimaryActionButton(
     onLongClick: (() -> Unit)? = null
 ) {
     val spec = NasActionStyle.spec(NasActionKind.PRIMARY, dark)
-    val interactionSource = remember { MutableInteractionSource() }
-    Surface(
-        // r642：与全 App 主按钮同一几何（14dp 圆角 / 50dp 高 / Callout SemiBold，
-        // 见 DisclaimerScreen / OnboardingScreen），不再自成一套 12dp + Bold。
-        shape = RoundedCornerShape(14.dp),
-        color = if (enabled) spec.containerColor else spec.containerColor.copy(alpha = 0.38f),
-        modifier = modifier
-            .fillMaxWidth()
-            .height(spec.heightDp.dp)
-            .combinedClickable(
-                interactionSource = interactionSource,
-                indication = null,
-                enabled = enabled,
-                onClick = onClick,
-                onLongClick = onLongClick
-            )
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(text, fontWeight = FontWeight.SemiBold, fontSize = LqFont.Callout)
+    // r650：改用全 App 唯一的 LqButton（44dp / 14dp 圆角 / 15sp SemiBold），
+    // 颜色仍取 spec，避免 NAS 页自成一套几何。
+    if (onLongClick == null) {
+        LqButton(
+            text = text,
+            onClick = onClick,
+            tone = LqButtonTone.Primary,
+            accentColor = spec.containerColor,
+            enabled = enabled,
+            fillWidth = true,
+            modifier = modifier
+        )
+    } else {
+        // 长按 = 深度刷新（r377），LqButton 没有长按入口 —— 只在需要的那几处保留原实现。
+        val interactionSource = remember { MutableInteractionSource() }
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = if (enabled) spec.containerColor else spec.containerColor.copy(alpha = 0.38f),
+            modifier = modifier
+                .fillMaxWidth()
+                .height(spec.heightDp.dp)
+                .combinedClickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    enabled = enabled,
+                    onClick = onClick,
+                    onLongClick = onLongClick
+                )
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Text(text, fontWeight = FontWeight.SemiBold, fontSize = LqFont.Callout)
+            }
         }
     }
 }

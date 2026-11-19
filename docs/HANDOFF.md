@@ -1,18 +1,18 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r649 交接快照 · 2026-11-19 16:0x · **已出货 481；工作区只剩 2 处临时诊断日志**）
+## 🚨 换手第一屏（r650 交接快照 · 2026-11-19 21:0x · **已出货 482；用户 5 项报障已完成 4 项，NAS 牌堆统一待做**）
 
 > 本段是**当前唯一权威起点**。下面 r603–r647 各轮段是细节；再往下的「换手第一屏（r621 及更早）」及其表格**已过时，只当历史**。
 > 引用任何数字前当场重量（解 APK → dexdump，见 0.5-A）。
 
-### 0、一句话现状（r649 交接 · 代码已提交、只余诊断日志）
+### 0、一句话现状（r650 交接 · 代码已提交、只余诊断日志）
 
-- **HEAD = r649（`git log -1` 自取）**，已出货 **481 / 0.56.33**。工作区只剩 **2 处临时诊断日志**（`phone/PhoneContentProbe.kt` 的 `LqPhoneProbe`、`app/NasSyncViewModel.kt` 的 `LqAudit`）——那是排查 **0.0e④ 手机侧取样恒失败** 的手电筒，**别当代码提交**，修完 B 一并删。
-- **最新包**：`两清-r649-设置行右值单行与抽查对齐-0.56.33.apk`（481，126,273,230 bytes，md5 `82451053d04bcdeb19a38df459db9341`），模拟器 emulator-5554 已装。真机仍 **452 / 0.56.04**（r648 起没再上机）。
-- **GATE（r649）**：`testDebugUnitTest` **1283 通过 / 0 失败 / 8 skipped** + `:app:detekt` 0 + `lintDebug` 0 Error。dex 自研最高 **167**（`CollectionScreenKt`），红线 PASS（<255）。
-- **模拟器 NAS 可跑**：`python tools/lq_mock_align.py prepare` → `node tools/mock-nas/disk_server.mjs .lq-mock-nas 8645`（真供字节的 WebDAV mock，假凭据 lqtest/lqtest，App 侧已配 `http://10.0.2.2:8645`）。本轮进程已退出，要用得重开。
-- 🔴 **下一手第一优先级仍是 r648 的「问题 B」**：手机侧 `PhoneContentProbe` 取样恒失败 ⇒ 「首尾抽样一致」这条分支永远不命中，抽查只会给「疑似不同 / 未知」。取证入口与三种结局的对策见 **0.0e④⑤**。
-- **r649 本轮修的**（用户两条报障）：① 设置行右值被硬限宽 42% 导致「有空间却折两行」；② NAS 页「对齐抽查」不再是裸 Row，已与「整理清单」同构。详见 **0.0f**。
+- **HEAD = r650（`git log -1` 自取）**，已出货 **482 / 0.56.34**。工作区只剩 **2 处临时诊断日志**（`phone/PhoneContentProbe.kt` 的 `LqPhoneProbe`、`app/NasSyncViewModel.kt` 的 `LqAudit`）—— 排查 0.0e④ 用，别当代码提交。
+- **最新包**：`两清-r650-统计页与NAS清单修复-0.56.34.apk`（482，126,289,618 bytes，md5 `2548756ec220a8ceb53343236682d757`）。真机（**Xiaomi 14 / 23127PN0CC / Android 16 / HyperOS OS3.0**）本轮开始时装过 481，中途无线调试掉线，482 未上真机。
+- **GATE（r650）**：`testDebugUnitTest` **1287 通过 / 0 失败 / 8 skipped**（194 文件）+ `:app:detekt` 0 + `lintDebug` 0 Error；dex 自研最高 **167**。
+- 🔴 **下一手第一优先级：用户第 1 项「NAS 牌堆要和手机牌堆共用一套」尚未做** —— 评估结论与拆解见 **0.0g**，这不是改几行的事（`DeckContent` 只吃本机 `ImageFile`，NAS 走独立 `NasDeckScreen`，292 行自绘卡片与手势）。
+- **r650 本轮完成的四项**（用户 5 项报障）：② NAS 重复页加类型筛选 + 修大图「先出半张」③ NAS 空清单整行不显示 ④ 存储统计三项（图标配色 / 相册缩略图 / 板块间距）⑤ 设置按钮统一为 `LqButton`。详见 **0.0g**。
+- **r650 的诚实边界**：统计页三项（含缩略图）已在模拟器目视；**NAS 重复筛选、空清单隐藏、设置按钮的实机目视没做**—— 模拟器这两小时反复 ANR/点击不响应，真机又掉线。代码有单测（`NasDuplicateTypeFilterTest` 4 条）与编译保证，但没截图为证。
 - **用户已拍板并落地的七件**：①NAS 重复文件处置动作（r638）②浅色开关显隐色（r640）③执行按钮边框色（r641）④NAS 重复改成图库第五个瓦片 + 同步设置三处观感（r642）⑤同步设置行标题恒定一行（r643）⑥NAS 重复清单显示完整路径 + 同组保留路径（r643）⑦**重复判定文案改真 + 内容校验 + 按组对照人工取舍**（r644）⑧**NAS 同步页所有小字备注两端对齐**（r645）。
 
 ### 0.0、本轮（r644）用户三条要求
@@ -128,6 +128,85 @@ zz-a1.jpg@414  nasOk=[true, true]  phoneUris=[content://media/external/images/me
 3. 重跑 GATE → 抬版本（481 / 0.56.33）→ `tools/lq_ship.py --name <文件名>` 出货 → **再**用 mock 复跑一遍抽查，确认回执里出现「首尾抽样一致 N 组」。
 4. 真机三项验收仍全挂：r646 缩略图耗时（同一组 60 张进页→全部出图）、真数据抽查、父目录弱校验只搬 Camera 那份（见 0.0c/0.0d）。
 5. 顺手看其他页的 `JustifiedNoteText` 单行/多行观感（问题 A 的修复是全局构件）。
+
+### 0.0g、本轮（r650）用户 5 项报障：完成 4 项，第 1 项（NAS 牌堆统一）待专门一轮
+
+**用户原话（2026-11-19）**：
+> 1.整理范围，选中 nas 里面的任一个文件夹，是重新打开了一个牌堆页面，没有和整理手机相册共用一个牌堆，
+> 导致功能上有缺失，比如牌堆上面的照片不显示地理位置、无法点击查看大图以及 exif 信息，需要点击右上角的 X 才能退出牌堆等。
+> 2.图库-NAS 清单，nas 重复这个相册的浏览器也要有筛选功能，这个相册里面的照片点击大图，会先出来上半部分，
+> 然后下半部分才出来，有点卡。3.nas 清单里面如果有相册没有内容，就直接不显示，目前还显示一行文字，不美观。
+> 4.存储统计-可释放空间，里面四项的图标都是金色的…相册占用详情…应该改为这个相册的缩略图…间距没有和其他地方保持一致…
+> 5.设置里面 按钮的样式、UI 没有统一。我手机打开无线调试了，我的手机是小米 14，不要搞错了。
+
+> **机型订正**：`23127PN0CC` = **Xiaomi 14**（不是此前多处写的「小米 13」），Android 16 / HyperOS OS3.0。以后按这个写。
+
+#### ① 已完成：存储统计三项（用户第 4 项）—— 唯一做了完整目视的一项
+
+| 改点 | 改前 | 改后 |
+|---|---|---|
+| 四行图标 | 全部 `iconTint = accentColor`（同一金色） | 回收站 `0xFFFF9F0A` 橙 / 隔离区 `AccentBlue` / 重复照片 `0xFF5E5CE6` 紫 / 视频 `0xFF32ADE6` 青 / 最大 20 张 `0xFF34C759` 绿 |
+| 相册行行首 | 写死 `Icons.Outlined.Folder` | **该相册最新一张的真缩略图**（`AlbumStorageInfo.coverImageId`，扫描时从已读到的 `ImageFile` 取 `maxBy(dateTaken ?: dateModified)`，与图库瓦片同一条规矩；随重扫更新） |
+| 板块间距 | LazyColumn `spacedBy(20)` **加** 每个 item 内 `Spacer(SectionGap≈28)` = 实际 ~48dp | 只保留一层，统一 **24dp**；「相册占用详情」标题与卡片合并进**同一个 item**，标题→卡片只剩 `SectionHeader` 自带的 7dp（与设置页 `SettingsSection` 同构） |
+
+**实测（模拟器，截图 `.shots/r650/32_opportunity.png`、`33/36_albums2.png`）**：
+- 可释放空间四行颜色已分开（橙/紫/青，隔离区 0 项不显示）；
+- 卡 → 卡、卡 → 分区标题、标题 → 卡片 三种间距目视一致；
+- **旧缓存没有 `coverImageId` ⇒ 行首退回文件夹图标**（设计如此）；点「重新扫描」后「未知」那行立刻变成缩略图 —— 所以用户升级后**需要重扫一次**才看到缩略图，这点要写进回复。
+
+#### ② 已完成：NAS 重复页筛选 + 大图「先出半张」（用户第 2 项）
+
+- **筛选**：新增 `deck/NasDuplicateTypeFilter.kt`（enum + 纯函数 `NasDuplicateTypeFiltering`）。
+  三档「全部 / 图片 / 视频」，**在组内过滤**；一组剩不足 2 份就整组隐藏（留一份才叫「重复」）。
+  页面头部计数（组数 / 副本数 / 可释放）跟着筛选走；筛空时给专门文案「当前筛选（图片）下没有重复文件。切到「全部」能看到 N 组」。
+  胶囊样式沿用设置页控件口径（选中＝强调色 16% 底 + 强调色字），浅色用 `LqColor.controlTrack` 实色底。
+- **大图半张**：`SwipeableViewerOverlay` 原来先 `prefixOnly = true` 只拉文件**头部**解一版 —— 那是给带 EXIF 内嵌缩略图的
+  JPEG 省流量的招；微信/截图转存的很多图没有内嵌缩略图，头部解码出来就是**半张**（上半有像素、下半空白），随后再拉整份替换，
+  肉眼即「先出上半、再补下半」。**删掉这一级**，直接用 `entry.preview`（列表页缓存的完整缩略图）顶住 + 一次拉整份。
+
+#### ③ 已完成：NAS 清单空相册不显示（用户第 3 项）
+
+`CategorizedAlbumsView`：r505 曾把 0 项清单收成瓦片区下的一行灰字（「大小不同 0 项 · 对齐中」），
+用户明确说「直接不显示，还显示一行文字不美观」。现在：
+- `if (nasRows != null && nasRows.any { it.count > 0 })` —— 五份全空时**整段（含「NAS 清单」标题）都不渲染**；
+- 删除 zeroRows 小字；
+- 段头索引 `nasHeaderIndex` 的跳转加存在性判断（段不渲染时不滚，避免越界）。
+
+#### ④ 已完成：设置按钮统一（用户第 5 项）
+
+新增 `ui/components/LqButton.kt` + `LqButtonTone.kt`（枚举单独成文件，detekt `MatchingDeclarationName`）：
+**44dp 高 / 14dp 圆角 / 15sp SemiBold / 左右 20dp**，三档 = Primary（实心强调色，字色按底色亮度自动黑白）/
+Secondary（浅底 + 实色描边）/ Text（无底无边，强调色字），支持 `loading`、`fillWidth`、`leading`。
+
+替换：关于页（清除记录 / 复制诊断信息 / 检查更新 / 更新弹窗两枚）、本地索引页（4 枚主次按钮 + 清空索引红色文字钮）、
+教程页（下一步 / 开始使用）、图集标签管理（弹窗取消 / 确认重置）。NAS 同步页的 `PrimaryActionButton` 内部改走 `LqButton`，
+spec 高度 **50 → 44**（`NasActionStyleTest` 同步改），`SecondaryActionButton` 保留（它有自定义描边色）。
+
+#### ⑤ 未完成：NAS 牌堆与手机牌堆共用（用户第 1 项）
+
+**为什么这一项单独一轮**（评估过，不是拖延）：
+
+| 事实 | 位置 |
+|---|---|
+| 主牌堆 `DeckContent` 入参是 `List<ImageFile>`（本机 MediaStore 行），不是统一模型 | `DeckScreen.kt:2040` |
+| NAS 走独立 `NasDeckScreen`（292 行），**自绘卡片 + 自写 `detectDragGestures`**，没有 `SwipeableCardStack` 的动画与手感 | `ui/NasDeckScreen.kt` |
+| `DeckMedia` 已经是统一模型（`DeckSource` 四类 + `DeckDisposal`），但**只有 NAS 侧在用** | `deck/DeckMedia.kt` |
+| 大图查看器已经支持远端条目（`RemoteViewerEntry` + `FileFacts` 能显示路径/大小），NAS 牌堆只是没接 | `SwipeableViewerOverlay.kt` |
+| 地理位置来自本机 `ImageFile` 的 EXIF/MediaStore；NAS 侧要显示得先下载解析 EXIF | — |
+
+**建议拆两步（下一步直接照这个做）**：
+1. **第一阶段（半天量级，风险低）**：`NasDeckScreen` 补上三处能力 —— 点卡片进 `SwipeableViewerOverlay`（可看大图 + 文件事实面板）、
+   系统返回手势退出、顶栏/底部分段与主牌堆对齐。地理位置如实显示「NAS 照片不解析位置」或直接不显示该行（不要装作有）。
+2. **第二阶段（要专门一轮 + 真机逐项验）**：把 `DeckContent` 的入参抽象成 `List<DeckItem>`（本机 or NAS），
+   卡片图片源按来源分派（content:// vs WebDAV URL + auth），上滑语义走既有 `DeckDisposal`。
+   ⚠️ 动 `DeckScreen` 必须装机实测（r449 VerifyError 教训），且 dex 关注类 `DeckScreenKt` 当前 162，改完要重量。
+
+#### 验证边界（诚实）
+
+- **已目视**：存储统计三项（深色，模拟器）；设置行右值单行（上一轮）；NAS 清单空项（旧帧里仍见灰字，重扫后待复核）。
+- **未目视**：NAS 重复页的筛选胶囊与筛选后计数、空清单整段消失、`LqButton` 在任何页面的实际外观。
+  原因：模拟器在 20:00 后反复 ANR（`Input dispatching timed out`，主线程忙 + 27k 张库），真机无线调试 20:0x 掉线且 mDNS 无广播。
+- **有单测/编译保证**：`NasDuplicateTypeFilterTest` 4 条（全部/图片/视频/大小写扩展名）、全量 GATE 1287/0/8、dex 167。
 
 ### 0.0f、本轮（r649）用户两条报障：设置行右值折两行 + 「对齐抽查」不跟其它行对齐
 
@@ -442,11 +521,14 @@ r612 实测：18 个 dex、**22913 个自研方法**，其中 **≥150 的有 34
 1. `git pull`，并确保打开的是**同一个仓库目录**（会话按 cwd 登记上下文）。
 2. 读 `.workbuddy/skills/liangqing-dev/SKILL.md`（真规矩在那里）+ 本文本段。
 3. `python tools/lq_env.py check --device emulator-5554`（FATAL 应为 0）。
-4. **先做 0.0e④ 的问题 B**（手机侧 `PhoneContentProbe` 取样恒失败，抽查的「一致」分支永远不命中）：
-   跑一次抽查后 `adb logcat -d -s LqPhoneProbe:*` 拿异常；三种结局（Security/FileNotFound / ESPIPE / 短读）的对策见 0.0e⑤。
-   定位后**删掉两处临时诊断日志**（`PhoneContentProbe` 的 `LqPhoneProbe`、`NasSyncViewModel` 的 `LqAudit`），再重跑 GATE → 抬版本 → 出货。
-5. `python tools/lq_dex_audit.py --min 150` 取 dex **方法级**基线（当前自研最高 167，红线 255，余量充足）。
-6. 真机（小米 13 / 23127PN0CC）已掉线，补装 **481** 后再做：设置页右值单行、对齐抽查对齐、r646 缩略图耗时、真数据抽查、父目录弱校验（0.0c/0.0d 挂账）。
+4. **🔴 做 0.0g⑤ 的 NAS 牌堆「第一阶段」**（用户 2026-11-19 第 1 项报障，本轮只评估未实施）：
+   `NasDeckScreen` 补「点卡片进大图查看器 + 返回手势退出 + 顶栏/底部与主牌堆对齐」，地理位置按实际情况显示或隐藏。
+   第二阶段（`DeckContent` 入参抽象成 `DeckItem`）要单独一轮，动它必须装机实测。
+5. **然后做 0.0e④ 的问题 B**（手机侧 `PhoneContentProbe` 取样恒失败）：跑一次抽查后 `adb logcat -d -s LqPhoneProbe:*` 拿异常，
+   三种结局的对策见 0.0e⑤；定位后删掉两处临时诊断日志（`PhoneContentProbe` 的 `LqPhoneProbe`、`NasSyncViewModel` 的 `LqAudit`）。
+6. `python tools/lq_dex_audit.py --min 150` 取 dex **方法级**基线（当前自研最高 167，红线 255，余量充足）。
+7. 真机（**Xiaomi 14** / 23127PN0CC）无线调试掉线时先 `adb mdns services` 现取端口；补装 **482** 后回看 r650 的四项：
+   统计页配色与缩略图、NAS 重复页筛选、空清单是否整段消失、设置按钮外观（这三处本轮**没有实机截图**）。
 
 ---
 

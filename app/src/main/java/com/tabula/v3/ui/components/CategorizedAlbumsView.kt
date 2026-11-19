@@ -179,15 +179,21 @@ fun CategorizedAlbumsView(
         }
         if (otherAlbums.isNotEmpty()) index += 1  // 「其他相册」卡
         // r587：收藏并入手机图集网格（同一个 item 内），不再单独占 item，这里不 +1。
+        // 返回值就是「NAS 清单」段头的索引（= 它前面所有 item 的数量）；r650 段可能整段
+        // 不渲染（五份清单全空），跳转那边自己判存在性，这里不用动。
         index                                     // nas_section_header
     }
     LaunchedEffect(scrollToNasSignal) {
         if (scrollToNasSignal > 0) {
+            // r650：NAS 段在五份清单全为 0 时不渲染，此时没有可滚的目标（滚过去会越界）。
+            if (nasRows == null || nasRows.none { it.count > 0 }) return@LaunchedEffect
             // 刚组合时列表可能还没完成首次布局，此时滚动会被布局重置：等 totalItemsCount>0 再滚。
             while (listState.layoutInfo.totalItemsCount == 0) {
                 kotlinx.coroutines.delay(50)
             }
-            listState.animateScrollToItem(nasHeaderIndex)
+            if (nasHeaderIndex < listState.layoutInfo.totalItemsCount) {
+                listState.animateScrollToItem(nasHeaderIndex)
+            }
         }
     }
     val selectableIds = remember(appAlbums, systemBuckets) {
@@ -487,7 +493,11 @@ fun CategorizedAlbumsView(
         // （Draggable / Simple 双分支都在 orderedAlbums 末尾渲染），孤行与两套栅格一并消失。
 
         // NAS 四份清单：呈现方式与 App 图集瓦片统一 —— 方块封面在上、名称/计数在下。
-        if (nasRows != null) {
+        // r650（用户报障：「NAS 清单里面如果有相册没有内容，就直接不显示，目前还显示一行文字，
+        // 不美观」）：r505 把 0 项清单收成了瓦片区下面的一行小字，实测那行灰字既没信息量又
+        // 像故障提示。现在**0 项直接不渲染**；五份清单全空时整段（标题 + 瓦片）一起收掉，
+        // 不留孤零零的「NAS 清单」标题。
+        if (nasRows != null && nasRows.any { it.count > 0 }) {
             // 序号被 nasHeaderIndex 复刻计算（见上）；改这里必须同步改那边。
             item(key = "nas_section_header") {
                 Row(
@@ -567,18 +577,9 @@ fun CategorizedAlbumsView(
                             }
                         }
                     }
-                    val zeroRows = nasRows.filter { it.count == 0 }
-                    if (zeroRows.isNotEmpty()) {
-                        Text(
-                            text = zeroRows.joinToString("　") { row ->
-                                if (row.fromCache) "${row.kind.label} ${row.count} 项 · 对齐中"
-                                else "${row.kind.label} ${row.count} 项"
-                            },
-                            color = secondaryTextColor,
-                            fontSize = LqFont.Caption,
-                            modifier = Modifier.padding(start = 12.dp, top = 4.dp)
-                        )
-                    }
+                    // r650：0 项清单不再单独占一行小字（用户报障「还显示一行文字，不美观」）。
+                    // 它们在上面 `filter { it.count > 0 }` 时就被过滤掉了；五份全空时整段
+                    // （含「NAS 清单」标题）都不渲染，见外层条件。
                 }
             }
         }

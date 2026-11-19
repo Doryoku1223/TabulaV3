@@ -66,6 +66,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tabula.v3.ui.components.LocalLiquidGlassEnabled
+import com.tabula.v3.ui.components.LqButton
+import com.tabula.v3.ui.components.LqButtonTone
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.theme.TabulaColors
@@ -224,7 +226,9 @@ fun TutorialScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Spacer(modifier = Modifier.weight(1f))
-            Button(
+            // r650：与设置里其它按钮同一套（LqButton），高度与圆角不再单独定义。
+            LqButton(
+                text = if (isLastPage) "开始使用" else "下一步",
                 onClick = {
                     HapticFeedback.lightTap(context)
                     if (isLastPage) {
@@ -233,19 +237,9 @@ fun TutorialScreen(
                         scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
                     }
                 },
-                shape = RoundedCornerShape(20.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = accentColor,
-                    contentColor = Color.Black
-                ),
-                contentPadding = PaddingValues(horizontal = 22.dp, vertical = 10.dp)
-            ) {
-                Text(
-                    text = if (isLastPage) "开始使用" else "下一步",
-                    fontSize = LqFont.Body,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
+                tone = LqButtonTone.Primary,
+                accentColor = accentColor
+            )
         }
     }
 }

@@ -1,0 +1,139 @@
+package com.tabula.v3.ui.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.tabula.v3.ui.theme.LqColor
+import com.tabula.v3.ui.theme.LocalIsDarkTheme
+import com.tabula.v3.ui.theme.TabulaColors
+
+/**
+ * r650（用户报障「设置里面按钮的样式、UI 没有统一」）：全 App 唯一的按钮构件。
+ *
+ * 改前设置相关页混着四种写法，实测没有两个一样的：
+ * - 关于页「清除记录」= `OutlinedButton` 默认尺寸、默认描边色（浅色液态玻璃下几乎看不见，r641 同一个坑）；
+ * - 关于页「复制诊断信息」= `Button` 默认尺寸 + Material 主色（不是 App 的强调色）；
+ * - 关于页「检查更新」= `Button` + `fillMaxWidth().height(48.dp)`，圆角走 Material 默认；
+ * - 索引页「开始识别」与另一枚 `OutlinedButton` 并排，高度各由内容撑开，两枚不等高。
+ *
+ * 统一口径（与项目既有圆角/字号规矩一致）：
+ * - 高度 **44dp**（Material 最小触摸区 48dp 仍由外层 clickable 覆盖）；
+ * - 圆角 **14dp**（按钮档 14/16，见 HANDOFF 圆角口径）；
+ * - 字 **15sp SemiBold**（`LqFont.Body`）；
+ * - 左右内边距 20dp、图标与文字间距 8dp。
+ *
+ * @param tone 主按钮（实心强调色）/ 次按钮（描边）/ 文字按钮，语义见 [LqButtonTone]。
+ * @param loading 转圈态：占位与禁用，防止重复点。
+ */
+@Composable
+fun LqButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    tone: LqButtonTone = LqButtonTone.Primary,
+    accentColor: Color = TabulaColors.EyeGold,
+    enabled: Boolean = true,
+    loading: Boolean = false,
+    fillWidth: Boolean = false,
+    leading: (@Composable () -> Unit)? = null
+) {
+    val isDark = LocalIsDarkTheme.current
+    val clickable = enabled && !loading
+    val shape = RoundedCornerShape(14.dp)
+    val contentColor = when (tone) {
+        // 强调色深浅不一（金色 / 蓝色都有人传）：按亮度选黑或白，别把白字压在浅金底上。
+        LqButtonTone.Primary -> if (accentColor.luminance() > 0.5f) Color(0xFF111111) else Color.White
+        LqButtonTone.Secondary -> if (isDark) LqColor.primaryText(true) else LqColor.primaryText(false)
+        LqButtonTone.Text -> accentColor
+    }
+    // 浅色玻璃卡上「白描边」会隐身（r640/r641 连踩），次按钮用实色灰蓝描边。
+    val borderColor = if (isDark) Color.White.copy(alpha = 0.30f) else Color(0xFF7C8698).copy(alpha = 0.75f)
+
+    val base = modifier
+        .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier)
+        .height(44.dp)
+        .clip(shape)
+
+    val decorated = when (tone) {
+        LqButtonTone.Primary -> base.background(
+            if (clickable) accentColor else accentColor.copy(alpha = 0.45f)
+        )
+        LqButtonTone.Secondary -> base
+            .background(
+                if (isDark) Color.White.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.55f)
+            )
+            .border(BorderStroke(1.dp, borderColor), shape)
+        LqButtonTone.Text -> base
+    }
+
+    val interaction = remember { MutableInteractionSource() }
+
+    Box(
+        modifier = decorated
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                enabled = clickable,
+                onClick = onClick
+            )
+            .defaultMinSize(minWidth = 64.dp)
+            .padding(horizontal = 20.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            if (loading) {
+                CircularProgressIndicator(
+                    color = contentColor,
+                    strokeWidth = 2.dp,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer8()
+            } else {
+                leading?.let {
+                    it()
+                    Spacer8()
+                }
+            }
+            Text(
+                text = text,
+                color = if (enabled) contentColor else contentColor.copy(alpha = 0.5f),
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontSize = com.tabula.v3.ui.theme.LqFont.Body,
+                    fontWeight = FontWeight.SemiBold
+                )
+            )
+        }
+    }
+}
+
+@Composable
+private fun Spacer8() {
+    Box(Modifier.width(8.dp))
+}

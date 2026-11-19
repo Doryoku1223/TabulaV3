@@ -42,6 +42,8 @@ import com.liangqing.photos.ocr.OcrIndexRepository
 import com.tabula.v3.data.model.ImageFile
 import com.tabula.v3.ui.components.GlassCardDivider
 import com.tabula.v3.ui.components.JustifiedNoteText
+import com.tabula.v3.ui.components.LqButton
+import com.tabula.v3.ui.components.LqButtonTone
 import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.components.LqTopBar
@@ -189,38 +191,38 @@ fun OcrIndexScreen(
                 GlassCardDivider(isDarkTheme)
 
                 Column(modifier = Modifier.padding(16.dp)) {
+                    // r650：按钮统一走 LqButton（44dp / 14dp 圆角 / 15sp SemiBold）——
+                    // 原来「停止」是 OutlinedButton 默认高度、「开始」是 Button + 自己填色，
+                    // 两枚高矮与圆角都不一样。
                     if (running) {
-                        OutlinedButton(
+                        LqButton(
+                            text = "停止（已完成的会保留）",
                             onClick = { LocalIndexRunner.stopManual() },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("停止（已完成的会保留）", color = textColor)
-                        }
+                            tone = LqButtonTone.Secondary,
+                            fillWidth = true
+                        )
                     } else {
-                        Button(
-                            onClick = {
-                                if (indexableTotal <= 0 || remaining == 0) return@Button
-                                // r592：交给进程级执行器 —— 离开本页也会继续跑完。
-                                LocalIndexRunner.startManual(
-                                    context = context,
-                                    images = images,
-                                    kind = LocalIndexRunner.Kind.OCR
-                                )
+                        LqButton(
+                            text = when {
+                                indexableTotal <= 0 -> "等相册加载完成"
+                                remaining == 0 -> "已完成"
+                                else -> "开始建立索引（$remaining 张）"
                             },
+                            onClick = {
+                                // r592：交给进程级执行器 —— 离开本页也会继续跑完。
+                                if (indexableTotal > 0 && remaining > 0) {
+                                    LocalIndexRunner.startManual(
+                                        context = context,
+                                        images = images,
+                                        kind = LocalIndexRunner.Kind.OCR
+                                    )
+                                }
+                            },
+                            tone = LqButtonTone.Primary,
+                            accentColor = accentColor,
                             enabled = remaining > 0 && indexableTotal > 0,
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.buttonColors(containerColor = accentColor),
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            Text(
-                                text = when {
-                                    indexableTotal <= 0 -> "等相册加载完成"
-                                    remaining == 0 -> "已完成"
-                                    else -> "开始建立索引（$remaining 张）"
-                                },
-                                color = Color.White
-                            )
-                        }
+                            fillWidth = true
+                        )
                     }
                 }
             }
@@ -260,7 +262,8 @@ fun OcrIndexScreen(
                 GlassCardDivider(isDarkTheme)
 
                 Column(modifier = Modifier.padding(16.dp)) {
-                    TextButton(
+                    LqButton(
+                        text = "清空索引（重新建立）",
                         onClick = {
                             LocalIndexRunner.stopManual()
                             LocalIndexRunner.clearResult()
@@ -269,11 +272,11 @@ fun OcrIndexScreen(
                                 refreshCounts()
                             }
                         },
+                        tone = LqButtonTone.Text,
+                        accentColor = Color(0xFFFF453A),
                         enabled = !running,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("清空索引（重新建立）", color = Color(0xFFFF453A))
-                    }
+                        fillWidth = true
+                    )
                 }
             }
 
@@ -408,37 +411,34 @@ private fun VisionSection(
 
         Column(modifier = Modifier.padding(16.dp)) {
             if (running) {
-                OutlinedButton(
+                LqButton(
+                    text = "停止（已完成的会保留）",
                     onClick = { LocalIndexRunner.stopManual() },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("停止（已完成的会保留）", color = textColor)
-                }
+                    tone = LqButtonTone.Secondary,
+                    fillWidth = true
+                )
             } else {
-                Button(
-                    onClick = {
-                        if (total <= 0 || remaining == 0) return@Button
-                        // r592：同上，交给进程级执行器。
-                        LocalIndexRunner.startManual(
-                            context = context,
-                            images = images,
-                            kind = LocalIndexRunner.Kind.VISION
-                        )
+                LqButton(
+                    text = when {
+                        total <= 0 -> "等相册加载完成"
+                        remaining == 0 -> "已完成"
+                        else -> "开始识别（$remaining 张）"
                     },
+                    onClick = {
+                        // r592：同上，交给进程级执行器。
+                        if (total > 0 && remaining > 0) {
+                            LocalIndexRunner.startManual(
+                                context = context,
+                                images = images,
+                                kind = LocalIndexRunner.Kind.VISION
+                            )
+                        }
+                    },
+                    tone = LqButtonTone.Primary,
+                    accentColor = accentColor,
                     enabled = remaining > 0 && total > 0,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = accentColor),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Text(
-                        text = when {
-                            total <= 0 -> "等相册加载完成"
-                            remaining == 0 -> "已完成"
-                            else -> "开始识别（$remaining 张）"
-                        },
-                        color = Color.White
-                    )
-                }
+                    fillWidth = true
+                )
             }
         }
     }

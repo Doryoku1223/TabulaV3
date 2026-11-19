@@ -106,11 +106,20 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
     var refreshing by remember { mutableStateOf(false) }
     var viewing by remember { mutableStateOf<DuplicateGroupView?>(null) }
 
+    // r650（用户报障「这个相册的浏览器也要有筛选功能」）：类型筛选在**组内**做，
+    // 一份组剩余不足 2 份就整组隐藏（见 NasDuplicateTypeFiltering）。
+    var typeFilter by remember { mutableStateOf(com.liangqing.photos.deck.NasDuplicateTypeFilter.ALL) }
+    val visibleGroups = remember(groups, typeFilter) {
+        com.liangqing.photos.deck.NasDuplicateTypeFiltering.apply(groups, typeFilter)
+    }
+
     val isDark = LocalIsDarkTheme.current
     val textColor = LqColor.primaryText(isDark)
     val secondaryTextColor = LqColor.secondaryText()
     val cardColor = lqCardColor(isDark)
-    val copies = remember(groups) { com.liangqing.photos.deck.NasDuplicateItems.redundantCount(groups) }
+    val copies = remember(visibleGroups) {
+        com.liangqing.photos.deck.NasDuplicateTypeFiltering.redundantCount(visibleGroups)
+    }
 
     val onRefresh: () -> Unit = {
         if (!refreshing) {
@@ -159,9 +168,10 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                         overflow = TextOverflow.Ellipsis
                     )
                     if (groups.isNotEmpty()) {
+                        // r650：计数跟着筛选走 —— 筛「图片」时不该还报全部视频的组数。
                         Text(
-                            "共 ${groups.size} 组 · $copies 个副本 · 可释放 " +
-                                formatBytes(groups.sumOf { it.wastedBytes }),
+                            "共 ${visibleGroups.size} 组 · $copies 个副本 · 可释放 " +
+                                formatBytes(com.liangqing.photos.deck.NasDuplicateTypeFiltering.releasableBytes(visibleGroups)),
                             color = secondaryTextColor,
                             fontSize = LqFont.Caption,
                             maxLines = 1,
@@ -179,12 +189,14 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                 }
             }
 
-            if (groups.isEmpty()) {
+            if (visibleGroups.isEmpty()) {
                 Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
                     EmptyStateView(
                         icon = Icons.Outlined.Image,
                         title = when {
                             vm.nasDupLoading -> "正在读上次扫描的快照…"
+                            // r650：有数据但被筛选筛空时说清楚原因，别让人以为扫描没扫到。
+                            groups.isNotEmpty() -> "当前筛选（${typeFilter.label}）下没有重复文件。切到「全部」能看到 ${groups.size} 组。"
                             else -> "上次扫描的快照里没有发现同大小 ≥1 MB 的重复文件。回「NAS 同步」扫描一次再来看。"
                         }
                     )
@@ -200,6 +212,14 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    item(key = "type_filter") {
+                        DuplicateTypeFilterRow(
+                            selected = typeFilter,
+                            onSelect = { typeFilter = it },
+                            secondaryTextColor = secondaryTextColor,
+                            isDark = isDark
+                        )
+                    }
                     item(key = "header") {
                         DuplicateHeader(
                             groups = groups,
@@ -230,14 +250,14 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                             )
                         }
                     }
-                    items(items = groups, key = { it.sizeBytes }) { group ->
+                    items(items = visibleGroups, key = { it.sizeBytes }) { group ->
                         val members = remember(group) { group.members.filter { it.path.isNotBlank() } }
                         val keptPath = keepChoices[group.sizeBytes]
                             ?: members.firstOrNull()?.path.orEmpty()
                         DuplicateGroupCard(
                             group = group,
                             members = members,
-                            index = groups.indexOf(group),
+                            index = visibleGroups.indexOf(group),
                             verdict = verdicts[group.sizeBytes],
                             dimensions = imageSizes,
                             verifying = verify.running,
@@ -308,6 +328,48 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                 { entry: RemoteViewerEntry -> vm.quarantineDuplicatePaths(listOf(entry.key)) }
             } else null
         )
+    }
+}
+
+/**
+ * r650：类型筛选（全部 / 图片 / 视频）。
+ *
+ * 用户报障「nas 重复这个相册的浏览器也要有筛选功能」—— 这一页按同字节分组，
+ * 同一份大小的图片与视频会混在一张卡里，想只看视频得一张张翻。
+ * 胶囊样式沿用设置页控件口径（选中＝强调色 16% 底 + 强调色字），浅色下用实色轨道底，
+ * 不用白底白字（浅色玻璃陷阱，见 HANDOFF）。
+ */
+@Composable
+private fun DuplicateTypeFilterRow(
+    selected: com.liangqing.photos.deck.NasDuplicateTypeFilter,
+    onSelect: (com.liangqing.photos.deck.NasDuplicateTypeFilter) -> Unit,
+    secondaryTextColor: Color,
+    isDark: Boolean
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        com.liangqing.photos.deck.NasDuplicateTypeFilter.values().forEach { filter ->
+            val isSelected = filter == selected
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(
+                        if (isSelected) LqColor.AccentBlue.copy(alpha = 0.16f)
+                        else LqColor.controlTrack(isDark)
+                    )
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) { onSelect(filter) }
+                    .padding(horizontal = 14.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    text = filter.label,
+                    color = if (isSelected) LqColor.AccentBlue else secondaryTextColor,
+                    fontSize = LqFont.Caption,
+                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+                )
+            }
+        }
     }
 }
 

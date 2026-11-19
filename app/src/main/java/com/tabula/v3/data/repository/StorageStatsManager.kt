@@ -172,7 +172,11 @@ class StorageStatsManager(private val context: Context) {
                     bucketName = bucketName,
                     storageSize = storageSize,
                     imageCount = images.size,
-                    previousStorageSize = previousInfo?.storageSize
+                    previousStorageSize = previousInfo?.storageSize,
+                    // r650（用户报障：相册占用详情每行都是文件夹图标）：
+                    // 封面取该相册里**最新一张**，与图库瓦片同一条规矩。
+                    // 顺手从已读到的这批 ImageFile 里取，不额外查 MediaStore。
+                    coverImageId = images.maxByOrNull { it.dateTaken ?: it.dateModified }?.id
                 )
             }.sortedByDescending { it.storageSize }
             
@@ -246,6 +250,7 @@ class StorageStatsManager(private val context: Context) {
                 val albumObj = JSONObject().apply {
                     put("bucketName", album.bucketName)
                     put("storageSize", album.storageSize)
+                    album.coverImageId?.let { put("coverImageId", it) }
                     put("imageCount", album.imageCount)
                     album.previousStorageSize?.let { put("previousStorageSize", it) }
                 }
@@ -292,6 +297,9 @@ class StorageStatsManager(private val context: Context) {
                         storageSize = albumObj.getLong("storageSize"),
                         imageCount = albumObj.getInt("imageCount"),
                         previousStorageSize = albumObj.optLong("previousStorageSize", -1)
+                            .takeIf { it >= 0 },
+                        // r650：旧缓存文件没有这个键，读出来 -1 → null → 行首退回图标。
+                        coverImageId = albumObj.optLong("coverImageId", -1)
                             .takeIf { it >= 0 }
                     )
                 )

@@ -230,7 +230,11 @@ fun StatisticsScreen(
                 .fillMaxSize()
                 .padding(horizontal = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+            // r650（用户报障「各个板块的间距没有统一，可释放空间、累计整理、相册占用详情
+            // 这几个板块的间距和前面板块的间距有点大」）：根因是**双重叠加** —— 这里已给
+            // 20dp，每个 item 里又加了一个 Spacer(SectionGap≈28dp)，实际 48dp。
+            // 现在只保留这一层，统一 24dp；item 内的 Spacer 全部删掉。
+            verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
             // ========== 顶部圆环卡片 ==========
             item {
@@ -365,8 +369,6 @@ fun StatisticsScreen(
             // r360 / §0.4 #7：视频占用 + 约可释放 + 点段直达（不新建页，复用既有统计页）。
             if (scanResult.scanTimestamp > 0 && !isScanning) {
                 item {
-                    // r606：与上下其他块同口径（原来 12dp，比「累计整理」「相册占用详情」少一截）。
-                    Spacer(modifier = Modifier.height(SettingsSpacing.SectionGap))
                     StorageOpportunityCard(
                         videoBytes = scanResult.totalVideoStorage,
                         recycleBinBytes = recycleBinBytes,
@@ -387,8 +389,6 @@ fun StatisticsScreen(
             // r594（用户拍板 B）：累计整理战果 —— 与「可释放空间」互补：
             // 那张卡回答「还剩多少要清」，这张卡回答「已经清掉多少」。
             item {
-                // r604：与设置页同口径 —— 上一张卡 → 下一块，一律 SettingsSpacing.SectionGap。
-                Spacer(modifier = Modifier.height(SettingsSpacing.SectionGap))
                 CleanupLedgerCard(
                     stats = ledgerStats,
                     summary = ledgerSummary,
@@ -398,43 +398,44 @@ fun StatisticsScreen(
                 )
             }
 
-            // ========== 图集存储列表标题 ==========
+            // ========== 图集存储列表（标题与卡片同一个 item） ==========
             if (scanResult.albumStorageList.isNotEmpty() && !isScanning) {
+                // r650：分开两个 item 时，LazyColumn 会在标题与卡片之间也插一道 24dp，
+                // 与「标题→卡片」应有的 7dp（SectionHeader 自带 bottom）不一致。
+                // 包进同一个 item 后，标题只贴着自己那张卡，和设置页 SettingsSection 同构。
                 item {
-                    // r604：上面那张卡 → 分区标题，同样留 SectionGap（原来贴着，一页里两种间距）。
-                    Spacer(modifier = Modifier.height(SettingsSpacing.SectionGap))
-                    // r601：改用设置页同款 SectionHeader（13sp / 常规 / 0.55），
-                    // 原来这里自写 16sp SemiBold，与设置主页、本地索引的分区标题不是一套。
-                    SectionHeader(
-                        title = "相册占用详情",
-                        textColor = textColor,
-                        trailingText = "${scanResult.albumStorageList.size} 个相册"
-                    )
-                }
-                
-                // ========== 图集存储列表 ==========
-                item {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .glassCardSurface(com.tabula.v3.ui.theme.LocalIsDarkTheme.current, 20.dp)
-                    ) {
-                        scanResult.albumStorageList.forEachIndexed { index, album ->
-                            AlbumStorageRow(
-                                album = album,
-                                totalImageStorage = scanResult.totalImageStorage,
-                                textColor = textColor,
-                                secondaryTextColor = secondaryTextColor,
-                                accentColor = accentColor,
-                                surfaceColor = surfaceColor,
-                                index = index
-                            )
-                            
-                            if (index < scanResult.albumStorageList.size - 1) {
-                                GlassDivider(
-                                    isDarkTheme = isDarkTheme,
-                                    startPadding = 68.dp
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        // r601：改用设置页同款 SectionHeader（13sp / 常规 / 0.55）。
+                        SectionHeader(
+                            title = "相册占用详情",
+                            textColor = textColor,
+                            trailingText = "${scanResult.albumStorageList.size} 个相册"
+                        )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .glassCardSurface(
+                                    com.tabula.v3.ui.theme.LocalIsDarkTheme.current,
+                                    20.dp
                                 )
+                        ) {
+                            scanResult.albumStorageList.forEachIndexed { index, album ->
+                                AlbumStorageRow(
+                                    album = album,
+                                    totalImageStorage = scanResult.totalImageStorage,
+                                    textColor = textColor,
+                                    secondaryTextColor = secondaryTextColor,
+                                    accentColor = accentColor,
+                                    surfaceColor = surfaceColor,
+                                    index = index
+                                )
+
+                                if (index < scanResult.albumStorageList.size - 1) {
+                                    GlassDivider(
+                                        isDarkTheme = isDarkTheme,
+                                        startPadding = 68.dp
+                                    )
+                                }
                             }
                         }
                     }
@@ -849,9 +850,11 @@ private fun OpportunityRowsContent(
 ) {
     val isDarkTheme = LocalIsDarkTheme.current
     Column {
+        // r650（用户报障「四项图标都是金色的，看不清也不好看」）：每行一个固定色，
+        // 与设置页图标底块的取色习惯一致（回收站橙 / 隔离区蓝 / 重复照片紫 / 视频青 / 大图绿）。
         OpportunityRow(
             icon = Icons.Outlined.Delete,
-            iconTint = accentColor,
+            iconTint = Color(0xFFFF9F0A),
             title = "回收站待清理",
             hint = "${StorageStatsManager.formatBytesShort(recycleBinBytes)} · 可直接释放",
             trailing = { TrailingLink("去回收站", accentColor, onOpenRecycleBin) },
@@ -865,7 +868,7 @@ private fun OpportunityRowsContent(
         if (quarantineCount > 0) {
             OpportunityRow(
                 icon = Icons.Outlined.Archive,
-                iconTint = accentColor,
+                iconTint = LqColor.AccentBlue,
                 title = "NAS 隔离区",
                 hint = "$quarantineCount 项待你处置",
                 trailing = { TrailingLink("去隔离区", accentColor, onOpenQuarantine) },
@@ -877,7 +880,7 @@ private fun OpportunityRowsContent(
 
         OpportunityRow(
             icon = Icons.Outlined.Collections,
-            iconTint = accentColor,
+            iconTint = Color(0xFF5E5CE6),
             title = "重复照片",
             hint = when {
                 duplicateComputing -> "正在估算可释放空间…"
@@ -894,7 +897,7 @@ private fun OpportunityRowsContent(
 
         OpportunityRow(
             icon = Icons.Outlined.Movie,
-            iconTint = accentColor,
+            iconTint = Color(0xFF32ADE6),
             title = "视频占用",
             hint = "独立统计，不计入上方图片总量",
             trailing = {
@@ -913,7 +916,7 @@ private fun OpportunityRowsContent(
         if (topLargeFilesBytes > 0L) {
             OpportunityRow(
                 icon = Icons.Outlined.PhotoLibrary,
-                iconTint = accentColor,
+                iconTint = Color(0xFF34C759),
                 title = "最大 20 张照片",
                 hint = "合计 ${StorageStatsManager.formatBytesShort(topLargeFilesBytes)} · 看看最占地方的是哪些",
                 trailing = { TrailingLink("查看", accentColor, onOpenTopLargeFiles) },
@@ -1190,7 +1193,10 @@ private fun AlbumStorageRow(
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // 图标
+        // 封面（r650）：用户报障「每行前面都是一个文件夹图形，应该改为相册缩略图、
+        // 并要实时更新、和图库里面保持一致」。扫描时已从该相册取最新一张的 MediaStore ID
+        // （与图库瓦片同一条规矩），这里直接用它加载；没有封面（旧缓存 / 空相册）退回图标。
+        val coverId = album.coverImageId
         Box(
             modifier = Modifier
                 .size(40.dp)
@@ -1198,12 +1204,24 @@ private fun AlbumStorageRow(
                 .background(iconColor.copy(alpha = 0.12f)),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = Icons.Outlined.Folder,
-                contentDescription = null,
-                tint = iconColor,
-                modifier = Modifier.size(22.dp)
-            )
+            if (coverId != null) {
+                coil.compose.AsyncImage(
+                    model = android.content.ContentUris.withAppendedId(
+                        android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                        coverId
+                    ),
+                    contentDescription = null,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Outlined.Folder,
+                    contentDescription = null,
+                    tint = iconColor,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
         }
         
         Spacer(modifier = Modifier.width(12.dp))

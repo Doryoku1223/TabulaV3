@@ -7,12 +7,15 @@ package com.tabula.v3.data.model
  * @param storageSize 占用空间大小（字节）
  * @param imageCount 图片数量
  * @param previousStorageSize 上次扫描的大小（字节），用于计算变化
+ * @param coverImageId 封面图的 MediaStore ID（r650：取该相册里最新一张，与图库瓦片同一条
+ *        规矩「最新一张作封面」）。旧缓存文件没有这个字段，读出来是 null，行首退回图标。
  */
 data class AlbumStorageInfo(
     val bucketName: String,
     val storageSize: Long,
     val imageCount: Int,
-    val previousStorageSize: Long? = null
+    val previousStorageSize: Long? = null,
+    val coverImageId: Long? = null
 ) {
     /**
      * 存储变化量（正数为增加，负数为减少）

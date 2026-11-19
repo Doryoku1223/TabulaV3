@@ -31,6 +31,13 @@
 - 教程页有页码 N/4 + 底部「下一步」/末页「开始使用」，与手势共用 `pagerState`。
 - 统计页密度对齐设置页（板块 20dp、相册行 ≈56dp）；`OpportunityRow` 带 hint 副行，竖 padding 保持 8dp。
 
+## 按钮与统计页（r650）
+- **按钮只走 `LqButton`**（`ui/components/LqButton.kt` + `LqButtonTone.kt`）：**44dp 高 / 14dp 圆角 / 15sp SemiBold / 左右 20dp**，三档 Primary（实心，字色按底色亮度自动黑白）/ Secondary（浅底 + 实色描边）/ Text。**别再写 `Button` / `OutlinedButton` / `TextButton` 的默认样式**（r650 前设置里混着四种，高矮圆角全不一样）。NAS 页 `NasActionStyle` 高度也统一 44。
+- **统计页板块间距**：LazyColumn `spacedBy(24)` **只保留这一层** —— 之前 item 内又叠 `Spacer(SectionGap≈28)`，实际 48dp 被用户报「间距有点大」。分区标题与它的卡片必须**同一个 item**，标题→卡片只留 `SectionHeader` 自带 7dp。
+- **统计页图标**：可释放空间四行各自配色（橙/蓝/紫/青/绿），不许再全传 `accentColor`。相册行用 `AlbumStorageInfo.coverImageId`（扫描时取该相册最新一张）显示缩略图，**旧缓存无此字段 ⇒ 退回图标，需重扫一次**。
+- **NAS 空清单不显示**：`nasRows.any { it.count > 0 }` 才渲染整段（含标题），0 项不再收成一行小字。
+- **NAS 重复页筛选**：`NasDuplicateTypeFiltering.apply` 组内过滤，一组剩 <2 份整组隐藏。**大图「先出半张」根因是 `prefixOnly = true` 头部解码**（无内嵌缩略图的 JPEG 只解出上半），别再加回来。
+
 ## 通知与前台服务（r613）
 - **前台服务类型决定通知长什么样**：`mediaPlayback` 会被系统（含小米 HyperOS）按**音乐播放器**渲染（大卡 + `00:00` 进度条 + 投屏）。纯展示型通知一律 `specialUse`（Android 14+ 要 `FOREGROUND_SERVICE_SPECIAL_USE` + `PROPERTY_SPECIAL_USE_FGS_SUBTYPE`）。
 - `MediaSession + MediaStyle` 不是通用灵动胶囊：只有 OPPO/一加/realme 渲染成流体云。按 `Build.MANUFACTURER` 分流（`FluidCloudService.supportsLiveCapsule()`）。

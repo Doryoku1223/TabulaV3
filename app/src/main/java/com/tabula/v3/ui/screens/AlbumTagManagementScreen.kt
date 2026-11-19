@@ -76,6 +76,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.tabula.v3.data.model.Album
 import com.tabula.v3.data.preferences.AppPreferences
+import com.tabula.v3.ui.components.LqButton
+import com.tabula.v3.ui.components.LqButtonTone
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.theme.TabulaColors
@@ -539,34 +541,25 @@ fun AlbumTagManagementScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    TextButton(
-                        onClick = {
-                            showResetConfirm = false
-                        },
+                    // r650：按钮统一 LqButton（文字档 = 无底无边 + 强调色字）。
+                    LqButton(
+                        text = "取消",
+                        onClick = { showResetConfirm = false },
+                        tone = LqButtonTone.Text,
+                        accentColor = accentBlue,
                         modifier = Modifier.weight(1f)
-                    ) {
-                        Text(
-                            text = "取消",
-                            color = accentBlue,
-                            fontWeight = FontWeight.Medium,
-                            fontSize = LqFont.Callout
-                        )
-                    }
-                    TextButton(
+                    )
+                    LqButton(
+                        text = "确认重置",
                         onClick = {
                             HapticFeedback.lightTap(context)
                             showResetConfirm = false
                             onResetTagSorting()
                         },
+                        tone = LqButtonTone.Text,
+                        accentColor = accentRed,
                         modifier = Modifier.weight(1f)
-                    ) {
-                        Text(
-                            text = "确认重置",
-                            color = accentRed,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = LqFont.Callout
-                        )
-                    }
+                    )
                 }
             }
         }

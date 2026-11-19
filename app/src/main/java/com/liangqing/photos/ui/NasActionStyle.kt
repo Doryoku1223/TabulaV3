@@ -29,7 +29,7 @@ data class NasActionSpec(
 object NasActionStyle {
     fun spec(kind: NasActionKind, dark: Boolean): NasActionSpec = when (kind) {
         NasActionKind.PRIMARY -> NasActionSpec(
-            heightDp = 50,
+            heightDp = 44,
             containerColor = LqColor.PrimaryAction,
             contentColor = LqColor.OnPrimaryAction,
             outlined = false
@@ -37,7 +37,7 @@ object NasActionStyle {
         NasActionKind.SECONDARY -> NasActionSpec(
             // r642（用户报障）：46dp 比全 App 的 50dp 按钮矮一截，「保存连接设置 / 按上面的内容执行」
             // 与页面上其它动作看着不像同一套。与 PRIMARY 统一 50dp，只靠实心/描边分主次。
-            heightDp = 50,
+            heightDp = 44,
             containerColor = Color.Transparent,
             contentColor = if (dark) Color.White else LqColor.OnPrimaryAction,
             outlined = true,

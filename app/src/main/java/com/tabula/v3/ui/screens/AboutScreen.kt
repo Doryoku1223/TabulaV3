@@ -65,6 +65,8 @@ import androidx.compose.ui.unit.sp
 import com.tabula.v3.BuildConfig
 import com.tabula.v3.R
 import com.tabula.v3.ui.components.LocalLiquidGlassEnabled
+import com.tabula.v3.ui.components.LqButton
+import com.tabula.v3.ui.components.LqButtonTone
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.theme.TabulaColors
@@ -490,10 +492,16 @@ fun AboutScreen(
                                 color = secondaryTextColor
                             )
                             Spacer(modifier = Modifier.height(12.dp))
-                            OutlinedButton(onClick = {
-                                com.liangqing.photos.app.CrashLog.clear(context)
-                                recordedCrash = null
-                            }) { Text("清除记录") }
+                            // r650：按钮统一 LqButton（原来这里是 OutlinedButton 默认样式，
+                            // 浅色玻璃卡上描边几乎看不见）。
+                            LqButton(
+                                text = "清除记录",
+                                onClick = {
+                                    com.liangqing.photos.app.CrashLog.clear(context)
+                                    recordedCrash = null
+                                },
+                                tone = LqButtonTone.Secondary
+                            )
                         }
                     }
                     Spacer(modifier = Modifier.height(16.dp))
@@ -519,16 +527,20 @@ fun AboutScreen(
                             color = secondaryTextColor
                         )
                         Spacer(modifier = Modifier.height(12.dp))
-                        Button(onClick = {
-                            val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                            manager.setPrimaryClip(
-                                android.content.ClipData.newPlainText(
-                                    "两清诊断信息",
-                                    com.liangqing.photos.app.CrashLog.diagnostics(context)
+                        LqButton(
+                            text = "复制诊断信息",
+                            onClick = {
+                                val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                manager.setPrimaryClip(
+                                    android.content.ClipData.newPlainText(
+                                        "两清诊断信息",
+                                        com.liangqing.photos.app.CrashLog.diagnostics(context)
+                                    )
                                 )
-                            )
-                            android.widget.Toast.makeText(context, "诊断信息已复制（不含密码）", android.widget.Toast.LENGTH_LONG).show()
-                        }) { Text("复制诊断信息") }
+                                android.widget.Toast.makeText(context, "诊断信息已复制（不含密码）", android.widget.Toast.LENGTH_LONG).show()
+                            },
+                            tone = LqButtonTone.Secondary
+                        )
 
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
@@ -763,32 +775,19 @@ fun AboutScreen(
 
                 Spacer(modifier = Modifier.height(28.dp))
 
-                Button(
+                // r650：主按钮统一 LqButton（44dp / 14dp 圆角；转圈态由构件负责）。
+                LqButton(
+                    text = if (isCheckingUpdate) "检查更新中…" else "检查更新",
                     onClick = {
                         HapticFeedback.lightTap(context)
                         startUpdateCheck()
                     },
+                    tone = LqButtonTone.Primary,
+                    accentColor = accentColor,
                     enabled = !isCheckingUpdate && !isDownloading,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = accentColor,
-                        contentColor = TabulaColors.CatBlack
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                ) {
-                    if (isCheckingUpdate) {
-                        CircularProgressIndicator(
-                            color = TabulaColors.CatBlack,
-                            strokeWidth = 2.dp,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(text = "\u68c0\u67e5\u66f4\u65b0\u4e2d…")
-                    } else {
-                        Text(text = "\u68c0\u67e5\u66f4\u65b0")
-                    }
-                }
+                    loading = isCheckingUpdate,
+                    fillWidth = true
+                )
 
                 if (isDownloading) {
                     Spacer(modifier = Modifier.height(12.dp))
@@ -928,25 +927,18 @@ private fun UpdateDialog(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     if (dismissText != null) {
-                        Button(
+                        LqButton(
+                            text = dismissText,
                             onClick = { onConfirm(UpdateDialogAction.Dismiss) },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = LqColor.fillOnCard(isDarkTheme),
-                                contentColor = textColor
-                            ),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(46.dp),
-                            elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp)
-                        ) {
-                            Text(text = dismissText, fontWeight = FontWeight.SemiBold)
-                        }
+                            tone = LqButtonTone.Secondary,
+                            modifier = Modifier.weight(1f)
+                        )
 
                         Spacer(modifier = Modifier.width(12.dp))
                     }
 
-                    Button(
+                    LqButton(
+                        text = confirmText,
                         onClick = {
                             when (state) {
                                 is UpdateDialogState.NewVersion ->
@@ -956,18 +948,10 @@ private fun UpdateDialog(
                                 else -> onConfirm(UpdateDialogAction.Dismiss)
                             }
                         },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = iconTint,
-                            contentColor = if (state is UpdateDialogState.Error) Color.White else TabulaColors.CatBlack
-                        ),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(46.dp),
-                        elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp)
-                    ) {
-                        Text(text = confirmText, fontWeight = FontWeight.Bold)
-                    }
+                        tone = LqButtonTone.Primary,
+                        accentColor = iconTint,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
             }
         }

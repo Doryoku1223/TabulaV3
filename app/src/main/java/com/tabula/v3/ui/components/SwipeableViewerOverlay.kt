@@ -1609,16 +1609,21 @@ private fun RemoteViewerPage(
         reportAspect(frame)
         loading = true
         failed = false
-        val thumb = com.liangqing.photos.ui.loadImageThumbnail(entry.url, auth, 1600, prefixOnly = true, config = android.graphics.Bitmap.Config.ARGB_8888)
-        if (thumb == null && frame == null) {
-            // 头部都取不到（预览也没有），基本是连不上或文件没了 —— 直接给失败态，不再等整图。
+        // r650（用户报障「点击大图会先出来上半部分，然后下半部分才出来，有点卡」）：
+        // 原来先用 `prefixOnly = true` 只拉文件**头部**解一版 —— 那是给带 EXIF 内嵌缩略图的
+        // JPEG 省流量的招；现在 NAS 上的很多是微信/截图转存、没有内嵌缩略图，头部解码出来
+        // 就是**半张图**（上半部分有像素、下半部分空白），随后再拉整份替换，肉眼就是
+        // 「先出上半、再补下半」。现在直接拉整份：有缓存缩略图就先顶住，没有就转加载态。
+        val full = com.liangqing.photos.ui.loadImageThumbnail(
+            entry.url, auth, 1600, prefixOnly = false, config = android.graphics.Bitmap.Config.ARGB_8888
+        )
+        if (full == null && frame == null) {
+            // 整份都拉不到（连预览也没有），基本是连不上或文件没了 —— 直接给失败态。
             loading = false
             failed = true
             return@LaunchedEffect
         }
-        thumb?.let { frame = it; reportAspect(it) }
-        com.liangqing.photos.ui.loadImageThumbnail(entry.url, auth, 1600, prefixOnly = false, config = android.graphics.Bitmap.Config.ARGB_8888)
-            ?.let { frame = it }
+        full?.let { frame = it; reportAspect(it) }
         loading = false
         // 原图级：与网格管线解耦，拉全量硬封顶降采样到 3072（最长边 <= 3072，内存有界），只有比当前帧大才值得换。
         com.liangqing.photos.ui.loadOriginalBitmap(entry.url, auth, maxPx = 3072)?.let { original ->
