@@ -105,7 +105,12 @@ data class PlanCounts(
     val moved: Int,
     val newOnNas: Int,
     val videos: Int,
-    val backlog: Int = 0
+    val backlog: Int = 0,
+    /**
+     * r647：本该搬进隔离区、但因父目录对不上而被**保留在原处**的 NAS 副本数
+     * （[NasCopyScope] 的弱校验：同名同大小可能不是同一张）。
+     */
+    val nasCopiesHeldBack: Int = 0
 ) {
     companion object {
         val ZERO = PlanCounts(0, 0, 0, 0, 0, 0, 0, 0)

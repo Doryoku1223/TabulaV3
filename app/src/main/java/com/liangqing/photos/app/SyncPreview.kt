@@ -22,7 +22,9 @@ data class SyncPreview(
     val newlyIndexed: Int,
     val tier: ConfirmationTier,
     val abort: AbortReason?,
-    val scanProblems: List<String>
+    val scanProblems: List<String>,
+    /** r647：父目录对不上、被保留在原处的 NAS 副本数（不当成动作，只给用户一句交代）。 */
+    val nasCopiesHeldBack: Int = 0
 ) {
     val hasNothingToDo: Boolean
         get() = phoneEntriesToTrash == 0 && nasItemsToQuarantine == 0 && heldForBulkGate == 0
@@ -61,6 +63,7 @@ fun buildPreview(plan: SyncPlan, observed: ObservedState, scanProblems: List<Str
         newlyIndexed = plan.actions.count { it is SyncAction.IndexNewOnNas },
         tier = plan.tier,
         abort = plan.abort,
-        scanProblems = scanProblems
+        scanProblems = scanProblems,
+        nasCopiesHeldBack = plan.counts.nasCopiesHeldBack
     )
 }

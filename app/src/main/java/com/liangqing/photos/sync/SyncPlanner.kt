@@ -16,6 +16,8 @@ object SyncPlanner {
         }
 
         val actions = mutableListOf<SyncAction>()
+        // r647：因父目录对不上而被保留在原处的 NAS 副本（[NasCopyScope]）。只计数给界面看。
+        val heldBackCopies = mutableListOf<String>()
 
         baseline.nasPathsByIdentity.keys.sortedBy { it.key }.forEach { identity ->
             val oldPaths = baseline.nasPathsByIdentity.getValue(identity)
@@ -42,11 +44,16 @@ object SyncPlanner {
             if (galleryGone.size >= phoneScaleThreshold(baseline, policy)) {
                 return aborted(AbortReason.PHONE_SCALE_CIRCUIT_BREAKER)
             }
-            actions += ledgerActions(baseline, observed)
-            actions += galleryActions(galleryGone, policy)
+            actions += ledgerActions(baseline, observed, heldBackCopies)
+            actions += galleryActions(galleryGone, policy, baseline, heldBackCopies)
         }
 
-        return SyncPlan(actions, counts(actions, observed), tier(actions, policy), null)
+        return SyncPlan(
+            actions,
+            counts(actions, observed, heldBackCopies.size),
+            tier(actions, policy),
+            null
+        )
     }
 
     /**
@@ -114,10 +121,12 @@ object SyncPlanner {
 
                     ReleaseDirection.PHONE_DELETED_QUARANTINE_ON_NAS ->
                         if (candidate.nasPaths.isEmpty()) null
-                        else SyncAction.MirrorPhoneDeletionToNas(
-                            candidate.identity,
-                            candidate.nasPaths,
-                            DeletionSource.GALLERY_OR_OTHER
+                        else quarantineOnNas(
+                            identity = candidate.identity,
+                            nasPaths = candidate.nasPaths,
+                            source = DeletionSource.GALLERY_OR_OTHER,
+                            baseline = baseline,
+                            heldBack = mutableListOf()
                         )
                 }
             }
@@ -204,14 +213,38 @@ object SyncPlanner {
         }
     }
 
-    private fun ledgerActions(baseline: SyncBaseline, observed: ObservedState): List<SyncAction> =
+    private fun ledgerActions(
+        baseline: SyncBaseline,
+        observed: ObservedState,
+        heldBack: MutableList<String>
+    ): List<SyncAction> =
         baseline.pending.filterNot { it.confirmed }
             .sortedBy { it.identity.key }
             .mapNotNull { entry ->
                 val stillOnNas = observed.nasPathsByIdentity[entry.identity].orEmpty().sorted()
                 if (stillOnNas.isEmpty()) null
-                else SyncAction.MirrorPhoneDeletionToNas(entry.identity, stillOnNas, entry.source)
+                else quarantineOnNas(entry.identity, stillOnNas, entry.source, baseline, heldBack)
             }
+
+    /**
+     * r647：把「手机侧删了」兑现到 NAS 隔离区，但先过一层 [NasCopyScope] 的父目录弱校验。
+     *
+     * 手机相对路径只从**基线**里读：这些身份本轮已经不在手机上了（正是因此才要隔离），
+     * observed 里查不到；基线里的那次观测才是「这份文件当初从哪个文件夹来」的唯一记录。
+     * 读不到（老条目 / 从未记录相对路径）时 [NasCopyScope] 会原样放行，行为与 r646 一致。
+     */
+    private fun quarantineOnNas(
+        identity: Identity,
+        nasPaths: List<String>,
+        source: DeletionSource,
+        baseline: SyncBaseline,
+        heldBack: MutableList<String>
+    ): SyncAction {
+        val phonePaths = baseline.phoneByIdentity[identity].orEmpty().map { it.relativePath }
+        val scoped = NasCopyScope.narrow(nasPaths, phonePaths)
+        if (scoped.heldBack.isNotEmpty()) heldBack += scoped.heldBack
+        return SyncAction.MirrorPhoneDeletionToNas(identity, scoped.paths, source)
+    }
 
     /**
      * 基线里有、本轮手机上没有、且 NAS 上还有副本的身份 —— 也就是"看起来像手机侧删掉的"那一批。
@@ -235,15 +268,17 @@ object SyncPlanner {
 
     private fun galleryActions(
         goneWithNasCopies: List<Pair<Identity, List<String>>>,
-        policy: SyncPolicy
+        policy: SyncPolicy,
+        baseline: SyncBaseline,
+        heldBack: MutableList<String>
     ): List<SyncAction> {
         if (goneWithNasCopies.isEmpty()) return emptyList()
 
         return if (galleryTier(goneWithNasCopies.size, policy) == ConfirmationTier.BLOCKED_BY_BULK_GATE) {
             goneWithNasCopies.map { SyncAction.HoldForBulkGate(it.first, it.second) }
         } else {
-            goneWithNasCopies.map {
-                SyncAction.MirrorPhoneDeletionToNas(it.first, it.second, DeletionSource.GALLERY_OR_OTHER)
+            goneWithNasCopies.map { (identity, paths) ->
+                quarantineOnNas(identity, paths, DeletionSource.GALLERY_OR_OTHER, baseline, heldBack)
             }
         }
     }
@@ -273,7 +308,11 @@ object SyncPlanner {
         }
     }
 
-    private fun counts(actions: List<SyncAction>, observed: ObservedState): PlanCounts {
+    private fun counts(
+        actions: List<SyncAction>,
+        observed: ObservedState,
+        heldBackCopies: Int = 0
+    ): PlanCounts {
         val nasMirrors = actions.filterIsInstance<SyncAction.MirrorNasDeletionToPhone>()
         val phoneMirrors = actions.filterIsInstance<SyncAction.MirrorPhoneDeletionToNas>()
         val doomedUris = nasMirrors.flatMap { it.phoneUris }.toSet()
@@ -286,6 +325,7 @@ object SyncPlanner {
             phoneDeletedHeld = actions.count { it is SyncAction.HoldForBulkGate },
             moved = actions.count { it is SyncAction.RewriteNasPaths },
             newOnNas = actions.count { it is SyncAction.IndexNewOnNas },
+            nasCopiesHeldBack = heldBackCopies,
             videos = observed.phoneByIdentity.values.flatten()
                 .count { it.mediaType == MediaType.VIDEO && it.uri in doomedUris }
         )

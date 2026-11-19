@@ -1491,6 +1491,13 @@ private fun PreviewCard(
             if (preview.newlyIndexed > 0) Detail("新索引 ${preview.newlyIndexed} 项（只登记，不动文件）", secondaryTextColor)
             if (preview.movedOnly > 0) Detail("仅改路径 ${preview.movedOnly} 项", secondaryTextColor)
             if (preview.heldForBulkGate > 0) Detail("被大批量闸门拦下 ${preview.heldForBulkGate} 项", MaterialTheme.colorScheme.error)
+            // r647：同名同大小但目录对不上的副本被保留在原处 —— 不搬也是动作的一部分，要说出来。
+            if (preview.nasCopiesHeldBack > 0) {
+                Detail(
+                    "保留 ${preview.nasCopiesHeldBack} 份副本（同名同大小但目录不同，疑似另一张）",
+                    secondaryTextColor
+                )
+            }
             if (preview.unresolved > 0) Detail("无法对应 ${preview.unresolved} 项（保持不变）", secondaryTextColor)
             preview.scanProblems.forEach { Detail("扫描问题：$it", MaterialTheme.colorScheme.error) }
 
@@ -1746,6 +1753,48 @@ private fun BacklogSummary(
                 secondaryTextColor = secondaryTextColor,
                 onClick = onOpenGallery
             )
+        }
+
+        // r647（用户拍板）：把「首尾抽样」接进对齐判断 —— 同名同大小也可能不是同一张。
+        // 只提示，不删不移；数据源是本轮扫描的两侧快照 + 即时抽样。
+        if (backlog.block == null && backlog.alignedCount > 0) {
+            val audit = vm.alignmentAudit
+            Divider(LocalIsDarkTheme.current)
+            Column(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Detail("对齐抽查", textColor)
+                    Box(Modifier.weight(1f))
+                    if (audit.running) {
+                        Detail("第 ${audit.done}/${audit.total} 组…", secondaryTextColor)
+                    } else {
+                        Text(
+                            "抽查 ${minOf(10, backlog.alignedCount)} 组",
+                            color = LqColor.AccentBlue,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) { vm.auditAlignedContent() }
+                        )
+                    }
+                }
+                Detail(
+                    "抽样取每侧首尾各 256 KB 算 SHA-256，只提示、不删不移；一份身份在 NAS 上多副本的优先查。",
+                    secondaryTextColor
+                )
+                audit.note?.let { line ->
+                    Detail(line, if (audit.differs > 0) MaterialTheme.colorScheme.error else secondaryTextColor)
+                }
+                audit.suspects.take(5).forEach { suspect ->
+                    Detail(
+                        "疑似不同：${suspect.identity.key}（NAS ${suspect.nasCopies} 份 / 手机 ${suspect.phoneCopies} 份）",
+                        MaterialTheme.colorScheme.error
+                    )
+                }
+                if (audit.suspects.size > 5) {
+                    Detail("另有 ${audit.suspects.size - 5} 组疑似不同未列出。", secondaryTextColor)
+                }
+            }
         }
     }
 }

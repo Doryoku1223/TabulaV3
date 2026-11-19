@@ -639,6 +639,108 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    // ===== r647（用户拍板）：对齐内容抽查（首尾各 256 KB）—— 只提示，不动作 =====
+
+    /** 抽查进度与结论。文献口径与重复页的 r644 校验一致：抽样一致 / 内容不同 / 未知。 */
+    data class AlignmentAuditUi(
+        val running: Boolean = false,
+        val done: Int = 0,
+        val total: Int = 0,
+        val same: Int = 0,
+        val differs: Int = 0,
+        val unknown: Int = 0,
+        val suspects: List<com.liangqing.photos.sync.AlignmentAudit.Suspect> = emptyList(),
+        val note: String? = null
+    )
+
+    var alignmentAudit by mutableStateOf(AlignmentAuditUi())
+        private set
+
+    /**
+     * 抽查「两侧同名同大小」的身份，看首尾抽样是否真的一致。
+     *
+     * 为什么要用户手动触发：每个身份每侧最多两份样本，一份 512 KB；抽查 10 组就是几十 MB
+     * 流量。页面把代价写在按钮旁边，用户决定抽不抽。
+     *
+     * 红线：[com.liangqing.photos.sync.AlignmentAudit] 产出的只有一张提示清单 ——
+     * 不参与计划器、不写基线、不产生任何删除或隔离。抽不到的份数计「未知」，不冒充一致。
+     * 只能在「扫描并预览」之后查看：缓存态没有本届观测，拿着旧快照去对手机当前内容会误报。
+     */
+    fun auditAlignedContent(max: Int = 10) {
+        if (alignmentAudit.running) return
+        if (!nasEnabled || !isConnectionConfigured) {
+            alignmentAudit = AlignmentAuditUi(note = "NAS 连接还没配好，没法抽查。")
+            return
+        }
+        val observed = proposed?.observed ?: run {
+            alignmentAudit = AlignmentAuditUi(
+                note = "需要本届扫描结果才能对——先点「扫描并预览」，再抽查。"
+            )
+            return
+        }
+        val targets = com.liangqing.photos.sync.AlignmentAudit.targets(observed, max)
+        if (targets.isEmpty()) {
+            alignmentAudit = AlignmentAuditUi(note = "没有两侧都有的条目可抽查。")
+            return
+        }
+        alignmentAudit = AlignmentAuditUi(running = true, total = targets.size)
+        viewModelScope.launch {
+            val resolver = getApplication<Application>().contentResolver
+            val suspects = mutableListOf<com.liangqing.photos.sync.AlignmentAudit.Suspect>()
+            var done = 0
+            var same = 0
+            var differs = 0
+            var unknown = 0
+            try {
+                for (identity in targets) {
+                    val nasPaths = observed.nasPathsByIdentity[identity].orEmpty().sorted()
+                    val phoneUris = observed.phoneByIdentity[identity].orEmpty()
+                        .filter { it.isLocalEntity && !it.isTrashed }
+                        .map { it.uri }
+                    val sizeBytes = com.liangqing.photos.sync.Identities.sizeBytesOf(identity) ?: 0L
+                    // 每侧最多两份：一份就足以证明「不一样」，再多也不会更确定。
+                    val nasDigests = com.liangqing.photos.nas.mapLimited(nasPaths.take(2), limit = 2) { path ->
+                        com.liangqing.photos.nas.NasContentProbe.sample(
+                            url = urlFor(path),
+                            authHeader = authHeader(),
+                            sizeBytes = sizeBytes
+                        )?.digest
+                    }
+                    val phoneDigests = com.liangqing.photos.nas.mapLimited(phoneUris.take(2), limit = 2) { uri ->
+                        com.liangqing.photos.phone.PhoneContentProbe.digest(resolver, uri, sizeBytes)
+                    }
+                    val digests = nasDigests + phoneDigests
+                    com.liangqing.photos.sync.AlignmentAudit.suspectOf(
+                        identity = identity,
+                        nasPaths = nasPaths,
+                        phoneUris = phoneUris,
+                        digests = digests
+                    )?.let { suspects += it }
+                    when (com.tabula.v3.data.repository.NasContentCheck.verdict(digests)) {
+                        com.tabula.v3.data.repository.NasContentCheck.Verdict.SAME -> same += 1
+                        com.tabula.v3.data.repository.NasContentCheck.Verdict.DIFFERS -> differs += 1
+                        com.tabula.v3.data.repository.NasContentCheck.Verdict.UNKNOWN -> unknown += 1
+                    }
+                    done += 1
+                    alignmentAudit = AlignmentAuditUi(
+                        running = true, done = done, total = targets.size,
+                        same = same, differs = differs, unknown = unknown,
+                        suspects = suspects.toList()
+                    )
+                }
+            } finally {
+                alignmentAudit = AlignmentAuditUi(
+                    running = false, done = done, total = targets.size,
+                    same = same, differs = differs, unknown = unknown,
+                    suspects = suspects.toList(),
+                    note = "已抽查 $done 组：首尾抽样一致 $same 组" +
+                        (if (differs > 0) "，$differs 组疑似不同（同名同大小但不是同一张，已列在下方）" else "") +
+                        (if (unknown > 0) "，$unknown 组拉不到内容（结论未知）" else "") + "。"
+                )
+            }
+        }
+    }
+
     private fun markSynced() {
         lastSyncAtMillis = System.currentTimeMillis()
         preferences.lastSyncAtMillis = lastSyncAtMillis
