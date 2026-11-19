@@ -1,15 +1,18 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r647 交接快照 · 2026-11-19 18:2x）
+## 🚨 换手第一屏（r649 交接快照 · 2026-11-19 16:0x · **已出货 481；工作区只剩 2 处临时诊断日志**）
 
-> 本段是**当前唯一权威起点**。下面 r603–r643 各轮段是细节；再往下的「换手第一屏（r621 及更早）」及其表格**已过时，只当历史**。
+> 本段是**当前唯一权威起点**。下面 r603–r647 各轮段是细节；再往下的「换手第一屏（r621 及更早）」及其表格**已过时，只当历史**。
 > 引用任何数字前当场重量（解 APK → dexdump，见 0.5-A）。
 
-### 0、一句话现状
+### 0、一句话现状（r649 交接 · 代码已提交、只余诊断日志）
 
-- **HEAD = r647（`git log -1` 自取）**，工作区干净；版本 **480 / 0.56.32-liangqing**。
-- **最新包 `两清-r647-对齐抽查与副本弱校验-0.56.32.apk`（480，126,273,230 bytes，md5 `c82e59005523b923b7229cd519c9ba61`）在仓库根**。
-- **装机状态**：模拟器 emulator-5554 **已装 480** 并冒烟过 r647（NAS 同步页正常渲染、0 崩溃；NAS 离线 ⇒ 积压块「扫描不完整」，新加的对齐抽查卡片按设计不出现）；真机（小米 13）仍是 **470 / 0.56.22**，待重开无线调试。**NAS 仍连不上（10.0.2.2:8645 被拒）**，重复页缩略图仍是占位、内容校验一律落「拉不到」。
+- **HEAD = r649（`git log -1` 自取）**，已出货 **481 / 0.56.33**。工作区只剩 **2 处临时诊断日志**（`phone/PhoneContentProbe.kt` 的 `LqPhoneProbe`、`app/NasSyncViewModel.kt` 的 `LqAudit`）——那是排查 **0.0e④ 手机侧取样恒失败** 的手电筒，**别当代码提交**，修完 B 一并删。
+- **最新包**：`两清-r649-设置行右值单行与抽查对齐-0.56.33.apk`（481，126,273,230 bytes，md5 `82451053d04bcdeb19a38df459db9341`），模拟器 emulator-5554 已装。真机仍 **452 / 0.56.04**（r648 起没再上机）。
+- **GATE（r649）**：`testDebugUnitTest` **1283 通过 / 0 失败 / 8 skipped** + `:app:detekt` 0 + `lintDebug` 0 Error。dex 自研最高 **167**（`CollectionScreenKt`），红线 PASS（<255）。
+- **模拟器 NAS 可跑**：`python tools/lq_mock_align.py prepare` → `node tools/mock-nas/disk_server.mjs .lq-mock-nas 8645`（真供字节的 WebDAV mock，假凭据 lqtest/lqtest，App 侧已配 `http://10.0.2.2:8645`）。本轮进程已退出，要用得重开。
+- 🔴 **下一手第一优先级仍是 r648 的「问题 B」**：手机侧 `PhoneContentProbe` 取样恒失败 ⇒ 「首尾抽样一致」这条分支永远不命中，抽查只会给「疑似不同 / 未知」。取证入口与三种结局的对策见 **0.0e④⑤**。
+- **r649 本轮修的**（用户两条报障）：① 设置行右值被硬限宽 42% 导致「有空间却折两行」；② NAS 页「对齐抽查」不再是裸 Row，已与「整理清单」同构。详见 **0.0f**。
 - **用户已拍板并落地的七件**：①NAS 重复文件处置动作（r638）②浅色开关显隐色（r640）③执行按钮边框色（r641）④NAS 重复改成图库第五个瓦片 + 同步设置三处观感（r642）⑤同步设置行标题恒定一行（r643）⑥NAS 重复清单显示完整路径 + 同组保留路径（r643）⑦**重复判定文案改真 + 内容校验 + 按组对照人工取舍**（r644）⑧**NAS 同步页所有小字备注两端对齐**（r645）。
 
 ### 0.0、本轮（r644）用户三条要求
@@ -59,6 +62,155 @@
 ⚠️ 为什么是「某级目录同名」而不是「直接父目录同名」：同一相册的第二份副本常在月份子目录（`Camera/2023-04/x.jpg`），按直接父目录切会把同一张照片的两份拆开，直接违反既有不变量（`SyncPlannerPhoneSideTest.cullSessionLedgerMirrorsEveryNasCopy`，本轮就是被它挡回来才改的）。
 
 **验证与边界**：GATE **1281/0/8**（+13：`NasCopyScopeTest` 7、`AlignmentAuditTest` 6，含一条「计划器真的会少搬一份并记账」的端到端断言）、detekt/lint 全绿；aapt2 **480 / 0.56.32**、dex 189、PASS(<255)。⚠️ **UI 与真机都未实测**：模拟器 NAS 不可达 ⇒ 积压块是 `SCAN_INCOMPLETE`，对齐抽查卡片（要求 `block == null && alignedCount > 0`）按设计不出现；真机不在电脑旁，①②的真实数据表现（疑似不同能不能抓到、少搬的那份是否正好是另一张）**没有任何实测背书**，只有单测。
+> → **本节这条已部分补齐**：r648 用真供字节的 mock NAS 在模拟器上把抽查跑通了（卡片、疑似不同、缓存态守卫全部眼见），同时抓出 UI 回归与手机侧取样失败两个问题，见 **0.0e**。真机与父目录弱校验仍挂账。
+
+### 0.0e、本轮（r648，**未收尾**）把「对齐抽查」从单测推到模拟器实测 —— 抓到 1 个 UI 回归 + 1 个功能级阻塞
+
+**背景**：用户「真机不在电脑旁」⇒ 上一轮 r647 的 ①② 只有单测背书。本轮把可验证的那部分搬进模拟器：**造一个真供字节的 NAS**，让「一致 / 疑似不同 / 未知」三条分支都真点一次。
+
+**① 新增验证工具（建议入库）**
+
+- `tools/mock-nas/disk_server.mjs <rootDir> [port]`：从磁盘读真实文件的 WebDAV mock（Basic 认证 + `Depth:1` PROPFIND + `Range` 206 + MOVE/DELETE/MKCOL + 管理端点 `POST /__reset`、`GET /__requests` 逐条请求日志）。老的 `server.mjs` 是纯内存假字节，验不了内容抽样。
+- `tools/lq_mock_align.py prepare|clean`：把模拟器 MediaStore 的照片按**同文件名同字节数**拉进 `.lq-mock-nas/lqshare/Backup/Albums/Camera/`，并额外做一份 `WeChat/zz-a1.jpg`（同 414 字节、翻转首/中字节）当「同名同大小但不同内容」的样本。
+- `.gitignore` 已加 `.lq-mock-nas/`、`.lq-mock-nas-logs/`（夹具可重建，19MB 级别，别入库）。
+
+**复现命令（模拟器 emulator-5554）**
+
+```bash
+python tools/lq_mock_align.py prepare
+node tools/mock-nas/disk_server.mjs .lq-mock-nas 8645   # 另开一个终端/后台
+# 模拟器 App 里 NAS 配置已是 http://10.0.2.2:8645 / lqshare / Backup/Albums / QA（假凭据 lqtest/lqtest）
+```
+
+**⚠️ 前置：必须先把「同步的手机文件夹（备份范围）」收窄**。空集合 = 全部，而 `phoneByIdentity` 来自 MediaIndex 缓存（这台模拟器含 2591 个身份，其中 13k 条视频行），NAS 只镜像了 67 份 ⇒ 匹配率 2.5%，直接被 `MATCH_RATE_TOO_LOW` 熔断，**对齐抽查卡片根本不出现**（闸门 `SyncPolicy.backlogMinPhoneMatchRate = 0.8f`，`sync/SyncPolicy.kt:49`）。本轮写入的偏好是：
+
+```xml
+<set name="sync_folders"><string>DCIM/Camera/</string><string>Pictures/Tabula/</string></set>
+```
+
+写法：`adb shell am force-stop com.liangqing.photos` 后，用 `adb shell "run-as com.liangqing.photos sh -c 'cat > shared_prefs/liangqing-nas.xml'" < 文件` 覆盖（ViewModel 在 init 读偏好，写完必须重启进程）。收窄后现场是 **手机 26 项 / NAS 67 项 / 对齐 21 项 / 匹配率 81%**。
+
+**② 实测结果（真实字节，非假数据）**
+
+- 点「抽查 10 组」→ mock 侧 `GET 206` **11 次**，全部带 `Range`；`zz-a1.jpg` 的**两份副本都被拉到**（多副本优先的排序生效），没有任何 MOVE/DELETE 请求 ⇒ **「只提示、不动作」成立**。
+- 界面回执原文：「已抽查 10 组：首尾抽样一致 0 组，**1 组疑似不同**（同名同大小但不是同一张，已列在下方），**9 组拉不到内容**（结论未知）。」清单行：「疑似不同：`zz-a1.jpg@414`（NAS 2 份 / 手机 1 份）」。
+- 缓存态守卫也真验到了：未点「扫描并预览」直接抽查 ⇒ 回执「需要本届扫描结果才能对——先点「扫描并预览」，再抽查。」
+
+**③ 抓出的问题 A：UI 回归（已修，未出货）**
+
+| 现象 | 根因 | 修法 |
+|---|---|---|
+| 「对齐抽查」那行右侧的「抽查 10 组」**空白**，uiautomator 实测它的 bounds 是 `(832,717)-(996,825)` 正常，但修复前是 `(933,984)-(1059,1285)`：**宽 126、高 301，一字一行还被挤出卡片**。同一页「差异 N 项 / 匹配率 81%」也一样只剩左边。 | r645 把 `Detail` 换成了 `JustifiedNoteText`，而这个构件外层是 `BoxWithConstraints(modifier.fillMaxWidth())`：放进 `Row` 就吃满剩余宽度，同一行的短文本被压成一列竖排。（r645 只给 `PreviewCard` 三枚计数改回了普通 `Text`，同族回归没扫。） | `JustifiedNoteText` 外层去掉 `fillMaxWidth`；**单行**（`plan.lines.size == 1`）直接渲染普通 `Text`（末行本来就不拉伸，两端对齐是空操作），多行分支不变、自己 `fillMaxWidth` 铺满。 |
+
+修复后模拟器复查（深色）：匹配率 81%、抽查 10 组都正常落在右缘，抽查真跑通（见上）。**现场截图**（`.shots/` 已 gitignore，留在本机）：`b5.png` 修复前右侧全空 / `c4.png` 修复后右缘正常 / `e1.png` 抽查回执与疑似不同清单。**未看**：其余使用面（四清单 subtitle、回收站/隔离区 notice、综合统计卡）—— 多行走的是原路径、单行由 `fillMaxWidth` 变 `wrapContent`（左对齐视觉应无差），但没有逐页目视。
+
+**④ 抓出的问题 B：手机侧内容取样恒失败（未修 · 下一轮第一优先级）**
+
+`adb logcat -s LqAudit` 的 10 行逐条证据：
+
+```
+zz-a1.jpg@414  nasOk=[true, true]  phoneUris=[content://media/external/images/media/78346]  phoneOk=[false]
+31_app_launch.png@103280  nasOk=[true]  phoneUris=[content://media/external/images/media/83647]  phoneOk=[false]
+（其余 8 行同形：nasOk 全 true，phoneOk 全 false）
+```
+
+- **NAS 侧没问题**：`NasContentProbe.sample` 11 次全拿到 206 与字节。
+- **手机侧十份全 null，而且 `LqPhoneProbe` 一条日志都没有** ⇒ 失败点在 `PhoneContentProbe.digest` 里 `resolver.openFileDescriptor(Uri.parse(uri), "r")` 的 `runCatching`（该处原本用 `getOrNull()` 静默吞异常；本轮**已补 `onFailure` 日志但还没拿到它的输出**，最后那次读日志的命令被中断）。
+- **后果（必须写清）**：只要手机侧恒 null，「首尾抽样一致」这条分支**永远不会命中**，抽查只会给出「疑似不同」（靠 NAS 两份互相不同）或「未知」。也就是说 r647 想解决的「同名同大小其实是同一张，别误报」，现在等于没有。
+
+**⑤ 下一步（按顺序）**
+
+1. 跑一次抽查后 `adb logcat -d -s LqPhoneProbe:*`，拿到 `openFileDescriptor failed` 的异常。三种常见结局与对策：
+   - `SecurityException` / `FileNotFoundException`（分区访问、媒体库授权不全）⇒ 换成 `resolver.openInputStream(uri)` 读头 256 KB；尾部另开一次流并把指针推进到 `size-256KB`（`InputStream.skip` 循环 + 只保留尾窗口），不要依赖 `Os.lseek`。
+   - `ESPIPE`（MediaProvider 回的是管道，不能 seek）⇒ 头同样用流直读；尾用「整份顺序读 + 环形保留最后 256 KB」（内存封顶 256 KB，代价是整份流量 —— 只对抽查的 10 组、每组 2 份，可接受；或直接把这类身份记「未知」并写明原因）。
+   - 若 `openFileDescriptor` 本身正常、是 `readAt` 读不满 ⇒ 看 `short read x/y` 里的比例再定。
+2. 定位后**删掉三处临时诊断日志**：`app/NasSyncViewModel.kt`（`LqAudit`）、`phone/PhoneContentProbe.kt`（`LqPhoneProbe` ×2，`openFileDescriptor failed` 与 `readAt failed` / `short read`）。
+3. 重跑 GATE → 抬版本（481 / 0.56.33）→ `tools/lq_ship.py --name <文件名>` 出货 → **再**用 mock 复跑一遍抽查，确认回执里出现「首尾抽样一致 N 组」。
+4. 真机三项验收仍全挂：r646 缩略图耗时（同一组 60 张进页→全部出图）、真数据抽查、父目录弱校验只搬 Camera 那份（见 0.0c/0.0d）。
+5. 顺手看其他页的 `JustifiedNoteText` 单行/多行观感（问题 A 的修复是全局构件）。
+
+### 0.0f、本轮（r649）用户两条报障：设置行右值折两行 + 「对齐抽查」不跟其它行对齐
+
+**用户原话**：
+> 「1. 设置页面，很多标题后面的文字被弄成两行了，请恢复，其实有空间，一行能搞定的。
+> 2. nas 同步设置里面，对齐抽查这个功能的 UI 没有和其他地方的对齐，请优化。」
+
+两条都先复现、量了像素才动手（用户拍板：右值改「自适应单行」、抽查改「标准设置行」）。
+
+#### ① 右值折行 —— 根因是 r643 给右值上了「强制 42% 宽」
+
+`ui/screens/SettingsScreen.kt` 的 `SettingsItem` 是设置页 + NAS 页共用的行构件。r643 为了防
+「长值把标题挤成两行」，给右值加了 `Modifier.fillMaxWidth(0.42f)` + `maxLines = 2`。
+`fillMaxWidth(fraction)` 是**强制占父宽度的 42%，与文字长短无关** —— 短值白占，稍长就折行。
+
+实测（模拟器 emulator-5554，uiautomator bounds 高度；单行约 47–64px，两行约 100px）：
+
+| 位置 | 值 | 改前 | 改后 |
+|---|---|---|---|
+| 设置 → 关于与帮助 → 关于 Tabula | `v0.56.32-liangqing` | `[591,1529]-[922,1629]`，高 **100**（两行） | `[591,1564]-[922,1611]`，高 **47**（一行） |
+| NAS 同步 → 历史积压 → 整理清单 | `NAS 多 46 · 手机多 5` | `[603,1023]-[933,1132]`，高 **109**（两行，折成「NAS 多 46 · 手机 / 多 5」） | `[563,947]-[933,1003]`，高 **56**（一行） |
+| 同上 → 对齐抽查 | `抽查 10 组` | `[832,1166]-[996,1274]`，高 **108**（被挤断） | 见 ② |
+
+**修法**（改一行布局，不动任何文案）：
+
+```kotlin
+// r643 保留：标题恒定一行（放不下省略号），右值再长也挤不动它
+Text(title, modifier = Modifier.weight(1f), maxLines = 1, overflow = Ellipsis)
+
+// r649：右值按内容自适应 —— 宽度随文字走、恒定一行，超 200dp 才省略
+Text(value, modifier = Modifier.widthIn(max = 200.dp), maxLines = 1, overflow = Ellipsis, textAlign = End)
+```
+
+为什么留 `widthIn(max = 200.dp)` 而不是完全不限：Row 里非 weight 子项先测量，**值不限宽时
+极端长值（如整条文件路径）会把标题压到 0 宽**。200dp ≈ 15 个汉字，现有最长值
+（`v0.56.32-liangqing` 341px ≈ 130dp、`NAS 多 46 · 手机多 5` 370px ≈ 141dp）都远低于它，
+所以既不会误伤、又兜住了怪物值。**没有恢复 r643 之前那种「标题可折行」的老状态。**
+
+#### ② 「对齐抽查」不跟别处对齐 —— 它是裸 Row，而上下行都是 SettingsItem
+
+改前（`ui/NasSyncScreen.kt` 的 `BacklogSummary`）：
+
+```kotlin
+Column(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = CenterVertically) {
+        Detail("对齐抽查", textColor)          // bodySmall
+        Box(Modifier.weight(1f))
+        Text("抽查 N 组", color = AccentBlue, style = bodySmall, clickable { … })
+    }
+    Detail("抽样取每侧首尾各 256 KB …")
+}
+```
+
+实测差在哪（同一张卡里）：
+
+| 项 | 「整理清单」（标准 SettingsItem） | 「对齐抽查」（改前） |
+|---|---|---|
+| 标题左缘 | **210px** | **84px**（少了一整块 32dp 图标位 + 16dp 间距） |
+| 字号 | bodyLarge（高 64） | bodySmall（高 49） |
+| 右侧值 | 灰色、与箭头同列 | 蓝色链接、宽度不够时折两行 |
+| 交互 | 点整行 | 只能点右侧那 5 个字的蓝字 |
+
+**改法**：换成同一个 `SettingsItem`（图标 `Icons.Outlined.FactCheck` + 蓝底块、标题「对齐抽查」、
+右值「抽查 10 组」/「第 x/y 组…」、箭头、**整行可点**），说明与抽查回执缩进到标题列
+（`start = 64.dp` = 32dp 图标 + 16dp 间距 + 16dp 行内边距），`bottom = 12.dp`。
+运行中（`audit.running`）整行点击不重复触发，右值显示进度。
+
+实机回执（模拟器 + mock NAS，深色/浅色各一次）：点整行 → `GET 206` 11 次、回执
+「已抽查 10 组：首尾抽样一致 0 组，1 组疑似不同（…），9 组拉不到内容（结论未知）」+
+「疑似不同：zz-a1.jpg@414（NAS 2 份 / 手机 1 份）」—— **交互与结果和改前一致，只改了外观**。
+
+#### 验证与产物
+
+- 模拟器 emulator-5554，**深色 + 浅色双主题**都过：设置页底部（版本号一行）、NAS 同步页
+  「历史积压」（整理清单一行 + 对齐抽查与整理清单图标/标题/右值/箭头四条竖线全齐）。
+  截图现场：`.shots/r649/`（被 gitignore，只留本机）。
+- GATE：**1283 通过 / 0 失败 / 8 skipped** + detekt 0 + lint 0 Error；dex 自研最高 **167**。
+- 护栏：新增 `SettingsRowValueLayoutTest`（2 条）—— ① 右值不许再出现 `Modifier.fillMaxWidth(0.42f)`、
+  必须有 `widthIn(max = 200.dp)`、不许回到两行；② 「对齐抽查」必须走 `SettingsItem`，
+  不许退回 `Detail("对齐抽查"`，说明必须缩进 64dp。（注释里复述旧写法不算违规，断言带 `Modifier.` 前缀。）
+- 顺带把 r648 未提交的 `JustifiedNoteText` 真修复一并提交（去掉无条件 `fillMaxWidth` + 单行回退普通
+  `Text`），它是 0.0e③ 的成果，和本轮同属「行内文字被挤」这一族。
+- **未验**：真机仍是 452，两条都只在模拟器目视。
 
 ### 1、本轮（r640-r641）刚修的两个浅色液态玻璃显色问题（用户连续报障）
 
@@ -82,6 +234,8 @@
 
 ### 4、待办队列（按优先级）
 
+0. **（r648 未收尾）手机侧内容取样恒失败** —— 对齐抽查只会在「NAS 多副本互不相同」时给出疑似不同，永远说不出「一致」。复现与三种对策见 **0.0e ④⑤**；修完删三处临时诊断日志、跑 GATE、抬 481 / 0.56.33 出货。
+0-b. **（r648 未收尾）工作区是脏的**：`JustifiedNoteText` 修复 + 两个新验证工具尚未 commit，也还没出货。
 1. **真机装 474**（`两清-r640-执行按钮边框显色-0.56.26.apk`）→ 验三项：移隔离按钮、浅色开关关闭态、执行按钮边框。
 2. **浅色玻璃同族组件排查**（见 §1 末「还有哪些组件可能中招」清单）——用户报一个修一个太慢，建议主动扫一遍。
 3. **白天 dex 大手术**（需整段专注，自动化 20 分钟轮**不启动**）：`TabulaApp 177`（1953 行 App 根）+ `DraggableAlbumsGridInternal 171`（509 行体/~250 处引用）。次选：`DrawModeCardStack 170`×2、`SettingsScreen 170`。
@@ -269,7 +423,17 @@ r612 实测：18 个 dex、**22913 个自研方法**，其中 **≥150 的有 34
 4. 改通知后必须**在真机下拉通知栏截图看**：`dumpsys notification` 只能证明「发了」，证明不了「长什么样」。
    看时注意通知栏顺序会变（第一条常是闹钟），点击验证前先截图确认 y 坐标，否则会点进别的 App。
 
-**F. 红线（沿用项目规矩）**
+**F. Compose 布局坑（r649 新增，两族）**
+1. **`fillMaxWidth(fraction)` 是「强制占百分比」，不是「最多占百分比」** —— r643 给设置行右值上
+   `fillMaxWidth(0.42f)` 想防折行，结果短值也吃满 42%、稍长的值明明整行还有空间却被折成两行，
+   用户连续两轮报「有空间却两行」。**要「最多占」用 `widthIn(max = …)` 或 `weight(…, fill = false)`**。
+2. **Row 里同构性靠「同一个构件」，不靠手调** —— 「对齐抽查」原来是裸 `Row` + `bodySmall`，
+   左边距 84px、同卡其它行 210px，用户一眼看出没对齐。凡是「标题 + 右侧值 + 图标」的行，
+   一律走 `SettingsItem`；说明文字缩进 `start = 64.dp`（32dp 图标 + 16dp 间距 + 16dp 行内边距）。
+3. 量「文字是不是折行了」别靠目视：`uiautomator dump` 取单个文本节点的 `bounds` 高度，
+   单行约 47–64px、两行约 100px（1080 宽 / 2.625 密度）。**一行 `>90` 就是折了。**
+
+**G. 红线（沿用项目规矩）**
 - NAS 凭据不入仓库/日志；真机照片不碰；模拟器绝不 `-wipe-data`；旧 APK 不删；**没实测不许写「已修复」**。
 - 每轮流程：GATE 全绿 → 抬版本 → `lq_ship.py` → 更新本文顶部一轮段 → 一次 commit → 清临时产物（`shots/`、临时改名脚本）。
 
@@ -278,8 +442,11 @@ r612 实测：18 个 dex、**22913 个自研方法**，其中 **≥150 的有 34
 1. `git pull`，并确保打开的是**同一个仓库目录**（会话按 cwd 登记上下文）。
 2. 读 `.workbuddy/skills/liangqing-dev/SKILL.md`（真规矩在那里）+ 本文本段。
 3. `python tools/lq_env.py check --device emulator-5554`（FATAL 应为 0）。
-4. `python tools/lq_dex_audit.py --min 150` 取 dex **方法级**基线，对照 §0.1-A 作业单开工（§0.1-B 里的是已收过的，别重复劳动）。
-5. 先做 0.4-P1（真机 + 手势验收），再谈继续压 dex。
+4. **先做 0.0e④ 的问题 B**（手机侧 `PhoneContentProbe` 取样恒失败，抽查的「一致」分支永远不命中）：
+   跑一次抽查后 `adb logcat -d -s LqPhoneProbe:*` 拿异常；三种结局（Security/FileNotFound / ESPIPE / 短读）的对策见 0.0e⑤。
+   定位后**删掉两处临时诊断日志**（`PhoneContentProbe` 的 `LqPhoneProbe`、`NasSyncViewModel` 的 `LqAudit`），再重跑 GATE → 抬版本 → 出货。
+5. `python tools/lq_dex_audit.py --min 150` 取 dex **方法级**基线（当前自研最高 167，红线 255，余量充足）。
+6. 真机（小米 13 / 23127PN0CC）已掉线，补装 **481** 后再做：设置页右值单行、对齐抽查对齐、r646 缩略图耗时、真数据抽查、父目录弱校验（0.0c/0.0d 挂账）。
 
 ---
 

@@ -29,6 +29,10 @@ test_photo.jpg
 tmp_probe/
 tmp_scan/
 
+# 本地 mock NAS 夹具（tools/lq_mock_align.py 生成，可随时重建，别入库）
+.lq-mock-nas/
+.lq-mock-nas-logs/
+
 # WorkBuddy 本机智能体数据（项目级 skill 注册、工作区记忆），不进仓库；
 # 可共享的开发 skill 在 .workbuddy/skills/liangqing-dev/，那份照常入库。
 # 官方项目级技能入口 .codebuddy/skills/liangqing-handoff/ 也要入库（随仓库共享给其他 agent）。

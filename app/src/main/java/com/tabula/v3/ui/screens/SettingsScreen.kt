@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -2525,8 +2526,7 @@ fun SettingsItem(
         Spacer(modifier = Modifier.width(16.dp))
         
         // r643（用户报障「同步设置行还是两行，标题被右值挤成两行」）：
-        // 标题**恒定一行**（放不下就省略号），右值限宽 42% 且最多两行 —— 右值再长也
-        // 挤不动标题，行高固定 = 最多两行。右对齐让短值仍贴着箭头，不被限宽推离边缘。
+        // 标题**恒定一行**（放不下就省略号），这样右值再长也挤不动它。
         Text(
             text = title,
             style = MaterialTheme.typography.bodyLarge.copy(
@@ -2538,14 +2538,21 @@ fun SettingsItem(
             modifier = Modifier.weight(1f)
         )
 
+        // r649（用户报障「很多标题后面的文字被弄成两行了，其实有空间，一行能搞定的」）：
+        // r643 给右值上了 fillMaxWidth(0.42f) —— 强制占 42% 宽、最多两行。副作用是短值也
+        // 吃满 42%，稍长一点的值（「NAS 多 46 · 手机多 5」「v0.56.32-liangqing」）明明整行
+        // 还有空间却被折成两行；「抽查 10 组」这种短词也被挤断。
+        // 现在按内容自适应：宽度随文字走、**恒定一行**，超过 200dp（≈15 个汉字）才省略号。
+        // 标题仍是 weight(1f) 吃剩余 + 单行省略，所以值再长也压不垮标题 —— 最坏是值自己省略，
+        // 不会再出现「有空间却折行」。
         Text(
             text = value,
             style = MaterialTheme.typography.bodyMedium,
             color = secondaryTextColor,
-            maxLines = 2,
+            maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.End,
-            modifier = Modifier.fillMaxWidth(0.42f)
+            modifier = Modifier.widthIn(max = 200.dp)
         )
         
         if (showArrow) {

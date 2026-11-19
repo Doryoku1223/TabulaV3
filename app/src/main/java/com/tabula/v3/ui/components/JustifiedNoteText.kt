@@ -51,7 +51,13 @@ fun JustifiedNoteText(
     val base = style.letterSpacing
     val baseSp = if (base.isSpecified && base.type == TextUnitType.Sp) base.value else 0f
 
-    BoxWithConstraints(modifier.fillMaxWidth()) {
+    // r648：外层**不能**无条件 fillMaxWidth。放进 Row 时（本页「对齐抽查 / 抽查 N 组」
+    // 「差异 N 项 / 匹配率」这类左右分列的行）它会吃满剩余宽度，把后面的短文本压成
+    // 一字一行、还被挤出卡片（模拟器实测 bounds 宽 126、高 301）。
+    // 去掉 fillMaxWidth 不影响两端对齐：BoxWithConstraints 的 maxWidth 仍是父级给的可用宽度，
+    // 多行分支自己会用 fillMaxWidth 铺满；单行分支（末行不拉伸 ⇒ 两端对齐本就是空操作）
+    // 回到 wrapContent，兄弟节点才有位置。
+    BoxWithConstraints(modifier) {
         val targetWidthPx = with(density) { maxWidth.toPx() }
         // r520：pxPerSp 从未读取（r308 收口后断行走 letterSpacing 实测而非字号换算）。
 
@@ -91,6 +97,18 @@ fun JustifiedNoteText(
                 lines = lineTexts.map { JustifySpacing.Line(it, 0f) },
                 spacings = spacings
             )
+        }
+
+        // 单行 = 末行，本来就不拉伸（用户拍板「末行不拉伸」）。这时按普通 Text 排，
+        // 宽度随文字走 —— 否则 Row 里的兄弟节点会被一个「看不见的满宽盒子」挤掉。
+        if (plan.lines.size == 1) {
+            Text(
+                text = text,
+                color = color,
+                style = style,
+                textAlign = TextAlign.Start
+            )
+            return@BoxWithConstraints
         }
 
         // 渲染时 baseSp 已在 plan 的 spacing 里叠加（findSpacingSp 以 baseSp 为底），

@@ -43,6 +43,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.CloudDone
+import androidx.compose.material.icons.outlined.FactCheck
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.runtime.LaunchedEffect
@@ -1757,27 +1758,30 @@ private fun BacklogSummary(
 
         // r647（用户拍板）：把「首尾抽样」接进对齐判断 —— 同名同大小也可能不是同一张。
         // 只提示，不删不移；数据源是本轮扫描的两侧快照 + 即时抽样。
+        // r649（用户报障「对齐抽查的 UI 没有和其他地方对齐」）：原来这里是裸 Row + bodySmall，
+        // 左边距 84px（其它行是 210px，差一整块图标位）、字号也比同卡其它行小一号，右侧
+        // 「抽查 10 组」还被挤成两行。改成与「整理清单」完全同构的 SettingsItem：
+        // 图标底块 + 标题 + 右值 + 箭头，整行可点；说明与回执缩进到标题列（64dp = 32 图标 + 16 间距）。
         if (backlog.block == null && backlog.alignedCount > 0) {
             val audit = vm.alignmentAudit
             Divider(LocalIsDarkTheme.current)
-            Column(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Detail("对齐抽查", textColor)
-                    Box(Modifier.weight(1f))
-                    if (audit.running) {
-                        Detail("第 ${audit.done}/${audit.total} 组…", secondaryTextColor)
-                    } else {
-                        Text(
-                            "抽查 ${minOf(10, backlog.alignedCount)} 组",
-                            color = LqColor.AccentBlue,
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null
-                            ) { vm.auditAlignedContent() }
-                        )
-                    }
-                }
+            SettingsItem(
+                icon = Icons.Outlined.FactCheck,
+                iconTint = LqColor.AccentBlue,
+                title = "对齐抽查",
+                value = if (audit.running) {
+                    "第 ${audit.done}/${audit.total} 组…"
+                } else {
+                    "抽查 ${minOf(10, backlog.alignedCount)} 组"
+                },
+                textColor = textColor,
+                secondaryTextColor = secondaryTextColor,
+                onClick = { if (!audit.running) vm.auditAlignedContent() }
+            )
+            Column(
+                Modifier.padding(start = 64.dp, end = 16.dp, bottom = 12.dp),
+                Arrangement.spacedBy(6.dp)
+            ) {
                 Detail(
                     "抽样取每侧首尾各 256 KB 算 SHA-256，只提示、不删不移；一份身份在 NAS 上多副本的优先查。",
                     secondaryTextColor
