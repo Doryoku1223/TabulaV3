@@ -2,7 +2,7 @@
 
 ## 🚨 换手第一屏（r676 快照 · 2026-11-21 更新 · **已出货 507，真机已装**）
 
-- **HEAD = `6b78d7c` = r676**（本文这次更新 commit 后工作区即干净，`git status --short` 无输出）。版本 **507 / 0.56.59-liangqing**（`app/build.gradle.kts:34` 实测）。**未 push**（用户没让推）。
+- **代码 HEAD = `6b78d7c` = r676**（其后只有本文档提交，工作区干净、`git status --short` 无输出）。版本 **507 / 0.56.59-liangqing**（`app/build.gradle.kts:34` 实测）。**未 push**（用户没让推）。
 - **最新包**：`两清-r676-搜索全量-牌堆对齐-通知修复-0.56.59.apk`（126,617,334 bytes，md5 `84f5c76df254e2eb6005d19807a8e32e` —— 本轮 `md5sum` 复量一致）。dex 18 个全量 `PASS (<255)`：最高 **189**（`androidx.compose.material3.TonalPalette`，出货时 `lq_ship.py` 测）。
 - **真机已装 507（2026-11-21 07:21，但未点 UI）**：出货时无线调试断开过一次（`adb connect 192.168.6.189:46533` 被拒 10061），本轮 `adb mdns services` 同时列出 `…(2)…33181` 与 `……46533`，mdns 自动握手后 `adb -s adb-e152f205-LjxeRr._adb-tls-connect._tcp install -r` **Success**（9s），`dumpsys package` 回读 `versionCode=507 / 0.56.59-liangqing / lastUpdateTime=2026-11-21 07:21:25`。**按规矩只装不点**：下面「真机待验」八项**一项都没目视**，等用户在场（或明确授权代点）再逐条过。
 - **模拟器落后两包**：`python tools/lq_env.py check --device emulator-5554` 实测仍是 **494 / 0.56.46**（Android 16、FATAL 0、ANR 0、theme LIGHT、当前在桌面）。要在设备上跑 UI 自动化，先把 507 装进模拟器 —— 造数据、点按钮都只能在模拟器做，别在真机上试。
