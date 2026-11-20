@@ -1,16 +1,32 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r661 快照 · 2026-11-20 · **已出货 492**）
+## 🚨 换手第一屏（r662 快照 · 2026-11-20 · **已出货 493**）
 
-- **HEAD = r661（`git log -1` 自取）**，已出货 **492 / 0.56.44-liangqing**。
-- **最新包**：`两清-r661-相册缩略图统一-设置直达图库回收站-0.56.44.apk`（492，126,404,302 bytes，md5 `cea7d2a2c4f709e48e08c7d099e3a87d`）。dex 18 个全量 `PASS (<255)`：库最高 `TonalPalette` 189，自研 `CollectionScreenKt` 167、`AlbumViewScreenKt` 164、`DeckScreenKt` 156、`RecycleBinScreenKt` 151。
-- **r661 改了什么（用户两项）**：
-  ① **相册缩略图真正统一**：新增 `ui/components/AlbumCoverThumb.kt`，图库瓦片 `DraggableAlbumsGrid.AlbumGridItem` 与统计页 `StatisticsScreen.AlbumStorageRow` **都改为调它**。上一版（r657）只是把统计行「照着图库瓦片调参数」，两套实现仍会各自漂移——圆角/底色/兜底图/加载参数四样都能不同；这次缺封面时统一退到图库那张占位图（统计行原来是蓝色文件夹图标），空相册在两个页面不再长得不一样。
-  ② **设置 →「照片库」/「回收站」可点跳转**：`SettingsActions` 新增 `onNavigateToGallery` / `onNavigateToRecycleBin`，两行 `showArrow = true`。图库不是独立 `AppScreen`——它是牌堆页的相册模式，回调走 `currentScreen = DECK; isAlbumMode = true`（与「NAS 同步」页的图库入口同一走法）；回收站直接 `AppScreen.RECYCLE_BIN`。
-- **GATE（r661）**：`testDebugUnitTest` + `:app:detekt` + `:app:lintDebug` 全部通过，`BUILD SUCCESSFUL in 9m 32s`（首次一次过，无需改 lint）。
-- **模拟器实测（492 已装，未 wipe）**：设置 →「照片库」→ 落到图库（手机图集 9 个图集，底部「图库」tab 生效）；设置 →「回收站」→ 落到回收站页（「18 项 · 约 7 MB」）；存储统计页滚到「相册占用详情」10 个相册行正常渲染（共用组件接进去那一处没崩），全程 `FATAL EXCEPTION` 计数 0。
-- **未验 / 注意**：①从设置跳进图库后按返回＝退出应用（`DECK` 是根页，和「NAS 同步 → 图库」入口同一行为，未改导航栈）；②缩略图只验了渲染不崩，**浅色主题下的观感没看**；③r660 那个「NAS 牌堆左上角是一串数字」仍未拿到用户的实际字符串。
+- **HEAD = r662（`git log -1` 自取）**，已出货 **493 / 0.56.45-liangqing**。
+- **最新包**：`两清-r662-NAS牌堆日期与查看器整屏-0.56.45.apk`（493，126,404,302 bytes，md5 `581347fe09a3ce4a1a6a15ac172dc138`）。dex 18 个全量 `PASS (<255)`：库最高 `TonalPalette` 189，自研 `CollectionScreenKt` 167、`AlbumViewScreenKt` 164、`DeckScreenKt` 156、`RecycleBinScreenKt` 151。
+- **r662 改了什么（用户两项报障，见 0.1）**：
+  ① **NAS 牌堆左上角日期「58297 Sep」**：`LocalImageRepository.millisOrNull` 把本就是**毫秒**的 `DATE_TAKEN` 无条件 ×1000（变成微秒级 ⇒ 5.8 万年），手机牌堆顶栏走 `dateModified` 没暴露，只有 NAS 统一牌堆 `DeckItem.timeMillis`（优先 dateTaken）中招。修=按量级归一（秒 ×1000 / 微秒 ÷1000，与 `GalleryGrouping.normalizeMillis` 同口径），带 4 条单测；
+  ② **从牌堆开大图顶部露出牌堆背景与控件**：r660 把 `NasDeckScreen` 塞进 `TopBar` 之下的 `weight(1f)` 槽，查看器 overlay 只能盖剩余高度。修=顶栏改为**槽位传入 NAS 页、画在页内唯一调用点**，整屏交给 NAS 页，overlay 在函数根层 ⇒ 连状态栏一起盖住。
+- **GATE（r662）**：`testDebugUnitTest` **1306 / 0 失败 / 0 错误 / 8 跳过**（XML 聚合 200 文件）+ `:app:detekt` 0 + `:app:lintDebug` **0 Error**（2I + 38W，全为既有；12 条 tomllib 版本检查随网络时有时无）+ `BUILD SUCCESSFUL in 10m 49s`（--rerun-tasks）。
+- **模拟器实测（493 已装，未 wipe）**：见 0.1 验收证据。
+- **未验 / 注意**：①「日期修复」在模拟器上无法用照片复现——全部种子图 `datetaken` 为 NULL（日期路径只走 dateModified），且 MediaStore 的 `datetaken` **不能**用 `content update` 注入（provider 静默 no-op）；证据=单元测试 4 条 + TopBar 渲染 3 条（喂毫秒出「2026 Nov」、喂烧坏的微秒值出「58802 Dec」）+ 用户真机截图「58297 Sep」与 ms×1000 完全吻合。**真机装 493 后请顺手看一眼 NAS 牌堆日期**；②模拟器 App 主题现在是**浅色**（本轮测浅色后恢复深色失败，如实记）；③图库首页图集计数一度显示 **507 个图集**（MediaStore 实际约 10 个桶），本轮未查因、与本次改动无关，下轮核实。
 - **设计图**：NAS 重复页顶部信息区三方案已出真机尺寸视觉稿（artifact「两清 · NAS 重复页顶部信息区 三方案视觉稿 + 相册缩略图统一」，5 张板：A/B/C + 统计页相册行 + 图库瓦片参照），选定 A/B/C 后按它改 `NasDuplicateGroupsScreen` 顶栏 + `DuplicateHeader`。
+
+### 0.1 r662（2026-11-20）—— 用户两项报障落地与验收证据
+
+**① 日期 = 「58297 Sep」**（r660 悬案，用户这次给了截图实锤）
+- 根因链：`MediaStore DATE_TAKEN` 官方毫秒 → `millisOrNull` ×1000 ⇒ `ImageFile.dateTaken` 是微秒 → `DeckItem.Local.timeMillis = dateTaken` → `TopBar.formatDateForTopBar(Date(ms), "yyyy MMM")`。
+- 证据：用户截图 `58297 Sep` ≈ 2026-04 的毫秒 ×1000 后按毫秒解释（`1777593600000×1000 → 58299 Sep 13` 同量级）——与 `AlbumViewScreen.kt:204` 旧注释「repo 层 millisOrNull 再 ×1000 会爆成 5 万年后（真机实测 58846-2-13）」同根。
+- 修：`normalizeTakenMillis(raw)`（≤0→null；<1971 按秒 ×1000；>2101 按微秒 ÷1000；其余原样），`millisOrNull` 改调它。
+- 测试：`MediaStoreTakenMillisTest` 4 条；`TopBarDateFormatTest` 3 条（毫秒→「2026 Nov」；烧坏值→「58802 Dec」；null→退回「1/62」）。
+
+**② 查看器露顶**
+- 根因：`DeckScreen` 的 `"nas"` 分支是 `Column { TopBar; NasDeckScreen(weight(1f)) }`，`SwipeableViewerOverlay` 在 `NasDeckScreen` 函数根层但父节点是 weight 槽 ⇒ 顶栏与状态栏永远在 viewer 之上（用户截图：顶部一条牌堆卡片 + 「58」+ 齿轮）。
+- 修：`NasDeckScreen` 新增 `topBar: @Composable () -> Unit` 槽位（画在页内 Column **唯一调用点**，空态共用），`DeckScreen` 改为 `NasDeckScreen(modifier = fillMaxSize, topBar = { TopBar(...) })`；状态栏/导航栏内边距挪进 NAS 页 Column，卡片区/底部提示补回 20dp 横边距。overlay 在 Column 之后的函数根层 ⇒ 整屏。
+- **踩坑（重要）**：第一版用 `movableContentOf` 满足 compose-rules `ContentSlotReused`，**真机崩** `IllegalStateException: … already has a parent`（AnimatedContent 过渡期新旧树同时组合，同一 LayoutNode 被挂两个父节点；07:04 logcat 实锤）。正解=单调用点结构，`NasDeckViewerHostingTest` 2 条源码守卫（顶栏槽位存在且 overlay 在卡片区之后；DeckScreen 不再有 weight 槽且把整屏交给 NAS 页、禁 `movableContentOf`）。
+- 模拟器验收：NAS 牌堆深色开图（0B 视频/黑图）顶条亮度 **3.7/255**、浅色再测 **1.6/255**（修复前该区域是整块可见的顶栏与卡片）；开→BACK→BACK 退 NAS 模式→重进→再开，全程 `already has a parent` 计数不增、0 FATAL；探针图（自建 `lq-probe-date.jpg`）已删（文件 + MediaStore 行均 No result found）。
+
+**其他观察（未查因，下轮）**：模拟器图库首页计数曾显示「507 个图集」（MediaStore 约 10 个桶），与 r662 改动无关联；模拟器冷启动 debug 包约 35–60s，太早发 uiautomator/输入会被系统判 ANR（日志 `failed to complete startup`），等 ≥60s 再操作。
 
 ### 0.0 接手须知（r661 起，先读这段）
 
@@ -26,7 +42,7 @@
 
 1. 先 `export MSYS_NO_PATHCONV=1`；改完跑 GATE 前先 `./gradlew --stop`。
 2. GATE：`./gradlew testDebugUnitTest :app:detekt :app:lintDebug > .shots/gate<r>.log 2>&1; echo EXIT=$?`。**全量约 9–10 分钟**，SYNC 默认 30s、上限 ~295s 等不到 —— 要么 `process_type: BACKGROUND`，要么像上面那样写日志再 grep（本轮第一次跑就是 SYNC 超时，Gradle 自己跑完了，日志还在）。
-3. 抬版本：`app/build.gradle.kts` 的 `versionCode` / `versionName`（当前 **492 / 0.56.44-liangqing**）。
+3. 抬版本：`app/build.gradle.kts` 的 `versionCode` / `versionName`（当前 **493 / 0.56.45-liangqing**）。
 4. `./gradlew assembleDebug`（约 1 分钟）→ `python tools/lq_ship.py --name "两清-r<编号>-<中文摘要>-<版本>.apk"`。脚本会 aapt2 读包**硬校验文件名里的版本**（不符直接拒），复制到根目录，18 dex 全量 dexdump 汇总（`PASS (<255)` 是硬红线，255 封顶），再清临时大文件。
 5. 出货行（包名 / bytes / md5 / dex）写进本文档顶部，再 commit。**未 push**（用户没让推）。
 
@@ -38,15 +54,32 @@
 - mock NAS 联调：`python tools/lq_mock_align.py prepare` → `node tools/mock-nas/disk_server.mjs .lq-mock-nas 8645`（**必须 `process_type: BACKGROUND` 起**，`&` 会被 SYNC 卡住）；探活 `curl -s -u lqtest:lqtest http://localhost:8645/`；用完 `netstat -ano | grep :8645` 取 LISTENING PID 再 `taskkill /F /PID`。
 - 模拟器噪声：种子里有 0 字节的 `TeslaCamBg/…/2026-09-01_11-53-00-front.mp4`，缩略图必黑，不是代码问题。
 - 进图库偶尔会弹「删除原位置的照片」（归档提醒），是既有行为，点「稍后处理」即可，别当新 bug。
+- **r662 模拟器坑**：①debug 包冷启动 35–60s，起 App 后 60s 内发 dump/输入会被系统判 ANR（`failed to complete startup`），等稳再动手；②MediaStore `datetaken` **不能**用 `content update` 注入（provider 静默 no-op，`run-as` 也只是权限报错）——想造日期场景只能换真机或改代码；③uiautomator dump 偶发 `null root`，改用 screencap 判态。
 
 **待办（按优先级）**
 
-1. **等用户回传**「NAS 牌堆左上角是一串数字」的截图/原文。r660 已把该位置改成与本机同一条路径（`TopBar.currentTimeMillis` ← 统一模型 `DeckItem.timeMillis` → `formatDateForTopBar`，`yyyy MMM`），但 mock 上一直是 `2026 Nov`，**真机未验**。
-2. **重复页顶部 UI 三方案等用户拍板**（A 两行顶栏+44dp 工具条，推荐；B 标题收成一张卡；C 类型筛选上移段控）。视觉稿：artifact「两清 · NAS 重复页顶部信息区 三方案视觉稿 + 相册缩略图统一」（5 张 390×844 板：A/B/C + 统计页相册行 + 图库瓦片参照）。定了改 `ui/NasDuplicateGroupsScreen.kt` 顶栏 + 它的 `DuplicateHeader`。
-3. r646 三项旧账仍未验：缩略图耗时、真数据对齐抽查、父目录弱校验。
-4. 如果用户要求「从设置跳进图库后按返回应回设置」：现在 `currentScreen = DECK` 且 `DECK.parent == null`，返回＝退出应用（与「NAS 同步 → 图库」入口同一行为）。要改就给这次跳转记一个来源标记，在 `DeckScreen` 里拦 `BackHandler`。
+1. **~~等用户回传「NAS 牌堆左上角是一串数字」~~ ✅ r662**：截图已到（`58297 Sep`），根因=`millisOrNull` 对 DATE_TAKEN 重复 ×1000，已修+单测（见 0.1）。**剩真机装 493 后目视一次**（NAS 牌堆日期应为正常「yyyy MMM」）。
+2. **图集计数异常（0.1 观察项）**：模拟器图库首页一度显示「507 个图集」（MediaStore 约 10 桶），未查因；先复现、再看是不是 r258 僵尸图集类的老问题，别盲目清数据。
+3. **重复页顶部 UI 三方案等用户拍板**（A 两行顶栏+44dp 工具条，推荐；B 标题收成一张卡；C 类型筛选上移段控）。视觉稿：artifact「两清 · NAS 重复页顶部信息区 三方案视觉稿 + 相册缩略图统一」（5 张 390×844 板：A/B/C + 统计页相册行 + 图库瓦片参照）。定了改 `ui/NasDuplicateGroupsScreen.kt` 顶栏 + 它的 `DuplicateHeader`。
+4. r646 三项旧账仍未验：缩略图耗时、真数据对齐抽查、父目录弱校验。
+5. 如果用户要求「从设置跳进图库后按返回应回设置」：现在 `currentScreen = DECK` 且 `DECK.parent == null`，返回＝退出应用（与「NAS 同步 → 图库」入口同一行为）。要改就给这次跳转记一个来源标记，在 `DeckScreen` 里拦 `BackHandler`。
 
-**本轮（r661）动过的文件**
+**本轮（r662）动过的文件**
+
+- `data/repository/LocalImageRepository.kt`：`millisOrNull` 改为 `normalizeTakenMillis`（秒/毫秒/微秒按量级归一；≤0→null）。
+- `ui/screens/NasDeckScreen.kt`：新增 `topBar` 槽位（页内唯一调用点，空态共用）；状态栏/导航栏内边距挪进来，卡片区与底部提示补回 20dp 横边距；删掉空态早退分支。
+- `ui/screens/DeckScreen.kt`：`"nas"` 分支从 `Column{TopBar; NasDeckScreen(weight)}` 改为 `NasDeckScreen(fillMaxSize, topBar = { TopBar(...) })`。
+- 新增测试：`MediaStoreTakenMillisTest`（4）、`TopBarDateFormatTest`（3）、`NasDeckViewerHostingTest`（2，源码守卫）。
+- `app/build.gradle.kts`：493 / 0.56.45-liangqing。
+
+**未验清单（493 这一包）**
+
+- 真机逐项验收 —— 493 只装过模拟器；NAS 牌堆日期（有 DATE_TAKEN 的真机照片）需真机确认。
+- 浅色主题：查看器整屏已验（1.6/255），但只在 0B 视频卡上；浅色卡片/组头观感未逐页看。
+- 混合态牌堆：NAS 段上滑、跨来源查看器翻页、查看器打开时切换器收起（r658/r659 遗留，至今只有代码路径）。
+- 图集计数 507 异常（见待办 2）。
+
+**上一轮（r661）动过的文件**
 
 - 新增 `app/src/main/java/com/tabula/v3/ui/components/AlbumCoverThumb.kt`：全 App 唯一的相册封面实现（20dp 圆角 / `LqColor.card` 底 / 取图失败或没有封面 → 同一张 `R.drawable.logo` 占位图 / 取图参数一份）。
 - `ui/components/DraggableAlbumsGrid.kt`：`AlbumGridItem` 改调共用组件，顺手删掉不再需要的 `AsyncImage` / `ImageRequest` / `ContentScale` / `R` 导入。
@@ -55,7 +88,7 @@
 - `ui/screens/SettingsScreen.kt`：「照片库」「回收站」两行 `showArrow = true` + 轻震动 + 回调。
 - `MainActivity.kt`：设置页 actions 接线（图库 = `currentScreen = DECK; isAlbumMode = true`；回收站 = `AppScreen.RECYCLE_BIN`）。
 
-**未验清单（492 这一包）**
+**未验清单（492 那一包，历史留档）**
 
 - 浅色主题下共用缩略图的观感（只验了深色下渲染不崩）。
 - 真机逐项验收 —— 492 只装过模拟器。

@@ -11,11 +11,23 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * `DATE_TAKEN` 可空且单位是秒。截图与转存文件常为 NULL，返回 null 让卡片退回用 `DATE_MODIFIED`。
+ * `DATE_TAKEN` 官方是**毫秒**（2026-11-20 用户报障「NAS 牌堆左上角显示 58297 Sep」的根因：
+ * 这里曾无条件 ×1000 当成秒，2026 年的时间戳暴涨到微秒级）。历史数据与个别机型也会存成
+ * 秒或微秒，按量级归一 —— 与 `GalleryGrouping.normalizeMillis` 同一口径。
+ * 截图与转存文件常为 NULL，返回 null 让卡片退回用 `DATE_MODIFIED`。
  * 列不在本次投影里时 getColumnIndex 给 -1，同样返回 null，所以调用方不必各自判分支。
  */
+internal fun normalizeTakenMillis(raw: Long?): Long? {
+    if (raw == null || raw <= 0L) return null
+    return when {
+        raw < 31_536_000_000L -> raw * 1000        // 秒 → 毫秒（1971 之前）
+        raw > 4_134_912_000_000L -> raw / 1000     // 微秒 → 毫秒（2101 之后）
+        else -> raw
+    }
+}
+
 private fun Cursor.millisOrNull(column: Int): Long? =
-    if (column < 0 || isNull(column)) null else getLong(column) * 1000
+    if (column < 0 || isNull(column)) null else normalizeTakenMillis(getLong(column))
 
 /**
  * 本地图片仓库

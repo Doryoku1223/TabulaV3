@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -70,7 +71,7 @@ private val BOTTOM_TOGGLE_CLEARANCE = 92.dp
  * 仍然只有 NAS 侧独有的两件事：来源角标（写清这一下动的是哪一侧）与按需 Range 拉缩略图/EXIF。
  */
 @Composable
-// r519（ComposeModifierReused 审查）：modifier 挂在两个**互斥分支**——空态 Box（return
+// r519（ComposeModifierReused 审查）：modifier 挂在两个**互斥分支**——空态 Column（return
 // 提前退出）与主体 Column，同帧只挂一个节点，非 r479「同帧双挂」崩溃模式。
 // 静态分析看不出 return 互斥，显式抑制并留证。
 @Suppress("ComposeModifierReused")
@@ -85,12 +86,15 @@ fun NasDeckScreen(
     vm: NasSyncViewModel,
     onIndexChange: (Int) -> Unit,
     onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
     /**
      * r660（用户报障：「还是新进去了一个新的牌堆页面，右上角还有关闭按钮」）：
-     * 本页不再画自己的顶栏 —— 顶栏由外层用**本机那个 `TopBar`** 画（同一组图标按钮、
-     * 同一个日期字号与偏移），这里只吃剩下的高度。`fillMaxSize()` 落在传进来的槽位内。
+     * 顶栏由外层用**本机那个 `TopBar`** 画（同一组图标按钮、同一个日期字号与偏移）。
+     * r662（用户报障：「从牌堆打开大图，顶部露出牌堆背景与控件」）：顶栏改为**槽位画在本页内部** ——
+     * 查看器 overlay 在函数根层，只有顶栏在本页里才有机会被它整屏盖住（以前顶栏在外层，
+     * overlay 被塞进 weight(1f) 槽，顶栏与状态栏永远露在查看器上面）。
      */
-    modifier: Modifier = Modifier,
+    topBar: @Composable () -> Unit = {},
     /** r651：与手机牌堆共用的「卡片显示地点」开关（设置里那一枚）。 */
     showCardLocation: Boolean = false,
     /**
@@ -108,19 +112,13 @@ fun NasDeckScreen(
     val scope = rememberCoroutineScope()
 
     // r651：系统返回 = 退出整理（与手机牌堆同一个习惯），不再只能点右上角的 ✕。
-    // 放在提前 return 之前，保证组合结构稳定。
     BackHandler { onDismiss() }
 
-    if (items.isEmpty()) {
-        Box(modifier.fillMaxSize().background(backgroundColor), contentAlignment = Alignment.Center) {
-            Text("没有要整理的 NAS 条目。", color = secondary, fontSize = LqFont.Body)
-        }
-        return
-    }
-
     // 索引来自外层（DeckLocalState），越界时退回最后一张，绝不让牌堆拿到空当前项。
-    val safeIndex = index.coerceIn(0, items.lastIndex)
-    val current = items[safeIndex]
+    // r662：空态不再单开分支 —— 顶栏槽位只允许一个调用点（两分支复用同一槽位会在
+    // AnimatedContent 过渡期把同一 LayoutNode 挂到两个父节点，实测崩「already has a parent」）。
+    val safeIndex = index.coerceIn(0, items.lastIndex.coerceAtLeast(0))
+    val current = items.getOrNull(safeIndex)
 
     // 回执不跟着 current.key 重置：在查看器里上滑处置后卡片已经翻到下一张，回执还得留着让人看见。
     var message by remember { mutableStateOf<String?>(null) }
@@ -149,7 +147,7 @@ fun NasDeckScreen(
     // 元数据：本机与 NAS 共用 `DeckMetaText` 的时间/大小格式化，地名只在开关打开时补上。
     val metadataForNas: (DeckItem.Nas) -> Pair<String?, String?> = { nas ->
         val base = DeckMetaText.linesFor(nas.media)
-        if (nas.key == current.key && !place.isNullOrBlank()) {
+        if (nas.key == current?.key && !place.isNullOrBlank()) {
             com.tabula.v3.ui.util.CardMetadata.line1(base.first.orEmpty(), place) to base.second
         } else {
             base
@@ -167,96 +165,106 @@ fun NasDeckScreen(
         modifier
             .fillMaxSize()
             .then(lqScreenBackground(com.tabula.v3.ui.theme.LocalIsDarkTheme.current, backgroundColor))
+            .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(horizontal = 20.dp)
     ) {
-        // r660：顶栏不在这里画了 —— 由外层 `DeckScreen` 用本机同一个 `TopBar` 画在本页之上，
-        // 于是左上角的索引/日期、右上角那组 44dp 图标按钮、以及「没有 ✕」都与手机牌堆逐像素同款。
+        // r662：顶栏画在本页 Column 内（外层以槽位传入）—— 查看器 overlay 在函数根层，
+        // 才能整屏盖住顶栏与状态栏。**唯一调用点**，空态共用同一个顶栏。
+        topBar()
 
-        // 卡片区：与本机牌堆同一个 SwipeableCardStack（手势/动画/几何/查看器全部共用）。
-        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-            SwipeableCardStack(
-                items = deckItems,
-                currentIndex = safeIndex,
-                // 牌堆会在最后一张时报告 size（本机那张是「批次完成页」的信号）；
-                // NAS 清单是静态的，越界没有下一屏，夹回最后一张。
-                onIndexChange = { next -> onIndexChange(next.coerceIn(0, items.lastIndex)) },
-                // 上滑处置：语义仍由 ViewModel 按 `DeckSource` 分派（隔离区那条是放回）。
-                onRemove = { item ->
-                    // r659：同一张牌堆里两种来源各走各的上滑语义，不混：
-                    // 手机那张 = 移入回收站（与本机牌堆同一条 remove 路径）；NAS 那张 = 进隔离区 / 放回。
-                    when (item) {
-                        is DeckItem.Local -> onRemoveLocal(item.image)
-                        is DeckItem.Nas -> {
-                            // 先翻页再异步处置：与本机牌堆的观感一致，卡片不会在动画后原地重现。
-                            if (safeIndex < items.lastIndex) onIndexChange(safeIndex + 1)
-                            busy = true
-                            message = null
-                            scope.launch {
-                                val result = vm.disposeFromDeck(item.media)
-                                busy = false
-                                message = result
+        if (items.isEmpty()) {
+            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                Text("没有要整理的 NAS 条目。", color = secondary, fontSize = LqFont.Body)
+            }
+        } else {
+            // 卡片区：与本机牌堆同一个 SwipeableCardStack（手势/动画/几何/查看器全部共用）。
+            Box(
+                Modifier.fillMaxWidth().weight(1f).padding(horizontal = 20.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                SwipeableCardStack(
+                    items = deckItems,
+                    currentIndex = safeIndex,
+                    // 牌堆会在最后一张时报告 size（本机那张是「批次完成页」的信号）；
+                    // NAS 清单是静态的，越界没有下一屏，夹回最后一张。
+                    onIndexChange = { next -> onIndexChange(next.coerceIn(0, items.lastIndex)) },
+                    // 上滑处置：语义仍由 ViewModel 按 `DeckSource` 分派（隔离区那条是放回）。
+                    onRemove = { item ->
+                        // r659：同一张牌堆里两种来源各走各的上滑语义，不混：
+                        // 手机那张 = 移入回收站（与本机牌堆同一条 remove 路径）；NAS 那张 = 进隔离区 / 放回。
+                        when (item) {
+                            is DeckItem.Local -> onRemoveLocal(item.image)
+                            is DeckItem.Nas -> {
+                                // 先翻页再异步处置：与本机牌堆的观感一致，卡片不会在动画后原地重现。
+                                if (safeIndex < items.lastIndex) onIndexChange(safeIndex + 1)
+                                busy = true
+                                message = null
+                                scope.launch {
+                                    val result = vm.disposeFromDeck(item.media)
+                                    busy = false
+                                    message = result
+                                }
                             }
                         }
-                    }
-                },
-                onCardClick = { _, rect -> viewing = rect },
-                // NAS 卡一直显示时间/名称/大小（与本机开「卡片元数据」时同一排版）。
-                showCardMetadata = true,
-                showCardLocation = showCardLocation,
-                // 手感的量都与本机同源：固定 3:4 卡、切牌样式、上滑=处置。
-                cardAspectRatio = 3f / 4f,
-                isAdaptiveCardStyle = false,
-                swipeStyle = SwipeStyle.SHUFFLE,
-                // 下滑 = 保留并前进（NAS 侧没有图集归类），与本页既有行为一致。
-                enableDownSwipeClassify = false,
-                onDownSwipeTrigger = {
-                    if (safeIndex < items.lastIndex) onIndexChange(safeIndex + 1)
-                },
-                albums = emptyList(),
-                trashButtonBounds = Rect.Zero,
-                genieController = genieController,
-                nasUrlFor = { path -> vm.urlFor(path) },
-                nasAuthHeader = { vm.authHeader() },
-                nasMetadataFor = metadataForNas
-            )
-        }
+                    },
+                    onCardClick = { _, rect -> viewing = rect },
+                    // NAS 卡一直显示时间/名称/大小（与本机开「卡片元数据」时同一排版）。
+                    showCardMetadata = true,
+                    showCardLocation = showCardLocation,
+                    // 手感的量都与本机同源：固定 3:4 卡、切牌样式、上滑=处置。
+                    cardAspectRatio = 3f / 4f,
+                    isAdaptiveCardStyle = false,
+                    swipeStyle = SwipeStyle.SHUFFLE,
+                    // 下滑 = 保留并前进（NAS 侧没有图集归类），与本页既有行为一致。
+                    enableDownSwipeClassify = false,
+                    onDownSwipeTrigger = {
+                        if (safeIndex < items.lastIndex) onIndexChange(safeIndex + 1)
+                    },
+                    albums = emptyList(),
+                    trashButtonBounds = Rect.Zero,
+                    genieController = genieController,
+                    nasUrlFor = { path -> vm.urlFor(path) },
+                    nasAuthHeader = { vm.authHeader() },
+                    nasMetadataFor = metadataForNas
+                )
+            }
 
-        // 底部：处置提示与结果。
-        // r641b（用户报障③）：查看器背景是 95% 黑（baseAlpha=progress*0.95，入场动画用）——
-        // 底部亮色提示（金色回执/白字）会透过 5% 与查看器自己的详情胶囊视觉重叠（用户实锤）。
-        // 查看器打开时整块隐藏；其他页面底部是图片网格没有这个问题，全局查看器背景不动。
-        if (viewing == null) Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(top = 12.dp, bottom = BOTTOM_TOGGLE_CLEARANCE),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Text(
-                "${(items.size - safeIndex - 1).coerceAtLeast(0)} 张待整理",
-                color = textColor.copy(alpha = 0.5f),
-                fontSize = LqFont.Caption,
-                fontWeight = FontWeight.Medium,
-                letterSpacing = 2.sp
-            )
-            message?.let {
-                Text(it, color = com.tabula.v3.ui.theme.TabulaColors.EyeGold, fontSize = LqFont.Caption, fontWeight = FontWeight.Medium)
-            }
-            if (busy) {
-                Text("正在处理…", color = secondary, fontSize = LqFont.Caption)
-            }
-            if (safeIndex >= items.lastIndex) {
-                Button(
-                    onClick = onDismiss,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = com.tabula.v3.ui.theme.TabulaColors.EyeGold,
-                        contentColor = com.tabula.v3.ui.theme.TabulaColors.CatBlack
-                    ),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.padding(top = 4.dp)
-                ) {
-                    Text("完成", fontWeight = FontWeight.Bold, fontSize = LqFont.Caption)
+            // 底部：处置提示与结果。
+            // r641b（用户报障③）：查看器背景是 95% 黑（baseAlpha=progress*0.95，入场动画用）——
+            // 底部亮色提示（金色回执/白字）会透过 5% 与查看器自己的详情胶囊视觉重叠（用户实锤）。
+            // 查看器打开时整块隐藏；其他页面底部是图片网格没有这个问题，全局查看器背景不动。
+            if (viewing == null) Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = BOTTOM_TOGGLE_CLEARANCE),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    "${(items.size - safeIndex - 1).coerceAtLeast(0)} 张待整理",
+                    color = textColor.copy(alpha = 0.5f),
+                    fontSize = LqFont.Caption,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = 2.sp
+                )
+                message?.let {
+                    Text(it, color = com.tabula.v3.ui.theme.TabulaColors.EyeGold, fontSize = LqFont.Caption, fontWeight = FontWeight.Medium)
+                }
+                if (busy) {
+                    Text("正在处理…", color = secondary, fontSize = LqFont.Caption)
+                }
+                if (safeIndex >= items.lastIndex) {
+                    Button(
+                        onClick = onDismiss,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = com.tabula.v3.ui.theme.TabulaColors.EyeGold,
+                            contentColor = com.tabula.v3.ui.theme.TabulaColors.CatBlack
+                        ),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.padding(top = 4.dp)
+                    ) {
+                        Text("完成", fontWeight = FontWeight.Bold, fontSize = LqFont.Caption)
+                    }
                 }
             }
         }

@@ -1165,59 +1165,57 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                     // NAS 整理原来是**另一个页面**——自带一套顶栏（三枚按钮 + ✕），与手机牌堆不是同一张壳。
                     // 现在顶栏直接用本机那个 `TopBar`：同组 44dp 图标按钮、同一个日期字号与左右偏移，
                     // 退出靠系统返回 / 「选择图集」回整理范围 / 最后一张的「完成」，和手机页一致，没有 ✕。
+                    // r662（用户报障：「从牌堆打开大图，顶部露出牌堆背景与控件」）：顶栏改为以槽位
+                    // 交给 NAS 页画**在其内部**，整屏交给 NAS 页 —— 查看器 overlay 在 NAS 页根层，
+                    // 只有这样才能把顶栏与状态栏一起盖住（原来顶栏在外层 Column，overlay 只剩 weight 槽）。
                     val nasCurrentMillis = local.nasDeckItems.getOrNull(local.nasDeckIndex)?.timeMillis
-                    Column(
-                        Modifier
-                            .fillMaxSize()
-                            .statusBarsPadding()
-                            .navigationBarsPadding()
-                    ) {
-                        TopBar(
-                            currentIndex = local.nasDeckIndex.coerceIn(0, local.nasDeckItems.lastIndex.coerceAtLeast(0)),
-                            totalCount = local.nasDeckItems.size,
-                            // NAS 卡片没有 ImageFile：日期取自统一模型的 timeMillis，
-                            // 与本机那张的 dateModified 走同一个格式化函数。
-                            currentTimeMillis = nasCurrentMillis,
-                            displayMode = p.topBarDisplayMode,
-                            // 那枚回收站图标在 NAS 模式下就是这个牌堆上滑的去处（隔离区）。
-                            onTrashClick = p.onNavigateToQuarantine,
-                            onSettingsClick = p.onNavigateToSettings,
-                            // 「选择图集」= 回整理范围（换范围 / 退出 NAS 模式的入口，与手机流程同一个）。
-                            onAlbumCleanupClick = {
-                                latestRefreshAlbumCleanupInfos()
-                                local.showAlbumCleanupSheet = true
-                            },
-                            onDuplicateCleanupClick = p.onNavigateToDuplicateList
-                        )
-                        com.liangqing.photos.ui.NasDeckScreen(
-                            items = local.nasDeckItems,
-                            index = local.nasDeckIndex,
-                            vm = nasViewModel,
-                            onIndexChange = { local.nasDeckIndex = it },
-                            onDismiss = {
-                                local.isNasCleanupMode = false
-                                local.nasDeckItems = emptyList()
-                                local.nasDeckIndex = 0
-                                local.nasViewerOpen = false
-                                // 回到「整理范围」，让用户能看到刷新后的清单数量。
-                                local.showAlbumCleanupSheet = true
-                            },
-                            modifier = Modifier.weight(1f),
-                            // r658：NAS 查看器开着时把底部「卡片/图库」切换器收起来（否则它盖住详情胶囊）。
-                            onViewerVisibilityChange = { open -> local.nasViewerOpen = open },
-                            // r659：牌堆里手机那张的上滑走本机同一条路（移进回收站 + 可撤销）。
-                            // 同时把它从这张统一牌堆的会话列表里拿掉 —— 否则卡片会原地留着（列表是快照）。
-                            onRemoveLocal = { image ->
-                                removeFromViewer(image)
-                                local.nasDeckItems = local.nasDeckItems.filterNot { it.key == image.key }
-                                if (local.nasDeckIndex > local.nasDeckItems.lastIndex) {
-                                    local.nasDeckIndex = local.nasDeckItems.lastIndex.coerceAtLeast(0)
-                                }
-                            },
-                            // r651：卡片地点与手机牌堆共用同一个开关 —— 关掉两页一起不显示、也不发 Geocoder。
-                            showCardLocation = p.displayArgs.showCardLocation
-                        )
-                    }
+                    com.liangqing.photos.ui.NasDeckScreen(
+                        items = local.nasDeckItems,
+                        index = local.nasDeckIndex,
+                        vm = nasViewModel,
+                        onIndexChange = { local.nasDeckIndex = it },
+                        onDismiss = {
+                            local.isNasCleanupMode = false
+                            local.nasDeckItems = emptyList()
+                            local.nasDeckIndex = 0
+                            local.nasViewerOpen = false
+                            // 回到「整理范围」，让用户能看到刷新后的清单数量。
+                            local.showAlbumCleanupSheet = true
+                        },
+                        topBar = {
+                            TopBar(
+                                currentIndex = local.nasDeckIndex.coerceIn(0, local.nasDeckItems.lastIndex.coerceAtLeast(0)),
+                                totalCount = local.nasDeckItems.size,
+                                // NAS 卡片没有 ImageFile：日期取自统一模型的 timeMillis，
+                                // 与本机那张的 dateModified 走同一个格式化函数。
+                                currentTimeMillis = nasCurrentMillis,
+                                displayMode = p.topBarDisplayMode,
+                                // 那枚回收站图标在 NAS 模式下就是这个牌堆上滑的去处（隔离区）。
+                                onTrashClick = p.onNavigateToQuarantine,
+                                onSettingsClick = p.onNavigateToSettings,
+                                // 「选择图集」= 回整理范围（换范围 / 退出 NAS 模式的入口，与手机流程同一个）。
+                                onAlbumCleanupClick = {
+                                    latestRefreshAlbumCleanupInfos()
+                                    local.showAlbumCleanupSheet = true
+                                },
+                                onDuplicateCleanupClick = p.onNavigateToDuplicateList
+                            )
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                        // r658：NAS 查看器开着时把底部「卡片/图库」切换器收起来（否则它盖住详情胶囊）。
+                        onViewerVisibilityChange = { open -> local.nasViewerOpen = open },
+                        // r659：牌堆里手机那张的上滑走本机同一条路（移进回收站 + 可撤销）。
+                        // 同时把它从这张统一牌堆的会话列表里拿掉 —— 否则卡片会原地留着（列表是快照）。
+                        onRemoveLocal = { image ->
+                            removeFromViewer(image)
+                            local.nasDeckItems = local.nasDeckItems.filterNot { it.key == image.key }
+                            if (local.nasDeckIndex > local.nasDeckItems.lastIndex) {
+                                local.nasDeckIndex = local.nasDeckItems.lastIndex.coerceAtLeast(0)
+                            }
+                        },
+                        // r651：卡片地点与手机牌堆共用同一个开关 —— 关掉两页一起不显示、也不发 Geocoder。
+                        showCardLocation = p.displayArgs.showCardLocation
+                    )
                 }
                 else -> {
                     // 浏览模式
