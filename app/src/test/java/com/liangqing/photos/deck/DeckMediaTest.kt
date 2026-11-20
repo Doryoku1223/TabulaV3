@@ -80,9 +80,10 @@ class DeckMediaTest {
         assertEquals(DisposalAction.TRASH_PHONE, DeckDisposal.actionFor(DeckSource.LOCAL))
     }
 
+    // r666（用户拍板）：隔离区条目下滑 = 放回原位。
     @Test
-    fun keepLabelOnQuarantineSaysStayPut() {
-        assertEquals("留在隔离区", DeckDisposal.keepLabelFor(DeckSource.QUARANTINE))
+    fun keepLabelOnQuarantineSaysRestore() {
+        assertEquals("放回原位", DeckDisposal.keepLabelFor(DeckSource.QUARANTINE))
         assertEquals("保留", DeckDisposal.keepLabelFor(DeckSource.NAS_ONLY))
     }
 

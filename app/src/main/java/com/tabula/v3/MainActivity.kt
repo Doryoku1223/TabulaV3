@@ -1310,7 +1310,9 @@ fun TabulaApp(
                 featureScan = featureScan,
                 featureVersion = featureVersion,
                 onScanFeatures = { scanMediaFeatures() },
-                videosBlockedByPermission = !canReadVideos
+                videosBlockedByPermission = !canReadVideos,
+                // r666：NAS 牌堆与手机牌堆共用「保留过的照片不再出现」名单（设置页可重置）。
+                seenKeysProvider = { preferences.getSeenKeys() }
             ),
             // 刷新按钮回调（系统相册集成后，不需要同步，只需刷新）
                         // 卡片显示 / 手势 / 标签（打包成对象，理由见 DeckDisplayArgs）

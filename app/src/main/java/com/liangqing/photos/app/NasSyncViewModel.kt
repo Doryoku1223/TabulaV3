@@ -1639,6 +1639,45 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         return failure
     }
 
+    /** r666（用户拍板）：隔离区条目**下滑 = 放回原位**（上滑才是彻底删除）。 */
+    suspend fun restoreFromDeckQuarantine(item: com.liangqing.photos.deck.DeckMedia): DeckDisposeOutcome =
+        withContext(Dispatchers.IO) {
+            val restorePath = item.restorePath
+                ?: return@withContext DeckDisposeOutcome(ok = false, message = "这一项不知道原路径，无法放回。")
+            val photosRoot = preferences.configuredPhotosRoot()
+                ?: return@withContext DeckDisposeOutcome(ok = false, message = "NAS 连接没配好，无法放回。")
+            val client = WebDavNasClient(
+                WebDavConfig(preferences.endpoint, preferences.username, preferences.password)
+            )
+            try {
+                val quarantineRoot = preferences.configuredQuarantineRoot()
+                    ?: photosRoot.child(NasPreferences.LEGACY_QUARANTINE_DIR_NAME)
+                val repository = com.liangqing.photos.nas.QuarantineRepository(client, photosRoot, quarantineRoot)
+                val quarantined = com.liangqing.photos.nas.QuarantinedItem(
+                    path = NasPath.of(item.primaryNasPath ?: return@withContext DeckDisposeOutcome(false, "这一项没有隔离区路径。")),
+                    originalPath = NasPath.of(restorePath),
+                    month = "",
+                    displayName = item.displayName,
+                    sizeBytes = item.sizeBytes,
+                    lastModifiedMillis = item.timeMillis
+                )
+                when (val outcome = repository.restore(quarantined)) {
+                    com.liangqing.photos.nas.NasOutcome.Success -> {
+                        QuarantineListCache.invalidate()
+                        quarantineCount = (quarantineCount - 1).coerceAtLeast(0)
+                        preferences.quarantineCount = quarantineCount
+                        DeckDisposeOutcome(ok = true, message = "已放回原位。")
+                    }
+                    is com.liangqing.photos.nas.NasOutcome.Failed ->
+                        DeckDisposeOutcome(ok = false, message = "放回失败：${outcome.lastError}（已放回牌堆，可重试）。")
+                }
+            } catch (e: Exception) {
+                DeckDisposeOutcome(ok = false, message = "放回失败：${e.message ?: e.javaClass.simpleName}")
+            } finally {
+                runCatching { client.close() }
+            }
+        }
+
     suspend fun disposeFromDeck(item: com.liangqing.photos.deck.DeckMedia): DeckDisposeOutcome =
         withContext(Dispatchers.IO) {
             when (com.liangqing.photos.deck.DeckDisposal.actionFor(item.source)) {

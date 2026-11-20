@@ -1189,7 +1189,18 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                         items = local.nasDeckItems,
                         index = local.nasDeckIndex,
                         vm = nasViewModel,
-                        onIndexChange = { local.nasDeckIndex = it },
+                        onIndexChange = { next ->
+                            // r666（用户：「左滑过的内容下次还会重复出现」）：与手机牌堆同一口径 ——
+                            // 前进（下滑保留/横滑）即记 seen，下次进牌堆不再出现；隔离区不记
+                            // （它必须留到被放回或删除）。
+                            val prev = local.nasDeckItems.getOrNull(local.nasDeckIndex)
+                            if (next > local.nasDeckIndex && prev is com.liangqing.photos.deck.DeckItem.Nas &&
+                                prev.media.source != com.liangqing.photos.deck.DeckSource.QUARANTINE
+                            ) {
+                                p.onKeep(prev.key)
+                            }
+                            local.nasDeckIndex = next
+                        },
                         onDismiss = {
                             local.isNasCleanupMode = false
                             local.nasDeckItems = emptyList()
@@ -2055,16 +2066,10 @@ private fun DeckScreenContent(p: DeckScreenParams) {
             nasAuthHeader = nasViewModel::authHeader,
             selectedNasKinds = local.selectedNasKinds,
             onToggleNasKind = { kind ->
-                // 隔离区与另外三类互斥：隔离区是"送回去"，另外三类是"弄走"，同一手势做相反的事会搞混。
-                local.selectedNasKinds = when {
-                    kind == com.liangqing.photos.deck.DeckListKind.QUARANTINE ->
-                        if (kind in local.selectedNasKinds) emptySet() else setOf(kind)
-                    kind in local.selectedNasKinds ->
-                        local.selectedNasKinds - kind
-                    else ->
-                        (local.selectedNasKinds - com.liangqing.photos.deck.DeckListKind.QUARANTINE) + kind
-                }
-            },
+                // r666（用户：「多选一起整理有风险」）：NAS 清单改**单选** —— 一次只整理一类，
+                    // 再点同一条 = 取消选择。四类处置语义不同，混在一起容易动错。
+                    local.selectedNasKinds = if (kind in local.selectedNasKinds) emptySet() else setOf(kind)
+                },
             onStartNasCleanup = {
                 // 先把清单摊成牌堆条目，再进整理模式。加载在本机批次之后（先手机后 NAS）。
                 scope.launch {
@@ -2073,13 +2078,22 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                     // ① 先套整理范围的「时间 + 类型」（与手机牌堆同一口径，NAS 侧无法可靠判定的
                     //    实况/截图/录屏/全景档位会得到空集）；② 再按手机同款「每批 N 张」切批，
                     //    本批之后的条进 nasDeckQueue，批完进完成页。
+                    // r666（用户：「nas 牌堆左滑过的内容下次还会重复出现」）：与手机牌堆同一口径 ——
+                    // 保留过的（seenKeys）不再进 NAS 牌堆；隔离区除外（必须保留到处置）。
+                    val seenNow = p.featureArgs.seenKeysProvider()
                     val scopedNas = com.liangqing.photos.deck.NasDeckScope.apply(
                         nasViewModel.deckItemsFromBacklog(
                             includeQuarantine = com.liangqing.photos.deck.DeckListKind.QUARANTINE in local.selectedNasKinds
                         ),
                         cleanupScope,
                         System.currentTimeMillis()
-                    )
+                    ).filterNot { media ->
+                        // r666 黑卡：0 字节 NAS 文件没有可显示内容，别让它占一张卡（文件本身不动）。
+                        (media.source != com.liangqing.photos.deck.DeckSource.PHONE_ONLY &&
+                            (media.sizeBytes ?: 0L) <= 0L) ||
+                            (media.source != com.liangqing.photos.deck.DeckSource.QUARANTINE &&
+                                media.key in seenNow)
+                    }
                     val nasItems = com.liangqing.photos.deck.DeckMediaSource.filterByKinds(
                         scopedNas,
                         local.selectedNasKinds
@@ -2410,7 +2424,12 @@ data class DeckFeatureArgs(
     val onCleanupScopeChange: () -> Unit = {},
     val recommendModeRefreshKey: Int = 0,
     val recommendMode: com.tabula.v3.data.preferences.RecommendMode? = null,
-    val onRemoveFromCooldown: (List<String>) -> Unit = {}
+    val onRemoveFromCooldown: (List<String>) -> Unit = {},
+    /**
+     * r666：已看过（保留过）的键 —— NAS 牌堆与手机牌堆同一套「保留后不再出现」口径。
+     * 用 provider 而不是快照：同一进程里保留后立刻再进牌堆也要拿到最新集合。
+     */
+    val seenKeysProvider: () -> Set<String> = { emptySet() }
 )
 
 /**

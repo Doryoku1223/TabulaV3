@@ -82,6 +82,36 @@ class NasDeckAlignmentTest {
     }
 
     @Test
+    fun `r666 keep excludes next time and quarantine down swipe restores`() {
+        val deck = source("com/tabula/v3/ui/screens/DeckScreen.kt")
+        assertTrue(
+            "r666：前进（保留）必须记 seen，下次牌堆不再出现",
+            deck.contains("p.onKeep(prev.key)")
+        )
+        assertTrue(
+            "r666：构建 NAS 牌堆时必须过滤 seen（隔离区除外，点击时取最新集合）",
+            deck.contains("val seenNow = p.featureArgs.seenKeysProvider()") && deck.contains("media.key in seenNow")
+        )
+        assertTrue(
+            "r666：NAS 清单改单选",
+            deck.contains("if (kind in local.selectedNasKinds) emptySet() else setOf(kind)")
+        )
+        assertTrue(
+            "r666：0 字节 NAS 文件不进牌堆（黑卡根因）",
+            deck.contains("(media.sizeBytes ?: 0L) <= 0L")
+        )
+        assertTrue(
+            "r666：隔离区下滑 = 放回原位",
+            source("com/liangqing/photos/ui/NasDeckScreen.kt")
+                .contains("vm.restoreFromDeckQuarantine(media)")
+        )
+        assertTrue(
+            "r666：加载失败的卡片必须写明「无法预览」",
+            source("com/liangqing/photos/ui/NasDeckCard.kt").contains("无法预览")
+        )
+    }
+
+    @Test
     fun `cached backlog disposal moves the single file directly`() {
         val vm = source("com/liangqing/photos/app/NasSyncViewModel.kt")
         assertTrue(

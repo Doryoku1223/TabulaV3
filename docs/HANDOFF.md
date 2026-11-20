@@ -1,9 +1,27 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r665 快照 · 2026-11-20 · **已出货 496**）
+## 🚨 换手第一屏（r666 快照 · 2026-11-20 · **已出货 497**）
 
-- **HEAD = r665（`git log -1` 自取）**，已出货 **496 / 0.56.48-liangqing**（真机已装）。
-- **最新包**：`两清-r665-NAS牌堆只放所选清单-0.56.48.apk`（496，126,486,222 bytes，md5 `c12126168fea6628d07d2d95bfbff720`）。dex 18 个全量 `PASS (<255)`：最高 `NasDuplicateGroupsScreenKt` 208、`DeckScreenKt` 158。
+- **HEAD = r666（`git log -1` 自取）**，已出货 **497 / 0.56.49-liangqing**（真机已装）。
+- **最新包**：`两清-r666-隔离区下滑还原-保留不再出现-0.56.49.apk`（497，126,486,222 bytes，md5 `6edb568ab14f9d9eb1ff03b9a16071b3`）。dex 18 个全量 `PASS (<255)`：最高 `NasDuplicateGroupsScreenKt` 208。
+- **r666 改了什么（用户四点，见 0.5）**：
+  ① **隔离区下滑 = 放回原位**（上滑仍是彻底删除+确认）；
+  ② **保留（下滑/横滑前进）记 seen**，NAS 牌堆构建时过滤 —— 左滑过的内容下次不再出现（与手机牌堆同口径；设置页可重置）；
+  ③ **黑卡排查**：手机 NAS 缓存里 NAS 独有 1823 项中有 **8 个 0 字节 jpg**（解码必黑）——已从牌堆过滤（文件不动）；加载失败的卡改显「无法预览」+ 破图图标，不再只剩近黑底；
+  ④ **整理范围 NAS 清单改单选**（多选一起处置有风险），再点同一条=取消；说明文字同步改写（两端对齐）。
+- **GATE（r666）**：`testDebugUnitTest` **1323 / 0 / 0 / 8**（204 文件）+ detekt 0 + lint **0 Error**（2I+38W）+ `BUILD SUCCESSFUL in 3m 54s`（--rerun-tasks）。
+- **真机**：497 已装；验证项见 0.5「待验」。
+
+### 0.5 r666（2026-11-20）—— 下滑还原、保留不再出现、黑卡、单选
+
+- **下滑还原**：`NasSyncViewModel.restoreFromDeckQuarantine`（放回原位，失败回传并插回牌堆）；`NasDeckScreen.onDownSwipeTrigger` 按当前来源分派（隔离区→还原；其余→保留并前进/最后一张收尾）。`DeckDisposal.keepLabelFor(QUARANTINE) = "放回原位"`。
+- **保留不再出现**：`DeckFeatureArgs.seenKeysProvider`（点击时取最新），构建 NAS 牌堆时 `filterNot { key in seenNow }`（隔离区除外）；前进时调 `p.onKeep(prev.key)` → `preferences.markSeen`。设置页「重置已看过的照片」同时清 NAS 名单。
+- **黑卡**：0 字节 NAS 条目过滤；`NasDeckCard` 失败态文案「无法预览」。诊断依据：拉取 `liangqing-nas-cache.db`（`adb exec-out run-as … cat`，注意普通 `shell cat > /sdcard` 会得到 0 字节）——NAS 独有 1823 项（jpg 1474 / mp4 229 / png 71…），其中 8 个 0 字节。
+- **单选**：`onToggleNasKind = if (kind in set) emptySet() else setOf(kind)`；说明文字更新。
+- **测试**：`DeckMediaTest.keepLabelOnQuarantineSaysRestore`（旧断言更名）；`NasDeckAlignmentTest` 增 r666 守卫 6 条。
+- **待验（真机）**：①隔离区卡下滑→放回；②保留下滑后退出再进→不再出现；③0 字节/加载失败卡显示「无法预览」且不占位；④NAS 清单一次只能选一类；⑤说明文字口径。
+
+#### r665 摘要（上一包）
 - **r665 改了什么（用户三点，见 0.4）**：
   ① **牌堆只放所选清单**：进 NAS 牌堆不再把手机待整理批混进来（用户报障「选 NAS 的相册却出来很多手机照片」）；选「手机独有」时进牌堆的就是那批手机照片，上滑走系统回收站（与手机牌堆一致）。
   ② **右上角图标按来源切换 + 徽标**：手机照片 → 回收站（Smartphone 徽标）；NAS 条目 → 隔离区（Cloud 徽标）。
@@ -105,7 +123,7 @@
 
 1. 先 `export MSYS_NO_PATHCONV=1`；改完跑 GATE 前先 `./gradlew --stop`。
 2. GATE：`./gradlew testDebugUnitTest :app:detekt :app:lintDebug > .shots/gate<r>.log 2>&1; echo EXIT=$?`。**全量约 9–10 分钟**，SYNC 默认 30s、上限 ~295s 等不到 —— 要么 `process_type: BACKGROUND`，要么像上面那样写日志再 grep（本轮第一次跑就是 SYNC 超时，Gradle 自己跑完了，日志还在）。
-3. 抬版本：`app/build.gradle.kts` 的 `versionCode` / `versionName`（当前 **496 / 0.56.48-liangqing**）。
+3. 抬版本：`app/build.gradle.kts` 的 `versionCode` / `versionName`（当前 **497 / 0.56.49-liangqing**）。
 4. `./gradlew assembleDebug`（约 1 分钟）→ `python tools/lq_ship.py --name "两清-r<编号>-<中文摘要>-<版本>.apk"`。脚本会 aapt2 读包**硬校验文件名里的版本**（不符直接拒），复制到根目录，18 dex 全量 dexdump 汇总（`PASS (<255)` 是硬红线，255 封顶），再清临时大文件。
 5. 出货行（包名 / bytes / md5 / dex）写进本文档顶部，再 commit。**未 push**（用户没让推）。
 
@@ -121,7 +139,7 @@
 
 **待办（按优先级）**
 
-1. **补验 r665 牌堆六项（等用户操作；真机未代操作）**：①选 NAS 清单后牌堆只出 NAS 条目；②NAS 卡上滑 → 隔离区 +1（r664 直搬）；③手机独有卡上滑 → 系统回收站；④隔离区卡上滑 → 确认框 → 彻底删除；⑤右上角图标徽标随翻卡切换（手机/云）；⑥说明文字两端对齐且口径正确。另 r663 遗留的可视验证：滑过最后一张/最后一张下滑自动进完成页。
+1. **补验牌堆（等用户操作；真机未代操作）**：r665 六项（只出所选清单 / NAS 上滑进隔离区 / 手机独有进回收站 / 隔离区上滑确认后彻底删除 / 图标徽标切换 / 说明文字）+ **r666 五项**（隔离区下滑放回 / 保留后不再出现 / 无法预览卡 / NAS 清单单选 / 说明口径）。r663 遗留：滑过最后一张自动进完成页。
 2. **~~等用户回传「NAS 牌堆左上角是一串数字」~~ ✅ r662**：已修+单测（见 0.1）。真机装 495 后顺带目视一次日期。
 3. **图集计数异常（0.1 观察项）**：模拟器图库首页一度显示「507 个图集」（MediaStore 约 10 桶），未查因；先复现、再看是不是 r258 僵尸图集类的老问题，别盲目清数据。
 4. **~~重复页顶部 UI 三方案~~ ✅ r663/r664**：顶栏按设计稿**方案 B** 落地并在真机修正截断（盘点于独立一行）。

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.BrokenImage
 import androidx.compose.material.icons.outlined.CloudQueue
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.PlayCircleOutline
@@ -129,16 +130,26 @@ fun NasDeckCard(
             )
             else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Icon(
-                    if (item.isVideo) Icons.Outlined.PlayCircleOutline else Icons.Outlined.Image,
+                    if (item.isVideo) Icons.Outlined.PlayCircleOutline else Icons.Outlined.BrokenImage,
                     contentDescription = null,
-                    tint = LqColor.secondaryText()
+                    tint = LqColor.secondaryText(),
+                    modifier = Modifier.size(30.dp)
                 )
                 if (loading) {
                     Text(
                         "加载中…",
                         color = LqColor.secondaryText(),
                         fontSize = LqFont.Micro,
-                        modifier = Modifier.padding(top = 40.dp)
+                        modifier = Modifier.padding(top = 44.dp)
+                    )
+                } else {
+                    // r666（用户：「牌堆里有黑色不显示的照片」）：加载失败要说清楚是「无法预览」，
+                    // 不能只剩一块近黑底 —— 0 字节文件 / 远端抽帧失败都属于这一类。
+                    Text(
+                        "无法预览",
+                        color = LqColor.secondaryText(),
+                        fontSize = LqFont.Micro,
+                        modifier = Modifier.padding(top = 44.dp)
                     )
                 }
             }

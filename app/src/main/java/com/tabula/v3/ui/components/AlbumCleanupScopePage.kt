@@ -1555,11 +1555,12 @@ private fun NasBacklogSection(
             )
         }
         com.tabula.v3.ui.components.JustifiedNoteText(
-            text = "选哪几类就整理哪几类，牌堆里只出现所选的清单。" +
+            text = "一次只整理一类（四类处置语义不同，多选一起处理有风险）。" +
                 "上滑：NAS 独有 → NAS 那份移进隔离区（可还原）；" +
                 "手机独有 → 移入系统回收站（与手机牌堆一致）；" +
                 "大小不同 → 只动 NAS 旧版；隔离区 → 彻底删除（会二次确认，不可恢复）。" +
-                "下滑一律是保留。右上角图标随当前照片切换：手机照片去回收站，NAS 条目去隔离区。",
+                "下滑：隔离区 → 放回原位；其余 → 保留，以后不再出现（可在设置里重置已看过的照片）。" +
+                "右上角图标随当前照片切换：手机照片去回收站，NAS 条目去隔离区。",
             color = secondaryTextColor,
             style = androidx.compose.ui.text.TextStyle(
                 fontSize = LqFont.Caption,

@@ -277,8 +277,28 @@ fun NasDeckScreen(
                     // 下滑 = 保留并前进（NAS 侧没有图集归类），与本页既有行为一致。
                     enableDownSwipeClassify = false,
                     onDownSwipeTrigger = {
-                        // r664：与手机同款 —— 最后一张再下滑 = 本批收尾（自动进完成页）。
-                        if (safeIndex < items.lastIndex) onIndexChange(safeIndex + 1) else batchDone = true
+                        val cur = items.getOrNull(safeIndex)
+                        if (cur is DeckItem.Nas &&
+                            cur.media.source == com.liangqing.photos.deck.DeckSource.QUARANTINE
+                        ) {
+                            // r666（用户拍板）：隔离区条目下滑 = 放回原位（上滑才是彻底删除）。
+                            val media = cur.media
+                            val restoreIndex = safeIndex
+                            onRemoveNasItem(media)
+                            busy = true
+                            message = null
+                            scope.launch {
+                                val outcome = vm.restoreFromDeckQuarantine(media)
+                                busy = false
+                                message = outcome.message
+                                if (!outcome.ok) onRestoreNasItem(media, restoreIndex)
+                            }
+                        } else if (safeIndex < items.lastIndex) {
+                            // 与手机同款：下滑保留并前进；最后一张再下滑 = 本批收尾。
+                            onIndexChange(safeIndex + 1)
+                        } else {
+                            batchDone = true
+                        }
                     },
                     albums = emptyList(),
                     trashButtonBounds = Rect.Zero,

@@ -47,7 +47,7 @@ class NasDeckViewerHostingTest {
         val deck = source("com/tabula/v3/ui/screens/DeckScreen.kt")
         val idx = deck.indexOf("com.liangqing.photos.ui.NasDeckScreen(")
         assertTrue("找不到 NAS 页调用点", idx >= 0)
-        val call = deck.substring(idx, minOf(deck.length, idx + 2500))
+        val call = deck.substring(idx, minOf(deck.length, idx + 4000))
 
         assertTrue("顶栏必须以槽位传入 NAS 页", call.contains("topBar = {"))
         assertTrue("必须把整屏交给 NAS 页（状态栏/导航栏内边距在页内自己加）",

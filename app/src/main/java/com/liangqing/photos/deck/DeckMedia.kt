@@ -191,9 +191,9 @@ object DeckDisposal {
         DeckSource.QUARANTINE -> "彻底删除（需确认）"
     }
 
-    /** 下滑（保留）文案。 */
+    /** 下滑（保留）文案。r666：隔离区下滑 = 放回原位。 */
     fun keepLabelFor(source: DeckSource): String = when (source) {
-        DeckSource.QUARANTINE -> "留在隔离区"
+        DeckSource.QUARANTINE -> "放回原位"
         else -> "保留"
     }
 
