@@ -57,5 +57,14 @@ class CollectionTopBarDetailTest {
             src.contains("private fun CollapsibleCollectionHeader(") &&
                 src.contains("expanded: Boolean = false")
         )
+        assertTrue(
+            "r672（用户）：收起态整块说明连一行预览都不许留，全部收起来",
+            src.contains("if (expanded) {\n        Row(") ||
+                src.contains("if (expanded) {")
+        )
+        assertFalse(
+            "r672：收起态不得再渲染单行截断预览",
+            src.contains("maxLines = 1,\n                    overflow = TextOverflow.Ellipsis,\n                    modifier = Modifier.fillMaxWidth()")
+        )
     }
 }

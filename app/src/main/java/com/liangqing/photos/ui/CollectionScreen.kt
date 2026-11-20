@@ -961,17 +961,19 @@ private fun CollapsibleCollectionHeader(
     /** r507：常驻操作条（如隔离区「N 项待删除 · 撤销/提交」）——高优先级动作入口，
      *  不许随「详情 ▾」折叠（r506 收纳曾把它藏进折叠区，真机验收抓到）。 */
     pinnedNotice: (@Composable () -> Unit)? = null,
-    /** r671：展开态由顶栏的「ⓘ 详情」控制（入口已从行尾移到搜索图标左边）。 */
+    /** r671：展开态由顶栏的「ⓘ 详情」图标控制。 */
     expanded: Boolean = false
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = PageInsets.CONTENT_HORIZONTAL, vertical = 2.dp),
-        verticalAlignment = Alignment.Bottom
-    ) {
-        Box(Modifier.weight(1f)) {
-            if (expanded) {
+    // r672（用户：「详情内容并没有收起来，还有一行，要全部收起来，点击时才显示」）：
+    // 收起态整块说明（含单行预览）不占任何空间，点顶栏 ⓘ 才展开。
+    if (expanded) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = PageInsets.CONTENT_HORIZONTAL, vertical = 2.dp),
+            verticalAlignment = Alignment.Bottom
+        ) {
+            Box(Modifier.weight(1f)) {
                 // 展开态用 JustifiedNoteText（r308 精调的逐行拉伸排版）。
                 JustifiedNoteText(
                     text = subtitle,
@@ -980,22 +982,12 @@ private fun CollapsibleCollectionHeader(
                     modifier = Modifier.fillMaxWidth()
                     // r306/r307：20dp 这条线同时是「左侧可见笔画 / 右侧可见笔画 / 小字左右缘」。
                 )
-            } else {
-                // 收起态用普通 Text 单行截断（JustifiedNoteText 无 maxLines 入口，不为收纳加参数）。
-                Text(
-                    subtitle,
-                    color = secondaryTextColor,
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth()
-                )
             }
         }
-    }
-    if (expanded && notice != null) {
-        androidx.compose.foundation.layout.Column {
-            notice.invoke()
+        if (notice != null) {
+            androidx.compose.foundation.layout.Column {
+                notice.invoke()
+            }
         }
     }
     // r507：常驻操作条无条件渲染（不随「详情 ▾」折叠）——高优先级动作入口。

@@ -1,12 +1,16 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r671 快照 · 2026-11-20 · **已出货 502**）
+## 🚨 换手第一屏（r672 快照 · 2026-11-20 · **已出货 503**）
 
-- **HEAD = r671（`git log -1` 自取）**，已出货 **502 / 0.56.54-liangqing**（真机已装，目视过收起/展开两态）。
-- **最新包**：`两清-r671-四清单详情入顶栏-0.56.54.apk`（502，126,518,990 bytes，md5 `4b01183906af5adcdcdf46ae35258fe4`）。dex 18 个全量 `PASS (<255)`：最高 `NasDuplicateGroupsScreenKt` **210**（余量 45）。
-- **r671 改了什么（见 0.9）**：NAS 独有 / 手机独有 / 大小不同 / 隔离区 四页共用外壳，说明区的「详情 ▾」行尾链接删除；顶栏在搜索图标左边新增 **只有 ⓘ 图标** 的展开/收起入口（22dp、Rounded、textColor，与搜索图标同规格；无任何文字）。展开态仍是原说明区：完整两端对齐说明 + notice（清理失效条目等）。
-- **r669–r670 改了什么（方案 A 四点，见 0.8）**：统计行不截断；三按钮单行（`LqButton` 新增 `singleLine`/`horizontalPadding`）；琥珀备注两端对齐；NAS 重复页「ⓘ 详情」并回统计行右端。
-- **GATE（r671）**：`testDebugUnitTest` **1328 / 0 / 0 / 8**（205 文件）+ detekt 0 + lint **0 Error**（2I+38W）+ `BUILD SUCCESSFUL in 8m 49s`（--rerun-tasks）。
+- **HEAD = r672（`git log -1` 自取）**，已出货 **503 / 0.56.55-liangqing**（真机已装，目视过收起/展开两态）。
+- **最新包**：`两清-r672-详情全收起-0.56.55.apk`（503，126,518,990 bytes，md5 `b55042cbcd5927e4aea7b2fc7b35f7be`）。dex 18 个全量 `PASS (<255)`：最高 `NasDuplicateGroupsScreenKt` **210**（余量 45）。
+- **r671–r672 改了什么（见 0.9/0.10）**：NAS 独有 / 手机独有 / 大小不同 / 隔离区 四页共用外壳，说明区「详情 ▾」行尾链接删除；顶栏搜索图标左边新增 **只有 ⓘ 图标** 的入口（22dp、Rounded、textColor，与搜索图标同规格，无文字）；**收起态整块说明（含单行预览）不占任何空间**，点 ⓘ 才显示完整两端对齐说明 + notice。
+- **GATE（r672）**：`testDebugUnitTest` **1328 / 0 / 0 / 8**（205 文件）+ detekt 0 + lint **0 Error**（2I+38W）+ `BUILD SUCCESSFUL in 7m`（--rerun-tasks）。
+
+### 0.10 r672（2026-11-20）—— 详情收起时不留一行
+- `CollapsibleCollectionHeader`：整体包进 `if (expanded)`，收起态不渲染说明行；展开态仍为 `JustifiedNoteText` + notice；`pinnedNotice` 不受影响。
+- 测试：`CollectionTopBarDetailTest` 补 2 条守卫（收起态不得渲染单行截断预览）。
+- 真机目视（手机独有）：收起时顶栏下直接是照片网格；点 ⓘ 出现完整两行说明，再点收起。
 
 ### 0.9 r671（2026-11-20）—— 四清单/隔离区「详情」进顶栏（仅图标）
 - `CollectionScreen.kt`：`headerExpanded` 提升到页面级（`rememberSaveable`）；`CollectionTopBarArea` 增 `detailAvailable/detailExpanded/onToggleDetail`，在搜索 `IconButton` 前渲染 `IconButton { Icon(Icons.Rounded.Info, size 22dp, tint textColor) }`；`CollapsibleCollectionHeader` 改为纯展示（`expanded` 参数），删除行尾「详情 ▾ / 收起 ▴」。
@@ -159,7 +163,7 @@
 
 1. 先 `export MSYS_NO_PATHCONV=1`；改完跑 GATE 前先 `./gradlew --stop`。
 2. GATE：`./gradlew testDebugUnitTest :app:detekt :app:lintDebug > .shots/gate<r>.log 2>&1; echo EXIT=$?`。**全量约 9–10 分钟**，SYNC 默认 30s、上限 ~295s 等不到 —— 要么 `process_type: BACKGROUND`，要么像上面那样写日志再 grep（本轮第一次跑就是 SYNC 超时，Gradle 自己跑完了，日志还在）。
-3. 抬版本：`app/build.gradle.kts` 的 `versionCode` / `versionName`（当前 **502 / 0.56.54-liangqing**）。
+3. 抬版本：`app/build.gradle.kts` 的 `versionCode` / `versionName`（当前 **503 / 0.56.55-liangqing**）。
 4. `./gradlew assembleDebug`（约 1 分钟）→ `python tools/lq_ship.py --name "两清-r<编号>-<中文摘要>-<版本>.apk"`。脚本会 aapt2 读包**硬校验文件名里的版本**（不符直接拒），复制到根目录，18 dex 全量 dexdump 汇总（`PASS (<255)` 是硬红线，255 封顶），再清临时大文件。
 5. 出货行（包名 / bytes / md5 / dex）写进本文档顶部，再 commit。**未 push**（用户没让推）。
 
