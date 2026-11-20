@@ -1,16 +1,36 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r676 快照 · 2026-11-20 · **已出货 507**）
+## 🚨 换手第一屏（r676 快照 · 2026-11-21 更新 · **已出货 507，真机已装**）
 
-- **HEAD = r676（`git log -1` 自取）**，已出货 **507 / 0.56.59-liangqing**。⚠️ **真机未安装**：出货时无线调试已断开（adb 只剩 emulator-5554），APK 在仓库根目录。
-- **最新包**：`两清-r676-搜索全量-牌堆对齐-通知修复-0.56.59.apk`（507，126,617,334 bytes，md5 `84f5c76df254e2eb6005d19807a8e32e`）。dex 18 个全量 `PASS (<255)`：最高 **189**（`androidx.compose.material3.TonalPalette`）。
+- **HEAD = `6b78d7c` = r676**（本文这次更新 commit 后工作区即干净，`git status --short` 无输出）。版本 **507 / 0.56.59-liangqing**（`app/build.gradle.kts:34` 实测）。**未 push**（用户没让推）。
+- **最新包**：`两清-r676-搜索全量-牌堆对齐-通知修复-0.56.59.apk`（126,617,334 bytes，md5 `84f5c76df254e2eb6005d19807a8e32e` —— 本轮 `md5sum` 复量一致）。dex 18 个全量 `PASS (<255)`：最高 **189**（`androidx.compose.material3.TonalPalette`，出货时 `lq_ship.py` 测）。
+- **真机已装 507（2026-11-21 07:21，但未点 UI）**：出货时无线调试断开过一次（`adb connect 192.168.6.189:46533` 被拒 10061），本轮 `adb mdns services` 同时列出 `…(2)…33181` 与 `……46533`，mdns 自动握手后 `adb -s adb-e152f205-LjxeRr._adb-tls-connect._tcp install -r` **Success**（9s），`dumpsys package` 回读 `versionCode=507 / 0.56.59-liangqing / lastUpdateTime=2026-11-21 07:21:25`。**按规矩只装不点**：下面「真机待验」八项**一项都没目视**，等用户在场（或明确授权代点）再逐条过。
+- **模拟器落后两包**：`python tools/lq_env.py check --device emulator-5554` 实测仍是 **494 / 0.56.46**（Android 16、FATAL 0、ANR 0、theme LIGHT、当前在桌面）。要在设备上跑 UI 自动化，先把 507 装进模拟器 —— 造数据、点按钮都只能在模拟器做，别在真机上试。
 - **r676 改了什么（见 0.14）**：通知四类挂 contentIntent + MainActivity singleTop + 快捷方式包名修正；NAS 牌堆删「完成本批」、完成页去顶栏/去胶囊、回执改反色胶囊、处置成功补记 seen、大小不同组上滑不再被拒；搜索全量（置信度/拼音/首字母/多词 AND/版本化重扫/统一排序，索引增量迁移不清库）。
-- **r675 改了什么（见 0.13）**：
-  ① **NAS 独有详情**：两个手动入口（重新扫描并预览 / 清理失效条目）改成自动维护状态卡 —— 进页在 Wi-Fi 且距上次扫描 ≥15 分钟时静默扫描，扫完自动核对失效条目；失败只在卡里留「点此重试」。
-  ② **回收站竖版视频**：控制栏改为浮在画面底部并上移让开「恢复/删除」操作行（操作行高度实测传入），画面不再被控制栏压小；播放中 3 秒淡出、点画面出现。
-  ③ **搜索结果**：底部接入共享 `FilterDock`（来源 = 全部 / 图片文字 / 场景），查询归一化、ASCII 单字符不搜、LIKE 转义、场景标签按 `|` 边界匹配、结果上限 2000。
-- **GATE（r676）**：`testDebugUnitTest` **1341 / 0 / 0 / 8**（207 文件）+ detekt 0 + lint **0 Error**（2I+38W）+ `BUILD SUCCESSFUL in 6m 13s`（--rerun-tasks）。
-- **诚实边界**：FTS5 **在设备 SQLite 上不可用**（实测 `no such module: fts5`，FTS4 对中文整段不切词、做不了子串），所以走 LIKE + 拼音/首字母列；片段高亮未做（需要逐条读 textOf，本轮未加 UI）；本轮全部 UI 未真机目视。
+- **r675 改了什么（见 0.13）**：①NAS 独有详情的「重新扫描并预览 / 清理失效条目」两个手动按钮改成自动维护状态卡（Wi-Fi 且距上次扫描 ≥15 分钟才静默扫，失败留「点此重试」）；②回收站竖版视频控制栏浮到画面底部并按实测操作行高度上移让位；③搜索结果接共享 `FilterDock` 来源胶囊（全部/图片文字/场景）+ 查询归一化 + LIKE 转义 + 场景标签 `|` 边界匹配 + 上限 2000。
+- **GATE（r676）**：2026-11-20 23:34–23:40 落盘，本轮从磁盘重量（`app/build/test-results/testDebugUnitTest/*.xml` + `reports/lint-results-debug.txt`）：`testDebugUnitTest` **1341 / 0 失败 / 0 错误 / 8 跳过**（**206** 个 XML；旧文档写 207，按实测更正）+ `detekt` **0 问题** + `lintDebug` **0 errors, 38 warnings**（baseline 另过滤 39E/431W）+ `BUILD SUCCESSFUL in 6m 13s`（--rerun-tasks）。
+- **诚实边界**：r676 的全部改动**只在单测与源码守卫层验证过**；507 已装进真机但**一次都没点过 UI**（用户不在场，按规矩只装不点）。FTS5 **在设备 SQLite 上不可用**（实测 `no such module: fts5`，FTS4 对中文整段不切词、做不了子串），所以走 LIKE + 拼音/首字母列；搜索片段高亮未做（需逐条读 `textOf`，本轮刻意跳过）。
+
+### 真机待验（装 507 后逐条过；1–6 是用户 r676 报的原话）
+
+| # | 验什么 | 代码依据 | 备注 |
+|---|---|---|---|
+| 1 | 点通知条能进 App：NAS 扫描结果 / 大批差异 / 指纹补算 / 周提醒，四类各点一次；顺带验长按图标的快捷方式 | 新增 `tabula/v3/notify/NotificationLauncher.kt`、Manifest `launchMode=singleTop`、`res/xml/shortcuts.xml` targetPackage | 根因已实锤：`NasNotifier` / `HashBackfillNotifier` / `WeeklyReminderWorker` 三处**原本完全没有 contentIntent** |
+| 2 | NAS 牌堆滑到本组最后一张：底部不再出现「完成本批」 | `NasDeckScreen.kt`（Button 已删，`ButtonUnificationTest` 计数 1→0） | |
+| 3 | 同上的完成页：顶部**无**日期+四个功能按钮、底部**无**「卡片/图库」胶囊，与手机牌堆完成页一致 | `nasBatchDone` 提到 `DeckLocalState`，完成态不渲染 `topBar()` 与胶囊 | 用户强调「两个牌堆体验要一致，都排查一下」 |
+| 4 | 浅色模式上滑一张 NAS：回执「已把 NAS 那份移入隔离区…」清晰可读、约 2.5s 自动消失 | 回执改 `inverseSurface` 胶囊（旧值 `TabulaColors.EyeGold` #FFD54F 压在 #F2F2F7 上 ≈1.26:1） | |
+| 5 | 整理范围选 NAS 独有：上滑隔离过的那张**下次整理不再出现** | 处置成功回调 `onNasDispose` → `preferences.markSeen(key)` | 可用设置页「重置已看过的照片」复位后复验 |
+| 6 | 「大小不同」组上滑不再被拒，直接进隔离区 | `NasSyncViewModel.disposeFromDeck` 认 `sizeMismatch` → `quarantineNasDirect` | 以前校验只看 `nasOnly`，必被拒 |
+| 7 | 搜索：`nihao` / `nh` 命中含「你好」的截图；「词1 词2」走 AND；顺序为 图片文字 > 场景 > 文件名；底部胶囊切「只看：图片文字 / 场景」 | `PinyinText`（ICU）+ `OcrTextDao.find` 三路 OR + `PhotoSearchRanking.rankScored` + `FilterDock` | **旧索引行要等后台按预算重扫（OCR 300/轮、场景 200/轮）才带拼音与置信度**：刚升级后搜不到拼音属预期 |
+| 8 | 回收站竖版视频：进度条浮在画面上、高于「恢复/删除」操作行，不再被挡；播放 3s 淡出、点画面重现 | r675 `VideoPlayerSurface.controlsBottomInset` + `SwipeableViewerOverlay` 实测动作行高度 | r675 同样未真机目视 |
+
+### 已知未做 / 挂起（别当 bug 重复排查）
+
+- **搜索片段高亮**未做 UI：需按命中 key 逐条读 `textOf`，本轮刻意跳过。
+- **FTS5/FTS4 走不通**是实测结论（见上），别再朝全文索引方向重试；子串语义靠 LIKE + 拼音/首字母列 + `ESCAPE '!'`。
+- **索引增量迁移不清库**：`ocr_index.db` / `vision_index.db` 都升到 Room v2（`MIGRATION_1_2` 只 ADD COLUMN），旧行 `indexVersion=0` 由后台重扫。若看到「拼音搜不到」先查是否重扫过，而不是清库。
+- r676 排查顺带发现、**尚未拍板**的牌堆差异：NAS 牌堆不读用户的卡片样式/HDR/震动设置；`NasDeckScope` 忽略 `scope.bucketName`；NAS 隔离**无撤销**；`QuickActionButton` 在 NAS 模式下仍露出；NAS 整理进度没上报到通知。要动先问用户。
+- 更早的历史欠账（见 0.0 待办）：r258 僵尸图集来源标记回填、G18 三条 WeiXin URI 打不开流、r195/r196 抽样命中率与设备目视。
 
 ### 0.14 r676（2026-11-20）—— 搜索准确性全量 / 牌堆对齐 / 通知点击
 - 搜索：`OcrTextRow`/`VisionLabelRow` 增 `confidence / indexVersion`（OCR 另加 `pinyin / initials`），Room v2 + `MIGRATION_1_2`（ALTER TABLE，**不清库**）；旧行由 `staleKeys()` 按预算重扫（OCR 300/轮、场景 200/轮）。`PinyinText`（系统 ICU Han-Latin，无第三方依赖）生成全拼与首字母。仓储 `search(terms)` 做多词 AND；`PhotoSearchRanking.rankScored` 档位内按置信度、文件名需含全部词；全局与相册内搜索统一走 `SearchQueryText`（NFKC/分词/ASCII 单字拦截）。
@@ -210,6 +230,8 @@
 - **r662 模拟器坑**：①debug 包冷启动 35–60s，起 App 后 60s 内发 dump/输入会被系统判 ANR（`failed to complete startup`），等稳再动手；②MediaStore `datetaken` **不能**用 `content update` 注入（provider 静默 no-op，`run-as` 也只是权限报错）——想造日期场景只能换真机或改代码；③uiautomator dump 偶发 `null root`，改用 screencap 判态。
 
 **待办（按优先级）**
+
+> ⚠️ 这一节从 r661 起累积，**牌堆相关的待验项已全部并入顶部「真机待验」表（对应 507 这一包）**；下面 1–6 条只作为更早的旁证保留，别照单重跑。
 
 1. **补验牌堆（等用户操作；真机未代操作）**：r665 六项（只出所选清单 / NAS 上滑进隔离区 / 手机独有进回收站 / 隔离区上滑确认后彻底删除 / 图标徽标切换 / 说明文字）+ **r666 五项**（隔离区下滑放回 / 保留后不再出现 / 无法预览卡 / NAS 清单单选 / 说明口径）。r663 遗留：滑过最后一张自动进完成页。
 2. **~~等用户回传「NAS 牌堆左上角是一串数字」~~ ✅ r662**：已修+单测（见 0.1）。真机装 495 后顺带目视一次日期。
@@ -980,19 +1002,17 @@ r612 实测：18 个 dex、**22913 个自研方法**，其中 **≥150 的有 34
 
 ### 0.6、接手动作清单
 
-1. `git pull`，并确保打开的是**同一个仓库目录**（会话按 cwd 登记上下文）。
+1. `git pull`，并确保打开的是**同一个仓库目录**（会话按 cwd 登记上下文）。当前 HEAD 应为 r676，507 已出货且真机已装（见顶部）。
 2. 读 `.workbuddy/skills/liangqing-dev/SKILL.md`（真规矩在那里）+ 本文本段。
-3. `python tools/lq_env.py check --device emulator-5554`（FATAL 应为 0）。
-4. **r651 已把 0.0g⑤ 的 NAS 牌堆补齐**（查看器 + EXIF + 返回手势 + 地点 + 拖动反馈），复核方式：
-   真机进「整理范围 → NAS → 选一类 → 开始整理」→ 点卡片应有全屏查看器与「详情」面板；返回键应退出整理。
-5. **🔴 下一手第一优先级：0.0e④ 的问题 B**（手机侧 `PhoneContentProbe` 取样恒失败，抽查的「一致」分支永远不命中）：
+3. `python tools/lq_env.py check --device emulator-5554`（FATAL 应为 0）。**实测 2026-11-21：模拟器还是 494**，需要设备侧跑 UI 就先 `adb -s emulator-5554 install -r "两清-r676-…-0.56.59.apk"`。
+4. **下一手第一件事 = 顶部「真机待验」八项**：507 已装在真机上但一次没点过（用户不在场）。要么等用户自己过，要么在模拟器造数据把这八条走一遍；**别在真机上做删除/隔离类实验**。
+5. **仍未结案：0.0e④ 的问题 B**（手机侧 `PhoneContentProbe` 取样恒失败，抽查的「一致」分支永远不命中）：
    跑一次抽查后 `adb logcat -d -s LqPhoneProbe:*` 拿异常；三种结局的对策见 0.0e⑤；
-   定位后**删掉两处临时诊断日志**（`PhoneContentProbe` 的 `LqPhoneProbe`、`NasSyncViewModel` 的 `LqAudit`）。
-6. `python tools/lq_dex_audit.py --min 150` 取 dex **方法级**基线（当前自研关注类最高 167，红线 255，余量充足）。
+   定位后**删掉两处临时诊断日志**（`PhoneContentProbe` 的 `LqPhoneProbe`、`NasSyncViewModel.kt:813` 的 `LqAudit`）—— 2026-11-21 实测两处都还在。
+6. `python tools/lq_dex_audit.py --min 150` 取 dex **方法级**基线（红线 255；出货时 `lq_ship.py` 全量汇总最高 189 = `TonalPalette`）。
 7. 若要继续往「真·一套牌堆」推进：把 `DeckContent` 入参抽象成 `DeckItem`（本机 / 远端双实现），
-   卡片图片源按来源分派。**动 `DeckScreen` 必须装机逐项验**（r449 VerifyError 教训），dex 关注类 `DeckScreenKt` 当前 162。
-8. 真机（**Xiaomi 14** / 23127PN0CC）无线调试掉线时先 `adb mdns services` 现取端口；装 **484** 后回看：
-   统计页缩略图（不再需要重扫）与点行跳相册、NAS 重复页筛选胶囊/批量/整组都不要、NAS 牌堆查看器与返回。
+   卡片图片源按来源分派。**动 `DeckScreen` 必须装机逐项验**（r449 VerifyError 教训）。
+8. 真机（**Xiaomi 14** / 23127PN0CC）无线调试掉线时先 `adb mdns services` 现取端口（可能同时出现 `…(2)` 与非 `(2)` 两条，端口会轮换；`adb connect` 报 10061 就换另一条或让手机回到「无线调试」页）。装 **507** 后回看顶部「真机待验」表。
 
 ---
 
