@@ -42,7 +42,7 @@ class ButtonUnificationTest {
         // —— 裸 TextButton（27，多为行内轻动作链接）——
         "CollectionPages.kt" to mapOf("TextButton" to 2),
         "CollectionScreen.kt" to mapOf("TextButton" to 1),
-        "NasDuplicateGroupsScreen.kt" to mapOf("TextButton" to 3),  // 校验内容/保留一份/整组都不要
+        "NasDuplicateGroupsScreen.kt" to mapOf("TextButton" to 0),  // r668：三枚组级动作改走 LqButton（Secondary + 语义文字色）
         "QuarantineScreen.kt" to mapOf("TextButton" to 2),
         "SwipeableViewerOverlay.kt" to mapOf("TextButton" to 3),
         "ViewerOverlay.kt" to mapOf("TextButton" to 1),

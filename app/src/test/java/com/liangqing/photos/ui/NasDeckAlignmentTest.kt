@@ -116,6 +116,28 @@ class NasDeckAlignmentTest {
     }
 
     @Test
+    fun `r668 keep-all takes effect and group actions are framed`() {
+        val page = source("com/liangqing/photos/ui/NasDuplicateGroupsScreen.kt")
+        assertTrue(
+            "r668：整组保留必须真正生效（记录并移出清单）",
+            page.contains("vm.keepDuplicateGroups(")
+        )
+        assertTrue(
+            "r668：组卡三个动作要有边框按钮（走 LqButton Secondary，遵守按钮统一护栏）",
+            page.contains("com.tabula.v3.ui.components.LqButtonTone.Secondary")
+        )
+        val store = source("com/tabula/v3/data/repository/DupVerdictStore.kt")
+        assertTrue(
+            "r668：整组保留需持久化（重启后不再出现）",
+            store.contains("fun putKeptGroup(") && store.contains("fun loadKeptGroups(")
+        )
+        assertTrue(
+            "r668：保留可撤销",
+            page.contains("vm.clearKeptDuplicateGroups()")
+        )
+    }
+
+    @Test
     fun `cached backlog disposal moves the single file directly`() {
         val vm = source("com/liangqing/photos/app/NasSyncViewModel.kt")
         assertTrue(

@@ -374,6 +374,37 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
     var nasDupLoadedAt by mutableStateOf<Long?>(null)
         private set
 
+    /** r668：已「整组保留」的组数（清单里不再出现；可在页面撤销）。 */
+    var dupKeptCount by mutableIntStateOf(0)
+        private set
+    private var dupKeptSignatures: Set<String> = emptySet()
+
+    /**
+     * r668（用户报障：选中同组所有照片后「整组保留」不起作用）：
+     * 保留 = 一个决定，组要从清单里消失，并持久化（重启/重盘都不回来）；可整体撤销。
+     * 非破坏性动作，不需要二次确认。
+     */
+    fun keepDuplicateGroups(groups: List<com.tabula.v3.data.repository.NasDuplicatePolicy.Group>) {
+        if (groups.isEmpty()) return
+        groups.forEach {
+            dupVerdictStore.putKeptGroup(com.tabula.v3.data.repository.DupVerdictSignature.of(it))
+        }
+        dupKeptSignatures = dupVerdictStore.loadKeptGroups()
+        dupKeptCount = dupKeptSignatures.size
+        val removedSizes = groups.map { it.sizeBytes }.toSet()
+        nasDuplicateGroups = nasDuplicateGroups.filterNot { it.sizeBytes in removedSizes }
+        dupActionMessage = "已保留 ${groups.size} 组（不再出现在清单里，可在底部撤销）。"
+    }
+
+    /** 撤销全部「整组保留」：重新按快照分组。 */
+    fun clearKeptDuplicateGroups() {
+        dupVerdictStore.clearKeptGroups()
+        dupKeptSignatures = emptySet()
+        dupKeptCount = 0
+        loadNasDuplicates(force = true)
+        dupActionMessage = "已撤销全部保留。"
+    }
+
     /** r642：本进程内是否已经盘点过（默认只盘一次，避免每次进图库都读全树快照）。 */
     private var nasDupLoadedOnce = false
 
@@ -563,7 +594,13 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                         )
                     }
                 }
+                // r668（用户报障：整组保留「不起作用」）：保留过的组永久移出清单（可撤销）。
+                dupKeptSignatures = dupVerdictStore.loadKeptGroups()
+                dupKeptCount = dupKeptSignatures.size
                 nasDuplicateGroups = com.tabula.v3.data.repository.NasDuplicatePolicy.groupBySize(items)
+                    .filterNot {
+                        com.tabula.v3.data.repository.DupVerdictSignature.of(it) in dupKeptSignatures
+                    }
                 // r663：校验结论持久化 —— 按「大小 + 路径 + 修改时间」签名命中，文件没变不重跑。
                 val signatures = nasDuplicateGroups.map { group ->
                     group.sizeBytes to com.tabula.v3.data.repository.DupVerdictSignature.of(group)

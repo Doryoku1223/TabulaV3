@@ -59,12 +59,14 @@ fun LqButton(
     enabled: Boolean = true,
     loading: Boolean = false,
     fillWidth: Boolean = false,
+    /** r668：可选文字色（隔离/删除等语义色）；不传按 tone 的既有规则。 */
+    textColorOverride: Color? = null,
     leading: (@Composable () -> Unit)? = null
 ) {
     val isDark = LocalIsDarkTheme.current
     val clickable = enabled && !loading
     val shape = RoundedCornerShape(14.dp)
-    val contentColor = when (tone) {
+    val contentColor = textColorOverride ?: when (tone) {
         // 强调色深浅不一（金色 / 蓝色都有人传）：按亮度选黑或白，别把白字压在浅金底上。
         LqButtonTone.Primary -> if (accentColor.luminance() > 0.5f) Color(0xFF111111) else Color.White
         LqButtonTone.Secondary -> if (isDark) LqColor.primaryText(true) else LqColor.primaryText(false)

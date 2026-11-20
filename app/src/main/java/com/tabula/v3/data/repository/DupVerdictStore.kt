@@ -31,8 +31,10 @@ object DupVerdictSignature {
 /** 校验结论的本地存取（SharedPreferences；只存签名 → 结论名，体量很小）。 */
 class DupVerdictStore(context: Context) {
 
-    private val prefs = context.applicationContext
-        .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val appContext = context.applicationContext
+    private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    /** r668（用户报障：整组保留「不起作用」）：已保留组的签名，永久移出重复清单（可撤销）。 */
+    private val keptPrefs = appContext.getSharedPreferences(KEPT_PREFS_NAME, Context.MODE_PRIVATE)
 
     fun load(): Map<String, NasContentCheck.Verdict> = prefs.all.mapNotNull { (key, value) ->
         val name = value as? String ?: return@mapNotNull null
@@ -50,7 +52,19 @@ class DupVerdictStore(context: Context) {
         prefs.edit { stale.forEach { remove(it) } }
     }
 
+    fun loadKeptGroups(): Set<String> =
+        keptPrefs.all.filterValues { it is Boolean }.keys.toSet()
+
+    fun putKeptGroup(signature: String) {
+        keptPrefs.edit { putBoolean(signature, true) }
+    }
+
+    fun clearKeptGroups() {
+        keptPrefs.edit { clear() }
+    }
+
     private companion object {
         const val PREFS_NAME = "lq-dup-verdicts"
+        const val KEPT_PREFS_NAME = "lq-dup-kept"
     }
 }

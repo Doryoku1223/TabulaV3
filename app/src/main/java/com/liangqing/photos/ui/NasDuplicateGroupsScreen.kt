@@ -35,7 +35,6 @@ import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -56,6 +55,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.liangqing.photos.app.NasSyncViewModel
 import com.tabula.v3.data.repository.NasContentCheck
 import com.tabula.v3.data.repository.NasDuplicatePolicy
@@ -64,7 +64,6 @@ import com.tabula.v3.ui.components.BatchActionItem
 import com.tabula.v3.ui.components.EmptyStateView
 import com.tabula.v3.ui.components.FileFacts
 import com.tabula.v3.ui.components.liquidglass.recordBackdrop
-import com.tabula.v3.ui.components.InfoDetail
 import com.tabula.v3.ui.components.PageInsets
 import com.tabula.v3.ui.components.RemoteViewerEntry
 import com.tabula.v3.ui.components.SourceRect
@@ -258,6 +257,9 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                         .fillMaxWidth()
                         .padding(horizontal = PageInsets.CONTENT_HORIZONTAL)
                 ) {
+                    // r668（用户：「顶部排版依然凌乱」）：收敛成两行 —— 统计+详情入口一行、校验状态一行；
+// 判定口径与盘点时间收进「详情」展开，默认不占版面。
+                    var showTopDetail by remember { mutableStateOf(false) }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             "${visibleGroups.size} 组",
@@ -274,15 +276,33 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false)
                         )
-                    }
-                    // r664（用户：「顶栏小字显示不全」）：盘点时间单独一行 —— 挤在统计行右侧
-                    // 会把「可释放 X」截掉（真机 400dp 宽实测）。
-                    vm.nasDupLoadedAt?.let { millis ->
+                        Spacer(Modifier.weight(1f))
                         Text(
+                            "详情",
+                            color = LqColor.AccentBlue,
+                            fontSize = LqFont.Caption,
+                            modifier = Modifier
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) { showTopDetail = !showTopDetail }
+                                .padding(horizontal = 4.dp, vertical = 4.dp)
+                        )
+                    }
+                    if (showTopDetail) {
+                        val loadedText = vm.nasDupLoadedAt?.let { millis ->
                             "盘点于 " + java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault())
-                                .format(java.util.Date(millis)),
+                                .format(java.util.Date(millis)) + "。"
+                        }.orEmpty()
+                        com.tabula.v3.ui.components.JustifiedNoteText(
+                            text = "判定口径：先按文件大小分组（≥ 1 MB、≥ 2 份），再对每份取头 256 KB + 尾 256 KB 算 SHA-256。" +
+                                "进页自动校验；结论按文件版本记住，文件没变不重复跑。" + loadedText,
                             color = secondaryTextColor,
-                            fontSize = LqFont.Micro
+                            style = androidx.compose.ui.text.TextStyle(
+                                fontSize = LqFont.Caption,
+                                lineHeight = 17.sp
+                            ),
+                            modifier = Modifier.padding(top = 6.dp)
                         )
                     }
                     val checked = verdicts.size
@@ -314,11 +334,6 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                             )
                         }
                     }
-                    InfoDetail(
-                        text = "判定口径：先按文件大小分组（≥ 1 MB、≥ 2 份），再对每份取头 256 KB + 尾 256 KB 算 SHA-256。" +
-                            "进页会自动校验；结论按文件版本记住，文件没变不重复跑。±",
-                        horizontalPadding = 0.dp
-                    )
                 }
                 Spacer(Modifier.height(6.dp))
             }
@@ -419,17 +434,48 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                                 }
                             },
                             // r651：整组都不要 —— 这一组每份都移隔离，一份不留（二次确认）。
-                            onQuarantineAll = { wholeGroupTarget = group }
+                            onQuarantineAll = { wholeGroupTarget = group },
+                            // r668：全部保留 = 记录并移出清单（可撤销）。
+                            onKeepAll = { vm.keepDuplicateGroups(listOf(group)) }
                         )
                     }
                     item(key = "footer") {
-                        Text(
-                            "隔离 = 把冗余副本搬进 NAS 隔离区（可在隔离区放回），不删除任何文件。" +
-                                "彻底删除需你自己在 NAS 的 App / 网页里做。",
-                            color = secondaryTextColor,
-                            fontSize = LqFont.Caption,
-                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp).navigationBarsPadding()
-                        )
+                        Column(Modifier.fillMaxWidth()) {
+                            // r668：已「整组保留」的组可在这里撤销（否则会一直隐藏）。
+                            if (vm.dupKeptCount > 0) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        "已保留 ${vm.dupKeptCount} 组（不在清单里）",
+                                        color = secondaryTextColor,
+                                        fontSize = LqFont.Micro
+                                    )
+                                    Spacer(Modifier.weight(1f))
+                                    Text(
+                                        "撤销",
+                                        color = LqColor.AccentBlue,
+                                        fontSize = LqFont.Caption,
+                                        modifier = Modifier
+                                            .clickable(
+                                                interactionSource = remember { MutableInteractionSource() },
+                                                indication = null
+                                            ) { vm.clearKeptDuplicateGroups() }
+                                            .padding(horizontal = 4.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                            // r668（用户：「底部小字备注两边边距有问题」）：与卡片同一列宽（contentPadding 12/20）
+                            // 之外不再叠加内边距，并改两端对齐，视觉上左右齐边。
+                            com.tabula.v3.ui.components.JustifiedNoteText(
+                                text = "隔离 = 把冗余副本搬进 NAS 隔离区（可在隔离区放回），不删除任何文件。" +
+                                    "彻底删除需你自己在 NAS 的 App / 网页里做。",
+                                color = secondaryTextColor,
+                                style = androidx.compose.ui.text.TextStyle(
+                                    fontSize = LqFont.Caption,
+                                    lineHeight = 17.sp
+                                ),
+                                modifier = Modifier.padding(top = 4.dp).navigationBarsPadding()
+                            )
+                        }
                     }
                 }
             }
@@ -464,11 +510,16 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                 ) {
                     BatchActionItem(
                         icon = Icons.Rounded.DoneAll,
-                        label = "保留所选",
-                        tint = if (batchVictims.isEmpty()) secondaryTextColor else LqColor.AccentBlue,
+                        label = if (batchVictims.isEmpty() && selectedGroups.isNotEmpty()) "全部保留" else "保留所选",
+                        tint = if (selectedGroups.isEmpty()) secondaryTextColor else LqColor.AccentBlue,
                         onClick = {
                             when {
-                                batchVictims.isEmpty() || vm.nasDupLoading -> Unit
+                                selectedGroups.isEmpty() || vm.nasDupLoading -> Unit
+                                // r668：所选组全部已勾保留 = 整组保留（记录并移出清单）。
+                                batchVictims.isEmpty() -> {
+                                    vm.keepDuplicateGroups(selectedGroups)
+                                    selectedSizes = emptySet()
+                                }
                                 anyDiffers -> batchDiffersConfirm = true
                                 else -> vm.quarantineDuplicatePaths(batchVictims)
                             }
@@ -652,7 +703,9 @@ private fun DuplicateGroupCard(
     selected: Boolean = false,
     onToggleSelect: () -> Unit = {},
     /** r651：整组都不要 —— 这一组每份都移隔离，一份不留。 */
-    onQuarantineAll: () -> Unit = {}
+    onQuarantineAll: () -> Unit = {},
+    /** r668：全部保留 —— 组从清单移出并持久化（可撤销）。 */
+    onKeepAll: () -> Unit = {}
 ) {
     Column(
         Modifier
@@ -739,54 +792,44 @@ private fun DuplicateGroupCard(
         }
 
         Spacer(Modifier.height(2.dp))
-        // r663（用户：「我自己可以选择，保留一份、还是两份或者是多份」）：
-        // 组级动作按「保留集」实时算份数；内容不同的组开放同款动作，但用琥珀色并走二次确认。
+        // r668（用户：「选中同组所有照片，整组保留不起作用」）：全部勾保留 = 一个决定 ——
+        // 组从清单消失并持久化（VM 里记签名），不再只是把按钮置灰。
         val victims = com.liangqing.photos.deck.NasDuplicateKeepPlan.victimsOf(group, keptPaths)
         val movingColor = if (verdict == NasContentCheck.Verdict.DIFFERS) Color(0xFFFF9500) else LqColor.AccentBlue
+        Text(
+            com.liangqing.photos.deck.NasDuplicateKeepPlan.actionLabel(group, keptPaths) +
+                "（点每行右侧圆圈调整保留）",
+            color = secondaryTextColor,
+            fontSize = LqFont.Micro,
+            modifier = Modifier.padding(top = 2.dp, bottom = 4.dp)
+        )
+        // r668（用户：「三个按钮没有框子，不好看」）：三枚带描边的等宽按钮（12dp 小胶囊语言）。
         Row(
             Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            TextButton(
-                onClick = onVerify,
+            GroupActionChip(
+                text = "校验内容",
+                color = if (verifying) secondaryTextColor else LqColor.AccentBlue,
                 enabled = !verifying,
-                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)
-            ) {
-                Text(
-                    "校验内容",
-                    color = if (verifying) secondaryTextColor else LqColor.AccentBlue,
-                    fontSize = LqFont.Caption,
-                    maxLines = 1
-                )
-            }
-            TextButton(
-                onClick = onQuarantine,
-                enabled = victims.isNotEmpty(),
-                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)
-            ) {
-                Text(
-                    com.liangqing.photos.deck.NasDuplicateKeepPlan.actionLabel(group, keptPaths),
-                    color = if (victims.isEmpty()) secondaryTextColor else movingColor,
-                    fontSize = LqFont.Caption,
-                    maxLines = 1
-                )
-            }
-            // r651（用户：「考虑到整组照片都不要的情况」）：整组一份不留。
-            // 与「保留这份」并列但用危险色，点了还要二次确认。
-            TextButton(
-                onClick = onQuarantineAll,
+                onClick = onVerify,
+                modifier = Modifier.weight(1f)
+            )
+            GroupActionChip(
+                text = if (victims.isEmpty()) "全部保留" else "执行保留",
+                color = if (victims.isEmpty()) LqColor.AccentBlue else movingColor,
+                enabled = true,
+                onClick = { if (victims.isEmpty()) onKeepAll() else onQuarantine() },
+                modifier = Modifier.weight(1f)
+            )
+            GroupActionChip(
+                text = "整组都不要",
+                color = Color(0xFFFF453A),
                 enabled = members.isNotEmpty(),
-                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)
-            ) {
-                Text(
-                    "整组都不要",
-                    color = Color(0xFFFF453A),
-                    fontSize = LqFont.Caption,
-                    maxLines = 1,
-                    softWrap = false
-                )
-            }
+                onClick = onQuarantineAll,
+                modifier = Modifier.weight(1f)
+            )
         }
         if (verdict == NasContentCheck.Verdict.DIFFERS) {
             Text(
@@ -797,6 +840,25 @@ private fun DuplicateGroupCard(
             )
         }
     }
+}
+
+/** r668：组卡底部的等宽描边按钮（走 LqButton，遵守按钮统一护栏）。 */
+@Composable
+private fun GroupActionChip(
+    text: String,
+    color: Color,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    com.tabula.v3.ui.components.LqButton(
+        text = text,
+        onClick = onClick,
+        modifier = modifier,
+        tone = com.tabula.v3.ui.components.LqButtonTone.Secondary,
+        enabled = enabled,
+        textColorOverride = color
+    )
 }
 
 @Composable
