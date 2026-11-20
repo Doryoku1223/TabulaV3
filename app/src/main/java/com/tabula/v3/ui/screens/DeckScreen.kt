@@ -2076,6 +2076,11 @@ private fun DeckContent(
     val hasNext = currentIndex < images.lastIndex
     val remaining = (images.size - currentIndex - 1).coerceAtLeast(0)
     val currentImage = images.getOrNull(currentIndex)
+    // r657：牌堆已改成统一模型 `DeckItem`——本机这批包成 `DeckItem.Local` 传入，
+    // NAS 牌堆包成 `DeckItem.Nas`，卡片几何 / 手势 / 动画共用一份实现。
+    val deckItems = remember(images) {
+        images.map { com.liangqing.photos.deck.DeckItem.Local(it) }
+    }
     
     // 下滑归类模式状态
     var isClassifyMode by remember { mutableStateOf(false) }
@@ -2139,11 +2144,11 @@ private fun DeckContent(
             ) {
                 if (images.isNotEmpty() && currentIndex < images.size) {
                     SwipeableCardStack(
-                        images = images,
+                        items = deckItems,
                         currentIndex = currentIndex,
                         onIndexChange = onIndexChange,
-                        onRemove = onRemove,
-                        onCardClick = onCardClick,
+                        onRemove = { item -> item.localImage?.let(onRemove) },
+                        onCardClick = { item, rect -> item.localImage?.let { onCardClick(it, rect) } },
                         showHdrBadges = displayArgs.showHdrBadges,
                         showMotionBadges = displayArgs.showMotionBadges,
                         showCardMetadata = displayArgs.showCardMetadata,

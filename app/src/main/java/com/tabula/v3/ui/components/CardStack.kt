@@ -46,6 +46,9 @@ import androidx.compose.ui.unit.IntSize
 import coil.imageLoader
 import coil.memory.MemoryCache
 import com.tabula.v3.BuildConfig
+import com.liangqing.photos.deck.DeckItem
+import com.liangqing.photos.deck.DeckMedia
+import com.liangqing.photos.deck.DeckMetaText
 import com.tabula.v3.data.model.Album
 import com.tabula.v3.data.model.ImageFile
 import com.tabula.v3.data.preferences.SwipeStyle
@@ -129,6 +132,70 @@ private fun rememberCardMetadataLines(
 }
 
 /**
+ * r657：当前卡底部的两行元数据 —— 本机走 [rememberCardMetadataLines]（含 EXIF 地名），
+ * NAS 走 [DeckMetaText.linesFor]（与手机同一套时间/大小格式化），地名由调用方通过
+ * `nasMetadataFor` 注入（它要拉文件头读 GPS，不能在这里隐式发请求）。
+ */
+@Composable
+private fun rememberItemMetadataLines(
+    item: DeckItem?,
+    p: SwipeableParams
+): Pair<String?, String?> {
+    if (item is DeckItem.Local) {
+        return rememberCardMetadataLines(item.image, p.showCardMetadata, p.showCardLocation)
+    }
+    if (item is DeckItem.Nas) {
+        if (!p.showCardMetadata) return null to null
+        return p.nasMetadataFor?.invoke(item) ?: DeckMetaText.linesFor(item.media)
+    }
+    return null to null
+}
+
+/**
+ * r657：牌堆卡片的外观分派 —— 几何（圆角/阴影/宽高比/位移）全部由调用方传入，
+ * 两种来源共用同一套；差异只在“图像从哪里来”与“来源角标”。
+ */
+@Composable
+private fun DeckCardView(
+    item: DeckItem,
+    p: SwipeableParams,
+    modifier: Modifier = Modifier,
+    cornerRadius: androidx.compose.ui.unit.Dp = 16.dp,
+    elevation: androidx.compose.ui.unit.Dp = 8.dp,
+    metadataLines: Pair<String?, String?> = null to null,
+    videoPlaying: Boolean = false,
+    onTogglePlay: (() -> Unit)? = null
+) {
+    when (item) {
+        is DeckItem.Local -> {
+            val badgeInfo = rememberImageBadges(item.image, p.showHdrBadges, p.showMotionBadges)
+            ImageCard(
+                imageFile = item.image,
+                modifier = modifier,
+                cornerRadius = cornerRadius,
+                elevation = elevation,
+                badges = badgeInfo.textBadges,
+                isLive = badgeInfo.isLive,
+                metadataLines = metadataLines,
+                videoPlaying = videoPlaying,
+                onTogglePlay = onTogglePlay
+            )
+        }
+        is DeckItem.Nas -> {
+            com.liangqing.photos.ui.NasDeckCard(
+                item = item.media,
+                urlFor = p.nasUrlFor ?: { "" },
+                authHeader = p.nasAuthHeader ?: { "" },
+                modifier = modifier,
+                cornerRadius = cornerRadius,
+                elevation = elevation,
+                metadataLines = metadataLines
+            )
+        }
+    }
+}
+
+/**
  * 三层卡片堆叠组件 - 无限洗牌手势引擎
  *
  * 核心交互：
@@ -205,11 +272,11 @@ private fun rememberVideoDisplayAspectRatio(image: ImageFile?, enabled: Boolean)
  * 普通 class、不标 @Immutable：参数里有 List/Map，标成稳定会改变重组跳过语义。
  */
 private class SwipeableParams(
-    val images: List<ImageFile>,
+    val items: List<DeckItem>,
     val currentIndex: Int,
     val onIndexChange: (Int) -> Unit,
-    val onRemove: (ImageFile) -> Unit,
-    val onCardClick: ((ImageFile, SourceRect) -> Unit)? = null,
+    val onRemove: (DeckItem) -> Unit,
+    val onCardClick: ((DeckItem, SourceRect) -> Unit)? = null,
     val showHdrBadges: Boolean = false,
     val showMotionBadges: Boolean = false,
     val showCardMetadata: Boolean = false,
@@ -247,7 +314,11 @@ private class SwipeableParams(
     val fixedTagTriggerIndex: Int? = null,
     // 固定标签 Genie 动画完成回调
     val onFixedTagAnimationComplete: (() -> Unit)? = null,
-    val genieController: GenieAnimationController
+    val genieController: GenieAnimationController,
+    /** r657：NAS 条目的取数回调。本机牌堆传 null —— NAS 卡的缩略图、元数据全靠这三个。 */
+    val nasUrlFor: ((String) -> String)? = null,
+    val nasAuthHeader: (() -> String)? = null,
+    val nasMetadataFor: ((DeckItem.Nas) -> Pair<String?, String?>)? = null
 )
 
 
@@ -258,17 +329,20 @@ private class SwipeableParams(
 // 静态分析看不出分支互斥，显式抑制并留证。
 @Suppress("ComposeModifierReused")
 fun SwipeableCardStack(
-    images: List<ImageFile>,
+    /** r657：本机与 NAS 共用的统一牌堆模型（`DeckItem.Local` / `DeckItem.Nas`）。 */
+    items: List<DeckItem>,
     currentIndex: Int,
     onIndexChange: (Int) -> Unit,
-    onRemove: (ImageFile) -> Unit,
-    onCardClick: ((ImageFile, SourceRect) -> Unit)? = null,
+    onRemove: (DeckItem) -> Unit,
+    // ComposeParameterOrder：无默认值的参数必须全部在 modifier 之前 —— genieController 不能再放到签名末尾。
+    genieController: GenieAnimationController,
+    modifier: Modifier = Modifier,
+    onCardClick: ((DeckItem, SourceRect) -> Unit)? = null,
     showHdrBadges: Boolean = false,
     showMotionBadges: Boolean = false,
     showCardMetadata: Boolean = false,
     showCardLocation: Boolean = false,
     enableSwipeHaptics: Boolean = true,
-    modifier: Modifier = Modifier,
     cardAspectRatio: Float = 3f / 4f,
     // 卡片样式模式（固定/自适应）
     isAdaptiveCardStyle: Boolean = false,
@@ -300,56 +374,67 @@ fun SwipeableCardStack(
     fixedTagTriggerIndex: Int? = null,
     // 固定标签 Genie 动画完成回调
     onFixedTagAnimationComplete: (() -> Unit)? = null,
-    genieController: GenieAnimationController
+    nasUrlFor: ((String) -> String)? = null,
+    nasAuthHeader: (() -> String)? = null,
+    nasMetadataFor: ((DeckItem.Nas) -> Pair<String?, String?>)? = null
 ) {
+    // r657：改为具名传参 —— 公开签名为了 ComposeParameterOrder 调过次序（genieController 前移），
+    // 位置参数会静默搞错谁是谁。
     SwipeableCardStackContent(
         SwipeableParams(
-            images,
-            currentIndex,
-            onIndexChange,
-            onRemove,
-            onCardClick,
-            showHdrBadges,
-            showMotionBadges,
-            showCardMetadata,
-            showCardLocation,
-            enableSwipeHaptics,
-            modifier,
-            cardAspectRatio,
-            isAdaptiveCardStyle,
-            swipeStyle,
-            enableDownSwipeClassify,
-            onDownSwipeTrigger,
-            albums,
-            onClassifyToAlbum,
-            onCreateNewAlbum,
-            onClassifyModeChange,
-            onSelectedIndexChange,
-            tagPositions,
-            tagsPerRow,
-            tagSwitchSpeed,
-            trashButtonBounds,
-            onSwipeStart,
-            fixedTagTriggerIndex,
-            onFixedTagAnimationComplete,
-            genieController,
+            items = items,
+            currentIndex = currentIndex,
+            onIndexChange = onIndexChange,
+            onRemove = onRemove,
+            onCardClick = onCardClick,
+            showHdrBadges = showHdrBadges,
+            showMotionBadges = showMotionBadges,
+            showCardMetadata = showCardMetadata,
+            showCardLocation = showCardLocation,
+            enableSwipeHaptics = enableSwipeHaptics,
+            modifier = modifier,
+            cardAspectRatio = cardAspectRatio,
+            isAdaptiveCardStyle = isAdaptiveCardStyle,
+            swipeStyle = swipeStyle,
+            enableDownSwipeClassify = enableDownSwipeClassify,
+            onDownSwipeTrigger = onDownSwipeTrigger,
+            albums = albums,
+            onClassifyToAlbum = onClassifyToAlbum,
+            onCreateNewAlbum = onCreateNewAlbum,
+            onClassifyModeChange = onClassifyModeChange,
+            onSelectedIndexChange = onSelectedIndexChange,
+            tagPositions = tagPositions,
+            tagsPerRow = tagsPerRow,
+            tagSwitchSpeed = tagSwitchSpeed,
+            trashButtonBounds = trashButtonBounds,
+            onSwipeStart = onSwipeStart,
+            fixedTagTriggerIndex = fixedTagTriggerIndex,
+            onFixedTagAnimationComplete = onFixedTagAnimationComplete,
+            genieController = genieController,
+            nasUrlFor = nasUrlFor,
+            nasAuthHeader = nasAuthHeader,
+            nasMetadataFor = nasMetadataFor,
         )
     )
 }
 
 @Composable
 private fun SwipeableCardStackContent(p: SwipeableParams) {
-    if (p.images.isEmpty()) return
+    if (p.items.isEmpty()) return
     
     // 根据切换样式分发到不同的实现
     if (p.swipeStyle == SwipeStyle.DRAW) {
+        // 摸牌样式只有本机牌堆在用（NAS 直接整理走 SHUFFLE），这里把统一模型拆回
+        // ImageFile 交给既有实现；顺序不变，索引语义一致。
         DrawModeCardStack(
             DrawModeParams(
-                images = p.images,
+                images = p.items.mapNotNull { it.localImage },
                 currentIndex = p.currentIndex,
                 onIndexChange = p.onIndexChange,
-                onRemove = p.onRemove,
-                onCardClick = p.onCardClick,
+                onRemove = { image -> p.onRemove(DeckItem.Local(image)) },
+                onCardClick = p.onCardClick?.let { callback ->
+                    { image: ImageFile, rect: SourceRect -> callback(DeckItem.Local(image), rect) }
+                },
                 showHdrBadges = p.showHdrBadges,
                 showMotionBadges = p.showMotionBadges,
                 // p.showCardMetadata / p.showCardLocation 本函数没透传（r608 前就没传），
@@ -491,15 +576,20 @@ private fun SwipeableCardStackContent(p: SwipeableParams) {
     // 预加载当前索引前后的图片，加快卡片显示速度
     // 优化：减少预加载范围（从 3 降到 1），减少内存压力
     val preloadingManager = remember { PreloadingManager(context, preloadRange = 1) }
-    
-    LaunchedEffect(p.currentIndex, p.images) {
+
+    // r657：预加载只对本机条目有意义（NAS 走按需 Range 拉缩略图 + 自带内存缓存）。
+    val preloadableImages = remember(p.items) { p.items.mapNotNull { it.localImage } }
+
+    LaunchedEffect(p.currentIndex, preloadableImages) {
         // 预加载当前索引周围的图片
         // 优化：使用更小的尺寸（720x960）以匹配优化后的 ImageCard
-        preloadingManager.preloadAround(
-            images = p.images,
-            currentIndex = p.currentIndex,
-            cardSize = IntSize(720, 960)  // 从 1080x1440 降到 720x960
-        )
+        if (preloadableImages.isNotEmpty()) {
+            preloadingManager.preloadAround(
+                images = preloadableImages,
+                currentIndex = p.currentIndex,
+                cardSize = IntSize(720, 960)  // 从 1080x1440 降到 720x960
+            )
+        }
     }
 
     // ========== 背景卡片呼吸感响应 ==========
@@ -516,26 +606,28 @@ private fun SwipeableCardStackContent(p: SwipeableParams) {
     var containerBounds by remember { mutableStateOf(Rect.Zero) }
 
     // 获取三张卡的数据（不使用取模，避免首尾卡片重复显示）
-    val currentImage = p.images.getOrNull(p.currentIndex)
-    val nextImage = p.images.getOrNull(p.currentIndex + 1)
-    val prevImage = p.images.getOrNull(p.currentIndex - 1)
+    val currentItem = p.items.getOrNull(p.currentIndex)
+    val nextItem = p.items.getOrNull(p.currentIndex + 1)
+    val prevItem = p.items.getOrNull(p.currentIndex - 1)
+    // 本机专属能力（预加载 / HDR 徽标 / Genie 动画 / 视频比例）都靠这两个是否为空判断。
+    val currentImage = currentItem?.localImage
 
     /**
      * 只有顶牌会播。以 currentImage.id 为 remember key = 换牌即自动停，
      * 不需要额外的副作用去"记得关掉上一张"。
      * （照片与视频不会同池，所以这里的 id 不存在跨表重号问题。）
      */
-    var videoPlaying by remember(currentImage?.id) { mutableStateOf(false) }
+    var videoPlaying by remember(currentItem?.key) { mutableStateOf(false) }
 
     // 检查边界
-    val hasNext = p.currentIndex < p.images.lastIndex
+    val hasNext = p.currentIndex < p.items.lastIndex
     val hasPrev = p.currentIndex > 0
     
     // 计算实际卡片比例（自适应模式下根据当前图片比例计算，三层卡片统一使用）
     // 视频单独补显示宽高：MediaStore 的宽高对部分视频是 0、且不含旋转信息，直接用会让
     // 竖拍视频拿到横屏比例，观感就是"视频永远是固定比例"。牌堆一次只显一张，逐个补元数据的代价可以接受。
     val videoDisplayAspectRatio = rememberVideoDisplayAspectRatio(currentImage, p.isAdaptiveCardStyle)
-    val actualCardAspectRatio = remember(currentImage?.id, p.isAdaptiveCardStyle, videoDisplayAspectRatio) {
+    val actualCardAspectRatio = remember(currentItem?.key, p.isAdaptiveCardStyle, videoDisplayAspectRatio) {
         when {
             !p.isAdaptiveCardStyle || currentImage == null -> p.cardAspectRatio
             videoDisplayAspectRatio != null -> calculateCardAspectRatio(videoDisplayAspectRatio, true)
@@ -768,7 +860,7 @@ private fun SwipeableCardStackContent(p: SwipeableParams) {
 
         try {
             // 检查是否滑到最后一张
-            val isLastCard = direction > 0 && p.currentIndex >= p.images.lastIndex
+            val isLastCard = direction > 0 && p.currentIndex >= p.items.lastIndex
 
             if (isLastCard) {
                 // 滑动到完成页面：使用平滑的淡出效果，无需显示斜着的卡片
@@ -854,7 +946,9 @@ private fun SwipeableCardStackContent(p: SwipeableParams) {
      * 使用 try-finally 确保状态正确重置
      */
     suspend fun executeDeleteAnimation(playHaptic: Boolean) {
-        val currentImg = currentImage ?: return
+        val item = currentItem ?: return
+        // NAS 条目没有本机 Uri（Genie 动画要按 Uri 解码），走同一条动画的 fallback 分支。
+        val currentImg = item.localImage
         
         try {
             // 触发震动反馈
@@ -887,8 +981,8 @@ private fun SwipeableCardStackContent(p: SwipeableParams) {
                 }
             }
             
-            // 如果预加载失败或超时，快速加载一个
-            if (bitmap == null) {
+            // 如果预加载失败或超时，快速加载一个（NAS 条目没有本机 Uri，直接走 fallback 动画）
+            if (bitmap == null && currentImg != null) {
                 val maxSize = 300
                 val scale = minOf(maxSize / topCardBounds.width.coerceAtLeast(1f), maxSize / topCardBounds.height.coerceAtLeast(1f), 1f)
                 val bitmapWidth = (topCardBounds.width * scale).toInt().coerceAtLeast(50)
@@ -928,8 +1022,8 @@ private fun SwipeableCardStackContent(p: SwipeableParams) {
                     direction = GenieDirection.UP,  // 向上吸入
                     durationMs = genieAnimDuration,
                     onComplete = {
-                        // 执行删除回调
-                        p.onRemove(currentImg)
+                        // 执行删除回调（统一模型：本机那张由 DeckScreen 走回收站，NAS 走隔离）
+                        p.onRemove(item)
                     }
                 )
             } else {
@@ -946,7 +1040,7 @@ private fun SwipeableCardStackContent(p: SwipeableParams) {
                 scope.launch { dragAlpha.animateTo(0f, tween(animDuration, easing = easeInOut)) }
                 
                 kotlinx.coroutines.delay(animDuration.toLong())
-                p.onRemove(currentImg)
+                p.onRemove(item)
             }
         } finally {
             // 确保状态正确重置
@@ -1175,11 +1269,11 @@ private fun SwipeableCardStackContent(p: SwipeableParams) {
     ) {
         // ========== 底层卡片 (Prev) ==========
         // 只有当有前一张图片时才显示，少量图片时不显示 Placeholder 避免视觉混乱
-        if (prevImage != null && hasPrev) {
-            key(prevImage.id) {
-                val badgeInfo1 = rememberImageBadges(prevImage, p.showHdrBadges, p.showMotionBadges)
-                ImageCard(
-                    imageFile = prevImage,
+        if (prevItem != null && hasPrev) {
+            key(prevItem.key) {
+                DeckCardView(
+                    item = prevItem,
+                    p = p,
                     modifier = Modifier
                         .zIndex(0f)
                         .fillMaxWidth(0.85f)
@@ -1192,12 +1286,10 @@ private fun SwipeableCardStackContent(p: SwipeableParams) {
                             rotationZ = -8f
                         },
                     cornerRadius = 16.dp,
-                    elevation = 4.dp,
-                    badges = badgeInfo1.textBadges,
-                    isLive = badgeInfo1.isLive
+                    elevation = 4.dp
                 )
             }
-        } else if (p.images.size >= 3) {
+        } else if (p.items.size >= 3) {
             // 只有当图片数量 >= 3 时才显示 Placeholder，营造堆叠效果
             ImageCardPlaceholder(
                 modifier = Modifier
@@ -1218,11 +1310,11 @@ private fun SwipeableCardStackContent(p: SwipeableParams) {
 
         // ========== 中层卡片 (Next) ==========
         // 只有当有下一张图片时才显示，少量图片时不显示 Placeholder
-        if (nextImage != null && hasNext) {
-            key(nextImage.id) {
-                val badgeInfo2 = rememberImageBadges(nextImage, p.showHdrBadges, p.showMotionBadges)
-                ImageCard(
-                    imageFile = nextImage,
+        if (nextItem != null && hasNext) {
+            key(nextItem.key) {
+                DeckCardView(
+                    item = nextItem,
+                    p = p,
                     modifier = Modifier
                         .zIndex(1f)
                         .fillMaxWidth(0.85f)
@@ -1235,12 +1327,10 @@ private fun SwipeableCardStackContent(p: SwipeableParams) {
                             rotationZ = 8f
                         },
                     cornerRadius = 16.dp,
-                    elevation = 6.dp,
-                    badges = badgeInfo2.textBadges,
-                    isLive = badgeInfo2.isLive
+                    elevation = 6.dp
                 )
             }
-        } else if (p.images.size >= 3) {
+        } else if (p.items.size >= 3) {
             // 只有当图片数量 >= 3 时才显示 Placeholder
             ImageCardPlaceholder(
                 modifier = Modifier
@@ -1260,13 +1350,13 @@ private fun SwipeableCardStackContent(p: SwipeableParams) {
         }
 
         // ========== 顶层卡片 (Current) - 可交互 ==========
-        if (currentImage != null) {
-            key(currentImage.id) {
+        if (currentItem != null) {
+            key(currentItem.key) {
                 val velocityTracker = remember { VelocityTracker() }
 
-                val badgeInfo3 = rememberImageBadges(currentImage, p.showHdrBadges, p.showMotionBadges)
-                ImageCard(
-                    imageFile = currentImage,
+                DeckCardView(
+                    item = currentItem,
+                    p = p,
                     modifier = Modifier
                         .zIndex(if (isTransitioning && pendingIndexChange != 0) -1f else 2f)
                         .fillMaxWidth(0.85f)
@@ -1295,7 +1385,7 @@ private fun SwipeableCardStackContent(p: SwipeableParams) {
                                             height = topCardBounds.height,
                                             cornerRadius = 16f
                                         )
-                                        p.onCardClick(currentImage, sourceRect)
+                                        p.onCardClick(currentItem, sourceRect)
                                     }
                                 }
                             )
@@ -1326,7 +1416,7 @@ private fun SwipeableCardStackContent(p: SwipeableParams) {
                                         startOffset.y / size.height.toFloat()
                                     )
                                     debugCardStackLog(
-                                        "dragStart shuffle idx=${p.currentIndex} img=${currentImage.id} " +
+                                        "dragStart shuffle idx=${p.currentIndex} key=${currentItem.key} " +
                                             "trans=$isTransitioning locked=$lockedDirection hasPrev=$hasPrev hasNext=$hasNext"
                                     )
                                 },
@@ -1682,13 +1772,9 @@ private fun SwipeableCardStackContent(p: SwipeableParams) {
                         },
                     cornerRadius = 16.dp,
                     elevation = 8.dp,
-                    badges = badgeInfo3.textBadges,
-                    isLive = badgeInfo3.isLive,
-                    metadataLines = rememberCardMetadataLines(
-                        currentImage, p.showCardMetadata, p.showCardLocation
-                    ),
+                    metadataLines = rememberItemMetadataLines(currentItem, p),
                     videoPlaying = videoPlaying,
-                    onTogglePlay = if (currentImage.isVideo) {
+                    onTogglePlay = if (currentItem.isVideo) {
                         { videoPlaying = !videoPlaying }
                     } else null
                 )

@@ -30,6 +30,8 @@ import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.DeleteForever
+import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -46,6 +48,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -55,8 +59,11 @@ import androidx.compose.ui.unit.dp
 import com.liangqing.photos.app.NasSyncViewModel
 import com.tabula.v3.data.repository.NasContentCheck
 import com.tabula.v3.data.repository.NasDuplicatePolicy
+import com.tabula.v3.ui.components.BatchActionBar
+import com.tabula.v3.ui.components.BatchActionItem
 import com.tabula.v3.ui.components.EmptyStateView
 import com.tabula.v3.ui.components.FileFacts
+import com.tabula.v3.ui.components.liquidglass.recordBackdrop
 import com.tabula.v3.ui.components.InfoDetail
 import com.tabula.v3.ui.components.PageInsets
 import com.tabula.v3.ui.components.RemoteViewerEntry
@@ -137,6 +144,12 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
     // 整组都不要 / 批量整组都不要的确认目标（这些动作一份不留，必须二次确认）。
     var wholeGroupTarget by remember { mutableStateOf<com.tabula.v3.data.repository.NasDuplicatePolicy.Group?>(null) }
     var batchWholeGroupConfirm by remember { mutableStateOf(false) }
+
+    // r657（用户：「底部筛选胶囊的 UI 和其他页面的没有统一」）：根因是这一页没给 FilterDock
+    // 录制背后内容，只能走 AdaptiveGlass 手写兑底 —— 其它浏览器页传的是真 backdrop 玻璃。
+    // 这里补上与相册页同一套录制（`rememberGraphicsLayer` + `recordBackdrop`）。
+    val dockBackdropLayer = rememberGraphicsLayer()
+    var dockBackdropCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
 
     val isDark = LocalIsDarkTheme.current
     val textColor = LqColor.primaryText(isDark)
@@ -245,7 +258,9 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                 }
             } else {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .recordBackdrop(dockBackdropLayer, onCoordinates = { dockBackdropCoords = it }),
                     contentPadding = PaddingValues(
                         start = PageInsets.CONTENT_HORIZONTAL,
                         end = PageInsets.CONTENT_HORIZONTAL,
@@ -352,43 +367,34 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                 val allCount = remember(selectedGroups) {
                     com.liangqing.photos.deck.NasDuplicateBatchPlan.memberCount(selectedGroups)
                 }
-                Column(
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .padding(horizontal = PageInsets.CONTENT_HORIZONTAL)
-                        .navigationBarsPadding()
-                        .padding(bottom = 16.dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(cardColor)
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                // r657（用户：「多选后底部的处理按钮外面有个边框，边框在浅色、深色下都看不清」）：
+                // 原来是自己写的圆角卡片 + 两枚 LqButton，Secondary 那枚的描边在玻璃底上直接消失。
+                // 换相册页/四清单/隔离区/回收站同一个 `BatchActionBar`（渐变底 + 图标纵排，无描边）。
+                BatchActionBar(
+                    summary = if (selectedGroups.isEmpty()) {
+                        "点组卡片选择要处理的组"
+                    } else {
+                        "已选 ${selectedGroups.size} 组 · 共 $allCount 份 · " +
+                            "各留一份可释放 ${formatBytes(selectedGroups.sumOf { it.wastedBytes })}"
+                    },
+                    modifier = Modifier.align(Alignment.BottomCenter)
                 ) {
-                    Text(
-                        if (selectedGroups.isEmpty()) "点组卡片选择要处理的组" else
-                            "已选 ${selectedGroups.size} 组 · 共 $allCount 份 · " +
-                                "各留一份可释放 ${formatBytes(selectedGroups.sumOf { it.wastedBytes })}",
-                        color = if (selectedGroups.isEmpty()) secondaryTextColor else textColor,
-                        fontSize = LqFont.Caption
+                    BatchActionItem(
+                        icon = Icons.Rounded.DoneAll,
+                        label = "各留一份",
+                        tint = if (redundant.isEmpty()) secondaryTextColor else LqColor.AccentBlue,
+                        onClick = {
+                            if (redundant.isNotEmpty() && !vm.nasDupLoading) {
+                                vm.quarantineDuplicatePaths(redundant)
+                            }
+                        }
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        com.tabula.v3.ui.components.LqButton(
-                            // 真机实测：44dp 高的按钮里 9 个字会折成两行 —— 说明放在上方那行文字里，
-                            // 按钮只留动作本身。
-                            text = "各留一份",
-                            onClick = { vm.quarantineDuplicatePaths(redundant) },
-                            tone = com.tabula.v3.ui.components.LqButtonTone.Primary,
-                            enabled = redundant.isNotEmpty() && !vm.nasDupLoading,
-                            modifier = Modifier.weight(1f)
-                        )
-                        com.tabula.v3.ui.components.LqButton(
-                            text = "全组都不要",
-                            onClick = { batchWholeGroupConfirm = true },
-                            tone = com.tabula.v3.ui.components.LqButtonTone.Secondary,
-                            enabled = allCount > 0,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
+                    BatchActionItem(
+                        icon = Icons.Rounded.DeleteForever,
+                        label = "全组都不要",
+                        tint = if (allCount == 0) secondaryTextColor else Color(0xFFFF453A),
+                        onClick = { if (allCount > 0) batchWholeGroupConfirm = true }
+                    )
                 }
             } else {
                 com.tabula.v3.ui.components.FilterDock(
@@ -415,9 +421,11 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                         typeFilter = com.liangqing.photos.deck.NasDuplicateTypeFilter.ALL
                         sortMode = com.liangqing.photos.deck.NasDuplicateSort.WASTED
                     },
-                    containerColor = cardColor,
-                    textColor = textColor,
-                    secondaryTextColor = secondaryTextColor,
+                    // r657：不传 containerColor / textColor —— 相册页与图集页都用 FilterDock
+                    // 的默认值（面板 = MaterialTheme.surface，胶囊 = 同一套玻璃 token），
+                    // 只有这一页传了卡片色，于是底部胶囊与其它页漂开。
+                    backdropLayer = dockBackdropLayer,
+                    backdropCoordinates = dockBackdropCoords,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()

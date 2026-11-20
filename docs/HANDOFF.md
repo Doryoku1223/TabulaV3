@@ -1,18 +1,71 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r656 快照 · 2026-11-20 · **已出货 488；文案三候选已拍板落地**）
+## 🚨 换手第一屏（r657 快照 · 2026-11-20 · **已出货 489**）
 
-> 本段是**当前唯一权威起点**。下面 r603–r651 各轮段是细节；再往下的「换手第一屏（r621 及更早）」及其表格**已过时，只当历史**。
+> 本段是**当前唯一权威起点**。下面 r603–r656 各轮段是细节；再往下的「换手第一屏（r621 及更早）」及其表格**已过时，只当历史**。
 > 引用任何数字前当场重量（解 APK → dexdump，见 0.5-A）。
 
-### 0、一句话现状（r656 交接 · 代码已提交）
+### 0、一句话现状（r657 交接 · 已提交）
 
-- **HEAD = r656（`git log -1` 自取）**，已出货 **488 / 0.56.40**。
-- **最新包**：`两清-r656-文案三候选拍板落地-0.56.40.apk`（488，126,371,534 bytes，md5 `d8cde9b2b3858ea2730af2e0fbed6672`）。**真机尚未装**（亮屏后装 488 一次验：r653 四项 UI + r641b 报障③ + r654 按钮 + 本轮三句文案）。
-- **GATE（r656）**：`testDebugUnitTest` **1297 通过 / 0 失败 / 8 skipped** + `:app:detekt` 0 + `lintDebug` 0 Error。dex 最高 `TonalPalette` 189（库代码），自研最高 `CollectionScreenKt` 167，红线 PASS。
-- **r656 做的事（用户拍板「文案 A/B/C 可以的」）**：三句文案按 HANDOFF 0.0j③ 表格原文落地——A 镜像模式说明 88→39 字（丢具体路径名与放回入口，隔离区页有完整说明）、B consent 前置行 63→40 字、C 手机独有空态 105→47 字（丢人话语气，两段删除链路事实保留）。原句无测试钉着（grep 实查），GATE 无连带。
-- **仍需知悉**：质量闸护栏已生效（ButtonUnificationTest 裸按钮 43 处钉死只许减 / GlassContrastGuardrailTest 实色值钉死，见 0.0k）；DeckItem 手术方案定稿待真机（0.0j④）；模拟器上轮 boot 卡死收工。
-- **⚠️ 模拟器本轮状态（r653 收工时）**：486 装机指令发出但 30s 层超时（后台是否完成未知）；之后 AVD 干净重启（stop→start）**boot 卡死 offline 7 分钟+**，已按「连败两次必停」铁律 stop 收工不恋战。下轮要用模拟器：先 `android_list_devices` 看 state，若 offline 超 5 分钟直接重启电脑或 `python tools/lq_emu.py start --wait 180`，**不要反复 stop/start**（r641b 死循环同族）。四项 UI 目视验收**移交真机装 486**（一并提供）。
+- **HEAD = r657（`git log -1` 自取）**，已出货 **489 / 0.56.41-liangqing**。
+- **最新包**：`两清-r657-NAS牌堆统一-0.56.41.apk`（489，126,387,918 bytes，md5 `ef8b1529c0f05127cd402ab10b28818b`）。**真机尚未装**。
+- **本轮做的事（用户三项）**：①NAS 牌堆与手机牌堆**合并成一套数据模型**（`DeckItem`）并共用 `SwipeableCardStack`；②综合统计-相册占用详情缩略图对齐图库（48dp / 20dp 圆角 / `LqColor.card` 底）；③NAS 重复页：筛选胶囊补真 backdrop 玻璃、多选批量条换成全 App 同款 `BatchActionBar`（无描边卡片）、顶部折叠入口移到右侧并加 ▾/▴。另排查了模拟器。详见 **0.0m**。
+- **GATE（r657）**：`testDebugUnitTest` **1297 通过 / 0 失败 / 8 skipped**（197 个 XML，无新增单测）、`:app:detekt` 0、`lintDebug` 0 Error。
+- **dex（出货实测，`lq_ship.py`）**：全库最高 `TonalPalette` 189（库代码），自研 `CollectionScreenKt` 167、`AlbumViewScreenKt` 164、**`DeckScreenKt` 162→158**（牌堆泛化反而降了）、`RecycleBinScreenKt` 151 —— `PASS (<255)`。
+- **模拟器（r657 已恢复可用）**：`python tools/lq_emu.py start --wait 300` 一次成功（约 60s boot 完成，`-gpu host`，未 `-wipe-data`）。上一轮「boot 卡死」没有再复现。**另：点牌堆卡片后看到「1080×2400 · PNG 详情」的悬浮条不是 bug** —— 那是相册里的截屏照片，查看器把截屏原样显示出来而已（本轮一度误判，记下来省下一轮）。
+- **下一步优先级**：①真机装新包逐项验（见 0.0m 末）；②`tools/lq_ship.py` 抬版出货，同时重量 dex；③可选：把「开始整理 · 0 张」在 NAS 模式下显示条目数的文案修一下（存量小 bug，见 0.0m ⑤）。
+
+### 0.0m、本轮（r657，2026-11-20）：NAS 牌堆并入统一模型 + 三处 UI 统一 + 模拟器体检
+
+**用户原话**：
+> 1.NAS 牌堆要做到和手机照片牌堆共用一套，合并成一套数据模型，体验、UI、交互完成一致，之前其他agent干到一半了，你要继续。
+> 2.综合统计-相册占用详情 里面相册缩略图的样式、圆角请和图库-其他相册 里面相册的缩略图保持一致。
+> 3.NAS重复 这个浏览器的UI还需要继续优化。底部筛选胶囊的UI和其他页面的没有统一。多选后，底部的处理按钮外面有个边框，边框在浅色、深色模式下都看不清楚，打开液态玻璃了的。顶部备注文字的折叠按钮，目前是放到左边的，参考其他浏览器顶部的折叠按钮又是放到右边的，请参考其他图片浏览器进行统一。
+> 4.模拟器好像有问题，排查处理一下，上一个agent卡在这个地方很久。
+
+#### ① NAS 牌堆与手机牌堆：一套模型（`deck/DeckItem.kt` 新增）
+
+`sealed interface DeckItem { Local(image: ImageFile) ; Nas(media: DeckMedia) }`，带 `key / displayName / isVideo / localImage`。
+`SwipeableCardStack` 的入参从 `List<ImageFile>` 改成 **`List<DeckItem>`**（`onRemove` / `onCardClick` 同步改成 `DeckItem`）。
+
+- **新增三个注入参数**（只增不减，本机调用点行为不变）：`nasUrlFor`、`nasAuthHeader`、`nasMetadataFor`。
+- **卡片外观分派**：新增 `DeckCardView(item, p, …)` —— Local 走既有 `ImageCard`（HDR/Live/视频播放全保留），Nas 走 `NasDeckCard`；圆角 16 / 阴影 4-6-8dp / 宽高比 / 三层叠放几何由调用方统一传。
+- **本机专属能力全部按「`currentImage` 是否为 null」自然关闭**：预加载、HDR 徽标、Genie 位图（NAS 没有本机 Uri ⇒ 自动走 fallback 缩放淡出）、视频比例探测。
+- **NAS 页（`ui/NasDeckScreen.kt`）删掉自写的三层占位 Box + `detectDragGestures`**，改调同一个 `SwipeableCardStack`：左右洗牌、上滑处置、下滑保留（`enableDownSwipeClassify=false` + `onDownSwipeTrigger` 前进）、点卡片进同一个查看器、回弹弹簧/阈值/振动全部共用。上滑语义仍由 `vm.disposeFromDeck` 按 `DeckSource` 分派（隔离区那条是**放回**）。
+- **两处适配**：`DeckScreen` 把本机批次包成 `DeckItem.Local`；NAS 索引是静态清单，`onIndexChange` 夹在 `0..lastIndex`，`onRemove` 里先翻页再异步处置（观感与本机一致）。
+- **一处 API 调序**：`genieController` 从签名末尾前移到 `modifier` 之前（`ComposeParameterOrder` 要求无默认值参数排在 modifier 前），转发改成具名参数。
+
+#### ② 相册占用详情缩略图（`StatisticsScreen.AlbumStorageRow`）
+
+图库瓦片是 `RoundedCornerShape(20.dp)` + `LqColor.card(isDarkTheme)` 底（`DraggableAlbumsGrid.AlbumGridItem`）。统计页原来是 40dp / 圆角 12 / 强调色 12% 底。现在：**48dp / 20dp 圆角 / `LqColor.card` 底**，解码尺寸 120→144，分隔线缩进 68→76dp（左边 16 + 48 + 12）。
+
+#### ③ NAS 重复页三处（`ui/NasDuplicateGroupsScreen.kt` + 两个共享构件）
+
+| 报障 | 根因 | 修法 |
+|---|---|---|
+| 底部筛选胶囊和别的页不一样 | 这一页没给 `FilterDock` 录制背后内容 ⇒ 只能走 `AdaptiveGlass` 手写兜底，其它浏览器页传的是真 backdrop 玻璃 | 补 `rememberGraphicsLayer()` + `Modifier.recordBackdrop(...)`，并传 `backdropLayer/backdropCoordinates`；同时删掉自传的 `containerColor/textColor/secondaryTextColor`（相册页与图集页都用默认值） |
+| 多选后底部按钮的边框浅/深色都看不清 | 原来是自己写的圆角卡片 + 两枚 `LqButton`，Secondary 那枚的描边（浅色 `0xFF7C8698` / 夜白 45%）压在半透明卡上直接消失 | 换成相册页/四清单/隔离区/回收站同一个 **`BatchActionBar`**（渐变底 + 28dp 图标 + 文字，**无描边**）；`BatchActionBar` 新增可选 `summary: String?`，把「已选 N 组 · 共 M 份 · 可释放 X」放进渐变底内 |
+| 顶部备注折叠按钮在左边 | `InfoDetail` 的开关行是默认左对齐 | 改为 `Arrangement.End` 右对齐，并补 ▾/▴ 箭头（各浏览器同款可读信号） |
+
+#### ④ 模拟器（用户第 4 条）
+
+- 结论：**机器与 AVD 没问题**。`python tools/lq_emu.py start --wait 300`（`-gpu host`、`-no-snapshot-load`、不 wipe）一次 boot 成功，随后装 debug 包、跑完整轮验收都稳。上一轮的「boot 卡死 offline 7 分钟」没有复现；照旧**不要反复 stop/start**。
+- 一度以为「点卡片会弹系统截图」，实为相册里本来就有截屏照片（`Screenshots` 桶），查看器显示的就是那张截屏 + 自己的信息胶囊。
+
+#### ⑤ 验证与边界（诚实清单）
+
+**模拟器实测（debug 包，真实字节的 mock NAS）**
+- 手机牌堆：三层叠放、元数据、左滑前进（14→13 张）、点卡片进查看器 —— 正常，无 FATAL。
+- NAS 牌堆：`整理范围 → NAS → NAS 独有 46 项 → 开始整理`；同一套三层几何、「NAS 独有 · 上滑隔离」角标、同一行元数据、45 张待整理。左滑前进、上滑处置后回执「已把 NAS 那份移入隔离区，可在隔离区里还原。」、计数 45→44，mock 侧收到 **1 次 MOVE**（隔离区）⇒ 新 `onRemove(DeckItem)` 链路端到端成立。
+- 统计页：相册占用详情 10 行封面已是真图，48dp / 20dp 圆角与图库瓦片同观感（空桶仍如实退回文件夹图标）。
+- NAS 同步页：「ⓘ 详情」实测 bounds `[834,1772]-[949,1835]`，靠右。
+
+**未验证 / 挂账**
+- **NAS 重复页本身没有目视**：模拟器这份 mock 数据造不出「≥1MB 且 ≥2 份」的重复组（复制 `div.png` 后深扫也没进快照分组），瓦片按 r650 规则隐藏 ⇒ 页面进不去。改的都是共享构件（`BatchActionBar` 已在四清单/隔离区/回收站/相册页使用、`InfoDetail` 右对齐已在 NAS 同步页实测），但**这三处在 NAS 重复页的实际观感没人眼看过**。真机上有真实重复组，装机后先看这一页：多选态批量条、筛选胶囊与相册页是否一致、折叠箭头是否在右。
+- **浅色主题一律没看**（本轮全程深色）。
+- **真机三项仍全挂**（沿用 0.0e/0.0d）：r646 缩略图耗时、真数据对齐抽查、父目录弱校验只搬 Camera 那份。
+- **dex 未重量**；`tools/lq_ship.py` 未跑、未抬版、未出货。
+- 存量小 bug（本轮看到但没改）：`整理范围 → NAS` 的按钮文案是「开始整理 · 0 张」——`startCount` 走的是图集口径，NAS 模式恒 0。
 
 ### 0.0k、本轮（r655，2026-11-20 上午）：质量闸加深（用户「先弄质量闸」）
 

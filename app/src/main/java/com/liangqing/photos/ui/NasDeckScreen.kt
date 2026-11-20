@@ -3,13 +3,10 @@ package com.liangqing.photos.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import com.tabula.v3.ui.components.lqScreenBackground
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -25,34 +22,31 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.liangqing.photos.app.NasSyncViewModel
+import com.liangqing.photos.deck.DeckItem
 import com.liangqing.photos.deck.DeckMedia
+import com.liangqing.photos.deck.DeckMetaText
+import com.tabula.v3.data.preferences.SwipeStyle
 import com.tabula.v3.ui.components.FileFacts
 import com.tabula.v3.ui.components.RemoteViewerEntry
 import com.tabula.v3.ui.components.SourceRect
+import com.tabula.v3.ui.components.SwipeableCardStack
 import com.tabula.v3.ui.components.SwipeableViewerOverlay
 import com.tabula.v3.ui.components.SwipeableViewerState
 import com.tabula.v3.ui.components.ViewerSwipeHints
+import com.tabula.v3.ui.components.rememberGenieAnimationController
 import com.tabula.v3.ui.theme.LqFont
-import kotlin.math.abs
 import kotlinx.coroutines.launch
 import com.tabula.v3.ui.theme.LqColor
 
@@ -68,16 +62,17 @@ private val BOTTOM_TOGGLE_CLEARANCE = 92.dp
 /**
  * NAS 清单的牌堆整理页。
  *
- * r651（用户报障「没有和整理手机相册共用一个牌堆」）—— 这一轮把**体验层**补齐成与手机牌堆一致：
- * 1. **点卡片看大图 + EXIF**：走与相册页 / 重复页同一个 `SwipeableViewerOverlay`，
- *    远端条目的信息面板由 `MediaInfoReader.readRemoteImage` 现读 EXIF（尺寸 / 相机 / 坐标都全）。
- * 2. **系统返回手势退出**：`BackHandler`，不用再去点右上角的 ✕。
- * 3. **卡片显示地点**：与手机牌堆同一个开关；NAS 侧从文件头读 EXIF GPS 再反查地名，
- *    写在同一行「日期 · 地点」上。视频如实不给（GPS 在 moov 里，不为一行地点拉整段）。
- * 4. **拖动反馈**：位移 / 旋转与手机牌堆同量级，松手回弹。
+ * r657（用户：「NAS 牌堆要做到和手机照片牌堆共用一套，合并成一套数据模型，体验、UI、交互完全一致」）：
+ * **卡片区不再自己画**。以前这里是三层占位 Box + 自写 `detectDragGestures`（跟手位移、回弹、
+ * 阈值、旋转各写一份），和本机 `SwipeableCardStack` 是两套实现，改一边另一边不会跟着变。
  *
- * 数据层仍是两个适配器：手机侧是 MediaStore 的 `ImageFile`（content:// + 本地解码），
- * 这里是把 WebDAV 字节按需拉取。卡片外观、手势、查看器、元数据四条都已经同源。
+ * 现在直接把 NAS 条目包成 `DeckItem.Nas` 交给同一个 `SwipeableCardStack`：
+ * - 左右洗牌 / 上滑处置 / 下滑保留 / 点击看大图 / 三层叠放几何 / 回弹弹簧 / 阈值与振动 —— 共用一份；
+ * - 卡片外观由 `DeckCardView` 按来源分派（本机 `ImageCard` / NAS `NasDeckCard`），圆角、阴影、
+ *   元数据排版逐条对齐；
+ * - 上滑语义仍由 `DeckDisposal` 分派：隔离区那条是**放回**，其余是搬进隔离区，绝不永久删除。
+ *
+ * 仍然只有 NAS 侧独有的两件事：来源角标（写清这一下动的是哪一侧）与按需 Range 拉缩略图/EXIF。
  */
 @Composable
 // r519（ComposeModifierReused 审查）：modifier 挂在两个**互斥分支**——空态 Box（return
@@ -116,22 +111,22 @@ fun NasDeckScreen(
         return
     }
 
-    val current = items.getOrNull(index) ?: items.last()
+    // 索引来自外层（DeckLocalState），越界时退回最后一张，绝不让牌堆拿到空当前项。
+    val safeIndex = index.coerceIn(0, items.lastIndex)
+    val current = items[safeIndex]
+
     // 回执不跟着 current.key 重置：在查看器里上滑处置后卡片已经翻到下一张，回执还得留着让人看见。
     var message by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     // 查看器：非 null = 打开，值为点击时的卡片位置（入场动画从缩略图放大）。
     var viewing by remember { mutableStateOf<SourceRect?>(null) }
-    var cardRect by remember { mutableStateOf(SourceRect()) }
-    // 拖动反馈：与手机牌堆同量级的位移与旋转，松手回弹。
-    var dragX by remember(current.key) { mutableFloatStateOf(0f) }
-    var dragY by remember(current.key) { mutableFloatStateOf(0f) }
 
-    // 叠在后面的两张占位：与本机 ImageCardPlaceholder 同一个浅灰，
-    // 深色底上这张浅灰露出来，就是"后面还压着几张"的视觉信号。
-    val placeholderColor = Color(0xFFE8E8E8)
     val iconButtonBg = LqColor.elevatedControl(isDarkTheme)
     val iconButtonFg = LqColor.onElevatedControl(isDarkTheme)
+
+    // 上滑释放后的 Genie 动画目标：NAS 卡片没有本机 Uri，牌堆会走同一条动画的 fallback 分支，
+    // 这里仍需要一个控制器实例（与手机牌堆同类型，便于以后接真位图）。
+    val genieController = rememberGenieAnimationController()
 
     // 传两个取数回调而不是 VM 本体：否则就成了「VM 从页面转发到另一个 Composable」，
     // detekt 的 ViewModelForwarding 会拦住（也确实不该让地点解析绑死在这个 ViewModel 上）。
@@ -141,14 +136,17 @@ fun NasDeckScreen(
         urlFor = { path -> vm.urlFor(path) },
         authProvider = { vm.authHeader() }
     )
-    val metadataLines = com.liangqing.photos.deck.DeckMetaText.linesFor(current).let { (first, second) ->
-        val withPlace = if (place.isNullOrBlank()) {
-            first
+    // 元数据：本机与 NAS 共用 `DeckMetaText` 的时间/大小格式化，地名只在开关打开时补上。
+    val metadataForNas: (DeckItem.Nas) -> Pair<String?, String?> = { nas ->
+        val base = DeckMetaText.linesFor(nas.media)
+        if (nas.media.key == current.key && !place.isNullOrBlank()) {
+            com.tabula.v3.ui.util.CardMetadata.line1(base.first.orEmpty(), place) to base.second
         } else {
-            com.tabula.v3.ui.util.CardMetadata.line1(first.orEmpty(), place)
+            base
         }
-        withPlace to second
     }
+
+    val deckItems = remember(items) { items.map { DeckItem.Nas(it) } }
 
     Column(
         modifier
@@ -170,7 +168,7 @@ fun NasDeckScreen(
                     text = when (topBarDisplayMode) {
                         com.tabula.v3.data.preferences.TopBarDisplayMode.DATE ->
                             topBarDateText(current.timeMillis)
-                        else -> "${index + 1}/${items.size}"
+                        else -> "${safeIndex + 1}/${items.size}"
                     },
                     color = textColor,
                     fontSize = if (topBarDisplayMode == com.tabula.v3.data.preferences.TopBarDisplayMode.DATE) LqFont.Display else LqFont.Hero,
@@ -204,113 +202,48 @@ fun NasDeckScreen(
             }
         }
 
-        // 卡片
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .pointerInput(current.key) {
-                    var dx = 0f
-                    var dy = 0f
-                    detectDragGestures(
-                        onDragStart = { dx = 0f; dy = 0f },
-                        onDragEnd = {
-                            if (abs(dx) > abs(dy) && abs(dx) > 90f) {
-                                val next = if (dx < 0) index + 1 else index - 1
-                                if (next in items.indices) onIndexChange(next)
-                            } else if (dy < -90f) {
-                                // 上滑：按来源处置。
-                                val target = current
-                                busy = true
-                                message = null
-                                // 交给 ViewModel 按来源分派（隔离区只放回，不会永久删除）。
-                                scope.launch {
-                                    val result = vm.disposeFromDeck(target)
-                                    busy = false
-                                    message = result
-                                }
-                                onIndexChange((index + 1).coerceAtMost(items.lastIndex))
-                            } else if (dy > 90f) {
-                                // 下滑：保留，前进。
-                                onIndexChange((index + 1).coerceAtMost(items.lastIndex))
-                            }
-                            dragX = 0f
-                            dragY = 0f
-                        },
-                        onDragCancel = { dragX = 0f; dragY = 0f }
-                    ) { change, amount ->
-                        dx += amount.x
-                        dy += amount.y
-                        dragX += amount.x
-                        dragY += amount.y
-                        change.consume()
+        // 卡片区：与本机牌堆同一个 SwipeableCardStack（手势/动画/几何/查看器全部共用）。
+        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            SwipeableCardStack(
+                items = deckItems,
+                currentIndex = safeIndex,
+                // 牌堆会在最后一张时报告 size（本机那张是「批次完成页」的信号）；
+                // NAS 清单是静态的，越界没有下一屏，夹回最后一张。
+                onIndexChange = { next -> onIndexChange(next.coerceIn(0, items.lastIndex)) },
+                // 上滑处置：语义仍由 ViewModel 按 `DeckSource` 分派（隔离区那条是放回）。
+                onRemove = { item ->
+                    val media = (item as? DeckItem.Nas)?.media
+                    if (media != null) {
+                        // 先翻页再异步处置：与本机牌堆的观感一致，卡片不会在动画后原地重现。
+                        if (safeIndex < items.lastIndex) onIndexChange(safeIndex + 1)
+                        busy = true
+                        message = null
+                        scope.launch {
+                            val result = vm.disposeFromDeck(media)
+                            busy = false
+                            message = result
+                        }
                     }
                 },
-            contentAlignment = Alignment.Center
-        ) {
-            // 三层叠放，几何与本机 SwipeableCardStack 一致：后一张 +8°/右偏、前一张 -8°/左偏，各自略缩。
-            val showPrevSlot = index > 0 || items.size >= 3
-            val showNextSlot = index < items.lastIndex || items.size >= 3
-            if (showPrevSlot) {
-                Box(
-                    Modifier
-                        .fillMaxWidth(0.85f)
-                        .aspectRatio(3f / 4f)
-                        .graphicsLayer {
-                            transformOrigin = TransformOrigin.Center
-                            scaleX = 0.90f
-                            scaleY = 0.90f
-                            translationX = -24.dp.toPx()
-                            rotationZ = -8f
-                        }
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(placeholderColor)
-                )
-            }
-            if (showNextSlot) {
-                Box(
-                    Modifier
-                        .fillMaxWidth(0.85f)
-                        .aspectRatio(3f / 4f)
-                        .graphicsLayer {
-                            transformOrigin = TransformOrigin.Center
-                            scaleX = 0.95f
-                            scaleY = 0.95f
-                            translationX = 24.dp.toPx()
-                            rotationZ = 8f
-                        }
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(placeholderColor)
-                )
-            }
-            NasDeckCard(
-                item = current,
-                urlFor = { path -> vm.urlFor(path) },
-                authHeader = { vm.authHeader() },
-                modifier = Modifier
-                    .fillMaxWidth(0.85f)
-                    .aspectRatio(3f / 4f)
-                    // 拖动反馈：手机牌堆是跟手位移 + 小幅旋转，这里同量级。
-                    .graphicsLayer {
-                        translationX = dragX
-                        translationY = dragY
-                        rotationZ = if (size.width > 0) (dragX / size.width) * 10f else 0f
-                    }
-                    .onGloballyPositioned { coordinates ->
-                        val bounds = coordinates.boundsInRoot()
-                        cardRect = SourceRect(
-                            x = bounds.left,
-                            y = bounds.top,
-                            width = bounds.width,
-                            height = bounds.height
-                        )
-                    }
-                    // r651：点卡片看大图（查看器里带 EXIF、可左右翻、可上滑隔离）——
-                    // 与手机牌堆的「点卡片 → 查看器」同一条路。
-                    .pointerInput(current.key) {
-                        detectTapGestures(onTap = { viewing = cardRect })
-                    },
-                metadataLines = metadataLines
+                onCardClick = { _, rect -> viewing = rect },
+                // NAS 卡一直显示时间/名称/大小（与本机开「卡片元数据」时同一排版）。
+                showCardMetadata = true,
+                showCardLocation = showCardLocation,
+                // 手感的量都与本机同源：固定 3:4 卡、切牌样式、上滑=处置。
+                cardAspectRatio = 3f / 4f,
+                isAdaptiveCardStyle = false,
+                swipeStyle = SwipeStyle.SHUFFLE,
+                // 下滑 = 保留并前进（NAS 侧没有图集归类），与本页既有行为一致。
+                enableDownSwipeClassify = false,
+                onDownSwipeTrigger = {
+                    if (safeIndex < items.lastIndex) onIndexChange(safeIndex + 1)
+                },
+                albums = emptyList(),
+                trashButtonBounds = Rect.Zero,
+                genieController = genieController,
+                nasUrlFor = { path -> vm.urlFor(path) },
+                nasAuthHeader = { vm.authHeader() },
+                nasMetadataFor = metadataForNas
             )
         }
 
@@ -326,7 +259,7 @@ fun NasDeckScreen(
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Text(
-                "${(items.size - index - 1).coerceAtLeast(0)} 张待整理",
+                "${(items.size - safeIndex - 1).coerceAtLeast(0)} 张待整理",
                 color = textColor.copy(alpha = 0.5f),
                 fontSize = LqFont.Caption,
                 fontWeight = FontWeight.Medium,
@@ -338,7 +271,7 @@ fun NasDeckScreen(
             if (busy) {
                 Text("正在处理…", color = secondary, fontSize = LqFont.Caption)
             }
-            if (index >= items.lastIndex) {
+            if (safeIndex >= items.lastIndex) {
                 Button(
                     onClick = onDismiss,
                     colors = ButtonDefaults.buttonColors(
@@ -363,7 +296,7 @@ fun NasDeckScreen(
         SwipeableViewerOverlay(
             viewerState = SwipeableViewerState(
                 images = emptyList(),
-                initialIndex = index,
+                initialIndex = safeIndex,
                 sourceRect = rect,
                 remoteItems = items.map { item ->
                     val path = item.primaryNasPath
@@ -399,7 +332,7 @@ fun NasDeckScreen(
                         busy = false
                         message = result
                         viewing = null
-                        onIndexChange((index + 1).coerceAtMost(items.lastIndex))
+                        onIndexChange((safeIndex + 1).coerceAtMost(items.lastIndex))
                     }
                 }
             }

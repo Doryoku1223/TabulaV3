@@ -2,10 +2,16 @@ package com.tabula.v3.ui.components
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,6 +46,9 @@ fun InfoDetail(
     var expanded by remember { mutableStateOf(false) }
     // r549：折叠按钮 + 展开后的正文是上下两段，显式包 Column。
     Column(modifier.fillMaxWidth()) {
+        // r657（用户：「顶部备注文字的折叠按钮，目前是放到左边的，参考其他浏览器顶部的折叠按钮
+        // 又是放到右边的」）：折叠入口统一靠右，并补一枚与其它浏览器同款的 ▾ / ▴ 箭头 ——
+        // 光把文字靠右看不出「这是可展开的」，箭头才是各页共用的可读信号。
         Row(
             Modifier
                 .fillMaxWidth()
@@ -48,12 +57,19 @@ fun InfoDetail(
                     indication = null
                 ) { expanded = !expanded }
                 .padding(horizontal = horizontalPadding, vertical = 6.dp),
+            horizontalArrangement = Arrangement.End,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 if (expanded) "ⓘ 收起详情" else "ⓘ 详情",
                 color = LqColor.AccentBlue,
                 fontSize = LqFont.Caption
+            )
+            Icon(
+                imageVector = if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                contentDescription = null,
+                tint = LqColor.AccentBlue,
+                modifier = Modifier.size(18.dp)
             )
         }
         if (expanded) {

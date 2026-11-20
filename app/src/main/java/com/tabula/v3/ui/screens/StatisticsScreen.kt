@@ -435,6 +435,7 @@ fun StatisticsScreen(
                                     secondaryTextColor = secondaryTextColor,
                                     accentColor = accentColor,
                                     surfaceColor = surfaceColor,
+                                    isDarkTheme = isDarkTheme,
                                     index = index,
                                     onOpen = { onOpenAlbum(album.bucketName) }
                                 )
@@ -442,7 +443,8 @@ fun StatisticsScreen(
                                 if (index < scanResult.albumStorageList.size - 1) {
                                     GlassDivider(
                                         isDarkTheme = isDarkTheme,
-                                        startPadding = 68.dp
+                                        // 行首缩略图 48dp + 行内 16dp + 与标题间距 12dp
+                                        startPadding = 76.dp
                                     )
                                 }
                             }
@@ -1171,7 +1173,8 @@ private fun AlbumStorageRow(
     accentColor: Color,
     surfaceColor: Color,
     index: Int,
-    onOpen: () -> Unit = {}
+    onOpen: () -> Unit = {},
+    isDarkTheme: Boolean = false
 ) {
     val ratio = if (totalImageStorage > 0) {
         (album.storageSize.toFloat() / totalImageStorage).coerceIn(0f, 1f)
@@ -1213,11 +1216,15 @@ private fun AlbumStorageRow(
         // 并要实时更新、和图库里面保持一致」。扫描时已从该相册取最新一张的 MediaStore ID
         // （与图库瓦片同一条规矩），这里直接用它加载；没有封面（旧缓存 / 空相册）退回图标。
         val coverId = album.coverImageId
+        // r657（用户：「相册缩略图的样式、圆角请和图库-其他相册 里面相册的缩略图保持一致」）：
+        // 图库瓦片是 `RoundedCornerShape(20.dp)` + `LqColor.card(isDarkTheme)` 底色
+        // （DraggableAlbumsGrid.AlbumGridItem）。这里原来 40dp/12dp 圆角 + 强调色 12% 底，
+        // 同一张封面在两页长得不一样；尺寸提到 48dp，20dp 圆角才仍是个圆角方块而不是圆圈。
         Box(
             modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(iconColor.copy(alpha = 0.12f)),
+                .size(48.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(LqColor.card(isDarkTheme)),
             contentAlignment = Alignment.Center
         ) {
             var coverFailed by remember(coverId) { mutableStateOf(false) }
@@ -1233,7 +1240,7 @@ private fun AlbumStorageRow(
                                 coverId
                             )
                         )
-                        .size(coil.size.Size(120, 120))
+                        .size(coil.size.Size(144, 144))
                         .precision(coil.size.Precision.INEXACT)
                         .memoryCacheKey("stats_album_cover_$coverId")
                         .diskCacheKey("stats_album_cover_$coverId")

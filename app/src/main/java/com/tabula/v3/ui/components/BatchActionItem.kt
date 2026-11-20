@@ -99,8 +99,14 @@ fun BatchActionRow(
 @Composable
 fun BatchActionBar(
     modifier: Modifier = Modifier,
+    /**
+     * r657：栏顶的一行说明（「已选 N 组 · 共 M 份 · 可释放 X」这类计数）。
+     * 放在渐变底内而不是栏外，否则文字压在列表内容上会看不清；不传则与原来完全一致。
+     */
+    summary: String? = null,
     content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit
 ) {
+    val isDark = com.tabula.v3.ui.theme.LocalIsDarkTheme.current
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -108,7 +114,7 @@ fun BatchActionBar(
                 brush = androidx.compose.ui.graphics.Brush.verticalGradient(
                     colors = listOf(
                         Color.Transparent,
-                        if (com.tabula.v3.ui.theme.LocalIsDarkTheme.current) Color.Black.copy(alpha = 0.95f)
+                        if (isDark) Color.Black.copy(alpha = 0.95f)
                         else Color.White.copy(alpha = 0.95f)
                     )
                 )
@@ -116,6 +122,18 @@ fun BatchActionBar(
             .navigationBarsPadding()
             .padding(horizontal = 16.dp, vertical = 10.dp)
     ) {
-        BatchActionRow(content = content)
+        Column(Modifier.fillMaxWidth()) {
+            if (summary != null) {
+                Text(
+                    text = summary,
+                    color = com.tabula.v3.ui.theme.LqColor.secondaryText(),
+                    fontSize = LqFont.Caption,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 4.dp, bottom = 6.dp)
+                )
+            }
+            BatchActionRow(content = content)
+        }
     }
 }
