@@ -58,6 +58,9 @@ internal class DeckLocalState {
     var selectedNasKinds by mutableStateOf(setOf<com.liangqing.photos.deck.DeckListKind>())
     var nasDeckItems by mutableStateOf<List<com.liangqing.photos.deck.DeckMedia>>(emptyList())
     var nasDeckIndex by mutableIntStateOf(0)
+    /** r658：NAS 查看器是否打开。开着时底部的「卡片/图库」切换器要汿下去 —— 否则它绘在
+     *  NAS 查看器之上，把查看器自己的详情胶囊盖住（用户报障）。 */
+    var nasViewerOpen by mutableStateOf(false)
     var currentAnalysisJob by mutableStateOf<Job?>(null)
     var preloadedNextBatch by mutableStateOf<AlbumCleanupBatch?>(null)
     var isPreloadingNextBatch by mutableStateOf(false)

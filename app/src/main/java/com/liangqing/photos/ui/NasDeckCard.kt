@@ -72,9 +72,20 @@ fun NasDeckCard(
     var frame by remember(item.key) { mutableStateOf<Bitmap?>(null) }
     var loading by remember(item.key) { mutableStateOf(true) }
 
+    // r658（用户报障：整理「手机独有」时牌堆全是黑卡，一张图都不显示）：
+    // 手机独有条目**没有 NAS 副本**（`nasPaths` 为空），原来这里直接 return，卡片只剩
+    // `Color(0xFF1A1A1A)` 的黑底 + 占位图标。改成退回本机取图 —— 缩略图与手机牌堆同源
+    // （`ContentResolver.loadThumbnail`），视频同样取首帧。
+    val context = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(item.key) {
         val path = item.primaryNasPath
         if (path == null) {
+            val localUri = item.phoneUris.firstOrNull()
+            frame = if (localUri != null) {
+                withContext(Dispatchers.IO) { loadLocalCardThumbnail(context, localUri, targetPx) }
+            } else {
+                null
+            }
             loading = false
             return@LaunchedEffect
         }
@@ -179,6 +190,35 @@ fun NasDeckCard(
                 }
             }
         }
+    }
+}
+
+/**
+ * 本机缩略图（手机独有 / 大小不同那侧的手机副本）。失败返回 null，卡片退回占位图标。
+ *
+ * 视频走 `MediaMetadataRetriever` 取一帧：`loadThumbnail` 对部分视频（无内嵌缩略图、
+ * 编码特殊）会直接抛异常 —— 实机上就是那张「2026-09-01 · front」的前置摄像头视频，
+ * 卡片只剩黑底 + 播放图标（用户报障的黑卡就是它）。
+ */
+private fun loadLocalCardThumbnail(
+    context: android.content.Context,
+    uriString: String,
+    targetPx: Int
+): Bitmap? {
+    val uri = android.net.Uri.parse(uriString)
+    val fromMediaStore = runCatching {
+        context.contentResolver.loadThumbnail(uri, android.util.Size(targetPx, targetPx), null)
+    }.getOrNull()
+    if (fromMediaStore != null) return fromMediaStore
+
+    val retriever = android.media.MediaMetadataRetriever()
+    return try {
+        retriever.setDataSource(context, uri)
+        retriever.getFrameAtTime(0, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+    } catch (_: Exception) {
+        null
+    } finally {
+        runCatching { retriever.release() }
     }
 }
 

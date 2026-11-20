@@ -928,6 +928,21 @@ fun AlbumCleanupScopePage(
                 // r222：月份 Tab 的张数就是 periods 过滤后的 scopedImages —— 与下钻回执同源。
                 val startCount = when (cleanupMode) {
                     CleanupMode.MONTH -> scopedImages.size
+                    // r658（用户报障：整理范围选 NAS 后按钮写「开始整理 · 0 张」）：
+                    // 这里原来落到 else 分支按「选中的图集」算，NAS 模式根本没选图集，恒为 0。
+                    // 改成按勾中的那几类清单相加，与下面真正的牌堆条目数同源。
+                    CleanupMode.NAS -> {
+                        val c = nasBacklogCounts
+                        if (c == null) 0 else selectedNasKinds.sumOf { kind ->
+                            when (kind) {
+                                com.liangqing.photos.deck.DeckListKind.NAS_ONLY -> c.nasOnly
+                                com.liangqing.photos.deck.DeckListKind.PHONE_ONLY -> c.phoneOnly
+                                com.liangqing.photos.deck.DeckListKind.SIZE_MISMATCH -> c.sizeMismatch
+                                com.liangqing.photos.deck.DeckListKind.QUARANTINE -> c.quarantine
+                                com.liangqing.photos.deck.DeckListKind.NAS_DUPLICATE -> 0
+                            }
+                        }
+                    }
                     else -> pickedAlbums.sumOf { countOf(it) }
                 }
                 

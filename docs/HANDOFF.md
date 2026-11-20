@@ -1,6 +1,16 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r657 快照 · 2026-11-20 · **已出货 489**）
+## 🚨 换手第一屏（r658 快照 · 2026-11-20 · **已出货 489；r658 未抬版**）
+
+### r658（2026-11-20）—— 用户报障三项 + 重复页设计待选
+
+- **手机独有牌堆全黑（已修，模拟器实测）**：`NasDeckCard` 只从 NAS 取图，而 PHONE_ONLY 条目 `nasPaths` 为空（`primaryNasPath == null`）→ 直接 return，卡片只剩 `0xFF1A1A1A` 黑底 + 占位图标。改成退回本机：`ContentResolver.loadThumbnail`，失败再用 `MediaMetadataRetriever.getFrameAtTime` 取视频帧。实测 5 张手机独有里 4 张正常出图，剩一张是模拟器里 **0 字节**的假 mp4（`TeslaCamBg/…/2026-09-01_11-53-00-front.mp4` size=0），编不出来——非代码问题。
+- **「卡片/图库」胶囊盖住查看器详情胶囊（已修）**：切换器在 `DeckScreen` 顶层绘制，而 NAS 查看器在 `NasDeckScreen` 内部，层级在切换器之下。新增 `NasDeckScreen(onViewerVisibilityChange)` + `DeckLocalState.nasViewerOpen`，查看器开着时把切换器 `AnimatedVisibility` 收起（退出/切图库/进 NAS 模式三处都复位）。
+- **多选底栏上方小字看不清（已改）**：`BatchActionItem.summary` 改居中（`TextAlign.Center`）+ 颜色 `secondaryText → primaryText 78%`，四清单/隔离区/回收站/相册页/重复页一起生效。
+- **「开始整理 · 0 张」（已修）**：整理范围 NAS 模式的 `startCount` 原来落到 `else` 分支按已选图集算（NAS 模式没选图集 → 恒 0）。改为按勾中的清单相加，实测按钮变「开始整理 · 5 张」。
+- **重复页顶部 UI：已出三套方案，等用户选**（方案 A 两行+工具条 / B 收成一张卡 / C 筛选上移 tab）。方案落在聊天里的 artifact「NAS 重复页 · 顶部信息区三个方案（待选）」，选定后按它改 `NasDuplicateGroupsScreen` 顶栏 + `DuplicateHeader`。
+- **未解决（需用户确认范围）**：「整理范围选 NAS 还是在单独牌堆页面」。现况是两个牌堆共用 `SwipeableCardStack`/`DeckItem`/卡片几何/手势，但页面壳仍是两个：NAS 页自己的顶栏（隔离区/设置/✕）与自己的查看器实例，NAS 条目也来自 `nasDeckItems` 而不是 `currentBatch`。要真正合成一页，需要把 `DeckContent` 的 `images: List<ImageFile>` 泛化为 `List<DeckItem>` 并把批次/查看器/计数全部改吃统一模型（大改，未动）。
+- **GATE（r658）**：`testDebugUnitTest` + `:app:detekt` + `:app:lintDebug` 全部 BUILD SUCCESSFUL（197 个 XML）。**未抬版、未出货**。
 
 > 本段是**当前唯一权威起点**。下面 r603–r656 各轮段是细节；再往下的「换手第一屏（r621 及更早）」及其表格**已过时，只当历史**。
 > 引用任何数字前当场重量（解 APK → dexdump，见 0.5-A）。

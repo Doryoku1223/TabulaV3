@@ -21,6 +21,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -92,7 +93,12 @@ fun NasDeckScreen(
     onOpenQuarantine: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     /** r651：与手机牌堆共用的「卡片显示地点」开关（设置里那一枚）。 */
-    showCardLocation: Boolean = false
+    showCardLocation: Boolean = false,
+    /**
+     * r658（用户报障：点开图片后，底部的「卡片/图库」胶囊把查看器的详情胶囊盖住）：
+     * 切换器画在本页之上一层，这里把「查看器开着」上报给外层，让它把切换器收起。
+     */
+    onViewerVisibilityChange: ((Boolean) -> Unit)? = null
 ) {
     val isDarkTheme = com.tabula.v3.ui.theme.LocalIsDarkTheme.current
     val textColor = LqColor.primaryText(isDarkTheme)
@@ -147,6 +153,11 @@ fun NasDeckScreen(
     }
 
     val deckItems = remember(items) { items.map { DeckItem.Nas(it) } }
+
+    // 查看器开关上报：只在开/关真的变化时发一次，避免每帧回调外层重组。
+    LaunchedEffect(viewing != null) {
+        onViewerVisibilityChange?.invoke(viewing != null)
+    }
 
     Column(
         modifier

@@ -124,13 +124,16 @@ fun BatchActionBar(
     ) {
         Column(Modifier.fillMaxWidth()) {
             if (summary != null) {
+                // r658（用户报障：多选后底栏上方的小字看不清，建议居中）：
+                // 原来用 secondaryText + 左对齐，压在渐变底最淡的那一侧；改成居中 + 提亮一档。
                 Text(
                     text = summary,
-                    color = com.tabula.v3.ui.theme.LqColor.secondaryText(),
+                    color = com.tabula.v3.ui.theme.LqColor.primaryText(isDark).copy(alpha = 0.78f),
                     fontSize = LqFont.Caption,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 4.dp, bottom = 6.dp)
+                        .padding(bottom = 6.dp)
                 )
             }
             BatchActionRow(content = content)

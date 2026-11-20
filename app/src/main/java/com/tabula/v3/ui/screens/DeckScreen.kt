@@ -1170,9 +1170,12 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                             local.isNasCleanupMode = false
                             local.nasDeckItems = emptyList()
                             local.nasDeckIndex = 0
+                            local.nasViewerOpen = false
                             // 回到「整理范围」，让用户能看到刷新后的清单数量。
                             local.showAlbumCleanupSheet = true
                         },
+                        // r658：NAS 查看器开着时把底部「卡片/图库」切换器收起来（否则它盖住详情胶囊）。
+                        onViewerVisibilityChange = { open -> local.nasViewerOpen = open },
                         // 与本机牌堆用同一个顶栏模式，观感一致。
                         topBarDisplayMode = p.topBarDisplayMode,
                         // 右上角三枚按钮与本机同构：隔离区（上滑的目的地）/ 设置 / 退出。
@@ -1420,7 +1423,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
             // 与「图集专清」等模式一致：切换器始终在。NAS 整理页的底部信息自己让出这一块
             // （见 NasDeckScreen 的 bottom = BOTTOM_TOGGLE_CLEARANCE），而不是把入口藏掉。
             visible = !p.isLoading && p.allImages.isNotEmpty() && !local.isClassifyMode &&
-                local.deckState != DeckState.COMPLETED,
+                local.deckState != DeckState.COMPLETED && !local.nasViewerOpen,
             enter = androidx.compose.animation.fadeIn(),
             exit = androidx.compose.animation.fadeOut(),
             modifier = Modifier.align(Alignment.BottomCenter)
@@ -1444,6 +1447,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                             local.isNasCleanupMode = false
                             local.nasDeckItems = emptyList()
                             local.nasDeckIndex = 0
+                            local.nasViewerOpen = false
                         }
                         p.onModeChange(album)
                     }
@@ -1980,6 +1984,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                         local.selectedNasKinds
                     )
                     local.nasDeckIndex = 0
+                    local.nasViewerOpen = false
                     local.isNasCleanupMode = true
                     latestAlbumCleanupModeChange(false)
                     latestSelectedCleanupAlbumChange(null)
