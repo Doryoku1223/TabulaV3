@@ -54,9 +54,6 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -126,6 +123,8 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
     var viewing by remember { mutableStateOf<DuplicateGroupView?>(null) }
     // r673：详情入口移到顶栏图标，展开态提升到页面级。
     var showTopDetail by remember { mutableStateOf(false) }
+    // r674（用户：「『已校验』只在点对勾圈展开时出现」）：校验结论由 ✓ 图标开关。
+    var showVerifyInfo by remember { mutableStateOf(false) }
 
     // r650 / r651（用户：「筛选功能要和其他相册对齐」）：筛选改走**相册页同款底部 Dock 胶囊**
     // （FilterDock + 半屏面板），不再自写一排 chip。类型仍在组内过滤，一组剩不足 2 份整组隐藏；
@@ -185,6 +184,12 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
     val cardColor = lqCardColor(isDark)
     val copies = remember(visibleGroups) {
         com.liangqing.photos.deck.NasDuplicateTypeFiltering.redundantCount(visibleGroups)
+    }
+    // r674（用户：「『xx 组 xx 个副本』这行应放到标题下面，参考其他浏览器标题下的小字」）：
+    // 统计并进顶栏标题下的那行小字；校验结论改为点 ⓘ 才显示。
+    val statsLine = remember(visibleGroups, copies) {
+        "${visibleGroups.size} 组 · $copies 个副本 · 可释放 " +
+            formatBytes(com.liangqing.photos.deck.NasDuplicateTypeFiltering.releasableBytes(visibleGroups))
     }
 
     val onRefresh: () -> Unit = {
@@ -282,6 +287,14 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                        // 与四清单/隔离区同款：标题下的小字（统计行）。
+                        Text(
+                            statsLine,
+                            color = secondaryTextColor,
+                            fontSize = LqFont.Caption,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                     // 详情 / 重新校验：图标规格与四清单顶栏搜索图标一致（22dp、textColor、IconButton）。
                     IconButton(onClick = { showTopDetail = !showTopDetail }) {
@@ -293,49 +306,55 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                         )
                     }
                     IconButton(
-                        onClick = { vm.verifyDuplicateGroups(visibleGroups) },
-                        enabled = !verify.running && visibleGroups.isNotEmpty()
+                        onClick = {
+                            showVerifyInfo = !showVerifyInfo
+                            // r674（用户拍板）：首次点开时顺带重跑一次校验；再点只收起结论。
+                            if (showVerifyInfo && !verify.running) {
+                                vm.verifyDuplicateGroups(visibleGroups)
+                            }
+                        },
+                        enabled = visibleGroups.isNotEmpty()
                     ) {
                         Icon(
                             Icons.Rounded.CheckCircle,
-                            contentDescription = "重新校验",
-                            tint = if (verify.running) secondaryTextColor else textColor,
+                            contentDescription = if (showVerifyInfo) "收起校验结论" else "查看校验结论并重新校验",
+                            tint = textColor,
                             modifier = Modifier.size(22.dp)
                         )
                     }
                 }
             }
 
-            if (groups.isNotEmpty()) {
-                // r663（设计稿方案 B）：标题不再截断 —— 组数/副本/可释放收成一条状态条，
-                // 自动校验进度紧随其后。两行固定不滚动，滚列表时仍看得见。
+            // r674：统计行已并入标题下小字；校验结论只在展开详情时显示，列表上方不再有常驻信息行。
+
+            // r673（用户：「下拉就是刷新，操作逻辑和动画、UI 和其他浏览器页面保持一致」）：
+            // 与四清单/隔离区共用 PullRefreshGrid；原顶栏刷新按钮删除。
+            com.tabula.v3.ui.components.PullRefreshGrid(
+                refreshing = refreshing,
+                onRefresh = onRefresh,
+                modifier = Modifier.weight(1f)
+            ) {
+            Column(Modifier.fillMaxSize()) {
+            // r674：校验结论（点 ✓ 才出现）与判定口径（点 ⓘ 才出现）各自独立展开。
+            if (!selectionMode && (showVerifyInfo || showTopDetail)) {
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = PageInsets.CONTENT_HORIZONTAL)
+                        .padding(horizontal = PageInsets.CONTENT_HORIZONTAL, vertical = 2.dp)
                 ) {
-                    // r673（用户：「详情弄成图标，放到顶部右上角」）：统计行只留统计，
-                    // 展开态紧跟其后（触发器在顶栏 ⓘ）。
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (showVerifyInfo) {
+                        val checked = verdicts.size
+                        val differsCount = verdicts.values.count { it == NasContentCheck.Verdict.DIFFERS }
                         Text(
-                            buildAnnotatedString {
-                                withStyle(
-                                    SpanStyle(color = textColor, fontWeight = FontWeight.Medium)
-                                ) { append("${visibleGroups.size} 组") }
-                                withStyle(SpanStyle(color = secondaryTextColor)) {
-                                    append(
-                                        " · $copies 个副本 · 可释放 " +
-                                            formatBytes(
-                                                com.liangqing.photos.deck.NasDuplicateTypeFiltering
-                                                    .releasableBytes(visibleGroups)
-                                            )
-                                    )
-                                }
+                            when {
+                                verify.running -> "后台校验内容 ${verify.done} / ${verify.total} 组…"
+                                checked > 0 && differsCount > 0 -> "已校验 $checked 组 · 内容不同 $differsCount 组"
+                                checked > 0 -> "已校验 $checked 组"
+                                else -> "将自动校验内容（首尾各 256 KB）"
                             },
+                            color = if (differsCount > 0 && !verify.running) Color(0xFFFF9500) else secondaryTextColor,
                             fontSize = LqFont.Caption,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
+                            maxLines = 1
                         )
                     }
                     if (showTopDetail) {
@@ -349,32 +368,8 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                             horizontalPadding = 0.dp
                         )
                     }
-                    val checked = verdicts.size
-                    val differsCount = verdicts.values.count { it == NasContentCheck.Verdict.DIFFERS }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            when {
-                                verify.running -> "后台校验内容 ${verify.done} / ${verify.total} 组…"
-                                checked > 0 && differsCount > 0 -> "已校验 $checked 组 · 内容不同 $differsCount 组"
-                                checked > 0 -> "已校验 $checked 组"
-                                else -> "将自动校验内容（首尾各 256 KB）"
-                            },
-                            color = if (differsCount > 0 && !verify.running) Color(0xFFFF9500) else secondaryTextColor,
-                            fontSize = LqFont.Caption,
-                            maxLines = 1
-                        )
-                    }
                 }
-                Spacer(Modifier.height(6.dp))
             }
-
-            // r673（用户：「下拉就是刷新，操作逻辑和动画、UI 和其他浏览器页面保持一致」）：
-            // 与四清单/隔离区共用 PullRefreshGrid；原顶栏刷新按钮删除。
-            com.tabula.v3.ui.components.PullRefreshGrid(
-                refreshing = refreshing,
-                onRefresh = onRefresh,
-                modifier = Modifier.weight(1f)
-            ) {
             if (visibleGroups.isEmpty()) {
                 Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
                     EmptyStateView(
@@ -517,6 +512,7 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                         }
                     }
                 }
+            }
             }
             }
         }

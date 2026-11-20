@@ -141,9 +141,10 @@ class NasDeckAlignmentTest {
     fun `r669 header keeps stats full and reuses settings detail collapsible`() {
         val page = source("com/liangqing/photos/ui/NasDuplicateGroupsScreen.kt")
         assertTrue(
-            "r669：统计行必须是单个 Text（组数/副本/可释放同段），不许再拆成抢宽度的两段",
-            page.contains("buildAnnotatedString {") &&
-                page.contains("个副本 · 可释放 ")
+            "r669/r674：统计行是单个 Text（组数/副本/可释放同段），并进标题下小字",
+            page.contains("val statsLine = remember(") &&
+                page.contains("个副本 · 可释放 ") &&
+                page.contains("statsLine,")
         )
         assertTrue(
             "r669/r673：详情正文必须复用设置页同款（入口 r673 起改为顶栏 ⓘ 图标）",
@@ -177,10 +178,16 @@ class NasDeckAlignmentTest {
                 page.contains("val enterSelectionFor: (Long) -> Unit")
         )
         assertTrue(
-            "r673：详情 / 重新校验做成图标（ⓘ + 圆圈对勾，22dp），位于右上角",
+            "r673：详情 / 校验结论做成图标（ⓘ + 圆圈对勾，22dp），位于右上角",
             page.contains("Icons.Rounded.Info,") &&
                 page.contains("Icons.Rounded.CheckCircle,") &&
-                page.contains("contentDescription = \"重新校验\"")
+                page.contains("查看校验结论并重新校验")
+        )
+        assertTrue(
+            "r674（用户）：「已校验」只在点对勾圈后显示，不再常显",
+            page.contains("var showVerifyInfo by remember") &&
+                page.contains("if (showVerifyInfo) {") &&
+                page.contains("showVerifyInfo = !showVerifyInfo")
         )
         assertTrue(
             "r673：选择态顶栏与四清单一致（已选 N 组 / 全选）",

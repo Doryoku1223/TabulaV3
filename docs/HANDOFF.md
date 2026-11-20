@@ -1,14 +1,18 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r673 快照 · 2026-11-20 · **已出货 504**）
+## 🚨 换手第一屏（r674 快照 · 2026-11-20 · **已出货 505**）
 
-- **HEAD = r673（`git log -1` 自取）**，已出货 **504 / 0.56.56-liangqing**（真机已装，顶栏/长按选择/下拉刷新均目视过）。
-- **最新包**：`两清-r673-重复页顶栏长按下拉-0.56.56.apk`（504，126,535,374 bytes，md5 `610b3a3d06d00e4b8ebcd2339164ab03`）。dex 18 个全量 `PASS (<255)`：最高 **189**（`androidx.compose.material3.TonalPalette`）。
-- **r671–r673 改了什么（见 0.9–0.11）**：
-  ① 四清单/隔离区说明区的「详情」入口移到顶栏搜索图标左边，仅 ⓘ 图标（22dp、Rounded、textColor），收起时整块说明不占空间；
-  ② NAS 重复页删除顶栏「选择 / 刷新」文字与按钮：长按组卡（含成员行）进多选（✕｜已选 N 组｜全选 + 底部批量条），刷新改走共享 `PullRefreshGrid` 下拉；
-  ③ NAS 重复页顶栏右上角两枚图标：ⓘ 详情、✓ 重新校验（`Icons.Rounded.CheckCircle`，22dp，running 时置灰）。
-- **GATE（r673）**：`testDebugUnitTest` **1329 / 0 / 0 / 8**（205 文件）+ detekt 0 + lint **0 Error**（2I+38W）+ `BUILD SUCCESSFUL in 6m 56s`（--rerun-tasks）。
+- **HEAD = r674（`git log -1` 自取）**，已出货 **505 / 0.56.57-liangqing**（真机已装；统计入标题小字、✓ 展开校验结论均目视过，ⓘ 展开本轮被用户切走未再截）。
+- **最新包**：`两清-r674-重复页标题小字-0.56.57.apk`（505，126,535,374 bytes，md5 `67f35c15dd620daded14c0506266877a`）。dex 18 个全量 `PASS (<255)`：最高 **189**（`androidx.compose.material3.TonalPalette`）。
+- **r674 改了什么（见 0.12）**：NAS 重复页统计「N 组 · N 个副本 · 可释放 X」并进标题下小字；「已校验…」不再常显，点顶栏 ✓ 时显示并顺带重跑校验、再点收起；ⓘ 只控制判定口径正文。
+- **GATE（r674）**：`testDebugUnitTest` **1329 / 0 / 0 / 8**（205 文件）+ detekt 0 + lint **0 Error**（2I+38W）+ `BUILD SUCCESSFUL in 6m 45s`（--rerun-tasks）。
+
+### 0.12 r674（2026-11-20）—— 统计下移、校验结论按需显示
+- 顶栏常态：返回｜标题「NAS 重复」+ 下一条小字（`statsLine`）｜ⓘ｜✓。
+- ✓：`showVerifyInfo` 开关；首次打开同时 `verifyDuplicateGroups(visibleGroups)`；展开区在标题下，显示「后台校验内容 x / y 组…」或「已校验 N 组 · 内容不同 M 组」（琥珀）。
+- ⓘ：只控制判定口径 + 盘点时间（`InfoDetailBody`）；两个展开互相独立，选择态都不显示。
+- 列表上方不再有常驻信息行，下拉刷新指示器紧贴顶栏。
+- 测试：`NasDeckAlignmentTest` r669/r673 守卫按新结构更新，并加 r674 一条（1329）。
 
 ### 0.11 r673（2026-11-20）—— NAS 重复页顶栏/长按/下拉
 - 顶栏：常态「返回｜NAS 重复｜ⓘ｜✓」；选择态「✕｜已选 N 组｜全选/取消全选」（与四清单同款）。原「选择/完成」文字与刷新 IconButton 删除。
@@ -174,7 +178,7 @@
 
 1. 先 `export MSYS_NO_PATHCONV=1`；改完跑 GATE 前先 `./gradlew --stop`。
 2. GATE：`./gradlew testDebugUnitTest :app:detekt :app:lintDebug > .shots/gate<r>.log 2>&1; echo EXIT=$?`。**全量约 9–10 分钟**，SYNC 默认 30s、上限 ~295s 等不到 —— 要么 `process_type: BACKGROUND`，要么像上面那样写日志再 grep（本轮第一次跑就是 SYNC 超时，Gradle 自己跑完了，日志还在）。
-3. 抬版本：`app/build.gradle.kts` 的 `versionCode` / `versionName`（当前 **504 / 0.56.56-liangqing**）。
+3. 抬版本：`app/build.gradle.kts` 的 `versionCode` / `versionName`（当前 **505 / 0.56.57-liangqing**）。
 4. `./gradlew assembleDebug`（约 1 分钟）→ `python tools/lq_ship.py --name "两清-r<编号>-<中文摘要>-<版本>.apk"`。脚本会 aapt2 读包**硬校验文件名里的版本**（不符直接拒），复制到根目录，18 dex 全量 dexdump 汇总（`PASS (<255)` 是硬红线，255 封顶），再清临时大文件。
 5. 出货行（包名 / bytes / md5 / dex）写进本文档顶部，再 commit。**未 push**（用户没让推）。
 
