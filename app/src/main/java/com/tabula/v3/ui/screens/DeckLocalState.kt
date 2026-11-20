@@ -65,6 +65,8 @@ internal class DeckLocalState {
     var nasBatchReviewed by mutableIntStateOf(0)
     /** r663：本批起始张数（完成页「本次看了 N 张」用；含下滑保留的条）。 */
     var nasBatchTotal by mutableIntStateOf(0)
+    /** r676：NAS 牌堆完成态 —— 外层据此收起顶栏（页内）与底部「卡片/图库」胶囊（页外）。 */
+    var nasBatchDone by mutableStateOf(false)
     /** r658：NAS 查看器是否打开。开着时底部的「卡片/图库」切换器要汿下去 —— 否则它绘在
      *  NAS 查看器之上，把查看器自己的详情胶囊盖住（用户报障）。 */
     var nasViewerOpen by mutableStateOf(false)

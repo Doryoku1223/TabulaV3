@@ -101,7 +101,9 @@ object VisionIndexer {
         }
 
         val indexedSizes = repository.indexedSizes()
-        val pending = candidates.filter { indexedSizes[it.key] != it.size }.take(budget)
+        // r676：口径升级后旧行按预算重扫（不清库）。
+        val stale = runCatching { repository.staleKeys() }.getOrDefault(emptySet())
+        val pending = candidates.filter { indexedSizes[it.key] != it.size || it.key in stale }.take(budget)
         if (pending.isEmpty()) return@withContext 0
 
         val labeler = ImageLabeling.getClient(
@@ -112,11 +114,11 @@ object VisionIndexer {
         try {
             for ((i, image) in pending.withIndex()) {
                 coroutineContext.ensureActive()
-                val labels = runCatching { label(context, labeler, image.uri) }
+                val read = runCatching { label(context, labeler, image.uri) }
                     .onFailure { Log.w(TAG, "标签失败 ${image.displayName}: ${it.message}") }
-                    .getOrDefault(emptyList())
+                    .getOrNull()
                 // 认不出东西也写一行空标签：否则每轮都重试同一张，白烧电（与文字索引同一条规矩）。
-                repository.save(image.key, labels, image.size)
+                repository.save(image.key, read?.labels.orEmpty(), image.size, read?.confidence ?: 0.0)
                 done++
                 onProgress(done, pending.size)
                 // r592：与文字索引同一条让路机制 —— 图像推理同样会吃满 4 核，
@@ -132,7 +134,7 @@ object VisionIndexer {
         done
     }
 
-    private suspend fun label(context: Context, labeler: ImageLabeler, uri: Uri): List<String> {
+    private suspend fun label(context: Context, labeler: ImageLabeler, uri: Uri): LabelRead {
         // 先降采样再推理；解不出来（HEIF 等）才退回按文件路径解码，不因为一张怪格式就整批失败。
         val bitmap = runCatching { smallBitmap(context, uri) }.getOrNull()
         val input = if (bitmap != null) {
@@ -140,10 +142,15 @@ object VisionIndexer {
         } else {
             InputImage.fromFilePath(context, uri)
         }
-        return awaitTask(labeler.process(input))
-            .map { it.text }
-            .take(MAX_LABELS)
+        val results = awaitTask(labeler.process(input)).take(MAX_LABELS)
+        // r676：保留标签里的最高置信度，给「场景」结果的排序用。
+        return LabelRead(
+            labels = results.map { it.text },
+            confidence = results.maxOfOrNull { it.confidence.toDouble() } ?: 0.0
+        )
     }
+
+    private data class LabelRead(val labels: List<String>, val confidence: Double)
 
     /** 按 [TARGET_EDGE] 长边降采样解码（inSampleSize 只读一次 bounds，不整图解码）。 */
     private fun smallBitmap(context: Context, uri: Uri): android.graphics.Bitmap? {

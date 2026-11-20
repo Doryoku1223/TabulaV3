@@ -79,6 +79,19 @@ class VisionSearchTest {
 
     // ---- ③ 维护口径 ----
 
+    // r676：多词 AND（每个词都要在场景标签里命中）。
+    @Test
+    fun multiTermSearchRequiresAllTerms() = runBlocking {
+        val repo = VisionIndexRepository.forTest(ApplicationProvider.getApplicationContext())
+        repo.save("and-1", listOf("zzcat", "zzsofa"), 1L, 0.9)
+        repo.save("and-2", listOf("zzcat"), 1L, 0.8)
+
+        assertEquals(
+            setOf("and-1"),
+            repo.search(listOf(listOf("zzcat"), listOf("zzsofa"))).keys
+        )
+    }
+
     // r675：标签要按 | 边界命中 —— 以前 car 会连带命中 cardboard。
     @Test
     fun tokenMatchRequiresLabelBoundary() = runBlocking {

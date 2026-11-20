@@ -134,8 +134,10 @@ object OcrIndexer {
         }
 
         // r557：文件大小变了（照片被编辑/替换/重新保存）也要重跑，否则搜到的是旧文字。
+        // r676：索引口径升级（拼音/置信度列）后，旧行 indexVersion 落后也要按预算慢慢重扫 —— 不清库。
         val indexedSizes = repository.indexedSizes()
-        val pending = candidates.filter { indexedSizes[it.key] != it.size }.take(budget)
+        val stale = repository.staleKeys()
+        val pending = candidates.filter { indexedSizes[it.key] != it.size || it.key in stale }.take(budget)
         if (pending.isEmpty()) return@withContext 0
 
         val recognizer = TextRecognition.getClient(ChineseTextRecognizerOptions.Builder().build())
@@ -145,11 +147,11 @@ object OcrIndexer {
             for ((i, image) in pending.withIndex()) {
                 // 离开页面 / 用户点停止 ⇒ 协程取消，这里立刻退出，已完成的行留在库里。
                 coroutineContext.ensureActive()
-                val text = runCatching { recognize(context, recognizer, image.uri) }
+                val read = runCatching { recognize(context, recognizer, image.uri) }
                     .onFailure { Log.w(TAG, "OCR 失败 ${image.displayName}: ${it.message}") }
                     .getOrNull()
                 // 识别不出文字也写一行空串：否则每轮都会重试同一张，白烧电。
-                repository.save(image.key, text.orEmpty(), image.size)
+                repository.save(image.key, read?.text.orEmpty(), image.size, read?.confidence ?: 0.0)
                 done++
                 onProgress(done, pending.size)
                 // r592（实测教训）：ML Kit 推理会把 4 核全吃满（真机/模拟器都实测到
@@ -171,10 +173,16 @@ object OcrIndexer {
         context: Context,
         recognizer: com.google.mlkit.vision.text.TextRecognizer,
         uri: Uri
-    ): String {
+    ): OcrRead {
         val input = InputImage.fromFilePath(context, uri)
-        return awaitTask(recognizer.process(input)).text
+        val result = awaitTask(recognizer.process(input))
+        // r676：置信度取所有行的均值（Block 没有 confidence；Line 有）。排序用，缺省 0 不参与加权。
+        val confidences = result.textBlocks.flatMap { it.lines }.map { it.confidence }.filter { it > 0f }
+        val confidence = if (confidences.isEmpty()) 0.0 else confidences.average()
+        return OcrRead(result.text, confidence)
     }
+
+    private data class OcrRead(val text: String, val confidence: Double)
 
     /**
      * ML Kit 返回的是 GMS `Task`。不引 `kotlinx-coroutines-play-services`

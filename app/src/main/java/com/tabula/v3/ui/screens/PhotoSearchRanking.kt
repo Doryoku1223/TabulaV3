@@ -48,6 +48,52 @@ object PhotoSearchRanking {
     }
 
     /**
+     * r676：带置信度的排序（全局搜索与相册内搜索共用）。
+     *
+     * - 档位仍是硬优先级（文字 > 场景 > 文件名），组序/首屏语义不变；
+     * - 同档内先比置信度（OCR 行均值 / 场景最高标签），再比时间；
+     * - 文件名必须**包含所有搜索词**（多词 AND），完全等于整串的再加权。
+     */
+    fun rankScored(
+        images: List<ImageFile>,
+        terms: List<String>,
+        ocrHits: Map<String, Float>,
+        labelHits: Map<String, Float> = emptyMap()
+    ): List<ImageFile> {
+        val cleaned = terms.map { it.trim() }.filter { it.isNotEmpty() }
+        if (cleaned.isEmpty()) return emptyList()
+        fun nameMatches(image: ImageFile): Boolean =
+            cleaned.all { image.displayName.contains(it, ignoreCase = true) }
+
+        return images.asSequence()
+            .filter { !it.isVideo && (it.key in ocrHits || it.key in labelHits || nameMatches(it)) }
+            .sortedWith(
+                compareByDescending<ImageFile> { scoreOf(it, cleaned, ocrHits, labelHits) }
+                    .thenByDescending { it.timeForSort() }
+            )
+            .toList()
+    }
+
+    private fun scoreOf(
+        image: ImageFile,
+        terms: List<String>,
+        ocrHits: Map<String, Float>,
+        labelHits: Map<String, Float>
+    ): Float {
+        val tier = when {
+            image.key in ocrHits -> 2
+            image.key in labelHits -> 1
+            else -> 0
+        }
+        val confidence = ocrHits[image.key] ?: labelHits[image.key] ?: 0f
+        val nameBonus = when {
+            terms.isNotEmpty() && terms.all { image.displayName.contains(it, ignoreCase = true) } -> 50f
+            else -> 0f
+        }
+        return tier * 1000f + confidence * 100f + nameBonus
+    }
+
+    /**
      * 命中的档位：2 = 照片文字，1 = 场景标签，0 = 只有文件名。
      * 排序与分组都用它，别在两处各写一套高低判断。
      */

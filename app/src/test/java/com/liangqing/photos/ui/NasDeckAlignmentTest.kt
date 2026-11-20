@@ -53,8 +53,9 @@ class NasDeckAlignmentTest {
             nas.contains("com.tabula.v3.ui.components.BatchCompletionScreen(")
         )
         assertTrue(
-            "r664：滑过最后一张/下滑最后一张必须自动进完成页（不许只靠黄色按钮）",
-            nas.contains("if (next > items.lastIndex) batchDone = true")
+            "r664/r676：滑过最后一张/下滑最后一张必须自动进完成页（黄色按钮已删）",
+            nas.contains("if (next > items.lastIndex) onBatchCompletionChange(true)") &&
+                !nas.contains("完成本批")
         )
         assertTrue(
             "r664：回滚必须幂等（重复回滚不能把牌堆变多）",
@@ -234,6 +235,77 @@ class NasDeckAlignmentTest {
             "r675：操作行高度实测后传进播放器",
             overlay.contains("bottomActionsHeight = with(density) { it.size.height.toDp() }") &&
                 overlay.contains("controlsBottomInset = videoActionsInset")
+        )
+    }
+
+    @Test
+    fun `r676 deck completion chrome, receipt contrast and seen`() {
+        val nas = source("com/liangqing/photos/ui/NasDeckScreen.kt")
+        val deck = source("com/tabula/v3/ui/screens/DeckScreen.kt")
+        assertTrue(
+            "r676（用户）：完成页不再显示日期顶栏与四个按钮",
+            nas.contains("if (!batchDone) topBar()")
+        )
+        assertTrue(
+            "r676（用户）：「完成本批」按钮已删除",
+            !nas.contains("完成本批")
+        )
+        assertTrue(
+            "r676（用户）：完成页底部胶囊与手机一致收起",
+            deck.contains("!(local.isNasCleanupMode && local.nasBatchDone)")
+        )
+        assertTrue(
+            "r676（用户）：浅色下回执改用反色胶囊（不再浅金裸字）",
+            nas.contains("MaterialTheme.colorScheme.inverseSurface") &&
+                !nas.contains("TabulaColors.EyeGold, fontSize = LqFont.Caption")
+        )
+        assertTrue(
+            "r676（用户）：处置成功后补记 seen，下次不再出现",
+            nas.contains("if (outcome.ok) onNasDispose(item)") &&
+                deck.contains("onNasDispose = { item ->")
+        )
+        val vm = source("com/liangqing/photos/app/NasSyncViewModel.kt")
+        assertTrue(
+            "r676：大小不同组上滑也必须可隔离（以前被清单校验拒绝）",
+            vm.contains("backlogNow?.sizeMismatch?.any { it.nasIdentity.key == item.key }")
+        )
+    }
+
+    @Test
+    fun `r676 notifications open the app`() {
+        assertTrue(
+            "r676：NAS 两类通知挂 contentIntent",
+            source("com/liangqing/photos/nas/NasNotifier.kt")
+                .split("setContentIntent(com.tabula.v3.notify.NotificationLauncher.openApp(context))").size >= 3
+        )
+        assertTrue(
+            "r676：补算完成通知挂 contentIntent",
+            source("com/liangqing/photos/hash/HashBackfillNotifier.kt")
+                .contains("NotificationLauncher.openApp(context)")
+        )
+        assertTrue(
+            "r676：周提醒挂 contentIntent",
+            source("com/tabula/v3/notify/WeeklyReminderWorker.kt")
+                .contains("NotificationLauncher.openApp(context)")
+        )
+    }
+
+    @Test
+    fun `r676 search index upgraded without wiping`() {
+        val ocr = source("com/liangqing/photos/ocr/OcrIndex.kt")
+        val vision = source("com/liangqing/photos/vision/VisionIndex.kt")
+        assertTrue("置信度列", ocr.contains("val confidence: Double") && vision.contains("val confidence: Double"))
+        assertTrue("拼音列", ocr.contains("val pinyin: String") && ocr.contains("val initials: String"))
+        assertTrue("增量迁移不清库", ocr.contains("MIGRATION_1_2") && vision.contains("MIGRATION_1_2"))
+        assertTrue(
+            "旧行按版本后台重扫",
+            ocr.contains("fun staleKeys(") && vision.contains("fun staleKeys(") &&
+                source("com/liangqing/photos/ocr/OcrIndexer.kt").contains("repository.staleKeys()")
+        )
+        assertTrue(
+            "全库/相册搜索统一走多词 AND + 置信度排序",
+            source("com/tabula/v3/ui/screens/PhotoSearchScreen.kt").contains("rankScored(") &&
+                source("com/tabula/v3/ui/screens/AlbumViewScreen.kt").contains("SearchQueryText.terms(")
         )
     }
 

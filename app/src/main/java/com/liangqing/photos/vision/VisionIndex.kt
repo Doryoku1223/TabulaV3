@@ -10,6 +10,8 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 /**
  * r558：照片场景/物品标签索引。
@@ -28,8 +30,16 @@ data class VisionLabelRow(
     val labels: String,
     val indexedAt: Long,
     /** 识别时的文件字节数——文件被替换后大小变了就重跑。 */
-    val sizeBytes: Long
-)
+    val sizeBytes: Long,
+    /** r676：保留标签的最高置信度（0 = 旧索引待回填）。参与「场景」排序。 */
+    val confidence: Double = 0.0,
+    /** r676：索引口径版本；低于 [INDEX_VERSION] 的行按预算后台重扫，不清库。 */
+    val indexVersion: Int = 0
+) {
+    companion object {
+        const val INDEX_VERSION = 2
+    }
+}
 
 @Dao
 interface VisionLabelDao {
@@ -37,15 +47,18 @@ interface VisionLabelDao {
     @Query("SELECT key FROM vision_label")
     suspend fun indexedKeys(): List<String>
 
-    @Query("SELECT key, sizeBytes FROM vision_label")
+    @Query("SELECT key, sizeBytes, indexVersion FROM vision_label")
     suspend fun indexedSizes(): List<VisionIndexEntry>
 
     @Query("SELECT COUNT(*) FROM vision_label")
     suspend fun count(): Int
 
-    /** 单个标签词命中（调用方把中文展开成多个英文候选词，逐个查）。 */
-    @Query("SELECT key FROM vision_label WHERE ('|' || labels || '|') LIKE '%|' || :token || '|%' ESCAPE '!' LIMIT 2000")
-    suspend fun keysWithToken(token: String): List<String>
+    /** 单个标签词命中（调用方把中文展开成多个英文候选词，逐个查）；带置信度供排序。 */
+    @Query(
+        "SELECT key, confidence FROM vision_label " +
+            "WHERE ('|' || labels || '|') LIKE '%|' || :token || '|%' ESCAPE '!' LIMIT 2000"
+    )
+    suspend fun findToken(token: String): List<VisionHitRow>
 
     @Query("SELECT labels FROM vision_label WHERE key = :key")
     suspend fun labelsOf(key: String): String?
@@ -63,10 +76,17 @@ interface VisionLabelDao {
 /** r558：索引行的 key 与当时文件大小。 */
 data class VisionIndexEntry(
     val key: String,
-    val sizeBytes: Long
+    val sizeBytes: Long,
+    val indexVersion: Int = 0
 )
 
-@Database(entities = [VisionLabelRow::class], version = 1, exportSchema = false)
+/** r676：场景命中行（key + 置信度）。 */
+data class VisionHitRow(
+    val key: String,
+    val confidence: Double
+)
+
+@Database(entities = [VisionLabelRow::class], version = 2, exportSchema = false)
 abstract class VisionDatabase : RoomDatabase() {
 
     abstract fun labels(): VisionLabelDao
@@ -76,8 +96,17 @@ abstract class VisionDatabase : RoomDatabase() {
 
         fun create(context: Context): VisionDatabase =
             Room.databaseBuilder(context.applicationContext, VisionDatabase::class.java, FILE_NAME)
+                .addMigrations(MIGRATION_1_2)
                 .fallbackToDestructiveMigration(dropAllTables = true)
                 .build()
+
+        /** r676：只加列，不清库（旧行 indexVersion=0，后台按预算重扫）。 */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE vision_label ADD COLUMN confidence REAL NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE vision_label ADD COLUMN indexVersion INTEGER NOT NULL DEFAULT 0")
+            }
+        }
 
         fun inMemory(context: Context): VisionDatabase =
             Room.inMemoryDatabaseBuilder(context.applicationContext, VisionDatabase::class.java).build()
@@ -107,31 +136,50 @@ class VisionIndexRepository private constructor(private val dao: VisionLabelDao)
     suspend fun labelsOf(key: String): List<String> =
         dao.labelsOf(key)?.split('|')?.filter { it.isNotBlank() } ?: emptyList()
 
-    /** 用一组英文候选词查命中（中文词先经 [VisionQueryMap] 展开）。 */
-    suspend fun keysMatching(tokens: List<String>): Set<String> {
-        if (tokens.isEmpty()) return emptySet()
-        val hits = HashSet<String>()
-        tokens.forEach { token ->
-            if (token.isNotBlank()) {
-                // r675：按 | 边界命中（以前 car 会命中 cardboard），并转义 LIKE 通配符。
+    /**
+     * r676：多词 AND —— 每个词（先展开成英文候选并集）都必须命中；返回 key → 置信度。
+     * 单传一组 tokens 时等价于旧 [keysMatching]（一个词面）。
+     */
+    suspend fun search(terms: List<List<String>>): Map<String, Float> {
+        if (terms.isEmpty()) return emptyMap()
+        var acc: Map<String, Float>? = null
+        for (tokens in terms) {
+            val hits = HashSet<String>()
+            var confidence = HashMap<String, Float>()
+            for (token in tokens.filter { it.isNotBlank() }) {
                 val escaped = token.lowercase()
                     .replace("!", "!!").replace("%", "!%").replace("_", "!_")
-                hits += dao.keysWithToken(escaped)
+                dao.findToken(escaped).forEach {
+                    hits += it.key
+                    confidence[it.key] = maxOf(confidence[it.key] ?: 0f, it.confidence.toFloat())
+                }
             }
+            acc = if (acc == null) hits.associateWith { confidence[it] ?: 0f }
+            else acc.filterKeys { it in hits }.mapValues { (k, v) -> maxOf(v, confidence[k] ?: 0f) }
+            if (acc.isEmpty()) break
         }
-        return hits
+        return acc ?: emptyMap()
     }
 
-    suspend fun save(key: String, labels: List<String>, sizeBytes: Long) {
+    /** 用一组英文候选词查命中（中文词先经 [VisionQueryMap] 展开）。 */
+    suspend fun keysMatching(tokens: List<String>): Set<String> = search(listOf(tokens)).keys
+
+    suspend fun save(key: String, labels: List<String>, sizeBytes: Long, confidence: Double = 0.0) {
         dao.upsert(
             VisionLabelRow(
                 key = key,
                 labels = labels.joinToString("|") { it.lowercase() },
                 indexedAt = System.currentTimeMillis(),
-                sizeBytes = sizeBytes
+                sizeBytes = sizeBytes,
+                confidence = confidence,
+                indexVersion = VisionLabelRow.INDEX_VERSION
             )
         )
     }
+
+    /** r676：旧口径的行（大小没变但版本落后）。 */
+    suspend fun staleKeys(): Set<String> =
+        dao.indexedSizes().filter { it.indexVersion < VisionLabelRow.INDEX_VERSION }.mapTo(HashSet()) { it.key }
 
     /** 删掉「库里还有、但图库已经没了」的行；分批删（SQLite 绑定变量上限 999）。 */
     suspend fun pruneMissing(presentKeys: Set<String>): Int {

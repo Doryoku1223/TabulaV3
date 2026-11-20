@@ -108,6 +108,7 @@ object WeeklyReminderNotifier {
             .setContentTitle("本周重复照片提醒")
             .setContentText(body)
             .setStyle(androidx.core.app.NotificationCompat.BigTextStyle().bigText(body))
+            .setContentIntent(NotificationLauncher.openApp(context))
             .setAutoCancel(true)
         androidx.core.app.NotificationManagerCompat.from(context).notify(ID_WEEKLY, builder.build())
     }

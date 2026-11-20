@@ -2,6 +2,9 @@ package com.liangqing.photos.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.draw.clip
 import com.tabula.v3.ui.components.lqScreenBackground
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,8 +15,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -119,7 +120,12 @@ fun NasDeckScreen(
     /** 完成页「查看标记」的去处（NAS 模式 = 隔离区）。 */
     onOpenQuarantine: () -> Unit = {},
     /** r663：整理范围选了 NAS 判不了的档位（实况/截图/录屏/全景）时的提示。 */
-    scopeHint: String? = null
+    scopeHint: String? = null,
+    /** r676（用户：「完成画面顶部日期+四个按钮、底部胶囊都删掉，和手机牌堆一致」）：完成态由外层持有。 */
+    batchDone: Boolean = false,
+    onBatchCompletionChange: (Boolean) -> Unit = {},
+    /** r676（用户：「上滑隔离的照片下次整理还出现」）：处置成功即记 seen，下次进牌堆不再出现。 */
+    onNasDispose: (DeckItem.Nas) -> Unit = {}
 ) {
     val isDarkTheme = com.tabula.v3.ui.theme.LocalIsDarkTheme.current
     val textColor = LqColor.primaryText(isDarkTheme)
@@ -138,12 +144,18 @@ fun NasDeckScreen(
 
     // 回执不跟着 current.key 重置：在查看器里上滑处置后卡片已经翻到下一张，回执还得留着让人看见。
     var message by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(message) {
+        if (message != null) {
+            kotlinx.coroutines.delay(2_500)
+            message = null
+        }
+    }
     var busy by remember { mutableStateOf(false) }
     // 查看器：非 null = 打开，值为点击时的卡片位置（入场动画从缩略图放大）。
     var viewing by remember { mutableStateOf<SourceRect?>(null) }
-    // r663：本批收尾 —— 最后一张上点「完成本批」（下滑保留的条也算看过）→ 完成页 →「继续」下一批。
-    var batchDone by remember { mutableStateOf(false) }
-    LaunchedEffect(batchTotal) { batchDone = false }
+    // r676：完成态由外层持有 —— 外层据此同时收起底部「卡片/图库」胶囊（与手机牌堆一致）。
+    val latestCompletionChange by androidx.compose.runtime.rememberUpdatedState(onBatchCompletionChange)
+    LaunchedEffect(batchTotal) { latestCompletionChange(false) }
     // r665（用户拍板：隔离区上滑 = 彻底删除）：先弹确认框，确认后才乐观移除 + 真删。
     var pendingQuarantineDelete by remember { mutableStateOf<DeckItem.Nas?>(null) }
 
@@ -191,7 +203,8 @@ fun NasDeckScreen(
     ) {
         // r662：顶栏画在本页 Column 内（外层以槽位传入）—— 查看器 overlay 在函数根层，
         // 才能整屏盖住顶栏与状态栏。**唯一调用点**，空态共用同一个顶栏。
-        topBar()
+        // r676（用户拍板）：完成页与手机牌堆一致 —— 不再显示日期与四个图标按钮。
+        if (!batchDone) topBar()
 
         if (items.isEmpty() || batchDone) {
             if (batchDone || batchReviewed > 0) {
@@ -201,7 +214,7 @@ fun NasDeckScreen(
                         totalReviewed = batchTotal,
                         totalMarked = batchReviewed,
                         onContinue = {
-                            batchDone = false
+                            onBatchCompletionChange(false)
                             if (hasMoreBatches) onContinueBatch() else onDismiss()
                         },
                         onViewMarked = onOpenQuarantine,
@@ -236,7 +249,7 @@ fun NasDeckScreen(
                     // r664（用户：「要点击底部黄色完成按钮才跳完成页，没有和手机牌堆统一」）：
                     // 与手机同款 —— 横向滑过最后一张即进完成页；下滑（保留）最后一张同样收尾。
                     onIndexChange = { next ->
-                        if (next > items.lastIndex) batchDone = true
+                        if (next > items.lastIndex) onBatchCompletionChange(true)
                         else onIndexChange(next.coerceIn(0, items.lastIndex))
                     },
                     // 上滑处置：语义仍由 ViewModel 按 `DeckSource` 分派（隔离区那条是放回）。
@@ -260,7 +273,8 @@ fun NasDeckScreen(
                                         val outcome = vm.disposeFromDeck(media)
                                         busy = false
                                         message = outcome.message
-                                        if (!outcome.ok) onRestoreNasItem(media, restoreIndex)
+                                        if (outcome.ok) onNasDispose(item)
+                                        else onRestoreNasItem(media, restoreIndex)
                                     }
                                 }
                             }
@@ -297,7 +311,7 @@ fun NasDeckScreen(
                             // 与手机同款：下滑保留并前进；最后一张再下滑 = 本批收尾。
                             onIndexChange(safeIndex + 1)
                         } else {
-                            batchDone = true
+                            onBatchCompletionChange(true)
                         }
                     },
                     albums = emptyList(),
@@ -327,24 +341,25 @@ fun NasDeckScreen(
                     fontWeight = FontWeight.Medium,
                     letterSpacing = 2.sp
                 )
+                // r676（用户：浅色下浅金裸字看不清）：与手机牌堆撤销条同款反色底 —— 深底浅字，
+                // 深浅主题都过对比度；两秒半后自动消隐，不再一直挂在浅底上。
                 message?.let {
-                    Text(it, color = com.tabula.v3.ui.theme.TabulaColors.EyeGold, fontSize = LqFont.Caption, fontWeight = FontWeight.Medium)
+                    Row(
+                        Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(MaterialTheme.colorScheme.inverseSurface)
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            it,
+                            color = MaterialTheme.colorScheme.inverseOnSurface,
+                            fontSize = LqFont.Caption,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
                 }
                 if (busy) {
                     Text("正在处理…", color = secondary, fontSize = LqFont.Caption)
-                }
-                if (safeIndex >= items.lastIndex) {
-                    Button(
-                        onClick = { batchDone = true },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = com.tabula.v3.ui.theme.TabulaColors.EyeGold,
-                            contentColor = com.tabula.v3.ui.theme.TabulaColors.CatBlack
-                        ),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.padding(top = 4.dp)
-                    ) {
-                        Text("完成本批", fontWeight = FontWeight.Bold, fontSize = LqFont.Caption)
-                    }
                 }
             }
         }

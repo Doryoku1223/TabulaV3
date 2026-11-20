@@ -1,15 +1,22 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r675 快照 · 2026-11-20 · **已出货 506**）
+## 🚨 换手第一屏（r676 快照 · 2026-11-20 · **已出货 507**）
 
-- **HEAD = r675（`git log -1` 自取）**，已出货 **506 / 0.56.58-liangqing**（真机已装；手机当时前台在用别的 App，本轮未做真机目视）。
-- **最新包**：`两清-r675-三处优化-0.56.58.apk`（506，126,568,142 bytes，md5 `eee4f3aef142a00e6d2b13ecce599118`）。dex 18 个全量 `PASS (<255)`：最高 **189**（`androidx.compose.material3.TonalPalette`）。
+- **HEAD = r676（`git log -1` 自取）**，已出货 **507 / 0.56.59-liangqing**。⚠️ **真机未安装**：出货时无线调试已断开（adb 只剩 emulator-5554），APK 在仓库根目录。
+- **最新包**：`两清-r676-搜索全量-牌堆对齐-通知修复-0.56.59.apk`（507，126,617,334 bytes，md5 `84f5c76df254e2eb6005d19807a8e32e`）。dex 18 个全量 `PASS (<255)`：最高 **189**（`androidx.compose.material3.TonalPalette`）。
+- **r676 改了什么（见 0.14）**：通知四类挂 contentIntent + MainActivity singleTop + 快捷方式包名修正；NAS 牌堆删「完成本批」、完成页去顶栏/去胶囊、回执改反色胶囊、处置成功补记 seen、大小不同组上滑不再被拒；搜索全量（置信度/拼音/首字母/多词 AND/版本化重扫/统一排序，索引增量迁移不清库）。
 - **r675 改了什么（见 0.13）**：
   ① **NAS 独有详情**：两个手动入口（重新扫描并预览 / 清理失效条目）改成自动维护状态卡 —— 进页在 Wi-Fi 且距上次扫描 ≥15 分钟时静默扫描，扫完自动核对失效条目；失败只在卡里留「点此重试」。
   ② **回收站竖版视频**：控制栏改为浮在画面底部并上移让开「恢复/删除」操作行（操作行高度实测传入），画面不再被控制栏压小；播放中 3 秒淡出、点画面出现。
   ③ **搜索结果**：底部接入共享 `FilterDock`（来源 = 全部 / 图片文字 / 场景），查询归一化、ASCII 单字符不搜、LIKE 转义、场景标签按 `|` 边界匹配、结果上限 2000。
-- **GATE（r675）**：`testDebugUnitTest` **1334 / 0 / 0 / 8**（205 文件）+ detekt 0 + lint **0 Error**（2I+38W）+ `BUILD SUCCESSFUL in 5m 31s`（--rerun-tasks）。
-- **诚实边界**：搜索置信度/FTS5/拼音/多词 AND 未做（索引未存置信度，需重建）；本轮三处 UI 均未在真机目视。
+- **GATE（r676）**：`testDebugUnitTest` **1341 / 0 / 0 / 8**（207 文件）+ detekt 0 + lint **0 Error**（2I+38W）+ `BUILD SUCCESSFUL in 6m 13s`（--rerun-tasks）。
+- **诚实边界**：FTS5 **在设备 SQLite 上不可用**（实测 `no such module: fts5`，FTS4 对中文整段不切词、做不了子串），所以走 LIKE + 拼音/首字母列；片段高亮未做（需要逐条读 textOf，本轮未加 UI）；本轮全部 UI 未真机目视。
+
+### 0.14 r676（2026-11-20）—— 搜索准确性全量 / 牌堆对齐 / 通知点击
+- 搜索：`OcrTextRow`/`VisionLabelRow` 增 `confidence / indexVersion`（OCR 另加 `pinyin / initials`），Room v2 + `MIGRATION_1_2`（ALTER TABLE，**不清库**）；旧行由 `staleKeys()` 按预算重扫（OCR 300/轮、场景 200/轮）。`PinyinText`（系统 ICU Han-Latin，无第三方依赖）生成全拼与首字母。仓储 `search(terms)` 做多词 AND；`PhotoSearchRanking.rankScored` 档位内按置信度、文件名需含全部词；全局与相册内搜索统一走 `SearchQueryText`（NFKC/分词/ASCII 单字拦截）。
+- 牌堆：删「完成本批」按钮；`batchDone` 提升到 `DeckLocalState`，完成页隐藏顶栏与底部胶囊；回执改 `inverseSurface` 胶囊并 2.5s 自动消隐；处置成功回调 `onNasDispose` 记 seen；`disposeFromDeck` 认 `sizeMismatch`（以前必被拒）。
+- 通知：新增 `NotificationLauncher.openApp`，NAS 扫描/大批差异/补算/周提醒全部挂 contentIntent；Manifest `launchMode=singleTop`；`shortcuts.xml` targetPackage 改为 `com.liangqing.photos`。
+- 测试：+7（PinyinText、OCR 拼音/AND、场景 AND、rankScored、r676 三组守卫）→ 1334 → 1341。
 
 ### 0.13 r675（2026-11-20）—— NAS 自动维护 / 竖版视频控制栏 / 搜索分类
 - NAS 独有：`NasOnlyCollectionScreen` 进页 `vm.autoScanForBacklogIfNeeded()`（15 分钟 + Wi-Fi 节流，仅缓存态触发）；本页发起的扫描收尾后自动 `pruneMissingNasEntries()`；`NasAutoMaintenanceNotice` 替代 RescanNotice/CacheOnlyNotice/清理文字链，失败可点重试。VM 增 `lastScanAtMillis` 可观察状态。
@@ -188,7 +195,7 @@
 
 1. 先 `export MSYS_NO_PATHCONV=1`；改完跑 GATE 前先 `./gradlew --stop`。
 2. GATE：`./gradlew testDebugUnitTest :app:detekt :app:lintDebug > .shots/gate<r>.log 2>&1; echo EXIT=$?`。**全量约 9–10 分钟**，SYNC 默认 30s、上限 ~295s 等不到 —— 要么 `process_type: BACKGROUND`，要么像上面那样写日志再 grep（本轮第一次跑就是 SYNC 超时，Gradle 自己跑完了，日志还在）。
-3. 抬版本：`app/build.gradle.kts` 的 `versionCode` / `versionName`（当前 **506 / 0.56.58-liangqing**）。
+3. 抬版本：`app/build.gradle.kts` 的 `versionCode` / `versionName`（当前 **507 / 0.56.59-liangqing**）。
 4. `./gradlew assembleDebug`（约 1 分钟）→ `python tools/lq_ship.py --name "两清-r<编号>-<中文摘要>-<版本>.apk"`。脚本会 aapt2 读包**硬校验文件名里的版本**（不符直接拒），复制到根目录，18 dex 全量 dexdump 汇总（`PASS (<255)` 是硬红线，255 封顶），再清临时大文件。
 5. 出货行（包名 / bytes / md5 / dex）写进本文档顶部，再 commit。**未 push**（用户没让推）。
 

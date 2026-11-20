@@ -1207,6 +1207,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                             local.nasDeckQueue = emptyList()
                             local.nasDeckIndex = 0
                             local.nasBatchReviewed = 0
+                            local.nasBatchDone = false
                             local.nasViewerOpen = false
                             // 回到「整理范围」，让用户能看到刷新后的清单数量。
                             local.showAlbumCleanupSheet = true
@@ -1277,13 +1278,22 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                             local.nasDeckQueue = local.nasDeckQueue.drop(batch)
                             local.nasDeckIndex = 0
                             local.nasBatchReviewed = 0
+                            local.nasBatchDone = false
                             local.nasBatchTotal = local.nasDeckItems.size
                         },
                         batchTotal = local.nasBatchTotal,
                         // r651：卡片地点与手机牌堆共用同一个开关 —— 关掉两页一起不显示、也不发 Geocoder。
                         showCardLocation = p.displayArgs.showCardLocation,
                         scopeHint = nasScopeHint,
-                        onOpenQuarantine = p.onNavigateToQuarantine
+                        onOpenQuarantine = p.onNavigateToQuarantine,
+                        batchDone = local.nasBatchDone,
+                        onBatchCompletionChange = { local.nasBatchDone = it },
+                        // r676：上滑成功后补记 seen（隔离区条目除外：它必须留到被放回或删除）。
+                        onNasDispose = { item ->
+                            if (item.media.source != com.liangqing.photos.deck.DeckSource.QUARANTINE) {
+                                p.onKeep(item.key)
+                            }
+                        }
                     )
                 }
                 else -> {
@@ -1523,8 +1533,10 @@ private fun DeckScreenContent(p: DeckScreenParams) {
         androidx.compose.animation.AnimatedVisibility(
             // 与「图集专清」等模式一致：切换器始终在。NAS 整理页的底部信息自己让出这一块
             // （见 NasDeckScreen 的 bottom = BOTTOM_TOGGLE_CLEARANCE），而不是把入口藏掉。
+            // r676：NAS 牌堆完成页与手机一致 —— 底部「卡片/图库」胶囊同样收起。
             visible = !p.isLoading && p.allImages.isNotEmpty() && !local.isClassifyMode &&
-                local.deckState != DeckState.COMPLETED && !local.nasViewerOpen,
+                local.deckState != DeckState.COMPLETED && !local.nasViewerOpen &&
+                !(local.isNasCleanupMode && local.nasBatchDone),
             enter = androidx.compose.animation.fadeIn(),
             exit = androidx.compose.animation.fadeOut(),
             modifier = Modifier.align(Alignment.BottomCenter)
@@ -2108,6 +2120,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                     local.nasDeckIndex = 0
                     local.nasBatchReviewed = 0
                     local.nasBatchTotal = local.nasDeckItems.size
+                    local.nasBatchDone = false
                     local.nasViewerOpen = false
                     local.isNasCleanupMode = true
                     latestAlbumCleanupModeChange(false)

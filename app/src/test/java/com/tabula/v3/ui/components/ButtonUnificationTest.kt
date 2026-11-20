@@ -22,7 +22,7 @@ class ButtonUnificationTest {
     /** 允许的裸按钮存量：文件名 → (按钮类型 → 数量)。与 2026-11-20 r654 全库扫描一致。 */
     private val allowlist: Map<String, Map<String, Int>> = mapOf(
         // —— 裸 Button（15）——
-        "NasDeckScreen.kt" to mapOf("Button" to 1),               // 牌堆清空态「完成」
+        "NasDeckScreen.kt" to mapOf("Button" to 0),               // r676：完成本批按钮已删
         "MainActivity.kt" to mapOf("Button" to 1, "TextButton" to 2),
         "AlbumCleanupScopePage.kt" to mapOf("Button" to 1),
         "BatchCompletionScreen.kt" to mapOf("Button" to 2),

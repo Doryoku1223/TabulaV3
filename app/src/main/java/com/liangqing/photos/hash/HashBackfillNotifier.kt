@@ -38,6 +38,7 @@ object HashBackfillNotifier {
                 .setContentTitle("重复照片识别已完成")
                 .setContentText(body)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                .setContentIntent(com.tabula.v3.notify.NotificationLauncher.openApp(context))
                 .setAutoCancel(true)
                 .build()
         )

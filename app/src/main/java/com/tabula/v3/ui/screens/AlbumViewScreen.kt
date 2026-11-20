@@ -669,11 +669,13 @@ internal fun buildAlbumPipeline(
             // r525（⑨）：搜索谓词在管线内叠加（管线跑在 Default 线程，searchQuery 由调用方传入）。
             // r544：文件名 + 照片 OCR 文字，任一命中即保留（截图文件名是 Screenshot_2026...，
             // 按名字搜「订单号」永远搜不到，这正是要补的那条路）。
-            val q = searchQuery.trim()
-            q.isBlank() ||
-                it.title.contains(q, ignoreCase = true) ||
-                it.id in ocrHitKeys ||
-                it.id in visionHitKeys
+            // r676：多词 AND（每个词都要命中文件名 / 原文 / 拼音 / 首字母 / 场景）。
+            val terms = SearchQueryText.terms(searchQuery)
+            terms.isEmpty() || terms.all { term ->
+                it.title.contains(term, ignoreCase = true) ||
+                    it.id in ocrHitKeys ||
+                    it.id in visionHitKeys
+            }
         },
         sort
     )
@@ -893,14 +895,18 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
             local.ocrHitKeys = emptySet()
             local.visionHitKeys = emptySet()
         } else {
-            local.ocrHitKeys = withContext(Dispatchers.IO) {
-                runCatching { ocrRepository.keysMatching(local.debouncedSearchText) }.getOrDefault(emptySet())
+            // r676：与全局搜索同一口径 —— NFKC 归一、空白多词 AND、ASCII 单字符不搜。
+            val terms = SearchQueryText.terms(local.debouncedSearchText)
+            val usable = terms.isNotEmpty() && terms.all { SearchQueryText.longEnough(it) }
+            local.ocrHitKeys = if (!usable) emptySet() else withContext(Dispatchers.IO) {
+                runCatching { ocrRepository.search(terms).keys }.getOrDefault(emptySet())
             }
             // r558：相册内搜索也认场景标签（「河流」→ river/water），与全库搜索同一口径。
-            local.visionHitKeys = withContext(Dispatchers.IO) {
+            local.visionHitKeys = if (!usable) emptySet() else withContext(Dispatchers.IO) {
                 runCatching {
                     com.liangqing.photos.vision.VisionIndexRepository.of(context)
-                        .keysMatching(com.liangqing.photos.vision.VisionQueryMap.expand(local.debouncedSearchText))
+                        .search(terms.map { com.liangqing.photos.vision.VisionQueryMap.expand(it) })
+                        .keys
                 }.getOrDefault(emptySet())
             }
         }

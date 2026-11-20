@@ -54,6 +54,19 @@ class OcrSearchTest {
 
     // ---- ③ 搜索谓词 ----
 
+    // r676：拼音/首字母与多词 AND。
+    @Test
+    fun searchSupportsPinyinInitialsAndAndTerms() = runBlocking {
+        val repo = OcrIndexRepository.forTest(ApplicationProvider.getApplicationContext())
+        repo.save("py-1", "你好 顺丰快递", 100L)
+        repo.save("py-2", "会议纪要", 100L)
+
+        assertTrue("拼音应命中", repo.search(listOf("nihao")).containsKey("py-1"))
+        assertTrue("首字母应命中", repo.search(listOf("sfkd")).containsKey("py-1"))
+        assertEquals(setOf("py-1"), repo.search(listOf("你好", "顺丰")).keys)
+        assertEquals(emptySet<String>(), repo.search(listOf("你好", "会议")).keys)
+    }
+
     // r675：LIKE 通配符必须转义 —— 搜「%」不再把整库都捞回来，但仍能命中真的含 % 的字。
     @Test
     fun searchEscapesLikeWildcards() = runBlocking {

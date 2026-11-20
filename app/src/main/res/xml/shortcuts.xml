@@ -10,7 +10,7 @@
         android:shortcutLongLabel="@string/shortcut_start_long">
         <intent
             android:action="android.intent.action.MAIN"
-            android:targetPackage="com.tabula.v3"
+            android:targetPackage="com.liangqing.photos"
             android:targetClass="com.tabula.v3.MainActivity" />
     </shortcut>
 

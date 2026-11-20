@@ -1740,7 +1740,11 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                     val hasConclusion = current != null && current.backlog.canCleanUp
                     if (!hasConclusion) {
                         // r664：缓存态（本轮没跑「扫描并预览」）→ 直接搬这一份，见 quarantineNasDirect。
-                        val inList = currentBacklog?.nasOnly?.any { it.identity.key == item.key } == true
+                        // r676（用户报障「上滑了照片还在」）：大小不同组也必须认 —— 它们只在
+                        // sizeMismatch 里（r725 的清单互斥），以前一律被拒并插回牌堆。
+                        val backlogNow = currentBacklog
+                        val inList = backlogNow?.nasOnly?.any { it.identity.key == item.key } == true ||
+                            backlogNow?.sizeMismatch?.any { it.nasIdentity.key == item.key } == true
                         if (!inList) {
                             return@withContext DeckDisposeOutcome(
                                 ok = false,
@@ -1757,11 +1761,25 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                             DeckDisposeOutcome(ok = false, message = "隔离失败：$failure（已放回牌堆，可重试）。")
                         }
                     }
-                    if (current.backlog.nasOnly.none { it.identity.key == item.key }) {
+                    val inConclusion = current.backlog.nasOnly.any { it.identity.key == item.key } ||
+                        current.backlog.sizeMismatch.any { it.nasIdentity.key == item.key }
+                    if (!inConclusion) {
                         return@withContext DeckDisposeOutcome(
                             ok = false,
                             message = "这一项不在本轮清单里，可能已经被处理过。"
                         )
+                    }
+                    // 大小不同组不在 cleanBacklog 的 nasOnly 口径里 —— 走单份直搬。
+                    if (current.backlog.nasOnly.none { it.identity.key == item.key }) {
+                        val failure = quarantineNasDirect(item)
+                        return@withContext if (failure == null) {
+                            DeckDisposeOutcome(
+                                ok = true,
+                                message = "已把 NAS 那份移入隔离区，可在隔离区里还原。"
+                            )
+                        } else {
+                            DeckDisposeOutcome(ok = false, message = "隔离失败：$failure（已放回牌堆，可重试）。")
+                        }
                     }
                     cleanBacklog(setOf(item.key))
                     DeckDisposeOutcome(

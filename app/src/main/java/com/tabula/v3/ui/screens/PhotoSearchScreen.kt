@@ -141,30 +141,34 @@ fun PhotoSearchScreen(
             searching = false
             return@LaunchedEffect
         }
-        if (!searchQueryLongEnough(q)) {
+        // r676：多词 AND —— 空格分词，每个词都要命中（文件名 / 原文 / 拼音 / 首字母 / 场景）。
+        val terms = q.split(' ', '	').filter { it.isNotBlank() }
+        if (terms.isEmpty() || terms.any { !searchQueryLongEnough(it) }) {
             results = emptyList()
             hitKeys = emptySet()
             labelHitKeys = emptySet()
-            tooShort = true
+            tooShort = terms.isNotEmpty()
             searching = false
             return@LaunchedEffect
         }
         tooShort = false
         searching = true
         delay(260)
-        val hits = withContext(Dispatchers.IO) {
-            runCatching { repository.keysMatching(q) }.getOrDefault(emptySet())
+        val ocrHits = withContext(Dispatchers.IO) {
+            runCatching { repository.search(terms) }.getOrDefault(emptyMap())
         }
-        hitKeys = hits
-        // r558：中文查询先展开成英文标签候选词（「河流」→ river/stream/water）再查标签库。
+        hitKeys = ocrHits.keys
+        // r558：中文查询先展开成英文标签候选词（「河流」→ river/stream/water）再查标签库；
+        // r676：多词按 AND（每个词都要在场景标签里命中）。
         val labelHits = withContext(Dispatchers.IO) {
-            runCatching { visionRepository.keysMatching(VisionQueryMap.expand(q)) }
-                .getOrDefault(emptySet())
+            runCatching {
+                visionRepository.search(terms.map { VisionQueryMap.expand(it) })
+            }.getOrDefault(emptyMap())
         }
-        labelHitKeys = labelHits
-        // r556：排序规则搬到 PhotoSearchRanking（纯函数 + 单测），见那边的注释。
+        labelHitKeys = labelHits.keys
+        // r556/r676：排序规则在 PhotoSearchRanking；同档内按置信度，再按时间。
         results = withContext(Dispatchers.Default) {
-            PhotoSearchRanking.rank(images, q, hits, labelHits)
+            PhotoSearchRanking.rankScored(images, terms, ocrHits, labelHits)
         }
         searching = false
     }

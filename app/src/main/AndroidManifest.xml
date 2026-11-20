@@ -64,6 +64,7 @@
              configChanges 保留 —— 那条横屏通路不该让 Activity 重建。 -->
         <activity
             android:name=".MainActivity"
+            android:launchMode="singleTop"
             android:exported="true"
             android:theme="@style/Theme.TabulaV3"
             android:windowSoftInputMode="adjustResize"

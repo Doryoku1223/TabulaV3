@@ -10,6 +10,8 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 /**
  * r544：截图文字索引（OCR）。
@@ -26,8 +28,21 @@ data class OcrTextRow(
     val text: String,
     val indexedAt: Long,
     /** 索引时的文件字节数——文件被替换后大小变化即可判定需要重建。 */
-    val sizeBytes: Long
-)
+    val sizeBytes: Long,
+    /** r676：行级置信度均值（ML Kit Line.confidence，0 = 旧索引尚未回填）。参与排序。 */
+    val confidence: Double = 0.0,
+    /** r676：全拼（Han-Latin → 无音调小写、去分隔），支持「nihao」式搜索。 */
+    val pinyin: String = "",
+    /** r676：每音节首字母串，支持「nh」式搜索。 */
+    val initials: String = "",
+    /** r676：索引口径版本；低于 [INDEX_VERSION] 的行由后台逐步重扫（不清库）。 */
+    val indexVersion: Int = 0
+) {
+    companion object {
+        /** 改拼音/置信度口径时 +1，后台会把旧行按预算慢慢重扫。 */
+        const val INDEX_VERSION = 2
+    }
+}
 
 @Dao
 interface OcrTextDao {
@@ -36,7 +51,7 @@ interface OcrTextDao {
     suspend fun indexedKeys(): List<String>
 
     /** r557：key + 当时文件大小。文件被编辑/替换后大小变了，就该重跑 OCR。 */
-    @Query("SELECT key, sizeBytes FROM ocr_text")
+    @Query("SELECT key, sizeBytes, indexVersion FROM ocr_text")
     suspend fun indexedSizes(): List<OcrIndexEntry>
 
     @Query("SELECT COUNT(*) FROM ocr_text")
@@ -46,8 +61,17 @@ interface OcrTextDao {
      * 搜索：SQL 侧先过滤，只把命中的 key 捞回来。
      * 不把整张表读进内存——截图几千张、每张几百字，全量 map 没必要。
      */
-    @Query("SELECT key FROM ocr_text WHERE text LIKE '%' || :query || '%' ESCAPE '!' LIMIT 2000")
-    suspend fun keysMatching(query: String): List<String>
+    /**
+     * r676：一个词面的命中（原文 / 全拼 / 首字母三条 OR），带回置信度供排序。
+     * @param pattern 已转义并包好 % 的 LIKE 模式。
+     */
+    @Query(
+        "SELECT key, confidence FROM ocr_text " +
+            "WHERE text LIKE :pattern ESCAPE '!' " +
+            "OR pinyin LIKE :pattern ESCAPE '!' " +
+            "OR initials LIKE :pattern ESCAPE '!' LIMIT 2000"
+    )
+    suspend fun find(pattern: String): List<OcrHitRow>
 
     @Query("SELECT text FROM ocr_text WHERE key = :key")
     suspend fun textOf(key: String): String?
@@ -69,10 +93,17 @@ interface OcrTextDao {
 /** r557：索引行的 key 与当时文件大小（清理 / 失效判定用）。 */
 data class OcrIndexEntry(
     val key: String,
-    val sizeBytes: Long
+    val sizeBytes: Long,
+    val indexVersion: Int = 0
 )
 
-@Database(entities = [OcrTextRow::class], version = 1, exportSchema = false)
+/** r676：搜索命中行（key + 置信度）。 */
+data class OcrHitRow(
+    val key: String,
+    val confidence: Double
+)
+
+@Database(entities = [OcrTextRow::class], version = 2, exportSchema = false)
 abstract class OcrDatabase : RoomDatabase() {
 
     abstract fun texts(): OcrTextDao
@@ -82,8 +113,20 @@ abstract class OcrDatabase : RoomDatabase() {
 
         fun create(context: Context): OcrDatabase =
             Room.databaseBuilder(context.applicationContext, OcrDatabase::class.java, FILE_NAME)
+                // r676：只加列，不清库 —— 旧行 indexVersion=0，会在后台按预算重扫。
+                .addMigrations(MIGRATION_1_2)
                 .fallbackToDestructiveMigration(dropAllTables = true)
                 .build()
+
+        /** r676：增量迁移（ALTER TABLE ADD COLUMN 是 O(1)，不丢用户已建的索引）。 */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE ocr_text ADD COLUMN confidence REAL NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE ocr_text ADD COLUMN pinyin TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE ocr_text ADD COLUMN initials TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE ocr_text ADD COLUMN indexVersion INTEGER NOT NULL DEFAULT 0")
+            }
+        }
 
         fun inMemory(context: Context): OcrDatabase =
             Room.inMemoryDatabaseBuilder(context.applicationContext, OcrDatabase::class.java).build()
@@ -98,19 +141,47 @@ class OcrIndexRepository private constructor(private val dao: OcrTextDao) {
 
     suspend fun indexedCount(): Int = dao.count()
 
-    suspend fun keysMatching(query: String): Set<String> {
-        val q = query.trim()
-        if (q.isEmpty()) return emptySet()
-        // r675：转义 LIKE 通配符 —— 以前搜「%」会把整库都捞回来。ESCAPE 用 '!'（SQLite 要求单字符）。
-        val escaped = q.replace("!", "!!").replace("%", "!%").replace("_", "!_")
-        return dao.keysMatching(escaped).toHashSet()
+    /** r676：多词 AND —— 每个词都要在原文/拼音/首字母里命中；返回 key → 置信度。 */
+    suspend fun search(terms: List<String>): Map<String, Float> {
+        val cleaned = terms.map { it.trim() }.filter { it.isNotEmpty() }
+        if (cleaned.isEmpty()) return emptyMap()
+        var acc: Map<String, Float>? = null
+        for (term in cleaned) {
+            val hits = dao.find("%" + escapeLike(term) + "%").associate { it.key to it.confidence.toFloat() }
+            acc = if (acc == null) hits else acc.filterKeys { it in hits }
+                .mapValues { (k, v) -> maxOf(v, hits[k] ?: 0f) }
+            if (acc.isEmpty()) break
+        }
+        return acc ?: emptyMap()
     }
+
+    suspend fun keysMatching(query: String): Set<String> = search(listOf(query)).keys
+
+    /** r675/r676：LIKE 通配符转义（SQLite 的 ESCAPE 只接受单字符，这里用 '!'）。 */
+    private fun escapeLike(q: String): String =
+        q.replace("!", "!!").replace("%", "!%").replace("_", "!_")
 
     suspend fun textOf(key: String): String? = dao.textOf(key)
 
-    suspend fun save(key: String, text: String, sizeBytes: Long) {
-        dao.upsert(OcrTextRow(key, text, System.currentTimeMillis(), sizeBytes))
+    suspend fun save(key: String, text: String, sizeBytes: Long, confidence: Double = 0.0) {
+        val (pinyin, initials) = PinyinText.of(text)
+        dao.upsert(
+            OcrTextRow(
+                key = key,
+                text = text,
+                indexedAt = System.currentTimeMillis(),
+                sizeBytes = sizeBytes,
+                confidence = confidence,
+                pinyin = pinyin,
+                initials = initials,
+                indexVersion = OcrTextRow.INDEX_VERSION
+            )
+        )
     }
+
+    /** r676：旧口径的行号（大小没变但版本落后）—— 后台重扫用。 */
+    suspend fun staleKeys(): Set<String> =
+        dao.indexedSizes().filter { it.indexVersion < OcrTextRow.INDEX_VERSION }.mapTo(HashSet()) { it.key }
 
     suspend fun drop(key: String) = dao.delete(key)
 
