@@ -1,9 +1,12 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r659 快照 · 2026-11-20 · **已出货 490**）
+## 🚨 换手第一屏（r660 快照 · 2026-11-20 · **已出货 491**）
 
-- **HEAD = r659（`git log -1` 自取）**，已出货 **490 / 0.56.42-liangqing**。
-- **最新包**：`两清-r659-统一牌堆-0.56.42.apk`（490，126,404,306 bytes，md5 `4ac530a2bdd5462d39ba63f0a4dd9950`）。dex `PASS (<255)`：库最高 `TonalPalette` 189，自研 `CollectionScreenKt` 167、`AlbumViewScreenKt` 164、`DeckScreenKt` 158。模拟器已装并启动成功（versionCode=490，0 FATAL）；**真机待装**。
+- **HEAD = r660（`git log -1` 自取）**，已出货 **491 / 0.56.43-liangqing**。
+- **最新包**：`两清-r660-NAS牌堆并入手机壳-0.56.43.apk`（491，126,404,302 bytes，md5 `0990ad934198b2f7e7cd1426a8b4a51e`）。dex `PASS (<255)`：库最高 `TonalPalette` 189，自研 `CollectionScreenKt` 167、`AlbumViewScreenKt` 164、`DeckScreenKt` 156、`RecycleBinScreenKt` 151。
+- **r660 改了什么（用户报障）**：「NAS 牌堆还是个单独的页面，右上角还有 ✕」——`NasDeckScreen` 不再自画顶栏，顶栏改用本机同一个 `TopBar`（`DeckScreen.kt` 的 `"nas"` 分支：Column + TopBar + 牌堆剩余高度）；左上角索引/日期、右上角 4 枚 44dp 图标按钮（选择图集=回整理范围、重复清理、回收站=NAS 隔离区、设置）与手机页逐像素同款，**没有 ✕**，退出靠系统返回 / 整理范围 / 最后一张的「完成」。「选择图集」在 NAS 模式 = 打开整理范围页。`TopBar` 新增 `currentTimeMillis`（NAS 卡片没有 `ImageFile`，日期取统一的 `DeckItem.timeMillis`），并把 `onTrashClick`/`onSettingsClick`/`modifier` 按 lint `ComposeParameterOrder` 重新排序（两个调用点都用具名实参）。GATE 全绿（`BUILD SUCCESSFUL in 2m 9s`）。
+- **模拟器实测（491 之前的工作版，mock NAS，真字节）**：整理范围 NAS 勾「NAS 独有」→ 61 张 → 牌堆 60 张（手机在前）；连翻到 NAS 段后卡片顶左角标「NAS 独有 · 上滑隔离」、上滑 45→44、回执「现在不能处置 NAS 条目（没有可用的扫描结论）」（mock 无扫描结论，预期）、0 FATAL；左上角日期全程「2026 Nov」。
+- **未验**：用户报的「左上角时间是几个数字的代码」在 mock 上没复现（本机打的一直是 `yyyy MMM`，如 `2026 Nov`）；已把该位置改为与本机 `TopBar` 同一条格式化路径，若真机仍异常需用户截图确认具体字符串。
 
 ### r659（2026-11-20）—— 用户拍板「甲乙一起做」：同一张牌堆 + 同一批数据
 

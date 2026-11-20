@@ -96,10 +96,16 @@ private class TopBarCleanupParams(
 fun TopBar(
     currentIndex: Int,
     totalCount: Int,
-    currentImage: ImageFile? = null,
-    displayMode: TopBarDisplayMode = TopBarDisplayMode.INDEX,
+    // r660：两个必填回调挪到默认参数之前 —— lint 的 ComposeParameterOrder 要求无默认值的参数
+    // 不能跟在有默认值的后面（两个调用点都用具名实参，顺序调整不影响它们）。
     onTrashClick: () -> Unit,
     onSettingsClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    currentImage: ImageFile? = null,
+    // r660：统一牌堆里的 NAS 卡片没有 ImageFile。顶部显示 = 时间时用它（毫秒，与
+    // currentImage.dateModified 同一个含义），两种来源共用同一个格式化函数与字号。
+    currentTimeMillis: Long? = null,
+    displayMode: TopBarDisplayMode = TopBarDisplayMode.INDEX,
     onTrashButtonBoundsChanged: ((Rect) -> Unit)? = null,
     // 图集清理模式参数
     isAlbumCleanupMode: Boolean = false,
@@ -111,14 +117,15 @@ fun TopBar(
     albumCleanupDisplayMode: AlbumCleanupDisplayMode = AlbumCleanupDisplayMode.GROUPS,
     onAlbumCleanupDisplayModeToggle: (() -> Unit)? = null,
     onAlbumCleanupClick: (() -> Unit)? = null,
-    /** r233：「重复照片清理」入口（专项清理），与「选择图集」并排。 */
-    onDuplicateCleanupClick: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
+    // r233：「重复照片清理」入口（专项清理），与「选择图集」并排。
+    // （行注释而不是 KDoc：KDoc 夹在参数之间会让 lint 解析参数列表错位。）
+    onDuplicateCleanupClick: (() -> Unit)? = null
 ) {
     TopBarContent(
         currentIndex = currentIndex,
         totalCount = totalCount,
         currentImage = currentImage,
+        currentTimeMillis = currentTimeMillis,
         displayMode = displayMode,
         onTrashClick = onTrashClick,
         onSettingsClick = onSettingsClick,
@@ -145,6 +152,7 @@ private fun TopBarContent(
     currentIndex: Int,
     totalCount: Int,
     currentImage: ImageFile?,
+    currentTimeMillis: Long?,
     displayMode: TopBarDisplayMode,
     onTrashClick: () -> Unit,
     onSettingsClick: () -> Unit,
@@ -223,9 +231,12 @@ private fun TopBarContent(
                     )
                 }
                 TopBarDisplayMode.DATE -> {
-                    val dateText = currentImage?.dateModified?.let { timestamp ->
-                        formatDateForTopBar(timestamp)
-                    } ?: "${currentIndex + 1}/$totalCount"
+                    // r660：本机取 `dateModified`；统一牌堆的 NAS 卡片从 `currentTimeMillis` 进来。
+                    // 两个来源都只认「能当毫秒用的正数」，拿不到就退回索引（与本机原有行为一致）。
+                    val dateText = (currentImage?.dateModified ?: currentTimeMillis)
+                        ?.takeIf { it > 0L }
+                        ?.let { timestamp -> formatDateForTopBar(timestamp) }
+                        ?: "${currentIndex + 1}/$totalCount"
 
                     Text(
                         text = dateText,

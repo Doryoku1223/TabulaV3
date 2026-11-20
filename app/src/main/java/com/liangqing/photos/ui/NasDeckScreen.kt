@@ -6,17 +6,11 @@ import com.tabula.v3.ui.components.lqScreenBackground
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
@@ -91,12 +85,12 @@ fun NasDeckScreen(
     vm: NasSyncViewModel,
     onIndexChange: (Int) -> Unit,
     onDismiss: () -> Unit,
+    /**
+     * r660（用户报障：「还是新进去了一个新的牌堆页面，右上角还有关闭按钮」）：
+     * 本页不再画自己的顶栏 —— 顶栏由外层用**本机那个 `TopBar`** 画（同一组图标按钮、
+     * 同一个日期字号与偏移），这里只吃剩下的高度。`fillMaxSize()` 落在传进来的槽位内。
+     */
     modifier: Modifier = Modifier,
-    topBarDisplayMode: com.tabula.v3.data.preferences.TopBarDisplayMode =
-        com.tabula.v3.data.preferences.TopBarDisplayMode.INDEX,
-    /** 右上角「隔离区」：牌堆里上滑就是把 NAS 那份搬进隔离区，这个入口与回收站同义。 */
-    onOpenQuarantine: () -> Unit = {},
-    onOpenSettings: () -> Unit = {},
     /** r651：与手机牌堆共用的「卡片显示地点」开关（设置里那一枚）。 */
     showCardLocation: Boolean = false,
     /**
@@ -133,9 +127,6 @@ fun NasDeckScreen(
     var busy by remember { mutableStateOf(false) }
     // 查看器：非 null = 打开，值为点击时的卡片位置（入场动画从缩略图放大）。
     var viewing by remember { mutableStateOf<SourceRect?>(null) }
-
-    val iconButtonBg = LqColor.elevatedControl(isDarkTheme)
-    val iconButtonFg = LqColor.onElevatedControl(isDarkTheme)
 
     // 上滑释放后的 Genie 动画目标：NAS 卡片没有本机 Uri，牌堆会走同一条动画的 fallback 分支，
     // 这里仍需要一个控制器实例（与手机牌堆同类型，便于以后接真位图）。
@@ -176,55 +167,11 @@ fun NasDeckScreen(
         modifier
             .fillMaxSize()
             .then(lqScreenBackground(com.tabula.v3.ui.theme.LocalIsDarkTheme.current, backgroundColor))
-            .statusBarsPadding()
             .navigationBarsPadding()
             .padding(horizontal = 20.dp)
     ) {
-        // 顶部：与本机同样的"索引/时间 + 待整理数量"版式。
-        Row(
-            Modifier.fillMaxWidth().padding(top = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(Modifier.weight(1f)) {
-                // 字号与格式逐条对齐本机卡片页的 TopBar：
-                // 索引模式 36sp 显示 "N/M"，日期模式 32sp 显示 "yyyy MMM"（如 "2026 Oct"）。
-                Text(
-                    text = when (topBarDisplayMode) {
-                        com.tabula.v3.data.preferences.TopBarDisplayMode.DATE ->
-                            topBarDateText(current.timeMillis)
-                        else -> "${safeIndex + 1}/${items.size}"
-                    },
-                    color = textColor,
-                    fontSize = if (topBarDisplayMode == com.tabula.v3.data.preferences.TopBarDisplayMode.DATE) LqFont.Display else LqFont.Hero,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-            // 本机卡片页右上角是一组 44dp 圆角图标按钮（图集/回收站/设置）。这里给出
-            // 功能上真正对应的三个：隔离区（上滑的目的地）、设置、退出。
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                com.tabula.v3.ui.components.ActionIconButton(
-                    icon = Icons.Outlined.Delete,
-                    contentDescription = "隔离区",
-                    onClick = onOpenQuarantine,
-                    backgroundColor = iconButtonBg,
-                    iconColor = iconButtonFg
-                )
-                com.tabula.v3.ui.components.ActionIconButton(
-                    icon = Icons.Outlined.Settings,
-                    contentDescription = "设置",
-                    onClick = onOpenSettings,
-                    backgroundColor = iconButtonBg,
-                    iconColor = iconButtonFg
-                )
-                com.tabula.v3.ui.components.ActionIconButton(
-                    icon = Icons.Rounded.Close,
-                    contentDescription = "退出整理",
-                    onClick = onDismiss,
-                    backgroundColor = iconButtonBg,
-                    iconColor = iconButtonFg
-                )
-            }
-        }
+        // r660：顶栏不在这里画了 —— 由外层 `DeckScreen` 用本机同一个 `TopBar` 画在本页之上，
+        // 于是左上角的索引/日期、右上角那组 44dp 图标按钮、以及「没有 ✕」都与手机牌堆逐像素同款。
 
         // 卡片区：与本机牌堆同一个 SwipeableCardStack（手势/动画/几何/查看器全部共用）。
         Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
@@ -394,12 +341,4 @@ fun NasDeckScreen(
     }
 }
 
-/**
- * 顶栏的日期写法，与 `TopBar.formatDateForTopBar` 一致（`yyyy MMM`，英文月份）。
- * 本机卡片页在「顶部显示 = 日期」时就是 `2026 Oct`，NAS 页原来打完整时间戳，
- * 同一位置两种写法。拿不到时间就退回索引，绝不空着。
- */
-private fun topBarDateText(millis: Long?): String {
-    if (millis == null || millis <= 0L) return "时间未知"
-    return java.text.SimpleDateFormat("yyyy MMM", java.util.Locale.ENGLISH).format(java.util.Date(millis))
-}
+
