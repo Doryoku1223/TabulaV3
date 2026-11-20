@@ -436,8 +436,10 @@ fun PhoneOnlyCollectionScreen(
         subtitle = when {
             blockNotice != null -> "本轮被熔断，这份清单先不给。"
             items.isEmpty() -> "手机上没有 NAS 缺的项。扫描后这里会列出只在手机上的照片。"
-            else -> "这 ${items.size} 项手机上有、NAS 上没有。可能从没备份过，也可能你在 NAS 上删掉了它们 —— 只有你自己能分辨。" +
-                "删除会先进 App 回收站，与手机图集一致；清空回收站时才会移入系统最近删除。"
+            // r656（用户拍板文案候选 C）：105 字精到 47 字，代价是丢「只有你自己能分辨」的
+            // 人话语气；删除链路说明压缩但两段事实（先进 App 回收站 / 清空才进系统）都保留。
+            else -> "这 ${items.size} 项只在手机上（没备份过，或在 NAS 删过）。" +
+                "删除先进 App 回收站，清空时才进系统最近删除。"
         },
         entries = remember(items, featureLookup, nasLive) {
             items.map { item ->

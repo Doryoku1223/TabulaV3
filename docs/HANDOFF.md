@@ -1,18 +1,17 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r654 快照 · 2026-11-20 上午 · **已出货 487；按钮统一收尾 + DeckItem 手术施工方案定稿**）
+## 🚨 换手第一屏（r656 快照 · 2026-11-20 · **已出货 488；文案三候选已拍板落地**）
 
 > 本段是**当前唯一权威起点**。下面 r603–r651 各轮段是细节；再往下的「换手第一屏（r621 及更早）」及其表格**已过时，只当历史**。
 > 引用任何数字前当场重量（解 APK → dexdump，见 0.5-A）。
 
-### 0、一句话现状（r654 交接 · 代码已提交）
+### 0、一句话现状（r656 交接 · 代码已提交）
 
-- **HEAD = r654（`git log -1` 自取）**，已出货 **487 / 0.56.39**。
-- **最新包**：`两清-r654-按钮统一收尾-0.56.39.apk`（487，126,371,534 bytes，md5 `8aea9df2f991cc1e9f264c69ff18ba6b`）。**真机尚未装**（亮屏后装 487 一次验：r653 四项 UI + r641b 报障③ + 本轮按钮迁移）。
-- **GATE（r654→r655）**：`testDebugUnitTest` **1297 通过 / 0 失败 / 8 skipped**（r655 质量闸轮 +4：按钮统一护栏 + 玻璃对比度护栏 + Sort.SIZE 补口，见 0.0k）+ `:app:detekt` 0 + `lintDebug` 0 Error。dex 最高 `TonalPalette` 189（库代码），自研最高 `CollectionScreenKt` 167，红线 PASS。
-- **r654 做完的三件**：① **OutlinedButton 散兵 5 处迁 LqButton Secondary**（r650「全 App 按钮只许 LqButton」规矩收尾；默认描边=浅色玻璃 19% 透明白 r641 同坑）：手机独有清单 consent 确认 / RescanNotice 重扫 / CacheOnlyNotice 重扫预览（CollectionPages.kt）+ 执行完成卡 consent 确认（NasSyncScreen.kt）+ 隔离区「只重试失败项」（QuarantineScreen.kt）。`NasSyncScreen.SecondaryActionButton` 是 r650 显式保留的例外（自定义描边色 + NasActionStyleTest 覆盖），未动。② **Checkbox/Divider/Slider 审查结论=不用动**：M3 Checkbox 未选中框取浅色主题 `onSurfaceVariant=0xFF4A4A4A`（白玻璃上可见）；`GlassDivider` alpha 0.20/0.26+两端淡出是有意弱化；`StyledSlider` 调用点全传显式色。③ **文案检查（优先级 4）出候选清单待拍板**（见 0.0j，未单方面改任何用户 shaped 文案）。
-- **⏸ DeckItem 泛化（优先级 1）本轮不动工**——HANDOFF 0.0g⑤ 自己写明「要专门一轮 + **真机逐项验**」，而真机息屏断连、模拟器 AVD boot 卡死，前提不满足；CardStack.kt 3478 行 ImageFile 深织（Genie/EXIF/视频解码全走 .uri），无装机实测动它违反准确性优先。**施工方案已定稿**（0.0j ③），真机回来即可照单执行。
-- **仍需知悉**：模拟器 r653 收工时 boot 卡死 offline（详见 0.0i 段尾注记）；优先级 6 UI 自查的同族排查已关账（本轮 ②）。
+- **HEAD = r656（`git log -1` 自取）**，已出货 **488 / 0.56.40**。
+- **最新包**：`两清-r656-文案三候选拍板落地-0.56.40.apk`（488，126,371,534 bytes，md5 `d8cde9b2b3858ea2730af2e0fbed6672`）。**真机尚未装**（亮屏后装 488 一次验：r653 四项 UI + r641b 报障③ + r654 按钮 + 本轮三句文案）。
+- **GATE（r656）**：`testDebugUnitTest` **1297 通过 / 0 失败 / 8 skipped** + `:app:detekt` 0 + `lintDebug` 0 Error。dex 最高 `TonalPalette` 189（库代码），自研最高 `CollectionScreenKt` 167，红线 PASS。
+- **r656 做的事（用户拍板「文案 A/B/C 可以的」）**：三句文案按 HANDOFF 0.0j③ 表格原文落地——A 镜像模式说明 88→39 字（丢具体路径名与放回入口，隔离区页有完整说明）、B consent 前置行 63→40 字、C 手机独有空态 105→47 字（丢人话语气，两段删除链路事实保留）。原句无测试钉着（grep 实查），GATE 无连带。
+- **仍需知悉**：质量闸护栏已生效（ButtonUnificationTest 裸按钮 43 处钉死只许减 / GlassContrastGuardrailTest 实色值钉死，见 0.0k）；DeckItem 手术方案定稿待真机（0.0j④）；模拟器上轮 boot 卡死收工。
 - **⚠️ 模拟器本轮状态（r653 收工时）**：486 装机指令发出但 30s 层超时（后台是否完成未知）；之后 AVD 干净重启（stop→start）**boot 卡死 offline 7 分钟+**，已按「连败两次必停」铁律 stop 收工不恋战。下轮要用模拟器：先 `android_list_devices` 看 state，若 offline 超 5 分钟直接重启电脑或 `python tools/lq_emu.py start --wait 180`，**不要反复 stop/start**（r641b 死循环同族）。四项 UI 目视验收**移交真机装 486**（一并提供）。
 
 ### 0.0k、本轮（r655，2026-11-20 上午）：质量闸加深（用户「先弄质量闸」）
@@ -41,7 +40,7 @@
 
 **② Checkbox / Divider / Slider 审查结论：不动**。M3 Checkbox 未选中框=浅色主题 `onSurfaceVariant 0xFF4A4A4A`（Theme.kt:142），白玻璃上可见，不在「白上白」家族；`GlassDivider` alpha 0.20/0.26 + 两端淡出是有意弱化（历年无报障）；`StyledSlider` 三个调用点全显式传色（`0xFFE0E0E0` / `LqColor.controlTrack` / secondary 25%）。**优先级 6 UI 自查 + 浅色玻璃同族排查至此关账**。
 
-**③ 文案检查（优先级 4）结论：承重句不动，3 条候选待拍板**。全库扫 >24 字中文 UI 文案：长句的大头是**数据插值**（路径/份数/字节数），散文类每句都在背安全事实（r644 判定口径、镜像删除连带警告、「不确认就还没进回收站」全是历轮真实误解的修正），盲删=拆安全边界。候选（用户逐条拍板后才改）：
+**③ 文案检查（优先级 4）结论：承重句不动，3 条候选待拍板**。全库扫 >24 字中文 UI 文案：长句的大头是**数据插值**（路径/份数/字节数），散文类每句都在背安全事实（r644 判定口径、镜像删除连带警告、「不确认就还没进回收站」全是历轮真实误解的修正），盲删=拆安全边界。**→ r656 用户拍板「A/B/C 可以的」，三句已按建议文落地（488），下表留档：**
 
 | # | 位置 | 原文 | 建议文 | 代价 |
 |---|---|---|---|---|

@@ -317,7 +317,9 @@ fun NasSyncScreen(
                         )
                         Caption(
                             if (mirrorPhone)
-                                "手机删掉的会隔离到 NAS 的 _liangqing_quarantine，可在「图库 → 隔离区」逐项放回，直到你手动删除。注意：备份完删手机腾空间也会连带删 NAS 备份。"
+                                // r656（用户拍板文案候选 A）：88 字精到 39 字，代价是丢具体路径名与放回入口——
+                                // 实际路径与放回动作在「图库 → 隔离区」页里有完整说明，这里不重复。
+                                "手机删掉的会隔离到 NAS 隔离区，可放回；删手机腾空间也会连删 NAS 备份。"
                             else
                                 "NAS 保持不动。后果：手机这份从此没有 NAS 备份，两个库永久分叉，工具不再提示。"
                         )
@@ -1637,7 +1639,8 @@ private fun ResultCard(
             if (state.report.phoneAwaitingConsent > 0) {
                 // 系统回收站请求只是"生成了一个待确认的弹窗"，不点就什么都没删。
                 // 以前这里只报数、不给入口，用户以为已经删完了。入口形态与手机独有清单页保持一致。
-                Detail("另有 ${state.report.phoneAwaitingConsent} 项等你在系统弹窗里确认；不确认就还没进回收站。", secondaryTextColor)
+                // r656（用户拍板文案候选 B）：「等你在系统弹窗里确认」→「待系统弹窗确认」。
+                Detail("另有 ${state.report.phoneAwaitingConsent} 项待系统弹窗确认；不确认就还没进回收站。", secondaryTextColor)
                 // r654（UI 自查）：OutlinedButton → LqButton（r650 规矩收尾；默认描边浅色玻璃隐形）。
                 LqButton(
                     text = "去系统确认移入回收站（${state.report.phoneAwaitingConsent} 项）",
