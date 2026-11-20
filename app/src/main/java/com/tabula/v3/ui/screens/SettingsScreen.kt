@@ -775,8 +775,13 @@ fun SettingsScreen(
                         value = "${display.imageCount} 张",
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor,
-                        showArrow = false,
-                        onClick = { }
+                        // r661（用户要求）：这两行原来只报个数、点了没反应。
+                        // 现在整行可点，分别进图库 / 回收站。
+                        showArrow = true,
+                        onClick = {
+                            HapticFeedback.lightTap(context)
+                            actions.onNavigateToGallery()
+                        }
                     )
                 })
                 add(SettingsRowSpec("回收站", listOf("回收站", "删除", "清除", "恢复")) {
@@ -787,8 +792,13 @@ fun SettingsScreen(
                         value = "${display.trashCount} 项",
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor,
-                        showArrow = false,
-                        onClick = { }
+                        // r661（用户要求）：这两行原来只报个数、点了没反应。
+                        // 现在整行可点，分别进图库 / 回收站。
+                        showArrow = true,
+                        onClick = {
+                            HapticFeedback.lightTap(context)
+                            actions.onNavigateToRecycleBin()
+                        }
                     )
                 })
             }.matching(query, "数据与存储", "数据")

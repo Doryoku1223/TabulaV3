@@ -41,7 +41,6 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -51,9 +50,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
-import coil.compose.AsyncImage
-import coil.request.ImageRequest
-import com.tabula.v3.R
 import com.tabula.v3.data.model.Album
 import com.tabula.v3.data.model.ImageFile
 import com.tabula.v3.ui.theme.LqFont
@@ -239,13 +235,6 @@ private fun AlbumGridItem(
 ) {
     val context = LocalContext.current
     
-    // 如果 coverImage 为 null 但有 coverImageId，直接用 ID 构建 URI 作为 fallback
-    val coverUri = coverImage?.uri 
-        ?: album.coverImageId?.let { android.net.Uri.parse("content://media/external/images/media/$it") }
-    
-    // 跟踪图片加载状态
-    var loadFailed by remember { mutableStateOf(false) }
-    
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
@@ -293,29 +282,14 @@ private fun AlbumGridItem(
                     }
                 }
         ) {
-            if (coverUri != null && !loadFailed) {
-                AsyncImage(
-                    model = ImageRequest.Builder(context)
-                        .data(coverUri)
-                        .crossfade(true)
-                        .build(),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                    onError = { loadFailed = true }
-                )
-            } else {
-                // 没有封面或加载失败时显示小猫咪图片
-                AsyncImage(
-                    model = ImageRequest.Builder(context)
-                        .data(R.drawable.logo)
-                        .crossfade(true)
-                        .build(),
-                    contentDescription = "空图集封面",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
+            // r661：封面的皮肤（圆角 / 卡片底色 / 缺封面时的兜底图 / 加载参数）与存储统计的
+            // 相册行共用 AlbumCoverThumb —— 以前这里和那边各写一套，改一边另一边不跟着变。
+            AlbumCoverThumb(
+                coverImageId = album.coverImageId,
+                coverUri = coverImage?.uri,
+                isDarkTheme = isDarkTheme,
+                modifier = Modifier.fillMaxSize()
+            )
         }
         
         Spacer(modifier = Modifier.height(8.dp))

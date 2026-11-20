@@ -42,7 +42,6 @@ import androidx.compose.material.icons.automirrored.outlined.TrendingUp
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Collections
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Refresh
@@ -84,6 +83,7 @@ import com.tabula.v3.data.model.AlbumStorageInfo
 import com.tabula.v3.data.model.ReleasableEstimate
 import com.tabula.v3.data.model.StorageScanResult
 import com.tabula.v3.data.repository.StorageStatsManager
+import com.tabula.v3.ui.components.AlbumCoverThumb
 import com.tabula.v3.ui.components.GlassDivider
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.theme.LqFont
@@ -1212,55 +1212,15 @@ private fun AlbumStorageRow(
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // 封面（r650）：用户报障「每行前面都是一个文件夹图形，应该改为相册缩略图、
-        // 并要实时更新、和图库里面保持一致」。扫描时已从该相册取最新一张的 MediaStore ID
-        // （与图库瓦片同一条规矩），这里直接用它加载；没有封面（旧缓存 / 空相册）退回图标。
-        val coverId = album.coverImageId
-        // r657（用户：「相册缩略图的样式、圆角请和图库-其他相册 里面相册的缩略图保持一致」）：
-        // 图库瓦片是 `RoundedCornerShape(20.dp)` + `LqColor.card(isDarkTheme)` 底色
-        // （DraggableAlbumsGrid.AlbumGridItem）。这里原来 40dp/12dp 圆角 + 强调色 12% 底，
-        // 同一张封面在两页长得不一样；尺寸提到 48dp，20dp 圆角才仍是个圆角方块而不是圆圈。
-        Box(
-            modifier = Modifier
-                .size(48.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .background(LqColor.card(isDarkTheme)),
-            contentAlignment = Alignment.Center
-        ) {
-            var coverFailed by remember(coverId) { mutableStateOf(false) }
-            if (coverId != null && !coverFailed) {
-                // 与图库瓦片同一条加载口径：定尺寸 + INEXACT + 内存/磁盘同一个键，
-                // 回滚命中缓存不闪；错了（照片被删 / 旧 ID）退回图标而不是留白。
-                val context = androidx.compose.ui.platform.LocalContext.current
-                coil.compose.AsyncImage(
-                    model = coil.request.ImageRequest.Builder(context)
-                        .data(
-                            android.content.ContentUris.withAppendedId(
-                                android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-                                coverId
-                            )
-                        )
-                        .size(coil.size.Size(144, 144))
-                        .precision(coil.size.Precision.INEXACT)
-                        .memoryCacheKey("stats_album_cover_$coverId")
-                        .diskCacheKey("stats_album_cover_$coverId")
-                        .crossfade(false)
-                        .build(),
-                    contentDescription = null,
-                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                    onError = { coverFailed = true }
-                )
-            } else {
-                Icon(
-                    imageVector = Icons.Outlined.Folder,
-                    contentDescription = null,
-                    tint = iconColor,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
-        }
-        
+        // 封面（r650 起用真实封面；r661 起直接调图库瓦片同一个 AlbumCoverThumb）。
+        // 用户连着两轮报障：r657 只是「照着图库瓦片的样子调参数」，两套实现仍会各自漂移。
+        // 现在圆角 20dp、卡片底色、缺封面时的兜底图、加载参数全在图库那一份里共用。
+        AlbumCoverThumb(
+            coverImageId = album.coverImageId,
+            isDarkTheme = isDarkTheme,
+            modifier = Modifier.size(48.dp)
+        )
+
         Spacer(modifier = Modifier.width(12.dp))
         
         // 名称和进度条

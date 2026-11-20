@@ -107,6 +107,10 @@ data class SettingsActions(
     val onNavigateBack: () -> Unit = {},
     val onNavigateToStatistics: () -> Unit = {},
     val onNavigateToAlbums: () -> Unit = {},
+    /** r661（用户要求）：设置页「照片库」点了进图库（牌堆页的相册模式）。 */
+    val onNavigateToGallery: () -> Unit = {},
+    /** r661（用户要求）：设置页「回收站」点了直接进回收站页。 */
+    val onNavigateToRecycleBin: () -> Unit = {},
     val onRecommendModeChange: () -> Unit = {},
     val onFluidCloudEnabledChange: (Boolean) -> Unit = {},
     val onNavigateToVibrationSound: () -> Unit = {},

@@ -1,6 +1,18 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r660 快照 · 2026-11-20 · **已出货 491**）
+## 🚨 换手第一屏（r661 快照 · 2026-11-20 · **已出货 492**）
+
+- **HEAD = r661（`git log -1` 自取）**，已出货 **492 / 0.56.44-liangqing**。
+- **最新包**：`两清-r661-相册缩略图统一-设置直达图库回收站-0.56.44.apk`（492，126,404,302 bytes，md5 `cea7d2a2c4f709e48e08c7d099e3a87d`）。dex 18 个全量 `PASS (<255)`：库最高 `TonalPalette` 189，自研 `CollectionScreenKt` 167、`AlbumViewScreenKt` 164、`DeckScreenKt` 156、`RecycleBinScreenKt` 151。
+- **r661 改了什么（用户两项）**：
+  ① **相册缩略图真正统一**：新增 `ui/components/AlbumCoverThumb.kt`，图库瓦片 `DraggableAlbumsGrid.AlbumGridItem` 与统计页 `StatisticsScreen.AlbumStorageRow` **都改为调它**。上一版（r657）只是把统计行「照着图库瓦片调参数」，两套实现仍会各自漂移——圆角/底色/兜底图/加载参数四样都能不同；这次缺封面时统一退到图库那张占位图（统计行原来是蓝色文件夹图标），空相册在两个页面不再长得不一样。
+  ② **设置 →「照片库」/「回收站」可点跳转**：`SettingsActions` 新增 `onNavigateToGallery` / `onNavigateToRecycleBin`，两行 `showArrow = true`。图库不是独立 `AppScreen`——它是牌堆页的相册模式，回调走 `currentScreen = DECK; isAlbumMode = true`（与「NAS 同步」页的图库入口同一走法）；回收站直接 `AppScreen.RECYCLE_BIN`。
+- **GATE（r661）**：`testDebugUnitTest` + `:app:detekt` + `:app:lintDebug` 全部通过，`BUILD SUCCESSFUL in 9m 32s`（首次一次过，无需改 lint）。
+- **模拟器实测（492 已装，未 wipe）**：设置 →「照片库」→ 落到图库（手机图集 9 个图集，底部「图库」tab 生效）；设置 →「回收站」→ 落到回收站页（「18 项 · 约 7 MB」）；存储统计页滚到「相册占用详情」10 个相册行正常渲染（共用组件接进去那一处没崩），全程 `FATAL EXCEPTION` 计数 0。
+- **未验 / 注意**：①从设置跳进图库后按返回＝退出应用（`DECK` 是根页，和「NAS 同步 → 图库」入口同一行为，未改导航栈）；②缩略图只验了渲染不崩，**浅色主题下的观感没看**；③r660 那个「NAS 牌堆左上角是一串数字」仍未拿到用户的实际字符串。
+- **设计图**：NAS 重复页顶部信息区三方案已出真机尺寸视觉稿（artifact「两清 · NAS 重复页顶部信息区 三方案视觉稿 + 相册缩略图统一」，5 张板：A/B/C + 统计页相册行 + 图库瓦片参照），选定 A/B/C 后按它改 `NasDuplicateGroupsScreen` 顶栏 + `DuplicateHeader`。
+
+### r660（2026-11-20）—— NAS 牌堆并入手机壳（上一包，已出货 491）
 
 - **HEAD = r660（`git log -1` 自取）**，已出货 **491 / 0.56.43-liangqing**。
 - **最新包**：`两清-r660-NAS牌堆并入手机壳-0.56.43.apk`（491，126,404,302 bytes，md5 `0990ad934198b2f7e7cd1426a8b4a51e`）。dex `PASS (<255)`：库最高 `TonalPalette` 189，自研 `CollectionScreenKt` 167、`AlbumViewScreenKt` 164、`DeckScreenKt` 156、`RecycleBinScreenKt` 151。

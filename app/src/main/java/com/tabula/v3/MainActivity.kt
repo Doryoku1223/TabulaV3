@@ -1879,6 +1879,13 @@ fun TabulaApp(
             onNavigateToAbout = { currentScreen = AppScreen.ABOUT },
             onNavigateBack = { currentScreen = AppScreen.DECK },
             onNavigateToStatistics = { currentScreen = AppScreen.STATISTICS },
+            // r661（用户要求）：设置 →「照片库」/「回收站」两行点了要能进对应页面。
+            // 图库不是独立的 AppScreen —— 它是牌堆页的相册模式，与「NAS 同步」里的图库入口同一走法。
+            onNavigateToGallery = {
+                currentScreen = AppScreen.DECK
+                isAlbumMode = true
+            },
+            onNavigateToRecycleBin = { currentScreen = AppScreen.RECYCLE_BIN },
             onRecommendModeChange = {
                 // 切换推荐模式后，增加刷新触发器以刷新批次
                 recommendMode = preferences.recommendMode
