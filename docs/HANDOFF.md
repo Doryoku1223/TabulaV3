@@ -1,11 +1,22 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r672 快照 · 2026-11-20 · **已出货 503**）
+## 🚨 换手第一屏（r673 快照 · 2026-11-20 · **已出货 504**）
 
-- **HEAD = r672（`git log -1` 自取）**，已出货 **503 / 0.56.55-liangqing**（真机已装，目视过收起/展开两态）。
-- **最新包**：`两清-r672-详情全收起-0.56.55.apk`（503，126,518,990 bytes，md5 `b55042cbcd5927e4aea7b2fc7b35f7be`）。dex 18 个全量 `PASS (<255)`：最高 `NasDuplicateGroupsScreenKt` **210**（余量 45）。
-- **r671–r672 改了什么（见 0.9/0.10）**：NAS 独有 / 手机独有 / 大小不同 / 隔离区 四页共用外壳，说明区「详情 ▾」行尾链接删除；顶栏搜索图标左边新增 **只有 ⓘ 图标** 的入口（22dp、Rounded、textColor，与搜索图标同规格，无文字）；**收起态整块说明（含单行预览）不占任何空间**，点 ⓘ 才显示完整两端对齐说明 + notice。
-- **GATE（r672）**：`testDebugUnitTest` **1328 / 0 / 0 / 8**（205 文件）+ detekt 0 + lint **0 Error**（2I+38W）+ `BUILD SUCCESSFUL in 7m`（--rerun-tasks）。
+- **HEAD = r673（`git log -1` 自取）**，已出货 **504 / 0.56.56-liangqing**（真机已装，顶栏/长按选择/下拉刷新均目视过）。
+- **最新包**：`两清-r673-重复页顶栏长按下拉-0.56.56.apk`（504，126,535,374 bytes，md5 `610b3a3d06d00e4b8ebcd2339164ab03`）。dex 18 个全量 `PASS (<255)`：最高 **189**（`androidx.compose.material3.TonalPalette`）。
+- **r671–r673 改了什么（见 0.9–0.11）**：
+  ① 四清单/隔离区说明区的「详情」入口移到顶栏搜索图标左边，仅 ⓘ 图标（22dp、Rounded、textColor），收起时整块说明不占空间；
+  ② NAS 重复页删除顶栏「选择 / 刷新」文字与按钮：长按组卡（含成员行）进多选（✕｜已选 N 组｜全选 + 底部批量条），刷新改走共享 `PullRefreshGrid` 下拉；
+  ③ NAS 重复页顶栏右上角两枚图标：ⓘ 详情、✓ 重新校验（`Icons.Rounded.CheckCircle`，22dp，running 时置灰）。
+- **GATE（r673）**：`testDebugUnitTest` **1329 / 0 / 0 / 8**（205 文件）+ detekt 0 + lint **0 Error**（2I+38W）+ `BUILD SUCCESSFUL in 6m 56s`（--rerun-tasks）。
+
+### 0.11 r673（2026-11-20）—— NAS 重复页顶栏/长按/下拉
+- 顶栏：常态「返回｜NAS 重复｜ⓘ｜✓」；选择态「✕｜已选 N 组｜全选/取消全选」（与四清单同款）。原「选择/完成」文字与刷新 IconButton 删除。
+- 长按：`DuplicateGroupCard` 与 `DuplicateMemberRow` 改 `combinedClickable`（onLongClick = 进多选并勾选本组）；选择态点卡面切换选中。
+- 下拉：列表/空态包进 `PullRefreshGrid(refreshing, onRefresh)`，刷新仍走 `scanAndPlan + awaitScanSettled + loadNasDuplicates(force)`，最短 600ms。
+- 详情：`showTopDetail` 提升页面级，顶栏 ⓘ 切换，正文仍 `InfoDetailBody`。
+- 测试：`NasDeckAlignmentTest` 增 r673 守卫 4 条（1328 → 1329）；r669 守卫改为「正文复用 InfoDetailBody、入口在顶栏」。
+- 真机目视：顶栏两图标同规格靠右；长按组卡出现「已选 1 组/全选」+ 底部操作条；下拉出现共享刷新圈；✓ 校验中置灰。
 
 ### 0.10 r672（2026-11-20）—— 详情收起时不留一行
 - `CollapsibleCollectionHeader`：整体包进 `if (expanded)`，收起态不渲染说明行；展开态仍为 `JustifiedNoteText` + notice；`pinnedNotice` 不受影响。
@@ -163,7 +174,7 @@
 
 1. 先 `export MSYS_NO_PATHCONV=1`；改完跑 GATE 前先 `./gradlew --stop`。
 2. GATE：`./gradlew testDebugUnitTest :app:detekt :app:lintDebug > .shots/gate<r>.log 2>&1; echo EXIT=$?`。**全量约 9–10 分钟**，SYNC 默认 30s、上限 ~295s 等不到 —— 要么 `process_type: BACKGROUND`，要么像上面那样写日志再 grep（本轮第一次跑就是 SYNC 超时，Gradle 自己跑完了，日志还在）。
-3. 抬版本：`app/build.gradle.kts` 的 `versionCode` / `versionName`（当前 **503 / 0.56.55-liangqing**）。
+3. 抬版本：`app/build.gradle.kts` 的 `versionCode` / `versionName`（当前 **504 / 0.56.56-liangqing**）。
 4. `./gradlew assembleDebug`（约 1 分钟）→ `python tools/lq_ship.py --name "两清-r<编号>-<中文摘要>-<版本>.apk"`。脚本会 aapt2 读包**硬校验文件名里的版本**（不符直接拒），复制到根目录，18 dex 全量 dexdump 汇总（`PASS (<255)` 是硬红线，255 封顶），再清临时大文件。
 5. 出货行（包名 / bytes / md5 / dex）写进本文档顶部，再 commit。**未 push**（用户没让推）。
 

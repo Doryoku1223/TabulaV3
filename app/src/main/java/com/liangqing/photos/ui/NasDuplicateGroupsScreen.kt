@@ -3,6 +3,7 @@ package com.liangqing.photos.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,10 +29,11 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
-import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.DoneAll
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -122,6 +124,8 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
             ?: com.liangqing.photos.deck.NasDuplicateKeepPlan.defaultKeep(group)
     var refreshing by remember { mutableStateOf(false) }
     var viewing by remember { mutableStateOf<DuplicateGroupView?>(null) }
+    // r673：详情入口移到顶栏图标，展开态提升到页面级。
+    var showTopDetail by remember { mutableStateOf(false) }
 
     // r650 / r651（用户：「筛选功能要和其他相册对齐」）：筛选改走**相册页同款底部 Dock 胶囊**
     // （FilterDock + 半屏面板），不再自写一排 chip。类型仍在组内过滤，一组剩不足 2 份整组隐藏；
@@ -150,6 +154,11 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
     }
     val selectedGroups = remember(groups, selectedSizes) {
         groups.filter { it.sizeBytes in selectedSizes }
+    }
+    // r673：长按组卡 = 进入多选并勾上这一组（与四清单/相册长按进选择同一习惯）。
+    val enterSelectionFor: (Long) -> Unit = { sizeBytes ->
+        if (!selectionMode) selectionMode = true
+        selectedSizes = selectedSizes + sizeBytes
     }
     // 整组都不要 / 批量整组都不要的确认目标（这些动作一份不留，必须二次确认）。
     var wholeGroupTarget by remember { mutableStateOf<com.tabula.v3.data.repository.NasDuplicatePolicy.Group?>(null) }
@@ -199,56 +208,101 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
             .statusBarsPadding()
     ) {
         Column(Modifier.fillMaxSize()) {
-            // 顶栏与四清单同款：返回箭头 + 标题 + 一行计数 / 右侧刷新。
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .height(56.dp)
-                    .padding(horizontal = PageInsets.TOP_BAR_HORIZONTAL),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        Icons.AutoMirrored.Outlined.ArrowBack,
-                        "返回",
-                        tint = textColor,
-                        modifier = Modifier.size(24.dp).offset(x = PageInsets.ARROW_BACK_OFFSET)
-                    )
-                }
-                Column(Modifier.weight(1f)) {
+            // r673（用户：「选择/刷新按钮删掉；长按组卡进选择；下拉刷新；详情和重新校验做成图标放右上角」）：
+            // 与四清单/隔离区同款 —— 常态：返回 | 标题 | ⓘ 详情 | ✓ 重新校验（都靠右、22dp 同规格）；
+            // 选择态：✕ 取消 | 已选 N 组 | 全选。刷新改走下加拉刷新（PullRefreshGrid）。
+            if (selectionMode) {
+                val allSelected = visibleGroups.isNotEmpty() &&
+                    visibleGroups.all { it.sizeBytes in selectedSizes }
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(56.dp)
+                        .padding(horizontal = PageInsets.TOP_BAR_HORIZONTAL),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = {
+                        selectionMode = false
+                        selectedSizes = emptySet()
+                    }) {
+                        Icon(
+                            Icons.Rounded.Close,
+                            "取消",
+                            tint = textColor,
+                            modifier = Modifier
+                                .size(24.dp)
+                                .offset(x = PageInsets.CLOSE_OFFSET)
+                        )
+                    }
                     Text(
-                        "NAS 重复",
+                        "已选 ${selectedSizes.size} 组",
                         color = textColor,
-                        fontSize = LqFont.Title,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        fontSize = LqFont.Callout,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        if (allSelected) "取消全选" else "全选",
+                        color = LqColor.AccentBlue,
+                        fontSize = LqFont.Body,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) {
+                                selectedSizes = if (allSelected) emptySet()
+                                else visibleGroups.mapTo(HashSet()) { it.sizeBytes }
+                            }
+                            .padding(horizontal = 8.dp, vertical = 6.dp)
                     )
                 }
-                // r651：批量入口。与相册页的多选同一习惯：先点「选择」，再点组卡片勾选。
-                Text(
-                    if (selectionMode) "完成" else "选择",
-                    color = if (groups.isEmpty()) secondaryTextColor else LqColor.AccentBlue,
-                    fontSize = LqFont.Body,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            enabled = groups.isNotEmpty()
-                        ) {
-                            selectionMode = !selectionMode
-                            if (!selectionMode) selectedSizes = emptySet()
-                        }
-                        .padding(horizontal = 8.dp, vertical = 6.dp)
-                )
-                IconButton(onClick = onRefresh, enabled = !refreshing) {
-                    Icon(
-                        Icons.Outlined.Refresh,
-                        contentDescription = "重新扫描 NAS",
-                        tint = if (refreshing) secondaryTextColor else textColor,
-                        modifier = Modifier.size(22.dp)
-                    )
+            } else {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(56.dp)
+                        .padding(horizontal = PageInsets.TOP_BAR_HORIZONTAL),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            Icons.AutoMirrored.Outlined.ArrowBack,
+                            "返回",
+                            tint = textColor,
+                            modifier = Modifier.size(24.dp).offset(x = PageInsets.ARROW_BACK_OFFSET)
+                        )
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "NAS 重复",
+                            color = textColor,
+                            fontSize = LqFont.Title,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    // 详情 / 重新校验：图标规格与四清单顶栏搜索图标一致（22dp、textColor、IconButton）。
+                    IconButton(onClick = { showTopDetail = !showTopDetail }) {
+                        Icon(
+                            Icons.Rounded.Info,
+                            contentDescription = if (showTopDetail) "收起详情" else "详情",
+                            tint = textColor,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                    IconButton(
+                        onClick = { vm.verifyDuplicateGroups(visibleGroups) },
+                        enabled = !verify.running && visibleGroups.isNotEmpty()
+                    ) {
+                        Icon(
+                            Icons.Rounded.CheckCircle,
+                            contentDescription = "重新校验",
+                            tint = if (verify.running) secondaryTextColor else textColor,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
                 }
             }
 
@@ -260,10 +314,8 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                         .fillMaxWidth()
                         .padding(horizontal = PageInsets.CONTENT_HORIZONTAL)
                 ) {
-                    // r669（用户：「可释放 XXG 显示不全」「详情改到和之前一样，放到可释放后面，统一成一行」）：
-                    // 统计单个 Text 吃剩余宽度（不与 Spacer 分权重，不会截断）；「ⓘ 详情」同处一行、
-                    // 靠右对齐（用户：「紧挨着前面内容不好看」），展开样式沿用设置页同款触发器/正文。
-                    var showTopDetail by remember { mutableStateOf(false) }
+                    // r673（用户：「详情弄成图标，放到顶部右上角」）：统计行只留统计，
+                    // 展开态紧跟其后（触发器在顶栏 ⓘ）。
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             buildAnnotatedString {
@@ -284,10 +336,6 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
-                        )
-                        com.tabula.v3.ui.components.InfoDetailTrigger(
-                            expanded = showTopDetail,
-                            onClick = { showTopDetail = !showTopDetail }
                         )
                     }
                     if (showTopDetail) {
@@ -315,25 +363,18 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                             fontSize = LqFont.Caption,
                             maxLines = 1
                         )
-                        Spacer(Modifier.weight(1f))
-                        if (!verify.running) {
-                            Text(
-                                "重新校验",
-                                color = LqColor.AccentBlue,
-                                fontSize = LqFont.Caption,
-                                modifier = Modifier
-                                    .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null
-                                    ) { vm.verifyDuplicateGroups(visibleGroups) }
-                                    .padding(horizontal = 4.dp, vertical = 4.dp)
-                            )
-                        }
                     }
                 }
                 Spacer(Modifier.height(6.dp))
             }
 
+            // r673（用户：「下拉就是刷新，操作逻辑和动画、UI 和其他浏览器页面保持一致」）：
+            // 与四清单/隔离区共用 PullRefreshGrid；原顶栏刷新按钮删除。
+            com.tabula.v3.ui.components.PullRefreshGrid(
+                refreshing = refreshing,
+                onRefresh = onRefresh,
+                modifier = Modifier.weight(1f)
+            ) {
             if (visibleGroups.isEmpty()) {
                 Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
                     EmptyStateView(
@@ -432,7 +473,9 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                             // r651：整组都不要 —— 这一组每份都移隔离，一份不留（二次确认）。
                             onQuarantineAll = { wholeGroupTarget = group },
                             // r668：全部保留 = 记录并移出清单（可撤销）。
-                            onKeepAll = { vm.keepDuplicateGroups(listOf(group)) }
+                            onKeepAll = { vm.keepDuplicateGroups(listOf(group)) },
+                            // r673：长按组卡进多选。
+                            onLongPressSelect = { enterSelectionFor(group.sizeBytes) }
                         )
                     }
                     item(key = "footer") {
@@ -474,6 +517,7 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                         }
                     }
                 }
+            }
             }
         }
         // ===== 底部：筛选胶囊（浏览态） / 批量操作条（选择态） =====
@@ -701,25 +745,28 @@ private fun DuplicateGroupCard(
     /** r651：整组都不要 —— 这一组每份都移隔离，一份不留。 */
     onQuarantineAll: () -> Unit = {},
     /** r668：全部保留 —— 组从清单移出并持久化（可撤销）。 */
-    onKeepAll: () -> Unit = {}
+    onKeepAll: () -> Unit = {},
+    /** r673（用户：「长按组卡片进入选择界面」）：长按任一位置 = 进入多选并选中本组。 */
+    onLongPressSelect: () -> Unit = {}
 ) {
     Column(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(cardColor)
+            // r673：长按整卡进选择；选择态下点卡面切换选中（子行仍各自响应查看/保留）。
+            .combinedClickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = { if (selectable) onToggleSelect() },
+                onLongClick = { onLongPressSelect() }
+            )
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    enabled = selectable
-                ) { onToggleSelect() }
+            modifier = Modifier.fillMaxWidth()
         ) {
             if (selectable) {
                 // r652（用户：「多选组的小圆点在左上角，很小，不统一」）：换相册/图库多选同款
@@ -783,7 +830,9 @@ private fun DuplicateGroupCard(
                 secondaryTextColor = secondaryTextColor,
                 // r663：多选态也允许改「保留哪份」——批量执行按各组所选走。
                 onKeep = { onToggleKeep(member.path) },
-                onOpen = { rect -> onOpen(member, rect) }
+                onOpen = { rect -> onOpen(member, rect) },
+                // r673：长按成员行同样进多选（触摸面积主要在行上）。
+                onLongPress = onLongPressSelect
             )
         }
 
@@ -892,17 +941,21 @@ private fun DuplicateMemberRow(
     textColor: Color,
     secondaryTextColor: Color,
     onKeep: () -> Unit,
-    onOpen: (SourceRect) -> Unit
+    onOpen: (SourceRect) -> Unit,
+    /** r673：长按这一行也进选择（触摸区域主要在成员行上）。 */
+    onLongPress: (() -> Unit)? = null
 ) {
     val vm: NasSyncViewModel = nasSyncViewModel()
     var rect by remember(entry.path) { mutableStateOf(SourceRect()) }
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable(
+            .combinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null
-            ) { onKeep() }
+                indication = null,
+                onClick = { onKeep() },
+                onLongClick = { onLongPress?.invoke() }
+            )
             .padding(vertical = 6.dp),
         verticalAlignment = Alignment.Top
     ) {

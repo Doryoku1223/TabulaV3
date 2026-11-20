@@ -146,9 +146,9 @@ class NasDeckAlignmentTest {
                 page.contains("个副本 · 可释放 ")
         )
         assertTrue(
-            "r669：详情收起/展开必须复用设置页同款触发器与正文（且与统计同一行）",
-            page.contains("com.tabula.v3.ui.components.InfoDetailTrigger(") &&
-                page.contains("com.tabula.v3.ui.components.InfoDetailBody(")
+            "r669/r673：详情正文必须复用设置页同款（入口 r673 起改为顶栏 ⓘ 图标）",
+            page.contains("com.tabula.v3.ui.components.InfoDetailBody(") &&
+                !page.contains("com.tabula.v3.ui.components.InfoDetailTrigger(")
         )
 
         val button = source("com/tabula/v3/ui/components/LqButton.kt")
@@ -159,6 +159,32 @@ class NasDeckAlignmentTest {
         assertTrue(
             "r669：组卡三枚按钮必须单行（「整组都不要」不许折成两行）",
             page.contains("singleLine = true") && page.contains("horizontalPadding = 8.dp")
+        )
+    }
+
+    @Test
+    fun `r673 nas duplicate top bar uses icons and long press selection`() {
+        val page = source("com/liangqing/photos/ui/NasDuplicateGroupsScreen.kt")
+        assertTrue(
+            "r673：顶栏刷新按钮删除，刷新改走共享下拉刷新",
+            page.contains("com.tabula.v3.ui.components.PullRefreshGrid(") &&
+                !page.contains("Icons.Outlined.Refresh")
+        )
+        assertTrue(
+            "r673：顶栏「选择」文字按钮删除，改长按组卡进多选",
+            !page.contains("\"选择\"") && !page.contains("\"完成\"") &&
+                page.contains("onLongClick = { onLongPressSelect() }") &&
+                page.contains("val enterSelectionFor: (Long) -> Unit")
+        )
+        assertTrue(
+            "r673：详情 / 重新校验做成图标（ⓘ + 圆圈对勾，22dp），位于右上角",
+            page.contains("Icons.Rounded.Info,") &&
+                page.contains("Icons.Rounded.CheckCircle,") &&
+                page.contains("contentDescription = \"重新校验\"")
+        )
+        assertTrue(
+            "r673：选择态顶栏与四清单一致（已选 N 组 / 全选）",
+            page.contains("\"已选 ") && page.contains("取消全选")
         )
     }
 
