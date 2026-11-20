@@ -12,6 +12,7 @@
 - **GATE（r653）**：`testDebugUnitTest` **1293 通过 / 0 失败 / 8 skipped** + `:app:detekt` 0 + `lintDebug` 0 Error。dex 最高 `TonalPalette` 189（库代码），自研最高 `CollectionScreenKt` 167，红线 PASS。
 - **r653 做完的四项**（用户 2026-11-19 23:0x 六项指令第 2 条剩余细节，全部在 NAS 重复页）：① 每组底部三个文字（校验内容 / 保留一份，其余移隔离 / 整组都不要）收回**一行** `SpaceBetween`——r651 折两行的根因是中句带份数太长，份数组头已有，改短句后 1200px 也放得下；② 多选组小圆点换**相册/图库同款 24dp 实心圆**（白 90% 圆 + 灰蓝细边，选中蓝底白勾）——原 20dp size 里套 6dp padding 实绘只有 14dp，这是「很小」根因；③ 顶部判定口径长说明收进**共享 `InfoDetail`**（r549 的 NasSyncScreen 私有实现抽出为 `com.tabula.v3.ui.components.InfoDetail`，本页传 `horizontalPadding = 0.dp`，NasSyncScreen 4 处调用点签名不变零观感变化）；④ 批量条「全组都不要」（`LqButton` Secondary）边框浅色 75%→**实色** `0xFF7C8698`、夜间 30%→**45%** 白（用户实锤浅色/夜间都看不清）。
 - **仍需知悉**：六项指令的优先级 1（DeckItem 泛化大手术）**未动**；优先级 4 文案检查、6 UI 自查未做（本轮只清了第 2 条的四个子项）。浅色玻璃同族排查清单（其他 OutlinedButton/Checkbox/Divider/TabRow 指示线/Slider 未激活轨道）仍在待办。
+- **⚠️ 模拟器本轮状态（r653 收工时）**：486 装机指令发出但 30s 层超时（后台是否完成未知）；之后 AVD 干净重启（stop→start）**boot 卡死 offline 7 分钟+**，已按「连败两次必停」铁律 stop 收工不恋战。下轮要用模拟器：先 `android_list_devices` 看 state，若 offline 超 5 分钟直接重启电脑或 `python tools/lq_emu.py start --wait 180`，**不要反复 stop/start**（r641b 死循环同族）。四项 UI 目视验收**移交真机装 486**（一并提供）。
 
 ### 0.0i、r641b（2026-11-20 07:0x）：报障③修复 + token 大浪费复盘
 
