@@ -504,6 +504,8 @@ fun AlbumCleanupScopePage(
     videosBlockedByPermission: Boolean = false,
     /** NAS 四个清单的条数摘要；为空表示还没有可用的扫描结论。 */
     nasBacklogCounts: NasBacklogCounts? = null,
+    /** r659：统一牌堆里排在 NAS 前面的手机照片张数（只用于底部按钮的张数）。 */
+    nasPhoneExtraCount: Int = 0,
     /** NAS 侧封面加载（路径→URL / Basic 头）。null 时 NAS 封面退回图标。 */
     nasUrlFor: ((String) -> String)? = null,
     nasAuthHeader: (() -> String)? = null,
@@ -932,8 +934,10 @@ fun AlbumCleanupScopePage(
                     // 这里原来落到 else 分支按「选中的图集」算，NAS 模式根本没选图集，恒为 0。
                     // 改成按勾中的那几类清单相加，与下面真正的牌堆条目数同源。
                     CleanupMode.NAS -> {
+                        // r659：统一牌堆里手机那批也排在前面，按钮要把它们算进去，
+                        // 否则会写「46 张」而进去看到 60 张。
                         val c = nasBacklogCounts
-                        if (c == null) 0 else selectedNasKinds.sumOf { kind ->
+                        if (c == null) 0 else nasPhoneExtraCount + selectedNasKinds.sumOf { kind ->
                             when (kind) {
                                 com.liangqing.photos.deck.DeckListKind.NAS_ONLY -> c.nasOnly
                                 com.liangqing.photos.deck.DeckListKind.PHONE_ONLY -> c.phoneOnly

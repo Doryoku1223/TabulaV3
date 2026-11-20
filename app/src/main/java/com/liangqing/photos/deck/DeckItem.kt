@@ -30,12 +30,23 @@ sealed interface DeckItem {
     /** 本机那张的 MediaStore 行；NAS 条目为 null（凡是本机专属能力都靠它判断）。 */
     val localImage: ImageFile? get() = null
 
+    /**
+     * r659：这张的时间（毫秒）。统一牌堆的「顶部显示 = 日期」与查看器信息面板都用它，
+     * 两种来源给出同一个含义 —— 本机取 `DATE_TAKEN`（缺了退回修改时间），NAS 取清单里的修改时间。
+     */
+    val timeMillis: Long? get() = null
+
+    /** 这张的字节数（未知为 null）。本机取 MediaStore 的 SIZE，NAS 取清单里的 size。 */
+    val sizeBytes: Long? get() = null
+
     /** 本机相册里的照片（原有整理流程）。 */
     data class Local(val image: ImageFile) : DeckItem {
         override val key: String get() = image.key
         override val displayName: String get() = image.displayName
         override val isVideo: Boolean get() = image.isVideo
         override val localImage: ImageFile get() = image
+        override val timeMillis: Long get() = image.dateTaken ?: image.dateModified
+        override val sizeBytes: Long get() = image.size
     }
 
     /** NAS 清单里的条目（独有 / 手机独有 / 大小不同 / 隔离区）。 */
@@ -43,5 +54,7 @@ sealed interface DeckItem {
         override val key: String get() = media.key
         override val displayName: String get() = media.displayName
         override val isVideo: Boolean get() = media.isVideo
+        override val timeMillis: Long? get() = media.timeMillis
+        override val sizeBytes: Long? get() = media.sizeBytes
     }
 }

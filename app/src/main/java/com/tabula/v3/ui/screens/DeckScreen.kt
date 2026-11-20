@@ -1176,6 +1176,15 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                         },
                         // r658：NAS 查看器开着时把底部「卡片/图库」切换器收起来（否则它盖住详情胶囊）。
                         onViewerVisibilityChange = { open -> local.nasViewerOpen = open },
+                        // r659：牌堆里手机那张的上滑走本机同一条路（移进回收站 + 可撤销）。
+                        // 同时把它从这张统一牌堆的会话列表里拿掉 —— 否则卡片会原地留着（列表是快照）。
+                        onRemoveLocal = { image ->
+                            removeFromViewer(image)
+                            local.nasDeckItems = local.nasDeckItems.filterNot { it.key == image.key }
+                            if (local.nasDeckIndex > local.nasDeckItems.lastIndex) {
+                                local.nasDeckIndex = local.nasDeckItems.lastIndex.coerceAtLeast(0)
+                            }
+                        },
                         // 与本机牌堆用同一个顶栏模式，观感一致。
                         topBarDisplayMode = p.topBarDisplayMode,
                         // 右上角三枚按钮与本机同构：隔离区（上滑的目的地）/ 设置 / 退出。
@@ -1959,6 +1968,8 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                 local.showAlbumCleanupSheet = false
             },
             nasBacklogCounts = nasBacklogCounts,
+            // r659：统一牌堆里手机那批也会进去，按钮张数要把它们算上。
+            nasPhoneExtraCount = local.currentBatch.size,
             nasUrlFor = nasViewModel::urlFor,
             nasAuthHeader = nasViewModel::authHeader,
             selectedNasKinds = local.selectedNasKinds,
@@ -1977,12 +1988,17 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                 // 先把清单摊成牌堆条目，再进整理模式。加载在本机批次之后（先手机后 NAS）。
                 scope.launch {
                     // 只把勾中的那几类摊进牌堆 —— 四类不混在一起。
-                    local.nasDeckItems = com.liangqing.photos.deck.DeckMediaSource.filterByKinds(
+                    val nasItems = com.liangqing.photos.deck.DeckMediaSource.filterByKinds(
                         nasViewModel.deckItemsFromBacklog(
                             includeQuarantine = com.liangqing.photos.deck.DeckListKind.QUARANTINE in local.selectedNasKinds
                         ),
                         local.selectedNasKinds
-                    )
+                    ).map { com.liangqing.photos.deck.DeckItem.Nas(it) }
+                    // r659（用户：「全部放进同一个牌堆里面整理」）：正在整理的这批手机照片
+                    // 不因为选了 NAS 清单而被丢掉 —— 排在前面，与 NAS 条目同一张牌堆，
+                    // 上滑按条目来源分派（手机 → 回收站，NAS → 隔离区/放回）。
+                    val phoneItems = local.currentBatch.map { com.liangqing.photos.deck.DeckItem.Local(it) }
+                    local.nasDeckItems = phoneItems + nasItems
                     local.nasDeckIndex = 0
                     local.nasViewerOpen = false
                     local.isNasCleanupMode = true

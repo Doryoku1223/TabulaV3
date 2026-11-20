@@ -81,7 +81,12 @@ private val BOTTOM_TOGGLE_CLEARANCE = 92.dp
 // 静态分析看不出 return 互斥，显式抑制并留证。
 @Suppress("ComposeModifierReused")
 fun NasDeckScreen(
-    items: List<DeckMedia>,
+    /**
+     * r659（用户：「全部放进同一个牌堆」）：这里收的是**统一模型** `DeckItem` ——
+     * 手机照片（[DeckItem.Local]，排在前面）和 NAS 清单（[DeckItem.Nas]）混在同一张牌堆里，
+     * 卡片外观 / 几何 / 手势 / 查看器全走同一套，上滑语义按条目来源分派。
+     */
+    items: List<DeckItem>,
     index: Int,
     vm: NasSyncViewModel,
     onIndexChange: (Int) -> Unit,
@@ -98,7 +103,9 @@ fun NasDeckScreen(
      * r658（用户报障：点开图片后，底部的「卡片/图库」胶囊把查看器的详情胶囊盖住）：
      * 切换器画在本页之上一层，这里把「查看器开着」上报给外层，让它把切换器收起。
      */
-    onViewerVisibilityChange: ((Boolean) -> Unit)? = null
+    onViewerVisibilityChange: ((Boolean) -> Unit)? = null,
+    /** r659：手机上那张的上滑 —— 与本机牌堆完全同一条路（移进回收站 + 可撤销）。 */
+    onRemoveLocal: (com.tabula.v3.data.model.ImageFile) -> Unit = {}
 ) {
     val isDarkTheme = com.tabula.v3.ui.theme.LocalIsDarkTheme.current
     val textColor = LqColor.primaryText(isDarkTheme)
@@ -136,23 +143,29 @@ fun NasDeckScreen(
 
     // 传两个取数回调而不是 VM 本体：否则就成了「VM 从页面转发到另一个 Composable」，
     // detekt 的 ViewModelForwarding 会拦住（也确实不该让地点解析绑死在这个 ViewModel 上）。
-    val place = rememberNasPlace(
-        item = current,
-        enabled = showCardLocation,
-        urlFor = { path -> vm.urlFor(path) },
-        authProvider = { vm.authHeader() }
-    )
+    // 地点只对 NAS 条目有意义（本机那侧的地点由 CardStack 的 CardMetadata 自己解）。
+    val currentNas = current as? DeckItem.Nas
+    val place = if (currentNas != null) {
+        rememberNasPlace(
+            item = currentNas.media,
+            enabled = showCardLocation,
+            urlFor = { path -> vm.urlFor(path) },
+            authProvider = { vm.authHeader() }
+        )
+    } else {
+        null
+    }
     // 元数据：本机与 NAS 共用 `DeckMetaText` 的时间/大小格式化，地名只在开关打开时补上。
     val metadataForNas: (DeckItem.Nas) -> Pair<String?, String?> = { nas ->
         val base = DeckMetaText.linesFor(nas.media)
-        if (nas.media.key == current.key && !place.isNullOrBlank()) {
+        if (nas.key == current.key && !place.isNullOrBlank()) {
             com.tabula.v3.ui.util.CardMetadata.line1(base.first.orEmpty(), place) to base.second
         } else {
             base
         }
     }
 
-    val deckItems = remember(items) { items.map { DeckItem.Nas(it) } }
+    val deckItems = items
 
     // 查看器开关上报：只在开/关真的变化时发一次，避免每帧回调外层重组。
     LaunchedEffect(viewing != null) {
@@ -223,16 +236,20 @@ fun NasDeckScreen(
                 onIndexChange = { next -> onIndexChange(next.coerceIn(0, items.lastIndex)) },
                 // 上滑处置：语义仍由 ViewModel 按 `DeckSource` 分派（隔离区那条是放回）。
                 onRemove = { item ->
-                    val media = (item as? DeckItem.Nas)?.media
-                    if (media != null) {
-                        // 先翻页再异步处置：与本机牌堆的观感一致，卡片不会在动画后原地重现。
-                        if (safeIndex < items.lastIndex) onIndexChange(safeIndex + 1)
-                        busy = true
-                        message = null
-                        scope.launch {
-                            val result = vm.disposeFromDeck(media)
-                            busy = false
-                            message = result
+                    // r659：同一张牌堆里两种来源各走各的上滑语义，不混：
+                    // 手机那张 = 移入回收站（与本机牌堆同一条 remove 路径）；NAS 那张 = 进隔离区 / 放回。
+                    when (item) {
+                        is DeckItem.Local -> onRemoveLocal(item.image)
+                        is DeckItem.Nas -> {
+                            // 先翻页再异步处置：与本机牌堆的观感一致，卡片不会在动画后原地重现。
+                            if (safeIndex < items.lastIndex) onIndexChange(safeIndex + 1)
+                            busy = true
+                            message = null
+                            scope.launch {
+                                val result = vm.disposeFromDeck(item.media)
+                                busy = false
+                                message = result
+                            }
                         }
                     }
                 },
@@ -309,26 +326,46 @@ fun NasDeckScreen(
                 images = emptyList(),
                 initialIndex = safeIndex,
                 sourceRect = rect,
+                // r659：查看器也吃统一模型 —— 本机那张给 localUri（走本地 EXIF 管线），
+                // NAS 那张给远端 URL（走 Range 拉取），同一条横向翻页手势里两种都能翻。
                 remoteItems = items.map { item ->
-                    val path = item.primaryNasPath
-                    val url = path?.let { runCatching { vm.urlFor(it) }.getOrNull() }.orEmpty()
-                    // 手机独有清单里的条目没有 NAS 路径：带 localUri，查看器走本地 EXIF 管线。
-                    val localUri = item.phoneUris.firstOrNull()?.let { android.net.Uri.parse(it) }
-                    RemoteViewerEntry(
-                        key = item.key,
-                        displayName = item.displayName,
-                        url = url,
-                        authHeader = if (url.isNotEmpty()) vm.authHeader() else null,
-                        facts = FileFacts(
-                            name = item.displayName,
-                            sizeBytes = item.sizeBytes,
-                            modifiedMillis = item.timeMillis,
-                            folder = path?.let { folderTail(it, isFilePath = true) },
-                            path = path ?: item.phoneUris.firstOrNull()
-                        ),
-                        preview = if (url.isNotEmpty()) cachedThumbnail(url, targetPx) else null,
-                        localUri = localUri
-                    )
+                    when (item) {
+                        is DeckItem.Local -> RemoteViewerEntry(
+                            key = item.key,
+                            displayName = item.displayName,
+                            url = "",
+                            facts = FileFacts(
+                                name = item.displayName,
+                                sizeBytes = item.image.size,
+                                modifiedMillis = item.timeMillis,
+                                folder = item.image.bucketDisplayName,
+                                path = item.image.uri.toString()
+                            ),
+                            localUri = item.image.uri
+                        )
+                        is DeckItem.Nas -> {
+                            val media = item.media
+                            val path = media.primaryNasPath
+                            val url = path?.let { runCatching { vm.urlFor(it) }.getOrNull() }.orEmpty()
+                            // 手机独有清单里的条目没有 NAS 路径：带 localUri，查看器走本地 EXIF 管线。
+                            val localUri = media.phoneUris.firstOrNull()?.let { android.net.Uri.parse(it) }
+                            RemoteViewerEntry(
+                                key = item.key,
+                                displayName = item.displayName,
+                                url = url,
+                                authHeader = if (url.isNotEmpty()) vm.authHeader() else null,
+                                facts = FileFacts(
+                                    name = item.displayName,
+                                    sizeBytes = media.sizeBytes,
+                                    modifiedMillis = media.timeMillis,
+                                    folder = path?.let { folderTail(it, isFilePath = true) },
+                                    path = path ?: media.phoneUris.firstOrNull()
+                                ),
+                                preview = if (url.isNotEmpty()) cachedThumbnail(url, targetPx) else null,
+                                localUri = localUri
+                            )
+                        }
+                    }
                 }
             ),
             onDismiss = { viewing = null },
@@ -336,14 +373,20 @@ fun NasDeckScreen(
             onDeleteEntry = { entry ->
                 val target = items.firstOrNull { it.key == entry.key }
                 if (target != null && !busy) {
-                    busy = true
-                    message = null
-                    scope.launch {
-                        val result = vm.disposeFromDeck(target)
-                        busy = false
-                        message = result
+                    if (target is DeckItem.Local) {
+                        // 手机那张：查看器里上滑 = 与本机牌堆同一个「移入回收站」。
+                        onRemoveLocal(target.image)
                         viewing = null
-                        onIndexChange((safeIndex + 1).coerceAtMost(items.lastIndex))
+                    } else {
+                        busy = true
+                        message = null
+                        scope.launch {
+                            val result = vm.disposeFromDeck((target as DeckItem.Nas).media)
+                            busy = false
+                            message = result
+                            viewing = null
+                            onIndexChange((safeIndex + 1).coerceAtMost(items.lastIndex))
+                        }
                     }
                 }
             }

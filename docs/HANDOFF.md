@@ -1,6 +1,21 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r658 快照 · 2026-11-20 · **已出货 489；r658 未抬版**）
+## 🚨 换手第一屏（r659 快照 · 2026-11-20 · **已出货 489；r658+r659 未抬版**）
+
+### r659（2026-11-20）—— 用户拍板「甲乙一起做」：同一张牌堆 + 同一批数据
+
+**甲（页面壳）：** NAS 整理仍复用 `NasDeckScreen` 这个宿主，但它现在吃的是**统一模型** `List<DeckItem>`（不再 `List<DeckMedia>`）：
+- 卡片：`DeckItem.Local` 走 `ImageCard`（无来源角标），`DeckItem.Nas` 走 `NasDeckCard`（带来源角标）；
+- 上滑：`Local → onRemoveLocal(image)`（与本机牌堆同一条 `removeFromViewer`，移进回收站 + 可撤销）；`Nas → vm.disposeFromDeck`（隔离区/放回）；
+- 查看器：同一个 `SwipeableViewerOverlay`，`Local` 给 `localUri` 走本机 EXIF 管线，`Nas` 给远端 URL——一条横向翻页手势里两种都能翻、都能上下处置；
+- 顶部索引/日期与元数据：`DeckItem` 新增 `timeMillis` / `sizeBytes`（本机 DATE_TAKEN→修改时间，NAS 清单修改时间），两种来源同一种含义。
+
+**乙（数据）：** 整理范围点「开始整理」时不再丢掉正在整理的手机那批——`local.nasDeckItems = currentBatch.map(DeckItem.Local) + NAS 清单.map(DeckItem.Nas)`（**手机在前、NAS 在后**，上滑按条目来源分派）。按钮张数同步改为 `nasPhoneExtraCount + 勾选清单数量`（不再写「46 张」而进去是 60 张）。手机那张被上滑后同步从会话列表里删掉（否则卡片原地留着——列表是快照）。
+
+**模拟器实测**：NAS 独有 46 + 手机 14 → 进牌堆显示 **「60 张待整理」**，首张是手机照片（无 NAS 角标），无 FATAL。
+**未实测**：上滑手机那张的「进回收站 + 撤销」与从会话列表移除（改完后没重新走一遍）；NAS 条目段（46 张之后）的翻页/角标/上滑隔离未重验；混合态下查看器的跨来源翻页。
+
+**设计待选**：重复页顶部 UI 三套方案仍未选（见聊天里的 artifact）。
 
 ### r658（2026-11-20）—— 用户报障三项 + 重复页设计待选
 

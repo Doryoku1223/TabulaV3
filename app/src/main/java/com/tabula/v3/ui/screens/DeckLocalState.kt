@@ -56,7 +56,8 @@ internal class DeckLocalState {
     var albumCleanupRemainingImages by mutableIntStateOf(0)
     var isNasCleanupMode by mutableStateOf(false)
     var selectedNasKinds by mutableStateOf(setOf<com.liangqing.photos.deck.DeckListKind>())
-    var nasDeckItems by mutableStateOf<List<com.liangqing.photos.deck.DeckMedia>>(emptyList())
+    /** r659：统一牌堆会话 —— 手机那张（`DeckItem.Local`）在前，NAS 清单（`DeckItem.Nas`）在后。 */
+    var nasDeckItems by mutableStateOf<List<com.liangqing.photos.deck.DeckItem>>(emptyList())
     var nasDeckIndex by mutableIntStateOf(0)
     /** r658：NAS 查看器是否打开。开着时底部的「卡片/图库」切换器要汿下去 —— 否则它绘在
      *  NAS 查看器之上，把查看器自己的详情胶囊盖住（用户报障）。 */
