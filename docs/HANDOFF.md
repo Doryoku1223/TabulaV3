@@ -12,6 +12,56 @@
 - **未验 / 注意**：①从设置跳进图库后按返回＝退出应用（`DECK` 是根页，和「NAS 同步 → 图库」入口同一行为，未改导航栈）；②缩略图只验了渲染不崩，**浅色主题下的观感没看**；③r660 那个「NAS 牌堆左上角是一串数字」仍未拿到用户的实际字符串。
 - **设计图**：NAS 重复页顶部信息区三方案已出真机尺寸视觉稿（artifact「两清 · NAS 重复页顶部信息区 三方案视觉稿 + 相册缩略图统一」，5 张板：A/B/C + 统计页相册行 + 图库瓦片参照），选定 A/B/C 后按它改 `NasDuplicateGroupsScreen` 顶栏 + `DuplicateHeader`。
 
+### 0.0 接手须知（r661 起，先读这段）
+
+**红线（都踩过，别再来）**
+
+- NAS 凭据不入仓库 / 日志 / 截图；`lqtest:lqtest` 只用于本机 mock。
+- 真机照片不碰：不删、不改、不批量上滑。只有模拟器里可以随便造。
+- 模拟器**绝不** `-wipe-data`：会连种子相册和前几轮建的测试数据一起清掉。
+- 旧 APK 不删：根目录下各轮 `.apk` 是出货留档（走 `.gitignore` 的 `/*.apk`，不入库）。
+- **没实测不许在文档/回复里写「已修复」**：只能写「改了什么 + 验到哪一步 + 哪步没验」。
+
+**每轮固化流程**
+
+1. 先 `export MSYS_NO_PATHCONV=1`；改完跑 GATE 前先 `./gradlew --stop`。
+2. GATE：`./gradlew testDebugUnitTest :app:detekt :app:lintDebug > .shots/gate<r>.log 2>&1; echo EXIT=$?`。**全量约 9–10 分钟**，SYNC 默认 30s、上限 ~295s 等不到 —— 要么 `process_type: BACKGROUND`，要么像上面那样写日志再 grep（本轮第一次跑就是 SYNC 超时，Gradle 自己跑完了，日志还在）。
+3. 抬版本：`app/build.gradle.kts` 的 `versionCode` / `versionName`（当前 **492 / 0.56.44-liangqing**）。
+4. `./gradlew assembleDebug`（约 1 分钟）→ `python tools/lq_ship.py --name "两清-r<编号>-<中文摘要>-<版本>.apk"`。脚本会 aapt2 读包**硬校验文件名里的版本**（不符直接拒），复制到根目录，18 dex 全量 dexdump 汇总（`PASS (<255)` 是硬红线，255 封顶），再清临时大文件。
+5. 出货行（包名 / bytes / md5 / dex）写进本文档顶部，再 commit。**未 push**（用户没让推）。
+
+**环境与命令**
+
+- 模拟器 `emulator-5554`（1080×2400）：`python tools/lq_emu.py start --wait 300`（不带 wipe）。
+- 装包 `adb install -r "<apk>"`；起 App 用 `adb shell monkey -p com.liangqing.photos -c android.intent.category.LAUNCHER 1` —— `am start -n …/.MainActivity` 无效，真实 Activity 是 `com.tabula.v3.MainActivity`。
+- UI 定位：`adb shell uiautomator dump /sdcard/d.xml` 后 `cat | tr '>' '>\n' | grep -oE '(text|content-desc)="[^"]+"[^>]*bounds="[^"]+"'`。**别硬记坐标**，页面滚动后全变（本轮先在设置页滚两屏才见到「数据与存储」）。
+- mock NAS 联调：`python tools/lq_mock_align.py prepare` → `node tools/mock-nas/disk_server.mjs .lq-mock-nas 8645`（**必须 `process_type: BACKGROUND` 起**，`&` 会被 SYNC 卡住）；探活 `curl -s -u lqtest:lqtest http://localhost:8645/`；用完 `netstat -ano | grep :8645` 取 LISTENING PID 再 `taskkill /F /PID`。
+- 模拟器噪声：种子里有 0 字节的 `TeslaCamBg/…/2026-09-01_11-53-00-front.mp4`，缩略图必黑，不是代码问题。
+- 进图库偶尔会弹「删除原位置的照片」（归档提醒），是既有行为，点「稍后处理」即可，别当新 bug。
+
+**待办（按优先级）**
+
+1. **等用户回传**「NAS 牌堆左上角是一串数字」的截图/原文。r660 已把该位置改成与本机同一条路径（`TopBar.currentTimeMillis` ← 统一模型 `DeckItem.timeMillis` → `formatDateForTopBar`，`yyyy MMM`），但 mock 上一直是 `2026 Nov`，**真机未验**。
+2. **重复页顶部 UI 三方案等用户拍板**（A 两行顶栏+44dp 工具条，推荐；B 标题收成一张卡；C 类型筛选上移段控）。视觉稿：artifact「两清 · NAS 重复页顶部信息区 三方案视觉稿 + 相册缩略图统一」（5 张 390×844 板：A/B/C + 统计页相册行 + 图库瓦片参照）。定了改 `ui/NasDuplicateGroupsScreen.kt` 顶栏 + 它的 `DuplicateHeader`。
+3. r646 三项旧账仍未验：缩略图耗时、真数据对齐抽查、父目录弱校验。
+4. 如果用户要求「从设置跳进图库后按返回应回设置」：现在 `currentScreen = DECK` 且 `DECK.parent == null`，返回＝退出应用（与「NAS 同步 → 图库」入口同一行为）。要改就给这次跳转记一个来源标记，在 `DeckScreen` 里拦 `BackHandler`。
+
+**本轮（r661）动过的文件**
+
+- 新增 `app/src/main/java/com/tabula/v3/ui/components/AlbumCoverThumb.kt`：全 App 唯一的相册封面实现（20dp 圆角 / `LqColor.card` 底 / 取图失败或没有封面 → 同一张 `R.drawable.logo` 占位图 / 取图参数一份）。
+- `ui/components/DraggableAlbumsGrid.kt`：`AlbumGridItem` 改调共用组件，顺手删掉不再需要的 `AsyncImage` / `ImageRequest` / `ContentScale` / `R` 导入。
+- `ui/screens/StatisticsScreen.kt`：`AlbumStorageRow` 改调共用组件，删掉文件夹图标兜底与自写的 cache key。
+- `ui/screens/SettingsUiState.kt`：`SettingsActions` 增 `onNavigateToGallery` / `onNavigateToRecycleBin`。
+- `ui/screens/SettingsScreen.kt`：「照片库」「回收站」两行 `showArrow = true` + 轻震动 + 回调。
+- `MainActivity.kt`：设置页 actions 接线（图库 = `currentScreen = DECK; isAlbumMode = true`；回收站 = `AppScreen.RECYCLE_BIN`）。
+
+**未验清单（492 这一包）**
+
+- 浅色主题下共用缩略图的观感（只验了深色下渲染不崩）。
+- 真机逐项验收 —— 492 只装过模拟器。
+- r660 的日期异常是否真的消失。
+- 混合态牌堆：NAS 段上滑、跨来源查看器翻页、查看器打开时切换器收起（r658/r659 遗留，至今只有代码路径）。
+
 ### r660（2026-11-20）—— NAS 牌堆并入手机壳（上一包，已出货 491）
 
 - **HEAD = r660（`git log -1` 自取）**，已出货 **491 / 0.56.43-liangqing**。
