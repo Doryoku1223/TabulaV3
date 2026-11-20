@@ -1,0 +1,74 @@
+package com.tabula.v3.ui.components
+
+import java.io.File
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * r654 护栏：浅色液态玻璃「白上白」三连踩（r614⑧ outline / r640 Switch+ModeToggle /
+ * r641 OutlinedButton 边框）+ r653 LqButton 描边加强的**实色值钉死**。
+ *
+ * 规律（用户三次实锤）：白系半透明组件（白轨道 / 白描边 / 灰字）会融进白玻璃卡隐形。
+ * 这条测试把每一处修好的对比度值钉在源码上——下一手 agent「好心重构」把它们改回
+ * 白色/半透明/默认色时，闸直接红，附带头三次事故的坐标。
+ *
+ * 新增浅色玻璃控件时的自查口径（不变）：关闭态 / 未选中态 / 描边，三处都要实色分离。
+ */
+class GlassContrastGuardrailTest {
+
+    private data class Pin(val file: String, val needle: String, val why: String)
+
+    private val pins = listOf(
+        // r640（报障⑩）：浅色玻璃 Switch 关闭态——实色浅灰轨道 + 加深边框。
+        Pin(
+            "com/tabula/v3/ui/components/GlassControls.kt",
+            "uncheckedTrackColor = Color(0xFFE9E9EB)",
+            "r640：浅色关闭态轨道必须实色浅灰（白 55% 轨道在白玻璃卡上白上白）"
+        ),
+        Pin(
+            "com/tabula/v3/ui/components/GlassControls.kt",
+            "uncheckedBorderColor = Color(0xFF7C8698).copy(alpha = 0.55f)",
+            "r640：浅色关闭态边框 35%→55% 灰蓝"
+        ),
+        // r640 同族：ModeToggle 浅色未选中文字——Gray 改更深一档。
+        Pin(
+            "com/tabula/v3/ui/components/ModeToggle.kt",
+            "Color(0xFF6C6C70)",
+            "r640：卡片/图库分段器浅色未选中字必须 0xFF6C6C70（Gray 在白 0.72 玻璃上对比不足）"
+        ),
+        // r653：LqButton 次按钮描边——浅色实色 / 夜间 45% 白。
+        Pin(
+            "com/tabula/v3/ui/components/LqButton.kt",
+            "val borderColor = if (isDark) Color.White.copy(alpha = 0.45f) else Color(0xFF7C8698)",
+            "r653：次按钮描边浅色必须实色灰蓝（75% 半透明压悬浮玻璃条仍偏淡，用户实锤浅色/夜间都看不清）"
+        ),
+        // r641（报障⑩续）：NasActionStyle SECONDARY 显式描边。
+        Pin(
+            "com/liangqing/photos/ui/NasActionStyle.kt",
+            "borderColor = if (dark) Color.White.copy(alpha = 0.30f) else Color(0xFF7C8698).copy(alpha = 0.75f)",
+            "r641：NAS 动作条次按钮必须显式 borderColor（默认 outlineVariant=19% 透明白，浅色玻璃隐形）"
+        )
+    )
+
+    @Test
+    fun `light glass contrast fixes stay pinned`() {
+        val problems = mutableListOf<String>()
+        pins.forEach { pin ->
+            val s = source(pin.file)
+            if (!s.contains(pin.needle)) {
+                problems.add("${pin.file}\n  缺：${pin.needle}\n  事故坐标：${pin.why}")
+            }
+        }
+        assertTrue(
+            "浅色玻璃对比度护栏触发——别把三连踩修好的实色值改回去：\n" + problems.joinToString("\n"),
+            problems.isEmpty()
+        )
+    }
+
+    private fun source(path: String): String {
+        val f = listOf(File("src/main/java/$path"), File("app/src/main/java/$path"))
+            .firstOrNull { it.isFile }
+            ?: throw AssertionError("找不到 $path，测试需在 app 模块目录下运行")
+        return f.readText()
+    }
+}

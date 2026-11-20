@@ -9,11 +9,21 @@
 
 - **HEAD = r654（`git log -1` 自取）**，已出货 **487 / 0.56.39**。
 - **最新包**：`两清-r654-按钮统一收尾-0.56.39.apk`（487，126,371,534 bytes，md5 `8aea9df2f991cc1e9f264c69ff18ba6b`）。**真机尚未装**（亮屏后装 487 一次验：r653 四项 UI + r641b 报障③ + 本轮按钮迁移）。
-- **GATE（r654）**：`testDebugUnitTest` **1293 通过 / 0 失败 / 8 skipped** + `:app:detekt` 0 + `lintDebug` 0 Error。dex 最高 `TonalPalette` 189（库代码），自研最高 `CollectionScreenKt` 167，红线 PASS。
+- **GATE（r654→r655）**：`testDebugUnitTest` **1297 通过 / 0 失败 / 8 skipped**（r655 质量闸轮 +4：按钮统一护栏 + 玻璃对比度护栏 + Sort.SIZE 补口，见 0.0k）+ `:app:detekt` 0 + `lintDebug` 0 Error。dex 最高 `TonalPalette` 189（库代码），自研最高 `CollectionScreenKt` 167，红线 PASS。
 - **r654 做完的三件**：① **OutlinedButton 散兵 5 处迁 LqButton Secondary**（r650「全 App 按钮只许 LqButton」规矩收尾；默认描边=浅色玻璃 19% 透明白 r641 同坑）：手机独有清单 consent 确认 / RescanNotice 重扫 / CacheOnlyNotice 重扫预览（CollectionPages.kt）+ 执行完成卡 consent 确认（NasSyncScreen.kt）+ 隔离区「只重试失败项」（QuarantineScreen.kt）。`NasSyncScreen.SecondaryActionButton` 是 r650 显式保留的例外（自定义描边色 + NasActionStyleTest 覆盖），未动。② **Checkbox/Divider/Slider 审查结论=不用动**：M3 Checkbox 未选中框取浅色主题 `onSurfaceVariant=0xFF4A4A4A`（白玻璃上可见）；`GlassDivider` alpha 0.20/0.26+两端淡出是有意弱化；`StyledSlider` 调用点全传显式色。③ **文案检查（优先级 4）出候选清单待拍板**（见 0.0j，未单方面改任何用户 shaped 文案）。
 - **⏸ DeckItem 泛化（优先级 1）本轮不动工**——HANDOFF 0.0g⑤ 自己写明「要专门一轮 + **真机逐项验**」，而真机息屏断连、模拟器 AVD boot 卡死，前提不满足；CardStack.kt 3478 行 ImageFile 深织（Genie/EXIF/视频解码全走 .uri），无装机实测动它违反准确性优先。**施工方案已定稿**（0.0j ③），真机回来即可照单执行。
 - **仍需知悉**：模拟器 r653 收工时 boot 卡死 offline（详见 0.0i 段尾注记）；优先级 6 UI 自查的同族排查已关账（本轮 ②）。
 - **⚠️ 模拟器本轮状态（r653 收工时）**：486 装机指令发出但 30s 层超时（后台是否完成未知）；之后 AVD 干净重启（stop→start）**boot 卡死 offline 7 分钟+**，已按「连败两次必停」铁律 stop 收工不恋战。下轮要用模拟器：先 `android_list_devices` 看 state，若 offline 超 5 分钟直接重启电脑或 `python tools/lq_emu.py start --wait 180`，**不要反复 stop/start**（r641b 死循环同族）。四项 UI 目视验收**移交真机装 486**（一并提供）。
+
+### 0.0k、本轮（r655，2026-11-20 上午）：质量闸加深（用户「先弄质量闸」）
+
+**测试不进 APK——487 仍是当前交付包，本轮未抬版未出货。**
+
+- **新闸① `ButtonUnificationTest`**（com.tabula.v3.ui.components）：r650「全 App 按钮只许 LqButton」的存量钉死。全库递归扫裸 `Button`/`OutlinedButton`/`TextButton`（剥块注释+行注释+import），对 ALLOWLIST **43 处存量逐文件逐类型计数控**——**只许减不许增**：新增一枚直接红（提示写进 ALLOWLIST 要有书面理由）；存量迁到 LqButton 后计数不同步也红（保持闸精确）。r601 LqTopBarConsistencyTest 同款先例。
+- **新闸② `GlassContrastGuardrailTest`**：浅色玻璃「白上白」三连踩（r614⑧/r640/r641）+ r653 描边加强的**实色值钉死**——GlassControls `0xFFE9E9EB`+边框 55%、ModeToggle `0xFF6C6C70`、LqButton 实色 `0xFF7C8698`/夜白 45%、NasActionStyle 显式 borderColor。下一手「好心重构」改回白/半透明时闸红，附事故坐标。
+- **补口 `NasDuplicateSort.SIZE`**（NasDuplicateBatchPlanTest）：单份最大降序 + 同大按 wastedBytes 决胜负，此前只有 WASTED/MEMBERS 有测。
+- **GATE（r655）**：`testDebugUnitTest` **1297 通过 / 0 失败 / 8 skipped**（197 文件，+4）+ detekt 0 + lintDebug 0 Error。
+- **顺带发现的坑（记录）**：python heredoc 传给 git-bash 会吃反斜杠转义（`[^"\\]` 变 `[^"\]`）——长脚本写进文件再 `python -I` 执行；控制台 GBK 花屏——脚本内 `sys.stdout.reconfigure(encoding='utf-8')`。
 
 ### 0.0j、本轮（r654，2026-11-20 上午）：按钮统一收尾 + 文案候选 + DeckItem 施工方案
 

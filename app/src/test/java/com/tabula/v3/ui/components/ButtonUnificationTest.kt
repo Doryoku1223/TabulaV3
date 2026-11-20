@@ -1,0 +1,119 @@
+package com.tabula.v3.ui.components
+
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * r654 护栏（用户六项指令⑥「自查 UI 不统一处统一」的钉子）：全 App 的按钮只许走
+ * [LqButton] 三档（r650 立规），裸 Material 按钮**存量钉死、只许减不许增**。
+ *
+ * 背景：r650 迁移只清了设置相关页，实际全库还剩 43 处裸 `Button` / `OutlinedButton` /
+ * `TextButton`（弹窗、查看器、批量完成页等）。r654 又发现 5 处漏网 OutlinedButton
+ * 的默认描边在浅色玻璃上=19% 透明白（r641 同坑）——这条测试就是防「下一手 agent
+ * 再写一枚裸按钮」的闸：任何新文件、任何旧文件里新增一枚，数量对不上就红。
+ *
+ * 存量豁免要**减**很容易（把某处迁到 LqButton 后，把 ALLOWLIST 里对应计数 -1；
+ * 减到 0 就把文件从表里删掉）。要**加**必须有书面理由（注释写清为什么不能用 LqButton）。
+ */
+class ButtonUnificationTest {
+
+    /** 允许的裸按钮存量：文件名 → (按钮类型 → 数量)。与 2026-11-20 r654 全库扫描一致。 */
+    private val allowlist: Map<String, Map<String, Int>> = mapOf(
+        // —— 裸 Button（15）——
+        "NasDeckScreen.kt" to mapOf("Button" to 1),               // 牌堆清空态「完成」
+        "MainActivity.kt" to mapOf("Button" to 1, "TextButton" to 2),
+        "AlbumCleanupScopePage.kt" to mapOf("Button" to 1),
+        "BatchCompletionScreen.kt" to mapOf("Button" to 2),
+        "LqConfirmDialog.kt" to mapOf("Button" to 2),             // 弹窗确认/取消（主次两枚）
+        "OnboardingDialog.kt" to mapOf("Button" to 1),
+        "DeckScreenStates.kt" to mapOf("Button" to 1),
+        "DisclaimerScreen.kt" to mapOf("Button" to 2),
+        "OnboardingScreen.kt" to mapOf("Button" to 1, "TextButton" to 1),
+        "PersonalizationScreen.kt" to mapOf("Button" to 1, "TextButton" to 1),
+        "RecycleBinScreen.kt" to mapOf("Button" to 1),
+        "StatisticsScreen.kt" to mapOf("Button" to 1),
+        // —— 裸 OutlinedButton（1，r650 显式保留的例外）——
+        "NasSyncScreen.kt" to mapOf(
+            "OutlinedButton" to 1,   // SecondaryActionButton：自定义描边色 + NasActionStyleTest 覆盖
+            "TextButton" to 3        // TextAction ×2 + 熔断详情里的行内动作
+        ),
+        // —— 裸 TextButton（27，多为行内轻动作链接）——
+        "CollectionPages.kt" to mapOf("TextButton" to 2),
+        "CollectionScreen.kt" to mapOf("TextButton" to 1),
+        "NasDuplicateGroupsScreen.kt" to mapOf("TextButton" to 3),  // 校验内容/保留一份/整组都不要
+        "QuarantineScreen.kt" to mapOf("TextButton" to 2),
+        "SwipeableViewerOverlay.kt" to mapOf("TextButton" to 3),
+        "ViewerOverlay.kt" to mapOf("TextButton" to 1),
+        "AlbumViewScreen.kt" to mapOf("TextButton" to 1),
+        "DeckGalleryGrid.kt" to mapOf("TextButton" to 4),
+        "DuplicateListScreen.kt" to mapOf("TextButton" to 2),
+        "OtherAlbumsScreen.kt" to mapOf("TextButton" to 1)
+    )
+
+    private val buttonRegex = Regex("""\b(Button|OutlinedButton|TextButton|ElevatedButton|FilledTonalButton)\s*\(""")
+    private val funDefRegex = Regex("""fun\s+(Button|OutlinedButton|TextButton|ElevatedButton|FilledTonalButton)\s*\(""")
+    private val blockCommentRegex = Regex("""/\*[\s\S]*?\*/""")
+
+    private fun scan(): Map<String, Map<String, Int>> {
+        val root = listOf(File("src/main/java"), File("app/src/main/java")).firstOrNull { it.isDirectory }
+            ?: throw AssertionError("找不到 main 源码目录，测试需在 app 模块目录下运行")
+        val found = mutableMapOf<String, MutableMap<String, Int>>()
+        root.walkTopDown().filter { it.isFile && it.extension == "kt" }.forEach { f ->
+            // 先剥掉块注释（KDoc 里的 `OutlinedButton` 举例不算用例），再逐行扫行注释后的代码。
+            val body = blockCommentRegex.replace(f.readText(), "")
+            body.lines().forEach { raw ->
+                val line = raw.substringBefore("//")
+                if (line.trimStart().startsWith("import ")) return@forEach
+                if (funDefRegex.containsMatchIn(line)) return@forEach
+                buttonRegex.findAll(line).forEach { m ->
+                    found.getOrPut(f.name) { mutableMapOf() }
+                        .merge(m.groupValues[1], 1, Int::plus)
+                }
+            }
+        }
+        return found
+    }
+
+    @Test
+    fun `raw material button counts match the pinned legacy allowlist`() {
+        val found = scan()
+        val allFiles = (found.keys + allowlist.keys).toSortedSet()
+        val problems = mutableListOf<String>()
+        allFiles.forEach { file ->
+            val types = (found[file].orEmpty().keys + allowlist[file].orEmpty().keys).toSortedSet()
+            types.forEach { type ->
+                val actual = found[file]?.get(type) ?: 0
+                val allowed = allowlist[file]?.get(type) ?: 0
+                when {
+                    actual > allowed ->
+                        problems.add("$file 新增裸 $type（现 $actual 处 / 允许 $allowed 处）—— r650 规矩：新按钮必须走 LqButton；确属例外先把理由写进本测试的 ALLOWLIST")
+                    actual < allowed ->
+                        problems.add("$file 的裸 $type 已减到 $actual 处（表里还记 $allowed）—— 迁移完成，请把 ALLOWLIST 计数同步减小，让闸保持精确")
+                }
+            }
+        }
+        assertTrue(
+            "按钮统一护栏触发（r650/r654）:\n" + problems.joinToString("\n"),
+            problems.isEmpty()
+        )
+    }
+
+    @Test
+    fun `lq button remains the only sanctioned component with three tones`() {
+        val lqButton = source("com/tabula/v3/ui/components/LqButton.kt")
+        assertTrue("LqButton 构件本体不得消失", lqButton.contains("fun LqButton("))
+        val tones = source("com/tabula/v3/ui/components/LqButtonTone.kt")
+        listOf("Primary", "Secondary", "Text").forEach { tone ->
+            assertTrue("LqButtonTone 必须保留 $tone 档", tones.contains(tone))
+        }
+    }
+
+    private fun source(path: String): String {
+        val f = listOf(File("src/main/java/$path"), File("app/src/main/java/$path"))
+            .firstOrNull { it.isFile }
+            ?: throw AssertionError("找不到 $path，测试需在 app 模块目录下运行")
+        return f.readText()
+    }
+}

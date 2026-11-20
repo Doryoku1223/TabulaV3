@@ -64,4 +64,17 @@ class NasDuplicateBatchPlanTest {
         val three = group(300L, "/b1", "/b2", "/b3")
         assertEquals(listOf(three, two), NasDuplicateSort.MEMBERS.apply(listOf(two, three)))
     }
+
+    @Test
+    fun `排序 单份最大优先 同大按可释放决胜负`() {
+        // r654 补口：SIZE 分支此前没有测试。主键=单份大小降序，同大时按 wastedBytes 决胜负。
+        val video = group(3000L, "/v1", "/v2")                       // 单份最大，最前
+        val tieBigWasted = group(500L, "/t1", "/t2", "/t3", "/t4")   // 与 tieSmallWasted 单份同大
+        val tieSmallWasted = group(500L, "/s1", "/s2")
+        val small = group(100L, "/a1", "/a2")
+        assertEquals(
+            listOf(video, tieBigWasted, tieSmallWasted, small),
+            NasDuplicateSort.SIZE.apply(listOf(small, tieSmallWasted, video, tieBigWasted))
+        )
+    }
 }
