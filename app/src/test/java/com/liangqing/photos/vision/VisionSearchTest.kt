@@ -79,6 +79,16 @@ class VisionSearchTest {
 
     // ---- ③ 维护口径 ----
 
+    // r675：标签要按 | 边界命中 —— 以前 car 会连带命中 cardboard。
+    @Test
+    fun tokenMatchRequiresLabelBoundary() = runBlocking {
+        val repo = VisionIndexRepository.forTest(ApplicationProvider.getApplicationContext())
+        repo.save("bound-1", listOf("zzcardboard"), 1L)
+        repo.save("bound-2", listOf("zzcar", "road"), 1L)
+
+        assertEquals(setOf("bound-2"), repo.keysMatching(listOf("zzcar")))
+    }
+
     @Test
     fun pendingCountsSizeChangeAsPending() {
         val photo = image(1, "IMG_1.jpg")

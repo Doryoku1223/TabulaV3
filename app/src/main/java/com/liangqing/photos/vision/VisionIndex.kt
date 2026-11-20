@@ -44,7 +44,7 @@ interface VisionLabelDao {
     suspend fun count(): Int
 
     /** 单个标签词命中（调用方把中文展开成多个英文候选词，逐个查）。 */
-    @Query("SELECT key FROM vision_label WHERE labels LIKE '%' || :token || '%'")
+    @Query("SELECT key FROM vision_label WHERE ('|' || labels || '|') LIKE '%|' || :token || '|%' ESCAPE '!' LIMIT 2000")
     suspend fun keysWithToken(token: String): List<String>
 
     @Query("SELECT labels FROM vision_label WHERE key = :key")
@@ -112,7 +112,12 @@ class VisionIndexRepository private constructor(private val dao: VisionLabelDao)
         if (tokens.isEmpty()) return emptySet()
         val hits = HashSet<String>()
         tokens.forEach { token ->
-            if (token.isNotBlank()) hits += dao.keysWithToken(token.lowercase())
+            if (token.isNotBlank()) {
+                // r675：按 | 边界命中（以前 car 会命中 cardboard），并转义 LIKE 通配符。
+                val escaped = token.lowercase()
+                    .replace("!", "!!").replace("%", "!%").replace("_", "!_")
+                hits += dao.keysWithToken(escaped)
+            }
         }
         return hits
     }

@@ -1,6 +1,7 @@
 package com.liangqing.photos.ui
 
 import java.io.File
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -192,6 +193,69 @@ class NasDeckAlignmentTest {
         assertTrue(
             "r673：选择态顶栏与四清单一致（已选 N 组 / 全选）",
             page.contains("\"已选 ") && page.contains("取消全选")
+        )
+    }
+
+    @Test
+    fun `r675 nas only maintenance is automatic`() {
+        val vm = source("com/liangqing/photos/app/NasSyncViewModel.kt")
+        val page = source("com/liangqing/photos/ui/CollectionPages.kt")
+        assertTrue(
+            "r675：进页自动补扫（15 分钟 + 仅 Wi-Fi）",
+            vm.contains("fun autoScanForBacklogIfNeeded(): Boolean") &&
+                vm.contains("shouldAutoScan(15, lastScanAtMillis")
+        )
+        assertTrue(
+            "r675：扫描收尾后自动核对失效条目",
+            page.contains("autoScanStarted = vm.autoScanForBacklogIfNeeded()") &&
+                page.contains("vm.pruneMissingNasEntries()")
+        )
+        assertTrue(
+            "r675：两个按钮换成自动维护状态卡",
+            page.contains("NasAutoMaintenanceNotice(vm, backlog != null)")
+        )
+        assertFalse(
+            "r675：NAS 独有不再使用缓存态的手动重扫入口",
+            page.contains("CacheOnlyNotice(vm, backlog != null)")
+        )
+    }
+
+    @Test
+    fun `r675 video controls clear the recycle action row`() {
+        val sheet = source("com/tabula/v3/ui/components/MediaInfoSheet.kt")
+        val overlay = source("com/tabula/v3/ui/components/SwipeableViewerOverlay.kt")
+        assertTrue(
+            "r675：控制栏浮在画面上并让开底部操作行，画面不再被控制栏高度压小",
+            sheet.contains("controlsBottomInset") &&
+                sheet.contains("padding(bottom = controlsBottomInset)") &&
+                !sheet.contains("maxHeight - controlsHeight")
+        )
+        assertTrue(
+            "r675：操作行高度实测后传进播放器",
+            overlay.contains("bottomActionsHeight = with(density) { it.size.height.toDp() }") &&
+                overlay.contains("controlsBottomInset = videoActionsInset")
+        )
+    }
+
+    @Test
+    fun `r675 search exposes source filter and safer matching`() {
+        val screen = source("com/tabula/v3/ui/screens/PhotoSearchScreen.kt")
+        assertTrue(
+            "r675：搜索结果底部接共享筛选胶囊，含图片文字/场景两类",
+            screen.contains("FilterDock(") &&
+                screen.contains("SearchSource.TEXT") && screen.contains("SearchSource.SCENE")
+        )
+        assertTrue(
+            "r675：查询归一化 + 纯 ASCII 单字符不搜",
+            screen.contains("normalizeSearchQuery(") && screen.contains("searchQueryLongEnough(")
+        )
+        assertTrue(
+            "r675：OCR LIKE 通配符转义（ESCAPE）",
+            source("com/liangqing/photos/ocr/OcrIndex.kt").contains("ESCAPE")
+        )
+        assertTrue(
+            "r675：场景标签按 | 边界命中",
+            source("com/liangqing/photos/vision/VisionIndex.kt").contains("('|' || labels || '|')")
         )
     }
 

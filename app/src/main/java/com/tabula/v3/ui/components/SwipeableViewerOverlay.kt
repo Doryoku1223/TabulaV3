@@ -77,6 +77,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -216,6 +217,8 @@ fun SwipeableViewerOverlay(
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     val imageLoader = CoilSetup.getImageLoader(context)
+    // r675：底部操作行（回收站「恢复 / 删除」）的实测高度；视频控制栏按它上移让位。
+    var bottomActionsHeight by remember { mutableStateOf(0.dp) }
 
     val images = viewerState.images
     val remoteItems = viewerState.remoteItems
@@ -717,7 +720,8 @@ fun SwipeableViewerOverlay(
                     onToggleInfo = { infoExpanded = !infoExpanded },
                     onRequestFullscreen = { fullscreen = !fullscreen },
                     controlsReady = readyForDismiss && !isExiting,
-                    sheetHeight = if (infoExpanded) ViewerInfoSheetHeight else 0.dp
+                    sheetHeight = if (infoExpanded) ViewerInfoSheetHeight else 0.dp,
+                    videoActionsInset = bottomActionsHeight
                 )
             } else if (pageRemote != null) {
                 RemoteViewerPage(
@@ -734,6 +738,7 @@ fun SwipeableViewerOverlay(
                     onRequestFullscreen = { fullscreen = !fullscreen },
                     controlsReady = readyForDismiss && !isExiting,
                     sheetHeight = if (infoExpanded) ViewerInfoSheetHeight else 0.dp,
+                    videoActionsInset = bottomActionsHeight,
                     onDismiss = { exitViewer() }
                 )
             }
@@ -872,7 +877,10 @@ fun SwipeableViewerOverlay(
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 16.dp),
+                    .padding(horizontal = 16.dp, vertical = 16.dp)
+                    .onGloballyPositioned {
+                        bottomActionsHeight = with(density) { it.size.height.toDp() }
+                    },
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 if (actions != null && currentImage != null) {
@@ -1040,7 +1048,9 @@ private fun SwipeableImagePage(
     /** 入场动画是否结束；结束前不渲染视频控制栏，避免它先浮在还没铺满的画面上。 */
     controlsReady: Boolean = true,
     /** 详情抽屉高度；>0 时视频块上移，抽屉不遮视频。 */
-    sheetHeight: androidx.compose.ui.unit.Dp = 0.dp
+    sheetHeight: androidx.compose.ui.unit.Dp = 0.dp,
+    /** r675：底部操作行高度；视频控制栏浮在画面底部并上移让开它。 */
+    videoActionsInset: androidx.compose.ui.unit.Dp = 0.dp
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -1414,7 +1424,8 @@ private fun SwipeableImagePage(
                         },
                         autoHideMillis = 3000L,
                         showControls = controlsReady,
-                        bottomInset = if (infoExpanded) sheetHeight else 0.dp
+                        bottomInset = if (infoExpanded) sheetHeight else 0.dp,
+                        controlsBottomInset = videoActionsInset
                     )
                     androidx.compose.material3.TextButton(
                         onClick = { onDismiss() },
@@ -1542,16 +1553,18 @@ internal fun RemoteViewerEntry.isViewerVideo(): Boolean =
 @Composable
 private fun RemoteViewerPage(
     entry: RemoteViewerEntry,
-    onZoomChanged: (Float) -> Unit = {},
-    /** 加载出真实宽高比后回调（位图首帧 / Coil 成功 / 视频 prepare），Overlay 用它撑开 Pager 页面。 */
-    onAspectResolved: (Float) -> Unit = {},
     info: MediaInfo?,
     infoExpanded: Boolean,
     onToggleInfo: () -> Unit,
     onRequestFullscreen: () -> Unit,
     controlsReady: Boolean,
     sheetHeight: androidx.compose.ui.unit.Dp,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onZoomChanged: (Float) -> Unit = {},
+    /** 加载出真实宽高比后回调（位图首帧 / Coil 成功 / 视频 prepare），Overlay 用它撑开 Pager 页面。 */
+    onAspectResolved: (Float) -> Unit = {},
+    /** r675：底部操作行高度；视频控制栏上移让开它。 */
+    videoActionsInset: androidx.compose.ui.unit.Dp = 0.dp
 ) {
     val scope = rememberCoroutineScope()
     val isVideo = entry.isViewerVideo()
@@ -1659,6 +1672,7 @@ private fun RemoteViewerPage(
                     autoHideMillis = 3000L,
                     showControls = controlsReady,
                     bottomInset = if (infoExpanded) sheetHeight else 0.dp,
+                    controlsBottomInset = videoActionsInset,
                     onAspectRatio = { ratio -> if (!aspectReported) { aspectReported = true; onAspectResolved(ratio) } }
                 )
                 androidx.compose.material3.TextButton(

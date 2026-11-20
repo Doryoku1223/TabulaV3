@@ -383,6 +383,12 @@ fun VideoPlayerSurface(
      */
     bottomInset: androidx.compose.ui.unit.Dp = 0.dp,
     /**
+     * r675（用户拍板「不缩小视频画面，把进度条上移落到画面上，播放时自动消失、点击才出现」）：
+     * 控制栏改为浮在画面底部；这个值 = 屏幕底部操作行的高度，控制栏再往上让开它，
+     * 进度条不会被「恢复 / 删除」遮住，画面尺寸不变。
+     */
+    controlsBottomInset: androidx.compose.ui.unit.Dp = 0.dp,
+    /**
      * 播放器拿到真实视频宽高比后回调（onPrepared 时）。查看器的 Pager 页面按它撑开，
      * 否则视频被塞进默认的 1:1 方形页面里，观感比旧的全屏 Dialog 小一圈。
      */
@@ -437,15 +443,10 @@ fun VideoPlayerSurface(
         }
     }
 
-    // 画面与控制栏是**同一块**，整块在可用区域里居中，进度条紧贴画面下方。
-    //
-    // 高度必须自己算：内层 Column 的高度是无界的，里面再写 `weight(fill = false)` 会算成 0，
-    // 结果整块只剩控制栏居中 —— 看起来就是"画面跑最顶、进度条跑最底"（实测踩过）。
-    //
-    // 宽高都要按比例精确算出，不能用 fillMaxWidth + 高度裁剪：详情抽屉把可用高度压小后，
-    // VideoView 会在比自己比例更宽的 View 里按自身尺寸重排，surface 默认锚在左上 ——
-    // 用户报的"画面变小跑到左上角"就是这个。View 与视频比例完全一致时没有这个问题。
-    val controlsHeight = 56.dp
+    // r675（用户拍板）：画面吃满可用高度，控制栏**浮在画面底部**并再按 controlsBottomInset
+    // 上移，让开查看器底部的「恢复 / 删除」操作行 —— 视频不缩小，进度条也不再被遮。
+    // 高度仍然自己算：内层无界高度会算成 0（旧版实测踩过），且 View 必须与视频同比例，
+    // 否则详情抽屉压小可用高度后画面会跑左上角。
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
@@ -453,7 +454,7 @@ fun VideoPlayerSurface(
             .padding(bottom = bottomInset),
         contentAlignment = Alignment.Center
     ) {
-        val availableHeight = maxHeight - controlsHeight
+        val availableHeight = maxHeight
         val videoAspect = if (videoAspectRatio > 0f) videoAspectRatio else 16f / 9f
         var videoWidth = maxWidth
         var videoHeight = maxWidth / videoAspect
@@ -461,14 +462,10 @@ fun VideoPlayerSurface(
             videoHeight = availableHeight
             videoWidth = availableHeight * videoAspect
         }
-        Column(
-            Modifier.width(videoWidth),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
+        Box(Modifier.width(videoWidth).height(videoHeight)) {
             Box(
                 Modifier
-                    .width(videoWidth)
-                    .height(videoHeight)
+                    .fillMaxSize()
                     .pointerInput(Unit) {
                         detectTapGestures { controlsVisible = !controlsVisible }
                     },
@@ -533,82 +530,78 @@ fun VideoPlayerSurface(
                 }
             }
 
-                // 控制栏：紧贴在画面下方，与画面同属一块、同宽，不覆盖画面内容。
-                Box(
+            // 控制栏：浮在画面底部，播放中 3 秒淡出，点画面再出现。
+            androidx.compose.animation.AnimatedVisibility(
+                visible = controlsVisible && showControls,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = controlsBottomInset),
+                enter = fadeIn(tween(150)) + slideInVertically(tween(150)) { it },
+                exit = fadeOut(tween(200)) + slideOutVertically(tween(200)) { it }
+            ) {
+                Column(
                     Modifier
-                        .width(videoWidth)
-                        .height(56.dp)
-                        .background(Color.Black)
+                        .fillMaxWidth()
+                        .background(
+                            Brush.verticalGradient(listOf(Color(0xFF101113), Color(0xFF0B0C0E)))
+                        )
+                        .padding(start = 14.dp, end = 10.dp, top = 4.dp, bottom = 8.dp)
                 ) {
-                    androidx.compose.animation.AnimatedVisibility(
-                        visible = controlsVisible && showControls,
-                        enter = fadeIn(tween(150)) + slideInVertically(tween(150)) { it },
-                        exit = fadeOut(tween(200)) + slideOutVertically(tween(200)) { it }
-                    ) {
-                        Column(
-                            Modifier
-                                .fillMaxWidth()
-                                .background(
-                                    Brush.verticalGradient(listOf(Color(0xFF101113), Color(0xFF0B0C0E)))
-                                )
-                                .padding(start = 14.dp, end = 10.dp, top = 4.dp, bottom = 8.dp)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButtonBox(
+                            onClick = {
+                                if (playing) videoView?.pause() else videoView?.start()
+                                playing = !playing
+                                controlsVisible = true
+                            }
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                IconButtonBox(
-                                    onClick = {
-                                        if (playing) videoView?.pause() else videoView?.start()
-                                        playing = !playing
-                                        controlsVisible = true
-                                    }
-                                ) {
-                                    Icon(
-                                        if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                                        contentDescription = if (playing) "暂停" else "播放",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(19.dp)
-                                    )
-                                }
-                                Text(
-                                    MediaInfoBuilders.formatDuration(positionMs) ?: "00:00",
-                                    color = Color.White.copy(alpha = 0.75f),
-                                    fontSize = LqFont.Micro,
-                                    modifier = Modifier.padding(horizontal = 8.dp)
+                            Icon(
+                                if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                contentDescription = if (playing) "暂停" else "播放",
+                                tint = Color.White,
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
+                        Text(
+                            MediaInfoBuilders.formatDuration(positionMs) ?: "00:00",
+                            color = Color.White.copy(alpha = 0.75f),
+                            fontSize = LqFont.Micro,
+                            modifier = Modifier.padding(horizontal = 8.dp)
+                        )
+                        VideoProgressBar(
+                            positionMs = positionMs,
+                            durationMs = durationMs,
+                            bufferedMs = bufferedMs,
+                            modifier = Modifier.weight(1f),
+                            onSeek = { fraction ->
+                                val target = (durationMs * fraction).toLong().coerceAtLeast(0L)
+                                videoView?.seekTo(target.toInt())
+                                positionMs = target
+                                controlsVisible = true
+                            }
+                        )
+                        Text(
+                            MediaInfoBuilders.formatDuration(durationMs) ?: "00:00",
+                            color = Color.White.copy(alpha = 0.75f),
+                            fontSize = LqFont.Micro,
+                            modifier = Modifier.padding(horizontal = 8.dp)
+                        )
+                        trailing?.invoke()
+                        if (onRequestFullscreen != null) {
+                            IconButtonBox(onClick = onRequestFullscreen) {
+                                Icon(
+                                    Icons.Filled.Fullscreen,
+                                    contentDescription = "全屏",
+                                    tint = Color.White.copy(alpha = 0.85f),
+                                    modifier = Modifier.size(18.dp)
                                 )
-                                VideoProgressBar(
-                                    positionMs = positionMs,
-                                    durationMs = durationMs,
-                                    bufferedMs = bufferedMs,
-                                    modifier = Modifier.weight(1f),
-                                    onSeek = { fraction ->
-                                        val target = (durationMs * fraction).toLong().coerceAtLeast(0L)
-                                        videoView?.seekTo(target.toInt())
-                                        positionMs = target
-                                        controlsVisible = true
-                                    }
-                                )
-                                Text(
-                                    MediaInfoBuilders.formatDuration(durationMs) ?: "00:00",
-                                    color = Color.White.copy(alpha = 0.75f),
-                                    fontSize = LqFont.Micro,
-                                    modifier = Modifier.padding(horizontal = 8.dp)
-                                )
-                                trailing?.invoke()
-                                if (onRequestFullscreen != null) {
-                                    IconButtonBox(onClick = onRequestFullscreen) {
-                                        Icon(
-                                            Icons.Filled.Fullscreen,
-                                            contentDescription = "全屏",
-                                            tint = Color.White.copy(alpha = 0.85f),
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                }
                             }
                         }
                     }
                 }
             }
         }
+    }
 }
 
 @Composable

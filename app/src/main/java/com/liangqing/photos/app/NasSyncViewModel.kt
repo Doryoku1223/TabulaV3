@@ -873,6 +873,8 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
      * 增量扫描不显示出来的话，用户没法判断这次到底是真扫了还是抄了上次。
      */
     var lastScanDirs: Pair<Int, Int>? by mutableStateOf(null)
+    /** r675：最近一次成功扫描时刻。UI 显示「盘点于…」；NAS 独有页的 15 分钟节流也读它。 */
+    var lastScanAtMillis: Long by mutableStateOf(preferences.lastScanAtMillis)
         private set
 
     /** 本轮被 mtime 剪掉的目录名单，与 [lastScanDirs] 的计数成对。 */
@@ -1086,6 +1088,20 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
     var autoScanIntervalMinutes: Int by mutableStateOf(preferences.autoScanIntervalMinutes)
         private set
 
+    /**
+     * r675（用户拍板 15 分钟 + 仅 Wi-Fi）：NAS 独有页进页时的自动扫描。
+     * 与冷启动入口的全局间隔设置解耦 —— 这页的「重新扫描并预览」按钮已删除，
+     * 由这里静默补扫；失败不抛，下一次进页或下拉刷新会重试。
+     */
+    fun autoScanForBacklogIfNeeded(): Boolean {
+        val network = NasAutoScanNetwork.current(getApplication())
+        if (!network.hasWifiTransport || network.isMetered) return false
+        if (state is SyncUiState.Scanning) return false
+        if (!shouldAutoScan(15, lastScanAtMillis, System.currentTimeMillis())) return false
+        scanAndPlan(prune = true)
+        return true
+    }
+
     fun updateAutoScanInterval(minutes: Int) {
         preferences.autoScanIntervalMinutes = minutes
         autoScanIntervalMinutes = minutes
@@ -1180,6 +1196,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                 // 扫描正常收尾（拿到完整清单）才记时刻 —— 节流只认成功的扫描，
                 // 失败的（熔断/断连）下一次冷启动还要重试。
                 preferences.lastScanAtMillis = System.currentTimeMillis()
+                lastScanAtMillis = preferences.lastScanAtMillis
                 // 写缓存失败不该影响本次扫描结果，吞掉即可。
                 runCatching {
                     cache.save(cacheScopeKey(), proposal.backlog)

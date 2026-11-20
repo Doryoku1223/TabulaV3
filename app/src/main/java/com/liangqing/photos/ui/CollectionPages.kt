@@ -133,6 +133,24 @@ fun NasOnlyCollectionScreen(
         vm.consumeActionOutcome()
     }
 
+    // r675（用户拍板）：进页自动补扫（15 分钟 + 仅 Wi-Fi），扫完自动核对失效条目。
+    // 仅在本页发起的那一轮扫描收尾后才自动核对 —— 不把别处（冷启动/下拉）的扫描
+    // 当成触发条件，避免每次进页都跑一遍逐目录 PROPFIND。
+    var autoScanStarted by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (backlog != null && vm.showingCachedBacklog) {
+            autoScanStarted = vm.autoScanForBacklogIfNeeded()
+        }
+    }
+    LaunchedEffect(vm.state, autoScanStarted) {
+        if (autoScanStarted && vm.state !is SyncUiState.Scanning) {
+            autoScanStarted = false
+            if (backlog?.nasOnly?.isNotEmpty() == true && !vm.pruneProgress.running) {
+                vm.pruneMissingNasEntries()
+            }
+        }
+    }
+
     val byId = remember(items) { items.associateBy { it.identity.key } }
     val viewerItems = remember(viewingOrder, byId, items) {
         if (viewingOrder.isEmpty()) items else viewingOrder.mapNotNull { byId[it] }
@@ -234,9 +252,9 @@ fun NasOnlyCollectionScreen(
             viewing = byId[id]; viewingRect = rect; viewingOrder = order
         },
         notice = {
-            RescanNotice(vm, backlog == null)
-            // r486：缓存态必须说出来 —— 否则隔离按下去只得到一句"没有本轮扫描结论"。
-            CacheOnlyNotice(vm, backlog != null)
+            // r675（用户拍板）：扫描与预览、失效条目核对全部改为后台自动，
+            // 详情区只剩一张状态卡；重试只在失败时以文字链露出。
+            NasAutoMaintenanceNotice(vm, backlog != null)
             // r486：熔断时必须说明「为什么现在不能隔离」—— 以前一个字都不写，按钮按下去像坏了。
             if (blockedNotice != null) {
                 Text(
@@ -263,26 +281,7 @@ fun NasOnlyCollectionScreen(
                     )
                 }
             }
-            // r487：清单里可能残留「NAS 上已不存在」的幽灵条目（文件已进隔离区，目录快照
-            // 因 mtime 剪枝没重列）⇒ 缩略图 404 显示灰格、隔离 MOVE 也 404 失败。
-            // 给一个就地核对与清理的出口。只挂本页：手机独有为本地 MediaStore 行、
-            // 大小不同要求双端都在、隔离区列的是 NAS 上真实存在的文件，三类都不会有远端 404 幽灵。
-            if (backlog?.nasOnly?.isNotEmpty() == true) {
-                Text(
-                    if (vm.pruneProgress.running)
-                        "正在核对失效条目 ${vm.pruneProgress.done}/${vm.pruneProgress.total}…"
-                    else "清理失效条目（核对 NAS，只更新本地清单）",
-                    color = if (vm.pruneProgress.running) LqColor.secondaryText() else LqColor.AccentBlue,
-                    fontSize = LqFont.Caption,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = PageInsets.CONTENT_HORIZONTAL, vertical = 4.dp)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null
-                        ) { if (!vm.pruneProgress.running) vm.pruneMissingNasEntries() }
-                )
-            }
+            // r675：失效条目核对并入自动维护状态卡（NasAutoMaintenanceNotice），这里不再单列入口。
         },
         actions = { selected ->
             // 外壳（渐变底 + SpaceEvenly）由 CollectionScreen 的 BatchActionBar 统一提供，
@@ -925,6 +924,85 @@ internal fun CacheOnlyNotice(vm: NasSyncViewModel, hasBacklog: Boolean) {
             fillWidth = true,
             modifier = Modifier.padding(top = 6.dp)
         )
+    }
+}
+
+/**
+ * r675（用户拍板「两个按键都弄成后台自动运行的项目」）：NAS 独有的自动维护状态卡。
+ *
+ * 扫描与预览（15 分钟一次、仅 Wi-Fi）、失效条目核对（扫描后自动串行）都不再有按钮；
+ * 这里只报告状态。失败保留一行「点此重试」，避免网络恢复后没有出口。
+ */
+@Composable
+internal fun NasAutoMaintenanceNotice(vm: NasSyncViewModel, hasBacklog: Boolean) {
+    val scanning = vm.state is SyncUiState.Scanning
+    val failed = vm.state is SyncUiState.Failed
+    val prune = vm.pruneProgress
+    val scanStatus = when {
+        scanning -> "正在扫描 NAS 与手机…"
+        failed -> "上次扫描失败"
+        vm.lastScanAtMillis > 0 -> "已完成 · 盘点于 " + java.text.SimpleDateFormat(
+            "MM-dd HH:mm",
+            java.util.Locale.getDefault()
+        ).format(java.util.Date(vm.lastScanAtMillis))
+        else -> "尚未扫描"
+    }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = PageInsets.CONTENT_HORIZONTAL, vertical = 4.dp)
+    ) {
+        Text(
+            "自动维护 · 15 分钟一次，仅 Wi-Fi",
+            fontSize = LqFont.Caption,
+            color = LqColor.secondaryText()
+        )
+        Row(
+            Modifier.fillMaxWidth().padding(top = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("•", color = if (scanning) LqColor.AccentBlue else LqColor.secondaryText(), fontSize = LqFont.Caption)
+            Text("扫描与预览", fontSize = LqFont.Caption, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.padding(start = 6.dp))
+            Box(Modifier.weight(1f))
+            Text(
+                scanStatus,
+                fontSize = LqFont.Micro,
+                color = when {
+                    scanning -> LqColor.AccentBlue
+                    failed -> Color(0xFFFF9500)
+                    else -> LqColor.secondaryText()
+                }
+            )
+        }
+        if (failed) {
+            Text(
+                "点此重试",
+                color = LqColor.AccentBlue,
+                fontSize = LqFont.Micro,
+                modifier = Modifier
+                    .padding(start = 12.dp, top = 2.dp, bottom = 2.dp)
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                        vm.scanAndPlan()
+                    }
+            )
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(top = 2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("•", color = if (prune.running) LqColor.AccentBlue else LqColor.secondaryText(), fontSize = LqFont.Caption)
+            Text("失效条目核对", fontSize = LqFont.Caption, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.padding(start = 6.dp))
+            Box(Modifier.weight(1f))
+            Text(
+                when {
+                    prune.running -> "正在核对 ${prune.done}/${prune.total} 个目录…"
+                    hasBacklog -> "随扫描自动核对"
+                    else -> "待清单生成"
+                },
+                fontSize = LqFont.Micro,
+                color = if (prune.running) LqColor.AccentBlue else LqColor.secondaryText()
+            )
+        }
     }
 }
 

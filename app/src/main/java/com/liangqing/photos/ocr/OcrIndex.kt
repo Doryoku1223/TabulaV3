@@ -46,7 +46,7 @@ interface OcrTextDao {
      * 搜索：SQL 侧先过滤，只把命中的 key 捞回来。
      * 不把整张表读进内存——截图几千张、每张几百字，全量 map 没必要。
      */
-    @Query("SELECT key FROM ocr_text WHERE text LIKE '%' || :query || '%'")
+    @Query("SELECT key FROM ocr_text WHERE text LIKE '%' || :query || '%' ESCAPE '!' LIMIT 2000")
     suspend fun keysMatching(query: String): List<String>
 
     @Query("SELECT text FROM ocr_text WHERE key = :key")
@@ -101,7 +101,9 @@ class OcrIndexRepository private constructor(private val dao: OcrTextDao) {
     suspend fun keysMatching(query: String): Set<String> {
         val q = query.trim()
         if (q.isEmpty()) return emptySet()
-        return dao.keysMatching(q).toHashSet()
+        // r675：转义 LIKE 通配符 —— 以前搜「%」会把整库都捞回来。ESCAPE 用 '!'（SQLite 要求单字符）。
+        val escaped = q.replace("!", "!!").replace("%", "!%").replace("_", "!_")
+        return dao.keysMatching(escaped).toHashSet()
     }
 
     suspend fun textOf(key: String): String? = dao.textOf(key)

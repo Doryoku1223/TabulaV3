@@ -1,11 +1,21 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r674 快照 · 2026-11-20 · **已出货 505**）
+## 🚨 换手第一屏（r675 快照 · 2026-11-20 · **已出货 506**）
 
-- **HEAD = r674（`git log -1` 自取）**，已出货 **505 / 0.56.57-liangqing**（真机已装；统计入标题小字、✓ 展开校验结论均目视过，ⓘ 展开本轮被用户切走未再截）。
-- **最新包**：`两清-r674-重复页标题小字-0.56.57.apk`（505，126,535,374 bytes，md5 `67f35c15dd620daded14c0506266877a`）。dex 18 个全量 `PASS (<255)`：最高 **189**（`androidx.compose.material3.TonalPalette`）。
-- **r674 改了什么（见 0.12）**：NAS 重复页统计「N 组 · N 个副本 · 可释放 X」并进标题下小字；「已校验…」不再常显，点顶栏 ✓ 时显示并顺带重跑校验、再点收起；ⓘ 只控制判定口径正文。
-- **GATE（r674）**：`testDebugUnitTest` **1329 / 0 / 0 / 8**（205 文件）+ detekt 0 + lint **0 Error**（2I+38W）+ `BUILD SUCCESSFUL in 6m 45s`（--rerun-tasks）。
+- **HEAD = r675（`git log -1` 自取）**，已出货 **506 / 0.56.58-liangqing**（真机已装；手机当时前台在用别的 App，本轮未做真机目视）。
+- **最新包**：`两清-r675-三处优化-0.56.58.apk`（506，126,568,142 bytes，md5 `eee4f3aef142a00e6d2b13ecce599118`）。dex 18 个全量 `PASS (<255)`：最高 **189**（`androidx.compose.material3.TonalPalette`）。
+- **r675 改了什么（见 0.13）**：
+  ① **NAS 独有详情**：两个手动入口（重新扫描并预览 / 清理失效条目）改成自动维护状态卡 —— 进页在 Wi-Fi 且距上次扫描 ≥15 分钟时静默扫描，扫完自动核对失效条目；失败只在卡里留「点此重试」。
+  ② **回收站竖版视频**：控制栏改为浮在画面底部并上移让开「恢复/删除」操作行（操作行高度实测传入），画面不再被控制栏压小；播放中 3 秒淡出、点画面出现。
+  ③ **搜索结果**：底部接入共享 `FilterDock`（来源 = 全部 / 图片文字 / 场景），查询归一化、ASCII 单字符不搜、LIKE 转义、场景标签按 `|` 边界匹配、结果上限 2000。
+- **GATE（r675）**：`testDebugUnitTest` **1334 / 0 / 0 / 8**（205 文件）+ detekt 0 + lint **0 Error**（2I+38W）+ `BUILD SUCCESSFUL in 5m 31s`（--rerun-tasks）。
+- **诚实边界**：搜索置信度/FTS5/拼音/多词 AND 未做（索引未存置信度，需重建）；本轮三处 UI 均未在真机目视。
+
+### 0.13 r675（2026-11-20）—— NAS 自动维护 / 竖版视频控制栏 / 搜索分类
+- NAS 独有：`NasOnlyCollectionScreen` 进页 `vm.autoScanForBacklogIfNeeded()`（15 分钟 + Wi-Fi 节流，仅缓存态触发）；本页发起的扫描收尾后自动 `pruneMissingNasEntries()`；`NasAutoMaintenanceNotice` 替代 RescanNotice/CacheOnlyNotice/清理文字链，失败可点重试。VM 增 `lastScanAtMillis` 可观察状态。
+- 视频：`VideoPlayerSurface` 增 `controlsBottomInset`；控制栏从「画面下方独立一栏」改为「浮在画面底部 + 上移」；`SwipeableViewerOverlay` 实测底部动作行高度传进 `videoActionsInset`。`VideoLayoutTest` 公式同步为「可用高度不扣控制栏」。
+- 搜索：`PhotoSearchScreen` 增 `sourceFilter`（全部/图片文字/场景）+ `FilterDock` + 真玻璃 backdrop；`normalizeSearchQuery`（NFKC + lowercase）；ASCII 单字符提示；OCR DAO `ESCAPE '!'` + LIMIT 2000；场景 DAO `('|'||labels||'|')` 边界 + LIMIT 2000；仓储层转义 `! % _`。注：SQLite 的 `ESCAPE '\'` 会报「must be a single character」，须用 `!`。
+- 测试：+8（NasDeckAlignmentTest 3 条守卫、VideoLayoutTest 公式、OcrSearchTest 通配符、VisionSearchTest 边界、PhotoSearchScreen 源码守卫）→ 1329 → 1334。
 
 ### 0.12 r674（2026-11-20）—— 统计下移、校验结论按需显示
 - 顶栏常态：返回｜标题「NAS 重复」+ 下一条小字（`statsLine`）｜ⓘ｜✓。
@@ -178,7 +188,7 @@
 
 1. 先 `export MSYS_NO_PATHCONV=1`；改完跑 GATE 前先 `./gradlew --stop`。
 2. GATE：`./gradlew testDebugUnitTest :app:detekt :app:lintDebug > .shots/gate<r>.log 2>&1; echo EXIT=$?`。**全量约 9–10 分钟**，SYNC 默认 30s、上限 ~295s 等不到 —— 要么 `process_type: BACKGROUND`，要么像上面那样写日志再 grep（本轮第一次跑就是 SYNC 超时，Gradle 自己跑完了，日志还在）。
-3. 抬版本：`app/build.gradle.kts` 的 `versionCode` / `versionName`（当前 **505 / 0.56.57-liangqing**）。
+3. 抬版本：`app/build.gradle.kts` 的 `versionCode` / `versionName`（当前 **506 / 0.56.58-liangqing**）。
 4. `./gradlew assembleDebug`（约 1 分钟）→ `python tools/lq_ship.py --name "两清-r<编号>-<中文摘要>-<版本>.apk"`。脚本会 aapt2 读包**硬校验文件名里的版本**（不符直接拒），复制到根目录，18 dex 全量 dexdump 汇总（`PASS (<255)` 是硬红线，255 封顶），再清临时大文件。
 5. 出货行（包名 / bytes / md5 / dex）写进本文档顶部，再 commit。**未 push**（用户没让推）。
 

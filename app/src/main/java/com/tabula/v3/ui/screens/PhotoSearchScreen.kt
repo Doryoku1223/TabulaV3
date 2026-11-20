@@ -49,7 +49,10 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
@@ -62,6 +65,9 @@ import com.liangqing.photos.ocr.OcrIndexRepository
 import com.liangqing.photos.vision.VisionIndexRepository
 import com.liangqing.photos.vision.VisionQueryMap
 import com.tabula.v3.data.model.ImageFile
+import com.tabula.v3.ui.components.FilterDock
+import com.tabula.v3.ui.components.FilterSectionSpec
+import com.tabula.v3.ui.components.liquidglass.recordBackdrop
 import com.tabula.v3.ui.components.SourceRect
 import com.tabula.v3.ui.components.ViewerOverlay
 import com.tabula.v3.ui.components.ViewerState
@@ -111,6 +117,9 @@ fun PhotoSearchScreen(
     var searching by remember { mutableStateOf(false) }
     var indexedCount by remember { mutableIntStateOf(0) }
     var viewer by remember { mutableStateOf<ViewerState?>(null) }
+    // r675（用户拍板）：结果分类用底部筛选胶囊（与相册浏览器同位置/样式/交互）。
+    var sourceFilter by rememberSaveable { mutableStateOf(SearchSource.ALL) }
+    var tooShort by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         indexedCount = withContext(Dispatchers.IO) {
@@ -122,14 +131,25 @@ fun PhotoSearchScreen(
 
     // 防抖 260ms：OCR 查的是全库，每敲一键都查会明显卡输入。
     LaunchedEffect(query, images) {
-        val q = query.trim()
+        // r675：全/半角与大小写归一；纯 ASCII 单字符不搜（噪声太大，只提示）。
+        val q = normalizeSearchQuery(query)
         if (q.isEmpty()) {
             results = emptyList()
             hitKeys = emptySet()
             labelHitKeys = emptySet()
+            tooShort = false
             searching = false
             return@LaunchedEffect
         }
+        if (!searchQueryLongEnough(q)) {
+            results = emptyList()
+            hitKeys = emptySet()
+            labelHitKeys = emptySet()
+            tooShort = true
+            searching = false
+            return@LaunchedEffect
+        }
+        tooShort = false
         searching = true
         delay(260)
         val hits = withContext(Dispatchers.IO) {
@@ -149,20 +169,31 @@ fun PhotoSearchScreen(
         searching = false
     }
 
+    /** r675：按「来源」筛选后的结果（图片文字 / 场景互斥计数，文件名命中只出现在「全部」）。 */
+    val filteredResults = remember(results, hitKeys, labelHitKeys, sourceFilter) {
+        when (sourceFilter) {
+            SearchSource.ALL -> results
+            SearchSource.TEXT -> results.filter { it.key in hitKeys }
+            SearchSource.SCENE -> results.filter { it.key in labelHitKeys && it.key !in hitKeys }
+        }
+    }
     /** 这批结果里有多少张是「照片文字命中」（文件名叫 A、内容也是 A 时只算一次）。 */
-    val textHitCount = remember(results, hitKeys) { results.count { it.key in hitKeys } }
+    val textHitCount = remember(filteredResults, hitKeys) { filteredResults.count { it.key in hitKeys } }
     /** r558：只被场景标签命中、不包含在文字命中里的张数（避免同一张被两个数字各算一次）。 */
-    val labelHitCount = remember(results, hitKeys, labelHitKeys) {
-        results.count { it.key in labelHitKeys && it.key !in hitKeys }
+    val labelHitCount = remember(filteredResults, hitKeys, labelHitKeys) {
+        filteredResults.count { it.key in labelHitKeys && it.key !in hitKeys }
     }
 
     // 分组：按来源相册。**组序也跟着文字命中走** —— 组内首位是文字命中的组排前面，
     // 同档再按组里最新一张倒序（刚搜的词通常落在最近的照片上）。
     // 不这么做的话：Camera 全是文件名命中却因为张数多、时间新排在第一屏，用户翻半天
     // 才看到真正搜到字的那几张。
-    val groups = remember(results, hitKeys, labelHitKeys) {
-        PhotoSearchRanking.groupByAlbum(results, hitKeys, labelHitKeys)
+    val groups = remember(filteredResults, hitKeys, labelHitKeys) {
+        PhotoSearchRanking.groupByAlbum(filteredResults, hitKeys, labelHitKeys)
     }
+    // r675：底部筛选胶囊要真玻璃采样（与相册页同一套），否则只能退回手写玻璃。
+    val dockLayer = rememberGraphicsLayer()
+    var dockCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
 
     Box(modifier = Modifier.fillMaxSize().background(backgroundColor)) {
         Column(
@@ -197,6 +228,12 @@ fun PhotoSearchScreen(
                     secondaryTextColor = secondaryTextColor
                 )
 
+                tooShort -> HintBlock(
+                    title = "再输入一个字或一个字母",
+                    detail = "单个字母或数字的命中太多，先把关键词写完整两个字符以上再搜。",
+                    secondaryTextColor = secondaryTextColor
+                )
+
                 searching -> Box(
                     modifier = Modifier.fillMaxWidth().padding(top = 48.dp),
                     contentAlignment = Alignment.Center
@@ -216,30 +253,56 @@ fun PhotoSearchScreen(
                     secondaryTextColor = secondaryTextColor
                 )
 
+                filteredResults.isEmpty() -> HintBlock(
+                    title = "这份来源下没有结果",
+                    detail = "切到「全部」能看到 ${results.size} 张。",
+                    secondaryTextColor = secondaryTextColor
+                )
+
                 else -> {
                     Text(
                         // r556：把「文字命中」单列出来 —— 不然搜 IMG 看到一万七千张，
                         // 用户根本不知道索引到底认出了几张字。
                         text = when {
                             textHitCount > 0 && labelHitCount > 0 ->
-                                "找到 ${results.size} 张 · 文字 $textHitCount · 场景 $labelHitCount · ${groups.size} 个相册"
+                                "找到 ${filteredResults.size} 张 · 文字 $textHitCount · 场景 $labelHitCount · ${groups.size} 个相册"
                             textHitCount > 0 ->
-                                "找到 ${results.size} 张 · 照片文字命中 $textHitCount 张 · ${groups.size} 个相册"
+                                "找到 ${filteredResults.size} 张 · 照片文字命中 $textHitCount 张 · ${groups.size} 个相册"
                             labelHitCount > 0 ->
-                                "找到 ${results.size} 张 · 场景识别命中 $labelHitCount 张 · ${groups.size} 个相册"
-                            else -> "找到 ${results.size} 张 · 来自 ${groups.size} 个相册"
+                                "找到 ${filteredResults.size} 张 · 场景识别命中 $labelHitCount 张 · ${groups.size} 个相册"
+                            else -> "找到 ${filteredResults.size} 张 · 来自 ${groups.size} 个相册"
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = secondaryTextColor,
                         modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 10.dp)
                     )
+                    // r675：选了来源就把它亮在明处，可一键清掉（与相册浏览器筛选条一致）。
+                    if (sourceFilter != SearchSource.ALL) {
+                        Row(
+                            Modifier.padding(start = 16.dp, bottom = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "只看：${sourceFilter.label}  ✕",
+                                color = accentColor,
+                                fontSize = LqFont.Caption,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(cardColor)
+                                    .clickable { sourceFilter = SearchSource.ALL }
+                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(3),
                         state = rememberLazyGridState(),
-                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
                         horizontalArrangement = Arrangement.spacedBy(2.dp),
                         verticalArrangement = Arrangement.spacedBy(2.dp),
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .recordBackdrop(dockLayer, onCoordinates = { dockCoords = it })
                     ) {
                         groups.forEach { (albumName, items) ->
                             item(
@@ -260,8 +323,8 @@ fun PhotoSearchScreen(
                                         viewer = ViewerState(
                                             image = image,
                                             sourceRect = SourceRect(),
-                                            batch = results,
-                                            index = results.indexOf(image).coerceAtLeast(0)
+                                            batch = filteredResults,
+                                            index = filteredResults.indexOf(image).coerceAtLeast(0)
                                         )
                                     }
                                 )
@@ -270,6 +333,29 @@ fun PhotoSearchScreen(
                     }
                 }
             }
+        }
+
+        // r675（用户拍板「筛选胶囊放到搜索结果底部，参考照片浏览器的位置/样式/交互」）：
+        // 与相册/四清单同一个 FilterDock；来源 = 全部 / 图片文字 / 场景。
+        if (query.trim().isNotEmpty() && results.isNotEmpty()) {
+            FilterDock(
+                activeCount = if (sourceFilter != SearchSource.ALL) 1 else 0,
+                sections = listOf(
+                    FilterSectionSpec(
+                        label = "来源",
+                        optionLabels = SearchSource.entries.map { it.label },
+                        selectedLabel = sourceFilter.label
+                    ) { index -> sourceFilter = SearchSource.entries[index] }
+                ),
+                resultLine = "结果 ${filteredResults.size} 项 · 原共 ${results.size} 项",
+                onReset = { sourceFilter = SearchSource.ALL },
+                backdropLayer = dockLayer,
+                backdropCoordinates = dockCoords,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(bottom = 24.dp)
+            )
         }
 
         viewer?.let { state ->
@@ -451,3 +537,18 @@ private fun JustifiedText(detail: String, color: Color) {
         style = MaterialTheme.typography.bodySmall
     )
 }
+
+/** r675：搜索结果的来源分类（文件名命中只出现在「全部」）。 */
+private enum class SearchSource(val label: String) {
+    ALL("全部"),
+    TEXT("图片文字"),
+    SCENE("场景")
+}
+
+/** r675：全/半角、大小写归一 —— OCR 存的是原文，用户输入常与识别结果只差全半角。 */
+private fun normalizeSearchQuery(raw: String): String =
+    java.text.Normalizer.normalize(raw.trim(), java.text.Normalizer.Form.NFKC).lowercase()
+
+/** 纯 ASCII 单字符噪声太大；中文单字可能就有意义（如「猫」）。 */
+private fun searchQueryLongEnough(q: String): Boolean =
+    q.any { it.code > 0x7F } || q.length >= 2

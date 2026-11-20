@@ -54,6 +54,19 @@ class OcrSearchTest {
 
     // ---- ③ 搜索谓词 ----
 
+    // r675：LIKE 通配符必须转义 —— 搜「%」不再把整库都捞回来，但仍能命中真的含 % 的字。
+    @Test
+    fun searchEscapesLikeWildcards() = runBlocking {
+        val repo = OcrIndexRepository.forTest(ApplicationProvider.getApplicationContext())
+        repo.save("wild-1", "折扣 100% 满减", 100L)
+        repo.save("wild-2", "普通文本", 100L)
+
+        assertEquals(setOf("wild-1"), repo.keysMatching("100%"))
+        val percentHits = repo.keysMatching("%")
+        assertTrue(percentHits.contains("wild-1"))
+        assertFalse(percentHits.contains("wild-2"))
+    }
+
     private fun image(id: Long, name: String, path: String = "DCIM/Screenshots/") = ImageFile(
         id = id,
         uri = Uri.parse("content://media/external/images/media/$id"),
