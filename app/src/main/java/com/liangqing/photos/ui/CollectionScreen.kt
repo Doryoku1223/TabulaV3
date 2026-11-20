@@ -32,6 +32,7 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.FilterAlt
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -675,6 +676,9 @@ fun CollectionScreen(
         // 选择模式下顶栏切换成相册页同款（取消 | 已选 N 项 | 全选）——
         // 此前计数/全选/完成挤在底栏第一行，与相册页（计数在顶栏、底栏只有图标动作）两种形态。
         // r573c：顶栏+搜索行抽顶层（寄存器降压，块内不持状态）
+        // r671（用户：「三个浏览器顶部的详情按钮移到搜索图标左边，用统一样式」）：
+        // 展开态从说明行行尾提到顶栏，状态随页面保存。
+        var headerExpanded by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
         CollectionTopBarArea(
             selectionMode = local.selectionMode,
             selectedCount = local.selected.size,
@@ -699,6 +703,9 @@ fun CollectionScreen(
             searchText = local.searchText,
             onSearchTextChange = { local.searchText = it },
             scrollToTop = { scrollToIndex(0) },
+            detailAvailable = subtitle.isNotBlank(),
+            detailExpanded = headerExpanded,
+            onToggleDetail = { headerExpanded = !headerExpanded },
             textColor = textColor,
             secondaryTextColor = secondaryTextColor
         )
@@ -715,7 +722,8 @@ fun CollectionScreen(
             subtitle = subtitle,
             notice = notice,
             pinnedNotice = pinnedNotice,
-            secondaryTextColor = secondaryTextColor
+            secondaryTextColor = secondaryTextColor,
+            expanded = headerExpanded
         )
 
         // r506（图库优化③用户勾选）：筛选生效时把条件亮在明处——往下翻几百张
@@ -952,9 +960,10 @@ private fun CollapsibleCollectionHeader(
     secondaryTextColor: Color,
     /** r507：常驻操作条（如隔离区「N 项待删除 · 撤销/提交」）——高优先级动作入口，
      *  不许随「详情 ▾」折叠（r506 收纳曾把它藏进折叠区，真机验收抓到）。 */
-    pinnedNotice: (@Composable () -> Unit)? = null
+    pinnedNotice: (@Composable () -> Unit)? = null,
+    /** r671：展开态由顶栏的「ⓘ 详情」控制（入口已从行尾移到搜索图标左边）。 */
+    expanded: Boolean = false
 ) {
-    var headerExpanded by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -962,7 +971,7 @@ private fun CollapsibleCollectionHeader(
         verticalAlignment = Alignment.Bottom
     ) {
         Box(Modifier.weight(1f)) {
-            if (headerExpanded) {
+            if (expanded) {
                 // 展开态用 JustifiedNoteText（r308 精调的逐行拉伸排版）。
                 JustifiedNoteText(
                     text = subtitle,
@@ -983,19 +992,8 @@ private fun CollapsibleCollectionHeader(
                 )
             }
         }
-        Text(
-            if (headerExpanded) "收起 ▴" else "详情 ▾",
-            color = LqColor.AccentBlue,
-            fontSize = LqFont.Caption,
-            modifier = Modifier
-                .padding(start = 10.dp, bottom = 2.dp)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null
-                ) { headerExpanded = !headerExpanded }
-        )
     }
-    if (headerExpanded && notice != null) {
+    if (expanded && notice != null) {
         androidx.compose.foundation.layout.Column {
             notice.invoke()
         }
@@ -1102,6 +1100,10 @@ private fun CollectionTopBarArea(
     searchText: String,
     onSearchTextChange: (String) -> Unit,
     scrollToTop: () -> Unit,
+    /** r671：说明行有内容时才给顶栏「ⓘ 详情」入口。 */
+    detailAvailable: Boolean,
+    detailExpanded: Boolean,
+    onToggleDetail: () -> Unit,
     textColor: Color,
     secondaryTextColor: Color,
     modifier: Modifier = Modifier
@@ -1194,6 +1196,18 @@ if (selectionMode) {
                     fontSize = LqFont.Caption,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        // r671（用户：「这几处只留详情图标，不要详情/收起详情的文字」「大小、风格要和顶栏其他图标一致」）：
+        // 与右侧搜索图标同规格（22dp、textColor、IconButton），位于搜索图标左边。
+        if (detailAvailable) {
+            IconButton(onClick = onToggleDetail) {
+                Icon(
+                    Icons.Rounded.Info,
+                    contentDescription = if (detailExpanded) "收起详情" else "详情",
+                    tint = textColor,
+                    modifier = Modifier.size(22.dp)
                 )
             }
         }
