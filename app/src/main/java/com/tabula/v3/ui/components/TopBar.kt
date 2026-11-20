@@ -105,6 +105,8 @@ fun TopBar(
     // r660：统一牌堆里的 NAS 卡片没有 ImageFile。顶部显示 = 时间时用它（毫秒，与
     // currentImage.dateModified 同一个含义），两种来源共用同一个格式化函数与字号。
     currentTimeMillis: Long? = null,
+    /** r665：回收站按钮上的来源徽标（手机=Smartphone / NAS=Cloud）—— 用户拍板要一眼看出这一下去哪。 */
+    trashBadge: ImageVector? = null,
     displayMode: TopBarDisplayMode = TopBarDisplayMode.INDEX,
     onTrashButtonBoundsChanged: ((Rect) -> Unit)? = null,
     // 图集清理模式参数
@@ -126,6 +128,7 @@ fun TopBar(
         totalCount = totalCount,
         currentImage = currentImage,
         currentTimeMillis = currentTimeMillis,
+        trashBadge = trashBadge,
         displayMode = displayMode,
         onTrashClick = onTrashClick,
         onSettingsClick = onSettingsClick,
@@ -153,6 +156,7 @@ private fun TopBarContent(
     totalCount: Int,
     currentImage: ImageFile?,
     currentTimeMillis: Long?,
+    trashBadge: ImageVector?,
     displayMode: TopBarDisplayMode,
     onTrashClick: () -> Unit,
     onSettingsClick: () -> Unit,
@@ -299,6 +303,7 @@ private fun TopBarContent(
                 },
                 backgroundColor = buttonBgColor,
                 iconColor = buttonIconColor,
+                badge = trashBadge,
                 modifier = if (onTrashButtonBoundsChanged != null) {
                     Modifier.onGloballyPositioned { coordinates ->
                         onTrashButtonBoundsChanged(coordinates.boundsInRoot())
@@ -357,6 +362,8 @@ fun ActionIconButton(
     iconColor: Color,
     modifier: Modifier = Modifier,
     forceNormalStyle: Boolean = false,  // 强制使用普通样式（用于高亮状态）
+    /** r665：右下角来源徽标（手机 / NAS）—— 图标形状仍是回收站，来源一眼可辨。 */
+    badge: ImageVector? = null,
     // r456：传入已录制的背景层时走 Kyant0 式真 backdrop 玻璃（blur 26dp + N4 暗边/specular，
     // 与牌堆底部 ModeToggle 同套参数，r450/r451 真机验收过）；null 时保持手写 Canvas 版。
     backdropLayer: androidx.compose.ui.graphics.layer.GraphicsLayer? = null
@@ -397,6 +404,14 @@ fun ActionIconButton(
                 modifier = Modifier.align(Alignment.Center).size(24.dp),
                 tint = iconColor
             )
+            if (badge != null) {
+                ButtonBadge(
+                    badge = badge,
+                    tint = iconColor,
+                    isDark = isDarkGlass,
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(end = 3.dp, bottom = 3.dp)
+                )
+            }
         }
     } else if (isLiquidGlassEnabled && !forceNormalStyle) {
         // 液态玻璃模式：使用玻璃按钮
@@ -444,6 +459,14 @@ fun ActionIconButton(
                 modifier = Modifier.size(24.dp),
                 tint = iconColor
             )
+            if (badge != null) {
+                ButtonBadge(
+                    badge = badge,
+                    tint = iconColor,
+                    isDark = isDarkGlass,
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(end = 3.dp, bottom = 3.dp)
+                )
+            }
         }
     } else {
         // 普通模式：使用 Box 而不是 IconButton，避免圆形默认样式
@@ -461,7 +484,40 @@ fun ActionIconButton(
                 modifier = Modifier.size(24.dp),
                 tint = iconColor
             )
+            if (badge != null) {
+                ButtonBadge(
+                    badge = badge,
+                    tint = iconColor,
+                    isDark = isDarkGlass,
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(end = 3.dp, bottom = 3.dp)
+                )
+            }
         }
+    }
+}
+
+/** r665：操作按钮右下角的来源徽标（15dp 圆底 + 9dp 图标）。 */
+@Composable
+private fun ButtonBadge(
+    badge: ImageVector,
+    tint: Color,
+    isDark: Boolean,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .size(15.dp)
+            .clip(CircleShape)
+            .background(if (isDark) Color(0xFF3A3C42) else Color.White)
+            .border(0.5.dp, Color.Black.copy(alpha = 0.10f), CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = badge,
+            contentDescription = null,
+            modifier = Modifier.size(9.dp),
+            tint = tint
+        )
     }
 }
 

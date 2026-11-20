@@ -1,6 +1,8 @@
 package com.tabula.v3.ui.screens
 
 import com.tabula.v3.ui.theme.LqColor
+import androidx.compose.material.icons.outlined.CloudQueue
+import androidx.compose.material.icons.outlined.Smartphone
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -1169,6 +1171,14 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                     // 交给 NAS 页画**在其内部**，整屏交给 NAS 页 —— 查看器 overlay 在 NAS 页根层，
                     // 只有这样才能把顶栏与状态栏一起盖住（原来顶栏在外层 Column，overlay 只剩 weight 槽）。
                     val nasCurrentMillis = local.nasDeckItems.getOrNull(local.nasDeckIndex)?.timeMillis
+                    // r665（用户拍板）：右上角图标按当前卡片来源切换 —— 手机照片去回收站（带手机徽标），
+                    // NAS 条目去隔离区（带 NAS 徽标）。
+                    val nasCurrentItem = local.nasDeckItems.getOrNull(
+                        local.nasDeckIndex.coerceIn(0, local.nasDeckItems.lastIndex.coerceAtLeast(0))
+                    )
+                    val nasCurrentIsPhone = nasCurrentItem is com.liangqing.photos.deck.DeckItem.Local ||
+                        (nasCurrentItem is com.liangqing.photos.deck.DeckItem.Nas &&
+                            nasCurrentItem.media.source == com.liangqing.photos.deck.DeckSource.PHONE_ONLY)
                     // r663：NAS 侧判不了实况/截图/录屏/全景（需本地特征），选中这些档位时如实提示换档。
                     val nasScopeHint = if (
                         com.liangqing.photos.deck.NasDeckScope.unsupportedByNas(cleanupScope.filter)
@@ -1198,8 +1208,13 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                                 // 与本机那张的 dateModified 走同一个格式化函数。
                                 currentTimeMillis = nasCurrentMillis,
                                 displayMode = p.topBarDisplayMode,
-                                // 那枚回收站图标在 NAS 模式下就是这个牌堆上滑的去处（隔离区）。
-                                onTrashClick = p.onNavigateToQuarantine,
+                                // r665：按当前卡片来源 —— 手机照片去回收站、NAS 条目去隔离区；图标带来源徽标。
+                                onTrashClick = if (nasCurrentIsPhone) p.onNavigateToTrash else p.onNavigateToQuarantine,
+                                trashBadge = if (nasCurrentIsPhone) {
+                                    androidx.compose.material.icons.Icons.Outlined.Smartphone
+                                } else {
+                                    androidx.compose.material.icons.Icons.Outlined.CloudQueue
+                                },
                                 onSettingsClick = p.onNavigateToSettings,
                                 // 「选择图集」= 回整理范围（换范围 / 退出 NAS 模式的入口，与手机流程同一个）。
                                 onAlbumCleanupClick = {
@@ -2069,11 +2084,10 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                         scopedNas,
                         local.selectedNasKinds
                     ).map { com.liangqing.photos.deck.DeckItem.Nas(it) }
-                    // r659（用户：「全部放进同一个牌堆里面整理」）：正在整理的这批手机照片
-                    // 不因为选了 NAS 清单而被丢掉 —— 排在前面，与 NAS 条目同一张牌堆，
-                    // 上滑按条目来源分派（手机 → 回收站，NAS → 隔离区/放回）。
-                    val phoneItems = local.currentBatch.map { com.liangqing.photos.deck.DeckItem.Local(it) }
-                    val allItems = phoneItems + nasItems
+                    // r665（用户报障：「选 NAS 下的几个相册，牌堆出来的很多是手机上的」）：
+                    // 牌堆只放**所选清单**的条目 —— 手机待整理批不再混进来。手机照片的整理
+                    // 仍走手机牌堆；这里若选了「手机独有」，进来的是清单里的那批手机照片。
+                    val allItems = nasItems
                     val batch = p.batchSize.coerceAtLeast(1)
                     local.nasDeckItems = allItems.take(batch)
                     local.nasDeckQueue = allItems.drop(batch)

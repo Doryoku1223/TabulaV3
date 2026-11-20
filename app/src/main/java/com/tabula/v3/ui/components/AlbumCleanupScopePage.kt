@@ -1554,12 +1554,17 @@ private fun NasBacklogSection(
                 modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp)
             )
         }
-        Text(
-            "选哪几类就整理哪几类，不会混在一起。上滑：NAS 独有 → NAS 那份移进隔离区（可还原）；" +
-                "手机独有 → 移入系统回收站；大小不同 → 只动 NAS 旧版；隔离区 → 放回原位。下滑一律是保留。",
+        com.tabula.v3.ui.components.JustifiedNoteText(
+            text = "选哪几类就整理哪几类，牌堆里只出现所选的清单。" +
+                "上滑：NAS 独有 → NAS 那份移进隔离区（可还原）；" +
+                "手机独有 → 移入系统回收站（与手机牌堆一致）；" +
+                "大小不同 → 只动 NAS 旧版；隔离区 → 彻底删除（会二次确认，不可恢复）。" +
+                "下滑一律是保留。右上角图标随当前照片切换：手机照片去回收站，NAS 条目去隔离区。",
             color = secondaryTextColor,
-            fontSize = LqFont.Caption,
-            lineHeight = 17.sp,
+            style = androidx.compose.ui.text.TextStyle(
+                fontSize = LqFont.Caption,
+                lineHeight = 17.sp
+            ),
             modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 10.dp)
         )
     }

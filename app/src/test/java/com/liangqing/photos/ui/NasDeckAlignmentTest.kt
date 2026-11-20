@@ -63,6 +63,25 @@ class NasDeckAlignmentTest {
     }
 
     @Test
+    fun `r665 deck only contains the selected lists and maps per-source disposal`() {
+        val deck = source("com/tabula/v3/ui/screens/DeckScreen.kt")
+        org.junit.Assert.assertFalse(
+            "r665：牌堆不能再混入手机待整理批（只放所选清单）",
+            deck.contains("local.currentBatch.map { com.liangqing.photos.deck.DeckItem.Local(it) }")
+        )
+        assertTrue(
+            "r665：右上角图标必须按当前卡片来源切换 + 带来源徽标",
+            deck.contains("trashBadge = if (nasCurrentIsPhone)")
+        )
+        val disposal = source("com/liangqing/photos/deck/DeckMedia.kt")
+        assertTrue("r665：隔离区上滑 = 彻底删除", disposal.contains("DELETE_QUARANTINE"))
+        assertTrue(
+            "r665：彻底删除必须先二次确认（LqConfirmDialog）",
+            source("com/liangqing/photos/ui/NasDeckScreen.kt").contains("pendingQuarantineDelete")
+        )
+    }
+
+    @Test
     fun `cached backlog disposal moves the single file directly`() {
         val vm = source("com/liangqing/photos/app/NasSyncViewModel.kt")
         assertTrue(

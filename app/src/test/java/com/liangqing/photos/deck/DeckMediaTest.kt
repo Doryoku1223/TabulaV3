@@ -56,13 +56,15 @@ class DeckMediaTest {
 
     // ---------- 上滑语义 ----------
 
+    // r665（用户 2026-11-20 拍板，明确覆盖旧红线）：隔离区上滑 = 从 NAS 彻底删除，
+// 界面必须先二次确认；「放回原位」仍可在隔离区页面里做。
     @Test
-    fun quarantineIsNeverDeletedAgain() {
+    fun quarantineSwipeDeletesWithConfirmation() {
         assertEquals(
-            DisposalAction.RESTORE_FROM_QUARANTINE,
+            DisposalAction.DELETE_QUARANTINE,
             DeckDisposal.actionFor(DeckSource.QUARANTINE)
         )
-        assertEquals("放回原位", DeckDisposal.labelFor(DeckSource.QUARANTINE))
+        assertEquals("彻底删除（需确认）", DeckDisposal.labelFor(DeckSource.QUARANTINE))
     }
 
     @Test

@@ -1,9 +1,27 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r664 快照 · 2026-11-20 · **已出货 495**）
+## 🚨 换手第一屏（r665 快照 · 2026-11-20 · **已出货 496**）
 
-- **HEAD = r664（`git log -1` 自取）**，已出货 **495 / 0.56.47-liangqing**（真机已装）。
-- **最新包**：`两清-r664-NAS牌堆直搬隔离-0.56.47.apk`（495，126,469,838 bytes，md5 `678b67a22bce88b38af3917fbbbf814b`）。dex 18 个全量 `PASS (<255)`：最高 `NasDuplicateGroupsScreenKt` 208。
+- **HEAD = r665（`git log -1` 自取）**，已出货 **496 / 0.56.48-liangqing**（真机已装）。
+- **最新包**：`两清-r665-NAS牌堆只放所选清单-0.56.48.apk`（496，126,486,222 bytes，md5 `c12126168fea6628d07d2d95bfbff720`）。dex 18 个全量 `PASS (<255)`：最高 `NasDuplicateGroupsScreenKt` 208、`DeckScreenKt` 158。
+- **r665 改了什么（用户三点，见 0.4）**：
+  ① **牌堆只放所选清单**：进 NAS 牌堆不再把手机待整理批混进来（用户报障「选 NAS 的相册却出来很多手机照片」）；选「手机独有」时进牌堆的就是那批手机照片，上滑走系统回收站（与手机牌堆一致）。
+  ② **右上角图标按来源切换 + 徽标**：手机照片 → 回收站（Smartphone 徽标）；NAS 条目 → 隔离区（Cloud 徽标）。
+  ③ **隔离区上滑 = 彻底删除（用户拍板，覆盖旧红线！）**：先 LqConfirmDialog 二次确认，确认后才 DELETE；「放回原位」仍可在隔离区页面做（牌堆里的 RESTORE 分支已删）。说明文字同步改写并两端对齐（JustifiedNoteText）。
+- **GATE（r665）**：`testDebugUnitTest` **1322 / 0 / 0 / 8**（204 文件）+ detekt 0 + lint **0 Error**（2I+38W）+ `BUILD SUCCESSFUL in 2m 39s`（--rerun-tasks）。
+- **真机**：496 已装；验证项见 0.4「待验」。
+- **⚠️ 旧红线变更（重要）**：`DeckMediaTest` 的「隔离区永不再删」断言已按用户 2026-11-20 拍板改为 `DELETE_QUARANTINE`；后续接手别把它当 bug 改回去。
+
+### 0.4 r665（2026-11-20）—— 数据范围、图标来源、隔离区删除
+
+- **数据范围**：`onStartNasCleanup` 删去 `phoneItems` 合流，`allItems = nasItems`；批次/乐观移除/完成页逻辑不变。
+- **图标**：`TopBar`/`ActionIconButton` 新增 `trashBadge`（15dp 圆底 + 9dp 图标）；`DeckScreen` 按当前卡片来源切换点击目标与徽标。
+- **隔离区删除**：`DisposalAction.DELETE_QUARANTINE` + `NasSyncViewModel.deleteQuarantinedNas`（DELETE + 隔离计数/缓存同步；失败回传并放回牌堆）；`NasDeckScreen`/查看器先弹 `LqConfirmDialog` 再乐观移除执行；取消时卡片回位。
+- **说明文字**：改 JustifiedNoteText，口径=上面三条映射 + 「隔离区 → 彻底删除（会二次确认，不可恢复）」。
+- **测试**：`DeckMediaTest` 断言更名 `quarantineSwipeDeletesWithConfirmation`；`NasDeckAlignmentTest` 增 r665 守卫（无手机批合流、图标按来源、删除需确认）。
+- **待验（真机）**：①选 NAS 清单后牌堆只出 NAS 条目；②NAS 卡上滑 → 隔离区 +1（r664 直搬）；③手机独有卡上滑 → 系统回收站；④隔离区卡上滑 → 确认框 → 彻底删除；⑤图标徽标随翻卡切换；⑥说明文字两端对齐。
+
+#### r664 摘要（上一包）
 - **r664 改了什么（用户三点报障，见 0.3）**：
   ① **「越整理越多 / 没进隔离区」根因**：缓存态进 NAS 牌堆没有本轮扫描结论（`proposed == null`），`disposeFromDeck` 一律拒绝 → 每下上滑都被放回，批次却照常推进。修=新增 **单份直搬** `quarantineNasDirect`（MOVE 自身兜底存在性；成功后按批量同源口径收尾：快照失效/缓存摘除/隔离计数/清单摘除/累计整理记账）；回滚改**幂等**（列表已有同 key 不再插回）。
   ② **完成页不统一**：滑过最后一张 / 最后一张再下滑 ⇒ 自动进完成页（与手机同款），黄色「完成本批」保留为兜底。
@@ -78,6 +96,7 @@
 
 - NAS 凭据不入仓库 / 日志 / 截图；`lqtest:lqtest` 只用于本机 mock。
 - 真机照片不碰：不删、不改、不批量上滑。只有模拟器里可以随便造。
+  **例外（用户 r665 明确拍板）**：App 内「整理范围 → 隔离区」条目在**用户自己**上滑并确认后 = 从 NAS 彻底删除；这是产品语义，不是红线破例。自动流程与测试仍不得代用户删除。
 - 模拟器**绝不** `-wipe-data`：会连种子相册和前几轮建的测试数据一起清掉。
 - 旧 APK 不删：根目录下各轮 `.apk` 是出货留档（走 `.gitignore` 的 `/*.apk`，不入库）。
 - **没实测不许在文档/回复里写「已修复」**：只能写「改了什么 + 验到哪一步 + 哪步没验」。
@@ -86,7 +105,7 @@
 
 1. 先 `export MSYS_NO_PATHCONV=1`；改完跑 GATE 前先 `./gradlew --stop`。
 2. GATE：`./gradlew testDebugUnitTest :app:detekt :app:lintDebug > .shots/gate<r>.log 2>&1; echo EXIT=$?`。**全量约 9–10 分钟**，SYNC 默认 30s、上限 ~295s 等不到 —— 要么 `process_type: BACKGROUND`，要么像上面那样写日志再 grep（本轮第一次跑就是 SYNC 超时，Gradle 自己跑完了，日志还在）。
-3. 抬版本：`app/build.gradle.kts` 的 `versionCode` / `versionName`（当前 **495 / 0.56.47-liangqing**）。
+3. 抬版本：`app/build.gradle.kts` 的 `versionCode` / `versionName`（当前 **496 / 0.56.48-liangqing**）。
 4. `./gradlew assembleDebug`（约 1 分钟）→ `python tools/lq_ship.py --name "两清-r<编号>-<中文摘要>-<版本>.apk"`。脚本会 aapt2 读包**硬校验文件名里的版本**（不符直接拒），复制到根目录，18 dex 全量 dexdump 汇总（`PASS (<255)` 是硬红线，255 封顶），再清临时大文件。
 5. 出货行（包名 / bytes / md5 / dex）写进本文档顶部，再 commit。**未 push**（用户没让推）。
 
@@ -102,7 +121,7 @@
 
 **待办（按优先级）**
 
-1. **补验牌堆两项（等用户滑一张；真机未代操作）**：①NAS 卡上滑 → 卡片立刻消失 + 「已把 NAS 那份移入隔离区」回执（r664 直搬）；②滑过最后一张/最后一张下滑 → 自动进完成页。重复页部分已在真机验：顶栏三分行不截断、自动校验 202 组、DIFFERS 置顶与多保留动作行 ✓。
+1. **补验 r665 牌堆六项（等用户操作；真机未代操作）**：①选 NAS 清单后牌堆只出 NAS 条目；②NAS 卡上滑 → 隔离区 +1（r664 直搬）；③手机独有卡上滑 → 系统回收站；④隔离区卡上滑 → 确认框 → 彻底删除；⑤右上角图标徽标随翻卡切换（手机/云）；⑥说明文字两端对齐且口径正确。另 r663 遗留的可视验证：滑过最后一张/最后一张下滑自动进完成页。
 2. **~~等用户回传「NAS 牌堆左上角是一串数字」~~ ✅ r662**：已修+单测（见 0.1）。真机装 495 后顺带目视一次日期。
 3. **图集计数异常（0.1 观察项）**：模拟器图库首页一度显示「507 个图集」（MediaStore 约 10 桶），未查因；先复现、再看是不是 r258 僵尸图集类的老问题，别盲目清数据。
 4. **~~重复页顶部 UI 三方案~~ ✅ r663/r664**：顶栏按设计稿**方案 B** 落地并在真机修正截断（盘点于独立一行）。

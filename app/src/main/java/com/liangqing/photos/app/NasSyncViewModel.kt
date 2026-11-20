@@ -971,41 +971,6 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    /** 隔离区里的一张放回原位。失败要把原因说出来 —— 这是牌堆里唯一不可重试的操作。 */
-    private suspend fun restoreFromQuarantine(item: com.liangqing.photos.deck.DeckMedia): String {
-        val restorePath = item.restorePath ?: return "这一项不知道原路径，无法放回。"
-        val photosRoot = preferences.configuredPhotosRoot() ?: return "NAS 连接没配好，无法放回。"
-        val client = WebDavNasClient(
-            WebDavConfig(preferences.endpoint, preferences.username, preferences.password)
-        )
-        return try {
-            val quarantineRoot = preferences.configuredQuarantineRoot()
-                ?: photosRoot.child(NasPreferences.LEGACY_QUARANTINE_DIR_NAME)
-            val repository = com.liangqing.photos.nas.QuarantineRepository(client, photosRoot, quarantineRoot)
-            val quarantined = com.liangqing.photos.nas.QuarantinedItem(
-                path = NasPath.of(item.primaryNasPath ?: return "这一项没有隔离区路径。"),
-                originalPath = NasPath.of(restorePath),
-                month = "",
-                displayName = item.displayName,
-                sizeBytes = item.sizeBytes,
-                lastModifiedMillis = item.timeMillis
-            )
-            when (val outcome = withContext(Dispatchers.IO) { repository.restore(quarantined) }) {
-                com.liangqing.photos.nas.NasOutcome.Success -> {
-                    QuarantineListCache.invalidate()
-                    quarantineCount = (quarantineCount - 1).coerceAtLeast(0)
-                    preferences.quarantineCount = quarantineCount
-                    "已放回原位。"
-                }
-                is com.liangqing.photos.nas.NasOutcome.Failed -> "放回失败：${outcome.lastError}"
-            }
-        } catch (e: Exception) {
-            "放回失败：${e.message ?: e.javaClass.simpleName}"
-        } finally {
-            runCatching { client.close() }
-        }
-    }
-
     /** 执行后待用户确认的系统"移入回收站"请求；界面取出后仍需调用 [notifyConsentHandled] 回到预览态。 */
     fun pendingConsentRequest(): IntentSender? = phoneDeleter.consumeIntentSender()
 
@@ -1643,6 +1608,37 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         return failure
     }
 
+    /**
+     * r665（用户拍板）：隔离区条目上滑 = **从 NAS 彻底删除**。
+     * 二次确认在界面层完成（LqConfirmDialog）；这里只负责真正 DELETE，成功后同步隔离计数与列表缓存。
+     * 返回 null = 成功；非空 = 失败原因。
+     */
+    private suspend fun deleteQuarantinedNas(item: com.liangqing.photos.deck.DeckMedia): String? {
+        if (!nasEnabled || !isConnectionConfigured) return "NAS 连接还没配好，没法删除。"
+        val path = item.primaryNasPath ?: return "这一项没有隔离区路径。"
+        val stateBefore = state
+        var failure: String? = null
+        try {
+            withClient { client ->
+                withContext(Dispatchers.IO) {
+                    when (val outcome = client.delete(com.liangqing.photos.nas.NasPath.of(path))) {
+                        is com.liangqing.photos.nas.NasOutcome.Failed -> failure = outcome.lastError
+                        is com.liangqing.photos.nas.NasOutcome.Success -> {
+                            com.liangqing.photos.app.QuarantineListCache.invalidate()
+                            quarantineCount = (quarantineCount - 1).coerceAtLeast(0)
+                            preferences.quarantineCount = quarantineCount
+                        }
+                    }
+                }
+            }
+        } finally {
+            if (state is SyncUiState.Failed && stateBefore !is SyncUiState.Failed) {
+                state = stateBefore
+            }
+        }
+        return failure
+    }
+
     suspend fun disposeFromDeck(item: com.liangqing.photos.deck.DeckMedia): DeckDisposeOutcome =
         withContext(Dispatchers.IO) {
             when (com.liangqing.photos.deck.DeckDisposal.actionFor(item.source)) {
@@ -1684,8 +1680,15 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                     deletePhoneOnly(item.phoneUris)
                     DeckDisposeOutcome(ok = true, message = "已提交移入回收站（系统会再确认一次）。")
                 }
-                com.liangqing.photos.deck.DisposalAction.RESTORE_FROM_QUARANTINE ->
-                    DeckDisposeOutcome(ok = true, message = restoreFromQuarantine(item))
+                com.liangqing.photos.deck.DisposalAction.DELETE_QUARANTINE -> {
+                    // r665：彻底删除（界面已二次确认）；失败放回牌堆可重试。
+                    val failure = deleteQuarantinedNas(item)
+                    if (failure == null) {
+                        DeckDisposeOutcome(ok = true, message = "已从 NAS 彻底删除，不可恢复。")
+                    } else {
+                        DeckDisposeOutcome(ok = false, message = "删除失败：$failure（已放回牌堆，可重试）。")
+                    }
+                }
             }
         }
 

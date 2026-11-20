@@ -144,6 +144,8 @@ fun NasDeckScreen(
     // r663：本批收尾 —— 最后一张上点「完成本批」（下滑保留的条也算看过）→ 完成页 →「继续」下一批。
     var batchDone by remember { mutableStateOf(false) }
     LaunchedEffect(batchTotal) { batchDone = false }
+    // r665（用户拍板：隔离区上滑 = 彻底删除）：先弹确认框，确认后才乐观移除 + 真删。
+    var pendingQuarantineDelete by remember { mutableStateOf<DeckItem.Nas?>(null) }
 
     // 上滑释放后的 Genie 动画目标：NAS 卡片没有本机 Uri，牌堆会走同一条动画的 fallback 分支，
     // 这里仍需要一个控制器实例（与手机牌堆同类型，便于以后接真位图）。
@@ -244,18 +246,22 @@ fun NasDeckScreen(
                         when (item) {
                             is DeckItem.Local -> onRemoveLocal(item.image)
                             is DeckItem.Nas -> {
-                                // r663（用户报障「上滑了照片，照片还在」）：乐观移除 —— 立刻摘掉并翻页；
-                                // 处置被拒/失败时按原位置插回，并把原因留在回执里。
-                                val media = item.media
-                                val restoreIndex = safeIndex
-                                onRemoveNasItem(media)
-                                busy = true
-                                message = null
-                                scope.launch {
-                                    val outcome = vm.disposeFromDeck(media)
-                                    busy = false
-                                    message = outcome.message
-                                    if (!outcome.ok) onRestoreNasItem(media, restoreIndex)
+                                // r665：隔离区条目上滑 = 彻底删除，先确认（不做乐观移除，取消时卡片回位）；
+                                // 其余 NAS 条目仍是乐观移除 + 失败插回（r663/r664）。
+                                if (item.media.source == com.liangqing.photos.deck.DeckSource.QUARANTINE) {
+                                    pendingQuarantineDelete = item
+                                } else {
+                                    val media = item.media
+                                    val restoreIndex = safeIndex
+                                    onRemoveNasItem(media)
+                                    busy = true
+                                    message = null
+                                    scope.launch {
+                                        val outcome = vm.disposeFromDeck(media)
+                                        busy = false
+                                        message = outcome.message
+                                        if (!outcome.ok) onRestoreNasItem(media, restoreIndex)
+                                    }
                                 }
                             }
                         }
@@ -324,6 +330,32 @@ fun NasDeckScreen(
         }
     }
 
+    // r665：隔离区上滑的二次确认（唯一入口 LqConfirmDialog）。
+    pendingQuarantineDelete?.let { target ->
+        com.tabula.v3.ui.components.LqConfirmDialog(
+            title = "彻底删除这一份？",
+            text = "从 NAS 隔离区永久删除「${target.displayName}」，不可恢复（不是放回原位）。",
+            confirmText = "彻底删除",
+            cancelText = "取消",
+            isDestructive = true,
+            onConfirm = {
+                val media = target.media
+                val restoreIndex = safeIndex
+                pendingQuarantineDelete = null
+                onRemoveNasItem(media)
+                busy = true
+                message = null
+                scope.launch {
+                    val outcome = vm.disposeFromDeck(media)
+                    busy = false
+                    message = outcome.message
+                    if (!outcome.ok) onRestoreNasItem(media, restoreIndex)
+                }
+            },
+            onDismiss = { pendingQuarantineDelete = null }
+        )
+    }
+
     // r641b（用户报障③）：查看器从带 padding 的 Column 里移出到函数顶层——
     // 原来困在 Column（horizontal 20dp + navigationBarsPadding）内，fillMaxSize 只占
     // 卡片区的剩余高度，牌堆顶栏与底部胶囊提示不被盖住，与查看器自己的详情胶囊
@@ -387,18 +419,24 @@ fun NasDeckScreen(
                         onRemoveLocal(target.image)
                         viewing = null
                     } else {
-                        // r663：与牌堆上滑同一条语义 —— 乐观移除，失败按原位置插回。
-                        val media = (target as DeckItem.Nas).media
-                        val restoreIndex = safeIndex
-                        onRemoveNasItem(media)
-                        viewing = null
-                        busy = true
-                        message = null
-                        scope.launch {
-                            val outcome = vm.disposeFromDeck(media)
-                            busy = false
-                            message = outcome.message
-                            if (!outcome.ok) onRestoreNasItem(media, restoreIndex)
+                        // r665：查看器里上滑同样按来源走 —— 隔离区条目先收起查看器再弹确认框。
+                        val nas = target as DeckItem.Nas
+                        if (nas.media.source == com.liangqing.photos.deck.DeckSource.QUARANTINE) {
+                            viewing = null
+                            pendingQuarantineDelete = nas
+                        } else {
+                            val media = nas.media
+                            val restoreIndex = safeIndex
+                            onRemoveNasItem(media)
+                            viewing = null
+                            busy = true
+                            message = null
+                            scope.launch {
+                                val outcome = vm.disposeFromDeck(media)
+                                busy = false
+                                message = outcome.message
+                                if (!outcome.ok) onRestoreNasItem(media, restoreIndex)
+                            }
                         }
                     }
                 }

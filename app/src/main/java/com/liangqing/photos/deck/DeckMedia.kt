@@ -26,7 +26,9 @@ enum class DeckSource {
 enum class DisposalAction {
     TRASH_PHONE,
     QUARANTINE_NAS,
-    RESTORE_FROM_QUARANTINE
+
+    /** r665（用户拍板）：隔离区条目上滑 = 从 NAS 彻底删除，必须二次确认。 */
+    DELETE_QUARANTINE
 }
 
 /**
@@ -176,8 +178,8 @@ object DeckDisposal {
         DeckSource.NAS_ONLY -> DisposalAction.QUARANTINE_NAS
         DeckSource.PHONE_ONLY -> DisposalAction.TRASH_PHONE
         DeckSource.SIZE_MISMATCH -> DisposalAction.QUARANTINE_NAS
-        // 隔离区项上滑永远是"放回"，不是"再删一次"。
-        DeckSource.QUARANTINE -> DisposalAction.RESTORE_FROM_QUARANTINE
+        // r665（用户拍板）：隔离区项上滑 = 彻底删除（不可恢复），界面必须先二次确认。
+        DeckSource.QUARANTINE -> DisposalAction.DELETE_QUARANTINE
     }
 
     /** 上滑提示文案：写清"这一下动的是哪一侧"，避免用户以为删的是手机上的那张。 */
@@ -186,7 +188,7 @@ object DeckDisposal {
         DeckSource.NAS_ONLY -> "NAS 那份移入隔离区"
         DeckSource.PHONE_ONLY -> "手机那份移入回收站"
         DeckSource.SIZE_MISMATCH -> "NAS 旧版移入隔离区"
-        DeckSource.QUARANTINE -> "放回原位"
+        DeckSource.QUARANTINE -> "彻底删除（需确认）"
     }
 
     /** 下滑（保留）文案。 */
@@ -207,7 +209,7 @@ object DeckDisposal {
         DeckSource.NAS_ONLY -> "隔离"
         DeckSource.PHONE_ONLY -> "进回收站"
         DeckSource.SIZE_MISMATCH -> "隔离旧版"
-        DeckSource.QUARANTINE -> "放回"
+        DeckSource.QUARANTINE -> "彻底删除"
     }
 }
 
