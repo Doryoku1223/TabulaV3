@@ -1638,7 +1638,9 @@ private fun ResultCard(
                 // 系统回收站请求只是"生成了一个待确认的弹窗"，不点就什么都没删。
                 // 以前这里只报数、不给入口，用户以为已经删完了。入口形态与手机独有清单页保持一致。
                 Detail("另有 ${state.report.phoneAwaitingConsent} 项等你在系统弹窗里确认；不确认就还没进回收站。", secondaryTextColor)
-                OutlinedButton(
+                // r654（UI 自查）：OutlinedButton → LqButton（r650 规矩收尾；默认描边浅色玻璃隐形）。
+                LqButton(
+                    text = "去系统确认移入回收站（${state.report.phoneAwaitingConsent} 项）",
                     onClick = {
                         val sender = vm.pendingConsentRequest()
                         if (sender == null) {
@@ -1662,9 +1664,9 @@ private fun ResultCard(
                             }
                         }
                     },
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("去系统确认移入回收站（${state.report.phoneAwaitingConsent} 项）", fontWeight = FontWeight.Bold) }
+                    tone = LqButtonTone.Secondary,
+                    fillWidth = true
+                )
             }
             if (state.report.heldForBulkGate > 0) Detail("被闸门拦下 ${state.report.heldForBulkGate} 项", secondaryTextColor)
             state.report.nasFailures.forEach { Detail("NAS 失败：$it", MaterialTheme.colorScheme.error) }

@@ -32,7 +32,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.draw.clip
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -485,42 +484,45 @@ fun PhoneOnlyCollectionScreen(
             // 一旦勾选被清空（重进页面/切筛选），用户就再也找不到那个确认入口了。
             if (vm.phoneOnlyAwaitingConsent > 0) {
                 Column(Modifier.padding(horizontal = PageInsets.CONTENT_HORIZONTAL, vertical = 4.dp)) {
-                    OutlinedButton(
+                    // r654（UI 自查）：r650 立了「全 App 按钮只许 LqButton」的规矩，这枚 OutlinedButton
+                    // 漏网 —— 默认描边在浅色玻璃上是 19% 透明白（r641 同坑），且与全 App 按钮不同款。
+                    com.tabula.v3.ui.components.LqButton(
+                        text = "去系统确认移入回收站（${vm.phoneOnlyAwaitingConsent} 项）",
                         onClick = {
                             val sender = vm.pendingConsentRequest()
                             if (sender == null) {
                                 Toast.makeText(context, "没有待确认的回收站请求", Toast.LENGTH_SHORT).show()
                                 vm.notifyPhoneOnlyConsentHandled()
-                                return@OutlinedButton
-                            }
-                            // 关键：结果必须收得到。以前这里自己 startIntentSenderForResult，
-                            // 全 App 没人接收那个请求码 —— 系统框确认了也不知道，列表永远不刷新。
-                            // 现在交给 Activity 级 launcher，回调里再收尾。
-                            val onResult: (Boolean) -> Unit = { granted ->
-                                vm.notifyPhoneOnlyConsentHandled()
-                                if (granted) {
-                                    Toast.makeText(context, "已移入系统最近删除", Toast.LENGTH_SHORT).show()
-                                    scope.launch {
-                                        // 系统落库有延迟，稍等一下再重扫，列表才会真的少掉这几项。
-                                        delay(1200)
-                                        vm.scanAndPlan()
+                            } else {
+                                // 关键：结果必须收得到。以前这里自己 startIntentSenderForResult，
+                                // 全 App 没人接收那个请求码 —— 系统框确认了也不知道，列表永远不刷新。
+                                // 现在交给 Activity 级 launcher，回调里再收尾。
+                                val onResult: (Boolean) -> Unit = { granted ->
+                                    vm.notifyPhoneOnlyConsentHandled()
+                                    if (granted) {
+                                        Toast.makeText(context, "已移入系统最近删除", Toast.LENGTH_SHORT).show()
+                                        scope.launch {
+                                            // 系统落库有延迟，稍等一下再重扫，列表才会真的少掉这几项。
+                                            delay(1200)
+                                            vm.scanAndPlan()
+                                        }
+                                    } else {
+                                        Toast.makeText(context, "已取消，照片没有进系统最近删除", Toast.LENGTH_SHORT).show()
                                     }
+                                }
+                                if (onRequestTrashConsent != null) {
+                                    onRequestTrashConsent.invoke(sender, onResult)
                                 } else {
-                                    Toast.makeText(context, "已取消，照片没有进系统最近删除", Toast.LENGTH_SHORT).show()
+                                    // 没有 launcher 时退回旧路径，但至少不再假装成功。
+                                    (context as? Activity)?.startIntentSenderForResult(
+                                        sender, REQUEST_TRASH_CONSENT, null, 0, 0, 0
+                                    )
                                 }
                             }
-                            if (onRequestTrashConsent != null) {
-                                onRequestTrashConsent.invoke(sender, onResult)
-                            } else {
-                                // 没有 launcher 时退回旧路径，但至少不再假装成功。
-                                (context as? Activity)?.startIntentSenderForResult(
-                                    sender, REQUEST_TRASH_CONSENT, null, 0, 0, 0
-                                )
-                            }
                         },
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("去系统确认移入回收站（${vm.phoneOnlyAwaitingConsent} 项）", fontWeight = FontWeight.Bold) }
+                        tone = com.tabula.v3.ui.components.LqButtonTone.Secondary,
+                        fillWidth = true
+                    )
                     Text(
                         "系统弹窗确认后才真正进回收站。",
                         fontSize = LqFont.Caption,
@@ -872,16 +874,16 @@ internal fun formatStamp(millis: Long?): String {
 internal fun RescanNotice(vm: NasSyncViewModel, hasNoBacklog: Boolean) {
     if (!hasNoBacklog) return
     val scanning = vm.state is SyncUiState.Scanning
-    OutlinedButton(
+    // r654（UI 自查）：同上，OutlinedButton → LqButton（默认描边浅色玻璃隐形 + 按钮不同款）。
+    com.tabula.v3.ui.components.LqButton(
+        text = if (scanning) "扫描中…" else "重新扫描",
         onClick = { vm.scanAndPlan() },
         enabled = !scanning,
-        shape = RoundedCornerShape(12.dp),
+        tone = com.tabula.v3.ui.components.LqButtonTone.Secondary,
+        fillWidth = true,
         modifier = Modifier
-            .fillMaxWidth()
             .padding(horizontal = PageInsets.CONTENT_HORIZONTAL, vertical = 8.dp)
-    ) {
-        Text(if (scanning) "扫描中…" else "重新扫描", fontSize = LqFont.Caption)
-    }
+    )
 }
 
 /**
@@ -909,22 +911,18 @@ internal fun CacheOnlyNotice(vm: NasSyncViewModel, hasBacklog: Boolean) {
             fontSize = LqFont.Caption,
             color = LqColor.AccentBlue
         )
-        OutlinedButton(
+        // r654（UI 自查）：同上，OutlinedButton → LqButton。
+        com.tabula.v3.ui.components.LqButton(
+            text = when {
+                scanning || queued > 0 -> "扫描中…"
+                else -> "重新扫描并预览"
+            },
             onClick = { vm.scanAndPlan() },
             enabled = !scanning && queued == 0,
-            shape = RoundedCornerShape(12.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 6.dp)
-        ) {
-            Text(
-                when {
-                    scanning || queued > 0 -> "扫描中…"
-                    else -> "重新扫描并预览"
-                },
-                fontSize = LqFont.Caption
-            )
-        }
+            tone = com.tabula.v3.ui.components.LqButtonTone.Secondary,
+            fillWidth = true,
+            modifier = Modifier.padding(top = 6.dp)
+        )
     }
 }
 

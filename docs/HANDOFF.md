@@ -1,18 +1,50 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r653 快照 · 2026-11-20 早 · **已出货 486；NAS 重复页四项 UI 细节统一落地**）
+## 🚨 换手第一屏（r654 快照 · 2026-11-20 上午 · **已出货 487；按钮统一收尾 + DeckItem 手术施工方案定稿**）
 
 > 本段是**当前唯一权威起点**。下面 r603–r651 各轮段是细节；再往下的「换手第一屏（r621 及更早）」及其表格**已过时，只当历史**。
 > 引用任何数字前当场重量（解 APK → dexdump，见 0.5-A）。
 
-### 0、一句话现状（r653 交接 · 代码已提交）
+### 0、一句话现状（r654 交接 · 代码已提交）
 
-- **HEAD = r653（`git log -1` 自取）**，已出货 **486 / 0.56.38**。
-- **最新包**：`两清-r653-重复页四项UI统一-0.56.38.apk`（486，126,387,918 bytes，md5 `24dd50db64cc1bd75640b5b3a94ef5aa`）。**真机尚未装**（待亮屏装 486，可一并验 r641b 报障③胶囊重叠修复）。
-- **GATE（r653）**：`testDebugUnitTest` **1293 通过 / 0 失败 / 8 skipped** + `:app:detekt` 0 + `lintDebug` 0 Error。dex 最高 `TonalPalette` 189（库代码），自研最高 `CollectionScreenKt` 167，红线 PASS。
-- **r653 做完的四项**（用户 2026-11-19 23:0x 六项指令第 2 条剩余细节，全部在 NAS 重复页）：① 每组底部三个文字（校验内容 / 保留一份，其余移隔离 / 整组都不要）收回**一行** `SpaceBetween`——r651 折两行的根因是中句带份数太长，份数组头已有，改短句后 1200px 也放得下；② 多选组小圆点换**相册/图库同款 24dp 实心圆**（白 90% 圆 + 灰蓝细边，选中蓝底白勾）——原 20dp size 里套 6dp padding 实绘只有 14dp，这是「很小」根因；③ 顶部判定口径长说明收进**共享 `InfoDetail`**（r549 的 NasSyncScreen 私有实现抽出为 `com.tabula.v3.ui.components.InfoDetail`，本页传 `horizontalPadding = 0.dp`，NasSyncScreen 4 处调用点签名不变零观感变化）；④ 批量条「全组都不要」（`LqButton` Secondary）边框浅色 75%→**实色** `0xFF7C8698`、夜间 30%→**45%** 白（用户实锤浅色/夜间都看不清）。
-- **仍需知悉**：六项指令的优先级 1（DeckItem 泛化大手术）**未动**；优先级 4 文案检查、6 UI 自查未做（本轮只清了第 2 条的四个子项）。浅色玻璃同族排查清单（其他 OutlinedButton/Checkbox/Divider/TabRow 指示线/Slider 未激活轨道）仍在待办。
+- **HEAD = r654（`git log -1` 自取）**，已出货 **487 / 0.56.39**。
+- **最新包**：`两清-r654-按钮统一收尾-0.56.39.apk`（487，126,371,534 bytes，md5 `8aea9df2f991cc1e9f264c69ff18ba6b`）。**真机尚未装**（亮屏后装 487 一次验：r653 四项 UI + r641b 报障③ + 本轮按钮迁移）。
+- **GATE（r654）**：`testDebugUnitTest` **1293 通过 / 0 失败 / 8 skipped** + `:app:detekt` 0 + `lintDebug` 0 Error。dex 最高 `TonalPalette` 189（库代码），自研最高 `CollectionScreenKt` 167，红线 PASS。
+- **r654 做完的三件**：① **OutlinedButton 散兵 5 处迁 LqButton Secondary**（r650「全 App 按钮只许 LqButton」规矩收尾；默认描边=浅色玻璃 19% 透明白 r641 同坑）：手机独有清单 consent 确认 / RescanNotice 重扫 / CacheOnlyNotice 重扫预览（CollectionPages.kt）+ 执行完成卡 consent 确认（NasSyncScreen.kt）+ 隔离区「只重试失败项」（QuarantineScreen.kt）。`NasSyncScreen.SecondaryActionButton` 是 r650 显式保留的例外（自定义描边色 + NasActionStyleTest 覆盖），未动。② **Checkbox/Divider/Slider 审查结论=不用动**：M3 Checkbox 未选中框取浅色主题 `onSurfaceVariant=0xFF4A4A4A`（白玻璃上可见）；`GlassDivider` alpha 0.20/0.26+两端淡出是有意弱化；`StyledSlider` 调用点全传显式色。③ **文案检查（优先级 4）出候选清单待拍板**（见 0.0j，未单方面改任何用户 shaped 文案）。
+- **⏸ DeckItem 泛化（优先级 1）本轮不动工**——HANDOFF 0.0g⑤ 自己写明「要专门一轮 + **真机逐项验**」，而真机息屏断连、模拟器 AVD boot 卡死，前提不满足；CardStack.kt 3478 行 ImageFile 深织（Genie/EXIF/视频解码全走 .uri），无装机实测动它违反准确性优先。**施工方案已定稿**（0.0j ③），真机回来即可照单执行。
+- **仍需知悉**：模拟器 r653 收工时 boot 卡死 offline（详见 0.0i 段尾注记）；优先级 6 UI 自查的同族排查已关账（本轮 ②）。
 - **⚠️ 模拟器本轮状态（r653 收工时）**：486 装机指令发出但 30s 层超时（后台是否完成未知）；之后 AVD 干净重启（stop→start）**boot 卡死 offline 7 分钟+**，已按「连败两次必停」铁律 stop 收工不恋战。下轮要用模拟器：先 `android_list_devices` 看 state，若 offline 超 5 分钟直接重启电脑或 `python tools/lq_emu.py start --wait 180`，**不要反复 stop/start**（r641b 死循环同族）。四项 UI 目视验收**移交真机装 486**（一并提供）。
+
+### 0.0j、本轮（r654，2026-11-20 上午）：按钮统一收尾 + 文案候选 + DeckItem 施工方案
+
+**① OutlinedButton 散兵 5 处 → LqButton（tone=Secondary）**。r650 立规「全 App 按钮只许 LqButton 三档」后有 5 枚漏网，全是默认描边（浅色玻璃=19% 透明白，r641 同坑）：
+
+| 位置 | 文案 | 备注 |
+|---|---|---|
+| `CollectionPages.kt` 手机独有清单 consent | 去系统确认移入回收站（N 项） | onClick 里 `return@OutlinedButton` 改 if/else |
+| `CollectionPages.kt` `RescanNotice` | 重新扫描 / 扫描中… | fillWidth |
+| `CollectionPages.kt` `CacheOnlyNotice` | 重新扫描并预览 / 扫描中… | enabled 逻辑不变 |
+| `NasSyncScreen.kt` 执行完成卡 consent | 去系统确认移入回收站（N 项） | 同 if/else 化 |
+| `QuarantineScreen.kt` 失败回执 | 只重试失败项（N） | wrap 宽度不变 |
+
+`NasSyncScreen.SecondaryActionButton` **刻意保留**（r650 已裁定：自定义描边色 + `NasActionStyleTest` 覆盖）。`LqButton` Secondary 边框 r653 已加强（浅实色 `0xFF7C8698` / 夜白 45%），这 5 枚随全局受益。
+
+**② Checkbox / Divider / Slider 审查结论：不动**。M3 Checkbox 未选中框=浅色主题 `onSurfaceVariant 0xFF4A4A4A`（Theme.kt:142），白玻璃上可见，不在「白上白」家族；`GlassDivider` alpha 0.20/0.26 + 两端淡出是有意弱化（历年无报障）；`StyledSlider` 三个调用点全显式传色（`0xFFE0E0E0` / `LqColor.controlTrack` / secondary 25%）。**优先级 6 UI 自查 + 浅色玻璃同族排查至此关账**。
+
+**③ 文案检查（优先级 4）结论：承重句不动，3 条候选待拍板**。全库扫 >24 字中文 UI 文案：长句的大头是**数据插值**（路径/份数/字节数），散文类每句都在背安全事实（r644 判定口径、镜像删除连带警告、「不确认就还没进回收站」全是历轮真实误解的修正），盲删=拆安全边界。候选（用户逐条拍板后才改）：
+
+| # | 位置 | 原文 | 建议文 | 代价 |
+|---|---|---|---|---|
+| A | NasSyncScreen 镜像模式说明（88 字） | 手机删掉的会隔离到 NAS 的 _liangqing_quarantine，可在「图库 → 隔离区」逐项放回，直到你手动删除。注意：备份完删手机腾空间也会连带删 NAS 备份。 | 手机删掉的会隔离到 NAS 隔离区，可放回；删手机腾空间也会连删 NAS 备份。 | 丢具体路径名与放回入口指引 |
+| B | NasSyncScreen 执行完成卡 consent 前置行（63 字） | 另有 N 项等你在系统弹窗里确认；不确认就还没进回收站。 | 另有 N 项待系统弹窗确认；不确认就还没进回收站。 | 无（省 2 字，收益小） |
+| C | CollectionPages 手机独有清单空态说明（67+38 字） | 这 N 项手机上有、NAS 上没有。可能从没备份过，也可能你在 NAS 上删掉了它们 —— 只有你自己能分辨。删除会先进 App 回收站，与手机图集一致；清空回收站时才会移入系统最近删除。 | 这 N 项只在手机上（没备份过，或在 NAS 删过）。删除先进 App 回收站，清空时才进系统最近删除。 | 丢「只有你自己能分辨」的人话语气 |
+
+**④ DeckItem 泛化施工方案（真机回来后照此执行，专门一轮）**：
+
+- **目标**：`SwipeableCardStack`（CardStack.kt，29 参容器 r611）入参 `List<ImageFile>` → `List<DeckItem>`；`DeckItem = sealed interface { Local(image: ImageFile) ; Nas(media: DeckMedia) }` 放 `com.liangqing.photos.deck`（与 DeckMedia 同包）。NasDeckScreen 现手写的三层占位+`detectDragGestures`（NasDeckScreen.kt 208-315 段）删除，改调 `SwipeableCardStack`——手势/动画/占位几何真正共用一份。
+- **分派点**（CardStack.kt 内 ImageFile 读取处逐一换面）：解码键 `.id`→`DeckItem.key`（Local=image.id / Nas=media.key）；图片加载 Local 走既有 content:// AsyncImage、Nas 走 `RemoteNasThumbnail`（urlFor+authHeader 以 lambda 注入，勿绑 VM——detekt ViewModelForwarding）；元数据 Local 走 `CardMetadata`、Nas 走 `DeckMetaText.linesFor`；Genie 动画/视频 aspect/EXIF 地点 NAS 侧如实关闭（不装作有）；上滑 `DeckDisposal.actionFor(source)` 分派（LOCAL=TRASH_PHONE 走既有回收站链，NAS_* 走 `vm.disposeFromDeck`）。
+- **风险与闸门**：r449 VerifyError 教训=必须真机装+逐项点（点卡片看大图/上滑/下滑归类/返回手势/视频卡）；dex 关注类 `DeckScreenKt` 现 162、`CardStackKt` 亦需重量（<210 目标）；参数只增不减时警惕 ART 寄存器（参数打包成 Args 的既有口径延续）。
+- **红线**：NAS 侧只 MOVE 进隔离区不删；LOCAL 上滑语义与现行为逐字节一致（不能因泛化改变回收站路径）。
 
 ### 0.0i、r641b（2026-11-20 07:0x）：报障③修复 + token 大浪费复盘
 

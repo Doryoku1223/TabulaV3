@@ -27,7 +27,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -225,15 +224,17 @@ fun QuarantineScreen(
                     )
                     // 412 之类是"改完同名文件就能重试"的确定性失败，不能让用户重新勾一遍清单。
                     if (vm.lastFailedItems.isNotEmpty()) {
-                        OutlinedButton(
+                        // r654（UI 自查）：OutlinedButton → LqButton（r650 规矩收尾；默认描边浅色玻璃隐形）。
+                        com.tabula.v3.ui.components.LqButton(
+                            text = "只重试失败项（${vm.lastFailedItems.size}）",
                             onClick = {
                                 val failed = vm.lastFailedItems
                                 vm.restoreMany(failed)
                             },
                             enabled = !vm.working,
-                            shape = RoundedCornerShape(12.dp),
+                            tone = com.tabula.v3.ui.components.LqButtonTone.Secondary,
                             modifier = Modifier.padding(top = 6.dp)
-                        ) { Text("只重试失败项（${vm.lastFailedItems.size}）") }
+                        )
                     }
                 }
             }
