@@ -119,6 +119,8 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
     private val scanSnapshots = com.liangqing.photos.cache.NasScanSnapshotRepository(
         com.liangqing.photos.di.SyncGraph.backlogCache(application).snapshotDao()
     )
+    /** r663：重复组内容校验结论的持久化（键 = 大小 + 路径 + 修改时间签名）。 */
+    private val dupVerdictStore = com.tabula.v3.data.repository.DupVerdictStore(application)
     private val phoneDeleter = MediaStorePhoneDeleter(application.contentResolver)
 
     // ===== r200 ④ 后台周期扫描 / ⑥ 执行断点 =====
@@ -556,11 +558,21 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                         com.tabula.v3.data.repository.NasDuplicatePolicy.Entry(
                             path = it.path.value,
                             displayName = it.displayName,
-                            sizeBytes = it.sizeBytes ?: 0L
+                            sizeBytes = it.sizeBytes ?: 0L,
+                            modifiedAtMillis = it.lastModified?.let(com.liangqing.photos.nas.NasDates::parseMillis)
                         )
                     }
                 }
                 nasDuplicateGroups = com.tabula.v3.data.repository.NasDuplicatePolicy.groupBySize(items)
+                // r663：校验结论持久化 —— 按「大小 + 路径 + 修改时间」签名命中，文件没变不重跑。
+                val signatures = nasDuplicateGroups.map { group ->
+                    group.sizeBytes to com.tabula.v3.data.repository.DupVerdictSignature.of(group)
+                }
+                val cached = dupVerdictStore.load()
+                dupGroupVerdicts = signatures.mapNotNull { (size, sig) ->
+                    cached[sig]?.let { size to it }
+                }.toMap()
+                dupVerdictStore.retainOnly(signatures.map { it.second }.toSet())
                 nasDupLoadedAt = System.currentTimeMillis()
             } catch (_: Exception) {
                 nasDuplicateGroups = emptyList()
@@ -644,6 +656,10 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                         samples.map { it.second?.digest }
                     )
                     verdicts[group.sizeBytes] = verdict
+                    dupVerdictStore.put(
+                        com.tabula.v3.data.repository.DupVerdictSignature.of(group),
+                        verdict
+                    )
                     when (verdict) {
                         com.tabula.v3.data.repository.NasContentCheck.Verdict.SAME -> same += 1
                         com.tabula.v3.data.repository.NasContentCheck.Verdict.DIFFERS -> differs += 1
@@ -667,6 +683,21 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                 )
             }
         }
+    }
+
+    // ===== r663：进页自动校验（只跑还没有结论的组） =====
+
+    /**
+     * 重复页进入时自动调：只校验**没有结论**的组（内存里没有、持久化缓存里也没有）。
+     * 结论按签名持久化，文件没变时这里直接空转；页面离开不影响，重进会续跑剩下的。
+     */
+    fun autoVerifyUnchecked(allGroups: List<com.tabula.v3.data.repository.NasDuplicatePolicy.Group>) {
+        if (dupVerify.running) return
+        val todo = allGroups.filter {
+            it.members.size >= 2 && dupGroupVerdicts[it.sizeBytes] == null
+        }
+        if (todo.isEmpty()) return
+        verifyDuplicateGroups(todo)
     }
 
     // ===== r647（用户拍板）：对齐内容抽查（首尾各 256 KB）—— 只提示，不动作 =====
@@ -1539,29 +1570,44 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
     /**
      * 牌堆里对一张 NAS 清单条目做处置。
      *
+     * 返回值带 `ok`：**界面要据此回滚乐观移除** —— r663 用户报障「上滑了照片，照片还在」
+     * 的根因之一就是处置被拒后界面没有任何还原/反馈。这里把「成功」与「拒绝」分成结构化结果，
+     * 文案仍然由界面直接展示。
+     *
      * **按来源分派**（见 DeckDisposal）：NAS 独有/大小不同 → 把 NAS 那份移进隔离区；
      * 手机独有 → 移入系统回收站；隔离区 → **放回原位**（永不做永久删除）。
-     * 返回一句话结果，界面直接显示 —— 这类操作不能"点了没反应"。
      */
-    suspend fun disposeFromDeck(item: com.liangqing.photos.deck.DeckMedia): String =
+    data class DeckDisposeOutcome(val ok: Boolean, val message: String)
+
+    suspend fun disposeFromDeck(item: com.liangqing.photos.deck.DeckMedia): DeckDisposeOutcome =
         withContext(Dispatchers.IO) {
             when (com.liangqing.photos.deck.DeckDisposal.actionFor(item.source)) {
                 com.liangqing.photos.deck.DisposalAction.QUARANTINE_NAS -> {
                     val current = proposed
                     if (current == null || !current.backlog.canCleanUp) {
-                        return@withContext "现在不能处置 NAS 条目（没有可用的扫描结论）。"
+                        return@withContext DeckDisposeOutcome(
+                            ok = false,
+                            message = "现在不能处置 NAS 条目（没有可用的扫描结论）。"
+                        )
                     }
                     if (current.backlog.nasOnly.none { it.identity.key == item.key }) {
-                        return@withContext "这一项不在本轮清单里，可能已经被处理过。"
+                        return@withContext DeckDisposeOutcome(
+                            ok = false,
+                            message = "这一项不在本轮清单里，可能已经被处理过。"
+                        )
                     }
                     cleanBacklog(setOf(item.key))
-                    "已把 NAS 那份移入隔离区，可在隔离区里还原。"
+                    DeckDisposeOutcome(
+                        ok = true,
+                        message = "已把 NAS 那份移入隔离区，可在隔离区里还原。"
+                    )
                 }
                 com.liangqing.photos.deck.DisposalAction.TRASH_PHONE -> {
                     deletePhoneOnly(item.phoneUris)
-                    "已提交移入回收站（系统会再确认一次）。"
+                    DeckDisposeOutcome(ok = true, message = "已提交移入回收站（系统会再确认一次）。")
                 }
-                com.liangqing.photos.deck.DisposalAction.RESTORE_FROM_QUARANTINE -> restoreFromQuarantine(item)
+                com.liangqing.photos.deck.DisposalAction.RESTORE_FROM_QUARANTINE ->
+                    DeckDisposeOutcome(ok = true, message = restoreFromQuarantine(item))
             }
         }
 

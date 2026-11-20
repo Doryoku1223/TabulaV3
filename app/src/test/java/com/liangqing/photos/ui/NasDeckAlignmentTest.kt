@@ -1,0 +1,71 @@
+package com.liangqing.photos.ui
+
+import java.io.File
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * r663 源码守卫（与 r487 幽灵条目护栏同一写法）：
+ *
+ * 用户报障「上滑了照片，照片还在」+「整理范围的分组没起作用，所有照片都进牌堆」。
+ * 这两条的正确形态都是**结构**，单测渲染整套 NAS 牌堆成本过高，这里钉住接线：
+ * 1. 进 NAS 牌堆必须套整理范围（NasDeckScope）并按批次切分；
+ * 2. NAS 条目上滑必须乐观移除 + 失败回滚（不许再"只发请求不动列表"）；
+ * 3. 重复页必须进页自动校验、多选态可改保留集、内容不同组走二次确认。
+ */
+class NasDeckAlignmentTest {
+
+    private fun sourceRoot(): File =
+        listOf(File("src/main/java"), File("app/src/main/java"))
+            .firstOrNull { it.isDirectory }
+            ?: throw AssertionError("找不到源码目录，测试需在 app 模块目录下运行")
+
+    private fun source(path: String): String = File(sourceRoot(), path).readText()
+
+    @Test
+    fun `nas deck applies cleanup scope and batches the queue`() {
+        val deck = source("com/tabula/v3/ui/screens/DeckScreen.kt")
+        assertTrue(
+            "进 NAS 牌堆必须先套整理范围（时间/类型），否则整份清单一次性进牌堆",
+            deck.contains("com.liangqing.photos.deck.NasDeckScope.apply(")
+        )
+        assertTrue(
+            "必须按手机同款每批 N 张切分（当前批 + 剩余队列）",
+            deck.contains("allItems.take(batch)") && deck.contains("local.nasDeckQueue = allItems.drop(batch)")
+        )
+        assertTrue(
+            "批完继续时必须从队列取下一批",
+            deck.contains("local.nasDeckItems = local.nasDeckQueue.take(batch)")
+        )
+    }
+
+    @Test
+    fun `nas swipe removes optimistically and rolls back on failure`() {
+        val nas = source("com/liangqing/photos/ui/NasDeckScreen.kt")
+        assertTrue("NAS 上滑必须乐观移除", nas.contains("onRemoveNasItem(media)"))
+        assertTrue(
+            "处置失败必须按原位置插回（否则就是『上滑了照片还在』）",
+            nas.contains("if (!outcome.ok) onRestoreNasItem(media, restoreIndex)")
+        )
+        assertTrue(
+            "本批处理完必须进完成页（与手机牌堆同一个组件）",
+            nas.contains("com.tabula.v3.ui.components.BatchCompletionScreen(")
+        )
+    }
+
+    @Test
+    fun `duplicate page auto verifies and supports multi keep with differs confirm`() {
+        val page = source("com/liangqing/photos/ui/NasDuplicateGroupsScreen.kt")
+        assertTrue("进页必须自动校验未校验组", page.contains("vm.autoVerifyUnchecked(groups)"))
+        assertTrue(
+            "保留集必须可切换（多选态也能改）",
+            page.contains("com.liangqing.photos.deck.NasDuplicateKeepPlan.toggle(")
+        )
+        assertTrue("内容不同的组必须走二次确认", page.contains("differsGroupTarget"))
+        assertTrue(
+            "校验结论必须由 VM 持久化（进页命中缓存不重跑）",
+            source("com/liangqing/photos/app/NasSyncViewModel.kt")
+                .contains("dupVerdictStore.put(")
+        )
+    }
+}

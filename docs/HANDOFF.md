@@ -1,9 +1,36 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r662 快照 · 2026-11-20 · **已出货 493**）
+## 🚨 换手第一屏（r663 快照 · 2026-11-20 · **已出货 494**）
 
-- **HEAD = r662（`git log -1` 自取）**，已出货 **493 / 0.56.45-liangqing**。
-- **最新包**：`两清-r662-NAS牌堆日期与查看器整屏-0.56.45.apk`（493，126,404,302 bytes，md5 `581347fe09a3ce4a1a6a15ac172dc138`）。dex 18 个全量 `PASS (<255)`：库最高 `TonalPalette` 189，自研 `CollectionScreenKt` 167、`AlbumViewScreenKt` 164、`DeckScreenKt` 156、`RecycleBinScreenKt` 151。
+- **HEAD = r663（`git log -1` 自取）**，已出货 **494 / 0.56.46-liangqing**。
+- **最新包**：`两清-r663-NAS牌堆对齐-重复页优化-0.56.46.apk`（494，126,469,838 bytes，md5 `5c6aa559e3625e6351ea47fadc8a9f7d`）。dex 18 个全量 `PASS (<255)`：最高 `NasDuplicateGroupsScreenKt` **208**（本页重写后长大，余量 47），库 `TonalPalette` 189，自研 `DeckScreenKt` 156、`AlbumViewScreenKt` 164、`CollectionScreenKt` 167。
+- **r663 改了什么（用户两类诉求，见 0.2）**：
+  - **A. NAS 牌堆对齐手机牌堆**：①进牌堆套整理范围的时间/类型（实况/截图/录屏/全景 NAS 判不了 ⇒ 空集并在空态注明）；②按手机同款每批 N 张切批（默认 15），批完进完成页，「继续」切下一批；③上滑改**乐观移除**（立即摘掉并翻页），处置被拒/失败**按原位置插回**并显示原因。
+  - **B. NAS 重复页四项**：①组内保留改为**多选保留集**（可留 1~N 份，动作行实时「保留 N 份，其余 M 份移隔离」）；②内容不同的组开放同款动作（琥珀色 + LqConfirmDialog 二次确认）；③多选态下仍可改每组保留；④**进页自动校验**未校验组 + 结论按「大小+路径+修改时间」签名**持久化**；⑤顶栏按设计稿方案 B：标题不截断，组数/副本/可释放收成状态条，校验进度行紧随其后。
+- **GATE（r663）**：`testDebugUnitTest` **1320 / 0 失败 / 0 错误 / 8 跳过**（XML 聚合 204 文件）+ `:app:detekt` 0 + `:app:lintDebug` **0 Error**（2I + 38W，全为既有容忍项）+ `BUILD SUCCESSFUL in 6m 52s`（--rerun-tasks）。
+- **设备实测（诚实边界）**：✅ 已验——494 首包上「62 条清单实际只进 15 条牌堆（每批 15）」实锤批次生效；牌堆/顶栏渲染正常。❌ **未验**——上滑成功/失败回滚、完成本批→继续、重复页自动校验与多选保留：模拟器本轮连续 ANR 被杀（`user request after error`）并在重启后**整屏黑屏**（进程活着、screencap 全黑），UI 自动化无法继续。代码侧有 14 条新单测 + 3 条源码守卫兜底，**但不写「已修复」**，下轮模拟器恢复后必须先补这四项实机验证。
+- **未验 / 注意**：模拟器当前黑屏、App 浅色、494 已装；mock NAS 已停（`.lq-mock-nas` 保留，`node tools/mock-nas/disk_server.mjs .lq-mock-nas 8645` 可再起）。
+
+### 0.2 r663（2026-11-20）—— NAS 牌堆对齐 + NAS 重复页优化（实现与验证边界）
+
+**A. 牌堆对齐**
+- 纯逻辑：`deck/NasDeckScope`（时间预设 + 类型矩阵：PHOTO/VIDEO/GIF/RAW 按扩展名；LIVE/SCREENSHOT/SCREEN_RECORDING/PANORAMA 远端判不了 ⇒ 空集 + `unsupportedByNas` 供空态提示），测试 4 条。
+- 接线（DeckScreen `"nas"` 分支）：`NasDeckScope.apply(deckItemsFromBacklog(...), cleanupScope)` → `filterByKinds` → 手机当前批在前 → `take(batchSize)` 为当前批、`drop(batchSize)` 进 `nasDeckQueue`；`nasBatchReviewed`/`nasBatchTotal` 记录完成页计数。
+- `NasDeckScreen`：`onRemoveNasItem`（乐观移除）/`onRestoreNasItem`（失败插回）/`onContinueBatch`/`hasMoreBatches`/`batchTotal`/`onOpenQuarantine`/`scopeHint`；最后一张底部按钮改「完成本批」→ 完成页（复用 `BatchCompletionScreen`）→「继续」切批。
+- `NasSyncViewModel.disposeFromDeck` 改返回 `DeckDisposeOutcome(ok, message)`（拒绝与成功分开），两处调用点都按 `ok` 决定回滚。
+- 守卫测试 `NasDeckAlignmentTest` 3 条（套范围+切批、乐观移除+回滚、完成页接线）。
+
+**B. 重复页**
+- `deck/NasDuplicateKeepPlan`：默认留第一份、toggle 任意份、victims/actionLabel，测试 4 条；`NasDuplicatePolicy.Entry` 增 `modifiedAtMillis`（来自快照 lastModified）。
+- `data/repository/DupVerdictStore` + `DupVerdictSignature`：签名 = 组大小 + 排序后「路径@mtime」的 SHA-256 前 12 字节，测试 3 条；VM 在 `loadNasDuplicates` 命中缓存、校验后写回、并按当前组签名 `retainOnly` 清理旧结论。
+- `NasSyncViewModel.autoVerifyUnchecked(groups)`：进页 LaunchedEffect 触发，只跑无结论的组；自动校验沿用 `verifyDuplicateGroups`（每份首尾各 256KB）。
+- 页面：`keepPaths: Map<Long, Set<String>>` 多保留集；组卡动作行三枚文字按保留集实时改写（内容不同组琥珀色）；DIFFERS 单组/批量各一枚 `LqConfirmDialog`；多选条改「保留所选 · 将移走 Y 份」；顶栏方案 B（状态条 + 校验进度 + 重新校验）；内容不同的组在校验结论出现后置顶。
+
+**坑（本轮新增）**
+- 模拟器连续 install/重启后进入「ANR 连环 + 重启黑屏」状态：进程活着但 `screencap` 全黑、`uiautomator dump` null root；先 `adb reboot` 一轮，仍黑就换模拟器实例（别 wipe）。
+- **debug APK 增量打包会留空洞**：本次重打后 APK 从 126.47MB 虚增到 129.53MB（zipflinger 在 classes10/11.dex 前留 2MB/1MB 空洞）。出货前若体积异常，先 `rm -f app/build/outputs/apk/debug/*.apk && rm -rf app/build/intermediates/apk/debug` 再 assemble（干净包 126,469,838 bytes）。
+
+#### r662 摘要（上一包）
 - **r662 改了什么（用户两项报障，见 0.1）**：
   ① **NAS 牌堆左上角日期「58297 Sep」**：`LocalImageRepository.millisOrNull` 把本就是**毫秒**的 `DATE_TAKEN` 无条件 ×1000（变成微秒级 ⇒ 5.8 万年），手机牌堆顶栏走 `dateModified` 没暴露，只有 NAS 统一牌堆 `DeckItem.timeMillis`（优先 dateTaken）中招。修=按量级归一（秒 ×1000 / 微秒 ÷1000，与 `GalleryGrouping.normalizeMillis` 同口径），带 4 条单测；
   ② **从牌堆开大图顶部露出牌堆背景与控件**：r660 把 `NasDeckScreen` 塞进 `TopBar` 之下的 `weight(1f)` 槽，查看器 overlay 只能盖剩余高度。修=顶栏改为**槽位传入 NAS 页、画在页内唯一调用点**，整屏交给 NAS 页，overlay 在函数根层 ⇒ 连状态栏一起盖住。
@@ -42,7 +69,7 @@
 
 1. 先 `export MSYS_NO_PATHCONV=1`；改完跑 GATE 前先 `./gradlew --stop`。
 2. GATE：`./gradlew testDebugUnitTest :app:detekt :app:lintDebug > .shots/gate<r>.log 2>&1; echo EXIT=$?`。**全量约 9–10 分钟**，SYNC 默认 30s、上限 ~295s 等不到 —— 要么 `process_type: BACKGROUND`，要么像上面那样写日志再 grep（本轮第一次跑就是 SYNC 超时，Gradle 自己跑完了，日志还在）。
-3. 抬版本：`app/build.gradle.kts` 的 `versionCode` / `versionName`（当前 **493 / 0.56.45-liangqing**）。
+3. 抬版本：`app/build.gradle.kts` 的 `versionCode` / `versionName`（当前 **494 / 0.56.46-liangqing**）。
 4. `./gradlew assembleDebug`（约 1 分钟）→ `python tools/lq_ship.py --name "两清-r<编号>-<中文摘要>-<版本>.apk"`。脚本会 aapt2 读包**硬校验文件名里的版本**（不符直接拒），复制到根目录，18 dex 全量 dexdump 汇总（`PASS (<255)` 是硬红线，255 封顶），再清临时大文件。
 5. 出货行（包名 / bytes / md5 / dex）写进本文档顶部，再 commit。**未 push**（用户没让推）。
 
@@ -58,25 +85,33 @@
 
 **待办（按优先级）**
 
-1. **~~等用户回传「NAS 牌堆左上角是一串数字」~~ ✅ r662**：截图已到（`58297 Sep`），根因=`millisOrNull` 对 DATE_TAKEN 重复 ×1000，已修+单测（见 0.1）。**剩真机装 493 后目视一次**（NAS 牌堆日期应为正常「yyyy MMM」）。
-2. **图集计数异常（0.1 观察项）**：模拟器图库首页一度显示「507 个图集」（MediaStore 约 10 桶），未查因；先复现、再看是不是 r258 僵尸图集类的老问题，别盲目清数据。
-3. **重复页顶部 UI 三方案等用户拍板**（A 两行顶栏+44dp 工具条，推荐；B 标题收成一张卡；C 类型筛选上移段控）。视觉稿：artifact「两清 · NAS 重复页顶部信息区 三方案视觉稿 + 相册缩略图统一」（5 张 390×844 板：A/B/C + 统计页相册行 + 图库瓦片参照）。定了改 `ui/NasDuplicateGroupsScreen.kt` 顶栏 + 它的 `DuplicateHeader`。
-4. r646 三项旧账仍未验：缩略图耗时、真数据对齐抽查、父目录弱校验。
-5. 如果用户要求「从设置跳进图库后按返回应回设置」：现在 `currentScreen = DECK` 且 `DECK.parent == null`，返回＝退出应用（与「NAS 同步 → 图库」入口同一行为）。要改就给这次跳转记一个来源标记，在 `DeckScreen` 里拦 `BackHandler`。
+1. **补验 r663 四项（最高优先，模拟器恢复后第一件事）**：①NAS 卡上滑 → 卡片立刻消失 + 「已把 NAS 那份移入隔离区」回执；②停掉 mock 后再上滑 → 卡片**插回原位** + 拒绝原因；③手机段下滑到底 →「完成本批」→ 完成页 →「继续」进入 NAS 段；④NAS 重复页进页自动校验（进度行）、组内多选保留、内容不同组的确认框。模拟器当前黑屏，`adb reboot` 无效则换实例（绝不 wipe）。
+2. **~~等用户回传「NAS 牌堆左上角是一串数字」~~ ✅ r662**：已修+单测（见 0.1）。**剩真机装 494 后目视一次**（NAS 牌堆日期应为正常「yyyy MMM」）。
+3. **图集计数异常（0.1 观察项）**：模拟器图库首页一度显示「507 个图集」（MediaStore 约 10 桶），未查因；先复现、再看是不是 r258 僵尸图集类的老问题，别盲目清数据。
+4. **~~重复页顶部 UI 三方案~~ ✅ r663**：用户已拍板「全面对齐 + 多选保留 + 内容不同可处理 + 自动校验持久化」；顶栏按设计稿**方案 B** 落地（视觉稿：Canvas artifact `nas-duplicate-redesign.canvas.tsx`）。
+5. r646 三项旧账仍未验：缩略图耗时、真数据对齐抽查、父目录弱校验。
+6. 如果用户要求「从设置跳进图库后按返回应回设置」：现在 `currentScreen = DECK` 且 `DECK.parent == null`，返回＝退出应用（与「NAS 同步 → 图库」入口同一行为）。要改就给这次跳转记一个来源标记，在 `DeckScreen` 里拦 `BackHandler`。
 
-**本轮（r662）动过的文件**
+**本轮（r663）动过的文件**
 
-- `data/repository/LocalImageRepository.kt`：`millisOrNull` 改为 `normalizeTakenMillis`（秒/毫秒/微秒按量级归一；≤0→null）。
-- `ui/screens/NasDeckScreen.kt`：新增 `topBar` 槽位（页内唯一调用点，空态共用）；状态栏/导航栏内边距挪进来，卡片区与底部提示补回 20dp 横边距；删掉空态早退分支。
-- `ui/screens/DeckScreen.kt`：`"nas"` 分支从 `Column{TopBar; NasDeckScreen(weight)}` 改为 `NasDeckScreen(fillMaxSize, topBar = { TopBar(...) })`。
-- 新增测试：`MediaStoreTakenMillisTest`（4）、`TopBarDateFormatTest`（3）、`NasDeckViewerHostingTest`（2，源码守卫）。
-- `app/build.gradle.kts`：493 / 0.56.45-liangqing。
+- 新增 `deck/NasDeckScope.kt`（整理范围→NAS 条目）、`deck/NasDuplicateKeepPlan.kt`（多保留集）、`data/repository/DupVerdictStore.kt`（校验结论持久化）。
+- `ui/screens/DeckScreen.kt`：`"nas"` 分支套整理范围 + 切批 + 队列/计数 + 乐观移除/回滚/继续接线 + `scopeHint`。
+- `ui/screens/NasDeckScreen.kt`：`onRemoveNasItem`/`onRestoreNasItem`、批次完成页（「完成本批」→`BatchCompletionScreen`→「继续」）、空态提示。
+- `ui/screens/DeckLocalState.kt`：`nasDeckQueue`/`nasBatchReviewed`/`nasBatchTotal`。
+- `ui/NasDuplicateGroupsScreen.kt`：多保留集、动作行实时文案、DIFFERS 确认框、多选条「保留所选」、顶栏方案 B、自动校验触发、DIFFERS 置顶。
+- `app/NasSyncViewModel.kt`：`disposeFromDeck` 结构化结果、`autoVerifyUnchecked`、结论持久化/清理、Entry.mtime。
+- `data/repository/NasDuplicatePolicy.kt`：`Entry.modifiedAtMillis`。
+- 新增测试：`NasDeckScopeTest`（4）、`NasDuplicateKeepPlanTest`（4）、`DupVerdictSignatureTest`（3）、`NasDeckAlignmentTest`（3，源码守卫）。
+- `app/build.gradle.kts`：494 / 0.56.46-liangqing。
 
-**未验清单（493 这一包）**
+**未验清单（494 这一包）**
 
-- 真机逐项验收 —— 493 只装过模拟器；NAS 牌堆日期（有 DATE_TAKEN 的真机照片）需真机确认。
-- 浅色主题：查看器整屏已验（1.6/255），但只在 0B 视频卡上；浅色卡片/组头观感未逐页看。
+- 上滑成功/失败回滚、完成本批→继续、重复页自动校验与多选保留 —— **模拟器黑屏未验**（见待办 1）。
+- 真机逐项验收 —— 494 只装过模拟器。
 - 混合态牌堆：NAS 段上滑、跨来源查看器翻页、查看器打开时切换器收起（r658/r659 遗留，至今只有代码路径）。
+- 图集计数 507 异常（见待办 3）。
+
+**上一轮（r662）动过的文件**
 - 图集计数 507 异常（见待办 2）。
 
 **上一轮（r661）动过的文件**

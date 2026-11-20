@@ -1169,6 +1169,12 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                     // 交给 NAS 页画**在其内部**，整屏交给 NAS 页 —— 查看器 overlay 在 NAS 页根层，
                     // 只有这样才能把顶栏与状态栏一起盖住（原来顶栏在外层 Column，overlay 只剩 weight 槽）。
                     val nasCurrentMillis = local.nasDeckItems.getOrNull(local.nasDeckIndex)?.timeMillis
+                    // r663：NAS 侧判不了实况/截图/录屏/全景（需本地特征），选中这些档位时如实提示换档。
+                    val nasScopeHint = if (
+                        com.liangqing.photos.deck.NasDeckScope.unsupportedByNas(cleanupScope.filter)
+                    ) {
+                        "「实况/截图/录屏/全景」需要在手机本地判断，NAS 侧无法可靠识别 —— 请换一个类型或选「全部」。"
+                    } else null
                     com.liangqing.photos.ui.NasDeckScreen(
                         items = local.nasDeckItems,
                         index = local.nasDeckIndex,
@@ -1177,7 +1183,9 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                         onDismiss = {
                             local.isNasCleanupMode = false
                             local.nasDeckItems = emptyList()
+                            local.nasDeckQueue = emptyList()
                             local.nasDeckIndex = 0
+                            local.nasBatchReviewed = 0
                             local.nasViewerOpen = false
                             // 回到「整理范围」，让用户能看到刷新后的清单数量。
                             local.showAlbumCleanupSheet = true
@@ -1212,9 +1220,40 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                             if (local.nasDeckIndex > local.nasDeckItems.lastIndex) {
                                 local.nasDeckIndex = local.nasDeckItems.lastIndex.coerceAtLeast(0)
                             }
+                            local.nasBatchReviewed += 1
                         },
+                        // r663（用户报障「上滑了照片，照片还在」）：NAS 条目改为**乐观移除** ——
+                        // 上滑立刻从牌堆移除并翻页；处置被拒/失败时由 `onRestoreNasItem` 插回原位。
+                        onRemoveNasItem = { media ->
+                            local.nasDeckItems = local.nasDeckItems.filterNot { it.key == media.key }
+                            local.nasDeckIndex = local.nasDeckIndex
+                                .coerceIn(0, local.nasDeckItems.lastIndex.coerceAtLeast(0))
+                            local.nasBatchReviewed += 1
+                        },
+                        onRestoreNasItem = { media, restoreIndex ->
+                            val restored = local.nasDeckItems.toMutableList().apply {
+                                add(restoreIndex.coerceIn(0, size), com.liangqing.photos.deck.DeckItem.Nas(media))
+                            }
+                            local.nasDeckItems = restored
+                            local.nasDeckIndex = restoreIndex.coerceIn(0, restored.lastIndex)
+                            local.nasBatchReviewed = (local.nasBatchReviewed - 1).coerceAtLeast(0)
+                        },
+                        // r663：按手机牌堆同款「每批 N 张」切批 —— 批完进完成页，「继续」进下一批。
+                        hasMoreBatches = local.nasDeckQueue.isNotEmpty(),
+                        batchReviewed = local.nasBatchReviewed,
+                        onContinueBatch = {
+                            val batch = p.batchSize.coerceAtLeast(1)
+                            local.nasDeckItems = local.nasDeckQueue.take(batch)
+                            local.nasDeckQueue = local.nasDeckQueue.drop(batch)
+                            local.nasDeckIndex = 0
+                            local.nasBatchReviewed = 0
+                            local.nasBatchTotal = local.nasDeckItems.size
+                        },
+                        batchTotal = local.nasBatchTotal,
                         // r651：卡片地点与手机牌堆共用同一个开关 —— 关掉两页一起不显示、也不发 Geocoder。
-                        showCardLocation = p.displayArgs.showCardLocation
+                        showCardLocation = p.displayArgs.showCardLocation,
+                        scopeHint = nasScopeHint,
+                        onOpenQuarantine = p.onNavigateToQuarantine
                     )
                 }
                 else -> {
@@ -2011,18 +2050,32 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                 // 先把清单摊成牌堆条目，再进整理模式。加载在本机批次之后（先手机后 NAS）。
                 scope.launch {
                     // 只把勾中的那几类摊进牌堆 —— 四类不混在一起。
-                    val nasItems = com.liangqing.photos.deck.DeckMediaSource.filterByKinds(
+                    // r663（用户：「整理照片的分组在这没起作用，所有照片都进牌堆了」）：
+                    // ① 先套整理范围的「时间 + 类型」（与手机牌堆同一口径，NAS 侧无法可靠判定的
+                    //    实况/截图/录屏/全景档位会得到空集）；② 再按手机同款「每批 N 张」切批，
+                    //    本批之后的条进 nasDeckQueue，批完进完成页。
+                    val scopedNas = com.liangqing.photos.deck.NasDeckScope.apply(
                         nasViewModel.deckItemsFromBacklog(
                             includeQuarantine = com.liangqing.photos.deck.DeckListKind.QUARANTINE in local.selectedNasKinds
                         ),
+                        cleanupScope,
+                        System.currentTimeMillis()
+                    )
+                    val nasItems = com.liangqing.photos.deck.DeckMediaSource.filterByKinds(
+                        scopedNas,
                         local.selectedNasKinds
                     ).map { com.liangqing.photos.deck.DeckItem.Nas(it) }
                     // r659（用户：「全部放进同一个牌堆里面整理」）：正在整理的这批手机照片
                     // 不因为选了 NAS 清单而被丢掉 —— 排在前面，与 NAS 条目同一张牌堆，
                     // 上滑按条目来源分派（手机 → 回收站，NAS → 隔离区/放回）。
                     val phoneItems = local.currentBatch.map { com.liangqing.photos.deck.DeckItem.Local(it) }
-                    local.nasDeckItems = phoneItems + nasItems
+                    val allItems = phoneItems + nasItems
+                    val batch = p.batchSize.coerceAtLeast(1)
+                    local.nasDeckItems = allItems.take(batch)
+                    local.nasDeckQueue = allItems.drop(batch)
                     local.nasDeckIndex = 0
+                    local.nasBatchReviewed = 0
+                    local.nasBatchTotal = local.nasDeckItems.size
                     local.nasViewerOpen = false
                     local.isNasCleanupMode = true
                     latestAlbumCleanupModeChange(false)

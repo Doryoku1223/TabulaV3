@@ -103,7 +103,23 @@ fun NasDeckScreen(
      */
     onViewerVisibilityChange: ((Boolean) -> Unit)? = null,
     /** r659：手机上那张的上滑 —— 与本机牌堆完全同一条路（移进回收站 + 可撤销）。 */
-    onRemoveLocal: (com.tabula.v3.data.model.ImageFile) -> Unit = {}
+    onRemoveLocal: (com.tabula.v3.data.model.ImageFile) -> Unit = {},
+    /**
+     * r663（用户报障「上滑了照片，照片还在」）：NAS 条目上滑 = **乐观移除** —— 调用方立刻把它
+     * 从牌堆列表摘掉并翻页；处置被拒/失败时用 [onRestoreNasItem] 按原位置插回。
+     */
+    onRemoveNasItem: (DeckMedia) -> Unit = {},
+    onRestoreNasItem: (DeckMedia, Int) -> Unit = { _, _ -> },
+    /** r663：批次机制（与手机牌堆同款）—— 本批处理完进完成页；还有下一批时「继续」切批。 */
+    hasMoreBatches: Boolean = false,
+    batchReviewed: Int = 0,
+    /** r663：本批起始张数（完成页「本次看了 N 张」）。 */
+    batchTotal: Int = 0,
+    onContinueBatch: () -> Unit = {},
+    /** 完成页「查看标记」的去处（NAS 模式 = 隔离区）。 */
+    onOpenQuarantine: () -> Unit = {},
+    /** r663：整理范围选了 NAS 判不了的档位（实况/截图/录屏/全景）时的提示。 */
+    scopeHint: String? = null
 ) {
     val isDarkTheme = com.tabula.v3.ui.theme.LocalIsDarkTheme.current
     val textColor = LqColor.primaryText(isDarkTheme)
@@ -125,6 +141,9 @@ fun NasDeckScreen(
     var busy by remember { mutableStateOf(false) }
     // 查看器：非 null = 打开，值为点击时的卡片位置（入场动画从缩略图放大）。
     var viewing by remember { mutableStateOf<SourceRect?>(null) }
+    // r663：本批收尾 —— 最后一张上点「完成本批」（下滑保留的条也算看过）→ 完成页 →「继续」下一批。
+    var batchDone by remember { mutableStateOf(false) }
+    LaunchedEffect(batchTotal) { batchDone = false }
 
     // 上滑释放后的 Genie 动画目标：NAS 卡片没有本机 Uri，牌堆会走同一条动画的 fallback 分支，
     // 这里仍需要一个控制器实例（与手机牌堆同类型，便于以后接真位图）。
@@ -172,9 +191,35 @@ fun NasDeckScreen(
         // 才能整屏盖住顶栏与状态栏。**唯一调用点**，空态共用同一个顶栏。
         topBar()
 
-        if (items.isEmpty()) {
-            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                Text("没有要整理的 NAS 条目。", color = secondary, fontSize = LqFont.Body)
+        if (items.isEmpty() || batchDone) {
+            if (batchDone || batchReviewed > 0) {
+                // r663：本批收尾 → 与手机牌堆同一个完成页（有下一批点「继续」，没有则回整理范围）。
+                Box(Modifier.fillMaxWidth().weight(1f)) {
+                    com.tabula.v3.ui.components.BatchCompletionScreen(
+                        totalReviewed = batchTotal,
+                        totalMarked = batchReviewed,
+                        onContinue = {
+                            batchDone = false
+                            if (hasMoreBatches) onContinueBatch() else onDismiss()
+                        },
+                        onViewMarked = onOpenQuarantine,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            } else {
+                Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("当前整理范围/类型下没有要整理的 NAS 条目。", color = secondary, fontSize = LqFont.Body)
+                        scopeHint?.let {
+                            Text(
+                                it,
+                                color = secondary,
+                                fontSize = LqFont.Caption,
+                                modifier = Modifier.padding(top = 8.dp, start = 24.dp, end = 24.dp)
+                            )
+                        }
+                    }
+                }
             }
         } else {
             // 卡片区：与本机牌堆同一个 SwipeableCardStack（手势/动画/几何/查看器全部共用）。
@@ -195,14 +240,18 @@ fun NasDeckScreen(
                         when (item) {
                             is DeckItem.Local -> onRemoveLocal(item.image)
                             is DeckItem.Nas -> {
-                                // 先翻页再异步处置：与本机牌堆的观感一致，卡片不会在动画后原地重现。
-                                if (safeIndex < items.lastIndex) onIndexChange(safeIndex + 1)
+                                // r663（用户报障「上滑了照片，照片还在」）：乐观移除 —— 立刻摘掉并翻页；
+                                // 处置被拒/失败时按原位置插回，并把原因留在回执里。
+                                val media = item.media
+                                val restoreIndex = safeIndex
+                                onRemoveNasItem(media)
                                 busy = true
                                 message = null
                                 scope.launch {
-                                    val result = vm.disposeFromDeck(item.media)
+                                    val outcome = vm.disposeFromDeck(media)
                                     busy = false
-                                    message = result
+                                    message = outcome.message
+                                    if (!outcome.ok) onRestoreNasItem(media, restoreIndex)
                                 }
                             }
                         }
@@ -255,7 +304,7 @@ fun NasDeckScreen(
                 }
                 if (safeIndex >= items.lastIndex) {
                     Button(
-                        onClick = onDismiss,
+                        onClick = { batchDone = true },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = com.tabula.v3.ui.theme.TabulaColors.EyeGold,
                             contentColor = com.tabula.v3.ui.theme.TabulaColors.CatBlack
@@ -263,7 +312,7 @@ fun NasDeckScreen(
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.padding(top = 4.dp)
                     ) {
-                        Text("完成", fontWeight = FontWeight.Bold, fontSize = LqFont.Caption)
+                        Text("完成本批", fontWeight = FontWeight.Bold, fontSize = LqFont.Caption)
                     }
                 }
             }
@@ -333,14 +382,18 @@ fun NasDeckScreen(
                         onRemoveLocal(target.image)
                         viewing = null
                     } else {
+                        // r663：与牌堆上滑同一条语义 —— 乐观移除，失败按原位置插回。
+                        val media = (target as DeckItem.Nas).media
+                        val restoreIndex = safeIndex
+                        onRemoveNasItem(media)
+                        viewing = null
                         busy = true
                         message = null
                         scope.launch {
-                            val result = vm.disposeFromDeck((target as DeckItem.Nas).media)
+                            val outcome = vm.disposeFromDeck(media)
                             busy = false
-                            message = result
-                            viewing = null
-                            onIndexChange((safeIndex + 1).coerceAtMost(items.lastIndex))
+                            message = outcome.message
+                            if (!outcome.ok) onRestoreNasItem(media, restoreIndex)
                         }
                     }
                 }

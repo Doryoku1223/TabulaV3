@@ -20,7 +20,13 @@ object NasDuplicatePolicy {
     const val MIN_BYTES = 1L * 1024L * 1024L
     const val MIN_GROUP_MEMBERS = 2
 
-    data class Entry(val path: String, val displayName: String, val sizeBytes: Long)
+    /** r663：带上修改时间 —— 校验结论的持久化键要能识别「文件变了」。 */
+    data class Entry(
+        val path: String,
+        val displayName: String,
+        val sizeBytes: Long,
+        val modifiedAtMillis: Long? = null
+    )
 
     data class Group(val members: List<Entry>, val sizeBytes: Long) {
         /** 留一份、其余可释放的字节数。 */

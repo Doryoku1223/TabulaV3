@@ -59,6 +59,12 @@ internal class DeckLocalState {
     /** r659：统一牌堆会话 —— 手机那张（`DeckItem.Local`）在前，NAS 清单（`DeckItem.Nas`）在后。 */
     var nasDeckItems by mutableStateOf<List<com.liangqing.photos.deck.DeckItem>>(emptyList())
     var nasDeckIndex by mutableIntStateOf(0)
+    /** r663：统一牌堆按手机同款「每批 N 张」切批 —— 本批之后剩下的条排在这里。 */
+    var nasDeckQueue by mutableStateOf<List<com.liangqing.photos.deck.DeckItem>>(emptyList())
+    /** r663：本批已处置的条数（完成页计数）；批次切换时清零。 */
+    var nasBatchReviewed by mutableIntStateOf(0)
+    /** r663：本批起始张数（完成页「本次看了 N 张」用；含下滑保留的条）。 */
+    var nasBatchTotal by mutableIntStateOf(0)
     /** r658：NAS 查看器是否打开。开着时底部的「卡片/图库」切换器要汿下去 —— 否则它绘在
      *  NAS 查看器之上，把查看器自己的详情胶囊盖住（用户报障）。 */
     var nasViewerOpen by mutableStateOf(false)
