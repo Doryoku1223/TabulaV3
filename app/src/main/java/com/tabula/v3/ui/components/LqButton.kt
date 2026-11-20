@@ -26,6 +26,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.tabula.v3.ui.theme.LqColor
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
@@ -61,6 +62,10 @@ fun LqButton(
     fillWidth: Boolean = false,
     /** r668：可选文字色（隔离/删除等语义色）；不传按 tone 的既有规则。 */
     textColorOverride: Color? = null,
+    /** r669（用户：「整组都不要变成两行，要统一成一行」）：并排窄按钮不够宽时，
+     *  单行硬约束 + 收窄左右内边距，宁可略挤也不折行。 */
+    singleLine: Boolean = false,
+    horizontalPadding: Dp = 20.dp,
     leading: (@Composable () -> Unit)? = null
 ) {
     val isDark = LocalIsDarkTheme.current
@@ -105,7 +110,7 @@ fun LqButton(
                 onClick = onClick
             )
             .defaultMinSize(minWidth = 64.dp)
-            .padding(horizontal = 20.dp),
+            .padding(horizontal = horizontalPadding),
         contentAlignment = Alignment.Center
     ) {
         Row(
@@ -128,6 +133,8 @@ fun LqButton(
             Text(
                 text = text,
                 color = if (enabled) contentColor else contentColor.copy(alpha = 0.5f),
+                maxLines = if (singleLine) 1 else Int.MAX_VALUE,
+                softWrap = !singleLine,
                 style = MaterialTheme.typography.bodyLarge.copy(
                     fontSize = com.tabula.v3.ui.theme.LqFont.Body,
                     fontWeight = FontWeight.SemiBold

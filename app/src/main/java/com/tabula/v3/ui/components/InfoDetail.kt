@@ -60,33 +60,75 @@ fun InfoDetail(
             horizontalArrangement = Arrangement.End,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                if (expanded) "ⓘ 收起详情" else "ⓘ 详情",
-                color = LqColor.AccentBlue,
-                fontSize = LqFont.Caption
-            )
-            Icon(
-                imageVector = if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
-                contentDescription = null,
-                tint = LqColor.AccentBlue,
-                modifier = Modifier.size(18.dp)
-            )
+            InfoDetailTriggerLabel(expanded = expanded)
         }
         if (expanded) {
-            // r645：展开后的长段落同样两端对齐（以前是普通 Text，右缘参差）。
-            JustifiedNoteText(
-                text = text,
-                style = MaterialTheme.typography.bodySmall.copy(
-                    fontSize = LqFont.Caption,
-                    lineHeight = 16.sp
-                ),
-                color = LqColor.secondaryText(),
-                modifier = Modifier.padding(
-                    start = horizontalPadding,
-                    end = horizontalPadding,
-                    bottom = 12.dp
-                )
-            )
+            InfoDetailBody(text = text, horizontalPadding = horizontalPadding)
         }
+    }
+}
+
+/**
+ * r669（用户：「详情改到和之前一样，放到可释放 XXG 后面，统一成一行」）：
+ * 折叠入口拆成可嵌入的触发器 —— 视觉与设置页的 InfoDetail 完全一致，
+ * 但允许放在统计行的末尾，而不是独占一行靠右。
+ */
+@Composable
+fun InfoDetailTrigger(
+    expanded: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick
+            )
+            .padding(horizontal = 4.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        InfoDetailTriggerLabel(expanded = expanded)
+    }
+}
+
+/** 展开后的正文（两端对齐），InfoDetail 与行内触发器共用，保证同一套字号/配色。 */
+@Composable
+fun InfoDetailBody(
+    text: String,
+    modifier: Modifier = Modifier,
+    horizontalPadding: Dp = 16.dp
+) {
+    // r645：展开后的长段落同样两端对齐（以前是普通 Text，右缘参差）。
+    JustifiedNoteText(
+        text = text,
+        style = MaterialTheme.typography.bodySmall.copy(
+            fontSize = LqFont.Caption,
+            lineHeight = 16.sp
+        ),
+        color = LqColor.secondaryText(),
+        modifier = modifier.padding(
+            start = horizontalPadding,
+            end = horizontalPadding,
+            bottom = 12.dp
+        )
+    )
+}
+
+@Composable
+private fun InfoDetailTriggerLabel(expanded: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            if (expanded) "ⓘ 收起详情" else "ⓘ 详情",
+            color = LqColor.AccentBlue,
+            fontSize = LqFont.Caption
+        )
+        Icon(
+            imageVector = if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+            contentDescription = null,
+            tint = LqColor.AccentBlue,
+            modifier = Modifier.size(18.dp)
+        )
     }
 }

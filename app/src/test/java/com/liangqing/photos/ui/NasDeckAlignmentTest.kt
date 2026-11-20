@@ -138,6 +138,31 @@ class NasDeckAlignmentTest {
     }
 
     @Test
+    fun `r669 header keeps stats full and reuses settings detail collapsible`() {
+        val page = source("com/liangqing/photos/ui/NasDuplicateGroupsScreen.kt")
+        assertTrue(
+            "r669：统计行必须是单个 Text（组数/副本/可释放同段），不许再拆成抢宽度的两段",
+            page.contains("buildAnnotatedString {") &&
+                page.contains("个副本 · 可释放 ")
+        )
+        assertTrue(
+            "r669：详情收起/展开必须复用设置页同款触发器与正文（且与统计同一行）",
+            page.contains("com.tabula.v3.ui.components.InfoDetailTrigger(") &&
+                page.contains("com.tabula.v3.ui.components.InfoDetailBody(")
+        )
+
+        val button = source("com/tabula/v3/ui/components/LqButton.kt")
+        assertTrue(
+            "r669：LqButton 必须支持单行硬约束",
+            button.contains("singleLine: Boolean") && button.contains("maxLines = if (singleLine) 1")
+        )
+        assertTrue(
+            "r669：组卡三枚按钮必须单行（「整组都不要」不许折成两行）",
+            page.contains("singleLine = true") && page.contains("horizontalPadding = 8.dp")
+        )
+    }
+
+    @Test
     fun `cached backlog disposal moves the single file directly`() {
         val vm = source("com/liangqing/photos/app/NasSyncViewModel.kt")
         assertTrue(

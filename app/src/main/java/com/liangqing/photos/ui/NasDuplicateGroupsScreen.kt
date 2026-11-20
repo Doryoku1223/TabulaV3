@@ -52,6 +52,9 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -257,36 +260,34 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                         .fillMaxWidth()
                         .padding(horizontal = PageInsets.CONTENT_HORIZONTAL)
                 ) {
-                    // r668（用户：「顶部排版依然凌乱」）：收敛成两行 —— 统计+详情入口一行、校验状态一行；
-// 判定口径与盘点时间收进「详情」展开，默认不占版面。
+                    // r669（用户：「可释放 XXG 显示不全」「详情改到和之前一样，放到可释放后面，统一成一行」）：
+                    // 统计单个 Text 吃剩余宽度（不与 Spacer 分权重，不会截断）；「ⓘ 详情」同处一行、
+                    // 靠右对齐（用户：「紧挨着前面内容不好看」），展开样式沿用设置页同款触发器/正文。
                     var showTopDetail by remember { mutableStateOf(false) }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            "${visibleGroups.size} 组",
-                            color = textColor,
-                            fontSize = LqFont.Caption,
-                            fontWeight = FontWeight.Medium
-                        )
-                        Text(
-                            " · $copies 个副本 · 可释放 " +
-                                formatBytes(com.liangqing.photos.deck.NasDuplicateTypeFiltering.releasableBytes(visibleGroups)),
-                            color = secondaryTextColor,
+                            buildAnnotatedString {
+                                withStyle(
+                                    SpanStyle(color = textColor, fontWeight = FontWeight.Medium)
+                                ) { append("${visibleGroups.size} 组") }
+                                withStyle(SpanStyle(color = secondaryTextColor)) {
+                                    append(
+                                        " · $copies 个副本 · 可释放 " +
+                                            formatBytes(
+                                                com.liangqing.photos.deck.NasDuplicateTypeFiltering
+                                                    .releasableBytes(visibleGroups)
+                                            )
+                                    )
+                                }
+                            },
                             fontSize = LqFont.Caption,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
+                            modifier = Modifier.weight(1f)
                         )
-                        Spacer(Modifier.weight(1f))
-                        Text(
-                            "详情",
-                            color = LqColor.AccentBlue,
-                            fontSize = LqFont.Caption,
-                            modifier = Modifier
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null
-                                ) { showTopDetail = !showTopDetail }
-                                .padding(horizontal = 4.dp, vertical = 4.dp)
+                        com.tabula.v3.ui.components.InfoDetailTrigger(
+                            expanded = showTopDetail,
+                            onClick = { showTopDetail = !showTopDetail }
                         )
                     }
                     if (showTopDetail) {
@@ -294,15 +295,10 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                             "盘点于 " + java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault())
                                 .format(java.util.Date(millis)) + "。"
                         }.orEmpty()
-                        com.tabula.v3.ui.components.JustifiedNoteText(
+                        com.tabula.v3.ui.components.InfoDetailBody(
                             text = "判定口径：先按文件大小分组（≥ 1 MB、≥ 2 份），再对每份取头 256 KB + 尾 256 KB 算 SHA-256。" +
                                 "进页自动校验；结论按文件版本记住，文件没变不重复跑。" + loadedText,
-                            color = secondaryTextColor,
-                            style = androidx.compose.ui.text.TextStyle(
-                                fontSize = LqFont.Caption,
-                                lineHeight = 17.sp
-                            ),
-                            modifier = Modifier.padding(top = 6.dp)
+                            horizontalPadding = 0.dp
                         )
                     }
                     val checked = verdicts.size
@@ -832,11 +828,16 @@ private fun DuplicateGroupCard(
             )
         }
         if (verdict == NasContentCheck.Verdict.DIFFERS) {
-            Text(
-                "这几份内容不同（首尾 256KB 摘要不一致）。移入隔离区可放回，但删除前请逐张看一遍。",
+            // r669（用户：「三个按钮下面的备注小字页边距还没处理」）：与卡片正文同宽、两端对齐，
+            // 首行右缘也齐卡边，不再参差。
+            com.tabula.v3.ui.components.JustifiedNoteText(
+                text = "这几份内容不同（首尾 256KB 摘要不一致）。移入隔离区可放回，但删除前请逐张看一遍。",
                 color = Color(0xFFFF9500),
-                fontSize = LqFont.Micro,
-                modifier = Modifier.padding(top = 2.dp)
+                style = androidx.compose.ui.text.TextStyle(
+                    fontSize = LqFont.Micro,
+                    lineHeight = 15.sp
+                ),
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
             )
         }
     }
@@ -857,7 +858,10 @@ private fun GroupActionChip(
         modifier = modifier,
         tone = com.tabula.v3.ui.components.LqButtonTone.Secondary,
         enabled = enabled,
-        textColorOverride = color
+        textColorOverride = color,
+        // r669：三枚并排在 400dp 真机上「整组都不要」曾折成两行 —— 单行硬约束 + 8dp 内边距。
+        singleLine = true,
+        horizontalPadding = 8.dp
     )
 }
 

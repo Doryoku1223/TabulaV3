@@ -1,18 +1,25 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r668 快照 · 2026-11-20 · **已出货 499**）
+## 🚨 换手第一屏（r670 快照 · 2026-11-20 · **已出货 501**）
 
-- **HEAD = r668（`git log -1` 自取）**，已出货 **499 / 0.56.51-liangqing**（真机已装）。
-- **最新包**：`两清-r668-整组保留生效-按钮加框-0.56.51.apk`（499，126,502,606 bytes，md5 `3b09b02236be74a9e3f97eecf1a45f6e`）。dex 18 个全量 `PASS (<255)`：最高 `NasDuplicateGroupsScreenKt` **212**（余量 43）。
-- **r668 改了什么（用户四点，见 0.7）**：
-  ① **整组保留真正生效**：组内全部勾保留 → 按钮变「全部保留」→ 记录签名（`lq-dup-kept`）、组移出清单、重启不回来；页脚「已保留 N 组 · 撤销」可整体恢复；批量条同样支持「全部保留」。
-  ② **三个动作加框**：改走共享 `LqButton`（Secondary 描边 + `textColorOverride` 语义色；r650 按钮统一护栏照过）。
-  ③ **底部小字备注**：与卡片同列宽 + `JustifiedNoteText` 两端对齐。
-  ④ **顶部收敛（暂按方案 A）**：统计+「详情」一行、校验状态一行；判定口径与盘点时间收进「详情」展开（12sp 两端对齐）。**设计稿三方案已出**（artifact `nas-duplicate-top-v2.canvas.tsx`），**等用户选 A/B/C**，选定后再定稿。
-- **GATE（r668）**：`testDebugUnitTest` **1325 / 0 / 0 / 8**（204 文件）+ detekt 0 + lint **0 Error**（2I+38W）+ `BUILD SUCCESSFUL in 2m 49s`（--rerun-tasks）。
-- **待用户拍板**：顶部 A/B/C（A 两行+详情内联展开；B 概览卡+底部抽屉；C 单行状态条+收进筛选面板）。
+- **HEAD = r670（`git log -1` 自取）**，已出货 **501 / 0.56.53-liangqing**（真机已装，页面目视过）。
+- **最新包**：`两清-r670-详情靠右单行-0.56.53.apk`（501，126,518,990 bytes，md5 `77c06fea783b59eb228632ca5caa0b93`）。dex 18 个全量 `PASS (<255)`：最高 `NasDuplicateGroupsScreenKt` **210**（余量 45）。
+- **r669 + r670 改了什么（用户选方案 A 后的四处收口，见 0.8）**：
+  ① 顶部统计不再截断（单个 Text 吃剩余宽度；真机实测「200 组 · 203 个副本 · 可释放 1.0 GB」完整显示）；
+  ② 组卡三枚按钮单行（`LqButton` 新增 `singleLine` + `horizontalPadding`，真机实测「整组都不要」不再折行）；
+  ③ 三按钮下的琥珀备注改两端对齐、与卡片同宽；
+  ④ 详情收起/展开复用设置页同款 `InfoDetail` 触发器/正文，入口放在统计行右端同一行。
+- **GATE（r670）**：`testDebugUnitTest` **1326 / 0 / 0 / 8**（204 文件）+ detekt 0 + lint **0 Error**（2I+38W）+ `BUILD SUCCESSFUL in 6m 33s`（--rerun-tasks）。
+- **过程包**：`两清-r669-重复页顶部A定稿-0.56.52.apk`（499/0.56.52，被 r670 取代；versionCode 忘记抬，已在 r670 修正为 501）。
 
-### 0.7 r668（2026-11-20）—— 整组保留、按钮加框、页脚对齐、顶部设计
+### 0.8 r669–r670（2026-11-20）—— 方案 A 定稿四处
+- `InfoDetail.kt`：拆出共享 `InfoDetailTrigger`（`ⓘ 详情 / ⓘ 收起详情` + 箭头）与 `InfoDetailBody`（两端对齐正文），`InfoDetail` 自身改为两者组合，设置页/其它页行为不变。
+- `LqButton.kt`：新增 `singleLine: Boolean = false`（`maxLines=1` + `softWrap=false`）与 `horizontalPadding: Dp = 20.dp`；组卡三枚等宽按钮用 8dp 内边距，真机 400dp 下一行放得下。
+- `NasDuplicateGroupsScreen.kt`：统计行 = 单个 `buildAnnotatedString` Text（`weight(1f)`，组数主色/其余次要色）+ 右端 `InfoDetailTrigger`；展开体紧跟其后；琥珀 DIFFERS 备注改 `JustifiedNoteText`。
+- 测试：`NasDeckAlignmentTest` 增 `r669 header keeps stats full and reuses settings detail collapsible`（1325 → 1326）。
+- 真机目视（r670，20:41）：统计完整、详情靠右、三按钮单行、备注齐边。
+
+#### r668 摘要（上一包）
 
 - 保留：`DupVerdictStore` 增 `lq-dup-kept`（签名集合）；VM `keepDuplicateGroups/clearKeptDuplicateGroups` + `dupKeptCount`；加载时过滤已保留组。
 - 按钮：`LqButton` 增 `textColorOverride`；组卡三动作等宽（`GroupActionChip`）。
@@ -151,7 +158,7 @@
 
 1. 先 `export MSYS_NO_PATHCONV=1`；改完跑 GATE 前先 `./gradlew --stop`。
 2. GATE：`./gradlew testDebugUnitTest :app:detekt :app:lintDebug > .shots/gate<r>.log 2>&1; echo EXIT=$?`。**全量约 9–10 分钟**，SYNC 默认 30s、上限 ~295s 等不到 —— 要么 `process_type: BACKGROUND`，要么像上面那样写日志再 grep（本轮第一次跑就是 SYNC 超时，Gradle 自己跑完了，日志还在）。
-3. 抬版本：`app/build.gradle.kts` 的 `versionCode` / `versionName`（当前 **499 / 0.56.51-liangqing**）。
+3. 抬版本：`app/build.gradle.kts` 的 `versionCode` / `versionName`（当前 **501 / 0.56.53-liangqing**）。
 4. `./gradlew assembleDebug`（约 1 分钟）→ `python tools/lq_ship.py --name "两清-r<编号>-<中文摘要>-<版本>.apk"`。脚本会 aapt2 读包**硬校验文件名里的版本**（不符直接拒），复制到根目录，18 dex 全量 dexdump 汇总（`PASS (<255)` 是硬红线，255 封顶），再清临时大文件。
 5. 出货行（包名 / bytes / md5 / dex）写进本文档顶部，再 commit。**未 push**（用户没让推）。
 
