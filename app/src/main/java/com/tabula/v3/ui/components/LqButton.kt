@@ -71,7 +71,9 @@ fun LqButton(
         LqButtonTone.Text -> accentColor
     }
     // 浅色玻璃卡上「白描边」会隐身（r640/r641 连踩），次按钮用实色灰蓝描边。
-    val borderColor = if (isDark) Color.White.copy(alpha = 0.30f) else Color(0xFF7C8698).copy(alpha = 0.75f)
+    // r652（用户：NAS 重复页批量条「全组都不要」浅色/夜间边框都看不清）：75% 半透明
+    // 压在悬浮玻璃条上仍偏淡 —— 浅色提到实色，夜间 30% → 45%。
+    val borderColor = if (isDark) Color.White.copy(alpha = 0.45f) else Color(0xFF7C8698)
 
     val base = modifier
         .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier)

@@ -89,6 +89,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tabula.v3.ui.components.LqButton
 import com.tabula.v3.ui.components.LqButtonTone
+import com.tabula.v3.ui.components.InfoDetail
 import com.tabula.v3.ui.theme.LqFont
 import kotlin.math.roundToInt
 import com.liangqing.photos.app.ConnectionStatus
@@ -919,42 +920,9 @@ private fun TextAction(text: String, modifier: Modifier = Modifier, onClick: () 
     )
 }
 
-/** 长说明统一收进这里，默认只占一行「ⓘ 详情」；实测结论原文一个字不删。 */
-@Composable
-private fun InfoDetail(text: String) {
-    var expanded by remember { mutableStateOf(false) }
-    // r549：折叠按钮 + 展开后的正文是上下两段，显式包 Column。
-    Column(Modifier.fillMaxWidth()) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null
-            ) { expanded = !expanded }
-            .padding(horizontal = 16.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            if (expanded) "ⓘ 收起详情" else "ⓘ 详情",
-            color = LqColor.AccentBlue,
-            fontSize = LqFont.Caption
-        )
-    }
-    if (expanded) {
-        // r645：展开后的长段落同样两端对齐（以前是普通 Text，右缘参差）。
-        com.tabula.v3.ui.components.JustifiedNoteText(
-            text = text,
-            style = MaterialTheme.typography.bodySmall.copy(
-                fontSize = LqFont.Caption,
-                lineHeight = 16.sp
-            ),
-            color = LqColor.secondaryText(),
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
-        )
-    }
-    }
-}
+// r652：长说明折叠件抽成共享构件（com.tabula.v3.ui.components.InfoDetail）——
+// 用户要求「顶部备注折叠，参考其他浏览器做法，反正要统一」。私有实现删除，
+// 本页 4 处调用点签名不变（默认 horizontalPadding = 16dp，观感与原来一字不差）。
 
 /** 一句结论 + 可选动作。原来失败是飘在背景上的裸红字，旁边孤零零一个描边按钮。 */
 @Composable

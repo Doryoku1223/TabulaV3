@@ -1,6 +1,7 @@
 package com.liangqing.photos.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -27,6 +29,7 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -41,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -53,6 +57,7 @@ import com.tabula.v3.data.repository.NasContentCheck
 import com.tabula.v3.data.repository.NasDuplicatePolicy
 import com.tabula.v3.ui.components.EmptyStateView
 import com.tabula.v3.ui.components.FileFacts
+import com.tabula.v3.ui.components.InfoDetail
 import com.tabula.v3.ui.components.PageInsets
 import com.tabula.v3.ui.components.RemoteViewerEntry
 import com.tabula.v3.ui.components.SourceRect
@@ -504,11 +509,13 @@ private fun DuplicateHeader(
     onVerifyAll: () -> Unit
 ) {
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Text(
-            "判定口径：先按文件大小分组（≥ 1 MB、≥ 2 份），再对每份取头 256 KB + 尾 256 KB 算 SHA-256。" +
+        // r652（用户：「顶部备注文字需要折叠，参考其他浏览器顶部做法，反正要统一」）：
+        // 判定口径长说明收进共享 InfoDetail（NAS 同步页同款「ⓘ 详情」），默认一行，点开全文。
+        // 列表项自带 contentPadding，这里 horizontalPadding 传 0.dp 避免双重缩进。
+        InfoDetail(
+            text = "判定口径：先按文件大小分组（≥ 1 MB、≥ 2 份），再对每份取头 256 KB + 尾 256 KB 算 SHA-256。" +
                 "没点过「校验内容」的组只保证大小相同，不保证内容一样。",
-            color = secondaryTextColor,
-            fontSize = LqFont.Caption
+            horizontalPadding = 0.dp
         )
         Spacer(Modifier.height(6.dp))
         Text(
@@ -584,12 +591,35 @@ private fun DuplicateGroupCard(
                 ) { onToggleSelect() }
         ) {
             if (selectable) {
-                Icon(
-                    if (selected) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
-                    contentDescription = if (selected) "已选中这一组" else "选中这一组",
-                    tint = if (selected) LqColor.AccentBlue else secondaryTextColor,
-                    modifier = Modifier.size(20.dp).padding(end = 6.dp)
-                )
+                // r652（用户：「多选组的小圆点在左上角，很小，不统一」）：换相册/图库多选同款
+                // 24dp 实心圆（MediaBrowser r542 口径：选中蓝底白勾、未选白圆带阴影）。
+                // 原写法 20dp size 里还吃 6dp padding，实绘只有 14dp —— 这是「很小」的根因。
+                // 浅色玻璃卡上白 90% 圆会融底（r640/r641 三连踩同族）：未选态补一道灰蓝细边。
+                Box(
+                    modifier = Modifier
+                        .padding(end = 8.dp)
+                        .size(24.dp)
+                        .shadow(2.dp, CircleShape)
+                        .background(
+                            color = if (selected) LqColor.AccentBlue else Color.White.copy(alpha = 0.9f),
+                            shape = CircleShape
+                        )
+                        .border(
+                            width = 1.dp,
+                            color = if (selected) Color.Transparent
+                            else Color(0xFF7C8698).copy(alpha = 0.55f),
+                            shape = CircleShape
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    // 透明图标只为保留无障碍描述节点；未选态视觉是空白圈，与相册多选一致。
+                    Icon(
+                        Icons.Rounded.CheckCircle,
+                        contentDescription = if (selected) "已选中这一组" else "选中这一组",
+                        tint = if (selected) Color.White else Color.Transparent,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
             }
             Text(
                 "第 ${index + 1} 组",
@@ -627,38 +657,50 @@ private fun DuplicateGroupCard(
         }
 
         Spacer(Modifier.height(2.dp))
-        // r651 真机实测：三个按钮挤一行时「整组都不要」被折成两行（1200px 宽也放不下）。
-        // 拆两行：上行校验与结论，下行两个处置动作，长句给 weight、短句保持原宽。
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onVerify, enabled = !verifying) {
-                Text("校验内容", color = if (verifying) secondaryTextColor else LqColor.AccentBlue, fontSize = LqFont.Caption)
+        // r652（用户：「底部三个文字排版不美观、不统一，请做到一排」）：三个动作收回一行，
+        // SpaceBetween 摊开。r651 折两行是因为中句「保留这份，其余 N 份移隔离」带份数太长
+        // （1200px 放不下）；份数上一行已有（「N 份 · 每份 X」），改短句「保留一份，其余移隔离」
+        // 后任何主题都不折行。内容不同的组没有处置动作，校验按钮与警示语靠左。
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = if (verdict == NasContentCheck.Verdict.DIFFERS) {
+                Arrangement.Start
+            } else {
+                Arrangement.SpaceBetween
+            }
+        ) {
+            TextButton(
+                onClick = onVerify,
+                enabled = !verifying,
+                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    "校验内容",
+                    color = if (verifying) secondaryTextColor else LqColor.AccentBlue,
+                    fontSize = LqFont.Caption,
+                    maxLines = 1
+                )
             }
             if (verdict == NasContentCheck.Verdict.DIFFERS) {
                 Text(
                     "内容不同，建议先别动",
                     color = Color(0xFFFF9500),
                     fontSize = LqFont.Caption,
+                    maxLines = 1,
                     modifier = Modifier.padding(start = 4.dp)
                 )
-            }
-        }
-        if (verdict != NasContentCheck.Verdict.DIFFERS) {
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            } else {
                 TextButton(
                     onClick = onQuarantine,
                     enabled = members.size >= 2,
-                    modifier = Modifier.weight(1f),
                     contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)
                 ) {
                     Text(
-                        "保留这份，其余 ${(members.size - 1).coerceAtLeast(0)} 份移隔离",
+                        "保留一份，其余移隔离",
                         color = LqColor.AccentBlue,
                         fontSize = LqFont.Caption,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        maxLines = 1
                     )
                 }
                 // r651（用户：「考虑到整组照片都不要的情况」）：整组一份不留。
@@ -666,7 +708,7 @@ private fun DuplicateGroupCard(
                 TextButton(
                     onClick = onQuarantineAll,
                     enabled = members.isNotEmpty(),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)
                 ) {
                     Text(
                         "整组都不要",
