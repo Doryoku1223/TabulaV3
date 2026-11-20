@@ -109,6 +109,10 @@ class NasDeckAlignmentTest {
             "r666：加载失败的卡片必须写明「无法预览」",
             source("com/liangqing/photos/ui/NasDeckCard.kt").contains("无法预览")
         )
+        assertTrue(
+            "r667：手机独有的查看器「位置/路径」必须用手机相对目录，不能拿 content:// URI 冒充",
+            source("com/liangqing/photos/ui/NasDeckScreen.kt").contains("media.phoneRelativePaths.firstOrNull()")
+        )
     }
 
     @Test

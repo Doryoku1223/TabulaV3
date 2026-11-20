@@ -1,9 +1,20 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r666 快照 · 2026-11-20 · **已出货 497**）
+## 🚨 换手第一屏（r667 快照 · 2026-11-20 · **已出货 498**）
 
-- **HEAD = r666（`git log -1` 自取）**，已出货 **497 / 0.56.49-liangqing**（真机已装）。
-- **最新包**：`两清-r666-隔离区下滑还原-保留不再出现-0.56.49.apk`（497，126,486,222 bytes，md5 `6edb568ab14f9d9eb1ff03b9a16071b3`）。dex 18 个全量 `PASS (<255)`：最高 `NasDuplicateGroupsScreenKt` 208。
+- **HEAD = r667（`git log -1` 自取）**，已出货 **498 / 0.56.50-liangqing**（真机已装）。
+- **最新包**：`两清-r667-手机独有EXIF位置修正-0.56.50.apk`（498，126,486,222 bytes，md5 `777796ee7b9c4141d9bd8cafc6c5e4ad`）。dex 18 个全量 `PASS (<255)`：最高 `NasDuplicateGroupsScreenKt` 208。
+- **r667 改了什么（用户报障：手机独有的 EXIF 位置不是手机上的位置）**：`DeckMedia` 新增 `phoneRelativePaths`（PHONE_ONLY/SIZE_MISMATCH 从清单/缓存带进来）；`NasDeckScreen` 查看器为手机侧条目用**手机相对目录**填「位置/路径」（`DCIM/Camera` + `DCIM/Camera/文件名`），不再把 `content://` URI 冒充路径；`takenMillis` 对手机独有取拍摄时间。
+- **GATE（r667）**：`testDebugUnitTest` **1324 / 0 / 0 / 8**（204 文件）+ detekt 0 + lint **0 Error**（2I+38W）+ `BUILD SUCCESSFUL in 4m 54s`（--rerun-tasks）。
+- **真机**：498 已装；待用户目视「手机独有」详情里的位置/路径（真机当次被其他应用占用，未代操作）。
+
+### 0.6 r667（2026-11-20）—— 手机独有的 EXIF 位置
+
+- 根因：`DeckMediaSource.fromBacklog` 只带 `phoneUris`（content://），不带 `PhoneOnlyItem.relativePaths`/`SizeMismatchItem.phoneRelativePaths`；查看器 `FileFacts.path = phoneUris.first()`，于是详情面板「路径」是 content:// URI、「位置」为空。
+- 修：DeckMedia 增字段并透传（缓存库本来就存 `relativePaths` 列，无需迁移）；查看器按来源填 folder/path/takenMillis。
+- 测试：`DeckMediaTest.phoneSideItemsCarryRelativePathsForViewerFacts`；`NasDeckAlignmentTest` 增 r667 守卫。
+
+#### r666 摘要（上一包）
 - **r666 改了什么（用户四点，见 0.5）**：
   ① **隔离区下滑 = 放回原位**（上滑仍是彻底删除+确认）；
   ② **保留（下滑/横滑前进）记 seen**，NAS 牌堆构建时过滤 —— 左滑过的内容下次不再出现（与手机牌堆同口径；设置页可重置）；
@@ -123,7 +134,7 @@
 
 1. 先 `export MSYS_NO_PATHCONV=1`；改完跑 GATE 前先 `./gradlew --stop`。
 2. GATE：`./gradlew testDebugUnitTest :app:detekt :app:lintDebug > .shots/gate<r>.log 2>&1; echo EXIT=$?`。**全量约 9–10 分钟**，SYNC 默认 30s、上限 ~295s 等不到 —— 要么 `process_type: BACKGROUND`，要么像上面那样写日志再 grep（本轮第一次跑就是 SYNC 超时，Gradle 自己跑完了，日志还在）。
-3. 抬版本：`app/build.gradle.kts` 的 `versionCode` / `versionName`（当前 **497 / 0.56.49-liangqing**）。
+3. 抬版本：`app/build.gradle.kts` 的 `versionCode` / `versionName`（当前 **498 / 0.56.50-liangqing**）。
 4. `./gradlew assembleDebug`（约 1 分钟）→ `python tools/lq_ship.py --name "两清-r<编号>-<中文摘要>-<版本>.apk"`。脚本会 aapt2 读包**硬校验文件名里的版本**（不符直接拒），复制到根目录，18 dex 全量 dexdump 汇总（`PASS (<255)` 是硬红线，255 封顶），再清临时大文件。
 5. 出货行（包名 / bytes / md5 / dex）写进本文档顶部，再 commit。**未 push**（用户没让推）。
 

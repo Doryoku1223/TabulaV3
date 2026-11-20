@@ -410,6 +410,20 @@ fun NasDeckScreen(
                             val url = path?.let { runCatching { vm.urlFor(it) }.getOrNull() }.orEmpty()
                             // 手机独有清单里的条目没有 NAS 路径：带 localUri，查看器走本地 EXIF 管线。
                             val localUri = media.phoneUris.firstOrNull()?.let { android.net.Uri.parse(it) }
+                            // r667（用户报障：手机独有的 EXIF 信息里位置不对）：手机侧条目必须显示
+                            // **手机上的目录/路径**（MediaStore 相对目录），不能拿 content:// URI 冒充。
+                            val phoneRel = media.phoneRelativePaths.firstOrNull()?.trimEnd('/')
+                            val folder = when {
+                                path != null -> folderTail(path, isFilePath = true)
+                                phoneRel != null -> folderTail(phoneRel, isFilePath = false)
+                                else -> null
+                            }
+                            val displayPath = when {
+                                path != null -> path
+                                phoneRel != null -> "$phoneRel/${media.displayName}"
+                                else -> null
+                            }
+                            val isPhoneOnly = media.source == com.liangqing.photos.deck.DeckSource.PHONE_ONLY
                             RemoteViewerEntry(
                                 key = item.key,
                                 displayName = item.displayName,
@@ -419,8 +433,10 @@ fun NasDeckScreen(
                                     name = item.displayName,
                                     sizeBytes = media.sizeBytes,
                                     modifiedMillis = media.timeMillis,
-                                    folder = path?.let { folderTail(it, isFilePath = true) },
-                                    path = path ?: media.phoneUris.firstOrNull()
+                                    folder = folder,
+                                    path = displayPath,
+                                    // 手机独有的时间语义是「拍摄时间」；NAS 条目仍是修改时间。
+                                    takenMillis = if (isPhoneOnly) media.timeMillis else null
                                 ),
                                 preview = if (url.isNotEmpty()) cachedThumbnail(url, targetPx) else null,
                                 localUri = localUri

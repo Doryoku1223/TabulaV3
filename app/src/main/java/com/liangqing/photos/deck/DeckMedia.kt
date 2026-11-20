@@ -70,6 +70,9 @@ data class DeckMedia(
     val nasPaths: List<String> = emptyList(),
     /** 手机 URI（PHONE_ONLY / SIZE_MISMATCH 有值）。 */
     val phoneUris: List<String> = emptyList(),
+    /** r667：手机侧相对目录（MediaStore RELATIVE_PATH，如 `DCIM/Camera/`）—— 查看器「位置/路径」用，
+     *  否则只能拿 content:// URI 冒充文件位置（用户报障：手机独有的 EXIF 信息里位置不是手机上的位置）。 */
+    val phoneRelativePaths: List<String> = emptyList(),
     val sizeBytes: Long? = null,
     val timeMillis: Long? = null,
     /** 隔离区项的原路径；放回时用它。 */
@@ -116,6 +119,7 @@ object DeckMediaSource {
                     displayName = item.identity.key.substringBeforeLast('@'),
                     isVideo = item.mediaType == MediaType.VIDEO,
                     phoneUris = item.uris,
+                    phoneRelativePaths = item.relativePaths,
                     timeMillis = item.takenAtMillis
                 )
             )
@@ -129,6 +133,7 @@ object DeckMediaSource {
                     isVideo = item.isVideo,
                     nasPaths = item.nasPaths,
                     phoneUris = item.phoneUris,
+                    phoneRelativePaths = item.phoneRelativePaths,
                     sizeBytes = item.nasSizeBytes,
                     timeMillis = item.timeMillis
                 )

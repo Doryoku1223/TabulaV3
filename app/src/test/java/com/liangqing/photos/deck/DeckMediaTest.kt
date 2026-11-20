@@ -54,6 +54,17 @@ class DeckMediaTest {
         block = null
     )
 
+    @Test
+    fun phoneSideItemsCarryRelativePathsForViewerFacts() {
+        // r667（用户报障：手机独有的 EXIF 位置不是手机上的位置）：
+        // 手机侧相对目录必须随 DeckMedia 带进查看器；否则只能拿 content:// URI 冒充路径。
+        val items = DeckMediaSource.fromBacklog(report)
+        val phoneOnly = items.first { it.source == DeckSource.PHONE_ONLY }
+        assertEquals(listOf("DCIM/Camera/"), phoneOnly.phoneRelativePaths)
+        val mismatch = items.first { it.source == DeckSource.SIZE_MISMATCH }
+        assertEquals(listOf("DCIM/Camera/"), mismatch.phoneRelativePaths)
+    }
+
     // ---------- 上滑语义 ----------
 
     // r665（用户 2026-11-20 拍板，明确覆盖旧红线）：隔离区上滑 = 从 NAS 彻底删除，
