@@ -51,6 +51,28 @@ class NasDeckAlignmentTest {
             "本批处理完必须进完成页（与手机牌堆同一个组件）",
             nas.contains("com.tabula.v3.ui.components.BatchCompletionScreen(")
         )
+        assertTrue(
+            "r664：滑过最后一张/下滑最后一张必须自动进完成页（不许只靠黄色按钮）",
+            nas.contains("if (next > items.lastIndex) batchDone = true")
+        )
+        assertTrue(
+            "r664：回滚必须幂等（重复回滚不能把牌堆变多）",
+            source("com/tabula/v3/ui/screens/DeckScreen.kt")
+                .contains("if (local.nasDeckItems.none { it.key == media.key })")
+        )
+    }
+
+    @Test
+    fun `cached backlog disposal moves the single file directly`() {
+        val vm = source("com/liangqing/photos/app/NasSyncViewModel.kt")
+        assertTrue(
+            "r664：没有本轮扫描结论时必须走单份直搬（否则缓存态每次上滑都被拒）",
+            vm.contains("private suspend fun quarantineNasDirect(")
+        )
+        assertTrue(
+            "直搬成功必须同步清单/快照/隔离计数（口径与批量隔离一致）",
+            vm.contains("stickyBacklog = stickyBacklog?.hidingQuarantinedNas(keys)")
+        )
     }
 
     @Test

@@ -274,15 +274,16 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false)
                         )
-                        Spacer(Modifier.weight(1f))
-                        vm.nasDupLoadedAt?.let { millis ->
-                            Text(
-                                "盘点于 " + java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault())
-                                    .format(java.util.Date(millis)),
-                                color = secondaryTextColor,
-                                fontSize = LqFont.Micro
-                            )
-                        }
+                    }
+                    // r664（用户：「顶栏小字显示不全」）：盘点时间单独一行 —— 挤在统计行右侧
+                    // 会把「可释放 X」截掉（真机 400dp 宽实测）。
+                    vm.nasDupLoadedAt?.let { millis ->
+                        Text(
+                            "盘点于 " + java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault())
+                                .format(java.util.Date(millis)),
+                            color = secondaryTextColor,
+                            fontSize = LqFont.Micro
+                        )
                     }
                     val checked = verdicts.size
                     val differsCount = verdicts.values.count { it == NasContentCheck.Verdict.DIFFERS }

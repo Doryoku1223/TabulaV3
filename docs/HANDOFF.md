@@ -1,9 +1,26 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r663 快照 · 2026-11-20 · **已出货 494**）
+## 🚨 换手第一屏（r664 快照 · 2026-11-20 · **已出货 495**）
 
-- **HEAD = r663（`git log -1` 自取）**，已出货 **494 / 0.56.46-liangqing**。
-- **最新包**：`两清-r663-NAS牌堆对齐-重复页优化-0.56.46.apk`（494，126,469,838 bytes，md5 `5c6aa559e3625e6351ea47fadc8a9f7d`）。dex 18 个全量 `PASS (<255)`：最高 `NasDuplicateGroupsScreenKt` **208**（本页重写后长大，余量 47），库 `TonalPalette` 189，自研 `DeckScreenKt` 156、`AlbumViewScreenKt` 164、`CollectionScreenKt` 167。
+- **HEAD = r664（`git log -1` 自取）**，已出货 **495 / 0.56.47-liangqing**（真机已装）。
+- **最新包**：`两清-r664-NAS牌堆直搬隔离-0.56.47.apk`（495，126,469,838 bytes，md5 `678b67a22bce88b38af3917fbbbf814b`）。dex 18 个全量 `PASS (<255)`：最高 `NasDuplicateGroupsScreenKt` 208。
+- **r664 改了什么（用户三点报障，见 0.3）**：
+  ① **「越整理越多 / 没进隔离区」根因**：缓存态进 NAS 牌堆没有本轮扫描结论（`proposed == null`），`disposeFromDeck` 一律拒绝 → 每下上滑都被放回，批次却照常推进。修=新增 **单份直搬** `quarantineNasDirect`（MOVE 自身兜底存在性；成功后按批量同源口径收尾：快照失效/缓存摘除/隔离计数/清单摘除/累计整理记账）；回滚改**幂等**（列表已有同 key 不再插回）。
+  ② **完成页不统一**：滑过最后一张 / 最后一张再下滑 ⇒ 自动进完成页（与手机同款），黄色「完成本批」保留为兜底。
+  ③ **重复页顶栏小字截断**：「盘点于」从统计行右侧挪到独立一行，真机 400dp 宽实测「202 组 · 206 个副本 · 可释放 1.0 GB」完整显示。
+- **GATE（r664）**：`testDebugUnitTest` **1321 / 0 / 0 / 8**（204 文件）+ detekt 0 + lint **0 Error**（2I+38W）+ `BUILD SUCCESSFUL in 7m 5s`（--rerun-tasks）。
+- **真机实测（495，无线调试 192.168.6.189 在线）**：NAS 重复页顶栏三分行完整、自动校验「已校验 202 组 · 内容不同 19 组」、DIFFERS 组置顶 + 「保留 1 份，其余 1 份移隔离」琥珀动作行 ✓。**牌堆直搬隔离与自动完成页待用户手动滑一张验证**（真机不代操作照片）。
+- **设备**：真机 495 已装（浅色）；模拟器仍黑屏（进程活、screencap 全黑），见 0.3 坑。
+
+### 0.3 r664（2026-11-20）—— 直搬隔离 + 完成页对齐 + 顶栏截断
+
+- **直搬隔离**：`NasSyncViewModel.quarantineNasDirect(item)` —— 无扫描结论时直接对 NAS 那份做 `ensureCollection + MOVE`；失败原因回传界面并回滚放回；成功更新 `scanSnapshots/cache/QuarantineListCache/quarantineCount/stickyBacklog/Planned.backlog`，并记一次「累计整理」。
+- **完成页**：`onIndexChange(next > lastIndex) → batchDone`；`onDownSwipeTrigger` 在最后一张 → `batchDone`。
+- **回滚幂等**：`onRestoreNasItem` 仅在 `nasDeckItems` 不含该 key 时插回。
+- **守卫测试**：`NasDeckAlignmentTest` 增 2 处断言（滑过最后一张自动完成、直搬函数存在）。
+- **坑**：真机 `adb` 无线调试两条连接并存（`(2)` 与非 `(2)`），用 `(2)` 那条；模拟器 ANR 连环后**重启黑屏**（进程活着、screencap 全黑、dump null root）—— 换实例，绝不 wipe。
+
+#### r663 摘要（上一包）
 - **r663 改了什么（用户两类诉求，见 0.2）**：
   - **A. NAS 牌堆对齐手机牌堆**：①进牌堆套整理范围的时间/类型（实况/截图/录屏/全景 NAS 判不了 ⇒ 空集并在空态注明）；②按手机同款每批 N 张切批（默认 15），批完进完成页，「继续」切下一批；③上滑改**乐观移除**（立即摘掉并翻页），处置被拒/失败**按原位置插回**并显示原因。
   - **B. NAS 重复页四项**：①组内保留改为**多选保留集**（可留 1~N 份，动作行实时「保留 N 份，其余 M 份移隔离」）；②内容不同的组开放同款动作（琥珀色 + LqConfirmDialog 二次确认）；③多选态下仍可改每组保留；④**进页自动校验**未校验组 + 结论按「大小+路径+修改时间」签名**持久化**；⑤顶栏按设计稿方案 B：标题不截断，组数/副本/可释放收成状态条，校验进度行紧随其后。
@@ -69,7 +86,7 @@
 
 1. 先 `export MSYS_NO_PATHCONV=1`；改完跑 GATE 前先 `./gradlew --stop`。
 2. GATE：`./gradlew testDebugUnitTest :app:detekt :app:lintDebug > .shots/gate<r>.log 2>&1; echo EXIT=$?`。**全量约 9–10 分钟**，SYNC 默认 30s、上限 ~295s 等不到 —— 要么 `process_type: BACKGROUND`，要么像上面那样写日志再 grep（本轮第一次跑就是 SYNC 超时，Gradle 自己跑完了，日志还在）。
-3. 抬版本：`app/build.gradle.kts` 的 `versionCode` / `versionName`（当前 **494 / 0.56.46-liangqing**）。
+3. 抬版本：`app/build.gradle.kts` 的 `versionCode` / `versionName`（当前 **495 / 0.56.47-liangqing**）。
 4. `./gradlew assembleDebug`（约 1 分钟）→ `python tools/lq_ship.py --name "两清-r<编号>-<中文摘要>-<版本>.apk"`。脚本会 aapt2 读包**硬校验文件名里的版本**（不符直接拒），复制到根目录，18 dex 全量 dexdump 汇总（`PASS (<255)` 是硬红线，255 封顶），再清临时大文件。
 5. 出货行（包名 / bytes / md5 / dex）写进本文档顶部，再 commit。**未 push**（用户没让推）。
 
@@ -85,10 +102,10 @@
 
 **待办（按优先级）**
 
-1. **补验 r663 四项（最高优先，模拟器恢复后第一件事）**：①NAS 卡上滑 → 卡片立刻消失 + 「已把 NAS 那份移入隔离区」回执；②停掉 mock 后再上滑 → 卡片**插回原位** + 拒绝原因；③手机段下滑到底 →「完成本批」→ 完成页 →「继续」进入 NAS 段；④NAS 重复页进页自动校验（进度行）、组内多选保留、内容不同组的确认框。模拟器当前黑屏，`adb reboot` 无效则换实例（绝不 wipe）。
-2. **~~等用户回传「NAS 牌堆左上角是一串数字」~~ ✅ r662**：已修+单测（见 0.1）。**剩真机装 494 后目视一次**（NAS 牌堆日期应为正常「yyyy MMM」）。
+1. **补验牌堆两项（等用户滑一张；真机未代操作）**：①NAS 卡上滑 → 卡片立刻消失 + 「已把 NAS 那份移入隔离区」回执（r664 直搬）；②滑过最后一张/最后一张下滑 → 自动进完成页。重复页部分已在真机验：顶栏三分行不截断、自动校验 202 组、DIFFERS 置顶与多保留动作行 ✓。
+2. **~~等用户回传「NAS 牌堆左上角是一串数字」~~ ✅ r662**：已修+单测（见 0.1）。真机装 495 后顺带目视一次日期。
 3. **图集计数异常（0.1 观察项）**：模拟器图库首页一度显示「507 个图集」（MediaStore 约 10 桶），未查因；先复现、再看是不是 r258 僵尸图集类的老问题，别盲目清数据。
-4. **~~重复页顶部 UI 三方案~~ ✅ r663**：用户已拍板「全面对齐 + 多选保留 + 内容不同可处理 + 自动校验持久化」；顶栏按设计稿**方案 B** 落地（视觉稿：Canvas artifact `nas-duplicate-redesign.canvas.tsx`）。
+4. **~~重复页顶部 UI 三方案~~ ✅ r663/r664**：顶栏按设计稿**方案 B** 落地并在真机修正截断（盘点于独立一行）。
 5. r646 三项旧账仍未验：缩略图耗时、真数据对齐抽查、父目录弱校验。
 6. 如果用户要求「从设置跳进图库后按返回应回设置」：现在 `currentScreen = DECK` 且 `DECK.parent == null`，返回＝退出应用（与「NAS 同步 → 图库」入口同一行为）。要改就给这次跳转记一个来源标记，在 `DeckScreen` 里拦 `BackHandler`。
 

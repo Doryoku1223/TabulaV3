@@ -1579,16 +1579,94 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
      */
     data class DeckDisposeOutcome(val ok: Boolean, val message: String)
 
+    /**
+     * r664（用户实锤：「越整理越多，没有进入到隔离区」）：**缓存态直搬**。
+     *
+     * 进 NAS 牌堆时如果本轮没有「扫描并预览」的结论（`proposed == null`，清单来自上次扫描缓存），
+     * 旧逻辑一律拒绝处置 —— 于是每一下上滑都白滑（还被乐观移除逻辑放回），用户看到的就是
+     * 「没进隔离区 / 越整理越多」。这里补一条只动**这一份**的直搬：存在性由 MOVE 本身保证
+     * （源已不存在 → 服务端报错 → 回滚放回牌堆），成功后再按与批量隔离同源的口径收尾
+     * （快照失效、缓存摘除、隔离计数、清单摘除）。
+     *
+     * 返回 null = 成功；非空 = 失败原因。
+     */
+    private suspend fun quarantineNasDirect(item: com.liangqing.photos.deck.DeckMedia): String? {
+        if (!nasEnabled || !isConnectionConfigured) return "NAS 连接还没配好，没法隔离。"
+        val root = activeRoot ?: preferences.configuredPhotosRoot()
+            ?: return "NAS 连接还没配好（共享或备份路径为空）。"
+        val quarantineRoot = preferences.configuredQuarantineRoot()
+            ?: root.child(NasPreferences.LEGACY_QUARANTINE_DIR_NAME)
+        val path = item.nasPaths.firstOrNull() ?: return "这一项没有 NAS 路径，没法隔离。"
+        val stateBefore = state
+        var failure: String? = null
+        try {
+            withClient { client ->
+                withContext(Dispatchers.IO) {
+                    val month = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM")
+                        .format(java.time.LocalDate.now())
+                    val destination = com.tabula.v3.data.repository
+                        .NasDuplicatePolicy.quarantinePathFor(quarantineRoot, month, root, path)
+                    val ensure = client.ensureCollection(destination.parent())
+                    if (ensure is com.liangqing.photos.nas.NasOutcome.Failed) {
+                        failure = "建目录失败：${ensure.lastError}"
+                        return@withContext
+                    }
+                    when (val outcome = client.move(com.liangqing.photos.nas.NasPath.of(path), destination)) {
+                        is com.liangqing.photos.nas.NasOutcome.Failed -> failure = outcome.lastError
+                        is com.liangqing.photos.nas.NasOutcome.Success -> {
+                            val keys = setOf(item.key)
+                            scanSnapshots.invalidatePaths(cacheScopeKey(), setOf(path))
+                            cache.removeNasOnly(keys)
+                            com.liangqing.photos.app.QuarantineListCache.invalidate()
+                            quarantineCount += 1
+                            preferences.quarantineCount = quarantineCount
+                            // 与批量隔离同源的「累计整理」账本（批量路径在 cleanBacklog 收尾记账）。
+                            runCatching {
+                                com.tabula.v3.data.repository.CleanupStatsStore(getApplication())
+                                    .addCleaned(count = 1, bytes = item.sizeBytes ?: 0L)
+                            }
+                            stickyBacklog = stickyBacklog?.hidingQuarantinedNas(keys)
+                            val planned = state
+                            if (planned is SyncUiState.Planned) {
+                                state = planned.copy(backlog = planned.backlog.hidingQuarantinedNas(keys))
+                            }
+                        }
+                    }
+                }
+            }
+        } finally {
+            // withClient 会把异常吞成 Failed state；牌堆不该被换成错误页。
+            if (state is SyncUiState.Failed && stateBefore !is SyncUiState.Failed) {
+                state = stateBefore
+            }
+        }
+        return failure
+    }
+
     suspend fun disposeFromDeck(item: com.liangqing.photos.deck.DeckMedia): DeckDisposeOutcome =
         withContext(Dispatchers.IO) {
             when (com.liangqing.photos.deck.DeckDisposal.actionFor(item.source)) {
                 com.liangqing.photos.deck.DisposalAction.QUARANTINE_NAS -> {
                     val current = proposed
-                    if (current == null || !current.backlog.canCleanUp) {
-                        return@withContext DeckDisposeOutcome(
-                            ok = false,
-                            message = "现在不能处置 NAS 条目（没有可用的扫描结论）。"
-                        )
+                    val hasConclusion = current != null && current.backlog.canCleanUp
+                    if (!hasConclusion) {
+                        // r664：缓存态（本轮没跑「扫描并预览」）→ 直接搬这一份，见 quarantineNasDirect。
+                        val inList = currentBacklog?.nasOnly?.any { it.identity.key == item.key } == true
+                        if (!inList) {
+                            return@withContext DeckDisposeOutcome(
+                                ok = false,
+                                message = "这一项不在当前清单里，可能已经被处理过。"
+                            )
+                        }
+                        val failure = quarantineNasDirect(item)
+                        return@withContext if (failure == null) {
+                            DeckDisposeOutcome(
+                                ok = true,
+                                message = "已把 NAS 那份移入隔离区，可在隔离区里还原。"
+                            )
+                        } else {
+                            DeckDisposeOutcome(ok = false, message = "隔离失败：$failure（已放回牌堆，可重试）。")
+                        }
                     }
                     if (current.backlog.nasOnly.none { it.identity.key == item.key }) {
                         return@withContext DeckDisposeOutcome(

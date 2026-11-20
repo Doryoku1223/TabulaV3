@@ -1231,12 +1231,16 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                             local.nasBatchReviewed += 1
                         },
                         onRestoreNasItem = { media, restoreIndex ->
-                            val restored = local.nasDeckItems.toMutableList().apply {
-                                add(restoreIndex.coerceIn(0, size), com.liangqing.photos.deck.DeckItem.Nas(media))
+                            // r664：幂等 —— 只在列表里确实没有这一项时插回，避免并发/重复回滚把牌堆变多
+                            // （用户报障「越整理越多」的次要来源）。
+                            if (local.nasDeckItems.none { it.key == media.key }) {
+                                val restored = local.nasDeckItems.toMutableList().apply {
+                                    add(restoreIndex.coerceIn(0, size), com.liangqing.photos.deck.DeckItem.Nas(media))
+                                }
+                                local.nasDeckItems = restored
+                                local.nasDeckIndex = restoreIndex.coerceIn(0, restored.lastIndex)
+                                local.nasBatchReviewed = (local.nasBatchReviewed - 1).coerceAtLeast(0)
                             }
-                            local.nasDeckItems = restored
-                            local.nasDeckIndex = restoreIndex.coerceIn(0, restored.lastIndex)
-                            local.nasBatchReviewed = (local.nasBatchReviewed - 1).coerceAtLeast(0)
                         },
                         // r663：按手机牌堆同款「每批 N 张」切批 —— 批完进完成页，「继续」进下一批。
                         hasMoreBatches = local.nasDeckQueue.isNotEmpty(),

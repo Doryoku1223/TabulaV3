@@ -231,8 +231,12 @@ fun NasDeckScreen(
                     items = deckItems,
                     currentIndex = safeIndex,
                     // 牌堆会在最后一张时报告 size（本机那张是「批次完成页」的信号）；
-                    // NAS 清单是静态的，越界没有下一屏，夹回最后一张。
-                    onIndexChange = { next -> onIndexChange(next.coerceIn(0, items.lastIndex)) },
+                    // r664（用户：「要点击底部黄色完成按钮才跳完成页，没有和手机牌堆统一」）：
+                    // 与手机同款 —— 横向滑过最后一张即进完成页；下滑（保留）最后一张同样收尾。
+                    onIndexChange = { next ->
+                        if (next > items.lastIndex) batchDone = true
+                        else onIndexChange(next.coerceIn(0, items.lastIndex))
+                    },
                     // 上滑处置：语义仍由 ViewModel 按 `DeckSource` 分派（隔离区那条是放回）。
                     onRemove = { item ->
                         // r659：同一张牌堆里两种来源各走各的上滑语义，不混：
@@ -267,7 +271,8 @@ fun NasDeckScreen(
                     // 下滑 = 保留并前进（NAS 侧没有图集归类），与本页既有行为一致。
                     enableDownSwipeClassify = false,
                     onDownSwipeTrigger = {
-                        if (safeIndex < items.lastIndex) onIndexChange(safeIndex + 1)
+                        // r664：与手机同款 —— 最后一张再下滑 = 本批收尾（自动进完成页）。
+                        if (safeIndex < items.lastIndex) onIndexChange(safeIndex + 1) else batchDone = true
                     },
                     albums = emptyList(),
                     trashButtonBounds = Rect.Zero,
