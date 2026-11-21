@@ -1,9 +1,10 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r680 快照 · 2026-11-21 · **已出货 510；真机断连待补装**）
+## 🚨 换手第一屏（r681 快照 · 2026-11-21 · **已出货 511；真机断连 510/511 都待补装**）
 
-- **代码 HEAD = `35e9726` = r680**（其后只有本文档提交）。版本 **510 / 0.56.62-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。
-- **最新包**：`两清-r680-场景识别说明收进详情-0.56.62.apk`（126,617,334 bytes，md5 `5c1be44d281e520d61a0077d53b019d7`）。dex 全量 `PASS (<255)`：最高 **189**（`TonalPalette` 库代码），自研最高 `CollectionScreenKt` 166。
+- **代码 HEAD = `f420b0c` = r681**（其后只有本文档提交）。版本 **511 / 0.56.63-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。
+- **最新包**：`两清-r681-主按钮统一蓝-0.56.63.apk`（126,617,338 bytes，md5 `e6e2143f471e2a9eae343c9e84b49484`）。dex 全量 `PASS (<255)`：最高 **189**（`TonalPalette` 库代码），自研最高 `CollectionScreenKt` 166。
+- **r681（用户拍板统一蓝）**：全 App UI 一致性排查（交互控件形态普查）后，设置家族主按钮金蓝混杂（统计/关于/教程/NAS 同步金 vs 本地索引/搜索/大文件蓝）收编为 **AccentBlue**：三页 accentColor + NasActionStyle.PRIMARY（金/黑字→蓝/白字）+ LqColor.PrimaryAction token 退役 + goldButtonColors 死代码删除。**判定有意设计不动**：Secondary 描边=主次语义、Text 档/TextAction 蓝字=弱动作、滑杆/行卡功能色、iOS18* 引导页体系、弹窗 TextButton 对。GATE **1340/0/8** 全绿（-1=金 token 测试退役）。**⚠️ 真机断连：510+511 都未装，重连后先补装。**
 - **r680（用户，真机断连未目视）**：本地索引场景识别板块尾部长说明收进共享 `InfoDetail`（NAS 同步页同款「ⓘ 详情」点击展开），按钮下的横线取消。**⚠️ 真机无线调试断连（只剩模拟器），510 未装真机**——重连后补装；模拟器系统状态差（昨夜 SystemServer/蓝牙崩溃残留）launch 三次无效，本改动为 r652 已验证共享件复用+传参，风险低。
 - **r679 三点（用户报，真机本地索引页实锤）**：①「清空索引（重新建立）」Text 档+红 → **Secondary**（对齐「清除记录」）；②场景识别长备注从板块外悬浮**移进 SettingsGroup**（divider 隔开）；③全设置页排查：统计页 ScanButton、个性化引导页「跳过/继续」共 3 枚裸按钮迁 LqButton，ButtonUnificationTest ALLOWLIST 同步清零；误报甄别（行内说明/滑杆功能色/行卡形态=有意设计不动）。GATE **1341/0/8** 全绿。
 - **r678 两点（用户报，真机已实锤）**：①统计页顶栏「存储统计」→「**综合统计**」（设置入口早已叫综合统计，页内顶栏没跟上）；②相册占用详情行缩略图圆角 20dp→**8dp**（`AlbumStorageRow` 的 `AlbumCoverThumb` 显式传 `cornerRadius = 8.dp`，对齐图库-其他相册行缩略图；共享件默认 20dp 是图库大瓦片档位，不动）。GATE **1341/0/8** + detekt + lint 全绿。508 已真机装机（09:07），标题与圆角两处目视实锤。
