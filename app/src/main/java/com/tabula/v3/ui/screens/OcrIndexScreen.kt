@@ -437,6 +437,27 @@ private fun VisionSection(
                 )
             }
         }
+
+        // r688（用户：场景识别需要清空功能吗——需要）：场景库同样是可重建索引（模型升级/
+        // 误识别后可重来），补与文字索引同款的清空按钮。只清 vision 库，不牵连文字索引
+        //（两个独立库的设计初衷）；清空后 refreshCounts 归零，后台重扫按预算重建。
+        GlassCardDivider(isDarkTheme)
+
+        Column(modifier = Modifier.padding(16.dp)) {
+            LqButton(
+                text = "清空识别记录（重新识别）",
+                onClick = {
+                    LocalIndexRunner.stopManual()
+                    scope.launch {
+                        withContext(Dispatchers.IO) { runCatching { repository.clear() } }
+                        refreshCounts()
+                    }
+                },
+                tone = LqButtonTone.Secondary,
+                enabled = !running,
+                fillWidth = true
+            )
+        }
         // r680（用户）：场景识别长说明收进共享 InfoDetail（NAS 同步页同款「ⓘ 详情」，点击才展开），
         // 按钮下的横线一并取消——板块尾部不再有常驻长文。
         InfoDetail(
