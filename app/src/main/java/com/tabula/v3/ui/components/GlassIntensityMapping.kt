@@ -30,8 +30,14 @@ internal fun glassTintAlpha(intensity: Float, isDarkTheme: Boolean): Float =
         glassMix(0.08f, 0.34f, (intensity - 0.5f) / 0.5f)
     }) + if (isDarkTheme) 0.02f else 0f
 
-/** r451 / iOS 27 N4 暗化边缘 alpha。 */
-internal fun glassDarkEdgeAlpha(intensity: Float): Float = glassMix(0.10f, 0.34f, intensity)
+/**
+ * r451 / iOS 27 N4 暗化边缘 alpha。
+ * r689（用户实锤「底部胶囊有明显边框」）：原 glassMix(0.10, 0.34) 在默认档 51 ≈ 黑 22%
+ * × 1.8dp 宽——浅色主题白底上读作「画了一圈深灰框」（Apple 真机边缘是折射自然的
+ * 1px 级过渡，没有画出来的框）。收窄减淡：端点 0.10→0.04、0.34→0.20，配合宽度
+ * 1.8→1.2dp（ModeToggle 调用点）。深色档黑压黑底无感，不受影响。
+ */
+internal fun glassDarkEdgeAlpha(intensity: Float): Float = glassMix(0.04f, 0.20f, intensity)
 
 /**
  * r451 / iOS 27 N4 specular 高光边 alpha（深浅不同基线）。

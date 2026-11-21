@@ -244,7 +244,9 @@ fun ModeToggle(
             borderColor = Color.White.copy(alpha = tokens.brightEdgeAlpha),
             borderWidth = 0.8.dp,
             darkEdgeColor = Color.Black.copy(alpha = tokens.darkEdgeAlpha),  // r451 N4 暗化边缘
-            darkEdgeWidth = 1.8.dp,
+            // r689（用户实锤「明显边框」）：1.8dp 太宽，浅色下读作画了一圈框——收窄 1.2dp，
+            // alpha 已在 glassDarkEdgeAlpha 端点同步减淡（0.10/0.34 → 0.04/0.20）。
+            darkEdgeWidth = 1.2.dp,
             // r460 / iOS 27 N11：小玻璃随底下内容翻明暗（首绘 luma 判定翻转 tint 色相，
             // alpha 仍走强度滑块）——牌堆照片墙明暗变化大，试点真机验证。
             adaptiveTint = true,
