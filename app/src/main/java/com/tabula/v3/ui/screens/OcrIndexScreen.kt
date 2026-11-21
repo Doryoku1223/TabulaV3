@@ -41,6 +41,7 @@ import com.liangqing.photos.ocr.OcrIndexer
 import com.liangqing.photos.ocr.OcrIndexRepository
 import com.tabula.v3.data.model.ImageFile
 import com.tabula.v3.ui.components.GlassCardDivider
+import com.tabula.v3.ui.components.InfoDetail
 import com.tabula.v3.ui.components.JustifiedNoteText
 import com.tabula.v3.ui.components.LqButton
 import com.tabula.v3.ui.components.LqButtonTone
@@ -443,18 +444,13 @@ private fun VisionSection(
                 )
             }
         }
-        // r679（用户：「场景识别板块下面的小字备注没有在板块里面」）：说明文从板块外悬浮
-        // 移进 SettingsGroup——与本页「说明」板块同构（进度区 / divider / 动作 / divider / 说明）。
-        GlassCardDivider(isDarkTheme)
-
-        Column(modifier = Modifier.padding(16.dp)) {
-            JustifiedNoteText(
-                text = "认画面里的东西：河流、海、山、天空、猫狗、车、食物、建筑等 400 多类。" +
-                    "中文搜索会自动对应到英文标签（模型只产出英文）；认不出的照片就是搜不到，不会瞎猜。",
-                color = secondaryTextColor,
-                style = MaterialTheme.typography.bodySmall
-            )
-        }
+        // r680（用户）：场景识别长说明收进共享 InfoDetail（NAS 同步页同款「ⓘ 详情」，点击才展开），
+        // 按钮下的横线一并取消——板块尾部不再有常驻长文。
+        InfoDetail(
+            text = "认画面里的东西：河流、海、山、天空、猫狗、车、食物、建筑等 400 多类。" +
+                "中文搜索会自动对应到英文标签（模型只产出英文）；认不出的照片就是搜不到，不会瞎猜。",
+            horizontalPadding = 16.dp
+        )
     }
     }
 }
