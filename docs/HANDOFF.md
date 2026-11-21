@@ -1,9 +1,10 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r684 快照 · 2026-11-21 · **已出货 514；真机在外（手动装过 511），回来直接补装 514**）
+## 🚨 换手第一屏（r685 快照 · 2026-11-21 · **已出货 515；真机在外（手动装过 511），回来直接补装 515**）
 
-- **代码 HEAD = r684（`git log -1` 自取）**。版本 **514 / 0.56.66-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**真机在外已手动装 511**，回来直接补装 514（累积 510/511/512/513/514 五包改动）。
+- **代码 HEAD = r685（`git log -1` 自取）**。版本 **515 / 0.56.67-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**真机在外已手动装 511**，回来直接补装 515（累积 510/511/512/513/514/515 六包改动）。
 - **最新包**：`两清-r681-主按钮统一蓝-0.56.63.apk`（126,617,338 bytes，md5 `e6e2143f471e2a9eae343c9e84b49484`）。dex 全量 `PASS (<255)`：最高 **189**（`TonalPalette` 库代码），自研最高 `CollectionScreenKt` 166。
+- **r685（iOS 27 对标三刀，来源=Apple HIG+Kyant0/AndroidLiquidGlass）**：①死玻璃清理 -656 行——RealLiquidGlass.kt 整文件删、V2/Glassmorphism/Physical/Backdrop 各删零引用组件与 preset，**活实现收敛为 AdaptiveGlass 兜底+BackdropGlassSurface 真 backdrop+折射 shader 三件**；②折射补色散（AGSL ca uniform，R/B ±差量折射、G 主折射+原样 alpha，CHROMATIC_RATIO=0.35）；③系统「高对比度文本」→玻璃自动实色降级（Theme.kt 提供点）。对标合规不动：backdrop 10 处全导航层/Clear 仅页码条/滑块暗化边缘 N11 已领先。**遗留：Scroll edge effect 专项轮（真机目视调参，r487 教训）**。GATE **1340/0/8** 全绿，包体 -66KB。
 - **r684（用户：NAS 同步设置按钮没改到）**：r683 只改了 LqButton 体系漏了 NasActionStyle——SECONDARY spec containerColor=Transparent，「保存连接设置/按上面的内容执行」等 4 处 SecondaryActionButton 依旧透明底。修=spec 层对齐 LqButton.Secondary 同值（深白 6%/浅 fillOnCard），测试同步。至此**全 App 两个按钮体系的次按钮底色完全一致**。
 - **r683（用户问「清空索引为什么没底色」）**：原因=Secondary 浅色底白 55% 叠纯白卡完全隐形（浅色玻璃白上白**第四次**，r614⑧/r640/r641 同族）；修=LqButton 浅色底改实色 fillOnCard(false)=#F2F2F7（构件层，全 App Secondary 生效），GlassContrastGuardrailTest 新增 Pin 钉死。GATE **1340/0/8** 全绿。
 - **r682（用户两报，511 实锤）**：①NAS 同步「扫描并预览」蓝底黑字——带长按走 PrimaryActionButton 的 Surface 自绘分支，Text 没传 color 吃主题黑——补 spec.contentColor（白）；②统计「重新扫描」刷新图标黑字白——LqButton 构件层补 LocalContentColor provides contentColor，leading 图标自动跟字色；③同族排查全库干净（Surface 丢色仅此 1 处、可疑 Text 无 color 0 处）。GATE **1340/0/8** 全绿。
