@@ -146,7 +146,9 @@ fun OcrIndexScreen(
         ) {
             Spacer(modifier = Modifier.height(12.dp))
 
-            SectionHeader("索引进度", textColor)
+            // r687（用户）：「索引进度」改「文字索引」——这一板块就是文字（OCR）索引的全家桶
+            //（进度 / 开始建立 / 清空 / 说明），与下一个「场景识别」板块对称。
+            SectionHeader("文字索引", textColor)
             SettingsGroup(cardColor) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
@@ -226,39 +228,6 @@ fun OcrIndexScreen(
                         )
                     }
                 }
-            }
-
-            Spacer(modifier = Modifier.height(SettingsSpacing.SectionGap))
-
-            // r558：场景/物品识别（另一套本地索引：ML Kit 图像标签，400+ 类）。
-            VisionSection(
-                images = images,
-                cardColor = cardColor,
-                textColor = textColor,
-                secondaryTextColor = secondaryTextColor,
-                accentColor = accentColor
-            )
-
-            Spacer(modifier = Modifier.height(SettingsSpacing.SectionGap))
-
-            SectionHeader("说明", textColor)
-            SettingsGroup(cardColor) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    JustifiedNoteText(
-                        text = "识别手机里所有照片上的文字（不含视频），最近拍摄的优先建，" +
-                            "中途停下来也已经覆盖了最可能搜的内容。一张约 0.1–0.2 秒，" +
-                            "一万张约 15–30 分钟，建议插电时跑。",
-                        color = secondaryTextColor,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    JustifiedNoteText(
-                        text = "识别在后台线程跑，可以边整理边建；离开本页或点停止都会中断，" +
-                            "已完成的部分保留，下次接着跑。",
-                        color = secondaryTextColor,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
 
                 GlassCardDivider(isDarkTheme)
 
@@ -281,7 +250,35 @@ fun OcrIndexScreen(
                         fillWidth = true
                     )
                 }
+
+                // r687（用户）：原「说明」板块的两段长文全是文字索引相关，收进本板块的
+                // InfoDetail（场景识别板块同款「ⓘ 详情」，点击才展开）——页面从三板块
+                // 收敛为「文字索引 / 场景识别」两个对称板块。
+                InfoDetail(
+                    text = "识别手机里所有照片上的文字（不含视频），最近拍摄的优先建，" +
+                        "中途停下来也已经覆盖了最可能搜的内容。一张约 0.1–0.2 秒，" +
+                        "一万张约 15–30 分钟，建议插电时跑。识别在后台线程跑，可以边整理边建；" +
+                        "离开本页或点停止都会中断，已完成的部分保留，下次接着跑。" +
+                        "索引库可随时重建，不影响任何照片。",
+                    horizontalPadding = 16.dp
+                )
             }
+
+            Spacer(modifier = Modifier.height(SettingsSpacing.SectionGap))
+
+            // r558：场景/物品识别（另一套本地索引：ML Kit 图像标签，400+ 类）。
+            VisionSection(
+                images = images,
+                cardColor = cardColor,
+                textColor = textColor,
+                secondaryTextColor = secondaryTextColor,
+                accentColor = accentColor
+            )
+
+            Spacer(modifier = Modifier.height(SettingsSpacing.SectionGap))
+
+            // r687：原「说明」板块（两段文字索引说明 + 清空索引按钮）已并入上方「文字索引」
+            // 板块——说明收进 InfoDetail，清空索引按钮与主按钮同区。
 
             Spacer(modifier = Modifier.height(24.dp))
             Column(
@@ -298,12 +295,8 @@ fun OcrIndexScreen(
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center
                 )
                 Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "索引库可随时重建，不影响任何照片。",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = secondaryTextColor,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                )
+                // r687：「索引库可随时重建」是清空索引相关说明，并入「文字索引」板块的
+                // InfoDetail；页底只留搜索入口说明（页级性质）。
             }
             Spacer(modifier = Modifier.height(SettingsSpacing.SectionGap))
         }
