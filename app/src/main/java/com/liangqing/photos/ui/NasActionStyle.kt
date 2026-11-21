@@ -28,10 +28,12 @@ data class NasActionSpec(
 
 object NasActionStyle {
     fun spec(kind: NasActionKind, dark: Boolean): NasActionSpec = when (kind) {
+        // r681（用户拍板：设置家族主按钮统一蓝色）：原金 PrimaryAction 收进 AccentBlue——
+        // 蓝是全 App 交互主流（清单/查看器/搜索/本地索引），金只留品牌时刻（logo/牌堆完成页）。
         NasActionKind.PRIMARY -> NasActionSpec(
             heightDp = 44,
-            containerColor = LqColor.PrimaryAction,
-            contentColor = LqColor.OnPrimaryAction,
+            containerColor = LqColor.AccentBlue,
+            contentColor = Color.White,
             outlined = false
         )
         NasActionKind.SECONDARY -> NasActionSpec(

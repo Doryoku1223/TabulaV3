@@ -189,7 +189,8 @@ fun StatisticsScreen(
     val cardColor = com.tabula.v3.ui.components.lqCardColor(isDarkTheme)
     val textColor = LqColor.primaryText(isDarkTheme)
     val secondaryTextColor = LqColor.secondaryText()
-    val accentColor = TabulaColors.EyeGold
+    // r681（用户拍板）：设置家族主按钮统一 AccentBlue（原金 EyeGold，金只留品牌时刻）。
+    val accentColor = LqColor.AccentBlue
     val surfaceColor = LqColor.fillOnCard(isDarkTheme)
     
     // 圆环进度动画 - 使用 Animatable 实现更丝滑的效果

@@ -1057,14 +1057,7 @@ internal fun mimeFromName(name: String): String? {
     }
 }
 
-@Composable
-internal fun goldButtonColors(): androidx.compose.material3.ButtonColors = ButtonDefaults.buttonColors(
-    // r266：金黄与黑字收进 LqColor token，页面里不再出现金色字面量。值与 EyeGold/CatBlack 相同，视觉零变化。
-    containerColor = LqColor.PrimaryAction,
-    contentColor = LqColor.OnPrimaryAction,
-    disabledContainerColor = LqColor.PrimaryAction.copy(alpha = 0.38f),
-    disabledContentColor = LqColor.OnPrimaryAction.copy(alpha = 0.5f)
-)
+// r681：goldButtonColors() 死代码已删（零调用；主按钮统一 AccentBlue 后金色 token 一并退役）。
 
 internal const val REQUEST_TRASH_CONSENT = 4021
 

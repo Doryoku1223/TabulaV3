@@ -14,11 +14,12 @@ import org.junit.Test
 class NasActionStyleTest {
 
     @Test
-    fun `主按钮 44dp 金黄底黑字 实心`() {
+    fun `主按钮 44dp 蓝底白字 实心`() {
+        // r681（用户拍板：设置家族主按钮统一 AccentBlue，金退役）。
         val s = NasActionStyle.spec(NasActionKind.PRIMARY, dark = false)
         assertEquals(44, s.heightDp)
-        assertEquals(LqColor.PrimaryAction, s.containerColor)
-        assertEquals(LqColor.OnPrimaryAction, s.contentColor)
+        assertEquals(LqColor.AccentBlue, s.containerColor)
+        assertEquals(Color.White, s.contentColor)
         assertEquals(false, s.outlined)
     }
 
@@ -58,11 +59,5 @@ class NasActionStyleTest {
     fun `三档规格互不相同`() {
         val all = NasActionKind.values().map { NasActionStyle.spec(it, dark = false) }
         assertEquals(3, all.toSet().size)
-    }
-
-    @Test
-    fun `金黄 token 与历史 EyeGold 同值 黑字 token 与 CatBlack 同值`() {
-        assertEquals(Color(0xFFFFD54F), LqColor.PrimaryAction)
-        assertEquals(Color(0xFF1A1A1A), LqColor.OnPrimaryAction)
     }
 }

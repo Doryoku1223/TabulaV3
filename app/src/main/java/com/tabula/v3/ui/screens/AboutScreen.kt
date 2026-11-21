@@ -95,7 +95,8 @@ fun AboutScreen(
     val cardColor = if (isDarkTheme) TabulaColors.CatBlackLight.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.9f)
     val textColor = LqColor.primaryText(isDarkTheme)
     val secondaryTextColor = LqColor.secondaryText(isDarkTheme)
-    val accentColor = TabulaColors.EyeGold
+    // r681（用户拍板）：设置家族主按钮统一 AccentBlue（原金 EyeGold，金只留品牌时刻）。
+    val accentColor = LqColor.AccentBlue
     // r520：scope 从未读取（更新检查链路 r508 挂账保留，下载走 DownloadManager 直调），删除。
     val downloadManager = remember {
         context.getSystemService(android.content.Context.DOWNLOAD_SERVICE) as DownloadManager

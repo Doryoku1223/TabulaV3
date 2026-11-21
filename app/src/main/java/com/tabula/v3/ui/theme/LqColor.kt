@@ -17,15 +17,9 @@ object LqColor {
     val AccentBlue = Color(0xFF007AFF)
 
     /**
-     * r266：主动作的金黄。与 `TabulaColors.EyeGold` 同值（#FFD54F），
-     * 收进 token 是为了让「主按钮 / 开关」只从这里取色，页面里不再出现金色字面量。
-     * 与 [AccentBlue] 按角色分工：金黄＝主动作，蓝＝链接 / 生效态。
-     */
-    val PrimaryAction = Color(0xFFFFD54F)
-
-    /**
-     * r266：金黄底上的文字色。与 `TabulaColors.CatBlack` 同值（#1A1A1A）。
-     * 白字压在 #FFD54F 上对比度只有 1.5:1，应用自己的金色按钮一律用黑字。
+     * r266：金黄底上的文字色（黑）。与 `TabulaColors.CatBlack` 同值（#1A1A1A）。
+     * r681（用户拍板：设置家族主按钮统一蓝）：搭档 token [PrimaryAction] 已退役，
+     * 本色保留——浅色档描边按钮（NasActionStyle.SECONDARY）的字仍用它（黑字白底描边）。
      */
     val OnPrimaryAction = Color(0xFF1A1A1A)
 

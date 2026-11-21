@@ -118,7 +118,8 @@ fun TutorialScreen(
     } else {
         LqColor.secondaryText()
     }
-    val accentColor = TabulaColors.EyeGold
+    // r681（用户拍板）：设置家族主按钮统一 AccentBlue（原金 EyeGold，金只留品牌时刻）。
+    val accentColor = LqColor.AccentBlue
     
     // Pager 状态
     val pagerState = rememberPagerState(pageCount = { 4 })
