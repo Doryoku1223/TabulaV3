@@ -47,3 +47,4 @@ __pycache__/
 
 # Kotlin 2.x 增量编译会话目录（构建产物，不入库）
 .kotlin/
+.tmp_*.png

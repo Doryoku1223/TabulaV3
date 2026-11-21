@@ -224,8 +224,9 @@ fun StatisticsScreen(
             .statusBarsPadding()
     ) {
         // ========== 顶部栏（r601：统一 LqTopBar —— 56dp / 左右 12dp / 标题居中） ==========
+        // r678（用户）：设置入口叫「综合统计」，页内顶栏还写「存储统计」——两处名字统一。
         LqTopBar(
-            title = "存储统计",
+            title = "综合统计",
             textColor = textColor,
             onBack = {
                 HapticFeedback.lightTap(context)
@@ -1213,11 +1214,13 @@ private fun AlbumStorageRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         // 封面（r650 起用真实封面；r661 起直接调图库瓦片同一个 AlbumCoverThumb）。
-        // 用户连着两轮报障：r657 只是「照着图库瓦片的样子调参数」，两套实现仍会各自漂移。
-        // 现在圆角 20dp、卡片底色、缺封面时的兜底图、加载参数全在图库那一份里共用。
+        // r678（用户）：圆角 20dp 是图库大瓦片的档位，放在 48dp 行缩略图上「切得太圆」；
+        // 与图库-其他相册的行缩略图（OtherAlbumsScreen 8dp）对齐——共享件默认值不动，
+        // 这里显式传 8dp，图库瓦片不受影响。
         AlbumCoverThumb(
             coverImageId = album.coverImageId,
             isDarkTheme = isDarkTheme,
+            cornerRadius = 8.dp,
             modifier = Modifier.size(48.dp)
         )
 
