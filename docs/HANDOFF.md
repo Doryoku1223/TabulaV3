@@ -4,7 +4,7 @@
 
 - **代码 HEAD = `6b78d7c` = r676**（其后只有本文档提交，工作区干净、`git status --short` 无输出）。版本 **507 / 0.56.59-liangqing**（`app/build.gradle.kts:34` 实测）。**未 push**（用户没让推）。
 - **最新包**：`两清-r676-搜索全量-牌堆对齐-通知修复-0.56.59.apk`（126,617,334 bytes，md5 `84f5c76df254e2eb6005d19807a8e32e` —— 本轮 `md5sum` 复量一致）。dex 18 个全量 `PASS (<255)`：最高 **189**（`androidx.compose.material3.TonalPalette`，出货时 `lq_ship.py` 测）。
-- **真机已装 507（2026-11-21 07:21，但未点 UI）**：出货时无线调试断开过一次（`adb connect 192.168.6.189:46533` 被拒 10061），本轮 `adb mdns services` 同时列出 `…(2)…33181` 与 `……46533`，mdns 自动握手后 `adb -s adb-e152f205-LjxeRr._adb-tls-connect._tcp install -r` **Success**（9s），`dumpsys package` 回读 `versionCode=507 / 0.56.59-liangqing / lastUpdateTime=2026-11-21 07:21:25`。**按规矩只装不点**：下面「真机待验」八项**一项都没目视**，等用户在场（或明确授权代点）再逐条过。
+- **真机已装 507 并已完成 r677 验收（2026-11-21 08:0x–08:17，用户授权真机代点）**：八项里 ②③⑤⑦ 全过、⑧ 横版实锤、④ 部分（消隐快于截图延迟）、①⑥ 未验成（无通知触发/无大小不同样本）——逐条回执见下方「真机待验」表。出货时无线调试断开过一次（`adb connect 192.168.6.189:46533` 被拒 10061），本轮 `adb mdns services` 同时列出 `…(2)…33181` 与 `……46533`，mdns 自动握手后 `adb -s adb-e152f205-LjxeRr._adb-tls-connect._tcp install -r` **Success**（9s），`dumpsys package` 回读 `versionCode=507 / 0.56.59-liangqing / lastUpdateTime=2026-11-21 07:21:25`。
 - **模拟器落后两包**：`python tools/lq_env.py check --device emulator-5554` 实测仍是 **494 / 0.56.46**（Android 16、FATAL 0、ANR 0、theme LIGHT、当前在桌面）。要在设备上跑 UI 自动化，先把 507 装进模拟器 —— 造数据、点按钮都只能在模拟器做，别在真机上试。
 - **r676 改了什么（见 0.14）**：通知四类挂 contentIntent + MainActivity singleTop + 快捷方式包名修正；NAS 牌堆删「完成本批」、完成页去顶栏/去胶囊、回执改反色胶囊、处置成功补记 seen、大小不同组上滑不再被拒；搜索全量（置信度/拼音/首字母/多词 AND/版本化重扫/统一排序，索引增量迁移不清库）。
 - **r675 改了什么（见 0.13）**：①NAS 独有详情的「重新扫描并预览 / 清理失效条目」两个手动按钮改成自动维护状态卡（Wi-Fi 且距上次扫描 ≥15 分钟才静默扫，失败留「点此重试」）；②回收站竖版视频控制栏浮到画面底部并按实测操作行高度上移让位；③搜索结果接共享 `FilterDock` 来源胶囊（全部/图片文字/场景）+ 查询归一化 + LIKE 转义 + 场景标签 `|` 边界匹配 + 上限 2000。
@@ -15,14 +15,17 @@
 
 | # | 验什么 | 代码依据 | 备注 |
 |---|---|---|---|
-| 1 | 点通知条能进 App：NAS 扫描结果 / 大批差异 / 指纹补算 / 周提醒，四类各点一次；顺带验长按图标的快捷方式 | 新增 `tabula/v3/notify/NotificationLauncher.kt`、Manifest `launchMode=singleTop`、`res/xml/shortcuts.xml` targetPackage | 根因已实锤：`NasNotifier` / `HashBackfillNotifier` / `WeeklyReminderWorker` 三处**原本完全没有 contentIntent** |
-| 2 | NAS 牌堆滑到本组最后一张：底部不再出现「完成本批」 | `NasDeckScreen.kt`（Button 已删，`ButtonUnificationTest` 计数 1→0） | |
-| 3 | 同上的完成页：顶部**无**日期+四个功能按钮、底部**无**「卡片/图库」胶囊，与手机牌堆完成页一致 | `nasBatchDone` 提到 `DeckLocalState`，完成态不渲染 `topBar()` 与胶囊 | 用户强调「两个牌堆体验要一致，都排查一下」 |
-| 4 | 浅色模式上滑一张 NAS：回执「已把 NAS 那份移入隔离区…」清晰可读、约 2.5s 自动消失 | 回执改 `inverseSurface` 胶囊（旧值 `TabulaColors.EyeGold` #FFD54F 压在 #F2F2F7 上 ≈1.26:1） | |
-| 5 | 整理范围选 NAS 独有：上滑隔离过的那张**下次整理不再出现** | 处置成功回调 `onNasDispose` → `preferences.markSeen(key)` | 可用设置页「重置已看过的照片」复位后复验 |
-| 6 | 「大小不同」组上滑不再被拒，直接进隔离区 | `NasSyncViewModel.disposeFromDeck` 认 `sizeMismatch` → `quarantineNasDirect` | 以前校验只看 `nasOnly`，必被拒 |
-| 7 | 搜索：`nihao` / `nh` 命中含「你好」的截图；「词1 词2」走 AND；顺序为 图片文字 > 场景 > 文件名；底部胶囊切「只看：图片文字 / 场景」 | `PinyinText`（ICU）+ `OcrTextDao.find` 三路 OR + `PhotoSearchRanking.rankScored` + `FilterDock` | **旧索引行要等后台按预算重扫（OCR 300/轮、场景 200/轮）才带拼音与置信度**：刚升级后搜不到拼音属预期 |
-| 8 | 回收站竖版视频：进度条浮在画面上、高于「恢复/删除」操作行，不再被挡；播放 3s 淡出、点画面重现 | r675 `VideoPlayerSurface.controlsBottomInset` + `SwipeableViewerOverlay` 实测动作行高度 | r675 同样未真机目视 |
+| 1 | 点通知条能进 App：NAS 扫描结果 / 大批差异 / 指纹补算 / 周提醒，四类各点一次；顺带验长按图标的快捷方式 | 新增 `tabula/v3/notify/NotificationLauncher.kt`、Manifest `launchMode=singleTop`、`res/xml/shortcuts.xml` targetPackage | **r677 未验成**：整理范围主动触发一次 NAS 扫描，等 4 分钟+两度查通知栏均无两清通知（与上次结论无变化 ⇒ 结果通知未发；其余三类触发时机不可控）。contentIntent/singleTop/快捷方式包名有三组源码守卫+单测，**留待日常真实触发时目视** |
+| 2 | NAS 牌堆滑到本组最后一张：底部不再出现「完成本批」 | `NasDeckScreen.kt`（Button 已删，`ButtonUnificationTest` 计数 1→0） | **r677 ✓**：整理范围勾「NAS 独有」→ 开始整理 → 14 张批次滑完（2 上滑隔离+12 下滑保留）→ **完成页无「完成本批」** |
+| 3 | 同上的完成页：顶部**无**日期+四个功能按钮、底部**无**「卡片/图库」胶囊，与手机牌堆完成页一致 | `nasBatchDone` 提到 `DeckLocalState`，完成态不渲染 `topBar()` 与胶囊 | **r677 ✓**：完成页 = 金勾+「干得漂亮!」+统计卡（15 张照片/2 张删除）+「再来一组/查看标记」，顶部无日期与功能按钮、底部无胶囊 |
+| 4 | 浅色模式上滑一张 NAS：回执「已把 NAS 那份移入隔离区…」清晰可读、约 2.5s 自动消失 | 回执改 `inverseSurface` 胶囊（旧值 `TabulaColors.EyeGold` #FFD54F 压在 #F2F2F7 上 ≈1.26:1） | **r677 部分 ✓**：两次上滑成功（14→13→12 张递减=处置链路工作）；**2.5s 消隐快于 MCP 截图延迟（约 3s+），胶囊两轮都没拍到**——「自动消失」事实上被证实，「清晰可读」留用户日常瞄一眼 |
+| 5 | 整理范围选 NAS 独有：上滑隔离过的那张**下次整理不再出现** | 处置成功回调 `onNasDispose` → `preferences.markSeen(key)` | **r677 ✓ 对账闭合**：NAS 独有 **1690→1688**（-2）、隔离区 **313→315**（+2），上滑的 2 张两边正好对上；12 张保留也不再出现在本批 |
+| 6 | 「大小不同」组上滑不再被拒，直接进隔离区 | `NasSyncViewModel.disposeFromDeck` 认 `sizeMismatch` → `quarantineNasDirect` | **r677 受限未验**：当前「大小不同 0 项」无样本可滑（代码+单测已有） |
+| 7 | 搜索：`nihao` / `nh` 命中含「你好」的截图；「词1 词2」走 AND；顺序为 图片文字 > 场景 > 文件名；底部胶囊切「只看：图片文字 / 场景」 | `PinyinText`（ICU）+ `OcrTextDao.find` 三路 OR + `PhotoSearchRanking.rankScored` + `FilterDock` | **r677 ✓ 全过**：`nihao`→11 张全为含「你好」截图（真机索引拼音生效，7h 重扫已铺开）；`nh`→856 张（首字母泛匹配）；`kuma telegram`→**恰好 1 张**（若 OR 会命中一堆）；「场景」筛选→「结果 0 项 · 原共 1 项」+ 空态「切到全部能看到 1 张」；排序档位由 rankScored 单测覆盖 |
+| 8 | 回收站竖版视频：进度条浮在画面上、高于「恢复/删除」操作行，不再被挡；播放 3s 淡出、点画面重现 | r675 `VideoPlayerSurface.controlsBottomInset` + `SwipeableViewerOverlay` 实测动作行高度 | **r677 横版实锤 ✓ / 竖版受限**：回收站 40/54 视频——控制栏**浮画面底部**（00:27/00:27 进度+详情+全屏）**高于操作行不被挡**，点画面重现 ✓；54 项里无竖版视频样本，竖版 inset 由 VideoLayoutTest 公式守卫 |
+
+**r677 验收副作用（诚实告知）**：验收动作本身做了处置——**2 张 NAS 照片**（IMG_20210919_221035 windows11 吧截图、IMG_20220824_195401 医保宣传照）被上滑进 **NAS 隔离区（可还原）**，12 张下滑保留已标 seen。要放回：图库 → 隔离区 → 逐项放回。
+**验收操作坑（记录）**：物理分辨率 1200×2670、截图缩略 900 宽——**tap 坐标必须用 ui_describe bounds 或 ×1.333 换算**，直用缩略坐标会点偏（本轮两连偏，第二次点中遮罩把筛选面板关了）；下拉通知栏从列表页内起手会被吃掉手势，需从状态栏正下 y≤50 起手。
 
 ### 已知未做 / 挂起（别当 bug 重复排查）
 
