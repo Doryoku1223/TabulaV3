@@ -262,6 +262,9 @@ fun OcrIndexScreen(
                 GlassCardDivider(isDarkTheme)
 
                 Column(modifier = Modifier.padding(16.dp)) {
+                    // r679（用户：「清空索引按钮样式颜色没和其他按钮统一」）：原是 Text 档 + 红色
+                    // accent——三档语义里 Text 是弹层弱动作，且红字游离在设置家族的蓝/金之外。
+                    // 对齐关于页「清除记录」同款：Secondary（浅底描边 + 中性字）。
                     LqButton(
                         text = "清空索引（重新建立）",
                         onClick = {
@@ -272,8 +275,7 @@ fun OcrIndexScreen(
                                 refreshCounts()
                             }
                         },
-                        tone = LqButtonTone.Text,
-                        accentColor = Color(0xFFFF453A),
+                        tone = LqButtonTone.Secondary,
                         enabled = !running,
                         fillWidth = true
                     )
@@ -441,15 +443,18 @@ private fun VisionSection(
                 )
             }
         }
-    }
+        // r679（用户：「场景识别板块下面的小字备注没有在板块里面」）：说明文从板块外悬浮
+        // 移进 SettingsGroup——与本页「说明」板块同构（进度区 / divider / 动作 / divider / 说明）。
+        GlassCardDivider(isDarkTheme)
 
-    Spacer(modifier = Modifier.height(SettingsSpacing.SectionGap))
-    JustifiedNoteText(
-        text = "认画面里的东西：河流、海、山、天空、猫狗、车、食物、建筑等 400 多类。" +
-            "中文搜索会自动对应到英文标签（模型只产出英文）；认不出的照片就是搜不到，不会瞎猜。",
-        color = secondaryTextColor,
-        style = MaterialTheme.typography.bodySmall,
-        modifier = Modifier.padding(horizontal = 8.dp)
-    )
+        Column(modifier = Modifier.padding(16.dp)) {
+            JustifiedNoteText(
+                text = "认画面里的东西：河流、海、山、天空、猫狗、车、食物、建筑等 400 多类。" +
+                    "中文搜索会自动对应到英文标签（模型只产出英文）；认不出的照片就是搜不到，不会瞎猜。",
+                color = secondaryTextColor,
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+    }
     }
 }

@@ -31,9 +31,9 @@ class ButtonUnificationTest {
         "DeckScreenStates.kt" to mapOf("Button" to 1),
         "DisclaimerScreen.kt" to mapOf("Button" to 2),
         "OnboardingScreen.kt" to mapOf("Button" to 1, "TextButton" to 1),
-        "PersonalizationScreen.kt" to mapOf("Button" to 1, "TextButton" to 1),
+        "PersonalizationScreen.kt" to mapOf("Button" to 0, "TextButton" to 0),  // r679：跳过/继续迁 LqButton
         "RecycleBinScreen.kt" to mapOf("Button" to 1),
-        "StatisticsScreen.kt" to mapOf("Button" to 1),
+        "StatisticsScreen.kt" to mapOf("Button" to 0),            // r679：扫描按钮迁 LqButton Primary
         // —— 裸 OutlinedButton（1，r650 显式保留的例外）——
         "NasSyncScreen.kt" to mapOf(
             "OutlinedButton" to 1,   // SecondaryActionButton：自定义描边色 + NasActionStyleTest 覆盖

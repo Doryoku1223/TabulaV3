@@ -37,8 +37,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import com.tabula.v3.ui.components.lqGlassSwitchColors
+import com.tabula.v3.ui.components.LqButton
+import com.tabula.v3.ui.components.LqButtonTone
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -146,21 +147,20 @@ fun PersonalizationScreen(
                     .padding(horizontal = 16.dp)
             ) {
                 if (pagerState.currentPage < 4) {
-                    TextButton(
+                    // r679（用户：「整个设置页面都排查一下」）：裸 TextButton 迁 LqButton Text 档
+                    //（弱动作语义一致），引导页强调色 iOS18Blue 继续作 accent。
+                    LqButton(
+                        text = "跳过",
                         onClick = {
                             HapticFeedback.lightTap(context)
-                            saveAllSettings(preferences, topBarMode, cardStyleMode, swipeStyle, 
+                            saveAllSettings(preferences, topBarMode, cardStyleMode, swipeStyle,
                                 recommendMode, showHdrBadges, showMotionBadges, quickActionEnabled)
                             onSkip()
                         },
+                        tone = LqButtonTone.Text,
+                        accentColor = iOS18Blue,
                         modifier = Modifier.align(Alignment.CenterEnd)
-                    ) {
-                        Text(
-                            text = "跳过",
-                            color = iOS18Blue,
-                            fontSize = LqFont.Callout
-                        )
-                    }
+                    )
                 }
             }
             
@@ -251,8 +251,11 @@ fun PersonalizationScreen(
                     .padding(bottom = 16.dp)
             ) {
                 val isLastPage = pagerState.currentPage == 4
-                
-                Button(
+
+                // r679（用户：「整个设置页面都排查一下」）：裸 Button（50dp 高）迁 LqButton
+                // Primary——44dp/14dp 圆角/强调色实心黑字，与全 App 主按钮一致。
+                LqButton(
+                    text = if (isLastPage) "开始使用" else "继续",
                     onClick = {
                         HapticFeedback.heavyTap(context)
                         if (isLastPage) {
@@ -265,21 +268,10 @@ fun PersonalizationScreen(
                             }
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = iOS18Blue,
-                        contentColor = Color.White
-                    ),
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp)
-                ) {
-                    Text(
-                        text = if (isLastPage) "开始使用" else "继续",
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = LqFont.Callout
-                    )
-                }
+                    tone = LqButtonTone.Primary,
+                    accentColor = iOS18Blue,
+                    fillWidth = true
+                )
             }
         }
     }

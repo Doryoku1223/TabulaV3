@@ -97,6 +97,8 @@ import java.util.Locale
 import com.tabula.v3.ui.components.rememberReduceMotion
 import com.tabula.v3.ui.theme.LqColor
 import com.tabula.v3.ui.components.LqTopBar
+import com.tabula.v3.ui.components.LqButton
+import com.tabula.v3.ui.components.LqButtonTone
 
 /**
  * 综合统计页面
@@ -536,24 +538,20 @@ private fun ScanButton(
         label = "rotation"
     )
     
-    androidx.compose.material3.Button(
-        onClick = { if (!isScanning) onClick() },
+    // r679（用户：「整个设置页面都排查一下，需要统一」）：裸 Material Button（52dp/16dp 圆角/
+    // 自定义禁用色）迁 LqButton Primary——44dp/14dp 圆角/强调色实心，旋转图标经 leading 保留。
+    LqButton(
+        text = when {
+            isScanning -> "扫描中..."
+            hasPreviousScan -> "重新扫描"
+            else -> "立即扫描"
+        },
+        onClick = { onClick() },
         enabled = !isScanning,
-        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-            containerColor = if (isScanning) accentColor.copy(alpha = 0.15f) else accentColor,
-            contentColor = if (isScanning) accentColor else Color.Black,
-            disabledContainerColor = accentColor.copy(alpha = 0.15f),
-            disabledContentColor = accentColor
-        ),
-        shape = RoundedCornerShape(16.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(52.dp)
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
-        ) {
+        tone = LqButtonTone.Primary,
+        accentColor = accentColor,
+        fillWidth = true,
+        leading = {
             Icon(
                 imageVector = Icons.Outlined.Refresh,
                 contentDescription = null,
@@ -561,18 +559,8 @@ private fun ScanButton(
                     .size(20.dp)
                     .then(if (isScanning) Modifier.rotate(rotation) else Modifier)
             )
-            Spacer(modifier = Modifier.width(10.dp))
-            Text(
-                text = when {
-                    isScanning -> "扫描中..."
-                    hasPreviousScan -> "重新扫描"
-                    else -> "立即扫描"
-                },
-                fontWeight = FontWeight.SemiBold,
-                fontSize = LqFont.Callout
-            )
         }
-    }
+    )
 }
 
 /**
