@@ -42,6 +42,12 @@ class GlassContrastGuardrailTest {
             "val borderColor = if (isDark) Color.White.copy(alpha = 0.45f) else Color(0xFF7C8698)",
             "r653：次按钮描边浅色必须实色灰蓝（75% 半透明压悬浮玻璃条仍偏淡，用户实锤浅色/夜间都看不清）"
         ),
+        // r683：LqButton 次按钮浅色底——白 55% 叠纯白卡隐形（白上白第四次），改实色次级填充。
+        Pin(
+            "com/tabula/v3/ui/components/LqButton.kt",
+            "if (isDark) Color.White.copy(alpha = 0.06f) else LqColor.fillOnCard(false)",
+            "r683：次按钮浅色底必须实色 fillOnCard（白 55% 叠纯白卡完全隐形，用户问「清空索引为什么没底色」）"
+        ),
         // r641（报障⑩续）：NasActionStyle SECONDARY 显式描边。
         Pin(
             "com/liangqing/photos/ui/NasActionStyle.kt",

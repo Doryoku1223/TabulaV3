@@ -93,7 +93,12 @@ fun LqButton(
         )
         LqButtonTone.Secondary -> base
             .background(
-                if (isDark) Color.White.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.55f)
+                // r683（用户问「清空索引为什么没底色」）：浅色原是白 55% 半透明——叠在
+                // 纯白卡片（LqColor.card = #FFFFFF）上完全隐形，只剩描边，即浅色玻璃
+                // 「白上白」家族第四次（r614⑧/r640/r641 同族）。改实色次级填充
+                // fillOnCard(false) = #F2F2F7（iOS tinted 按钮同语言），白卡上可见；
+                // 深色档白 6% 叠深卡可见，不动。
+                if (isDark) Color.White.copy(alpha = 0.06f) else LqColor.fillOnCard(false)
             )
             .border(BorderStroke(1.dp, borderColor), shape)
         LqButtonTone.Text -> base
