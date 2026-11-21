@@ -1,9 +1,10 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r683 快照 · 2026-11-21 · **已出货 513；真机在外（手动装过 511），回来直接补装 513**）
+## 🚨 换手第一屏（r684 快照 · 2026-11-21 · **已出货 514；真机在外（手动装过 511），回来直接补装 514**）
 
-- **代码 HEAD = r683（`git log -1` 自取）**。版本 **513 / 0.56.65-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**真机在外已手动装 511**，回来直接补装 513（累积 510/511/512/513 四包改动）。
+- **代码 HEAD = r684（`git log -1` 自取）**。版本 **514 / 0.56.66-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**真机在外已手动装 511**，回来直接补装 514（累积 510/511/512/513/514 五包改动）。
 - **最新包**：`两清-r681-主按钮统一蓝-0.56.63.apk`（126,617,338 bytes，md5 `e6e2143f471e2a9eae343c9e84b49484`）。dex 全量 `PASS (<255)`：最高 **189**（`TonalPalette` 库代码），自研最高 `CollectionScreenKt` 166。
+- **r684（用户：NAS 同步设置按钮没改到）**：r683 只改了 LqButton 体系漏了 NasActionStyle——SECONDARY spec containerColor=Transparent，「保存连接设置/按上面的内容执行」等 4 处 SecondaryActionButton 依旧透明底。修=spec 层对齐 LqButton.Secondary 同值（深白 6%/浅 fillOnCard），测试同步。至此**全 App 两个按钮体系的次按钮底色完全一致**。
 - **r683（用户问「清空索引为什么没底色」）**：原因=Secondary 浅色底白 55% 叠纯白卡完全隐形（浅色玻璃白上白**第四次**，r614⑧/r640/r641 同族）；修=LqButton 浅色底改实色 fillOnCard(false)=#F2F2F7（构件层，全 App Secondary 生效），GlassContrastGuardrailTest 新增 Pin 钉死。GATE **1340/0/8** 全绿。
 - **r682（用户两报，511 实锤）**：①NAS 同步「扫描并预览」蓝底黑字——带长按走 PrimaryActionButton 的 Surface 自绘分支，Text 没传 color 吃主题黑——补 spec.contentColor（白）；②统计「重新扫描」刷新图标黑字白——LqButton 构件层补 LocalContentColor provides contentColor，leading 图标自动跟字色；③同族排查全库干净（Surface 丢色仅此 1 处、可疑 Text 无 color 0 处）。GATE **1340/0/8** 全绿。
 - **r681（用户拍板统一蓝）**：全 App UI 一致性排查（交互控件形态普查）后，设置家族主按钮金蓝混杂（统计/关于/教程/NAS 同步金 vs 本地索引/搜索/大文件蓝）收编为 **AccentBlue**：三页 accentColor + NasActionStyle.PRIMARY（金/黑字→蓝/白字）+ LqColor.PrimaryAction token 退役 + goldButtonColors 死代码删除。**判定有意设计不动**：Secondary 描边=主次语义、Text 档/TextAction 蓝字=弱动作、滑杆/行卡功能色、iOS18* 引导页体系、弹窗 TextButton 对。GATE **1340/0/8** 全绿（-1=金 token 测试退役）。**⚠️ 真机断连：510+511 都未装，重连后先补装。**
