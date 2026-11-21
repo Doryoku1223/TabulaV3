@@ -1,9 +1,10 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r686 快照 · 2026-11-21 · **已出货 517；真机在用户手上（手动装过 511+515+色散A/B临时包），建议补装 517**）
+## 🚨 换手第一屏（r687 快照 · 2026-11-21 · **已出货 518；真机无线调试重连卡住，待用户重连或手动补装**）
 
-- **代码 HEAD = r686（`git log -1` 自取）**。版本 **517 / 0.56.69-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**真机在用户手上**（手动装过 511；agent 曾远程装 515/516/色散A/B 包，用户回手上可能混装多版）——建议补装 517 统一。
+- **代码 HEAD = r687（`git log -1` 自取）**。版本 **518 / 0.56.70-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**真机在用户手上**（可能混装多版）——建议补装 518 统一（无线调试重连卡在「(2)._adb-tls-connect not ready」，用户重开开关或手动装）。
 - **最新包**：`两清-r681-主按钮统一蓝-0.56.63.apk`（126,617,338 bytes，md5 `e6e2143f471e2a9eae343c9e84b49484`）。dex 全量 `PASS (<255)`：最高 **189**（`TonalPalette` 库代码），自研最高 `CollectionScreenKt` 166。
+- **r687（用户两点）**：本地索引页板块归位——①「索引进度」→「文字索引」（该板块=OCR 全家桶）；②原「说明」板块并入「文字索引」（两段说明收进 InfoDetail+清空索引按钮同区+页底「索引库可随时重建」句归位），页面收敛为「文字索引/场景识别」两个对称板块。GATE **1340/0/8** 全绿。
 - **r686（用户实锤「没看到彩虹色」）**：两根因——①链序 chain(blur,refraction)=先折射再模糊，色散被 14-18dp blur 抹平，改 chain(refraction,blur)=Kyant0 官方序（blur⇒lens），r483 旧坑前提已变（blur 已入同 chain）；②色散 0.35×7dp 在浅色内容上物理不可见，提全量 1.0 探上限。**色散终值待用户装 517 主观拍板：太花回调 0.5（改 GlassRefraction.kt CHROMATIC_RATIO 一处）**。**⚠️ 教训入册：改共享构件必 grep 全测试目录同族字符串（GlassDockConsistencyTest 漏网旧链序守卫红 GATE 出货了一版）**；**⚠️ 真机自动化目视前先确认用户是否正在使用手机（本轮截到其他 App 隐私界面，已立即停止+删截图）**。GATE **1340/0/8** 全绿。
 - **r685（iOS 27 对标三刀，来源=Apple HIG+Kyant0/AndroidLiquidGlass）**：①死玻璃清理 -656 行——RealLiquidGlass.kt 整文件删、V2/Glassmorphism/Physical/Backdrop 各删零引用组件与 preset，**活实现收敛为 AdaptiveGlass 兜底+BackdropGlassSurface 真 backdrop+折射 shader 三件**；②折射补色散（AGSL ca uniform，R/B ±差量折射、G 主折射+原样 alpha，CHROMATIC_RATIO=0.35）；③系统「高对比度文本」→玻璃自动实色降级（Theme.kt 提供点）。对标合规不动：backdrop 10 处全导航层/Clear 仅页码条/滑块暗化边缘 N11 已领先。**遗留：Scroll edge effect 专项轮（真机目视调参，r487 教训）**。GATE **1340/0/8** 全绿，包体 -66KB。
 - **r684（用户：NAS 同步设置按钮没改到）**：r683 只改了 LqButton 体系漏了 NasActionStyle——SECONDARY spec containerColor=Transparent，「保存连接设置/按上面的内容执行」等 4 处 SecondaryActionButton 依旧透明底。修=spec 层对齐 LqButton.Secondary 同值（深白 6%/浅 fillOnCard），测试同步。至此**全 App 两个按钮体系的次按钮底色完全一致**。
