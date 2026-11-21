@@ -1,9 +1,10 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r681 快照 · 2026-11-21 · **已出货 511；真机断连 510/511 都待补装**）
+## 🚨 换手第一屏（r682 快照 · 2026-11-21 · **已出货 512；真机在外（已手动装 511），回来补装 512**）
 
-- **代码 HEAD = `f420b0c` = r681**（其后只有本文档提交）。版本 **511 / 0.56.63-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。
+- **代码 HEAD = r682（`git log -1` 自取）**。版本 **512 / 0.56.64-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**真机在外已手动装 511**（用户 511 实锤两处字色缺陷后修复），512 待补装。
 - **最新包**：`两清-r681-主按钮统一蓝-0.56.63.apk`（126,617,338 bytes，md5 `e6e2143f471e2a9eae343c9e84b49484`）。dex 全量 `PASS (<255)`：最高 **189**（`TonalPalette` 库代码），自研最高 `CollectionScreenKt` 166。
+- **r682（用户两报，511 实锤）**：①NAS 同步「扫描并预览」蓝底黑字——带长按走 PrimaryActionButton 的 Surface 自绘分支，Text 没传 color 吃主题黑——补 spec.contentColor（白）；②统计「重新扫描」刷新图标黑字白——LqButton 构件层补 LocalContentColor provides contentColor，leading 图标自动跟字色；③同族排查全库干净（Surface 丢色仅此 1 处、可疑 Text 无 color 0 处）。GATE **1340/0/8** 全绿。
 - **r681（用户拍板统一蓝）**：全 App UI 一致性排查（交互控件形态普查）后，设置家族主按钮金蓝混杂（统计/关于/教程/NAS 同步金 vs 本地索引/搜索/大文件蓝）收编为 **AccentBlue**：三页 accentColor + NasActionStyle.PRIMARY（金/黑字→蓝/白字）+ LqColor.PrimaryAction token 退役 + goldButtonColors 死代码删除。**判定有意设计不动**：Secondary 描边=主次语义、Text 档/TextAction 蓝字=弱动作、滑杆/行卡功能色、iOS18* 引导页体系、弹窗 TextButton 对。GATE **1340/0/8** 全绿（-1=金 token 测试退役）。**⚠️ 真机断连：510+511 都未装，重连后先补装。**
 - **r680（用户，真机断连未目视）**：本地索引场景识别板块尾部长说明收进共享 `InfoDetail`（NAS 同步页同款「ⓘ 详情」点击展开），按钮下的横线取消。**⚠️ 真机无线调试断连（只剩模拟器），510 未装真机**——重连后补装；模拟器系统状态差（昨夜 SystemServer/蓝牙崩溃残留）launch 三次无效，本改动为 r652 已验证共享件复用+传参，风险低。
 - **r679 三点（用户报，真机本地索引页实锤）**：①「清空索引（重新建立）」Text 档+红 → **Secondary**（对齐「清除记录」）；②场景识别长备注从板块外悬浮**移进 SettingsGroup**（divider 隔开）；③全设置页排查：统计页 ScanButton、个性化引导页「跳过/继续」共 3 枚裸按钮迁 LqButton，ButtonUnificationTest ALLOWLIST 同步清零；误报甄别（行内说明/滑杆功能色/行卡形态=有意设计不动）。GATE **1341/0/8** 全绿。
