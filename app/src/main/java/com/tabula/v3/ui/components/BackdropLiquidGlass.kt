@@ -71,41 +71,9 @@ data class BackdropLiquidGlassConfig(
             highlightAlpha = 0.26f
         )
         
-        val Settings = BackdropLiquidGlassConfig(
-            cornerRadius = 16.dp,
-            blurRadius = 12.dp,
-            refractionHeight = 12.dp,
-            refractionAmount = 24.dp,
-            surfaceAlpha = 0.26f,
-            borderAlpha = 0.62f,
-            highlightAlpha = 0.24f,
-            // r433：设置分组「全宽但矮」（320×113~169dp），min(w,h) 取高度 ⇒ 被判成
-            // 小卡片、bloom 满额 0.52 ⇒ 中央白雾 = 用户报的「不透明方框」。
-            // 显式压到 0.22（介于大面板 0.06 与小卡片 1f 之间）：保留左上光感，
-            // 中央让给底面明度流动。首页卡片 / 底部胶囊不受影响。
-            highlightScaleOverride = 0.22f
-        )
-        
-        val Button = BackdropLiquidGlassConfig(
-            cornerRadius = 100.dp,
-            blurRadius = 16.dp,
-            refractionHeight = 12.dp,
-            refractionAmount = 28.dp,
-            surfaceAlpha = 0.30f,
-            borderAlpha = 0.50f,
-            highlightAlpha = 0.22f
-        )
-        
-        val Toggle = BackdropLiquidGlassConfig(
-            cornerRadius = 100.dp,
-            blurRadius = 20.dp,
-            refractionHeight = 10.dp,
-            refractionAmount = 24.dp,
-            surfaceAlpha = 0.26f,
-            borderAlpha = 0.45f,
-            highlightAlpha = 0.18f
-        )
-        
+        // r685：Settings/Toggle/Button 三个 preset 已随零引用的死组件（BackdropLiquidGlassSettings/
+        // Toggle/Card/Button）一并退役——活 preset 只留页面上实际在用的（Default/Bar 等）。
+
         val Bar = BackdropLiquidGlassConfig(
             cornerRadius = 0.dp,
             blurRadius = 16.dp,
@@ -148,90 +116,6 @@ fun BackdropLiquidGlassBox(
         shape = actualShape,
         config = physicalConfig,
         enabled = isBackdropLiquidGlassSupported(),
-        contentAlignment = contentAlignment,
-        content = content
-    )
-}
-
-/**
- * 液态玻璃卡片
- */
-@Composable
-fun BackdropLiquidGlassCard(
-    modifier: Modifier = Modifier,
-    shape: Shape? = null,
-    contentAlignment: Alignment = Alignment.Center,
-    content: @Composable BoxScope.() -> Unit
-) {
-    BackdropLiquidGlassBox(
-        modifier = modifier,
-        shape = shape,
-        config = BackdropLiquidGlassConfig.Card,
-        contentAlignment = contentAlignment,
-        content = content
-    )
-}
-
-/**
- * 液态玻璃设置组
- */
-@Composable
-fun BackdropLiquidGlassSettings(
-    modifier: Modifier = Modifier,
-    shape: Shape? = null,
-    contentAlignment: Alignment = Alignment.TopStart,
-    content: @Composable BoxScope.() -> Unit
-) {
-    // r393：阴影收到组件里 —— 之前只有设置主页的 SettingsGroup 手动加了 5dp 外阴影，
-    // 子页面同样的面板没有，导致「主页浮起来、子页贴在背景上」两种观感混在一起。
-    BackdropLiquidGlassBox(
-        modifier = modifier.shadow(
-            // r433：4dp → 2dp。4dp 让每块分组「浮」在渐变底上，组与组之间 28dp 的空隙
-            // 被阴影进一步切开 = 用户报的「割裂」。2dp 仍有层次，但不再强调边界。
-            elevation = 2.dp,
-            shape = shape ?: RoundedCornerShape(16.dp),
-            clip = false
-        ),
-        shape = shape,
-        config = BackdropLiquidGlassConfig.Settings,
-        contentAlignment = contentAlignment,
-        content = content
-    )
-}
-
-/**
- * 液态玻璃按钮容器
- */
-@Composable
-fun BackdropLiquidGlassButton(
-    modifier: Modifier = Modifier,
-    shape: Shape? = null,
-    contentAlignment: Alignment = Alignment.Center,
-    content: @Composable BoxScope.() -> Unit
-) {
-    BackdropLiquidGlassBox(
-        modifier = modifier,
-        shape = shape,
-        config = BackdropLiquidGlassConfig.Button,
-        contentAlignment = contentAlignment,
-        content = content
-    )
-}
-
-/**
- * 液态玻璃切换器容器
- */
-@Composable
-fun BackdropLiquidGlassToggle(
-    modifier: Modifier = Modifier,
-    shape: Shape? = null,
-    contentAlignment: Alignment = Alignment.CenterStart,
-    content: @Composable BoxScope.() -> Unit
-) {
-    BackdropLiquidGlassBox(
-        modifier = modifier,
-        shape = shape,
-        config = BackdropLiquidGlassConfig.Toggle,
         contentAlignment = contentAlignment,
         content = content
     )

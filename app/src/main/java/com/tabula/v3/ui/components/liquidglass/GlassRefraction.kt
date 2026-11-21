@@ -38,6 +38,7 @@ uniform float2 size;
 uniform float2 halfSize;
 uniform float strength;
 uniform float band;
+uniform float ca;
 
 half4 main(float2 coord) {
     float2 c = size * 0.5;
@@ -49,7 +50,20 @@ half4 main(float2 coord) {
     float edge = smoothstep(1.0 - band, 1.0, r);
     float2 dir = r > 0.001 ? d / r : float2(0.0);
     // 向中心收：边缘处采样略靠内的内容 ⇒ 背后图元被「吸」向边缘，形成折光。
-    float2 uv = coord - dir * (strength * edge);
+    float shift = strength * edge;
+    float2 uv = coord - dir * shift;
+    // r685 / iOS 27 色散（chromatic aberration）：R/B 通道以 ±ca 的差量折射，
+    // 边缘处出现极窄的彩虹分离——真实玻璃的分光特征。G 通道走主折射量并
+    // **原样返回 content 的 alpha**（红线③：录制层裁切后边缘透明，alpha 不能写死）。
+    // edge=0 的内部区域三通道 uv 重合，退化为单次采样，无成本。
+    if (ca > 0.0) {
+        float2 uvR = coord - dir * (shift + ca * edge);
+        float2 uvB = coord - dir * (shift - ca * edge);
+        half4 g = content.eval(uv);
+        half4 cr = content.eval(uvR);
+        half4 cb = content.eval(uvB);
+        return half4(cr.r, g.g, cb.b, g.a);
+    }
     return content.eval(uv);
 }
 """
@@ -61,17 +75,25 @@ internal const val REFRACTION_STRENGTH_DP = 7f
 internal const val REFRACTION_BAND = 0.30f
 
 /**
- * 构造「边缘折射」renderEffect。
+ * 色散强度 = 折射位移的 35%。iOS 27 玻璃边缘的彩虹分离非常克制（1px 级），
+ * 按主折射 7dp 折算 ≈ 2.5dp——可见但不花。
+ */
+internal const val CHROMATIC_RATIO = 0.35f
+
+/**
+ * 构造「边缘折射+色散」renderEffect。
  *
  * @param widthPx  玻璃自身宽度（px）
  * @param heightPx 玻璃自身高度（px）
  * @param strengthPx 边缘最大内移量（px）
+ * @param chromaticPx 色散差量（px），0 = 关闭色散；默认 = strength 的 35%
  * @return null 表示不可用（API<33 / 参数非法 / shader 构造失败），调用方退回纯模糊。
  */
 internal fun refractionRenderEffect(
     widthPx: Float,
     heightPx: Float,
-    strengthPx: Float
+    strengthPx: Float,
+    chromaticPx: Float = strengthPx * CHROMATIC_RATIO
 ): RenderEffect? {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
     if (widthPx <= 0f || heightPx <= 0f || strengthPx <= 0f) return null
@@ -81,6 +103,7 @@ internal fun refractionRenderEffect(
             setFloatUniform("halfSize", widthPx / 2f, heightPx / 2f)
             setFloatUniform("strength", strengthPx)
             setFloatUniform("band", REFRACTION_BAND)
+            setFloatUniform("ca", chromaticPx)
         }
         RenderEffect.createRuntimeShaderEffect(shader, "content")
     }.getOrNull()

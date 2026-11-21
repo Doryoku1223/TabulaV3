@@ -9,6 +9,7 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -221,9 +222,20 @@ fun TabulaTheme(
     }
 
     // 提供深色模式状态和液态玻璃状态给子组件
+    // r685 / iOS 27 无障碍对标：系统「高对比度文本」开启时，玻璃自动降级为实色
+    // （等价 iOS Reduce Transparency——Apple 官方口径是玻璃必须响应系统无障碍设置，
+    // 不能只靠 App 内手动开关）。读取一次，切换系统设置后回到 App 即生效。
+    val context = LocalContext.current
+    val highTextContrast = remember {
+        runCatching {
+            android.provider.Settings.Secure.getInt(
+                context.contentResolver, "high_text_contrast_enabled", 0
+            ) == 1
+        }.getOrDefault(false)
+    }
     CompositionLocalProvider(
         LocalIsDarkTheme provides darkTheme,
-        LocalLiquidGlassEnabled provides liquidGlassEnabled,
+        LocalLiquidGlassEnabled provides (liquidGlassEnabled && !highTextContrast),
         LocalLiquidGlassIntensity provides glassIntensity,
         LocalGlassIntensityChange provides onGlassIntensityChange
     ) {
