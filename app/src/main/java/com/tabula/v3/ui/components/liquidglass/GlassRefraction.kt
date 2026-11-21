@@ -75,10 +75,10 @@ internal const val REFRACTION_STRENGTH_DP = 7f
 internal const val REFRACTION_BAND = 0.30f
 
 /**
- * 色散强度 = 折射位移的 35%。iOS 27 玻璃边缘的彩虹分离非常克制（1px 级），
- * 按主折射 7dp 折算 ≈ 2.5dp——可见但不花。
+ * 色散强度 = 折射位移的比例。r686 真机 A/B：0.35（≈2.5dp）在白纸/浅色内容上完全
+ * 看不出；提到 1.0（色散=主折射全量 7dp，边缘 7px 分离）先探上限，真机目视后回调。
  */
-internal const val CHROMATIC_RATIO = 0.35f
+internal const val CHROMATIC_RATIO = 1.0f
 
 /**
  * 构造「边缘折射+色散」renderEffect。

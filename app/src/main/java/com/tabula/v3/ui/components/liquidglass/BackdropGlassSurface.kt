@@ -216,15 +216,22 @@ fun BackdropGlassSurface(
                  * 胶囊内背后截图的文字**依然清晰**，只是被 r487 的磨砂底冲淡，用户仍在报
                  * 「玻璃没有模糊、能清晰看到下面的内容」。
                  *
-                 * 现在用 createChainEffect(outer=blur, inner=refraction) 把两者串成一条链，
-                 * 挂在绘制节点本身：先边缘折射、再高斯模糊（与 r483 的顺序结论一致），
-                 * 且 renderEffect 直接作用于 drawLayer 的输出，不再被子层绕过。
+                 * 现在用 createChainEffect 把两者串成一条链，挂在绘制节点本身：
+                 * renderEffect 直接作用于 drawLayer 的输出，不再被子层绕过。
+                 *
+                 * r685 链序修正（对标 Kyant0 官方序 color filter ⇒ blur ⇒ **lens**）：
+                 * chain(outer=refraction, inner=blur) = 先高斯模糊、后边缘折射+色散。
+                 * 原来的 chain(outer=blur, inner=refraction) 是「先折射再模糊」——r685 刚补的
+                 * 色散 RGB 分离（±2.5dp）随后被 14-18dp 高斯模糊**整段抹平**，用户真机实锤
+                 * 「没看到彩虹色」。折射放外层后，弯曲与色散作用在已模糊内容的边缘，
+                 * 清晰可见；r483 的「shader 外层绕过模糊」坑前提已变——当时 blur 在子节点
+                 * GraphicsLayer 上，现在 blur 也在同一 chain 里。
                  */
                 val composeEffect = remember(blurEffect, refractionEffect) {
                     val chained = when {
                         blurEffect == null -> refractionEffect
                         refractionEffect == null -> blurEffect
-                        else -> RenderEffect.createChainEffect(blurEffect, refractionEffect)
+                        else -> RenderEffect.createChainEffect(refractionEffect, blurEffect)
                     }
                     runCatching { chained?.asComposeRenderEffect() }.getOrNull()
                 }
