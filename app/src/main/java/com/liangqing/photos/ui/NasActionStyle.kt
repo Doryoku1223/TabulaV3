@@ -40,7 +40,10 @@ object NasActionStyle {
             // r642（用户报障）：46dp 比全 App 的 50dp 按钮矮一截，「保存连接设置 / 按上面的内容执行」
             // 与页面上其它动作看着不像同一套。与 PRIMARY 统一 50dp，只靠实心/描边分主次。
             heightDp = 44,
-            containerColor = Color.Transparent,
+            // r683 续（用户：「NAS 同步-同步设置里面的按钮没有改到」）：底色原来 Transparent——
+            // LqButton.Secondary 浅色已实色化（fillOnCard），NAS 这套必须同值才统一：
+            // 浅色 #F2F2F7 实色次级填充（白卡上可见），深色白 6% 叠深卡。
+            containerColor = if (dark) Color.White.copy(alpha = 0.06f) else LqColor.fillOnCard(false),
             contentColor = if (dark) Color.White else LqColor.OnPrimaryAction,
             outlined = true,
             // r640：浅色实色灰边（与 r640 开关闭态 E9E9EB 同语言）；深色透明白在暗底已可辨。

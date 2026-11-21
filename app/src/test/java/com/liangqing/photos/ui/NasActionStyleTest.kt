@@ -32,14 +32,16 @@ class NasActionStyleTest {
     }
 
     @Test
-    fun `次级按钮 44dp 描边透明底 文字按主题取色`() {
+    fun `次级按钮 44dp 描边+实色次级填充 文字按主题取色`() {
         val light = NasActionStyle.spec(NasActionKind.SECONDARY, dark = false)
         val dark = NasActionStyle.spec(NasActionKind.SECONDARY, dark = true)
         // r642：46 → 50；r650：统一到 44dp（LqButton 口径，全 App 按钮同高）。
         assertEquals(44, light.heightDp)
         assertEquals(44, dark.heightDp)
-        assertEquals(Color.Transparent, light.containerColor)
-        assertEquals(Color.Transparent, dark.containerColor)
+        // r683 续（用户：NAS 同步设置按钮没改到）：底色 Transparent → 与 LqButton.Secondary
+        // 同值——浅色 fillOnCard 实色、深色白 6%，两套体系底色完全一致。
+        assertEquals(LqColor.fillOnCard(false), light.containerColor)
+        assertEquals(Color.White.copy(alpha = 0.06f), dark.containerColor)
         assertEquals(LqColor.OnPrimaryAction, light.contentColor)
         assertEquals(Color.White, dark.contentColor)
         assertEquals(true, light.outlined)
