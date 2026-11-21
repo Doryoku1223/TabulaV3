@@ -875,7 +875,15 @@ private fun PrimaryActionButton(
                 )
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Text(text, fontWeight = FontWeight.SemiBold, fontSize = LqFont.Callout)
+                // r682（用户实锤「扫描并预览蓝底黑字」）：长按分支的 Text 原来没传 color，
+                // 吃主题 onSurface（浅色近黑）——蓝底黑字。显式跟 spec.contentColor（白），
+                // 字体字号与 LqButton 分支同口径（SemiBold / Callout）。
+                Text(
+                    text,
+                    color = spec.contentColor,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = LqFont.Callout
+                )
             }
         }
     }

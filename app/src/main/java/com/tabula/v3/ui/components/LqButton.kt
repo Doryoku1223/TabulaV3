@@ -101,45 +101,52 @@ fun LqButton(
 
     val interaction = remember { MutableInteractionSource() }
 
-    Box(
-        modifier = decorated
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                enabled = clickable,
-                onClick = onClick
-            )
-            .defaultMinSize(minWidth = 64.dp)
-            .padding(horizontal = horizontalPadding),
-        contentAlignment = Alignment.Center
+    // r682（用户报障：统计页「重新扫描」刷新图标黑、字白不统一）：leading 图标若不显式
+    // tint 会吃 MaterialTheme 默认 LocalContentColor（近黑），与 Text 的 contentColor 脱节。
+    // 构件层统一提供——所有 leading 图标自动跟随按钮字色，调用点不用逐个补 tint。
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.material3.LocalContentColor provides contentColor
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
+        Box(
+            modifier = decorated
+                .clickable(
+                    interactionSource = interaction,
+                    indication = null,
+                    enabled = clickable,
+                    onClick = onClick
+                )
+                .defaultMinSize(minWidth = 64.dp)
+                .padding(horizontal = horizontalPadding),
+            contentAlignment = Alignment.Center
         ) {
-            if (loading) {
-                CircularProgressIndicator(
-                    color = contentColor,
-                    strokeWidth = 2.dp,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer8()
-            } else {
-                leading?.let {
-                    it()
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                if (loading) {
+                    CircularProgressIndicator(
+                        color = contentColor,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(16.dp)
+                    )
                     Spacer8()
+                } else {
+                    leading?.let {
+                        it()
+                        Spacer8()
+                    }
                 }
-            }
-            Text(
-                text = text,
-                color = if (enabled) contentColor else contentColor.copy(alpha = 0.5f),
-                maxLines = if (singleLine) 1 else Int.MAX_VALUE,
-                softWrap = !singleLine,
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    fontSize = com.tabula.v3.ui.theme.LqFont.Body,
-                    fontWeight = FontWeight.SemiBold
-                )
+                Text(
+                    text = text,
+                    color = if (enabled) contentColor else contentColor.copy(alpha = 0.5f),
+                    maxLines = if (singleLine) 1 else Int.MAX_VALUE,
+                    softWrap = !singleLine,
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        fontSize = com.tabula.v3.ui.theme.LqFont.Body,
+                        fontWeight = FontWeight.SemiBold
+                    )
             )
+        }
         }
     }
 }
