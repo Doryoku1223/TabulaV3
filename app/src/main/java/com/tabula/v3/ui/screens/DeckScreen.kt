@@ -2171,6 +2171,14 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                 // r666（用户：「多选一起整理有风险」）：NAS 清单改**单选** —— 一次只整理一类，
                     // 再点同一条 = 取消选择。四类处置语义不同，混在一起容易动错。
                     local.selectedNasKinds = if (kind in local.selectedNasKinds) emptySet() else setOf(kind)
+                    // r709（用户拍板：图集、时间只对手机相册生效）——勾 NAS 清单 =
+                    // 图集勾选与时间/类型值一起失效：NAS 是独立域，「开始整理」语义只剩
+                    // 「该类 NAS 清单」。⚠️ r707 同款补丁当时实际未落盘（考古确认），
+                    // 用户实测「都能选上」即此断链；本轮重落并验。
+                    if (local.selectedNasKinds.isNotEmpty()) {
+                        local.selectedCleanupAlbumIds = emptySet()
+                        cleanupScope = CleanupScope()
+                    }
                 },
             onStartNasCleanup = {
                 // r700：逻辑体抽到 startNasCleanup（本页入口与 NAS 完成页「再来一组」共用）。

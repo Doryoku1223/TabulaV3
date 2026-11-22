@@ -73,6 +73,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -151,7 +152,7 @@ private fun CleanupScopeSection(
      */
     monthMode: Boolean = false,
     /** 时间预设的点选语义由调用方给（要动 prefs 的只有时间 Tab，见 parent 的 onPickTimePreset）。 */
-    onPickTimePreset: (TimePreset) -> Unit = {}
+    onPickTimePreset: (TimePreset) -> Unit = {},
 ) {
     val chipBackground = LqColor.fillOnCard(isDarkTheme)
     var filtersOpen by remember { mutableStateOf(false) }
@@ -197,7 +198,9 @@ private fun CleanupScopeSection(
             )
         }
 
-        if (filtersOpen) {
+        if (filtersOpen && !nasMode) {
+            // r709：NAS 段不再渲染时间/类型行——「图集、时间只对手机相册生效」（用户拍板），
+            // NAS 是独立域，本段折叠条展开后只留「扫描 NAS」按钮区。
             Text(
                 text = "时间",
                 color = secondaryTextColor,
@@ -705,6 +708,8 @@ fun AlbumCleanupScopePage(
             if (cleanupMode != CleanupMode.GLOBAL) {
                 CleanupScopeSection(
                     scope = scope,
+                    // r709（用户澄清）：互斥=「选择即顶掉」，不禁用——两边始终可交互，
+                    // 选了这边那边自动取消（清选逻辑在 DeckScreen 侧各 toggle 回调里）。
                     // r707：图集/时间段的范围调整 = 顶掉 NAS 勾选；NAS 段自己的时间行不清。
                     onScopeChange = { next ->
                         if (cleanupMode != CleanupMode.NAS) onClearNasKinds()
@@ -1117,6 +1122,7 @@ private fun AlbumCleanupItem(
         else -> "共 ${(displayCount + batchSize.coerceAtLeast(1) - 1) / batchSize.coerceAtLeast(1)} 组"
     }
     
+
     Row(
         modifier = Modifier
             .fillMaxWidth()

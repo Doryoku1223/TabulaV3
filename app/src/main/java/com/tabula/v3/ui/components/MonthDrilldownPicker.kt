@@ -136,6 +136,7 @@ fun MonthDrilldownPicker(
     accentColor: Color,
     textColor: Color,
     secondaryTextColor: Color,
+    /** r709（用户拍板：图集/时间只对手机相册生效）：NAS 勾选期间月历禁用。 */
     onPeriodsChange: (List<TimePeriod>) -> Unit
 ) {
     val context = LocalContext.current
@@ -149,12 +150,14 @@ fun MonthDrilldownPicker(
     }
     val nowCal = remember(nowMillis) { Calendar.getInstance().apply { timeInMillis = nowMillis } }
     val currentYear = nowCal.get(Calendar.YEAR)
+    val years0 = remember(images) { MonthDrillAgg.build(images).keys }  // r709：展开态兜底用
 
     // 展开状态：优先恢复到已选段的年/月（持久化重开后的体验），否则最新有照片的年。
     var expandedYear by remember {
         mutableStateOf<Int?>(
             periods.minByOrNull { it.year * 12 + it.month }?.year
-                ?: currentYear
+                ?: currentYear.takeIf { y -> y in years0 }  // r709：空年不展开
+                ?: years0.maxOrNull()
         )
     }
     var expandedMonth by remember {
@@ -248,8 +251,13 @@ fun MonthDrilldownPicker(
         }
     }
 
+    // r709（用户报「选的图集没有 2026 年的图片，2026 年份条还是出现」）：年份条原来
+    // 强制追加 currentYear（agg.keys + currentYear）——全量模式下「今年还没拍也露出今年」
+    // 的设计；一旦按图集过滤（r708），选中的图集某年没照片时就会渲染 0 张空条。
+    // 统一改为只渲染有照片的年份（空年点进去是空月历，没有引导价值）。
+    // 展开态同步兜底：默认展开改为最新有照片的年份（原 currentYear 可能是空年）。
     PickerYearLayer(
-        years = (agg.keys + currentYear).distinct().sortedDescending(),
+        years = agg.keys.sortedDescending(),
         agg = agg,
         periods = periods,
         expandedYear = expandedYear,
