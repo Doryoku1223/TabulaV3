@@ -1,9 +1,11 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r689 快照 · 2026-11-21 · **已出货 520，真机已装（adb connect 直连新端口成功）**）
+## 🚨 换手第一屏（r690 快照 · 2026-11-22 · **已出货 521，真机已装（dumpsys 回读 0.56.73）**）
 
-- **代码 HEAD = r689（`git log -1` 自取）**。版本 **520 / 0.56.72-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**真机已装 520（dumpsys 回读 0.56.72）**——无线调试端口变了时：`adb mdns services` 找新端口 → `adb connect 192.168.6.189:<新端口>` 直连（Bash adb 直调可用）。
-- **r689（用户实锤「底部胶囊有明显边框」）**：ModeToggle 玻璃边框三层叠加里最扎眼=N4 暗化边缘（黑 22%×1.8dp，浅色白底读作画了一圈框）。修=glassDarkEdgeAlpha 端点 0.10/0.34→0.04/0.20 + darkEdgeWidth 1.8→1.2dp。GATE **1340/0/8** 全绿。
+- **代码 HEAD = r690（`git log -1` 自取）**。版本 **521 / 0.56.73-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**真机已装 521（dumpsys 回读 0.56.73）**——无线调试端口变了时：`adb mdns services` 找新端口 → `adb connect 192.168.6.189:<新端口>` 直连。
+- **r689（用户实锤「底部胶囊有明显边框」）**：ModeToggle 玻璃边框三层叠加里最扎眼=N4 暗化边缘（黑 22%×1.8dp，浅色白底读作画了一圈框）。修=glassDarkEdgeAlpha 端点 0.10/0.34→0.04/0.20 + darkEdgeWidth 1.8→1.2dp。
+- **r690（用户拍板四项开工）**：①**NAS 隔离撤销**——上滑隔离回执带「撤销」按钮（6 秒），反向 MOVE 放回原位，账本回冲，不重扫不动当前牌堆；②NAS 模式隐藏 QuickActionButton；③NAS 牌堆震动跟随「滑动触感反馈」设置；④NAS 牌堆响应图集过滤（NAS 路径父目录末段=手机图集名；PHONE_ONLY 判不准如实排除，+1 单测）；⑤NAS 整理进度上报 FluidCloud 通知链（onStop 时 >0 显示）；⑥**搜索片段高亮**——查看器顶部悬浮命中片段条（textOf 此前零 UI 消费），highlightFragment 纯函数+AnnotatedString 高亮。**⚠️ 教训重演：detekt/lint 未跑就 ship（516 近亲）——铁律升级：ship 前必须完整跑 testDebugUnitTest+detekt+lintDebug 三件套**。GATE **1341/0/8** 全绿。
+- **r689（用户实锤「底部胶囊有明显边框」）**
 - **最新包**：`两清-r681-主按钮统一蓝-0.56.63.apk`（126,617,338 bytes，md5 `e6e2143f471e2a9eae343c9e84b49484`）。dex 全量 `PASS (<255)`：最高 **189**（`TonalPalette` 库代码），自研最高 `CollectionScreenKt` 166。
 - **r688（用户：场景识别需要清空吗——需要）**：VisionLabelDao.clear()/VisionIndexRepository.clear() 早已封装但零 UI 调用（不对称）——VisionSection 补「清空识别记录（重新识别）」Secondary 按钮（只清 vision 库不牵连 OCR，清空后按预算重扫重建），与 OCR 板块结构完全同构。GATE **1340/0/8** 全绿。
 - **r687（用户两点）**：本地索引页板块归位——①「索引进度」→「文字索引」（该板块=OCR 全家桶）；②原「说明」板块并入「文字索引」（两段说明收进 InfoDetail+清空索引按钮同区+页底「索引库可随时重建」句归位），页面收敛为「文字索引/场景识别」两个对称板块。GATE **1340/0/8** 全绿。
