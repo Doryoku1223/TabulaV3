@@ -1736,8 +1736,13 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                     }
                 },
                 // 上滑删除：走牌堆同一套逻辑（含撤销 Snackbar 与批次完成判断）。
+                // r734（用户报「照片不会消失、最后一张删完不进完成页」）：旧组件上滑删除=
+                // 删除+立即退出查看器；r733 换组件后丢了退出——viewerState.batch 是静态
+                // 快照，留在查看器里被删的照片永远不消失、批空后的完成页也被查看器盖住。
+                // 删除后立即退出回牌堆（ViewerOverlay 语义对齐）。
                 onDeleteImage = { image ->
                     removeFromViewer(image)
+                    local.viewerState = null
                 },
                 // 下滑保留：记 seen 并前进（保留的卡片留在牌堆批次里，退出大图后停在当前张）。
                 onKeepImage = { image ->
