@@ -192,7 +192,12 @@ private fun TopBarContent(
             // 图集清理模式：显示图集名称和进度（点击可切换显示模式）
             // r379 有意不加 bearing offset：左文字是任意图集名，没有固定字形内缩可抵消。
             androidx.compose.foundation.layout.Column(
-                modifier = Modifier.clickable(
+                // r711（用户报障「选的图集/时间多了四个按钮被挤没」）：左块原来不限宽
+                // （SpaceBetween 下名称+组数一长就把右侧四个图标挤出屏）。占满剩余宽度，
+                // 名称超长省略号截断；右侧图标组不再收缩。
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable(
                     interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                     indication = null,  // 禁用点击反馈效果
                     onClick = {
@@ -208,7 +213,8 @@ private fun TopBarContent(
                         fontSize = LqFont.Headline
                     ),
                     color = textColor,
-                    maxLines = 1
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                 )
                 // 根据显示模式显示组数或照片数
                 // 照片模式下，剩余数需要减去当前批次已滑过的数量，实现实时更新

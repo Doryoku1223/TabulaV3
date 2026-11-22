@@ -2024,8 +2024,23 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                 
                 android.util.Log.d("DeckScreen", "Restored from checkpoint: index=$savedIndex")
             } else {
-                // 没有断点，正常获取下一批
-                val batch = engine.getNextBatch(album.id, albumImages)
+                // 没有断点，正常获取第一批。r711（用户报障「第一组只有 12 张，第二组才是
+                // 设定数量」）：第一批原来不分推荐模式一律走引擎 getNextBatch 的相似组
+                // 接续——「>10 张的组单独成批」（SMALL_GROUP_THRESHOLD），图集里第一个
+                // 相似组 12 张时第一批就是 12 张，与「每组显示数量」无关；而第二组起
+                // startNextCleanupBatch 非 SIMILAR 分支是恰好 batchSize 张。两侧口径统一：
+                // 非 SIMILAR 用 orderForCleanupMode（恰好每组数量），SIMILAR 保留组接续。
+                val recommendModeNow = (p.featureArgs.recommendMode ?: RecommendMode.RANDOM_WALK)
+                val batch = if (recommendModeNow != RecommendMode.SIMILAR) {
+                    val ordered = orderForCleanupMode(albumImages, recommendModeNow, p.batchSize)
+                    if (ordered.isEmpty()) null else AlbumCleanupBatch(
+                        images = ordered,
+                        groupIds = listOf("mode_${recommendModeNow.name}_${album.id}"),
+                        groupBoundaries = listOf(ordered.size)
+                    )
+                } else {
+                    engine.getNextBatch(album.id, albumImages)
+                }
                 if (batch != null) {
                     latestAlbumCleanupModeChange(true)
                     local.currentCleanupBatch = batch
