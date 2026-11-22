@@ -106,10 +106,9 @@ fun BatchCompletionScreen(
     val textColor = LqColor.primaryText(isDarkTheme)
     val secondaryTextColor = LqColor.secondaryText(isDarkTheme)
     val dividerColor = LqColor.divider(isDarkTheme)
-    // r691：primaryButtonTextColor/secondaryButtonColor 随裸 Button 迁移退役；
-    // primaryButtonColor 保留（「再来一组」主按钮 accent）、secondaryButtonTextColor 保留（图标 tint）。
+    // r691：primaryButtonTextColor/secondaryButtonColor/secondaryButtonTextColor 随迁移退役
+    //（图标 tint 走 r682 构件层 LocalContentColor 自动随字色）；primaryButtonColor 保留（主按钮 accent）。
     val primaryButtonColor = LqColor.actionSurface(isDarkTheme)
-    val secondaryButtonTextColor = LqColor.onElevatedControl(isDarkTheme)
 
     // 延迟显示内容和礼花
     LaunchedEffect(Unit) {
@@ -285,7 +284,8 @@ fun BatchCompletionScreen(
                 // 再来一组按钮
                 // r691：裸 Button → LqButton Primary（accent 语义不变；禁用态随构件 45%）。
                 com.tabula.v3.ui.components.LqButton(
-                    text = "再来一组",
+                    // r698（Spec 审查找回）：loading 动态文案「正在分析相似照片…」随 r693 迁移丢失——恢复。
+                    text = if (isLoading) "正在分析相似照片…" else "再来一组",
                     onClick = {
                         if (!isLoading) {
                             HapticFeedback.mediumTap(context)
@@ -315,7 +315,7 @@ fun BatchCompletionScreen(
                         Icon(
                             imageVector = Icons.Outlined.Visibility,
                             contentDescription = null,
-                            tint = secondaryButtonTextColor,
+                            // r698：显式 tint 移除——r682 构件层 LocalContentColor 自动随字色。
                             modifier = Modifier.size(20.dp)
                         )
                     }

@@ -150,6 +150,13 @@ fun NasDeckScreen(
 
     // 回执不跟着 current.key 重置：在查看器里上滑处置后卡片已经翻到下一张，回执还得留着让人看见。
     var message by remember { mutableStateOf<String?>(null) }
+    // r698（Spec 审查）：回执判据抽成谓词——字符串匹配散落两处易随改文案静默失效。
+    fun receiptKind(text: String?): String = when {
+        text == null -> "none"
+        text.startsWith("已撤销") -> "undone"
+        text.contains("移入隔离区") -> "quarantined"
+        else -> "other"
+    }
     // r690（用户拍板：NAS 进度上报通知）：整理中本批剩余数变化即上报（退出 App 时
     // onStop 用它决定是否显示进度通知，与手机牌堆同一条 FluidCloudService 链）。
     // detekt compose-rules：restarting effect 里引用 lambda 参数要走 rememberUpdatedState
@@ -164,9 +171,9 @@ fun NasDeckScreen(
             // r690：隔离成功回执带「撤销」按钮，延长到 6 秒给够反应时间。
             // r694（测试发现）：撤销后的「已撤销」回执只剩 2.5 秒（撤销清掉了窗口状态）——
             // 单独给 3 秒，让「文件已放回原位」的确认能看清。
-            val dwell = when {
-                vm.lastNasQuarantine != null && message?.contains("移入隔离区") == true -> 6_000L
-                message?.contains("已撤销") == true -> 3_000L
+            val dwell = when (receiptKind(message)) {
+                "quarantined" -> 6_000L
+                "undone" -> 3_000L
                 else -> 2_500L
             }
             kotlinx.coroutines.delay(dwell)
@@ -384,7 +391,7 @@ fun NasDeckScreen(
                             fontSize = LqFont.Caption,
                             fontWeight = FontWeight.Medium
                         )
-                        if (vm.lastNasQuarantine != null && msg.contains("移入隔离区") && !busy) {
+                        if (receiptKind(msg) == "quarantined" && vm.lastNasQuarantine != null && !busy) {
                             Text(
                                 "撤销",
                                 color = MaterialTheme.colorScheme.inverseOnSurface,

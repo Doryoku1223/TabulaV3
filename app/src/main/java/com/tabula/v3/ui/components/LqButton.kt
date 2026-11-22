@@ -129,6 +129,8 @@ fun LqButton(
                 horizontalArrangement = Arrangement.Center
             ) {
                 if (loading) {
+                    // r698（Spec 审查）：loading 时保留文字（转圈+文字并排）——原 Material Button
+                    // 语义是「转圈+动态文案」（如「正在分析相似照片…」），只渲染转圈会丢状态信息。
                     CircularProgressIndicator(
                         color = contentColor,
                         strokeWidth = 2.dp,

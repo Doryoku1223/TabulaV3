@@ -2104,11 +2104,22 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                     // r666（用户：「nas 牌堆左滑过的内容下次还会重复出现」）：与手机牌堆同一口径 ——
                     // 保留过的（seenKeys）不再进 NAS 牌堆；隔离区除外（必须保留到处置）。
                     val seenNow = p.featureArgs.seenKeysProvider()
+                    // r698（Spec 审查补口）：图集 tab 勾选的图集名写入 scope.bucketName——
+                    // r690 只实现了 filterByBucket 数据层，入口从未接线（过滤在实践中不可达）。
+                    // 语义：图集勾选同时作用于两侧——手机牌堆整理该图集、NAS 牌堆按目录名过滤；
+                    // 未勾图集时 bucketName=null 不过滤（原行为）。
+                    val albumFilterName = p.albumArgs.albums
+                        .firstOrNull { it.id in local.selectedCleanupAlbumIds }?.name
+                    val nasScope = if (albumFilterName != null) {
+                        cleanupScope.copy(bucketName = albumFilterName)
+                    } else {
+                        cleanupScope
+                    }
                     val scopedNas = com.liangqing.photos.deck.NasDeckScope.apply(
                         nasViewModel.deckItemsFromBacklog(
                             includeQuarantine = com.liangqing.photos.deck.DeckListKind.QUARANTINE in local.selectedNasKinds
                         ),
-                        cleanupScope,
+                        nasScope,
                         System.currentTimeMillis()
                     ).filterNot { media ->
                         // r666 黑卡：0 字节 NAS 文件没有可显示内容，别让它占一张卡（文件本身不动）。
