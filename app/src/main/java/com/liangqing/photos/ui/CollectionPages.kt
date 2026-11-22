@@ -107,12 +107,15 @@ fun NasOnlyCollectionScreen(
     // r486：摘除**只由真回执驱动**（见下方 LaunchedEffect），不再乐观摘除 ——
     // 以前上滑立刻摘掉，但文件其实没搬走（缓存态/熔断/失败），用户以为处理完了。
     var viewerRemovedKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
+    // r738（用户报障「手势删除图片还是会卡顿」）：摘项改乐观——上滑飞出后立刻换页，
+    // WebDAV 搬家在后台跑；失败回执把这一项放回列表（回滚），成功回执确认摘除。
+    var nasPendingRemoval by remember { mutableStateOf<Set<String>>(emptySet()) }
     val rawItems = backlog?.nasOnly.orEmpty()
     // r310（跨页一致性）：以前只过滤 viewerItems，宫格 entries 仍用未过滤的 items，
     // 于是「查看器里删了、退回宫格那一项还在」（隔离区页 QuarantineScreen:209 早就是正确范式）。
     // 提到 items 这一层 ⇒ entries / byId / subtitle 计数同时生效；remember 保证引用稳定。
-    val items = remember(rawItems, viewerRemovedKeys) {
-        rawItems.filter { it.identity.key !in viewerRemovedKeys }
+    val items = remember(rawItems, viewerRemovedKeys, nasPendingRemoval) {
+        rawItems.filter { it.identity.key !in viewerRemovedKeys && it.identity.key !in nasPendingRemoval }
     }
     var viewing by remember { mutableStateOf<NasOnlyItem?>(null) }
     var viewingRect by remember { mutableStateOf(com.tabula.v3.ui.components.SourceRect()) }
@@ -132,7 +135,14 @@ fun NasOnlyCollectionScreen(
     LaunchedEffect(vm.lastActionOutcome) {
         val outcome = vm.lastActionOutcome ?: return@LaunchedEffect
         nasViewerReceipt = outcome.message
-        if (outcome.keys.isNotEmpty()) viewerRemovedKeys = viewerRemovedKeys + outcome.keys
+        if (outcome.keys.isNotEmpty()) {
+            viewerRemovedKeys = viewerRemovedKeys + outcome.keys
+            nasPendingRemoval = nasPendingRemoval - outcome.keys
+        } else {
+            // 失败回滚：乐观摘除的那几项放回列表。
+            viewerRemovedKeys = viewerRemovedKeys - nasPendingRemoval
+            nasPendingRemoval = emptySet()
+        }
         vm.consumeActionOutcome()
     }
 
@@ -365,6 +375,8 @@ fun NasOnlyCollectionScreen(
             // 用户上滑毫无反应也没有任何解释（「手势没法操作」的观感来源之一）。
             // 摘项只由回执驱动（见页面顶部 LaunchedEffect），失败时照片会回原位。
             onDeleteEntry = { entry: RemoteViewerEntry ->
+                // r738：乐观摘除——飞出动画放完 pager 立刻换页；失败回执放回。
+                nasPendingRemoval = nasPendingRemoval + entry.key
                 vm.cleanBacklog(setOf(entry.key))
             },
             onClassifyEntry = { entry ->

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
@@ -114,6 +115,9 @@ fun UndoSnackbar(
                     .background(
                         LqColor.inverseSurface(isDarkTheme)
                     )
+                    // r738：纯回执模式（undoText=""）没有 48dp 撤销按钮撑高度——
+                    // heightIn 补齐，各区域胶囊高度与手机牌堆撤销胶囊一致。
+                    .heightIn(min = 48.dp)
                     .padding(horizontal = 20.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
