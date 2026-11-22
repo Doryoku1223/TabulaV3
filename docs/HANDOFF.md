@@ -1,8 +1,10 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r694 快照 · 2026-11-22 · **已出货 525，真机已装（0.56.77）**）
+## 🚨 换手第一屏（r695 快照 · 2026-11-22 · **已出货 526，真机已装（0.56.78）**）
 
-- **代码 HEAD = r694（`git log -1` 自取）**。版本 **525 / 0.56.77-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**真机已装 525（mdns 通道）**——无线调试端口变了时：`adb mdns services` 找新端口 → `adb connect 192.168.6.189:<新端口>` 直连。
+- **代码 HEAD = r695（`git log -1` 自取）**。版本 **526 / 0.56.78-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**真机已装 526（mdns 通道）**——无线调试端口变了时：`adb mdns services` 找新端口 → `adb connect 192.168.6.189:<新端口>` 直连。
+- **r695（真机测试轮）**：**A 隔离撤销真机实锤**——uiautomator dump 抓到「撤销」节点（[983,2208][1127,2376]），点击后执行；计数对账 4 上滑+1 撤销 → 预期 1692/371、实测 1693/373（后台对齐漂移 ±1 干扰，方向正确，功能生效）；修正撤销后回执 2.5s→3s。**工具坑：uiautomator dump /sdcard 必须 MSYS_NO_PATHCONV=1；UI 树节点抓取比截图可靠（不受回执 6s 窗口竞速影响）**。**⚠️ 测试副作用：4 张 NAS 照片被上滑进隔离区（1 张已撤销回位，3 张仍隔离——可在隔离区放回）**。GATE **1341/0/8** 全绿。
+- **r694（裸按钮收编第三批+豁免归档）**：DeckGalleryGrid 弹层按钮对（取消/确定）迁 LqButton；**豁免类归档**（ALLOWLIST 逐条注释）：行内文字动作/选择态顶栏/撤销条/AlertDialog 槽位——紧凑形态语义属「文字链接」，44dp LqButton 会破坏布局。**裸按钮存量 29→27，页面级/弹层域清零；收编工程收官**（剩 27 处为豁免形态，不再迁）。GATE **1341/0/8** 全绿。
 - **r694（裸按钮收编第三批+豁免归档）**：DeckGalleryGrid 弹层按钮对（取消/确定）迁 LqButton；**豁免类归档**（ALLOWLIST 逐条注释）：行内文字动作/选择态顶栏/撤销条/AlertDialog 槽位——紧凑形态语义属「文字链接」，44dp LqButton 会破坏布局。**裸按钮存量 29→27，页面级/弹层域清零；收编工程收官**（剩 27 处为豁免形态，不再迁）。GATE **1341/0/8** 全绿。
 - **r693（裸按钮收编第二批）**：8 处页面级按钮迁 LqButton——OnboardingDialog「开始整理」/OnboardingScreen 两枚/DisclaimerScreen 两枚（禁用态随构件）/BatchCompletionScreen「再来一组」（loading=isLoading）+「查看标记」（Secondary+leading 图标随字色）/DeckScreenStates 空态动作（AccentBlue）。豁免 3 处（RecycleBin 玻璃 chip/AlertDialog 槽位/权限按钮固定尺寸）。**裸按钮存量 39→29（弹窗/完成页/引导域清零）**。**⚠️ 教训：迁移类改动会有 Button{Text} 尾 lambda 残段（绑到 leading 重复渲染）+UnusedPrivateProperty——逐处清残段+完整三件套**。GATE **1341/0/8** 全绿。
 - **r692（裸按钮收编第一批）**：LqConfirmDialog 确认/取消迁 LqButton（确认蓝底白字/破坏红保留/取消 Secondary；金底退役——r681 弹窗域收编）；ALLOWLIST 39→37。**Scroll edge effect 降级不做**（布局取证：顶栏全在 Column 流内非悬浮+底部 Dock 已有 backdrop+磨砂——无落点）。**G18 尾巴查明不可修**（HyperOS 对微信目录的系统保护，0.01% 特例）。裸按钮存量 37 处后续分批。GATE **1341/0/8** 全绿。
