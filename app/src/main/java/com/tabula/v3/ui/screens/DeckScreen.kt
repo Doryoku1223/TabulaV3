@@ -457,18 +457,14 @@ private fun DeckScreenContent(p: DeckScreenParams) {
         p.albumArgs.albums  // 引用以保 scope（albums 由外层 remember 提供）
         scope.launch {
             val seenNow = p.featureArgs.seenKeysProvider()
-            val albumFilterName = p.albumArgs.albums
-                .firstOrNull { it.id in local.selectedCleanupAlbumIds }?.name
-            val nasScope = if (albumFilterName != null) {
-                cleanupScope.copy(bucketName = albumFilterName)
-            } else {
-                cleanupScope
-            }
+            // r700（用户反转 r690 拍板）：图集/时间只对手机相册生效，NAS 清单不受影响——
+            // r698 曾把图集勾选注入 scope.bucketName 过滤 NAS 牌堆，实测后用户否决，撤回。
+            // （NasDeckScope.filterByBucket 保留为未接线能力，未来若要 NAS 侧过滤再启用。）
             val scopedNas = com.liangqing.photos.deck.NasDeckScope.apply(
                 nasViewModel.deckItemsFromBacklog(
                     includeQuarantine = com.liangqing.photos.deck.DeckListKind.QUARANTINE in local.selectedNasKinds
                 ),
-                nasScope,
+                cleanupScope,
                 System.currentTimeMillis()
             ).filterNot { media ->
                 (media.source != com.liangqing.photos.deck.DeckSource.PHONE_ONLY &&

@@ -702,12 +702,11 @@ private fun RecommendModePage(
 ) {
     val context = LocalContext.current
     
+    // r700 续（用户：标题和小字固定，只有六张卡滚动）——外层 Column 不滚（标题+副标题
+    // 固定在顶部），卡片区单独 weight(1f)+verticalScroll。
     Column(
         modifier = Modifier
             .fillMaxSize()
-            // r700（用户报障：推荐模式页显示不全，「由小到大」备注第二行被裁）——6 张大卡
-            // 总高超出屏幕，加纵向滚动；原两个 weight(1f) Spacer 在滚动容器里无意义，改固定高度。
-            .verticalScroll(rememberScrollState())
             .padding(horizontal = 40.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -732,7 +731,14 @@ private fun RecommendModePage(
         
         Spacer(modifier = Modifier.height(28.dp))
         
-        // 推荐模式选项
+        // 卡片区：独立滚动（标题/副标题固定在上方）。
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
         iOS18OptionCard(
             icon = Icons.Outlined.Shuffle,
             title = "随机漫步",
@@ -808,8 +814,7 @@ private fun RecommendModePage(
                 onSelect(RecommendMode.SIZE_ASC)
             }
         )
-        
-        Spacer(modifier = Modifier.height(24.dp))
+        }
     }
 }
 

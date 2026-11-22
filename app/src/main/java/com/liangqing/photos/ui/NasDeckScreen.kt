@@ -414,9 +414,10 @@ fun NasDeckScreen(
             }
         },
         onDismiss = { message = null },
+        // r700 续（用户：撤销胶囊要盖住「XX 张待整理」，与手机牌堆一致）——
+        // 去掉底部让位 padding，贴底覆盖（手机牌堆同款纯 BottomCenter）。
         modifier = Modifier
             .align(Alignment.BottomCenter)
-            .padding(bottom = BOTTOM_TOGGLE_CLEARANCE + 4.dp)
     )
 
     // r665：隔离区上滑的二次确认（唯一入口 LqConfirmDialog）。
