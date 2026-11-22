@@ -935,35 +935,19 @@ private fun DeckScreenContent(p: DeckScreenParams) {
         }
         local.lastSavedIndex = -1
         
-        // 更新剩余组数和照片数，获取下一批
+        // 更新剩余组数和照片数
         if (cleanupId != null) {
             local.albumCleanupRemainingGroups = p.albumCleanupEngine.getRemainingGroups(cleanupId)
             local.albumCleanupRemainingImages = p.albumCleanupEngine.getRemainingImages(cleanupId)
-            
-            // 优先使用预加载的批次
-            val nextBatch = if (local.preloadedNextBatch != null) {
-                val batch = local.preloadedNextBatch
-                local.preloadedNextBatch = null  // 清空预加载
-                batch
-            } else {
-                // 没有预加载，实时获取
-                p.albumCleanupEngine.getNextBatch(cleanupId, cleanupImages)
-            }
-            
-            if (nextBatch != null) {
-                local.currentCleanupBatch = nextBatch
-                local.currentBatch = nextBatch.images
-                local.currentIndex = 0
-                local.markedCount = 0
-            } else {
-                // 清理完成
-                local.deckState = DeckState.COMPLETED
-                latestRefreshAlbumCleanupInfos()
-            }
-        } else {
-            local.deckState = DeckState.COMPLETED
-            latestRefreshAlbumCleanupInfos()
         }
+
+        // r704（用户：「每组翻完后没有完成的页面」「每组的数量不对，不是 15 张」）：
+        // 图集/时间专清原来在这一步静默取下一批自动接续——组边界对用户完全不可见
+        // （15 张一组翻完无缝续下一组，感知上「一组无穷大」），完成页也被跳过。
+        // 统一牌堆行为：本批账本记完就停在完成页（与全局推荐整理一致），
+        // 续组/换图集轮转交给完成页「再来一组」（onContinue → startNextCleanupBatch）。
+        local.deckState = DeckState.COMPLETED
+        latestRefreshAlbumCleanupInfos()
     }
     
     // 图集/月份清理模式：开始下一组（图集模式可能切换到其他图集，月份模式只继续当前月份）
