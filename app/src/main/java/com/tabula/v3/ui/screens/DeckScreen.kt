@@ -2112,6 +2112,9 @@ private fun DeckScreenContent(p: DeckScreenParams) {
         AlbumCleanupScopePage(
             albums = p.albumArgs.albums,
             albumCleanupInfos = p.navArgs.albumCleanupInfos,
+            // r705（用户报障：设置改 30 张一组后图集行组数不联动）：r703 给图集行加了
+            // batchSize 参数但漏了这个调用点——Page 一直吃默认 15。补上动态值。
+            batchSize = p.batchSize,
             selectedAlbumIds = local.selectedCleanupAlbumIds,
             analyzingAlbumId = local.analyzingAlbumId,
             analysisProgress = local.analysisProgress,

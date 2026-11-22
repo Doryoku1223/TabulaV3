@@ -261,7 +261,10 @@ class MainActivity : ComponentActivity() {
                     TabulaApp(
                         preferences = preferences,
                         permissionGrantTick = permissionGrantTick,
-                        onThemeChange = { theme -> currentTheme = theme },
+                        onThemeChange = { theme ->
+                            currentTheme = theme
+                            preferences.themeMode = theme
+                        },
                         onRequestDeletePermission = { intentSender, callback ->
                             onDeletePermissionResult = callback
                             deletePermissionLauncher.launch(
@@ -1848,8 +1851,17 @@ fun TabulaApp(
                 Toast.makeText(context, "已重置，看过的照片会重新进入整理", Toast.LENGTH_SHORT).show()
             },
             onThemeChange = onThemeChange,
-            onBatchSizeChange = { size -> currentBatchSize = size },
-            onTopBarModeChange = { mode -> currentTopBarMode = mode },
+            // r705（用户报障「设置改 30 张一组，重启后组数又回到 15」）：同族排查发现
+            // 本路由三个回调都只改内存不落盘（对照邻居 showHdrBadges 等均持久化）——
+            // 重启后设置丢失。补齐：batchSize（用户报障）/ topBarMode / theme。
+            onBatchSizeChange = { size ->
+                currentBatchSize = size
+                preferences.batchSize = size
+            },
+            onTopBarModeChange = { mode ->
+                currentTopBarMode = mode
+                preferences.topBarDisplayMode = mode
+            },
             onShowHdrBadgesChange = { enabled ->
                 showHdrBadges = enabled
                 preferences.showHdrBadges = enabled
