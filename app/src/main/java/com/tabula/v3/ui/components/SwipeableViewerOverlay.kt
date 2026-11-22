@@ -643,7 +643,14 @@ fun SwipeableViewerOverlay(
                         when {
                             image != null -> {
                                 if (isDelete) onDeleteImage?.invoke(image)
-                                else if (onKeepImage != null) onKeepImage?.invoke(image)
+                                else if (onKeepImage != null) {
+                                    onKeepImage?.invoke(image)
+                                    // r736：下滑=保留并前进（手机牌堆语义）——保留页飞出后
+                                    // pager 滑到下一张；最后一张保留则停在该页（点背景退出）。
+                                    if (page + 1 < totalCount) {
+                                        scope.launch { pagerState.animateScrollToPage(page + 1) }
+                                    }
+                                }
                                 else onClassifyImage?.invoke(image)
                             }
                             entry != null -> {

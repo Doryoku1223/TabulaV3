@@ -552,6 +552,22 @@ fun NasDeckScreen(
                 }
             },
             onDismiss = { viewing = null },
+            // r736（用户实锤「手机独有牌堆上滑下滑手势没有了」）：r735 把手机独有翻成本机页
+            // 后，本机页的手势闸门看 **onDeleteImage/onKeepImage**（ViewerSwipePolicy 按页类型
+            // 分本机/远端两条管线）——本页原来只传 onDeleteEntry（远端用），本机页手势整段关闭。
+            // 补传：上滑=移入回收站（走 onRemoveLocal 延迟提交链）、下滑=保留并前进。
+            onDeleteImage = { image ->
+                val target = items.firstOrNull { it.key == image.key }
+                if (target != null && !busy) {
+                    if (target is DeckItem.Local) {
+                        onRemoveLocal(target.image)
+                        viewing = null
+                    }
+                }
+            },
+            onKeepImage = { image ->
+                // 保留= pager 由组件内滑到下一张；seen 记账由 onPageChange→onIndexChange 链处理。
+            },
             swipeHints = ViewerSwipeHints.NasQuarantine,
             onDeleteEntry = { entry ->
                 val target = items.firstOrNull { it.key == entry.key }
