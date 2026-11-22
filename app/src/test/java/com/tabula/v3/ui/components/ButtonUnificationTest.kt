@@ -26,7 +26,7 @@ class ButtonUnificationTest {
         "MainActivity.kt" to mapOf("Button" to 1, "TextButton" to 2),
         "AlbumCleanupScopePage.kt" to mapOf("Button" to 1),
         "BatchCompletionScreen.kt" to mapOf("Button" to 2),
-        "LqConfirmDialog.kt" to mapOf("Button" to 2),             // 弹窗确认/取消（主次两枚）
+        "LqConfirmDialog.kt" to mapOf("Button" to 0),             // r691：确认/取消迁 LqButton（弹窗域收编）
         "OnboardingDialog.kt" to mapOf("Button" to 1),
         "DeckScreenStates.kt" to mapOf("Button" to 1),
         "DisclaimerScreen.kt" to mapOf("Button" to 2),

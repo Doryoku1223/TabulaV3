@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -27,6 +25,8 @@ import androidx.compose.ui.window.Dialog
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.theme.LqColor
 import com.tabula.v3.ui.theme.LqFont
+import com.tabula.v3.ui.components.LqButton
+import com.tabula.v3.ui.components.LqButtonTone
 import com.tabula.v3.ui.theme.TabulaColors
 
 /**
@@ -115,41 +115,30 @@ fun LqConfirmDialog(
                     }
                 ) {
                     if (cancelText.isNotEmpty()) {
-                        Button(
+                        // r691（用户拍板 r681「主按钮统一蓝」的弹窗域收编）：裸 Button → LqButton——
+                        // 取消 = Secondary（浅灰底描边中性字），确认 = Primary 蓝底白字
+                        // （破坏性 = DangerRed 红底白字，语义保留）；高度随构件 44dp。
+                        LqButton(
+                            text = cancelText,
                             onClick = onDismiss,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = LqColor.fillOnCard(isDarkTheme),
-                                contentColor = LqColor.primaryText(isDarkTheme)
-                            ),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp),
-                            elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp)
-                        ) {
-                            Text(text = cancelText, fontWeight = FontWeight.SemiBold)
-                        }
+                            tone = LqButtonTone.Secondary,
+                            modifier = Modifier.weight(1f)
+                        )
 
                         Spacer(modifier = Modifier.width(12.dp))
                     }
 
-                    Button(
+                    LqButton(
+                        text = confirmText,
                         onClick = onConfirm,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (isDestructive) TabulaColors.DangerRed else TabulaColors.EyeGold,
-                            contentColor = if (isDestructive) Color.White else TabulaColors.CatBlack
-                        ),
-                        shape = RoundedCornerShape(12.dp),
+                        tone = LqButtonTone.Primary,
+                        accentColor = if (isDestructive) TabulaColors.DangerRed else LqColor.AccentBlue,
                         modifier = Modifier
                             .then(
                                 if (cancelText.isNotEmpty()) Modifier.weight(1f)
                                 else Modifier.fillMaxWidth()
                             )
-                            .height(48.dp),
-                        elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp)
-                    ) {
-                        Text(text = confirmText, fontWeight = FontWeight.Bold)
-                    }
+                    )
                 }
             }
         }
