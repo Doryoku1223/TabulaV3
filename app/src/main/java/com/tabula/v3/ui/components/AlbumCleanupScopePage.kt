@@ -878,8 +878,21 @@ fun AlbumCleanupScopePage(
                             contentPadding = PaddingValues(horizontal = 24.dp)
                         ) {
                             item(key = "month-drilldown") {
+                                // r708（用户拍板：选相册后时间的年/月/日数据联动）——picker 的
+                                // 年横条/月柱状/日热力数量原吃全量池（allImagesForCleanup），勾了
+                                // 图集也纹丝不动（r707 实测误判更正：当时的数字差是全库照片真实
+                                // 变化，不是过滤）。改按「已勾选图集」过滤；未勾选保持全量。
+                                // 口径与图集行 countOf 一致（album.name ↔ bucketDisplayName）。
+                                val pickerImages = remember(selectedAlbumIds, albums, allImages) {
+                                    if (selectedAlbumIds.isEmpty()) allImages
+                                    else {
+                                        val names = albums.filter { it.id in selectedAlbumIds }
+                                            .map { it.name }.toSet()
+                                        allImages.filter { it.bucketDisplayName in names }
+                                    }
+                                }
                                 MonthDrilldownPicker(
-                                    images = allImages,
+                                    images = pickerImages,
                                     nowMillis = nowMillis,
                                     periods = scope.periods,
                                     isDarkTheme = isDarkTheme,
