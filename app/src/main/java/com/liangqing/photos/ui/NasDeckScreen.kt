@@ -499,75 +499,58 @@ fun NasDeckScreen(
         // (220dp)，与牌堆卡缩略图的 360dp 不同缓存 key——牌堆刚加载过的缩略图在查看器里
         // 必 miss，preview=null 就是黑底等整图。对齐 360dp：缓存命中，先显缩略图不黑屏。
         val targetPx = with(LocalDensity.current) { 360.dp.toPx().toInt() }
+        // r735（用户实锤「手机独有查看器卡/动画/界面与手机牌堆不一致」）：PHONE_ONLY 在
+        // r725 起已是 DeckItem.Local（手机照片），查看器却还在把它们塞进 remoteItems 走
+        // Coil 远端管线（360dp 缩略图→2670px 解码）——打开/退出卡、动画与界面观感都和
+        // 手机牌堆不同。对齐：Local 条目走 images 原生路径（SwipeableImagePage 渲染，
+        // 与手机牌堆同一套）；remoteItems 只装真 NAS 条目。清单是单选语义不会混两种，
+        // initialIndex 在两种拆分下都与牌堆索引一致。
+        val localViewerImages = items.filterIsInstance<DeckItem.Local>().map { it.image }
+        val nasViewerEntries = items.filterIsInstance<DeckItem.Nas>().map { item ->
+            val media = item.media
+            val path = media.primaryNasPath
+            val url = path?.let { runCatching { vm.urlFor(it) }.getOrNull() }.orEmpty()
+            val phoneRel = media.phoneRelativePaths.firstOrNull()?.trimEnd('/')
+            val folder = when {
+                path != null -> folderTail(path, isFilePath = true)
+                phoneRel != null -> folderTail(phoneRel, isFilePath = false)
+                else -> null
+            }
+            val displayPath = when {
+                path != null -> path
+                phoneRel != null -> "$phoneRel/${media.displayName}"
+                else -> null
+            }
+            RemoteViewerEntry(
+                key = item.key,
+                displayName = item.displayName,
+                url = url,
+                authHeader = if (url.isNotEmpty()) vm.authHeader() else null,
+                facts = FileFacts(
+                    name = item.displayName,
+                    sizeBytes = media.sizeBytes,
+                    modifiedMillis = media.timeMillis,
+                    folder = folder,
+                    path = displayPath
+                ),
+                preview = if (url.isNotEmpty()) cachedThumbnail(url, targetPx) else null,
+                localUri = media.phoneUris.firstOrNull()?.let { android.net.Uri.parse(it) }
+            )
+        }
         SwipeableViewerOverlay(
             viewerState = SwipeableViewerState(
-                images = emptyList(),
+                images = localViewerImages,
                 initialIndex = safeIndex,
                 sourceRect = rect,
-                // r659：查看器也吃统一模型 —— 本机那张给 localUri（走本地 EXIF 管线），
-                // NAS 那张给远端 URL（走 Range 拉取），同一条横向翻页手势里两种都能翻。
-                remoteItems = items.map { item ->
-                    when (item) {
-                        is DeckItem.Local -> {
-                            // r726（用户报障「路径不是手机上的地址」）：Local 分支原来拿
-                            // content:// URI 冒充路径——r667 在 Nas 分支修过同样的错，
-                            // r725 引入 Local 分支时没带到。改用 MediaStore relativePath。
-                            val phoneRel = item.image.relativePath.trimEnd('/')
-                            RemoteViewerEntry(
-                                key = item.key,
-                                displayName = item.displayName,
-                                url = "",
-                                facts = FileFacts(
-                                    name = item.displayName,
-                                    sizeBytes = item.image.size,
-                                    modifiedMillis = item.timeMillis,
-                                    folder = item.image.bucketDisplayName,
-                                    path = if (phoneRel.isNotEmpty()) "$phoneRel/${item.displayName}" else null
-                                ),
-                                localUri = item.image.uri
-                            )
-                        }
-                        is DeckItem.Nas -> {
-                            val media = item.media
-                            val path = media.primaryNasPath
-                            val url = path?.let { runCatching { vm.urlFor(it) }.getOrNull() }.orEmpty()
-                            // 手机独有清单里的条目没有 NAS 路径：带 localUri，查看器走本地 EXIF 管线。
-                            val localUri = media.phoneUris.firstOrNull()?.let { android.net.Uri.parse(it) }
-                            // r667（用户报障：手机独有的 EXIF 信息里位置不对）：手机侧条目必须显示
-                            // **手机上的目录/路径**（MediaStore 相对目录），不能拿 content:// URI 冒充。
-                            val phoneRel = media.phoneRelativePaths.firstOrNull()?.trimEnd('/')
-                            val folder = when {
-                                path != null -> folderTail(path, isFilePath = true)
-                                phoneRel != null -> folderTail(phoneRel, isFilePath = false)
-                                else -> null
-                            }
-                            val displayPath = when {
-                                path != null -> path
-                                phoneRel != null -> "$phoneRel/${media.displayName}"
-                                else -> null
-                            }
-                            val isPhoneOnly = media.source == com.liangqing.photos.deck.DeckSource.PHONE_ONLY
-                            RemoteViewerEntry(
-                                key = item.key,
-                                displayName = item.displayName,
-                                url = url,
-                                authHeader = if (url.isNotEmpty()) vm.authHeader() else null,
-                                facts = FileFacts(
-                                    name = item.displayName,
-                                    sizeBytes = media.sizeBytes,
-                                    modifiedMillis = media.timeMillis,
-                                    folder = folder,
-                                    path = displayPath,
-                                    // 手机独有的时间语义是「拍摄时间」；NAS 条目仍是修改时间。
-                                    takenMillis = if (isPhoneOnly) media.timeMillis else null
-                                ),
-                                preview = if (url.isNotEmpty()) cachedThumbnail(url, targetPx) else null,
-                                localUri = localUri
-                            )
-                        }
-                    }
-                }
+                remoteItems = nasViewerEntries
             ),
+            onPageChange = { newIndex ->
+                // r735：查看器翻页与牌堆索引同步（保留记 seen 由 onIndexChange →
+                // DeckScreen 的记账分支处理，与本页卡片翻张同一条链）。
+                if (newIndex in items.indices && newIndex != safeIndex) {
+                    onIndexChange(newIndex.coerceIn(0, items.lastIndex))
+                }
+            },
             onDismiss = { viewing = null },
             swipeHints = ViewerSwipeHints.NasQuarantine,
             onDeleteEntry = { entry ->
