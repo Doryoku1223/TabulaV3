@@ -66,6 +66,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -753,6 +754,7 @@ fun SwipeableViewerOverlay(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .alpha(if (progress >= 0.92f) 1f else 0f)
                         .background(
                             Brush.verticalGradient(
                                 colors = listOf(Color.Black.copy(alpha = 0.4f), Color.Transparent)
@@ -769,12 +771,15 @@ fun SwipeableViewerOverlay(
                     )
                 }
             } else {
+                // r728（用户：灰条「还没进大图就出现、退出消失慢」）——页码条跟随
+                // 入场/退出进度淡入淡出：打开动画收尾才浮现，退出立即随层退场。
                 com.tabula.v3.ui.components.liquidglass.BackdropGlassSurface(
                     layer = viewerLayer,
                     modifier = Modifier
                         .fillMaxWidth()
                         .statusBarsPadding()
-                        .padding(vertical = 12.dp),
+                        .padding(vertical = 12.dp)
+                        .alpha(if (progress >= 0.92f) 1f else 0f),
                     shape = androidx.compose.ui.graphics.RectangleShape,
                     blurRadius = 12.dp,
                     tint = Color.Black.copy(alpha = 0.35f),

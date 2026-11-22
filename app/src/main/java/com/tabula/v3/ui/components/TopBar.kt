@@ -242,8 +242,9 @@ private fun TopBarContent(
             // 普通模式：显示索引或时间
             when (displayMode) {
                 TopBarDisplayMode.INDEX -> {
+                    // r728：空批（退出大图后 items 清空）原样显示「1/0」很怪——占位「--」。
                     Text(
-                        text = "${currentIndex + 1}/$totalCount",
+                        text = if (totalCount <= 0) "--" else "${currentIndex + 1}/$totalCount",
                         style = MaterialTheme.typography.displayMedium.copy(
                             fontWeight = FontWeight.Bold,
                             fontSize = LqFont.Hero
