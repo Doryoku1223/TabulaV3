@@ -1,13 +1,12 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r701 快照 · 2026-11-22 · **已出货 532，真机已装（0.56.84）**）
+## 🚨 换手第一屏（r702 快照 · 2026-11-22 · **已出货 533，真机已装（0.56.85）**）
 
-- **代码 HEAD = r701（`git log -1` 自取）**。版本 **532 / 0.56.84-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**真机已装 532（mdns 通道）**——无线调试端口变了时：`adb mdns services` 找新端口 → `adb connect 192.168.6.189:<新端口>` 直连。
+- **代码 HEAD = r702（`git log -1` 自取）**。版本 **533 / 0.56.85-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**真机已装 533**。包=`两清-r702-牌堆开新局-0.56.85.apk`（根目录；dex 红线 PASS，DeckScreenKt=158）。GATE **1341/0/8**（206 XML）+ detekt 0 + lint 0 errors（41W）全绿。真机连接：无线调试端口变了时 `adb mdns services` 找新端口 → `adb connect 192.168.6.189:<新端口>` 直连。
+- **r702（bug 2 重访：手机牌堆「再来一组」点不动）**：用户第三次报此问题——r700 只修了 NAS 侧**队列耗尽**，手机侧真根因是 **seen 名单抽干**：池子里全部照片都已被看过（左滑/翻张都记 seen）⇒ 推荐引擎返回空批 ⇒ 停在完成页，按钮点了没反应。修（两侧统一机制）：**推荐为空但池子非空 ⇒ 自动开新的一局**——clearSeenKeys 后重取一批（设置页「重置已看过的照片」同款动作=clearSeenKeys+refresh，**不动** sweep cursor；由按钮自动触发）。①手机侧 startNewBatch（DeckScreen）；②NAS 侧 startNasCleanup（seen 过滤后为空但黑卡名单非空 ⇒ 清 seen 重算）。
 - **r701（用户反馈四项）**：①**范围语义反转**——图集/时间只对手机相册生效（r698 bucketName 接线撤回，r690④ 拍板反转；此前的「牌堆数量不对/组数不对/没有完成页」均为过滤误伤的下游症状，撤回即修复）；②推荐模式页标题+副标题固定、六张卡单独滚动；③NAS 撤销胶囊贴底覆盖「XX 张待整理」（手机牌堆同款）。GATE **1341/0/8** 全绿。
-- **r700（用户五 bug 修复）**
 - **r700（用户五 bug 修复）**：①引导页推荐模式加滚动（6 卡超屏）；②NAS 撤销改共享 UndoSnackbar 覆盖式（根容器 Column→Box；detekt ModifierOnce 修复）；③NAS「再来一组」队列耗尽时可重开（startNasCleanup 抽可重入 lambda，入口与完成页共用）；④空白页待复现（状态机有 scope_empty 兜底）；⑤场景识别清空已在（复验）。GATE **1341/0/8** 全绿。
-- **r698（两轴代码审查落地）**
-- **r698（两轴代码审查落地）**：Standards 轴 0 硬违规+5 判断项、Spec 轴 1 真缺陷（**r690④图集过滤入口从未接线**——filterByBucket 数据层在但 bucketName 无生产写入，过滤不可达）。修复：①**bucketName 接线**（DeckScreen onStartNasCleanup 把图集 tab 勾选的图集名注入 scope——图集勾选同时作用于手机/NAS 两侧）；②「再来一组」loading 动态文案恢复；③「查看标记」Icon 显式 tint 移除（r682 自动随字色生效）；④回执判据抽 receiptKind 谓词+撤销回执 3s；⑤HANDOFF 文首重复段清理（Standards④）。**保留判断项**：进度回调硬转型/片段条 AnnotatedString 内联（Comments 在案，收益低于风险）。GATE **1341/0/8** 全绿。
+- **r698（两轴代码审查落地）**：Standards 轴 0 硬违规+5 判断项、Spec 轴 1 真缺陷（r690④图集过滤入口从未接线——接线修复被 r701 用户反转撤回）。保留落地项：②「再来一组」loading 动态文案恢复；③「查看标记」Icon tint 移除；④回执判据 receiptKind 谓词+撤销回执 3s。**保留判断项**：进度回调硬转型/片段条 AnnotatedString 内联（Comments 在案）。
 - **r697（色散专项收官）**
 - **r697（色散专项收官）**：两轮实验（单节点两链序+两节点嵌套）证明折射/色散**无法与 blur 共存**——①单节点 shader content 总绑原始输入（r696 30dp 探针零弯折）②两节点 blur 失效玻璃退化透明片。**正式放弃色散，回滚 r687 稳定结构 chain(blur, refraction)**（模糊恢复真机实拍确认），链序守卫定稿 blur 外层。**r691 的片段高亮/InfoDetail 等改动不受影响**。GATE **1341/0/8** 全绿。
 - **r696（折射探针结论）**：30dp 探针真机 A/B——胶囊边缘零弯折 ⇒ **折射 shader 在链里未生效**。根因=r483 教训完整版：Android RenderEffect 链里 RuntimeShader 的 content **总绑节点原始输入**（无论链序），折射/色散永远作用在未模糊内容上再被 blur 抹平。修复方向（深水区挂起）：两节点嵌套（内层 blur/外层 refraction shader，跨节点 content 绑定），需真机多轮迭代+验证 r487「外层采不到子节点 GraphicsLayer」坑。**色散挂起（现状=不生效但不崩，纯装饰缺失）**；探针已回滚。GATE **1341/0/8** 全绿。

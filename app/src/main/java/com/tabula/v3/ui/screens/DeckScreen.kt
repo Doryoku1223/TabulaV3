@@ -466,17 +466,29 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                 ),
                 cleanupScope,
                 System.currentTimeMillis()
-            ).filterNot { media ->
+            )
+            val afterBlackCard = scopedNas.filterNot { media ->
                 (media.source != com.liangqing.photos.deck.DeckSource.PHONE_ONLY &&
-                    (media.sizeBytes ?: 0L) <= 0L) ||
-                    (media.source != com.liangqing.photos.deck.DeckSource.QUARANTINE &&
-                        media.key in seenNow)
+                    (media.sizeBytes ?: 0L) <= 0L)
             }
-            val nasItems = com.liangqing.photos.deck.DeckMediaSource.filterByKinds(
-                scopedNas,
+            val afterSeen = afterBlackCard.filterNot { media ->
+                media.source != com.liangqing.photos.deck.DeckSource.QUARANTINE &&
+                    media.key in seenNow
+            }
+            var nasItems = com.liangqing.photos.deck.DeckMediaSource.filterByKinds(
+                afterSeen,
                 local.selectedNasKinds
-            ).map { com.liangqing.photos.deck.DeckItem.Nas(it) }
-            val allItems = nasItems
+            )
+            // r702（用户报障 2 重访）：seen 名单把清单抽干时——「再来一组」= 自动开新的一局：
+            // 清 seen 让全部条目回到整理池，重算一遍。（与设置页「重置已看过的照片」同机制。）
+            if (nasItems.isEmpty() && afterBlackCard.isNotEmpty()) {
+                appPreferences.clearSeenKeys()
+                nasItems = com.liangqing.photos.deck.DeckMediaSource.filterByKinds(
+                    afterBlackCard,
+                    local.selectedNasKinds
+                )
+            }
+            val allItems = nasItems.map { com.liangqing.photos.deck.DeckItem.Nas(it) }
             val batch = p.batchSize.coerceAtLeast(1)
             local.nasDeckItems = allItems.take(batch)
             local.nasDeckQueue = allItems.drop(batch)
@@ -860,7 +872,18 @@ private fun DeckScreenContent(p: DeckScreenParams) {
         scope.launch {
             local.isLoadingNextBatch = true
             try {
-                val newBatch = latestGetRecommendedBatch(deckPool, p.batchSize)
+                var newBatch = latestGetRecommendedBatch(deckPool, p.batchSize)
+                // r702（用户报障 2 重访）：池子少于每组数量时，整理完一组池子就被 seen 名单
+                // 抽干——「再来一组」点了没反应（推荐返回空批 → 停在完成页）。
+                // 修：池子非空但推荐为空 ⇒ 自动开新的一局——清 seen 名单让全池回归，再取一批。
+                // （与设置页「重置已看过的照片」同一机制，只是由按钮自动触发。）
+                if (newBatch.isEmpty() && deckPool.isNotEmpty()) {
+                    // 设置页「重置已看过的照片」同款动作（MainActivity onResetSeenPhotos
+                    // = clearSeenKeys + refresh），只是由按钮自动触发；sweep cursor 不动
+                    //（它只在换整理范围/换池子时清零）。
+                    appPreferences.clearSeenKeys()
+                    newBatch = latestGetRecommendedBatch(deckPool, p.batchSize)
+                }
                 if (newBatch.isNotEmpty()) {
                     local.currentBatch = newBatch
                     local.currentIndex = 0
