@@ -406,15 +406,10 @@ fun AboutScreen(
                     color = secondaryTextColor.copy(alpha = 0.8f)
                 )
                 
-                Spacer(modifier = Modifier.height(32.dp))
+                                Spacer(modifier = Modifier.height(32.dp))
 
-                // r714（用户拍板「太复杂了，精简一下」）：五卡收三卡+一行——简介与设计理念
-                // 合并、「联网与隐私」与「🔒隐私保护」合并、联系作者三行卡压成一行小字；
-                // 署名卡（上游自定义协议硬性要求）与诊断卡保留。正文全部 JustifiedNoteText
-                // 两端对齐（style 与须知页实锤生效的同款：纯 TextStyle，不带 MaterialTheme
-                // 底层的 letterSpacing，避免构件二分在窄卡上拉开不均）。
-
-                // 简介与设计
+                // r715/r716（用户拍板）：简介与衍生作品署名合并为一张卡。
+                // 正文 JustifiedNoteText 两端对齐（纯 TextStyle，r714 同款）。
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = cardColor),
@@ -428,10 +423,15 @@ fun AboutScreen(
                             color = textColor
                         )
                         Spacer(modifier = Modifier.height(8.dp))
+                        // r716（用户拍板）：衍生作品信息融合进简介正文一段话（整合措辞，不生硬拼接），
+                        // 不再单列「衍生作品署名」小节。
                         JustifiedNoteText(
-                            text = "两清在 Tabula V3 的卡片式整理之上，增加了手机与 NAS 之间的双向删除同步：" +
-                                "手机上删掉的，NAS 备份同步进隔离区；NAS 上删掉的，手机同步进回收站。" +
-                                "照片内容只留在本机与你自己的局域网，无广告、无遥测、不收集行为数据。",
+                            text = "两清是一款手机与 NAS 双向删除同步的相册整理工具：" +
+                                "手机上删掉的照片，NAS 备份同步进隔离区；NAS 上删掉的，手机同步进回收站。" +
+                                "它基于开源项目 Tabula V3 衍生开发（原项目 github.com/Doryoku1223/TabulaV3，" +
+                                "原作者 Tabula V3 开发团队），沿用卡片式整理体验并针对双端同步重新打磨，" +
+                                "仅供个人/家庭使用，不作任何商业用途，上游 LICENSE 文件随本应用一并保留。" +
+                                "所有照片内容只留在本机与你自己的局域网，无广告、无遥测、不收集行为数据。",
                             color = secondaryTextColor,
                             style = androidx.compose.ui.text.TextStyle(
                                 fontSize = LqFont.Body,
@@ -441,9 +441,7 @@ fun AboutScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // 隐私与联网
+// 隐私与联网
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = cardColor),
@@ -464,37 +462,6 @@ fun AboutScreen(
                                 "删除动作默认双侧可撤销：手机进系统回收站、NAS 进 _liangqing_quarantine 隔离区。" +
                                 "例外：「显示设置」里打开「元数据里显示地点」时，照片的 GPS 坐标会交给系统定位" +
                                 "服务解析成地名，多数机型下这一步会连到厂商/地图服务器。默认关闭。",
-                            color = secondaryTextColor,
-                            style = androidx.compose.ui.text.TextStyle(
-                                fontSize = LqFont.Body,
-                                lineHeight = 24.sp
-                            )
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // 衍生作品署名（上游自定义协议第 2 条的硬性要求）
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = cardColor),
-                    shape = RoundedCornerShape(20.dp),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                ) {
-                    Column(modifier = Modifier.padding(20.dp)) {
-                        Text(
-                            text = "本应用是 Tabula V3 的衍生作品",
-                            style = lqDocHeadingStyle(),
-                            color = textColor
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        JustifiedNoteText(
-                            text = "原项目名称：Tabula V3\n" +
-                                "原项目地址：https://github.com/Doryoku1223/TabulaV3\n" +
-                                "原作者：Tabula V3 开发团队\n" +
-                                "本衍生版在其基础上新增手机与 NAS 之间的删除同步，仅供个人/家庭使用，" +
-                                "不作任何商业用途；上游 LICENSE 文件随本应用一并保留。",
                             color = secondaryTextColor,
                             style = androidx.compose.ui.text.TextStyle(
                                 fontSize = LqFont.Body,
@@ -571,14 +538,147 @@ fun AboutScreen(
                     Spacer(modifier = Modifier.height(16.dp))
                 }
 
-                // 联系作者（一行小字）
-                Text(
-                    text = "联系作者：2922147939@qq.com · github.com/Doryoku1223/TabulaV3 · QQ 群 1082340405",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = secondaryTextColor,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                // 联系作者（r715：恢复三行卡样式，用户拍板）
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = cardColor),
+                    shape = RoundedCornerShape(20.dp),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(20.dp)
+                    ) {
+                        Text(
+                            text = "联系作者",
+                            style = lqDocHeadingStyle(),
+                            color = textColor
+                        )
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        // 邮箱
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                                    val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                    clipboard.setPrimaryClip(
+                                        android.content.ClipData.newPlainText(
+                                            "email",
+                                            "2922147939@qq.com"
+                                        )
+                                    )
+                                }
+                                .padding(vertical = 8.dp, horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Email,
+                                contentDescription = "邮箱",
+                                tint = textColor,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column {
+                                Text(
+                                    text = "作者邮箱",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = secondaryTextColor
+                                )
+                                Text(
+                                    text = "2922147939@qq.com",
+                                    style = lqDocBodyStyle(),
+                                    color = textColor
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        // GitHub
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                                    android.content.Intent(
+                                        android.content.Intent.ACTION_VIEW,
+                                        android.net.Uri.parse("https://github.com/Doryoku1223/TabulaV3")
+                                    ).also { context.startActivity(it) }
+                                }
+                                .padding(vertical = 8.dp, horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.MarkEmailRead,
+                                contentDescription = "GitHub",
+                                tint = textColor,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column {
+                                Text(
+                                    text = "GitHub 仓库",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = secondaryTextColor
+                                )
+                                Text(
+                                    text = "github.com/Doryoku1223/TabulaV3",
+                                    style = lqDocBodyStyle(),
+                                    color = textColor
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        // QQ 交流群
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                                    val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                    clipboard.setPrimaryClip(
+                                        android.content.ClipData.newPlainText(
+                                            "QQ群号",
+                                            "1082340405"
+                                        )
+                                    )
+                                }
+                                .padding(vertical = 8.dp, horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Info,
+                                contentDescription = "QQ群",
+                                tint = textColor,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column {
+                                Text(
+                                    text = "QQ 交流群",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = secondaryTextColor
+                                )
+                                Text(
+                                    text = "1082340405",
+                                    style = lqDocBodyStyle(),
+                                    color = textColor
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        // 底部提示文字
+                        Text(
+                            text = "欢迎提交 issue 来帮助改进完善两清!",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = secondaryTextColor.copy(alpha = 0.8f),
+                            fontStyle = FontStyle.Italic
+                        )
+                    }
+                }
 
 
                 Spacer(modifier = Modifier.height(28.dp))
