@@ -254,9 +254,12 @@ class NasDeckAlignmentTest {
             "r676（用户）：完成页底部胶囊与手机一致收起",
             deck.contains("!(local.isNasCleanupMode && local.nasBatchDone)")
         )
+        // r700（用户报障 5）：手搓回执胶囊废弃，改共享 UndoSnackbar（反色胶囊+内嵌撤销+弹簧动画，
+        // 覆盖式浮在「XX 张待整理」上方不跳动）——反色观感由 UndoSnackbar 构件承担。
         assertTrue(
-            "r676（用户）：浅色下回执改用反色胶囊（不再浅金裸字）",
-            nas.contains("MaterialTheme.colorScheme.inverseSurface") &&
+            "r700：NAS 回执必须走共享 UndoSnackbar（撤销功能内嵌，不再手搓胶囊）",
+            nas.contains("import com.tabula.v3.ui.components.UndoSnackbar") &&
+                nas.contains("UndoSnackbar(") &&
                 !nas.contains("TabulaColors.EyeGold, fontSize = LqFont.Caption")
         )
         assertTrue(

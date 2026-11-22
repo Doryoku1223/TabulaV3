@@ -449,6 +449,53 @@ private fun DeckScreenContent(p: DeckScreenParams) {
             LocalContext.current.applicationContext as android.app.Application
         )
     )
+    // r700（用户报障 1/2）：NAS 批次开新局——「再来一组」在队列耗尽时也能重开：
+    // 从 backlog 重新取批（seenKeys 已排除刚整理过的），不退出整理模式。
+    // onStartNasCleanup 入口与完成页「再来一组」共用这一份（r690④ 的 bucket 过滤同走此链）。
+    val startNasCleanup: () -> Unit = {
+        // 复用整理范围页「开始整理」的同一逻辑体（原内联在 AlbumCleanupScopePage 参数块）。
+        p.albumArgs.albums  // 引用以保 scope（albums 由外层 remember 提供）
+        scope.launch {
+            val seenNow = p.featureArgs.seenKeysProvider()
+            val albumFilterName = p.albumArgs.albums
+                .firstOrNull { it.id in local.selectedCleanupAlbumIds }?.name
+            val nasScope = if (albumFilterName != null) {
+                cleanupScope.copy(bucketName = albumFilterName)
+            } else {
+                cleanupScope
+            }
+            val scopedNas = com.liangqing.photos.deck.NasDeckScope.apply(
+                nasViewModel.deckItemsFromBacklog(
+                    includeQuarantine = com.liangqing.photos.deck.DeckListKind.QUARANTINE in local.selectedNasKinds
+                ),
+                nasScope,
+                System.currentTimeMillis()
+            ).filterNot { media ->
+                (media.source != com.liangqing.photos.deck.DeckSource.PHONE_ONLY &&
+                    (media.sizeBytes ?: 0L) <= 0L) ||
+                    (media.source != com.liangqing.photos.deck.DeckSource.QUARANTINE &&
+                        media.key in seenNow)
+            }
+            val nasItems = com.liangqing.photos.deck.DeckMediaSource.filterByKinds(
+                scopedNas,
+                local.selectedNasKinds
+            ).map { com.liangqing.photos.deck.DeckItem.Nas(it) }
+            val allItems = nasItems
+            val batch = p.batchSize.coerceAtLeast(1)
+            local.nasDeckItems = allItems.take(batch)
+            local.nasDeckQueue = allItems.drop(batch)
+            local.nasDeckIndex = 0
+            local.nasBatchReviewed = 0
+            local.nasBatchTotal = local.nasDeckItems.size
+            local.nasBatchDone = false
+            local.nasViewerOpen = false
+            local.isNasCleanupMode = true
+            latestAlbumCleanupModeChange(false)
+            latestSelectedCleanupAlbumChange(null)
+            local.showAlbumCleanupSheet = false
+            local.deckState = DeckState.BROWSING
+        }
+    }
     // 四格计数与图库行合并成一次 remember（r140：主函数寄存器降压实验——减少存活变量与 key 数组）。
     // 计数/封面的筛选计算已抽成纯函数（NasBacklogCountsCalc.kt，r135，timeOk/typeOk 有单测）。
     val (nasBacklogCounts, nasGalleryRows) = remember(
@@ -2094,63 +2141,8 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                     local.selectedNasKinds = if (kind in local.selectedNasKinds) emptySet() else setOf(kind)
                 },
             onStartNasCleanup = {
-                // 先把清单摊成牌堆条目，再进整理模式。加载在本机批次之后（先手机后 NAS）。
-                scope.launch {
-                    // 只把勾中的那几类摊进牌堆 —— 四类不混在一起。
-                    // r663（用户：「整理照片的分组在这没起作用，所有照片都进牌堆了」）：
-                    // ① 先套整理范围的「时间 + 类型」（与手机牌堆同一口径，NAS 侧无法可靠判定的
-                    //    实况/截图/录屏/全景档位会得到空集）；② 再按手机同款「每批 N 张」切批，
-                    //    本批之后的条进 nasDeckQueue，批完进完成页。
-                    // r666（用户：「nas 牌堆左滑过的内容下次还会重复出现」）：与手机牌堆同一口径 ——
-                    // 保留过的（seenKeys）不再进 NAS 牌堆；隔离区除外（必须保留到处置）。
-                    val seenNow = p.featureArgs.seenKeysProvider()
-                    // r698（Spec 审查补口）：图集 tab 勾选的图集名写入 scope.bucketName——
-                    // r690 只实现了 filterByBucket 数据层，入口从未接线（过滤在实践中不可达）。
-                    // 语义：图集勾选同时作用于两侧——手机牌堆整理该图集、NAS 牌堆按目录名过滤；
-                    // 未勾图集时 bucketName=null 不过滤（原行为）。
-                    val albumFilterName = p.albumArgs.albums
-                        .firstOrNull { it.id in local.selectedCleanupAlbumIds }?.name
-                    val nasScope = if (albumFilterName != null) {
-                        cleanupScope.copy(bucketName = albumFilterName)
-                    } else {
-                        cleanupScope
-                    }
-                    val scopedNas = com.liangqing.photos.deck.NasDeckScope.apply(
-                        nasViewModel.deckItemsFromBacklog(
-                            includeQuarantine = com.liangqing.photos.deck.DeckListKind.QUARANTINE in local.selectedNasKinds
-                        ),
-                        nasScope,
-                        System.currentTimeMillis()
-                    ).filterNot { media ->
-                        // r666 黑卡：0 字节 NAS 文件没有可显示内容，别让它占一张卡（文件本身不动）。
-                        (media.source != com.liangqing.photos.deck.DeckSource.PHONE_ONLY &&
-                            (media.sizeBytes ?: 0L) <= 0L) ||
-                            (media.source != com.liangqing.photos.deck.DeckSource.QUARANTINE &&
-                                media.key in seenNow)
-                    }
-                    val nasItems = com.liangqing.photos.deck.DeckMediaSource.filterByKinds(
-                        scopedNas,
-                        local.selectedNasKinds
-                    ).map { com.liangqing.photos.deck.DeckItem.Nas(it) }
-                    // r665（用户报障：「选 NAS 下的几个相册，牌堆出来的很多是手机上的」）：
-                    // 牌堆只放**所选清单**的条目 —— 手机待整理批不再混进来。手机照片的整理
-                    // 仍走手机牌堆；这里若选了「手机独有」，进来的是清单里的那批手机照片。
-                    val allItems = nasItems
-                    val batch = p.batchSize.coerceAtLeast(1)
-                    local.nasDeckItems = allItems.take(batch)
-                    local.nasDeckQueue = allItems.drop(batch)
-                    local.nasDeckIndex = 0
-                    local.nasBatchReviewed = 0
-                    local.nasBatchTotal = local.nasDeckItems.size
-                    local.nasBatchDone = false
-                    local.nasViewerOpen = false
-                    local.isNasCleanupMode = true
-                    latestAlbumCleanupModeChange(false)
-                    latestSelectedCleanupAlbumChange(null)
-                    local.selectedCleanupAlbumIds = emptySet()
-                    local.showAlbumCleanupSheet = false
-                    local.deckState = DeckState.BROWSING
-                }
+                // r700：逻辑体抽到 startNasCleanup（本页入口与 NAS 完成页「再来一组」共用）。
+                startNasCleanup()
             },
             onStartCleanup = {
                 val picked = p.albumArgs.albums.filter { it.id in local.selectedCleanupAlbumIds }

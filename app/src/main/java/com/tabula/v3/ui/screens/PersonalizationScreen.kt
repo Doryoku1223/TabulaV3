@@ -3,6 +3,8 @@ package com.tabula.v3.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -703,6 +705,9 @@ private fun RecommendModePage(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            // r700（用户报障：推荐模式页显示不全，「由小到大」备注第二行被裁）——6 张大卡
+            // 总高超出屏幕，加纵向滚动；原两个 weight(1f) Spacer 在滚动容器里无意义，改固定高度。
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 40.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -725,7 +730,7 @@ private fun RecommendModePage(
             textAlign = TextAlign.Center
         )
         
-        Spacer(modifier = Modifier.weight(1f))
+        Spacer(modifier = Modifier.height(28.dp))
         
         // 推荐模式选项
         iOS18OptionCard(
@@ -804,7 +809,7 @@ private fun RecommendModePage(
             }
         )
         
-        Spacer(modifier = Modifier.weight(1f))
+        Spacer(modifier = Modifier.height(24.dp))
     }
 }
 

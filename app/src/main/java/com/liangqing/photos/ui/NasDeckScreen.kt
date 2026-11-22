@@ -40,6 +40,7 @@ import com.tabula.v3.data.preferences.SwipeStyle
 import com.tabula.v3.ui.components.FileFacts
 import com.tabula.v3.ui.components.RemoteViewerEntry
 import com.tabula.v3.ui.components.SourceRect
+import com.tabula.v3.ui.components.UndoSnackbar
 import com.tabula.v3.ui.components.SwipeableCardStack
 import com.tabula.v3.ui.components.SwipeableViewerOverlay
 import com.tabula.v3.ui.components.SwipeableViewerState
@@ -102,6 +103,8 @@ fun NasDeckScreen(
     showCardLocation: Boolean = false,
     /** r690（用户拍板：NAS 牌堆读震动设置）：跟随「滑动触感反馈」开关（原默认硬开）。 */
     hapticsEnabled: Boolean = true,
+    /** r700（用户报障 1/2）：队列耗尽时「再来一组」= 从 backlog 重开一局（不退出整理模式）。 */
+    onRestartBatch: () -> Unit = {},
     /** r690（用户拍板：NAS 进度上报通知）：本批剩余数变化时回调（退出 App 时显示进度通知，与手机牌堆同链）。 */
     onBatchRemainingChange: (Int) -> Unit = {},
     /**
@@ -224,10 +227,16 @@ fun NasDeckScreen(
         onViewerVisibilityChange?.invoke(viewing != null)
     }
 
-    Column(
+    // r700（用户报障 5）：根容器 Column → Box（UndoSnackbar 要 BottomCenter 覆盖式悬浮，
+    // 不占主布局；主布局 Column 原样包在里面）。
+    Box(
         modifier
             .fillMaxSize()
             .then(lqScreenBackground(com.tabula.v3.ui.theme.LocalIsDarkTheme.current, backgroundColor))
+    ) {
+    Column(
+        Modifier
+            .fillMaxSize()
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
@@ -245,7 +254,11 @@ fun NasDeckScreen(
                         totalMarked = batchReviewed,
                         onContinue = {
                             onBatchCompletionChange(false)
-                            if (hasMoreBatches) onContinueBatch() else onDismiss()
+                            if (hasMoreBatches) {
+                                onContinueBatch()
+                            } else {
+                                onRestartBatch()
+                            }
                         },
                         onViewMarked = onOpenQuarantine,
                         modifier = Modifier.fillMaxSize()
@@ -373,59 +386,38 @@ fun NasDeckScreen(
                     fontWeight = FontWeight.Medium,
                     letterSpacing = 2.sp
                 )
-                // r676（用户：浅色下浅金裸字看不清）：与手机牌堆撤销条同款反色底 —— 深底浅字，
-                // 深浅主题都过对比度；两秒半后自动消隐，不再一直挂在浅底上。
-                // r690（用户拍板）：隔离成功回执延长 6 秒并带「撤销」——反向 MOVE 放回原位。
-                message?.let { msg ->
-                    Row(
-                        Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(MaterialTheme.colorScheme.inverseSurface)
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Text(
-                            msg,
-                            color = MaterialTheme.colorScheme.inverseOnSurface,
-                            fontSize = LqFont.Caption,
-                            fontWeight = FontWeight.Medium
-                        )
-                        if (receiptKind(msg) == "quarantined" && vm.lastNasQuarantine != null && !busy) {
-                            Text(
-                                "撤销",
-                                color = MaterialTheme.colorScheme.inverseOnSurface,
-                                fontSize = LqFont.Caption,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.5f))
-                                    .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null
-                                    ) {
-                                        busy = true
-                                        scope.launch {
-                                            val ok = vm.undoNasQuarantine()
-                                            busy = false
-                                            message = if (ok) {
-                                                "已撤销，文件已放回原位。"
-                                            } else {
-                                                "撤销失败，可在隔离区里手动放回。"
-                                            }
-                                        }
-                                    }
-                                    .padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
-                        }
-                    }
-                }
                 if (busy) {
                     Text("正在处理…", color = secondary, fontSize = LqFont.Caption)
                 }
             }
         }
+
     }
+
+    // r700（用户报障 5）：手搓回执胶囊两行排版+夹在计数与胶囊之间跳动——废弃，
+    // 改复用手机牌堆同款 UndoSnackbar（反色胶囊+内嵌撤销按钮+弹簧动画），覆盖式浮在
+    // 「XX 张待整理」上方（BottomCenter+底部让位），不占布局不跳动。
+    UndoSnackbar(
+        visible = message != null && !busy,
+        message = message.orEmpty(),
+        undoText = "撤销",
+        duration = if (receiptKind(message) == "quarantined") 6_000L else 3_000L,
+        undoToken = (vm.lastNasQuarantine?.quarantinePath?.hashCode() ?: 0),
+        onUndo = {
+            if (receiptKind(message) == "quarantined") {
+                busy = true
+                scope.launch {
+                    val ok = vm.undoNasQuarantine()
+                    busy = false
+                    message = if (ok) "已撤销，文件已放回原位。" else "撤销失败，可在隔离区里手动放回。"
+                }
+            }
+        },
+        onDismiss = { message = null },
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .padding(bottom = BOTTOM_TOGGLE_CLEARANCE + 4.dp)
+    )
 
     // r665：隔离区上滑的二次确认（唯一入口 LqConfirmDialog）。
     pendingQuarantineDelete?.let { target ->
@@ -555,6 +547,7 @@ fun NasDeckScreen(
                 }
             }
         )
+    }
     }
 }
 
