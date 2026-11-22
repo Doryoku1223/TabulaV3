@@ -623,7 +623,10 @@ fun SwipeableViewerOverlay(
                         )
                         kotlinx.coroutines.coroutineScope {
                             launch { flingY.animateTo(target, tween(durationMillis = 220)) }
-                            launch { flingScale.animateTo(0.82f, tween(durationMillis = 220)) }
+                            // r732（用户报障「删掉的图片会变小卡一下」）：删除动画原来还缩到
+                            // 82%——被划走的照片先缩小再消失，观感就是「变小卡一下」。改为
+                            // 原尺寸飞出+淡出（flingScale 恒 1f）。
+                            launch { flingScale.animateTo(1f, tween(durationMillis = 220)) }
                             launch { flingAlpha.animateTo(0f, tween(durationMillis = 180)) }
                         }
                         val page = pagerState.currentPage
