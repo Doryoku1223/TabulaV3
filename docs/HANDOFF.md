@@ -1,9 +1,10 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r723 快照 · 2026-11-22 · **已出货 554，真机已装（0.57.6）**）
+## 🚨 换手第一屏（r725 快照 · 2026-11-22 · **已出货 556，真机已装（0.57.8）**）
 
-- **代码 HEAD = r723（`git log -1` 自取）**。版本 **554 / 0.57.6-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**真机已装 554**。包=`两清-r723-清单比例分档对齐-0.57.6.apk`（dex 红线 PASS，DeckScreenKt=159）。GATE **1341/0/8**（206 XML）+ detekt 0 + lint 0 errors（41W）全绿。真机连接：无线调试端口变了时 `adb mdns services` 找新端口 → `adb connect 192.168.6.189:<新端口>` 直连。
+- **代码 HEAD = r725（`git log -1` 自取）**。版本 **556 / 0.57.8-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**真机已装 556**。包=`两清-r725-手机独有走手机牌堆-0.57.8.apk`（dex 红线 PASS，DeckScreenKt=159）。GATE **1341/0/8**（206 XML）+ detekt 0 + lint 0 errors（41W）全绿。真机连接：无线调试端口变了时 `adb mdns services` 找新端口 → `adb connect 192.168.6.189:<新端口>` 直连。
 - **r717（用户：清点未处理项 + A 类拍板）**：变化量箭头结案（红▲/绿▼只在相册与上次扫描有 ±变化时显示，右箭头一直都在——截图实锤）；HANDOFF 挂起段全量刷新（销账 6 项）。**A 类四条拍板**：A1 NAS 牌堆**完全跟随显示设置**（r718 落码）；A2 玻璃暗化边缘**现状定稿**（0.04/0.20+1.2dp，守卫钉死）；A3 包体积**保持现状**（126MB 划掉）；A4 SIMILAR 模式专清批次**保持引擎设计**（相似组接续不定长）。
+- **r724/r725（用户点破架构 + 手机独有撤销条）**：①**撤销条**——手机独有上滑的延迟提交链（removeFromViewer 的 isDeletePending）其实一直在走，只是**撤销条状态在 DeckScreen 的 local、NAS 屏不渲染**。修=撤销条桥接：NasDeckScreen 加 onLocalUndo 参数、Snackbar onUndo 按「已移入回收站」前缀路由、DeckScreen 实现 onLocalUndo（取消待提交删除+卡片插回+计数回退）。②**架构对齐（用户拍板「手机独有就是手机里的照片，直接用手机牌堆那一套」）**——PHONE_ONLY 条目不再包成 DeckItem.Nas 绕远端缩略图管线（图要重新发明/宽高要实测回调/撤销要桥接），startNasCleanup 里直接映射 DeckItem.Local（ImageCard 渲染+宽高列自适应+徽章+延迟提交撤销全走手机链；映射失败回退 NAS 条目）；保留记 seen 扩展 DeckItem.Local 分支（原来只认 Nas，映射后会漏记）。⚠️ 墙钟抖动一次：WebDavNasClientCancelTest 在负载下超限（与改动无关），重跑全绿。
 - **r723（用户：四清单全面对齐）**：**新差异实锤**——NAS 卡用原始实测比例（0.806 卡），手机卡走分档（0.806→3:4 卡）——同图比例两牌堆卡不同宽。修=`calculateCardAspectRatio` 改 internal，NasDeckScreen 实测比例先过分档再喂 cardAspectRatio——**四清单（NAS 独有/手机独有/大小不同/隔离区）与手机牌堆同口径**。真机目视：手机独有中心卡缩略实测 0.76≈3:4 ✓ 分档生效（dump 的 0.806 是 uiautomator 对 graphicsLayer 渲染变换的测量偏差，以目视为准）。**遗留下一批**：手机独有上滑的**撤销条**（回收站还原语义，需设计——NAS 屏撤销条现只盖隔离撤销）。
 - **r722（用户实锤「同比例卡有尺寸差」——NAS 卡区多一层 padding）**：手机牌堆卡区 Box **无水平 padding**（CardStack 内部自带的 24dp 才是统一版式），NAS 屏卡区 Box 多包一层 `padding(horizontal=20dp)` ⇒ NAS 中心卡 830px vs 手机 898px（小 7.5%——「小一圈」的客观来源）。修=删掉这层 padding。真机实锤：NAS 中心卡 830→**934px**（+12.5%），堆叠层比例 1.332（4:3 ✓）——与手机牌堆同宽。
 - **r721（用户拍板：完成页口径改「保留+删除=组总数」）**：用户确认口径不对（AskUserQuestion 选「口径不对」）——NAS 完成页 totalReviewed 从整批数改**保留数**（batchTotal − batchReviewed）：完成页显示「保留 X 张照片 · Y 张删除」，X+Y=本批照片视频总数。**自适应横卡**：用户显示设置=自适应 ✓，551 中心卡实测 1.333 生效（dump 实证）、卡 bounds 与手机牌堆完全一致（[227,761][1117,1864] 两侧同值）、图 Crop 铺满无留白——「小一圈」的客观尺寸已排除，若用户仍观感小，候选=横卡较竖卡矮 44% 的设计观感或 NAS 缩略图清晰度，待用户下次反馈再议。

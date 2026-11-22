@@ -119,6 +119,9 @@ fun NasDeckScreen(
     onViewerVisibilityChange: ((Boolean) -> Unit)? = null,
     /** r659：手机上那张的上滑 —— 与本机牌堆完全同一条路（移进回收站 + 可撤销）。 */
     onRemoveLocal: (com.tabula.v3.data.model.ImageFile) -> Unit = {},
+    /** r724（用户：撤销条对齐）：手机独有上滑的撤销——取消待提交的删除、卡片插回牌堆。
+     *  实现落在 DeckScreen（isDeletePending 延迟提交链在那里）。 */
+    onLocalUndo: (() -> Unit)? = null,
     /**
      * r663（用户报障「上滑了照片，照片还在」）：NAS 条目上滑 = **乐观移除** —— 调用方立刻把它
      * 从牌堆列表摘掉并翻页；处置被拒/失败时用 [onRestoreNasItem] 按原位置插回。
@@ -316,7 +319,12 @@ fun NasDeckScreen(
                         // r659：同一张牌堆里两种来源各走各的上滑语义，不混：
                         // 手机那张 = 移入回收站（与本机牌堆同一条 remove 路径）；NAS 那张 = 进隔离区 / 放回。
                         when (item) {
-                            is DeckItem.Local -> onRemoveLocal(item.image)
+                            is DeckItem.Local -> {
+                                onRemoveLocal(item.image)
+                                // r724：撤销条桥接——DeckScreen 的撤销条状态在手机牌堆里，
+                                // NAS 屏看不到；这里用本页 Snackbar 承载「已移入回收站」撤销。
+                                message = "已移入回收站"
+                            }
                             is DeckItem.Nas -> {
                                 // r665：隔离区条目上滑 = 彻底删除，先确认（不做乐观移除，取消时卡片回位）；
                                 // 其余 NAS 条目仍是乐观移除 + 失败插回（r663/r664）。
@@ -432,7 +440,11 @@ fun NasDeckScreen(
         duration = if (receiptKind(message) == "quarantined") 6_000L else 3_000L,
         undoToken = (vm.lastNasQuarantine?.quarantinePath?.hashCode() ?: 0),
         onUndo = {
-            if (receiptKind(message) == "quarantined") {
+            if (message?.startsWith("已移入回收站") == true) {
+                // r724：手机独有上滑的撤销——DeckScreen 侧取消延迟提交、卡片插回。
+                onLocalUndo?.invoke()
+                message = null
+            } else if (receiptKind(message) == "quarantined") {
                 busy = true
                 scope.launch {
                     val ok = vm.undoNasQuarantine()

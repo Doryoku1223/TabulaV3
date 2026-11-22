@@ -488,7 +488,21 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                     local.selectedNasKinds
                 )
             }
-            val allItems = nasItems.map { com.liangqing.photos.deck.DeckItem.Nas(it) }
+            // r725（用户拍板「手机独有就是手机里的照片，直接用手机牌堆那一套」）：
+            // PHONE_ONLY 条目不再包成 NAS 条目绕远端缩略图管线（图要重新发明、宽高要
+            // 实测回调、撤销要桥接）——直接映射 DeckItem.Local：ImageCard 渲染、宽高列
+            // 自适应、HDR/动图徽章、延迟提交撤销全走手机链。映射失败（图库已变）回退。
+            val allItems = nasItems.map { media ->
+                if (media.source == com.liangqing.photos.deck.DeckSource.PHONE_ONLY) {
+                    val matched = p.allImages.firstOrNull { img ->
+                        img.key == media.key || media.phoneUris.any { it == img.key }
+                    }
+                    if (matched != null) com.liangqing.photos.deck.DeckItem.Local(matched)
+                    else com.liangqing.photos.deck.DeckItem.Nas(media)
+                } else {
+                    com.liangqing.photos.deck.DeckItem.Nas(media)
+                }
+            }
             val batch = p.batchSize.coerceAtLeast(1)
             local.nasDeckItems = allItems.take(batch)
             local.nasDeckQueue = allItems.drop(batch)
@@ -1253,10 +1267,16 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                             // 前进（下滑保留/横滑）即记 seen，下次进牌堆不再出现；隔离区不记
                             // （它必须留到被放回或删除）。
                             val prev = local.nasDeckItems.getOrNull(local.nasDeckIndex)
-                            if (next > local.nasDeckIndex && prev is com.liangqing.photos.deck.DeckItem.Nas &&
-                                prev.media.source != com.liangqing.photos.deck.DeckSource.QUARANTINE
-                            ) {
-                                p.onKeep(prev.key)
+                            if (next > local.nasDeckIndex && prev != null) {
+                                // r725：保留记 seen——PHONE_ONLY 改走 DeckItem.Local 后
+                                // 也要记账（原来只认 DeckItem.Nas，映射后会漏记）。
+                                when (prev) {
+                                    is com.liangqing.photos.deck.DeckItem.Nas ->
+                                        if (prev.media.source != com.liangqing.photos.deck.DeckSource.QUARANTINE) {
+                                            p.onKeep(prev.key)
+                                        }
+                                    is com.liangqing.photos.deck.DeckItem.Local -> p.onKeep(prev.image.key)
+                                }
                             }
                             local.nasDeckIndex = next
                         },
@@ -1307,6 +1327,23 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                                 local.nasDeckIndex = local.nasDeckItems.lastIndex.coerceAtLeast(0)
                             }
                             local.nasBatchReviewed += 1
+                        },
+                        // r724（用户：撤销条对齐）：手机独有上滑的撤销——手机牌堆同款延迟提交：
+                        // 取消待提交的删除（不调 p.onRemove），卡片插回牌堆、计数回退。
+                        onLocalUndo = {
+                            if (local.isDeletePending) {
+                                local.lastDeletedImage?.let { image ->
+                                    val insertAt = local.nasDeckIndex.coerceIn(0, local.nasDeckItems.size)
+                                    local.nasDeckItems = local.nasDeckItems.toMutableList().apply {
+                                        add(insertAt, com.liangqing.photos.deck.DeckItem.Local(image))
+                                    }
+                                    local.nasDeckIndex = insertAt
+                                    local.nasBatchReviewed = (local.nasBatchReviewed - 1).coerceAtLeast(0)
+                                }
+                                local.isDeletePending = false
+                                local.lastDeletedImage = null
+                                local.lastDeletedIndex = -1
+                            }
                         },
                         // r663（用户报障「上滑了照片，照片还在」）：NAS 条目改为**乐观移除** ——
                         // 上滑立刻从牌堆移除并翻页；处置被拒/失败时由 `onRestoreNasItem` 插回原位。
