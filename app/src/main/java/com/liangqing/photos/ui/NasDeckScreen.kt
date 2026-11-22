@@ -495,7 +495,10 @@ fun NasDeckScreen(
     // 卡片区的剩余高度，牌堆顶栏与底部胶囊提示不被盖住，与查看器自己的详情胶囊
     // 重叠（用户实锤）。移出后 overlay 撑满整个屏幕，正常全屏遮盖。
     viewing?.let { rect ->
-        val targetPx = with(LocalDensity.current) { THUMB_TARGET_DP.dp.toPx().toInt() }
+        // r727（用户报障「点开大图先黑一下」）：preview 的 targetPx 原用 THUMB_TARGET_DP
+        // (220dp)，与牌堆卡缩略图的 360dp 不同缓存 key——牌堆刚加载过的缩略图在查看器里
+        // 必 miss，preview=null 就是黑底等整图。对齐 360dp：缓存命中，先显缩略图不黑屏。
+        val targetPx = with(LocalDensity.current) { 360.dp.toPx().toInt() }
         SwipeableViewerOverlay(
             viewerState = SwipeableViewerState(
                 images = emptyList(),
