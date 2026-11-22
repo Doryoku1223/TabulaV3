@@ -1,6 +1,8 @@
 package com.liangqing.photos.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.MaterialTheme
@@ -98,6 +100,10 @@ fun NasDeckScreen(
     topBar: @Composable () -> Unit = {},
     /** r651：与手机牌堆共用的「卡片显示地点」开关（设置里那一枚）。 */
     showCardLocation: Boolean = false,
+    /** r690（用户拍板：NAS 牌堆读震动设置）：跟随「滑动触感反馈」开关（原默认硬开）。 */
+    hapticsEnabled: Boolean = true,
+    /** r690（用户拍板：NAS 进度上报通知）：本批剩余数变化时回调（退出 App 时显示进度通知，与手机牌堆同链）。 */
+    onBatchRemainingChange: (Int) -> Unit = {},
     /**
      * r658（用户报障：点开图片后，底部的「卡片/图库」胶囊把查看器的详情胶囊盖住）：
      * 切换器画在本页之上一层，这里把「查看器开着」上报给外层，让它把切换器收起。
@@ -144,9 +150,24 @@ fun NasDeckScreen(
 
     // 回执不跟着 current.key 重置：在查看器里上滑处置后卡片已经翻到下一张，回执还得留着让人看见。
     var message by remember { mutableStateOf<String?>(null) }
+    // r690（用户拍板：NAS 进度上报通知）：整理中本批剩余数变化即上报（退出 App 时
+    // onStop 用它决定是否显示进度通知，与手机牌堆同一条 FluidCloudService 链）。
+    // detekt compose-rules：restarting effect 里引用 lambda 参数要走 rememberUpdatedState
+    //（与 DeckScreen 的 latestXxx 家族同一口径）。
+    val latestBatchRemainingChange by androidx.compose.runtime.rememberUpdatedState(onBatchRemainingChange)
+    LaunchedEffect(safeIndex, items.size, batchDone) {
+        val remaining = if (batchDone) 0 else (items.size - safeIndex - 1).coerceAtLeast(0)
+        latestBatchRemainingChange(remaining)
+    }
     LaunchedEffect(message) {
         if (message != null) {
-            kotlinx.coroutines.delay(2_500)
+            // r690：隔离成功回执带「撤销」按钮，延长到 6 秒给够反应时间；其余回执保持 2.5 秒。
+            val dwell = if (vm.lastNasQuarantine != null && message?.contains("移入隔离区") == true) {
+                6_000L
+            } else {
+                2_500L
+            }
+            kotlinx.coroutines.delay(dwell)
             message = null
         }
     }
@@ -285,6 +306,8 @@ fun NasDeckScreen(
                     showCardMetadata = true,
                     showCardLocation = showCardLocation,
                     // 手感的量都与本机同源：固定 3:4 卡、切牌样式、上滑=处置。
+                    // r690：震动跟随用户的「滑动触感反馈」设置（原默认硬开）。
+                    enableSwipeHaptics = hapticsEnabled,
                     cardAspectRatio = 3f / 4f,
                     isAdaptiveCardStyle = false,
                     swipeStyle = SwipeStyle.SHUFFLE,
@@ -343,19 +366,49 @@ fun NasDeckScreen(
                 )
                 // r676（用户：浅色下浅金裸字看不清）：与手机牌堆撤销条同款反色底 —— 深底浅字，
                 // 深浅主题都过对比度；两秒半后自动消隐，不再一直挂在浅底上。
-                message?.let {
+                // r690（用户拍板）：隔离成功回执延长 6 秒并带「撤销」——反向 MOVE 放回原位。
+                message?.let { msg ->
                     Row(
                         Modifier
                             .clip(RoundedCornerShape(10.dp))
                             .background(MaterialTheme.colorScheme.inverseSurface)
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
-                            it,
+                            msg,
                             color = MaterialTheme.colorScheme.inverseOnSurface,
                             fontSize = LqFont.Caption,
                             fontWeight = FontWeight.Medium
                         )
+                        if (vm.lastNasQuarantine != null && msg.contains("移入隔离区") && !busy) {
+                            Text(
+                                "撤销",
+                                color = MaterialTheme.colorScheme.inverseOnSurface,
+                                fontSize = LqFont.Caption,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.5f))
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null
+                                    ) {
+                                        busy = true
+                                        scope.launch {
+                                            val ok = vm.undoNasQuarantine()
+                                            busy = false
+                                            message = if (ok) {
+                                                "已撤销，文件已放回原位。"
+                                            } else {
+                                                "撤销失败，可在隔离区里手动放回。"
+                                            }
+                                        }
+                                    }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
                     }
                 }
                 if (busy) {

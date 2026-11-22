@@ -30,7 +30,12 @@ object NasDeckScope {
         nowMillis: Long,
         calendar: Calendar = Calendar.getInstance()
     ): List<DeckMedia> {
-        val byType = filterByType(items, scope.filter)
+        // r690（用户拍板：NAS 牌堆响应图集过滤）：整理范围选了某图集时，按 NAS 路径的
+        // 父目录末段匹配手机图集名（MediaStore 的 bucket 就是目录末段，同一口径）。
+        // PHONE_ONLY 条目没有可靠目录信息（content:// URI 不含目录名）——选了图集时
+        // 如实排除，与「实况/截图档 NAS 判不准 = 空集」同一设计哲学。
+        val byBucket = filterByBucket(items, scope.bucketName)
+        val byType = filterByType(byBucket, scope.filter)
         return when (scope.time) {
             TimePreset.ALL -> byType
             TimePreset.TODAY -> byType.filter { sameDay(it.timeMillis ?: return@filter false, nowMillis, calendar) }
@@ -64,6 +69,19 @@ object NasDeckScope {
 
     /** 界面用：该类型档位在 NAS 侧无法可靠判定（需要提示用户换档）。 */
     fun unsupportedByNas(filter: MediaFilter): Boolean = filter in CONSERVATIVE_ONLY
+
+    /**
+     * r690：图集过滤——NAS 路径父目录末段命中手机图集名即保留；无 NAS 路径的条目
+     * （PHONE_ONLY）判不准，选了图集时如实排除。
+     */
+    fun filterByBucket(items: List<DeckMedia>, bucketName: String?): List<DeckMedia> {
+        if (bucketName.isNullOrBlank()) return items
+        return items.filter { media ->
+            media.nasPaths.any { path ->
+                path.trimEnd('/').substringBeforeLast('/').substringAfterLast('/') == bucketName
+            }
+        }
+    }
 
     private fun extensionOf(name: String): String = name.substringAfterLast('.', "").lowercase()
 

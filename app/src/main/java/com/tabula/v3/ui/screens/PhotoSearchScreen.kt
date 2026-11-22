@@ -59,6 +59,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.liangqing.photos.ocr.OcrIndexRepository
@@ -112,6 +113,10 @@ fun PhotoSearchScreen(
     // r556：OCR 命中的 key 单独留一份状态 —— 结果排序（文字命中优先）与「文字命中 M 张」
     // 计数都要它，放在 LaunchedEffect 里当局部变量就用不上了。
     var hitKeys by remember { mutableStateOf(emptySet<String>()) }
+    // r690：key → OCR 全文（命中片段高亮用，只在搜索完成时批量取回）。
+    var ocrTextByKey by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    /** 本轮查询的词（查看器片段高亮用，随搜索更新）。 */
+    var searchTerms by remember { mutableStateOf<List<String>>(emptyList()) }
     // r558：场景标签命中的 key（「河流」→ river/water 等英文标签查到的）。
     var labelHitKeys by remember { mutableStateOf(emptySet<String>()) }
     var searching by remember { mutableStateOf(false) }
@@ -143,6 +148,8 @@ fun PhotoSearchScreen(
         }
         // r676：多词 AND —— 空格分词，每个词都要命中（文件名 / 原文 / 拼音 / 首字母 / 场景）。
         val terms = q.split(' ', '	').filter { it.isNotBlank() }
+        // r690：提升为页面状态——查看器的命中片段条在 LaunchedEffect 之外渲染，要用同一份词。
+        searchTerms = terms
         if (terms.isEmpty() || terms.any { !searchQueryLongEnough(it) }) {
             results = emptyList()
             hitKeys = emptySet()
@@ -158,6 +165,10 @@ fun PhotoSearchScreen(
             runCatching { repository.search(terms) }.getOrDefault(emptyMap())
         }
         hitKeys = ocrHits.keys
+        // r690（用户拍板：搜索片段高亮）：批量取回命中照片的 OCR 全文，查看器里展示命中片段。
+        ocrTextByKey = withContext(Dispatchers.IO) {
+            runCatching { repository.textsFor(ocrHits.keys) }.getOrDefault(emptyMap())
+        }
         // r558：中文查询先展开成英文标签候选词（「河流」→ river/stream/water）再查标签库；
         // r676：多词按 AND（每个词都要在场景标签里命中）。
         val labelHits = withContext(Dispatchers.IO) {
@@ -371,6 +382,48 @@ fun PhotoSearchScreen(
                     if (next != null) viewer = state.copy(image = next, index = index)
                 }
             )
+            // r690（用户拍板：搜索片段高亮）：文字命中的照片在查看器顶部悬浮「命中片段」条，
+            // 命中词高亮（AnnotatedString）。条挂在查看器之上、页码/详情胶囊之外。
+            val text = ocrTextByKey[state.image.key]
+            if (text != null && state.image.key in hitKeys) {
+                val frag = PhotoSearchRanking.highlightFragment(text, searchTerms)
+                if (frag.matchRanges.isNotEmpty()) {
+                    val annotated = androidx.compose.ui.text.buildAnnotatedString {
+                        var cursor = 0
+                        frag.matchRanges.forEach { range ->
+                            if (range.first > cursor) append(frag.fragment.substring(cursor, range.first))
+                            pushStyle(
+                                androidx.compose.ui.text.SpanStyle(
+                                    color = accentColor,
+                                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
+                                )
+                            )
+                            append(frag.fragment.substring(range.first, range.last + 1))
+                            pop()
+                            cursor = range.last + 1
+                        }
+                        if (cursor < frag.fragment.length) append(frag.fragment.substring(cursor))
+                    }
+                    Row(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .statusBarsPadding()
+                            .padding(top = 56.dp, start = 20.dp, end = 20.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(cardColor.copy(alpha = 0.92f))
+                            .padding(horizontal = 14.dp, vertical = 10.dp)
+                    ) {
+                        Text(
+                            annotated,
+                            fontSize = LqFont.Caption,
+                            lineHeight = 18.sp,
+                            color = textColor,
+                            maxLines = 4,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
         }
     }
 }

@@ -86,4 +86,24 @@ class NasDeckScopeTest {
         assertEquals(1, NasDeckScope.apply(items, CleanupScope(time = TimePreset.ALL), at(2026, 11, 20)).size)
         assertEquals(0, NasDeckScope.apply(items, CleanupScope(time = TimePreset.TODAY), at(2026, 11, 20)).size)
     }
+
+    @Test
+    fun `图集过滤 按 NAS 路径父目录末段命中 选中图集时无路径条目如实排除`() {
+        // r690（用户拍板：NAS 牌堆响应图集过滤）：NAS 路径父目录末段 = 手机图集名（同一口径）。
+        val cam = item("/备份/Camera/IMG_1.jpg", null).copy(nasPaths = listOf("/备份/Camera/IMG_1.jpg"))
+        val wx = item("/备份/WeiXin/IMG_2.jpg", null).copy(nasPaths = listOf("/备份/WeiXin/IMG_2.jpg"))
+        val phoneOnly = item("phone.jpg", null)  // 无 nasPaths —— 判不准，选了图集时如实排除
+        val filtered = NasDeckScope.filterByBucket(listOf(cam, wx, phoneOnly), "Camera")
+        assertEquals(listOf("/备份/Camera/IMG_1.jpg"), filtered.map { it.nasPaths.first() })
+        // 不选图集（null/空）= 不过滤，全保留
+        assertEquals(3, NasDeckScope.filterByBucket(listOf(cam, wx, phoneOnly), null).size)
+        assertEquals(3, NasDeckScope.filterByBucket(listOf(cam, wx, phoneOnly), "").size)
+        // apply 主入口同样生效（bucket 过滤在时间/类型之前）
+        val applied = NasDeckScope.apply(
+            listOf(cam, wx),
+            CleanupScope(time = TimePreset.ALL, bucketName = "WeiXin"),
+            at(2026, 11, 20)
+        )
+        assertEquals(listOf("/备份/WeiXin/IMG_2.jpg"), applied.map { it.nasPaths.first() })
+    }
 }

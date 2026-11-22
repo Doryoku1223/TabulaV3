@@ -1284,6 +1284,14 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                         batchTotal = local.nasBatchTotal,
                         // r651：卡片地点与手机牌堆共用同一个开关 —— 关掉两页一起不显示、也不发 Geocoder。
                         showCardLocation = p.displayArgs.showCardLocation,
+                        // r690（用户拍板）：NAS 牌堆震动跟随「滑动触感反馈」设置。
+                        hapticsEnabled = p.displayArgs.enableSwipeHaptics,
+                        // r690（用户拍板）：NAS 整理进度上报——与手机牌堆同一条 FluidCloud 链。
+                        onBatchRemainingChange = { remaining ->
+                            // DeckScreen 不感知 Activity 类型：Context 直接转型 MainActivity
+                            //（com.tabula.v3 包内），与 MainActivity 里手机牌堆的接法同款。
+                            (context as? com.tabula.v3.MainActivity)?.updateBatchRemaining(remaining)
+                        },
                         scopeHint = nasScopeHint,
                         onOpenQuarantine = p.onNavigateToQuarantine,
                         batchDone = local.nasBatchDone,
@@ -1570,11 +1578,14 @@ private fun DeckScreenContent(p: DeckScreenParams) {
 
         // ========== 快捷操作按钮 ==========
         QuickActionButton(
-            visible = p.quickActionArgs.quickActionEnabled && 
-                !p.isLoading && 
-                local.currentBatch.isNotEmpty() && 
-                !local.isClassifyMode && 
+            visible = p.quickActionArgs.quickActionEnabled &&
+                !p.isLoading &&
+                local.currentBatch.isNotEmpty() &&
+                !local.isClassifyMode &&
                 !p.isAlbumMode &&
+                // r690（用户拍板）：NAS 整理模式不显示——翻张靠滑动，这对上一张/下一张
+                // 圆钮在 NAS 牌堆是多余的（r676 排查的牌堆差异之一）。
+                !local.isNasCleanupMode &&
                 local.deckState == DeckState.BROWSING &&
                 local.viewerState == null,
             hasPrevious = local.currentIndex > 0,

@@ -227,6 +227,16 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         private set
 
     /**
+     * r690（用户拍板）：牌堆上滑隔离的撤销窗口——记录最近一次「原路径→隔离路径」的 MOVE。
+     * 撤销 = 反向 MOVE（隔离区 → 原位），不重扫、不动当前牌堆；下一次扫描自然恢复清单。
+     * null = 没有待撤销的隔离（或已撤销/已过期）。
+     */
+    data class LastNasQuarantine(val originPath: String, val quarantinePath: String)
+
+    var lastNasQuarantine by mutableStateOf<LastNasQuarantine?>(null)
+        private set
+
+    /**
      * 隔离区第一张的 NAS 绝对路径，给图库里「隔离区」行当封面。
      * refreshQuarantineCount 本来就拿到了完整清单，顺手记下第一条，不为封面多发一个请求。
      */
@@ -1639,6 +1649,12 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                             com.liangqing.photos.app.QuarantineListCache.invalidate()
                             quarantineCount += 1
                             preferences.quarantineCount = quarantineCount
+                            // r690（用户拍板）：记录撤销窗口——牌堆回执出现「撤销」按钮，
+                            // 点击反向 MOVE 回原位。下一次隔离覆盖上一个窗口（只撤最近一次）。
+                            lastNasQuarantine = LastNasQuarantine(
+                                originPath = path,
+                                quarantinePath = destination.value
+                            )
                             // 与批量隔离同源的「累计整理」账本（批量路径在 cleanBacklog 收尾记账）。
                             runCatching {
                                 com.tabula.v3.data.repository.CleanupStatsStore(getApplication())
@@ -1660,6 +1676,40 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
             }
         }
         return failure
+    }
+
+    /**
+     * r690：撤销最近一次牌堆上滑隔离——反向 MOVE（隔离区 → 原位）。
+     * 只动文件位置与计数/缓存，不触发重扫（当前牌堆不受干扰，清单下次扫描自然恢复）；
+     * 累计整理账本回冲一笔（count=-1，Store 内 coerceAtLeast(0) 防负）。
+     * @return true = 已放回原位；false = 失败（回执提示去隔离区手动放回）。
+     */
+    suspend fun undoNasQuarantine(): Boolean = withContext(Dispatchers.IO) {
+        val last = lastNasQuarantine ?: return@withContext false
+        var ok = false
+        try {
+            withClient { client ->
+                val outcome = client.move(
+                    com.liangqing.photos.nas.NasPath.of(last.quarantinePath),
+                    com.liangqing.photos.nas.NasPath.of(last.originPath)
+                )
+                if (outcome is com.liangqing.photos.nas.NasOutcome.Success) {
+                    ok = true
+                    scanSnapshots.invalidatePaths(cacheScopeKey(), setOf(last.quarantinePath))
+                    com.liangqing.photos.app.QuarantineListCache.invalidate()
+                    quarantineCount -= 1
+                    preferences.quarantineCount = quarantineCount
+                    runCatching {
+                        com.tabula.v3.data.repository.CleanupStatsStore(getApplication())
+                            .addCleaned(count = -1, bytes = 0L)
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            ok = false
+        }
+        if (ok) lastNasQuarantine = null
+        ok
     }
 
     /**
