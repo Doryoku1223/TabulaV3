@@ -1,8 +1,10 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r697 快照 · 2026-11-22 · **已出货 529，真机已装（0.56.81）**）
+## 🚨 换手第一屏（r698 快照 · 2026-11-22 · **已出货 530，真机已装（0.56.82）**）
 
-- **代码 HEAD = r697（`git log -1` 自取）**。版本 **529 / 0.56.81-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**真机已装 529（mdns 通道）**——无线调试端口变了时：`adb mdns services` 找新端口 → `adb connect 192.168.6.189:<新端口>` 直连。
+- **代码 HEAD = r698（`git log -1` 自取）**。版本 **530 / 0.56.82-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**真机已装 530（mdns 通道）**——无线调试端口变了时：`adb mdns services` 找新端口 → `adb connect 192.168.6.189:<新端口>` 直连。
+- **r698（两轴代码审查落地）**：Standards 轴 0 硬违规+5 判断项、Spec 轴 1 真缺陷（**r690④图集过滤入口从未接线**——filterByBucket 数据层在但 bucketName 无生产写入，过滤不可达）。修复：①**bucketName 接线**（DeckScreen onStartNasCleanup 把图集 tab 勾选的图集名注入 scope——图集勾选同时作用于手机/NAS 两侧）；②「再来一组」loading 动态文案恢复；③「查看标记」Icon 显式 tint 移除（r682 自动随字色生效）；④回执判据抽 receiptKind 谓词+撤销回执 3s；⑤HANDOFF 文首重复段清理（Standards④）。**保留判断项**：进度回调硬转型/片段条 AnnotatedString 内联（Comments 在案，收益低于风险）。GATE **1341/0/8** 全绿。
+- **r697（色散专项收官）**
 - **r697（色散专项收官）**：两轮实验（单节点两链序+两节点嵌套）证明折射/色散**无法与 blur 共存**——①单节点 shader content 总绑原始输入（r696 30dp 探针零弯折）②两节点 blur 失效玻璃退化透明片。**正式放弃色散，回滚 r687 稳定结构 chain(blur, refraction)**（模糊恢复真机实拍确认），链序守卫定稿 blur 外层。**r691 的片段高亮/InfoDetail 等改动不受影响**。GATE **1341/0/8** 全绿。
 - **r696（折射探针结论）**：30dp 探针真机 A/B——胶囊边缘零弯折 ⇒ **折射 shader 在链里未生效**。根因=r483 教训完整版：Android RenderEffect 链里 RuntimeShader 的 content **总绑节点原始输入**（无论链序），折射/色散永远作用在未模糊内容上再被 blur 抹平。修复方向（深水区挂起）：两节点嵌套（内层 blur/外层 refraction shader，跨节点 content 绑定），需真机多轮迭代+验证 r487「外层采不到子节点 GraphicsLayer」坑。**色散挂起（现状=不生效但不崩，纯装饰缺失）**；探针已回滚。GATE **1341/0/8** 全绿。
 - **r695（真机测试轮）**：**A 隔离撤销真机实锤**——uiautomator dump 抓到「撤销」节点（[983,2208][1127,2376]），点击后执行；计数对账 4 上滑+1 撤销 → 预期 1692/371、实测 1693/373（后台对齐漂移 ±1 干扰，方向正确，功能生效）；修正撤销后回执 2.5s→3s。**工具坑：uiautomator dump /sdcard 必须 MSYS_NO_PATHCONV=1；UI 树节点抓取比截图可靠（不受回执 6s 窗口竞速影响）**。**⚠️ 测试副作用：4 张 NAS 照片被上滑进隔离区（1 张已撤销回位，3 张仍隔离——可在隔离区放回）**。GATE **1341/0/8** 全绿。
