@@ -1,8 +1,9 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r691 快照 · 2026-11-22 · **已出货 522，真机已装（0.56.74）**）
+## 🚨 换手第一屏（r692 快照 · 2026-11-22 · **已出货 523，真机已装（0.56.75）**）
 
-- **代码 HEAD = r691（`git log -1` 自取）**。版本 **522 / 0.56.74-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**真机已装 522（mdns 通道 install）**——无线调试端口变了时：`adb mdns services` 找新端口 → `adb connect 192.168.6.189:<新端口>` 直连。
+- **代码 HEAD = r692（`git log -1` 自取）**。版本 **523 / 0.56.75-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**真机已装 523（mdns 通道）**——无线调试端口变了时：`adb mdns services` 找新端口 → `adb connect 192.168.6.189:<新端口>` 直连。
+- **r692（裸按钮收编第一批）**：LqConfirmDialog 确认/取消迁 LqButton（确认蓝底白字/破坏红保留/取消 Secondary；金底退役——r681 弹窗域收编）；ALLOWLIST 39→37。**Scroll edge effect 降级不做**（布局取证：顶栏全在 Column 流内非悬浮+底部 Dock 已有 backdrop+磨砂——无落点）。**G18 尾巴查明不可修**（HyperOS 对微信目录的系统保护，0.01% 特例）。裸按钮存量 37 处后续分批。GATE **1341/0/8** 全绿。
 - **r691（r690 真机实测后修正）**：F 片段高亮真机实锤（Kuma 高亮清晰）；发现多词远隔时窗口被 maxLines 截断——highlightFragment 语义改为以首个命中词为中心 ±60 字符。**测试轮记录：r690 六项里 F ✓ 实锤；A/D/E/B 真机操作因用户使用中中止（误入日历立即停手）——移交用户空闲自验，agent 不再代点**。GATE **1341/0/8** 全绿。
 - **r689（用户实锤「底部胶囊有明显边框」）**：ModeToggle 玻璃边框三层叠加里最扎眼=N4 暗化边缘（黑 22%×1.8dp，浅色白底读作画了一圈框）。修=glassDarkEdgeAlpha 端点 0.10/0.34→0.04/0.20 + darkEdgeWidth 1.8→1.2dp。
 - **r690（用户拍板四项开工）**：①**NAS 隔离撤销**——上滑隔离回执带「撤销」按钮（6 秒），反向 MOVE 放回原位，账本回冲，不重扫不动当前牌堆；②NAS 模式隐藏 QuickActionButton；③NAS 牌堆震动跟随「滑动触感反馈」设置；④NAS 牌堆响应图集过滤（NAS 路径父目录末段=手机图集名；PHONE_ONLY 判不准如实排除，+1 单测）；⑤NAS 整理进度上报 FluidCloud 通知链（onStop 时 >0 显示）；⑥**搜索片段高亮**——查看器顶部悬浮命中片段条（textOf 此前零 UI 消费），highlightFragment 纯函数+AnnotatedString 高亮。**⚠️ 教训重演：detekt/lint 未跑就 ship（516 近亲）——铁律升级：ship 前必须完整跑 testDebugUnitTest+detekt+lintDebug 三件套**。GATE **1341/0/8** 全绿。
