@@ -68,14 +68,15 @@ class GlassRefractionTest {
             "声明顺序：先 refractionEffect 后 blurEffect（refractionRenderEffect 前置）。",
             s.indexOf("val refractionEffect") in 0 until s.indexOf("val blurEffect")
         )
-        // r685 链序修正（对标 Kyant0 官方序 color filter ⇒ blur ⇒ lens）：
-        // chain(outer=refraction, inner=blur) = 先模糊后折射+色散——原序「先折射再模糊」
-        // 会把色散 RGB 分离整段抹平（用户 515 真机实锤「没看到彩虹色」）。
-        // r483「shader 外层绕过模糊」的坑前提已变：当时 blur 在子节点 GraphicsLayer 上，
-        // r487 起两者都在同一 chain+同一绘制节点里。
+        // r697（色散专项两轮实验后回滚定稿）：单节点 chain(blur, refraction) 是唯一
+        // 「模糊确定生效」的结构——两节点嵌套会让 blur 与 shader 双双失效（玻璃退化透明片），
+        // 折射/色散在 Android RenderEffect 体系下与 blur 不可共存，色散正式放弃。
+        // ① 单节点 chain：RuntimeShader content 总绑节点原始输入（r696 探针 30dp 零弯折实锤），
+        //    折射/色散作用在未模糊内容上必被 blur 抹平；② 两节点嵌套：blur 失效（r483 块换形复现）。
         assertTrue(
-            "r685：链序必须是 createChainEffect(outer=refraction, inner=blur) 并挂在同一绘制节点",
-            s.contains("RenderEffect.createChainEffect(refractionEffect, blurEffect)") &&
+            "r697：链序必须是 createChainEffect(outer=blur, inner=refraction)——模糊是核心功能，" +
+                "任何为色散/折射调整链序的尝试都会破坏它",
+            s.contains("RenderEffect.createChainEffect(blurEffect, refractionEffect)") &&
                 s.contains(".graphicsLayer { renderEffect = composeEffect }")
         )
     }

@@ -209,29 +209,22 @@ fun BackdropGlassSurface(
                     }.getOrNull()
                 }
                 /**
-                 * r487：模糊必须与 [drawLayer] 在**同一个 graphicsLayer 节点**上。
+                 * r487：模糊必须与 [drawLayer] 在**同一个 graphicsLayer 节点**上（单节点链，
+                 * renderEffect 直接作用于 drawLayer 的输出）。
                  *
-                 * 以前是「外层 blur / 内层 shader / 最内层 drawLayer」三层嵌套：子节点里的
-                 * GraphicsLayer 会被单独合成，外层 renderEffect 采不到它的内容 ⇒ 真机上
-                 * 胶囊内背后截图的文字**依然清晰**，只是被 r487 的磨砂底冲淡，用户仍在报
-                 * 「玻璃没有模糊、能清晰看到下面的内容」。
-                 *
-                 * 现在用 createChainEffect 把两者串成一条链，挂在绘制节点本身：
-                 * renderEffect 直接作用于 drawLayer 的输出，不再被子层绕过。
-                 *
-                 * r685 链序修正（对标 Kyant0 官方序 color filter ⇒ blur ⇒ **lens**）：
-                 * chain(outer=refraction, inner=blur) = 先高斯模糊、后边缘折射+色散。
-                 * 原来的 chain(outer=blur, inner=refraction) 是「先折射再模糊」——r685 刚补的
-                 * 色散 RGB 分离（±2.5dp）随后被 14-18dp 高斯模糊**整段抹平**，用户真机实锤
-                 * 「没看到彩虹色」。折射放外层后，弯曲与色散作用在已模糊内容的边缘，
-                 * 清晰可见；r483 的「shader 外层绕过模糊」坑前提已变——当时 blur 在子节点
-                 * GraphicsLayer 上，现在 blur 也在同一 chain 里。
+                 * ⚠️ r697 色散专项两轮实验结论（真机）：折射+色散**在 Android 上无法与 blur
+                 * 共存**——①单节点 chain：RuntimeShader 的 content 总绑节点原始输入（无论链序），
+                 * 折射/色散作用在未模糊内容上随后被 blur 抹平（r696 30dp 探针边缘零弯折）；
+                 * ②两节点嵌套（外层 shader/内层 blur）：**blur 与 shader 双双失效**，玻璃退化
+                 * 为透明片（r483 块以另一种形式复现）。结论：折射/色散在当前 Android
+                 * RenderEffect 体系下不可实现，**色散正式放弃**（玻璃=模糊+染色+细边，
+                 * r687 原状是唯一稳定的结构，模糊是核心功能不能为装饰冒险）。
                  */
                 val composeEffect = remember(blurEffect, refractionEffect) {
                     val chained = when {
                         blurEffect == null -> refractionEffect
                         refractionEffect == null -> blurEffect
-                        else -> RenderEffect.createChainEffect(refractionEffect, blurEffect)
+                        else -> RenderEffect.createChainEffect(blurEffect, refractionEffect)
                     }
                     runCatching { chained?.asComposeRenderEffect() }.getOrNull()
                 }

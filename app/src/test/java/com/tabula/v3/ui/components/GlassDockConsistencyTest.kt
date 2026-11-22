@@ -78,9 +78,9 @@ class GlassDockConsistencyTest {
     @Test
     fun `blur and refraction share the draw node so the backdrop is really blurred`() {
         val s = surface()
-        // r685 链序修正：chain(outer=refraction, inner=blur) = 先模糊后折射+色散（Kyant0 官方序）。
-        assertTrue("模糊与折射必须串成一条 renderEffect 链（r487 修复；r685 链序=折射外层）",
-            s.contains("RenderEffect.createChainEffect(refractionEffect, blurEffect)"))
+        // r697 定稿：chain(outer=blur, inner=refraction)——模糊是核心功能（折射/色散放弃）。
+        assertTrue("模糊与折射必须串成一条 renderEffect 链（r487 修复；r697 定稿=blur 外层）",
+            s.contains("RenderEffect.createChainEffect(blurEffect, refractionEffect)"))
         val g = s.indexOf(".graphicsLayer { renderEffect = composeEffect }")
         val d = s.indexOf(".drawWithContent {", g)
         assertTrue("graphicsLayer 必须与 drawLayer 所在的 drawWithContent 同一节点",
