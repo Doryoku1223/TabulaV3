@@ -505,19 +505,25 @@ fun NasDeckScreen(
                 // NAS 那张给远端 URL（走 Range 拉取），同一条横向翻页手势里两种都能翻。
                 remoteItems = items.map { item ->
                     when (item) {
-                        is DeckItem.Local -> RemoteViewerEntry(
-                            key = item.key,
-                            displayName = item.displayName,
-                            url = "",
-                            facts = FileFacts(
-                                name = item.displayName,
-                                sizeBytes = item.image.size,
-                                modifiedMillis = item.timeMillis,
-                                folder = item.image.bucketDisplayName,
-                                path = item.image.uri.toString()
-                            ),
-                            localUri = item.image.uri
-                        )
+                        is DeckItem.Local -> {
+                            // r726（用户报障「路径不是手机上的地址」）：Local 分支原来拿
+                            // content:// URI 冒充路径——r667 在 Nas 分支修过同样的错，
+                            // r725 引入 Local 分支时没带到。改用 MediaStore relativePath。
+                            val phoneRel = item.image.relativePath.trimEnd('/')
+                            RemoteViewerEntry(
+                                key = item.key,
+                                displayName = item.displayName,
+                                url = "",
+                                facts = FileFacts(
+                                    name = item.displayName,
+                                    sizeBytes = item.image.size,
+                                    modifiedMillis = item.timeMillis,
+                                    folder = item.image.bucketDisplayName,
+                                    path = if (phoneRel.isNotEmpty()) "$phoneRel/${item.displayName}" else null
+                                ),
+                                localUri = item.image.uri
+                            )
+                        }
                         is DeckItem.Nas -> {
                             val media = item.media
                             val path = media.primaryNasPath
