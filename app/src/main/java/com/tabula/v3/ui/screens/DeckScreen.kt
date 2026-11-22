@@ -2132,6 +2132,10 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                 } else {
                     local.selectedCleanupAlbumIds + album.id
                 }
+                // r707（用户拍板三向联动）：勾图集 = 顶掉 NAS 勾选（双向互斥的另一向）。
+                if (local.selectedCleanupAlbumIds.isNotEmpty()) {
+                    local.selectedNasKinds = emptySet()
+                }
             },
             onSwitchToGlobal = {
                 // 保存断点（如果当前正在清理图集或月份）
@@ -2217,7 +2221,10 @@ private fun DeckScreenContent(p: DeckScreenParams) {
             // 面板拿未筛的原始列表自己算显示用的张数；实际进牌堆的池子在 cleanupPool 那一处筛。
             // 两边共用 CleanupScopeFilter，所以"面板说多少"与"进去多少张"必然一致。
             scope = cleanupScope,
-            onScopeChange = { cleanupScope = it }
+            onScopeChange = { cleanupScope = it },
+            // r707（用户拍板三向联动）：图集/时间段的交互顶掉 NAS 勾选（NAS 段自己的时间行
+            // 不在此列——Page 侧按当前段 gate，见 AlbumCleanupScopePage 调用点）。
+            onClearNasKinds = { local.selectedNasKinds = emptySet() },
         )
         }
     }

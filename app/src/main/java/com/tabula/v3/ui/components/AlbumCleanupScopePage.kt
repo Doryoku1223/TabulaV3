@@ -496,6 +496,8 @@ fun AlbumCleanupScopePage(
     // 整理范围（时间 / 类型）。相册段由下面的列表本身承担，不重复放。
     scope: CleanupScope = CleanupScope(),
     onScopeChange: (CleanupScope) -> Unit = {},
+    /** r707（用户拍板三向联动）：图集/时间段的交互顶掉 NAS 勾选。NAS 段内部不调它。 */
+    onClearNasKinds: () -> Unit = {},
     /** 时钟从外面传进来，"今天/往年今日"才能被单测和预览稳定地复现。 */
     nowMillis: Long = System.currentTimeMillis(),
     /** 深扫缓存：实况/屏幕录制两项只能靠它，没扫过时接口返回 null（= 不知道）。 */
@@ -703,7 +705,11 @@ fun AlbumCleanupScopePage(
             if (cleanupMode != CleanupMode.GLOBAL) {
                 CleanupScopeSection(
                     scope = scope,
-                    onScopeChange = onScopeChange,
+                    // r707：图集/时间段的范围调整 = 顶掉 NAS 勾选；NAS 段自己的时间行不清。
+                    onScopeChange = { next ->
+                        if (cleanupMode != CleanupMode.NAS) onClearNasKinds()
+                        onScopeChange(next)
+                    },
                     accentColor = accentColor,
                     textColor = textColor,
                     secondaryTextColor = secondaryTextColor,
@@ -724,6 +730,7 @@ fun AlbumCleanupScopePage(
                     // 时间 Tab 的下钻就是选时间：点任一时间预设要清掉已选的段（含 prefs），
                     // 否则「段 + 预设」两套并存。别的 Tab 只改预设本身。
                     onPickTimePreset = { preset ->
+                        if (cleanupMode != CleanupMode.NAS) onClearNasKinds()
                         if (cleanupMode != CleanupMode.MONTH) {
                             HapticFeedback.lightTap(context)
                             onScopeChange(scope.copy(time = preset))
@@ -880,6 +887,8 @@ fun AlbumCleanupScopePage(
                                     textColor = textColor,
                                     secondaryTextColor = secondaryTextColor,
                                     onPeriodsChange = { next ->
+                                        // r707：选月 = 顶掉 NAS 勾选（MONTH 段专属交互）。
+                                        if (cleanupMode != CleanupMode.NAS) onClearNasKinds()
                                         calendarPrefs.cleanupPeriodsRaw =
                                             if (next.isEmpty()) null else TimePeriod.serialize(next)
                                         onScopeChange(
