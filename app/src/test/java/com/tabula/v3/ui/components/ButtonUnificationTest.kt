@@ -39,17 +39,18 @@ class ButtonUnificationTest {
             "OutlinedButton" to 1,   // SecondaryActionButton：自定义描边色 + NasActionStyleTest 覆盖
             "TextButton" to 3        // TextAction ×2 + 熔断详情里的行内动作
         ),
-        // —— 裸 TextButton（27，多为行内轻动作链接）——
-        "CollectionPages.kt" to mapOf("TextButton" to 2),
-        "CollectionScreen.kt" to mapOf("TextButton" to 1),
+        // —— 裸 TextButton 豁免类（r691 盘点）：行内文字动作 / 选择态顶栏 / 撤销条 / AlertDialog 槽位——
+        // 这些是紧凑形态（44dp LqButton 会破坏布局），语义上属「文字链接」而非三档按钮。
+        "CollectionPages.kt" to mapOf("TextButton" to 2),          // 错误条行内 重试/取消
+        "CollectionScreen.kt" to mapOf("TextButton" to 1),        // 选择态顶栏 全选/取消全选
         "NasDuplicateGroupsScreen.kt" to mapOf("TextButton" to 0),  // r668：三枚组级动作改走 LqButton（Secondary + 语义文字色）
-        "QuarantineScreen.kt" to mapOf("TextButton" to 2),
-        "SwipeableViewerOverlay.kt" to mapOf("TextButton" to 3),
-        "ViewerOverlay.kt" to mapOf("TextButton" to 1),
-        "AlbumViewScreen.kt" to mapOf("TextButton" to 1),
-        "DeckGalleryGrid.kt" to mapOf("TextButton" to 4),
-        "DuplicateListScreen.kt" to mapOf("TextButton" to 2),
-        "OtherAlbumsScreen.kt" to mapOf("TextButton" to 1)
+        "QuarantineScreen.kt" to mapOf("TextButton" to 2),        // 撤销条内 撤销
+        "SwipeableViewerOverlay.kt" to mapOf("TextButton" to 3),  // 信息面板头部 关闭/重试
+        "ViewerOverlay.kt" to mapOf("TextButton" to 1),           // 信息面板 关闭
+        "AlbumViewScreen.kt" to mapOf("TextButton" to 1),         // 选择态顶栏 全选/取消全选
+        "DeckGalleryGrid.kt" to mapOf("TextButton" to 2),         // r691：弹层按钮对迁 LqButton；剩选择态顶栏 全选+操作
+        "DuplicateListScreen.kt" to mapOf("TextButton" to 2),     // AlertDialog 槽位 重置/取消
+        "OtherAlbumsScreen.kt" to mapOf("TextButton" to 1),       // 「取出」行内动作（pin 图标+文字）
     )
 
     private val buttonRegex = Regex("""\b(Button|OutlinedButton|TextButton|ElevatedButton|FilledTonalButton)\s*\(""")

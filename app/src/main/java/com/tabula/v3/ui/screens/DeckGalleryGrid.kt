@@ -530,25 +530,21 @@ internal fun AlbumBulkActionSheet(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                TextButton(onClick = onDismiss, modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "取消",
-                        color = LqColor.secondaryText(),
-                        fontSize = LqFont.Callout
-                    )
-                }
-                TextButton(
+                // r691（弹层按钮对收编）：取消 = Secondary / 确定 = Primary（enabled 随构件 45%），
+                // 与 LqConfirmDialog 同款形态。
+                com.tabula.v3.ui.components.LqButton(
+                    text = "取消",
+                    onClick = onDismiss,
+                    tone = com.tabula.v3.ui.components.LqButtonTone.Secondary,
+                    modifier = Modifier.weight(1f)
+                )
+                com.tabula.v3.ui.components.LqButton(
+                    text = "确定",
                     onClick = { onApply(checkExclude, checkHide, checkUnpin) },
                     enabled = checkExclude || checkHide || checkUnpin,
+                    tone = com.tabula.v3.ui.components.LqButtonTone.Primary,
                     modifier = Modifier.weight(1f)
-                ) {
-                    Text(
-                        text = "确定",
-                        color = if (checkExclude || checkHide || checkUnpin) LqColor.AccentBlue else LqColor.secondaryText(),
-                        fontSize = LqFont.Callout,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
+                )
             }
         }
     }
