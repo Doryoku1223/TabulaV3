@@ -2158,6 +2158,19 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                     p.albumCleanupEngine.saveCheckpoint(local.currentCleanupBatch!!.groupIds, local.currentIndex)
                 }
                 
+                // r712（用户报障「全局还是出 NAS 相册」）：全局段的入口漏了退 NAS——
+                // r703 只补了 startNewBatch/startAlbumCleanup 两处，这条「点全局直接开始」
+                // 的链路不经过它们：NAS 段勾选残留时 isNasCleanupMode 仍为 true，
+                // AnimatedContent 第一判 "nas" ⇒ 屏幕还是 NAS 牌堆。补齐同款退出+清勾选。
+                if (local.isNasCleanupMode) {
+                    local.isNasCleanupMode = false
+                    local.nasDeckItems = emptyList()
+                    local.nasDeckQueue = emptyList()
+                    local.nasBatchDone = false
+                    local.nasViewerOpen = false
+                }
+                local.selectedNasKinds = emptySet()
+                
                 // 切换回全局整理模式
                 latestAlbumCleanupModeChange(false)
                 latestSelectedCleanupAlbumChange(null)
