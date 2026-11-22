@@ -1,8 +1,10 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r700 快照 · 2026-11-22 · **已出货 531，真机已装（0.56.83）**）
+## 🚨 换手第一屏（r701 快照 · 2026-11-22 · **已出货 532，真机已装（0.56.84）**）
 
-- **代码 HEAD = r700（`git log -1` 自取）**。版本 **531 / 0.56.83-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**真机已装 531（mdns 通道）**——无线调试端口变了时：`adb mdns services` 找新端口 → `adb connect 192.168.6.189:<新端口>` 直连。
+- **代码 HEAD = r701（`git log -1` 自取）**。版本 **532 / 0.56.84-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**真机已装 532（mdns 通道）**——无线调试端口变了时：`adb mdns services` 找新端口 → `adb connect 192.168.6.189:<新端口>` 直连。
+- **r701（用户反馈四项）**：①**范围语义反转**——图集/时间只对手机相册生效（r698 bucketName 接线撤回，r690④ 拍板反转；此前的「牌堆数量不对/组数不对/没有完成页」均为过滤误伤的下游症状，撤回即修复）；②推荐模式页标题+副标题固定、六张卡单独滚动；③NAS 撤销胶囊贴底覆盖「XX 张待整理」（手机牌堆同款）。GATE **1341/0/8** 全绿。
+- **r700（用户五 bug 修复）**
 - **r700（用户五 bug 修复）**：①引导页推荐模式加滚动（6 卡超屏）；②NAS 撤销改共享 UndoSnackbar 覆盖式（根容器 Column→Box；detekt ModifierOnce 修复）；③NAS「再来一组」队列耗尽时可重开（startNasCleanup 抽可重入 lambda，入口与完成页共用）；④空白页待复现（状态机有 scope_empty 兜底）；⑤场景识别清空已在（复验）。GATE **1341/0/8** 全绿。
 - **r698（两轴代码审查落地）**
 - **r698（两轴代码审查落地）**：Standards 轴 0 硬违规+5 判断项、Spec 轴 1 真缺陷（**r690④图集过滤入口从未接线**——filterByBucket 数据层在但 bucketName 无生产写入，过滤不可达）。修复：①**bucketName 接线**（DeckScreen onStartNasCleanup 把图集 tab 勾选的图集名注入 scope——图集勾选同时作用于手机/NAS 两侧）；②「再来一组」loading 动态文案恢复；③「查看标记」Icon 显式 tint 移除（r682 自动随字色生效）；④回执判据抽 receiptKind 谓词+撤销回执 3s；⑤HANDOFF 文首重复段清理（Standards④）。**保留判断项**：进度回调硬转型/片段条 AnnotatedString 内联（Comments 在案，收益低于风险）。GATE **1341/0/8** 全绿。
