@@ -868,7 +868,16 @@ private fun DeckScreenContent(p: DeckScreenParams) {
     // 开始新一组
     fun startNewBatch() {
         if (local.isLoadingNextBatch) return  // 防止重复点击
-        
+
+        // r703：同 startAlbumCleanup —— NAS 模式残留会让手机「再来一组」的新批次上不了屏。
+        if (local.isNasCleanupMode) {
+            local.isNasCleanupMode = false
+            local.nasDeckItems = emptyList()
+            local.nasDeckQueue = emptyList()
+            local.nasBatchDone = false
+            local.nasViewerOpen = false
+        }
+
         scope.launch {
             local.isLoadingNextBatch = true
             try {
@@ -1513,6 +1522,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                             albumCleanupRemainingGroups = local.albumCleanupRemainingGroups,
                             albumCleanupTotalImages = local.albumCleanupTotalImages,
                             albumCleanupRemainingImages = local.albumCleanupRemainingImages,
+                            batchSize = p.batchSize,
                             albumCleanupDisplayMode = albumCleanupDisplayMode,
                             onAlbumCleanupDisplayModeToggle = {
                                 // 切换显示模式并持久化保存
@@ -1963,7 +1973,19 @@ private fun DeckScreenContent(p: DeckScreenParams) {
     // 抽取图集清理启动逻辑为共用函数
     fun startAlbumCleanup(album: Album, forceReset: Boolean = false, imagesOverride: List<ImageFile>? = null) {
         val engine = p.albumCleanupEngine ?: return  // 确保 engine 非空
-        
+
+        // r703（用户报障「选图集/时间整理，出来的还是 NAS 相册内容」）：NAS 牌堆顶栏的
+        // 「选择图集」打开整理范围页时并不退出 NAS 模式；从这里开始手机整理后，
+        // AnimatedContent 第一判 isNasCleanupMode 优先级最高，屏幕仍显示 NAS 牌堆 ——
+        // 手机批次写进了状态却永远上不了屏。开始手机整理前必须先退 NAS 模式。
+        if (local.isNasCleanupMode) {
+            local.isNasCleanupMode = false
+            local.nasDeckItems = emptyList()
+            local.nasDeckQueue = emptyList()
+            local.nasBatchDone = false
+            local.nasViewerOpen = false
+        }
+
         // 取消之前的分析任务（避免快速切换时状态混乱）
         local.currentAnalysisJob?.cancel()
 
@@ -2196,6 +2218,11 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                             else "范围 $labels 等 ${cleanupScope.periods.size} 段",
                             imageCount = cleanupPool.size
                         )
+                        // r703（真机实证：时间整理开始后顶栏还挂着上一个图集的名称与组数）：
+                        // 多图集路径（startCleanupForPicked）会同步 selectedCleanupAlbum，
+                        // 这里漏了 —— 顶栏名称取 selectedCleanupAlbum、组数取引擎的 merged，
+                        // 两个目标各显示一半。补齐同款同步。
+                        latestSelectedCleanupAlbumChange(merged)
                         startAlbumCleanup(merged, forceReset = false, imagesOverride = cleanupPool)
                     }
                 }
@@ -2301,6 +2328,7 @@ private fun DeckContent(
                 albumCleanupRemainingGroups = cleanupArgs.albumCleanupRemainingGroups,
                 albumCleanupTotalImages = cleanupArgs.albumCleanupTotalImages,
                 albumCleanupRemainingImages = cleanupArgs.albumCleanupRemainingImages,
+                batchSize = cleanupArgs.batchSize,
                 albumCleanupDisplayMode = cleanupArgs.albumCleanupDisplayMode,
                 onAlbumCleanupDisplayModeToggle = cleanupArgs.onAlbumCleanupDisplayModeToggle,
                 onAlbumCleanupClick = cleanupArgs.onAlbumCleanupClick,

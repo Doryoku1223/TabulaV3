@@ -85,6 +85,8 @@ private class TopBarCleanupParams(
     val albumCleanupRemainingGroups: Int = 0,
     val albumCleanupTotalImages: Int = 0,
     val albumCleanupRemainingImages: Int = 0,
+    /** r703（用户拍板批次组）：「共/剩余 X 组」按批次大小换算。 */
+    val batchSize: Int = 15,
     val albumCleanupDisplayMode: AlbumCleanupDisplayMode = AlbumCleanupDisplayMode.GROUPS,
     val onAlbumCleanupDisplayModeToggle: (() -> Unit)? = null,
     val onAlbumCleanupClick: (() -> Unit)? = null,
@@ -116,6 +118,7 @@ fun TopBar(
     albumCleanupRemainingGroups: Int = 0,
     albumCleanupTotalImages: Int = 0,
     albumCleanupRemainingImages: Int = 0,
+    batchSize: Int = 15,
     albumCleanupDisplayMode: AlbumCleanupDisplayMode = AlbumCleanupDisplayMode.GROUPS,
     onAlbumCleanupDisplayModeToggle: (() -> Unit)? = null,
     onAlbumCleanupClick: (() -> Unit)? = null,
@@ -140,6 +143,7 @@ fun TopBar(
             albumCleanupRemainingGroups = albumCleanupRemainingGroups,
             albumCleanupTotalImages = albumCleanupTotalImages,
             albumCleanupRemainingImages = albumCleanupRemainingImages,
+            batchSize = batchSize,
             albumCleanupDisplayMode = albumCleanupDisplayMode,
             onAlbumCleanupDisplayModeToggle = onAlbumCleanupDisplayModeToggle,
             onAlbumCleanupClick = onAlbumCleanupClick,
@@ -209,8 +213,16 @@ private fun TopBarContent(
                 // 根据显示模式显示组数或照片数
                 // 照片模式下，剩余数需要减去当前批次已滑过的数量，实现实时更新
                 val displayRemainingImages = (cleanup.albumCleanupRemainingImages - currentIndex).coerceAtLeast(0)
+                // r703（用户拍板「改成批次组」）：「组」不再显示相似分析组——相似组在大图集下
+                // ≈ 张数（每张孤立照片单独成组，Screenshots 5602 张显示 5397 组），对用户
+                // 毫无参考价值且与「每组 15 张」的直觉对不上。改按批次大小换算：
+                // 共 = ceil(总张数/每组张数)、剩余 = ceil(实时剩余张数/每组张数)。
+                // 引擎与持久化的相似组数据不动（SIMILAR 推荐模式的组推进语义仍在），只改显示口径。
+                val batchGroupSize = cleanup.batchSize.coerceAtLeast(1)
+                val totalBatchGroups = (cleanup.albumCleanupTotalImages + batchGroupSize - 1) / batchGroupSize
+                val remainingBatchGroups = (displayRemainingImages + batchGroupSize - 1) / batchGroupSize
                 val statsText = when (cleanup.albumCleanupDisplayMode) {
-                    AlbumCleanupDisplayMode.GROUPS -> "共 ${cleanup.albumCleanupTotalGroups} 组 · 剩余 ${cleanup.albumCleanupRemainingGroups} 组"
+                    AlbumCleanupDisplayMode.GROUPS -> "共 $totalBatchGroups 组 · 剩余 $remainingBatchGroups 组"
                     AlbumCleanupDisplayMode.PHOTOS -> "共 ${cleanup.albumCleanupTotalImages} 张 · 剩余 $displayRemainingImages 张"
                 }
                 Text(

@@ -414,10 +414,14 @@ fun NasDeckScreen(
             }
         },
         onDismiss = { message = null },
-        // r700 续（用户：撤销胶囊要盖住「XX 张待整理」，与手机牌堆一致）——
-        // 去掉底部让位 padding，贴底覆盖（手机牌堆同款纯 BottomCenter）。
+        // r703（用户实锤：撤销条「跑到卡片/图库胶囊下面去了」）：r700 写的纯 BottomCenter
+        // 是抄错参照——手机牌堆同款其实是 bottom=74dp（r511 真机定稿：完整盖住「X 张待整理」、
+        // 阴影不压胶囊顶）。本页根 Box 与手机牌堆同构（无 navigationBarsPadding，计数条由
+        // 主 Column 的 navigationBarsPadding+92dp 让位抬到更高处），74dp 同样成立：
+        // 条体 74~150dp 覆盖计数（≈116~129dp），条底 74dp 仍高于胶囊顶（≈72dp）。
         modifier = Modifier
             .align(Alignment.BottomCenter)
+            .padding(bottom = 74.dp)
     )
 
     // r665：隔离区上滑的二次确认（唯一入口 LqConfirmDialog）。

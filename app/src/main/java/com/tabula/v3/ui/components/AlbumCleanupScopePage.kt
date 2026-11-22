@@ -491,6 +491,8 @@ fun AlbumCleanupScopePage(
     // r222 第 2 轮：月份 Tab 改三级下钻，旧「月份列表多选」参数族退役；
     // 选择落在 scope.periods（多段并集），开始整理走 onStartPeriodsCleanup（虚拟图集通路）。
     onStartPeriodsCleanup: (() -> Unit)? = null,
+    // r703（用户拍板批次组）：图集行「共 X 组」按批次大小换算（与顶栏同口径）。
+    batchSize: Int = 15,
     // 整理范围（时间 / 类型）。相册段由下面的列表本身承担，不重复放。
     scope: CleanupScope = CleanupScope(),
     onScopeChange: (CleanupScope) -> Unit = {},
@@ -795,6 +797,7 @@ fun AlbumCleanupScopePage(
                                     album = album,
                                     displayCount = countOf(album),
                                     displaySizeBytes = sizeOf(album),
+                                    batchSize = batchSize,
                                     info = info,
                                     isSelected = isSelected,
                                     isAnalyzing = isAnalyzing,
@@ -1057,6 +1060,8 @@ private fun AlbumCleanupItem(
     /** r561：范围下该图集占用字节；>0 时张数后追加「约 X MB/GB」，0 退回只显示张数。
      *  排在回调前（trailing lambda 教训：新加参不插在尾随 lambda 之后）。 */
     displaySizeBytes: Long = 0L,
+    /** r703（用户拍板批次组）：行上「共 X 组」= ceil(范围下张数/每组张数)。 */
+    batchSize: Int = 15,
     /** r591（用户报障「已完成的相册怎么重置」）：已完成行右侧「重置」入口。null = 只显示绿勾。 */
     onReset: (() -> Unit)? = null,
     onClick: () -> Unit
@@ -1085,7 +1090,9 @@ private fun AlbumCleanupItem(
         info?.isCompleted == true -> "已完成"
         info?.totalGroups ?: -1 < 0 -> "点击开始分析"
         info?.totalGroups == 0 -> null  // 无相似照片时不显示文字
-        else -> "共 ${info?.totalGroups} 组 · 剩余 ${info?.remainingGroups} 组"
+        // r703（用户拍板批次组）：行上「共 X 组」与顶栏同口径 = ceil(范围下张数/每组张数)。
+        // 「剩余」不再显示——相似组口径的剩余在大图集下 ≈ 全量，误导（推进看顶栏实时数）。
+        else -> "共 ${(displayCount + batchSize.coerceAtLeast(1) - 1) / batchSize.coerceAtLeast(1)} 组"
     }
     
     Row(

@@ -1,8 +1,9 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r702 快照 · 2026-11-22 · **已出货 533，真机已装（0.56.85）**）
+## 🚨 换手第一屏（r703 快照 · 2026-11-22 · **已出货 534，真机已装（0.56.86）**）
 
-- **代码 HEAD = r702（`git log -1` 自取）**。版本 **533 / 0.56.85-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**真机已装 533**。包=`两清-r702-牌堆开新局-0.56.85.apk`（根目录；dex 红线 PASS，DeckScreenKt=158）。GATE **1341/0/8**（206 XML）+ detekt 0 + lint 0 errors（41W）全绿。真机连接：无线调试端口变了时 `adb mdns services` 找新端口 → `adb connect 192.168.6.189:<新端口>` 直连。
+- **代码 HEAD = r703（`git log -1` 自取）**。版本 **534 / 0.56.86-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**真机已装 534**。包=`两清-r703-批次组与NAS影子修复-0.56.86.apk`（dex 红线 PASS，DeckScreenKt=158）。GATE **1341/0/8**（206 XML）+ detekt 0 + lint 0 errors（41W）全绿。真机连接：无线调试端口变了时 `adb mdns services` 找新端口 → `adb connect 192.168.6.189:<新端口>` 直连。
+- **r703（用户四报）**：①**问题 1 根因（NAS 内容影子）**——NAS 牌堆顶栏「选择图集」打开整理范围页时**不退 NAS 模式**，用户选图集/时间点开始后手机批次写入了状态，但 AnimatedContent 第一判 `isNasCleanupMode` 优先级最高 ⇒ 屏幕永远显示 NAS 牌堆（「图集、时间整理出来的都是 NAS 相册内容」+重启才好）。修：startAlbumCleanup/startNewBatch 开头退 NAS 模式（清 nasDeck 状态）。**真机实测定案：图集整理第一批=手机照片、时间整理（勾 2026 年 1 月）=手机照片（2026-01-05·Camera·成都市）——牌堆内容从未混 NAS，是屏幕没切过去**。②**顶栏名称/组数错位**——时间段整理开始后 `latestSelectedCleanupAlbumChange(merged)` 漏调（多图集路径 2082 有），顶栏名称=上一个图集（Screenshots）、组数=新范围引擎值（292），两目标各一半；真机现场实锤。补齐同款同步。③**「共 X 组」改批次组（用户拍板）**——顶栏+图集行 `ceil(张数/每组张数)`；相似组口径（每张孤立照片单独成组，Screenshots 5602 张→5397 组，组数≈张数无参考价值）只留在引擎（SIMILAR 推荐模式组推进），显示层不再用。SIMILAR 模式下顶栏批次数与实际组推进有偏差（诚实边界，默认 RANDOM_WALK 不受影响）。④**NAS 撤销条位置**——r700 写的纯 BottomCenter 抄错参照（手机牌堆同款实为 r511 定稿 bottom=74dp），补齐：盖住「XX 张待整理」、阴影不压胶囊。
 - **r702（bug 2 重访：手机牌堆「再来一组」点不动）**：用户第三次报此问题——r700 只修了 NAS 侧**队列耗尽**，手机侧真根因是 **seen 名单抽干**：池子里全部照片都已被看过（左滑/翻张都记 seen）⇒ 推荐引擎返回空批 ⇒ 停在完成页，按钮点了没反应。修（两侧统一机制）：**推荐为空但池子非空 ⇒ 自动开新的一局**——clearSeenKeys 后重取一批（设置页「重置已看过的照片」同款动作=clearSeenKeys+refresh，**不动** sweep cursor；由按钮自动触发）。①手机侧 startNewBatch（DeckScreen）；②NAS 侧 startNasCleanup（seen 过滤后为空但黑卡名单非空 ⇒ 清 seen 重算）。
 - **r701（用户反馈四项）**：①**范围语义反转**——图集/时间只对手机相册生效（r698 bucketName 接线撤回，r690④ 拍板反转；此前的「牌堆数量不对/组数不对/没有完成页」均为过滤误伤的下游症状，撤回即修复）；②推荐模式页标题+副标题固定、六张卡单独滚动；③NAS 撤销胶囊贴底覆盖「XX 张待整理」（手机牌堆同款）。GATE **1341/0/8** 全绿。
 - **r700（用户五 bug 修复）**：①引导页推荐模式加滚动（6 卡超屏）；②NAS 撤销改共享 UndoSnackbar 覆盖式（根容器 Column→Box；detekt ModifierOnce 修复）；③NAS「再来一组」队列耗尽时可重开（startNasCleanup 抽可重入 lambda，入口与完成页共用）；④空白页待复现（状态机有 scope_empty 兜底）；⑤场景识别清空已在（复验）。GATE **1341/0/8** 全绿。

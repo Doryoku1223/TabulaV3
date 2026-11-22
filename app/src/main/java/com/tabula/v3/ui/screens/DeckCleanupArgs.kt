@@ -14,6 +14,8 @@ data class DeckCleanupArgs(
     val albumCleanupRemainingGroups: Int = 0,
     val albumCleanupTotalImages: Int = 0,
     val albumCleanupRemainingImages: Int = 0,
+    /** r703（用户拍板批次组）：顶栏「共/剩余 X 组」按批次大小换算。 */
+    val batchSize: Int = 15,
     val albumCleanupDisplayMode: AlbumCleanupDisplayMode = AlbumCleanupDisplayMode.GROUPS,
     val onAlbumCleanupDisplayModeToggle: (() -> Unit)? = null,
     val onAlbumCleanupClick: (() -> Unit)? = null,
