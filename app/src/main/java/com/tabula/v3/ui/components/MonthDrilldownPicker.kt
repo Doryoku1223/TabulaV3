@@ -130,7 +130,6 @@ internal object MonthDrillAgg {
 @Composable
 fun MonthDrilldownPicker(
     images: List<ImageFile>,
-    nowMillis: Long,
     periods: List<TimePeriod>,
     isDarkTheme: Boolean,
     accentColor: Color,
@@ -148,24 +147,12 @@ fun MonthDrilldownPicker(
     val agg by produceState(initialValue = emptyMap<Int, YearAgg>(), key1 = images) {
         value = withContext(Dispatchers.Default) { MonthDrillAgg.build(images) }
     }
-    val nowCal = remember(nowMillis) { Calendar.getInstance().apply { timeInMillis = nowMillis } }
-    val currentYear = nowCal.get(Calendar.YEAR)
-    val years0 = remember(images) { MonthDrillAgg.build(images).keys }  // r709：展开态兜底用
 
-    // 展开状态：优先恢复到已选段的年/月（持久化重开后的体验），否则最新有照片的年。
-    var expandedYear by remember {
-        mutableStateOf<Int?>(
-            periods.minByOrNull { it.year * 12 + it.month }?.year
-                ?: currentYear.takeIf { y -> y in years0 }  // r709：空年不展开
-                ?: years0.maxOrNull()
-        )
-    }
-    var expandedMonth by remember {
-        mutableStateOf<Int?>(
-            periods.minByOrNull { it.year * 12 + it.month }
-                ?.takeIf { it.year == expandedYear }?.month
-        )
-    }
+    // r710（用户拍板「不用自动展开」）：进入时间页默认**全部收起**——以前最新有照片的
+    // 年份（或已选段所在年）自动展开月份网格，用户要点很多下才能收掉。现在点哪年开哪年，
+    // 已选段在年条/月条上有选中标记，收起不影响识别。
+    var expandedYear by remember { mutableStateOf<Int?>(null) }
+    var expandedMonth by remember { mutableStateOf<Int?>(null) }
 
     fun toggleWholeMonth(y: Int, m: Int) {
         val hasAny = periods.any { it.year == y && it.month == m }

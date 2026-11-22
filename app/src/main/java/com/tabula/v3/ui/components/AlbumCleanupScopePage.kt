@@ -898,7 +898,6 @@ fun AlbumCleanupScopePage(
                                 }
                                 MonthDrilldownPicker(
                                     images = pickerImages,
-                                    nowMillis = nowMillis,
                                     periods = scope.periods,
                                     isDarkTheme = isDarkTheme,
                                     accentColor = accentColor,
