@@ -1,5 +1,6 @@
 package com.tabula.v3.ui.screens
 
+import com.tabula.v3.ui.components.JustifiedNoteText
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
@@ -106,25 +107,25 @@ fun DisclaimerScreen(
         Column(
             modifier = Modifier.fillMaxSize()
         ) {
-            // 可滚动的主内容
+            // r713（用户拍板）：logo/标题/备注**固定不动**（移出滚动区），滚动只动卡片；
+            // logo 缩小 120→72dp。头部与卡片同边距（40dp）保持视觉对齐。
             Column(
                 modifier = Modifier
-                    .weight(1f)
-                    .verticalScroll(scrollState)
+                    .fillMaxWidth()
                     .padding(horizontal = 40.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Spacer(modifier = Modifier.height(48.dp))
+                Spacer(modifier = Modifier.height(24.dp))
 
                 // 应用标记
                 Image(
                     painter = painterResource(id = R.drawable.logo),
                     contentDescription = "两清",
-                    modifier = Modifier.size(120.dp),
+                    modifier = Modifier.size(72.dp),
                     contentScale = ContentScale.Fit
                 )
 
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
                 // 标题 - iOS 风格大标题
                 Text(
@@ -145,8 +146,17 @@ fun DisclaimerScreen(
                     lineHeight = 20.sp
                 )
 
-                Spacer(modifier = Modifier.height(32.dp))
+                Spacer(modifier = Modifier.height(20.dp))
+            }
 
+            // 可滚动的主内容（只滚卡片）
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(scrollState)
+                    .padding(horizontal = 40.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
                 // ========== 第一条 ==========
                 DisclaimerCard(
                     number = "1",
@@ -294,22 +304,26 @@ private fun DisclaimerCard(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // 正文
-        Text(
+        // 正文（r713：两端对齐）
+        JustifiedNoteText(
             text = content,
-            fontSize = LqFont.Body,
             color = iOS18TextSecondary,
-            lineHeight = 22.sp
+            style = androidx.compose.ui.text.TextStyle(
+                fontSize = LqFont.Body,
+                lineHeight = 22.sp
+            )
         )
 
-        // 补充说明
+        // 补充说明（r713：两端对齐）
         if (footer != null) {
             Spacer(modifier = Modifier.height(8.dp))
-            Text(
+            JustifiedNoteText(
                 text = footer,
-                fontSize = LqFont.Caption,
                 color = iOS18Blue.copy(alpha = 0.8f),
-                lineHeight = 18.sp
+                style = androidx.compose.ui.text.TextStyle(
+                    fontSize = LqFont.Caption,
+                    lineHeight = 18.sp
+                )
             )
         }
     }

@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.sp
 import com.tabula.v3.BuildConfig
 import com.tabula.v3.R
 import com.tabula.v3.ui.components.LocalLiquidGlassEnabled
+import com.tabula.v3.ui.components.JustifiedNoteText
 import com.tabula.v3.ui.components.LqButton
 import com.tabula.v3.ui.components.LqButtonTone
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
@@ -383,7 +384,7 @@ fun AboutScreen(
                 Spacer(modifier = Modifier.height(24.dp))
                 
                 // 应用名称
-                Text(
+                JustifiedNoteText(
                     text = "两清",
                     style = MaterialTheme.typography.headlineLarge.copy(
                         fontWeight = FontWeight.Bold,
@@ -393,7 +394,7 @@ fun AboutScreen(
                 )
                 
                 // 版本号
-                Text(
+                JustifiedNoteText(
                     text = "版本 ${BuildConfig.VERSION_NAME}",
                     style = MaterialTheme.typography.bodyLarge,
                     color = secondaryTextColor
@@ -427,9 +428,9 @@ fun AboutScreen(
                                 "原作者：Tabula V3 开发团队\n" +
                                 "本衍生版在其基础上新增手机与 NAS 之间的删除同步，仅供个人/家庭使用，不作任何商业用途；" +
                                 "上游 LICENSE 文件随本应用一并保留。",
-                            style = lqDocBodyStyle(),
-                            color = secondaryTextColor
-                        )
+                    color = secondaryTextColor,
+                    style = lqDocBodyStyle()
+)
                     }
                 }
 
@@ -443,7 +444,7 @@ fun AboutScreen(
                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Column(modifier = Modifier.padding(20.dp)) {
-                        Text(
+                        JustifiedNoteText(
                             text = "关于联网与隐私",
                             style = lqDocHeadingStyle(),
                             color = textColor
@@ -457,9 +458,9 @@ fun AboutScreen(
                                 "删除动作默认双侧可撤销：手机进系统回收站、NAS 进 _liangqing_quarantine 隔离区。\n" +
                                 "例外：若在「显示设置」里打开「元数据里显示地点」，照片的 GPS 坐标会交给系统定位服务" +
                                 "解析成地名，多数机型下这一步会连到厂商/地图服务器。默认关闭。",
-                            style = lqDocBodyStyle(),
-                            color = secondaryTextColor
-                        )
+                            color = secondaryTextColor,
+                            style = lqDocBodyStyle()
+)
                     }
                 }
 
@@ -478,7 +479,7 @@ fun AboutScreen(
                         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                     ) {
                         Column(modifier = Modifier.padding(20.dp)) {
-                            Text(
+                            JustifiedNoteText(
                                 text = "上次异常退出",
                                 style = lqDocHeadingStyle(),
                                 color = MaterialTheme.colorScheme.error
@@ -524,9 +525,9 @@ fun AboutScreen(
                         Text(
                             text = "包含版本、机型、NAS 连接配置（不含密码）与上次异常退出的堆栈，" +
                                 "用于定位问题。复制后直接发给对方即可。",
-                            style = lqDocBodyStyle(),
-                            color = secondaryTextColor
-                        )
+                                color = secondaryTextColor,
+                                style = lqDocBodyStyle()
+)
                         Spacer(modifier = Modifier.height(12.dp))
                         LqButton(
                             text = "复制诊断信息",
@@ -575,14 +576,13 @@ fun AboutScreen(
                         
                         Text(
                             text = "两清在 Tabula V3 的卡片式整理之上，增加了手机与 NAS 之间的双向删除同步：手机上删掉的，NAS 备份同步进隔离区；NAS 上删掉的，手机同步进回收站。",
-                            style = lqDocBodyStyle(),
-                            color = secondaryTextColor,
-                            lineHeight = 22.sp
+                    color = secondaryTextColor,
+                    style = lqDocBodyStyle().copy(lineHeight = 22.sp)
                         )
                         
                         Spacer(modifier = Modifier.height(16.dp))
                         
-                        Text(
+                        JustifiedNoteText(
                             text = "✨ 设计理念",
                             style = MaterialTheme.typography.titleSmall.copy(
                                 fontWeight = FontWeight.SemiBold
@@ -592,11 +592,10 @@ fun AboutScreen(
                         
                         Spacer(modifier = Modifier.height(8.dp))
                         
-                        Text(
+                        JustifiedNoteText(
                             text = "• 简洁高效的卡片式交互\n• 优雅流畅的动画体验\n• 照片内容只留在本机与你自己的局域网\n• 无广告、无遥测、不收集行为数据",
-                            style = lqDocBodyStyle(),
                             color = secondaryTextColor,
-                            lineHeight = 24.sp
+                            style = lqDocBodyStyle().copy(lineHeight = 24.sp)
                         )
                     }
                 }
@@ -613,7 +612,7 @@ fun AboutScreen(
                     Column(
                         modifier = Modifier.padding(20.dp)
                     ) {
-                        Text(
+                        JustifiedNoteText(
                             text = "🔒 隐私保护",
                             style = lqDocHeadingStyle(),
                             color = textColor
@@ -621,11 +620,10 @@ fun AboutScreen(
 
                         Spacer(modifier = Modifier.height(12.dp))
 
-                        Text(
+                        JustifiedNoteText(
                             text = "照片与视频始终只留在您的手机和 NAS 上：本应用不上传任何影像内容，不经第三方服务器，无遥测、无广告；NAS 地址与账号密码只存本机。除同步所需的元数据外，所有处理都在本地完成。",
-                            style = lqDocBodyStyle(),
                             color = secondaryTextColor,
-                            lineHeight = 22.sp
+                            style = lqDocBodyStyle().copy(lineHeight = 22.sp)
                         )
                     }
                 }
