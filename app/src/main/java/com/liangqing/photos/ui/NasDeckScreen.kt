@@ -292,8 +292,11 @@ fun NasDeckScreen(
             }
         } else {
             // 卡片区：与本机牌堆同一个 SwipeableCardStack（手势/动画/几何/查看器全部共用）。
+            // r722（用户实锤「NAS 卡比手机牌堆小一圈」）：这层 horizontal 20dp 是 NAS 屏
+            // 多加的——手机牌堆的卡区没有水平 padding（CardStack 内部自带的 24dp 才是
+            // 统一版式），NAS 多这层让中心卡窄了 7.5%（830 vs 898px）。删掉对齐。
             Box(
-                Modifier.fillMaxWidth().weight(1f).padding(horizontal = 20.dp),
+                Modifier.fillMaxWidth().weight(1f),
                 contentAlignment = Alignment.Center
             ) {
                 SwipeableCardStack(
