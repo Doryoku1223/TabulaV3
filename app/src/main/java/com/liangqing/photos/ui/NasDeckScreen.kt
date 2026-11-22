@@ -346,7 +346,9 @@ fun NasDeckScreen(
                     // r719：自适应样式下用实测比例（图加载后回调）；固定样式恒 3:4。
                     cardAspectRatio = if (isAdaptiveCardStyle) nasCardAspectRatio else 3f / 4f,
                     isAdaptiveCardStyle = isAdaptiveCardStyle,
-                    onNasCardAspectRatio = { nasCardAspectRatio = it },
+                    onNasCardAspectRatio = {
+                        nasCardAspectRatio = it
+                    },
                     swipeStyle = SwipeStyle.SHUFFLE,
                     // 下滑 = 保留并前进（NAS 侧没有图集归类），与本页既有行为一致。
                     enableDownSwipeClassify = false,

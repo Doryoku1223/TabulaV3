@@ -632,7 +632,10 @@ private fun SwipeableCardStackContent(p: SwipeableParams) {
     // 视频单独补显示宽高：MediaStore 的宽高对部分视频是 0、且不含旋转信息，直接用会让
     // 竖拍视频拿到横屏比例，观感就是"视频永远是固定比例"。牌堆一次只显一张，逐个补元数据的代价可以接受。
     val videoDisplayAspectRatio = rememberVideoDisplayAspectRatio(currentImage, p.isAdaptiveCardStyle)
-    val actualCardAspectRatio = remember(currentItem?.key, p.isAdaptiveCardStyle, videoDisplayAspectRatio) {
+    // r720（用户报障「横版照片在 NAS 牌堆里也是竖版」）：remember key 原来不含
+    // p.cardAspectRatio——NAS 卡的实测比例（r719 回调）更新 state 后缓存不刷新，
+    // 比例永远滞后一张（横版照片显示的是上一张的竖版比例）。补上 key 即时生效。
+    val actualCardAspectRatio = remember(currentItem?.key, p.isAdaptiveCardStyle, videoDisplayAspectRatio, p.cardAspectRatio) {
         when {
             !p.isAdaptiveCardStyle || currentImage == null -> p.cardAspectRatio
             videoDisplayAspectRatio != null -> calculateCardAspectRatio(videoDisplayAspectRatio, true)
@@ -2096,7 +2099,7 @@ private fun DrawModeCardStack(p: DrawModeParams) {
     
     // 计算卡片比例（视频用旋转换算后的显示宽高，同上）
     val centerVideoAspectRatio = rememberVideoDisplayAspectRatio(centerCard, p.isAdaptiveCardStyle)
-    val actualCardAspectRatio = remember(centerCard?.id, p.isAdaptiveCardStyle, centerVideoAspectRatio) {
+    val actualCardAspectRatio = remember(centerCard?.id, p.isAdaptiveCardStyle, centerVideoAspectRatio, p.cardAspectRatio) {
         when {
             !p.isAdaptiveCardStyle || centerCard == null -> p.cardAspectRatio
             centerVideoAspectRatio != null -> calculateCardAspectRatio(centerVideoAspectRatio, true)
