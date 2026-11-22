@@ -125,10 +125,13 @@ fun NasOnlyCollectionScreen(
     // r486：熔断时页面必须**写出原因**，否则「隔离」按下去像坏了（用户报障的核心观感）。
     val blockedNotice = com.liangqing.photos.sync.NasIsolationFeedback.blockedByScan(backlog?.block)
 
-    // r486：一次隔离的回执 —— 成功才摘项，失败一律 Toast 说明原因。
+    // r486：一次隔离的回执 —— 成功才摘项，失败说明原因。
+    // r734（用户：各区域回执胶囊统一为手机牌堆撤销胶囊样式）：Toast 换 UndoSnackbar
+    //（纯回执模式 undoText=""——隔离不可在浏览器里撤销，去隔离区放回）。
+    var nasViewerReceipt by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(vm.lastActionOutcome) {
         val outcome = vm.lastActionOutcome ?: return@LaunchedEffect
-        Toast.makeText(context, outcome.message, Toast.LENGTH_LONG).show()
+        nasViewerReceipt = outcome.message
         if (outcome.keys.isNotEmpty()) viewerRemovedKeys = viewerRemovedKeys + outcome.keys
         vm.consumeActionOutcome()
     }
@@ -310,6 +313,15 @@ fun NasOnlyCollectionScreen(
                 vm = vm,
                 modifier = thumbModifier
             )
+        },
+        bottomOverlay = {
+            com.tabula.v3.ui.components.UndoSnackbar(
+                visible = nasViewerReceipt != null,
+                message = nasViewerReceipt.orEmpty(),
+                undoText = "",
+                onUndo = {},
+                onDismiss = { nasViewerReceipt = null }
+            )
         }
     )
 
@@ -401,6 +413,8 @@ fun PhoneOnlyCollectionScreen(
     val backlog = vm.currentBacklog
     // r188：查看器里上滑软删的项先从本页列表摘除（回收站过滤要到下次扫描才反映）。
     var viewerRemovedKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
+    // r734：回执胶囊的消息状态——必须在 CollectionScreen 调用**之前**声明（前向引用会让推断崩）。
+    var phoneViewerReceipt by remember { mutableStateOf<String?>(null) }
     val rawItems = backlog?.phoneOnly.orEmpty()
     // 软删的文件还在 MediaStore，下次扫描仍会扫到 —— 与相册页同一条规矩：按回收站过滤。
     // 同一身份可能有多个副本 URI，全部都在回收站里才整项隐藏；**uris 为空的项必须保留**
@@ -591,6 +605,15 @@ fun PhoneOnlyCollectionScreen(
                     }
                 }
             }
+        },
+        bottomOverlay = {
+            com.tabula.v3.ui.components.UndoSnackbar(
+                visible = phoneViewerReceipt != null,
+                message = phoneViewerReceipt.orEmpty(),
+                undoText = "",
+                onUndo = {},
+                onDismiss = { phoneViewerReceipt = null }
+            )
         }
     )
 

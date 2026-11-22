@@ -407,6 +407,10 @@ fun CollectionScreen(
     notice: (@Composable () -> Unit)? = null,
     /** r507：常驻操作条（如隔离区「N 项待删除 · 撤销/提交」）——不随「详情 ▾」折叠。 */
     pinnedNotice: (@Composable () -> Unit)? = null,
+    /** r734（用户：各区域上滑手势弹出的胶囊统一为手机牌堆撤销胶囊样式）——
+     *  底部覆盖槽（BottomCenter）：四清单的回执胶囊（UndoSnackbar）从这里浮出，
+     *  与手机/NAS 牌堆同款同位。 */
+    bottomOverlay: (@Composable () -> Unit)? = null,
     /** 下拉刷新：给真实的重载（重扫 NAS / 重查 MediaStore）。null = 这页不支持。 */
     onRefresh: (() -> Unit)? = null,
     refreshing: Boolean = false,
@@ -880,6 +884,9 @@ fun CollectionScreen(
             }
         }
     }
+
+    // r734：底部覆盖槽——回执胶囊（UndoSnackbar）浮在网格上，与手机/NAS 牌堆同款同位。
+    bottomOverlay?.invoke()
 }
 
 /**
@@ -944,6 +951,7 @@ private fun CollectionFilterDock(
         onReset = { local.filter = CollectionFilter() },
         modifier = modifier
     )
+
 }
 
 /**
@@ -994,6 +1002,7 @@ private fun CollapsibleCollectionHeader(
     if (pinnedNotice != null) {
         pinnedNotice.invoke()
     }
+
 }
 
 /**

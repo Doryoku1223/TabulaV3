@@ -127,10 +127,13 @@ fun UndoSnackbar(
                     modifier = Modifier.weight(1f, fill = false)
                 )
 
+                if (undoText.isNotEmpty()) {
                 Spacer(modifier = Modifier.width(16.dp))
 
                 // 撤销按钮：≥48dp 触控目标 + Button 语义 + 默认涟漪。
                 // 修前是一枚约 28dp 高、indication=null 的纯文字，误删后想点撤销经常点空。
+                // r733：undoText 为空 = 纯回执模式（无可撤销动作，如「可在隔离区放回」提示），
+                // 整个按钮不渲染——各区域的回执胶囊高度/样式由此统一。
                 Box(
                     modifier = Modifier
                         .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
@@ -151,6 +154,7 @@ fun UndoSnackbar(
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(vertical = 4.dp, horizontal = 8.dp)
                     )
+                }
                 }
             }
         }
