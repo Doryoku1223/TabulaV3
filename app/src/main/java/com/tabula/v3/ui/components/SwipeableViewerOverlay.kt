@@ -212,7 +212,13 @@ fun SwipeableViewerOverlay(
      * r304：上下滑提示条的文案 / 配色 / 图标。默认沿用本机页老观感（移入回收站 / 归类到图集）；
      * 远端三页传 [ViewerSwipeHints.NasQuarantine] 或 [ViewerSwipeHints.Quarantine]。
      */
-    swipeHints: ViewerSwipeHints = ViewerSwipeHints.Local
+    swipeHints: ViewerSwipeHints = ViewerSwipeHints.Local,
+    /** r733（用户拍板「手机牌堆换共用查看器」）：翻页回调——每次 pager 换页时以新页索引回调，
+     *  牌堆用它同步 currentIndex 并记 seen（ViewerOverlay 的 onPageChange 语义）。 */
+    onPageChange: ((Int) -> Unit)? = null,
+    /** r733：下滑保留回调——传了则远端/本页的下滑手势走「保留并前进」而不是归类
+     *  （手机牌堆的下滑=保留；未传保持原归类语义，图库不受影响）。 */
+    onKeepImage: ((ImageFile) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -281,6 +287,8 @@ fun SwipeableViewerOverlay(
         // 切换到新页面时，重置多指触摸状态和缩放状态
         isMultiTouchActive = false
         currentPageZoom = 1f
+        // r733：翻页回调（ViewerOverlay 的 onPageChange 语义迁移）。
+        onPageChange?.invoke(currentIndex)
     }
 
     // ===== 牌堆同款处置手势（r179 / r202）=====
@@ -634,7 +642,9 @@ fun SwipeableViewerOverlay(
                         val entry = remoteItemAt(page)
                         when {
                             image != null -> {
-                                if (isDelete) onDeleteImage?.invoke(image) else onClassifyImage?.invoke(image)
+                                if (isDelete) onDeleteImage?.invoke(image)
+                                else if (onKeepImage != null) onKeepImage?.invoke(image)
+                                else onClassifyImage?.invoke(image)
                             }
                             entry != null -> {
                                 if (isDelete) onDeleteEntry?.invoke(entry) else onClassifyEntry?.invoke(entry)

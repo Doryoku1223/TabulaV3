@@ -66,6 +66,8 @@ import com.tabula.v3.ui.components.SwipeableCardStack
 import com.tabula.v3.ui.components.GenieEffectOverlay
 import com.tabula.v3.ui.components.rememberGenieAnimationController
 import com.tabula.v3.ui.components.TopBar
+import com.tabula.v3.ui.components.SwipeableViewerOverlay
+import com.tabula.v3.ui.components.SwipeableViewerState
 import com.tabula.v3.ui.components.UndoSnackbar
 import com.tabula.v3.ui.components.ViewerOverlay
 import com.tabula.v3.ui.components.ViewerState
@@ -1713,31 +1715,34 @@ private fun DeckScreenContent(p: DeckScreenParams) {
         // 查看器覆盖层
 
         local.viewerState?.let { state ->
-            ViewerOverlay(
-                viewerState = state,
+            // r733（用户拍板「手机牌堆也用共用查看器」）：ViewerOverlay 退役，换
+            // SwipeableViewerOverlay（与图库/NAS 查看器同一组件）——手势/缩放/页码条全同款。
+            // 牌堆延迟提交删除链保持：onDeleteImage = 上滑删除 → removeFromViewer。
+            SwipeableViewerOverlay(
+                viewerState = SwipeableViewerState(
+                    images = state.batch,
+                    initialIndex = state.index,
+                    sourceRect = state.sourceRect
+                ),
                 onDismiss = { local.viewerState = null },
                 showHdr = p.displayArgs.showHdrBadges,
                 showMotionPhoto = p.displayArgs.showMotionBadges,
                 playMotionSound = p.displayArgs.playMotionSound,
                 motionSoundVolume = p.displayArgs.motionSoundVolume,
-                // 翻页时把牌堆索引同步过去，关掉大图后停在当前这张。
-                onPageChanged = { newIndex ->
+                onPageChange = { newIndex ->
                     if (newIndex in local.currentBatch.indices) {
                         if (newIndex > local.currentIndex) local.currentBatch.getOrNull(local.currentIndex)?.key?.let(p.onKeep)
                         local.currentIndex = newIndex
                     }
                 },
-                // 上滑删除 / 下滑保留：走牌堆同一套逻辑（含撤销 Snackbar 与批次完成判断）。
-                onRemoveCurrent = {
-                    val current = local.currentBatch.getOrNull(local.currentIndex)
-                    if (current != null) {
-                        local.viewerState = null
-                        removeFromViewer(current)
-                    }
+                // 上滑删除：走牌堆同一套逻辑（含撤销 Snackbar 与批次完成判断）。
+                onDeleteImage = { image ->
+                    removeFromViewer(image)
                 },
-                onKeepCurrent = {
+                // 下滑保留：记 seen 并前进（保留的卡片留在牌堆批次里，退出大图后停在当前张）。
+                onKeepImage = { image ->
+                    image.key.let(p.onKeep)
                     if (local.currentIndex < local.currentBatch.lastIndex) {
-                        local.currentBatch.getOrNull(local.currentIndex)?.key?.let(p.onKeep)
                         local.currentIndex++
                     }
                     local.viewerState = null

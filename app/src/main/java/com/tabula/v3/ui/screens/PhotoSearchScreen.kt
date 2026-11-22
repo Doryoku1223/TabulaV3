@@ -70,7 +70,8 @@ import com.tabula.v3.ui.components.FilterDock
 import com.tabula.v3.ui.components.FilterSectionSpec
 import com.tabula.v3.ui.components.liquidglass.recordBackdrop
 import com.tabula.v3.ui.components.SourceRect
-import com.tabula.v3.ui.components.ViewerOverlay
+import com.tabula.v3.ui.components.SwipeableViewerOverlay
+import com.tabula.v3.ui.components.SwipeableViewerState
 import com.tabula.v3.ui.components.ViewerState
 import com.tabula.v3.ui.theme.LqFont
 import kotlinx.coroutines.Dispatchers
@@ -374,10 +375,16 @@ fun PhotoSearchScreen(
         }
 
         viewer?.let { state ->
-            ViewerOverlay(
-                viewerState = state,
+            // r733（用户拍板共用查看器）：ViewerOverlay 退役，换 SwipeableViewerOverlay
+            //（与图库/NAS/牌堆同一组件，手势/缩放/页码条全同款）。
+            SwipeableViewerOverlay(
+                viewerState = com.tabula.v3.ui.components.SwipeableViewerState(
+                    images = state.batch,
+                    initialIndex = state.index,
+                    sourceRect = state.sourceRect
+                ),
                 onDismiss = { viewer = null },
-                onPageChanged = { index ->
+                onPageChange = { index ->
                     val next = state.batch.getOrNull(index)
                     if (next != null) viewer = state.copy(image = next, index = index)
                 }
