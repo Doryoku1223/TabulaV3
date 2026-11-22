@@ -64,7 +64,10 @@ fun NasDeckCard(
     cornerRadius: Dp = 16.dp,
     elevation: Dp = 8.dp,
     /** 卡片底部的两行元数据。 */
-    metadataLines: Pair<String?, String?> = null to null
+    metadataLines: Pair<String?, String?> = null to null,
+    /** r719（用户拍板 A1）：图/视频帧加载后回传实测宽高比——NAS 条目没有宽高列，
+     *  「自适应卡片样式」只能靠这一步实测（手机卡走 ImageFile 的宽高列）。 */
+    onAspectRatio: ((Float) -> Unit)? = null
 ) {
     // 与 NasDeckPlace 同一条：回调参数不能直接进 LaunchedEffect。
     val latestUrlFor by androidx.compose.runtime.rememberUpdatedState(urlFor)
@@ -104,6 +107,11 @@ fun NasDeckCard(
             }
         }
         loading = false
+        frame?.let { bmp ->
+            if (bmp.height > 0) {
+                onAspectRatio?.invoke(bmp.width.toFloat() / bmp.height.toFloat())
+            }
+        }
     }
 
     val shape = RoundedCornerShape(cornerRadius)

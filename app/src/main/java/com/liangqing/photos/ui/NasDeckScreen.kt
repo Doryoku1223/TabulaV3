@@ -189,6 +189,9 @@ fun NasDeckScreen(
         }
     }
     var busy by remember { mutableStateOf(false) }
+    // r719：当前 NAS 卡的实测宽高比（图加载后更新；自适应样式用，初始竖版 3:4）。
+    var nasCardAspectRatio by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(3f / 4f) }
+
     // 查看器：非 null = 打开，值为点击时的卡片位置（入场动画从缩略图放大）。
     var viewing by remember { mutableStateOf<SourceRect?>(null) }
     // r676：完成态由外层持有 —— 外层据此同时收起底部「卡片/图库」胶囊（与手机牌堆一致）。
@@ -297,6 +300,8 @@ fun NasDeckScreen(
                     // r664（用户：「要点击底部黄色完成按钮才跳完成页，没有和手机牌堆统一」）：
                     // 与手机同款 —— 横向滑过最后一张即进完成页；下滑（保留）最后一张同样收尾。
                     onIndexChange = { next ->
+                        // r719：翻到新卡先回默认竖版比例，等新卡图加载后切实测比例。
+                        nasCardAspectRatio = 3f / 4f
                         if (next > items.lastIndex) onBatchCompletionChange(true)
                         else onIndexChange(next.coerceIn(0, items.lastIndex))
                     },
@@ -338,8 +343,10 @@ fun NasDeckScreen(
                     enableSwipeHaptics = hapticsEnabled,
                     showHdrBadges = showHdrBadges,
                     showMotionBadges = showMotionBadges,
-                    cardAspectRatio = 3f / 4f,
+                    // r719：自适应样式下用实测比例（图加载后回调）；固定样式恒 3:4。
+                    cardAspectRatio = if (isAdaptiveCardStyle) nasCardAspectRatio else 3f / 4f,
                     isAdaptiveCardStyle = isAdaptiveCardStyle,
+                    onNasCardAspectRatio = { nasCardAspectRatio = it },
                     swipeStyle = SwipeStyle.SHUFFLE,
                     // 下滑 = 保留并前进（NAS 侧没有图集归类），与本页既有行为一致。
                     enableDownSwipeClassify = false,

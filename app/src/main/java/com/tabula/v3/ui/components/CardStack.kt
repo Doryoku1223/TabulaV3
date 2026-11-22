@@ -186,6 +186,7 @@ private fun DeckCardView(
                 item = item.media,
                 urlFor = p.nasUrlFor ?: { "" },
                 authHeader = p.nasAuthHeader ?: { "" },
+                onAspectRatio = p.onNasCardAspectRatio,
                 modifier = modifier,
                 cornerRadius = cornerRadius,
                 elevation = elevation,
@@ -317,6 +318,7 @@ private class SwipeableParams(
     val genieController: GenieAnimationController,
     /** r657：NAS 条目的取数回调。本机牌堆传 null —— NAS 卡的缩略图、元数据全靠这三个。 */
     val nasUrlFor: ((String) -> String)? = null,
+    val onNasCardAspectRatio: ((Float) -> Unit)? = null,
     val nasAuthHeader: (() -> String)? = null,
     val nasMetadataFor: ((DeckItem.Nas) -> Pair<String?, String?>)? = null
 )
@@ -376,6 +378,8 @@ fun SwipeableCardStack(
     onFixedTagAnimationComplete: (() -> Unit)? = null,
     nasUrlFor: ((String) -> String)? = null,
     nasAuthHeader: (() -> String)? = null,
+    /** r719：NAS 卡实测宽高比回调（自适应样式用；手机卡走宽高列不需要）。 */
+    onNasCardAspectRatio: ((Float) -> Unit)? = null,
     nasMetadataFor: ((DeckItem.Nas) -> Pair<String?, String?>)? = null
 ) {
     // r657：改为具名传参 —— 公开签名为了 ComposeParameterOrder 调过次序（genieController 前移），
@@ -394,6 +398,7 @@ fun SwipeableCardStack(
             enableSwipeHaptics = enableSwipeHaptics,
             modifier = modifier,
             cardAspectRatio = cardAspectRatio,
+            onNasCardAspectRatio = onNasCardAspectRatio,
             isAdaptiveCardStyle = isAdaptiveCardStyle,
             swipeStyle = swipeStyle,
             enableDownSwipeClassify = enableDownSwipeClassify,
