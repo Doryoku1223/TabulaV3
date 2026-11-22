@@ -97,14 +97,38 @@ internal suspend fun loadImageThumbnail(
         }
         val range = if (prefixOnly) "bytes=0-${MAX_THUMB_HEAD_BYTES - 1}" else null
         val bytes = fetchBytes(url, authHeader, range) ?: return@withPermit null
-        decodeDownsampled(bytes, targetPx, config)?.also {
-            ThumbCache.put(url, targetPx, prefixOnly, it)
+        decodeDownsampled(bytes, targetPx, config)?.also { decoded ->
+            // r729（用户报障「竖图在 NAS 牌堆里变成横图」）：BitmapFactory 不应用 EXIF
+            // orientation——竖拍照片存储是横像素（旋转 90° 记在 EXIF 里），解出来就是横
+            // Bitmap，卡也跟着横。整份路径按 EXIF 校正后再缓存/返回（内嵌缩略图本身
+            // 已是转好的，不走这里）。缓存存校正后的图，全链统一。
+            val corrected = applyExifOrientation(bytes, decoded)
+            ThumbCache.put(url, targetPx, prefixOnly, corrected)
             // r614：降采样产物落盘（JPEG 72），回滚/下次启动不再走网络。
             if (!prefixOnly) {
-                com.liangqing.photos.cache.NasThumbDiskCache.put(url, targetPx, it)
+                com.liangqing.photos.cache.NasThumbDiskCache.put(url, targetPx, corrected)
             }
+            return@withPermit corrected
         }
     }
+}
+
+/** r729：按 JPEG EXIF orientation 旋转位图（BitmapFactory 不会自己做）。 */
+internal fun applyExifOrientation(jpegBytes: ByteArray, bitmap: android.graphics.Bitmap): android.graphics.Bitmap {
+    val orientation = runCatching {
+        androidx.exifinterface.media.ExifInterface(java.io.ByteArrayInputStream(jpegBytes))
+            .getAttributeInt(androidx.exifinterface.media.ExifInterface.TAG_ORIENTATION, 0)
+    }.getOrDefault(0)
+    val degrees = when (orientation) {
+        androidx.exifinterface.media.ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+        androidx.exifinterface.media.ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+        androidx.exifinterface.media.ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+        else -> return bitmap
+    }
+    val matrix = android.graphics.Matrix().apply { postRotate(degrees) }
+    return runCatching {
+        android.graphics.Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+    }.getOrDefault(bitmap)
 }
 
 /** 量边界再降采样解码：整份与内嵌缩略图两条路共用。 */
