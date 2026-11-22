@@ -408,6 +408,73 @@ fun AboutScreen(
                 
                 Spacer(modifier = Modifier.height(32.dp))
 
+                // r714（用户拍板「太复杂了，精简一下」）：五卡收三卡+一行——简介与设计理念
+                // 合并、「联网与隐私」与「🔒隐私保护」合并、联系作者三行卡压成一行小字；
+                // 署名卡（上游自定义协议硬性要求）与诊断卡保留。正文全部 JustifiedNoteText
+                // 两端对齐（style 与须知页实锤生效的同款：纯 TextStyle，不带 MaterialTheme
+                // 底层的 letterSpacing，避免构件二分在窄卡上拉开不均）。
+
+                // 简介与设计
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = cardColor),
+                    shape = RoundedCornerShape(20.dp),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                ) {
+                    Column(modifier = Modifier.padding(20.dp)) {
+                        Text(
+                            text = "简介",
+                            style = lqDocHeadingStyle(),
+                            color = textColor
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        JustifiedNoteText(
+                            text = "两清在 Tabula V3 的卡片式整理之上，增加了手机与 NAS 之间的双向删除同步：" +
+                                "手机上删掉的，NAS 备份同步进隔离区；NAS 上删掉的，手机同步进回收站。" +
+                                "照片内容只留在本机与你自己的局域网，无广告、无遥测、不收集行为数据。",
+                            color = secondaryTextColor,
+                            style = androidx.compose.ui.text.TextStyle(
+                                fontSize = LqFont.Body,
+                                lineHeight = 24.sp
+                            )
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // 隐私与联网
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = cardColor),
+                    shape = RoundedCornerShape(20.dp),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                ) {
+                    Column(modifier = Modifier.padding(20.dp)) {
+                        Text(
+                            text = "隐私与联网",
+                            style = lqDocHeadingStyle(),
+                            color = textColor
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        JustifiedNoteText(
+                            text = "为实现 NAS 同步，本应用会联网，但范围严格受限：只传输文件名、大小、修改时间等" +
+                                "元数据，不上传任何照片或视频内容；只连接你自己局域网内的 NAS，不经任何第三方" +
+                                "服务器；无遥测、无广告、不收集行为数据；NAS 地址与账号密码只存本机。" +
+                                "删除动作默认双侧可撤销：手机进系统回收站、NAS 进 _liangqing_quarantine 隔离区。" +
+                                "例外：「显示设置」里打开「元数据里显示地点」时，照片的 GPS 坐标会交给系统定位" +
+                                "服务解析成地名，多数机型下这一步会连到厂商/地图服务器。默认关闭。",
+                            color = secondaryTextColor,
+                            style = androidx.compose.ui.text.TextStyle(
+                                fontSize = LqFont.Body,
+                                lineHeight = 24.sp
+                            )
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
                 // 衍生作品署名（上游自定义协议第 2 条的硬性要求）
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -422,55 +489,28 @@ fun AboutScreen(
                             color = textColor
                         )
                         Spacer(modifier = Modifier.height(8.dp))
-                        Text(
+                        JustifiedNoteText(
                             text = "原项目名称：Tabula V3\n" +
                                 "原项目地址：https://github.com/Doryoku1223/TabulaV3\n" +
                                 "原作者：Tabula V3 开发团队\n" +
-                                "本衍生版在其基础上新增手机与 NAS 之间的删除同步，仅供个人/家庭使用，不作任何商业用途；" +
-                                "上游 LICENSE 文件随本应用一并保留。",
-                    color = secondaryTextColor,
-                    style = lqDocBodyStyle()
-)
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // 隐私说明：本衍生版会联网，与上游"完全不联网"的承诺不同，必须如实标注
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = cardColor),
-                    shape = RoundedCornerShape(20.dp),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                ) {
-                    Column(modifier = Modifier.padding(20.dp)) {
-                        JustifiedNoteText(
-                            text = "关于联网与隐私",
-                            style = lqDocHeadingStyle(),
-                            color = textColor
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = "为实现 NAS 同步，本应用会联网，但范围严格受限：\n" +
-                                "· 只传输文件名、大小、修改时间等元数据，不上传任何照片或视频内容；\n" +
-                                "· 只连接你自己局域网内的 NAS，不经任何第三方服务器；\n" +
-                                "· 无遥测、无广告、不收集行为数据；NAS 地址与账号密码只存本机。\n" +
-                                "删除动作默认双侧可撤销：手机进系统回收站、NAS 进 _liangqing_quarantine 隔离区。\n" +
-                                "例外：若在「显示设置」里打开「元数据里显示地点」，照片的 GPS 坐标会交给系统定位服务" +
-                                "解析成地名，多数机型下这一步会连到厂商/地图服务器。默认关闭。",
+                                "本衍生版在其基础上新增手机与 NAS 之间的删除同步，仅供个人/家庭使用，" +
+                                "不作任何商业用途；上游 LICENSE 文件随本应用一并保留。",
                             color = secondaryTextColor,
-                            style = lqDocBodyStyle()
-)
+                            style = androidx.compose.ui.text.TextStyle(
+                                fontSize = LqFont.Body,
+                                lineHeight = 24.sp
+                            )
+                        )
                     }
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // 崩溃与诊断：本项目反复出现"只有真机才暴露"的缺陷，而 adb 经常不可用，
-                // 所以把最后一次未捕获异常留在应用内，可一键复制出来定位问题。
+                // 崩溃与诊断：把最后一次未捕获异常留在应用内，可一键复制出来定位问题。
                 var recordedCrash by remember {
                     mutableStateOf(com.liangqing.photos.app.CrashLog.read(context))
                 }
+
                 recordedCrash?.let { crash ->
                     Card(
                         modifier = Modifier.fillMaxWidth(),
@@ -479,23 +519,45 @@ fun AboutScreen(
                         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                     ) {
                         Column(modifier = Modifier.padding(20.dp)) {
-                            JustifiedNoteText(
-                                text = "上次异常退出",
+                            Text(
+                                text = "诊断信息",
                                 style = lqDocHeadingStyle(),
-                                color = MaterialTheme.colorScheme.error
+                                color = textColor
                             )
                             Spacer(modifier = Modifier.height(8.dp))
+                            JustifiedNoteText(
+                                text = "包含版本、机型、NAS 连接配置（不含密码）与上次异常退出的堆栈，" +
+                                    "用于定位问题。复制后直接发给对方即可。",
+                                color = secondaryTextColor,
+                                style = androidx.compose.ui.text.TextStyle(
+                                    fontSize = LqFont.Body,
+                                    lineHeight = 24.sp
+                                )
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            LqButton(
+                                text = "复制诊断信息",
+                                onClick = {
+                                    val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                    manager.setPrimaryClip(
+                                        android.content.ClipData.newPlainText(
+                                            "两清诊断信息",
+                                            com.liangqing.photos.app.CrashLog.diagnostics(context)
+                                        )
+                                    )
+                                    android.widget.Toast.makeText(context, "诊断信息已复制（不含密码）", android.widget.Toast.LENGTH_LONG).show()
+                                },
+                                tone = LqButtonTone.Secondary
+                            )
+
+                            Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = crash.lineSequence()
-                                    .filter { it.isNotBlank() }
-                                    .take(14)
-                                    .joinToString("\n"),
+                                text = "崩溃日志文件（App 打不开时用文件管理器直接拷这个）：\n" +
+                                    com.liangqing.photos.app.CrashLog.externalLogPath(context),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = secondaryTextColor
                             )
                             Spacer(modifier = Modifier.height(12.dp))
-                            // r650：按钮统一 LqButton（原来这里是 OutlinedButton 默认样式，
-                            // 浅色玻璃卡上描边几乎看不见）。
                             LqButton(
                                 text = "清除记录",
                                 onClick = {
@@ -509,268 +571,15 @@ fun AboutScreen(
                     Spacer(modifier = Modifier.height(16.dp))
                 }
 
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = cardColor),
-                    shape = RoundedCornerShape(20.dp),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                ) {
-                    Column(modifier = Modifier.padding(20.dp)) {
-                        Text(
-                            text = "诊断信息",
-                            style = lqDocHeadingStyle(),
-                            color = textColor
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = "包含版本、机型、NAS 连接配置（不含密码）与上次异常退出的堆栈，" +
-                                "用于定位问题。复制后直接发给对方即可。",
-                                color = secondaryTextColor,
-                                style = lqDocBodyStyle()
-)
-                        Spacer(modifier = Modifier.height(12.dp))
-                        LqButton(
-                            text = "复制诊断信息",
-                            onClick = {
-                                val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                                manager.setPrimaryClip(
-                                    android.content.ClipData.newPlainText(
-                                        "两清诊断信息",
-                                        com.liangqing.photos.app.CrashLog.diagnostics(context)
-                                    )
-                                )
-                                android.widget.Toast.makeText(context, "诊断信息已复制（不含密码）", android.widget.Toast.LENGTH_LONG).show()
-                            },
-                            tone = LqButtonTone.Secondary
-                        )
-
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = "崩溃日志文件（App 打不开时用文件管理器直接拷这个）：\n" +
-                                com.liangqing.photos.app.CrashLog.externalLogPath(context),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = secondaryTextColor
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // 介绍卡片
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = cardColor),
-                    shape = RoundedCornerShape(20.dp),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(20.dp)
-                    ) {
-                        Text(
-                            text = "简介",
-                            style = lqDocHeadingStyle(),
-                            color = textColor
-                        )
-                        
-                        Spacer(modifier = Modifier.height(12.dp))
-                        
-                        Text(
-                            text = "两清在 Tabula V3 的卡片式整理之上，增加了手机与 NAS 之间的双向删除同步：手机上删掉的，NAS 备份同步进隔离区；NAS 上删掉的，手机同步进回收站。",
+                // 联系作者（一行小字）
+                Text(
+                    text = "联系作者：2922147939@qq.com · github.com/Doryoku1223/TabulaV3 · QQ 群 1082340405",
+                    style = MaterialTheme.typography.bodySmall,
                     color = secondaryTextColor,
-                    style = lqDocBodyStyle().copy(lineHeight = 22.sp)
-                        )
-                        
-                        Spacer(modifier = Modifier.height(16.dp))
-                        
-                        JustifiedNoteText(
-                            text = "✨ 设计理念",
-                            style = MaterialTheme.typography.titleSmall.copy(
-                                fontWeight = FontWeight.SemiBold
-                            ),
-                            color = textColor
-                        )
-                        
-                        Spacer(modifier = Modifier.height(8.dp))
-                        
-                        JustifiedNoteText(
-                            text = "• 简洁高效的卡片式交互\n• 优雅流畅的动画体验\n• 照片内容只留在本机与你自己的局域网\n• 无广告、无遥测、不收集行为数据",
-                            color = secondaryTextColor,
-                            style = lqDocBodyStyle().copy(lineHeight = 24.sp)
-                        )
-                    }
-                }
-                
-                Spacer(modifier = Modifier.height(16.dp))
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
 
-                // 隐私声明卡片
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = cardColor),
-                    shape = RoundedCornerShape(20.dp),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(20.dp)
-                    ) {
-                        JustifiedNoteText(
-                            text = "🔒 隐私保护",
-                            style = lqDocHeadingStyle(),
-                            color = textColor
-                        )
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        JustifiedNoteText(
-                            text = "照片与视频始终只留在您的手机和 NAS 上：本应用不上传任何影像内容，不经第三方服务器，无遥测、无广告；NAS 地址与账号密码只存本机。除同步所需的元数据外，所有处理都在本地完成。",
-                            color = secondaryTextColor,
-                            style = lqDocBodyStyle().copy(lineHeight = 22.sp)
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // 联系作者卡片
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = cardColor),
-                    shape = RoundedCornerShape(20.dp),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(20.dp)
-                    ) {
-                        Text(
-                            text = "联系作者",
-                            style = lqDocHeadingStyle(),
-                            color = textColor
-                        )
-
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        // 邮箱
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                                    val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                                    clipboard.setPrimaryClip(
-                                        android.content.ClipData.newPlainText(
-                                            "email",
-                                            "2922147939@qq.com"
-                                        )
-                                    )
-                                }
-                                .padding(vertical = 8.dp, horizontal = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Email,
-                                contentDescription = "邮箱",
-                                tint = textColor,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Text(
-                                    text = "作者邮箱",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = secondaryTextColor
-                                )
-                                Text(
-                                    text = "2922147939@qq.com",
-                                    style = lqDocBodyStyle(),
-                                    color = textColor
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        // GitHub
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                                    android.content.Intent(
-                                        android.content.Intent.ACTION_VIEW,
-                                        android.net.Uri.parse("https://github.com/Doryoku1223/TabulaV3")
-                                    ).also { context.startActivity(it) }
-                                }
-                                .padding(vertical = 8.dp, horizontal = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.MarkEmailRead,
-                                contentDescription = "GitHub",
-                                tint = textColor,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Text(
-                                    text = "GitHub 仓库",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = secondaryTextColor
-                                )
-                                Text(
-                                    text = "github.com/Doryoku1223/TabulaV3",
-                                    style = lqDocBodyStyle(),
-                                    color = textColor
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        // QQ 交流群
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                                    val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                                    clipboard.setPrimaryClip(
-                                        android.content.ClipData.newPlainText(
-                                            "QQ群号",
-                                            "1082340405"
-                                        )
-                                    )
-                                }
-                                .padding(vertical = 8.dp, horizontal = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Info,
-                                contentDescription = "QQ群",
-                                tint = textColor,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Text(
-                                    text = "QQ 交流群",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = secondaryTextColor
-                                )
-                                Text(
-                                    text = "1082340405",
-                                    style = lqDocBodyStyle(),
-                                    color = textColor
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        // 底部提示文字
-                        Text(
-                            text = "欢迎提交 issue 来帮助改进完善两清!",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = secondaryTextColor.copy(alpha = 0.8f),
-                            fontStyle = FontStyle.Italic
-                        )
-                    }
-                }
 
                 Spacer(modifier = Modifier.height(28.dp))
 

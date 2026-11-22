@@ -40,7 +40,20 @@ class LqDocPageConsistencyTest {
         pages.forEach { page ->
             val s = source(page)
             assertTrue("$page 应该用 LqDocPage 而不是自写滚动 + 24dp 边距", s.contains("LqDocPage("))
-            assertTrue("$page 的正文应走 lqDocBodyStyle()", s.contains("lqDocBodyStyle()"))
+            if (page == "ui/screens/AboutScreen.kt") {
+                // r714（用户拍板：关于页精简+两端对齐）：正文改走 JustifiedNoteText
+                // 两端对齐构件（style 与须知页同款纯 TextStyle）。小标题仍走 lqDocHeadingStyle。
+                assertTrue(
+                    "$page 的正文应走 JustifiedNoteText（两端对齐）",
+                    s.contains("JustifiedNoteText(")
+                )
+                assertTrue(
+                    "$page 的小标题仍应走 lqDocHeadingStyle()",
+                    s.contains("lqDocHeadingStyle()")
+                )
+            } else {
+                assertTrue("$page 的正文应走 lqDocBodyStyle()", s.contains("lqDocBodyStyle()"))
+            }
             assertTrue(
                 "$page 还在直接写 bodyMedium（正文样式没统一？）",
                 !s.contains("style = MaterialTheme.typography.bodyMedium,")
