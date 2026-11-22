@@ -161,11 +161,13 @@ fun NasDeckScreen(
     }
     LaunchedEffect(message) {
         if (message != null) {
-            // r690：隔离成功回执带「撤销」按钮，延长到 6 秒给够反应时间；其余回执保持 2.5 秒。
-            val dwell = if (vm.lastNasQuarantine != null && message?.contains("移入隔离区") == true) {
-                6_000L
-            } else {
-                2_500L
+            // r690：隔离成功回执带「撤销」按钮，延长到 6 秒给够反应时间。
+            // r694（测试发现）：撤销后的「已撤销」回执只剩 2.5 秒（撤销清掉了窗口状态）——
+            // 单独给 3 秒，让「文件已放回原位」的确认能看清。
+            val dwell = when {
+                vm.lastNasQuarantine != null && message?.contains("移入隔离区") == true -> 6_000L
+                message?.contains("已撤销") == true -> 3_000L
+                else -> 2_500L
             }
             kotlinx.coroutines.delay(dwell)
             message = null
