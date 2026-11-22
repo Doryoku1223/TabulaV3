@@ -1,8 +1,9 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r693 快照 · 2026-11-22 · **已出货 524，真机已装（0.56.76）**）
+## 🚨 换手第一屏（r694 快照 · 2026-11-22 · **已出货 525，真机已装（0.56.77）**）
 
-- **代码 HEAD = r693（`git log -1` 自取）**。版本 **524 / 0.56.76-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**真机已装 524（mdns 通道）**——无线调试端口变了时：`adb mdns services` 找新端口 → `adb connect 192.168.6.189:<新端口>` 直连。
+- **代码 HEAD = r694（`git log -1` 自取）**。版本 **525 / 0.56.77-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**真机已装 525（mdns 通道）**——无线调试端口变了时：`adb mdns services` 找新端口 → `adb connect 192.168.6.189:<新端口>` 直连。
+- **r694（裸按钮收编第三批+豁免归档）**：DeckGalleryGrid 弹层按钮对（取消/确定）迁 LqButton；**豁免类归档**（ALLOWLIST 逐条注释）：行内文字动作/选择态顶栏/撤销条/AlertDialog 槽位——紧凑形态语义属「文字链接」，44dp LqButton 会破坏布局。**裸按钮存量 29→27，页面级/弹层域清零；收编工程收官**（剩 27 处为豁免形态，不再迁）。GATE **1341/0/8** 全绿。
 - **r693（裸按钮收编第二批）**：8 处页面级按钮迁 LqButton——OnboardingDialog「开始整理」/OnboardingScreen 两枚/DisclaimerScreen 两枚（禁用态随构件）/BatchCompletionScreen「再来一组」（loading=isLoading）+「查看标记」（Secondary+leading 图标随字色）/DeckScreenStates 空态动作（AccentBlue）。豁免 3 处（RecycleBin 玻璃 chip/AlertDialog 槽位/权限按钮固定尺寸）。**裸按钮存量 39→29（弹窗/完成页/引导域清零）**。**⚠️ 教训：迁移类改动会有 Button{Text} 尾 lambda 残段（绑到 leading 重复渲染）+UnusedPrivateProperty——逐处清残段+完整三件套**。GATE **1341/0/8** 全绿。
 - **r692（裸按钮收编第一批）**：LqConfirmDialog 确认/取消迁 LqButton（确认蓝底白字/破坏红保留/取消 Secondary；金底退役——r681 弹窗域收编）；ALLOWLIST 39→37。**Scroll edge effect 降级不做**（布局取证：顶栏全在 Column 流内非悬浮+底部 Dock 已有 backdrop+磨砂——无落点）。**G18 尾巴查明不可修**（HyperOS 对微信目录的系统保护，0.01% 特例）。裸按钮存量 37 处后续分批。GATE **1341/0/8** 全绿。
 - **r691（r690 真机实测后修正）**：F 片段高亮真机实锤（Kuma 高亮清晰）；发现多词远隔时窗口被 maxLines 截断——highlightFragment 语义改为以首个命中词为中心 ±60 字符。**测试轮记录：r690 六项里 F ✓ 实锤；A/D/E/B 真机操作因用户使用中中止（误入日历立即停手）——移交用户空闲自验，agent 不再代点**。GATE **1341/0/8** 全绿。
