@@ -350,7 +350,12 @@ fun NasDeckScreen(
                     showHdrBadges = showHdrBadges,
                     showMotionBadges = showMotionBadges,
                     // r719：自适应样式下用实测比例（图加载后回调）；固定样式恒 3:4。
-                    cardAspectRatio = if (isAdaptiveCardStyle) nasCardAspectRatio else 3f / 4f,
+                    // r723（用户实锤「几个清单没对齐」）：实测比例要先过**分档**（与手机卡
+                    // calculateCardAspectRatio 同一函数）——手机卡 0.806 → 3:4 卡，NAS 卡
+                    // 原来直接用 0.806 原始比例，同清单不同图比例不同宽。
+                    cardAspectRatio = if (isAdaptiveCardStyle) {
+                        com.tabula.v3.ui.components.calculateCardAspectRatio(nasCardAspectRatio, true)
+                    } else 3f / 4f,
                     isAdaptiveCardStyle = isAdaptiveCardStyle,
                     onNasCardAspectRatio = {
                         nasCardAspectRatio = it

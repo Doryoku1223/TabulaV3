@@ -218,7 +218,7 @@ private fun DeckCardView(
  * @param isAdaptive 是否为自适应模式
  * @return 卡片的宽高比
  */
-private fun calculateCardAspectRatio(imageAspectRatio: Float, isAdaptive: Boolean): Float {
+internal fun calculateCardAspectRatio(imageAspectRatio: Float, isAdaptive: Boolean): Float {
     if (!isAdaptive) return 3f / 4f  // 固定模式：3:4
 
     // 自适应模式：根据图片比例分档
