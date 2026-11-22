@@ -127,12 +127,12 @@ object PhotoSearchRanking {
     private fun ImageFile.timeForSort(): Long = dateTaken ?: dateModified
 
     /**
-     * r690（用户拍板：搜索片段高亮）：从 OCR 全文里截取「覆盖全部命中词」的最小窗口片段。
+     * r690（用户拍板：搜索片段高亮）：从 OCR 全文里截取以**首个命中词为中心**的窗口片段。
      *
-     * 逻辑：对每个词找它在文中的首个出现位置，取 [min(start) - 前文, max(end) + 后文] 的
-     * 窗口（前后各 [contextChars] 字），窗口边界向词边界收缩（不截断词）。返回片段文本与
+     * r690 真机实测（kuma telegram）：多词相距远时「覆盖全部词」的窗口会被查看器
+     * maxLines 截断，第二个词永远看不见——语义改为以首个命中词为中心 ±[contextChars]，
+     * 窗口内出现的高亮全部生效，窗口外的词不高亮（可预期）。返回片段文本与
      * **片段内的命中区间**（渲染端用 AnnotatedString 高亮）。全文比窗口短时直接返回全文。
-     * 词在文中找不到（大小写/全半角差异）时按 NFKC 已归一的假设不命中——返回全文前窗。
      */
     fun highlightFragment(
         text: String,
@@ -143,13 +143,12 @@ object PhotoSearchRanking {
         if (text.length <= contextChars * 2) {
             return HighlightedFragment(text, rangesOf(text, cleaned))
         }
-        val starts = cleaned.mapNotNull { w -> text.indexOf(w, ignoreCase = true).takeIf { it >= 0 } }
-        if (starts.isEmpty()) {
-            return HighlightedFragment(text.take(contextChars * 2) + "…", emptyList())
-        }
-        val lo = (starts.min() - contextChars).coerceAtLeast(0)
-        val hi = (starts.max() + cleaned.maxOf { it.length } + contextChars).coerceAtMost(text.length)
-        val fragment = text.substring(lo, hi) + if (hi < text.length) "…" else ""
+        val first = cleaned.firstNotNullOfOrNull { w ->
+            text.indexOf(w, ignoreCase = true).takeIf { it >= 0 }?.let { it to w.length }
+        } ?: return HighlightedFragment(text.take(contextChars * 2) + "…", emptyList())
+        val lo = (first.first - contextChars).coerceAtLeast(0)
+        val hi = (first.first + first.second + contextChars).coerceAtMost(text.length)
+        val fragment = (if (lo > 0) "…" else "") + text.substring(lo, hi) + if (hi < text.length) "…" else ""
         val inFragment = rangesOf(fragment, cleaned)
         return HighlightedFragment(fragment, inFragment)
     }
