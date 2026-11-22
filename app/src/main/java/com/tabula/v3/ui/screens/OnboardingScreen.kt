@@ -475,40 +475,26 @@ private fun OnboardingReadyPage(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // 个性化设置按钮（主按钮）- iOS 蓝色
-            Button(
+            // r691：裸 Button → LqButton Primary。
+            com.tabula.v3.ui.components.LqButton(
+                text = "个性化设置",
                 onClick = onPersonalize,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = iOS18Blue,
-                    contentColor = Color.White
-                ),
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp)
-            ) {
-                Text(
-                    text = "个性化设置",
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = LqFont.Callout
-                )
-            }
+                tone = com.tabula.v3.ui.components.LqButtonTone.Primary,
+                accentColor = iOS18Blue,
+                fillWidth = true
+            )
             
             Spacer(modifier = Modifier.height(12.dp))
             
             // 直接使用按钮（次要按钮）
-            TextButton(
+            // r691：裸 TextButton → LqButton Text 档（弱动作语义一致）。
+            com.tabula.v3.ui.components.LqButton(
+                text = "不了，直接使用",
                 onClick = onSkip,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp)
-            ) {
-                Text(
-                    text = "不了，直接使用",
-                    color = iOS18Blue,
-                    fontWeight = FontWeight.Normal,
-                    fontSize = LqFont.Callout
-                )
-            }
+                tone = com.tabula.v3.ui.components.LqButtonTone.Text,
+                accentColor = iOS18Blue,
+                fillWidth = true
+            )
         }
     }
 }

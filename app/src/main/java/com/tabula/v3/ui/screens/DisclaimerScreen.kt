@@ -219,48 +219,30 @@ fun DisclaimerScreen(
                     visible = hasScrolledToBottom,
                     enter = fadeIn() + slideInVertically(initialOffsetY = { it / 2 })
                 ) {
-                    Button(
+                    // r691：裸 Button → LqButton Primary（iOS 蓝实心语义不变）。
+                    com.tabula.v3.ui.components.LqButton(
+                        text = "我已知晓，开始使用",
                         onClick = {
                             HapticFeedback.heavyTap(context)
                             onAcknowledged()
                         },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = iOS18Blue,
-                            contentColor = Color.White
-                        ),
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp)
-                    ) {
-                        Text(
-                            text = "我已知晓，开始使用",
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = LqFont.Callout
-                        )
-                    }
+                        tone = com.tabula.v3.ui.components.LqButtonTone.Primary,
+                        accentColor = iOS18Blue,
+                        fillWidth = true
+                    )
                 }
 
                 // 按钮未出现时显示灰色禁用按钮
                 if (!hasScrolledToBottom) {
-                    Button(
+                    // r691：禁用态灰底 → LqButton Primary disabled（accent 45% 底+字 50%，同观感）。
+                    com.tabula.v3.ui.components.LqButton(
+                        text = "请先阅读完以上内容",
                         onClick = { /* 不可点击 */ },
                         enabled = false,
-                        colors = ButtonDefaults.buttonColors(
-                            disabledContainerColor = Color(0xFFD1D1D6),
-                            disabledContentColor = Color.White.copy(alpha = 0.6f)
-                        ),
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp)
-                    ) {
-                        Text(
-                            text = "请先阅读完以上内容",
-                            fontWeight = FontWeight.Medium,
-                            fontSize = LqFont.Callout
-                        )
-                    }
+                        tone = com.tabula.v3.ui.components.LqButtonTone.Primary,
+                        accentColor = iOS18Blue,
+                        fillWidth = true
+                    )
                 }
             }
         }

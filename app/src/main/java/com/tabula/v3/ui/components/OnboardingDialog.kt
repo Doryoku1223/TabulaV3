@@ -167,26 +167,17 @@ fun OnboardingDialog(
                     contentAlignment = Alignment.Center
                 ) {
                     if (pagerState.currentPage == 2) {
-                        Button(
+                        // r691：裸 Button → LqButton Primary（金实心黑字语义不变，高度 50→44 随构件）。
+                        com.tabula.v3.ui.components.LqButton(
+                            text = "开始整理",
                             onClick = {
                                 HapticFeedback.heavyTap(context)
                                 onComplete()
                             },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = accentColor,
-                                contentColor = TabulaColors.CatBlack
-                            ),
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(50.dp)
-                        ) {
-                            Text(
-                                text = "开始整理",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = LqFont.Callout
-                            )
-                        }
+                            tone = com.tabula.v3.ui.components.LqButtonTone.Primary,
+                            accentColor = accentColor,
+                            fillWidth = true
+                        )
                     }
                 }
             }

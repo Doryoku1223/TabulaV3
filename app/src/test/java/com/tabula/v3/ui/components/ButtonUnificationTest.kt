@@ -23,16 +23,16 @@ class ButtonUnificationTest {
     private val allowlist: Map<String, Map<String, Int>> = mapOf(
         // —— 裸 Button（15）——
         "NasDeckScreen.kt" to mapOf("Button" to 0),               // r676：完成本批按钮已删
-        "MainActivity.kt" to mapOf("Button" to 1, "TextButton" to 2),
+        "MainActivity.kt" to mapOf("Button" to 1, "TextButton" to 2),  // 豁免：AlertDialog 槽位 TextButton + 权限按钮固定尺寸
         "AlbumCleanupScopePage.kt" to mapOf("Button" to 1),
-        "BatchCompletionScreen.kt" to mapOf("Button" to 2),
+        "BatchCompletionScreen.kt" to mapOf("Button" to 0),  // r691：两枚迁 LqButton
         "LqConfirmDialog.kt" to mapOf("Button" to 0),             // r691：确认/取消迁 LqButton（弹窗域收编）
-        "OnboardingDialog.kt" to mapOf("Button" to 1),
-        "DeckScreenStates.kt" to mapOf("Button" to 1),
-        "DisclaimerScreen.kt" to mapOf("Button" to 2),
-        "OnboardingScreen.kt" to mapOf("Button" to 1, "TextButton" to 1),
+        "OnboardingDialog.kt" to mapOf("Button" to 0),  // r691：开始整理迁 LqButton
+        "DeckScreenStates.kt" to mapOf("Button" to 0),  // r691：空态动作迁 LqButton
+        "DisclaimerScreen.kt" to mapOf("Button" to 0),  // r691：两枚迁 LqButton
+        "OnboardingScreen.kt" to mapOf("Button" to 0, "TextButton" to 0),  // r691：两枚迁 LqButton
         "PersonalizationScreen.kt" to mapOf("Button" to 0, "TextButton" to 0),  // r679：跳过/继续迁 LqButton
-        "RecycleBinScreen.kt" to mapOf("Button" to 1),
+        "RecycleBinScreen.kt" to mapOf("Button" to 1),  // 豁免：危险语义玻璃 chip 特殊形态（r401）
         "StatisticsScreen.kt" to mapOf("Button" to 0),            // r679：扫描按钮迁 LqButton Primary
         // —— 裸 OutlinedButton（1，r650 显式保留的例外）——
         "NasSyncScreen.kt" to mapOf(

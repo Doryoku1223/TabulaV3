@@ -80,13 +80,13 @@ internal fun EmptyState(
                 textAlign = TextAlign.Center
             )
             Spacer(modifier = Modifier.height(24.dp))
-            androidx.compose.material3.Button(
+            // r691：裸 Button → LqButton Primary（牌堆空态动作按钮，蓝底白字与全 App 统一）。
+            com.tabula.v3.ui.components.LqButton(
+                text = actionLabel,
                 onClick = onAction,
-                shape = RoundedCornerShape(12.dp),
-                elevation = androidx.compose.material3.ButtonDefaults.buttonElevation(0.dp, 0.dp)
-            ) {
-                Text(actionLabel, fontWeight = FontWeight.Bold)
-            }
+                tone = com.tabula.v3.ui.components.LqButtonTone.Primary,
+                accentColor = LqColor.AccentBlue
+            )
         }
     }
 }

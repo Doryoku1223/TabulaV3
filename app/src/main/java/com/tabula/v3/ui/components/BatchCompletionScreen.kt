@@ -106,9 +106,9 @@ fun BatchCompletionScreen(
     val textColor = LqColor.primaryText(isDarkTheme)
     val secondaryTextColor = LqColor.secondaryText(isDarkTheme)
     val dividerColor = LqColor.divider(isDarkTheme)
+    // r691：primaryButtonTextColor/secondaryButtonColor 随裸 Button 迁移退役；
+    // primaryButtonColor 保留（「再来一组」主按钮 accent）、secondaryButtonTextColor 保留（图标 tint）。
     val primaryButtonColor = LqColor.actionSurface(isDarkTheme)
-    val primaryButtonTextColor = LqColor.onActionSurface(isDarkTheme)
-    val secondaryButtonColor = LqColor.elevatedControl(isDarkTheme)
     val secondaryButtonTextColor = LqColor.onElevatedControl(isDarkTheme)
 
     // 延迟显示内容和礼花
@@ -283,75 +283,43 @@ fun BatchCompletionScreen(
                 Spacer(modifier = Modifier.height(32.dp))
 
                 // 再来一组按钮
-                Button(
+                // r691：裸 Button → LqButton Primary（accent 语义不变；禁用态随构件 45%）。
+                com.tabula.v3.ui.components.LqButton(
+                    text = "再来一组",
                     onClick = {
                         if (!isLoading) {
                             HapticFeedback.mediumTap(context)
                             onContinue()
                         }
                     },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp),
                     enabled = !isLoading,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = primaryButtonColor,
-                        contentColor = primaryButtonTextColor,
-                        disabledContainerColor = primaryButtonColor.copy(alpha = 0.6f),
-                        disabledContentColor = primaryButtonTextColor.copy(alpha = 0.6f)
-                    ),
-                    shape = RoundedCornerShape(16.dp)
-                ) {
-                    if (isLoading) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(24.dp),
-                            color = primaryButtonTextColor,
-                            strokeWidth = 2.dp
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(
-                            text = "正在分析相似照片…",
-                            fontSize = LqFont.Callout,
-                            fontWeight = FontWeight.Medium
-                        )
-                    } else {
-                        Text(
-                            text = "再来一组",
-                            fontSize = LqFont.Title,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
+                    tone = com.tabula.v3.ui.components.LqButtonTone.Primary,
+                    accentColor = primaryButtonColor,
+                    fillWidth = true,
+                    loading = isLoading
+                )
 
                 Spacer(modifier = Modifier.height(12.dp))
 
                 // 查看标记按钮
-                Button(
+                // r691：裸 Button → LqButton Secondary + leading 图标（图标随字色，r682 构件层）。
+                com.tabula.v3.ui.components.LqButton(
+                    text = "查看标记",
                     onClick = {
                         HapticFeedback.mediumTap(context)
                         onViewMarked()
                     },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = secondaryButtonColor,
-                        contentColor = secondaryButtonTextColor
-                    ),
-                    shape = RoundedCornerShape(16.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Visibility,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "查看标记",
-                        fontSize = LqFont.Title,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
+                    tone = com.tabula.v3.ui.components.LqButtonTone.Secondary,
+                    fillWidth = true,
+                    leading = {
+                        Icon(
+                            imageVector = Icons.Outlined.Visibility,
+                            contentDescription = null,
+                            tint = secondaryButtonTextColor,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                )
             }
         }
     }
