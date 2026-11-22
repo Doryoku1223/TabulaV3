@@ -497,8 +497,12 @@ fun SwipeableViewerOverlay(
         label = "zoomExpand"
     )
     
-    // 放大模式下背景完全不透明，正常模式下 95% 透明度
-    val baseAlpha = progress * 0.95f
+    // 放大模式下背景完全不透明，正常模式下 95% 透明度。
+    // r730（用户报障「打开大图有黑色框框卡一下」）：背景 alpha 原来乘 progress——入场
+    // 过程中背景从透明渐变到 95% 黑，卡片区放大时四周就是那个**渐进变黑的框**，肉眼
+    // 就是「黑框卡一下」。改为入场即到位（图从卡片位置放大、背景恒 95% 黑衬托），
+    // 与图库浏览器同组件同观感。
+    val baseAlpha = 0.95f
     val backgroundAlpha = lerp(baseAlpha, 1f, zoomExpandProgress)
     
     val currentX = lerp(source.x, targetX, progress)
