@@ -101,6 +101,11 @@ fun NasDeckScreen(
     topBar: @Composable () -> Unit = {},
     /** r651：与手机牌堆共用的「卡片显示地点」开关（设置里那一枚）。 */
     showCardLocation: Boolean = false,
+    // r718（用户拍板 A1：完全跟随设置）——HDR/动图徽章与卡片比例跟随「显示设置」，
+    // 与手机牌堆同一来源（原 NAS 侧硬编码关徽章+固定 3:4）。
+    showHdrBadges: Boolean = false,
+    showMotionBadges: Boolean = false,
+    isAdaptiveCardStyle: Boolean = false,
     /** r690（用户拍板：NAS 牌堆读震动设置）：跟随「滑动触感反馈」开关（原默认硬开）。 */
     hapticsEnabled: Boolean = true,
     /** r700（用户报障 1/2）：队列耗尽时「再来一组」= 从 backlog 重开一局（不退出整理模式）。 */
@@ -327,11 +332,14 @@ fun NasDeckScreen(
                     // NAS 卡一直显示时间/名称/大小（与本机开「卡片元数据」时同一排版）。
                     showCardMetadata = true,
                     showCardLocation = showCardLocation,
-                    // 手感的量都与本机同源：固定 3:4 卡、切牌样式、上滑=处置。
+                    // 手感的量都与本机同源：切牌样式、上滑=处置。
                     // r690：震动跟随用户的「滑动触感反馈」设置（原默认硬开）。
+                    // r718：徽章/卡片比例跟随「显示设置」（原硬编码关徽章+固定 3:4）。
                     enableSwipeHaptics = hapticsEnabled,
+                    showHdrBadges = showHdrBadges,
+                    showMotionBadges = showMotionBadges,
                     cardAspectRatio = 3f / 4f,
-                    isAdaptiveCardStyle = false,
+                    isAdaptiveCardStyle = isAdaptiveCardStyle,
                     swipeStyle = SwipeStyle.SHUFFLE,
                     // 下滑 = 保留并前进（NAS 侧没有图集归类），与本页既有行为一致。
                     enableDownSwipeClassify = false,

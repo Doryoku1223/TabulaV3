@@ -1343,6 +1343,10 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                         batchTotal = local.nasBatchTotal,
                         // r651：卡片地点与手机牌堆共用同一个开关 —— 关掉两页一起不显示、也不发 Geocoder。
                         showCardLocation = p.displayArgs.showCardLocation,
+                        // r718（用户拍板 A1）：徽章/卡片比例跟随「显示设置」，与手机牌堆同源。
+                        showHdrBadges = p.displayArgs.showHdrBadges,
+                        showMotionBadges = p.displayArgs.showMotionBadges,
+                        isAdaptiveCardStyle = p.displayArgs.isAdaptiveCardStyle,
                         // r690（用户拍板）：NAS 牌堆震动跟随「滑动触感反馈」设置。
                         hapticsEnabled = p.displayArgs.enableSwipeHaptics,
                         // r690（用户拍板）：NAS 整理进度上报——与手机牌堆同一条 FluidCloud 链。
