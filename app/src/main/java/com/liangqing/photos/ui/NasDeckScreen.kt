@@ -258,7 +258,10 @@ fun NasDeckScreen(
                 // r663：本批收尾 → 与手机牌堆同一个完成页（有下一批点「继续」，没有则回整理范围）。
                 Box(Modifier.fillMaxWidth().weight(1f)) {
                     com.tabula.v3.ui.components.BatchCompletionScreen(
-                        totalReviewed = batchTotal,
+                        // r721（用户拍板口径）：「保留数 + 删除数 = 组总数」——totalReviewed
+                        // 从整批数改为**保留数**（整批 − 上滑处置），与「Y 张删除」相加正好
+                        // 是本批的照片视频总数（手机牌堆语义对齐）。
+                        totalReviewed = (batchTotal - batchReviewed).coerceAtLeast(0),
                         totalMarked = batchReviewed,
                         onContinue = {
                             onBatchCompletionChange(false)
