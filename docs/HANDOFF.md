@@ -1,8 +1,10 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r698 快照 · 2026-11-22 · **已出货 530，真机已装（0.56.82）**）
+## 🚨 换手第一屏（r700 快照 · 2026-11-22 · **已出货 531，真机已装（0.56.83）**）
 
-- **代码 HEAD = r698（`git log -1` 自取）**。版本 **530 / 0.56.82-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**真机已装 530（mdns 通道）**——无线调试端口变了时：`adb mdns services` 找新端口 → `adb connect 192.168.6.189:<新端口>` 直连。
+- **代码 HEAD = r700（`git log -1` 自取）**。版本 **531 / 0.56.83-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**真机已装 531（mdns 通道）**——无线调试端口变了时：`adb mdns services` 找新端口 → `adb connect 192.168.6.189:<新端口>` 直连。
+- **r700（用户五 bug 修复）**：①引导页推荐模式加滚动（6 卡超屏）；②NAS 撤销改共享 UndoSnackbar 覆盖式（根容器 Column→Box；detekt ModifierOnce 修复）；③NAS「再来一组」队列耗尽时可重开（startNasCleanup 抽可重入 lambda，入口与完成页共用）；④空白页待复现（状态机有 scope_empty 兜底）；⑤场景识别清空已在（复验）。GATE **1341/0/8** 全绿。
+- **r698（两轴代码审查落地）**
 - **r698（两轴代码审查落地）**：Standards 轴 0 硬违规+5 判断项、Spec 轴 1 真缺陷（**r690④图集过滤入口从未接线**——filterByBucket 数据层在但 bucketName 无生产写入，过滤不可达）。修复：①**bucketName 接线**（DeckScreen onStartNasCleanup 把图集 tab 勾选的图集名注入 scope——图集勾选同时作用于手机/NAS 两侧）；②「再来一组」loading 动态文案恢复；③「查看标记」Icon 显式 tint 移除（r682 自动随字色生效）；④回执判据抽 receiptKind 谓词+撤销回执 3s；⑤HANDOFF 文首重复段清理（Standards④）。**保留判断项**：进度回调硬转型/片段条 AnnotatedString 内联（Comments 在案，收益低于风险）。GATE **1341/0/8** 全绿。
 - **r697（色散专项收官）**
 - **r697（色散专项收官）**：两轮实验（单节点两链序+两节点嵌套）证明折射/色散**无法与 blur 共存**——①单节点 shader content 总绑原始输入（r696 30dp 探针零弯折）②两节点 blur 失效玻璃退化透明片。**正式放弃色散，回滚 r687 稳定结构 chain(blur, refraction)**（模糊恢复真机实拍确认），链序守卫定稿 blur 外层。**r691 的片段高亮/InfoDetail 等改动不受影响**。GATE **1341/0/8** 全绿。
