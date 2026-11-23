@@ -29,6 +29,7 @@ import com.liangqing.photos.sync.SyncExecutor
 import com.liangqing.photos.sync.SyncPolicy
 import com.liangqing.photos.sync.hidingIgnored
 import com.liangqing.photos.sync.hidingQuarantinedNas
+import com.liangqing.photos.sync.restoringQuarantined
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -1474,6 +1475,8 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                 // 以前只改 state ⇒ 隔离完清单纹丝不动，必须重扫才更新。
                 // 只在 NAS 侧零失败时摘除；有失败就无法知道哪些真搬走了，宁可留着让用户重扫确认。
                 if (report.nasFailures.isEmpty()) {
+                    // r762：摘之前先留一份，撤销时把它并回清单。
+                    rememberForUndo(processedKeys)
                     val current = proposed
                     if (current != null) {
                         proposed = current.copy(
@@ -1588,6 +1591,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
      * 「零失败摘全部」同源，只是 key 集换成 cleanCompletedKeys。
      */
     private suspend fun applyPartialClean(proposal: ProposedSync, keys: Set<String>) {
+        rememberForUndo(keys)
         val current = proposed
         if (current != null) {
             proposed = current.copy(backlog = current.backlog.hidingQuarantinedNas(keys))
@@ -1664,6 +1668,8 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                             preferences.quarantineCount = quarantineCount
                             // r690（用户拍板）：记录撤销窗口——牌堆回执出现「撤销」按钮，
                             // 点击反向 MOVE 回原位。下一次隔离覆盖上一个窗口（只撤最近一次）。
+                            // r762：撤销要把条目放回清单，所以先把摘掉的那一条留一份。
+                            rememberForUndo(keys)
                             lastNasQuarantineMoves = listOf(
                                 LastNasQuarantine(
                                     originPath = path,
@@ -1699,6 +1705,45 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
      * 累计整理账本回冲一笔（count=-1，Store 内 coerceAtLeast(0) 防负）。
      * @return true = 已放回原位；false = 失败（回执提示去隔离区手动放回）。
      */
+    /**
+     * r762（用户报障「撤销后在 NAS 独有里面也没有」）：撤销窗口里「被摘掉的清单条目」。
+     *
+     * 隔离成功会把条目从 proposed / state / stickyBacklog 和 Room 缓存里都摘掉，
+     * 而撤销以前只做反向 MOVE —— 文件回到 NAS，清单却还停在「已经搬走」的样子，
+     * 用户看到的就是「隔离区里没了，NAS 独有里也没有」。这里把摘的那几条留一份，
+     * 撤销成功时原样并回去。
+     */
+    private var quarantinedForUndo: com.liangqing.photos.sync.BacklogReport? = null
+
+    /** 摘除前留底：只留这一批 key 对应的条目，其它一概不动。 */
+    private fun rememberForUndo(keys: Set<String>) {
+        if (keys.isEmpty()) return
+        val source = currentBacklog ?: return
+        val nas = source.nasOnly.filter { it.identity.key in keys }
+        val mismatch = source.sizeMismatch.filter { it.nasIdentity.key in keys }
+        if (nas.isEmpty() && mismatch.isEmpty()) return
+        quarantinedForUndo = source.copy(
+            nasOnly = nas,
+            phoneOnly = emptyList(),
+            phoneOnlyCount = 0,
+            sizeMismatch = mismatch
+        )
+    }
+
+    /** 撤销成功：把留底的条目并回清单（互联态 + 粘性态 + Room 缓存三处同口径）。 */
+    private suspend fun restoreUndoneEntries() {
+        val removed = quarantinedForUndo
+        quarantinedForUndo = null
+        if (removed == null) return
+        val base = currentBacklog
+        val restored = if (base == null) removed else base.restoringQuarantined(removed)
+        proposed = proposed?.copy(backlog = restored)
+        val current = state
+        if (current is SyncUiState.Planned) state = current.copy(backlog = restored)
+        stickyBacklog = restored
+        runCatching { cache.save(cacheScopeKey(), restored) }
+    }
+
     suspend fun undoNasQuarantine(): Boolean = withContext(Dispatchers.IO) {
         val moves = lastNasQuarantineMoves
         if (moves.isEmpty()) return@withContext false
@@ -1738,6 +1783,8 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         }
         // 全部搬回才算成功；部分失败保留现场（用户可以去隔离区逐张放回）。
         if (failures == 0) {
+            // r762（用户报障「撤销后在 NAS 独有里面也没有」）：文件搬回去了，清单也得同步跟着回去。
+            restoreUndoneEntries()
             lastNasQuarantineMoves = emptyList()
             true
         } else {

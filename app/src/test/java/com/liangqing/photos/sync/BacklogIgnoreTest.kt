@@ -114,6 +114,45 @@ class BacklogIgnoreTest {
         assertEquals(full, full.hidingQuarantinedNas(setOf(Fixtures.identity("zzz.jpg").key)))
     }
 
+    /**
+     * r762（用户报障「撤销后在 NAS 独有里面也没有」）：撤销隔离必须把条目并回清单。
+     * 文件搬回去了、清单却停在「已经搬走」，用户看到的就是「隔离区里没了，NAS 独有里也没有」。
+     */
+    @Test
+    fun restoringQuarantinedPutsTheEntryBack() {
+        val observed = observed(nas = listOf("a.jpg", "b.jpg", "c.jpg"), phone = listOf("a.jpg"))
+        val full = BacklogPlanner.analyze(observed, Fixtures.phoneOnly())
+        val key = Fixtures.identity("b.jpg").key
+
+        // 与 NasSyncViewModel.rememberForUndo 同口径：只留这一批 key 对应的条目。
+        val removed = full.copy(
+            nasOnly = full.nasOnly.filter { it.identity.key == key },
+            phoneOnly = emptyList(),
+            phoneOnlyCount = 0
+        )
+        val hidden = full.hidingQuarantinedNas(setOf(key))
+        assertEquals(1, hidden.nasOnly.size)
+
+        val restored = hidden.restoringQuarantined(removed)
+        assertEquals(2, restored.nasOnly.size)
+        assertTrue("缩回来的那一条要重新出现", restored.nasOnly.any { it.identity.key == key })
+        // 对齐统计与手机侧一概不动。
+        assertEquals(full.phoneOnly, restored.phoneOnly)
+        assertEquals(full.alignedCount, restored.alignedCount)
+    }
+
+    /** 已经在清单里的条目不能加出重影（重复点撤销 / 又扫了一轮）。 */
+    @Test
+    fun restoringQuarantinedKeepsReportWhenEntryAlreadyThere() {
+        val observed = observed(nas = listOf("a.jpg", "b.jpg"), phone = listOf("a.jpg"))
+        val full = BacklogPlanner.analyze(observed, Fixtures.phoneOnly())
+        val key = Fixtures.identity("b.jpg").key
+        val removed = full.copy(nasOnly = full.nasOnly.filter { it.identity.key == key })
+
+        assertSame(full, full.restoringQuarantined(removed))
+        assertSame(full, full.restoringQuarantined(full.copy(nasOnly = emptyList())))
+    }
+
     @Test
     fun hidingIgnoredKeepsReportWhenNothingMatches() {
         val observed = observed(nas = listOf("a.jpg", "b.jpg"), phone = listOf("a.jpg"))

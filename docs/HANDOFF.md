@@ -1,9 +1,10 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r761 快照 · 2026-11-23 · **已出货 588（0.61.0），用户已装 569**）
+## 🚨 换手第一屏（r762 快照 · 2026-11-23 · **已出货 589（0.61.1），用户已装 569**）
 
-- **代码 HEAD = r761（`git log -1` 自取）**。版本 **588 / 0.61.0-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**用户已确认手机上是 569（r741）**，570–588 待装（**装 588 即可，含全部**）。包=`两清-r761-横版视频画面不跳-0.61.0.apk`（126,519,034 B / md5 `113ea5406ddc4c340a7666e0cc5f9b8e`；dex 红线 PASS，最高 NasDeckScreenKt=196 / CollectionScreenKt=187 / AlbumViewScreenKt=164 / DeckScreenKt=159）。GATE **1393/0/0/8** + detekt 0 + lint 0 errors（42W）全绿。
-- **本轮（r761）**：横版视频控制栏有了固定高的卡槽，显隐不再把画面上下推（本地 + 远端）。详见 0.31。
+- **代码 HEAD = r762（`git log -1` 自取）**。版本 **589 / 0.61.1-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**用户已确认手机上是 569（r741）**，570–589 待装（**装 589 即可，含全部**）。包=`两清-r762-撤销后条目回到清单-0.61.1.apk`（126,519,030 B / md5 `12d6c464f597144c2f5b3f6abde5dcf9`；dex 红线 PASS，最高 NasDeckScreenKt=196 / CollectionScreenKt=187 / AlbumViewScreenKt=164 / DeckScreenKt=159）。GATE **1395/0/0/8** + detekt 0 + lint 0 errors（42W）全绿。
+- **本轮（r762）**：撤销隔离后条目会回到「NAS 独有 / 大小不同」清单（以前只把文件搬回 NAS，清单还停在「已搬走」）。详见 0.32。
+- **待用户确认**：用户报的「隔离的照片在隔离区找不到」在 mock 上复现不了（隔离区计数与磁盘文件数始终一致），需用户提供当时的隔离区截图 / 隔离区路径设置。
 - **本轮（r760）**：① NAS 独有 上滑隔离后「撤销」总是失败 —— 批量路径从来没记过原路径；② 隔离后弹出的第二张照片「小一圈」—— 宽高比表被 `remember(viewerState)` 跟着列表一起清空。详见 0.30。
 - **模拟器 587 实测（mock NAS 8645）**：NAS 独有 → 大图 → 上滑隔离 → 回执带「撤销」且下一张满宽；点「撤销」回执「已撤销，文件已放回原位。」，mock 隔离区文件数 4→3 回卷。
 - **本轮（r759）**：① 横版视频控制栏从「压在画面底部」改成「画面下方一条」，竖版不动（本地/远端同一组件 `VideoPlayerSurface`）；② 顶栏「⋮」菜单抽成 `LqDropdownMenu`，修掉「圆角外还有一层没切圆角」并让回收站与手机图集同观感。详见 0.29。
@@ -108,6 +109,39 @@
 不是「同一实现抄两遍」。合并属重构高风险区，**建议不做**。
 
 ---
+
+### 0.32 r762（2026-11-23）—— 撤销隔离后条目回到清单（NAS 独有 / 大小不同）
+
+**用户报障**：「nas独有 进入浏览器 打开大图上滑隔离，隔离的照片在隔离区找不到，撤销后在nas独有里面也没有，请排查处理，大小不同等同框架的相册都排查一下」
+
+**已查实（代码 + 模拟器）**：
+- 隔离成功会把条目从 `proposed` / `state` / `stickyBacklog` 和 Room 缓存里摘掉（`hidingQuarantinedNas` + `cache.removeNasOnly`），
+  但 `undoNasQuarantine()` 只做反向 MOVE，**从不把条目放回清单** ⇒ 文件回到 NAS，界面还停在「已经搬走」，
+  用户看到的就是「撤销了还是两边都没有」。
+- 修法：新增纯函数 `BacklogReport.restoringQuarantined(removed)`；`NasSyncViewModel` 在摘除前 `rememberForUndo(keys)` 留底
+  （`cleanBacklog` / `applyPartialClean` / `quarantineNasDirect` 三处），撤销成功后 `restoreUndoneEntries()` 把留底的那几条
+  并回 `proposed`、`state(Planned)`、`stickyBacklog`，并 `cache.save()` 回写 Room 缓存。大小不同清单同样是按
+  `nasIdentity.key` 留底 / 并回。
+- 护栏：`BacklogIgnoreTest.restoringQuarantinedPutsTheEntryBack` / `restoringQuarantinedKeepsReportWhenEntryAlreadyThere`。
+
+**GATE**：`testDebugUnitTest` **1395 / 0 / 0 / 8** + detekt 0 + lint **0 Error**（42W）。出货 aapt2 **589 / 0.61.1**、dex 全量 PASS。
+
+**设备实测（模拟器 589 + mock NAS）**：
+- 每拍一次上滑，隔离区文件数 +1、NAS 独有条数 −1（连刷 10 次，44→35 一路递减）⇒ 隔离本身正常。
+- 随后一次上滑后点回执「撤销」：`LqQuarantine: undo requested moves=1` → 隔离区文件数回到 15、**NAS 独有回到 35（撤销前就是 35）**。
+  以前这里会停在 34（文件回去了、清单不回去）。
+- 隔离区页面计数与磁盘一致（磁盘 15 个 ⇒ 页面「15 项」，多次验证）。
+
+**没复现、需要用户信息**：「隔离的照片在隔离区找不到」。mock 上隔离区计数始终等于磁盘文件数（3/4/6/7/15 逐次对齐），
+`QuarantineRepository.list()` 的路径映射与写入端（`quarantinePathFor`）一致。可能原因（待用户确认）：
+1) 真机隔离区树很大，单目录 PROPFIND 超时 ⇒ 页面顶部会出现「扫描不完整」提示；
+2) 隔离区里有「路径不符合『隔离区/年月/原相对路径』」的文件（页面会写「有 N 个隔离文件路径不符合…」）；
+3) 用户在隔离区里没翻到（排序 / 分页）。
+仍需：真机一次上滑隔离后隔 30 秒再进隔离区、看页面顶部有没有黄色提示条，以及「设置 → NAS 同步」里隔离区路径填的是什么。
+
+**未动（同类但本次没改）**：隔离区页面的「还原」（`QuarantineViewModel.restore/restoreMany`）走另一个 VM，
+搬回后同样不会把条目并回 NAS 清单 —— 用户报的是查看器里的「撤销」，本次只修那条；若要一并处理需跨 VM 通知，
+下一轮可做。
 
 ### 0.31 r761（2026-11-23）—— 横版视频画面不再随进度条显隐上下跳
 

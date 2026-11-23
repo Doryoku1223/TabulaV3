@@ -98,6 +98,25 @@ fun BacklogReport.hidingIgnored(ignored: Set<String>): BacklogReport {
 }
 
 /**
+ * r762（用户报障「撤销后在 NAS 独有里面也没有」）：撤销隔离要把条目**放回清单**。
+ *
+ * [hidingQuarantinedNas] 把条目从 proposed / state / stickyBacklog 和 Room 缓存里撤了，
+ * 撤销却只做反向 MOVE —— 文件回到 NAS，清单还停在「已经搬走」的样子，用户看到的就是
+ * 「照片在两边都不见了」。这里把当初摘掉的那几条原样并回去（按身份键去重，不动其它条目）。
+ *
+ * @param removed 撤销窗口里摘掉的条目（只用它的 nasOnly / sizeMismatch）。
+ */
+fun BacklogReport.restoringQuarantined(removed: BacklogReport): BacklogReport {
+    if (removed.nasOnly.isEmpty() && removed.sizeMismatch.isEmpty()) return this
+    val haveNas = nasOnly.mapTo(HashSet()) { it.identity.key }
+    val haveMismatch = sizeMismatch.mapTo(HashSet()) { it.nasIdentity.key }
+    val addNas = removed.nasOnly.filter { it.identity.key !in haveNas }
+    val addMismatch = removed.sizeMismatch.filter { it.nasIdentity.key !in haveMismatch }
+    if (addNas.isEmpty() && addMismatch.isEmpty()) return this
+    return copy(nasOnly = nasOnly + addNas, sizeMismatch = sizeMismatch + addMismatch)
+}
+
+/**
  * r310：NAS 那份已移入隔离区后，把对应身份从**展示态**就地摘除。
  *
  * 与 [hidingIgnored] 的区别：隔离不动手机侧、只把 NAS 文件搬进隔离区，
