@@ -255,12 +255,8 @@ object MediaInfoBuilders {
     /** 2026-10-30 10:08:12；0 与负数按"没有"处理（EXIF 里 0 是占位符）。 */
     fun formatStamp(millis: Long?): String? {
         if (millis == null || millis <= 0L) return null
-        return stampFormat.get()!!.format(Date(millis))
-    }
-
-    private val stampFormat = object : ThreadLocal<SimpleDateFormat>() {
-        override fun initialValue(): SimpleDateFormat =
-            SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
+        // r749：展示格式统一走 LqDateFormat（先前是本地 ThreadLocal SimpleDateFormat）
+        return com.tabula.v3.ui.util.LqDateFormat.full(millis)
     }
 
     /**

@@ -1,0 +1,97 @@
+package com.tabula.v3.ui.util
+
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeFormatterBuilder
+import java.time.format.SignStyle
+import java.time.format.TextStyle
+import java.time.temporal.ChronoField
+import java.util.Locale
+import java.util.TimeZone
+
+/**
+ * 全 App 统一的**展示时间格式**（r749）。
+ *
+ * ## 为什么要收口
+ * 收口前有 15 处 `SimpleDateFormat` + 4 个私有 formatter，同一个时间在不同页面写成
+ * `2026-11-01 09:30` / `11-01 09:30` / `2026年11月1日` / `2026 Nov` —— 各页面自己定口径，
+ * 改一处不会同步到别处。
+ *
+ * ## 边界（刻意不做）
+ * - **不动解析**：`MediaInfoReader` 用 `SimpleDateFormat.parse` 读 EXIF 字符串，那是输入格式。
+ * - **不动数据键**：NAS 的 `yyyy-MM` 月份分组键是身份标识，不是给人看的。
+ * - **不动相对时间**：「刚刚 / 3 分钟前」是另一套语义，Statistics 里保留。
+ *
+ * 这里只提供「时间戳 → 给人看的字符串」的几种既有口径，输出与收口前逐字一致
+ * （包括 `TopBar` 那个「yyyy MMM」在异常大年份下不能冒出 `+` 号的怪例）。
+ */
+object LqDateFormat {
+
+    /** 信息面板 / 崩溃日志：`2026-11-01 09:30:15`。 */
+    fun full(
+        millis: Long,
+        locale: Locale = Locale.US,
+        zone: TimeZone = TimeZone.getDefault()
+    ): String = format("yyyy-MM-dd HH:mm:ss", millis, locale, zone)
+
+    /** 历史 / 统计 / 卡片副标题：`2026-11-01 09:30`。 */
+    fun dateTime(
+        millis: Long,
+        locale: Locale = Locale.getDefault(),
+        zone: TimeZone = TimeZone.getDefault()
+    ): String = format("yyyy-MM-dd HH:mm", millis, locale, zone)
+
+    /** NAS 扫描状态 / 重复页 / 同步页：`11-01 09:30`。 */
+    fun shortDateTime(
+        millis: Long,
+        locale: Locale = Locale.getDefault(),
+        zone: TimeZone = TimeZone.getDefault()
+    ): String = format("MM-dd HH:mm", millis, locale, zone)
+
+    /** 当天扫描提示：`09:30`。 */
+    fun time(
+        millis: Long,
+        locale: Locale = Locale.getDefault(),
+        zone: TimeZone = TimeZone.getDefault()
+    ): String = format("HH:mm", millis, locale, zone)
+
+    /** 文件日期顶部信息：`2026年11月1日`。 */
+    fun chineseDay(millis: Long, zone: ZoneId = ZoneId.systemDefault()): String =
+        DateTimeFormatter.ofPattern("yyyy年M月d日", Locale.CHINA)
+            .withZone(zone)
+            .format(Instant.ofEpochMilli(millis))
+
+    /** 时间未知就写「时间未知」；保留四清单原来的口径。 */
+    fun isoDayOrUnknown(millis: Long?, zone: ZoneId = ZoneId.systemDefault()): String {
+        if (millis == null) return "时间未知"
+        return DateTimeFormatter.ISO_LOCAL_DATE
+            .withZone(zone)
+            .format(Instant.ofEpochMilli(millis))
+    }
+
+    /**
+     * 牌堆顶栏：`2026 Nov`。
+     *
+     * ⚠️ 不能用 `ofPattern("yyyy MMM")`：java.time 对超过 4 位的年份会加 `+` 号
+     * （时间戳被错乘 1000 时旧测试钉的是 `58802 Dec`，不是 `+58802 Dec`）。
+     * 显式用 SignStyle.NOT_NEGATIVE 保持与旧 SimpleDateFormat 输出一致。
+     */
+    private val monthYearFormatter: DateTimeFormatter = DateTimeFormatterBuilder()
+        .appendValue(ChronoField.YEAR_OF_ERA, 4, 10, SignStyle.NOT_NEGATIVE)
+        .appendLiteral(' ')
+        .appendText(ChronoField.MONTH_OF_YEAR, TextStyle.SHORT)
+        .toFormatter(Locale.ENGLISH)
+
+    fun monthYear(millis: Long, zone: TimeZone = TimeZone.getDefault()): String =
+        monthYearFormatter.withZone(zone.toZoneId()).format(Instant.ofEpochMilli(millis))
+
+    private fun format(
+        pattern: String,
+        millis: Long,
+        locale: Locale,
+        zone: TimeZone
+    ): String = DateTimeFormatter.ofPattern(pattern, locale)
+        .withZone(zone.toZoneId())
+        .format(Instant.ofEpochMilli(millis))
+}

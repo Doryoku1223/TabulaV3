@@ -90,7 +90,7 @@ object CrashLog {
         externalLogFile(context)?.absolutePath ?: "(外部存储不可用)"
 
     private fun write(context: Context, thread: Thread, error: Throwable) {
-        val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
+        val stamp = com.tabula.v3.ui.util.LqDateFormat.full(System.currentTimeMillis())
         val text = buildString {
             appendLine("时间：$stamp")
             appendLine("版本：${versionLabel(context)}")

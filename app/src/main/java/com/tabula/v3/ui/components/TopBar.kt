@@ -353,11 +353,8 @@ private fun TopBarContent(
  * 格式化日期为 "2023 Jul" 格式
  * 注意：timestamp 已经是毫秒格式（在 LocalImageRepository 中已转换）
  */
-private fun formatDateForTopBar(timestamp: Long): String {
-    val date = Date(timestamp)  // 直接使用，已经是毫秒
-    val format = SimpleDateFormat("yyyy MMM", Locale.ENGLISH)
-    return format.format(date)
-}
+private fun formatDateForTopBar(timestamp: Long): String =
+    com.tabula.v3.ui.util.LqDateFormat.monthYear(timestamp)
 
 /**
  * 操作图标按钮组件 - 统一的图标按钮样式

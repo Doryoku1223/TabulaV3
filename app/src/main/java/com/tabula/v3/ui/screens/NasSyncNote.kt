@@ -9,9 +9,9 @@ package com.tabula.v3.ui.screens
 internal fun nasSyncNote(millis: Long, nowMillis: Long = System.currentTimeMillis()): String {
     val cal = java.util.Calendar.getInstance().apply { timeInMillis = millis }
     val now = java.util.Calendar.getInstance().apply { timeInMillis = nowMillis }
-    val hm = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(cal.time)
+    val hm = com.tabula.v3.ui.util.LqDateFormat.time(millis)
     val sameDay = cal.get(java.util.Calendar.YEAR) == now.get(java.util.Calendar.YEAR) &&
         cal.get(java.util.Calendar.DAY_OF_YEAR) == now.get(java.util.Calendar.DAY_OF_YEAR)
     return if (sameDay) "上次扫描 $hm" else "上次扫描 " +
-        java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault()).format(cal.time)
+        com.tabula.v3.ui.util.LqDateFormat.shortDateTime(millis)
 }

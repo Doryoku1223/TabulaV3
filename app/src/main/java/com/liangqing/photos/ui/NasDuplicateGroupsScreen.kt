@@ -362,8 +362,7 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                     }
                     if (showTopDetail) {
                         val loadedText = vm.nasDupLoadedAt?.let { millis ->
-                            "盘点于 " + java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault())
-                                .format(java.util.Date(millis)) + "。"
+                            "盘点于 " + com.tabula.v3.ui.util.LqDateFormat.shortDateTime(millis) + "。"
                         }.orEmpty()
                         com.tabula.v3.ui.components.InfoDetailBody(
                             text = "判定口径：先按文件大小分组（≥ 1 MB、≥ 2 份），再对每份取头 256 KB + 尾 256 KB 算 SHA-256。" +

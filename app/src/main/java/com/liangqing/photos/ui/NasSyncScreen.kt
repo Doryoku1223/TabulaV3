@@ -987,14 +987,14 @@ private fun NasStatusCard(
             vm.cacheSavedAtMillis?.let { millis ->
                 val cal = java.util.Calendar.getInstance().apply { timeInMillis = millis }
                 val now = java.util.Calendar.getInstance()
-                val hm = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(cal.time)
+                val hm = com.tabula.v3.ui.util.LqDateFormat.time(millis)
                 val sameDay = cal.get(java.util.Calendar.YEAR) == now.get(java.util.Calendar.YEAR) &&
                     cal.get(java.util.Calendar.DAY_OF_YEAR) == now.get(java.util.Calendar.DAY_OF_YEAR)
                 val dirs = vm.lastScanDirs?.let { (visited, pruned) ->
                     if (pruned > 0) "（列 $visited 个目录，跳过 $pruned 个未变）" else "（列 $visited 个目录）"
                 }.orEmpty()
                 val text = if (sameDay) "上次扫描：今天 $hm" else {
-                    "上次扫描：" + java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault()).format(cal.time)
+                    "上次扫描：" + com.tabula.v3.ui.util.LqDateFormat.shortDateTime(millis)
                 } + dirs
                 Text(text, fontSize = LqFont.Caption, color = secondaryTextColor)
             }
@@ -1544,7 +1544,7 @@ private fun ProbeCard(probe: PathProbeReport, textColor: Color, secondaryTextCol
 }
 
 private fun formatSyncStamp(millis: Long): String =
-    java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date(millis))
+    com.tabula.v3.ui.util.LqDateFormat.shortDateTime(millis)
 
 /** 剪枝只报数字时，用户没法核对「到底哪些目录被当成没变」。收起态只占一行。 */
 /**

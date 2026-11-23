@@ -232,5 +232,4 @@ private fun ReportDetailRow(label: String, value: String, textColor: Color, seco
 
 /** 历史要能排"哪天开始变多的"，所以给到分钟；日期-only 的 formatStamp 不够用。 */
 private fun formatReportTime(millis: Long): String =
-    java.time.Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault())
-        .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
+    com.tabula.v3.ui.util.LqDateFormat.dateTime(millis)

@@ -1038,10 +1038,8 @@ private fun rememberNasRescan(vm: NasSyncViewModel): Pair<Boolean, () -> Unit> {
 }
 
 /** 时间未知就明说 —— 用空白或今天的日期顶替，会让"按新旧"这件事变得不可信。 */
-internal fun formatStamp(millis: Long?): String {
-    val value = millis ?: return "时间未知"
-    return Instant.ofEpochMilli(value).atZone(ZoneId.systemDefault()).toLocalDate().toString()
-}
+internal fun formatStamp(millis: Long?): String =
+    com.tabula.v3.ui.util.LqDateFormat.isoDayOrUnknown(millis)
 
 /**
  * 清单还没有扫描结论时空态里的"重新扫描"直达按钮 —— 以前得回「NAS 同步」页按一次，现在就地可扫。
@@ -1117,10 +1115,8 @@ internal fun NasAutoMaintenanceNotice(vm: NasSyncViewModel, hasBacklog: Boolean)
     val scanStatus = when {
         scanning -> "正在扫描 NAS 与手机…"
         failed -> "上次扫描失败"
-        vm.lastScanAtMillis > 0 -> "已完成 · 盘点于 " + java.text.SimpleDateFormat(
-            "MM-dd HH:mm",
-            java.util.Locale.getDefault()
-        ).format(java.util.Date(vm.lastScanAtMillis))
+        vm.lastScanAtMillis > 0 -> "已完成 · 盘点于 " +
+            com.tabula.v3.ui.util.LqDateFormat.shortDateTime(vm.lastScanAtMillis)
         else -> "尚未扫描"
     }
     Column(

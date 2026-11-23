@@ -44,9 +44,7 @@ object CardMetadata {
         millis: Long,
         locale: java.util.Locale = java.util.Locale.getDefault(),
         zone: java.util.TimeZone = java.util.TimeZone.getDefault()
-    ): String = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", locale)
-        .apply { timeZone = zone }
-        .format(java.util.Date(millis))
+    ): String = LqDateFormat.dateTime(millis, locale, zone)
 
     fun line1(dateText: String, place: String?): String {
         val trimmed = place?.trim().orEmpty()

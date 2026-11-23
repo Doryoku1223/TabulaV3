@@ -1,0 +1,59 @@
+package com.tabula.v3.ui.util
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import java.time.ZoneId
+import java.util.Locale
+import java.util.TimeZone
+
+/**
+ * r749：统一展示时间格式，输出必须与收口前逐字一致。
+ *
+ * 用固定时区/Locale，避免 CI 与真机 default 不同导致假红。
+ */
+class LqDateFormatTest {
+
+    private val utc = TimeZone.getTimeZone("UTC")
+    private val millis = 1_793_518_200_000L // 2026-11-01 07:30 UTC
+
+    @Test
+    fun `full keeps seconds and US locale`() {
+        assertEquals("2026-11-01 07:30:00", LqDateFormat.full(millis, Locale.US, utc))
+    }
+
+    @Test
+    fun `date time keeps minutes`() {
+        assertEquals("2026-11-01 07:30", LqDateFormat.dateTime(millis, Locale.US, utc))
+    }
+
+    @Test
+    fun `short date time drops the year`() {
+        assertEquals("11-01 07:30", LqDateFormat.shortDateTime(millis, Locale.US, utc))
+    }
+
+    @Test
+    fun `time is clock only`() {
+        assertEquals("07:30", LqDateFormat.time(millis, Locale.US, utc))
+    }
+
+    @Test
+    fun `chinese day matches collection header`() {
+        assertEquals(
+            "2026年11月1日",
+            LqDateFormat.chineseDay(millis, ZoneId.of("UTC"))
+        )
+    }
+
+    @Test
+    fun `unknown day stays explicit`() {
+        assertEquals("时间未知", LqDateFormat.isoDayOrUnknown(null))
+        assertEquals("2026-11-01", LqDateFormat.isoDayOrUnknown(millis, ZoneId.of("UTC")))
+    }
+
+    @Test
+    fun `month year matches old top bar including oversized year`() {
+        assertEquals("2026 Nov", LqDateFormat.monthYear(millis, utc))
+        // r662 守卫钉过的「时间戳被错乘 1000」样本：旧 SimpleDateFormat 输出没有 '+'。
+        assertEquals("58804 Apr", LqDateFormat.monthYear(1_793_518_200_000_000L, utc))
+    }
+}

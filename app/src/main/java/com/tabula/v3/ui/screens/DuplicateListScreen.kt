@@ -831,7 +831,7 @@ private fun HandledRecordsDialog(
     onResetAll: () -> Unit
 ) {
     var confirmReset by remember { mutableStateOf(false) }
-    val timeFmt = remember { java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault()) }
+    val timeFmt = remember { { millis: Long -> com.tabula.v3.ui.util.LqDateFormat.shortDateTime(millis) } }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -942,7 +942,7 @@ private fun HandledRecordsDialog(
                                 )
                                 Text(
                                     text = if (resolvable)
-                                        timeFmt.format(java.util.Date(entry.atMillis)) +
+                                        timeFmt(entry.atMillis) +
                                             if (skipGroup != null) " · ${skipGroup.size} 张" else ""
                                     else "该组已随照片变化消失",
                                     color = colors.secondaryText,

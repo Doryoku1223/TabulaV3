@@ -18,7 +18,6 @@ import kotlin.math.roundToInt
  */
 object CollectionViewInfo {
 
-    private val DAY_FORMAT = DateTimeFormatter.ofPattern("yyyy年M月d日", Locale.CHINA)
 
     /** 微秒时间戳纠偏（r186 年份「58814」同源问题）：> 1e14 视为微秒。 */
     fun normalizeMillis(millis: Long): Long = if (millis > 100_000_000_000_000L) millis / 1000L else millis
@@ -26,8 +25,7 @@ object CollectionViewInfo {
     /** 顶部滚动信息；时间未知返回 null，由调用方退回显示「N 项」。 */
     fun topInfoText(timeMillis: Long?, zone: ZoneId = ZoneId.systemDefault()): String? {
         if (timeMillis == null) return null
-        val day = Instant.ofEpochMilli(normalizeMillis(timeMillis)).atZone(zone).toLocalDate()
-        return "文件日期 " + DAY_FORMAT.format(day)
+        return "文件日期 " + com.tabula.v3.ui.util.LqDateFormat.chineseDay(normalizeMillis(timeMillis), zone)
     }
 
     /** 按月压缩后的月份 key（year*12+month-1），保持条目出现顺序；时间未知 / 分组标题跳过。 */

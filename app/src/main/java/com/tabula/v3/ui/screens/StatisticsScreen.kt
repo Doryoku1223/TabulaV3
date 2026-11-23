@@ -1339,8 +1339,7 @@ private fun formatTimestamp(timestamp: Long): String {
         diff < 7 * 24 * 60 * 60 * 1000 -> "${diff / (24 * 60 * 60 * 1000)} 天前"
         else -> {
             // 带年份：同一条"删掉的旧照"可能是几年前拍的，只写月日分不清是哪一年
-            val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
-            sdf.format(Date(timestamp))
+            com.tabula.v3.ui.util.LqDateFormat.dateTime(timestamp)
         }
     }
 }
