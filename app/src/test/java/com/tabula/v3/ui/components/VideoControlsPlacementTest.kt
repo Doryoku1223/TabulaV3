@@ -46,11 +46,16 @@ class VideoControlsPlacementTest {
         )
         assertTrue(
             "横版的控制栏必须作为画面之后的兄弟节点渲染（不是叠在画面上的浮层）",
-            sheet.contains("controlsBar(Modifier.width(videoWidth))")
+            sheet.contains("controlsBar(Modifier.fillMaxWidth())")
         )
         assertTrue(
             "横版要预留控制栏高度，否则画面与栏会一起挤出可用区",
             sheet.contains("VIDEO_CONTROLS_RESERVE")
+        )
+        // r761（用户报障「进度条显示/隐藏会让视频一上一下」）：占位必须恒定。
+        assertTrue(
+            "控制栏必须装在固定高的卡槽里：直接当 Column 子项会让栏一淡出就重新居中，画面上下跳",
+            sheet.contains(".height(VIDEO_CONTROLS_RESERVE),")
         )
     }
 

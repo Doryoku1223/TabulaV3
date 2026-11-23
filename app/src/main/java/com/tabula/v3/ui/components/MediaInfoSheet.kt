@@ -617,13 +617,23 @@ fun VideoPlayerSurface(
 
         if (isLandscapeVideo) {
             // 横版：画面在上、控制栏紧跟其下，整体在可用区域里居中 —— 进度条不再压住画面。
+            // r761（用户报障「进度条显示/隐藏会让视频一上一下」）：控制栏的**占位恒定**。
+            // 以前把栏直接当 Column 的第二个子项，栏一淡出高度就没了 ⇒ Column 重新居中 ⇒ 画面跟着上下跳。
+            // 现在给它一条固定高的卡槽（VIDEO_CONTROLS_RESERVE，与上面扣掉的高度同源），栏只在槽里淡入淡出。
             Column(
                 modifier = Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Box(Modifier.width(videoWidth).height(videoHeight)) { videoCanvas() }
-                controlsBar(Modifier.width(videoWidth))
+                Box(
+                    modifier = Modifier
+                        .width(videoWidth)
+                        .height(VIDEO_CONTROLS_RESERVE),
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    controlsBar(Modifier.fillMaxWidth())
+                }
             }
         } else {
             // 竖版：维持 r675 拍板 —— 控制栏浮在画面底部，再按 controlsBottomInset 让开底部操作行。
