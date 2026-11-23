@@ -1,4 +1,4 @@
-# 共享组件盘点（r742–r753 / 0.60.3）
+# 共享组件盘点（r742–r755 / 0.60.4）
 
 > 用户诉求：「同样一个功能，在一个地方改了，另外一个地方又要再改一遍，不能同步，这个要完善，尽可能统一。」
 >
@@ -125,7 +125,17 @@ Activity 传 `showHdrBadges`）。
 
 **建议**：抽 `LqDateFormat`，只暴露三种相册语义：`date` / `dateTime` / `relative`。
 
-### ④ 空态：3 份实现 —— ⏸ 判定为「不该硬合」，留给下一位 agent 判断
+### ④ 空态：3 份实现 —— ✅ r755 已统一（保留差异槽）
+
+**r755 做法**：`EmptyStateView` 扩 6 个槽（`fullScreen` / `header` / `extra` / `titleStyle` /
+`descriptionCentered` / `horizontalPadding`），三处共用同一组件：
+- 牌堆：Logo 走 `header`，仍保留导航出口（`actionText`）；
+- 重复页：「已处理 N 组」+ 累计战果走 `extra`，**信息一条不少**；
+- 内容区（四清单/相册/回收站）不变。
+护栏：`EmptyStateUnificationTest` 3 条。
+**坑**：`modifier` 必须排在所有带默认值参数之前（`ComposableParamOrder`，r542 同款）。
+
+<details><summary>收口前的原始判断（留档）</summary>
 
 - `EmptyStateView.kt:36`（共享件，5 处在用）：**内容区**空态，100dp 灰圆底 + 48dp 图标 +
   标题 + 描述 + 链接式动作；用在四清单 / 重复组 / 相册详情 / 回收站。
@@ -139,6 +149,8 @@ Activity 传 `showHdrBadges`）。
 **给下一位 agent 的建议**：若确要统一，先与用户确认「是否接受视觉与信息层级变化」，
 而不是直接改代码。
 
+</details>
+
 ### ⑤ 顶栏 —— 选择态 ✅ r750 已合；非选择态 ⏸ 判定为「不该硬合」
 
 **已合（r750）**：`LqSelectionTopBar` —— 四清单 / NAS 重复组 / 相册详情 / 回收站
@@ -146,8 +158,11 @@ Activity 传 `showHdrBadges`）。
 相册的字号与回收站的居中通过参数保留，**只合实现、不改观感**。
 （审计里写的 `DeckGalleryGrid:446/806` 是误判——那是底部「批量操作」弹层，不是顶栏。）
 
-**未合（非选择态 6 处）**：`NasHistoryScreen`、`NasSyncScreen`（2）、`PhotoSearchScreen`、
-`AlbumViewScreen`、`AlbumCleanupScopePage`。逐处看下来**结构不同**：
+**r755 已合（NAS 三页 + 整理范围页）**：`NasHistoryScreen`、`NasSyncScreen`（主顶栏 +
+文件夹选择页走 `trailing`）、`AlbumCleanupScopePage`（START 对齐）收进 `LqTopBar`。
+
+**仍未合（2 处，属内容型 header 而非重复实现）**：`PhotoSearchScreen`（返回 + 输入框同行）、
+`AlbumViewScreen`（emoji + 双行统计 + 点击回顶）。逐处看下来**结构不同**：
 - 搜索页是「返回 + 搜索输入框」同行，塞不进 `LqTopBar` 的居中标题槽；
 - NAS 同步/历史页是 16dp 横距 + 居中标题（Material `titleLarge`），与 `LqTopBar`
   的 56dp / 12dp / 20sp 口径不同——这是 r601 记过的「设置页 vs 二级页」差异，
@@ -165,7 +180,7 @@ Activity 传 `showHdrBadges`）。
 
 **建议**：只挑「语义上可撤销却用了 Toast」的补齐，别为了数字好看全换。
 
-### ⑦ 确认对话框：3 处直接 `AlertDialog` —— ⏸ 判定为「不该硬合」
+### ⑦ 确认对话框：3 处直接 `AlertDialog` —— ⏸ **仍未做**，需用户拍板
 
 - `NasSyncScreen`：带可勾选列表的自定义对话框（`LqConfirmDialog` 只有纯文本槽）。
 - `MainActivity`：自定义标题（删除图标 + 文案）+ 自定义颜色的危险确认。

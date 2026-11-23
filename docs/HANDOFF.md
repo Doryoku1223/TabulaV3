@@ -1,8 +1,11 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r747 快照 · 2026-11-23 · **已出货 575（0.59.7），用户已装 569**）
+## 🚨 换手第一屏（r755 快照 · 2026-11-23 · **已出货 582（0.60.4），用户已装 569**）
 
-- **代码 HEAD = r747（`git log -1` 自取）**。版本 **575 / 0.59.7-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**用户已确认手机上是 569（r741）**，570–575 待装（装 575 即可，含全部）。包=`两清-r747-大图比例与回执修复-0.59.7.apk`（126,535,418 B / md5 `03061beab699440064e2eb44b50c2144`；dex 红线 PASS，最高 NasDeckScreenKt=191 / CollectionScreenKt=171 / AlbumViewScreenKt=164 / DeckScreenKt=159）。GATE **1354/0/0/8**（211 XML）+ detekt 0 + lint 0 errors（41W）全绿。
+- **代码 HEAD = r755（`git log -1` 自取）**。版本 **582 / 0.60.4-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**用户已确认手机上是 569（r741）**，570–582 待装（**装 582 即可，含全部**）。包=`两清-r755-空态与顶栏观感统一-0.60.4.apk`（126,519,030 B / md5 `e140d34f6884e1a752c6ba6cb1b97a08`；dex 红线 PASS，最高 NasDeckScreenKt=196 / CollectionScreenKt=187 / AlbumViewScreenKt=164 / DeckScreenKt=159）。GATE **1376/0/0/8**（212 XML）+ detekt 0 + lint 0 errors（42W）全绿。
+- **⚠️ 本轮无真机验证**：570–582 全部只在 CI 门禁通过，用户尚未安装。r747 之后有 8 轮改动（见 0.20–0.25），**下一位 agent 接手时请先请用户装 582 并回归**，重点验：手机独有大图比例、NAS 独有撤销胶囊、牌堆大图下滑归类、NAS 牌堆分享收藏、四清单顶栏与空态。
+- **本日第二轮主线（r742–r755）：共享组件收口**。详见 `docs/SHARED-COMPONENTS-AUDIT.md`，
+  **未完成项与「判定不做」的理由见该文档 §二、§二之二·续、§二之三、§五**——接手前请先读那一份。
 - **本日主线（r718~r741）：牌堆/查看器全面统一工程**——核心是把「手机牌堆 / NAS 四清单牌堆 / 图库四清单浏览器 / 搜索页」的大图查看器收敛为**同一个组件 SwipeableViewerOverlay**，并把卡片渲染、手势、回执胶囊、完成页口径全部对齐。以下按主题汇总（详细轮次见下方 r7xx 条目）：
 
   **① 查看器统一（组件层）**
@@ -42,6 +45,94 @@
   - 使用前须知：logo 120→72dp、头部固定只滚卡片、正文两端对齐（r713）。
 - **⚠️ 三条工程铁律（本轮反复踩）**：①**多函数文件的 python 锚点插入必先 grep 全文件确认锚点唯一**——本轮两次把代码插进错误函数（CollapsibleCollectionHeader/SizeMismatch），编译错误行号会指向错误函数，先确认函数边界；②**改共享构件前必 grep `app/src/test` 同族守卫字符串**（NasDeckAlignmentTest / ButtonUnificationTest / LqDocPageConsistencyTest 都钉过源码，本轮守卫红过 2 次）；③**GATE 红时绝不出货**——本轮两次 detekt 红期间打出包，必须 `testDebugUnitTest && detekt && lintDebug` 全绿后才 `lq_ship.py`。
 - **历史轮次**（r702 及以前）见下方按版本分节的条目；本节只保留近 40 轮的摘要。
+
+## 📌 共享组件收口：已完成 / 未完成一览（r742–r755）
+
+> 详细病根、证据、护栏见 `docs/SHARED-COMPONENTS-AUDIT.md`。这里只给「接手要立刻知道的事」。
+
+### ✅ 已完成（可放心，有护栏）
+
+| 轮次 | 内容 | 共享件 | 护栏 |
+|---|---|---|---|
+| r742 | 撤销/回执胶囊六处一个锚点 | `UndoSnackbarAnchor` | `UndoSnackbarFeedbackTest` |
+| r743 | 尺寸格式化五份→一份 | `LqSizeFormat` | `LqSizeFormatTest` |
+| r743 | 手机独有归类弹层封面同源 | `albumCoverPool` | `PhoneOnlyClassifyPickerTest` |
+| r745 | 查看器**接口层**合并（一条 items + 一套回调） | `ViewerItem` | `ViewerPipelineUnificationTest` |
+| r749 | 日期展示格式 12 处收口 | `LqDateFormat` | `LqDateFormatTest` + `DateFormatUnificationTest` |
+| r750 | 选择态顶栏四处 | `LqSelectionTopBar` | `SelectionTopBarUnificationTest` |
+| r751 | 卡片角标计算两份 | `rememberImageBadges` | `MediaBadgeUnificationTest` |
+| r752 | 查看器缩放钳制/归位 | `ViewerZoomPolicy` | `ViewerZoomPolicyTest` |
+| r753 | 视频首帧两处 | `VideoPoster` | `VideoPosterAdoptionTest` |
+| r755 | NAS 三页顶栏 + 三处空态 | `LqTopBar` / `EmptyStateView` | `EmptyStateUnificationTest` + `LqTopBarConsistencyTest` |
+
+### ⏸ 未完成（3 项，均需用户先拍板，**不要直接动手**）
+
+**① 确认对话框 3 处（`NasSyncScreen` / `MainActivity` / `DuplicateListScreen`）**
+- `NasSyncScreen`：带**可勾选列表**的自定义对话框，`LqConfirmDialog` 只有纯文本槽 → 换不了。
+- `MainActivity`：自定义标题（删除图标 + 文案）+ 危险色，换过去会丢图标标题。
+- `DuplicateListScreen`：纯确认型，**技术上可换**，但用了页面私有配色 `colors.infoBg/infoText`，
+  换 `LqConfirmDialog` 会改变这一页配色。
+- **需要用户回答**：接受这三处观感变化吗？接受哪几处？
+
+**② 内容型顶栏 2 处（`AlbumViewScreen` / `PhotoSearchScreen`）**
+- 相册页：emoji + 双行统计（时间·地点）+ 点击标题回顶。
+- 搜索页：返回键与搜索输入框同一行。
+- **这不是「重复实现」，是功能结构不同**。要统一必须先设计「带副标题/自定义内容槽的顶栏」，
+  属新组件设计，不是收口。**建议不做**。
+
+**③ 查看器渲染器本体合并（`SwipeableImagePage` vs `RemoteViewerPage`）**
+- 已完成**接口层**（r745）与**缩放策略**（r752）；对两页逐块扫描后，**只剩 1 处 5 行
+  `graphicsLayer` 属性块重复**，无进一步去重收益。
+- 剩下的 ~1000 行差异是**本质的**：本地页走 Coil + EXIF/HDR 对比/实况播放/MediaStore 视频；
+  远端页走 WebDAV 拉图/鉴权播放/头范围读 EXIF。
+- **结论：继续合并属「架构简化」而非「消除重复」，收益接近零、风险是手势/缩放回归
+  （r735/r736 已炸过两次）。建议不做，除非用户明确要求。**
+
+### ⚠️ 牌堆能不能合并？（用户问过，已有结论）
+
+**手势引擎与卡片壳早就合并了**：手机牌堆与 NAS 牌堆都用同一个 `SwipeableCardStack`
++ 统一模型 `DeckItem.Local/Nas`（r657）。**不需要再合**。
+
+没合的是两个**页面级外壳**：`DeckScreen`(2610 行) 与 `NasDeckScreen`(632 行)。
+它们各自持有不同状态机（本机批次/图集清理/NAS 清理/分批队列/断点恢复），
+不是「同一实现抄两遍」。合并属重构高风险区，**建议不做**。
+
+---
+
+### 0.25 r755（2026-11-23）—— 观感统一第一批：NAS 三页顶栏 + 三处空态
+
+- **顶栏**：`NasHistoryScreen`、`NasSyncScreen`（主顶栏 + 文件夹选择页走 `trailing` 放「确定」）、
+  `AlbumCleanupScopePage`（START 对齐）四处手搓结构收进 `LqTopBar`，统一 56dp / 12dp / 20sp。
+- **保留不动**：相册页顶栏（emoji + 双行统计 + 点击回顶）与搜索页（返回 + 输入框同行）
+  是**内容型 header**，硬套 `LqTopBar` 会丢功能。
+- **空态**：`EmptyStateView` 扩 6 个槽（`fullScreen` / `header` / `extra` / `titleStyle` /
+  `descriptionCentered` / `horizontalPadding`），牌堆空态（Logo 走 `header`，仍保留导航出口）
+  与重复页空态（「已处理 N 组」+ 累计战果走 `extra`，**信息一条不少**）改为调用共享件。
+- **踩坑记录**：`modifier` 必须排在所有带默认值参数之前，否则 `ComposableParamOrder` 红（r542 同款）。
+- 护栏：`EmptyStateUnificationTest` 3 条 + `LqTopBarConsistencyTest` 新增 NAS 三页断言。
+
+### 0.24 r753（2026-11-23）—— 视频首帧收编到 VideoPoster
+
+回收站牌堆与 NAS 卡片各自 `new MediaMetadataRetriever` 取 `frameAtTime`，绕过了
+`VideoPoster` 的**字节计量缓存 + 4K 帧降采样**（4K 一帧 ≈ 33MB，堆 256MB 时翻几张就打穿）。
+两处收编；NAS 卡片函数改 `suspend` 去掉嵌套 `runBlocking`。护栏 `VideoPosterAdoptionTest`。
+
+### 0.23 r752（2026-11-23）—— 查看器缩放策略收口
+
+本地页 `clampOffset`/`animateToOriginalScale` 与远端页 `clampRemote`/`animateRemoteToOriginal`
+**逐字相同**，收口为 `components/ViewerZoomPolicy`（纯函数 + 协程扩展），零观感变化。
+护栏 `ViewerZoomPolicyTest` 4 条。
+
+### 0.22 r751（2026-11-23）—— 卡片角标计算收口
+
+`CardStack` 与 `RecycleBinScreen` 的 `rememberImageBadges` 逐字相同，收进 `MediaBadges.kt`。
+护栏 `MediaBadgeUnificationTest`。
+
+### 0.21 r750（2026-11-23）—— 选择态顶栏统一
+
+`LqSelectionTopBar`：四清单 / NAS 重复组 / 相册详情 / 回收站四处合为一个组件。
+默认口径 = r307/r374 拍板的四清单样式；相册字号、回收站居中通过参数保留（**只合实现不改观感**）。
+护栏 `SelectionTopBarUnificationTest`。
 
 ### 0.20 r747（2026-11-23）—— 手机独有大图比例 + 四清单回执 z 序
 
