@@ -1096,7 +1096,6 @@ private fun SwipeableImagePage(
 
     val minScale = 1f
     val maxScale = 8f
-    val doubleTapScale = 3f
     
     // 当前缩放值（用于判断状态）
     val currentScale = animatedScale.value
@@ -1372,7 +1371,13 @@ private fun SwipeableImagePage(
                             isPressing = false
                         },
                         onDoubleTap = { tapOffset ->
-                            val targetScale = if (currentScale > 1.2f) minScale else doubleTapScale
+                            // r756：这里必须读 Animatable 的**实时**值。这个 pointerInput 的 key 不含
+                            // 缩放值，lambda 只在首次组合捕获一次快照，双指缩放/双击放大之后
+                            // 闭包里的 currentScale 永远是 1f ⇒ 第二次双击又算出 3x，用户看到的就是
+                            // 「双击能放大，然后就缩不回去了」。改成读 targetValue（与 onTap 同口径），
+                            // 目标倍率交给共享策略，别再让两页各写一份阈值。
+                            val liveScale = animatedScale.targetValue
+                            val targetScale = ViewerZoomPolicy.nextDoubleTapScale(liveScale, minScale = minScale)
                             if (zoomSize.width <= 0f || zoomSize.height <= 0f) {
                                 scope.launch {
                                     animatedScale.animateTo(targetScale, spring(dampingRatio = 0.8f, stiffness = 400f))
@@ -1385,8 +1390,11 @@ private fun SwipeableImagePage(
                                 animateToOriginalScale()
                             } else {
                                 val center = Offset(zoomSize.width / 2f, zoomSize.height / 2f)
-                                val scaleChange = targetScale / currentScale
-                                val newOffset = (currentOffset + (tapOffset - center) * (1 - scaleChange))
+                                // 位移/起始倍率同样取实时值，避免用首次组合的快照做插值。
+                                val scaleFrom = animatedScale.value.coerceAtLeast(0.01f)
+                                val scaleChange = targetScale / scaleFrom
+                                val liveOffset = Offset(animatedOffsetX.value, animatedOffsetY.value)
+                                val newOffset = (liveOffset + (tapOffset - center) * (1 - scaleChange))
                                 val clampedOffset = clampOffset(newOffset, targetScale, zoomSize)
                                 scope.launch {
                                     launch {
@@ -1719,7 +1727,10 @@ private fun RemoteViewerPage(
                                             val center = Offset(size.width / 2f, size.height / 2f)
                                             val scaleRatio = if (animatedScale.value == 0f) 1f else newScale / animatedScale.value
                                             val panMultiplier = animatedScale.value.coerceIn(1f, 8f)
-                                            val newOffset = (currentOffset + Offset(panChange.x * panMultiplier, panChange.y * panMultiplier)) +
+                                            // r756：远端页这条手势的 key 是 Unit（永不重启），
+                                            // 用组合期 currentOffset 会让双指拖动每帧都从 0 起算。
+                                            val liveOffset = Offset(animatedOffsetX.value, animatedOffsetY.value)
+                                            val newOffset = (liveOffset + Offset(panChange.x * panMultiplier, panChange.y * panMultiplier)) +
                                                 (centroid - center) * (1 - scaleRatio)
                                             val clamped = clampRemote(newOffset, newScale, size)
                                             scope.launch {
@@ -1767,7 +1778,9 @@ private fun RemoteViewerPage(
                                 } else if (animatedScale.targetValue > 1.05f) animateRemoteToOriginal() else onDismiss()
                             },
                             onDoubleTap = { tapOffset ->
-                                val target = if (currentScale > 1.2f) 1f else 3f
+                                // r756：与本地页同一处修正——读实时值，不要组合期快照。
+                                val liveScale = animatedScale.targetValue
+                                val target = ViewerZoomPolicy.nextDoubleTapScale(liveScale)
                                 if (zoomSize.width <= 0f || zoomSize.height <= 0f) {
                                     animateRemoteToOriginal()
                                     return@detectTapGestures
@@ -1776,8 +1789,10 @@ private fun RemoteViewerPage(
                                     animateRemoteToOriginal()
                                 } else {
                                     val center = Offset(zoomSize.width / 2f, zoomSize.height / 2f)
-                                    val scaleChange = target / currentScale
-                                    val newOffset = currentOffset + (tapOffset - center) * (1 - scaleChange)
+                                    val scaleFrom = animatedScale.value.coerceAtLeast(0.01f)
+                                    val scaleChange = target / scaleFrom
+                                    val liveOffset = Offset(animatedOffsetX.value, animatedOffsetY.value)
+                                    val newOffset = liveOffset + (tapOffset - center) * (1 - scaleChange)
                                     val clamped = clampRemote(newOffset, target, zoomSize)
                                     scope.launch {
                                         launch { animatedScale.animateTo(target, spring(dampingRatio = 0.8f, stiffness = 400f)) }

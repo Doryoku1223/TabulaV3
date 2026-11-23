@@ -30,6 +30,26 @@ object ViewerZoomPolicy {
         )
     }
 
+    /** 双击放大倍率（本地页与远端页同值）。 */
+    const val DOUBLE_TAP_SCALE = 3f
+
+    /** 双击判定「当前已放大」的阈值：大于它 = 再双击是缩小回原比例。 */
+    const val DOUBLE_TAP_ZOOMED_THRESHOLD = 1.2f
+
+    /**
+     * r756：双击在「原比例 ↔ 放大倍率」之间切换。
+     *
+     * **入参必须是 Animatable 的实时值**（`animatedScale.targetValue`），不是组合期的
+     * `animatedScale.value` 快照——`pointerInput` 的 key 不含缩放值时，lambda 只在首次组合
+     * 捕获一次，放大后闭包里的缩放值仍是 1f，第二次双击又算出放大（用户报障：
+     * 「双击能放大，然后就缩不回去了」）。
+     */
+    fun nextDoubleTapScale(
+        currentScale: Float,
+        minScale: Float = 1f,
+        zoomScale: Float = DOUBLE_TAP_SCALE
+    ): Float = if (currentScale > DOUBLE_TAP_ZOOMED_THRESHOLD) minScale else zoomScale
+
     /** 双击/松手后三个通道并发归位（缩放 1f、位移 0）。 */
     fun CoroutineScope.animateToOriginal(
         scale: Animatable<Float, *>,

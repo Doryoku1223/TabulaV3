@@ -43,11 +43,39 @@ class ViewerZoomPolicyTest {
     }
 
     @Test
-    fun `both viewer pages delegate to the shared policy`() {
-        val root = listOf(File("src/main/java"), File("app/src/main/java"))
+    fun `double tap toggles zoom in and back out`() {
+        // r756 用户报障：双击能放大，之后就缩不回去。根因是双击闭包读了组合期快照（恒 1f）。
+        assertEquals(3f, ViewerZoomPolicy.nextDoubleTapScale(1f), 0.0001f)
+        assertEquals(1f, ViewerZoomPolicy.nextDoubleTapScale(3f), 0.0001f)
+        assertEquals(3f, ViewerZoomPolicy.nextDoubleTapScale(1.1f), 0.0001f)
+        assertEquals(1f, ViewerZoomPolicy.nextDoubleTapScale(1.5f), 0.0001f)
+        assertEquals(1f, ViewerZoomPolicy.nextDoubleTapScale(8f), 0.0001f)
+        // 来回切换必须收敛，不能越点越大。
+        var scale = 1f
+        repeat(4) { scale = ViewerZoomPolicy.nextDoubleTapScale(scale) }
+        assertEquals(1f, scale, 0.0001f)
+    }
+
+    @Test
+    fun `double tap no longer uses a composition snapshot`() {
+        val viewer = File(sourceRoot(), "com/tabula/v3/ui/components/SwipeableViewerOverlay.kt").readText()
+
+        assertTrue("两页双击都要走共享策略", viewer.contains("ViewerZoomPolicy.nextDoubleTapScale("))
+        assertFalse(
+            "双击里不许再读组合期快照 currentScale（放大后恒为 1f ⇒ 缩不回去）",
+            viewer.contains("if (currentScale > 1.2f)")
+        )
+        assertFalse("目标倍率不许再各写一份", viewer.contains("val doubleTapScale = 3f"))
+    }
+
+    private fun sourceRoot(): File =
+        listOf(File("src/main/java"), File("app/src/main/java"))
             .firstOrNull { it.isDirectory }
             ?: throw AssertionError("找不到源码目录，测试需在 app 模块目录下运行")
-        val viewer = File(root, "com/tabula/v3/ui/components/SwipeableViewerOverlay.kt").readText()
+
+    @Test
+    fun `both viewer pages delegate to the shared policy`() {
+        val viewer = File(sourceRoot(), "com/tabula/v3/ui/components/SwipeableViewerOverlay.kt").readText()
 
         assertTrue("两页都要调用共享钳制", viewer.contains("ViewerZoomPolicy.clampOffset"))
         assertTrue("两页都要调用共享归位", viewer.contains("scope.animateToOriginal("))

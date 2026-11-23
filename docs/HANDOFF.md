@@ -1,9 +1,10 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r755 快照 · 2026-11-23 · **已出货 582（0.60.4），用户已装 569**）
+## 🚨 换手第一屏（r756 快照 · 2026-11-23 · **已出货 583（0.60.5），用户已装 569**）
 
-- **代码 HEAD = r755（`git log -1` 自取）**。版本 **582 / 0.60.4-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**用户已确认手机上是 569（r741）**，570–582 待装（**装 582 即可，含全部**）。包=`两清-r755-空态与顶栏观感统一-0.60.4.apk`（126,519,030 B / md5 `e140d34f6884e1a752c6ba6cb1b97a08`；dex 红线 PASS，最高 NasDeckScreenKt=196 / CollectionScreenKt=187 / AlbumViewScreenKt=164 / DeckScreenKt=159）。GATE **1376/0/0/8**（212 XML）+ detekt 0 + lint 0 errors（42W）全绿。
-- **⚠️ 本轮无真机验证**：570–582 全部只在 CI 门禁通过，用户尚未安装。r747 之后有 8 轮改动（见 0.20–0.25），**下一位 agent 接手时请先请用户装 582 并回归**，重点验：手机独有大图比例、NAS 独有撤销胶囊、牌堆大图下滑归类、NAS 牌堆分享收藏、四清单顶栏与空态。
+- **代码 HEAD = r756（`git log -1` 自取）**。版本 **583 / 0.60.5-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**用户已确认手机上是 569（r741）**，570–583 待装（**装 583 即可，含全部**）。包=`两清-r756-双击可放大可缩回-0.60.5.apk`（126,519,030 B / md5 `e8985ae1dfe84c67b89ca61014e3ef32`；dex 红线 PASS，最高 NasDeckScreenKt=196 / CollectionScreenKt=187 / AlbumViewScreenKt=164 / DeckScreenKt=159）。GATE **1381/0/0/8**（220 XML）+ detekt 0 + lint 0 errors（42W）全绿（`BUILD SUCCESSFUL in 8m 24s`）。
+- **本轮修的用户报障（r756）**：大图查看器「双击能放大，之后就缩不回去了」。**已在模拟器 583 实测通过**（牌堆查看器 + 图库查看器两条路径，双击放大 → 再双击回原比例，截图像素级一致）。根因与修法见 0.26。
+- **⚠️ 除 r756 这一处外仍无真机验证**：570–582 只在 CI 门禁通过，用户尚未安装。**下一位 agent 接手时请先请用户装 583 并回归**，重点验：手机独有大图比例、NAS 独有撤销胶囊、牌堆大图下滑归类、NAS 牌堆分享收藏、四清单顶栏与空态。
 - **本日第二轮主线（r742–r755）：共享组件收口**。详见 `docs/SHARED-COMPONENTS-AUDIT.md`，
   **未完成项与「判定不做」的理由见该文档 §二、§二之二·续、§二之三、§五**——接手前请先读那一份。
 - **本日主线（r718~r741）：牌堆/查看器全面统一工程**——核心是把「手机牌堆 / NAS 四清单牌堆 / 图库四清单浏览器 / 搜索页」的大图查看器收敛为**同一个组件 SwipeableViewerOverlay**，并把卡片渲染、手势、回执胶囊、完成页口径全部对齐。以下按主题汇总（详细轮次见下方 r7xx 条目）：
@@ -64,6 +65,7 @@
 | r752 | 查看器缩放钳制/归位 | `ViewerZoomPolicy` | `ViewerZoomPolicyTest` |
 | r753 | 视频首帧两处 | `VideoPoster` | `VideoPosterAdoptionTest` |
 | r755 | NAS 三页顶栏 + 三处空态 | `LqTopBar` / `EmptyStateView` | `EmptyStateUnificationTest` + `LqTopBarConsistencyTest` |
+| r756 | 双击「放大 ↔ 缩回」倍率两页一个口径 | `ViewerZoomPolicy.nextDoubleTapScale` | `ViewerZoomPolicyTest`（含源码守卫） |
 
 ### ⏸ 未完成（3 项，均需用户先拍板，**不要直接动手**）
 
@@ -98,6 +100,37 @@
 不是「同一实现抄两遍」。合并属重构高风险区，**建议不做**。
 
 ---
+
+### 0.26 r756（2026-11-23）—— 修「双击放大后缩不回去」+ 双击倍率收口
+
+**用户报障**：「手机牌堆、手机图集浏览器（包括手机独有）打开大图，双击图片能放大，然后就不能双击图片再缩小了。」
+
+**根因（不是动画、不是手势冲突）**：`SwipeableImagePage`（本地页）的双击回调读的是
+**组合期快照** `val currentScale = animatedScale.value`。该 `pointerInput` 的 key 是
+`(isHdr, motionInfo, image.isVideo, infoExpanded)` —— **不含缩放值**，所以 lambda 只在首次组合
+创建一次，放大之后闭包里的 `currentScale` 永远是 `1f`，第二次双击又算出「放大到 3x」。
+远端页（`RemoteViewerPage`）因为 key 里带了 `currentScale` 会重启而侥幸正常，但同一份
+「读快照」写法一旦有人改 key 就会一起炸。
+
+**修法**：
+- `ViewerZoomPolicy` 新增 `DOUBLE_TAP_SCALE = 3f` / `DOUBLE_TAP_ZOOMED_THRESHOLD = 1.2f` /
+  `nextDoubleTapScale(currentScale, minScale, zoomScale)` —— 双击「原比例 ↔ 放大」的判定从此只有一份。
+- 两页的双击都改成**读实时值** `animatedScale.targetValue`（与 `onTap` 早已使用的口径一致），
+  插值用的起始倍率/位移也改为 `animatedScale.value` / `Offset(animatedOffsetX.value, …)`；
+  本地页删掉私有 `val doubleTapScale = 3f`。
+- 顺手修同族隐患：远端页双指拖动那条 `pointerInput(Unit)`（**永不重启**）同样用了组合期
+  `currentOffset`，双指拖动会每帧从 0 起算 —— 改为读实时位移。
+
+**护栏**：`ViewerZoomPolicyTest` 新增 2 条 —— ①`nextDoubleTapScale` 来回切换收敛（1→3→1→3→1）；
+②源码守卫：两页必须调 `ViewerZoomPolicy.nextDoubleTapScale(`，且不许再出现
+`if (currentScale > 1.2f)` 与 `val doubleTapScale = 3f`。
+
+**实测（模拟器 583，`emulator-5554`，未 wipe）**：牌堆查看器 `input tap` 连点两次 → 3x 放大；
+再连点两次 → 回原比例（与放大前截图一致，页码 1/15 不变）；相机图集 `Camera` → 图片行双击
+（页码 7/8）同样放大 → 回位。`adb logcat -b crash` 无 `com.liangqing.photos` 记录。
+
+> ⚠️ 截图里那张「System UI isn't responding」是**照片本身的内容**（一张带 ANR 弹窗的旧截图），
+> 不是真弹窗 —— 放大后文字跟着变大即可证明。别再被它误导去查 ANR。
 
 ### 0.25 r755（2026-11-23）—— 观感统一第一批：NAS 三页顶栏 + 三处空态
 
