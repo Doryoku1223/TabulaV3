@@ -711,26 +711,39 @@ fun SizeMismatchCollectionScreen(
     // r304（用户拍板）：与 NAS 独有同款 —— 上滑把 NAS 那份移入隔离区、下滑忽略整组。
     // 本页一组两副本，身份键是「nasKey|phoneKey」，摘除时用同一个复合键。
     var viewerRemovedKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
+    // r741（用户：四清单回执胶囊统一 + 删除卡顿同修）：乐观摘除 + 回执胶囊。
+    var smViewerReceipt by remember { mutableStateOf<String?>(null) }
+    var smPendingRemoval by remember { mutableStateOf<Set<String>>(emptySet()) }
     val rawItems = backlog?.sizeMismatch.orEmpty()
     // r310（跨页一致性）：同 NAS 独有页，把剔除提到 items 这一层，宫格 entries 才会同步。
-    val items = remember(rawItems, viewerRemovedKeys) {
-        rawItems.filter { it.nasIdentity.key + "|" + it.phoneIdentity.key !in viewerRemovedKeys }
+    val items = remember(rawItems, viewerRemovedKeys, smPendingRemoval) {
+        rawItems.filter {
+            val compound = it.nasIdentity.key + "|" + it.phoneIdentity.key
+            compound !in viewerRemovedKeys && compound !in smPendingRemoval
+        }
     }
     var viewing by remember { mutableStateOf<SizeMismatchItem?>(null) }
     var viewingRect by remember { mutableStateOf(com.tabula.v3.ui.components.SourceRect()) }
     // r486：查看器按屏幕显示顺序翻页（与 NAS 独有页同一条规矩）。
     var viewingOrder by remember { mutableStateOf<List<String>>(emptyList()) }
-    val context2 = LocalContext.current
+    // r741：Toast 换 UndoSnackbar 后 context2 不再使用（detekt 死码），删除。
 
-    // r486：与 NAS 独有页同一套回执 —— 成功才摘项，失败 Toast 说明原因。
+    // r486：与 NAS 独有页同一套回执 —— 成功才摘项，失败说明原因。
+    // r741：Toast → UndoSnackbar（纯回执模式，与另三清单统一）；乐观摘除失败回滚。
     LaunchedEffect(vm.lastActionOutcome) {
         val outcome = vm.lastActionOutcome ?: return@LaunchedEffect
-        android.widget.Toast.makeText(context2, outcome.message, android.widget.Toast.LENGTH_LONG).show()
+        smViewerReceipt = outcome.message
         if (outcome.keys.isNotEmpty()) {
             val compound = items
                 .filter { it.nasIdentity.key in outcome.keys }
                 .map { it.nasIdentity.key + "|" + it.phoneIdentity.key }
-            if (compound.isNotEmpty()) viewerRemovedKeys = viewerRemovedKeys + compound
+            if (compound.isNotEmpty()) {
+                viewerRemovedKeys = viewerRemovedKeys + compound
+                smPendingRemoval = smPendingRemoval - compound
+            }
+        } else {
+            viewerRemovedKeys = viewerRemovedKeys - smPendingRemoval
+            smPendingRemoval = emptySet()
         }
         vm.consumeActionOutcome()
     }
@@ -808,6 +821,15 @@ fun SizeMismatchCollectionScreen(
                 vm = vm,
                 modifier = thumbModifier
             )
+        },
+        bottomOverlay = {
+            com.tabula.v3.ui.components.UndoSnackbar(
+                visible = smViewerReceipt != null,
+                message = smViewerReceipt.orEmpty(),
+                undoText = "",
+                onUndo = {},
+                onDismiss = { smViewerReceipt = null }
+            )
         }
     )
 
@@ -847,6 +869,8 @@ fun SizeMismatchCollectionScreen(
             swipeHints = ViewerSwipeHints.NasQuarantine,
             // r486：同 NAS 独有页 —— 上滑永远接，闸门交给 vm 并回一句话；摘项只由回执驱动。
             onDeleteEntry = { entry: RemoteViewerEntry ->
+                // r741：乐观摘除——飞出后立刻换页；失败回执放回。
+                smPendingRemoval = smPendingRemoval + entry.key
                 vm.cleanBacklog(setOf(entry.key.substringBefore('|')))
             },
             onClassifyEntry = { entry ->

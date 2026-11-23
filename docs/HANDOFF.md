@@ -1,71 +1,47 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r740 快照 · 2026-11-23 · **已出货 568，真机待装（0.59.0）**）
+## 🚨 换手第一屏（r741 快照 · 2026-11-23 · **已出货 569，真机待装（0.59.1）**）
 
-- **代码 HEAD = r740（`git log -1` 自取）**。版本 **568 / 0.59.0-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**⚠️ 真机断连——562~568 都待装**（手机回来后 `adb mdns services` 找新端口重连，**先装 568**，它含全部改动）。包=`两清-r740-乐观摘除与胶囊高度-0.59.0.apk`（dex 红线 PASS，**NasDeckScreenKt=190**）。GATE **1341/0/8**（206 XML）+ detekt 0 + lint 0 errors（41W）全绿。真机连接：无线调试端口变了时 `adb mdns services` 找新端口 → `adb connect 192.168.6.189:<新端口>` 直连。
-- **r717（用户：清点未处理项 + A 类拍板）**：变化量箭头结案（红▲/绿▼只在相册与上次扫描有 ±变化时显示，右箭头一直都在——截图实锤）；HANDOFF 挂起段全量刷新（销账 6 项）。**A 类四条拍板**：A1 NAS 牌堆**完全跟随显示设置**（r718 落码）；A2 玻璃暗化边缘**现状定稿**（0.04/0.20+1.2dp，守卫钉死）；A3 包体积**保持现状**（126MB 划掉）；A4 SIMILAR 模式专清批次**保持引擎设计**（相似组接续不定长）。
-- **r734b（用户：四清单回执胶囊统一为手机牌堆撤销胶囊样式）**：①**UndoSnackbar 增强**——`undoText=""` = 纯回执模式（撤销按钮整个不渲染；隔离不可在浏览器里撤销）。②**CollectionScreen 加 `bottomOverlay` 底部覆盖槽**（BottomCenter，与牌堆同位）——四清单的回执胶囊从这里浮出。③**图库三清单的回执 Toast 换 UndoSnackbar**（Nas 独有/手机独有接入；**大小不同暂留 Toast**——其回执落在另一函数作用域，接入需连 bottomOverlay 一起搬，下批）。⚠️ 多轮插入踩坑：python 替换的锚点匹配到错误函数作用域（CollapsibleCollectionHeader/SizeMismatch 同名块），最终以「先 grep 全部锚点确认唯一性，再替换」收口；编译错误行号会指向错误函数——先确认函数边界再修。
-- **r738/r740（用户报「图库 NAS 清单浏览器手势删除还是卡顿 + 撤销胶囊高度没统一」）**：①**删除卡顿根因**——图库浏览器的摘项只由回执驱动（r486 拍板），上滑飞出后页面停在原图等 WebDAV 搬家回执。修=**乐观摘除+失败回滚**（与 NAS 牌堆 r663 同模式）：onDeleteEntry 先把 key 挂进 pendingRemoval（pager 立刻换页）→ cleanBacklog 后台跑 → 成功回执确认、Rejected 回执把项目放回列表。NAS 独有与手机独有浏览器都接。②**胶囊高度**——纯回执模式（undoText=""）没有 48dp 撤销按钮撑高度，UndoSnackbar 内容 Row 补 `heightIn(min=48.dp)`——各区域胶囊高度与手机牌堆撤销胶囊一致。③ UndoSnackbar/CollectionScreen/Pages 多处 python 锚点插入踩坑（锚点匹配到错误函数作用域）——多函数文件插码必先 grep 锚点全文件唯一性。
-- **r736（用户实锤「手机独有牌堆上滑下滑手势没有了」——手势闸门第二段漏配）**：r735 把手机独有翻成本机页后，**本机页的手势闸门看 onDeleteImage/onKeepImage**（ViewerSwipePolicy 按页类型分本机/远端两条管线：canDelete(isRemotePage, hasLocalDelete, hasRemoteDelete)）——NasDeckScreen 原来只传 onDeleteEntry（远端用），本机页手势整段关闭。修=NasDeckScreen 补传 onDeleteImage（上滑→onRemoveLocal 延迟提交链+退出）与 onKeepImage（下滑保留）；**SwipeableViewerOverlay 补保留并前进**——onKeepImage 后 pager 自动滑到下一张（最后一张保留停在原页点背景退出）。⚠️ 教训：**按页类型分两条手势管线的组件，换数据源（Nas→Local）时两条都要接**——r735 只接了渲染路径没接手势管线。
-- **r735（用户实锤「手机独有查看器卡/动画/界面与手机牌堆不一致」——渲染路径对齐）**：PHONE_ONLY 在 r725 起已是 DeckItem.Local，但查看器还把它们塞进 **remoteItems 走 Coil 远端管线**（360dp 缩略图→2670px 解码）——打开/退出卡、动画与界面观感都和手机牌堆不同。修=**查看器渲染路径对齐**：SwipeableViewerState 的 `images` 装本地条目（DeckItem.Local→SwipeableImagePage 原生渲染，与手机牌堆同一套）、`remoteItems` 只装真 NAS 条目；`onPageChange` 翻页同步 nasDeckIndex（保留记 seen 走 onIndexChange→DeckScreen 记账分支）。清单单选语义下不会混两种，initialIndex 在两种拆分下都与牌堆索引一致。
-- **r734（用户实锤 r733 回归：上滑删除「照片不会消失、最后一张删完不进完成页」）**：r733 换组件时丢了**「删除后立即退出查看器」**——旧组件 onRemoveCurrent 含 viewerState=null，r733 的 onDeleteImage 只删不退；且 viewerState.batch 是静态快照，留在查看器里被删的照片永远不消失、批空后的完成页也被查看器盖住。修=onDeleteImage 补 `local.viewerState = null`（删除即退出回牌堆，ViewerOverlay 语义对齐）——两个症状同根同修。
-- **r733（自动任务主手术：手机牌堆查看器统一为共用组件）**：①**SwipeableViewerOverlay 扩展**——加 `onPageChange`（翻页回调，ViewerOverlay 的 onPageChanged 语义迁移）与 `onKeepImage`（下滑保留回调，**优先于归类**——手机牌堆的下滑=保留，未传保持原归类语义、图库不受影响）；detekt 命名规范咬过一次（onPageChanged 过去式→onPageChange）。②**DeckScreen 1716 换组件**——ViewerOverlay→SwipeableViewerOverlay（images=batch/onPageChange 同步牌堆 index+seen/onDeleteImage=上滑删除走延迟提交链/onKeepImage=下滑保留/onShare/isFavorite/onToggleFavorite 全部迁移）。③**PhotoSearchScreen 换组件**（images/onPageChange，片段高亮条保持挂查看器之上）。**ViewerOverlay 调用清零**（文件保留——ButtonUnificationTest 守卫还引用其 TextButton 计数，下一批清守卫后删文件）。**手机牌堆查看器=图库/NAS/搜索=同一组件 SwipeableViewerOverlay**——手势/缩放/页码条/黑框观感全统一。
-- **r732（用户报：图库 NAS 清单浏览器上滑删除「删掉的图变小卡一下、下一张也是小图」）**：真机复现（图库-NAS 独有浏览器上滑删除，两帧截图）。①**「变小」=删除动画缩到 82%**（flingScale 0.82f）——修=恒 1f（原尺寸飞出+淡出，不再缩小）。②**「下一张也是小图」**=竖版照片（手机截图 0.45~0.66 比例）在横屏查看器里 **Fit 居中**——完整显示不裁剪的正确语义，非 bug；竖图窄是比例本身。**牌堆大图同组件同步受益**（删除动画修在共享 SwipeableViewerOverlay）。⚠️ 手势对齐（ViewerOverlay↔SwipeableViewerOverlay 组件共用）+手机独有查看器卡顿仍列下批（自动任务 automation-1283ee34 曾建，23:29 已跑过——检查其运行结果或重开）。
-- **r730（用户拍板「请继续，最好共用组件」）**：①**黑框背景修复**——SwipeableViewerOverlay 的 `baseAlpha = progress × 0.95`（背景 alpha 随入场从透明渐变到 95% 黑，卡片区放大时四周就是那个渐进变黑的框）。修=`baseAlpha = 0.95f` 恒定（入场即到位，图从卡片放大、背景恒黑衬托——图库浏览器同组件同观感）。②**手势对齐**——图库浏览与 NAS 查看器**共用 SwipeableViewerOverlay**（同组件同手势集）；手机牌堆用旧组件 ViewerOverlay（手势集基本对齐：翻页/上滑删/下滑留/缩放/单击/双击缩放都有），**换组件评估**是专门一轮（ViewerOverlay 的延迟提交删除链 onRemoveCurrent/onKeepCurrent 要保持）。③**自动任务**——OffPeak 账号未启用，改 CronCreate 定时任务（automation-1283ee34，今晚自动跑牌堆对齐工程四项）。⚠️ 真机手势验证时 tap 落到桌面图标切出了两清（极空间 App 的账号登录页）——桌面临时坐标不可靠，am start 回两清。
-- **r729（用户报：NAS 独有/大小不同/隔离区竖图变横图）**：**EXIF 根因**——BitmapFactory 不应用 EXIF orientation，竖拍照片存储是横像素（旋转记在 EXIF）⇒ NAS 缩略图管线解出横 Bitmap、卡跟着横、内容显示横。修=`loadImageThumbnail` 整份路径解出后按 EXIF 校正（`applyExifOrientation`，90/180/270 旋转；内嵌缩略图路径本身已转好不动），缓存存校正后的图全链统一。**手势对齐（用户：手机牌堆查看器和图库-手机图集的手势保持一致）**——图库浏览与 NAS 查看器**共用 SwipeableViewerOverlay**，手机牌堆用的是旧组件 ViewerOverlay（手势集不同）——对齐方案（ViewerOverlay 换 SwipeableViewerOverlay 或手势补齐）是专门一轮，下批。**手机独有查看器卡**（Coil 2670px 解码）同批。
-- **r728（用户三报：灰条时机 + 空态 1/0 + 手机独有查看器卡）**：①**「顶部灰条」=查看器页码条「1/15」**（黑 35% 玻璃横贯顶部）——真机四帧截图实锤（打开 1s 即蹦出、退出跟着慢走）。修=页码条 alpha 跟随入场/退出进度（animProgress≥0.92 才浮现、退出随层退场，玻璃与视频两条都改）。②**空态「1/0」**——退出大图后牌堆 items 清空，TopBar INDEX 显示「1/0」很怪。修=totalCount≤0 显示「--」占位。③**手机独有查看器「卡的很」**——待深挖（SwipeableViewerOverlay 的 Local 渲染链/Coil 2670px 解码），下批。④**手机查看器手势**——代码齐全+真机实测上滑删除通过（用户若仍遇不能操作需给具体手势现象）。
-- **r727（用户两报：NAS 大图黑一下 + 手机查看器手势）**：①**NAS 查看器黑一下**——preview 的 targetPx 原用 THUMB_TARGET_DP(220dp)，与牌堆卡缩略图的 **360dp 不同缓存 key**——牌堆刚加载过的缩略图在查看器必 miss，preview=null 就是黑底等整图。修=查看器 preview 的 targetPx 对齐 360dp（缓存命中，先显缩略图）。②**手机查看器手势**——排查结论：**手势集完整且实测工作**（ViewerOverlay：左右翻页/上滑删除/下滑保留/双指缩放/单击退出，真机上滑删除实测通过、退出回牌堆翻新卡）——用户若仍遇到不能操作，请给具体手势与现象（可能是入场动画几百 ms 的窗口期）。⚠️ 牌堆上有挂起的延迟删除时 force-stop 会丢弃（未提交的删除=照片没删，无损）。
-- **r726（用户报：手机独有详情路径不对——r725 引入的回归）**：PHONE_ONLY 映射 DeckItem.Local 后，查看器 **Local 分支**的 `path = image.uri.toString()`（content:// 冒充路径）——**r667 在 Nas 分支修过同样的错（「不能拿 content:// URI 冒充」）**，Local 分支没带到。修=path 改 MediaStore `relativePath + displayName`（与 Nas 分支 r667 同款格式），folder=bucketDisplayName 不变。⚠️ **教训模式**：r725 换渲染链路时，r667 的同族修复没跟着迁移——「换链路必盘点该链路上的历史修复」。
-- **r724/r725（用户点破架构 + 手机独有撤销条）**：①**撤销条**——手机独有上滑的延迟提交链（removeFromViewer 的 isDeletePending）其实一直在走，只是**撤销条状态在 DeckScreen 的 local、NAS 屏不渲染**。修=撤销条桥接：NasDeckScreen 加 onLocalUndo 参数、Snackbar onUndo 按「已移入回收站」前缀路由、DeckScreen 实现 onLocalUndo（取消待提交删除+卡片插回+计数回退）。②**架构对齐（用户拍板「手机独有就是手机里的照片，直接用手机牌堆那一套」）**——PHONE_ONLY 条目不再包成 DeckItem.Nas 绕远端缩略图管线（图要重新发明/宽高要实测回调/撤销要桥接），startNasCleanup 里直接映射 DeckItem.Local（ImageCard 渲染+宽高列自适应+徽章+延迟提交撤销全走手机链；映射失败回退 NAS 条目）；保留记 seen 扩展 DeckItem.Local 分支（原来只认 Nas，映射后会漏记）。⚠️ 墙钟抖动一次：WebDavNasClientCancelTest 在负载下超限（与改动无关），重跑全绿。
-- **r723（用户：四清单全面对齐）**：**新差异实锤**——NAS 卡用原始实测比例（0.806 卡），手机卡走分档（0.806→3:4 卡）——同图比例两牌堆卡不同宽。修=`calculateCardAspectRatio` 改 internal，NasDeckScreen 实测比例先过分档再喂 cardAspectRatio——**四清单（NAS 独有/手机独有/大小不同/隔离区）与手机牌堆同口径**。真机目视：手机独有中心卡缩略实测 0.76≈3:4 ✓ 分档生效（dump 的 0.806 是 uiautomator 对 graphicsLayer 渲染变换的测量偏差，以目视为准）。**遗留下一批**：手机独有上滑的**撤销条**（回收站还原语义，需设计——NAS 屏撤销条现只盖隔离撤销）。
-- **r722（用户实锤「同比例卡有尺寸差」——NAS 卡区多一层 padding）**：手机牌堆卡区 Box **无水平 padding**（CardStack 内部自带的 24dp 才是统一版式），NAS 屏卡区 Box 多包一层 `padding(horizontal=20dp)` ⇒ NAS 中心卡 830px vs 手机 898px（小 7.5%——「小一圈」的客观来源）。修=删掉这层 padding。真机实锤：NAS 中心卡 830→**934px**（+12.5%），堆叠层比例 1.332（4:3 ✓）——与手机牌堆同宽。
-- **r721（用户拍板：完成页口径改「保留+删除=组总数」）**：用户确认口径不对（AskUserQuestion 选「口径不对」）——NAS 完成页 totalReviewed 从整批数改**保留数**（batchTotal − batchReviewed）：完成页显示「保留 X 张照片 · Y 张删除」，X+Y=本批照片视频总数。**自适应横卡**：用户显示设置=自适应 ✓，551 中心卡实测 1.333 生效（dump 实证）、卡 bounds 与手机牌堆完全一致（[227,761][1117,1864] 两侧同值）、图 Crop 铺满无留白——「小一圈」的客观尺寸已排除，若用户仍观感小，候选=横卡较竖卡矮 44% 的设计观感或 NAS 缩略图清晰度，待用户下次反馈再议。
-- **r720（用户报「两个问题都没改到」——关键真相：用户测的是 550）**：①**比例滞后根因定案**——r719 的实测比例回调链虽然通，但 `actualCardAspectRatio` 的 remember **key 不含 p.cardAspectRatio**——回调更新 state 后缓存不刷新，**比例永远滞后一张**（横版照片显示上一张的竖版比例）⇒ 用户在 550 上看到「横版也是竖版」。修=两处 remember key 补 `p.cardAspectRatio`（logcat 三点实证：回调 1.333→state→stack computed 1.333 全链工作，dump 卡容器 1.241/图 1.333 横卡生效）。**「小一圈」说明**：横版 4:3 卡比竖版 3:4 矮 44% 是自适应设计的正常表现，中心卡宽度（fillMaxWidth 0.85f）两侧牌堆完全一致。②**完成页数字**——用户自己补删了 1 张（「4 张是因为我自己上滑删了一张」）⇒ 数字正确，结案。⚠️ 调试技巧入册：三点 logcat（回调值/state/计算值）一次定位断点，比纸上推演快得多。
-- **r719（用户两报：NAS 卡恒竖版 + 完成页数据）**：①**自适应比例**——根因=CardStack 自适应走 `centerCard.hasDimensionInfo`（手机卡宽高列），NAS 条目（DeckMedia）无宽高数据 ⇒ 恒 fallback 3:4。修=**实测比例回调穿透三层**：NasDeckCard 图/帧加载后 `onAspectRatio(frame.w/h)` → SwipeableParams.onNasCardAspectRatio → NasDeckScreen 状态 `nasCardAspectRatio`（翻张重置 3:4，加载后切实测）→ `cardAspectRatio = if (isAdaptive) 实测 else 3:4`。**真机实锤**：自适应下卡片比例 0.81（实测值≠固定 0.75），机制生效（横版照片自然 >1）。⚠️ 手机统一牌堆混排的 NAS 条目维持 3:4（adaptive 模式下）——本轮范围只盖 NAS 屏，诚实边界。②**完成页数字**——真机对账（手机独有 15 张全下滑保留）：完成页「15 张照片 · 0 张删除」**全对**（totalReviewed=batchTotal 快照、totalMarked=上滑处置计数、撤销回退 −1 均正确）。用户报的「数据有误」未复现——可能=批小于每组数量的预期偏差（seen/黑卡过滤后剩余 15<20，**属正常**）；等用户给具体场景数字再查。
-- **r718（A1 落码：NAS 牌堆跟随显示设置）**：NasDeckScreen 加 showHdrBadges/showMotionBadges/isAdaptiveCardStyle 三参（原硬编码关徽章+固定 3:4），DeckCardView 调用点透传，DeckScreen 调用点接 p.displayArgs——显示设置的卡片样式/HDR 徽章/动图徽章对 NAS 牌堆生效，两套牌堆观感完全一致。
-- **r715/r716（用户拍板：关于页定稿）**：①联系作者**恢复三行卡**（邮箱/GitHub/QQ 群，复制/跳转交互原样）。②**简介与衍生作品署名融合**——独立署名卡删除，署名信息融进简介正文**一段整合措辞**（「两清是一款手机与 NAS 双向删除同步的相册整理工具……它基于开源项目 Tabula V3 衍生开发（原项目 github.com/Doryoku1223/TabulaV3，原作者 Tabula V3 开发团队），沿用卡片式整理体验并针对双端同步重新打磨，仅供个人/家庭使用，不作任何商业用途，上游 LICENSE 文件随本应用一并保留……」——r715 首版生硬拼接被用户驳回后重写）。最终关于页=**简介（融合署名）/隐私与联网/诊断/联系作者三行卡/检查更新按钮**。守卫：LqDocPageConsistencyTest 已改钉 JustifiedNoteText+lqDocHeadingStyle 并存（r714）。
-- **r714（用户三报：关于页太复杂+对齐失败错位+对齐只针对两段以上）**：①**精简**——五卡收三卡+一行：简介与设计理念合并、「联网与隐私」+「🔒隐私保护」合并、联系作者三行卡压一行小字；署名卡（上游协议硬性要求）与诊断卡保留。②**对齐错位根因**——lqDocBodyStyle 底层（MaterialTheme bodyMedium）自带 letterSpacing，JustifiedNoteText 的 letterSpacing 二分在窄卡+少字段落上拉开不均=「错位感」；修=关于页正文 style 改**纯 TextStyle**（须知页实锤同款）。真机实锤：正文行左右边界完全齐平（120~1080）。③**对齐只针对两段及以上**——长段落用构件，短行数据（邮箱/GitHub/群号）保留 Text。⚠️ **守卫第四次命中**：LqDocPageConsistencyTest 钉「AboutScreen 正文走 lqDocBodyStyle()」——改守卫断言为「JustifiedNoteText+lqDocHeadingStyle 并存」（守卫意图=版式统一，随拍板形态更新）。⚠️ 又一次红 GATE 出货（守卫红 1 测试期间包已打出并装）——**命令串里 GATE 与出包必须条件拦截，不能一条链到底**。
-- **r713（用户两报：关于页对齐 + 须知页改版）**：①**关于页正文两端对齐**——AboutScreen 8 处 lqDocBodyStyle 正文块换共享 JustifiedNoteText（lineHeight 融入 style；邮箱/GitHub/群号三个短行数据保留 Text——单行对齐无意义）。②**使用前须知页（DisclaimerScreen）改版**——logo/标题/备注移出滚动区固定不动（滚动只动卡片）；logo 120→72dp；卡片正文/补充说明换 JustifiedNoteText 两端对齐。真机实锤：上滑 1000px 后标题/备注仍钉在上部、卡片文本左右边界齐平（168~1032）。⚠️ python 批量替换踩坑两枚：Text\( 正则会套娃匹配 JustifiedNoteText(（已修）；import 搜索失败导致整段脚本未落盘（assert 前置，重跑用宽松 import fallback）。替换类改码后必查 JustifiedNoteText( 计数与套娃串。
-- **r712（用户报：全局整理出 NAS 相册——NAS 退出链最后一个漏网）**：onSwitchToGlobal（整理范围「全局」段入口，点完直接开始）**不经过** startNewBatch/startAlbumCleanup——r703 的 NAS 退出补丁没盖到这条链：NAS 段勾选残留时点全局，isNasCleanupMode 仍 true ⇒ 屏幕还是 NAS 牌堆（r703 同族影子）。修=入口补退 NAS+清 selectedNasKinds。**至此所有整理范围入口（全局/图集/时间/NAS 完成页再来一组）都收敛为「开始前先退 NAS」**。语义总纲（用户拍板系列）：整理范围四段=手机域（全局/图集/时间）+NAS 域（NAS 清单），互相独立，同一时刻只有一种生效。
-- **r711（用户两报：第一批 12 张 + 顶栏四按钮被挤）**：①**专清第一批数量不齐**——startAlbumCleanup 正常路径不分推荐模式一律走引擎 getNextBatch 相似组接续（「>10 张的组单独成批」SMALL_GROUP_THRESHOLD=10），第一个相似组 12 张 ⇒ 第一批 12 张、与每组数量无关；第二组起 startNextCleanupBatch 非 SIMILAR 分支恰好 batchSize 张。修=第一批按推荐模式分派（非 SIMILAR 走 orderForCleanupMode 恰好每组数量+虚拟组 id 先例同款；SIMILAR 保留组接续语义）。②**TopBar 四按钮被挤**——左块（图集名+组数）不限宽，多图集/多段时名称长把右侧四图标挤出屏；修=左块 weight(1f)+名称 Ellipsis。SIMILAR 模式第一批组接续不变长（引擎语义，用户默认 RANDOM_WALK 不受影响）。
-- **r710（用户拍板：时间页年份不自动展开）**：MonthDrilldownPicker 进入时间页默认**全部收起**（原=最新有照片年份/已选段年自动展开月份网格，用户要点很多下才收掉）；点哪年开哪年，已选段靠条上选中标记识别。⚠️ 过程红 GATE 一次：expandedYear 改 null 后 currentYear/nowCal/nowMillis 变死代码（detekt UnusedPrivateProperty），**detekt 红期间曾打出包并装机**——发现后立即修复重出干净包覆盖（铁律：detekt 红不出货）。清理链条：currentYear/nowCal 删 → nowMillis 成死参删（签名+调用点两侧）。
-- **r709（用户两报：空年条共性 + 互斥补丁丢失，语义澄清=替代式互斥）**：①**年份条 0 张空条**——MonthDrilldownPicker 年份列表 `agg.keys + currentYear` 强制追加当前年份（全量模式「今年没拍也露出」的设计遗留），按图集过滤后图集没有的年份照样出 0 张条；修=`years = agg.keys.sortedDescending()`（只出有照片的年份）+展开态兜底改最新有照片年份。②**互斥「都没改到」双层真相**——(a) r707 的「勾 NAS→清图集」补丁**当时实际未落盘**（考古：commit 只含 onToggleAlbum 向+onClearNasKinds，onToggleNasKind 向丢了），本轮重落并加 scope 清理（勾 NAS ⇒ 清图集勾选+清时间/类型值=完全互斥；反向 onToggleAlbum 清 NAS r707 已在）；(b) **r707/r709 前几轮的互斥「真机实测」全部无效**——NAS 清单行的可点击区域在**行右侧单选点**[984,926][1128,1070]（文本区点了空），选中实锤信号=「开始整理」按钮出现/消失（checked 属性不反映行选中）。**语义澄清（用户拍板）**：互斥=**替代式**（这边选了那边自动取消，两边 UI 始终可交互），**不是禁用**——r709 中途做过禁用版（alpha+clickable enabled）已全撤。③**NAS 段撤时间/类型行**（!nasMode）——「图集、时间只对手机相册生效」，NAS 是独立域；r663 的 NAS+时间组合入口随之退役（NasDeckScope 时间过滤数据层保留）。**守卫坑**：NasDeckAlignmentTest 源码守卫钉着 NAS 单选切换原文，改 DeckScreen 该段必先 grep（r686 教训再命中）。GATE 1341/0/8 全绿（守卫红过一次已修）。
-- **r708（用户报「选相册后时间年月日不联动」+ r707 误判更正）**：**诚实更正**——r707 记录的「图集→时间联动早已存在」是**误判**：当时的数字差（3929→3910）是全库照片真实变化（用户连续整理），不是过滤；MonthDrilldownPicker 一直吃全量池，勾图集纹丝不动。真修复：picker 数据源改按「已勾选图集」过滤（未勾选保持全量；口径=album.name↔bucketDisplayName，与图集行 countOf 同源；年横条/月柱状/日热力三层同一 images 源一次联动）。真机实锤：勾 Screenshots 后 2026 年条 3910→**1094**、1 月 142 张（与图集行 Screenshots 数量完全吻合）。
-- **r707（用户拍板：整理范围页三向联动）**：①图集→时间（勾相册后月份数量按相册过滤）与②时间→图集（选月后图集行按月过滤+排序）**数据层早已存在**（scopedCountByBucket/scopedImages 同源），真机实锤确认（勾 Camera 月份数量 307→290；选 2026 年 1 月后图集行 Screenshots 142/Camera 83）——**注意年份行点击只是展开月历不算选择，要点具体月份**（用户误判「不联动」的可能来源）。③**NAS↔图集/时间互斥（本轮新增）**：替代式双向顶掉——勾 NAS 清单行 ⇒ 清图集勾选（DeckScreen onToggleNasKind）；勾图集/选时间档/选月 ⇒ 清 NAS 勾选（Page 侧按段 gate：onClearNasKinds 新参数，cleanupMode != NAS 才调——NAS 段自己的时间行不清）。真机实锤：勾 NAS 独有后图集段顶栏「已选 N 个图集」消失；勾 Camera 后 NAS 四行 checked 全 false。scope 时间/类型值保留不清，切回原段还在。
-- **r706（用户报：改 30 张一组图集行组数不联动）**：两层断链——①r705 实锤 r703 给图集行加 batchSize 参数但**整理范围页调用点没传**（Page 吃默认 15）；②**更深一层：设置页三个回调只改内存不落盘**（主设置路由 onBatchSizeChange/onTopBarModeChange/onThemeChange 对照邻居 showHdrBadges 均持久化，此三个漏——历史遗漏，r157/r158 死字段同族），用户改的 30 重启即丢。修：调用点补传 + 三回调补 `preferences.xxx = size/mode/theme`。**真机实锤**：5574 张→186 组（÷30，修复前 372=÷15）、458→16、140→5 全联动；设置 UI 显示 30 而盘里 15 的现场即断链证据。536/537 两包连出。
-- **r704（用户三连报：专清批次行为统一）**：用户报「每组数量不是 15 张 + 每组翻完没有完成页 + 共 X 组要挂钩设置-显示设置-每组显示数量」。**三面同一 bug**：图集/时间专清翻完一批后 handleCleanupBatchCompletion **静默取下一批自动接续**（组边界不可见 → 感知上「一组无穷大」≠15 张、完成页被跳过）。修：handleCleanupBatchCompletion 只记账本（markGroupsProcessed）+清断点+刷顶栏进度，然后**停在完成页**（与全局推荐整理一致）；续组/多图集轮转走完成页「再来一组」（onContinue → startNextCleanupBatch 原已接线）。**挂钩确认**：r703 批次组换算用的就是设置页「每组显示数量」（AppPreferences.batchSize，动态传 p.batchSize），不是写死 15；改设置顶栏数字随之变。**SIMILAR 推荐模式例外**：相似组优先完整显示，一批可能≠15 张（引擎设计），默认 RANDOM_WALK 恒 15。
-- **r703（用户四报）**：①**问题 1 根因（NAS 内容影子）**——NAS 牌堆顶栏「选择图集」打开整理范围页时**不退 NAS 模式**，用户选图集/时间点开始后手机批次写入了状态，但 AnimatedContent 第一判 `isNasCleanupMode` 优先级最高 ⇒ 屏幕永远显示 NAS 牌堆（「图集、时间整理出来的都是 NAS 相册内容」+重启才好）。修：startAlbumCleanup/startNewBatch 开头退 NAS 模式（清 nasDeck 状态）。**真机实测定案：图集整理第一批=手机照片、时间整理（勾 2026 年 1 月）=手机照片（2026-01-05·Camera·成都市）——牌堆内容从未混 NAS，是屏幕没切过去**。②**顶栏名称/组数错位**——时间段整理开始后 `latestSelectedCleanupAlbumChange(merged)` 漏调（多图集路径 2082 有），顶栏名称=上一个图集（Screenshots）、组数=新范围引擎值（292），两目标各一半；真机现场实锤。补齐同款同步。③**「共 X 组」改批次组（用户拍板）**——顶栏+图集行 `ceil(张数/每组张数)`；相似组口径（每张孤立照片单独成组，Screenshots 5602 张→5397 组，组数≈张数无参考价值）只留在引擎（SIMILAR 推荐模式组推进），显示层不再用。SIMILAR 模式下顶栏批次数与实际组推进有偏差（诚实边界，默认 RANDOM_WALK 不受影响）。④**NAS 撤销条位置**——r700 写的纯 BottomCenter 抄错参照（手机牌堆同款实为 r511 定稿 bottom=74dp），补齐：盖住「XX 张待整理」、阴影不压胶囊。
-- **r702（bug 2 重访：手机牌堆「再来一组」点不动）**：用户第三次报此问题——r700 只修了 NAS 侧**队列耗尽**，手机侧真根因是 **seen 名单抽干**：池子里全部照片都已被看过（左滑/翻张都记 seen）⇒ 推荐引擎返回空批 ⇒ 停在完成页，按钮点了没反应。修（两侧统一机制）：**推荐为空但池子非空 ⇒ 自动开新的一局**——clearSeenKeys 后重取一批（设置页「重置已看过的照片」同款动作=clearSeenKeys+refresh，**不动** sweep cursor；由按钮自动触发）。①手机侧 startNewBatch（DeckScreen）；②NAS 侧 startNasCleanup（seen 过滤后为空但黑卡名单非空 ⇒ 清 seen 重算）。
-- **r701（用户反馈四项）**：①**范围语义反转**——图集/时间只对手机相册生效（r698 bucketName 接线撤回，r690④ 拍板反转；此前的「牌堆数量不对/组数不对/没有完成页」均为过滤误伤的下游症状，撤回即修复）；②推荐模式页标题+副标题固定、六张卡单独滚动；③NAS 撤销胶囊贴底覆盖「XX 张待整理」（手机牌堆同款）。GATE **1341/0/8** 全绿。
-- **r700（用户五 bug 修复）**：①引导页推荐模式加滚动（6 卡超屏）；②NAS 撤销改共享 UndoSnackbar 覆盖式（根容器 Column→Box；detekt ModifierOnce 修复）；③NAS「再来一组」队列耗尽时可重开（startNasCleanup 抽可重入 lambda，入口与完成页共用）；④空白页待复现（状态机有 scope_empty 兜底）；⑤场景识别清空已在（复验）。GATE **1341/0/8** 全绿。
-- **r698（两轴代码审查落地）**：Standards 轴 0 硬违规+5 判断项、Spec 轴 1 真缺陷（r690④图集过滤入口从未接线——接线修复被 r701 用户反转撤回）。保留落地项：②「再来一组」loading 动态文案恢复；③「查看标记」Icon tint 移除；④回执判据 receiptKind 谓词+撤销回执 3s。**保留判断项**：进度回调硬转型/片段条 AnnotatedString 内联（Comments 在案）。
-- **r697（色散专项收官）**
-- **r697（色散专项收官）**：两轮实验（单节点两链序+两节点嵌套）证明折射/色散**无法与 blur 共存**——①单节点 shader content 总绑原始输入（r696 30dp 探针零弯折）②两节点 blur 失效玻璃退化透明片。**正式放弃色散，回滚 r687 稳定结构 chain(blur, refraction)**（模糊恢复真机实拍确认），链序守卫定稿 blur 外层。**r691 的片段高亮/InfoDetail 等改动不受影响**。GATE **1341/0/8** 全绿。
-- **r696（折射探针结论）**：30dp 探针真机 A/B——胶囊边缘零弯折 ⇒ **折射 shader 在链里未生效**。根因=r483 教训完整版：Android RenderEffect 链里 RuntimeShader 的 content **总绑节点原始输入**（无论链序），折射/色散永远作用在未模糊内容上再被 blur 抹平。修复方向（深水区挂起）：两节点嵌套（内层 blur/外层 refraction shader，跨节点 content 绑定），需真机多轮迭代+验证 r487「外层采不到子节点 GraphicsLayer」坑。**色散挂起（现状=不生效但不崩，纯装饰缺失）**；探针已回滚。GATE **1341/0/8** 全绿。
-- **r695（真机测试轮）**：**A 隔离撤销真机实锤**——uiautomator dump 抓到「撤销」节点（[983,2208][1127,2376]），点击后执行；计数对账 4 上滑+1 撤销 → 预期 1692/371、实测 1693/373（后台对齐漂移 ±1 干扰，方向正确，功能生效）；修正撤销后回执 2.5s→3s。**工具坑：uiautomator dump /sdcard 必须 MSYS_NO_PATHCONV=1；UI 树节点抓取比截图可靠（不受回执 6s 窗口竞速影响）**。**⚠️ 测试副作用：4 张 NAS 照片被上滑进隔离区（1 张已撤销回位，3 张仍隔离——可在隔离区放回）**。GATE **1341/0/8** 全绿。
-- **r694（裸按钮收编第三批+豁免归档）**：DeckGalleryGrid 弹层按钮对（取消/确定）迁 LqButton；**豁免类归档**（ALLOWLIST 逐条注释）：行内文字动作/选择态顶栏/撤销条/AlertDialog 槽位——紧凑形态语义属「文字链接」，44dp LqButton 会破坏布局。**裸按钮存量 29→27，页面级/弹层域清零；收编工程收官**（剩 27 处为豁免形态，不再迁）。GATE **1341/0/8** 全绿。
-- **r693（裸按钮收编第二批）**：8 处页面级按钮迁 LqButton——OnboardingDialog「开始整理」/OnboardingScreen 两枚/DisclaimerScreen 两枚（禁用态随构件）/BatchCompletionScreen「再来一组」（loading=isLoading）+「查看标记」（Secondary+leading 图标随字色）/DeckScreenStates 空态动作（AccentBlue）。豁免 3 处（RecycleBin 玻璃 chip/AlertDialog 槽位/权限按钮固定尺寸）。**裸按钮存量 39→29（弹窗/完成页/引导域清零）**。**⚠️ 教训：迁移类改动会有 Button{Text} 尾 lambda 残段（绑到 leading 重复渲染）+UnusedPrivateProperty——逐处清残段+完整三件套**。GATE **1341/0/8** 全绿。
-- **r692（裸按钮收编第一批）**：LqConfirmDialog 确认/取消迁 LqButton（确认蓝底白字/破坏红保留/取消 Secondary；金底退役——r681 弹窗域收编）；ALLOWLIST 39→37。**Scroll edge effect 降级不做**（布局取证：顶栏全在 Column 流内非悬浮+底部 Dock 已有 backdrop+磨砂——无落点）。**G18 尾巴查明不可修**（HyperOS 对微信目录的系统保护，0.01% 特例）。裸按钮存量 37 处后续分批。GATE **1341/0/8** 全绿。
-- **r691（r690 真机实测后修正）**：F 片段高亮真机实锤（Kuma 高亮清晰）；发现多词远隔时窗口被 maxLines 截断——highlightFragment 语义改为以首个命中词为中心 ±60 字符。**测试轮记录：r690 六项里 F ✓ 实锤；A/D/E/B 真机操作因用户使用中中止（误入日历立即停手）——移交用户空闲自验，agent 不再代点**。GATE **1341/0/8** 全绿。
-- **r689（用户实锤「底部胶囊有明显边框」）**：ModeToggle 玻璃边框三层叠加里最扎眼=N4 暗化边缘（黑 22%×1.8dp，浅色白底读作画了一圈框）。修=glassDarkEdgeAlpha 端点 0.10/0.34→0.04/0.20 + darkEdgeWidth 1.8→1.2dp。
-- **r690（用户拍板四项开工）**：①**NAS 隔离撤销**——上滑隔离回执带「撤销」按钮（6 秒），反向 MOVE 放回原位，账本回冲，不重扫不动当前牌堆；②NAS 模式隐藏 QuickActionButton；③NAS 牌堆震动跟随「滑动触感反馈」设置；④NAS 牌堆响应图集过滤（NAS 路径父目录末段=手机图集名；PHONE_ONLY 判不准如实排除，+1 单测）；⑤NAS 整理进度上报 FluidCloud 通知链（onStop 时 >0 显示）；⑥**搜索片段高亮**——查看器顶部悬浮命中片段条（textOf 此前零 UI 消费），highlightFragment 纯函数+AnnotatedString 高亮。**⚠️ 教训重演：detekt/lint 未跑就 ship（516 近亲）——铁律升级：ship 前必须完整跑 testDebugUnitTest+detekt+lintDebug 三件套**。GATE **1341/0/8** 全绿。- **最新包**：`两清-r697-色散收官回滚-0.56.81.apk`（真机在装 530 后以仓库最新 app-debug.apk 为准——r692~r697 各轮包见根目录）。dex 全量 `PASS (<255)`：最高 **189**（`TonalPalette` 库代码），自研最高 `CollectionScreenKt` 166。
-- **r688（用户：场景识别需要清空吗——需要）**：VisionLabelDao.clear()/VisionIndexRepository.clear() 早已封装但零 UI 调用（不对称）——VisionSection 补「清空识别记录（重新识别）」Secondary 按钮（只清 vision 库不牵连 OCR，清空后按预算重扫重建），与 OCR 板块结构完全同构。GATE **1340/0/8** 全绿。
-- **r687（用户两点）**：本地索引页板块归位——①「索引进度」→「文字索引」（该板块=OCR 全家桶）；②原「说明」板块并入「文字索引」（两段说明收进 InfoDetail+清空索引按钮同区+页底「索引库可随时重建」句归位），页面收敛为「文字索引/场景识别」两个对称板块。GATE **1340/0/8** 全绿。
-- **r686（用户实锤「没看到彩虹色」）**：两根因——①链序 chain(blur,refraction)=先折射再模糊，色散被 14-18dp blur 抹平，改 chain(refraction,blur)=Kyant0 官方序（blur⇒lens），r483 旧坑前提已变（blur 已入同 chain）；②色散 0.35×7dp 在浅色内容上物理不可见，提全量 1.0 探上限。**色散终值待用户装 517 主观拍板：太花回调 0.5（改 GlassRefraction.kt CHROMATIC_RATIO 一处）**。**⚠️ 教训入册：改共享构件必 grep 全测试目录同族字符串（GlassDockConsistencyTest 漏网旧链序守卫红 GATE 出货了一版）**；**⚠️ 真机自动化目视前先确认用户是否正在使用手机（本轮截到其他 App 隐私界面，已立即停止+删截图）**。GATE **1340/0/8** 全绿。
-- **r685（iOS 27 对标三刀，来源=Apple HIG+Kyant0/AndroidLiquidGlass）**：①死玻璃清理 -656 行——RealLiquidGlass.kt 整文件删、V2/Glassmorphism/Physical/Backdrop 各删零引用组件与 preset，**活实现收敛为 AdaptiveGlass 兜底+BackdropGlassSurface 真 backdrop+折射 shader 三件**；②折射补色散（AGSL ca uniform，R/B ±差量折射、G 主折射+原样 alpha，CHROMATIC_RATIO=0.35）；③系统「高对比度文本」→玻璃自动实色降级（Theme.kt 提供点）。对标合规不动：backdrop 10 处全导航层/Clear 仅页码条/滑块暗化边缘 N11 已领先。**遗留：Scroll edge effect 专项轮（真机目视调参，r487 教训）**。GATE **1340/0/8** 全绿，包体 -66KB。
-- **r684（用户：NAS 同步设置按钮没改到）**：r683 只改了 LqButton 体系漏了 NasActionStyle——SECONDARY spec containerColor=Transparent，「保存连接设置/按上面的内容执行」等 4 处 SecondaryActionButton 依旧透明底。修=spec 层对齐 LqButton.Secondary 同值（深白 6%/浅 fillOnCard），测试同步。至此**全 App 两个按钮体系的次按钮底色完全一致**。
-- **r683（用户问「清空索引为什么没底色」）**：原因=Secondary 浅色底白 55% 叠纯白卡完全隐形（浅色玻璃白上白**第四次**，r614⑧/r640/r641 同族）；修=LqButton 浅色底改实色 fillOnCard(false)=#F2F2F7（构件层，全 App Secondary 生效），GlassContrastGuardrailTest 新增 Pin 钉死。GATE **1340/0/8** 全绿。
-- **r682（用户两报，511 实锤）**：①NAS 同步「扫描并预览」蓝底黑字——带长按走 PrimaryActionButton 的 Surface 自绘分支，Text 没传 color 吃主题黑——补 spec.contentColor（白）；②统计「重新扫描」刷新图标黑字白——LqButton 构件层补 LocalContentColor provides contentColor，leading 图标自动跟字色；③同族排查全库干净（Surface 丢色仅此 1 处、可疑 Text 无 color 0 处）。GATE **1340/0/8** 全绿。
-- **r681（用户拍板统一蓝）**：全 App UI 一致性排查（交互控件形态普查）后，设置家族主按钮金蓝混杂（统计/关于/教程/NAS 同步金 vs 本地索引/搜索/大文件蓝）收编为 **AccentBlue**：三页 accentColor + NasActionStyle.PRIMARY（金/黑字→蓝/白字）+ LqColor.PrimaryAction token 退役 + goldButtonColors 死代码删除。**判定有意设计不动**：Secondary 描边=主次语义、Text 档/TextAction 蓝字=弱动作、滑杆/行卡功能色、iOS18* 引导页体系、弹窗 TextButton 对。GATE **1340/0/8** 全绿（-1=金 token 测试退役）。**⚠️ 真机断连：510+511 都未装，重连后先补装。**
-- **r680（用户，真机断连未目视）**：本地索引场景识别板块尾部长说明收进共享 `InfoDetail`（NAS 同步页同款「ⓘ 详情」点击展开），按钮下的横线取消。**⚠️ 真机无线调试断连（只剩模拟器），510 未装真机**——重连后补装；模拟器系统状态差（昨夜 SystemServer/蓝牙崩溃残留）launch 三次无效，本改动为 r652 已验证共享件复用+传参，风险低。
-- **r679 三点（用户报，真机本地索引页实锤）**：①「清空索引（重新建立）」Text 档+红 → **Secondary**（对齐「清除记录」）；②场景识别长备注从板块外悬浮**移进 SettingsGroup**（divider 隔开）；③全设置页排查：统计页 ScanButton、个性化引导页「跳过/继续」共 3 枚裸按钮迁 LqButton，ButtonUnificationTest ALLOWLIST 同步清零；误报甄别（行内说明/滑杆功能色/行卡形态=有意设计不动）。GATE **1341/0/8** 全绿。
-- **r678 两点（用户报，真机已实锤）**：①统计页顶栏「存储统计」→「**综合统计**」（设置入口早已叫综合统计，页内顶栏没跟上）；②相册占用详情行缩略图圆角 20dp→**8dp**（`AlbumStorageRow` 的 `AlbumCoverThumb` 显式传 `cornerRadius = 8.dp`，对齐图库-其他相册行缩略图；共享件默认 20dp 是图库大瓦片档位，不动）。GATE **1341/0/8** + detekt + lint 全绿。508 已真机装机（09:07），标题与圆角两处目视实锤。
-- **r677 验收回执（08:0x–08:17，用户授权真机代点）**：r676 八项验收 ②③⑤⑦ 全过、⑧ 横版实锤、④ 部分（2.5s 回执消隐快于 MCP 截图延迟）、①⑥ 未验成（无通知触发/无大小不同样本）——逐条见下方「真机待验」表。**验收副作用：2 张 NAS 照片（IMG_20210919_221035、IMG_20220824_195401）被上滑进 NAS 隔离区（可还原），12 张下滑保留标 seen。**
-- **模拟器落后**：仍 494 / 0.56.46。要在设备上跑 UI 自动化先把 508 装进模拟器。
-- **r676 改了什么（见 0.14）**：通知四类挂 contentIntent + MainActivity singleTop + 快捷方式包名修正；NAS 牌堆删「完成本批」、完成页去顶栏/去胶囊、回执改反色胶囊、处置成功补记 seen、大小不同组上滑不再被拒；搜索全量（置信度/拼音/首字母/多词 AND/版本化重扫/统一排序，索引增量迁移不清库）。
-- **r675 改了什么（见 0.13）**：①NAS 独有详情的「重新扫描并预览 / 清理失效条目」两个手动按钮改成自动维护状态卡（Wi-Fi 且距上次扫描 ≥15 分钟才静默扫，失败留「点此重试」）；②回收站竖版视频控制栏浮到画面底部并按实测操作行高度上移让位；③搜索结果接共享 `FilterDock` 来源胶囊（全部/图片文字/场景）+ 查询归一化 + LIKE 转义 + 场景标签 `|` 边界匹配 + 上限 2000。
-- **GATE（r676）**：2026-11-20 23:34–23:40 落盘，本轮从磁盘重量（`app/build/test-results/testDebugUnitTest/*.xml` + `reports/lint-results-debug.txt`）：`testDebugUnitTest` **1341 / 0 失败 / 0 错误 / 8 跳过**（**206** 个 XML；旧文档写 207，按实测更正）+ `detekt` **0 问题** + `lintDebug` **0 errors, 38 warnings**（baseline 另过滤 39E/431W）+ `BUILD SUCCESSFUL in 6m 13s`（--rerun-tasks）。
-- **诚实边界**：r676 的全部改动**只在单测与源码守卫层验证过**；507 已装进真机但**一次都没点过 UI**（用户不在场，按规矩只装不点）。FTS5 **在设备 SQLite 上不可用**（实测 `no such module: fts5`，FTS4 对中文整段不切词、做不了子串），所以走 LIKE + 拼音/首字母列；搜索片段高亮未做（需逐条读 `textOf`，本轮刻意跳过）。
+- **代码 HEAD = r741（`git log -1` 自取）**。版本 **569 / 0.59.1-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**⚠️ 真机断连（2026-11-22 23:40 起无线调试 46533 拒绝连接）——562~569 全部待装**（手机回来后 `adb mdns services` 找新端口 → `adb connect 192.168.6.189:<新端口>`，**只装 569**，它含全部改动）。包=`两清-r741-四清单回执统一与查看器退役-0.59.1.apk`（dex 红线 PASS，NasDeckScreenKt=191 / DeckScreenKt=159）。GATE **1341/0/8**（206 XML）+ detekt 0 + lint 0 errors（41W）全绿。
+- **本日主线（r718~r741）：牌堆/查看器全面统一工程**——核心是把「手机牌堆 / NAS 四清单牌堆 / 图库四清单浏览器 / 搜索页」的大图查看器收敛为**同一个组件 SwipeableViewerOverlay**，并把卡片渲染、手势、回执胶囊、完成页口径全部对齐。以下按主题汇总（详细轮次见下方 r7xx 条目）：
+
+  **① 查看器统一（组件层）**
+  - `ViewerOverlay.kt`（884 行旧组件）**已彻底删除**（r741）；`ViewerState`/`SourceRect` 抽到 `components/SourceRect.kt` 独立保留（牌堆/搜索/列表页仍用）。
+  - `SwipeableViewerOverlay` 扩展三参：`onPageChange`（翻页回调，detekt 要求现在时）、`onKeepImage`（下滑保留，**优先于归类**；未传保持原归类语义）、`onDeleteImage`（本机页上滑删除）。
+  - **两套手势管线**（关键设计）：`ViewerSwipePolicy.canDelete(isRemotePage, hasLocalDelete, hasRemoteDelete)` —— **本机页看 onDeleteImage/onKeepImage，远端页看 onDeleteEntry/onClassifyEntry**。⚠️ **换数据源（Nas→Local）时两条都要接**（r735 只接渲染路径导致 r736 手势全失效）。
+  - **保留并前进**：onKeepImage 后 pager 自动滑到下一张（r736，手机牌堆下滑语义）。
+
+  **② NAS 牌堆四清单对齐（卡片层）**
+  - 显示设置跟随：`showHdrBadges`/`showMotionBadges`/`isAdaptiveCardStyle` 三参透传（r718）。
+  - 自适应比例：NAS 条目无宽高列 ⇒ `NasDeckCard` 图加载后 `onAspectRatio` 回调穿透三层实测（r719）；**remember key 补 p.cardAspectRatio** 修「比例滞后一张」（r720）。
+  - 比例**分档**：`calculateCardAspectRatio` 改 internal，NAS 实测比例先过分档（r723）——同图比例两牌堆卡同宽。
+  - 卡片尺寸：删掉 NAS 卡区多余的 `padding(horizontal=20dp)`（r722，830→934px）。
+  - **EXIF 旋转**：NAS 缩略图管线解出后按 EXIF orientation 校正（r729，竖图不再变横图）。
+  - 完成页口径：**保留数 + 删除数 = 组总数**（r721）。
+
+  **③ 图库四清单浏览器（回执与删除体验）**
+  - 回执胶囊统一：`UndoSnackbar` 加**纯回执模式**（`undoText=""` 不渲染撤销按钮）+ `heightIn(min=48dp)` 保高度（r734b/r738）；`CollectionScreen` 加 `bottomOverlay` 底部覆盖槽（BottomCenter，与牌堆同位）。
+  - **四清单全部接入**（r734b NAS 独有/手机独有 → r741 大小不同）：Toast 全部换 UndoSnackbar。
+  - **乐观摘除 + 失败回滚**（r738/r741）：`onDeleteEntry` 先挂 pendingRemoval（pager 立刻换页）→ cleanBacklog 后台跑 → Done 确认 / Rejected 放回。修「上滑删除卡顿」。
+  - 删除动画：去掉 82% 缩小（r732，原尺寸飞出+淡出）。
+  - 查看器黑框：`baseAlpha` 恒 0.95（r730，原乘 progress 导致渐进黑框）。
+
+  **④ 手机牌堆**
+  - 查看器换共用组件（r733）；**删除即退出查看器**（r734，修「照片不消失/不进完成页」）。
+  - 页码条跟随入场/退出进度淡入淡出（r728）；空批显示「--」而非「1/0」（r728）。
+  - 专清第一批按推荐模式分派（r711，原相似组接续导致 12 张 ≠ 每组数量）；TopBar 左块 weight(1f)+Ellipsis 防挤（r711）。
+
+  **⑤ 整理范围页**
+  - 时间年月日联动（r708 picker 按勾选图集过滤）；年份条只出有照片年份（r709）；年份默认不展开（r710）。
+  - NAS 与图集/时间**替代式互斥**（r707/r709）：勾 NAS 清图集+scope，勾图集清 NAS。
+  - NAS 模式影子修复（r703/r712）：所有整理入口（全局/图集/时间/完成页再来一组）**开始前先退 NAS 模式**。
+
+  **⑥ 其它**
+  - 批次组换算 `ceil(张数/每组张数)`，挂钩设置-每组显示数量（r703）；设置三项持久化补链（batchSize/topBarMode/theme，r706）。
+  - 关于页精简（简介融合署名/隐私联网合并/联系作者三行卡）+ 两端对齐（r713-r716）。
+  - 使用前须知：logo 120→72dp、头部固定只滚卡片、正文两端对齐（r713）。
+- **⚠️ 三条工程铁律（本轮反复踩）**：①**多函数文件的 python 锚点插入必先 grep 全文件确认锚点唯一**——本轮两次把代码插进错误函数（CollapsibleCollectionHeader/SizeMismatch），编译错误行号会指向错误函数，先确认函数边界；②**改共享构件前必 grep `app/src/test` 同族守卫字符串**（NasDeckAlignmentTest / ButtonUnificationTest / LqDocPageConsistencyTest 都钉过源码，本轮守卫红过 2 次）；③**GATE 红时绝不出货**——本轮两次 detekt 红期间打出包，必须 `testDebugUnitTest && detekt && lintDebug` 全绿后才 `lq_ship.py`。
+- **历史轮次**（r702 及以前）见下方按版本分节的条目；本节只保留近 40 轮的摘要。
 
 ### 真机待验（装 507 后逐条过；1–6 是用户 r676 报的原话）
 
@@ -83,16 +59,31 @@
 **r677 验收副作用（诚实告知）**：验收动作本身做了处置——**2 张 NAS 照片**（IMG_20210919_221035 windows11 吧截图、IMG_20220824_195401 医保宣传照）被上滑进 **NAS 隔离区（可还原）**，12 张下滑保留已标 seen。要放回：图库 → 隔离区 → 逐项放回。
 **验收操作坑（记录）**：物理分辨率 1200×2670、截图缩略 900 宽——**tap 坐标必须用 ui_describe bounds 或 ×1.333 换算**，直用缩略坐标会点偏（本轮两连偏，第二次点中遮罩把筛选面板关了）；下拉通知栏从列表页内起手会被吃掉手势，需从状态栏正下 y≤50 起手。
 
-### 已知未做 / 挂起（r717 全量核对后的准确清单；别当 bug 重复排查）
+### 已知未做 / 挂起（r741 全量核对后的准确清单；别当 bug 重复排查）
 
-- **已完成销账**（原挂起，现已落地）：搜索片段高亮（r690⑥）、NAS 隔离撤销（r690①）、QuickActionButton NAS 隐藏（r690②）、NAS 震动跟随设置（r690③）、NAS 进度上报通知（r690⑤）、牌堆 seen 抽干开新局（r702 两侧）。
-- **FTS5/FTS4 走不通**是实测结论，别再朝全文索引方向重试；子串语义靠 LIKE + 拼音/首字母列 + `ESCAPE '!'`。
+**A 类：待用户拍板（1 条）**
+- **SIMILAR 推荐模式下专清批次不定长**（r711 边界）：相似组整组显示，一批可能 ≠ 每组数量；默认 RANDOM_WALK 恒为每组数量。用户 r717 已拍板「保持引擎设计」，仅记录。
+
+**B 类：测试副作用（提醒用户）**
+- **r695 验收时 3 张 NAS 照片仍在隔离区**（`_liangqing_quarantine`，IMG_20210919_221035 / IMG_20220824_195401 等）——去图库 → 隔离区 → 逐项「放回原位」。
+- **r732 复现删除动画时在「NAS 独有」清单上滑隔离过若干张**（用户可在隔离区放回）。
+
+**C 类：留待日常触发验证**
+- **四类通知点击进 App**（NAS 扫描结果/大批差异/指纹补算/周提醒）的 contentIntent——代码+守卫齐全，r677 未验成（触发时机不可控）。
+- **真机待装的 562~569 全部改动**（见文首）：无线调试恢复后需一次性装机验收。
+
+**D 类：不可修 / 已判定不做**
+- **FTS5/FTS4 全文索引**：设备实测 `no such module: fts5`；FTS4 对中文不切词。搜索已定稿走 LIKE + 拼音/首字母列 + `ESCAPE '!'`，别再朝这方向重试。
 - **索引增量迁移不清库**：Room v2 只 ADD COLUMN，旧行 `indexVersion=0` 由后台重扫。「拼音搜不到」先查是否重扫过，不要清库。
-- **待用户拍板（A 类）**：①NAS 牌堆不读用户的卡片样式/HDR 徽章设置（r676 差异，震动已同步 r690③，样式/HDR 仍独立）；②玻璃「暗化边缘」减淡观感（r689 后未明确拍板）；③包体积瘦身（未拍板）；④SIMILAR 推荐模式下专清第一批为相似组接续不定长（r711 边界，默认 RANDOM_WALK 不受影响）。
-- **测试副作用（B 类，提醒用户）**：r695 验收时 3 张 NAS 照片仍隔离在 `_liangqing_quarantine`（可在隔离区放回）。
-- **留待日常触发验证（C 类）**：四类通知点击进 App 的 contentIntent（r677 未验成）。
-- **不可修/不做**：G18 三条 WeiXin URI（HyperOS 目录保护）；Scroll edge effect（r692 判定不做）；r258 僵尸图集来源标记回填（历史欠账，影响仅图库分组标注）。
-- **r709 语义边界**：NAS 段时间/类型行已撤（「图集、时间只对手机相册生效」），NasDeckScope 的时间过滤**数据层保留**但入口退役。
+- **G18 三条 WeiXin URI 打不开**：HyperOS 对微信目录的系统级保护（0.01% 特例）。
+- **Scroll edge effect**：r692 布局取证判定无落点，不做。
+- **r258 僵尸图集来源标记回填**：历史欠账，仅影响图库分组标注。
+
+**E 类：设计边界（有意为之，勿当 bug）**
+- **NAS 段时间/类型行已撤**（r709）：图集/时间只对手机相册生效，NAS 是独立域；`NasDeckScope` 的时间过滤数据层保留但入口退役。
+- **查看器双手势管线**：本机页(onDeleteImage/onKeepImage) vs 远端页(onDeleteEntry/onClassifyEntry)——同一组件按页类型分派，不是重复实现。
+- **图库浏览器下滑 = 忽略/归类，牌堆下滑 = 保留**：同一组件、不同调用方语义（onKeepImage 传了才覆盖归类）。
+- **NAS 大图竖版照片「窄」**：Fit 完整显示不裁剪，竖图天然窄——非 bug。
 
 ### 0.14 r676（2026-11-20）—— 搜索准确性全量 / 牌堆对齐 / 通知点击
 - 搜索：`OcrTextRow`/`VisionLabelRow` 增 `confidence / indexVersion`（OCR 另加 `pinyin / initials`），Room v2 + `MIGRATION_1_2`（ALTER TABLE，**不清库**）；旧行由 `staleKeys()` 按预算重扫（OCR 300/轮、场景 200/轮）。`PinyinText`（系统 ICU Han-Latin，无第三方依赖）生成全拼与首字母。仓储 `search(terms)` 做多词 AND；`PhotoSearchRanking.rankScored` 档位内按置信度、文件名需含全部词；全局与相册内搜索统一走 `SearchQueryText`（NFKC/分词/ASCII 单字拦截）。

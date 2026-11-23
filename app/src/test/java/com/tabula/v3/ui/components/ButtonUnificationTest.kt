@@ -46,7 +46,6 @@ class ButtonUnificationTest {
         "NasDuplicateGroupsScreen.kt" to mapOf("TextButton" to 0),  // r668：三枚组级动作改走 LqButton（Secondary + 语义文字色）
         "QuarantineScreen.kt" to mapOf("TextButton" to 2),        // 撤销条内 撤销
         "SwipeableViewerOverlay.kt" to mapOf("TextButton" to 3),  // 信息面板头部 关闭/重试
-        "ViewerOverlay.kt" to mapOf("TextButton" to 1),           // 信息面板 关闭
         "AlbumViewScreen.kt" to mapOf("TextButton" to 1),         // 选择态顶栏 全选/取消全选
         "DeckGalleryGrid.kt" to mapOf("TextButton" to 2),         // r691：弹层按钮对迁 LqButton；剩选择态顶栏 全选+操作
         "DuplicateListScreen.kt" to mapOf("TextButton" to 2),     // AlertDialog 槽位 重置/取消
