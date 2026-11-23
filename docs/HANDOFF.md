@@ -1,8 +1,8 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r743 快照 · 2026-11-23 · **已出货 571（0.59.3），用户已装 569**）
+## 🚨 换手第一屏（r744 快照 · 2026-11-23 · **已出货 572（0.59.4），用户已装 569**）
 
-- **代码 HEAD = r743（`git log -1` 自取）**。版本 **571 / 0.59.3-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**用户已确认手机上是 569（r741）**，570/571 待装（装 571 即可，含 570）。包=`两清-r743-尺寸口径与归类弹层统一-0.59.3.apk`（126,502,650 B / md5 `f6f899662d04dc85c01fdbc05d624f0e`；dex 红线 PASS，最高 NasDeckScreenKt=191 / CollectionScreenKt=171 / AlbumViewScreenKt=164 / DeckScreenKt=159）。GATE **1347/0/0/8**（208 XML）+ detekt 0 + lint 0 errors（41W）全绿。
+- **代码 HEAD = r744（`git log -1` 自取）**。版本 **572 / 0.59.4-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**用户已确认手机上是 569（r741）**，570–572 待装（装 572 即可，含全部）。包=`两清-r744-手机独有切本地管线-0.59.4.apk`（126,502,650 B / md5 `1498e9d25badd50a1d8f9934a71a441b`；dex 红线 PASS，最高 NasDeckScreenKt=191 / CollectionScreenKt=171 / AlbumViewScreenKt=164 / DeckScreenKt=159）。GATE **1350/0/0/8**（209 XML）+ detekt 0 + lint 0 errors（41W）全绿。
 - **本日主线（r718~r741）：牌堆/查看器全面统一工程**——核心是把「手机牌堆 / NAS 四清单牌堆 / 图库四清单浏览器 / 搜索页」的大图查看器收敛为**同一个组件 SwipeableViewerOverlay**，并把卡片渲染、手势、回执胶囊、完成页口径全部对齐。以下按主题汇总（详细轮次见下方 r7xx 条目）：
 
   **① 查看器统一（组件层）**
@@ -42,6 +42,27 @@
   - 使用前须知：logo 120→72dp、头部固定只滚卡片、正文两端对齐（r713）。
 - **⚠️ 三条工程铁律（本轮反复踩）**：①**多函数文件的 python 锚点插入必先 grep 全文件确认锚点唯一**——本轮两次把代码插进错误函数（CollapsibleCollectionHeader/SizeMismatch），编译错误行号会指向错误函数，先确认函数边界；②**改共享构件前必 grep `app/src/test` 同族守卫字符串**（NasDeckAlignmentTest / ButtonUnificationTest / LqDocPageConsistencyTest 都钉过源码，本轮守卫红过 2 次）；③**GATE 红时绝不出货**——本轮两次 detekt 红期间打出包，必须 `testDebugUnitTest && detekt && lintDebug` 全绿后才 `lq_ship.py`。
 - **历史轮次**（r702 及以前）见下方按版本分节的条目；本节只保留近 40 轮的摘要。
+
+### 0.17 r744（2026-11-23）—— 手机独有整页切本地管线（收藏 + HDR/实况自动到位）
+
+- **用户拍板**：手机独有本来就是手机上的照片，直接用手机图集那套查看器，别造轮子。
+- **做法**：把 `PhoneOnlyCollectionScreen` 的查看器从远端管线（`remoteItems` + `onDeleteEntry`/
+  `onClassifyEntry`/`onShareEntry`）整块换成**本地管线**（`images = viewerImages` +
+  `onDeleteImage`/`onClassifyImage`/`onShare`/`isFavorite`/`onToggleFavorite`）。
+  转换走既有 `PhoneOnlyItem.toRecycleImageFile()`，`viewerPairs` 同时留住 `PhoneOnlyItem`
+  供删除回调用。**没有给查看器加任何新参数**。
+- **顺带一致**：`showHdr`/`showMotionPhoto`/`playMotionSound`/`motionSoundVolume` 全部接上
+  （`showHdrBadges` 由 Activity 新传）；删除后停在下一张（与手机图集一致），删空才退出。
+- **边界**：转不出 `ImageFile` 的项（uris 为空 / 非 MediaStore 数字 id）不再进全黑大图，
+  点开直接忽略。
+- **护栏**：`PhoneOnlyViewerPipelineTest` 3 条（不得出现 `remoteItems =`、HDR/实况/收藏参数齐全、
+  Activity 传 `showHdrBadges`）。
+- **仍未做**：手机独有**宫格**的 HDR 标注（`CollectionScreen`/`MediaBrowser` 不支持 HDR），
+  要加 `CollectionEntry.isHdr` + 解决逐项读 EXIF 的成本，属独立功能轮。
+- **用户追问（下一轮候选）**：本地管线 / 远端管线能否合并成一个。
+  结论：**能，分两层** —— 先合接口层（`ViewerItem` 单一模型 + 单一回调集，内部按
+  `localUri != null` 分派到两个渲染器），再考虑合渲染器（把 HDR/实况/视频搬到统一 item，
+  风险高、必须设备回归）。
 
 ### 0.16 r743（2026-11-23）—— 尺寸口径统一 + 手机独有归类弹层对齐
 

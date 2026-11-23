@@ -397,6 +397,8 @@ fun PhoneOnlyCollectionScreen(
     featureLookup: com.tabula.v3.data.model.MediaFeatureLookup = com.tabula.v3.data.model.MediaFeatureLookup.NONE,
     /** r542：类型标注（实况/录屏）是否显示，由「设置 → 标识显示」驱动。 */
     showMotionBadges: Boolean = true,
+    /** r744：大图里的 HDR 标注开关（与手机图集同一个偏好）。 */
+    showHdrBadges: Boolean = true,
     /**
      * 批量删除回调：把选中项交给 Activity 走与相册页**同一条软删链路**（写 App 回收站 +
      * createDeleteRequest，小米上文件进相册可见的 .globalTrash）。此前这页走 createTrashRequest
@@ -512,7 +514,12 @@ fun PhoneOnlyCollectionScreen(
         onRefresh = nasRescan.second,
         refreshing = nasRescan.first,
         onOpen = { id, rect, order ->
-            viewing = byId[id]; viewingRect = rect; viewingOrder = order
+            // r744：转不出 ImageFile 的项（uris 为空 / 非 MediaStore 数字 id）本来也渲染不出画面，
+            // 以前会进一个全黑的大图。现在直接不打开。
+            val target = byId[id]
+            if (target != null && target.toRecycleImageFile() != null) {
+                viewing = target; viewingRect = rect; viewingOrder = order
+            }
         },
         notice = {
             RescanNotice(vm, backlog == null)
@@ -638,49 +645,71 @@ fun PhoneOnlyCollectionScreen(
         }
     )
 
-    // 查看器统一（B1-4）：手机独有是本地 content URI 条目，走统一查看器的本地管线
-    // （Coil 加载图片 / 本地视频控制栏），信息面板读 MediaStore 原数据。至此全部查看入口
-    // 归一到 SwipeableViewerOverlay，MediaViewerOverlay 下线。
-    viewing?.let { item ->
+    // r744（用户拍板）：手机独有**本来就是手机上的照片**，没理由走远端管线。
+    // 切到手机图集那条本地管线（`images: List<ImageFile>`）之后，HDR/实况标注、收藏心形、
+    // 信息面板全部自动一致 —— 不需要给查看器加 isFavoriteEntry / 详情 facts 之类的平行参数，
+    // 那才是造第二套轮子。
+    //
+    // 转换闸门：`toRecycleImageFile()` 要求 uris 非空且末段是 MediaStore 数字 id；
+    // 转不出来的项本来也渲染不出画面（旧实现是进一个全黑大图），这里直接不纳入查看器。
+    val viewerPairs = remember(viewerItems, byId) {
+        viewerItems.mapNotNull { entry ->
+            val phoneItem = byId[entry.identity.key] ?: return@mapNotNull null
+            val image = phoneItem.toRecycleImageFile() ?: return@mapNotNull null
+            image to phoneItem
+        }
+    }
+    val viewerImages = remember(viewerPairs) { viewerPairs.map { it.first } }
+    // 收藏与手机图集同一套（AppPreferences.favoriteImageIds）；SharedPreferences 不是
+    // Compose 状态，所以本地留一份 favoriteIds 驱动心形重组。
+    val favPrefs = com.tabula.v3.data.preferences.rememberAppPreferences()
+    var favoriteIds by remember { mutableStateOf(favPrefs.favoriteImageIds) }
+    // 实况播放声音只在进页面时读一次，避免每次重组都打一次 SharedPreferences。
+    val (playMotionSound, motionSoundVolume) = remember {
+        favPrefs.playMotionSound to favPrefs.motionSoundVolume
+    }
+
+    val viewingPairIndex = viewing?.let { item ->
+        viewerPairs.indexOfFirst { it.second.identity.key == item.identity.key }
+    } ?: -1
+    if (viewing != null && viewingPairIndex >= 0) {
         SwipeableViewerOverlay(
             viewerState = SwipeableViewerState(
-                images = emptyList(),
-                initialIndex = viewerItems.indexOfFirst { it.identity.key == item.identity.key }.coerceAtLeast(0),
-                sourceRect = viewingRect,
-                remoteItems = viewerItems.map { entry ->
-                    RemoteViewerEntry(
-                        key = entry.identity.key,
-                        displayName = entry.identity.key.substringBeforeLast('@'),
-                        url = "",
-                        facts = com.tabula.v3.ui.components.FileFacts(
-                            name = entry.identity.key.substringBeforeLast('@'),
-                            sizeBytes = com.liangqing.photos.sync.Identities.sizeBytesOf(entry.identity),
-                            takenMillis = entry.takenAtMillis,
-                            folder = folderTail(entry.relativePaths.firstOrNull())
-                        ),
-                        localUri = entry.uris.firstOrNull()?.let { android.net.Uri.parse(it) }
-                    )
-                }
+                images = viewerImages,
+                initialIndex = viewingPairIndex,
+                sourceRect = viewingRect
             ),
             onDismiss = { viewing = null },
+            showHdr = showHdrBadges,
+            showMotionPhoto = showMotionBadges,
+            playMotionSound = playMotionSound,
+            motionSoundVolume = motionSoundVolume,
             // r188：上滑 = 与批量「移入回收站」同一条软删链路；本页列表立即摘除该项。
-            onDeleteEntry = { entry ->
-                viewerItems.firstOrNull { it.identity.key == entry.key }?.let { phoneItem ->
+            // r744：删完停在下一张（与手机图集一致），删空了才退出查看器。
+            onDeleteImage = { image ->
+                val index = viewerPairs.indexOfFirst { it.first.key == image.key }
+                val phoneItem = viewerPairs.getOrNull(index)?.second
+                if (phoneItem != null) {
                     onDeleteBatch(listOf(phoneItem))
-                    viewerRemovedKeys = viewerRemovedKeys + entry.key
+                    viewerRemovedKeys = viewerRemovedKeys + phoneItem.identity.key
+                    val remaining = viewerPairs.filterNot { it.first.key == image.key }
+                    viewing = remaining.getOrNull(index)?.second ?: remaining.lastOrNull()?.second
                 }
             },
             // r191：下滑 = 归类到图集（复制链路，带 Toast 反馈）。
-            onClassifyEntry = { entry ->
-                viewerItems.firstOrNull { it.identity.key == entry.key }
-                    ?.toRecycleImageFile()
-                    ?.let { pendingClassifyImage = it; showClassifyPicker = true }
+            onClassifyImage = { image ->
+                pendingClassifyImage = image
+                showClassifyPicker = true
             },
-            // r231：查看器单张分享。拿不到本地 ImageFile（uris 为空那条已知情况）就不发。
-            onShareEntry = { entry ->
-                viewerItems.firstOrNull { it.identity.key == entry.key }
-                    ?.toRecycleImageFile()
-                    ?.let { share(listOf(ShareIntents.targetOf(it))) }
+            // r231：查看器单张分享。
+            onShare = { image -> share(listOf(ShareIntents.targetOf(image))) },
+            // r565/r744：收藏心形 —— 与手机图集同一套偏好与状态。
+            isFavorite = { image -> image.id.toString() in favoriteIds },
+            onToggleFavorite = { image ->
+                val id = image.id.toString()
+                val next = if (id in favoriteIds) favoriteIds - id else favoriteIds + id
+                favPrefs.favoriteImageIds = next
+                favoriteIds = next
             }
         )
     }
@@ -921,13 +950,6 @@ private fun rememberNasRescan(vm: NasSyncViewModel): Pair<Boolean, () -> Unit> {
         }
     }
     return refreshing to trigger
-}
-
-internal fun LqSizeFormat.of(bytes: Long): String = when {
-    bytes >= 1_000_000_000 -> String.format(java.util.Locale.US, "%.1f GB", bytes / 1e9)
-    bytes >= 1_000_000 -> String.format(java.util.Locale.US, "%.1f MB", bytes / 1e6)
-    bytes >= 1_000 -> "${bytes / 1000} KB"
-    else -> "$bytes B"
 }
 
 /** 时间未知就明说 —— 用空白或今天的日期顶替，会让"按新旧"这件事变得不可信。 */

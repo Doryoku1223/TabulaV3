@@ -72,13 +72,17 @@ fun BoxScope.UndoSnackbarBottom(...)   // 内部 align(BottomCenter) + padding(B
 护栏：`PhoneOnlyClassifyPickerTest` 2 条（必须用 `albumCoverPool`、禁止再出现 `allImages = emptyList()`；
 Activity 两处必须同源 `mediaForAlbums`）。
 
-**仍缺（未做，需拍板）**：手机独有的大图仍没有「收藏」心形、也没有 HDR/实况标注；
-宫格也没有 HDR 标注（`CollectionScreen`/`MediaBrowser` 压根不支持 HDR）。
-这两项不是「同一个东西两处实现」，而是**能力缺口**：
-- 收藏：查看器里 `isFavorite` 只接受 `ImageFile`（本地页），手机独有走远端管线（带 localUri），
-  要补 `isFavoriteEntry`/`onToggleFavoriteEntry` 一对参数（与既有 `onShare`/`onShareEntry` 同款约定）。
-- HDR/实况：`RemoteViewerPage` 没有任何标注代码，本地页那套还带 HDR 对比按压与实况播放，
-  移植是功能轮不是收口。
+**r744 已补（用户拍板）**：手机独有的大图**整页切到本地管线**（`images: List<ImageFile>`），
+于是收藏心形、HDR/实况标注、信息面板全部与手机图集自动一致 ——
+**没有给查看器加 `isFavoriteEntry` 之类的平行参数**（那才是造第二套轮子）。
+`onDeleteImage` / `onClassifyImage` / `onShare` 也换成 `ImageFile` 版；
+转不出 `ImageFile` 的项（uris 为空 / 非 MediaStore 数字 id）不再进全黑大图。
+护栏：`PhoneOnlyViewerPipelineTest` 3 条（不得出现 `remoteItems =`、HDR/实况/收藏参数齐全、
+Activity 传 `showHdrBadges`）。
+
+**仍缺**：手机独有的**宫格**还没有 HDR 标注 —— `CollectionScreen` / `MediaBrowser`
+整个不支持 HDR（只有实况/录屏）。这是能力缺口，要做得先给 `CollectionEntry` 加 `isHdr`
+并解决「逐项读 EXIF 的成本」（340 项 × 每项一次头读取），属独立功能轮。
 
 ---
 
