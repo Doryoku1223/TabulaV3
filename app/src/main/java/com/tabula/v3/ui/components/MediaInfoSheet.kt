@@ -351,6 +351,9 @@ private fun InfoRowView(row: InfoRow, onClick: () -> Unit) {
     }
 }
 
+/** r759：横版视频「控制栏在画面下方」版式预留的高度（控制栏实测 ≈ 42dp + 呼吸位）。 */
+private val VIDEO_CONTROLS_RESERVE = 52.dp
+
 /**
  * 视频播放面：画面在上，控制栏在下方独立一栏。
  *
@@ -454,15 +457,24 @@ fun VideoPlayerSurface(
             .padding(bottom = bottomInset),
         contentAlignment = Alignment.Center
     ) {
-        val availableHeight = maxHeight
+        // r759（用户报障「横版视频的进度条遮挡视频」）：宽 > 高（横版）时，控制栏放到
+        // **画面下方**的黑色留白里；竖版保持 r675 拍板的「浮在画面底部」不动（用户明确要求）。
+        // 高度仍然自己算：内层无界高度会算成 0（旧版实测踩过），且 View 必须与视频同比例，
+        // 否则详情抽屉压小可用高度后画面会跑左上角。
         val videoAspect = if (videoAspectRatio > 0f) videoAspectRatio else 16f / 9f
+        val isLandscapeVideo = videoAspect > 1f
+        val controlsReserve = if (isLandscapeVideo) VIDEO_CONTROLS_RESERVE else 0.dp
+        val availableHeight = (maxHeight - controlsReserve).coerceAtLeast(0.dp)
         var videoWidth = maxWidth
         var videoHeight = maxWidth / videoAspect
         if (videoHeight > availableHeight) {
-            videoHeight = availableHeight
+            videoHeight = availableHeight.coerceAtLeast(0.dp)
             videoWidth = availableHeight * videoAspect
         }
-        Box(Modifier.width(videoWidth).height(videoHeight)) {
+
+        // 画面本体：点一下切控制栏显隐。两套版式共用这一块，抽成 lambda 免得抄两遍
+        // （横版/竖版只是控制栏的落点不同，画面与手势一模一样）。
+        val videoCanvas: @Composable () -> Unit = {
             Box(
                 Modifier
                     .fillMaxSize()
@@ -529,13 +541,14 @@ fun VideoPlayerSurface(
                     )
                 }
             }
+        }
 
-            // 控制栏：浮在画面底部，播放中 3 秒淡出，点画面再出现。
+        // 控制栏本体：播放中 3 秒淡出，点画面再出现。
+        // r759：落点交给调用方（横版=画面下方的一条，竖版=画面底部浮层），栏体本身一份实现。
+        val controlsBar: @Composable (Modifier) -> Unit = { barModifier ->
             androidx.compose.animation.AnimatedVisibility(
                 visible = controlsVisible && showControls,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = controlsBottomInset),
+                modifier = barModifier,
                 enter = fadeIn(tween(150)) + slideInVertically(tween(150)) { it },
                 exit = fadeOut(tween(200)) + slideOutVertically(tween(200)) { it }
             ) {
@@ -599,6 +612,28 @@ fun VideoPlayerSurface(
                         }
                     }
                 }
+            }
+        }
+
+        if (isLandscapeVideo) {
+            // 横版：画面在上、控制栏紧跟其下，整体在可用区域里居中 —— 进度条不再压住画面。
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Box(Modifier.width(videoWidth).height(videoHeight)) { videoCanvas() }
+                controlsBar(Modifier.width(videoWidth))
+            }
+        } else {
+            // 竖版：维持 r675 拍板 —— 控制栏浮在画面底部，再按 controlsBottomInset 让开底部操作行。
+            Box(Modifier.width(videoWidth).height(videoHeight)) {
+                videoCanvas()
+                controlsBar(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = controlsBottomInset)
+                )
             }
         }
     }

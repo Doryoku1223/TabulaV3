@@ -90,7 +90,6 @@ import androidx.compose.material.icons.rounded.FileCopy
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -1996,14 +1995,13 @@ private fun PhotoGridItem(
         
         // 设置封面菜单（非多选模式）
         if (showCoverMenu && onSetCover != null && !isSelectionMode) {
-            DropdownMenu(
+            // r759：同一处「圆角叠层」毛病（照片长按菜单）。落点在照片上，所以保留深色底，
+            // 只把圆角交给内部 Surface —— 四角不再露出直角那一层。
+            com.tabula.v3.ui.components.LqDropdownMenu(
                 expanded = showCoverMenu,
                 onDismissRequest = { showCoverMenu = false },
-                modifier = Modifier
-                    .background(
-                        color = Color(0xFF2C2C2E),
-                        shape = RoundedCornerShape(12.dp)
-                    )
+                cornerRadius = 12.dp,
+                containerColor = Color(0xFF2C2C2E)
             ) {
                 DropdownMenuItem(
                     text = { 
@@ -2353,15 +2351,12 @@ private fun AlbumViewDropdownMenu(
     onUnhideClick: (() -> Unit)?
 ) {
     val context = LocalContext.current
-    DropdownMenu(
+    // r759（用户报障「卡片切了圆角，但底下还有一层没切圆角」）：圆角改成交给 M3 的 shape 参数，
+    // 不再用 modifier.background 叠一层（那层会被内部 Surface 的四角盖住）。与回收站共用 LqDropdownMenu。
+    com.tabula.v3.ui.components.LqDropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismiss,
-        modifier = Modifier
-            .background(
-                color = LqColor.cardElevated(LocalIsDarkTheme.current),
-                shape = RoundedCornerShape(16.dp)
-            )
-            .width(180.dp)
+        width = 180.dp
     ) {
         // 编辑相册
         DropdownMenuItem(

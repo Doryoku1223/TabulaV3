@@ -70,7 +70,6 @@ import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -1113,9 +1112,20 @@ private fun RecycleBinTopBar(
                         modifier = Modifier.size(20.dp)
                     )
                 }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                // r759（用户报障「回收站「⋮」菜单样式没和手机图集统一」）：改用全 App 唯一的
+                // LqDropdownMenu —— 16dp 圆角 + 主题卡片底色，与相册浏览页那枚同观感。
+                com.tabula.v3.ui.components.LqDropdownMenu(
+                    expanded = menuOpen,
+                    onDismissRequest = { menuOpen = false }
+                ) {
                     DropdownMenuItem(
-                        text = { Text(if (autoExpire) "超 30 天自动清理：已开启" else "超 30 天自动清理：已关闭") },
+                        text = {
+                            Text(
+                                if (autoExpire) "超 30 天自动清理：已开启" else "超 30 天自动清理：已关闭",
+                                color = textColor,
+                                fontWeight = FontWeight.Medium
+                            )
+                        },
                         leadingIcon = {
                             Icon(
                                 imageVector = Icons.Outlined.Timer,
@@ -1131,7 +1141,13 @@ private fun RecycleBinTopBar(
                     )
                     if (itemCount > 1) {
                         DropdownMenuItem(
-                            text = { Text(if (sortDescending) "最新在前" else "最早在前") },
+                            text = {
+                                Text(
+                                    if (sortDescending) "最新在前" else "最早在前",
+                                    color = textColor,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            },
                             leadingIcon = {
                                 Icon(
                                     imageVector = Icons.Outlined.SwapVert,
@@ -1146,7 +1162,13 @@ private fun RecycleBinTopBar(
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text(if (groupByAlbum) "按相册分组" else "不分组") },
+                            text = {
+                                Text(
+                                    if (groupByAlbum) "按相册分组" else "不分组",
+                                    color = textColor,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            },
                             leadingIcon = {
                                 Icon(
                                     imageVector = Icons.Outlined.FolderOpen,

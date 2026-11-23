@@ -1,10 +1,11 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r758 快照 · 2026-11-23 · **已出货 585（0.60.7），用户已装 569**）
+## 🚨 换手第一屏（r759 快照 · 2026-11-23 · **已出货 586（0.60.8），用户已装 569**）
 
-- **代码 HEAD = r758（`git log -1` 自取）**。版本 **585 / 0.60.7-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**用户已确认手机上是 569（r741）**，570–585 待装（**装 585 即可，含全部**）。包=`两清-r758-确认框全库收口-0.60.7.apk`（126,502,646 B / md5 `f3e3a232687a30ecc7d9ca93c8074fea`；dex 红线 PASS，最高 NasDeckScreenKt=196 / CollectionScreenKt=187 / AlbumViewScreenKt=164 / DeckScreenKt=159）。GATE **1385/0/0/8**（220 XML）+ detekt 0 + lint 0 errors（42W）全绿（`BUILD SUCCESSFUL in 2m 1s`）。
-- **本轮（r758）做的是审计欠账**：`LqConfirmDialog` 扩 `icon` / `content` / `confirmEnabled` 三槽，把最后 3 处自建 `AlertDialog`（原图删除警示框 / NAS 逐项放行 / 重复清单全部重置）全部收进来 ⇒ **全库零 `AlertDialog`**，护栏从局部断言升级为全库扫描。详见 0.28 与 `docs/SHARED-COMPONENTS-AUDIT.md` §二⑥⑦。
-- **模拟器 585 实测**：图库入口的「删除原位置的照片」新弹窗目视通过（橙色图标标题 + 警示块 + 等宽胶囊按钮）。
+- **代码 HEAD = r759（`git log -1` 自取）**。版本 **586 / 0.60.8-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**用户已确认手机上是 569（r741）**，570–586 待装（**装 586 即可，含全部**）。包=`两清-r759-横版视频进度条下移-菜单圆角统一-0.60.8.apk`（126,519,030 B / md5 `d24606383f97cd09d0aa7c9ef4fd7a7c`；dex 红线 PASS，最高 NasDeckScreenKt=196 / CollectionScreenKt=187 / AlbumViewScreenKt=164 / DeckScreenKt=159）。GATE **1391/0/0/8**（222 XML）+ detekt 0 + lint 0 errors（42W）全绿。
+- **本轮（r759）**：① 横版视频控制栏从「压在画面底部」改成「画面下方一条」，竖版不动（本地/远端同一组件 `VideoPlayerSurface`）；② 顶栏「⋮」菜单抽成 `LqDropdownMenu`，修掉「圆角外还有一层没切圆角」并让回收站与手机图集同观感。详见 0.29。
+- **模拟器 586 实测**：横版视频（lq-video.mp4）控制栏在画面外；竖版（lq-portrait.mp4）维持底部浮层；相册页与回收站两枚「⋮」菜单圆角干净、同观感。
+- **r758**：`LqConfirmDialog` 扩 `icon` / `content` / `confirmEnabled` 三槽，最后 3 处自建 `AlertDialog` 收进来 ⇒ **全库零 `AlertDialog`**（详见 0.28 与审计 §二⑥⑦）。
 - **上两轮已实测**：r756 双击缩放来回、r757 上滑胶囊让开页码条。
 - **⚠️ 仍无真机验证**：570–585 只在 CI 门禁通过，用户尚未安装。**下一位 agent 接手时请先请用户装 585 并回归**，重点验：手机独有大图比例、NAS 独有撤销胶囊、牌堆大图下滑归类、NAS 牌堆分享收藏、四清单顶栏与空态、**NAS 独有详情那两行小字（浅色 + 开/关液态玻璃各一次）**、**NAS 逐项放行与重复清单重置两个新弹窗**。
 - **本日第二轮主线（r742–r755）：共享组件收口**。详见 `docs/SHARED-COMPONENTS-AUDIT.md`，
@@ -104,6 +105,35 @@
 不是「同一实现抄两遍」。合并属重构高风险区，**建议不做**。
 
 ---
+
+### 0.29 r759（2026-11-23）—— 横版视频控制栏下移 + 顶栏「⋮」菜单收口
+
+**用户报障**：「1. 从牌堆、浏览器打开视频，横版视频的进度条会遮挡视频，请放到视频下方，本地、远端都要排查处理，竖版视频进度条的位置就不动了。2. 图库-手机图集 浏览器，顶部右上角三个点的图标打开，卡片是切了圆角的，但是底下还有一层没有切圆角。回收站右上角三个点弹出的卡片 样式没有和手机图集里面的统一。」
+
+**① 横版视频控制栏**
+- 结构改动在 `MediaInfoSheet.kt` 的 `VideoPlayerSurface`（**本地页与远端页共用**，两处调用点都传 `controlsBottomInset = videoActionsInset`）：
+  画面抽成 `videoCanvas` lambda、控制栏抽成 `controlsBar(Modifier)` lambda，然后分版式——
+  **横版（`videoAspect > 1f`）**：`Column` 里画面在上、控制栏接着在画面下方（与画面同宽），整体居中，`VIDEO_CONTROLS_RESERVE = 52dp` 预留栏高；
+  **竖版**：保持 r675 拍板 —— 浮在画面底部，再按 `controlsBottomInset` 让开底部操作行。
+- 护栏：`VideoControlsPlacementTest` 3 条（横版分支存在 + 控制栏是画面之后的兄弟节点 + 竖版保留浮层口径 + 两个渲染器只有一份播放器）。
+
+**② 顶栏「⋮」菜单**
+- 「底下还有一层没有切圆角」的根因：圆角原写在 `DropdownMenu` 的 `modifier.background(shape = 16dp)` 上，
+  而 M3 `DropdownMenu` 内部还会画自己的 `Surface`（默认 4dp 圆角 + 自己的容器色）盖在前面，
+  于是四角露出「没切圆角」的那一层。正解：圆角/底色交给 M3 的 `shape` / `containerColor`。
+- 新构件 `components/LqDropdownMenu.kt`：16dp 圆角 + `LqColor.cardElevated` + `tonalElevation = 0` + 8dp 阴影；
+  `width = null` 自适应（回收站文案长），相册页显式传 180dp。三处调用：相册浏览页「⋮」、相册照片长按「设为相册封面」（保留深色 12dp 小卡，只修圆角叠层）、回收站「⋮」。
+- 护栏：`LqDropdownMenuTest` 3 条（组件必须走 shape/containerColor + 相册页两处 + 回收站一处）。
+
+**GATE**：`testDebugUnitTest` **1391 / 0 / 0 / 8**（222 XML，+6）+ detekt 0 + lint **0 Error**（42W）。
+出货 `lq_ship.py`：aapt2 **586 / 0.60.8**、18 dex 全量 `PASS (<255)`（最高 196）。
+
+#### ❓ 本轮我自己拍了默认值、需要用户确认的（多种做法都成立）
+
+1. **横版控制栏落点**：已实现「画面正下方一条、与画面同宽、整块居中」。备选：贴屏幕底边 / 铺满整屏宽度。
+2. **全屏（横屏沉浸）**：现在同样按横版处理（栏在画面下方）。若希望全屏时进度条贴屏幕底边换更大画面，需要单独改。
+3. **照片长按「设为相册封面」菜单**：只修了圆角叠层，仍是深色小卡（浮在照片上、白字深底）。要不要也跟随浅色主题？
+4. **竖版**：按用户要求未动，仍是浮在画面底部（会盖住画面最下沿一条）；若以后想一起下移，只需把 `isLandscapeVideo` 判断去掉。
 
 ### 0.28 r758（2026-11-23）—— 审计欠账收口：最后 3 处自建确认框 → 全库零 `AlertDialog`
 

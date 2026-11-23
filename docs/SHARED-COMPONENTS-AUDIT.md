@@ -238,7 +238,8 @@ Activity 传 `showHdrBadges`）。
 | `SwipeableViewerOverlay` | 11 处 | 查看器本体已统一，重复的是**装配**不是组件 |
 | `BatchActionBar` | 4 处 | 全部 `align(BottomCenter)`，一致 |
 | `FilterDock` | 4 处 | 相册页 / 系统相册 / 四清单 / 重复页 |
-| `LqConfirmDialog` | 14 处 | — |
+| `LqConfirmDialog` | 17 处（r758 最后 3 处收口，全库零 `AlertDialog`） | — |
+| `LqDropdownMenu` | 3 处（r759） | 相册「⋮」/ 照片长按菜单 / 回收站「⋮」；圆角与底色走 M3 `shape`/`containerColor` |
 | `UndoSnackbar` + `UndoSnackbarAnchor` | 6 处 | r742 |
 
 ---
