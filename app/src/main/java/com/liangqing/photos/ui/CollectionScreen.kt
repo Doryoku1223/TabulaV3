@@ -883,10 +883,19 @@ fun CollectionScreen(
                 actions(local.selected)
             }
         }
-    }
 
-    // r734：底部覆盖槽——回执胶囊（UndoSnackbar）浮在网格上，与手机/NAS 牌堆同款同位。
-    bottomOverlay?.invoke()
+        // r734/r742：底部覆盖槽——回执胶囊（UndoSnackbar）浮在网格上，与手机/NAS 牌堆同款同位。
+        // ⚠️ 必须留在根 Box **内部**并自己给对齐：以前它写在 Box 外面（直接 invoke()），
+        // 于是按父容器的默认位置渲染 —— 用户报障「NAS 独有里撤销胶囊跑到顶部了」。
+        // 位移量取 UndoSnackbarAnchor，与手机/NAS 牌堆同一个数。
+        bottomOverlay?.let { overlay ->
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = com.tabula.v3.ui.components.UndoSnackbarAnchor.BottomInset)
+            ) { overlay() }
+        }
+    }
 }
 
 /**

@@ -68,7 +68,7 @@ import com.tabula.v3.ui.components.rememberGenieAnimationController
 import com.tabula.v3.ui.components.TopBar
 import com.tabula.v3.ui.components.SwipeableViewerOverlay
 import com.tabula.v3.ui.components.SwipeableViewerState
-import com.tabula.v3.ui.components.UndoSnackbar
+import com.tabula.v3.ui.components.UndoSnackbarBottom
 import com.tabula.v3.ui.components.ViewerState
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.theme.LqFont
@@ -1765,7 +1765,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
         }
 
         // 撤销 Snackbar（支持归档撤销和删除撤销）
-        UndoSnackbar(
+        UndoSnackbarBottom(
             visible = local.showUndoSnackbar,
             message = local.undoMessage,
             undoToken = local.undoSequence,
@@ -1868,20 +1868,9 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                 }
                 local.showUndoSnackbar = false
             },
-            // r511 D10-A（用户拍板）+ r512/r513 定稿：撤销条要完全抬到 ModeToggle
-            // 胶囊之上，且不能半盖「X 张待整理」。
-            // ⚠️ 判据必须量「条体可见外框」而不是 144×144 的撤销按钮：Row 自带
-            // padding(vertical=14.dp)、外层 Box 还有 padding(vertical=16.dp)，
-            // 再加 shadow(12.dp) 向下投影。
-            // 真机实测 y（1200×2670 / 480dpi）：计数文字 2333–2373、胶囊顶 2454。
-            // 50dp ⇒ 条底 2511 压胶囊约 19dp（r511 只量按钮导致误判）；
-            // 90dp ⇒ 条底 2352 正好切在计数文字中间，半盖不协调（r512 用户报障）；
-            // 74dp ⇒ 条底约 2400：完整盖住计数文字不露半截，阴影底约 2436
-            // 仍在胶囊顶之上。计数文字底到胶囊顶只有 81px，塞不下 228px 的条，
-            // 故用户拍板「完整盖住」而非「塞进空隙」。
-            // 只改本调用处：MainActivity 的 UndoSnackbar（相册详情/系统相册/
-            // 手机独有共用）无底部胶囊、语义也不同，保持原位。
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 74.dp)
+            // r742：落点统一由 UndoSnackbarAnchor 定义（74dp，r511 真机定稿的判据
+            // ——量「条体可见外框」而非撤销按钮、要完整盖住「X 张待整理」不露半截——
+            // 已移到 UndoSnackbar.kt 的 KDoc，六处挂载点共用同一个数）。
         )
     }
 

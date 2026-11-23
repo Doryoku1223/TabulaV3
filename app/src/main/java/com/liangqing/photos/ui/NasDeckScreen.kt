@@ -40,7 +40,7 @@ import com.tabula.v3.data.preferences.SwipeStyle
 import com.tabula.v3.ui.components.FileFacts
 import com.tabula.v3.ui.components.RemoteViewerEntry
 import com.tabula.v3.ui.components.SourceRect
-import com.tabula.v3.ui.components.UndoSnackbar
+import com.tabula.v3.ui.components.UndoSnackbarBottom
 import com.tabula.v3.ui.components.SwipeableCardStack
 import com.tabula.v3.ui.components.SwipeableViewerOverlay
 import com.tabula.v3.ui.components.SwipeableViewerState
@@ -433,7 +433,7 @@ fun NasDeckScreen(
     // r700（用户报障 5）：手搓回执胶囊两行排版+夹在计数与胶囊之间跳动——废弃，
     // 改复用手机牌堆同款 UndoSnackbar（反色胶囊+内嵌撤销按钮+弹簧动画），覆盖式浮在
     // 「XX 张待整理」上方（BottomCenter+底部让位），不占布局不跳动。
-    UndoSnackbar(
+    UndoSnackbarBottom(
         visible = message != null && !busy,
         message = message.orEmpty(),
         undoText = "撤销",
@@ -454,14 +454,9 @@ fun NasDeckScreen(
             }
         },
         onDismiss = { message = null },
-        // r703（用户实锤：撤销条「跑到卡片/图库胶囊下面去了」）：r700 写的纯 BottomCenter
-        // 是抄错参照——手机牌堆同款其实是 bottom=74dp（r511 真机定稿：完整盖住「X 张待整理」、
-        // 阴影不压胶囊顶）。本页根 Box 与手机牌堆同构（无 navigationBarsPadding，计数条由
-        // 主 Column 的 navigationBarsPadding+92dp 让位抬到更高处），74dp 同样成立：
-        // 条体 74~150dp 覆盖计数（≈116~129dp），条底 74dp 仍高于胶囊顶（≈72dp）。
-        modifier = Modifier
-            .align(Alignment.BottomCenter)
-            .padding(bottom = 74.dp)
+        // r742：落点统一由 UndoSnackbarAnchor 定义。本页根 Box 与手机牌堆同构
+        // （无 navigationBarsPadding，计数条由主 Column 的 navigationBarsPadding+92dp 抬到更高处），
+        // 74dp 在本页同样成立：条体覆盖「X 张待整理」、条底仍高于卡片/图库胶囊顶。
     )
 
     // r665：隔离区上滑的二次确认（唯一入口 LqConfirmDialog）。

@@ -1,8 +1,8 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r741 快照 · 2026-11-23 · **已出货 569，真机待装（0.59.1）**）
+## 🚨 换手第一屏（r742 快照 · 2026-11-23 · **已出货 570（0.59.2），用户已装 569**）
 
-- **代码 HEAD = r741（`git log -1` 自取）**。版本 **569 / 0.59.1-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**⚠️ 真机断连（2026-11-22 23:40 起无线调试 46533 拒绝连接）——562~569 全部待装**（手机回来后 `adb mdns services` 找新端口 → `adb connect 192.168.6.189:<新端口>`，**只装 569**，它含全部改动）。包=`两清-r741-四清单回执统一与查看器退役-0.59.1.apk`（dex 红线 PASS，NasDeckScreenKt=191 / DeckScreenKt=159）。GATE **1341/0/8**（206 XML）+ detekt 0 + lint 0 errors（41W）全绿。
+- **代码 HEAD = r742（`git log -1` 自取）**。版本 **570 / 0.59.2-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**用户已确认手机上是 569（r741）**，r742 待装。包=`两清-r742-撤销胶囊落点统一-0.59.2.apk`（126,502,650 B / md5 `79897ab5178559f3ec56fdedde33b9a5`；dex 红线 PASS，最高 NasDeckScreenKt=191 / CollectionScreenKt=171 / AlbumViewScreenKt=164 / DeckScreenKt=159）。GATE **1341/0/8**（206 XML）+ detekt 0 + lint 0 errors（41W）全绿。
 - **本日主线（r718~r741）：牌堆/查看器全面统一工程**——核心是把「手机牌堆 / NAS 四清单牌堆 / 图库四清单浏览器 / 搜索页」的大图查看器收敛为**同一个组件 SwipeableViewerOverlay**，并把卡片渲染、手势、回执胶囊、完成页口径全部对齐。以下按主题汇总（详细轮次见下方 r7xx 条目）：
 
   **① 查看器统一（组件层）**
@@ -42,6 +42,30 @@
   - 使用前须知：logo 120→72dp、头部固定只滚卡片、正文两端对齐（r713）。
 - **⚠️ 三条工程铁律（本轮反复踩）**：①**多函数文件的 python 锚点插入必先 grep 全文件确认锚点唯一**——本轮两次把代码插进错误函数（CollapsibleCollectionHeader/SizeMismatch），编译错误行号会指向错误函数，先确认函数边界；②**改共享构件前必 grep `app/src/test` 同族守卫字符串**（NasDeckAlignmentTest / ButtonUnificationTest / LqDocPageConsistencyTest 都钉过源码，本轮守卫红过 2 次）；③**GATE 红时绝不出货**——本轮两次 detekt 红期间打出包，必须 `testDebugUnitTest && detekt && lintDebug` 全绿后才 `lq_ship.py`。
 - **历史轮次**（r702 及以前）见下方按版本分节的条目；本节只保留近 40 轮的摘要。
+
+### 0.15 r742（2026-11-23）—— 撤销胶囊落点统一 + 共享组件盘点
+
+**用户报障（发生在 569 上，已确认不是旧包）**：点开大图、上滑删除/隔离后弹出的撤销胶囊，
+高度不统一 —— 手机图集里贴底压住「详情胶囊」，NAS 独有里跑到屏幕顶部。要求与手机牌堆一致。
+
+- **根因两条（都在 569 源码里）**：
+  ① `CollectionScreen.kt` 的 `bottomOverlay?.invoke()` **写在根 Box 外面** → 按父容器默认位置
+  渲染，四清单（NAS 独有/手机独有/大小不同）的胶囊跑到左上角；
+  ② `MainActivity.kt` 的软删撤销条只有 `align(BottomCenter)`、**没有底部让位** → 贴底压住
+  查看器底部「详情/收藏/分享」那一行。
+- **修法**：`UndoSnackbar.kt` 新增 `object UndoSnackbarAnchor { BottomInset = 74.dp }` +
+  `BoxScope.UndoSnackbarBottom(...)`（内部 `align(BottomCenter)` + 让位）。六处挂载点全部改走它
+  （手机牌堆 / NAS 牌堆 / 手机图集 / 四清单×3），调用点不再各写 `align`/`padding`。
+  四清单覆盖槽移进根 Box 内。
+- **护栏**：`UndoSnackbarFeedbackTest` 的 r513 那条改写成 r742 条 —— 钉住锚点只定义一次、
+  六个挂载点都走统一入口、调用点不得再出现 `padding(bottom = 74.dp)`。
+  `NasDeckAlignmentTest` 的 r700 守卫同步认 `UndoSnackbarBottom(`。
+- **又踩一次同名不同 ID**：`ModifierMissing`（detekt）vs `ComposeModifierMissing`（lint），
+  两个都要 `@Suppress` —— 与 r549 的 `SlotReused`/`ContentSlotReused` 同一类坑。
+- **共享组件盘点**：新增 `docs/SHARED-COMPONENTS-AUDIT.md`。最大重复面 =
+  **尺寸格式化 4 份实现（1000/1024 两种进制）**（同一张 5620 B 的图：列表 `5 KB` / 详情 `5.49 KB`）、
+  **查看器装配 11 处**、日期格式化 15 处、空态 3 份、选择态顶栏 5 处、Toast 55 处。
+- **未做**：真机/模拟器目视（模拟器上一轮取证后已停，本轮未重开）。几何依据见审计文档第一节。
 
 ### 真机待验（装 507 后逐条过；1–6 是用户 r676 报的原话）
 

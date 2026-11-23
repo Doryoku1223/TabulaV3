@@ -257,9 +257,11 @@ class NasDeckAlignmentTest {
         // r700（用户报障 5）：手搓回执胶囊废弃，改共享 UndoSnackbar（反色胶囊+内嵌撤销+弹簧动画，
         // 覆盖式浮在「XX 张待整理」上方不跳动）——反色观感由 UndoSnackbar 构件承担。
         assertTrue(
-            "r700：NAS 回执必须走共享 UndoSnackbar（撤销功能内嵌，不再手搓胶囊）",
-            nas.contains("import com.tabula.v3.ui.components.UndoSnackbar") &&
-                nas.contains("UndoSnackbar(") &&
+            // r742：入口从 UndoSnackbar 换成 UndoSnackbarBottom（统一底部锚点），
+            // 守的语义不变：走共享构件、撤销内嵌、不再手搓胶囊。
+            "r700/r742：NAS 回执必须走共享撤销胶囊（撤销功能内嵌，不再手搓胶囊）",
+            nas.contains("import com.tabula.v3.ui.components.UndoSnackbarBottom") &&
+                nas.contains("UndoSnackbarBottom(") &&
                 !nas.contains("TabulaColors.EyeGold, fontSize = LqFont.Caption")
         )
         assertTrue(

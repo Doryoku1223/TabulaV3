@@ -76,25 +76,35 @@ class UndoSnackbarFeedbackTest {
     }
 
     @Test
-    fun `r513 deck undo bar clears dock and fully covers the counter`() {
-        val d = deck()
-        assertTrue("撤销条用 74dp：完整盖住「X 张待整理」不露半截，阴影仍在胶囊之上（用户拍板 A）",
-            d.contains("Modifier.align(Alignment.BottomCenter).padding(bottom = 74.dp)"))
-        assertFalse("别退回 90dp（半盖计数文字）或 50dp（压住胶囊）",
-            d.contains("padding(bottom = 90.dp)") || d.contains("padding(bottom = 50.dp)"))
-        assertTrue("注释要留下「量条体可见外框而非按钮」的判据，防止再犯",
-            d.contains("条体可见外框"))
-
+    fun `r742 all undo and receipt pills share one bottom anchor`() {
         val s = snackbar()
-        assertFalse("上移量不许写进共享组件 UndoSnackbar.kt，否则会误伤 MainActivity 三页",
-            s.contains("padding(bottom = 74.dp)"))
+        // 锚点只定义一次：位移量写进共享构件，六处挂载点共用。
+        assertTrue("锚点对象必须在 UndoSnackbar.kt 里",
+            s.contains("object UndoSnackbarAnchor"))
+        assertTrue("位移量 = 74dp（r511 真机定稿：完整盖住「X 张待整理」、阴影不压底部胶囊顶）",
+            s.contains("BottomInset: Dp = 74.dp"))
+        assertTrue("统一入口必须是 BoxScope 包装，内部自己 align(BottomCenter)",
+            s.contains("fun BoxScope.UndoSnackbarBottom(") &&
+                s.contains(".align(Alignment.BottomCenter)") &&
+                s.contains(".padding(bottom = UndoSnackbarAnchor.BottomInset)"))
+
+        // 六个挂载点都必须走统一入口，且不许再各自写位移。
+        val deck = deck()
+        assertTrue("手机牌堆走统一入口", deck.contains("UndoSnackbarBottom("))
+        assertFalse("手机牌堆不许再自己写位移", deck.contains("padding(bottom = 74.dp)"))
+
+        val nas = source("com/liangqing/photos/ui/NasDeckScreen.kt")
+        assertTrue("NAS 牌堆走统一入口", nas.contains("UndoSnackbarBottom("))
+        assertFalse("NAS 牌堆不许再自己写位移", nas.contains("padding(bottom = 74.dp)"))
 
         val main = source("com/tabula/v3/MainActivity.kt")
-        val mainCall = main.substringAfter("com.tabula.v3.ui.components.UndoSnackbar(")
-            .substringBefore("\n        }")
-        assertTrue("MainActivity 的撤销条仍贴底（那三页没有底部胶囊）",
-            mainCall.contains("Modifier.align(Alignment.BottomCenter)"))
-        assertFalse("MainActivity 的撤销条不许跟着加 bottom padding",
-            mainCall.contains("padding(bottom"))
+        assertTrue("手机图集查看器走统一入口（r742 前贴底，正好压住「详情/收藏/分享」那一行）",
+            main.contains("import com.tabula.v3.ui.components.UndoSnackbarBottom") &&
+                main.contains("UndoSnackbarBottom("))
+
+        val coll = source("com/liangqing/photos/ui/CollectionScreen.kt")
+        assertTrue("四清单覆盖槽必须自己给底部对齐（r742 前直接 invoke()，胶囊跑到屏幕顶部）",
+            coll.contains("UndoSnackbarAnchor.BottomInset") &&
+                coll.contains(".align(Alignment.BottomCenter)"))
     }
 }

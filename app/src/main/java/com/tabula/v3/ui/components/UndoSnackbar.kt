@@ -14,6 +14,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,6 +39,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
@@ -163,6 +165,65 @@ fun UndoSnackbar(
             }
         }
     }
+}
+
+/**
+ * 撤销 / 回执胶囊的**唯一底部锚点**（r742）。
+ *
+ * 背景（用户报障）：同一个胶囊在六处各写各的落点 ——
+ * 手机牌堆 `74dp`、NAS 牌堆 `74dp`、手机图集查看器贴底（`0dp`，正好压在查看器
+ * 「详情 / 收藏 / 分享」那一行上）、四清单覆盖槽**压根没写对齐**（挂在根 Box 默认 TopStart，
+ * 胶囊跑到屏幕顶部）。
+ *
+ * 现在位移量只在这里定义一次，所有挂载点走 [UndoSnackbarBottom]。
+ *
+ * 74dp 的来历（r511 真机定稿）：条体完整盖住牌堆「X 张待整理」计数、阴影不压底部胶囊顶。
+ * 对查看器底部动作行（`navigationBarsPadding` + 16dp + 约 36dp 胶囊）与四清单筛选 Dock
+ * （`navigationBarsPadding` + 24dp + 约 36dp）同样留得出间隙 —— 各挂载点的容器都不吃导航栏
+ * inset，所以「距容器底」等价于「距屏幕底」。
+ *
+ * ⚠️ 改这个数会同时影响六处（手机牌堆 / NAS 牌堆 / 手机图集查看器 / 四清单 ×3）。
+ * **不要在调用点再写一份位移**，[UndoSnackbarFeedbackTest] 会拦。
+ */
+object UndoSnackbarAnchor {
+    /** 胶囊底边距容器底部的距离（= 屏幕底）。 */
+    val BottomInset: Dp = 74.dp
+}
+
+/**
+ * 按统一锚点把撤销 / 回执胶囊浮在底部（r742）。
+ *
+ * 六处挂载点一律调这个，不要直接调 [UndoSnackbar] 再自己写 `align` / `padding`：
+ * 历史上就是因为各写各的，才出现「一处贴底压住详情胶囊、一处跑到顶部」。
+ *
+ * 必须在 `BoxScope` 里调用（内部用 `align(Alignment.BottomCenter)`）。
+ */
+// r742：这个包装器的**唯一职责就是固定落点**，所以刻意不给 modifier 参数 ——
+// 一旦允许调用方覆盖，就又会回到「六处各写各的位移」。要改落点请改 UndoSnackbarAnchor。
+// ⚠️ 同一条规则两个工具两个 ID：detekt = ModifierMissing，lint = ComposeModifierMissing（r549 教训）。
+@Suppress("ModifierMissing", "ComposeModifierMissing")
+@Composable
+fun BoxScope.UndoSnackbarBottom(
+    visible: Boolean,
+    message: String,
+    onUndo: () -> Unit,
+    onDismiss: () -> Unit,
+    undoText: String = "撤销",
+    duration: Long = 3000L,
+    undoToken: Int = 0
+) {
+    UndoSnackbar(
+        visible = visible,
+        message = message,
+        undoText = undoText,
+        duration = duration,
+        undoToken = undoToken,
+        onUndo = onUndo,
+        onDismiss = onDismiss,
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .padding(bottom = UndoSnackbarAnchor.BottomInset)
+    )
 }
 
 /**

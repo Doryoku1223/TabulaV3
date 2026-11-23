@@ -76,6 +76,7 @@ import com.tabula.v3.data.repository.AlbumCleanupEngine
 import com.tabula.v3.data.repository.AlbumCleanupInfo
 import com.tabula.v3.permission.MediaPermissionPolicy
 import com.tabula.v3.ui.components.liquidGlassBackdrop
+import com.tabula.v3.ui.components.UndoSnackbarBottom
 import com.tabula.v3.ui.navigation.AppScreen
 import com.tabula.v3.ui.navigation.PredictiveBackContainer
 import com.tabula.v3.ui.screens.AboutScreen
@@ -2390,16 +2391,18 @@ fun TabulaApp(
         }
         // r232：软删后的一行撤销条（相册详情页 / 系统相册页 / 手机独有清单三处都走这条）。
         // 与牌堆那枚不冲突：牌堆删除走"延迟提交"，不经过 softDeleteToRecycleBin。
+        // r742（用户报障）：以前这里是纯 align(BottomCenter) 贴底 —— 在大图查看器里正好压在
+        // 「详情 / 收藏 / 分享」那一行上。落点改由 UndoSnackbarAnchor 统一（与手机牌堆同高），
+        // 顺带与四清单、NAS 牌堆、牌堆共用一个数，不再各写各的。
         undoableSoftDelete?.let { pending ->
-            com.tabula.v3.ui.components.UndoSnackbar(
+            UndoSnackbarBottom(
                 visible = true,
                 message = "已移入回收站 ${pending.size} 项",
                 onUndo = {
                     restoreSoftDeleted(pending)
                     undoableSoftDelete = null
                 },
-                onDismiss = { undoableSoftDelete = null },
-                modifier = Modifier.align(Alignment.BottomCenter)
+                onDismiss = { undoableSoftDelete = null }
             )
         }
 
