@@ -42,14 +42,15 @@ class ButtonUnificationTest {
         // —— 裸 TextButton 豁免类（r691 盘点）：行内文字动作 / 选择态顶栏 / 撤销条 / AlertDialog 槽位——
         // 这些是紧凑形态（44dp LqButton 会破坏布局），语义上属「文字链接」而非三档按钮。
         "CollectionPages.kt" to mapOf("TextButton" to 2),          // 错误条行内 重试/取消
-        "CollectionScreen.kt" to mapOf("TextButton" to 1),        // 选择态顶栏 全选/取消全选
+        "CollectionScreen.kt" to mapOf("TextButton" to 0),        // r750：选择态顶栏迁 LqSelectionTopBar
         "NasDuplicateGroupsScreen.kt" to mapOf("TextButton" to 0),  // r668：三枚组级动作改走 LqButton（Secondary + 语义文字色）
         "QuarantineScreen.kt" to mapOf("TextButton" to 2),        // 撤销条内 撤销
         "SwipeableViewerOverlay.kt" to mapOf("TextButton" to 3),  // 信息面板头部 关闭/重试
-        "AlbumViewScreen.kt" to mapOf("TextButton" to 1),         // 选择态顶栏 全选/取消全选
+        "AlbumViewScreen.kt" to mapOf("TextButton" to 0),         // r750：选择态顶栏迁 LqSelectionTopBar
         "DeckGalleryGrid.kt" to mapOf("TextButton" to 2),         // r691：弹层按钮对迁 LqButton；剩选择态顶栏 全选+操作
         "DuplicateListScreen.kt" to mapOf("TextButton" to 2),     // AlertDialog 槽位 重置/取消
         "OtherAlbumsScreen.kt" to mapOf("TextButton" to 1),       // 「取出」行内动作（pin 图标+文字）
+        "LqSelectionTopBar.kt" to mapOf("TextButton" to 1),       // r750：全选文字动作沿用原 TextButton 形态
     )
 
     private val buttonRegex = Regex("""\b(Button|OutlinedButton|TextButton|ElevatedButton|FilledTonalButton)\s*\(""")

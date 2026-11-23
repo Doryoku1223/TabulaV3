@@ -1120,39 +1120,14 @@ private fun CollectionTopBarArea(
 ) {
     Column(modifier) {
 if (selectionMode) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(56.dp)
-            .padding(horizontal = PageInsets.TOP_BAR_HORIZONTAL),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        IconButton(onClick = onExitSelection) {
-            // r374（B9）：Rounded.Close path 两侧内缩 5dp，抵消后可见笔画与下方小字 20dp 对齐
-            //（r307 只拍了非选择模式的 ArrowBack；本处经用户拍板同款处理）。
-            Icon(
-                Icons.Rounded.Close, "取消", tint = textColor,
-                modifier = Modifier
-                    .size(24.dp)
-                    .offset(x = PageInsets.CLOSE_OFFSET)
-            )
-        }
-        Text(
-            "已选 $selectedCount 项",
-            color = textColor,
-            fontSize = LqFont.Callout,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.weight(1f)
-        )
-        TextButton(onClick = onToggleSelectAll) {
-            Text(
-                selectAllLabel,
-                color = LqColor.AccentBlue,
-                fontSize = LqFont.Body,
-                fontWeight = FontWeight.Medium
-            )
-        }
-    }
+    // r750：四处选择态顶栏合为同一组件（观感沿用 r307/r374 拍板口径）。
+    com.tabula.v3.ui.components.LqSelectionTopBar(
+        selectedCount = selectedCount,
+        onCancel = onExitSelection,
+        textColor = textColor,
+        selectAllLabel = selectAllLabel,
+        onToggleSelectAll = onToggleSelectAll
+    )
 } else {
     Row(
         Modifier

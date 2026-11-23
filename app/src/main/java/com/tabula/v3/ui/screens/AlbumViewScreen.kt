@@ -2616,44 +2616,16 @@ AnimatedContent(
     label = "topBarTransition"
 ) { selectionMode ->
     if (selectionMode) {
-        // 多选模式顶部栏
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp)
-                .padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // 取消按钮
-            IconButton(onClick = { exitSelectionMode() }) {
-                Icon(
-                    imageVector = Icons.Rounded.Close,
-                    contentDescription = "取消",
-                    tint = textColor
-                )
-            }
-            
-            // 选中数量
-            Text(
-                text = "已选 ${selectedImageIds.size} 项",
-                color = textColor,
-                fontSize = LqFont.Title,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.weight(1f)
-            )
-            
-            // 全选按钮
-            TextButton(
-                onClick = { toggleSelectAll() }
-            ) {
-                Text(
-                    text = if (selectedImageIds.size == imagesCount) "取消全选" else "全选",
-                    color = LqColor.AccentBlue,
-                    fontSize = LqFont.Callout,
-                    fontWeight = FontWeight.Medium
-                )
-            }
-        }
+        // r750：统一选择态顶栏（本页原本字号更大、Close 无偏移，参数保留原观感）。
+        com.tabula.v3.ui.components.LqSelectionTopBar(
+            selectedCount = selectedImageIds.size,
+            onCancel = { exitSelectionMode() },
+            textColor = textColor,
+            titleFontSize = LqFont.Title,
+            closeIconOffset = 0.dp,
+            selectAllLabel = if (selectedImageIds.size == imagesCount) "取消全选" else "全选",
+            onToggleSelectAll = { toggleSelectAll() }
+        )
     } else {
         // 普通模式顶部栏
         Row(

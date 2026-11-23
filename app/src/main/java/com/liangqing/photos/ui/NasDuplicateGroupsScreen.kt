@@ -222,49 +222,21 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
             if (selectionMode) {
                 val allSelected = visibleGroups.isNotEmpty() &&
                     visibleGroups.all { it.sizeBytes in selectedSizes }
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(56.dp)
-                        .padding(horizontal = PageInsets.TOP_BAR_HORIZONTAL),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(onClick = {
+                // r750：与四清单同款选择态顶栏（本页计数单位是「组」）。
+                com.tabula.v3.ui.components.LqSelectionTopBar(
+                    selectedCount = selectedSizes.size,
+                    onCancel = {
                         selectionMode = false
                         selectedSizes = emptySet()
-                    }) {
-                        Icon(
-                            Icons.Rounded.Close,
-                            "取消",
-                            tint = textColor,
-                            modifier = Modifier
-                                .size(24.dp)
-                                .offset(x = PageInsets.CLOSE_OFFSET)
-                        )
+                    },
+                    textColor = textColor,
+                    countUnit = "组",
+                    selectAllLabel = if (allSelected) "取消全选" else "全选",
+                    onToggleSelectAll = {
+                        selectedSizes = if (allSelected) emptySet()
+                        else visibleGroups.mapTo(HashSet()) { it.sizeBytes }
                     }
-                    Text(
-                        "已选 ${selectedSizes.size} 组",
-                        color = textColor,
-                        fontSize = LqFont.Callout,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Text(
-                        if (allSelected) "取消全选" else "全选",
-                        color = LqColor.AccentBlue,
-                        fontSize = LqFont.Body,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null
-                            ) {
-                                selectedSizes = if (allSelected) emptySet()
-                                else visibleGroups.mapTo(HashSet()) { it.sizeBytes }
-                            }
-                            .padding(horizontal = 8.dp, vertical = 6.dp)
-                    )
-                }
+                )
             } else {
                 Row(
                     Modifier

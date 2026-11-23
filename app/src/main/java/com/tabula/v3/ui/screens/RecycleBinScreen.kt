@@ -1013,33 +1013,16 @@ private fun SelectionModeTopBar(
     textColor: Color,
     onCancel: () -> Unit
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        IconButton(onClick = onCancel) {
-            Icon(
-                imageVector = Icons.Outlined.Close,
-                contentDescription = "取消",
-                tint = textColor
-            )
-        }
-
-        Text(
-            text = "已选 $selectedCount 项",
-            style = MaterialTheme.typography.titleMedium.copy(
-                fontWeight = FontWeight.Bold
-            ),
-            color = textColor,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.weight(1f)
-        )
-
-        // 与左侧图标等宽的占位，让计数真正居中
-        Spacer(Modifier.width(48.dp))
-    }
+    // r750：统一选择态顶栏（本页无全选、计数居中、Close 无偏移，参数保留原观感）。
+    com.tabula.v3.ui.components.LqSelectionTopBar(
+        selectedCount = selectedCount,
+        onCancel = onCancel,
+        textColor = textColor,
+        titleFontSize = LqFont.Callout,
+        closeIcon = Icons.Outlined.Close,
+        closeIconOffset = 0.dp,
+        centerCount = true
+    )
 }
 
 /**
