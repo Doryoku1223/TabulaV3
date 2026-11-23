@@ -539,7 +539,7 @@ lint 0 errors（42W）。模拟器 585 目视：进图库弹出的「删除原�
 - **GATE（r662）**：`testDebugUnitTest` **1306 / 0 失败 / 0 错误 / 8 跳过**（XML 聚合 200 文件）+ `:app:detekt` 0 + `:app:lintDebug` **0 Error**（2I + 38W，全为既有；12 条 tomllib 版本检查随网络时有时无）+ `BUILD SUCCESSFUL in 10m 49s`（--rerun-tasks）。
 - **模拟器实测（493 已装，未 wipe）**：见 0.1 验收证据。
 - **未验 / 注意**：①「日期修复」在模拟器上无法用照片复现——全部种子图 `datetaken` 为 NULL（日期路径只走 dateModified），且 MediaStore 的 `datetaken` **不能**用 `content update` 注入（provider 静默 no-op）；证据=单元测试 4 条 + TopBar 渲染 3 条（喂毫秒出「2026 Nov」、喂烧坏的微秒值出「58802 Dec」）+ 用户真机截图「58297 Sep」与 ms×1000 完全吻合。**真机装 493 后请顺手看一眼 NAS 牌堆日期**；②模拟器 App 主题现在是**浅色**（本轮测浅色后恢复深色失败，如实记）；③图库首页图集计数一度显示 **507 个图集**（MediaStore 实际约 10 个桶），本轮未查因、与本次改动无关，下轮核实。
-- **设计图**：NAS 重复页顶部信息区三方案已出真机尺寸视觉稿（artifact「两清 · NAS 重复页顶部信息区 三方案视觉稿 + 相册缩略图统一」，5 张板：A/B/C + 统计页相册行 + 图库瓦片参照），选定 A/B/C 后按它改 `NasDuplicateGroupsScreen` 顶栏 + `DuplicateHeader`。
+- **设计图（已作废）**：NAS 重复页顶部信息区三方案视觉稿（artifact，5 张板 A/B/C + 统计页相册行 + 图库瓦片参照）。**用户 2026-11-23 明确：这一处已由另一个 agent 解决，不用再管 A/B/C**；本行仅作历史留档，不要再按它改 `NasDuplicateGroupsScreen` 顶栏。
 
 ### 0.1 r662（2026-11-20）—— 用户两项报障落地与验收证据
 
