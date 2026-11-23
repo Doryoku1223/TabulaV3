@@ -1109,6 +1109,13 @@ internal fun CacheOnlyNotice(vm: NasSyncViewModel, hasBacklog: Boolean) {
  */
 @Composable
 internal fun NasAutoMaintenanceNotice(vm: NasSyncViewModel, hasBacklog: Boolean) {
+    // r757（用户报障）：浅色模式下「扫描与预览」「失效条目核对」两行完全看不清。
+    // 这两行原来用 MaterialTheme.colorScheme.onBackground —— 一旦启用了玻璃主题，
+    // LiquidGlassColorScheme 把这一位设成**白色**（背景是蓝灰渐变），而这两页的说到底
+    // 画在浅色页面底（WarmWhite）上 ⇒ 白字白底。改用全 App 一致的主题 token：
+    // LqColor.primaryText —— 深色纯白、浅色纯黑，与同卡片的 secondaryText 同一套判定。
+    val isDarkTheme = LocalIsDarkTheme.current
+    val labelColor = LqColor.primaryText(isDarkTheme)
     val scanning = vm.state is SyncUiState.Scanning
     val failed = vm.state is SyncUiState.Failed
     val prune = vm.pruneProgress
@@ -1134,7 +1141,7 @@ internal fun NasAutoMaintenanceNotice(vm: NasSyncViewModel, hasBacklog: Boolean)
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text("•", color = if (scanning) LqColor.AccentBlue else LqColor.secondaryText(), fontSize = LqFont.Caption)
-            Text("扫描与预览", fontSize = LqFont.Caption, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.padding(start = 6.dp))
+            Text("扫描与预览", fontSize = LqFont.Caption, color = labelColor, modifier = Modifier.padding(start = 6.dp))
             Box(Modifier.weight(1f))
             Text(
                 scanStatus,
@@ -1163,7 +1170,7 @@ internal fun NasAutoMaintenanceNotice(vm: NasSyncViewModel, hasBacklog: Boolean)
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text("•", color = if (prune.running) LqColor.AccentBlue else LqColor.secondaryText(), fontSize = LqFont.Caption)
-            Text("失效条目核对", fontSize = LqFont.Caption, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.padding(start = 6.dp))
+            Text("失效条目核对", fontSize = LqFont.Caption, color = labelColor, modifier = Modifier.padding(start = 6.dp))
             Box(Modifier.weight(1f))
             Text(
                 when {

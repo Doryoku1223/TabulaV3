@@ -1,5 +1,6 @@
 package com.tabula.v3.ui.components
 
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -52,6 +53,29 @@ class ViewerSwipePolicyTest {
     // r304：远端页在查看器里处置完最后一项时，列表会变空 ——
     // 旧写法 initialIndex.coerceIn(0, total - 1) 在 total = 0 时是 coerceIn(0, -1)，
     // 空区间直接抛 IllegalArgumentException（崩溃）。这条钉住「空列表给 0，不崩」。
+    // r757（用户报障「胶囊把页码条遮挡了一小部分」）：页码条占位 = statusBarsPadding
+    // + 上下 12dp + 正文一行（≈20dp）≈ 44dp。胶囊的 top 留白必须大于它才不打架。
+    @Test fun `上滑提示胶囊要留在页码条下方`() {
+        assertTrue(
+            "页码条约占 44dp，胶囊 top 留白 ${ViewerSwipePolicy.HINT_TOP_PADDING_DP}dp 又压回去了",
+            ViewerSwipePolicy.HINT_TOP_PADDING_DP >= 52
+        )
+    }
+
+    @Test fun `上滑提示胶囊的顶部留白只能用共享常量`() {
+        val viewer = File(sourceRoot(), "com/tabula/v3/ui/components/SwipeableViewerOverlay.kt").readText()
+        assertTrue(
+            "提示胶囊必须用 ViewerSwipePolicy.HINT_TOP_PADDING_DP（牌堆/四清单/隔离区/重复页同一处）",
+            viewer.contains(".padding(top = ViewerSwipePolicy.HINT_TOP_PADDING_DP.dp)")
+        )
+        assertFalse("不许再写死 24dp（那是压住页码条的那一版）", viewer.contains(".padding(top = 24.dp)"))
+    }
+
+    private fun sourceRoot(): File =
+        listOf(File("src/main/java"), File("app/src/main/java"))
+            .firstOrNull { it.isDirectory }
+            ?: throw AssertionError("找不到源码目录，测试需在 app 模块目录下运行")
+
     @Test fun `空列表的初始页回 0 而不是抛异常`() {
         assertEquals(0, ViewerSwipePolicy.initialPage(0, 0))
         assertEquals(0, ViewerSwipePolicy.initialPage(3, 0))

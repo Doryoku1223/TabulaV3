@@ -14,6 +14,15 @@ object ViewerSwipePolicy {
     /** 触发处置的垂直位移阈值（px），与 r179 手势保持一致。 */
     const val THRESHOLD_PX = 180f
 
+    /**
+     * r757（用户报障）：上滑提示胶囊（「松手移入回收站 / 松手移入隔离区」）的顶部留白（dp）。
+     *
+     * 顶部页码条占位 = `statusBarsPadding` + 上下各 12dp padding + 正文一行（≈20dp）≈ **44dp**；
+     * 胶囊原先只躲到 statusBar + 24dp，正好压住页码条下沿（用户：「把页码条遮挡了一小部分」）。
+     * 56dp = 44dp 页码条 + 12dp 呼吸位。牌堆 / 图库四清单 / 隔离区 / 重复页共用这一处。
+     */
+    const val HINT_TOP_PADDING_DP = 56
+
     private const val DRAG_DAMPING = 0.35f
     private const val DELETE_FLING_RATIO = 0.75f
     private const val CLASSIFY_FLING_RATIO = 0.45f

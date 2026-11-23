@@ -836,7 +836,8 @@ fun SwipeableViewerOverlay(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .statusBarsPadding()
-                        .padding(top = 24.dp)
+                        // r757：原来 24dp —— 页码条（statusBar 以下 ≈ 44dp）的下沿被压住一小截。
+                        .padding(top = ViewerSwipePolicy.HINT_TOP_PADDING_DP.dp)
                         .graphicsLayer { alpha = upProgress }
                         .clip(RoundedCornerShape(20.dp))
                         .background(swipeHints.upTint.copy(alpha = 0.85f))

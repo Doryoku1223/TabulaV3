@@ -48,6 +48,19 @@ class GlassContrastGuardrailTest {
             "if (isDark) Color.White.copy(alpha = 0.06f) else LqColor.fillOnCard(false)",
             "r683：次按钮浅色底必须实色 fillOnCard（白 55% 叠纯白卡完全隐形，用户问「清空索引为什么没底色」）"
         ),
+        // r757（用户报障）：图库·NAS 独有浏览器「详情」里的自动维护卡两行小字看不清。
+        // 原来用 MaterialTheme.colorScheme.onBackground —— 玻璃主题把这一位设成白色，
+        // 而这两行画在浅色页面底上（白上白）。改用 LqColor.primaryText 主题 token。
+        Pin(
+            "com/liangqing/photos/ui/CollectionPages.kt",
+            "Text(\"扫描与预览\", fontSize = LqFont.Caption, color = labelColor",
+            "r757：扫描与预览必须用 LqColor.primaryText（onBackground 在玻璃主题下是白色，浅底白上白）"
+        ),
+        Pin(
+            "com/liangqing/photos/ui/CollectionPages.kt",
+            "Text(\"失效条目核对\", fontSize = LqFont.Caption, color = labelColor",
+            "r757：失效条目核对同上"
+        ),
         // r641（报障⑩续）：NasActionStyle SECONDARY 显式描边。
         Pin(
             "com/liangqing/photos/ui/NasActionStyle.kt",

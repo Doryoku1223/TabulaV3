@@ -1,10 +1,11 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r756 快照 · 2026-11-23 · **已出货 583（0.60.5），用户已装 569**）
+## 🚨 换手第一屏（r757 快照 · 2026-11-23 · **已出货 584（0.60.6），用户已装 569**）
 
-- **代码 HEAD = r756（`git log -1` 自取）**。版本 **583 / 0.60.5-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**用户已确认手机上是 569（r741）**，570–583 待装（**装 583 即可，含全部**）。包=`两清-r756-双击可放大可缩回-0.60.5.apk`（126,519,030 B / md5 `e8985ae1dfe84c67b89ca61014e3ef32`；dex 红线 PASS，最高 NasDeckScreenKt=196 / CollectionScreenKt=187 / AlbumViewScreenKt=164 / DeckScreenKt=159）。GATE **1381/0/0/8**（220 XML）+ detekt 0 + lint 0 errors（42W）全绿（`BUILD SUCCESSFUL in 8m 24s`）。
-- **本轮修的用户报障（r756）**：大图查看器「双击能放大，之后就缩不回去了」。**已在模拟器 583 实测通过**（牌堆查看器 + 图库查看器两条路径，双击放大 → 再双击回原比例，截图像素级一致）。根因与修法见 0.26。
-- **⚠️ 除 r756 这一处外仍无真机验证**：570–582 只在 CI 门禁通过，用户尚未安装。**下一位 agent 接手时请先请用户装 583 并回归**，重点验：手机独有大图比例、NAS 独有撤销胶囊、牌堆大图下滑归类、NAS 牌堆分享收藏、四清单顶栏与空态。
+- **代码 HEAD = r757（`git log -1` 自取）**。版本 **584 / 0.60.6-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**用户已确认手机上是 569（r741）**，570–584 待装（**装 584 即可，含全部**）。包=`两清-r757-胶囊下移与浅色维护卡-0.60.6.apk`（126,519,030 B / md5 `b0ed8d291f4493dff0d791e3c86006b0`；dex 红线 PASS，最高 NasDeckScreenKt=196 / CollectionScreenKt=187 / AlbumViewScreenKt=164 / DeckScreenKt=159）。GATE **1383/0/0/8**（220 XML）+ detekt 0 + lint 0 errors（42W）全绿（`BUILD SUCCESSFUL in 5m 33s`）。
+- **本轮修的两条用户报障**：① 上滑提示胶囊（「松手移入回收站 / 松手移入隔离区」）压住顶部页码条 —— **已在模拟器 584 实测**（拖动中截图：胶囊完整落在页码条下方）；② 浅色下「NAS 独有」页详情里的「扫描与预览 / 失效条目核对」两行看不清 —— **只过了代码 + 护栏测试，还没有设备目视**（模拟器没有 NAS 配置，进不去那一页），根因与风险见 0.27。
+- **r756（上一轮）**：大图查看器「双击能放大、之后缩不回去」已修且**模拟器实测**（牌堆 + 图库两条查看器路径）。
+- **⚠️ 除上述两条外仍无真机验证**：570–584 只在 CI 门禁通过，用户尚未安装。**下一位 agent 接手时请先请用户装 584 并回归**，重点验：手机独有大图比例、NAS 独有撤销胶囊、牌堆大图下滑归类、NAS 牌堆分享收藏、四清单顶栏与空态、**NAS 独有详情那两行小字（浅色 + 开/关液态玻璃各一次）**。
 - **本日第二轮主线（r742–r755）：共享组件收口**。详见 `docs/SHARED-COMPONENTS-AUDIT.md`，
   **未完成项与「判定不做」的理由见该文档 §二、§二之二·续、§二之三、§五**——接手前请先读那一份。
 - **本日主线（r718~r741）：牌堆/查看器全面统一工程**——核心是把「手机牌堆 / NAS 四清单牌堆 / 图库四清单浏览器 / 搜索页」的大图查看器收敛为**同一个组件 SwipeableViewerOverlay**，并把卡片渲染、手势、回执胶囊、完成页口径全部对齐。以下按主题汇总（详细轮次见下方 r7xx 条目）：
@@ -100,6 +101,37 @@
 不是「同一实现抄两遍」。合并属重构高风险区，**建议不做**。
 
 ---
+
+### 0.27 r757（2026-11-23）—— 上滑提示胶囊下移 + 维护卡浅色可读
+
+**用户报障**：「1.『松手移入回收站/松手移入隔离区』顶部上滑显示的胶囊，麻烦统一下移一点，把页码条遮挡了一小部分，所有地方都要改到，包括牌堆、浏览器进去的。2. 浅色模式下，图库-NAS 独有 浏览器顶部打开详情，『扫描与预览』、『失效条目核对』两处文字内容完全看不清楚。」
+
+**① 胶囊压页码条**
+- 页顶部页码条占位 = `statusBarsPadding` + 上下各 12dp + 正文一行（≈ 20dp）≈ **44dp**；
+  胶囊原先只躲到 `statusBar + 24dp` ⇒ 压住页码条下沿 ≈ 20dp。
+- 新增 `ViewerSwipePolicy.HINT_TOP_PADDING_DP = 56`（44dp 页码条 + 12dp 呼吸位），
+  `SwipeableViewerOverlay` 的 `padding(top = 24.dp)` 改用它。
+- **一处改了全部生效**：手机牌堆 / NAS 牌堆 / 图库四清单 / 隔离区 / 重复页的全屏查看器
+  都是同一个 `SwipeableViewerOverlay`（`swipeHints` 只换文案与配色）。唯一的另一处提示
+  胶囊在 `DuplicateListScreen`（双图对照页，`padding(top = 96.dp)`，那里没有页码条）不受影响。
+- 护栏：`ViewerSwipePolicyTest` 新增 2 条——常量 ≥ 52dp（不许再压回去）+ 源码只能引用共享常量、
+  不许出现 `.padding(top = 24.dp)`。
+
+**② 浅色下维护卡两行字看不清**
+- 根因：`NasAutoMaintenanceNotice` 的两行标签用 `MaterialTheme.colorScheme.onBackground`。
+  这一位**不跟 App 的 `LqColor` 体系**：玻璃主题（`liquidGlassEnabled`）下
+  `LiquidGlassColorScheme.onBackground = Color.White`，而这两行是画在
+  `LqColor.background()`（浅色 = 米白）上的 ⇒ 白字白底。普通浅色档恰好是 `#1A1A1A`，
+  所以只有「浅色 + 玻璃」才彻底看不见 —— 与用户描述一致。
+- 修法：改成全 App 一致的 token `LqColor.primaryText(LocalIsDarkTheme.current)`
+  （同卡片里的 `自动维护 · 15 分钟一次`、`扫描与预览` 的状态值本来就是 `LqColor.secondaryText()`）。
+- 护栏：`GlassContrastGuardrailTest` 新增 2 条 Pin，钉住这两行必须用 `labelColor`。
+- ⚠️ **没有设备目视**：`NasAutoMaintenanceNotice` 只出现在 `NasOnlyCollectionScreen`，
+  需要「图库 → NAS 清单 → NAS 独有」或 NAS 整理流，模拟器没有 NAS 配置，进不去。
+  下一位有真机/有 NAS 的 agent 请补一次浅色（开/关液态玻璃）截图。
+
+**GATE**：`testDebugUnitTest` **1383 / 0 / 0 / 8**（220 XML）+ detekt 0 + lint **0 Error**（42W），
+`BUILD SUCCESSFUL in 5m 33s`。出货 `lq_ship.py`：aapt2 **584 / 0.60.6**、18 dex 全量 `PASS (<255)`（最高 196）。
 
 ### 0.26 r756（2026-11-23）—— 修「双击放大后缩不回去」+ 双击倍率收口
 
