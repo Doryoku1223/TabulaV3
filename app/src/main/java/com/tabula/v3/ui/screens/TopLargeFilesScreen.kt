@@ -1,6 +1,7 @@
 package com.tabula.v3.ui.screens
 
 import androidx.compose.foundation.background
+import com.tabula.v3.ui.util.LqSizeFormat
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -138,7 +139,7 @@ fun TopLargeFilesScreen(
                                 cal.get(java.util.Calendar.YEAR),
                                 cal.get(java.util.Calendar.MONTH) + 1,
                                 cal.get(java.util.Calendar.DAY_OF_MONTH),
-                                StorageStatsManager.formatBytesShort(img.size)
+                                LqSizeFormat.of(img.size)
                             ),
                             color = secondaryTextColor,
                             fontSize = LqFont.Caption
@@ -146,7 +147,7 @@ fun TopLargeFilesScreen(
                     }
                     // 大小单独右对齐放大号：本页的主角就是字节数
                     Text(
-                        text = StorageStatsManager.formatBytesShort(img.size),
+                        text = LqSizeFormat.of(img.size),
                         color = accentColor,
                         fontSize = LqFont.Callout,
                         fontWeight = FontWeight.SemiBold

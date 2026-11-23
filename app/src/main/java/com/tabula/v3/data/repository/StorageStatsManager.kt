@@ -39,29 +39,9 @@ class StorageStatsManager(private val context: Context) {
             }
         }
         
-        /**
-         * 格式化字节大小为可读字符串
-         */
-        fun formatBytes(bytes: Long): String {
-            return when {
-                bytes < 1024 -> "$bytes B"
-                bytes < 1024 * 1024 -> String.format(java.util.Locale.US, "%.1f KB", bytes / 1024.0)
-                bytes < 1024 * 1024 * 1024 -> String.format(java.util.Locale.US, "%.1f MB", bytes / (1024.0 * 1024))
-                else -> String.format(java.util.Locale.US, "%.2f GB", bytes / (1024.0 * 1024 * 1024))
-            }
-        }
-        
-        /**
-         * 格式化字节大小（简短版本）
-         */
-        fun formatBytesShort(bytes: Long): String {
-            return when {
-                bytes < 1024 -> "$bytes B"
-                bytes < 1024 * 1024 -> String.format(java.util.Locale.US, "%.0f KB", bytes / 1024.0)
-                bytes < 1024 * 1024 * 1024 -> String.format(java.util.Locale.US, "%.1f MB", bytes / (1024.0 * 1024))
-                else -> String.format(java.util.Locale.US, "%.1f GB", bytes / (1024.0 * 1024 * 1024))
-            }
-        }
+        // r743：尺寸格式化已统一到 LqSizeFormat（1000 进制、最多两位小数）。
+        // 这里不再保留第二份实现 —— 以前 formatBytes 与 formatBytesShort 两套精度，
+        // 同一个体积在统计页不同卡片上显示成两个数字。
     }
     
     private val imageRepository: LocalImageRepository by lazy {
@@ -244,7 +224,7 @@ class StorageStatsManager(private val context: Context) {
             
             _scanResult.value = result
             
-            Log.d(TAG, "Scan completed: ${albumStorageList.size} albums, total ${formatBytes(totalImageSize)}")
+            Log.d(TAG, "Scan completed: ${albumStorageList.size} albums, total ${com.tabula.v3.ui.util.LqSizeFormat.of(totalImageSize)}")
             result
         } finally {
             _isScanning.value = false

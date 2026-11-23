@@ -263,15 +263,11 @@ object MediaInfoBuilders {
             SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
     }
 
-    fun formatBytes(bytes: Long?): String? {
-        if (bytes == null || bytes < 0) return null
-        if (bytes < 1024) return "$bytes B"
-        val kb = bytes / 1024.0
-        if (kb < 1024) return "${trimDecimal(kb)} KB"
-        val mb = kb / 1024.0
-        if (mb < 1024) return "${trimDecimal(mb)} MB"
-        return "${trimDecimal(mb / 1024.0)} GB"
-    }
+    /**
+     * r743：口径统一到 [LqSizeFormat]（1000 进制、最多两位小数）。
+     * 以前这里是 1024 进制 + 去尾零，和相册列表/牌堆卡片对不上（同一张图两种数字）。
+     */
+    fun formatBytes(bytes: Long?): String? = com.tabula.v3.ui.util.LqSizeFormat.ofOrNull(bytes)
 
     /** 00:31 / 1:02:03；用于进度条两端，宁可短也不要挤。 */
     fun formatDuration(millis: Long?): String? {

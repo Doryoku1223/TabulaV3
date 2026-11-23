@@ -1,6 +1,7 @@
 package com.tabula.v3.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
+import com.tabula.v3.ui.util.LqSizeFormat
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -291,7 +292,7 @@ fun StatisticsScreen(
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
-                                        text = StorageStatsManager.formatBytes(scanResult.totalImageStorage),
+                                        text = LqSizeFormat.of(scanResult.totalImageStorage),
                                         style = MaterialTheme.typography.titleMedium,
                                         color = accentColor,
                                         fontWeight = FontWeight.SemiBold
@@ -746,7 +747,7 @@ private fun StorageOpportunityHeader(
                 }
             }
             Text(
-                text = StorageStatsManager.formatBytesShort(
+                text = LqSizeFormat.of(
                     ReleasableEstimate.of(recycleBinBytes, duplicateReleasableBytes)
                 ),
                 style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
@@ -857,7 +858,7 @@ private fun OpportunityRowsContent(
             icon = Icons.Outlined.Delete,
             iconTint = Color(0xFFFF9F0A),
             title = "回收站待清理",
-            hint = "${StorageStatsManager.formatBytesShort(recycleBinBytes)} · 可直接释放",
+            hint = "${LqSizeFormat.of(recycleBinBytes)} · 可直接释放",
             trailing = { TrailingLink("去回收站", accentColor, onOpenRecycleBin) },
             textColor = textColor,
             secondaryTextColor = secondaryTextColor
@@ -886,7 +887,7 @@ private fun OpportunityRowsContent(
             hint = when {
                 duplicateComputing -> "正在估算可释放空间…"
                 duplicatePlanCount > 0 -> "一键可清 $duplicatePlanCount 张 · 约 ${
-                    StorageStatsManager.formatBytesShort(duplicateReleasableBytes)
+                    LqSizeFormat.of(duplicateReleasableBytes)
                 }（仅字节与分辨率完全相同的副本）"
                 else -> "未发现完全相同的副本 · 逐项确认后清理"
             },
@@ -903,7 +904,7 @@ private fun OpportunityRowsContent(
             hint = "独立统计，不计入上方图片总量",
             trailing = {
                 Text(
-                    StorageStatsManager.formatBytesShort(videoBytes),
+                    LqSizeFormat.of(videoBytes),
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = textColor
                 )
@@ -919,7 +920,7 @@ private fun OpportunityRowsContent(
                 icon = Icons.Outlined.PhotoLibrary,
                 iconTint = Color(0xFF34C759),
                 title = "最大 20 张照片",
-                hint = "合计 ${StorageStatsManager.formatBytesShort(topLargeFilesBytes)} · 看看最占地方的是哪些",
+                hint = "合计 ${LqSizeFormat.of(topLargeFilesBytes)} · 看看最占地方的是哪些",
                 trailing = { TrailingLink("查看", accentColor, onOpenTopLargeFiles) },
                 textColor = textColor,
                 secondaryTextColor = secondaryTextColor
@@ -1014,7 +1015,7 @@ private fun StorageOverviewCard(
         StorageInfoItem(
             icon = Icons.Outlined.PhotoLibrary,
             label = "图片总量",
-            value = StorageStatsManager.formatBytesShort(scanResult.totalImageStorage),
+            value = LqSizeFormat.of(scanResult.totalImageStorage),
             change = scanResult.totalStorageChange,
             accentColor = accentColor,
             textColor = textColor,
@@ -1028,8 +1029,8 @@ private fun StorageOverviewCard(
         StorageInfoItem(
             icon = Icons.Outlined.Storage,
             label = "设备存储",
-            value = StorageStatsManager.formatBytesShort(scanResult.totalPhoneStorage),
-            subValue = "已用 ${StorageStatsManager.formatBytesShort(scanResult.usedPhoneStorage)}",
+            value = LqSizeFormat.of(scanResult.totalPhoneStorage),
+            subValue = "已用 ${LqSizeFormat.of(scanResult.usedPhoneStorage)}",
             accentColor = LqColor.AccentBlue,
             textColor = textColor,
             secondaryTextColor = secondaryTextColor,
@@ -1127,7 +1128,7 @@ private fun StorageInfoItem(
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = "${if (isIncrease) "+" else ""}${StorageStatsManager.formatBytesShort(kotlin.math.abs(change))}",
+                        text = "${if (isIncrease) "+" else ""}${LqSizeFormat.of(kotlin.math.abs(change))}",
                         style = MaterialTheme.typography.labelMedium,
                         color = if (isIncrease) Color(0xFFFF6B6B) else Color(0xFF51CF66),
                         fontWeight = FontWeight.Medium
@@ -1270,7 +1271,7 @@ private fun AlbumStorageRow(
         Column(horizontalAlignment = Alignment.End) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = StorageStatsManager.formatBytesShort(album.storageSize),
+                    text = LqSizeFormat.of(album.storageSize),
                     style = MaterialTheme.typography.bodyLarge.copy(
                         fontWeight = FontWeight.SemiBold
                     ),
@@ -1305,7 +1306,7 @@ private fun AlbumStorageRow(
                     )
                     Spacer(modifier = Modifier.width(2.dp))
                     Text(
-                        text = "${if (isIncrease) "+" else "-"}${StorageStatsManager.formatBytesShort(absChange)}",
+                        text = "${if (isIncrease) "+" else "-"}${LqSizeFormat.of(absChange)}",
                         style = MaterialTheme.typography.labelSmall,
                         color = if (isIncrease) Color(0xFFFF6B6B) else Color(0xFF51CF66)
                     )
@@ -1380,7 +1381,7 @@ private fun LedgerHeader(
             }
         }
         Text(
-            text = "约 ${com.liangqing.photos.ui.formatBytes(stats.bytes)}",
+            text = "约 ${LqSizeFormat.of(stats.bytes)}",
             style = MaterialTheme.typography.bodySmall,
             color = secondaryTextColor
         )

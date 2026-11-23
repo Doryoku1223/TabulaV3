@@ -230,7 +230,7 @@ object DeckMetaText {
         // 不用 NAS 上的月份目录 —— 那一层就是 "2023-10"，与第一行的 "2023-10-12 01:54" 重复，
         // 一列两个日期看起来像 bug。
         val name = item.displayName.substringBeforeLast('.', item.displayName).takeIf { it.isNotEmpty() }
-        val size = item.sizeBytes?.let { com.tabula.v3.ui.util.CardMetadata.formatSize(it) }
+        val size = item.sizeBytes?.let { com.tabula.v3.ui.util.LqSizeFormat.of(it) }
         val second = listOfNotNull(name, size).joinToString(" · ")
         return first to second.ifEmpty { null }
     }

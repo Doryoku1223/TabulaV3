@@ -1,8 +1,8 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r742 快照 · 2026-11-23 · **已出货 570（0.59.2），用户已装 569**）
+## 🚨 换手第一屏（r743 快照 · 2026-11-23 · **已出货 571（0.59.3），用户已装 569**）
 
-- **代码 HEAD = r742（`git log -1` 自取）**。版本 **570 / 0.59.2-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**用户已确认手机上是 569（r741）**，r742 待装。包=`两清-r742-撤销胶囊落点统一-0.59.2.apk`（126,502,650 B / md5 `79897ab5178559f3ec56fdedde33b9a5`；dex 红线 PASS，最高 NasDeckScreenKt=191 / CollectionScreenKt=171 / AlbumViewScreenKt=164 / DeckScreenKt=159）。GATE **1341/0/8**（206 XML）+ detekt 0 + lint 0 errors（41W）全绿。
+- **代码 HEAD = r743（`git log -1` 自取）**。版本 **571 / 0.59.3-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**用户已确认手机上是 569（r741）**，570/571 待装（装 571 即可，含 570）。包=`两清-r743-尺寸口径与归类弹层统一-0.59.3.apk`（126,502,650 B / md5 `f6f899662d04dc85c01fdbc05d624f0e`；dex 红线 PASS，最高 NasDeckScreenKt=191 / CollectionScreenKt=171 / AlbumViewScreenKt=164 / DeckScreenKt=159）。GATE **1347/0/0/8**（208 XML）+ detekt 0 + lint 0 errors（41W）全绿。
 - **本日主线（r718~r741）：牌堆/查看器全面统一工程**——核心是把「手机牌堆 / NAS 四清单牌堆 / 图库四清单浏览器 / 搜索页」的大图查看器收敛为**同一个组件 SwipeableViewerOverlay**，并把卡片渲染、手势、回执胶囊、完成页口径全部对齐。以下按主题汇总（详细轮次见下方 r7xx 条目）：
 
   **① 查看器统一（组件层）**
@@ -42,6 +42,25 @@
   - 使用前须知：logo 120→72dp、头部固定只滚卡片、正文两端对齐（r713）。
 - **⚠️ 三条工程铁律（本轮反复踩）**：①**多函数文件的 python 锚点插入必先 grep 全文件确认锚点唯一**——本轮两次把代码插进错误函数（CollapsibleCollectionHeader/SizeMismatch），编译错误行号会指向错误函数，先确认函数边界；②**改共享构件前必 grep `app/src/test` 同族守卫字符串**（NasDeckAlignmentTest / ButtonUnificationTest / LqDocPageConsistencyTest 都钉过源码，本轮守卫红过 2 次）；③**GATE 红时绝不出货**——本轮两次 detekt 红期间打出包，必须 `testDebugUnitTest && detekt && lintDebug` 全绿后才 `lq_ship.py`。
 - **历史轮次**（r702 及以前）见下方按版本分节的条目；本节只保留近 40 轮的摘要。
+
+### 0.16 r743（2026-11-23）—— 尺寸口径统一 + 手机独有归类弹层对齐
+
+- **用户拍板**：尺寸按推荐走 **1000 进制**，但要「更精确、方便选图」 ⇒ 最多两位小数、去尾零。
+- **尺寸格式化收口**：新增 `com.tabula.v3.ui.util.LqSizeFormat`，**删掉五份实现**
+  （`CollectionPages.formatBytes` / `CardMetadata.formatSize` / `MediaInfoBuilders.formatBytes` /
+  `StorageStatsManager.formatBytes` + `formatBytesShort`），20+ 调用点全改。
+  修前同一张 5620 B 的图：相册列表 `5 KB`、大图详情 `5.49 KB`；现在统一 `5.62 KB`。
+  护栏：`LqSizeFormatTest` 5 条（含 999.99 KB 必须进位成 `1 MB`，不许出现 `1000 KB`）。
+- **手机独有「归类到图集」弹层**（用户报障「没有和手机图集那边统一」）：两处本来就调同一个
+  `AlbumPickerDialog`，但手机独有传 `allImages = emptyList()` ⇒ 弹窗按 `album.coverImageId`
+  找不到封面，每行退化成「色块 + emoji」。修法：`PhoneOnlyCollectionScreen` 增 `albumCoverPool`，
+  `MainActivity` 传 `mediaForAlbums`（与手机图集同源）。
+  护栏：`PhoneOnlyClassifyPickerTest` 2 条（禁止再写 `allImages = emptyList()`、两处必须同源）。
+- **手机独有仍缺（已如实告知用户，未做）**：大图没有「收藏」心形、没有 HDR/实况标注；
+  宫格也没有 HDR 标注（`CollectionScreen`/`MediaBrowser` 不支持 HDR）。
+  这些是**能力缺口**不是重复实现：收藏要给查看器补 `isFavoriteEntry`/`onToggleFavoriteEntry`
+  一对参数（与既有 `onShare`/`onShareEntry` 同款约定）；HDR/实况要移植本地页那套
+  （含 HDR 对比按压 + 实况播放），属功能轮。
 
 ### 0.15 r742（2026-11-23）—— 撤销胶囊落点统一 + 共享组件盘点
 

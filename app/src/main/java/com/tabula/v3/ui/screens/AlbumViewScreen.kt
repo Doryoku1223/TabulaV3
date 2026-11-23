@@ -1,6 +1,7 @@
 package com.tabula.v3.ui.screens
 
 import android.graphics.Bitmap
+import com.tabula.v3.ui.util.LqSizeFormat
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
@@ -143,7 +144,6 @@ import com.liangqing.photos.ui.SizeBucket
 import com.liangqing.photos.ui.TimeBucket
 import com.liangqing.photos.ui.ViewModeToggle
 import com.liangqing.photos.ui.detectPinchToZoom
-import com.liangqing.photos.ui.formatBytes
 import com.liangqing.photos.ui.formatStamp
 import com.liangqing.photos.ui.mimeFromName
 import com.tabula.v3.data.model.Album
@@ -1396,7 +1396,7 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    "${formatBytes(image.size)} · ${formatStamp(image.dateModified)}",
+                                    "${com.tabula.v3.ui.util.LqSizeFormat.of(image.size)} · ${formatStamp(image.dateModified)}",
                                     fontSize = LqFont.Caption,
                                     color = p.secondaryTextColor,
                                     maxLines = 1,

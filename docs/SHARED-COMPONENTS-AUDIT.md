@@ -1,4 +1,4 @@
-# 共享组件盘点（r742 / 0.59.2）
+# 共享组件盘点（r742–r743 / 0.59.3）
 
 > 用户诉求：「同样一个功能，在一个地方改了，另外一个地方又要再改一遍，不能同步，这个要完善，尽可能统一。」
 >
@@ -7,7 +7,7 @@
 
 ---
 
-## 一、本轮已收口：撤销 / 回执胶囊（六处一个锚点）
+## 一、已收口①：撤销 / 回执胶囊（六处一个锚点，r742）
 
 **病**：同一个胶囊六处各写各的落点，改一处不影响另一处。
 
@@ -39,26 +39,52 @@ fun BoxScope.UndoSnackbarBottom(...)   // 内部 align(BottomCenter) + padding(B
 
 ---
 
+## 一之二、已收口②：尺寸格式化（五份 → 一份，r743）
+
+**病**：五份实现、两种进制、三种精度，同一张图在不同页面显示成不同数字。
+
+| 旧实现 | 进制 | 精度 | 用在哪 |
+|---|---|---|---|
+| `CollectionPages.formatBytes` | 1000 | KB 取整 | NAS 四清单 / 隔离区 / 重复组 |
+| `CardMetadata.formatSize` | 1000 | 同上（逐字重复） | 牌堆卡片副标题 |
+| `MediaInfoBuilders.formatBytes` | 1024 | 去尾零 | 大图信息胶囊 |
+| `StorageStatsManager.formatBytes` | 1024 | 一/两位 | 统计页 |
+| `StorageStatsManager.formatBytesShort` | 1024 | 取整 | 统计页 / 最占空间 |
+
+**实测证据**：`r542_hdr.jpg`（5620 B）在相册列表显示 `5 KB`、在大图详情显示 `5.49 KB`。
+
+**修法**：新增 `com.tabula.v3.ui.util.LqSizeFormat`，五处实现全删、调用点全改。
+口径由用户 r743 拍板：**1000 进制 + 最多两位小数（去尾零）** —— 选图要看得清
+`5.62 KB` / `5.24 MB`，所以不再把 KB 取整。
+
+护栏：`LqSizeFormatTest` 5 条（B/KB/MB/GB 各档、999.99 KB 不进位成 1000 KB、负值与 null）。
+
+---
+
+## 一之三、已收口③：手机独有「归类到图集」弹层（r743）
+
+**病**：两处都调同一个 `AlbumPickerDialog`，但手机独有传 `allImages = emptyList()`；
+弹窗按 `album.coverImageId` 从池子里找封面 ⇒ 手机独有每行退化成「色块 + emoji」，
+手机图集是真实缩略图。**同组件、同数据源、两个观感。**
+
+**修法**：`PhoneOnlyCollectionScreen` 增 `albumCoverPool`，`MainActivity` 传 `mediaForAlbums`
+（与手机图集 `allImages` 同源）。
+护栏：`PhoneOnlyClassifyPickerTest` 2 条（必须用 `albumCoverPool`、禁止再出现 `allImages = emptyList()`；
+Activity 两处必须同源 `mediaForAlbums`）。
+
+**仍缺（未做，需拍板）**：手机独有的大图仍没有「收藏」心形、也没有 HDR/实况标注；
+宫格也没有 HDR 标注（`CollectionScreen`/`MediaBrowser` 压根不支持 HDR）。
+这两项不是「同一个东西两处实现」，而是**能力缺口**：
+- 收藏：查看器里 `isFavorite` 只接受 `ImageFile`（本地页），手机独有走远端管线（带 localUri），
+  要补 `isFavoriteEntry`/`onToggleFavoriteEntry` 一对参数（与既有 `onShare`/`onShareEntry` 同款约定）。
+- HDR/实况：`RemoteViewerPage` 没有任何标注代码，本地页那套还带 HDR 对比按压与实况播放，
+  移植是功能轮不是收口。
+
+---
+
 ## 二、待统一（按性价比排序）
 
-### ① 尺寸格式化：4 份实现、两种进制、三种精度 ★ 最值得做
-
-| 实现 | 进制 | 精度 | 用在哪 |
-|---|---|---|---|
-| `CollectionPages.kt:916 formatBytes` | **1000** | KB 取整、MB/GB 一位 | NAS 四清单 / 隔离区 / 重复组 |
-| `CardMetadata.kt:60 formatSize` | **1000** | 同上（与上一份逐字重复） | 牌堆卡片副标题 |
-| `MediaInfo.kt:266 formatBytes` | **1024** | 去尾零（`5` 而非 `5.0`） | 大图查看器信息胶囊 |
-| `StorageStatsManager.kt:45/57` | **1024** | 一位 / 取整两版 | 统计页、回收站体积 |
-
-**用户可见后果（实测证据）**：同一张 `r542_hdr.jpg`（5620 B）
-- 相册列表：`5 KB · 2026-11-16`
-- 大图详情：`640 × 480 · 5.49 KB · JPEG`
-
-5.2 MB 的照片在三处会显示 `5.2 MB` / `5.0 MB` / `5 MB`。
-
-**建议**：抽 `LqSizeFormat`（单一进制 + 单一精度），四处改为调用。
-**需先拍板**：1000 进制（Google 文件管理器口径，项目里 3 处已在用）还是 1024 进制（查看器口径）。
-KB 建议保留 1 位小数，避免 5620 B 被压成 `5 KB`。
+### ① ~~尺寸格式化~~ ✅ 已在 r743 收口（见第一节之二）
 
 ### ② 大图查看器装配：11 处调用、每处 35~60 行 ★ 风险最高
 
@@ -138,8 +164,8 @@ KB 建议保留 1 位小数，避免 5620 B 被压成 `5 KB`。
 
 ## 五、建议执行顺序
 
-1. **尺寸格式化**（机械、可单测、用户可见收益最大）—— 需先定 1000/1024
-2. **日期格式化**（同上）
+1. ✅ **尺寸格式化** —— r743 已收口（1000 进制 + 两位小数，`LqSizeFormat`）
+2. ⏭ **日期格式化**（下一步；同样先定「几种语义」再动）
 3. **空态合并**（纯 UI，风险低）
 4. **选择态顶栏 / 手搓顶栏**（中风险，要逐页目视）
 5. **查看器装配**（高风险，单独一轮 + 设备回归）

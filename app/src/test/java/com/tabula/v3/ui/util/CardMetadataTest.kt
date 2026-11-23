@@ -68,14 +68,6 @@ class CardMetadataTest {
         assertEquals("3.5 MB", CardMetadata.line2("   ", 3_500_000L))
     }
 
-    @Test
-    fun formatSizeCoversTheRangesPhotosActuallyLandIn() {
-        assertEquals("512 B", CardMetadata.formatSize(512L))
-        assertEquals("20 KB", CardMetadata.formatSize(20_480L))
-        assertEquals("3.5 MB", CardMetadata.formatSize(3_500_000L))
-        assertEquals("1.2 GB", CardMetadata.formatSize(1_200_000_000L))
-    }
-
     private fun address(
         locality: String? = null,
         subLocality: String? = null,

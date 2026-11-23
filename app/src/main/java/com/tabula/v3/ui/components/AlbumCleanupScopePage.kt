@@ -1186,7 +1186,7 @@ private fun AlbumCleanupItem(
             Text(
                 text = if (displaySizeBytes > 0) {
                     // r561：占用与张数同源（scope 过滤后），「约」字与回收站占用提醒同一立场。
-                    "$displayCount 张 · 约 ${com.liangqing.photos.ui.formatBytes(displaySizeBytes)}"
+                    "$displayCount 张 · 约 ${com.tabula.v3.ui.util.LqSizeFormat.of(displaySizeBytes)}"
                 } else {
                     "$displayCount 张"
                 },

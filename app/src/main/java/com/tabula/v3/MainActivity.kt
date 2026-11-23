@@ -1743,6 +1743,8 @@ fun TabulaApp(
                 }
             },
             albums = shownAlbums,
+            // r743（用户报障）：归类弹窗的封面与手机图集同源 —— 否则每行只有 emoji 没有缩略图。
+            albumCoverPool = mediaForAlbums,
             showMotionBadges = showMotionBadges
         )
     }

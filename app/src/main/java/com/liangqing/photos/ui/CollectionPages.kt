@@ -1,6 +1,7 @@
 package com.liangqing.photos.ui
 
 import android.app.Activity
+import com.tabula.v3.ui.util.LqSizeFormat
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import android.content.IntentSender
 import androidx.compose.runtime.rememberCoroutineScope
@@ -236,7 +237,7 @@ fun NasOnlyCollectionScreen(
                 CollectionEntry(
                     id = item.identity.key,
                     title = name,
-                    subtitle = folderTail(item.paths.firstOrNull(), isFilePath = true) + " · " + formatBytes(item.sizeBytes ?: 0L) +
+                    subtitle = folderTail(item.paths.firstOrNull(), isFilePath = true) + " · " + LqSizeFormat.of(item.sizeBytes ?: 0L) +
                         if (item.paths.size > 1) " · NAS ${item.paths.size} 处" else "" +
                         " · " + formatStamp(item.lastModifiedMillis),
                     isVideo = isVideoName(name),
@@ -411,6 +412,14 @@ fun PhoneOnlyCollectionScreen(
     /** r191：归类弹窗的图集列表（onClassifyToAlbum 的目标）。 */
     albums: List<com.tabula.v3.data.model.Album> = emptyList(),
     /**
+     * r743（用户报障）：归类弹窗的封面图池 —— 必须和手机图集传同一份（`visibleImages`）。
+     *
+     * 以前这里固定传 `emptyList()`，而 `AlbumPickerDialog` 是按 `album.coverImageId` 从池子里
+     * 找封面的 ⇒ 手机独有的弹窗每一行都退化成「色块 + emoji」，手机图集那边是真实照片缩略图。
+     * 同一个组件、同一份数据源，用户看到的却是两个页面。
+     */
+    albumCoverPool: List<com.tabula.v3.data.model.ImageFile> = emptyList(),
+    /**
      * 请求系统"移入最近删除"确认（牌堆「手机侧也删」链路仍在用）。必须由 Activity 级
      * launcher 发起 —— 页面自己 `startIntentSenderForResult` 拿不到回调。
      */
@@ -477,7 +486,7 @@ fun PhoneOnlyCollectionScreen(
                     id = item.identity.key,
                     title = name,
                     subtitle = item.relativePaths.joinToString(" · ") { folderTail(it) } +
-                        " · " + formatBytes(com.liangqing.photos.sync.Identities.sizeBytesOf(item.identity) ?: 0L) +
+                        " · " + LqSizeFormat.of(com.liangqing.photos.sync.Identities.sizeBytesOf(item.identity) ?: 0L) +
                         " · " + formatStamp(item.takenAtMillis),
                     isVideo = item.mediaType == MediaType.VIDEO,
                     sizeBytes = size,
@@ -680,7 +689,8 @@ fun PhoneOnlyCollectionScreen(
     if (showClassifyPicker && pendingClassifyImage != null) {
         com.tabula.v3.ui.screens.AlbumPickerDialog(
             albums = albums,
-            allImages = emptyList(),
+            // r743：与手机图集同一份封面池（以前写死 emptyList()，弹窗里全是 emoji 没有缩略图）
+            allImages = albumCoverPool,
             title = "归类到图集",
             onAlbumSelected = { targetAlbumId ->
                 pendingClassifyImage?.let { image ->
@@ -768,7 +778,7 @@ fun SizeMismatchCollectionScreen(
                 CollectionEntry(
                     id = item.nasIdentity.key + "|" + item.phoneIdentity.key,
                     title = item.displayName,
-                    subtitle = "NAS ${formatBytes(item.nasSizeBytes ?: 0L)} ↔ 手机 ${formatBytes(item.phoneSizeBytes ?: 0L)}" +
+                    subtitle = "NAS ${LqSizeFormat.of(item.nasSizeBytes ?: 0L)} ↔ 手机 ${LqSizeFormat.of(item.phoneSizeBytes ?: 0L)}" +
                         " · " + formatStamp(item.timeMillis),
                     isVideo = item.isVideo,
                     sizeBytes = item.nasSizeBytes,
@@ -913,7 +923,7 @@ private fun rememberNasRescan(vm: NasSyncViewModel): Pair<Boolean, () -> Unit> {
     return refreshing to trigger
 }
 
-internal fun formatBytes(bytes: Long): String = when {
+internal fun LqSizeFormat.of(bytes: Long): String = when {
     bytes >= 1_000_000_000 -> String.format(java.util.Locale.US, "%.1f GB", bytes / 1e9)
     bytes >= 1_000_000 -> String.format(java.util.Locale.US, "%.1f MB", bytes / 1e6)
     bytes >= 1_000 -> "${bytes / 1000} KB"

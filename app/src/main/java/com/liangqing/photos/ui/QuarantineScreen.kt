@@ -1,6 +1,7 @@
 package com.liangqing.photos.ui
 
 import android.app.Activity
+import com.tabula.v3.ui.util.LqSizeFormat
 import android.app.Application
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
@@ -151,7 +152,7 @@ fun QuarantineScreen(
                 CollectionEntry(
                     id = item.path.value,
                     title = item.displayName,
-                    subtitle = folderOf(item) + " · " + item.month + " · " + formatBytes(item.sizeBytes ?: 0L) +
+                    subtitle = folderOf(item) + " · " + item.month + " · " + LqSizeFormat.of(item.sizeBytes ?: 0L) +
                         " · " + formatStamp(item.lastModifiedMillis),
                     isVideo = isVideoName(item.displayName),
                     sizeBytes = item.sizeBytes,

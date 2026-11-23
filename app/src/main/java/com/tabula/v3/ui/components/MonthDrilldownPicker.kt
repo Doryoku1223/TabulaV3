@@ -361,7 +361,7 @@ private fun PickerYearLayerContent(p: PickerYearLayerParams) {
                     measurer.measure("${yAgg?.total ?: 0} 张", yearCountStyle).size.width
                 val note: Int = measurer.measure(
                     yAgg?.let {
-                        "约 ${com.liangqing.photos.ui.formatBytes(it.bytes)} · 含视频 ${it.videos}"
+                        "约 ${com.tabula.v3.ui.util.LqSizeFormat.of(it.bytes)} · 含视频 ${it.videos}"
                     } ?: "含视频 0",
                     yearNoteStyle
                 ).size.width
@@ -428,7 +428,7 @@ private fun PickerYearLayerContent(p: PickerYearLayerParams) {
                     Text(
                         // r562：年行加占用——挑「哪年吃存储」一眼可见（约 X 与回收站同一口径）。
                         text = yAgg?.let {
-                            "约 ${com.liangqing.photos.ui.formatBytes(it.bytes)} · 含视频 ${it.videos}"
+                            "约 ${com.tabula.v3.ui.util.LqSizeFormat.of(it.bytes)} · 含视频 ${it.videos}"
                         } ?: "含视频 0",
                         color = p.secondaryTextColor,
                         fontSize = LqFont.Micro,
@@ -890,7 +890,7 @@ private fun YearMonthPanelContent(p: YearMonthPanelParams) {
                                     Text(
                                         // r562：月格加占用；Micro 字号两行内放得下（与含视频同段）。
                                         text = if (mAgg == null) "—"
-                                        else "${mAgg.total} 张 · 约 ${com.liangqing.photos.ui.formatBytes(mAgg.bytes)}\n含视频 ${mAgg.videos}",
+                                        else "${mAgg.total} 张 · 约 ${com.tabula.v3.ui.util.LqSizeFormat.of(mAgg.bytes)}\n含视频 ${mAgg.videos}",
                                         color = if (mAgg != null) Color.White else p.secondaryTextColor,
                                         fontSize = LqFont.Micro,
                                         lineHeight = LqFont.Micro * 1.3f,

@@ -54,15 +54,9 @@ object CardMetadata {
     }
 
     fun line2(album: String?, sizeBytes: Long): String =
-        listOfNotNull(album?.trim()?.takeIf { it.isNotEmpty() }, formatSize(sizeBytes))
+        listOfNotNull(album?.trim()?.takeIf { it.isNotEmpty() }, LqSizeFormat.of(sizeBytes))
             .joinToString(" · ")
 
-    fun formatSize(bytes: Long): String = when {
-        bytes >= 1_000_000_000 -> String.format(java.util.Locale.US, "%.1f GB", bytes / 1e9)
-        bytes >= 1_000_000 -> String.format(java.util.Locale.US, "%.1f MB", bytes / 1e6)
-        bytes >= 1_000 -> "${bytes / 1000} KB"
-        else -> "$bytes B"
-    }
 }
 
 /**

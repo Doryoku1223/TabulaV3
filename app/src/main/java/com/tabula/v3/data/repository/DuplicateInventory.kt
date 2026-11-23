@@ -87,7 +87,6 @@ object DuplicateInventory {
         "只清字节数与分辨率都相同的；连拍和角度相近的不会自动删"
     )
 
-    // 字节格式化不自己写第二份：App 里已有 StorageStatsManager.formatBytesShort（同包），
-    // 再复制一份就是第 4 个各自漂移的实现。
-    fun formatBytes(bytes: Long): String = StorageStatsManager.formatBytesShort(bytes)
+    // r743：全 App 只剩 LqSizeFormat 一份实现（1000 进制、最多两位小数）。
+    fun formatBytes(bytes: Long): String = com.tabula.v3.ui.util.LqSizeFormat.of(bytes)
 }

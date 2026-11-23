@@ -137,7 +137,7 @@ class MediaInfoBuildersTest {
             file
         )
 
-        assertEquals("4032 × 3024 · 3.43 MB · JPEG", info.summary)
+        assertEquals("4032 × 3024 · 3.6 MB · JPEG", info.summary)
     }
 
     @Test
@@ -187,8 +187,8 @@ class MediaInfoBuildersTest {
     @Test
     fun bytesUseReadableUnits() {
         assertEquals("512 B", MediaInfoBuilders.formatBytes(512))
-        assertEquals("3.43 MB", MediaInfoBuilders.formatBytes(3_600_000))
-        assertEquals("1.5 GB", MediaInfoBuilders.formatBytes(1_610_612_736))
+        assertEquals("3.6 MB", MediaInfoBuilders.formatBytes(3_600_000))
+        assertEquals("1.61 GB", MediaInfoBuilders.formatBytes(1_610_612_736))
         assertNull(MediaInfoBuilders.formatBytes(null))
     }
 

@@ -1,6 +1,7 @@
 package com.liangqing.photos.ui
 
 import androidx.compose.foundation.background
+import com.tabula.v3.ui.util.LqSizeFormat
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -189,7 +190,7 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
     // 统计并进顶栏标题下的那行小字；校验结论改为点 ⓘ 才显示。
     val statsLine = remember(visibleGroups, copies) {
         "${visibleGroups.size} 组 · $copies 个副本 · 可释放 " +
-            formatBytes(com.liangqing.photos.deck.NasDuplicateTypeFiltering.releasableBytes(visibleGroups))
+            LqSizeFormat.of(com.liangqing.photos.deck.NasDuplicateTypeFiltering.releasableBytes(visibleGroups))
     }
 
     val onRefresh: () -> Unit = {
@@ -611,7 +612,7 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
             com.tabula.v3.ui.components.LqConfirmDialog(
                 title = "整组都不要？",
                 text = "这一组的 ${target.members.size} 份全部移入 NAS 隔离区，一份不留。" +
-                    "隔离可放回，不会永久删除。可释放 ${formatBytes(target.sizeBytes * target.members.size)}。",
+                    "隔离可放回，不会永久删除。可释放 ${LqSizeFormat.of(target.sizeBytes * target.members.size)}。",
                 confirmText = "全部移隔离",
                 cancelText = "取消",
                 isDestructive = true,
@@ -629,7 +630,7 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                 title = "已选 ${selectedGroups.size} 组全部移隔离？",
                 text = "所选每组的所有副本都移入 NAS 隔离区，一份不留，共 " +
                     "${com.liangqing.photos.deck.NasDuplicateBatchPlan.memberCount(selectedGroups)} 份 · " +
-                    formatBytes(allBytes) + "。隔离可放回，不会永久删除。",
+                    LqSizeFormat.of(allBytes) + "。隔离可放回，不会永久删除。",
                 confirmText = "全部移隔离",
                 cancelText = "取消",
                 isDestructive = true,
@@ -805,13 +806,13 @@ private fun DuplicateGroupCard(
             VerdictBadge(verdict = verdict, verifying = verifying)
             Spacer(Modifier.weight(1f))
             Text(
-                "可释放 ${formatBytes(group.wastedBytes)}",
+                "可释放 ${LqSizeFormat.of(group.wastedBytes)}",
                 color = secondaryTextColor,
                 fontSize = LqFont.Caption
             )
         }
         Text(
-            "${members.size} 份 · 每份 ${formatBytes(group.sizeBytes)}",
+            "${members.size} 份 · 每份 ${LqSizeFormat.of(group.sizeBytes)}",
             color = secondaryTextColor,
             fontSize = LqFont.Caption
         )
@@ -1001,7 +1002,7 @@ private fun DuplicateMemberRow(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                formatBytes(entry.sizeBytes) + " · " + when {
+                LqSizeFormat.of(entry.sizeBytes) + " · " + when {
                     dimensions != null -> "${dimensions.first}×${dimensions.second}"
                     isVideoName(entry.displayName) -> "视频（分辨率未取）"
                     else -> "分辨率未校验"
