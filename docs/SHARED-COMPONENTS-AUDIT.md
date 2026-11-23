@@ -1,4 +1,4 @@
-# 共享组件盘点（r742–r752 / 0.60.2）
+# 共享组件盘点（r742–r753 / 0.60.3）
 
 > 用户诉求：「同样一个功能，在一个地方改了，另外一个地方又要再改一遍，不能同步，这个要完善，尽可能统一。」
 >
@@ -185,6 +185,17 @@ Activity 传 `showHdrBadges`）。
 
 **修法**：收进已有的 `components/MediaBadges.kt`（同类构件，不新建文件），两处删除本地实现改调共享件。
 护栏：`MediaBadgeUnificationTest`（共享件要有口径、两处不得再有本地实现且必须调用）。
+
+---
+
+## 二之二·续、已收口⑦⑧：视频首帧（r753）/ 缩放策略（r752）
+
+- **r753 视频首帧**：回收站牌堆与 NAS 卡片的本地视频各自 new `MediaMetadataRetriever`
+  取 `frameAtTime`，绕过了已有共享件 `VideoPoster` 的**字节计量缓存 + 4K 帧降采样**。
+  两处收编到 `VideoPoster.load`（NAS 卡片函数改 suspend，去掉嵌套 `runBlocking`）。
+  这是**内存安全收益**：`frameAtTime` 解 4K 原帧 ≈ 33MB，堆上限 256MB 时翻几张就打穿。
+  护栏 `VideoPosterAdoptionTest`。
+- **r752 缩放策略**：见执行顺序第 6 条。
 
 ---
 

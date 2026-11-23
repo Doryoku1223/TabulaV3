@@ -219,7 +219,7 @@ fun NasDeckCard(
  * 编码特殊）会直接抛异常 —— 实机上就是那张「2026-09-01 · front」的前置摄像头视频，
  * 卡片只剩黑底 + 播放图标（用户报障的黑卡就是它）。
  */
-private fun loadLocalCardThumbnail(
+private suspend fun loadLocalCardThumbnail(
     context: android.content.Context,
     uriString: String,
     targetPx: Int
@@ -230,15 +230,8 @@ private fun loadLocalCardThumbnail(
     }.getOrNull()
     if (fromMediaStore != null) return fromMediaStore
 
-    val retriever = android.media.MediaMetadataRetriever()
-    return try {
-        retriever.setDataSource(context, uri)
-        retriever.getFrameAtTime(0, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-    } catch (_: Exception) {
-        null
-    } finally {
-        runCatching { retriever.release() }
-    }
+    // r753：视频首帧走共享 VideoPoster（缓存 + 降采样），调用方已在 IO 协程里。
+    return com.tabula.v3.ui.util.VideoPoster.load(context, uri)
 }
 
 private fun sourceLabel(source: DeckSource): String = when (source) {

@@ -1230,17 +1230,8 @@ private fun RecycleBinVideoThumb(image: ImageFile, aspectRatio: Float) {
     val context = LocalContext.current
     var frame by remember(image.key) { mutableStateOf<android.graphics.Bitmap?>(null) }
     LaunchedEffect(image.key) {
-        frame = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            runCatching {
-                val retriever = android.media.MediaMetadataRetriever()
-                try {
-                    retriever.setDataSource(context, image.uri)
-                    retriever.frameAtTime
-                } finally {
-                    retriever.release()
-                }
-            }.getOrNull()
-        }
+        // r753：收编到共享 VideoPoster —— 带字节计量缓存 + 4K 帧降采样（33MB/帧的堆风险）
+        frame = com.tabula.v3.ui.util.VideoPoster.load(context, image.uri)
     }
     val decoded = frame
     if (decoded != null) {
