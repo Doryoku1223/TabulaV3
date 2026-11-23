@@ -193,26 +193,12 @@ fun NasSyncScreen(
             .then(lqScreenBackground(com.tabula.v3.ui.theme.LocalIsDarkTheme.current, backgroundColor))
             .statusBarsPadding()
     ) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-        ) {
-            IconButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterStart)) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = "返回",
-                    tint = textColor,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-            Text(
-                text = "NAS 同步",
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, fontSize = LqFont.Title),
-                color = textColor,
-                modifier = Modifier.align(Alignment.Center)
-            )
-        }
+        // r754：观感统一到 LqTopBar
+        com.tabula.v3.ui.components.LqTopBar(
+            title = "NAS 同步",
+            textColor = textColor,
+            onBack = onBack
+        )
 
         Column(
             modifier = Modifier
@@ -632,30 +618,17 @@ private fun FolderPickerDialog(
                 .background(backgroundColor)
                 .statusBarsPadding()
         ) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-            ) {
-                IconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.CenterStart)) {
-                    Icon(
-                        Icons.AutoMirrored.Outlined.ArrowBack,
-                        contentDescription = "返回",
-                        tint = textColor,
-                        modifier = Modifier.size(24.dp)
-                    )
+            // r754：观感统一到 LqTopBar；右侧「确定」走 trailing 槽
+            com.tabula.v3.ui.components.LqTopBar(
+                title = "选择要同步的文件夹",
+                textColor = textColor,
+                onBack = onDismiss,
+                trailing = {
+                    TextButton(onClick = { onConfirm(draft) }) {
+                        Text("确定", color = LqColor.AccentBlue, fontWeight = FontWeight.Bold)
+                    }
                 }
-                Text(
-                    "选择要同步的文件夹",
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, fontSize = LqFont.Title),
-                    color = textColor,
-                    modifier = Modifier.align(Alignment.Center)
-                )
-                TextButton(
-                    onClick = { onConfirm(draft) },
-                    modifier = Modifier.align(Alignment.CenterEnd)
-                ) { Text("确定", color = LqColor.AccentBlue, fontWeight = FontWeight.Bold) }
-            }
+            )
 
             SectionHeader("备份范围", textColor)
             Row(

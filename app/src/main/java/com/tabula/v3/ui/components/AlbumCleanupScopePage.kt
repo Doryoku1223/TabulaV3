@@ -657,29 +657,13 @@ fun AlbumCleanupScopePage(
             .statusBarsPadding()
             .padding(bottom = maxOf(navigationBarPadding, 16.dp))  // 沉浸式：内容底部留出导航栏安全距离，最小16dp
     ) {
-            // 顶栏：与回收站、设置、相册页同一套（56dp 行高、返回箭头 + 左对齐标题）。
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp)
-                    .padding(horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = onDismiss) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                        contentDescription = "返回",
-                        tint = textColor
-                    )
-                }
-                Text(
-                    text = "整理范围",
-                    color = textColor,
-                    fontSize = LqFont.Title,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f)
-                )
-            }
+            // r754：观感统一到 LqTopBar（左对齐口径，与相册页一致）
+            com.tabula.v3.ui.components.LqTopBar(
+                title = "整理范围",
+                textColor = textColor,
+                onBack = onDismiss,
+                titleAlignment = com.tabula.v3.ui.components.LqTopBarTitleAlignment.START
+            )
             
             // 三合一模式切换分段控件（全局整理 / 图集专清 / 月份专清）
             // 没启用 NAS 同步时不显示 NAS 那一段 —— 一个点了只会说"还没有清单"的入口是噪音。

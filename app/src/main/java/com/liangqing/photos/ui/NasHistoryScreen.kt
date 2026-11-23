@@ -91,25 +91,12 @@ fun NasHistoryScreen(onBack: () -> Unit) {
             .then(lqScreenBackground(com.tabula.v3.ui.theme.LocalIsDarkTheme.current, backgroundColor))
             .statusBarsPadding()
     ) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-        ) {
-            IconButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterStart)) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = "返回",
-                    tint = textColor
-                )
-            }
-            Text(
-                "同步历史报告",
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                color = textColor,
-                modifier = Modifier.align(Alignment.Center)
-            )
-        }
+        // r754：观感统一到 LqTopBar（56dp / 12dp / 20sp 居中标题）
+        com.tabula.v3.ui.components.LqTopBar(
+            title = "同步历史报告",
+            textColor = textColor,
+            onBack = onBack
+        )
 
         LazyColumn(
             Modifier

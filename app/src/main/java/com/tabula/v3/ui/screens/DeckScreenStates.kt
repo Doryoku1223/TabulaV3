@@ -1,6 +1,8 @@
 package com.tabula.v3.ui.screens
 
 import com.tabula.v3.ui.theme.LqColor
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,47 +48,22 @@ internal fun EmptyState(
     actionLabel: String = "打开设置",
     onAction: () -> Unit = {}
 ) {
-    val isDarkTheme = LocalIsDarkTheme.current
-    val textColor = LqColor.primaryText(isDarkTheme)
-
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-            modifier = Modifier.padding(32.dp)
-        ) {
-            // Logo
+    // r755：观感统一到共享 EmptyStateView —— App Logo 走 header 槽，保留全屏居中。
+    com.tabula.v3.ui.components.EmptyStateView(
+        icon = Icons.Outlined.Info,
+        title = title,
+        description = hint,
+        actionText = actionLabel,
+        onAction = onAction,
+        fullScreen = true,
+        horizontalPadding = 32.dp,
+        titleStyle = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+        header = {
             Image(
                 painter = painterResource(id = R.drawable.logo),
                 contentDescription = "两清",
                 modifier = Modifier.size(120.dp)
             )
-            Spacer(modifier = Modifier.height(24.dp))
-            Text(
-                text = title,
-                style = MaterialTheme.typography.headlineMedium.copy(
-                    fontWeight = FontWeight.Bold
-                ),
-                color = textColor
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = hint,
-                style = MaterialTheme.typography.bodyMedium,
-                color = textColor.copy(alpha = 0.6f),
-                textAlign = TextAlign.Center
-            )
-            Spacer(modifier = Modifier.height(24.dp))
-            // r691：裸 Button → LqButton Primary（牌堆空态动作按钮，蓝底白字与全 App 统一）。
-            com.tabula.v3.ui.components.LqButton(
-                text = actionLabel,
-                onClick = onAction,
-                tone = com.tabula.v3.ui.components.LqButtonTone.Primary,
-                accentColor = LqColor.AccentBlue
-            )
         }
-    }
+    )
 }

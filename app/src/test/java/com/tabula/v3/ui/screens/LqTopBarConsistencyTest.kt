@@ -2,6 +2,7 @@ package com.tabula.v3.ui.screens
 
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -18,9 +19,15 @@ import org.junit.Test
 class LqTopBarConsistencyTest {
 
     private fun source(path: String): String {
-        val f = listOf(File("src/main/java/com/tabula/v3/$path"),
-                       File("app/src/main/java/com/tabula/v3/$path"))
-            .firstOrNull { it.isFile }
+        val roots = listOf("src/main/java", "app/src/main/java")
+            .firstOrNull { File(it).isDirectory }
+            ?: throw AssertionError("找不到源码目录，测试需在 app 模块目录下运行")
+        val candidates = if (path.startsWith("com/")) {
+            listOf(File(roots, path), File(roots, "com/tabula/v3/$path"))
+        } else {
+            listOf(File(roots, "com/tabula/v3/$path"))
+        }
+        val f = candidates.firstOrNull { it.isFile }
             ?: throw AssertionError("找不到 $path，测试需在 app 模块目录下运行")
         return f.readText()
     }
@@ -55,6 +62,23 @@ class LqTopBarConsistencyTest {
             assertTrue(
                 "$page 里还有手写的 ArrowBack（顶栏没走 LqTopBar？）",
                 !s.contains("Icons.AutoMirrored.Outlined.ArrowBack")
+            )
+        }
+    }
+
+    @Test
+    fun `r754 nas pages also use the shared top bar`() {
+        val pages = listOf(
+            "com/liangqing/photos/ui/NasHistoryScreen.kt",
+            "com/liangqing/photos/ui/NasSyncScreen.kt",
+            "com/tabula/v3/ui/components/AlbumCleanupScopePage.kt"
+        )
+        pages.forEach { page ->
+            val s = source(page)
+            assertTrue("$page 观感统一后应走 LqTopBar", s.contains("LqTopBar("))
+            assertFalse(
+                "$page 不应再手写 ArrowBack",
+                s.contains("Icons.AutoMirrored.Outlined.ArrowBack")
             )
         }
     }

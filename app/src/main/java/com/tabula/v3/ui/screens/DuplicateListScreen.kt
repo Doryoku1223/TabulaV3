@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -360,7 +361,6 @@ fun DuplicateListScreen(
                 }
 
                 current == null -> EmptyState(
-                    textColor = colors.textColor,
                     secondaryTextColor = colors.secondaryText,
                     accentColor = accentColor,
                     onRescan = { local.scanTick++ },
@@ -1009,7 +1009,6 @@ private fun ImageFile.toDupMember() = DupMember(
 
 @Composable
 private fun EmptyState(
-    textColor: Color,
     secondaryTextColor: Color,
     accentColor: Color,
     onRescan: () -> Unit,
@@ -1020,33 +1019,17 @@ private fun EmptyState(
     recycleCount: Int = 0,
     recycleBytes: Long = 0L
 ) {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = "没有需要对比的照片了",
-                color = textColor,
-                fontSize = LqFont.Title,
-                fontWeight = FontWeight.Medium
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = "画面高度一致的照片才会成对出现；被压缩或转存过的副本，" +
-                    "要等图像指纹算好后才能认出来。",
-                color = secondaryTextColor,
-                fontSize = LqFont.Caption,
-                modifier = Modifier.padding(horizontal = 32.dp)
-            )
-            Spacer(Modifier.height(16.dp))
-            Text(
-                text = "重新比对",
-                color = accentColor,
-                fontSize = LqFont.Callout,
-                modifier = Modifier.clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onRescan
-                )
-            )
+    // r755：观感统一到共享 EmptyStateView；「已处理 / 战果统计」走 extra 槽，信息一条不少。
+    com.tabula.v3.ui.components.EmptyStateView(
+        icon = androidx.compose.material.icons.Icons.Outlined.Delete,
+        title = "没有需要对比的照片了",
+        description = "画面高度一致的照片才会成对出现；被压缩或转存过的副本，" +
+            "要等图像指纹算好后才能认出来。",
+        actionText = "重新比对",
+        onAction = onRescan,
+        fullScreen = true,
+        horizontalPadding = 32.dp,
+        extra = {
             if (handledCount > 0) {
                 Spacer(Modifier.height(10.dp))
                 Text(
@@ -1073,7 +1056,7 @@ private fun EmptyState(
                 fontSize = LqFont.Caption
             )
         }
-    }
+    )
 }
 
 // r573c：指纹补算横幅（r243）+ 结果行（r264/r497）——从 DuplicateListScreen 抽顶层（寄存器降压）。
