@@ -1,8 +1,10 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r759 快照 · 2026-11-23 · **已出货 586（0.60.8），用户已装 569**）
+## 🚨 换手第一屏（r760 快照 · 2026-11-23 · **已出货 587（0.60.9），用户已装 569**）
 
-- **代码 HEAD = r759（`git log -1` 自取）**。版本 **586 / 0.60.8-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**用户已确认手机上是 569（r741）**，570–586 待装（**装 586 即可，含全部**）。包=`两清-r759-横版视频进度条下移-菜单圆角统一-0.60.8.apk`（126,519,030 B / md5 `d24606383f97cd09d0aa7c9ef4fd7a7c`；dex 红线 PASS，最高 NasDeckScreenKt=196 / CollectionScreenKt=187 / AlbumViewScreenKt=164 / DeckScreenKt=159）。GATE **1391/0/0/8**（222 XML）+ detekt 0 + lint 0 errors（42W）全绿。
+- **代码 HEAD = r760（`git log -1` 自取）**。版本 **587 / 0.60.9-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**用户已确认手机上是 569（r741）**，570–587 待装（**装 587 即可，含全部**）。包=`两清-r760-撤销修复与隔离后尺寸-0.60.9.apk`（126,519,030 B / md5 `42a69b072067f1fa0a007531305ba32a`；dex 红线 PASS，最高 NasDeckScreenKt=196 / CollectionScreenKt=187 / AlbumViewScreenKt=164 / DeckScreenKt=159）。GATE **1393/0/0/8**（224 XML）+ detekt 0 + lint 0 errors（42W）全绿。
+- **本轮（r760）**：① NAS 独有 上滑隔离后「撤销」总是失败 —— 批量路径从来没记过原路径；② 隔离后弹出的第二张照片「小一圈」—— 宽高比表被 `remember(viewerState)` 跟着列表一起清空。详见 0.30。
+- **模拟器 587 实测（mock NAS 8645）**：NAS 独有 → 大图 → 上滑隔离 → 回执带「撤销」且下一张满宽；点「撤销」回执「已撤销，文件已放回原位。」，mock 隔离区文件数 4→3 回卷。
 - **本轮（r759）**：① 横版视频控制栏从「压在画面底部」改成「画面下方一条」，竖版不动（本地/远端同一组件 `VideoPlayerSurface`）；② 顶栏「⋮」菜单抽成 `LqDropdownMenu`，修掉「圆角外还有一层没切圆角」并让回收站与手机图集同观感。详见 0.29。
 - **模拟器 586 实测（本地 + 远端 NAS + 全屏）**：本地页与 NAS 远端页的横版视频（640×360）控制栏都在画面外下方；竖版（1080×2400）两页都维持底部浮层；横屏全屏同样把栏放在画面下方。相册页与回收站两枚「⋮」菜单圆角干净、同观感。FATAL/ANR **0**。
 - **r758**：`LqConfirmDialog` 扩 `icon` / `content` / `confirmEnabled` 三槽，最后 3 处自建 `AlertDialog` 收进来 ⇒ **全库零 `AlertDialog`**（详见 0.28 与审计 §二⑥⑦）。
@@ -105,6 +107,36 @@
 不是「同一实现抄两遍」。合并属重构高风险区，**建议不做**。
 
 ---
+
+### 0.30 r760（2026-11-23）—— NAS 独有上滑隔离：撤销修复 + 第二张照片「小一圈」
+
+**用户报障**：「nas独有 打开浏览器，点击大图，上滑隔离，然后撤销，撤销失败，隔离后弹出的第二张照片小一圈」
+
+**① 撤销失败（根因：批量路径不记去向）**
+- 撤销读的是 `vm.lastNasQuarantine`，而它只在**单份直搬**（`quarantineNasDirect`，牌堆缓存态/大小不同组）里写入；
+  查看器上滑走的是批量路径 `cleanBacklog` → 一条都没记 ⇒ `undoNasQuarantine()` 拿 null 直接返回 false；
+  **更坑的是**：如果之前牌堆隔离过一张，撤销会把**那一张**撸回来（静默错搬）。
+- 修法：`SyncExecutor` 逐条上报真实 MOVE（新 `NasMove(identityKey, originPath, quarantinePath)` + `ExecutionReport.nasMoves`），
+  ViewModel 改成 `lastNasQuarantineMoves: List<LastNasQuarantine>`，批量/单份两条路都落去向；
+  `undoNasQuarantine()` 逆序逐条搬回，全成功才清空（部分失败保留现场可重试），并逐条记 `LqQuarantine` 日志。
+- 护栏：`SyncExecutorTest.backlogQuarantineReportsExactMovesForUndo`（断原路径/隔离区路径/身份键）。
+
+**② 第二张「小一圈」（根因：比例表被清空）**
+- 现场日志（临时 `LqViewer760`，取证后已删）：隔离前 `w=972 h=2160 ratio=0.45 mapsz=1`；隔离后同一页变成 `w=996 h=996 ratio=1.0 mapsz=0`。
+- 根因：远端宽高比表挂在 `remember(viewerState)` 上 —— 隔离会从列表摘掉一项 ⇒ `viewerState` 变样 ⇒ 整张表清空；
+  而每页的 `aspectReported` 早已置位、不会重报 ⇒ 比例跌回 1:1，页面被塞进正方形（实测 996×996），竖图就是「小一圈」。
+- 修法：表改成普通 `remember`（按条目 key 存，留着旧条目无害），并在回报时去重避免无谓重组。
+- 护栏：`RemoteViewerRatioMemoryTest`（禁止再带 `viewerState` 重建 key）。
+
+**GATE**：`testDebugUnitTest` **1393 / 0 / 0 / 8**（+2）+ detekt 0 + lint **0 Error**（42W）。
+出货 `lq_ship.py`：aapt2 **587 / 0.60.9**、18 dex 全量 `PASS (<255)`（最高 196）。
+
+**设备实测（mock NAS 8645 / 587，全程只读以外仅动 mock 目录）**：
+- NAS 独有 → 点开大图（11/48）→ 上滑：回执「已把 1 项移入隔离区（共 1 个文件），可在隔离区还原。」**带「撤销」按钮**；下一张满宽（1080），不再是方框。
+- 点「撤销」：回执「**已撤销，文件已放回原位。**」；mock 隔离区 `QA/2026-11/<相册>/` 文件数 4→3 回卷。
+- ⚠️ mock 环境注意：历史积压匹配率低于熔断门（79%）时上滑会被拒（回执写「匹配率过低」。写这段记录时用 `lq_mock_align.py prepare` 重建镜像 + 同步几个视频把匹配率拉到 96% 才验得到）。
+
+**未验**：真机真 NAS；一次上滑同时搬多份副本（同一身份多路径）的撤销只在单测覆盖。
 
 ### 0.29 r759（2026-11-23）—— 横版视频控制栏下移 + 顶栏「⋮」菜单收口
 

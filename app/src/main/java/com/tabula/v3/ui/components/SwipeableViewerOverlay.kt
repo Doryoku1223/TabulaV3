@@ -395,7 +395,11 @@ fun SwipeableViewerOverlay(
     // 远端条目的真实宽高比（key → ratio）：调用方传了 aspectRatio 就先用，没传的由
     // RemoteViewerPage 加载出第一张位图/视频 prepare 后回调补上。此前未知一律按 1:1，
     // 竖图被塞进正方形页面里，比手机图集打开时小一圈（用户实测反馈）。
-    var remoteRatios by remember(viewerState) { mutableStateOf<Map<String, Float>>(emptyMap()) }
+    // r760（用户报障「NAS 独有上滑隔离后，弹出的第二张照片小一圈」）：这里原来
+    // `remember(viewerState)` —— 视图列表一变（隔离摘掉一项）就整张表清空，
+    // 而当前页的 `aspectReported` 早已置位不会重报 ⇒ 比例跌回 1:1，页面被塞进正方形，
+    // 竖图就小一圈。表按 key 存、留着无害，不要跟着列表重建。
+    var remoteRatios by remember { mutableStateOf<Map<String, Float>>(emptyMap()) }
 
     // 使用当前图片计算目标位置。远端条目尺寸未知时按 1:1（调用方拿到 EXIF 尺寸就传 aspectRatio）。
     val resolvedRemoteRatio = currentRemote?.let { remoteRatios[it.key] ?: it.aspectRatio }
@@ -524,6 +528,7 @@ fun SwipeableViewerOverlay(
     
     val displayWidthDp = with(density) { displayWidth.toDp() }
     val displayHeightDp = with(density) { displayHeight.toDp() }
+
 
     BoxWithConstraints(
         modifier = modifier
@@ -753,7 +758,9 @@ fun SwipeableViewerOverlay(
                         if (pageIndex == pagerState.currentPage) currentPageZoom = zoom
                     },
                     onAspectResolved = { ratio ->
-                        remoteRatios = remoteRatios + (pageRemote.key to ratio)
+                        if (remoteRatios[pageRemote.key] != ratio) {
+                            remoteRatios = remoteRatios + (pageRemote.key to ratio)
+                        }
                     },
                     info = if (pageIndex == currentIndex) info else null,
                     infoExpanded = if (pageIndex == currentIndex) infoExpanded else false,

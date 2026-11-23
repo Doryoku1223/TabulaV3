@@ -24,6 +24,20 @@ interface ExecutionLedger {
     suspend fun commitObserved(observed: ObservedState): Boolean
 }
 
+/**
+ * r760（用户报障「NAS 独有上滑隔离后点撤销提示撤销失败」）：一次 MOVE 的原始去向。
+ *
+ * 撤销 = 把隔离区那份搬回原位，以前只在「单份直搬」那条路上记了「最近一次」的路径，
+ * 批量路径（`cleanBacklog`）一个都没记 ⇒ 从查看器上滑（走的就是批量路径）点撤销
+ * 必然拿到 null 直接失败；更糟的是如果之前牌堆隔离过一张，还会把**那**一张搬回来。
+ * 现在执行器逐条上报，上层按这一批的真实去向撤销。
+ */
+data class NasMove(
+    val identityKey: String,
+    val originPath: String,
+    val quarantinePath: String
+)
+
 data class ExecutionReport(
     val identitiesQuarantinedOnNas: Int,
     val nasPathsMoved: Int,
@@ -32,7 +46,9 @@ data class ExecutionReport(
     val phoneAwaitingConsent: Int,
     val phoneFailures: List<String>,
     val heldForBulkGate: Int,
-    val baselineCommitted: Boolean
+    val baselineCommitted: Boolean,
+    /** r760：本轮真实搬走的 NAS 副本（原路径 → 隔离区路径），供「撤销」反向搬回。 */
+    val nasMoves: List<NasMove> = emptyList()
 )
 
 /**
@@ -70,6 +86,8 @@ class SyncExecutor(
         var trashed = 0
         var awaitingConsent = 0
         var held = 0
+        // r760：逐条记下真实搬走的副本，撤销时反向搬回（只记成功，失败的原位没动）。
+        val nasMoves = mutableListOf<NasMove>()
 
         // 一个身份的全部副本必须整体 MOVE：只搬走一处等于没搬，下一轮还会被当成存活副本。
         suspend fun quarantine(
@@ -83,6 +101,7 @@ class SyncExecutor(
                 when (val outcome = quarantineFile(NasPath.of(source), destination)) {
                     is NasOutcome.Success -> {
                         pathsMoved++
+                        nasMoves += NasMove(identity.key, source, destination.value)
                         dropFromNasIndex(index, identity, source)
                     }
 
@@ -177,7 +196,8 @@ class SyncExecutor(
             phoneAwaitingConsent = awaitingConsent,
             phoneFailures = phoneFailures,
             heldForBulkGate = held,
-            baselineCommitted = committed
+            baselineCommitted = committed,
+            nasMoves = nasMoves.toList()
         )
     }
 

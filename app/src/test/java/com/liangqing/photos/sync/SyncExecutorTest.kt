@@ -306,6 +306,30 @@ class SyncExecutorTest {
         )
     }
 
+    /**
+     * r760（用户报障「NAS 独有上滑隔离后点撤销，撤销失败」）：执行器必须把真实去向报上来。
+     * 以前只有「单份直搬」那条路记了最近一次的原路径，查看器走的批量路一个都没记。
+     */
+    @Test
+    fun backlogQuarantineReportsExactMovesForUndo() = runBlocking {
+        val nas = FakeNasClient()
+        val identity = identity("IMG_9.jpg")
+        val source = "${photosRoot.value}/Camera/IMG_9.jpg"
+        val plan = SyncPlan(
+            listOf(SyncAction.QuarantineBacklog(identity, listOf(source))),
+            PlanCounts.ZERO.copy(backlog = 1), ConfirmationTier.DOUBLE, null, PlanMode.BACKLOG_CLEANUP
+        )
+
+        val report = executor(nas, FakePhone(), FakeLedger())
+            .execute(plan, observedWith(mapOf(identity to setOf(source))))
+
+        val move = report.nasMoves.single()
+        assertEquals(identity.key, move.identityKey)
+        assertEquals("撤销要搬回的就是原来那份", source, move.originPath)
+        assertEquals("隔离区路径必须是真实 MOVE 的目标", nas.moves.single().second, move.quarantinePath)
+        assertTrue(move.quarantinePath.startsWith(quarantineRoot.value))
+    }
+
     @Test
     fun bulkGateHoldsAreReportedWithoutMovingAnything() = runBlocking {
         val held = SyncAction.HoldForBulkGate(identity("IMG_1.jpg"), listOf("${photosRoot.value}/Camera/IMG_1.jpg"))

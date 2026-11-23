@@ -452,7 +452,7 @@ fun NasDeckScreen(
         message = message.orEmpty(),
         undoText = "撤销",
         duration = if (receiptKind(message) == "quarantined") 6_000L else 3_000L,
-        undoToken = (vm.lastNasQuarantine?.quarantinePath?.hashCode() ?: 0),
+        undoToken = (vm.lastNasQuarantineMoves.firstOrNull()?.quarantinePath?.hashCode() ?: 0),
         onUndo = {
             if (message?.startsWith("已移入回收站") == true) {
                 // r724：手机独有上滑的撤销——DeckScreen 侧取消延迟提交、卡片插回。

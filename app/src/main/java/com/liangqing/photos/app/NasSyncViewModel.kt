@@ -233,7 +233,13 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
      */
     data class LastNasQuarantine(val originPath: String, val quarantinePath: String)
 
-    var lastNasQuarantine by mutableStateOf<LastNasQuarantine?>(null)
+    /**
+     * r760（用户报障「NAS 独有上滑隔离后点撤销，撤销失败」）：从「最近一次单张」改成「最近一次动作的全部去向」。
+     *
+     * 查看器上滑走的是批量路径 `cleanBacklog`，它以前一个路径都不记 —— 撤销拿到的永远是 null，
+     * 直接回一句失败；若之前牌堆里隔离过一张，还会把那张错搬回来。现在两条路都往这里落真实 MOVE。
+     */
+    var lastNasQuarantineMoves by mutableStateOf<List<LastNasQuarantine>>(emptyList())
         private set
 
     /**
@@ -1457,6 +1463,13 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                     throw e
                 }
                 state = SyncUiState.BacklogCleaned(report)
+                // r760（用户报障「上滑隔离后撤销失败」）：把这一轮真实搬走的去向落下来，
+                // 回执上的「撤销」才能反向搬回。以前只有「单份直搬」那条路记，查看器走的批量路一个都没记。
+                if (report.nasMoves.isNotEmpty()) {
+                    lastNasQuarantineMoves = report.nasMoves.map {
+                        LastNasQuarantine(originPath = it.originPath, quarantinePath = it.quarantinePath)
+                    }
+                }
                 // r310（与 r304 applyIgnored 同源）：currentBacklog 首读 proposed?.backlog，
                 // 以前只改 state ⇒ 隔离完清单纹丝不动，必须重扫才更新。
                 // 只在 NAS 侧零失败时摘除；有失败就无法知道哪些真搬走了，宁可留着让用户重扫确认。
@@ -1651,9 +1664,11 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                             preferences.quarantineCount = quarantineCount
                             // r690（用户拍板）：记录撤销窗口——牌堆回执出现「撤销」按钮，
                             // 点击反向 MOVE 回原位。下一次隔离覆盖上一个窗口（只撤最近一次）。
-                            lastNasQuarantine = LastNasQuarantine(
-                                originPath = path,
-                                quarantinePath = destination.value
+                            lastNasQuarantineMoves = listOf(
+                                LastNasQuarantine(
+                                    originPath = path,
+                                    quarantinePath = destination.value
+                                )
                             )
                             // 与批量隔离同源的「累计整理」账本（批量路径在 cleanBacklog 收尾记账）。
                             runCatching {
@@ -1685,31 +1700,49 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
      * @return true = 已放回原位；false = 失败（回执提示去隔离区手动放回）。
      */
     suspend fun undoNasQuarantine(): Boolean = withContext(Dispatchers.IO) {
-        val last = lastNasQuarantine ?: return@withContext false
-        var ok = false
+        val moves = lastNasQuarantineMoves
+        if (moves.isEmpty()) return@withContext false
+        var failures = 0
         try {
             withClient { client ->
-                val outcome = client.move(
-                    com.liangqing.photos.nas.NasPath.of(last.quarantinePath),
-                    com.liangqing.photos.nas.NasPath.of(last.originPath)
-                )
-                if (outcome is com.liangqing.photos.nas.NasOutcome.Success) {
-                    ok = true
-                    scanSnapshots.invalidatePaths(cacheScopeKey(), setOf(last.quarantinePath))
-                    com.liangqing.photos.app.QuarantineListCache.invalidate()
-                    quarantineCount -= 1
-                    preferences.quarantineCount = quarantineCount
-                    runCatching {
-                        com.tabula.v3.data.repository.CleanupStatsStore(getApplication())
-                            .addCleaned(count = -1, bytes = 0L)
+                // 按相反顺序搬回：同一身份的多份副本搬进隔离区时可能同名，逆序还原更贴近磁盘原状。
+                for (move in moves.asReversed()) {
+                    val outcome = client.move(
+                        com.liangqing.photos.nas.NasPath.of(move.quarantinePath),
+                        com.liangqing.photos.nas.NasPath.of(move.originPath)
+                    )
+                    when (outcome) {
+                        is com.liangqing.photos.nas.NasOutcome.Success -> {
+                            scanSnapshots.invalidatePaths(cacheScopeKey(), setOf(move.quarantinePath))
+                            quarantineCount = (quarantineCount - 1).coerceAtLeast(0)
+                            preferences.quarantineCount = quarantineCount
+                            runCatching {
+                                com.tabula.v3.data.repository.CleanupStatsStore(getApplication())
+                                    .addCleaned(count = -1, bytes = 0L)
+                            }
+                        }
+                        is com.liangqing.photos.nas.NasOutcome.Failed -> {
+                            failures++
+                            android.util.Log.i(
+                                "LqQuarantine",
+                                "undo ${move.quarantinePath} -> ${move.originPath} : ${outcome.lastError}"
+                            )
+                        }
                     }
                 }
             }
-        } catch (_: Exception) {
-            ok = false
+            com.liangqing.photos.app.QuarantineListCache.invalidate()
+        } catch (e: Exception) {
+            android.util.Log.i("LqQuarantine", "undo threw: ${e.message ?: e.javaClass.simpleName}")
+            failures++
         }
-        if (ok) lastNasQuarantine = null
-        ok
+        // 全部搬回才算成功；部分失败保留现场（用户可以去隔离区逐张放回）。
+        if (failures == 0) {
+            lastNasQuarantineMoves = emptyList()
+            true
+        } else {
+            false
+        }
     }
 
     /**
