@@ -1,8 +1,8 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r744 快照 · 2026-11-23 · **已出货 572（0.59.4），用户已装 569**）
+## 🚨 换手第一屏（r745 快照 · 2026-11-23 · **已出货 573（0.59.5），用户已装 569**）
 
-- **代码 HEAD = r744（`git log -1` 自取）**。版本 **572 / 0.59.4-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**用户已确认手机上是 569（r741）**，570–572 待装（装 572 即可，含全部）。包=`两清-r744-手机独有切本地管线-0.59.4.apk`（126,502,650 B / md5 `1498e9d25badd50a1d8f9934a71a441b`；dex 红线 PASS，最高 NasDeckScreenKt=191 / CollectionScreenKt=171 / AlbumViewScreenKt=164 / DeckScreenKt=159）。GATE **1350/0/0/8**（209 XML）+ detekt 0 + lint 0 errors（41W）全绿。
+- **代码 HEAD = r745（`git log -1` 自取）**。版本 **573 / 0.59.5-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**用户已确认手机上是 569（r741）**，570–573 待装（装 573 即可，含全部）。包=`两清-r745-查看器接口层合并-0.59.5.apk`（126,502,650 B / md5 `9dd232748b8f1394143d928643166a39`；dex 红线 PASS，最高 NasDeckScreenKt=191 / CollectionScreenKt=171 / AlbumViewScreenKt=164 / DeckScreenKt=159）。GATE **1349/0/0/8**（208 XML）+ detekt 0 + lint 0 errors（41W）全绿。
 - **本日主线（r718~r741）：牌堆/查看器全面统一工程**——核心是把「手机牌堆 / NAS 四清单牌堆 / 图库四清单浏览器 / 搜索页」的大图查看器收敛为**同一个组件 SwipeableViewerOverlay**，并把卡片渲染、手势、回执胶囊、完成页口径全部对齐。以下按主题汇总（详细轮次见下方 r7xx 条目）：
 
   **① 查看器统一（组件层）**
@@ -42,6 +42,28 @@
   - 使用前须知：logo 120→72dp、头部固定只滚卡片、正文两端对齐（r713）。
 - **⚠️ 三条工程铁律（本轮反复踩）**：①**多函数文件的 python 锚点插入必先 grep 全文件确认锚点唯一**——本轮两次把代码插进错误函数（CollapsibleCollectionHeader/SizeMismatch），编译错误行号会指向错误函数，先确认函数边界；②**改共享构件前必 grep `app/src/test` 同族守卫字符串**（NasDeckAlignmentTest / ButtonUnificationTest / LqDocPageConsistencyTest 都钉过源码，本轮守卫红过 2 次）；③**GATE 红时绝不出货**——本轮两次 detekt 红期间打出包，必须 `testDebugUnitTest && detekt && lintDebug` 全绿后才 `lq_ship.py`。
 - **历史轮次**（r702 及以前）见下方按版本分节的条目；本节只保留近 40 轮的摘要。
+
+### 0.18 r745（2026-11-23）—— 查看器**接口层**合并（两条管线 → 一条 items + 一套回调）
+
+- **用户拍板**：本地/远端管线合并成一个。
+- **做法**（按「先合接口、渲染器不动」）：新增 `components/ViewerItem.kt` ——
+  `sealed interface ViewerItem { Local(image: ImageFile); Remote(entry: RemoteViewerEntry) }`
+  + `imageOrNull` / `entryOrNull` / `asViewerItem()`。
+  `SwipeableViewerState` 的 `images` + `remoteItems` 改成**一条 `items: List<ViewerItem>`**。
+  回调从六对收成一套：`onDelete` / `onClassify` / `onShare` / `onKeep` / `isFavorite` / `onToggleFavorite` / `actions`，
+  入参统一 `ViewerItem`。**11 个调用点全部改完**，组件内部仍按条目类型分派两个渲染器。
+- **删掉的东西**：`onDeleteImage` / `onDeleteEntry` / `onClassifyImage` / `onClassifyEntry` /
+  `onShareEntry` / `onKeepImage` / `remoteItems`；`ViewerSwipePolicy.canDelete/canClassify`
+  （「按页类型分叉」正是 r201 与 r735/r736 的病根）。
+- **能力判定简化**：`canDeleteCurrent = onDelete != null`、`canClassifyCurrent = onClassify != null`
+  —— 不再看页类型。
+- **等价性核对（逐页）**：手机图集/搜索/重复列表/回收站（本地）、四清单三页/隔离区/重复组（远端）、
+  手机牌堆（本地，onKeep）、NAS 牌堆（本机+远端混排，一个 onDelete 按 `DeckItem` 类型分派）。
+  `share` 仍要求远端项有 `localUri`；`favorite` 仍只对本机行生效。
+- **护栏**：`ViewerPipelineUnificationTest` 4 条（只查代码行，KDoc 里的历史说明不算违规）。
+  旧的 5 条 `ViewerSwipePolicyTest`「本机页只认本机回调」用例已删（分叉不存在了）。
+- **仍未做**：两个渲染器合并（`SwipeableImagePage` vs `RemoteViewerPage`），
+  要把 HDR 对比/实况播放/视频控制栏搬到统一条目上，**必须设备回归**，单独一轮。
 
 ### 0.17 r744（2026-11-23）—— 手机独有整页切本地管线（收藏 + HDR/实况自动到位）
 

@@ -1,6 +1,9 @@
 package com.liangqing.photos.ui
 
 import android.app.Activity
+import com.tabula.v3.ui.components.asViewerItem
+import com.tabula.v3.ui.components.entryOrNull
+import com.tabula.v3.ui.components.imageOrNull
 import com.tabula.v3.ui.util.LqSizeFormat
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import android.content.IntentSender
@@ -342,10 +345,9 @@ fun NasOnlyCollectionScreen(
         val targetPx = with(androidx.compose.ui.platform.LocalDensity.current) { THUMB_TARGET_DP.dp.toPx() }
         SwipeableViewerOverlay(
             viewerState = SwipeableViewerState(
-                images = emptyList(),
                 initialIndex = viewerItems.indexOfFirst { it.identity.key == item.identity.key }.coerceAtLeast(0),
                 sourceRect = viewingRect,
-                remoteItems = viewerItems.map { entry ->
+                items = viewerItems.map { entry ->
                     val path = entry.paths.firstOrNull()
                     val name = entry.identity.key.substringBeforeLast('@')
                     val url = path?.let { vm.urlFor(it) } ?: ""
@@ -364,7 +366,7 @@ fun NasOnlyCollectionScreen(
                         ),
                         preview = cachedThumbnail(url, targetPx.toInt())
                     )
-                }
+                }.map { it.asViewerItem() }
             ),
             onDismiss = { viewing = null },
             // r304（用户 2026-11-09 拍板）：上滑 = 移入隔离区（可还原），下滑 = 忽略（放行）。
@@ -375,14 +377,18 @@ fun NasOnlyCollectionScreen(
             // r486：上滑**永远接**，闸门交给 vm。以前熔断时传 null ⇒ 手势整段不注册，
             // 用户上滑毫无反应也没有任何解释（「手势没法操作」的观感来源之一）。
             // 摘项只由回执驱动（见页面顶部 LaunchedEffect），失败时照片会回原位。
-            onDeleteEntry = { entry: RemoteViewerEntry ->
-                // r738：乐观摘除——飞出动画放完 pager 立刻换页；失败回执放回。
-                nasPendingRemoval = nasPendingRemoval + entry.key
-                vm.cleanBacklog(setOf(entry.key))
+            onDelete = { viewerItem ->
+                viewerItem.entryOrNull?.let { entry ->
+                    // r738：乐观摘除——飞出动画放完 pager 立刻换页；失败回执放回。
+                    nasPendingRemoval = nasPendingRemoval + entry.key
+                    vm.cleanBacklog(setOf(entry.key))
+                }
             },
-            onClassifyEntry = { entry ->
-                vm.ignoreIdentities(setOf(entry.key))
-                viewerRemovedKeys = viewerRemovedKeys + entry.key
+            onClassify = { viewerItem ->
+                viewerItem.entryOrNull?.let { entry ->
+                    vm.ignoreIdentities(setOf(entry.key))
+                    viewerRemovedKeys = viewerRemovedKeys + entry.key
+                }
             }
         )
     }
@@ -675,7 +681,7 @@ fun PhoneOnlyCollectionScreen(
     if (viewing != null && viewingPairIndex >= 0) {
         SwipeableViewerOverlay(
             viewerState = SwipeableViewerState(
-                images = viewerImages,
+                items = viewerImages.map { it.asViewerItem() },
                 initialIndex = viewingPairIndex,
                 sourceRect = viewingRect
             ),
@@ -686,30 +692,38 @@ fun PhoneOnlyCollectionScreen(
             motionSoundVolume = motionSoundVolume,
             // r188：上滑 = 与批量「移入回收站」同一条软删链路；本页列表立即摘除该项。
             // r744：删完停在下一张（与手机图集一致），删空了才退出查看器。
-            onDeleteImage = { image ->
-                val index = viewerPairs.indexOfFirst { it.first.key == image.key }
-                val phoneItem = viewerPairs.getOrNull(index)?.second
-                if (phoneItem != null) {
-                    onDeleteBatch(listOf(phoneItem))
-                    viewerRemovedKeys = viewerRemovedKeys + phoneItem.identity.key
-                    val remaining = viewerPairs.filterNot { it.first.key == image.key }
-                    viewing = remaining.getOrNull(index)?.second ?: remaining.lastOrNull()?.second
+            onDelete = { viewerItem ->
+                viewerItem.imageOrNull?.let { image ->
+                    val index = viewerPairs.indexOfFirst { it.first.key == image.key }
+                    val phoneItem = viewerPairs.getOrNull(index)?.second
+                    if (phoneItem != null) {
+                        onDeleteBatch(listOf(phoneItem))
+                        viewerRemovedKeys = viewerRemovedKeys + phoneItem.identity.key
+                        val remaining = viewerPairs.filterNot { it.first.key == image.key }
+                        viewing = remaining.getOrNull(index)?.second ?: remaining.lastOrNull()?.second
+                    }
                 }
             },
             // r191：下滑 = 归类到图集（复制链路，带 Toast 反馈）。
-            onClassifyImage = { image ->
-                pendingClassifyImage = image
-                showClassifyPicker = true
+            onClassify = { viewerItem ->
+                viewerItem.imageOrNull?.let { image ->
+                    pendingClassifyImage = image
+                    showClassifyPicker = true
+                }
             },
             // r231：查看器单张分享。
-            onShare = { image -> share(listOf(ShareIntents.targetOf(image))) },
+            onShare = { viewerItem ->
+                viewerItem.imageOrNull?.let { image -> share(listOf(ShareIntents.targetOf(image))) }
+            },
             // r565/r744：收藏心形 —— 与手机图集同一套偏好与状态。
-            isFavorite = { image -> image.id.toString() in favoriteIds },
-            onToggleFavorite = { image ->
-                val id = image.id.toString()
-                val next = if (id in favoriteIds) favoriteIds - id else favoriteIds + id
-                favPrefs.favoriteImageIds = next
-                favoriteIds = next
+            isFavorite = { viewerItem -> viewerItem.imageOrNull?.id?.toString() in favoriteIds },
+            onToggleFavorite = { viewerItem ->
+                viewerItem.imageOrNull?.let { image ->
+                    val id = image.id.toString()
+                    val next = if (id in favoriteIds) favoriteIds - id else favoriteIds + id
+                    favPrefs.favoriteImageIds = next
+                    favoriteIds = next
+                }
             }
         )
     }
@@ -877,12 +891,11 @@ fun SizeMismatchCollectionScreen(
         val targetPx = with(androidx.compose.ui.platform.LocalDensity.current) { THUMB_TARGET_DP.dp.toPx() }
         SwipeableViewerOverlay(
             viewerState = SwipeableViewerState(
-                images = emptyList(),
                 initialIndex = viewerItems.indexOfFirst {
                     it.nasIdentity.key == item.nasIdentity.key && it.phoneIdentity.key == item.phoneIdentity.key
                 }.coerceAtLeast(0),
                 sourceRect = viewingRect,
-                remoteItems = viewerItems.map { entry ->
+                items = viewerItems.map { entry ->
                     val path = entry.nasPaths.firstOrNull()
                     val url = path?.let { vm.urlFor(it) } ?: ""
                     RemoteViewerEntry(
@@ -900,21 +913,25 @@ fun SizeMismatchCollectionScreen(
                         ),
                         preview = cachedThumbnail(url, targetPx.toInt())
                     )
-                }
+                }.map { it.asViewerItem() }
             ),
             onDismiss = { viewing = null },
             // r304（用户拍板）：上滑把 NAS 上的旧版本移入隔离区（手机那份不动），下滑忽略整组。
             // 键是「nasKey|phoneKey」复合键：摘除和身份比对必须两边一致，否则会留下半组。
             swipeHints = ViewerSwipeHints.NasQuarantine,
             // r486：同 NAS 独有页 —— 上滑永远接，闸门交给 vm 并回一句话；摘项只由回执驱动。
-            onDeleteEntry = { entry: RemoteViewerEntry ->
-                // r741：乐观摘除——飞出后立刻换页；失败回执放回。
-                smPendingRemoval = smPendingRemoval + entry.key
-                vm.cleanBacklog(setOf(entry.key.substringBefore('|')))
+            onDelete = { viewerItem ->
+                viewerItem.entryOrNull?.let { entry ->
+                    // r741：乐观摘除——飞出后立刻换页；失败回执放回。
+                    smPendingRemoval = smPendingRemoval + entry.key
+                    vm.cleanBacklog(setOf(entry.key.substringBefore('|')))
+                }
             },
-            onClassifyEntry = { entry ->
-                vm.ignoreIdentities(setOf(entry.key.substringBefore('|')))
-                viewerRemovedKeys = viewerRemovedKeys + entry.key
+            onClassify = { viewerItem ->
+                viewerItem.entryOrNull?.let { entry ->
+                    vm.ignoreIdentities(setOf(entry.key.substringBefore('|')))
+                    viewerRemovedKeys = viewerRemovedKeys + entry.key
+                }
             }
         )
     }

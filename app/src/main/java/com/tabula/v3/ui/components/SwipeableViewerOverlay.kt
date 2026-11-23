@@ -107,21 +107,21 @@ import kotlinx.coroutines.launch
 import com.tabula.v3.ui.theme.LqColor
 
 /**
- * 可滑动查看器覆盖层状态
+ * 可滑动查看器覆盖层状态（r745：单一条目列表）。
  *
- * 本地与 NAS 远端二选一：传 images 走本地（全手势 + HDR/实况），
- * 传 remoteItems 走远端（翻页 + 信息面板，视频用带鉴权的播放面）。
+ * 以前是 `images` / `remoteItems` 二选一，每个动作还要成对给两套回调；现在只有一条
+ * [items]，条目自己说明数据来源（见 [ViewerItem]）：
+ * - 本机项（[ViewerItem.Local]）走本地渲染器：HDR / 实况 / 视频 / 收藏。
+ * - 远端项（[ViewerItem.Remote]）走远端渲染器：URL + 鉴权，`localUri` 有值时本地解码。
  *
- * @param images 本地图片列表
- * @param initialIndex 初始显示的图片索引
+ * @param items 条目列表（本机与远端可混排，按各自类型分派渲染器）
+ * @param initialIndex 初始显示的条目索引
  * @param sourceRect 源卡片位置信息（用于容器变换动画）
- * @param remoteItems NAS 远端条目（查看器统一的第二步：隔离区/四清单从 MediaViewerOverlay 迁过来）
  */
 data class SwipeableViewerState(
-    val images: List<ImageFile>,
+    val items: List<ViewerItem>,
     val initialIndex: Int,
-    val sourceRect: SourceRect = SourceRect(),
-    val remoteItems: List<RemoteViewerEntry> = emptyList()
+    val sourceRect: SourceRect = SourceRect()
 )
 
 /**
@@ -171,43 +171,34 @@ fun SwipeableViewerOverlay(
     playMotionSound: Boolean = true,
     motionSoundVolume: Int = 100,
     /**
-     * 底部动作槽（回收站的还原 / 彻底删除）。传了就渲染在当前页下方；
-     * 只对本地图片页给值 —— 远端条目没有 ImageFile。
+     * 底部动作槽（回收站的还原 / 彻底删除）。传了就渲染在当前页下方。
+     * r745：入参统一成 [ViewerItem] —— 本机页取 `imageOrNull`，远端页取 `entryOrNull`。
      */
-    actions: (@Composable (ImageFile) -> Unit)? = null,
+    actions: (@Composable (ViewerItem) -> Unit)? = null,
     /**
-     * 牌堆同款处置手势（r179，opt-in）：**未缩放**时上滑 = 删除当前照片、下滑 = 归类整理。
+     * 牌堆同款处置手势（r179，opt-in）：**未缩放**时上滑 = 删除当前条目、下滑 = 归类整理。
      * 传了才启用 —— 回收站等自带动作槽的查看器不传，行为不变。
-     * 删除的真正执行（softDeleteToRecycleBin + 列表更新）在调用方；这里只报当前 ImageFile。
+     * 删除的真正执行（softDeleteToRecycleBin + 列表更新）在调用方；这里只报当前条目。
+     *
+     * r745：本机 / 远端**共用这一套**。以前是 onDeleteImage / onDeleteEntry 两套，
+     * 换数据源漏接一条就整条手势失效（r735/r736 实锤）。
      */
-    onDeleteImage: ((ImageFile) -> Unit)? = null,
+    onDelete: ((ViewerItem) -> Unit)? = null,
     /** 下滑归类：调用方弹 AlbumSelectionSheet 之类的选图集 UI。 */
-    onClassifyImage: ((ImageFile) -> Unit)? = null,
+    onClassify: ((ViewerItem) -> Unit)? = null,
     /**
-     * r231：系统分享。传了就在当前页底部动作区上方多一枚「分享」，只报本地 ImageFile，
-     * 远端条目（NAS）不给 —— 那要先落到本地缓存，没打算在这轮顺手糊过去。
+     * r231：系统分享。传了就在当前页底部动作区上方多一枚「分享」。
+     * 远端条目只有带 `localUri`（本地副本）时才出现按钮，不会「点了没反应」。
      */
-    onShare: ((ImageFile) -> Unit)? = null,
+    onShare: ((ViewerItem) -> Unit)? = null,
     /**
-     * r231：「手机独有」这类条目走的是查看器的远端管线（只带 localUri），没有 ImageFile，
-     * 所以分享也照 onDeleteImage / onDeleteEntry 那条成对约定补一枚。
-     * localUri 为 null（真 NAS 项）时不显示按钮，不会出现"点了没反应"。
-     */
-    onShareEntry: ((RemoteViewerEntry) -> Unit)? = null,
-    /**
-     * r188：远端条目页（images 之外的 remoteItems）的同款手势。手机独有清单的条目
-     * 走远端管线没有 ImageFile，删除/归类以 RemoteViewerEntry 报给调用方再各自落地。
-     */
-    onDeleteEntry: ((RemoteViewerEntry) -> Unit)? = null,
-    onClassifyEntry: ((RemoteViewerEntry) -> Unit)? = null,
-    /**
-     * r565（收藏夹第一刀）：收藏切换（opt-in，与 onShare 同一模式）。传了就在底部动作行
-     * 多一枚心形胶囊（与分享/信息胶囊同排，加宽不加高——见 ViewerActionPill 的注释）；
+     * r565（收藏夹第一刀）：收藏切换（opt-in）。传了就在底部动作行多一枚心形胶囊
+     * （与分享/信息胶囊同排，加宽不加高——见 ViewerActionPill 的注释）；
      * 收藏状态由调用方持有（AppPreferences.favoriteImageIds），组件只读回调不存状态。
-     * 只对本地页给值——远端条目没有 ImageFile，收藏键也不该跨设备猜。
+     * 只对本机行生效——收藏键是 MediaStore _ID，远端项不猜。
      */
-    isFavorite: ((ImageFile) -> Boolean)? = null,
-    onToggleFavorite: ((ImageFile) -> Unit)? = null,
+    isFavorite: ((ViewerItem) -> Boolean)? = null,
+    onToggleFavorite: ((ViewerItem) -> Unit)? = null,
     /**
      * r304：上下滑提示条的文案 / 配色 / 图标。默认沿用本机页老观感（移入回收站 / 归类到图集）；
      * 远端三页传 [ViewerSwipeHints.NasQuarantine] 或 [ViewerSwipeHints.Quarantine]。
@@ -216,9 +207,9 @@ fun SwipeableViewerOverlay(
     /** r733（用户拍板「手机牌堆换共用查看器」）：翻页回调——每次 pager 换页时以新页索引回调，
      *  牌堆用它同步 currentIndex 并记 seen（ViewerOverlay 的 onPageChange 语义）。 */
     onPageChange: ((Int) -> Unit)? = null,
-    /** r733：下滑保留回调——传了则远端/本页的下滑手势走「保留并前进」而不是归类
+    /** r733：下滑保留回调——传了则下滑手势走「保留并前进」而不是归类
      *  （手机牌堆的下滑=保留；未传保持原归类语义，图库不受影响）。 */
-    onKeepImage: ((ImageFile) -> Unit)? = null
+    onKeep: ((ViewerItem) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -227,11 +218,10 @@ fun SwipeableViewerOverlay(
     // r675：底部操作行（回收站「恢复 / 删除」）的实测高度；视频控制栏按它上移让位。
     var bottomActionsHeight by remember { mutableStateOf(0.dp) }
 
-    val images = viewerState.images
-    val remoteItems = viewerState.remoteItems
+    val items = viewerState.items
     val initialIndex = viewerState.initialIndex
     // 统一序列：本地在前、远端在后（调用方一次只传一种，这里只为取页写法统一）。
-    val totalCount = images.size + remoteItems.size
+    val totalCount = items.size
 
     // r304：远端页在查看器里把最后一项隔离 / 忽略 / 删除 / 还原掉之后，列表会变空。
     // 空列表继续渲染只剩一副黑壳，而旧写法 `initialIndex.coerceIn(0, total - 1)` 在
@@ -243,10 +233,6 @@ fun SwipeableViewerOverlay(
         LaunchedEffect(Unit) { latestDismiss() }
         return
     }
-    fun isRemotePage(pageIndex: Int) = pageIndex >= images.size
-    fun remoteItemAt(pageIndex: Int): RemoteViewerEntry? =
-        remoteItems.getOrNull(pageIndex - images.size)
-
     // 容器尺寸
     var containerWidthPx by remember { mutableFloatStateOf(0f) }
     var containerHeightPx by remember { mutableFloatStateOf(0f) }
@@ -310,18 +296,14 @@ fun SwipeableViewerOverlay(
     /** 一轮飞出动画没结束前不接第二轮手势，也不让 Pager 横滑插进来。 */
     var isDisposing by remember { mutableStateOf(false) }
 
-    val currentImage = images.getOrNull(currentIndex)
-    val currentRemote = remoteItemAt(currentIndex)
-    val currentKey = currentImage?.key ?: currentRemote?.key
-    val isRemotePage = currentImage == null && currentRemote != null
-    // r202：提示条与手势按「当前页」判能力，不再只看本机回调 ——
-    // 手机独有清单走 remoteItems + onDeleteEntry/onClassifyEntry，之前一条提示都画不出来。
-    val canDeleteCurrent = ViewerSwipePolicy.canDelete(
-        isRemotePage, onDeleteImage != null, onDeleteEntry != null
-    )
-    val canClassifyCurrent = ViewerSwipePolicy.canClassify(
-        isRemotePage, onClassifyImage != null, onClassifyEntry != null
-    )
+    val currentItem = items.getOrNull(currentIndex)
+    val currentImage = currentItem?.imageOrNull
+    val currentRemote = currentItem?.entryOrNull
+    val currentKey = currentItem?.key
+    // r745：能力只看「这套回调传了没有」——不再按本机/远端分两条管线判。
+    // r202（提示条漏远端回调）与 r735/r736（换数据源漏接手势）都是这个分叉造成的。
+    val canDeleteCurrent = onDelete != null
+    val canClassifyCurrent = onClassify != null
 
     // 换页（含动作回调改了列表）时把飞出变换归位，避免下一页继承上一页的透明/偏移。
     LaunchedEffect(currentKey) {
@@ -544,8 +526,8 @@ fun SwipeableViewerOverlay(
                 }
             }
             .pointerInput(
-                swipeGestureEnabled, pagerState.currentPage, currentImage?.key,
-                onDeleteImage, onClassifyImage, onDeleteEntry, onClassifyEntry
+                swipeGestureEnabled, pagerState.currentPage, currentKey,
+                onDelete, onClassify, onKeep
             ) {
                 // 垂直处置手势只在「未缩放 + 入场完成 + 当前页确实有动作」时启用。
                 // 用 **Initial pass** 手写而不是 detectVerticalDragGestures（Main pass）：
@@ -638,23 +620,19 @@ fun SwipeableViewerOverlay(
                             launch { flingAlpha.animateTo(0f, tween(durationMillis = 180)) }
                         }
                         val page = pagerState.currentPage
-                        val image = images.getOrNull(page)
-                        val entry = remoteItemAt(page)
-                        when {
-                            image != null -> {
-                                if (isDelete) onDeleteImage?.invoke(image)
-                                else if (onKeepImage != null) {
-                                    onKeepImage?.invoke(image)
-                                    // r736：下滑=保留并前进（手机牌堆语义）——保留页飞出后
-                                    // pager 滑到下一张；最后一张保留则停在该页（点背景退出）。
-                                    if (page + 1 < totalCount) {
-                                        scope.launch { pagerState.animateScrollToPage(page + 1) }
-                                    }
+                        val item = items.getOrNull(page)
+                        if (item != null) {
+                            if (isDelete) {
+                                onDelete?.invoke(item)
+                            } else if (onKeep != null) {
+                                onKeep?.invoke(item)
+                                // r736：下滑=保留并前进（手机牌堆语义）——保留页飞出后
+                                // pager 滑到下一张；最后一张保留则停在该页（点背景退出）。
+                                if (page + 1 < totalCount) {
+                                    scope.launch { pagerState.animateScrollToPage(page + 1) }
                                 }
-                                else onClassifyImage?.invoke(image)
-                            }
-                            entry != null -> {
-                                if (isDelete) onDeleteEntry?.invoke(entry) else onClassifyEntry?.invoke(entry)
+                            } else {
+                                onClassify?.invoke(item)
                             }
                         }
                         // 归类弹窗是模态遮罩、删除会换页：把变换归位，别让下一页继承透明。
@@ -678,8 +656,7 @@ fun SwipeableViewerOverlay(
         // 视频页跳出照片比例框：整屏黑底，且**不套 graphicsLayer/clip** —— SurfaceView 在带变换的
         // 图层里会黑屏（牌堆点开大图 ViewerOverlay 早已定案），而且照片比例框会把播放面压成
         // 「小一圈 + 圆角黑框 + 控制栏贴着框底」，与牌堆那边不一致（r195 用户拍板方案 A）。
-        val pagerOnVideo = images.getOrNull(pagerState.currentPage)?.isVideo == true ||
-            remoteItemAt(pagerState.currentPage)?.isViewerVideo() == true
+        val pagerOnVideo = items.getOrNull(pagerState.currentPage)?.isVideo == true
         // r463 / iOS 27 ⑦ clear 变体：照片层录进 layer 供浮层 clear 玻璃采样。
         // 视频页 SurfaceView 不能进录制层 ⇒ 视频分支不 record，浮层回退原渐变。
         val viewerLayer = rememberGraphicsLayer()
@@ -708,15 +685,16 @@ fun SwipeableViewerOverlay(
                     .clip(RoundedCornerShape(displayCornerRadius.dp))
             },
             userScrollEnabled = !isMultiTouchActive && currentPageZoom <= 1.05f && !isDisposing,
-            key = { images.getOrNull(it)?.id ?: it },
+            key = { items.getOrNull(it)?.key ?: it },
             // 添加 flingBehavior 确保滑动后对齐到页面，防止卡在两图之间
             flingBehavior = PagerDefaults.flingBehavior(
                 state = pagerState,
                 snapPositionalThreshold = 0.35f  // 滑动超过35%就切换到下一页
             )
         ) { pageIndex ->
-            val pageImage = images.getOrNull(pageIndex)
-            val pageRemote = remoteItemAt(pageIndex)
+            val pageItem = items.getOrNull(pageIndex)
+            val pageImage = pageItem?.imageOrNull
+            val pageRemote = pageItem?.entryOrNull
             if (pageImage != null) {
                 SwipeableImagePage(
                     image = pageImage,
@@ -825,7 +803,7 @@ fun SwipeableViewerOverlay(
 
         // 信息面板：默认收起，底部一枚胶囊；点开是半屏抽屉。
         // 视频的胶囊放在控制栏里（见 SwipeableImagePage / RemoteViewerPage 的 trailing），这里不重复渲染。
-        val showInfoPill = currentImage?.isVideo != true && currentRemote?.isViewerVideo() != true
+        val showInfoPill = currentItem?.isVideo != true
 
         // 处置手势的视觉提示：上滑时顶部淡入删除，下滑时底部淡入归类（r179）。
         // r202：按「当前页」判能力（本机页 / remoteItems 远端页各自认自己的回调），
@@ -892,14 +870,18 @@ fun SwipeableViewerOverlay(
         // r231：当前页能不能分享（本地张 / 带 localUri 的本机条目；真 NAS 项没有）。
         // 视频页不给：底部这一栏与播放控制栏抢同一条位置（信息胶囊在视频页也正是为此隐藏的），
         // 视频要分享走多选批量条那一条入口。
-        val pageIsVideo = currentImage?.isVideo == true || currentRemote?.isViewerVideo() == true
-        val shareLocal = currentImage?.takeIf { onShare != null && !pageIsVideo }
-        val shareRemote = currentRemote?.takeIf { onShareEntry != null && it.localUri != null && !pageIsVideo }
-        val canShare = shareLocal != null || shareRemote != null
+        val pageIsVideo = currentItem?.isVideo == true
+        // 远端条目只有拿到本地副本（localUri）才谈得上分享 —— URL 项要先下载，不在这轮糊。
+        val shareTarget = currentItem?.takeIf { item ->
+            onShare != null && !pageIsVideo &&
+                (item.imageOrNull != null || item.entryOrNull?.localUri != null)
+        }
+        val canShare = shareTarget != null
         // r565：当前页能不能收藏（与分享同一门槛：本地张、非视频页）。
-        val favLocal = currentImage?.takeIf { onToggleFavorite != null && !pageIsVideo }
+        // 收藏键是 MediaStore _ID，只有本机行有；远端项不猜。
+        val favTarget = currentItem?.takeIf { onToggleFavorite != null && !pageIsVideo && it.imageOrNull != null }
         // r565：底部动作行要不要渲染（拆命名 val——ComplexCondition 阈值 6，凑到 7 会红）。
-        val showBottomRow = actions != null || showInfoPill || canShare || favLocal != null
+        val showBottomRow = actions != null || showInfoPill || canShare || favTarget != null
         if (!isExiting && readyForDismiss && showBottomRow) {
             Column(
                 modifier = Modifier
@@ -912,15 +894,15 @@ fun SwipeableViewerOverlay(
                     },
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                if (actions != null && currentImage != null) {
-                    actions(currentImage)
-                    if (showInfoPill || canShare || favLocal != null) Spacer(Modifier.height(12.dp))
+                if (actions != null && currentItem != null) {
+                    actions(currentItem)
+                    if (showInfoPill || canShare || favTarget != null) Spacer(Modifier.height(12.dp))
                 }
                 // r236：分享与信息胶囊同一行、同一套外壳。
                 // r231 那版用的是动作槽那种 28dp 大按钮，叠在动作槽之上，底部变成三层
                 // （分享 / 还原·彻底删除 / 信息胶囊）；而画面框只有容器高度的 90%，
                 // 多出来的一行直接压住照片下缘 —— 用户报的「底部菜单栏排版有问题」就是这个。
-                if (showInfoPill || canShare || favLocal != null) {
+                if (showInfoPill || canShare || favTarget != null) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -939,15 +921,15 @@ fun SwipeableViewerOverlay(
                                 modifier = Modifier.weight(1f, fill = false)
                             )
                         }
-                        if (favLocal != null) {
+                        if (favTarget != null) {
                             // r565：心形=收藏切换。实心=已收藏、描边=未收藏，一眼可读；
                             // 无障碍名随状态切换，TalkBack 不会念成恒「收藏」。
-                            val fav = isFavorite?.invoke(favLocal) == true
+                            val fav = isFavorite?.invoke(favTarget) == true
                             ViewerActionPill(
                                 icon = if (fav) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
                                 backdropLayer = if (pagerOnVideo) null else viewerLayer,
                                 contentDescription = if (fav) "取消收藏" else "收藏",
-                                onClick = { onToggleFavorite?.invoke(favLocal) }
+                                onClick = { onToggleFavorite?.invoke(favTarget) }
                             )
                         }
                         if (canShare) {
@@ -955,10 +937,7 @@ fun SwipeableViewerOverlay(
                                 icon = Icons.Outlined.Share,
                                 backdropLayer = if (pagerOnVideo) null else viewerLayer,
                                 contentDescription = "分享",
-                                onClick = {
-                                    shareLocal?.let { onShare?.invoke(it) }
-                                        ?: shareRemote?.let { onShareEntry?.invoke(it) }
-                                }
+                                onClick = { shareTarget?.let { onShare?.invoke(it) } }
                             )
                         }
                     }

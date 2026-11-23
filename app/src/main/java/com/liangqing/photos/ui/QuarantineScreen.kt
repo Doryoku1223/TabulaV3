@@ -1,6 +1,8 @@
 package com.liangqing.photos.ui
 
 import android.app.Activity
+import com.tabula.v3.ui.components.entryOrNull
+import com.tabula.v3.ui.components.asViewerItem
 import com.tabula.v3.ui.util.LqSizeFormat
 import android.app.Application
 import android.graphics.Bitmap
@@ -305,10 +307,9 @@ fun QuarantineScreen(
         val initialIndex = items.indexOfFirst { it.path.value == item.path.value }.coerceAtLeast(0)
         SwipeableViewerOverlay(
             viewerState = SwipeableViewerState(
-                images = emptyList(),
                 initialIndex = initialIndex,
                 sourceRect = viewingRect,
-                remoteItems = items.map { entry ->
+                items = items.map { entry ->
                     RemoteViewerEntry(
                         key = entry.path.value,
                         displayName = entry.displayName,
@@ -322,7 +323,7 @@ fun QuarantineScreen(
                             path = entry.path.value
                         ),
                         preview = frames[entry.path.value]
-                    )
+                    ).asViewerItem()
                 }
             ),
             onDismiss = { viewing = null },
@@ -330,19 +331,23 @@ fun QuarantineScreen(
             // 上滑只标记待删，与批量入口共用同一条提交链；仍从查看器序列摘除，
             // 免得画面停在已标记的那一张上（宫格仍显示 + 红角标）。
             swipeHints = ViewerSwipeHints.Quarantine,
-            onDeleteEntry = { entry ->
-                byId[entry.key]?.let { target ->
-                    if (!vm.working) {
-                        vm.stageDelete(listOf(target))
-                        viewerRemovedKeys = viewerRemovedKeys + entry.key
+            onDelete = { viewerItem ->
+                viewerItem.entryOrNull?.let { entry ->
+                    byId[entry.key]?.let { target ->
+                        if (!vm.working) {
+                            vm.stageDelete(listOf(target))
+                            viewerRemovedKeys = viewerRemovedKeys + entry.key
+                        }
                     }
                 }
             },
-            onClassifyEntry = { entry ->
-                byId[entry.key]?.let { target ->
-                    if (!vm.working) {
-                        vm.restoreMany(listOf(target))
-                        viewerRemovedKeys = viewerRemovedKeys + entry.key
+            onClassify = { viewerItem ->
+                viewerItem.entryOrNull?.let { entry ->
+                    byId[entry.key]?.let { target ->
+                        if (!vm.working) {
+                            vm.restoreMany(listOf(target))
+                            viewerRemovedKeys = viewerRemovedKeys + entry.key
+                        }
                     }
                 }
             }

@@ -1,6 +1,8 @@
 package com.tabula.v3.ui.screens
 
 import android.graphics.Bitmap
+import com.tabula.v3.ui.components.imageOrNull
+import com.tabula.v3.ui.components.asViewerItem
 import com.tabula.v3.ui.util.LqSizeFormat
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -471,7 +473,7 @@ fun AlbumViewScreen(
                 onImageClick = { image, sourceRect, sortedList ->
                     val index = sortedList.indexOf(image).coerceAtLeast(0)
                     viewerState = SwipeableViewerState(
-                        images = sortedList,
+                        items = sortedList.map { it.asViewerItem() },
                         initialIndex = index,
                         sourceRect = sourceRect
                     )
@@ -520,35 +522,43 @@ fun AlbumViewScreen(
                 playMotionSound = playMotionSound,
                 motionSoundVolume = motionSoundVolume,
                 // r231：查看器单张分享（本地张）。
-                onShare = { image -> shareViewer(listOf(ShareIntents.targetOf(image))) },
+                onShare = { item ->
+                    item.imageOrNull?.let { image -> shareViewer(listOf(ShareIntents.targetOf(image))) }
+                },
                 // r565：收藏切换——写偏好+更新状态两步，心形随 favoriteIds 重组。
-                isFavorite = { image -> image.id.toString() in favoriteIds },
-                onToggleFavorite = { image ->
-                    val id = image.id.toString()
-                    val next = if (id in favoriteIds) favoriteIds - id else favoriteIds + id
-                    favPrefs.favoriteImageIds = next
-                    favoriteIds = next
-                    // r577：收藏相册内取消收藏 → 宫格即时摘除（与相册删除照片同一反馈节奏）；
-                    // 摘空了就关查看器（列表空态接管）。
-                    if (currentAlbum?.id == FAVORITES_ALBUM_ID) {
-                        val remaining = albumImages.filterNot { it.id == image.id }
-                        albumImages = remaining
-                        if (remaining.isEmpty()) viewerState = null
+                isFavorite = { item -> item.imageOrNull?.id?.toString() in favoriteIds },
+                onToggleFavorite = { item ->
+                    item.imageOrNull?.let { image ->
+                        val id = image.id.toString()
+                        val next = if (id in favoriteIds) favoriteIds - id else favoriteIds + id
+                        favPrefs.favoriteImageIds = next
+                        favoriteIds = next
+                        // r577：收藏相册内取消收藏 → 宫格即时摘除（与相册删除照片同一反馈节奏）；
+                        // 摘空了就关查看器（列表空态接管）。
+                        if (currentAlbum?.id == FAVORITES_ALBUM_ID) {
+                            val remaining = albumImages.filterNot { it.id == image.id }
+                            albumImages = remaining
+                            if (remaining.isEmpty()) viewerState = null
+                        }
                     }
                 },
                 // r179 牌堆同款手势：上滑软删（与多选删除同一链路），下滑归类（复用复制到图集）。
-                onDeleteImage = { image ->
-                    // r309：除了下面的 viewerState，也要同步摘掉宫格 albumImages，
-                    // 否则「大图里删了、退出查看器宫格还在」。
-                    if (onDeleteImages != null) handleDeleteImages(listOf(image.key))
-                    // 从查看器列表摘掉这张；删空了就关查看器
-                    val remaining = state.images.filterNot { it.key == image.key }
-                    viewerState = if (remaining.isEmpty()) null
-                    else state.copy(images = remaining)
+                onDelete = { item ->
+                    item.imageOrNull?.let { image ->
+                        // r309：除了下面的 viewerState，也要同步摘掉宫格 albumImages，
+                        // 否则「大图里删了、退出查看器宫格还在」。
+                        if (onDeleteImages != null) handleDeleteImages(listOf(image.key))
+                        // 从查看器列表摘掉这张；删空了就关查看器
+                        val remaining = state.items.filterNot { it.key == image.key }
+                        viewerState = if (remaining.isEmpty()) null
+                        else state.copy(items = remaining)
+                    }
                 },
-                onClassifyImage = { image ->
-                    pendingClassifyImage = image
-                    showClassifyPicker = true
+                onClassify = { item ->
+                    item.imageOrNull?.let { image ->
+                        pendingClassifyImage = image
+                        showClassifyPicker = true
+                    }
                 }
             )
         }

@@ -1,6 +1,7 @@
 package com.tabula.v3.ui.screens
 
 import androidx.compose.foundation.background
+import com.tabula.v3.ui.components.asViewerItem
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -379,7 +380,7 @@ fun PhotoSearchScreen(
             //（与图库/NAS/牌堆同一组件，手势/缩放/页码条全同款）。
             SwipeableViewerOverlay(
                 viewerState = com.tabula.v3.ui.components.SwipeableViewerState(
-                    images = state.batch,
+                    items = state.batch.map { it.asViewerItem() },
                     initialIndex = state.index,
                     sourceRect = state.sourceRect
                 ),

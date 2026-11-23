@@ -1,6 +1,8 @@
 package com.tabula.v3.ui.screens
 
 import androidx.activity.compose.BackHandler
+import com.tabula.v3.ui.components.imageOrNull
+import com.tabula.v3.ui.components.asViewerItem
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -555,7 +557,7 @@ fun RecycleBinScreen(
         viewerIndex?.let { index ->
             com.tabula.v3.ui.components.SwipeableViewerOverlay(
                 viewerState = com.tabula.v3.ui.components.SwipeableViewerState(
-                    images = sortedImages,
+                    items = sortedImages.map { it.asViewerItem() },
                     initialIndex = index.coerceIn(0, (sortedImages.size - 1).coerceAtLeast(0)),
                     sourceRect = viewerRect
                 ),
@@ -564,15 +566,21 @@ fun RecycleBinScreen(
                 showMotionPhoto = showMotionBadges,
                 playMotionSound = playMotionSound,
                 motionSoundVolume = motionSoundVolume,
-                onShare = { image -> share(listOf(com.tabula.v3.ui.components.ShareIntents.targetOf(image))) },
-                actions = { image ->
-                    RecycleViewerActions(
-                        onRestore = {
-                            onRestore(image)
-                            if (sortedImages.size <= 1) viewerIndex = null
-                        },
-                        onDelete = { imageToDelete = image }
-                    )
+                onShare = { item ->
+                    item.imageOrNull?.let { image ->
+                        share(listOf(com.tabula.v3.ui.components.ShareIntents.targetOf(image)))
+                    }
+                },
+                actions = { item ->
+                    item.imageOrNull?.let { image ->
+                        RecycleViewerActions(
+                            onRestore = {
+                                onRestore(image)
+                                if (sortedImages.size <= 1) viewerIndex = null
+                            },
+                            onDelete = { imageToDelete = image }
+                        )
+                    }
                 }
             )
         }

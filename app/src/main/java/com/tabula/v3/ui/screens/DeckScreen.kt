@@ -1,6 +1,8 @@
 package com.tabula.v3.ui.screens
 
 import com.tabula.v3.ui.theme.LqColor
+import com.tabula.v3.ui.components.imageOrNull
+import com.tabula.v3.ui.components.asViewerItem
 import androidx.compose.material.icons.outlined.CloudQueue
 import androidx.compose.material.icons.outlined.Smartphone
 import android.widget.Toast
@@ -1719,7 +1721,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
             // 牌堆延迟提交删除链保持：onDeleteImage = 上滑删除 → removeFromViewer。
             SwipeableViewerOverlay(
                 viewerState = SwipeableViewerState(
-                    images = state.batch,
+                    items = state.batch.map { it.asViewerItem() },
                     initialIndex = state.index,
                     sourceRect = state.sourceRect
                 ),
@@ -1739,27 +1741,35 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                 // 删除+立即退出查看器；r733 换组件后丢了退出——viewerState.batch 是静态
                 // 快照，留在查看器里被删的照片永远不消失、批空后的完成页也被查看器盖住。
                 // 删除后立即退出回牌堆（ViewerOverlay 语义对齐）。
-                onDeleteImage = { image ->
-                    removeFromViewer(image)
-                    local.viewerState = null
+                onDelete = { item ->
+                    item.imageOrNull?.let { image ->
+                        removeFromViewer(image)
+                        local.viewerState = null
+                    }
                 },
                 // 下滑保留：记 seen 并前进（保留的卡片留在牌堆批次里，退出大图后停在当前张）。
-                onKeepImage = { image ->
-                    image.key.let(p.onKeep)
-                    if (local.currentIndex < local.currentBatch.lastIndex) {
-                        local.currentIndex++
+                onKeep = { item ->
+                    item.imageOrNull?.let { image ->
+                        image.key.let(p.onKeep)
+                        if (local.currentIndex < local.currentBatch.lastIndex) {
+                            local.currentIndex++
+                        }
+                        local.viewerState = null
                     }
-                    local.viewerState = null
                 },
-                onShare = { image ->
-                    shareViewer(listOf(com.tabula.v3.ui.components.ShareIntents.targetOf(image)))
+                onShare = { item ->
+                    item.imageOrNull?.let { image ->
+                        shareViewer(listOf(com.tabula.v3.ui.components.ShareIntents.targetOf(image)))
+                    }
                 },
-                isFavorite = { image -> image.id.toString() in favoriteIds },
-                onToggleFavorite = { image ->
-                    val id = image.id.toString()
-                    val next = if (id in favoriteIds) favoriteIds - id else favoriteIds + id
-                    appPreferences.favoriteImageIds = next
-                    favoriteIds = next
+                isFavorite = { item -> item.imageOrNull?.id?.toString() in favoriteIds },
+                onToggleFavorite = { item ->
+                    item.imageOrNull?.let { image ->
+                        val id = image.id.toString()
+                        val next = if (id in favoriteIds) favoriteIds - id else favoriteIds + id
+                        appPreferences.favoriteImageIds = next
+                        favoriteIds = next
+                    }
                 }
             )
         }

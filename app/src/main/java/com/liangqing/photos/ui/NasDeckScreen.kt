@@ -1,6 +1,7 @@
 package com.liangqing.photos.ui
 
 import androidx.activity.compose.BackHandler
+import com.tabula.v3.ui.components.asViewerItem
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.background
@@ -534,10 +535,11 @@ fun NasDeckScreen(
         }
         SwipeableViewerOverlay(
             viewerState = SwipeableViewerState(
-                images = localViewerImages,
+                // r745：本机张在前、NAS 项在后（与索引映射一致），统一成一条列表。
+                items = localViewerImages.map { it.asViewerItem() } +
+                    nasViewerEntries.map { it.asViewerItem() },
                 initialIndex = safeIndex,
-                sourceRect = rect,
-                remoteItems = nasViewerEntries
+                sourceRect = rect
             ),
             onPageChange = { newIndex ->
                 // r735：查看器翻页与牌堆索引同步（保留记 seen 由 onIndexChange →
@@ -547,25 +549,14 @@ fun NasDeckScreen(
                 }
             },
             onDismiss = { viewing = null },
-            // r736（用户实锤「手机独有牌堆上滑下滑手势没有了」）：r735 把手机独有翻成本机页
-            // 后，本机页的手势闸门看 **onDeleteImage/onKeepImage**（ViewerSwipePolicy 按页类型
-            // 分本机/远端两条管线）——本页原来只传 onDeleteEntry（远端用），本机页手势整段关闭。
-            // 补传：上滑=移入回收站（走 onRemoveLocal 延迟提交链）、下滑=保留并前进。
-            onDeleteImage = { image ->
-                val target = items.firstOrNull { it.key == image.key }
-                if (target != null && !busy) {
-                    if (target is DeckItem.Local) {
-                        onRemoveLocal(target.image)
-                        viewing = null
-                    }
-                }
-            },
-            onKeepImage = { image ->
+            // r745：本机 / NAS 一张列表、一个回调 —— r735/r736 那种「换数据源漏接一条管线
+            // 导致手势整段失效」的坑从根上消失（下面按 DeckItem 类型分派落地动作）。
+            onKeep = {
                 // 保留= pager 由组件内滑到下一张；seen 记账由 onPageChange→onIndexChange 链处理。
             },
             swipeHints = ViewerSwipeHints.NasQuarantine,
-            onDeleteEntry = { entry ->
-                val target = items.firstOrNull { it.key == entry.key }
+            onDelete = { viewerItem ->
+                val target = items.firstOrNull { it.key == viewerItem.key }
                 if (target != null && !busy) {
                     if (target is DeckItem.Local) {
                         // 手机那张：查看器里上滑 = 与本机牌堆同一个「移入回收站」。

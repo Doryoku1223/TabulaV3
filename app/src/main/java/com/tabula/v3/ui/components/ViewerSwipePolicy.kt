@@ -19,13 +19,9 @@ object ViewerSwipePolicy {
     private const val CLASSIFY_FLING_RATIO = 0.45f
     private const val MAX_DRAG_SCALE_LOSS = 0.08f
 
-    /** 当前页有没有「上滑删除」：本机页看 ImageFile 回调，远端页看 RemoteViewerEntry 回调。 */
-    fun canDelete(isRemotePage: Boolean, hasLocalDelete: Boolean, hasRemoteDelete: Boolean): Boolean =
-        if (isRemotePage) hasRemoteDelete else hasLocalDelete
-
-    /** 当前页有没有「下滑归类」，同上分本机 / 远端两条管线。 */
-    fun canClassify(isRemotePage: Boolean, hasLocalClassify: Boolean, hasRemoteClassify: Boolean): Boolean =
-        if (isRemotePage) hasRemoteClassify else hasLocalClassify
+    // r745：canDelete / canClassify 已删除 —— 查看器合并成一条条目列表 + 一套回调之后，
+    // 「当前页有没有这个动作」就是「回调传了没有」，不再按本机/远端分叉。
+    // 那两个函数正是 r201（提示条漏远端回调）与 r735/r736（换数据源漏接手势）的病灶。
 
     /** 拖动跟手位移：带阻尼，图片跟着手指走但不完全跑出屏。 */
     fun dragOffset(totalY: Float): Float = totalY * DRAG_DAMPING

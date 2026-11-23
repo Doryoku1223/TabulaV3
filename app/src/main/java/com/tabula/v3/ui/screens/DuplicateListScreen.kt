@@ -1,6 +1,8 @@
 package com.tabula.v3.ui.screens
 
 import android.Manifest
+import com.tabula.v3.ui.components.imageOrNull
+import com.tabula.v3.ui.components.asViewerItem
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -514,13 +516,15 @@ fun DuplicateListScreen(
         val pages = listOf(keep, candidate)
         SwipeableViewerOverlay(
             viewerState = SwipeableViewerState(
-                images = pages,
+                items = pages.map { it.asViewerItem() },
                 initialIndex = local.fullStartIndex.coerceIn(0, pages.lastIndex)
             ),
             onDismiss = { local.fullOpen = false },
-            onDeleteImage = { victim ->
-                local.fullOpen = false
-                deleteOne(victim, candidate.key)
+            onDelete = { item ->
+                item.imageOrNull?.let { victim ->
+                    local.fullOpen = false
+                    deleteOne(victim, candidate.key)
+                }
             }
         )
     }

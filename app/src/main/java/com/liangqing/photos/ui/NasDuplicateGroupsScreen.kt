@@ -1,6 +1,8 @@
 package com.liangqing.photos.ui
 
 import androidx.compose.foundation.background
+import com.tabula.v3.ui.components.entryOrNull
+import com.tabula.v3.ui.components.asViewerItem
 import com.tabula.v3.ui.util.LqSizeFormat
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -688,10 +690,9 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
         val targetPx = with(LocalDensity.current) { THUMB_TARGET_DP.dp.toPx() }
         SwipeableViewerOverlay(
             viewerState = SwipeableViewerState(
-                images = emptyList(),
                 initialIndex = view.startIndex,
                 sourceRect = view.sourceRect,
-                remoteItems = view.members.map { member ->
+                items = view.members.map { member ->
                     val url = runCatching { vm.urlFor(member.path) }.getOrNull() ?: ""
                     RemoteViewerEntry(
                         key = member.path,
@@ -706,14 +707,14 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                             path = member.path
                         ),
                         preview = cachedThumbnail(url, targetPx.toInt())
-                    )
+                    ).asViewerItem()
                 }
             ),
             onDismiss = { viewing = null },
             swipeHints = ViewerSwipeHints.NasQuarantine,
             // 只有「同一份的确信度足够」的组才允许上滑隔离；内容不同的组不挂动作。
-            onDeleteEntry = if (view.canQuarantine) {
-                { entry: RemoteViewerEntry -> vm.quarantineDuplicatePaths(listOf(entry.key)) }
+            onDelete = if (view.canQuarantine) {
+                { viewerItem -> viewerItem.entryOrNull?.let { vm.quarantineDuplicatePaths(listOf(it.key)) } }
             } else null
         )
     }

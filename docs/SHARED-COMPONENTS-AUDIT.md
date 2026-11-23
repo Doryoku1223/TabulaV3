@@ -90,7 +90,22 @@ Activity 传 `showHdrBadges`）。
 
 ### ① ~~尺寸格式化~~ ✅ 已在 r743 收口（见第一节之二）
 
-### ② 大图查看器装配：11 处调用、每处 35~60 行 ★ 风险最高
+### ② ~~大图查看器装配~~ ✅ 接口层已在 r745 合并（渲染器仍两个）
+
+**r745 做了什么**：`SwipeableViewerState` 从 `images` / `remoteItems` 二选一改为**一条 `items`**，
+条目是 `ViewerItem.Local(ImageFile)` / `ViewerItem.Remote(RemoteViewerEntry)`；
+回调从六对（`onShare`/`onShareEntry`、`onDeleteImage`/`onDeleteEntry`、
+`onClassifyImage`/`onClassifyEntry`、`onKeepImage`）收成一套（`onDelete`/`onClassify`/`onShare`/`onKeep`），
+入参统一为 `ViewerItem`。11 个调用点全部改完，组件内部仍按条目类型分派两个渲染器。
+
+**收益**：r201（提示条漏远端回调）、r735/r736（换数据源漏接手势）那一类 bug 的土壤没了 ——
+「能力」现在只看回调传没传，不再看页类型。
+护栏：`ViewerPipelineUnificationTest` 4 条（状态只有 `items`、旧参数不许回来、调用点不许再接旧回调、
+`ViewerItem` 两型 + 转换函数）。
+
+**仍未做（原 ② 的后半段）**：两个**渲染器**（`SwipeableImagePage` 600+ 行 vs `RemoteViewerPage` 400 行）
+还是分开的。合并要把 HDR 对比按压、实况播放、视频控制栏搬到统一条目上，
+收益约少 400 行，风险是手势/缩放回归 —— **必须配设备回归，单独一轮**。
 
 `SwipeableViewerState(` 12 处、`FileFacts(` 10 处、`remoteItems = viewerItems.map` 3 处。
 
@@ -172,6 +187,6 @@ Activity 传 `showHdrBadges`）。
 2. ⏭ **日期格式化**（下一步；同样先定「几种语义」再动）
 3. **空态合并**（纯 UI，风险低）
 4. **选择态顶栏 / 手搓顶栏**（中风险，要逐页目视）
-5. **查看器装配**（高风险，单独一轮 + 设备回归）
+5. ✅ **查看器接口层**（r745 已合）；⏸ 渲染器合并（高风险，需设备回归，单独一轮）
 
 每批都遵循本轮的做法：**先建唯一入口 → 改调用点 → 加源码守卫测试 → GATE 全绿再出货**。

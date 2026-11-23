@@ -42,17 +42,19 @@ class PhoneOnlyViewerPipelineTest {
         val page = phoneOnlyPage()
         assertTrue(
             "手机独有必须把 ImageFile 列表喂给本地管线",
-            page.contains("images = viewerImages") && page.contains("viewerPairs")
+            page.contains("items = viewerImages.map { it.asViewerItem() }") && page.contains("viewerPairs")
         )
         assertFalse(
             "手机独有不得再走远端管线（r744 前的写法，导致没有 HDR/实况/收藏）",
             page.contains("remoteItems =")
         )
         assertTrue(
-            "本地管线的删除/归类/分享回调也要换成 ImageFile 版",
-            page.contains("onDeleteImage =") &&
-                page.contains("onClassifyImage =") &&
-                page.contains("onShare =")
+            "r745：回调统一成单套（onDelete / onClassify / onShare），不再有 ImageFile 专属版本",
+            page.contains("onDelete =") &&
+                page.contains("onClassify =") &&
+                page.contains("onShare =") &&
+                !page.contains("onDeleteImage") &&
+                !page.contains("onClassifyImage")
         )
     }
 
