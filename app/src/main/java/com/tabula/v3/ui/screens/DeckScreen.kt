@@ -1747,14 +1747,17 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                         local.viewerState = null
                     }
                 },
-                // 下滑保留：记 seen 并前进（保留的卡片留在牌堆批次里，退出大图后停在当前张）。
-                onKeep = { item ->
+                // 下滑 = **归类到图集**（r746 用户实锤）：卡片下滑本来就是归类，
+                // 大图这边之前被做成「保留（markSeen）」，提示条却还写着「松手选择图集归类」
+                // —— 动作和提示对不上。现在复用卡片 LIST_POPUP 那条链路：同一个
+                // AlbumSelectionSheet、同一段归类+撤销回执+批次摘项，不另写一套。
+                // 先关大图再弹层：批次摘项后 viewerState 是静态快照，留着会继续显示已归类的照片。
+                onClassify = { item ->
                     item.imageOrNull?.let { image ->
-                        image.key.let(p.onKeep)
-                        if (local.currentIndex < local.currentBatch.lastIndex) {
-                            local.currentIndex++
-                        }
+                        val index = local.currentBatch.indexOfFirst { it.key == image.key }
+                        if (index >= 0) local.currentIndex = index
                         local.viewerState = null
+                        local.showAlbumSelectionSheet = true
                     }
                 },
                 onShare = { item ->

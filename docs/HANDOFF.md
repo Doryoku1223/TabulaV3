@@ -1,8 +1,8 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r745 快照 · 2026-11-23 · **已出货 573（0.59.5），用户已装 569**）
+## 🚨 换手第一屏（r746 快照 · 2026-11-23 · **已出货 574（0.59.6），用户已装 569**）
 
-- **代码 HEAD = r745（`git log -1` 自取）**。版本 **573 / 0.59.5-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**用户已确认手机上是 569（r741）**，570–573 待装（装 573 即可，含全部）。包=`两清-r745-查看器接口层合并-0.59.5.apk`（126,502,650 B / md5 `9dd232748b8f1394143d928643166a39`；dex 红线 PASS，最高 NasDeckScreenKt=191 / CollectionScreenKt=171 / AlbumViewScreenKt=164 / DeckScreenKt=159）。GATE **1349/0/0/8**（208 XML）+ detekt 0 + lint 0 errors（41W）全绿。
+- **代码 HEAD = r746（`git log -1` 自取）**。版本 **574 / 0.59.6-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**用户已确认手机上是 569（r741）**，570–574 待装（装 574 即可，含全部）。包=`两清-r746-牌堆大图下滑改归类-0.59.6.apk`（126,502,650 B / md5 `4a2169f54ddd7cc2a75ea3ec2b39b6bc`；dex 红线 PASS，最高 NasDeckScreenKt=191 / CollectionScreenKt=171 / AlbumViewScreenKt=164 / DeckScreenKt=159）。GATE **1351/0/0/8**（210 XML）+ detekt 0 + lint 0 errors（41W）全绿。
 - **本日主线（r718~r741）：牌堆/查看器全面统一工程**——核心是把「手机牌堆 / NAS 四清单牌堆 / 图库四清单浏览器 / 搜索页」的大图查看器收敛为**同一个组件 SwipeableViewerOverlay**，并把卡片渲染、手势、回执胶囊、完成页口径全部对齐。以下按主题汇总（详细轮次见下方 r7xx 条目）：
 
   **① 查看器统一（组件层）**
@@ -42,6 +42,22 @@
   - 使用前须知：logo 120→72dp、头部固定只滚卡片、正文两端对齐（r713）。
 - **⚠️ 三条工程铁律（本轮反复踩）**：①**多函数文件的 python 锚点插入必先 grep 全文件确认锚点唯一**——本轮两次把代码插进错误函数（CollapsibleCollectionHeader/SizeMismatch），编译错误行号会指向错误函数，先确认函数边界；②**改共享构件前必 grep `app/src/test` 同族守卫字符串**（NasDeckAlignmentTest / ButtonUnificationTest / LqDocPageConsistencyTest 都钉过源码，本轮守卫红过 2 次）；③**GATE 红时绝不出货**——本轮两次 detekt 红期间打出包，必须 `testDebugUnitTest && detekt && lintDebug` 全绿后才 `lq_ship.py`。
 - **历史轮次**（r702 及以前）见下方按版本分节的条目；本节只保留近 40 轮的摘要。
+
+### 0.19 r746（2026-11-23）—— 牌堆大图下滑改回「归类到图集」
+
+- **用户实锤**：「手机牌堆 下滑应该是整理到某个相册吧？」—— 对，卡片上是归类，大图里却不是。
+- **查证**：`CardStack` 的 `SwipeDirection.DOWN` = 归类（SWIPE_AUTO 走 2D 标签、LIST_POPUP 走
+  `onDownSwipeTrigger` → `AlbumSelectionSheet`）；但 r733 换共用查看器后，大图下滑被写成
+  `onKeep`（`markSeen` + 前进 + 关查看器），**提示条却仍写「松手选择图集归类」**（`ViewerSwipeHints.Local`）
+  —— 动作与提示对不上。
+- **修法**：大图下滑改接 `onClassify` → 先关大图（批次摘项后 `viewerState` 是静态快照，
+  留着会继续显示已归类的照片）→ 打开牌堆已有的 `AlbumSelectionSheet`。
+  **复用卡片 LIST_POPUP 那条链路**（归类 + 撤销回执 + 批次摘项），没有另写一套。
+- **护栏**：`DeckViewerClassifyTest` 2 条（大图必须 `onClassify`、不许再出现 `onKeep =`、
+  必须复用 `showAlbumSelectionSheet`；本机页下滑提示仍写「归类」）。
+- **注意**：`AlbumSelectionSheet` 那条链路（卡片 LIST_POPUP 与现在的大图）**不调 `p.onKeep`**，
+  即归类后不记 seen（SWIPE_AUTO 卡片路径会记）。这是既有差异，本轮未动；若用户反馈
+  「归类过的照片又出现在批次里」，从这里查。
 
 ### 0.18 r745（2026-11-23）—— 查看器**接口层**合并（两条管线 → 一条 items + 一套回调）
 
