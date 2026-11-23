@@ -23,6 +23,12 @@ object NasThumbDiskCache {
     private const val MAX_BYTES = 64L * 1024 * 1024
 
     /**
+     * r748：缓存格式版本。**必须**在「解码口径变更」时 +1 —— 现在键里带版本，
+     * 旧版缓存的横图（EXIF orientation 修正前落盘的）自然失效，不需要用户清 App 数据。
+     */
+    private const val CACHE_V = 2
+
+    /**
      * r618（对标 immich）：缩略图落盘格式 JPEG 72 → WebP 有损 75——同观感体积省 ~25-35%，
      * 64MB 预算多装 ~30% 条目=回滚命中率更高（报障②的后续强化）。
      * Android 原生解码 WebP（BitmapFactory 按内容嗅探，与扩展名无关，旧 .jpg 文件零迁移；
@@ -55,7 +61,7 @@ object NasThumbDiskCache {
 
     /** 命中返回解码好的位图；未装目录/文件缺失/解码失败一律返回 null（回退网络）。 */
     fun get(url: String, targetPx: Int): Bitmap? {
-        val f = fileFor("$targetPx|$url") ?: return null
+        val f = fileFor("v$CACHE_V|$targetPx|$url") ?: return null
         if (!f.isFile) return null
         // r617：解码放锁外——全局锁内做重 IO 会把 8 个取图线程串在磁盘缓存上
         // （fetchGate 8 并发的意义就被吃掉）。decodeFile 读的是 rename 原子落地的完整文件；
@@ -74,7 +80,7 @@ object NasThumbDiskCache {
 
     /** 写入失败静默（磁盘满/IO 异常都不该影响取图主链路）。写入走 temp+rename 防半截文件。 */
     fun put(url: String, targetPx: Int, bitmap: Bitmap) {
-        val f = fileFor("$targetPx|$url") ?: return
+        val f = fileFor("v$CACHE_V|$targetPx|$url") ?: return
         try {
             // r617：压缩+写盘放锁外；tmp 名带线程标识——同 key 并发 put 的两个线程
             // 不再互覆同一个 .tmp。rename 原子落地，读者要么看不到要么看到完整文件。

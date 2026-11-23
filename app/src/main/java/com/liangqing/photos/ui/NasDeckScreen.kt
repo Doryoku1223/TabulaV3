@@ -2,6 +2,7 @@ package com.liangqing.photos.ui
 
 import androidx.activity.compose.BackHandler
 import com.tabula.v3.ui.components.asViewerItem
+import com.tabula.v3.ui.components.imageOrNull
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.background
@@ -162,6 +163,9 @@ fun NasDeckScreen(
 
     // 回执不跟着 current.key 重置：在查看器里上滑处置后卡片已经翻到下一张，回执还得留着让人看见。
     var message by remember { mutableStateOf<String?>(null) }
+    // r748（用户实锤「上滑删掉再撤销，完成页还算删除」）：记住最近一次成功隔离的 NAS 项与位置。
+    // 撤销时用它把卡片插回牌堆；onRestoreNasItem 内部会同时回退 nasBatchReviewed。
+    var lastNasDisposed by remember { mutableStateOf<Pair<com.liangqing.photos.deck.DeckMedia, Int>?>(null) }
     // r698（Spec 审查）：回执判据抽成谓词——字符串匹配散落两处易随改文案静默失效。
     fun receiptKind(text: String?): String = when {
         text == null -> "none"
@@ -193,6 +197,12 @@ fun NasDeckScreen(
         }
     }
     var busy by remember { mutableStateOf(false) }
+    // r748（用户实锤「NAS 里的手机独有牌堆，大图没有分享和收藏」）：
+    // 本屏混着本机张与 NAS 项，本机张就该有和手机牌堆一样的底部动作。
+    // 分享/收藏只对本机张生效（NAS 项没有本地副本与 MediaStore id，查看器内部已挡）。
+    val share = com.tabula.v3.ui.components.rememberShareLauncher()
+    val favPrefs = com.tabula.v3.data.preferences.rememberAppPreferences()
+    var favoriteIds by remember { mutableStateOf(favPrefs.favoriteImageIds) }
     // r719：当前 NAS 卡的实测宽高比（图加载后更新；自适应样式用，初始竖版 3:4）。
     var nasCardAspectRatio by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(3f / 4f) }
 
@@ -341,8 +351,10 @@ fun NasDeckScreen(
                                         val outcome = vm.disposeFromDeck(media)
                                         busy = false
                                         message = outcome.message
-                                        if (outcome.ok) onNasDispose(item)
-                                        else onRestoreNasItem(media, restoreIndex)
+                                        if (outcome.ok) {
+                                            lastNasDisposed = media to restoreIndex
+                                            onNasDispose(item)
+                                        } else onRestoreNasItem(media, restoreIndex)
                                     }
                                 }
                             }
@@ -387,7 +399,8 @@ fun NasDeckScreen(
                                 val outcome = vm.restoreFromDeckQuarantine(media)
                                 busy = false
                                 message = outcome.message
-                                if (!outcome.ok) onRestoreNasItem(media, restoreIndex)
+                                if (outcome.ok) lastNasDisposed = media to restoreIndex
+                                else onRestoreNasItem(media, restoreIndex)
                             }
                         } else if (safeIndex < items.lastIndex) {
                             // 与手机同款：下滑保留并前进；最后一张再下滑 = 本批收尾。
@@ -450,7 +463,16 @@ fun NasDeckScreen(
                 scope.launch {
                     val ok = vm.undoNasQuarantine()
                     busy = false
-                    message = if (ok) "已撤销，文件已放回原位。" else "撤销失败，可在隔离区里手动放回。"
+                    if (ok) {
+                        // r748：卡片与完成页计数一起回退（只调 vm 撤销会出现「文件回来了但还显示已删」）
+                        lastNasDisposed?.let { (media, restoreIndex) ->
+                            onRestoreNasItem(media, restoreIndex)
+                        }
+                        lastNasDisposed = null
+                        message = "已撤销，文件已放回原位。"
+                    } else {
+                        message = "撤销失败，可在隔离区里手动放回。"
+                    }
                 }
             }
         },
@@ -479,7 +501,8 @@ fun NasDeckScreen(
                     val outcome = vm.disposeFromDeck(media)
                     busy = false
                     message = outcome.message
-                    if (!outcome.ok) onRestoreNasItem(media, restoreIndex)
+                    if (outcome.ok) lastNasDisposed = media to restoreIndex
+                    else onRestoreNasItem(media, restoreIndex)
                 }
             },
             onDismiss = { pendingQuarantineDelete = null }
@@ -554,6 +577,21 @@ fun NasDeckScreen(
             onKeep = {
                 // 保留= pager 由组件内滑到下一张；seen 记账由 onPageChange→onIndexChange 链处理。
             },
+            // r748：与手机牌堆同款 —— 本机张可分享、可收藏（NAS 项由组件内部挡掉）。
+            onShare = { item ->
+                item.imageOrNull?.let { image ->
+                    share(listOf(com.tabula.v3.ui.components.ShareIntents.targetOf(image)))
+                }
+            },
+            isFavorite = { item -> item.imageOrNull?.id?.toString() in favoriteIds },
+            onToggleFavorite = { item ->
+                item.imageOrNull?.let { image ->
+                    val id = image.id.toString()
+                    val next = if (id in favoriteIds) favoriteIds - id else favoriteIds + id
+                    favPrefs.favoriteImageIds = next
+                    favoriteIds = next
+                }
+            },
             swipeHints = ViewerSwipeHints.NasQuarantine,
             onDelete = { viewerItem ->
                 val target = items.firstOrNull { it.key == viewerItem.key }
@@ -579,7 +617,8 @@ fun NasDeckScreen(
                                 val outcome = vm.disposeFromDeck(media)
                                 busy = false
                                 message = outcome.message
-                                if (!outcome.ok) onRestoreNasItem(media, restoreIndex)
+                                if (outcome.ok) lastNasDisposed = media to restoreIndex
+                                else onRestoreNasItem(media, restoreIndex)
                             }
                         }
                     }

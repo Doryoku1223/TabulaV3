@@ -45,8 +45,11 @@ class NasDeckAlignmentTest {
         val nas = source("com/liangqing/photos/ui/NasDeckScreen.kt")
         assertTrue("NAS 上滑必须乐观移除", nas.contains("onRemoveNasItem(media)"))
         assertTrue(
+            // r748：失败回滚改成 `if (ok) ... else onRestoreNasItem(...)`，语义仍是「失败按原位插回」
             "处置失败必须按原位置插回（否则就是『上滑了照片还在』）",
-            nas.contains("if (!outcome.ok) onRestoreNasItem(media, restoreIndex)")
+            nas.contains("onRestoreNasItem(media, restoreIndex)") &&
+                Regex("if \\(outcome\\.ok\\)[\\s\\S]{0,140}?else onRestoreNasItem\\(media, restoreIndex\\)")
+                    .containsMatchIn(nas)
         )
         assertTrue(
             "本批处理完必须进完成页（与手机牌堆同一个组件）",
@@ -265,8 +268,10 @@ class NasDeckAlignmentTest {
                 !nas.contains("TabulaColors.EyeGold, fontSize = LqFont.Caption")
         )
         assertTrue(
+            // r748：成功分支里多了「记住撤销位置」，seen 调用仍在同一个分支（语义断言，不钉字面量）
             "r676（用户）：处置成功后补记 seen，下次不再出现",
-            nas.contains("if (outcome.ok) onNasDispose(item)") &&
+            Regex("if \\(outcome\\.ok\\) \\{[\\s\\S]{0,160}?onNasDispose\\(item\\)")
+                .containsMatchIn(nas) &&
                 deck.contains("onNasDispose = { item ->")
         )
         val vm = source("com/liangqing/photos/app/NasSyncViewModel.kt")

@@ -247,7 +247,11 @@ internal suspend fun loadOriginalBitmap(url: String, authHeader: String, maxPx: 
             val options = BitmapFactory.Options().apply {
                 inSampleSize = sampleSizeForCap(bounds.outWidth, bounds.outHeight, maxPx)
             }
-            runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) }.getOrNull()
+            val decoded = runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) }.getOrNull()
+                ?: return@withPermit null
+            // r748（用户报障「NAS 牌堆竖图变横图」）：原图级此前**没做** EXIF 校正，
+            // 会把 r729 已修正的缩略图又替换成横图。缩略图与原图统一走同一函数。
+            applyExifOrientation(bytes, decoded)
         }
     }
 
