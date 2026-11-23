@@ -26,6 +26,34 @@ data class MediaBadgeInfo(
     val isLive: Boolean
 )
 
+/**
+ * r751：牌堆卡片与回收站瓦片**逐字相同**的角标计算，收口到一处。
+ *
+ * 口径（r277 方案 B）：Live 不进文字方签，只留 HDR 文字；实况改由 [LivePhotoMiniBadge]
+ * 在右下角画同心圆。两处以前各自维护一份，任何一边改了口径另一边不会跟。
+ */
+@Composable
+fun rememberImageBadges(
+    image: com.tabula.v3.data.model.ImageFile?,
+    showHdr: Boolean,
+    showMotion: Boolean
+): MediaBadgeInfo {
+    if (image == null) return MediaBadgeInfo(emptyList(), false)
+    val features = com.tabula.v3.ui.util.rememberImageFeatures(
+        image = image,
+        enableHdr = showHdr,
+        enableMotion = showMotion
+    )
+    val badges = mutableListOf<String>()
+    if (showHdr && features?.isHdr == true) {
+        badges.add("HDR")
+    }
+    return MediaBadgeInfo(
+        textBadges = badges,
+        isLive = showMotion && features?.isMotionPhoto == true
+    )
+}
+
 @Composable
 fun MediaBadgeRow(
     badges: List<String>,

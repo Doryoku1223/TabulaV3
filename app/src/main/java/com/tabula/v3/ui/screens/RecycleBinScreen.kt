@@ -1,6 +1,7 @@
 package com.tabula.v3.ui.screens
 
 import androidx.activity.compose.BackHandler
+import com.tabula.v3.ui.components.rememberImageBadges
 import com.tabula.v3.ui.components.imageOrNull
 import com.tabula.v3.ui.components.asViewerItem
 import androidx.compose.animation.AnimatedVisibility
@@ -1221,30 +1222,6 @@ private fun EmptyRecycleBin(
             )
         }
     }
-}
-
-@Composable
-private fun rememberImageBadges(
-    image: ImageFile,
-    showHdr: Boolean,
-    showMotion: Boolean
-): com.tabula.v3.ui.components.MediaBadgeInfo {
-    val features = rememberImageFeatures(
-        image = image,
-        enableHdr = showHdr,
-        enableMotion = showMotion
-    )
-
-    // r277 方案 B：Live 不再进文字方签列表（改右下角同心圆小徽标），只留 HDR。
-    val badges = mutableListOf<String>()
-    if (showHdr && features?.isHdr == true) {
-        badges.add("HDR")
-    }
-
-    return com.tabula.v3.ui.components.MediaBadgeInfo(
-        textBadges = badges,
-        isLive = showMotion && features?.isMotionPhoto == true
-    )
 }
 
 /** 回收站视频首帧。本地 URI 用 MediaMetadataRetriever（Coil 不解码视频 URI）。失败退回占位。 */

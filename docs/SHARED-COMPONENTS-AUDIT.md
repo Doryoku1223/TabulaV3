@@ -1,4 +1,4 @@
-# 共享组件盘点（r742–r750 / 0.60.0）
+# 共享组件盘点（r742–r751 / 0.60.1）
 
 > 用户诉求：「同样一个功能，在一个地方改了，另外一个地方又要再改一遍，不能同步，这个要完善，尽可能统一。」
 >
@@ -173,6 +173,27 @@ Activity 传 `showHdrBadges`）。
   换成 `LqConfirmDialog` 会改变这一页的配色。
 
 **结论**：没有一处是「直接可换且观感不变」的。留待用户明确是否接受观感变化。
+
+---
+
+## 二之二、已收口⑥：卡片角标计算（两份逐字相同 → 一份，r751）
+
+`CardStack`（牌堆卡片）与 `RecycleBinScreen`（回收站瓦片）各自维护了一份
+`rememberImageBadges`，逻辑**逐字相同**：`showHdr && features.isHdr` → 加「HDR」文字方签；
+`showMotion && features.isMotionPhoto` → 独立 `isLive` 徽标（r277 方案 B）。
+任何一边改口径另一边不会跟。
+
+**修法**：收进已有的 `components/MediaBadges.kt`（同类构件，不新建文件），两处删除本地实现改调共享件。
+护栏：`MediaBadgeUnificationTest`（共享件要有口径、两处不得再有本地实现且必须调用）。
+
+---
+
+## 二之三、扫描过但判定不动的重复（r751）
+
+- **返回键触感样板**：8 个文件里出现 `HapticFeedback.lightTap(context)`，但语义各异
+  （返回 / 选图集 / 切分段 / 关弹层），抽工具只会把 `context` 传来传去，收益低。
+- **噪声画刷 / 手势指示器各 2 份**：分属不同视觉体系（Glassmorphism vs PhysicalLiquidGlass、
+  Onboarding vs Tutorial），合了会耦死两套设计。
 
 ---
 

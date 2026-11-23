@@ -1,6 +1,7 @@
 package com.tabula.v3.ui.components
 
 import androidx.compose.animation.core.Animatable
+import com.tabula.v3.ui.components.rememberImageBadges
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -84,32 +85,6 @@ private enum class SwipeDirection {
     HORIZONTAL,  // 左右滑 → 洗牌
     UP,          // 上滑 → 删除
     DOWN         // 下滑 → 归类到图集
-}
-
-@Composable
-private fun rememberImageBadges(
-    image: ImageFile?,
-    showHdr: Boolean,
-    showMotion: Boolean
-): com.tabula.v3.ui.components.MediaBadgeInfo {
-    if (image == null) return com.tabula.v3.ui.components.MediaBadgeInfo(emptyList(), false)
-
-    val features = rememberImageFeatures(
-        image = image,
-        enableHdr = showHdr,
-        enableMotion = showMotion
-    )
-
-    // r277 方案 B：Live 不再进文字方签列表（改卡片右上角同心圆小徽标），只留 HDR。
-    val badges = mutableListOf<String>()
-    if (showHdr && features?.isHdr == true) {
-        badges.add("HDR")
-    }
-
-    return com.tabula.v3.ui.components.MediaBadgeInfo(
-        textBadges = badges,
-        isLive = showMotion && features?.isMotionPhoto == true
-    )
 }
 
 /**
