@@ -1,11 +1,12 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r757 快照 · 2026-11-23 · **已出货 584（0.60.6），用户已装 569**）
+## 🚨 换手第一屏（r758 快照 · 2026-11-23 · **已出货 585（0.60.7），用户已装 569**）
 
-- **代码 HEAD = r757（`git log -1` 自取）**。版本 **584 / 0.60.6-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**用户已确认手机上是 569（r741）**，570–584 待装（**装 584 即可，含全部**）。包=`两清-r757-胶囊下移与浅色维护卡-0.60.6.apk`（126,519,030 B / md5 `b0ed8d291f4493dff0d791e3c86006b0`；dex 红线 PASS，最高 NasDeckScreenKt=196 / CollectionScreenKt=187 / AlbumViewScreenKt=164 / DeckScreenKt=159）。GATE **1383/0/0/8**（220 XML）+ detekt 0 + lint 0 errors（42W）全绿（`BUILD SUCCESSFUL in 5m 33s`）。
-- **本轮修的两条用户报障**：① 上滑提示胶囊（「松手移入回收站 / 松手移入隔离区」）压住顶部页码条 —— **已在模拟器 584 实测**（拖动中截图：胶囊完整落在页码条下方）；② 浅色下「NAS 独有」页详情里的「扫描与预览 / 失效条目核对」两行看不清 —— **只过了代码 + 护栏测试，还没有设备目视**（模拟器没有 NAS 配置，进不去那一页），根因与风险见 0.27。
-- **r756（上一轮）**：大图查看器「双击能放大、之后缩不回去」已修且**模拟器实测**（牌堆 + 图库两条查看器路径）。
-- **⚠️ 除上述两条外仍无真机验证**：570–584 只在 CI 门禁通过，用户尚未安装。**下一位 agent 接手时请先请用户装 584 并回归**，重点验：手机独有大图比例、NAS 独有撤销胶囊、牌堆大图下滑归类、NAS 牌堆分享收藏、四清单顶栏与空态、**NAS 独有详情那两行小字（浅色 + 开/关液态玻璃各一次）**。
+- **代码 HEAD = r758（`git log -1` 自取）**。版本 **585 / 0.60.7-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**用户已确认手机上是 569（r741）**，570–585 待装（**装 585 即可，含全部**）。包=`两清-r758-确认框全库收口-0.60.7.apk`（126,502,646 B / md5 `f3e3a232687a30ecc7d9ca93c8074fea`；dex 红线 PASS，最高 NasDeckScreenKt=196 / CollectionScreenKt=187 / AlbumViewScreenKt=164 / DeckScreenKt=159）。GATE **1385/0/0/8**（220 XML）+ detekt 0 + lint 0 errors（42W）全绿（`BUILD SUCCESSFUL in 2m 1s`）。
+- **本轮（r758）做的是审计欠账**：`LqConfirmDialog` 扩 `icon` / `content` / `confirmEnabled` 三槽，把最后 3 处自建 `AlertDialog`（原图删除警示框 / NAS 逐项放行 / 重复清单全部重置）全部收进来 ⇒ **全库零 `AlertDialog`**，护栏从局部断言升级为全库扫描。详见 0.28 与 `docs/SHARED-COMPONENTS-AUDIT.md` §二⑥⑦。
+- **模拟器 585 实测**：图库入口的「删除原位置的照片」新弹窗目视通过（橙色图标标题 + 警示块 + 等宽胶囊按钮）。
+- **上两轮已实测**：r756 双击缩放来回、r757 上滑胶囊让开页码条。
+- **⚠️ 仍无真机验证**：570–585 只在 CI 门禁通过，用户尚未安装。**下一位 agent 接手时请先请用户装 585 并回归**，重点验：手机独有大图比例、NAS 独有撤销胶囊、牌堆大图下滑归类、NAS 牌堆分享收藏、四清单顶栏与空态、**NAS 独有详情那两行小字（浅色 + 开/关液态玻璃各一次）**、**NAS 逐项放行与重复清单重置两个新弹窗**。
 - **本日第二轮主线（r742–r755）：共享组件收口**。详见 `docs/SHARED-COMPONENTS-AUDIT.md`，
   **未完成项与「判定不做」的理由见该文档 §二、§二之二·续、§二之三、§五**——接手前请先读那一份。
 - **本日主线（r718~r741）：牌堆/查看器全面统一工程**——核心是把「手机牌堆 / NAS 四清单牌堆 / 图库四清单浏览器 / 搜索页」的大图查看器收敛为**同一个组件 SwipeableViewerOverlay**，并把卡片渲染、手势、回执胶囊、完成页口径全部对齐。以下按主题汇总（详细轮次见下方 r7xx 条目）：
@@ -48,7 +49,7 @@
 - **⚠️ 三条工程铁律（本轮反复踩）**：①**多函数文件的 python 锚点插入必先 grep 全文件确认锚点唯一**——本轮两次把代码插进错误函数（CollapsibleCollectionHeader/SizeMismatch），编译错误行号会指向错误函数，先确认函数边界；②**改共享构件前必 grep `app/src/test` 同族守卫字符串**（NasDeckAlignmentTest / ButtonUnificationTest / LqDocPageConsistencyTest 都钉过源码，本轮守卫红过 2 次）；③**GATE 红时绝不出货**——本轮两次 detekt 红期间打出包，必须 `testDebugUnitTest && detekt && lintDebug` 全绿后才 `lq_ship.py`。
 - **历史轮次**（r702 及以前）见下方按版本分节的条目；本节只保留近 40 轮的摘要。
 
-## 📌 共享组件收口：已完成 / 未完成一览（r742–r755）
+## 📌 共享组件收口：已完成 / 未完成一览（r742–r758）
 
 > 详细病根、证据、护栏见 `docs/SHARED-COMPONENTS-AUDIT.md`。这里只给「接手要立刻知道的事」。
 
@@ -67,15 +68,17 @@
 | r753 | 视频首帧两处 | `VideoPoster` | `VideoPosterAdoptionTest` |
 | r755 | NAS 三页顶栏 + 三处空态 | `LqTopBar` / `EmptyStateView` | `EmptyStateUnificationTest` + `LqTopBarConsistencyTest` |
 | r756 | 双击「放大 ↔ 缩回」倍率两页一个口径 | `ViewerZoomPolicy.nextDoubleTapScale` | `ViewerZoomPolicyTest`（含源码守卫） |
+| r757 | 上滑提示胶囊让开页码条 / NAS 维护卡文字色 | `ViewerSwipePolicy.HINT_TOP_PADDING_DP` / `LqColor.primaryText` | `ViewerSwipePolicyTest` + `GlassContrastGuardrailTest` |
+| r758 | 最后 3 处自建确认框收口（全库零 `AlertDialog`） | `LqConfirmDialog`（+icon/content/confirmEnabled 槽） | `LqConfirmDialogOnlyTest`（全库扫描） |
 
-### ⏸ 未完成（3 项，均需用户先拍板，**不要直接动手**）
+### ⏸ 未完成（剩 2 项，均判定「不该硬合」，**不要直接动手**）
 
-**① 确认对话框 3 处（`NasSyncScreen` / `MainActivity` / `DuplicateListScreen`）**
-- `NasSyncScreen`：带**可勾选列表**的自定义对话框，`LqConfirmDialog` 只有纯文本槽 → 换不了。
-- `MainActivity`：自定义标题（删除图标 + 文案）+ 危险色，换过去会丢图标标题。
-- `DuplicateListScreen`：纯确认型，**技术上可换**，但用了页面私有配色 `colors.infoBg/infoText`，
-  换 `LqConfirmDialog` 会改变这一页配色。
-- **需要用户回答**：接受这三处观感变化吗？接受哪几处？
+**① ~~确认对话框 3 处~~ ✅ r758 已全部收口**（用户本轮明确授权：「重点处理审计里提到的问题」）
+- `LqConfirmDialog` 扩三个槽：`icon`（标题图标）/ `content`（警示块、勾选列表）/ `confirmEnabled`。
+- `MainActivity`「删除原位置的照片」→ icon + content 槽；`NasSyncScreen`「逐项过目并放行」→
+  content 槽（滚动勾选列表）+ confirmEnabled；`DuplicateListScreen`「全部重置」→ 直接换（**接受**
+  从页面私有 `infoBg/infoText` 向全局弹窗观感看齐）。
+- `LqConfirmDialogOnlyTest` 的**例外名单已清空**，并新增全库扫描：任何 `AlertDialog(` 出现即红。
 
 **② 内容型顶栏 2 处（`AlbumViewScreen` / `PhotoSearchScreen`）**
 - 相册页：emoji + 双行统计（时间·地点）+ 点击标题回顶。
@@ -101,6 +104,28 @@
 不是「同一实现抄两遍」。合并属重构高风险区，**建议不做**。
 
 ---
+
+### 0.28 r758（2026-11-23）—— 审计欠账收口：最后 3 处自建确认框 → 全库零 `AlertDialog`
+
+**背景**：`docs/SHARED-COMPONENTS-AUDIT.md` §二⑦ 列的 3 处「直接 `AlertDialog`」是 r400 归一后的
+历史例外（`NasSyncScreen` 勾选列表 / `MainActivity` 图标标题 + 警示块 / `DuplicateListScreen`
+纯确认但用页面私有配色）。用户本轮明确要求「重点处理审计里提到的问题」，即接受观感向全局看齐。
+
+**做法（先扩槽、再换调用点）**——反过来做就会逼出第二份私有实现：
+- `LqConfirmDialog` 新增：`icon` / `iconTint`（标题左图标）、`content`（ColumnScope 内容槽：
+  警示块 / 勾选列表）、`confirmEnabled`（先勾选才能按）；`text` 传空串时不再留空隙。
+- 三个调用点：`MainActivity`（原图删除警示框，红色主按钮保留）、`NasSyncScreen`（勾选列表
+  滚动 320dp + 放行计数）、`DuplicateListScreen`（全部重置，改 `isDestructive = true`）。
+- **踩坑（写进契约）**：`ComposeParameterOrder` 要求「无默认值参数 → 有默认值参数 → 尾随函数」。
+  把两个回调留在 `isDestructive` 后面、新槽追加在尾部 ⇒ lint 直接红。正解：两个回调提到带默认值的
+  槽位之前。另外三处旧的裸 `TextButton` 被一并清掉，`ButtonUnificationTest` 的 ALLOWLIST 同步下调
+  （MainActivity TextButton 2→0、NasSyncScreen 3→1、DuplicateListScreen 2→0——**这条闸报红是在提醒
+  你下调计数，不是让你回退代码**）。
+
+**验证**：GATE `testDebugUnitTest` **1385 / 0 / 0 / 8**（220 XML，+2：全库扫描 + 三处断言）+ detekt 0 +
+lint 0 errors（42W）。模拟器 585 目视：进图库弹出的「删除原位置的照片」= 橙色图标标题 + 正文 +
+橙色警示块 + 「稍后处理 / 删除原图」等宽胶囊，与回收站/相册确认框同一观感。
+`NasSyncScreen` 与 `DuplicateListScreen` 两处未在设备上点到（前者需待放行候选、后者需已处理记录）。
 
 ### 0.27 r757（2026-11-23）—— 上滑提示胶囊下移 + 维护卡浅色可读
 

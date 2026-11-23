@@ -34,7 +34,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -970,31 +969,20 @@ private fun HandledRecordsDialog(
     }
 
     if (confirmReset) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { confirmReset = false },
-            containerColor = colors.infoBg,
-            title = {
-                Text(text = "全部重置", color = colors.infoText, fontWeight = FontWeight.Bold)
+        // r758：最后一处「自己 new AlertDialog」的确认框收进全 App 唯一的 LqConfirmDialog。
+        // 原来用的是本页私有配色 infoBg/infoText，与回收站、相册那几处「确认框」两套观感；
+        // 用户本轮明确要求处理审计里的欠账，因此接受这里向全局弹窗观感看齐。
+        com.tabula.v3.ui.components.LqConfirmDialog(
+            title = "全部重置",
+            text = "清空全部已处理记录？之前保留和跳过的组会重新出现在清理队列里。",
+            confirmText = "重置",
+            cancelText = "取消",
+            isDestructive = true,
+            onConfirm = {
+                confirmReset = false
+                onResetAll()
             },
-            text = {
-                Text(
-                    text = "清空全部已处理记录？之前保留和跳过的组会重新出现在清理队列里。",
-                    color = colors.infoSecondary
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmReset = false
-                    onResetAll()
-                }) {
-                    Text(text = "重置", color = accentColor, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmReset = false }) {
-                    Text(text = "取消", color = colors.secondaryText)
-                }
-            }
+            onDismiss = { confirmReset = false }
         )
     }
 }

@@ -2389,8 +2389,7 @@ fun TabulaApp(
                 },
                 onDismiss = {
                     showSourceImageDeletionDialog = false
-                },
-                isDarkTheme = LocalIsDarkTheme.current
+                }
             )
         }
         // r232：软删后的一行撤销条（相册详情页 / 系统相册页 / 手机独有清单三处都走这条）。
@@ -2416,104 +2415,61 @@ fun TabulaApp(
 /**
  * 原图删除提醒对话框
  */
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+/**
+ * 原图删除提醒对话框
+ *
+ * r758：最后一处「自己 new AlertDialog」的警示框收进全 App 唯一的 LqConfirmDialog。
+ * 标题图标走 `icon` 槽、那条「删除是安全的」警示块走 `content` 槽 —— 视觉仍是
+ * 图标标题 + 橙色警示块，但边框/圆角/按钮尺寸与回收站、相册的确认框一致了。
+ */
 @Composable
 private fun SourceImageDeletionDialog(
     imageCount: Int,
     onConfirm: () -> Unit,
-    onDismiss: () -> Unit,
-    isDarkTheme: Boolean
+    onDismiss: () -> Unit
 ) {
-    val containerColor = com.tabula.v3.ui.components.lqSheetColor(isDarkTheme)
-    val textColor = LqColor.primaryText(isDarkTheme)
-    val secondaryTextColor = LqColor.secondaryText(isDarkTheme)
-    val accentColor = LqColor.AccentBlue
     val warningColor = Color(0xFFFF9F0A)
     val context = LocalContext.current
-    
-    androidx.compose.material3.AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = containerColor,
-        title = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+    com.tabula.v3.ui.components.LqConfirmDialog(
+        title = "删除原位置的照片",
+        text = "检测到有 $imageCount 张照片已复制到图集，原位置的照片可以删除了。",
+        confirmText = "删除原图",
+        cancelText = "稍后处理",
+        isDestructive = true,
+        icon = Icons.Outlined.Delete,
+        iconTint = warningColor,
+        onConfirm = {
+            HapticFeedback.mediumTap(context)
+            onConfirm()
+        },
+        onDismiss = {
+            HapticFeedback.lightTap(context)
+            onDismiss()
+        }
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(8.dp))
+                .background(warningColor.copy(alpha = 0.1f))
+                .padding(12.dp)
+        ) {
+            Row(verticalAlignment = Alignment.Top) {
                 Icon(
-                    imageVector = Icons.Outlined.Delete,
+                    imageVector = Icons.Outlined.Info,
                     contentDescription = null,
                     tint = warningColor,
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier.size(16.dp)
                 )
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "删除原位置的照片",
-                    color = textColor,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-        },
-        text = {
-            Column {
-                Text(
-                    text = "检测到有 $imageCount 张照片已复制到图集，原位置的照片可以删除了。",
-                    color = textColor,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(warningColor.copy(alpha = 0.1f))
-                        .padding(12.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.Top
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Info,
-                            contentDescription = null,
-                            tint = warningColor,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "已确认照片成功复制，删除是安全的。",
-                            color = textColor.copy(alpha = 0.8f),
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            androidx.compose.material3.TextButton(
-                onClick = {
-                    HapticFeedback.mediumTap(context)
-                    onConfirm()
-                }
-            ) {
-                Text(
-                    text = "删除原图",
-                    color = Color(0xFFFF3B30),  // 红色
-                    fontWeight = FontWeight.Bold
-                )
-            }
-        },
-        dismissButton = {
-            androidx.compose.material3.TextButton(
-                onClick = {
-                    HapticFeedback.lightTap(context)
-                    onDismiss()
-                }
-            ) {
-                Text(
-                    text = "稍后处理",
-                    color = secondaryTextColor
+                    text = "已确认照片成功复制，删除是安全的。",
+                    color = LqColor.secondaryText(LocalIsDarkTheme.current),
+                    style = MaterialTheme.typography.bodySmall
                 )
             }
         }
-    )
+    }
 }
 
 /**

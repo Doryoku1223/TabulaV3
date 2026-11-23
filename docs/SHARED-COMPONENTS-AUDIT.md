@@ -1,4 +1,4 @@
-# 共享组件盘点（r742–r756 / 0.60.5）
+# 共享组件盘点（r742–r758 / 0.60.7）
 
 > 用户诉求：「同样一个功能，在一个地方改了，另外一个地方又要再改一遍，不能同步，这个要完善，尽可能统一。」
 >
@@ -118,12 +118,10 @@ Activity 传 `showHdrBadges`）。
 **建议分两步**：先抽「远端条目 → `RemoteViewerEntry`」的纯数据映射（无 UI、可单测），
 再抽壳。**必须配设备回归**（翻页 / 上滑 / 下滑 / 视频）。
 
-### ③ 日期时间格式化：15 处 `SimpleDateFormat` + 4 个私有 formatter
+### ③ ~~日期时间格式化~~ ✅ r749 已收口（`LqDateFormat`，12 处展示点输出不变）
 
-`MediaInfo`（`yyyy-MM-dd HH:mm:ss`）、`formatStamp`（ISO 日期）、
-`TopBar.formatDateForTopBar`、`StatisticsScreen.formatTimestamp`、`NasDates`…
-
-**建议**：抽 `LqDateFormat`，只暴露三种相册语义：`date` / `dateTime` / `relative`。
+护栏：`LqDateFormatTest` + `DateFormatUnificationTest`。（本节原来写的「15 处 `SimpleDateFormat` +
+4 个私有 formatter」是 r742 的盘点；r749 后新增代码只准走 `LqDateFormat`。）
 
 ### ④ 空态：3 份实现 —— ✅ r755 已统一（保留差异槽）
 
@@ -173,21 +171,31 @@ Activity 传 `showHdrBadges`）。
 **给下一位 agent 的建议**：这属于**观感统一**而非组件去重，必须用户拍板口径后再动，
 否则会把已稳定的页面改出视觉回归。
 
-### ⑥ Toast：55 处（MainActivity 30 / SettingsScreen 12 / 其余 13）
+### ⑥ Toast：55 处（MainActivity 30 / SettingsScreen 12 / 其余 13）—— ✅ r758 核查后结案
 
 **不建议清零**。删除 / 隔离这类「可撤销」回执已统一成胶囊（r734b/r738/r742）；
 `已复制`、`保存失败`、`权限被拒` 这类一次性提示留 Toast 更轻。
 
-**建议**：只挑「语义上可撤销却用了 Toast」的补齐，别为了数字好看全换。
+**r758 核查结论**：盘点「可撤销却用 Toast」的剩余项 —— 四清单 / 回收站 / 牌堆 / 隔离区已无这类；
+剩下的 `已移入系统最近删除`、`已取消，照片没有进系统最近删除` 是 **系统授权回调的结果通知**，
+撤销出口在系统相册里，App 内无法给撤销胶囊。⇒ **本项结案，不再动代码**。
 
-### ⑦ 确认对话框：3 处直接 `AlertDialog` —— ⏸ **仍未做**，需用户拍板
+### ⑦ 确认对话框：3 处直接 `AlertDialog` —— ✅ r758 已全部收口
 
-- `NasSyncScreen`：带可勾选列表的自定义对话框（`LqConfirmDialog` 只有纯文本槽）。
-- `MainActivity`：自定义标题（删除图标 + 文案）+ 自定义颜色的危险确认。
-- `DuplicateListScreen`：纯确认型，**技术上可换**，但它用了私有的 `colors.infoBg/infoText`；
-  换成 `LqConfirmDialog` 会改变这一页的配色。
+**做法**：先把「形状差异」变成组件槽，再换调用点（反过来做会逼出一份私有实现）：
 
-**结论**：没有一处是「直接可换且观感不变」的。留待用户明确是否接受观感变化。
+| 槽 | 为解决什么 | 用在哪 |
+|---|---|---|
+| `icon` + `iconTint` | 标题左侧危险图标 | `MainActivity`「删除原位置的照片」 |
+| `content`（ColumnScope） | 警示块 / 可勾选列表 | 同上（橙色警示块）、`NasSyncScreen`（逐项放行列表） |
+| `confirmEnabled` | 「先勾选才能按」 | `NasSyncScreen`「放行选中 N 项」 |
+
+三个调用点：`MainActivity`（原图删除警示框，红色主按钮保留）、
+`NasSyncScreen`（勾选列表滚动 320dp）、`DuplicateListScreen`（全部重置，**接受**从页面私有
+`infoBg/infoText` 转向全局弹窗观感 —— 用户本轮明确授权处理该项）。
+
+**副产品**：`text` 传空串时不再留一段空隙；确认按钮可用 `confirmEnabled` 置灰。
+护栏：`LqConfirmDialogOnlyTest` 例外名单清空 + 全库扫描 `AlertDialog(`（3 条新断言）。
 
 ---
 
@@ -253,8 +261,9 @@ Activity 传 `showHdrBadges`）。
 2. ⏭ **日期格式化**（下一步；同样先定「几种语义」再动）
 3. ✅ **选择态顶栏**（r750 已合，只合实现不改观感）
 4. ✅ **日期格式化**（r749 已合，12 处展示点输出不变）
-5. ⏸ **空态 / 非选择态顶栏 / 确认对话框** —— 逐处排查后判定「不是同一实现抄多遍」，
-   属于**观感统一**，需用户拍板后再动（见上方各节「给下一位 agent 的建议」）。
+5. ✅ **空态**（r755）/ ✅ **确认对话框**（r758）已收口。
+   ⏸ **非选择态内容型顶栏 2 处**（相册页 / 搜索页）—— 逐处排查后判定「结构不同」，
+   硬合会丢功能，属新组件设计而非收口，**建议不做**。
 6. ✅ **查看器缩放策略**（r752 第一步）：`ViewerZoomPolicy` 收口两页逐字相同的
    `clampOffset`/`clampRemote` 与归位动画 —— 手势漂移（r735/r736 那类）的土壤已消除。
    ✅ **r756 补收口**：双击「放大 ↔ 缩回」的目标倍率（`nextDoubleTapScale`，阈值 1.2 / 3x）

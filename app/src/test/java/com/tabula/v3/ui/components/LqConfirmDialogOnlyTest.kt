@@ -15,10 +15,11 @@ import org.junit.Test
  * 现在全部收敛到 `components/LqConfirmDialog.kt`。以后有人再 new 一个 `AlertDialog` 当确认框，
  * 这条测试会立刻红灯。按锚点句匹配、不按行号（行号每次改动都会漂）。
  *
- * 允许保留的例外（都有明确理由，不在本测试的检查范围内）：
- * - `MainActivity` 的 NAS 镜像删除警示框：带危险图标 + 多段红线说明，不是简单二选一确认；
- * - `DuplicateListScreen` 的「已处理记录」：展示型列表，不是确认动作；
- * - `NasSyncScreen` 的「逐项过目并放行」：带勾选列表的复杂弹窗，同 MainActivity 警示框性质（r507 补记）。
+ * r758：最后三处也收进来了，**例外名单清空**——
+ * - `MainActivity` 的「删除原位置的照片」：标题图标走 `icon` 槽、橙色警示块走 `content` 槽；
+ * - `NasSyncScreen` 的「逐项过目并放行」：勾选列表走 `content` 槽 + `confirmEnabled`；
+ * - `DuplicateListScreen` 的「全部重置」：纯确认型，直接换。
+ * 收进时给组件扩了 3 个槽，于是**全库零 `AlertDialog`**，下面的全局扫描把回潮一网打尽。
  */
 class LqConfirmDialogOnlyTest {
 
@@ -42,6 +43,41 @@ class LqConfirmDialogOnlyTest {
             n++
             i = k + needle.length
         }
+    }
+
+    @Test
+    fun `no material AlertDialog anywhere in the app`() {
+        // r758：三处已知例外收进 LqConfirmDialog 后，这条从「局部断言」升级为全库扫描。
+        val offenders = mutableListOf<String>()
+        sourceRoot().walkTopDown()
+            .filter { it.isFile && it.extension == "kt" }
+            .forEach { f ->
+                if (f.readText().contains("AlertDialog(")) offenders.add(f.name)
+            }
+        assertTrue(
+            "全 App 确认/警示框只能走 components/LqConfirmDialog（r400 + r758）；违例：" +
+                offenders.joinToString("、"),
+            offenders.isEmpty()
+        )
+    }
+
+    @Test
+    fun `r758 three remaining dialogs use the shared dialog`() {
+        assertEquals(
+            "原图删除警示框必须走 LqConfirmDialog（标题图标 / 警示块分别走 icon / content 槽）",
+            1,
+            countOf(source("com/tabula/v3/MainActivity.kt"), "LqConfirmDialog(")
+        )
+        assertEquals(
+            "NAS 逐项放行弹窗必须走 LqConfirmDialog（勾选列表走 content 槽）",
+            1,
+            countOf(source("com/liangqing/photos/ui/NasSyncScreen.kt"), "LqConfirmDialog(")
+        )
+        assertEquals(
+            "重复清单「全部重置」必须走 LqConfirmDialog",
+            1,
+            countOf(source("com/tabula/v3/ui/screens/DuplicateListScreen.kt"), "LqConfirmDialog(")
+        )
     }
 
     @Test

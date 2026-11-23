@@ -23,7 +23,8 @@ class ButtonUnificationTest {
     private val allowlist: Map<String, Map<String, Int>> = mapOf(
         // —— 裸 Button（15）——
         "NasDeckScreen.kt" to mapOf("Button" to 0),               // r676：完成本批按钮已删
-        "MainActivity.kt" to mapOf("Button" to 1, "TextButton" to 2),  // 豁免：AlertDialog 槽位 TextButton + 权限按钮固定尺寸
+        "MainActivity.kt" to mapOf("Button" to 1),  // 豁免：权限按钮固定尺寸（r758：原图删除框改 LqConfirmDialog，两个 TextButton 已迁）
+
         "AlbumCleanupScopePage.kt" to mapOf("Button" to 1),
         "BatchCompletionScreen.kt" to mapOf("Button" to 0),  // r691：两枚迁 LqButton
         "LqConfirmDialog.kt" to mapOf("Button" to 0),             // r691：确认/取消迁 LqButton（弹窗域收编）
@@ -37,7 +38,7 @@ class ButtonUnificationTest {
         // —— 裸 OutlinedButton（1，r650 显式保留的例外）——
         "NasSyncScreen.kt" to mapOf(
             "OutlinedButton" to 1,   // SecondaryActionButton：自定义描边色 + NasActionStyleTest 覆盖
-            "TextButton" to 3        // TextAction ×2 + 熔断详情里的行内动作
+            "TextButton" to 1        // 熔断详情里的行内动作（r758：「逐项放行」框改 LqConfirmDialog，两个 TextButton 已迁）
         ),
         // —— 裸 TextButton 豁免类（r691 盘点）：行内文字动作 / 选择态顶栏 / 撤销条 / AlertDialog 槽位——
         // 这些是紧凑形态（44dp LqButton 会破坏布局），语义上属「文字链接」而非三档按钮。
@@ -48,7 +49,7 @@ class ButtonUnificationTest {
         "SwipeableViewerOverlay.kt" to mapOf("TextButton" to 3),  // 信息面板头部 关闭/重试
         "AlbumViewScreen.kt" to mapOf("TextButton" to 0),         // r750：选择态顶栏迁 LqSelectionTopBar
         "DeckGalleryGrid.kt" to mapOf("TextButton" to 2),         // r691：弹层按钮对迁 LqButton；剩选择态顶栏 全选+操作
-        "DuplicateListScreen.kt" to mapOf("TextButton" to 2),     // AlertDialog 槽位 重置/取消
+        "DuplicateListScreen.kt" to mapOf("TextButton" to 0),     // r758：「全部重置」改 LqConfirmDialog，重置/取消迁 LqButton
         "OtherAlbumsScreen.kt" to mapOf("TextButton" to 1),       // 「取出」行内动作（pin 图标+文字）
         "LqSelectionTopBar.kt" to mapOf("TextButton" to 1),       // r750：全选文字动作沿用原 TextButton 形态
     )

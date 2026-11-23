@@ -2,13 +2,16 @@ package com.tabula.v3.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -46,6 +49,10 @@ import com.tabula.v3.ui.theme.TabulaColors
  *
  * @param isDestructive 危险动作（删除 / 清空）用红色确认按钮；普通动作用金色。
  * @param cancelText 传空串则只显示一个满宽确认按钮。
+ * @param icon r758：标题左侧图标（警示型确认框用）。
+ * @param content r758：正文之后的任意内容（警示块 / 可勾选列表）—— 以前这种「带内容」的
+ *   确认框只能自己 new `AlertDialog`，于是又多出两套视觉；扩一个槽比留两份实现便宜。
+ * @param confirmEnabled r758：「先勾选才能按」的确认（NAS 逐项放行）。
  */
 @Suppress("ComposeModifierMissing") // r529：页面级根/对称组件，调用方不传 modifier（导航直调），签名不动消报
 
@@ -55,9 +62,15 @@ fun LqConfirmDialog(
     text: String,
     confirmText: String,
     cancelText: String,
-    isDestructive: Boolean = false,
     onConfirm: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    // 以下全是带默认值的槽位，必须排在「无默认值参数」之后（ComposeParameterOrder，r758 踩坑）。
+    // 调用点一律用具名实参，所以 r758 把两个回调从「isDestructive 之后」提到前面不影响任何一处。
+    isDestructive: Boolean = false,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    iconTint: Color = TabulaColors.DangerRed,
+    confirmEnabled: Boolean = true,
+    content: (@Composable ColumnScope.() -> Unit)? = null
 ) {
     Dialog(onDismissRequest = onDismiss) {
         val isDarkTheme = LocalIsDarkTheme.current
@@ -82,29 +95,63 @@ fun LqConfirmDialog(
                 modifier = Modifier.padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = LqFont.Title
-                    ),
-                    textAlign = TextAlign.Center,
-                    color = textColor
-                )
+                // r758：带图标时标题与图标同一行居中（原 MainActivity 那个警示框的标题形态）。
+                if (icon != null) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = iconTint,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = LqFont.Title
+                            ),
+                            color = textColor
+                        )
+                    }
+                } else {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = LqFont.Title
+                        ),
+                        textAlign = TextAlign.Center,
+                        color = textColor
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                Text(
-                    text = text,
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontSize = LqFont.Body,
-                        lineHeight = 22.sp
-                    ),
-                    textAlign = TextAlign.Center,
-                    color = textColor.copy(alpha = 0.8f)
-                )
+                if (text.isNotEmpty()) {
+                    Text(
+                        text = text,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontSize = LqFont.Body,
+                            lineHeight = 22.sp
+                        ),
+                        textAlign = TextAlign.Center,
+                        color = textColor.copy(alpha = 0.8f)
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                }
 
-                Spacer(modifier = Modifier.height(24.dp))
+                // r758：内容槽（警示块 / 可勾选列表）。靠左排列，交给调用方自己控制。
+                if (content != null) {
+                    Column(modifier = Modifier.fillMaxWidth()) { content() }
+                    Spacer(modifier = Modifier.height(16.dp))
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -131,6 +178,7 @@ fun LqConfirmDialog(
                     LqButton(
                         text = confirmText,
                         onClick = onConfirm,
+                        enabled = confirmEnabled,
                         tone = LqButtonTone.Primary,
                         accentColor = if (isDestructive) TabulaColors.DangerRed else LqColor.AccentBlue,
                         modifier = Modifier

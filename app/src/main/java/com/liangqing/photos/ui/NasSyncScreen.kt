@@ -53,7 +53,6 @@ import androidx.compose.material.icons.outlined.RuleFolder
 // r614（用户报障⑧）：密码显隐开关的两个图标。
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -88,6 +87,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tabula.v3.ui.components.LqButton
+import com.tabula.v3.ui.components.LqConfirmDialog
 import com.tabula.v3.ui.components.LqButtonTone
 import com.tabula.v3.ui.components.InfoDetail
 import com.tabula.v3.ui.theme.LqFont
@@ -1194,57 +1194,49 @@ private fun NasResultSection(
 
     if (showRelease) {
         val candidates = vm.releaseCandidates()
-        AlertDialog(
-            onDismissRequest = { showRelease = false },
-            title = { Text("逐项过目并放行", fontWeight = FontWeight.Bold) },
-            text = {
-                Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+        LqConfirmDialog(
+            title = "逐项过目并放行",
+            text = "共 ${candidates.size} 项疑似消失。只勾你确认是自己清理的那些；没勾的一律不动。" +
+                "放行后会按同步方向执行镜像动作，不是只改基线。",
+            confirmText = "放行选中 ${approvedKeys.size} 项",
+            cancelText = "取消",
+            confirmEnabled = approvedKeys.isNotEmpty(),
+            onConfirm = {
+                vm.confirmRelease(approvedKeys)
+                approvedKeys = emptySet()
+                showRelease = false
+            },
+            onDismiss = { showRelease = false }
+        ) {
+            Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
+                candidates.take(50).forEach { candidate ->
+                    val key = candidate.identity.key
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Checkbox(
+                            checked = key in approvedKeys,
+                            onCheckedChange = { on ->
+                                approvedKeys = if (on) approvedKeys + key else approvedKeys - key
+                            }
+                        )
+                        Column {
+                            Text(key.substringBefore('@'), fontSize = LqFont.Caption, color = textColor)
+                            Text(
+                                candidate.reason + " · " + candidate.nasPaths.size + " 个副本",
+                                fontSize = LqFont.Micro,
+                                color = secondaryTextColor
+                            )
+                        }
+                    }
+                }
+                if (candidates.size > 50) {
                     Text(
-                        "共 ${candidates.size} 项疑似消失。只勾你确认是自己清理的那些；没勾的一律不动。" +
-                            "放行后会按同步方向执行镜像动作，不是只改基线。",
+                        "另有 ${candidates.size - 50} 项未列出；本轮只放行你勾中的项。",
                         fontSize = LqFont.Caption,
                         color = secondaryTextColor
                     )
-                    candidates.take(50).forEach { candidate ->
-                        val key = candidate.identity.key
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                            Checkbox(
-                                checked = key in approvedKeys,
-                                onCheckedChange = { on ->
-                                    approvedKeys = if (on) approvedKeys + key else approvedKeys - key
-                                }
-                            )
-                            Column {
-                                Text(key.substringBefore('@'), fontSize = LqFont.Caption, color = textColor)
-                                Text(
-                                    candidate.reason + " · " + candidate.nasPaths.size + " 个副本",
-                                    fontSize = LqFont.Micro,
-                                    color = secondaryTextColor
-                                )
-                            }
-                        }
-                    }
-                    if (candidates.size > 50) {
-                        Text(
-                            "另有 ${candidates.size - 50} 项未列出；本轮只放行你勾中的项。",
-                            fontSize = LqFont.Caption,
-                            color = secondaryTextColor
-                        )
-                    }
                 }
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = approvedKeys.isNotEmpty(),
-                    onClick = {
-                        vm.confirmRelease(approvedKeys)
-                        approvedKeys = emptySet()
-                        showRelease = false
-                    }
-                ) { Text("放行选中 ${approvedKeys.size} 项", fontWeight = FontWeight.Bold) }
-            },
-            dismissButton = { TextButton(onClick = { showRelease = false }) { Text("取消") } }
-        )
+            }
+        }
     }
 }
 
