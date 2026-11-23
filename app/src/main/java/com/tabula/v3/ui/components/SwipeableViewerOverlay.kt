@@ -406,9 +406,23 @@ fun SwipeableViewerOverlay(
         animationSpec = tween(durationMillis = 200),
         label = "remoteRatio"
     )
+    // r747（用户实锤「手机独有大图小一圈」）：本机行的宽高可能未知 —— 手机独有只拿到
+    // MediaStore URI，`toRecycleImageFile()` 填不出 width/height。以前这里直接退 1:1，
+    // 竖图就被塞进一个正方形里（上下留黑边），看起来比相册页小一圈。
+    // 现在按解码出的真实比例补，与远端页 `onAspectResolved` 同一手法。
+    var localRatios by remember { mutableStateOf<Map<String, Float>>(emptyMap()) }
+    val resolvedLocalRatio = currentImage
+        ?.takeIf { it.actualHeight <= 0 }
+        ?.let { image -> localRatios[image.key] }
+    val animatedLocalRatio by animateFloatAsState(
+        targetValue = resolvedLocalRatio?.takeIf { it > 0f } ?: 1f,
+        animationSpec = tween(durationMillis = 200),
+        label = "localRatio"
+    )
     val imageAspectRatio = when {
         currentImage != null ->
-            if (currentImage.actualHeight > 0) currentImage.actualWidth.toFloat() / currentImage.actualHeight else 1f
+            if (currentImage.actualHeight > 0) currentImage.actualWidth.toFloat() / currentImage.actualHeight
+            else animatedLocalRatio
         currentRemote != null -> animatedRemoteRatio
         else -> 1f
     }
@@ -699,6 +713,12 @@ fun SwipeableViewerOverlay(
                 SwipeableImagePage(
                     image = pageImage,
                     imageLoader = imageLoader,
+                    // r747：宽高未知的本机行，解码完成后把真实比例回报上来（容器尺寸随之修正）
+                    onAspectResolved = { ratio ->
+                        if (pageImage.actualHeight <= 0 && ratio > 0f) {
+                            localRatios = localRatios + (pageImage.key to ratio)
+                        }
+                    },
                     showHdr = showHdr,
                     showMotionPhoto = showMotionPhoto,
                     playMotionSound = playMotionSound,
@@ -1058,7 +1078,9 @@ private fun SwipeableImagePage(
     /** 详情抽屉高度；>0 时视频块上移，抽屉不遮视频。 */
     sheetHeight: androidx.compose.ui.unit.Dp = 0.dp,
     /** r675：底部操作行高度；视频控制栏浮在画面底部并上移让开它。 */
-    videoActionsInset: androidx.compose.ui.unit.Dp = 0.dp
+    videoActionsInset: androidx.compose.ui.unit.Dp = 0.dp,
+    /** r747：宽高未知时把解码出的真实宽高比回报给上层（上层据此定容器尺寸）。 */
+    onAspectResolved: (Float) -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -1085,6 +1107,9 @@ private fun SwipeableImagePage(
     LaunchedEffect(currentScale) {
         latestOnZoomChanged(currentScale)
     }
+
+    // r747：宽高未知时按解码结果反推比例（竖图不再被塞进 1:1 的框里）
+    var resolvedRatio by remember(image.key) { mutableStateOf<Float?>(null) }
 
     // HDR / Live Photo 功能
     val features = rememberImageFeatures(
@@ -1303,10 +1328,11 @@ private fun SwipeableImagePage(
         contentAlignment = Alignment.Center
     ) {
         // 计算图片实际显示尺寸（保持宽高比）
+        // r747：宽高未知（手机独有等只拿到 URI）时用解码出的真实比例，别再按 1:1。
         val aspectRatio = if (image.actualHeight > 0) {
             image.actualWidth.toFloat() / image.actualHeight
         } else {
-            1f
+            resolvedRatio ?: 1f
         }
         val containerRatio = maxWidth.value / maxHeight.value
         val (targetWidth, targetHeight) = if (aspectRatio > containerRatio) {
@@ -1481,6 +1507,16 @@ private fun SwipeableImagePage(
                     contentDescription = image.displayName,
                     imageLoader = imageLoader,
                     contentScale = ContentScale.Fit,
+                    onSuccess = { state ->
+                        if (image.actualHeight <= 0) {
+                            val size = state.painter.intrinsicSize
+                            if (size.width > 0f && size.height > 0f) {
+                                val ratio = size.width / size.height
+                                resolvedRatio = ratio
+                                onAspectResolved(ratio)
+                            }
+                        }
+                    },
                     modifier = Modifier.fillMaxSize()
                 )
                 

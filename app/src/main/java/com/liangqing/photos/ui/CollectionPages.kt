@@ -1,6 +1,7 @@
 package com.liangqing.photos.ui
 
 import android.app.Activity
+import com.tabula.v3.ui.components.UndoSnackbarBottom
 import com.tabula.v3.ui.components.asViewerItem
 import com.tabula.v3.ui.components.entryOrNull
 import com.tabula.v3.ui.components.imageOrNull
@@ -105,6 +106,7 @@ fun NasOnlyCollectionScreen(
     val vm: NasSyncViewModel = nasSyncViewModel()
     val nasRescan = rememberNasRescan(vm)
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val backlog = vm.currentBacklog
     // r304（用户拍板）：查看器里上滑隔离 / 下滑忽略掉的那一项先从本页列表摘除 ——
     // 隔离会触发一次重扫（有延迟），不能让用户看着画面以为没生效。
@@ -136,17 +138,27 @@ fun NasOnlyCollectionScreen(
     // r734（用户：各区域回执胶囊统一为手机牌堆撤销胶囊样式）：Toast 换 UndoSnackbar
     //（纯回执模式 undoText=""——隔离不可在浏览器里撤销，去隔离区放回）。
     var nasViewerReceipt by remember { mutableStateOf<String?>(null) }
+    // r747：回执要不要带「撤销」。只有**上滑隔离**能在本页就地撤销（下滑忽略要去 NAS 同步页恢复）。
+    var receiptUndoable by remember { mutableStateOf(false) }
+    var receiptKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
+    // 本次动作是不是上滑隔离 —— onDelete 置位，回执到达时据此决定给不给撤销按钮。
+    var pendingQuarantineKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
     LaunchedEffect(vm.lastActionOutcome) {
         val outcome = vm.lastActionOutcome ?: return@LaunchedEffect
         nasViewerReceipt = outcome.message
         if (outcome.keys.isNotEmpty()) {
             viewerRemovedKeys = viewerRemovedKeys + outcome.keys
             nasPendingRemoval = nasPendingRemoval - outcome.keys
+            receiptUndoable = pendingQuarantineKeys.isNotEmpty()
+            receiptKeys = pendingQuarantineKeys
         } else {
             // 失败回滚：乐观摘除的那几项放回列表。
             viewerRemovedKeys = viewerRemovedKeys - nasPendingRemoval
             nasPendingRemoval = emptySet()
+            receiptUndoable = false
+            receiptKeys = emptySet()
         }
+        pendingQuarantineKeys = emptySet()
         vm.consumeActionOutcome()
     }
 
@@ -328,15 +340,6 @@ fun NasOnlyCollectionScreen(
                 modifier = thumbModifier
             )
         },
-        bottomOverlay = {
-            com.tabula.v3.ui.components.UndoSnackbar(
-                visible = nasViewerReceipt != null,
-                message = nasViewerReceipt.orEmpty(),
-                undoText = "",
-                onUndo = {},
-                onDismiss = { nasViewerReceipt = null }
-            )
-        }
     )
 
     // 查看器统一（B1-3）：NAS 独有从单项 MediaViewerOverlay 切到统一查看器远端分支，
@@ -381,14 +384,48 @@ fun NasOnlyCollectionScreen(
                 viewerItem.entryOrNull?.let { entry ->
                     // r738：乐观摘除——飞出动画放完 pager 立刻换页；失败回执放回。
                     nasPendingRemoval = nasPendingRemoval + entry.key
+                    // r747：标记本次是隔离 —— 成功回执才会给「撤销」。
+                    pendingQuarantineKeys = setOf(entry.key)
                     vm.cleanBacklog(setOf(entry.key))
                 }
             },
             onClassify = { viewerItem ->
                 viewerItem.entryOrNull?.let { entry ->
+                    // 忽略不可在本页撤销（去 NAS 同步页恢复忽略名单），回执只报结果。
+                    pendingQuarantineKeys = emptySet()
                     vm.ignoreIdentities(setOf(entry.key))
                     viewerRemovedKeys = viewerRemovedKeys + entry.key
                 }
+            }
+        )
+    }
+
+    // r747（用户报障「NAS 独有上滑后没有撤销胶囊」）：回执必须画在**大图之上**。
+    // 大图是页面里后发射的覆盖层，CollectionScreen 的 bottomOverlay 槽在它下面 ——
+    // 之前回执就藏在大图背后，上滑后什么都看不见。这里单独浮一层，并给隔离回执补上撤销。
+    Box(Modifier.fillMaxSize()) {
+        UndoSnackbarBottom(
+            visible = nasViewerReceipt != null,
+            message = nasViewerReceipt.orEmpty(),
+            undoText = if (receiptUndoable) "撤销" else "",
+            onUndo = {
+                scope.launch {
+                    val ok = vm.undoNasQuarantine()
+                    if (ok) {
+                        // 放回列表：把这几项从「已摘除」里拿掉，宫格与查看器都会重新出现。
+                        viewerRemovedKeys = viewerRemovedKeys - receiptKeys
+                        nasViewerReceipt = "已撤销，文件已放回原位。"
+                    } else {
+                        nasViewerReceipt = "撤销失败，可在隔离区里手动放回。"
+                    }
+                    receiptUndoable = false
+                    receiptKeys = emptySet()
+                }
+            },
+            onDismiss = {
+                nasViewerReceipt = null
+                receiptUndoable = false
+                receiptKeys = emptySet()
             }
         )
     }
@@ -760,6 +797,7 @@ fun SizeMismatchCollectionScreen(
 ) {
     val vm: NasSyncViewModel = nasSyncViewModel()
     val nasRescan = rememberNasRescan(vm)
+    val scope = rememberCoroutineScope()
     val backlog = vm.currentBacklog
     // r304（用户拍板）：与 NAS 独有同款 —— 上滑把 NAS 那份移入隔离区、下滑忽略整组。
     // 本页一组两副本，身份键是「nasKey|phoneKey」，摘除时用同一个复合键。
@@ -767,6 +805,10 @@ fun SizeMismatchCollectionScreen(
     // r741（用户：四清单回执胶囊统一 + 删除卡顿同修）：乐观摘除 + 回执胶囊。
     var smViewerReceipt by remember { mutableStateOf<String?>(null) }
     var smPendingRemoval by remember { mutableStateOf<Set<String>>(emptySet()) }
+    // r747：与 NAS 独有同款 —— 隔离回执给「撤销」，忽略不给。
+    var smReceiptUndoable by remember { mutableStateOf(false) }
+    var smReceiptKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var smPendingQuarantineKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
     val rawItems = backlog?.sizeMismatch.orEmpty()
     // r310（跨页一致性）：同 NAS 独有页，把剔除提到 items 这一层，宫格 entries 才会同步。
     val items = remember(rawItems, viewerRemovedKeys, smPendingRemoval) {
@@ -793,11 +835,16 @@ fun SizeMismatchCollectionScreen(
             if (compound.isNotEmpty()) {
                 viewerRemovedKeys = viewerRemovedKeys + compound
                 smPendingRemoval = smPendingRemoval - compound
+                smReceiptUndoable = smPendingQuarantineKeys.isNotEmpty()
+                smReceiptKeys = compound.toSet()
             }
         } else {
             viewerRemovedKeys = viewerRemovedKeys - smPendingRemoval
             smPendingRemoval = emptySet()
+            smReceiptUndoable = false
+            smReceiptKeys = emptySet()
         }
+        smPendingQuarantineKeys = emptySet()
         vm.consumeActionOutcome()
     }
 
@@ -875,15 +922,6 @@ fun SizeMismatchCollectionScreen(
                 modifier = thumbModifier
             )
         },
-        bottomOverlay = {
-            com.tabula.v3.ui.components.UndoSnackbar(
-                visible = smViewerReceipt != null,
-                message = smViewerReceipt.orEmpty(),
-                undoText = "",
-                onUndo = {},
-                onDismiss = { smViewerReceipt = null }
-            )
-        }
     )
 
     // 查看器统一（B1-3）：大小不同页的 NAS 旧版同样切到统一查看器远端分支，获得翻页。
@@ -924,14 +962,44 @@ fun SizeMismatchCollectionScreen(
                 viewerItem.entryOrNull?.let { entry ->
                     // r741：乐观摘除——飞出后立刻换页；失败回执放回。
                     smPendingRemoval = smPendingRemoval + entry.key
+                    // r747：标记本次是隔离 —— 成功回执才给「撤销」。
+                    smPendingQuarantineKeys = setOf(entry.key.substringBefore('|'))
                     vm.cleanBacklog(setOf(entry.key.substringBefore('|')))
                 }
             },
             onClassify = { viewerItem ->
                 viewerItem.entryOrNull?.let { entry ->
+                    smPendingQuarantineKeys = emptySet()
                     vm.ignoreIdentities(setOf(entry.key.substringBefore('|')))
                     viewerRemovedKeys = viewerRemovedKeys + entry.key
                 }
+            }
+        )
+    }
+
+    // r747：与 NAS 独有同款 —— 回执必须浮在大图之上（否则藏在大图背后看不见）。
+    Box(Modifier.fillMaxSize()) {
+        UndoSnackbarBottom(
+            visible = smViewerReceipt != null,
+            message = smViewerReceipt.orEmpty(),
+            undoText = if (smReceiptUndoable) "撤销" else "",
+            onUndo = {
+                scope.launch {
+                    val ok = vm.undoNasQuarantine()
+                    if (ok) {
+                        viewerRemovedKeys = viewerRemovedKeys - smReceiptKeys
+                        smViewerReceipt = "已撤销，文件已放回原位。"
+                    } else {
+                        smViewerReceipt = "撤销失败，可在隔离区里手动放回。"
+                    }
+                    smReceiptUndoable = false
+                    smReceiptKeys = emptySet()
+                }
+            },
+            onDismiss = {
+                smViewerReceipt = null
+                smReceiptUndoable = false
+                smReceiptKeys = emptySet()
             }
         )
     }

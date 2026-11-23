@@ -1,8 +1,8 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r746 快照 · 2026-11-23 · **已出货 574（0.59.6），用户已装 569**）
+## 🚨 换手第一屏（r747 快照 · 2026-11-23 · **已出货 575（0.59.7），用户已装 569**）
 
-- **代码 HEAD = r746（`git log -1` 自取）**。版本 **574 / 0.59.6-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**用户已确认手机上是 569（r741）**，570–574 待装（装 574 即可，含全部）。包=`两清-r746-牌堆大图下滑改归类-0.59.6.apk`（126,502,650 B / md5 `4a2169f54ddd7cc2a75ea3ec2b39b6bc`；dex 红线 PASS，最高 NasDeckScreenKt=191 / CollectionScreenKt=171 / AlbumViewScreenKt=164 / DeckScreenKt=159）。GATE **1351/0/0/8**（210 XML）+ detekt 0 + lint 0 errors（41W）全绿。
+- **代码 HEAD = r747（`git log -1` 自取）**。版本 **575 / 0.59.7-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**用户已确认手机上是 569（r741）**，570–575 待装（装 575 即可，含全部）。包=`两清-r747-大图比例与回执修复-0.59.7.apk`（126,535,418 B / md5 `03061beab699440064e2eb44b50c2144`；dex 红线 PASS，最高 NasDeckScreenKt=191 / CollectionScreenKt=171 / AlbumViewScreenKt=164 / DeckScreenKt=159）。GATE **1354/0/0/8**（211 XML）+ detekt 0 + lint 0 errors（41W）全绿。
 - **本日主线（r718~r741）：牌堆/查看器全面统一工程**——核心是把「手机牌堆 / NAS 四清单牌堆 / 图库四清单浏览器 / 搜索页」的大图查看器收敛为**同一个组件 SwipeableViewerOverlay**，并把卡片渲染、手势、回执胶囊、完成页口径全部对齐。以下按主题汇总（详细轮次见下方 r7xx 条目）：
 
   **① 查看器统一（组件层）**
@@ -42,6 +42,27 @@
   - 使用前须知：logo 120→72dp、头部固定只滚卡片、正文两端对齐（r713）。
 - **⚠️ 三条工程铁律（本轮反复踩）**：①**多函数文件的 python 锚点插入必先 grep 全文件确认锚点唯一**——本轮两次把代码插进错误函数（CollapsibleCollectionHeader/SizeMismatch），编译错误行号会指向错误函数，先确认函数边界；②**改共享构件前必 grep `app/src/test` 同族守卫字符串**（NasDeckAlignmentTest / ButtonUnificationTest / LqDocPageConsistencyTest 都钉过源码，本轮守卫红过 2 次）；③**GATE 红时绝不出货**——本轮两次 detekt 红期间打出包，必须 `testDebugUnitTest && detekt && lintDebug` 全绿后才 `lq_ship.py`。
 - **历史轮次**（r702 及以前）见下方按版本分节的条目；本节只保留近 40 轮的摘要。
+
+### 0.20 r747（2026-11-23）—— 手机独有大图比例 + 四清单回执 z 序
+
+- **用户实锤①**：手机独有浏览器点开大图，图片「小一圈」。
+  **根因**：r744 切本地管线后，`toRecycleImageFile()` 只拿到 MediaStore URI，`width/height` 只能填 0；
+  查看器两处都按 1:1 兜底（组件级 `imageAspectRatio`、页面级 `aspectRatio`）⇒ 竖图被塞进正方形。
+  **修法**：与远端页 `onAspectResolved` 同一手法 —— 本地页 HD `AsyncImage.onSuccess` 用
+  `painter.intrinsicSize` 反推比例，回报给组件（`localRatios` map）与页面自身（`resolvedRatio`），
+  两处都改成「宽高未知时用解码结果」。
+- **用户实锤②**：NAS 独有浏览器点开大图、上滑隔离后「没有撤销胶囊」。
+  **根因两条**：① 回执挂在 `CollectionScreen` 的 `bottomOverlay` 槽，而大图是页面里**后发射**的
+  覆盖层，z 序把回执盖住了（大图又不会自动关，所以永远看不见）；
+  ② 槽里是纯回执模式（`undoText=""`），本来就没有撤销按钮。
+  **修法**：回执从槽里撤出，改为在大图之后单独浮一层 `Box(fillMaxSize) { UndoSnackbarBottom(...) }`；
+  隔离回执补「撤销」→ `vm.undoNasQuarantine()`，成功后把条目从 `viewerRemovedKeys` 放回列表。
+  忽略（下滑）仍不给撤销（去 NAS 同步页恢复忽略名单）。
+- **顺带**：大小不同页同一病灶（`smViewerReceipt` 也在槽里、也在大图背后），一并修掉并补撤销。
+- **护栏**：`ViewerReceiptAndAspectTest` 3 条（比例从解码结果补、回执在大图之后且不挂回槽、
+  两页都有撤销）。
+- **坑**：`SwipeableImagePage` 新参数 `onAspectResolved` 一开始插在无默认值参数前面 ⇒
+  `ComposableParamOrder` 红（r542 同款）；移到参数表末尾即好。
 
 ### 0.19 r746（2026-11-23）—— 牌堆大图下滑改回「归类到图集」
 
