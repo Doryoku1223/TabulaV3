@@ -1141,46 +1141,13 @@ private fun SwipeableImagePage(
         }
     }
 
-    fun clampOffset(offset: Offset, scale: Float, size: Size): Offset {
-        if (size.width <= 0f || size.height <= 0f) return Offset.Zero
-        val maxOffsetX = ((size.width * scale) - size.width).coerceAtLeast(0f) / 2f
-        val maxOffsetY = ((size.height * scale) - size.height).coerceAtLeast(0f) / 2f
-        return Offset(
-            x = offset.x.coerceIn(-maxOffsetX, maxOffsetX),
-            y = offset.y.coerceIn(-maxOffsetY, maxOffsetY)
-        )
-    }
+    // r752：钳制与归位与远端页同源（ViewerZoomPolicy），不再各写一份。
+    fun clampOffset(offset: Offset, scale: Float, size: Size): Offset =
+        ViewerZoomPolicy.clampOffset(offset, scale, size)
 
-    // 动画恢复到原比例
     fun animateToOriginalScale() {
-        scope.launch {
-            launch {
-                animatedScale.animateTo(
-                    targetValue = minScale,
-                    animationSpec = spring(
-                        dampingRatio = 0.8f,
-                        stiffness = 400f
-                    )
-                )
-            }
-            launch {
-                animatedOffsetX.animateTo(
-                    targetValue = 0f,
-                    animationSpec = spring(
-                        dampingRatio = 0.8f,
-                        stiffness = 400f
-                    )
-                )
-            }
-            launch {
-                animatedOffsetY.animateTo(
-                    targetValue = 0f,
-                    animationSpec = spring(
-                        dampingRatio = 0.8f,
-                        stiffness = 400f
-                    )
-                )
-            }
+        with(ViewerZoomPolicy) {
+            scope.animateToOriginal(animatedScale, animatedOffsetX, animatedOffsetY)
         }
     }
 
@@ -1629,21 +1596,13 @@ private fun RemoteViewerPage(
     val latestOnZoomChanged by androidx.compose.runtime.rememberUpdatedState(onZoomChanged)
     LaunchedEffect(currentScale) { latestOnZoomChanged(currentScale) }
 
-    fun clampRemote(offset: Offset, scale: Float, size: Size): Offset {
-        if (size.width <= 0f || size.height <= 0f) return Offset.Zero
-        val maxOffsetX = ((size.width * scale) - size.width).coerceAtLeast(0f) / 2f
-        val maxOffsetY = ((size.height * scale) - size.height).coerceAtLeast(0f) / 2f
-        return Offset(
-            x = offset.x.coerceIn(-maxOffsetX, maxOffsetX),
-            y = offset.y.coerceIn(-maxOffsetY, maxOffsetY)
-        )
-    }
+    // r752：与本地页共用同一套钳制与归位（此前四份逐字相同的实现）
+    fun clampRemote(offset: Offset, scale: Float, size: Size): Offset =
+        ViewerZoomPolicy.clampOffset(offset, scale, size)
 
     fun animateRemoteToOriginal() {
-        scope.launch {
-            launch { animatedScale.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = 400f)) }
-            launch { animatedOffsetX.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 400f)) }
-            launch { animatedOffsetY.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 400f)) }
+        with(ViewerZoomPolicy) {
+            scope.animateToOriginal(animatedScale, animatedOffsetX, animatedOffsetY)
         }
     }
 
