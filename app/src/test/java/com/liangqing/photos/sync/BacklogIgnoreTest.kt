@@ -153,6 +153,26 @@ class BacklogIgnoreTest {
         assertSame(full, full.restoringQuarantined(full.copy(nasOnly = emptyList())))
     }
 
+    /**
+     * r763：隔离区「还原」成功后立刻并回 NAS 独有清单（以前要等下一轮自动扫描，15 分钟节流）。
+     */
+    @Test
+    fun restoringQuarantinedNasPutsTheEntryBackImmediately() {
+        val observed = observed(nas = listOf("a.jpg", "b.jpg"), phone = listOf("a.jpg"))
+        val full = BacklogPlanner.analyze(observed, Fixtures.phoneOnly())
+        val b = full.nasOnly.first()
+        val emptied = full.hidingQuarantinedNas(setOf(b.identity.key))
+        assertTrue(emptied.nasOnly.isEmpty())
+
+        val restored = emptied.restoringQuarantinedNas(listOf(b))
+        assertEquals(1, restored.nasOnly.size)
+        assertEquals(b.identity.key, restored.nasOnly.first().identity.key)
+        // 已经在清单里 / 重复还原 / 空入参：原样返回，不能加出重影。
+        assertSame(full, full.restoringQuarantinedNas(listOf(b)))
+        assertSame(full, full.restoringQuarantinedNas(emptyList()))
+        assertSame(restored, restored.restoringQuarantinedNas(listOf(b)))
+    }
+
     @Test
     fun hidingIgnoredKeepsReportWhenNothingMatches() {
         val observed = observed(nas = listOf("a.jpg", "b.jpg"), phone = listOf("a.jpg"))

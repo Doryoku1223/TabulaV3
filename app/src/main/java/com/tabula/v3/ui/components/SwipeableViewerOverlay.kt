@@ -20,6 +20,7 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -835,65 +836,15 @@ fun SwipeableViewerOverlay(
         // 处置手势的视觉提示：上滑时顶部淡入删除，下滑时底部淡入归类（r179）。
         // r202：按「当前页」判能力（本机页 / remoteItems 远端页各自认自己的回调），
         // 并用 hintProgress 平滑收尾 —— 之前松手瞬间归零，提示条是"啪"地消失。
-        if (hintProgress != 0f && !isExiting) {
-            val upProgress = (-hintProgress).coerceIn(0f, 1f)
-            val downProgress = hintProgress.coerceIn(0f, 1f)
-            if (upProgress > 0f && canDeleteCurrent) {
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .statusBarsPadding()
-                        // r757：原来 24dp —— 页码条（statusBar 以下 ≈ 44dp）的下沿被压住一小截。
-                        .padding(top = ViewerSwipePolicy.HINT_TOP_PADDING_DP.dp)
-                        .graphicsLayer { alpha = upProgress }
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(swipeHints.upTint.copy(alpha = 0.85f))
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(
-                        swipeHints.upIcon,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Text(
-                        swipeHints.upText,
-                        color = Color.White,
-                        fontSize = LqFont.Caption,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-            }
-            if (downProgress > 0f && canClassifyCurrent) {
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .navigationBarsPadding()
-                        .padding(bottom = 120.dp)
-                        .graphicsLayer { alpha = downProgress }
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(swipeHints.downTint.copy(alpha = 0.85f))
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(
-                        swipeHints.downIcon,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Text(
-                        swipeHints.downText,
-                        color = Color.White,
-                        fontSize = LqFont.Caption,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-            }
-        }
+        // r763（用户报障「NAS 独有查看器下滑卡的很」）：提示条改由 SwipeHintLayers 画，
+        // 透明度只在绘制相位读 —— 拖动时不再每帧重组整个查看器（含 pager 与远端页）。
+        SwipeHintLayers(
+            progress = { hintProgress },
+            isExiting = isExiting,
+            canUp = canDeleteCurrent,
+            canDown = canClassifyCurrent,
+            hints = swipeHints
+        )
 
         // r231：当前页能不能分享（本地张 / 带 localUri 的本机条目；真 NAS 项没有）。
         // 视频页不给：底部这一栏与播放控制栏抢同一条位置（信息胶囊在视频页也正是为此隐藏的），
@@ -1444,14 +1395,24 @@ private fun SwipeableImagePage(
                         bottomInset = if (infoExpanded) sheetHeight else 0.dp,
                         controlsBottomInset = videoActionsInset
                     )
-                    androidx.compose.material3.TextButton(
-                        onClick = { onDismiss() },
+                    // r763（用户报障「播放器右上角关闭按钮没和页码条在一排」）：页码条是
+                    // statusBarsPadding + 上下各 12dp + bodyMedium 一行（20dp）⇒ 文字中心在状态栏下
+                    // 22dp。这里用同高的 44dp 槽位把关闭按钮垂直居中，两者就同一排
+                    // （原来 6dp 外距 + 48dp 按钮中心在 30dp，高了 8dp）。
+                    Box(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .statusBarsPadding()
-                            .padding(6.dp)
+                            .height(44.dp)
+                            .padding(end = 6.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Text("关闭", color = Color.White.copy(alpha = 0.85f), fontSize = LqFont.Caption)
+                        androidx.compose.material3.TextButton(
+                            onClick = { onDismiss() },
+                            modifier = Modifier.height(44.dp)
+                        ) {
+                            Text("关闭", color = Color.White.copy(alpha = 0.85f), fontSize = LqFont.Caption)
+                        }
                     }
                 }
             } else {
@@ -1556,6 +1517,80 @@ private fun SwipeableImagePage(
                             (photoTop + insetPx).coerceIn(edgePx, maxY).roundToInt()
                         )
                     }
+            )
+        }
+    }
+}
+
+/**
+ * 上滑 / 下滑处置的手势提示条（r179 / r202 的样式，r763 把开销挪出组合相位）。
+ *
+ * 以前这里在**组合期**读 `hintProgress`（`animateFloatAsState` 的值），拖动时每帧都会让整个
+ * 查看器重组一遍 —— 连同 HorizontalPager 与远端页面。实测（模拟器 + mock NAS，NAS 独有
+ * 大图连续下滑 5 次）：janky 42.86%、50 分位 40ms。提示条本身只有一行图标 + 常量文字，
+ * 常驻组合的代价可忽略；透明度改在 `graphicsLayer` 的绘制相位读，动画就不再引发重组。
+ */
+@Composable
+private fun BoxScope.SwipeHintLayers(
+    progress: () -> Float,
+    isExiting: Boolean,
+    canUp: Boolean,
+    canDown: Boolean,
+    hints: ViewerSwipeHints
+) {
+    if (isExiting) return
+    if (canUp) {
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                // r757：原来 24dp —— 页码条（statusBar 以下 ≈ 44dp）的下沿被压住一小截。
+                .padding(top = ViewerSwipePolicy.HINT_TOP_PADDING_DP.dp)
+                .graphicsLayer { alpha = (-progress()).coerceIn(0f, 1f) }
+                .clip(RoundedCornerShape(20.dp))
+                .background(hints.upTint.copy(alpha = 0.85f))
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(
+                hints.upIcon,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(16.dp)
+            )
+            Text(
+                hints.upText,
+                color = Color.White,
+                fontSize = LqFont.Caption,
+                fontWeight = FontWeight.Medium
+            )
+        }
+    }
+    if (canDown) {
+        Row(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = 120.dp)
+                .graphicsLayer { alpha = progress().coerceIn(0f, 1f) }
+                .clip(RoundedCornerShape(20.dp))
+                .background(hints.downTint.copy(alpha = 0.85f))
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(
+                hints.downIcon,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(16.dp)
+            )
+            Text(
+                hints.downText,
+                color = Color.White,
+                fontSize = LqFont.Caption,
+                fontWeight = FontWeight.Medium
             )
         }
     }
@@ -1694,14 +1729,21 @@ private fun RemoteViewerPage(
                     controlsBottomInset = videoActionsInset,
                     onAspectRatio = { ratio -> if (!aspectReported) { aspectReported = true; onAspectResolved(ratio) } }
                 )
-                androidx.compose.material3.TextButton(
-                    onClick = onDismiss,
+                // r763：同本地页 —— 44dp 槽位与页码条（状态栏下 12dp + 20dp 行高）垂直对齐。
+                Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .statusBarsPadding()
-                        .padding(6.dp)
+                        .height(44.dp)
+                        .padding(end = 6.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Text("关闭", color = Color.White.copy(alpha = 0.85f), fontSize = LqFont.Caption)
+                    androidx.compose.material3.TextButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.height(44.dp)
+                    ) {
+                        Text("关闭", color = Color.White.copy(alpha = 0.85f), fontSize = LqFont.Caption)
+                    }
                 }
             }
         } else {

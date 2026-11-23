@@ -161,7 +161,14 @@ private fun DeckCardView(
                 item = item.media,
                 urlFor = p.nasUrlFor ?: { "" },
                 authHeader = p.nasAuthHeader ?: { "" },
-                onAspectRatio = p.onNasCardAspectRatio,
+                // r763（用户报障「NAS 牌堆里部分横版照片会变成竖版」）：三层卡都会加载自己的图，
+                // 每张加载完都会回调实测宽高比；以前三个回调写同一个 state，
+                // 邻卡（竖版下一张）后加载完就把当前横版卡改成了竖版。只认当前卡的比例。
+                onAspectRatio = { ratio ->
+                    if (aspectRatioAppliesToCurrentCard(item.key, p.items.getOrNull(p.currentIndex)?.key)) {
+                        p.onNasCardAspectRatio?.invoke(ratio)
+                    }
+                },
                 modifier = modifier,
                 cornerRadius = cornerRadius,
                 elevation = elevation,
@@ -193,6 +200,14 @@ private fun DeckCardView(
  * @param isAdaptive 是否为自适应模式
  * @return 卡片的宽高比
  */
+/**
+ * r763（用户报障「NAS 牌堆里部分横版照片会变成竖版」）：三层卡各自会加载图并回报实测宽高比，
+ * 但牌堆只有一个宽高比 state —— 邻卡（竖版下一张）后加载完会把当前横版卡顶成竖版。
+ * 只有**当前卡**的比例允许改牌堆几何。
+ */
+internal fun aspectRatioAppliesToCurrentCard(cardKey: String, currentKey: String?): Boolean =
+    currentKey != null && cardKey == currentKey
+
 internal fun calculateCardAspectRatio(imageAspectRatio: Float, isAdaptive: Boolean): Float {
     if (!isAdaptive) return 3f / 4f  // 固定模式：3:4
 

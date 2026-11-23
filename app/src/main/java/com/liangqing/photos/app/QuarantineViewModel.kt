@@ -102,6 +102,39 @@ class QuarantineViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     /**
+     * r763：本轮还原成功、已经搬回 NAS 的条目。隔离区页取走它，立刻并回「NAS 独有」清单
+     * （否则要等下一轮自动扫描，用户看到的就是「恢复得很慢」）。
+     */
+    var restoredForSync: List<QuarantinedItem> by mutableStateOf(emptyList())
+        private set
+
+    /** r763：手机上确实没有这份文件时的反馈（不弹空系统框）。 */
+    fun noticePhoneRestoreEmpty() {
+        lastActionMessage = "手机相册里找不到这些照片（它们可能只在 NAS 上）。"
+    }
+
+    fun takeRestoredForSync(): List<QuarantinedItem> {
+        val pending = restoredForSync
+        restoredForSync = emptyList()
+        return pending
+    }
+
+    /**
+     * r763（用户报障「点去手机恢复，手机上面找不到」）：这批条目在手机相册里还找得到几个。
+     * 隔离区里的东西大多本来只存在于 NAS（「NAS 独有」），手机上没行 → 不该再问用户。
+     */
+    private suspend fun phoneCopyCount(items: List<QuarantinedItem>): Int = withContext(Dispatchers.IO) {
+        val identities = items.mapNotNull { item ->
+            item.sizeBytes?.let { com.liangqing.photos.sync.Identities.of(item.displayName, it) }
+        }
+        if (identities.isEmpty()) return@withContext 0
+        val source = com.liangqing.photos.phone.PhoneMediaSource(
+            com.liangqing.photos.phone.AndroidMediaRowSource(getApplication<Application>().contentResolver)
+        )
+        runCatching { source.urisForIdentities(identities).values.sumOf { it.size } }.getOrDefault(0)
+    }
+
+    /**
      * 把待确认条目映射成手机上的 URI，并生成系统"从回收站恢复"请求。
      * 返回 null 表示手机上已经找不到这些文件（或系统版本不支持），界面据此只提示、不弹框。
      */
@@ -156,7 +189,17 @@ class QuarantineViewModel(application: Application) : AndroidViewModel(applicati
                 "已还原 ${summary.okCount} 项，${summary.failedCount} 项失败。"
             }
             // 还原成功才问手机端；失败的没搬回去，问了也没有意义。
-            if (summary.okCount > 0) phoneRestorePrompt = summary.restored
+            restoredForSync = summary.restored
+            if (summary.okCount > 0) {
+                // r763：先确认手机上真的有副本，再问「要不要去手机端恢复」。只有 NAS 那一份时
+                // 弹了也白弹 —— 用户点进去只能看到空列表。
+                if (phoneCopyCount(summary.restored) > 0) {
+                    phoneRestorePrompt = summary.restored
+                } else {
+                    lastActionMessage =
+                        "${lastActionMessage.orEmpty()} 手机上没找到这些照片，只还原了 NAS 上的那份。"
+                }
+            }
         }
     }
 

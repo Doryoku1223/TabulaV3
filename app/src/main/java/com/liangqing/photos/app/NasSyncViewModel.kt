@@ -30,6 +30,7 @@ import com.liangqing.photos.sync.SyncPolicy
 import com.liangqing.photos.sync.hidingIgnored
 import com.liangqing.photos.sync.hidingQuarantinedNas
 import com.liangqing.photos.sync.restoringQuarantined
+import com.liangqing.photos.sync.restoringQuarantinedNas
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -1470,6 +1471,9 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                     lastNasQuarantineMoves = report.nasMoves.map {
                         LastNasQuarantine(originPath = it.originPath, quarantinePath = it.quarantinePath)
                     }
+                    // r763：隔离成功后共享的隔离区清单缓存（图库四瓦片 / 牌堆）还停在旧的，
+                    // 30 秒内进隔离区看到的还是上一份——直接作废，跟单份直搬路径同一口径。
+                    QuarantineListCache.invalidate()
                 }
                 // r310（与 r304 applyIgnored 同源）：currentBacklog 首读 proposed?.backlog，
                 // 以前只改 state ⇒ 隔离完清单纹丝不动，必须重扫才更新。
@@ -1742,6 +1746,39 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         if (current is SyncUiState.Planned) state = current.copy(backlog = restored)
         stickyBacklog = restored
         runCatching { cache.save(cacheScopeKey(), restored) }
+    }
+
+    /**
+     * r763（用户报障「隔离区下滑恢复后，NAS 独有里面恢复的比较慢」）：隔离区还原成功后
+     * 立刻把这几条并回 NAS 独有清单，不再等自动扫描（15 分钟节流）。
+     *
+     * 隔离区页（[com.liangqing.photos.app.QuarantineViewModel]）与 NAS 清单各持一个 VM，
+     * 这里只收「已经搬回 NAS 的条目」，用原路径 + 文件名 + 大小拼回身份键；拿不到大小的
+     * 条目跳过（身份键离不开字节数，宁可不虚构一条）。下一轮真扫描会以磁盘为准再校一次。
+     */
+    suspend fun restoreQuarantinedEntries(items: List<com.liangqing.photos.nas.QuarantinedItem>) {
+        if (items.isEmpty()) return
+        val restored = items.mapNotNull { item ->
+            val size = item.sizeBytes ?: return@mapNotNull null
+            com.liangqing.photos.sync.NasOnlyItem(
+                identity = com.liangqing.photos.sync.Identities.of(item.displayName, size),
+                paths = listOf(item.originalPath.value),
+                sizeBytes = size,
+                lastModifiedMillis = item.lastModifiedMillis
+            )
+        }
+        if (restored.isEmpty()) return
+        val base = currentBacklog ?: return
+        val merged = base.restoringQuarantinedNas(restored)
+        if (merged === base) return
+        proposed = proposed?.copy(backlog = merged)
+        val current = state
+        if (current is SyncUiState.Planned) state = current.copy(backlog = merged)
+        stickyBacklog = merged
+        // 界面先更新，Room 回写放 IO（调用点来自隔离区页的 LaunchedEffect，跑在主线程）。
+        withContext(Dispatchers.IO) {
+            runCatching { cache.save(cacheScopeKey(), merged) }
+        }
     }
 
     suspend fun undoNasQuarantine(): Boolean = withContext(Dispatchers.IO) {

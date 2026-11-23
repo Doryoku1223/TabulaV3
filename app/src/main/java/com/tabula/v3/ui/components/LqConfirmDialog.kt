@@ -169,6 +169,11 @@ fun LqConfirmDialog(
                             text = cancelText,
                             onClick = onDismiss,
                             tone = LqButtonTone.Secondary,
+                            // r763（用户报障「去手机恢复」被挤成两行）：两个等宽胶囊各占
+                            // (320-48-12)/2 = 130dp，20dp 内边距下 6 个汉字放不下。并排时
+                            // 统一单行 + 收窄内边距（LqButton 早就支持这两个参数）。
+                            singleLine = true,
+                            horizontalPadding = 12.dp,
                             modifier = Modifier.weight(1f)
                         )
 
@@ -181,6 +186,9 @@ fun LqConfirmDialog(
                         enabled = confirmEnabled,
                         tone = LqButtonTone.Primary,
                         accentColor = if (isDestructive) TabulaColors.DangerRed else LqColor.AccentBlue,
+                        // r763：并排时一律单行（确认文案也可以很长，如「去手机端恢复」）。
+                        singleLine = true,
+                        horizontalPadding = if (cancelText.isNotEmpty()) 12.dp else 20.dp,
                         modifier = Modifier
                             .then(
                                 if (cancelText.isNotEmpty()) Modifier.weight(1f)

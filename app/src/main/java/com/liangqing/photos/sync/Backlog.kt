@@ -108,12 +108,26 @@ fun BacklogReport.hidingIgnored(ignored: Set<String>): BacklogReport {
  */
 fun BacklogReport.restoringQuarantined(removed: BacklogReport): BacklogReport {
     if (removed.nasOnly.isEmpty() && removed.sizeMismatch.isEmpty()) return this
-    val haveNas = nasOnly.mapTo(HashSet()) { it.identity.key }
     val haveMismatch = sizeMismatch.mapTo(HashSet()) { it.nasIdentity.key }
-    val addNas = removed.nasOnly.filter { it.identity.key !in haveNas }
     val addMismatch = removed.sizeMismatch.filter { it.nasIdentity.key !in haveMismatch }
-    if (addNas.isEmpty() && addMismatch.isEmpty()) return this
-    return copy(nasOnly = nasOnly + addNas, sizeMismatch = sizeMismatch + addMismatch)
+    val withNas = restoringQuarantinedNas(removed.nasOnly)
+    if (addMismatch.isEmpty()) return withNas
+    return withNas.copy(sizeMismatch = withNas.sizeMismatch + addMismatch)
+}
+
+/**
+ * r763（用户报障「隔离区下滑恢复后，NAS 独有里面恢复的比较慢」）：隔离区「还原」成功后，
+ * 立刻把这几条并回 NAS 独有清单，而不是等下一轮自动扫描（节流 15 分钟）才冒出来。
+ *
+ * 只按身份键补缺，不重排、不动手机侧与对齐统计；隔离区页手里没有 `NasOnlyItem`，
+ * 用「原路径 + 文件名 + 大小」就地拼一条（身份键 = 文件名@字节数，与扫描口径一致）。
+ */
+fun BacklogReport.restoringQuarantinedNas(items: List<NasOnlyItem>): BacklogReport {
+    if (items.isEmpty()) return this
+    val haveNas = nasOnly.mapTo(HashSet()) { it.identity.key }
+    val addNas = items.filter { it.identity.key !in haveNas }
+    if (addNas.isEmpty()) return this
+    return copy(nasOnly = nasOnly + addNas)
 }
 
 /**
