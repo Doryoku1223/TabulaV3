@@ -376,7 +376,10 @@ fun RecycleBinScreen(
                 
                 if (viewMode == MediaViewMode.GRID) {
                 LazyVerticalStaggeredGrid(
-                    columns = StaggeredGridCells.Fixed(3),
+                    columns = StaggeredGridCells.Fixed(
+                        // r795：宽屏按相册宫格口径 +1 列（原来写死 3 列，720dp 上每格 236dp）。
+                        com.tabula.v3.ui.components.LqResponsive.photoGridColumns(3)
+                    ),
                     state = staggeredGridState,
                     modifier = Modifier
                         .fillMaxSize()

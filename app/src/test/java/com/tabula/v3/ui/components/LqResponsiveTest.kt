@@ -111,4 +111,25 @@ class LqResponsiveTest {
         assertTrue("最大 20 张照片页要加宽屏补白", gutterIn("com/tabula/v3/ui/screens/TopLargeFilesScreen.kt"))
         assertTrue("其他图集页要加宽屏补白", gutterIn("com/tabula/v3/ui/screens/OtherAlbumsScreen.kt"))
     }
+
+    /**
+     * r795：宽屏收尾第三批（720dp 真机目视 + 代码普查各半）。
+     *
+     * - 重复对比页是**卡片列表**不是网格：720dp 实测卡片横跨 680dp、文件路径单行 605dp，
+     *   与设置页 640dp 上限不是一套东西 ⇒ 补 wideSideGutter。
+     * - 回收站 / 搜索页是**照片宫格**：列数与相册宫格同一口径（宽屏 +1 列），原来都写死 3。
+     *   （这条只钉列数令牌，不钉像素；真机 720dp 已目视。）
+     */
+    @Test
+    fun `wide screens - duplicate card list is capped and photo grids add a lane`() {
+        assertTrue("重复对比页要加宽屏补白（原来 20dp 死值，720dp 上卡片横跨 680dp）",
+            read("com/liangqing/photos/ui/NasDuplicateGroupsScreen.kt")
+                .contains("LqResponsive.wideSideGutter()"))
+        assertTrue("回收站宫格列数要按宽屏 +1（原来写死 3）",
+            read("com/tabula/v3/ui/screens/RecycleBinScreen.kt")
+                .contains("LqResponsive.photoGridColumns(3)"))
+        assertTrue("搜索页宫格列数要按宽屏 +1（原来写死 3）",
+            read("com/tabula/v3/ui/screens/PhotoSearchScreen.kt")
+                .contains("LqResponsive.photoGridColumns(3)"))
+    }
 }

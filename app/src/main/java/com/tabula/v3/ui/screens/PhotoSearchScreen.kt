@@ -312,7 +312,10 @@ fun PhotoSearchScreen(
                         }
                     }
                     LazyVerticalGrid(
-                        columns = GridCells.Fixed(3),
+                        // r795：与相册宫格同一口径（宽屏 +1 列），原来写死 3 列。
+                        columns = GridCells.Fixed(
+                            com.tabula.v3.ui.components.LqResponsive.photoGridColumns(3)
+                        ),
                         state = rememberLazyGridState(),
                         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
                         horizontalArrangement = Arrangement.spacedBy(2.dp),

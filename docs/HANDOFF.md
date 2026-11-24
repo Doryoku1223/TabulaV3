@@ -1,13 +1,13 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r794 快照 · 2026-11-25 00:3x）
+## 🚨 换手第一屏（r795 快照 · 2026-11-25 01:4x）
 
 ### 0. 一句话现状
 
-- **HEAD**（r793，本轮 commit 见 `git log -1`），版本 **620 / 0.61.32-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。上一出货轮 r792 = 619 / 0.61.31。
-- **出货包** = ① `两清-r794-集合不可变试点-0.61.33.apk`（126,912,246 B / md5 `7074536d50ab1fef2342b3a7c9267c40`）② `两清-r793-圆角令牌与最后按钮-0.61.32.apk`（129,776,780 B / md5 `89057d3df2dcfe6025a93cbd979bcae6`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203`。
-- **GATE** = `testDebugUnitTest` **1454 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（40W，含 1 条 baseline 陈旧提示）**。
-- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发上面那个 620**。v609/v610 已作废。
+- **HEAD**（r795，本轮 commit 见 `git log -1`），版本 **622 / 0.61.34-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。上一出货轮 r794 = 621 / 0.61.33。
+- **出货包** = ① `两清-r795-宽屏收尾-0.61.34.apk`（126,912,246 B / md5 `648703aa97f0913145aeaa0e077669b5`）② `两清-r794-集合不可变试点-0.61.33.apk`（126,912,246 B / md5 `7074536d50ab1fef2342b3a7c9267c40`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203`。
+- **GATE** = `testDebugUnitTest` **1455 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（40W，含 1 条 baseline 陈旧提示）**。
+- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发上面那个 622**。v609/v610 已作废。
 - ⚠️ **v609 / v610 两个包作废**（v609 里牌堆卡片限宽的 modifier 顺序写反、等于没生效；v610 只差缓存熔断那一修）。
 - **用户报障状态**：①②③④ 从 r773/r774 起一直**未真机确认**；r776 重做 ③④ 根因 + ⑦联动对账；r777 还 dex 债；r778 三条新报障（删底部清理行/图标归一、再来一组空回调+全局兜底、联动改磁盘重扫）；**r779 按用户新实测定性了联动的真病根（数据层最终对、缺的是「立即」），改成单文件 Depth:0 当场合并** —— 见 §0.49。请装 604 复测。
 
@@ -235,6 +235,56 @@ CircleShape、胶囊四处不许残留哨兵、chip 14dp 与顶栏 12dp 不许�
   也无效。**唯一解 = `input keyevent 26` 熄屏 + 再亮屏 + `wm dismiss-keyguard`**。
 - 连带解法：先 `settings put system screen_off_timeout 2147483647` 防反复熄屏，收尾改回 **600000**。
 - 判断页面别信单张 `screencap`（滞后一拍，本轮因此以为「没点进去」实测已进去），先用 dump 文本判。
+
+### 0.59 r795（2026-11-25 凌晨 · 01:2x）—— 宽屏 720dp 收尾：重复对比页补白 + 回收站/搜索宫格加列
+
+夜间巡检第 5 批。备用机在线（`192.168.6.73:38839`，`wm density 240` = 720dp），先把**用户清单里的
+「宽屏 720dp 目视」**一次拍完，再把普查出的两个硬缺口修掉并出货（622 / 0.61.34）。
+
+**① 目视结论（720dp，1080×2280 像素，密度 240 ⇒ 1dp = 1.5px）**
+
+| 页面 | 实测边界（像素） | 判定 |
+|---|---|---|
+| 图库 → 手机图集 | 瓦片 18..1061，3 列，缝隙 12px（8dp） | 左右 18/19px 对称；瓦片 226dp 见方，**不是拉满** |
+| 图库 → NAS 清单三瓦片 | 18..357 / 370..709 / 722..1061 | 同上，一行三块 |
+| NAS 独有 宫格 | 9..267 / 277..535 / 545..803 / 813..1070（4 列） | 缝隙 9px（6dp）、两侧 9/10px 对称 |
+| 隔离区 宫格 | 同上一模一样（4 列，42 项） | 一致 |
+| NAS 重复（卡片列表） | **改前**卡片 20dp 贴边、路径单行 605dp；**改后**卡片左右各收 40dp | 见 ② |
+| 设置页 | 行标题 102 起、右值止于 924 | 640dp 居中，与 r791 一致 |
+| 搜索结果 | 24..279 / 283..538 / 542..797 / 801..1055（4 列） | 16dp 边距、2dp 缝隙、左右 24/25px 对称 |
+
+整理范围时间页 / 统计页 / 双主题（统计、设置、牌堆顶栏）在 r790–r793 已真机验过，本批只复核未回归。
+
+**② 修改（三处，都是「宽屏」同类缺口）**
+- `NasDuplicateGroupsScreen`：LazyColumn `contentPadding` 与「校验结论」列的横向内边距改成
+  `PageInsets.CONTENT_HORIZONTAL + LqResponsive.wideSideGutter()`。真机复核：卡片左缘 90px、右缘止于 990px
+  （各 60dp = 20dp 内容距 + 40dp 补白），路径文本改成折 2 行，三个按钮（校验内容/执行保留/整组都不要）仍单行。
+- `RecycleBinScreen`：`StaggeredGridCells.Fixed(3)` → `LqResponsive.photoGridColumns(3)`（宽屏 4 列）。
+- `PhotoSearchScreen`：`GridCells.Fixed(3)` → 同上。真机复核搜索「Screenshot」结果 4 列。
+
+**③ 宽屏漏页普查（判据：整页容器/CONTENT_HORIZONTAL 里有没有 `wideSideGutter()`）**
+剩下没有 gutter 的 10 个文件全是**网格页**（AlbumView / CategorizedAlbums / CollectionPages / CollectionScreen /
+DraggableAlbumsGrid / MediaBrowser / Quarantine / RecycleBin / PhotoSearch）或固定宽度弹层（InfoDetail）——
+网格靠列数令牌铺满，不算漏页。这条口径已写进 `LqResponsiveTest` 注释，避免下一轮反复查。
+
+**④ 回收站（用户清单第 3 条）复核关闭**：设置 → 数据与存储 → 回收站 = **「0 项」**，r791 已经把两张误删照片
+还原完，本批再确认一次（入口与操作见 §0.5x r791）。因此回收站宫格**没有素材可目视**，4 列只做了代码口径 +
+护栏，真机只验到「空页正常」。
+
+**护栏**：`LqResponsiveTest` 新增 `wide screens - duplicate card list is capped and photo grids add a lane`（3 条）。
+
+**⑤ 本批新踩的设备坑**：三星「助手浮动菜单」按钮固定在**屏幕右侧 y≈1334px**（真机 924,1334），
+正好压在「NAS 清单 → 隔离区」瓦片右半 ⇒ 点瓦片会弹出系统菜单（返回/主屏幕/最近）。绕法：
+点该瓦片的**文字标签**（如「隔离区 42 项」），或点瓦片左半。别把它当成“点击失效”。
+
+**设备复原**：`wm density 540`（`reset` 会掉 480）/ `screen_off_timeout 600000` / `heads_up 1` /
+`stayon false` / `am force-stop` / 熄屏；`/sdcard/ui*.xml` 等 dump 已删。
+
+**仍然做不了（要人 / 缺素材，与 r792–r794 同）**：U2 卡顿（主手机离线，本批 `adb devices` 只有备用机）、
+B13 实况中断（备用机 7 张原图无 MotionPhoto）、HDR 方签（无 HDR 原图）、备用机熔断（`NasClient` 无 PUT，
+需用户自己备份那 11 张；**80% 阈值不上调**）。
+
+
 
 ### 0.58 r794（2026-11-24 夜 · 00:2x）—— 性能审计 §五 **试点**：集合不可变（2 个叶子签名）
 

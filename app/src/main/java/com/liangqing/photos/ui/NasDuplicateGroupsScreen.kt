@@ -315,7 +315,11 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = PageInsets.CONTENT_HORIZONTAL, vertical = 2.dp)
+                        .padding(
+                            horizontal = PageInsets.CONTENT_HORIZONTAL +
+                                com.tabula.v3.ui.components.LqResponsive.wideSideGutter(),
+                            vertical = 2.dp
+                        )
                 ) {
                     if (showVerifyInfo) {
                         val checked = verdicts.size
@@ -362,8 +366,12 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                         .fillMaxSize()
                         .recordBackdrop(dockBackdropLayer, onCoordinates = { dockBackdropCoords = it }),
                     contentPadding = PaddingValues(
-                        start = PageInsets.CONTENT_HORIZONTAL,
-                        end = PageInsets.CONTENT_HORIZONTAL,
+                        // r795：宽屏补白——720dp 上原来卡片横跨 680dp、路径文本单行 605dp，
+                        // 与设置/统计/时间页同一口径（正文 640 居中，两侧对称）。
+                        start = PageInsets.CONTENT_HORIZONTAL +
+                            com.tabula.v3.ui.components.LqResponsive.wideSideGutter(),
+                        end = PageInsets.CONTENT_HORIZONTAL +
+                            com.tabula.v3.ui.components.LqResponsive.wideSideGutter(),
                         top = 4.dp,
                         bottom = if (selectionMode) 120.dp else 96.dp
                     ),
