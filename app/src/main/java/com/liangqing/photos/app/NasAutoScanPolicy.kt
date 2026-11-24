@@ -9,9 +9,16 @@ package com.liangqing.photos.app
  */
 object NasAutoScanPolicy {
 
-    /** WiFi 且非计费网络才允许自动扫；移动数据、被标成计费的 WiFi、无网络一律跳过。 */
-    fun wifiAllows(hasWifiTransport: Boolean, isMetered: Boolean): Boolean =
-        hasWifiTransport && !isMetered
+    /**
+     * 允许自动扫的条件：**非计费 WiFi** 或 **有 VPN 传输**。
+     *
+     * r775（用户拍板）：用户在外面用流量 + Tailscale 穿透回家内网，这时活动网络是「VPN、蜂窝底层」
+     * （`hasWifiTransport=false`、`isMetered=true`）。只按 Wi-Fi 判会把这条常态路径挡掉，用户感觉
+     * 「自动同步/核对在外面从不跑」。识别到 VPN 就放行。移动数据直连（无 VPN）、被标成计费的 WiFi、
+     * 无网络仍跳过。
+     */
+    fun wifiAllows(hasWifiTransport: Boolean, isMetered: Boolean, hasVpnTransport: Boolean = false): Boolean =
+        (hasWifiTransport && !isMetered) || hasVpnTransport
 
     /**
      * 首次必扫（lastScanAt=0）+ 沿用设置里的 15 分钟节流，外加 WiFi 约束。
@@ -22,9 +29,10 @@ object NasAutoScanPolicy {
         lastScanAtMillis: Long,
         nowMillis: Long,
         hasWifiTransport: Boolean,
-        isMetered: Boolean
+        isMetered: Boolean,
+        hasVpnTransport: Boolean = false
     ): Boolean {
-        if (!wifiAllows(hasWifiTransport, isMetered)) return false
+        if (!wifiAllows(hasWifiTransport, isMetered, hasVpnTransport)) return false
         return NasSyncViewModel.shouldAutoScan(intervalMinutes, lastScanAtMillis, nowMillis)
     }
 }

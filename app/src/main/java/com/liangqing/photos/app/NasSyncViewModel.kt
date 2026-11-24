@@ -950,20 +950,11 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                 // 空白缩略图，每次都要手动清」。核对按父目录 PROPFIND 且只读（NAS 文件零改动），
                 // 目录读不到一律跳过（NasStaleEntries 安全红线），网络不通时无感返回。
                 // 闸门保证本进程只试一次；手动入口（NAS 独有页「清理失效条目」）保持不变。
-                // r616（报障⑨审查发现）：补非计费网络闸——核对是按目录逐个 PROPFIND（几百目录
-                // =几百请求），计费网络（流量）下不该自动打这么多请求；与后台扫描的
-                // schedule.requireUnmetered 同一语义。计费网络下本进程跳过自动核对，
-                // 用户仍可手动点「清理失效条目」。
+                // r775（用户拍板）：不再按计费网络跳过 —— 核对是 metadata-only（列文件名，
+                // 不下载照片本体）、连的是自己的 NAS，流量可忽略。见 autoPruneAfterScan。
                 if (!autoPruneAttempted && cached.nasOnly.isNotEmpty()) {
                     autoPruneAttempted = true
-                    val cm = getApplication<Application>().getSystemService(
-                        android.content.Context.CONNECTIVITY_SERVICE
-                    ) as? android.net.ConnectivityManager
-                    if (cm?.isActiveNetworkMetered == false) {
-                        pruneMissingNasEntries()
-                    } else {
-                        android.util.Log.i("LqPrune", "skip auto-prune: metered network")
-                    }
+                    pruneMissingNasEntries()
                 }
                 // 缓存只用于四个清单的展示；同步预览还没跑，给一个空预览。
                 state = SyncUiState.Planned(
@@ -1119,10 +1110,12 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         android.util.Log.i(
             "NasAutoScan",
             "cold-start wifi=${network.hasWifiTransport} metered=${network.isMetered} " +
+                "vpn=${network.hasVpnTransport} " +
                 "interval=$interval last=$last throttle=${shouldAutoScan(interval, last, now)}"
         )
         if (NasAutoScanPolicy.shouldAutoScan(
-                interval, last, now, network.hasWifiTransport, network.isMetered
+                interval, last, now,
+                network.hasWifiTransport, network.isMetered, network.hasVpnTransport
             )
         ) {
             scanAndPlan(prune = true)
@@ -1140,7 +1133,11 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
      */
     fun autoScanForBacklogIfNeeded(): Boolean {
         val network = NasAutoScanNetwork.current(getApplication())
-        if (!network.hasWifiTransport || network.isMetered) return false
+        // r775：非计费 Wi-Fi 或有 VPN 传输（Tailscale 回内网）才自动扫。
+        if (!NasAutoScanPolicy.wifiAllows(
+                network.hasWifiTransport, network.isMetered, network.hasVpnTransport
+            )
+        ) return false
         if (state is SyncUiState.Scanning) return false
         if (!shouldAutoScan(15, lastScanAtMillis, System.currentTimeMillis())) return false
         scanAndPlan(prune = true)
@@ -1251,6 +1248,10 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                     cacheSavedAtMillis = cache.savedAt(cacheScopeKey())
                 }
             }
+            // r775（用户报障「NAS 独有『失效条目核对』没有随扫描自动核对」）：以前核对只挂在
+            // 「缓存恢复一次性(r614)」和「进页自动补扫成功(CollectionPages effect)」两条脆弱路径，
+            // 普通下拉 / 冷启动扫描收尾都不触发 ⇒ 用户感觉「核对不起作用」。这里在扫描收尾统一补一次。
+            autoPruneAfterScan()
             // 记历史必须放在 withClient **之后**：withClient 把异常吞成了 Failed 状态，
             // 只有回到这里才知道这一轮到底是拿到了结论，还是什么都没拿到。
             recordScanReport()
@@ -2179,6 +2180,26 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
      * 只有「缓存态点了隔离 → 补扫 → 部分项已不在」这条路径会写它。
      */
     private var resumeSkippedNote: String? = null
+
+    /**
+     * r775（用户报障「NAS 独有『失效条目核对』没有随扫描自动核对」）：扫描成功收尾后自动核对一次。
+     *
+     * 以前核对只挂在两条脆弱路径：r614 的「缓存恢复一次性」与 CollectionPages 的「进页自动补扫
+     * 成功」（要 Wi-Fi + 15 分钟节流才置 autoScanStarted）。普通下拉 / 冷启动扫描收尾都不触发
+     * ⇒ 用户感觉「核对没起作用」。这里在扫描收尾统一补一次，覆盖所有扫描入口。
+     *
+     * 安全：只读 PROPFIND、NAS 文件零改动（metadata-only，不下载照片本体）；不按计费网络跳过
+     * （r775 用户拍板：量很小，且连的是自己的 NAS）；[pruneMissingNasEntries] 自带
+     * `pruneProgress.running` 守卫，重复调用不会并跑。
+     */
+    private fun autoPruneAfterScan() {
+        if (state !is SyncUiState.Planned) return
+        val backlog = stickyBacklog ?: return
+        if (backlog.nasOnly.isEmpty() || pruneProgress.running) return
+        // r775（用户拍板）：核对是 metadata-only —— 按父目录 PROPFIND 只列文件名/大小/日期，
+        // 不下载照片本体；且连的是自己的 NAS（局域网内不走运营商流量）⇒ 不再按计费网络跳过。
+        pruneMissingNasEntries()
+    }
 
     /**
      * r487：核对并清理「NAS 上已不存在」的幽灵条目。

@@ -1,16 +1,16 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r774 快照 · 2026-11-24）
+## 🚨 换手第一屏（r775 快照 · 2026-11-24）
 
 ### 0. 一句话现状
 
-- **HEAD**（r774，本轮 commit 见 `git log -1`），版本 **599 / 0.61.11-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。上一出货轮 r773 = 598 / 0.61.10。
-- **出货包** = `两清-r774-上滑翻下一张与弹窗桥接-0.61.11.apk`（126,568,182 B / md5 `247944017a7be15f3a688c3a03fb07a0`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=197` / `CollectionScreenKt=187` / `AlbumViewScreenKt=164` / `DeckScreenKt=159`。
-- **GATE** = `testDebugUnitTest` **1422 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（39W）**。
-- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发上面那个 599**，旧包别发。
-- **用户已确认装的是最新版**。四条报障现状：①撤销后刷新就没了 —— **r773 已修**；②上滑没跳下一张、退回浏览器 —— **r774 改为停在查看器翻下一张 + 撤销胶囊期间禁点按关闭**；③隔离区下滑还原刷新就没了 + 弹窗没了 —— **r773/r774 已修**（快照失效原目录 + 跨 VM 桥接弹窗）；④手机独有下滑不归类 —— **r774 已按最可能原因改（MediaStore id 兜底匹配），需真机验**。四条都**未真机实测**，请装 599 复测。
+- **HEAD**（r775，本轮 commit 见 `git log -1`），版本 **600 / 0.61.12-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。上一出货轮 r774 = 599 / 0.61.11。
+- **出货包** = `两清-r775-扫描后自动核对与VPN放行-0.61.12.apk`（126,568,182 B / md5 `e2de593e9cf548fb52c203abd7f6d0f8`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=197` / `CollectionScreenKt=187` / `AlbumViewScreenKt=164` / `DeckScreenKt=159`。
+- **GATE** = `testDebugUnitTest` **1424 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（39W）**。
+- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发上面那个 600**，旧包别发。
+- **用户报障状态**：①②③④（撤销/上滑翻下一张/隔离区弹窗/手机独有归类）**r773/r774 已修但未真机实测**（见 §0.43/§0.44）。**r775 新修**：⑤「NAS 独有失效条目核对不随扫描自动核对」+ ⑥「外面用 Tailscale（流量或外部 WiFi）自动同步被 Wi-Fi 闸挡住」——见 §0.45。请装 600 复测全部。
 
-### 1. 接手第一件事：请用户装 599，回归这些点
+### 1. 接手第一件事：请用户装 600，回归这些点
 
 **r767–r772 说明**：这六轮都是**零观感变化**（玻璃画刷收口 / Compose 性能项 / 警告清理 / 护栏），像素与 593 逐字一致。**r773 是真实行为修复**（还原/撤销后刷新不丢，见 §0.43），要真机验。
 
@@ -114,7 +114,7 @@
 
 ### 7. 文档地图
 
-- **本文档**：文首 = 当前状态；`### 0.44 r774` … `### 0.28 r758` 是按轮次明细（0.44 是本轮）；再往下是更早的 r7xx / 0.0x / §1.xx 历史，**只当历史读**。
+- **本文档**：文首 = 当前状态；`### 0.45 r775` … `### 0.28 r758` 是按轮次明细（0.45 是本轮）；再往下是更早的 r7xx / 0.0x / §1.xx 历史，**只当历史读**。
 - `docs/COMPOSE-PERF-AUDIT-2026-11-24.md`（r770 新加）：Compose 性能静态审计。结论：热路径已健康；头号可落地项是**大清单元素类缺 `@Immutable`**（`NasOnlyItem`/`PhoneOnlyItem`/`SizeMismatchItem`）导致长清单行/瓦片无法跳过重组。**只出报告未改代码**。
 - `docs/SHARED-COMPONENTS-AUDIT.md`：共享组件收口台账（已完成 / 判定不做及理由）。
 - `docs/GLASS-EDGE-CHECKLIST.md`（r765 新加）：**液态玻璃「收边」清单** —— 8 个真玻璃调用点的亮边/暗边/描边/圆角/阴影现状表、手写兜底的第二套边、9 条缺口编号 G-01…G-09、待拍板三项、分批建议。**只盘点不改代码**；要动玻璃收边先读它，再动 §5 列的 7 份护栏。
@@ -181,6 +181,20 @@
 不是「同一实现抄两遍」。合并属重构高风险区，**建议不做**。
 
 ---
+
+### 0.45 r775（2026-11-24）—— 失效核对随扫描自动跑 + Tailscale 外网放行（出货 600 / 0.61.12）
+
+两个用户报障/诉求：
+
+**⑤「NAS 独有『失效条目核对』不随扫描自动核对」**：根因是核对（`pruneMissingNasEntries`）只挂在两条脆弱路径——r614「缓存恢复一次性」与 CollectionPages「进页自动补扫成功」（要 Wi-Fi + 15 分钟节流才置 `autoScanStarted`）。**普通下拉 / 冷启动扫描收尾都不触发**。修：在 `scanAndPlanInternal` 扫描成功收尾统一调一次 `autoPruneAfterScan()`（`state is Planned` + `nasOnly` 非空 + `pruneProgress` 非 running 才跑）。
+
+**⑥ 用户在**外面用流量 + Tailscale 穿透回家内网**，自动同步/核对被挡住**：`NasAutoScanPolicy.wifiAllows` 原来只认「Wi-Fi 且非计费」，而 Tailscale 的活动网络是「VPN、蜂窝底层」（`hasWifiTransport=false`、`isMetered=true`）⇒ 自动扫描被挡，也就没有「扫完核对」。据用户拍板改为：**识别到 VPN 传输（`TRANSPORT_VPN`）就放行**（Tailscale+流量 / Tailscale+外部 WiFi 两种都覆盖，因 VPN 是否活动网络与底层无关）。15 分钟节流仍生效。
+
+**另一处**：用户拍板「核对是 metadata-only（只列文件名、不下照片本体），不费流量」⇒ 同时**去掉失效核对的计费网络闸**（r616 的 `isActiveNetworkMetered` 跳过作废，`restoreCachedBacklog` 与 `autoPruneAfterScan` 两处）。
+
+**改动文件**：`NasSyncViewModel.kt`（autoPruneAfterScan + 两处调用 + metered 闸移除）、`NasAutoScanNetwork.kt`（加 `hasVpnTransport`）、`NasAutoScanPolicy.kt`（`wifiAllows` 加 VPN 放行）、`NasAutoScanPolicyTest.kt`（VPN 用例）。护栏：新增 `NasAutoPruneAfterScanTest`。
+
+**验证**：编译 + 全量 GATE 绿（1424/0/8 + detekt 0 + lint 0 Error/39W）+ dex PASS(197) + aapt2 包内 600。**未真机验证**（无设备），尤其 VPN 放行需真机在 Tailscale 下确认 `LqPrune`/`NasAutoScan` 日志。
 
 ### 0.44 r774（2026-11-24）—— ②上滑翻下一张 / ③弹窗桥接 / ④手机独有归类（出货 599 / 0.61.11）
 

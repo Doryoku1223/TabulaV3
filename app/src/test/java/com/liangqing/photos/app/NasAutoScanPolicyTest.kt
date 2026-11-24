@@ -5,8 +5,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * r201：冷启动 NAS 自动扫描 = 既有节流 + 新增 WiFi 约束。
+ * r201：冷启动 NAS 自动扫描 = 既有节流 + WiFi 约束。
  * 「首次必扫 / 失败重试」靠 lastScanAt=0，节流语义与 NasAutoScanThrottleTest 保持同一处实现。
+ * r775：再加一条 —— **有 VPN 传输（Tailscale 回内网）时放行**，覆盖「在外面用流量穿透回家」。
  */
 class NasAutoScanPolicyTest {
 
@@ -16,8 +17,9 @@ class NasAutoScanPolicyTest {
         interval: Int,
         last: Long,
         wifi: Boolean = true,
-        metered: Boolean = false
-    ) = NasAutoScanPolicy.shouldAutoScan(interval, last, now, wifi, metered)
+        metered: Boolean = false,
+        vpn: Boolean = false
+    ) = NasAutoScanPolicy.shouldAutoScan(interval, last, now, wifi, metered, vpn)
 
     @Test fun `首次扫_WiFi下必扫_不受15分钟间隔影响`() {
         assertTrue(should(15, 0L))
@@ -56,10 +58,26 @@ class NasAutoScanPolicyTest {
         assertFalse(should(0, now - 1_000L, wifi = false))
     }
 
-    @Test fun `wifiAllows只认非计费的WiFi传输`() {
+    @Test fun `wifiAllows认非计费WiFi或VPN`() {
         assertTrue(NasAutoScanPolicy.wifiAllows(true, false))
         assertFalse(NasAutoScanPolicy.wifiAllows(true, true))
         assertFalse(NasAutoScanPolicy.wifiAllows(false, false))
         assertFalse(NasAutoScanPolicy.wifiAllows(false, true))
+        // r775：VPN 传输一律放行（Tailscale 回内网 = 蜂窝底层 + 计费，但实际连得回家里）。
+        assertTrue(NasAutoScanPolicy.wifiAllows(false, true, hasVpnTransport = true))
+        assertTrue(NasAutoScanPolicy.wifiAllows(false, false, hasVpnTransport = true))
+        assertTrue(NasAutoScanPolicy.wifiAllows(true, true, hasVpnTransport = true))
+    }
+
+    @Test fun `VPN下放行自动扫_但15分钟节流仍生效`() {
+        assertTrue("外面用 VPN 首次也扫", should(15, 0L, wifi = false, metered = true, vpn = true))
+        assertFalse(
+            "VPN 也不是无限刷 —— 14 分钟内仍节流",
+            should(15, now - 14 * 60_000L, wifi = false, metered = true, vpn = true)
+        )
+        assertTrue(
+            "VPN 且在 16 分钟后到期要扫",
+            should(15, now - 16 * 60_000L, wifi = false, metered = true, vpn = true)
+        )
     }
 }
