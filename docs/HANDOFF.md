@@ -1,13 +1,13 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r798 快照 · 2026-11-25 04:1x）
+## 🚨 换手第一屏（r799 快照 · 2026-11-25 05:2x）
 
 ### 0. 一句话现状
 
-- **HEAD**（r798，本轮 commit 见 `git log -1`），版本 **625 / 0.61.37-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。上一出货轮 r797 = 624 / 0.61.36。
-- **出货包** = `两清-r798-角标收口与实况时序取证-0.61.37.apk`（126,912,246 B / md5 `17a045f01ba6050c49818cf41aeac216`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203`。
-- **GATE** = `testDebugUnitTest` **1459 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（40W + 4I，filtered by baseline 418）**。
-- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发 625**。v609/v610 已作废。
+- **HEAD**（r799，本轮 commit 见 `git log -1`），版本 **626 / 0.61.38-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。上一出货轮 r798 = 625 / 0.61.37。
+- **出货包** = `两清-r799-熔断文案改口+弹层不可变+护栏改钉真文件-0.61.38.apk`（126,912,246 B / md5 `0e188ce7aae71c8003281dbb97b65a5f`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203`。
+- **GATE** = `testDebugUnitTest` **1461 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（40W，filtered by baseline 417 + 36E）**。
+- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发 626**。v609/v610 已作废。
 - ⚠️ **r796 起备用机会锁屏且有锁屏凭据**（`wm dismiss-keyguard` 无效、`locksettings set-disabled` 要口令）⇒ 真机目视随时可能整轮不可用。r796 的目视是用**模拟器** 720dp 补的，见 §0.60；**r798 已第二次锁机**，判据修正见 §0.62（`screencap` 0 字节不是锁屏的充分证据，要看 `mDreamingLockscreen` + `deviceLocked`）。
 - ⚠️ **v609 / v610 两个包作废**（v609 里牌堆卡片限宽的 modifier 顺序写反、等于没生效；v610 只差缓存熔断那一修）。
 - **用户报障状态**：①②③④ 从 r773/r774 起一直**未真机确认**；r776 重做 ③④ 根因 + ⑦联动对账；r777 还 dex 债；r778 三条新报障（删底部清理行/图标归一、再来一组空回调+全局兜底、联动改磁盘重扫）；**r779 按用户新实测定性了联动的真病根（数据层最终对、缺的是「立即」），改成单文件 Depth:0 当场合并** —— 见 §0.49。请装 604 复测。
@@ -236,6 +236,56 @@ CircleShape、胶囊四处不许残留哨兵、chip 14dp 与顶栏 12dp 不许�
   也无效。**唯一解 = `input keyevent 26` 熄屏 + 再亮屏 + `wm dismiss-keyguard`**。
 - 连带解法：先 `settings put system screen_off_timeout 2147483647` 防反复熄屏，收尾改回 **600000**。
 - 判断页面别信单张 `screencap`（滞后一拍，本轮因此以为「没点进去」实测已进去），先用 dump 文本判。
+
+### 0.63 r799（2026-11-25 凌晨 · 05:1x）—— 备用机第三次锁屏 ⇒ 熔断文案改口 + 弹层不可变 + **宽屏护栏钉在死文件上**（出货 626）
+
+**设备**：备用机 `192.168.6.73:38839` 在线但**安全锁屏**（`dumpsys trust` → `deviceLocked=1`；
+`dumpsys window policy` → `secure=true`；`exec-out screencap` 0 字节，`screencap` 直写只有 14,815 B 的**全黑图**）。
+`input keyevent KEYCODE_WAKEUP` 能把 `mAwake` 置 true，但 `wm dismiss-keyguard` 无效（有凭据）。
+⇒ 判「设备不可用」，转纯代码/文档，**不重复重试**。主手机仍离线（`adb devices` 只有这一台）。
+
+**① 熔断文案改口（真洞，用户看得见）**
+`NasIsolationFeedback.blockedByScan` 的 `MATCH_RATE_TOO_LOW` 原文案是「…先跑一次备份再扫描」，
+但 **App 没有上传能力**（`NasClient` 全部方法：`listDirectory` / `stat` / `move` / `delete` /
+`createCollection` / `ensureCollection` / `capabilities` / `close`，**无 PUT**），用户在 App 里找不到「备份」按钮。改成：
+「先用 NAS 厂商的 App 或电脑把它们传到 NAS，再回来重新扫描（本 App 只做整理，不能上传）」。
+无数据分支（`report == null`）原来同样承诺「重新扫描一次后可用」，一并改掉（匹配率过低时扫一百次也不会好）。
+`SCAN_INCOMPLETE` 的「重新扫描一次后可用」**保留** —— 那种情况重扫确实有用。
+⇒ 用户清单第 5 条（备用机已熔断）的结论「需用户手动备份」现在**落到了 UI 上**，而不是只写在文档里。**80% 阈值一个字没动。**
+
+**② `AlbumEditDialog` 名字列表改吃 `ImmutableList`（r798 留的计划）**
+- 签名 `existingAlbumNames: List<String> = emptyList()` → `ImmutableList<String> = persistentListOf()`；
+  调用点 `remember(albums) { albums.map { it.name }.toImmutableList() }`：`AlbumViewScreen`（编辑）+ `DeckGalleryGrid`（新建）。
+- **顺手修一个真小 bug**：`remember(name)` → `remember(name, existingAlbumNames)` —— 原来只认 name，
+  弹层开着时别处改了图集名，「重名」判定还是旧快照。
+- `DeckScreen.kt` 那处**只做类型转换**（`.toImmutableList()`），没加 `remember`：本文件改动必须装机实测（r449 VerifyError），
+  设备锁屏 ⇒ 留给有设备那一轮。
+- 踩到 lint：加两行注释把 `AlbumEditDialog` 的行号挪了，baseline 里压着的 `ComposableParamOrder` 立刻翻出来报错（1 Error）。
+  **按规则真排序**（两个无默认值回调提到最前），没有重建 baseline 吸收；三个调用点全用命名参数 ⇒ 调用点零改动。
+
+**③ 宽屏护栏钉在死文件上（本轮最值得记的）**
+`LqResponsiveTest` 从 r784 起断言「图集网格列数要走令牌」，读的是 `ui/components/DraggableAlbumsGrid.kt`。
+但这份文件 **从 2026-11-06（r162 复盘）起就是零引用死件**（`docs/HANDOFF-存档-2026-11-11-r379.md:789`、
+`2026-11-06.md:25` 都写着「2 列旧 UI 死代码」）；真在渲染图库图集的是 `CategorizedAlbumsView.kt` 里的
+`DraggableAlbumsGridInternal`，列数**固定 3**（`columnsPerRow = 3` + `GalleryTiles.COLUMNS = 3`）。
+⇒ **r784 的「图集网格窄屏 2 列 / 宽屏 3 列」在视觉上从未生效**：720dp 上一直是 3 列（瓦片 226dp）。
+r795 目视判定「合理」，所以现场没有「难看」，只是令牌白改 + 护栏给了假安全感。
+本轮只做取证 + 改护栏，**不动列数**：改成响应式列数会让窄屏掉到 2 列 = 用户可见变更，须先拍板（见下）。
+- 护栏改钉真文件：断言 `private fun DraggableAlbumsGridInternal(` / `val columnsPerRow = 3` / `const val COLUMNS = 3`，
+  注释里写明「改列数须拍板」。
+- `LqResponsive.albumGridColumns()` 的 KDoc 加 ⚠️：**目前没有活的消费方**（唯一调用点随死文件一起失效）。
+- 死件本身**没删**（300+ 行，删了要连带改 `AlbumCoverThumb.kt` 的 KDoc 链接），列进队列等拍板。
+
+**护栏新增**：`ImmutableCollectionParamsTest.album edit dialog takes immutable names`（1 条，含「DeckScreen 那处至少要转成 ImmutableList」）；
+`NasIsolationFeedbackMatchRateTest` +2 条（「不能上传」必须出现 /「先跑一次备份」不许再出现 / 无数据分支不许承诺重扫可用）。
+
+**GATE** 1461 通过 / 0 失败 / 8 skipped + detekt 0 + lint 0E/40W（baseline 仍 36E+417W，未重建）；dex `PASS (<255)` 最高 203；出货 626 / 0.61.38。
+**设备收尾**：本轮对备用机**零修改**（没改密度、没装包、没动照片），只 dump + 两张截图（`.shots/r799_lock*.png`，gitignore）。
+
+**下一轮**（设备若仍锁着就继续这条线）：
+1. 图库图集网格列数要不要真做响应式（窄屏 3→2）—— **要用户拍板**，我有推荐但不动手。
+2. `DraggableAlbumsGrid.kt` 死件删除（连带 `AlbumCoverThumb` KDoc、`albumGridColumns` 令牌去留）—— 一并拍板。
+3. `DeckScreen.kt` 那处补 `remember(albums)`（必须装机实测）。
 
 ### 0.62 r798（2026-11-25 凌晨 · 04:0x）—— 备用机第二次锁屏 ⇒ 宽屏复查收官 + 角标「第二份实现」收口（出货 625）
 
@@ -707,13 +757,21 @@ LaunchedEffect(vm.staged.size) { if (!vm.staged.isEmpty && viewing != null) view
 ⚠️ 接上后下滑语义会从「保留」变成「进归类态」，属行为变更，**动手前要跟用户确认**。
 
 #### 现在剩下的（真实队列）
+> r799 复核过一遍，逐条标状态。**要设备的三条全卡在同一件事上：备用机安全锁屏 + 主手机离线。**
+
 1. **手机独有牌堆下滑归类**：`图库 → 手机独有` 打开的是**清单页**（124 项），要验牌堆得走
-   「卡片 → 整理范围选手机独有 → 开始整理」。未验。
-2. **手机独有宫格 HDR 方签**（r764）：未真机验。
-3. **隔离区还原回执胶囊**（r776 的 `restoreReceipt`）：未眼见。
-4. 宽屏剩余：日历/`MonthDrilldownPicker`、四清单页 720dp 未目视。
-5. 备用机：`已熔断` 是因为那 11 张照片确实没备份到 NAS（0% 匹配，设计如此）；要能用隔离得先备份。
-   另：备用机 App 回收站里还有 2 张我测试时误删的手机照片待还原。
+   「卡片 → 整理范围选手机独有 → 开始整理」。**未验（要设备）**。改动本身还是行为变更，动手前要用户确认。
+2. **手机独有宫格 HDR 方签**（r764）：**缺素材**（备用机相册无 HDR 原图，不造数据）。需一张 Camera HDR 原图。
+3. **隔离区还原回执胶囊**（r776 的 `restoreReceipt`）：**未眼见（要设备）**。
+4. ~~宽屏剩余：日历/`MonthDrilldownPicker`、四清单页 720dp~~ **r799 关闭**：四清单宫格 r795 真机目视过；
+   `MonthDrilldownPicker` 在 `AlbumCleanupScopePage` 里，外层 Column（24dp + `wideSideGutter()`）与
+   两处 LazyColumn `contentPadding` 已给足补白，**靠继承就够，不需要自己加令牌**。
+5. 备用机 `已熔断` = 那 11 张确实没备份到 NAS（0% 匹配，设计如此）。**结论：需用户手动备份**；
+   r799 已把 UI 文案改成明说「本 App 不能上传」，**80% 阈值不动**。回收站 2 张误删照片 r791 已还原、
+   r795 复核「0 项」⇒ 关闭。
+6. **（r799 新增，等拍板）** 图库图集网格列数：令牌 `albumGridColumns()` 无活消费方（唯一调用点在零引用死件里），
+   真渲染的 `DraggableAlbumsGridInternal` 固定 3 列（窄屏也是 3）。要不要真做响应式（窄屏 3→2）＝用户可见变更。
+7. **（r799 新增，等拍板）** `DraggableAlbumsGrid.kt` 死件删除（连带 `AlbumCoverThumb` KDoc 链接、令牌去留）。
 
 ### 0.54 r786（2026-11-24）—— 宽屏对称补白 + 顶栏对齐卡片（用户拍板）
 

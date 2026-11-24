@@ -50,6 +50,8 @@ import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.util.HapticFeedback
 import com.tabula.v3.ui.theme.LqColor
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 
 /**
  * 图集名称验证规则
@@ -105,15 +107,20 @@ private fun validateAlbumName(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 @Suppress("UnusedParameter", "ComposeModifierMissing") // r522：UI 对称签名/演示组件，参数未用属 API 对称性，删参收益低于调用点改动面
+// r799：两个无默认值的回调提到前面 —— lint `ComposableParamOrder` 要求「无默认值的参数在前」。
+// 原来它们排在 6 个带默认值参数之后，一直靠 baseline 压着；本轮加了两行注释把行号挪了，
+// 就翻出来报错了。按规则真排序（三个调用点全用命名参数，编译不受影响），不重建 baseline 吸收。
 fun AlbumEditDialog(
+    onConfirm: (name: String, color: Long?, emoji: String?) -> Unit,
+    onDismiss: () -> Unit,
     isEdit: Boolean = false,
     initialName: String = "",
     initialColor: Long? = null,
     initialTextColor: Long? = null,
     initialEmoji: String? = null,
-    existingAlbumNames: List<String> = emptyList(),
-    onConfirm: (name: String, color: Long?, emoji: String?) -> Unit,
-    onDismiss: () -> Unit
+    // r799：改吃 `ImmutableList`（性能审计 §五）——调用点 `remember(albums)` 转一次，
+    // 否则每次重组都会新建一个 List，Compose 判它是 unstable，弹层白重组。
+    existingAlbumNames: ImmutableList<String> = persistentListOf()
 ) {
     val isDarkTheme = LocalIsDarkTheme.current
     val context = LocalContext.current
@@ -122,7 +129,9 @@ fun AlbumEditDialog(
     var name by remember { mutableStateOf(initialName) }
     
     // 名称验证
-    val validationError = remember(name) {
+    // r799：key 补上 existingAlbumNames —— 原来只认 name，弹层开着时别处改了图集名，
+    // 「重名」判定还是旧快照。ImmutableList 由调用点 remember(albums) 转一次，身份稳定，不会每帧重算。
+    val validationError = remember(name, existingAlbumNames) {
         validateAlbumName(name, existingAlbumNames, isEdit, initialName)
     }
     val isNameValid = validationError == null && name.isNotBlank()

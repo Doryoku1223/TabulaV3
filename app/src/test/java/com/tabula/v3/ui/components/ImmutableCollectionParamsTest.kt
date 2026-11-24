@@ -60,4 +60,32 @@ class ImmutableCollectionParamsTest {
         assertTrue("mediaForAlbums 要 remember 后转一次（别每帧复制）",
             main.contains("remember(visibleImages) { visibleImages.toImmutableList() }"))
     }
+
+    /**
+     * r799：图集新建/编辑弹层的重名列表。
+     *
+     * 这条同时钉两件事：①签名吃 ImmutableList（否则每次重组 `albums.map{}` 都是新 List，
+     * 弹层白重组）；②`remember(albums)` 在调用点转换（弹层内不要自己 map）。
+     */
+    @Test
+    fun `album edit dialog takes immutable names`() {
+        val dialogs = source("com/tabula/v3/ui/components/AlbumDialogs.kt")
+        assertTrue("AlbumEditDialog.existingAlbumNames 要用 ImmutableList",
+            dialogs.contains("existingAlbumNames: ImmutableList<String>"))
+        assertTrue("重名判定要跟着 existingAlbumNames 重算（原来只认 name，弹层开着改名会留旧快照）",
+            dialogs.contains("remember(name, existingAlbumNames)"))
+
+        val albumView = source("com/tabula/v3/ui/screens/AlbumViewScreen.kt")
+        assertTrue("AlbumView 编辑弹层的名字列表要 remember(albums) 后转换",
+            albumView.contains("remember(albums) { albums.map { it.name }.toImmutableList() }"))
+
+        val deckGallery = source("com/tabula/v3/ui/screens/DeckGalleryGrid.kt")
+        assertTrue("DeckGalleryGrid 新建弹层同上",
+            deckGallery.contains("remember(albums) { albums.map { it.name }.toImmutableList() }"))
+
+        // DeckScreen 那处本轮只做类型转换（设备锁屏，本文件改动必须装机实测才能补 remember）。
+        val deck = source("com/tabula/v3/ui/screens/DeckScreen.kt")
+        assertTrue("DeckScreen 这处至少要转成 ImmutableList，别退回裸 List",
+            deck.contains("p.albumArgs.albums.map { it.name }.toImmutableList()"))
+    }
 }

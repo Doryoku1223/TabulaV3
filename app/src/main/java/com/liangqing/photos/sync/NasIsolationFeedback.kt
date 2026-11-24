@@ -60,10 +60,16 @@ object NasIsolationFeedback {
             val percent = report?.let { (it.phoneMatchRate * 100).toInt() }
             if (report != null && report.phoneTotal > 0 && percent != null) {
                 "手机上有 ${report.phoneTotal} 张，只有 ${report.alignedCount} 张在 NAS 上对得上（$percent%）。" +
-                    "为避免误删，隔离先暂停：这些照片多半还没备份到 NAS —— 先跑一次备份再扫描，" +
-                    "或确认手机相册权限是否只读到一部分。"
+                    "为避免误删，隔离先暂停：这些照片多半还没备份到 NAS —— " +
+                    "先用 NAS 厂商的 App 或电脑把它们传到 NAS，再回来重新扫描" +
+                    "（本 App 只做整理，不能上传）。" +
+                    "若确认已备份，再查手机相册权限是否只读到一部分。"
             } else {
-                "手机与 NAS 的匹配率过低（已熔断）：隔离先暂停，重新扫描一次后可用。"
+                // r799：原文案「重新扫描一次后可用」在匹配率过低时是错的（扫一百次也不会好），
+                // 且不能让用户以为本 App 能上传 —— `NasClient` 没有 PUT 能力，只能手动备份。
+                "手机与 NAS 的匹配率过低（已熔断）：隔离先暂停。" +
+                    "多半是手机照片还没备份到 NAS —— 先用 NAS 厂商的 App 或电脑传上去，" +
+                    "再回来重新扫描（本 App 只做整理，不能上传）。"
             }
         }
         null -> null

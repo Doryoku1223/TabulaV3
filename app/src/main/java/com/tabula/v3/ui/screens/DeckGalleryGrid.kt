@@ -74,6 +74,7 @@ import com.tabula.v3.ui.util.HapticFeedback
 import com.tabula.v3.ui.util.clampSelectionToVisible
 import com.tabula.v3.ui.util.selectAllOrClear
 import com.tabula.v3.ui.theme.LqColor
+import kotlinx.collections.immutable.toImmutableList
 
 /**
  * 图集网格内容
@@ -316,8 +317,10 @@ internal fun AlbumsGridContent(
     
     // 新建图集对话框
     if (showCreateDialog) {
+        // r799：同 AlbumViewScreen，`remember(albums)` 转一次再进弹层。
+        val existingAlbumNames = remember(albums) { albums.map { it.name }.toImmutableList() }
         AlbumEditDialog(
-            existingAlbumNames = albums.map { it.name },
+            existingAlbumNames = existingAlbumNames,
             onDismiss = { showCreateDialog = false },
             onConfirm = { name, color, emoji ->
                 onCreateAlbum(name, color, emoji)

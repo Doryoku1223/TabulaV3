@@ -148,8 +148,12 @@ object LqResponsive {
     /**
      * 图库首页（图集瓦片）列数（r784）。
      *
-     * 原来写死 `Fixed(2)`：720dp 上每块瓦片 360dp 宽 —— 一块"图集封面"比手机整屏还大。
-     * 宽屏加到 3 列（240dp/块），保持与 411dp×2 列（≈190dp/块）接近的观感。
+     * ⚠️ **r799 复查：这个令牌目前没有活的消费方。** 唯一的调用点在
+     * `DraggableAlbumsGrid.kt`，而那份文件从 2026-11-06（r162 复盘）起就是**零引用死件**；
+     * 真在渲染的是 `CategorizedAlbumsView.kt` 的 `DraggableAlbumsGridInternal`，
+     * 列数是固定 3（`columnsPerRow = 3` + `GalleryTiles.COLUMNS = 3`），**窄屏宽屏都是 3 列**。
+     * 也就是说 r784 当初「2 列 → 宽屏 3 列」在视觉上从未生效（720dp 上 3 列瓦片 226dp，r795 已目视合理）。
+     * 要真改成响应式列数 = 改用户可见列数（窄屏会掉到 2 列），**必须先跟用户确认**。
      */
     @Composable
     fun albumGridColumns(): Int =

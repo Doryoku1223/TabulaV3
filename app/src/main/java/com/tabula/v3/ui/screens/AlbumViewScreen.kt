@@ -585,12 +585,14 @@ fun AlbumViewScreen(
     
      // 编辑相册对话框
     editingAlbum?.let { album ->
+        // r799：重名判定只要名字列表，`remember(albums)` 转一次（别每帧 map 出新 List）。
+        val existingAlbumNames = remember(albums) { albums.map { it.name }.toImmutableList() }
         AlbumEditDialog(
             isEdit = true,
             initialName = album.name,
             initialColor = album.color,
             initialEmoji = album.emoji,
-            existingAlbumNames = albums.map { it.name },
+            existingAlbumNames = existingAlbumNames,
             onConfirm = { name, color, emoji ->
                 onUpdateAlbum(album.copy(name = name, color = color, emoji = emoji))
                 editingAlbum = null

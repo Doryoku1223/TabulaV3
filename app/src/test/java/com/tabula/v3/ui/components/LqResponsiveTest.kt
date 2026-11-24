@@ -67,8 +67,17 @@ class LqResponsiveTest {
         // r784：宽屏上卡片/瓦片不许再铺满（720dp 时一张竖图卡片会被拉到 720dp 宽）。
         val deck = read("com/tabula/v3/ui/screens/DeckScreen.kt")
         assertTrue("牌堆卡片在宽屏要限宽", deck.contains("LqResponsive.deckCardMaxWidth()"))
-        val albums = read("com/tabula/v3/ui/components/DraggableAlbumsGrid.kt")
-        assertTrue("图集网格列数要走令牌", albums.contains("LqResponsive.albumGridColumns()"))
+        // r799（宽屏复查抓到的护栏洞）：上一版这行钉的是 `DraggableAlbumsGrid.kt`。
+        // 那份文件从 2026-11-06（r162 复盘）起就是**零引用死件**，真在渲染的是
+        // `CategorizedAlbumsView.kt` 里的 `DraggableAlbumsGridInternal`。
+        // 所以 r784 那句「图集网格宽屏改 3 列」实际落在死文件里 —— 视觉上从来没有变过。
+        // 现在钉真文件，并把「3 列固定」写成事实（窄屏也是 3 列；要改列数是用户可见变更，须先拍板）。
+        val albums = read("com/tabula/v3/ui/components/CategorizedAlbumsView.kt")
+        assertTrue("图库图集网格是这里的 DraggableAlbumsGridInternal",
+            albums.contains("private fun DraggableAlbumsGridInternal("))
+        assertTrue("图集网格列数是固定 3（不是令牌）：改它等于改用户可见列数",
+            albums.contains("val columnsPerRow = 3"))
+        assertTrue("NAS 瓦片区与图集共用同一栅格常量", albums.contains("const val COLUMNS = 3"))
         val albumView = read("com/tabula/v3/ui/screens/AlbumViewScreen.kt")
         assertTrue("相册内网格列数要按宽屏 +1", albumView.contains("LqResponsive.photoGridColumns(local.gridColumns)"))
 

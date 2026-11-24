@@ -90,6 +90,7 @@ import com.tabula.v3.data.repository.AlbumCleanupEngine
 import com.tabula.v3.data.repository.AlbumCleanupInfo
 import com.tabula.v3.data.repository.AlbumCleanupBatch
 import com.liangqing.photos.app.progressText
+import kotlinx.collections.immutable.toImmutableList
 import com.tabula.v3.di.CoilSetup
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.drop
@@ -2084,9 +2085,13 @@ private fun DeckScreenContent(p: DeckScreenParams) {
 
     // 新建相册对话框
     if (local.showCreateAlbumDialog) {
+        // r799：`AlbumEditDialog` 的 existingAlbumNames 改吃 ImmutableList，这里只做类型转换。
+        // 本文件改动必须装机实测（r449 VerifyError），设备本轮锁屏 ⇒ 暂不加 `remember(albums)`
+        // （纯分配优化，不影响布局），留到有设备那一轮连同其它调用点一起补。
+        val existingAlbumNames = p.albumArgs.albums.map { it.name }.toImmutableList()
         AlbumEditDialog(
             isEdit = false,
-            existingAlbumNames = p.albumArgs.albums.map { it.name },
+            existingAlbumNames = existingAlbumNames,
             onConfirm = { name, color, emoji ->
                 val pending = local.pendingClassifyImage
                 if (pending != null) {
