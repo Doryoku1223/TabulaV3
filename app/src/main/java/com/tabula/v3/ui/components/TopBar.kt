@@ -396,7 +396,7 @@ fun ActionIconButton(
     // r766 收边批次 1：浅色亮边从「黑 6% / 0.5dp」改用共享 brightEdgeAlpha 令牌（白 0.8dp），
     // 与其余 5 处真玻璃同一套语言（用户拍板 G-02 选 A）。轮廓仍由外层 1dp 黑 8% hairline
     // （r591 修「边框不清楚」的保证）+ 1.2dp 暗边承担，白边在近白底上消失也不丢轮廓。
-    val glassIntensity = LocalLiquidGlassIntensity.current.coerceIn(0, 100) / 100f
+    val glassIntensity = glassIntensityNormalized(LocalLiquidGlassIntensity.current)
 
     if (useRealBackdrop) {
         Box(

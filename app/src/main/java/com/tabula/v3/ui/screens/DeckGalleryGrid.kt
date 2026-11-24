@@ -138,7 +138,9 @@ internal fun AlbumsGridContent(
     val isDarkTheme = LocalIsDarkTheme.current
     // r492（Q2 用户拍板 A）：顶栏真玻璃——强度滑块归一化 + 总闸。
     val liquidGlassOn = com.tabula.v3.ui.components.LocalLiquidGlassEnabled.current
-    val glassIntensity = com.tabula.v3.ui.components.LocalLiquidGlassIntensity.current.coerceIn(0, 100) / 100f
+    val glassIntensity = com.tabula.v3.ui.components.glassIntensityNormalized(
+        com.tabula.v3.ui.components.LocalLiquidGlassIntensity.current
+    )
     val context = LocalContext.current
     val backgroundColor = LqColor.background(isDarkTheme)
     val textColor = LqColor.primaryText(isDarkTheme)
@@ -689,12 +691,7 @@ contentAlignment = Alignment.TopCenter
             blurRadius = tokens.blurRadiusDp.dp,
             tint = androidx.compose.ui.graphics.Color.White.copy(alpha = tokens.tintAlpha),
             legibilityColor = com.tabula.v3.ui.components.glassLegibilityColor(glassIntensity, isDarkTheme),
-            highlightBrush = androidx.compose.ui.graphics.Brush.verticalGradient(
-                colors = listOf(
-                    androidx.compose.ui.graphics.Color.White.copy(alpha = tokens.highlightTopAlpha),
-                    androidx.compose.ui.graphics.Color.White.copy(alpha = if (isDarkTheme) 0.02f else 0.08f)
-                )
-            ),
+            highlightBrush = com.tabula.v3.ui.components.glassHighlightBrush(tokens, isDarkTheme),
             borderColor = androidx.compose.ui.graphics.Color.White.copy(alpha = tokens.brightEdgeAlpha),
             borderWidth = 0.8.dp,
             darkEdgeColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = tokens.darkEdgeAlpha),

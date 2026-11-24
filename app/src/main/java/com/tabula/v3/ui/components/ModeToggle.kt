@@ -58,7 +58,7 @@ fun ModeToggle(
     // 关掉开关胶囊仍是真玻璃 ⇒ 开关在这一个控件上形同虚设。
     val glassEnabled = LocalLiquidGlassEnabled.current
     // r451 / iOS 27：0 = ultra clear，50 = 系统默认，100 = fully tinted。
-    val intensity = LocalLiquidGlassIntensity.current.coerceIn(0, 100) / 100f
+    val intensity = glassIntensityNormalized(LocalLiquidGlassIntensity.current)
     val useRealBackdrop = backdropLayer != null &&
         com.tabula.v3.ui.components.liquidglass.LiquidGlassCapability.canBlur &&
         glassEnabled
@@ -81,12 +81,7 @@ fun ModeToggle(
 
     // r451 / iOS 27 N4：brighter specular highlights。上缘亮度随强度滑块走，
     // 下缘保持极低，避免整块发白；深色档整体压低防止刺眼。
-    val highlightBrush = androidx.compose.ui.graphics.Brush.verticalGradient(
-        colors = listOf(
-            Color.White.copy(alpha = tokens.highlightTopAlpha),
-            Color.White.copy(alpha = if (isDarkTheme) 0.02f else 0.08f)
-        )
-    )
+    val highlightBrush = glassHighlightBrush(tokens, isDarkTheme)
 
     // 边框（AdaptiveGlass 兜底分支用）：与真玻璃分支同一套亮高光边口径。
     val borderBrush = androidx.compose.ui.graphics.Brush.verticalGradient(

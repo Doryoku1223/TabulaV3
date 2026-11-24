@@ -274,7 +274,9 @@ private fun DropTargetChip(
     // 模糊折射随卡片内容变化 iOS 27 N8；磨砂底/亮暗边走 glassDockTokens）。
     // **选中** chip 保持实色反底强调语义（fillColor 反色），与图库 chips 同口径。
     if (backdropLayer != null && glassEnabled && !isSelected) {
-        val intensity = com.tabula.v3.ui.components.LocalLiquidGlassIntensity.current.coerceIn(0, 100) / 100f
+        val intensity = com.tabula.v3.ui.components.glassIntensityNormalized(
+            com.tabula.v3.ui.components.LocalLiquidGlassIntensity.current
+        )
         val tokens = com.tabula.v3.ui.components.glassDockTokens(intensity, isDarkTheme)
         val chipText = LqColor.primaryText(isDarkTheme)
         com.tabula.v3.ui.components.liquidglass.BackdropGlassSurface(
@@ -296,12 +298,7 @@ private fun DropTargetChip(
             blurRadius = tokens.blurRadiusDp.dp,
             tint = androidx.compose.ui.graphics.Color.White.copy(alpha = tokens.tintAlpha),
             legibilityColor = com.tabula.v3.ui.components.glassLegibilityColor(intensity, isDarkTheme),
-            highlightBrush = Brush.verticalGradient(
-                colors = listOf(
-                    androidx.compose.ui.graphics.Color.White.copy(alpha = tokens.highlightTopAlpha),
-                    androidx.compose.ui.graphics.Color.White.copy(alpha = if (isDarkTheme) 0.02f else 0.08f)
-                )
-            ),
+            highlightBrush = com.tabula.v3.ui.components.glassHighlightBrush(tokens, isDarkTheme),
             borderColor = androidx.compose.ui.graphics.Color.White.copy(alpha = tokens.brightEdgeAlpha),
             borderWidth = 0.8.dp,
             darkEdgeColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = tokens.darkEdgeAlpha),

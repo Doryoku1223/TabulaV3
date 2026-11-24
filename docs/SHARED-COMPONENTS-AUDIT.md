@@ -246,6 +246,7 @@ Activity 传 `showHdrBadges`）。
 | `LqConfirmDialog` | 17 处（r758 最后 3 处收口，全库零 `AlertDialog`） | — |
 | `LqDropdownMenu` | 3 处（r759） | 相册「⋮」/ 照片长按菜单 / 回收站「⋮」；圆角与底色走 M3 `shape`/`containerColor` |
 | `UndoSnackbar` + `UndoSnackbarAnchor` | 6 处 | r742 |
+| `glassIntensityNormalized` + `glassHighlightBrush` | 6 / 5 处 | r767：强度归一 + 上缘柔光画刷重复块收口，护栏 `GlassDedupGuardrailTest` |
 
 ---
 

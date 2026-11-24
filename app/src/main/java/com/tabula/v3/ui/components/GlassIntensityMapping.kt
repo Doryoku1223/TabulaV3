@@ -1,5 +1,6 @@
 package com.tabula.v3.ui.components
 
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
 /**
@@ -97,6 +98,22 @@ internal fun glassDockTokens(intensity: Float, isDarkTheme: Boolean): GlassDockT
         brightEdgeAlpha = glassBrightEdgeAlpha(intensity, isDarkTheme),
         highlightTopAlpha = glassHighlightTopAlpha(intensity, isDarkTheme),
         legibilityAlpha = glassLegibilityAlpha(intensity, isDarkTheme)
+    )
+
+/**
+ * r766 收口：真玻璃「上缘柔光」画刷（N4 brighter specular 顶部提亮）。
+ *
+ * 原来在 ModeToggle / FilterDock / FixedTagBar / AlbumDropTarget / DeckGalleryGrid 五处
+ * 逐字重复同一段 `Brush.verticalGradient(listOf(White·highlightTopAlpha, White·(深 0.02 / 浅 0.08)))`
+ * —— 以前调上缘亮度要改五份、漏一份就漂（与 r487「风格没统一」同因）。收成唯一实现。
+ * 零观感变化：像素与逐字复制版完全一致。
+ */
+internal fun glassHighlightBrush(tokens: GlassDockTokens, isDarkTheme: Boolean): Brush =
+    Brush.verticalGradient(
+        colors = listOf(
+            Color.White.copy(alpha = tokens.highlightTopAlpha),
+            Color.White.copy(alpha = if (isDarkTheme) 0.02f else 0.08f)
+        )
     )
 
 /**

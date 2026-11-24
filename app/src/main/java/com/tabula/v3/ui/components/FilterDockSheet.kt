@@ -218,7 +218,7 @@ fun FilterDock(
     // r487（用户报「底部筛选按钮没和卡片/图库统一」）：两枚底部胶囊共用同一份玻璃 token。
     // 以前这里把 tint 0.08/0.10、border 0.70、darkEdge 0.22、blur 14dp 全写死，
     // 也不读强度滑块 ⇒ 深浅主题/滑块一动就和首页 ModeToggle 漂移。
-    val intensity = LocalLiquidGlassIntensity.current.coerceIn(0, 100) / 100f
+    val intensity = glassIntensityNormalized(LocalLiquidGlassIntensity.current)
     val tokens = glassDockTokens(intensity, isDarkTheme)
     // 兜底分支（总闸关 / 无采样层 / 不支持模糊）仍用 AdaptiveGlass 的不透明底，
     // 但 tint、亮边、上缘柔光从同一套 token 取值，观感与首页分段胶囊一致。
@@ -227,12 +227,7 @@ fun FilterDock(
     } else {
         Color.White.copy(alpha = 0.72f)
     }
-    val highlightBrush = androidx.compose.ui.graphics.Brush.verticalGradient(
-        colors = listOf(
-            Color.White.copy(alpha = tokens.highlightTopAlpha),
-            Color.White.copy(alpha = if (isDarkTheme) 0.02f else 0.08f)
-        )
-    )
+    val highlightBrush = glassHighlightBrush(tokens, isDarkTheme)
     val borderBrush = androidx.compose.ui.graphics.Brush.verticalGradient(
         colors = listOf(
             Color.White.copy(alpha = tokens.brightEdgeAlpha),

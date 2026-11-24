@@ -193,7 +193,9 @@ private fun FixedTagChip(
     // 没有采样层（总闸关/能力不支持）维持 AdaptiveGlass 手写版。
     val glassEnabled = com.tabula.v3.ui.components.LocalLiquidGlassEnabled.current
     if (backdropLayer != null && glassEnabled) {
-        val intensity = com.tabula.v3.ui.components.LocalLiquidGlassIntensity.current.coerceIn(0, 100) / 100f
+        val intensity = com.tabula.v3.ui.components.glassIntensityNormalized(
+            com.tabula.v3.ui.components.LocalLiquidGlassIntensity.current
+        )
         val tokens = com.tabula.v3.ui.components.glassDockTokens(intensity, isDarkTheme)
         com.tabula.v3.ui.components.liquidglass.BackdropGlassSurface(
             layer = backdropLayer,
@@ -222,12 +224,7 @@ private fun FixedTagChip(
             blurRadius = tokens.blurRadiusDp.dp,
             tint = androidx.compose.ui.graphics.Color.White.copy(alpha = tokens.tintAlpha),
             legibilityColor = com.tabula.v3.ui.components.glassLegibilityColor(intensity, isDarkTheme),
-            highlightBrush = Brush.verticalGradient(
-                colors = listOf(
-                    androidx.compose.ui.graphics.Color.White.copy(alpha = tokens.highlightTopAlpha),
-                    androidx.compose.ui.graphics.Color.White.copy(alpha = if (isDarkTheme) 0.02f else 0.08f)
-                )
-            ),
+            highlightBrush = com.tabula.v3.ui.components.glassHighlightBrush(tokens, isDarkTheme),
             borderColor = androidx.compose.ui.graphics.Color.White.copy(alpha = tokens.brightEdgeAlpha),
             borderWidth = 0.8.dp,
             darkEdgeColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = tokens.darkEdgeAlpha),
