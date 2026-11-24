@@ -21,3 +21,9 @@
 - 判定：U2（主手机离线）、B13 实况 / HDR 方签（备用机无素材）、备用机熔断（NasClient 无 PUT，阈值不动）仍做不了。
 - 新坑：备用机 4 小时后真的锁上且要凭据；截图 0 字节 = 先怀疑锁屏；早先误把备用机 density 设成 240，收尾已改回 540。
 - 下一轮：模拟器路线可复用（-no-window + 推图 + density 240）；若备用机仍锁着就继续纯代码/文档，或补「模拟器 720dp 四清单宫格」证据。
+
+## r798（2026-11-25 04:0x–04:2x）
+- 做了什么：备用机第二次锁屏（判据修正：0 字节截图不是证据，要看 mDreamingLockscreen + deviceLocked=1）⇒ 设备分支；代码侧把 r797 留的「角标第二份实现」收口（AlbumView 改调 rememberImageBadges，删 32 行副本），宽屏复查三条口径全量扫过判「无新漏页」并写下两处「看着像漏页但不改」的理由；给 MotionPhotoPlayer 加 gen/elapsedRealtime 时序日志为 B13 取证。
+- 结果：出货 625 / 0.61.37，GATE 1459/0/8 + detekt0 + lint 0E/40W+4I，dex PASS 203；commit 24c5f9bd（未 push）。清理设备 /sdcard 根 25 个历史测试残留。
+- 判定「做不了」：宽屏/双主题目视（设备锁着，且前期已拍过）、HDR 方签与 B13 实况复现（无素材+无设备）、备用机熔断（NasClient 无 PUT）、U2（主手机离线）。回收站 2 张已在上轮关闭。
+- 下一轮：设备若仍锁着 ⇒ 改 AlbumDialogs `existingAlbumNames` 的 remember+ImmutableList（先只改 AlbumView/DeckGalleryGrid 两处，DeckScreen 那处留到有设备）；设备在线 ⇒ 先 `logcat -s MotionPhotoPlayer` 抓 B13 时序。
