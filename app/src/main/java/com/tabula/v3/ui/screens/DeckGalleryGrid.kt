@@ -606,8 +606,12 @@ Row(
                 com.tabula.v3.ui.util.HapticFeedback.lightTap(context)
                 onCleanupSourceImages()
             },
-            backgroundColor = Color(0xFFFF9500).copy(alpha = 0.15f),
-            iconColor = Color(0xFFFF9500),
+            // r778（用户报障「这个图标没有和搜索、设置的图标统一」）：原来这里硬编码
+            // `0xFFFF9500` 橘色底 + 橘色图标 —— 既不在 LqColor 色票里（违反「颜色一律走 token」），
+            // 也让同一排按钮里只有它一个长得不一样。改成与搜索 / 设置 / 隐藏完全同一套：
+            // 主题中性底 + 同色描边图标。可见性靠「有待清理时才会出现」保证，不靠颜色喊。
+            backgroundColor = buttonBgColor,
+            iconColor = buttonIconColor,
             backdropLayer = backdropLayer
         )
     }

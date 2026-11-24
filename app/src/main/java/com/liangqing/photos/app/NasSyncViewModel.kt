@@ -1848,10 +1848,24 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
             "quarantine restore: items=${items.size} sized=${restored.size} " +
                 "baseNas=${currentBacklog?.nasOnly?.size ?: -1}"
         )
-        if (restored.isEmpty()) return
-        val base = currentBacklog ?: return
+        if (restored.isEmpty()) {
+            // r778：以前这里直接 return —— 拼不出条目（字节数缺失 / 清单里没留底）时，
+            // 文件已经搬回 NAS，清单却一条都不加，用户看到的就是「两边都不见了」。
+            // 现在无论如何都以磁盘为准校一次。
+            repairBacklogFromDisk()
+            return
+        }
+        val base = currentBacklog
+        if (base == null) {
+            // 同一条道理：这一轮还没扫过（currentBacklog 为 null）时合并没有落点。
+            repairBacklogFromDisk()
+            return
+        }
         val merged = base.restoringQuarantinedNas(restored)
-        if (merged === base) return
+        if (merged === base) {
+            repairBacklogFromDisk()
+            return
+        }
         android.util.Log.i("LqQuarantine", "quarantine restore merged nas=${merged.nasOnly.size}")
         proposed = proposed?.copy(backlog = merged)
         val current = state
@@ -1861,6 +1875,31 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         withContext(Dispatchers.IO) {
             runCatching { cache.save(cacheScopeKey(), merged) }
         }
+        // 合并只是**快速路径**；真正的真相在磁盘上，再校一次（快照已失效，只重列相关目录）。
+        repairBacklogFromDisk()
+    }
+
+    /**
+     * r778（用户报障「NAS 独有 ↔ 隔离区联动依旧：隔离后撤销两边都看不到 / 隔离后到隔离区恢复两边都不见了」）：
+     * **以磁盘为准**重算一次清单。
+     *
+     * 为什么不再加一条增量逻辑：撤销（`restoreUndoneEntries`，靠 `quarantinedForUndo` 留底）与
+     * 还原（`restoreQuarantinedEntries`，靠原路径留底或「文件名@字节数」重拼）是两条完全独立的
+     * 合并路径，却同时「条目回不来」——说明病根不在某一条分支，而在「清单增量 vs 磁盘真相」这个范式：
+     * 增量只要有一个入口取不到料（留底被下一次隔离覆盖、字节数缺失、`currentBacklog` 还是 null），
+     * 条目就永久缺一条，只能等下一轮自动扫描（15 分钟节流）。
+     *
+     * 调用点都在「文件已经搬回原位」之后，且此前已 `invalidatePaths` 过相关目录，
+     * 所以这一扫只会重列那几个目录（几个 PROPFIND），不是全量。
+     */
+    private fun repairBacklogFromDisk() {
+        if (!nasEnabled) return
+        if (scanJob?.isActive == true) return
+        android.util.Log.i(
+            "LqQuarantine",
+            "repair rescan: nasOnly=${currentBacklog?.nasOnly?.size ?: -1} cached=${showingCachedBacklog}"
+        )
+        scanAndPlanInternal(prune = false)
     }
 
     suspend fun undoNasQuarantine(): Boolean = withContext(Dispatchers.IO) {
@@ -1915,6 +1954,8 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
             // r762（用户报障「撤销后在 NAS 独有里面也没有」）：文件搬回去了，清单也得同步跟着回去。
             restoreUndoneEntries()
             lastNasQuarantineMoves = emptyList()
+            // r778：留底合并只是快速路径，再以磁盘为准校一次（快照已失效，只重列相关目录）。
+            repairBacklogFromDisk()
             true
         } else {
             false
@@ -1988,6 +2029,10 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                         preferences.quarantineCount = quarantineCount
                         // r774：把刚放回的这条交出去，让隔离区页去问「手机上也要恢复吗」。
                         pendingDeckRestored = listOf(quarantined)
+                        // r778（用户报障「隔离↔隔离区联动依旧」）：文件已搬回原位，清单也得以磁盘为准
+                        // 校一次 —— 牌堆这条路径以前只靠「隔离区页消费 pendingDeckRestored 时顺带合并」，
+                        // 用户不进隔离区页就永远不合并。
+                        repairBacklogFromDisk()
                         DeckDisposeOutcome(ok = true, message = "已放回原位。")
                     }
                     is com.liangqing.photos.nas.NasOutcome.Failed ->

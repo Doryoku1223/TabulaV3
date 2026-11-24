@@ -455,7 +455,11 @@ private fun DeckScreenContent(p: DeckScreenParams) {
     // r700（用户报障 1/2）：NAS 批次开新局——「再来一组」在队列耗尽时也能重开：
     // 从 backlog 重新取批（seenKeys 已排除刚整理过的），不退出整理模式。
     // onStartNasCleanup 入口与完成页「再来一组」共用这一份（r690④ 的 bucket 过滤同走此链）。
-    val startNasCleanup: () -> Unit = {
+    // r778（用户报障「牌堆选的张数少时，完成页『再来一组』点不了」）：
+    // ① 完成页那个回调以前**根本没接线**（NasDeckScreen 的 `onRestartBatch` 默认 `{}`）——
+    //    按钮能点，什么都不发生；② `widenIfEmpty=true` 时补齐「自动退回全局整理」：
+    //    清 seen 仍没货 ⇒ 范围放大到四类全选再取一次（用户拍板）。
+    val startNasCleanup: (Boolean) -> Unit = { widenIfEmpty ->
         // 复用整理范围页「开始整理」的同一逻辑体（原内联在 AlbumCleanupScopePage 参数块）。
         p.albumArgs.albums  // 引用以保 scope（albums 由外层 remember 提供）
         scope.launch {
@@ -490,6 +494,33 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                     afterBlackCard,
                     local.selectedNasKinds
                 )
+            }
+            // r778（用户拍板「自动退回全局整理」）：清 seen 之后仍然没货，说明是**整理范围**太窄
+            // （比如只勾了「手机独有」而它已经清空）。这时把范围放大到四类全选再来一次，
+            // 而不是把用户丢在一个点不动的完成页上。只在「再来一组」这条路径生效
+            // （整理范围页点「开始整理」时不动用户的选择）。
+            val allNasKinds = com.liangqing.photos.deck.DeckListKind.entries
+                .filter { it != com.liangqing.photos.deck.DeckListKind.NAS_DUPLICATE }
+                .toSet()
+            if (nasItems.isEmpty() && widenIfEmpty && local.selectedNasKinds != allNasKinds) {
+                local.selectedNasKinds = allNasKinds
+                // 隔离区条目只有在「隔离区」被选中时才会取出来，放大范围要重新取一遍。
+                val widened = com.liangqing.photos.deck.NasDeckScope.apply(
+                    nasViewModel.deckItemsFromBacklog(includeQuarantine = true),
+                    cleanupScope,
+                    System.currentTimeMillis()
+                ).filterNot { media ->
+                    media.source != com.liangqing.photos.deck.DeckSource.PHONE_ONLY &&
+                        (media.sizeBytes ?: 0L) <= 0L
+                }
+                nasItems = com.liangqing.photos.deck.DeckMediaSource.filterByKinds(widened, allNasKinds)
+                if (nasItems.isNotEmpty()) {
+                    android.widget.Toast.makeText(
+                        context,
+                        "当前范围已整理完，已切到全部 NAS 清单",
+                        android.widget.Toast.LENGTH_SHORT
+                    ).show()
+                }
             }
             // r725（用户拍板「手机独有就是手机里的照片，直接用手机牌堆那一套」）：
             // PHONE_ONLY 条目不再包成 NAS 条目绕远端缩略图管线（图要重新发明、宽高要
@@ -920,6 +951,21 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                     appPreferences.clearSeenKeys()
                     newBatch = latestGetRecommendedBatch(deckPool, p.batchSize)
                 }
+                // r778（用户拍板「自动调整到全局整理」）：清 seen 之后仍然没货，说明是**整理范围**
+                // 太窄（比如只勾了某个小图集/某个时间档）。这时把范围重置成全局再来一次 ——
+                // 否则用户面对的是一个点不动的完成页。
+                if (newBatch.isEmpty() && !cleanupScope.isDefault) {
+                    cleanupScope = CleanupScope()
+                    appPreferences.clearSeenKeys()
+                    newBatch = latestGetRecommendedBatch(p.allImages, p.batchSize)
+                    if (newBatch.isNotEmpty()) {
+                        android.widget.Toast.makeText(
+                            context,
+                            "当前范围已整理完，已切到全部照片",
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
                 if (newBatch.isNotEmpty()) {
                     local.currentBatch = newBatch
                     local.currentIndex = 0
@@ -984,6 +1030,34 @@ private fun DeckScreenContent(p: DeckScreenParams) {
         scope.launch {
             local.isLoadingNextBatch = true
             try {
+                // r778（用户报障「选的张数少时完成页『再来一组』点不了」的同类情形排查）：
+                // 图集/月份专清清完之后，以前一律回一个**点不动的完成页**（`deckState = COMPLETED`
+                // 之后没有任何分支能再出货）。现在统一走这里：先尝试退出专清、按全局整理开新一局，
+                // 拿不到货才真的停在完成页（用户拍板「自动调整到全局整理」）。
+                suspend fun fallbackToGlobal(): Boolean {
+                    if (p.selectedCleanupAlbum == null) return false
+                    p.onAlbumCleanupModeChange(false)
+                    p.onSelectedCleanupAlbumChange(null)
+                    var globalBatch = latestGetRecommendedBatch(p.allImages, p.batchSize)
+                    if (globalBatch.isEmpty() && p.allImages.isNotEmpty()) {
+                        appPreferences.clearSeenKeys()
+                        globalBatch = latestGetRecommendedBatch(p.allImages, p.batchSize)
+                    }
+                    if (globalBatch.isEmpty()) return false
+                    local.currentCleanupBatch = null
+                    local.currentBatch = globalBatch
+                    local.currentIndex = 0
+                    local.markedCount = 0
+                    local.deckState = DeckState.BROWSING
+                    latestRefreshAlbumCleanupInfos()
+                    android.widget.Toast.makeText(
+                        context,
+                        "这个范围已经整理完，已切到全部照片",
+                        android.widget.Toast.LENGTH_SHORT
+                    ).show()
+                    return true
+                }
+
                 // 获取当前清理的 ID 和图片列表
                 val cleanupId: String
                 val cleanupImages: List<ImageFile>
@@ -999,7 +1073,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                 }
                 
                 if (cleanupImages.isEmpty()) {
-                    local.deckState = DeckState.COMPLETED
+                    if (!fallbackToGlobal()) local.deckState = DeckState.COMPLETED
                     return@launch
                 }
                 
@@ -1008,7 +1082,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                 if ((p.featureArgs.recommendMode ?: RecommendMode.RANDOM_WALK) != RecommendMode.SIMILAR) {
                     val ordered = orderForCleanupMode(cleanupImages, (p.featureArgs.recommendMode ?: RecommendMode.RANDOM_WALK), p.batchSize)
                     if (ordered.isEmpty()) {
-                        local.deckState = DeckState.COMPLETED
+                        if (!fallbackToGlobal()) local.deckState = DeckState.COMPLETED
                         return@launch
                     }
                     local.currentCleanupBatch = AlbumCleanupBatch(
@@ -1052,8 +1126,8 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                 }
                 
                 if (availableAlbums.isEmpty()) {
-                    // 所有图集都已完成
-                    local.deckState = DeckState.COMPLETED
+                    // 所有图集都已完成 —— r778：别再回一个点不动的完成页，先试全局整理。
+                    if (!fallbackToGlobal()) local.deckState = DeckState.COMPLETED
                     return@launch
                 }
                 
@@ -1098,8 +1172,8 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                     // 刷新图集清理信息
                     latestRefreshAlbumCleanupInfos()
                 } else {
-                    // 获取失败，显示完成状态
-                    local.deckState = DeckState.COMPLETED
+                    // 获取失败，显示完成状态（r778：先试全局整理，真没货才停）
+                    if (!fallbackToGlobal()) local.deckState = DeckState.COMPLETED
                 }
             } finally {
                 local.isLoadingNextBatch = false
@@ -1390,6 +1464,10 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                             local.nasBatchDone = false
                             local.nasBatchTotal = local.nasDeckItems.size
                         },
+                        // r778（用户报障「牌堆选的张数少时，完成页『再来一组』点不了」）：
+                        // 这个回调以前**从来没传**，NasDeckScreen 里是默认 `{}` ⇒ 按钮可点但什么都不发生。
+                        // 现在接到 `startNasCleanup`，并在没货时自动把整理范围放大到四类全选。
+                        onRestartBatch = { startNasCleanup(true) },
                         batchTotal = local.nasBatchTotal,
                         // r651：卡片地点与手机牌堆共用同一个开关 —— 关掉两页一起不显示、也不发 Geocoder。
                         showCardLocation = p.displayArgs.showCardLocation,
@@ -1453,10 +1531,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                                 // 与手机牌堆同一个新建对话框：轮盘拖到「新建」，建完直接归类。
                                 local.pendingClassifyImage = image
                                 local.showCreateAlbumDialog = true
-                            },
-                            // 归类 = 复制：原图待清理入口必须跟着走（图库顶栏那枚橙色扫帚同一个回调）。
-                            pendingCleanupCount = p.pendingCleanupCount,
-                            onCleanupSourceImages = p.navArgs.onCleanupSourceImages
+                            }
                         )
                     )
                 }
@@ -2315,7 +2390,8 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                 },
             onStartNasCleanup = {
                 // r700：逻辑体抽到 startNasCleanup（本页入口与 NAS 完成页「再来一组」共用）。
-                startNasCleanup()
+                // r778：这里传 false —— 用户在整理范围里明确选了什么，就别替他放大。
+                startNasCleanup(false)
             },
             onStartCleanup = {
                 val picked = p.albumArgs.albums.filter { it.id in local.selectedCleanupAlbumIds }

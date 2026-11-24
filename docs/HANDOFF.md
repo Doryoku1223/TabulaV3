@@ -1,14 +1,14 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r777 快照 · 2026-11-24）
+## 🚨 换手第一屏（r778 快照 · 2026-11-24）
 
 ### 0. 一句话现状
 
-- **HEAD**（r777，本轮 commit 见 `git log -1`），版本 **602 / 0.61.14-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。上一出货轮 r776 = 601 / 0.61.13。
-- **出货包** = `两清-r777-dex还债与归类回执自查-0.61.14.apk`（128,812,388 B / md5 `fe850f36231297cae978dd665616aea4`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=204`（r776 的 232 → 204，债已还，见 §0.47）/ `CollectionScreenKt=187` / `AlbumViewScreenKt=164` / `DeckScreenKt=159`。
-- **GATE** = `testDebugUnitTest` **1425 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（39W）**。
-- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发上面那个 602**，旧包别发。
-- **用户报障状态**：①②③④ 从 r773/r774 起一直**未真机确认**；**r776 重做了 ③④ 的根因**（③弹窗「有副本才弹、没副本给回执」；④手机独有牌堆补上标签条/摘项/回执/清理原图）+ 新增 ⑦「隔离↔隔离区联动」自愈对账；**r777 补了 3 个自查洞**（见 §0.47）。请装 602 复测。
+- **HEAD**（r778，本轮 commit 见 `git log -1`），版本 **603 / 0.61.15-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。上一出货轮 r777 = 602 / 0.61.14。
+- **出货包** = `两清-r778-再来一组兜底与隔离联动重扫-0.61.15.apk`（126,617,338 B / md5 `6f6b8fe1e8b45dc65acc02f4808073ee`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203` / `CollectionScreenKt=187` / `AlbumViewScreenKt=164` / `DeckScreenKt=159`。
+- **GATE** = `testDebugUnitTest` **1430 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（39W）**。
+- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发上面那个 603**，旧包别发。
+- **用户报障状态**：①②③④ 从 r773/r774 起一直**未真机确认**；r776 重做 ③④ 根因 + ⑦联动对账；r777 还 dex 债并补三个回执洞；**r778 修了 3 条新报障**（牌堆底部清理那行删掉且图标归一到搜索/设置同一套、「再来一组」空回调 + 没货时自动放大到全局、隔离↔隔离区改为**以磁盘为准重扫**）——见 §0.48。请装 603 复测。
 
 ### 1. 接手第一件事：请用户装 601，回归这些点
 
@@ -183,6 +183,30 @@
 不是「同一实现抄两遍」。合并属重构高风险区，**建议不做**。
 
 ---
+
+### 0.48 r778（2026-11-24）—— 删底部清理行 / 「再来一组」空回调与全局兜底 / 隔离联动改「以磁盘为准」（出货 603 / 0.61.15）
+
+用户三条新报障，**两条是确定的硬 bug**（一条是我 r776 自己加出来的观感问题）。
+
+**① 牌堆底部那行「N 张原图待清理 · 点此清理」删掉**（用户：「不好看」）。同时按用户要求把手机图库右上角那枚清理原图的图标归一到搜索/设置同一套：原来底色/图标是硬编码 `0xFFFF9500`（既不在 LqColor 色票里，同排也只有它一个橘的），现在一律 `buttonBgColor` + `buttonIconColor`。可见性靠「有待清理才出现」保证，不靠颜色喊。`NasDeckClassifyArgs` 里的 `pendingCleanupCount` / `onCleanupSourceImages` 随之删除；`MainActivity → DeckScreen.pendingCleanupCount` 保留（图库顶栏那枚图标要用）。
+
+**② 「再来一组」点不了的硬 bug**：`NasDeckScreen.onRestartBatch` 是**默认空实现**，`DeckScreen` 从来没传过 ⇒ NAS 牌堆/手机独有牌堆完成页那个按钮**能点但什么都不发生**。已接线，并按用户拍板补「自动调整到全局整理」：
+- NAS 牌堆：`startNasCleanup(widenIfEmpty)`；清 seen 仍没货 ⇒ 整理范围放大到四类全选（排除 NAS 重复）再取一次，Toast「当前范围已整理完，已切到全部 NAS 清单」。整理范围页自己点「开始整理」传 `false`，不替用户改选择。
+- 手机牌堆：`startNewBatch` 在「清 seen 仍没货」之后追加「整理范围不是全局 ⇒ 重置为全局 + 清 seen 再取一次」，Toast「…已切到全部照片」。
+- 图集/月份专清（`startNextCleanupBatch`）：三处「没货就 COMPLETED」的**死路**统一换成 `fallbackToGlobal()`（退出专清 + 按全局开新局 + Toast），真没货才停完成页。这三处就是用户说的「其他类似情形」。
+
+**③ 隔离↔隔离区联动「依旧存在」——改范式，不再加增量逻辑**：撤销（靠 `quarantinedForUndo` 留底）与还原（靠原路径留底 / 文件名@字节数重拼）是两条**完全独立**的合并路径，却同时「条目回不来」。这说明病根不在某条分支，而在「清单增量 vs 磁盘真相」：增量只要有一个入口取不到料（留底被下一次隔离覆盖、字节数缺失、`currentBacklog` 还是 null），条目就永久缺一条，只能等 15 分钟节流后的自动扫描。新增 `repairBacklogFromDisk()`：**文件搬回原位的收尾一律以磁盘为准重扫一次**（`scanAndPlan(prune=false)`；此前已 `invalidatePaths`，只重列相关目录，几个 PROPFIND）。四处收尾都接上：`undoNasQuarantine` 成功、`restoreQuarantinedEntries`（含 `restored.isEmpty()` / `base==null` / `merged===base` 三条原本直接 return 的早退）、`restoreFromDeckQuarantine` 成功。增量合并保留为快速路径，先合并再校正。
+
+**改动文件**：`NasDeckScreen.kt`（删清理入口与两参数；回执 `undoText` 只在真能撤销的三类出现，新增 `recycled` 判据）、`DeckScreen.kt`（`onRestartBatch` 接线 + 三处 widen/fallback）、`DeckGalleryGrid.kt`（图标归一）、`NasSyncViewModel.kt`（`repairBacklogFromDisk` + 四处调用）、`app/build.gradle.kts`（603）。
+
+**护栏**：新增 `DeckRestartAndQuarantineRepairTest`（4 条：`onRestartBatch` 必须接线 / 两个牌堆都要有全局兜底 / 清理图标必须走 token 且不许 `Color(0xFFFF9500)` / 撤销与还原三处必须重扫且早退分支不许裸 return）；`PhoneOnlyDeckDownSwipeClassifyTest` 增一条「牌堆底部不许再出现『张原图待清理』」。
+
+**验证**：单测 **1430 / 0 / 8** + detekt 0 + lint 0 Error/39W + dex PASS(203) + aapt2 包内 603。**仍未真机验证**。
+
+**让用户复测（603）**：
+1. 手机独有牌堆：底部**不再有**那行字；手机图库右上角清理原图图标应与搜索/设置长得一样（有待清理时才出现）。
+2. 任意一个「张数很少」的整理范围（或图集专清）翻完 → 点「再来一组」：应自动换到全局并真的出一批新牌（以前是死按钮，会有 Toast 说明）。NAS 牌堆同理（会切到四类全选）。
+3. 隔离↔隔离区：隔离 → 撤销、隔离 → 隔离区还原，**两条都试**；NAS 独有里要能回来，并在**刷新/重进页面后仍然在**（这次是磁盘重扫兜底，理论上不再依赖增量合并）。
 
 ### 0.47 r777（2026-11-24）—— dex 还债 232→204 + 归类回执的三个自查洞（出货 602 / 0.61.14）
 

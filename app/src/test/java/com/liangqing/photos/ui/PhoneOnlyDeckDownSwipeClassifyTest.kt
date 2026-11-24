@@ -92,6 +92,22 @@ class PhoneOnlyDeckDownSwipeClassifyTest {
         )
         assertTrue("要有 classifyArgs 的实参", call.contains("classifyArgs = com.liangqing.photos.ui.NasDeckClassifyArgs("))
         assertTrue("撤销/提交要走 albumArgs 同一条链", call.contains("onUndoQueue = { p.albumArgs.onUndoAlbumAction() }"))
-        assertTrue("归类 = 复制 ⇒ 清理原图回调必须在", call.contains("onCleanupSourceImages = p.navArgs.onCleanupSourceImages"))
+    }
+
+    /**
+     * r778（用户报障「底部会多一行『N 张原图待清理 · 点此清理』，这个删掉，不好看」）：
+     * 牌堆底部**不许**再出现那行文字入口；清理原图只留在手机图库顶栏那枚图标上。
+     */
+    @Test
+    fun `nas deck must not show the cleanup text entry again`() {
+        val deck = source("com/liangqing/photos/ui/NasDeckScreen.kt")
+        assertFalse(
+            "牌堆底部不许再有「N 张原图待清理」那行字",
+            deck.contains("张原图待清理")
+        )
+        assertFalse(
+            "不许再引入 CleanupSourceEntry",
+            deck.contains("CleanupSourceEntry")
+        )
     }
 }

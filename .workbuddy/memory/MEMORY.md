@@ -22,9 +22,15 @@
 - 延迟提交的回执**被别的回执顶掉时**必须先把归档落地（`pendingClassify` + 盯 message 的 effect），否则只入队不复制，等下一次归类才补上——表现是「归了、图集里没有」。
 - 抽子树时若参数含 `MutableMap`：**lint 与 detekt 是两个 ID** —— lint(compose-lints)=`ComposeMutableParameters`，detekt(compose-rules)=`MutableParams`，两个都要写（r777 踩过；`DeckTagModeArea` 只挡了 lint）。
 
-## 隔离区 / 四清单联动（r776）
+## 隔离区 / 四清单联动（r776 / r778）
 - 「手机上也要恢复吗」判据 `phoneCopyCount` 查 MediaStore **故意含 `IS_TRASHED`**（`MediaRowSource.kt:27`）；查不到 ⇒ **不弹空框，但必须给回执**（`QuarantineViewModel.restoreReceipt`，在查看器之上浮胶囊 —— 查看器全屏会盖住页面 notice 槽）。
 - 四清单的 `viewerRemovedKeys` 是页面级局部状态，**必须与清单对账**（`viewerHidden = viewerRemovedKeys - 清单已存在键`），否则撤销/还原后「文件回来了、列表看不见」。只对账回执摘除，**不对账 `nasPendingRemoval`**（乐观摘除期间清单未更新，一对账就抹掉）。
+- **r778 定案：清单以磁盘为准，增量只是快速路径。** 任何「文件搬回原位」的收尾（撤销 / 隔离区还原 / 牌堆放回）都要调 `NasSyncViewModel.repairBacklogFromDisk()`（= `scanAndPlan(prune=false)`，前提是已 `invalidatePaths`，只重列相关目录）。原因：增量路径的料源随时可能取不到（留底被下次隔离覆盖、字节数缺失、`currentBacklog` 为 null），一旦取不到就永久缺一条、只能等 15 分钟节流。**早退分支（`restored.isEmpty()` / `base==null` / `merged===base`）也必须先重扫再 return。**
+
+## 牌堆「再来一组」与整理范围兜底（r778）
+- `NasDeckScreen.onRestartBatch` 曾经是**默认空实现**（调用方没传）⇒ 完成页按钮能点但无反应。改牌堆完成页接线时先确认参数真的传了。
+- 没货时的统一出口：清 seen 重开一局 → 仍没货则把**整理范围放大到全局**（手机=重置 `cleanupScope`；NAS=四类全选）→ 真没货才停完成页。图集/月份专清同款走 `fallbackToGlobal()`。**用户在整理范围页手点「开始整理」时不许替他放大**（传 `widenIfEmpty=false`）。
+- 图库顶栏图标一律 `buttonBgColor` + `buttonIconColor`；不许硬编码 `0xFFFF9500` 之类（护栏断言写 `Color(0x...` 避免命中注释）。
 
 ## UI 几何（硬性）
 - **二级页顶栏只走 `LqTopBar`**：56dp 高 / 左右 12dp / 标题居中 20sp 粗体，返回 44dp 触摸区 + 24dp 图标，可选 subtitle/trailing。禁手写 IconButton+Text（护栏 `LqTopBarConsistencyTest`）。唯一 START 左对齐＝回收站（右侧三件套 ≈142dp），须显式写+注明原因。

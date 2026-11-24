@@ -88,10 +88,6 @@ data class NasDeckClassifyArgs(
     val onCommitQueue: (() -> Unit)? = null,
     /** 「新建图集」：交给外层与手机牌堆同一个新建对话框。 */
     val onCreateAlbum: ((com.tabula.v3.data.model.ImageFile) -> Unit)? = null,
-    /** 归类 = 复制，所以必须给「清理原图」入口：待清理张数（0 = 不显示入口）。 */
-    val pendingCleanupCount: Int = 0,
-    /** 点「清理原图」——与图库顶栏那枚橙色扫帚同一个回调（MainActivity 的确认框流程）。 */
-    val onCleanupSourceImages: () -> Unit = {}
 )
 
 /**
@@ -235,9 +231,15 @@ fun NasDeckScreen(
         // r776：归类回执（「已添加到「X」」）既要有撤销，也要在超时时提交归档 ——
         // 字符串判据集中在这里，别散到调用点（与 r698 同一条规矩）。
         text.startsWith("已添加到") -> "classified"
+        // r778：手机那一张上滑（r724 的延迟提交撤销）——它有「撤销」，但文案不含「移入隔离区」，
+        // 以前一直是 "other"。把判据补全，下面 undoText 才能按「真能撤销」来给。
+        text.startsWith("已移入回收站") -> "recycled"
         text.contains("移入隔离区") -> "quarantined"
         else -> "other"
     }
+    // r778（用户报障：底部多一行字不好看 ⇒ 那行已删）：顺手把回执的「撤销」也收准 ——
+    // 只有真能撤销的三类才给按钮，纯提示（含下面「范围已放大」）一律不带撤销。
+    val receiptUndoable = receiptKind(message) in setOf("classified", "recycled", "quarantined")
     // r690（用户拍板：NAS 进度上报通知）：整理中本批剩余数变化即上报（退出 App 时
     // onStop 用它决定是否显示进度通知，与手机牌堆同一条 FluidCloudService 链）。
     // detekt compose-rules：restarting effect 里引用 lambda 参数要走 rememberUpdatedState
@@ -539,8 +541,6 @@ fun NasDeckScreen(
                     albums = classifyAlbums,
                     tagsPerRow = classifyArgs.tagsPerRow,
                     currentImage = if (current is DeckItem.Local) current.image else null,
-                    cleanupCount = classifyArgs.pendingCleanupCount,
-                    onCleanup = classifyArgs.onCleanupSourceImages,
                     onAddAlbum = { image -> image?.let { classifyArgs.onCreateAlbum?.invoke(it) } }
                 )
             }
@@ -554,7 +554,8 @@ fun NasDeckScreen(
     UndoSnackbarBottom(
         visible = message != null && !busy,
         message = message.orEmpty(),
-        undoText = "撤销",
+        // 纯提示（如「当前范围已整理完，已切到全部 NAS 清单」）不渲染撤销按钮。
+        undoText = if (receiptUndoable) "撤销" else "",
         duration = if (receiptKind(message) == "quarantined") 6_000L else 3_000L,
         // r776：改用「每来一条新回执就自增」的令牌 —— 连续两张归类时 visible 一直是 true，
         // 旧的三秒计时不会重启（UndoSnackbar 的 undoToken 就是为这个语义留的）。
@@ -754,38 +755,7 @@ fun NasDeckScreen(
 
 
 /**
- * r776（用户拍板「那就复制，但是要有清理原图的选项」）：牌堆里的「N 张原图待清理」入口。
- *
- * 下滑归类 = **复制**一份到目标图集（`addImageToSystemAlbum`，不需要任何系统写授权，
- * 所以归类才能静默又快），原图留在原文件夹。归完必须有个地方把原图清掉 ——
- * 图库顶栏那枚橙色扫帚（`DeckGalleryGrid` 的 `onCleanupSourceImages`）就是同一件事，
- * 这里复用同一个回调，清完两边计数一起归零。
- *
- * `count <= 0` 时整段不渲染（不占位、不留空白）。
- */
-// detekt = ModifierMissing，lint = ComposeModifierMissing（同一条规则两个工具两个 ID，见 r549 教训）。
-@Suppress("ModifierMissing", "ComposeModifierMissing")
-@Composable
-private fun CleanupSourceEntry(count: Int, onClick: () -> Unit) {
-    if (count <= 0) return
-    val secondary = LqColor.secondaryText()
-    Text(
-        text = "$count 张原图待清理 · 点此清理",
-        color = com.tabula.v3.ui.theme.LqColor.AccentBlue,
-        fontSize = LqFont.Caption,
-        fontWeight = FontWeight.Medium,
-        modifier = Modifier
-            .clip(RoundedCornerShape(10.dp))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null
-            ) { onClick() }
-            .padding(horizontal = 12.dp, vertical = 6.dp)
-    )
-}
-
-/**
- * r777（dex 债：`NasDeckScreen` 197→232，红线 255）：底部「标签条 / 待整理计数 / 清理原图」整块。
+ * r777（dex 债：`NasDeckScreen` 197→232，红线 255）：底部「标签条 / 待整理计数」整块。
  *
  * 抽出来的理由只有一条：把它从 [NasDeckScreen] 的寄存器帧里挪走（r620 `DeckFixedTapArea`
  * 同一手法）。**参数全是只读值**，没有任何状态写回，行为与抽之前逐字一致。
@@ -814,8 +784,6 @@ private fun NasDeckBottomArea(
     albums: List<com.tabula.v3.data.model.Album>,
     tagsPerRow: Int,
     currentImage: com.tabula.v3.data.model.ImageFile?,
-    cleanupCount: Int,
-    onCleanup: () -> Unit,
     onAddAlbum: (com.tabula.v3.data.model.ImageFile?) -> Unit
 ) {
     Column(
@@ -824,7 +792,6 @@ private fun NasDeckBottomArea(
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         if (canClassifyHere) {
-            CleanupSourceEntry(count = cleanupCount, onClick = onCleanup)
             Box(Modifier.fillMaxWidth().height(180.dp)) {
                 com.tabula.v3.ui.screens.DeckTagModeArea(
                     tagSelectionMode = com.tabula.v3.data.preferences.TagSelectionMode.SWIPE_AUTO,
@@ -864,7 +831,6 @@ private fun NasDeckBottomArea(
                 if (busy) {
                     Text("正在处理…", color = secondary, fontSize = LqFont.Caption)
                 }
-                CleanupSourceEntry(count = cleanupCount, onClick = onCleanup)
             }
         }
     }
