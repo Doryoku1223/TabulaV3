@@ -375,6 +375,11 @@ fun QuarantineScreen(
     // （护栏测试也只钉了回收站/相册/整理范围三处），两处 AlertDialog 补归一。
     // r776（用户拍板「有就弹，没就给回执」）：还原成功但手机上没得恢复时，必须给一句回执。
     // 挂在查看器之后 ⇒ 画在它上面；只在大图开着时浮（大图关着时页面 notice 槽已经写了同一句）。
+    // ⚠️ 大图关掉时要把回执收掉：胶囊只在大图开着时组合，提前关掉大图会让 3.5 秒计时永远不触发，
+    // 这条回执就挂在那里，等下次开大图时莫名闪一下。
+    LaunchedEffect(viewing) {
+        if (viewing == null) vm.dismissRestoreReceipt()
+    }
     if (viewing != null) {
         UndoSnackbarBottom(
             visible = vm.restoreReceipt != null,

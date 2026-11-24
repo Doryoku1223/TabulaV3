@@ -1428,7 +1428,12 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                             onRemoveClassified = { image ->
                                 // 与手机牌堆同款：卡片已飞出，从本批摘掉；索引越界退回最后一张。
                                 local.nasDeckItems = local.nasDeckItems.filterNot { it.key == image.key }
-                                if (local.nasDeckIndex > local.nasDeckItems.lastIndex) {
+                                if (local.nasDeckItems.isEmpty()) {
+                                    // r776：归完最后一张要进**完成页**（与手机牌堆 `deckState = COMPLETED` 同义）。
+                                    // 不置这一位就落到「当前整理范围/类型下没有要整理的 NAS 条目」空态 ——
+                                    // 用户明明刚整理完 20 张，却被告知"没有要整理的"，观感是功能坏了。
+                                    local.nasBatchDone = true
+                                } else if (local.nasDeckIndex > local.nasDeckItems.lastIndex) {
                                     local.nasDeckIndex = local.nasDeckItems.lastIndex.coerceAtLeast(0)
                                 }
                             },

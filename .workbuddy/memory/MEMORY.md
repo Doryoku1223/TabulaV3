@@ -11,13 +11,16 @@
 ## dex（r649 重量：自研最高 167 / 红线 255）
 - 数字是**单个方法的寄存器数**，非文件。量法 `python tools/lq_dex_audit.py --min 150`（`lq_ship.py` 只报最高类名）。
 - 拆主函数不调用的组件不降数。有效路径只有：少参数（收进 `@Immutable` 状态对象）／把函数体切成**被它调用**的子函数（`query` 状态留主函数）。死代码删了也不降数。
-- **两个指标别混**：`lq_ship` 报的是**类**最高（r776 起 `NasDeckScreenKt=232`，只剩 23 格，债在 HANDOFF §0.46）；`lq_dex_audit` 报的是**方法**寄存器。给大函数加参数/加分支会同时抬这两个数。
+- **两个指标别混**：`lq_ship` 报的是**类**最高（r777 起 `NasDeckScreenKt=204`）；`lq_dex_audit` 报的是**方法**寄存器（同一个数，因为那个类只有一个巨型 @Composable）。给大函数加参数/加分支会同时抬这两个数。
+- 实测有效降数手法（r777 验证：232→204，一次抽 28 格）：把**一整块只读的子树**抽成被主函数调用的私有 `@Composable`（`NasDeckBottomArea`），参数全是值 + 回调，**零状态写回**。带状态写回的子树要先收进 `remember` holder 才划得来（`DeckLocalState` 那种）。
 
 ## 归类（下滑整理）语义（r776 定案）
 - **下滑归类 = 复制**（`queueImageToAlbum`→`commitPendingArchive`→`addImageToSystemAlbum`）：新建自己的文件，**不需要系统授权**，所以能静默。移动链 `moveImageToBucket` 改 `RELATIVE_PATH` 须 `createWriteRequest` 系统框，逐张归类会逐张弹 ⇒ 不动。
 - 复制 ⇒ 必须有**清理原图**入口，回调与图库顶栏橙色扫帚同一个（`navArgs.onCleanupSourceImages`），计数走 `MainActivity.pendingCleanupCount`（r776 前恒为默认 0，入口永不显示）。
 - 牌堆归类 UI：`enableDownSwipeClassify` 只是 `SwipeableCardStack` 内部布尔，**图集标签条必须由页面画**（`DeckTagModeArea`）；只开开关不画条 = 下滑静默归 `albums[0]`。
-- 归类回执 dwell **必须长于** `UndoSnackbar.duration`（3s）：它是靠 `onDismiss`（超时）才提交归档的，先清 `message` 等于把提交吞掉。新回执一律 `receiptSeq += 1` 当 `undoToken`，否则连续两条不重新计时。
+- 归类回执 dwell **必须长于** `UndoSnackbar.duration`（3s）：它是靠 `onDismiss`（超时）才提交归档的，先清 `message` 等于把提交吞掉。新回执一律 `receiptSeq += 1` 当 `undoToken` **并当 dwell effect 的 key**，否则连续两条（尤其同一图集、文案相同）不重新计时。
+- 延迟提交的回执**被别的回执顶掉时**必须先把归档落地（`pendingClassify` + 盯 message 的 effect），否则只入队不复制，等下一次归类才补上——表现是「归了、图集里没有」。
+- 抽子树时若参数含 `MutableMap`：**lint 与 detekt 是两个 ID** —— lint(compose-lints)=`ComposeMutableParameters`，detekt(compose-rules)=`MutableParams`，两个都要写（r777 踩过；`DeckTagModeArea` 只挡了 lint）。
 
 ## 隔离区 / 四清单联动（r776）
 - 「手机上也要恢复吗」判据 `phoneCopyCount` 查 MediaStore **故意含 `IS_TRASHED`**（`MediaRowSource.kt:27`）；查不到 ⇒ **不弹空框，但必须给回执**（`QuarantineViewModel.restoreReceipt`，在查看器之上浮胶囊 —— 查看器全屏会盖住页面 notice 槽）。
