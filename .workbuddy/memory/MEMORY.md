@@ -26,6 +26,8 @@
 - 「手机上也要恢复吗」判据 `phoneCopyCount` 查 MediaStore **故意含 `IS_TRASHED`**（`MediaRowSource.kt:27`）；查不到 ⇒ **不弹空框，但必须给回执**（`QuarantineViewModel.restoreReceipt`，在查看器之上浮胶囊 —— 查看器全屏会盖住页面 notice 槽）。
 - 四清单的 `viewerRemovedKeys` 是页面级局部状态，**必须与清单对账**（`viewerHidden = viewerRemovedKeys - 清单已存在键`），否则撤销/还原后「文件回来了、列表看不见」。只对账回执摘除，**不对账 `nasPendingRemoval`**（乐观摘除期间清单未更新，一对账就抹掉）。
 - **r778 定案：清单以磁盘为准，增量只是快速路径。** 任何「文件搬回原位」的收尾（撤销 / 隔离区还原 / 牌堆放回）都要调 `NasSyncViewModel.repairBacklogFromDisk()`（= `scanAndPlan(prune=false)`，前提是已 `invalidatePaths`，只重列相关目录）。原因：增量路径的料源随时可能取不到（留底被下次隔离覆盖、字节数缺失、`currentBacklog` 为 null），一旦取不到就永久缺一条、只能等 15 分钟节流。**早退分支（`restored.isEmpty()` / `base==null` / `merged===base`）也必须先重扫再 return。**
+- **r779 升级：要「立即」就只能按路径问磁盘，整轮重扫只是兜底。** `mergeRestoredPaths(client, paths)` 逐文件 `NasClient.stat()`（**PROPFIND Depth:0**，几百字节）→ name/size/mtime 拼 `NasOnlyItem` → 并回清单。**绝不能用 `listDirectory` 确认单张**：它是 Depth:1，Camera/ 单响应实测 13.9MB。新接口给默认实现（退回父目录列表），测试假客户端不用改；`WebDavNasClient` 覆写 `Depth=0`。顺序：先路径合并，返回 0 才 `repairBacklogFromDisk()`。
+- 用户实测句式值得记住：「不会立即呈现，但过一会儿又出现在正确的位置」= **数据层最终对、缺通知/立即性**，别再往「算错了」方向查。
 
 ## 牌堆「再来一组」与整理范围兜底（r778）
 - `NasDeckScreen.onRestartBatch` 曾经是**默认空实现**（调用方没传）⇒ 完成页按钮能点但无反应。改牌堆完成页接线时先确认参数真的传了。

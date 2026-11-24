@@ -138,8 +138,56 @@ class WebDavNasClient(private val config: WebDavConfig) : NasClient {
         return DirListing.Failed(config.maxAttempts, lastError)
     }
 
-    override suspend fun move(source: NasPath, destination: NasPath): NasOutcome =
-        simpleRequest(
+    /**
+     * r779（用户实测「撤销/还原后不立即呈现效果，过一会儿才出现在正确的位置」）：
+     * 单文件元数据 = PROPFIND **Depth:0**，响应只有几百字节。
+     *
+     * 与 [listDirectory] 的分工：那个是「列整个目录」（Camera/ 单响应实测 13.9MB）；
+     * 撤销/还原后要确认「这一张已经回到原位」，只能用这个，否则等于又扫一遍目录，
+     * 用户感知就是「过一会儿才出现」。
+     *
+     * 返回 null = 不存在 / 读不到（调用方按「拿不到料」处理，不要当成已删除）。
+     */
+    override suspend fun stat(path: NasPath): NasItem? {
+        val xml = PROPFIND_BODY.toRequestBody(XML)
+        repeat(config.maxAttempts) { attempt ->
+            val request = Request.Builder().url(url(path))
+                .method("PROPFIND", xml)
+                .header("Depth", "0")
+                .build()
+            try {
+                // execute 的约定是「lambda 返回 null = 这一轮可重试」，而本方法 null 也可能是
+                // 真的不存在 —— 用一个终态标记把两者分开，免得对 404 白等三轮退避。
+                var terminal = false
+                val item = execute(request) { response ->
+                    when {
+                        response.code == 207 -> {
+                            terminal = true
+                            response.body?.byteStream()?.use { MultiStatusParser.parse(it) }?.firstOrNull()
+                        }
+                        response.code == 404 -> {
+                            terminal = true
+                            null
+                        }
+                        response.code in RETRY_CODES -> null
+                        else -> {
+                            terminal = true
+                            null
+                        }
+                    }
+                }
+                if (terminal) return item
+            } catch (e: IOException) {
+                // 同 listDirectory：网络抖动 → 退避重试
+            } catch (e: Exception) {
+                return null
+            }
+            if (attempt < config.maxAttempts - 1) delay(backoff(attempt))
+        }
+        return null
+    }
+
+    override suspend fun move(source: NasPath, destination: NasPath): NasOutcome =        simpleRequest(
             method = "MOVE",
             path = source,
             headers = arrayOf("Destination", url(destination), "Overwrite", "F"),

@@ -1,14 +1,14 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r778 快照 · 2026-11-24）
+## 🚨 换手第一屏（r779 快照 · 2026-11-24）
 
 ### 0. 一句话现状
 
-- **HEAD**（r778，本轮 commit 见 `git log -1`），版本 **603 / 0.61.15-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。上一出货轮 r777 = 602 / 0.61.14。
-- **出货包** = `两清-r778-再来一组兜底与隔离联动重扫-0.61.15.apk`（126,617,338 B / md5 `6f6b8fe1e8b45dc65acc02f4808073ee`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203` / `CollectionScreenKt=187` / `AlbumViewScreenKt=164` / `DeckScreenKt=159`。
-- **GATE** = `testDebugUnitTest` **1430 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（39W）**。
-- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发上面那个 603**，旧包别发。
-- **用户报障状态**：①②③④ 从 r773/r774 起一直**未真机确认**；r776 重做 ③④ 根因 + ⑦联动对账；r777 还 dex 债并补三个回执洞；**r778 修了 3 条新报障**（牌堆底部清理那行删掉且图标归一到搜索/设置同一套、「再来一组」空回调 + 没货时自动放大到全局、隔离↔隔离区改为**以磁盘为准重扫**）——见 §0.48。请装 603 复测。
+- **HEAD**（r779，本轮 commit 见 `git log -1`），版本 **604 / 0.61.16-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。上一出货轮 r778 = 603 / 0.61.15。
+- **出货包** = `两清-r779-撤销还原立即生效-0.61.16.apk`（126,633,718 B / md5 `0903da234c6c7fcf7042c0366efcbdc1`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203` / `CollectionScreenKt=187` / `AlbumViewScreenKt=164` / `DeckScreenKt=159`。
+- **GATE** = `testDebugUnitTest` **1431 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（39W）**。
+- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发上面那个 604**，旧包别发。
+- **用户报障状态**：①②③④ 从 r773/r774 起一直**未真机确认**；r776 重做 ③④ 根因 + ⑦联动对账；r777 还 dex 债；r778 三条新报障（删底部清理行/图标归一、再来一组空回调+全局兜底、联动改磁盘重扫）；**r779 按用户新实测定性了联动的真病根（数据层最终对、缺的是「立即」），改成单文件 Depth:0 当场合并** —— 见 §0.49。请装 604 复测。
 
 ### 1. 接手第一件事：请用户装 601，回归这些点
 
@@ -183,6 +183,26 @@
 不是「同一实现抄两遍」。合并属重构高风险区，**建议不做**。
 
 ---
+
+### 0.49 r779（2026-11-24）—— 联动真病根：数据层对、缺「立即」；改成单文件 Depth:0 当场合并（出货 604 / 0.61.16）
+
+用户一句实测把前三轮都没定准的病根钉死了：**「操作后浏览器不会立即呈现效果，但是隔一段时间后又会出现在正确的位置」**。这句话排除掉了「合并逻辑算错」——数据层最终是对的；缺的只是**通知/延迟**。也就是说 r778 加的整轮兜底重扫在起效，而增量合并那条路仍然取不到料。
+
+**为什么增量的料会取不到**（三处，任一处失败就静默不加）：`quarantinedForUndo` 留底会被下一次隔离覆盖；`removedByOriginPath` 只在 `rememberForUndo` 成功时才有；隔离区那条要靠 `sizeBytes` 重拼身份键（拿不到就整条丢）。任一处失败 ⇒ 清单不加 ⇒ 界面不动 ⇒ 等下一轮扫描（15 分钟节流，或 r778 的兜底重扫要几秒到几十秒）才「冒出来」——正是用户看到的「过一会儿又出现在正确的位置」。
+
+**改法：不再合成条目，直接问磁盘要真条目。**
+- 新增 `NasClient.stat(path)`：**PROPFIND Depth:0**（只问这一个文件）。接口给默认实现（退回 `listDirectory(parent)`），这样测试里十来个假客户端一个都不用改；真机 `WebDavNasClient` 覆写成 Depth:0。
+- 为什么不能用 `listDirectory`：它的注释里写明 Camera/ 单响应**实测 13.9MB** —— 拿它确认一张照片回没回来等于又扫一遍目录，那就不叫「立即」。
+- 新增 `NasSyncViewModel.mergeRestoredPaths(client, paths)`：逐个文件 `stat` → 用磁盘上的 name/size/mtime 拼 `NasOnlyItem` → `restoringQuarantinedNas` 并回清单（写 `proposed`/`state`/`stickyBacklog` + Room 缓存）。一张照片一个几百字节请求，几百毫秒内界面更新。
+- 三处收尾都改成「**路径合并优先，整轮重扫只当兜底**」：`undoNasQuarantine`（搬完在同一个 client 里就合并）、`restoreQuarantinedEntries`（合并成功即 `return`，不再重扫）、`restoreFromDeckQuarantine`（放回成功即合并）。只有 `mergeRestoredPaths` 返回 0（离线/权限/尺寸拿不到）才 `repairBacklogFromDisk()`。
+
+**改动文件**：`NasClient.kt`（`stat` 默认实现）、`WebDavNasClient.kt`（Depth:0 覆写）、`NasSyncViewModel.kt`（`mergeRestoredPaths` + 三处收尾顺序）、`app/build.gradle.kts`（604）。
+
+**护栏**：`DeckRestartAndQuarantineRepairTest` 增一条：`mergeRestoredPaths` 必须用 `client.stat(` **且不许出现 `listDirectory(`**；`NasClient.stat` 必须保留默认实现；`WebDavNasClient.stat` 必须是 `Depth=0`。另把「路径合并必须写在兜底重扫之前」「还原的路径合并必须在拼留底之前」改成顺序断言。
+
+**验证**：单测 **1431 / 0 / 8** + detekt 0 + lint 0 Error/39W + dex PASS(203) + aapt2 包内 604。**仍未真机验证**（但这次有 logcat 关键词：`quarantine restore by path` / `undo merge by path` / `deck restore merge by path` / `merge by path: found=…`）。
+
+**让用户复测（604）**：隔离→撤销、隔离→隔离区还原，两条都试。期望是**松手后约 0.3 秒内 NAS 独有列表里就回来**（不再需要等），并且刷新后仍在。若仍然要等，请把 `adb logcat -s LqQuarantine` 的四行日志截给我 —— 这次能一次定位到「stat 没拿到 / 拿到的尺寸为 null / 合并 0 条」中的哪一环。
 
 ### 0.48 r778（2026-11-24）—— 删底部清理行 / 「再来一组」空回调与全局兜底 / 隔离联动改「以磁盘为准」（出货 603 / 0.61.15）
 

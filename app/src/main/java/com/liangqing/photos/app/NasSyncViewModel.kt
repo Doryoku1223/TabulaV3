@@ -1831,6 +1831,20 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
             cacheScopeKey(),
             items.map { it.originalPath.value }.filter { it.isNotBlank() }.toSet()
         )
+        // r779（用户实测「撤销/还原后浏览器不立即呈现，过一会儿又出现在正确的位置」）：
+        // 先做**路径级**定位 —— 文件刚搬回 originPath，对它所在目录发一次 Depth:1，
+        // 用磁盘上的 name/size/mtime 拼出真条目。通常一个请求、几百毫秒内就能让界面更新，
+        // 不再依赖留底/字节数这些随时可能取不到的料。
+        val restoredPaths = items.map { it.originalPath.value }.filter { it.isNotBlank() }
+        var pathMerged = 0
+        if (restoredPaths.isNotEmpty()) {
+            withClient { client -> pathMerged = mergeRestoredPaths(client, restoredPaths) }
+            android.util.Log.i(
+                "LqQuarantine",
+                "quarantine restore by path: paths=${restoredPaths.size} merged=+$pathMerged"
+            )
+        }
+        if (pathMerged > 0) return
         val restored = items.mapNotNull { item ->
             // r765：先看留底里有没有同一个原路径的条目 —— 那是**原来的清单项**，路径、字节数都是真的，
             // 比用「文件名@字节数」重拼一条更准（也解决字节数拿不到就整条丢的毛病）。
@@ -1902,6 +1916,57 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         scanAndPlanInternal(prune = false)
     }
 
+    /**
+     * r779（用户实测：「隔离→撤销 / 隔离→隔离区还原 操作后浏览器不会立即呈现效果，
+     * 但是隔一段时间后又会出现在正确的位置」）——这条实测把病根钉死了：
+     * **数据层最终是对的，缺的是「立即」**。以前撤销/还原各自靠一份内存留底去合成条目
+     * （`quarantinedForUndo` / `removedByOriginPath` / 字节数），只要有一份取不到料就静默不加，
+     * 界面自然不动；等下一轮扫描（15 分钟节流或 r778 的兜底重扫）才又「冒出来」。
+     *
+     * 这里改成**按路径问磁盘**：文件已经搬回 `originPath`，就对这个文件发一次 PROPFIND Depth:0，
+     * 用返回的 name/size/mtime 拼出真条目并并回清单。一张照片一个几百字节的请求，
+     * 通常几百毫秒内界面就更新；完全不依赖任何留底。
+     *
+     * @return 真正并回清单的条数（0 = 没拿到，调用方走留底合并 / 兜底重扫）
+     */
+    private suspend fun mergeRestoredPaths(
+        client: com.liangqing.photos.nas.NasClient,
+        paths: Collection<String>
+    ): Int {
+        val wanted = paths.filter { it.isNotBlank() }.distinct()
+        if (wanted.isEmpty()) return 0
+        val entries = ArrayList<com.liangqing.photos.sync.NasOnlyItem>()
+        // r779：逐个文件 PROPFIND Depth:0（几百字节），**不是**列父目录 ——
+        // Camera/ 这种目录 Depth:1 单响应 13.9MB，拿它确认一张照片回没回来等于又扫一遍。
+        for (path in wanted) {
+            val item = runCatching { client.stat(com.liangqing.photos.nas.NasPath.of(path)) }
+                .getOrNull() ?: continue
+            if (item.isCollection) continue
+            // 尺寸拿不到就不编条目：身份键离不开字节数（与扫描口径一致）。
+            val size = item.sizeBytes ?: continue
+            entries += com.liangqing.photos.sync.NasOnlyItem(
+                identity = com.liangqing.photos.sync.Identities.of(item.displayName, size),
+                paths = listOf(item.path.value),
+                sizeBytes = size,
+                lastModifiedMillis = com.liangqing.photos.nas.NasDates.parseMillis(item.lastModified)
+            )
+        }
+        if (entries.isEmpty()) return 0
+        val base = currentBacklog ?: return 0
+        val merged = base.restoringQuarantinedNas(entries)
+        if (merged === base) return 0
+        proposed = proposed?.copy(backlog = merged)
+        val current = state
+        if (current is SyncUiState.Planned) state = current.copy(backlog = merged)
+        stickyBacklog = merged
+        runCatching { cache.save(cacheScopeKey(), merged) }
+        android.util.Log.i(
+            "LqQuarantine",
+            "merge by path: found=${entries.size} nasOnly ${base.nasOnly.size}->${merged.nasOnly.size}"
+        )
+        return merged.nasOnly.size - base.nasOnly.size
+    }
+
     suspend fun undoNasQuarantine(): Boolean = withContext(Dispatchers.IO) {
         val moves = lastNasQuarantineMoves
         android.util.Log.i(
@@ -1910,6 +1975,9 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         )
         if (moves.isEmpty()) return@withContext false
         var failures = 0
+        // r779：这一轮真正搬回原位的路径 —— 撤完立刻按路径问一次磁盘，让界面**当场**更新。
+        val restoredPaths = ArrayList<String>()
+        var pathAdded = 0
         try {
             withClient { client ->
                 // 按相反顺序搬回：同一身份的多份副本搬进隔离区时可能同名，逆序还原更贴近磁盘原状。
@@ -1920,6 +1988,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                     )
                     when (outcome) {
                         is com.liangqing.photos.nas.NasOutcome.Success -> {
+                            restoredPaths += move.originPath
                             // r773（用户报障「撤销后列表出现、刷新就没了」）：撤销把文件搬回 originPath，
                             // 以前只失效 quarantinePath 的目录快照 —— 原目录 mtime 仍「未变」，下次扫描
                             // 按旧快照（文件已不在）跳过该目录 ⇒ 刷新后条目又消失。两个方向都必须失效。
@@ -1943,6 +2012,11 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                         }
                     }
                 }
+                // r779：搬完立刻按路径问磁盘（一个目录一次 Depth:1），把条目当场并回清单。
+                if (restoredPaths.isNotEmpty()) {
+                    pathAdded = mergeRestoredPaths(client, restoredPaths)
+                    android.util.Log.i("LqQuarantine", "undo merge by path: +$pathAdded")
+                }
             }
             com.liangqing.photos.app.QuarantineListCache.invalidate()
         } catch (e: Exception) {
@@ -1954,8 +2028,9 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
             // r762（用户报障「撤销后在 NAS 独有里面也没有」）：文件搬回去了，清单也得同步跟着回去。
             restoreUndoneEntries()
             lastNasQuarantineMoves = emptyList()
-            // r778：留底合并只是快速路径，再以磁盘为准校一次（快照已失效，只重列相关目录）。
-            repairBacklogFromDisk()
+            // r779：按路径合并已经当场生效时**不再**整轮重扫 —— 重扫要几秒到几十秒，
+            // 用户看到的正是「过一会儿才出现」。只有路径合并取不到料时才退回重扫兜底。
+            if (pathAdded == 0) repairBacklogFromDisk()
             true
         } else {
             false
@@ -2029,10 +2104,11 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                         preferences.quarantineCount = quarantineCount
                         // r774：把刚放回的这条交出去，让隔离区页去问「手机上也要恢复吗」。
                         pendingDeckRestored = listOf(quarantined)
-                        // r778（用户报障「隔离↔隔离区联动依旧」）：文件已搬回原位，清单也得以磁盘为准
-                        // 校一次 —— 牌堆这条路径以前只靠「隔离区页消费 pendingDeckRestored 时顺带合并」，
-                        // 用户不进隔离区页就永远不合并。
-                        repairBacklogFromDisk()
+                        // r779（用户实测「撤销/还原后不立即呈现、过一会儿才出现」）：先按路径问磁盘
+                        // （一个 Depth:1，几百毫秒），拿不到料才退回整轮重扫兜底。
+                        val added = mergeRestoredPaths(client, listOf(restorePath))
+                        android.util.Log.i("LqQuarantine", "deck restore merge by path: +$added")
+                        if (added == 0) repairBacklogFromDisk()
                         DeckDisposeOutcome(ok = true, message = "已放回原位。")
                     }
                     is com.liangqing.photos.nas.NasOutcome.Failed ->

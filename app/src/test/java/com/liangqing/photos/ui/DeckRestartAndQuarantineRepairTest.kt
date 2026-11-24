@@ -88,25 +88,60 @@ class DeckRestartAndQuarantineRepairTest {
     @Test
     fun `undo and restore repair the backlog from disk`() {
         val vm = source("com/liangqing/photos/app/NasSyncViewModel.kt")
-        assertTrue("要有「以磁盘为准」的修复入口", vm.contains("private fun repairBacklogFromDisk()"))
+        assertTrue("要有「以磁盘为准」的兜底重扫", vm.contains("private fun repairBacklogFromDisk()"))
+        // r779（用户实测「撤销/还原后不立即呈现，过一会儿又出现在正确的位置」）：
+        // 立即性只能来自「按路径问磁盘」，整轮重扫是兜底 —— 顺序不能反。
+        assertTrue("要有路径级合并（一个目录一次 Depth:1）", vm.contains("mergeRestoredPaths("))
 
         val undo = vm.substringAfter("suspend fun undoNasQuarantine()")
             .substringBefore("private suspend fun deleteQuarantinedNas")
-        assertTrue("撤销成功后要重扫校一次", undo.contains("repairBacklogFromDisk()"))
+        assertTrue("撤销要按路径当场合并", undo.contains("mergeRestoredPaths(client, restoredPaths)"))
+        assertTrue("撤销成功后仍要有兜底重扫（路径合并取不到料时）", undo.contains("repairBacklogFromDisk()"))
+        assertTrue(
+            "兜底重扫必须写在路径合并**之后**，否则用户还是等几秒",
+            undo.indexOf("mergeRestoredPaths(") < undo.indexOf("repairBacklogFromDisk()")
+        )
 
         val restore = vm.substringAfter("suspend fun restoreQuarantinedEntries(")
             .substringBefore("suspend fun undoNasQuarantine()")
-        assertTrue("还原合并后要重扫校一次", restore.contains("repairBacklogFromDisk()"))
-        // 「拼不出条目就 return」那条分支必须先校一次再返回（顺序判据，避开换行符差异）。
-        val emptyBranch = restore.indexOf("if (restored.isEmpty())")
-        val firstRepair = restore.indexOf("repairBacklogFromDisk()")
+        assertTrue("还原要按路径当场合并", restore.contains("mergeRestoredPaths(client, restoredPaths)"))
+        assertTrue("还原也要有兜底重扫", restore.contains("repairBacklogFromDisk()"))
         assertTrue(
-            "拼不出条目时也不许直接 return —— 那正是「两边都不见了」的成因",
-            emptyBranch >= 0 && firstRepair > emptyBranch
+            "还原的路径合并必须在拼留底之前",
+            restore.indexOf("mergeRestoredPaths(") < restore.indexOf("val restored = items.mapNotNull")
         )
 
         val deckRestore = vm.substringAfter("suspend fun restoreFromDeckQuarantine(")
             .substringBefore("suspend fun disposeFromDeck(")
-        assertTrue("牌堆里放回隔离区条目后也要校一次", deckRestore.contains("repairBacklogFromDisk()"))
+        assertTrue("牌堆放回后也要按路径当场合并", deckRestore.contains("mergeRestoredPaths(client, listOf(restorePath))"))
+        assertTrue("牌堆放回同样保留兜底重扫", deckRestore.contains("repairBacklogFromDisk()"))
+    }
+
+    /**
+     * r779：路径级合并**必须**用「单文件 Depth:0」，不许用「列父目录」。
+     *
+     * 依据：`WebDavNasClient.listDirectory` 的注释写明 Camera/ 单响应实测 13.9MB ——
+     * 拿它确认一张照片回没回来，等于又扫一遍目录，用户感知就是「过一会儿才出现」。
+     */
+    @Test
+    fun `path merge must use single file stat instead of listing the parent directory`() {
+        val vm = source("com/liangqing/photos/app/NasSyncViewModel.kt")
+        val merge = vm.substringAfter("private suspend fun mergeRestoredPaths(")
+            .substringBefore("suspend fun undoNasQuarantine()")
+        assertTrue("要按路径逐个问磁盘", merge.contains("client.stat("))
+        assertFalse("不许在合并里列目录（大目录 13.9MB）", merge.contains("listDirectory("))
+
+        val iface = source("com/liangqing/photos/nas/NasClient.kt")
+        assertTrue("接口要有单文件查询", iface.contains("suspend fun stat(path: NasPath): NasItem?"))
+        assertTrue(
+            "默认实现必须保留（否则测试里十几个假客户端全要改）",
+            iface.contains("val listing = listDirectory(path.parent())")
+        )
+
+        val webdav = source("com/liangqing/photos/nas/WebDavNasClient.kt")
+        val stat = webdav.substringAfter("override suspend fun stat(path: NasPath)")
+            .substringBefore("override suspend fun move(")
+        assertTrue("真机实现必须是 Depth:0", stat.contains(".header(\"Depth\", \"0\")"))
+        assertFalse("真机实现不许退化成 Depth:1", stat.contains(".header(\"Depth\", \"1\")"))
     }
 }
