@@ -10,6 +10,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import kotlinx.collections.immutable.toImmutableList
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -23,7 +24,9 @@ import kotlinx.collections.immutable.ImmutableList
  * 实况不再以「Live」文字方签出现，改由 [LivePhotoMiniBadge] 承担：牌堆 / 相册宫格 / 回收站三处统一贴**右下角**（r396），左上角留给选择勾选圈。
  */
 data class MediaBadgeInfo(
-    val textBadges: List<String>,
+    // r797（性能审计 §五）：数据类里的 List 参数同样被判不稳定 ⇒ 用它当参数传下去时上层跳不过。
+    // 用 ImmutableList（仍是 List 子类型），构造处 persistentListOf()，调用点零改动。
+    val textBadges: kotlinx.collections.immutable.ImmutableList<String>,
     val isLive: Boolean
 )
 
@@ -39,7 +42,7 @@ fun rememberImageBadges(
     showHdr: Boolean,
     showMotion: Boolean
 ): MediaBadgeInfo {
-    if (image == null) return MediaBadgeInfo(emptyList(), false)
+    if (image == null) return MediaBadgeInfo(kotlinx.collections.immutable.persistentListOf(), false)
     val features = com.tabula.v3.ui.util.rememberImageFeatures(
         image = image,
         enableHdr = showHdr,
@@ -50,7 +53,7 @@ fun rememberImageBadges(
         badges.add("HDR")
     }
     return MediaBadgeInfo(
-        textBadges = badges,
+        textBadges = badges.toImmutableList(),
         isLive = showMotion && features?.isMotionPhoto == true
     )
 }

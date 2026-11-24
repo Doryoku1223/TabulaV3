@@ -1,13 +1,13 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r796 快照 · 2026-11-25 02:5x）
+## 🚨 换手第一屏（r797 快照 · 2026-11-25 03:4x）
 
 ### 0. 一句话现状
 
-- **HEAD**（r796，本轮 commit 见 `git log -1`），版本 **623 / 0.61.35-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。上一出货轮 r795 = 622 / 0.61.34。
-- **出货包** = ① `两清-r796-宽屏补漏-0.61.35.apk`（126,912,246 B / md5 `31158c0f7addd16343115fc5e0650df2`）② `两清-r795-宽屏收尾-0.61.34.apk`（126,912,246 B / md5 `648703aa97f0913145aeaa0e077669b5`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203`。
-- **GATE** = `testDebugUnitTest` **1456 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（40W，含 1 条 baseline 陈旧提示）**。
-- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发上面那个 623**。v609/v610 已作废。
+- **HEAD**（r797，本轮 commit 见 `git log -1`），版本 **624 / 0.61.36-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。上一出货轮 r796 = 623 / 0.61.35。
+- **出货包** = `两清-r797-集合不可变第二批-0.61.36.apk`（126,912,246 B / md5 `8f2dbd9f507f346e81b198b173e99939`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203`。
+- **GATE** = `testDebugUnitTest` **1458 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（40W，filtered by baseline 418）**。
+- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发 624**。v609/v610 已作废。
 - ⚠️ **r796 起备用机会锁屏且有锁屏凭据**（`wm dismiss-keyguard` 无效、`locksettings set-disabled` 要口令、`screencap` 直接返回 0 字节）⇒ 真机目视随时可能整轮不可用。r796 的目视是用**模拟器** 720dp 补的，见 §0.60。
 - ⚠️ **v609 / v610 两个包作废**（v609 里牌堆卡片限宽的 modifier 顺序写反、等于没生效；v610 只差缓存熔断那一修）。
 - **用户报障状态**：①②③④ 从 r773/r774 起一直**未真机确认**；r776 重做 ③④ 根因 + ⑦联动对账；r777 还 dex 债；r778 三条新报障（删底部清理行/图标归一、再来一组空回调+全局兜底、联动改磁盘重扫）；**r779 按用户新实测定性了联动的真病根（数据层最终对、缺的是「立即」），改成单文件 Depth:0 当场合并** —— 见 §0.49。请装 604 复测。
@@ -236,6 +236,34 @@ CircleShape、胶囊四处不许残留哨兵、chip 14dp 与顶栏 12dp 不许�
   也无效。**唯一解 = `input keyevent 26` 熄屏 + 再亮屏 + `wm dismiss-keyguard`**。
 - 连带解法：先 `settings put system screen_off_timeout 2147483647` 防反复熄屏，收尾改回 **600000**。
 - 判断页面别信单张 `screencap`（滞后一拍，本轮因此以为「没点进去」实测已进去），先用 dump 文本判。
+
+### 0.61 r797（2026-11-25 凌晨 · 03:4x）—— 集合不可变**第二批**（5 个叶子/页面级签名）+ 挖出重复实现（出货 624）
+
+接着 r794 的试点继续做同一件事，但只挑**没有级联**的签名。
+
+**落地 5 处**（`ImmutableList` 是 `List` 子类型 ⇒ 上层类型全不动）：
+| 文件 | 签名 | 调用点 |
+|---|---|---|
+| `MediaBadges.kt` | `MediaBadgeInfo.textBadges: ImmutableList<String>` | 生产处 `toImmutableList()`；消费方（CardStack 等）零改动 |
+| `NasSyncScreen.kt` | `FolderPickerDialog.folders: ImmutableList<PhoneFolder>` | 页内 `vm.phoneFolders.toImmutableList()` |
+| `NasSyncScreen.kt` | `PrunedDirectoriesNote.paths: ImmutableList<String>` | 页内 `vm.lastPrunedDirectories.toImmutableList()` |
+| `OtherAlbumsScreen.kt` | `albums` / `allImages: ImmutableList<…>` | `MainActivity` 调用点转换；`mediaForAlbums` 改 `remember(visibleImages){ …toImmutableList() }`（别每帧复制）|
+
+**刻意保留 Set 的一处（写进护栏，防以后反复折腾）**：`FolderPickerDialog.selected`。
+它内部被当成可变 draft 的初始值（全选 `mapTo(HashSet())` / 清空 `emptySet()` / 逐项 `draft ± path`），
+改成 `ImmutableSet` 会把本地状态与 5 处 draft 赋值一起拖下水 —— 收益不抵改动面。
+
+**顺手挖出一个真重复**：`AlbumViewScreen` 里有一份 `MediaBadgeInfo` 的**第二份生产实现**
+（同一套「Live 不进方签、只留 HDR」口径写了两遍，features 取法不同）。本轮只做类型对齐，
+**收口属单独一轮**（要么把 features 取法抽出来共用，要么让 AlbumView 复用 `rememberImageBadges`）。
+
+**证据**：`lintDebug` 的「filtered by baseline」**422 → 418**（r794 做过 2 条，本轮再 4 条）；
+`testDebugUnitTest` **1458 / 0 / 8**；零观感变化（运行期仍是 List，纯类型层）。
+新增护栏 `ImmutableCollectionParamsTest`（2 条：叶子签名必须 ImmutableList、调用点必须转换且**不许**把类型往上穿透）。
+
+**下一批建议**：`AlbumDialogs.existingAlbumNames`、`FilterDockSheet.sections`、`FixedTagBar.albums/alreadyInAlbumIds`
+（这三个都是「页内私有 + 调用点两三个」）。`CardStack` / `DeckScreen` / `CategorizedAlbumsView` 留最后，
+且每次动都要装机实测。
 
 ### 0.60 r796（2026-11-25 凌晨 · 02:4x）—— 备用机锁屏 ⇒ 模拟器补 720dp 双主题目视 + 两处宽屏漏页 + 清单式护栏（出货 623）
 

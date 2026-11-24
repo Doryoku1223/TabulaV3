@@ -65,6 +65,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import kotlinx.collections.immutable.toImmutableList
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -501,7 +502,7 @@ fun NasSyncScreen(
 
     if (showFolderPicker) {
         FolderPickerDialog(
-            folders = vm.phoneFolders,
+            folders = vm.phoneFolders.toImmutableList(),
             loading = vm.foldersLoading,
             selected = vm.syncFolders,
             textColor = textColor,
@@ -599,8 +600,11 @@ fun NasSyncScreen(
  */
 @Composable
 private fun FolderPickerDialog(
-    folders: List<PhoneFolder>,
+    // r797：叶子/页内私有签名吃不可变集合，调用点 toImmutableList/Set() 转换，不动 VM 状态类型。
+    folders: kotlinx.collections.immutable.ImmutableList<PhoneFolder>,
     loading: Boolean,
+    // r797：这一项**保持 Set** —— 弹层内部用它当 draft 的可变初始值（全选/清空/逐项勾选都在改它），
+    // 改成 ImmutableSet 会把本地状态与 5 处 draft 赋值一起拖下水，收益不抵改动面。
     selected: Set<String>,
     textColor: Color,
     secondaryTextColor: Color,
@@ -1195,7 +1199,7 @@ private fun NasResultSection(
     }
     }
 
-    PrunedDirectoriesNote(vm.lastPrunedDirectories, cardColor, textColor, secondaryTextColor)
+    PrunedDirectoriesNote(vm.lastPrunedDirectories.toImmutableList(), cardColor, textColor, secondaryTextColor)
 
     if (showRelease) {
         val candidates = vm.releaseCandidates()
@@ -1560,7 +1564,7 @@ private fun NasDuplicateReportRow(
 
 @Composable
 private fun PrunedDirectoriesNote(
-    paths: List<String>,
+    paths: kotlinx.collections.immutable.ImmutableList<String>,
     cardColor: Color,
     textColor: Color,
     secondaryTextColor: Color

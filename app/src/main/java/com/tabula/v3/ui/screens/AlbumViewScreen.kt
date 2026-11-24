@@ -2047,8 +2047,11 @@ private fun rememberPhotoGridBadges(
         badges.add("HDR")
     }
     
+    // r797：`textBadges` 已改吃 ImmutableList（性能审计 §五）。
+    // 注意：这里是 `rememberImageBadges` 的**第二份实现**（同一口径写了两遍），
+    // 收口属单独一轮（features 取法不同），先只做类型对齐。
     return com.tabula.v3.ui.components.MediaBadgeInfo(
-        textBadges = badges,
+        textBadges = badges.toImmutableList(),
         isLive = showMotion && features?.isMotionPhoto == true
     )
 }

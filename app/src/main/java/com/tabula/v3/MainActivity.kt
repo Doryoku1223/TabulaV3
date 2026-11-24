@@ -38,6 +38,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.runtime.Composable
+import kotlinx.collections.immutable.toImmutableList
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.core.view.WindowCompat
@@ -575,7 +576,8 @@ fun TabulaApp(
     // 图集页的查找池：照片 + 视频同列（r193 起）。之所以能混：宫格与图集内容都改用 uri 基的
     // image.key 认人，两张表 _ID 同号不再串号。张数由 BucketMedia.withVideoCounts 与条目同源。
     // 视频不支持「设为封面」（PhotoGridItem 对视频不传 onSetCover）。
-    val mediaForAlbums = remember(visibleImages) { visibleImages }
+    // r797：OtherAlbumsScreen 的参数改吃 ImmutableList，这里一次性转（remember 住，不每帧复制）。
+    val mediaForAlbums = remember(visibleImages) { visibleImages.toImmutableList() }
     var systemBuckets by remember { mutableStateOf<List<LocalImageRepository.SystemBucket>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     /**
@@ -1620,7 +1622,7 @@ fun TabulaApp(
 
     val otherAlbumsContent: @Composable () -> Unit = {
         OtherAlbumsScreen(
-            albums = otherAlbumsForNavigation,
+            albums = otherAlbumsForNavigation.toImmutableList(),
             allImages = mediaForAlbums,
             onAlbumClick = { album ->
                 selectedAlbumId = album.id

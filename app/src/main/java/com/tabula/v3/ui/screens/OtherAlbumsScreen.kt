@@ -60,8 +60,9 @@ import com.tabula.v3.ui.components.LqTopBar
 
 @Composable
 fun OtherAlbumsScreen(
-    albums: List<Album>,
-    allImages: List<ImageFile>,
+    // r797：页面级同样吃不可变集合；调用点一次 toImmutableList()，上层类型全不动。
+    albums: kotlinx.collections.immutable.ImmutableList<Album>,
+    allImages: kotlinx.collections.immutable.ImmutableList<ImageFile>,
     onAlbumClick: (Album) -> Unit,
     onPinAlbum: (String) -> Unit,
     onNavigateBack: () -> Unit
