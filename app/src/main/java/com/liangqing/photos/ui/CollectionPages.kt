@@ -149,8 +149,16 @@ fun NasOnlyCollectionScreen(
         if (outcome.keys.isNotEmpty()) {
             viewerRemovedKeys = viewerRemovedKeys + outcome.keys
             nasPendingRemoval = nasPendingRemoval - outcome.keys
-            receiptUndoable = pendingQuarantineKeys.isNotEmpty()
-            receiptKeys = pendingQuarantineKeys
+            // r765（用户报障①）：能不能撤销只看**这一轮真的记没记下来回搬的去向**（r760 起有 moves 才能撤）。
+            // 以前只看 pendingQuarantineKeys —— 它一旦被其它手势/回执清空，回执照样说"已隔离"却没有撤销，
+            // 用户就以为撤销过了。keys 本身也从回执里兑，不靠另一个可能已被清空的状态。
+            receiptUndoable = vm.lastNasQuarantineMoves.isNotEmpty()
+            receiptKeys = pendingQuarantineKeys.ifEmpty { outcome.keys }
+            // r765（用户报障①：「大图上滑隔离后点撤销，提示成功、清单里没有」）：
+            // 隔离成功就退回宫格 —— 回执胶囊与它上面的「撤销」必须在**没有覆盖层**的时候出现。
+            // r747 把胶囊画到了查看器之上，但查看器自己的点按关闭仍然先拿到触摸：点在「撤销」上
+            // 结果是查看器关掉、什么都没撤销。退回宫格后胶囊是屏幕上唯一可点的东西。
+            viewing = null
         } else {
             // 失败回滚：乐观摘除的那几项放回列表。
             viewerRemovedKeys = viewerRemovedKeys - nasPendingRemoval
@@ -410,7 +418,12 @@ fun NasOnlyCollectionScreen(
             undoText = if (receiptUndoable) "撤销" else "",
             onUndo = {
                 scope.launch {
+                    android.util.Log.i(
+                        "LqQuarantine",
+                        "ui undo tapped vm=${System.identityHashCode(vm)} keys=${receiptKeys.size}"
+                    )
                     val ok = vm.undoNasQuarantine()
+                    android.util.Log.i("LqQuarantine", "ui undo result ok=$ok")
                     if (ok) {
                         // 放回列表：把这几项从「已摘除」里拿掉，宫格与查看器都会重新出现。
                         viewerRemovedKeys = viewerRemovedKeys - receiptKeys

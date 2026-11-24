@@ -144,7 +144,16 @@ fun NasDeckScreen(
     batchDone: Boolean = false,
     onBatchCompletionChange: (Boolean) -> Unit = {},
     /** r676（用户：「上滑隔离的照片下次整理还出现」）：处置成功即记 seen，下次进牌堆不再出现。 */
-    onNasDispose: (DeckItem.Nas) -> Unit = {}
+    onNasDispose: (DeckItem.Nas) -> Unit = {},
+    /**
+     * r765（用户报障「手机独有的牌堆下滑没法整理到某个图集」）：与本机牌堆同一套下滑归类。
+     *
+     * 只对**本机张**（手机独有在本牌堆里已经是 `DeckItem.Local`）生效；NAS 条目没有图集归属，
+     * 仍保持「下滑 = 保留」。null = 本页不支持归类（调用方没给图集）。
+     */
+    onClassifyLocal: ((com.tabula.v3.data.model.ImageFile, com.tabula.v3.data.model.Album) -> Unit)? = null,
+    /** 归类时要展示的图集（与手机牌堆同一份，隐藏图集已在外层滤掉）。 */
+    albums: List<com.tabula.v3.data.model.Album> = emptyList()
 ) {
     val isDarkTheme = com.tabula.v3.ui.theme.LocalIsDarkTheme.current
     val textColor = LqColor.primaryText(isDarkTheme)
@@ -382,8 +391,15 @@ fun NasDeckScreen(
                         nasCardAspectRatio = it
                     },
                     swipeStyle = SwipeStyle.SHUFFLE,
-                    // 下滑 = 保留并前进（NAS 侧没有图集归类），与本页既有行为一致。
-                    enableDownSwipeClassify = false,
+                    // r765：本机张 = 与本机牌堆同款「下滑归类」；NAS 条目仍「下滑保留」。
+                    // 逐张判定：同一个牌堆里手机那几张和 NAS 项混排，开关跟着当前卡走。
+                    enableDownSwipeClassify =
+                        current is DeckItem.Local && onClassifyLocal != null && albums.isNotEmpty(),
+                    albums = albums,
+                    onClassifyToAlbum = { image, album -> onClassifyLocal?.invoke(image, album) },
+                    // 「新建图集」的入口在手机牌堆底部标签区（DeckTagModeArea），本页没有那条条，
+                    // 传 null 让归类面板不显示一个点不动的假按钮。
+                    onCreateNewAlbum = null,
                     onDownSwipeTrigger = {
                         val cur = items.getOrNull(safeIndex)
                         if (cur is DeckItem.Nas &&
@@ -409,7 +425,6 @@ fun NasDeckScreen(
                             onBatchCompletionChange(true)
                         }
                     },
-                    albums = emptyList(),
                     trashButtonBounds = Rect.Zero,
                     genieController = genieController,
                     nasUrlFor = { path -> vm.urlFor(path) },

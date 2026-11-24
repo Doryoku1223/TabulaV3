@@ -1,0 +1,108 @@
+package com.liangqing.photos.app
+
+import java.io.File
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * r765（用户报障①：「NAS 独有 → 大图上滑隔离 → 撤销 → 提示成功，可 NAS 独有清单里没有、隔离区里也没有」，
+ * 用户明确说「这个问题之前提过几次了，没处理成功」）。
+ *
+ * 根因不是反向 MOVE —— 文件确实搬回去了；是**清单不重画**：
+ * `currentBacklog` 以前是纯 getter，组合层读它不订阅任何状态；`restoreUndoneEntries`
+ * 把条目并回去时写 `proposed`（普通 var，不可观察）和 `stickyBacklog`（内容相同 ⇒
+ * `mutableStateOf` 的结构相等判定直接吞掉通知），于是界面停在「已经搬走」的那一帧。
+ *
+ * 这里钉住四件事：
+ * ① `proposed` 必须是 Compose 状态；
+ * ② `currentBacklog` 必须走 `derivedStateOf`（可观察读口）；
+ * ③ 撤销成功后仍要把条目并回清单（互联态 / 粘性态 / Room 缓存三处同口径）；
+ * ④ 隔离区批量还原则把条目并回 NAS 独有（r763 的链，别回退）。
+ */
+class NasUndoAndRestoreListTest {
+
+    private fun sourceRoot(): File =
+        listOf(File("src/main/java"), File("app/src/main/java"))
+            .firstOrNull { it.isDirectory }
+            ?: throw AssertionError("找不到源码目录，测试需在 app 模块目录下运行")
+
+    private fun source(path: String): String {
+        val f = File(sourceRoot(), path)
+        assertTrue("找不到源文件 $path", f.isFile)
+        return f.readText()
+    }
+
+    @Test
+    fun `backlog reading must be observable so undo actually redraws the list`() {
+        val vm = source("com/liangqing/photos/app/NasSyncViewModel.kt")
+        assertTrue(
+            "proposed 必须是 Compose 状态（普通 var 改了不会通知界面）",
+            vm.contains("private var proposed: ProposedSync? by")
+        )
+        assertTrue(
+            "currentBacklog 必须走 derivedStateOf —— 这是「撤销成功但清单没变」的病根",
+            vm.contains("val currentBacklog: BacklogReport? by")
+        )
+        assertFalse(
+            "不许退回纯 getter",
+            Regex("val currentBacklog: BacklogReport\\?\\s*\\n\\s*get\\(\\)").containsMatchIn(vm)
+        )
+    }
+
+    @Test
+    fun `undo splices the entries back into list state and the room cache`() {
+        val vm = source("com/liangqing/photos/app/NasSyncViewModel.kt")
+        val block = vm.substringAfter("private suspend fun restoreUndoneEntries()")
+            .substringBefore("suspend fun restoreQuarantinedEntries(")
+        assertTrue("撤销要把条目并回清单", block.contains("restoringQuarantined(removed)"))
+        assertTrue("互联态也要更新", block.contains("proposed = proposed?.copy(backlog = restored)"))
+        assertTrue("粘性态也要更新（页面可能正读它）", block.contains("stickyBacklog = restored"))
+        assertTrue("Room 缓存也要写，否则重进页面又变回搬走的样子", block.contains("cache.save("))
+        assertTrue(
+            "这次再失败的排查线索要落到日志里（用户已连报多次，没有日志只能猜）",
+            block.contains("LqQuarantine")
+        )
+    }
+
+    @Test
+    fun `quarantine restore merges into nas-only list`() {
+        val vm = source("com/liangqing/photos/app/NasSyncViewModel.kt")
+        val block = vm.substringAfter("suspend fun restoreQuarantinedEntries(")
+            .substringBefore("suspend fun undoNasQuarantine(")
+        assertTrue("要按原路径 + 文件名 + 大小拼回身份键", block.contains("Identities.of("))
+        assertTrue("并回 NAS 独有清单", block.contains("restoringQuarantinedNas(restored)"))
+        assertTrue(
+            "字节数拿不到时要按原路径从留底里取回原条目（否则这一项就整条丢了）",
+            block.contains("removedByOriginPath[item.originalPath.value]") &&
+                vm.contains("private val removedByOriginPath")
+        )
+        assertTrue("界面必须先更新", block.contains("stickyBacklog = merged"))
+        assertTrue("缓存回写放 IO", block.contains("withContext(Dispatchers.IO)"))
+    }
+
+    @Test
+    fun `viewer quarantine closes back to the grid so the undo capsule is tappable`() {
+        val pages = source("com/liangqing/photos/ui/CollectionPages.kt")
+        val block = pages.substringAfter("LaunchedEffect(vm.lastActionOutcome)")
+            .substringBefore("pendingQuarantineKeys = emptySet()")
+        assertTrue(
+            "隔离成功的回执要退回宫格（查看器会先吃掉点按，用户点「撤销」变成把大图关掉）",
+            block.contains("viewing = null")
+        )
+    }
+
+    @Test
+    fun `quarantine screen forwards restored entries to the sync list`() {
+        val screen = source("com/liangqing/photos/ui/QuarantineScreen.kt")
+        assertTrue(
+            "restoredForSync 必须是 LaunchedEffect 的 key —— 它在查手机副本之后才落下，" +
+                "只盯 restoredCount 会先跑一次、取到空清单",
+            screen.contains("androidx.compose.runtime.LaunchedEffect(vm.lastActionMessage, vm.restoredCount, vm.restoredForSync)")
+        )
+        assertTrue(
+            "残留与 U 盘（NAS）那份一致：取走即清空",
+            screen.contains("takeRestoredForSync()")
+        )
+    }
+}

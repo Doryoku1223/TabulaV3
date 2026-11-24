@@ -193,7 +193,16 @@ class QuarantineViewModel(application: Application) : AndroidViewModel(applicati
             if (summary.okCount > 0) {
                 // r763：先确认手机上真的有副本，再问「要不要去手机端恢复」。只有 NAS 那一份时
                 // 弹了也白弹 —— 用户点进去只能看到空列表。
-                if (phoneCopyCount(summary.restored) > 0) {
+                // r765（用户报障「手机上也要恢复吗的弹窗没有了」）：拿不到字节数的条目没法查，
+                // 不能把它当成「手机上没有」而把询问吞掉 —— 有一条查不了就照旧问。
+                val unverifiable = summary.restored.count { it.sizeBytes == null }
+                val phoneCopies = phoneCopyCount(summary.restored)
+                android.util.Log.i(
+                    "LqQuarantine",
+                    "phone restore prompt: restored=${summary.restored.size} unverifiable=$unverifiable " +
+                        "phoneCopies=$phoneCopies"
+                )
+                if (phoneCopies > 0 || unverifiable > 0) {
                     phoneRestorePrompt = summary.restored
                 } else {
                     lastActionMessage =

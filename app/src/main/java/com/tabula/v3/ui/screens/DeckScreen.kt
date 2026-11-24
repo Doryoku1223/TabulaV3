@@ -1404,7 +1404,14 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                             if (item.media.source != com.liangqing.photos.deck.DeckSource.QUARANTINE) {
                                 p.onKeep(item.key)
                             }
-                        }
+                        },
+                        // r765（用户报障「手机独有的牌堆下滑没法整理到某个图集」）：
+                        // 手机独有在本牌堆里就是本机张（r725 起的 DeckItem.Local），
+                        // 下滑归类接的正是手机牌堆那条同源链（albumArgs.onAlbumSelect）。
+                        onClassifyLocal = { image, album ->
+                            p.albumArgs.onAlbumSelect(image.id, image.uri.toString(), album.id)
+                        },
+                        albums = p.albumArgs.albums.filter { !it.isHidden }
                     )
                 }
                 else -> {

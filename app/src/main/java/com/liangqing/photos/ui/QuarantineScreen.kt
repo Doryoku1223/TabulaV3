@@ -112,8 +112,10 @@ fun QuarantineScreen(
     val nasVm: com.liangqing.photos.app.NasSyncViewModel = viewModel(
         factory = ViewModelProvider.AndroidViewModelFactory(application)
     )
-    androidx.compose.runtime.LaunchedEffect(vm.lastActionMessage, vm.restoredCount) {
-        if (vm.lastActionMessage != null || vm.restoredCount > 0) {
+    // r765：`restoredForSync` 也当 key —— 它是在批量还原收尾（含一次 IO 查手机副本）之后
+    // 才落下的，只盯 restoredCount 会在前一帧先跑一次、取到空清单（NAS 独有因此不回来）。
+    androidx.compose.runtime.LaunchedEffect(vm.lastActionMessage, vm.restoredCount, vm.restoredForSync) {
+        if (vm.lastActionMessage != null || vm.restoredCount > 0 || vm.restoredForSync.isNotEmpty()) {
             // r763（用户报障「隔离区下滑恢复后，NAS 独有里面恢复的比较慢」）：还原搬回 NAS 的
             // 条目立刻并回 NAS 独有清单，不等下一轮自动扫描（15 分钟节流）。
             nasVm.restoreQuarantinedEntries(vm.takeRestoredForSync())

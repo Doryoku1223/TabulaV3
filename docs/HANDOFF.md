@@ -1,8 +1,18 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r764 快照 · 2026-11-24 · **已出货 591（0.61.3），用户已装 569**）
+## 🚨 换手第一屏（r765 快照 · 2026-11-24 · **已出货 592（0.61.4）**）
 
-- **代码 HEAD = r764（`git log -1` 自取）**。版本 **591 / 0.61.3-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**用户已确认手机上是 569（r741）**，570–591 待装（**装 591 即可，含全部**）。包=`两清-r764-手机独有宫格HDR-0.61.3.apk`（126,551,802 B / md5 `6ec5755d77c7f062240f61af2245fdd6`；dex 红线 PASS，最高 NasDeckScreenKt=196 / CollectionScreenKt=187 / AlbumViewScreenKt=164 / DeckScreenKt=159）。GATE **1403/0/0/8** + detekt 0 + lint 0 errors（42W）全绿。
+- **代码 HEAD = r765（`git log -1` 自取）**。版本 **592 / 0.61.4-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。包=`两清-r765-撤销回清单与牌堆对称-0.61.4.apk`（129,643,520 B / md5 `89ffdf906e14ec40202bb1a9a3e1fe35`；dex 红线 PASS，最高 NasDeckScreenKt=197 / CollectionScreenKt=187 / AlbumViewScreenKt=164 / DeckScreenKt=159）。GATE **1410/0/0/8** + detekt 0 + lint 0 errors（43W）全绿。⚠️ 同一轮还留了一个**中间产物** `两清-r765-撤销回清单与对称归类-0.61.4.apk`（126,551,802 B，少最后两处收尾），**别发给用户**。
+- **本轮（r765）三条报障**：①NAS 独有 大图上滑隔离 → 撤销提示成功、清单里没有；②隔离区下滑还原后 NAS 独有找不到、「手机上也要恢复吗」弹窗不见了；③手机独有牌堆没有对齐手机牌堆（下滑不能整理到图集）。详见 0.35。
+  - ①的根因有三层，都已改：清单读口 `currentBacklog` 以前是**纯 getter**（读它等于不订阅任何状态）+ `proposed` 是普通 var（改了不通知）⇒ 撤销把条目并回清单时界面根本不会重画；`rememberForUndo`/`restoreUndoneEntries`/`restoreQuarantinedEntries` 三处都补了 `LqQuarantine` 日志（真机再报直接看 logcat）；**回执上的「撤销」在大图之上但查看器的点按关闭先拿到触摸**，点在撤销上等于把大图关掉 ⇒ 现在隔离成功**自动退回宫格**，胶囊是屏幕唯一可点的东西，并且「能不能撤销」改看 `lastNasQuarantineMoves.isNotEmpty()`（不再看可能被清空的 `pendingQuarantineKeys`）。
+  - ②根因：`restoredForSync` 是在批量还原收尾（含一次查手机副本的 IO）之后才落下，而桥接 `LaunchedEffect` 只盯 `lastActionMessage`/`restoredCount` ⇒ 先跑一次、取走空清单；现在 `restoredForSync` 也是 key，并按**原路径**留底（`removedByOriginPath`）——隔离区还原不再依赖「文件名@字节数」拼身份键（字节数拿不到时以前整条丢弃）。「手机上也要恢复吗」现在只要有一条查不到字节数就照旧问（以前静默吞掉）。
+  - ③手机独有牌堆就是 NAS 牌堆那一个壳，它一直写死 `enableDownSwipeClassify=false` + `albums=emptyList()`。现在按**当前卡是不是本机张**逐张开启下滑归类，归类走手机牌堆同一条链（`albumArgs.onAlbumSelect`），图集同源（滤掉隐藏）。
+- **待用户确认 / 未验（r765，务必先看这一段）**：
+  - ①**只验到「回执出现且带撤销、隔离后自动退回宫格、计数 30→29」**（模拟器 592 + mock NAS，截图 `.shots/r765_43*.png`）。**「点撤销 → 条目回到清单」这一步没能在模拟器上拍到**：adb 合成点击总是赶在胶囊 3 秒自动消失之后（或落在宫格上又打开大图）。请用户装了 592 先点一下撤销确认。
+  - ②`restoredForSync` 桥接与按原路径留底都只做了源码守卫（`NasUndoAndRestoreListTest`），**没在设备上跑过隔离区下滑还原**（模拟器导航多次走飞，最后停在一个手机图集页）。
+  - ③手机独有牌堆下滑归类**只过编译与源码守卫**（`PhoneOnlyDeckDownSwipeClassifyTest`），**没在设备上看过归类面板**；另外「新建图集」在本页是 `onCreateNewAlbum = null`（本页没有标签条，避免出现点不动的假按钮），要新建请去手机牌堆。
+  - ④「大小不同」清单同一框架排查结论：撤销路径 `restoringQuarantined` 两清单都回；但**从隔离区还原**只会并回 NAS 独有（`restoringQuarantinedNas` 没有 phone 侧字节数，构造不出 `SizeMismatchItem`）——这一条**已知未改**，需要时再单开一轮。
+- **本轮（r764）**：手机独有**宫格**没有 HDR 标注（与手机图集两种观感）。修法是让宫格走手机图集**同一个检测 + 同一份缓存**（`rememberHdrBadge`），只加两条约束：并发上限 3、只问 HDR（实况由深扫缓存给）。**设备实测（模拟器 591 + mock NAS）**：手机独有 5 项里 4 张 HDR 全部右上角「HDR」方签（位置/款式与手机图集宫格一致），视频无标注；对照手机图集 Camera 宫格 32 张中 14 张 HDR 正常。详见 0.34。
 - **本轮（r764）**：手机独有**宫格**没有 HDR 标注（与手机图集两种观感）。修法是让宫格走手机图集**同一个检测 + 同一份缓存**（`rememberHdrBadge`），只加两条约束：并发上限 3、只问 HDR（实况由深扫缓存给）。**设备实测（模拟器 591 + mock NAS）**：手机独有 5 项里 4 张 HDR 全部右上角「HDR」方签（位置/款式与手机图集宫格一致），视频无标注；对照手机图集 Camera 宫格 32 张中 14 张 HDR 正常。详见 0.34。
 - **实测路上的坑（下一位别再踩）**：模拟器 mock 积压一旦「匹配率过低」触发 block，`BacklogReport.phoneOnly` 直接为**空**（不是 UI 藏起来）——`NAS 同步`页会写「手机 52 / NAS 60 / 对齐 23 / 手机多 0」。本轮为造出「手机独有」页面，把 24 张探针也放进 mock NAS 的 `Backup/Albums/Camera`（匹配率 44%→90%），才让页面重新出现；探针与 NAS 副本验完全部删净。
 - **本轮（r763）**：一次报了 7 条 —— ①「大小不同」的语义（只答复，不改）；②隔离后撤销 / 隔离区找不到（r762 已修，用户那台还是 569，**没装 589/590**）；③远端查看器下滑卡（实测 janky 42.86%→24.24%）；④确认框「去手机端恢复」折两行（单行化）；⑤隔离区还原后 NAS 独有恢复慢 + 「去手机恢复」找不到（还原立刻回清单、手机没副本就不再问）；⑥NAS 牌堆横版变竖版（邻卡比例顶掉当前卡）；⑦播放器「关闭」与页码条不在同一排。详见 0.33。
@@ -117,6 +127,32 @@
 不是「同一实现抄两遍」。合并属重构高风险区，**建议不做**。
 
 ---
+
+### 0.35 r765（2026-11-24）—— 撤销回清单 / 隔离区还原回清单 / 手机独有牌堆对齐
+
+用户三条报障（原文）：①「nas独有 查看器打开大图上滑隔离后，点击撤销，显示撤销成功了，但是nas独有相册里面依然没有恢复，隔离区里面也找不到了，大小不同等同框架的相册都排查一下。这个问题之前提过几次了，没处理成功。」②「隔离区，松手下滑还原，在nas独有里面找不到，『手机上也要恢复吗』的弹窗没有了。」③「手机独有 的牌堆体验和手机本地图片的牌堆的体验没有对齐，请排查，比如下滑没法整理到某个图集。」
+
+**① 撤销后清单不回来（第三层根因，这次三条一起改）**
+1. `NasSyncViewModel.currentBacklog` 从**纯 getter** 改成 `derivedStateOf`：以前页面读它等于不订阅任何状态，能不能重画全看别的状态有没有顺便变化。
+2. `private var proposed` → `by mutableStateOf(null)`：撤销把条目并回 `proposed.backlog` 时，界面以前完全不知道；而 `stickyBacklog = restored` 若内容与旧值相同，`mutableStateOf` 的结构相等判定连通知都不发 ⇒ 零重组。
+3. 回执胶囊的「撤销」在查看器打开时点不动：r747 只是把它**画**到了查看器之上，触摸还是查看器自己的「点按关闭」先拿到 ⇒ 用户点在撤销上，大图关掉、什么都没撤销。现在**隔离成功自动退回宫格**（`viewing = null`），胶囊成为唯一可点元素。
+4. 能不能撤销改看 `lastNasQuarantineMoves.isNotEmpty()`（r760 起有 moves 才搬得回去），`receiptKeys` 也从回执 keys 兜底 —— 不再依赖可能被其它手势清空的 `pendingQuarantineKeys`。
+5. 三处加 `Log.i("LqQuarantine", ...)`：`undo buffer keys/nas/mismatch`、`undo restore base→restored`、`quarantine restore items→merged`，并带上 VM 身份哈希（排查「两个 VM 实例」这类幽灵问题时能一眼分清）。
+
+**② 隔离区还原：清单不回 + 弹窗消失**
+- `QuarantineScreen` 的桥接 `LaunchedEffect` 以前只盯 `lastActionMessage` / `restoredCount`；而 `restoredForSync` 是在批量还原收尾（含一次查手机副本的 IO）之后才落下 ⇒ 前一帧先跑一次、`takeRestoredForSync()` 拿到空表，NAS 独有自然不回。现在 `restoredForSync` 也是 key（它是 `mutableStateOf`）。
+- 还原并回 NAS 独有时改为**先按原路径查留底** `removedByOriginPath`（隔离时把原清单项按路径存一份，上限 500）：字节数拿不到也能把**原来那一项**原样并回，不再整条丢弃。
+- 「手机上也要恢复吗」弹窗：以前只在 `phoneCopyCount(...) > 0` 时才问，而字节数缺失的条目查不出来就被当成「手机上没有」静默吞掉；现在只要有一条查不到字节数就照旧问。
+
+**③ 手机独有牌堆对齐**
+- `NasDeckScreen` 新增 `onClassifyLocal` / `albums` 两参，下滑归类**跟当前卡走**：`current is DeckItem.Local && onClassifyLocal != null && albums.isNotEmpty()`。NAS 条目仍是「下滑 = 保留」（远端判不了图集归属）。
+- `DeckScreen` 给这张壳接的是手机牌堆同一条链 `p.albumArgs.onAlbumSelect(image.id, image.uri.toString(), album.id)`，图集同源 `p.albumArgs.albums.filter { !it.isHidden }`；`onCreateNewAlbum = null`（本页没有标签条，不放点不动的「新建」按钮）。
+
+**护栏**：`NasUndoAndRestoreListTest`（6 条：proposed 是状态 / `currentBacklog` 走 derivedStateOf / 撤销三处同口径 + 日志 / 隔离区还原按原路径留底 / 接口 key 含 `restoredForSync` / 隔离成功退回宫格）、`PhoneOnlyDeckDownSwipeClassifyTest`（2 条：壳按当前卡开关 + 不许再写死 false；DeckScreen 接同一归类链）。GATE 1410/0/0/8 + detekt 0 + lint 0 errors（43W）。
+
+**模拟器实测（592 + mock NAS 8645）**：NAS 独有 30 项 → 大图 → 上滑隔离 → **大图自动退回宫格**、计数 29 项、回执「已把 1 项移入隔离区（共 1 个文件），可在隔离区还原。」**且带蓝色「撤销」**（截图 `.shots/r765_43*.png`）。撤销点击本身没拍到（adb 合成点击总慢于 3 秒自动消失）。
+
+**没验 / 已知未改**：见文首「待用户确认 / 未验（r765）」四条，其中「隔离区还原只并回 NAS 独有、不并回大小不同」是**已知限制**。
 
 ### 0.34 r764（2026-11-24）—— 手机独有宫格补 HDR 标注（共享同一检测）
 

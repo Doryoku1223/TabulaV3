@@ -368,7 +368,10 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
     val quarantinePath: String get() = preferences.quarantineRelativePath
     val password: String get() = preferences.password
 
-    private var proposed: ProposedSync? = null
+    // r765（用户反复报「清单不跟着回来」）：这个字段以前是**普通 var** —— 撤销 / 还原把它
+    // 改回去时，组合层完全不知道（`currentBacklog` 优先读它），只能靠 `stickyBacklog`
+    // 或 `state` 的副作用顺便重画。改成 Compose 状态：任何对它的更新都能让清单立即重画。
+    private var proposed: ProposedSync? by androidx.compose.runtime.mutableStateOf(null)
     private var activeRoot: NasPath? = null
     private var lastProbe: PathProbeReport? = null
 
@@ -972,12 +975,20 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
     /** 缓存是否过期；界面"刷新对齐"按钮与自动刷新都用它。 */
     suspend fun isCacheStale(): Boolean = cache.isStale(cacheScopeKey())
 
-    /** 当前可用的清单：优先用本轮扫描结论，没有就用缓存。出错时也别把上一份抹掉。 */
-    val currentBacklog: BacklogReport?
-        get() = proposed?.backlog
+    /**
+     * 当前可用的清单：优先用本轮扫描结论，没有就用缓存。出错时也别把上一份抹掉。
+     *
+     * r765（用户反复报「撤销成功、清单却不回来」）：用 `derivedStateOf` 把它变成**可观察**的读口。
+     * 以前它是一个纯 getter，组合层读它等于没订阅任何东西 —— 列表能不能重画全看别的状态
+     * 有没有顺便变化，而 `stickyBacklog` 赋值同内容时连通知都不会发。
+     * 现在 `proposed` / `state` / `stickyBacklog` 任一变化都会让读它的页面重组。
+     */
+    val currentBacklog: BacklogReport? by androidx.compose.runtime.derivedStateOf {
+        proposed?.backlog
             ?: (state as? SyncUiState.Planned)?.backlog
             ?: (state as? SyncUiState.Failed)?.previous?.backlog
             ?: stickyBacklog
+    }
 
     /**
      * 把四个清单摊成牌堆条目。
@@ -1126,6 +1137,9 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
     }
 
     companion object {
+        /** r765：按原路径留底的隔离条目上限 —— 够覆盖一次牌堆/查看器操作，不让它无限长。 */
+        private const val MAX_UNDO_ORIGIN_PATHS = 500
+
         /** 自动扫描间隔的语义值：0 = 每次都扫，-1 = 只手动扫，正数 = 间隔分钟。 */
         const val AUTO_SCAN_EVERY_TIME = 0
         const val AUTO_SCAN_MANUAL_ONLY = -1
@@ -1719,13 +1733,37 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
      */
     private var quarantinedForUndo: com.liangqing.photos.sync.BacklogReport? = null
 
+    /**
+     * r765（用户报障②：「隔离区松手下滑还原，NAS 独有里面找不到」）：按**原路径**留底的最近一批隔离条目。
+     *
+     * 隔离区还原以前只能靠「文件名@字节数」拼回身份键，拿不到字节数就整条丢弃（清单里永远少这一项）。
+     * 而这一项原本就在清单里 —— 隔离时把它的原条目留一份，还原时按原路径直接取回，字节数拿不拿到都不影响。
+     */
+    private val removedByOriginPath = java.util.Collections.synchronizedMap(
+        java.util.LinkedHashMap<String, com.liangqing.photos.sync.NasOnlyItem>()
+    )
+
     /** 摘除前留底：只留这一批 key 对应的条目，其它一概不动。 */
     private fun rememberForUndo(keys: Set<String>) {
         if (keys.isEmpty()) return
-        val source = currentBacklog ?: return
+        val source = currentBacklog ?: run {
+            android.util.Log.i("LqQuarantine", "undo buffer skipped: backlog=null keys=${keys.size}")
+            return
+        }
         val nas = source.nasOnly.filter { it.identity.key in keys }
         val mismatch = source.sizeMismatch.filter { it.nasIdentity.key in keys }
+        android.util.Log.i(
+            "LqQuarantine",
+            "undo buffer vm=${System.identityHashCode(this)} keys=${keys.size} nas=${nas.size} " +
+                "mismatch=${mismatch.size} fromNas=${source.nasOnly.size} fromMismatch=${source.sizeMismatch.size}"
+        )
         if (nas.isEmpty() && mismatch.isEmpty()) return
+        synchronized(removedByOriginPath) {
+            removedByOriginPath.clear()
+            nas.take(MAX_UNDO_ORIGIN_PATHS).forEach { item ->
+                item.paths.forEach { path -> removedByOriginPath[path] = item }
+            }
+        }
         quarantinedForUndo = source.copy(
             nasOnly = nas,
             phoneOnly = emptyList(),
@@ -1738,9 +1776,21 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
     private suspend fun restoreUndoneEntries() {
         val removed = quarantinedForUndo
         quarantinedForUndo = null
-        if (removed == null) return
+        if (removed == null) {
+            android.util.Log.i(
+                "LqQuarantine",
+                "undo restore: buffer empty vm=${System.identityHashCode(this)}"
+            )
+            return
+        }
         val base = currentBacklog
         val restored = if (base == null) removed else base.restoringQuarantined(removed)
+        android.util.Log.i(
+            "LqQuarantine",
+            "undo restore add nas=${removed.nasOnly.size} mismatch=${removed.sizeMismatch.size} " +
+                "baseNas=${base?.nasOnly?.size ?: -1} baseMismatch=${base?.sizeMismatch?.size ?: -1} " +
+                "-> nas=${restored.nasOnly.size}"
+        )
         proposed = proposed?.copy(backlog = restored)
         val current = state
         if (current is SyncUiState.Planned) state = current.copy(backlog = restored)
@@ -1759,6 +1809,9 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
     suspend fun restoreQuarantinedEntries(items: List<com.liangqing.photos.nas.QuarantinedItem>) {
         if (items.isEmpty()) return
         val restored = items.mapNotNull { item ->
+            // r765：先看留底里有没有同一个原路径的条目 —— 那是**原来的清单项**，路径、字节数都是真的，
+            // 比用「文件名@字节数」重拼一条更准（也解决字节数拿不到就整条丢的毛病）。
+            removedByOriginPath[item.originalPath.value]?.let { return@mapNotNull it }
             val size = item.sizeBytes ?: return@mapNotNull null
             com.liangqing.photos.sync.NasOnlyItem(
                 identity = com.liangqing.photos.sync.Identities.of(item.displayName, size),
@@ -1767,10 +1820,16 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                 lastModifiedMillis = item.lastModifiedMillis
             )
         }
+        android.util.Log.i(
+            "LqQuarantine",
+            "quarantine restore: items=${items.size} sized=${restored.size} " +
+                "baseNas=${currentBacklog?.nasOnly?.size ?: -1}"
+        )
         if (restored.isEmpty()) return
         val base = currentBacklog ?: return
         val merged = base.restoringQuarantinedNas(restored)
         if (merged === base) return
+        android.util.Log.i("LqQuarantine", "quarantine restore merged nas=${merged.nasOnly.size}")
         proposed = proposed?.copy(backlog = merged)
         val current = state
         if (current is SyncUiState.Planned) state = current.copy(backlog = merged)
@@ -1783,6 +1842,10 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
 
     suspend fun undoNasQuarantine(): Boolean = withContext(Dispatchers.IO) {
         val moves = lastNasQuarantineMoves
+        android.util.Log.i(
+            "LqQuarantine",
+            "undo start vm=${System.identityHashCode(this)} moves=${moves.size}"
+        )
         if (moves.isEmpty()) return@withContext false
         var failures = 0
         try {
