@@ -1,13 +1,13 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r800 快照 · 2026-11-25 06:5x）
+## 🚨 换手第一屏（r801 快照 · 2026-11-25 07:0x）
 
 ### 0. 一句话现状
 
-- **HEAD**（r800，本轮 commit 见 `git log -1`），版本 **627 / 0.61.39-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。上一出货轮 r799 = 626 / 0.61.38。
-- **出货包** = `两清-r800-宽屏弹窗限宽-0.61.39.apk`（126,912,246 B / md5 `87e19bbcfce66f76675f4d068e1d67b1`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203`。
-- **GATE** = `testDebugUnitTest` **1464 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（40W，filtered by baseline 417）**。
-- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发 627**。v609/v610 已作废。
+- **HEAD**（r801，本轮 commit 见 `git log -1`），版本 **628 / 0.61.40-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。⚠️ 627 作废（不含须知页修复）。
+- **出货包** = `两清-r801-须知页宽屏卡死-0.61.40.apk`（126,912,246 B / md5 `46d62c29f36eec10dab00fadf8dafb96`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203`。
+- **GATE** = `testDebugUnitTest` **1465 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（40W，filtered by baseline 417）**。
+- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发 628**。627 作废；v609/v610 亦作废。
 - ⚠️ **r796 起备用机会锁屏且有锁屏凭据**（`wm dismiss-keyguard` 无效、`locksettings set-disabled` 要口令）⇒ 真机目视随时可能整轮不可用。r796 的目视是用**模拟器** 720dp 补的，见 §0.60；**r798 已第二次锁机**，判据修正见 §0.62（`screencap` 0 字节不是锁屏的充分证据，要看 `mDreamingLockscreen` + `deviceLocked`）。
 - ⚠️ **v609 / v610 两个包作废**（v609 里牌堆卡片限宽的 modifier 顺序写反、等于没生效；v610 只差缓存熔断那一修）。
 - **用户报障状态**：①②③④ 从 r773/r774 起一直**未真机确认**；r776 重做 ③④ 根因 + ⑦联动对账；r777 还 dex 债；r778 三条新报障（删底部清理行/图标归一、再来一组空回调+全局兜底、联动改磁盘重扫）；**r779 按用户新实测定性了联动的真病根（数据层最终对、缺的是「立即」），改成单文件 Depth:0 当场合并** —— 见 §0.49。请装 604 复测。
@@ -385,6 +385,25 @@ adb logcat -c && adb logcat -s MotionPhotoPlayer     # 进查看器点按 LIVE
 **下一轮**：备用机若解不开 ⇒ 继续纯代码（`AlbumDialogs.existingAlbumNames` 那三个 `remember` 可做，但要挑没设备的
 安全面：先改 `AlbumViewScreen` / `DeckGalleryGrid` 两处，`DeckScreen` 那处留到有设备）；若在线 ⇒ 优先
 ① `logcat -s MotionPhotoPlayer` 抓 B13 时序 ② 720dp 四清单宫格目视补最后一块 ③ 主手机上线则跑 `tools/lq_u2.py`。
+
+### 0.63 r801（2026-11-25 07:0x）—— 须知页「一屏装得下」时按钮永久灰着（防御修复）+ detekt 补刀（出货 628）
+
+**⚠️ 627 作废**：627 是我在巡检 r800 收尾前打的包，**不含**下面这条须知页修复 ⇒ 内容与当时的树不一致。以 628 为准。
+
+**来由**：巡检 r800 收尾时补了 `DisclaimerScreen` 的一条判据 —— 原逻辑只看
+`scrollState.maxValue > 0` 是否滚到底；若某块屏幕高度能一屏装下全部三张须知卡（`maxValue` 恒 0），
+`hasScrolledToBottom` 永远为假 ⇒ 按钮永久灰着、进不了 App。修法：再量一次**内容/视口高度**，
+`contentFits` 也放行（`noticeFitsOnOneScreen(contentHeightPx, viewportHeightPx)`，纯函数 + 单测）。
+
+**我接手后补的两件**：
+1. detekt 报 2 条 `mutableStateOf<Int>` → 改 `mutableIntStateOf`（`DisclaimerScreen:92/93`），门禁才绿。
+2. **如实记录验证边界**：在模拟器 720dp（1080×2400，density 240）上，须知内容**是溢出的**
+   （滚动区 `bounds=[0,668][1080,2179]`），正常在滚动区内滑动后按钮变「我已知晓，开始使用」⇒
+   **`contentFits` 这条分支在本机没有被触发**，所以本轮的证据是「**没把原来的路弄坏**」，
+   不是「验证了死锁被解开」。我先前"卡在须知页"的经历，根因更可能是**滑动手势起点/速度**问题，
+   而不是 `maxValue == 0` —— 已在文档里改口，别把未复现的因果写成定论。
+
+**验证**：628 门禁 `testDebugUnitTest` **1465 / 0 / 8** + detekt 0 + lint 0 Error（417 filtered）+ dex 203 PASS。
 
 ### 0.62 r800（2026-11-25 06:5x）—— 宽屏**弹窗卡片**限宽 + 护栏改钉「函数体」（用户开无线调试后接手被打断的一轮）
 

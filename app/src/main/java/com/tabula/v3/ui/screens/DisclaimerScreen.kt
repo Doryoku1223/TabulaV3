@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -88,8 +89,8 @@ fun DisclaimerScreen(
     // 而 720dp×2400 上一屏就能装下全部三张卡（maxValue 恒 0），于是 `hasScrolledToBottom`
     // 永远为假：按钮永久灰着、「我已知晓」永不出现，用户进不了 App。
     // 这里补一条「内容一屏装得下 = 无需阅读到底」的判据（量高度，不看 maxValue）。
-    var viewportHeightPx by remember { mutableStateOf(0) }
-    var contentHeightPx by remember { mutableStateOf(0) }
+    var viewportHeightPx by remember { mutableIntStateOf(0) }
+    var contentHeightPx by remember { mutableIntStateOf(0) }
     val contentFits = noticeFitsOnOneScreen(contentHeightPx, viewportHeightPx)
     val canAccept = hasScrolledToBottom || contentFits
 
