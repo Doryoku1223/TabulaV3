@@ -1,13 +1,13 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r779 快照 · 2026-11-24）
+## 🚨 换手第一屏（r781 快照 · 2026-11-24）
 
 ### 0. 一句话现状
 
-- **HEAD**（r779，本轮 commit 见 `git log -1`），版本 **604 / 0.61.16-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。上一出货轮 r778 = 603 / 0.61.15。
-- **出货包** = `两清-r779-撤销还原立即生效-0.61.16.apk`（126,633,718 B / md5 `0903da234c6c7fcf7042c0366efcbdc1`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203` / `CollectionScreenKt=187` / `AlbumViewScreenKt=164` / `DeckScreenKt=159`。
-- **GATE** = `testDebugUnitTest` **1431 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（39W）**。
-- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发上面那个 604**，旧包别发。
+- **HEAD**（r781，本轮 commit 见 `git log -1`），版本 **606 / 0.61.18-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。上一出货轮 r779 = 604 / 0.61.16。
+- **出货包** = `两清-r781-隔离联动真根因-0.61.18.apk`（126,633,718 B / md5 `94a2d592edc7fe3d6521c4434e4f5906`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203` / `CollectionScreenKt=187` / `AlbumViewScreenKt=164` / `DeckScreenKt=159`。
+- **GATE** = `testDebugUnitTest` **1433 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（39W）**。
+- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发上面那个 606**，旧包别发。
 - **用户报障状态**：①②③④ 从 r773/r774 起一直**未真机确认**；r776 重做 ③④ 根因 + ⑦联动对账；r777 还 dex 债；r778 三条新报障（删底部清理行/图标归一、再来一组空回调+全局兜底、联动改磁盘重扫）；**r779 按用户新实测定性了联动的真病根（数据层最终对、缺的是「立即」），改成单文件 Depth:0 当场合并** —— 见 §0.49。请装 604 复测。
 
 ### 1. 接手第一件事：请用户装 601，回归这些点
@@ -183,6 +183,59 @@
 不是「同一实现抄两遍」。合并属重构高风险区，**建议不做**。
 
 ---
+
+### 0.50 r780/r781（2026-11-24）—— **真机实测**挖出「隔离↔隔离区」的三个真根因（出货 605/606）
+
+用户开了无线调试，终于能在真机上跑。这一轮的结论全部有 logcat/截图证据，**推翻了我前四轮的猜测**。
+
+#### ① UI 侧：自取消的协程（r780）
+`QuarantineScreen` 那两个「把结果交给另一个 ViewModel」的桥接 effect，key 里带着**自己会取走的状态**
+（`restoredForSync` / `pendingDeckRestored`）：`takeRestoredForSync()` / `consumeDeckRestored()` 一清空就触发重组
+⇒ 本协程在**下一个挂起点被取消** ⇒ `restoreQuarantinedEntries` 里的网络合并、`offerPhoneRestore` 里的
+MediaStore 查询全部半路死掉。真机证据：还原后日志里**连一行 `quarantine restore by path` 都没有**；
+「手机上也要恢复吗」也永不弹（同一个病根）。
+**修**：取到值后在**页面级 scope**（`restoreScope.launch`）里干真正的活，effect 只负责取值。
+
+#### ② 数据侧：剪枝自顶向下，只失效子目录等于没失效（r780）
+扫描快照剪枝是**从父目录往下判**的：父目录 mtime 没变就被整棵剪掉、回放旧快照。
+这时再去失效里面的子目录**没有任何用**（那一层根本不会被走到）。
+真机证据：还原一个文件后下拉重扫 → `scan done nas=1569 visited=1 pruned=318`、
+探针 `inNas=0`；而同一路径 Depth:0 查得到（`stat ok path=... size=...`）。
+这就是用户从 r762 起反复报的「**刷新就没了**」——文件明明在 NAS 上，扫描看不见。
+**修**：新增 `invalidateSnapshots(paths)`（VM 内唯一入口）→ `NasScanSnapshotCache.invalidatePaths(scopeKey, paths, roots)`
+**沿祖先链一路失效到「备份根 / 隔离区根」边界**。8 个调用点全部改走它。
+验证：修后 `visited=4 pruned=315`、`inNas=1`，且 `nas` 从 1569 一次性补回 1572（连之前几轮"消失"的也回来了）。
+
+#### ③ 回执被自动核对顶掉（r781）
+隔离成功后 `autoPruneAfterScan`（r775 加的）会跑一次失效核对并发回执，
+把「已把 1 项移入隔离区…撤销」**顶掉** —— 用户点到的「撤销」对应的其实是别的动作
+（真机截图：回执变成「已清理 1 项失效条目」，按钮却还写着撤销）。
+**修**：`pruneMissingNasEntries(silent = true)` —— 自动跑不发回执，手动点才发。
+附带：隔离回执原来只活 **3 秒**（隔离本身要走一次网络 MOVE，回执落下时已经过了一两秒，
+我自己连点五次全点空）⇒ 可撤销的回执延长到 **6 秒**，与 NAS 牌堆同款。
+
+#### ④ 立即性：按路径 Depth:0 合并（r779，真机确认有效）
+`mergeRestoredPaths` → `NasClient.stat()`（单文件 PROPFIND Depth:0，几百字节）
+→ name/size/mtime 拼 `NasOnlyItem` → 并回清单。真机日志（35ms 内完成）：
+```
+stat ok path=.../Camera/2026-10/MVIMG_20261011_124715.jpg size=7679816
+merge by path: found=1 nasOnly 1569->1570
+quarantine restore by path: paths=1 merged=+1
+```
+**绝不能用 `listDirectory` 确认单张**：Depth:1，Camera/ 单响应实测 13.9MB。
+
+**改动文件**：`QuarantineScreen.kt`（两个桥接改 scope）、`NasSyncViewModel.kt`（`invalidateSnapshots` + 8 处调用 + `mergeRestoredPaths` + prune `silent` + 扫描收尾计数日志）、`NasScanSnapshotCache.kt`（祖先链失效）、`NasClient.kt`/`WebDavNasClient.kt`（`stat` Depth:0）、`CollectionPages.kt`（撤销窗口 6 秒）、`app/build.gradle.kts`（605/606）。
+
+**护栏**：新增 `QuarantineSyncRootCauseTest`（2 条：桥接必须走 scope、失效必须走祖先链且 `scanSnapshots.invalidatePaths` 只允许包装函数调一次）；更新 `NasUndoAndRestoreListTest` / `NasRestoreInvalidationTest` / `NasStaleEntriesTest` 三处旧断言到新接线。
+
+**真机验证到哪一步**：
+- ✅ 隔离区**下滑还原**：日志三条齐全、清单当场 `+1`、重扫后仍在（`inNas=1`）。
+- ⚠️ **隔离→撤销**：撤销回执能出现（截图有「已把 1 项移入隔离区…撤销」），但真机点按的时序我试了六次
+  都被打断（回执落下时大图还没关/已过期）。代码与还原走同一个 `mergeRestoredPaths` + 同一套失效，
+  **推断已修，但"点撤销"这一步未实测**。✅=待用户点一次确认。
+
+**测试遗留数据**：我在真机上做过若干次隔离/还原（都在「NAS 独有 ↔ 隔离区」之间往返，**没有删任何文件**）。
+最后一次自检：NAS 独有 1572→1573（拉平后）、隔离区 44 项。用户如发现数目对不上，下拉扫一次即可对齐。
 
 ### 0.49 r779（2026-11-24）—— 联动真病根：数据层对、缺「立即」；改成单文件 Depth:0 当场合并（出货 604 / 0.61.16）
 

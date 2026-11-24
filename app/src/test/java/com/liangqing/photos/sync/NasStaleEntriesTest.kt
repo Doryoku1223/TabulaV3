@@ -95,8 +95,8 @@ class NasStaleEntriesTest {
     @Test
     fun `snapshot invalidation stays wired into successful isolation and prune`() {
         val vm = source("com/liangqing/photos/app/NasSyncViewModel.kt")
-        assertTrue("隔离成功后必须同步目录快照，否则下轮扫描又冒出幽灵条目",
-            vm.contains("scanSnapshots.invalidatePaths(cacheScopeKey(), movedPaths)"))
+        assertTrue("隔离成功后必须同步目录快照（r780 起走 invalidateSnapshots：祖先链一起失效）",
+            vm.contains("invalidateSnapshots(movedPaths)"))
         assertTrue("清理动作必须调 NasStaleEntries.keysToPrune（不许绕过安全判据）",
             vm.contains("NasStaleEntries.keysToPrune(items, listed, unknown)"))
         assertTrue("清理后必须删缓存行，重启 App 不能又摆出来",

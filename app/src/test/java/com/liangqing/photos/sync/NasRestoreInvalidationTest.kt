@@ -47,7 +47,7 @@ class NasRestoreInvalidationTest {
         assertTrue("下滑还原成功后必须 set pendingDeckRestored", vm.contains("pendingDeckRestored = listOf(quarantined)"))
         val qscreen = source("com/liangqing/photos/ui/QuarantineScreen.kt")
         assertTrue("隔离区页必须消费 pendingDeckRestored 去问手机恢复",
-            qscreen.contains("vm.offerPhoneRestore(nasVm.consumeDeckRestored())"))
+            qscreen.contains("restoreScope.launch { vm.offerPhoneRestore(items) }"))
         val qvm = source("com/liangqing/photos/app/QuarantineViewModel.kt")
         assertTrue("QuarantineViewModel 必须有 offerPhoneRestore", qvm.contains("suspend fun offerPhoneRestore("))
     }

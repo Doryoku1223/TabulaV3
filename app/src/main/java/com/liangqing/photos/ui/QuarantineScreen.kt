@@ -115,11 +115,22 @@ fun QuarantineScreen(
     )
     // r765：`restoredForSync` 也当 key —— 它是在批量还原收尾（含一次 IO 查手机副本）之后
     // 才落下的，只盯 restoredCount 会在前一帧先跑一次、取到空清单（NAS 独有因此不回来）。
-    androidx.compose.runtime.LaunchedEffect(vm.lastActionMessage, vm.restoredCount, vm.restoredForSync) {
+    //
+    // r780（真机实测定案的**真病根**：撤销/还原后清单不回来、要等下一轮扫描才出现）：
+    // 这个 effect 的 key 里带着「一被取走就会变」的 `restoredForSync` —— `takeRestoredForSync()`
+    // 把它清空 ⇒ 立刻触发重组 ⇒ **本协程在下一个挂起点被取消** ⇒ `restoreQuarantinedEntries`
+    // 里的网络合并（Depth:0 / 缓存回写）半路死掉，日志里连一行 "quarantine restore by path" 都没有。
+    // 同一条规矩也解释了「手机上也要恢复吗」永不弹：`offerPhoneRestore` 里的 MediaStore 查询同样被取消。
+    //
+    // 修法：取到值之后，真正的活儿交给**页面级 scope**（不会被 key 变化牵连），effect 只负责取值。
+    LaunchedEffect(vm.lastActionMessage, vm.restoredCount, vm.restoredForSync) {
         if (vm.lastActionMessage != null || vm.restoredCount > 0 || vm.restoredForSync.isNotEmpty()) {
             // r763（用户报障「隔离区下滑恢复后，NAS 独有里面恢复的比较慢」）：还原搬回 NAS 的
             // 条目立刻并回 NAS 独有清单，不等下一轮自动扫描（15 分钟节流）。
-            nasVm.restoreQuarantinedEntries(vm.takeRestoredForSync())
+            val pending = vm.takeRestoredForSync()
+            if (pending.isNotEmpty()) {
+                restoreScope.launch { nasVm.restoreQuarantinedEntries(pending) }
+            }
             nasVm.refreshQuarantineCount()
             nasVm.autoScanIfNeeded()
         }
@@ -128,10 +139,13 @@ fun QuarantineScreen(
     // r774（用户报障「隔离区下滑还原后『手机上也要恢复吗』弹窗没了」）：牌堆**下拉还原**走
     // NasSyncViewModel.restoreFromDeckQuarantine，弹窗状态在本 VM —— 两 VM 不通信，这条路径
     // 以前永不弹。这里把「刚放回的那条」接过来，交给 offerPhoneRestore 用同一口径询问。
+    // r780：与上面同一个「自取消」陷阱 —— `consumeDeckRestored()` 会改这个 key，而
+    // `offerPhoneRestore` 里要查 MediaStore（挂起点），必然被取消。改成 scope 里跑。
     val deckRestored = nasVm.pendingDeckRestored
     androidx.compose.runtime.LaunchedEffect(deckRestored) {
         if (deckRestored.isNotEmpty()) {
-            vm.offerPhoneRestore(nasVm.consumeDeckRestored())
+            val items = nasVm.consumeDeckRestored()
+            restoreScope.launch { vm.offerPhoneRestore(items) }
         }
     }
 

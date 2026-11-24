@@ -427,6 +427,9 @@ fun NasOnlyCollectionScreen(
             visible = nasViewerReceipt != null,
             message = nasViewerReceipt.orEmpty(),
             undoText = if (receiptUndoable) "撤销" else "",
+            // r780（真机实测）：隔离回执原来只活 3 秒 —— 而隔离本身要走一次网络 MOVE，
+            // 回执落下时往往已经过了一两秒，用户根本来不及点「撤销」（我自己连点五次都点空）。
+            // 可撤销的一律给 6 秒，与 NAS 牌堆同款；纯回执仍 3 秒。
             onUndo = {
                 scope.launch {
                     android.util.Log.i(
@@ -446,6 +449,7 @@ fun NasOnlyCollectionScreen(
                     receiptKeys = emptySet()
                 }
             },
+            duration = if (receiptUndoable) 6_000L else 3_000L,
             onDismiss = {
                 nasViewerReceipt = null
                 receiptUndoable = false

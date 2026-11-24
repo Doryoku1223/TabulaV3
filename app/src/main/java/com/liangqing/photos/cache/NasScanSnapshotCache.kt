@@ -175,15 +175,42 @@ class NasScanSnapshotRepository(private val dao: NasScanSnapshotDao) {
      * @return 实际处理的路径数（供日志/单测核对）。
      */
     @Transaction
-    suspend fun invalidatePaths(scopeKey: String, paths: Set<String>): Int {
+    /**
+     * 作废这几个路径对应的目录快照。
+     *
+     * r780（真机实测定案）：**必须把祖先链一起作废**。扫描剪枝是自顶向下的 ——
+     * 父目录 mtime 没变就被整棵剪掉（回放旧快照），这时再去失效里面的子目录等于没失效，
+     * 因为那一层根本不会被走到。实测证据：还原一个文件后下拉重扫
+     * `visited=1 pruned=318`、探针 `inNas=0` —— 文件明明在磁盘上（Depth:0 查得到），
+     * 扫描却看不见，于是「刷新就没了」。
+     *
+     * @param roots 失效的**边界**（配置的备份根 / 隔离区根）。命中最长的那个就停，避免一路清到 `/`
+     *              把整棵树都变成重扫。传空 = 老行为（只失效直接父目录）。
+     */
+    suspend fun invalidatePaths(
+        scopeKey: String,
+        paths: Set<String>,
+        roots: Collection<String> = emptyList()
+    ): Int {
         if (paths.isEmpty()) return 0
         val list = paths.filter { it.isNotBlank() }.toList()
         if (list.isEmpty()) return 0
-        val dirs = list.map { it.substringBeforeLast('/', "") }
-            .filter { it.isNotBlank() }
-            .distinct()
+        val boundaries = roots.map { it.trimEnd('/') }.filter { it.isNotEmpty() }
+            .sortedByDescending { it.length }
+        val dirs = LinkedHashSet<String>()
+        for (path in list) {
+            var dir = path.substringBeforeLast('/', "")
+            var levels = 0
+            val maxLevels = if (boundaries.isEmpty()) 1 else 64
+            while (dir.isNotEmpty() && dir != "/" && levels < maxLevels) {
+                dirs += dir
+                levels++
+                if (boundaries.any { it == dir }) break
+                dir = dir.substringBeforeLast('/', "")
+            }
+        }
         dao.deleteFilesByPaths(scopeKey, list)
-        if (dirs.isNotEmpty()) dao.invalidateDirs(scopeKey, dirs)
+        if (dirs.isNotEmpty()) dao.invalidateDirs(scopeKey, dirs.toList())
         return list.size
     }
 }

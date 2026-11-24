@@ -104,11 +104,17 @@ class NasUndoAndRestoreListTest {
         assertTrue(
             "restoredForSync 必须是 LaunchedEffect 的 key —— 它在查手机副本之后才落下，" +
                 "只盯 restoredCount 会先跑一次、取到空清单",
-            screen.contains("androidx.compose.runtime.LaunchedEffect(vm.lastActionMessage, vm.restoredCount, vm.restoredForSync)")
+            screen.contains("LaunchedEffect(vm.lastActionMessage, vm.restoredCount, vm.restoredForSync)")
         )
         assertTrue(
-            "残留与 U 盘（NAS）那份一致：取走即清空",
-            screen.contains("takeRestoredForSync()")
+            "取走即清空（不做二次消费）",
+            screen.contains("val pending = vm.takeRestoredForSync()")
+        )
+        // r780 真机实测：干活必须在页面级 scope 里起 —— effect 里直接 await 会在
+        // takeRestoredForSync() 清空 key 的瞬间被取消（合并半路死掉，清单不回来）。
+        assertTrue(
+            "合并要交给页面级 scope，不能挂在会自取消的 effect 上",
+            screen.contains("restoreScope.launch { nasVm.restoreQuarantinedEntries(pending) }")
         )
     }
 }

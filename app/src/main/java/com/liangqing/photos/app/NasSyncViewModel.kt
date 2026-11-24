@@ -584,7 +584,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
             }
             if (moved.isNotEmpty()) {
                 withContext(Dispatchers.IO) {
-                    scanSnapshots.invalidatePaths(cacheScopeKey(), moved.toSet())
+                    invalidateSnapshots(moved.toSet())
                 }
                 // 隔离区多了 N 个文件：缓存计数与图库四瓦片立刻跟上（markSynced 同源）。
                 QuarantineListCache.invalidate()
@@ -927,7 +927,6 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
      * 计数就会闪成 0 —— 这份粘性结论只在拿到新报告/关掉开关时变，扫描全程保持旧值。
      */
     var stickyBacklog: com.liangqing.photos.sync.BacklogReport? by mutableStateOf(null)
-        private set
 
     /**
      * 打开 App / 进同步页时调用：先把上次的结论摆出来，再在后台对齐。
@@ -954,7 +953,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                 // 不下载照片本体）、连的是自己的 NAS，流量可忽略。见 autoPruneAfterScan。
                 if (!autoPruneAttempted && cached.nasOnly.isNotEmpty()) {
                     autoPruneAttempted = true
-                    pruneMissingNasEntries()
+                    pruneMissingNasEntries(silent = true)
                 }
                 // 缓存只用于四个清单的展示；同步预览还没跑，给一个空预览。
                 state = SyncUiState.Planned(
@@ -1229,6 +1228,14 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                 state = proposal.planned().also { lastPlanned = it }
                 showingCachedBacklog = false
                 stickyBacklog = proposal.backlog
+                // r780（真机排查「还原了 6 张，扫描回来还是 1569」）：每次扫描收尾把四类计数打出来，
+                // 与 merge by path 的 +N 对读，就能分清「文件没回去」还是「扫描不认」。
+                android.util.Log.i(
+                    "LqQuarantine",
+                    "scan done nas=${proposal.backlog.nasOnly.size} phone=${proposal.backlog.phoneOnly.size} " +
+                        "mismatch=${proposal.backlog.sizeMismatch.size} aligned=${proposal.backlog.alignedCount} " +
+                        "visited=${proposal.nasDirectoriesVisited} pruned=${proposal.nasDirectoriesPruned}"
+                )
                 // r481：扫描结论排查日志（用户报「删了照片四瓦片不更新」）——
                 // 三行清单的首条封面 + 计数，与瓦片加载日志对读。
                 android.util.Log.i(
@@ -1522,7 +1529,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                     // 按 mtime 剪枝继续用旧文件列表 ⇒ 清单里永远留着「缩略图 404、隔离也 404」的幽灵条目。
                     // 同时删缓存行，避免重启 App 又把它们摆出来；NAS 上一个文件都不动。
                     val movedPaths = NasStaleEntries.pathsOf(proposal.backlog.nasOnly, processedKeys)
-                    scanSnapshots.invalidatePaths(cacheScopeKey(), movedPaths)
+                    invalidateSnapshots(movedPaths)
                     cache.removeNasOnly(processedKeys)
                 }
                 // r486：只有零失败才把 keys 交给界面摘除 —— 以前查看器无条件乐观摘除，
@@ -1632,7 +1639,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
             proposed = current.copy(backlog = current.backlog.hidingQuarantinedNas(keys))
         }
         val movedPaths = NasStaleEntries.pathsOf(proposal.backlog.nasOnly, keys)
-        scanSnapshots.invalidatePaths(cacheScopeKey(), movedPaths)
+        invalidateSnapshots(movedPaths)
         cache.removeNasOnly(keys)
     }
 
@@ -1696,7 +1703,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                         is com.liangqing.photos.nas.NasOutcome.Failed -> failure = outcome.lastError
                         is com.liangqing.photos.nas.NasOutcome.Success -> {
                             val keys = setOf(item.key)
-                            scanSnapshots.invalidatePaths(cacheScopeKey(), setOf(path))
+                            invalidateSnapshots(setOf(path))
                             cache.removeNasOnly(keys)
                             com.liangqing.photos.app.QuarantineListCache.invalidate()
                             quarantineCount += 1
@@ -1827,8 +1834,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         if (items.isEmpty()) return
         // r773（用户报障「隔离区还原后 NAS 独有出现、刷新就没了」）：还原把文件搬回各 originPath，
         // 以前一条快照都没失效 ⇒ 下次扫描按旧目录 mtime 跳过、还原的条目又被刷掉。必须失效原目录。
-        scanSnapshots.invalidatePaths(
-            cacheScopeKey(),
+        invalidateSnapshots(
             items.map { it.originalPath.value }.filter { it.isNotBlank() }.toSet()
         )
         // r779（用户实测「撤销/还原后浏览器不立即呈现，过一会儿又出现在正确的位置」）：
@@ -1894,6 +1900,22 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
     }
 
     /**
+     * r780（真机实测）：撤销/还原/隔离后作废目录快照 —— **把祖先链一起作废**。
+     *
+     * 扫描剪枝自顶向下：父目录 mtime 没变就被整棵剪掉，此时只失效子目录等于没失效
+     * （实测 visited=1 / pruned=318，还原的文件扫描根本看不到 → 「刷新就没了」）。
+     * 所以这里带上两个根当边界（备份根 / 隔离区根），一路清到根为止。
+     */
+    private suspend fun invalidateSnapshots(paths: Set<String>) {
+        if (paths.isEmpty()) return
+        val roots = listOfNotNull(
+            (activeRoot ?: preferences.configuredPhotosRoot())?.value,
+            preferences.configuredQuarantineRoot()?.value
+        )
+        scanSnapshots.invalidatePaths(cacheScopeKey(), paths, roots)
+    }
+
+    /**
      * r778（用户报障「NAS 独有 ↔ 隔离区联动依旧：隔离后撤销两边都看不到 / 隔离后到隔离区恢复两边都不见了」）：
      * **以磁盘为准**重算一次清单。
      *
@@ -1944,6 +1966,10 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
             if (item.isCollection) continue
             // 尺寸拿不到就不编条目：身份键离不开字节数（与扫描口径一致）。
             val size = item.sizeBytes ?: continue
+            android.util.Log.i(
+                "LqQuarantine",
+                "stat ok path=$path name=${item.displayName} size=$size"
+            )
             entries += com.liangqing.photos.sync.NasOnlyItem(
                 identity = com.liangqing.photos.sync.Identities.of(item.displayName, size),
                 paths = listOf(item.path.value),
@@ -1992,10 +2018,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                             // r773（用户报障「撤销后列表出现、刷新就没了」）：撤销把文件搬回 originPath，
                             // 以前只失效 quarantinePath 的目录快照 —— 原目录 mtime 仍「未变」，下次扫描
                             // 按旧快照（文件已不在）跳过该目录 ⇒ 刷新后条目又消失。两个方向都必须失效。
-                            scanSnapshots.invalidatePaths(
-                                cacheScopeKey(),
-                                setOf(move.quarantinePath, move.originPath)
-                            )
+                            invalidateSnapshots(setOf(move.quarantinePath, move.originPath))
                             quarantineCount = (quarantineCount - 1).coerceAtLeast(0)
                             preferences.quarantineCount = quarantineCount
                             runCatching {
@@ -2096,10 +2119,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                         // r773（用户报障「隔离区下滑还原后 NAS 独有出现、刷新就没了」）：放回把文件
                         // 搬回 restorePath（原路径）—— 以前一条快照都没失效，下次扫描按旧 mtime 跳过
                         // 原目录、条目又被刷掉。原目录 + 隔离目录都要失效。
-                        scanSnapshots.invalidatePaths(
-                            cacheScopeKey(),
-                            setOf(item.primaryNasPath ?: "", restorePath)
-                        )
+                        invalidateSnapshots(setOf(item.primaryNasPath ?: "", restorePath))
                         quarantineCount = (quarantineCount - 1).coerceAtLeast(0)
                         preferences.quarantineCount = quarantineCount
                         // r774：把刚放回的这条交出去，让隔离区页去问「手机上也要恢复吗」。
@@ -2319,7 +2339,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         if (backlog.nasOnly.isEmpty() || pruneProgress.running) return
         // r775（用户拍板）：核对是 metadata-only —— 按父目录 PROPFIND 只列文件名/大小/日期，
         // 不下载照片本体；且连的是自己的 NAS（局域网内不走运营商流量）⇒ 不再按计费网络跳过。
-        pruneMissingNasEntries()
+        pruneMissingNasEntries(silent = true)
     }
 
     /**
@@ -2329,7 +2349,13 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
      * 百来个目录上，比逐文件请求快一个量级，也不会被单次网络抖动误判。目录探测失败一律
      * 跳过（[NasStaleEntries] 的安全红线）。只删本地清单/快照/缓存行，**NAS 文件零改动**。
      */
-    fun pruneMissingNasEntries() {
+    /**
+     * @param silent r780（真机实测）：自动跑（扫描收尾、进页）时**不许发回执** ——
+     *   原来它会把「已把 N 项移入隔离区…撤销」那条回执顶掉，用户点到的「撤销」对应的其实是
+     *   别的动作（甚至只是本地清单更新），于是「点了撤销没反应 / 两边都不见了」。
+     *   手动点「核对」时才发回执。
+     */
+    fun pruneMissingNasEntries(silent: Boolean = false) {
         if (pruneProgress.running) return
         val report = currentBacklog ?: run {
             lastActionOutcome = NasActionOutcome.Rejected("还没有清单可核对，先扫描一次。")
@@ -2395,17 +2421,19 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
             if (keys.isNotEmpty()) {
                 applyPruned(keys)
                 withContext(Dispatchers.IO) {
-                    scanSnapshots.invalidatePaths(
-                        cacheScopeKey(), NasStaleEntries.pathsOf(items, keys)
-                    )
+                    invalidateSnapshots(NasStaleEntries.pathsOf(items, keys))
                     cache.removeNasOnly(keys)
                 }
             }
             pruneProgress = PruneProgress(running = false, done = dirs.size, total = dirs.size)
-            lastActionOutcome = NasActionOutcome.Done(
-                message = NasStaleEntries.result(keys.size, unknown.size),
-                keys = keys
-            )
+            // r780：自动核对一律不发回执 —— 否则会顶掉「已把 N 项移入隔离区…撤销」，
+            // 用户点到的撤销对应的就是别的动作（真机实测踩到：回执变成「已清理 1 项失效条目」）。
+            if (!silent) {
+                lastActionOutcome = NasActionOutcome.Done(
+                    message = NasStaleEntries.result(keys.size, unknown.size),
+                    keys = keys
+                )
+            }
         }
     }
 
