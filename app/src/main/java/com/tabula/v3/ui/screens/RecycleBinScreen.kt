@@ -83,6 +83,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import kotlinx.collections.immutable.toImmutableList
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -881,7 +882,7 @@ private fun RecycleBinItem(
             // HDR 文字签仍在左上角，多选时继续让位给圆勾；撤销 r388 为 LIVE 留的 26dp 空隙。
             if (!isSelectionMode) {
                 MediaBadgeRow(
-                    badges = badges,
+                    badges = badges.toImmutableList(),
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(start = 6.dp, top = 6.dp, end = 6.dp)

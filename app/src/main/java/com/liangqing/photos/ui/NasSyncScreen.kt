@@ -54,12 +54,10 @@ import androidx.compose.material.icons.outlined.RuleFolder
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 // r614（用户报障⑧）：浅色模式下输入框/按钮描边显式取色用。
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -204,7 +202,12 @@ fun NasSyncScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
+                // r793：宽屏补白。720dp 上原来只有 16dp ⇒ 卡片横跨 688dp（比设置页 640dp 上限宽 48dp），
+                // 与设置页/统计页口径不一致；补 wideSideGutter() 后居中、左右对称（实测 24px/24px→96px/97px）。
+                .padding(
+                    horizontal = com.tabula.v3.ui.components.LqResponsive.contentHorizontal() +
+                        com.tabula.v3.ui.components.LqResponsive.wideSideGutter()
+                ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // r266 方案 A：首屏从 10 个平级块收成 4 个有标题的语义区。
@@ -870,19 +873,21 @@ private fun SecondaryActionButton(
     onClick: () -> Unit
 ) {
     val spec = NasActionStyle.spec(NasActionKind.SECONDARY, dark)
-    OutlinedButton(
+    // r793（用户拍板「迁到 LqButton」）：这是全 App 最后一个绕过 LqButton 的按钮 ——
+    // 同页的 PrimaryActionButton(r650) 与 ScanButton(r679) 早就迁了，只剩它还直接调
+    // 原生 OutlinedButton。几何本来就一致（14dp 圆角 / 44dp 高 / SemiBold），
+    // 差别只在「描边色要浅色实色」与「文字色跟 spec」—— 两者都通过 override 参数传入，
+    // 观感逐像素不变，但以后改按钮几何只改 LqButton 一处。
+    LqButton(
+        text = text,
         onClick = onClick,
-        colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = spec.containerColor,
-            contentColor = spec.contentColor
-        ),
-        // r640（用户报障⑩同族）：边框显式取色——浅色液态玻璃 outlineVariant 是 19% 白，
-        // 「按上面的内容执行」边框在白玻璃卡上隐形；spec.borderColor 深浅各自给实值。
-        border = spec.borderColor?.let { androidx.compose.foundation.BorderStroke(1.dp, it) },
-        // r642：与主按钮同几何（14dp 圆角 / 50dp 高 / Callout SemiBold）。
-        shape = RoundedCornerShape(14.dp),
-        modifier = modifier.fillMaxWidth().height(spec.heightDp.dp)
-    ) { Text(text, fontWeight = FontWeight.SemiBold, fontSize = LqFont.Callout) }
+        tone = LqButtonTone.Secondary,
+        accentColor = spec.containerColor,
+        textColorOverride = spec.contentColor,
+        borderColorOverride = spec.borderColor,
+        fillWidth = true,
+        modifier = modifier
+    )
 }
 
 /** 文字动作：唯一蓝，不占固定高度。用于「重新扫描」「重新检测」「详情」这类轻量入口。 */

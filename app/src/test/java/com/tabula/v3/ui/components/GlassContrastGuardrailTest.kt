@@ -39,7 +39,7 @@ class GlassContrastGuardrailTest {
         // r653：LqButton 次按钮描边——浅色实色 / 夜间 45% 白。
         Pin(
             "com/tabula/v3/ui/components/LqButton.kt",
-            "val borderColor = if (isDark) Color.White.copy(alpha = 0.45f) else Color(0xFF7C8698)",
+            "if (isDark) Color.White.copy(alpha = 0.45f) else Color(0xFF7C8698)",
             "r653：次按钮描边浅色必须实色灰蓝（75% 半透明压悬浮玻璃条仍偏淡，用户实锤浅色/夜间都看不清）"
         ),
         // r683：LqButton 次按钮浅色底——白 55% 叠纯白卡隐形（白上白第四次），改实色次级填充。

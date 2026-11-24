@@ -1,13 +1,13 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r792 快照 · 2026-11-24）
+## 🚨 换手第一屏（r793 快照 · 2026-11-24 夜）
 
 ### 0. 一句话现状
 
-- **HEAD**（r792，本轮 commit 见 `git log -1`），版本 **619 / 0.61.31-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。上一出货轮 r790 = 617 / 0.61.29。
-- **出货包** = `两清-r792-浅色系统栏与宽屏收尾-0.61.31.apk`（129,665,144 B / md5 `1085575b207204924dda2653e582c47c`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203`。
-- **GATE** = `testDebugUnitTest` **1449 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error**。
-- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发上面那个 619**。v609/v610 已作废。
+- **HEAD**（r793，本轮 commit 见 `git log -1`），版本 **620 / 0.61.32-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。上一出货轮 r792 = 619 / 0.61.31。
+- **出货包** = `两清-r793-圆角令牌与宽屏漏页-0.61.32.apk`（129,776,780 B / md5 `89057d3df2dcfe6025a93cbd979bcae6`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203`。
+- **GATE** = `testDebugUnitTest` **1454 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error**。
+- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发上面那个 620**。v609/v610 已作废。
 - ⚠️ **v609 / v610 两个包作废**（v609 里牌堆卡片限宽的 modifier 顺序写反、等于没生效；v610 只差缓存熔断那一修）。
 - **用户报障状态**：①②③④ 从 r773/r774 起一直**未真机确认**；r776 重做 ③④ 根因 + ⑦联动对账；r777 还 dex 债；r778 三条新报障（删底部清理行/图标归一、再来一组空回调+全局兜底、联动改磁盘重扫）；**r779 按用户新实测定性了联动的真病根（数据层最终对、缺的是「立即」），改成单文件 Depth:0 当场合并** —— 见 §0.49。请装 604 复测。
 
@@ -184,6 +184,51 @@
 不是「同一实现抄两遍」。合并属重构高风险区，**建议不做**。
 
 ---
+
+### 0.57 r793（2026-11-24 夜）—— 圆角令牌落地（G-06）+ 宽屏漏页普查补白（出货 620）
+
+夜间自动巡检第 3 批。**开工时工作区里已有一批未提交的 r793 改动**（GlassShape 令牌 + SecondaryActionButton
+迁 LqButton，版本号已抬到 620）——本轮先把这批验证过门禁、连同我补的宽屏漏页一起出货，没有回退任何东西。
+
+#### ✅ A. 圆角语义令牌 `GlassShape`（上一批 WIP，本批验证）
+`GLASS-EDGE-CHECKLIST.md` G-06 策略表落代码：全 App 五档圆角数（12/14/22/100/Rectangle）收成三种语义
+——`Pill`(CircleShape) / `IconButton`(12dp) / `FullBleed`(Rectangle)，外加 `concentric()` 备用。
+**像素不变的依据**：`RoundedCornerShape(100)` 是**百分比**（100% = 满圆）≡ `CircleShape`；
+`RoundedCornerShape(22.dp)` 用在高度 ≤44dp 的容器上时会被 Compose 钳到半高 ≡ 胶囊（`ViewerActionPill`
+实测高 15dp 图标 + 9dp×2 内边距 = **33dp**）。护栏 `GlassShapeTokenTest`（3 条）钉住：Pill 必须是
+CircleShape、胶囊四处不许残留哨兵、chip 14dp 与顶栏 12dp 不许被顺手改掉。
+同批把全 App **最后一个**绕过 `LqButton` 的 `SecondaryActionButton` 迁过去（描边色走新增的
+`borderColorOverride`，观感不变），`ButtonUnificationTest` 的 OutlinedButton 例外计数 1 → **0**。
+
+#### ✅ B. 宽屏漏页普查（本批新增，grep + 真机 720dp 双测）
+判据不是「有没有 padding」而是「padding 里有没有 `wideSideGutter()`」——纯文本/列表页在 720dp 上
+贴边、一行横跨 680dp，与设置页 640dp 上限不是一套东西。补了 4 处（网格页故意不补：靠列数自适应铺满）：
+
+| 页面 | 补前（720dp 实测） | 补后 |
+|---|---|---|
+| NAS 同步（`NasSyncScreen`） | 左右 **24px / 25px**（=16dp），卡片横跨 688dp | **96 / 96px**（=64dp，24+gutter）✅ |
+| 本地索引（`OcrIndexScreen`） | 贴边（20dp） | **90 / 90px**（=60dp）✅ |
+| 最大 20 张照片（`TopLargeFilesScreen`） | 16dp contentPadding | 代码补白（**未目视**，gutter 窄屏恒 0） |
+| 其他图集（`OtherAlbumsScreen`） | 行自带 12dp 无补白 | 代码补白（**未目视**，同上） |
+
+护栏：`LqResponsiveTest` 新增 `wide screens - secondary text and list pages are capped like settings`（4 条）。
+
+#### ✅ C. 双主题牌堆顶栏 720dp（补 r786 只验了浅色）
+深色：标题「2023 Mar」白字可读、四枚图标在深底块里，左缘 180px / 右缘止于 918px（对称误差 18px＝12dp，
+与 r786 记的光学补偿一致）。浅色：底 #F2F2F7、标题深字、图标白底深字，**同一组坐标**。两遍都无挤压/裁切。
+
+#### ⏳ 仍然挂着（与 r792 相同，本批未动）
+- **U2「点图库瓦片进相册卡顿」**：主手机不在线（`adb devices` 空、`adb mdns services` 无条目），
+  备用机只有 11 张样本，**没拿它冒充结论**。**下一轮若主手机在线，第一件事补这条。**
+- HDR 方签 / B13 实况中断：缺素材（§0.56 硬证据），判定「做不了（要人给一张 Camera HDR/实况原图）」。
+- 备用机熔断：`NasClient` 无上传能力，判定「需用户手动备份」，**阈值不下调**。
+
+#### 🩹 本轮新踩的坑（备用机 S10e / Android 12）
+- **三星「意外触摸保护」遮罩（`UnintentionalLcdOn`）会吃掉所有点击**：手机放包里/口袋 ⇒ 接近传感器被挡，
+  每次亮屏都弹，四个方向的 `input swipe` 全都解不开，`accidental_touch_optimization=0`/`proximity_sensor=0`
+  也无效。**唯一解 = `input keyevent 26` 熄屏 + 再亮屏 + `wm dismiss-keyguard`**。
+- 连带解法：先 `settings put system screen_off_timeout 2147483647` 防反复熄屏，收尾改回 **600000**。
+- 判断页面别信单张 `screencap`（滞后一拍，本轮因此以为「没点进去」实测已进去），先用 dump 文本判。
 
 ### 0.56 r791/r792（2026-11-24 夜）—— 夜间自动巡检：**修掉浅色下系统栏图标不可见** + 宽屏补收尾
 

@@ -62,6 +62,9 @@ fun LqButton(
     fillWidth: Boolean = false,
     /** r668：可选文字色（隔离/删除等语义色）；不传按 tone 的既有规则。 */
     textColorOverride: Color? = null,
+    /** r793：可选描边色（仅 Secondary 生效）。NAS 页的次级按钮要「浅色实色灰边」，
+     *  与 LqButton 默认的 #7C8698 全不透明略有差别；传了就用外部值，保持那一页像素不变。 */
+    borderColorOverride: Color? = null,
     /** r669（用户：「整组都不要变成两行，要统一成一行」）：并排窄按钮不够宽时，
      *  单行硬约束 + 收窄左右内边距，宁可略挤也不折行。 */
     singleLine: Boolean = false,
@@ -80,7 +83,8 @@ fun LqButton(
     // 浅色玻璃卡上「白描边」会隐身（r640/r641 连踩），次按钮用实色灰蓝描边。
     // r652（用户：NAS 重复页批量条「全组都不要」浅色/夜间边框都看不清）：75% 半透明
     // 压在悬浮玻璃条上仍偏淡 —— 浅色提到实色，夜间 30% → 45%。
-    val borderColor = if (isDark) Color.White.copy(alpha = 0.45f) else Color(0xFF7C8698)
+    val borderColor = borderColorOverride
+        ?: if (isDark) Color.White.copy(alpha = 0.45f) else Color(0xFF7C8698)
 
     val base = modifier
         .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier)

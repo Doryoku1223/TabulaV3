@@ -128,7 +128,7 @@ fun ModeToggle(
     
     val glassModifier = modifier.shadow(
         elevation = shadowElevation,
-        shape = RoundedCornerShape(100),
+        shape = GlassShape.Pill,
         spotColor = Color.Black.copy(alpha = shadowAlpha),
         ambientColor = Color.Black.copy(alpha = shadowAlpha * 0.6f)
     )
@@ -147,18 +147,18 @@ fun ModeToggle(
                 .then(
                     if (isDarkTheme) Modifier else Modifier.shadow(
                         elevation = 2.dp,
-                        shape = RoundedCornerShape(100),
+                        shape = GlassShape.Pill,
                         spotColor = Color.Black.copy(alpha = 0.1f)
                     )
                 )
-                .clip(RoundedCornerShape(100))
+                .clip(GlassShape.Pill)
                 .background(selectedBgColor)
                 // r483：拇指是半透明玻璃，靠一道细亮边把它从「同色背景」里分出来
                 //（原来是实心白片，自带对比，不需要描边）。
                 .border(
                     width = 0.6.dp,
                     color = Color.White.copy(alpha = if (isDarkTheme) 0.18f else 0.55f),
-                    shape = RoundedCornerShape(100)
+                    shape = GlassShape.Pill
                 )
                 .padding(vertical = 8.dp)
         ) {
@@ -171,7 +171,7 @@ fun ModeToggle(
             Box(
                 modifier = Modifier
                     .width(segmentWidth)
-                    .clip(RoundedCornerShape(100))
+                    .clip(GlassShape.Pill)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null
@@ -196,7 +196,7 @@ fun ModeToggle(
             Box(
                 modifier = Modifier
                     .width(segmentWidth)
-                    .clip(RoundedCornerShape(100))
+                    .clip(GlassShape.Pill)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null
@@ -226,7 +226,7 @@ fun ModeToggle(
             layer = backdropLayer,
             layerOrigin = backdropOrigin,
             modifier = glassModifier,
-            shape = RoundedCornerShape(100),
+            shape = GlassShape.Pill,
             blurRadius = tokens.blurRadiusDp.dp,  // r487：14→18dp 随强度；26dp 已被 r483 否决
             tint = containerTint,
             legibilityColor = glassLegibilityColor(intensity, isDarkTheme),
@@ -245,7 +245,7 @@ fun ModeToggle(
     } else {
         AdaptiveGlass(
             modifier = glassModifier,
-            shape = RoundedCornerShape(100),
+            shape = GlassShape.Pill,
             blurRadius = if (isDarkTheme) 16.dp else 20.dp,  // 性能优化：降低模糊半径，减少GPU开销
             tint = containerTint,
             borderBrush = borderBrush,

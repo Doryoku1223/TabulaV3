@@ -142,7 +142,10 @@ fun OcrIndexScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
+                // r793：宽屏补白（720dp 上原来贴边，卡片横跨 680dp）。
+                .padding(
+                    horizontal = 20.dp + com.tabula.v3.ui.components.LqResponsive.wideSideGutter()
+                )
         ) {
             Spacer(modifier = Modifier.height(12.dp))
 

@@ -25,6 +25,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import kotlinx.collections.immutable.toImmutableList
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -168,7 +169,7 @@ fun ImageCard(
 
         // r396：LIVE 圆点已不在左上角 ⇒ 撤销 r388 的 28dp 让位，HDR 文字签回到原位。
         MediaBadgeRow(
-            badges = badges,
+            badges = badges.toImmutableList(),
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .padding(start = 8.dp, top = 8.dp, end = 8.dp)

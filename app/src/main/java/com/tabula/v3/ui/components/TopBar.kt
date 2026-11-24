@@ -431,15 +431,15 @@ fun ActionIconButton(
         Box(
             modifier = modifier
                 .size(size)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(GlassShape.IconButton)
                 // 先描边后 clickable（ModifierClickableOrder：形变类修饰符要在点击区之前）
-                .border(1.dp, hairlineColor, RoundedCornerShape(12.dp))
+                .border(1.dp, hairlineColor, GlassShape.IconButton)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
         ) {
             com.tabula.v3.ui.components.liquidglass.BackdropGlassSurface(
                 layer = backdropLayer,
                 modifier = Modifier.matchParentSize(),
-                shape = RoundedCornerShape(12.dp),
+                shape = GlassShape.IconButton,
                 blurRadius = 14.dp,
                 tint = if (isDarkGlass) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.62f),
                 borderColor = if (isDarkGlass) {
@@ -471,8 +471,8 @@ fun ActionIconButton(
         PhysicalLiquidGlassBox(
             modifier = modifier
                 .size(size)
-                .clip(RoundedCornerShape(12.dp))
-                .border(1.dp, hairlineColor, RoundedCornerShape(12.dp))
+                .clip(GlassShape.IconButton)
+                .border(1.dp, hairlineColor, GlassShape.IconButton)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
             config = PhysicalLiquidGlassConfig.Button.copy(
                 cornerRadius = 12.dp,
@@ -526,7 +526,7 @@ fun ActionIconButton(
         Box(
             modifier = modifier
                 .size(size)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(GlassShape.IconButton)
                 .background(backgroundColor)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
             contentAlignment = Alignment.Center

@@ -31,8 +31,8 @@ android {
         applicationId = "com.liangqing.photos"
         minSdk = 31
         targetSdk = 36
-        versionCode = 619
-        versionName = "0.61.31-liangqing"
+        versionCode = 620
+        versionName = "0.61.32-liangqing"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -140,6 +140,8 @@ dependencies {
 
     // Coroutines
     implementation(libs.kotlinx.coroutines.android)
+    // r794：性能审计 §五 试点——不可变集合让 @Composable 的 List 参数可判 stable。
+    implementation(libs.kotlinx.collections.immutable)
     implementation(libs.androidx.lifecycle.process)
     
     // Media Session (for Fluid Cloud)

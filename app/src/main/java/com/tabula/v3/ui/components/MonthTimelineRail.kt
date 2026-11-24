@@ -50,7 +50,9 @@ fun MonthTimelineRail(
     /** 拖动回报 0..1（0 = 顶部/最新，1 = 底部/最旧）。 */
     onScrub: (Float) -> Unit,
     /** 拖动中药丸内容：第一行时间，第二行地点（可无）。 */
-    scrubLines: List<String>,
+    // r794（性能审计 §五 试点）：同 MediaBadges —— 叶子签名吃 ImmutableList，
+    // 调用点转换，不动 CollectionLocalState/AlbumLocalState 的持有类型。
+    scrubLines: kotlinx.collections.immutable.ImmutableList<String>,
     modifier: Modifier = Modifier,
     /**
      * r303（用户报障）：页面当前滚动进度 0..1 —— 拇指平时跟着页面走，

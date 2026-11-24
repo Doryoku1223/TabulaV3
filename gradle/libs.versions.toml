@@ -8,6 +8,8 @@ activityCompose = "1.9.3"
 composeBom = "2024.12.01"
 coil = "2.7.0"
 coroutines = "1.9.0"
+# r794（性能审计 §五 试点）：让长清单/宫格的集合参数可被 Compose 判稳定。
+kotlinxCollectionsImmutable = "0.4.0"
 media3 = "1.5.1"
 junit = "4.13.2"
 robolectric = "4.18"
@@ -51,6 +53,7 @@ konfetti-compose = { group = "nl.dionsegijn", name = "konfetti-compose", version
 
 # Coroutines
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
+kotlinx-collections-immutable = { group = "org.jetbrains.kotlinx", name = "kotlinx-collections-immutable", version.ref = "kotlinxCollectionsImmutable" }
 
 # Lifecycle Process (for ProcessLifecycleOwner)
 androidx-lifecycle-process = { group = "androidx.lifecycle", name = "lifecycle-process", version.ref = "lifecycleRuntimeKtx" }

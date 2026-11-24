@@ -6,6 +6,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -112,7 +113,11 @@ fun OtherAlbumsScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .navigationBarsPadding()
+                .navigationBarsPadding(),
+            // r793：宽屏补白（行自带 12dp，这里只补 (屏宽−640)/2，窄屏恒 0 不改变观感）。
+            contentPadding = PaddingValues(
+                horizontal = com.tabula.v3.ui.components.LqResponsive.wideSideGutter()
+            )
         ) {
             items(sortedAlbums, key = { it.id }) { album ->
                 OtherAlbumRow(

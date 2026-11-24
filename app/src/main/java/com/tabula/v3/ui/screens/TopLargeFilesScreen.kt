@@ -86,7 +86,10 @@ fun TopLargeFilesScreen(
             text = "按文件大小降序 · 不含视频。看一眼哪些照片最占地方，清理走查重页或相册页。",
             color = secondaryTextColor,
             fontSize = LqFont.Caption,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
+            modifier = Modifier.padding(
+                horizontal = 20.dp + com.tabula.v3.ui.components.LqResponsive.wideSideGutter(),
+                vertical = 6.dp
+            )
         )
 
         if (top.isEmpty()) {
@@ -99,7 +102,8 @@ fun TopLargeFilesScreen(
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                horizontal = 16.dp, vertical = 8.dp
+                horizontal = 16.dp + com.tabula.v3.ui.components.LqResponsive.wideSideGutter(),
+                vertical = 8.dp
             )
         ) {
             items(top, key = { it.id }) { img ->

@@ -16,6 +16,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tabula.v3.ui.theme.LqFont
+import kotlinx.collections.immutable.ImmutableList
 
 /**
  * r277（方案 B）徽标检测结果：文字方签（HDR）与实况位分开传——
@@ -56,7 +57,10 @@ fun rememberImageBadges(
 
 @Composable
 fun MediaBadgeRow(
-    badges: List<String>,
+    // r794（性能审计 §五 试点）：集合参数用 ImmutableList，Compose 才能判这个 composable 稳定，
+    // 父层重组时它才能被跳过。调用点用 `.toImmutableList()` 转换即可 —— **不必**把类型一路往上传，
+    // 那样会连带改 ImageCard/RecycleBin 的参数与它们的全部调用方（本轮实测过的代价）。
+    badges: ImmutableList<String>,
     modifier: Modifier = Modifier
 ) {
     if (badges.isEmpty()) return

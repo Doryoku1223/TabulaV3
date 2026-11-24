@@ -35,9 +35,11 @@ class ButtonUnificationTest {
         "PersonalizationScreen.kt" to mapOf("Button" to 0, "TextButton" to 0),  // r679：跳过/继续迁 LqButton
         "RecycleBinScreen.kt" to mapOf("Button" to 1),  // 豁免：危险语义玻璃 chip 特殊形态（r401）
         "StatisticsScreen.kt" to mapOf("Button" to 0),            // r679：扫描按钮迁 LqButton Primary
-        // —— 裸 OutlinedButton（1，r650 显式保留的例外）——
+        // —— 裸 OutlinedButton：**0**（r793 收掉最后一个例外）——
         "NasSyncScreen.kt" to mapOf(
-            "OutlinedButton" to 1,   // SecondaryActionButton：自定义描边色 + NasActionStyleTest 覆盖
+            // r793（用户拍板「迁到 LqButton」）：SecondaryActionButton 原是全 App 最后一个
+            // 绕过 LqButton 的按钮；描边色改由 LqButton 的 `borderColorOverride` 传入，观感不变。
+            "OutlinedButton" to 0,
             "TextButton" to 1        // 熔断详情里的行内动作（r758：「逐项放行」框改 LqConfirmDialog，两个 TextButton 已迁）
         ),
         // —— 裸 TextButton 豁免类（r691 盘点）：行内文字动作 / 选择态顶栏 / 撤销条 / AlertDialog 槽位——

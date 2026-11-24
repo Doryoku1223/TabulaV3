@@ -92,4 +92,23 @@ class LqResponsiveTest {
         assertTrue("牌堆顶栏也必须用同一套断点，不许再自写 screenWidthDp 判断",
             deckBar.contains("LqResponsive.isCompact()") && !deckBar.contains("screenWidthDp < 400"))
     }
+
+    /**
+     * r793：宽屏漏页普查（grep 整页容器 + 真机 720dp 目视）。
+     *
+     * 判据不是「有 padding」而是「padding 里有 wideSideGutter()」——文案/列表这类纯文本列
+     * 在 720dp 上贴着屏幕两边、一行横跨 680dp，与设置页 640dp 上限不是一套东西。
+     * 网格页（四清单/回收站/图库）故意不在名单里：它们靠列数自适应铺满，不是漏页。
+     */
+    @Test
+    fun `wide screens - secondary text and list pages are capped like settings`() {
+        fun gutterIn(path: String): Boolean =
+            read(path).contains("LqResponsive.wideSideGutter()")
+
+        assertTrue("NAS 同步页要加宽屏补白（720dp 上原来卡片横跨 688dp）",
+            gutterIn("com/liangqing/photos/ui/NasSyncScreen.kt"))
+        assertTrue("本地索引页要加宽屏补白", gutterIn("com/tabula/v3/ui/screens/OcrIndexScreen.kt"))
+        assertTrue("最大 20 张照片页要加宽屏补白", gutterIn("com/tabula/v3/ui/screens/TopLargeFilesScreen.kt"))
+        assertTrue("其他图集页要加宽屏补白", gutterIn("com/tabula/v3/ui/screens/OtherAlbumsScreen.kt"))
+    }
 }

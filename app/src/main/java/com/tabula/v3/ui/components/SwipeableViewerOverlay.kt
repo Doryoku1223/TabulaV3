@@ -989,7 +989,7 @@ internal fun ViewerActionPill(
         com.tabula.v3.ui.components.liquidglass.BackdropGlassSurface(
             layer = backdropLayer,
             modifier = rowModifier,
-            shape = RoundedCornerShape(22.dp),
+            shape = GlassShape.Pill,
             blurRadius = 12.dp,
             tint = Color.Black.copy(alpha = 0.35f),
             borderColor = Color.Transparent,
@@ -1001,7 +1001,7 @@ internal fun ViewerActionPill(
     } else {
         Row(
             modifier = rowModifier
-                .clip(RoundedCornerShape(22.dp))
+                .clip(GlassShape.Pill)
                 .background(Color(0xFF141416).copy(alpha = 0.62f)),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)

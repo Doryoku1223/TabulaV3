@@ -48,6 +48,7 @@ import com.tabula.v3.ui.components.PageInsets
 import com.tabula.v3.ui.components.ScrollbarProgress
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import kotlinx.collections.immutable.toImmutableList
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -869,7 +870,7 @@ fun CollectionScreen(
                                 }
                             }
                         },
-                        scrubLines = local.scrubLines,
+                        scrubLines = local.scrubLines.toImmutableList(),
                         progress = railProgress,
                         modifier = Modifier
                             .align(Alignment.TopEnd)

@@ -97,6 +97,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import kotlinx.collections.immutable.toImmutableList
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import com.tabula.v3.ui.theme.LqFont
@@ -1590,7 +1591,7 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
                             }
                         }
                     },
-                    scrubLines = local.scrubLines,
+                    scrubLines = local.scrubLines.toImmutableList(),
                     progress = railProgress,
                     modifier = Modifier
                         .align(Alignment.TopEnd)

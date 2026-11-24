@@ -242,11 +242,11 @@ fun FilterDock(
             modifier = modifier
                 .shadow(
                     elevation = if (isDarkTheme) 6.dp else 12.dp,
-                    shape = RoundedCornerShape(100),
+                    shape = GlassShape.Pill,
                     spotColor = Color.Black.copy(alpha = if (isDarkTheme) 0.30f else 0.15f),
                     ambientColor = Color.Black.copy(alpha = if (isDarkTheme) 0.18f else 0.09f)
                 ),
-            shape = RoundedCornerShape(100),
+            shape = GlassShape.Pill,
             blurRadius = tokens.blurRadiusDp.dp,
             tint = Color.White.copy(alpha = tokens.tintAlpha),
             // r487 / N7：磨砂可读底 —— 真机实锤胶囊内可清晰读出背后截图文字，
@@ -288,11 +288,11 @@ fun FilterDock(
         modifier = modifier
             .shadow(
                 elevation = if (isDarkTheme) 6.dp else 12.dp,
-                shape = RoundedCornerShape(100),
+                shape = GlassShape.Pill,
                 spotColor = Color.Black.copy(alpha = if (isDarkTheme) 0.30f else 0.15f),
                 ambientColor = Color.Black.copy(alpha = if (isDarkTheme) 0.18f else 0.09f)
             ),
-        shape = RoundedCornerShape(100),
+        shape = GlassShape.Pill,
         blurRadius = if (isDarkTheme) 16.dp else 20.dp,
         tint = containerTint,
         borderBrush = borderBrush,

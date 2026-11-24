@@ -105,7 +105,7 @@ fun MediaInfoPill(
     val summary = info?.summary ?: return
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(22.dp))
+            .clip(GlassShape.Pill)
             .background(Color(0xFF141416).copy(alpha = 0.62f))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onToggle() }
             .padding(horizontal = if (compact) 10.dp else 14.dp, vertical = 9.dp),
