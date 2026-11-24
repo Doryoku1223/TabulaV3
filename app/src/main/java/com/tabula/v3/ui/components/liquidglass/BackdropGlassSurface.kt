@@ -108,7 +108,7 @@ fun BackdropGlassSurface(
     borderWidth: Dp = 0.8.dp,
     /** r451 / iOS 27 N4：暗化边缘 —— 与亮高光一起把玻璃与背后内容分开。 */
     darkEdgeColor: Color = Color.Black.copy(alpha = 0.22f),
-    darkEdgeWidth: Dp = 1.8.dp,
+    darkEdgeWidth: Dp = 1.2.dp,
     /**
      * r460 / iOS 27 N11「小玻璃随底下内容翻明暗」：开启后首绘采样 layer 平均亮度，
      * **翻转 tint 的色相**（背后内容偏亮 → 深烟熏；偏暗 → 白玻璃）——玻璃在两种

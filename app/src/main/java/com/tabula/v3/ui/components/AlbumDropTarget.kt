@@ -305,7 +305,7 @@ private fun DropTargetChip(
             borderColor = androidx.compose.ui.graphics.Color.White.copy(alpha = tokens.brightEdgeAlpha),
             borderWidth = 0.8.dp,
             darkEdgeColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = tokens.darkEdgeAlpha),
-            darkEdgeWidth = 1.8.dp
+            darkEdgeWidth = 1.2.dp
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,

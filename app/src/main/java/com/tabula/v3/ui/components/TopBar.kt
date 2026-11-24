@@ -393,6 +393,10 @@ fun ActionIconButton(
     // 一块白玻璃，描边换**黑 8%**（iOS 工具条按钮的语言），另加 1dp 黑 6% 底影当落地感。
     val isDarkGlass = LocalIsDarkTheme.current
     val hairlineColor = if (isDarkGlass) Color.Transparent else Color.Black.copy(alpha = 0.08f)
+    // r766 收边批次 1：浅色亮边从「黑 6% / 0.5dp」改用共享 brightEdgeAlpha 令牌（白 0.8dp），
+    // 与其余 5 处真玻璃同一套语言（用户拍板 G-02 选 A）。轮廓仍由外层 1dp 黑 8% hairline
+    // （r591 修「边框不清楚」的保证）+ 1.2dp 暗边承担，白边在近白底上消失也不丢轮廓。
+    val glassIntensity = LocalLiquidGlassIntensity.current.coerceIn(0, 100) / 100f
 
     if (useRealBackdrop) {
         Box(
@@ -409,10 +413,14 @@ fun ActionIconButton(
                 shape = RoundedCornerShape(12.dp),
                 blurRadius = 14.dp,
                 tint = if (isDarkGlass) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.62f),
-                borderColor = if (isDarkGlass) Color.White.copy(alpha = 0.70f) else Color.Black.copy(alpha = 0.06f),
-                borderWidth = if (isDarkGlass) 0.8.dp else 0.5.dp,
+                borderColor = if (isDarkGlass) {
+                    Color.White.copy(alpha = 0.70f)
+                } else {
+                    Color.White.copy(alpha = glassBrightEdgeAlpha(glassIntensity, isDarkGlass))
+                },
+                borderWidth = 0.8.dp,
                 darkEdgeColor = if (isDarkGlass) Color.Black.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.05f),
-                darkEdgeWidth = if (isDarkGlass) 1.8.dp else 1.dp
+                darkEdgeWidth = 1.2.dp
             )
             Icon(
                 imageVector = icon,

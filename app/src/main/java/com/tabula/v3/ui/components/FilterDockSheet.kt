@@ -266,7 +266,7 @@ fun FilterDock(
             borderColor = Color.White.copy(alpha = tokens.brightEdgeAlpha),
             borderWidth = 0.8.dp,
             darkEdgeColor = Color.Black.copy(alpha = tokens.darkEdgeAlpha),
-            darkEdgeWidth = 1.8.dp
+            darkEdgeWidth = 1.2.dp
         ) {
             Row(
                 Modifier
