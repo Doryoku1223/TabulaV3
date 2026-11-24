@@ -27,3 +27,10 @@
 - 结果：出货 625 / 0.61.37，GATE 1459/0/8 + detekt0 + lint 0E/40W+4I，dex PASS 203；commit 24c5f9bd（未 push）。清理设备 /sdcard 根 25 个历史测试残留。
 - 判定「做不了」：宽屏/双主题目视（设备锁着，且前期已拍过）、HDR 方签与 B13 实况复现（无素材+无设备）、备用机熔断（NasClient 无 PUT）、U2（主手机离线）。回收站 2 张已在上轮关闭。
 - 下一轮：设备若仍锁着 ⇒ 改 AlbumDialogs `existingAlbumNames` 的 remember+ImmutableList（先只改 AlbumView/DeckGalleryGrid 两处，DeckScreen 那处留到有设备）；设备在线 ⇒ 先 `logcat -s MotionPhotoPlayer` 抓 B13 时序。
+
+## r799（2026-11-25 05:1x–05:5x）
+- 做了什么：备用机第三次安全锁屏（deviceLocked=1 / secure=true / screencap 全黑且 0 字节）⇒ 判设备不可用、对设备零修改，转纯代码：①熔断文案改口（原文案让用户「先跑一次备份」，但 NasClient 无 PUT，用户找不到入口）②AlbumEditDialog 名字列表改 ImmutableList + 两处 remember + 修 remember key 漏 existingAlbumNames ③抓到宽屏护栏钉在零引用死件 DraggableAlbumsGrid.kt 上（r784 的「窄屏2/宽屏3列」视觉上从未生效）。
+- 结果：出货 626 / 0.61.38，GATE 1461/0/8 + detekt0 + lint 0E/40W，dex PASS 203；commit 6cde313b + 9a9150bb（未 push）。另按要求把 MEMORY.md 去重压缩并拆出 MEMORY-SUBSYSTEMS.md。
+- 判定「做不了」：720dp 目视补齐 / 双主题复拍 / 回收站复核（设备锁屏）、手机独有牌堆下滑归类与隔离区回执（要设备）、HDR 方签与 B13（无素材）、U2（主手机离线）、备用机熔断（需用户手动备份，阈值不动）。
+- 教训：①lint baseline 压住的问题挪了行号就翻出来报错（本次 ComposableParamOrder），真修不吸收；②护栏要钉真文件，钉死文件=假安全感。
+- 下一轮：设备仍锁 ⇒ 把「图集网格列数要不要真响应式（窄屏3→2）」「DraggableAlbumsGrid.kt 死件删不删」写成选择题交付；设备在线 ⇒ 先补 DeckScreen 那处 remember + 抓 B13 时序。
