@@ -1,13 +1,13 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r786 快照 · 2026-11-24）
+## 🚨 换手第一屏（r787 快照 · 2026-11-24）
 
 ### 0. 一句话现状
 
-- **HEAD**（r786，本轮 commit 见 `git log -1`），版本 **613 / 0.61.25-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。上一出货轮 r785 = 611 / 0.61.23。
-- **出货包** = `两清-r786-顶栏对齐卡片-0.61.25.apk`（126,650,102 B / md5 `e52538079beb77b642dec631f99d1643`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203` / `CollectionScreenKt=187` / `AlbumViewScreenKt=164` / `DeckScreenKt=159`。
-- **GATE** = `testDebugUnitTest` **1444 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（39W）**。
-- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发上面那个 613**。v609/v610 已作废。
+- **HEAD**（r787，本轮 commit 见 `git log -1`），版本 **614 / 0.61.26-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。上一出货轮 r786 = 613 / 0.61.25。
+- **出货包** = `两清-r787-还原并回大小不同-0.61.26.apk`（126,650,102 B / md5 `c09bf75b95d04d0f3320896894229052`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203` / `CollectionScreenKt=187` / `AlbumViewScreenKt=164` / `DeckScreenKt=159`。
+- **GATE** = `testDebugUnitTest` **1447 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（39W）**。
+- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发上面那个 614**。v609/v610 已作废。
 - ⚠️ **v609 / v610 两个包作废**（v609 里牌堆卡片限宽的 modifier 顺序写反、等于没生效；v610 只差缓存熔断那一修）。
 - **用户报障状态**：①②③④ 从 r773/r774 起一直**未真机确认**；r776 重做 ③④ 根因 + ⑦联动对账；r777 还 dex 债；r778 三条新报障（删底部清理行/图标归一、再来一组空回调+全局兜底、联动改磁盘重扫）；**r779 按用户新实测定性了联动的真病根（数据层最终对、缺的是「立即」），改成单文件 Depth:0 当场合并** —— 见 §0.49。请装 604 复测。
 
@@ -184,6 +184,46 @@
 不是「同一实现抄两遍」。合并属重构高风险区，**建议不做**。
 
 ---
+
+### 0.55 r787（2026-11-24）—— **真机收掉 P0「隔离→撤销」** + 还原并回「大小不同」
+
+#### ✅ P0 终于真机点通（r765 起挂了两轮的欠账）
+主手机（Xiaomi 14）装 614 实测，日志一条不缺：
+```
+ui undo tapped vm=… keys=1
+undo start vm=… moves=1
+stat ok path=…/Camera/2026-10/MVIMG_20261024_094529.jpg size=5184129
+merge by path: found=1 nasOnly 1567->1568
+undo merge by path: +1
+undo restore add nas=1 mismatch=0 baseNas=1568 baseMismatch=0 -> nas=1568
+ui undo result ok=true
+```
+**怎么才点中的（下次照着做）**：
+1. 这台**输入坐标空间是 1200×2670，但 `screencap` 出图是 1080×2400**（小米缩放）⇒ 别拿截图像素当点击坐标；
+   用 `uiautomator dump` 的 `bounds` 当点击坐标（同一坐标系）。
+2. 回执**在 +2.5s 时还没进 dump、+4s 才在**（MOVE 要 1 秒多）⇒ 隔离后等 **4 秒**再抓 bounds。
+3. 窗口现在是 6 秒（r781 把可撤销回执从 3 秒延长），够 dump+解析+点击一条龙：
+   `input swipe …; sleep 4; uiautomator dump; 解析 text="撤销" 的 bounds; input tap 中心`。
+4. **别用 `input keyevent 4` 连按退页** —— 会退到系统「无线调试」页，把后续点击全带偏。
+
+#### 「大小不同」并回（用户拍板：用 NAS 侧字节数）
+`BacklogReport.restoringQuarantinedNas` 原来只并 `nasOnly`。现在对**新并回的这几条**跑一次
+`SizeMismatchDetector.detect(addNas, phoneOnly)`，把结果**增量**补进 `sizeMismatch`：
+- 用 NAS 侧刚 `stat` 到的 size 当身份键（用户拍板口径）；
+- **不整体重算** —— 现有 `sizeMismatch` 是按"未隐藏"全量算的，`hidingIgnored`/`hidingQuarantinedNas`
+  之后再整体重算会把已隐藏条目的配对**复活**；
+- 按 `nasIdentity.key` 去重，不重复添加。
+
+护栏 `RestoreMismatchMergeTest`（3 条：有同名副本要并回 / 无同名副本不许造 / 已有条目不许重复）。
+
+#### 现在剩下的（真实队列）
+1. **手机独有牌堆下滑归类**：`图库 → 手机独有` 打开的是**清单页**（124 项），要验牌堆得走
+   「卡片 → 整理范围选手机独有 → 开始整理」。未验。
+2. **手机独有宫格 HDR 方签**（r764）：未真机验。
+3. **隔离区还原回执胶囊**（r776 的 `restoreReceipt`）：未眼见。
+4. 宽屏剩余：日历/`MonthDrilldownPicker`、四清单页 720dp 未目视。
+5. 备用机：`已熔断` 是因为那 11 张照片确实没备份到 NAS（0% 匹配，设计如此）；要能用隔离得先备份。
+   另：备用机 App 回收站里还有 2 张我测试时误删的手机照片待还原。
 
 ### 0.54 r786（2026-11-24）—— 宽屏对称补白 + 顶栏对齐卡片（用户拍板）
 

@@ -132,7 +132,18 @@ fun BacklogReport.restoringQuarantinedNas(items: List<NasOnlyItem>): BacklogRepo
     val haveNas = nasOnly.mapTo(HashSet()) { it.identity.key }
     val addNas = items.filter { it.identity.key !in haveNas }
     if (addNas.isEmpty()) return this
-    return copy(nasOnly = nasOnly + addNas)
+    // r787（用户拍板「用 NAS 侧字节数」）：NAS 侧刚多回一条，它可能正是「大小不同」缺的那半边 ——
+    // 同名但字节数与手机那份不同。原来这条路径只并 NAS 独有、不并大小不同，于是隔离区还原后
+    // 用户去大小不同页找不到（撤销路径 `restoringQuarantined` 两清单都回，两条路不一致）。
+    //
+    // 只拿**新并回的这几条**去过检测器，再把结果增量补进现有清单：
+    //   · 不整体重算 —— 现有 sizeMismatch 是扫描时按"未隐藏"的全量算的，`hidingIgnored` /
+    //     `hidingQuarantinedNas` 之后再整体重算会把已隐藏条目的配对**复活**；
+    //   · 身份键里的字节数就是刚 `stat` 到的 NAS 侧 size，配对规则与扫描同源（SizeMismatchDetector）。
+    val extraMismatch = SizeMismatchDetector.detect(addNas, phoneOnly)
+        .filter { it.nasIdentity.key !in sizeMismatch.mapTo(HashSet()) { existing -> existing.nasIdentity.key } }
+    return if (extraMismatch.isEmpty()) copy(nasOnly = nasOnly + addNas)
+    else copy(nasOnly = nasOnly + addNas, sizeMismatch = sizeMismatch + extraMismatch)
 }
 
 /**
