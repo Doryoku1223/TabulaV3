@@ -217,6 +217,12 @@ CircleShape、胶囊四处不许残留哨兵、chip 14dp 与顶栏 12dp 不许�
 深色：标题「2023 Mar」白字可读、四枚图标在深底块里，左缘 180px / 右缘止于 918px（对称误差 18px＝12dp，
 与 r786 记的光学补偿一致）。浅色：底 #F2F2F7、标题深字、图标白底深字，**同一组坐标**。两遍都无挤压/裁切。
 
+#### ✅ D. 同批还带着「r794 性能试点」（工作区里就有，一并验证出货）
+`kotlinx-collections-immutable 0.4.0` 新依赖 + **叶子 composable 吃 `ImmutableList`**（`MediaBadges` /
+`MonthTimelineRail`），调用点 `.toImmutableList()` 转换，**不把类型往上传**（上传要改 ImageCard/RecycleBin
+参数与全部调用方）。目的：集合参数可判稳定 ⇒ 父层重组时叶子能被跳过。**只有编译与门禁证据，没有跳过率实测**
+（§五 试点；真要量化得开 Compose compiler metrics 对比重组计数，属下一轮）。
+
 #### ⏳ 仍然挂着（与 r792 相同，本批未动）
 - **U2「点图库瓦片进相册卡顿」**：主手机不在线（`adb devices` 空、`adb mdns services` 无条目），
   备用机只有 11 张样本，**没拿它冒充结论**。**下一轮若主手机在线，第一件事补这条。**
