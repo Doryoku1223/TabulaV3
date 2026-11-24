@@ -1,6 +1,7 @@
 package com.liangqing.photos.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.core.net.toUri
 import com.tabula.v3.ui.components.asViewerItem
 import com.tabula.v3.ui.components.imageOrNull
 import androidx.compose.foundation.clickable
@@ -568,7 +569,7 @@ fun NasDeckScreen(
                     path = displayPath
                 ),
                 preview = if (url.isNotEmpty()) cachedThumbnail(url, targetPx) else null,
-                localUri = media.phoneUris.firstOrNull()?.let { android.net.Uri.parse(it) }
+                localUri = media.phoneUris.firstOrNull()?.toUri()
             )
         }
         SwipeableViewerOverlay(

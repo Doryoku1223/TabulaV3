@@ -33,3 +33,19 @@
 1. **先做 #1**（元素类 `@Immutable`）：收益最大、改动最小、纯注解、可全量单测 + 编译验证；无需真机即可落地（观感零变化）。
 2. #3 顺手做（`derivedStateOf` 包一层）。
 3. #2 / #4 / #5 视需要，**#2 的 `Bitmap` 承诺要谨慎**，建议只标 State。
+
+> **r771 已落地 #1–#5**（见文首）。新增护栏 `ModelImmutabilityTest`（3 条，钉死 `@Immutable` 不被删）。
+
+## 五、遗留队列（r772 记，**未做**，需专项轮）
+
+lint 报告里还有 **24 条 `ComposeUnstableCollections`**（「Compose Compiler cannot infer the stability of a parameter if a `Set/List/Map` is used」），分布在 13 个文件：`AlbumViewScreen`(3)、`CardStack`(1)、`CollectionPages`(1)、`CollectionScreen`(2)、`DeckTagModeArea`(3)、`MonthDrilldownPicker`(5)、`NasDeckScreen`(2)、`NasDuplicateGroupsScreen`(3)、`OcrIndexScreen`(1)、`PhotoSearchScreen`(1)、`SettingsRowSpec`(1)、`TopLargeFilesScreen`(1)。
+
+- **性质**：这些都是**函数参数**类型为集合，Compose 判 unstable ⇒ 该 composable 在父层重组时不能跳过。与 #1 同源，但修法不同。
+- **为什么不本轮做**：标准修法是引 `org.jetbrains.kotlinx:kotlinx-collections-immutable` 依赖 + 把参数换成 `ImmutableList/Set/Map` + **每个调用方改传 `.toImmutableList()`**。涉及 13 文件 24 签名 + 大量调用点；其中 `CardStack`（牌堆）属「每次动必须装机实测」的高风险区（r449 VerifyError 教训）。**不能趁用户不在盲做**。
+- **建议**：作为独立专项轮，先引依赖 → 按文件分批（先非热点：Settings/Month/Utility，后热点：Deck/Collection）→ 每批编译+门禁+真机滚动验。
+- 另有 **15 条依赖版本提示**（Compose BOM / lifecycle / AGP）：属升级迁移，风险另计，**不在收边/性能范围**。
+
+## 六、r772 顺手清理（已验证）
+
+- `UseKtx` 4 条已修（`String.toUri()` / `SharedPreferences.edit {}`），lint 警告 43 → 39，`UseKtx` 残留 0。
+- 剩余 39 = 24 集合不稳定 + 15 依赖版本（均见 §五，专项处理）。

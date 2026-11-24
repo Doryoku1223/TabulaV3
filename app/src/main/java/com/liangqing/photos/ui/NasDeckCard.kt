@@ -1,6 +1,7 @@
 package com.liangqing.photos.ui
 
 import android.graphics.Bitmap
+import androidx.core.net.toUri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -224,7 +225,7 @@ private suspend fun loadLocalCardThumbnail(
     uriString: String,
     targetPx: Int
 ): Bitmap? {
-    val uri = android.net.Uri.parse(uriString)
+    val uri = uriString.toUri()
     val fromMediaStore = runCatching {
         context.contentResolver.loadThumbnail(uri, android.util.Size(targetPx, targetPx), null)
     }.getOrNull()

@@ -1,7 +1,7 @@
 package com.liangqing.photos.phone
 
 import android.content.ContentResolver
-import android.net.Uri
+import androidx.core.net.toUri
 import android.system.Os
 import android.system.OsConstants
 import com.liangqing.photos.nas.NasContentProbe
@@ -26,7 +26,7 @@ object PhoneContentProbe {
         withContext(Dispatchers.IO) {
             if (sizeBytes <= 0L) return@withContext null
             val ranges = NasContentCheck.ranges(sizeBytes)
-            val descriptor = runCatching { resolver.openFileDescriptor(Uri.parse(uri), "r") }
+            val descriptor = runCatching { resolver.openFileDescriptor(uri.toUri(), "r") }
                 .onFailure {
                     // r648 临时诊断（拿到根因后与下面两处 Log 一起删）。
                     android.util.Log.w("LqPhoneProbe", "openFileDescriptor failed uri=$uri", it)

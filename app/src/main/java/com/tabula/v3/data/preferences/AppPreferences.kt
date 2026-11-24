@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.edit
 
 /**
  * 应用设置管理器
@@ -1191,7 +1192,7 @@ class AppPreferences(context: Context) {
      */
     var cleanupPeriodsRaw: String?
         get() = prefs.getString(KEY_CLEANUP_PERIODS, null)
-        set(value) = prefs.edit().putString(KEY_CLEANUP_PERIODS, value).apply()
+        set(value) = prefs.edit { putString(KEY_CLEANUP_PERIODS, value) }
 
     companion object {
         private const val PREFS_NAME = "tabula_prefs"
