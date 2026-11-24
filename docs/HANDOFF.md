@@ -454,11 +454,10 @@ lint 因此把 `alreadyInAlbumIds` 算成「带默认值」，它排在无默认
   并要求同一符号在仓库里出现 ≥2 次（定义 + 调用），防「钉零引用死件」。
 
 **验证**：`testDebugUnitTest` **1464 / 0 / 8** + detekt 0 + lint 0 Error（filtered by baseline 417）+ dex 203 PASS。
-⚠️ **720dp 观感未目视（三次尝试都被环境挡住，已记）**：
-① 备用机有锁屏凭据；② 主手机是 400dp（REGULAR），EXPANDED 分支根本不会走；③ 模拟器（已设 720dp）
-在打开图库途中反复落回「使用前须知」页 + 弹系统手势教程卡（`Slow-swipe up to show the Taskbar`），
-`has_acknowledged_disclaimer` 被 App 自己重写回 false。**下次请人先过一遍须知页**再看「新建图集」弹窗。
-（几何本身沿用 r784 已验证过的 `widthIn(max)` → `fillMaxWidth()` 顺序，风险低但*没看到*就不算验过。）
+✅ **720dp 观感已目视（r804 补，拿到备用机锁屏密码后）**：备用机 `wm density 240`（720dp）装 629，
+打开图库 → 新建图集弹窗，**像素实测**卡片横向亮段 = `270..809` ⇒ **540px = 360.0dp**，
+左右各留 **180dp**、水平完全居中（改前会是 720−24×2 = **672dp**）。`dialogCardMaxWidth()` 按预期生效。
+（`FolderPickerDialog` 的补白仍未目视 —— 备用机没配 NAS，进不去那一页。）
 
 **附带（我用主手机做的玻璃取证）**：G-05「查看器提示胶囊在亮图上是否飘」—— 打开一张**白底文档扫描件**
 （QuarkScan 相册）实测：底部信息胶囊（`0x141416` 62%）与白底对比充分、边界清楚，**不存在"找不到边"**；
