@@ -102,6 +102,18 @@ object LqResponsive {
     }
 
     /**
+     * **卡片式弹窗**（`Dialog(usePlatformDefaultWidth = false)` + 自己 `fillMaxWidth` 的那种）
+     * 在宽屏下的最大宽度；窄屏/常规屏返回 [Dp.Infinity] = 不限（保持原有观感）。
+     *
+     * 为什么要单独一个令牌：`LqConfirmDialog` 有固定 `dialogWidth()`，但图集新建/重命名弹窗是
+     * 自己写的 `fillMaxWidth()` + 24dp 外边距 —— 720dp 上卡片会被拉到 **672dp**，一个输入框
+     * 横跨平板，正是用户说的「被拉满」。宽屏收到 360dp（与确认框同档），窄屏完全不动。
+     */
+    @Composable
+    fun dialogCardMaxWidth(): Dp =
+        if (widthClass() == LqWidthClass.EXPANDED) dialogWidth() else Dp.Infinity
+
+    /**
      * 宽屏「对称补白」（r786）。返回 `(屏宽 − 内容上限) / 2`，宽屏才有值，其余为 0dp。
      *
      * 用法：把它**加到左右内边距上**（`start = base + wideSideGutter()`、`end = base + ...`），

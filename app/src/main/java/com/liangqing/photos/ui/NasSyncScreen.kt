@@ -615,6 +615,10 @@ private fun FolderPickerDialog(
     val isDarkTheme = LocalIsDarkTheme.current
     val backgroundColor = LqColor.background(isDarkTheme)
     val cardColor = com.tabula.v3.ui.components.lqCardColor(isDarkTheme)
+    // r800：这一页是**整页式弹窗**（`Dialog` + `fillMaxSize`），不是 `*Screen.kt`，
+    // 所以 r796 那条按 `*Screen.kt` 枚举的宽屏护栏扫不到它 —— 720dp 上文件夹行原来铺满整宽
+    // （左缘 16dp / 右缘 16dp）。补白与「已处理记录」弹窗同口径：加在左右内边距上。
+    val gutter = com.tabula.v3.ui.components.LqResponsive.wideSideGutter()
 
     // 用整页而不是 AlertDialog：一是与其余页面同一种外壳（返回箭头 + 居中标题 + 右上确定），
     // 二是弹窗高度受限时列表会被裁掉（实测只看得见五六行，几百个文件夹根本翻不完）。
@@ -637,11 +641,15 @@ private fun FolderPickerDialog(
                 }
             )
 
-            SectionHeader("备份范围", textColor)
+            // 分区标题有自己的左缩（`SettingsSpacing.HeaderStart`），套一层带补白的 Box 才能
+            // 与下面加过 gutter 的行左缘对齐（r800）。
+            Box(Modifier.fillMaxWidth().padding(horizontal = gutter)) {
+                SectionHeader("备份范围", textColor)
+            }
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                    .padding(horizontal = 16.dp + gutter, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
@@ -670,13 +678,13 @@ private fun FolderPickerDialog(
                     "读取手机文件夹…",
                     style = MaterialTheme.typography.bodySmall,
                     color = secondaryTextColor,
-                    modifier = Modifier.padding(16.dp)
+                    modifier = Modifier.padding(16.dp).padding(horizontal = gutter)
                 )
                 folders.isEmpty() -> Text(
                     "没有可选的文件夹。",
                     style = MaterialTheme.typography.bodySmall,
                     color = secondaryTextColor,
-                    modifier = Modifier.padding(16.dp)
+                    modifier = Modifier.padding(16.dp).padding(horizontal = gutter)
                 )
                 else -> androidx.compose.foundation.lazy.LazyColumn(
                     // 卡片外壳与设置页的 SettingsGroup 一致。
@@ -684,7 +692,7 @@ private fun FolderPickerDialog(
                     // 只靠它的话最后一行会被手势条压住 —— 也就是"名字显示不全"。
                     Modifier
                         .weight(1f)
-                        .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp)
+                        .padding(start = 16.dp + gutter, end = 16.dp + gutter, top = 4.dp, bottom = 12.dp)
                         .navigationBarsPadding()
                         .clip(RoundedCornerShape(16.dp))
                         .background(cardColor),

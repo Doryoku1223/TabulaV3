@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
@@ -170,6 +171,11 @@ fun AlbumEditDialog(
         ) {
             Column(
                 modifier = Modifier
+                    // r800：720dp 上这张卡片原来是 pure `fillMaxWidth()` ⇒ 720 − 24×2 = **672dp**，
+                    // 一个「图集名称」输入框横跨平板（用户口径：被拉满）。宽屏收到 360dp，
+                    // 窄屏/常规屏 `dialogCardMaxWidth()` 返回 Infinity ⇒ 观感一字不变。
+                    // 顺序要紧：先 widthIn 收最大约束，再 fillMaxWidth 填到上限（r784 反着写过一次，等于没生效）。
+                    .widthIn(max = LqResponsive.dialogCardMaxWidth())
                     .fillMaxWidth()
                     .shadow(
                         elevation = 24.dp,
