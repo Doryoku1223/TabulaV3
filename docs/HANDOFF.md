@@ -6,7 +6,7 @@
 
 - **HEAD**（r801，本轮 commit 见 `git log -1`），版本 **628 / 0.61.40-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。⚠️ 627 作废（不含须知页修复）。
 - **出货包** = `两清-r801-须知页宽屏卡死-0.61.40.apk`（126,912,246 B / md5 `46d62c29f36eec10dab00fadf8dafb96`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203`。
-- **GATE** = `testDebugUnitTest` **1465 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（40W，filtered by baseline 417）**。
+- **GATE** = `testDebugUnitTest` **1468 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（40W，filtered by baseline 417）**。
 - ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发 628**。627 作废；v609/v610 亦作废。
 - ⚠️ **r796 起备用机会锁屏且有锁屏凭据**（`wm dismiss-keyguard` 无效、`locksettings set-disabled` 要口令）⇒ 真机目视随时可能整轮不可用。r796 的目视是用**模拟器** 720dp 补的，见 §0.60；**r798 已第二次锁机**，判据修正见 §0.62（`screencap` 0 字节不是锁屏的充分证据，要看 `mDreamingLockscreen` + `deviceLocked`）。
 - ⚠️ **v609 / v610 两个包作废**（v609 里牌堆卡片限宽的 modifier 顺序写反、等于没生效；v610 只差缓存熔断那一修）。
@@ -403,7 +403,7 @@ adb logcat -c && adb logcat -s MotionPhotoPlayer     # 进查看器点按 LIVE
    不是「验证了死锁被解开」。我先前"卡在须知页"的经历，根因更可能是**滑动手势起点/速度**问题，
    而不是 `maxValue == 0` —— 已在文档里改口，别把未复现的因果写成定论。
 
-**验证**：628 门禁 `testDebugUnitTest` **1465 / 0 / 8** + detekt 0 + lint 0 Error（417 filtered）+ dex 203 PASS。
+**验证**：628 门禁 `testDebugUnitTest` **1468 / 0 / 8** + detekt 0 + lint 0 Error（417 filtered）+ dex 203 PASS。
 
 ### 0.62 r800（2026-11-25 06:5x）—— 宽屏**弹窗卡片**限宽 + 护栏改钉「函数体」（用户开无线调试后接手被打断的一轮）
 
