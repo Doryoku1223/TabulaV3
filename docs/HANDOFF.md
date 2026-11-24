@@ -1,13 +1,13 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r787 快照 · 2026-11-24）
+## 🚨 换手第一屏（r788 快照 · 2026-11-24）
 
 ### 0. 一句话现状
 
-- **HEAD**（r787，本轮 commit 见 `git log -1`），版本 **614 / 0.61.26-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。上一出货轮 r786 = 613 / 0.61.25。
-- **出货包** = `两清-r787-还原并回大小不同-0.61.26.apk`（126,650,102 B / md5 `c09bf75b95d04d0f3320896894229052`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203` / `CollectionScreenKt=187` / `AlbumViewScreenKt=164` / `DeckScreenKt=159`。
-- **GATE** = `testDebugUnitTest` **1447 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（39W）**。
-- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发上面那个 614**。v609/v610 已作废。
+- **HEAD**（r788，本轮 commit 见 `git log -1`），版本 **615 / 0.61.27-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。上一出货轮 r787 = 614 / 0.61.26。
+- **出货包** = `两清-r788-待删条够得着-0.61.27.apk`（126,650,102 B / md5 `7b773094029fc30bbb39b2a710ca3271`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203`。
+- **GATE** = `testDebugUnitTest` **1448 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（39W）**。
+- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发上面那个 615**。v609/v610 已作废。
 - ⚠️ **v609 / v610 两个包作废**（v609 里牌堆卡片限宽的 modifier 顺序写反、等于没生效；v610 只差缓存熔断那一修）。
 - **用户报障状态**：①②③④ 从 r773/r774 起一直**未真机确认**；r776 重做 ③④ 根因 + ⑦联动对账；r777 还 dex 债；r778 三条新报障（删底部清理行/图标归一、再来一组空回调+全局兜底、联动改磁盘重扫）；**r779 按用户新实测定性了联动的真病根（数据层最终对、缺的是「立即」），改成单文件 Depth:0 当场合并** —— 见 §0.49。请装 604 复测。
 
@@ -231,6 +231,29 @@ ui undo result ok=true
 3. **隔离区的「待删」条在查看器打开时点不到**（被查看器盖住），而**按返回会静默提交删除**
    （`leaveWithCommit`）。安全退出方式：`am force-stop`（staged 在内存，不落盘）。
    这是一个真 bug（待删条够不着），已记待办。
+
+#### r788（2026-11-24 22:1x）—— **修掉「待删条够不着」** + 查出「手机独有牌堆归类」是死路
+
+**① 待删条在查看器打开时够不着（真 bug，已修 + 真机验）**
+隔离区上滑把照片推进待删队列后，页面级 `pinnedNotice`（待删条）**被查看器整块盖住** ——
+「撤销 / 提交」点不到（点下去落在查看器上），而按返回会 `leaveWithCommit()` 静默提交删除
+（r358 用户拍板，**不改**）。修法：队列一非空就自动退回宫格，让待删条立刻可达
+（与 r765「隔离成功自动退回宫格」同一范式）：
+```kotlin
+LaunchedEffect(vm.staged.size) { if (!vm.staged.isEmpty && viewing != null) viewing = null }
+```
+真机验证（主手机）：上滑 → 查看器自动关闭（dump 里已无 `1 / 44` 页码）→ 待删条可见 →
+点「撤销」→ 待删条消失、隔离区仍 **44 项**（零误删）。护栏加进 `QuarantineSyncRootCauseTest`。
+
+**② 查出：「手机独有牌堆下滑归类」（r776 用户点名要的）在真实入口下永远不激活**
+`NasDeckScreen` 里 `canClassifyHere = classifyArgs.onClassify != null && classifyAlbums.isNotEmpty()`；
+而唯一入口 `DeckScreen.kt:1349` 调 `NasDeckScreen(...)` **没有传 `onClassify`**（只传了
+`onAlbumCleanupClick`）⇒ `canClassifyHere` 恒为 false ⇒ 下滑执行的是「保留（以后不再出现）」，
+不是归类。
+真机实证：整理范围 → NAS → 勾「手机独有」→ 开始整理 → 牌堆里下滑，卡片被消费（14→13 张待整理），
+**没有出现图集标签条**（`DeckTagModeArea` 未渲染）。
+⇒ 要修就得在 DeckScreen 那处把 `onClassify` + `classifyAlbums` 接上（与手机牌堆同一份图集源）。
+⚠️ 接上后下滑语义会从「保留」变成「进归类态」，属行为变更，**动手前要跟用户确认**。
 
 #### 现在剩下的（真实队列）
 1. **手机独有牌堆下滑归类**：`图库 → 手机独有` 打开的是**清单页**（124 项），要验牌堆得走

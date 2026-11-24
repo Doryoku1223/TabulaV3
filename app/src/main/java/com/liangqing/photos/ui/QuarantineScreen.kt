@@ -149,6 +149,14 @@ fun QuarantineScreen(
         }
     }
 
+    // r788（真机实测）：查看器打开时，页面级 pinnedNotice（待删条）**被查看器整块盖住** ——
+    // 上滑把照片推进待删队列后，「撤销 / 提交」两个按钮都点不到（点下去落在查看器上），
+    // 而按返回又会 `leaveWithCommit()` 静默提交删除（r358 用户拍板，不改）。
+    // ⇒ 队列一非空就自动退回宫格，让待删条立刻可达。与 r765「隔离成功自动退回宫格」同一范式。
+    LaunchedEffect(vm.staged.size) {
+        if (!vm.staged.isEmpty && viewing != null) viewing = null
+    }
+
     // r358 / P1-4（用户 21:1x 拍板）：离开页面必须提交待删队列，不能静默取消。
     // VM 是 Activity 级 owner（MainActivity 无 NavHost），提交协程能跑完。
     // 这个 BackHandler 注册在 CollectionScreen 之前 ⇒ 多选态由外壳内层

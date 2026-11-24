@@ -68,4 +68,23 @@ class QuarantineSyncRootCauseTest {
         val direct = Regex("scanSnapshots\\.invalidatePaths\\(").findAll(vm).count()
         assertEquals("只剩包装函数那一处可以直接调，其它一律走 invalidateSnapshots", 1, direct)
     }
+
+    /**
+     * r788（真机实测）：隔离区上滑把照片推进待删队列后，待删条被**查看器整块盖住** ——
+     * 「撤销 / 提交」都点不到，而按返回会 `leaveWithCommit()` 静默提交删除（r358 用户拍板不改）。
+     * 修法只能是「队列一非空就退回宫格」，让待删条够得着。
+     */
+    @Test
+    fun `staging a delete closes the viewer so the commit bar is reachable`() {
+        val page = source("com/liangqing/photos/ui/QuarantineScreen.kt")
+        assertTrue(
+            "待删队列非空时必须自动退出查看器",
+            page.contains("LaunchedEffect(vm.staged.size)") &&
+                page.contains("if (!vm.staged.isEmpty && viewing != null) viewing = null")
+        )
+        assertTrue(
+            "「离开=提交」是用户 r358 拍板，不许悄悄改成取消",
+            page.contains("vm.leaveWithCommit()")
+        )
+    }
 }
