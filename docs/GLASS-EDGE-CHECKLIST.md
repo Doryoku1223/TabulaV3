@@ -1,0 +1,172 @@
+# 液态玻璃「收边」清单（r765 盘点 · 2026-11-24）
+
+> 性质：**只读盘点 + 待办编号**，本文件不含代码改动。基线 `592 / 0.61.4-liangqing`、HEAD 见 `git log -1`、GATE 1410/0/0/8。
+> 用途：把「玻璃面板和背后内容/屏幕边界相接处的最后一道处理」一次性列清楚，下一轮照编号挑批次做。
+> 相关文档：`docs/GLASS-TUNING-CHEATSHEET.md`（参数现值）、`docs/GLASS-HIG-GAP-2026-11-12.md`（规范差距 G1–G7）、`docs/HIG-AUDIT-2026-11-13.md`（G4 滚动边缘 / G6 玻璃残留）。
+
+---
+
+## 0. 「收边」的六个维度
+
+玻璃的边界不是一条线，是六件事叠出来的，改任何一件都会被肉眼读成「边不一样」：
+
+1. **暗化边缘（dark edge）** —— iOS 27 N4 的 `darkened edge`，画在较宽外圈，负责把玻璃和背后内容分开。
+2. **specular 亮边（bright edge）** —— 压在暗边内侧的一道更亮细线。
+3. **额外描边 / hairline** —— 调用方自己在玻璃外面再 `border()` 一圈（容易和上面两条叠成三重线）。
+4. **圆角 / 形状** —— 12 / 14 / 22 / 100dp / Rectangle；是否与设备圆角同心（HIG G5）。
+5. **阴影** —— 决定「悬浮」还是「贴在内容上」。
+6. **滚动边缘（N8）与溢出裁剪** —— 内容滚到玻璃下方时怎么渐隐；玻璃自身是否 clip 干净。
+
+---
+
+## 1. 真玻璃（真 backdrop）8 个调用点 · 现状
+
+token 统一来自 `glassDockTokens()`（`app/src/main/java/com/tabula/v3/ui/components/GlassIntensityMapping.kt:92`）：`brightEdgeAlpha` / `darkEdgeAlpha` / `tintAlpha` / `highlightTopAlpha` / `legibilityAlpha`，全部随实验室「玻璃强度」滑块联动。
+真玻璃实现：`app/src/main/java/com/tabula/v3/ui/components/liquidglass/BackdropGlassSurface.kt:68`（暗边 `:276`、亮边同一 `Box` 内第二条 `.border`）。
+
+| # | 位置 | 文件:行 | 圆角/形状 | 亮边 | 暗边 | 额外描边 | 阴影 |
+|---|---|---|---|---|---|---|---|
+| 1 | 顶栏 4 个圆图标 `ActionIconButton` | `components/TopBar.kt:406` | 12dp | 深 白70% / 0.8dp；**浅 黑6% / 0.5dp** | 深 黑22% / 1.8dp；**浅 黑5% / 1.0dp** | **有**：外层 1dp hairline（浅 黑8%，深 `Transparent`），见 `:395` | 无 |
+| 2 | `ModeToggle`（卡片 / 图库） | `components/ModeToggle.kt:235` | 100dp | 白 `brightEdgeAlpha` / 0.8dp | 黑 `darkEdgeAlpha` / **1.2dp**（r689 收窄） | 无 | **有** 6/12dp（`:136`） |
+| 3 | `FilterDock`（底部筛选） | `components/FilterDockSheet.kt:248` | 100dp | 白 `brightEdgeAlpha` / 0.8dp | 黑 `darkEdgeAlpha` / **1.8dp** | 无 | **有** 6/12dp（`:254`） |
+| 4 | `FixedTagBar` 标签 chip | `components/FixedTagBar.kt:198` | 14dp | 白 `brightEdgeAlpha` / 0.8dp | 黑 `darkEdgeAlpha` / 1.8dp | 无 | 无 |
+| 5 | `AlbumDropTarget` 拖选 chip（未选中） | `components/AlbumDropTarget.kt:280` | 14dp | 白 `brightEdgeAlpha` / 0.8dp | 黑 `darkEdgeAlpha` / 1.8dp | 无 | 无（选中态走实色反底，不玻璃） |
+| 6 | 图库顶栏（牌堆图集区） | `screens/DeckGalleryGrid.kt:685` | **RectangleShape（全宽）** | 白 `brightEdgeAlpha` / 0.8dp | 黑 `darkEdgeAlpha` / 1.8dp | 无（底边没有 divider） | 无 |
+| 7 | 查看器页码条 | `components/SwipeableViewerOverlay.kt:806` | RectangleShape | **Transparent** | **0dp** | 无 | 无 |
+| 8 | 查看器提示胶囊 | `components/SwipeableViewerOverlay.kt:981` | 22dp | **Transparent** | **0dp** | 无 | 无 |
+
+补充事实：
+- 亮边默认 `borderWidth = 0.8dp`、暗边默认 `darkEdgeWidth = 1.8dp`（`BackdropGlassSurface.kt:104-111`），所以**只有显式传值的地方才偏离默认**。
+- #7/#8 是 r473b 的 `clear` 语义：`blur 12dp + 黑 35% 暗化`（N10 的唯一官方数字），刻意不要边。
+- #2 的 `adaptiveTint = true`（N11 小玻璃随内容翻明暗），#1/#3–#6 未开。
+
+---
+
+## 2. 手写兜底分支 = 同一控件的第二套收边
+
+无采样层 / 总闸关 / Android < 13 时，上面前 6 处换实现，**边完全不对应**（手写分支没有「暗边」这个概念）：
+
+| 兜底实现 | 文件 | 收边方式 |
+|---|---|---|
+| `PhysicalLiquidGlassBox` | `components/PhysicalLiquidGlass.kt:672` | 七层里的 **rim 白 0.5/0.2/0.08/0.24 + 色散 7%/6%** |
+| `AdaptiveGlass` | `components/Glassmorphism.kt:195` | `borderBrush` + `borderWidth 1dp` + noise |
+| `lqGlassChip` | `components/GlassControls.kt:37` | 1dp 白边 0.48（浅）/ 0.26（深） |
+| `lqContentCardSurface`（内容层，非玻璃） | `components/GlassGroupCard.kt:58` | 实色 `lqCardColor` + 1dp 描边（浅黑 3% / 深白 6%），**明确不要阴影与高光** |
+
+调用点（手写分支）：`TopBar.kt:434`、`ModeToggle.kt:256`、`FilterDockSheet.kt:297`、`FixedTagBar.kt:297`、`AlbumDropTarget.kt:337`、`GlassBottomSheet.kt:114/:272`、`AlbumDialogs.kt:247`、`AlbumChips.kt:147/:201`、`RecycleBinScreen.kt:1205`、`SettingsScreen.kt:2525/:2614`。
+
+---
+
+## 3. 已定案，别当收边问题动
+
+- **内容层不做玻璃**（r446/r447 按 HIG R2）：设置分组、统计卡片走 `lqContentCardSurface`，阴影与亮线是**被明确删掉的**，不要加回来。
+- **确认框 / 弹层不接七层玻璃**（r400 拍板），`lqSheetColor` 实底属 regular 语义。
+- **`BatchActionBar` 刻意实底**（r409）。
+- **`ViewModeToggle` 刻意裸图标**（r451 §7.3，`Ios27GlassMaterialTest` 第 4 条禁止把 backdrop 加回 `MediaBrowser.kt`）。
+
+---
+
+## 4. 缺口清单（按编号挑活）
+
+每条格式：**现象 → 证据 → 影响 → 怎么验 → 风险**。
+
+### G-01 暗边四档并存（0 / 1.0 / 1.2 / 1.8）
+- 证据：见 §1 表格暗边列；#2 = 1.2（r689 用户实锤「明显边框」后收窄），#3 = 1.8。
+- 影响：同族两枚底部胶囊（`ModeToggle` 与 `FilterDock`）在深色下暗边强度不同，并排看得出。
+- 验：浅/深各一张同屏截图（首页底胶囊 vs 任一浏览页底胶囊）。
+- 风险：低（数值）；护栏 `GlassDockConsistencyTest` 读 token，改调用点数值要注意它钉的字符串。
+
+### G-02 亮边两套语言 + 两档宽度
+- 证据：#1 浅色用**黑 6% / 0.5dp**，其余用**白 `brightEdgeAlpha` / 0.8dp**。
+- 影响：浅色主题下顶栏图标是「暗亮边」，其它玻璃是「白亮边」，同一屏读成两种材质。
+- 验：浅色下同屏截图（顶栏 + 底部胶囊）。
+- 风险：低；但顶栏是 44dp 小件、白亮边在近白底上会消失（这可能就是当初改黑的原因）⇒ 动手前先拍板。
+
+### G-03 顶栏浅色三重描边叠加
+- 证据：#1 外层 hairline 1dp（浅 黑8%）+ 暗边（浅 黑5% / 1.0dp）+ 亮边（浅 黑6% / 0.5dp）。
+- 影响：同一圈上三层半透明黑叠在一起，总 alpha 明显高于其它玻璃，**待核是否读成「画了一个框」**。
+- 验：浅色、液态玻璃开、顶栏压在亮图上的一张截图（放大看边缘）。
+- 风险：低–中（需要真机观感判定，模拟器可先看）。
+
+### G-04 阴影只有 2/8
+- 证据：#2/#3 有 6/12dp；#4/#5 chip、#8 提示胶囊无投影；#6 顶栏是贴边铺底（可豁免）。
+- 影响：悬浮层级读不出来 —— chip 与提示胶囊看着像「贴在卡片上」而非「浮在上面」。
+- 验：深色牌堆里标签条 / 归类 chip / 查看器提示胶囊各一张。
+- 风险：中（投影会吃到性能与「脏边」风险，r437 有过阴影晕成灰框的事故）。
+
+### G-05 查看器两处完全不收边
+- 证据：#7/#8 `borderColor = Transparent`、`darkEdgeWidth = 0dp`。
+- 影响：clear 语义下是有意的；但 22dp 提示胶囊在**亮图/白底内容**上没有任何边，边界靠黑 35% 暗化独自承担，**待核是否「飘」**。
+- 验：在白底截图/白纸上打开查看器，看提示胶囊轮廓。
+- 风险：低（加一条极淡边即可，但要先看现状是否真的有问题）。
+
+### G-06 圆角五档、无同心策略（HIG G5 旧账）
+- 证据：12dp（顶栏图标）/ 14dp（chip）/ 22dp（提示胶囊）/ 100dp（两枚底部胶囊）/ RectangleShape（顶栏、页码条）。
+- 影响：与设备圆角没有 concentric 关系；大件（底胶囊）与小件（chip）圆角语义不同但没有规则。
+- 验：不需要截图，先出策略表。
+- 风险：中（改圆角会连带改 padding/命中区，需真机目视）。
+
+### G-07 无滚动边缘效果（N8 / HIG G4）
+- 证据：全仓无 scroll edge 相关代码；玻璃顶栏下方内容直接「穿过」。
+- 影响：收边停在一条线，iOS 27 的「内容滚到玻璃下方时渐隐/扩散」缺失。
+- 验：滚动图库宫格到顶栏下方，录屏看过渡。
+- 风险：中（Canvas 可近似，但属新形态，设计先行）。
+
+### G-08 开关玻璃就换一套边（手写 vs 真玻璃）
+- 证据：§2 —— 手写分支没有暗边，靠 rim/色散/1dp 白边。
+- 影响：实验室关掉玻璃、或设备不支持模糊时，**同一个控件收边跳变**（这轮还没人专门看过）。
+- 验：同一页开/关液态玻璃各一张截图对照。
+- 风险：低（只是观感一致性），但改动面广（4 个兜底组件）。
+
+### G-09 底部两件玻璃的间距无共享 token
+- 证据：`FilterDock` 用 `navigationBarsPadding + 24dp`；回执胶囊用 `UndoSnackbarAnchor.BottomInset = 74dp`（`components/UndoSnackbar.kt`）。
+- 影响：两个「底部玻璃」离屏幕底的距离不同，切换页面时位置会跳。
+- 验：底部胶囊出现回执时同屏截图。
+- 风险：低–中（回执锚点被 `UndoSnackbarFeedbackTest` 钉死，改它要动护栏）。
+
+---
+
+## 5. 现成护栏（动收边前必看）
+
+| 护栏 | 钉的是什么 |
+|---|---|
+| `GlassDockConsistencyTest` | 两枚底部胶囊都从 `glassDockTokens` 取值 |
+| `GlassContrastGuardrailTest` | 浅色玻璃「白上白」三连踩的实色值（含显式 borderColor） |
+| `Ios27GlassMaterialTest` | N3/N4/N5 落地 + `MediaBrowser.kt` 不许加回 backdrop |
+| `GlassIntensityMappingTest` | 强度滑块 → blur/tint/亮暗边的映射端点 |
+| `GlassRefractionTest` | 折射/lensing 分支的开关条件 |
+| `ContentCardMaterialTest` | 内容层卡材质（不许回到玻璃语言） |
+| `UndoSnackbarFeedbackTest` | 回执胶囊落点唯一来源 |
+
+---
+
+## 6. 建议批次（每批独立可回滚）
+
+1. **批次 1 · 数值对齐（零结构）**：收 G-01 / G-02 / G-03。改 6 处调用点数值，一次浅/深同屏截图即验。产出：一份「暗边/亮边唯一口径」表。
+2. **批次 2 · 投影**：收 G-04。先给 chip 与提示胶囊补 2–4dp 弱投影，真机看是否「脏」。
+3. **批次 3 · 圆角同心**：收 G-06。先出策略表（不大改布局）。
+4. **批次 4 · 滚动边缘**：收 G-07（设计先行，成本中）。
+5. **批次 5 · 兜底一致**：收 G-08。把手写分支补上「暗边」概念或反向让真玻璃对齐手写观感。
+6. **G-05 / G-09** 视真机观感另议。
+
+---
+
+## 7. 待用户拍板（三件，建议默认值只是建议）
+
+| # | 问题 | 选项 | 影响面 |
+|---|---|---|---|
+| ① | 暗边宽度统一到哪档？ | A 1.2dp（r689 真机验证过「不读成框」）/ B 1.8dp（当前多数） | 6 处 |
+| ② | 浅色亮边用白还是黑？ | A 白 `brightEdgeAlpha`（多数，统一）/ B 黑 6%（顶栏现状，近白底上更可见） | 1 vs 6 处 |
+| ③ | chip / 提示胶囊要不要投影？ | A 不加（现状）/ B 加 2–4dp 弱投影 | 3 处 |
+
+> 三件事都定之前不要开批次 1：它们互相耦合（例如暗边统一到 1.2 后，阴影是否还需要会被重新判断）。
+
+---
+
+## 8. 真机复验清单（做完任一批次都要过一遍）
+
+- 浅色：首页（ModeToggle）、图库顶栏压亮图、任一浏览页底胶囊、牌堆标签条 + 归类 chip、查看器提示胶囊。
+- 深色：同上五处。
+- 开/关液态玻璃各一次（验 G-08 的跳变）。
+- 强度滑块 0 / 50 / 100 各截一张（验 token 联动没有把边压没）。
+- 记录：FATAL/ANR 数、滚动是否掉帧（玻璃模糊 + 新增投影叠加时的风险点）。
