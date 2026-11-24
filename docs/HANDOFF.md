@@ -184,6 +184,30 @@
 
 ---
 
+### 0.51 备用机（S10e / Android 12）实测 + **Android 12 手机侧读数为 0 的新 bug**
+
+用户把备用机交出来做测试。已配对连接（`192.168.6.73:38839`，配对要走 `adb pair`，端口每次变），
+装了 606，并把 NAS 账号整份搬过去（`run-as ... cat > shared_prefs/liangqing-nas.xml`，
+文件里就 endpoint / username / password / share_name / photos_path / quarantine_path / sync_folders / nas_enabled）。
+
+**备用机上验证通过**：
+- 首次全量扫描 `visited=319 pruned=0`，`nas=28454`；
+- 隔离区**下滑还原**：`stat ok ... size=10752274` → `merge by path: found=1 nasOnly 28454->28455`
+  → `quarantine restore by path: paths=1 merged=+1`，隔离区 43→42；
+- **杀掉 App 重进，仍是 28455 / 42**（结果已落 Room，不依赖扫描）。
+
+**⚠️ 新发现（真 bug，待修）**：备用机上 `scan done ... phone=0 mismatch=0 aligned=0` ——
+手机侧一张都没读到。权限已 `pm grant` 成功（`READ_EXTERNAL_STORAGE` granted=true、
+`ACCESS_MEDIA_LOCATION` granted=true），App 自己的相册页也能列出 `DCIM/Camera 7 张 / DCIM/Screenshots 2 张`，
+说明 MediaStore 可读，但 **NAS 同步的 phone 侧仍为空**。后果：整库 28454 张全被判成「NAS 独有」，
+规划器把清单标成**已熔断**，隔离被挡（安全行为正确，但等于这台机器上用不了隔离）。
+`MediaPermissionPolicy` 在 SDK<33 走 `READ_EXTERNAL_STORAGE`，看着没问题，
+怀疑在 `PhoneMediaSource` 的过滤条件（syncFolders 归一 / DATE_TAKEN 为空 / size 为空）上，
+**只在 Android 12 暴露**。下一步优先排查这条 —— `minSdk=31`，这类用户不少。
+
+**测试遗留**：在备用机上误触把 2 张手机照片移进了 App 回收站（重复对比页显示「回收站现存 2 张」），
+App 回收站里可还原，未真删。
+
 ### 0.50 r780/r781（2026-11-24）—— **真机实测**挖出「隔离↔隔离区」的三个真根因（出货 605/606）
 
 用户开了无线调试，终于能在真机上跑。这一轮的结论全部有 logcat/截图证据，**推翻了我前四轮的猜测**。
