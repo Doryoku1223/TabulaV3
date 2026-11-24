@@ -1950,7 +1950,8 @@ private fun PhotoGridItem(
         }
         
         // HDR 标识 + 实况小徽标（r277 方案 B：Live 文字方签退役，改右下角同心圆）
-        val badgeInfo = rememberPhotoGridBadges(
+        // r798：改用共用实现，本页那份私有副本已删（同一口径只留一处，防「改一边另一边不跟」）。
+        val badgeInfo = com.tabula.v3.ui.components.rememberImageBadges(
             image = image,
             showHdr = showHdrBadge,
             showMotion = showMotionBadge
@@ -2024,37 +2025,6 @@ private fun PhotoGridItem(
 }
 
 private class AlbumLayoutCoordinatesHolder(var value: LayoutCoordinates? = null)
-
-/**
- * 记住照片网格项的标识
- * 使用 EXIF/XMP 数据进行真正的 HDR/Motion 检测
- */
-@Composable
-private fun rememberPhotoGridBadges(
-    image: ImageFile,
-    showHdr: Boolean,
-    showMotion: Boolean
-): com.tabula.v3.ui.components.MediaBadgeInfo {
-    val features = com.tabula.v3.ui.util.rememberImageFeatures(
-        image = image,
-        enableHdr = showHdr,
-        enableMotion = showMotion
-    )
-    
-    // r277 方案 B：Live 不再进文字方签列表（改右下角同心圆小徽标），只留 HDR。
-    val badges = mutableListOf<String>()
-    if (showHdr && features?.isHdr == true) {
-        badges.add("HDR")
-    }
-    
-    // r797：`textBadges` 已改吃 ImmutableList（性能审计 §五）。
-    // 注意：这里是 `rememberImageBadges` 的**第二份实现**（同一口径写了两遍），
-    // 收口属单独一轮（features 取法不同），先只做类型对齐。
-    return com.tabula.v3.ui.components.MediaBadgeInfo(
-        textBadges = badges.toImmutableList(),
-        isLive = showMotion && features?.isMotionPhoto == true
-    )
-}
 
 /**
  * 图集选择弹窗

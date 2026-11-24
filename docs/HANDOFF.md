@@ -1,14 +1,14 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r797 快照 · 2026-11-25 03:4x）
+## 🚨 换手第一屏（r798 快照 · 2026-11-25 04:1x）
 
 ### 0. 一句话现状
 
-- **HEAD**（r797，本轮 commit 见 `git log -1`），版本 **624 / 0.61.36-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。上一出货轮 r796 = 623 / 0.61.35。
-- **出货包** = `两清-r797-集合不可变第二批-0.61.36.apk`（126,912,246 B / md5 `8f2dbd9f507f346e81b198b173e99939`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203`。
-- **GATE** = `testDebugUnitTest` **1458 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（40W，filtered by baseline 418）**。
-- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发 624**。v609/v610 已作废。
-- ⚠️ **r796 起备用机会锁屏且有锁屏凭据**（`wm dismiss-keyguard` 无效、`locksettings set-disabled` 要口令、`screencap` 直接返回 0 字节）⇒ 真机目视随时可能整轮不可用。r796 的目视是用**模拟器** 720dp 补的，见 §0.60。
+- **HEAD**（r798，本轮 commit 见 `git log -1`），版本 **625 / 0.61.37-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。上一出货轮 r797 = 624 / 0.61.36。
+- **出货包** = `两清-r798-角标收口与实况时序取证-0.61.37.apk`（126,912,246 B / md5 `17a045f01ba6050c49818cf41aeac216`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203`。
+- **GATE** = `testDebugUnitTest` **1459 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（40W + 4I，filtered by baseline 418）**。
+- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发 625**。v609/v610 已作废。
+- ⚠️ **r796 起备用机会锁屏且有锁屏凭据**（`wm dismiss-keyguard` 无效、`locksettings set-disabled` 要口令）⇒ 真机目视随时可能整轮不可用。r796 的目视是用**模拟器** 720dp 补的，见 §0.60；**r798 已第二次锁机**，判据修正见 §0.62（`screencap` 0 字节不是锁屏的充分证据，要看 `mDreamingLockscreen` + `deviceLocked`）。
 - ⚠️ **v609 / v610 两个包作废**（v609 里牌堆卡片限宽的 modifier 顺序写反、等于没生效；v610 只差缓存熔断那一修）。
 - **用户报障状态**：①②③④ 从 r773/r774 起一直**未真机确认**；r776 重做 ③④ 根因 + ⑦联动对账；r777 还 dex 债；r778 三条新报障（删底部清理行/图标归一、再来一组空回调+全局兜底、联动改磁盘重扫）；**r779 按用户新实测定性了联动的真病根（数据层最终对、缺的是「立即」），改成单文件 Depth:0 当场合并** —— 见 §0.49。请装 604 复测。
 
@@ -236,6 +236,105 @@ CircleShape、胶囊四处不许残留哨兵、chip 14dp 与顶栏 12dp 不许�
   也无效。**唯一解 = `input keyevent 26` 熄屏 + 再亮屏 + `wm dismiss-keyguard`**。
 - 连带解法：先 `settings put system screen_off_timeout 2147483647` 防反复熄屏，收尾改回 **600000**。
 - 判断页面别信单张 `screencap`（滞后一拍，本轮因此以为「没点进去」实测已进去），先用 dump 文本判。
+
+### 0.62 r798（2026-11-25 凌晨 · 04:0x）—— 备用机第二次锁屏 ⇒ 宽屏复查收官 + 角标「第二份实现」收口（出货 625）
+
+夜间巡检第 8 批。设备在 03:0x 之后又被 4 小时锁机规则锁上（r796 同款），本轮仍走「设备不可用」分支，
+代码侧把 r797 留的「角标口径收口」做掉，并给 B13 补上时序取证。
+
+#### ① 设备不可用（**修正 r796 的判据**）
+
+| 试探 | 结果 |
+|---|---|
+| `adb connect 192.168.6.73:38839` | 成功，`transport_id=1` |
+| `dumpsys power` | 起初 `mWakefulness=Dozing` |
+| `input keyevent 26` | `Awake`，但 `mDreamingLockscreen=true` 不动 |
+| `exec-out screencap -p` | **这次不是 0 字节**（4.5MB，能看清锁屏）|
+| 锁屏画面 | 时钟 / 日期 / 「如拾获，请联系…」/ 「未检测到面部。」，**没有 PIN 键盘** |
+| `locksettings get-disabled` | 仍报 `Credential can't be null or empty` ⇒ 有凭据 |
+| `dumpsys trust` | `deviceLocked=1, strongAuthRequired=0x4` |
+
+两种上滑（600ms / 250ms）与 `keyevent 82` 都试过，锁屏不动 ⇒ 停手，不再重试。
+⚠️ **判据修正**：`screencap` 返回 0 字节也可能是「屏幕已熄灭」，**不是锁屏的充分证据**；
+可靠判据是 `dumpsys window | grep mDreamingLockscreen` + `dumpsys trust` 里 `deviceLocked=1`。
+
+顺手清掉设备 `/sdcard` 根目录 **25 个历史测试残留**（`a1–c1.xml` / `g|n|u|u2|ui|ui2|ui3.xml` / `x|y|z.png`），
+本轮自己产生的 `lk*.xml` 也删了。现在根目录已无我们的 xml/png。
+
+#### ② 宽屏复查（代码侧收官：**没有新漏页**）
+
+三条口径全量扫过，结论写下来防下一轮重查：
+
+| 口径 | 命令/范围 | 结果 |
+|---|---|---|
+| 整页清单 | 磁盘上全部 `*Screen.kt` | **26 个，护栏逐个登记**（未登记即红，见 r797）|
+| 写死大宽度 | `.width(≥300.dp)` / `widthIn(min = ≥300)` 全源码 | **0 处**（唯一命中是 `LqResponsive.kt` 注释）|
+| 页面级横向内边距 | `padding(horizontal = …)` / `contentPadding` | 命中项全是**行内小卡/胶囊/弹层内容**，不是整页容器 |
+
+两个「看着像漏页、判定不改」的，理由记死：
+- **四清单页的提示条**（`CollectionPages.kt` 的熔断/缓存/重扫 notice，用 `PageInsets.CONTENT_HORIZONTAL`）：
+  同类页面主角是**铺满宽度的宫格**（靠 `photoGridColumns` 加列），提示条若单独按 640 收窄会与宫格错位 ⇒ 保持同宽。
+- `AlbumCleanupScopePage.kt` 里残留的 `24.dp`：逐个看过，都在确认弹窗/行内卡片内容，页面级容器（162 / 877 行）已有补白。
+
+**另两个 ImmutableList 候选，判定不做**（写下来防反复折腾）：
+- `FilterSheetPanel.sections`：`FilterSectionSpec` 里带 `(Int) -> Unit` lambda，列表每次重组都是新实例 ⇒
+  改成 `ImmutableList` 拿不到任何跳过，只增加噪音。
+- `AlbumDialogs.existingAlbumNames`：三个调用点都是 `albums.map { it.name }`（每次重组新建），
+  要真收益得先在三处各加 `remember(albums)`；其中一处落在 `DeckScreen` 的巨型 composable 里，
+  而本轮**没有设备可做装机复核** ⇒ 留给有设备的轮次（`FixedTagBar.albums` 同理）。
+
+#### ③ 角标「第二份实现」收口（r797 记的「收口属单独一轮」，本轮做掉）
+
+- `AlbumViewScreen.rememberPhotoGridBadges`（私有）与共享件 `MediaBadges.rememberImageBadges`
+  现在**逐字同口径**（都走 `rememberImageFeatures`、都只留 HDR 文字、`isLive` 同一表达式）——
+  r797 记的「features 取法不同」已经不成立，剩下的纯粹是重复。
+- 做法：唯一调用点（`AlbumViewScreen:1953` 图集宫格瓦片）改调共享件，**删掉私有副本**（−32 行）。
+  零观感变化（同一份逻辑换个函数名），构造出来的 `MediaBadgeInfo` 内容逐字相同。
+- 护栏（`MediaBadgeUnificationTest`）：
+  1. AlbumViewScreen 加进「必须调用共享件」清单（同时禁 `rememberPhotoGridBadges` 这个名字复活；
+  2. **新增大盘扫描**：全 `src/main` 里 `badges.add("HDR")` 只许出现在 `MediaBadges.kt` 一处 ——
+     r751 只钉了「谁在调用」，没钉「谁在生产」，所以这份副本漂了整整一轮才被发现。
+
+#### ④ B13 实况「1–2 秒中断」：本轮只做**取证加强**（未复现、未改行为）
+
+`MotionPhotoPlayer` 加了纯日志时序打点：每次绑定发一个自增 `gen`，记录
+`bind / dataSource invalid / prepared(duration, playWhen) / start() / pause() / seekTo(0) / ERROR what,extra / dispose`，
+全部带 `t=SystemClock.elapsedRealtime()`。下一轮真机复现时：
+
+```
+adb logcat -c && adb logcat -s MotionPhotoPlayer     # 进查看器点按 LIVE
+```
+
+能直接区分三种「2 秒就断」：
+1. `prepared duration=0` ⇒ 时长拿不到，收尾退回 2500ms 保底（片段比 2.2s 长就会被掐）；
+2. 同一秒内 `gen` 自增 ⇒ 数据源/渲染面被重建（`LaunchedEffect(surface, imageUri, motionInfo)` 重入 = `reset()`）；
+3. 直接出 `ERROR what=-38/-19` ⇒ 片内 seek 越界。
+静态已排除的一条：`motionInfo` 是 `data class MotionPhotoInfo`（有 equals）⇒ 重组不会让 effect 重入。
+
+#### ⑤ 出货与门禁
+
+- GATE：`testDebugUnitTest` **1459 通过 / 0 失败 / 8 skipped**（+1 = 新增的大盘扫描护栏）；
+  `detekt` 0；`lintDebug` **0 Error（40 Warning + 4 Info，baseline 418 未动）**；`assembleDebug` 绿。
+- 出货：`两清-r798-角标收口与实况时序取证-0.61.37.apk`，126,912,246 B，
+  md5 `17a045f01ba6050c49818cf41aeac216`，dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203`
+  （`AlbumViewScreenKt` 164，比上轮 −1，删掉那 32 行私有副本省的）。
+- 版本 **625 / 0.61.37-liangqing**。
+
+#### ⑥ 仍然「做不了（要人）」
+
+| 事项 | 缺什么条件 |
+|---|---|
+| ① 宽屏 720dp 目视（四清单宫格 / 时间页 / 统计 / 设置）| 备用机锁着；r795–r796 已用真机+模拟器拍过，**没有新缺口要拍** |
+| ② 双主题 720dp（统计/设置/牌堆顶栏）| 同上，r796 模拟器双主题已拍 |
+| ③ 回收站 2 张误删照片 | **已关闭**（r791 还原完，r795 复核「0 项」）|
+| ④ HDR 方签 | 备用机相册无 HDR 原图（需一张 Camera HDR 原图）|
+| ⑤ 备用机已熔断 | `NasClient` 无 PUT ⇒ 无「手机照片备份到 NAS」功能，需用户手动备份；**阈值不动** |
+| ⑥ U2 点瓦片卡顿 | 主手机不在线（`adb devices` 空、mdns 无）⇒ gfxinfo 没法采样 |
+| ⑥ B13 实况 | 备用机锁着；本轮只能补日志，复现要真机点按 |
+
+**下一轮**：备用机若解不开 ⇒ 继续纯代码（`AlbumDialogs.existingAlbumNames` 那三个 `remember` 可做，但要挑没设备的
+安全面：先改 `AlbumViewScreen` / `DeckGalleryGrid` 两处，`DeckScreen` 那处留到有设备）；若在线 ⇒ 优先
+① `logcat -s MotionPhotoPlayer` 抓 B13 时序 ② 720dp 四清单宫格目视补最后一块 ③ 主手机上线则跑 `tools/lq_u2.py`。
 
 ### 0.61 r797（2026-11-25 凌晨 · 03:4x）—— 集合不可变**第二批**（5 个叶子/页面级签名）+ 挖出重复实现（出货 624）
 

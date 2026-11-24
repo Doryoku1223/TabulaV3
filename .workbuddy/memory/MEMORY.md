@@ -15,6 +15,7 @@
 - `widthIn(max).fillMaxWidth()` 顺序不能反（反了 fillMaxWidth 把宽度钉成父约束，v609 白做）；`Modifier.lqContentWidth()` 必须是**顶层扩展**。
 - 网格靠列数令牌铺满、不算漏页：`albumGridColumns()` EXPANDED 3 列；`photoGridColumns(user)` 宽屏只 +1 列、上限 8（相册内/回收站/搜索/四清单/隔离区同一口径）。
 - 整页归类护栏 `LqResponsiveTest.every screen file is classified`：磁盘上每个 `*Screen.kt` 必须登记进 GUTTER/列数令牌/牌堆/居中页之一，新增未登记即红。
+- 复查口径（r798，已完成、别重查）：网格页的 notice 条**与铺满的宫格同宽**，别单独按 640 收窄（会与宫格错位）；全源码没有 ≥300dp 写死宽度。
 - 备用机 S10e 密度被覆盖成 540（物理 480）⇒ 1080/3.375=**320dp**，`<400` 覆盖 320/360/375/393。测完 `wm density 540`（`reset` 掉 480）。
 
 ## dex
@@ -122,4 +123,4 @@
 - detekt：无 modifier 的 @Composable 要 `@Suppress("ModifierMissing","ComposeModifierMissing")`；多顶层声明时文件名须与其中之一同名。
 - 回执胶囊 3 秒（r781 起撤销窗口 6s），测「点撤销」写同一条命令。
 - 常驻工具：`tools/lq_probe.py`/`lq_env.py`/`lq_ship.py`/`lq_u2.py`（U2 卡顿）/`gate.sh`。
-- 备用机锁屏有凭据 ⇒ `wm dismiss-keyguard` 无效、`locksettings set-disabled` 需口令；此时 screencap 也可能直接返回 0 字节。判「设备不可用」转代码/文档，别反复重试。
+- 备用机锁屏有凭据（r796/r798 两次）⇒ `wm dismiss-keyguard` 无效、`locksettings set-disabled` 需口令、锁屏上**没有 PIN 键盘**（只有「未检测到面部」）。**判据**=`dumpsys window|grep mDreamingLockscreen` 恒 true + `dumpsys trust` 里 `deviceLocked=1`；**`screencap` 0 字节不算证据**（熄屏也是 0 字节）。判「设备不可用」转代码/文档，别反复重试。

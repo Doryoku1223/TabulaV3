@@ -37,6 +37,25 @@ object LivePlaybackTiming {
         maxOf(2500L, durationMs.coerceAtLeast(0).toLong() + 300L)
 }
 
+/**
+ * r798（B13 取证）：播放器时序打点。**纯日志，不改行为**。
+ *
+ * 为什么加：B13「实况播放 1–2 秒中断」有两种可能，事后无法区分 ——
+ * ①收尾计时起算点不对（r354 已改成 onPrepared 起算）；
+ * ②播放途中数据源/渲染面被重建（`LaunchedEffect(surface, …)` 重入 = `reset()`）。
+ * 这次给每次绑定发一个自增 `gen`，下一轮真机复现时
+ * `adb logcat -s MotionPhotoPlayer` 就能看出：同一帧内 gen 是否自增（= 被重建）、
+ * error 出现在第几毫秒、`start()` 与 `pause()` 的间隔是否等于收尾延时。
+ */
+private const val MOTION_TAG = "MotionPhotoPlayer"
+
+private fun logTiming(gen: Int, msg: String) {
+    android.util.Log.i(
+        MOTION_TAG,
+        "gen=$gen t=${android.os.SystemClock.elapsedRealtime()} $msg"
+    )
+}
+
 @Composable
 fun MotionPhotoPlayer(
     imageUri: Uri,
@@ -57,10 +76,18 @@ fun MotionPhotoPlayer(
     val mediaPlayer = remember { MediaPlayer() }
     var dataSource by remember { mutableStateOf<MotionPhotoDataSource?>(null) }
     var isPrepared by remember { mutableStateOf(false) }
+    // r798：仅用于时序日志的代际号（普通数组，不参与重组）。
+    val genHolder = remember { intArrayOf(0) }
 
     LaunchedEffect(surface, imageUri, motionInfo) {
         val targetSurface = surface ?: return@LaunchedEffect
 
+        val gen = ++genHolder[0]
+        logTiming(
+            gen,
+            "bind surface=${System.identityHashCode(targetSurface)} " +
+                "start=${motionInfo.videoStart} len=${motionInfo.videoLength}"
+        )
         mediaPlayer.reset()
         isPrepared = false
         dataSource?.close()
@@ -76,6 +103,7 @@ fun MotionPhotoPlayer(
         }
         if (!source.isValid) {
             source.close()
+            logTiming(gen, "dataSource invalid → abort（不会 prepare）")
             return@LaunchedEffect
         }
         dataSource = source
@@ -87,6 +115,9 @@ fun MotionPhotoPlayer(
         mediaPlayer.setOnPreparedListener { player ->
             isPrepared = true
             val durationMs = runCatching { player.duration }.getOrDefault(0)
+            // r798：duration=0 意味着「容器时长拿不到」⇒ 收尾会退回 2500ms 保底，
+            // 若片段本身更长，用户看到的就是「2 秒被掐断」。这条日志直接区分这两种情况。
+            logTiming(gen, "prepared duration=$durationMs playWhen=$playWhen")
             onPreparedState.value?.invoke(durationMs)
             if (playWhen) {
                 player.start()
@@ -94,7 +125,7 @@ fun MotionPhotoPlayer(
         }
         mediaPlayer.setOnErrorListener { _, what, extra ->
             // r354（B13）：原来静默吞错，spec 352 提到的 -38/-19 一直无法定位。
-            android.util.Log.w("MotionPhotoPlayer", "MediaPlayer error what=$what extra=$extra")
+            logTiming(gen, "ERROR what=$what extra=$extra")
             onPlaybackErrorState.value?.invoke(what, extra)
             true
         }
@@ -105,12 +136,15 @@ fun MotionPhotoPlayer(
         if (!isPrepared) return@LaunchedEffect
         if (playWhen) {
             if (!mediaPlayer.isPlaying) {
+                logTiming(genHolder[0], "start()")
                 mediaPlayer.start()
             }
         } else {
             if (mediaPlayer.isPlaying) {
+                logTiming(genHolder[0], "pause()")
                 mediaPlayer.pause()
             }
+            logTiming(genHolder[0], "seekTo(0)")
             mediaPlayer.seekTo(0)
         }
     }
@@ -123,6 +157,7 @@ fun MotionPhotoPlayer(
 
     DisposableEffect(Unit) {
         onDispose {
+            logTiming(genHolder[0], "dispose")
             mediaPlayer.reset()
             isPrepared = false
             mediaPlayer.release()
