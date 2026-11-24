@@ -1808,6 +1808,12 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
      */
     suspend fun restoreQuarantinedEntries(items: List<com.liangqing.photos.nas.QuarantinedItem>) {
         if (items.isEmpty()) return
+        // r773（用户报障「隔离区还原后 NAS 独有出现、刷新就没了」）：还原把文件搬回各 originPath，
+        // 以前一条快照都没失效 ⇒ 下次扫描按旧目录 mtime 跳过、还原的条目又被刷掉。必须失效原目录。
+        scanSnapshots.invalidatePaths(
+            cacheScopeKey(),
+            items.map { it.originalPath.value }.filter { it.isNotBlank() }.toSet()
+        )
         val restored = items.mapNotNull { item ->
             // r765：先看留底里有没有同一个原路径的条目 —— 那是**原来的清单项**，路径、字节数都是真的，
             // 比用「文件名@字节数」重拼一条更准（也解决字节数拿不到就整条丢的毛病）。
@@ -1858,7 +1864,13 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                     )
                     when (outcome) {
                         is com.liangqing.photos.nas.NasOutcome.Success -> {
-                            scanSnapshots.invalidatePaths(cacheScopeKey(), setOf(move.quarantinePath))
+                            // r773（用户报障「撤销后列表出现、刷新就没了」）：撤销把文件搬回 originPath，
+                            // 以前只失效 quarantinePath 的目录快照 —— 原目录 mtime 仍「未变」，下次扫描
+                            // 按旧快照（文件已不在）跳过该目录 ⇒ 刷新后条目又消失。两个方向都必须失效。
+                            scanSnapshots.invalidatePaths(
+                                cacheScopeKey(),
+                                setOf(move.quarantinePath, move.originPath)
+                            )
                             quarantineCount = (quarantineCount - 1).coerceAtLeast(0)
                             preferences.quarantineCount = quarantineCount
                             runCatching {
@@ -1948,6 +1960,13 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                 when (val outcome = repository.restore(quarantined)) {
                     com.liangqing.photos.nas.NasOutcome.Success -> {
                         QuarantineListCache.invalidate()
+                        // r773（用户报障「隔离区下滑还原后 NAS 独有出现、刷新就没了」）：放回把文件
+                        // 搬回 restorePath（原路径）—— 以前一条快照都没失效，下次扫描按旧 mtime 跳过
+                        // 原目录、条目又被刷掉。原目录 + 隔离目录都要失效。
+                        scanSnapshots.invalidatePaths(
+                            cacheScopeKey(),
+                            setOf(item.primaryNasPath ?: "", restorePath)
+                        )
                         quarantineCount = (quarantineCount - 1).coerceAtLeast(0)
                         preferences.quarantineCount = quarantineCount
                         DeckDisposeOutcome(ok = true, message = "已放回原位。")
