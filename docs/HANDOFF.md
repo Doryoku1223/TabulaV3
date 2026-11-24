@@ -1,12 +1,12 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r793 快照 · 2026-11-24 夜）
+## 🚨 换手第一屏（r794 快照 · 2026-11-25 00:3x）
 
 ### 0. 一句话现状
 
 - **HEAD**（r793，本轮 commit 见 `git log -1`），版本 **620 / 0.61.32-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。上一出货轮 r792 = 619 / 0.61.31。
-- **出货包** = `两清-r793-圆角令牌与宽屏漏页-0.61.32.apk`（129,776,780 B / md5 `89057d3df2dcfe6025a93cbd979bcae6`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203`。
-- **GATE** = `testDebugUnitTest` **1454 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error**。
+- **出货包** = ① `两清-r794-集合不可变试点-0.61.33.apk`（126,912,246 B / md5 `7074536d50ab1fef2342b3a7c9267c40`）② `两清-r793-圆角令牌与最后按钮-0.61.32.apk`（129,776,780 B / md5 `89057d3df2dcfe6025a93cbd979bcae6`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203`。
+- **GATE** = `testDebugUnitTest` **1454 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（40W，含 1 条 baseline 陈旧提示）**。
 - ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发上面那个 620**。v609/v610 已作废。
 - ⚠️ **v609 / v610 两个包作废**（v609 里牌堆卡片限宽的 modifier 顺序写反、等于没生效；v610 只差缓存熔断那一修）。
 - **用户报障状态**：①②③④ 从 r773/r774 起一直**未真机确认**；r776 重做 ③④ 根因 + ⑦联动对账；r777 还 dex 债；r778 三条新报障（删底部清理行/图标归一、再来一组空回调+全局兜底、联动改磁盘重扫）；**r779 按用户新实测定性了联动的真病根（数据层最终对、缺的是「立即」），改成单文件 Depth:0 当场合并** —— 见 §0.49。请装 604 复测。
@@ -235,6 +235,64 @@ CircleShape、胶囊四处不许残留哨兵、chip 14dp 与顶栏 12dp 不许�
   也无效。**唯一解 = `input keyevent 26` 熄屏 + 再亮屏 + `wm dismiss-keyguard`**。
 - 连带解法：先 `settings put system screen_off_timeout 2147483647` 防反复熄屏，收尾改回 **600000**。
 - 判断页面别信单张 `screencap`（滞后一拍，本轮因此以为「没点进去」实测已进去），先用 dump 文本判。
+
+### 0.58 r794（2026-11-24 夜 · 00:2x）—— 性能审计 §五 **试点**：集合不可变（2 个叶子签名）
+
+用户拍板「2 文件试点」，先摸清真实成本再决定要不要铺开。
+
+**关键发现（比代码本身值钱）**：这 24（基线里实为 92）条 `ComposeUnstableCollections` **不是"改一个签名"**。
+`MediaBadges.MediaBadgeRow(badges: List<String>)` 的实参来自 `ImageCard(badges: List<String> = emptyList())`
+与 `RecycleBinScreen` 的瓦片参数，再往上是十几个宫格调用点 —— **类型会一路上传**，改一层就要连带 3~6 个文件。
+
+**绕开级联的做法（本轮采用）**：只在**叶子签名**吃 `ImmutableList`，调用点用 `.toImmutableList()` 转换：
+```kotlin
+fun MediaBadgeRow(badges: ImmutableList<String>, …)          // 叶子
+MediaBadgeRow(badges = badges.toImmutableList(), …)          // 调用点转换，不动上层参数
+fun MonthTimelineRail(scrubLines: ImmutableList<String>, …)  // 叶子里嵌了 rememberUpdatedState
+```
+这样 `ImageCard` / `RecycleBinScreen` / `CollectionLocalState` / `AlbumLocalState` 的类型**一个都不用改**。
+
+**落地**：`gradle/libs.versions.toml` + `app/build.gradle.kts` 引 `kotlinx-collections-immutable 0.4.0`；
+改 `MediaBadges.MediaBadgeRow`、`MonthTimelineRail` 两个签名 + 四个调用点（ImageCard / RecycleBinScreen /
+CollectionScreen / AlbumViewScreen）。
+
+**验证**：`lintDebug` 的「filtered by baseline」从 **424 → 422**（正好少这两条，说明真的不再触发）；
+`testDebugUnitTest` 全绿；零观感变化（集合类型在运行期仍是 List）。
+**基线**：没有重生成 `lint-baseline.xml` —— 重生成会把 92 条同一规则一次性换成 110 条的整档重排，
+diff 反而更难审；保留原档，lint 只多一条 `LintBaselineFixed` 信息（提示「有 7 条已不在项目里」），
+**不影响门禁**。下一轮要铺开时再一次性重生成。
+
+**下一步的正确顺序（给专项轮）**：先做**叶子组件**（参数不向上传的那层），再逐层往上；
+`CardStack` / `DeckScreen` 那两个留到最后，且每次动都要装机实测（r449 VerifyError）。
+
+### 0.57 r793（2026-11-24 夜 · 23:5x）—— 玻璃圆角令牌 `GlassShape` + 收掉最后一个绕过 LqButton 的按钮
+
+用户三个「按推荐」全选。两块一起出货（620 / 0.61.32）。
+
+**① G-06 圆角同心策略落地**（`docs/GLASS-EDGE-CHECKLIST.md`）
+新增 `components/GlassShape.kt`：`Pill`（= `CircleShape`，半径由 min 边钳死）/ `IconButton`（12dp 圆角方）/
+`FullBleed`（Rectangle）/ `concentric(outer, inset)`。替换：
+| 位置 | 原来 | 现在 | 像素 |
+|---|---|---|---|
+| `ModeToggle` / `FilterDockSheet` 底部胶囊 + thumb | `RoundedCornerShape(100)` 哨兵（8+4 处） | `GlassShape.Pill` | 不变（真机截图核对：外胶囊与内滑块都是完整胶囊）|
+| 查看器提示胶囊 `SwipeableViewerOverlay`×2、`MediaInfoSheet`×1 | `RoundedCornerShape(22.dp)` | `GlassShape.Pill` | 不变 |
+| 顶栏图标底块 `TopBar`（6 处） | `RoundedCornerShape(12.dp)` | `GlassShape.IconButton` | 不变 |
+| 标签 chip | `CircleShape` | **不动** | — |
+
+⚠️ **策略表里 #4 写的「chip 14dp」是旧值** —— 代码里 `AlbumChips` 早已是 `CircleShape`（胶囊）。
+用户拍板「保留当前观感」⇒ 保持不动，别为了凑 14dp 把它改成圆角矩形。护栏 `GlassShapeTokenTest` 钉住这条。
+
+**② 全 App 最后一个绕过 `LqButton` 的按钮**
+`NasSyncScreen.SecondaryActionButton` 原直接调 `OutlinedButton`（同页 `PrimaryActionButton` r650、
+`ScanButton` r679 早已迁走）。给 `LqButton` 加 `borderColorOverride`（NAS 页浅色要实色灰边、深色 30% 白），
+迁移后观感逐像素不变，`ButtonUnificationTest` 的白名单 `OutlinedButton` **1 → 0**。
+⚠️ **本条的 NAS 页真机目视没做成**：备用机被三星「意外触摸保护」（`UnintendedLcdOn` 窗口）反复遮挡 —
+多半是手机面朝下/近距传感器被挡，弹层每次唤醒都出现，截不到该页。**需要人翻过来看一眼**。
+
+**③ 一条必须记住的工程教训：python 写文件会把 `\n` 变成 CRLF**
+本会话用 `open(p,'w')` 批量改写源码，Windows 下文本模式把换行写成 `\r\n` ⇒
+`VideoControlsPlacementTest`（断言里含多行字符串）当场失败，另有一个我自己的护栏误伤。
+**规矩：改源码一律 `open(p, 'w', encoding='utf-8', newline='')` 或 `'wb'`**；已被污染的 7 个文件已归一成 LF。
 
 ### 0.56 r791/r792（2026-11-24 夜）—— 夜间自动巡检：**修掉浅色下系统栏图标不可见** + 宽屏补收尾
 
