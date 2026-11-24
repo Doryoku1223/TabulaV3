@@ -105,6 +105,35 @@ object LqResponsive {
     @Composable
     fun contentMaxWidth(): Dp? =
         if (widthClass() == LqWidthClass.EXPANDED) WIDE_CONTENT_MAX_DP.dp else null
+
+    /**
+     * 牌堆卡片最大宽（r784）。
+     *
+     * 720dp 上 `fillMaxSize` 会把一张竖图卡片拉到 720dp 宽 —— 真机看就是"一张巨大的图"，
+     * 上下还留空。宽屏收到 520dp（≈ 一张 3:4 照片的舒适尺寸）并居中，与 `contentMaxWidth`
+     * 分开，因为照片需要的宽度比正文小。
+     */
+    @Composable
+    fun deckCardMaxWidth(): Dp? =
+        if (widthClass() == LqWidthClass.EXPANDED) 520.dp else null
+
+    /**
+     * 图库首页（图集瓦片）列数（r784）。
+     *
+     * 原来写死 `Fixed(2)`：720dp 上每块瓦片 360dp 宽 —— 一块"图集封面"比手机整屏还大。
+     * 宽屏加到 3 列（240dp/块），保持与 411dp×2 列（≈190dp/块）接近的观感。
+     */
+    @Composable
+    fun albumGridColumns(): Int =
+        if (widthClass() == LqWidthClass.EXPANDED) 3 else 2
+
+    /**
+     * 照片网格列数（r784）：尊重用户自己的列数偏好，宽屏**每档 +1 列**（上限 8）。
+     * 只加不翻倍 —— 用户选 4 列是因为嫌瓦片大，宽屏直接翻到 8 列会打乱他的习惯。
+     */
+    @Composable
+    fun photoGridColumns(userColumns: Int): Int =
+        if (widthClass() == LqWidthClass.EXPANDED) (userColumns + 1).coerceAtMost(8) else userColumns
 }
 
 /**

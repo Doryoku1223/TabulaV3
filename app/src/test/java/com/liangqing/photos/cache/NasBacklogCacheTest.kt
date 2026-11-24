@@ -3,6 +3,7 @@ package com.liangqing.photos.cache
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.liangqing.photos.sync.BacklogBlock
 import com.liangqing.photos.sync.BacklogReport
 import com.liangqing.photos.sync.Identity
 import com.liangqing.photos.sync.MediaType
@@ -156,5 +157,28 @@ class NasBacklogCacheTest {
             cache.save("scope", sampleReport().copy(sizeMismatch = sampleReport().sizeMismatch.map { it.copy(isVideo = true) }))
 
             assertTrue(cache.load("scope")!!.sizeMismatch.single().isVideo)
+    }
+
+    /**
+     * r784（真机实测）：冷启动读缓存时 NAS 独有只显示「28455 项」、**没有**「已熔断」，
+     * 隔离闸门被放开。根因是 `complete` 这个 Boolean 装不下"哪种熔断"：
+     * 原来只把 SCAN_INCOMPLETE 记成不完整，`MATCH_RATE_TOO_LOW` 被当成完整存下去，
+     * 回读就变成 block=null。现在任何熔断都记不完整 —— 回读至少还原成 SCAN_INCOMPLETE，
+     * 闸门保持关闭（宁可原因文字保守，也不许放开）。
+     */
+    @Test
+    fun anyBlockSurvivesAsBlockedAfterReload() = runBlocking {
+        cache.save("scope", sampleReport().copy(block = BacklogBlock.MATCH_RATE_TOO_LOW))
+
+        val loaded = cache.load("scope")
+
+        assertTrue("熔断不许在缓存回读时丢掉", loaded!!.block != null)
+    }
+
+    @Test
+    fun noBlockStaysUnblockedAfterReload() = runBlocking {
+        cache.save("scope", sampleReport())
+
+        assertNull(cache.load("scope")!!.block)
     }
 }

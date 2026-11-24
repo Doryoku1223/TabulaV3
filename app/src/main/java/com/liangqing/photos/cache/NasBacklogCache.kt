@@ -223,7 +223,12 @@ class NasBacklogCacheRepository(
                     nasTotal = report.nasTotal,
                     phoneTotal = report.phoneTotal,
                     alignedCount = report.alignedCount,
-                    complete = report.block != com.liangqing.photos.sync.BacklogBlock.SCAN_INCOMPLETE
+                    // r784（真机实测：冷启动读缓存时 NAS 独有只显示「28455 项」、没有「已熔断」，
+                    // 隔离闸门被放开）——`complete` 是 Boolean，装不下"哪种熔断"，原来只把
+                    // SCAN_INCOMPLETE 记成不完整，MATCH_RATE_TOO_LOW 被当成完整存下去，回读就变
+                    // block=null。这里改成**任何熔断都记不完整**：回读时至少还原成 SCAN_INCOMPLETE，
+                    // 闸门保持关闭（原因文字略有差别，但宁可说保守的话，也不许放开闸门）。
+                    complete = report.block == null
                 )
             )
         }

@@ -60,6 +60,14 @@ class LqResponsiveTest {
         assertTrue("确认框宽度要响应式（原来写死 320dp，在 320dp 屏上顶满整屏）",
             dialog.contains(".width(LqResponsive.dialogWidth())"))
 
+        // r784：宽屏上卡片/瓦片不许再铺满（720dp 时一张竖图卡片会被拉到 720dp 宽）。
+        val deck = read("com/tabula/v3/ui/screens/DeckScreen.kt")
+        assertTrue("牌堆卡片在宽屏要限宽", deck.contains("LqResponsive.deckCardMaxWidth()"))
+        val albums = read("com/tabula/v3/ui/components/DraggableAlbumsGrid.kt")
+        assertTrue("图集网格列数要走令牌", albums.contains("LqResponsive.albumGridColumns()"))
+        val albumView = read("com/tabula/v3/ui/screens/AlbumViewScreen.kt")
+        assertTrue("相册内网格列数要按宽屏 +1", albumView.contains("LqResponsive.photoGridColumns(local.gridColumns)"))
+
         val deckBar = read("com/tabula/v3/ui/components/TopBar.kt")
         assertTrue("牌堆顶栏也必须用同一套断点，不许再自写 screenWidthDp 判断",
             deckBar.contains("LqResponsive.isCompact()") && !deckBar.contains("screenWidthDp < 400"))

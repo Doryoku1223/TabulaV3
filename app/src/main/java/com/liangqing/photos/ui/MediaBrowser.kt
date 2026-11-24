@@ -282,7 +282,7 @@ fun MediaBrowser(
     when (mode) {
         MediaViewMode.GRID -> {
             LazyVerticalGrid(
-                columns = GridCells.Fixed(columns),
+                columns = GridCells.Fixed(com.tabula.v3.ui.components.LqResponsive.photoGridColumns(columns)),
                 // 与图集/系统相册页同一套几何：4dp 外边距、2dp 格间距、4dp 圆角。
                 // 这几处原来各写各的（12dp 外边距 + 8dp 间距 + 10dp 圆角），
                 // 从「图库」点进来会明显感觉换了一个 App。

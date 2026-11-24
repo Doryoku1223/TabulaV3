@@ -1450,7 +1450,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         val root = activeRoot ?: run { reject(NasIsolationFeedback.NO_ROOT); return }
         if (!proposal.backlog.canCleanUp) {
             reject(
-                NasIsolationFeedback.blockedByScan(proposal.backlog.block)
+                NasIsolationFeedback.blockedByScan(proposal.backlog.block, proposal.backlog)
                     ?: NasIsolationFeedback.EMPTY_BACKLOG
             )
             return

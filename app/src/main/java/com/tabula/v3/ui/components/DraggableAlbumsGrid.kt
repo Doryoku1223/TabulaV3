@@ -114,7 +114,8 @@ fun DraggableAlbumsGrid(
     }
     
     LazyVerticalGrid(
-        columns = GridCells.Fixed(2),
+        // r784：宽屏 3 列（720dp 上 2 列会让每块瓦片 360dp）
+        columns = GridCells.Fixed(LqResponsive.albumGridColumns()),
         contentPadding = PaddingValues(16.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp),

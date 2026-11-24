@@ -44,13 +44,28 @@ object NasIsolationFeedback {
      * NAS 独有页在熔断时仍然给清单（除扫描残缺），但隔离一律被 `canCleanUp` 拦下 ——
      * 以前页面上一个字都不提，用户只会以为按钮坏了。null = 没熔断。
      */
-    fun blockedByScan(block: BacklogBlock?): String? = when (block) {
+    fun blockedByScan(
+        block: BacklogBlock?,
+        /** r784：带上清单原始数据，匹配率过低时才能说清「为什么」并给出能做的事。 */
+        report: com.liangqing.photos.sync.BacklogReport? = null
+    ): String? = when (block) {
         BacklogBlock.SCAN_INCOMPLETE ->
             "本轮扫描不完整（已熔断）：隔离先暂停，重新扫描一次后可用。"
         BacklogBlock.PHONE_SIDE_EMPTY ->
             "手机侧一项都没读到（已熔断）：隔离先暂停，确认相册权限后重新扫描。"
-        BacklogBlock.MATCH_RATE_TOO_LOW ->
-            "手机与 NAS 的匹配率过低（已熔断）：隔离先暂停，重新扫描一次后可用。"
+        // r784（真机实测：备用机 1080/3.375=320dp 那台，手机 11 张一张都没备份到 NAS，
+        // 匹配率 0%）——原文案说「重新扫描一次后可用」是**错的**：这种情况扫一百次也不会好。
+        // 现在按实情分两句：有数据就说数字 + 指出下一步；没数据退回旧说法。
+        BacklogBlock.MATCH_RATE_TOO_LOW -> {
+            val percent = report?.let { (it.phoneMatchRate * 100).toInt() }
+            if (report != null && report.phoneTotal > 0 && percent != null) {
+                "手机上有 ${report.phoneTotal} 张，只有 ${report.alignedCount} 张在 NAS 上对得上（$percent%）。" +
+                    "为避免误删，隔离先暂停：这些照片多半还没备份到 NAS —— 先跑一次备份再扫描，" +
+                    "或确认手机相册权限是否只读到一部分。"
+            } else {
+                "手机与 NAS 的匹配率过低（已熔断）：隔离先暂停，重新扫描一次后可用。"
+            }
+        }
         null -> null
     }
 

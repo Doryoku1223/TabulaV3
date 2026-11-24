@@ -1,13 +1,14 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r783 快照 · 2026-11-24）
+## 🚨 换手第一屏（r785 快照 · 2026-11-24）
 
 ### 0. 一句话现状
 
-- **HEAD**（r783，本轮 commit 见 `git log -1`），版本 **608 / 0.61.20-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。上一出货轮 r782 = 607 / 0.61.19。
-- **出货包** = `两清-r783-全App响应式三档-0.61.20.apk`（126,650,102 B / md5 `285a2478b5e3a31e4654b2b8e366099a`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203` / `CollectionScreenKt=187` / `AlbumViewScreenKt=164` / `DeckScreenKt=159`。
-- **GATE** = `testDebugUnitTest` **1439 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（39W）**。
-- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发上面那个 608**，旧包别发。
+- **HEAD**（r785，本轮 commit 见 `git log -1`），版本 **611 / 0.61.23-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。上一出货轮 r783 = 608 / 0.61.20。
+- **出货包** = `两清-r785-熔断缓存与宽屏-0.61.23.apk`（126,650,102 B / md5 `7108409b2dc0d59ecae972aed320701c`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203` / `CollectionScreenKt=187` / `AlbumViewScreenKt=164` / `DeckScreenKt=159`。
+- **GATE** = `testDebugUnitTest` **1444 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（39W）**。
+- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发上面那个 611**，旧包别发。
+- ⚠️ **v609 / v610 两个包作废**（v609 里牌堆卡片限宽的 modifier 顺序写反、等于没生效；v610 只差缓存熔断那一修）。
 - **用户报障状态**：①②③④ 从 r773/r774 起一直**未真机确认**；r776 重做 ③④ 根因 + ⑦联动对账；r777 还 dex 债；r778 三条新报障（删底部清理行/图标归一、再来一组空回调+全局兜底、联动改磁盘重扫）；**r779 按用户新实测定性了联动的真病根（数据层最终对、缺的是「立即」），改成单文件 Depth:0 当场合并** —— 见 §0.49。请装 604 复测。
 
 ### 1. 接手第一件事：请用户装 601，回归这些点
@@ -183,6 +184,43 @@
 不是「同一实现抄两遍」。合并属重构高风险区，**建议不做**。
 
 ---
+
+### 0.53 r784/r785（2026-11-24）—— 宽屏限宽、熔断文案、**缓存丢熔断**的安全洞
+
+接着 r783 的三档令牌，把「宽屏」和「熔断」两件事收掉。
+
+**① 宽屏限宽（r784）**
+- 牌堆卡片：新增 `LqResponsive.deckCardMaxWidth()`（仅 EXPANDED = 520dp）。
+  ⚠️ **modifier 顺序**：必须 `widthIn(max).fillMaxWidth()`。反过来 `fillMaxWidth().widthIn(max)`
+  会把宽度钉成父约束（720dp），`widthIn` 收不动 —— v609 就是这么白做的，真机截图卡片仍铺满。
+- 图集网格：`Fixed(2)` → `LqResponsive.albumGridColumns()`（EXPANDED 3 列；720dp 上 2 列会让一块
+  图集封面 360dp 宽）。照片网格 `photoGridColumns(user)`：宽屏**只 +1 列**（尊重用户列数偏好）。
+- 真机验证（720dp，density 240）：牌堆卡片居中、两侧对称留白；图库 3 列。
+
+**② 熔断文案（r784）**
+`NasIsolationFeedback.blockedByScan(block, report = null)` 新增可选 `report`：
+`MATCH_RATE_TOO_LOW` 现在按实情给数字与下一步 ——
+「手机上有 N 张，只有 M 张在 NAS 上对得上（X%）。为避免误删，隔离先暂停：这些照片多半还没备份到
+NAS —— 先跑一次备份再扫描，或确认手机相册权限是否只读到一部分。」
+原来那句「重新扫描一次后可用」是**错的**：匹配率 0% 时扫一百次也不会好，用户只会一直重扫。
+
+**③ 缓存丢熔断（r785，安全洞）**
+真机实测：冷启动读缓存后 NAS 独有只显示「28455 项」，**没有「已熔断」** —— 闸门被放开。
+根因：`NasBacklogCache` 的 `complete` 是 Boolean，装不下"哪种熔断"，原来只把 `SCAN_INCOMPLETE`
+记成不完整，`MATCH_RATE_TOO_LOW` 被当完整存下去，回读就变 `block = null`。
+修：`complete = report.block == null` —— **任何熔断都记不完整**，回读至少还原成 `SCAN_INCOMPLETE`，
+闸门保持关闭（原因文字保守一点，也比放开闸门好）。真机复验：冷启动仍显示「28455 项 · 已熔断」✅
+
+**改动文件**：`LqResponsive.kt`（`deckCardMaxWidth` / `albumGridColumns` / `photoGridColumns`）、
+`DeckScreen.kt`、`DraggableAlbumsGrid.kt`、`AlbumViewScreen.kt`、`MediaBrowser.kt`、
+`NasIsolationFeedback.kt` + 两个调用点、`NasBacklogCache.kt`、`app/build.gradle.kts`。
+
+**护栏**：`NasIsolationFeedbackMatchRateTest`（有数字 / 无数据回退 / 其它熔断文案不变）、
+`LqResponsiveTest` 增加宽屏三处接线断言、`NasBacklogCacheTest` 增加「任何熔断回读后仍非 null」
++「未熔断回读仍是 null」。
+
+**待办（§8）**：牌堆顶栏在 720dp 上仍左右贴边（未限宽，观感偏散）；四清单页的 grid、统计页卡片、
+日历页还没做宽屏适配。
 
 ### 0.52 r782/r783（2026-11-24）—— 响应式：全 App 三档尺寸令牌（出货 607 / 608）
 

@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -2568,7 +2569,17 @@ private fun DeckContent(
                         showCardMetadata = displayArgs.showCardMetadata,
                         showCardLocation = displayArgs.showCardLocation,
                         enableSwipeHaptics = displayArgs.enableSwipeHaptics,
-                        modifier = Modifier.fillMaxSize(),
+                        // r784：宽屏（平板/折叠/横屏）把卡片收到 520dp 并居中；
+                        // 外层 Box 的 contentAlignment=Center 负责居中，这里只负责收宽。
+                        modifier = if (com.tabula.v3.ui.components.LqResponsive.deckCardMaxWidth() != null) {
+                            // ⚠️ 顺序：必须先 widthIn 再 fillMaxWidth —— 反过来 fillMaxWidth 会把
+                            // 宽度钉成父约束（720dp），widthIn 收不动（r784 真机踩到：卡片仍铺满）。
+                            Modifier
+                                .widthIn(max = com.tabula.v3.ui.components.LqResponsive.deckCardMaxWidth()!!)
+                                .fillMaxWidth()
+                        } else {
+                            Modifier.fillMaxSize()
+                        },
                         isAdaptiveCardStyle = displayArgs.isAdaptiveCardStyle,
                         swipeStyle = displayArgs.swipeStyle,
                         // 下滑归类相关参数

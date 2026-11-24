@@ -1457,7 +1457,7 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
                 )
             ) {
             LazyVerticalGrid(
-                columns = GridCells.Fixed(local.gridColumns),
+                columns = GridCells.Fixed(com.tabula.v3.ui.components.LqResponsive.photoGridColumns(local.gridColumns)),
                 contentPadding = PaddingValues(
                     start = 4.dp,
                     end = 4.dp,
