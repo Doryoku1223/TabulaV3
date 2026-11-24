@@ -206,6 +206,16 @@ fun NasDeckScreen(
     val classifyAlbums = classifyArgs.albums
     val canClassifyHere = current is DeckItem.Local &&
         classifyArgs.onClassify != null && classifyAlbums.isNotEmpty()
+    // r789 诊断（真机实测「下滑没出标签条」）：canClassifyHere 由三项相乘决定，任一项 false 都不出条。
+    // 打一次就能定死是"卡片不是本机张"还是"图集列表空"。
+    androidx.compose.runtime.LaunchedEffect(canClassifyHere, classifyAlbums.size, safeIndex) {
+        android.util.Log.i(
+            "LqClassify",
+            "nas deck canClassify=$canClassifyHere albums=${classifyAlbums.size} " +
+                "current=${items.getOrNull(safeIndex)?.let { it::class.simpleName }} " +
+                "onClassify=${classifyArgs.onClassify != null} idx=$safeIndex/${items.size}"
+        )
+    }
     var isClassifyMode by remember { mutableStateOf(false) }
     // ⚠️ 不要用 albums 当 key：外层每次重组都会 `filter` 出一个新 List 实例，
     // key 一变就把拖动中选到的格子重置成第一个图集（手势会「跳」）。

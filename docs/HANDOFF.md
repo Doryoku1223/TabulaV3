@@ -1,13 +1,13 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r788 快照 · 2026-11-24）
+## 🚨 换手第一屏（r789 快照 · 2026-11-24）
 
 ### 0. 一句话现状
 
-- **HEAD**（r788，本轮 commit 见 `git log -1`），版本 **615 / 0.61.27-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。上一出货轮 r787 = 614 / 0.61.26。
-- **出货包** = `两清-r788-待删条够得着-0.61.27.apk`（126,650,102 B / md5 `7b773094029fc30bbb39b2a710ca3271`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203`。
+- **HEAD**（r789，本轮 commit 见 `git log -1`），版本 **616 / 0.61.28-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。上一出货轮 r788 = 615 / 0.61.27。
+- **出货包** = `两清-r789-归类诊断-0.61.28.apk`（126,650,102 B / md5 `363a6151b8ec25a971cd75565c728586`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203`。
 - **GATE** = `testDebugUnitTest` **1448 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（39W）**。
-- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发上面那个 615**。v609/v610 已作废。
+- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发上面那个 616**。v609/v610 已作废。
 - ⚠️ **v609 / v610 两个包作废**（v609 里牌堆卡片限宽的 modifier 顺序写反、等于没生效；v610 只差缓存熔断那一修）。
 - **用户报障状态**：①②③④ 从 r773/r774 起一直**未真机确认**；r776 重做 ③④ 根因 + ⑦联动对账；r777 还 dex 债；r778 三条新报障（删底部清理行/图标归一、再来一组空回调+全局兜底、联动改磁盘重扫）；**r779 按用户新实测定性了联动的真病根（数据层最终对、缺的是「立即」），改成单文件 Depth:0 当场合并** —— 见 §0.49。请装 604 复测。
 
@@ -245,7 +245,27 @@ LaunchedEffect(vm.staged.size) { if (!vm.staged.isEmpty && viewing != null) view
 真机验证（主手机）：上滑 → 查看器自动关闭（dump 里已无 `1 / 44` 页码）→ 待删条可见 →
 点「撤销」→ 待删条消失、隔离区仍 **44 项**（零误删）。护栏加进 `QuarantineSyncRootCauseTest`。
 
-**② 查出：「手机独有牌堆下滑归类」（r776 用户点名要的）在真实入口下永远不激活**
+**② 更正（r789）：「手机独有牌堆下滑归类」是好的，我 22:1x 那条判断错了**
+加诊断后真机读数：`LqClassify: nas deck canClassify=true albums=41 current=Local onClassify=true idx=0/15`
+—— 三项全开，接线（`DeckScreen:1502` 的 `classifyArgs = NasDeckClassifyArgs(...)`）本来就在。
+下滑确实归类了，证据：手势日志 `CardStackDebug: dragEnd … locked=DOWN dy=566 classify=true` +
+回执「已添加到「网易云音乐相册」」+ MediaStore 里多出一条同字节数副本。
+
+**为什么我会误判**：`CardStack` 的归类态是**同一次手势里**进的（第一阈值 → 设 `isClassifyMode=true`
+并调 `onClassifyModeChange(true)` → 松手按当前 `selectedAlbumIndex` 提交），默认索引是
+`albums[1]`（索引 0 是「新建」）。所以**一次长距离直拖到底 = 直接落到默认图集**，
+标签条只在**拖动过程中**出现 —— 我事后 `uiautomator dump` 自然看不到，就误判成"没出条"。
+⇒ 正确验法：慢慢往下拖一屏的一半就松手/停住，条子会在拖动中出现；或直接拖到底看回执。
+
+**⚠️ 这个手势有个真实险点**：一次到底的下拖会**静默复制**到默认图集（用户没选过）。
+已在文档记下；要不要改成「必须停在某个图集上方才提交」，等用户拍板。
+
+**测试副作用（已清）**：那次归类在 `DCIM/Camera/` 留了一条 249,490 B 副本（原图在 `DCIM/`），
+已用 `content delete --uri .../images/media/1000112502` 删除，只留原图；我自己写的
+`/sdcard/*.png`、`*.xml` 截图也一并删了。牌堆另有 2 张被记成「已看过」（14→12 张待整理），
+可在 设置 → 整理与手势 → 重置已看过的照片 还原。
+
+**③ 原先那条「没传 onClassify」的判断（作废，留作教训）**
 `NasDeckScreen` 里 `canClassifyHere = classifyArgs.onClassify != null && classifyAlbums.isNotEmpty()`；
 而唯一入口 `DeckScreen.kt:1349` 调 `NasDeckScreen(...)` **没有传 `onClassify`**（只传了
 `onAlbumCleanupClick`）⇒ `canClassifyHere` 恒为 false ⇒ 下滑执行的是「保留（以后不再出现）」，
