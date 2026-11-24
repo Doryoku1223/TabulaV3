@@ -864,7 +864,11 @@ fun AlbumCleanupScopePage(
                                 .weight(1f, fill = false),
                             // r226：这里的可滑内容以前贴到屏幕两边（0dp），而上方固定区是 24dp，
                             // 用户逐页对照挑出来的。页边距只在这一处给，item 内部不再各自加。
-                            contentPadding = PaddingValues(horizontal = 24.dp)
+                            // r790（宽屏收尾）：720dp 上月份网格会被拉到每格 ~170dp，一年 12 格
+                            // 横着铺满整屏、完全失去"日历"的比例。加宽屏对称补白把内容收到 640 以内。
+                            contentPadding = PaddingValues(
+                                horizontal = 24.dp + LqResponsive.wideSideGutter()
+                            )
                         ) {
                             item(key = "month-drilldown") {
                                 // r708（用户拍板：选相册后时间的年/月/日数据联动）——picker 的

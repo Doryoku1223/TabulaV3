@@ -78,6 +78,9 @@ class LqResponsiveTest {
             .contains("LqResponsive.wideSideGutter()"))
         assertTrue("设置页要加宽屏补白", read("com/tabula/v3/ui/screens/SettingsScreen.kt")
             .contains("LqResponsive.wideSideGutter()"))
+        assertTrue("整理范围的时间页（月份网格）要加宽屏补白",
+            read("com/tabula/v3/ui/components/AlbumCleanupScopePage.kt")
+                .contains("horizontal = 24.dp + LqResponsive.wideSideGutter()"))
 
         val deckBar = read("com/tabula/v3/ui/components/TopBar.kt")
         assertTrue("牌堆顶栏也必须用同一套断点，不许再自写 screenWidthDp 判断",
