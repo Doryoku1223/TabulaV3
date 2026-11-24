@@ -101,6 +101,34 @@ object LqResponsive {
         LqWidthClass.EXPANDED -> 360.dp
     }
 
+    /**
+     * 宽屏「对称补白」（r786）。返回 `(屏宽 − 内容上限) / 2`，宽屏才有值，其余为 0dp。
+     *
+     * 用法：把它**加到左右内边距上**（`start = base + wideSideGutter()`、`end = base + ...`），
+     * 而不是给容器套一层限宽 Box —— 后者要改整棵布局结构（Row 里塞 Box 得重新缩进、容易碰坏），
+     * 而加 padding 天然左右对称，也就是用户说的「牌堆顶部两边对齐」（日期与图标不再各贴一边）。
+     */
+    @Composable
+    fun wideSideGutter(): Dp {
+        val max = contentMaxWidth() ?: return 0.dp
+        val width = LocalConfiguration.current.screenWidthDp.dp
+        return ((width - max) / 2).coerceAtLeast(0.dp)
+    }
+
+    /**
+     * 牌堆顶栏的宽屏补白（r786，用户拍板「对齐卡片」）。
+     *
+     * 牌堆这一页的主角是卡片（宽屏上限 520dp），顶栏若按正文的 640dp 补白，日期/图标会比
+     * 卡片两端各外扩 40dp —— 720dp 上肉眼能看出"没对齐"。这里按卡片算，让**日期左缘、
+     * 卡片左缘、底部胶囊**落在同一条竖线上；顺带把 4 枚图标往中间收，平板双手持握更好按。
+     */
+    @Composable
+    fun deckSideGutter(): Dp {
+        val cardMax = deckCardMaxWidth() ?: return 0.dp
+        val width = LocalConfiguration.current.screenWidthDp.dp
+        return ((width - cardMax) / 2).coerceAtLeast(0.dp)
+    }
+
     /** 宽屏正文限宽；窄屏/常规屏返回 null = 不限。 */
     @Composable
     fun contentMaxWidth(): Dp? =

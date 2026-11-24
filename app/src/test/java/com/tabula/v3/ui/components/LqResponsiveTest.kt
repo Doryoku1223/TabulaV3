@@ -40,6 +40,10 @@ class LqResponsiveTest {
         assertEquals(LqWidthClass.EXPANDED, LqResponsive.of(1024))
     }
 
+    private fun deckBarGutter(): Boolean =
+        read("com/tabula/v3/ui/components/TopBar.kt")
+            .contains("PageInsets.CONTENT_HORIZONTAL + LqResponsive.deckSideGutter()")
+
     @Test
     fun `five shared containers read the tokens instead of hardcoded dp`() {
         val topBar = read("com/tabula/v3/ui/components/LqTopBar.kt")
@@ -67,6 +71,13 @@ class LqResponsiveTest {
         assertTrue("图集网格列数要走令牌", albums.contains("LqResponsive.albumGridColumns()"))
         val albumView = read("com/tabula/v3/ui/screens/AlbumViewScreen.kt")
         assertTrue("相册内网格列数要按宽屏 +1", albumView.contains("LqResponsive.photoGridColumns(local.gridColumns)"))
+
+        // r786（用户：牌堆顶部两边对齐）：宽屏左右对称补白，日期与图标不再各贴一边。
+        assertTrue("牌堆顶栏要加宽屏补白", deckBarGutter())
+        assertTrue("统计页要加宽屏补白", read("com/tabula/v3/ui/screens/StatisticsScreen.kt")
+            .contains("LqResponsive.wideSideGutter()"))
+        assertTrue("设置页要加宽屏补白", read("com/tabula/v3/ui/screens/SettingsScreen.kt")
+            .contains("LqResponsive.wideSideGutter()"))
 
         val deckBar = read("com/tabula/v3/ui/components/TopBar.kt")
         assertTrue("牌堆顶栏也必须用同一套断点，不许再自写 screenWidthDp 判断",

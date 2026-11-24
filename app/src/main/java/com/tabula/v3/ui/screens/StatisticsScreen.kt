@@ -241,7 +241,11 @@ fun StatisticsScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 20.dp),
+                // r786：宽屏左右对称补白（内容上限 640dp），窄屏补白为 0、内边距 16。
+                .padding(
+                    horizontal = com.tabula.v3.ui.components.LqResponsive.contentHorizontal() +
+                        com.tabula.v3.ui.components.LqResponsive.wideSideGutter()
+                ),
             horizontalAlignment = Alignment.CenterHorizontally,
             // r650（用户报障「各个板块的间距没有统一，可释放空间、累计整理、相册占用详情
             // 这几个板块的间距和前面板块的间距有点大」）：根因是**双重叠加** —— 这里已给

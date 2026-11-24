@@ -296,7 +296,11 @@ fun SettingsScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(effectiveScrollState)
-                    .padding(horizontal = 20.dp)
+                    // r786：窄屏 16 / 常规 20 / 宽屏 24，且宽屏再补 (屏宽−640)/2 做到对称留白。
+                    .padding(
+                        horizontal = com.tabula.v3.ui.components.LqResponsive.contentHorizontal() +
+                            com.tabula.v3.ui.components.LqResponsive.wideSideGutter()
+                    )
             ) {
                 Spacer(modifier = Modifier.height(12.dp))
 

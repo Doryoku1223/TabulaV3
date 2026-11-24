@@ -187,9 +187,11 @@ private fun TopBarContent(
         modifier = modifier
             .fillMaxWidth()
             .padding(
-                start = PageInsets.CONTENT_HORIZONTAL,
+                // r786（用户：牌堆顶部两边对齐）：宽屏时左右各补 (屏宽−640)/2，
+                // 日期与图标不再各贴屏幕两端；其余档位补白为 0dp，行为与之前完全一致。
+                start = PageInsets.CONTENT_HORIZONTAL + LqResponsive.deckSideGutter(),
                 top = 12.dp,
-                end = PageInsets.TOP_BAR_END_ACTION,
+                end = PageInsets.TOP_BAR_END_ACTION + LqResponsive.deckSideGutter(),
                 bottom = 12.dp
             ),
         horizontalArrangement = Arrangement.SpaceBetween,
