@@ -464,8 +464,11 @@ adb logcat -c && adb logcat -s MotionPhotoPlayer     # 进查看器点按 LIVE
 - 另一会话看到的「内容溢出（滚动区 668..2179）」应该是**字号/字体缩放不同**的配置；两种配置都合理，
   `contentFits` 只覆盖「装得下」那一支，两者不矛盾。
 
-**④ FolderPickerDialog（NAS 备份范围）仍未目视**：它要 NAS 连上才进得去（本轮无 mock、备用机锁屏）。
-改动是纯 padding（`16.dp + wideSideGutter()`），720dp 下几何 = 左 56dp / 右 56dp，与「已处理记录」弹窗同一口径。
+**④ FolderPickerDialog（NAS 备份范围）仍未目视**：备用机在收尾时**被解锁了**（`deviceLocked=0`、`mAwake=true`，
+本轮报「锁屏」只对前半程成立），立刻切 720dp + 装 628 去补这一处，走到 NAS 同步页**停手**：
+入口在「同步设置 → 连接/范围/方向」子页里，再进两层才到「备份范围」，而那个弹窗的「确定」会**改同步范围**
+（真机上是用户真实的 NAS 配置）⇒ 不值得为一次目视冒误触风险。改动是纯 padding（`16.dp + wideSideGutter()`），
+720dp 下几何 = 左 56dp / 右 56dp，与「已处理记录」弹窗同一口径。测完 `wm density 540`、force-stop、临时 dump 已清。
 
 **⑤ 主手机 U2**：设备在线（transport 3）但前台是 WorkBuddy、`deviceLocked=0` —— 我**没抢屏**，
 只跑 `lq_u2.py peek`：App 自开机未运行 ⇒ gfxinfo 无数据。受控采样（start → 切前台点图库 → stop）必须占用屏幕，
