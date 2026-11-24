@@ -109,7 +109,12 @@ data class BrowserItem(
      * 默认 1 行（手机侧副标题是日期/大小，够了）；NAS 重复清单的副标题是**文件全路径**，
      * 取舍就看这一行，那边传 `Int.MAX_VALUE` 让它整段折行，不再截断。
      */
-    val subtitleMaxLines: Int = 1
+    val subtitleMaxLines: Int = 1,
+    /**
+     * r764：宫格 HDR 角标探针（只有手机侧清单有）。null = 不判 HDR。
+     * 见 [CollectionEntry.hdrProbe] —— 只放 id + URI 字符串，理由在那边。
+     */
+    val hdrProbe: HdrProbe? = null
 )
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
@@ -169,6 +174,9 @@ fun MediaBrowser(
     refreshing: Boolean = false,
     thumbnail: @Composable (BrowserItem, Modifier) -> Unit
 ) {
+    // r764：宫格 HDR 角标跟全 App 同一个偏好（手机图集/牌堆/回收站都读它）。
+    // 不从形参传：这个函数的参数列表有历史 lint baseline 条目，改签名会把 baseline 顶掉。
+    val showHdrBadges = com.tabula.v3.data.preferences.rememberAppPreferences().showHdrBadges
     // r294：gridState / listState 改为调用方注入（见参数），这里不再各自 remember 一份。
     val slackPx = with(LocalDensity.current) { 6.dp.toPx() }
     val columnsState by rememberUpdatedState(columns)
@@ -374,7 +382,22 @@ fun MediaBrowser(
                                     .padding(horizontal = 10.dp, vertical = 4.dp)
                             )
                         }
-                        if (item.badges.isNotEmpty() && !selectionMode) {
+                        // r764（用户报障：手机独有宫格没有 HDR 标注）：HDR 走与手机图集
+                        // **同一个检测、同一份缓存**（`rememberHdrBadge`），只是并发受限。
+                        val probe = item.hdrProbe
+                        val tileBadges = if (
+                            probe != null &&
+                            com.tabula.v3.ui.util.rememberHdrBadge(
+                                imageId = probe.id,
+                                uri = probe.uri,
+                                showHdr = showHdrBadges
+                            )
+                        ) {
+                            item.badges + "HDR"
+                        } else {
+                            item.badges
+                        }
+                        if (tileBadges.isNotEmpty() && !selectionMode) {
                             // 右上角文字方签：样式与相册页宫格逐项一致（黑底 0.6 / 3dp 圆角 / Micro 粗体白字）。
                             // 选择模式让位给左上圆勾，与相册页同一取舍。
                             // r542：只剩「录屏」走这里——实况已改右下角同心圆（见下）。
@@ -384,7 +407,7 @@ fun MediaBrowser(
                                     .padding(4.dp),
                                 horizontalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
-                                item.badges.forEach { badge ->
+                                tileBadges.forEach { badge ->
                                     Box(
                                         modifier = Modifier
                                             .background(

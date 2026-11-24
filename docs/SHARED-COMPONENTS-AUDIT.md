@@ -80,9 +80,14 @@ Activity 两处必须同源 `mediaForAlbums`）。
 护栏：`PhoneOnlyViewerPipelineTest` 3 条（不得出现 `remoteItems =`、HDR/实况/收藏参数齐全、
 Activity 传 `showHdrBadges`）。
 
-**仍缺**：手机独有的**宫格**还没有 HDR 标注 —— `CollectionScreen` / `MediaBrowser`
-整个不支持 HDR（只有实况/录屏）。这是能力缺口，要做得先给 `CollectionEntry` 加 `isHdr`
-并解决「逐项读 EXIF 的成本」（340 项 × 每项一次头读取），属独立功能轮。
+**已补（r764）**：手机独有的**宫格**现在也有 HDR 标注了。做法不是再写一遍判定，
+而是 `CollectionEntry.hdrProbe`（`Long` + `String` 两个基础类型，不破坏 `@Immutable`）
+→ `BrowserItem.hdrProbe` → `MediaBrowser` 宫格调 `rememberHdrBadge`，
+**与手机图集同一份 `ImageFeatureCache`、同一个 `ImageFeatureDetector`**。
+成本用两条约束压住：并发上限 3（`Semaphore(GRID_PROBE_SLOTS)`）与 `checkMotion = false`
+（实况由深扫缓存给，不再扫文件尾 512KB）。护栏 `PhoneOnlyGridHdrTest` 4 条。
+`MediaBrowser` 的形参列表带历史 lint baseline 条目，所以 HDR 开关不进形参，
+由浏览器内部读一次 `rememberAppPreferences().showHdrBadges`。详见 HANDOFF 0.34。
 
 ---
 

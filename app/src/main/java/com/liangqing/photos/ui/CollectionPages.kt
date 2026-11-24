@@ -541,7 +541,14 @@ fun PhoneOnlyCollectionScreen(
                     folderLabel = folderTail(item.relativePaths.firstOrNull()),
                     mimeType = mimeFromName(name),
                     isLive = feature?.isLive ?: nasLive.live(null, path, name),
-                    isScreenRecording = feature?.isScreenRecording ?: nasLive.screenRecording(path, name)
+                    isScreenRecording = feature?.isScreenRecording ?: nasLive.screenRecording(path, name),
+                    // r764（用户：手机独有宫格没有 HDR 标注）：本机照片能直接读头判 HDR，
+                    // 探针复用「回收站/查看器」同一条 URI→ImageFile 转换（那里有单测钉住
+                    // 「相册名取最后一段」「URI 解不出数字 id 就跳过」两个易错点）。
+                    // 视频不判（HDR 是照片的标注，与相册页同一取舍）。
+                    hdrProbe = if (item.mediaType == MediaType.IMAGE) {
+                        item.toRecycleImageFile()?.let { HdrProbe(id = it.id, uri = it.uri.toString()) }
+                    } else null
                 )
             }
         },

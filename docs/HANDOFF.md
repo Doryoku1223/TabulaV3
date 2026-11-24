@@ -1,10 +1,13 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r763 快照 · 2026-11-24 · **已出货 590（0.61.2），用户已装 569**）
+## 🚨 换手第一屏（r764 快照 · 2026-11-24 · **已出货 591（0.61.3），用户已装 569**）
 
-- **代码 HEAD = r763（`git log -1` 自取）**。版本 **590 / 0.61.2-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**用户已确认手机上是 569（r741）**，570–590 待装（**装 590 即可，含全部**）。包=`两清-r763-查看器下滑更顺-还原立刻回清单-0.61.2.apk`（126,535,418 B / md5 `20d1b403d1496a5a0dc84794e857de17`；dex 红线 PASS，最高 NasDeckScreenKt=196 / CollectionScreenKt=187 / AlbumViewScreenKt=164 / DeckScreenKt=159）。GATE **1399/0/0/8** + detekt 0 + lint 0 errors（42W）全绿。
+- **代码 HEAD = r764（`git log -1` 自取）**。版本 **591 / 0.61.3-liangqing**（`app/build.gradle.kts:34`）。**未 push**（用户没让推）。**用户已确认手机上是 569（r741）**，570–591 待装（**装 591 即可，含全部**）。包=`两清-r764-手机独有宫格HDR-0.61.3.apk`（126,551,802 B / md5 `6ec5755d77c7f062240f61af2245fdd6`；dex 红线 PASS，最高 NasDeckScreenKt=196 / CollectionScreenKt=187 / AlbumViewScreenKt=164 / DeckScreenKt=159）。GATE **1403/0/0/8** + detekt 0 + lint 0 errors（42W）全绿。
+- **本轮（r764）**：手机独有**宫格**没有 HDR 标注（与手机图集两种观感）。修法是让宫格走手机图集**同一个检测 + 同一份缓存**（`rememberHdrBadge`），只加两条约束：并发上限 3、只问 HDR（实况由深扫缓存给）。**设备实测（模拟器 591 + mock NAS）**：手机独有 5 项里 4 张 HDR 全部右上角「HDR」方签（位置/款式与手机图集宫格一致），视频无标注；对照手机图集 Camera 宫格 32 张中 14 张 HDR 正常。详见 0.34。
+- **实测路上的坑（下一位别再踩）**：模拟器 mock 积压一旦「匹配率过低」触发 block，`BacklogReport.phoneOnly` 直接为**空**（不是 UI 藏起来）——`NAS 同步`页会写「手机 52 / NAS 60 / 对齐 23 / 手机多 0」。本轮为造出「手机独有」页面，把 24 张探针也放进 mock NAS 的 `Backup/Albums/Camera`（匹配率 44%→90%），才让页面重新出现；探针与 NAS 副本验完全部删净。
 - **本轮（r763）**：一次报了 7 条 —— ①「大小不同」的语义（只答复，不改）；②隔离后撤销 / 隔离区找不到（r762 已修，用户那台还是 569，**没装 589/590**）；③远端查看器下滑卡（实测 janky 42.86%→24.24%）；④确认框「去手机端恢复」折两行（单行化）；⑤隔离区还原后 NAS 独有恢复慢 + 「去手机恢复」找不到（还原立刻回清单、手机没副本就不再问）；⑥NAS 牌堆横版变竖版（邻卡比例顶掉当前卡）；⑦播放器「关闭」与页码条不在同一排。详见 0.33。
-- **待用户确认 / 未验**：①「隔离的照片在隔离区找不到」在 mock 上仍复现不了（隔离区计数与磁盘文件数一直一致），需要 590 上的隔离区截图 + 「设置 → NAS 同步」里的隔离区路径；②确认框按钮单行化只做了布局计算（320dp 卡 − 48dp 内边距 − 12dp 间距 ⇒ 每枚 130dp，6 个汉字 ≈ 90dp + 24dp 内边距），mock 上没造出「手机有副本」的还原，弹窗没实际弹出过；③NAS 牌堆横版比例只加了纯函数护栏 `aspectRatioAppliesToCurrentCard` + 单测，**没在设备上逐张看**（需要横版照片进 NAS 牌堆）；④播放器「关闭」按 `statusBarsPadding + 44dp 槽位`与页码条同排，590 隔离区视频页截图看是同一排。
+- **待用户确认 / 未验（r764）**：①手机独有宫格 HDR 只在 4 张样本上看过，**没在真机、也没在「关掉 HDR 标注」的开关下逐张确认**；②并发闸门（3）只做了源码守卫，没在真机大清单（340 项）上量滚动手感。
+- **待用户确认 / 未验（r763）**：①「隔离的照片在隔离区找不到」在 mock 上仍复现不了（隔离区计数与磁盘文件数一直一致），需要 590 上的隔离区截图 + 「设置 → NAS 同步」里的隔离区路径；②确认框按钮单行化只做了布局计算（320dp 卡 − 48dp 内边距 − 12dp 间距 ⇒ 每枚 130dp，6 个汉字 ≈ 90dp + 24dp 内边距），mock 上没造出「手机有副本」的还原，弹窗没实际弹出过；③NAS 牌堆横版比例只加了纯函数护栏 `aspectRatioAppliesToCurrentCard` + 单测，**没在设备上逐张看**（需要横版照片进 NAS 牌堆）；④播放器「关闭」按 `statusBarsPadding + 44dp 槽位`与页码条同排，590 隔离区视频页截图看是同一排。
 - **本轮（r760）**：① NAS 独有 上滑隔离后「撤销」总是失败 —— 批量路径从来没记过原路径；② 隔离后弹出的第二张照片「小一圈」—— 宽高比表被 `remember(viewerState)` 跟着列表一起清空。详见 0.30。
 - **模拟器 587 实测（mock NAS 8645）**：NAS 独有 → 大图 → 上滑隔离 → 回执带「撤销」且下一张满宽；点「撤销」回执「已撤销，文件已放回原位。」，mock 隔离区文件数 4→3 回卷。
 - **本轮（r759）**：① 横版视频控制栏从「压在画面底部」改成「画面下方一条」，竖版不动（本地/远端同一组件 `VideoPlayerSurface`）；② 顶栏「⋮」菜单抽成 `LqDropdownMenu`，修掉「圆角外还有一层没切圆角」并让回收站与手机图集同观感。详见 0.29。
@@ -76,6 +79,11 @@
 | r757 | 上滑提示胶囊让开页码条 / NAS 维护卡文字色 | `ViewerSwipePolicy.HINT_TOP_PADDING_DP` / `LqColor.primaryText` | `ViewerSwipePolicyTest` + `GlassContrastGuardrailTest` |
 | r758 | 最后 3 处自建确认框收口（全库零 `AlertDialog`） | `LqConfirmDialog`（+icon/content/confirmEnabled 槽） | `LqConfirmDialogOnlyTest`（全库扫描） |
 
+### ✅ r764 补掉的第三条：手机独有宫格 HDR（详见 0.34 与审计 §一之三）
+
+`hdrProbe`（基础类型探针）→ `BrowserItem` → `MediaBrowser` 宫格调 `rememberHdrBadge`，
+与手机图集同一缓存/同一检测；并发上限 3、只问 HDR。护栏 `PhoneOnlyGridHdrTest`。
+
 ### ⏸ 未完成（剩 2 项，均判定「不该硬合」，**不要直接动手**）
 
 **① ~~确认对话框 3 处~~ ✅ r758 已全部收口**（用户本轮明确授权：「重点处理审计里提到的问题」）
@@ -109,6 +117,52 @@
 不是「同一实现抄两遍」。合并属重构高风险区，**建议不做**。
 
 ---
+
+### 0.34 r764（2026-11-24）—— 手机独有宫格补 HDR 标注（共享同一检测）
+
+**用户报障**：手机独有宫格没有 HDR 标注，同一张照片大图里有、宫格里没有，与手机图集两种观感。
+
+**病根**：`CollectionEntry` 只有深扫能给的两个字段（`isLive` / `isScreenRecording`），没有 HDR；
+HDR 只有「大图 / 手机图集宫格 / 牌堆 / 回收站」那几条**持 `ImageFile`** 的路径会算。
+
+**为什么不能直接把 `ImageFile` 塞进 `CollectionEntry`**：条目钉了 `@Immutable`（r586n 的注释就是为这一天写的），
+`ImageFile` 带 `android.net.Uri`，塞进去整份四清单（几千项）会退化成 unstable。
+⇒ 新增 `@Immutable data class HdrProbe(val id: Long, val uri: String)`，字段 `CollectionEntry.hdrProbe`（默认 null）。
+
+**改法**：
+1. 手机独有页 `entries` 映射里给**照片**挂 `hdrProbe = item.toRecycleImageFile()?.let { HdrProbe(it.id, it.uri.toString()) }`
+   （复用已有单测钉过的 URI→ImageFile 转换；视频不判，与相册页同一取舍）。
+2. `CollectionScreen` → `BrowserItem.hdrProbe` 透传；`MediaBrowser` 宫格瓦片里 `rememberHdrBadge(...)` 为真就往
+   那一排角标后面并一个 `"HDR"` —— **位置/款式/选择态让位全部沿用既有实现**，没有第二套画法。
+3. `ImageFeatureState.kt` 新增 `rememberHdrBadge(imageId, uri, showHdr)`：与 `rememberImageFeatures` **同一份缓存**
+   （`ImageFeatureCache`，两个键都查，手机图集算过的直接复用）、同一套 `ImageFeatureDetector.detect`；
+   差别只有两条：**并发上限 3**（`Semaphore(GRID_PROBE_SLOTS)`，一屏几十个格子不会同时 openInputStream）、
+   **`checkMotion = false`**（实况结论手机独有本来就来自深扫缓存，不必再扫文件尾那 512KB）。
+
+**成本账（单张未命中缓存，Android 14）**：两次 `openInputStream` + ExifInterface 解析（XMP 一次、EXIF 提示一次）、
+两次 MediaStore 列探测（猜的列名不存在即返回）、一次 1/8 采样 `decodeDrawable` + 一次 1/4 采样 `decodeBitmap`（≈3MB 瞬时）。
+并发 3 ⇒ 峰值瞬时位图 ≈9MB、同时在读文件 3 个；角标是「陆续补上」而不是滚动掉帧。
+命中缓存（同一张图在手机图集看过）时**零 IO**——这一点让两页观感真正一致，而不是各算各的。
+
+**一处刻意的让步**：`MediaBrowser` 的形参列表带历史 lint baseline 条目，加形参会把 baseline 顶掉
+（`ComposeParameterOrder` 直接报 Error）⇒ HDR 开关**不进形参**，改为浏览器内部读一次
+`rememberAppPreferences().showHdrBadges`（全 App 同一个偏好，手机图集/牌堆/回收站都读它）。
+
+**护栏**：`PhoneOnlyGridHdrTest` 4 条 —— 探针只从手机侧来且复用 `toRecycleImageFile`；
+`HdrProbe` 只有 `Long`/`String`（不许出现 `Uri`/`ImageFile`）；宫格走 `rememberHdrBadge` 且**禁止**自己开 `ExifInterface`；
+闸门存在且 `GRID_PROBE_SLOTS = 3`、`checkMotion = false`、命中即写缓存。
+
+**设备实测（模拟器 591 + mock NAS 8645，28 张探针：14 张 EXIF `Software` 含 hdr、14 张普通、另 4 张 4000×3000）**：
+- 手机独有宫格 5 项：4 张 HDR 全部右上角「HDR」，第 5 项是视频、无标注（截图 `r764_36`）。
+- 对照手机图集 Camera 宫格：32 张照片里 14 张 HDR 正常（截图 `r764_31`）—— 证明探针确实被判成 HDR，
+  且两页是同一个判定，不是「宫格里自己猜」。
+- 探针与 mock NAS 副本验完即删净（本地 0、NAS 0）。
+
+**GATE**：`testDebugUnitTest` **1403 / 0 / 0 / 8** + detekt 0 + lint **0 Error**（42W）。出货 aapt2 **591 / 0.61.3**、
+18 dex 全量 PASS（最高仍 `NasDeckScreenKt=196`，`CollectionScreenKt=187`）。
+
+**未验**：真机未装；「设置里关掉 HDR 标注」时宫格是否整片消失只由共享偏好代码保证、没逐张点；
+并发闸门只做了源码守卫，没在真机 340 项大清单上量滚动手感。
 
 ### 0.33 r763（2026-11-24）—— 远端查看器下滑流畅 + 隔离区还原立刻回清单 + 三处 UI
 

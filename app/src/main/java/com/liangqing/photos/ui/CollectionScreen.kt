@@ -127,7 +127,14 @@ data class CollectionEntry(
      * r643：列表行副标题最多几行。默认 1 行；NAS 重复清单要给**完整文件路径**，
      * 那边传 `Int.MAX_VALUE` —— 用户报障「第二行的文件路径显示不全」，而取舍全靠它。
      */
-    val subtitleMaxLines: Int = 1
+    val subtitleMaxLines: Int = 1,
+    /**
+     * r764：本机照片的 HDR 角标探针（MediaStore id + content URI）。
+     *
+     * 只有手机侧清单有；NAS 独有 / 大小不同 / 隔离区一律 null —— 远端文件判 HDR 要整份下载，
+     * 代价远大于一个角标。只放基础类型（见 [HdrProbe]），别塞 `ImageFile`/`Uri`。
+     */
+    val hdrProbe: HdrProbe? = null
 ) {
     internal fun toSignals() = com.tabula.v3.data.model.MediaSignals(
         isVideo = isVideo,
@@ -138,6 +145,16 @@ data class CollectionEntry(
         isScreenRecording = isScreenRecording
     )
 }
+
+/**
+ * r764：宫格 HDR 角标的探针。
+ *
+ * 为什么不是直接放 `ImageFile`：`CollectionEntry` 钉了 `@Immutable`（r586n），
+ * 而 `ImageFile` 里带 `Uri` 这类 Android 类型，塞进来会让整个条目退化成 unstable，
+ * 四清单几千项的重组成本跟着涨。检测器只需要 id 与 uri 两样，就只留这两样。
+ */
+@Immutable
+data class HdrProbe(val id: Long, val uri: String)
 
 /**
  * 网格角标文案。`null` 是"不知道"，与 `false` 一样不画 —— NAS 侧的文件深扫判不了，
@@ -558,7 +575,8 @@ fun CollectionScreen(
                 isVideo = entry.isVideo,
                 badges = badges.texts,
                 isLive = badges.isLive,
-                subtitleMaxLines = entry.subtitleMaxLines
+                subtitleMaxLines = entry.subtitleMaxLines,
+                hdrProbe = entry.hdrProbe
             )
         }
     }
@@ -607,7 +625,8 @@ fun CollectionScreen(
                                 isVideo = entry.isVideo,
                                 badges = badges.texts,
                                 isLive = badges.isLive,
-                                subtitleMaxLines = entry.subtitleMaxLines
+                                subtitleMaxLines = entry.subtitleMaxLines,
+                                hdrProbe = entry.hdrProbe
                             )
                         }
                     }
