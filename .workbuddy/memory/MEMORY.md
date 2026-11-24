@@ -11,6 +11,17 @@
 ## dex（r649 重量：自研最高 167 / 红线 255）
 - 数字是**单个方法的寄存器数**，非文件。量法 `python tools/lq_dex_audit.py --min 150`（`lq_ship.py` 只报最高类名）。
 - 拆主函数不调用的组件不降数。有效路径只有：少参数（收进 `@Immutable` 状态对象）／把函数体切成**被它调用**的子函数（`query` 状态留主函数）。死代码删了也不降数。
+- **两个指标别混**：`lq_ship` 报的是**类**最高（r776 起 `NasDeckScreenKt=232`，只剩 23 格，债在 HANDOFF §0.46）；`lq_dex_audit` 报的是**方法**寄存器。给大函数加参数/加分支会同时抬这两个数。
+
+## 归类（下滑整理）语义（r776 定案）
+- **下滑归类 = 复制**（`queueImageToAlbum`→`commitPendingArchive`→`addImageToSystemAlbum`）：新建自己的文件，**不需要系统授权**，所以能静默。移动链 `moveImageToBucket` 改 `RELATIVE_PATH` 须 `createWriteRequest` 系统框，逐张归类会逐张弹 ⇒ 不动。
+- 复制 ⇒ 必须有**清理原图**入口，回调与图库顶栏橙色扫帚同一个（`navArgs.onCleanupSourceImages`），计数走 `MainActivity.pendingCleanupCount`（r776 前恒为默认 0，入口永不显示）。
+- 牌堆归类 UI：`enableDownSwipeClassify` 只是 `SwipeableCardStack` 内部布尔，**图集标签条必须由页面画**（`DeckTagModeArea`）；只开开关不画条 = 下滑静默归 `albums[0]`。
+- 归类回执 dwell **必须长于** `UndoSnackbar.duration`（3s）：它是靠 `onDismiss`（超时）才提交归档的，先清 `message` 等于把提交吞掉。新回执一律 `receiptSeq += 1` 当 `undoToken`，否则连续两条不重新计时。
+
+## 隔离区 / 四清单联动（r776）
+- 「手机上也要恢复吗」判据 `phoneCopyCount` 查 MediaStore **故意含 `IS_TRASHED`**（`MediaRowSource.kt:27`）；查不到 ⇒ **不弹空框，但必须给回执**（`QuarantineViewModel.restoreReceipt`，在查看器之上浮胶囊 —— 查看器全屏会盖住页面 notice 槽）。
+- 四清单的 `viewerRemovedKeys` 是页面级局部状态，**必须与清单对账**（`viewerHidden = viewerRemovedKeys - 清单已存在键`），否则撤销/还原后「文件回来了、列表看不见」。只对账回执摘除，**不对账 `nasPendingRemoval`**（乐观摘除期间清单未更新，一对账就抹掉）。
 
 ## UI 几何（硬性）
 - **二级页顶栏只走 `LqTopBar`**：56dp 高 / 左右 12dp / 标题居中 20sp 粗体，返回 44dp 触摸区 + 24dp 图标，可选 subtitle/trailing。禁手写 IconButton+Text（护栏 `LqTopBarConsistencyTest`）。唯一 START 左对齐＝回收站（右侧三件套 ≈142dp），须显式写+注明原因。

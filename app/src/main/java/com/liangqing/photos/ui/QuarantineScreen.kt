@@ -61,6 +61,7 @@ import com.tabula.v3.ui.components.SwipeableViewerOverlay
 import com.tabula.v3.ui.components.PageInsets
 import com.tabula.v3.ui.components.SwipeableViewerState
 import com.tabula.v3.ui.components.ViewerSwipeHints
+import com.tabula.v3.ui.components.UndoSnackbarBottom
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -372,6 +373,19 @@ fun QuarantineScreen(
     // 不写「已删除 · 撤销」—— DELETE 之后代码里没有任何撤销手段。
     // r507（P1-4 验收轮发现归一漏网）：r400「确认框一律 LqConfirmDialog」没收到本页
     // （护栏测试也只钉了回收站/相册/整理范围三处），两处 AlertDialog 补归一。
+    // r776（用户拍板「有就弹，没就给回执」）：还原成功但手机上没得恢复时，必须给一句回执。
+    // 挂在查看器之后 ⇒ 画在它上面；只在大图开着时浮（大图关着时页面 notice 槽已经写了同一句）。
+    if (viewing != null) {
+        UndoSnackbarBottom(
+            visible = vm.restoreReceipt != null,
+            message = vm.restoreReceipt.orEmpty(),
+            undoText = "",
+            duration = 3_500L,
+            onUndo = {},
+            onDismiss = { vm.dismissRestoreReceipt() }
+        )
+    }
+
     if (confirmSubmit) {
         com.tabula.v3.ui.components.LqConfirmDialog(
             title = "永久删除 ${vm.staged.size} 项？",

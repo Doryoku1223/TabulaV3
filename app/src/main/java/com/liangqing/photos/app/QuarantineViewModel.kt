@@ -102,6 +102,19 @@ class QuarantineViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     /**
+     * r776（用户拍板「有就弹，没就给回执」）：还原成功、但手机上没得恢复时的一句话回执。
+     *
+     * 为什么不能复用 [lastActionMessage]：它挂在页面 notice 槽里，**查看器盖在上面时看不到**——
+     * 而「查看器里下滑还原」正是用户报障的那条路径（松手后什么都没发生）。
+     * 这里单独持一个状态，界面在查看器之上用同款回执胶囊浮一层。
+     */
+    var restoreReceipt: String? by mutableStateOf(null)
+
+    fun dismissRestoreReceipt() {
+        restoreReceipt = null
+    }
+
+    /**
      * r763：本轮还原成功、已经搬回 NAS 的条目。隔离区页取走它，立刻并回「NAS 独有」清单
      * （否则要等下一轮自动扫描，用户看到的就是「恢复得很慢」）。
      */
@@ -148,7 +161,14 @@ class QuarantineViewModel(application: Application) : AndroidViewModel(applicati
             "LqQuarantine",
             "deck restore prompt: items=${items.size} unverifiable=$unverifiable phoneCopies=$phoneCopies"
         )
-        if (phoneCopies > 0 || unverifiable > 0) phoneRestorePrompt = items
+        if (phoneCopies > 0 || unverifiable > 0) {
+            phoneRestorePrompt = items
+        } else {
+            // r776（用户拍板「有就弹，没就给回执」）：手机侧连回收站记录都没有时，
+            // 弹「去手机端恢复」只会打开一个空列表（r763 的报障）。但**静默**更糟 ——
+            // 用户以为「什么都没发生」。给一行明确回执：只还原了 NAS 那一份。
+            restoreReceipt = "已还原 ${items.size} 项 · 手机相册里没有这一份（只还原了 NAS 上的）"
+        }
     }
 
     /**
@@ -224,6 +244,10 @@ class QuarantineViewModel(application: Application) : AndroidViewModel(applicati
                 } else {
                     lastActionMessage =
                         "${lastActionMessage.orEmpty()} 手机上没找到这些照片，只还原了 NAS 上的那份。"
+                    // r776：同一句话也进回执胶囊 —— 查看器开着时 notice 槽被它盖住，
+                    // 用户唯一能看到的反馈就是这枚胶囊。
+                    restoreReceipt =
+                        "已还原 ${summary.okCount} 项 · 手机相册里没有这些照片（只还原了 NAS 上的）"
                 }
             }
         }

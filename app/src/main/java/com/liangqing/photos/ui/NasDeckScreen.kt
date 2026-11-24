@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -61,6 +62,37 @@ import com.tabula.v3.ui.theme.LqColor
  * 数值 = 切换器外层 24dp 底部内边距 + 切换器本体约 44dp + 与计数之间的 24dp 间隔。
  */
 private val BOTTOM_TOGGLE_CLEARANCE = 92.dp
+
+/**
+ * r776：NAS 牌堆的「下滑归类」整套接线（见 [NasDeckScreen] 的 `classifyArgs`）。
+ *
+ * 为什么不拆成 8 个独立参数：本页函数已经很长，再往里塞参数会顶到 dex 寄存器红线
+ * （见 `.workbuddy/memory/MEMORY.md` 的 r649 口径：自研最高 167 / 红线 255）。
+ * 收成一个 `@Immutable` 状态对象，与 `DeckAlbumArgs` / `DeckDisplayArgs` 同一手法。
+ */
+@androidx.compose.runtime.Immutable
+data class NasDeckClassifyArgs(
+    /** 归类时可选的图集（与手机牌堆同一份，隐藏图集已在外层滤掉）。 */
+    val albums: List<com.tabula.v3.data.model.Album> = emptyList(),
+    /** 标签条每行几个（与手机牌堆同一个设置）。 */
+    val tagsPerRow: Int = 4,
+    /** 归类入队（= 手机牌堆 `albumArgs.onAlbumSelect`，延迟提交，撤销只是取消排队）。 */
+    val onClassify: ((com.tabula.v3.data.model.ImageFile, com.tabula.v3.data.model.Album) -> Unit)? = null,
+    /** 归类成功后把这张从本批摘掉（与手机牌堆 `currentBatch.remove(image)` 同义）。 */
+    val onRemoveClassified: ((com.tabula.v3.data.model.ImageFile) -> Unit)? = null,
+    /** 撤销归类：把这张按原位置插回本批。 */
+    val onRestoreClassified: ((com.tabula.v3.data.model.ImageFile, Int) -> Unit)? = null,
+    /** 撤销 = 取消待提交的归档（`albumArgs.onUndoAlbumAction`）。 */
+    val onUndoQueue: (() -> Unit)? = null,
+    /** 回执超时 = 确认归档、真的复制（`albumArgs.onCommitArchive`）。 */
+    val onCommitQueue: (() -> Unit)? = null,
+    /** 「新建图集」：交给外层与手机牌堆同一个新建对话框。 */
+    val onCreateAlbum: ((com.tabula.v3.data.model.ImageFile) -> Unit)? = null,
+    /** 归类 = 复制，所以必须给「清理原图」入口：待清理张数（0 = 不显示入口）。 */
+    val pendingCleanupCount: Int = 0,
+    /** 点「清理原图」——与图库顶栏那枚橙色扫帚同一个回调（MainActivity 的确认框流程）。 */
+    val onCleanupSourceImages: () -> Unit = {}
+)
 
 /**
  * NAS 清单的牌堆整理页。
@@ -147,14 +179,15 @@ fun NasDeckScreen(
     /** r676（用户：「上滑隔离的照片下次整理还出现」）：处置成功即记 seen，下次进牌堆不再出现。 */
     onNasDispose: (DeckItem.Nas) -> Unit = {},
     /**
-     * r765（用户报障「手机独有的牌堆下滑没法整理到某个图集」）：与本机牌堆同一套下滑归类。
+     * r776（用户拍板「和手机牌堆的保持一致」）：下滑归类的**整套**接线。
      *
-     * 只对**本机张**（手机独有在本牌堆里已经是 `DeckItem.Local`）生效；NAS 条目没有图集归属，
-     * 仍保持「下滑 = 保留」。null = 本页不支持归类（调用方没给图集）。
+     * r765 只把回调接上了，但归类模式在 `SwipeableCardStack` 内部只是个状态 ——
+     * 图集标签条（`DeckTagModeArea`/`AlbumDropTarget`）是**手机牌堆页面**画的，本页没有，
+     * 于是下滑进归类模式后屏幕上看不到任何图集，松手还会按 `albums[0]` 静默归错。
+     * 现在把「图集列表 + 标签条 + 归类后摘项 + 回执撤销 + 超时提交 + 新建图集」一并收进
+     * 这个参数对象，与手机牌堆同一套口径（也免去再往函数签名里塞 8 个参数挤寄存器）。
      */
-    onClassifyLocal: ((com.tabula.v3.data.model.ImageFile, com.tabula.v3.data.model.Album) -> Unit)? = null,
-    /** 归类时要展示的图集（与手机牌堆同一份，隐藏图集已在外层滤掉）。 */
-    albums: List<com.tabula.v3.data.model.Album> = emptyList()
+    classifyArgs: NasDeckClassifyArgs = NasDeckClassifyArgs()
 ) {
     val isDarkTheme = com.tabula.v3.ui.theme.LocalIsDarkTheme.current
     val textColor = LqColor.primaryText(isDarkTheme)
@@ -171,6 +204,23 @@ fun NasDeckScreen(
     val safeIndex = index.coerceIn(0, items.lastIndex.coerceAtLeast(0))
     val current = items.getOrNull(safeIndex)
 
+    // r776：与手机牌堆同一套归类状态 —— 标签条要跟着「拖动中选中了哪一行哪一格」实时高亮，
+    // 所以 isClassifyMode / selectedAlbumIndex / tagPositions 三件必须由**页面**持有
+    // （CardStack 通过 onClassifyModeChange / onSelectedIndexChange 回报，标签条回写位置）。
+    val classifyAlbums = classifyArgs.albums
+    val canClassifyHere = current is DeckItem.Local &&
+        classifyArgs.onClassify != null && classifyAlbums.isNotEmpty()
+    var isClassifyMode by remember { mutableStateOf(false) }
+    // ⚠️ 不要用 albums 当 key：外层每次重组都会 `filter` 出一个新 List 实例，
+    // key 一变就把拖动中选到的格子重置成第一个图集（手势会「跳」）。
+    // 进入归类模式时 CardStack 自己会把索引置为默认值并回传，这里只镜像。
+    var selectedAlbumIndex by remember { androidx.compose.runtime.mutableIntStateOf(1) }
+    val tagPositions = remember { androidx.compose.runtime.mutableStateMapOf<Int, com.tabula.v3.ui.components.TagPosition>() }
+    // 刚被归类的那一张（撤销时按原位置插回本批）。
+    var lastClassified by remember { mutableStateOf<Pair<com.tabula.v3.data.model.ImageFile, Int>?>(null) }
+    // 每次新回执自增：连续两张归类都保持 visible=true 时，旧计时不会重启（UndoSnackbar 的 undoToken 语义）。
+    var receiptSeq by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+
     // 回执不跟着 current.key 重置：在查看器里上滑处置后卡片已经翻到下一张，回执还得留着让人看见。
     var message by remember { mutableStateOf<String?>(null) }
     // r748（用户实锤「上滑删掉再撤销，完成页还算删除」）：记住最近一次成功隔离的 NAS 项与位置。
@@ -180,6 +230,9 @@ fun NasDeckScreen(
     fun receiptKind(text: String?): String = when {
         text == null -> "none"
         text.startsWith("已撤销") -> "undone"
+        // r776：归类回执（「已添加到「X」」）既要有撤销，也要在超时时提交归档 ——
+        // 字符串判据集中在这里，别散到调用点（与 r698 同一条规矩）。
+        text.startsWith("已添加到") -> "classified"
         text.contains("移入隔离区") -> "quarantined"
         else -> "other"
     }
@@ -200,6 +253,9 @@ fun NasDeckScreen(
             val dwell = when (receiptKind(message)) {
                 "quarantined" -> 6_000L
                 "undone" -> 3_000L
+                // r776：归类回执必须比 UndoSnackbar 自己的 3 秒**长**——它是靠 onDismiss（超时）
+                // 才提交归档的；这里先清掉 message 就等于把「确认归档」这一步吞了（只入队不复制）。
+                "classified" -> 4_000L
                 else -> 2_500L
             }
             kotlinx.coroutines.delay(dwell)
@@ -394,13 +450,28 @@ fun NasDeckScreen(
                     swipeStyle = SwipeStyle.SHUFFLE,
                     // r765：本机张 = 与本机牌堆同款「下滑归类」；NAS 条目仍「下滑保留」。
                     // 逐张判定：同一个牌堆里手机那几张和 NAS 项混排，开关跟着当前卡走。
-                    enableDownSwipeClassify =
-                        current is DeckItem.Local && onClassifyLocal != null && albums.isNotEmpty(),
-                    albums = albums,
-                    onClassifyToAlbum = { image, album -> onClassifyLocal?.invoke(image, album) },
-                    // 「新建图集」的入口在手机牌堆底部标签区（DeckTagModeArea），本页没有那条条，
-                    // 传 null 让归类面板不显示一个点不动的假按钮。
-                    onCreateNewAlbum = null,
+                    // r776：判据抽成 canClassifyHere —— 标签条、通关卡、手势三处必须同一口径。
+                    enableDownSwipeClassify = canClassifyHere,
+                    albums = classifyAlbums,
+                    onClassifyToAlbum = { image, album ->
+                        // r776（用户拍板「和手机牌堆的保持一致」）：与手机牌堆同一条链 ——
+                        // 入队（延迟提交，撤销只是取消排队、文件还没动）→ 从本批摘掉 → 可撤销回执。
+                        // 以前只入队不摘项：卡片原地不动、也没回执，用户看到的就是「下滑了没反应」。
+                        val at = safeIndex
+                        classifyArgs.onClassify?.invoke(image, album)
+                        classifyArgs.onRemoveClassified?.invoke(image)
+                        lastClassified = image to at
+                        message = "已添加到「${album.name}」"
+                        receiptSeq += 1
+                    },
+                    // 「新建图集」走外层与手机牌堆同一个新建对话框（本页不再有假按钮）。
+                    onCreateNewAlbum = classifyArgs.onCreateAlbum?.let { create ->
+                        { image: com.tabula.v3.data.model.ImageFile -> create(image) }
+                    },
+                    onClassifyModeChange = { isClassifyMode = it },
+                    onSelectedIndexChange = { selectedAlbumIndex = it },
+                    tagPositions = tagPositions,
+                    tagsPerRow = classifyArgs.tagsPerRow,
                     onDownSwipeTrigger = {
                         val cur = items.getOrNull(safeIndex)
                         if (cur is DeckItem.Nas &&
@@ -439,21 +510,69 @@ fun NasDeckScreen(
             // 底部亮色提示（金色回执/白字）会透过 5% 与查看器自己的详情胶囊视觉重叠（用户实锤）。
             // 查看器打开时整块隐藏；其他页面底部是图片网格没有这个问题，全局查看器背景不动。
             if (viewing == null) Column(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = BOTTOM_TOGGLE_CLEARANCE),
+                Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Text(
-                    "${(items.size - safeIndex - 1).coerceAtLeast(0)} 张待整理",
-                    color = textColor.copy(alpha = 0.5f),
-                    fontSize = LqFont.Caption,
-                    fontWeight = FontWeight.Medium,
-                    letterSpacing = 2.sp
-                )
-                if (busy) {
-                    Text("正在处理…", color = secondary, fontSize = LqFont.Caption)
+                // r776（用户拍板「和手机牌堆的保持一致」）：当前这张是本机张时，底部换成
+                // **与手机牌堆同一个** DeckTagModeArea —— 非归类态显示「N 张待整理」，
+                // 下滑进归类态显示图集标签条（拖动换行换格，松手 genie 飞向选中的那枚）。
+                // 以前本页没有这条条：下滑进了归类模式却看不到任何图集，松手按 albums[0] 静默归错。
+                if (canClassifyHere) {
+                    // 标签条内部自带 96dp 底部留白（与手机牌堆一样，就是给「卡片/图库」胶囊让位的），
+                    // 这里**不再叠** BOTTOM_TOGGLE_CLEARANCE，否则标签会被顶高 92dp，与手机牌堆不齐。
+                    CleanupSourceEntry(
+                        count = classifyArgs.pendingCleanupCount,
+                        onClick = classifyArgs.onCleanupSourceImages
+                    )
+                    Box(Modifier.fillMaxWidth().height(180.dp)) {
+                        com.tabula.v3.ui.screens.DeckTagModeArea(
+                            tagSelectionMode = com.tabula.v3.data.preferences.TagSelectionMode.SWIPE_AUTO,
+                            isClassifyMode = isClassifyMode,
+                            isAlbumCleanupMode = false,
+                            remaining = (items.size - safeIndex - 1).coerceAtLeast(0),
+                            videosLoading = false,
+                            textColor = textColor,
+                            albums = classifyAlbums,
+                            selectedAlbumIndex = selectedAlbumIndex,
+                            currentImage = current.image,
+                            tagPositions = tagPositions,
+                            tagsPerRow = classifyArgs.tagsPerRow,
+                            // SWIPE_AUTO 下固定标签点击用不到；归类本身由 CardStack 的
+                            // onClassifyToAlbum 统一触发（与手机牌堆同一个入口，不重复调用）。
+                            onPickFixedTagAlbum = { _, _ -> },
+                            onSwipeClassifyToAlbum = { _, _ -> },
+                            onAddAlbumClick = { image ->
+                                image?.let { classifyArgs.onCreateAlbum?.invoke(it) }
+                            },
+                            backdropLayer = null
+                        )
+                    }
+                } else {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = BOTTOM_TOGGLE_CLEARANCE),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            "${(items.size - safeIndex - 1).coerceAtLeast(0)} 张待整理",
+                            color = textColor.copy(alpha = 0.5f),
+                            fontSize = LqFont.Caption,
+                            fontWeight = FontWeight.Medium,
+                            letterSpacing = 2.sp
+                        )
+                        if (busy) {
+                            Text("正在处理…", color = secondary, fontSize = LqFont.Caption)
+                        }
+                        // r776（用户拍板「那就复制，但是要有清理原图的选项」）：归类 = 复制一份到
+                        // 目标图集，原图留在原处。这里补上与图库顶栏那枚橙色扫帚**同一个回调**的入口。
+                        CleanupSourceEntry(
+                            count = classifyArgs.pendingCleanupCount,
+                            onClick = classifyArgs.onCleanupSourceImages
+                        )
+                    }
                 }
             }
         }
@@ -468,12 +587,21 @@ fun NasDeckScreen(
         message = message.orEmpty(),
         undoText = "撤销",
         duration = if (receiptKind(message) == "quarantined") 6_000L else 3_000L,
-        undoToken = (vm.lastNasQuarantineMoves.firstOrNull()?.quarantinePath?.hashCode() ?: 0),
+        // r776：改用「每来一条新回执就自增」的令牌 —— 连续两张归类时 visible 一直是 true，
+        // 旧的三秒计时不会重启（UndoSnackbar 的 undoToken 就是为这个语义留的）。
+        undoToken = receiptSeq,
         onUndo = {
             if (message?.startsWith("已移入回收站") == true) {
                 // r724：手机独有上滑的撤销——DeckScreen 侧取消延迟提交、卡片插回。
                 onLocalUndo?.invoke()
                 message = null
+            } else if (receiptKind(message) == "classified") {
+                // r776：归类撤销 = 取消排队（文件还没被复制，无需删任何东西）+ 卡片插回原位。
+                classifyArgs.onUndoQueue?.invoke()
+                lastClassified?.let { (image, at) -> classifyArgs.onRestoreClassified?.invoke(image, at) }
+                lastClassified = null
+                receiptSeq += 1
+                message = "已撤销，这张没有归入图集。"
             } else if (receiptKind(message) == "quarantined") {
                 busy = true
                 scope.launch {
@@ -492,7 +620,14 @@ fun NasDeckScreen(
                 }
             }
         },
-        onDismiss = { message = null },
+        onDismiss = {
+            // r776：归类回执超时 = 用户确认归档，与手机牌堆同一个语义（Snackbar 消失才真正复制）。
+            if (receiptKind(message) == "classified") {
+                classifyArgs.onCommitQueue?.invoke()
+                lastClassified = null
+            }
+            message = null
+        },
         // r742：落点统一由 UndoSnackbarAnchor 定义。本页根 Box 与手机牌堆同构
         // （无 navigationBarsPadding，计数条由主 Column 的 navigationBarsPadding+92dp 抬到更高处），
         // 74dp 在本页同样成立：条体覆盖「X 张待整理」、条底仍高于卡片/图库胶囊顶。
@@ -646,3 +781,34 @@ fun NasDeckScreen(
 }
 
 
+
+/**
+ * r776（用户拍板「那就复制，但是要有清理原图的选项」）：牌堆里的「N 张原图待清理」入口。
+ *
+ * 下滑归类 = **复制**一份到目标图集（`addImageToSystemAlbum`，不需要任何系统写授权，
+ * 所以归类才能静默又快），原图留在原文件夹。归完必须有个地方把原图清掉 ——
+ * 图库顶栏那枚橙色扫帚（`DeckGalleryGrid` 的 `onCleanupSourceImages`）就是同一件事，
+ * 这里复用同一个回调，清完两边计数一起归零。
+ *
+ * `count <= 0` 时整段不渲染（不占位、不留空白）。
+ */
+// detekt = ModifierMissing，lint = ComposeModifierMissing（同一条规则两个工具两个 ID，见 r549 教训）。
+@Suppress("ModifierMissing", "ComposeModifierMissing")
+@Composable
+private fun CleanupSourceEntry(count: Int, onClick: () -> Unit) {
+    if (count <= 0) return
+    val secondary = LqColor.secondaryText()
+    Text(
+        text = "$count 张原图待清理 · 点此清理",
+        color = com.tabula.v3.ui.theme.LqColor.AccentBlue,
+        fontSize = LqFont.Caption,
+        fontWeight = FontWeight.Medium,
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null
+            ) { onClick() }
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+    )
+}

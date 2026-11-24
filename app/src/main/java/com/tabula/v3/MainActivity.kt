@@ -720,10 +720,20 @@ fun TabulaApp(
             albumCleanupEngine.getAlbumCleanupInfo(album)
         }
     }
-    
+
+    // r776（用户拍板「那就复制，但是要有清理原图的选项」）：归档 = 复制，原图要另清。
+    // 这个数字以前**只有图库顶栏**用（`pendingSourceImageUris.size`，且只在切到图集态时算一次），
+    // 牌堆那条 `pendingCleanupCount` 参数从来没有实参 ⇒ 恒为 0 ⇒ 入口永远不显示。
+    // 声明必须在这条 effect 之前（前向引用 Kotlin 不认）。
+    var pendingCleanupCount by remember { mutableIntStateOf(0) }
+
     // 当 albums 变化时刷新清理信息
     LaunchedEffect(albums) {
         refreshAlbumCleanupInfos()
+        // 图集一变（含「归类复制」后 imageCount 变化）就重算一次待清理原图张数。
+        pendingCleanupCount = runCatching {
+            albumManager.getCleanableUrisForAllAlbums().sourceUris.size
+        }.getOrDefault(0)
     }
 
     // ========== 推荐模式刷新触发器 ==========
@@ -1188,6 +1198,7 @@ fun TabulaApp(
             allImages = visibleForSorting,
             allImagesForCleanup = visibleImages,
             batchSize = currentBatchSize,
+            pendingCleanupCount = pendingCleanupCount,
             isLoading = isLoading,
             videosLoading = videosLoading,
             topBarDisplayMode = currentTopBarMode,

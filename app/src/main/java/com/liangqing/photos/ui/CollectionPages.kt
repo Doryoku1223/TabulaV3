@@ -117,11 +117,21 @@ fun NasOnlyCollectionScreen(
     // WebDAV 搬家在后台跑；失败回执把这一项放回列表（回滚），成功回执确认摘除。
     var nasPendingRemoval by remember { mutableStateOf<Set<String>>(emptySet()) }
     val rawItems = backlog?.nasOnly.orEmpty()
+    // r776（用户报障「隔离后撤销 / 隔离后到隔离区恢复，NAS 独有里还是没有」）：
+    // `viewerRemovedKeys` 是页面级**局部**状态，只增不减 —— 文件被撤销/还原回来后
+    // VM 的清单已经重新包含这一项，可它还压在这个集合里，于是「文件回来了、列表看不见」。
+    // 对账规则：清单里已经在的键，一律不再隐藏（幂等，失败回滚时天然无副作用）。
+    // ⚠️ 只对账「回执驱动的摘除」，不对账 `nasPendingRemoval`（乐观摘除期间清单还没更新，
+    // 一对账就把乐观效果抹掉了）。
+    val viewerHidden = remember(rawItems, viewerRemovedKeys) {
+        val present = rawItems.mapTo(HashSet(rawItems.size)) { it.identity.key }
+        viewerRemovedKeys - present
+    }
     // r310（跨页一致性）：以前只过滤 viewerItems，宫格 entries 仍用未过滤的 items，
     // 于是「查看器里删了、退回宫格那一项还在」（隔离区页 QuarantineScreen:209 早就是正确范式）。
     // 提到 items 这一层 ⇒ entries / byId / subtitle 计数同时生效；remember 保证引用稳定。
-    val items = remember(rawItems, viewerRemovedKeys, nasPendingRemoval) {
-        rawItems.filter { it.identity.key !in viewerRemovedKeys && it.identity.key !in nasPendingRemoval }
+    val items = remember(rawItems, viewerHidden, nasPendingRemoval) {
+        rawItems.filter { it.identity.key !in viewerHidden && it.identity.key !in nasPendingRemoval }
     }
     var viewing by remember { mutableStateOf<NasOnlyItem?>(null) }
     var viewingRect by remember { mutableStateOf(com.tabula.v3.ui.components.SourceRect()) }
@@ -496,14 +506,20 @@ fun PhoneOnlyCollectionScreen(
     // r734：回执胶囊的消息状态——必须在 CollectionScreen 调用**之前**声明（前向引用会让推断崩）。
     var phoneViewerReceipt by remember { mutableStateOf<String?>(null) }
     val rawItems = backlog?.phoneOnly.orEmpty()
+    // r776：与 NAS 独有一页同一条对账规矩（见 NasOnlyCollectionScreen 的 viewerHidden）——
+    // 清单里已经回来的键不再隐藏，撤销/还原后不会「文件回来了列表还空着」。
+    val viewerHidden = remember(rawItems, viewerRemovedKeys) {
+        val present = rawItems.mapTo(HashSet(rawItems.size)) { it.identity.key }
+        viewerRemovedKeys - present
+    }
     // 软删的文件还在 MediaStore，下次扫描仍会扫到 —— 与相册页同一条规矩：按回收站过滤。
     // 同一身份可能有多个副本 URI，全部都在回收站里才整项隐藏；**uris 为空的项必须保留**
     // （r137 实测：340 项的 uris 全空时 `all` 恒真会把整页清空——空 uris 保留显示，缩略图退图标占位）。
     // r310：回收站过滤 + 查看器剔除合到同一层，宫格 entries 才会同步更新。
-    val items = remember(rawItems, recycledKeys, viewerRemovedKeys) {
+    val items = remember(rawItems, recycledKeys, viewerHidden) {
         rawItems
             .filter { item -> item.uris.isEmpty() || item.uris.none { it in recycledKeys } }
-            .filter { item -> item.identity.key !in viewerRemovedKeys }
+            .filter { item -> item.identity.key !in viewerHidden }
     }
     var viewing by remember { mutableStateOf<PhoneOnlyItem?>(null) }
     var viewingRect by remember { mutableStateOf(com.tabula.v3.ui.components.SourceRect()) }
@@ -831,11 +847,16 @@ fun SizeMismatchCollectionScreen(
     var smReceiptKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
     var smPendingQuarantineKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
     val rawItems = backlog?.sizeMismatch.orEmpty()
+    // r776：与另两页同一条对账规矩（复合键版）—— 撤销/还原后清单里已经回来的组不再隐藏。
+    val viewerHidden = remember(rawItems, viewerRemovedKeys) {
+        val present = rawItems.mapTo(HashSet(rawItems.size)) { it.nasIdentity.key + "|" + it.phoneIdentity.key }
+        viewerRemovedKeys - present
+    }
     // r310（跨页一致性）：同 NAS 独有页，把剔除提到 items 这一层，宫格 entries 才会同步。
-    val items = remember(rawItems, viewerRemovedKeys, smPendingRemoval) {
+    val items = remember(rawItems, viewerHidden, smPendingRemoval) {
         rawItems.filter {
             val compound = it.nasIdentity.key + "|" + it.phoneIdentity.key
-            compound !in viewerRemovedKeys && compound !in smPendingRemoval
+            compound !in viewerHidden && compound !in smPendingRemoval
         }
     }
     var viewing by remember { mutableStateOf<SizeMismatchItem?>(null) }

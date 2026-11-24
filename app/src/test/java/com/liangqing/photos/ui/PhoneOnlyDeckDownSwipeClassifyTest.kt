@@ -6,16 +6,22 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * r765（用户报障③：「手机独有 的牌堆体验和手机本地图片的牌堆的体验没有对齐，比如下滑没法整理到某个图集」）。
+ * 手机独有牌堆的「下滑归类」必须与手机牌堆**整套**一致。
  *
- * 病根：手机独有的牌堆就是 NAS 牌堆那一个壳（`NasDeckScreen`），r725 起手机独有在里面已经是
- * `DeckItem.Local`，可这个壳一直写着 `enableDownSwipeClassify = false` + `albums = emptyList()`，
- * 于是同一张手机照片在手机牌堆能下滑归类、在手机独有牌堆下滑只是「保留」。
+ * 病史：
+ * - r765 只把一个回调接上了（`onClassifyLocal`），归类模式在 `SwipeableCardStack` 内部生效，
+ *   可图集标签条（`DeckTagModeArea`/`AlbumDropTarget`）是**手机牌堆页面**画的东西 ——
+ *   手机独有牌堆页没有它。于是下滑进了归类模式，屏幕上却看不到任何图集；
+ *   松手还会按 `albums[0]`（`fallbackTarget`，因为 `tagPositions` 是空表）**静默归到第一个图集**。
+ * - 同一轮里还有第二个缺口：归类成功后只「入队」，不摘项、不给回执 —— 卡片原地不动，
+ *   用户看到的就是「下滑了没反应」（r776 用户复测原话）。
  *
- * 这里钉住三件事：
- * ① 壳要能接收图集与归类回调，并按**当前卡是不是本机张**逐张开关下滑归类；
- * ② 归类必须走与手机牌堆同一条链（`albumArgs.onAlbumSelect`），不许另起一套复制逻辑；
- * ③ 不许再写死 `enableDownSwipeClassify = false`。
+ * 现在钉住四件事：
+ * ① 本页要真的画出标签条（`DeckTagModeArea`），而不是只有开关；
+ * ② 开关与标签条用**同一个**判据（`canClassifyHere`），不许两处各算一遍；
+ * ③ 归类后必须摘项 + 给「已添加到「X」」回执（回执超时才提交归档 = 延迟提交，撤销零风险）；
+ * ④ 归类 = 复制，所以本页必须有「清理原图」入口（同一个回调）；
+ * ⑤ 不许再写死 `enableDownSwipeClassify = false`。
  */
 class PhoneOnlyDeckDownSwipeClassifyTest {
 
@@ -31,27 +37,43 @@ class PhoneOnlyDeckDownSwipeClassifyTest {
     }
 
     @Test
-    fun `nas deck shell accepts albums and classify callback`() {
+    fun `nas deck shell draws the same tag bar as the phone deck`() {
         val deck = source("com/liangqing/photos/ui/NasDeckScreen.kt")
         assertTrue(
-            "要有归类回调参数",
-            deck.contains("onClassifyLocal: ((com.tabula.v3.data.model.ImageFile, com.tabula.v3.data.model.Album) -> Unit)?")
+            "本页要真的画图集标签条（DeckTagModeArea），否则下滑归类没有可选目标",
+            deck.contains("com.tabula.v3.ui.screens.DeckTagModeArea(")
         )
         assertTrue(
-            "要有图集参数",
-            deck.contains("albums: List<com.tabula.v3.data.model.Album> = emptyList()")
+            "标签条必须走 SWIPE_AUTO（与手机牌堆同一个模式）",
+            deck.contains("com.tabula.v3.data.preferences.TagSelectionMode.SWIPE_AUTO")
+        )
+        assertTrue(
+            "开关与标签条必须同一判据（canClassifyHere），否则会出现「开关开了但没标签条」",
+            deck.contains("enableDownSwipeClassify = canClassifyHere")
+        )
+        assertTrue(
+            "判据要跟当前卡走：本机张才归类（NAS 条目没有图集归属）",
+            deck.contains("val canClassifyHere = current is DeckItem.Local &&")
         )
         assertFalse(
             "不许再写死关闭下滑归类 —— 那就是 r765 的原始 bug",
             Regex("enableDownSwipeClassify\\s*=\\s*false").containsMatchIn(deck)
         )
+    }
+
+    @Test
+    fun `classify removes the card and shows an undoable receipt`() {
+        val deck = source("com/liangqing/photos/ui/NasDeckScreen.kt")
+        assertTrue("归类后要把这张从本批摘掉", deck.contains("classifyArgs.onRemoveClassified?.invoke(image)"))
+        assertTrue("要有可撤销回执（与手机牌堆同一句文案）", deck.contains("message = \"已添加到「"))
         assertTrue(
-            "开关要跟当前卡走：本机张才归类（NAS 条目没有图集归属）",
-            deck.contains("current is DeckItem.Local && onClassifyLocal != null && albums.isNotEmpty()")
+            "回执超时 = 确认归档（延迟提交语义，与手机牌堆 onDismiss 同款）",
+            deck.contains("classifyArgs.onCommitQueue?.invoke()")
         )
+        assertTrue("撤销 = 取消排队 + 卡片插回", deck.contains("classifyArgs.onUndoQueue?.invoke()"))
         assertTrue(
-            "归类面板要真的接到回调上",
-            deck.contains("onClassifyToAlbum = { image, album -> onClassifyLocal?.invoke(image, album) }")
+            "归类回执的停留时间必须长于胶囊自身的 3 秒，否则先清 message 就吞掉「确认归档」",
+            deck.contains("\"classified\" -> 4_000L")
         )
     }
 
@@ -64,7 +86,12 @@ class PhoneOnlyDeckDownSwipeClassifyTest {
             "手机独有牌堆要接手机牌堆同一条归类链（albumArgs.onAlbumSelect）",
             call.contains("p.albumArgs.onAlbumSelect(image.id, image.uri.toString(), album.id)")
         )
-        assertTrue("图集要与手机牌堆同源（同一份、滤掉隐藏图集）", call.contains("albums = p.albumArgs.albums.filter { !it.isHidden }"))
-        assertTrue("要有 onClassifyLocal 的实参", call.contains("onClassifyLocal = { image, album ->"))
+        assertTrue(
+            "图集要与手机牌堆同源（同一份、滤掉隐藏图集）",
+            call.contains("albums = p.albumArgs.albums.filter { !it.isHidden }")
+        )
+        assertTrue("要有 classifyArgs 的实参", call.contains("classifyArgs = com.liangqing.photos.ui.NasDeckClassifyArgs("))
+        assertTrue("撤销/提交要走 albumArgs 同一条链", call.contains("onUndoQueue = { p.albumArgs.onUndoAlbumAction() }"))
+        assertTrue("归类 = 复制 ⇒ 清理原图回调必须在", call.contains("onCleanupSourceImages = p.navArgs.onCleanupSourceImages"))
     }
 }

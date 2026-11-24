@@ -1415,13 +1415,44 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                                 p.onKeep(item.key)
                             }
                         },
-                        // r765（用户报障「手机独有的牌堆下滑没法整理到某个图集」）：
-                        // 手机独有在本牌堆里就是本机张（r725 起的 DeckItem.Local），
-                        // 下滑归类接的正是手机牌堆那条同源链（albumArgs.onAlbumSelect）。
-                        onClassifyLocal = { image, album ->
-                            p.albumArgs.onAlbumSelect(image.id, image.uri.toString(), album.id)
-                        },
-                        albums = p.albumArgs.albums.filter { !it.isHidden }
+                        // r765 → r776（用户拍板「和手机牌堆的保持一致」）：手机独有在本牌堆里
+                        // 就是本机张（r725 起的 DeckItem.Local），下滑归类从此走**整套**同源链：
+                        // 标签条（本页渲染）+ 入队（outAlbumSelect）+ 摘项 + 可撤销回执 + 超时提交。
+                        // r765 只接了入队，于是「下滑了没反应、卡片还在」，用户判定为"不行"。
+                        classifyArgs = com.liangqing.photos.ui.NasDeckClassifyArgs(
+                            albums = p.albumArgs.albums.filter { !it.isHidden },
+                            tagsPerRow = p.displayArgs.tagsPerRow,
+                            onClassify = { image, album ->
+                                p.albumArgs.onAlbumSelect(image.id, image.uri.toString(), album.id)
+                            },
+                            onRemoveClassified = { image ->
+                                // 与手机牌堆同款：卡片已飞出，从本批摘掉；索引越界退回最后一张。
+                                local.nasDeckItems = local.nasDeckItems.filterNot { it.key == image.key }
+                                if (local.nasDeckIndex > local.nasDeckItems.lastIndex) {
+                                    local.nasDeckIndex = local.nasDeckItems.lastIndex.coerceAtLeast(0)
+                                }
+                            },
+                            onRestoreClassified = { image, at ->
+                                // 幂等插回（与 onRestoreNasItem 同一条防重复规矩）。
+                                if (local.nasDeckItems.none { it.key == image.key }) {
+                                    val insertAt = at.coerceIn(0, local.nasDeckItems.size)
+                                    local.nasDeckItems = local.nasDeckItems.toMutableList().apply {
+                                        add(insertAt, com.liangqing.photos.deck.DeckItem.Local(image))
+                                    }
+                                    local.nasDeckIndex = insertAt
+                                }
+                            },
+                            onUndoQueue = { p.albumArgs.onUndoAlbumAction() },
+                            onCommitQueue = { p.albumArgs.onCommitArchive() },
+                            onCreateAlbum = { image ->
+                                // 与手机牌堆同一个新建对话框：轮盘拖到「新建」，建完直接归类。
+                                local.pendingClassifyImage = image
+                                local.showCreateAlbumDialog = true
+                            },
+                            // 归类 = 复制：原图待清理入口必须跟着走（图库顶栏那枚橙色扫帚同一个回调）。
+                            pendingCleanupCount = p.pendingCleanupCount,
+                            onCleanupSourceImages = p.navArgs.onCleanupSourceImages
+                        )
                     )
                 }
                 else -> {

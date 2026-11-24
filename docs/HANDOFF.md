@@ -1,16 +1,18 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r775 快照 · 2026-11-24）
+## 🚨 换手第一屏（r776 快照 · 2026-11-24）
 
 ### 0. 一句话现状
 
-- **HEAD**（r775，本轮 commit 见 `git log -1`），版本 **600 / 0.61.12-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。上一出货轮 r774 = 599 / 0.61.11。
-- **出货包** = `两清-r775-扫描后自动核对与VPN放行-0.61.12.apk`（126,568,182 B / md5 `e2de593e9cf548fb52c203abd7f6d0f8`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=197` / `CollectionScreenKt=187` / `AlbumViewScreenKt=164` / `DeckScreenKt=159`。
-- **GATE** = `testDebugUnitTest` **1424 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（39W）**。
-- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发上面那个 600**，旧包别发。
-- **用户报障状态**：①②③④（撤销/上滑翻下一张/隔离区弹窗/手机独有归类）**r773/r774 已修但未真机实测**（见 §0.43/§0.44）。**r775 新修**：⑤「NAS 独有失效条目核对不随扫描自动核对」+ ⑥「外面用 Tailscale（流量或外部 WiFi）自动同步被 Wi-Fi 闸挡住」——见 §0.45。请装 600 复测全部。
+- **HEAD**（r776，本轮 commit 见 `git log -1`），版本 **601 / 0.61.13-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。上一出货轮 r775 = 600 / 0.61.12。
+- **出货包** = `两清-r776-手机独有牌堆归类对齐与回执-0.61.13.apk`（126,617,334 B / md5 `fa60144b5a87c2d8c0e0a6b2d4803e99`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=232`（⚠️ 本轮 197→232，只剩 23 格余量，见 §0.46 债）/ `CollectionScreenKt=187` / `AlbumViewScreenKt=164` / `DeckScreenKt=159`。
+- **GATE** = `testDebugUnitTest` **1425 通过 / 0 失败 / 8 skipped**（`--rerun-tasks` 强制重跑确认）+ detekt 0 + lint **0 Error（39W）**。
+- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发上面那个 601**，旧包别发。
+- **用户报障状态**：①②③④ 从 r773/r774 起一直**未真机确认**；**r776 重做了 ③④ 的根因**（③弹窗改为「有副本才弹、没副本给回执」，④手机独有牌堆补上标签条/摘项/回执/清理原图）+ 新增 ⑦「隔离↔隔离区联动」的自愈对账。见 §0.46。请装 601 复测。
 
-### 1. 接手第一件事：请用户装 600，回归这些点
+### 1. 接手第一件事：请用户装 601，回归这些点
+
+> **r776 的复测清单在 §0.46 末尾**（③④⑦ 三条必须在真机上验；本轮全部只过了机器门禁）。
 
 **r767–r772 说明**：这六轮都是**零观感变化**（玻璃画刷收口 / Compose 性能项 / 警告清理 / 护栏），像素与 593 逐字一致。**r773 是真实行为修复**（还原/撤销后刷新不丢，见 §0.43），要真机验。
 
@@ -181,6 +183,36 @@
 不是「同一实现抄两遍」。合并属重构高风险区，**建议不做**。
 
 ---
+
+### 0.46 r776（2026-11-24）—— 手机独有牌堆归类「整套对齐」+ 还原回执 + 联动自愈对账（出货 601 / 0.61.13）
+
+上一轮（r775）出货后用户复测仍报四条，**其中三条我前三次都判断错了根因**。本轮先只读代码取证，再把结论摊给用户拍板（每项都带「做什么/影响面/代价/风险」），拍完才动手。
+
+**② 归类到底是复制还是剪切（用户提问，不是 bug）**：确认是**复制**——`queueImageToAlbum` → `commitPendingArchive` → `SyncManager.addImageToSystemAlbum()`（新建一份文件，原图留在原地）。移动链 `moveImageToBucket()` 只给图集详情页的批量「移动」用。用户拍板「那就复制，但是要有清理原图的选项」⇒ 本轮把清理入口补进牌堆（见下）。
+
+**④ 手机独有牌堆下滑「不行」的真根因（第三次才找对）**：
+- r765 把 `enableDownSwipeClassify` 接上了，但**归类模式只是 `SwipeableCardStack` 内部的布尔**；用户能看见的图集标签条（`DeckTagModeArea` → `AlbumDropTarget`）是**手机牌堆页面**画的，`NasDeckScreen` 从来没画过。于是：下滑 → 静默进归类模式 → 屏幕上没有任何图集 → 松手 → `tagPositions` 是空表，genie 落 `fallbackTarget`（屏幕底部空白）→ **按 `albums[0]` 静默归类**。
+- 第二个缺口：归类成功只「入队」，不摘项、不给回执 ⇒ 卡片原地不动，观感就是「下滑了没反应」。
+- 用户拍板「和手机牌堆的保持一致」⇒ 本轮把整套接进 `NasDeckScreen`：`NasDeckClassifyArgs`（`@Immutable` 参数对象，避免再往函数签名塞 8 个参数挤寄存器）携带图集/每行标签数/入队/摘项/插回/撤销排队/提交归档/新建图集/待清理张数/清理回调；页面持有 `isClassifyMode` / `selectedAlbumIndex` / `tagPositions` 三件状态并**真的渲染 `DeckTagModeArea`**；回执文案与手机牌堆同一句「已添加到「X」」，**超时才提交归档**（延迟提交 = 撤销零风险），`receiptKind` 增 `classified`（dwell 4s > 胶囊自身 3s —— 否则先被 `message=null` 清掉，`onDismiss` 不触发，归档永远不落盘）。
+
+**③「手机上也要恢复吗」不弹的真根因**：`restoreMany`/`offerPhoneRestore` 里 `phoneCopyCount` 查的是 MediaStore（**故意含 `IS_TRASHED`**，见 `MediaRowSource.kt:27`）。NAS 独有的条目手机上连回收站记录都没有 ⇒ 计数 0 ⇒ 弹窗被 r763 的规则静默吞掉；而这个弹窗被查看器全屏盖住时，连页面 `notice` 槽那句说明也看不见 ⇒ 用户眼里「什么都没发生」。用户拍板「有就弹，没就给回执」⇒ 新增 `QuarantineViewModel.restoreReceipt`，在隔离区页**查看器之上**浮一枚同款回执胶囊（「已还原 N 项 · 手机相册里没有这些照片（只还原了 NAS 上的）」）；有副本时照旧弹「去手机端恢复」。
+
+**⑦ 隔离↔隔离区联动（「隔离后撤销，两边都看不到」/「隔离后到隔离区恢复，还是两边都不见了」）**：文件侧 r773 已补双向快照失效，清单侧漏了——`CollectionPages` 三页各自用**页面级局部状态** `viewerRemovedKeys` 过滤列表，**只增不减**；文件被撤销/还原回来后 VM 的 `currentBacklog` 已重新包含这一项，可它还压在那个集合里 ⇒ 文件回来了、列表看不见。修：三页各加一条派生对账 `viewerHidden = viewerRemovedKeys - 清单里已存在的键`（幂等；**只对账回执驱动的摘除，不对账 `nasPendingRemoval`**——乐观摘除期间清单还没更新，一对账就抹掉乐观效果）。用户拍板「自愈对账 + 诊断日志，装机复现」⇒ 若真因仍不是这条，`viewerHidden` 也能兜住这一类；`LqQuarantine` 日志已覆盖 `undo buffer` / `undo restore` / `quarantine restore` / `phone restore prompt` / `deck restore prompt`。
+
+**改动文件**：`NasDeckScreen.kt`（`NasDeckClassifyArgs` + 标签条 + 归类链 + `CleanupSourceEntry`）、`DeckScreen.kt`（`classifyArgs` 实参 + 摘项/插回/新建图集/清理回调）、`MainActivity.kt`（`pendingCleanupCount` 实参，此前恒为默认 0 ⇒ 牌堆里的清理入口永远不显示）、`QuarantineViewModel.kt`（`restoreReceipt` + 两处 else 分支）、`QuarantineScreen.kt`（查看器之上的回执胶囊）、`CollectionPages.kt`（三页对账）、`app/build.gradle.kts`（601）。
+
+**护栏**：重写 `PhoneOnlyDeckDownSwipeClassifyTest`（4 条，钉「本页真的画 `DeckTagModeArea`」「开关与标签条同一判据 `canClassifyHere`」「归类要摘项 + 回执 + 超时提交」「`classified` dwell 必须长于 3 秒」）。
+
+**验证**：`--rerun-tasks` 强制重跑全量单测 **1425 / 0 / 8** + detekt 0 + lint 0 Error/39W + dex PASS + aapt2 包内 601。**三条全部未真机验证**（`adb devices` 空）。
+
+**⚠️ 这轮留下的债（下一轮先处理）**：`NasDeckScreenKt` 寄存器 197 → **232**（红线 255，只剩 23）。降法只有两条有效路径（见 `.workbuddy/memory/MEMORY.md` 的 r649 口径）：**把底部「标签条 + 清理入口 + 提示」整块抽成被主函数调用的私有 `@Composable`**（r620 `DeckFixedTapArea` 同一手法），或把 `NasDeckClassifyArgs` 拆小。别靠删注释/删死代码，那不降数。
+
+**让用户复测（必须真机）**：
+1. 手机独有牌堆 → **下滑**：应出现与手机牌堆一模一样的图集标签条（不是空白、不是没反应）；拖到某个图集松手 → 回执「已添加到「X」」+ 卡片消失 + 可撤销；不点撤销等 3 秒 → 图集里真的多出这张。
+2. 同一个牌堆 → 归完之后底部应出现「N 张原图待清理 · 点此清理」，点了要弹与图库那枚橙色扫帚同一个确认框。
+3. 隔离区 → 打开大图 → **下滑还原**：手机相册/回收站里有这一份 → 弹「手机上也要恢复吗」；没有 → 大图上浮出回执胶囊写明只还原了 NAS 那份（**不许再出现「什么都没发生」**）。
+4. NAS 独有 → 大图上滑隔离 → 点回执「撤销」：这张必须回到宫格（且此时刷新一次仍在）；隔离区 → 还原同一条，NAS 独有里也要回来。
+5. 顺手验 r775 两条：普通下拉扫描后失效条目自动核对、Tailscale（流量/外部 WiFi）下自动扫描能跑。
 
 ### 0.45 r775（2026-11-24）—— 失效核对随扫描自动跑 + Tailscale 外网放行（出货 600 / 0.61.12）
 
