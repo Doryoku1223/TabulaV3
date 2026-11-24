@@ -88,7 +88,7 @@ fun LqConfirmDialog(
             color = effectiveBgColor,
             tonalElevation = 6.dp,
             modifier = Modifier
-                .width(320.dp)
+                .width(LqResponsive.dialogWidth())
                 .shadow(elevation = 12.dp, shape = RoundedCornerShape(28.dp))
         ) {
             Column(

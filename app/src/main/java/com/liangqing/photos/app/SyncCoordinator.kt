@@ -92,6 +92,19 @@ class SyncCoordinator(
             val phone = async { phoneSource.snapshot(phoneScope) }
             nas.await() to phone.await()
         }
+        // r782（真机实测：Android 12 备用机 `phone=0 aligned=0`，权限已 granted、App 相册能列出照片，
+        // 但同步的手机侧读到空 —— 整个库被判成「NAS 独有」并熔断）。三个数就能定死是哪条出口吃掉的：
+        //   rowsRead=0 但相册有照片  ⇒ 查询本身没拿到（权限/URI/分区）
+        //   unreadableRows 非空      ⇒ 行缺 SIZE，被记成不可读（这轮扫描会判不完整 → 熔断）
+        //   rowsRead>0 但 inScope=0  ⇒ 全部落在 syncFolders 之外（前缀口径不匹配）
+        android.util.Log.i(
+            "LqPhone",
+            "snapshot rows=${phoneSnapshot.rowsRead} identities=${phoneSnapshot.entriesByIdentity.size} " +
+                "inScopeEntries=${phoneSnapshot.totalEntries} " +
+                "outOfScope=${phoneSnapshot.outOfScopeIdentities.size} " +
+                "unreadable=${phoneSnapshot.unreadableRows.size} scope=${phoneScope.size}"
+        )
+
         // r482：从手机快照里摘掉软删进 App 回收站的那些 URI。整条 identity 的副本全被摘掉
         // 时身份自然消失（差额交给 NAS 独有），还留着副本的身份保持不变。
         val effectivePhoneEntries = if (excludedUris.isEmpty()) phoneSnapshot.entriesByIdentity

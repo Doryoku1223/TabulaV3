@@ -174,6 +174,14 @@ private fun TopBarContent(
     val buttonBgColor = LqColor.elevatedControl(isDarkTheme)
     val buttonIconColor = LqColor.onElevatedControl(isDarkTheme)
     val accentColor = LqColor.AccentBlue
+    // r782（用户报障「备用机小屏，界面打挤，尤其牌堆顶部」）：顶栏原来是「日期 + 4 枚 44dp 图标」
+    // 无任何窄屏分支 —— 360dp 的机器上 200dp 图标 + 20dp 左边距直接把日期挤到图标上。
+    // 窄屏（< 400dp）收一档：图标 44→40、间距 8→6（省 24dp），日期字号降一级。
+    // r783：断点与尺寸收敛到 `LqResponsive`（全 App 唯一来源）——这里原来自己写了个 `< 400`，
+    // 两套断点各写各的，迟早分叉。字号仍按 compact 降一级。
+    val compactTopBar = LqResponsive.isCompact()
+    val actionSize = LqResponsive.actionSize()
+    val actionGap = LqResponsive.actionGap()
 
     Row(
         modifier = modifier
@@ -247,10 +255,16 @@ private fun TopBarContent(
                         text = if (totalCount <= 0) "--" else "${currentIndex + 1}/$totalCount",
                         style = MaterialTheme.typography.displayMedium.copy(
                             fontWeight = FontWeight.Bold,
-                            fontSize = LqFont.Hero
+                            fontSize = if (compactTopBar) LqFont.Display else LqFont.Hero
                         ),
                         color = textColor,
-                        modifier = Modifier.offset(x = PageInsets.DECK_INDEX_OFFSET)
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        // r782：窄屏必须把这些「左块」限制成"占剩余宽度"，否则 4 枚图标会被挤出去
+                        //（r711 在清理模式分支踩过同一个坑，这里补齐普通模式的两支）。
+                        modifier = Modifier
+                            .weight(1f)
+                            .offset(x = PageInsets.DECK_INDEX_OFFSET)
                     )
                 }
                 TopBarDisplayMode.DATE -> {
@@ -265,10 +279,14 @@ private fun TopBarContent(
                         text = dateText,
                         style = MaterialTheme.typography.displayMedium.copy(
                             fontWeight = FontWeight.Bold,
-                            fontSize = LqFont.Display
+                            fontSize = if (compactTopBar) LqFont.Headline else LqFont.Display
                         ),
                         color = textColor,
-                        modifier = Modifier.offset(x = PageInsets.DECK_DATE_OFFSET)
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .weight(1f)
+                            .offset(x = PageInsets.DECK_DATE_OFFSET)
                     )
                 }
             }
@@ -290,10 +308,11 @@ private fun TopBarContent(
                     },
                     backgroundColor = if (cleanup.isAlbumCleanupMode) accentColor.copy(alpha = 0.15f) else buttonBgColor,
                     iconColor = if (cleanup.isAlbumCleanupMode) accentColor else buttonIconColor,
-                    forceNormalStyle = cleanup.isAlbumCleanupMode  // 高亮时强制使用普通样式
+                    forceNormalStyle = cleanup.isAlbumCleanupMode,  // 高亮时强制使用普通样式
+                    size = actionSize
                 )
                 
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(actionGap))
             }
 
             // r233：专项清理入口。形态与旁边「选择图集」完全一致（同一个 ActionIconButton），不新造按钮。
@@ -306,10 +325,11 @@ private fun TopBarContent(
                         cleanup.onDuplicateCleanupClick()
                     },
                     backgroundColor = buttonBgColor,
-                    iconColor = buttonIconColor
+                    iconColor = buttonIconColor,
+                    size = actionSize
                 )
 
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(actionGap))
             }
             
             // 回收站图标按钮
@@ -323,6 +343,7 @@ private fun TopBarContent(
                 backgroundColor = buttonBgColor,
                 iconColor = buttonIconColor,
                 badge = trashBadge,
+                size = actionSize,
                 modifier = if (onTrashButtonBoundsChanged != null) {
                     Modifier.onGloballyPositioned { coordinates ->
                         onTrashButtonBoundsChanged(coordinates.boundsInRoot())
@@ -332,7 +353,7 @@ private fun TopBarContent(
                 }
             )
 
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(actionGap))
 
             // 设置图标按钮
             ActionIconButton(
@@ -343,7 +364,8 @@ private fun TopBarContent(
                     onSettingsClick()
                 },
                 backgroundColor = buttonBgColor,
-                iconColor = buttonIconColor
+                iconColor = buttonIconColor,
+                size = actionSize
             )
         }
     }
@@ -382,7 +404,12 @@ fun ActionIconButton(
     badge: ImageVector? = null,
     // r456：传入已录制的背景层时走 Kyant0 式真 backdrop 玻璃（blur 26dp + N4 暗边/specular，
     // 与牌堆底部 ModeToggle 同套参数，r450/r451 真机验收过）；null 时保持手写 Canvas 版。
-    backdropLayer: androidx.compose.ui.graphics.layer.GraphicsLayer? = null
+    backdropLayer: androidx.compose.ui.graphics.layer.GraphicsLayer? = null,
+    /**
+     * r782（用户报障「备用机小屏，牌堆顶部打挤」）：触摸块尺寸可调。
+     * 默认 44dp 不变（图库顶栏等所有既有调用点行为一致）；牌堆顶栏在窄屏传 40dp。
+     */
+    size: androidx.compose.ui.unit.Dp = 44.dp
 ) {
     val isLiquidGlassEnabled = LocalLiquidGlassEnabled.current
     val useRealBackdrop = backdropLayer != null && isLiquidGlassEnabled && !forceNormalStyle
@@ -401,7 +428,7 @@ fun ActionIconButton(
     if (useRealBackdrop) {
         Box(
             modifier = modifier
-                .size(44.dp)
+                .size(size)
                 .clip(RoundedCornerShape(12.dp))
                 // 先描边后 clickable（ModifierClickableOrder：形变类修饰符要在点击区之前）
                 .border(1.dp, hairlineColor, RoundedCornerShape(12.dp))
@@ -441,7 +468,7 @@ fun ActionIconButton(
         // 液态玻璃模式：使用玻璃按钮
         PhysicalLiquidGlassBox(
             modifier = modifier
-                .size(44.dp)
+                .size(size)
                 .clip(RoundedCornerShape(12.dp))
                 .border(1.dp, hairlineColor, RoundedCornerShape(12.dp))
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
@@ -496,7 +523,7 @@ fun ActionIconButton(
         // 普通模式：使用 Box 而不是 IconButton，避免圆形默认样式
         Box(
             modifier = modifier
-                .size(44.dp)
+                .size(size)
                 .clip(RoundedCornerShape(12.dp))
                 .background(backgroundColor)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),

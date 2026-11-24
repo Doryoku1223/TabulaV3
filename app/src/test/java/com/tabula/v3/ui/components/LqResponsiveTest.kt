@@ -1,0 +1,67 @@
+package com.tabula.v3.ui.components
+
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * r783（用户追加要求「其他页面也要做窄屏自适应，要适应多种屏幕比例和大小」）。
+ *
+ * 这一轮把散落的写死 dp 收进 [LqResponsive]，五个共用容器改读它（覆盖 20+ 页面）。
+ * 这里钉两件事：断点口径不许漂、容器不许再写回固定数字。
+ */
+class LqResponsiveTest {
+
+    private fun sourceRoot(): File =
+        listOf(File("src/main/java"), File("app/src/main/java"))
+            .firstOrNull { it.isDirectory }
+            ?: throw AssertionError("找不到源码目录，测试需在 app 模块目录下运行")
+
+    private fun read(path: String): String {
+        val f = File(sourceRoot(), path)
+        assertTrue("找不到源文件 $path", f.isFile)
+        return f.readText()
+    }
+
+    @Test
+    fun `breakpoints cover the real device widths`() {
+        // 真机实测：S10e 系统密度被覆盖成 540dpi ⇒ 1080/3.375 = 320dp，是挤到爆的那台。
+        assertEquals(LqWidthClass.COMPACT, LqResponsive.of(320))
+        assertEquals(LqWidthClass.COMPACT, LqResponsive.of(360))
+        assertEquals(LqWidthClass.COMPACT, LqResponsive.of(393))
+        assertEquals(LqWidthClass.COMPACT, LqResponsive.of(399))
+        assertEquals(LqWidthClass.REGULAR, LqResponsive.of(400))
+        assertEquals(LqWidthClass.REGULAR, LqResponsive.of(411))
+        assertEquals(LqWidthClass.REGULAR, LqResponsive.of(430))
+        assertEquals(LqWidthClass.REGULAR, LqResponsive.of(599))
+        // 平板 / 折叠展开 / 横屏 / 分屏
+        assertEquals(LqWidthClass.EXPANDED, LqResponsive.of(600))
+        assertEquals(LqWidthClass.EXPANDED, LqResponsive.of(1024))
+    }
+
+    @Test
+    fun `five shared containers read the tokens instead of hardcoded dp`() {
+        val topBar = read("com/tabula/v3/ui/components/LqTopBar.kt")
+        assertTrue("LqTopBar（16 个二级页）的标题安全边距要响应式",
+            topBar.contains("padding(horizontal = LqResponsive.topBarSideGutter())"))
+        assertTrue("LqTopBar 宽屏要限宽", topBar.contains(".then(Modifier.lqContentWidth())"))
+
+        val gallery = read("com/tabula/v3/ui/screens/DeckGalleryGrid.kt")
+        val passed = Regex("LqResponsive\\.actionSize\\(\\)").findAll(gallery).count()
+        assertTrue("图库顶栏四枚图标都要走令牌，实际 $passed 处", passed >= 4)
+        assertTrue("图库顶栏间距要响应式", gallery.contains("LqResponsive.actionGap()"))
+
+        val settings = read("com/tabula/v3/ui/screens/SettingsScreen.kt")
+        assertTrue("设置行右值上限要响应式（320dp 屏上原来会把标题挤没）",
+            settings.contains("widthIn(max = com.tabula.v3.ui.components.LqResponsive.rowValueMax())"))
+
+        val dialog = read("com/tabula/v3/ui/components/LqConfirmDialog.kt")
+        assertTrue("确认框宽度要响应式（原来写死 320dp，在 320dp 屏上顶满整屏）",
+            dialog.contains(".width(LqResponsive.dialogWidth())"))
+
+        val deckBar = read("com/tabula/v3/ui/components/TopBar.kt")
+        assertTrue("牌堆顶栏也必须用同一套断点，不许再自写 screenWidthDp 判断",
+            deckBar.contains("LqResponsive.isCompact()") && !deckBar.contains("screenWidthDp < 400"))
+    }
+}

@@ -76,10 +76,12 @@ fun LqTopBar(
 
         when (titleAlignment) {
             LqTopBarTitleAlignment.CENTER -> Column(
+                // r783：52dp 两侧安全边距在 320dp 屏上吃掉 104dp（返 44 + trailing 44 之外），
+                // 标题只剩 ~120dp。窄屏收到 40dp，并把内容限宽居中（宽屏平板不拉满）。
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .fillMaxWidth()
-                    .padding(horizontal = 52.dp),
+                    .then(Modifier.lqContentWidth())
+                    .padding(horizontal = LqResponsive.topBarSideGutter()),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 TitleText(title, textColor)

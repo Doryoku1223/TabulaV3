@@ -2562,7 +2562,7 @@ fun SettingsItem(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.End,
-            modifier = Modifier.widthIn(max = 200.dp)
+            modifier = Modifier.widthIn(max = com.tabula.v3.ui.components.LqResponsive.rowValueMax())
         )
         
         if (showArrow) {

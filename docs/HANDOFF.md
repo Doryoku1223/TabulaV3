@@ -1,13 +1,13 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r781 快照 · 2026-11-24）
+## 🚨 换手第一屏（r783 快照 · 2026-11-24）
 
 ### 0. 一句话现状
 
-- **HEAD**（r781，本轮 commit 见 `git log -1`），版本 **606 / 0.61.18-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。上一出货轮 r779 = 604 / 0.61.16。
-- **出货包** = `两清-r781-隔离联动真根因-0.61.18.apk`（126,633,718 B / md5 `94a2d592edc7fe3d6521c4434e4f5906`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203` / `CollectionScreenKt=187` / `AlbumViewScreenKt=164` / `DeckScreenKt=159`。
-- **GATE** = `testDebugUnitTest` **1433 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（39W）**。
-- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发上面那个 606**，旧包别发。
+- **HEAD**（r783，本轮 commit 见 `git log -1`），版本 **608 / 0.61.20-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。上一出货轮 r782 = 607 / 0.61.19。
+- **出货包** = `两清-r783-全App响应式三档-0.61.20.apk`（126,650,102 B / md5 `285a2478b5e3a31e4654b2b8e366099a`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203` / `CollectionScreenKt=187` / `AlbumViewScreenKt=164` / `DeckScreenKt=159`。
+- **GATE** = `testDebugUnitTest` **1439 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（39W）**。
+- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发上面那个 608**，旧包别发。
 - **用户报障状态**：①②③④ 从 r773/r774 起一直**未真机确认**；r776 重做 ③④ 根因 + ⑦联动对账；r777 还 dex 债；r778 三条新报障（删底部清理行/图标归一、再来一组空回调+全局兜底、联动改磁盘重扫）；**r779 按用户新实测定性了联动的真病根（数据层最终对、缺的是「立即」），改成单文件 Depth:0 当场合并** —— 见 §0.49。请装 604 复测。
 
 ### 1. 接手第一件事：请用户装 601，回归这些点
@@ -183,6 +183,43 @@
 不是「同一实现抄两遍」。合并属重构高风险区，**建议不做**。
 
 ---
+
+### 0.52 r782/r783（2026-11-24）—— 响应式：全 App 三档尺寸令牌（出货 607 / 608）
+
+用户追加要求：「其他页面也要做窄屏自适应，不仅仅是牌堆页，可以适应多种屏幕比例和大小」。
+
+**先量化再动手**：盘点发现几乎所有页面都集中在 **5 个共用容器**上，不必逐页改：
+`LqTopBar`（**16 个二级页**）/ `CollectionScreen`（四清单+隔离区 5 页）/ 图库 `GalleryTopActions` /
+`SettingsScreen` 的「图标+标题+右值」行 / `LqConfirmDialog`。
+
+**新增唯一来源 `LqResponsive.kt`**（三档，用户拍板）：
+| token | COMPACT (<400dp) | REGULAR (400–599) | EXPANDED (≥600) |
+|---|---|---|---|
+| `contentHorizontal` | 16 | 20 | 24 |
+| `actionSize`（顶栏图标触摸块） | 40 | 44 | 44 |
+| `actionGap` | 6 | 8 | 10 |
+| `topBarSideGutter`（居中标题安全边距） | 40 | 52 | 52 |
+| `rowValueMax`（设置行右值上限） | 128 | 200 | 240 |
+| `dialogWidth` | 280 | 320 | 360 |
+| `contentMaxWidth` | null | null | 640（配 `Modifier.lqContentWidth()` 限宽居中） |
+
+**真机实测的关键数字**：备用机 S10e 的**系统密度被覆盖成 540dpi**（物理 480）⇒ 1080/3.375 =
+**320dp**。这不是"小屏手机"的特例，`<400` 这一档同时盖住 320 / 360 / 375 / 393。
+
+**落地改动**：`LqTopBar`（安全边距 + 宽屏限宽）、牌堆 `TopBar`（断点收敛到令牌，不再自写 `screenWidthDp < 400`）、
+图库顶栏 4 枚图标（`size = actionSize()`，间距 `actionGap()`）、设置行右值（`rowValueMax()`）、
+确认框（`.width(320.dp)` → `dialogWidth()`：320dp 屏上原来**顶满整屏**）。
+
+**三档真机验证（同一台机器切 `wm density` 模拟）**：
+- 320dp（density 540）：牌堆顶栏日期不再贴图标；设置页每行「标题+右值」完整可见，无截断。
+- 411dp（density 420）：44dp 图标 + 28sp 日期，留白充裕。
+- 720dp（density 240）：`LqTopBar` 内容限宽 640dp 居中；⚠️ **牌堆卡片与图库网格仍铺满 720dp**，
+  偏大（见 §8 待办）。
+- 测完已把密度恢复成 540、`heads_up_notifications_enabled` 恢复 1。
+
+**护栏**：`LqResponsiveTest`（断点覆盖 320/360/393/399/400/411/430/599/600/1024 + 五个容器必须读令牌）、
+`DeckTopBarCompactTest`（改为断言走令牌、四枚图标都传 size）；`SettingsRowValueLayoutTest` 的
+`widthIn(max = 200.dp)` 断言更新为 `rowValueMax()`。
 
 ### 0.51 备用机（S10e / Android 12）实测 + **Android 12 手机侧读数为 0 的新 bug**
 

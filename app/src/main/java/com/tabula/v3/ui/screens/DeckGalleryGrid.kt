@@ -572,7 +572,8 @@ val buttonIconColor = LqColor.onElevatedControl(LocalIsDarkTheme.current)
 
 Row(
     modifier = modifier,
-    horizontalArrangement = Arrangement.spacedBy(8.dp)
+    // r783：4 枚 44dp 图标 = 200dp，在 320dp 屏上占掉六成宽（与牌堆顶栏同一个问题）。
+    horizontalArrangement = Arrangement.spacedBy(com.tabula.v3.ui.components.LqResponsive.actionGap())
 ) {
     // 显示/隐藏 隐藏图集按钮（仅当有隐藏图集时显示）
     if (hasHiddenAlbums) {
@@ -593,7 +594,8 @@ Row(
             } else {
                 buttonIconColor
             },
-            backdropLayer = backdropLayer
+            backdropLayer = backdropLayer,
+            size = com.tabula.v3.ui.components.LqResponsive.actionSize()
         )
     }
     
@@ -612,7 +614,8 @@ Row(
             // 主题中性底 + 同色描边图标。可见性靠「有待清理时才会出现」保证，不靠颜色喊。
             backgroundColor = buttonBgColor,
             iconColor = buttonIconColor,
-            backdropLayer = backdropLayer
+            backdropLayer = backdropLayer,
+            size = com.tabula.v3.ui.components.LqResponsive.actionSize()
         )
     }
     
@@ -627,7 +630,8 @@ Row(
         },
         backgroundColor = buttonBgColor,
         iconColor = buttonIconColor,
-        backdropLayer = backdropLayer
+        backdropLayer = backdropLayer,
+        size = com.tabula.v3.ui.components.LqResponsive.actionSize()
     )
 
     // 设置按钮
@@ -640,7 +644,8 @@ Row(
         },
         backgroundColor = buttonBgColor,
         iconColor = buttonIconColor,
-        backdropLayer = backdropLayer
+        backdropLayer = backdropLayer,
+        size = com.tabula.v3.ui.components.LqResponsive.actionSize()
     )
 }
 }

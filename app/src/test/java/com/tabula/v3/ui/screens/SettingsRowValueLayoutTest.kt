@@ -16,7 +16,7 @@ import org.junit.Test
  * 却被折行（实测：设置页 `v0.56.32-liangqing` 折两行、NAS 页 `NAS 多 46 · 手机多 5`
  * 折两行、「抽查 10 组」被挤断）。
  *
- * 修法：宽度随文字走（`widthIn(max = 200.dp)` 兜底），`maxLines = 1`；标题仍
+ * 修法：宽度随文字走（r783 起上限走 `LqResponsive.rowValueMax()`：窄屏 128 / 常规 200 / 宽屏 240），`maxLines = 1`；标题仍
  * `weight(1f)` + 单行省略，所以值再长也压不垮标题。防回退两件事：
  * ① 右值不许再出现 42% 硬限宽 / 多行；② 「对齐抽查」必须走标准设置行。
  */
@@ -39,7 +39,7 @@ class SettingsRowValueLayoutTest {
         )
         assertTrue(
             "右值必须按内容自适应（widthIn 上限兜底）",
-            s.contains("Modifier.widthIn(max = 200.dp)")
+            s.contains("Modifier.widthIn(max = com.tabula.v3.ui.components.LqResponsive.rowValueMax())")
         )
         assertFalse(
             "右值不许再允许两行（用户拍板「一行能搞定」）",
