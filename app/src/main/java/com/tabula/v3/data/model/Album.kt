@@ -1,6 +1,5 @@
 package com.tabula.v3.data.model
 
-import java.util.UUID
 
 /**
  * 同步模式枚举
@@ -33,7 +32,9 @@ enum class SyncMode {
  * @param isHidden 是否隐藏此图集
  */
 data class Album(
-    val id: String = UUID.randomUUID().toString(),
+    // r771：去掉 `UUID.randomUUID()` 默认值（曾让不传 id 的构造每次拿到随机身份 → equality/remember 抖动）。
+    // 全库 9 处构造（含测试）均已显式传 id，删除安全；新相册的 UUID 由创建方显式生成。
+    val id: String,
     val name: String,
     val coverImageId: Long? = null,
     val color: Long? = null,

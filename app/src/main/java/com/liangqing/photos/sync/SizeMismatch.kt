@@ -1,5 +1,7 @@
 package com.liangqing.photos.sync
 
+import androidx.compose.runtime.Immutable
+
 /**
  * 「同名但字节数不同」的一对身份。
  *
@@ -11,6 +13,7 @@ package com.liangqing.photos.sync
  * 刻意**只做展示**：处置语义（保留哪一边、是否覆盖）风险很高，
  * 不进 SyncPlanner，避免任何自动动作。
  */
+@Immutable // r771：全 val + 只读 list（nasPaths/phoneUris/phoneRelativePaths 不原地改），大小不同清单行可跳过重组。
 data class SizeMismatchItem(
     val displayName: String,
     val nasIdentity: Identity,

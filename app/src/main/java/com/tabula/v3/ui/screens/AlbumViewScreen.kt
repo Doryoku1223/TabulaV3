@@ -2693,10 +2693,17 @@ AnimatedContent(
                 )
             }
 
+            // r771：组合期只读一个布尔（derivedStateOf），避免每次跨项滚动都重组本行。
+            val canBackToTop by remember(viewMode) {
+                derivedStateOf {
+                    (if (viewMode == MediaViewMode.LIST) listState.firstVisibleItemIndex
+                    else gridState.firstVisibleItemIndex) > 0
+                }
+            }
             // r282：点顶部空白区回最新照片（已滚动过才响应，防误触）。
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = if ((if (viewMode == MediaViewMode.LIST) listState.firstVisibleItemIndex else gridState.firstVisibleItemIndex) > 0) Modifier.clickable(
+                modifier = if (canBackToTop) Modifier.clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null
                 ) {

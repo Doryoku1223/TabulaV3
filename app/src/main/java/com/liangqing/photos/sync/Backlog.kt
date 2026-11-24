@@ -1,5 +1,7 @@
 package com.liangqing.photos.sync
 
+import androidx.compose.runtime.Immutable
+
 /**
  * 积压清理被挡下的原因。任一非 null 时界面都不给「整理积压清单」的入口。
  */
@@ -13,6 +15,7 @@ enum class BacklogBlock {
  * 一个只存在于 NAS 上的身份。[paths] 含它的**全部**副本路径 —— §2 实测有 48 组同名同大小的
  * 文件分散在「顶层散落」与「月份目录」两处，只搬一处等于没搬。
  */
+@Immutable // r771：全 val + 只读 list（filter/map/listOf 快照，无原地变异），承诺不可变 ⇒ 长清单行可跳过重组。
 data class NasOnlyItem(
     val identity: Identity,
     val paths: List<String>,
@@ -30,6 +33,7 @@ data class NasOnlyItem(
  * 它是"NAS 上没有"这件事的观测结果，不是"用户在 NAS 上删过"的证据 —— 后者只有基线能给。
  * 所以这份清单只用于**用户自己勾选后手删**，同步引擎永远不会从这里产出动作。
  */
+@Immutable // r771：同上，全 val + 只读 list。
 data class PhoneOnlyItem(
     val identity: Identity,
     val uris: List<String>,
@@ -43,6 +47,7 @@ data class PhoneOnlyItem(
  * §4.8 的历史积压报告。**与基线无关**：首次运行时基线为空，任何"vs 基线"的差集都等于全集，
  * 毫无意义，所以这里只用本轮两侧快照对照。
  */
+@Immutable // r771：容器也标（全 val + 只读 list）—— 让四清单页在父层重组时可整体跳过。
 data class BacklogReport(
     val nasOnly: List<NasOnlyItem>,
     val phoneOnlyCount: Int,

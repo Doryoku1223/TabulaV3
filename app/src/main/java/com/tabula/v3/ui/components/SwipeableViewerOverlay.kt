@@ -119,6 +119,7 @@ import com.tabula.v3.ui.theme.LqColor
  * @param initialIndex 初始显示的条目索引
  * @param sourceRect 源卡片位置信息（用于容器变换动画）
  */
+@androidx.compose.runtime.Immutable // r771：items 整份替换、从不原地改；标 Immutable 让内容相等的重建实例可被跳过重组（Bitmap 在 Entry 上，不在本 State 承诺范围）。
 data class SwipeableViewerState(
     val items: List<ViewerItem>,
     val initialIndex: Int,

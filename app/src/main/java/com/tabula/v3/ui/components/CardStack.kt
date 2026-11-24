@@ -1898,23 +1898,18 @@ private fun DrawModeCardStack(p: DrawModeParams) {
     // 改进：保留 dealtStack 中仍然有效的条目，只清理已删除的图片记录
     LaunchedEffect(p.currentIndex, p.images.size) {
         if (drawState.currentIndex != p.currentIndex) {
-            // 构建当前图片键集合，用于快速查找
-            val currentImageKeys = p.images.map { it.key }.toSet()
-            
+            // r771：一次建 key→index 映射，避免对每张已发卡片 indexOfFirst 的 O(n²)。
+            val indexByKey = p.images.withIndex().associate { it.value.key to it.index }
+
             // 过滤 dealtStack，只保留仍然存在的图片记录
             // 同时重新计算 originalIndex（因为删除操作可能改变了索引）
             val validDealtStack = drawState.dealtStack.mapNotNull { dealtCard ->
-                if (dealtCard.cardKey in currentImageKeys) {
-                    // 卡片仍然存在，查找新的索引位置
-                    val newIndex = p.images.indexOfFirst { it.key == dealtCard.cardKey }
-                    if (newIndex != -1 && newIndex < p.currentIndex) {
-                        // 只保留在当前索引之前的条目
-                        dealtCard.copy(originalIndex = newIndex)
-                    } else {
-                        null
-                    }
+                val newIndex = indexByKey[dealtCard.cardKey]
+                if (newIndex != null && newIndex < p.currentIndex) {
+                    // 只保留在当前索引之前的条目
+                    dealtCard.copy(originalIndex = newIndex)
                 } else {
-                    null  // 卡片已被删除
+                    null  // 卡片已被删除，或在当前索引之后
                 }
             }
             

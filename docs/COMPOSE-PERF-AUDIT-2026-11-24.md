@@ -2,6 +2,7 @@
 
 > 方法：`compose-performance-audit` 技能的 Code-First Review。**纯源码静态审查**，未跑 Layout Inspector / Perfetto / Macrobenchmark（当前无设备）。
 > 基线：594 / 0.61.7（HEAD r769）。本文只列结论与修法，**不含代码改动**。
+> **r771 已按用户拍板全量落地 #1–#5**（出货 596 / 0.61.8，GATE 1415/0/8 绿）：详见各条「状态」。
 > 下次有设备时按 §三 用 release 包 + Layout Inspector 复核重组次数。
 
 ## 一、结论先说
