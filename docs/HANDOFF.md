@@ -114,7 +114,8 @@
 
 ### 7. 文档地图
 
-- **本文档**：文首 = 当前状态；`### 0.39 r769` … `### 0.28 r758` 是按轮次明细（0.39 是本轮）；再往下是更早的 r7xx / 0.0x / §1.xx 历史，**只当历史读**。
+- **本文档**：文首 = 当前状态；`### 0.40 r770` … `### 0.28 r758` 是按轮次明细（0.40 是本轮）；再往下是更早的 r7xx / 0.0x / §1.xx 历史，**只当历史读**。
+- `docs/COMPOSE-PERF-AUDIT-2026-11-24.md`（r770 新加）：Compose 性能静态审计。结论：热路径已健康；头号可落地项是**大清单元素类缺 `@Immutable`**（`NasOnlyItem`/`PhoneOnlyItem`/`SizeMismatchItem`）导致长清单行/瓦片无法跳过重组。**只出报告未改代码**。
 - `docs/SHARED-COMPONENTS-AUDIT.md`：共享组件收口台账（已完成 / 判定不做及理由）。
 - `docs/GLASS-EDGE-CHECKLIST.md`（r765 新加）：**液态玻璃「收边」清单** —— 8 个真玻璃调用点的亮边/暗边/描边/圆角/阴影现状表、手写兜底的第二套边、9 条缺口编号 G-01…G-09、待拍板三项、分批建议。**只盘点不改代码**；要动玻璃收边先读它，再动 §5 列的 7 份护栏。
 - §0.0「接手须知」：红线与环境的**详版**（版本号那几行已过时，看本文首）。
@@ -180,6 +181,12 @@
 不是「同一实现抄两遍」。合并属重构高风险区，**建议不做**。
 
 ---
+
+### 0.40 r770（2026-11-24）—— Compose 性能静态审计（只出报告，未动代码，未出货）
+
+用户问「还有哪些不需要真机就能干的」，选做 Compose 性能静态审计（`compose-performance-audit` 技能 Code-First Review）。产出 `docs/COMPOSE-PERF-AUDIT-2026-11-24.md`。
+
+**结论**：热路径整体健康（图片管线离 Default 线程 + `pipelineFresh` 守卫、懒列表全带 `key`、`ImageFile` 已 `@Immutable`、UI 层无组合期未 remember 的 sort/filter）。**头号可落地项**：大清单元素类 `NasOnlyItem`/`PhoneOnlyItem`/`SizeMismatchItem` 含 `List` 却**没 `@Immutable`**（r599n 只补了 `ImageFile`）⇒ 四清单每行/瓦片在父层重组时无法跳过。次要：`AlbumViewScreen:2699` 组合期读滚动索引、`Album.id` 随机默认值、`CardStack` O(n²)。**本轮仅报告，不改代码。**
 
 ### 0.39 r769（2026-11-24）—— G-06 圆角同心策略表（只出表，未动代码，未出货）
 
