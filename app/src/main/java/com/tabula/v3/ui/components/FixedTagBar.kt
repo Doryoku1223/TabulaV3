@@ -317,12 +317,7 @@ private fun FixedTagChip(
         shape = RoundedCornerShape(cornerRadius),
         blurRadius = 20.dp,
         tint = fillColor,
-        borderBrush = Brush.verticalGradient(
-            colors = listOf(
-                borderColor,
-                borderColor.copy(alpha = borderColor.alpha * 0.5f)
-            )
-        ),
+        borderBrush = glassBorderFade(borderColor),
         borderWidth = 0.5.dp,
         highlightBrush = Brush.verticalGradient(
             colors = listOf(

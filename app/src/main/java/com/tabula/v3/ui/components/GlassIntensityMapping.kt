@@ -117,6 +117,30 @@ internal fun glassHighlightBrush(tokens: GlassDockTokens, isDarkTheme: Boolean):
     )
 
 /**
+ * r768 收口：真玻璃兜底分支用的「描边画刷」令牌版（上亮下淡）。
+ *
+ * ModeToggle / FilterDock 原来各写一遍 `verticalGradient(White·brightEdgeAlpha, White·brightEdgeAlpha*0.35)`。
+ * 与 [glassHighlightBrush] 同属「边缘画刷家族」，收成唯一实现。零观感变化。
+ */
+internal fun glassBorderBrush(tokens: GlassDockTokens): Brush =
+    Brush.verticalGradient(
+        colors = listOf(
+            Color.White.copy(alpha = tokens.brightEdgeAlpha),
+            Color.White.copy(alpha = tokens.brightEdgeAlpha * 0.35f)
+        )
+    )
+
+/**
+ * r768 收口：给定描边色 → 「上实下淡」的渐隐画刷。
+ *
+ * FixedTagBar / AlbumDropTarget 的 chip 兜底分支逐字重复 `verticalGradient(c, c.copy(alpha*0.5))`。零观感变化。
+ */
+internal fun glassBorderFade(color: Color): Brush =
+    Brush.verticalGradient(
+        colors = listOf(color, color.copy(alpha = color.alpha * 0.5f))
+    )
+
+/**
  * r487 / N5：模糊半径随强度走 14→18dp。**超清端仍是 r483 验收过的 14dp**，
  * 只有完全着色端才到 18dp（3 倍屏 54px）；26dp（78px）已被 r483 真机否决，不得回退。
  */

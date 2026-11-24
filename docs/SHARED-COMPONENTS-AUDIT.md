@@ -247,6 +247,7 @@ Activity 传 `showHdrBadges`）。
 | `LqDropdownMenu` | 3 处（r759） | 相册「⋮」/ 照片长按菜单 / 回收站「⋮」；圆角与底色走 M3 `shape`/`containerColor` |
 | `UndoSnackbar` + `UndoSnackbarAnchor` | 6 处 | r742 |
 | `glassIntensityNormalized` + `glassHighlightBrush` | 6 / 5 处 | r767：强度归一 + 上缘柔光画刷重复块收口，护栏 `GlassDedupGuardrailTest` |
+| `glassBorderBrush` + `glassBorderFade` | 2 / 2 处 | r768：描边画刷两变体收口（补全「边缘画刷家族」），护栏同上 3 条 |
 
 ---
 

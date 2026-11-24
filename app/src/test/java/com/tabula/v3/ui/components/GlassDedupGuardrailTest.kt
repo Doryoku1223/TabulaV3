@@ -74,4 +74,31 @@ class GlassDedupGuardrailTest {
             assertFalse("$path 不应再内联读 tokens.highlightTopAlpha", s.contains("tokens.highlightTopAlpha"))
         }
     }
+
+    @Test
+    fun `border brushes come from the single shared helpers`() {
+        val mapping = source("com/tabula/v3/ui/components/GlassIntensityMapping.kt")
+        assertTrue("glassBorderBrush 必须存在",
+            mapping.contains("internal fun glassBorderBrush(tokens: GlassDockTokens): Brush"))
+        assertTrue("glassBorderFade 必须存在",
+            mapping.contains("internal fun glassBorderFade(color: Color): Brush"))
+        // 令牌版：ModeToggle / FilterDock 不许再内联 brightEdgeAlpha*0.35f
+        listOf(
+            "com/tabula/v3/ui/components/ModeToggle.kt",
+            "com/tabula/v3/ui/components/FilterDockSheet.kt"
+        ).forEach { path ->
+            val s = source(path)
+            assertTrue("$path 描边应走 glassBorderBrush", s.contains("glassBorderBrush(tokens)"))
+            assertFalse("$path 不应再内联 brightEdgeAlpha * 0.35f", s.contains("brightEdgeAlpha * 0.35f"))
+        }
+        // 本地色版：FixedTagBar / AlbumDropTarget 不许再内联 borderColor.alpha*0.5
+        listOf(
+            "com/tabula/v3/ui/components/FixedTagBar.kt",
+            "com/tabula/v3/ui/components/AlbumDropTarget.kt"
+        ).forEach { path ->
+            val s = source(path)
+            assertTrue("$path 描边应走 glassBorderFade", s.contains("glassBorderFade(borderColor)"))
+            assertFalse("$path 不应再内联 borderColor.alpha * 0.5f", s.contains("borderColor.alpha * 0.5f"))
+        }
+    }
 }

@@ -84,12 +84,7 @@ fun ModeToggle(
     val highlightBrush = glassHighlightBrush(tokens, isDarkTheme)
 
     // 边框（AdaptiveGlass 兜底分支用）：与真玻璃分支同一套亮高光边口径。
-    val borderBrush = androidx.compose.ui.graphics.Brush.verticalGradient(
-        colors = listOf(
-            Color.White.copy(alpha = tokens.brightEdgeAlpha),
-            Color.White.copy(alpha = tokens.brightEdgeAlpha * 0.35f)
-        )
-    )
+    val borderBrush = glassBorderBrush(tokens)
 
     // 滑块颜色：iOS 风格 - 深色滑块与透明容器形成对比
     // r483：原来浅色是 #F2F2F7 @ 0.9 —— 那是一枚**不透明白片**，压在玻璃上直接把

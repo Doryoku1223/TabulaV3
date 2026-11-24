@@ -349,12 +349,7 @@ private fun DropTargetChip(
         shape = RoundedCornerShape(cornerRadius),
         blurRadius = 24.dp,
         tint = fillColor,
-        borderBrush = Brush.verticalGradient(
-            colors = listOf(
-                borderColor,
-                borderColor.copy(alpha = borderColor.alpha * 0.5f)
-            )
-        ),
+        borderBrush = glassBorderFade(borderColor),
         borderWidth = if (isSelected) 1.dp else 0.5.dp,
         highlightBrush = Brush.verticalGradient(
             colors = listOf(

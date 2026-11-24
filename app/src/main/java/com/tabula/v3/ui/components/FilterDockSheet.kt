@@ -228,12 +228,7 @@ fun FilterDock(
         Color.White.copy(alpha = 0.72f)
     }
     val highlightBrush = glassHighlightBrush(tokens, isDarkTheme)
-    val borderBrush = androidx.compose.ui.graphics.Brush.verticalGradient(
-        colors = listOf(
-            Color.White.copy(alpha = tokens.brightEdgeAlpha),
-            Color.White.copy(alpha = tokens.brightEdgeAlpha * 0.35f)
-        )
-    )
+    val borderBrush = glassBorderBrush(tokens)
     val dockText = LqColor.primaryText(isDarkTheme)
     val useRealBackdrop = backdropLayer != null &&
         LocalLiquidGlassEnabled.current &&
