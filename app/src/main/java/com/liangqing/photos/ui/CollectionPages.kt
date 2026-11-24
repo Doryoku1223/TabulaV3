@@ -154,11 +154,10 @@ fun NasOnlyCollectionScreen(
             // 用户就以为撤销过了。keys 本身也从回执里兑，不靠另一个可能已被清空的状态。
             receiptUndoable = vm.lastNasQuarantineMoves.isNotEmpty()
             receiptKeys = pendingQuarantineKeys.ifEmpty { outcome.keys }
-            // r765（用户报障①：「大图上滑隔离后点撤销，提示成功、清单里没有」）：
-            // 隔离成功就退回宫格 —— 回执胶囊与它上面的「撤销」必须在**没有覆盖层**的时候出现。
-            // r747 把胶囊画到了查看器之上，但查看器自己的点按关闭仍然先拿到触摸：点在「撤销」上
-            // 结果是查看器关掉、什么都没撤销。退回宫格后胶囊是屏幕上唯一可点的东西。
-            viewing = null
+            // r774（用户报障②「上滑后没跳下一张、退回浏览器」）：不再关查看器。隔离的这张已从
+            // items 摘除（viewerRemovedKeys），列表收缩后 pager 停在原页号自然显示下一张 ⇒ 等价
+            // 「自动跳下一张」。同时下方传 dismissOnTap = !receiptUndoable：撤销胶囊浮层期间
+            // 查看器不响应点按关闭，避免「点撤销变成关大图」（r765 踩过的坑），胶囊即可点。
         } else {
             // 失败回滚：乐观摘除的那几项放回列表。
             viewerRemovedKeys = viewerRemovedKeys - nasPendingRemoval
@@ -404,7 +403,9 @@ fun NasOnlyCollectionScreen(
                     vm.ignoreIdentities(setOf(entry.key))
                     viewerRemovedKeys = viewerRemovedKeys + entry.key
                 }
-            }
+            },
+            // r774：撤销胶囊浮层期间禁用「点按关闭」，让点撤销打到胶囊而不是关大图。
+            dismissOnTap = !receiptUndoable
         )
     }
 

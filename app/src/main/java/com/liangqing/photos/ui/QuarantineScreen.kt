@@ -124,6 +124,16 @@ fun QuarantineScreen(
         }
     }
 
+    // r774（用户报障「隔离区下滑还原后『手机上也要恢复吗』弹窗没了」）：牌堆**下拉还原**走
+    // NasSyncViewModel.restoreFromDeckQuarantine，弹窗状态在本 VM —— 两 VM 不通信，这条路径
+    // 以前永不弹。这里把「刚放回的那条」接过来，交给 offerPhoneRestore 用同一口径询问。
+    val deckRestored = nasVm.pendingDeckRestored
+    androidx.compose.runtime.LaunchedEffect(deckRestored) {
+        if (deckRestored.isNotEmpty()) {
+            vm.offerPhoneRestore(nasVm.consumeDeckRestored())
+        }
+    }
+
     // r358 / P1-4（用户 21:1x 拍板）：离开页面必须提交待删队列，不能静默取消。
     // VM 是 Activity 级 owner（MainActivity 无 NavHost），提交协程能跑完。
     // 这个 BackHandler 注册在 CollectionScreen 之前 ⇒ 多选态由外壳内层

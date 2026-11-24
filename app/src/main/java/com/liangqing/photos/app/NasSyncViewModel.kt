@@ -245,6 +245,22 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         private set
 
     /**
+     * r774（用户报障「隔离区下滑还原后『手机上也要恢复吗』弹窗没了」）：隔离区牌堆下滑还原
+     * 走的是本 VM（restoreFromDeckQuarantine），而弹窗状态在另一个 QuarantineViewModel，
+     * 两 VM 不通信 ⇒ 这条路径永远不弹。这里把「刚放回的那条」交出去，由隔离区页的
+     * QuarantineViewModel 用同一条 phoneCopyCount 逻辑去问（避免两处重复实现查询）。
+     */
+    var pendingDeckRestored: List<com.liangqing.photos.nas.QuarantinedItem> by
+        mutableStateOf(emptyList())
+        private set
+
+    fun consumeDeckRestored(): List<com.liangqing.photos.nas.QuarantinedItem> {
+        val v = pendingDeckRestored
+        pendingDeckRestored = emptyList()
+        return v
+    }
+
+    /**
      * 隔离区第一张的 NAS 绝对路径，给图库里「隔离区」行当封面。
      * refreshQuarantineCount 本来就拿到了完整清单，顺手记下第一条，不为封面多发一个请求。
      */
@@ -1969,6 +1985,8 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                         )
                         quarantineCount = (quarantineCount - 1).coerceAtLeast(0)
                         preferences.quarantineCount = quarantineCount
+                        // r774：把刚放回的这条交出去，让隔离区页去问「手机上也要恢复吗」。
+                        pendingDeckRestored = listOf(quarantined)
                         DeckDisposeOutcome(ok = true, message = "已放回原位。")
                     }
                     is com.liangqing.photos.nas.NasOutcome.Failed ->

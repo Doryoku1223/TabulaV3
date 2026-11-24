@@ -1,16 +1,16 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r773 快照 · 2026-11-24）
+## 🚨 换手第一屏（r774 快照 · 2026-11-24）
 
 ### 0. 一句话现状
 
-- **HEAD**（r773，本轮 commit 见 `git log -1`），版本 **598 / 0.61.10-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。上一出货轮 r772 = 597 / 0.61.9。
-- **出货包** = `两清-r773-还原后刷新消失修复-0.61.10.apk`（126,551,798 B / md5 `7db0e0f95d9deb4377c44792eb1b95e0`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=197` / `CollectionScreenKt=187` / `AlbumViewScreenKt=164` / `DeckScreenKt=159`。
-- **GATE** = `testDebugUnitTest` **1418 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（39W）**。
-- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发上面那个 598**，旧包别发。
-- **用户已确认装的是最新版**（不是 591 问题）。用户报告四条：①撤销后列表出现、**刷新就没了**+隔离区也没有；②上滑后**没跳下一张、退回查看器前的浏览器**；③隔离区下滑还原后**刷新就没了**+「手机上也要恢复吗」弹窗没了；④手机独有牌堆下滑仍无法归类。**r773 已修 ①③ 的「刷新就没了」（根因：还原/撤销只失效了隔离目录快照、没失效原目录）**；②是 UX 取舍、④需真机 logcat 钉死，见 §0.43。
+- **HEAD**（r774，本轮 commit 见 `git log -1`），版本 **599 / 0.61.11-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。上一出货轮 r773 = 598 / 0.61.10。
+- **出货包** = `两清-r774-上滑翻下一张与弹窗桥接-0.61.11.apk`（126,568,182 B / md5 `247944017a7be15f3a688c3a03fb07a0`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=197` / `CollectionScreenKt=187` / `AlbumViewScreenKt=164` / `DeckScreenKt=159`。
+- **GATE** = `testDebugUnitTest` **1422 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（39W）**。
+- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发上面那个 599**，旧包别发。
+- **用户已确认装的是最新版**。四条报障现状：①撤销后刷新就没了 —— **r773 已修**；②上滑没跳下一张、退回浏览器 —— **r774 改为停在查看器翻下一张 + 撤销胶囊期间禁点按关闭**；③隔离区下滑还原刷新就没了 + 弹窗没了 —— **r773/r774 已修**（快照失效原目录 + 跨 VM 桥接弹窗）；④手机独有下滑不归类 —— **r774 已按最可能原因改（MediaStore id 兜底匹配），需真机验**。四条都**未真机实测**，请装 599 复测。
 
-### 1. 接手第一件事：请用户装 598，回归这些点
+### 1. 接手第一件事：请用户装 599，回归这些点
 
 **r767–r772 说明**：这六轮都是**零观感变化**（玻璃画刷收口 / Compose 性能项 / 警告清理 / 护栏），像素与 593 逐字一致。**r773 是真实行为修复**（还原/撤销后刷新不丢，见 §0.43），要真机验。
 
@@ -114,7 +114,7 @@
 
 ### 7. 文档地图
 
-- **本文档**：文首 = 当前状态；`### 0.43 r773` … `### 0.28 r758` 是按轮次明细（0.43 是本轮）；再往下是更早的 r7xx / 0.0x / §1.xx 历史，**只当历史读**。
+- **本文档**：文首 = 当前状态；`### 0.44 r774` … `### 0.28 r758` 是按轮次明细（0.44 是本轮）；再往下是更早的 r7xx / 0.0x / §1.xx 历史，**只当历史读**。
 - `docs/COMPOSE-PERF-AUDIT-2026-11-24.md`（r770 新加）：Compose 性能静态审计。结论：热路径已健康；头号可落地项是**大清单元素类缺 `@Immutable`**（`NasOnlyItem`/`PhoneOnlyItem`/`SizeMismatchItem`）导致长清单行/瓦片无法跳过重组。**只出报告未改代码**。
 - `docs/SHARED-COMPONENTS-AUDIT.md`：共享组件收口台账（已完成 / 判定不做及理由）。
 - `docs/GLASS-EDGE-CHECKLIST.md`（r765 新加）：**液态玻璃「收边」清单** —— 8 个真玻璃调用点的亮边/暗边/描边/圆角/阴影现状表、手写兜底的第二套边、9 条缺口编号 G-01…G-09、待拍板三项、分批建议。**只盘点不改代码**；要动玻璃收边先读它，再动 §5 列的 7 份护栏。
@@ -181,6 +181,20 @@
 不是「同一实现抄两遍」。合并属重构高风险区，**建议不做**。
 
 ---
+
+### 0.44 r774（2026-11-24）—— ②上滑翻下一张 / ③弹窗桥接 / ④手机独有归类（出货 599 / 0.61.11）
+
+用户拍板三条都做：
+
+| 报障 | 改法 | 文件 |
+|---|---|---|
+| ② 上滑后没跳下一张、退回浏览器 | **不再关查看器**：隔离的这张已从 `items` 摘除，列表收缩后 pager 停在原页号自然显示下一张。给查看器加 `dismissOnTap` 参数，撤销胶囊浮层期间传 `false`（不响应点按关闭），解决 r765「点撤销变成关大图」 | `CollectionPages.kt`、`SwipeableViewerOverlay.kt` |
+| ③ 弹窗「手机上也要恢复吗」没了 | 下滑还原走 `NasSyncViewModel.restoreFromDeckQuarantine`，弹窗状态在 `QuarantineViewModel` ⇒ 不通信。新增 `NasSyncViewModel.pendingDeckRestored`，成功时交出条目；隔离区页 `LaunchedEffect` 消费并调 `QuarantineViewModel.offerPhoneRestore`（复用同一 phoneCopyCount 口径） | `NasSyncViewModel.kt`、`QuarantineViewModel.kt`、`QuarantineScreen.kt` |
+| ④ 手机独有下滑不归类 | PHONE_ONLY 匹配加「MediaStore 数字 id 兜底」（从 URI 末段取 id 比 `img.id`，跨 authority 也稳）；匹配成功才 `DeckItem.Local`、下滑归类才开 | `DeckScreen.kt` |
+
+**护栏**：新增 `NasRestoreInvalidationTest`（4 条：撤销/还原失效 originPath、pendingDeckRestored→offerPhoneRestore、dismissOnTap 闸门、MediaStore id 兜底）；把 r765 的旧护栏 `NasUndoAndRestoreListTest` 更新为「不关查看器 + dismissOnTap」新口径。
+
+**验证**：编译 + 全量 GATE 绿（1422/0/8 + detekt 0 + lint 0 Error/39W）+ dex PASS(197) + aapt2 包内 599。**四条均未真机实测**——②的「翻下一张」靠 pager 收缩行为、④的匹配需真机确认，请装 599 逐条验。
 
 ### 0.43 r773（2026-11-24）—— 修「还原/撤销后刷新就没了」（真 bug，出货 598 / 0.61.10）
 

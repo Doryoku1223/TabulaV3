@@ -82,13 +82,19 @@ class NasUndoAndRestoreListTest {
     }
 
     @Test
-    fun `viewer quarantine closes back to the grid so the undo capsule is tappable`() {
+    fun `viewer stays open on quarantine and advances instead of closing`() {
+        // r774（用户拍板）：上滑隔离后应**停在查看器、自动翻下一张**（同手机牌堆），
+        // 不再退回宫格；改用 dismissOnTap 闸门解决「点撤销变成关大图」。
         val pages = source("com/liangqing/photos/ui/CollectionPages.kt")
         val block = pages.substringAfter("LaunchedEffect(vm.lastActionOutcome)")
             .substringBefore("pendingQuarantineKeys = emptySet()")
-        assertTrue(
-            "隔离成功的回执要退回宫格（查看器会先吃掉点按，用户点「撤销」变成把大图关掉）",
+        assertFalse(
+            "隔离成功后不再退回宫格（r774 改为停在查看器、列表收缩翻下一张）",
             block.contains("viewing = null")
+        )
+        assertTrue(
+            "撤销胶囊浮层期间必须传 dismissOnTap = !receiptUndoable（否则点撤销会关大图）",
+            pages.contains("dismissOnTap = !receiptUndoable")
         )
     }
 

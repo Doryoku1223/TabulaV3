@@ -135,6 +135,23 @@ class QuarantineViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     /**
+     * r774（用户报障「隔离区下滑还原后『手机上也要恢复吗』弹窗没了」）：隔离区**牌堆下拉**
+     * 还原走的是 NasSyncViewModel.restoreFromDeckQuarantine，弹窗状态却在本题 VM ⇒ 永不弹。
+     * 隔离区页把「刚放回的那条」转交到这里，用同一条 phoneCopyCount 逻辑决定是否询问，
+     * 与批量还原（restoreMany 尾部）口径一致：手机有副本、或有条目查不到字节数，才问。
+     */
+    suspend fun offerPhoneRestore(items: List<com.liangqing.photos.nas.QuarantinedItem>) {
+        if (items.isEmpty()) return
+        val unverifiable = items.count { it.sizeBytes == null }
+        val phoneCopies = phoneCopyCount(items)
+        android.util.Log.i(
+            "LqQuarantine",
+            "deck restore prompt: items=${items.size} unverifiable=$unverifiable phoneCopies=$phoneCopies"
+        )
+        if (phoneCopies > 0 || unverifiable > 0) phoneRestorePrompt = items
+    }
+
+    /**
      * 把待确认条目映射成手机上的 URI，并生成系统"从回收站恢复"请求。
      * 返回 null 表示手机上已经找不到这些文件（或系统版本不支持），界面据此只提示、不弹框。
      */

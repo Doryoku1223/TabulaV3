@@ -211,7 +211,13 @@ fun SwipeableViewerOverlay(
     onPageChange: ((Int) -> Unit)? = null,
     /** r733：下滑保留回调——传了则下滑手势走「保留并前进」而不是归类
      *  （手机牌堆的下滑=保留；未传保持原归类语义，图库不受影响）。 */
-    onKeep: ((ViewerItem) -> Unit)? = null
+    onKeep: ((ViewerItem) -> Unit)? = null,
+    /**
+     * r774：点按空白处是否关闭查看器。默认 true（老行为）。NAS 独有「上滑隔离后停在查看器
+     * 自动翻下一张」时，回执胶囊带「撤销」浮在查看器之上——此期间传 false，避免点撤销
+     * 被查看器的点按关闭抢走（r765 踩过的坑）。
+     */
+    dismissOnTap: Boolean = true
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -536,13 +542,14 @@ fun SwipeableViewerOverlay(
         modifier = modifier
             .fillMaxSize()
             .background(Color.Black.copy(alpha = backgroundAlpha))
-            .pointerInput(readyForDismiss, infoExpanded) {
+            .pointerInput(readyForDismiss, infoExpanded, dismissOnTap) {
                 // 入场动画结束前不接：打开查看器的那一次抬手不能被当成"点背景"。
                 // r480：详情抽屉展开时这个手势**整个不注册**——detectTapGestures 不查
                 // consumed，照片页 onTap（关抽屉）和这里（exitViewer）会**同一次 tap 全触发**，
                 // 顺序无论谁先都会收敛成「抽屉关了+查看器也退了」（真机三轮复验实锤）。
                 // 抽屉开着时的点按关抽屉由照片页/远端页 onTap 直读 infoExpanded 负责。
-                if (readyForDismiss && !infoExpanded) {
+                // r774：dismissOnTap=false（撤销胶囊浮层期间）时同样不注册，避免点撤销被抢。
+                if (readyForDismiss && !infoExpanded && dismissOnTap) {
                     detectTapGestures(onTap = { exitViewer() })
                 }
             }
