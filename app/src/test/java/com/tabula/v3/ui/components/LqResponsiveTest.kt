@@ -120,6 +120,85 @@ class LqResponsiveTest {
      * - 回收站 / 搜索页是**照片宫格**：列数与相册宫格同一口径（宽屏 +1 列），原来都写死 3。
      *   （这条只钉列数令牌，不钉像素；真机 720dp 已目视。）
      */
+    /**
+     * r796：把「宽屏漏页普查」从人肉 grep 变成**清单式护栏**。
+     *
+     * 上一版（r793/r795）是手写白名单：只钉住当时发现的那几个文件，**新增整页不会被发现**。
+     * 现在反向做——枚举磁盘上所有 `*Screen.kt`，每个都必须落进下面四类之一，
+     * 没登记的新页面会让这个测试直接红，逼着作者做一次归类决定（补白 / 靠列数 / 靠卡片限宽 / 居中页）。
+     *
+     * 分类口径（与 HANDOFF §0.54 一致）：
+     * - [GUTTER_SCREENS]：文案页 / 卡片列表页 —— 720dp 上一行会横跨 680dp+，必须加 `wideSideGutter()`。
+     * - [COLUMN_TOKEN_SCREENS]：照片宫格 / 四清单 —— 靠列数令牌铺满，**加补白反而会缩瓦片**，不补。
+     * - [DECK_SCREENS]：牌堆 —— 靠 `deckCardMaxWidth()` / `deckSideGutter()`（跟卡片上限走，不是 640）。
+     * - [CENTERED_SCREENS]：居中单卡页 / 引导页 / 文档页（`LqDocPage` 自带版心）。
+     * - [NON_PAGE_FILES]：不是页面（导航枚举）。
+     */
+    @Test
+    fun `every screen file is classified for wide screens`() {
+        val gutter = setOf(
+            "com/liangqing/photos/ui/NasDuplicateGroupsScreen.kt",
+            "com/liangqing/photos/ui/NasHistoryScreen.kt",
+            "com/liangqing/photos/ui/NasSyncScreen.kt",
+            "com/tabula/v3/ui/screens/AlbumTagManagementScreen.kt",
+            "com/tabula/v3/ui/screens/DuplicateListScreen.kt",
+            "com/tabula/v3/ui/screens/OcrIndexScreen.kt",
+            "com/tabula/v3/ui/screens/OtherAlbumsScreen.kt",
+            "com/tabula/v3/ui/screens/SettingsScreen.kt",
+            "com/tabula/v3/ui/screens/StatisticsScreen.kt",
+            "com/tabula/v3/ui/screens/TopLargeFilesScreen.kt",
+        )
+        val columnToken = setOf(
+            "com/liangqing/photos/ui/CollectionScreen.kt",
+            "com/liangqing/photos/ui/QuarantineScreen.kt",
+            "com/tabula/v3/ui/screens/AlbumViewScreen.kt",
+            "com/tabula/v3/ui/screens/PhotoSearchScreen.kt",
+            "com/tabula/v3/ui/screens/RecycleBinScreen.kt",
+        )
+        val deck = setOf(
+            "com/tabula/v3/ui/screens/DeckScreen.kt",
+            "com/liangqing/photos/ui/NasDeckScreen.kt",
+        )
+        val centered = setOf(
+            "com/tabula/v3/ui/components/BatchCompletionScreen.kt",
+            "com/tabula/v3/ui/screens/AboutScreen.kt",
+            "com/tabula/v3/ui/screens/DisclaimerScreen.kt",
+            "com/tabula/v3/ui/screens/OnboardingScreen.kt",
+            "com/tabula/v3/ui/screens/PersonalizationScreen.kt",
+            "com/tabula/v3/ui/screens/PrivacyPolicyScreen.kt",
+            "com/tabula/v3/ui/screens/SupportScreen.kt",
+            "com/tabula/v3/ui/screens/TutorialScreen.kt",
+        )
+        val nonPage = setOf("com/tabula/v3/ui/navigation/AppScreen.kt")
+
+        val onDisk = sourceRoot().walkTopDown()
+            .filter { it.isFile && it.name.endsWith("Screen.kt") }
+            .map { it.relativeTo(sourceRoot()).invariantSeparatorsPath }
+            .toSet()
+
+        val classified = gutter + columnToken + deck + centered + nonPage
+        // 文件被删/改名后清单要跟着掉，否则清单本身开始撒谎。
+        assertEquals("清单里有源文件已不存在", emptySet<String>(), classified - onDisk)
+        // 新增整页没登记 ⇒ 红（就是这条在防「又悄悄漏一个 720dp 贴边的页面」）。
+        assertEquals("新增的整页要在这里归类（GUTTER/列数令牌/牌堆/居中页）", emptySet<String>(), onDisk - classified)
+
+        gutter.forEach { path ->
+            assertTrue("$path 归为补白类，但没调 wideSideGutter()",
+                read(path).contains("LqResponsive.wideSideGutter()"))
+        }
+        deck.forEach { path ->
+            // NAS 牌堆自己不算宽度，卡片几何在 SwipeableCardStack 里（两页共用同一套）。
+            val src = read(path)
+            assertTrue("$path 归为牌堆类，但既没调 deckCardMaxWidth() 也没走 SwipeableCardStack",
+                src.contains("LqResponsive.deckCardMaxWidth()") || src.contains("SwipeableCardStack("))
+        }
+        centered.filter { it.endsWith("AboutScreen.kt") || it.endsWith("PrivacyPolicyScreen.kt") ||
+            it.endsWith("SupportScreen.kt") }.forEach { path ->
+            assertTrue("$path 归为文档页，但没走 LqDocPage（版心由它自己管）",
+                read(path).contains("LqDocPage("))
+        }
+    }
+
     @Test
     fun `wide screens - duplicate card list is capped and photo grids add a lane`() {
         assertTrue("重复对比页要加宽屏补白（原来 20dp 死值，720dp 上卡片横跨 680dp）",

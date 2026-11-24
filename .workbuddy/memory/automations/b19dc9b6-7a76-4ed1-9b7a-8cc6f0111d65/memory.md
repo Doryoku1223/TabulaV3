@@ -14,3 +14,10 @@
 - 判定「做不了」：U2 卡顿（主手机不在线，devices 空 + mdns 无）、HDR 方签与 B13 实况（备用机无 HDR/实况素材）、备用机熔断（NasClient 无上传能力，需用户手动备份，阈值不上调）。
 - 新技巧：备用机三星「意外触摸保护」遮罩（UnintentionalLcdOn）吃所有点击，swipe/改设置全无效 ⇒ 唯一解 keyevent26 熄屏+亮屏+dismiss-keyguard；先 screen_off_timeout 设最大防反复。判页面用 dump 文本，别信单张 screencap。
 - 下一轮：①主手机若在线先补 U2 gfxinfo 采样；②其他图集/最大20张 720dp 目视；③重复对比页宽屏（LazyColumn 行 12dp 无补白）；④回收站 3 列网格在 720dp 是否该按 photoGridColumns 加列。
+
+## r796（2026-11-25 02:4x–03:0x）
+- 做了什么：备用机锁屏（有凭据，adb 解不开、screencap 返回 0 字节）⇒ 判设备不可用，改模拟器 720dp 补双主题目视（设置/统计/牌堆顶栏 + 整理范围时间页）；代码侧修两处真漏页（NasHistoryScreen、DuplicateListScreen 已处理记录），并把宽屏护栏从人工白名单升级为「枚举全部 *Screen.kt，未登记即红」。
+- 结果：出货 623 / 0.61.35，GATE 1456/0/8 + detekt0 + lint 0E/40W，dex 203 PASS；commit 见 git log（未 push）。实测：设置/统计卡片 98..981px（左 65dp/右 66dp）、牌堆顶栏 178 / 904（差 2px）。
+- 判定：U2（主手机离线）、B13 实况 / HDR 方签（备用机无素材）、备用机熔断（NasClient 无 PUT，阈值不动）仍做不了。
+- 新坑：备用机 4 小时后真的锁上且要凭据；截图 0 字节 = 先怀疑锁屏；早先误把备用机 density 设成 240，收尾已改回 540。
+- 下一轮：模拟器路线可复用（-no-window + 推图 + density 240）；若备用机仍锁着就继续纯代码/文档，或补「模拟器 720dp 四清单宫格」证据。

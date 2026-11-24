@@ -101,7 +101,9 @@ fun NasHistoryScreen(onBack: () -> Unit) {
         LazyColumn(
             Modifier
                 .fillMaxSize()
-                .padding(horizontal = 16.dp),
+                // r796：卡片列表页在 720dp 上原来一行横跨 688dp（与设置页 640dp 上限不是一套东西）。
+                // 补白加在左右内边距上（天然对称），窄屏 wideSideGutter()=0 视觉零变化。
+                .padding(horizontal = 16.dp + com.tabula.v3.ui.components.LqResponsive.wideSideGutter()),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             if (rows.isEmpty()) {

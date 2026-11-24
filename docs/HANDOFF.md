@@ -1,13 +1,14 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r795 快照 · 2026-11-25 01:4x）
+## 🚨 换手第一屏（r796 快照 · 2026-11-25 02:5x）
 
 ### 0. 一句话现状
 
-- **HEAD**（r795，本轮 commit 见 `git log -1`），版本 **622 / 0.61.34-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。上一出货轮 r794 = 621 / 0.61.33。
-- **出货包** = ① `两清-r795-宽屏收尾-0.61.34.apk`（126,912,246 B / md5 `648703aa97f0913145aeaa0e077669b5`）② `两清-r794-集合不可变试点-0.61.33.apk`（126,912,246 B / md5 `7074536d50ab1fef2342b3a7c9267c40`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203`。
-- **GATE** = `testDebugUnitTest` **1455 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（40W，含 1 条 baseline 陈旧提示）**。
-- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发上面那个 622**。v609/v610 已作废。
+- **HEAD**（r796，本轮 commit 见 `git log -1`），版本 **623 / 0.61.35-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。上一出货轮 r795 = 622 / 0.61.34。
+- **出货包** = ① `两清-r796-宽屏补漏-0.61.35.apk`（126,912,246 B / md5 `31158c0f7addd16343115fc5e0650df2`）② `两清-r795-宽屏收尾-0.61.34.apk`（126,912,246 B / md5 `648703aa97f0913145aeaa0e077669b5`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203`。
+- **GATE** = `testDebugUnitTest` **1456 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（40W，含 1 条 baseline 陈旧提示）**。
+- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发上面那个 623**。v609/v610 已作废。
+- ⚠️ **r796 起备用机会锁屏且有锁屏凭据**（`wm dismiss-keyguard` 无效、`locksettings set-disabled` 要口令、`screencap` 直接返回 0 字节）⇒ 真机目视随时可能整轮不可用。r796 的目视是用**模拟器** 720dp 补的，见 §0.60。
 - ⚠️ **v609 / v610 两个包作废**（v609 里牌堆卡片限宽的 modifier 顺序写反、等于没生效；v610 只差缓存熔断那一修）。
 - **用户报障状态**：①②③④ 从 r773/r774 起一直**未真机确认**；r776 重做 ③④ 根因 + ⑦联动对账；r777 还 dex 债；r778 三条新报障（删底部清理行/图标归一、再来一组空回调+全局兜底、联动改磁盘重扫）；**r779 按用户新实测定性了联动的真病根（数据层最终对、缺的是「立即」），改成单文件 Depth:0 当场合并** —— 见 §0.49。请装 604 复测。
 
@@ -235,6 +236,57 @@ CircleShape、胶囊四处不许残留哨兵、chip 14dp 与顶栏 12dp 不许�
   也无效。**唯一解 = `input keyevent 26` 熄屏 + 再亮屏 + `wm dismiss-keyguard`**。
 - 连带解法：先 `settings put system screen_off_timeout 2147483647` 防反复熄屏，收尾改回 **600000**。
 - 判断页面别信单张 `screencap`（滞后一拍，本轮因此以为「没点进去」实测已进去），先用 dump 文本判。
+
+### 0.60 r796（2026-11-25 凌晨 · 02:4x）—— 备用机锁屏 ⇒ 模拟器补 720dp 双主题目视 + 两处宽屏漏页 + 清单式护栏（出货 623）
+
+夜间巡检第 6 批。**备用机在 4 小时锁机后锁上了**（有锁屏凭据），本轮开头就判「设备不可用」并改道：
+目视用**模拟器** 720dp 补（`emulator-5554`，1080×2400，`wm density 240` ⇒ 720dp，1dp = 1.5px），
+代码侧做真正的漏页普查 + 护栏升级。
+
+**① 设备不可用（新坑，必须记）**
+- `input keyevent KEYCODE_WAKEUP` + `wm dismiss-keyguard` 之后 dump 只剩「使用指纹或画出图案打开」「紧急呼叫」。
+- `locksettings get-disabled` / `set-disabled true` 都报 `Credential can't be null or empty` ⇒ **有凭据，adb 解不开**。
+- 同一时刻 `adb exec-out screencap -p` 与 `adb shell screencap -p /sdcard/x.png` **都返回 0 字节**（`exit=1`），
+  `screencap -h` 正常、SurfaceFlinger display-id 正常 ⇒ 判据：**截图 0 字节 + dump 只剩锁屏 ⇒ 先查锁屏，别怀疑 adb**。
+- 结论：这两条以后遇到就走「设备不可用」分支，别反复重试（本轮试了熄屏/亮屏、density 重设，均无效）。
+
+**② 720dp 目视（模拟器，双主题）—— 实测数字**
+
+| 页面 | 主题 | 实测 | 判定 |
+|---|---|---|---|
+| 设置页 | 浅 + 深 | 卡片 98..981px（左 65dp / 右 66dp），内容宽 883px ≈ 589dp | 左右对称，无贴边 |
+| 综合统计 | 浅 + 深 | 卡片 98..981px，同设置页 | 一致；环形图/进度条未变形 |
+| 牌堆顶栏 | 浅 + 深 | 日期左缘 178px、末枚图标右缘 904px（右侧余 176px） | 差 2px，对称；卡片 520dp 居中 |
+| 整理范围 · 时间 | 浅 | 分段控件 157..953px；月签 2 枚 + 年度条 + 全宽「开始整理」 | 正常，无挤压 |
+
+深色下卡片 `#1C1C1E` 对纯黑底仍有对比（截图 `.shots/r796_emu_*_dark.png`），未出现「卡片隐形」。
+⚠️ 这是**模拟器**证据，不是备用机；备用机锁屏期间的真实渲染仍待用户那台机器复核。
+
+**③ 两处真漏页（同类缺口，720dp 上会横跨 ~690dp）**
+- `NasHistoryScreen`（同步历史报告）：`LazyColumn` 的 `padding(horizontal = 16.dp)` →
+  `16.dp + LqResponsive.wideSideGutter()`（窄屏视觉零变化）。
+- `DuplicateListScreen`（重复照片 → 已处理记录）：`LazyColumn(Modifier.fillMaxSize())` 补
+  `padding(horizontal = LqResponsive.wideSideGutter())`。
+
+**④ 护栏升级：人工白名单 → 清单式**
+`LqResponsiveTest.every screen file is classified` 现在**枚举磁盘上的全部 26 个 `*Screen.kt`**，
+每个必须登记进四类之一（GUTTER / 列数令牌 / 牌堆 / 居中页）+ 一条非页面（导航枚举 `AppScreen.kt`）：
+- 新增整页没登记 ⇒ **红**（这正是 r793–r795 手写白名单挡不住的场景）；
+- 清单里有文件已不存在 ⇒ **红**（防清单自己过期撒谎）；
+- GUTTER 类逐个断言真的调了 `wideSideGutter()`；牌堆类断言 `deckCardMaxWidth()` 或 `SwipeableCardStack`；
+  文档页（About/Privacy/Support）断言走 `LqDocPage(`。
+
+**设备/环境复原**：备用机 `wm density 540`（**本轮早先误设成 240 过，已改回**）/ `heads_up 1` /
+`screen_off_timeout 600000` / `stayon false` / 熄屏 / `adb disconnect`；模拟器 `wm density reset`、
+`rm /sdcard/DCIM/Camera/test_sample_*.png` + `/sdcard/u*.xml`、`emu kill`。**备用机锁屏未解除，保持原状不动**。
+
+**仍然做不了（要人 / 缺素材 / 设备不可用）**：
+- U2「点图库瓦片进相册卡顿」：主手机仍离线（`adb devices` 只有备用机）⇒ 拿不到 `gfxinfo` 增量。
+- B13 实况 1–2 秒中断：备用机无 MotionPhoto 素材（模拟器有 `r542_live.jpg`，但那是模拟器素材，不能当备用机证据）。
+- HDR 方签：备用机相册无 HDR 原图 ⇒ **判定缺素材**（needs 一张 Camera 目录下的 HDR 原图）。模拟器的
+  `/sdcard/DCIM/Camera/r542_hdr.jpg` 只能验模拟器，不能充当备用机证据。
+- 备用机「已熔断」：`NasClient` 没有 PUT，「把手机照片备份到 NAS」这个功能**不存在** ⇒ 只能用户手动备份；
+  **80% 匹配率阈值一毫米都不许动**。
 
 ### 0.59 r795（2026-11-25 凌晨 · 01:2x）—— 宽屏 720dp 收尾：重复对比页补白 + 回收站/搜索宫格加列
 

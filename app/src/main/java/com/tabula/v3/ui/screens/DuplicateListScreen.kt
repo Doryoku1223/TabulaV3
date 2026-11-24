@@ -2,6 +2,7 @@ package com.tabula.v3.ui.screens
 
 import android.Manifest
 import com.tabula.v3.ui.components.imageOrNull
+import com.tabula.v3.ui.components.LqResponsive
 import com.tabula.v3.ui.components.asViewerItem
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -877,7 +878,12 @@ private fun HandledRecordsDialog(
                     )
                 }
             } else {
-                LazyColumn(Modifier.fillMaxSize()) {
+                // r796：「已处理记录」是卡片列表页，720dp 上原来贴边（行宽约 696dp）。
+                LazyColumn(
+                    Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = LqResponsive.wideSideGutter())
+                ) {
                     items(records.asReversed(), key = { it.id }) { entry ->
                         val skipGroup = groups.firstOrNull { it.id == entry.id }
                         val pairKeys = if (entry.decision == DuplicateHandledStore.DECISION_KEEP) {
