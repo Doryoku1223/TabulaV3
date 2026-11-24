@@ -1,13 +1,13 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r801 快照 · 2026-11-25 07:0x）
+## 🚨 换手第一屏（r803 快照 · 2026-11-25 07:3x）
 
 ### 0. 一句话现状
 
-- **HEAD**（r801，本轮 commit 见 `git log -1`），版本 **628 / 0.61.40-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。⚠️ 627 作废（不含须知页修复）。
-- **出货包** = `两清-r801-须知页宽屏卡死-0.61.40.apk`（126,912,246 B / md5 `46d62c29f36eec10dab00fadf8dafb96`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203`。
-- **GATE** = `testDebugUnitTest` **1468 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（40W，filtered by baseline 417）**。
-- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发 628**。627 作废；v609/v610 亦作废。
+- **HEAD**（r803，本轮 commit 见 `git log -1`），版本 **629 / 0.61.41-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **出货包** = `两清-r803-标签栏不可变-0.61.41.apk`（130,027,720 B / md5 `6218f881c695ad0656f7b92c8d97dced`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203`。
+- **GATE** = `testDebugUnitTest` **1469 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（40W，filtered by baseline 414）**。
+- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发 629**。627 作废；v609/v610 亦作废。
 - ⚠️ **r796 起备用机会锁屏且有锁屏凭据**（`wm dismiss-keyguard` 无效、`locksettings set-disabled` 要口令）⇒ 真机目视随时可能整轮不可用。r796 的目视是用**模拟器** 720dp 补的，见 §0.60；**r798 已第二次锁机**，判据修正见 §0.62（`screencap` 0 字节不是锁屏的充分证据，要看 `mDreamingLockscreen` + `deviceLocked`）。
 - ⚠️ **v609 / v610 两个包作废**（v609 里牌堆卡片限宽的 modifier 顺序写反、等于没生效；v610 只差缓存熔断那一修）。
 - **用户报障状态**：①②③④ 从 r773/r774 起一直**未真机确认**；r776 重做 ③④ 根因 + ⑦联动对账；r777 还 dex 债；r778 三条新报障（删底部清理行/图标归一、再来一组空回调+全局兜底、联动改磁盘重扫）；**r779 按用户新实测定性了联动的真病根（数据层最终对、缺的是「立即」），改成单文件 Depth:0 当场合并** —— 见 §0.49。请装 604 复测。
@@ -385,6 +385,24 @@ adb logcat -c && adb logcat -s MotionPhotoPlayer     # 进查看器点按 LIVE
 **下一轮**：备用机若解不开 ⇒ 继续纯代码（`AlbumDialogs.existingAlbumNames` 那三个 `remember` 可做，但要挑没设备的
 安全面：先改 `AlbumViewScreen` / `DeckGalleryGrid` 两处，`DeckScreen` 那处留到有设备）；若在线 ⇒ 优先
 ① `logcat -s MotionPhotoPlayer` 抓 B13 时序 ② 720dp 四清单宫格目视补最后一块 ③ 主手机上线则跑 `tools/lq_u2.py`。
+
+### 0.65 r803（2026-11-25 07:3x）—— 集合不可变**第三批**：牌堆标签栏（每张牌都组合的叶子件）（出货 629）
+
+`FixedTagBar` 是**每张牌都会组合**的叶子件（牌堆标签模式），之前 `albums: List<Album>` /
+`alreadyInAlbumIds: Set<String>` 双双被判不稳定 ⇒ 父层重组时这一条跳不过。
+
+**改**：两个参数改 `ImmutableList` / `ImmutableSet`，默认值 `persistentSetOf()`
+（`emptySet()` 不是 ImmutableSet）；调用点 `DeckTagModeArea` 里
+`visibleAlbums` 改 `remember(albums) { …toImmutableList() }`（不每帧复制）、
+`alreadyInAlbumIds` 调用点 `.toImmutableSet()`。
+
+**踩到 lint 的新一条**：`ComposeParameterOrder` —— `persistentSetOf()` 是**调用表达式**，
+lint 因此把 `alreadyInAlbumIds` 算成「带默认值」，它排在无默认值的 `onAlbumClick` 之前就报 Error。
+按规则**真修**（把带默认值的统一挪到 `modifier` 之后），没有塞 baseline / 没有 @Suppress。
+（`emptySet()` 时不报，是因为它是被识别的常量表达式 —— 换类型顺手把这条隐性问题暴露出来了。）
+
+**证据**：lint「filtered by baseline」**417 → 414**；`testDebugUnitTest` **1469 / 0 / 8** + detekt 0 + dex 203 PASS。
+护栏 `ImmutableCollectionParamsTest` 新增一条（标签栏两参数 + 默认值 + 调用点转换）。
 
 ### 0.64 r802（2026-11-25 07:2x）—— G-08 实测：底部胶囊「开关玻璃」不换边（判定不改，无代码改动）
 

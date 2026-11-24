@@ -25,6 +25,9 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import kotlinx.collections.immutable.persistentSetOf
+import kotlinx.collections.immutable.ImmutableSet
+import kotlinx.collections.immutable.ImmutableList
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,12 +67,16 @@ import com.tabula.v3.ui.components.rememberReduceMotion
  */
 @Composable
 fun FixedTagBar(
-    albums: List<Album>,
-    alreadyInAlbumIds: Set<String> = emptySet(),
+    // r803（性能审计 §五）：标签栏是每张牌都会组合的叶子件 —— 集合参数吃不可变类型，
+    // 父层（牌堆）重组时这一条才能被跳过。调用点在 DeckTagModeArea，一次转换。
+    albums: ImmutableList<Album>,
     onAlbumClick: (Album) -> Unit,
     onCreateNewAlbumClick: () -> Unit,
-    onTagPositionChanged: ((Int, TagPosition) -> Unit)? = null,
     modifier: Modifier = Modifier,
+    // r803：按 `ComposeParameterOrder` 排——带默认值的参数放在 modifier 之后。
+    // `persistentSetOf()` 是调用表达式，lint 因此把这一项算作「有默认值」，顺序不对就报错。
+    alreadyInAlbumIds: ImmutableSet<String> = persistentSetOf(),
+    onTagPositionChanged: ((Int, TagPosition) -> Unit)? = null,
     /** r493（P2-3 用户拍板 A）：真 backdrop 玻璃采样层；null = 维持 AdaptiveGlass 手写版。 */
     backdropLayer: androidx.compose.ui.graphics.layer.GraphicsLayer? = null
 ) {

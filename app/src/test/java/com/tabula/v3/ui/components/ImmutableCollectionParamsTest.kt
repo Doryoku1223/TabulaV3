@@ -45,6 +45,19 @@ class ImmutableCollectionParamsTest {
     }
 
     @Test
+    fun `tag bar leaf takes immutable collections`() {
+        // r803：FixedTagBar 是每张牌都会组合的叶子件（牌堆标签模式），父层重组时它最好能被跳过。
+        val bar = source("com/tabula/v3/ui/components/FixedTagBar.kt")
+        assertTrue("FixedTagBar.albums 要用 ImmutableList", bar.contains("ImmutableList<Album>"))
+        assertTrue("FixedTagBar.alreadyInAlbumIds 要用 ImmutableSet", bar.contains("ImmutableSet<String>"))
+        assertTrue("默认值必须是 persistentSetOf()（emptySet 不是 ImmutableSet）", bar.contains("persistentSetOf()"))
+
+        val area = source("com/tabula/v3/ui/screens/DeckTagModeArea.kt")
+        assertTrue("visibleAlbums 要 remember 后转一次", area.contains("remember(albums) { albums.filter { !it.isHidden }.toImmutableList() }"))
+        assertTrue("alreadyInAlbumIds 调用点要转", area.contains("alreadyInAlbumIds.toImmutableSet()"))
+    }
+
+    @Test
     fun `call sites convert instead of threading the type upward`() {
         // 关键手法：调用点转换，**不要**把 ImageCard/RecycleBin 的参数一起改成 ImmutableList ——
         // 那会把改动扩散到它们的全部调用方（十几个宫格）。这里钉住调用点确实做了转换。

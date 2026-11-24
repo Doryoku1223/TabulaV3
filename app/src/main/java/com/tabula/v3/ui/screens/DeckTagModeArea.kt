@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import kotlinx.collections.immutable.toImmutableSet
+import kotlinx.collections.immutable.toImmutableList
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.Alignment
@@ -278,10 +280,11 @@ private fun DeckFixedTapArea(
         }
 
         // 固定标签栏（过滤掉隐藏的图集）
-        val visibleAlbums = albums.filter { !it.isHidden }
+        // r803：FixedTagBar 的集合参数改吃不可变类型；这里 remember 一次，别每帧复制。
+        val visibleAlbums = remember(albums) { albums.filter { !it.isHidden }.toImmutableList() }
         FixedTagBar(
             albums = visibleAlbums,
-            alreadyInAlbumIds = alreadyInAlbumIds,
+            alreadyInAlbumIds = alreadyInAlbumIds.toImmutableSet(),
             backdropLayer = backdropLayer,
             onAlbumClick = { album ->
                 currentImage?.let { image ->
