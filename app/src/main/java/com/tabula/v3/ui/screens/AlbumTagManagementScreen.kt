@@ -204,7 +204,10 @@ fun AlbumTagManagementScreen(
             state = listState,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 20.dp)
+                // r792（宽屏收尾）：720dp 上限宽 640 居中，与设置/统计页对齐。
+                .padding(
+                    horizontal = 20.dp + com.tabula.v3.ui.components.LqResponsive.wideSideGutter()
+                )
                 .onGloballyPositioned { coordinates ->
                     dragState.listTopScreenY = coordinates.positionInRoot().y
                 }

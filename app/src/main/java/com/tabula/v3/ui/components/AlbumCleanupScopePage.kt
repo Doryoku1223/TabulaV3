@@ -157,7 +157,9 @@ private fun CleanupScopeSection(
     val chipBackground = LqColor.fillOnCard(isDarkTheme)
     var filtersOpen by remember { mutableStateOf(false) }
 
-    Column(modifier = Modifier.padding(horizontal = 24.dp)) {
+    // r792（宽屏收尾）：720dp 上这个内容区原来从屏幕边缘 24dp 一路铺到另一边，
+    // 与设置/统计页（限宽 640 居中）不是同一条竖线。加对称补白收进 640。
+    Column(modifier = Modifier.padding(horizontal = 24.dp + LqResponsive.wideSideGutter())) {
         // ── 一条统一的折叠条（r227）──
         // 以前三个 Tab 三种形态：图集与 NAS 是「时间行 + 类型行」全展开，时间是「快筛折叠条 + 类型折叠条」
         // 两条。现在同一处只有一种：收起时把生效的筛选回写在条上，收起来也看得见范围是什么。
@@ -782,7 +784,12 @@ fun AlbumCleanupScopePage(
                         LazyColumn(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .weight(1f, fill = false)
+                                .weight(1f, fill = false),
+                            // r792（宽屏收尾）：图集 tab 的列表原来贴到屏幕两边（item 自带 24dp），
+                            // 720dp 上一行图集横跨 700dp。与时间 tab 同口径收进 640。
+                            contentPadding = PaddingValues(
+                                horizontal = LqResponsive.wideSideGutter()
+                            )
                         ) {
                             items(displayAlbums, key = { it.id }) { album ->
                                 val info = cleanupInfoMap[album.id]

@@ -78,6 +78,12 @@ class LqResponsiveTest {
             .contains("LqResponsive.wideSideGutter()"))
         assertTrue("设置页要加宽屏补白", read("com/tabula/v3/ui/screens/SettingsScreen.kt")
             .contains("LqResponsive.wideSideGutter()"))
+        assertTrue("整理范围的内容区（全局/图集/NAS）要加宽屏补白",
+            read("com/tabula/v3/ui/components/AlbumCleanupScopePage.kt")
+                .contains("horizontal = 24.dp + LqResponsive.wideSideGutter()"))
+        assertTrue("图集标签管理页要加宽屏补白",
+            read("com/tabula/v3/ui/screens/AlbumTagManagementScreen.kt")
+                .contains("LqResponsive.wideSideGutter()"))
         assertTrue("整理范围的时间页（月份网格）要加宽屏补白",
             read("com/tabula/v3/ui/components/AlbumCleanupScopePage.kt")
                 .contains("horizontal = 24.dp + LqResponsive.wideSideGutter()"))

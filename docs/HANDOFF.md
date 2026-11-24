@@ -1,13 +1,13 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r790 快照 · 2026-11-24）
+## 🚨 换手第一屏（r792 快照 · 2026-11-24）
 
 ### 0. 一句话现状
 
-- **HEAD**（r790，本轮 commit 见 `git log -1`），版本 **617 / 0.61.29-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。上一出货轮 r789 = 616 / 0.61.28。
-- **出货包** = `两清-r790-时间页宽屏限宽-0.61.29.apk`（126,650,102 B / md5 `2ef8873001a644d03129d375abfc0c4b`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203`。
-- **GATE** = `testDebugUnitTest` **1448 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（39W）**。
-- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发上面那个 617**。v609/v610 已作废。
+- **HEAD**（r792，本轮 commit 见 `git log -1`），版本 **619 / 0.61.31-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。上一出货轮 r790 = 617 / 0.61.29。
+- **出货包** = `两清-r792-浅色系统栏与宽屏收尾-0.61.31.apk`（129,665,144 B / md5 `1085575b207204924dda2653e582c47c`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203`。
+- **GATE** = `testDebugUnitTest` **1449 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error**。
+- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发上面那个 619**。v609/v610 已作废。
 - ⚠️ **v609 / v610 两个包作废**（v609 里牌堆卡片限宽的 modifier 顺序写反、等于没生效；v610 只差缓存熔断那一修）。
 - **用户报障状态**：①②③④ 从 r773/r774 起一直**未真机确认**；r776 重做 ③④ 根因 + ⑦联动对账；r777 还 dex 债；r778 三条新报障（删底部清理行/图标归一、再来一组空回调+全局兜底、联动改磁盘重扫）；**r779 按用户新实测定性了联动的真病根（数据层最终对、缺的是「立即」），改成单文件 Depth:0 当场合并** —— 见 §0.49。请装 604 复测。
 
@@ -184,6 +184,56 @@
 不是「同一实现抄两遍」。合并属重构高风险区，**建议不做**。
 
 ---
+
+### 0.56 r791/r792（2026-11-24 夜）—— 夜间自动巡检：**修掉浅色下系统栏图标不可见** + 宽屏补收尾
+
+用户 22:5x 去休息，交代「连备用机开自动任务，把未完成的都干了，不确定的按推荐」。
+**调度粒度限制**：RRULE 最小整小时，20 分钟做不到 ⇒ 建成**每小时**一轮
+（automation `b19dc9b6-7a76-4ed1-9b7a-8cc6f0111d65`），本会话另手跑若干轮。
+
+#### ✅ 修掉一个真 bug：浅色主题下系统状态栏图标看不见（r792，出货 619）
+真机（720dp + 浅色）截图里，左上角时间「11:10」与右上角电量字几乎**消失**。
+根因：`MainActivity` 用 `enableEdgeToEdge(SystemBarStyle.auto(TRANSPARENT, TRANSPARENT))`，
+`auto` 的明暗是按**系统** uiMode 推的；而 App 支持「系统深色 + App 浅色」这种组合，
+此时图标仍取浅色 ⇒ 白字压白底。
+修：`SideEffect` 里 `WindowCompat.getInsetsController(...)`，
+`isAppearanceLightStatusBars = !darkTheme`（导航栏同）—— **跟 App 自己解析出的 darkTheme 走**，
+切主题立刻生效、不用重建 Activity。护栏 `SystemBarAppearanceTest`。
+真机双向验证：浅色→时间/电量深色可读 ✅；深色→白色可读 ✅。
+
+#### ✅ 宽屏 720dp 目视（补齐 r786 没拍的三处）
+| 页面 | 结论 |
+|---|---|
+| 统计页（深色） | 内容限宽 640 居中，左右留白对称（91px / 91px）✅ |
+| 整理范围·时间页（浅色） | 月份网格 4 列，收在中间、左右对称；年份行正常 ✅ |
+| 图集标签管理（浅色） | 限宽居中（左 88px / 右 89px），文字完整 ✅ |
+| 整理范围·图集页 | 补丁前**贴边**（左 36px = 24dp，右边到 1027px）；已加补白，改后左 96px（=24+40dp）✅ |
+
+#### ✅ 两条「缺素材/无能力」判定（有硬证据，不是猜）
+1. **HDR 方签验不了**：备用机 `DCIM/Camera/` 7 张原图逐个 `grep -a -c gainmap` 全为 **0**，
+   MotionPhoto XMP 也全 0 ⇒ 该机**没有 HDR 素材**（也没有实况）。检测链路是
+   `XMP hdr-gainmap / ImageDecoder gainmap / HDR 色彩空间` 三路，没有素材就不会画方签。
+2. **备用机「已熔断」无解（设计如此）**：`NasClient` 只有
+   `listDirectory / stat / move / delete / createCollection / ensureCollection / capabilities` ——
+   **没有 PUT/上传**。App 只做整理、不做搬运，所以「把 11 张备份上去」只能用户用极空间 App/网页做。
+   **绝不下调 80% 匹配率阈值**（放宽 = 可删清单撑假 = 误删）。
+3. **B13 实况播放中断同样缺素材**：同批 7 张里 MotionPhoto 也全 0。
+
+#### ✅ 宽屏补白收尾（r792 第二处）
+`AlbumCleanupScopePage` 的**图集 tab 列表**原来 item 直接贴屏幕两边（`contentPadding` 缺失），
+720dp 上一行图集横跨 700dp；补 `contentPadding = PaddingValues(horizontal = wideSideGutter())` 后与时间 tab 同口径。
+`AlbumTagManagementScreen` 的 LazyColumn 同步加补白。护栏加进 `LqResponsiveTest`。
+
+#### ⏳ 仍然挂着
+- **U2「点图库瓦片进相册卡顿」**：需要大图库（主手机 1568 张）+ `gfxinfo` 采样；
+  本轮主手机无线调试掉线（`adb devices` 空、`adb mdns services` 无），**未测**。备用机只有 11 张，样本无意义。
+- 四清单页 720dp 只目视了图库/统计/设置/时间/标签管理，**四清单的清单页本身**（NAS 独有等）未单独拍。
+- 备用机 App 回收站已清空（2 张已还原，见 §0.51 补充）。
+
+#### 设备状态（本轮结束时）
+`wm density 540`（override；物理 480）/ `heads_up_notifications_enabled 1` /
+`stay_on_while_plugged_in 0` / 主题 prefs `theme_mode=SYSTEM`（测试期间切过 LIGHT/DARK，已用 `run-as sed` 改回）。
+备用机版本 **619**。
 
 ### 0.55 r787（2026-11-24）—— **真机收掉 P0「隔离→撤销」** + 还原并回「大小不同」
 

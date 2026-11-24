@@ -40,6 +40,8 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.core.view.WindowCompat
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -55,6 +57,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -245,6 +248,18 @@ class MainActivity : ComponentActivity() {
                 ThemeMode.LIQUID_GLASS -> false  // 兼容旧数据，降级为 SYSTEM 行为
             }
             
+            // r792（真机实测 720dp + 浅色主题）：`enableEdgeToEdge(SystemBarStyle.auto(...))`
+            // 是按**系统** uiMode 判定系统栏图标明暗的，而 App 支持「系统深色 + App 浅色」
+            // 这种组合 —— 此时状态栏图标仍是白色，压在浅色顶栏上几乎看不见（时间/电量近乎消失）。
+            // 系统栏图标明暗必须跟 **App 自己解析出来的 darkTheme** 走。
+            val rootView = LocalView.current
+            SideEffect {
+                val window = (rootView.context as? Activity)?.window ?: return@SideEffect
+                val controller = WindowCompat.getInsetsController(window, rootView)
+                controller.isAppearanceLightStatusBars = !darkTheme
+                controller.isAppearanceLightNavigationBars = !darkTheme
+            }
+
             // 是否启用液态玻璃效果（来自实验室设置，而非主题）。
             // AGSL RuntimeShader 从 API 33 起可用，与 isBackdropLiquidGlassSupported 对齐。
             val liquidGlassEnabled = liquidGlassLabEnabled && android.os.Build.VERSION.SDK_INT >= 33
