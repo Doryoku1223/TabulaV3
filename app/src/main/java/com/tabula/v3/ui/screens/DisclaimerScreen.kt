@@ -39,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -82,6 +83,15 @@ fun DisclaimerScreen(
 
     // 检测是否滑到底部
     var hasScrolledToBottom by remember { mutableStateOf(false) }
+
+    // r800：720dp 实测发现**这一页在宽屏上会把用户卡死** —— 判据是 `maxScroll > 0`，
+    // 而 720dp×2400 上一屏就能装下全部三张卡（maxValue 恒 0），于是 `hasScrolledToBottom`
+    // 永远为假：按钮永久灰着、「我已知晓」永不出现，用户进不了 App。
+    // 这里补一条「内容一屏装得下 = 无需阅读到底」的判据（量高度，不看 maxValue）。
+    var viewportHeightPx by remember { mutableStateOf(0) }
+    var contentHeightPx by remember { mutableStateOf(0) }
+    val contentFits = noticeFitsOnOneScreen(contentHeightPx, viewportHeightPx)
+    val canAccept = hasScrolledToBottom || contentFits
 
     LaunchedEffect(scrollState) {
         snapshotFlow {
@@ -150,10 +160,14 @@ fun DisclaimerScreen(
             }
 
             // 可滚动的主内容（只滚卡片）
+            // 两个 onSizeChanged：链上第一个拿到的是**视口**高度，第二个（在 verticalScroll 内、
+            // 已被解除高度约束）拿到的是**内容**高度 —— 两者比较就知道要不要滚（r800）。
             Column(
                 modifier = Modifier
                     .weight(1f)
+                    .onSizeChanged { viewportHeightPx = it.height }
                     .verticalScroll(scrollState)
+                    .onSizeChanged { contentHeightPx = it.height }
                     .padding(horizontal = 40.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
@@ -194,7 +208,7 @@ fun DisclaimerScreen(
                 Spacer(modifier = Modifier.height(24.dp))
 
                 // 未滑到底的下滑提示
-                if (!hasScrolledToBottom) {
+                if (!canAccept) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -226,7 +240,7 @@ fun DisclaimerScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 AnimatedVisibility(
-                    visible = hasScrolledToBottom,
+                    visible = canAccept,
                     enter = fadeIn() + slideInVertically(initialOffsetY = { it / 2 })
                 ) {
                     // r691：裸 Button → LqButton Primary（iOS 蓝实心语义不变）。
@@ -243,7 +257,7 @@ fun DisclaimerScreen(
                 }
 
                 // 按钮未出现时显示灰色禁用按钮
-                if (!hasScrolledToBottom) {
+                if (!canAccept) {
                     // r691：禁用态灰底 → LqButton Primary disabled（accent 45% 底+字 50%，同观感）。
                     com.tabula.v3.ui.components.LqButton(
                         text = "请先阅读完以上内容",
@@ -328,3 +342,15 @@ private fun DisclaimerCard(
         }
     }
 }
+
+/**
+ * 「使用前须知」的放行判据（r800，纯函数便于单测）。
+ *
+ * 背景：真机/模拟器 720dp（1080×2400）上首次启动，内容一屏装得下 ⇒ 滚动范围 `maxValue == 0`，
+ * 而原判据要求 `maxScroll > 0` ⇒ 永远不满足 ⇒ 「我已知晓」按钮永不出现，**首启直接卡死**。
+ * 所以要补「无需滚动」这一支：内容高度 ≤ 视口高度（且两者都已测量过）就算已读完。
+ *
+ * 传 0 表示还没测量（首帧）⇒ 返回 false，避免刚进页面就闪一下可点。
+ */
+internal fun noticeFitsOnOneScreen(contentPx: Int, viewportPx: Int): Boolean =
+    contentPx > 0 && viewportPx > 0 && contentPx <= viewportPx

@@ -405,8 +405,11 @@ adb logcat -c && adb logcat -s MotionPhotoPlayer     # 进查看器点按 LIVE
   并要求同一符号在仓库里出现 ≥2 次（定义 + 调用），防「钉零引用死件」。
 
 **验证**：`testDebugUnitTest` **1464 / 0 / 8** + detekt 0 + lint 0 Error（filtered by baseline 417）+ dex 203 PASS。
-⚠️ **720dp 观感未目视**（本轮接手时备用机有锁屏凭据、主手机在其主人手上；弹窗限宽属纯几何改动，
-`widthIn` 先于 `fillMaxWidth` 的顺序有 r784 的教训在前）。下次开机先看一眼「新建图集」弹窗。
+⚠️ **720dp 观感未目视（三次尝试都被环境挡住，已记）**：
+① 备用机有锁屏凭据；② 主手机是 400dp（REGULAR），EXPANDED 分支根本不会走；③ 模拟器（已设 720dp）
+在打开图库途中反复落回「使用前须知」页 + 弹系统手势教程卡（`Slow-swipe up to show the Taskbar`），
+`has_acknowledged_disclaimer` 被 App 自己重写回 false。**下次请人先过一遍须知页**再看「新建图集」弹窗。
+（几何本身沿用 r784 已验证过的 `widthIn(max)` → `fillMaxWidth()` 顺序，风险低但*没看到*就不算验过。）
 
 **附带（我用主手机做的玻璃取证）**：G-05「查看器提示胶囊在亮图上是否飘」—— 打开一张**白底文档扫描件**
 （QuarkScan 相册）实测：底部信息胶囊（`0x141416` 62%）与白底对比充分、边界清楚，**不存在"找不到边"**；
