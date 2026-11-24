@@ -386,6 +386,18 @@ adb logcat -c && adb logcat -s MotionPhotoPlayer     # 进查看器点按 LIVE
 安全面：先改 `AlbumViewScreen` / `DeckGalleryGrid` 两处，`DeckScreen` 那处留到有设备）；若在线 ⇒ 优先
 ① `logcat -s MotionPhotoPlayer` 抓 B13 时序 ② 720dp 四清单宫格目视补最后一块 ③ 主手机上线则跑 `tools/lq_u2.py`。
 
+### 0.64 r802（2026-11-25 07:2x）—— G-08 实测：底部胶囊「开关玻璃」不换边（判定不改，无代码改动）
+
+用户开无线调试后，用**真机**（小米 14 / 1200×2670 / 深色 / 主手机已是 628）做开关对照：
+牌堆首页开、关 `liquid_glass_lab_enabled` 各截一张，量「卡片/图库」胶囊左边缘亮度剖面 ——
+亮边峰**都在 x=360–361**（127 / 135），填充只差 ~9 级亮度（玻璃透明度），边结构一致。
+
+⇒ **G-08 在 ModeToggle 上判定不改**（手写兜底与真玻璃是同一套边语言）。清单已更新；
+其余三处兜底（`AdaptiveGlass` / `lqGlassChip` / `lqContentCardSurface`）未逐一对拍，
+但后者属内容层（§3 明确不做玻璃），实际只剩两处待看。
+
+**设备复原**：`liquid_glass_lab_enabled` 已改回 `true`，`theme_mode=SYSTEM`；主手机 App 已升到 628。
+
 ### 0.63 r801（2026-11-25 07:0x）—— 须知页「一屏装得下」时按钮永久灰着（防御修复）+ detekt 补刀（出货 628）
 
 **⚠️ 627 作废**：627 是我在巡检 r800 收尾前打的包，**不含**下面这条须知页修复 ⇒ 内容与当时的树不一致。以 628 为准。
