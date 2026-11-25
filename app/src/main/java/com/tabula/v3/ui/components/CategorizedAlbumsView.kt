@@ -42,6 +42,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import kotlinx.collections.immutable.toImmutableMap
+import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.ImmutableSet
@@ -168,7 +170,9 @@ fun CategorizedAlbumsView(
     onRefresh: (() -> Unit)? = null,
     refreshing: Boolean = false) {
     val context = LocalContext.current
-    val imageMap = remember(allImages) { allImages.associateBy { it.id } }
+    // r821：图集 id → 图片 的查找表（整库级），在**源头**转成不可变，下游三个宫格组件
+    // （DraggableAlbumsGridInternal / SimpleAlbumsGridInternal / 封面取值）都不用各自再转。
+    val imageMap = remember(allImages) { allImages.associateBy { it.id }.toImmutableMap() }
 
     // 「NAS 清单」段头在 LazyColumn 里的序号。item 的出现顺序是确定的，按同一套条件数出来；
     // 改动上面的 item 结构时必须同步改这里（两边都有注释互指）。
@@ -1538,9 +1542,10 @@ internal fun OtherAlbumsCard(
 @Composable
 @Suppress("UnusedParameter") // r522：UI 对称签名/演示组件，参数未用属 API 对称性，删参收益低于调用点改动面
 private fun DraggableAlbumsGridInternal(
-    albums: List<Album>,
-    allImages: List<ImageFile>,
-    imageMap: Map<Long, ImageFile>,
+    // r821：四个集合入参改不可变（实参早已是 Immutable*，调用点不用改）。
+    albums: ImmutableList<Album>,
+    allImages: ImmutableList<ImageFile>,
+    imageMap: ImmutableMap<Long, ImageFile>,
     onAlbumClick: (Album) -> Unit,
     onReorder: (List<String>) -> Unit,
     onCreateAlbumClick: (() -> Unit)?,
@@ -1935,7 +1940,8 @@ private fun DraggableAlbumsGridInternal(
                                                             val newList = orderedAlbums.toMutableList()
                                                             val item = newList.removeAt(startIdx)
                                                             newList.add(targetIdx, item)
-                                                            orderedAlbums = newList
+                                                            // r821：本地顺序状态跟着参数变成 ImmutableList，赋值处转一次。
+                                                            orderedAlbums = newList.toImmutableList()
                                                             onReorder(newList.map { it.id })
                                                         }
                                                     }
@@ -2049,8 +2055,9 @@ private fun DraggableAlbumsGridInternal(
 
 @Composable
 private fun SimpleAlbumsGridInternal(
-    albums: List<Album>,
-    imageMap: Map<Long, ImageFile>,
+    // r821：同上。
+    albums: ImmutableList<Album>,
+    imageMap: ImmutableMap<Long, ImageFile>,
     onAlbumClick: (Album) -> Unit,
     onCreateAlbumClick: (() -> Unit)?,
     isSelectionMode: Boolean,

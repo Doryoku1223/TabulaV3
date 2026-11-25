@@ -1,13 +1,13 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r820 快照 · 2026-11-25 12:5x）
+## 🚨 换手第一屏（r821 快照 · 2026-11-25 13:0x）
 
 ### 0. 一句话现状
 
-- **HEAD**（r820，本轮 commit 见 `git log -1`），版本 **643 / 0.61.55-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
-- **出货包** = `两清-r820-筛选面板不可变-0.61.55.apk`（126,928,630 B / md5 `ada3a7321f247f508e8b72426f7209ae`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203`。
-- **GATE** = `testDebugUnitTest` **1483 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（27W，filtered by baseline 372）**。
-- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发 643**。627 作废；v609/v610 亦作废。
+- **HEAD**（r821，本轮 commit 见 `git log -1`），版本 **644 / 0.61.56-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **出货包** = `两清-r821-图库宫格映射不可变-0.61.56.apk`（126,928,630 B / md5 `a2eb8044a0851af90616caaa23b468a2`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203`。
+- **GATE** = `testDebugUnitTest` **1484 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（27W，filtered by baseline 367）**。
+- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发 644**。627 作废；v609/v610 亦作废。
 - ⚠️ **r796 起备用机会锁屏且有锁屏凭据**（`wm dismiss-keyguard` 无效、`locksettings set-disabled` 要口令）⇒ 真机目视随时可能整轮不可用。r796 的目视是用**模拟器** 720dp 补的，见 §0.60；**r798 已第二次锁机**，判据修正见 §0.62（`screencap` 0 字节不是锁屏的充分证据，要看 `mDreamingLockscreen` + `deviceLocked`）。
 - ⚠️ **v609 / v610 两个包作废**（v609 里牌堆卡片限宽的 modifier 顺序写反、等于没生效；v610 只差缓存熔断那一修）。
 - **用户报障状态**：①②③④ 从 r773/r774 起一直**未真机确认**；r776 重做 ③④ 根因 + ⑦联动对账；r777 还 dex 债；r778 三条新报障（删底部清理行/图标归一、再来一组空回调+全局兜底、联动改磁盘重扫）；**r779 按用户新实测定性了联动的真病根（数据层最终对、缺的是「立即」），改成单文件 Depth:0 当场合并** —— 见 §0.49。请装 604 复测。
@@ -385,6 +385,24 @@ adb logcat -c && adb logcat -s MotionPhotoPlayer     # 进查看器点按 LIVE
 **下一轮**：备用机若解不开 ⇒ 继续纯代码（`AlbumDialogs.existingAlbumNames` 那三个 `remember` 可做，但要挑没设备的
 安全面：先改 `AlbumViewScreen` / `DeckGalleryGrid` 两处，`DeckScreen` 那处留到有设备）；若在线 ⇒ 优先
 ① `logcat -s MotionPhotoPlayer` 抓 B13 时序 ② 720dp 四清单宫格目视补最后一块 ③ 主手机上线则跑 `tools/lq_u2.py`。
+
+### 0.82 r821（2026-11-25 13:0x）—— 集合不可变**第十八批**：图库宫格的 imageMap 源头 + 两个宫格组件（5 处）（出货 644）
+
+- `imageMap`（图集 id → 图片，**整库级**）在**源头** `remember(allImages)` 里转成 `ImmutableMap` ——
+  下游 `DraggableAlbumsGridInternal` / `SimpleAlbumsGridInternal` / 封面取值全部受益，一处转换多处认账。
+- 两个宫格组件的 `albums` / `imageMap` / `selectedIds` 跟着改不可变（实参早已是 Immutable*，**调用点不用改**）。
+- 连带：`orderedAlbums`（本地顺序状态，由参初始化）的赋值处 `.toImmutableList()` —— **第二次踩"参数类型传染本地状态"**
+  （第一次是 r814 的 `AlbumTagManagementScreen`）。规律已记：`var x by remember { mutableStateOf(参数) }` 会跟着变类型。
+
+**两处**没做**，都记了理由**（避免为凑数做无效改动）：
+1. `MonthDrilldownPicker` 的 3 个 **params 壳子类**（9 处告警）：它们是**每次重组都新建的传参容器**，
+   转成不可变集合**不会带来任何跳过收益**（新实例 `equals` 按标识比较，永远"不等"）；而给它们加
+   `@Immutable` 反而**有风险**（字段是可变的 List 时会让 Compose 误跳过 → 界面不更新）。**结论：不做。**
+2. `AlbumChips`（2 处）：`grep` 全仓**没有任何生产调用点**（只有注释和 `GlassShapeTokenTest` 读源码）⇒ 死代码。
+   删不删要拍板（按规矩不擅自删组件）。
+
+**证据**：lint「filtered by baseline」**372 → 367**（0 Error，告警 27）；`testDebugUnitTest` **1484 / 0 / 8** +
+detekt 0 + dex PASS(203，关注类无变化)。
 
 ### 0.81 r820（2026-11-25 12:5x）—— 集合不可变**第十七批**：筛选面板 / 悬浮 Dock（2 签名 / 6 调用点）（出货 643）
 

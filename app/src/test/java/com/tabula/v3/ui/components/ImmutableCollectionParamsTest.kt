@@ -243,6 +243,18 @@ class ImmutableCollectionParamsTest {
     }
 
     @Test
+    fun `gallery grids take immutable maps`() {
+        // r821：在源头把 imageMap 转成 ImmutableMap，两个宫格组件的入参跟着对齐。
+        val v = source("com/tabula/v3/ui/components/CategorizedAlbumsView.kt")
+        assertTrue("imageMap 源头要转", v.contains("allImages.associateBy { it.id }.toImmutableMap()"))
+        assertTrue("DraggableAlbumsGridInternal.imageMap 要用 ImmutableMap",
+            v.contains("imageMap: ImmutableMap<Long, ImageFile>"))
+        assertTrue("DraggableAlbumsGridInternal.albums 要用 ImmutableList",
+            v.contains("private fun DraggableAlbumsGridInternal(") && v.contains("albums: ImmutableList<Album>"))
+        assertTrue("本地顺序状态赋值处要转", v.contains("orderedAlbums = newList.toImmutableList()"))
+    }
+
+    @Test
     fun `call sites convert instead of threading the type upward`() {
         // 关键手法：调用点转换，**不要**把 ImageCard/RecycleBin 的参数一起改成 ImmutableList ——
         // 那会把改动扩散到它们的全部调用方（十几个宫格）。这里钉住调用点确实做了转换。
