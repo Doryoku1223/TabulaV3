@@ -38,6 +38,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.runtime.Composable
+import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.collections.immutable.toImmutableList
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -550,7 +551,8 @@ fun TabulaApp(
     // 否则用户看到的就是"删了又回来了"。此前牌堆上滑只改内存、没有这层过滤，
     // 重启或刷新后照片会重新出现在牌堆和相册里（这次一起补上）。
     val recycledKeys = remember(deletedImages) {
-        com.liangqing.photos.recycle.RecycleVisibility.keysOf(deletedImages)
+        // r811：这一份要喂给 AlbumViewScreen（吃 ImmutableSet），在这里一次转好，两处调用都不用再转。
+        com.liangqing.photos.recycle.RecycleVisibility.keysOf(deletedImages).toImmutableSet()
     }
     // r544 建立、r584 续跑、r592 彻底搬到进程级：
     // 索引的**后台续跑循环**（OCR 300 + 场景 200 一轮，追平后等相册变化）原来写在这里的
@@ -1519,7 +1521,8 @@ fun TabulaApp(
             snapshotFlow { isLoading }.first { !it }
         }
         AlbumViewScreen(
-            albums = shownAlbums,
+            // r811：图集列表几十条 ⇒ 直接转；allImages 用的 mediaForAlbums 早已是 ImmutableList（r797）。
+            albums = remember(shownAlbums) { shownAlbums.toImmutableList() },
             // 图集内容按 URI 命中这个池子，所以视频也要在里面；封面项仍按照片 id 取。
             allImages = mediaForAlbums,
             // r311：相册页重建 albumImages 的两条路（DB 映射 + queryImageFromUri 直查）

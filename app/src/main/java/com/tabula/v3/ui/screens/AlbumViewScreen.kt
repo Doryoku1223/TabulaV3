@@ -97,6 +97,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import kotlinx.collections.immutable.persistentSetOf
+import kotlinx.collections.immutable.ImmutableSet
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
@@ -219,18 +222,22 @@ internal fun memoriesOf(images: List<ImageFile>, nowMillis: Long): List<ImageFil
 @Composable
 @Suppress("UnusedParameter", "ComposeModifierMissing") // r522：UI 对称签名/演示组件，参数未用属 API 对称性，删参收益低于调用点改动面
 fun AlbumViewScreen(
-    albums: List<Album>,
-    allImages: List<ImageFile>,
+    // r811（性能审计 §五）：图集页三个页面级入参改不可变 —— 这一页每次刷新/切图集都整页重组。
+    albums: ImmutableList<Album>,
+    allImages: ImmutableList<ImageFile>,
     getImagesForAlbum: suspend (String) -> List<Long>,
-    getImageMappingsForAlbum: (suspend (String) -> List<Pair<Long, String>>)? = null,
     onCreateAlbum: (name: String, color: Long?, emoji: String?) -> Unit,
     onUpdateAlbum: (Album) -> Unit,
     onDeleteAlbum: (String) -> Unit,
+    // r811：按 `ComposeParameterOrder` 真修 —— 这个无默认值的参数原来排在带默认值的参数之后
+    // （一直被 baseline 压着，本轮改集合类型行号失位后报 Error）。调用点全是命名参数，挪位置零影响。
+    onNavigateBack: () -> Unit,
+    // r811：同上 —— 这一项带默认值，排在无默认值的 onCreateAlbum 之前同样违规，挪到 onNavigateBack 之后。
+    getImageMappingsForAlbum: (suspend (String) -> List<Pair<Long, String>>)? = null,
     onHideAlbum: ((String) -> Unit)? = null,
     onUnhideAlbum: ((String) -> Unit)? = null,
     onExcludeFromRecommend: ((String, Boolean) -> Unit)? = null,  // 屏蔽/取消屏蔽图集
     isAlbumExcludedFromRecommend: ((String) -> Boolean)? = null,   // 检查图集是否被屏蔽
-    onNavigateBack: () -> Unit,
     initialAlbumId: String? = null,
     showHdrBadges: Boolean = false,
     showMotionBadges: Boolean = false,
@@ -242,7 +249,7 @@ fun AlbumViewScreen(
     /** r311：当前回收站里所有项的 key。软删文件留在盘上，MediaStore/DB 缓存都还能查到它们，
      *  相册页每次重建 albumImages（进页 / 下拉刷新 / 图集映射重读）都必须再过一遍这层过滤，
      *  否则「删了又回来」——r309 只在删除瞬间做了本地剔除，刷新重建路径漏了这层（用户 2026-11-09 复测实锤）。 */
-    recycledKeys: Set<String> = emptySet(),
+    recycledKeys: ImmutableSet<String> = persistentSetOf(),
     /** 深扫缓存（实况/屏幕录制），传给相册内容页的细分筛选。null = 当不知道。 */
     featureLookup: com.tabula.v3.data.model.MediaFeatureLookup? = null,
     /** 下拉刷新：真的重读 MediaStore。null = 这页不支持。 */

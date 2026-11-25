@@ -131,6 +131,19 @@ class ImmutableCollectionParamsTest {
     }
 
     @Test
+    fun `album view takes immutable page level inputs`() {
+        // r811：图集页每次刷新/切图集整页重组。
+        val view = source("com/tabula/v3/ui/screens/AlbumViewScreen.kt")
+        assertTrue("albums 要用 ImmutableList", view.contains("albums: ImmutableList<Album>"))
+        assertTrue("allImages 要用 ImmutableList", view.contains("allImages: ImmutableList<ImageFile>"))
+        assertTrue("recycledKeys 默认值要 persistentSetOf()", view.contains("recycledKeys: ImmutableSet<String> = persistentSetOf()"))
+
+        val main = source("com/tabula/v3/MainActivity.kt")
+        assertTrue("albums 调用点要 remember 后转", main.contains("remember(shownAlbums) { shownAlbums.toImmutableList() }"))
+        assertTrue("recycledKeys 在定义处一次转好", main.contains("RecycleVisibility.keysOf(deletedImages).toImmutableSet()"))
+    }
+
+    @Test
     fun `call sites convert instead of threading the type upward`() {
         // 关键手法：调用点转换，**不要**把 ImageCard/RecycleBin 的参数一起改成 ImmutableList ——
         // 那会把改动扩散到它们的全部调用方（十几个宫格）。这里钉住调用点确实做了转换。
