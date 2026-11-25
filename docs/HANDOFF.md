@@ -839,6 +839,48 @@ dex 19 个 / 最高 **207** `NasDeckScreenKt` PASS（与 r855 同数）。
 先要样本集）。可开工的新项：**P2-06 横屏**（⚠️ 清单里 `screenOrientation="portrait"` 是**故意的**，横屏只在折叠屏/平板/
 多窗口出现 ⇒ 要不要解除锁是产品决定，**先拍板**）、P1-01 `NasDeckScreen` 压数（207，余量 48，不急）。
 
+### r857（2026-11-26 06:2x）—— P1-02 第六块：牌堆卡片绘制抽成 `DeckCardView.kt` + P2-04 完成页销账（出货 672）
+
+**这轮两件**
+
+**① P1-02 第六块：`CardStack.kt` 的「卡片绘制层」独立成文件**
+
+- 搬出（纯搬移、零逻辑改动）：`rememberCardMetadataLines` / `rememberItemMetadataLines` / `DeckCardView` /
+  `aspectRatioAppliesToCurrentCard` / `calculateCardAspectRatio` / `rememberVideoDisplayAspectRatio`
+  → 新文件 `ui/components/DeckCardView.kt`（文件名按 detekt `Filename` 规则取其中一个顶层声明名）。
+- `private class SwipeableParams` → **`internal`**（新文件要读它的字段），两个元数据函数与 `DeckCardView` 随之 `internal`；
+  两个比例函数原本就是 internal（`NasDeckScreen` 与测试在调），可见性未动。
+- `CardStack.kt` **3632 → 3454 行**，只剩**手势引擎**（`SwipeableCardStackContent`）与**抽屉动画**（`DrawModeCardStack`）。
+- 护栏同步：`MediaBadgeUnificationTest` 里「牌堆卡片必须调 `rememberImageBadges`」的锚点从 `CardStack.kt`
+  改到 `DeckCardView.kt`（判据「谁在画卡谁调共享件」不变，只跟着实现搬）。顺手删掉搬移后失效的两个 import。
+
+**② P2-04 销账：完成页「已移入回收站 XX MB」首次整批目视**
+
+- 模拟器（411dp / 浅色）：牌堆 6 张逐个上滑 → 第 6 张滑完进完成页：
+  「干得漂亮! / 本次整理 / **0** 张照片 / **6** 张删除 / 已移入回收站 **133.32 KB** / 再来一组 / 查看标记」。
+- 数字核对：6 个测试文件 160+160+5572+4481+20148+102797 = **133,318 B = 133.32 KB**，与文案逐字节相符。
+- 语义符合 r721 口径：全删 ⇒ 保留 0 →「0 张照片 + 6 张删除」。
+- ⚠️ **这是模拟器批次**（测试 PNG + 我合成的测试图），**不是真机**；真机仍待用户跑一批，别写成真机已验。
+
+**验到哪一步 / 没验什么**
+
+- 牌堆页改前改后**逐像素一致**：r856(671) 与 r857(672) 同状态各截一张 `screencap`，
+  `ImageChops.difference` 的 bbox = `None`（连状态栏都一致，时钟同分钟）。
+- 同屏确认卡片图像、两行元数据（`2026-11-23 10:45` / `Camera · 20.15 KB`）、TalkBack 描述
+  `第 1 张，共 6 张`、`5 张待整理` 计数都正常 ⇒ `DeckCardView` 与两行元数据两条路都跑到了。
+- **没验**：真机（备用机锁屏未连）；NAS 牌堆的 `DeckCardView` NAS 分支（未起 mock NAS，只过编译 + 单测）；
+  抽屉样式 `DrawModeCardStack`（代码未动，只编译覆盖）。
+
+**dex**：19 个 / ≥150 的 35 个 / 最高 **207** `NasDeckScreenKt` —— 与 r856 完全一致（抽「卡片绘制」不动寄存器，
+收益落在可读性上，别指望它压数）。
+
+**门禁**：`testDebugUnitTest` **1520 / 0 / 8** + detekt **0** + lint **0 Error**。
+**出货** = `两清-r857-牌堆卡片绘制抽成独立文件-0.61.84.apk`（133,679,308 B / md5 `16bbbde959b0c5152df9875395b45597`）。**只发 672。**
+
+**下一轮起点**：AUDIT §3.5 仍只剩 **P0-03**（NAS 牌堆横版比例，要真实 NAS + 用户在场）与 **P1-04**（相似算法，高风险）。
+可开工：`NasDeckScreen` 压数（207，余量 48，**同文件私有子树**才能不碰 `NasDeckViewerHostingTest` 的锚点）、
+`CollectionScreen` 压数（188）、`CardStack.kt` 继续拆（下一个自然边界是抽屉动画 `DrawModeCardStack`，170）。
+
 ## 🗂 历史与明细
 
 - **`docs/AUDIT-2026-11-25.md`**：**全面审查 + 接手清单**（P0 未验 bug / P1 结构性能 / P2 交互无障碍 / P3 功能增强 / 外部开源借鉴表 / 已拍板不做）。**要开新活先看它。**

@@ -74,5 +74,6 @@
 - `screencap` 会滞后 ⇒ 判页面用 `topResumedActivity`+间隔 1s 两次 dump；别把 dump+截图塞一条命令；判重叠等 ≥1.2s。
 - 判模糊 A/B 关 `liquid_glass_lab_enabled`+同坐标像素梯度，排除前景文字。
 - 死符号普查用词边界正则（`smoothstep`/`smoothstepFast` 虚增）；`AboutScreen` 的 `isNewerVersion`/`fetchLatestRelease` 是更新链路，不许清。
+- **纯搬移/纯重构的验收**：改前改后各截一张**同状态** `screencap`，`PIL ImageChops.difference(a,b).getbbox()` 返 `None` ⇒ 逐像素零差异（连状态栏时钟一起对上才算同状态）。比目视快且可复现；r857 用它证明抽卡片绘制零观感变化。
 - 真机导航先 dump 取实时坐标；搬走的文件 WebDAV MOVE 搬回并核对两处目录；测试加的忽略/回收记录清掉。
 - 量像素宽度：PIL 扫一行找最长连续色段，`px / (density/160) = dp`；浅色找 ≥240 亮段，深色找 35–55 灰段（黑底卡片）。

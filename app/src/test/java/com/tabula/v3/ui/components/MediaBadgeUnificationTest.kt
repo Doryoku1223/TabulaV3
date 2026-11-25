@@ -32,7 +32,9 @@ class MediaBadgeUnificationTest {
         assertTrue("实况独立徽标口径", shared.contains("isLive = showMotion && features?.isMotionPhoto == true"))
 
         for (path in listOf(
-            "com/tabula/v3/ui/components/CardStack.kt",
+            // r857：牌堆卡片绘制（DeckCardView）从 CardStack.kt 搬到 DeckCardView.kt（纯搬移），
+            // 角标调用的锚点随实现一起搬 —— 判据「谁在画卡谁调共享件」不变。
+            "com/tabula/v3/ui/components/DeckCardView.kt",
             "com/tabula/v3/ui/screens/RecycleBinScreen.kt",
             // r798：图集网格那份私有副本（rememberPhotoGridBadges）已删，统一走共享件。
             "com/tabula/v3/ui/screens/AlbumViewScreen.kt"
