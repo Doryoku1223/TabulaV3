@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import kotlinx.collections.immutable.ImmutableList
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -322,7 +323,8 @@ private class SwipeableParams(
 @Suppress("ComposeModifierReused")
 fun SwipeableCardStack(
     /** r657：本机与 NAS 共用的统一牌堆模型（`DeckItem.Local` / `DeckItem.Nas`）。 */
-    items: List<DeckItem>,
+    // r822（性能审计 §五）：牌堆条目是每张牌翻动都会重组的入参 —— 吃不可变类型。
+    items: ImmutableList<DeckItem>,
     currentIndex: Int,
     onIndexChange: (Int) -> Unit,
     onRemove: (DeckItem) -> Unit,

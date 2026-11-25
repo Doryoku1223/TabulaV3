@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import kotlinx.collections.immutable.ImmutableList
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -116,7 +117,8 @@ fun NasDeckScreen(
      * 手机照片（[DeckItem.Local]，排在前面）和 NAS 清单（[DeckItem.Nas]）混在同一张牌堆里，
      * 卡片外观 / 几何 / 手势 / 查看器全走同一套，上滑语义按条目来源分派。
      */
-    items: List<DeckItem>,
+    // r822：与 SwipeableCardStack 同类型（调用点 remember 转一次）。
+    items: ImmutableList<DeckItem>,
     index: Int,
     vm: NasSyncViewModel,
     onIndexChange: (Int) -> Unit,

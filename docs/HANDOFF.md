@@ -1,13 +1,13 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r821 快照 · 2026-11-25 13:0x）
+## 🚨 换手第一屏（r822 快照 · 2026-11-25 13:1x）
 
 ### 0. 一句话现状
 
-- **HEAD**（r821，本轮 commit 见 `git log -1`），版本 **644 / 0.61.56-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
-- **出货包** = `两清-r821-图库宫格映射不可变-0.61.56.apk`（126,928,630 B / md5 `a2eb8044a0851af90616caaa23b468a2`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203`。
-- **GATE** = `testDebugUnitTest` **1484 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（27W，filtered by baseline 367）**。
-- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发 644**。627 作废；v609/v610 亦作废。
+- **HEAD**（r822，本轮 commit 见 `git log -1`），版本 **645 / 0.61.57-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **出货包** = `两清-r822-牌堆条目不可变-0.61.57.apk`（126,928,630 B / md5 `8ba932f1edef18cfd5708008477b9475`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=204`。
+- **GATE** = `testDebugUnitTest` **1485 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（25W，filtered by baseline 367）**。
+- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发 645**。627 作废；v609/v610 亦作废。
 - ⚠️ **r796 起备用机会锁屏且有锁屏凭据**（`wm dismiss-keyguard` 无效、`locksettings set-disabled` 要口令）⇒ 真机目视随时可能整轮不可用。r796 的目视是用**模拟器** 720dp 补的，见 §0.60；**r798 已第二次锁机**，判据修正见 §0.62（`screencap` 0 字节不是锁屏的充分证据，要看 `mDreamingLockscreen` + `deviceLocked`）。
 - ⚠️ **v609 / v610 两个包作废**（v609 里牌堆卡片限宽的 modifier 顺序写反、等于没生效；v610 只差缓存熔断那一修）。
 - **用户报障状态**：①②③④ 从 r773/r774 起一直**未真机确认**；r776 重做 ③④ 根因 + ⑦联动对账；r777 还 dex 债；r778 三条新报障（删底部清理行/图标归一、再来一组空回调+全局兜底、联动改磁盘重扫）；**r779 按用户新实测定性了联动的真病根（数据层最终对、缺的是「立即」），改成单文件 Depth:0 当场合并** —— 见 §0.49。请装 604 复测。
@@ -385,6 +385,19 @@ adb logcat -c && adb logcat -s MotionPhotoPlayer     # 进查看器点按 LIVE
 **下一轮**：备用机若解不开 ⇒ 继续纯代码（`AlbumDialogs.existingAlbumNames` 那三个 `remember` 可做，但要挑没设备的
 安全面：先改 `AlbumViewScreen` / `DeckGalleryGrid` 两处，`DeckScreen` 那处留到有设备）；若在线 ⇒ 优先
 ① `logcat -s MotionPhotoPlayer` 抓 B13 时序 ② 720dp 四清单宫格目视补最后一块 ③ 主手机上线则跑 `tools/lq_u2.py`。
+
+### 0.83 r822（2026-11-25 13:1x）—— 集合不可变**第十九批**：牌堆条目（本机 + NAS 两条路）（出货 645）
+
+`SwipeableCardStack.items` 与 `NasDeckScreen.items` → `ImmutableList<DeckItem>`（**只改类型，一行手势逻辑没动**）。
+- 本机牌堆：`val deckItems = remember(images) { images.map { DeckItem.Local(it) }.toImmutableList() }` —— 在既有 remember 里转，零新增局部量。
+- NAS 牌堆：调用点 `remember(local.nasDeckItems) { …toImmutableList() }`（可能上百条，必须 remember）。
+
+**真机验证（备用机）**：645 装机后牌堆正常渲染（`2023 Mar` / `Screenshots · 358.05 KB` / `10 张待整理`），
+卡片 ⇄ 图库切换正常（`2 个图集` / `10 张待整理`），无崩溃。**故意没做卡片滑动**（上/下滑=归档/隔离，会真移照片）。
+
+⚠️ **dex**：`NasDeckScreenKt` **203 → 204**（最高类，红线仍 PASS）；其余关注类不变。
+
+**证据**：lint「filtered by baseline」**367 → 367**（告警 27 → 25）；`testDebugUnitTest` **1485 / 0 / 8** + detekt 0。
 
 ### 0.82 r821（2026-11-25 13:0x）—— 集合不可变**第十八批**：图库宫格的 imageMap 源头 + 两个宫格组件（5 处）（出货 644）
 

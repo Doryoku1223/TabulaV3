@@ -1355,7 +1355,8 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                         "「实况/截图/录屏/全景」需要在手机本地判断，NAS 侧无法可靠识别 —— 请换一个类型或选「全部」。"
                     } else null
                     com.liangqing.photos.ui.NasDeckScreen(
-                        items = local.nasDeckItems,
+                        // r822：NAS 牌堆条目（可能上百条）—— remember 住再传，别每次重组复制。
+                        items = remember(local.nasDeckItems) { local.nasDeckItems.toImmutableList() },
                         index = local.nasDeckIndex,
                         vm = nasViewModel,
                         onIndexChange = { next ->
@@ -2507,7 +2508,8 @@ private fun DeckContent(
     // r657：牌堆已改成统一模型 `DeckItem`——本机这批包成 `DeckItem.Local` 传入，
     // NAS 牌堆包成 `DeckItem.Nas`，卡片几何 / 手势 / 动画共用一份实现。
     val deckItems = remember(images) {
-        images.map { com.liangqing.photos.deck.DeckItem.Local(it) }
+        // r822：SwipeableCardStack 吃 ImmutableList —— 在既有 remember 里转，不新增局部量。
+        images.map { com.liangqing.photos.deck.DeckItem.Local(it) }.toImmutableList()
     }
     
     // 下滑归类模式状态

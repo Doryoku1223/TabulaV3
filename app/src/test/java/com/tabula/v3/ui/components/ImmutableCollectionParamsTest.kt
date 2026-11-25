@@ -255,6 +255,22 @@ class ImmutableCollectionParamsTest {
     }
 
     @Test
+    fun `card stack takes immutable deck items`() {
+        // r822：牌堆条目每张牌翻动都会重组；本机与 NAS 两条路都要传不可变。
+        assertTrue(
+            "SwipeableCardStack.items 要用 ImmutableList",
+            source("com/tabula/v3/ui/components/CardStack.kt").contains("items: ImmutableList<DeckItem>")
+        )
+        assertTrue(
+            "NasDeckScreen.items 要用 ImmutableList",
+            source("com/liangqing/photos/ui/NasDeckScreen.kt").contains("items: ImmutableList<DeckItem>")
+        )
+        val deck = source("com/tabula/v3/ui/screens/DeckScreen.kt")
+        assertTrue("本机牌堆在既有 remember 里转", deck.contains(".Local(it) }.toImmutableList()"))
+        assertTrue("NAS 牌堆 remember 后转", deck.contains("remember(local.nasDeckItems) { local.nasDeckItems.toImmutableList() }"))
+    }
+
+    @Test
     fun `call sites convert instead of threading the type upward`() {
         // 关键手法：调用点转换，**不要**把 ImageCard/RecycleBin 的参数一起改成 ImmutableList ——
         // 那会把改动扩散到它们的全部调用方（十几个宫格）。这里钉住调用点确实做了转换。
