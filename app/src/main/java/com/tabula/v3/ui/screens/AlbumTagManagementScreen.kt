@@ -48,6 +48,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.ImmutableSet
+import kotlinx.collections.immutable.ImmutableList
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -107,8 +110,9 @@ import com.tabula.v3.ui.components.LqTopBar
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AlbumTagManagementScreen(
-    albums: List<Album>,
-    excludedAlbumIds: Set<String>,
+    // r814（性能审计 §五）：标签管理页两个集合参数改不可变（拖动排序会整页重组）。
+    albums: ImmutableList<Album>,
+    excludedAlbumIds: ImmutableSet<String>,
     preferences: AppPreferences,
     onReorderAlbums: (List<String>) -> Unit,
     onToggleAlbumHidden: (String, Boolean) -> Unit,
@@ -260,7 +264,8 @@ fun AlbumTagManagementScreen(
                             val newList = orderedAlbums.toMutableList()
                             val moved = newList.removeAt(from)
                             newList.add(to, moved)
-                            orderedAlbums = newList
+                            // r814：本地状态跟着参数变成 ImmutableList，赋值处转一次。
+                            orderedAlbums = newList.toImmutableList()
                             onReorderAlbums(newList.map { it.id })
                         },
                         onToggleVisibility = { album ->
@@ -268,7 +273,7 @@ fun AlbumTagManagementScreen(
                             onToggleAlbumHidden(album.id, newHidden)
                             orderedAlbums = orderedAlbums.map {
                                 if (it.id == album.id) it.copy(isHidden = newHidden) else it
-                            }
+                            }.toImmutableList()
                         }
                     )
                 }

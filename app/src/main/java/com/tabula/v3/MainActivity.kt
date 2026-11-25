@@ -2092,8 +2092,9 @@ fun TabulaApp(
         }
         
         AlbumTagManagementScreen(
-            albums = shownAlbums,
-            excludedAlbumIds = excludedIds,
+            // r814：图集级列表 remember 转；排除集合量小，直接转。
+            albums = remember(shownAlbums) { shownAlbums.toImmutableList() },
+            excludedAlbumIds = excludedIds.toImmutableSet(),
             preferences = preferences,
             onReorderAlbums = { newOrder ->
                 scope.launch { albumManager.reorderAlbums(newOrder) }

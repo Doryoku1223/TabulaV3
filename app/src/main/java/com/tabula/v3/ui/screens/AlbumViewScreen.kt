@@ -2054,10 +2054,12 @@ internal fun AlbumPickerDialog(
     // r813（性能审计 §五）：图集选择弹窗的封面池是图集级（几百张），改不可变后父层可跳过。
     albums: ImmutableList<Album>,
     allImages: ImmutableList<ImageFile>,
-    title: String = "移动到图集",
     onAlbumSelected: (String) -> Unit,
     onDismiss: () -> Unit,
-    isDarkTheme: Boolean
+    isDarkTheme: Boolean,
+    // r814：按 `ComposeParameterOrder` 真修 —— 带默认值的 title 原来排在无默认值参数之前
+    // （既有违规，被 baseline 压着；r813 改类型后行号失位暴露）。调用点全命名参数，挪末尾零影响。
+    title: String = "移动到图集"
 ) {
     val context = LocalContext.current
     val imageLoader = remember { CoilSetup.getImageLoader(context) }

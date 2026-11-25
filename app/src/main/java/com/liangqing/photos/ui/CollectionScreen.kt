@@ -48,6 +48,7 @@ import com.tabula.v3.ui.components.PageInsets
 import com.tabula.v3.ui.components.ScrollbarProgress
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -835,8 +836,10 @@ fun CollectionScreen(
                         local = local,
                         shownCount = shown.size,
                         totalCount = entries.size,
-                        yearsSource = entries,
-                        groupingPeriods = collectionGroupingPeriods,
+                        yearsSource = remember(entries) { entries.toImmutableList() },
+                        groupingPeriods = remember(collectionGroupingPeriods) {
+                            collectionGroupingPeriods.toImmutableList()
+                        },
                         backdropLayer = contentLayer,
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
@@ -928,8 +931,9 @@ private fun CollectionFilterDock(
     shownCount: Int,
     totalCount: Int,
     /** 年份选项的数据源（未筛选条目）；remember 缓存避免组合期 O(N)（r355/r356 教训）。 */
-    yearsSource: List<CollectionEntry>,
-    groupingPeriods: List<com.tabula.v3.ui.screens.GalleryGrouping.Period>,
+    // r814：条目数可变且可能上千，调用点 remember 转成不可变后再传。
+    yearsSource: ImmutableList<CollectionEntry>,
+    groupingPeriods: ImmutableList<com.tabula.v3.ui.screens.GalleryGrouping.Period>,
     backdropLayer: androidx.compose.ui.graphics.layer.GraphicsLayer,
     modifier: Modifier = Modifier
 ) {

@@ -165,6 +165,19 @@ class ImmutableCollectionParamsTest {
     }
 
     @Test
+    fun `tag management and filter dock take immutable collections`() {
+        // r814：标签管理页拖动排序 + 收藏页筛选 Dock。
+        val tag = source("com/tabula/v3/ui/screens/AlbumTagManagementScreen.kt")
+        assertTrue("albums 要用 ImmutableList", tag.contains("albums: ImmutableList<Album>"))
+        assertTrue("excludedAlbumIds 要用 ImmutableSet", tag.contains("excludedAlbumIds: ImmutableSet<String>"))
+        assertTrue("本地顺序状态赋值处要转（否则与参数类型不匹配）", tag.contains("orderedAlbums = newList.toImmutableList()"))
+
+        val col = source("com/liangqing/photos/ui/CollectionScreen.kt")
+        assertTrue("yearsSource 要用 ImmutableList", col.contains("yearsSource: ImmutableList<CollectionEntry>"))
+        assertTrue("groupingPeriods 要用 ImmutableList", col.contains("groupingPeriods: ImmutableList<com.tabula.v3.ui.screens.GalleryGrouping.Period>"))
+    }
+
+    @Test
     fun `call sites convert instead of threading the type upward`() {
         // 关键手法：调用点转换，**不要**把 ImageCard/RecycleBin 的参数一起改成 ImmutableList ——
         // 那会把改动扩散到它们的全部调用方（十几个宫格）。这里钉住调用点确实做了转换。
