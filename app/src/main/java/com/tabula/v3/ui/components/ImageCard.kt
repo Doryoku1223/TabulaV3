@@ -2,10 +2,6 @@ package com.tabula.v3.ui.components
 
 import android.content.Context
 import android.net.Uri
-import android.view.Gravity
-import android.view.MotionEvent
-import android.widget.FrameLayout
-import android.widget.VideoView
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.background
@@ -28,7 +24,6 @@ import androidx.compose.runtime.Composable
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,7 +44,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.CachePolicy
@@ -285,85 +279,20 @@ private fun VideoCardContent(
 }
 
 /**
- * 解码面。
+ * 解码面（r846：Media3 ExoPlayer，引擎与渲染面见 `VideoPlaybackState.kt` / `VideoRenderSurface.kt`）。
  *
- * 关键约束：视频正在播的时候，左右滑必须照样能把这张划走 —— 整理视频和整理照片是同一套手势，
- * 不能因为"在播"就变成另一套操作。AndroidView 默认会认领指针事件，光靠
- * `pointerInteropFilter { false }` 不够（实测牌堆就划不动了），所以再套一层明确不碰触摸的容器，
- * 并把 VideoView 自身的可点/可聚焦关掉。离屏时 stopPlayback，避免下一张还在放上一段的声音。
+ * 关键约束没变：视频正在播的时候，左右滑必须照样能把这张划走 —— 整理视频和整理照片是同一套手势。
+ * 越界事件由共用的 `PassthroughFrame` 从最外层直接 `return false` 交回 Compose 手势识别器
+ * （PlayerView 里的 SurfaceView 会自己接事件，光关 clickable 不够）。
+ *
+ * 卡片是 3:4、视频常是 16:9：铺满由 `RESIZE_MODE_ZOOM` 负责，旧版手写改 layoutParams 的
+ * `fitCover()` 已删除（它还要等 onPrepared 后 post 一次，比例回调慢时会有"先留黑边再撑开"）。
+ * `loop = true` 保持卡片的自动循环；离开组合由引擎 `release()`，下一张不会带着上一段的声音。
  */
 @Composable
-
 private fun VideoSurface(uri: Uri, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val view = remember(uri) {
-        VideoView(context).apply {
-            setVideoURI(uri)
-            isClickable = false
-            isLongClickable = false
-            isFocusable = false
-        }
-    }
-
-    DisposableEffect(view) {
-        view.setOnPreparedListener { player ->
-            player.isLooping = true
-            player.setVolume(1f, 1f)
-            view.start()
-            // VideoView 只会按比例塞进去，卡片是 3:4 而视频常是 16:9，右边会留一条黑边。
-            // 照片卡是 Crop 铺满的，视频也得铺满，否则同一副牌堆里两种对齐方式看着像坏了。
-            view.post { fitCover(view, player.videoWidth, player.videoHeight) }
-        }
-        onDispose { view.stopPlayback() }
-    }
-
-    AndroidView(
-        factory = { passthroughContext ->
-            PassthroughFrame(passthroughContext).apply { addView(view) }
-        },
-        modifier = modifier
-    )
-}
-
-/** 把解码面放大到"盖住"整张卡（centerCrop 的 View 版），多出来的部分由卡片的圆角裁掉。 */
-private fun fitCover(view: VideoView, videoWidth: Int, videoHeight: Int) {
-    val holder = view.parent as? FrameLayout ?: return
-    val holderWidth = holder.width
-    val holderHeight = holder.height
-    if (holderWidth == 0 || holderHeight == 0 || videoWidth <= 0 || videoHeight <= 0) return
-
-    val scale = maxOf(
-        holderWidth.toFloat() / videoWidth,
-        holderHeight.toFloat() / videoHeight
-    )
-    view.layoutParams = FrameLayout.LayoutParams(
-        (videoWidth * scale).toInt(),
-        (videoHeight * scale).toInt(),
-        Gravity.CENTER
-    )
-    view.requestLayout()
-}
-
-/**
- * 一律不碰触摸的容器。
- *
- * 必须重写 `dispatchTouchEvent` 而不是只重写 `onTouchEvent`：ViewGroup 的 dispatch 会把事件
- * 转给子 View（VideoView 里的 SurfaceView 会自己接下来），只要有任何子孙消费，
- * Compose 就把这一整块判给 interop view，牌堆的左右滑随即失效。
- * 这里从最外层直接返回 false，事件才会回到 Compose 的手势识别器。
- */
-private class PassthroughFrame(context: Context) : FrameLayout(context) {
-
-    init {
-        isClickable = false
-        isFocusable = false
-    }
-
-    override fun dispatchTouchEvent(event: MotionEvent): Boolean = false
-
-    override fun onInterceptTouchEvent(event: MotionEvent): Boolean = false
-
-    override fun onTouchEvent(event: MotionEvent): Boolean = false
+    val playback = rememberVideoPlayback(url = uri.toString(), authHeader = null, loop = true)
+    VideoRenderSurface(player = playback.player, modifier = modifier)
 }
 
 /**

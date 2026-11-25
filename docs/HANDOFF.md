@@ -533,9 +533,42 @@ r833 改这个函数时行号失位暴露。调用点全命名参数，挪位置
 **下一步（可开工）**：加 `androidx.media3:media3-exoplayer` + `media3-ui`，把 `ImageCard.kt` 的 `VideoView`
 换成 `PlayerView(useController=false)`，保留现有"离屏 stopPlayback"；顺带验 r763 的「播放器关闭与页码条同排」。
 
+### r846（2026-11-25 21:3x）—— P1-03：播放器 VideoView → Media3 ExoPlayer（**未出货，设备未验**）
+
+**用户一次四问拍板**：① 两处都换（卡片 + 查看器）；② 渲染面用 `PlayerView(useController=false)`；
+③ 顺带加倍速 0.5 / 1 / 1.5 / 2；④ 先落代码 + 全量门禁，设备实测另起一轮。
+
+**改了什么**
+- `app/build.gradle.kts`：接上 `media3-exoplayer` + `media3-ui`（版本目录 1.5.1 早有定义，此前从未引用）。
+- 新增 `ui/components/VideoPlaybackState.kt`：`VideoPlaybackState`（播放态/进度/倍速）、`buildVideoPlayer`、
+  `rememberVideoPlayback`（建实例 + 监听 + 离开组合 `release()` + 250ms 进度轮询）。
+- 新增 `ui/components/VideoRenderSurface.kt`：`PlayerView(useController=false)` 渲染面 + 共用的
+  `PassthroughFrame`（两处此前各写了一个同名类）。
+- `ImageCard.kt`：卡片解码面换共享引擎（`loop = true`），删手写 `fitCover()`（改 `RESIZE_MODE_ZOOM`），
+  删本地 `PassthroughFrame` 与 4 个无用 import。
+- `MediaInfoSheet.kt`：`VideoPlayerSurface` 的 `videoView` 全部换 `playback.*`；渲染面 `RESIZE_MODE_FIT`
+  （查看器不裁画面）；控制栏加倍速按钮（单按钮循环，不弹菜单）；看门狗保留 8 秒；`STATE_ENDED` 时
+  进度钉在末尾并让控制栏回来；远端鉴权改 `DefaultHttpDataSource` 默认请求头。
+- `@androidx.annotation.OptIn(UnstableApi::class)` 三处：`RESIZE_MODE_*` / `DefaultHttpDataSource` /
+  `ProgressiveMediaSource` 在 media3 1.x 仍标 `@UnstableApi`。⚠️ Kotlin 的 `@OptIn` 不被 lint 认，
+  必须用 **androidx 的那个**（`UnsafeOptInUsageError` 只认 `androidx.annotation.RequiresOptIn`）。
+
+**护栏**：`app/src/test/.../ui/components/VideoPlaybackMigrationTest.kt`（6 条）——无
+`import android.widget.VideoView`、两处共用引擎、`useController=false`、`PassthroughFrame` 只有一份、
+`Authorization` 头、`release()` 在 `onDispose`、四档倍速 + `setPlaybackSpeed`。
+
+**机器门禁（662，未改版本号）**：tests **1510 / 0 / 8**（+6 条即本轮护栏）+ detekt 0 +
+lint **0 Error（30W，baseline 360）** + dex **19 个 / 自研方法 24154 / 最高 206（NasDeckScreen）PASS**；
+APK 168,147,622 B。**没出货**（无实测不出包）。
+
+**设备实测：没做** —— `adb devices` 空、`adb mdns services` 无服务。r845 已备好两个样本。
+下一轮清单：① 牌堆点播放铺满卡片；② 播放中左右滑能划走且声音停；③ 查看器横/竖版播放与进度条落点
+（含 r763「关闭与页码条同排」）；④ 拖动进度、播完控制栏回来；⑤ 倍速四档循环与 2.0× 听感；
+⑥ 远端 NAS 视频能播（Authorization）。
+
 ## 🗂 历史与明细
 
-- **`docs/AUDIT-2026-11-25.md`**：**全面审查 + 接手清单**（P0 未验 bug / P1 结构性能 / P2 交互无障碍 / P3 功能增强 / 外部开源借鉴表 / 已拍板不做）。**要开新活先看它。**
+- **`docs/AUDIT-2026-11-25.md`**：**全面审查 + 接手清单**（P0 未验 bug / P1 结构性能 / P2 交互无障碍 / P3 功能增强 / 外部开源借鉴表 / 已拍板不做）。**要开新活先看它。**
 - **`docs/HANDOFF-存档-2026-11-25-r824.md`**：本次整理前的**完整原文**（7556 行，含 r759–r824 每轮明细、更早的 r5xx–r7xx 历史、旧快照）。**查"某轮为什么这么改"去这里 `grep`。**
 - `docs/GLASS-EDGE-CHECKLIST.md`：玻璃收边清单（含每项的实测数据与判定）。
 - `docs/COMPOSE-PERF-AUDIT-2026-11-24.md`：Compose 性能静态审计（§五 = 集合不可变清单的来源）。

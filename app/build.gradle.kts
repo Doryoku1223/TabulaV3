@@ -135,6 +135,13 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.coil.gif)
 
+    // r846（P1-03）：播放器从平台 VideoView 迁到 Media3 ExoPlayer。
+    // 起因：VideoView 不支持 HDR 元数据 / 字幕 / 倍速 / 缓冲进度，且"右边留黑边"要靠手写 fitCover 补。
+    // 用 PlayerView(useController=false) 当渲染面，控制栏仍自绘（r675/r759 的落点规则不依赖解码栈）。
+    // 版本目录里 media3 1.5.1 早就有定义（原注释写着 for WebM），此前从未接进依赖。
+    implementation(libs.media3.exoplayer)
+    implementation(libs.media3.ui)
+
     // Konfetti - Celebration Animation
     implementation(libs.konfetti.compose)
 

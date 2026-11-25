@@ -1,10 +1,6 @@
 package com.tabula.v3.ui.components
 
-import android.content.Context
 import android.content.pm.ActivityInfo
-import android.net.Uri
-import android.widget.FrameLayout
-import android.widget.VideoView
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -54,7 +50,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -71,6 +66,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -78,7 +75,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.ui.AspectRatioFrameLayout
 import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.util.findActivity
 import kotlinx.coroutines.delay
@@ -364,6 +362,7 @@ private val VIDEO_CONTROLS_RESERVE = 52.dp
  */
 @Composable
 @Suppress("UnusedParameter") // r522：UI 对称签名/演示组件，参数未用属 API 对称性，删参收益低于调用点改动面
+@androidx.annotation.OptIn(UnstableApi::class) // r846：PlayerView 的 resizeMode 常量在 media3 1.x 仍标 @UnstableApi
 fun VideoPlayerSurface(
     url: String,
     authHeader: String?,
@@ -392,55 +391,36 @@ fun VideoPlayerSurface(
      */
     controlsBottomInset: androidx.compose.ui.unit.Dp = 0.dp,
     /**
-     * 播放器拿到真实视频宽高比后回调（onPrepared 时）。查看器的 Pager 页面按它撑开，
-     * 否则视频被塞进默认的 1:1 方形页面里，观感比旧的全屏 Dialog 小一圈。
+     * 播放器拿到真实视频宽高比后回调（r846 起由 Media3 的 `onVideoSizeChanged` 触发）。
+     * 查看器的 Pager 页面按它撑开，否则视频被塞进默认的 1:1 方形页面里，观感比旧的全屏 Dialog 小一圈。
      */
     onAspectRatio: (Float) -> Unit = {}
 ) {
-    var videoView by remember { mutableStateOf<VideoView?>(null) }
-    var playing by remember { mutableStateOf(false) }
-    var durationMs by remember { mutableLongStateOf(0L) }
-    var positionMs by remember { mutableLongStateOf(0L) }
-    var bufferedMs by remember { mutableLongStateOf(0L) }
+    // r846：解码、进度与控制状态统一收到 VideoPlaybackState（与牌堆卡片共用同一份引擎）。
     var controlsVisible by remember { mutableStateOf(true) }
-    var errorText by remember { mutableStateOf<String?>(null) }
-    // 是否已经拿到画面。看门狗用它判断"一直没画面也没报错"的情况。
-    var prepared by remember(url) { mutableStateOf(false) }
-    // 视频宽高比。拿到真实尺寸后按它算画面高度，避免 16:9 的黑边撑满整块。
-    var videoAspectRatio by remember { mutableFloatStateOf(0f) }
+    val playback = rememberVideoPlayback(
+        url = url,
+        authHeader = authHeader,
+        loop = false,
+        onAspectRatio = onAspectRatio,
+        onError = onError,
+        onComplete = { controlsVisible = true }
+    )
 
-    // **沉默的黑屏是最糟的结果**：空文件/无法解码时 VideoView 常常既不回调 onPrepared、
-    // 也不回调 onError，屏幕上就永远是黑的，连"打不开"三个字都没有（用户截图里就是这样：
-    // 横屏一整块黑，只剩右上"关闭"）。看门狗超时后把原因写出来，用户才知道该关掉还是该查文件。
+    // **沉默的黑屏是最糟的结果**：空文件 / 无法解码时旧版 VideoView 常常既不回调 onPrepared、
+    // 也不回调 onError，屏幕上就永远是黑的（用户截图里就是这样：横屏一整块黑，只剩右上"关闭"）。
+    // Media3 大多数情况会走 onPlayerError，但网络源卡在 buffering 时同样没有错误，
+    // 所以 8 秒看门狗保留：写清原因，用户才知道该关掉还是该查文件。
     LaunchedEffect(url) {
-        prepared = false
-        errorText = null
         delay(8_000)
-        if (!prepared && errorText == null) {
-            errorText = "文件可能是空的，或编码不受支持"
-        }
-    }
-
-    fun syncProgress() {
-        val view = videoView ?: return
-        runCatching {
-            positionMs = view.currentPosition.toLong()
-            durationMs = view.duration.toLong().coerceAtLeast(0L)
-            bufferedMs = view.bufferPercentage.toLong() * durationMs / 100
-        }
-    }
-
-    // 每 250ms 拉一次进度：VideoView 没有回调式进度，轮询是唯一稳妥的办法。
-    LaunchedEffect(videoView, playing) {
-        while (true) {
-            if (playing) syncProgress()
-            delay(250)
+        if (!playback.prepared && playback.errorText == null) {
+            playback.errorText = "文件可能是空的，或编码不受支持"
         }
     }
 
     // 控制栏自动淡出
-    LaunchedEffect(controlsVisible, playing, autoHideMillis) {
-        if (controlsVisible && playing && autoHideMillis > 0) {
+    LaunchedEffect(controlsVisible, playback.playing, autoHideMillis) {
+        if (controlsVisible && playback.playing && autoHideMillis > 0) {
             delay(autoHideMillis)
             controlsVisible = false
         }
@@ -461,7 +441,7 @@ fun VideoPlayerSurface(
         // **画面下方**的黑色留白里；竖版保持 r675 拍板的「浮在画面底部」不动（用户明确要求）。
         // 高度仍然自己算：内层无界高度会算成 0（旧版实测踩过），且 View 必须与视频同比例，
         // 否则详情抽屉压小可用高度后画面会跑左上角。
-        val videoAspect = if (videoAspectRatio > 0f) videoAspectRatio else 16f / 9f
+        val videoAspect = if (playback.aspectRatio > 0f) playback.aspectRatio else 16f / 9f
         val isLandscapeVideo = videoAspect > 1f
         val controlsReserve = if (isLandscapeVideo) VIDEO_CONTROLS_RESERVE else 0.dp
         val availableHeight = (maxHeight - controlsReserve).coerceAtLeast(0.dp)
@@ -474,6 +454,8 @@ fun VideoPlayerSurface(
 
         // 画面本体：点一下切控制栏显隐。两套版式共用这一块，抽成 lambda 免得抄两遍
         // （横版/竖版只是控制栏的落点不同，画面与手势一模一样）。
+        // r846：解码面换成 Media3 的 PlayerView（关掉自带控制栏）；缩放用 FIT 而不是卡片的 ZOOM ——
+        // 查看器不能裁掉视频内容，容器已按真实比例算好尺寸，两者比例一致时填满且不裁。
         val videoCanvas: @Composable () -> Unit = {
             Box(
                 Modifier
@@ -483,56 +465,12 @@ fun VideoPlayerSurface(
                     },
                 contentAlignment = Alignment.Center
             ) {
-                AndroidView(
+                VideoRenderSurface(
+                    player = playback.player,
                     modifier = Modifier.fillMaxSize(),
-                    factory = { ctx ->
-                        TouchPassthroughFrame(ctx).apply {
-                            addView(
-                                VideoView(ctx).apply {
-                                    isClickable = false
-                                    isFocusable = false
-                                    setOnPreparedListener { player ->
-                                        player.isLooping = false
-                                        durationMs = player.duration.toLong()
-                                        val w = player.videoWidth
-                                        val h = player.videoHeight
-                                        if (w > 0 && h > 0) {
-                                            videoAspectRatio = w.toFloat() / h
-                                            onAspectRatio(videoAspectRatio)
-                                        }
-                                        prepared = true
-                                        errorText = null
-                                        playing = true
-                                        start()
-                                    }
-                                    setOnCompletionListener {
-                                        playing = false
-                                        positionMs = durationMs
-                                        controlsVisible = true
-                                    }
-                                    setOnErrorListener { _, what, extra ->
-                                        errorText = "what=$what extra=$extra"
-                                        onError(errorText!!)
-                                        true
-                                    }
-                                    if (authHeader != null) {
-                                        runCatching {
-                                            setVideoURI(Uri.parse(url), mapOf("Authorization" to authHeader))
-                                        }
-                                    } else {
-                                        setVideoURI(Uri.parse(url))
-                                    }
-                                    post { videoView = this }
-                                }
-                            )
-                        }
-                    },
-                    onRelease = { frame ->
-                        runCatching { (frame.getChildAt(0) as? VideoView)?.stopPlayback() }
-                        videoView = null
-                    }
+                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                 )
-                errorText?.let {
+                playback.errorText?.let {
                     Text(
                         "视频打不开：$it",
                         color = Color(0xFFFF6B6B),
@@ -563,42 +501,58 @@ fun VideoPlayerSurface(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButtonBox(
                             onClick = {
-                                if (playing) videoView?.pause() else videoView?.start()
-                                playing = !playing
+                                playback.togglePlay()
                                 controlsVisible = true
                             }
                         ) {
                             Icon(
-                                if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                                contentDescription = if (playing) "暂停" else "播放",
+                                if (playback.playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                contentDescription = if (playback.playing) "暂停" else "播放",
                                 tint = Color.White,
                                 modifier = Modifier.size(19.dp)
                             )
                         }
                         Text(
-                            MediaInfoBuilders.formatDuration(positionMs) ?: "00:00",
+                            MediaInfoBuilders.formatDuration(playback.positionMs) ?: "00:00",
                             color = Color.White.copy(alpha = 0.75f),
                             fontSize = LqFont.Micro,
                             modifier = Modifier.padding(horizontal = 8.dp)
                         )
                         VideoProgressBar(
-                            positionMs = positionMs,
-                            durationMs = durationMs,
-                            bufferedMs = bufferedMs,
+                            positionMs = playback.positionMs,
+                            durationMs = playback.durationMs,
+                            bufferedMs = playback.bufferedMs,
                             modifier = Modifier.weight(1f),
                             onSeek = { fraction ->
-                                val target = (durationMs * fraction).toLong().coerceAtLeast(0L)
-                                videoView?.seekTo(target.toInt())
-                                positionMs = target
+                                // r846：Media3 的 seekTo 收 Long（VideoView 是 Int），长视频不会溢出。
+                                val target = (playback.durationMs * fraction).toLong().coerceAtLeast(0L)
+                                playback.seekTo(target)
                                 controlsVisible = true
                             }
                         )
                         Text(
-                            MediaInfoBuilders.formatDuration(durationMs) ?: "00:00",
+                            MediaInfoBuilders.formatDuration(playback.durationMs) ?: "00:00",
                             color = Color.White.copy(alpha = 0.75f),
                             fontSize = LqFont.Micro,
                             modifier = Modifier.padding(horizontal = 8.dp)
                         )
+                        // r846（用户拍板 0.5 / 1 / 1.5 / 2）：倍速按钮，点一下切下一档，
+                        // 按钮上直接显示当前速率（不弹菜单，控制栏只有 30dp 高，弹层会盖住画面）。
+                        IconButtonBox(
+                            onClick = {
+                                playback.cycleSpeed()
+                                controlsVisible = true
+                            }
+                        ) {
+                            Text(
+                                text = "${playback.speed}×",
+                                color = Color.White.copy(alpha = 0.85f),
+                                fontSize = LqFont.Micro,
+                                modifier = Modifier.semantics {
+                                    contentDescription = "播放速度 ${playback.speed} 倍，点击切换"
+                                }
+                            )
+                        }
                         trailing?.invoke()
                         if (onRequestFullscreen != null) {
                             IconButtonBox(onClick = onRequestFullscreen) {
@@ -778,19 +732,4 @@ private fun dialogWindowOf(view: android.view.View): android.view.Window? {
         parent = parent.parent
     }
     return null
-}
-
-/**
- * 一律不碰触摸的容器。
- *
- * VideoView 里的 SurfaceView 会把事件接下来，Compose 于是判定整块由 interop view 接管 ——
- * 控制栏和"点画面显隐"都会失效。这里从最外层直接返回 false，事件才会回到 Compose。
- */
-private class TouchPassthroughFrame(context: Context) : FrameLayout(context) {
-    init {
-        isClickable = false
-        isFocusable = false
-    }
-
-    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean = false
 }
