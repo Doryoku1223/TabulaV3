@@ -1,13 +1,13 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r808 快照 · 2026-11-25 08:4x）
+## 🚨 换手第一屏（r809 快照 · 2026-11-25 09:0x）
 
 ### 0. 一句话现状
 
-- **HEAD**（r808，本轮 commit 见 `git log -1`），版本 **632 / 0.61.44-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
-- **出货包** = `两清-r808-图库入口不可变-0.61.44.apk`（126,928,630 B / md5 `a7d051cb17c8fd8b02f1e20a97ff6425`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203`。
-- **GATE** = `testDebugUnitTest` **1472 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（39W，filtered by baseline 398）**。
-- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发 632**。627 作废；v609/v610 亦作废。
+- **HEAD**（r809，本轮 commit 见 `git log -1`），版本 **633 / 0.61.45-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **出货包** = `两清-r809-清理范围页不可变-0.61.45.apk`（126,928,630 B / md5 `6158596ef1035ba04365e09b734a8968`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203`。
+- **GATE** = `testDebugUnitTest` **1473 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（39W，filtered by baseline 392）**。
+- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发 633**。627 作废；v609/v610 亦作废。
 - ⚠️ **r796 起备用机会锁屏且有锁屏凭据**（`wm dismiss-keyguard` 无效、`locksettings set-disabled` 要口令）⇒ 真机目视随时可能整轮不可用。r796 的目视是用**模拟器** 720dp 补的，见 §0.60；**r798 已第二次锁机**，判据修正见 §0.62（`screencap` 0 字节不是锁屏的充分证据，要看 `mDreamingLockscreen` + `deviceLocked`）。
 - ⚠️ **v609 / v610 两个包作废**（v609 里牌堆卡片限宽的 modifier 顺序写反、等于没生效；v610 只差缓存熔断那一修）。
 - **用户报障状态**：①②③④ 从 r773/r774 起一直**未真机确认**；r776 重做 ③④ 根因 + ⑦联动对账；r777 还 dex 债；r778 三条新报障（删底部清理行/图标归一、再来一组空回调+全局兜底、联动改磁盘重扫）；**r779 按用户新实测定性了联动的真病根（数据层最终对、缺的是「立即」），改成单文件 Depth:0 当场合并** —— 见 §0.49。请装 604 复测。
@@ -385,6 +385,25 @@ adb logcat -c && adb logcat -s MotionPhotoPlayer     # 进查看器点按 LIVE
 **下一轮**：备用机若解不开 ⇒ 继续纯代码（`AlbumDialogs.existingAlbumNames` 那三个 `remember` 可做，但要挑没设备的
 安全面：先改 `AlbumViewScreen` / `DeckGalleryGrid` 两处，`DeckScreen` 那处留到有设备）；若在线 ⇒ 优先
 ① `logcat -s MotionPhotoPlayer` 抓 B13 时序 ② 720dp 四清单宫格目视补最后一块 ③ 主手机上线则跑 `tools/lq_u2.py`。
+
+### 0.70 r809（2026-11-25 09:0x）—— 集合不可变**第七批**：清理范围页（6 处）+ 顺带真修一条既有参数顺序违规（出货 633）
+
+`AlbumCleanupScopePage`：`albums` / `albumCleanupInfos` / `allImages` → `ImmutableList`，
+`selectedAlbumIds` / `selectedNasKinds` → `ImmutableSet`（默认值 `persistentListOf()/persistentSetOf()`），
+页内私有 `NasBacklogSection.selected` 同类型（调用点不用改）。
+调用点 `DeckScreen`：图集级列表几十条 ⇒ 直接转；**整库级 `p.allImagesForCleanup` 上千条 ⇒ `remember` 住**
+（DeckScreen 每张牌都重组）。
+
+**连带三处坑（都修了）**：
+1. 我第一刀把 `NasBacklogSection` 的 `nasUrlFor/nasAuthHeader` 两个参数**删掉了**，编译立刻报
+   `No parameter with name 'nasUrlFor'` —— 已恢复。
+2. `produceState` 的分支里 `CleanupScopeFilter.apply(...)` 返回 `List`，与状态类型 `ImmutableList` 不符 ⇒
+   在分支末尾 `.toImmutableList()`。
+3. **既有违规被顶出来**：`NasBacklogSection` 里两个带默认值的参数原本排在无默认值参数之前
+   （一直由 baseline 压着，本轮行号失位后报 Error）⇒ 按 lint 建议**真排**到末尾（调用点全是命名参数）。
+
+**证据**：lint「filtered by baseline」**398 → 392**（`--rerun-tasks`）；`testDebugUnitTest` **1473 / 0 / 8** +
+detekt 0 + lint 0 Error + dex 203 PASS。护栏新增一条（6 断言，含「整库列表必须 remember」）。
 
 ### 0.69 r808（2026-11-25 08:4x）—— 集合不可变**第六批**：图库主页入口 7 个参数（出货 632）
 

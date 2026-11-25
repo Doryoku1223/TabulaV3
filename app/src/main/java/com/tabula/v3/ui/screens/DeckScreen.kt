@@ -2312,12 +2312,13 @@ private fun DeckScreenContent(p: DeckScreenParams) {
             )
         ) {
         AlbumCleanupScopePage(
-            albums = p.albumArgs.albums,
-            albumCleanupInfos = p.navArgs.albumCleanupInfos,
+            // r809：入口吃不可变集合；图集级数量（几十）直接转，不必 remember。
+            albums = p.albumArgs.albums.toImmutableList(),
+            albumCleanupInfos = p.navArgs.albumCleanupInfos.toImmutableList(),
             // r705（用户报障：设置改 30 张一组后图集行组数不联动）：r703 给图集行加了
             // batchSize 参数但漏了这个调用点——Page 一直吃默认 15。补上动态值。
             batchSize = p.batchSize,
-            selectedAlbumIds = local.selectedCleanupAlbumIds,
+            selectedAlbumIds = local.selectedCleanupAlbumIds.toImmutableSet(),
             analyzingAlbumId = local.analyzingAlbumId,
             analysisProgress = local.analysisProgress,
             featureLookup = p.featureArgs.mediaFeatures,
@@ -2381,7 +2382,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
             nasPhoneExtraCount = local.currentBatch.size,
             nasUrlFor = nasViewModel::urlFor,
             nasAuthHeader = nasViewModel::authHeader,
-            selectedNasKinds = local.selectedNasKinds,
+            selectedNasKinds = local.selectedNasKinds.toImmutableSet(),
             onToggleNasKind = { kind ->
                 // r666（用户：「多选一起整理有风险」）：NAS 清单改**单选** —— 一次只整理一类，
                     // 再点同一条 = 取消选择。四类处置语义不同，混在一起容易动错。
@@ -2418,7 +2419,8 @@ private fun DeckScreenContent(p: DeckScreenParams) {
             },
             // 月份专清（r222 第 2 轮：三级下钻，选择落 scope.periods；开始=整个范围的虚拟图集，
             // 与多月合批同路，引擎按 album id 记账。cleanupPool 已按 scope 筛过，与按钮张数同源）
-            allImages = p.allImagesForCleanup,
+            // r809：整库级列表（上千条），必须 remember 住；DeckScreen 每张牌都会重组。
+            allImages = remember(p.allImagesForCleanup) { p.allImagesForCleanup.toImmutableList() },
             onStartPeriodsCleanup = {
                 when {
                     cleanupScope.periods.isEmpty() -> Unit

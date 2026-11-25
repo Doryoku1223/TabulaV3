@@ -107,6 +107,21 @@ class ImmutableCollectionParamsTest {
     }
 
     @Test
+    fun `cleanup scope page takes immutable collections`() {
+        // r809：清理范围页勾选/切范围会整页重组；图集级数量小，调用点直接转即可。
+        val page = source("com/tabula/v3/ui/components/AlbumCleanupScopePage.kt")
+        assertTrue("albums 要用 ImmutableList", page.contains("albums: ImmutableList<Album>"))
+        assertTrue("albumCleanupInfos 要用 ImmutableList", page.contains("albumCleanupInfos: ImmutableList<AlbumCleanupInfo>"))
+        assertTrue("selectedAlbumIds 要用 ImmutableSet", page.contains("selectedAlbumIds: ImmutableSet<String>"))
+        assertTrue("allImages 默认值要 persistentListOf()", page.contains("allImages: ImmutableList<ImageFile> = persistentListOf()"))
+        assertTrue("selectedNasKinds 默认值要 persistentSetOf()", page.contains("selectedNasKinds: ImmutableSet<com.liangqing.photos.deck.DeckListKind> = persistentSetOf()"))
+
+        val deck = source("com/tabula/v3/ui/screens/DeckScreen.kt")
+        assertTrue("整库级列表必须 remember 后转（DeckScreen 每张牌都重组）",
+            deck.contains("remember(p.allImagesForCleanup) { p.allImagesForCleanup.toImmutableList() }"))
+    }
+
+    @Test
     fun `call sites convert instead of threading the type upward`() {
         // 关键手法：调用点转换，**不要**把 ImageCard/RecycleBin 的参数一起改成 ImmutableList ——
         // 那会把改动扩散到它们的全部调用方（十几个宫格）。这里钉住调用点确实做了转换。

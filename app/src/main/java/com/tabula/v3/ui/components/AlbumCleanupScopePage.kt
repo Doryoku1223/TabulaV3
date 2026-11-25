@@ -61,6 +61,11 @@ import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.persistentSetOf
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.ImmutableSet
+import kotlinx.collections.immutable.ImmutableList
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -480,10 +485,12 @@ private fun ScopeChip(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AlbumCleanupScopePage(
-    albums: List<Album>,
-    albumCleanupInfos: List<AlbumCleanupInfo>,
+    // r809（性能审计 §五）：清理范围页的 5 个集合参数改不可变 —— 勾选/切范围会整页重组。
+    // 图集数量级只有几十，转换成本可忽略，所以调用点直接转（不像图库入口那样必须 remember）。
+    albums: ImmutableList<Album>,
+    albumCleanupInfos: ImmutableList<AlbumCleanupInfo>,
     /** 已勾选的图集。可以多选 —— 整理一批图集没必要一次一个来回。 */
-    selectedAlbumIds: Set<String>,
+    selectedAlbumIds: ImmutableSet<String>,
     analyzingAlbumId: String?,
     analysisProgress: Float,
     onToggleAlbum: (Album) -> Unit,
@@ -492,7 +499,7 @@ fun AlbumCleanupScopePage(
     onStartCleanup: () -> Unit,
     onResetAndStartCleanup: ((Album) -> Unit)? = null,  // 重置并重新开始清理（用于已完成的图集）
     // 月份专清相关参数
-    allImages: List<ImageFile> = emptyList(),
+    allImages: ImmutableList<ImageFile> = persistentListOf(),
     // r222 第 2 轮：月份 Tab 改三级下钻，旧「月份列表多选」参数族退役；
     // 选择落在 scope.periods（多段并集），开始整理走 onStartPeriodsCleanup（虚拟图集通路）。
     onStartPeriodsCleanup: (() -> Unit)? = null,
@@ -519,7 +526,7 @@ fun AlbumCleanupScopePage(
     nasUrlFor: ((String) -> String)? = null,
     nasAuthHeader: (() -> String)? = null,
     /** 勾选了哪几类 NAS 清单。空 = 还没选，此时不给"开始整理"。 */
-    selectedNasKinds: Set<com.liangqing.photos.deck.DeckListKind> = emptySet(),
+    selectedNasKinds: ImmutableSet<com.liangqing.photos.deck.DeckListKind> = persistentSetOf(),
     onToggleNasKind: (com.liangqing.photos.deck.DeckListKind) -> Unit = {},
     /** 从 NAS 清单开始整理（进入牌堆，先手机后 NAS 的加载顺序由牌堆自己处理）。 */
     onStartNasCleanup: (() -> Unit)? = null,
@@ -579,8 +586,10 @@ fun AlbumCleanupScopePage(
         value = if (scope.isDefault) {
             allImages
         } else {
+            // r809：状态值的类型跟着参数走（ImmutableList），筛完再转一次。
             withContext(Dispatchers.Default) {
                 CleanupScopeFilter.apply(allImages, scope, nowMillis, features = featureLookup)
+                    .toImmutableList()
             }
         }
     }
@@ -1499,14 +1508,17 @@ data class NasBacklogCounts(
 @Composable
 private fun NasBacklogSection(
     counts: NasBacklogCounts?,
-    nasUrlFor: ((String) -> String)? = null,
-    nasAuthHeader: (() -> String)? = null,
-    selected: Set<com.liangqing.photos.deck.DeckListKind>,
+    // r809：与入口同类型，调用点不用改（实参已是 ImmutableSet）。
+    selected: ImmutableSet<com.liangqing.photos.deck.DeckListKind>,
     onToggle: (com.liangqing.photos.deck.DeckListKind) -> Unit,
     textColor: Color,
     secondaryTextColor: Color,
     isDarkTheme: Boolean,
-    accentColor: Color
+    accentColor: Color,
+    // r809：顺带真修既有违规 —— 带默认值的两个参数原来排在无默认值参数之前
+    // （一直被 baseline 压着，本轮改动让行号失配后暴露）。调用点用命名参数，挪到末尾不影响任何调用。
+    nasUrlFor: ((String) -> String)? = null,
+    nasAuthHeader: (() -> String)? = null
 ) {
     Column(Modifier.fillMaxWidth()) {
         if (counts == null) {
