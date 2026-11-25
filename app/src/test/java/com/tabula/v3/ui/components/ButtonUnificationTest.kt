@@ -48,7 +48,8 @@ class ButtonUnificationTest {
         "CollectionScreen.kt" to mapOf("TextButton" to 0),        // r750：选择态顶栏迁 LqSelectionTopBar
         "NasDuplicateGroupsScreen.kt" to mapOf("TextButton" to 0),  // r668：三枚组级动作改走 LqButton（Secondary + 语义文字色）
         "QuarantineScreen.kt" to mapOf("TextButton" to 2),        // 撤销条内 撤销
-        "SwipeableViewerOverlay.kt" to mapOf("TextButton" to 3),  // 信息面板头部 关闭/重试
+        // r849：视频查看器的两个「关闭」按钮合并进统一的 VideoViewerTopBar（-2、+1）⇒ 3 → 2。
+        "SwipeableViewerOverlay.kt" to mapOf("TextButton" to 2),  // 顶栏关闭 / 加载失败重试
         "AlbumViewScreen.kt" to mapOf("TextButton" to 0),         // r750：选择态顶栏迁 LqSelectionTopBar
         "DeckGalleryGrid.kt" to mapOf("TextButton" to 2),         // r691：弹层按钮对迁 LqButton；剩选择态顶栏 全选+操作
         "DuplicateListScreen.kt" to mapOf("TextButton" to 0),     // r758：「全部重置」改 LqConfirmDialog，重置/取消迁 LqButton

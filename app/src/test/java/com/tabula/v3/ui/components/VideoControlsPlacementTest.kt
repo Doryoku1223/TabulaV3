@@ -38,6 +38,34 @@ class VideoControlsPlacementTest {
     }
 
     @Test
+    fun `video viewer page and close share one top bar`() {
+        val overlay = source("com/tabula/v3/ui/components/SwipeableViewerOverlay.kt")
+        // r849（用户第二次报障「页码与关闭又错位；白底竖版视频看不清」）：
+        // 上次 r763 只是把两个独立布局的高度差值调成 0，改任一边内距就重新错开。
+        assertEquals(
+            "「关闭」只该出现在顶栏里 —— 页面内再写一份就回到「两处数值对齐」的老路",
+            1,
+            countOf(overlay, "text = \"关闭\"")
+        )
+        assertTrue(
+            "页码与关闭必须在同一条横条里（唯一实现 VideoViewerTopBar）",
+            overlay.contains("private fun VideoViewerTopBar(")
+        )
+        assertTrue(
+            "顶栏要固定 44dp，页码与关闭才共享同一个垂直中心",
+            overlay.contains(".statusBarsPadding()\n            .height(44.dp)")
+        )
+        assertTrue(
+            "白底视频上白字要压得住：渐变至少 50% 黑",
+            overlay.contains("Color.Black.copy(alpha = 0.55f)")
+        )
+        assertTrue(
+            "页码与「关闭」都要有半透明胶囊底，否则白底竖版视频看不清",
+            countOf(overlay, "RoundedCornerShape(50)") >= 2
+        )
+    }
+
+    @Test
     fun `landscape video puts the controls below the picture`() {
         val sheet = source("com/tabula/v3/ui/components/MediaInfoSheet.kt")
         assertTrue(

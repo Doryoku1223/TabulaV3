@@ -784,31 +784,21 @@ fun SwipeableViewerOverlay(
         }
 
         // 顶部页码指示器
-        // 顶部页码指示器
         // r463 / iOS 27 ⑦ clear：照片页用 clear 玻璃（blur 12dp + 黑 35% 暗化〔N10 唯一官方数字〕+ 白字）；
-        // 视频页 SurfaceView 不进录制层 ⇒ 维持原渐变。
-        if (totalCount > 1) {
-            if (pagerOnVideo) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .alpha(if (progress >= 0.92f) 1f else 0f)
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(Color.Black.copy(alpha = 0.4f), Color.Transparent)
-                            )
-                        )
-                        .statusBarsPadding()
-                        .padding(vertical = 12.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "${currentIndex + 1} / ${totalCount}",
-                        color = Color.White,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
-            } else {
+        // 视频页 SurfaceView 不进录制层 ⇒ 维持纯色渐变。
+        // r849（用户报障「视频查看器里页码与关闭又错位；白底竖版视频看不清」）：
+        // 视频页顶栏不再分两处写 —— 页码与关闭进同一条 44dp 横条，结构上锁死同一行
+        // （此前是页码「状态栏 + 12dp + 20dp 行高」对关闭「44dp 槽位」，靠数值恰好相等）。
+        // 单张视频（totalCount == 1）也要有「关闭」，所以这里先判 pagerOnVideo。
+        if (pagerOnVideo) {
+            VideoViewerTopBar(
+                pageText = if (totalCount > 1) "${currentIndex + 1} / ${totalCount}" else "",
+                onDismiss = { exitViewer() },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .alpha(if (progress >= 0.92f) 1f else 0f)
+            )
+        } else if (totalCount > 1) {
                 // r728（用户：灰条「还没进大图就出现、退出消失慢」）——页码条跟随
                 // 入场/退出进度淡入淡出：打开动画收尾才浮现，退出立即随层退场。
                 com.tabula.v3.ui.components.liquidglass.BackdropGlassSurface(
@@ -832,7 +822,6 @@ fun SwipeableViewerOverlay(
                         modifier = Modifier.align(Alignment.Center)
                     )
                 }
-            }
         }
 
         LandscapeFullscreenEffect(enabled = fullscreen)
@@ -1403,25 +1392,10 @@ private fun SwipeableImagePage(
                         bottomInset = if (infoExpanded) sheetHeight else 0.dp,
                         controlsBottomInset = videoActionsInset
                     )
-                    // r763（用户报障「播放器右上角关闭按钮没和页码条在一排」）：页码条是
-                    // statusBarsPadding + 上下各 12dp + bodyMedium 一行（20dp）⇒ 文字中心在状态栏下
-                    // 22dp。这里用同高的 44dp 槽位把关闭按钮垂直居中，两者就同一排
-                    // （原来 6dp 外距 + 48dp 按钮中心在 30dp，高了 8dp）。
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .statusBarsPadding()
-                            .height(44.dp)
-                            .padding(end = 6.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        androidx.compose.material3.TextButton(
-                            onClick = { onDismiss() },
-                            modifier = Modifier.height(44.dp)
-                        ) {
-                            Text("关闭", color = Color.White.copy(alpha = 0.85f), fontSize = LqFont.Caption)
-                        }
-                    }
+                    // r849（用户第二次报障「页码与关闭又错位」）：关闭按钮已统一到最外层的
+                    // VideoViewerTopBar —— 与页码同一条 44dp 横条，不再靠"44dp 槽位 vs 页码 12+20"
+                    // 的数值对齐（那次只是把差值调成了 0，改任一边内距就重新错开）。
+                    // 单张视频的关闭按钮也由顶栏提供（顶栏按 pagerOnVideo 渲染，不看 totalCount）。
                 }
             } else {
                 // 底层：缩略图（立即可见）
@@ -1737,22 +1711,8 @@ private fun RemoteViewerPage(
                     controlsBottomInset = videoActionsInset,
                     onAspectRatio = { ratio -> if (!aspectReported) { aspectReported = true; onAspectResolved(ratio) } }
                 )
-                // r763：同本地页 —— 44dp 槽位与页码条（状态栏下 12dp + 20dp 行高）垂直对齐。
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .statusBarsPadding()
-                        .height(44.dp)
-                        .padding(end = 6.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    androidx.compose.material3.TextButton(
-                        onClick = onDismiss,
-                        modifier = Modifier.height(44.dp)
-                    ) {
-                        Text("关闭", color = Color.White.copy(alpha = 0.85f), fontSize = LqFont.Caption)
-                    }
-                }
+                // r849：关闭按钮统一由最外层 VideoViewerTopBar 提供（与页码同一 44dp 横条），
+                // 此处不再各写一份 —— 两处独立布局正是错位反复出现的根源。
             }
         } else {
             // 图片页统一容器：双指缩放（与本地页同一手感）、放大后单指拖动、
@@ -1909,4 +1869,63 @@ private fun RemoteViewerPage(
  */
 private fun lerp(start: Float, end: Float, fraction: Float): Float {
     return start + (end - start) * fraction
+}
+
+/**
+ * 视频查看器的顶栏：页码与「关闭」在**同一条 44dp 横条**里。
+ *
+ * r849（用户第二次报障「视频播放器里页码与关闭又变回错位；白底竖版视频看不清」）。
+ * 根因是同一件事被写在两处：页码条（状态栏 + 12dp + 20dp 行高）和关闭按钮（页面内 44dp 槽位），
+ * 靠"两个数值恰好相等"对齐 —— r763 只是把差值调成 0，之后再改任一边字号/内距就重新错开。
+ * 现在两者进同一个 Box：页码居中、关闭右端，垂直中心都等于 22dp，结构上不可能错行。
+ *
+ * 白底视频（竖屏录屏很常见）上白字会糊掉：底部渐变加深到 55%，页码再压一层半透明黑胶囊，
+ * 「关闭」同样带胶囊底。视频页进不了玻璃录制层（SurfaceView），只能用纯色遮罩。
+ *
+ * @param pageText 空串表示只有一张（不显示页码，但「关闭」保留）。
+ */
+@Composable
+private fun VideoViewerTopBar(
+    pageText: String,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent)
+                )
+            )
+            .statusBarsPadding()
+            .height(44.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        if (pageText.isNotEmpty()) {
+            Text(
+                text = pageText,
+                color = Color.White,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier
+                    .background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(50))
+                    .padding(horizontal = 10.dp, vertical = 3.dp)
+            )
+        }
+        androidx.compose.material3.TextButton(
+            onClick = onDismiss,
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .padding(end = 6.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp)
+        ) {
+            Text(
+                text = "关闭",
+                color = Color.White,
+                fontSize = LqFont.Caption,
+                modifier = Modifier
+                    .background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(50))
+                    .padding(horizontal = 8.dp, vertical = 2.dp)
+            )
+        }
+    }
 }
