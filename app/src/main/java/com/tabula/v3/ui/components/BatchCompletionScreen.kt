@@ -83,12 +83,14 @@ import com.tabula.v3.ui.theme.LqColor
 fun BatchCompletionScreen(
     totalReviewed: Int,
     totalMarked: Int,
-    /** r839：本轮移出的字节数（0 = 不显示这一行）。文案只说事实，不承诺「已释放」。 */
-    markedBytes: Long = 0L,
     onContinue: () -> Unit,
     onViewMarked: () -> Unit,
-    isLoading: Boolean = false,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    // r843：按 ComposeParameterOrder 真修 —— 无默认值参数 → modifier → 带默认值参数。
+    //（上一版把 markedBytes 放在回调前、modifier 放最后，两次都被 lint 拦下。）
+    /** r839：本轮移出的字节数（0 = 不显示这一行）。文案只说事实，不承诺「已释放」。 */
+    markedBytes: Long = 0L,
+    isLoading: Boolean = false
 ) {
     val context = LocalContext.current
     var showContent by remember { mutableStateOf(false) }

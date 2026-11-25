@@ -319,6 +319,19 @@ fun RecycleBinScreen(
             if (isSelectionMode) {
                 SelectionModeTopBar(
                     selectedCount = selectedImages.size,
+                    // 全选即「当前排序下的全部项」——与手动逐条点出来的集合同一口径（都用 it.key）。
+                    selectAllLabel = if (selectedImages.isNotEmpty() && selectedImages.size == sortedImages.size) {
+                        "取消全选"
+                    } else {
+                        "全选"
+                    },
+                    onToggleSelectAll = {
+                        selectedImages = if (selectedImages.size == sortedImages.size && sortedImages.isNotEmpty()) {
+                            emptySet()
+                        } else {
+                            sortedImages.mapTo(HashSet()) { it.key }
+                        }
+                    },
                     textColor = textColor,
                     onCancel = {
                         isSelectionMode = false
@@ -1019,14 +1032,19 @@ private fun RecycleViewerActions(
 @Composable
 private fun SelectionModeTopBar(
     selectedCount: Int,
+    selectAllLabel: String,
+    onToggleSelectAll: () -> Unit,
     textColor: Color,
     onCancel: () -> Unit
 ) {
-    // r750：统一选择态顶栏（本页无全选、计数居中、Close 无偏移，参数保留原观感）。
+    // r842（用户实操痛点）：r750 当时定的是「本页无全选」—— 回收站里要清 10 项只能一条条点。
+    // 共享顶栏 `LqSelectionTopBar` 本来就支持全选，这里接上即可（不是新造控件）。
     com.tabula.v3.ui.components.LqSelectionTopBar(
         selectedCount = selectedCount,
         onCancel = onCancel,
         textColor = textColor,
+        selectAllLabel = selectAllLabel,
+        onToggleSelectAll = onToggleSelectAll,
         titleFontSize = LqFont.Callout,
         closeIcon = Icons.Outlined.Close,
         closeIconOffset = 0.dp,
