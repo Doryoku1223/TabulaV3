@@ -71,7 +71,9 @@ class LqResponsiveTest {
         val settings = mergedRead("com/tabula/v3/ui/screens/SettingsScreen.kt",
             "com/tabula/v3/ui/screens/SettingsComponents.kt",
             "com/tabula/v3/ui/screens/VibrationSoundScreen.kt",
-            "com/tabula/v3/ui/screens/DisplaySettingsScreen.kt")
+            "com/tabula/v3/ui/screens/DisplaySettingsScreen.kt",
+            "com/tabula/v3/ui/screens/TagOrganizeScreen.kt", // r854：标签收纳独立成文件
+            "com/tabula/v3/ui/screens/ReminderSettingsScreen.kt")
         assertTrue("设置行右值上限要响应式（320dp 屏上原来会把标题挤没）",
             settings.contains("widthIn(max = com.tabula.v3.ui.components.LqResponsive.rowValueMax())"))
 
@@ -172,6 +174,9 @@ class LqResponsiveTest {
             // r852（P1-02 第二块）：设置页的两个二级页搬成独立文件，仍属「文案/卡片列表页」⇒ 补白类。
             "com/tabula/v3/ui/screens/VibrationSoundScreen.kt",
             "com/tabula/v3/ui/screens/DisplaySettingsScreen.kt",
+            // r854（P1-02 第四块）：标签收纳同一族的二级页，同样归补白类。
+            "com/tabula/v3/ui/screens/TagOrganizeScreen.kt",
+            "com/tabula/v3/ui/screens/ReminderSettingsScreen.kt", // r854：提醒设置同族
             "com/tabula/v3/ui/screens/StatisticsScreen.kt",
             "com/tabula/v3/ui/screens/TopLargeFilesScreen.kt",
         )

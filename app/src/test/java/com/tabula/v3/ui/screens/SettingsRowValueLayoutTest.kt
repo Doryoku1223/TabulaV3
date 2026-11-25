@@ -49,7 +49,9 @@ class SettingsRowValueLayoutTest {
             "com/tabula/v3/ui/screens/SettingsScreen.kt",
             "com/tabula/v3/ui/screens/SettingsComponents.kt",
             "com/tabula/v3/ui/screens/VibrationSoundScreen.kt",
-            "com/tabula/v3/ui/screens/DisplaySettingsScreen.kt"
+            "com/tabula/v3/ui/screens/DisplaySettingsScreen.kt",
+            "com/tabula/v3/ui/screens/TagOrganizeScreen.kt", // r854：标签收纳独立成文件
+            "com/tabula/v3/ui/screens/ReminderSettingsScreen.kt"
         )
         // 只查代码、不查注释：本轮修复的注释里会复述旧写法 `fillMaxWidth(0.42f)` 作历史说明。
         assertFalse(

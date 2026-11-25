@@ -105,7 +105,10 @@ class LqTopBarConsistencyTest {
             "ui/screens/SettingsComponents.kt",
             // r852：振动与声音、显示设置已各自独立成文件，仍属「设置页与它的二级页」这一族。
             "ui/screens/VibrationSoundScreen.kt",
-            "ui/screens/DisplaySettingsScreen.kt"
+            "ui/screens/DisplaySettingsScreen.kt",
+            // r854：标签收纳、提醒设置也搬出去了。
+            "ui/screens/TagOrganizeScreen.kt",
+            "ui/screens/ReminderSettingsScreen.kt"
         )
         // 主页 + 振动与声音 + 显示设置 + 标签收纳 + 提醒设置
         val count = Regex("LqTopBar\\(").findAll(s).count()

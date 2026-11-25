@@ -31,7 +31,9 @@ class SettingsSeenPhotosPlacementTest {
             "SettingsScreen.kt",
             "SettingsComponents.kt",
             "VibrationSoundScreen.kt", // r852：设置二级页独立成文件后一并拼接
-            "DisplaySettingsScreen.kt"
+            "DisplaySettingsScreen.kt",
+            "TagOrganizeScreen.kt", // r854：标签收纳独立成文件
+            "ReminderSettingsScreen.kt"
         ).mapNotNull { readSettingsFile(it) }
         if (parts.isEmpty()) {
             throw AssertionError("找不到 SettingsScreen.kt，测试需在 app 模块目录下运行")

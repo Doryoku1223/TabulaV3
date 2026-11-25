@@ -75,7 +75,10 @@ class Ios27GlassMaterialTest {
         val settings = mergedSource("com/tabula/v3/ui/screens/SettingsScreen.kt",
             "com/tabula/v3/ui/screens/SettingsComponents.kt",
             "com/tabula/v3/ui/screens/VibrationSoundScreen.kt",
-            "com/tabula/v3/ui/screens/DisplaySettingsScreen.kt")
+            "com/tabula/v3/ui/screens/DisplaySettingsScreen.kt",
+            // r854：标签收纳也从设置页搬成独立文件，拼接后语义仍是「设置族里必须有这段内容」。
+            "com/tabula/v3/ui/screens/TagOrganizeScreen.kt",
+            "com/tabula/v3/ui/screens/ReminderSettingsScreen.kt") // r854：提醒设置也独立成文件
         val toggle = source("com/tabula/v3/ui/components/ModeToggle.kt")
 
         assertTrue("偏好里缺少 liquidGlassIntensity（滑块值重启后应保留）",

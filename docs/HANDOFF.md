@@ -722,6 +722,41 @@ APK 168,147,622 B。**没出货**（无实测不出包）。
 **出货** = `两清-r852-设置页两块拆成独立文件-0.61.80.apk`
 （133,679,308 B / md5 `40092f7c5cff061a9d3a806268635860`）。**只发 668。**
 
+### r854（2026-11-26 02:0x）—— P1-02 第四、五块：标签收纳 / 提醒设置各自独立成文件（出货 669）
+
+**改动**
+- `SettingsScreen.kt` 1862 → **1514** 行；新增同包 `TagOrganizeScreen.kt`（166 行）与 `ReminderSettingsScreen.kt`（258 行）。
+  纯搬移，逻辑一行没动（唯一语义改动见下条）。提醒页把它的三个私有辅助件
+  （`ReminderSectionSpec` / `ReminderToggleSection` / `ReminderSafetyNote` + 3 条 spec 常量）一起带走。
+- 「区段内声明 × 区段外调用点」依赖表这次**没踩坑**：两个页面只依赖同包构件
+  （`SectionHeader` / `SettingsGroup` / `CardStyleOptionItem`(已 internal) / `TagSettingSliderItem` / `Divider` /
+  `SettingsSpacing` / `SettingsColors` 等），**零 import 新增**；只在搬完后删掉 `SettingsScreen.kt` 里
+  真变成零引用的两条 import（`outlined.Collections` / `kotlin.math.roundToInt`）。
+- 护栏洞同一处理：两个新页面登记进 `LqResponsiveTest` 补白类，内容列 `20.dp → 20.dp + wideSideGutter()`。
+- detekt baseline `ModifierMissing:SettingsScreen.kt$ReminderSettingsScreen` 随搬移失效 ⇒ 新文件就地
+  `@Suppress("ModifierMissing","ComposeModifierMissing")`，**只删这一条、不重建 baseline**。
+  `TagOrganizeScreen` 那条 r529 的 `@Suppress` 保留原注释，补上 `ModifierMissing`。
+- 测试锚点：6 个 `mergedSource` / `mergedRead` 调用点补两个新文件路径（`LqTopBar` 计数仍是 5，
+  「主页 + 4 个二级页」不变）。
+- ⚠️ **已知 4dp 差（本轮不修，留待拍板）**：设置主页内容列走 `contentHorizontal()`（宽屏 24dp），
+  四个二级页走 `20.dp`。720dp 实测 SectionHeader 左缘：主页 **103px**、二级页 **97px**（差 4dp）。
+  r852 文档里「与设置主页一致」这句话不准确（当时没量主页）。统一到 `contentHorizontal()` 会让**窄屏也从 20dp 变 16dp**，
+  属用户可见变更且要拍板 ⇒ 本轮按最小风险保持 20dp，只把差异记在此处。
+
+**验到**（模拟器 tdashcam_phone，`wm density 240` ⇒ 1080×2400 = **720dp**，浅/深各一遍）
+- 标签收纳：SectionHeader `收纳方式` 左缘 **97px**（layout bounds 96px = 60dp + 4dp）；三种收纳方式单选
+  （蓝勾）、切换速度 1.0x / 每行标签数 7个 两个滑块正常，浅/深都无裁切、左右对称。
+  截图 `.shots/r854_tag_light.png` / `r854_tag_dark.png`。
+- 提醒设置：SectionHeader `删除确认` 同样 **97px**；三段开关卡 + 橙色安全提示块完整，说明小字两行没有被裁
+  （最长一段延伸到 x=966 仍在卡内），深色卡片 #1C1C1E。截图 `.shots/r854_rem_light.png` / `r854_rem_dark.png`。
+- 门禁 **1517 / 0 / 8** + detekt 0 + lint **0 Error（30W）** + dex **19 个 / 最高 207 PASS**（自研方法 24164 个，
+  与 r852 同数 —— 纯搬移不改方法总数）。
+**没验**：真机（本轮未连，机器仍是锁屏状态）；没做逐像素 A/B（上一版 APK 不在设备上）；
+`SettingsSearchField` 仍是 `SettingsScreen.kt` 内的私有件（未搬，属下一步）。
+
+**出货** = `两清-r854-设置页标签收纳与提醒设置拆成独立文件-0.61.81.apk`
+（133,679,308 B / md5 `05d203b20c3a1354332838dcf72f75d9`）。**只发 669。**
+
 ## 🗂 历史与明细
 
 - **`docs/AUDIT-2026-11-25.md`**：**全面审查 + 接手清单**（P0 未验 bug / P1 结构性能 / P2 交互无障碍 / P3 功能增强 / 外部开源借鉴表 / 已拍板不做）。**要开新活先看它。**
