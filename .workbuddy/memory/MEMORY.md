@@ -38,7 +38,11 @@
 - **护栏要钉"容器/函数体"，不是"文件里出现过字符串"**：r796 的文件级 `contains("wideSideGutter")` 让
   `NasSyncScreen.kt` 里的整页式弹窗被顺带算成已覆盖；r799 钉了零引用死件。现在有
   `LqResponsiveTest.every screen file is classified`（枚举 `*Screen.kt`）+ `WideDialogGutterTest`（按函数体切片 +
-  要求符号在仓库出现 ≥2 次）。
+  要求符号在仓库出现 ≥2 次）。**r852 又暴露一层**：设置页四个二级页挤在同一文件里蹭主页那一处过关，
+  720dp 上其实一直只有 20dp 死边距 ⇒ 拆文件时必须为每个新 `*Screen.kt` 重新判分类语义（不是照抄原文件那一类）。
+- **拆 `*Screen.kt` 的两条固定工序**（r851/r852 连栽两次）：① 先建「区段内声明 × 区段外调用点」依赖表，
+  `private` 是文件级作用域、跨页共用件必须放宽 `internal` 并放进共享件文件；② detekt baseline 按「文件$函数」冻结，
+  搬移即失效 ⇒ 就地补 `@Suppress("ModifierMissing","ComposeModifierMissing")`，只删失效条目、不重建 baseline。
 - 已完成别重查：网格页 notice 条与铺满宫格同宽（别按 640 收窄）；全源码无 ≥300dp 写死宽度；`MonthDrilldownPicker` 靠 `AlbumCleanupScopePage` 外层 padding 继承补白。
 - 备用机 S10e 密度被覆盖成 540（物理 480）⇒ 1080/3.375=**320dp**，`<400` 覆盖 320/360/375/393。测完 `wm density 540`（`reset` 掉 480）。
 - 首启「使用前须知」的放行判据不许只看 `scrollState.maxValue > 0`（宽屏一屏装得下时恒 0 ⇒ 按钮永久灰着，

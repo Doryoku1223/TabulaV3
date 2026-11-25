@@ -27,7 +27,12 @@ class SettingsSeenPhotosPlacementTest {
      * 语义仍是「这段内容必须存在」，不再绑定具体文件；组件文件尚未拆出时自动跳过。
      */
     private fun settingsSource(): String {
-        val parts = listOf("SettingsScreen.kt", "SettingsComponents.kt").mapNotNull { readSettingsFile(it) }
+        val parts = listOf(
+            "SettingsScreen.kt",
+            "SettingsComponents.kt",
+            "VibrationSoundScreen.kt", // r852：设置二级页独立成文件后一并拼接
+            "DisplaySettingsScreen.kt"
+        ).mapNotNull { readSettingsFile(it) }
         if (parts.isEmpty()) {
             throw AssertionError("找不到 SettingsScreen.kt，测试需在 app 模块目录下运行")
         }

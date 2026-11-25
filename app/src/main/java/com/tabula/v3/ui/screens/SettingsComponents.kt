@@ -1079,3 +1079,54 @@ fun OptionItem(
 }
 
 // r199：r161 普查出的零引用死符号 newestImage 已清除。
+
+/**
+ * 卡片样式 / 切换样式的单选行。
+ *
+ * r852（P1-02 第二块）：原来 private 在 `SettingsScreen.kt` 里，但**显示设置页与标签收纳页都调它**
+ * （`DisplaySettingsScreen` 4 处、`TagOrganizeScreen` 3 处）—— 搬文件时才发现，`private` 是文件级
+ * 作用域 ⇒ 只好放宽成 `internal` 并放进共享构件文件，避免「A 页面引 B 页面的私有件」这种反依赖。
+ */
+@Composable
+@Suppress("ModifierMissing", "ComposeModifierMissing") // 只被设置族页面调用，调用方不传 modifier
+internal fun CardStyleOptionItem(
+    title: String,
+    description: String,
+    isSelected: Boolean,
+    textColor: Color,
+    secondaryTextColor: Color,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(
+            modifier = Modifier.weight(1f)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = textColor
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodySmall,
+                color = secondaryTextColor
+            )
+        }
+
+        if (isSelected) {
+            Icon(
+                imageVector = Icons.Outlined.Check,
+                contentDescription = "已选择",
+                tint = LqColor.AccentBlue,
+                modifier = Modifier.size(22.dp)
+            )
+        }
+    }
+}

@@ -77,12 +77,10 @@
     <ID>ModifierMissing:PrivacyPolicyScreen.kt$PrivacyPolicyScreen</ID>
     <ID>ModifierMissing:QuarantineScreen.kt$QuarantineScreen</ID>
     <ID>ModifierMissing:RecycleBinScreen.kt$RecycleBinScreen</ID>
-    <ID>ModifierMissing:SettingsScreen.kt$DisplaySettingsScreen</ID>
     <ID>ModifierMissing:SettingsScreen.kt$LabScreen</ID>
     <ID>ModifierMissing:SettingsScreen.kt$ReminderSettingsScreen</ID>
     <ID>ModifierMissing:SettingsScreen.kt$SectionHeader</ID>
     <ID>ModifierMissing:SettingsScreen.kt$SettingsScreen</ID>
-    <ID>ModifierMissing:SettingsScreen.kt$VibrationSoundScreen</ID>
     <ID>ModifierMissing:StatisticsScreen.kt$StatisticsScreen</ID>
     <ID>ModifierMissing:SupportScreen.kt$SupportScreen</ID>
     <ID>ModifierMissing:TutorialScreen.kt$TutorialScreen</ID>

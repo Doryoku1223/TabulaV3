@@ -44,7 +44,12 @@ class BatchProgressReminderTest {
 
     @Test
     fun `settings row uses generic name and copy`() {
-        val s = mergedSource("ui/screens/SettingsScreen.kt", "ui/screens/SettingsComponents.kt")
+        val s = mergedSource(
+            "ui/screens/SettingsScreen.kt",
+            "ui/screens/SettingsComponents.kt",
+            "ui/screens/VibrationSoundScreen.kt", // r852：设置页拆文件后一并拼接，语义仍是「这段内容必须存在」
+            "ui/screens/DisplaySettingsScreen.kt"
+        )
         assertTrue("设置页必须有「整理进度提醒」这一行", s.contains("title = \"整理进度提醒\""))
         // 只查「用户可见的功能名」：注释里保留「原名模拟流体云」是历史信息，不算违规。
         assertFalse("行标题不许再叫「模拟流体云」", s.contains("title = \"模拟流体云\""))

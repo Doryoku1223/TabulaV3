@@ -73,7 +73,9 @@ class Ios27GlassMaterialTest {
         val prefs = source("com/tabula/v3/data/preferences/AppPreferences.kt")
         val theme = source("com/tabula/v3/ui/theme/Theme.kt")
         val settings = mergedSource("com/tabula/v3/ui/screens/SettingsScreen.kt",
-            "com/tabula/v3/ui/screens/SettingsComponents.kt")
+            "com/tabula/v3/ui/screens/SettingsComponents.kt",
+            "com/tabula/v3/ui/screens/VibrationSoundScreen.kt",
+            "com/tabula/v3/ui/screens/DisplaySettingsScreen.kt")
         val toggle = source("com/tabula/v3/ui/components/ModeToggle.kt")
 
         assertTrue("偏好里缺少 liquidGlassIntensity（滑块值重启后应保留）",

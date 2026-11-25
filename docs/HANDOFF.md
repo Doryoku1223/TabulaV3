@@ -693,6 +693,35 @@ APK 168,147,622 B。**没出货**（无实测不出包）。
 **门禁（667）**：tests **1517 / 0 / 8** + detekt 0 + lint **0 Error（30W ＋ 4 Info）** + dex **19 个 / 最高 207 PASS**。
 **出货** = `两清-r851-设置页共享构件拆分-0.61.79.apk`（133,679,308 B / md5 `46a0326542478a2ab096915c3c792ec4`）。**只发 667。**
 
+### r852（2026-11-26 00:5x）—— P1-02 第二、三块：振动与声音 / 显示设置各自独立成文件（出货 668）
+
+**改动**
+- `SettingsScreen.kt` 2376 → **1862** 行；新增同包 `VibrationSoundScreen.kt`（189 行）与 `DisplaySettingsScreen.kt`（357 行）。
+  纯搬移，逻辑一行没动（唯一的语义改动见下条「护栏洞」）。
+- ⚠️ **r851 那条坑又踩了一次**：`CardStyleOptionItem` 的调用点不止显示设置页（4 处），`TagOrganizeScreen` 还调 3 处；
+  `private` 是文件级 ⇒ 放宽 `internal` 并搬进 `SettingsComponents.kt`，避免「A 页面引 B 页面的私有件」这种反依赖。
+  **结论：搬任何 `*Screen.kt` 前先建「区段内声明 × 区段外调用点」依赖表，这条已经是两轮同一坑。**
+- ⚠️ **护栏洞（与 r800 同款）**：`LqResponsiveTest` 的补白类是**按文件**断言 `wideSideGutter()` 的，
+  这四个设置二级页原本都躺在 `SettingsScreen.kt` 里，主页那一处就让整文件过关 —— 720dp 上它们实际一直只有 20dp 死边距。
+  这次各自成文件后，`every screen file is classified` 逼着归类 ⇒ 两个页面内容列改成
+  `20.dp + wideSideGutter()`（≤640dp 时等于 0dp，只有宽屏才变），并登记进补白类。
+  **没登记的 `*Screen.kt` 会直接红，这是唯一能防「又悄悄漏一个 720dp 贴边页」的机制，别绕过。**
+- detekt baseline 里 `ModifierMissing:SettingsScreen.kt$VibrationSoundScreen` / `$DisplaySettingsScreen` 随搬移失效：
+  按 r851 口径在两个新文件**就地补 `@Suppress("ModifierMissing","ComposeModifierMissing")`**，只删这两条 baseline，**不重建**。
+- 测试锚点：5 个 `mergedSource` / `mergedRead` 调用点补上两个新文件路径。最容易红的是
+  `LqTopBarConsistencyTest`「主页 + 4 个二级页 = 5 处 LqTopBar」——它数的是拼接后的出现次数。
+
+**验到**（模拟器 tdashcam_phone，`wm density 240` ⇒ 1080×2400 = **720dp**，浅/深各一遍）
+- 振动与声音：`声音` 小标题 x=**96px**（60dp 边距 + 4dp）= 与设置主页同口径（改前只有 20dp ⇒ 应是 36px）；
+  浅色/深色卡片左右对称、无裁切、滑块与百分比徽标正常。截图 `.shots/r852_vib_light.png` / `r852_vib_dark.png`。
+- 显示设置：`每组数量` 同样 x=**96px**，单选项右侧勾（`Icons.Outlined.Check`，搬进共享构件后仍渲染）可见；
+  深色下卡片 #1C1C1E、正文可读、4 段说明小字没有被裁。截图 `.shots/r852_display_light.png` / `r852_display_dark2.png`。
+- 门禁 **1517 / 0 / 8** + detekt 0 + lint **0 Error（30W）** + dex **19 个 / 最高 207 PASS**。
+**没验**：真机（`deviceLocked=1` + `secure=true`，第四台次撞锁屏，判据见 §0.62）；没做逐像素 A/B（上一版包不在机器上）。
+
+**出货** = `两清-r852-设置页两块拆成独立文件-0.61.80.apk`
+（133,679,308 B / md5 `40092f7c5cff061a9d3a806268635860`）。**只发 668。**
+
 ## 🗂 历史与明细
 
 - **`docs/AUDIT-2026-11-25.md`**：**全面审查 + 接手清单**（P0 未验 bug / P1 结构性能 / P2 交互无障碍 / P3 功能增强 / 外部开源借鉴表 / 已拍板不做）。**要开新活先看它。**

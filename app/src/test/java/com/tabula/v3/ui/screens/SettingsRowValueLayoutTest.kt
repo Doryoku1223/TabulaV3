@@ -47,7 +47,9 @@ class SettingsRowValueLayoutTest {
     fun `settings item value adapts to content and stays one line`() {
         val s = mergedSource(
             "com/tabula/v3/ui/screens/SettingsScreen.kt",
-            "com/tabula/v3/ui/screens/SettingsComponents.kt"
+            "com/tabula/v3/ui/screens/SettingsComponents.kt",
+            "com/tabula/v3/ui/screens/VibrationSoundScreen.kt",
+            "com/tabula/v3/ui/screens/DisplaySettingsScreen.kt"
         )
         // 只查代码、不查注释：本轮修复的注释里会复述旧写法 `fillMaxWidth(0.42f)` 作历史说明。
         assertFalse(

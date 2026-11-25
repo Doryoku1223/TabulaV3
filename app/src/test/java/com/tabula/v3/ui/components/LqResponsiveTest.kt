@@ -69,7 +69,9 @@ class LqResponsiveTest {
         assertTrue("图库顶栏间距要响应式", gallery.contains("LqResponsive.actionGap()"))
 
         val settings = mergedRead("com/tabula/v3/ui/screens/SettingsScreen.kt",
-            "com/tabula/v3/ui/screens/SettingsComponents.kt")
+            "com/tabula/v3/ui/screens/SettingsComponents.kt",
+            "com/tabula/v3/ui/screens/VibrationSoundScreen.kt",
+            "com/tabula/v3/ui/screens/DisplaySettingsScreen.kt")
         assertTrue("设置行右值上限要响应式（320dp 屏上原来会把标题挤没）",
             settings.contains("widthIn(max = com.tabula.v3.ui.components.LqResponsive.rowValueMax())"))
 
@@ -167,6 +169,9 @@ class LqResponsiveTest {
             "com/tabula/v3/ui/screens/OcrIndexScreen.kt",
             "com/tabula/v3/ui/screens/OtherAlbumsScreen.kt",
             "com/tabula/v3/ui/screens/SettingsScreen.kt",
+            // r852（P1-02 第二块）：设置页的两个二级页搬成独立文件，仍属「文案/卡片列表页」⇒ 补白类。
+            "com/tabula/v3/ui/screens/VibrationSoundScreen.kt",
+            "com/tabula/v3/ui/screens/DisplaySettingsScreen.kt",
             "com/tabula/v3/ui/screens/StatisticsScreen.kt",
             "com/tabula/v3/ui/screens/TopLargeFilesScreen.kt",
         )

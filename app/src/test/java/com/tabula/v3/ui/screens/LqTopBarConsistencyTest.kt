@@ -100,7 +100,13 @@ class LqTopBarConsistencyTest {
 
     @Test
     fun `settings page and its four sub pages all use the shared top bar`() {
-        val s = mergedSource("ui/screens/SettingsScreen.kt", "ui/screens/SettingsComponents.kt")
+        val s = mergedSource(
+            "ui/screens/SettingsScreen.kt",
+            "ui/screens/SettingsComponents.kt",
+            // r852：振动与声音、显示设置已各自独立成文件，仍属「设置页与它的二级页」这一族。
+            "ui/screens/VibrationSoundScreen.kt",
+            "ui/screens/DisplaySettingsScreen.kt"
+        )
         // 主页 + 振动与声音 + 显示设置 + 标签收纳 + 提醒设置
         val count = Regex("LqTopBar\\(").findAll(s).count()
         assertEquals("设置主页与 4 个二级页都应调用 LqTopBar（现在是 $count 处）", 5, count)
