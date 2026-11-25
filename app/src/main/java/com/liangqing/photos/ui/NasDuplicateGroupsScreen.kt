@@ -576,7 +576,7 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                         ) { index ->
                             sortMode = com.liangqing.photos.deck.NasDuplicateSort.values()[index]
                         }
-                    ),
+                    ).toImmutableList(),
                     resultLine = "结果 ${visibleGroups.size} 组 · 原共 ${groups.size} 组",
                     onReset = {
                         typeFilter = com.liangqing.photos.deck.NasDuplicateTypeFilter.ALL

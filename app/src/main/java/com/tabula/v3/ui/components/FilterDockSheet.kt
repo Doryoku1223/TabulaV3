@@ -26,6 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import kotlinx.collections.immutable.ImmutableList
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -91,7 +92,8 @@ fun yearFilterSection(
 
 @Composable
 fun FilterSheetPanel(
-    sections: List<FilterSectionSpec>,
+    // r820（性能审计 §五）：面板条目是固定几段，但父页每帧都在重组 —— 入口吃不可变。
+    sections: ImmutableList<FilterSectionSpec>,
     resultLine: String?,
     onReset: (() -> Unit)?,
     onDismiss: () -> Unit,
@@ -198,7 +200,8 @@ fun FilterSheetPanel(
 @Composable
 fun FilterDock(
     activeCount: Int,
-    sections: List<FilterSectionSpec>,
+    // r820（性能审计 §五）：面板条目是固定几段，但父页每帧都在重组 —— 入口吃不可变。
+    sections: ImmutableList<FilterSectionSpec>,
     resultLine: String?,
     onReset: (() -> Unit)?,
     modifier: Modifier = Modifier,

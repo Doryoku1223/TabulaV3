@@ -233,6 +233,16 @@ class ImmutableCollectionParamsTest {
     }
 
     @Test
+    fun `filter dock takes immutable sections`() {
+        // r820：筛选面板/悬浮 Dock 两个入口 —— 父页每帧重组，条目本身只有几段。
+        val dock = source("com/tabula/v3/ui/components/FilterDockSheet.kt")
+        assertTrue("FilterSheetPanel.sections 要用 ImmutableList", dock.contains("sections: ImmutableList<FilterSectionSpec>"))
+        val album = source("com/tabula/v3/ui/screens/AlbumViewScreen.kt")
+        assertTrue("dockSections 要在定义处转一次", album.contains("val dockSections = listOfNotNull("))
+        assertTrue("dockSections 末尾要 toImmutableList", album.contains(").toImmutableList()"))
+    }
+
+    @Test
     fun `call sites convert instead of threading the type upward`() {
         // 关键手法：调用点转换，**不要**把 ImageCard/RecycleBin 的参数一起改成 ImmutableList ——
         // 那会把改动扩散到它们的全部调用方（十几个宫格）。这里钉住调用点确实做了转换。

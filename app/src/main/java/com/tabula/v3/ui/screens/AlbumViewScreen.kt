@@ -1301,7 +1301,7 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
                         selectedLabel = local.groupPeriod.label
                     ) { i -> local.groupPeriod = galleryGroupingPeriods[i] }
                 }
-            )
+            ).toImmutableList()
             val dockActiveCount = listOf(
                 local.filter.kind != MediaFilter.ALL,
                 local.filter.size != SizeBucket.ALL,

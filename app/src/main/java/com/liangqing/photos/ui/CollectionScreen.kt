@@ -980,7 +980,7 @@ private fun CollectionFilterDock(
                 optionLabels = groupingPeriods.map { it.label },
                 selectedLabel = local.groupPeriod.label
             ) { i -> local.groupPeriod = groupingPeriods[i] }
-        ),
+        ).toImmutableList(),
         resultLine = "结果 $shownCount 项 · 原共 $totalCount 项",
         onReset = { local.filter = CollectionFilter() },
         modifier = modifier

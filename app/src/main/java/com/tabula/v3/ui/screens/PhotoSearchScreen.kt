@@ -36,6 +36,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.ImmutableList
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -368,7 +369,7 @@ fun PhotoSearchScreen(
                         optionLabels = SearchSource.entries.map { it.label },
                         selectedLabel = sourceFilter.label
                     ) { index -> sourceFilter = SearchSource.entries[index] }
-                ),
+                ).toImmutableList(),
                 resultLine = "结果 ${filteredResults.size} 项 · 原共 ${results.size} 项",
                 onReset = { sourceFilter = SearchSource.ALL },
                 backdropLayer = dockLayer,
