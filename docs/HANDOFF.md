@@ -670,6 +670,29 @@ APK 168,147,622 B。**没出货**（无实测不出包）。
 **出货** = `两清-r850-索引重算判定收口-0.61.78.apk`
 （133,662,924 B / md5 `935b5b275e5a6f290622d935c640d207`）。**只发 666。**
 
+### r851（2026-11-26 00:1x）—— P1-02 第一块：设置页共享构件拆到 `SettingsComponents.kt`（出货 667）
+
+**改动**
+- **测试先解耦**：6 个按文件路径断言的测试（AUDIT 记的 5 个 ＋ 漏记的 `Ios27GlassMaterialTest:65`）
+  改成 `mergedSource` / `mergedRead`——同目录多文件拼接后再断言；组件文件还不存在时跳过，不算失败。
+- `SettingsScreen.kt` 3427 → **2376** 行；新增同包 `SettingsComponents.kt`（1077 行）：
+  `SettingsGroup` / `SettingsItem` / `SettingsSwitchItem` / `SettingsSliderItem` / `Divider` /
+  `CustomBottomSheet` / `OptionItem`×2 ＋ `SettingsBadge` ＋ 6 个私有样式件。同包 ⇒ 外部调用方**零 import 改动**。
+- ⚠️ **私有作用域是第一步的坑**：`TagSettingSliderItem`(1720/1734)、`StyledSlider`(429)、
+  `BeautifulSwitchItem` / `BeautifulSliderItem`(1170–1245) 的调用点留在原文件 ⇒ 这 4 个放宽成 `internal fun`；
+  `SettingsBadge` 被 `SettingsSwitchItem` 调用 ⇒ 一起搬（仍 private）。**按行号直接切文件会断编译**，先建依赖表。
+- ⚠️ **detekt baseline 是按「文件$函数」冻结的**，搬文件后路径失效 ⇒ 9 条存量翻出来：6 条 `ModifierMissing`
+  按项目约定补 `@Suppress("ModifierMissing","ComposeModifierMissing")`；3 条 `ComposableParamOrder` **真修**
+  （无默认值的 `onValueChange` 挪到带默认值的 `thumbColor` 前；调用点全命名参数，语义不变）。
+  **没有重建 baseline 吸收**，只删掉这 8 条已修条目。
+
+**验到**：编译 / 全量单测 / detekt / lint / dex 全绿；顶层声明 29 → 29 逐个比对无丢失。
+**没验**：没上设备——纯搬移，观感应逐像素不变；参数重排只改声明顺序（调用点命名参数）。下一块搬
+`VibrationSoundScreen` 时再补一次真机目视更稳。
+
+**门禁（667）**：tests **1517 / 0 / 8** + detekt 0 + lint **0 Error（30W ＋ 4 Info）** + dex **19 个 / 最高 207 PASS**。
+**出货** = `两清-r851-设置页共享构件拆分-0.61.79.apk`（133,679,308 B / md5 `46a0326542478a2ab096915c3c792ec4`）。**只发 667。**
+
 ## 🗂 历史与明细
 
 - **`docs/AUDIT-2026-11-25.md`**：**全面审查 + 接手清单**（P0 未验 bug / P1 结构性能 / P2 交互无障碍 / P3 功能增强 / 外部开源借鉴表 / 已拍板不做）。**要开新活先看它。**

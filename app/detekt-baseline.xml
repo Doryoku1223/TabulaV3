@@ -40,10 +40,7 @@
     <ID>ComposableParamOrder:PhysicalLiquidGlass.kt$FallbackGlassBox</ID>
     <ID>ComposableParamOrder:PhysicalLiquidGlass.kt$PhysicalLiquidGlassBoxImpl</ID>
     <ID>ComposableParamOrder:RecycleBinScreen.kt$RecycleBinItem</ID>
-    <ID>ComposableParamOrder:SettingsScreen.kt$BeautifulStyledSlider</ID>
-    <ID>ComposableParamOrder:SettingsScreen.kt$RangeStyledSlider</ID>
     <ID>ComposableParamOrder:SettingsScreen.kt$SettingsScreen</ID>
-    <ID>ComposableParamOrder:SettingsScreen.kt$StyledSlider</ID>
     <ID>ComposableParamOrder:StatisticsScreen.kt$StorageInfoItem</ID>
     <ID>ComposableParamOrder:SwipeableViewerOverlay.kt$RemoteViewerPage</ID>
     <ID>ComposableParamOrder:TopBar.kt$TopBar</ID>
@@ -82,14 +79,9 @@
     <ID>ModifierMissing:RecycleBinScreen.kt$RecycleBinScreen</ID>
     <ID>ModifierMissing:SettingsScreen.kt$DisplaySettingsScreen</ID>
     <ID>ModifierMissing:SettingsScreen.kt$LabScreen</ID>
-    <ID>ModifierMissing:SettingsScreen.kt$OptionItem</ID>
     <ID>ModifierMissing:SettingsScreen.kt$ReminderSettingsScreen</ID>
     <ID>ModifierMissing:SettingsScreen.kt$SectionHeader</ID>
-    <ID>ModifierMissing:SettingsScreen.kt$SettingsGroup</ID>
-    <ID>ModifierMissing:SettingsScreen.kt$SettingsItem</ID>
     <ID>ModifierMissing:SettingsScreen.kt$SettingsScreen</ID>
-    <ID>ModifierMissing:SettingsScreen.kt$SettingsSliderItem</ID>
-    <ID>ModifierMissing:SettingsScreen.kt$SettingsSwitchItem</ID>
     <ID>ModifierMissing:SettingsScreen.kt$VibrationSoundScreen</ID>
     <ID>ModifierMissing:StatisticsScreen.kt$StatisticsScreen</ID>
     <ID>ModifierMissing:SupportScreen.kt$SupportScreen</ID>

@@ -28,9 +28,23 @@ class BatchProgressReminderTest {
         return f.readText()
     }
 
+    /**
+     * r851（P1-02 大文件拆分）：设置页的共享构件搬到了同包的 `SettingsComponents.kt`。
+     * 拼接后再断言，语义仍是「这段内容必须存在」，不再绑定具体文件；组件文件尚未拆出时自动跳过。
+     */
+    private fun mergedSource(vararg paths: String): String {
+        val parts = paths.mapNotNull { path ->
+            listOf(File("src/main/java/com/tabula/v3/$path"),
+                   File("app/src/main/java/com/tabula/v3/$path"))
+                .firstOrNull { it.isFile }?.readText()
+        }
+        if (parts.isEmpty()) throw AssertionError("找不到 ${paths.joinToString()}，测试需在 app 模块目录下运行")
+        return parts.joinToString("\n")
+    }
+
     @Test
     fun `settings row uses generic name and copy`() {
-        val s = source("ui/screens/SettingsScreen.kt")
+        val s = mergedSource("ui/screens/SettingsScreen.kt", "ui/screens/SettingsComponents.kt")
         assertTrue("设置页必须有「整理进度提醒」这一行", s.contains("title = \"整理进度提醒\""))
         // 只查「用户可见的功能名」：注释里保留「原名模拟流体云」是历史信息，不算违规。
         assertFalse("行标题不许再叫「模拟流体云」", s.contains("title = \"模拟流体云\""))

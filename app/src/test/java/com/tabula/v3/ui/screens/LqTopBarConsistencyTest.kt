@@ -18,18 +18,33 @@ import org.junit.Test
  */
 class LqTopBarConsistencyTest {
 
-    private fun source(path: String): String {
-        val roots = listOf("src/main/java", "app/src/main/java")
-            .firstOrNull { File(it).isDirectory }
+    private fun sourceRoot(): File =
+        listOf("src/main/java", "app/src/main/java")
+            .map(::File)
+            .firstOrNull { it.isDirectory }
             ?: throw AssertionError("找不到源码目录，测试需在 app 模块目录下运行")
+
+    private fun resolve(path: String): File? {
+        val root = sourceRoot()
         val candidates = if (path.startsWith("com/")) {
-            listOf(File(roots, path), File(roots, "com/tabula/v3/$path"))
+            listOf(File(root, path), File(root, "com/tabula/v3/$path"))
         } else {
-            listOf(File(roots, "com/tabula/v3/$path"))
+            listOf(File(root, "com/tabula/v3/$path"))
         }
-        val f = candidates.firstOrNull { it.isFile }
-            ?: throw AssertionError("找不到 $path，测试需在 app 模块目录下运行")
-        return f.readText()
+        return candidates.firstOrNull { it.isFile }
+    }
+
+    private fun source(path: String): String =
+        (resolve(path) ?: throw AssertionError("找不到 $path，测试需在 app 模块目录下运行")).readText()
+
+    /**
+     * r851（P1-02 大文件拆分）：共享构件搬去同包 `SettingsComponents.kt` 后，一个页面的内容
+     * 可能分散在多个文件。拼接后再断言，语义仍是「这段内容必须存在」，不再绑定具体文件。
+     */
+    private fun mergedSource(vararg paths: String): String {
+        val parts = paths.mapNotNull { resolve(it)?.readText() }
+        if (parts.isEmpty()) throw AssertionError("找不到 ${paths.joinToString()}，测试需在 app 模块目录下运行")
+        return parts.joinToString("\n")
     }
 
     @Test
@@ -85,7 +100,7 @@ class LqTopBarConsistencyTest {
 
     @Test
     fun `settings page and its four sub pages all use the shared top bar`() {
-        val s = source("ui/screens/SettingsScreen.kt")
+        val s = mergedSource("ui/screens/SettingsScreen.kt", "ui/screens/SettingsComponents.kt")
         // 主页 + 振动与声音 + 显示设置 + 标签收纳 + 提醒设置
         val count = Regex("LqTopBar\\(").findAll(s).count()
         assertEquals("设置主页与 4 个二级页都应调用 LqTopBar（现在是 $count 处）", 5, count)

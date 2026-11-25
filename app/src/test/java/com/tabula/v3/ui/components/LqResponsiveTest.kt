@@ -24,6 +24,18 @@ class LqResponsiveTest {
         return f.readText()
     }
 
+    /**
+     * r851（P1-02 大文件拆分）：设置页的共享构件搬到了同包的 `SettingsComponents.kt`。
+     * 拼接后再断言，语义仍是「这段内容必须存在」，不再绑定具体文件；组件文件尚未拆出时自动跳过。
+     */
+    private fun mergedRead(vararg paths: String): String {
+        val parts = paths.mapNotNull { path ->
+            File(sourceRoot(), path).takeIf { it.isFile }?.readText()
+        }
+        if (parts.isEmpty()) throw AssertionError("找不到 ${paths.joinToString()}")
+        return parts.joinToString("\n")
+    }
+
     @Test
     fun `breakpoints cover the real device widths`() {
         // 真机实测：S10e 系统密度被覆盖成 540dpi ⇒ 1080/3.375 = 320dp，是挤到爆的那台。
@@ -56,7 +68,8 @@ class LqResponsiveTest {
         assertTrue("图库顶栏四枚图标都要走令牌，实际 $passed 处", passed >= 4)
         assertTrue("图库顶栏间距要响应式", gallery.contains("LqResponsive.actionGap()"))
 
-        val settings = read("com/tabula/v3/ui/screens/SettingsScreen.kt")
+        val settings = mergedRead("com/tabula/v3/ui/screens/SettingsScreen.kt",
+            "com/tabula/v3/ui/screens/SettingsComponents.kt")
         assertTrue("设置行右值上限要响应式（320dp 屏上原来会把标题挤没）",
             settings.contains("widthIn(max = com.tabula.v3.ui.components.LqResponsive.rowValueMax())"))
 

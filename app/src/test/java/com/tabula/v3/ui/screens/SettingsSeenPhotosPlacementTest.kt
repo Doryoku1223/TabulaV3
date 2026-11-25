@@ -15,12 +15,23 @@ import org.junit.Test
  */
 class SettingsSeenPhotosPlacementTest {
 
-    private fun settingsSource(): String {
-        val f = listOf(File("src/main/java/com/tabula/v3/ui/screens/SettingsScreen.kt"),
-                       File("app/src/main/java/com/tabula/v3/ui/screens/SettingsScreen.kt"))
+    private fun readSettingsFile(name: String): String? =
+        listOf(File("src/main/java/com/tabula/v3/ui/screens/$name"),
+               File("app/src/main/java/com/tabula/v3/ui/screens/$name"))
             .firstOrNull { it.isFile }
-            ?: throw AssertionError("找不到 SettingsScreen.kt，测试需在 app 模块目录下运行")
-        return f.readText()
+            ?.readText()
+
+    /**
+     * r851（P1-02 大文件拆分）：共享构件搬去同包 `SettingsComponents.kt` 后，设置包的内容分散到
+     * 两个文件。这里按 `SettingsScreen.kt` → `SettingsComponents.kt` 的顺序拼接后再断言，
+     * 语义仍是「这段内容必须存在」，不再绑定具体文件；组件文件尚未拆出时自动跳过。
+     */
+    private fun settingsSource(): String {
+        val parts = listOf("SettingsScreen.kt", "SettingsComponents.kt").mapNotNull { readSettingsFile(it) }
+        if (parts.isEmpty()) {
+            throw AssertionError("找不到 SettingsScreen.kt，测试需在 app 模块目录下运行")
+        }
+        return parts.joinToString("\n")
     }
 
     @Test

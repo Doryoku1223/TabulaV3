@@ -29,9 +29,26 @@ class SettingsRowValueLayoutTest {
         return f.readText()
     }
 
+    /**
+     * r851（P1-02 大文件拆分）：设置页的共享构件搬到了同包的 `SettingsComponents.kt`。
+     * 断言口径改成「同目录多文件拼接」——语义仍是「这段内容必须存在」，只是不再绑定具体文件，
+     * 以后再搬一块也不用回来改测试。文件还没拆出来时（不存在）自动跳过，不算失败。
+     */
+    private fun mergedSource(vararg paths: String): String {
+        val parts = paths.mapNotNull { path ->
+            listOf(File("src/main/java/$path"), File("app/src/main/java/$path"))
+                .firstOrNull { it.isFile }?.readText()
+        }
+        if (parts.isEmpty()) throw AssertionError("找不到 ${paths.joinToString()}，测试需在 app 模块目录下运行")
+        return parts.joinToString("\n")
+    }
+
     @Test
     fun `settings item value adapts to content and stays one line`() {
-        val s = source("com/tabula/v3/ui/screens/SettingsScreen.kt")
+        val s = mergedSource(
+            "com/tabula/v3/ui/screens/SettingsScreen.kt",
+            "com/tabula/v3/ui/screens/SettingsComponents.kt"
+        )
         // 只查代码、不查注释：本轮修复的注释里会复述旧写法 `fillMaxWidth(0.42f)` 作历史说明。
         assertFalse(
             "右值不许再强制占 42% 宽（那会把有空间的值折成两行）",

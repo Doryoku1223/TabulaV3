@@ -29,6 +29,16 @@ class Ios27GlassMaterialTest {
         return f.readText()
     }
 
+    /**
+     * r851（P1-02 大文件拆分）：设置页的共享构件搬到了同包的 `SettingsComponents.kt`。
+     * 拼接后再断言，语义仍是「这段内容必须存在」，不再绑定具体文件；组件文件尚未拆出时自动跳过。
+     */
+    private fun mergedSource(vararg paths: String): String {
+        val parts = paths.mapNotNull { path -> File(sourceRoot(), path).takeIf { it.isFile }?.readText() }
+        if (parts.isEmpty()) throw AssertionError("找不到 ${paths.joinToString()}")
+        return parts.joinToString("\n")
+    }
+
     @Test
     fun `real backdrop glass obeys the master switch`() {
         val s = source("com/tabula/v3/ui/components/ModeToggle.kt")
@@ -62,7 +72,8 @@ class Ios27GlassMaterialTest {
     fun `intensity slider is wired end to end and drives control layer only`() {
         val prefs = source("com/tabula/v3/data/preferences/AppPreferences.kt")
         val theme = source("com/tabula/v3/ui/theme/Theme.kt")
-        val settings = source("com/tabula/v3/ui/screens/SettingsScreen.kt")
+        val settings = mergedSource("com/tabula/v3/ui/screens/SettingsScreen.kt",
+            "com/tabula/v3/ui/screens/SettingsComponents.kt")
         val toggle = source("com/tabula/v3/ui/components/ModeToggle.kt")
 
         assertTrue("偏好里缺少 liquidGlassIntensity（滑块值重启后应保留）",
