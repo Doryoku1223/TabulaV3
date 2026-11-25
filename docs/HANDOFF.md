@@ -380,7 +380,7 @@ TalkBack 只能念「按钮」；现在朗读 `第 N 张，共 M 张`（与牌�
    （若解密失败，代码会删掉该键 —— 键还在，反证解密成功。）
 
 **单测**：新增 `SecretTokenTest`（5 条：往返 / 密文不含明文 / 每次 iv 不同 / 换密钥解不开 / 前缀判定）；
-全量 tests **1492 / 0 / 8**、detekt 0、lint **0 Error**（28W，filtered 360，`--rerun-tasks` 真跑）、dex PASS(206)。
+全量 tests **1495 / 0 / 8**、detekt 0、lint **0 Error**（28W，filtered 360，`--rerun-tasks` 真跑）、dex PASS(206)。
 
 **顺带真修**：`PhotoGridItem` 的 `ComposeParameterOrder` 老债（两个带默认值的开关排在无默认值的 `onClick` 之前），
 r833 改这个函数时行号失位暴露。调用点全命名参数，挪位置零影响。
