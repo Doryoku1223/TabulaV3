@@ -10,6 +10,7 @@ import org.junit.Test
  * r601 护栏：二级页顶栏只走 `LqTopBar`，不再各写一套。
  *
  * 用户 2026-11-18 拍板（选项 A）：顶栏统一成 **56dp 高 / 左右 12dp / 标题居中**。
+ * （r856：56dp 由「死高」改成「高度下限」，常规字号观感不变，字体放大时不再裁掉副标题。）
  * 之前每个页面各写一遍 —— 设置主页 56dp + 8dp + 左对齐，其余二级页 12dp 上下 padding
  * + 48dp 返回键 = 72dp 高、左右 16dp、标题居中；实测同一台设备上标题中心线相差 22px，
  * 从设置进二级页时标题横着跳一下。
@@ -50,7 +51,11 @@ class LqTopBarConsistencyTest {
     @Test
     fun `top bar component keeps unified geometry`() {
         val s = source("ui/components/LqTopBar.kt")
-        assertTrue("顶栏行高必须是 56dp", s.contains(".height(56.dp)"))
+        // r856（P2-05）：从死高 56dp 改成 **高度下限** 56dp —— 字体 2.0 时双行（标题 + 副标题）
+        // 会被死高裁成一条缝（回收站实测副标题只剩 17px）。常规字号下内容 < 56dp，高度不变，
+        // 「统一 56dp」的观感口径仍然成立；放大字号时顶栏自己长高，不再切字。
+        assertTrue("顶栏行高下限必须是 56dp", s.contains(".heightIn(min = 56.dp)"))
+        assertTrue("顶栏不能再写死 56dp 高度", !s.contains(".height(56.dp)"))
         assertTrue("顶栏左右内边距必须是 12dp", s.contains(".padding(horizontal = 12.dp)"))
         assertTrue("标题默认必须居中", s.contains("Alignment.Center"))
         assertTrue("返回图标必须是 24dp（触摸区 44dp 另算）", s.contains("Modifier.size(24.dp)"))

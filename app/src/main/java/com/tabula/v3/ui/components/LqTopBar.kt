@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -56,7 +56,9 @@ fun LqTopBar(
         modifier = modifier
             .fillMaxWidth()
             .background(containerColor)
-            .height(56.dp)
+            // r856（P2-05 余量）：死高 56dp 在字体 2.0 下把「标题 + 副标题」两行压成一条缝
+            // （回收站实测副标题只剩 17px = 6.5dp）。改高度下限：常规字号仍是 56dp，放大时自然长高。
+            .heightIn(min = 56.dp)
             .padding(horizontal = 12.dp)
     ) {
         // 返回：44dp 触摸区（≥ 无障碍下限），图标 24dp，垂直居中。

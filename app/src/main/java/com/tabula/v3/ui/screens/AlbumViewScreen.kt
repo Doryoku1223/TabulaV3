@@ -2651,7 +2651,9 @@ AnimatedContent(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp)
+                // r856（P2-05 余量）：死高 56dp 在字体 2.0 下把「Camera / 6 张照片 · 6 个视频」
+                // 两行压扁（实测副标题 bounds 只剩 39px = 15dp，与宫格贴在一起）。改高度下限。
+                .heightIn(min = 56.dp)
                 .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
