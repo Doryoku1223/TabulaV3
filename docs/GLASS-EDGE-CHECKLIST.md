@@ -162,8 +162,17 @@ object GlassShape {
 >
 > 结论：**亮边峰位置完全相同、结构一致**，只有填充差 ~9 级亮度（玻璃透明度带来的）。
 > 也就是说 `ModeToggle` 的手写兜底与真玻璃**是同一套边语言**，不存在"换一套边"的跳变。
-> **判定：ModeToggle 这一处不改。** 其余三处兜底（`AdaptiveGlass` / `lqGlassChip` / `lqContentCardSurface`）
-> 尚未逐一对拍；其中 `lqContentCardSurface` 是内容层（§3 明确不做玻璃），不参与本项。
+> **判定：ModeToggle 这一处不改。**
+
+**r816（2026-11-25 11:4x，主手机 639 / 浅色 / 牌堆「固定标签」模式）—— chip 也对拍完了**：
+临时把 `tag_selection_mode` 切成 `FIXED_TAP`（避免在真实图库上做滑动归类），只截图不点标签：
+| 采样点（左缘，y=2245） | 玻璃开 | 玻璃关 |
+|---|---|---|
+| 「+ 新建」| 249 → **219** → 249 | 243 → **235** → 252 |
+| 「Screenshots」| 249 → **219** → 229 | 243 → **237** → 252 |
+两态在**同一横向位置都有暗边下陷**（差值 −8 ~ −30），只是开玻璃时整体压暗一档。
+⇒ **chip 这一处同样判定不改**。`AdaptiveGlass` / `lqContentCardSurface` 未单独对拍，后者属内容层（§3 不做玻璃）。
+**复原**：`tag_selection_mode=SWIPE_AUTO`、`liquid_glass_lab_enabled=true` 已写回并核对。
 
 ### G-08 原文（r765 盘点，保留）
 - 证据：§2 —— 手写分支没有暗边，靠 rim/色散/1dp 白边。

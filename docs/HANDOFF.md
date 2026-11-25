@@ -1,10 +1,10 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r815 快照 · 2026-11-25 11:3x）
+## 🚨 换手第一屏（r816 快照 · 2026-11-25 11:4x）
 
 ### 0. 一句话现状
 
-- **HEAD**（r815，本轮 commit 见 `git log -1`），版本 **639 / 0.61.51-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **HEAD**（r816，本轮 commit 见 `git log -1`），版本 **639 / 0.61.51-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
 - **出货包** = `两清-r815-清单页条目不可变-0.61.51.apk`（126,928,630 B / md5 `c1a0bee01a675f5dec6f9f87dd084ffc`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203`。
 - **GATE** = `testDebugUnitTest` **1479 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（32W，filtered by baseline 379）**。
 - ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发 639**。627 作废；v609/v610 亦作废。
@@ -385,6 +385,16 @@ adb logcat -c && adb logcat -s MotionPhotoPlayer     # 进查看器点按 LIVE
 **下一轮**：备用机若解不开 ⇒ 继续纯代码（`AlbumDialogs.existingAlbumNames` 那三个 `remember` 可做，但要挑没设备的
 安全面：先改 `AlbumViewScreen` / `DeckGalleryGrid` 两处，`DeckScreen` 那处留到有设备）；若在线 ⇒ 优先
 ① `logcat -s MotionPhotoPlayer` 抓 B13 时序 ② 720dp 四清单宫格目视补最后一块 ③ 主手机上线则跑 `tools/lq_u2.py`。
+
+### 0.77 r816（2026-11-25 11:4x）—— G-08 chip 对拍完成（判定不改）+ 主手机升 639（无代码改动）
+
+主手机回来优先做设备项。**G-08 只剩 chip 一处**，这次量完：临时把 `tag_selection_mode` 从
+`SWIPE_AUTO` 切成 `FIXED_TAP`（**理由：`SWIPE_AUTO` 要滑动才能出标签，而牌堆上滑=归类，会动用户真实图库**），
+只截图不点标签；开/关玻璃各一帧，量 chip 左缘亮度剖面 —— **两态在同一位置都有暗边下陷**（见清单文档表格），
+只是开玻璃整体压暗一档。⇒ **G-08 全部判定不改**（ModeToggle r802 + chip r816）。
+
+**设备复原**：`tag_selection_mode=SWIPE_AUTO`、`liquid_glass_lab_enabled=true` 已写回并重新读 prefs 核对；
+主手机 App 已升到 **639 / 0.61.51**。
 
 ### 0.76 r815（2026-11-25 11:3x）—— 集合不可变**第十三批**：清单页 `entries`（4 个调用点，按新做法）（出货 639）
 
