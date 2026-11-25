@@ -522,6 +522,17 @@ r833 改这个函数时行号失位暴露。调用点全命名参数，挪位置
 
 **证据**：tests 1504/0/8 + detekt 0 + lint 0 Error（28W）+ dex PASS(206)。
 
+### r845（2026-11-25 21:0x）—— P1-03 前置：给测试机补视频样本（无新包）
+
+`P1-03`（VideoView → Media3）此前卡在"备用机没有任何视频"，无法验收。本轮用本机 ffmpeg 生成两个 6 秒小样并推进去：
+
+- `test_landscape.mp4` 1280×720、`test_portrait.mp4` 720×1280（各约 115 KB，`crf 32` 体积极小）
+- 用 `am broadcast … MEDIA_SCANNER_SCAN_FILE` 触发入库，`content query` 已能查到三条视频
+- ⚠️ `adb push` 到 `/sdcard/...` 必须加 `MSYS_NO_PATHCONV=1`，否则被 Git Bash 转成 `C:/Program Files/...`（本轮踩了一次）
+
+**下一步（可开工）**：加 `androidx.media3:media3-exoplayer` + `media3-ui`，把 `ImageCard.kt` 的 `VideoView`
+换成 `PlayerView(useController=false)`，保留现有"离屏 stopPlayback"；顺带验 r763 的「播放器关闭与页码条同排」。
+
 ## 🗂 历史与明细
 
 - **`docs/AUDIT-2026-11-25.md`**：**全面审查 + 接手清单**（P0 未验 bug / P1 结构性能 / P2 交互无障碍 / P3 功能增强 / 外部开源借鉴表 / 已拍板不做）。**要开新活先看它。**
