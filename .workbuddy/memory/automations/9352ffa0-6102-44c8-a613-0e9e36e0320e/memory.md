@@ -59,3 +59,18 @@
   `两清-r856-大字体下双行顶栏不再被裁-0.61.83.apk`（md5 `6b835545372dae8d5a987c08014e1733`）；commit `c9b1c13b`。
 - 下一轮起点：§3.5 只剩 P0-03（真实 NAS + 用户在场）与 P1-04（高风险，需样本集）。**P2-06 横屏先问用户**
   （manifest 的 portrait 锁是故意的，解锁=产品决定）；P1-01 `NasDeckScreen` 207 压数（不急，余量 48）。
+
+## 2026-11-26 06:10 → r857
+- **并行会话判定**：`git status` / `git diff --stat` 空；`git log -1` 是 05:10 的「补 r856 台账」（≈1 小时前，超 30 分钟红线），
+  上轮记录点名下一轮起点为 P0-03/P1-01 ⇒ 判为本任务串行链，正常开工。
+- 任务来源：§3.5 只剩 P0-03（真实 NAS + 用户在场）与 P1-04（高风险）⇒ 改取 P1-02 剩余块 + 一条积压验证。
+  **① P1-02 第六块**：`CardStack.kt` 3632→3454，卡片绘制层搬到 `components/DeckCardView.kt`
+  （文件名必须与顶层声明同名，detekt Filename）；`SwipeableParams` private→internal。**dex 207 未变**（抽绘制不动寄存器）。
+  **② P2-04 销账（模拟器）**：6 张全删 → 完成页「0 张照片 / 6 张删除 / 已移入回收站 133.32 KB」，与文件字节和逐字节相符。
+- 方法学（已入 MEMORY.md）：纯搬移用「同状态两张 `screencap` + `ImageChops.difference(...).getbbox() is None`」证明逐像素零差异。
+- 模拟器操作：截图是 1080×2400，**预览图看着只有一半大** ⇒ 点按坐标必须取 `uiautomator dump` 的 bounds（我按目视点歪三次）。
+- 门禁 1520/0/8 + detekt 0 + lint 0E + dex 19/最高 207 PASS；出货 **672 / 0.61.84**，
+  `两清-r857-牌堆卡片绘制抽成独立文件-0.61.84.apk`（md5 `16bbbde959b0c5152df9875395b45597`）；commit `5fb1845e`。
+- 下一轮起点：仍只剩 P0-03（真实 NAS + 用户在场）/ P1-04（高风险，需样本集）。可开工：`NasDeckScreen` 207 压数
+  （**必须同文件私有子树**，跨文件会打断 `NasDeckViewerHostingTest` 的「overlay 在卡片区之后」锚点）、
+  `CollectionScreen` 188、`CardStack.kt` 下一个边界 = 抽屉动画 `DrawModeCardStack`（170）。
