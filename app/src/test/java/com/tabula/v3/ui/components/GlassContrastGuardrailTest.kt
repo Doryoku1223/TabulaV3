@@ -61,6 +61,20 @@ class GlassContrastGuardrailTest {
             "Text(\"失效条目核对\", fontSize = LqFont.Caption, color = labelColor",
             "r757：失效条目核对同上"
         ),
+        // r825（用户报障）：浅色 + **关玻璃**时，整理范围页顶部四段与「筛选」条的框完全看不见。
+        // 根因：这些面直接铺在**页面底**上，而 fillOnCard(浅)=#F2F2F7 与 background(浅)=#F2F2F7 同色。
+        // 开玻璃时页面底是渐变（lqScreenBackground）才看得见 ⇒ 只在关玻璃时暴露。
+        // 修法：内嵌控件改用 fillStrong（浅 #E5E5EA / 深 #2C2C2E —— 深色与 fillOnCard 同值，观感零变化）。
+        Pin(
+            "com/tabula/v3/ui/components/AlbumCleanupScopePage.kt",
+            "val containerColor = LqColor.fillStrong(isDarkTheme)",
+            "r825：模式分段器容器必须 fillStrong（fillOnCard 与浅色页面底同色 ⇒ 关玻璃时框隐形）"
+        ),
+        Pin(
+            "com/tabula/v3/ui/components/AlbumCleanupScopePage.kt",
+            "val chipBackground = LqColor.fillStrong(isDarkTheme)",
+            "r825：「筛选」折叠条与其内 chip 必须 fillStrong（同上）"
+        ),
         // r641（报障⑩续）：NasActionStyle SECONDARY 显式描边。
         Pin(
             "com/liangqing/photos/ui/NasActionStyle.kt",

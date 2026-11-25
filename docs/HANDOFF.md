@@ -221,6 +221,21 @@
 2. **改函数签名前先切出该函数的签名区间再改** —— 整文件 `replace` 会撞上同名参数（`onNavigateBack` 在一个文件里出现过 3 次）。
 3. **参数改成 `Immutable*` 会传染由它初始化的本地状态**（`var x by remember { mutableStateOf(参数) }`），赋值处要同步 `.toImmutable*()`；踩过两次（标签管理页、图库宫格）。
 
+## 🐞 近期回归修复
+
+### r825（2026-11-25 14:1x）—— 浅色 + **关玻璃**时，整理范围页顶部四段与「筛选」条**框全隐形**（出货 648）
+
+- **根因**：`CleanupModeToggle` 容器与「筛选」折叠条直接用 `LqColor.fillOnCard(浅)` = **#F2F2F7**，
+  而它们铺在**页面底**上，`LqColor.background(浅)` 也是 **#F2F2F7** ⇒ 同色隐形。
+  玻璃**开**时页面底是渐变（`lqScreenBackground` → `liquidGlassBackdrop`），所以只有关玻璃才暴露。
+- **修法**：这三处内嵌面改 `LqColor.fillStrong`（浅 #E5E5EA / 深 #2C2C2E）。
+  **深色零变化**（`fillOnCard(深)` 与 `fillStrong(深)` 同为 #2C2C2E），只修浅色。
+- **实测**（备用机 648）：浅色+关 / 浅色+开 / 深色+关 三态各一帧，四段框、筛选条、面板内 chip 全部可见；
+  深色观感与修改前一致。
+- **排查其余 10 处 `fillOnCard`**：`LqButton` / `NasActionStyle` / `AlbumSelectionSheet` / `StatisticsScreen`
+  / `TutorialScreen` 的用法都在**白卡或白色弹层**上（`#F2F2F7` 与白有对比）⇒ 无同类问题；只有本页铺在页面底。
+- **护栏**：`GlassContrastGuardrailTest` 新增 2 条 Pin（容器 / chipBackground 必须 `fillStrong`）。
+
 ## 🗂 历史与明细
 
 - **`docs/HANDOFF-存档-2026-11-25-r824.md`**：本次整理前的**完整原文**（7556 行，含 r759–r824 每轮明细、更早的 r5xx–r7xx 历史、旧快照）。**查"某轮为什么这么改"去这里 `grep`。**

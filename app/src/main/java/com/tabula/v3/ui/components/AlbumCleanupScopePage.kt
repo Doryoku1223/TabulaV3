@@ -159,7 +159,11 @@ private fun CleanupScopeSection(
     /** 时间预设的点选语义由调用方给（要动 prefs 的只有时间 Tab，见 parent 的 onPickTimePreset）。 */
     onPickTimePreset: (TimePreset) -> Unit = {},
 ) {
-    val chipBackground = LqColor.fillOnCard(isDarkTheme)
+    // r825（用户报障：浅色 + 关玻璃时，整理范围顶部四段与「筛选」条的**框全看不见**）：
+    // 这两个面直接铺在**页面底**上，而 fillOnCard(浅)=#F2F2F7 与 background(浅)=#F2F2F7 **完全同色** ⇒ 隐形。
+    // 开玻璃时页面底是渐变（lqScreenBackground），所以只在关玻璃时暴露。
+    // 改 fillStrong（浅 #E5E5EA / 深 #2C2C2E）—— 深色与 fillOnCard 同值，**深色观感零变化**。
+    val chipBackground = LqColor.fillStrong(isDarkTheme)
     var filtersOpen by remember { mutableStateOf(false) }
 
     // r792（宽屏收尾）：720dp 上这个内容区原来从屏幕边缘 24dp 一路铺到另一边，
@@ -1140,7 +1144,8 @@ private fun AlbumCleanupItem(
             modifier = Modifier
                 .size(56.dp)
                 .clip(RoundedCornerShape(8.dp))
-                .background(LqColor.fillOnCard(isDarkTheme))
+                // r825：封面占位块也要在浅色页面底上可见（缺封面时它就是唯一底色）。
+                .background(LqColor.fillStrong(isDarkTheme))
         ) {
             album.coverImageId?.let { coverId ->
                 AsyncImage(
@@ -1379,8 +1384,8 @@ private fun CleanupModeToggle(
     showNas: Boolean = true,
     modifier: Modifier = Modifier
 ) {
-    // 容器背景色
-    val containerColor = LqColor.fillOnCard(isDarkTheme)
+    // 容器背景色：同样是「坐在页面底上」的内嵌控件，必须比页面底深一档才看得见（见上）。
+    val containerColor = LqColor.fillStrong(isDarkTheme)
     
     // 滑块背景色
     val selectedBgColor = if (isDarkTheme) Color(0xFF48484A) else Color.White
