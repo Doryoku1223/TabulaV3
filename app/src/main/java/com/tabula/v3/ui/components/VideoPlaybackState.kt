@@ -83,7 +83,15 @@ internal class VideoPlaybackState {
     /** 播放 / 暂停，按钮文案由 [playing] 驱动。 */
     fun togglePlay() {
         val current = player ?: return
-        if (current.isPlaying) current.pause() else current.play()
+        if (current.isPlaying) {
+            current.pause()
+            return
+        }
+        // r846 设备实测：播到末尾后点播放键**没有任何反应**。
+        // ExoPlayer 在 STATE_ENDED 下 `play()` 不会自己回到开头（旧版 `VideoView.start()` 也一样），
+        // 进度条钉在末尾 ⇒ 一播就又结束。先 seek 回起点再播，按钮语义才是用户期待的「重播」。
+        if (current.playbackState == Player.STATE_ENDED) current.seekTo(0)
+        current.play()
     }
 
     fun seekTo(position: Long) {

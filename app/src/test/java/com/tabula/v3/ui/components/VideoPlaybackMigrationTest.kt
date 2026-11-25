@@ -97,6 +97,16 @@ class VideoPlaybackMigrationTest {
     }
 
     @Test
+    fun `playing after the end restarts from the beginning`() {
+        val engine = source("com/tabula/v3/ui/components/VideoPlaybackState.kt")
+        // r846 设备实测（SM-G970U）：播到末尾后点播放键毫无反应，进度条钉在末尾。
+        assertTrue(
+            "STATE_ENDED 下点播放必须先 seekTo(0)，否则 play() 立刻又结束",
+            engine.contains("if (current.playbackState == Player.STATE_ENDED) current.seekTo(0)")
+        )
+    }
+
+    @Test
     fun `playback speed has the four agreed steps`() {
         val engine = source("com/tabula/v3/ui/components/VideoPlaybackState.kt")
         assertTrue(
