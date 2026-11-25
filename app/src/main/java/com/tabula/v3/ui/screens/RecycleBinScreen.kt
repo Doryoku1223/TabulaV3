@@ -800,11 +800,14 @@ private fun RecycleBinItem(
     imageLoader: coil.ImageLoader,
     isSelected: Boolean,
     isSelectionMode: Boolean,
-    badges: List<String>,
-    /** r277 方案 B：实况照片 → 右下角同心圆小徽标（Live 不再进文字方签）。 */
-    isLive: Boolean = false,
+    // r823：同上（实参同为 textBadges）。
+    badges: ImmutableList<String>,
     onClick: () -> Unit,
-    onLongClick: () -> Unit
+    onLongClick: () -> Unit,
+    // r823：按 `ComposeParameterOrder` 真修 —— 带默认值的 isLive 原来排在两个无默认值回调之前
+    //（既有违规，被 baseline 压着；本轮改类型后行号失位暴露）。调用点全命名参数，挪末尾零影响。
+    /** r277 方案 B：实况照片 → 右下角同心圆小徽标（Live 不再进文字方签）。 */
+    isLive: Boolean = false
 ) {
     val context = LocalContext.current
     val isDarkTheme = LocalIsDarkTheme.current

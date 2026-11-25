@@ -25,6 +25,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -81,7 +83,8 @@ fun ImageCard(
     modifier: Modifier = Modifier,
     cornerRadius: Dp = 16.dp,
     elevation: Dp = 8.dp,
-    badges: List<String> = emptyList(),
+    // r823：调用点传的是 MediaBadges.textBadges（本身就是 ImmutableList），只改签名即可。
+    badges: ImmutableList<String> = persistentListOf(),
     /** r277 方案 B：实况照片 → 卡片右上角同心圆小徽标（Live 不再进文字方签）。 */
     isLive: Boolean = false,
     contentScaleMode: ContentScale = ContentScale.Crop,

@@ -271,6 +271,23 @@ class ImmutableCollectionParamsTest {
     }
 
     @Test
+    fun `badges and duplicate list take immutable collections`() {
+        // r823：MediaBadges.textBadges 本来就是 ImmutableList，两处 badges 只改签名。
+        assertTrue(
+            "ImageCard.badges 默认值要 persistentListOf()",
+            source("com/tabula/v3/ui/components/ImageCard.kt").contains("badges: ImmutableList<String> = persistentListOf()")
+        )
+        assertTrue(
+            "RecycleBinItem.badges 要用 ImmutableList",
+            source("com/tabula/v3/ui/screens/RecycleBinScreen.kt").contains("badges: ImmutableList<String>,")
+        )
+        assertTrue(
+            "DuplicateListScreen.images 要用 ImmutableList",
+            source("com/tabula/v3/ui/screens/DuplicateListScreen.kt").contains("images: ImmutableList<ImageFile>")
+        )
+    }
+
+    @Test
     fun `call sites convert instead of threading the type upward`() {
         // 关键手法：调用点转换，**不要**把 ImageCard/RecycleBin 的参数一起改成 ImmutableList ——
         // 那会把改动扩散到它们的全部调用方（十几个宫格）。这里钉住调用点确实做了转换。

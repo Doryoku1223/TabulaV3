@@ -175,7 +175,8 @@ private fun rememberPairColors(): PairColors {
 
 @Composable
 fun DuplicateListScreen(
-    images: List<ImageFile>,
+    // r823：图池入口改不可变（调用点是 filter 出来的新列表，末尾转）。
+    images: ImmutableList<ImageFile>,
     onBack: () -> Unit,
     onDeleteBatch: (List<ImageFile>) -> Unit,
     /** r249：回收站实时快照（张数 + 字节），空态「待释放」用。 */

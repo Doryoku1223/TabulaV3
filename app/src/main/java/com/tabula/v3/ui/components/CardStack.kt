@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.ImmutableList
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -3000,7 +3001,7 @@ private fun DrawModeCardStack(p: DrawModeParams) {
                         },
                     cornerRadius = 16.dp,
                     elevation = 4.dp,
-                    badges = emptyList()
+                    badges = persistentListOf()
                 )
             }
         }
@@ -3024,7 +3025,7 @@ private fun DrawModeCardStack(p: DrawModeParams) {
                         },
                     cornerRadius = 16.dp,
                     elevation = 4.dp,
-                    badges = emptyList()
+                    badges = persistentListOf()
                 )
             }
         }
