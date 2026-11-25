@@ -385,7 +385,11 @@ private fun CleanupScopeSection(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 14.dp),
+                    .padding(top = 14.dp)
+                    // r828（用户第二次报障）：上一轮我把 height 加到了**上面的「扫描 NAS」行**（两处 Row 同形，
+                    // 替换命中了第一个），这一行没加 ⇒ 按钮的 fillMaxHeight 在 Column 里吃满剩余高度 = 非常高。
+                    // 现在两行都写死 SCAN_ROW_HEIGHT。
+                    .height(SCAN_ROW_HEIGHT),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {

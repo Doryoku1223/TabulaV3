@@ -35,6 +35,11 @@ class ScopeScanCopyTest {
             "两行要写死（\\n 分隔），别让长数字把排版抖成三行",
             page.contains("\"\\n其中实况 / 录屏 ")
         )
+        // r828（用户第二次报障）：上一轮 height 加到了「扫描 NAS」那行，概况行没加 ⇒ 按钮吃满剩余高度。
+        // 两处 Row 同形，替换极易命中错的那个 —— 所以钉「恰好两处都写了 height」。
+        val heightCount = Regex("height\\(SCAN_ROW_HEIGHT\\)").findAll(page).count()
+        assertTrue("扫描概况行与扫描 NAS 行都要写死行高（实际 $heightCount 处）", heightCount == 2)
+
         assertTrue(
             "计数要带千分位",
             page.contains("scannedItems.grouped()") && page.contains("hits.grouped()")
