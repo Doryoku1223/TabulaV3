@@ -45,6 +45,11 @@ class ScopeScanCopyTest {
         assertTrue("行上不许再限制高度", !Regex("heightIn\\(min = SCAN_ROW_HEIGHT\\)\\s*,\\s*\\n\\s*verticalAlignment").containsMatchIn(page))
         assertTrue("这两颗按钮不许用 fillMaxHeight（会被撑满整页）", !page.contains(".fillMaxHeight()"))
 
+        // r836：大字号（font_scale 2.0）下每行会再折行，maxLines = 2 会把第二行后半截裁掉。
+        assertTrue(
+            "扫描概况文案不许设 maxLines（会在大字号下裁字）",
+            !page.contains("lineHeight = SCAN_LINE_HEIGHT,\n                    maxLines")
+        )
         assertTrue(
             "计数要带千分位",
             page.contains("scannedItems.grouped()") && page.contains("hits.grouped()")

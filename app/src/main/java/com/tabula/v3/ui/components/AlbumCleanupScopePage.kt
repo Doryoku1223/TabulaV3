@@ -404,7 +404,9 @@ private fun CleanupScopeSection(
                     color = secondaryTextColor,
                     fontSize = LqFont.Caption,
                     lineHeight = SCAN_LINE_HEIGHT,
-                    maxLines = 2,
+                    // r836（大字号验收）：**不能**写 maxLines = 2 —— 文案里已经有硬换行，
+                    // 系统字号放到 2.0 时每行还会再折行，2 行上限会把「其中实况 / 录屏 9,142 项」后半截直接裁掉。
+                    // 行本身不限高（见下方注释），放大字号时让它自然长高即可。
                     modifier = Modifier.weight(1f)
                 )
                 // 扫描按钮与筛选 chip 同一外观（圆角描边），不再是一行裸文字
