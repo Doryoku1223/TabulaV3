@@ -97,6 +97,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import kotlinx.collections.immutable.toImmutableMap
+import kotlinx.collections.immutable.toImmutableSet
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.ImmutableList
@@ -471,7 +475,10 @@ fun AlbumViewScreen(
             // 直接显示详情
              AlbumContentView(
                 album = currentAlbum,
-                images = if (albumImagesLoaded) albumImages else instantAlbumImages,
+                // r812：两份来源都是图集级（几百张）⇒ remember 住，别每次重组复制。
+                images = remember(albumImagesLoaded, albumImages, instantAlbumImages) {
+                    (if (albumImagesLoaded) albumImages else instantAlbumImages).toImmutableList()
+                },
                 textColor = textColor,
                 secondaryTextColor = secondaryTextColor,
                 isDarkTheme = isDarkTheme,
@@ -773,22 +780,25 @@ private class AlbumContentParams(
 @Composable
 private fun AlbumContentView(
     album: Album,
-    images: List<ImageFile>,
+    // r812（性能审计 §五）：图集内容页三个集合入参改不可变 —— 刷新/切筛选都会整页重组。
+    images: ImmutableList<ImageFile>,
     textColor: Color,
     secondaryTextColor: Color,
     isDarkTheme: Boolean,
-    showHdrBadges: Boolean = false,
-    showMotionBadges: Boolean = false,
     onImageClick: (ImageFile, SourceRect, List<ImageFile>) -> Unit,
     onEditClick: () -> Unit,
+    // r812：按 `ComposeParameterOrder` 真修 —— 这三项原本夹在带默认值参数中间/之后，
+    // 无默认值的 onNavigateBack 排在带默认值参数之后属既有违规（被 baseline 压着）。
+    onNavigateBack: () -> Unit,
+    showHdrBadges: Boolean = false,
+    showMotionBadges: Boolean = false,
     onHideClick: (() -> Unit)? = null,
     onUnhideClick: (() -> Unit)? = null,
     onExcludeFromRecommend: ((Boolean) -> Unit)? = null,
     isExcludedFromRecommend: Boolean = false,
     onSetCover: ((Long) -> Unit)? = null,
-    onNavigateBack: () -> Unit,
-    albums: List<Album> = emptyList(),
-    allImages: List<ImageFile> = emptyList(),
+    albums: ImmutableList<Album> = persistentListOf(),
+    allImages: ImmutableList<ImageFile> = persistentListOf(),
     onMoveToAlbum: ((List<String>, String) -> Unit)? = null,
     onCopyToAlbum: ((List<String>, String) -> Unit)? = null,
     onDeleteImages: ((List<String>) -> Unit)? = null,
@@ -1184,7 +1194,7 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
         // r573：顶部栏+搜索行抽顶层（寄存器降压，块内不持状态）
         AlbumTopBarArea(
             isSelectionMode = local.isSelectionMode,
-            selectedImageIds = local.selectedImageIds,
+            selectedImageIds = remember(local.selectedImageIds) { local.selectedImageIds.toImmutableSet() },
             exitSelectionMode = { exitSelectionMode() },
             toggleSelectAll = { toggleSelectAll() },
             onNavigateBack = p.onNavigateBack,
@@ -1214,8 +1224,8 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
             videoCount = videoCount,
             scrollInfoVisible2 = scrollInfoVisible2,
             currentMonthIndex = currentMonthIndex,
-            timelineMonths = timelineMonths,
-            monthPlaceCache = monthPlaceCache,
+            timelineMonths = remember(timelineMonths) { timelineMonths.toImmutableList() },
+            monthPlaceCache = remember(monthPlaceCache) { monthPlaceCache.toImmutableMap() },
             firstVisibleMillis = firstVisibleMillis,
             listState = listState,
             gridState = gridState,
@@ -2545,7 +2555,8 @@ private fun TataEmptyAlbumState(
 @Composable
 private fun AlbumTopBarArea(
     isSelectionMode: Boolean,
-    selectedImageIds: Set<String>,
+    // r812：顶栏三份集合（已选 / 月份轴 / 地点缓存）同改不可变。
+    selectedImageIds: ImmutableSet<String>,
     exitSelectionMode: () -> Unit,
     toggleSelectAll: () -> Unit,
     onNavigateBack: () -> Unit,
@@ -2572,8 +2583,8 @@ private fun AlbumTopBarArea(
     videoCount: Int,
     scrollInfoVisible2: Boolean,
     currentMonthIndex: Int,
-    timelineMonths: List<Int>,
-    monthPlaceCache: Map<Int, String>,
+    timelineMonths: ImmutableList<Int>,
+    monthPlaceCache: ImmutableMap<Int, String>,
     firstVisibleMillis: Long?,
     listState: androidx.compose.foundation.lazy.LazyListState,
     gridState: androidx.compose.foundation.lazy.grid.LazyGridState,

@@ -1,13 +1,13 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r811 快照 · 2026-11-25 09:5x）
+## 🚨 换手第一屏（r812 快照 · 2026-11-25 10:0x）
 
 ### 0. 一句话现状
 
-- **HEAD**（r811，本轮 commit 见 `git log -1`），版本 **635 / 0.61.47-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
-- **出货包** = `两清-r811-图集页不可变-0.61.47.apk`（130,047,752 B / md5 `2d463d3525bdb87d7e7476fb9dac19ed`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203`。
-- **GATE** = `testDebugUnitTest` **1475 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（37W，filtered by baseline 387）**。
-- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发 635**。627 作废；v609/v610 亦作废。
+- **HEAD**（r812，本轮 commit 见 `git log -1`），版本 **636 / 0.61.48-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **出货包** = `两清-r812-图集内容页不可变-0.61.48.apk`（130,050,288 B / md5 `fb0fe136d80cf8f6ead0e1486d94bde0`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203`；⚠️ `AlbumViewScreenKt` 本轮 164→166。
+- **GATE** = `testDebugUnitTest` **1476 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（34W，filtered by baseline 384）**。
+- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发 636**。627 作废；v609/v610 亦作废。
 - ⚠️ **r796 起备用机会锁屏且有锁屏凭据**（`wm dismiss-keyguard` 无效、`locksettings set-disabled` 要口令）⇒ 真机目视随时可能整轮不可用。r796 的目视是用**模拟器** 720dp 补的，见 §0.60；**r798 已第二次锁机**，判据修正见 §0.62（`screencap` 0 字节不是锁屏的充分证据，要看 `mDreamingLockscreen` + `deviceLocked`）。
 - ⚠️ **v609 / v610 两个包作废**（v609 里牌堆卡片限宽的 modifier 顺序写反、等于没生效；v610 只差缓存熔断那一修）。
 - **用户报障状态**：①②③④ 从 r773/r774 起一直**未真机确认**；r776 重做 ③④ 根因 + ⑦联动对账；r777 还 dex 债；r778 三条新报障（删底部清理行/图标归一、再来一组空回调+全局兜底、联动改磁盘重扫）；**r779 按用户新实测定性了联动的真病根（数据层最终对、缺的是「立即」），改成单文件 Depth:0 当场合并** —— 见 §0.49。请装 604 复测。
@@ -385,6 +385,23 @@ adb logcat -c && adb logcat -s MotionPhotoPlayer     # 进查看器点按 LIVE
 **下一轮**：备用机若解不开 ⇒ 继续纯代码（`AlbumDialogs.existingAlbumNames` 那三个 `remember` 可做，但要挑没设备的
 安全面：先改 `AlbumViewScreen` / `DeckGalleryGrid` 两处，`DeckScreen` 那处留到有设备）；若在线 ⇒ 优先
 ① `logcat -s MotionPhotoPlayer` 抓 B13 时序 ② 720dp 四清单宫格目视补最后一块 ③ 主手机上线则跑 `tools/lq_u2.py`。
+
+### 0.73 r812（2026-11-25 10:0x）—— 集合不可变**第十批**：图集内容页 + 顶栏（6 处，页内私有）（出货 636）
+
+`AlbumContentView`：`images` / `albums` / `allImages` → `ImmutableList`（默认值 `persistentListOf()`）；
+`AlbumTopBarArea`：`selectedImageIds` → `ImmutableSet`、`timelineMonths` → `ImmutableList<Int>`、
+`monthPlaceCache` → `ImmutableMap<Int, String>`。调用点全部 `remember` 转换（图集级几百张，别每帧复制）。
+
+**又真修一条既有 `ComposeParameterOrder`**：`AlbumContentView` 里 `showHdrBadges` / `showMotionBadges`
+（带默认值）夹在中间，而 `onNavigateBack`（无默认值）排在它们之后 ⇒ 把 `onNavigateBack` 提到
+`onEditClick` 后、两个 boolean 顺次下移。调用点全命名参数，零影响。
+
+⚠️ **dex 关注类上涨**：`AlbumViewScreenKt` **164 → 166**（本轮加了几处 remember + 类型转换的局部量）。
+红线仍然 `PASS (<255)`，但这是**本轮唯一一处"负向"指标**，记下来：后面若要再加参数到这个函数，
+先想办法把局部量收进状态对象。
+
+**证据**：lint「filtered by baseline」**387 → 384**（`--rerun-tasks`，0 Error）；`testDebugUnitTest`
+**1476 / 0 / 8** + detekt 0 + dex PASS(203/166)。护栏新增一条（5 断言）。
 
 ### 0.72 r811（2026-11-25 09:5x）—— 集合不可变**第九批**：图集页三个页面级入参 + 真修两条既有参数顺序违规（出货 635）
 
