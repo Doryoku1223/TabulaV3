@@ -23,6 +23,9 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import kotlinx.collections.immutable.persistentSetOf
+import kotlinx.collections.immutable.ImmutableSet
+import kotlinx.collections.immutable.ImmutableList
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -68,11 +71,14 @@ const val TAGS_PER_ROW = 7
  */
 @Composable
 fun AlbumDropTarget(
-    albums: List<Album>,
+    // r806（性能审计 §五）：拖放目标每次拖动都会重组，集合参数吃不可变类型后父层可跳过。
+    albums: ImmutableList<Album>,
     selectedIndex: Int,
-    alreadyInAlbumIds: Set<String> = emptySet(),
-    onTagPositionChanged: ((Int, TagPosition) -> Unit)? = null,
+    // r806：按 `ComposeParameterOrder` 排 —— `persistentSetOf()` 是调用表达式，
+    // lint 因此把这一项算作「有默认值」，必须排在无默认值的参数与 modifier 之后。
     modifier: Modifier = Modifier,
+    alreadyInAlbumIds: ImmutableSet<String> = persistentSetOf(),
+    onTagPositionChanged: ((Int, TagPosition) -> Unit)? = null,
     tagsPerRow: Int = TAGS_PER_ROW,
     /** r493（P2-3 用户拍板 A）：真 backdrop 玻璃采样层；null = 维持 AdaptiveGlass 手写版（仅未选中 chip 生效，选中保持实色强调）。 */
     backdropLayer: androidx.compose.ui.graphics.layer.GraphicsLayer? = null

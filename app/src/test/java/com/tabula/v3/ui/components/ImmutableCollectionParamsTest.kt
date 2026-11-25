@@ -58,6 +58,24 @@ class ImmutableCollectionParamsTest {
     }
 
     @Test
+    fun `drag target and classify sheet take immutable collections`() {
+        // r806：两者都在牌堆里高频重组（拖动 / 每帧牌面变化），集合参数必须可判稳定。
+        val drop = source("com/tabula/v3/ui/components/AlbumDropTarget.kt")
+        assertTrue("AlbumDropTarget.albums 要用 ImmutableList", drop.contains("ImmutableList<Album>"))
+        assertTrue("AlbumDropTarget.alreadyInAlbumIds 要用 ImmutableSet",
+            drop.contains("alreadyInAlbumIds: ImmutableSet<String> = persistentSetOf()"))
+
+        val sheet = source("com/tabula/v3/ui/components/AlbumSelectionSheet.kt")
+        assertTrue("AlbumSelectionSheet.albums 要用 ImmutableList", sheet.contains("ImmutableList<Album>"))
+        assertTrue("AlbumSelectionSheet.allImages 要用 ImmutableList", sheet.contains("ImmutableList<ImageFile>"))
+
+        val area = source("com/tabula/v3/ui/screens/DeckTagModeArea.kt")
+        assertTrue("拖放目标的 albums 要 remember 后转", area.contains("remember(albums) { albums.toImmutableList() }"))
+        val deck = source("com/tabula/v3/ui/screens/DeckScreen.kt")
+        assertTrue("归类弹层的实参要在调用点转", deck.contains("allImages = albumPool.toImmutableList()"))
+    }
+
+    @Test
     fun `call sites convert instead of threading the type upward`() {
         // 关键手法：调用点转换，**不要**把 ImageCard/RecycleBin 的参数一起改成 ImmutableList ——
         // 那会把改动扩散到它们的全部调用方（十几个宫格）。这里钉住调用点确实做了转换。

@@ -33,6 +33,7 @@ import androidx.compose.foundation.lazy.grid.items
 import coil.request.ImageRequest
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import kotlinx.collections.immutable.toImmutableSet
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -2032,9 +2033,9 @@ private fun DeckScreenContent(p: DeckScreenParams) {
             }
         }
         AlbumSelectionSheet(
-            albums = p.albumArgs.albums.filter { !it.isHidden },
-            alreadyInAlbumIds = sheetAlreadyInAlbumIds,
-            allImages = albumPool,
+            albums = p.albumArgs.albums.filter { !it.isHidden }.toImmutableList(),
+            alreadyInAlbumIds = sheetAlreadyInAlbumIds.toImmutableSet(),
+            allImages = albumPool.toImmutableList(),
             onAlbumSelected = { album ->
                 local.showAlbumSelectionSheet = false
                 currentImage?.let { image ->

@@ -165,9 +165,10 @@ internal fun DeckTagModeArea(
                 )
             ) {
                 AlbumDropTarget(
-                    albums = albums,
+                    // r806：转换在此处（remember 住，别每次拖动都复制一遍）
+                    albums = remember(albums) { albums.toImmutableList() },
                     selectedIndex = selectedAlbumIndex,
-                    alreadyInAlbumIds = alreadyInAlbumIds,
+                    alreadyInAlbumIds = alreadyInAlbumIds.toImmutableSet(),
                     onTagPositionChanged = { index, tagPosition ->
                         // 直接更新 Map，mutableStateMapOf 只会触发依赖该 key 的重组
                         tagPositions[index] = tagPosition

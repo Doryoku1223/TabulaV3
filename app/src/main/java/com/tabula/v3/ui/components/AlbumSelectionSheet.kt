@@ -29,6 +29,9 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import kotlinx.collections.immutable.persistentSetOf
+import kotlinx.collections.immutable.ImmutableSet
+import kotlinx.collections.immutable.ImmutableList
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -76,11 +79,13 @@ import com.tabula.v3.ui.theme.LqColor
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AlbumSelectionSheet(
-    albums: List<Album>,
-    alreadyInAlbumIds: Set<String> = emptySet(),
-    allImages: List<ImageFile>,
+    // r806（性能审计 §五）：同上 —— 弹层每帧随牌面变化重组，集合参数吃不可变类型。
+    albums: ImmutableList<Album>,
+    allImages: ImmutableList<ImageFile>,
     onAlbumSelected: (Album) -> Unit,
     onCreateNewAlbum: () -> Unit,
+    // r806：`persistentSetOf()` 是调用表达式 ⇒ lint 把这项算「有默认值」，必须排在无默认值参数之后。
+    alreadyInAlbumIds: ImmutableSet<String> = persistentSetOf(),
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
