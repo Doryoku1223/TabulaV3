@@ -1564,6 +1564,8 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                         onUndoKeep = p.onUndoKeep,
                         topBarDisplayMode = p.topBarDisplayMode,
                         videosLoading = p.videosLoading,
+                        // r848：查看器是浮层，牌堆不会离屏 —— 由它把卡片播放器停掉。
+                        viewerOpen = local.viewerState != null,
                         displayArgs = p.displayArgs,
                         albums = p.albumArgs.albums.filter { !it.isHidden },
                         onIndexChange = { newIndex ->
@@ -2507,7 +2509,9 @@ private fun DeckContent(
     /** r831（无障碍）：撤销上一张时撤掉那张的「已看过」。 */
     onUndoKeep: (String) -> Unit = {},
     // 图集清理模式参数
-    cleanupArgs: DeckCleanupArgs = DeckCleanupArgs()
+    cleanupArgs: DeckCleanupArgs = DeckCleanupArgs(),
+    /** r848：查看器是否打开 —— 透传给牌堆，用于「打开大图即停卡片播放」。 */
+    viewerOpen: Boolean = false
 ) {
     val isDarkTheme = LocalIsDarkTheme.current
     val textColor = LqColor.primaryText(isDarkTheme)
@@ -2617,6 +2621,8 @@ private fun DeckContent(
                             Modifier.fillMaxSize()
                         },
                         isAdaptiveCardStyle = displayArgs.isAdaptiveCardStyle,
+                        // r848：查看器打开时让牌堆把卡片播放器停掉（否则卡片与大图两实例共存）。
+                        viewerOpen = viewerOpen,
                         swipeStyle = displayArgs.swipeStyle,
                         // 下滑归类相关参数
                         // SWIPE_AUTO: 启用下滑归类手势

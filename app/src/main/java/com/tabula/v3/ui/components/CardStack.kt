@@ -318,7 +318,9 @@ private class SwipeableParams(
     val nasUrlFor: ((String) -> String)? = null,
     val onNasCardAspectRatio: ((Float) -> Unit)? = null,
     val nasAuthHeader: (() -> String)? = null,
-    val nasMetadataFor: ((DeckItem.Nas) -> Pair<String?, String?>)? = null
+    val nasMetadataFor: ((DeckItem.Nas) -> Pair<String?, String?>)? = null,
+    /** r848：查看器是否打开（打开即停卡片播放，见公开签名注释）。 */
+    val viewerOpen: Boolean = false
 )
 
 
@@ -384,7 +386,14 @@ fun SwipeableCardStack(
     nasAuthHeader: (() -> String)? = null,
     /** r719：NAS 卡实测宽高比回调（自适应样式用；手机卡走宽高列不需要）。 */
     onNasCardAspectRatio: ((Float) -> Unit)? = null,
-    nasMetadataFor: ((DeckItem.Nas) -> Pair<String?, String?>)? = null
+    nasMetadataFor: ((DeckItem.Nas) -> Pair<String?, String?>)? = null,
+    /**
+     * r848（用户拍板 A）：查看器（大图）是否打开。
+     *
+     * 查看器是浮层，牌堆卡片仍在组合里 —— 不主动停，卡片那个 ExoPlayer 会一直播，
+     * 与大图里的实例同时解码同一段视频（r847 实测：logcat 只有新 `Init`、没有旧 `Release`）。
+     */
+    viewerOpen: Boolean = false
 ) {
     // r657：改为具名传参 —— 公开签名为了 ComposeParameterOrder 调过次序（genieController 前移），
     // 位置参数会静默搞错谁是谁。
@@ -424,6 +433,7 @@ fun SwipeableCardStack(
             nasUrlFor = nasUrlFor,
             nasAuthHeader = nasAuthHeader,
             nasMetadataFor = nasMetadataFor,
+            viewerOpen = viewerOpen,
         )
     )
 }
@@ -628,6 +638,14 @@ private fun SwipeableCardStackContent(p: SwipeableParams) {
      * （照片与视频不会同池，所以这里的 id 不存在跨表重号问题。）
      */
     var videoPlaying by remember(currentItem?.key) { mutableStateOf(false) }
+
+    // r848（用户拍板 A）：打开大图就停掉卡片播放。
+    // 查看器是浮层、卡片并没有离开组合，不主动置 false 的话卡片那个 ExoPlayer 会一直播 ——
+    // r847 实测 logcat 只有新的 `Init`、没有旧的 `Release`，两个实例同时解码同一段视频。
+    // 只做「停」，不做「返回后自动续播」：后者要和用户手动暂停区分开，另议。
+    LaunchedEffect(p.viewerOpen) {
+        if (p.viewerOpen) videoPlaying = false
+    }
 
     // 检查边界
     val hasNext = p.currentIndex < p.items.lastIndex

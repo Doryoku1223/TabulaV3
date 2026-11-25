@@ -599,6 +599,26 @@ APK 168,147,622 B。**没出货**（无实测不出包）。
 **待拍板（未改）**：卡片播放中点开大图时，卡片播放器不暂停/不释放（与旧版一致）。
 可选：打开查看器时把 `videoPlaying` 置 false（一行），或维持现状。
 
+### r848（2026-11-25 22:5x）—— 打开大图即停卡片播放（出货 664，**663 作废**）
+
+**由来**：r847 实测发现「卡片播中点开大图，卡片实例不释放」（logcat 只有新 `Init`），两个 `ExoPlayer`
+同时解码同一段视频。查旧代码 `VideoView` 同款 ⇒ 属既存行为、不是 r846 回归。用户拍板 **A：打开就停**。
+
+**改法（比预估的一行多一步透传）**
+- `SwipeableCardStack` 公开签名 + `SwipeableParams` 新增 `viewerOpen: Boolean = false`；
+  `SwipeableCardStackContent` 里 `LaunchedEffect(p.viewerOpen) { if (p.viewerOpen) videoPlaying = false }`。
+- `DeckContent` 加同名参数透传；`DeckScreen` 调用点传 `viewerOpen = local.viewerState != null`。
+- **只做「停」，不做「返回后自动续播」** —— 后者要和用户手动暂停区分（两个暂停原因），未拍板。
+- NAS 牌堆（`NasDeckScreen`）不传，默认 false：它的卡不播视频（只有缩略图/角标）。
+
+**模拟器实测（664）**
+- 卡片点播放 → `Init 58b9b98`；点卡片空白打开大图 → `Init 372071c` + **`Release 58b9b98`** ✅
+- 同一路径在 663 上只有 `Init`、没有 `Release`（r847 记录）。
+
+**门禁**：tests **1512 / 0 / 8** + detekt 0 + lint 0 Error + dex **19 个 / 最高 207**（`NasDeckScreen` 206→207，
+`SwipeableParams` 多一个构造参数）。**出货** = `两清-r848-开大图停卡片播放-0.61.76.apk`
+（133,679,304 B / md5 `32d5f052d0e210f2d5ffec00d7963a20`）。**只发 664，663 作废。**
+
 ## 🗂 历史与明细
 
 - **`docs/AUDIT-2026-11-25.md`**：**全面审查 + 接手清单**（P0 未验 bug / P1 结构性能 / P2 交互无障碍 / P3 功能增强 / 外部开源借鉴表 / 已拍板不做）。**要开新活先看它。**

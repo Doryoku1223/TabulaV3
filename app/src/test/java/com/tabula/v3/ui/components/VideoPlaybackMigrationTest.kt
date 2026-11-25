@@ -97,6 +97,21 @@ class VideoPlaybackMigrationTest {
     }
 
     @Test
+    fun `opening the viewer stops the card player`() {
+        val stack = source("com/tabula/v3/ui/components/CardStack.kt")
+        // r847 实测：卡片播中点开大图，logcat 只有新 Init、没有旧 Release（两个实例共存）。
+        assertTrue(
+            "查看器是浮层、卡片不离屏，必须由牌堆主动把 videoPlaying 置 false",
+            stack.contains("LaunchedEffect(p.viewerOpen)")
+        )
+        val deck = source("com/tabula/v3/ui/screens/DeckScreen.kt")
+        assertTrue(
+            "牌堆要把查看器开关透传进来（viewerOpen = local.viewerState != null）",
+            deck.contains("viewerOpen = local.viewerState != null")
+        )
+    }
+
+    @Test
     fun `playing after the end restarts from the beginning`() {
         val engine = source("com/tabula/v3/ui/components/VideoPlaybackState.kt")
         // r846 设备实测（SM-G970U）：播到末尾后点播放键毫无反应，进度条钉在末尾。
