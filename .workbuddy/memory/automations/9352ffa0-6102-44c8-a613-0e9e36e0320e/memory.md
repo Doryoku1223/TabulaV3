@@ -74,3 +74,18 @@
 - 下一轮起点：仍只剩 P0-03（真实 NAS + 用户在场）/ P1-04（高风险，需样本集）。可开工：`NasDeckScreen` 207 压数
   （**必须同文件私有子树**，跨文件会打断 `NasDeckViewerHostingTest` 的「overlay 在卡片区之后」锚点）、
   `CollectionScreen` 188、`CardStack.kt` 下一个边界 = 抽屉动画 `DrawModeCardStack`（170）。
+
+## 2026-11-26 06:33 → r858
+- **并行会话判定**：`git status` / `git diff --stat` 空；`git log -1` = 我上一轮 06:31 的 r857 台账 ⇒ 串行链，正常开工。
+- 任务来源：§3.5 只剩 P0-03（真实 NAS + 用户）/ P1-04（高风险）⇒ 取 P1-02 剩余块 + P1-01。
+  **① P1-02 第七块**：`CardStack.kt` 3454→1710；`DrawModeParams`+`DrawModeCardStack` → `components/DrawModeParams.kt`。
+  **② P1-01**：`NasDeckScreen` 抽空态/完成页 → 207→**204（只降 3）**，说明寄存器大头在状态与 viewer overlay。
+- **两条门禁红（都已入 MEMORY.md）**：① detekt `MatchingDeclarationName` = 文件名须与**唯一的类**同名
+  （`Filename` 是"与其中一个顶层声明同名"，两条规则不同）；② `NasDeckViewerHostingTest` 用
+  `lastIndexOf("weight(1f)")` 定位，我在新组件注释里复述了该字面量 ⇒ 锚点被注释抢走。
+- 设备：模拟器 411dp，`swipe_style` 走 `run-as dd` 写 prefs（`pm clear` 后该键不存在，要整条插入；
+  `run-as sh -c 'cat >…'` 会 Permission denied，`dd` 可以）。
+- 验证：摸牌三卡正常、发牌 6→5、收牌 5→6；逐像素前两卡一致、第三张预览卡差异经回装 r857 证明是数据态。
+- 门禁 1520/0/8 + detekt 0 + lint 0E(32W)；dex 19/最高 204。
+- 出货 **673 / 0.61.85** `两清-r858-抽屉动画独立成文件-0.61.85.apk`（md5 `4c2c71da096b30707a1b20ed6fb706db`），commit `fa7f9b59`。
+- 下一轮起点：`SwipeableCardStackContent`（1430 行）再分 / `CollectionScreen` 188 压数（预期同样个位数）；P0-03、P1-04 仍缺条件。
