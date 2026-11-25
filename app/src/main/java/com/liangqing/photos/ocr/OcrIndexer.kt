@@ -3,6 +3,7 @@ package com.liangqing.photos.ocr
 import android.content.Context
 import android.net.Uri
 import android.util.Log
+import com.liangqing.photos.index.IndexFreshness
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions
@@ -47,7 +48,8 @@ object OcrIndexer {
      * 照片被编辑/替换后 size 会变，旧索引里的文字已经不是这张图上的字了，必须重跑。
      */
     fun pendingCount(images: List<ImageFile>, indexedSizes: Map<String, Long>): Int =
-        images.count { !it.isVideo && indexedSizes[it.key] != it.size }
+        // r850（P1-05）：判定收口到 IndexFreshness —— 与场景标签索引共用同一条规则。
+        images.count { !it.isVideo && IndexFreshness.needsIndex(indexedSizes[it.key], it.size) }
 
     /**
      * 清理的准入线（r557）：少于这么多张可索引照片时，一律不做清理。
@@ -137,7 +139,8 @@ object OcrIndexer {
         // r676：索引口径升级（拼音/置信度列）后，旧行 indexVersion 落后也要按预算慢慢重扫 —— 不清库。
         val indexedSizes = repository.indexedSizes()
         val stale = repository.staleKeys()
-        val pending = candidates.filter { indexedSizes[it.key] != it.size || it.key in stale }.take(budget)
+        val pending = // r850（P1-05）：与 pendingCount 同一条规则（此前这里是第二份拷贝，护栏抓出来的）。
+        candidates.filter { IndexFreshness.needsIndex(indexedSizes[it.key], it.size) || it.key in stale }.take(budget)
         if (pending.isEmpty()) return@withContext 0
 
         val recognizer = TextRecognition.getClient(ChineseTextRecognizerOptions.Builder().build())

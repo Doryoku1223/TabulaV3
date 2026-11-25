@@ -650,6 +650,26 @@ APK 168,147,622 B。**没出货**（无实测不出包）。
 **出货** = `两清-r849-视频顶栏页码与关闭同行-0.61.77.apk`
 （133,662,924 B / md5 `98ba503dec0b21319e181b95f18b925a`）。**只发 665，664 及更早作废。**
 
+### r850（2026-11-25 23:4x）—— P1-05：两套索引的「要不要重算」收口（出货 666）
+
+**改动**
+- 新增 `index/IndexFreshness.kt`：`needsIndex(cachedSize, currentSize)`。
+- **三处**重复判定收成一个：`OcrIndexer.pendingCount`、`VisionIndexer.pendingCount`、以及两边
+  `indexPending` 的候选筛选（`indexedSizes[it.key] != it.size || it.key in stale`）。
+  ⚠️ 第一版只改了 pendingCount，**本轮新加的护栏把漏掉的两处抓了出来**（`IndexFreshnessTest` 红了一次）。
+- **没上 `uri + mtime + size` 三元组**（审计原建议）：两张表（`ocr_index.db` / `vision_index.db`）
+  只存了大小，加 mtime 要改表 + 迁移；收益只覆盖「同一路径被等大小内容覆盖」这种窄情况
+  （编辑/替换照片几乎必然改 size）。这一步的真实收益是收掉重复、把规则留在一处可改。
+- 护栏 `IndexFreshnessTest`（4 条）：真值表（null / 相等 / 变大 / 变小）+「两个索引器都必须走
+  `IndexFreshness`，不许再自己写 size 比较」。
+
+**没验**：App 内的索引进度数字（需要真实图库跑一轮 OCR/场景索引）—— 行为与改前逐字等价
+（`null != size` ≡ `needsIndex(null, size)`），只做了单测与源码级护栏。
+
+**门禁（666）**：tests **1517 / 0 / 8** + detekt 0 + lint 0 Error + dex **19 个 / 最高 207 PASS**。
+**出货** = `两清-r850-索引重算判定收口-0.61.78.apk`
+（133,662,924 B / md5 `935b5b275e5a6f290622d935c640d207`）。**只发 666。**
+
 ## 🗂 历史与明细
 
 - **`docs/AUDIT-2026-11-25.md`**：**全面审查 + 接手清单**（P0 未验 bug / P1 结构性能 / P2 交互无障碍 / P3 功能增强 / 外部开源借鉴表 / 已拍板不做）。**要开新活先看它。**

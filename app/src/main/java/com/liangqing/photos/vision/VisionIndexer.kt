@@ -3,6 +3,7 @@ package com.liangqing.photos.vision
 import android.content.Context
 import android.net.Uri
 import android.util.Log
+import com.liangqing.photos.index.IndexFreshness
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.label.ImageLabeler
 import com.google.mlkit.vision.label.ImageLabeling
@@ -58,9 +59,9 @@ object VisionIndexer {
 
     fun indexableCount(images: List<ImageFile>): Int = images.count { !it.isVideo }
 
-    /** 待识别张数（不含视频；已识别且文件没变过的算已完成）。 */
+    /** 待识别张数（不含视频；已识别且文件没变过的算已完成）。r850：判定与文字索引同一处（IndexFreshness）。 */
     fun pendingCount(images: List<ImageFile>, indexedSizes: Map<String, Long>): Int =
-        images.count { !it.isVideo && indexedSizes[it.key] != it.size }
+        images.count { !it.isVideo && IndexFreshness.needsIndex(indexedSizes[it.key], it.size) }
 
     suspend fun indexPending(
         context: Context,
@@ -103,7 +104,8 @@ object VisionIndexer {
         val indexedSizes = repository.indexedSizes()
         // r676：口径升级后旧行按预算重扫（不清库）。
         val stale = runCatching { repository.staleKeys() }.getOrDefault(emptySet())
-        val pending = candidates.filter { indexedSizes[it.key] != it.size || it.key in stale }.take(budget)
+        val pending = // r850（P1-05）：与 pendingCount 同一条规则（此前这里是第二份拷贝，护栏抓出来的）。
+        candidates.filter { IndexFreshness.needsIndex(indexedSizes[it.key], it.size) || it.key in stale }.take(budget)
         if (pending.isEmpty()) return@withContext 0
 
         val labeler = ImageLabeling.getClient(
