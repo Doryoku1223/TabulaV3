@@ -901,8 +901,9 @@ fun AlbumCleanupScopePage(
                                     }
                                 }
                                 MonthDrilldownPicker(
-                                    images = pickerImages,
-                                    periods = scope.periods,
+                                    // r810：pickerImages 是整库级（上千条）⇒ remember 住；periods 是几段，直接转。
+                                    images = remember(pickerImages) { pickerImages.toImmutableList() },
+                                    periods = scope.periods.toImmutableList(),
                                     isDarkTheme = isDarkTheme,
                                     accentColor = accentColor,
                                     textColor = textColor,

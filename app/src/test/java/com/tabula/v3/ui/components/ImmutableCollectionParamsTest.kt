@@ -122,6 +122,15 @@ class ImmutableCollectionParamsTest {
     }
 
     @Test
+    fun `month drilldown takes immutable collections`() {
+        // r810：三级下钻每点一次月/日都会重组整棵日历。
+        val picker = source("com/tabula/v3/ui/components/MonthDrilldownPicker.kt")
+        assertTrue("images 要用 ImmutableList", picker.contains("images: ImmutableList<ImageFile>"))
+        assertTrue("CalendarDayGrid.days 要用 ImmutableMap", picker.contains("days: ImmutableMap<Int, DayAgg>"))
+        assertTrue("CalendarDayGrid.periods 要用 ImmutableList", picker.contains("periods: ImmutableList<TimePeriod>"))
+    }
+
+    @Test
     fun `call sites convert instead of threading the type upward`() {
         // 关键手法：调用点转换，**不要**把 ImageCard/RecycleBin 的参数一起改成 ImmutableList ——
         // 那会把改动扩散到它们的全部调用方（十几个宫格）。这里钉住调用点确实做了转换。

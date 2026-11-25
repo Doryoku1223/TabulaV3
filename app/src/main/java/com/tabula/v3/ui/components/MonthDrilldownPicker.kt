@@ -23,6 +23,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import kotlinx.collections.immutable.toImmutableMap
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.ImmutableMap
+import kotlinx.collections.immutable.ImmutableList
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -129,8 +133,9 @@ internal object MonthDrillAgg {
 @Suppress("ComposeModifierMissing", "MultipleEmitters")
 @Composable
 fun MonthDrilldownPicker(
-    images: List<ImageFile>,
-    periods: List<TimePeriod>,
+    // r810（性能审计 §五）：三级下钻每选一次月/日都会重组整棵日历 —— 集合参数吃不可变类型。
+    images: ImmutableList<ImageFile>,
+    periods: ImmutableList<TimePeriod>,
     isDarkTheme: Boolean,
     accentColor: Color,
     textColor: Color,
@@ -508,13 +513,14 @@ private class CalendarDayGridParams(
 private fun CalendarDayGrid(
     year: Int,
     month: Int,
-    days: Map<Int, DayAgg>,
+    // r810：月内日聚合表 + 已选时段，同上。
+    days: ImmutableMap<Int, DayAgg>,
     cellColor: Color,
     rangeFill: Color,
     accentColor: Color,
     textColor: Color,
     secondaryTextColor: Color,
-    periods: List<TimePeriod>,
+    periods: ImmutableList<TimePeriod>,
     onTapDay: (Int) -> Unit,
     onDragDays: (Int, Int, Set<Int>) -> Unit
 ) {
@@ -920,13 +926,13 @@ private fun YearMonthPanelContent(p: YearMonthPanelParams) {
                     CalendarDayGrid(
                         year = y,
                         month = m,
-                        days = monthAgg.days,
+                        days = monthAgg.days.toImmutableMap(),
                         cellColor = p.cellColor,
                         rangeFill = p.rangeFill,
                         accentColor = p.accentColor,
                         textColor = p.textColor,
                         secondaryTextColor = p.secondaryTextColor,
-                        periods = p.periods,
+                        periods = p.periods.toImmutableList(),
                         onTapDay = { day -> p.onTapDay(y, m, day) },
                         onDragDays = { yy, mm, ds -> p.onDragDays(yy, mm, ds) }
                     )
