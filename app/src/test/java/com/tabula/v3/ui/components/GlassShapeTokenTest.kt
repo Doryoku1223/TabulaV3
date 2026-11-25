@@ -62,10 +62,11 @@ class GlassShapeTokenTest {
     }
 
     @Test
-    fun `chips stay as pills and are not re-shaped`() {
-        // 附录：策略表 #4 记的是「chip 14dp」，但代码里 AlbumChips 早已是 CircleShape（胶囊）。
-        // 用户拍板「保留当前观感」⇒ 保持 CircleShape，不许为了凑 14dp 把它改成圆角矩形。
-        val chip = source("com/tabula/v3/ui/components/AlbumChips.kt")
-        assertTrue("chip 保持胶囊观感", chip.contains("clip(CircleShape)"))
+    fun `deck tag chip keeps the 14dp shape`() {
+        // r824：这条原来钉的是 `AlbumChips.kt` 的 CircleShape —— 但那个组件**全仓零引用**（已删），
+        // 真正在牌堆上显示的是 `FixedTagBar.kt` 的 `FixedTagChip`，形状是 `RoundedCornerShape(14.dp)`，
+        // 与策略表 #4 的「chip 14dp」一致。护栏就此**改钉真组件**，别让"钉死件"的假绿继续存在。
+        val bar = source("com/tabula/v3/ui/components/FixedTagBar.kt")
+        assertTrue("牌堆标签 chip 保持 14dp 圆角", bar.contains("shape = RoundedCornerShape(14.dp)"))
     }
 }
