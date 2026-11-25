@@ -1825,9 +1825,11 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
 @Composable
 private fun PhotoGridItem(
     image: ImageFile,
+    // r835：按 ComposeParameterOrder 真修 —— 两个带默认值的开关原来排在无默认值的 onClick 之前
+    //（老债，r833 改这个函数时行号失位暴露）。调用点全命名参数，挪位置零影响。
+    onClick: (SourceRect) -> Unit,
     showHdrBadge: Boolean = false,
     showMotionBadge: Boolean = false,
-    onClick: (SourceRect) -> Unit,
     onSetCover: (() -> Unit)? = null,
     isSelectionMode: Boolean = false,
     isSelected: Boolean = false,

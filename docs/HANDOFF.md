@@ -361,6 +361,34 @@ TalkBack 只能念「按钮」；现在朗读 `第 N 张，共 M 张`（与牌�
 
 **第一阶段（A：无障碍）到此完成**：牌堆五动作 + 宫格位置朗读。下一步按清单是 **B（P0-02 隔离区还原不并回「大小不同」）**。
 
+### r834 / r835（2026-11-25 18:0x–18:3x）—— NAS 密码加密落盘（出货 657）
+
+按 `AUDIT` 的 **P0-05** 结论、用户拍板 **A（Keystore 自加密）**：密码不再明文存在 `liangqing-nas.xml`。
+
+**实现**
+- 新增 `SecretBox.kt`：Android Keystore 里生成 **AES-256-GCM**（不可导出密钥，`setUserAuthenticationRequired(false)` ——
+  后台 Worker 也要用），密文格式 `enc:v1:base64(iv||ciphertext)`；不引 `security-crypto`（该库已进入维护模式）。
+- 加解密核心拆成纯 Kotlin 的 `SecretToken`（不依赖 Android）⇒ 可以在 JVM 单测里验证。
+- `NasPreferences.password`：写入走加密；读取识别前缀，**旧明文首次读到就地加密回写**（同键覆盖，用户无感知）。
+- 三级保底：Keystore 不可用 → 退回明文（宁可少一层保护也不能连不上）；解密失败（换机/备份恢复丢密钥）→
+  清掉该键并按"没配过"处理，避免拿乱码去连 NAS；`iv` 长度异常也走失败分支。
+
+**实测（657，备用机）**
+1. 升级前：`shared_prefs/liangqing-nas.xml` 里是**明文**密码；
+2. 安装 657 启动后：同一处变成 `enc:v1:…`（自动迁移成功）；
+3. 进「设置 → NAS 同步」：页面显示 **「已连接」** ⇒ 密文能解开、且能真实认证。
+   （若解密失败，代码会删掉该键 —— 键还在，反证解密成功。）
+
+**单测**：新增 `SecretTokenTest`（5 条：往返 / 密文不含明文 / 每次 iv 不同 / 换密钥解不开 / 前缀判定）；
+全量 tests **1492 / 0 / 8**、detekt 0、lint **0 Error**（28W，filtered 360，`--rerun-tasks` 真跑）、dex PASS(206)。
+
+**顺带真修**：`PhotoGridItem` 的 `ComposeParameterOrder` 老债（两个带默认值的开关排在无默认值的 `onClick` 之前），
+r833 改这个函数时行号失位暴露。调用点全命名参数，挪位置零影响。
+⚠️ 另记：`lintDebug` 增量跑只花 8 秒时**报告是缓存的**（还以为改完仍红）—— 必须 `--rerun-tasks` 才是真结果。
+
+**审计同步纠正**：`P0-02`（隔离区还原不并回「大小不同」）**r787 已修复**并有回归测试
+`RestoreMismatchMergeTest`，是审计引用了 HANDOFF 的过时条目；已在 `AUDIT-2026-11-25.md` 更正。
+
 ## 🗂 历史与明细
 
 - **`docs/AUDIT-2026-11-25.md`**：**全面审查 + 接手清单**（P0 未验 bug / P1 结构性能 / P2 交互无障碍 / P3 功能增强 / 外部开源借鉴表 / 已拍板不做）。**要开新活先看它。**

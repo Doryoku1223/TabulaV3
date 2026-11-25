@@ -12,9 +12,10 @@ import com.liangqing.photos.sync.SyncPolicy
 /**
  * NAS 连接的设置项。
  *
- * 凭证存放在应用私有 SharedPreferences（沙箱内、不导出）。**没有**用 Keystore 加密，
- * 这是相对 §4.2 的一处已知偏离：加密偏好需要额外引入 security-crypto，而本机无法验证
- * 其alpha 版本可用性；见 §11。改成 EncryptedSharedPreferences 不影响任何上层接口。
+ * 凭证存放在应用私有 SharedPreferences（沙箱内、不导出）。**密码单独加密**（r834）：
+ * 走 [SecretBox]（Android Keystore 里的 AES-256-GCM，密钥不可导出，不引 security-crypto）；
+ * 用户名 / 地址 / 路径仍是明文 —— 它们不是秘密，且要能被用户核对。
+ * 历史明文在首次读取时自动迁移成密文。
  */
 class NasPreferences(context: Context) {
 
@@ -28,9 +29,32 @@ class NasPreferences(context: Context) {
         get() = prefs.getString(KEY_USERNAME, "").orEmpty()
         set(value) = prefs.edit().putString(KEY_USERNAME, value).apply()
 
+    /**
+     * NAS 密码。**落盘是加密的**（r834）：写入走 [SecretBox]，读取时识别 `enc:v1:` 前缀。
+     *
+     * 迁移：旧版本存的是明文 —— 第一次读到明文就地加密回写（同一个键覆盖），用户无感知。
+     * 解不开时（换机 / 备份恢复到新设备，Keystore 密钥不跟机走）返回空串并清掉这条，
+     * 让设置页表现成"没配过密码"，用户重填即可，而不是拿一串乱码去连 NAS。
+     */
     var password: String
-        get() = prefs.getString(KEY_PASSWORD, "").orEmpty()
-        set(value) = prefs.edit().putString(KEY_PASSWORD, value).apply()
+        get() {
+            val raw = prefs.getString(KEY_PASSWORD, "").orEmpty()
+            if (raw.isEmpty()) return ""
+            if (!SecretBox.isEncrypted(raw)) {
+                // 旧明文：能加就顺手迁移，加不了（Keystore 不可用）就按原样用，不阻断连接。
+                SecretBox.encrypt(raw)?.let { prefs.edit().putString(KEY_PASSWORD, it).apply() }
+                return raw
+            }
+            return SecretBox.decryptIfNeeded(raw) ?: run {
+                prefs.edit().remove(KEY_PASSWORD).apply()
+                ""
+            }
+        }
+        set(value) {
+            // 加密失败退回明文：宁可少一层保护，也不能让用户连不上 NAS。
+            val stored = SecretBox.encrypt(value) ?: value
+            prefs.edit().putString(KEY_PASSWORD, stored).apply()
+        }
 
     /** 相册备份根，相对共享路径。 */
     var photosBackupRelativePath: String
