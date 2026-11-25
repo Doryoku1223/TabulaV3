@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -194,7 +195,11 @@ fun ImageCard(
                             fontSize = LqFont.Body
                         ),
                         color = Color.White,
-                        maxLines = 1
+                        // r859：只给单行上限、不给 overflow 时默认是 Clip —— 320dp + 字体 2.0 下
+                        // 实测第二行被硬裁成「2026-09-01_13-31」（"-00 · 0 B" 直接消失、没有省略号）。
+                        // NAS 牌堆的同一行早就有 Ellipsis（`NasDeckCard.kt`），这里补齐、两边一致。
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 if (!metadataLine2.isNullOrEmpty()) {
@@ -202,7 +207,8 @@ fun ImageCard(
                         text = metadataLine2,
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = LqFont.Micro),
                         color = Color.White.copy(alpha = 0.72f),
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }

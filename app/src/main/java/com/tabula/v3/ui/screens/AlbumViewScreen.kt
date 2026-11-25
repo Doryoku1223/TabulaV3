@@ -2683,7 +2683,11 @@ AnimatedContent(
                         text = album.name,
                         color = textColor,
                         fontSize = LqFont.Title,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        // r859：320dp + 字体 2.0 实测标题被折成「Camer / a」——中文按字断行会留孤字。
+                        // 与共享顶栏 `LqTopBar.TitleText` 同一口径：单行 + 省略号。
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
 // r278：有筛选（含时间轴只看这月）时头部如实给结果数，点一下全清。
@@ -2711,6 +2715,11 @@ AnimatedContent(
                     color = if (scrollInfoActive || filterActive) LqColor.AccentBlue else secondaryTextColor,
                     fontWeight = if (scrollInfoActive) FontWeight.SemiBold else FontWeight.Normal,
                     fontSize = LqFont.Caption,
+                    // r859：320dp + 字体 2.0 实测这行折成「11 张照片 / · 6 个视频」并顶到宫格；
+                    // 411dp + 2.0 则把「频」挤成孤字一行。与共享顶栏 `LqTopBar.SubtitleText` 同口径：
+                    // 单行 + 省略号，宁可少显示一个词，也不留孤字、不撑高顶栏。
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = if (filterActive && !scrollInfoActive) Modifier.clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null

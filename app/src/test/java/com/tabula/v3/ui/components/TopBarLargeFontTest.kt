@@ -33,4 +33,30 @@ class TopBarLargeFontTest {
         assertTrue("相册详情顶栏要用高度下限", s.contains(".heightIn(min = 56.dp)"))
         assertTrue("相册详情顶栏不能再写死高度", !s.contains(".height(56.dp)"))
     }
+
+    /**
+     * r859：相册详情顶栏**自写**的标题/计数行要跟共享顶栏 `LqTopBar` 同一口径——
+     * 单行 + 省略号。320dp + 字体 2.0 实测标题折成「Camer / a」、计数行折成
+     * 「11 张照片 / · 6 个视频」并顶到宫格；411dp + 2.0 则把「频」挤成孤字一行。
+     */
+    @Test
+    fun `album detail top bar texts stay single line`() {
+        val s = src("com/tabula/v3/ui/screens/AlbumViewScreen.kt")
+
+        fun windowAt(index: Int): String {
+            assertTrue("找不到锚点（index=$index）", index >= 0)
+            return s.substring(index, minOf(s.length, index + 900))
+        }
+
+        // 文件里 `text = album.name,` 有两处：上面「其它图集」列表行、下面顶栏标题。
+        // 顶栏那处在后面，取 lastIndexOf。
+        val title = windowAt(s.lastIndexOf("text = album.name,"))
+        assertTrue("相册详情标题要单行", title.contains("maxLines = 1"))
+        assertTrue("相册详情标题要省略号", title.contains("overflow = TextOverflow.Ellipsis"))
+
+        // 计数行（「N 张照片 · M 个视频」/ 筛选态 / 滚动态的「时间 · 地点」）同一段 Text。
+        val count = windowAt(s.indexOf("AlbumCountLabel.summary(photoCount, videoCount)"))
+        assertTrue("相册详情计数行要单行", count.contains("maxLines = 1"))
+        assertTrue("相册详情计数行要省略号", count.contains("overflow = TextOverflow.Ellipsis"))
+    }
 }

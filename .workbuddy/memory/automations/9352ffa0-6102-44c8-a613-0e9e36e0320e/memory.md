@@ -89,3 +89,12 @@
 - 门禁 1520/0/8 + detekt 0 + lint 0E(32W)；dex 19/最高 204。
 - 出货 **673 / 0.61.85** `两清-r858-抽屉动画独立成文件-0.61.85.apk`（md5 `4c2c71da096b30707a1b20ed6fb706db`），commit `fa7f9b59`。
 - 下一轮起点：`SwipeableCardStackContent`（1430 行）再分 / `CollectionScreen` 188 压数（预期同样个位数）；P0-03、P1-04 仍缺条件。
+
+## 2026-11-26 07:32 → r860（**只读轮，未出货**）
+- **并行会话判定（触发红线）**：`git status` 非空 —— `ImageCard.kt` 在改（注释写「r859」）+ 新增 `CardMetadataOverflowTest.kt`，
+  文件时间 07:24–07:26、`.shots/r859_*.png` 到 07:32 仍在生成、07:35 出现 `gate859.log` ⇒ 另一会话在做 r859 并占着模拟器与真机。
+  按硬规则本轮**只读 + 补文档**：不改代码、不 commit、不出货、不碰设备。
+- 产出两份勘察（新文件、零冲突）：`docs/SURVEY-CardStack-再分勘察.md`（结论：`SwipeableCardStackContent` 不能按手势/几何/动画切，
+  43 个状态横跨两端，唯一真只读层只值 0–3 dex；并核实 `*Screen.kt` 分类护栏不覆盖它）、
+  `docs/SURVEY-单行文本省略号普查.md`（70 处 `maxLines = 1` → 19 处缺 overflow → 6 处真问题，与 r859 同族可合并做）。
+- 未验/未跑：门禁、dex、出货全部未跑（无代码改动）。下一轮若工作区干净，直接按第二份文档 A 组 6 处开活。

@@ -64,12 +64,14 @@
 - `LqColor.xxx(isDark)`；新角色先定义并同步 `LqColorTokenTest`。浅底 #F2F2F7/深底纯黑/卡片白与 #1C1C1E。⚠️ 批量替换脚本**跳过 `LqColor.kt`**。
 - `TextAlign.Justify` 对中文无效 ⇒ 一律 `JustifiedNoteText`（末行不拉伸；`bodySmall` 自带 0.4sp 要叠加）。**外层不要 `fillMaxWidth`**（放进 Row 会把兄弟压成竖排）。
 - 确认框只 `LqConfirmDialog`（`LqConfirmDialogOnlyTest`）；弹层底色只走 `lqSheetColor(isDark)`（`SheetSurfaceColorTest`），判深色先量对比度（AA 4.5:1）。
+- **单行文本必须显式 `overflow`**：`maxLines = 1` 不写 overflow 默认是 `Clip`（硬裁、无省略号，用户看不出被截断）。卡片元数据两行（`ImageCard`/`NasDeckCard`）与顶栏标题/计数行都要求 `TextOverflow.Ellipsis`，护栏 `CardMetadataOverflowTest` + `TopBarLargeFontTest.album detail top bar texts stay single line`。判断「是不是硬裁」：320dp + `font_scale 2.0` 是最狠组合，一眼就能逼出来。
 - `ViewModeToggle` 唯一实现在 `MediaBrowser.kt`（与首页 `ModeToggle` 不许合并）。无图标分组横线 `GlassCardDivider`；带图标设置项 `Divider(startPadding=52.dp)`。透明度只 0.7/0.5 两档，0.25/0.3/0.4 只用于禁用态与图标。
 - 液态玻璃：模糊 14→18dp（26 糊成色块）；白只在边缘（上缘 ≤0.16、亮边 ≤0.55、拇指白 0.62+0.6dp）；lensing AGSL 外 30% 带 UV 内移 7dp+API33 门禁；blur 与 refraction **必须 `createChainEffect` 串一条**挂同一 graphicsLayer；两枚底部胶囊共享 `GlassDockTokens`；采样禁 `positionInRoot()`（被 `PredictiveBackContainer` 污染），用 `layerCoordinates.localPositionOf`；浅色玻璃陷阱：白系半透明会隐形，查「关闭态/未选中态/描边」。清单见 `docs/GLASS-EDGE-CHECKLIST.md`（G-05 已实测判不改）。
 - **文案不许承诺 App 没有的能力**：不许写「先跑一次备份」（r799 修的就是它），要写「用 NAS 厂商的 App 或电脑传上去（本 App 只做整理，不能上传）」；`SCAN_INCOMPLETE` 的「重新扫描一次后可用」是对的，别一起改。
 
 ## 排查方法论
 - 「数据不更新」先 logcat 证明数据层；「点了没反应」先查 onClick 第二道判门再查 vm 静默 return。
+- 牌堆**方向语义**：向左滑 = 下一张；向右滑 = 上一张（第一张时 `hasPrev=false` 静默回弹，`dragEnd shuffle` 日志 `locked=HORIZONTAL dx=+N` 而 idx 不变）。用 `input swipe` 批量验手势前先确认方向，否则会把「设计如此」记成「漏飞」。
 - 先查系统浮层（MIUI 横幅 y≈150–400 吃 tap；三星「助手浮动菜单」固定右侧 y≈1334px 吃「隔离区」瓦片）：dump 只抓 App 层，`clickable=true` ≠ 结论对。操作前先截图；`heads_up_notifications_enabled 0` 验完还原 1。
 - `screencap` 会滞后 ⇒ 判页面用 `topResumedActivity`+间隔 1s 两次 dump；别把 dump+截图塞一条命令；判重叠等 ≥1.2s。
 - 判模糊 A/B 关 `liquid_glass_lab_enabled`+同坐标像素梯度，排除前景文字。
