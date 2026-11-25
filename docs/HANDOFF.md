@@ -1,13 +1,13 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r806 快照 · 2026-11-25 08:0x）
+## 🚨 换手第一屏（r807 快照 · 2026-11-25 08:2x）
 
 ### 0. 一句话现状
 
-- **HEAD**（r806，本轮 commit 见 `git log -1`），版本 **630 / 0.61.42-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
-- **出货包** = `两清-r806-拖放与归类弹层不可变-0.61.42.apk`（130,028,000 B / md5 `f72146caf3ab86176b8525d9e5de3891`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203`。
-- **GATE** = `testDebugUnitTest` **1470 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（40W，filtered by baseline 408）**。
-- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发 630**。627 作废；v609/v610 亦作废。
+- **HEAD**（r807，本轮 commit 见 `git log -1`），版本 **631 / 0.61.43-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **出货包** = `两清-r807-页面级不可变-0.61.43.apk`（126,912,250 B / md5 `51b9539e09593cfb153c3d612743fc8f`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203`。
+- **GATE** = `testDebugUnitTest` **1471 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（39W，filtered by baseline 404）**。
+- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发 631**。627 作废；v609/v610 亦作废。
 - ⚠️ **r796 起备用机会锁屏且有锁屏凭据**（`wm dismiss-keyguard` 无效、`locksettings set-disabled` 要口令）⇒ 真机目视随时可能整轮不可用。r796 的目视是用**模拟器** 720dp 补的，见 §0.60；**r798 已第二次锁机**，判据修正见 §0.62（`screencap` 0 字节不是锁屏的充分证据，要看 `mDreamingLockscreen` + `deviceLocked`）。
 - ⚠️ **v609 / v610 两个包作废**（v609 里牌堆卡片限宽的 modifier 顺序写反、等于没生效；v610 只差缓存熔断那一修）。
 - **用户报障状态**：①②③④ 从 r773/r774 起一直**未真机确认**；r776 重做 ③④ 根因 + ⑦联动对账；r777 还 dex 债；r778 三条新报障（删底部清理行/图标归一、再来一组空回调+全局兜底、联动改磁盘重扫）；**r779 按用户新实测定性了联动的真病根（数据层最终对、缺的是「立即」），改成单文件 Depth:0 当场合并** —— 见 §0.49。请装 604 复测。
@@ -385,6 +385,22 @@ adb logcat -c && adb logcat -s MotionPhotoPlayer     # 进查看器点按 LIVE
 **下一轮**：备用机若解不开 ⇒ 继续纯代码（`AlbumDialogs.existingAlbumNames` 那三个 `remember` 可做，但要挑没设备的
 安全面：先改 `AlbumViewScreen` / `DeckGalleryGrid` 两处，`DeckScreen` 那处留到有设备）；若在线 ⇒ 优先
 ① `logcat -s MotionPhotoPlayer` 抓 B13 时序 ② 720dp 四清单宫格目视补最后一块 ③ 主手机上线则跑 `tools/lq_u2.py`。
+
+### 0.68 r807（2026-11-25 08:2x）—— 集合不可变**第五批**：页面级入口 + 已处理记录弹窗（出货 631）
+
+| 文件 | 签名 | 调用点 |
+|---|---|---|
+| `RecycleBinScreen.kt` | `deletedImages: ImmutableList<ImageFile>` | `MainActivity` 转换 |
+| `OcrIndexScreen.kt` | `images: ImmutableList<ImageFile>` | `MainActivity` 转换 |
+| `DuplicateListScreen.kt` | `HandledRecordsDialog` 的 `records` / `groups` / `byKey`（`ImmutableMap`） | 同文件调用点转换 |
+
+**连带修了一处测试**：`RecycleBinScreenshotTest` 传的是 `emptyList()` / `listOf(...)` ⇒ 编译不过，
+改成 `persistentListOf()`（**内容一致，golden 不变**，单测全绿已证）。
+
+**证据**：lint「filtered by baseline」**408 → 404**（`--rerun-tasks` 复测；增量构建时 lint 会吃缓存，
+数字不动 —— 这一条是踩过的坑，**别用不带 `--rerun-tasks` 的 lint 数字下结论**）。
+`testDebugUnitTest` **1471 / 0 / 8** + detekt 0 + lint 0 Error + dex 203 PASS。
+护栏 `ImmutableCollectionParamsTest` 新增一条（4 断言）。
 
 ### 0.67 r806（2026-11-25 08:0x）—— 集合不可变**第四批**：拖放标签目标 + 归类弹层（出货 630）
 

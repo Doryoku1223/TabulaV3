@@ -1806,7 +1806,8 @@ fun TabulaApp(
     val recycleBinContent: @Composable () -> Unit = {
         val recyclePrefs = com.tabula.v3.data.preferences.rememberAppPreferences()
         RecycleBinScreen(
-            deletedImages = deletedImages,
+            // r807：页面入口吃 ImmutableList，这里转换（deletedImages 变化不频繁，成本可忽略）。
+            deletedImages = deletedImages.toImmutableList(),
             autoExpireEnabled = recyclePrefs.recycleAutoExpireEnabled,
             onAutoExpireChange = { recyclePrefs.recycleAutoExpireEnabled = it },
             // r250：自动过期走既有「彻底删除」链路，去向跟随用户既定 recycleDeleteMode；
@@ -2205,7 +2206,7 @@ fun TabulaApp(
             textColor = LqColor.primaryText(isDark),
             secondaryTextColor = LqColor.secondaryText(),
             accentColor = LqColor.AccentBlue,
-            images = allImages,
+            images = allImages.toImmutableList(),
             onNavigateBack = { currentScreen = AppScreen.SETTINGS }
         )
     }

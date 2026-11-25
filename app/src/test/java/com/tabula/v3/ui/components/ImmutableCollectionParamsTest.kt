@@ -76,6 +76,22 @@ class ImmutableCollectionParamsTest {
     }
 
     @Test
+    fun `page level entries take immutable collections`() {
+        // r807：页面级入口（调用点各一个）—— 转换成本一次性，收益是整页可跳过重组。
+        assertTrue(
+            "RecycleBinScreen.deletedImages 要用 ImmutableList",
+            source("com/tabula/v3/ui/screens/RecycleBinScreen.kt").contains("deletedImages: ImmutableList<ImageFile>")
+        )
+        assertTrue(
+            "OcrIndexScreen.images 要用 ImmutableList",
+            source("com/tabula/v3/ui/screens/OcrIndexScreen.kt").contains("images: ImmutableList<ImageFile>")
+        )
+        val dup = source("com/tabula/v3/ui/screens/DuplicateListScreen.kt")
+        assertTrue("已处理记录弹窗 records 要用 ImmutableList", dup.contains("records: ImmutableList<DuplicateHandledStore.Entry>"))
+        assertTrue("已处理记录弹窗 byKey 要用 ImmutableMap", dup.contains("byKey: ImmutableMap<String, ImageFile>"))
+    }
+
+    @Test
     fun `call sites convert instead of threading the type upward`() {
         // 关键手法：调用点转换，**不要**把 ImageCard/RecycleBin 的参数一起改成 ImmutableList ——
         // 那会把改动扩散到它们的全部调用方（十几个宫格）。这里钉住调用点确实做了转换。

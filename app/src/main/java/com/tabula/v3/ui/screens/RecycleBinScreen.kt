@@ -83,6 +83,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -154,7 +155,8 @@ import com.tabula.v3.ui.components.LqTopBarTitleAlignment
 @Composable
 @Suppress("UnusedParameter", "ComposeModifierMissing") // r522：UI 对称签名/演示组件，参数未用属 API 对称性，删参收益低于调用点改动面
 fun RecycleBinScreen(
-    deletedImages: List<ImageFile>,
+    // r807（性能审计 §五）：页面级入口签名吃不可变集合，调用点转换一次。
+    deletedImages: ImmutableList<ImageFile>,
     onRestore: (ImageFile) -> Unit,
     onPermanentDelete: (ImageFile) -> Unit,
     onPermanentDeleteBatch: (List<ImageFile>) -> Unit,

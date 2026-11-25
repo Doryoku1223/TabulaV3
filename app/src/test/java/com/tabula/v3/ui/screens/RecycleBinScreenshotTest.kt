@@ -12,6 +12,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import kotlinx.collections.immutable.persistentListOf
 
 /**
  * r599（P2-5 截图回归铺开）：**回收站页 golden**（浅色，空态→有项两种形态）。
@@ -46,7 +47,7 @@ class RecycleBinScreenshotTest {
         compose.setContent {
             MaterialTheme {
                 RecycleBinScreen(
-                    deletedImages = emptyList(),
+                    deletedImages = persistentListOf(),
                     onRestore = {},
                     onPermanentDelete = {},
                     onPermanentDeleteBatch = {},
@@ -63,7 +64,7 @@ class RecycleBinScreenshotTest {
         compose.setContent {
             MaterialTheme {
                 RecycleBinScreen(
-                    deletedImages = listOf(image(1, 1000L), image(2, 2000L)),
+                    deletedImages = persistentListOf(image(1, 1000L), image(2, 2000L)),
                     onRestore = {},
                     onPermanentDelete = {},
                     onPermanentDeleteBatch = {},

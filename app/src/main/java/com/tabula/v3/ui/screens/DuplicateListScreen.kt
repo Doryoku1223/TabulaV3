@@ -36,6 +36,10 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import kotlinx.collections.immutable.toImmutableMap
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.ImmutableMap
+import kotlinx.collections.immutable.ImmutableList
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -532,9 +536,9 @@ fun DuplicateListScreen(
     // r248（方案 A）：已处理记录页——单个「重新处理」+「全部重置」，跳过/保留的反悔通道。
     if (local.showHandled) {
         HandledRecordsDialog(
-            records = local.handledRecords,
-            groups = local.groups.orEmpty(),
-            byKey = byKey,
+            records = local.handledRecords.toImmutableList(),
+            groups = local.groups.orEmpty().toImmutableList(),
+            byKey = byKey.toImmutableMap(),
             colors = colors,
             accentColor = accentColor,
             onDismiss = { local.showHandled = false },
@@ -821,9 +825,10 @@ private fun CapsuleAction(label: String, tint: Color, bg: Color, onClick: () -> 
  */
 @Composable
 private fun HandledRecordsDialog(
-    records: List<DuplicateHandledStore.Entry>,
-    groups: List<SimilarGroup>,
-    byKey: Map<String, ImageFile>,
+    // r807：弹窗内三份集合都参与每行渲染，吃不可变类型后父层重组可跳过。
+    records: ImmutableList<DuplicateHandledStore.Entry>,
+    groups: ImmutableList<SimilarGroup>,
+    byKey: ImmutableMap<String, ImageFile>,
     colors: PairColors,
     accentColor: Color,
     onDismiss: () -> Unit,

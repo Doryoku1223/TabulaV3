@@ -23,6 +23,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import kotlinx.collections.immutable.ImmutableList
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -73,7 +74,8 @@ fun OcrIndexScreen(
     textColor: Color,
     secondaryTextColor: Color,
     accentColor: Color,
-    images: List<ImageFile>,
+    // r807：同上。
+    images: ImmutableList<ImageFile>,
     onNavigateBack: () -> Unit
 ) {
     val context = LocalContext.current
