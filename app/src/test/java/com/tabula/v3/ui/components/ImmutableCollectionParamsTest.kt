@@ -190,6 +190,19 @@ class ImmutableCollectionParamsTest {
     }
 
     @Test
+    fun `deck entry takes immutable pools`() {
+        // r817：牌堆入口三个图池 —— 每张牌翻动都会重组这一页，收益最大也最危险，改完要真机滑。
+        val deck = source("com/tabula/v3/ui/screens/DeckScreen.kt")
+        assertTrue("allImages 要用 ImmutableList", deck.contains("allImages: ImmutableList<ImageFile>"))
+        assertTrue("allImagesForCleanup 要用 ImmutableList", deck.contains("allImagesForCleanup: ImmutableList<ImageFile> = allImages"))
+        assertTrue("albumCleanupInfos 默认值要 persistentListOf()", deck.contains("albumCleanupInfos: ImmutableList<AlbumCleanupInfo> = persistentListOf()"))
+
+        val main = source("com/tabula/v3/MainActivity.kt")
+        assertTrue("visibleForSorting 在既有 remember 里转", main.contains("RecycleVisibility.hide(imagesForSorting, recycledKeys).toImmutableList()"))
+        assertTrue("allImagesForCleanup 复用 mediaForAlbums", main.contains("allImagesForCleanup = mediaForAlbums"))
+    }
+
+    @Test
     fun `call sites convert instead of threading the type upward`() {
         // 关键手法：调用点转换，**不要**把 ImageCard/RecycleBin 的参数一起改成 ImmutableList ——
         // 那会把改动扩散到它们的全部调用方（十几个宫格）。这里钉住调用点确实做了转换。

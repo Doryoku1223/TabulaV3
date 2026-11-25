@@ -33,6 +33,8 @@ import androidx.compose.foundation.lazy.grid.items
 import coil.request.ImageRequest
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableSet
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -199,17 +201,21 @@ private class DeckScreenParams(
 
 @Composable
 fun DeckScreen(
-    allImages: List<ImageFile>,
-    allImagesForCleanup: List<ImageFile> = allImages,
+    // r817（性能审计 §五）：牌堆入口的三个图池参数改不可变 —— 每张牌翻动都会重组这一页。
+    allImages: ImmutableList<ImageFile>,
     batchSize: Int,
     isLoading: Boolean,
-    topBarDisplayMode: TopBarDisplayMode = TopBarDisplayMode.INDEX,
     onRemove: (ImageFile) -> Unit,
+    onNavigateToTrash: () -> Unit,
+    onNavigateToSettings: () -> Unit,
+    // r817：按 `ComposeParameterOrder` 真修 —— 带默认值的一行原来排在 batchSize 等无默认值参数之前
+    // （既有违规，被 baseline 压着；本轮改集合类型后行号失位暴露）。调用点全命名参数，挪位置零影响。
+    allImagesForCleanup: ImmutableList<ImageFile> = allImages,
+    // r817：这两项也原本排在无默认值参数之前，同上真修一起挪到默认值区。
+    topBarDisplayMode: TopBarDisplayMode = TopBarDisplayMode.INDEX,
     // r454：回调带「刚翻过去那张」的 key —— 所有「下一张」路径都会触发，
     // MainActivity 收到后写入已浏览集合，这张照片重置前不再进整理池。
     onKeep: (String) -> Unit = {},
-    onNavigateToTrash: () -> Unit,
-    onNavigateToSettings: () -> Unit,
     onNavigateToAlbumDetail: (Album) -> Unit = {},
     onNavigateToAlbums: () -> Unit = {},
     // 卡片显示 / 手势 / 标签（打包成对象，理由见 DeckDisplayArgs）
@@ -239,7 +245,7 @@ fun DeckScreen(
     quickActionArgs: DeckQuickActionArgs = DeckQuickActionArgs(),
     // 图集清理模式
     albumCleanupEngine: AlbumCleanupEngine? = null,
-    albumCleanupInfos: List<AlbumCleanupInfo> = emptyList(),
+    albumCleanupInfos: ImmutableList<AlbumCleanupInfo> = persistentListOf(),
     onRefreshAlbumCleanupInfos: () -> Unit = {},
     /**
      * 重新从 MediaStore 读一遍相册列表。整理范围页每次打开都会调 —— 在系统里新建相册后不必重启 App。

@@ -1,13 +1,13 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r816 快照 · 2026-11-25 11:4x）
+## 🚨 换手第一屏（r817 快照 · 2026-11-25 12:1x）
 
 ### 0. 一句话现状
 
-- **HEAD**（r816，本轮 commit 见 `git log -1`），版本 **639 / 0.61.51-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
-- **出货包** = `两清-r815-清单页条目不可变-0.61.51.apk`（126,928,630 B / md5 `c1a0bee01a675f5dec6f9f87dd084ffc`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203`。
-- **GATE** = `testDebugUnitTest` **1479 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（32W，filtered by baseline 379）**。
-- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发 639**。627 作废；v609/v610 亦作废。
+- **HEAD**（r817，本轮 commit 见 `git log -1`），版本 **640 / 0.61.52-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **出货包** = `两清-r817-牌堆入口不可变-0.61.52.apk`（130,051,000 B / md5 `52f59f56d969b13b7ab45a567ce8b193`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203`。
+- **GATE** = `testDebugUnitTest` **1480 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（32W，filtered by baseline 376）**。
+- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发 640**。627 作废；v609/v610 亦作废。
 - ⚠️ **r796 起备用机会锁屏且有锁屏凭据**（`wm dismiss-keyguard` 无效、`locksettings set-disabled` 要口令）⇒ 真机目视随时可能整轮不可用。r796 的目视是用**模拟器** 720dp 补的，见 §0.60；**r798 已第二次锁机**，判据修正见 §0.62（`screencap` 0 字节不是锁屏的充分证据，要看 `mDreamingLockscreen` + `deviceLocked`）。
 - ⚠️ **v609 / v610 两个包作废**（v609 里牌堆卡片限宽的 modifier 顺序写反、等于没生效；v610 只差缓存熔断那一修）。
 - **用户报障状态**：①②③④ 从 r773/r774 起一直**未真机确认**；r776 重做 ③④ 根因 + ⑦联动对账；r777 还 dex 债；r778 三条新报障（删底部清理行/图标归一、再来一组空回调+全局兜底、联动改磁盘重扫）；**r779 按用户新实测定性了联动的真病根（数据层最终对、缺的是「立即」），改成单文件 Depth:0 当场合并** —— 见 §0.49。请装 604 复测。
@@ -385,6 +385,27 @@ adb logcat -c && adb logcat -s MotionPhotoPlayer     # 进查看器点按 LIVE
 **下一轮**：备用机若解不开 ⇒ 继续纯代码（`AlbumDialogs.existingAlbumNames` 那三个 `remember` 可做，但要挑没设备的
 安全面：先改 `AlbumViewScreen` / `DeckGalleryGrid` 两处，`DeckScreen` 那处留到有设备）；若在线 ⇒ 优先
 ① `logcat -s MotionPhotoPlayer` 抓 B13 时序 ② 720dp 四清单宫格目视补最后一块 ③ 主手机上线则跑 `tools/lq_u2.py`。
+
+### 0.78 r817（2026-11-25 12:1x）—— G-07 结案（不做）；集合不可变**第十四批**：牌堆入口三个图池（出货 640）
+
+**G-07 结案**：用户拍板「按你推荐的来」⇒ 选 A **不做**，理由（r805 实测 + 成本）已写进 `GLASS-EDGE-CHECKLIST.md`。
+**玻璃清单至此全部有结论**（G-01/02/03/05/06/08 已落地或判定不改；G-04/09 不做；G-07 不做）。
+
+**集合不可变**：`DeckScreen(allImages, allImagesForCleanup, albumCleanupInfos)` → 不可变。转换全部落在**既有**结构里：
+`visibleForSorting` 在它自己的 `remember` 块尾转；`allImagesForCleanup` **复用 r797 的 `mediaForAlbums`**（零新增）；
+`albumCleanupInfos` 图集级几十条直接转。
+
+**真修 `ComposeParameterOrder`（3 项）**：`DeckScreen` 的 `allImagesForCleanup` / `topBarDisplayMode` / `onKeep`
+原本夹在无默认值参数之间或之前 —— 全部挪到 `onNavigateToSettings` 之后（调用点全命名参数）。这一处签名参数多、
+**只挪位置不改逻辑**，是最容易出错的地方，所以另外做了真机验证：
+
+**真机验证（备用机上做，主力机不做任何手势）**：
+- 640 装机后牌堆正常渲染（卡片/日期/地点/张数/操作图标），`10 张待整理` 与操作前一致；
+- 卡片 ⇄ 图库 双向切换正常（`2 个图集` / `10 张待整理`），无崩溃。
+- ⚠️ **故意没做卡片滑动**：上/下滑在这个 App 里就是归档/隔离（会真的移动照片），在主力机上验证手势的代价太大。
+
+**证据**：lint「filtered by baseline」**379 → 376**（`--rerun-tasks`，0 Error）；`testDebugUnitTest` **1480 / 0 / 8** +
+detekt 0 + dex PASS(203，**`DeckScreenKt` 维持 159 未涨**）。护栏新增一条（5 断言）。
 
 ### 0.77 r816（2026-11-25 11:4x）—— G-08 chip 对拍完成（判定不改）+ 主手机升 639（无代码改动）
 

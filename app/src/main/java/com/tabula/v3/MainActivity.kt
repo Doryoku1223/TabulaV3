@@ -573,7 +573,8 @@ fun TabulaApp(
         com.liangqing.photos.recycle.RecycleVisibility.hide(allImages, recycledKeys)
     }
     val visibleForSorting = remember(imagesForSorting, recycledKeys) {
-        com.liangqing.photos.recycle.RecycleVisibility.hide(imagesForSorting, recycledKeys)
+        // r817：牌堆入口吃 ImmutableList —— 在既有 remember 里转，不新增局部量。
+        com.liangqing.photos.recycle.RecycleVisibility.hide(imagesForSorting, recycledKeys).toImmutableList()
     }
     // 图集页的查找池：照片 + 视频同列（r193 起）。之所以能混：宫格与图集内容都改用 uri 基的
     // image.key 认人，两张表 _ID 同号不再串号。张数由 BucketMedia.withVideoCounts 与条目同源。
@@ -1215,7 +1216,8 @@ fun TabulaApp(
             // 照片与视频合并在同一个整理池里（imagesForSorting：排除已归类到 Tabula 图集的照片 + 全部视频），
             // 具体整理哪一类由「整理范围 → 类型」决定，不再靠单独的「改整理视频」开关换池子。
             allImages = visibleForSorting,
-            allImagesForCleanup = visibleImages,
+            // r817：visibleImages 的 ImmutableList 版本早在 r797 就有了（mediaForAlbums），直接复用。
+            allImagesForCleanup = mediaForAlbums,
             batchSize = currentBatchSize,
             pendingCleanupCount = pendingCleanupCount,
             isLoading = isLoading,
@@ -1429,7 +1431,8 @@ fun TabulaApp(
             ),
             // 图集清理模式
             albumCleanupEngine = albumCleanupEngine,
-            albumCleanupInfos = albumCleanupInfos,
+            // r817：这一处传给 DeckScreen（吃 ImmutableList）；图集级几十条，直接转。
+            albumCleanupInfos = albumCleanupInfos.toImmutableList(),
             onRefreshAlbumCleanupInfos = { refreshAlbumCleanupInfos() },
             // 与"重启 App"等价的重载：loadAllData 由 resumeReloadTick 触发。
             // r167 改成挂起版，图库主页的刷新圈就等它：**先抢在 tick 之前置位**
