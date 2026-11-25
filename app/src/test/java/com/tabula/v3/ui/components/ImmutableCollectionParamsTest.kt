@@ -155,6 +155,16 @@ class ImmutableCollectionParamsTest {
     }
 
     @Test
+    fun `album picker dialog takes immutable collections`() {
+        // r813：归类/移动弹窗的封面池是图集级。
+        val view = source("com/tabula/v3/ui/screens/AlbumViewScreen.kt")
+        assertTrue("AlbumPickerDialog.albums 要用 ImmutableList", view.contains("albums: ImmutableList<Album>"))
+        assertTrue("AlbumPickerDialog.allImages 要用 ImmutableList", view.contains("allImages: ImmutableList<ImageFile>"))
+        val pages = source("com/liangqing/photos/ui/CollectionPages.kt")
+        assertTrue("封面池要 remember 后转", pages.contains("remember(albumCoverPool) { albumCoverPool.toImmutableList() }"))
+    }
+
+    @Test
     fun `call sites convert instead of threading the type upward`() {
         // 关键手法：调用点转换，**不要**把 ImageCard/RecycleBin 的参数一起改成 ImmutableList ——
         // 那会把改动扩散到它们的全部调用方（十几个宫格）。这里钉住调用点确实做了转换。

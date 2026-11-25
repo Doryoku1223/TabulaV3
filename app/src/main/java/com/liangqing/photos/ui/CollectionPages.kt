@@ -39,6 +39,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import kotlinx.collections.immutable.toImmutableList
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -809,9 +810,10 @@ fun PhoneOnlyCollectionScreen(
     // r191：下滑归类的选图集弹窗
     if (showClassifyPicker && pendingClassifyImage != null) {
         com.tabula.v3.ui.screens.AlbumPickerDialog(
-            albums = albums,
+            // r813：弹窗入口改吃不可变集合；封面池 remember 住，别每次重组复制。
+            albums = remember(albums) { albums.toImmutableList() },
             // r743：与手机图集同一份封面池（以前写死 emptyList()，弹窗里全是 emoji 没有缩略图）
-            allImages = albumCoverPool,
+            allImages = remember(albumCoverPool) { albumCoverPool.toImmutableList() },
             title = "归类到图集",
             onAlbumSelected = { targetAlbumId ->
                 pendingClassifyImage?.let { image ->

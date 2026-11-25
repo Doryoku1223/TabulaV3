@@ -1,13 +1,13 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r812 快照 · 2026-11-25 10:0x）
+## 🚨 换手第一屏（r813 快照 · 2026-11-25 10:3x）
 
 ### 0. 一句话现状
 
-- **HEAD**（r812，本轮 commit 见 `git log -1`），版本 **636 / 0.61.48-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
-- **出货包** = `两清-r812-图集内容页不可变-0.61.48.apk`（130,050,288 B / md5 `fb0fe136d80cf8f6ead0e1486d94bde0`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203`；⚠️ `AlbumViewScreenKt` 本轮 164→166。
-- **GATE** = `testDebugUnitTest` **1476 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（34W，filtered by baseline 384）**。
-- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发 636**。627 作废；v609/v610 亦作废。
+- **HEAD**（r813，本轮 commit 见 `git log -1`），版本 **637 / 0.61.49-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **出货包** = `两清-r813-图集选择弹窗不可变-0.61.49.apk`（126,928,630 B / md5 `49652fcc53bbc078fa25707742e15b0c`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203`。
+- **GATE** = `testDebugUnitTest` **1477 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（34W，filtered by baseline 384）**。
+- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发 637**。627 作废；v609/v610 亦作废。
 - ⚠️ **r796 起备用机会锁屏且有锁屏凭据**（`wm dismiss-keyguard` 无效、`locksettings set-disabled` 要口令）⇒ 真机目视随时可能整轮不可用。r796 的目视是用**模拟器** 720dp 补的，见 §0.60；**r798 已第二次锁机**，判据修正见 §0.62（`screencap` 0 字节不是锁屏的充分证据，要看 `mDreamingLockscreen` + `deviceLocked`）。
 - ⚠️ **v609 / v610 两个包作废**（v609 里牌堆卡片限宽的 modifier 顺序写反、等于没生效；v610 只差缓存熔断那一修）。
 - **用户报障状态**：①②③④ 从 r773/r774 起一直**未真机确认**；r776 重做 ③④ 根因 + ⑦联动对账；r777 还 dex 债；r778 三条新报障（删底部清理行/图标归一、再来一组空回调+全局兜底、联动改磁盘重扫）；**r779 按用户新实测定性了联动的真病根（数据层最终对、缺的是「立即」），改成单文件 Depth:0 当场合并** —— 见 §0.49。请装 604 复测。
@@ -385,6 +385,21 @@ adb logcat -c && adb logcat -s MotionPhotoPlayer     # 进查看器点按 LIVE
 **下一轮**：备用机若解不开 ⇒ 继续纯代码（`AlbumDialogs.existingAlbumNames` 那三个 `remember` 可做，但要挑没设备的
 安全面：先改 `AlbumViewScreen` / `DeckGalleryGrid` 两处，`DeckScreen` 那处留到有设备）；若在线 ⇒ 优先
 ① `logcat -s MotionPhotoPlayer` 抓 B13 时序 ② 720dp 四清单宫格目视补最后一块 ③ 主手机上线则跑 `tools/lq_u2.py`。
+
+### 0.74 r813（2026-11-25 10:3x）—— 集合不可变**第十一批**：图集选择弹窗（2 参数 / 3 调用点）（出货 637）
+
+`AlbumPickerDialog(albums, allImages)` → `ImmutableList`。三个调用点各有讲究：
+1. `AlbumViewScreen:583`：实参来自本页入口（r811 起已是 ImmutableList）⇒ **不用改**。
+2. `AlbumViewScreen:1759`：`p.albums.filter{…}.toImmutableList()`；`p.allImages` 是 **`AlbumContentParams` 里的 List**
+   （参数对象本身没改）⇒ 这里补 `.toImmutableList()`。
+3. `CollectionPages:811`：`albums` / `albumCoverPool` 都 `remember` 后转。
+
+**连带修了一个护栏**：`PhoneOnlyClassifyPickerTest` 原来断言 `pages.contains("allImages = albumCoverPool")`，
+这一改成 remember 包裹就挂了。**没删断言，改成断言新写法**（"喂的就是 albumCoverPool"），
+r743 那个「弹窗里没封面」的原始 bug 依然挡得住。
+
+**证据**：lint「filtered by baseline」**384 → 384**（这 2 处的 baseline 条目因行号位移不匹配，数字不变；
+0 Error）；`testDebugUnitTest` **1477 / 0 / 8** + detekt 0 + dex PASS(203，`AlbumViewScreenKt` 维持 166)。
 
 ### 0.73 r812（2026-11-25 10:0x）—— 集合不可变**第十批**：图集内容页 + 顶栏（6 处，页内私有）（出货 636）
 

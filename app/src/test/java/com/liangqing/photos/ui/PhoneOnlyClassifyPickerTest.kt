@@ -35,7 +35,9 @@ class PhoneOnlyClassifyPickerTest {
         val pages = source("com/liangqing/photos/ui/CollectionPages.kt")
         assertTrue(
             "手机独有必须把 albumCoverPool 交给 AlbumPickerDialog（否则弹窗没有封面）",
-            pages.contains("allImages = albumCoverPool")
+            // r813：封面池现在要在调用点转成 ImmutableList（弹窗入口吃不可变集合），
+            // 判据跟着改成"喂的就是 albumCoverPool"，避免钉死写法后又挡不住真回退。
+            pages.contains("allImages = remember(albumCoverPool) { albumCoverPool.toImmutableList() }")
         )
         assertFalse(
             "不许再把空图池写死进弹窗 —— 那就是 r743 的原始 bug",

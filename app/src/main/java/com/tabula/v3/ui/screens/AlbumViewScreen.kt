@@ -1757,8 +1757,9 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
         // 图集选择弹窗
         if (local.showAlbumPicker) {
             AlbumPickerDialog(
-                albums = p.albums.filter { it.id != p.album.id },  // 排除当前图集
-                allImages = p.allImages,
+                albums = p.albums.filter { it.id != p.album.id }.toImmutableList(),  // 排除当前图集
+                // r813：AlbumContentParams 里存的是 List（参数对象本身没改），这里转一次。
+                allImages = p.allImages.toImmutableList(),
                 title = if (local.isCopyMode) "复制到图集" else "移动到图集",
                 onAlbumSelected = { targetAlbumId ->
                     // 根据模式执行复制或移动操作
@@ -2050,8 +2051,9 @@ private class AlbumLayoutCoordinatesHolder(var value: LayoutCoordinates? = null)
  */
 @Composable
 internal fun AlbumPickerDialog(
-    albums: List<Album>,
-    allImages: List<ImageFile>,
+    // r813（性能审计 §五）：图集选择弹窗的封面池是图集级（几百张），改不可变后父层可跳过。
+    albums: ImmutableList<Album>,
+    allImages: ImmutableList<ImageFile>,
     title: String = "移动到图集",
     onAlbumSelected: (String) -> Unit,
     onDismiss: () -> Unit,
