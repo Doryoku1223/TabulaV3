@@ -284,7 +284,7 @@ fun NasOnlyCollectionScreen(
                     isLive = nasLive.live(url, path, name),
                     isScreenRecording = nasLive.screenRecording(path, name)
                 )
-            }
+            }.toImmutableList()
         },
         emptyText = when {
             backlog != null -> "NAS 上没有多余项。"
@@ -585,7 +585,7 @@ fun PhoneOnlyCollectionScreen(
                         item.toRecycleImageFile()?.let { HdrProbe(id = it.id, uri = it.uri.toString()) }
                     } else null
                 )
-            }
+            }.toImmutableList()
         },
         emptyText = when {
             blockNotice != null -> blockNotice
@@ -930,7 +930,7 @@ fun SizeMismatchCollectionScreen(
                     isScreenRecording = feature?.isScreenRecording
                         ?: nasLive.screenRecording(path, item.displayName)
                 )
-            }
+            }.toImmutableList()
         },
         emptyText = when {
             blockNotice != null -> blockNotice

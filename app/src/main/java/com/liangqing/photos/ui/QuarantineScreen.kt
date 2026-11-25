@@ -32,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import kotlinx.collections.immutable.toImmutableList
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -202,7 +203,7 @@ fun QuarantineScreen(
                     folderLabel = folderOf(item),
                     mimeType = mimeFromName(item.displayName)
                 )
-            }
+            }.toImmutableList()
         },
         emptyText = when {
             vm.state is QuarantineUiState.Loading -> "读取中…"

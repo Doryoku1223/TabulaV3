@@ -15,6 +15,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import kotlinx.collections.immutable.toImmutableList
 
 /**
  * r599（P2-5 截图回归铺开）：**四清单页（NAS 独有样式）golden**。
@@ -68,7 +69,7 @@ class CollectionScreenScreenshotTest {
                     CollectionScreen(
                         title = "NAS 独有",
                         subtitle = "共 2 项 · 12.6 MB",
-                        entries = entries,
+                        entries = entries.toImmutableList(),
                         emptyText = "没有需要整理的照片",
                         onBack = {},
                         onOpen = { _, _, _ -> },

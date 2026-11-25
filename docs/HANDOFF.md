@@ -1,13 +1,13 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r814 快照 · 2026-11-25 11:0x）
+## 🚨 换手第一屏（r815 快照 · 2026-11-25 11:3x）
 
 ### 0. 一句话现状
 
-- **HEAD**（r814，本轮 commit 见 `git log -1`），版本 **638 / 0.61.50-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
-- **出货包** = `两清-r814-标签管理与筛选Dock不可变-0.61.50.apk`（130,050,544 B / md5 `82603b84d48266e3bc2b27e230536c6b`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203`；⚠️ `CollectionScreenKt` 187→188。
-- **GATE** = `testDebugUnitTest` **1478 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（32W，filtered by baseline 380）**。
-- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发 638**。627 作废；v609/v610 亦作废。
+- **HEAD**（r815，本轮 commit 见 `git log -1`），版本 **639 / 0.61.51-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **出货包** = `两清-r815-清单页条目不可变-0.61.51.apk`（126,928,630 B / md5 `c1a0bee01a675f5dec6f9f87dd084ffc`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203`。
+- **GATE** = `testDebugUnitTest` **1479 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（32W，filtered by baseline 379）**。
+- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发 639**。627 作废；v609/v610 亦作废。
 - ⚠️ **r796 起备用机会锁屏且有锁屏凭据**（`wm dismiss-keyguard` 无效、`locksettings set-disabled` 要口令）⇒ 真机目视随时可能整轮不可用。r796 的目视是用**模拟器** 720dp 补的，见 §0.60；**r798 已第二次锁机**，判据修正见 §0.62（`screencap` 0 字节不是锁屏的充分证据，要看 `mDreamingLockscreen` + `deviceLocked`）。
 - ⚠️ **v609 / v610 两个包作废**（v609 里牌堆卡片限宽的 modifier 顺序写反、等于没生效；v610 只差缓存熔断那一修）。
 - **用户报障状态**：①②③④ 从 r773/r774 起一直**未真机确认**；r776 重做 ③④ 根因 + ⑦联动对账；r777 还 dex 债；r778 三条新报障（删底部清理行/图标归一、再来一组空回调+全局兜底、联动改磁盘重扫）；**r779 按用户新实测定性了联动的真病根（数据层最终对、缺的是「立即」），改成单文件 Depth:0 当场合并** —— 见 §0.49。请装 604 复测。
@@ -385,6 +385,21 @@ adb logcat -c && adb logcat -s MotionPhotoPlayer     # 进查看器点按 LIVE
 **下一轮**：备用机若解不开 ⇒ 继续纯代码（`AlbumDialogs.existingAlbumNames` 那三个 `remember` 可做，但要挑没设备的
 安全面：先改 `AlbumViewScreen` / `DeckGalleryGrid` 两处，`DeckScreen` 那处留到有设备）；若在线 ⇒ 优先
 ① `logcat -s MotionPhotoPlayer` 抓 B13 时序 ② 720dp 四清单宫格目视补最后一块 ③ 主手机上线则跑 `tools/lq_u2.py`。
+
+### 0.76 r815（2026-11-25 11:3x）—— 集合不可变**第十三批**：清单页 `entries`（4 个调用点，按新做法）（出货 639）
+
+`CollectionScreen(entries)` → `ImmutableList<CollectionEntry>`。**这次没有在调用点包 `remember`**，而是把
+`.toImmutableList()` 放进**已经存在的** `remember(...) { items.map { … } }` 块尾 —— 不新增局部量。
+共有 **4 个**调用点（`CollectionPages` 三处 NAS 独有/手机独有/大小不同 + `QuarantineScreen` 隔离区）。
+
+**连带修 `CollectionScreenScreenshotTest`**：`entries = entries.toImmutableList()`（golden 内容不变）。
+
+**⚠️ dex 观察与一个我**撤回**的因果**：本轮 `AlbumViewScreenKt` **166 → 169**，但本轮**没有改那个文件**。
+所以 r812/r814 我写的"remember 局部量让 dex 涨"**未必成立** —— 也可能是内联/寄存器分配的连带变化。
+**改口**：dex 涨落只能当**结果**记，不能当"因为我加了 remember"的**证明**；要定性必须做 A/B（同一改动开关对比）。
+
+**证据**：lint「filtered by baseline」**380 → 379**（`--rerun-tasks`，0 Error，告警 32）；
+`testDebugUnitTest` **1479 / 0 / 8** + detekt 0 + dex PASS(203/188)。护栏新增一条。
 
 ### 0.75 r814（2026-11-25 11:0x）—— 集合不可变**第十二批**：标签管理页 + 收藏页筛选 Dock（出货 638）
 

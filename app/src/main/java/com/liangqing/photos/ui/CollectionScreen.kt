@@ -399,7 +399,9 @@ fun CollectionScreen(
     title: String,
     /** 一行说明：这份清单是怎么来的、能不能动。 */
     subtitle: String,
-    entries: List<CollectionEntry>,
+    // r815（性能审计 §五）：清单条目可能上千，入口吃不可变；三个调用点都在既有的
+    // `remember(...) { items.map { … } }` 块内转（不新增 remember、不加局部量）。
+    entries: ImmutableList<CollectionEntry>,
     emptyText: String,
     onBack: () -> Unit,
     /**

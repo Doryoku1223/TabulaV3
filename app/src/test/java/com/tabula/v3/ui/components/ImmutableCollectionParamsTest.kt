@@ -178,6 +178,18 @@ class ImmutableCollectionParamsTest {
     }
 
     @Test
+    fun `collection screen entries take immutable list`() {
+        // r815：清单条目可能上千；四个调用点都在既有 remember 块内转，不新增 remember。
+        val col = source("com/liangqing/photos/ui/CollectionScreen.kt")
+        assertTrue("entries 要用 ImmutableList", col.contains("entries: ImmutableList<CollectionEntry>"))
+        val pages = source("com/liangqing/photos/ui/CollectionPages.kt")
+        val converted = Regex("\\.toImmutableList\\(\\)").findAll(pages).count()
+        assertTrue("三个清单页都要在 remember 块内转（实际 $converted 处）", converted >= 3)
+        val q = source("com/liangqing/photos/ui/QuarantineScreen.kt")
+        assertTrue("隔离区页也要转", q.contains(".toImmutableList()"))
+    }
+
+    @Test
     fun `call sites convert instead of threading the type upward`() {
         // 关键手法：调用点转换，**不要**把 ImageCard/RecycleBin 的参数一起改成 ImmutableList ——
         // 那会把改动扩散到它们的全部调用方（十几个宫格）。这里钉住调用点确实做了转换。
