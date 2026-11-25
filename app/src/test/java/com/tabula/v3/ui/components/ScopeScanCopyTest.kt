@@ -37,8 +37,13 @@ class ScopeScanCopyTest {
         )
         // r828（用户第二次报障）：上一轮 height 加到了「扫描 NAS」那行，概况行没加 ⇒ 按钮吃满剩余高度。
         // 两处 Row 同形，替换极易命中错的那个 —— 所以钉「恰好两处都写了 height」。
-        val heightCount = Regex("height\\(SCAN_ROW_HEIGHT\\)").findAll(page).count()
-        assertTrue("扫描概况行与扫描 NAS 行都要写死行高（实际 $heightCount 处）", heightCount == 2)
+        // r830：两级副作用都实物踩过 —— 行上钉死 height 会裁字；行上只给 heightIn 下限时，
+        // 里面的 fillMaxHeight 没有上限可依，会吃到整页高度（按钮竖贯全屏）。所以：
+        // 行**不限制高度**，两颗按钮各自固定高。
+        val btnHeight = Regex("\\.height\\(SCAN_ROW_HEIGHT\\)").findAll(page).count()
+        assertTrue("两颗扫描按钮都要固定高（实际 $btnHeight 处）", btnHeight == 2)
+        assertTrue("行上不许再限制高度", !Regex("heightIn\\(min = SCAN_ROW_HEIGHT\\)\\s*,\\s*\\n\\s*verticalAlignment").containsMatchIn(page))
+        assertTrue("这两颗按钮不许用 fillMaxHeight（会被撑满整页）", !page.contains(".fillMaxHeight()"))
 
         assertTrue(
             "计数要带千分位",

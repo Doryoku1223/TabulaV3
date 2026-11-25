@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -317,12 +318,9 @@ private fun CleanupScopeSection(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 14.dp)
-                    // r827（用户报障「重新扫描按钮被撑得非常高」）：上一版用 Height(IntrinsicSize.Min) +
-                    // 子项 weight(1f) —— **这是个陷阱**：weight 让宽度在测量固有高时不可知，Text 的
-                    // 最小固有高会按「每行一个字」估算（两行文案 ⇒ 十几行的高度），按钮 fillMaxHeight 跟着被撑爆。
-                    // 改成**固定行高**：两行 16sp 行距 + 上下各 1dp = 34dp，按钮 fillMaxHeight 正好 34dp。
-                    .height(SCAN_ROW_HEIGHT),
+                    // r830：行本身**不再限制高度**。教训链：死 height 会裁字；heightIn(下限) 又没有上限，
+                    // 里面的 fillMaxHeight 会吃到整页高度（实物：按钮竖贯全屏）。行高交给内容，按钮自己固定高。
+                    .padding(top = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -333,13 +331,15 @@ private fun CleanupScopeSection(
                         text = if (nasScanning) "正在扫描 NAS…"
                         else "扫描 NAS 与手机的对账差异",
                         color = secondaryTextColor,
-                        fontSize = LqFont.Caption
+                        fontSize = LqFont.Caption,
+                        lineHeight = SCAN_LINE_HEIGHT
                     )
                     if (!nasScanning) {
                         Text(
                             text = "（只读，不动任何文件）",
                             color = secondaryTextColor,
-                            fontSize = LqFont.Caption
+                            fontSize = LqFont.Caption,
+                            lineHeight = SCAN_LINE_HEIGHT
                         )
                     }
                 }
@@ -355,7 +355,9 @@ private fun CleanupScopeSection(
                             HapticFeedback.lightTap(context)
                             onScanNas?.invoke()
                         }
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                        // r830：与「重新扫描」同款 —— 固定高。
+                        .height(SCAN_ROW_HEIGHT)
+                        .padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
@@ -385,11 +387,8 @@ private fun CleanupScopeSection(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 14.dp)
-                    // r828（用户第二次报障）：上一轮我把 height 加到了**上面的「扫描 NAS」行**（两处 Row 同形，
-                    // 替换命中了第一个），这一行没加 ⇒ 按钮的 fillMaxHeight 在 Column 里吃满剩余高度 = 非常高。
-                    // 现在两行都写死 SCAN_ROW_HEIGHT。
-                    .height(SCAN_ROW_HEIGHT),
+                    // r830：同上，不再限制行高。
+                    .padding(top = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -417,8 +416,8 @@ private fun CleanupScopeSection(
                             HapticFeedback.lightTap(context)
                             onScan()
                         }
-                        // r827：与左侧两行文案等高（行高已固定为 SCAN_ROW_HEIGHT）。
-                        .fillMaxHeight()
+                        // r830：固定高（SCAN_ROW_HEIGHT = 40dp）—— 与左侧两行文字视觉等高，且绝不会被撑爆。
+                        .height(SCAN_ROW_HEIGHT)
                         .padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -434,9 +433,10 @@ private fun CleanupScopeSection(
     }
 }
 
-/** r827：扫描概况行高 = 两行 16sp + 上下各 1dp。写死是有意的 —— 见下方 Row 的注释。 */
-private val SCAN_LINE_HEIGHT = 16.sp
-private val SCAN_ROW_HEIGHT = 34.dp
+/** r829/r830：扫描概况/扫描 NAS 两行文字的行距（用户：太挤了）+ **按钮**固定高。
+ *  行本身不限制高度（限制过两次都出问题：死 height 裁字、heightIn 让 fillMaxHeight 吃满整页）。 */
+private val SCAN_LINE_HEIGHT = 18.sp
+private val SCAN_ROW_HEIGHT = 40.dp
 
 /** 折叠条里「时间」组的预设：三个 Tab 同一批，RANGE 走下钻/月历，不在这排里。 */
 private val TIME_PRESETS = TimePreset.entries.filter { it != TimePreset.RANGE }
