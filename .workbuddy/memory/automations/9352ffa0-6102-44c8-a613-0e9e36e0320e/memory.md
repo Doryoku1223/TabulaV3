@@ -17,3 +17,19 @@
   `两清-r852-设置页两块拆成独立文件-0.61.80.apk`（md5 `40092f7c5cff061a9d3a806268635860`）；commit `82cf3759`。
 - 下一轮起点：可继续 P1-02 搬 `TagOrganizeScreen`（依赖已 internal），之后 §3.5 只剩
   P0-01 撤销刷新设备验证（需 mock NAS）/ P0-03 横版比例（需真实 NAS）/ P1-04 相似算法（高风险，先要样本集）。
+
+## 2026-11-26 01:46 → r854
+- **并行会话判定**：树干净、`git status` 空、`git diff --stat` 空；`git log -1` 是 00:45 的「补自动化执行记录」提交。
+  上轮记录点名「下一轮起点 = 搬 TagOrganizeScreen」⇒ 判为本任务串行链，继续。（时间近 ≠ 撞车，看上一轮是否点名起点。）
+- 任务来源：AUDIT §3.5 第 2 项 P1-02。**做了两块**：`TagOrganizeScreen` → `TagOrganizeScreen.kt`、
+  `ReminderSettingsScreen`(+3 私有辅助件) → `ReminderSettingsScreen.kt`。`SettingsScreen.kt` 1862→1514。
+- 本轮无新坑（依赖表这次干净，零新增 import）；两页按同一工序登记 `LqResponsiveTest` 补白类。
+- **纠错一条**：r852 写的「二级页 SectionHeader 与设置主页一致」不准（主页走 contentHorizontal 24dp，
+  720dp 实测 103px vs 二级页 97px，差 4dp）。保持 20dp 为最小风险取舍，差异已写进 HANDOFF/AUDIT。
+- 验证：模拟器 tdashcam_phone `wm density 240`（720dp），浅/深各一遍，两页 SectionHeader 左缘 97px、无裁切；
+  深色靠 `cmd uimode night yes`（App 主题是「跟随系统」，`lq_env.py theme DARK` 对模拟器没生效）。
+- 门禁 1517/0/8 + detekt 0 + lint 0E(30W) + dex 19/最高 207 PASS；出货 **669 / 0.61.81**，
+  `两清-r854-设置页标签收纳与提醒设置拆成独立文件-0.61.81.apk`（md5 `05d203b20c3a1354332838dcf72f75d9`）；commit `3f410912`。
+- 下一轮起点：P1-02 设置页已拆完（只剩主页本体 + 私有 SettingsSearchField，不必再拆）。
+  剩 P0-01 撤销刷新设备验证（需 mock NAS，**模拟器可做**，比真机锁屏更可行）→ P0-03 横版比例（真实 NAS）→
+  P1-04 相似算法（高风险）。`CardStack.kt` 要走 P1-01 抽只读子树，不要按行号切。
