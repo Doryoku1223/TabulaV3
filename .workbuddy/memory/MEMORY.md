@@ -76,4 +76,6 @@
 - 死符号普查用词边界正则（`smoothstep`/`smoothstepFast` 虚增）；`AboutScreen` 的 `isNewerVersion`/`fetchLatestRelease` 是更新链路，不许清。
 - **纯搬移/纯重构的验收**：改前改后各截一张**同状态** `screencap`，`PIL ImageChops.difference(a,b).getbbox()` 返 `None` ⇒ 逐像素零差异（连状态栏时钟一起对上才算同状态）。比目视快且可复现；r857 用它证明抽卡片绘制零观感变化。
 - 真机导航先 dump 取实时坐标；搬走的文件 WebDAV MOVE 搬回并核对两处目录；测试加的忽略/回收记录清掉。
+- 拆文件时 detekt 有**两条**文件名规则别混：`Filename`=与其中一个顶层声明同名；`MatchingDeclarationName`=与**唯一的类/对象**同名（同名函数不算）。文件里只剩一个类就按类名起。
+- 源码锚点若用 `lastIndexOf("weight(1f)")` 这类**字面量找位置**，注释里也别复述该字面量 —— r858 我在新组件文档注释里写了 `weight(1f)`，锚点抓到注释、判定失效、测试红。
 - 量像素宽度：PIL 扫一行找最长连续色段，`px / (density/160) = dp`；浅色找 ≥240 亮段，深色找 35–55 灰段（黑底卡片）。

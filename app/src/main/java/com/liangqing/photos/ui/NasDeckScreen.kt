@@ -362,42 +362,19 @@ fun NasDeckScreen(
         if (!batchDone) topBar()
 
         if (items.isEmpty() || batchDone) {
-            if (batchDone || batchReviewed > 0) {
-                // r663：本批收尾 → 与手机牌堆同一个完成页（有下一批点「继续」，没有则回整理范围）。
-                Box(Modifier.fillMaxWidth().weight(1f)) {
-                    com.tabula.v3.ui.components.BatchCompletionScreen(
-                        // r721（用户拍板口径）：「保留数 + 删除数 = 组总数」——totalReviewed
-                        // 从整批数改为**保留数**（整批 − 上滑处置），与「Y 张删除」相加正好
-                        // 是本批的照片视频总数（手机牌堆语义对齐）。
-                        totalReviewed = (batchTotal - batchReviewed).coerceAtLeast(0),
-                        totalMarked = batchReviewed,
-                        onContinue = {
-                            onBatchCompletionChange(false)
-                            if (hasMoreBatches) {
-                                onContinueBatch()
-                            } else {
-                                onRestartBatch()
-                            }
-                        },
-                        onViewMarked = onOpenQuarantine,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-            } else {
-                Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("当前整理范围/类型下没有要整理的 NAS 条目。", color = secondary, fontSize = LqFont.Body)
-                        scopeHint?.let {
-                            Text(
-                                it,
-                                color = secondary,
-                                fontSize = LqFont.Caption,
-                                modifier = Modifier.padding(top = 8.dp, start = 24.dp, end = 24.dp)
-                            )
-                        }
-                    }
-                }
-            }
+            NasDeckEmptyOrCompleteArea(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                batchDone = batchDone,
+                batchReviewed = batchReviewed,
+                batchTotal = batchTotal,
+                hasMoreBatches = hasMoreBatches,
+                scopeHint = scopeHint,
+                secondary = secondary,
+                onBatchCompletionChange = onBatchCompletionChange,
+                onContinueBatch = onContinueBatch,
+                onRestartBatch = onRestartBatch,
+                onOpenQuarantine = onOpenQuarantine
+            )
         } else {
             // 卡片区：与本机牌堆同一个 SwipeableCardStack（手势/动画/几何/查看器全部共用）。
             // r722（用户实锤「NAS 卡比手机牌堆小一圈」）：这层 horizontal 20dp 是 NAS 屏
@@ -842,6 +819,65 @@ private fun NasDeckBottomArea(
                 )
                 if (busy) {
                     Text("正在处理…", color = secondary, fontSize = LqFont.Caption)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * r858（P1-01 dex）：NAS 牌堆的**空态与完成页** —— 从 [NasDeckScreen] 的寄存器帧里挪出来
+ * （r777 `NasDeckBottomArea` 同一手法）。参数全是只读值 + 回调，行为与抽之前逐字一致。
+ *
+ * 注意：列权重由调用方作为 `modifier` 传进来 —— 本函数不是 ColumnScope 扩展，
+ * 别在这里写 `Modifier.weight()`（会编译不过）。
+ */
+@Composable
+private fun NasDeckEmptyOrCompleteArea(
+    batchDone: Boolean,
+    batchReviewed: Int,
+    batchTotal: Int,
+    hasMoreBatches: Boolean,
+    scopeHint: String?,
+    secondary: androidx.compose.ui.graphics.Color,
+    onBatchCompletionChange: (Boolean) -> Unit,
+    onContinueBatch: () -> Unit,
+    onRestartBatch: () -> Unit,
+    onOpenQuarantine: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    if (batchDone || batchReviewed > 0) {
+        // r663：本批收尾 → 与手机牌堆同一个完成页（有下一批点「继续」，没有则回整理范围）。
+        Box(modifier) {
+            com.tabula.v3.ui.components.BatchCompletionScreen(
+                // r721（用户拍板口径）：「保留数 + 删除数 = 组总数」——totalReviewed
+                // 从整批数改为**保留数**（整批 − 上滑处置），与「Y 张删除」相加正好
+                // 是本批的照片视频总数（手机牌堆语义对齐）。
+                totalReviewed = (batchTotal - batchReviewed).coerceAtLeast(0),
+                totalMarked = batchReviewed,
+                onContinue = {
+                    onBatchCompletionChange(false)
+                    if (hasMoreBatches) {
+                        onContinueBatch()
+                    } else {
+                        onRestartBatch()
+                    }
+                },
+                onViewMarked = onOpenQuarantine,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+    } else {
+        Box(modifier, contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("当前整理范围/类型下没有要整理的 NAS 条目。", color = secondary, fontSize = LqFont.Body)
+                scopeHint?.let {
+                    Text(
+                        it,
+                        color = secondary,
+                        fontSize = LqFont.Caption,
+                        modifier = Modifier.padding(top = 8.dp, start = 24.dp, end = 24.dp)
+                    )
                 }
             }
         }

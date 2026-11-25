@@ -881,6 +881,53 @@ dex 19 个 / 最高 **207** `NasDeckScreenKt` PASS（与 r855 同数）。
 可开工：`NasDeckScreen` 压数（207，余量 48，**同文件私有子树**才能不碰 `NasDeckViewerHostingTest` 的锚点）、
 `CollectionScreen` 压数（188）、`CardStack.kt` 继续拆（下一个自然边界是抽屉动画 `DrawModeCardStack`，170）。
 
+### r858（2026-11-26 06:5x）—— P1-02 第七块：抽屉动画独立成 `DrawModeParams.kt` + P1-01 `NasDeckScreen` 207→204（出货 673）
+
+**这轮两件**
+
+**① P1-02 第七块：`CardStack.kt` 的抽屉（摸牌）动画独立成文件**
+
+- 搬出（纯搬移、零逻辑改动）：`DrawModeParams`（28 个参数的收容器，r608 引入）+ `DrawModeCardStack`
+  （发牌/收牌/上滑删除/下滑归类的全部动画与手势）→ 新文件 `ui/components/DrawModeParams.kt`（1821 行）。
+- `CardStack.kt` **3454 → 1710 行**，只剩**洗牌手势引擎**（`SwipeableCardStack` / `SwipeableCardStackContent`）。
+- 可见性：`DrawModeParams` / `DrawModeCardStack` private → **internal**（分派处在 `CardStack.kt`）；
+  两个跨文件共用的小件也放宽 internal：`debugCardStackLog`（两边都打日志）、`SwipeDirection`（两边都判方向）。
+- 新文件补 `@Suppress("ModifierMissing","ComposeModifierMissing")`（组件本来没有 modifier 形参，项目既有约定）。
+- 删掉搬移后失效的 7 个 import；`getValue`/`setValue` 必须留（`by remember` 委托，静态扫描会误报它们没用）。
+- ⚠️ **文件名踩点（本轮门禁第一红）**：detekt `MatchingDeclarationName` 只数**类/对象**级顶层声明 ——
+  文件里唯一那个类叫 `DrawModeParams`，所以文件**不能**叫 `DrawModeCardStack.kt`（同名函数不被计入）。
+  这与 r857 的 `Filename` 规则是两条不同的规则：那条要求"与其中一个顶层声明同名"，这条要求"与唯一的类同名"。
+- detekt baseline 里 `ComposableParamOrder:CardStack.kt$DrawModeCardStack` 随搬移自然失效；新文件**没有翻出同类报错**
+  （`DrawModeCardStack(p)` 只有一个必填参数，本来就合规）。baseline 未动、未重建。
+
+**② P1-01：`NasDeckScreen` 压数（207 → 204）**
+
+- 抽同文件私有 `NasDeckEmptyOrCompleteArea`（空态 + 完成页，36 行）：11 个只读参数 + 回调，
+  列权重由调用方作 `modifier` 传入（函数本身不是 `ColumnScope` 扩展）。
+- 只降 3 ⇒ 结论已写进 AUDIT P1-01：寄存器大头是**顶部 20 多个状态**与**查看器 overlay 的构造**，不是空态那 40 行。
+  再要明显下降只能动 overlay，而它写 6 个状态，包回调后参数比省下的寄存器还多 ⇒ **别再重复抽空态这段**。
+- `NasDeckViewerHostingTest` 锚点：本轮第二红是**我自己写的注释**里出现了 `weight(1f)` 字样
+  （`lastIndexOf("weight(1f)")` 抓到注释、落在 overlay 之后）。注释改成"列权重"后恢复。
+  **教训：这类"按字符串找位置"的锚点，注释里也不要复述被锚定的字面量。**
+
+**验到哪一步 / 没验什么**
+
+- 抽屉样式（本轮真正搬的东西）在模拟器 411dp / 浅色实测：三张错开卡正常；**右滑发牌 6→5**、**左滑收牌 5→6**；
+  logcat 无 FATAL。
+- 逐像素：r857 与 r858 的摸牌页**中心卡与左侧卡完全一致**；右侧第三张预览卡（94px 窄条）两次安装不同 ——
+  **把 r857 回装一次也复现同样的差异**，证明是数据/会话态（推荐序）差异，不是本轮代码引起。
+- **没验**：真机（备用机锁屏）；NAS 牌堆的空态/完成页（`NasDeckEmptyOrCompleteArea` 只在 NAS 会话里出现，
+  本轮只过编译 + 单测，未起 mock NAS）；抽屉的边界手势（已是最后一张时右滑、双击/长按旁支）。
+
+**dex**：19 个 / ≥150 的 35 个 / 最高 **204** `NasDeckScreenKt`（r857 是 207）。
+
+**门禁**：`testDebugUnitTest` **1520 / 0 / 8** + detekt **0** + lint **0 Error（32W）**。
+**出货** = `两清-r858-抽屉动画独立成文件-0.61.85.apk`（133,679,308 B / md5 `4c2c71da096b30707a1b20ed6fb706db`）。**只发 673。**
+
+**下一轮起点**：AUDIT §3.5 仍只剩 **P0-03**（NAS 牌堆横版比例，要真实 NAS + 用户在场）与 **P1-04**（相似算法，高风险）。
+可开工：`SwipeableCardStackContent`（1430 行，CardStack.kt 现在唯一的巨块）按"手柄/几何/动画"再分；
+或 `CollectionScreen` 压数（188，同 r858 手法但预期同样只降个位数）。
+
 ## 🗂 历史与明细
 
 - **`docs/AUDIT-2026-11-25.md`**：**全面审查 + 接手清单**（P0 未验 bug / P1 结构性能 / P2 交互无障碍 / P3 功能增强 / 外部开源借鉴表 / 已拍板不做）。**要开新活先看它。**
