@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
@@ -134,6 +136,7 @@ enum class CleanupMode {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
+
 private fun CleanupScopeSection(
     scope: CleanupScope,
     onScopeChange: (CleanupScope) -> Unit,
@@ -315,7 +318,10 @@ private fun CleanupScopeSection(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 14.dp),
+                    .padding(top = 14.dp)
+                    // r826：高 = 子项固有高的最大者（两行文案），右侧按钮 fillMaxHeight 去对齐它 —— 
+                    // 不写死 dp，字号/文案变化时两边始终等高。
+                    .height(IntrinsicSize.Min),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -384,12 +390,16 @@ private fun CleanupScopeSection(
             ) {
                 Text(
                     text = scanState.note ?: if (scanState.hasData) {
-                        "已扫 ${scanState.scannedItems} 项，命中 ${scanState.hits} 项"
+                        // r826（用户：「命中」看不懂）：「命中」是扫描器内部词，界面直译成人话 + 显式两行。
+                        // 两行是**写死的结构**（不是靠自动换行）：数字再大也不会挤成一行或抖成三行。
+                        "已扫 ${scanState.scannedItems.grouped()} 项" +
+                            "\n其中实况 / 录屏 ${scanState.hits.grouped()} 项"
                     } else {
                         "「实况」「屏幕录制」由 App 后台自动全库扫描；没出结论也能先选，扫完自动回填"
                     },
                     color = secondaryTextColor,
                     fontSize = LqFont.Caption,
+                    lineHeight = 17.sp,
                     modifier = Modifier.weight(1f)
                 )
                 // 扫描按钮与筛选 chip 同一外观（圆角描边），不再是一行裸文字
@@ -401,7 +411,9 @@ private fun CleanupScopeSection(
                             HapticFeedback.lightTap(context)
                             onScan()
                         }
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                        // r826：与左侧两行文案**等高**（用户要求视觉对齐）。
+                        .fillMaxHeight()
+                        .padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
@@ -1737,4 +1749,8 @@ private fun NasKindListItem(
 /**
  * NAS 远端封面缩略图：图片取缩略图、视频取首帧，复用既有 WebDAV 管线（限流+缓存）。
  * 失败静默——封面是装饰，不报错。
- */
+ */
+
+/** r826：计数带千分位（21,351 这种），读一眼就知道量级。 */
+private fun Int.grouped(): String =
+    java.text.NumberFormat.getIntegerInstance(java.util.Locale.CHINA).format(this)
