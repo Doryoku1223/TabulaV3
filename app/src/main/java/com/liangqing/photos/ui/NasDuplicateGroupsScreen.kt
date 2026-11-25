@@ -41,6 +41,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import kotlinx.collections.immutable.toImmutableSet
+import kotlinx.collections.immutable.toImmutableMap
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.ImmutableSet
+import kotlinx.collections.immutable.ImmutableMap
+import kotlinx.collections.immutable.ImmutableList
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -114,7 +120,8 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
     val groups = vm.nasDuplicateGroups
     val verify = vm.dupVerify
     val verdicts = vm.dupGroupVerdicts
-    val imageSizes = vm.dupImageSizes
+    // r818：整库级尺寸表（可能上千条）—— remember 一次，别在每个组卡片的调用点复制。
+    val imageSizes = remember(vm.dupImageSizes) { vm.dupImageSizes.toImmutableMap() }
 
     // r663（用户：「我自己可以选择，保留一份、还是两份或者是多份」）：
     // 每组保留集（键 = 单份字节数，分组本就按 size 唯一）；缺省 = 路径序第一份。
@@ -399,7 +406,7 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                         }
                     }
                     items(items = visibleGroups, key = { it.sizeBytes }) { group ->
-                        val members = remember(group) { group.members.filter { it.path.isNotBlank() } }
+                        val members = remember(group) { group.members.filter { it.path.isNotBlank() }.toImmutableList() }
                         val keptPaths = keepOf(group)
                         val victims = com.liangqing.photos.deck.NasDuplicateKeepPlan.victimsOf(group, keptPaths)
                         val groupVerdict = verdicts[group.sizeBytes]
@@ -410,7 +417,7 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                             verdict = groupVerdict,
                             dimensions = imageSizes,
                             verifying = verify.running,
-                            keptPaths = keptPaths,
+                            keptPaths = keptPaths.toImmutableSet(),
                             selectable = selectionMode,
                             selected = group.sizeBytes in selectedSizes,
                             textColor = textColor,
@@ -702,12 +709,13 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
 @Composable
 private fun DuplicateGroupCard(
     group: NasDuplicatePolicy.Group,
-    members: List<NasDuplicatePolicy.Entry>,
+    // r818（性能审计 §五）：三个集合参数改不可变，父层重组可跳过。
+    members: ImmutableList<NasDuplicatePolicy.Entry>,
     index: Int,
     verdict: NasContentCheck.Verdict?,
-    dimensions: Map<String, Pair<Int, Int>>,
+    dimensions: ImmutableMap<String, Pair<Int, Int>>,
     verifying: Boolean,
-    keptPaths: Set<String>,
+    keptPaths: ImmutableSet<String>,
     textColor: Color,
     secondaryTextColor: Color,
     cardColor: Color,

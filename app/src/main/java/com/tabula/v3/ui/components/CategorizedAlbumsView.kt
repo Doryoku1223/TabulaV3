@@ -42,6 +42,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.ImmutableList
@@ -485,11 +486,12 @@ fun CategorizedAlbumsView(
                     secondaryTextColor = secondaryTextColor,
                     isDarkTheme = isDarkTheme,
                     // r505：收纳图集的前 3 张封面叠瓦预览（与 AppAlbumCard 同一条 coverImageId→URI 通路）。
+                    // r818：最多 3 张，直接转（不必 remember）。
                     coverUris = otherAlbums.mapNotNull { album ->
                         album.coverImageId?.let {
                             android.net.Uri.parse("content://media/external/images/media/$it")
                         }
-                    }.take(3)
+                    }.take(3).toImmutableList()
                 )
             }
         }
@@ -1444,7 +1446,7 @@ internal fun OtherAlbumsCard(
     secondaryTextColor: Color,
     isDarkTheme: Boolean,
     /** r505（图库优化④用户勾选）：收纳图集的前几张封面（content:// URI，最多 3 张），空 = 维持文件夹图标。 */
-    coverUris: List<android.net.Uri> = emptyList()
+    coverUris: ImmutableList<android.net.Uri> = persistentListOf()
 ) {
     val context = LocalContext.current
 

@@ -203,6 +203,19 @@ class ImmutableCollectionParamsTest {
     }
 
     @Test
+    fun `nas duplicate and other albums card take immutable collections`() {
+        // r818：NAS 重复组卡片 + 图库「其他图集」卡。
+        val dup = source("com/liangqing/photos/ui/NasDuplicateGroupsScreen.kt")
+        assertTrue("members 要用 ImmutableList", dup.contains("members: ImmutableList<NasDuplicatePolicy.Entry>"))
+        assertTrue("dimensions 要用 ImmutableMap", dup.contains("dimensions: ImmutableMap<String, Pair<Int, Int>>"))
+        assertTrue("keptPaths 要用 ImmutableSet", dup.contains("keptPaths: ImmutableSet<String>"))
+        assertTrue("整库尺寸表要 remember 后转", dup.contains("remember(vm.dupImageSizes) { vm.dupImageSizes.toImmutableMap() }"))
+
+        val cat = source("com/tabula/v3/ui/components/CategorizedAlbumsView.kt")
+        assertTrue("coverUris 默认值要 persistentListOf()", cat.contains("coverUris: ImmutableList<android.net.Uri> = persistentListOf()"))
+    }
+
+    @Test
     fun `call sites convert instead of threading the type upward`() {
         // 关键手法：调用点转换，**不要**把 ImageCard/RecycleBin 的参数一起改成 ImmutableList ——
         // 那会把改动扩散到它们的全部调用方（十几个宫格）。这里钉住调用点确实做了转换。
