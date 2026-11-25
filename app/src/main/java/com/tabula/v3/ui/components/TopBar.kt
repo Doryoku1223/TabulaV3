@@ -294,84 +294,115 @@ private fun TopBarContent(
             }
         }
 
-        // 右侧图标按钮组
-        Row(
-            horizontalArrangement = Arrangement.End,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // 图集选择按钮（仅在有回调时显示）
-            if (cleanup.onAlbumCleanupClick != null) {
-                ActionIconButton(
-                    icon = Icons.Rounded.PhotoLibrary,
-                    contentDescription = "选择图集",
-                    onClick = {
-                        HapticFeedback.lightTap(context)
-                        cleanup.onAlbumCleanupClick()
-                    },
-                    backgroundColor = if (cleanup.isAlbumCleanupMode) accentColor.copy(alpha = 0.15f) else buttonBgColor,
-                    iconColor = if (cleanup.isAlbumCleanupMode) accentColor else buttonIconColor,
-                    forceNormalStyle = cleanup.isAlbumCleanupMode,  // 高亮时强制使用普通样式
-                    size = actionSize
-                )
-                
-                Spacer(modifier = Modifier.width(actionGap))
-            }
+        // 右侧图标按钮组（r827：从 TopBarContent 抽成子组件 —— 它寄存器 179 顶在红线前，
+        // 这一块只读（值 + 回调，零状态写回），外提安全且降数有效）
+        TopBarActionGroup(
+            cleanup = cleanup,
+            actionSize = actionSize,
+            actionGap = actionGap,
+            buttonBgColor = buttonBgColor,
+            buttonIconColor = buttonIconColor,
+            accentColor = accentColor,
+            trashBadge = trashBadge,
+            onTrashClick = onTrashClick,
+            onSettingsClick = onSettingsClick,
+            onTrashButtonBoundsChanged = onTrashButtonBoundsChanged
+        )
+    }
+}
+@Composable
+private fun TopBarActionGroup(
+    cleanup: TopBarCleanupParams,
+    actionSize: androidx.compose.ui.unit.Dp,
+    actionGap: androidx.compose.ui.unit.Dp,
+    buttonBgColor: Color,
+    buttonIconColor: Color,
+    accentColor: Color,
+    trashBadge: ImageVector?,
+    onTrashClick: () -> Unit,
+    onSettingsClick: () -> Unit,
+    onTrashButtonBoundsChanged: ((Rect) -> Unit)?
+) {
+    val context = LocalContext.current
 
-            // r233：专项清理入口。形态与旁边「选择图集」完全一致（同一个 ActionIconButton），不新造按钮。
-            if (cleanup.onDuplicateCleanupClick != null) {
-                ActionIconButton(
-                    icon = Icons.Outlined.FilterNone,
-                    contentDescription = "重复照片清理",
-                    onClick = {
-                        HapticFeedback.lightTap(context)
-                        cleanup.onDuplicateCleanupClick()
-                    },
-                    backgroundColor = buttonBgColor,
-                    iconColor = buttonIconColor,
-                    size = actionSize
-                )
-
-                Spacer(modifier = Modifier.width(actionGap))
-            }
-            
-            // 回收站图标按钮
+    // 右侧图标按钮组
+    Row(
+        horizontalArrangement = Arrangement.End,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // 图集选择按钮（仅在有回调时显示）
+        if (cleanup.onAlbumCleanupClick != null) {
             ActionIconButton(
-                icon = Icons.Outlined.Delete,
-                contentDescription = "回收站",
+                icon = Icons.Rounded.PhotoLibrary,
+                contentDescription = "选择图集",
                 onClick = {
                     HapticFeedback.lightTap(context)
-                    onTrashClick()
+                    cleanup.onAlbumCleanupClick()
                 },
-                backgroundColor = buttonBgColor,
-                iconColor = buttonIconColor,
-                badge = trashBadge,
-                size = actionSize,
-                modifier = if (onTrashButtonBoundsChanged != null) {
-                    Modifier.onGloballyPositioned { coordinates ->
-                        onTrashButtonBoundsChanged(coordinates.boundsInRoot())
-                    }
-                } else {
-                    Modifier
-                }
+                backgroundColor = if (cleanup.isAlbumCleanupMode) accentColor.copy(alpha = 0.15f) else buttonBgColor,
+                iconColor = if (cleanup.isAlbumCleanupMode) accentColor else buttonIconColor,
+                forceNormalStyle = cleanup.isAlbumCleanupMode,  // 高亮时强制使用普通样式
+                size = actionSize
             )
-
+            
             Spacer(modifier = Modifier.width(actionGap))
+        }
 
-            // 设置图标按钮
+        // r233：专项清理入口。形态与旁边「选择图集」完全一致（同一个 ActionIconButton），不新造按钮。
+        if (cleanup.onDuplicateCleanupClick != null) {
             ActionIconButton(
-                icon = Icons.Outlined.Settings,
-                contentDescription = "设置",
+                icon = Icons.Outlined.FilterNone,
+                contentDescription = "重复照片清理",
                 onClick = {
                     HapticFeedback.lightTap(context)
-                    onSettingsClick()
+                    cleanup.onDuplicateCleanupClick()
                 },
                 backgroundColor = buttonBgColor,
                 iconColor = buttonIconColor,
                 size = actionSize
             )
+
+            Spacer(modifier = Modifier.width(actionGap))
         }
+        
+        // 回收站图标按钮
+        ActionIconButton(
+            icon = Icons.Outlined.Delete,
+            contentDescription = "回收站",
+            onClick = {
+                HapticFeedback.lightTap(context)
+                onTrashClick()
+            },
+            backgroundColor = buttonBgColor,
+            iconColor = buttonIconColor,
+            badge = trashBadge,
+            size = actionSize,
+            modifier = if (onTrashButtonBoundsChanged != null) {
+                Modifier.onGloballyPositioned { coordinates ->
+                    onTrashButtonBoundsChanged(coordinates.boundsInRoot())
+                }
+            } else {
+                Modifier
+            }
+        )
+
+        Spacer(modifier = Modifier.width(actionGap))
+
+        // 设置图标按钮
+        ActionIconButton(
+            icon = Icons.Outlined.Settings,
+            contentDescription = "设置",
+            onClick = {
+                HapticFeedback.lightTap(context)
+                onSettingsClick()
+            },
+            backgroundColor = buttonBgColor,
+            iconColor = buttonIconColor,
+            size = actionSize
+        )
     }
 }
+
 
 /**
  * 格式化日期为 "2023 Jul" 格式

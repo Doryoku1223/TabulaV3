@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
@@ -319,9 +318,11 @@ private fun CleanupScopeSection(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 14.dp)
-                    // r826：高 = 子项固有高的最大者（两行文案），右侧按钮 fillMaxHeight 去对齐它 —— 
-                    // 不写死 dp，字号/文案变化时两边始终等高。
-                    .height(IntrinsicSize.Min),
+                    // r827（用户报障「重新扫描按钮被撑得非常高」）：上一版用 Height(IntrinsicSize.Min) +
+                    // 子项 weight(1f) —— **这是个陷阱**：weight 让宽度在测量固有高时不可知，Text 的
+                    // 最小固有高会按「每行一个字」估算（两行文案 ⇒ 十几行的高度），按钮 fillMaxHeight 跟着被撑爆。
+                    // 改成**固定行高**：两行 16sp 行距 + 上下各 1dp = 34dp，按钮 fillMaxHeight 正好 34dp。
+                    .height(SCAN_ROW_HEIGHT),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -399,7 +400,8 @@ private fun CleanupScopeSection(
                     },
                     color = secondaryTextColor,
                     fontSize = LqFont.Caption,
-                    lineHeight = 17.sp,
+                    lineHeight = SCAN_LINE_HEIGHT,
+                    maxLines = 2,
                     modifier = Modifier.weight(1f)
                 )
                 // 扫描按钮与筛选 chip 同一外观（圆角描边），不再是一行裸文字
@@ -411,7 +413,7 @@ private fun CleanupScopeSection(
                             HapticFeedback.lightTap(context)
                             onScan()
                         }
-                        // r826：与左侧两行文案**等高**（用户要求视觉对齐）。
+                        // r827：与左侧两行文案等高（行高已固定为 SCAN_ROW_HEIGHT）。
                         .fillMaxHeight()
                         .padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -427,6 +429,10 @@ private fun CleanupScopeSection(
         }
     }
 }
+
+/** r827：扫描概况行高 = 两行 16sp + 上下各 1dp。写死是有意的 —— 见下方 Row 的注释。 */
+private val SCAN_LINE_HEIGHT = 16.sp
+private val SCAN_ROW_HEIGHT = 34.dp
 
 /** 折叠条里「时间」组的预设：三个 Tab 同一批，RANGE 走下钻/月历，不在这排里。 */
 private val TIME_PRESETS = TimePreset.entries.filter { it != TimePreset.RANGE }
