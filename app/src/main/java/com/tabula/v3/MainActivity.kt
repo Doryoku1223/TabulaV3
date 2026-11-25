@@ -982,6 +982,10 @@ fun TabulaApp(
             }
             deletedImages = deletedImages.filterNot { it.key in keys }
             for (image in stillThere) {
+                // r844（用户拍板 A）：还原 = 回到"还没整理过的状态" —— 连同「已看过」标记一起清掉。
+                // 不清的话，还原回来的照片会被 r454 的"永久排除"挡住，用户在牌堆里**再也看不到它**，
+                // 只会觉得"还原了但没回来"（r842 实测就撞到：图库 11 张齐全，待整理只有 2 张）。
+                preferences.unmarkSeen(image.key)
                 val back = image.copy(deletedAt = 0L)
                 // 软删期间它一直留在 allImages 里（只是被过滤掉），所以这里只补缺、不重复加。
                 if (allImages.none { it.key == back.key }) allImages = allImages + back
