@@ -125,6 +125,7 @@ private class DeckScreenParams(
     // r454：回调带「刚翻过去那张」的 key —— 所有「下一张」路径都会触发，
     // MainActivity 收到后写入已浏览集合，这张照片重置前不再进整理池。
     val onKeep: (String) -> Unit = {},
+    val onUndoKeep: (String) -> Unit = {},
     val onNavigateToTrash: () -> Unit,
     val onNavigateToSettings: () -> Unit,
     val onNavigateToAlbumDetail: (Album) -> Unit = {},
@@ -216,6 +217,8 @@ fun DeckScreen(
     // r454：回调带「刚翻过去那张」的 key —— 所有「下一张」路径都会触发，
     // MainActivity 收到后写入已浏览集合，这张照片重置前不再进整理池。
     onKeep: (String) -> Unit = {},
+    /** r831（无障碍）：撤销「已看过」标记 —— 牌堆「撤销上一张」动作调用。 */
+    onUndoKeep: (String) -> Unit = {},
     onNavigateToAlbumDetail: (Album) -> Unit = {},
     onNavigateToAlbums: () -> Unit = {},
     // 卡片显示 / 手势 / 标签（打包成对象，理由见 DeckDisplayArgs）
@@ -278,6 +281,7 @@ fun DeckScreen(
             topBarDisplayMode,
             onRemove,
             onKeep,
+            onUndoKeep,
             onNavigateToTrash,
             onNavigateToSettings,
             onNavigateToAlbumDetail,
@@ -1555,6 +1559,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                         images = local.currentBatch,
                         backdropLayer = deckCardBackdrop,
                         currentIndex = local.currentIndex,
+                        onUndoKeep = p.onUndoKeep,
                         topBarDisplayMode = p.topBarDisplayMode,
                         videosLoading = p.videosLoading,
                         displayArgs = p.displayArgs,
@@ -2476,6 +2481,8 @@ private fun DeckContent(
     displayArgs: DeckDisplayArgs,
     albums: List<Album>,
     onIndexChange: (Int) -> Unit,
+    /** r831（无障碍）：撤销上一张时撤掉那张的「已看过」。 */
+    onUndoKeep: (String) -> Unit = {},
     onRemove: (ImageFile) -> Unit,
     onCardClick: (ImageFile, SourceRect) -> Unit,
     onTrashClick: () -> Unit,
@@ -2580,6 +2587,15 @@ private fun DeckContent(
                         onIndexChange = onIndexChange,
                         onRemove = { item -> item.localImage?.let(onRemove) },
                         onCardClick = { item, rect -> item.localImage?.let { onCardClick(it, rect) } },
+                        // r831（无障碍）：撤销上一张 = 回退索引 + 撤掉上一张的「已看过」。
+                        // 两步必须一起做：只回退索引，那张照片已被 markSeen 永久排除，用户会以为撤销成功却再也见不到它。
+                        onUndoPrevious = {
+                            val prevIndex = currentIndex - 1
+                            if (prevIndex >= 0) {
+                                images.getOrNull(prevIndex)?.let { onUndoKeep(it.key) }
+                                onIndexChange(prevIndex)
+                            }
+                        },
                         showHdrBadges = displayArgs.showHdrBadges,
                         showMotionBadges = displayArgs.showMotionBadges,
                         showCardMetadata = displayArgs.showCardMetadata,

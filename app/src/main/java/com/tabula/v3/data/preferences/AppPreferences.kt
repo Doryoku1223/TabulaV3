@@ -629,6 +629,17 @@ class AppPreferences(context: Context) {
         seenKeysPrefs.edit().putBoolean(imageKey, true).apply()
     }
 
+    /**
+     * r831：撤销「已看过」标记 —— 牌堆「撤销上一张」用（TalkBack 自定义动作）。
+     *
+     * 为什么必须真的删：`markSeen` 写的是独立 prefs 文件，不删的话这张照片会**永久**被排除在整理池外，
+     * 界面上却已经回到上一张 —— 用户会以为「撤销了」，实际下次再也见不到它。
+     */
+    fun unmarkSeen(imageKey: String) {
+        if (imageKey.isBlank()) return
+        seenKeysPrefs.edit().remove(imageKey).apply()
+    }
+
     fun getSeenKeys(): Set<String> =
         seenKeysPrefs.all.filterValues { it is Boolean }.keys.toSet()
 

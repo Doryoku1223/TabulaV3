@@ -309,6 +309,32 @@ NAS 那行的说明更长，被 34dp 硬裁掉一行。
 
 **护栏**：`ScopeScanCopyTest` 改为钉「两颗按钮各有 `height(SCAN_ROW_HEIGHT)`」「页面内**不许出现** `fillMaxHeight()`」。
 
+### r831（2026-11-25 16:2x）—— 牌堆无障碍（TalkBack）五动作（出货 654）
+
+按 `docs/AUDIT-2026-11-25.md` 的 **A（P2-01）** 落地，用户拍板的四点全部照做：
+1. 动作集合：**保留 / 隔离 / 打开大图 / 归类到图集 / 撤销上一张**；
+2. 朗读只报位置：`第 N 张，共 M 张`（不报文件名 —— 原相机命名会泄露拍摄场景）；
+3. 「保留」与手指翻页**同一条路径**（同样写「已看过」）；
+4. **撤销上一张** = 回退索引 **+** 撤掉那张的「已看过」。
+
+**实现要点**
+- 顶卡挂 `semantics(mergeDescendants = true)`，`customActions` 按回调是否接通动态生成
+  （`onCardClick` 为空不给「打开大图」；`onDownSwipeTrigger` 为空不给「归类」——SWIPE_AUTO 模式底部有可点的标签 chip，不需要这条）。
+- 新增 `AppPreferences.unmarkSeen(key)`：**必须真删** —— 只回退索引不撤标记，那张照片会被永久排除在整理池外，
+  用户以为撤销成功却再也见不到它。
+- 「撤销」链路：`CardStack.onUndoPrevious` → `DeckScreen`（算 prevIndex、调 `onUndoKeep`）→ `MainActivity`（`unmarkSeen` + 计数回落）。
+
+**验证到哪一步**
+- ✅ 设备实测：牌堆卡片节点 `content-desc="第 1 张，共 11 张"`（`uiautomator dump`）。
+- ⚠️ **自定义动作没有端到端跑过**：备用机有 Samsung TalkBack，我把它临时启用后截了图，但 adb 没法驱动
+  TalkBack 的「本地上下文菜单」手势（需双指折线滑动），所以五个动作目前只有**源码护栏**保证存在。
+  下次请真人开 TalkBack 读一遍：聚焦顶卡 → 菜单里应看到五项。
+- ⚠️ **dex**：`NasDeckScreenKt` 204 → **206**（语义 lambda 被内联；红线 255 仍 PASS）。继续往上要留意。
+
+**护栏**：新增 `DeckAccessibilityTest`（4 条：位置文案 / 五个动作标签 / `customActions` 挂载 / 撤销必须真的 unmarkSeen）。
+
+**下一步**：宫格的无障碍（用户要求「牌堆 + 宫格一起」）—— 每格补内容描述与「打开/选择」语义，注意朗读冗长。
+
 ## 🗂 历史与明细
 
 - **`docs/AUDIT-2026-11-25.md`**：**全面审查 + 接手清单**（P0 未验 bug / P1 结构性能 / P2 交互无障碍 / P3 功能增强 / 外部开源借鉴表 / 已拍板不做）。**要开新活先看它。**

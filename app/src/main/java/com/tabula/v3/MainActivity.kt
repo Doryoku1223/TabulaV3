@@ -1228,6 +1228,11 @@ fun TabulaApp(
                 // r454：翻过去的照片永久排除，直到设置页「重置已看过的照片」。
                 preferences.markSeen(key)
             },
+            // r831（无障碍）：撤销上一张 —— 反向做一遍 onKeep，计数不跟着涨。
+            onUndoKeep = { key ->
+                preferences.unmarkSeen(key)
+                if (preferences.totalReviewedCount > 0) preferences.totalReviewedCount--
+            },
             onRemove = { image ->
                 val newImages = allImages.toMutableList().apply { remove(image) }
                 allImages = newImages

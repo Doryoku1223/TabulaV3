@@ -28,6 +28,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.TransformOrigin
@@ -270,6 +274,8 @@ private class SwipeableParams(
     val onIndexChange: (Int) -> Unit,
     val onRemove: (DeckItem) -> Unit,
     val onCardClick: ((DeckItem, SourceRect) -> Unit)? = null,
+    /** r831：无障碍「撤销上一张」（只有本机牌堆接）。 */
+    val onUndoPrevious: (() -> Unit)? = null,
     val showHdrBadges: Boolean = false,
     val showMotionBadges: Boolean = false,
     val showCardMetadata: Boolean = false,
@@ -333,6 +339,11 @@ fun SwipeableCardStack(
     genieController: GenieAnimationController,
     modifier: Modifier = Modifier,
     onCardClick: ((DeckItem, SourceRect) -> Unit)? = null,
+    /**
+     * r831（无障碍）：撤销「上一张」。只由本机牌堆接 —— 语义是**回到上一张 + 撤掉它的「已看过」标记**，
+     * 光回退索引不撤标记会让那张照片永久消失（见 `AppPreferences.unmarkSeen` 注释）。
+     */
+    onUndoPrevious: (() -> Unit)? = null,
     showHdrBadges: Boolean = false,
     showMotionBadges: Boolean = false,
     showCardMetadata: Boolean = false,
@@ -384,6 +395,7 @@ fun SwipeableCardStack(
             onIndexChange = onIndexChange,
             onRemove = onRemove,
             onCardClick = onCardClick,
+            onUndoPrevious = onUndoPrevious,
             showHdrBadges = showHdrBadges,
             showMotionBadges = showMotionBadges,
             showCardMetadata = showCardMetadata,
@@ -1360,6 +1372,48 @@ private fun SwipeableCardStackContent(p: SwipeableParams) {
                     p = p,
                     modifier = Modifier
                         .zIndex(if (isTransitioning && pendingIndexChange != 0) -1f else 2f)
+                        // r831（无障碍）：牌堆是唯一「只有手势、没有按钮替代路径」的页面 —— TalkBack 用户
+                        // 到这里完全没法操作。这里挂：位置朗读 + 五个自定义动作（保留/隔离/打开大图/归类/撤销）。
+                        // 只报位置、不报文件名（用户拍板：文件名含拍摄场景暗示，隐私上更暴露）。
+                        .semantics(mergeDescendants = true) {
+                            contentDescription = "第 ${p.currentIndex + 1} 张，共 ${p.items.size} 张"
+                            val actions = mutableListOf<CustomAccessibilityAction>()
+                            // 保留 = 与手指「下一张」同一条路径（同样写入已看过）
+                            actions += CustomAccessibilityAction("保留这一张") {
+                                p.onIndexChange(p.currentIndex + 1); true
+                            }
+                            actions += CustomAccessibilityAction("隔离这一张") {
+                                p.onRemove(currentItem); true
+                            }
+                            if (p.onCardClick != null) {
+                                actions += CustomAccessibilityAction("打开大图") {
+                                    p.onCardClick?.invoke(
+                                        currentItem,
+                                        SourceRect(
+                                            x = topCardBounds.left,
+                                            y = topCardBounds.top,
+                                            width = topCardBounds.width,
+                                            height = topCardBounds.height,
+                                            cornerRadius = 16f
+                                        )
+                                    )
+                                    true
+                                }
+                            }
+                            // 归类：只在接了下滑弹层的模式（LIST_POPUP）下提供 —— 那个弹层本身可被 TalkBack 读。
+                            // SWIPE_AUTO 模式底部有可点的标签 chip，不需要这条。
+                            if (p.onDownSwipeTrigger != null) {
+                                actions += CustomAccessibilityAction("归类到图集") {
+                                    p.onDownSwipeTrigger?.invoke(); true
+                                }
+                            }
+                            if (p.onUndoPrevious != null) {
+                                actions += CustomAccessibilityAction("撤销上一张") {
+                                    p.onUndoPrevious?.invoke(); true
+                                }
+                            }
+                            customActions = actions
+                        }
                         .fillMaxWidth(0.85f)
                         .aspectRatio(actualCardAspectRatio)
                         .onGloballyPositioned { coordinates ->

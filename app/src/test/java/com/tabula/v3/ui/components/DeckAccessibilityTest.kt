@@ -1,0 +1,49 @@
+package com.tabula.v3.ui.components
+
+import java.io.File
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * r831 护栏：牌堆的无障碍（TalkBack）动作。
+ *
+ * 背景：牌堆是**唯一只有手势、没有按钮替代路径**的页面 —— 开 TalkBack 的用户到牌堆完全没法操作。
+ * 用户拍板要五个动作：保留 / 隔离 / 打开大图 / 归类到图集 / 撤销上一张；
+ * 朗读只报位置（不报文件名，避免泄露拍摄场景）。
+ */
+class DeckAccessibilityTest {
+
+    private fun source(path: String): String = File("src/main/java/$path").readText()
+
+    private val card = "com/tabula/v3/ui/components/CardStack.kt"
+
+    @Test
+    fun `top card exposes position and custom actions`() {
+        val s = source(card)
+        assertTrue(
+            "顶卡必须朗读位置（第 N 张，共 M 张）",
+            s.contains("contentDescription = \"第 ${'$'}{p.currentIndex + 1} 张，共 ${'$'}{p.items.size} 张\"")
+        )
+        listOf("保留这一张", "隔离这一张", "打开大图", "归类到图集", "撤销上一张").forEach { label ->
+            assertTrue("缺少自定义动作：$label", s.contains("CustomAccessibilityAction(\"$label\")"))
+        }
+        assertTrue("动作必须挂进 customActions", s.contains("customActions = actions"))
+    }
+
+    @Test
+    fun `undo previous really unmarks seen`() {
+        // 只回退索引不撤标记 = 那张照片被永久排除，用户以为撤销成功却再也见不到它。
+        assertTrue(
+            "AppPreferences 必须有 unmarkSeen",
+            source("com/tabula/v3/data/preferences/AppPreferences.kt").contains("fun unmarkSeen(imageKey: String)")
+        )
+        assertTrue(
+            "牌堆撤销必须调用 onUndoKeep（撤标记）",
+            source("com/tabula/v3/ui/screens/DeckScreen.kt").contains("images.getOrNull(prevIndex)?.let { onUndoKeep(it.key) }")
+        )
+        assertTrue(
+            "MainActivity 必须真的写 unmarkSeen",
+            source("com/tabula/v3/MainActivity.kt").contains("preferences.unmarkSeen(key)")
+        )
+    }
+}
