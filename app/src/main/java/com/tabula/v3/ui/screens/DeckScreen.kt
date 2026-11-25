@@ -2477,12 +2477,9 @@ private fun DeckContent(
     images: List<ImageFile>,
     currentIndex: Int,
     topBarDisplayMode: TopBarDisplayMode,
-    videosLoading: Boolean = false,
     displayArgs: DeckDisplayArgs,
     albums: List<Album>,
     onIndexChange: (Int) -> Unit,
-    /** r831（无障碍）：撤销上一张时撤掉那张的「已看过」。 */
-    onUndoKeep: (String) -> Unit = {},
     onRemove: (ImageFile) -> Unit,
     onCardClick: (ImageFile, SourceRect) -> Unit,
     onTrashClick: () -> Unit,
@@ -2502,6 +2499,11 @@ private fun DeckContent(
     onFixedTagAlbumClick: (Album) -> Unit = onAlbumClick,
     // LIST_POPUP 模式：下滑触发弹层回调
     onShowAlbumSelectionSheet: (() -> Unit)? = null,
+    // r832：按 ComposeParameterOrder 真修 —— 这两个带默认值的原来夹在无默认值参数之间/之前
+    //（videosLoading 是老债，onUndoKeep 是 r831 我加错位置）。挪到默认值区末尾，调用点全命名参数。
+    videosLoading: Boolean = false,
+    /** r831（无障碍）：撤销上一张时撤掉那张的「已看过」。 */
+    onUndoKeep: (String) -> Unit = {},
     // 图集清理模式参数
     cleanupArgs: DeckCleanupArgs = DeckCleanupArgs()
 ) {
