@@ -4,6 +4,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.tabula.v3.data.model.ImageFile
@@ -27,7 +28,9 @@ import kotlinx.coroutines.Job
 internal class DeckLocalState {
     var currentBatch by mutableStateOf<List<ImageFile>>(emptyList())
     var currentIndex by mutableIntStateOf(0)
-    var markedCount by mutableIntStateOf(0)
+    var markedCount by mutableIntStateOf(0)
+    /** r839（P2-04）：本轮移出内容的总字节数，给完成页显示「移入回收站 XX MB」。 */
+    var markedBytes by mutableLongStateOf(0L)
     var deckState by mutableStateOf(DeckState.BROWSING)
     var viewerState by mutableStateOf<ViewerState?>(null)
     var showCreateAlbumDialog by mutableStateOf(false)

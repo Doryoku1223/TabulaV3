@@ -796,7 +796,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                 local.currentBatch = batch.images
                 local.currentIndex = savedIndex
                 local.lastSavedIndex = savedIndex
-                local.markedCount = 0
+                local.markedCount = 0; local.markedBytes = 0L
                 local.deckState = DeckState.BROWSING
                 local.needsInitialBatch = false
                 
@@ -814,7 +814,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                     local.currentBatch = batch.images
                     local.currentIndex = 0
                     local.lastSavedIndex = -1
-                    local.markedCount = 0
+                    local.markedCount = 0; local.markedBytes = 0L
                     local.deckState = DeckState.BROWSING
                     local.needsInitialBatch = false
                     
@@ -848,7 +848,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                 if (newBatch.isNotEmpty()) {
                     local.currentBatch = newBatch
                     local.currentIndex = 0
-                    local.markedCount = 0
+                    local.markedCount = 0; local.markedBytes = 0L
                     local.deckState = DeckState.BROWSING
                 } else {
                     // 如果推荐结果为空（例如都在冷却中），直接显示完成状态
@@ -917,7 +917,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
             if (newBatch.isNotEmpty()) {
                 local.currentBatch = newBatch
                 local.currentIndex = 0
-                local.markedCount = 0
+                local.markedCount = 0; local.markedBytes = 0L
                 local.deckState = DeckState.BROWSING
                 android.util.Log.d("DeckScreen", "Got new batch after mode change: size=${newBatch.size}")
             } else {
@@ -982,7 +982,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                 if (newBatch.isNotEmpty()) {
                     local.currentBatch = newBatch
                     local.currentIndex = 0
-                    local.markedCount = 0
+                    local.markedCount = 0; local.markedBytes = 0L
                     local.deckState = DeckState.BROWSING
                 } else {
                     local.deckState = DeckState.COMPLETED
@@ -1060,7 +1060,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                     local.currentCleanupBatch = null
                     local.currentBatch = globalBatch
                     local.currentIndex = 0
-                    local.markedCount = 0
+                    local.markedCount = 0; local.markedBytes = 0L
                     local.deckState = DeckState.BROWSING
                     latestRefreshAlbumCleanupInfos()
                     android.widget.Toast.makeText(
@@ -1105,7 +1105,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                     )
                     local.currentBatch = ordered
                     local.currentIndex = 0
-                    local.markedCount = 0
+                    local.markedCount = 0; local.markedBytes = 0L
                     local.deckState = DeckState.BROWSING
                     return@launch
                 }
@@ -1120,7 +1120,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                         local.currentCleanupBatch = nextBatch
                         local.currentBatch = nextBatch.images
                         local.currentIndex = 0
-                        local.markedCount = 0
+                        local.markedCount = 0; local.markedBytes = 0L
                         local.deckState = DeckState.BROWSING
                         
                         // 更新统计信息
@@ -1173,7 +1173,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                     local.currentCleanupBatch = nextBatch
                     local.currentBatch = nextBatch.images
                     local.currentIndex = 0
-                    local.markedCount = 0
+                    local.markedCount = 0; local.markedBytes = 0L
                     local.deckState = DeckState.BROWSING
                     
                     // 更新统计信息
@@ -1248,6 +1248,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
             local.undoSequence++
 
             local.markedCount++
+            local.markedBytes += image.size
             val newBatch = local.currentBatch.toMutableList().apply { remove(image) }
             local.currentBatch = newBatch
             if (local.currentIndex >= newBatch.size && newBatch.isNotEmpty()) {
@@ -1323,6 +1324,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                     BatchCompletionScreen(
                         totalReviewed = local.currentBatch.size,
                         totalMarked = local.markedCount,
+                        markedBytes = local.markedBytes,
                         onContinue = { 
                             // 图集/月份清理模式使用专门的函数处理
                             if (p.isAlbumCleanupMode) {
@@ -2213,7 +2215,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                 local.currentBatch = batch.images
                 local.currentIndex = savedIndex
                 local.lastSavedIndex = savedIndex
-                local.markedCount = 0
+                local.markedCount = 0; local.markedBytes = 0L
                 local.deckState = DeckState.BROWSING
                 
                 local.albumCleanupTotalGroups = engine.getTotalGroups(album.id)
@@ -2246,7 +2248,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                     local.currentBatch = batch.images
                     local.currentIndex = 0
                     local.lastSavedIndex = -1
-                    local.markedCount = 0
+                    local.markedCount = 0; local.markedBytes = 0L
                     local.deckState = DeckState.BROWSING
                     
                     local.albumCleanupTotalGroups = engine.getTotalGroups(album.id)
@@ -2382,7 +2384,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                 // 清空当前批次并重置索引，触发 LaunchedEffect 重新加载全局批次
                 local.currentBatch = emptyList()
                 local.currentIndex = 0
-                local.markedCount = 0
+                local.markedCount = 0; local.markedBytes = 0L
                 local.deckState = DeckState.BROWSING  // 重置为浏览状态，避免显示"完成"页面
                 local.needsInitialBatch = true
             },

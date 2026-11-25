@@ -83,6 +83,8 @@ import com.tabula.v3.ui.theme.LqColor
 fun BatchCompletionScreen(
     totalReviewed: Int,
     totalMarked: Int,
+    /** r839：本轮移出的字节数（0 = 不显示这一行）。文案只说事实，不承诺「已释放」。 */
+    markedBytes: Long = 0L,
     onContinue: () -> Unit,
     onViewMarked: () -> Unit,
     isLoading: Boolean = false,
@@ -276,6 +278,16 @@ fun BatchCompletionScreen(
                                 secondaryTextColor = secondaryTextColor
                             )
                         }
+                    }
+
+                    // r839（P2-04）：本轮移出多少空间。只说「移入回收站」—— 真正释放要等用户清空回收站。
+                    if (markedBytes > 0L) {
+                        Text(
+                            text = "已移入回收站 ${com.tabula.v3.ui.util.LqSizeFormat.of(markedBytes)}",
+                            color = secondaryTextColor,
+                            fontSize = LqFont.Caption,
+                            modifier = Modifier.padding(top = 10.dp)
+                        )
                     }
                 }
 
