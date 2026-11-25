@@ -79,7 +79,11 @@ import com.tabula.v3.ui.theme.LqFont
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -1418,6 +1422,10 @@ private fun CleanupModeToggle(
     val selectedTextColor = LqColor.primaryText(isDarkTheme)
     val unselectedTextColor = LqColor.secondaryText()
     
+    // r837（大字号验收 2.0 倍暴露）：四段标签会各自折成两行（「NAS」→ NA/S），挤得难看。
+    // 字大时只显示图标（图标本来就有），读屏文案仍报 name —— 无障碍场景常见做法。
+    val iconOnly = LocalDensity.current.fontScale > 1.5f
+
     // 三个按钮的配置
     data class ToggleItem(
         val mode: CleanupMode,
@@ -1465,6 +1473,11 @@ private fun CleanupModeToggle(
                         ) {
                             onModeChange(item.mode)
                         }
+                        // r837：只显示图标时，读屏必须仍能报出这一段是什么、是否选中。
+                        .semantics {
+                            contentDescription = item.label
+                            selected = showAsSelected
+                        }
                         .padding(vertical = 10.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -1482,16 +1495,19 @@ private fun CleanupModeToggle(
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                         }
-                        Text(
-                            text = item.label,
-                            fontSize = LqFont.Body,
-                            fontWeight = if (showAsSelected) FontWeight.SemiBold else FontWeight.Medium,
-                            color = when {
-                                item.mode == CleanupMode.GLOBAL -> accentColor  // 全局模式始终用强调色
-                                showAsSelected -> selectedTextColor
-                                else -> unselectedTextColor
-                            }
-                        )
+                        // r837：字大时只留图标（四段中文标签会各自折成两行，挤成一团）。
+                        if (!iconOnly) {
+                            Text(
+                                text = item.label,
+                                fontSize = LqFont.Body,
+                                fontWeight = if (showAsSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                color = when {
+                                    item.mode == CleanupMode.GLOBAL -> accentColor  // 全局模式始终用强调色
+                                    showAsSelected -> selectedTextColor
+                                    else -> unselectedTextColor
+                                }
+                            )
+                        }
                     }
                 }
             }

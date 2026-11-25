@@ -407,6 +407,24 @@ r833 改这个函数时行号失位暴露。调用点全命名参数，挪位置
 **证据**：tests 1495/0/8 + detekt 0 + lint 0 Error（28W，filtered 360）+ dex PASS(206)。
 实测：1.3 三页正常；2.0 修复后 `已扫 11 项 / 其中实况 / 录屏 0 项` 三行完整、按钮不裁。验完 `font_scale` 已还原 **0.8**（备用机原值）。
 
+### r837（2026-11-25 19:3x）—— 大字号下四段控件降级为纯图标（出货 659）
+
+`fontScale > 1.5` 时 `CleanupModeToggle` 只显示图标、不画标签 —— 2.0 倍下「NAS」会被折成 NA/S、「全局」折成全/局，
+挤成一团。四个图标本就存在（地球/图片/日历/云），字小（≤1.5）时行为与以前**完全一致**。
+
+**无障碍同步**：只显示图标时，每段补 `semantics { contentDescription = item.label; selected = showAsSelected }`
+—— 否则读屏只会念「按钮」，也听不出当前选中哪一段。
+
+**实测（659，备用机）**
+- `font_scale 2.0`：四段变四个图标、选中段白底清晰；**点第三段（时间）白底确实移过去** ⇒ 点击未被破坏。
+- 恢复 `0.8`：`全局/图集/时间/NAS` 文字与图标全部回来，排列正常。
+
+⚠️ **过程记录（值得警惕）**：我这次做「插语义」的替换**把 `clickable(...)` 的尾随 lambda 吃掉了** ——
+编译报 `No value passed for parameter 'onClick'` 才拦住。如果这个 lambda 有默认值，就会静默变成「点了没反应」。
+所以新护栏 `ScopeModeToggleLargeFontTest` 除了字号降级，还**钉死 `onModeChange(item.mode)` 必须存在**。
+
+**证据**：tests 1497/0/8 + detekt 0 + lint 0 Error（28W，filtered 360）+ dex PASS(206)。
+
 ## 🗂 历史与明细
 
 - **`docs/AUDIT-2026-11-25.md`**：**全面审查 + 接手清单**（P0 未验 bug / P1 结构性能 / P2 交互无障碍 / P3 功能增强 / 外部开源借鉴表 / 已拍板不做）。**要开新活先看它。**
