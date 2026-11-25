@@ -473,7 +473,9 @@ private fun ScopeChip(
 ) {
     Row(
         modifier = Modifier
-            .height(34.dp)
+            // r855：死高 34dp 换成下限 —— 字体 2.0 时 12sp 正文已经贴到胶囊上下边缘（320dp 实测字形未裁，
+            // 但一点余量都没有），再大一号或换宽字形的字体就会切字。下限保证常规字号下高度一模一样。
+            .heightIn(min = 34.dp)
             .clip(LqRadius.shape(LqRadius.Chip))
             .background(
                 when {
@@ -1777,7 +1779,7 @@ private fun NasKindListItem(
 /**
  * NAS 远端封面缩略图：图片取缩略图、视频取首帧，复用既有 WebDAV 管线（限流+缓存）。
  * 失败静默——封面是装饰，不报错。
- */
+ */
 
 /** r826：计数带千分位（21,351 这种），读一眼就知道量级。 */
 private fun Int.grouped(): String =

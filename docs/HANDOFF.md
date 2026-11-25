@@ -757,6 +757,52 @@ APK 168,147,622 B。**没出货**（无实测不出包）。
 **出货** = `两清-r854-设置页标签收纳与提醒设置拆成独立文件-0.61.81.apk`
 （133,679,308 B / md5 `05d203b20c3a1354332838dcf72f75d9`）。**只发 669。**
 
+### r855（2026-11-26 04:1x）—— P0-01 设备验销账 + P2-05 大字体适配（出货 670）
+
+**这轮两件**
+
+**① P0-01「撤销后清单刷新」端到端验完（模拟器 + mock NAS，不是真 NAS）**
+
+- 环境：`node tools/mock-nas/disk_server.mjs .lq-mock-nas 8645`（lqtest/lqtest，`http://10.0.2.2:8645`）。目录按 App
+  默认口径重组：`lqshare/网盘备份/手机/diting/diting相册备份/{Camera,WeChat}` + `lqshare/临时备份/图片暂存/_liangqing_quarantine`。
+  12 个夹具推进 `/sdcard/DCIM/Camera`，NAS 侧补齐成**同名同字节** ⇒ 12/12 对齐。
+- **先踩到的坎（以前没人记过）**：手机侧有 13306 个 dashcam 视频 ⇒ 匹配率 0% ⇒ `MATCH_RATE_TOO_LOW` 熔断，
+  `NAS 独有 43 项 · 已熔断`，隔离被 `canCleanUp` 整段拦下。**解法**：设置 → NAS → 备份范围 → 同步的手机文件夹
+  **只勾 Camera**（12 项）→ 重新扫描 ⇒ 熔断解除。做 P0-01 这类验证必须先过这一步，否则点什么都"没反应"。
+- 验收三段：①大图上滑隔离 → 回执「已把 1 项移入隔离区（共 1 个文件）…」+ 蓝「撤销」，宫格 43→42；
+  ②第二张同样上滑 → 42→41；③**6 秒内点撤销** ⇒ logcat `LqQuarantine: undo start moves=1` →
+  `stat ok path=…/lq242_pc_small.png` → `merge by path: found=1 nasOnly 41->42` → `undo restore add nas=1 … -> nas=42`
+  → `ui undo result ok=true`，清单回到 **42 项**，磁盘上文件回到原目录（Camera 54 个；隔离区只剩第一次没撤销的那张
+  `31_app_launch.png`）。**r765 起一直没验成的第三步，这轮拿到了。**
+- ⚠️ **点撤销必须一条设备端 shell 连环**：
+  `adb shell 'input tap 183 305; sleep 4; input swipe 540 1600 540 500 250; sleep 1; input tap 884 2077'`。
+  分多条 `adb` 命令调用（每条 1s 左右开销）+ 来回 `screencap`，一定赶不上 6 秒窗口 —— 这就是 r765 反复验不成的原因。
+- 另外三个环境坑：`uiautomator dump /sdcard/x.xml` 的路径会被 MSYS 改写成 `/Files/...` ⇒ 整条命令要 `MSYS_NO_PATHCONV=1`；
+  `input keyevent 4` 在设置二级页会直接退出 App 到桌面（用页内返回箭头）；模拟器在大量 dashcam 视频下会弹
+  「System UI isn't responding」，选 **Wait** 可继续。
+
+**② P2-05 大字体：三页 × 两宽度实测，只发现一处"余量为零"**
+
+- 实测矩阵：411dp（默认 420dpi）与 320dp（`wm density 540`）各一遍，`font_scale` = 1.3 与 2.0；
+  牌堆首页 / 设置主页 / 整理范围（含时间页筛选展开）。**零截断、零重叠**：牌堆标题 2.0 自动省略成 `2026…`；
+  四段控件 2.0 走 r837 的「只留图标」降级；设置行 320dp+1.3 时标签与取值仍看得见间隙（dump 里恰好相接 626/626）。
+- 唯一改动：`AlbumCleanupScopePage.ScopeChip` 死高 `.height(34.dp)` → **`.heightIn(min = 34.dp)`**。
+  依据：字体 2.0 时 12sp 正文在 34dp 里已贴满上下边缘（320dp 实测字形未裁，但零余量），再大一号或换宽字形就切字；
+  常规字号下高度与旧版一致（内容 <34dp 时 `min` 生效）。护栏：`ScopeModeToggleLargeFontTest` 新增
+  `filter chip grows instead of clipping at large font`（钉 `heightIn(min = 34.dp)`，且钉不得再出现 `.height(34.dp)`）。
+- 记一条余量（**本轮不修**）：牌堆顶栏标题右缘与第一个图标左缘在 320dp+1.3 只剩约 **15dp**。当前靠标题单行省略兜住，
+  2.0 实测已省略，故不动。
+- 双主题：浅色（字体 1.0 / 1.3 / 2.0）与深色（`cmd uimode night yes`，字体 1.0）都拍了筛选胶囊，底色与文字可辨、
+  选中蓝框正常；**深色只在字体 1.0 下看过**。
+
+**验到**：以上两件都在模拟器 tdashcam_phone 上实拍 + logcat 取证；截图 `.shots/r855_receipt1.png`（隔离回执带撤销）、
+`r855_after_undo.png`（撤销后回到 42 项）、`r855_font13_*` / `r855_320_*` / `r855_font20_*` / `r855_dark_chips.png`。
+**门禁**：`testDebugUnitTest` **1518 / 0 / 8**（+1 条新护栏）+ detekt **0** + lint **0 Error（30W，filtered 356）**；
+dex 19 个 / 最高 **207** `NasDeckScreenKt` PASS（与 r854 同数）。
+**没验**：真 NAS（全程 mock，真机的 MOVE 权限/耗时没复测）；备用机未连（仍锁屏，没再试）；`font_scale` 2.0 下
+相册详情 / 回收站 / NAS 牌堆没扫；深色只在 1.0 下看。
+**出货** = `两清-r855-字体放大可读性胶囊高度下限-0.61.82.apk`（133,679,308 B / md5 `130cbbd13f970887f9d523426d0de16b`）。**只发 670。**
+
 ## 🗂 历史与明细
 
 - **`docs/AUDIT-2026-11-25.md`**：**全面审查 + 接手清单**（P0 未验 bug / P1 结构性能 / P2 交互无障碍 / P3 功能增强 / 外部开源借鉴表 / 已拍板不做）。**要开新活先看它。**

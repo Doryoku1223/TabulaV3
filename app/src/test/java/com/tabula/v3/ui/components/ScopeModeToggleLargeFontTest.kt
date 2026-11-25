@@ -25,6 +25,15 @@ class ScopeModeToggleLargeFontTest {
     }
 
     @Test
+    fun `filter chip grows instead of clipping at large font`() {
+        // r855：筛选胶囊（全部 / 今天 / 图片 …）原来是死高 34dp。字体 2.0 时 12sp 正文已经贴到上下边缘，
+        // 再大一点就会切字。改成下限后常规字号高度不变，字号放大时胶囊自己长高。
+        val s = source()
+        assertTrue("筛选胶囊要用高度下限", s.contains(".heightIn(min = 34.dp)"))
+        assertTrue("筛选胶囊不能再写死高度", !s.contains(".height(34.dp)"))
+    }
+
+    @Test
     fun `segment keeps its click handler and announces state`() {
         val s = source()
         assertTrue("四段点击回调不能丢", s.contains("onModeChange(item.mode)"))
