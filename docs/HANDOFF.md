@@ -396,6 +396,13 @@ adb logcat -c && adb logcat -s MotionPhotoPlayer     # 进查看器点按 LIVE
 **设备复原**：`tag_selection_mode=SWIPE_AUTO`、`liquid_glass_lab_enabled=true` 已写回并重新读 prefs 核对；
 主手机 App 已升到 **639 / 0.61.51**。
 
+**顺手冒烟（主手机 639，只点不滑）**：
+- 图库页：21 个图集全部有封面、「去年今天」卡正常（r808 改过 7 个集合参数）。
+- Camera 图集页：17322 张 + 270 视频，三列宫格铺满、筛选 Dock 正常（r812 改过内容页与顶栏）。
+- ❌ **图集选择弹窗没验成**：`⋮` 被系统「已连接到无线调试」横幅压住，第一次点到了横幅（跳进开发者选项）；
+  关掉横幅后再点，adbd 连续掉线（本轮 adb server 被回收 4 次）。留给下次。
+- 复原：`heads_up_notifications_enabled` 已改回 1。
+
 ### 0.76 r815（2026-11-25 11:3x）—— 集合不可变**第十三批**：清单页 `entries`（4 个调用点，按新做法）（出货 639）
 
 `CollectionScreen(entries)` → `ImmutableList<CollectionEntry>`。**这次没有在调用点包 `remember`**，而是把
