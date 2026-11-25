@@ -42,6 +42,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.ImmutableSet
+import kotlinx.collections.immutable.ImmutableList
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -101,9 +104,11 @@ import com.tabula.v3.ui.theme.LqColor
  */
 @Composable
 fun CategorizedAlbumsView(
-    appAlbums: List<Album>?,
-    systemBuckets: List<LocalImageRepository.SystemBucket>?,
-    allImages: List<ImageFile>,
+    // r808（性能审计 §五）：图库主页入口的 7 个集合参数改不可变类型 —— 这一层重组一次会牵动
+    // 整页图集/瓦片，父层（DeckGalleryGrid）改传 ImmutableList/Set 后这些子树可跳过。
+    appAlbums: ImmutableList<Album>?,
+    systemBuckets: ImmutableList<LocalImageRepository.SystemBucket>?,
+    allImages: ImmutableList<ImageFile>,
     onAppAlbumClick: (Album) -> Unit,
     onSystemBucketClick: (String) -> Unit,
     /** r577：收藏虚拟相册瓦片（手机图集最后面）。 */
@@ -113,7 +118,7 @@ fun CategorizedAlbumsView(
     onReorderAlbums: (List<String>) -> Unit,
     // ????????????
     isSelectionMode: Boolean,
-    selectedIds: Set<String>,
+    selectedIds: ImmutableSet<String>,
     onSelectionChange: (Set<String>) -> Unit,
     onEnterSelectionMode: (initialId: String) -> Unit,
     textColor: Color,
@@ -133,7 +138,7 @@ fun CategorizedAlbumsView(
     /** r578：往年今天条数（>0 才在图库顶出入口卡）。调用方用 memoriesOf 现算。 */
     memoriesCount: Int = 0,
     onMemoriesClick: () -> Unit = {},
-    otherAlbums: List<Album> = emptyList(),
+    otherAlbums: ImmutableList<Album> = persistentListOf(),
     onFavoritesClick: () -> Unit = {},
     // ????"????"?????
     onOtherAlbumsClick: () -> Unit = {},
@@ -142,7 +147,7 @@ fun CategorizedAlbumsView(
      * 「图库 → NAS 清单」的四行。null = 没启用 NAS 同步，整段不出现 ——
      * 不用 NAS 的人不该在图库里看到四个永远为 0 的入口。
      */
-    nasRows: List<com.liangqing.photos.deck.NasGalleryRow>? = null,
+    nasRows: ImmutableList<com.liangqing.photos.deck.NasGalleryRow>? = null,
     onNasRowClick: (com.liangqing.photos.deck.DeckListKind) -> Unit = {},
     /** NAS 侧封面加载（路径 → URL / Basic 头）。null 时 NAS 封面退回图标占位。 */
     nasUrlFor: ((String) -> String)? = null,

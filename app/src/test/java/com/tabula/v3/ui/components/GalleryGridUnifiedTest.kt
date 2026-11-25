@@ -18,6 +18,9 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentSetOf
+import kotlinx.collections.immutable.toImmutableList
 /**
  * r587 护栏：图库页只许有一套栅格 —— 12dp 边距 / 8dp 列距 / 12dp 圆角。
  *
@@ -44,16 +47,16 @@ class GalleryGridUnifiedTest {
         compose.setContent {
             MaterialTheme {
                 CategorizedAlbumsView(
-                    appAlbums = albums,
+                    appAlbums = albums.toImmutableList(),
                     systemBuckets = null,
-                    allImages = emptyList(),
+                    allImages = persistentListOf(),
                     onAppAlbumClick = {},
                     onSystemBucketClick = {},
                     favoritesAlbum = Album(id = "fav", name = "收藏", imageCount = 0),
                     favoritesCover = null,
                     onReorderAlbums = {},
                     isSelectionMode = false,
-                    selectedIds = emptySet(),
+                    selectedIds = persistentSetOf(),
                     onSelectionChange = {},
                     onEnterSelectionMode = {},
                     textColor = Color(0xFF1C1C1E),
@@ -64,7 +67,7 @@ class GalleryGridUnifiedTest {
                     phoneSectionTitle = "手机图集",
                     disableImageLoading = true,
                     topPadding = 0.dp,
-                    nasRows = if (withNas) listOf(
+                    nasRows = if (withNas) persistentListOf(
                         NasGalleryRow(DeckListKind.NAS_ONLY, 5),
                         NasGalleryRow(DeckListKind.PHONE_ONLY, 3)
                     ) else null

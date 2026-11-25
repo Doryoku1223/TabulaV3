@@ -36,6 +36,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import kotlinx.collections.immutable.toImmutableSet
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -228,13 +229,14 @@ internal fun AlbumsGridContent(
     ) {
         // 内容区域
         CategorizedAlbumsView(
-                appAlbums = displayAlbums,
+                // r808：入口改吃不可变集合 —— 转换用 remember 住（别每次重组都复制这几份）。
+                appAlbums = remember(displayAlbums) { displayAlbums.toImmutableList() },
                 // r299（用户拍板删除入口）：系统相册段内容与手机图集重复，整段不渲染 ⇒ 传 null。
                 // 这会推翻 r298 第 1 项的「恢复入口」决定（用户看过恢复后的效果，仍要删）。
                 // r302（D 组清理）：该页、路由与 SystemAlbumSelectionPolicy 已删除；
                 // 这里 systemBuckets 形参仍保留（永远 null），要恢复入口请 git revert r302，别只把这里改成非 null。
                 systemBuckets = null,
-                allImages = allImages,
+                allImages = remember(allImages) { allImages.toImmutableList() },
                 onAppAlbumClick = onAlbumClick,
                 // r578：往年今天入口卡（图库顶）
                 memoriesCount = memoriesCount,
@@ -247,7 +249,7 @@ internal fun AlbumsGridContent(
                 onReorderAlbums = onReorderAlbums,
                 onCreateAlbumClick = { showCreateDialog = true },
                 isSelectionMode = isSelectionMode,
-                selectedIds = selectedAlbumIds,
+                selectedIds = remember(selectedAlbumIds) { selectedAlbumIds.toImmutableSet() },
                 onSelectionChange = { selectedAlbumIds = it },
                 onEnterSelectionMode = { initialId ->
                     isSelectionMode = true
@@ -261,9 +263,9 @@ internal fun AlbumsGridContent(
                 topPadding = contentTopPadding,
                 headerContent = null,
                 userScrollEnabled = true,
-                otherAlbums = otherAlbums,
+                otherAlbums = remember(otherAlbums) { otherAlbums.toImmutableList() },
                 onOtherAlbumsClick = { onNavigateToOtherAlbums(otherAlbums) },
-                nasRows = nasRows,
+                nasRows = remember(nasRows) { nasRows?.toImmutableList() },
                 onNasRowClick = onNasRowClick,
                 nasUrlFor = nasUrlFor,
                 nasAuthHeader = nasAuthHeader,

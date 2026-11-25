@@ -92,6 +92,21 @@ class ImmutableCollectionParamsTest {
     }
 
     @Test
+    fun `gallery entry takes immutable collections`() {
+        // r808：图库主页入口 7 个集合参数 —— 它一重组就牵动整页图集/瓦片。
+        val v = source("com/tabula/v3/ui/components/CategorizedAlbumsView.kt")
+        assertTrue("appAlbums 要用 ImmutableList", v.contains("appAlbums: ImmutableList<Album>?"))
+        assertTrue("allImages 要用 ImmutableList", v.contains("allImages: ImmutableList<ImageFile>"))
+        assertTrue("selectedIds 要用 ImmutableSet", v.contains("selectedIds: ImmutableSet<String>"))
+        assertTrue("otherAlbums 默认值要 persistentListOf()", v.contains("otherAlbums: ImmutableList<Album> = persistentListOf()"))
+        assertTrue("nasRows 要用 ImmutableList?", v.contains("nasRows: ImmutableList<com.liangqing.photos.deck.NasGalleryRow>? = null"))
+
+        val grid = source("com/tabula/v3/ui/screens/DeckGalleryGrid.kt")
+        assertTrue("调用点要 remember 后转换（别每帧复制）",
+            grid.contains("remember(displayAlbums) { displayAlbums.toImmutableList() }"))
+    }
+
+    @Test
     fun `call sites convert instead of threading the type upward`() {
         // 关键手法：调用点转换，**不要**把 ImageCard/RecycleBin 的参数一起改成 ImmutableList ——
         // 那会把改动扩散到它们的全部调用方（十几个宫格）。这里钉住调用点确实做了转换。

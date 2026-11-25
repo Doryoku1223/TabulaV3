@@ -1,13 +1,13 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r807 快照 · 2026-11-25 08:2x）
+## 🚨 换手第一屏（r808 快照 · 2026-11-25 08:4x）
 
 ### 0. 一句话现状
 
-- **HEAD**（r807，本轮 commit 见 `git log -1`），版本 **631 / 0.61.43-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
-- **出货包** = `两清-r807-页面级不可变-0.61.43.apk`（126,912,250 B / md5 `51b9539e09593cfb153c3d612743fc8f`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203`。
-- **GATE** = `testDebugUnitTest` **1471 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（39W，filtered by baseline 404）**。
-- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发 631**。627 作废；v609/v610 亦作废。
+- **HEAD**（r808，本轮 commit 见 `git log -1`），版本 **632 / 0.61.44-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **出货包** = `两清-r808-图库入口不可变-0.61.44.apk`（126,928,630 B / md5 `a7d051cb17c8fd8b02f1e20a97ff6425`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=203`。
+- **GATE** = `testDebugUnitTest` **1472 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（39W，filtered by baseline 398）**。
+- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发 632**。627 作废；v609/v610 亦作废。
 - ⚠️ **r796 起备用机会锁屏且有锁屏凭据**（`wm dismiss-keyguard` 无效、`locksettings set-disabled` 要口令）⇒ 真机目视随时可能整轮不可用。r796 的目视是用**模拟器** 720dp 补的，见 §0.60；**r798 已第二次锁机**，判据修正见 §0.62（`screencap` 0 字节不是锁屏的充分证据，要看 `mDreamingLockscreen` + `deviceLocked`）。
 - ⚠️ **v609 / v610 两个包作废**（v609 里牌堆卡片限宽的 modifier 顺序写反、等于没生效；v610 只差缓存熔断那一修）。
 - **用户报障状态**：①②③④ 从 r773/r774 起一直**未真机确认**；r776 重做 ③④ 根因 + ⑦联动对账；r777 还 dex 债；r778 三条新报障（删底部清理行/图标归一、再来一组空回调+全局兜底、联动改磁盘重扫）；**r779 按用户新实测定性了联动的真病根（数据层最终对、缺的是「立即」），改成单文件 Depth:0 当场合并** —— 见 §0.49。请装 604 复测。
@@ -385,6 +385,26 @@ adb logcat -c && adb logcat -s MotionPhotoPlayer     # 进查看器点按 LIVE
 **下一轮**：备用机若解不开 ⇒ 继续纯代码（`AlbumDialogs.existingAlbumNames` 那三个 `remember` 可做，但要挑没设备的
 安全面：先改 `AlbumViewScreen` / `DeckGalleryGrid` 两处，`DeckScreen` 那处留到有设备）；若在线 ⇒ 优先
 ① `logcat -s MotionPhotoPlayer` 抓 B13 时序 ② 720dp 四清单宫格目视补最后一块 ③ 主手机上线则跑 `tools/lq_u2.py`。
+
+### 0.69 r808（2026-11-25 08:4x）—— 集合不可变**第六批**：图库主页入口 7 个参数（出货 632）
+
+`CategorizedAlbumsView` 是图库主页入口，**一重组就牵动整页图集/瓦片**，7 个集合参数全部改不可变：
+`appAlbums: ImmutableList<Album>?` / `systemBuckets: ImmutableList<…>?`（永远 null）/ `allImages` /
+`selectedIds: ImmutableSet<String>` / `otherAlbums = persistentListOf()` / `nasRows: ImmutableList<…>?`。
+
+**调用点用 remember 转换**（关键：这是 1568 张的库，若每帧 `toImmutableList()` 就是每帧复制一份大列表）：
+```kotlin
+appAlbums = remember(displayAlbums) { displayAlbums.toImmutableList() },
+allImages = remember(allImages) { allImages.toImmutableList() },
+selectedIds = remember(selectedAlbumIds) { selectedAlbumIds.toImmutableSet() },
+```
+
+**连带修了 `GalleryGridUnifiedTest` 的三处实参**（`albums` / `emptyList()` / `emptySet()` / `listOf(...)` →
+`toImmutableList()` / `persistentListOf()` / `persistentSetOf()`）。**行为不变**：这些是 golden 测试的输入构造，
+内容一致 ⇒ 画面不变，1472 条全绿已证。
+
+**证据**：lint「filtered by baseline」**404 → 398**（`--rerun-tasks`）；`testDebugUnitTest` **1472 / 0 / 8** +
+detekt 0 + lint 0 Error + dex 203 PASS。护栏 `ImmutableCollectionParamsTest` 新增一条（5 断言，含 remember 判据）。
 
 ### 0.68 r807（2026-11-25 08:2x）—— 集合不可变**第五批**：页面级入口 + 已处理记录弹窗（出货 631）
 
