@@ -31,6 +31,17 @@ class DeckAccessibilityTest {
     }
 
     @Test
+    fun `album grid tiles announce position`() {
+        // r833：宫格瓦片原来只有图片，TalkBack 只能念「按钮」；补位置朗读，序号只数瓦片（组头不算）。
+        val v = source("com/tabula/v3/ui/screens/AlbumViewScreen.kt")
+        // 注意：源码是 CRLF，别用含 \n 的多行串做 contains（r833 这里踩过）。
+        assertTrue("瓦片要挂 semantics", v.contains(".semantics(mergeDescendants = true)"))
+        assertTrue("要报位置", v.contains("contentDescription = \"第 \$ordinal 张，共 \$total 张\""))
+        assertTrue("序号必须只数瓦片", v.contains("if (cell is GalleryCell.Tile)"))
+        assertTrue("序号映射要 remember", v.contains("val tileOrdinalByKey = remember(gridCells)"))
+    }
+
+    @Test
     fun `undo previous really unmarks seen`() {
         // 只回退索引不撤标记 = 那张照片被永久排除，用户以为撤销成功却再也见不到它。
         assertTrue(

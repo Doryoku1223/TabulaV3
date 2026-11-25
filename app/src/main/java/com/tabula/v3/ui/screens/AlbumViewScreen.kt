@@ -117,6 +117,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
@@ -986,6 +988,19 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
     // r282（页面级）：分组 cells + 月度轴 + 滚动信息（头部统计行原位显示时间/地点用）。
     // r347：这四份也一起由管线产出（同一次 O(N) 扫描），不再各自 remember 在组合期算。
     val gridCells = if (pipelineFresh) local.pipeline.gridCells else p.images.map { GalleryCell.Tile(it) }
+    // r833（无障碍）：宫格瓦片朗读「第 N 张，共 M 张」。序号只数瓦片（组头不算），算一次复用。
+    val tileOrdinalByKey = remember(gridCells) {
+        var n = 0
+        val map = HashMap<String, Int>(gridCells.size)
+        gridCells.forEach { cell ->
+            if (cell is GalleryCell.Tile) {
+                n++
+                map[cell.image.key] = n
+            }
+        }
+        map
+    }
+    val tileTotal = remember(gridCells) { gridCells.count { it is GalleryCell.Tile } }
     val timelineMonths = if (pipelineFresh) local.pipeline.timelineMonths else emptyList()
     val tileMonthsByIndex = if (pipelineFresh) local.pipeline.tileMonthsByIndex else emptyList()
     val monthIndexMap = if (pipelineFresh) local.pipeline.monthIndexMap else emptyMap()
@@ -1553,6 +1568,8 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
                                     image = image,
                                     showHdrBadge = p.showHdrBadges,
                                     showMotionBadge = p.showMotionBadges,
+                                    ordinal = tileOrdinalByKey[image.key] ?: 0,
+                                    total = tileTotal,
                                     onClick = { sourceRect ->
                                         p.onImageClick(image, sourceRect, sortedImages)
                                     },
@@ -1815,7 +1832,10 @@ private fun PhotoGridItem(
     isSelectionMode: Boolean = false,
     isSelected: Boolean = false,
     onLongPress: () -> Unit = {},
-    onToggleSelect: () -> Unit = {}
+    onToggleSelect: () -> Unit = {},
+    /** r833（无障碍）：朗读用的序号与总数（0 = 不报位置）。 */
+    ordinal: Int = 0,
+    total: Int = 0
 ) {
     val context = LocalContext.current
     val imageLoader = remember { CoilSetup.getImageLoader(context) }
@@ -1842,6 +1862,11 @@ private fun PhotoGridItem(
             .clip(RoundedCornerShape(4.dp))
             .onGloballyPositioned { coordinates ->
                 coordinatesHolder.value = coordinates
+            }
+            // r833（无障碍）：宫格原来只有图片、没有可读文案，TalkBack 只能念「按钮」。
+            // 这里补位置朗读（与牌堆同口径：只报位置，不报文件名）；点击/长按语义由 combinedClickable 提供。
+            .semantics(mergeDescendants = true) {
+                if (ordinal > 0) contentDescription = "第 $ordinal 张，共 $total 张"
             }
             .combinedClickable(interactionSource = remember { MutableInteractionSource() }, indication = null, 
                 onClick = {
