@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import kotlinx.collections.immutable.ImmutableList
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,7 +62,8 @@ fun TopLargeFilesScreen(
     textColor: Color,
     secondaryTextColor: Color,
     accentColor: Color,
-    images: List<ImageFile>,
+    // r819：同上（调用点本来就是 mediaForAlbums，已是 ImmutableList）。
+    images: ImmutableList<ImageFile>,
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {

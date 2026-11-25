@@ -216,6 +216,23 @@ class ImmutableCollectionParamsTest {
     }
 
     @Test
+    fun `search and large files screens take immutable pools`() {
+        // r819：三个页面级/内部件入口；调用点复用已有的 mediaForAlbums，零新增。
+        assertTrue(
+            "PhotoSearchScreen.images 要用 ImmutableList",
+            source("com/tabula/v3/ui/screens/PhotoSearchScreen.kt").contains("images: ImmutableList<ImageFile>")
+        )
+        assertTrue(
+            "TopLargeFilesScreen.images 要用 ImmutableList",
+            source("com/tabula/v3/ui/screens/TopLargeFilesScreen.kt").contains("images: ImmutableList<ImageFile>")
+        )
+        assertTrue(
+            "VisionSection.images 要用 ImmutableList",
+            source("com/tabula/v3/ui/screens/OcrIndexScreen.kt").contains("images: ImmutableList<ImageFile>")
+        )
+    }
+
+    @Test
     fun `call sites convert instead of threading the type upward`() {
         // 关键手法：调用点转换，**不要**把 ImageCard/RecycleBin 的参数一起改成 ImmutableList ——
         // 那会把改动扩散到它们的全部调用方（十几个宫格）。这里钉住调用点确实做了转换。

@@ -319,7 +319,8 @@ fun OcrIndexScreen(
  */
 @Composable
 private fun VisionSection(
-    images: List<ImageFile>,
+    // r819：与 OcrIndexScreen 入口同类型（r807 起就是 ImmutableList），调用点不用改。
+    images: ImmutableList<ImageFile>,
     cardColor: Color,
     textColor: Color,
     secondaryTextColor: Color,

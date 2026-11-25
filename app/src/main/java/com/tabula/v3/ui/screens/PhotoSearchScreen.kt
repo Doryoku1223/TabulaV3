@@ -36,6 +36,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import kotlinx.collections.immutable.ImmutableList
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -100,7 +101,8 @@ fun PhotoSearchScreen(
     textColor: Color,
     secondaryTextColor: Color,
     accentColor: Color,
-    images: List<ImageFile>,
+    // r819（性能审计 §五）：搜索页入口图池改不可变（调用点复用已有的 mediaForAlbums）。
+    images: ImmutableList<ImageFile>,
     onNavigateBack: () -> Unit
 ) {
     val context = LocalContext.current

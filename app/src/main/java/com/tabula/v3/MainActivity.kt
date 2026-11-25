@@ -2200,7 +2200,8 @@ fun TabulaApp(
             textColor = LqColor.primaryText(isDark),
             secondaryTextColor = LqColor.secondaryText(),
             accentColor = LqColor.AccentBlue,
-            images = visibleImages,
+            // r819：复用 mediaForAlbums（visibleImages 的不可变版本，r797 就有），零新增。
+            images = mediaForAlbums,
             onNavigateBack = { currentScreen = AppScreen.DECK }
         )
     }
