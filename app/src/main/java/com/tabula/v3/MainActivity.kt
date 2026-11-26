@@ -764,6 +764,9 @@ fun TabulaApp(
     
     // ========== 原图删除提醒状态 ==========
     var showSourceImageDeletionDialog by remember { mutableStateOf(false) }
+    // r883（真机 P1-1b）：点「稍后处理」只关窗、不记事，切回图库又弹（实测 2/2 都弹）。
+    // 这里记住"用户已经推迟过的那批"，同一批不再自动弹；主动点「清理原图」入口仍然可用。
+    var snoozedSourceUris by remember { mutableStateOf(emptySet<android.net.Uri>()) }
     var pendingSourceImageUris by remember { mutableStateOf<List<android.net.Uri>>(emptyList()) }
     var sourceImageDeletionStrategy by remember { mutableStateOf(preferences.sourceImageDeletionStrategy) }
     
@@ -774,8 +777,10 @@ fun TabulaApp(
             val cleanableResult = albumManager.getCleanableUrisForAllAlbums()
             if (!cleanableResult.isEmpty && cleanableResult.sourceUris.isNotEmpty()) {
                 pendingSourceImageUris = cleanableResult.sourceUris
+                // r883：同一批已被「稍后处理」过就不再自动弹（有新的一批才弹）。
+                val hasFresh = cleanableResult.sourceUris.any { it !in snoozedSourceUris }
                 // 仅在开启归档提醒时弹出对话框，关闭时只更新清理按钮计数
-                if (sourceImageDeletionStrategy == SourceImageDeletionStrategy.ASK_EVERY_TIME) {
+                if (sourceImageDeletionStrategy == SourceImageDeletionStrategy.ASK_EVERY_TIME && hasFresh) {
                     showSourceImageDeletionDialog = true
                 }
             }
@@ -1377,6 +1382,9 @@ fun TabulaApp(
             ),
             isAlbumMode = isAlbumMode,
             onModeChange = { isAlbumMode = it },
+            // r883（真机 P0）：完成页的「回到图库」一直点了没反应 —— 这个回调从来没被 MainActivity 传过，
+            // DeckScreen 侧默认空 lambda。语义与 NAS 同步页的 onOpenGallery 一致：切回 DECK 的图库 tab。
+            onNavigateToAlbums = { isAlbumMode = true },
             scrollToNasSignal = scrollToNasSignal,
             // 图集操作回调
             albumOps = com.tabula.v3.ui.screens.DeckAlbumOpsArgs(
@@ -2434,6 +2442,8 @@ fun TabulaApp(
                     }
                 },
                 onDismiss = {
+                    // r883：把这一批记下来，切回图库不再自动弹（主动入口不受影响）。
+                    snoozedSourceUris = snoozedSourceUris + pendingSourceImageUris
                     showSourceImageDeletionDialog = false
                 }
             )

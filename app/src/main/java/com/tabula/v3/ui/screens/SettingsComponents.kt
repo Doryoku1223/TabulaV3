@@ -72,6 +72,11 @@ import com.tabula.v3.ui.theme.LqColor
 /**
  * r595：行内徽标（「实验」）——实验室页面取消后，真正实验性的功能靠它标注。
  * 之前整页罩一句「可能不稳定、未来会改」，等于把正式功能一起劝退。
+ *
+ * r8xx（真机 320dp × 字体 2.0，BUG-QUEUE P1-3）：徽标以前会把「实验」拆成上下两行
+ * （一个「实」一个「验」）。徽标是**两个字的概念标签**，折开就念不通，
+ * 所以钉死单行（`maxLines = 1` + `softWrap = false`）——宁可让旁边的标题让位，
+ * 也不能让徽标自己变形；宽度不够时由 [settingsRowStacks] 的两行布局兜。
  */
 @Composable
 private fun SettingsBadge(
@@ -89,10 +94,33 @@ private fun SettingsBadge(
             text = text,
             fontSize = LqFont.Micro,
             fontWeight = FontWeight.Medium,
-            color = tint
+            color = tint,
+            // 不许换行：窄屏 + 大字号下「实验」曾被挤成一字一行。
+            maxLines = 1,
+            softWrap = false
         )
     }
 }
+
+/**
+ * r8xx（真机 S10e / 320dp × 字体 2.0，BUG-QUEUE P1-3）：「图标 + 标题 + 右值」这一行
+ * 在窄屏大字号下**物理上放不进一行**，只能改排布。
+ *
+ * 实测量级（正文 17sp、右值 15sp，各行内可用宽 = 320 − 32 内边距 − 32 图标 − 16 间距 = 240dp）：
+ * - 「主题模式 / 跟随系统」= 17×2×4 + 15×2×4 + 8 + 16 = 280dp；
+ * - 「桌面小组件 / 去添加」= 17×2×5 + 15×2×3 + 24 = 284dp。
+ * 也就是说 2.0 下每条都短 40dp 上下，不是「有没有给 weight」的问题：
+ * 让标题优先，右值就只剩「跟…」；让右值优先，标题就剩「主题…」—— 两边都残。
+ * 所以这一档改成**标题在上、右值/徽标在下**的两行：信息一条不丢，行高自然变高（字本来也大了）。
+ * 临界（4 字 + 4 字）约在 1.66，这里取 1.6 —— 再小的字号单行仍放得下，不必动排布。
+ *
+ * 只在「窄屏 + 大字号」这一个组合上生效：400dp（REGULAR/EXPANDED）任何字号、
+ * 以及 320dp 常规字号**全部走原来的单行布局**，观感零变化。
+ */
+@Composable
+private fun settingsRowStacks(): Boolean =
+    com.tabula.v3.ui.components.LqResponsive.isCompact() &&
+        LocalDensity.current.fontScale > 1.6f
 
 /**
  * 设置分组容器。**结构保持「每组一块」不变**（r433 用户明确：不要连续玻璃面、不改布局）。
@@ -162,6 +190,8 @@ fun SettingsItem(
     val sharedPress = LocalGroupPressSource.current
     val fallbackPress = remember { MutableInteractionSource() }
     val pressSource = sharedPress ?: fallbackPress
+    // r8xx：窄屏 + 大字号走两行（标题在上、右值在下），其余情况一律单行 —— 见 settingsRowStacks。
+    val stacked = settingsRowStacks()
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -188,45 +218,82 @@ fun SettingsItem(
         }
         
         Spacer(modifier = Modifier.width(16.dp))
-        
-        // r643（用户报障「同步设置行还是两行，标题被右值挤成两行」）：
-        // 标题**恒定一行**（放不下就省略号），这样右值再长也挤不动它。
-        Text(
-            text = title,
-            style = MaterialTheme.typography.bodyLarge.copy(
-                fontWeight = FontWeight.Medium
-            ),
-            color = textColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
-        )
 
-        // r649（用户报障「很多标题后面的文字被弄成两行了，其实有空间，一行能搞定的」）：
-        // r643 给右值上了 fillMaxWidth(0.42f) —— 强制占 42% 宽、最多两行。副作用是短值也
-        // 吃满 42%，稍长一点的值（「NAS 多 46 · 手机多 5」「v0.56.32-liangqing」）明明整行
-        // 还有空间却被折成两行；「抽查 10 组」这种短词也被挤断。
-        // 现在按内容自适应：宽度随文字走、**恒定一行**，超过 200dp（≈15 个汉字）才省略号。
-        // 标题仍是 weight(1f) 吃剩余 + 单行省略，所以值再长也压不垮标题 —— 最坏是值自己省略，
-        // 不会再出现「有空间却折行」。
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodyMedium,
-            color = secondaryTextColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.End,
-            modifier = Modifier.widthIn(max = com.tabula.v3.ui.components.LqResponsive.rowValueMax())
-        )
-        
-        if (showArrow) {
-            Spacer(modifier = Modifier.width(8.dp))
-            Icon(
-                imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
-                contentDescription = null,
-                tint = secondaryTextColor.copy(alpha = 0.4f),
-                modifier = Modifier.size(16.dp)
+        if (stacked) {
+            // r8xx（320dp × 字体 2.0）：这一档单行必定二选一截断（标题 136 + 右值 120 + 24 间距
+            // 已超行内 240dp），所以标题与右值各占一行，**两条都完整**。右值左对齐、
+            // 收在标题列里，与标题左缘对齐；右侧只留箭头。
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        fontWeight = FontWeight.Medium
+                    ),
+                    color = textColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                // 空右值（如「显示设置」）不占第二行，免得白撑一条行高。
+                if (value.isNotEmpty()) {
+                    Text(
+                        text = value,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = secondaryTextColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            if (showArrow) {
+                Spacer(modifier = Modifier.width(8.dp))
+                Icon(
+                    imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
+                    contentDescription = null,
+                    tint = secondaryTextColor.copy(alpha = 0.4f),
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        } else {
+            // r643（用户报障「同步设置行还是两行，标题被右值挤成两行」）：
+            // 标题**恒定一行**（放不下就省略号），这样右值再长也挤不动它。
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontWeight = FontWeight.Medium
+                ),
+                color = textColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
             )
+
+            // r649（用户报障「很多标题后面的文字被弄成两行了，其实有空间，一行能搞定的」）：
+            // r643 给右值上了 fillMaxWidth(0.42f) —— 强制占 42% 宽、最多两行。副作用是短值也
+            // 吃满 42%，稍长一点的值（「NAS 多 46 · 手机多 5」「v0.56.32-liangqing」）明明整行
+            // 还有空间却被折成两行；「抽查 10 组」这种短词也被挤断。
+            // 现在按内容自适应：宽度随文字走、**恒定一行**，超过 200dp（≈15 个汉字）才省略号。
+            // 标题仍是 weight(1f) 吃剩余 + 单行省略，所以值再长也压不垮标题 —— 最坏是值自己省略，
+            // 不会再出现「有空间却折行」。
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodyMedium,
+                color = secondaryTextColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.End,
+                modifier = Modifier.widthIn(max = com.tabula.v3.ui.components.LqResponsive.rowValueMax())
+            )
+            
+            if (showArrow) {
+                Spacer(modifier = Modifier.width(8.dp))
+                Icon(
+                    imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
+                    contentDescription = null,
+                    tint = secondaryTextColor.copy(alpha = 0.4f),
+                    modifier = Modifier.size(16.dp)
+                )
+            }
         }
     }
 }
@@ -278,17 +345,46 @@ fun SettingsSwitchItem(
         
         Spacer(modifier = Modifier.width(16.dp))
 
-        Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    fontWeight = FontWeight.Medium
-                ),
-                color = textColor.copy(alpha = if (enabled) 1f else 0.4f)
-            )
-            if (badge != null) {
-                Spacer(modifier = Modifier.width(6.dp))
-                SettingsBadge(text = badge, isDarkTheme = LocalIsDarkTheme.current)
+        if (settingsRowStacks()) {
+            // r8xx（320dp × 字体 2.0）：「液态玻璃」+「实验」+ 开关这一行，标题列只有 192dp
+            // （320 − 32 内边距 − 32 图标 − 16 间距 − 48 开关），标题 136 + 间距 6 + 徽章 54 = 196 差 4dp。
+            // 徽章不能折行 ⇒ 让标题与徽章上下排，两边都完整。
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        fontWeight = FontWeight.Medium
+                    ),
+                    color = textColor.copy(alpha = if (enabled) 1f else 0.4f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (badge != null) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    SettingsBadge(text = badge, isDarkTheme = LocalIsDarkTheme.current)
+                }
+            }
+        } else {
+            Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                // r8xx：标题吃「徽章以外的全部宽」，`fill = false` 保证它在 400dp 上仍贴着徽章
+                // （fill = true 会把徽章推到开关旁边）。空间不够时先裁标题，徽章永不变形。
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        fontWeight = FontWeight.Medium
+                    ),
+                    color = textColor.copy(alpha = if (enabled) 1f else 0.4f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                if (badge != null) {
+                    Spacer(modifier = Modifier.width(6.dp))
+                    SettingsBadge(text = badge, isDarkTheme = LocalIsDarkTheme.current)
+                }
             }
         }
         

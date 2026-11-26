@@ -1101,8 +1101,7 @@ private fun RecycleBinTopBar(
 ) {
     // r879：顶栏也要取资源字符串（清空/更多/自动清理状态）。
     val context = androidx.compose.ui.platform.LocalContext.current
-    // r601：统一 LqTopBar（56dp / 左右 12dp）。这一页右侧常驻三件套（宫格切换 / ⋮ / 清空），
-    // 标题居中会与它们撞车，所以这一处用 START 左对齐 —— 高度与内边距仍和其它二级页一致。
+    // r601：统一顶栏口径（56dp 下限高 / 左右 12dp / 标题 20sp 粗体 / 副标题 Caption）。
     val subtitleText = if (itemCount > 0) {
         // r537（①回收站占用提醒）：软删文件仍在盘上占空间——把占用亮出来，
         // 用户判断「要不要清空」时不必猜。GB/MB 用 Locale.US 固定小数点。
@@ -1114,138 +1113,192 @@ private fun RecycleBinTopBar(
         null
     }
 
-    LqTopBar(
-        title = context.getString(com.tabula.v3.R.string.recycle_title),
-        textColor = textColor,
-        onBack = onBack,
-        subtitle = subtitleText,
-        secondaryTextColor = secondaryTextColor,
-        titleAlignment = LqTopBarTitleAlignment.START,
-        trailing = {
-            // r295b：宫格/列表切换，复用全 App 唯一的 ViewModeToggle 单图标构件（34dp，不占地方）。
-            ViewModeToggle(viewMode, textColor) { onViewModeChange(it) }
+    // r884（真机 P1-2，320dp × font_scale 2.0）：原来三枚控件直接塞进 LqTopBar 的 trailing。
+    // LqTopBar 的 START 分支里文本列是 `Column(align(CenterStart).padding(start = 44.dp))`，**没有 weight**——
+    // 它和 trailing 是同一个 Box 的两个子节点，互相不知道对方占了多少：文本列按「整屏可用宽」量测，
+    // 副标题「N 项待处理 · 约 M MB」一路铺到 236dp，就压住了右侧三件套
+    // （实测：副标题右缘 988px，宫格切换左缘 456px，⋮ 642px，清空 810px）。
+    // 仓库护栏 `LqTopBarConsistencyTest` 明令本页不许手写顶栏（连 ArrowBack 都不许出现），
+    // 所以这里不复制顶栏，而是**把文字区装进一个已知宽度的格子**：外层 Row 先按内容宽摆好右侧控件，
+    // 左侧用 weight(1f) 拿到真实剩余宽再交给 LqTopBar —— 它内部 Column 量到的 maxWidth 就是这块
+    // 剩余宽，放不下就是省略号，永远不会盖到控件上。
+    // 宽度账（屏宽 − 24dp 顶栏内边距 − 44dp 返回 − 三件套）：320dp×1.0 时「清空」只要 60dp，
+    // 文字列还剩 98dp（标题 60dp 放得下），所以只有「窄屏 + 大字号」这一组才把它收进 ⋮：
+    // 320dp×2.0 时「清空」要 88dp，文字列只剩 70dp —— 标题会被压成「回…」，挪进菜单后是 158dp。
+    val clearInMenu = com.tabula.v3.ui.components.LqResponsive.isCompact() &&
+        com.tabula.v3.ui.theme.FontScalePolicy.isCompact(
+            androidx.compose.ui.platform.LocalDensity.current.fontScale
+        )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            // 右端 12dp 与 LqTopBar 自己的 horizontal padding 同一条基线（原来三件套就压在这条线上）。
+            .padding(end = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // 文字区（返回 + 标题 + 副标题）仍走共享顶栏，只是不再由它托管右侧控件。
+        Box(modifier = Modifier.weight(1f)) {
+            LqTopBar(
+                title = context.getString(com.tabula.v3.R.string.recycle_title),
+                textColor = textColor,
+                onBack = onBack,
+                subtitle = subtitleText,
+                secondaryTextColor = secondaryTextColor,
+                titleAlignment = LqTopBarTitleAlignment.START
+            )
+        }
 
-            // r591（用户报障「回收站顶部太挤，清空按钮都看不到了」）：
-            // 根因是 r537 把副标题扩成「N 项待处理 · 约 M MB」后，右侧 5 个控件
-            // （宫格切换 + 自动清理 + 排序 + 分组 + 清空）总宽超出屏幕约 43dp，
-            // Row 不换行，最右的「清空」被裁到屏外。
-            // 处置（用户拍板）：清空是这一页唯一高频动作，必须常驻；自动清理/排序/分组
-            // 都是低频设置，收进这枚「⋮」。宫格切换仍在外面（切视图比进菜单更常用）。
-            var menuOpen by remember { mutableStateOf(false) }
-            Box {
-                IconButton(onClick = { menuOpen = true }) {
-                    Icon(
-                        imageVector = Icons.Outlined.MoreVert,
-                        contentDescription = context.getString(com.tabula.v3.R.string.recycle_more),
-                        tint = secondaryTextColor,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-                // r759（用户报障「回收站「⋮」菜单样式没和手机图集统一」）：改用全 App 唯一的
-                // LqDropdownMenu —— 16dp 圆角 + 主题卡片底色，与相册浏览页那枚同观感。
-                com.tabula.v3.ui.components.LqDropdownMenu(
-                    expanded = menuOpen,
-                    onDismissRequest = { menuOpen = false }
-                ) {
+        // r295b：宫格/列表切换，复用全 App 唯一的 ViewModeToggle 单图标构件（34dp，不占地方）。
+        ViewModeToggle(viewMode, textColor) { onViewModeChange(it) }
+
+        // r591（用户报障「回收站顶部太挤，清空按钮都看不到了」）：
+        // 根因是 r537 把副标题扩成「N 项待处理 · 约 M MB」后，右侧 5 个控件
+        // （宫格切换 + 自动清理 + 排序 + 分组 + 清空）总宽超出屏幕约 43dp，
+        // Row 不换行，最右的「清空」被裁到屏外。
+        // 处置（用户拍板）：清空是这一页唯一高频动作，必须常驻；自动清理/排序/分组
+        // 都是低频设置，收进这枚「⋮」。宫格切换仍在外面（切视图比进菜单更常用）。
+        var menuOpen by remember { mutableStateOf(false) }
+        Box {
+            IconButton(onClick = { menuOpen = true }) {
+                Icon(
+                    imageVector = Icons.Outlined.MoreVert,
+                    contentDescription = context.getString(com.tabula.v3.R.string.recycle_more),
+                    tint = secondaryTextColor,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            // r759（用户报障「回收站「⋮」菜单样式没和手机图集统一」）：改用全 App 唯一的
+            // LqDropdownMenu —— 16dp 圆角 + 主题卡片底色，与相册浏览页那枚同观感。
+            com.tabula.v3.ui.components.LqDropdownMenu(
+                expanded = menuOpen,
+                onDismissRequest = { menuOpen = false }
+            ) {
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            if (autoExpire) context.getString(com.tabula.v3.R.string.recycle_auto_on) else context.getString(com.tabula.v3.R.string.recycle_auto_off),
+                            color = textColor,
+                            fontWeight = FontWeight.Medium
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.Timer,
+                            contentDescription = null,
+                            tint = if (autoExpire) LqColor.AccentBlue else secondaryTextColor,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    },
+                    onClick = {
+                        menuOpen = false
+                        onToggleAutoExpire()
+                    }
+                )
+                if (itemCount > 1) {
                     DropdownMenuItem(
                         text = {
                             Text(
-                                if (autoExpire) context.getString(com.tabula.v3.R.string.recycle_auto_on) else context.getString(com.tabula.v3.R.string.recycle_auto_off),
+                                if (sortDescending) context.getString(com.tabula.v3.R.string.recycle_sort_newest) else context.getString(com.tabula.v3.R.string.recycle_sort_oldest),
                                 color = textColor,
                                 fontWeight = FontWeight.Medium
                             )
                         },
                         leadingIcon = {
                             Icon(
-                                imageVector = Icons.Outlined.Timer,
+                                imageVector = Icons.Outlined.SwapVert,
                                 contentDescription = null,
-                                tint = if (autoExpire) LqColor.AccentBlue else secondaryTextColor,
+                                tint = secondaryTextColor,
                                 modifier = Modifier.size(18.dp)
                             )
                         },
                         onClick = {
                             menuOpen = false
-                            onToggleAutoExpire()
+                            onToggleSort()
                         }
                     )
-                    if (itemCount > 1) {
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    if (sortDescending) context.getString(com.tabula.v3.R.string.recycle_sort_newest) else context.getString(com.tabula.v3.R.string.recycle_sort_oldest),
-                                    color = textColor,
-                                    fontWeight = FontWeight.Medium
-                                )
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Outlined.SwapVert,
-                                    contentDescription = null,
-                                    tint = secondaryTextColor,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            },
-                            onClick = {
-                                menuOpen = false
-                                onToggleSort()
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    if (groupByAlbum) context.getString(com.tabula.v3.R.string.recycle_group_album) else context.getString(com.tabula.v3.R.string.recycle_group_none),
-                                    color = textColor,
-                                    fontWeight = FontWeight.Medium
-                                )
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Outlined.FolderOpen,
-                                    contentDescription = null,
-                                    tint = if (groupByAlbum) LqColor.AccentBlue else secondaryTextColor,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            },
-                            onClick = {
-                                menuOpen = false
-                                onToggleGroup()
-                            }
-                        )
-                    }
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                if (groupByAlbum) context.getString(com.tabula.v3.R.string.recycle_group_album) else context.getString(com.tabula.v3.R.string.recycle_group_none),
+                                color = textColor,
+                                fontWeight = FontWeight.Medium
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Outlined.FolderOpen,
+                                contentDescription = null,
+                                tint = if (groupByAlbum) LqColor.AccentBlue else secondaryTextColor,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        onClick = {
+                            menuOpen = false
+                            onToggleGroup()
+                        }
+                    )
                 }
-            }
-
-            if (itemCount > 0) {
-                // r401（液态玻璃续收，r400 队列①）：玻璃主题下「清空」从红色半透明实心块
-                // 换成 GlassControls 同套的「白玻璃 + 细边」，危险语义由红字承载
-                // （与确认框内 isDestructive 红字同一语言）；非玻璃主题维持旧红色淡底零改动。
-                val isGlass = LocalLiquidGlassEnabled.current
-                Button(
-                    onClick = onClearAll,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isGlass) lqGlassChipColor(TabulaColors.DangerRed)
-                                         else TabulaColors.DangerRed.copy(alpha = 0.1f),
-                        contentColor = TabulaColors.DangerRed
-                    ),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                    shape = RoundedCornerShape(20.dp),
-                    elevation = ButtonDefaults.buttonElevation(0.dp),
-                    modifier = if (isGlass) {
-                        Modifier.lqGlassChip(RoundedCornerShape(20.dp))
-                    } else {
-                        Modifier
-                    }
-                ) {
-                    Text(
-                        text = context.getString(com.tabula.v3.R.string.recycle_empty_action),
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontWeight = FontWeight.Bold
-                        )
+                // r884（窄屏 + 大字号收纳，配合顶栏注释里的宽度账）：320dp×2.0 时文字区实得约 158dp
+                // （320 − 左右内边距 24 − 返回 44 − 宫格切换 34 − ⋮ 48 − LqTopBar 自带右边距 12），
+                // 再塞 88dp 的「清空」就只剩 70dp（标题 3 字要 120dp，会被压成「回…」）。
+                // 这里把「清空」收进本菜单：仍是一次点按可达、危险红语义不变，
+                // 批量路径（全选 + 彻底删除）也仍然在；常规字号/宽屏（≥400dp 或 字号默认）保持常驻按钮原样。
+                if (clearInMenu && itemCount > 0) {
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = context.getString(com.tabula.v3.R.string.recycle_empty_action),
+                                color = TabulaColors.DangerRed,
+                                fontWeight = FontWeight.Medium
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Outlined.DeleteForever,
+                                contentDescription = null,
+                                tint = TabulaColors.DangerRed,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        onClick = {
+                            menuOpen = false
+                            onClearAll()
+                        }
                     )
                 }
             }
         }
-    )
+
+        if (!clearInMenu && itemCount > 0) {
+            // r401（液态玻璃续收，r400 队列①）：玻璃主题下「清空」从红色半透明实心块
+            // 换成 GlassControls 同套的「白玻璃 + 细边」，危险语义由红字承载
+            // （与确认框内 isDestructive 红字同一语言）；非玻璃主题维持旧红色淡底零改动。
+            val isGlass = LocalLiquidGlassEnabled.current
+            Button(
+                onClick = onClearAll,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (isGlass) lqGlassChipColor(TabulaColors.DangerRed)
+                                     else TabulaColors.DangerRed.copy(alpha = 0.1f),
+                    contentColor = TabulaColors.DangerRed
+                ),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                shape = RoundedCornerShape(20.dp),
+                elevation = ButtonDefaults.buttonElevation(0.dp),
+                modifier = if (isGlass) {
+                    Modifier.lqGlassChip(RoundedCornerShape(20.dp))
+                } else {
+                    Modifier
+                }
+            ) {
+                Text(
+                    text = context.getString(com.tabula.v3.R.string.recycle_empty_action),
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontWeight = FontWeight.Bold
+                    )
+                )
+            }
+        }
+    }
 }
 
 

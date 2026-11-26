@@ -16,9 +16,12 @@
   三个选项底栏 → `ThemeModeSheet.kt`）；`CardStack.kt` 3560 → **1710**（`DeckCardView.kt` / `DrawModeParams.kt` 已分出）。
   剩 `SwipeableCardStackContent` 一块（约 1430 行）—— **必须真机滑一轮验手感（甩卡/回弹/下滑归类/上滑删除），不要盲切**。
 - **未验清单已换血（2026-11-26 真机双机实测后）**：原 ①–④ 全部销账（P0-03 横版比例 ✓、r860 回收站行/提示条省略号 ✓、
-  `SwipeableCardStackContent` 手感 ✓、r870 查看器 OCR 浮层 ✓）。**新的未修缺陷队列 = `docs/BUG-QUEUE-真机-2026-11-26.md`**
-  （P0 完成页「回到图库」点了没反应；P1 320dp×字体 2.0 五处；P2 隔离区副标题年月重复 / 归档确认框迟弹 / 死 pref）。
-  实测过程与已验清单见 `docs/TEST-真机-2026-11-26-r877.md`（§7 双机补测、§8 r880 复核）。
+  `SwipeableCardStackContent` 手感 ✓、r870 查看器 OCR 浮层 ✓）。**未修缺陷队列 = `docs/BUG-QUEUE-真机-2026-11-26.md`**
+  （P0×1 完成页「回到图库」无反应（**r882 仍在**，已读码定位到 `onNavigateToAlbums` 只翻 `isAlbumMode`）；
+  P1×6 = 320dp×2.0 五处 + 归档确认框「稍后处理」每次进图库都弹；
+  P2×7 含筛选徽章透字 / CSV 不提示落点 / 搜索不含视频 / 死 pref；隔离区副标题年月重复已在 r882 修掉）。
+  窄屏与大字体的**临界字号逐档量过了**，改法见 `docs/PLAN-320dp-large-font.md`（回收站顶栏 320dp 默认字号就重叠，
+  跟字号无关；月标题 1.15 起丢月份；设置行 1.5 起截断；实验徽章与图集名 2.0 才坏）。实测见 `docs/TEST-真机-2026-11-26-r877.md`（§7–§12）。
 - **仍未验**：① 隔离区「提交」永久删除（不可恢复，按约定不做）；② 大小不同页**有数据**的情况（当前 0 项熔断）；
   ③ P1-04 相似照片算法**准确率**（只验了「相似推荐」能出卡）；④ r871 大文件页入口（`topLargeFilesBytes>0` 才渲染）。
 - ⚠️ **备用机会锁屏且有锁屏凭据**（`wm dismiss-keyguard` 无效、`locksettings set-disabled` 要口令）⇒ 真机目视随时可能整轮不可用。
@@ -1559,6 +1562,48 @@ dex **19 个 / 最高 207 PASS**（`AlbumViewScreenKt` 168→170，i18n 改动�
 跑本会话相关包（screens / liangqing.photos.ui / deck）+ detekt + lint + assemble。
 i18n 基线 **131 文件 / 1921 处**（本轮 −78）。
 **出货** = `两清-r882-搜索与相册页进资源-0.62.8.apk`（133,883,172 B / md5 `885aff3e0d56b03a86a13cc50db5026c`）。**只发 696。**
+
+### r883（2026-11-26 20:3x）—— 真机缺陷队列 P0/P1 一批（⚠️ 未出包，见文末）
+
+来源：并行会话的 `docs/BUG-QUEUE-真机-2026-11-26.md`（五轮真机实测，基线 r880/694）。
+**一条 P0 + 五条 P1 已修，三条待拍板，一条被证伪。**
+
+**P0「完成页『回到图库』点了没反应」—— 我 r880 埋的**
+根因：`DeckScreen.onNavigateToAlbums` 从来没被 MainActivity 传过（默认 `{}`）。按钮可点、回调是空的。
+修：`MainActivity` 补 `onNavigateToAlbums = { isAlbumMode = true }`（语义与 NAS 同步页 `onOpenGallery` 一致）。
+**加了护栏 `DeckCompletionExitWiringTest`**（钉"调用点传了"+"传的是 isAlbumMode"，不是换 screen）——
+这类"参数有默认空 lambda + 调用点漏传"的坑 r778 踩过一次，这次一次性钉住。
+
+**P1-1b「删除原位置照片确认框每次进图库都弹」**
+根因：`onDismiss` 只关窗、不记事 ⇒ 每次 `isAlbumMode` 变 true 又弹（实测 2/2）。
+修：`snoozedSourceUris` 记住"已推迟过的那批"，同一批不再自动弹；主动入口 `onCleanupSourceImages` 不受影响。
+**更彻底的重设计（按批合并 + 缩略图 + 账本入口）待拍板**，见队列原文三条建议。
+
+**P1-6「NAS 空态页码 1/0」**：`TopBar` 的 DATE 分支 fallback 没有空批保护（INDEX 分支 r728 已加过）⇒ 补 `"--"`。
+
+**P1-2「回收站顶栏 320dp×2.0 重叠」**（并行 A）
+**纠正了一个前提**：回收站早就不手写顶栏了（走共享 `LqTopBar`，且有护栏禁止手写返回键）。
+真因是 `LqTopBar` 的 START 分支文本列**没有 weight**。修法：Row + 两枚 weight Box 包住文本/按钮，文字区固定
+`width - 170dp - 44dp - 24dp`；并在 `fontScale ≥ 1.6 且 < 400dp` 时把「清空」收进 ⋮ 菜单。
+**待拍板**：① 推翻 r591（清空从顶栏移入 ⋮）② 副标题仍 1 行（"约 3 MB"会丢）③ 是否改 `LqTopBar.kt` 加 weight（根治，7 页受益）
+
+**P1-3「设置页」**（并行 B）**纠正了一个误判**：「去添加」被压的悬浮钮**不是 App 控件**（三星系统助理菜单，
+两页同坐标、400dp 无）⇒ 这属于 P2-12 同一原因，App 侧不用改。
+已修：徽章 `maxLines=1 + softWrap=false`；行标题在 `fontScale ≥ 1.6 且 < 400dp` 时允许两行（否则 280dp 放不进 240dp）。
+**待拍板**：两行 vs "只保证文件名单行 + 图集名两行"。
+
+**P1-4 + P1-5B1**（并行 C）
+- 须知页按钮文字被硬裁：`LqButton` 加 `flexibleHeight`（默认 false，其余调用点零影响），须知的取消/确认两枚启用。
+- 首页「2023 Feb」被截成「2023…」：`FitSingleLineText` 按可用宽度**逐档退字号**（12→11→10→9sp），
+  320dp×2.0 下显示完整；所有日期头共用一处，只有真放不下才退档。
+- **未改**：图集名「新建…」—— 需要"大字号时 3 列降 2 列"，属列数决策，**待拍板**。
+
+**P2-7（隔离区副标题年月重复）**已在 r882 修掉。**P2-9（死 pref `deck_shows_videos`）**：全仓零引用，
+设备上那个键无害，不处理（要清也是数据迁移，收益≈0）。
+
+**⚠️ 未出包的原因**：并行会话正在做「玻璃降通透」，`BackdropGlassSurface.kt` 每分钟还在写，
+它的半成品让 `:app:compileDebugKotlin` 红（`actual type is 'Unit', but 'RoundRect' was expected`）。
+本轮改动本身没有编译错误（错误列表里只有玻璃那一个文件）。**等它停笔后由主会话统一编译 + 门禁 + 出包。**
 
 ## 🗂 历史与明细
 

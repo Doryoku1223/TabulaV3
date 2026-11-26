@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -69,6 +70,15 @@ fun LqButton(
      *  单行硬约束 + 收窄左右内边距，宁可略挤也不折行。 */
     singleLine: Boolean = false,
     horizontalPadding: Dp = 20.dp,
+    /**
+     * r887（R878 P1-4）：高度可随文案增长，默认仍**固定 44dp**（其余调用点像素一字不变）。
+     *
+     * 背景：2.0 字体下 15sp 文案实际 30sp，44dp 只装得下一行 —— 需要两行的按钮
+     * （如「请先阅读完以上内容」）第二行会被 `.height(44.dp)` 的裁剪整行切掉，
+     * 屏幕上看着像「右侧被裁、且没有省略号」。置 true 时改 `heightIn(min = 44.dp)`，
+     * 文案最多 2 行 + Ellipsis，按钮高度由内容撑开。
+     */
+    flexibleHeight: Boolean = false,
     leading: (@Composable () -> Unit)? = null
 ) {
     val isDark = LocalIsDarkTheme.current
@@ -88,7 +98,9 @@ fun LqButton(
 
     val base = modifier
         .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier)
-        .height(44.dp)
+        // r887：flexibleHeight 时用 heightIn —— 单行文案的最终高度仍是 44dp（min），
+        // 只有 2.0 字体下折成两行时才会长高，不再裁掉第二行。
+        .then(if (flexibleHeight) Modifier.heightIn(min = 44.dp) else Modifier.height(44.dp))
         .clip(shape)
 
     val decorated = when (tone) {
@@ -150,8 +162,13 @@ fun LqButton(
                 Text(
                     text = text,
                     color = if (enabled) contentColor else contentColor.copy(alpha = 0.5f),
-                    maxLines = if (singleLine) 1 else Int.MAX_VALUE,
+                    maxLines = if (singleLine) 1 else if (flexibleHeight) 2 else Int.MAX_VALUE,
                     softWrap = !singleLine,
+                    overflow = if (flexibleHeight && !singleLine) {
+                        androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                    } else {
+                        androidx.compose.ui.text.style.TextOverflow.Clip
+                    },
                     style = MaterialTheme.typography.bodyLarge.copy(
                         fontSize = com.tabula.v3.ui.theme.LqFont.Body,
                         fontWeight = FontWeight.SemiBold

@@ -272,24 +272,44 @@ private fun TopBarContent(
                 TopBarDisplayMode.DATE -> {
                     // r660：本机取 `dateModified`；统一牌堆的 NAS 卡片从 `currentTimeMillis` 进来。
                     // 两个来源都只认「能当毫秒用的正数」，拿不到就退回索引（与本机原有行为一致）。
-                    val dateText = (currentImage?.dateModified ?: currentTimeMillis)
+                    val dateTimestamp = (currentImage?.dateModified ?: currentTimeMillis)
                         ?.takeIf { it > 0L }
+                    val dateText = dateTimestamp
                         ?.let { timestamp -> formatDateForTopBar(timestamp) }
-                        ?: "${currentIndex + 1}/$totalCount"
+                        // r883（真机 P1-6）：空批（选了 0 项的清单直接开始整理）原来这里没有空值保护，
+                        // 渲染出「1/0」。与上方 INDEX 分支同一口径：空批显占位。
+                        ?: if (totalCount <= 0) "--" else "${currentIndex + 1}/$totalCount"
 
-                    Text(
-                        text = dateText,
-                        style = MaterialTheme.typography.displayMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = if (compactTopBar) LqFont.Headline else LqFont.Display
-                        ),
-                        color = textColor,
-                        maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .weight(1f)
-                            .offset(x = PageInsets.DECK_DATE_OFFSET)
+                    val dateStyle = MaterialTheme.typography.displayMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = if (compactTopBar) LqFont.Headline else LqFont.Display
                     )
+                    val dateModifier = Modifier
+                        .weight(1f)
+                        .offset(x = PageInsets.DECK_DATE_OFFSET)
+
+                    if (dateTimestamp != null) {
+                        // r887（R878 P1-5）：320dp×2.0 下日期被渲染成「2023…」——月份整个丢了，
+                        // 只剩年份 + 省略号，等于零信息。这里改成「按剩余宽度退让字号」的单行标题：
+                        // 先按令牌字号量宽，装不下就按 10% 递减，最低到 45%，保证「2023 Feb」
+                        // 整体可见（不截断、不出省略号）。1.0 字号 / 400dp 下第一档就装得下，
+                        // 渲染与改动前逐像素一致。
+                        FitSingleLineText(
+                            text = dateText,
+                            style = dateStyle,
+                            color = textColor,
+                            modifier = dateModifier
+                        )
+                    } else {
+                        Text(
+                            text = dateText,
+                            style = dateStyle,
+                            color = textColor,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            modifier = dateModifier
+                        )
+                    }
                 }
             }
         }
@@ -410,6 +430,66 @@ private fun TopBarActionGroup(
  */
 private fun formatDateForTopBar(timestamp: Long): String =
     com.tabula.v3.ui.util.LqDateFormat.monthYear(timestamp)
+
+/**
+ * r887（R878 P1-5）：单行标题「按剩余宽度退让字号」。
+ *
+ * 起因：320dp×2.0 字体下，牌堆顶栏左侧可用宽度只剩 ~110dp，而「2023 Feb」按令牌字号
+ * 需要 ~250dp ⇒ 原来 `maxLines = 1 + Ellipsis` 直接截成「2023…」：月份完全消失，
+ * 只剩个年份 + 省略号，等于这条信息不存在。
+ *
+ * 做法：用 `TextMeasurer` 在**当前密度（含 fontScale）**下实测单行宽度，从令牌字号开始
+ * 每档退 10%，取第一个装得下的档位（最低 45%）。这样：
+ * - 1.0 字号 / 宽屏：第一档就装得下 ⇒ 与改动前逐像素一致；
+ * - 320dp×2.0：落到 50%~45% 档（屏幕实际字号 ≈24~22sp），「2023 Feb」完整显示、不出省略号。
+ *
+ * 保底：真到 45% 还装不下（极端字号）才退回 Ellipsis，不再出现「只剩年份」。
+ */
+@Composable
+private fun FitSingleLineText(
+    text: String,
+    style: androidx.compose.ui.text.TextStyle,
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    // fontScale 必须进 key：sp→px 随字体缩放变，但 dp 宽度不变 —— 只按宽度缓存会拿到旧字号。
+    val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier = modifier) {
+        val availablePx = constraints.maxWidth
+        val baseSize = style.fontSize
+        // 降档表：100% → 45%（10% 一档，最后两档稍密，避免大字号下"少一档就差几 dp"）。
+        val fittedSize = remember(text, baseSize, availablePx, style, fontScale) {
+            if (availablePx <= 0 || baseSize == androidx.compose.ui.unit.TextUnit.Unspecified) {
+                baseSize
+            } else {
+                val scales = floatArrayOf(1f, 0.9f, 0.8f, 0.7f, 0.6f, 0.5f, 0.45f)
+                var chosen = scales.last()
+                for (scale in scales) {
+                    val measured = measurer.measure(
+                        text = text,
+                        style = style.copy(fontSize = baseSize * scale),
+                        softWrap = false,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Clip
+                    ).size.width
+                    if (measured <= availablePx) {
+                        chosen = scale
+                        break
+                    }
+                }
+                baseSize * chosen
+            }
+        }
+        Text(
+            text = text,
+            style = style.copy(fontSize = fittedSize),
+            color = color,
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+        )
+    }
+}
 
 /**
  * 操作图标按钮组件 - 统一的图标按钮样式

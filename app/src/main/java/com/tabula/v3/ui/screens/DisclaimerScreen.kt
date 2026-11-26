@@ -233,11 +233,16 @@ fun DisclaimerScreen(
             }
 
             // ========== 底部按钮区域（固定在底部） ==========
+            // r887（R878 P1-4）：2.0 字体下按钮文案「请先阅读完以上内容」需要两行，
+            // 原来 44dp 定高把第二行整行裁掉（看着像右侧被裁、还没有省略号）。
+            // 两个按钮都开 flexibleHeight（文案最多 2 行 + Ellipsis、高度随内容长），
+            // 并给按钮本身上方留 12dp 呼吸位 —— 之前卡片正文直接顶在按钮上沿，读起来像「贴底」。
+            // 底部仍由根 Box 的 navigationBarsPadding() 让出手势条（320dp 实测净空 ≈31dp）。
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 40.dp)
-                    .padding(bottom = 16.dp),
+                    .padding(top = 12.dp, bottom = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 AnimatedVisibility(
@@ -253,7 +258,8 @@ fun DisclaimerScreen(
                         },
                         tone = com.tabula.v3.ui.components.LqButtonTone.Primary,
                         accentColor = iOS18Blue,
-                        fillWidth = true
+                        fillWidth = true,
+                        flexibleHeight = true
                     )
                 }
 
@@ -266,7 +272,8 @@ fun DisclaimerScreen(
                         enabled = false,
                         tone = com.tabula.v3.ui.components.LqButtonTone.Primary,
                         accentColor = iOS18Blue,
-                        fillWidth = true
+                        fillWidth = true,
+                        flexibleHeight = true
                     )
                 }
             }
