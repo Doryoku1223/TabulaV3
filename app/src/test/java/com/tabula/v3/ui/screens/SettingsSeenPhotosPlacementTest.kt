@@ -33,7 +33,9 @@ class SettingsSeenPhotosPlacementTest {
             "VibrationSoundScreen.kt", // r852：设置二级页独立成文件后一并拼接
             "DisplaySettingsScreen.kt",
             "TagOrganizeScreen.kt", // r854：标签收纳独立成文件
-            "ReminderSettingsScreen.kt"
+            "ReminderSettingsScreen.kt",
+            // r864：索引/备份两组的行构造搬进 SettingsRowEnv.kt（「已看过的照片」在那里）。
+            "SettingsRowEnv.kt"
         ).mapNotNull { readSettingsFile(it) }
         if (parts.isEmpty()) {
             throw AssertionError("找不到 SettingsScreen.kt，测试需在 app 模块目录下运行")
@@ -51,7 +53,11 @@ class SettingsSeenPhotosPlacementTest {
         //   if (indexRows.isNotEmpty()) { SectionHeader("搜索与索引"); SettingsGroup { SettingsRows(...) } }
         // 标题字面量排在行声明**之后**，所以不能再拿「两个 SectionHeader 之间的位置」当分组边界。
         // 新边界＝这一组的行声明块（`val indexRows = buildList {` 到 `.matching(query, "搜索与索引")`）。
-        val groupStart = s.indexOf("val indexRows = buildList {")
+        // r864：这一组的构建方式从 `buildList { ... }` 变成 `buildIndexRows(rowEnv, query)`（搬进
+        // SettingsRowEnv.kt）。分组边界仍以「组声明块的起点」为准，两种写法都接受。
+        val groupStart = listOf("val indexRows = buildIndexRows(", "val indexRows = buildList {")
+            .map { s.indexOf(it) }
+            .firstOrNull { it >= 0 } ?: -1
         val groupEnd = s.indexOf(".matching(query, \"搜索与索引\")")
 
         assertTrue("源码里找不到「推荐模式」设置项", recommend >= 0)

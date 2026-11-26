@@ -50,7 +50,9 @@ class BatchProgressReminderTest {
             "ui/screens/VibrationSoundScreen.kt", // r852：设置页拆文件后一并拼接，语义仍是「这段内容必须存在」
             "ui/screens/DisplaySettingsScreen.kt",
             "ui/screens/TagOrganizeScreen.kt", // r854：标签收纳独立成文件
-            "ui/screens/ReminderSettingsScreen.kt"
+            "ui/screens/ReminderSettingsScreen.kt",
+            // r864：索引/备份两组（含「整理进度提醒」）搬进 SettingsRowEnv.kt，拼接后语义不变。
+            "ui/screens/SettingsRowEnv.kt"
         )
         assertTrue("设置页必须有「整理进度提醒」这一行", s.contains("title = \"整理进度提醒\""))
         // 只查「用户可见的功能名」：注释里保留「原名模拟流体云」是历史信息，不算违规。

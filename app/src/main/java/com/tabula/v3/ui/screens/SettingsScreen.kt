@@ -173,21 +173,6 @@ fun SettingsScreen(
     var showTopBarModeSheet by remember { mutableStateOf(false) }
     var showRecommendModeSheet by remember { mutableStateOf(false) }
 
-    // r862（P1-02 第九块）：「外观与显示」「整理与手势」两组的行构造搬到 SettingsRowBuilders.kt，
-    // 这里把它们的共同输入打成一个包（见该文件的 SettingsRowEnv 注释）。
-    val rowEnv = SettingsRowEnv(
-        context = context,
-        textColor = textColor,
-        secondaryTextColor = secondaryTextColor,
-        display = display,
-        actions = actions,
-        accentColor = accentColor,
-        currentTheme = currentTheme,
-        currentTopBarMode = currentTopBarMode,
-        onShowThemeSheet = { showThemeSheet = true },
-        onShowTopBarModeSheet = { showTopBarModeSheet = true },
-        onShowWidgetGuideSheet = { showWidgetGuideSheet = true }
-    )
 
     // r343：通知权限常驻入口（销 r243 遗留 —— 原来只有重复清单细条上一枚「开启通知」，算完就没了）。
     // 与下面显示设置页的 locationPermissionGranted 同一套：授权可能在系统设置里被改，回前台重查。
@@ -227,6 +212,32 @@ fun SettingsScreen(
             )
         }
     }
+
+    // r862–r864（P1-02 第九/十/十一块）：四组设置行的构造搬到 SettingsRowEnv.kt，
+    // 这里把它们的共同输入打成一个包。放在「通知权限」「已看照片」这些 state / 局部函数之后 ——
+    // 它们要被 rowEnv 捕获。
+    val rowEnv = SettingsRowEnv(
+        context = context,
+        textColor = textColor,
+        secondaryTextColor = secondaryTextColor,
+        display = display,
+        actions = actions,
+        index = index,
+        currentRecommendMode = currentRecommendMode,
+        seenCountShown = seenCountShown,
+        notificationEntryVisible = notificationEntryVisible,
+        notifyGranted = notifyGranted,
+        fluidCloudPermission = fluidCloudPermission,
+        accentColor = accentColor,
+        currentTheme = currentTheme,
+        currentTopBarMode = currentTopBarMode,
+        onShowThemeSheet = { showThemeSheet = true },
+        onShowTopBarModeSheet = { showTopBarModeSheet = true },
+        onShowWidgetGuideSheet = { showWidgetGuideSheet = true },
+        onShowRecommendModeSheet = { showRecommendModeSheet = true },
+        onShowResetSeenDialog = { showResetSeenDialog = true },
+        onOpenNotificationPermission = { openNotificationPermission() }
+    )
 
     Column(
             modifier = Modifier
@@ -299,68 +310,7 @@ fun SettingsScreen(
             }
 
             // ========== 3 搜索与索引 ==========
-            val indexRows = buildList {
-                add(SettingsRowSpec("本地索引", listOf("索引", "文字", "场景", "识别", "OCR", "搜索")) {
-                    SettingsItem(
-                        icon = Icons.Outlined.TextFormat,
-                        iconTint = Color(0xFF5E5CE6), // Indigo
-                        title = "本地索引",
-                        // r584：长文案会把标题挤出屏幕，只给百分比短格式。
-                        value = when {
-                            index.ocrIndexableCount <= 0 && index.visionIndexableCount <= 0 -> "未建立"
-                            index.ocrIndexedCount >= index.ocrIndexableCount &&
-                                index.visionIndexedCount >= index.visionIndexableCount &&
-                                index.ocrIndexableCount > 0 -> "文字 · 场景 已完成"
-                            else -> "文字 ${index.ocrIndexedCount * 100 / index.ocrIndexableCount.coerceAtLeast(1)}%" +
-                                " · 场景 ${index.visionIndexedCount * 100 / index.visionIndexableCount.coerceAtLeast(1)}%"
-                        },
-                        textColor = textColor,
-                        secondaryTextColor = secondaryTextColor,
-                        onClick = {
-                            HapticFeedback.lightTap(context)
-                            actions.onNavigateToOcrIndex()
-                        }
-                    )
-                })
-                add(SettingsRowSpec("推荐模式", listOf("推荐", "随机", "漫步", "相似", "排序", "新到旧")) {
-                    SettingsItem(
-                        icon = Icons.Outlined.Shuffle,
-                        iconTint = Color(0xFFBF5AF2), // Purple
-                        title = "推荐模式",
-                        value = when (currentRecommendMode) {
-                            RecommendMode.RANDOM_WALK -> "随机漫步"
-                            RecommendMode.SIMILAR -> "相似推荐"
-                            RecommendMode.DATE_DESC -> "由新到旧"
-                            RecommendMode.DATE_ASC -> "由旧到新"
-                            RecommendMode.SIZE_DESC -> "由大到小"
-                            RecommendMode.SIZE_ASC -> "由小到大"
-                        },
-                        textColor = textColor,
-                        secondaryTextColor = secondaryTextColor,
-                        onClick = {
-                            HapticFeedback.lightTap(context)
-                            showRecommendModeSheet = true
-                        }
-                    )
-                })
-                // r455/r595：与推荐模式是同一件事的两面——推荐决定怎么抽，这里决定抽过的不再抽。
-                // iOS 27 口径：重置收进这一行（右侧值即入口），不再单列一条重复项。
-                add(SettingsRowSpec("已看过的照片", listOf("看过", "已浏览", "重置", "冷却", "排除")) {
-                    SettingsItem(
-                        icon = Icons.Outlined.Refresh,
-                        iconTint = Color(0xFF30D158),
-                        title = "已看过的照片",
-                        value = "$seenCountShown 张 · 重置",
-                        textColor = textColor,
-                        secondaryTextColor = secondaryTextColor,
-                        showArrow = false,
-                        onClick = {
-                            HapticFeedback.lightTap(context)
-                            showResetSeenDialog = true
-                        }
-                    )
-                })
-            }.matching(query, "搜索与索引")
+            val indexRows = buildIndexRows(rowEnv, query)
 
             if (indexRows.isNotEmpty()) {
                 SectionHeader("搜索与索引", textColor)
@@ -369,84 +319,7 @@ fun SettingsScreen(
             }
 
             // ========== 4 备份与提醒 ==========
-            val backupRows = buildList {
-                add(SettingsRowSpec("NAS 同步", listOf("nas", "同步", "备份", "备份盘", "webdav")) {
-                    SettingsItem(
-                        icon = Icons.Outlined.Cloud,
-                        iconTint = LqColor.AccentBlue, // Blue
-                        title = "NAS 同步",
-                        value = "",
-                        textColor = textColor,
-                        secondaryTextColor = secondaryTextColor,
-                        onClick = {
-                            HapticFeedback.lightTap(context)
-                            actions.onNavigateToNasSync()
-                        }
-                    )
-                })
-                add(SettingsRowSpec("提醒设置", listOf("提醒", "通知", "每日", "每周")) {
-                    SettingsItem(
-                        icon = Icons.Outlined.Notifications,
-                        iconTint = Color(0xFFFF9F0A), // Orange
-                        title = "提醒设置",
-                        value = "",
-                        textColor = textColor,
-                        secondaryTextColor = secondaryTextColor,
-                        onClick = {
-                            HapticFeedback.lightTap(context)
-                            actions.onNavigateToReminderSettings()
-                        }
-                    )
-                })
-                if (notificationEntryVisible) {
-                    add(SettingsRowSpec("通知权限", listOf("权限", "通知", "状态栏")) {
-                        SettingsItem(
-                            icon = Icons.Outlined.NotificationsActive,
-                            iconTint = if (notifyGranted) Color(0xFF30D158) else Color(0xFFFF453A),
-                            title = "通知权限",
-                            value = NotificationPermissionPolicy.statusText(notifyGranted),
-                            textColor = textColor,
-                            secondaryTextColor = secondaryTextColor,
-                            onClick = {
-                                HapticFeedback.lightTap(context)
-                                openNotificationPermission()
-                            }
-                        )
-                    })
-                }
-                // r595：从「实验室」迁入。它本质是通知能力，紧挨「通知权限」才讲得通。
-                // r613：原名「模拟流体云」是 OPPO 专有说法，其它系统上根本不存在这个东西，
-                // 且实现固定走 MediaSession —— 小米上会被渲染成音乐播放器（带 00:00 进度条）。
-                // 改名「整理进度提醒」并改为全安卓通用实现，见 FluidCloudService 顶部注释。
-                add(SettingsRowSpec("整理进度提醒", listOf("通知", "状态栏", "剩余", "张数", "进度", "提醒")) {
-                    SettingsSwitchItem(
-                        icon = Icons.Outlined.Speed,
-                        iconTint = Color(0xFF5E5CE6), // Indigo
-                        title = "整理进度提醒",
-                        textColor = textColor,
-                        checked = display.fluidCloudEnabled,
-                        onCheckedChange = { enabled ->
-                            actions.onFluidCloudEnabledChange(enabled)
-                            if (enabled && Build.VERSION.SDK_INT >= 33 && !NasNotifier.canNotify(context)) {
-                                fluidCloudPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                            }
-                        }
-                    )
-
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp)
-                            .padding(bottom = 12.dp)
-                    ) {
-                        JustifiedNoteText(
-                            text = "整理照片时退出应用，通知栏会显示本批还剩多少张，点一下直接回到整理。需要通知权限。",
-                            color = secondaryTextColor.copy(alpha = 0.7f),
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                })
-            }.matching(query, "备份与提醒", "备份")
+            val backupRows = buildBackupRows(rowEnv, query)
 
             if (backupRows.isNotEmpty()) {
                 SectionHeader("备份与提醒", textColor)

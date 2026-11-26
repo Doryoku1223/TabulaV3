@@ -1102,6 +1102,39 @@ dex **19 个 / 最高 202 PASS**（`CollectionScreen` 179、`DeckScreen` 164）�
 **P1-02 还剩**：`SettingsScreen.kt` 771 行（含「搜索与索引」「备份与提醒」两组 —— 见上表，需先做子件化 +
 主函数本体约 500 行）；`CardStack.kt` 的 `SwipeableCardStackContent`（约 1430 行，需真机手感对比）。
 
+### r864（2026-11-26 11:0x）—— P1-02 第十一块：「搜索与索引」「备份与提醒」两组拆出（出货 679）
+
+**结论：r863 里"这两组必须先子件化"的判断偏保守，实际可以直接搬。** 本轮把两组搬进 `SettingsRowEnv.kt`，
+`SettingsScreen.kt` **876 → 644 行**（夜间至今：3427 → 644，累计 **-81%**）。
+
+**怎么解决的（r863 说挡住的四类依赖）**
+
+| 依赖 | 实际处理 |
+|---|---|
+| `fluidCloudPermission`（activity-result launcher） | **直接作为 env 字段**（`ManagedActivityResultLauncher<String, Boolean>`），由主函数传入 |
+| `openNotificationPermission()`（局部 fun） | 包成 lambda `onOpenNotificationPermission = { openNotificationPermission() }` 传进去 |
+| `notificationEntryVisible` / `notifyGranted` / `index` / `currentRecommendMode` / `seenCountShown` | env 加值字段 |
+| `showResetSeenDialog` / `showRecommendModeSheet`（写回） | env 加回调 |
+
+**代价（必须记住）**：env 里有 launcher 这种可变引用 ⇒ **不能再标 `@Immutable`**（那是撒谎）。
+已改成普通 class 并写明理由：rowEnv 只在主函数里构造、立即用于 build，不作为 composable 参数跨组合传递，
+没有跳过语义可依赖，去掉标注比留假承诺安全。
+
+**另外 rowEnv 的定义位置也要挪**：它现在捕获 `notificationEntryVisible` / `notifyGranted` /
+`openNotificationPermission()`，必须放在这些声明**之后**（本轮从 178 行挪到 `Column(` 之前）。
+
+**两个源码锚点测试要同步**
+- `BatchProgressReminderTest` 的 `mergedSource(...)` 加 `ui/screens/SettingsRowEnv.kt`（「整理进度提醒」在那）。
+- `SettingsSeenPhotosPlacementTest` 的分组边界锚点从 `val indexRows = buildList {` 改成**两种写法都接受**
+  （`buildIndexRows(` / `buildList {`），否则报"找不到分组声明块"。
+
+**门禁（679）**：tests **1526 / 0 / 8**（`--rerun-tasks`）+ detekt 0 + lint 0 Error + dex **19 个 / 最高 202 PASS**。
+**出货** = `两清-r864-设置页索引与备份两组拆出-0.61.91.apk`（133,695,692 B / md5 `820e4e76c468acc68cfcc5b32b506b9f`）。
+**只发 679。**
+
+**P1-02 还剩**：`SettingsScreen.kt` 644 行（六组行构造已全部搬出，剩下的是主体布局 + 各种 sheet/dialog）；
+`CardStack.kt` 的 `SwipeableCardStackContent`（约 1430 行，需真机手感对比，风险最高）。
+
 ## 🗂 历史与明细
 
 - **`docs/AUDIT-2026-11-25.md`**：**全面审查 + 接手清单**（P0 未验 bug / P1 结构性能 / P2 交互无障碍 / P3 功能增强 / 外部开源借鉴表 / 已拍板不做）。**要开新活先看它。**
