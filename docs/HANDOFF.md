@@ -306,7 +306,7 @@
 
 ### 0. 一句话现状
 
-- **HEAD**（以 `git log -1` 为准），版本 **703 / 0.62.15-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **HEAD**（以 `git log -1` 为准），版本 **713 / 0.62.25-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
 - **出货包** = `两清-r876-牌堆文案与无障碍进资源-0.62.2.apk`（133,806,144 B / md5 `6ccd2ffa8cfa988602f0ba19449ea66e`）；
   dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=202`（余量 53，**不急**）。**只发 690**，更早全部作废。
 - **GATE** = `testDebugUnitTest` **1558 通过 / 0 失败 / 8 skipped**（⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量）
@@ -2017,6 +2017,33 @@ FixedTagBar / AlbumDropTarget 四处真玻璃文字。
 `pressScale` 传了两次、`kotlin-classes/debug` 删不掉（别的 gradle 在用）、`GlassDockConsistencyTest` 假红
 （门禁跑的时候玻璃文件正在被改，重跑就绿）。**号也撞了三回**：698→699、701→703、r886→r887。
 结论不变：共享 `build.gradle.kts` 与 `HANDOFF.md` 的并行，动手前先看 `git log -1` 和当前版本值。
+
+### r897（2026-11-27 08:0x）—— 三页 i18n + release 备机复验（出货 713）
+
+**并行三路（文件零重叠）**，i18n 全仓 **964 → 859 处 / 111 → 110 文件**：
+
+| 文件 | 迁移 | 资源 |
+|---|---|---|
+| `MainActivity.kt` | 46 → 2 | `strings_shell.xml` 39 键 |
+| `CollectionScreen.kt`（四清单外壳） | 42 → 19 | `strings_collection_shell.xml` 40 键 |
+| `MediaInfo.kt` | **38 → 0** | `strings_mediainfo.xml` 65 键 |
+
+**做法上的两个关键决定**
+1. **`CollectionScreen` 用「旁挂 labelRes」而非改 enum 签名**：4 个 enum 的 `label` 仍保留字面量，
+   另加 `labelRes` 供本页用 ⇒ **零外部文件改动**（`AlbumViewScreen` 与 `CollectionFiltersTest` 不受影响）。
+   代价是 17 条中文留在 enum 里，收口要等下一轮连 `AlbumViewScreen` 一起改。
+2. **两个纯 JVM 测试改成断言资源键**：`assertEquals(R.string.mi_file, row.labelRes)`，
+   而不是引 Robolectric 去 `getString`。保住"算对了"这条真契约，又不依赖中文。
+
+**release 包在备机复验通过**（这是 P0-2 拍板的关键证据）
+装 713 版到 Galaxy S10e（320dp）：安装成功（复用 debug keystore ⇒ 原地覆盖、数据未丢）→ 启动无崩溃 →
+首页渲染正常（标题 / 卡片 / 「5 张待整理」/ 底部胶囊）→ 查看器正常（黑底 + 页码 + 详情胶囊）。
+`dumpsys package` 确认**无 `debuggable` 标记**，包 **58.2 MB**（debug 是 134.5 MB）。
+⚠️ 卡片是黑的**不是 Coil 问题** —— 那 5 张是 0 B 测试文件，查看器里黄色感叹号就是"文件损坏"提示。
+
+**未完成的**：`NasScanReport.kt`（38 处）那路在等"要不要顺带改 `NasBackgroundScanWorker.kt` 3 行"的授权时结束了，
+**本轮没做**。下一轮连 `NasScanReportTest` / `NasScanReportDirectoryTest` 一起做（两个测试要把
+"整句精确相等"改成"资源键 + 参数元组"）。
 
 ## 🗂 历史与明细
 
