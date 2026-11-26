@@ -430,145 +430,55 @@ fun SettingsScreen(
 
     // ========== 各种底栏 (Modals) ==========
         
-        // 主题选择
+        // 主题选择（r865：三个底栏抽到 ThemeModeSheet.kt，这里只负责把写回动作传进去）
         if (showThemeSheet) {
-            CustomBottomSheet(
-                title = "选择主题",
-                onDismiss = { showThemeSheet = false },
+            ThemeModeSheet(
+                currentTheme = currentTheme,
+                accentColor = accentColor,
+                textColor = textColor,
                 containerColor = com.tabula.v3.ui.components.lqSheetColor(isDarkTheme),
-                textColor = textColor
-            ) {
-                OptionItem("跟随系统", currentTheme == ThemeMode.SYSTEM, accentColor, textColor) {
-                    val mode = ThemeMode.SYSTEM
+                onSelect = { mode ->
                     currentTheme = mode
                     preferences.themeMode = mode
                     actions.onThemeChange(mode)
                     showThemeSheet = false
-                }
-                OptionItem("浅色模式", currentTheme == ThemeMode.LIGHT, accentColor, textColor) {
-                    val mode = ThemeMode.LIGHT
-                    currentTheme = mode
-                    preferences.themeMode = mode
-                    actions.onThemeChange(mode)
-                    showThemeSheet = false
-                }
-                OptionItem("深色模式", currentTheme == ThemeMode.DARK, accentColor, textColor) {
-                    val mode = ThemeMode.DARK
-                    currentTheme = mode
-                    preferences.themeMode = mode
-                    actions.onThemeChange(mode)
-                    showThemeSheet = false
-                }
-                // 液态玻璃已移至实验室
-            }
+                },
+                onDismiss = { showThemeSheet = false }
+            )
         }
 
         // 顶部显示模式选择
         if (showTopBarModeSheet) {
-            CustomBottomSheet(
-                title = "顶部显示模式",
-                onDismiss = { showTopBarModeSheet = false },
+            TopBarModeSheet(
+                currentTopBarMode = currentTopBarMode,
+                accentColor = accentColor,
+                textColor = textColor,
                 containerColor = com.tabula.v3.ui.components.lqSheetColor(isDarkTheme),
-                textColor = textColor
-            ) {
-                OptionItem("索引 (1/15)", currentTopBarMode == TopBarDisplayMode.INDEX, accentColor, textColor) {
-                    val mode = TopBarDisplayMode.INDEX
+                onSelect = { mode ->
                     currentTopBarMode = mode
                     preferences.topBarDisplayMode = mode
                     actions.onTopBarModeChange(mode)
                     showTopBarModeSheet = false
-                }
-                OptionItem("日期 (Jan 2026)", currentTopBarMode == TopBarDisplayMode.DATE, accentColor, textColor) {
-                    val mode = TopBarDisplayMode.DATE
-                    currentTopBarMode = mode
-                    preferences.topBarDisplayMode = mode
-                    actions.onTopBarModeChange(mode)
-                    showTopBarModeSheet = false
-                }
-            }
+                },
+                onDismiss = { showTopBarModeSheet = false }
+            )
         }
 
         // 推荐模式选择
         if (showRecommendModeSheet) {
-            CustomBottomSheet(
-                title = "推荐模式",
-                onDismiss = { showRecommendModeSheet = false },
+            RecommendModeSheet(
+                currentRecommendMode = currentRecommendMode,
+                accentColor = accentColor,
+                textColor = textColor,
                 containerColor = com.tabula.v3.ui.components.lqSheetColor(isDarkTheme),
-                textColor = textColor
-            ) {
-                OptionItem(
-                    title = "随机漫步",
-                    subtitle = "真正随机抽取，已看过的照片短期内不会再次出现",
-                    isSelected = currentRecommendMode == RecommendMode.RANDOM_WALK,
-                    accentColor = accentColor,
-                    textColor = textColor
-                ) {
-                    currentRecommendMode = RecommendMode.RANDOM_WALK
-                    preferences.recommendMode = RecommendMode.RANDOM_WALK
-                    actions.onRecommendModeChange()  // 通知主页刷新
-                    showRecommendModeSheet = false
-                }
-                OptionItem(
-                    title = "相似推荐",
-                    subtitle = "优先推荐相似照片，帮助清理连拍和重复照片",
-                    isSelected = currentRecommendMode == RecommendMode.SIMILAR,
-                    accentColor = accentColor,
-                    textColor = textColor
-                ) {
-                    currentRecommendMode = RecommendMode.SIMILAR
-                    preferences.recommendMode = RecommendMode.SIMILAR
-                    actions.onRecommendModeChange()  // 通知主页刷新
-                    showRecommendModeSheet = false
-                }
-                OptionItem(
-                    title = "由新到旧",
-                    subtitle = "按照片时间从新往旧一批批过，适合定期清理新增照片",
-                    isSelected = currentRecommendMode == RecommendMode.DATE_DESC,
-                    accentColor = accentColor,
-                    textColor = textColor
-                ) {
-                    currentRecommendMode = RecommendMode.DATE_DESC
-                    preferences.recommendMode = RecommendMode.DATE_DESC
+                onSelect = { mode ->
+                    currentRecommendMode = mode
+                    preferences.recommendMode = mode
                     actions.onRecommendModeChange()
                     showRecommendModeSheet = false
-                }
-                OptionItem(
-                    title = "由旧到新",
-                    subtitle = "按照片时间从旧往新过，先把最久没动的清完",
-                    isSelected = currentRecommendMode == RecommendMode.DATE_ASC,
-                    accentColor = accentColor,
-                    textColor = textColor
-                ) {
-                    currentRecommendMode = RecommendMode.DATE_ASC
-                    preferences.recommendMode = RecommendMode.DATE_ASC
-                    actions.onRecommendModeChange()
-                    showRecommendModeSheet = false
-                }
-                OptionItem(
-                    title = "由大到小",
-                    subtitle = "按文件占用从大往小过，腾空间时先处理最贵的几张",
-                    isSelected = currentRecommendMode == RecommendMode.SIZE_DESC,
-                    accentColor = accentColor,
-                    textColor = textColor
-                ) {
-                    currentRecommendMode = RecommendMode.SIZE_DESC
-                    preferences.recommendMode = RecommendMode.SIZE_DESC
-                    actions.onRecommendModeChange()
-                    showRecommendModeSheet = false
-                }
-                OptionItem(
-                    title = "由小到大",
-                    subtitle = "按文件占用从小到大过，先把零碎的清完",
-                    isSelected = currentRecommendMode == RecommendMode.SIZE_ASC,
-                    accentColor = accentColor,
-                    textColor = textColor
-                ) {
-                    currentRecommendMode = RecommendMode.SIZE_ASC
-                    preferences.recommendMode = RecommendMode.SIZE_ASC
-                    actions.onRecommendModeChange()
-                    showRecommendModeSheet = false
-                }
-            }
+                },
+                onDismiss = { showRecommendModeSheet = false }
+            )
         }
 }
 

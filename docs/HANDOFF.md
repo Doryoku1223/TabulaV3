@@ -1135,6 +1135,26 @@ dex **19 个 / 最高 202 PASS**（`CollectionScreen` 179、`DeckScreen` 164）�
 **P1-02 还剩**：`SettingsScreen.kt` 644 行（六组行构造已全部搬出，剩下的是主体布局 + 各种 sheet/dialog）；
 `CardStack.kt` 的 `SwipeableCardStackContent`（约 1430 行，需真机手感对比，风险最高）。
 
+### r865（2026-11-26 11:2x）—— P1-02 第十二块：设置页三个选项型底栏拆出（出货 680）
+
+**改动**：主题 / 顶部显示模式 / 推荐模式三个 `CustomBottomSheet` 搬到新文件 **`ThemeModeSheet.kt`**。
+`SettingsScreen.kt` **644 → 554 行**（夜间至今：3427 → 554，累计 **-84%**）。
+
+**抽法**：三者形状完全一样（标题 + 若干 `OptionItem` + 选中态 + 点选即关），差别只在**选项清单**和
+"当前选中哪个"。所以它们只收 `current*` + `onSelect(mode)` + `onDismiss`，「写 DataStore + 更新本地 state +
+通知主页刷新」那一串留在调用方 —— **弹层不该知道存储**。
+
+**文件命名**：detekt `Filename` 要求与其中一个顶层声明同名，故叫 `ThemeModeSheet.kt`（内含
+`ThemeModeSheet` / `TopBarModeSheet` / `RecommendModeSheet`）。r862 栽过 `MatchingDeclarationName`，这次一次到位。
+
+**门禁（680）**：tests **1526 / 0 / 8**（`--rerun-tasks`）+ detekt 0 + lint 0 Error + dex **19 个 / 最高 202 PASS**。
+**出货** = `两清-r865-设置页三个底栏拆出-0.61.92.apk`
+（133,695,692 B / md5 `eb110e98f5a889dced52d3d1a9ad73d9`）。**只发 680。**
+
+**P1-02 状态**：设置页 3427 → 554（仅剩主体布局 + 两个确认/引导弹层 + 搜索框），六组行构造与三个选项底栏
+全部独立成文件。**可视为本页拆分完成**。剩 `CardStack.kt` 的 `SwipeableCardStackContent`（约 1430 行）
+与 P1-04（相似算法）两块大件。
+
 ## 🗂 历史与明细
 
 - **`docs/AUDIT-2026-11-25.md`**：**全面审查 + 接手清单**（P0 未验 bug / P1 结构性能 / P2 交互无障碍 / P3 功能增强 / 外部开源借鉴表 / 已拍板不做）。**要开新活先看它。**
