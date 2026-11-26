@@ -64,3 +64,15 @@
   `SettingsScreen 12`/`VibrationSoundScreen 11`）；`NasIsolationFeedback`/`SystemTrashCheck`/`DeckMedia`/`GalleryGrouping`/
   `CardPlaceResolver`/`MediaInfo`/`NasScanReport`/`CrashLog` 都是非 Composable，属结构改造。
 - 时间实耗 32 分钟；门禁两跑（首红 + 复跑 1m43s）+ assemble 1m22s，比预估快。
+
+## r896 · 2026-11-27 06:32–06:55 · 出货 712 / 0.62.24
+- 五路并行 i18n（白名单零重合）：`TagOrganizeScreen` 14→0 / `OnboardingScreen` 14→0 /
+  `ReminderSettingsScreen` 12→0 / `VibrationSoundScreen` 11→0 / `SettingsScreen` 12→0。
+  全仓 1027→964 处 / 116→111 文件，5 个中英成对资源文件 60 键、零死键。commit `f1159e9a`。
+- 门禁：1578 / 0 / 8、detekt 0、lint 0 Error（173 Warning，`PluralsCandidate` 123→124）、assembleDebug 成功。
+  编译首跑即绿（无 import 漏写）；本轮**没**出现 r895 那种 Robolectric 默认 en 的红（事先扫过测试里 43 条中文值，只命中路径/注释）。
+- 备机 S10e/320dp：设置主页(顶)/标签收纳/振动与声音/提醒设置**四页 `ImageChops` bbox 全 `None`**，对照组非空。
+- 顺带把 P2「底部动作栏只有图标可点」**证伪**（只点文字行 y=2148，比 clickable 下缘 2113 低 35px，照样弹「删除图片」）
+  ⇒ `uiautomator` 把标签文本裁到容器边界是假象，不是缺陷。判"点没反应"必须先用截图确认无残留弹框。
+- **下一轮必须换挡**：能直接派的 Composable 页已清空，剩下的都是非 Composable（67%）/enum 文案 / `MainActivity`，
+  属结构改造；另 `SettingsRowEnv 117` 搜索别名等在「待拍板 #5」，别硬派。
