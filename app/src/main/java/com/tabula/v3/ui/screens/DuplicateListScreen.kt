@@ -184,6 +184,11 @@ fun DuplicateListScreen(
     recycleBytes: Long = 0L
 ) {
     val context = LocalContext.current
+
+    // r874（用户拍板）：底部补分享 + 收藏（回收站/隔离区除外，那两个页面刻意不做）。
+    val favPrefs = com.tabula.v3.data.preferences.rememberAppPreferences()
+    var favoriteIds by remember { mutableStateOf(favPrefs.favoriteImageIds) }
+    val shareViewer = com.tabula.v3.ui.components.rememberShareLauncher()
     val colors = rememberPairColors()
     val accentColor = LqColor.AccentBlue
     // r249：清理战果累计（全 App 软删链路尾端累加，持久化）。
@@ -525,6 +530,18 @@ fun DuplicateListScreen(
                 initialIndex = local.fullStartIndex.coerceIn(0, pages.lastIndex)
             ),
             onDismiss = { local.fullOpen = false },
+            onShare = { item ->
+                item.imageOrNull?.let { image -> shareViewer(listOf(com.tabula.v3.ui.components.ShareIntents.targetOf(image))) }
+            },
+            isFavorite = { item -> item.imageOrNull?.id?.toString() in favoriteIds },
+            onToggleFavorite = { item ->
+                item.imageOrNull?.let { image ->
+                    val id = image.id.toString()
+                    val next = if (id in favoriteIds) favoriteIds - id else favoriteIds + id
+                    favPrefs.favoriteImageIds = next
+                    favoriteIds = next
+                }
+            },
             onDelete = { item ->
                 item.imageOrNull?.let { victim ->
                     local.fullOpen = false

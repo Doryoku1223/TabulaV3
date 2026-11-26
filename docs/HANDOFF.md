@@ -7,9 +7,9 @@
 
 ### 0. 一句话现状
 
-- **HEAD**（r873，以 `git log -1` 为准），版本 **687 / 0.61.99-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
-- **出货包** = `两清-r873-英文名Cull与OCR改长按-0.61.99.apk`（133,778,512 B / md5 `0a320181f08ff431a2d5c9d1fd111172`）；
-  dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=202`（余量 53，**不急**）。**只发 687**，更早全部作废。
+- **HEAD**（r874，以 `git log -1` 为准），版本 **688 / 0.62.0-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **出货包** = `两清-r874-查看器补分享与收藏-0.62.0.apk`（133,794,900 B / md5 `0091c70208492362f16cbd7f4ac3adc4`）；
+  dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=202`（余量 53，**不急**）。**只发 688**，更早全部作废。
 - **GATE** = `testDebugUnitTest` **1542 通过 / 0 失败 / 8 skipped**（⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量）
   + detekt 0 + lint **0 Error**。
 - **P1-02 大文件拆分已基本完成**：`SettingsScreen.kt` 3427 → **554**（六组行构造 → `SettingsRowEnv.kt`，
@@ -1351,6 +1351,26 @@ dump 到 `Appearance / Theme / Top Bar / Display / Liquid Glass / Home Widget / 
 
 **⚠️ 未设备目视**：长按分流（尤其"动态照片优先"）必须在真机上验 —— 长按一张普通截图应弹浮层、
 长按一张 Live Photo 应播放，两者都不能出错。
+
+### r874（2026-11-26 16:0x）—— 查看器补分享/收藏（出货 688）
+
+**用户澄清（更正 r873 里的理解）**：底部缺的是「**分享和收藏**」，不是搜索；
+并且**回收站、隔离区不用**这两个动作。
+
+**改动**
+- **补** `DuplicateListScreen`（重复清单的大图）、`PhotoSearchScreen`（搜索结果的大图）：
+  `onShare` + `isFavorite` + `onToggleFavorite`（写 `favPrefs.favoriteImageIds`）。
+- **移除** `RecycleBinScreen` 的 `onShare` 及其 `rememberShareLauncher`（回收站按用户要求不做分享）。
+- 隔离区本来就没有，未动。
+
+**未做（下一轮）**：`NasOnlyCollectionScreen` / `SizeMismatchCollectionScreen` 的**收藏**（它们已有分享）、
+`NasDuplicateGroupsScreen` 的分享+收藏。这三处不是遗漏，是本轮时间用尽，按同一模板补即可。
+
+**门禁（688）**：tests **1542 / 0 / 8** + detekt 0 + lint 0 Error + dex **19 个 / 最高 202 PASS**
+（`RecycleBinScreenKt` 因移除分享降到 150）。
+**出货** = `两清-r874-查看器补分享与收藏-0.62.0.apk`（133,794,900 B / md5 `0091c70208492362f16cbd7f4ac3adc4`）。**只发 688。**
+
+**⚠️ 未设备目视**：分享胶囊与心形只在传了回调的页面出现，需要在真机上逐个页面确认（尤其重复清单两页对比的布局）。
 
 ## 🗂 历史与明细
 

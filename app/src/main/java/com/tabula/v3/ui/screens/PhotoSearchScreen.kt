@@ -2,6 +2,7 @@ package com.tabula.v3.ui.screens
 
 import androidx.compose.foundation.background
 import com.tabula.v3.ui.components.asViewerItem
+import com.tabula.v3.ui.components.imageOrNull
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -107,6 +108,11 @@ fun PhotoSearchScreen(
     onNavigateBack: () -> Unit
 ) {
     val context = LocalContext.current
+
+    // r874（用户拍板）：底部补分享 + 收藏（回收站/隔离区除外，那两个页面刻意不做）。
+    val favPrefs = com.tabula.v3.data.preferences.rememberAppPreferences()
+    var favoriteIds by remember { mutableStateOf(favPrefs.favoriteImageIds) }
+    val shareViewer = com.tabula.v3.ui.components.rememberShareLauncher()
     val repository = remember(context) { OcrIndexRepository.of(context) }
     // r558：场景/物品标签库（另一套缓存，另一套识别器）。
     val visionRepository = remember(context) { VisionIndexRepository.of(context) }
@@ -391,6 +397,18 @@ fun PhotoSearchScreen(
                     sourceRect = state.sourceRect
                 ),
                 onDismiss = { viewer = null },
+            onShare = { item ->
+                item.imageOrNull?.let { image -> shareViewer(listOf(com.tabula.v3.ui.components.ShareIntents.targetOf(image))) }
+            },
+            isFavorite = { item -> item.imageOrNull?.id?.toString() in favoriteIds },
+            onToggleFavorite = { item ->
+                item.imageOrNull?.let { image ->
+                    val id = image.id.toString()
+                    val next = if (id in favoriteIds) favoriteIds - id else favoriteIds + id
+                    favPrefs.favoriteImageIds = next
+                    favoriteIds = next
+                }
+            },
                 onPageChange = { index ->
                     val next = state.batch.getOrNull(index)
                     if (next != null) viewer = state.copy(image = next, index = index)
