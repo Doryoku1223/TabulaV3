@@ -7,7 +7,7 @@
 
 ### 0. 一句话现状
 
-- **HEAD**（r886，以 `git log -1` 为准），版本 **702 / 0.62.14-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **HEAD**（以 `git log -1` 为准），版本 **703 / 0.62.15-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
 - **出货包** = `两清-r876-牌堆文案与无障碍进资源-0.62.2.apk`（133,806,144 B / md5 `6ccd2ffa8cfa988602f0ba19449ea66e`）；
   dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=202`（余量 53，**不急**）。**只发 690**，更早全部作废。
 - **GATE** = `testDebugUnitTest` **1558 通过 / 0 失败 / 8 skipped**（⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量）
@@ -16,13 +16,13 @@
   三个选项底栏 → `ThemeModeSheet.kt`）；`CardStack.kt` 3560 → **1710**（`DeckCardView.kt` / `DrawModeParams.kt` 已分出）。
   剩 `SwipeableCardStackContent` 一块（约 1430 行）—— **必须真机滑一轮验手感（甩卡/回弹/下滑归类/上滑删除），不要盲切**。
 - **未验清单已换血（2026-11-26 真机双机实测后）**：原 ①–④ 全部销账（P0-03 横版比例 ✓、r860 回收站行/提示条省略号 ✓、
-  `SwipeableCardStackContent` 手感 ✓、r870 查看器 OCR 浮层 ✓）。**未修缺陷队列 = `docs/BUG-QUEUE-真机-2026-11-26.md`**
+  `SwipeableCardStackContent` 手感 ✓、r870 查看器 OCR 浮层 ✓）。**未完成队列 = `docs/TODO.md`（唯一入口，P0/P1/P2 + 已完成 + 已否决）**；证据与过程在 `docs/archive/`
   **r883（0.62.9/697）复验**：P0「回到图库」、#2 回收站顶栏 320dp、#3 设置页 2.0、#4 须知按钮、#5 月标题/图集名、
   #6 空态 1/0 —— 全部真机通过；#8 归档确认框**只做了同进程 snooze**（`remember`，重启又弹）。
-  **下一步直接开工的三条**（改法 + 验收）见 `docs/FIX-LIST-一条改动-2026-11-26.md`：
+  **下一步直接开工的三条**（改法 + 验收）见 `docs/archive/FIX-LIST-一条改动-2026-11-26.md`（已归档）：
   ① 大文件入口补两行实参（`topLargeFilesBytes` / `onOpenTopLargeFiles`，并去掉默认值）；② snooze 落 prefs；
   ③ 进度通知改普通 notify（绕开前台服务 5 秒窗口）。
-  窄屏与大字体的**临界字号逐档量过**，改法见 `docs/PLAN-320dp-large-font.md`。实测见 `docs/TEST-真机-2026-11-26-r877.md`（§7–§15）。
+  窄屏与大字体的**临界字号逐档量过**，改法见 `docs/archive/PLAN-320dp-large-font.md`，实测见 `docs/archive/TEST-真机-2026-11-26-r877.md`（§7–§15）。
 - **仍未验**：① 隔离区「提交」永久删除（不可恢复，按约定不做）；② 大小不同页**有数据**的情况（当前 0 项熔断）；
   ③ P1-04 相似照片算法**准确率**（只验了「相似推荐」能出卡）；④ ~~r871 大文件页入口~~ ⇒ 已查明是**死入口**（永不渲染），见 FIX-LIST 第 1 条。
 - ⚠️ **备用机会锁屏且有锁屏凭据**（`wm dismiss-keyguard` 无效、`locksettings set-disabled` 要口令）⇒ 真机目视随时可能整轮不可用。

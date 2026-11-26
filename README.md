@@ -14,6 +14,16 @@
 >
 > 设计文档见 [`docs/superpowers/specs/`](docs/superpowers/specs/)。
 
+**开发与交接文档导航**
+
+| 想知道 | 看 |
+|---|---|
+| **还剩什么没做** | [`docs/TODO.md`](docs/TODO.md) —— 待办唯一入口（P0/P1/P2 + 已完成 + 已否决） |
+| 现在是什么状态、每一轮改了什么 | [`docs/HANDOFF.md`](docs/HANDOFF.md) |
+| 多语言进度与坑 | [`docs/I18N-PLAN.md`](docs/I18N-PLAN.md) |
+| 液态玻璃的验收清单 | [`docs/GLASS-EDGE-CHECKLIST.md`](docs/GLASS-EDGE-CHECKLIST.md) |
+| 历史证据（缺陷复现、审查、原型） | [`docs/archive/`](docs/archive/) —— **已结案，不要当现状读** |
+
 ---
 
 <p align="center">
