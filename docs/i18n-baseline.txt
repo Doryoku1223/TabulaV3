@@ -116,7 +116,6 @@ com/tabula/v3/ui/screens/PhotoSearchRanking.kt 1
 com/tabula/v3/ui/screens/PhotoSearchScreen.kt 25
 com/tabula/v3/ui/screens/PlaceIndexBuilder.kt 2
 com/tabula/v3/ui/screens/PrivacyPolicyScreen.kt 19
-com/tabula/v3/ui/screens/RecycleBinScreen.kt 34
 com/tabula/v3/ui/screens/RecycleClearSummary.kt 3
 com/tabula/v3/ui/screens/RecycleGrouping.kt 1
 com/tabula/v3/ui/screens/RecycleRowLabel.kt 2

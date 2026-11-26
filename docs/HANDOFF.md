@@ -7,7 +7,7 @@
 
 ### 0. 一句话现状
 
-- **HEAD**（r878，以 `git log -1` 为准），版本 **692 / 0.62.4-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **HEAD**（r879，以 `git log -1` 为准），版本 **693 / 0.62.5-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
 - **出货包** = `两清-r876-牌堆文案与无障碍进资源-0.62.2.apk`（133,806,144 B / md5 `6ccd2ffa8cfa988602f0ba19449ea66e`）；
   dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=202`（余量 53，**不急**）。**只发 690**，更早全部作废。
 - **GATE** = `testDebugUnitTest` **1547 通过 / 0 失败 / 8 skipped**（⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量）
@@ -1476,6 +1476,23 @@ i18n 基线降到 **135 文件 / 2060 处**（本轮 −14）。
 **门禁（692）**：tests **1547 / 0 / 8** + detekt 0 + lint 0 Error + dex **19 个 / 最高 207 PASS**（余量 48）。
 i18n 基线 **134 文件 / 2033 处**（本轮 −27）。
 **出货** = `两清-r878-隔离区文案进资源-0.62.4.apk`（133,823,152 B / md5 `325bc3a2e6566cca34772879cb50d9bd`）。**只发 692。**
+
+### r879（2026-11-26 18:3x）—— i18n B2 第二页：回收站（出货 693）
+
+**改动**：`RecycleBinScreen.kt` 的 34 条进资源。新增 `recycle_*` 20 个键 + 复用
+`common_cancel` / `common_delete` / `common_restore` / `common_video` / `common_undo`，
+另新增 `common_select_all` / `common_deselect_all`。
+
+覆盖：顶栏（清空/更多/自动清理开关两档文案）、多选（全选/取消全选/已选中）、行内动作
+（还原/彻底删除/恢复/删除）、两个确认框、`%1$d 项待处理 · 约 %2$s`、排序两项、分组两项、空态两句。
+
+**这页的坑**：`context` 分散在三个 composable 里（主屏、`RecycleBinTopBar`、`EmptyRecycleBin`），
+每个都要单独补 —— 前两个报错时容易漏第三个。补的时候注意别插进参数默认 lambda（r878 刚踩过）。
+
+**门禁（693）**：tests **1547 / 0 / 8** + detekt 0 + lint 0 Error + dex **19 个 / 最高 207 PASS**。
+i18n 基线 **133 文件 / 1999 处**（本轮 −34）—— **首次跌破 2000**。
+测试同步：`RecycleBinSelectAllTest` 原钉 `"取消全选"` 字面量，改为钉 `R.string.common_deselect_all` / `common_select_all`。
+**出货** = `两清-r879-回收站文案进资源-0.62.5.apk`（133,832,752 B / md5 `03112c3effecdc8fc5b4e7fe98cb1454`）。**只发 693。**
 
 ## 🗂 历史与明细
 

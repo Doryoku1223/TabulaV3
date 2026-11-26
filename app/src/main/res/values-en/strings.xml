@@ -124,4 +124,28 @@
     <string name="quarantine_phone_skip">Not now</string>
     <string name="quarantine_thumb_video">Video thumbnail</string>
     <string name="quarantine_thumb_photo">Photo thumbnail</string>
+
+
+    <!-- r879（B2）：回收站 -->
+    <string name="common_select_all">Select all</string>
+    <string name="common_deselect_all">Deselect all</string>
+    <string name="recycle_title">Recycle Bin</string>
+    <string name="recycle_pending">%1$d items · about %2$s</string>
+    <string name="recycle_empty_title">Recycle Bin is empty</string>
+    <string name="recycle_empty_sub">No deleted photos</string>
+    <string name="recycle_auto_on_full">Auto-clean after 30 days: on (expired items are removed when you open this page)</string>
+    <string name="recycle_auto_off_full">Auto-clean after 30 days: off (expired items are kept)</string>
+    <string name="recycle_auto_on">Auto-clean after 30 days: on</string>
+    <string name="recycle_auto_off">Auto-clean after 30 days: off</string>
+    <string name="recycle_restore">Put back</string>
+    <string name="recycle_delete_forever">Delete permanently</string>
+    <string name="recycle_empty_bin">Empty Recycle Bin</string>
+    <string name="recycle_empty_action">Empty</string>
+    <string name="recycle_move_to_system">Move to system Recently Deleted</string>
+    <string name="recycle_selected">Selected</string>
+    <string name="recycle_more">More options</string>
+    <string name="recycle_sort_newest">Newest first</string>
+    <string name="recycle_sort_oldest">Oldest first</string>
+    <string name="recycle_group_album">Group by album</string>
+    <string name="recycle_group_none">No grouping</string>
 </resources>

@@ -18,7 +18,9 @@ class RecycleBinSelectAllTest {
     fun `selection bar offers select all`() {
         assertTrue("要传 selectAllLabel", src.contains("selectAllLabel = selectAllLabel"))
         assertTrue("要传 onToggleSelectAll", src.contains("onToggleSelectAll = onToggleSelectAll"))
-        assertTrue("选中数等于总数时显示取消全选", src.contains("\"取消全选\""))
+        // r879：文案迁进 strings.xml ⇒ 钉资源键（文案本体由 i18n 基线管）。
+        assertTrue("选中数等于总数时显示取消全选", src.contains("R.string.common_deselect_all"))
+        assertTrue("全选未选中时显示全选", src.contains("R.string.common_select_all"))
     }
 
     @Test

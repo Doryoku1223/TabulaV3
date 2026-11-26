@@ -120,4 +120,28 @@
     <string name="quarantine_phone_skip">不用了</string>
     <string name="quarantine_thumb_video">视频缩略图</string>
     <string name="quarantine_thumb_photo">照片缩略图</string>
+
+
+    <!-- r879（B2）：回收站 -->
+    <string name="common_select_all">全选</string>
+    <string name="common_deselect_all">取消全选</string>
+    <string name="recycle_title">回收站</string>
+    <string name="recycle_pending">%1$d 项待处理 · 约 %2$s</string>
+    <string name="recycle_empty_title">回收站空空如也</string>
+    <string name="recycle_empty_sub">暂无被删除的照片</string>
+    <string name="recycle_auto_on_full">超 30 天自动清理：已开启（进本页时清理过期项）</string>
+    <string name="recycle_auto_off_full">超 30 天自动清理：已关闭（过期项不再自动清理）</string>
+    <string name="recycle_auto_on">超 30 天自动清理：已开启</string>
+    <string name="recycle_auto_off">超 30 天自动清理：已关闭</string>
+    <string name="recycle_restore">还原</string>
+    <string name="recycle_delete_forever">彻底删除</string>
+    <string name="recycle_empty_bin">清空回收站</string>
+    <string name="recycle_empty_action">清空</string>
+    <string name="recycle_move_to_system">移入系统最近删除</string>
+    <string name="recycle_selected">已选中</string>
+    <string name="recycle_more">更多选项</string>
+    <string name="recycle_sort_newest">最新在前</string>
+    <string name="recycle_sort_oldest">最早在前</string>
+    <string name="recycle_group_album">按相册分组</string>
+    <string name="recycle_group_none">不分组</string>
 </resources>

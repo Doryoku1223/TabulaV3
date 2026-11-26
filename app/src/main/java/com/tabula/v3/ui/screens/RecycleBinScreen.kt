@@ -321,9 +321,9 @@ fun RecycleBinScreen(
                     selectedCount = selectedImages.size,
                     // 全选即「当前排序下的全部项」——与手动逐条点出来的集合同一口径（都用 it.key）。
                     selectAllLabel = if (selectedImages.isNotEmpty() && selectedImages.size == sortedImages.size) {
-                        "取消全选"
+                        context.getString(com.tabula.v3.R.string.common_deselect_all)
                     } else {
-                        "全选"
+                        context.getString(com.tabula.v3.R.string.common_select_all)
                     },
                     onToggleSelectAll = {
                         selectedImages = if (selectedImages.size == sortedImages.size && sortedImages.isNotEmpty()) {
@@ -358,8 +358,8 @@ fun RecycleBinScreen(
                         // 破坏性行为的开关要有当场可见的状态（§10）：点完直接报现在是哪一档。
                         Toast.makeText(
                             context,
-                            if (next) "超 30 天自动清理：已开启（进本页时清理过期项）"
-                            else "超 30 天自动清理：已关闭（过期项不再自动清理）",
+                            if (next) context.getString(com.tabula.v3.R.string.recycle_auto_on_full)
+                            else context.getString(com.tabula.v3.R.string.recycle_auto_off_full),
                             Toast.LENGTH_SHORT
                         ).show()
                     },
@@ -610,13 +610,13 @@ fun RecycleBinScreen(
             com.tabula.v3.ui.components.BatchActionBar {
                 BatchActionItem(
                     icon = Icons.Outlined.Restore,
-                    label = "还原",
+                    label = context.getString(com.tabula.v3.R.string.recycle_restore),
                     tint = TabulaColors.SuccessGreen,
                     onClick = { restoreSelected() }
                 )
                 BatchActionItem(
                     icon = Icons.Outlined.DeleteForever,
-                    label = "彻底删除",
+                    label = context.getString(com.tabula.v3.R.string.recycle_delete_forever),
                     tint = TabulaColors.DangerRed,
                     onClick = { deleteSelected() }
                 )
@@ -628,17 +628,17 @@ fun RecycleBinScreen(
     
     // 1. 清空回收站确认
     if (showClearDialog) {
-        // 按下"清空"前先说清这堆东西来自哪些相册（回收站是混装抽屉，不分相册就看不出丢了什么）。
+        // 按下context.getString(com.tabula.v3.R.string.recycle_empty_action)前先说清这堆东西来自哪些相册（回收站是混装抽屉，不分相册就看不出丢了什么）。
         // 明细最多三行，超出的折叠成"另有 N 个相册"，项数守恒由 RecycleClearSummaryTest 守着。
         // r301：文案与另两个入口同源（`TrashConfirmCopy`）——去向 + 分相册明细 + 释放空间提示。
         val body = remember(deletedImages) { TrashConfirmCopy.clearBody(deletedImages) }
         LqConfirmDialog(
-            title = "清空回收站",
+            title = context.getString(com.tabula.v3.R.string.recycle_empty_bin),
             // 文案必须跟真实去向一致：现在这些照片是**移入系统相册的「最近删除」**（30 天内可捞回），
             // 不是"无法撤销"。旧文案写"彻底删除、无法撤销"，会让人以为点下去就没了。
             text = body,
-            confirmText = "清空",
-            cancelText = "取消",
+            confirmText = context.getString(com.tabula.v3.R.string.recycle_empty_action),
+            cancelText = context.getString(com.tabula.v3.R.string.common_cancel),
             isDestructive = true,
             onConfirm = {
                 onClearAll()
@@ -651,10 +651,10 @@ fun RecycleBinScreen(
     // 2. 单张删除确认 (在全屏查看时)
     if (imageToDelete != null) {
         LqConfirmDialog(
-            title = "移入系统最近删除",
+            title = context.getString(com.tabula.v3.R.string.recycle_move_to_system),
             text = TrashConfirmCopy.singleBody(),
-            confirmText = "删除",
-            cancelText = "取消",
+            confirmText = context.getString(com.tabula.v3.R.string.common_delete),
+            cancelText = context.getString(com.tabula.v3.R.string.common_cancel),
             isDestructive = true,
             onConfirm = {
                 imageToDelete?.let { image ->
@@ -674,8 +674,8 @@ fun RecycleBinScreen(
         LqConfirmDialog(
             title = TrashConfirmCopy.batchTitle(targets.size),
             text = TrashConfirmCopy.batchBody(targets.size),
-            confirmText = "删除",
-            cancelText = "取消",
+            confirmText = context.getString(com.tabula.v3.R.string.common_delete),
+            cancelText = context.getString(com.tabula.v3.R.string.common_cancel),
             isDestructive = true,
             onConfirm = {
                 onPermanentDeleteBatch(targets)
@@ -735,7 +735,7 @@ private fun RecycleListRow(
                 RecycleBinVideoThumb(image, 1f)
                 Icon(
                     imageVector = Icons.Filled.PlayArrow,
-                    contentDescription = "视频",
+                    contentDescription = context.getString(com.tabula.v3.R.string.common_video),
                     tint = Color.White,
                     modifier = Modifier
                         .size(18.dp)
@@ -793,7 +793,7 @@ private fun RecycleListRow(
                 if (isSelected) {
                     Icon(
                         Icons.Filled.Check,
-                        contentDescription = "已选中",
+                        contentDescription = context.getString(com.tabula.v3.R.string.recycle_selected),
                         tint = Color.White,
                         modifier = Modifier.size(14.dp)
                     )
@@ -868,7 +868,7 @@ private fun RecycleBinItem(
                 RecycleBinVideoThumb(image = image, aspectRatio = aspectRatio)
                 Icon(
                     imageVector = androidx.compose.material.icons.Icons.Filled.PlayArrow,
-                    contentDescription = "视频",
+                    contentDescription = context.getString(com.tabula.v3.R.string.common_video),
                     tint = Color.White,
                     modifier = Modifier
                         .align(Alignment.Center)
@@ -938,7 +938,7 @@ private fun RecycleBinItem(
                 if (isSelected) {
                     Icon(
                         imageVector = Icons.Rounded.CheckCircle,
-                        contentDescription = "已选中",
+                        contentDescription = context.getString(com.tabula.v3.R.string.recycle_selected),
                         tint = Color.White,
                         modifier = Modifier.size(24.dp)
                     )
@@ -989,12 +989,12 @@ private fun RecycleViewerActions(
         ) {
             Icon(
                 imageVector = Icons.Outlined.Restore,
-                contentDescription = "恢复",
+                contentDescription = context.getString(com.tabula.v3.R.string.common_restore),
                 tint = TabulaColors.SuccessGreen,
                 modifier = Modifier.size(28.dp)
             )
             Text(
-                text = "恢复",
+                text = context.getString(com.tabula.v3.R.string.common_restore),
                 color = Color.White,
                 fontSize = LqFont.Caption
             )
@@ -1013,12 +1013,12 @@ private fun RecycleViewerActions(
         ) {
             Icon(
                 imageVector = Icons.Outlined.DeleteForever,
-                contentDescription = "彻底删除",
+                contentDescription = context.getString(com.tabula.v3.R.string.recycle_delete_forever),
                 tint = TabulaColors.DangerRed,
                 modifier = Modifier.size(28.dp)
             )
             Text(
-                text = "删除",
+                text = context.getString(com.tabula.v3.R.string.common_delete),
                 color = Color.White,
                 fontSize = LqFont.Caption
             )
@@ -1099,6 +1099,8 @@ private fun RecycleBinTopBar(
     totalSizeBytes: Long = 0L,
     onClearAll: () -> Unit
 ) {
+    // r879：顶栏也要取资源字符串（清空/更多/自动清理状态）。
+    val context = androidx.compose.ui.platform.LocalContext.current
     // r601：统一 LqTopBar（56dp / 左右 12dp）。这一页右侧常驻三件套（宫格切换 / ⋮ / 清空），
     // 标题居中会与它们撞车，所以这一处用 START 左对齐 —— 高度与内边距仍和其它二级页一致。
     val subtitleText = if (itemCount > 0) {
@@ -1107,13 +1109,13 @@ private fun RecycleBinTopBar(
         val sizeText = if (totalSizeBytes >= 1_000_000_000L)
             "%.1f GB".format(java.util.Locale.US, totalSizeBytes / 1e9)
         else "%.0f MB".format(java.util.Locale.US, totalSizeBytes / 1e6)
-        "$itemCount 项待处理 · 约 $sizeText"
+        context.getString(com.tabula.v3.R.string.recycle_pending, itemCount, sizeText)
     } else {
         null
     }
 
     LqTopBar(
-        title = "回收站",
+        title = context.getString(com.tabula.v3.R.string.recycle_title),
         textColor = textColor,
         onBack = onBack,
         subtitle = subtitleText,
@@ -1134,7 +1136,7 @@ private fun RecycleBinTopBar(
                 IconButton(onClick = { menuOpen = true }) {
                     Icon(
                         imageVector = Icons.Outlined.MoreVert,
-                        contentDescription = "更多选项",
+                        contentDescription = context.getString(com.tabula.v3.R.string.recycle_more),
                         tint = secondaryTextColor,
                         modifier = Modifier.size(20.dp)
                     )
@@ -1148,7 +1150,7 @@ private fun RecycleBinTopBar(
                     DropdownMenuItem(
                         text = {
                             Text(
-                                if (autoExpire) "超 30 天自动清理：已开启" else "超 30 天自动清理：已关闭",
+                                if (autoExpire) context.getString(com.tabula.v3.R.string.recycle_auto_on) else context.getString(com.tabula.v3.R.string.recycle_auto_off),
                                 color = textColor,
                                 fontWeight = FontWeight.Medium
                             )
@@ -1170,7 +1172,7 @@ private fun RecycleBinTopBar(
                         DropdownMenuItem(
                             text = {
                                 Text(
-                                    if (sortDescending) "最新在前" else "最早在前",
+                                    if (sortDescending) context.getString(com.tabula.v3.R.string.recycle_sort_newest) else context.getString(com.tabula.v3.R.string.recycle_sort_oldest),
                                     color = textColor,
                                     fontWeight = FontWeight.Medium
                                 )
@@ -1191,7 +1193,7 @@ private fun RecycleBinTopBar(
                         DropdownMenuItem(
                             text = {
                                 Text(
-                                    if (groupByAlbum) "按相册分组" else "不分组",
+                                    if (groupByAlbum) context.getString(com.tabula.v3.R.string.recycle_group_album) else context.getString(com.tabula.v3.R.string.recycle_group_none),
                                     color = textColor,
                                     fontWeight = FontWeight.Medium
                                 )
@@ -1235,7 +1237,7 @@ private fun RecycleBinTopBar(
                     }
                 ) {
                     Text(
-                        text = "清空",
+                        text = context.getString(com.tabula.v3.R.string.recycle_empty_action),
                         style = MaterialTheme.typography.labelLarge.copy(
                             fontWeight = FontWeight.Bold
                         )
@@ -1256,6 +1258,8 @@ private fun EmptyRecycleBin(
     textColor: Color,
     secondaryTextColor: Color
 ) {
+    // r879：空态文案进资源后需要 context。
+    val context = androidx.compose.ui.platform.LocalContext.current
     Box(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
@@ -1266,8 +1270,8 @@ private fun EmptyRecycleBin(
         ) {
             com.tabula.v3.ui.components.EmptyStateView(
                 icon = Icons.Outlined.Delete,
-                title = "回收站空空如也",
-                description = "暂无被删除的照片"
+                title = context.getString(com.tabula.v3.R.string.recycle_empty_title),
+                description = context.getString(com.tabula.v3.R.string.recycle_empty_sub)
             )
         }
     }
