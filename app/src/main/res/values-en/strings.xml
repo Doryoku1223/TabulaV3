@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- r872：英文。缺键会逐条回退到默认（中文），所以可以分批补，不会出现空白项。 -->
+<resources>
+    <!-- 品牌名：英文侧先用代码内部名 Tabula（中文「两清」不译）。⚠️ 正式上架前需用户确认。 -->
+    <string name="app_name">Tabula</string>
+
+    <string name="common_back">Back</string>
+    <string name="common_cancel">Cancel</string>
+    <string name="common_confirm">OK</string>
+    <string name="common_close">Close</string>
+    <string name="common_done">Done</string>
+    <string name="common_search">Search</string>
+    <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_section_gesture">Organizing &amp; Gestures</string>
+    <string name="settings_section_index">Search &amp; Index</string>
+    <string name="settings_section_backup">Backup &amp; Reminders</string>
+    <string name="settings_section_data">Data &amp; Storage</string>
+    <string name="settings_section_about">About &amp; Help</string>
+    <string name="settings_row_theme">Theme</string>
+    <string name="settings_row_top_bar">Top Bar</string>
+    <string name="settings_row_display">Display</string>
+    <string name="settings_row_liquid_glass">Liquid Glass</string>
+    <string name="settings_row_widget">Home Widget</string>
+    <string name="settings_row_tag_organize">Tag Selection</string>
+    <string name="settings_row_quick_action">Quick Action Buttons</string>
+    <string name="settings_row_reset_button">Reset Button Position</string>
+    <string name="settings_row_vibration">Haptics &amp; Sound</string>
+    <string name="settings_row_album_tags">Album Tag Management</string>
+    <string name="settings_row_local_index">Local Index</string>
+    <string name="settings_row_recommend_mode">Recommendation</string>
+    <string name="settings_row_seen_photos">Already Seen</string>
+    <string name="settings_row_nas_sync">NAS Sync</string>
+    <string name="settings_row_reminders">Reminders</string>
+    <string name="settings_row_notification_permission">Notification Permission</string>
+    <string name="settings_row_progress_reminder">Progress Notifications</string>
+    <string name="settings_row_statistics">Statistics</string>
+    <string name="settings_row_photo_library">Photo Library</string>
+    <string name="settings_row_recycle_bin">Recycle Bin</string>
+    <string name="settings_row_about">About Tabula</string>
+    <string name="settings_row_tutorial">Tutorial</string>
+    <string name="settings_row_onboarding">Show Intro Again</string>
+    <string name="settings_row_support">Support the Developer</string>
+
+    <!-- r872：历史遗留键也补齐英文 —— lint 的 MissingTranslation 是 Error（values-en 一旦存在，
+         默认语言的每个键都要求有翻译；缺一条就红）。 -->
+    <string name="widget_description">Shows how many photos are waiting to be sorted</string>
+    <string name="widget_name">Tabula — To Sort</string>
+
+    <!-- App Shortcuts -->
+    <string name="shortcut_widget_short">Add widget</string>
+    <string name="shortcut_widget_long">Add home screen widget</string>
+    <string name="shortcut_start_short">Start sorting</string>
+    <string name="shortcut_start_long">Start sorting photos</string>
+</resources>

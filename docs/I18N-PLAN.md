@@ -1,0 +1,84 @@
+# I18N 计划（r872 起）
+
+> 目标：先做英文，结构上能直接扩第三种语言，不用返工。
+
+## 0. 现状（务必先看这个数字）
+
+- Kotlin 源码里含中文的**字符串字面量 2697 处，散在 211 个文件**（`tools/lq_i18n_baseline.py` 可复算）。
+- 已完成：`app_name` / 桌面小组件 / 快捷方式（历史遗留） + **设置页 36 条**（r872：通用词 6 + 分组标题 6 + 行标题 24）。
+- 所以：**现在把系统语言切成英文，只能看到设置页是英文，其余仍是中文**。这是预期行为，不是 bug。
+
+## 1. 目录结构与命名
+
+```
+app/src/main/res/
+├── values/strings.xml        ← 默认（中文）。所有键必须在这里有值，它是"唯一真源"
+└── values-en/strings.xml     ← 英文。缺键逐条回退到中文，不会空白
+```
+
+命名规范（**按界面模块分前缀**，不要按类型分）：
+
+| 前缀 | 用途 | 例 |
+|---|---|---|
+| `common_` | 跨页面复用的短词（返回/取消/确定/关闭/完成/搜索） | `common_cancel` |
+| `settings_` | 设置页及其二级页 | `settings_row_theme` |
+| `deck_` | 牌堆 | `deck_action_delete` |
+| `gallery_` | 图库/相册页 | `gallery_empty_title` |
+| `recycle_` | 回收站 | `recycle_bin_title` |
+| `nas_` | NAS 同步相关 | `nas_sync_title` |
+| `quarantine_` | 隔离区 | `quarantine_commit` |
+| `viewer_` | 大图/视频查看器 | `viewer_close` |
+| `stats_` | 统计/账本 | `stats_export_csv` |
+
+带参数的用位置占位符，别拼字符串：
+
+```xml
+<string name="deck_remaining">还剩 %1$d 张</string>          <!-- 中文 -->
+<string name="deck_remaining">%1$d left</string>            <!-- 英文 -->
+```
+
+## 2. 迁移一个文件的标准流程（三步，别跳）
+
+1. **加字符串**：中文进 `values/strings.xml`，英文进 `values-en/strings.xml`（同一次改完，别留半拉）。
+2. **改代码**：
+   - `@Composable` 里用 `stringResource(R.string.xxx)`；
+   - **非 composable**（如 `SettingsRowEnv.buildXxxRows(env, query)` 这类构建函数）用 `env.context.getString(R.string.xxx)` ——
+     `stringResource` 在非 composable 上下文编译不过，这是 r872 迁移设置页时最常撞的一条。
+3. **调小基线**：`python tools/lq_i18n_baseline.py --write --file <相对 app/src/main/java 的路径>`，
+   然后跑 `I18nBaselineTest`。**不调基线，测试会红**（它要求"降了就要同步"）。
+
+## 3. 护栏（防止边迁边加回来）
+
+- `app/src/test/.../I18nBaselineTest.kt`：每个文件的中文字面量**不得超过** `docs/i18n-baseline.txt`；
+  新增文件一旦含中文直接红。**已实测有效**：临时塞一句中文会立刻报「从 2 涨到 3」。
+- `tools/lq_i18n_baseline.py`：不带参数 = 体检（列出新增/超标的文件）；`--write` = 重写基线。
+- 口径：只统计字符串字面量里的 CJK；**注释不算**（注释该写中文就写）。
+
+## 4. 分批计划（按"用户一眼看到的量"排序，不按文件大小）
+
+| 批次 | 范围 | 约多少条 | 状态 |
+|---|---|---|---|
+| B0 | 结构 + 护栏 + 设置页样板 | 36 | ✅ r872 |
+| B1 | 牌堆 + 查看器（App 的主界面） | ~250 | 待做 |
+| B2 | 图库 / 相册 / 回收站 / 隔离区 | ~400 | 待做 |
+| B3 | 设置页二级页（显示/振动/标签/提醒/NAS 同步） | ~500 | 待做 |
+| B4 | 统计 / 教程 / 关于 / 更新 | ~300 | 待做 |
+| B5 | 错峰长尾（Toast、错误提示、空态、无障碍描述） | ~1200 | 待做 |
+
+每批做完都要：门禁全绿 + 切英文目视那一批的页面 + 基线同步。
+
+## 5. 明确的取舍（别反复讨论）
+
+1. **中文搜索关键词不译**。`SettingsRowSpec(title, keywords)` 的第二个参数是中文搜索词
+   （"主题/深色/夜间"），英文用户搜不到它们 —— 这是已知限制。修法是给英文再挂一组英文关键词，
+   但那要改 `SettingsRowSpec` 的结构，属 B1 之后的事，不在这轮做。
+2. **日志不迁**。`Log.d("两清", ...)` 这类留在代码里（它们不进 strings.xml，只是被基线统计以保守计数）。
+3. **品牌名待定**：英文侧 `app_name` 暂用 `Tabula`（代码内部名）。**正式上架前需要用户拍板**：
+   是保留"两清"拼音、还是 Tabula、还是别的。
+4. **不做 App 内语言切换**。跟随系统语言（Android 标准做法）。真要做"App 内切语言"，
+   得引 `AppCompatDelegate.setApplicationLocales` + 一个设置项，属独立需求。
+
+## 6. 第三种语言怎么加
+
+只要照第 1 节建 `values-<locale>/strings.xml`，把 `values/strings.xml` 的键全抄过去翻译即可。
+代码一行都不用改 —— 这是本轮把结构立起来的全部意义。

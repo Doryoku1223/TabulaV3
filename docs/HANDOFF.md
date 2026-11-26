@@ -7,10 +7,10 @@
 
 ### 0. 一句话现状
 
-- **HEAD**（r871，以 `git log -1` 为准），版本 **685 / 0.61.97-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
-- **出货包** = `两清-r871-大文件页加视频档-0.61.97.apk`（133,761,228 B / md5 `c9cae815d06b96ae1fdf755875a7f8b3`）；
-  dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=202`（余量 53，**不急**）。**只发 685**，更早全部作废。
-- **GATE** = `testDebugUnitTest` **1541 通过 / 0 失败 / 8 skipped**（⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量）
+- **HEAD**（r872，以 `git log -1` 为准），版本 **686 / 0.61.98-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **出货包** = `两清-r872-多语言结构起步-0.61.98.apk`（133,778,524 B / md5 `5924cd8fb031375ea556a70072126783`）；
+  dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=202`（余量 53，**不急**）。**只发 686**，更早全部作废。
+- **GATE** = `testDebugUnitTest` **1542 通过 / 0 失败 / 8 skipped**（⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量）
   + detekt 0 + lint **0 Error**。
 - **P1-02 大文件拆分已基本完成**：`SettingsScreen.kt` 3427 → **554**（六组行构造 → `SettingsRowEnv.kt`，
   三个选项底栏 → `ThemeModeSheet.kt`）；`CardStack.kt` 3560 → **1710**（`DeckCardView.kt` / `DrawModeParams.kt` 已分出）。
@@ -1298,6 +1298,35 @@ dex **19 个 / 最高 202 PASS**。
 **出货** = `两清-r871-大文件页加视频档-0.61.97.apk`（133,761,228 B / md5 `c9cae815d06b96ae1fdf755875a7f8b3`）。**只发 685。**
 
 **⚠️ 未设备目视**：与 r870 同因（模拟器 adb 掉线），「照片 / 视频」胶囊切换与视频项的观感没有像素证据。
+
+### r872（2026-11-26 15:0x）—— P3-04 多语言：结构起步 + 英文首批（出货 686）
+
+**先量后做**：全仓含中文的字符串字面量 **2697 处 / 211 个文件**（`tools/lq_i18n_baseline.py` 可复算）。
+不可能一轮迁完，所以本轮只做**结构**，并把设置页整片迁成样板。
+
+**立起来的东西**
+1. `res/values/strings.xml`（中文默认，唯一真源）+ **新建 `res/values-en/strings.xml`**，两文件**键完全对齐（43/43）**。
+2. 命名规范：按界面模块分前缀（`common_` / `settings_` / `deck_` / `gallery_` / `nas_` / `viewer_` / `stats_`…），
+   写进 **`docs/I18N-PLAN.md`**（含迁移三步法、分批 B1–B5、三条明确取舍）。
+3. **防回退护栏 `I18nBaselineTest` + `tools/lq_i18n_baseline.py`**：基线 `docs/i18n-baseline.txt` 记录每个文件的
+   中文字面量数量，**只减不增**；新增文件含中文直接红。**已实测有效**（临时塞一句中文立刻报「从 2 涨到 3」）。
+4. 设置页整片迁移：36 条（通用词 6 + 分组标题 6 + 行标题 24）。
+
+**迁移时踩到的两条（都写进 I18N-PLAN 了）**
+- `stringResource` 只能用于 `@Composable`；`SettingsRowEnv.buildXxxRows()` 这类**构建函数不是 composable**，
+  必须 `env.context.getString(...)`。
+- 文案进资源后，**两条源码锚点护栏必红**（`BatchProgressReminderTest` 钉 `title = "整理进度提醒"`、
+  `SettingsSeenPhotosPlacementTest` 钉 `SectionHeader("搜索与索引"`）⇒ 改成钉**资源键**。
+
+**设备实测（模拟器 + per-app locale）**：`cmd locale set-app-locales … --locales en-US` 后重进设置页，
+dump 到 `Appearance / Theme / Top Bar / Display / Liquid Glass / Home Widget / Tag Selection / Quick Action Buttons`
+—— **英文真实生效**（截存档 `.shots/r872-en-settings.png`）。`aapt2 dump resources` 同时确认 APK 里
+`string/settings_row_theme` 有 `()` 中文与 `(en) Theme` 两套配置。
+⚠️ 其余页面仍是中文（未迁移），这是预期，不是 bug。
+
+**门禁（686）**：tests **1542 / 0 / 8**（+1 条 i18n 基线）+ detekt 0 + lint 0 Error（补齐 6 条历史键的英文才过
+`MissingTranslation`）+ dex **19 个 / 最高 202 PASS**。
+**出货** = `两清-r872-多语言结构起步-0.61.98.apk`（133,778,524 B / md5 `5924cd8fb031375ea556a70072126783`）。**只发 686。**
 
 ## 🗂 历史与明细
 

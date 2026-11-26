@@ -86,6 +86,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import com.tabula.v3.R
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.tabula.v3.data.preferences.AppPreferences
@@ -296,7 +298,7 @@ fun SettingsScreen(
             val appearanceRows = buildAppearanceRows(rowEnv, query)
 
             if (appearanceRows.isNotEmpty()) {
-                SectionHeader("外观与显示", textColor)
+                SectionHeader(stringResource(R.string.settings_section_appearance), textColor)
                 SettingsGroup(cardColor) { SettingsRows(appearanceRows, isDarkTheme) }
                 Spacer(modifier = Modifier.height(SettingsSpacing.SectionGap))
             }
@@ -304,7 +306,7 @@ fun SettingsScreen(
             val gestureRows = buildGestureRows(rowEnv, query)
 
             if (gestureRows.isNotEmpty()) {
-                SectionHeader("整理与手势", textColor)
+                SectionHeader(stringResource(R.string.settings_section_gesture), textColor)
                 SettingsGroup(cardColor) { SettingsRows(gestureRows, isDarkTheme) }
                 Spacer(modifier = Modifier.height(SettingsSpacing.SectionGap))
             }
@@ -313,7 +315,7 @@ fun SettingsScreen(
             val indexRows = buildIndexRows(rowEnv, query)
 
             if (indexRows.isNotEmpty()) {
-                SectionHeader("搜索与索引", textColor)
+                SectionHeader(stringResource(R.string.settings_section_index), textColor)
                 SettingsGroup(cardColor) { SettingsRows(indexRows, isDarkTheme) }
                 Spacer(modifier = Modifier.height(SettingsSpacing.SectionGap))
             }
@@ -322,7 +324,7 @@ fun SettingsScreen(
             val backupRows = buildBackupRows(rowEnv, query)
 
             if (backupRows.isNotEmpty()) {
-                SectionHeader("备份与提醒", textColor)
+                SectionHeader(stringResource(R.string.settings_section_backup), textColor)
                 SettingsGroup(cardColor) { SettingsRows(backupRows, isDarkTheme) }
                 Spacer(modifier = Modifier.height(SettingsSpacing.SectionGap))
             }
@@ -331,7 +333,7 @@ fun SettingsScreen(
             val dataRows = buildDataRows(rowEnv, query)
 
             if (dataRows.isNotEmpty()) {
-                SectionHeader("数据与存储", textColor)
+                SectionHeader(stringResource(R.string.settings_section_data), textColor)
                 SettingsGroup(cardColor) { SettingsRows(dataRows, isDarkTheme) }
                 Spacer(modifier = Modifier.height(SettingsSpacing.SectionGap))
             }
@@ -340,7 +342,7 @@ fun SettingsScreen(
             val aboutRows = buildAboutRows(rowEnv, query)
 
             if (aboutRows.isNotEmpty()) {
-                SectionHeader("关于与帮助", textColor)
+                SectionHeader(stringResource(R.string.settings_section_about), textColor)
                 SettingsGroup(cardColor) { SettingsRows(aboutRows, isDarkTheme) }
                 Spacer(modifier = Modifier.height(SettingsSpacing.SectionGap))
             }

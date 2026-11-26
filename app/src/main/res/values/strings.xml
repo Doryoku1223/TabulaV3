@@ -8,4 +8,43 @@
     <string name="shortcut_widget_long">添加桌面小组件</string>
     <string name="shortcut_start_short">开始整理</string>
     <string name="shortcut_start_long">快速开始整理照片</string>
+
+
+    <!-- r872：i18n 起步 —— 通用词 + 设置页文案。命名规范见 docs/I18N-PLAN.md -->
+    <string name="common_back">返回</string>
+    <string name="common_cancel">取消</string>
+    <string name="common_confirm">确定</string>
+    <string name="common_close">关闭</string>
+    <string name="common_done">完成</string>
+    <string name="common_search">搜索</string>
+    <string name="settings_section_appearance">外观与显示</string>
+    <string name="settings_section_gesture">整理与手势</string>
+    <string name="settings_section_index">搜索与索引</string>
+    <string name="settings_section_backup">备份与提醒</string>
+    <string name="settings_section_data">数据与存储</string>
+    <string name="settings_section_about">关于与帮助</string>
+    <string name="settings_row_theme">主题模式</string>
+    <string name="settings_row_top_bar">顶部显示</string>
+    <string name="settings_row_display">显示设置</string>
+    <string name="settings_row_liquid_glass">液态玻璃</string>
+    <string name="settings_row_widget">桌面小组件</string>
+    <string name="settings_row_tag_organize">标签收纳</string>
+    <string name="settings_row_quick_action">快捷操作按钮</string>
+    <string name="settings_row_reset_button">重置按钮位置</string>
+    <string name="settings_row_vibration">振动与声音</string>
+    <string name="settings_row_album_tags">图集标签管理</string>
+    <string name="settings_row_local_index">本地索引</string>
+    <string name="settings_row_recommend_mode">推荐模式</string>
+    <string name="settings_row_seen_photos">已看过的照片</string>
+    <string name="settings_row_nas_sync">NAS 同步</string>
+    <string name="settings_row_reminders">提醒设置</string>
+    <string name="settings_row_notification_permission">通知权限</string>
+    <string name="settings_row_progress_reminder">整理进度提醒</string>
+    <string name="settings_row_statistics">综合统计</string>
+    <string name="settings_row_photo_library">照片库</string>
+    <string name="settings_row_recycle_bin">回收站</string>
+    <string name="settings_row_about">关于 Tabula</string>
+    <string name="settings_row_tutorial">使用教程</string>
+    <string name="settings_row_onboarding">重新看引导</string>
+    <string name="settings_row_support">支持开发者</string>
 </resources>

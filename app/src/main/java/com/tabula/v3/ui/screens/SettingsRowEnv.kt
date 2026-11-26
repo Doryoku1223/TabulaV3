@@ -4,6 +4,7 @@ import android.Manifest
 import com.liangqing.photos.nas.NasNotifier
 import com.tabula.v3.permission.NotificationPermissionPolicy
 import androidx.compose.runtime.Immutable
+import com.tabula.v3.R
 import com.tabula.v3.BuildConfig
 import androidx.compose.material.icons.outlined.Analytics
 import androidx.compose.material.icons.outlined.Delete
@@ -117,11 +118,11 @@ internal fun buildAppearanceRows(env: SettingsRowEnv, query: String): List<Setti
     val currentTopBarMode = env.currentTopBarMode
 
     return buildList {
-                add(SettingsRowSpec("主题模式", listOf("主题", "深色", "浅色", "跟随系统", "外观", "夜间")) {
+                add(SettingsRowSpec(env.context.getString(R.string.settings_row_theme), listOf("主题", "深色", "浅色", "跟随系统", "外观", "夜间")) {
                     SettingsItem(
                         icon = Icons.Outlined.DarkMode,
                         iconTint = Color(0xFF5E5CE6), // Indigo
-                        title = "主题模式",
+                        title = env.context.getString(R.string.settings_row_theme),
                         value = when (currentTheme) {
                             ThemeMode.SYSTEM -> "跟随系统"
                             ThemeMode.LIGHT -> "浅色"
@@ -136,11 +137,11 @@ internal fun buildAppearanceRows(env: SettingsRowEnv, query: String): List<Setti
                         }
                     )
                 })
-                add(SettingsRowSpec("顶部显示", listOf("顶栏", "索引", "日期", "状态栏")) {
+                add(SettingsRowSpec(env.context.getString(R.string.settings_row_top_bar), listOf("顶栏", "索引", "日期", "状态栏")) {
                     SettingsItem(
                         icon = Icons.Outlined.TextFormat,
                         iconTint = Color(0xFFFF9F0A), // Orange
-                        title = "顶部显示",
+                        title = env.context.getString(R.string.settings_row_top_bar),
                         value = when (currentTopBarMode) {
                             TopBarDisplayMode.INDEX -> "索引"
                             TopBarDisplayMode.DATE -> "日期"
@@ -153,11 +154,11 @@ internal fun buildAppearanceRows(env: SettingsRowEnv, query: String): List<Setti
                         }
                     )
                 })
-                add(SettingsRowSpec("显示设置", listOf("网格", "列数", "缩略图", "图片大小")) {
+                add(SettingsRowSpec(env.context.getString(R.string.settings_row_display), listOf("网格", "列数", "缩略图", "图片大小")) {
                     SettingsItem(
                         icon = Icons.Outlined.Tune,
                         iconTint = LqColor.AccentBlue, // Blue
-                        title = "显示设置",
+                        title = env.context.getString(R.string.settings_row_display),
                         value = "",
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor,
@@ -170,11 +171,11 @@ internal fun buildAppearanceRows(env: SettingsRowEnv, query: String): List<Setti
                 // r595：从「实验室」迁入。液态玻璃确实是实验性的（Android 13+ AGSL），
                 // 所以行内打「实验」徽标、低版本置灰，而不是整页劝退。
                 // r596：强度滑杆是这一行的**附属内容**，必须跟着行一起筛走，不能留在原地。
-                add(SettingsRowSpec("液态玻璃", listOf("玻璃", "模糊", "强度", "透明", "实验")) {
+                add(SettingsRowSpec(env.context.getString(R.string.settings_row_liquid_glass), listOf("玻璃", "模糊", "强度", "透明", "实验")) {
                     SettingsSwitchItem(
                         icon = Icons.Outlined.Science,
                         iconTint = Color(0xFF667EEA), // 靛蓝紫
-                        title = "液态玻璃",
+                        title = env.context.getString(R.string.settings_row_liquid_glass),
                         badge = "实验",
                         textColor = textColor,
                         checked = display.liquidGlassLabEnabled,
@@ -241,7 +242,7 @@ internal fun buildAppearanceRows(env: SettingsRowEnv, query: String): List<Setti
                     }
                 })
                 // r595：从「实验室」迁入。小组件是桌面呈现，与主题/顶部显示同类。
-                add(SettingsRowSpec("桌面小组件", listOf("小组件", "桌面", "待整理", "widget")) {
+                add(SettingsRowSpec(env.context.getString(R.string.settings_row_widget), listOf("小组件", "桌面", "待整理", "widget")) {
                     val appWidgetManager = AppWidgetManager.getInstance(context)
                     val widgetComponent = ComponentName(context, TabulaWidgetProvider::class.java)
                     val widgetIds = appWidgetManager.getAppWidgetIds(widgetComponent)
@@ -249,7 +250,7 @@ internal fun buildAppearanceRows(env: SettingsRowEnv, query: String): List<Setti
                     SettingsItem(
                         icon = Icons.Outlined.Widgets,
                         iconTint = Color(0xFF30D158), // Green
-                        title = "桌面小组件",
+                        title = env.context.getString(R.string.settings_row_widget),
                         value = if (isWidgetAdded) "已添加 (${widgetIds.size})" else "去添加",
                         textColor = textColor,
                         secondaryTextColor = if (isWidgetAdded) Color(0xFF30D158) else secondaryTextColor,
@@ -291,11 +292,11 @@ internal fun buildGestureRows(env: SettingsRowEnv, query: String): List<Settings
 
     return buildList {
                 // r595：从「实验室」迁入。牌堆核心交互，不是实验功能。
-                add(SettingsRowSpec("标签收纳", listOf("标签", "下滑", "弹层", "牌堆", "收纳")) {
+                add(SettingsRowSpec(env.context.getString(R.string.settings_row_tag_organize), listOf("标签", "下滑", "弹层", "牌堆", "收纳")) {
                     SettingsItem(
                         icon = Icons.Outlined.SwipeRight,
                         iconTint = Color(0xFF5E5CE6), // Indigo
-                        title = "标签收纳",
+                        title = env.context.getString(R.string.settings_row_tag_organize),
                         value = when (display.tagSelectionMode) {
                             TagSelectionMode.SWIPE_AUTO -> "下滑自动"
                             TagSelectionMode.FIXED_TAP -> "固定点击"
@@ -309,11 +310,11 @@ internal fun buildGestureRows(env: SettingsRowEnv, query: String): List<Settings
                         }
                     )
                 })
-                add(SettingsRowSpec("快捷操作按钮", listOf("快捷", "按钮", "上一张", "下一张", "长按", "拖动")) {
+                add(SettingsRowSpec(env.context.getString(R.string.settings_row_quick_action), listOf("快捷", "按钮", "上一张", "下一张", "长按", "拖动")) {
                     SettingsSwitchItem(
                         icon = Icons.Outlined.TouchApp,
                         iconTint = Color(0xFF30D158), // Green
-                        title = "快捷操作按钮",
+                        title = env.context.getString(R.string.settings_row_quick_action),
                         textColor = textColor,
                         checked = display.quickActionEnabled,
                         onCheckedChange = actions.onQuickActionEnabledChange
@@ -337,11 +338,11 @@ internal fun buildGestureRows(env: SettingsRowEnv, query: String): List<Settings
                 // r596：只有快捷按钮开着时这一行才存在。原先靠手写 Divider 兜住，
                 // 现在由 SettingsRows 按可见行生成分隔线，筛走也不会留悬空线。
                 if (display.quickActionEnabled) {
-                    add(SettingsRowSpec("重置按钮位置", listOf("重置", "位置", "按钮", "拖动")) {
+                    add(SettingsRowSpec(env.context.getString(R.string.settings_row_reset_button), listOf("重置", "位置", "按钮", "拖动")) {
                         SettingsItem(
                             icon = Icons.Outlined.Refresh,
                             iconTint = Color(0xFFFF9F0A), // Orange
-                            title = "重置按钮位置",
+                            title = env.context.getString(R.string.settings_row_reset_button),
                             value = "",
                             textColor = textColor,
                             secondaryTextColor = secondaryTextColor,
@@ -353,11 +354,11 @@ internal fun buildGestureRows(env: SettingsRowEnv, query: String): List<Settings
                         )
                     })
                 }
-                add(SettingsRowSpec("振动与声音", listOf("振动", "声音", "静音", "触感", "音效")) {
+                add(SettingsRowSpec(env.context.getString(R.string.settings_row_vibration), listOf("振动", "声音", "静音", "触感", "音效")) {
                     SettingsItem(
                         icon = Icons.AutoMirrored.Outlined.VolumeUp,
                         iconTint = Color(0xFF64D2FF), // Light Blue
-                        title = "振动与声音",
+                        title = env.context.getString(R.string.settings_row_vibration),
                         value = "",
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor,
@@ -367,11 +368,11 @@ internal fun buildGestureRows(env: SettingsRowEnv, query: String): List<Settings
                         }
                     )
                 })
-                add(SettingsRowSpec("图集标签管理", listOf("图集", "标签", "隐藏", "排除", "相册")) {
+                add(SettingsRowSpec(env.context.getString(R.string.settings_row_album_tags), listOf("图集", "标签", "隐藏", "排除", "相册")) {
                     SettingsItem(
                         icon = Icons.Outlined.VisibilityOff,
                         iconTint = Color(0xFFFF9500), // Orange-yellow
-                        title = "图集标签管理",
+                        title = env.context.getString(R.string.settings_row_album_tags),
                         value = run {
                             val total = display.hiddenAlbumCount + display.excludedAlbumCount
                             if (total > 0) "$total 个图集" else ""
@@ -397,11 +398,11 @@ internal fun buildDataRows(env: SettingsRowEnv, query: String): List<SettingsRow
     val accentColor = env.accentColor
 
     return buildList {
-                add(SettingsRowSpec("综合统计", listOf("统计", "累计", "整理量", "数字")) {
+                add(SettingsRowSpec(env.context.getString(R.string.settings_row_statistics), listOf("统计", "累计", "整理量", "数字")) {
                     SettingsItem(
                         icon = Icons.Outlined.Analytics,
                         iconTint = Color(0xFFBF5AF2), // Purple
-                        title = "综合统计",
+                        title = env.context.getString(R.string.settings_row_statistics),
                         value = "",
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor,
@@ -411,11 +412,11 @@ internal fun buildDataRows(env: SettingsRowEnv, query: String): List<SettingsRow
                         }
                     )
                 })
-                add(SettingsRowSpec("照片库", listOf("照片", "数量", "库", "共")) {
+                add(SettingsRowSpec(env.context.getString(R.string.settings_row_photo_library), listOf("照片", "数量", "库", "共")) {
                     SettingsItem(
                         icon = Icons.Outlined.Image,
                         iconTint = LqColor.AccentBlue, // Blue
-                        title = "照片库",
+                        title = env.context.getString(R.string.settings_row_photo_library),
                         value = "${display.imageCount} 张",
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor,
@@ -428,11 +429,11 @@ internal fun buildDataRows(env: SettingsRowEnv, query: String): List<SettingsRow
                         }
                     )
                 })
-                add(SettingsRowSpec("回收站", listOf("回收站", "删除", "清除", "恢复")) {
+                add(SettingsRowSpec(env.context.getString(R.string.settings_row_recycle_bin), listOf("回收站", "删除", "清除", "恢复")) {
                     SettingsItem(
                         icon = Icons.Outlined.Delete,
                         iconTint = Color(0xFFFF9F0A), // Orange
-                        title = "回收站",
+                        title = env.context.getString(R.string.settings_row_recycle_bin),
                         value = "${display.trashCount} 项",
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor,
@@ -458,11 +459,11 @@ internal fun buildAboutRows(env: SettingsRowEnv, query: String): List<SettingsRo
     val accentColor = env.accentColor
 
     return buildList {
-                add(SettingsRowSpec("关于 Tabula", listOf("关于", "版本", "更新", "版本号")) {
+                add(SettingsRowSpec(env.context.getString(R.string.settings_row_about), listOf("关于", "版本", "更新", "版本号")) {
                     SettingsItem(
                         icon = Icons.Outlined.Info,
                         iconTint = accentColor,
-                        title = "关于 Tabula",
+                        title = env.context.getString(R.string.settings_row_about),
                         value = "v${BuildConfig.VERSION_NAME}",
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor,
@@ -472,11 +473,11 @@ internal fun buildAboutRows(env: SettingsRowEnv, query: String): List<SettingsRo
                         }
                     )
                 })
-                add(SettingsRowSpec("使用教程", listOf("教程", "怎么用", "帮助", "说明")) {
+                add(SettingsRowSpec(env.context.getString(R.string.settings_row_tutorial), listOf("教程", "怎么用", "帮助", "说明")) {
                     SettingsItem(
                         icon = Icons.AutoMirrored.Outlined.MenuBook,
                         iconTint = Color(0xFF30D158), // Green
-                        title = "使用教程",
+                        title = env.context.getString(R.string.settings_row_tutorial),
                         value = "",
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor,
@@ -486,11 +487,11 @@ internal fun buildAboutRows(env: SettingsRowEnv, query: String): List<SettingsRo
                         }
                     )
                 })
-                add(SettingsRowSpec("重新看引导", listOf("引导", "新手", "重看", "欢迎页")) {
+                add(SettingsRowSpec(env.context.getString(R.string.settings_row_onboarding), listOf("引导", "新手", "重看", "欢迎页")) {
                     SettingsItem(
                         icon = Icons.Outlined.Replay,
                         iconTint = Color(0xFF5E5CE6), // Indigo
-                        title = "重新看引导",
+                        title = env.context.getString(R.string.settings_row_onboarding),
                         value = "",
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor,
@@ -500,11 +501,11 @@ internal fun buildAboutRows(env: SettingsRowEnv, query: String): List<SettingsRo
                         }
                     )
                 })
-                add(SettingsRowSpec("支持开发者", listOf("支持", "捐赠", "打赏", "开发者")) {
+                add(SettingsRowSpec(env.context.getString(R.string.settings_row_support), listOf("支持", "捐赠", "打赏", "开发者")) {
                     SettingsItem(
                         icon = Icons.Outlined.Favorite,
                         iconTint = Color(0xFFFF2D55), // 粉红
-                        title = "支持开发者",
+                        title = env.context.getString(R.string.settings_row_support),
                         value = "",
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor,
@@ -535,11 +536,11 @@ internal fun buildIndexRows(env: SettingsRowEnv, query: String): List<SettingsRo
     val openNotificationPermission = env.onOpenNotificationPermission
 
     return buildList {
-                add(SettingsRowSpec("本地索引", listOf("索引", "文字", "场景", "识别", "OCR", "搜索")) {
+                add(SettingsRowSpec(env.context.getString(R.string.settings_row_local_index), listOf("索引", "文字", "场景", "识别", "OCR", "搜索")) {
                     SettingsItem(
                         icon = Icons.Outlined.TextFormat,
                         iconTint = Color(0xFF5E5CE6), // Indigo
-                        title = "本地索引",
+                        title = env.context.getString(R.string.settings_row_local_index),
                         // r584：长文案会把标题挤出屏幕，只给百分比短格式。
                         value = when {
                             index.ocrIndexableCount <= 0 && index.visionIndexableCount <= 0 -> "未建立"
@@ -557,11 +558,11 @@ internal fun buildIndexRows(env: SettingsRowEnv, query: String): List<SettingsRo
                         }
                     )
                 })
-                add(SettingsRowSpec("推荐模式", listOf("推荐", "随机", "漫步", "相似", "排序", "新到旧")) {
+                add(SettingsRowSpec(env.context.getString(R.string.settings_row_recommend_mode), listOf("推荐", "随机", "漫步", "相似", "排序", "新到旧")) {
                     SettingsItem(
                         icon = Icons.Outlined.Shuffle,
                         iconTint = Color(0xFFBF5AF2), // Purple
-                        title = "推荐模式",
+                        title = env.context.getString(R.string.settings_row_recommend_mode),
                         value = when (currentRecommendMode) {
                             RecommendMode.RANDOM_WALK -> "随机漫步"
                             RecommendMode.SIMILAR -> "相似推荐"
@@ -580,11 +581,11 @@ internal fun buildIndexRows(env: SettingsRowEnv, query: String): List<SettingsRo
                 })
                 // r455/r595：与推荐模式是同一件事的两面——推荐决定怎么抽，这里决定抽过的不再抽。
                 // iOS 27 口径：重置收进这一行（右侧值即入口），不再单列一条重复项。
-                add(SettingsRowSpec("已看过的照片", listOf("看过", "已浏览", "重置", "冷却", "排除")) {
+                add(SettingsRowSpec(env.context.getString(R.string.settings_row_seen_photos), listOf("看过", "已浏览", "重置", "冷却", "排除")) {
                     SettingsItem(
                         icon = Icons.Outlined.Refresh,
                         iconTint = Color(0xFF30D158),
-                        title = "已看过的照片",
+                        title = env.context.getString(R.string.settings_row_seen_photos),
                         value = "$seenCountShown 张 · 重置",
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor,
@@ -616,11 +617,11 @@ internal fun buildBackupRows(env: SettingsRowEnv, query: String): List<SettingsR
     val openNotificationPermission = env.onOpenNotificationPermission
 
     return buildList {
-                add(SettingsRowSpec("NAS 同步", listOf("nas", "同步", "备份", "备份盘", "webdav")) {
+                add(SettingsRowSpec(env.context.getString(R.string.settings_row_nas_sync), listOf("nas", "同步", "备份", "备份盘", "webdav")) {
                     SettingsItem(
                         icon = Icons.Outlined.Cloud,
                         iconTint = LqColor.AccentBlue, // Blue
-                        title = "NAS 同步",
+                        title = env.context.getString(R.string.settings_row_nas_sync),
                         value = "",
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor,
@@ -630,11 +631,11 @@ internal fun buildBackupRows(env: SettingsRowEnv, query: String): List<SettingsR
                         }
                     )
                 })
-                add(SettingsRowSpec("提醒设置", listOf("提醒", "通知", "每日", "每周")) {
+                add(SettingsRowSpec(env.context.getString(R.string.settings_row_reminders), listOf("提醒", "通知", "每日", "每周")) {
                     SettingsItem(
                         icon = Icons.Outlined.Notifications,
                         iconTint = Color(0xFFFF9F0A), // Orange
-                        title = "提醒设置",
+                        title = env.context.getString(R.string.settings_row_reminders),
                         value = "",
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor,
@@ -645,11 +646,11 @@ internal fun buildBackupRows(env: SettingsRowEnv, query: String): List<SettingsR
                     )
                 })
                 if (notificationEntryVisible) {
-                    add(SettingsRowSpec("通知权限", listOf("权限", "通知", "状态栏")) {
+                    add(SettingsRowSpec(env.context.getString(R.string.settings_row_notification_permission), listOf("权限", "通知", "状态栏")) {
                         SettingsItem(
                             icon = Icons.Outlined.NotificationsActive,
                             iconTint = if (notifyGranted) Color(0xFF30D158) else Color(0xFFFF453A),
-                            title = "通知权限",
+                            title = env.context.getString(R.string.settings_row_notification_permission),
                             value = NotificationPermissionPolicy.statusText(notifyGranted),
                             textColor = textColor,
                             secondaryTextColor = secondaryTextColor,
@@ -664,11 +665,11 @@ internal fun buildBackupRows(env: SettingsRowEnv, query: String): List<SettingsR
                 // r613：原名「模拟流体云」是 OPPO 专有说法，其它系统上根本不存在这个东西，
                 // 且实现固定走 MediaSession —— 小米上会被渲染成音乐播放器（带 00:00 进度条）。
                 // 改名「整理进度提醒」并改为全安卓通用实现，见 FluidCloudService 顶部注释。
-                add(SettingsRowSpec("整理进度提醒", listOf("通知", "状态栏", "剩余", "张数", "进度", "提醒")) {
+                add(SettingsRowSpec(env.context.getString(R.string.settings_row_progress_reminder), listOf("通知", "状态栏", "剩余", "张数", "进度", "提醒")) {
                     SettingsSwitchItem(
                         icon = Icons.Outlined.Speed,
                         iconTint = Color(0xFF5E5CE6), // Indigo
-                        title = "整理进度提醒",
+                        title = env.context.getString(R.string.settings_row_progress_reminder),
                         textColor = textColor,
                         checked = display.fluidCloudEnabled,
                         onCheckedChange = { enabled ->

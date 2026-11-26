@@ -46,8 +46,9 @@ class SettingsSeenPhotosPlacementTest {
     @Test
     fun `seen photos item sits right below recommend mode inside search group`() {
         val s = settingsSource()
-        val recommend = s.indexOf("title = \"推荐模式\"")
-        val seen = s.indexOf("title = \"已看过的照片\"")
+        // r872：标题已迁资源，按资源键定位（顺序语义不变）。
+        val recommend = s.indexOf("settings_row_recommend_mode")
+        val seen = s.indexOf("settings_row_seen_photos")
         // r596：搜索改成「逐行匹配」后，一个分组的写法变成
         //   val indexRows = buildList { add(SettingsRowSpec(...)) ... }.matching(query, "搜索与索引")
         //   if (indexRows.isNotEmpty()) { SectionHeader("搜索与索引"); SettingsGroup { SettingsRows(...) } }
@@ -77,7 +78,8 @@ class SettingsSeenPhotosPlacementTest {
         // r596：分组标题必须仍然存在（筛完这一组还得有标题），只是位置移到行声明之后。
         assertTrue(
             "「搜索与索引」分组的 SectionHeader 丢了",
-            s.contains("SectionHeader(\"搜索与索引\"")
+            // r872：分组标题迁进 strings.xml，改为按资源键钉（文案本身在 values/strings.xml 里受 i18n 基线管）。
+            s.contains("SectionHeader(stringResource(R.string.settings_section_index)")
         )
     }
 

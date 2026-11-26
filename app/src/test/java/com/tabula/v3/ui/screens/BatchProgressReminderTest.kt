@@ -54,7 +54,13 @@ class BatchProgressReminderTest {
             // r864：索引/备份两组（含「整理进度提醒」）搬进 SettingsRowEnv.kt，拼接后语义不变。
             "ui/screens/SettingsRowEnv.kt"
         )
-        assertTrue("设置页必须有「整理进度提醒」这一行", s.contains("title = \"整理进度提醒\""))
+        // r872：标题迁进 strings.xml 后，源码里不再有中文字面量 —— 改钉资源键 + 中文资源值。
+        assertTrue("设置页必须有「整理进度提醒」这一行", s.contains("settings_row_progress_reminder"))
+        assertTrue(
+            "values/strings.xml 里缺少该行的中文值",
+            File("src/main/res/values/strings.xml").takeIf { it.isFile }
+                ?.readText()?.contains(">整理进度提醒<") == true
+        )
         // 只查「用户可见的功能名」：注释里保留「原名模拟流体云」是历史信息，不算违规。
         assertFalse("行标题不许再叫「模拟流体云」", s.contains("title = \"模拟流体云\""))
         assertFalse("搜索别名不许再挂旧名", s.contains("SettingsRowSpec(\"模拟流体云\""))
