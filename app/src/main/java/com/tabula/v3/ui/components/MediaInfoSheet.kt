@@ -66,6 +66,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -77,6 +78,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.AspectRatioFrameLayout
+import com.tabula.v3.R
 import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.util.findActivity
 import kotlinx.coroutines.delay
@@ -118,7 +120,7 @@ fun MediaInfoPill(
         )
         if (!compact) {
             Text(
-                text = summary,
+                text = joinedInfoText(summary),
                 color = Color.White.copy(alpha = 0.88f),
                 fontSize = LqFont.Caption,
                 maxLines = 1,
@@ -242,9 +244,9 @@ fun MediaInfoSheet(
                         fontWeight = FontWeight.SemiBold,
                         lineHeight = 19.sp
                     )
-                    info.headline?.let {
+                    info.headline.takeIf { it.isNotEmpty() }?.let {
                         Text(
-                            text = it,
+                            text = joinedInfoText(it),
                             color = Color.White.copy(alpha = 0.55f),
                             fontSize = LqFont.Micro,
                             modifier = Modifier.padding(top = 3.dp)
@@ -276,7 +278,7 @@ fun MediaInfoSheet(
             ) {
                 info.sections.forEach { section ->
                     Text(
-                        text = section.title,
+                        text = stringResource(section.titleRes),
                         color = Accent.copy(alpha = 0.92f),
                         fontSize = LqFont.Micro,
                         fontWeight = FontWeight.SemiBold,
@@ -290,6 +292,7 @@ fun MediaInfoSheet(
                             .background(Color.White.copy(alpha = 0.045f))
                     ) {
                         section.rows.forEachIndexed { index, row ->
+                            val rowValue = infoText(row.value)
                             if (index > 0) {
                                 Box(
                                     Modifier
@@ -299,9 +302,9 @@ fun MediaInfoSheet(
                                         .background(Color.White.copy(alpha = 0.08f))
                                 )
                             }
-                            InfoRowView(row) {
+                            InfoRowView(row, rowValue) {
                                 if (row.copyable) {
-                                    clipboard.setText(AnnotatedString(row.value))
+                                    clipboard.setText(AnnotatedString(rowValue))
                                     android.widget.Toast
                                         .makeText(context, "坐标已复制", android.widget.Toast.LENGTH_SHORT)
                                         .show()
@@ -316,7 +319,7 @@ fun MediaInfoSheet(
 }
 
 @Composable
-private fun InfoRowView(row: InfoRow, onClick: () -> Unit) {
+private fun InfoRowView(row: InfoRow, value: String, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -325,13 +328,13 @@ private fun InfoRowView(row: InfoRow, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = row.label,
+            text = stringResource(row.labelRes),
             color = Color.White.copy(alpha = 0.55f),
             fontSize = LqFont.Caption,
             modifier = Modifier.width(76.dp)
         )
         Text(
-            text = row.value,
+            text = value,
             color = if (row.accent) Color(0xFF9FE0B0) else Color(0xFFF2F2F5),
             fontSize = LqFont.Caption,
             modifier = Modifier.weight(1f),
@@ -733,3 +736,19 @@ private fun dialogWindowOf(view: android.view.View): android.view.Window? {
     }
     return null
 }
+
+/**
+ * [InfoText] 的唯一解析点。
+ *
+ * 模型（`MediaInfoBuilders`）是纯函数、拿不到 Context，只存资源键；Context 只在这一层存在。
+ * task: mediainfo-i18n
+ */
+@Composable
+private fun infoText(text: InfoText): String = when (text) {
+    is InfoText.Literal -> text.text
+    is InfoText.Res -> stringResource(text.resId)
+}
+
+/** 摘要这类多段文字用「 · 」连接（原先在 builder 里拼好，迁资源后必须在这一层拼）。 */
+@Composable
+private fun joinedInfoText(parts: List<InfoText>): String = parts.map { infoText(it) }.joinToString(" · ")

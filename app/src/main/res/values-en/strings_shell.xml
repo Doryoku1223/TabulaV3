@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- MainActivity (TabulaApp shell): feature-scan notes, recycle-bin/restore receipts, album toasts, source-image dialog, first-run permission page -->
+<resources>
+    <!-- Feature scan note (cleanup scope page) -->
+    <string name="shell_feature_scan_not_ready">Media library is not ready yet. Wait for photos and videos to load before scanning</string>
+    <string name="shell_feature_scan_auto_note">First launch: scanning the whole library in the background…</string>
+
+    <!-- Restore receipts: files no longer on the phone -->
+    <string name="shell_restore_missing_all">Files for these %1$d items are no longer on this phone, so they were only removed from the recycle bin</string>
+    <string name="shell_restore_missing_partial">Files for %1$d items are no longer on this phone; only the other %2$d items were restored</string>
+    <string name="shell_legacy_gone_removed">Files for %1$d items are no longer on this phone (left over from an older version) and were removed from the recycle bin</string>
+
+    <!-- Album actions -->
+    <string name="shell_create_album_failed">Failed to create album: %1$s</string>
+    <string name="shell_unknown_error">Unknown error</string>
+    <string name="shell_favorites_album_name">Favorites</string>
+    <string name="shell_album_hidden">Album hidden</string>
+    <string name="shell_album_unhidden">Album unhidden</string>
+    <string name="shell_album_excluded">Excluded. Photos in this album will no longer be recommended</string>
+    <string name="shell_album_unexcluded">Exclusion removed</string>
+    <string name="shell_album_pinned">Took out “%1$s”</string>
+    <string name="shell_no_source_images">No originals to clean up</string>
+    <string name="shell_album_sort_restored">Restored sorting by photo count</string>
+    <string name="shell_album_not_found">Album “%1$s” was not found in the gallery (it may be hidden or renamed)</string>
+
+    <!-- Gallery refresh -->
+    <string name="shell_refresh_loading">Refreshing gallery…</string>
+    <string name="shell_refresh_done">Refresh complete</string>
+    <string name="shell_refresh_failed">Refresh failed: %1$s</string>
+
+    <!-- Moving photos -->
+    <string name="shell_move_photos_not_found">Selected photos not found, nothing moved</string>
+    <string name="shell_move_cancelled">Move cancelled</string>
+
+    <!-- Recycle-bin auto cleanup and undo bar -->
+    <string name="shell_auto_expire_done">Recycle bin auto-cleanup: %1$d items (older than 30 days)</string>
+    <string name="shell_moved_to_recycle_bin">%1$d items moved to recycle bin</string>
+
+    <!-- Settings receipts -->
+    <string name="shell_seen_reset_done">Reset. Seen photos will enter the deck again</string>
+    <string name="shell_archive_reminder_on">Archive reminder on</string>
+    <string name="shell_archive_reminder_off">Archive reminder off</string>
+    <string name="shell_weekly_reminder_on">Weekly duplicate reminder on (only when suspected duplicates exist)</string>
+    <string name="shell_weekly_reminder_off">Weekly duplicate reminder off</string>
+
+    <!-- Original cleanup -->
+    <string name="shell_deleting_originals">Deleting %1$d originals…</string>
+    <string name="shell_deleted_originals">Deleted %1$d originals</string>
+    <string name="shell_delete_failed_or_cancelled">Delete failed or was cancelled</string>
+
+    <!-- Source image deletion dialog -->
+    <string name="shell_source_delete_title">Delete photos from original location</string>
+    <string name="shell_source_delete_message">Detected %1$d photos already copied to an album. The photos in their original location can now be deleted.</string>
+    <string name="shell_source_delete_confirm">Delete originals</string>
+    <string name="shell_source_delete_later">Later</string>
+    <string name="shell_source_delete_safe_hint">Photos confirmed copied successfully. Deletion is safe.</string>
+
+    <!-- First-run permission page (logo content description reuses R.string.app_name) -->
+    <string name="shell_permission_welcome">Welcome to Cull</string>
+    <string name="shell_permission_subtitle">Organize your photo library efficiently</string>
+    <string name="shell_permission_grant">Grant photo access</string>
+</resources>

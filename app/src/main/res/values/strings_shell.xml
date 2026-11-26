@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- MainActivity（TabulaApp 壳层）：深扫提示、回收站/还原回执、图集 toast、原图删除对话框、首启权限页 -->
+<resources>
+    <!-- 深扫特征提示（整理范围页 note） -->
+    <string name="shell_feature_scan_not_ready">媒体库还没就绪，等照片和视频加载完再扫</string>
+    <string name="shell_feature_scan_auto_note">首次打开，正在后台自动扫描全库…</string>
+
+    <!-- 回收站还原：文件已不在手机上的回执 -->
+    <string name="shell_restore_missing_all">这 %1$d 项的文件已不在手机上，只把它们从回收站移除</string>
+    <string name="shell_restore_missing_partial">%1$d 项的文件已不在手机上，只放回了其余 %2$d 项</string>
+    <string name="shell_legacy_gone_removed">%1$d 项的文件已不在手机上（旧版本遗留），已从回收站移除</string>
+
+    <!-- 图集操作 -->
+    <string name="shell_create_album_failed">创建图集失败: %1$s</string>
+    <string name="shell_unknown_error">未知错误</string>
+    <string name="shell_favorites_album_name">收藏</string>
+    <string name="shell_album_hidden">相册已隐藏</string>
+    <string name="shell_album_unhidden">相册已取消隐藏</string>
+    <string name="shell_album_excluded">已屏蔽，不再推荐此图集的照片</string>
+    <string name="shell_album_unexcluded">已取消屏蔽</string>
+    <string name="shell_album_pinned">已取出「%1$s」</string>
+    <string name="shell_no_source_images">没有需要清理的原图</string>
+    <string name="shell_album_sort_restored">已恢复按图集张数排序</string>
+    <string name="shell_album_not_found">图库里没有找到「%1$s」相册（可能已被隐藏或改名）</string>
+
+    <!-- 图库刷新 -->
+    <string name="shell_refresh_loading">正在刷新图库…</string>
+    <string name="shell_refresh_done">刷新完成</string>
+    <string name="shell_refresh_failed">刷新失败: %1$s</string>
+
+    <!-- 照片移动 -->
+    <string name="shell_move_photos_not_found">找不到选中的照片，未移动</string>
+    <string name="shell_move_cancelled">已取消移动</string>
+
+    <!-- 回收站自动清理与撤销条 -->
+    <string name="shell_auto_expire_done">回收站自动清理 %1$d 项（超过 30 天）</string>
+    <string name="shell_moved_to_recycle_bin">已移入回收站 %1$d 项</string>
+
+    <!-- 设置页回执 -->
+    <string name="shell_seen_reset_done">已重置，看过的照片会重新进入整理</string>
+    <string name="shell_archive_reminder_on">归档提醒已开启</string>
+    <string name="shell_archive_reminder_off">归档提醒已关闭</string>
+    <string name="shell_weekly_reminder_on">每周重复提醒已开启（仅在有疑似重复时提醒）</string>
+    <string name="shell_weekly_reminder_off">每周重复提醒已关闭</string>
+
+    <!-- 清理原图 -->
+    <string name="shell_deleting_originals">正在删除 %1$d 张原图…</string>
+    <string name="shell_deleted_originals">已删除 %1$d 张原图</string>
+    <string name="shell_delete_failed_or_cancelled">删除失败或已取消</string>
+
+    <!-- 原图删除提醒对话框 -->
+    <string name="shell_source_delete_title">删除原位置的照片</string>
+    <string name="shell_source_delete_message">检测到有 %1$d 张照片已复制到图集，原位置的照片可以删除了。</string>
+    <string name="shell_source_delete_confirm">删除原图</string>
+    <string name="shell_source_delete_later">稍后处理</string>
+    <string name="shell_source_delete_safe_hint">已确认照片成功复制，删除是安全的。</string>
+
+    <!-- 首启权限页（Logo 无障碍描述复用 R.string.app_name） -->
+    <string name="shell_permission_welcome">欢迎使用 两清</string>
+    <string name="shell_permission_subtitle">高效整理你的照片库</string>
+    <string name="shell_permission_grant">授权访问照片</string>
+</resources>

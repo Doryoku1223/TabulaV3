@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 查看器「详细信息」面板 + NAS 扫描报告文案。task: mediainfo-i18n
+     键前缀：mi_ = MediaInfo.kt，nsr_ = NasScanReport.kt。 -->
+<resources>
+    <!-- ===== MediaInfo.kt：分区标题 ===== -->
+    <string name="mi_section_shooting">拍摄</string>
+    <string name="mi_section_image">图像</string>
+    <string name="mi_section_file">文件</string>
+    <string name="mi_section_location">位置</string>
+    <string name="mi_section_video">视频</string>
+
+    <!-- ===== MediaInfo.kt：行标签 ===== -->
+    <string name="mi_label_taken_at">拍摄时间</string>
+    <string name="mi_label_camera">相机</string>
+    <string name="mi_label_lens">镜头</string>
+    <string name="mi_label_focal_length">焦距</string>
+    <string name="mi_label_aperture">光圈</string>
+    <string name="mi_label_shutter">快门</string>
+    <string name="mi_label_exposure_comp">曝光补偿</string>
+    <string name="mi_label_iso">ISO</string>
+    <string name="mi_label_orientation">方向</string>
+    <string name="mi_label_software">处理软件</string>
+    <string name="mi_label_duration">时长</string>
+    <string name="mi_label_frame_rate">帧率</string>
+    <string name="mi_label_bitrate">码率</string>
+    <string name="mi_label_codec">编码</string>
+    <string name="mi_label_rotation">旋转</string>
+    <string name="mi_label_size">大小</string>
+    <string name="mi_label_format">格式</string>
+    <string name="mi_label_folder">位置</string>
+    <string name="mi_label_modified">修改时间</string>
+    <string name="mi_label_path">路径</string>
+    <string name="mi_label_place">地名</string>
+    <string name="mi_label_coordinates">坐标</string>
+    <string name="mi_label_resolution">分辨率</string>
+
+    <!-- ===== MediaInfo.kt：行值 ===== -->
+    <string name="mi_place_disabled">已关闭（在「显示设置」里开启「元数据里显示地点」）</string>
+    <string name="mi_orientation_mirrored_0">旋转 0°（镜像）</string>
+    <string name="mi_orientation_mirrored_180">旋转 180°（镜像）</string>
+    <string name="mi_orientation_90">旋转 90°</string>
+    <string name="mi_orientation_270">旋转 270°</string>
+    <string name="mi_orientation_normal">正常</string>
+
+    <!-- ===== NasScanReport.kt：计数与定性 ===== -->
+    <string name="nsr_count_unknown">未知</string>
+    <string name="nsr_count_items">%1$d 项</string>
+    <string name="nsr_count_items_match">%1$d 项（匹配率 %2$d%%）</string>
+    <string name="nsr_outcome_ok">正常</string>
+    <string name="nsr_outcome_breaker_scale">规模熔断</string>
+    <string name="nsr_outcome_breaker_phone">手机侧熔断</string>
+    <string name="nsr_outcome_scan_incomplete">扫描不完整</string>
+    <string name="nsr_outcome_failed">扫描失败</string>
+
+    <!-- ===== NasScanReport.kt：列表主句 ===== -->
+    <string name="nsr_headline_failed_note">扫描失败：%1$s</string>
+    <string name="nsr_headline_breaker_scale">两侧从未对齐（匹配率 %1$d%%），这份结论不给动作</string>
+    <string name="nsr_headline_breaker_phone">手机侧读空或骤减（匹配率 %1$d%%），先修手机侧再重扫</string>
+    <string name="nsr_headline_incomplete">扫描有 %1$d 项读不出来，这份结论不完整</string>
+    <string name="nsr_headline_ok">NAS %1$d 项 · 手机 %2$d 项 · 对齐 %3$d 项</string>
+
+    <!-- ===== NasScanReport.kt：列表副句 ===== -->
+    <string name="nsr_subline_head">NAS 独有 %1$d · 手机独有 %2$d · 大小不同 %3$d</string>
+    <string name="nsr_subline_quarantine">" · 隔离 %1$s"</string>
+
+    <!-- ===== NasScanReport.kt：明细表 ===== -->
+    <string name="nsr_detail_outcome">结论</string>
+    <string name="nsr_detail_nas_total">NAS 上</string>
+    <string name="nsr_detail_phone_total">手机上</string>
+    <string name="nsr_detail_aligned">两侧对齐</string>
+    <string name="nsr_detail_nas_only">NAS 独有</string>
+    <string name="nsr_detail_phone_only">手机独有</string>
+    <string name="nsr_detail_size_mismatch">大小不同</string>
+    <string name="nsr_detail_quarantine">隔离区</string>
+    <string name="nsr_detail_dirs">目录</string>
+    <string name="nsr_detail_dirs_value">扫 %1$d 个 / 跳过 %2$d 个未变</string>
+    <string name="nsr_detail_problems">读不出来</string>
+    <string name="nsr_detail_note">原因</string>
+
+    <!-- ===== NasScanReport.kt：目录核对标题与说明 ===== -->
+    <string name="nsr_dirs_pruned_title">跳过的未变目录（%1$d 个）</string>
+    <string name="nsr_problems_title">读不出来的项（%1$d 项）</string>
+    <string name="nsr_caveat_no_list">" · 旧记录没有名单"</string>
+    <string name="nsr_caveat_truncated">" · 只列出前 %1$d 项"</string>
+</resources>

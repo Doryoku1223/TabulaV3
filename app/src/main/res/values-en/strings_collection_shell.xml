@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- task: collection-shell-i18n
+     Collection shell (CollectionScreen): top bar, filter chips, filter dock, empty states.
+     Keys and placeholders must match values/strings_collection_shell.xml one to one. -->
+<resources>
+    <!-- Top bar / selection -->
+    <string name="cs_select_all">Select all</string>
+    <string name="cs_deselect_all">Deselect all</string>
+    <string name="cs_item_count">%1$d items</string>
+    <string name="cs_filtered_count">%1$d of %2$d items</string>
+
+    <!-- Top bar icons (accessibility / search field) -->
+    <string name="cs_back">Back</string>
+    <string name="cs_detail_expand">Details</string>
+    <string name="cs_detail_collapse">Hide details</string>
+    <string name="cs_search_open">Search by file name</string>
+    <string name="cs_search_close">Close search</string>
+    <string name="cs_search_placeholder">Search by file name…</string>
+
+    <!-- Empty states -->
+    <string name="cs_empty_filtered">Nothing matches this filter</string>
+    <string name="cs_clear_filter">Clear filters</string>
+
+    <!-- Active filter chips -->
+    <string name="cs_chips_active">Filtering</string>
+    <string name="cs_remove_filter">Clear filter %1$s</string>
+    <string name="cs_chip_year">%1$d</string>
+    <string name="cs_chip_only_month">Only month %1$d</string>
+
+    <!-- Filter dock -->
+    <string name="cs_filter_label_kind">Type</string>
+    <string name="cs_filter_label_size">Size</string>
+    <string name="cs_filter_label_time">Date</string>
+    <string name="cs_filter_label_sort">Sort</string>
+    <string name="cs_filter_label_group">Group</string>
+    <string name="cs_result_line">%1$d results · %2$d total</string>
+
+    <!-- Filter buckets / sort orders (enum labels, one to one with values/) -->
+    <string name="cs_filter_any">Any</string>
+    <string name="cs_size_small">Under 1 MB</string>
+    <string name="cs_size_medium">1 – 10 MB</string>
+    <string name="cs_size_large">Over 10 MB</string>
+    <string name="cs_duration_30s">30 s or longer</string>
+    <string name="cs_duration_1min">1 min or longer</string>
+    <string name="cs_duration_5min">5 min or longer</string>
+    <string name="cs_time_recent">Last 30 days</string>
+    <string name="cs_time_this_year">This year</string>
+    <string name="cs_time_older">Before this year</string>
+    <string name="cs_sort_newest">Newest first</string>
+    <string name="cs_sort_oldest">Oldest first</string>
+    <string name="cs_sort_name_asc">A→Z</string>
+    <string name="cs_sort_name_desc">Z→A</string>
+    <string name="cs_sort_size_largest">Largest first</string>
+    <string name="cs_sort_size_smallest">Smallest first</string>
+    <string name="cs_sort_res_largest">High resolution first</string>
+    <string name="cs_sort_res_smallest">Low resolution first</string>
+</resources>

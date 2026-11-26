@@ -66,9 +66,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.annotation.StringRes
+import com.tabula.v3.R
 import com.tabula.v3.data.model.MediaFilter
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.theme.LqFont
@@ -199,11 +203,15 @@ internal fun CollectionEntry.folderGroupLabel(): String {
     return com.liangqing.photos.ui.folderTail(relativePath).ifBlank { "（无路径）" }
 }
 
-enum class SizeBucket(val label: String) {
-    ALL("不限"),
-    SMALL("小于 1 MB"),
-    MEDIUM("1 – 10 MB"),
-    LARGE("大于 10 MB")
+// task: collection-shell-i18n
+// 界面文案走 labelRes（本页已全部改用 stringResource/getString 取词）。
+// `label` 是过渡期旁挂：AlbumViewScreen 的筛选 Dock 仍读它（那页还没迁，改签名会打断它），
+// 等那边收口后一起删掉 label，别在两处各改一半。
+enum class SizeBucket(val label: String, @StringRes val labelRes: Int) {
+    ALL("不限", R.string.cs_filter_any),
+    SMALL("小于 1 MB", R.string.cs_size_small),
+    MEDIUM("1 – 10 MB", R.string.cs_size_medium),
+    LARGE("大于 10 MB", R.string.cs_size_large)
 }
 
 /**
@@ -214,18 +222,18 @@ enum class SizeBucket(val label: String) {
  * 不把"不知道"演成"不是"。所以这一档只对从 MediaStore 取到时长的视频生效，
  * NAS 侧与手机独有的条目没有这一列，四份清单页也就根本不显示这个 chip。
  */
-enum class DurationBucket(val label: String, val minMillis: Long?) {
-    ALL("不限", null),
-    OVER_30S("30 秒以上", 30_000L),
-    OVER_1MIN("1 分钟以上", 60_000L),
-    OVER_5MIN("5 分钟以上", 300_000L)
+enum class DurationBucket(val label: String, @StringRes val labelRes: Int, val minMillis: Long?) {
+    ALL("不限", R.string.cs_filter_any, null),
+    OVER_30S("30 秒以上", R.string.cs_duration_30s, 30_000L),
+    OVER_1MIN("1 分钟以上", R.string.cs_duration_1min, 60_000L),
+    OVER_5MIN("5 分钟以上", R.string.cs_duration_5min, 300_000L)
 }
 
-enum class TimeBucket(val label: String) {
-    ALL("不限"),
-    RECENT("近 30 天"),
-    THIS_YEAR("今年"),
-    OLDER("今年以前")
+enum class TimeBucket(val label: String, @StringRes val labelRes: Int) {
+    ALL("不限", R.string.cs_filter_any),
+    RECENT("近 30 天", R.string.cs_time_recent),
+    THIS_YEAR("今年", R.string.cs_time_this_year),
+    OLDER("今年以前", R.string.cs_time_older)
 }
 
 data class CollectionFilter(
@@ -252,21 +260,21 @@ data class CollectionFilter(
 }
 
 /** 排序。默认「新→旧」—— 相册类应用的直觉顺序；每个键都给正序与倒序。标签短：挂在"排序" chip 后面读作"排序 · 新→旧"。 */
-enum class CollectionSort(val label: String) {
-    TIME_NEWEST("新→旧"),
-    TIME_OLDEST("旧→新"),
-    NAME_ASC("A→Z"),
-    NAME_DESC("Z→A"),
-    SIZE_LARGEST("大→小"),
-    SIZE_SMALLEST("小→大"),
+enum class CollectionSort(val label: String, @StringRes val labelRes: Int) {
+    TIME_NEWEST("新→旧", R.string.cs_sort_newest),
+    TIME_OLDEST("旧→新", R.string.cs_sort_oldest),
+    NAME_ASC("A→Z", R.string.cs_sort_name_asc),
+    NAME_DESC("Z→A", R.string.cs_sort_name_desc),
+    SIZE_LARGEST("大→小", R.string.cs_sort_size_largest),
+    SIZE_SMALLEST("小→大", R.string.cs_sort_size_smallest),
 
     /**
      * r591（用户报障/需求「浏览器里要能按分辨率排，大的在前、反过来也行」）：
      * 按**像素总量**（宽×高，已考虑旋转）排序，不是文件大小 —— 一张高压缩的大图
      * 可能比小图还小，两者不能混用一个键。
      */
-    RESOLUTION_LARGEST("清晰 高→低"),
-    RESOLUTION_SMALLEST("清晰 低→高")
+    RESOLUTION_LARGEST("清晰 高→低", R.string.cs_sort_res_largest),
+    RESOLUTION_SMALLEST("清晰 低→高", R.string.cs_sort_res_smallest)
 }
 
 /**
@@ -620,7 +628,11 @@ fun CollectionScreen(
         CollectionTopBarArea(
             selectionMode = local.selectionMode,
             selectedCount = local.selected.size,
-            selectAllLabel = if (local.selected.isNotEmpty() && local.selected.size == derived.shown.size) "取消全选" else "全选",
+            selectAllLabel = if (local.selected.isNotEmpty() && local.selected.size == derived.shown.size) {
+                stringResource(R.string.cs_deselect_all)
+            } else {
+                stringResource(R.string.cs_select_all)
+            },
             onExitSelection = {
                 local.selectionMode = false
                 local.selected = emptySet()
@@ -631,7 +643,11 @@ fun CollectionScreen(
             },
             onBack = onBack,
             title = title,
-            countLine = topInfo ?: (if (derived.shown.size == entries.size) "${entries.size} 项" else "筛出 ${derived.shown.size} / 共 ${entries.size} 项"),
+            countLine = topInfo ?: if (derived.shown.size == entries.size) {
+                stringResource(R.string.cs_item_count, entries.size)
+            } else {
+                stringResource(R.string.cs_filtered_count, derived.shown.size, entries.size)
+            },
             hasEntries = entries.isNotEmpty(),
             topInfo = topInfo,
             mode = local.mode,
@@ -699,8 +715,8 @@ fun CollectionScreen(
             derived.shown.isEmpty() -> Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
                 com.tabula.v3.ui.components.EmptyStateView(
                     icon = Icons.Outlined.FilterAlt,
-                    title = "这个筛选下没有内容",
-                    actionText = "清除筛选",
+                    title = stringResource(R.string.cs_empty_filtered),
+                    actionText = stringResource(R.string.cs_clear_filter),
                     onAction = { local.filter = CollectionFilter() }
                 )
             }
@@ -767,6 +783,9 @@ fun CollectionScreen(
                 // AlbumViewScreen 对齐；多选态仍不显示；远端条目没有地点，药丸只报「年月 + 项数」。
                 // r536：按文件夹分组时时间轴语义不适用（分组键不是时间），隐藏。
                 if (!local.selectionMode && railAvailable && local.groupPeriod != com.tabula.v3.ui.screens.GalleryGrouping.Period.FOLDER) {
+                    // task: collection-shell-i18n —— 项数文案在 onScrub 回调里拼，非组合上下文，
+                    // 只能提前取 Context 带进闭包（stringResource 不能在这里调）。
+                    val railContext = LocalContext.current
                     MonthTimelineRail(
                         onScrub = { frac ->
                             val target = CollectionViewInfo.scrubTarget(frac, derived.displayItems.size)
@@ -777,7 +796,9 @@ fun CollectionScreen(
                                     ?: derived.monthKeys.firstOrNull()
                                 local.scrubLines = listOfNotNull(
                                     key?.let { CollectionViewInfo.monthLabel(it) },
-                                    key?.let { m -> "${derived.monthCounts[m] ?: 0} 项" }
+                                    key?.let { m ->
+                                        railContext.getString(R.string.cs_item_count, derived.monthCounts[m] ?: 0)
+                                    }
                                 )
                                 local.scrollInfoVisible = true
                                 local.scrollInfoHideJob?.cancel()
@@ -867,33 +888,36 @@ private fun CollectionFilterDock(
         ).count { it },
         sections = listOfNotNull(
             FilterSectionSpec(
-                label = "类型",
+                // task: collection-shell-i18n —— 「类型」的选项文案仍来自
+                // MediaClassification.labelOf（别的文件），本页只迁段标题。
+                label = stringResource(R.string.cs_filter_label_kind),
                 optionLabels = MediaFilter.entries.map { com.tabula.v3.data.model.MediaClassification.labelOf(it) },
                 selectedLabel = com.tabula.v3.data.model.MediaClassification.labelOf(local.filter.kind)
             ) { i -> local.filter = local.filter.copy(kind = MediaFilter.entries[i]) },
             FilterSectionSpec(
-                label = "大小",
-                optionLabels = SizeBucket.entries.map { it.label },
-                selectedLabel = local.filter.size.label
+                label = stringResource(R.string.cs_filter_label_size),
+                optionLabels = SizeBucket.entries.map { stringResource(it.labelRes) },
+                selectedLabel = stringResource(local.filter.size.labelRes)
             ) { i -> local.filter = local.filter.copy(size = SizeBucket.entries[i]) },
             FilterSectionSpec(
-                label = "时间",
-                optionLabels = TimeBucket.entries.map { it.label },
-                selectedLabel = local.filter.time.label
+                label = stringResource(R.string.cs_filter_label_time),
+                optionLabels = TimeBucket.entries.map { stringResource(it.labelRes) },
+                selectedLabel = stringResource(local.filter.time.labelRes)
             ) { i -> local.filter = local.filter.copy(time = TimeBucket.entries[i]) },
             yearFilterSection(dockYears, local.filter.year) { y -> local.filter = local.filter.copy(year = y) },
             FilterSectionSpec(
-                label = "排序",
-                optionLabels = CollectionSort.entries.map { it.label },
-                selectedLabel = local.sort.label
+                label = stringResource(R.string.cs_filter_label_sort),
+                optionLabels = CollectionSort.entries.map { stringResource(it.labelRes) },
+                selectedLabel = stringResource(local.sort.labelRes)
             ) { i -> local.sort = CollectionSort.entries[i] },
             FilterSectionSpec(
-                label = "分组",
+                // 「分组」的选项文案来自 GalleryGrouping.Period.label（别的文件），同上只迁段标题。
+                label = stringResource(R.string.cs_filter_label_group),
                 optionLabels = groupingPeriods.map { it.label },
                 selectedLabel = local.groupPeriod.label
             ) { i -> local.groupPeriod = groupingPeriods[i] }
         ).toImmutableList(),
-        resultLine = "结果 $shownCount 项 · 原共 $totalCount 项",
+        resultLine = stringResource(R.string.cs_result_line, shownCount, totalCount),
         onReset = { local.filter = CollectionFilter() },
         modifier = modifier
     )
@@ -965,21 +989,28 @@ private fun FilterChipsRow(
     cardColor: Color
 ) {
     fun CollectionFilter.cleared(): CollectionFilter = CollectionFilter()
+    // task: collection-shell-i18n —— chips 要在 buildList 的惰性 lambda 里取词，用 Context 直取。
+    // 「类型」那枚仍沿用 MediaClassification.labelOf（别的文件），本页只迁其余档位。
+    val chipsContext = LocalContext.current
     val chips: List<Pair<String, () -> Unit>> = buildList {
         if (filter.kind != MediaFilter.ALL) {
             add(com.tabula.v3.data.model.MediaClassification.labelOf(filter.kind) to { onFilterChange(filter.copy(kind = MediaFilter.ALL)) })
         }
         if (filter.size != SizeBucket.ALL) {
-            add(filter.size.label to { onFilterChange(filter.copy(size = SizeBucket.ALL)) })
+            add(chipsContext.getString(filter.size.labelRes) to { onFilterChange(filter.copy(size = SizeBucket.ALL)) })
         }
         if (filter.time != TimeBucket.ALL) {
-            add(filter.time.label to { onFilterChange(filter.copy(time = TimeBucket.ALL)) })
+            add(chipsContext.getString(filter.time.labelRes) to { onFilterChange(filter.copy(time = TimeBucket.ALL)) })
         }
         if (filter.duration != DurationBucket.ALL) {
-            add(filter.duration.label to { onFilterChange(filter.copy(duration = DurationBucket.ALL)) })
+            add(chipsContext.getString(filter.duration.labelRes) to { onFilterChange(filter.copy(duration = DurationBucket.ALL)) })
         }
-        filter.year?.let { y -> add("${y} 年" to { onFilterChange(filter.copy(year = null)) }) }
-        filter.month?.let { m -> add("只看 ${m.monthValue} 月" to { onFilterChange(filter.copy(month = null)) }) }
+        filter.year?.let { y ->
+            add(chipsContext.getString(R.string.cs_chip_year, y) to { onFilterChange(filter.copy(year = null)) })
+        }
+        filter.month?.let { m ->
+            add(chipsContext.getString(R.string.cs_chip_only_month, m.monthValue) to { onFilterChange(filter.copy(month = null)) })
+        }
     }
     Row(
         modifier = Modifier
@@ -990,7 +1021,7 @@ private fun FilterChipsRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            "筛选中",
+            stringResource(R.string.cs_chips_active),
             color = LqColor.AccentBlue,
             fontSize = LqFont.Caption,
             fontWeight = FontWeight.Medium
@@ -1011,7 +1042,7 @@ private fun FilterChipsRow(
                 Spacer(Modifier.width(4.dp))
                 Icon(
                     Icons.Rounded.Close,
-                    contentDescription = "清除筛选 $label",
+                    contentDescription = chipsContext.getString(R.string.cs_remove_filter, label),
                     tint = secondaryTextColor,
                     modifier = Modifier.size(12.dp)
                 )
@@ -1089,7 +1120,7 @@ if (selectionMode) {
         IconButton(onClick = onBack) {
             Icon(
                 Icons.AutoMirrored.Outlined.ArrowBack,
-                "返回",
+                stringResource(R.string.cs_back),
                 tint = textColor,
                 // r307 路线 A：Material ArrowBack 的 path 在 24dp viewport 里从 x=4 画到
                 // x=20，可见笔画比 24dp 图标盒内缩 4dp。用 −4dp offset 正好抵消，
@@ -1127,7 +1158,11 @@ if (selectionMode) {
             IconButton(onClick = onToggleDetail) {
                 Icon(
                     Icons.Rounded.Info,
-                    contentDescription = if (detailExpanded) "收起详情" else "详情",
+                    contentDescription = if (detailExpanded) {
+                        stringResource(R.string.cs_detail_collapse)
+                    } else {
+                        stringResource(R.string.cs_detail_expand)
+                    },
                     tint = textColor,
                     modifier = Modifier.size(22.dp)
                 )
@@ -1140,7 +1175,11 @@ if (selectionMode) {
         }) {
             Icon(
                 if (searchActive) Icons.Rounded.Close else Icons.Rounded.Search,
-                contentDescription = if (searchActive) "关闭搜索" else "按文件名搜索",
+                contentDescription = if (searchActive) {
+                    stringResource(R.string.cs_search_close)
+                } else {
+                    stringResource(R.string.cs_search_open)
+                },
                 tint = textColor,
                 modifier = Modifier.size(22.dp)
             )
@@ -1168,7 +1207,7 @@ if (searchActive) {
         androidx.compose.material3.OutlinedTextField(
             value = searchText,
             onValueChange = { onSearchTextChange(it) },
-            placeholder = { Text("按文件名搜索…", color = secondaryTextColor, fontSize = LqFont.Caption) },
+            placeholder = { Text(stringResource(R.string.cs_search_placeholder), color = secondaryTextColor, fontSize = LqFont.Caption) },
             singleLine = true,
             textStyle = androidx.compose.ui.text.TextStyle(color = textColor, fontSize = LqFont.Body),
             modifier = Modifier.weight(1f)

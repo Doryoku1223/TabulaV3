@@ -61,6 +61,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
+// task: shell-i18n
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -634,7 +636,8 @@ fun TabulaApp(
         val pool = allImages
         if (pool.isEmpty()) {
             // 以前这里是静默 return：按钮点了没反应，用户分不清"没扫"还是"扫不了"。
-            featureScan = featureScan.copy(note = "媒体库还没就绪，等照片和视频加载完再扫")
+            // task: shell-i18n
+            featureScan = featureScan.copy(note = context.getString(R.string.shell_feature_scan_not_ready))
             return
         }
         android.util.Log.i(
@@ -645,7 +648,8 @@ fun TabulaApp(
             isScanning = true,
             done = 0,
             total = pool.size,
-            note = if (auto) "首次打开，正在后台自动扫描全库…" else null
+            // task: shell-i18n
+            note = if (auto) context.getString(R.string.shell_feature_scan_auto_note) else null
         )
         scope.launch {
             val outcome = withContext(Dispatchers.IO) {
@@ -1007,8 +1011,9 @@ fun TabulaApp(
                 val missing = images.size - stillThere.size
                 Toast.makeText(
                     context,
-                    if (stillThere.isEmpty()) "这 $missing 项的文件已不在手机上，只把它们从回收站移除"
-                    else "$missing 项的文件已不在手机上，只放回了其余 ${stillThere.size} 项",
+                    // task: shell-i18n
+                    if (stillThere.isEmpty()) context.getString(R.string.shell_restore_missing_all, missing)
+                    else context.getString(R.string.shell_restore_missing_partial, missing, stillThere.size),
                     Toast.LENGTH_LONG
                 ).show()
             }
@@ -1158,7 +1163,8 @@ fun TabulaApp(
                 recycleBinManager.removeAllFromRecycleBin(gone)
                 Toast.makeText(
                     context,
-                    "${gone.size} 项的文件已不在手机上（旧版本遗留），已从回收站移除",
+                    // task: shell-i18n
+                    context.getString(R.string.shell_legacy_gone_removed, gone.size),
                     Toast.LENGTH_LONG
                 ).show()
             }
@@ -1321,7 +1327,15 @@ fun TabulaApp(
                     } catch (e: Exception) {
                         Log.e("TabulaApp", "Failed to create album: $name", e)
                         withContext(Dispatchers.Main) {
-                            Toast.makeText(context, "创建图集失败: ${e.message ?: "未知错误"}", Toast.LENGTH_SHORT).show()
+                            // task: shell-i18n
+                            Toast.makeText(
+                                context,
+                                context.getString(
+                                    R.string.shell_create_album_failed,
+                                    e.message ?: context.getString(R.string.shell_unknown_error)
+                                ),
+                                Toast.LENGTH_SHORT
+                            ).show()
                         }
                     }
                 }
@@ -1341,7 +1355,15 @@ fun TabulaApp(
                     } catch (e: Exception) {
                         Log.e("TabulaApp", "Failed to create album and classify: $name", e)
                         withContext(Dispatchers.Main) {
-                            Toast.makeText(context, "创建图集失败: ${e.message ?: "未知错误"}", Toast.LENGTH_SHORT).show()
+                            // task: shell-i18n
+                            Toast.makeText(
+                                context,
+                                context.getString(
+                                    R.string.shell_create_album_failed,
+                                    e.message ?: context.getString(R.string.shell_unknown_error)
+                                ),
+                                Toast.LENGTH_SHORT
+                            ).show()
                         }
                     }
                 }
@@ -1417,7 +1439,7 @@ fun TabulaApp(
             albumOps = com.tabula.v3.ui.screens.DeckAlbumOpsArgs(
                 onSyncClick = {
                     scope.launch {
-                        Toast.makeText(context, "正在刷新图库…", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.shell_refresh_loading), Toast.LENGTH_SHORT).show()
                         try {
                             // 刷新图集列表和图片列表
                             val repository = LocalImageRepository(context)
@@ -1430,23 +1452,28 @@ fun TabulaApp(
                             systemBuckets = refreshedData.first.systemBuckets
                             allImages = refreshedData.first.allImages + refreshedData.second
                             imagesForSorting = refreshedData.first.imagesExcludingTabula + refreshedData.second
-                            Toast.makeText(context, "刷新完成", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.shell_refresh_done), Toast.LENGTH_SHORT).show()
                         } catch (e: Exception) {
                             Log.e("TabulaApp", "Refresh failed", e)
-                            Toast.makeText(context, "刷新失败: ${e.message}", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.shell_refresh_failed, "${e.message}"), Toast.LENGTH_SHORT).show()
                         }
                     }
                 },
                 onHideAlbum = { album ->
                     scope.launch {
                         albumManager.hideAlbum(album.id)
-                        Toast.makeText(context, "相册已隐藏", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.shell_album_hidden), Toast.LENGTH_SHORT).show()
                     }
                 },
                 onExcludeAlbum = { album, excluded ->
                     scope.launch {
                         albumManager.setAlbumExcludedFromRecommend(album.id, excluded)
-                        val message = if (excluded) "已屏蔽，不再推荐此图集的照片" else "已取消屏蔽"
+                        // task: shell-i18n
+                        val message = if (excluded) {
+                            context.getString(R.string.shell_album_excluded)
+                        } else {
+                            context.getString(R.string.shell_album_unexcluded)
+                        }
                         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
                     }
                 },
@@ -1506,7 +1533,8 @@ fun TabulaApp(
             // r577：收藏瓦片（手机图集最后面）——虚拟相册 + 最新收藏做封面
             favoritesAlbum = com.tabula.v3.data.model.Album(
                 id = com.tabula.v3.ui.screens.FAVORITES_ALBUM_ID,
-                name = "收藏",
+                // task: shell-i18n
+                name = stringResource(R.string.shell_favorites_album_name),
                 emoji = "❤️",
                 imageCount = preferences.favoriteImageIds.size
             ),
@@ -1534,7 +1562,7 @@ fun TabulaApp(
                             showSourceImageDeletionDialog = true
                         } else {
                             pendingSourceImageUris = emptyList()
-                            Toast.makeText(context, "没有需要清理的原图", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.shell_no_source_images), Toast.LENGTH_SHORT).show()
                         }
                     }
                 },
@@ -1588,7 +1616,15 @@ fun TabulaApp(
                     } catch (e: Exception) {
                         Log.e("TabulaApp", "Failed to create album in AlbumView: $name", e)
                         withContext(Dispatchers.Main) {
-                            Toast.makeText(context, "创建图集失败: ${e.message ?: "未知错误"}", Toast.LENGTH_SHORT).show()
+                            // task: shell-i18n
+                            Toast.makeText(
+                                context,
+                                context.getString(
+                                    R.string.shell_create_album_failed,
+                                    e.message ?: context.getString(R.string.shell_unknown_error)
+                                ),
+                                Toast.LENGTH_SHORT
+                            ).show()
                         }
                     }
                 }
@@ -1602,19 +1638,24 @@ fun TabulaApp(
             onHideAlbum = { albumId ->
                 scope.launch { 
                     albumManager.hideAlbum(albumId)
-                    Toast.makeText(context, "相册已隐藏", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.shell_album_hidden), Toast.LENGTH_SHORT).show()
                 }
             },
             onUnhideAlbum = { albumId ->
                 scope.launch {
                     albumManager.unhideAlbum(albumId)
-                    Toast.makeText(context, "相册已取消隐藏", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.shell_album_unhidden), Toast.LENGTH_SHORT).show()
                 }
             },
             onExcludeFromRecommend = { albumId, excluded ->
                 scope.launch {
                     albumManager.setAlbumExcludedFromRecommend(albumId, excluded)
-                    val message = if (excluded) "已屏蔽，不再推荐此图集的照片" else "已取消屏蔽"
+                    // task: shell-i18n
+                    val message = if (excluded) {
+                        context.getString(R.string.shell_album_excluded)
+                    } else {
+                        context.getString(R.string.shell_album_unexcluded)
+                    }
                     Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
                 }
             },
@@ -1631,7 +1672,7 @@ fun TabulaApp(
                 scope.launch {
                     val uris = albumManager.urisForKeys(imageKeys)
                     if (uris.isEmpty()) {
-                        Toast.makeText(context, "找不到选中的照片，未移动", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.shell_move_photos_not_found), Toast.LENGTH_SHORT).show()
                         return@launch
                     }
                     // Android 11+ 改「不是本 App 创建」的系统照片需要写授权；先整批申请，
@@ -1650,7 +1691,7 @@ fun TabulaApp(
                                 if (result.succeeded > 0) albumContentRefreshKey++
                             }
                         } else {
-                            Toast.makeText(context, "已取消移动", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.shell_move_cancelled), Toast.LENGTH_SHORT).show()
                         }
                     }
                 }
@@ -1684,7 +1725,7 @@ fun TabulaApp(
                 // 这里以前只弹一句 Toast，等于按钮是假的。
                 com.tabula.v3.data.preferences.AppPreferences(context).pinAlbum(albumName)
                 pinnedRefreshKey++
-                Toast.makeText(context, "已取出「$albumName」", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.shell_album_pinned, albumName), Toast.LENGTH_SHORT).show()
                 currentScreen = AppScreen.DECK
             },
             onNavigateBack = { currentScreen = AppScreen.DECK }
@@ -1865,7 +1906,8 @@ fun TabulaApp(
             onAutoExpire = { expired ->
                 Toast.makeText(
                     context,
-                    "回收站自动清理 ${expired.size} 项（超过 30 天）",
+                    // task: shell-i18n
+                    context.getString(R.string.shell_auto_expire_done, expired.size),
                     Toast.LENGTH_LONG
                 ).show()
                 commitTrashDelete(
@@ -1932,7 +1974,7 @@ fun TabulaApp(
             onResetSeenPhotos = {
                 preferences.clearSeenKeys()
                 recommendModeRefreshKey++
-                Toast.makeText(context, "已重置，看过的照片会重新进入整理", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.shell_seen_reset_done), Toast.LENGTH_SHORT).show()
             },
             onThemeChange = onThemeChange,
             // r705（用户报障「设置改 30 张一组，重启后组数又回到 15」）：同族排查发现
@@ -2113,7 +2155,12 @@ fun TabulaApp(
                 onSourceImageDeletionStrategyChange = { strategy ->
                     sourceImageDeletionStrategy = strategy
                     preferences.sourceImageDeletionStrategy = strategy
-                    val message = if (strategy == SourceImageDeletionStrategy.ASK_EVERY_TIME) "归档提醒已开启" else "归档提醒已关闭"
+                    // task: shell-i18n
+                    val message = if (strategy == SourceImageDeletionStrategy.ASK_EVERY_TIME) {
+                        context.getString(R.string.shell_archive_reminder_on)
+                    } else {
+                        context.getString(R.string.shell_archive_reminder_off)
+                    }
                     Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
                 },
                 // 开关一变即重排/取消唯一任务（默认关）。
@@ -2121,7 +2168,12 @@ fun TabulaApp(
                     weeklyReminderEnabled = enabled
                     preferences.weeklyReminderEnabled = enabled
                     com.tabula.v3.notify.WeeklyReminderScheduler.apply(context, enabled)
-                    val message = if (enabled) "每周重复提醒已开启（仅在有疑似重复时提醒）" else "每周重复提醒已关闭"
+                    // task: shell-i18n
+                    val message = if (enabled) {
+                        context.getString(R.string.shell_weekly_reminder_on)
+                    } else {
+                        context.getString(R.string.shell_weekly_reminder_off)
+                    }
                     Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
                 },
                 onNavigateBack = { currentScreen = AppScreen.SETTINGS }
@@ -2161,7 +2213,7 @@ fun TabulaApp(
                 scope.launch {
                     albumManager.resetAlbumOrder()
                     pinnedRefreshKey++
-                    Toast.makeText(context, "已恢复按图集张数排序", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.shell_album_sort_restored), Toast.LENGTH_SHORT).show()
                 }
             },
             onNavigateBack = { currentScreen = AppScreen.SETTINGS }
@@ -2363,7 +2415,8 @@ fun TabulaApp(
                 } else {
                     Toast.makeText(
                         context,
-                        "图库里没有找到「$bucketName」相册（可能已被隐藏或改名）",
+                        // task: shell-i18n
+                        context.getString(R.string.shell_album_not_found, bucketName),
                         Toast.LENGTH_SHORT
                     ).show()
                 }
@@ -2452,7 +2505,7 @@ fun TabulaApp(
                     val urisToDelete = pendingSourceImageUris
                     pendingSourceImageUris = emptyList()  // 立即清空，隐藏清理按钮
                     scope.launch {
-                        Toast.makeText(context, "正在删除 ${urisToDelete.size} 张原图…", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.shell_deleting_originals, urisToDelete.size), Toast.LENGTH_SHORT).show()
                         
                         performDeleteUris(urisToDelete) { deletedUris ->
                             if (deletedUris.isNotEmpty()) {
@@ -2466,11 +2519,11 @@ fun TabulaApp(
                                         !deletedUris.contains(img.uri.toString())
                                     }
                                 }
-                                Toast.makeText(context, "已删除 ${deletedUris.size} 张原图", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.shell_deleted_originals, deletedUris.size), Toast.LENGTH_SHORT).show()
                             } else {
                                 // 删除失败或取消，恢复待清理列表
                                 pendingSourceImageUris = urisToDelete
-                                Toast.makeText(context, "删除失败或已取消", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.shell_delete_failed_or_cancelled), Toast.LENGTH_SHORT).show()
                             }
                         }
                     }
@@ -2498,7 +2551,8 @@ fun TabulaApp(
         undoableSoftDelete?.let { pending ->
             UndoSnackbarBottom(
                 visible = true,
-                message = "已移入回收站 ${pending.size} 项",
+                // task: shell-i18n
+                message = context.getString(R.string.shell_moved_to_recycle_bin, pending.size),
                 onUndo = {
                     restoreSoftDeleted(pending)
                     undoableSoftDelete = null
@@ -2529,10 +2583,11 @@ private fun SourceImageDeletionDialog(
     val warningColor = Color(0xFFFF9F0A)
     val context = LocalContext.current
     com.tabula.v3.ui.components.LqConfirmDialog(
-        title = "删除原位置的照片",
-        text = "检测到有 $imageCount 张照片已复制到图集，原位置的照片可以删除了。",
-        confirmText = "删除原图",
-        cancelText = "稍后处理",
+        // task: shell-i18n
+        title = stringResource(R.string.shell_source_delete_title),
+        text = stringResource(R.string.shell_source_delete_message, imageCount),
+        confirmText = stringResource(R.string.shell_source_delete_confirm),
+        cancelText = stringResource(R.string.shell_source_delete_later),
         isDestructive = true,
         icon = Icons.Outlined.Delete,
         iconTint = warningColor,
@@ -2561,7 +2616,7 @@ private fun SourceImageDeletionDialog(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "已确认照片成功复制，删除是安全的。",
+                    text = stringResource(R.string.shell_source_delete_safe_hint),
                     color = LqColor.secondaryText(LocalIsDarkTheme.current),
                     style = MaterialTheme.typography.bodySmall
                 )
@@ -2601,14 +2656,15 @@ private fun PermissionRequestScreen(
             // Logo
             Image(
                 painter = painterResource(id = R.drawable.logo),
-                contentDescription = "两清",
+                // task: shell-i18n
+                contentDescription = stringResource(R.string.app_name),
                 modifier = Modifier.size(150.dp)
             )
 
             Spacer(modifier = Modifier.height(32.dp))
 
             Text(
-                text = "欢迎使用 两清",
+                text = stringResource(R.string.shell_permission_welcome),
                 fontSize = LqFont.Display,
                 fontWeight = FontWeight.Bold,
                 color = textColor
@@ -2617,7 +2673,7 @@ private fun PermissionRequestScreen(
             Spacer(modifier = Modifier.height(12.dp))
 
             Text(
-                text = "高效整理你的照片库",
+                text = stringResource(R.string.shell_permission_subtitle),
                 fontSize = LqFont.Callout,
                 color = textColor.copy(alpha = 0.6f)
             )
@@ -2635,7 +2691,7 @@ private fun PermissionRequestScreen(
                 shape = RoundedCornerShape(16.dp)
             ) {
                 Text(
-                    text = "授权访问照片",
+                    text = stringResource(R.string.shell_permission_grant),
                     fontSize = LqFont.Callout,
                     fontWeight = FontWeight.Medium
                 )

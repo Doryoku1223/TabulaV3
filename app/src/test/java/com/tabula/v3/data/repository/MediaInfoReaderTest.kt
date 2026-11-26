@@ -1,6 +1,8 @@
 package com.tabula.v3.data.repository
 
+import com.tabula.v3.R
 import com.tabula.v3.ui.components.FileFacts
+import com.tabula.v3.ui.components.InfoText
 import com.tabula.v3.ui.components.MediaInfoBuilders
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -43,10 +45,15 @@ class MediaInfoReaderTest {
             FileFacts(name = "IMG_20261030_100812.jpg", sizeBytes = 3_600_000, mime = "image/jpeg", folder = "DCIM/Camera")
         )
 
-        val labels = info.sections.flatMap { it.rows.map { row -> row.label } }
-        assertTrue("拍摄时间或相机至少要出现一项", labels.contains("拍摄时间") || labels.contains("相机"))
-        assertTrue("摘要要带上大小与格式", info.summary!!.contains("MB"))
-        assertTrue(info.summary!!.contains("JPEG"))
+        // task: mediainfo-i18n —— 文案进资源后仍钉「这一组能解出来」，只是改为断言资源键。
+        val labels = info.sections.flatMap { section -> section.rows.map { row -> row.labelRes } }
+        assertTrue(
+            "拍摄时间或相机至少要出现一项",
+            labels.contains(R.string.mi_label_taken_at) || labels.contains(R.string.mi_label_camera)
+        )
+        val summary = info.summary!!
+        assertTrue("摘要要带上大小与格式", summary.any { it is InfoText.Literal && it.text.contains("MB") })
+        assertTrue(summary.any { it is InfoText.Literal && it.text.contains("JPEG") })
     }
 
     /** 时区无关：解析后用同一个格式再写回，字符串必须与输入一致。 */

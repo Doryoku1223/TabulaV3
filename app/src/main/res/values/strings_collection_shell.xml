@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- task: collection-shell-i18n
+     四清单外壳（CollectionScreen）自用文案：顶栏、筛选 chips、筛选 Dock、空态。
+     各清单页自己的标题/说明不在这里（见 strings_collection_pages.xml）。
+     注意：以「已撤销 / 已添加到 / 已移入回收站」开头的回执文案是 NasReceiptPolicy 的判据，不得进资源。 -->
+<resources>
+    <!-- 顶栏 / 选择态 -->
+    <string name="cs_select_all">全选</string>
+    <string name="cs_deselect_all">取消全选</string>
+    <string name="cs_item_count">%1$d 项</string>
+    <string name="cs_filtered_count">筛出 %1$d / 共 %2$d 项</string>
+
+    <!-- 顶栏图标（无障碍 / 搜索框） -->
+    <string name="cs_back">返回</string>
+    <string name="cs_detail_expand">详情</string>
+    <string name="cs_detail_collapse">收起详情</string>
+    <string name="cs_search_open">按文件名搜索</string>
+    <string name="cs_search_close">关闭搜索</string>
+    <string name="cs_search_placeholder">按文件名搜索…</string>
+
+    <!-- 空态 -->
+    <string name="cs_empty_filtered">这个筛选下没有内容</string>
+    <string name="cs_clear_filter">清除筛选</string>
+
+    <!-- 筛选 chips（生效条件条） -->
+    <string name="cs_chips_active">筛选中</string>
+    <string name="cs_remove_filter">清除筛选 %1$s</string>
+    <string name="cs_chip_year">%1$d 年</string>
+    <string name="cs_chip_only_month">只看 %1$d 月</string>
+
+    <!-- 筛选 Dock -->
+    <string name="cs_filter_label_kind">类型</string>
+    <string name="cs_filter_label_size">大小</string>
+    <string name="cs_filter_label_time">时间</string>
+    <string name="cs_filter_label_sort">排序</string>
+    <string name="cs_filter_label_group">分组</string>
+    <string name="cs_result_line">结果 %1$d 项 · 原共 %2$d 项</string>
+
+    <!-- 筛选档位 / 排序档位（枚举文案，与 values-en 一一对应） -->
+    <string name="cs_filter_any">不限</string>
+    <string name="cs_size_small">小于 1 MB</string>
+    <string name="cs_size_medium">1 – 10 MB</string>
+    <string name="cs_size_large">大于 10 MB</string>
+    <string name="cs_duration_30s">30 秒以上</string>
+    <string name="cs_duration_1min">1 分钟以上</string>
+    <string name="cs_duration_5min">5 分钟以上</string>
+    <string name="cs_time_recent">近 30 天</string>
+    <string name="cs_time_this_year">今年</string>
+    <string name="cs_time_older">今年以前</string>
+    <string name="cs_sort_newest">新→旧</string>
+    <string name="cs_sort_oldest">旧→新</string>
+    <string name="cs_sort_name_asc">A→Z</string>
+    <string name="cs_sort_name_desc">Z→A</string>
+    <string name="cs_sort_size_largest">大→小</string>
+    <string name="cs_sort_size_smallest">小→大</string>
+    <string name="cs_sort_res_largest">清晰 高→低</string>
+    <string name="cs_sort_res_smallest">清晰 低→高</string>
+</resources>

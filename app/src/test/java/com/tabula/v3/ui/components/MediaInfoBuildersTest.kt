@@ -1,5 +1,6 @@
 package com.tabula.v3.ui.components
 
+import com.tabula.v3.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -11,6 +12,10 @@ import org.junit.Test
  *
  * 最要紧的一条：**空字段不能变成"未知"**。EXIF 缺项太常见（截图、转存、NAS 旧文件都缺），
  * 一排"未知"会让用户以为应用读坏了。
+ *
+ * task: mediainfo-i18n —— 文案已进 `strings_mediainfo.xml`，模型只存资源键，
+ * 所以断言改成钉「资源键 + 参数/数值」，不再依赖中文（纯 JVM 没有 Context）。
+ * 真正要守的契约（哪一行该出现、值算得对不对、顺序对不对）一条都没放松。
  */
 class MediaInfoBuildersTest {
 
@@ -22,16 +27,23 @@ class MediaInfoBuildersTest {
         folder = "DCIM/Camera"
     )
 
-    private fun labels(info: MediaInfo): List<String> =
-        info.sections.flatMap { section -> section.rows.map { it.label } }
+    private fun labels(info: MediaInfo): List<Int> =
+        info.sections.flatMap { section -> section.rows.map { it.labelRes } }
+
+    private fun sectionTitles(info: MediaInfo): List<Int> = info.sections.map { it.titleRes }
+
+    /** 值只可能是字面量或资源键：字面量取原文，资源键取 id。 */
+    private fun textOf(value: InfoText): String = (value as InfoText.Literal).text
+
+    private fun resOf(value: InfoText): Int = (value as InfoText.Res).resId
 
     @Test
     fun emptyExifStillProducesFileSectionOnly() {
         val info = MediaInfoBuilders.image(ExifSnapshot(), file)
 
-        assertEquals(listOf("文件"), info.sections.map { it.title })
-        assertTrue(labels(info).contains("大小"))
-        assertTrue("不能凭空造出拍摄时间", labels(info).none { it == "拍摄时间" })
+        assertEquals(listOf(R.string.mi_section_file), sectionTitles(info))
+        assertTrue(labels(info).contains(R.string.mi_label_size))
+        assertTrue("不能凭空造出拍摄时间", labels(info).none { it == R.string.mi_label_taken_at })
     }
 
     @Test
@@ -56,13 +68,13 @@ class MediaInfoBuildersTest {
         )
         val info = MediaInfoBuilders.image(exif, file)
 
-        assertEquals("拍摄", info.sections.first().title)
+        assertEquals(R.string.mi_section_shooting, info.sections.first().titleRes)
         val labels = labels(info)
-        assertTrue(labels.contains("相机"))
-        assertTrue(labels.contains("光圈"))
-        assertTrue(labels.contains("快门"))
-        assertTrue(labels.contains("ISO"))
-        assertFalse("0 EV 是默认值，不该占一行", labels.contains("曝光补偿"))
+        assertTrue(labels.contains(R.string.mi_label_camera))
+        assertTrue(labels.contains(R.string.mi_label_aperture))
+        assertTrue(labels.contains(R.string.mi_label_shutter))
+        assertTrue(labels.contains(R.string.mi_label_iso))
+        assertFalse("0 EV 是默认值，不该占一行", labels.contains(R.string.mi_label_exposure_comp))
     }
 
     @Test
@@ -72,8 +84,8 @@ class MediaInfoBuildersTest {
         val ms = 1_794_890_292_000L
         val inflated = FileFacts(name = "shot.jpg", takenMillis = ms * 1000)
         val info = MediaInfoBuilders.image(ExifSnapshot(), inflated)
-        val row = info.sections.first().rows.first { it.label == "拍摄时间" }
-        assertEquals(MediaInfoBuilders.formatStamp(ms), row.value)
+        val row = info.sections.first().rows.first { it.labelRes == R.string.mi_label_taken_at }
+        assertEquals(MediaInfoBuilders.formatStamp(ms), textOf(row.value))
 
         val exifWins = MediaInfoBuilders.image(
             ExifSnapshot(dateTimeOriginal = 1_790_000_000_000),
@@ -81,21 +93,24 @@ class MediaInfoBuildersTest {
         )
         assertEquals(
             MediaInfoBuilders.formatStamp(1_790_000_000_000),
-            exifWins.sections.first().rows.first { it.label == "拍摄时间" }.value
+            textOf(exifWins.sections.first().rows.first { it.labelRes == R.string.mi_label_taken_at }.value)
         )
     }
 
     @Test
     fun focalLengthRowAppearsOnlyWhenPresent() {
         val info = MediaInfoBuilders.image(ExifSnapshot(focalLengthMm = 24.0), file)
-        val row = info.sections.first().rows.first { it.label == "焦距" }
-        assertEquals("24 mm", row.value)
+        val row = info.sections.first().rows.first { it.labelRes == R.string.mi_label_focal_length }
+        assertEquals("24 mm", textOf(row.value))
         assertTrue(row.mono)
 
         val decimal = MediaInfoBuilders.image(ExifSnapshot(focalLengthMm = 4.3), file)
-        assertEquals("4.3 mm", decimal.sections.first().rows.first { it.label == "焦距" }.value)
+        assertEquals(
+            "4.3 mm",
+            textOf(decimal.sections.first().rows.first { it.labelRes == R.string.mi_label_focal_length }.value)
+        )
 
-        assertFalse(labels(MediaInfoBuilders.image(ExifSnapshot(), file)).contains("焦距"))
+        assertFalse(labels(MediaInfoBuilders.image(ExifSnapshot(), file)).contains(R.string.mi_label_focal_length))
     }
 
     @Test
@@ -104,19 +119,19 @@ class MediaInfoBuildersTest {
             ExifSnapshot(latitude = 30.2741, longitude = 120.1551),
             file
         )
-        val row = withGps.sections.last().rows.first { it.label == "坐标" }
+        val row = withGps.sections.last().rows.first { it.labelRes == R.string.mi_label_coordinates }
         assertTrue(row.copyable)
-        assertEquals("30.2741, 120.1551", row.value)
+        assertEquals("30.2741, 120.1551", textOf(row.value))
 
         val onlyLat = MediaInfoBuilders.image(ExifSnapshot(latitude = 30.2741, longitude = null), file)
-        assertFalse(labels(onlyLat).contains("坐标"))
+        assertFalse(labels(onlyLat).contains(R.string.mi_label_coordinates))
     }
 
     @Test
     fun zeroZeroCoordinatesAreNotAPlace() {
         val info = MediaInfoBuilders.image(ExifSnapshot(latitude = 0.0, longitude = 0.0), file)
 
-        assertFalse(labels(info).contains("坐标"))
+        assertFalse(labels(info).contains(R.string.mi_label_coordinates))
     }
 
     @Test
@@ -126,18 +141,34 @@ class MediaInfoBuildersTest {
             file,
             placeName = "杭州 拱墅区"
         )
-        val place = info.sections.last().rows.first { it.label == "地名" }
+        val place = info.sections.last().rows.first { it.labelRes == R.string.mi_label_place }
         assertTrue(place.accent)
+        assertEquals("杭州 拱墅区", textOf(place.value))
     }
 
     @Test
-    fun summaryCarriesPixelsSizeAndFormat() {
+    fun placeDisabledExplainsItselfInsteadOfShowingBareCoordinates() {
+        val info = MediaInfoBuilders.image(
+            ExifSnapshot(latitude = 30.2741, longitude = 120.1551),
+            file,
+            placeDisabled = true
+        )
+
+        val place = info.sections.last().rows.first { it.labelRes == R.string.mi_label_place }
+        assertEquals(R.string.mi_place_disabled, resOf(place.value))
+    }
+
+    @Test
+    fun summaryCarriesPixelsSizeAndFormatInOrder() {
         val info = MediaInfoBuilders.image(
             ExifSnapshot(width = 4032, height = 3024),
             file
         )
 
-        assertEquals("4032 × 3024 · 3.6 MB · JPEG", info.summary)
+        assertEquals(
+            listOf("4032 × 3024", "3.6 MB", "JPEG"),
+            info.summary!!.map { textOf(it) }
+        )
     }
 
     @Test
@@ -147,8 +178,9 @@ class MediaInfoBuildersTest {
             FileFacts(name = "clip.mp4", mime = "video/mp4")
         )
 
-        assertTrue(info.summary!!.contains("视频"))
-        assertTrue(info.summary!!.contains("MP4"))
+        val parts = info.summary!!
+        assertTrue("没尺寸时摘要要带「视频」", parts.contains(InfoText.Res(R.string.mi_section_video)))
+        assertTrue("摘要要带格式", parts.any { it is InfoText.Literal && it.text == "MP4" })
     }
 
     @Test
@@ -166,11 +198,11 @@ class MediaInfoBuildersTest {
         )
 
         val labels = labels(info)
-        assertTrue(labels.contains("时长"))
-        assertTrue(labels.contains("帧率"))
-        assertTrue(labels.contains("码率"))
-        assertTrue(labels.contains("编码"))
-        val codec = info.sections.first().rows.first { it.label == "编码" }.value
+        assertTrue(labels.contains(R.string.mi_label_duration))
+        assertTrue(labels.contains(R.string.mi_label_frame_rate))
+        assertTrue(labels.contains(R.string.mi_label_bitrate))
+        assertTrue(labels.contains(R.string.mi_label_codec))
+        val codec = textOf(info.sections.first().rows.first { it.labelRes == R.string.mi_label_codec }.value)
         assertEquals("H.265 / HEVC", codec)
     }
 
@@ -210,9 +242,12 @@ class MediaInfoBuildersTest {
 
     @Test
     fun orientationLabelsMatchExifValues() {
-        assertEquals("正常", MediaInfoBuilders.orientationLabel(1))
-        assertEquals("旋转 90°", MediaInfoBuilders.orientationLabel(6))
-        assertEquals("旋转 270°", MediaInfoBuilders.orientationLabel(8))
+        assertEquals(R.string.mi_orientation_normal, MediaInfoBuilders.orientationLabel(1))
+        assertEquals(R.string.mi_orientation_90, MediaInfoBuilders.orientationLabel(6))
+        assertEquals(R.string.mi_orientation_270, MediaInfoBuilders.orientationLabel(8))
+        // EXIF 2/4/3 都带镜像；3 是 180°，2/4 是 0° —— 别退化成同一个键。
+        assertEquals(R.string.mi_orientation_mirrored_0, MediaInfoBuilders.orientationLabel(2))
+        assertEquals(R.string.mi_orientation_mirrored_180, MediaInfoBuilders.orientationLabel(3))
     }
 
     @Test

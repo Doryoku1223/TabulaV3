@@ -36,7 +36,7 @@ com/liangqing/photos/trash/SystemTrashCheck.kt 20
 com/liangqing/photos/trash/TrashDeleteFeedback.kt 1
 com/liangqing/photos/ui/CollectionDerived.kt 1
 com/liangqing/photos/ui/CollectionPages.kt 10
-com/liangqing/photos/ui/CollectionScreen.kt 42
+com/liangqing/photos/ui/CollectionScreen.kt 19
 com/liangqing/photos/ui/CollectionViewInfo.kt 2
 com/liangqing/photos/ui/MediaBrowser.kt 2
 com/liangqing/photos/ui/NasDeckCard.kt 8
@@ -47,7 +47,7 @@ com/liangqing/photos/ui/NasThumbnails.kt 2
 com/liangqing/photos/ui/ViewModeTogglePolicy.kt 4
 com/liangqing/photos/vision/VisionIndexer.kt 3
 com/liangqing/photos/vision/VisionQueryMap.kt 61
-com/tabula/v3/MainActivity.kt 46
+com/tabula/v3/MainActivity.kt 2
 com/tabula/v3/data/cache/HashBackfillPolicy.kt 7
 com/tabula/v3/data/media/MediaFeatureScanner.kt 2
 com/tabula/v3/data/model/CleanupScope.kt 5
@@ -79,7 +79,6 @@ com/tabula/v3/ui/components/InfoDetail.kt 2
 com/tabula/v3/ui/components/LivePhotoBadge.kt 1
 com/tabula/v3/ui/components/LqSelectionTopBar.kt 3
 com/tabula/v3/ui/components/LqTopBar.kt 1
-com/tabula/v3/ui/components/MediaInfo.kt 38
 com/tabula/v3/ui/components/MediaInfoSheet.kt 10
 com/tabula/v3/ui/components/ModeToggle.kt 2
 com/tabula/v3/ui/components/MonthTimelinePolicy.kt 2

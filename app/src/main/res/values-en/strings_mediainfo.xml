@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Media info panel + NAS scan report. task: mediainfo-i18n
+     Key prefixes: mi_ = MediaInfo.kt, nsr_ = NasScanReport.kt. -->
+<resources>
+    <!-- ===== MediaInfo.kt: section titles ===== -->
+    <string name="mi_section_shooting">Shooting</string>
+    <string name="mi_section_image">Image</string>
+    <string name="mi_section_file">File</string>
+    <string name="mi_section_location">Location</string>
+    <string name="mi_section_video">Video</string>
+
+    <!-- ===== MediaInfo.kt: row labels ===== -->
+    <string name="mi_label_taken_at">Taken</string>
+    <string name="mi_label_camera">Camera</string>
+    <string name="mi_label_lens">Lens</string>
+    <string name="mi_label_focal_length">Focal length</string>
+    <string name="mi_label_aperture">Aperture</string>
+    <string name="mi_label_shutter">Shutter</string>
+    <string name="mi_label_exposure_comp">Exposure comp.</string>
+    <string name="mi_label_iso">ISO</string>
+    <string name="mi_label_orientation">Orientation</string>
+    <string name="mi_label_software">Software</string>
+    <string name="mi_label_duration">Duration</string>
+    <string name="mi_label_frame_rate">Frame rate</string>
+    <string name="mi_label_bitrate">Bitrate</string>
+    <string name="mi_label_codec">Codec</string>
+    <string name="mi_label_rotation">Rotation</string>
+    <string name="mi_label_size">Size</string>
+    <string name="mi_label_format">Format</string>
+    <string name="mi_label_folder">Folder</string>
+    <string name="mi_label_modified">Modified</string>
+    <string name="mi_label_path">Path</string>
+    <string name="mi_label_place">Place</string>
+    <string name="mi_label_coordinates">Coordinates</string>
+    <string name="mi_label_resolution">Resolution</string>
+
+    <!-- ===== MediaInfo.kt: row values ===== -->
+    <string name="mi_place_disabled">Off (turn on “Show location in metadata” under Display settings)</string>
+    <string name="mi_orientation_mirrored_0">Rotated 0° (mirrored)</string>
+    <string name="mi_orientation_mirrored_180">Rotated 180° (mirrored)</string>
+    <string name="mi_orientation_90">Rotated 90°</string>
+    <string name="mi_orientation_270">Rotated 270°</string>
+    <string name="mi_orientation_normal">Normal</string>
+
+    <!-- ===== NasScanReport.kt: counts and outcomes ===== -->
+    <string name="nsr_count_unknown">Unknown</string>
+    <string name="nsr_count_items">%1$d items</string>
+    <string name="nsr_count_items_match">%1$d items (match rate %2$d%%)</string>
+    <string name="nsr_outcome_ok">OK</string>
+    <string name="nsr_outcome_breaker_scale">Scale breaker</string>
+    <string name="nsr_outcome_breaker_phone">Phone-side breaker</string>
+    <string name="nsr_outcome_scan_incomplete">Scan incomplete</string>
+    <string name="nsr_outcome_failed">Scan failed</string>
+
+    <!-- ===== NasScanReport.kt: list headline ===== -->
+    <string name="nsr_headline_failed_note">Scan failed: %1$s</string>
+    <string name="nsr_headline_breaker_scale">Never aligned on both sides (match rate %1$d%%); no action from this conclusion</string>
+    <string name="nsr_headline_breaker_phone">Phone side read empty or dropped sharply (match rate %1$d%%); fix the phone side, then rescan</string>
+    <string name="nsr_headline_incomplete">%1$d items in this scan could not be read; this conclusion is incomplete</string>
+    <string name="nsr_headline_ok">NAS %1$d · Phone %2$d · Aligned %3$d</string>
+
+    <!-- ===== NasScanReport.kt: list subline ===== -->
+    <string name="nsr_subline_head">NAS only %1$d · Phone only %2$d · Size differs %3$d</string>
+    <string name="nsr_subline_quarantine">" · Quarantined %1$s"</string>
+
+    <!-- ===== NasScanReport.kt: details table ===== -->
+    <string name="nsr_detail_outcome">Outcome</string>
+    <string name="nsr_detail_nas_total">On NAS</string>
+    <string name="nsr_detail_phone_total">On phone</string>
+    <string name="nsr_detail_aligned">Aligned on both sides</string>
+    <string name="nsr_detail_nas_only">NAS only</string>
+    <string name="nsr_detail_phone_only">Phone only</string>
+    <string name="nsr_detail_size_mismatch">Size differs</string>
+    <string name="nsr_detail_quarantine">Quarantine</string>
+    <string name="nsr_detail_dirs">Directories</string>
+    <string name="nsr_detail_dirs_value">Scanned %1$d / skipped %2$d unchanged</string>
+    <string name="nsr_detail_problems">Unreadable</string>
+    <string name="nsr_detail_note">Reason</string>
+
+    <!-- ===== NasScanReport.kt: directory check titles and caveats ===== -->
+    <string name="nsr_dirs_pruned_title">Skipped unchanged directories (%1$d)</string>
+    <string name="nsr_problems_title">Unreadable items (%1$d)</string>
+    <string name="nsr_caveat_no_list">" · No list in the old record"</string>
+    <string name="nsr_caveat_truncated">" · Only the first %1$d listed"</string>
+</resources>
