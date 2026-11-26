@@ -1015,6 +1015,37 @@ dex **19 个 / 最高 202 PASS**（夜间重构后 dex 从 204 再降到 202）�
 **出货** = `两清-r860-列表与提示条省略号补齐-0.61.87.apk`（133,679,308 B / md5 `9294ec746c0e102499bf1d6991631b2e`）。
 **只发 675，674 及更早作废。**
 
+### r861（2026-11-26 09:1x）—— P1-02 第八块（设置页小组件）+ P1-01 CollectionScreen 压数（出货 676）
+
+**P1-02 第八块**：`SettingsScreen.kt` 里最后一组自洽代码 —— 小组件引导（`WidgetGuideBottomSheet` 弹窗 +
+`WidgetGuideButton` + `isColorOS` / `tryRequestPinWidget` / `tryOpenWidgetPicker` 三个平台分支）整组搬到
+**`WidgetGuideBottomSheet.kt`**。`SettingsScreen.kt` **1514 → 1118 行**（夜间已拆到 1514，本轮再 -396）。
+只有入口 `WidgetGuideBottomSheet` 从 `private` 放宽到 `internal`（其余仍 private，只在组内互调）。
+
+**P1-01**：`CollectionScreen` **188 → 179**（dex 方法寄存器）。做法是把 9 个裸派生 `val`
+（`shown` / `byId` / `browserItems` / `browserItemsById` / `shownOrdered` / `displayItems` / `displayTimes` /
+`monthKeys` / `monthCounts`）收进新的 `@Immutable CollectionDerived`，计算整体挪进 `build()`
+⇒ 主函数只留 1 个引用。缓存键变粗（任一筛选/分组/搜索变化整段重算，毫秒级），这是**有意取舍**：
+键分太细、漏一个键就会"筛选变了列表不刷新"，那是最难查的 bug。类注释里逐条写了原键的口径。
+
+**两个坑（都写进代码注释了）**
+1. 拆文件后清理 unused import，脚本把 `getValue` / `setValue` 删了 —— `by` 委托靠它们，编译才报错。
+   **文本里搜不到 `getValue` 字样 ≠ 没用到**，凡有 `var x by` 就必须留这两个 import。
+2. `PhoneOnlyGridHdrTest` 用 `substringAfter("val browserItems = remember(shown, showMotionBadges)")`
+   定位代码段；那段搬走后锚点消失，`substringAfter` **静默返回空串** ⇒ 护栏假红。
+   已改为读 `CollectionDerived.kt` 并断言「平铺与分组共用同一个 `toBrowserItem`」。
+   同族还有 `NasIsolationFeedbackTest` 钉了 `onOpen(id, rect, shown.map { it.id })` 字面量，
+   已改成接受 `derived.shown` 的正则。**教训：源码锚点式护栏在搬移类改动后必红，改前先 grep 测试。**
+
+**门禁（676）**：tests **1526 / 0 / 8**（全量 `--rerun-tasks`）+ detekt 0 + lint 0 Error +
+dex **19 个 / 最高 202 PASS**（`CollectionScreen` 179、`DeckScreen` 164）。
+**出货** = `两清-r861-设置页小组件拆分与清单派生收口-0.61.88.apk`
+（133,679,308 B / md5 `2444e90a6c427a132f663a8f4d20e63c`）。**只发 676。**
+
+**P1-02 还剩**：`SettingsScreen.kt` 主体（1118 行里的 `SettingsScreen` 本体约 938 行）与
+`CardStack.kt` 的 `SwipeableCardStackContent`（约 1430 行）。后者按「手势/几何/动画」抽只读子树，
+不能按行号切（切完编译能过但手感变，没有测试抓得住）。
+
 ## 🗂 历史与明细
 
 - **`docs/AUDIT-2026-11-25.md`**：**全面审查 + 接手清单**（P0 未验 bug / P1 结构性能 / P2 交互无障碍 / P3 功能增强 / 外部开源借鉴表 / 已拍板不做）。**要开新活先看它。**

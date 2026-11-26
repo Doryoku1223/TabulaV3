@@ -65,10 +65,16 @@ class PhoneOnlyGridHdrTest {
     @Test
     fun `collection shell forwards the probe without changing browser signature`() {
         val shell = source("com/liangqing/photos/ui/CollectionScreen.kt")
-        val browserItems = shell.substringAfter("val browserItems = remember(shown, showMotionBadges)")
+        // r861（P1-01）：两处 BrowserItem 构造连同 shown/分组逻辑搬进了 CollectionDerived.build，
+        // 断言跟着搬 —— 否则 substringAfter 找不到锚点会静默返回空串，护栏变成假绿/假红。
+        val derived = source("com/liangqing/photos/ui/CollectionDerived.kt")
         assertTrue(
-            "两处 BrowserItem 构造（平铺 / 分组）都要带上探针",
-            Regex("hdrProbe = entry\\.hdrProbe").findAll(browserItems).count() >= 2
+            "BrowserItem 构造必须带上 HDR 探针（平铺与分组共用同一个 toBrowserItem）",
+            derived.contains("hdrProbe = hdrProbe")
+        )
+        assertTrue(
+            "平铺与分组两个分支都要走同一个构造，不许各写一份",
+            Regex("toBrowserItem\\(").findAll(derived).count() >= 2
         )
         assertFalse(
             "MediaBrowser 调用点不得加 HDR 形参（会顶掉既有 lint baseline）",

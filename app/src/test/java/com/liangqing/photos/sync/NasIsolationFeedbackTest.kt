@@ -79,7 +79,8 @@ class NasIsolationFeedbackTest {
         val screen = File("src/main/java/com/liangqing/photos/ui/CollectionScreen.kt").readText()
         assertTrue(
             "onOpen 必须把当前显示顺序传给调用方",
-            screen.contains("onOpen(id, rect, shown.map { it.id })")
+            // r861：shown 收进 CollectionDerived 后写法变成 derived.shown，两种都接受。
+            Regex("onOpen\\(id, rect, (?:derived\\.)?shown\\.map \\{ it\\.id \\}\\)").containsMatchIn(screen)
         )
     }
 }

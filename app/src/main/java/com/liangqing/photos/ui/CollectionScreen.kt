@@ -560,113 +560,20 @@ fun CollectionScreen(
     }
 
     val now = remember(entries) { System.currentTimeMillis() }
-    val shown = remember(entries, local.filter, local.sort, now, local.searchText) {
-        val base = CollectionSorts.apply(CollectionFilters.apply(entries, local.filter, now), local.sort)
-        if (local.searchText.isBlank()) base
-        else base.filter { it.title.contains(local.searchText.trim(), ignoreCase = true) }
-    }
-    val byId = remember(entries) { entries.associateBy { it.id } }
-    // 拖选时每勾一格都会重组一次；2 万多项的清单如果每次都重新映射一遍 BrowserItem，
-    // 一次拖动就是几万次对象分配。按"当前筛出的结果"缓存。
-    // r542：标注也要跟着「显示 Live 照片」开关走，所以缓存键要带上它。
-    val browserItems = remember(shown, showMotionBadges) {
-        shown.map { entry ->
-            val badges = entry.entryBadges(showMotionBadges)
-            BrowserItem(
-                id = entry.id,
-                title = entry.title,
-                subtitle = entry.subtitle,
-                isVideo = entry.isVideo,
-                badges = badges.texts,
-                isLive = badges.isLive,
-                subtitleMaxLines = entry.subtitleMaxLines,
-                hdrProbe = entry.hdrProbe
-            )
-        }
-    }
-    // r189：分组开时把「标题项」插进列表（MediaBrowser 按 isHeader 整行渲染）。
-    // r319：逐项 firstOrNull 是 O(n²)——真机 NAS 独有 1840 项开分组 ≈ 340 万次比较，
-    // 切分组/刷新瞬间会卡。browserItems 本就按 shown 同序生成，associateBy 一次建索引 O(1) 查。
-    val browserItemsById = remember(browserItems) { browserItems.associateBy { it.id } }
-    // r537：FOLDER 模式先按文件夹排序——groupByTime 按「连续同标签」切组，输入是时间序时
-    // 同一文件夹的照片不相邻会碎成多组；displayItems 与 displayTimes 必须同用一份，逐项对齐才不串位。
-    // r541：分组键改走 [folderLabel]——NAS 侧 relativePath 是文件全路径，直接当键会一文件一组。
-    val shownOrdered = remember(shown, local.groupPeriod) {
-        if (local.groupPeriod == com.tabula.v3.ui.screens.GalleryGrouping.Period.FOLDER) {
-            shown.sortedBy { it.folderGroupLabel() }
-        } else shown
-    }
-    val displayItems = remember(browserItems, local.groupPeriod, shownOrdered) {
-        if (local.groupPeriod == com.tabula.v3.ui.screens.GalleryGrouping.Period.NONE) {
-            browserItems
-        } else {
-            com.tabula.v3.ui.screens.GalleryGrouping
-                .groupByTime(
-                    shownOrdered, local.groupPeriod, millisOf = { it.timeMillis },
-                    labelOverride = if (local.groupPeriod == com.tabula.v3.ui.screens.GalleryGrouping.Period.FOLDER) {
-                        { it.folderGroupLabel() }
-                    } else null
-                )
-                .flatMap { g ->
-                    listOf(
-                        BrowserItem(
-                            id = "header:${g.label}",
-                            // r322：对齐相册页组头（r278 方案一，iOS 同款层级）——大标题左、
-                            // 张数右（Caption 灰）。原先「label · count 项」全大字拼一行，
-                            // 与相册页 GalleryCell.Header 可见笔画明显不一致。
-                            title = g.label,
-                            subtitle = "${g.count} 项",
-                            isVideo = false,
-                            isHeader = true
-                        )
-                    ) + g.items.map { entry ->
-                        browserItemsById[entry.id] ?: run {
-                            val badges = entry.entryBadges(showMotionBadges)
-                            BrowserItem(
-                                id = entry.id,
-                                title = entry.title,
-                                subtitle = entry.subtitle,
-                                isVideo = entry.isVideo,
-                                badges = badges.texts,
-                                isLive = badges.isLive,
-                                subtitleMaxLines = entry.subtitleMaxLines,
-                                hdrProbe = entry.hdrProbe
-                            )
-                        }
-                    }
-                }
-        }
-    }
-
-    // r294：与 displayItems 逐项对齐的时间数组（分组标题项为 null）。
-    // 四份清单的 timeMillis 语义不统一（有的拍摄时间、有的文件修改时间），
-    // 所以文案统一标「文件日期」，不冒充拍摄日期、也不假装能显示地点（远端无 EXIF GPS）。
-    val displayTimes = remember(shownOrdered, local.groupPeriod) {
-        if (local.groupPeriod == com.tabula.v3.ui.screens.GalleryGrouping.Period.NONE) {
-            shown.map { it.timeMillis }
-        } else {
-            com.tabula.v3.ui.screens.GalleryGrouping
-                .groupByTime(
-                    shownOrdered, local.groupPeriod, millisOf = { it.timeMillis },
-                    labelOverride = if (local.groupPeriod == com.tabula.v3.ui.screens.GalleryGrouping.Period.FOLDER) {
-                        { it.folderGroupLabel() }
-                    } else null
-                )
-                .flatMap { g -> listOf<Long?>(null) + g.items.map { it.timeMillis } }
-        }
-    }
-    val monthKeys = remember(displayTimes) { CollectionViewInfo.monthKeys(displayTimes) }
-    // r500（B6）：气泡第二行 = **目标月份的数量**（原来一直显示清单总项数）。
-    // 逐项统计各月份数量，remember 缓存，拖动每帧查表 O(1)。
-    val monthCounts = remember(displayTimes, monthKeys) {
-        val counts = monthKeys.associateWith { 0 }.toMutableMap()
-        displayTimes.forEach { t ->
-            if (t != null) {
-                val k = com.liangqing.photos.ui.CollectionViewInfo.monthKeys(listOf(t)).firstOrNull() ?: return@forEach
-                counts[k]?.let { counts[k] = it + 1 }
-            }
-        }
-        counts
+    // r861（P1-01）：这一段原本是 11 个裸 val（每个都是一个 dex 寄存器），收进 @Immutable 容器。
+    // 逻辑与缓存语义见 CollectionDerived.kt 的类注释；这里只保留「一个引用 + 一次 build」。
+    val derived = remember(
+        entries, local.filter, local.sort, local.searchText, local.groupPeriod, showMotionBadges, now
+    ) {
+        CollectionDerived.build(
+            entries = entries,
+            filter = local.filter,
+            sort = local.sort,
+            searchText = local.searchText,
+            groupPeriod = local.groupPeriod,
+            showMotionBadges = showMotionBadges,
+            now = now
+        )
     }
     // r351（跨页一致性）：r350 已把浏览页 AlbumViewScreen 的轨道闸门从「月份数 ≥ 3」改成
     // 「能不能滚」，这里（四清单 + 隔离区共用外壳）漏改。两处调用的是同一个 MonthTimelineRail，
@@ -679,13 +586,13 @@ fun CollectionScreen(
         }
     }
     val topInfo = if (local.scrollInfoVisible) {
-        CollectionViewInfo.topInfoText(displayTimes.getOrNull(firstVisibleIndex))
+        CollectionViewInfo.topInfoText(derived.displayTimes.getOrNull(firstVisibleIndex))
     } else null
 
     // 勾选必须跟着筛出结果走：筛到「视频」之后，之前勾的照片就不该还算在"已选"里 ——
     // 否则按钮上写着 3 项，实际会去隔离 3 张你根本看不见的照片。
-    LaunchedEffect(shown) {
-        val visible = shown.mapTo(HashSet()) { it.id }
+    LaunchedEffect(derived.shown) {
+        val visible = derived.shown.mapTo(HashSet()) { it.id }
         if (!visible.containsAll(local.selected)) local.selected = local.selected.filter { it in visible }.toSet()
     }
 
@@ -708,18 +615,18 @@ fun CollectionScreen(
         CollectionTopBarArea(
             selectionMode = local.selectionMode,
             selectedCount = local.selected.size,
-            selectAllLabel = if (local.selected.isNotEmpty() && local.selected.size == shown.size) "取消全选" else "全选",
+            selectAllLabel = if (local.selected.isNotEmpty() && local.selected.size == derived.shown.size) "取消全选" else "全选",
             onExitSelection = {
                 local.selectionMode = false
                 local.selected = emptySet()
             },
             onToggleSelectAll = {
-                local.selected = if (local.selected.size == shown.size && shown.isNotEmpty()) emptySet()
-                else shown.mapTo(HashSet()) { it.id }
+                local.selected = if (local.selected.size == derived.shown.size && derived.shown.isNotEmpty()) emptySet()
+                else derived.shown.mapTo(HashSet()) { it.id }
             },
             onBack = onBack,
             title = title,
-            countLine = topInfo ?: (if (shown.size == entries.size) "${entries.size} 项" else "筛出 ${shown.size} / 共 ${entries.size} 项"),
+            countLine = topInfo ?: (if (derived.shown.size == entries.size) "${entries.size} 项" else "筛出 ${derived.shown.size} / 共 ${entries.size} 项"),
             hasEntries = entries.isNotEmpty(),
             topInfo = topInfo,
             mode = local.mode,
@@ -784,7 +691,7 @@ fun CollectionScreen(
                 )
             }
 
-            shown.isEmpty() -> Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+            derived.shown.isEmpty() -> Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
                 com.tabula.v3.ui.components.EmptyStateView(
                     icon = Icons.Outlined.FilterAlt,
                     title = "这个筛选下没有内容",
@@ -796,7 +703,7 @@ fun CollectionScreen(
             else -> Box(Modifier.weight(1f)) {
                 // r278（方案五）：宫格容器包一层 Box，筛选 Dock 悬浮在底部。
                 MediaBrowser(
-                items = displayItems,
+                items = derived.displayItems,
                 mode = local.mode,
                 gridState = gridState,
                 listState = listState,
@@ -815,7 +722,7 @@ fun CollectionScreen(
                     local.selectionMode = true
                     local.selected = if (id in local.selected) local.selected - id else local.selected + id
                 },
-                onOpen = { id, rect -> onOpen(id, rect, shown.map { it.id }) },
+                onOpen = { id, rect -> onOpen(id, rect, derived.shown.map { it.id }) },
                 tileColor = cardColor,
                 textColor = textColor,
                 secondaryTextColor = secondaryTextColor,
@@ -826,7 +733,7 @@ fun CollectionScreen(
                 onRefresh = onRefresh,
                 refreshing = refreshing
             ) { item, thumbModifier ->
-                byId[item.id]?.let { thumbnail(it, thumbModifier) }
+                derived.byId[item.id]?.let { thumbnail(it, thumbModifier) }
             }
                 // r278（方案五）：底部筛选 Dock（本页五维度，无时长）。
                 // r298（用户报障）：多选态必须让位给批量动作条，否则两条都贴底互相压住。
@@ -836,7 +743,7 @@ fun CollectionScreen(
                 if (!local.selectionMode) {
                     CollectionFilterDock(
                         local = local,
-                        shownCount = shown.size,
+                        shownCount = derived.shown.size,
                         totalCount = entries.size,
                         yearsSource = remember(entries) { entries.toImmutableList() },
                         groupingPeriods = remember(collectionGroupingPeriods) {
@@ -857,15 +764,15 @@ fun CollectionScreen(
                 if (!local.selectionMode && railAvailable && local.groupPeriod != com.tabula.v3.ui.screens.GalleryGrouping.Period.FOLDER) {
                     MonthTimelineRail(
                         onScrub = { frac ->
-                            val target = CollectionViewInfo.scrubTarget(frac, displayItems.size)
+                            val target = CollectionViewInfo.scrubTarget(frac, derived.displayItems.size)
                             if (target != null) {
                                 scrollToIndex(target)
-                                val key = displayTimes.getOrNull(target)
+                                val key = derived.displayTimes.getOrNull(target)
                                     ?.let { CollectionViewInfo.monthKeys(listOf(it)).firstOrNull() }
-                                    ?: monthKeys.firstOrNull()
+                                    ?: derived.monthKeys.firstOrNull()
                                 local.scrubLines = listOfNotNull(
                                     key?.let { CollectionViewInfo.monthLabel(it) },
-                                    key?.let { m -> "${monthCounts[m] ?: 0} 项" }
+                                    key?.let { m -> "${derived.monthCounts[m] ?: 0} 项" }
                                 )
                                 local.scrollInfoVisible = true
                                 local.scrollInfoHideJob?.cancel()
