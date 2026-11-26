@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Collection pages (NAS only / phone only / size mismatch) -->
+<resources>
+    <!-- NAS only -->
+    <string name="cp_nas_only_title">NAS only</string>
+    <string name="cp_nas_only_subtitle_empty">Photos and videos that exist only on the NAS. They were never on this phone, or you already deleted them here.</string>
+    <string name="cp_nas_only_subtitle">These %1$d items are on the NAS but not on this phone. Isolating moves the NAS files into quarantine, and you can restore them anytime.</string>
+    <string name="cp_nas_path_count">%1$d copies on the NAS</string>
+    <string name="cp_nas_only_empty_none">No extra items on the NAS.</string>
+    <string name="cp_nas_only_empty_scanning">Aligning with the NAS… photos that exist only on the NAS will be listed here when it finishes.</string>
+
+    <!-- Isolation failures / progress -->
+    <string name="cp_last_clean_failures">Last isolation had %1$d failures (mostly files already moved or renamed on the NAS)</string>
+    <string name="cp_retry">Retry</string>
+    <string name="cp_isolating_progress">Isolating %1$d / %2$d…</string>
+    <string name="cp_cancel">Cancel</string>
+
+    <!-- Ignore list -->
+    <string name="cp_ignored_count">%1$d items ignored (no longer listed)</string>
+    <string name="cp_restore">Restore</string>
+
+    <!-- Batch actions -->
+    <string name="cp_ignore">Ignore</string>
+    <string name="cp_quarantine">Isolate</string>
+    <string name="cp_move_to_quarantine">Move to quarantine</string>
+    <string name="cp_share">Share</string>
+    <string name="cp_move_to_recycle">Move to recycle bin</string>
+
+    <!-- Undo receipt ("已撤销…" receipts are matched by NasReceiptPolicy, so they stay in code) -->
+    <string name="cp_undo_failed">Undo failed. You can put them back manually from Quarantine.</string>
+
+    <!-- Phone only -->
+    <string name="cp_phone_only_title">Phone only</string>
+    <string name="cp_phone_only_subtitle_empty">Nothing on this phone is missing from the NAS. After a scan, photos that exist only on this phone will be listed here.</string>
+    <string name="cp_phone_only_subtitle">These %1$d items exist only on this phone (never backed up, or deleted on the NAS). Deleting moves them to the app\'s recycle bin first; they only reach the system\'s Recently Deleted when you empty the bin.</string>
+    <string name="cp_phone_only_empty_none">No extra items on this phone.</string>
+    <string name="cp_phone_only_empty_scanning">Aligning with the NAS… photos that exist only on this phone will be listed here when it finishes.</string>
+
+    <!-- System recycle bin confirmation -->
+    <string name="cp_go_confirm_trash">Confirm in the system dialog to move to recycle bin (%1$d)</string>
+    <string name="cp_no_pending_consent">No recycle bin request is waiting for confirmation</string>
+    <string name="cp_moved_to_system_trash">Moved to the system\'s Recently Deleted</string>
+    <string name="cp_consent_cancelled">Cancelled. The photos were not moved to the system\'s Recently Deleted</string>
+    <string name="cp_consent_hint">They really go to the recycle bin only after you confirm in the system dialog.</string>
+
+    <!-- Swipe-down classify -->
+    <string name="cp_classify_to_album">Add to album</string>
+
+    <!-- Size mismatch -->
+    <string name="cp_size_mismatch_title">Size differs</string>
+    <string name="cp_size_mismatch_subtitle">These %1$d groups share a name but differ in bytes, most likely re-encoded during backup, so they count as two identities. They are never handled automatically; if needed, isolate the old copy on the NAS and leave the phone copy alone.</string>
+    <string name="cp_entry_nas_phone_size">NAS %1$s ↔ Phone %2$s</string>
+    <string name="cp_size_mismatch_empty_none">No photos with the same name but a different size.</string>
+
+    <!-- Empty states / safety hold (shared by the three pages) -->
+    <string name="cp_blocked_short">This round tripped a safety check, so this list is withheld.</string>
+    <string name="cp_empty_cleaned">The last batch is done. Scan again to confirm the current state.</string>
+    <string name="cp_empty_no_scan">No scan results yet. Go back to \"NAS Sync\" and tap \"Scan and preview\" to get a list here.</string>
+
+    <!-- Rescan entries -->
+    <string name="cp_scanning">Scanning…</string>
+    <string name="cp_rescan">Rescan</string>
+    <string name="cp_rescan_preview">Rescan and preview</string>
+    <string name="cp_cache_queued">Saved your %1$d selections. Realigning now, and they will be isolated automatically when the scan finishes.</string>
+    <string name="cp_cache_explain">This list comes from the last scan (cached). Isolating needs this round\'s scan result, so realign first.</string>
+
+    <!-- Auto maintenance card -->
+    <string name="cp_auto_maintenance">Automatic · every 15 minutes, Wi-Fi only</string>
+    <string name="cp_scan_status_scanning">Scanning NAS and phone…</string>
+    <string name="cp_scan_status_failed">Last scan failed</string>
+    <string name="cp_scan_status_done">Done · scanned at %1$s</string>
+    <string name="cp_scan_status_none">Not scanned yet</string>
+    <string name="cp_retry_here">Tap to retry</string>
+    <string name="cp_prune_running">Checking %1$d/%2$d folders…</string>
+    <string name="cp_prune_auto">Checked automatically with each scan</string>
+    <string name="cp_prune_pending">Waiting for a list</string>
+</resources>

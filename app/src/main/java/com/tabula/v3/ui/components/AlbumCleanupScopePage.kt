@@ -1,5 +1,6 @@
 package com.tabula.v3.ui.components
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -92,12 +93,14 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import com.tabula.v3.R
 import com.tabula.v3.data.model.Album
 import com.tabula.v3.data.model.CalendarRangePolicy
 import com.tabula.v3.data.model.CleanupScope
@@ -180,7 +183,8 @@ private fun CleanupScopeSection(
         // 以前三个 Tab 三种形态：图集与 NAS 是「时间行 + 类型行」全展开，时间是「快筛折叠条 + 类型折叠条」
         // 两条。现在同一处只有一种：收起时把生效的筛选回写在条上，收起来也看得见范围是什么。
         val activeTimeLabel = when {
-            monthMode && scope.periods.isNotEmpty() -> "${scope.periods.size} 段"
+            monthMode && scope.periods.isNotEmpty() ->
+                stringResource(R.string.scope_periods_count, scope.periods.size)
             scope.time == TimePreset.RANGE && rangeLabel != null -> rangeLabel
             scope.time == TimePreset.ALL -> null
             else -> CleanupScopeFilter.labelOf(scope.time)
@@ -188,8 +192,8 @@ private fun CleanupScopeSection(
         val activeTypeLabel =
             if (scope.filter == MediaFilter.ALL) null else MediaClassification.labelOf(scope.filter)
         val filterSummary = listOfNotNull(
-            activeTimeLabel?.let { "时间：$it" },
-            activeTypeLabel?.let { "类型：$it" }
+            activeTimeLabel?.let { stringResource(R.string.scope_summary_time, it) },
+            activeTypeLabel?.let { stringResource(R.string.scope_summary_type, it) }
         ).joinToString(" · ")
 
         Row(
@@ -206,9 +210,10 @@ private fun CleanupScopeSection(
         ) {
             Text(
                 text = when {
-                    filtersOpen -> "筛选 ⚙ ▲"
-                    filterSummary.isEmpty() -> "筛选 ⚙ 时间 / 类型 ▼"
-                    else -> "筛选 ⚙ $filterSummary ▼"
+                    filtersOpen -> stringResource(R.string.scope_filter_collapse)
+                    filterSummary.isEmpty() ->
+                        stringResource(R.string.scope_filter_empty_summary)
+                    else -> stringResource(R.string.scope_filter_with_summary, filterSummary)
                 },
                 color = secondaryTextColor,
                 fontSize = LqFont.Caption,
@@ -220,7 +225,7 @@ private fun CleanupScopeSection(
             // r709：NAS 段不再渲染时间/类型行——「图集、时间只对手机相册生效」（用户拍板），
             // NAS 是独立域，本段折叠条展开后只留「扫描 NAS」按钮区。
             Text(
-                text = "时间",
+                text = stringResource(R.string.scope_section_time),
                 color = secondaryTextColor,
                 fontSize = LqFont.Caption,
                 modifier = Modifier.padding(top = 10.dp, bottom = 8.dp)
@@ -265,7 +270,7 @@ private fun CleanupScopeSection(
             }
 
             Text(
-                text = "类型",
+                text = stringResource(R.string.scope_section_type),
                 color = secondaryTextColor,
                 fontSize = LqFont.Caption,
                 modifier = Modifier.padding(top = 14.dp, bottom = 8.dp)
@@ -284,9 +289,12 @@ private fun CleanupScopeSection(
                         selected = scope.filter == filter,
                         hint = if (needsScan) {
                             if (scanState.isScanning) {
-                                "扫描中 ${(scanState.progress * 100).toInt().coerceIn(0, 100)}%"
+                                stringResource(
+                                    R.string.scope_scanning_percent,
+                                    (scanState.progress * 100).toInt().coerceIn(0, 100)
+                                )
                             } else {
-                                "待全库扫描"
+                                stringResource(R.string.scope_scan_pending)
                             }
                         } else null,
                         chipBackground = chipBackground,
@@ -308,8 +316,7 @@ private fun CleanupScopeSection(
             // 「视频」筛不出东西有两种原因：库里确实没有，或者压根没给视频权限。
             // 后者从界面上完全看不出来（MediaStore 只是安静地返回 0 行），必须写明。
             Text(
-                text = "系统没有授予「照片和视频」里的视频权限，所以「视频」筛不出内容。" +
-                    "到「设置 → 应用 → 两清 → 权限」里允许视频，回到本页会自动重查。",
+                text = stringResource(R.string.scope_videos_blocked),
                 color = secondaryTextColor,
                 fontSize = LqFont.Caption,
                 modifier = Modifier.padding(top = 10.dp)
@@ -332,15 +339,15 @@ private fun CleanupScopeSection(
                 // 两行同字号，只是断行，不做二级字号 —— 一条说明里出现两种字号更像装饰。
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = if (nasScanning) "正在扫描 NAS…"
-                        else "扫描 NAS 与手机的对账差异",
+                        text = if (nasScanning) stringResource(R.string.scope_nas_scanning)
+                        else stringResource(R.string.scope_nas_scan_hint),
                         color = secondaryTextColor,
                         fontSize = LqFont.Caption,
                         lineHeight = SCAN_LINE_HEIGHT
                     )
                     if (!nasScanning) {
                         Text(
-                            text = "（只读，不动任何文件）",
+                            text = stringResource(R.string.scope_nas_readonly_note),
                             color = secondaryTextColor,
                             fontSize = LqFont.Caption,
                             lineHeight = SCAN_LINE_HEIGHT
@@ -365,7 +372,8 @@ private fun CleanupScopeSection(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (nasScanning) "扫描中…" else "扫描 NAS",
+                        text = if (nasScanning) stringResource(R.string.scope_scanning_short)
+                        else stringResource(R.string.scope_nas_scan_button),
                         color = accentColor,
                         fontSize = LqFont.Caption,
                         fontWeight = FontWeight.Medium
@@ -375,7 +383,12 @@ private fun CleanupScopeSection(
         } else if (scanState.isScanning) {
             val percent = (scanState.progress * 100).toInt().coerceIn(0, 100)
             Text(
-                text = "正在扫描 ${scanState.done} / ${scanState.total}（$percent%）",
+                text = stringResource(
+                    R.string.scope_scan_progress,
+                    scanState.done,
+                    scanState.total,
+                    percent
+                ),
                 color = secondaryTextColor,
                 fontSize = LqFont.Caption,
                 modifier = Modifier.padding(top = 14.dp)
@@ -400,10 +413,13 @@ private fun CleanupScopeSection(
                     text = scanState.note ?: if (scanState.hasData) {
                         // r826（用户：「命中」看不懂）：「命中」是扫描器内部词，界面直译成人话 + 显式两行。
                         // 两行是**写死的结构**（不是靠自动换行）：数字再大也不会挤成一行或抖成三行。
-                        "已扫 ${scanState.scannedItems.grouped()} 项" +
-                            "\n其中实况 / 录屏 ${scanState.hits.grouped()} 项"
+                        stringResource(
+                            R.string.scope_scanned_summary,
+                            scanState.scannedItems.grouped(),
+                            scanState.hits.grouped()
+                        )
                     } else {
-                        "「实况」「屏幕录制」由 App 后台自动全库扫描；没出结论也能先选，扫完自动回填"
+                        stringResource(R.string.scope_feature_scan_explain)
                     },
                     color = secondaryTextColor,
                     fontSize = LqFont.Caption,
@@ -428,7 +444,8 @@ private fun CleanupScopeSection(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (scanState.hasData) "重新扫描" else "扫描全库",
+                        text = if (scanState.hasData) stringResource(R.string.scope_rescan)
+                        else stringResource(R.string.scope_scan_all_library),
                         color = accentColor,
                         fontSize = LqFont.Caption,
                         fontWeight = FontWeight.Medium
@@ -704,7 +721,7 @@ fun AlbumCleanupScopePage(
     ) {
             // r754：观感统一到 LqTopBar（左对齐口径，与相册页一致）
             com.tabula.v3.ui.components.LqTopBar(
-                title = "整理范围",
+                title = stringResource(R.string.scope_page_title),
                 textColor = textColor,
                 onBack = onDismiss,
                 titleAlignment = com.tabula.v3.ui.components.LqTopBarTitleAlignment.START
@@ -809,14 +826,15 @@ fun AlbumCleanupScopePage(
                                 // 带范围时绝不能说"所有图集已整理完毕" —— 那是"这个范围里没有"，
                                 // 说成"整理完了"会让人以为已经清过，直接跳过这批。
                                 Text(
-                                    text = if (scope.isDefault) "所有图集已整理完毕" else "当前范围下没有图集",
+                                    text = if (scope.isDefault) stringResource(R.string.scope_album_all_done)
+                                    else stringResource(R.string.scope_album_none_in_scope),
                                     color = secondaryTextColor,
                                     fontSize = LqFont.Callout
                                 )
                                 if (!scope.isDefault) {
                                     Spacer(modifier = Modifier.height(6.dp))
                                     Text(
-                                        text = "换个时间或类型，或把范围清回「全部」",
+                                        text = stringResource(R.string.scope_album_none_hint),
                                         color = secondaryTextColor,
                                         fontSize = LqFont.Caption
                                     )
@@ -902,7 +920,7 @@ fun AlbumCleanupScopePage(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "没有找到照片",
+                                text = stringResource(R.string.scope_no_photos),
                                 color = secondaryTextColor,
                                 fontSize = LqFont.Callout
                             )
@@ -962,7 +980,7 @@ fun AlbumCleanupScopePage(
                             if (scope.periods.isNotEmpty() && scopedImages.isEmpty()) {
                                 item(key = "month-empty-range") {
                                     Text(
-                                        text = "这个范围里没有照片，点上面的 ✕ 调整",
+                                        text = stringResource(R.string.scope_month_empty_range),
                                         color = secondaryTextColor,
                                         fontSize = LqFont.Callout,
                                         modifier = Modifier.padding(vertical = 16.dp)
@@ -1057,7 +1075,7 @@ fun AlbumCleanupScopePage(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "正在分析…",
+                            text = stringResource(R.string.scope_analyzing),
                             color = Color.White,
                             fontWeight = FontWeight.Bold
                         )
@@ -1066,11 +1084,15 @@ fun AlbumCleanupScopePage(
                             text = when {
                                 // 多选时把"几个图集、一共多少张"都写在按钮上，免得点下去才发现范围不对。
                                 cleanupMode == CleanupMode.ALBUM && selectedAlbumIds.size > 1 ->
-                                    "开始整理 ${selectedAlbumIds.size} 个图集 · $startCount 张"
+                                    stringResource(
+                                        R.string.scope_start_multi,
+                                        selectedAlbumIds.size,
+                                        startCount
+                                    )
                                 // 按钮上复述真实张数：范围一改，这里必须跟着变，
                                 // 否则"选了 GIF 却还写着 29000 张"会让人怀疑筛选没生效。
-                                scope.isDefault -> "开始整理"
-                                else -> "开始整理 · $startCount 张"
+                                scope.isDefault -> stringResource(R.string.scope_start)
+                                else -> stringResource(R.string.scope_start_count, startCount)
                             },
                             color = Color.White,
                             fontWeight = FontWeight.Bold,
@@ -1088,10 +1110,10 @@ fun AlbumCleanupScopePage(
         val targetName = pendingResetAlbum?.name ?: ""
 
         LqConfirmDialog(
-            title = "重新整理",
-            text = "「$targetName」已经整理完毕。\n\n是否重新整理这个图集？",
-            confirmText = "重新整理",
-            cancelText = "取消",
+            title = stringResource(R.string.scope_restart_title),
+            text = stringResource(R.string.scope_restart_message, targetName),
+            confirmText = stringResource(R.string.scope_restart_confirm),
+            cancelText = stringResource(R.string.scope_cancel),
             onConfirm = {
                 pendingResetAlbum?.let { album ->
                     onResetAndStartCleanup?.invoke(album)
@@ -1151,13 +1173,16 @@ private fun AlbumCleanupItem(
     
     // 状态文本
     val statusText = when {
-        isAnalyzing -> "分析中..."
-        info?.isCompleted == true -> "已完成"
-        info?.totalGroups ?: -1 < 0 -> "点击开始分析"
+        isAnalyzing -> stringResource(R.string.scope_status_analyzing)
+        info?.isCompleted == true -> stringResource(R.string.scope_status_completed)
+        info?.totalGroups ?: -1 < 0 -> stringResource(R.string.scope_status_tap_to_analyze)
         info?.totalGroups == 0 -> null  // 无相似照片时不显示文字
         // r703（用户拍板批次组）：行上「共 X 组」与顶栏同口径 = ceil(范围下张数/每组张数)。
         // 「剩余」不再显示——相似组口径的剩余在大图集下 ≈ 全量，误导（推进看顶栏实时数）。
-        else -> "共 ${(displayCount + batchSize.coerceAtLeast(1) - 1) / batchSize.coerceAtLeast(1)} 组"
+        else -> stringResource(
+            R.string.scope_status_groups,
+            (displayCount + batchSize.coerceAtLeast(1) - 1) / batchSize.coerceAtLeast(1)
+        )
     }
     
 
@@ -1226,9 +1251,13 @@ private fun AlbumCleanupItem(
             Text(
                 text = if (displaySizeBytes > 0) {
                     // r561：占用与张数同源（scope 过滤后），「约」字与回收站占用提醒同一立场。
-                    "$displayCount 张 · 约 ${com.tabula.v3.ui.util.LqSizeFormat.of(displaySizeBytes)}"
+                    stringResource(
+                        R.string.scope_album_size_line,
+                        displayCount,
+                        com.tabula.v3.ui.util.LqSizeFormat.of(displaySizeBytes)
+                    )
                 } else {
-                    "$displayCount 张"
+                    stringResource(R.string.scope_album_count_line, displayCount)
                 },
                 color = secondaryTextColor,
                 fontSize = LqFont.Caption
@@ -1255,13 +1284,13 @@ private fun AlbumCleanupItem(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     imageVector = Icons.Filled.CheckCircle,
-                    contentDescription = "已完成",
+                    contentDescription = stringResource(R.string.scope_status_completed),
                     tint = Color(0xFF34C759),
                     modifier = Modifier.size(22.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "重置",
+                    text = stringResource(R.string.scope_reset),
                     color = accentColor,
                     fontSize = LqFont.Caption,
                     fontWeight = FontWeight.Medium,
@@ -1283,7 +1312,7 @@ private fun AlbumCleanupItem(
                 // 已完成的图集显示勾选图标
                 Icon(
                     imageVector = Icons.Filled.CheckCircle,
-                    contentDescription = "已完成",
+                    contentDescription = stringResource(R.string.scope_status_completed),
                     tint = Color(0xFF34C759),
                     modifier = Modifier.size(28.dp)
                 )
@@ -1431,7 +1460,7 @@ private fun CleanupModeToggle(
     // 三个按钮的配置
     data class ToggleItem(
         val mode: CleanupMode,
-        val label: String,
+        @StringRes val labelRes: Int,
         val icon: androidx.compose.ui.graphics.vector.ImageVector? = null
     )
     
@@ -1439,10 +1468,10 @@ private fun CleanupModeToggle(
         // r227：四段全部带图标（用户报「图集、时间两个按钮前面没有图标」）。
         // 沿用 App 已有词汇，不新造：图集=Image（「在图库中查看」「图集标签管理」都是它），
         // 时间=DateRange（History 已被「同步历史报告」占了，同一枚图标不该表示两件事）。
-        ToggleItem(CleanupMode.GLOBAL, "全局", Icons.Rounded.Public),
-        ToggleItem(CleanupMode.ALBUM, "图集", Icons.Outlined.Image),
-        ToggleItem(CleanupMode.MONTH, "时间", Icons.Outlined.DateRange),
-        ToggleItem(CleanupMode.NAS, "NAS", Icons.Outlined.Cloud)
+        ToggleItem(CleanupMode.GLOBAL, R.string.scope_mode_global, Icons.Rounded.Public),
+        ToggleItem(CleanupMode.ALBUM, R.string.scope_mode_album, Icons.Outlined.Image),
+        ToggleItem(CleanupMode.MONTH, R.string.scope_mode_time, Icons.Outlined.DateRange),
+        ToggleItem(CleanupMode.NAS, R.string.scope_mode_nas, Icons.Outlined.Cloud)
     ).filter { showNas || it.mode != CleanupMode.NAS }
     
     Box(
@@ -1461,6 +1490,7 @@ private fun CleanupModeToggle(
                 val isSelected = currentMode == item.mode
                 // 全局模式永远不显示为选中状态（因为点击后会跳转）
                 val showAsSelected = isSelected && item.mode != CleanupMode.GLOBAL
+                val itemLabel = stringResource(item.labelRes)
                 
                 Box(
                     modifier = Modifier
@@ -1477,7 +1507,7 @@ private fun CleanupModeToggle(
                         }
                         // r837：只显示图标时，读屏必须仍能报出这一段是什么、是否选中。
                         .semantics {
-                            contentDescription = item.label
+                            contentDescription = itemLabel
                             selected = showAsSelected
                         }
                         .padding(vertical = 10.dp),
@@ -1500,7 +1530,7 @@ private fun CleanupModeToggle(
                         // r837：字大时只留图标（四段中文标签会各自折成两行，挤成一团）。
                         if (!iconOnly) {
                             Text(
-                                text = item.label,
+                                text = itemLabel,
                                 fontSize = LqFont.Body,
                                 fontWeight = if (showAsSelected) FontWeight.SemiBold else FontWeight.Medium,
                                 color = when {
@@ -1571,7 +1601,7 @@ private fun NasBacklogSection(
     Column(Modifier.fillMaxWidth()) {
         if (counts == null) {
             Text(
-                "还没启用 NAS 同步。在「设置 → NAS 同步」里打开后才有这四个清单。",
+                stringResource(R.string.scope_nas_not_enabled),
                 color = secondaryTextColor,
                 fontSize = LqFont.Body,
                 modifier = Modifier.padding(vertical = 12.dp)
@@ -1582,8 +1612,7 @@ private fun NasBacklogSection(
         // 隔离区是实时读的，所以仍然把四张卡摆出来，只在上面说明前三类还没有结论。
         if (!counts.fromScan) {
             Text(
-                "还没有扫描结论：NAS 独有 / 手机独有 / 大小不同 现在都是 0，不代表真的没有差异。" +
-                    "先回到「NAS 同步」点一次「扫描并预览」。隔离区是实时读取的，不受影响。",
+                stringResource(R.string.scope_nas_no_scan_yet),
                 color = secondaryTextColor,
                 fontSize = LqFont.Caption,
                 lineHeight = 18.sp,
@@ -1637,19 +1666,14 @@ private fun NasBacklogSection(
         }
         if (counts.fromCache) {
             Text(
-                "当前是上次扫描的结论，正在后台重新对齐；对齐后数量可能变化。",
+                stringResource(R.string.scope_nas_from_cache_note),
                 color = accentColor,
                 fontSize = LqFont.Caption,
                 modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp)
             )
         }
         com.tabula.v3.ui.components.JustifiedNoteText(
-            text = "一次只整理一类（四类处置语义不同，多选一起处理有风险）。" +
-                "上滑：NAS 独有 → NAS 那份移进隔离区（可还原）；" +
-                "手机独有 → 移入系统回收站（与手机牌堆一致）；" +
-                "大小不同 → 只动 NAS 旧版；隔离区 → 彻底删除（会二次确认，不可恢复）。" +
-                "下滑：隔离区 → 放回原位；其余 → 保留，以后不再出现（可在设置里重置已看过的照片）。" +
-                "右上角图标随当前照片切换：手机照片去回收站，NAS 条目去隔离区。",
+            text = stringResource(R.string.scope_nas_gesture_note),
             color = secondaryTextColor,
             style = androidx.compose.ui.text.TextStyle(
                 fontSize = LqFont.Caption,
@@ -1751,7 +1775,7 @@ private fun NasKindListItem(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = "$count 项",
+                text = stringResource(R.string.scope_nas_kind_count, count),
                 color = secondaryTextColor,
                 fontSize = LqFont.Caption
             )

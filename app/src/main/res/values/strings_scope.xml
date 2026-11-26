@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 整理范围页（AlbumCleanupScopePage）文案 -->
+<resources>
+    <string name="scope_page_title">整理范围</string>
+
+    <!-- 模式切换（全局 / 图集 / 时间 / NAS） -->
+    <string name="scope_mode_global">全局</string>
+    <string name="scope_mode_album">图集</string>
+    <string name="scope_mode_time">时间</string>
+    <string name="scope_mode_nas">NAS</string>
+
+    <!-- 折叠筛选条 -->
+    <string name="scope_filter_collapse">筛选 ⚙ ▲</string>
+    <string name="scope_filter_empty_summary">筛选 ⚙ 时间 / 类型 ▼</string>
+    <string name="scope_filter_with_summary">筛选 ⚙ %1$s ▼</string>
+    <string name="scope_section_time">时间</string>
+    <string name="scope_section_type">类型</string>
+    <string name="scope_summary_time">时间：%1$s</string>
+    <string name="scope_summary_type">类型：%1$s</string>
+    <string name="scope_periods_count">%1$d 段</string>
+
+    <!-- 深扫（实况 / 屏幕录制）状态 -->
+    <string name="scope_scanning_percent">扫描中 %1$d%%</string>
+    <string name="scope_scanning_short">扫描中…</string>
+    <string name="scope_scan_pending">待全库扫描</string>
+    <string name="scope_scan_progress">正在扫描 %1$d / %2$d（%3$d%%）</string>
+    <string name="scope_scanned_summary">已扫 %1$s 项\n其中实况 / 录屏 %2$s 项</string>
+    <string name="scope_feature_scan_explain">「实况」「屏幕录制」由 App 后台自动全库扫描；没出结论也能先选，扫完自动回填</string>
+    <string name="scope_rescan">重新扫描</string>
+    <string name="scope_scan_all_library">扫描全库</string>
+    <string name="scope_videos_blocked">系统没有授予「照片和视频」里的视频权限，所以「视频」筛不出内容。到「设置 → 应用 → 两清 → 权限」里允许视频，回到本页会自动重查。</string>
+
+    <!-- NAS 段的扫描入口 -->
+    <string name="scope_nas_scanning">正在扫描 NAS…</string>
+    <string name="scope_nas_scan_hint">扫描 NAS 与手机的对账差异</string>
+    <string name="scope_nas_readonly_note">（只读，不动任何文件）</string>
+    <string name="scope_nas_scan_button">扫描 NAS</string>
+
+    <!-- 图集列表 / 空态 -->
+    <string name="scope_album_all_done">所有图集已整理完毕</string>
+    <string name="scope_album_none_in_scope">当前范围下没有图集</string>
+    <string name="scope_album_none_hint">换个时间或类型，或把范围清回「全部」</string>
+    <string name="scope_no_photos">没有找到照片</string>
+    <string name="scope_month_empty_range">这个范围里没有照片，点上面的 ✕ 调整</string>
+
+    <!-- 图集行 -->
+    <string name="scope_status_analyzing">分析中...</string>
+    <string name="scope_status_completed">已完成</string>
+    <string name="scope_status_tap_to_analyze">点击开始分析</string>
+    <string name="scope_status_groups">共 %1$d 组</string>
+    <string name="scope_album_size_line">%1$d 张 · 约 %2$s</string>
+    <string name="scope_album_count_line">%1$d 张</string>
+    <string name="scope_reset">重置</string>
+
+    <!-- 底部开始按钮 -->
+    <string name="scope_analyzing">正在分析…</string>
+    <string name="scope_start">开始整理</string>
+    <string name="scope_start_count">开始整理 · %1$d 张</string>
+    <string name="scope_start_multi">开始整理 %1$d 个图集 · %2$d 张</string>
+
+    <!-- 重新整理确认弹窗 -->
+    <string name="scope_restart_title">重新整理</string>
+    <string name="scope_restart_message">「%1$s」已经整理完毕。\n\n是否重新整理这个图集？</string>
+    <string name="scope_restart_confirm">重新整理</string>
+    <string name="scope_cancel">取消</string>
+
+    <!-- NAS 清单说明区 -->
+    <string name="scope_nas_not_enabled">还没启用 NAS 同步。在「设置 → NAS 同步」里打开后才有这四个清单。</string>
+    <string name="scope_nas_no_scan_yet">还没有扫描结论：NAS 独有 / 手机独有 / 大小不同 现在都是 0，不代表真的没有差异。先回到「NAS 同步」点一次「扫描并预览」。隔离区是实时读取的，不受影响。</string>
+    <string name="scope_nas_from_cache_note">当前是上次扫描的结论，正在后台重新对齐；对齐后数量可能变化。</string>
+    <string name="scope_nas_gesture_note">一次只整理一类（四类处置语义不同，多选一起处理有风险）。上滑：NAS 独有 → NAS 那份移进隔离区（可还原）；手机独有 → 移入系统回收站（与手机牌堆一致）；大小不同 → 只动 NAS 旧版；隔离区 → 彻底删除（会二次确认，不可恢复）。下滑：隔离区 → 放回原位；其余 → 保留，以后不再出现（可在设置里重置已看过的照片）。右上角图标随当前照片切换：手机照片去回收站，NAS 条目去隔离区。</string>
+    <string name="scope_nas_kind_count">%1$d 项</string>
+</resources>

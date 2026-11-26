@@ -27,13 +27,15 @@ class ScopeScanCopyTest {
             "不许再用扫描器内部词「命中」直接显示（用户看不懂命中的是什么）",
             page.contains("项，命中 ")
         )
+        // r886：文案迁进 strings_scope.xml ⇒ 改读资源文件钉同两件事。
+        val xml = File("src/main/res/values/strings_scope.xml").readText()
         assertTrue(
             "必须写明命中对象是实况 / 录屏",
-            page.contains("其中实况 / 录屏 ")
+            xml.contains("其中实况 / 录屏 ")
         )
         assertTrue(
             "两行要写死（\\n 分隔），别让长数字把排版抖成三行",
-            page.contains("\"\\n其中实况 / 录屏 ")
+            xml.contains("""\n其中实况 / 录屏 """)
         )
         // r828（用户第二次报障）：上一轮 height 加到了「扫描 NAS」那行，概况行没加 ⇒ 按钮吃满剩余高度。
         // 两处 Row 同形，替换极易命中错的那个 —— 所以钉「恰好两处都写了 height」。

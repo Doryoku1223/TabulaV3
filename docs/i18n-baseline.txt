@@ -35,7 +35,7 @@ com/liangqing/photos/sync/SyncPlan.kt 2
 com/liangqing/photos/trash/SystemTrashCheck.kt 20
 com/liangqing/photos/trash/TrashDeleteFeedback.kt 1
 com/liangqing/photos/ui/CollectionDerived.kt 1
-com/liangqing/photos/ui/CollectionPages.kt 70
+com/liangqing/photos/ui/CollectionPages.kt 10
 com/liangqing/photos/ui/CollectionScreen.kt 42
 com/liangqing/photos/ui/CollectionViewInfo.kt 2
 com/liangqing/photos/ui/MediaBrowser.kt 2
@@ -67,7 +67,6 @@ com/tabula/v3/di/PreloadingManager.kt 2
 com/tabula/v3/notify/WeeklyReminderWorker.kt 4
 com/tabula/v3/permission/NotificationPermissionPolicy.kt 2
 com/tabula/v3/service/FluidCloudService.kt 11
-com/tabula/v3/ui/components/AlbumCleanupScopePage.kt 58
 com/tabula/v3/ui/components/AlbumCoverThumb.kt 1
 com/tabula/v3/ui/components/AlbumDialogs.kt 10
 com/tabula/v3/ui/components/AlbumDropTarget.kt 3
@@ -121,7 +120,7 @@ com/tabula/v3/ui/screens/ReminderSettingsScreen.kt 12
 com/tabula/v3/ui/screens/SettingsComponents.kt 1
 com/tabula/v3/ui/screens/SettingsRowEnv.kt 155
 com/tabula/v3/ui/screens/SettingsScreen.kt 12
-com/tabula/v3/ui/screens/StatisticsScreen.kt 52
+com/tabula/v3/ui/screens/StatisticsScreen.kt 58
 com/tabula/v3/ui/screens/SupportScreen.kt 19
 com/tabula/v3/ui/screens/TagOrganizeScreen.kt 14
 com/tabula/v3/ui/screens/ThemeModeSheet.kt 20

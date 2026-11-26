@@ -1690,7 +1690,7 @@ FixedTagBar / AlbumDropTarget 四处真玻璃文字。
 **撞号**：本轮排号被并行会话连续占用（698→699→700），三次改号。**排号前必须 `grep versionCode` 现查。**
 
 
-### r886（2026-11-26 22:0x）—— 两页 i18n + 一条 P2（出货 701）
+### r887（2026-11-26 22:0x）—— 两页 i18n + 一条 P2（出货 703）
 
 **i18n 三路并行（一页一资源文件，零冲突）**
 | 文件 | 迁移 | 资源 |
@@ -1714,8 +1714,10 @@ FixedTagBar / AlbumDropTarget 四处真玻璃文字。
 
 **P2-13（导出 CSV 不说落点）**：`StatRow.kt` 的导出回执带上实际文件名/目录。
 
-**⚠️ 本轮又是"等别人"**：编译红在 `SwipeableViewerOverlay.kt:841`（`pressScale` 传两次），
-那是并行会话在做 r886 的中间态。**这已经是本轮第四次因为并行中间态而无法编译**。
+**⚠️ 本轮又是"等别人"（第 4、5、6 次）**：编译红过三回 —— `SwipeableViewerOverlay.kt:841` 的
+`pressScale` 传了两次、`kotlin-classes/debug` 删不掉（别的 gradle 在用）、`GlassDockConsistencyTest` 假红
+（门禁跑的时候玻璃文件正在被改，重跑就绿）。**号也撞了三回**：698→699、701→703、r886→r887。
+结论不变：共享 `build.gradle.kts` 与 `HANDOFF.md` 的并行，动手前先看 `git log -1` 和当前版本值。
 
 ## 🗂 历史与明细
 

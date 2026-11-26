@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Cleanup scope screen (AlbumCleanupScopePage) -->
+<resources>
+    <string name="scope_page_title">Cleanup Scope</string>
+
+    <!-- Mode toggle (Global / Albums / Time / NAS) -->
+    <string name="scope_mode_global">Global</string>
+    <string name="scope_mode_album">Albums</string>
+    <string name="scope_mode_time">Time</string>
+    <string name="scope_mode_nas">NAS</string>
+
+    <!-- Collapsible filter bar -->
+    <string name="scope_filter_collapse">Filter ⚙ ▲</string>
+    <string name="scope_filter_empty_summary">Filter ⚙ Time / Type ▼</string>
+    <string name="scope_filter_with_summary">Filter ⚙ %1$s ▼</string>
+    <string name="scope_section_time">Time</string>
+    <string name="scope_section_type">Type</string>
+    <string name="scope_summary_time">Time: %1$s</string>
+    <string name="scope_summary_type">Type: %1$s</string>
+    <string name="scope_periods_count">%1$d periods</string>
+
+    <!-- Deep scan (Live Photo / Screen recording) state -->
+    <string name="scope_scanning_percent">Scanning %1$d%%</string>
+    <string name="scope_scanning_short">Scanning…</string>
+    <string name="scope_scan_pending">Waiting for full-library scan</string>
+    <string name="scope_scan_progress">Scanning %1$d / %2$d (%3$d%%)</string>
+    <string name="scope_scanned_summary">%1$s items scanned\nLive photos / screen recordings: %2$s items</string>
+    <string name="scope_feature_scan_explain">“Live Photo” and “Screen recording” are scanned across the whole library in the background. You can pick them before the result is ready; it fills in automatically when the scan finishes.</string>
+    <string name="scope_rescan">Rescan</string>
+    <string name="scope_scan_all_library">Scan library</string>
+    <string name="scope_videos_blocked">Photos &amp; videos access does not include the video permission, so the “Video” filter finds nothing. Allow videos in Settings → Apps → LiangQing → Permissions and come back — this page will re-check automatically.</string>
+
+    <!-- NAS scan entry -->
+    <string name="scope_nas_scanning">Scanning NAS…</string>
+    <string name="scope_nas_scan_hint">Compare NAS with phone and find differences</string>
+    <string name="scope_nas_readonly_note">(read-only, nothing is modified)</string>
+    <string name="scope_nas_scan_button">Scan NAS</string>
+
+    <!-- Album list / empty states -->
+    <string name="scope_album_all_done">All albums are organized</string>
+    <string name="scope_album_none_in_scope">No albums in this scope</string>
+    <string name="scope_album_none_hint">Change the time or type, or clear the scope back to “All”</string>
+    <string name="scope_no_photos">No photos found</string>
+    <string name="scope_month_empty_range">No photos in this range. Tap ✕ above to adjust</string>
+
+    <!-- Album row -->
+    <string name="scope_status_analyzing">Analyzing...</string>
+    <string name="scope_status_completed">Completed</string>
+    <string name="scope_status_tap_to_analyze">Tap to start analyzing</string>
+    <string name="scope_status_groups">%1$d groups</string>
+    <string name="scope_album_size_line">%1$d photos · ~%2$s</string>
+    <string name="scope_album_count_line">%1$d photos</string>
+    <string name="scope_reset">Reset</string>
+
+    <!-- Bottom start button -->
+    <string name="scope_analyzing">Analyzing…</string>
+    <string name="scope_start">Start organizing</string>
+    <string name="scope_start_count">Start organizing · %1$d photos</string>
+    <string name="scope_start_multi">Start organizing %1$d albums · %2$d photos</string>
+
+    <!-- Re-organize confirmation dialog -->
+    <string name="scope_restart_title">Re-organize</string>
+    <string name="scope_restart_message">“%1$s” is already organized.\n\nOrganize this album again?</string>
+    <string name="scope_restart_confirm">Re-organize</string>
+    <string name="scope_cancel">Cancel</string>
+
+    <!-- NAS lists description -->
+    <string name="scope_nas_not_enabled">NAS sync isn’t enabled yet. Turn it on in Settings → NAS Sync to see these four lists.</string>
+    <string name="scope_nas_no_scan_yet">No scan results yet: NAS only / Phone only / Size mismatch are all 0 right now, which does not mean there really is no difference. Go back to NAS Sync and tap “Scan and preview” first. Quarantine is read in real time and is unaffected.</string>
+    <string name="scope_nas_from_cache_note">Showing results from the last scan; re-aligning in the background. Counts may change.</string>
+    <string name="scope_nas_gesture_note">Organize one category at a time (the four categories are handled differently; mixing them is risky). Swipe up: NAS only → the NAS copy moves to Quarantine (restorable); Phone only → moves to the system trash (same as the phone deck); Size mismatch → only the old NAS version is touched; Quarantine → deleted permanently (double confirmation, unrecoverable). Swipe down: Quarantine → restored to its original place; others → kept and never shown again (you can reset viewed photos in Settings). The top-right icon follows the current photo: phone photos go to trash, NAS items go to Quarantine.</string>
+    <string name="scope_nas_kind_count">%1$d items</string>
+</resources>

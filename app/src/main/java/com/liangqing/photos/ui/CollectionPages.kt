@@ -49,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -62,6 +63,7 @@ import com.liangqing.photos.sync.MediaType
 import com.liangqing.photos.sync.NasOnlyItem
 import com.liangqing.photos.sync.PhoneOnlyItem
 import com.liangqing.photos.sync.SizeMismatchItem
+import com.tabula.v3.R
 import com.tabula.v3.data.model.ImageFile
 import com.tabula.v3.ui.theme.LqFont
 
@@ -206,7 +208,7 @@ fun NasOnlyCollectionScreen(
     val nasLive = rememberNasLiveResolver()
 
     CollectionScreen(
-        title = "NAS 独有",
+        title = stringResource(R.string.cp_nas_only_title),
         // r524（⑦批量进度+取消）：批量隔离进行中在页顶常驻「隔离中 N / M + 取消」——
         // 上千项 MOVE 耗时以分钟计，此前只有「正在清理历史积压…」一句、既看不到进度
         // 也停不下来。进度条走 pinnedNotice（不随「详情 ▾」折叠），取消走 vm.cancelClean。
@@ -224,7 +226,7 @@ fun NasOnlyCollectionScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        "上次隔离有 $fails 项失败（多为 NAS 上已被移走/改名）",
+                        stringResource(R.string.cp_last_clean_failures, fails),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onErrorContainer,
                         maxLines = 1,
@@ -233,7 +235,7 @@ fun NasOnlyCollectionScreen(
                         modifier = Modifier.weight(1f)
                     )
                     TextButton(onClick = { vm.retryClean() }) {
-                        Text("重试", color = MaterialTheme.colorScheme.error)
+                        Text(stringResource(R.string.cp_retry), color = MaterialTheme.colorScheme.error)
                     }
                 }
             }
@@ -248,7 +250,7 @@ fun NasOnlyCollectionScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        "隔离中 ${prog.done} / ${prog.total} 项…",
+                        stringResource(R.string.cp_isolating_progress, prog.done, prog.total),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onErrorContainer,
                         maxLines = 1,
@@ -257,17 +259,17 @@ fun NasOnlyCollectionScreen(
                         modifier = Modifier.weight(1f)
                     )
                     TextButton(onClick = { vm.cancelClean() }) {
-                        Text("取消", color = MaterialTheme.colorScheme.onErrorContainer)
+                        Text(stringResource(R.string.cp_cancel), color = MaterialTheme.colorScheme.onErrorContainer)
                     }
                 }
             }
         },
         subtitle = if (items.isEmpty()) {
-            "只存在于 NAS 上的照片和视频。手机侧从未有过，或者你已经在手机上删掉了它们。"
+            stringResource(R.string.cp_nas_only_subtitle_empty)
         } else {
-            "这 ${items.size} 项 NAS 上有、手机上没有。隔离 = 把 NAS 上的文件搬进隔离区，随时可还原。"
+            stringResource(R.string.cp_nas_only_subtitle, items.size)
         },
-        entries = remember(items, nasLive) {
+        entries = remember(items, nasLive, context) {
             items.map { item ->
                 val name = item.identity.key.substringBeforeLast('@')
                 val path = item.paths.firstOrNull().orEmpty()
@@ -276,7 +278,9 @@ fun NasOnlyCollectionScreen(
                     id = item.identity.key,
                     title = name,
                     subtitle = folderTail(item.paths.firstOrNull(), isFilePath = true) + " · " + LqSizeFormat.of(item.sizeBytes ?: 0L) +
-                        if (item.paths.size > 1) " · NAS ${item.paths.size} 处" else "" +
+                        if (item.paths.size > 1) {
+                            " · " + context.getString(R.string.cp_nas_path_count, item.paths.size)
+                        } else "" +
                         " · " + formatStamp(item.lastModifiedMillis),
                     isVideo = isVideoName(name),
                     sizeBytes = item.sizeBytes,
@@ -292,10 +296,10 @@ fun NasOnlyCollectionScreen(
             }.toImmutableList()
         },
         emptyText = when {
-            backlog != null -> "NAS 上没有多余项。"
-            vm.state is SyncUiState.Scanning -> "正在与 NAS 对齐…完成后这里会列出只在 NAS 上的照片。"
-            vm.state is SyncUiState.BacklogCleaned -> "刚才那批已处理完。重新扫描一次可以确认现在的状态。"
-            else -> "还没有扫描结果。回到「NAS 同步」点一次「扫描并预览」，这里才有清单。"
+            backlog != null -> stringResource(R.string.cp_nas_only_empty_none)
+            vm.state is SyncUiState.Scanning -> stringResource(R.string.cp_nas_only_empty_scanning)
+            vm.state is SyncUiState.BacklogCleaned -> stringResource(R.string.cp_empty_cleaned)
+            else -> stringResource(R.string.cp_empty_no_scan)
         },
         onBack = onBack,
         onRefresh = nasRescan.second,
@@ -323,10 +327,10 @@ fun NasOnlyCollectionScreen(
                     Modifier.fillMaxWidth().padding(horizontal = PageInsets.CONTENT_HORIZONTAL, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("已忽略 ${vm.ignoredCount} 项（不再列出）", fontSize = LqFont.Caption, color = LqColor.secondaryText())
+                    Text(stringResource(R.string.cp_ignored_count, vm.ignoredCount), fontSize = LqFont.Caption, color = LqColor.secondaryText())
                     Box(Modifier.weight(1f))
                     Text(
-                        "恢复",
+                        stringResource(R.string.cp_restore),
                         color = LqColor.AccentBlue,
                         fontSize = LqFont.Caption,
                         modifier = Modifier.padding(6.dp).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { vm.clearIgnoredIdentities() }
@@ -340,13 +344,13 @@ fun NasOnlyCollectionScreen(
             // 这里只放动作项，与回收站 / 相册页一致。
             BatchActionItem(
                 icon = androidx.compose.material.icons.Icons.Outlined.Block,
-                label = "忽略",
+                label = stringResource(R.string.cp_ignore),
                 tint = LqColor.secondaryText(),
                 onClick = { if (selected.isNotEmpty()) vm.ignoreIdentities(selected) }
             )
             BatchActionItem(
                 icon = androidx.compose.material.icons.Icons.Outlined.Inventory2,
-                label = "隔离",
+                label = stringResource(R.string.cp_quarantine),
                 tint = com.tabula.v3.ui.theme.TabulaColors.EyeGold,
                 // r486：闸门由 vm.cleanBacklog 自己把关并回一句话。以前这里再判一次
                 // canCleanUp，熔断时 onClick 整个不执行 ⇒ 连提示都弹不出来（用户报「点了没反应」）。
@@ -449,7 +453,7 @@ fun NasOnlyCollectionScreen(
                         viewerRemovedKeys = viewerRemovedKeys - receiptKeys
                         nasViewerReceipt = "已撤销，文件已放回原位。"
                     } else {
-                        nasViewerReceipt = "撤销失败，可在隔离区里手动放回。"
+                        nasViewerReceipt = context.getString(R.string.cp_undo_failed)
                     }
                     receiptUndoable = false
                     receiptKeys = emptySet()
@@ -550,15 +554,14 @@ fun PhoneOnlyCollectionScreen(
     val blockNotice = blockedListNotice(backlog?.block)
 
     CollectionScreen(
-        title = "手机独有",
+        title = stringResource(R.string.cp_phone_only_title),
         // 熔断时副标题只给短结论，详细说明留给空态 —— 两处写同一句会显得啰嗦。
         subtitle = when {
-            blockNotice != null -> "本轮被熔断，这份清单先不给。"
-            items.isEmpty() -> "手机上没有 NAS 缺的项。扫描后这里会列出只在手机上的照片。"
+            blockNotice != null -> stringResource(R.string.cp_blocked_short)
+            items.isEmpty() -> stringResource(R.string.cp_phone_only_subtitle_empty)
             // r656（用户拍板文案候选 C）：105 字精到 47 字，代价是丢「只有你自己能分辨」的
             // 人话语气；删除链路说明压缩但两段事实（先进 App 回收站 / 清空才进系统）都保留。
-            else -> "这 ${items.size} 项只在手机上（没备份过，或在 NAS 删过）。" +
-                "删除先进 App 回收站，清空时才进系统最近删除。"
+            else -> stringResource(R.string.cp_phone_only_subtitle, items.size)
         },
         entries = remember(items, featureLookup, nasLive) {
             items.map { item ->
@@ -594,11 +597,11 @@ fun PhoneOnlyCollectionScreen(
         },
         emptyText = when {
             blockNotice != null -> blockNotice
-            backlog != null -> "手机上没有多余项。"
+            backlog != null -> stringResource(R.string.cp_phone_only_empty_none)
             // 对齐中（粘性结论显示在图库瓦片上，但本页只认已定的扫描结论）
-            vm.state is SyncUiState.Scanning -> "正在与 NAS 对齐…完成后这里会列出只在手机上的照片。"
-            vm.state is SyncUiState.BacklogCleaned -> "刚才那批已处理完。重新扫描一次可以确认现在的状态。"
-            else -> "还没有扫描结果。回到「NAS 同步」点一次「扫描并预览」，这里才有清单。"
+            vm.state is SyncUiState.Scanning -> stringResource(R.string.cp_phone_only_empty_scanning)
+            vm.state is SyncUiState.BacklogCleaned -> stringResource(R.string.cp_empty_cleaned)
+            else -> stringResource(R.string.cp_empty_no_scan)
         },
         onBack = onBack,
         onRefresh = nasRescan.second,
@@ -620,11 +623,11 @@ fun PhoneOnlyCollectionScreen(
                     // r654（UI 自查）：r650 立了「全 App 按钮只许 LqButton」的规矩，这枚 OutlinedButton
                     // 漏网 —— 默认描边在浅色玻璃上是 19% 透明白（r641 同坑），且与全 App 按钮不同款。
                     com.tabula.v3.ui.components.LqButton(
-                        text = "去系统确认移入回收站（${vm.phoneOnlyAwaitingConsent} 项）",
+                        text = stringResource(R.string.cp_go_confirm_trash, vm.phoneOnlyAwaitingConsent),
                         onClick = {
                             val sender = vm.pendingConsentRequest()
                             if (sender == null) {
-                                Toast.makeText(context, "没有待确认的回收站请求", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.cp_no_pending_consent), Toast.LENGTH_SHORT).show()
                                 vm.notifyPhoneOnlyConsentHandled()
                             } else {
                                 // 关键：结果必须收得到。以前这里自己 startIntentSenderForResult，
@@ -633,14 +636,14 @@ fun PhoneOnlyCollectionScreen(
                                 val onResult: (Boolean) -> Unit = { granted ->
                                     vm.notifyPhoneOnlyConsentHandled()
                                     if (granted) {
-                                        Toast.makeText(context, "已移入系统最近删除", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, context.getString(R.string.cp_moved_to_system_trash), Toast.LENGTH_SHORT).show()
                                         scope.launch {
                                             // 系统落库有延迟，稍等一下再重扫，列表才会真的少掉这几项。
                                             delay(1200)
                                             vm.scanAndPlan()
                                         }
                                     } else {
-                                        Toast.makeText(context, "已取消，照片没有进系统最近删除", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, context.getString(R.string.cp_consent_cancelled), Toast.LENGTH_SHORT).show()
                                     }
                                 }
                                 if (onRequestTrashConsent != null) {
@@ -657,7 +660,7 @@ fun PhoneOnlyCollectionScreen(
                         fillWidth = true
                     )
                     Text(
-                        "系统弹窗确认后才真正进回收站。",
+                        stringResource(R.string.cp_consent_hint),
                         fontSize = LqFont.Caption,
                         color = LqColor.secondaryText(),
                         modifier = Modifier.padding(top = 4.dp)
@@ -670,14 +673,14 @@ fun PhoneOnlyCollectionScreen(
             // 外壳由 CollectionScreen 统一提供，这里只放动作项。
             BatchActionItem(
                 icon = androidx.compose.material.icons.Icons.Outlined.Block,
-                label = "忽略",
+                label = stringResource(R.string.cp_ignore),
                 tint = LqColor.secondaryText(),
                 onClick = { if (selectedItems.isNotEmpty()) vm.ignoreIdentities(selected) }
             )
             // r231：多选批量分享（删除类动作继续排最后）。
             BatchActionItem(
                 icon = Icons.Outlined.Share,
-                label = "分享",
+                label = stringResource(R.string.cp_share),
                 tint = LqColor.AccentBlue,
                 onClick = {
                     share(selectedItems.mapNotNull { it.toRecycleImageFile()?.let(ShareIntents::targetOf) })
@@ -686,7 +689,7 @@ fun PhoneOnlyCollectionScreen(
             BatchActionItem(
                 icon = androidx.compose.material.icons.Icons.Outlined.Delete,
                 // 与相册页同名同语义：先进 App 回收站（可恢复），清空时才进系统最近删除。
-                label = "移入回收站",
+                label = stringResource(R.string.cp_move_to_recycle),
                 tint = com.tabula.v3.ui.theme.TabulaColors.DangerRed,
                 onClick = { if (selectedItems.isNotEmpty()) onDeleteBatch(selectedItems) }
             )
@@ -819,7 +822,7 @@ fun PhoneOnlyCollectionScreen(
             albums = remember(albums) { albums.toImmutableList() },
             // r743：与手机图集同一份封面池（以前写死 emptyList()，弹窗里全是 emoji 没有缩略图）
             allImages = remember(albumCoverPool) { albumCoverPool.toImmutableList() },
-            title = "归类到图集",
+            title = stringResource(R.string.cp_classify_to_album),
             onAlbumSelected = { targetAlbumId ->
                 pendingClassifyImage?.let { image ->
                     onClassifyToAlbum?.invoke(listOf(image.key), targetAlbumId)
@@ -845,6 +848,7 @@ fun SizeMismatchCollectionScreen(
 ) {
     val vm: NasSyncViewModel = nasSyncViewModel()
     val nasRescan = rememberNasRescan(vm)
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val backlog = vm.currentBacklog
     // r304（用户拍板）：与 NAS 独有同款 —— 上滑把 NAS 那份移入隔离区、下滑忽略整组。
@@ -909,11 +913,10 @@ fun SizeMismatchCollectionScreen(
     val blockNotice = blockedListNotice(backlog?.block)
 
     CollectionScreen(
-        title = "大小不同",
-        subtitle = if (blockNotice != null) "本轮被熔断，这份清单先不给。" else
-            "这 ${items.size} 组同名但字节数不同，多半是备份时被重编码过，所以被算成了两条身份。" +
-                "它们不会被自动处理；需要时把 NAS 上的旧版本移进隔离区，手机那份不动。",
-        entries = remember(items, featureLookup, nasLive) {
+        title = stringResource(R.string.cp_size_mismatch_title),
+        subtitle = if (blockNotice != null) stringResource(R.string.cp_blocked_short) else
+            stringResource(R.string.cp_size_mismatch_subtitle, items.size),
+        entries = remember(items, featureLookup, nasLive, context) {
             items.map { item ->
                 // 这一组两侧都有副本，本机结论优先；查不到才按命名判。
                 val feature = item.phoneUris.firstOrNull()?.let { featureLookup.lookup(it) }
@@ -921,8 +924,11 @@ fun SizeMismatchCollectionScreen(
                 CollectionEntry(
                     id = item.nasIdentity.key + "|" + item.phoneIdentity.key,
                     title = item.displayName,
-                    subtitle = "NAS ${LqSizeFormat.of(item.nasSizeBytes ?: 0L)} ↔ 手机 ${LqSizeFormat.of(item.phoneSizeBytes ?: 0L)}" +
-                        " · " + formatStamp(item.timeMillis),
+                    subtitle = context.getString(
+                        R.string.cp_entry_nas_phone_size,
+                        LqSizeFormat.of(item.nasSizeBytes ?: 0L),
+                        LqSizeFormat.of(item.phoneSizeBytes ?: 0L)
+                    ) + " · " + formatStamp(item.timeMillis),
                     isVideo = item.isVideo,
                     sizeBytes = item.nasSizeBytes,
                     timeMillis = item.timeMillis,
@@ -939,9 +945,9 @@ fun SizeMismatchCollectionScreen(
         },
         emptyText = when {
             blockNotice != null -> blockNotice
-            backlog != null -> "没有同名不同大小的照片。"
-            vm.state is SyncUiState.BacklogCleaned -> "刚才那批已处理完。重新扫描一次可以确认现在的状态。"
-            else -> "还没有扫描结果。回到「NAS 同步」点一次「扫描并预览」，这里才有清单。"
+            backlog != null -> stringResource(R.string.cp_size_mismatch_empty_none)
+            vm.state is SyncUiState.BacklogCleaned -> stringResource(R.string.cp_empty_cleaned)
+            else -> stringResource(R.string.cp_empty_no_scan)
         },
         onBack = onBack,
         onRefresh = nasRescan.second,
@@ -955,7 +961,7 @@ fun SizeMismatchCollectionScreen(
             // 外壳由 CollectionScreen 统一提供，这里只放动作项。
             BatchActionItem(
                 icon = androidx.compose.material.icons.Icons.Outlined.Inventory2,
-                label = "移入隔离区",
+                label = stringResource(R.string.cp_move_to_quarantine),
                 tint = com.tabula.v3.ui.theme.TabulaColors.EyeGold,
                 onClick = {
                     // r486：同 NAS 独有页 —— 闸门交给 vm，界面不再自己吞掉点击。
@@ -1043,7 +1049,7 @@ fun SizeMismatchCollectionScreen(
                         viewerRemovedKeys = viewerRemovedKeys - smReceiptKeys
                         smViewerReceipt = "已撤销，文件已放回原位。"
                     } else {
-                        smViewerReceipt = "撤销失败，可在隔离区里手动放回。"
+                        smViewerReceipt = context.getString(R.string.cp_undo_failed)
                     }
                     smReceiptUndoable = false
                     smReceiptKeys = emptySet()
@@ -1104,7 +1110,7 @@ internal fun RescanNotice(vm: NasSyncViewModel, hasNoBacklog: Boolean) {
     val scanning = vm.state is SyncUiState.Scanning
     // r654（UI 自查）：同上，OutlinedButton → LqButton（默认描边浅色玻璃隐形 + 按钮不同款）。
     com.tabula.v3.ui.components.LqButton(
-        text = if (scanning) "扫描中…" else "重新扫描",
+        text = if (scanning) stringResource(R.string.cp_scanning) else stringResource(R.string.cp_rescan),
         onClick = { vm.scanAndPlan() },
         enabled = !scanning,
         tone = com.tabula.v3.ui.components.LqButtonTone.Secondary,
@@ -1134,16 +1140,16 @@ internal fun CacheOnlyNotice(vm: NasSyncViewModel, hasBacklog: Boolean) {
             .padding(horizontal = PageInsets.CONTENT_HORIZONTAL, vertical = 6.dp)
     ) {
         Text(
-            if (queued > 0) "已记下你选的 $queued 项，正在重新对齐，扫完会自动隔离。"
-            else "这份清单来自上次扫描（缓存）。隔离需要本轮扫描结论，先重新对齐一次再操作。",
+            if (queued > 0) stringResource(R.string.cp_cache_queued, queued)
+            else stringResource(R.string.cp_cache_explain),
             fontSize = LqFont.Caption,
             color = LqColor.AccentBlue
         )
         // r654（UI 自查）：同上，OutlinedButton → LqButton。
         com.tabula.v3.ui.components.LqButton(
             text = when {
-                scanning || queued > 0 -> "扫描中…"
-                else -> "重新扫描并预览"
+                scanning || queued > 0 -> stringResource(R.string.cp_scanning)
+                else -> stringResource(R.string.cp_rescan_preview)
             },
             onClick = { vm.scanAndPlan() },
             enabled = !scanning && queued == 0,
@@ -1173,11 +1179,13 @@ internal fun NasAutoMaintenanceNotice(vm: NasSyncViewModel, hasBacklog: Boolean)
     val failed = vm.state is SyncUiState.Failed
     val prune = vm.pruneProgress
     val scanStatus = when {
-        scanning -> "正在扫描 NAS 与手机…"
-        failed -> "上次扫描失败"
-        vm.lastScanAtMillis > 0 -> "已完成 · 盘点于 " +
+        scanning -> stringResource(R.string.cp_scan_status_scanning)
+        failed -> stringResource(R.string.cp_scan_status_failed)
+        vm.lastScanAtMillis > 0 -> stringResource(
+            R.string.cp_scan_status_done,
             com.tabula.v3.ui.util.LqDateFormat.shortDateTime(vm.lastScanAtMillis)
-        else -> "尚未扫描"
+        )
+        else -> stringResource(R.string.cp_scan_status_none)
     }
     Column(
         Modifier
@@ -1185,7 +1193,7 @@ internal fun NasAutoMaintenanceNotice(vm: NasSyncViewModel, hasBacklog: Boolean)
             .padding(horizontal = PageInsets.CONTENT_HORIZONTAL, vertical = 4.dp)
     ) {
         Text(
-            "自动维护 · 15 分钟一次，仅 Wi-Fi",
+            stringResource(R.string.cp_auto_maintenance),
             fontSize = LqFont.Caption,
             color = LqColor.secondaryText()
         )
@@ -1208,7 +1216,7 @@ internal fun NasAutoMaintenanceNotice(vm: NasSyncViewModel, hasBacklog: Boolean)
         }
         if (failed) {
             Text(
-                "点此重试",
+                stringResource(R.string.cp_retry_here),
                 color = LqColor.AccentBlue,
                 fontSize = LqFont.Micro,
                 modifier = Modifier
@@ -1227,9 +1235,9 @@ internal fun NasAutoMaintenanceNotice(vm: NasSyncViewModel, hasBacklog: Boolean)
             Box(Modifier.weight(1f))
             Text(
                 when {
-                    prune.running -> "正在核对 ${prune.done}/${prune.total} 个目录…"
-                    hasBacklog -> "随扫描自动核对"
-                    else -> "待清单生成"
+                    prune.running -> stringResource(R.string.cp_prune_running, prune.done, prune.total)
+                    hasBacklog -> stringResource(R.string.cp_prune_auto)
+                    else -> stringResource(R.string.cp_prune_pending)
                 },
                 fontSize = LqFont.Micro,
                 color = if (prune.running) LqColor.AccentBlue else LqColor.secondaryText()

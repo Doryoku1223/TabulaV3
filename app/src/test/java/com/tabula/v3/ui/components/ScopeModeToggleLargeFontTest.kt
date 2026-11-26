@@ -37,7 +37,8 @@ class ScopeModeToggleLargeFontTest {
     fun `segment keeps its click handler and announces state`() {
         val s = source()
         assertTrue("四段点击回调不能丢", s.contains("onModeChange(item.mode)"))
-        assertTrue("只留图标时读屏要报段名", s.contains("contentDescription = item.label"))
+        // r886：段名迁进 strings_scope（item.labelRes + stringResource），改钉解析后的局部变量。
+        assertTrue("只留图标时读屏要报段名", s.contains("contentDescription = itemLabel"))
         assertTrue("读屏要报选中态", s.contains("selected = showAsSelected"))
     }
 }

@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 四清单页（NAS 独有 / 手机独有 / 大小不同）文案 -->
+<resources>
+    <!-- NAS 独有 -->
+    <string name="cp_nas_only_title">NAS 独有</string>
+    <string name="cp_nas_only_subtitle_empty">只存在于 NAS 上的照片和视频。手机侧从未有过，或者你已经在手机上删掉了它们。</string>
+    <string name="cp_nas_only_subtitle">这 %1$d 项 NAS 上有、手机上没有。隔离 = 把 NAS 上的文件搬进隔离区，随时可还原。</string>
+    <string name="cp_nas_path_count">NAS %1$d 处</string>
+    <string name="cp_nas_only_empty_none">NAS 上没有多余项。</string>
+    <string name="cp_nas_only_empty_scanning">正在与 NAS 对齐…完成后这里会列出只在 NAS 上的照片。</string>
+
+    <!-- 隔离失败 / 进度条 -->
+    <string name="cp_last_clean_failures">上次隔离有 %1$d 项失败（多为 NAS 上已被移走/改名）</string>
+    <string name="cp_retry">重试</string>
+    <string name="cp_isolating_progress">隔离中 %1$d / %2$d 项…</string>
+    <string name="cp_cancel">取消</string>
+
+    <!-- 忽略名单 -->
+    <string name="cp_ignored_count">已忽略 %1$d 项（不再列出）</string>
+    <string name="cp_restore">恢复</string>
+
+    <!-- 批量动作 -->
+    <string name="cp_ignore">忽略</string>
+    <string name="cp_quarantine">隔离</string>
+    <string name="cp_move_to_quarantine">移入隔离区</string>
+    <string name="cp_share">分享</string>
+    <string name="cp_move_to_recycle">移入回收站</string>
+
+    <!-- 撤销回执（注意：「已撤销…」开头的回执是 NasReceiptPolicy 的判据，不在此资源内） -->
+    <string name="cp_undo_failed">撤销失败，可在隔离区里手动放回。</string>
+
+    <!-- 手机独有 -->
+    <string name="cp_phone_only_title">手机独有</string>
+    <string name="cp_phone_only_subtitle_empty">手机上没有 NAS 缺的项。扫描后这里会列出只在手机上的照片。</string>
+    <string name="cp_phone_only_subtitle">这 %1$d 项只在手机上（没备份过，或在 NAS 删过）。删除先进 App 回收站，清空时才进系统最近删除。</string>
+    <string name="cp_phone_only_empty_none">手机上没有多余项。</string>
+    <string name="cp_phone_only_empty_scanning">正在与 NAS 对齐…完成后这里会列出只在手机上的照片。</string>
+
+    <!-- 系统回收站确认 -->
+    <string name="cp_go_confirm_trash">去系统确认移入回收站（%1$d 项）</string>
+    <string name="cp_no_pending_consent">没有待确认的回收站请求</string>
+    <string name="cp_moved_to_system_trash">已移入系统最近删除</string>
+    <string name="cp_consent_cancelled">已取消，照片没有进系统最近删除</string>
+    <string name="cp_consent_hint">系统弹窗确认后才真正进回收站。</string>
+
+    <!-- 下滑归类 -->
+    <string name="cp_classify_to_album">归类到图集</string>
+
+    <!-- 大小不同 -->
+    <string name="cp_size_mismatch_title">大小不同</string>
+    <string name="cp_size_mismatch_subtitle">这 %1$d 组同名但字节数不同，多半是备份时被重编码过，所以被算成了两条身份。它们不会被自动处理；需要时把 NAS 上的旧版本移进隔离区，手机那份不动。</string>
+    <string name="cp_entry_nas_phone_size">NAS %1$s ↔ 手机 %2$s</string>
+    <string name="cp_size_mismatch_empty_none">没有同名不同大小的照片。</string>
+
+    <!-- 空态 / 熔断（三页共用） -->
+    <string name="cp_blocked_short">本轮被熔断，这份清单先不给。</string>
+    <string name="cp_empty_cleaned">刚才那批已处理完。重新扫描一次可以确认现在的状态。</string>
+    <string name="cp_empty_no_scan">还没有扫描结果。回到「NAS 同步」点一次「扫描并预览」，这里才有清单。</string>
+
+    <!-- 重扫入口 -->
+    <string name="cp_scanning">扫描中…</string>
+    <string name="cp_rescan">重新扫描</string>
+    <string name="cp_rescan_preview">重新扫描并预览</string>
+    <string name="cp_cache_queued">已记下你选的 %1$d 项，正在重新对齐，扫完会自动隔离。</string>
+    <string name="cp_cache_explain">这份清单来自上次扫描（缓存）。隔离需要本轮扫描结论，先重新对齐一次再操作。</string>
+
+    <!-- 自动维护状态卡 -->
+    <string name="cp_auto_maintenance">自动维护 · 15 分钟一次，仅 Wi-Fi</string>
+    <string name="cp_scan_status_scanning">正在扫描 NAS 与手机…</string>
+    <string name="cp_scan_status_failed">上次扫描失败</string>
+    <string name="cp_scan_status_done">已完成 · 盘点于 %1$s</string>
+    <string name="cp_scan_status_none">尚未扫描</string>
+    <string name="cp_retry_here">点此重试</string>
+    <string name="cp_prune_running">正在核对 %1$d/%2$d 个目录…</string>
+    <string name="cp_prune_auto">随扫描自动核对</string>
+    <string name="cp_prune_pending">待清单生成</string>
+</resources>

@@ -155,12 +155,25 @@ fun StatisticsScreen(
         if (uri != null) {
             val csv = com.tabula.v3.data.repository.CleanupLedgerCsv.render(ledgerDays)
             // 写文件放 IO 线程：400 行虽然很快，但主线程碰 ContentResolver 是 lint 与习惯都不允许的。
-            scope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                runCatching {
-                    context.contentResolver.openOutputStream(uri)?.use { out ->
-                        out.write(csv.toByteArray(Charsets.UTF_8))
-                    }
+            scope.launch {
+                // r885（P2-13 真机）：以前这里写完就静默收工，用户只看到选择器关掉，
+                // 不知道文件落到哪 —— 而 SAF 的落点是**文件选择器上次用过的目录**
+                // （实测 Download/com.mmbox.xbrowser/），第二次导出还会被系统改名为
+                // 「… (1).csv」且不提示覆盖。所以回执必须带**实际落点**，不能只说"成功"。
+                val location = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching {
+                        // 旧写法 `openOutputStream(uri)?.use {}`：返回 null 时静默当作成功，同样吞掉失败。
+                        val out = context.contentResolver.openOutputStream(uri)
+                            ?: error("openOutputStream 返回 null")
+                        out.use { it.write(csv.toByteArray(Charsets.UTF_8)) }
+                        safLocationLabel(uri)
+                    }.getOrNull()
                 }
+                android.widget.Toast.makeText(
+                    context,
+                    if (location != null) "已保存到 $location" else "保存失败：系统没给出可写入口",
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
             }
         }
     }
@@ -1523,4 +1536,28 @@ private fun LedgerHeader(
             color = secondaryTextColor
         )
     }
+}
+
+/**
+ * r885（P2-13）：把 SAF 回调里的 content URI 翻成用户看得懂的落点。
+ *
+ * external storage provider（Downloads / 内部存储 / SD 卡都走它）给的 docId 形如
+ * `primary:Download/com.mmbox.xbrowser/两清-清理记录-20261126.csv` 或 `1A2B-3C4D:DCIM/x.csv`，
+ * 前面的卷号正是「内部存储 / SD 卡」之分，直接翻成人话。
+ * 图片库这类 provider 只给 `msf:123`，翻不出目录 —— 退回文件名，保证回执永远有内容，
+ * 也正好把系统自动改名的「… (1).csv」如实报给用户（否则他以为覆盖了）。
+ */
+private fun safLocationLabel(uri: android.net.Uri): String {
+    val docId = runCatching {
+        android.provider.DocumentsContract.getDocumentId(uri)
+    }.getOrNull().orEmpty()
+    when {
+        docId.startsWith("raw:") -> return docId.removePrefix("raw:")
+        docId.startsWith("primary:") -> return "内部存储/" + docId.removePrefix("primary:")
+        // SD 卡卷号固定是 "XXXX-XXXX:" 前缀（4-4 十六进制）。
+        docId.length > 5 && docId[4] == '-' && docId.contains(':') ->
+            return "SD 卡/" + docId.substringAfter(':')
+    }
+    val tail = uri.lastPathSegment?.substringAfter(':')?.substringAfterLast('/')
+    return if (!tail.isNullOrBlank()) tail else "文件选择器指定的位置"
 }
