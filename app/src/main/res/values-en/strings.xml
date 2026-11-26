@@ -148,4 +148,8 @@
     <string name="recycle_sort_oldest">Oldest first</string>
     <string name="recycle_group_album">Group by album</string>
     <string name="recycle_group_none">No grouping</string>
+
+
+    <!-- r880：完成页出口 -->
+    <string name="deck_back_to_library">Back to Library</string>
 </resources>

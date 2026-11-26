@@ -701,8 +701,9 @@ private fun DeckScreenContent(p: DeckScreenParams) {
     
     // 监听批次剩余数量变化，通知整理进度提醒
     androidx.compose.runtime.LaunchedEffect(local.currentBatch, local.currentIndex, local.deckState) {
-        val remaining = if (local.deckState == DeckState.BROWSING && local.currentBatch.isNotEmpty()) {
-            (local.currentBatch.size - local.currentIndex - 1).coerceAtLeast(0)
+        // r880：口径统一到 DeckProgress（包含手里这张），见该文件顶部注释。
+        val remaining = if (local.deckState == DeckState.BROWSING) {
+            com.liangqing.photos.deck.DeckProgress.remaining(local.currentBatch.size, local.currentIndex)
         } else {
             0
         }
@@ -1334,6 +1335,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                             }
                         },
                         onViewMarked = p.onNavigateToTrash,
+                        onOpenLibrary = p.onNavigateToAlbums,
                         isLoading = local.isLoadingNextBatch
                     )
                 }
@@ -2518,7 +2520,8 @@ private fun DeckContent(
 
     // r520：hasPrev 从未读取（翻上张按钮的可用性走别的判定），删除。
     val hasNext = currentIndex < images.lastIndex
-    val remaining = (images.size - currentIndex - 1).coerceAtLeast(0)
+    // r880：与卡片角标同一口径（包含手里这张），否则首张永远差 1。
+    val remaining = com.liangqing.photos.deck.DeckProgress.remaining(images.size, currentIndex)
     val currentImage = images.getOrNull(currentIndex)
     // r657：牌堆已改成统一模型 `DeckItem`——本机这批包成 `DeckItem.Local` 传入，
     // NAS 牌堆包成 `DeckItem.Nas`，卡片几何 / 手势 / 动画共用一份实现。

@@ -7,7 +7,7 @@
 
 ### 0. 一句话现状
 
-- **HEAD**（r879，以 `git log -1` 为准），版本 **693 / 0.62.5-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **HEAD**（r880，以 `git log -1` 为准），版本 **694 / 0.62.6-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
 - **出货包** = `两清-r876-牌堆文案与无障碍进资源-0.62.2.apk`（133,806,144 B / md5 `6ccd2ffa8cfa988602f0ba19449ea66e`）；
   dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=202`（余量 53，**不急**）。**只发 690**，更早全部作废。
 - **GATE** = `testDebugUnitTest` **1547 通过 / 0 失败 / 8 skipped**（⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量）
@@ -1493,6 +1493,38 @@ i18n 基线 **134 文件 / 2033 处**（本轮 −27）。
 i18n 基线 **133 文件 / 1999 处**（本轮 −34）—— **首次跌破 2000**。
 测试同步：`RecycleBinSelectAllTest` 原钉 `"取消全选"` 字面量，改为钉 `R.string.common_deselect_all` / `common_select_all`。
 **出货** = `两清-r879-回收站文案进资源-0.62.5.apk`（133,832,752 B / md5 `03112c3effecdc8fc5b4e7fe98cb1454`）。**只发 693。**
+
+### r880（2026-11-26 20:3x）—— 真机三缺陷：A / D / E（出货 694）
+
+真机报告（`docs/TEST-真机-2026-11-26-r877.md`）列了 5 条问题。本轮修 A / D / E，B 查出是口径问题。
+
+**A（320dp 列表文件名被压）—— 根因和直觉完全不同**
+那个"尾部图标"**不是图标**，是 `MonthTimelineRail` 的滑轨拇指（三条灰线）。`railAvailable` 只读
+`gridState.layoutInfo`，从宫格切到列表后 gridState 保留旧测量 ⇒ 滑轨继续画在列表右侧、正好压住文件名末尾。
+修法 1 行：`railAvailable` 里 `if (local.mode != MediaViewMode.GRID) return@derivedStateOf false`。
+
+**D（撤销不回滚计数）—— 真机现象成立，但根因不是"漏调回调"**
+我先按直觉加了 `p.onUndoKeep(image.key)`，**被调查推翻并已回退**：
+- 屏幕上的「N 张待整理」来自 `currentBatch`，不是 seen 账本，补它不影响显示；
+- SWIPE_AUTO 归类路径本来就没调过 `onKeep`，无条件 `unmarkSeen` 会**多减**账本。
+
+**B / D 其实是同一个口径 bug**：同屏两处算法不同 —— 卡片角标用 `items.size`，底部计数用
+`items.size - currentIndex - 1`（不含手里这张）⇒ 首张恒差 1（15 vs 14）。
+修法：新建 `deck/DeckProgress.kt`（`remaining(total,index)` = **包含当前张** + `position()`），
+四处调用点（手机牌堆可见/通知、NAS 牌堆可见/通知）统一过去，并加 `DeckProgressTest`（4 条，
+其中一条逐索引验证"序号+剩余=总数"）。副作用：进度通知里的数字从 14 变 15（更准）。
+
+**E（完成页无出口）**：`BatchCompletionScreen` 加可选 `onOpenLibrary`，完成页多一枚「回到图库」
+（接 `p.onNavigateToAlbums`）。按返回仍会退 App —— 那是系统行为，本轮不拦。
+
+**未改**：C（副标题年月重复，需拍板文案）、F（信息行截断，仅记录）。
+
+**门禁（694）**：tests **1551 / 0 / 8**（+4 条 DeckProgress）+ detekt 0 + lint 0 Error +
+dex **19 个 / 最高 207 PASS**（余量 48）。
+**出货** = `两清-r880-真机三缺陷修复-0.62.6.apk`（133,833,200 B / md5 `c507ecaebb158bf993d198ba67adf747`）。**只发 694。**
+
+**晚上真机请重点复验**：① 首页「N 张待整理」与牌堆「共 M 张」是否一致（应完全相等）；
+② 320dp 隔离区列表文件名右侧是否还有灰线；③ 完成页是否多出「回到图库」。
 
 ## 🗂 历史与明细
 

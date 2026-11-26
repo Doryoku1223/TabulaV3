@@ -90,7 +90,12 @@ fun BatchCompletionScreen(
     //（上一版把 markedBytes 放在回调前、modifier 放最后，两次都被 lint 拦下。）
     /** r839：本轮移出的字节数（0 = 不显示这一行）。文案只说事实，不承诺「已释放」。 */
     markedBytes: Long = 0L,
-    isLoading: Boolean = false
+    isLoading: Boolean = false,
+    /**
+     * r880：完成页的**明确出口**。真机实测：完成页只有「再来一组 / 查看标记」，
+     * 按系统返回直接退到桌面，用户以为进度丢了。传了就在这里多一枚「回到图库」。
+     */
+    onOpenLibrary: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     var showContent by remember { mutableStateOf(false) }
@@ -334,6 +339,20 @@ fun BatchCompletionScreen(
                         )
                     }
                 )
+
+                // r880：完成页的明确出口（真机实测：只按返回会直接退到桌面）。
+                if (onOpenLibrary != null) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    com.tabula.v3.ui.components.LqButton(
+                        text = context.getString(com.tabula.v3.R.string.deck_back_to_library),
+                        onClick = {
+                            HapticFeedback.mediumTap(context)
+                            onOpenLibrary.invoke()
+                        },
+                        tone = com.tabula.v3.ui.components.LqButtonTone.Secondary,
+                        fillWidth = true
+                    )
+                }
             }
         }
     }

@@ -144,4 +144,8 @@
     <string name="recycle_sort_oldest">最早在前</string>
     <string name="recycle_group_album">按相册分组</string>
     <string name="recycle_group_none">不分组</string>
+
+
+    <!-- r880：完成页出口 -->
+    <string name="deck_back_to_library">回到图库</string>
 </resources>

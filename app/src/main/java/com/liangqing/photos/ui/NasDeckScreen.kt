@@ -251,7 +251,8 @@ fun NasDeckScreen(
     //（与 DeckScreen 的 latestXxx 家族同一口径）。
     val latestBatchRemainingChange by androidx.compose.runtime.rememberUpdatedState(onBatchRemainingChange)
     LaunchedEffect(safeIndex, items.size, batchDone) {
-        val remaining = if (batchDone) 0 else (items.size - safeIndex - 1).coerceAtLeast(0)
+        // r880：与手机牌堆同一口径（包含手里这张）。
+        val remaining = if (batchDone) 0 else com.liangqing.photos.deck.DeckProgress.remaining(items.size, safeIndex)
         latestBatchRemainingChange(remaining)
     }
     // r776：key 里必须有 receiptSeq —— 连续两张归到**同一个图集**时文案一模一样，
@@ -513,7 +514,7 @@ fun NasDeckScreen(
                 NasDeckBottomArea(
                     textColor = textColor,
                     secondary = secondary,
-                    remaining = (items.size - safeIndex - 1).coerceAtLeast(0),
+                    remaining = com.liangqing.photos.deck.DeckProgress.remaining(items.size, safeIndex),
                     busy = busy,
                     canClassifyHere = canClassifyHere,
                     isClassifyMode = isClassifyMode,

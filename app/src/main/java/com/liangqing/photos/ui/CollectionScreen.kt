@@ -581,6 +581,11 @@ fun CollectionScreen(
     // 所以「跨几个月」跟轨道该不该出现毫无关系。列表模式沿用 r350 口径：gridState 无布局 ⇒ 不显示。
     val railAvailable by remember {
         derivedStateOf {
+            // r880（真机 320dp 实测）：只读 gridState —— 从宫格切到列表后，gridState 保留着
+            // 上一次的测量结果（列表模式不再驱动它），于是 railAvailable 仍是 true，
+            // 时间轴滑轨继续画在列表右侧，正好压在文件名末尾（看起来像"图标叠字"）。
+            // 列表模式一律不画。
+            if (local.mode != MediaViewMode.GRID) return@derivedStateOf false
             val info = gridState.layoutInfo
             info.totalItemsCount > info.visibleItemsInfo.size
         }
