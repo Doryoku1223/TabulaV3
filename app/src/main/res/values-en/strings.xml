@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- r872：英文。缺键会逐条回退到默认（中文），所以可以分批补，不会出现空白项。 -->
 <resources>
-    <!-- 品牌名：英文侧先用代码内部名 Tabula（中文「两清」不译）。⚠️ 正式上架前需用户确认。 -->
-    <string name="app_name">Tabula</string>
+    <!-- 品牌名（r873 用户拍板）：英文 Cull，中文「两清」不译。 -->
+    <string name="app_name">Cull</string>
 
     <string name="common_back">Back</string>
     <string name="common_cancel">Cancel</string>
@@ -36,7 +36,7 @@
     <string name="settings_row_statistics">Statistics</string>
     <string name="settings_row_photo_library">Photo Library</string>
     <string name="settings_row_recycle_bin">Recycle Bin</string>
-    <string name="settings_row_about">About Tabula</string>
+    <string name="settings_row_about">About Cull</string>
     <string name="settings_row_tutorial">Tutorial</string>
     <string name="settings_row_onboarding">Show Intro Again</string>
     <string name="settings_row_support">Support the Developer</string>
@@ -44,7 +44,7 @@
     <!-- r872：历史遗留键也补齐英文 —— lint 的 MissingTranslation 是 Error（values-en 一旦存在，
          默认语言的每个键都要求有翻译；缺一条就红）。 -->
     <string name="widget_description">Shows how many photos are waiting to be sorted</string>
-    <string name="widget_name">Tabula — To Sort</string>
+    <string name="widget_name">Cull — To Sort</string>
 
     <!-- App Shortcuts -->
     <string name="shortcut_widget_short">Add widget</string>

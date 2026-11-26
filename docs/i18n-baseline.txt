@@ -152,7 +152,7 @@ com/tabula/v3/ui/components/OnboardingDialog.kt 13
 com/tabula/v3/ui/components/PhysicalLiquidGlass.kt 2
 com/tabula/v3/ui/components/PullRefreshGrid.kt 4
 com/tabula/v3/ui/components/ShareIntents.kt 7
-com/tabula/v3/ui/components/SwipeableViewerOverlay.kt 17
+com/tabula/v3/ui/components/SwipeableViewerOverlay.kt 16
 com/tabula/v3/ui/components/TopBar.kt 7
 com/tabula/v3/ui/components/UndoSnackbar.kt 2
 com/tabula/v3/ui/components/VideoPlaybackState.kt 2

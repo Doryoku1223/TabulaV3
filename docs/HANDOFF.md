@@ -7,9 +7,9 @@
 
 ### 0. 一句话现状
 
-- **HEAD**（r872，以 `git log -1` 为准），版本 **686 / 0.61.98-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
-- **出货包** = `两清-r872-多语言结构起步-0.61.98.apk`（133,778,524 B / md5 `5924cd8fb031375ea556a70072126783`）；
-  dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=202`（余量 53，**不急**）。**只发 686**，更早全部作废。
+- **HEAD**（r873，以 `git log -1` 为准），版本 **687 / 0.61.99-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **出货包** = `两清-r873-英文名Cull与OCR改长按-0.61.99.apk`（133,778,512 B / md5 `0a320181f08ff431a2d5c9d1fd111172`）；
+  dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=202`（余量 53，**不急**）。**只发 687**，更早全部作废。
 - **GATE** = `testDebugUnitTest` **1542 通过 / 0 失败 / 8 skipped**（⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量）
   + detekt 0 + lint **0 Error**。
 - **P1-02 大文件拆分已基本完成**：`SettingsScreen.kt` 3427 → **554**（六组行构造 → `SettingsRowEnv.kt`，
@@ -1327,6 +1327,30 @@ dump 到 `Appearance / Theme / Top Bar / Display / Liquid Glass / Home Widget / 
 **门禁（686）**：tests **1542 / 0 / 8**（+1 条 i18n 基线）+ detekt 0 + lint 0 Error（补齐 6 条历史键的英文才过
 `MissingTranslation`）+ dex **19 个 / 最高 202 PASS**。
 **出货** = `两清-r872-多语言结构起步-0.61.98.apk`（133,778,524 B / md5 `5924cd8fb031375ea556a70072126783`）。**只发 686。**
+
+### r873（2026-11-26 15:3x）—— 英文名 Cull + OCR 改长按（出货 687）
+
+**用户拍板两件事**
+1. **英文名定为 Cull**（不用 Tabula）。`values-en` 的 `app_name` / `widget_name` / `settings_row_about`
+   全改；中文侧 `settings_row_about` 从「关于 Tabula」改成「关于两清」（中文品牌不译）。
+2. **删掉顶栏「文字」胶囊，改长按图片弹浮层**——理由（用户原话）：常驻胶囊遮挡画面、用处不大。
+   零常驻元素，需要时才出现。
+
+**长按是真的有占用（用户提前问到了）**
+查看器的 `onLongPress` 早已被两件事占用：**动态照片播放**（`isLivePressed`）与 **HDR 对比**
+（`isHdrComparePressed`），优先级 Live > HDR。所以不能直接挂 OCR，否则等于把动态照片的长按弄坏。
+
+分流按能力走（`SwipeableImagePage` 新增 `onRequestOcr`）：**有动态照片 → 播；纯 HDR → 对比；
+两者都没有且有 OCR 结果 → 弹「图里的文字」**。代价说清楚：**动态照片和 HDR 图的长按看不到文字**，
+这是刻意取舍 —— 那两件事是图片自身的呈现能力，OCR 只是附加信息。
+
+顺带把 `ButtonUnificationTest` 的 ALLOWLIST 从 3 改回 2（顶栏胶囊删了）。
+
+**门禁（687）**：tests **1542 / 0 / 8** + detekt 0 + lint 0 Error + dex **19 个 / 最高 202 PASS**。
+**出货** = `两清-r873-英文名Cull与OCR改长按-0.61.99.apk`（133,778,512 B / md5 `0a320181f08ff431a2d5c9d1fd111172`）。**只发 687。**
+
+**⚠️ 未设备目视**：长按分流（尤其"动态照片优先"）必须在真机上验 —— 长按一张普通截图应弹浮层、
+长按一张 Live Photo 应播放，两者都不能出错。
 
 ## 🗂 历史与明细
 

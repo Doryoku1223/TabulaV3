@@ -748,6 +748,8 @@ fun SwipeableViewerOverlay(
             if (pageImage != null) {
                 SwipeableImagePage(
                     image = pageImage,
+                    // r873：长按看文字（有 OCR 结果才传；动态照片/HDR 的长按行为不变）。
+                    onRequestOcr = if (!ocrText.isNullOrBlank()) ({ showOcrSheet = true }) else null,
                     imageLoader = imageLoader,
                     // r747：宽高未知的本机行，解码完成后把真实比例回报上来（容器尺寸随之修正）
                     onAspectResolved = { ratio ->
@@ -815,8 +817,6 @@ fun SwipeableViewerOverlay(
         if (pagerOnVideo) {
             VideoViewerTopBar(
                 pageText = if (totalCount > 1) "${currentIndex + 1} / ${totalCount}" else "",
-                // r870：只有这张图真有 OCR 文字时才出现「文字」按钮（点了不会空响）。
-                onShowOcr = if (!ocrText.isNullOrBlank()) ({ showOcrSheet = true }) else null,
                 onDismiss = { exitViewer() },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1122,7 +1122,12 @@ private fun SwipeableImagePage(
     /** r675：底部操作行高度；视频控制栏浮在画面底部并上移让开它。 */
     videoActionsInset: androidx.compose.ui.unit.Dp = 0.dp,
     /** r747：宽高未知时把解码出的真实宽高比回报给上层（上层据此定容器尺寸）。 */
-    onAspectResolved: (Float) -> Unit = {}
+    onAspectResolved: (Float) -> Unit = {},
+    /**
+     * r873：长按图片时「看文字」。**只在长按没被动态照片/HDR 占用时才回调**（分流见下方的
+     * LaunchedEffect）。传 null 表示这张图没有 OCR 结果，长按维持原行为。
+     */
+    onRequestOcr: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -1208,6 +1213,11 @@ private fun SwipeableImagePage(
             } else if (isHdr) {
                 // 只有纯 HDR 图片（没有 Live Photo）才触发对比模式
                 isHdrComparePressed = true
+            } else if (onRequestOcr != null) {
+                // r873：长按既没有动态照片、也没有 HDR 可比 ⇒ 让位给「看文字」。
+                // 优先级是刻意的：动态照片/HDR 是这张图自身的呈现能力，OCR 只是附加信息，
+                // 抢了前两者的长按等于把主功能弄坏（用户 2026-11-26 提出的冲突点）。
+                onRequestOcr.invoke()
             }
         }
     }
@@ -1974,10 +1984,7 @@ private fun lerp(start: Float, end: Float, fraction: Float): Float {
 private fun VideoViewerTopBar(
     pageText: String,
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier,
-    /** r870：非空时在左侧显示「文字」按钮（当前图有 OCR 结果才传）。
-     *  放 modifier 之后是 ComposeParamOrder 的要求（无默认值 → modifier → 有默认值）。 */
-    onShowOcr: (() -> Unit)? = null
+    modifier: Modifier = Modifier
 ) {
     Box(
         modifier = modifier
@@ -1999,24 +2006,6 @@ private fun VideoViewerTopBar(
                     .background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(50))
                     .padding(horizontal = 10.dp, vertical = 3.dp)
             )
-        }
-        if (onShowOcr != null) {
-            androidx.compose.material3.TextButton(
-                onClick = onShowOcr,
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .padding(start = 6.dp),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp)
-            ) {
-                Text(
-                    text = "文字",
-                    color = Color.White,
-                    fontSize = LqFont.Caption,
-                    modifier = Modifier
-                        .background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(50))
-                        .padding(horizontal = 8.dp, vertical = 2.dp)
-                )
-            }
         }
         androidx.compose.material3.TextButton(
             onClick = onDismiss,
