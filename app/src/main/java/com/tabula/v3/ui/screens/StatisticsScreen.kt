@@ -144,6 +144,10 @@ fun StatisticsScreen(
     val ledgerDays = remember {
         com.tabula.v3.data.repository.CleanupStatsStore(context).days()
     }
+    // r869（P3-03）：最近 7 天序列（含今天）。纯函数生成，缺记录的日子补 0 —— 柱状图不能"跳日"。
+    val ledgerTrend = remember(ledgerDays) {
+        com.tabula.v3.data.repository.CleanupLedgerTrend.lastDays(ledgerDays, System.currentTimeMillis())
+    }
     val exportLedgerLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/csv")
     ) { uri ->
@@ -439,7 +443,8 @@ fun StatisticsScreen(
                             .format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE)
                         exportLedgerLauncher.launch("两清-清理记录-$stamp.csv")
                     },
-                    exportEnabled = ledgerDays.isNotEmpty()
+                    exportEnabled = ledgerDays.isNotEmpty(),
+                    trend = ledgerTrend
                 )
             }
 
@@ -814,7 +819,9 @@ private fun CleanupLedgerCard(
     accentColor: Color,
     /** P3-06（r868）：导出按日账本为 CSV；null 时不渲染入口（用于无账本场景）。 */
     onExport: (() -> Unit)? = null,
-    exportEnabled: Boolean = false
+    exportEnabled: Boolean = false,
+    /** P3-03（r869）：最近 7 天序列（含今天，升序）。空列表时不渲染趋势条。 */
+    trend: List<com.tabula.v3.data.repository.CleanupLedgerTrend.Point> = emptyList()
 ) {
     val isDarkTheme = LocalIsDarkTheme.current
     Column(
@@ -832,6 +839,12 @@ private fun CleanupLedgerCard(
             LedgerCell("今天", summary.todayCount, textColor, secondaryTextColor, Modifier.weight(1f))
             LedgerCell("本周", summary.weekCount, textColor, secondaryTextColor, Modifier.weight(1f))
             LedgerCell("本月", summary.monthCount, textColor, secondaryTextColor, Modifier.weight(1f))
+        }
+
+        // r869（P3-03）：近 7 天趋势。放在三格下面 —— 三格回答"多少"，这里回答"最近是怎样"。
+        if (trend.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(12.dp))
+            LedgerTrendRow(trend, textColor, secondaryTextColor, accentColor)
         }
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -855,6 +868,74 @@ private fun CleanupLedgerCard(
                     onClick = export,
                     enabled = exportEnabled
                 )
+            }
+        }
+    }
+}
+
+/**
+ * r869（P3-03）：近 7 天迷你柱状图。
+ *
+ * 高度按**当期最大张数**归一化（不是按固定基数）：账本量级从个位数到几百张都有，
+ * 固定基数会让新用户看到一排贴地的线。0 张的日子画一条浅色底柱，避免"那天不存在"的错觉。
+ */
+@Composable
+private fun LedgerTrendRow(
+    points: List<com.tabula.v3.data.repository.CleanupLedgerTrend.Point>,
+    textColor: Color,
+    secondaryTextColor: Color,
+    accentColor: Color
+) {
+    val max = points.maxOfOrNull { it.count }?.coerceAtLeast(1L) ?: 1L
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = "近 ${points.size} 天",
+                style = MaterialTheme.typography.labelMedium,
+                color = secondaryTextColor
+            )
+            Text(
+                text = "共 ${points.sumOf { it.count }} 张",
+                style = MaterialTheme.typography.labelMedium,
+                color = textColor
+            )
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Bottom
+        ) {
+            for (point in points) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    // 最小 4dp：0 张也要有一条可见的底线，读者才知道"这天查过、是 0"。
+                    val barHeight = (4 + 32f * (point.count.toFloat() / max)).dp
+                    Box(
+                        modifier = Modifier
+                            .width(16.dp)
+                            .height(barHeight)
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(
+                                if (point.count > 0L) accentColor.copy(alpha = 0.85f)
+                                else secondaryTextColor.copy(alpha = 0.18f)
+                            )
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    // 只标日号（26/25/…）：7 列挤在 320dp 上，写「11-26」会互相压。
+                    Text(
+                        text = "${point.dayKey % 100}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = secondaryTextColor,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Clip
+                    )
+                }
             }
         }
     }
