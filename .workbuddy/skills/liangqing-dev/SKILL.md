@@ -5,6 +5,9 @@ description: 两清（LiangQing）Android 相册整理 App 的开发交接与每
 
 # 两清开发工作流（索引，不复制文档）
 
+> **要开多个 agent / 多会话并行改代码时，先读 `.workbuddy/skills/parallel-dispatch/SKILL.md`**。
+> 那份文件里有派活模板、白名单边界、撞车处置和 worktree 用法 —— 不按它做会撞号、会把别人的半成品打进出货包。
+
 **唯一真相源**：`docs/HANDOFF.md`（现状、雷区、待办）与 `docs/superpowers/specs/*.md`（需求原文、按编号的轮次记录）。本文件只做索引；与文档冲突时以文档为准并回头修文档。
 
 ## 新 agent 接手 30 秒自检（跨 agent 切换必做）
