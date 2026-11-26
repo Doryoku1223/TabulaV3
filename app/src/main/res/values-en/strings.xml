@@ -58,4 +58,29 @@
     <string name="deck_nas_unsupported_filter">Live Photos, screenshots, screen recordings and panoramas can only be detected on the phone. NAS cannot tell them apart reliably — pick another type or choose All.</string>
     <string name="deck_added_to_album">Added to "%1$s"</string>
     <string name="deck_multi_albums_selected">%1$d albums selected</string>
+
+
+    <!-- r876（B1）：牌堆 TalkBack 动作 -->
+    <string name="deck_card_position">Photo %1$d of %2$d</string>
+    <string name="deck_action_keep">Keep this one</string>
+    <string name="deck_action_quarantine">Quarantine this one</string>
+    <string name="deck_action_open">Open full screen</string>
+    <string name="deck_action_classify">Move to album</string>
+    <string name="deck_action_undo">Undo previous</string>
+
+
+    <!-- r876（B1）：牌堆空态/提示文案 -->
+    <string name="deck_scope_done_switch_all_photos">This scope is done — switched to all photos</string>
+    <string name="deck_scope_already_done">This scope is finished — switched to all photos</string>
+    <string name="deck_recycled_message">Moved to Recycle Bin</string>
+    <string name="deck_preparing">Preparing…</string>
+    <string name="deck_empty_scope_title">No media in this scope</string>
+    <string name="deck_empty_scope_hint">Try another period or type, or pick All in the sorting scope.</string>
+    <string name="deck_adjust_scope">Adjust sorting scope</string>
+    <string name="deck_phone_albums">Phone albums</string>
+    <string name="deck_album_empty">Nothing to clean in this album</string>
+    <string name="deck_selected_albums_empty">The selected albums have nothing to sort</string>
+    <string name="deck_scope_no_screenable">Nothing to sort in this scope</string>
+    <string name="deck_scope_label">Scope %1$s</string>
+    <string name="deck_scope_label_multi">Scope %1$s and %2$d more</string>
 </resources>

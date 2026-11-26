@@ -82,3 +82,41 @@ app/src/main/res/
 
 只要照第 1 节建 `values-<locale>/strings.xml`，把 `values/strings.xml` 的键全抄过去翻译即可。
 代码一行都不用改 —— 这是本轮把结构立起来的全部意义。
+
+## 7. r876 实测补充（重要，会改变后续排期）
+
+### 7.1 统计口径修过一次：注释污染
+
+初版统计把**注释里的引号中文**也数成了字面量（例：`// 叠一条"每侧至少 16dp"`）。
+修法：`tools/lq_i18n_baseline.py` 的 `strip_comments()` 先剥注释再统计，
+`I18nBaselineTest.stripComments()` 是同一算法的 Kotlin 版（两边口径必须一致，否则测试误报"某文件已下降"）。
+
+| | 文件数 | 中文字面量 |
+|---|---|---|
+| 修前（含注释污染） | 211 | 2696 |
+| **修后（只数字符串）** | **137** | **2093** |
+
+所以 74 个文件的"中文"其实全在注释里，不需要动。
+
+### 7.2 有一个地方**不能直接翻译**：`NasDeckScreen.receiptKind()`
+
+它靠**文案前缀**判断回执类型：
+
+```kotlin
+text.startsWith("已撤销")      -> "undone"
+text.startsWith("已添加到")    -> "classified"
+text.contains("移入隔离区")    -> "quarantined"
+```
+
+一旦文案进资源、英文版变成 `Undone` / `Added to`，这些判定全部失效 —— 撤销窗口时长（6s / 3s / 4s）
+会集体退化成默认值，而且**没有任何测试会红**。
+
+**正确顺序**：先把回执类型改成枚举（`ReceiptKind`）随消息一起传，`receiptKind()` 只做兜底；
+再把文案迁走。在此之前，`NasDeckScreen` 的行（已撤销 / 已添加到 / 已移入回收站 / 移入隔离区）
+**一律不迁**。
+
+### 7.3 已完成与剩余的牌堆量
+
+- 已完成：牌堆 Toast/提示 4 条（r875）、TalkBack 动作 6 条 + 位置播报（r876）、
+  空态与提示 13 条（r876）。
+- `DeckScreen` / `CardStack` 的**可见文案已基本清零**；`NasDeckScreen` 因 §7.2 暂缓。

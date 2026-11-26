@@ -1225,17 +1225,20 @@ private fun SwipeableCardStackContent(p: SwipeableParams) {
                         // 到这里完全没法操作。这里挂：位置朗读 + 五个自定义动作（保留/隔离/打开大图/归类/撤销）。
                         // 只报位置、不报文件名（用户拍板：文件名含拍摄场景暗示，隐私上更暴露）。
                         .semantics(mergeDescendants = true) {
-                            contentDescription = "第 ${p.currentIndex + 1} 张，共 ${p.items.size} 张"
+                            contentDescription = context.getString(
+                                com.tabula.v3.R.string.deck_card_position,
+                                p.currentIndex + 1, p.items.size
+                            )
                             val actions = mutableListOf<CustomAccessibilityAction>()
                             // 保留 = 与手指「下一张」同一条路径（同样写入已看过）
-                            actions += CustomAccessibilityAction("保留这一张") {
+                            actions += CustomAccessibilityAction(context.getString(com.tabula.v3.R.string.deck_action_keep)) {
                                 p.onIndexChange(p.currentIndex + 1); true
                             }
-                            actions += CustomAccessibilityAction("隔离这一张") {
+                            actions += CustomAccessibilityAction(context.getString(com.tabula.v3.R.string.deck_action_quarantine)) {
                                 p.onRemove(currentItem); true
                             }
                             if (p.onCardClick != null) {
-                                actions += CustomAccessibilityAction("打开大图") {
+                                actions += CustomAccessibilityAction(context.getString(com.tabula.v3.R.string.deck_action_open)) {
                                     p.onCardClick?.invoke(
                                         currentItem,
                                         SourceRect(
@@ -1252,12 +1255,12 @@ private fun SwipeableCardStackContent(p: SwipeableParams) {
                             // 归类：只在接了下滑弹层的模式（LIST_POPUP）下提供 —— 那个弹层本身可被 TalkBack 读。
                             // SWIPE_AUTO 模式底部有可点的标签 chip，不需要这条。
                             if (p.onDownSwipeTrigger != null) {
-                                actions += CustomAccessibilityAction("归类到图集") {
+                                actions += CustomAccessibilityAction(context.getString(com.tabula.v3.R.string.deck_action_classify)) {
                                     p.onDownSwipeTrigger?.invoke(); true
                                 }
                             }
                             if (p.onUndoPrevious != null) {
-                                actions += CustomAccessibilityAction("撤销上一张") {
+                                actions += CustomAccessibilityAction(context.getString(com.tabula.v3.R.string.deck_action_undo)) {
                                     p.onUndoPrevious?.invoke(); true
                                 }
                             }

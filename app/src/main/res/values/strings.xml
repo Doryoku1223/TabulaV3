@@ -54,4 +54,29 @@
     <string name="deck_nas_unsupported_filter">「实况/截图/录屏/全景」需要在手机本地判断，NAS 侧无法可靠识别 —— 请换一个类型或选「全部」。</string>
     <string name="deck_added_to_album">已添加到「%1$s」</string>
     <string name="deck_multi_albums_selected">已选 %1$d 个图集</string>
+
+
+    <!-- r876（B1）：牌堆 TalkBack 动作 -->
+    <string name="deck_card_position">第 %1$d 张，共 %2$d 张</string>
+    <string name="deck_action_keep">保留这一张</string>
+    <string name="deck_action_quarantine">隔离这一张</string>
+    <string name="deck_action_open">打开大图</string>
+    <string name="deck_action_classify">归类到图集</string>
+    <string name="deck_action_undo">撤销上一张</string>
+
+
+    <!-- r876（B1）：牌堆空态/提示文案 -->
+    <string name="deck_scope_done_switch_all_photos">当前范围已整理完，已切到全部照片</string>
+    <string name="deck_scope_already_done">这个范围已经整理完，已切到全部照片</string>
+    <string name="deck_recycled_message">已移入回收站</string>
+    <string name="deck_preparing">正在准备…</string>
+    <string name="deck_empty_scope_title">这个范围里没有媒体</string>
+    <string name="deck_empty_scope_hint">换一个时间/类型，或在整理范围里选「全部」。</string>
+    <string name="deck_adjust_scope">调整整理范围</string>
+    <string name="deck_phone_albums">手机图集</string>
+    <string name="deck_album_empty">该图集没有可清理的照片</string>
+    <string name="deck_selected_albums_empty">选中的图集里没有可整理的照片</string>
+    <string name="deck_scope_no_screenable">这个范围里没有可整理的照片</string>
+    <string name="deck_scope_label">范围 %1$s</string>
+    <string name="deck_scope_label_multi">范围 %1$s 等 %2$d 段</string>
 </resources>

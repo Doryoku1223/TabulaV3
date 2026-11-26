@@ -23,6 +23,50 @@ class I18nBaselineTest {
     /** 与本测试同源的正则：抓含 CJK 的字符串字面量。 */
     private val cjkLiteral = Regex("\"([^\"\\\\\\n]*[\\u4e00-\\u9fff][^\"\\\\\\n]*)\"")
 
+
+    /**
+     * 剥掉注释、保留字符串字面量 —— 与 `tools/lq_i18n_baseline.py` 的 `strip_comments` 同口径。
+     *
+     * 为什么必须剥：注释里也会出现引号中文（`// 叠一条"每侧至少 16dp"`），不剥就会被数成字面量，
+     * 基线虚高（r876 实测修前 2696 / 修后 2093）。两边口径不一致时，测试会误报"某文件已下降"。
+     */
+    private fun stripComments(src: String): String {
+        val out = StringBuilder(src.length)
+        var i = 0
+        var inStr = false
+        var inBlock = false
+        while (i < src.length) {
+            val c = src[i]
+            val nxt = if (i + 1 < src.length) src[i + 1] else '\u0000'
+            if (inBlock) {
+                if (c == '*' && nxt == '/') { inBlock = false; i += 2; continue }
+                out.append(if (c == '\n') '\n' else ' ')
+                i++
+                continue
+            }
+            if (inStr) {
+                out.append(c)
+                if (c == '\\') {
+                    if (i + 1 < src.length) out.append(nxt)
+                    i += 2
+                    continue
+                }
+                if (c == '"') inStr = false
+                i++
+                continue
+            }
+            if (c == '"') { inStr = true; out.append(c); i++; continue }
+            if (c == '/' && nxt == '/') {
+                while (i < src.length && src[i] != '\n') i++
+                continue
+            }
+            if (c == '/' && nxt == '*') { inBlock = true; i += 2; continue }
+            out.append(c)
+            i++
+        }
+        return out.toString()
+    }
+
     private fun root(vararg candidates: String): File =
         candidates.map { File(it) }.firstOrNull { it.isDirectory }
             ?: throw AssertionError("找不到目录 ${candidates.toList()}，测试需在 app 模块目录下运行")
@@ -52,7 +96,7 @@ class I18nBaselineTest {
         main.walkTopDown()
             .filter { it.isFile && it.extension == "kt" }
             .forEach { file ->
-                val count = cjkLiteral.findAll(file.readText()).count()
+                val count = cjkLiteral.findAll(stripComments(file.readText())).count()
                 scanned += 1
                 val rel = file.relativeTo(main).path.replace("\\", "/")
                 val allowed = baseline[rel]

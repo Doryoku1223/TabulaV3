@@ -974,7 +974,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                     if (newBatch.isNotEmpty()) {
                         android.widget.Toast.makeText(
                             context,
-                            "当前范围已整理完，已切到全部照片",
+                            context.getString(com.tabula.v3.R.string.deck_scope_done_switch_all_photos),
                             android.widget.Toast.LENGTH_SHORT
                         ).show()
                     }
@@ -1065,7 +1065,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                     latestRefreshAlbumCleanupInfos()
                     android.widget.Toast.makeText(
                         context,
-                        "这个范围已经整理完，已切到全部照片",
+                        context.getString(com.tabula.v3.R.string.deck_scope_already_done),
                         android.widget.Toast.LENGTH_SHORT
                     ).show()
                     return true
@@ -1243,7 +1243,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
             local.lastDeletedIndex = imageIndex
             local.isDeletePending = true
 
-            local.undoMessage = "已移入回收站"
+            local.undoMessage = context.getString(com.tabula.v3.R.string.deck_recycled_message)
             local.showUndoSnackbar = true
             local.undoSequence++
 
@@ -1310,14 +1310,14 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                 "loading" -> {
                     // 首屏准备期（<1s）：顶栏/切换器在外层已可见，卡片区只给一行轻提示，不放全屏遮。
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("正在准备…", color = Color.White.copy(alpha = 0.4f), fontSize = LqFont.Body)
+                        Text(context.getString(com.tabula.v3.R.string.deck_preparing), color = Color.White.copy(alpha = 0.4f), fontSize = LqFont.Body)
                     }
                 }
                 "empty" -> EmptyState(onAction = p.onNavigateToSettings)
                 "scope_empty" -> EmptyState(
-                    title = "这个范围里没有媒体",
-                    hint = "换一个时间/类型，或在整理范围里选「全部」。",
-                    actionLabel = "调整整理范围",
+                    title = context.getString(com.tabula.v3.R.string.deck_empty_scope_title),
+                    hint = context.getString(com.tabula.v3.R.string.deck_empty_scope_hint),
+                    actionLabel = context.getString(com.tabula.v3.R.string.deck_adjust_scope),
                     onAction = { local.showAlbumCleanupSheet = true }
                 )
                 "completed" -> {
@@ -1781,7 +1781,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                     nasUrlFor = nasViewModel::urlFor,
                     nasAuthHeader = nasViewModel::authHeader,
                     scrollToNasSignal = p.scrollToNasSignal,
-                    phoneSectionTitle = "手机图集",
+                    phoneSectionTitle = context.getString(com.tabula.v3.R.string.deck_phone_albums),
                     nasSyncNote = nasSyncNoteText
                 )
             }
@@ -2191,7 +2191,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
             
             if (albumImages.isEmpty()) {
                 local.analyzingAlbumId = null
-                Toast.makeText(context, "该图集没有可清理的照片", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(com.tabula.v3.R.string.deck_album_empty), Toast.LENGTH_SHORT).show()
                 return@launch
             }
             
@@ -2294,7 +2294,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
         }
         val images = picked.flatMap { resolveAlbumCleanupImages(it, cleanupPool) }.distinctBy { it.key }
         if (images.isEmpty()) {
-            Toast.makeText(context, "选中的图集里没有可整理的照片", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getString(com.tabula.v3.R.string.deck_selected_albums_empty), Toast.LENGTH_SHORT).show()
             return
         }
         val merged = Album(
@@ -2441,14 +2441,14 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                 when {
                     cleanupScope.periods.isEmpty() -> Unit
                     cleanupPool.isEmpty() ->
-                        Toast.makeText(context, "这个范围里没有可整理的照片", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(com.tabula.v3.R.string.deck_scope_no_screenable), Toast.LENGTH_SHORT).show()
                     else -> {
                         val labels = cleanupScope.periods.joinToString("、") { it.label() }
                         val merged = Album(
                             id = "range:periods:" + cleanupScope.periods
                                 .joinToString(";") { "${it.year}|${it.month}|${it.dayLo}|${it.dayHi}" },
-                            name = if (cleanupScope.periods.size == 1) "范围 $labels"
-                            else "范围 $labels 等 ${cleanupScope.periods.size} 段",
+                            name = if (cleanupScope.periods.size == 1) context.getString(com.tabula.v3.R.string.deck_scope_label, labels)
+                            else context.getString(com.tabula.v3.R.string.deck_scope_label_multi, labels, cleanupScope.periods.size),
                             imageCount = cleanupPool.size
                         )
                         // r703（真机实证：时间整理开始后顶栏还挂着上一个图集的名称与组数）：

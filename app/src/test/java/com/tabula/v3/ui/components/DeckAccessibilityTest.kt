@@ -20,12 +20,20 @@ class DeckAccessibilityTest {
     @Test
     fun `top card exposes position and custom actions`() {
         val s = source(card)
+        // r876：位置播报与 5 个自定义动作都迁进 strings.xml（TalkBack 也要英文）。
+        // 断言改为钉资源键 —— 文案本体在 values/strings.xml 里受 i18n 基线管。
         assertTrue(
             "顶卡必须朗读位置（第 N 张，共 M 张）",
-            s.contains("contentDescription = \"第 ${'$'}{p.currentIndex + 1} 张，共 ${'$'}{p.items.size} 张\"")
+            s.contains("R.string.deck_card_position")
         )
-        listOf("保留这一张", "隔离这一张", "打开大图", "归类到图集", "撤销上一张").forEach { label ->
-            assertTrue("缺少自定义动作：$label", s.contains("CustomAccessibilityAction(\"$label\")"))
+        listOf(
+            "保留这一张" to "deck_action_keep",
+            "隔离这一张" to "deck_action_quarantine",
+            "打开大图" to "deck_action_open",
+            "归类到图集" to "deck_action_classify",
+            "撤销上一张" to "deck_action_undo"
+        ).forEach { (label, key) ->
+            assertTrue("缺少自定义动作：$label", s.contains("R.string.$key"))
         }
         assertTrue("动作必须挂进 customActions", s.contains("customActions = actions"))
     }
