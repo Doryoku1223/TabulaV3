@@ -99,7 +99,6 @@ com/tabula/v3/ui/components/ViewerSwipeHints.kt 6
 com/tabula/v3/ui/components/quickaction/QuickActionButton.kt 2
 com/tabula/v3/ui/screens/AboutScreen.kt 45
 com/tabula/v3/ui/screens/AlbumTagManagementScreen.kt 29
-com/tabula/v3/ui/screens/AlbumViewScreen.kt 53
 com/tabula/v3/ui/screens/DeckGalleryGrid.kt 21
 com/tabula/v3/ui/screens/DeckScreenStates.kt 5
 com/tabula/v3/ui/screens/DeckTagModeArea.kt 8
@@ -113,7 +112,6 @@ com/tabula/v3/ui/screens/OnboardingScreen.kt 14
 com/tabula/v3/ui/screens/OtherAlbumsScreen.kt 5
 com/tabula/v3/ui/screens/PersonalizationScreen.kt 41
 com/tabula/v3/ui/screens/PhotoSearchRanking.kt 1
-com/tabula/v3/ui/screens/PhotoSearchScreen.kt 25
 com/tabula/v3/ui/screens/PlaceIndexBuilder.kt 2
 com/tabula/v3/ui/screens/PrivacyPolicyScreen.kt 19
 com/tabula/v3/ui/screens/RecycleClearSummary.kt 3

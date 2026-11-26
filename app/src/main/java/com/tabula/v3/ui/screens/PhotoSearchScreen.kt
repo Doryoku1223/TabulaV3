@@ -1,5 +1,6 @@
 package com.tabula.v3.ui.screens
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import com.tabula.v3.ui.components.asViewerItem
 import com.tabula.v3.ui.components.imageOrNull
@@ -59,6 +60,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -69,6 +71,7 @@ import coil.request.ImageRequest
 import com.liangqing.photos.ocr.OcrIndexRepository
 import com.liangqing.photos.vision.VisionIndexRepository
 import com.liangqing.photos.vision.VisionQueryMap
+import com.tabula.v3.R
 import com.tabula.v3.data.model.ImageFile
 import com.tabula.v3.ui.components.FilterDock
 import com.tabula.v3.ui.components.FilterSectionSpec
@@ -242,21 +245,21 @@ fun PhotoSearchScreen(
 
             when {
                 query.trim().isEmpty() -> HintBlock(
-                    title = if (indexedCount > 0) "搜索全部照片" else "文字索引还没建立",
+                    title = if (indexedCount > 0) stringResource(R.string.search_title) else stringResource(R.string.search_index_missing_title),
                     detail = if (indexedCount > 0) {
                         // r559（夜班拍板）：场景识别的召回边界写进空态——只认 400 类粗粒度
                         // （河流/猫/车这类），中文映射表只覆盖高频词；提前说明省得用户
                         // 搜细粒度词（「我家猫」「喷泉」）无结果时以为功能坏了。
-                        "文件名、照片上的文字和常见场景（河流、猫、车这类）都能搜，结果按相册分组。当前已索引 $indexedCount 张照片。"
+                        stringResource(R.string.search_hint_ready_detail, indexedCount)
                     } else {
-                        "现在只能搜文件名。到「设置 → 浏览体验 → 文字索引」建立一次，之后照片上的文字也能搜。"
+                        stringResource(R.string.search_hint_no_index_detail)
                     },
                     secondaryTextColor = secondaryTextColor
                 )
 
                 tooShort -> HintBlock(
-                    title = "再输入一个字或一个字母",
-                    detail = "单个字母或数字的命中太多，先把关键词写完整两个字符以上再搜。",
+                    title = stringResource(R.string.search_too_short_title),
+                    detail = stringResource(R.string.search_too_short_detail),
                     secondaryTextColor = secondaryTextColor
                 )
 
@@ -268,20 +271,20 @@ fun PhotoSearchScreen(
                 }
 
                 results.isEmpty() -> HintBlock(
-                    title = "没有找到「${query.trim()}」",
+                    title = stringResource(R.string.search_no_result_title, query.trim()),
                     detail = if (indexedCount > 0) {
                         // r559（夜班拍板）：无结果时同时交代两条召回边界——视频不索引、
                         // 场景识别只认常见类别；否则用户把「搜不到」全归咎于 App 坏了。
-                        "换个词试试。视频搜不到；场景识别只认河流、猫、车这类常见类别，太具体的词可能没有。"
+                        stringResource(R.string.search_no_result_detail_indexed)
                     } else {
-                        "文字索引还没建立，照片上的文字暂时搜不到；先建立索引再搜。"
+                        stringResource(R.string.search_no_result_detail_no_index)
                     },
                     secondaryTextColor = secondaryTextColor
                 )
 
                 filteredResults.isEmpty() -> HintBlock(
-                    title = "这份来源下没有结果",
-                    detail = "切到「全部」能看到 ${results.size} 张。",
+                    title = stringResource(R.string.search_filter_empty_title),
+                    detail = stringResource(R.string.search_filter_empty_detail, results.size),
                     secondaryTextColor = secondaryTextColor
                 )
 
@@ -290,13 +293,22 @@ fun PhotoSearchScreen(
                         // r556：把「文字命中」单列出来 —— 不然搜 IMG 看到一万七千张，
                         // 用户根本不知道索引到底认出了几张字。
                         text = when {
-                            textHitCount > 0 && labelHitCount > 0 ->
-                                "找到 ${filteredResults.size} 张 · 文字 $textHitCount · 场景 $labelHitCount · ${groups.size} 个相册"
-                            textHitCount > 0 ->
-                                "找到 ${filteredResults.size} 张 · 照片文字命中 $textHitCount 张 · ${groups.size} 个相册"
-                            labelHitCount > 0 ->
-                                "找到 ${filteredResults.size} 张 · 场景识别命中 $labelHitCount 张 · ${groups.size} 个相册"
-                            else -> "找到 ${filteredResults.size} 张 · 来自 ${groups.size} 个相册"
+                            textHitCount > 0 && labelHitCount > 0 -> stringResource(
+                                R.string.search_result_line_all,
+                                filteredResults.size, textHitCount, labelHitCount, groups.size
+                            )
+                            textHitCount > 0 -> stringResource(
+                                R.string.search_result_line_text,
+                                filteredResults.size, textHitCount, groups.size
+                            )
+                            labelHitCount > 0 -> stringResource(
+                                R.string.search_result_line_scene,
+                                filteredResults.size, labelHitCount, groups.size
+                            )
+                            else -> stringResource(
+                                R.string.search_result_line_plain,
+                                filteredResults.size, groups.size
+                            )
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = secondaryTextColor,
@@ -309,7 +321,7 @@ fun PhotoSearchScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                "只看：${sourceFilter.label}  ✕",
+                                stringResource(R.string.search_only_filter, stringResource(sourceFilter.labelRes)),
                                 color = accentColor,
                                 fontSize = LqFont.Caption,
                                 modifier = Modifier
@@ -367,16 +379,18 @@ fun PhotoSearchScreen(
         // r675（用户拍板「筛选胶囊放到搜索结果底部，参考照片浏览器的位置/样式/交互」）：
         // 与相册/四清单同一个 FilterDock；来源 = 全部 / 图片文字 / 场景。
         if (query.trim().isNotEmpty() && results.isNotEmpty()) {
+            val sourceLabels = SearchSource.entries.map { stringResource(it.labelRes) }
+            val selectedSourceLabel = stringResource(sourceFilter.labelRes)
             FilterDock(
                 activeCount = if (sourceFilter != SearchSource.ALL) 1 else 0,
                 sections = listOf(
                     FilterSectionSpec(
-                        label = "来源",
-                        optionLabels = SearchSource.entries.map { it.label },
-                        selectedLabel = sourceFilter.label
+                        label = stringResource(R.string.search_filter_section_source),
+                        optionLabels = sourceLabels,
+                        selectedLabel = selectedSourceLabel
                     ) { index -> sourceFilter = SearchSource.entries[index] }
                 ).toImmutableList(),
-                resultLine = "结果 ${filteredResults.size} 项 · 原共 ${results.size} 项",
+                resultLine = stringResource(R.string.search_dock_result_line, filteredResults.size, results.size),
                 onReset = { sourceFilter = SearchSource.ALL },
                 backdropLayer = dockLayer,
                 backdropCoordinates = dockCoords,
@@ -481,7 +495,7 @@ private fun SearchTopBar(
         IconButton(onClick = onNavigateBack) {
             Icon(
                 imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                contentDescription = "返回",
+                contentDescription = stringResource(R.string.search_back),
                 tint = textColor,
                 modifier = Modifier.size(24.dp)
             )
@@ -505,7 +519,7 @@ private fun SearchTopBar(
             Box(modifier = Modifier.weight(1f)) {
                 if (query.isEmpty()) {
                     Text(
-                        text = "搜索全部照片",
+                        text = stringResource(R.string.search_title),
                         style = MaterialTheme.typography.bodyMedium,
                         color = secondaryTextColor.copy(alpha = 0.6f),
                         maxLines = 1
@@ -533,7 +547,7 @@ private fun SearchTopBar(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Close,
-                        contentDescription = "清空",
+                        contentDescription = stringResource(R.string.search_clear),
                         tint = secondaryTextColor.copy(alpha = 0.7f),
                         modifier = Modifier.size(15.dp)
                     )
@@ -569,7 +583,7 @@ private fun AlbumGroupHeader(
         )
         Spacer(modifier = Modifier.width(8.dp))
         Text(
-            text = "$count 张",
+            text = stringResource(R.string.search_album_count, count),
             style = MaterialTheme.typography.bodySmall,
             color = secondaryTextColor.copy(alpha = 0.7f)
         )
@@ -628,10 +642,10 @@ private fun JustifiedText(detail: String, color: Color) {
 }
 
 /** r675：搜索结果的来源分类（文件名命中只出现在「全部」）。 */
-private enum class SearchSource(val label: String) {
-    ALL("全部"),
-    TEXT("图片文字"),
-    SCENE("场景")
+private enum class SearchSource(@StringRes val labelRes: Int) {
+    ALL(R.string.search_source_all),
+    TEXT(R.string.search_source_text),
+    SCENE(R.string.search_source_scene)
 }
 
 /** r675：全/半角、大小写归一 —— OCR 存的是原文，用户输入常与识别结果只差全半角。 */

@@ -190,11 +190,19 @@ fun QuarantineScreen(
         subtitle = context.getString(com.tabula.v3.R.string.quarantine_intro),
         entries = remember(items) {
             items.map { item ->
+                // r881（真机实测 C）：folderTail 取的是「目录末两段」，通常已经含年月
+                //（`Camera/2026-11`），再拼 item.month 就成了「Camera/2026-11 · 2026-11 · 10.05 MB」。
+                // 320dp 截断后正好只剩重复的那一段，信息量为零。这里改成"目录里没有年月才补"。
+                val folder = folderOf(item)
                 CollectionEntry(
                     id = item.path.value,
                     title = item.displayName,
-                    subtitle = folderOf(item) + " · " + item.month + " · " + LqSizeFormat.of(item.sizeBytes ?: 0L) +
-                        " · " + formatStamp(item.lastModifiedMillis),
+                    subtitle = listOfNotNull(
+                        folder,
+                        item.month.takeIf { it.isNotBlank() && !folder.contains(it) },
+                        LqSizeFormat.of(item.sizeBytes ?: 0L),
+                        formatStamp(item.lastModifiedMillis)
+                    ).joinToString(" · "),
                     isVideo = isVideoName(item.displayName),
                     sizeBytes = item.sizeBytes,
                     timeMillis = item.lastModifiedMillis,

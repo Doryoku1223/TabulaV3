@@ -131,6 +131,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -276,9 +277,17 @@ fun AlbumViewScreen(
     // r577：收藏虚拟相册——不进 albums 列表（否则「归类到图集」选择器里会多一个假目标），
     // 只在这里合成。imageCount 不填（走 0）：空态判定 images.isEmpty() && imageCount==0
     // 恰好只在真空时成立；非空时 images 非空、走宫格。
-    val favoritesVirtualAlbum = Album(id = FAVORITES_ALBUM_ID, name = "收藏", emoji = "❤️")
+    val favoritesVirtualAlbum = Album(
+        id = FAVORITES_ALBUM_ID,
+        name = stringResource(R.string.gallery_virtual_favorites),
+        emoji = "❤️"
+    )
     // r578：往年今天虚拟相册——与收藏同一模式，内容由 memoriesOf 在装载 effect 算出。
-    val memoriesVirtualAlbum = Album(id = MEMORIES_ALBUM_ID, name = "去年今天", emoji = "📅")
+    val memoriesVirtualAlbum = Album(
+        id = MEMORIES_ALBUM_ID,
+        name = stringResource(R.string.gallery_virtual_memories),
+        emoji = "📅"
+    )
     val currentAlbum = when (initialAlbumId) {
         FAVORITES_ALBUM_ID -> favoritesVirtualAlbum
         MEMORIES_ALBUM_ID -> memoriesVirtualAlbum
@@ -585,7 +594,7 @@ fun AlbumViewScreen(
         AlbumPickerDialog(
             albums = albums,
             allImages = allImages,
-            title = "归类到图集",
+            title = stringResource(R.string.gallery_classify_picker_title),
             onAlbumSelected = { targetAlbumId ->
                 pendingClassifyImage?.let { onCopyToAlbum?.invoke(listOf(it.key), targetAlbumId) }
                 pendingClassifyImage = null
@@ -1263,29 +1272,35 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
             val dockYears = remember(p.images) {
                 CollectionFilters.availableYears(p.images.map { it.dateModified })
             }
+            val monthValue = local.timelineMonth?.monthValue
+            val onlyMonthLabel = if (monthValue != null) {
+                stringResource(R.string.gallery_filter_only_month, monthValue)
+            } else null
             val dockSections = listOfNotNull(
                 FilterSectionSpec(
-                    label = "类型",
+                    label = stringResource(R.string.gallery_filter_label_kind),
                     optionLabels = MediaFilter.entries.map { MediaClassification.labelOf(it) },
                     selectedLabel = MediaClassification.labelOf(local.filter.kind)
                 ) { i -> local.filter = local.filter.copy(kind = MediaFilter.entries[i]) },
                 FilterSectionSpec(
-                    label = "大小",
+                    label = stringResource(R.string.gallery_filter_label_size),
                     optionLabels = SizeBucket.entries.map { it.label },
                     selectedLabel = local.filter.size.label
                 ) { i -> local.filter = local.filter.copy(size = SizeBucket.entries[i]) },
                 FilterSectionSpec(
-                    label = "时长",
+                    label = stringResource(R.string.gallery_filter_label_duration),
                     optionLabels = DurationBucket.entries.map { it.label },
                     selectedLabel = local.filter.duration.label
                 ) { i -> local.filter = local.filter.copy(duration = DurationBucket.entries[i]) },
                 FilterSectionSpec(
-                    label = "时间",
+                    label = stringResource(R.string.gallery_filter_label_time),
                     // 时间轴「只看这月」也挂在这一维度下：选中项显示月份，点「不限」连月份一起清。
-                    optionLabels = local.timelineMonth
-                        ?.let { listOf("只看 ${it.monthValue} 月") + TimeBucket.entries.map { b -> b.label } }
-                        ?: TimeBucket.entries.map { it.label },
-                    selectedLabel = local.timelineMonth?.let { "只看 ${it.monthValue} 月" } ?: local.filter.time.label
+                    optionLabels = if (onlyMonthLabel != null) {
+                        listOf(onlyMonthLabel) + TimeBucket.entries.map { b -> b.label }
+                    } else {
+                        TimeBucket.entries.map { it.label }
+                    },
+                    selectedLabel = onlyMonthLabel ?: local.filter.time.label
                 ) { i ->
                     val activeMonth = local.timelineMonth
                     if (activeMonth != null) {
@@ -1299,7 +1314,7 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
                 },
                 yearFilterSection(dockYears, local.filter.year) { y -> local.filter = local.filter.copy(year = y) },
                 FilterSectionSpec(
-                    label = "排序",
+                    label = stringResource(R.string.gallery_filter_label_sort),
                     optionLabels = CollectionSort.entries.map { it.label },
                     selectedLabel = local.sort.label
                 ) { i -> local.sort = CollectionSort.entries[i] },
@@ -1311,7 +1326,7 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
                     null
                 } else {
                     FilterSectionSpec(
-                        label = "分组",
+                        label = stringResource(R.string.gallery_filter_label_group),
                         optionLabels = galleryGroupingPeriods.map { it.label },
                         selectedLabel = local.groupPeriod.label
                     ) { i -> local.groupPeriod = galleryGroupingPeriods[i] }
@@ -1352,8 +1367,8 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
                 ) {
                     com.tabula.v3.ui.components.EmptyStateView(
                         icon = Icons.Outlined.FilterAlt,
-                        title = "这个筛选下没有内容",
-                        actionText = "清除筛选",
+                        title = stringResource(R.string.gallery_empty_filtered_title),
+                        actionText = stringResource(R.string.gallery_empty_filtered_action),
                         onAction = { local.filter = CollectionFilter() }
                     )
                 }
@@ -1465,7 +1480,7 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
                         // r614（用户报障①）：这里原来是 "${p.images}.size}" —— 少写一层 $ 花括号，
                         // ${p.images} 把整个相册 List toString（2.7 万张时 MB 级字符串），
                         // 点开面板每帧重组都重算一次 → ANR 卡死。改成 ${p.images.size}。
-                        resultLine = "结果 ${sortedImages.size} 张 · 原共 ${p.images.size} 张",
+                        resultLine = stringResource(R.string.gallery_dock_result_line, sortedImages.size, p.images.size),
                         onReset = {
                             local.filter = CollectionFilter()
                             local.timelineMonth = null
@@ -1646,10 +1661,10 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
             if (local.groupPeriod == GalleryGrouping.Period.PLACE && placeEnabled) {
                 val note = when {
                     !com.tabula.v3.data.repository.CardPlaceResolver.hasLocationPermission(context) ->
-                        "缺少「照片位置」权限，全部归未知地点（设置页可授权）"
+                        stringResource(R.string.gallery_place_permission_missing)
                     local.placeIndexProgress != null -> {
                         val (done, total) = local.placeIndexProgress!!
-                        "正在解析地点 $done/$total"
+                        stringResource(R.string.gallery_place_parsing, done, total)
                     }
                     else -> null
                 }
@@ -1675,7 +1690,7 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
                     backdropCoordinates = local.gridCoords,
                     activeCount = dockActiveCount,
                     sections = dockSections,
-                    resultLine = "结果 ${sortedImages.size} 张 · 原共 ${p.images.size} 张",
+                    resultLine = stringResource(R.string.gallery_dock_result_line, sortedImages.size, p.images.size),
                     onReset = {
                         local.filter = CollectionFilter()
                         local.timelineMonth = null
@@ -1711,7 +1726,7 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
                 if (p.onCopyToAlbum != null) {
                     BatchActionItem(
                         icon = Icons.Outlined.ContentCopy,
-                        label = "复制到图集",
+                        label = stringResource(R.string.gallery_action_copy_to_album),
                         tint = Color(0xFF30D158),
                         onClick = {
                             local.isCopyMode = true
@@ -1722,7 +1737,7 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
                 if (p.onMoveToAlbum != null) {
                     BatchActionItem(
                         icon = Icons.AutoMirrored.Outlined.DriveFileMove,
-                        label = "移动到图集",
+                        label = stringResource(R.string.gallery_action_move_to_album),
                         tint = LqColor.AccentBlue,
                         onClick = {
                             local.isCopyMode = false
@@ -1733,7 +1748,7 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
                 // r231：多选批量分享。删除放最后，与本页既有动作顺序一致。
                 BatchActionItem(
                     icon = Icons.Outlined.Share,
-                    label = "分享",
+                    label = stringResource(R.string.gallery_action_share),
                     tint = LqColor.AccentBlue,
                     onClick = { share(sortedImages.filter { it.key in local.selectedImageIds }
                         .map { ShareIntents.targetOf(it) }) }
@@ -1741,7 +1756,7 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
                 if (p.onDeleteImages != null) {
                     BatchActionItem(
                         icon = Icons.Outlined.Delete,
-                        label = "删除",
+                        label = stringResource(R.string.gallery_action_delete),
                         tint = Color(0xFFFF3B30),
                         onClick = { local.showDeleteImagesConfirm = true }
                     )
@@ -1754,12 +1769,12 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
         // （左对齐 + 右上角文字按钮），与回收站「清空 / 彻底删除」的居中胶囊按钮是两套观感。
         if (local.showDeleteImagesConfirm) {
             LqConfirmDialog(
-                title = "删除图片",
+                title = stringResource(R.string.gallery_delete_dialog_title),
                 // r184：r174 起这里的删除走 softDeleteToRecycleBin（可从回收站还原），
                 // 旧文案「永久删除，无法恢复」是失实的——按实际行为改。
-                text = "确定要把选中的 ${local.selectedImageIds.size} 张图片移入回收站吗？\n\n移入后可在回收站还原。",
-                confirmText = "删除",
-                cancelText = "取消",
+                text = stringResource(R.string.gallery_delete_dialog_message, local.selectedImageIds.size),
+                confirmText = stringResource(R.string.gallery_action_delete),
+                cancelText = stringResource(R.string.gallery_action_cancel),
                 isDestructive = true,
                 onConfirm = {
                     p.onDeleteImages?.invoke(local.selectedImageIds.toList())
@@ -1777,7 +1792,11 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
                 albums = p.albums.filter { it.id != p.album.id }.toImmutableList(),  // 排除当前图集
                 // r813：AlbumContentParams 里存的是 List（参数对象本身没改），这里转一次。
                 allImages = p.allImages.toImmutableList(),
-                title = if (local.isCopyMode) "复制到图集" else "移动到图集",
+                title = if (local.isCopyMode) {
+                    stringResource(R.string.gallery_action_copy_to_album)
+                } else {
+                    stringResource(R.string.gallery_action_move_to_album)
+                },
                 onAlbumSelected = { targetAlbumId ->
                     // 根据模式执行复制或移动操作
                     if (local.isCopyMode) {
@@ -1798,10 +1817,13 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
         // r400：与删除确认同源，一起走 `LqConfirmDialog`（普通动作 ⇒ 金色确认按钮）。
         if (local.showHideConfirm) {
             LqConfirmDialog(
-                title = "隐藏相册",
-                text = "隐藏「${p.album}.name}」？\n\n隐藏后相册不会在列表中显示，但不会删除任何文件。你可以通过图库导航栏的眼睛图标重新显示隐藏的相册。",
-                confirmText = "隐藏",
-                cancelText = "取消",
+                title = stringResource(R.string.gallery_hide_dialog_title),
+                // r881：原模板是「${p.album}.name}」—— 插的是 Album 对象、`.name}` 是字面量，
+                // 线上显示的是「隐藏「com.tabula.v3.data.model.Album@1a2b.name}」？」这种对象地址。
+                // 迁资源时顺手修掉：传 p.album.name（用户看到的是真正的图集名）。
+                text = stringResource(R.string.gallery_hide_dialog_message, p.album.name),
+                confirmText = stringResource(R.string.gallery_action_hide),
+                cancelText = stringResource(R.string.gallery_action_cancel),
                 onConfirm = {
                     p.onHideClick?.invoke()
                     local.showHideConfirm = false
@@ -1868,7 +1890,10 @@ private fun PhotoGridItem(
             // r833（无障碍）：宫格原来只有图片、没有可读文案，TalkBack 只能念「按钮」。
             // 这里补位置朗读（与牌堆同口径：只报位置，不报文件名）；点击/长按语义由 combinedClickable 提供。
             .semantics(mergeDescendants = true) {
-                if (ordinal > 0) contentDescription = "第 $ordinal 张，共 $total 张"
+                // semantics {} 不是 @Composable 作用域，取文案走 context.getString。
+                if (ordinal > 0) {
+                    contentDescription = context.getString(R.string.gallery_tile_position, ordinal, total)
+                }
             }
             .combinedClickable(interactionSource = remember { MutableInteractionSource() }, indication = null, 
                 onClick = {
@@ -1973,7 +1998,7 @@ private fun PhotoGridItem(
                 if (isSelected) {
                     Icon(
                         imageVector = Icons.Rounded.CheckCircle,
-                        contentDescription = "已选中",
+                        contentDescription = stringResource(R.string.gallery_tile_selected),
                         tint = Color.White,
                         modifier = Modifier.size(24.dp)
                     )
@@ -2055,7 +2080,7 @@ private fun PhotoGridItem(
                 DropdownMenuItem(
                     text = { 
                         Text(
-                            "设为相册封面",
+                            stringResource(R.string.gallery_action_set_cover),
                             color = Color.White,
                             fontWeight = FontWeight.Medium
                         ) 
@@ -2086,9 +2111,11 @@ internal fun AlbumPickerDialog(
     isDarkTheme: Boolean,
     // r814：按 `ComposeParameterOrder` 真修 —— 带默认值的 title 原来排在无默认值参数之前
     // （既有违规，被 baseline 压着；r813 改类型后行号失位暴露）。调用点全命名参数，挪末尾零影响。
-    title: String = "移动到图集"
+    // i18n：默认参数值不能调 stringResource ⇒ 默认改 null，进函数后解析为「移动到图集」。
+    title: String? = null
 ) {
     val context = LocalContext.current
+    val dialogTitle = title ?: stringResource(R.string.gallery_action_move_to_album)
     val imageLoader = remember { CoilSetup.getImageLoader(context) }
     val backgroundColor = com.tabula.v3.ui.components.lqSheetColor(isDarkTheme)
     val textColor = LqColor.primaryText(isDarkTheme)
@@ -2170,7 +2197,7 @@ internal fun AlbumPickerDialog(
                 
                 // 标题
                 Text(
-                    text = title,
+                    text = dialogTitle,
                     color = textColor,
                     fontSize = LqFont.Title,
                     fontWeight = FontWeight.Bold,
@@ -2186,7 +2213,7 @@ internal fun AlbumPickerDialog(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "没有其他图集可选择",
+                            text = stringResource(R.string.gallery_picker_empty),
                             color = secondaryTextColor,
                             fontSize = LqFont.Body
                         )
@@ -2258,7 +2285,7 @@ internal fun AlbumPickerDialog(
                                     Text(
                                         // 「张」而不是「张照片」：这里只有总数、没有照片/视频的拆分，
                                         // 而总数现在含视频 —— 与图库瓦片同一写法。
-                                        text = "${album.imageCount} 张",
+                                        text = stringResource(R.string.gallery_album_count, album.imageCount),
                                         color = secondaryTextColor,
                                         fontSize = LqFont.Caption
                                     )
@@ -2286,7 +2313,7 @@ internal fun AlbumPickerDialog(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "取消",
+                        text = stringResource(R.string.gallery_action_cancel),
                         color = LqColor.AccentBlue,
                         fontSize = LqFont.Callout,
                         fontWeight = FontWeight.Medium
@@ -2386,7 +2413,7 @@ private fun AlbumViewDropdownMenu(
         DropdownMenuItem(
             text = {
                 Text(
-                    "编辑相册",
+                    stringResource(R.string.gallery_action_edit),
                     color = textColor,
                     fontWeight = FontWeight.Medium
                 )
@@ -2411,7 +2438,8 @@ private fun AlbumViewDropdownMenu(
             DropdownMenuItem(
                 text = {
                     Text(
-                        if (isExcludedFromRecommend) "取消屏蔽" else "屏蔽图集",
+                        if (isExcludedFromRecommend) stringResource(R.string.gallery_action_unexclude)
+                        else stringResource(R.string.gallery_action_exclude),
                         color = textColor,
                         fontWeight = FontWeight.Medium
                     )
@@ -2438,7 +2466,7 @@ private fun AlbumViewDropdownMenu(
             DropdownMenuItem(
                 text = {
                     Text(
-                        "隐藏相册",
+                        stringResource(R.string.gallery_action_hide),
                         color = textColor,
                         fontWeight = FontWeight.Medium
                     )
@@ -2473,7 +2501,7 @@ private fun AlbumViewDropdownMenu(
             DropdownMenuItem(
                 text = {
                     Text(
-                        "取消隐藏",
+                        stringResource(R.string.gallery_action_unhide),
                         color = textColor,
                         fontWeight = FontWeight.Medium
                     )
@@ -2539,7 +2567,7 @@ private fun TataEmptyAlbumState(
 
             // 主标题
             Text(
-                text = "糟糕",
+                text = stringResource(R.string.gallery_empty_tata_title),
                 color = textColor,
                 fontSize = LqFont.Headline,
                 fontWeight = FontWeight.Bold
@@ -2559,7 +2587,7 @@ private fun TataEmptyAlbumState(
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    text = " 占领了你的相册",
+                    text = stringResource(R.string.gallery_empty_tata_suffix),
                     color = textColor.copy(alpha = 0.8f),
                     fontSize = LqFont.Callout,
                     fontWeight = FontWeight.Medium
@@ -2570,7 +2598,7 @@ private fun TataEmptyAlbumState(
 
             // 提示文字
             Text(
-                text = "在滑一滑中添加照片到这里",
+                text = stringResource(R.string.gallery_empty_tata_hint),
                 color = secondaryTextColor,
                 fontSize = LqFont.Body,
                 textAlign = TextAlign.Center
@@ -2643,7 +2671,11 @@ AnimatedContent(
             textColor = textColor,
             titleFontSize = LqFont.Title,
             closeIconOffset = 0.dp,
-            selectAllLabel = if (selectedImageIds.size == imagesCount) "取消全选" else "全选",
+            selectAllLabel = if (selectedImageIds.size == imagesCount) {
+                stringResource(R.string.gallery_action_deselect_all)
+            } else {
+                stringResource(R.string.gallery_action_select_all)
+            },
             onToggleSelectAll = { toggleSelectAll() }
         )
     } else {
@@ -2660,7 +2692,7 @@ AnimatedContent(
             IconButton(onClick = onNavigateBack) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "返回",
+                    contentDescription = stringResource(R.string.gallery_action_back),
                     tint = textColor
                 )
             }
@@ -2698,18 +2730,28 @@ AnimatedContent(
                     val mk = timelineMonths[currentMonthIndex]
                     val place = monthPlaceCache[mk]?.takeIf { it.isNotBlank() }
                     // r292：优先用「年·月·日」（滚动时逐日变化）；取不到时间戳退回月份。
-                    val stamp = firstVisibleMillis?.let { millis ->
-                        val d = java.time.Instant.ofEpochMilli(millis)
+                    val stampDate = firstVisibleMillis?.let { millis ->
+                        java.time.Instant.ofEpochMilli(millis)
                             .atZone(java.time.ZoneId.systemDefault()).toLocalDate()
-                        "${d.year}年${d.monthValue}月${d.dayOfMonth}日"
-                    } ?: MonthTimelinePolicy.label(mk, java.time.YearMonth.now().year)
+                    }
+                    val stamp = if (stampDate != null) {
+                        stringResource(
+                            R.string.gallery_date_ymd,
+                            stampDate.year,
+                            stampDate.monthValue,
+                            stampDate.dayOfMonth
+                        )
+                    } else {
+                        MonthTimelinePolicy.label(mk, java.time.YearMonth.now().year)
+                    }
                     stamp + (place?.let { " · $it" } ?: "")
                 } else null
                 Text(
                     text = when {
                         scrollInfoActive -> scrollInfoText ?: ""
                         filterActive ->
-                            AlbumCountLabel.filtered(sortedImagesCount, imagesCount, videoCount) + " · 点此清除"
+                            AlbumCountLabel.filtered(sortedImagesCount, imagesCount, videoCount) +
+                                stringResource(R.string.gallery_count_tap_to_clear)
                         else -> AlbumCountLabel.summary(photoCount, videoCount)
                     },
                     color = if (scrollInfoActive || filterActive) LqColor.AccentBlue else secondaryTextColor,
@@ -2755,7 +2797,11 @@ AnimatedContent(
                 }) {
                     Icon(
                         if (searchActive) Icons.Rounded.Close else Icons.Rounded.Search,
-                        contentDescription = if (searchActive) "关闭搜索" else "搜索",
+                        contentDescription = if (searchActive) {
+                            stringResource(R.string.gallery_action_close_search)
+                        } else {
+                            stringResource(R.string.gallery_action_search)
+                        },
                         tint = textColor,
                         modifier = Modifier.size(22.dp)
                     )
@@ -2766,7 +2812,7 @@ AnimatedContent(
                     IconButton(onClick = { onShowMenuChange(true) }) {
                         Icon(
                             imageVector = Icons.Rounded.MoreVert,
-                            contentDescription = "更多",
+                            contentDescription = stringResource(R.string.gallery_action_more),
                             tint = textColor
                         )
                     }
@@ -2876,7 +2922,13 @@ private fun AlbumSearchRow(
         androidx.compose.material3.OutlinedTextField(
             value = searchText,
             onValueChange = { onSearchTextChange(it) },
-            placeholder = { Text("搜文件名或截图文字…", color = secondaryTextColor, fontSize = LqFont.Caption) },
+            placeholder = {
+                Text(
+                    stringResource(R.string.gallery_search_hint),
+                    color = secondaryTextColor,
+                    fontSize = LqFont.Caption
+                )
+            },
             singleLine = true,
             textStyle = androidx.compose.ui.text.TextStyle(color = textColor, fontSize = LqFont.Body),
             modifier = Modifier.weight(1f)

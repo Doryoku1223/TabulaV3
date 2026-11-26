@@ -7,7 +7,7 @@
 
 ### 0. 一句话现状
 
-- **HEAD**（r880，以 `git log -1` 为准），版本 **694 / 0.62.6-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **HEAD**（r882，以 `git log -1` 为准），版本 **696 / 0.62.8-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
 - **出货包** = `两清-r876-牌堆文案与无障碍进资源-0.62.2.apk`（133,806,144 B / md5 `6ccd2ffa8cfa988602f0ba19449ea66e`）；
   dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=202`（余量 53，**不急**）。**只发 690**，更早全部作废。
 - **GATE** = `testDebugUnitTest` **1547 通过 / 0 失败 / 8 skipped**（⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量）
@@ -15,9 +15,12 @@
 - **P1-02 大文件拆分已基本完成**：`SettingsScreen.kt` 3427 → **554**（六组行构造 → `SettingsRowEnv.kt`，
   三个选项底栏 → `ThemeModeSheet.kt`）；`CardStack.kt` 3560 → **1710**（`DeckCardView.kt` / `DrawModeParams.kt` 已分出）。
   剩 `SwipeableCardStackContent` 一块（约 1430 行）—— **必须真机滑一轮验手感（甩卡/回弹/下滑归类/上滑删除），不要盲切**。
-- **未验清单（当未完成看）**：① P0-03 NAS 牌堆横版比例（要真实 NAS 会话，用户在场）；
-  ② r860 的回收站行 / 隔离提示条省略号（320dp 宫格里看不到文件名，只有源码护栏）；
-  ③ `SwipeableCardStackContent` 拆分后的手感；③b r870 查看器「文字」按钮与 OCR 浮层（模拟器掉线，**未目视**）；④ P1-04 相似照片算法（高风险，需样本集与准确率指标）。
+- **未验清单已换血（2026-11-26 真机双机实测后）**：原 ①–④ 全部销账（P0-03 横版比例 ✓、r860 回收站行/提示条省略号 ✓、
+  `SwipeableCardStackContent` 手感 ✓、r870 查看器 OCR 浮层 ✓）。**新的未修缺陷队列 = `docs/BUG-QUEUE-真机-2026-11-26.md`**
+  （P0 完成页「回到图库」点了没反应；P1 320dp×字体 2.0 五处；P2 隔离区副标题年月重复 / 归档确认框迟弹 / 死 pref）。
+  实测过程与已验清单见 `docs/TEST-真机-2026-11-26-r877.md`（§7 双机补测、§8 r880 复核）。
+- **仍未验**：① 隔离区「提交」永久删除（不可恢复，按约定不做）；② 大小不同页**有数据**的情况（当前 0 项熔断）；
+  ③ P1-04 相似照片算法**准确率**（只验了「相似推荐」能出卡）；④ r871 大文件页入口（`topLargeFilesBytes>0` 才渲染）。
 - ⚠️ **备用机会锁屏且有锁屏凭据**（`wm dismiss-keyguard` 无效、`locksettings set-disabled` 要口令）⇒ 真机目视随时可能整轮不可用。
   判据：`dumpsys trust` 的 `deviceLocked` + `dumpsys window` 的 `mDreamingLockscreen`；**`screencap` 0 字节不是充分证据**（熄屏也是 0）。
 - ⚠️ 下面 **§1–§3 是 r765 时代的历史快照**（那 5 点验单、r765 改动表），绝大多数已销账。**不要当现状读**；
@@ -1525,6 +1528,37 @@ dex **19 个 / 最高 207 PASS**（余量 48）。
 
 **晚上真机请重点复验**：① 首页「N 张待整理」与牌堆「共 M 张」是否一致（应完全相等）；
 ② 320dp 隔离区列表文件名右侧是否还有灰线；③ 完成页是否多出「回到图库」。
+
+### r882（2026-11-26 20:1x）—— 三路并行：C + 搜索页 + 相册页（出货 696）
+
+**并行分工（首次按"一页一资源文件"拆，零冲突）**
+| 路由 | 范围 | 产出 |
+|---|---|---|
+| 主会话 | C：隔离区副标题年月重复 | `QuarantineScreen.kt` 1 处 |
+| 并行 A | `PhotoSearchScreen.kt` | 25 → 0，`strings_search.xml` 24 键 |
+| 并行 B | `AlbumViewScreen.kt` | 53 → 0，`strings_gallery.xml` 46 键 |
+
+**C（真机实测）**：`folderOf()` 取的目录末两段已含年月（`Camera/2026-11`），后面又拼 `item.month`
+⇒「Camera/2026-11 · 2026-11 · 10.05 MB」，320dp 截断后正好只剩重复那段。改成
+`listOfNotNull(folder, month.takeIf { !folder.contains(it) }, size, stamp).joinToString(" · ")`。
+
+**顺手修掉一个线上文案 bug**（并行 B 报告时挖出来的，不是本轮引入的）：
+隐藏相册确认框原模板是 `"隐藏「${p.album}.name}」？"` —— 插的是 **Album 对象**、`.name}` 是字面量，
+线上一直显示「隐藏「com.tabula.v3.data.model.Album@1a2b.name}」？」。改为传 `p.album.name`。
+
+**两路的结构改动（要知道）**
+- `PhotoSearchScreen`：`SearchSource` 枚举从 `label: String` 改成 `@StringRes val labelRes: Int`（计划 §8 的方案 A）。
+- `AlbumViewScreen`：`AlbumPickerDialog` 的 `title` 改成 `String? = null`（`stringResource` 不能做默认参数），
+  进函数后用 `title ?: stringResource(...)` 解析 —— **跨文件 API 变化**，调用点已确认全绿。
+
+**门禁（696）**：本会话相关包（screens / liangqing.photos.ui / deck）全绿 + detekt 0 + lint 0 Error +
+dex **19 个 / 最高 207 PASS**（`AlbumViewScreenKt` 168→170，i18n 改动带了一点）。
+**⚠️ 并行避让**：本轮撞上另一个会话在做「玻璃降通透」（`GlassIntensityMapping` / `GlassDockConsistencyTest` 等
+6 个文件已改、代码未改完），它的中间态会让 `GlassDockConsistencyTest` 红。故本节改号 **r881 → r882**、
+版本 695 → **696**，且**只提交本会话的文件**，不碰玻璃那批。全量单测在它收工前不可信，本轮改为
+跑本会话相关包（screens / liangqing.photos.ui / deck）+ detekt + lint + assemble。
+i18n 基线 **131 文件 / 1921 处**（本轮 −78）。
+**出货** = `两清-r882-搜索与相册页进资源-0.62.8.apk`（133,883,172 B / md5 `885aff3e0d56b03a86a13cc50db5026c`）。**只发 696。**
 
 ## 🗂 历史与明细
 

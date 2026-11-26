@@ -44,7 +44,8 @@ class DeckAccessibilityTest {
         val v = source("com/tabula/v3/ui/screens/AlbumViewScreen.kt")
         // 注意：源码是 CRLF，别用含 \n 的多行串做 contains（r833 这里踩过）。
         assertTrue("瓦片要挂 semantics", v.contains(".semantics(mergeDescendants = true)"))
-        assertTrue("要报位置", v.contains("contentDescription = \"第 \$ordinal 张，共 \$total 张\""))
+        // r881：瓦片位置播报迁进 strings.xml（gallery_tile_position）⇒ 改钉资源键。
+        assertTrue("要报位置", v.contains("R.string.gallery_tile_position"))
         assertTrue("序号必须只数瓦片", v.contains("if (cell is GalleryCell.Tile)"))
         assertTrue("序号映射要 remember", v.contains("val tileOrdinalByKey = remember(gridCells)"))
     }

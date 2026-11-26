@@ -120,3 +120,52 @@ text.contains("移入隔离区")    -> "quarantined"
 - 已完成：牌堆 Toast/提示 4 条（r875）、TalkBack 动作 6 条 + 位置播报（r876）、
   空态与提示 13 条（r876）。
 - `DeckScreen` / `CardStack` 的**可见文案已基本清零**；`NasDeckScreen` 因 §7.2 暂缓。
+
+## 8. 枚举里的文案怎么迁（r881 遇到的硬约束）
+
+`CollectionScreen.kt` 里有这种写法：
+
+```kotlin
+enum class SizeBucket(val label: String) {
+    ALL("不限"), SMALL("小于 1 MB"), MEDIUM("1 – 10 MB"), LARGE("大于 10 MB")
+}
+```
+
+**不能**在枚举构造参数里调 `stringResource`（它要求 `@Composable`，且枚举是编译期常量）。
+两条路，按场景选：
+
+**A（推荐，改动小）**：让枚举持有资源 id，UI 处再解析。
+
+```kotlin
+enum class SizeBucket(@StringRes val labelRes: Int) {
+    ALL(R.string.filter_size_all),
+    SMALL(R.string.filter_size_lt1mb),
+    MEDIUM(R.string.filter_size_1_10mb),
+    LARGE(R.string.filter_size_gt10mb)
+}
+// 调用点
+Text(stringResource(bucket.labelRes))
+```
+
+`R.string.xxx` 是 Int 常量，可以放进枚举 ✅。代价是所有调用点要把 `bucket.label` 改成
+`stringResource(bucket.labelRes)`（或包一层 `@Composable fun SizeBucket.label()`）。
+
+**B（改动大，收益低）**：把文案外移成 `when (this) { ALL -> R.string... }` 的扩展函数。
+只有当一个枚举在十几处被消费时才值得。
+
+**注意**：`badgeLabels(): List<String>` 这类**返回字符串列表**的函数同理 —— 要么返回 `List<Int>`（resId），
+要么改成 `@Composable`。后者会牵连所有调用点，通常前者更省。
+
+## 9. 并行迁移的分工纪律（r881 起）
+
+i18n 是最容易撞车的活：所有页面都想往 `values/strings.xml` 里加键。规则：
+
+1. **一个页面 = 一个独立资源文件**：`values/strings_search.xml`、`values/strings_gallery.xml`、
+   `values/strings_collection.xml`……Android 允许 `res/values/` 下多个 XML，等价于同一个资源文件。
+   这样两个并行任务各自只写自己的两个 XML（中/英各一）+ 自己的 Kotlin 文件，**零冲突**。
+2. **`strings.xml` 只放公共键**（`common_*`）和已经迁完的老页面；新页面的键不要往里塞。
+3. 并行任务**不许跑 `gradlew`**（同一个 build 目录会互相锁死），只做静态自检；
+   统一由主会话编译 + 门禁 + 出货。
+4. 并行任务**不许改** `HANDOFF.md` / `build.gradle.kts` / `app/src/test/**` —— 这些是串行资源。
+5. 每个任务交付时必须报告：**残留中文字面量清单 + 未迁原因**，尤其是被当作逻辑判据
+   （`startsWith` / `contains` / `==`）的字符串（参见 §7.2 的 NAS 回执事故）。

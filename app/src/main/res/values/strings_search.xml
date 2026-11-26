@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 全库照片搜索页（PhotoSearchScreen）文案 -->
+<resources>
+    <string name="search_title">搜索全部照片</string>
+    <string name="search_index_missing_title">文字索引还没建立</string>
+    <string name="search_hint_ready_detail">文件名、照片上的文字和常见场景（河流、猫、车这类）都能搜，结果按相册分组。当前已索引 %1$d 张照片。</string>
+    <string name="search_hint_no_index_detail">现在只能搜文件名。到「设置 → 浏览体验 → 文字索引」建立一次，之后照片上的文字也能搜。</string>
+
+    <string name="search_too_short_title">再输入一个字或一个字母</string>
+    <string name="search_too_short_detail">单个字母或数字的命中太多，先把关键词写完整两个字符以上再搜。</string>
+
+    <string name="search_no_result_title">没有找到「%1$s」</string>
+    <string name="search_no_result_detail_indexed">换个词试试。视频搜不到；场景识别只认河流、猫、车这类常见类别，太具体的词可能没有。</string>
+    <string name="search_no_result_detail_no_index">文字索引还没建立，照片上的文字暂时搜不到；先建立索引再搜。</string>
+
+    <string name="search_filter_empty_title">这份来源下没有结果</string>
+    <string name="search_filter_empty_detail">切到「全部」能看到 %1$d 张。</string>
+
+    <string name="search_result_line_all">找到 %1$d 张 · 文字 %2$d · 场景 %3$d · %4$d 个相册</string>
+    <string name="search_result_line_text">找到 %1$d 张 · 照片文字命中 %2$d 张 · %3$d 个相册</string>
+    <string name="search_result_line_scene">找到 %1$d 张 · 场景识别命中 %2$d 张 · %3$d 个相册</string>
+    <string name="search_result_line_plain">找到 %1$d 张 · 来自 %2$d 个相册</string>
+
+    <string name="search_only_filter">只看：%1$s  ✕</string>
+    <string name="search_filter_section_source">来源</string>
+    <string name="search_dock_result_line">结果 %1$d 项 · 原共 %2$d 项</string>
+
+    <string name="search_back">返回</string>
+    <string name="search_clear">清空</string>
+    <string name="search_album_count">%1$d 张</string>
+
+    <string name="search_source_all">全部</string>
+    <string name="search_source_text">图片文字</string>
+    <string name="search_source_scene">场景</string>
+</resources>

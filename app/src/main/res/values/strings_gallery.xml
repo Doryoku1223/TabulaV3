@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 相册浏览页（AlbumViewScreen）文案 -->
+<resources>
+    <!-- 虚拟图集 -->
+    <string name="gallery_virtual_favorites">收藏</string>
+    <string name="gallery_virtual_memories">去年今天</string>
+
+    <!-- 筛选 Dock -->
+    <string name="gallery_filter_label_kind">类型</string>
+    <string name="gallery_filter_label_size">大小</string>
+    <string name="gallery_filter_label_duration">时长</string>
+    <string name="gallery_filter_label_time">时间</string>
+    <string name="gallery_filter_only_month">只看 %1$d 月</string>
+    <string name="gallery_filter_label_sort">排序</string>
+    <string name="gallery_filter_label_group">分组</string>
+    <string name="gallery_dock_result_line">结果 %1$d 张 · 原共 %2$d 张</string>
+
+    <!-- 空态 -->
+    <string name="gallery_empty_filtered_title">这个筛选下没有内容</string>
+    <string name="gallery_empty_filtered_action">清除筛选</string>
+    <string name="gallery_empty_tata_title">糟糕</string>
+    <string name="gallery_empty_tata_suffix">" 占领了你的相册"</string>
+    <string name="gallery_empty_tata_hint">在滑一滑中添加照片到这里</string>
+
+    <!-- 地点解析 -->
+    <string name="gallery_place_permission_missing">缺少「照片位置」权限，全部归未知地点（设置页可授权）</string>
+    <string name="gallery_place_parsing">正在解析地点 %1$d/%2$d</string>
+
+    <!-- 批量操作 / 图集选择 -->
+    <string name="gallery_action_copy_to_album">复制到图集</string>
+    <string name="gallery_action_move_to_album">移动到图集</string>
+    <string name="gallery_action_share">分享</string>
+    <string name="gallery_action_delete">删除</string>
+    <string name="gallery_action_cancel">取消</string>
+    <string name="gallery_classify_picker_title">归类到图集</string>
+    <string name="gallery_picker_empty">没有其他图集可选择</string>
+    <string name="gallery_album_count">%1$d 张</string>
+
+    <!-- 确认弹窗 -->
+    <string name="gallery_delete_dialog_title">删除图片</string>
+    <string name="gallery_delete_dialog_message">确定要把选中的 %1$d 张图片移入回收站吗？\n\n移入后可在回收站还原。</string>
+    <string name="gallery_hide_dialog_title">隐藏相册</string>
+    <string name="gallery_hide_dialog_message">隐藏「%1$s」？\n\n隐藏后相册不会在列表中显示，但不会删除任何文件。你可以通过图库导航栏的眼睛图标重新显示隐藏的相册。</string>
+    <string name="gallery_action_hide">隐藏</string>
+
+    <!-- 宫格 / 列表项 -->
+    <string name="gallery_tile_position">第 %1$d 张，共 %2$d 张</string>
+    <string name="gallery_tile_selected">已选中</string>
+    <string name="gallery_action_set_cover">设为相册封面</string>
+
+    <!-- 顶栏菜单 -->
+    <string name="gallery_action_edit">编辑相册</string>
+    <string name="gallery_action_exclude">屏蔽图集</string>
+    <string name="gallery_action_unexclude">取消屏蔽</string>
+    <string name="gallery_action_unhide">取消隐藏</string>
+
+    <!-- 顶栏 / 搜索 -->
+    <string name="gallery_action_select_all">全选</string>
+    <string name="gallery_action_deselect_all">取消全选</string>
+    <string name="gallery_action_back">返回</string>
+    <string name="gallery_action_search">搜索</string>
+    <string name="gallery_action_close_search">关闭搜索</string>
+    <string name="gallery_action_more">更多</string>
+    <string name="gallery_date_ymd">%1$d年%2$d月%3$d日</string>
+    <string name="gallery_count_tap_to_clear">" · 点此清除"</string>
+    <string name="gallery_search_hint">搜文件名或截图文字…</string>
+</resources>

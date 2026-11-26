@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Full-library photo search screen (PhotoSearchScreen) -->
+<resources>
+    <string name="search_title">Search all photos</string>
+    <string name="search_index_missing_title">Text index not built yet</string>
+    <string name="search_hint_ready_detail">Search file names, text in photos, and common scenes (like rivers, cats, cars). Results are grouped by album. %1$d photos indexed so far.</string>
+    <string name="search_hint_no_index_detail">For now you can only search file names. Build the text index once in Settings → Browsing → Text index, and you\'ll be able to search text in photos too.</string>
+
+    <string name="search_too_short_title">Type one more character</string>
+    <string name="search_too_short_detail">A single letter or digit matches too many photos. Enter at least two characters before searching.</string>
+
+    <string name="search_no_result_title">No results for “%1$s”</string>
+    <string name="search_no_result_detail_indexed">Try another word. Videos can\'t be searched; scene recognition only covers common categories like rivers, cats, and cars, so very specific words may return nothing.</string>
+    <string name="search_no_result_detail_no_index">The text index hasn\'t been built, so text in photos can\'t be searched yet. Build the index first.</string>
+
+    <string name="search_filter_empty_title">No results in this source</string>
+    <string name="search_filter_empty_detail">Switch to “All” to see %1$d photos.</string>
+
+    <string name="search_result_line_all">Found %1$d photos · Text %2$d · Scenes %3$d · %4$d albums</string>
+    <string name="search_result_line_text">Found %1$d photos · %2$d text matches · %3$d albums</string>
+    <string name="search_result_line_scene">Found %1$d photos · %2$d scene matches · %3$d albums</string>
+    <string name="search_result_line_plain">Found %1$d photos · from %2$d albums</string>
+
+    <string name="search_only_filter">Only: %1$s  ✕</string>
+    <string name="search_filter_section_source">Source</string>
+    <string name="search_dock_result_line">%1$d results · %2$d total</string>
+
+    <string name="search_back">Back</string>
+    <string name="search_clear">Clear</string>
+    <string name="search_album_count">%1$d photos</string>
+
+    <string name="search_source_all">All</string>
+    <string name="search_source_text">Photo text</string>
+    <string name="search_source_scene">Scenes</string>
+</resources>
