@@ -181,6 +181,7 @@ fun SettingsScreen(
         secondaryTextColor = secondaryTextColor,
         display = display,
         actions = actions,
+        accentColor = accentColor,
         currentTheme = currentTheme,
         currentTopBarMode = currentTopBarMode,
         onShowThemeSheet = { showThemeSheet = true },
@@ -454,56 +455,7 @@ fun SettingsScreen(
             }
 
             // ========== 5 数据与存储 ==========
-            val dataRows = buildList {
-                add(SettingsRowSpec("综合统计", listOf("统计", "累计", "整理量", "数字")) {
-                    SettingsItem(
-                        icon = Icons.Outlined.Analytics,
-                        iconTint = Color(0xFFBF5AF2), // Purple
-                        title = "综合统计",
-                        value = "",
-                        textColor = textColor,
-                        secondaryTextColor = secondaryTextColor,
-                        onClick = {
-                            HapticFeedback.lightTap(context)
-                            actions.onNavigateToStatistics()
-                        }
-                    )
-                })
-                add(SettingsRowSpec("照片库", listOf("照片", "数量", "库", "共")) {
-                    SettingsItem(
-                        icon = Icons.Outlined.Image,
-                        iconTint = LqColor.AccentBlue, // Blue
-                        title = "照片库",
-                        value = "${display.imageCount} 张",
-                        textColor = textColor,
-                        secondaryTextColor = secondaryTextColor,
-                        // r661（用户要求）：这两行原来只报个数、点了没反应。
-                        // 现在整行可点，分别进图库 / 回收站。
-                        showArrow = true,
-                        onClick = {
-                            HapticFeedback.lightTap(context)
-                            actions.onNavigateToGallery()
-                        }
-                    )
-                })
-                add(SettingsRowSpec("回收站", listOf("回收站", "删除", "清除", "恢复")) {
-                    SettingsItem(
-                        icon = Icons.Outlined.Delete,
-                        iconTint = Color(0xFFFF9F0A), // Orange
-                        title = "回收站",
-                        value = "${display.trashCount} 项",
-                        textColor = textColor,
-                        secondaryTextColor = secondaryTextColor,
-                        // r661（用户要求）：这两行原来只报个数、点了没反应。
-                        // 现在整行可点，分别进图库 / 回收站。
-                        showArrow = true,
-                        onClick = {
-                            HapticFeedback.lightTap(context)
-                            actions.onNavigateToRecycleBin()
-                        }
-                    )
-                })
-            }.matching(query, "数据与存储", "数据")
+            val dataRows = buildDataRows(rowEnv, query)
 
             if (dataRows.isNotEmpty()) {
                 SectionHeader("数据与存储", textColor)
@@ -512,64 +464,7 @@ fun SettingsScreen(
             }
 
             // ========== 6 关于与帮助 ==========
-            val aboutRows = buildList {
-                add(SettingsRowSpec("关于 Tabula", listOf("关于", "版本", "更新", "版本号")) {
-                    SettingsItem(
-                        icon = Icons.Outlined.Info,
-                        iconTint = accentColor,
-                        title = "关于 Tabula",
-                        value = "v${BuildConfig.VERSION_NAME}",
-                        textColor = textColor,
-                        secondaryTextColor = secondaryTextColor,
-                        onClick = {
-                            HapticFeedback.lightTap(context)
-                            actions.onNavigateToAbout()
-                        }
-                    )
-                })
-                add(SettingsRowSpec("使用教程", listOf("教程", "怎么用", "帮助", "说明")) {
-                    SettingsItem(
-                        icon = Icons.AutoMirrored.Outlined.MenuBook,
-                        iconTint = Color(0xFF30D158), // Green
-                        title = "使用教程",
-                        value = "",
-                        textColor = textColor,
-                        secondaryTextColor = secondaryTextColor,
-                        onClick = {
-                            HapticFeedback.lightTap(context)
-                            actions.onNavigateToTutorial()
-                        }
-                    )
-                })
-                add(SettingsRowSpec("重新看引导", listOf("引导", "新手", "重看", "欢迎页")) {
-                    SettingsItem(
-                        icon = Icons.Outlined.Replay,
-                        iconTint = Color(0xFF5E5CE6), // Indigo
-                        title = "重新看引导",
-                        value = "",
-                        textColor = textColor,
-                        secondaryTextColor = secondaryTextColor,
-                        onClick = {
-                            HapticFeedback.lightTap(context)
-                            actions.onNavigateToOnboarding()
-                        }
-                    )
-                })
-                add(SettingsRowSpec("支持开发者", listOf("支持", "捐赠", "打赏", "开发者")) {
-                    SettingsItem(
-                        icon = Icons.Outlined.Favorite,
-                        iconTint = Color(0xFFFF2D55), // 粉红
-                        title = "支持开发者",
-                        value = "",
-                        textColor = textColor,
-                        secondaryTextColor = secondaryTextColor,
-                        onClick = {
-                            HapticFeedback.lightTap(context)
-                            actions.onNavigateToSupport()
-                        }
-                    )
-                })
-            }.matching(query, "关于与帮助", "关于")
+            val aboutRows = buildAboutRows(rowEnv, query)
 
             if (aboutRows.isNotEmpty()) {
                 SectionHeader("关于与帮助", textColor)

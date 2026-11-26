@@ -1076,6 +1076,32 @@ dex **19 个 / 最高 202 PASS**（`CollectionScreen` 179、`DeckScreen` 164）�
 「数据与存储」「关于与帮助」四组行构造仍在里面，照 r862 的 `SettingsRowEnv` 模式可继续搬）；
 `CardStack.kt` 的 `SwipeableCardStackContent`（约 1430 行，需按「手势/几何/动画」抽只读子树，不能按行号切）。
 
+### r863（2026-11-26 10:1x）—— P1-02 第十块：设置页「数据与存储」「关于与帮助」两组拆出（出货 678）
+
+**改动**：这两组的行构造搬到 `SettingsRowEnv.kt`（与 r862 同一模式，env 增加 `accentColor` 一个字段）。
+`SettingsScreen.kt` **876 → 771 行**（夜间至今：3427 → 771，累计 **-77%**）。
+
+**⚠️ 关键：另外两组（「搜索与索引」「备份与提醒」）**不能**用这个模式搬，别重试。**
+本轮先按四组一起搬，编译直接报 20+ 处未解析，逐个看下去是这些依赖：
+
+| 依赖 | 性质 | 为什么不能放进 `SettingsRowEnv` |
+|---|---|---|
+| `fluidCloudPermission` | `rememberLauncherForActivityResult` 的返回值 | 只能在 `@Composable` 里创建，类型是 `ManagedActivityResultLauncher`；塞进 `@Immutable` 数据类会让它变成不稳定引用 |
+| `openNotificationPermission()` | 主函数里的**局部 fun** | 局部函数不能跨文件；要传就得先提升为 lambda 参数 |
+| `showResetSeenDialog` / `notifyGranted` | 主函数 state（读 + 写） | 读写都得走 env 回调，而「重置已看照片」对话框本身还在主函数里 |
+| `NotificationPermissionPolicy` / `NasNotifier` | 静态工具 | 只是 import 问题，好办 |
+
+结论：这两组正确的搬法是**先把权限相关的那几行拆成独立的 `@Composable` 子件**（如 `NotificationPermissionRow`、
+`ResetSeenPhotosRow`），让它们自己 `rememberLauncherForActivityResult` / 自己读写 state，再按普通行构造搬。
+那是**行为改造**不是纯搬移，要单独一轮、要真机验权限流程（Android 13 通知权限弹窗）。
+
+**门禁（678）**：tests **1526 / 0 / 8**（`--rerun-tasks`）+ detekt 0 + lint 0 Error + dex **19 个 / 最高 202 PASS**。
+**出货** = `两清-r863-设置页数据与关于两组拆出-0.61.90.apk`（133,679,304 B / md5 `1512825093911f2b52e7dd1fda5f0330`）。
+**只发 678。**
+
+**P1-02 还剩**：`SettingsScreen.kt` 771 行（含「搜索与索引」「备份与提醒」两组 —— 见上表，需先做子件化 +
+主函数本体约 500 行）；`CardStack.kt` 的 `SwipeableCardStackContent`（约 1430 行，需真机手感对比）。
+
 ## 🗂 历史与明细
 
 - **`docs/AUDIT-2026-11-25.md`**：**全面审查 + 接手清单**（P0 未验 bug / P1 结构性能 / P2 交互无障碍 / P3 功能增强 / 外部开源借鉴表 / 已拍板不做）。**要开新活先看它。**

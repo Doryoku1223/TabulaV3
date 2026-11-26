@@ -1,6 +1,23 @@
 package com.tabula.v3.ui.screens
 
 import androidx.compose.runtime.Immutable
+import com.tabula.v3.BuildConfig
+import androidx.compose.material.icons.outlined.Analytics
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Favorite
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.Shuffle
+import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.Replay
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Close
+import com.tabula.v3.data.preferences.RecommendMode
 
 
 import androidx.compose.foundation.layout.Arrangement
@@ -60,6 +77,8 @@ internal class SettingsRowEnv(
     val secondaryTextColor: androidx.compose.ui.graphics.Color,
     val display: SettingsDisplayState,
     val actions: SettingsActions,
+    /** 「关于」组的品牌强调色。 */
+    val accentColor: androidx.compose.ui.graphics.Color,
     val currentTheme: ThemeMode,
     val currentTopBarMode: TopBarDisplayMode,
     val onShowThemeSheet: () -> Unit,
@@ -346,4 +365,134 @@ internal fun buildGestureRows(env: SettingsRowEnv, query: String): List<Settings
                     )
                 })
     }.matching(query, "整理与手势")
+}
+
+internal fun buildDataRows(env: SettingsRowEnv, query: String): List<SettingsRowSpec> {
+    // 与 r862 同一套路：先绑回同名局部量，搬出来的 UI 一行不改（这两组只用到强调色）。
+    val context = env.context
+    val textColor = env.textColor
+    val secondaryTextColor = env.secondaryTextColor
+    val display = env.display
+    val actions = env.actions
+    val accentColor = env.accentColor
+
+    return buildList {
+                add(SettingsRowSpec("综合统计", listOf("统计", "累计", "整理量", "数字")) {
+                    SettingsItem(
+                        icon = Icons.Outlined.Analytics,
+                        iconTint = Color(0xFFBF5AF2), // Purple
+                        title = "综合统计",
+                        value = "",
+                        textColor = textColor,
+                        secondaryTextColor = secondaryTextColor,
+                        onClick = {
+                            HapticFeedback.lightTap(context)
+                            actions.onNavigateToStatistics()
+                        }
+                    )
+                })
+                add(SettingsRowSpec("照片库", listOf("照片", "数量", "库", "共")) {
+                    SettingsItem(
+                        icon = Icons.Outlined.Image,
+                        iconTint = LqColor.AccentBlue, // Blue
+                        title = "照片库",
+                        value = "${display.imageCount} 张",
+                        textColor = textColor,
+                        secondaryTextColor = secondaryTextColor,
+                        // r661（用户要求）：这两行原来只报个数、点了没反应。
+                        // 现在整行可点，分别进图库 / 回收站。
+                        showArrow = true,
+                        onClick = {
+                            HapticFeedback.lightTap(context)
+                            actions.onNavigateToGallery()
+                        }
+                    )
+                })
+                add(SettingsRowSpec("回收站", listOf("回收站", "删除", "清除", "恢复")) {
+                    SettingsItem(
+                        icon = Icons.Outlined.Delete,
+                        iconTint = Color(0xFFFF9F0A), // Orange
+                        title = "回收站",
+                        value = "${display.trashCount} 项",
+                        textColor = textColor,
+                        secondaryTextColor = secondaryTextColor,
+                        // r661（用户要求）：这两行原来只报个数、点了没反应。
+                        // 现在整行可点，分别进图库 / 回收站。
+                        showArrow = true,
+                        onClick = {
+                            HapticFeedback.lightTap(context)
+                            actions.onNavigateToRecycleBin()
+                        }
+                    )
+                })
+    }.matching(query, "数据与存储", "数据")
+}
+
+internal fun buildAboutRows(env: SettingsRowEnv, query: String): List<SettingsRowSpec> {
+    // 与 r862 同一套路：先绑回同名局部量，搬出来的 UI 一行不改（这两组只用到强调色）。
+    val context = env.context
+    val textColor = env.textColor
+    val secondaryTextColor = env.secondaryTextColor
+    val display = env.display
+    val actions = env.actions
+    val accentColor = env.accentColor
+
+    return buildList {
+                add(SettingsRowSpec("关于 Tabula", listOf("关于", "版本", "更新", "版本号")) {
+                    SettingsItem(
+                        icon = Icons.Outlined.Info,
+                        iconTint = accentColor,
+                        title = "关于 Tabula",
+                        value = "v${BuildConfig.VERSION_NAME}",
+                        textColor = textColor,
+                        secondaryTextColor = secondaryTextColor,
+                        onClick = {
+                            HapticFeedback.lightTap(context)
+                            actions.onNavigateToAbout()
+                        }
+                    )
+                })
+                add(SettingsRowSpec("使用教程", listOf("教程", "怎么用", "帮助", "说明")) {
+                    SettingsItem(
+                        icon = Icons.AutoMirrored.Outlined.MenuBook,
+                        iconTint = Color(0xFF30D158), // Green
+                        title = "使用教程",
+                        value = "",
+                        textColor = textColor,
+                        secondaryTextColor = secondaryTextColor,
+                        onClick = {
+                            HapticFeedback.lightTap(context)
+                            actions.onNavigateToTutorial()
+                        }
+                    )
+                })
+                add(SettingsRowSpec("重新看引导", listOf("引导", "新手", "重看", "欢迎页")) {
+                    SettingsItem(
+                        icon = Icons.Outlined.Replay,
+                        iconTint = Color(0xFF5E5CE6), // Indigo
+                        title = "重新看引导",
+                        value = "",
+                        textColor = textColor,
+                        secondaryTextColor = secondaryTextColor,
+                        onClick = {
+                            HapticFeedback.lightTap(context)
+                            actions.onNavigateToOnboarding()
+                        }
+                    )
+                })
+                add(SettingsRowSpec("支持开发者", listOf("支持", "捐赠", "打赏", "开发者")) {
+                    SettingsItem(
+                        icon = Icons.Outlined.Favorite,
+                        iconTint = Color(0xFFFF2D55), // 粉红
+                        title = "支持开发者",
+                        value = "",
+                        textColor = textColor,
+                        secondaryTextColor = secondaryTextColor,
+                        onClick = {
+                            HapticFeedback.lightTap(context)
+                            actions.onNavigateToSupport()
+                        }
+                    )
+                })
+    }.matching(query, "关于与帮助", "关于")
 }
