@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Accessibility text (TalkBack contentDescription etc.) -->
+<resources>
+    <!-- Top bar action buttons -->
+    <string name="a11y_top_bar_albums">Pick album</string>
+    <string name="a11y_top_bar_duplicates">Duplicate cleanup</string>
+    <string name="a11y_top_bar_recycle_bin">Recycle bin</string>
+    <string name="a11y_top_bar_settings">Settings</string>
+</resources>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 无障碍文案（TalkBack contentDescription 等） -->
+<resources>
+    <!-- 顶栏操作按钮 -->
+    <string name="a11y_top_bar_albums">选择图集</string>
+    <string name="a11y_top_bar_duplicates">重复照片清理</string>
+    <string name="a11y_top_bar_recycle_bin">回收站</string>
+    <string name="a11y_top_bar_settings">设置</string>
+</resources>

@@ -10,8 +10,8 @@
 > **多任务并行时先看 `docs/DISPATCH-2026-11-26.md`**：那里面有每条的「文件白名单 + 冲突矩阵」
 > （例：大文件页接线与 snooze 落盘都改 `MainActivity.kt`，必须串行；`TopBar.kt` 归无障碍那条独占）。
 
-**当前基线**：`git log -1` 为准；最近一次出货 **705 / 0.62.17**（r889）。
-i18n 基线 **130 文件 / 1809 处**；tests **1571 / 0 / 8**；dex 19 个最高 207。
+**当前基线**：`git log -1` 为准；最近一次出货 **706 / 0.62.18**（r890）。
+i18n 基线 **130 文件 / 1805 处**；tests **1578 / 0 / 8**；dex 19 个最高 208。
 
 ---
 
@@ -55,20 +55,26 @@ i18n 基线 **130 文件 / 1809 处**；tests **1571 / 0 / 8**；dex 19 个最�
 点「查看」**成功进入「最大 20 张照片」页**（照片/视频两个页签，按大小降序：6.27 MB / 3.64 MB / 2.46 MB…）。
 ⇒ 行渲染与导航两个环节都通了。**未验**：`topLargeFilesBytes == 0`（空图库）时统计页是否真的与改动前逐像素一致。
 
-### ⬜ P1-2 「稍后处理」的 snooze 只存内存，重启又弹
-r883 修的是"同一次进程内不再弹"，`MainActivity.kt:769` 用的是 `remember { mutableStateOf(emptySet<Uri>()) }`
-⇒ **杀进程/重启就清空**，明天进图库照弹，旁边就是不可回头的「删除原图」。
+### ✅ P1-2 「稍后处理」的 snooze 只存内存，重启又弹 —— r890 已修（未目视）
+**已修（r890）**：新增 `data/preferences/SnoozeStore.kt`（`SnoozeEntry` + `pruneSnooze` 纯函数 + `encode`/`decode`，
+落盘格式 `<uri>\t<millis>` 存 `getStringSet`；以**最后一个 Tab** 为界，坏行跳过不崩启动；同 URI 取较新时间戳）。
+`MainActivity` 三处接线：进组合时从 prefs 起手并按 7 天清一次；拿到当批 `cleanableResult` 后再按「源文件仍有效」清一次并回写；
+`onDismiss` 合并落盘（不是覆盖，盘上别的批次记录保留）。护栏 `SnoozePruneTest`（6 条，纯 JVM）。
+**边界口径**：`elapsed >= 7×24h` 即过期；钟往回拨按未超期保留（宁可多记一天，也不误删让弹窗重弹）。
+**验到哪步**：门禁全绿（1578/0/8）。**未目视**：杀进程重进图库需要复现「有待清理原图」的状态，备机上造不出来。
+**残余风险**：清理用 `getCleanableUrisForAllAlbums()` 的返回值当 alive 集合；若媒体索引尚未就绪导致返回**部分**结果，
+可能把仍有记录的 URI 判死 ⇒ 极端情况下多弹一次（不丢数据）。真机若撞到，改成「只按 7 天清、alive 只用于提示」。
 
-修法：落 prefs（`Set<String>`，存 `uri.toString()`），加两条清理规则（源文件已不存在 / 超 7 天自动过期）。
-
-### 🟡 P1-3 i18n 资源护栏 —— **护栏已落地（r889）**，剩无障碍文案
+### ✅ P1-3 i18n 资源护栏 + TopBar 无障碍文案 —— 均已完成（r889 / r890）
 `app/src/test/java/com/tabula/v3/I18nResourceParityTest.kt`（新建，4 条用例）已守住：
 ① `values/strings*.xml` × `values-en` **文件成对**；② 同名文件**键集合相等**（失败信息点名具体键）；
 ③ 每键**`%` 占位符多重集相等**（`%1$s` 写成 `%s`、`%1$d` 丢了、位置调换都会红）；④ plurals / string-array 只比名字集合。
 纯 JVM（JDK DOM 直接读 XML，不依赖 Robolectric/Resources），res 目录找不到时 `assumeTrue` 跳过并打印试过的路径。
 **当前基线验证：绿**（1571 测试 / 0 失败）。
-**仍未做**：`TopBar.kt:357/375/391/414` 四条 `contentDescription` 还是硬编码中文（英文环境 TalkBack 念中文）；
-**建议把 contentDescription 也纳入 i18n 基线统计**（现在基线只扫 `Text("…")`，看不见 screamer）。
+**r890 补齐**：`TopBar.kt` 四条 `contentDescription` 已迁到新建的 `res/values/strings_a11y.xml` + `values-en/strings_a11y.xml`
+（`a11y_top_bar_albums` / `_duplicates` / `_recycle_bin` / `_settings`；中文值与原文逐字相同 ⇒ 中文环境零变化）。
+同时把 `docs/i18n-baseline.txt` 里 `TopBar.kt` 的基线 **6 → 2**（全仓 1809 → 1805），否则 `I18nBaselineTest` 会因"基线虚高"红。
+**仍建议**：把 contentDescription 也纳入 i18n 基线统计口径（现在基线只扫字符串字面量，看不见 screamer）。
 
 ### ✅ P1-4 NAS 清单副标题：`if` 与 `+` 的优先级把时间吞了 —— r889 已修
 `CollectionPages.kt`（清单两处调用点）原来直接拼
@@ -134,6 +140,7 @@ r883 修的是"同一次进程内不再弹"，`MainActivity.kt:769` 用的是 `r
 
 | 轮次 | 内容 |
 |---|---|
+| r890 | **P1-2 snooze 落盘**（`SnoozeStore` + 7 天/alive 双规则 + `SnoozePruneTest` 6 条；未目视）；**P1-3b TopBar 四条 contentDescription 进资源**（新建 `strings_a11y.xml` 中英一对，中文值逐字不变；i18n 基线 `TopBar.kt` 6→2、全仓 1809→1805）。出货 706 / 0.62.18 |
 | r889 | **P1-1 大文件入口接线**（真根因：`StorageOpportunityCard` 中间层没透传；三层删默认值 + 补全仓第一个导航调用点）；**P1-4 副标题优先级**（抽 `collectionSubtitle` 纯函数 + 8 条护栏）；**P1-3a i18n 资源护栏**（`I18nResourceParityTest` 4 条）。出货 705 / 0.62.17 |
 | r883 | 完成页回到图库接线 + 护栏；归档后确认框 snooze（内存版）；NAS 空态页码 `1/0` |
 | r888 | 深色 `ModeToggle` 未选中文字 `Gray(#808080)` → 72% 白（压在深灰玻璃上偏暗，与选中项差不够） |

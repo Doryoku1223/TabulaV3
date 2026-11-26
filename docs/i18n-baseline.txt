@@ -90,7 +90,7 @@ com/tabula/v3/ui/components/MotionPhotoPlayer.kt 1
 com/tabula/v3/ui/components/OnboardingDialog.kt 13
 com/tabula/v3/ui/components/ShareIntents.kt 2
 com/tabula/v3/ui/components/SwipeableViewerOverlay.kt 8
-com/tabula/v3/ui/components/TopBar.kt 6
+com/tabula/v3/ui/components/TopBar.kt 2
 com/tabula/v3/ui/components/UndoSnackbar.kt 2
 com/tabula/v3/ui/components/VideoPlaybackState.kt 1
 com/tabula/v3/ui/components/VideoTileFrame.kt 1

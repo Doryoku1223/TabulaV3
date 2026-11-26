@@ -1143,6 +1143,23 @@ class AppPreferences(context: Context) {
         get() = prefs.getString(KEY_BROWSE_SORT, "TIME_NEWEST") ?: "TIME_NEWEST"
         set(value) = prefs.edit().putString(KEY_BROWSE_SORT, value).apply()
 
+    // ==================== 「稍后处理」的原图提醒（P1-2） ====================
+    //
+    // 原实现只把「用户推迟过的那批源图」放在 MainActivity 的 remember 里 ⇒ 杀进程即丢，
+    // 重进图库又弹一次，而弹窗旁边就是不可回头的「删除原图」。这里落盘续命，
+    // 行的编解码/过期清理在 SnoozeStore（纯 JVM，可单测）。
+
+    /**
+     * 已「稍后处理」的源图记录（`"<uri>\t<millis>"` 一行一条）。
+     * 用 commit() 而非 apply()：点完「稍后处理」立刻杀进程是最常见的路径，
+     * 异步落盘没写完就等于没记 —— 正是这次要修的那个 bug。
+     */
+    var snoozedSourceEntries: Set<String>
+        get() = prefs.getStringSet(KEY_SNOOZED_SOURCE_ENTRIES, emptySet())?.toSet() ?: emptySet()
+        set(value) {
+            prefs.edit().putStringSet(KEY_SNOOZED_SOURCE_ENTRIES, value.toSet()).commit()
+        }
+
     // ==================== 收藏（r565 收藏夹第一刀） ====================
 
     /**
@@ -1303,6 +1320,9 @@ class AppPreferences(context: Context) {
 
         // r565（收藏夹第一刀）：用户手选的收藏照片。
         private const val KEY_FAVORITE_IMAGE_IDS = "favorite_image_ids"
+
+        // P1-2：「稍后处理」过的源图（"uri\tts" 一行一条，见 SnoozeStore）。
+        private const val KEY_SNOOZED_SOURCE_ENTRIES = "snoozed_source_image_entries"
 
         const val DEFAULT_BATCH_SIZE = 15
         const val DEFAULT_TAGS_PER_ROW = 7

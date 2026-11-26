@@ -1,5 +1,33 @@
 # 两清（LiangQing）交接文档
 
+## r890（2026-11-26 23:5x）· 两路并行：snooze 落盘 / 顶栏无障碍文案
+
+> 版本 **706 / 0.62.18-liangqing**，出货包 `两清-r890-snooze落盘与顶栏无障碍文案-0.62.18.apk`
+> （134,001,716 B / md5 `41490ed7081dd736323c259739c4d1cf`，dex 最高 `NasDeckScreenKt=208`，红线 PASS）。
+
+**改了什么**
+1. **P1-2「稍后处理」终于活得比进程长**。原来 `MainActivity` 里是 `remember { mutableStateOf(emptySet<Uri>()) }`，
+   杀进程重进图库又弹，旁边就是不可回头的「删除原图」。现在新增 `data/preferences/SnoozeStore.kt`
+   （`SnoozeEntry` + 纯函数 `pruneSnooze` + `encode`/`decode`，落盘 `<uri>\t<millis>` 存 `getStringSet`），
+   三处接线：进组合时读盘并按 7 天清、拿到当批 `cleanableResult` 后再按"源文件仍有效"清并回写、
+   `onDismiss` **合并**落盘（不覆盖别的批次）。护栏 `SnoozePruneTest`（6 条，纯 JVM）。
+   **边界口径**：`elapsed >= 7×24h` 即过期；钟往回拨按未超期保留（宁多记一天也不误删）。
+2. **P1-3b 顶栏四条 `contentDescription` 进资源**：新建 `res/values/strings_a11y.xml` + `values-en/strings_a11y.xml`
+   （4 个键，两文件键集合逐字相同）。**中文值与原文逐字一致 ⇒ 中文环境零变化**；英文环境 TalkBack 不再念中文。
+   随之把 `docs/i18n-baseline.txt` 的 `TopBar.kt` **6 → 2**（全仓 1809 → 1805）——
+   **注意**：`I18nBaselineTest` 是"只减不增"的闸，**迁完一个文件必须同步调小基线**，否则它会红。
+
+**门禁**：`compileDebugKotlin` 绿；`testDebugUnitTest` **1578 / 0 / 8**；`detekt` 0；`lintDebug` **0 Error**（77 warning）；`assembleDebug` 成功。
+
+**没验到哪一步**：P1-2 **只到门禁绿**。目视需要"有待清理原图"的状态（备机上造不出来），
+所以"杀进程重进图库不再弹"仍是**推理结论**。已知残余风险：清理用 `getCleanableUrisForAllAlbums()` 的返回值当 alive 集合，
+若媒体索引尚未就绪只返回部分结果，可能把仍有记录的 URI 判死 ⇒ 极端情况下多弹一次（不丢数据）。
+
+**顺带记一笔**：本轮把原子任务从"每小时 + 单轮 25 分钟"改成"**每小时 :30 + 单轮 35–45 分钟**"，
+因为平台**最小间隔就是 1 小时**（分钟级 RRULE 被明确拒绝；双任务错开 30 分钟的尝试实测会落在同一分钟附近，已放弃）。
+
+---
+
 ## r889（2026-11-26 23:1x）· 三路并行：大文件入口 / 副标题 / i18n 护栏
 
 > 三路 agent 并行（白名单不重合），协调者统一编译 + 门禁 + 出货。**这是 r888 之后的第一轮**，

@@ -36,9 +36,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tabula.v3.R
 import com.tabula.v3.data.model.ImageFile
 import com.tabula.v3.data.preferences.AlbumCleanupDisplayMode
 import com.tabula.v3.data.preferences.TopBarDisplayMode
@@ -354,7 +356,8 @@ private fun TopBarActionGroup(
         if (cleanup.onAlbumCleanupClick != null) {
             ActionIconButton(
                 icon = Icons.Rounded.PhotoLibrary,
-                contentDescription = "选择图集",
+                // task: P1-3b TopBar 无障碍文案进资源
+                contentDescription = stringResource(R.string.a11y_top_bar_albums),
                 onClick = {
                     HapticFeedback.lightTap(context)
                     cleanup.onAlbumCleanupClick()
@@ -372,7 +375,8 @@ private fun TopBarActionGroup(
         if (cleanup.onDuplicateCleanupClick != null) {
             ActionIconButton(
                 icon = Icons.Outlined.FilterNone,
-                contentDescription = "重复照片清理",
+                // task: P1-3b TopBar 无障碍文案进资源
+                contentDescription = stringResource(R.string.a11y_top_bar_duplicates),
                 onClick = {
                     HapticFeedback.lightTap(context)
                     cleanup.onDuplicateCleanupClick()
@@ -388,7 +392,8 @@ private fun TopBarActionGroup(
         // 回收站图标按钮
         ActionIconButton(
             icon = Icons.Outlined.Delete,
-            contentDescription = "回收站",
+            // task: P1-3b TopBar 无障碍文案进资源
+            contentDescription = stringResource(R.string.a11y_top_bar_recycle_bin),
             onClick = {
                 HapticFeedback.lightTap(context)
                 onTrashClick()
@@ -411,7 +416,8 @@ private fun TopBarActionGroup(
         // 设置图标按钮
         ActionIconButton(
             icon = Icons.Outlined.Settings,
-            contentDescription = "设置",
+            // task: P1-3b TopBar 无障碍文案进资源
+            contentDescription = stringResource(R.string.a11y_top_bar_settings),
             onClick = {
                 HapticFeedback.lightTap(context)
                 onSettingsClick()

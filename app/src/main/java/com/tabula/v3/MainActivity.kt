@@ -68,6 +68,8 @@ import androidx.core.content.ContextCompat
 import com.tabula.v3.data.model.ImageFile
 import com.tabula.v3.data.preferences.AppPreferences
 import com.tabula.v3.data.preferences.CardStyleMode
+import com.tabula.v3.data.preferences.SnoozeEntry
+import com.tabula.v3.data.preferences.SnoozeStore
 import com.tabula.v3.data.preferences.SourceImageDeletionStrategy
 import com.tabula.v3.data.preferences.SwipeStyle
 import com.tabula.v3.data.preferences.TagSelectionMode
@@ -768,7 +770,20 @@ fun TabulaApp(
     var showSourceImageDeletionDialog by remember { mutableStateOf(false) }
     // r883（真机 P1-1b）：点「稍后处理」只关窗、不记事，切回图库又弹（实测 2/2 都弹）。
     // 这里记住"用户已经推迟过的那批"，同一批不再自动弹；主动点「清理原图」入口仍然可用。
-    var snoozedSourceUris by remember { mutableStateOf(emptySet<android.net.Uri>()) }
+    // task: P1-2 snooze 落盘 —— 原来只活在这块 remember 里，杀进程/重启又弹，
+    // 而弹窗旁边就是不可回头的「删除原图」；现在从 prefs 起手（SnoozeStore 编解码 + 清理）。
+    var snoozedSourceUris by remember {
+        val now = System.currentTimeMillis()
+        val stored = SnoozeStore.decode(preferences.snoozedSourceEntries)
+        // 此刻还没拿到 cleanableResult（要等下面那条 LaunchedEffect），所以先只按 7 天清：
+        // 把自己当成 alive 传进去 = 「源文件是否还在」这条留到拿到当批源图后再判一次。
+        val kept = SnoozeStore.pruneSnooze(stored, now, stored.mapTo(HashSet()) { it.uri })
+        // 清理结果回写，别让过期条目一直堆在盘上（幂等的一次写，重复组合也只是写同样的值）。
+        if (kept.size != stored.size) {
+            preferences.snoozedSourceEntries = SnoozeStore.encode(kept)
+        }
+        mutableStateOf<Set<String>>(kept.mapTo(HashSet()) { it.uri })
+    }
     var pendingSourceImageUris by remember { mutableStateOf<List<android.net.Uri>>(emptyList()) }
     var sourceImageDeletionStrategy by remember { mutableStateOf(preferences.sourceImageDeletionStrategy) }
     
@@ -779,8 +794,18 @@ fun TabulaApp(
             val cleanableResult = albumManager.getCleanableUrisForAllAlbums()
             if (!cleanableResult.isEmpty && cleanableResult.sourceUris.isNotEmpty()) {
                 pendingSourceImageUris = cleanableResult.sourceUris
+                // task: P1-2 snooze 落盘 —— 拿到当批源图后按「源文件还在 + 未满 7 天」再清一次。
+                // 上一步（remember）只做了时间清理；「源文件已删 / 已不再待清理」得靠这一份 alive 集合判。
+                val aliveUris = cleanableResult.sourceUris.mapTo(HashSet()) { it.toString() }
+                val snoozeNow = System.currentTimeMillis()
+                val storedSnooze = SnoozeStore.decode(preferences.snoozedSourceEntries)
+                val keptSnooze = SnoozeStore.pruneSnooze(storedSnooze, snoozeNow, aliveUris)
+                if (keptSnooze.size != storedSnooze.size) {
+                    preferences.snoozedSourceEntries = SnoozeStore.encode(keptSnooze)
+                }
+                snoozedSourceUris = snoozedSourceUris.intersect(keptSnooze.mapTo(HashSet()) { it.uri })
                 // r883：同一批已被「稍后处理」过就不再自动弹（有新的一批才弹）。
-                val hasFresh = cleanableResult.sourceUris.any { it !in snoozedSourceUris }
+                val hasFresh = cleanableResult.sourceUris.any { it.toString() !in snoozedSourceUris }
                 // 仅在开启归档提醒时弹出对话框，关闭时只更新清理按钮计数
                 if (sourceImageDeletionStrategy == SourceImageDeletionStrategy.ASK_EVERY_TIME && hasFresh) {
                     showSourceImageDeletionDialog = true
@@ -2452,7 +2477,15 @@ fun TabulaApp(
                 },
                 onDismiss = {
                     // r883：把这一批记下来，切回图库不再自动弹（主动入口不受影响）。
-                    snoozedSourceUris = snoozedSourceUris + pendingSourceImageUris
+                    // task: P1-2 snooze 落盘 —— 同一份记忆同步写盘（带当前时间戳），杀进程后仍然生效。
+                    val snoozeNow = System.currentTimeMillis()
+                    val justSnoozed = pendingSourceImageUris.mapTo(HashSet()) { it.toString() }
+                    snoozedSourceUris = snoozedSourceUris + justSnoozed
+                    // 合并而不是覆盖：盘上可能还躺着别的批次的记录（它们还没过期）。
+                    val merged = SnoozeStore.decode(preferences.snoozedSourceEntries)
+                        .filter { it.uri !in justSnoozed } +
+                        justSnoozed.map { SnoozeEntry(it, snoozeNow) }
+                    preferences.snoozedSourceEntries = SnoozeStore.encode(merged)
                     showSourceImageDeletionDialog = false
                 }
             )
