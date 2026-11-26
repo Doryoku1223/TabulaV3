@@ -1,0 +1,203 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- NAS sync screen (NasSyncScreen). task: i18n-nas-sync -->
+<resources>
+    <!-- Page and section titles -->
+    <string name="nas_sync_title">NAS Sync</string>
+    <string name="nas_sync_section_common">Common</string>
+    <string name="nas_sync_section_settings">Settings</string>
+    <string name="nas_sync_section_result">This run</string>
+    <string name="nas_sync_section_backlog">Historical backlog (never aligned on both sides)</string>
+    <string name="nas_sync_section_connection">Connection</string>
+    <string name="nas_sync_section_scope">Backup scope</string>
+    <string name="nas_sync_section_direction">Sync direction (independent)</string>
+    <string name="nas_sync_section_auto_scan">Auto scan</string>
+    <string name="nas_sync_section_last_execution">Last run</string>
+    <string name="nas_sync_section_background">Background periodic scan</string>
+
+    <!-- Sync settings row -->
+    <string name="nas_sync_settings_group_title">Sync settings</string>
+    <string name="nas_sync_settings_group_value">Connection / Scope / Direction</string>
+
+    <!-- Backup scope -->
+    <string name="nas_sync_phone_folders_title">Phone folders to sync</string>
+    <string name="nas_sync_phone_folders_all">All</string>
+    <string name="nas_sync_phone_folders_selected_count">%1$d selected</string>
+    <string name="nas_sync_phone_folders_caption">Only the folders selected here are synced. A folder with no NAS backup keeps appearing under “Phone only” unless it is excluded, so the list and the match rate are both off. Defaults to all.</string>
+
+    <!-- Sync direction -->
+    <string name="nas_sync_phone_delete_mirror_title">When deleted on phone: mirror delete</string>
+    <string name="nas_sync_phone_delete_mirror_on">Items deleted on the phone are quarantined in the NAS quarantine and can be restored; freeing space on the phone also deletes the NAS backup.</string>
+    <string name="nas_sync_phone_delete_mirror_off">The NAS stays untouched. Consequence: the phone copy no longer has a NAS backup, the two libraries diverge permanently, and the tool stops warning you.</string>
+    <string name="nas_sync_nas_delete_mirror_title">When deleted on NAS: mirror delete</string>
+    <string name="nas_sync_nas_delete_mirror_on">Photos that disappear from the NAS go to the system “Recently Deleted”; the retention period is set by the system and they can be restored there.</string>
+    <string name="nas_sync_nas_delete_mirror_off">The phone stays untouched. Consequence: the phone copy no longer has a NAS backup, the two libraries diverge permanently, and the tool stops warning you.</string>
+    <string name="nas_sync_bulk_mirror_title">Allow bulk mirroring (temporary)</string>
+    <string name="nas_sync_bulk_mirror_caption">Off by default. When on, deleting more than 300 items at once in the gallery still follows the levels above — the last gate against accidentally deleting the archive while freeing space.</string>
+
+    <!-- Auto scan -->
+    <string name="nas_sync_auto_scan_title">Auto scan when the app opens</string>
+    <string name="nas_sync_auto_scan_every_time">Every time</string>
+    <string name="nas_sync_auto_scan_manual_only">Manual only</string>
+    <string name="nas_sync_auto_scan_interval_value">Every %1$d minutes</string>
+    <string name="nas_sync_auto_scan_15">Every 15 minutes</string>
+    <string name="nas_sync_auto_scan_30">Every 30 minutes</string>
+    <string name="nas_sync_auto_scan_caption">Auto scan runs on WiFi only; manual refresh ignores the interval and network restrictions.</string>
+    <string name="nas_sync_auto_scan_detail">Auto scan runs on WiFi (unmetered) only; on mobile data it is skipped and retried the next time the app opens. While throttled, opening the app shows the previous scan result without going online; manual refresh (NAS Sync page button, gallery refresh, rescan from the list page) always runs immediately, regardless of interval or network.</string>
+
+    <!-- Last run -->
+    <string name="nas_sync_resume">Continue</string>
+    <string name="nas_sync_resume_caption">Rescan and skip items already finished last time; you still confirm in the preview before anything runs, and files are never touched automatically.</string>
+
+    <!-- Background periodic scan -->
+    <string name="nas_sync_background_enable">Enable background periodic scan</string>
+    <string name="nas_sync_period_title">Scan interval</string>
+    <string name="nas_sync_require_charging">Only while charging</string>
+    <string name="nas_sync_require_unmetered">WiFi only (unmetered)</string>
+    <string name="nas_sync_window_title">Allowed time window</string>
+    <string name="nas_sync_notify_title">Scan completion notification</string>
+    <string name="nas_sync_background_caption">Background runs are read-only scans; nothing is ever deleted or quarantined.</string>
+    <string name="nas_sync_background_detail">Background runs only scan and reconcile in read-only mode; nothing is ever deleted or quarantined. When the app is closed, runs follow system scheduling and may be delayed on some Chinese ROMs; without notification permission the scan still runs, just without an alert.</string>
+
+    <!-- Backup directory note -->
+    <string name="nas_sync_backup_dir_label">Backup directory on NAS</string>
+    <string name="nas_sync_backup_dir_detail">On your NAS this is %2$s under the “%1$s” share.\nNAS backup tools archive differently: some create monthly subfolders inside (e.g. Camera/2026-07/), others put files on the same level. This tool scans recursively, so files count at any level and you do not need to restructure anything; if one photo has several copies, they are all moved together during quarantine.</string>
+
+    <!-- Folder picker -->
+    <string name="nas_sync_folder_picker_title">Choose folders to sync</string>
+    <string name="nas_sync_confirm">OK</string>
+    <string name="nas_sync_folder_picker_all">All %1$d folders (nothing checked = all)</string>
+    <string name="nas_sync_folder_picker_selected">%1$d / %2$d folders selected</string>
+    <string name="nas_sync_select_all">Select all</string>
+    <string name="nas_sync_clear">Clear</string>
+    <string name="nas_sync_folders_loading">Reading phone folders…</string>
+    <string name="nas_sync_folders_empty">No folders available.</string>
+    <string name="nas_sync_folder_subtitle_items">%1$s · %2$d items</string>
+    <string name="nas_sync_folder_subtitle_items_video">%1$s · %2$d items · includes video</string>
+    <string name="nas_sync_stale_folders_header">%1$d folders below are no longer on the phone (still counted in scope; tap to remove):</string>
+    <string name="nas_sync_folder_subtitle_stale">%1$s · no longer on phone</string>
+    <string name="nas_sync_checked">Selected</string>
+
+    <!-- Status card -->
+    <string name="nas_sync_last_scan_dirs_pruned">(listed %1$d folders, skipped %2$d unchanged)</string>
+    <string name="nas_sync_last_scan_dirs">(listed %1$d folders)</string>
+    <string name="nas_sync_last_scan_today">Last scan: today %1$s</string>
+    <string name="nas_sync_last_scan_at">Last scan: %1$s</string>
+    <string name="nas_sync_last_sync">Last sync: %1$s</string>
+    <string name="nas_sync_never_scanned">Not scanned yet</string>
+    <string name="nas_sync_scan_preview">Scan and preview</string>
+
+    <!-- Master switch -->
+    <string name="nas_sync_enable_title">Enable NAS sync</string>
+    <string name="nas_sync_enable_caption_on">Enabled: connection settings, “Scope → NAS”, and the NAS lists in the gallery are all available.</string>
+    <string name="nas_sync_enable_caption_off">When off, the NAS is not connected and photos are not scanned.</string>
+    <string name="nas_sync_enable_detail">When off, the NAS is not connected and your photos are not scanned; “Scope” will not show NAS and the gallery will not have NAS lists. Address and account are only needed after enabling.</string>
+
+    <!-- Common entries -->
+    <string name="nas_sync_open_in_gallery">View in gallery</string>
+    <string name="nas_sync_quarantine_count">Quarantine %1$d items</string>
+    <string name="nas_sync_history_report">Sync history report</string>
+    <string name="nas_sync_rounds_count">%1$d runs</string>
+    <string name="nas_sync_duplicates_title">Duplicates within NAS</string>
+    <string name="nas_sync_duplicates_loading">Counting…</string>
+    <string name="nas_sync_copies_count">%1$d copies</string>
+    <string name="nas_sync_count_items">%1$d folders</string>
+
+    <!-- This run -->
+    <string name="nas_sync_missing_config">NAS address, account, or share path is not configured yet.</string>
+    <string name="nas_sync_failed">Failed: %1$s</string>
+    <string name="nas_sync_rescan">Rescan</string>
+    <string name="nas_sync_circuit_breaker_title">This run was circuit-broken; nothing will change.</string>
+    <string name="nas_sync_circuit_breaker_nas_detail">If these items disappeared because you cleaned them out on the NAS by hand, you can use “Rebase only” to accept it (zero deletions); you can also review item by item and mirror-delete only the ones you confirm.</string>
+    <string name="nas_sync_circuit_breaker_phone_detail">The phone side read far fewer items than last time — first check that photo permission was not revoked. If you did delete them on the phone, review item by item and release only those.</string>
+    <string name="nas_sync_rebase_only">Rebase only, delete nothing this run</string>
+    <string name="nas_sync_review_release">Review and release</string>
+    <string name="nas_sync_rebase_done_title">Baseline rebuilt</string>
+    <string name="nas_sync_rebase_done_body">Neither the phone nor the NAS was modified; zero deletions this run.</string>
+    <string name="nas_sync_rebase_done_can_rescan">You can scan again now.</string>
+    <string name="nas_sync_rebase_not_committed">Baseline not written (this scan was incomplete); scan again and retry.</string>
+    <string name="nas_sync_backlog_cleaned_title">Backlog cleanup finished</string>
+    <string name="nas_sync_backlog_cleaned_detail">Isolation only moves files; it does not free NAS space. To free space, select items under “Gallery → Quarantine” and delete them manually.</string>
+    <string name="nas_sync_nas_failure">NAS failure: %1$s</string>
+    <string name="nas_sync_phone_failure">Phone failure: %1$s</string>
+
+    <!-- Release dialog -->
+    <string name="nas_sync_release_dialog_text">%1$d items look missing. Only check the ones you know you cleaned up yourself; anything unchecked is left alone. Releasing executes mirror actions according to the sync direction, not just a baseline rewrite.</string>
+    <string name="nas_sync_release_confirm">Release %1$d selected</string>
+    <string name="nas_sync_cancel">Cancel</string>
+    <string name="nas_sync_candidate_subtitle">%1$s · %2$d copies</string>
+    <string name="nas_sync_release_more_hidden">%1$d more items are not listed; this run releases only what you checked.</string>
+
+    <!-- Connection status -->
+    <string name="nas_sync_status_connected">Connected</string>
+    <string name="nas_sync_status_failed">Connection failed</string>
+    <string name="nas_sync_status_connecting">Connecting…</string>
+    <string name="nas_sync_status_unknown">Not checked yet</string>
+    <string name="nas_sync_status_ok_detail">Photo backup directory is accessible: %1$s</string>
+    <string name="nas_sync_status_unknown_detail">Checked automatically after connection settings are saved</string>
+    <string name="nas_sync_retest">Check again</string>
+
+    <!-- Connection fields -->
+    <string name="nas_sync_field_endpoint">WebDAV address</string>
+    <string name="nas_sync_field_username">Username</string>
+    <string name="nas_sync_field_password">Password</string>
+    <string name="nas_sync_hide_password">Hide password</string>
+    <string name="nas_sync_show_password">Show password</string>
+    <string name="nas_sync_field_share">Share name, e.g. sata11-…</string>
+    <string name="nas_sync_field_photos_path">Photo backup relative path</string>
+    <string name="nas_sync_field_quarantine_path">Quarantine location (relative to share)</string>
+    <string name="nas_sync_quarantine_path_hint">Keep this outside the photo backup directory, otherwise the NAS photo service will re-index these photos</string>
+    <string name="nas_sync_save_connection">Save connection settings</string>
+    <string name="nas_sync_privacy_note">Only metadata such as file names and sizes goes to your own LAN NAS; no photo or video content is uploaded and there is no telemetry.</string>
+
+    <!-- Preview card -->
+    <string name="nas_sync_preview_phone_to_trash">Phone → Trash %1$d</string>
+    <string name="nas_sync_preview_nas_to_quarantine">NAS → Quarantine %1$d</string>
+    <string name="nas_sync_preview_file_copies">File copies %1$d</string>
+    <string name="nas_sync_preview_videos">%1$d of them are videos</string>
+    <string name="nas_sync_preview_newly_indexed">%1$d newly indexed (registered only, files untouched)</string>
+    <string name="nas_sync_preview_moved_only">%1$d path changes only</string>
+    <string name="nas_sync_preview_bulk_gate">%1$d blocked by the bulk gate</string>
+    <string name="nas_sync_preview_copies_held_back">%1$d copies kept (same name and size but different folder, likely another photo)</string>
+    <string name="nas_sync_preview_unresolved">%1$d unmatched (left unchanged)</string>
+    <string name="nas_sync_preview_scan_problem">Scan problem: %1$s</string>
+    <string name="nas_sync_execute">Execute as shown above</string>
+    <string name="nas_sync_preview_in_sync">Both sides match; there is nothing to execute.</string>
+    <string name="nas_sync_preview_backlog_note">Note: the %1$d items in “Historical backlog” below are unrelated to this scan — they are accumulated differences that were never aligned. Scans only handle new changes since the last baseline; handle the backlog item by item in the gallery NAS only / Phone only lists.</string>
+
+    <!-- Path probe -->
+    <string name="nas_sync_probe_title">Step by step: first failing level</string>
+    <string name="nas_sync_probe_share_root_failed">The share root is unreachable: the share name is probably wrong, or the phone is not on the home WiFi.</string>
+    <string name="nas_sync_probe_deeper_failed">The share root is reachable; the problem is deeper in the path.</string>
+
+    <!-- Skipped folders -->
+    <string name="nas_sync_pruned_collapse">Hide skipped folders</string>
+    <string name="nas_sync_pruned_expand">Show skipped folders</string>
+
+    <!-- Execution complete -->
+    <string name="nas_sync_executed_title">Execution complete</string>
+    <string name="nas_sync_executed_nas">%1$d quarantined on NAS (%2$d copies)</string>
+    <string name="nas_sync_executed_phone">%1$d moved to phone trash</string>
+    <string name="nas_sync_executed_awaiting_consent">%1$d more awaiting system dialog confirmation; they are not in the trash until confirmed.</string>
+    <string name="nas_sync_executed_go_confirm">Confirm trash in system dialog (%1$d items)</string>
+    <string name="nas_sync_executed_bulk_gate">%1$d blocked by the gate</string>
+    <string name="nas_sync_executed_baseline_ok">Baseline committed. Scan again to confirm the state.</string>
+    <string name="nas_sync_executed_baseline_missing">Baseline not written (this scan was incomplete); it will be retried next run.</string>
+
+    <!-- Historical backlog -->
+    <string name="nas_sync_backlog_diff">%1$d differences</string>
+    <string name="nas_sync_backlog_match_rate">Match rate %1$s</string>
+    <string name="nas_sync_backlog_totals">Phone %1$d / NAS %2$d / aligned %3$d</string>
+    <string name="nas_sync_backlog_ignored">%1$d ignored (no longer listed)</string>
+    <string name="nas_sync_restore">Restore</string>
+    <string name="nas_sync_backlog_in_sync">Both sides match; there are no historical differences to review.</string>
+    <string name="nas_sync_backlog_organize">Organize lists</string>
+    <string name="nas_sync_backlog_counts">NAS extra %1$d · Phone extra %2$d</string>
+    <string name="nas_sync_backlog_counts_with_mismatch">NAS extra %1$d · Phone extra %2$d · size differs %3$d</string>
+
+    <!-- Alignment spot check -->
+    <string name="nas_sync_audit_running">Group %1$d/%2$d…</string>
+    <string name="nas_sync_audit_start">Check %1$d groups</string>
+    <string name="nas_sync_audit_detail">Samples the first and last 256 KB on each side and computes SHA-256; it only reports, never deletes or moves. Identities with multiple copies on the NAS are checked first.</string>
+    <string name="nas_sync_audit_suspect">Possibly different: %1$s (NAS %2$d copies / Phone %3$d copies)</string>
+    <string name="nas_sync_audit_more_suspects">%1$d more possibly-different groups are not listed.</string>
+</resources>

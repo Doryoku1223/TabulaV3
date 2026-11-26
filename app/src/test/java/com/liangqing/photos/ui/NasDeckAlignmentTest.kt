@@ -146,9 +146,13 @@ class NasDeckAlignmentTest {
     fun `r669 header keeps stats full and reuses settings detail collapsible`() {
         val page = source("com/liangqing/photos/ui/NasDuplicateGroupsScreen.kt")
         assertTrue(
+            // r893：整句进资源（中文字面量不再在页面里），语义仍是「组数/副本/可释放同段」——
+            // 钉「一次 stringResource 就吃下三段」这个结构，而不是钉字面量。
             "r669/r674：统计行是单个 Text（组数/副本/可释放同段），并进标题下小字",
-            page.contains("val statsLine = remember(") &&
-                page.contains("个副本 · 可释放 ") &&
+            Regex("val statsLine = stringResource\\([\\s\\S]{0,160}?R\\.string\\.nas_dup_stats_line")
+                .containsMatchIn(page) &&
+                Regex("R\\.string\\.nas_dup_stats_line,[\\s\\S]{0,160}?copies,[\\s\\S]{0,80}?releasableText")
+                    .containsMatchIn(page) &&
                 page.contains("statsLine,")
         )
         assertTrue(
@@ -183,10 +187,11 @@ class NasDeckAlignmentTest {
                 page.contains("val enterSelectionFor: (Long) -> Unit")
         )
         assertTrue(
+            // r893：contentDescription 也进了资源，改钉资源键（语义仍是「点对勾圈 = 查看校验结论并重新校验」）。
             "r673：详情 / 校验结论做成图标（ⓘ + 圆圈对勾，22dp），位于右上角",
             page.contains("Icons.Rounded.Info,") &&
                 page.contains("Icons.Rounded.CheckCircle,") &&
-                page.contains("查看校验结论并重新校验")
+                page.contains("R.string.nas_dup_verify_show")
         )
         assertTrue(
             "r674（用户）：「已校验」只在点对勾圈后显示，不再常显",
@@ -195,8 +200,12 @@ class NasDeckAlignmentTest {
                 page.contains("showVerifyInfo = !showVerifyInfo")
         )
         assertTrue(
+            // r893：文案已进资源，改钉「走四清单同款 LqSelectionTopBar + 单位是组 + 全选/取消全选成对」。
             "r673：选择态顶栏与四清单一致（已选 N 组 / 全选）",
-            page.contains("\"已选 ") && page.contains("取消全选")
+            page.contains("LqSelectionTopBar(") &&
+                page.contains("R.string.nas_dup_unit_group") &&
+                page.contains("R.string.nas_dup_select_all") &&
+                page.contains("R.string.nas_dup_deselect_all")
         )
     }
 

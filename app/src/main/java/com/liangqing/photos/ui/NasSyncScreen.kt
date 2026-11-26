@@ -83,10 +83,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.tabula.v3.R
 import com.tabula.v3.ui.components.LqButton
 import com.tabula.v3.ui.components.LqConfirmDialog
 import com.tabula.v3.ui.components.LqButtonTone
@@ -196,7 +198,7 @@ fun NasSyncScreen(
     ) {
         // r754：观感统一到 LqTopBar
         com.tabula.v3.ui.components.LqTopBar(
-            title = "NAS 同步",
+            title = stringResource(R.string.nas_sync_title),
             textColor = textColor,
             onBack = onBack
         )
@@ -227,7 +229,7 @@ fun NasSyncScreen(
                     onOpenGallery = onOpenGallery,
                     onRequestTrashConsent = onRequestTrashConsent
                 )
-                SettingsSection("常用", textColor, topGap = SettingsSpacing.SectionGap - 12.dp) {
+                SettingsSection(stringResource(R.string.nas_sync_section_common), textColor, topGap = SettingsSpacing.SectionGap - 12.dp) {
                     NasCommonCard(
                         vm = vm,
                         cardColor = cardColor,
@@ -241,7 +243,7 @@ fun NasSyncScreen(
             }
 
             // ④ 设置：总开关始终可见（未启用时整页只剩这一张卡）。
-            SettingsSection("设置", textColor, topGap = SettingsSpacing.SectionGap - 12.dp) {
+            SettingsSection(stringResource(R.string.nas_sync_section_settings), textColor, topGap = SettingsSpacing.SectionGap - 12.dp) {
                 NasEnableCard(vm, cardColor, textColor, isDarkTheme)
             }
 
@@ -254,10 +256,10 @@ fun NasSyncScreen(
                     SettingsItem(
                         icon = Icons.Outlined.Cloud,
                         iconTint = LqColor.secondaryText(),
-                        title = "同步设置",
+                        title = stringResource(R.string.nas_sync_settings_group_title),
                         // r643：右值限宽 42% 后四项会在「方/向」中间折行（难看），这里只留三项，
                         // 整行回到一行；「自动扫描」那一块展开后就在下面，不必挤在摘要里。
-                        value = "连接 / 范围 / 方向",
+                        value = stringResource(R.string.nas_sync_settings_group_value),
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor,
                         onClick = { showSettings = !showSettings }
@@ -265,7 +267,7 @@ fun NasSyncScreen(
                 }
 
             if (showSettings) {
-                SettingsSection("连接", textColor, topGap = SettingsSpacing.SectionGap - 12.dp) {
+                SettingsSection(stringResource(R.string.nas_sync_section_connection), textColor, topGap = SettingsSpacing.SectionGap - 12.dp) {
                     SettingsGroup(cardColor) {
                         ConnectionStatusRow(vm, textColor, secondaryTextColor)
                         Divider(isDarkTheme)
@@ -273,15 +275,16 @@ fun NasSyncScreen(
                     }
                 }
 
-                SettingsSection("备份范围", textColor, topGap = SettingsSpacing.SectionGap - 12.dp) {
+                SettingsSection(stringResource(R.string.nas_sync_section_scope), textColor, topGap = SettingsSpacing.SectionGap - 12.dp) {
                     SettingsGroup(cardColor) {
                         // 与设置页的其它条目用同一个 SettingsItem：图标底色块、标题、右侧值、箭头都由它决定。
                         // 之前这里手搓了一行，图标尺寸、缩进、右侧文字样式都和别处不一样，整页看着"没对齐"。
                         SettingsItem(
                             icon = Icons.Outlined.Folder,
                             iconTint = LqColor.AccentBlue,
-                            title = "同步的手机文件夹",
-                            value = if (vm.syncFolders.isEmpty()) "全部" else "已选 ${vm.syncFolders.size} 个",
+                            title = stringResource(R.string.nas_sync_phone_folders_title),
+                            value = if (vm.syncFolders.isEmpty()) stringResource(R.string.nas_sync_phone_folders_all)
+                            else stringResource(R.string.nas_sync_phone_folders_selected_count, vm.syncFolders.size),
                             textColor = textColor,
                             secondaryTextColor = secondaryTextColor,
                             onClick = {
@@ -291,18 +294,17 @@ fun NasSyncScreen(
                         )
                         Divider(isDarkTheme)
                         Caption(
-                            "只同步这里选中的文件夹。没备份到 NAS 的文件夹如果不排除，会永远出现在「手机独有」里，" +
-                                "清单和匹配率都不准。默认全部。"
+                            stringResource(R.string.nas_sync_phone_folders_caption)
                         )
                     }
                 }
 
-                SettingsSection("同步方向（各自独立）", textColor, topGap = SettingsSpacing.SectionGap - 12.dp) {
+                SettingsSection(stringResource(R.string.nas_sync_section_direction), textColor, topGap = SettingsSpacing.SectionGap - 12.dp) {
                     SettingsGroup(cardColor) {
                         SettingsSwitchItem(
                             icon = Icons.Outlined.CloudOff,
                             iconTint = Color(0xFFFF9500),
-                            title = "手机删除时：镜像删除",
+                            title = stringResource(R.string.nas_sync_phone_delete_mirror_title),
                             textColor = textColor,
                             checked = mirrorPhone,
                             onCheckedChange = { vm.updatePolicy(it, mirrorNas, policy.allowBulkMirror) }
@@ -311,9 +313,9 @@ fun NasSyncScreen(
                             if (mirrorPhone)
                                 // r656（用户拍板文案候选 A）：88 字精到 39 字，代价是丢具体路径名与放回入口——
                                 // 实际路径与放回动作在「图库 → 隔离区」页里有完整说明，这里不重复。
-                                "手机删掉的会隔离到 NAS 隔离区，可放回；删手机腾空间也会连删 NAS 备份。"
+                                stringResource(R.string.nas_sync_phone_delete_mirror_on)
                             else
-                                "NAS 保持不动。后果：手机这份从此没有 NAS 备份，两个库永久分叉，工具不再提示。"
+                                stringResource(R.string.nas_sync_phone_delete_mirror_off)
                         )
 
                         Divider(isDarkTheme)
@@ -321,16 +323,16 @@ fun NasSyncScreen(
                         SettingsSwitchItem(
                             icon = Icons.Outlined.CloudDone,
                             iconTint = LqColor.AccentBlue,
-                            title = "NAS 删除时：镜像删除",
+                            title = stringResource(R.string.nas_sync_nas_delete_mirror_title),
                             textColor = textColor,
                             checked = mirrorNas,
                             onCheckedChange = { vm.updatePolicy(mirrorPhone, it, policy.allowBulkMirror) }
                         )
                         Caption(
                             if (mirrorNas)
-                                "NAS 上消失的照片会进手机系统「最近删除」，保留期限由系统决定，可在那里恢复。"
+                                stringResource(R.string.nas_sync_nas_delete_mirror_on)
                             else
-                                "手机保持不动。后果：手机那份从此没有 NAS 备份，两个库永久分叉，工具不再提示。"
+                                stringResource(R.string.nas_sync_nas_delete_mirror_off)
                         )
 
                         Divider(isDarkTheme)
@@ -338,66 +340,64 @@ fun NasSyncScreen(
                         SettingsSwitchItem(
                             icon = Icons.Outlined.RuleFolder,
                             iconTint = Color(0xFFFF3B30),
-                            title = "允许大批量镜像（临时）",
+                            title = stringResource(R.string.nas_sync_bulk_mirror_title),
                             textColor = textColor,
                             checked = policy.allowBulkMirror,
                             onCheckedChange = { vm.updatePolicy(mirrorPhone, mirrorNas, it) }
                         )
-                        Caption("平时关闭。打开后，相册里一次删超过 300 项也会按上面的档位执行 —— 这是腾空间误删归档的最后闸门。")
+                        Caption(stringResource(R.string.nas_sync_bulk_mirror_caption))
                     }
                 }
 
-                SettingsSection("自动扫描", textColor, topGap = SettingsSpacing.SectionGap - 12.dp) {
+                SettingsSection(stringResource(R.string.nas_sync_section_auto_scan), textColor, topGap = SettingsSpacing.SectionGap - 12.dp) {
                     SettingsGroup(cardColor) {
                         SettingsItem(
                             icon = Icons.Outlined.Autorenew,
                             iconTint = LqColor.AccentBlue,
-                            title = "打开 App 时自动扫描",
+                            title = stringResource(R.string.nas_sync_auto_scan_title),
                             value = when (vm.autoScanIntervalMinutes) {
-                                0 -> "每次都扫"
-                                -1 -> "仅手动扫描"
-                                else -> "间隔 " + vm.autoScanIntervalMinutes + " 分钟"
+                                0 -> stringResource(R.string.nas_sync_auto_scan_every_time)
+                                -1 -> stringResource(R.string.nas_sync_auto_scan_manual_only)
+                                else -> stringResource(R.string.nas_sync_auto_scan_interval_value, vm.autoScanIntervalMinutes)
                             },
                             textColor = textColor,
                             secondaryTextColor = secondaryTextColor,
                             onClick = { showAutoScanSheet = true }
                         )
                         Divider(isDarkTheme)
-                        Caption("只在 WiFi 下自动扫描；手动刷新不受间隔与网络限制。")
+                        Caption(stringResource(R.string.nas_sync_auto_scan_caption))
                         InfoDetail(
-                            "自动扫描只在 WiFi（非计费网络）下跑，移动数据下会跳过、下次开 App 再试；" +
-                                "节流期间打开 App 只显示上次扫描结果，不联网；手动刷新（NAS 同步页按钮、图库刷新、" +
-                                "清单页重新扫描）永远立即扫，不受间隔与网络限制。"
+                            stringResource(R.string.nas_sync_auto_scan_detail)
                         )
                     }
                 }
 
                 // r200 ⑥：上次执行断点。只提示，用户不点就完全不生效。
                 if (vm.offersResume()) {
-                    SettingsSection("上次执行", textColor, topGap = SettingsSpacing.SectionGap - 12.dp) {
+                    SettingsSection(stringResource(R.string.nas_sync_section_last_execution), textColor, topGap = SettingsSpacing.SectionGap - 12.dp) {
                         SettingsGroup(cardColor) {
                             SettingsItem(
                                 icon = Icons.Outlined.History,
                                 iconTint = Color(0xFFFF9500),
                                 title = com.liangqing.photos.sync.ExecutionCheckpointPolicy.progressLabel(vm.checkpoint),
-                                value = "继续",
+                                value = stringResource(R.string.nas_sync_resume),
                                 textColor = textColor,
                                 secondaryTextColor = secondaryTextColor,
                                 onClick = { vm.resumeLastExecution() }
                             )
                             Divider(isDarkTheme)
-                            Caption("重新扫描并跳过上次已完成的项；仍需你在预览里确认才会执行，不会自动动文件。")
+                            Caption(stringResource(R.string.nas_sync_resume_caption))
                         }
                     }
                 }
 
                 // r200 ④/⑤：后台周期扫描与通知。复用设置页同款构件，深浅主题自动跟随。
-                SettingsSection("后台周期扫描", textColor, topGap = SettingsSpacing.SectionGap - 12.dp) {
+                SettingsSection(stringResource(R.string.nas_sync_section_background), textColor, topGap = SettingsSpacing.SectionGap - 12.dp) {
                     SettingsGroup(cardColor) {
                         SettingsSwitchItem(
                             icon = Icons.Outlined.Autorenew,
                             iconTint = LqColor.AccentBlue,
-                            title = "启用后台周期扫描",
+                            title = stringResource(R.string.nas_sync_background_enable),
                             textColor = textColor,
                             checked = vm.schedule.enabled,
                             onCheckedChange = { enabled ->
@@ -409,7 +409,7 @@ fun NasSyncScreen(
                         SettingsItem(
                             icon = Icons.Outlined.Autorenew,
                             iconTint = LqColor.secondaryText(),
-                            title = "扫描周期",
+                            title = stringResource(R.string.nas_sync_period_title),
                             value = com.liangqing.photos.nas.NasSchedulePolicy.periodLabel(vm.schedule.intervalHours),
                             textColor = textColor,
                             secondaryTextColor = secondaryTextColor,
@@ -419,7 +419,7 @@ fun NasSyncScreen(
                         SettingsSwitchItem(
                             icon = Icons.Outlined.Cloud,
                             iconTint = Color(0xFF34C759),
-                            title = "仅充电时扫描",
+                            title = stringResource(R.string.nas_sync_require_charging),
                             textColor = textColor,
                             checked = vm.schedule.requireCharging,
                             onCheckedChange = { vm.updateSchedule(vm.schedule.copy(requireCharging = it)) }
@@ -428,7 +428,7 @@ fun NasSyncScreen(
                         SettingsSwitchItem(
                             icon = Icons.Outlined.Cloud,
                             iconTint = Color(0xFF34C759),
-                            title = "仅 WiFi（非计费网络）",
+                            title = stringResource(R.string.nas_sync_require_unmetered),
                             textColor = textColor,
                             checked = vm.schedule.requireUnmetered,
                             onCheckedChange = { vm.updateSchedule(vm.schedule.copy(requireUnmetered = it)) }
@@ -437,7 +437,7 @@ fun NasSyncScreen(
                         SettingsItem(
                             icon = Icons.Outlined.History,
                             iconTint = LqColor.secondaryText(),
-                            title = "允许时段",
+                            title = stringResource(R.string.nas_sync_window_title),
                             value = com.liangqing.photos.nas.NasSchedulePolicy.windowLabel(
                                 vm.schedule.startHour, vm.schedule.endHour
                             ),
@@ -449,7 +449,7 @@ fun NasSyncScreen(
                         SettingsSwitchItem(
                             icon = Icons.Outlined.CloudDone,
                             iconTint = LqColor.AccentBlue,
-                            title = "扫描完成通知",
+                            title = stringResource(R.string.nas_sync_notify_title),
                             textColor = textColor,
                             checked = vm.schedule.notifyEnabled,
                             onCheckedChange = { notify ->
@@ -458,10 +458,9 @@ fun NasSyncScreen(
                             }
                         )
                         Divider(isDarkTheme)
-                        Caption("后台只做只读扫描，不执行任何删除 / 隔离。")
+                        Caption(stringResource(R.string.nas_sync_background_caption))
                         InfoDetail(
-                            "后台只做只读扫描与对账，不执行任何删除 / 隔离。App 没打开时按系统调度运行，" +
-                                "国产 ROM 可能延迟；没授权通知时照常扫描，只是不弹提醒。"
+                            stringResource(R.string.nas_sync_background_detail)
                         )
                     }
                 }
@@ -474,7 +473,7 @@ fun NasSyncScreen(
                         Modifier.padding(top = 16.dp, start = 16.dp, end = 16.dp),
                         Arrangement.spacedBy(4.dp)
                     ) {
-                        Detail("NAS 上的备份目录", secondaryTextColor)
+                        Detail(stringResource(R.string.nas_sync_backup_dir_label), secondaryTextColor)
                         Detail(
                             "/" + vm.shareName.trim('/') + "/" + vm.photosBackupPath.trim('/'),
                             textColor
@@ -483,10 +482,7 @@ fun NasSyncScreen(
                     // r642（用户报障）：不写死品牌 —— 群晖 / 威联通 / 绿联 / TrueNAS 等都能用；
                     // 也不假设「按月份建目录」：有的 NAS 会建（Camera/2026-07/），有的不会，代码递归扫描、两种都算。
                     InfoDetail(
-                        "在你的 NAS 上就是「" + vm.shareName + "」共享下的 " + vm.photosBackupPath + "。\n" +
-                            "不同 NAS 的备份工具归档方式不一样：有的会在里面按月建子目录（如 Camera/2026-07/），" +
-                            "有的直接把文件放在同一层。本工具递归扫描，文件在哪一层都算数，" +
-                            "不需要你手动改成某一种结构；同一张照片如果有多个副本，隔离时会一起搬走。"
+                        stringResource(R.string.nas_sync_backup_dir_detail, vm.shareName, vm.photosBackupPath)
                     )
                 }
             }
@@ -520,31 +516,31 @@ fun NasSyncScreen(
     // 自动扫描间隔：与设置页「彻底删除方式」同一交互形态（BottomSheet + OptionItem）。
     if (showAutoScanSheet) {
         CustomBottomSheet(
-            title = "打开 App 时自动扫描",
+            title = stringResource(R.string.nas_sync_auto_scan_title),
             onDismiss = { showAutoScanSheet = false },
             containerColor = cardColor,
             textColor = textColor
         ) {
             com.tabula.v3.ui.screens.OptionItem(
-                "每次都扫", vm.autoScanIntervalMinutes == 0, LqColor.AccentBlue, textColor
+                stringResource(R.string.nas_sync_auto_scan_every_time), vm.autoScanIntervalMinutes == 0, LqColor.AccentBlue, textColor
             ) {
                 vm.updateAutoScanInterval(0)
                 showAutoScanSheet = false
             }
             com.tabula.v3.ui.screens.OptionItem(
-                "间隔 15 分钟", vm.autoScanIntervalMinutes == 15, LqColor.AccentBlue, textColor
+                stringResource(R.string.nas_sync_auto_scan_15), vm.autoScanIntervalMinutes == 15, LqColor.AccentBlue, textColor
             ) {
                 vm.updateAutoScanInterval(15)
                 showAutoScanSheet = false
             }
             com.tabula.v3.ui.screens.OptionItem(
-                "间隔 30 分钟", vm.autoScanIntervalMinutes == 30, LqColor.AccentBlue, textColor
+                stringResource(R.string.nas_sync_auto_scan_30), vm.autoScanIntervalMinutes == 30, LqColor.AccentBlue, textColor
             ) {
                 vm.updateAutoScanInterval(30)
                 showAutoScanSheet = false
             }
             com.tabula.v3.ui.screens.OptionItem(
-                "仅手动扫描", vm.autoScanIntervalMinutes == -1, LqColor.AccentBlue, textColor
+                stringResource(R.string.nas_sync_auto_scan_manual_only), vm.autoScanIntervalMinutes == -1, LqColor.AccentBlue, textColor
             ) {
                 vm.updateAutoScanInterval(-1)
                 showAutoScanSheet = false
@@ -555,7 +551,7 @@ fun NasSyncScreen(
     // r200 ④ 扫描周期：只给预设值，避免 WorkManager 周期低于 15 分钟下限。
     if (showPeriodSheet) {
         CustomBottomSheet(
-            title = "扫描周期",
+            title = stringResource(R.string.nas_sync_period_title),
             onDismiss = { showPeriodSheet = false },
             containerColor = cardColor,
             textColor = textColor
@@ -576,7 +572,7 @@ fun NasSyncScreen(
     // r200 ④ 允许时段：全天 / 白天 / 夜间（跨午夜那支由纯函数判）。
     if (showWindowSheet) {
         CustomBottomSheet(
-            title = "允许时段",
+            title = stringResource(R.string.nas_sync_window_title),
             onDismiss = { showWindowSheet = false },
             containerColor = cardColor,
             textColor = textColor
@@ -633,12 +629,12 @@ private fun FolderPickerDialog(
         ) {
             // r754：观感统一到 LqTopBar；右侧「确定」走 trailing 槽
             com.tabula.v3.ui.components.LqTopBar(
-                title = "选择要同步的文件夹",
+                title = stringResource(R.string.nas_sync_folder_picker_title),
                 textColor = textColor,
                 onBack = onDismiss,
                 trailing = {
                     TextButton(onClick = { onConfirm(draft) }) {
-                        Text("确定", color = LqColor.AccentBlue, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.nas_sync_confirm), color = LqColor.AccentBlue, fontWeight = FontWeight.Bold)
                     }
                 }
             )
@@ -646,7 +642,7 @@ private fun FolderPickerDialog(
             // 分区标题有自己的左缩（`SettingsSpacing.HeaderStart`），套一层带补白的 Box 才能
             // 与下面加过 gutter 的行左缘对齐（r800）。
             Box(Modifier.fillMaxWidth().padding(horizontal = gutter)) {
-                SectionHeader("备份范围", textColor)
+                SectionHeader(stringResource(R.string.nas_sync_section_scope), textColor)
             }
             Row(
                 Modifier
@@ -655,20 +651,21 @@ private fun FolderPickerDialog(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    if (draft.isEmpty()) "全部 ${folders.size} 个文件夹（不勾选 = 全部）" else "已选 ${draft.size} / ${folders.size} 个文件夹",
+                    if (draft.isEmpty()) stringResource(R.string.nas_sync_folder_picker_all, folders.size)
+                    else stringResource(R.string.nas_sync_folder_picker_selected, draft.size, folders.size),
                     style = MaterialTheme.typography.bodySmall,
                     color = secondaryTextColor
                 )
                 Box(Modifier.weight(1f))
                 Text(
-                    "全选",
+                    stringResource(R.string.nas_sync_select_all),
                     color = LqColor.AccentBlue,
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { draft = folders.mapTo(HashSet()) { it.relativePath } }
                 )
                 Spacer(Modifier.width(16.dp))
                 Text(
-                    "清空",
+                    stringResource(R.string.nas_sync_clear),
                     color = secondaryTextColor,
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { draft = emptySet() }
@@ -677,13 +674,13 @@ private fun FolderPickerDialog(
 
             when {
                 loading -> Text(
-                    "读取手机文件夹…",
+                    stringResource(R.string.nas_sync_folders_loading),
                     style = MaterialTheme.typography.bodySmall,
                     color = secondaryTextColor,
                     modifier = Modifier.padding(16.dp).padding(horizontal = gutter)
                 )
                 folders.isEmpty() -> Text(
-                    "没有可选的文件夹。",
+                    stringResource(R.string.nas_sync_folders_empty),
                     style = MaterialTheme.typography.bodySmall,
                     color = secondaryTextColor,
                     modifier = Modifier.padding(16.dp).padding(horizontal = gutter)
@@ -704,8 +701,16 @@ private fun FolderPickerDialog(
                         val checked = folder.relativePath in draft
                         FolderRow(
                             title = folderName(folder.relativePath),
-                            subtitle = folderParent(folder.relativePath) + " · " + folder.itemCount + " 项" +
-                                if (folder.hasVideo) " · 含视频" else "",
+                            subtitle = if (folder.hasVideo)
+                                stringResource(
+                                    R.string.nas_sync_folder_subtitle_items_video,
+                                    folderParent(folder.relativePath), folder.itemCount
+                                )
+                            else
+                                stringResource(
+                                    R.string.nas_sync_folder_subtitle_items,
+                                    folderParent(folder.relativePath), folder.itemCount
+                                ),
                             checked = checked,
                             textColor = textColor,
                             secondaryTextColor = secondaryTextColor
@@ -723,7 +728,7 @@ private fun FolderPickerDialog(
                     if (staleKeys.isNotEmpty()) {
                         item(key = "stale_header") {
                             Text(
-                                "以下 ${staleKeys.size} 个文件夹当前不在手机上（仍然计入范围，点一下可去掉）：",
+                                stringResource(R.string.nas_sync_stale_folders_header, staleKeys.size),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = secondaryTextColor,
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
@@ -734,7 +739,7 @@ private fun FolderPickerDialog(
                             val checked = key in draft
                             FolderRow(
                                 title = folderName(key),
-                                subtitle = folderParent(key) + " · 已不在手机上",
+                                subtitle = stringResource(R.string.nas_sync_folder_subtitle_stale, folderParent(key)),
                                 checked = checked,
                                 textColor = textColor,
                                 secondaryTextColor = secondaryTextColor
@@ -797,7 +802,7 @@ private fun FolderRow(
         if (checked) {
             Icon(
                 Icons.Filled.Check,
-                contentDescription = "已选中",
+                contentDescription = stringResource(R.string.nas_sync_checked),
                 tint = LqColor.AccentBlue,
                 modifier = Modifier.size(22.dp)
             )
@@ -983,27 +988,28 @@ private fun NasStatusCard(
                 val sameDay = cal.get(java.util.Calendar.YEAR) == now.get(java.util.Calendar.YEAR) &&
                     cal.get(java.util.Calendar.DAY_OF_YEAR) == now.get(java.util.Calendar.DAY_OF_YEAR)
                 val dirs = vm.lastScanDirs?.let { (visited, pruned) ->
-                    if (pruned > 0) "（列 $visited 个目录，跳过 $pruned 个未变）" else "（列 $visited 个目录）"
+                    if (pruned > 0) stringResource(R.string.nas_sync_last_scan_dirs_pruned, visited, pruned)
+                    else stringResource(R.string.nas_sync_last_scan_dirs, visited)
                 }.orEmpty()
-                val text = if (sameDay) "上次扫描：今天 $hm" else {
-                    "上次扫描：" + com.tabula.v3.ui.util.LqDateFormat.shortDateTime(millis)
+                val text = if (sameDay) stringResource(R.string.nas_sync_last_scan_today, hm) else {
+                    stringResource(R.string.nas_sync_last_scan_at, com.tabula.v3.ui.util.LqDateFormat.shortDateTime(millis))
                 } + dirs
                 Text(text, fontSize = LqFont.Caption, color = secondaryTextColor)
             }
             if (vm.lastSyncAtMillis > 0L) {
                 Text(
-                    "上次执行同步：" + formatSyncStamp(vm.lastSyncAtMillis),
+                    stringResource(R.string.nas_sync_last_sync, formatSyncStamp(vm.lastSyncAtMillis)),
                     fontSize = LqFont.Caption,
                     color = secondaryTextColor
                 )
             }
             if (vm.cacheSavedAtMillis == null && vm.lastSyncAtMillis <= 0L) {
-                Text("还没扫描过", fontSize = LqFont.Caption, color = secondaryTextColor)
+                Text(stringResource(R.string.nas_sync_never_scanned), fontSize = LqFont.Caption, color = secondaryTextColor)
             }
         }
         val toastCtx = androidx.compose.ui.platform.LocalContext.current
         PrimaryActionButton(
-            text = if (state is SyncUiState.Scanning) state.progressText() else "扫描并预览",
+            text = if (state is SyncUiState.Scanning) state.progressText() else stringResource(R.string.nas_sync_scan_preview),
             dark = isDarkTheme,
             enabled = state !is SyncUiState.Scanning,
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
@@ -1029,19 +1035,18 @@ private fun NasEnableCard(
         SettingsSwitchItem(
             icon = Icons.Outlined.Cloud,
             iconTint = LqColor.AccentBlue,
-            title = "启用 NAS 同步",
+            title = stringResource(R.string.nas_sync_enable_title),
             textColor = textColor,
             checked = vm.nasEnabled,
             onCheckedChange = { vm.updateNasEnabled(it) }
         )
         Divider(isDarkTheme)
         Caption(
-            if (vm.nasEnabled) "已启用：连接设置、「整理范围 → NAS」与图库里的 NAS 清单都会出现。"
-            else "关闭后不连接 NAS，也不扫描照片。"
+            if (vm.nasEnabled) stringResource(R.string.nas_sync_enable_caption_on)
+            else stringResource(R.string.nas_sync_enable_caption_off)
         )
         InfoDetail(
-            "关闭时不会连接 NAS，也不会扫描你的照片；「整理范围」里不会出现 NAS，" +
-                "图库里也不会有 NAS 清单。打开后才需要填地址和账号。"
+            stringResource(R.string.nas_sync_enable_detail)
         )
     }
 }
@@ -1061,8 +1066,8 @@ private fun NasCommonCard(
         SettingsItem(
             icon = Icons.Outlined.Image,
             iconTint = Color(0xFF34C759),
-            title = "在图库中查看",
-            value = if (vm.quarantineCount > 0) "隔离区 ${vm.quarantineCount} 项" else "",
+            title = stringResource(R.string.nas_sync_open_in_gallery),
+            value = if (vm.quarantineCount > 0) stringResource(R.string.nas_sync_quarantine_count, vm.quarantineCount) else "",
             textColor = textColor,
             secondaryTextColor = secondaryTextColor,
             onClick = onOpenGallery
@@ -1071,8 +1076,8 @@ private fun NasCommonCard(
         SettingsItem(
             icon = Icons.Outlined.History,
             iconTint = LqColor.secondaryText(),
-            title = "同步历史报告",
-            value = if (vm.scanHistory.isNotEmpty()) "${vm.scanHistory.size} 轮" else "",
+            title = stringResource(R.string.nas_sync_history_report),
+            value = if (vm.scanHistory.isNotEmpty()) stringResource(R.string.nas_sync_rounds_count, vm.scanHistory.size) else "",
             textColor = textColor,
             secondaryTextColor = secondaryTextColor,
             onClick = {
@@ -1112,13 +1117,14 @@ private fun NasResultSection(
     var showRelease by remember { mutableStateOf(false) }
     var approvedKeys by remember { mutableStateOf(emptySet<String>()) }
 
-    SettingsSection("本轮结果", textColor, topGap = SettingsSpacing.SectionGap - 12.dp) {
+    SettingsSection(stringResource(R.string.nas_sync_section_result), textColor, topGap = SettingsSpacing.SectionGap - 12.dp) {
         when (state) {
             is SyncUiState.MissingConfiguration ->
-                StatusBanner("还没配好 NAS 地址、账号或共享路径。", true, cardColor, textColor)
+                StatusBanner(stringResource(R.string.nas_sync_missing_config), true, cardColor, textColor)
 
             is SyncUiState.Failed -> StatusBanner(
-                "失败：${state.message}", true, cardColor, textColor, "重新扫描"
+                stringResource(R.string.nas_sync_failed, state.message), true, cardColor, textColor,
+                stringResource(R.string.nas_sync_rescan)
             ) { vm.scanAndPlan() }
 
             is SyncUiState.Planned -> {
@@ -1136,28 +1142,26 @@ private fun NasResultSection(
                     SettingsGroup(cardColor) {
                         Column(Modifier.padding(16.dp), Arrangement.spacedBy(10.dp)) {
                             Text(
-                                "本轮已被熔断，什么都不会动。",
+                                stringResource(R.string.nas_sync_circuit_breaker_title),
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                 color = textColor
                             )
                             Detail(
                                 if (breaker == AbortReason.SCALE_CIRCUIT_BREAKER)
-                                    "如果这批消失是你在 NAS 上手动清出来的，可以「只重建基线」承认它（零删除）；" +
-                                        "也可以逐项过目，只对确认过的几项执行镜像删除。"
+                                    stringResource(R.string.nas_sync_circuit_breaker_nas_detail)
                                 else
-                                    "手机侧读到的条目比上次少得离谱，先确认相册权限没被收回。" +
-                                        "若确实是自己在手机上删的，可以逐项过目后只放行那几项。",
+                                    stringResource(R.string.nas_sync_circuit_breaker_phone_detail),
                                 secondaryTextColor
                             )
                             if (breaker == AbortReason.SCALE_CIRCUIT_BREAKER) {
                                 SecondaryActionButton(
-                                    "只重建基线，本轮不删任何东西",
+                                    stringResource(R.string.nas_sync_rebase_only),
                                     dark = isDarkTheme,
                                     onClick = { vm.rebaseAndCommit() }
                                 )
                             }
                             SecondaryActionButton(
-                                "逐项过目并放行",
+                                stringResource(R.string.nas_sync_review_release),
                                 dark = isDarkTheme,
                                 onClick = { approvedKeys = emptySet(); showRelease = true }
                             )
@@ -1165,7 +1169,7 @@ private fun NasResultSection(
                     }
                 }
 
-                SettingsSection("历史积压（两侧从未对齐的部分）", textColor, topGap = SettingsSpacing.SectionGap - 12.dp) {
+                SettingsSection(stringResource(R.string.nas_sync_section_backlog), textColor, topGap = SettingsSpacing.SectionGap - 12.dp) {
                     SettingsGroup(cardColor) {
                         BacklogSummary(
                             backlog = state.backlog,
@@ -1185,11 +1189,11 @@ private fun NasResultSection(
 
             is SyncUiState.RebaseReported -> SettingsGroup(cardColor) {
                 Column(Modifier.padding(16.dp), Arrangement.spacedBy(6.dp)) {
-                    Text("基线已重建", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = textColor)
-                    Detail("手机与 NAS 都没有被改动，本轮零删除。", textColor)
+                    Text(stringResource(R.string.nas_sync_rebase_done_title), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = textColor)
+                    Detail(stringResource(R.string.nas_sync_rebase_done_body), textColor)
                     Detail(
-                        if (state.report.baselineCommitted) "可以重新扫描了。"
-                        else "基线未写入（本轮扫描不完整），重新扫描后再点。",
+                        if (state.report.baselineCommitted) stringResource(R.string.nas_sync_rebase_done_can_rescan)
+                        else stringResource(R.string.nas_sync_rebase_not_committed),
                         if (state.report.baselineCommitted) secondaryTextColor else MaterialTheme.colorScheme.error
                     )
                 }
@@ -1197,10 +1201,10 @@ private fun NasResultSection(
 
             is SyncUiState.BacklogCleaned -> SettingsGroup(cardColor) {
                 Column(Modifier.padding(16.dp), Arrangement.spacedBy(6.dp)) {
-                    Text("积压清理完成", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = textColor)
+                    Text(stringResource(R.string.nas_sync_backlog_cleaned_title), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = textColor)
                     Detail("已把 ${state.report.nasPathsMoved} 个副本移入隔离区，手机侧未做任何改动。", textColor)
-                    Detail("隔离只是搬走，不释放 NAS 空间；要腾空间需在「图库 → 隔离区」里勾选后手动删除。", secondaryTextColor)
-                    state.report.nasFailures.forEach { Detail("NAS 失败：$it", MaterialTheme.colorScheme.error) }
+                    Detail(stringResource(R.string.nas_sync_backlog_cleaned_detail), secondaryTextColor)
+                    state.report.nasFailures.forEach { Detail(stringResource(R.string.nas_sync_nas_failure, it), MaterialTheme.colorScheme.error) }
                 }
             }
 
@@ -1214,11 +1218,10 @@ private fun NasResultSection(
     if (showRelease) {
         val candidates = vm.releaseCandidates()
         LqConfirmDialog(
-            title = "逐项过目并放行",
-            text = "共 ${candidates.size} 项疑似消失。只勾你确认是自己清理的那些；没勾的一律不动。" +
-                "放行后会按同步方向执行镜像动作，不是只改基线。",
-            confirmText = "放行选中 ${approvedKeys.size} 项",
-            cancelText = "取消",
+            title = stringResource(R.string.nas_sync_review_release),
+            text = stringResource(R.string.nas_sync_release_dialog_text, candidates.size),
+            confirmText = stringResource(R.string.nas_sync_release_confirm, approvedKeys.size),
+            cancelText = stringResource(R.string.nas_sync_cancel),
             confirmEnabled = approvedKeys.isNotEmpty(),
             onConfirm = {
                 vm.confirmRelease(approvedKeys)
@@ -1240,7 +1243,7 @@ private fun NasResultSection(
                         Column {
                             Text(key.substringBefore('@'), fontSize = LqFont.Caption, color = textColor)
                             Text(
-                                candidate.reason + " · " + candidate.nasPaths.size + " 个副本",
+                                stringResource(R.string.nas_sync_candidate_subtitle, candidate.reason, candidate.nasPaths.size),
                                 fontSize = LqFont.Micro,
                                 color = secondaryTextColor
                             )
@@ -1249,7 +1252,7 @@ private fun NasResultSection(
                 }
                 if (candidates.size > 50) {
                     Text(
-                        "另有 ${candidates.size - 50} 项未列出；本轮只放行你勾中的项。",
+                        stringResource(R.string.nas_sync_release_more_hidden, candidates.size - 50),
                         fontSize = LqFont.Caption,
                         color = secondaryTextColor
                     )
@@ -1327,16 +1330,16 @@ private fun ConnectionStatusRow(vm: NasSyncViewModel, textColor: Color, secondar
         ConnectionStatus.Unknown -> LqColor.secondaryText()
     }
     val title = when (status) {
-        is ConnectionStatus.Ok -> "已连接"
-        is ConnectionStatus.Failed -> "连接失败"
-        ConnectionStatus.Checking -> "正在连接…"
-        ConnectionStatus.Unknown -> "还没检测过"
+        is ConnectionStatus.Ok -> stringResource(R.string.nas_sync_status_connected)
+        is ConnectionStatus.Failed -> stringResource(R.string.nas_sync_status_failed)
+        ConnectionStatus.Checking -> stringResource(R.string.nas_sync_status_connecting)
+        ConnectionStatus.Unknown -> stringResource(R.string.nas_sync_status_unknown)
     }
     val detail = when (status) {
-        is ConnectionStatus.Ok -> "照片备份目录可访问：${status.path}"
+        is ConnectionStatus.Ok -> stringResource(R.string.nas_sync_status_ok_detail, status.path)
         is ConnectionStatus.Failed -> status.reason + (status.hint?.let { "\n$it" } ?: "")
         ConnectionStatus.Checking -> null
-        ConnectionStatus.Unknown -> "保存连接设置后会自动检测"
+        ConnectionStatus.Unknown -> stringResource(R.string.nas_sync_status_unknown_detail)
     }
 
     Row(
@@ -1354,7 +1357,7 @@ private fun ConnectionStatusRow(vm: NasSyncViewModel, textColor: Color, secondar
             }
         }
         if (status != ConnectionStatus.Checking) {
-            TextAction("重新检测") { vm.testConnection() }
+            TextAction(stringResource(R.string.nas_sync_retest)) { vm.testConnection() }
         }
     }
 }
@@ -1387,11 +1390,11 @@ private fun ConnectionFields(vm: NasSyncViewModel) {
     )
 
     Column(Modifier.padding(16.dp), Arrangement.spacedBy(10.dp)) {
-        OutlinedTextField(endpoint, { endpoint = it }, label = { Text("WebDAV 地址") }, singleLine = true, colors = fieldColors, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(username, { username = it }, label = { Text("账号") }, singleLine = true, colors = fieldColors, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(endpoint, { endpoint = it }, label = { Text(stringResource(R.string.nas_sync_field_endpoint)) }, singleLine = true, colors = fieldColors, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(username, { username = it }, label = { Text(stringResource(R.string.nas_sync_field_username)) }, singleLine = true, colors = fieldColors, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(
             password, { password = it },
-            label = { Text("密码") },
+            label = { Text(stringResource(R.string.nas_sync_field_password)) },
             singleLine = true,
             // r614：显隐开关——眼睛图标切换口令/明文。
             visualTransformation = if (showPassword) {
@@ -1403,7 +1406,8 @@ private fun ConnectionFields(vm: NasSyncViewModel) {
                 IconButton(onClick = { showPassword = !showPassword }) {
                     Icon(
                         if (showPassword) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                        contentDescription = if (showPassword) "隐藏密码" else "显示密码",
+                        contentDescription = if (showPassword) stringResource(R.string.nas_sync_hide_password)
+                        else stringResource(R.string.nas_sync_show_password),
                         tint = LqColor.secondaryText()
                     )
                 }
@@ -1411,20 +1415,20 @@ private fun ConnectionFields(vm: NasSyncViewModel) {
             colors = fieldColors,
             modifier = Modifier.fillMaxWidth()
         )
-        OutlinedTextField(share, { share = it }, label = { Text("共享名，如 sata11-…") }, singleLine = true, colors = fieldColors, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(photosPath, { photosPath = it }, label = { Text("相册备份相对路径") }, singleLine = true, colors = fieldColors, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(quarantinePath, { quarantinePath = it }, label = { Text("隔离区位置（相对共享名）") }, singleLine = true, colors = fieldColors, modifier = Modifier.fillMaxWidth())
-        Detail("请放在相册备份目录之外，否则 NAS 自带的相册服务会把这些照片重新索引出来", LqColor.secondaryText())
+        OutlinedTextField(share, { share = it }, label = { Text(stringResource(R.string.nas_sync_field_share)) }, singleLine = true, colors = fieldColors, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(photosPath, { photosPath = it }, label = { Text(stringResource(R.string.nas_sync_field_photos_path)) }, singleLine = true, colors = fieldColors, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(quarantinePath, { quarantinePath = it }, label = { Text(stringResource(R.string.nas_sync_field_quarantine_path)) }, singleLine = true, colors = fieldColors, modifier = Modifier.fillMaxWidth())
+        Detail(stringResource(R.string.nas_sync_quarantine_path_hint), LqColor.secondaryText())
         // r642（用户报障）：「保存连接设置」以前是 wrap-content、12dp 圆角、自取文字色的
         // OutlinedButton，和同页「按上面的内容执行」、与全 App 的 50dp 实心/描边按钮都不一样。
         // 统一走 SecondaryActionButton（同一档高度 / 圆角 / 字号 / 描边色）。
         SecondaryActionButton(
-            text = "保存连接设置",
+            text = stringResource(R.string.nas_sync_save_connection),
             dark = isDark,
             onClick = { vm.saveConnection(endpoint, username, password, share, photosPath, quarantinePath) }
         )
         Detail(
-            "只传文件名与大小等元数据到你自己的局域网 NAS；不上传任何照片或视频内容，无遥测。",
+            stringResource(R.string.nas_sync_privacy_note),
             LqColor.secondaryText()
         )
     }
@@ -1461,33 +1465,33 @@ private fun PreviewCard(
             // r645：这三个是**同一行里的三段短计数**，必须留在 Row 里（不能用两端对齐构件——
             // 它按 fillMaxWidth 排版，塞进 Row 会把后两段挤出屏幕）。
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text("手机→回收站 ${preview.phoneEntriesToTrash}", style = MaterialTheme.typography.bodySmall, color = secondaryTextColor)
-                Text("NAS→隔离区 ${preview.nasItemsToQuarantine}", style = MaterialTheme.typography.bodySmall, color = secondaryTextColor)
-                Text("文件副本 ${preview.nasPathsToMove}", style = MaterialTheme.typography.bodySmall, color = secondaryTextColor)
+                Text(stringResource(R.string.nas_sync_preview_phone_to_trash, preview.phoneEntriesToTrash), style = MaterialTheme.typography.bodySmall, color = secondaryTextColor)
+                Text(stringResource(R.string.nas_sync_preview_nas_to_quarantine, preview.nasItemsToQuarantine), style = MaterialTheme.typography.bodySmall, color = secondaryTextColor)
+                Text(stringResource(R.string.nas_sync_preview_file_copies, preview.nasPathsToMove), style = MaterialTheme.typography.bodySmall, color = secondaryTextColor)
             }
-            if (preview.videos > 0) Detail("其中视频 ${preview.videos} 项", secondaryTextColor)
-            if (preview.newlyIndexed > 0) Detail("新索引 ${preview.newlyIndexed} 项（只登记，不动文件）", secondaryTextColor)
-            if (preview.movedOnly > 0) Detail("仅改路径 ${preview.movedOnly} 项", secondaryTextColor)
-            if (preview.heldForBulkGate > 0) Detail("被大批量闸门拦下 ${preview.heldForBulkGate} 项", MaterialTheme.colorScheme.error)
+            if (preview.videos > 0) Detail(stringResource(R.string.nas_sync_preview_videos, preview.videos), secondaryTextColor)
+            if (preview.newlyIndexed > 0) Detail(stringResource(R.string.nas_sync_preview_newly_indexed, preview.newlyIndexed), secondaryTextColor)
+            if (preview.movedOnly > 0) Detail(stringResource(R.string.nas_sync_preview_moved_only, preview.movedOnly), secondaryTextColor)
+            if (preview.heldForBulkGate > 0) Detail(stringResource(R.string.nas_sync_preview_bulk_gate, preview.heldForBulkGate), MaterialTheme.colorScheme.error)
             // r647：同名同大小但目录对不上的副本被保留在原处 —— 不搬也是动作的一部分，要说出来。
             if (preview.nasCopiesHeldBack > 0) {
                 Detail(
-                    "保留 ${preview.nasCopiesHeldBack} 份副本（同名同大小但目录不同，疑似另一张）",
+                    stringResource(R.string.nas_sync_preview_copies_held_back, preview.nasCopiesHeldBack),
                     secondaryTextColor
                 )
             }
-            if (preview.unresolved > 0) Detail("无法对应 ${preview.unresolved} 项（保持不变）", secondaryTextColor)
-            preview.scanProblems.forEach { Detail("扫描问题：$it", MaterialTheme.colorScheme.error) }
+            if (preview.unresolved > 0) Detail(stringResource(R.string.nas_sync_preview_unresolved, preview.unresolved), secondaryTextColor)
+            preview.scanProblems.forEach { Detail(stringResource(R.string.nas_sync_preview_scan_problem, it), MaterialTheme.colorScheme.error) }
 
             if (preview.canExecute) {
                 // r266：与页面其它次要动作同档（46dp 描边）。执行是危险动作，不抢「扫描并预览」的主按钮权重。
                 SecondaryActionButton(
-                    text = "按上面的内容执行",
+                    text = stringResource(R.string.nas_sync_execute),
                     dark = LocalIsDarkTheme.current,
                     onClick = onConfirm
                 )
             } else if (preview.abort == null) {
-                Detail("两端一致，没有需要执行的动作。", secondaryTextColor)
+                Detail(stringResource(R.string.nas_sync_preview_in_sync), secondaryTextColor)
                 // r614（用户报障④）：用户实锤「明明 NAS 独有、手机独有都有内容，扫描却说两端一致，
                 // 历史积压又显示差异 XXX 项，无法处理」。两个数字不是同一口径：扫描只对比
                 // 「相对上次基线的变化」（没有新变化＝两端一致），历史积压是两侧从未对齐的
@@ -1495,8 +1499,7 @@ private fun PreviewCard(
                 val backlogDiff = (backlog?.nasOnly?.size ?: 0) + (backlog?.phoneOnlyCount ?: 0) + (backlog?.sizeMismatch?.size ?: 0)
                 if (backlogDiff > 0) {
                     Detail(
-                        "注意：下方「历史积压」$backlogDiff 项与本次扫描无关——那是两侧从未对齐的累计存量。" +
-                            "扫描只处理相对上次基线的新变化；存量请在图库的 NAS 独有 / 手机独有清单里逐项处置。",
+                        stringResource(R.string.nas_sync_preview_backlog_note, backlogDiff),
                         secondaryTextColor
                     )
                 }
@@ -1508,7 +1511,7 @@ private fun PreviewCard(
 private fun ProbeCard(probe: PathProbeReport, textColor: Color, secondaryTextColor: Color) {
     Column(Modifier.padding(16.dp), Arrangement.spacedBy(6.dp)) {
         Text(
-            "逐级定位：第一个失败的层级",
+            stringResource(R.string.nas_sync_probe_title),
             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
             color = textColor
         )
@@ -1520,8 +1523,8 @@ private fun ProbeCard(probe: PathProbeReport, textColor: Color, secondaryTextCol
             )
         }
         Detail(
-            if (probe.failedAtShareRoot) "共享根就不通：多半是共享名写错，或手机没连上家里的 WiFi。"
-            else "共享根能通，问题在更深的路径。",
+            if (probe.failedAtShareRoot) stringResource(R.string.nas_sync_probe_share_root_failed)
+            else stringResource(R.string.nas_sync_probe_deeper_failed),
             secondaryTextColor
         )
     }
@@ -1560,11 +1563,11 @@ private fun NasDuplicateReportRow(
     SettingsItem(
         icon = Icons.Outlined.RuleFolder,
         iconTint = LqColor.AccentBlue,
-        title = "NAS 内重复文件",
+        title = stringResource(R.string.nas_sync_duplicates_title),
         value = when {
-            loading -> "正在盘点…"
-            redundantCount == 0 -> "在图库中查看"
-            else -> "$redundantCount 个副本"
+            loading -> stringResource(R.string.nas_sync_duplicates_loading)
+            redundantCount == 0 -> stringResource(R.string.nas_sync_open_in_gallery)
+            else -> stringResource(R.string.nas_sync_copies_count, redundantCount)
         },
         textColor = textColor,
         secondaryTextColor = secondaryTextColor,
@@ -1585,8 +1588,8 @@ private fun PrunedDirectoriesNote(
         SettingsItem(
             icon = Icons.Outlined.Folder,
             iconTint = LqColor.secondaryText(),
-            title = if (expanded) "收起跳过的目录" else "查看跳过的目录",
-            value = "${paths.size} 个",
+            title = if (expanded) stringResource(R.string.nas_sync_pruned_collapse) else stringResource(R.string.nas_sync_pruned_expand),
+            value = stringResource(R.string.nas_sync_count_items, paths.size),
             textColor = textColor,
             secondaryTextColor = secondaryTextColor,
             showArrow = false,
@@ -1625,17 +1628,17 @@ private fun ResultCard(
     val scope = rememberCoroutineScope()
     SettingsGroup(cardColor) {
         Column(Modifier.padding(16.dp), Arrangement.spacedBy(6.dp)) {
-            Text("执行完成", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = textColor)
-            Detail("NAS 隔离 ${state.report.identitiesQuarantinedOnNas} 项（${state.report.nasPathsMoved} 个副本）", textColor)
-            Detail("手机移入回收站 ${state.report.phoneEntriesTrashed} 项", textColor)
+            Text(stringResource(R.string.nas_sync_executed_title), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = textColor)
+            Detail(stringResource(R.string.nas_sync_executed_nas, state.report.identitiesQuarantinedOnNas, state.report.nasPathsMoved), textColor)
+            Detail(stringResource(R.string.nas_sync_executed_phone, state.report.phoneEntriesTrashed), textColor)
             if (state.report.phoneAwaitingConsent > 0) {
                 // 系统回收站请求只是"生成了一个待确认的弹窗"，不点就什么都没删。
                 // 以前这里只报数、不给入口，用户以为已经删完了。入口形态与手机独有清单页保持一致。
                 // r656（用户拍板文案候选 B）：「等你在系统弹窗里确认」→「待系统弹窗确认」。
-                Detail("另有 ${state.report.phoneAwaitingConsent} 项待系统弹窗确认；不确认就还没进回收站。", secondaryTextColor)
+                Detail(stringResource(R.string.nas_sync_executed_awaiting_consent, state.report.phoneAwaitingConsent), secondaryTextColor)
                 // r654（UI 自查）：OutlinedButton → LqButton（r650 规矩收尾；默认描边浅色玻璃隐形）。
                 LqButton(
-                    text = "去系统确认移入回收站（${state.report.phoneAwaitingConsent} 项）",
+                    text = stringResource(R.string.nas_sync_executed_go_confirm, state.report.phoneAwaitingConsent),
                     onClick = {
                         val sender = vm.pendingConsentRequest()
                         if (sender == null) {
@@ -1663,11 +1666,12 @@ private fun ResultCard(
                     fillWidth = true
                 )
             }
-            if (state.report.heldForBulkGate > 0) Detail("被闸门拦下 ${state.report.heldForBulkGate} 项", secondaryTextColor)
-            state.report.nasFailures.forEach { Detail("NAS 失败：$it", MaterialTheme.colorScheme.error) }
-            state.report.phoneFailures.forEach { Detail("手机失败：$it", MaterialTheme.colorScheme.error) }
+            if (state.report.heldForBulkGate > 0) Detail(stringResource(R.string.nas_sync_executed_bulk_gate, state.report.heldForBulkGate), secondaryTextColor)
+            state.report.nasFailures.forEach { Detail(stringResource(R.string.nas_sync_nas_failure, it), MaterialTheme.colorScheme.error) }
+            state.report.phoneFailures.forEach { Detail(stringResource(R.string.nas_sync_phone_failure, it), MaterialTheme.colorScheme.error) }
             Detail(
-                if (state.report.baselineCommitted) "基线已提交。重新扫描可确认状态。" else "基线未写入（本轮扫描不完整），下轮补做。",
+                if (state.report.baselineCommitted) stringResource(R.string.nas_sync_executed_baseline_ok)
+                else stringResource(R.string.nas_sync_executed_baseline_missing),
                 secondaryTextColor
             )
         }
@@ -1690,19 +1694,19 @@ private fun BacklogSummary(
     Column {
         Column(Modifier.padding(16.dp), Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Detail("差异 $total 项", textColor)
+                Detail(stringResource(R.string.nas_sync_backlog_diff, total), textColor)
                 Box(Modifier.weight(1f))
-                Detail("匹配率 ${percent(backlog.phoneMatchRate)}", secondaryTextColor)
+                Detail(stringResource(R.string.nas_sync_backlog_match_rate, percent(backlog.phoneMatchRate)), secondaryTextColor)
             }
-            Detail("手机 ${backlog.phoneTotal} 项 / NAS ${backlog.nasTotal} 项 / 对齐 ${backlog.alignedCount} 项", secondaryTextColor)
+            Detail(stringResource(R.string.nas_sync_backlog_totals, backlog.phoneTotal, backlog.nasTotal, backlog.alignedCount), secondaryTextColor)
 
             // 忽略是单向的，必须留一条反悔入口。
             if (vm.ignoredCount > 0) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Detail("已忽略 ${vm.ignoredCount} 项（不再列出）", secondaryTextColor)
+                    Detail(stringResource(R.string.nas_sync_backlog_ignored, vm.ignoredCount), secondaryTextColor)
                     Box(Modifier.weight(1f))
                     Text(
-                        "恢复",
+                        stringResource(R.string.nas_sync_restore),
                         color = LqColor.AccentBlue,
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { vm.clearIgnoredIdentities() }
@@ -1713,7 +1717,7 @@ private fun BacklogSummary(
             backlog.block?.let { Detail(blockReason(it), MaterialTheme.colorScheme.error) }
 
             if (backlog.block == null && !showEntries) {
-                Detail("两侧一致，没有需要核对的历史差异。", secondaryTextColor)
+                Detail(stringResource(R.string.nas_sync_backlog_in_sync), secondaryTextColor)
             }
         }
 
@@ -1727,9 +1731,11 @@ private fun BacklogSummary(
                 // r270：真机 1200 宽下这行标题原来被挤成 3 行（去图库整／理这些清／单）。
                 // 按用户拍板做文案减法、不动 SettingsItem 通用构件。真机 UI dump 实测 title
                 // 列宽约 243px（每行约 4 个汉字），5 字的「去图库整理」仍会折 2 行，故收到 4 字。
-                title = "整理清单",
-                value = "NAS 多 ${backlog.nasOnly.size} · 手机多 ${backlog.phoneOnly.size}" +
-                    if (hasMismatch) " · 大小不同 ${backlog.sizeMismatch.size}" else "",
+                title = stringResource(R.string.nas_sync_backlog_organize),
+                value = if (hasMismatch)
+                    stringResource(R.string.nas_sync_backlog_counts_with_mismatch, backlog.nasOnly.size, backlog.phoneOnly.size, backlog.sizeMismatch.size)
+                else
+                    stringResource(R.string.nas_sync_backlog_counts, backlog.nasOnly.size, backlog.phoneOnly.size),
                 textColor = textColor,
                 secondaryTextColor = secondaryTextColor,
                 onClick = onOpenGallery
@@ -1750,9 +1756,9 @@ private fun BacklogSummary(
                 iconTint = LqColor.AccentBlue,
                 title = "对齐抽查",
                 value = if (audit.running) {
-                    "第 ${audit.done}/${audit.total} 组…"
+                    stringResource(R.string.nas_sync_audit_running, audit.done, audit.total)
                 } else {
-                    "抽查 ${minOf(10, backlog.alignedCount)} 组"
+                    stringResource(R.string.nas_sync_audit_start, minOf(10, backlog.alignedCount))
                 },
                 textColor = textColor,
                 secondaryTextColor = secondaryTextColor,
@@ -1763,7 +1769,7 @@ private fun BacklogSummary(
                 Arrangement.spacedBy(6.dp)
             ) {
                 Detail(
-                    "抽样取每侧首尾各 256 KB 算 SHA-256，只提示、不删不移；一份身份在 NAS 上多副本的优先查。",
+                    stringResource(R.string.nas_sync_audit_detail),
                     secondaryTextColor
                 )
                 audit.note?.let { line ->
@@ -1771,12 +1777,12 @@ private fun BacklogSummary(
                 }
                 audit.suspects.take(5).forEach { suspect ->
                     Detail(
-                        "疑似不同：${suspect.identity.key}（NAS ${suspect.nasCopies} 份 / 手机 ${suspect.phoneCopies} 份）",
+                        stringResource(R.string.nas_sync_audit_suspect, suspect.identity.key, suspect.nasCopies, suspect.phoneCopies),
                         MaterialTheme.colorScheme.error
                     )
                 }
                 if (audit.suspects.size > 5) {
-                    Detail("另有 ${audit.suspects.size - 5} 组疑似不同未列出。", secondaryTextColor)
+                    Detail(stringResource(R.string.nas_sync_audit_more_suspects, audit.suspects.size - 5), secondaryTextColor)
                 }
             }
         }

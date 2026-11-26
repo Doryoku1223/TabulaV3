@@ -10,9 +10,9 @@
 > **多任务并行时先看 `docs/DISPATCH-2026-11-26.md`**：那里面有每条的「文件白名单 + 冲突矩阵」
 > （例：大文件页接线与 snooze 落盘都改 `MainActivity.kt`，必须串行；`TopBar.kt` 归无障碍那条独占）。
 
-**当前基线**：`git log -1` 为准；最近一次出货 **708 / 0.62.20**（r892）。
-i18n 基线 **129 文件 / 1629 处**；tests **1578 / 0 / 8**；dex 19 个最高 207。
-release 变体 **已能构建**（r892 实测 57.8 MB / 单 dex 7.7 MB，**未真机冒烟、出货口径仍是 debug**）。
+**当前基线**：`git log -1` 为准；最近一次出货 **709 / 0.62.21**（r893）。
+i18n 基线 **127 文件 / 1337 处**；tests **1578 / 0 / 8**；dex 19 个最高 **208**。
+release 变体 **已能构建 + 已真机冒烟 8 条**（r893 备机全通，**出货口径仍是 debug**，换口径待拍板）。
 
 ---
 
@@ -22,7 +22,7 @@ release 变体 **已能构建**（r892 实测 57.8 MB / 单 dex 7.7 MB，**未�
 `onNavigateToAlbums` 从来没被 `MainActivity` 传过（默认 `{}`）。**r883 已修**，并加了护栏
 `DeckCompletionExitWiringTest`（钉"调用点传了 isAlbumMode = true"）。
 
-### 🟡 P0-2 出货了 90+ 轮，出的全是 **debug 包** —— r892 已打通 release 构建（口径未换）
+### 🟡 P0-2 出货了 90+ 轮，出的全是 **debug 包** —— r892 打通 release 构建，r893 冒烟 8 条全通（口径仍未换）
 | 项 | 现状 |
 |---|---|
 | APK | debug 137 MB，`application-debuggable`；**release 实测 57.8 MB、不可调试** |
@@ -40,8 +40,17 @@ release 变体 **已能构建**（r892 实测 57.8 MB / 单 dex 7.7 MB，**未�
 3. ⬜ **`splits { abi }` 故意没做**：它对**所有变体**生效，debug 产物会从 `app-debug.apk` 改名成
    `app-arm64-v8a-debug.apk` ⇒ `lq_ship.py` 立刻断，等于偷偷换了出货口径。要做先改脚本或只在 release 生效。
 
-**下一步（下轮或用户拍板）**：release APK 装备机跑冒烟 8 条（拍牌/图集/回收站/NAS/搜索/统计/导出/主题），
-过了才谈换 `lq_ship.py` 的产物路径。**风险仍在**：R8 咬反射（Room / ML Kit / 自制 WebDAV 解析）只能靠真机冒烟证伪。
+**r893 冒烟结果（release APK 装在备机 Galaxy S10e / 320dp 实跑）**：8 条全通 ——
+拍牌首页（卡片渲染 + 图片解码）／图集页（手机图集 2 个 + NAS 清单三瓦片）／回收站（1 项待处理 · 清空）／
+NAS 独有（28497 项，缩略图正常加载）／搜索（占位符 + 「已索引 12 张照片」，说明 Room/OCR 索引读取正常）／
+统计（19.49 MB + 每相册占比 88.4%/11.6%）／导出 CSV（弹出系统保存框 `documentsui PickActivity`）／
+主题（深色 ⇄ 跟随系统均正常，测完恢复「跟随系统」）。
+**同时闭环了 P1-1 的 release 侧**：「最大 20 张照片」行 + 点「查看」进页（6.27/3.64/2.46 MB 降序）全通。
+签名验证：debug 709 能**原地覆盖** release 708 ⇒ `debug.keystore` 复用有效，换口径不会丢 prefs/Room/回收站台账。
+
+**下一步（需用户拍板）**：① 换 `lq_ship.py:27` 的产物路径到 release（包从 137 MB 降到 57.8 MB）；
+② 或先让用户在自己手机（小米 14）上手动装 release 包再跑一轮真实使用，确认无 R8 咬反射问题后才换。
+**风险仍在**：自动化只覆盖了 8 条主链路，WebDAV 写操作（真删/真移）与后台 WorkManager 没在 release 下走过。
 
 ---
 
@@ -110,6 +119,11 @@ release 变体 **已能构建**（r892 实测 57.8 MB / 单 dex 7.7 MB，**未�
 网络会话、DB 写入、UI 状态全在一起，改错一处就是"整块功能不响应"。
 
 ### ⬜ P1-8 i18n 剩余（B3/B4）
+**r893 一页一轮三页并行**，全仓 **1629 → 1337 处 / 129 → 127 文件**（r892 三大块本轮全开）：
+- `NasSyncScreen` 191 → 12（`strings_nas_sync.xml` 156 键，中英成对）
+- `SettingsRowEnv` 155 → 117（`strings_settings_env.xml` 34 键）
+- `NasDuplicateGroupsScreen` 75 → 0（`strings_nas_dup.xml` 60 键，基线行删除）
+
 **r892 一页一轮三页并行**，全仓 **1781 → 1629 处 / 130 → 129 文件**（三页直接归零，基线行被删）：
 - `TutorialScreen` 54 → 0（`strings_tutorial.xml` 54 键，中英成对）
 - `PersonalizationScreen` 41 → 0（`strings_personalization.xml` 39 键；有 2 条复用了已有 `settings_row_*` 通用标签）
@@ -117,7 +131,12 @@ release 变体 **已能构建**（r892 实测 57.8 MB / 单 dex 7.7 MB，**未�
   **键前缀实际用了 `stats_`，与 `I18N-PLAN.md` §1 的「全称前缀」口径不一致**，是文档与实现的偏差，不改代码只记档）
 
 `AlbumViewScreen`/`PhotoSearchScreen`/`CollectionPages`/`AlbumCleanupScopePage`/`WidgetGuideBottomSheet` 已完成。
-剩下 **1629 处 / 129 文件**，最大三块是 `NasSyncScreen 191` / `SettingsRowEnv 155` / `NasDuplicateGroupsScreen 75`（这两页都是超大文件，建议单独一轮）。
+剩下 **1337 处 / 127 文件**，最大几块是 `NasSyncViewModel 66` / `VisionQueryMap 61` / `MainActivity 46` / `AboutScreen 45` / `DuplicateListScreen 42` / `CollectionScreen 42`。
+**r893 暴露的「迁不动」三类**（下轮开工前先认领，别重复踩）：
+1. **搜索别名**（`SettingsRowEnv` 剩下的 117 处几乎全是）：`contains` 匹配用户输入的关键词，迁成资源后匹配目标变了 ⇒ 属**产品口径**，已进「待拍板」。
+2. **非 Composable 的文案**：`Toast`/`Snackbar`（有 `context` 可用 `context.getString`，可迁）、`suspend` 函数里的说明文字（要往上传 `Context`，属结构改造）—— `NasSyncScreen` 剩的 12 处是这两类。
+3. **静态护栏里的字面量断言**：r893 撞了 3 个测试（`NasDeckAlignmentTest` 3 条、`BatchProgressReminderTest` 1 条），改法是把断言从「中文字面量」换成「资源键」或「读新建资源文件」，**不许改断言语义**。
+
 **每开一个新文件前先 `grep -rn 'startsWith("已'` 查判据耦合**（见 `I18N-PLAN.md` §10）。
 `CollectionScreen` 那 42 条里有 enum 构造参数里的文案（`label: String` → `@StringRes labelRes`），是结构改造不是机械替换。
 
@@ -128,7 +147,7 @@ release 变体 **已能构建**（r892 实测 57.8 MB / 单 dex 7.7 MB，**未�
 | 项 | 说明 |
 |---|---|
 | 前台服务 5 秒窗口 | `FluidCloudService` 只在进程被强杀时撞 `ForegroundServiceDidNotStartInTimeException`，普通退后台 0 次崩溃。推荐改成普通通知（不需要前台服务） |
-| 🟡 底部胶囊压内容（r891 已加余量，**原缺陷未复现**） | r891 把 `CategorizedAlbumsView` 的 `contentPadding.bottom` 从写死 100dp 改成 `100.dp + (fontScale-1)*24dp`（1.0 时逐字仍是 100dp）。**但备机 320dp + 字号 2.0 实测：706 与 707 在“图库滚到底”这个状态下，最后一行都完整可见**（dump 实测最后一行文字底 y=1571px、胶囊顶 y=1961px，空 390px）⇒ **原缺陷没复现出来，这处改动只能算预防性余量，不算“修好”**。当初记的“改前被压”是我把**滚动中**的状态误当证据。**要复现请给出当时的路径**：哪一页（图库/NAS/清单）、什么数据量、是否多选态、字号与密度 |
+| 🟡 底部胶囊压内容（r891 已加余量，**原缺陷未复现**） | r891 把 `CategorizedAlbumsView` 的 `contentPadding.bottom` 从写死 100dp 改成 `100.dp + (fontScale-1)*24dp`（1.0 时逐字仍是 100dp）。**但备机 320dp + 字号 2.0 实测：706 与 707 在“图库滚到底”这个状态下，最后一行都完整可见**（dump 实测最后一行文字底 y=1571px、胶囊顶 y=1961px，空 390px）⇒ **原缺陷没复现出来，这处改动只能算预防性余量，不算“修好”**。当初记的“改前被压”是我把**滚动中**的状态误当证据。**要复现请给出当时的路径**：哪一页（图库/NAS/清单）、什么数据量、是否多选态、字号与密度。**r893 追加证据（防止再误判）**：release 冒烟时图库页「NAS 清单」三瓦片的文字行（dump 实测 y≈2091–2113）确实落在胶囊（y≈2042–2107）范围内，但那是**滚到中段**的常态 —— 胶囊是浮层，任何被它盖住的内容都"看起来被压"，与"滚到底最后一行被压"不是一件事，**不算复现** |
 | 玻璃强度行换行 | 2.0 下「完全着色 · 100」跑到下一行居中，看着像半个标题 |
 | 顶栏图标玻璃在浅底隐形 | 背后是纯页底灰，采样后≈透明，只剩 0.5dp 边。**这不是 bug**（背后无内容可透是物理正确），是「看不出玻璃质感」。要改先定方向：提高 tint（变实）/ 加 legibility（变白卡）/ 换实色材质。**别用 adaptiveTint 治** —— 它只翻色相不动 alpha，0.08 的黑白在视觉上无差 |
 | cleartext + Basic | NAS 走 `http://`，局域网明文口令。家里 Wi-Fi 可接受，公共网络是风险 ⇒ 至少在设置页写一句限制 |
@@ -150,6 +169,8 @@ release 变体 **已能构建**（r892 实测 57.8 MB / 单 dex 7.7 MB，**未�
 | 1 | 顶栏图标按钮触控 40dp 低于 48dp 下限 | ① `minimumInteractiveComponentSize()` 撑到 48dp，但 `actionGap` 仅 6–10dp ⇒ 邻按钮点击区重叠；② 视觉缩到 44dp 留余量；③ 不动（现状可点，只是不达标准） | P1-5，r889 前已在档 |
 | 2 | 手机独有清单页多目录用 `joinToString(" · ")` 拼目录段，**空 `relativePath` 会拼出 `a ·  · b` 连续分隔符** | ① 拼之前 `filter { it.isNotBlank() }`（推荐，纯改动落点明确）；② 保持现状 | r889 Lane A 报告，仅此一页 |
 | 3 | 「最大 20 张照片」入口现在**只在统计页**（图库页那条 r610 说"仍在"，实际全仓无导航调用点） | ① 就统计页一个入口（现状，够用）；② 图库页再多一个；③ 顺便把 `TOP_LARGE_FILES` 纳入返回栈（现在返回直接回图库） | P1-1，r889 |
+| 4 | **出货口径是否切到 release**（r893 冒烟 8 条全通，包 134 MB → 57.8 MB、不可调试） | ① 立刻换 `lq_ship.py:27` 产物路径（省一半体积，但只过了 8 条主链路，WebDAV 真删/真移与后台任务没在 release 下走过）；② 你先在自己手机上装 release 包用两天再换（推荐，代价是再等一轮）；③ 维持 debug | P0-2，r893 |
+| 5 | **搜索别名要不要本地化**（`SettingsRowEnv` 剩 117 处里绝大多数是 `SettingsRowSpec` 的别名关键词，`contains(query)` 匹配） | ① 保持中文别名（现状，中文环境搜索正常、英文环境搜不到中文行的英文名）；② 别名也进资源、按当前语言匹配（英文环境可搜英文关键词，代价是中文用户搜"备份"仍要命中 ⇒ 需两套别名并存 + 重写匹配）；③ 只给英文环境补一套英文别名（不动中文匹配，改动中等） | P1-8，r893 lane B |
 
 ---
 
@@ -157,6 +178,7 @@ release 变体 **已能构建**（r892 实测 57.8 MB / 单 dex 7.7 MB，**未�
 
 | 轮次 | 内容 |
 |---|---|
+| r893 | **P0-2 release 真机冒烟 8 条全通**（拍牌/图集/回收站/NAS/搜索/统计/导出/主题，备机 320dp；含 P1-1 大文件行+进页）；**P1-8 三页并行**（`NasSyncScreen` 191→12 / `SettingsRowEnv` 155→117 / `NasDuplicateGroupsScreen` 75→0，全仓 1629→1337 处 / 129→127 文件）；顺带把 3 个静态护栏的中文字面量断言换成资源键。出货 709 / 0.62.21 |
 | r892 | **P0-2 release 构建打通**（signingConfig 复用 debug keystore + 删 Compose/Coil 宽 keep；134 MB → **57.8 MB**、19 dex → **单 dex 7.7 MB**，未冒烟、口径未换）；**P1-6 前半 图库主页回顶**（`GalleryTopBar.onScrollToTop`，备机逐像素证明零视觉变化 + 回顶生效）；**P1-8 三页 i18n**（Tutorial 54→0 / Personalization 41→0 / Statistics 58→1，全仓 1781→1629）。出货 708 / 0.62.20 |
 | r891 | **P2 底部胶囊压内容**（`contentPadding.bottom` 随字号增长，1.0 零变化；改前已在 320dp/2.0 复现）；**`WidgetGuideBottomSheet` i18n 迁移 38→14**（剩 14 条全是 `Log` 日志；新建 `strings_widget_guide.xml` 中英一对）。i18n 全仓 1805→1781。出货 707 / 0.62.19 |
 | r890 | **P1-2 snooze 落盘**（`SnoozeStore` + 7 天/alive 双规则 + `SnoozePruneTest` 6 条；未目视）；**P1-3b TopBar 四条 contentDescription 进资源**（新建 `strings_a11y.xml` 中英一对，中文值逐字不变；i18n 基线 `TopBar.kt` 6→2、全仓 1809→1805）。出货 706 / 0.62.18 |

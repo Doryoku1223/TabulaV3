@@ -124,10 +124,11 @@ internal fun buildAppearanceRows(env: SettingsRowEnv, query: String): List<Setti
                         iconTint = Color(0xFF5E5CE6), // Indigo
                         title = env.context.getString(R.string.settings_row_theme),
                         value = when (currentTheme) {
-                            ThemeMode.SYSTEM -> "跟随系统"
-                            ThemeMode.LIGHT -> "浅色"
-                            ThemeMode.DARK -> "深色"
-                            ThemeMode.LIQUID_GLASS -> "跟随系统" // 旧值降级，实际由「液态玻璃」开关控制
+                            ThemeMode.SYSTEM -> context.getString(R.string.settings_env_theme_system)
+                            ThemeMode.LIGHT -> context.getString(R.string.settings_env_theme_light)
+                            ThemeMode.DARK -> context.getString(R.string.settings_env_theme_dark)
+                            // 旧值降级，实际由「液态玻璃」开关控制
+                            ThemeMode.LIQUID_GLASS -> context.getString(R.string.settings_env_theme_system)
                         },
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor,
@@ -143,8 +144,8 @@ internal fun buildAppearanceRows(env: SettingsRowEnv, query: String): List<Setti
                         iconTint = Color(0xFFFF9F0A), // Orange
                         title = env.context.getString(R.string.settings_row_top_bar),
                         value = when (currentTopBarMode) {
-                            TopBarDisplayMode.INDEX -> "索引"
-                            TopBarDisplayMode.DATE -> "日期"
+                            TopBarDisplayMode.INDEX -> context.getString(R.string.settings_env_top_bar_index)
+                            TopBarDisplayMode.DATE -> context.getString(R.string.settings_env_top_bar_date)
                         },
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor,
@@ -176,13 +177,17 @@ internal fun buildAppearanceRows(env: SettingsRowEnv, query: String): List<Setti
                         icon = Icons.Outlined.Science,
                         iconTint = Color(0xFF667EEA), // 靛蓝紫
                         title = env.context.getString(R.string.settings_row_liquid_glass),
-                        badge = "实验",
+                        badge = context.getString(R.string.settings_env_badge_experimental),
                         textColor = textColor,
                         checked = display.liquidGlassLabEnabled,
                         onCheckedChange = { enabled ->
                             HapticFeedback.lightTap(context)
                             if (enabled && Build.VERSION.SDK_INT < 33) {
-                                Toast.makeText(context, "需要 Android 13 及以上", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.settings_env_toast_android13_required),
+                                    Toast.LENGTH_SHORT
+                                ).show()
                             } else {
                                 actions.onLiquidGlassLabEnabledChange(enabled)
                             }
@@ -194,9 +199,9 @@ internal fun buildAppearanceRows(env: SettingsRowEnv, query: String): List<Setti
                         val glassIntensity = LocalLiquidGlassIntensity.current
                         val onGlassIntensityChange = LocalGlassIntensityChange.current
                         val intensityLabel = when {
-                            glassIntensity <= 20 -> "超清"
-                            glassIntensity >= 80 -> "完全着色"
-                            else -> "默认"
+                            glassIntensity <= 20 -> context.getString(R.string.settings_env_glass_intensity_ultra_clear)
+                            glassIntensity >= 80 -> context.getString(R.string.settings_env_glass_intensity_full_color)
+                            else -> context.getString(R.string.settings_env_glass_intensity_default)
                         }
                         Column(
                             modifier = Modifier
@@ -208,7 +213,11 @@ internal fun buildAppearanceRows(env: SettingsRowEnv, query: String): List<Setti
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text("玻璃强度", style = MaterialTheme.typography.bodyMedium, color = textColor)
+                                Text(
+                                    context.getString(R.string.settings_env_glass_intensity_title),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = textColor
+                                )
                                 Text(
                                     "$intensityLabel · $glassIntensity",
                                     style = MaterialTheme.typography.bodySmall,
@@ -228,12 +237,12 @@ internal fun buildAppearanceRows(env: SettingsRowEnv, query: String): List<Setti
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(
-                                    "超清",
+                                    context.getString(R.string.settings_env_glass_intensity_ultra_clear),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = secondaryTextColor.copy(alpha = 0.7f)
                                 )
                                 Text(
-                                    "完全着色",
+                                    context.getString(R.string.settings_env_glass_intensity_full_color),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = secondaryTextColor.copy(alpha = 0.7f)
                                 )
@@ -251,13 +260,21 @@ internal fun buildAppearanceRows(env: SettingsRowEnv, query: String): List<Setti
                         icon = Icons.Outlined.Widgets,
                         iconTint = Color(0xFF30D158), // Green
                         title = env.context.getString(R.string.settings_row_widget),
-                        value = if (isWidgetAdded) "已添加 (${widgetIds.size})" else "去添加",
+                        value = if (isWidgetAdded) {
+                            context.getString(R.string.settings_env_widget_added, widgetIds.size)
+                        } else {
+                            context.getString(R.string.settings_env_widget_add)
+                        },
                         textColor = textColor,
                         secondaryTextColor = if (isWidgetAdded) Color(0xFF30D158) else secondaryTextColor,
                         onClick = {
                             HapticFeedback.lightTap(context)
                             if (isWidgetAdded) {
-                                Toast.makeText(context, "小组件已添加到桌面", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.settings_env_widget_added_toast),
+                                    Toast.LENGTH_SHORT
+                                ).show()
                             } else {
                                 env.onShowWidgetGuideSheet()
                             }
@@ -271,7 +288,7 @@ internal fun buildAppearanceRows(env: SettingsRowEnv, query: String): List<Setti
                             .padding(bottom = 12.dp)
                     ) {
                         JustifiedNoteText(
-                            text = "在桌面添加小组件，快速查看待整理照片数量。",
+                            text = context.getString(R.string.settings_env_widget_note),
                             color = secondaryTextColor.copy(alpha = 0.7f),
                             style = MaterialTheme.typography.bodySmall
                         )
@@ -298,9 +315,9 @@ internal fun buildGestureRows(env: SettingsRowEnv, query: String): List<Settings
                         iconTint = Color(0xFF5E5CE6), // Indigo
                         title = env.context.getString(R.string.settings_row_tag_organize),
                         value = when (display.tagSelectionMode) {
-                            TagSelectionMode.SWIPE_AUTO -> "下滑自动"
-                            TagSelectionMode.FIXED_TAP -> "固定点击"
-                            TagSelectionMode.LIST_POPUP -> "弹层列表"
+                            TagSelectionMode.SWIPE_AUTO -> context.getString(R.string.settings_env_tag_mode_swipe_auto)
+                            TagSelectionMode.FIXED_TAP -> context.getString(R.string.settings_env_tag_mode_fixed_tap)
+                            TagSelectionMode.LIST_POPUP -> context.getString(R.string.settings_env_tag_mode_list_popup)
                         },
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor,
@@ -328,7 +345,7 @@ internal fun buildGestureRows(env: SettingsRowEnv, query: String): List<Settings
                                 .padding(bottom = 12.dp)
                         ) {
                             JustifiedNoteText(
-                                text = "浏览照片时显示快捷按钮，左侧上一张、右侧下一张，长按可拖动调整位置。",
+                                text = context.getString(R.string.settings_env_quick_action_note),
                                 color = secondaryTextColor.copy(alpha = 0.7f),
                                 style = MaterialTheme.typography.bodySmall
                             )
@@ -349,7 +366,11 @@ internal fun buildGestureRows(env: SettingsRowEnv, query: String): List<Settings
                             onClick = {
                                 HapticFeedback.lightTap(context)
                                 actions.onResetButtonPosition()
-                                Toast.makeText(context, "按钮位置已重置", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.settings_env_reset_button_toast),
+                                    Toast.LENGTH_SHORT
+                                ).show()
                             }
                         )
                     })
@@ -375,7 +396,7 @@ internal fun buildGestureRows(env: SettingsRowEnv, query: String): List<Settings
                         title = env.context.getString(R.string.settings_row_album_tags),
                         value = run {
                             val total = display.hiddenAlbumCount + display.excludedAlbumCount
-                            if (total > 0) "$total 个图集" else ""
+                            if (total > 0) context.getString(R.string.settings_env_album_tags_count, total) else ""
                         },
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor,
@@ -417,7 +438,7 @@ internal fun buildDataRows(env: SettingsRowEnv, query: String): List<SettingsRow
                         icon = Icons.Outlined.Image,
                         iconTint = LqColor.AccentBlue, // Blue
                         title = env.context.getString(R.string.settings_row_photo_library),
-                        value = "${display.imageCount} 张",
+                        value = context.getString(R.string.settings_env_photo_library_count, display.imageCount),
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor,
                         // r661（用户要求）：这两行原来只报个数、点了没反应。
@@ -434,7 +455,7 @@ internal fun buildDataRows(env: SettingsRowEnv, query: String): List<SettingsRow
                         icon = Icons.Outlined.Delete,
                         iconTint = Color(0xFFFF9F0A), // Orange
                         title = env.context.getString(R.string.settings_row_recycle_bin),
-                        value = "${display.trashCount} 项",
+                        value = context.getString(R.string.settings_env_recycle_bin_count, display.trashCount),
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor,
                         // r661（用户要求）：这两行原来只报个数、点了没反应。
@@ -543,12 +564,17 @@ internal fun buildIndexRows(env: SettingsRowEnv, query: String): List<SettingsRo
                         title = env.context.getString(R.string.settings_row_local_index),
                         // r584：长文案会把标题挤出屏幕，只给百分比短格式。
                         value = when {
-                            index.ocrIndexableCount <= 0 && index.visionIndexableCount <= 0 -> "未建立"
+                            index.ocrIndexableCount <= 0 && index.visionIndexableCount <= 0 ->
+                                context.getString(R.string.settings_env_index_not_built)
                             index.ocrIndexedCount >= index.ocrIndexableCount &&
                                 index.visionIndexedCount >= index.visionIndexableCount &&
-                                index.ocrIndexableCount > 0 -> "文字 · 场景 已完成"
-                            else -> "文字 ${index.ocrIndexedCount * 100 / index.ocrIndexableCount.coerceAtLeast(1)}%" +
-                                " · 场景 ${index.visionIndexedCount * 100 / index.visionIndexableCount.coerceAtLeast(1)}%"
+                                index.ocrIndexableCount > 0 ->
+                                context.getString(R.string.settings_env_index_completed)
+                            else -> context.getString(
+                                R.string.settings_env_index_progress,
+                                index.ocrIndexedCount * 100 / index.ocrIndexableCount.coerceAtLeast(1),
+                                index.visionIndexedCount * 100 / index.visionIndexableCount.coerceAtLeast(1)
+                            )
                         },
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor,
@@ -564,12 +590,12 @@ internal fun buildIndexRows(env: SettingsRowEnv, query: String): List<SettingsRo
                         iconTint = Color(0xFFBF5AF2), // Purple
                         title = env.context.getString(R.string.settings_row_recommend_mode),
                         value = when (currentRecommendMode) {
-                            RecommendMode.RANDOM_WALK -> "随机漫步"
-                            RecommendMode.SIMILAR -> "相似推荐"
-                            RecommendMode.DATE_DESC -> "由新到旧"
-                            RecommendMode.DATE_ASC -> "由旧到新"
-                            RecommendMode.SIZE_DESC -> "由大到小"
-                            RecommendMode.SIZE_ASC -> "由小到大"
+                            RecommendMode.RANDOM_WALK -> context.getString(R.string.settings_env_recommend_random_walk)
+                            RecommendMode.SIMILAR -> context.getString(R.string.settings_env_recommend_similar)
+                            RecommendMode.DATE_DESC -> context.getString(R.string.settings_env_recommend_date_desc)
+                            RecommendMode.DATE_ASC -> context.getString(R.string.settings_env_recommend_date_asc)
+                            RecommendMode.SIZE_DESC -> context.getString(R.string.settings_env_recommend_size_desc)
+                            RecommendMode.SIZE_ASC -> context.getString(R.string.settings_env_recommend_size_asc)
                         },
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor,
@@ -586,7 +612,7 @@ internal fun buildIndexRows(env: SettingsRowEnv, query: String): List<SettingsRo
                         icon = Icons.Outlined.Refresh,
                         iconTint = Color(0xFF30D158),
                         title = env.context.getString(R.string.settings_row_seen_photos),
-                        value = "$seenCountShown 张 · 重置",
+                        value = context.getString(R.string.settings_env_seen_photos_value, seenCountShown),
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor,
                         showArrow = false,
@@ -687,7 +713,7 @@ internal fun buildBackupRows(env: SettingsRowEnv, query: String): List<SettingsR
                             .padding(bottom = 12.dp)
                     ) {
                         JustifiedNoteText(
-                            text = "整理照片时退出应用，通知栏会显示本批还剩多少张，点一下直接回到整理。需要通知权限。",
+                            text = context.getString(R.string.settings_env_progress_reminder_note),
                             color = secondaryTextColor.copy(alpha = 0.7f),
                             style = MaterialTheme.typography.bodySmall
                         )

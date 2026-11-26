@@ -1,0 +1,203 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- NAS 同步页（NasSyncScreen）文案。task: i18n-nas-sync -->
+<resources>
+    <!-- 页面与分区标题 -->
+    <string name="nas_sync_title">NAS 同步</string>
+    <string name="nas_sync_section_common">常用</string>
+    <string name="nas_sync_section_settings">设置</string>
+    <string name="nas_sync_section_result">本轮结果</string>
+    <string name="nas_sync_section_backlog">历史积压（两侧从未对齐的部分）</string>
+    <string name="nas_sync_section_connection">连接</string>
+    <string name="nas_sync_section_scope">备份范围</string>
+    <string name="nas_sync_section_direction">同步方向（各自独立）</string>
+    <string name="nas_sync_section_auto_scan">自动扫描</string>
+    <string name="nas_sync_section_last_execution">上次执行</string>
+    <string name="nas_sync_section_background">后台周期扫描</string>
+
+    <!-- 同步设置分组行 -->
+    <string name="nas_sync_settings_group_title">同步设置</string>
+    <string name="nas_sync_settings_group_value">连接 / 范围 / 方向</string>
+
+    <!-- 备份范围 -->
+    <string name="nas_sync_phone_folders_title">同步的手机文件夹</string>
+    <string name="nas_sync_phone_folders_all">全部</string>
+    <string name="nas_sync_phone_folders_selected_count">已选 %1$d 个</string>
+    <string name="nas_sync_phone_folders_caption">只同步这里选中的文件夹。没备份到 NAS 的文件夹如果不排除，会永远出现在「手机独有」里，清单和匹配率都不准。默认全部。</string>
+
+    <!-- 同步方向 -->
+    <string name="nas_sync_phone_delete_mirror_title">手机删除时：镜像删除</string>
+    <string name="nas_sync_phone_delete_mirror_on">手机删掉的会隔离到 NAS 隔离区，可放回；删手机腾空间也会连删 NAS 备份。</string>
+    <string name="nas_sync_phone_delete_mirror_off">NAS 保持不动。后果：手机这份从此没有 NAS 备份，两个库永久分叉，工具不再提示。</string>
+    <string name="nas_sync_nas_delete_mirror_title">NAS 删除时：镜像删除</string>
+    <string name="nas_sync_nas_delete_mirror_on">NAS 上消失的照片会进手机系统「最近删除」，保留期限由系统决定，可在那里恢复。</string>
+    <string name="nas_sync_nas_delete_mirror_off">手机保持不动。后果：手机那份从此没有 NAS 备份，两个库永久分叉，工具不再提示。</string>
+    <string name="nas_sync_bulk_mirror_title">允许大批量镜像（临时）</string>
+    <string name="nas_sync_bulk_mirror_caption">平时关闭。打开后，相册里一次删超过 300 项也会按上面的档位执行 —— 这是腾空间误删归档的最后闸门。</string>
+
+    <!-- 自动扫描 -->
+    <string name="nas_sync_auto_scan_title">打开 App 时自动扫描</string>
+    <string name="nas_sync_auto_scan_every_time">每次都扫</string>
+    <string name="nas_sync_auto_scan_manual_only">仅手动扫描</string>
+    <string name="nas_sync_auto_scan_interval_value">间隔 %1$d 分钟</string>
+    <string name="nas_sync_auto_scan_15">间隔 15 分钟</string>
+    <string name="nas_sync_auto_scan_30">间隔 30 分钟</string>
+    <string name="nas_sync_auto_scan_caption">只在 WiFi 下自动扫描；手动刷新不受间隔与网络限制。</string>
+    <string name="nas_sync_auto_scan_detail">自动扫描只在 WiFi（非计费网络）下跑，移动数据下会跳过、下次开 App 再试；节流期间打开 App 只显示上次扫描结果，不联网；手动刷新（NAS 同步页按钮、图库刷新、清单页重新扫描）永远立即扫，不受间隔与网络限制。</string>
+
+    <!-- 上次执行 -->
+    <string name="nas_sync_resume">继续</string>
+    <string name="nas_sync_resume_caption">重新扫描并跳过上次已完成的项；仍需你在预览里确认才会执行，不会自动动文件。</string>
+
+    <!-- 后台周期扫描 -->
+    <string name="nas_sync_background_enable">启用后台周期扫描</string>
+    <string name="nas_sync_period_title">扫描周期</string>
+    <string name="nas_sync_require_charging">仅充电时扫描</string>
+    <string name="nas_sync_require_unmetered">仅 WiFi（非计费网络）</string>
+    <string name="nas_sync_window_title">允许时段</string>
+    <string name="nas_sync_notify_title">扫描完成通知</string>
+    <string name="nas_sync_background_caption">后台只做只读扫描，不执行任何删除 / 隔离。</string>
+    <string name="nas_sync_background_detail">后台只做只读扫描与对账，不执行任何删除 / 隔离。App 没打开时按系统调度运行，国产 ROM 可能延迟；没授权通知时照常扫描，只是不弹提醒。</string>
+
+    <!-- 备份目录说明 -->
+    <string name="nas_sync_backup_dir_label">NAS 上的备份目录</string>
+    <string name="nas_sync_backup_dir_detail">在你的 NAS 上就是「%1$s」共享下的 %2$s。\n不同 NAS 的备份工具归档方式不一样：有的会在里面按月建子目录（如 Camera/2026-07/），有的直接把文件放在同一层。本工具递归扫描，文件在哪一层都算数，不需要你手动改成某一种结构；同一张照片如果有多个副本，隔离时会一起搬走。</string>
+
+    <!-- 文件夹选择弹层 -->
+    <string name="nas_sync_folder_picker_title">选择要同步的文件夹</string>
+    <string name="nas_sync_confirm">确定</string>
+    <string name="nas_sync_folder_picker_all">全部 %1$d 个文件夹（不勾选 = 全部）</string>
+    <string name="nas_sync_folder_picker_selected">已选 %1$d / %2$d 个文件夹</string>
+    <string name="nas_sync_select_all">全选</string>
+    <string name="nas_sync_clear">清空</string>
+    <string name="nas_sync_folders_loading">读取手机文件夹…</string>
+    <string name="nas_sync_folders_empty">没有可选的文件夹。</string>
+    <string name="nas_sync_folder_subtitle_items">%1$s · %2$d 项</string>
+    <string name="nas_sync_folder_subtitle_items_video">%1$s · %2$d 项 · 含视频</string>
+    <string name="nas_sync_stale_folders_header">以下 %1$d 个文件夹当前不在手机上（仍然计入范围，点一下可去掉）：</string>
+    <string name="nas_sync_folder_subtitle_stale">%1$s · 已不在手机上</string>
+    <string name="nas_sync_checked">已选中</string>
+
+    <!-- 状态卡 -->
+    <string name="nas_sync_last_scan_dirs_pruned">（列 %1$d 个目录，跳过 %2$d 个未变）</string>
+    <string name="nas_sync_last_scan_dirs">（列 %1$d 个目录）</string>
+    <string name="nas_sync_last_scan_today">上次扫描：今天 %1$s</string>
+    <string name="nas_sync_last_scan_at">上次扫描：%1$s</string>
+    <string name="nas_sync_last_sync">上次执行同步：%1$s</string>
+    <string name="nas_sync_never_scanned">还没扫描过</string>
+    <string name="nas_sync_scan_preview">扫描并预览</string>
+
+    <!-- 总开关 -->
+    <string name="nas_sync_enable_title">启用 NAS 同步</string>
+    <string name="nas_sync_enable_caption_on">已启用：连接设置、「整理范围 → NAS」与图库里的 NAS 清单都会出现。</string>
+    <string name="nas_sync_enable_caption_off">关闭后不连接 NAS，也不扫描照片。</string>
+    <string name="nas_sync_enable_detail">关闭时不会连接 NAS，也不会扫描你的照片；「整理范围」里不会出现 NAS，图库里也不会有 NAS 清单。打开后才需要填地址和账号。</string>
+
+    <!-- 常用入口 -->
+    <string name="nas_sync_open_in_gallery">在图库中查看</string>
+    <string name="nas_sync_quarantine_count">隔离区 %1$d 项</string>
+    <string name="nas_sync_history_report">同步历史报告</string>
+    <string name="nas_sync_rounds_count">%1$d 轮</string>
+    <string name="nas_sync_duplicates_title">NAS 内重复文件</string>
+    <string name="nas_sync_duplicates_loading">正在盘点…</string>
+    <string name="nas_sync_copies_count">%1$d 个副本</string>
+    <string name="nas_sync_count_items">%1$d 个</string>
+
+    <!-- 本轮结果 -->
+    <string name="nas_sync_missing_config">还没配好 NAS 地址、账号或共享路径。</string>
+    <string name="nas_sync_failed">失败：%1$s</string>
+    <string name="nas_sync_rescan">重新扫描</string>
+    <string name="nas_sync_circuit_breaker_title">本轮已被熔断，什么都不会动。</string>
+    <string name="nas_sync_circuit_breaker_nas_detail">如果这批消失是你在 NAS 上手动清出来的，可以「只重建基线」承认它（零删除）；也可以逐项过目，只对确认过的几项执行镜像删除。</string>
+    <string name="nas_sync_circuit_breaker_phone_detail">手机侧读到的条目比上次少得离谱，先确认相册权限没被收回。若确实是自己在手机上删的，可以逐项过目后只放行那几项。</string>
+    <string name="nas_sync_rebase_only">只重建基线，本轮不删任何东西</string>
+    <string name="nas_sync_review_release">逐项过目并放行</string>
+    <string name="nas_sync_rebase_done_title">基线已重建</string>
+    <string name="nas_sync_rebase_done_body">手机与 NAS 都没有被改动，本轮零删除。</string>
+    <string name="nas_sync_rebase_done_can_rescan">可以重新扫描了。</string>
+    <string name="nas_sync_rebase_not_committed">基线未写入（本轮扫描不完整），重新扫描后再点。</string>
+    <string name="nas_sync_backlog_cleaned_title">积压清理完成</string>
+    <string name="nas_sync_backlog_cleaned_detail">隔离只是搬走，不释放 NAS 空间；要腾空间需在「图库 → 隔离区」里勾选后手动删除。</string>
+    <string name="nas_sync_nas_failure">NAS 失败：%1$s</string>
+    <string name="nas_sync_phone_failure">手机失败：%1$s</string>
+
+    <!-- 逐项放行弹窗 -->
+    <string name="nas_sync_release_dialog_text">共 %1$d 项疑似消失。只勾你确认是自己清理的那些；没勾的一律不动。放行后会按同步方向执行镜像动作，不是只改基线。</string>
+    <string name="nas_sync_release_confirm">放行选中 %1$d 项</string>
+    <string name="nas_sync_cancel">取消</string>
+    <string name="nas_sync_candidate_subtitle">%1$s · %2$d 个副本</string>
+    <string name="nas_sync_release_more_hidden">另有 %1$d 项未列出；本轮只放行你勾中的项。</string>
+
+    <!-- 连接状态 -->
+    <string name="nas_sync_status_connected">已连接</string>
+    <string name="nas_sync_status_failed">连接失败</string>
+    <string name="nas_sync_status_connecting">正在连接…</string>
+    <string name="nas_sync_status_unknown">还没检测过</string>
+    <string name="nas_sync_status_ok_detail">照片备份目录可访问：%1$s</string>
+    <string name="nas_sync_status_unknown_detail">保存连接设置后会自动检测</string>
+    <string name="nas_sync_retest">重新检测</string>
+
+    <!-- 连接字段 -->
+    <string name="nas_sync_field_endpoint">WebDAV 地址</string>
+    <string name="nas_sync_field_username">账号</string>
+    <string name="nas_sync_field_password">密码</string>
+    <string name="nas_sync_hide_password">隐藏密码</string>
+    <string name="nas_sync_show_password">显示密码</string>
+    <string name="nas_sync_field_share">共享名，如 sata11-…</string>
+    <string name="nas_sync_field_photos_path">相册备份相对路径</string>
+    <string name="nas_sync_field_quarantine_path">隔离区位置（相对共享名）</string>
+    <string name="nas_sync_quarantine_path_hint">请放在相册备份目录之外，否则 NAS 自带的相册服务会把这些照片重新索引出来</string>
+    <string name="nas_sync_save_connection">保存连接设置</string>
+    <string name="nas_sync_privacy_note">只传文件名与大小等元数据到你自己的局域网 NAS；不上传任何照片或视频内容，无遥测。</string>
+
+    <!-- 预览卡 -->
+    <string name="nas_sync_preview_phone_to_trash">手机→回收站 %1$d</string>
+    <string name="nas_sync_preview_nas_to_quarantine">NAS→隔离区 %1$d</string>
+    <string name="nas_sync_preview_file_copies">文件副本 %1$d</string>
+    <string name="nas_sync_preview_videos">其中视频 %1$d 项</string>
+    <string name="nas_sync_preview_newly_indexed">新索引 %1$d 项（只登记，不动文件）</string>
+    <string name="nas_sync_preview_moved_only">仅改路径 %1$d 项</string>
+    <string name="nas_sync_preview_bulk_gate">被大批量闸门拦下 %1$d 项</string>
+    <string name="nas_sync_preview_copies_held_back">保留 %1$d 份副本（同名同大小但目录不同，疑似另一张）</string>
+    <string name="nas_sync_preview_unresolved">无法对应 %1$d 项（保持不变）</string>
+    <string name="nas_sync_preview_scan_problem">扫描问题：%1$s</string>
+    <string name="nas_sync_execute">按上面的内容执行</string>
+    <string name="nas_sync_preview_in_sync">两端一致，没有需要执行的动作。</string>
+    <string name="nas_sync_preview_backlog_note">注意：下方「历史积压」%1$d 项与本次扫描无关——那是两侧从未对齐的累计存量。扫描只处理相对上次基线的新变化；存量请在图库的 NAS 独有 / 手机独有清单里逐项处置。</string>
+
+    <!-- 路径探测 -->
+    <string name="nas_sync_probe_title">逐级定位：第一个失败的层级</string>
+    <string name="nas_sync_probe_share_root_failed">共享根就不通：多半是共享名写错，或手机没连上家里的 WiFi。</string>
+    <string name="nas_sync_probe_deeper_failed">共享根能通，问题在更深的路径。</string>
+
+    <!-- 跳过的目录 -->
+    <string name="nas_sync_pruned_collapse">收起跳过的目录</string>
+    <string name="nas_sync_pruned_expand">查看跳过的目录</string>
+
+    <!-- 执行完成 -->
+    <string name="nas_sync_executed_title">执行完成</string>
+    <string name="nas_sync_executed_nas">NAS 隔离 %1$d 项（%2$d 个副本）</string>
+    <string name="nas_sync_executed_phone">手机移入回收站 %1$d 项</string>
+    <string name="nas_sync_executed_awaiting_consent">另有 %1$d 项待系统弹窗确认；不确认就还没进回收站。</string>
+    <string name="nas_sync_executed_go_confirm">去系统确认移入回收站（%1$d 项）</string>
+    <string name="nas_sync_executed_bulk_gate">被闸门拦下 %1$d 项</string>
+    <string name="nas_sync_executed_baseline_ok">基线已提交。重新扫描可确认状态。</string>
+    <string name="nas_sync_executed_baseline_missing">基线未写入（本轮扫描不完整），下轮补做。</string>
+
+    <!-- 历史积压 -->
+    <string name="nas_sync_backlog_diff">差异 %1$d 项</string>
+    <string name="nas_sync_backlog_match_rate">匹配率 %1$s</string>
+    <string name="nas_sync_backlog_totals">手机 %1$d 项 / NAS %2$d 项 / 对齐 %3$d 项</string>
+    <string name="nas_sync_backlog_ignored">已忽略 %1$d 项（不再列出）</string>
+    <string name="nas_sync_restore">恢复</string>
+    <string name="nas_sync_backlog_in_sync">两侧一致，没有需要核对的历史差异。</string>
+    <string name="nas_sync_backlog_organize">整理清单</string>
+    <string name="nas_sync_backlog_counts">NAS 多 %1$d · 手机多 %2$d</string>
+    <string name="nas_sync_backlog_counts_with_mismatch">NAS 多 %1$d · 手机多 %2$d · 大小不同 %3$d</string>
+
+    <!-- 对齐抽查 -->
+    <string name="nas_sync_audit_running">第 %1$d/%2$d 组…</string>
+    <string name="nas_sync_audit_start">抽查 %1$d 组</string>
+    <string name="nas_sync_audit_detail">抽样取每侧首尾各 256 KB 算 SHA-256，只提示、不删不移；一份身份在 NAS 上多副本的优先查。</string>
+    <string name="nas_sync_audit_suspect">疑似不同：%1$s（NAS %2$d 份 / 手机 %3$d 份）</string>
+    <string name="nas_sync_audit_more_suspects">另有 %1$d 组疑似不同未列出。</string>
+</resources>

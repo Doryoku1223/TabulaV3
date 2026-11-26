@@ -1,5 +1,42 @@
 # 两清（LiangQing）交接文档
 
+## r893（2026-11-27 02:0x–02:2x）· 三路并行 i18n + release 真机冒烟 8 条
+
+> 版本 **709 / 0.62.21-liangqing**，出货包 `两清-r893-三页i18n与release冒烟-0.62.21.apk`
+> （134,262,676 B / md5 `c0a3ab931adf656820070bc1b02986e6`，dex 最高 `NasDeckScreenKt=208` 红线 PASS）。
+> **出货口径仍是 debug**；release 只做到"构建 + 冒烟"，换口径进「待拍板」第 4 条。
+
+**改了什么**
+1. **P0-2 release 包首次真机冒烟（备机 Galaxy S10e / 320dp / 浅色）8 条全通**：
+   拍牌首页（卡片 + 图片解码正常）→ 图集（手机图集 2 个 + NAS 清单三瓦片）→ 回收站（1 项待处理）→
+   NAS 独有（28497 项、缩略图加载正常）→ 搜索（「已索引 12 张照片」⇒ Room/OCR 读得出来）→
+   综合统计（19.49 MB + 每相册 88.4%/11.6%）→ 导出 CSV（真的弹出 `documentsui PickActivity`）→
+   主题（深色 ⇄ 跟随系统，测完恢复「跟随系统」）。**顺带闭环 P1-1 的 release 侧**：
+   「最大 20 张照片」行 + 点「查看」进页（6.27/3.64/2.46 MB 降序）。
+   **签名验证**：debug 709 能**原地覆盖** release 708 ⇒ `debug.keystore` 复用有效，未来换口径不丢 prefs/Room/台账。
+   ⚠️ **没验**：WebDAV 真删/真移、WorkManager 后台任务在 release 下的行为（自动化只覆盖 8 条主链路）。
+2. **P1-8 三页并行 i18n**（每页一个新资源文件、中英成对、中文值逐字不变）：
+   `NasSyncScreen` **191 → 12**（`strings_nas_sync.xml` 156 键）、`SettingsRowEnv` **155 → 117**（`strings_settings_env.xml` 34 键）、
+   `NasDuplicateGroupsScreen` **75 → 0**（`strings_nas_dup.xml` 60 键，基线行删除）。
+   **全仓 1629 → 1337 处 / 129 → 127 文件**，`docs/i18n-baseline.txt` 已逐文件同步。
+3. **三处静态护栏改锚点**（`NasDeckAlignmentTest` ×3、`BatchProgressReminderTest` ×1）：断言从"中文字面量"换成
+   "资源键 / 读新建资源文件"，**语义一条没改**（例：统计行仍要求"一次 `stringResource` 吃下组数/副本/可释放三段"）。
+
+**门禁**：`testDebugUnitTest` **1578 / 0 / 8**；`detekt` 0；`lintDebug` **0 Error**（147 issue 全是 Warning/Information）；`assembleDebug` 成功。
+
+**坑（记下来）**
+- **release 包不能 `run-as`**（不可调试）：想读 `shared_prefs` 复核状态一律行不通 ⇒ 改看 UI 文案（这轮就是靠设置页那行
+  「跟随系统」确认主题已恢复）。
+- 设备时钟比宿主快约 1 分钟，**别拿截图时间戳推算"本轮用了多久"**（我按截图误判成 30 分钟，实际才 13 分钟）。
+- 备机上 **连按两次返回会退出 App 到三星天气**（这轮犯了两次）：设置页 → 返回一次就回图库；搜索页要按**两次**
+  （第一次只收键盘）。判当前页永远先 `dumpsys window | grep mCurrentFocus`。
+- `uiautomator dump /sdcard/x.xml` 与 `cat /sdcard/x.xml` **两条都要 `MSYS_NO_PATHCONV=1`**，漏一条路径就被 MSYS 改写。
+
+**验证到什么程度**：编译绿、门禁全绿、release 8 条链路真机走通、debug 709 覆盖安装成功、主题已还原。
+**没验**：release 下 WebDAV 破坏性操作与后台任务；宽屏 720dp 与字号 2.0 下本轮的 i18n 页面（改的是文案来源，不动布局）。
+
+---
+
 ## r892（2026-11-27 01:0x）· 四路并行：release 构建打通 / 图库回顶 / 三页 i18n
 
 > 版本 **708 / 0.62.20-liangqing**，出货包 `两清-r892-三页i18n与图库回顶及release构建-0.62.20.apk`

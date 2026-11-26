@@ -69,8 +69,14 @@ class BatchProgressReminderTest {
             s.contains("ColorOS 上呈现为流体云")
         )
         assertTrue(
+            // r893：说明文案随 SettingsRowEnv.kt 一并进资源（strings_settings_env.xml），
+            // 语义不变 —— 仍要求"讲清退出应用后在通知栏显示本批剩余张数"。
             "说明必须讲清行为：退出应用后在通知栏显示本批剩余张数",
-            s.contains("通知栏会显示本批还剩多少张")
+            listOf(
+                "src/main/res/values/strings_settings_env.xml",
+                "app/src/main/res/values/strings_settings_env.xml"
+            ).mapNotNull { f -> File(f).takeIf { it.isFile }?.readText() }
+                .any { it.contains("通知栏会显示本批还剩多少张") }
         )
     }
 

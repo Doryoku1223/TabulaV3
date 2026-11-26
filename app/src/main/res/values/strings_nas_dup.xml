@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- NAS 重复页（NasDuplicateCollectionScreen）文案 -->
+<resources>
+
+    <!-- 顶栏 / 选择态 -->
+    <string name="nas_dup_back">返回</string>
+    <string name="nas_dup_title">NAS 重复</string>
+    <string name="nas_dup_unit_group">组</string>
+    <string name="nas_dup_select_all">全选</string>
+    <string name="nas_dup_deselect_all">取消全选</string>
+    <string name="nas_dup_detail_show">详情</string>
+    <string name="nas_dup_detail_hide">收起详情</string>
+    <string name="nas_dup_verify_show">查看校验结论并重新校验</string>
+    <string name="nas_dup_verify_hide">收起校验结论</string>
+    <string name="nas_dup_stats_line">%1$d 组 · %2$d 个副本 · 可释放 %3$s</string>
+
+    <!-- 校验结论 / 判定口径 -->
+    <string name="nas_dup_verify_running">后台校验内容 %1$d / %2$d 组…</string>
+    <string name="nas_dup_verify_done_differs">已校验 %1$d 组 · 内容不同 %2$d 组</string>
+    <string name="nas_dup_verify_done">已校验 %1$d 组</string>
+    <string name="nas_dup_verify_auto">将自动校验内容（首尾各 256 KB）</string>
+    <string name="nas_dup_scanned_at">盘点于 %1$s。</string>
+    <string name="nas_dup_rule">判定口径：先按文件大小分组（≥ 1 MB、≥ 2 份），再对每份取头 256 KB + 尾 256 KB 算 SHA-256。进页自动校验；结论按文件版本记住，文件没变不重复跑。%1$s</string>
+
+    <!-- 空态 -->
+    <string name="nas_dup_empty_loading">正在读上次扫描的快照…</string>
+    <string name="nas_dup_empty_filtered">当前筛选（%1$s）下没有重复文件。切到「全部」能看到 %2$d 组。</string>
+    <string name="nas_dup_empty_no_snapshot">上次扫描的快照里没有发现同大小 ≥1 MB 的重复文件。回「NAS 同步」扫描一次再来看。</string>
+
+    <!-- 列表 / 进度 / 页脚 -->
+    <string name="nas_dup_quarantining">正在移入隔离区 %1$d / %2$d …</string>
+    <string name="nas_dup_kept_count">已保留 %1$d 组（不在清单里）</string>
+    <string name="nas_dup_undo">撤销</string>
+    <string name="nas_dup_footer_note">隔离 = 把冗余副本搬进 NAS 隔离区（可在隔离区放回），不删除任何文件。彻底删除需你自己在 NAS 的 App / 网页里做。</string>
+
+    <!-- 批量操作条 -->
+    <string name="nas_dup_batch_pick_hint">点组卡片选择要处理的组</string>
+    <string name="nas_dup_batch_summary">已选 %1$d 组 · 共 %2$d 份 · 将移走 %3$d 份</string>
+    <string name="nas_dup_keep_all">全部保留</string>
+    <string name="nas_dup_keep_selected">保留所选</string>
+    <string name="nas_dup_quarantine_all_groups">全组都不要</string>
+
+    <!-- 筛选面板 -->
+    <string name="nas_dup_filter_type">类型</string>
+    <string name="nas_dup_filter_sort">排序</string>
+    <string name="nas_dup_filter_result">结果 %1$d 组 · 原共 %2$d 组</string>
+
+    <!-- 确认框：整组都不要 -->
+    <string name="nas_dup_whole_group_title">整组都不要？</string>
+    <string name="nas_dup_whole_group_text">这一组的 %1$d 份全部移入 NAS 隔离区，一份不留。隔离可放回，不会永久删除。可释放 %2$s。</string>
+    <string name="nas_dup_confirm_quarantine_all">全部移隔离</string>
+    <string name="nas_dup_batch_whole_title">已选 %1$d 组全部移隔离？</string>
+    <string name="nas_dup_batch_whole_text">所选每组的所有副本都移入 NAS 隔离区，一份不留，共 %1$d 份 · %2$s。隔离可放回，不会永久删除。</string>
+
+    <!-- 确认框：内容不同的组 -->
+    <string name="nas_dup_differs_title">这组内容不同，仍要移走 %1$d 份？</string>
+    <string name="nas_dup_differs_text">保留 %1$d 份，其余 %2$d 份移入 NAS 隔离区（可放回）。首尾抽样判为内容不同 —— 它们可能不是同一张照片，删除前请逐张确认。</string>
+    <string name="nas_dup_batch_differs_title">所选里有内容不同的组，仍要移走 %1$d 份？</string>
+    <string name="nas_dup_batch_differs_text">按各组所选保留，其余 %1$d 份移入 NAS 隔离区（可放回）。其中内容不同的组可能不是同一张照片，删除前请逐组确认。</string>
+    <string name="nas_dup_confirm_quarantine">移入隔离区</string>
+    <string name="nas_dup_cancel">取消</string>
+
+    <!-- 组卡 -->
+    <string name="nas_dup_group_index">第 %1$d 组</string>
+    <string name="nas_dup_releasable">可释放 %1$s</string>
+    <string name="nas_dup_group_members">%1$d 份 · 每份 %2$s</string>
+    <string name="nas_dup_keep_hint">（点每行右侧圆圈调整保留）</string>
+    <string name="nas_dup_selected_yes">已选中这一组</string>
+    <string name="nas_dup_selected_no">选中这一组</string>
+    <string name="nas_dup_action_verify">校验内容</string>
+    <string name="nas_dup_action_keep">执行保留</string>
+    <string name="nas_dup_differs_note">这几份内容不同（首尾 256KB 摘要不一致）。移入隔离区可放回，但删除前请逐张看一遍。</string>
+
+    <!-- 校验结论徽标 -->
+    <string name="nas_dup_verdict_verifying">校验中…</string>
+    <string name="nas_dup_verdict_same">首尾抽样一致</string>
+    <string name="nas_dup_verdict_differs">内容不同</string>
+    <string name="nas_dup_verdict_unknown">校验失败 · 未知</string>
+    <string name="nas_dup_verdict_size_only">仅大小相同</string>
+
+    <!-- 成员行 -->
+    <string name="nas_dup_dimension_video">视频（分辨率未取）</string>
+    <string name="nas_dup_dimension_unknown">分辨率未校验</string>
+    <string name="nas_dup_keep_this">将保留这一份</string>
+    <string name="nas_dup_keep_switch">点这一行改为保留这一份</string>
+
+</resources>

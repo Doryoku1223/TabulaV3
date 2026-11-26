@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings row builders (SettingsRowEnv.kt) strings -->
+<resources>
+    <!-- Appearance: theme row value -->
+    <string name="settings_env_theme_system">Follow System</string>
+    <string name="settings_env_theme_light">Light</string>
+    <string name="settings_env_theme_dark">Dark</string>
+
+    <!-- Appearance: top bar row value -->
+    <string name="settings_env_top_bar_index">Index</string>
+    <string name="settings_env_top_bar_date">Date</string>
+
+    <!-- Appearance: liquid glass -->
+    <string name="settings_env_badge_experimental">Experimental</string>
+    <string name="settings_env_toast_android13_required">Requires Android 13 or later</string>
+    <string name="settings_env_glass_intensity_title">Glass Intensity</string>
+    <string name="settings_env_glass_intensity_ultra_clear">Ultra Clear</string>
+    <string name="settings_env_glass_intensity_full_color">Full Tint</string>
+    <string name="settings_env_glass_intensity_default">Default</string>
+
+    <!-- Appearance: home screen widget -->
+    <string name="settings_env_widget_added">Added (%1$d)</string>
+    <string name="settings_env_widget_add">Add</string>
+    <string name="settings_env_widget_added_toast">Widget added to home screen</string>
+    <string name="settings_env_widget_note">Add a widget to your home screen to see how many photos are waiting to be organized.</string>
+
+    <!-- Gestures: tag organizing -->
+    <string name="settings_env_tag_mode_swipe_auto">Swipe Auto</string>
+    <string name="settings_env_tag_mode_fixed_tap">Fixed Tap</string>
+    <string name="settings_env_tag_mode_list_popup">Popup List</string>
+
+    <!-- Gestures: quick action buttons -->
+    <string name="settings_env_quick_action_note">Show quick buttons while browsing photos: previous on the left, next on the right. Long press to drag and reposition.</string>
+    <string name="settings_env_reset_button_toast">Button position reset</string>
+
+    <!-- Gestures: album tags -->
+    <string name="settings_env_album_tags_count">%1$d albums</string>
+
+    <!-- Data and storage -->
+    <string name="settings_env_photo_library_count">%1$d photos</string>
+    <string name="settings_env_recycle_bin_count">%1$d items</string>
+
+    <!-- Index: local index row value -->
+    <string name="settings_env_index_not_built">Not Built</string>
+    <string name="settings_env_index_completed">Text · Scene Complete</string>
+    <string name="settings_env_index_progress">Text %1$d%% · Scene %2$d%%</string>
+
+    <!-- Index: recommend mode value -->
+    <string name="settings_env_recommend_random_walk">Random Walk</string>
+    <string name="settings_env_recommend_similar">Similar</string>
+    <string name="settings_env_recommend_date_desc">Newest First</string>
+    <string name="settings_env_recommend_date_asc">Oldest First</string>
+    <string name="settings_env_recommend_size_desc">Largest First</string>
+    <string name="settings_env_recommend_size_asc">Smallest First</string>
+
+    <!-- Index: seen photos -->
+    <string name="settings_env_seen_photos_value">%1$d photos · Reset</string>
+
+    <!-- Backup: progress reminder note -->
+    <string name="settings_env_progress_reminder_note">If you leave the app while organizing, the notification shows how many photos remain in this batch. Tap it to continue organizing. Notification permission is required.</string>
+</resources>

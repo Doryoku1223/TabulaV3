@@ -63,11 +63,13 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.liangqing.photos.app.NasSyncViewModel
+import com.tabula.v3.R
 import com.tabula.v3.data.repository.NasContentCheck
 import com.tabula.v3.data.repository.NasDuplicatePolicy
 import com.tabula.v3.ui.components.BatchActionBar
@@ -197,10 +199,16 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
     }
     // r674（用户：「『xx 组 xx 个副本』这行应放到标题下面，参考其他浏览器标题下的小字」）：
     // 统计并进顶栏标题下的那行小字；校验结论改为点 ⓘ 才显示。
-    val statsLine = remember(visibleGroups, copies) {
-        "${visibleGroups.size} 组 · $copies 个副本 · 可释放 " +
-            LqSizeFormat.of(com.liangqing.photos.deck.NasDuplicateTypeFiltering.releasableBytes(visibleGroups))
+    // task: i18n-nas-dup —— 统计行整句走资源（占位符顺序与中文原句一致）。
+    val releasableText = remember(visibleGroups) {
+        LqSizeFormat.of(com.liangqing.photos.deck.NasDuplicateTypeFiltering.releasableBytes(visibleGroups))
     }
+    val statsLine = stringResource(
+        R.string.nas_dup_stats_line,
+        visibleGroups.size,
+        copies,
+        releasableText
+    )
 
     val onRefresh: () -> Unit = {
         if (!refreshing) {
@@ -237,8 +245,9 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                         selectedSizes = emptySet()
                     },
                     textColor = textColor,
-                    countUnit = "组",
-                    selectAllLabel = if (allSelected) "取消全选" else "全选",
+                    countUnit = stringResource(R.string.nas_dup_unit_group),
+                    selectAllLabel = if (allSelected) stringResource(R.string.nas_dup_deselect_all)
+                    else stringResource(R.string.nas_dup_select_all),
                     onToggleSelectAll = {
                         selectedSizes = if (allSelected) emptySet()
                         else visibleGroups.mapTo(HashSet()) { it.sizeBytes }
@@ -255,14 +264,14 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                     IconButton(onClick = onBack) {
                         Icon(
                             Icons.AutoMirrored.Outlined.ArrowBack,
-                            "返回",
+                            stringResource(R.string.nas_dup_back),
                             tint = textColor,
                             modifier = Modifier.size(24.dp).offset(x = PageInsets.ARROW_BACK_OFFSET)
                         )
                     }
                     Column(Modifier.weight(1f)) {
                         Text(
-                            "NAS 重复",
+                            stringResource(R.string.nas_dup_title),
                             color = textColor,
                             fontSize = LqFont.Title,
                             fontWeight = FontWeight.Bold,
@@ -282,7 +291,8 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                     IconButton(onClick = { showTopDetail = !showTopDetail }) {
                         Icon(
                             Icons.Rounded.Info,
-                            contentDescription = if (showTopDetail) "收起详情" else "详情",
+                            contentDescription = if (showTopDetail) stringResource(R.string.nas_dup_detail_hide)
+                            else stringResource(R.string.nas_dup_detail_show),
                             tint = textColor,
                             modifier = Modifier.size(22.dp)
                         )
@@ -299,7 +309,8 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                     ) {
                         Icon(
                             Icons.Rounded.CheckCircle,
-                            contentDescription = if (showVerifyInfo) "收起校验结论" else "查看校验结论并重新校验",
+                            contentDescription = if (showVerifyInfo) stringResource(R.string.nas_dup_verify_hide)
+                            else stringResource(R.string.nas_dup_verify_show),
                             tint = textColor,
                             modifier = Modifier.size(22.dp)
                         )
@@ -333,10 +344,18 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                         val differsCount = verdicts.values.count { it == NasContentCheck.Verdict.DIFFERS }
                         Text(
                             when {
-                                verify.running -> "后台校验内容 ${verify.done} / ${verify.total} 组…"
-                                checked > 0 && differsCount > 0 -> "已校验 $checked 组 · 内容不同 $differsCount 组"
-                                checked > 0 -> "已校验 $checked 组"
-                                else -> "将自动校验内容（首尾各 256 KB）"
+                                verify.running -> stringResource(
+                                    R.string.nas_dup_verify_running,
+                                    verify.done,
+                                    verify.total
+                                )
+                                checked > 0 && differsCount > 0 -> stringResource(
+                                    R.string.nas_dup_verify_done_differs,
+                                    checked,
+                                    differsCount
+                                )
+                                checked > 0 -> stringResource(R.string.nas_dup_verify_done, checked)
+                                else -> stringResource(R.string.nas_dup_verify_auto)
                             },
                             color = if (differsCount > 0 && !verify.running) Color(0xFFFF9500) else secondaryTextColor,
                             fontSize = LqFont.Caption,
@@ -344,12 +363,17 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                         )
                     }
                     if (showTopDetail) {
-                        val loadedText = vm.nasDupLoadedAt?.let { millis ->
-                            "盘点于 " + com.tabula.v3.ui.util.LqDateFormat.shortDateTime(millis) + "。"
-                        }.orEmpty()
+                        val loadedAt = vm.nasDupLoadedAt
+                        val loadedText = if (loadedAt != null) {
+                            stringResource(
+                                R.string.nas_dup_scanned_at,
+                                com.tabula.v3.ui.util.LqDateFormat.shortDateTime(loadedAt)
+                            )
+                        } else {
+                            ""
+                        }
                         com.tabula.v3.ui.components.InfoDetailBody(
-                            text = "判定口径：先按文件大小分组（≥ 1 MB、≥ 2 份），再对每份取头 256 KB + 尾 256 KB 算 SHA-256。" +
-                                "进页自动校验；结论按文件版本记住，文件没变不重复跑。" + loadedText,
+                            text = stringResource(R.string.nas_dup_rule, loadedText),
                             horizontalPadding = 0.dp
                         )
                     }
@@ -360,10 +384,14 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                     EmptyStateView(
                         icon = Icons.Outlined.Image,
                         title = when {
-                            vm.nasDupLoading -> "正在读上次扫描的快照…"
+                            vm.nasDupLoading -> stringResource(R.string.nas_dup_empty_loading)
                             // r650：有数据但被筛选筛空时说清楚原因，别让人以为扫描没扫到。
-                            groups.isNotEmpty() -> "当前筛选（${typeFilter.label}）下没有重复文件。切到「全部」能看到 ${groups.size} 组。"
-                            else -> "上次扫描的快照里没有发现同大小 ≥1 MB 的重复文件。回「NAS 同步」扫描一次再来看。"
+                            groups.isNotEmpty() -> stringResource(
+                                R.string.nas_dup_empty_filtered,
+                                typeFilter.label,
+                                groups.size
+                            )
+                            else -> stringResource(R.string.nas_dup_empty_no_snapshot)
                         }
                     )
                 }
@@ -398,7 +426,7 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                     vm.dupQuarantineProgress?.let { (done, total) ->
                         item(key = "progress") {
                             Text(
-                                "正在移入隔离区 $done / $total …",
+                                stringResource(R.string.nas_dup_quarantining, done, total),
                                 color = LqColor.AccentBlue,
                                 fontSize = LqFont.Caption,
                                 modifier = Modifier.fillMaxWidth()
@@ -468,13 +496,13 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                             if (vm.dupKeptCount > 0) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(
-                                        "已保留 ${vm.dupKeptCount} 组（不在清单里）",
+                                        stringResource(R.string.nas_dup_kept_count, vm.dupKeptCount),
                                         color = secondaryTextColor,
                                         fontSize = LqFont.Micro
                                     )
                                     Spacer(Modifier.weight(1f))
                                     Text(
-                                        "撤销",
+                                        stringResource(R.string.nas_dup_undo),
                                         color = LqColor.AccentBlue,
                                         fontSize = LqFont.Caption,
                                         modifier = Modifier
@@ -489,8 +517,7 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                             // r668（用户：「底部小字备注两边边距有问题」）：与卡片同一列宽（contentPadding 12/20）
                             // 之外不再叠加内边距，并改两端对齐，视觉上左右齐边。
                             com.tabula.v3.ui.components.JustifiedNoteText(
-                                text = "隔离 = 把冗余副本搬进 NAS 隔离区（可在隔离区放回），不删除任何文件。" +
-                                    "彻底删除需你自己在 NAS 的 App / 网页里做。",
+                                text = stringResource(R.string.nas_dup_footer_note),
                                 color = secondaryTextColor,
                                 style = androidx.compose.ui.text.TextStyle(
                                     fontSize = LqFont.Caption,
@@ -527,15 +554,22 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                 // 换相册页/四清单/隔离区/回收站同一个 `BatchActionBar`（渐变底 + 图标纵排，无描边）。
                 BatchActionBar(
                     summary = if (selectedGroups.isEmpty()) {
-                        "点组卡片选择要处理的组"
+                        stringResource(R.string.nas_dup_batch_pick_hint)
                     } else {
-                        "已选 ${selectedGroups.size} 组 · 共 $allCount 份 · 将移走 ${batchVictims.size} 份"
+                        stringResource(
+                            R.string.nas_dup_batch_summary,
+                            selectedGroups.size,
+                            allCount,
+                            batchVictims.size
+                        )
                     },
                     modifier = Modifier.align(Alignment.BottomCenter)
                 ) {
                     BatchActionItem(
                         icon = Icons.Rounded.DoneAll,
-                        label = if (batchVictims.isEmpty() && selectedGroups.isNotEmpty()) "全部保留" else "保留所选",
+                        label = if (batchVictims.isEmpty() && selectedGroups.isNotEmpty())
+                            stringResource(R.string.nas_dup_keep_all)
+                        else stringResource(R.string.nas_dup_keep_selected),
                         tint = if (selectedGroups.isEmpty()) secondaryTextColor else LqColor.AccentBlue,
                         onClick = {
                             when {
@@ -552,7 +586,7 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                     )
                     BatchActionItem(
                         icon = Icons.Rounded.DeleteForever,
-                        label = "全组都不要",
+                        label = stringResource(R.string.nas_dup_quarantine_all_groups),
                         tint = if (allCount == 0) secondaryTextColor else Color(0xFFFF453A),
                         onClick = { if (allCount > 0) batchWholeGroupConfirm = true }
                     )
@@ -563,21 +597,21 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                         (if (sortMode != com.liangqing.photos.deck.NasDuplicateSort.WASTED) 1 else 0),
                     sections = listOf(
                         com.tabula.v3.ui.components.FilterSectionSpec(
-                            label = "类型",
+                            label = stringResource(R.string.nas_dup_filter_type),
                             optionLabels = com.liangqing.photos.deck.NasDuplicateTypeFilter.values().map { it.label },
                             selectedLabel = typeFilter.label
                         ) { index ->
                             typeFilter = com.liangqing.photos.deck.NasDuplicateTypeFilter.values()[index]
                         },
                         com.tabula.v3.ui.components.FilterSectionSpec(
-                            label = "排序",
+                            label = stringResource(R.string.nas_dup_filter_sort),
                             optionLabels = com.liangqing.photos.deck.NasDuplicateSort.values().map { it.label },
                             selectedLabel = sortMode.label
                         ) { index ->
                             sortMode = com.liangqing.photos.deck.NasDuplicateSort.values()[index]
                         }
                     ).toImmutableList(),
-                    resultLine = "结果 ${visibleGroups.size} 组 · 原共 ${groups.size} 组",
+                    resultLine = stringResource(R.string.nas_dup_filter_result, visibleGroups.size, groups.size),
                     onReset = {
                         typeFilter = com.liangqing.photos.deck.NasDuplicateTypeFilter.ALL
                         sortMode = com.liangqing.photos.deck.NasDuplicateSort.WASTED
@@ -598,11 +632,14 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
         // ===== 确认框：整组都不要（一次 / 批量） =====
         wholeGroupTarget?.let { target ->
             com.tabula.v3.ui.components.LqConfirmDialog(
-                title = "整组都不要？",
-                text = "这一组的 ${target.members.size} 份全部移入 NAS 隔离区，一份不留。" +
-                    "隔离可放回，不会永久删除。可释放 ${LqSizeFormat.of(target.sizeBytes * target.members.size)}。",
-                confirmText = "全部移隔离",
-                cancelText = "取消",
+                title = stringResource(R.string.nas_dup_whole_group_title),
+                text = stringResource(
+                    R.string.nas_dup_whole_group_text,
+                    target.members.size,
+                    LqSizeFormat.of(target.sizeBytes * target.members.size)
+                ),
+                confirmText = stringResource(R.string.nas_dup_confirm_quarantine_all),
+                cancelText = stringResource(R.string.nas_dup_cancel),
                 isDestructive = true,
                 onConfirm = {
                     vm.quarantineDuplicateWholeGroup(target)
@@ -615,12 +652,14 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
         if (batchWholeGroupConfirm) {
             val allBytes = com.liangqing.photos.deck.NasDuplicateBatchPlan.allBytes(selectedGroups)
             com.tabula.v3.ui.components.LqConfirmDialog(
-                title = "已选 ${selectedGroups.size} 组全部移隔离？",
-                text = "所选每组的所有副本都移入 NAS 隔离区，一份不留，共 " +
-                    "${com.liangqing.photos.deck.NasDuplicateBatchPlan.memberCount(selectedGroups)} 份 · " +
-                    LqSizeFormat.of(allBytes) + "。隔离可放回，不会永久删除。",
-                confirmText = "全部移隔离",
-                cancelText = "取消",
+                title = stringResource(R.string.nas_dup_batch_whole_title, selectedGroups.size),
+                text = stringResource(
+                    R.string.nas_dup_batch_whole_text,
+                    com.liangqing.photos.deck.NasDuplicateBatchPlan.memberCount(selectedGroups),
+                    LqSizeFormat.of(allBytes)
+                ),
+                confirmText = stringResource(R.string.nas_dup_confirm_quarantine_all),
+                cancelText = stringResource(R.string.nas_dup_cancel),
                 isDestructive = true,
                 onConfirm = {
                     vm.quarantineDuplicateWholeGroups(selectedGroups)
@@ -636,12 +675,14 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
             val victims = com.liangqing.photos.deck.NasDuplicateKeepPlan
                 .victimsOf(target, keepOf(target))
             com.tabula.v3.ui.components.LqConfirmDialog(
-                title = "这组内容不同，仍要移走 ${victims.size} 份？",
-                text = "保留 ${com.liangqing.photos.deck.NasDuplicateKeepPlan.memberCount(target) - victims.size} 份，" +
-                    "其余 ${victims.size} 份移入 NAS 隔离区（可放回）。首尾抽样判为内容不同 —— " +
-                    "它们可能不是同一张照片，删除前请逐张确认。",
-                confirmText = "移入隔离区",
-                cancelText = "取消",
+                title = stringResource(R.string.nas_dup_differs_title, victims.size),
+                text = stringResource(
+                    R.string.nas_dup_differs_text,
+                    com.liangqing.photos.deck.NasDuplicateKeepPlan.memberCount(target) - victims.size,
+                    victims.size
+                ),
+                confirmText = stringResource(R.string.nas_dup_confirm_quarantine),
+                cancelText = stringResource(R.string.nas_dup_cancel),
                 isDestructive = true,
                 onConfirm = {
                     vm.quarantineDuplicatePaths(victims)
@@ -655,11 +696,10 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                 com.liangqing.photos.deck.NasDuplicateKeepPlan.victimsOf(it, keepOf(it))
             }
             com.tabula.v3.ui.components.LqConfirmDialog(
-                title = "所选里有内容不同的组，仍要移走 ${victims.size} 份？",
-                text = "按各组所选保留，其余 ${victims.size} 份移入 NAS 隔离区（可放回）。" +
-                    "其中内容不同的组可能不是同一张照片，删除前请逐组确认。",
-                confirmText = "移入隔离区",
-                cancelText = "取消",
+                title = stringResource(R.string.nas_dup_batch_differs_title, victims.size),
+                text = stringResource(R.string.nas_dup_batch_differs_text, victims.size),
+                confirmText = stringResource(R.string.nas_dup_confirm_quarantine),
+                cancelText = stringResource(R.string.nas_dup_cancel),
                 isDestructive = true,
                 onConfirm = {
                     vm.quarantineDuplicatePaths(victims)
@@ -778,14 +818,15 @@ private fun DuplicateGroupCard(
                     // 透明图标只为保留无障碍描述节点；未选态视觉是空白圈，与相册多选一致。
                     Icon(
                         Icons.Rounded.CheckCircle,
-                        contentDescription = if (selected) "已选中这一组" else "选中这一组",
+                        contentDescription = if (selected) stringResource(R.string.nas_dup_selected_yes)
+                        else stringResource(R.string.nas_dup_selected_no),
                         tint = if (selected) Color.White else Color.Transparent,
                         modifier = Modifier.size(24.dp)
                     )
                 }
             }
             Text(
-                "第 ${index + 1} 组",
+                stringResource(R.string.nas_dup_group_index, index + 1),
                 color = textColor,
                 fontSize = LqFont.Body,
                 fontWeight = FontWeight.SemiBold
@@ -794,13 +835,17 @@ private fun DuplicateGroupCard(
             VerdictBadge(verdict = verdict, verifying = verifying)
             Spacer(Modifier.weight(1f))
             Text(
-                "可释放 ${LqSizeFormat.of(group.wastedBytes)}",
+                stringResource(R.string.nas_dup_releasable, LqSizeFormat.of(group.wastedBytes)),
                 color = secondaryTextColor,
                 fontSize = LqFont.Caption
             )
         }
         Text(
-            "${members.size} 份 · 每份 ${LqSizeFormat.of(group.sizeBytes)}",
+            stringResource(
+                R.string.nas_dup_group_members,
+                members.size,
+                LqSizeFormat.of(group.sizeBytes)
+            ),
             color = secondaryTextColor,
             fontSize = LqFont.Caption
         )
@@ -828,7 +873,7 @@ private fun DuplicateGroupCard(
         val movingColor = if (verdict == NasContentCheck.Verdict.DIFFERS) Color(0xFFFF9500) else LqColor.AccentBlue
         Text(
             com.liangqing.photos.deck.NasDuplicateKeepPlan.actionLabel(group, keptPaths) +
-                "（点每行右侧圆圈调整保留）",
+                stringResource(R.string.nas_dup_keep_hint),
             color = secondaryTextColor,
             fontSize = LqFont.Micro,
             modifier = Modifier.padding(top = 2.dp, bottom = 4.dp)
@@ -840,21 +885,22 @@ private fun DuplicateGroupCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             GroupActionChip(
-                text = "校验内容",
+                text = stringResource(R.string.nas_dup_action_verify),
                 color = if (verifying) secondaryTextColor else LqColor.AccentBlue,
                 enabled = !verifying,
                 onClick = onVerify,
                 modifier = Modifier.weight(1f)
             )
             GroupActionChip(
-                text = if (victims.isEmpty()) "全部保留" else "执行保留",
+                text = if (victims.isEmpty()) stringResource(R.string.nas_dup_keep_all)
+                else stringResource(R.string.nas_dup_action_keep),
                 color = if (victims.isEmpty()) LqColor.AccentBlue else movingColor,
                 enabled = true,
                 onClick = { if (victims.isEmpty()) onKeepAll() else onQuarantine() },
                 modifier = Modifier.weight(1f)
             )
             GroupActionChip(
-                text = "整组都不要",
+                text = stringResource(R.string.nas_dup_quarantine_all_groups),
                 color = Color(0xFFFF453A),
                 enabled = members.isNotEmpty(),
                 onClick = onQuarantineAll,
@@ -865,7 +911,7 @@ private fun DuplicateGroupCard(
             // r669（用户：「三个按钮下面的备注小字页边距还没处理」）：与卡片正文同宽、两端对齐，
             // 首行右缘也齐卡边，不再参差。
             com.tabula.v3.ui.components.JustifiedNoteText(
-                text = "这几份内容不同（首尾 256KB 摘要不一致）。移入隔离区可放回，但删除前请逐张看一遍。",
+                text = stringResource(R.string.nas_dup_differs_note),
                 color = Color(0xFFFF9500),
                 style = androidx.compose.ui.text.TextStyle(
                     fontSize = LqFont.Micro,
@@ -902,11 +948,14 @@ private fun GroupActionChip(
 @Composable
 private fun VerdictBadge(verdict: NasContentCheck.Verdict?, verifying: Boolean) {
     val (label, color) = when {
-        verifying && verdict == null -> "校验中…" to LqColor.secondaryText()
-        verdict == NasContentCheck.Verdict.SAME -> "首尾抽样一致" to com.tabula.v3.ui.theme.TabulaColors.SuccessGreen
-        verdict == NasContentCheck.Verdict.DIFFERS -> "内容不同" to Color(0xFFFF9500)
-        verdict == NasContentCheck.Verdict.UNKNOWN -> "校验失败 · 未知" to LqColor.secondaryText()
-        else -> "仅大小相同" to LqColor.secondaryText()
+        verifying && verdict == null -> stringResource(R.string.nas_dup_verdict_verifying) to LqColor.secondaryText()
+        verdict == NasContentCheck.Verdict.SAME ->
+            stringResource(R.string.nas_dup_verdict_same) to com.tabula.v3.ui.theme.TabulaColors.SuccessGreen
+        verdict == NasContentCheck.Verdict.DIFFERS ->
+            stringResource(R.string.nas_dup_verdict_differs) to Color(0xFFFF9500)
+        verdict == NasContentCheck.Verdict.UNKNOWN ->
+            stringResource(R.string.nas_dup_verdict_unknown) to LqColor.secondaryText()
+        else -> stringResource(R.string.nas_dup_verdict_size_only) to LqColor.secondaryText()
     }
     Box(
         Modifier
@@ -992,8 +1041,8 @@ private fun DuplicateMemberRow(
             Text(
                 LqSizeFormat.of(entry.sizeBytes) + " · " + when {
                     dimensions != null -> "${dimensions.first}×${dimensions.second}"
-                    isVideoName(entry.displayName) -> "视频（分辨率未取）"
-                    else -> "分辨率未校验"
+                    isVideoName(entry.displayName) -> stringResource(R.string.nas_dup_dimension_video)
+                    else -> stringResource(R.string.nas_dup_dimension_unknown)
                 },
                 color = secondaryTextColor,
                 fontSize = LqFont.Caption,
@@ -1002,7 +1051,8 @@ private fun DuplicateMemberRow(
         }
         Icon(
             if (isKept) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
-            contentDescription = if (isKept) "将保留这一份" else "点这一行改为保留这一份",
+            contentDescription = if (isKept) stringResource(R.string.nas_dup_keep_this)
+            else stringResource(R.string.nas_dup_keep_switch),
             tint = if (isKept) LqColor.AccentBlue else secondaryTextColor,
             modifier = Modifier.size(22.dp).padding(top = 2.dp)
         )
