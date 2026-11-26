@@ -1,5 +1,37 @@
 # 两清（LiangQing）交接文档
 
+## r889（2026-11-26 23:1x）· 三路并行：大文件入口 / 副标题 / i18n 护栏
+
+> 三路 agent 并行（白名单不重合），协调者统一编译 + 门禁 + 出货。**这是 r888 之后的第一轮**，
+> 版本 **705 / 0.62.17-liangqing**，出货包 `两清-r889-大文件入口接线与副标题修复与i18n护栏-0.62.17.apk`
+> （133,999,956 B / md5 `823e0271a33c5aecb22c9c005fd478bf`，dex 最高 `NasDeckScreenKt=207` 红线 PASS）。
+
+**改了什么**
+1. **P1-1 大文件页从"死入口"接通**。旧记录把根因记成"`StatisticsScreen` 调用点少传两个实参"，实际还深一层：
+   链路断在**中间层 `StorageOpportunityCard`**（它从未把这两个参数继续传给 `OpportunityRowsContent`），
+   所以 r610 判断"传进去也从未渲染"是有依据的，但删参数的动作把唯一入口也一起删了。
+   现在 `StatisticsScreen` → `StorageOpportunityCard` → `OpportunityRowsContent` **三层显式透传，且都不给默认值**（漏传编译不过）；
+   `MainActivity.statisticsContent` 用 `remember(mediaForAlbums) { topLargeFiles(mediaForAlbums).sumOf { it.size } }`
+   与大文件页同一口径（`TopLargeFilesScreen.kt:57` 同一个函数），并补上全仓**第一个** `currentScreen = AppScreen.TOP_LARGE_FILES`。
+2. **P1-4 副标题优先级**：`CollectionPages.kt` 两处 `subtitle =` 改调新纯函数 `collectionSubtitle(...)`（同文件 `internal`）。
+   **旧描述里"`== 1` 时多一个空段"是误判** —— 真正症状是 `paths.size > 1` 时 `else` 分支把 `" · " + 时间` 整串卷进去 ⇒ **时间戳消失、处数顶位**。
+   护栏 `CollectionSubtitleTest`（8 条），其中"多路径时时间戳仍在"是回归钉。
+3. **P1-3a i18n 资源护栏**：新建 `I18nResourceParityTest`（4 条：文件成对 / 键集合相等 / 占位符多重集相等 / plurals 与 array 名字集合），
+   纯 JVM 读 XML，不依赖 Robolectric。**当前基线是绿的**，所以它是"以后防止退回去"的闸门。
+
+**门禁**：`compileDebugKotlin` 绿；`testDebugUnitTest` **1571 / 0 / 8**（比 r888 的 1559 多 12 条，全是本轮新护栏）；
+`detekt` 0；`lintDebug` **0 Error**（75 warning，20 error 被 baseline 压住，无新增）；`assembleDebug` 成功。
+
+**没验到哪一步（下一轮开头就做）**
+- **P1-1 只验到"装包成功"**：模拟器被另一个项目占用（AVD 名 `tdashcam_phone`，前台被 `com.tdashcam.studio` 抢走、adb 反复掉线），
+  没能在统计页目视确认那一行。**下一轮第一件事**：装 705 → 设置 → 统计，看「最大 20 张照片 · 合计 X」是否出现、点「查看」是否进大文件页。
+- 本轮**没有**碰 P0-2 release 管道（口径不变，仍是 debug 包 + `lq_ship.py` 写死 `apk/debug/`）。
+
+**⚠️ 本节上方 "### 0. 一句话现状" 仍是 r824 快照**（写的是 703 / 0.62.15 / GATE 1558），不要当现状读；现状以本节 + `docs/TODO.md` 为准。
+
+---
+
+
 ## 🚨 换手第一屏（r824 快照 · 2026-11-25 13:5x）
 
 > **本文件只保留「现状 + 唯一未完成队列 + 两条主线结论」**（r824 整理，7556 行 → 229 行）。

@@ -111,6 +111,17 @@ import com.tabula.v3.ui.components.LqButtonTone
 @Composable
 fun StatisticsScreen(
     onBack: () -> Unit,
+    /**
+     * 最大 20 张照片的合计字节，用于渲染「最大 20 张照片」那一行。
+     *
+     * r610 曾把这两个参数从签名上删掉，理由是"接进来也从未渲染"；真相是链路在
+     * [StorageOpportunityCard] 那一层断掉了（没再转给 [OpportunityRowsContent]），
+     * 结果这一行在图库之外的所有入口永远不出现。现在整条链路显式透传、且**不给默认值**：
+     * 漏传就编译不过，杜绝再靠 0L 静默隐藏。
+     */
+    topLargeFilesBytes: Long,
+    /** 点「查看」→ 大文件浏览页。 */
+    onOpenTopLargeFiles: () -> Unit,
     /** r360：回收站待清理字节（来自 MainActivity 的软删记账），用于「约可释放」估算。 */
     recycleBinBytes: Long = 0L,
     onOpenRecycleBin: () -> Unit = {},
@@ -124,8 +135,8 @@ fun StatisticsScreen(
     duplicateComputing: Boolean = false,
     /** r651：点相册行 → 直接进图库里的同名相册浏览器（用户要求）。 */
     onOpenAlbum: (String) -> Unit = {}
-    // r610：「最大 20 张照片」两个参数已删 —— 它们从 r598 接进来就只被转给可释放卡，
-    // 而那张卡从未再往 OpportunityRowsContent 透传，那一行实际从未渲染。
+    // 注：`topLargeFilesBytes` / `onOpenTopLargeFiles` 之所以放在前面且不带默认值，
+    // 是为了让「大文件行」的两个数据/回调无法再被漏传而静默退化成 0L / {}。
 ) {
     val context = LocalContext.current
     val isDarkTheme = LocalIsDarkTheme.current
@@ -435,6 +446,8 @@ fun StatisticsScreen(
                         duplicateReleasableBytes = duplicateReleasableBytes,
                         duplicatePlanCount = duplicatePlanCount,
                         duplicateComputing = duplicateComputing,
+                        topLargeFilesBytes = topLargeFilesBytes,
+                        onOpenTopLargeFiles = onOpenTopLargeFiles,
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor,
                         accentColor = accentColor
@@ -701,6 +714,9 @@ private fun StorageOpportunityCard(
     textColor: Color,
     secondaryTextColor: Color,
     accentColor: Color,
+    // task: P1-1 大文件页接线 —— 本卡是链路中间层，必须原样透传，否则下面那行永远不渲染。
+    topLargeFilesBytes: Long,
+    onOpenTopLargeFiles: () -> Unit,
     quarantineCount: Int = 0,
     onOpenQuarantine: () -> Unit = {},
     duplicateReleasableBytes: Long = 0L,
@@ -736,6 +752,8 @@ private fun StorageOpportunityCard(
             duplicateReleasableBytes = duplicateReleasableBytes,
             duplicatePlanCount = duplicatePlanCount,
             duplicateComputing = duplicateComputing,
+            topLargeFilesBytes = topLargeFilesBytes,
+            onOpenTopLargeFiles = onOpenTopLargeFiles,
             textColor = textColor,
             secondaryTextColor = secondaryTextColor,
             accentColor = accentColor
@@ -989,11 +1007,14 @@ private fun OpportunityRowsContent(
     textColor: Color,
     secondaryTextColor: Color,
     accentColor: Color,
+    // task: P1-1 大文件页接线 —— 刻意不给默认值：整条链路任何一层漏传都会编译失败，
+    // 而不是像 r610 那样悄悄按 0L 处理、让「最大 20 张照片」整行消失。
+    // 位置遵守 ComposeParameterOrder（无默认值参数排在带默认值参数之前）。
+    topLargeFilesBytes: Long,
+    onOpenTopLargeFiles: () -> Unit,
     duplicateReleasableBytes: Long = 0L,
     duplicatePlanCount: Int = 0,
-    duplicateComputing: Boolean = false,
-    topLargeFilesBytes: Long = 0L,
-    onOpenTopLargeFiles: () -> Unit = {}
+    duplicateComputing: Boolean = false
 ) {
     val isDarkTheme = LocalIsDarkTheme.current
     Column {

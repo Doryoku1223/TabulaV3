@@ -97,6 +97,8 @@ import com.tabula.v3.ui.screens.TagOrganizeScreen
 import com.tabula.v3.ui.screens.DisplaySettingsScreen
 import com.tabula.v3.ui.screens.OcrIndexScreen
 import com.tabula.v3.ui.screens.TopLargeFilesScreen
+// task: P1-1 大文件页接线 —— 统计页「最大 20 张照片」合计字节要与大文件页同一口径。
+import com.tabula.v3.ui.screens.topLargeFiles
 import com.tabula.v3.ui.screens.PhotoSearchScreen
 import com.tabula.v3.ui.screens.ReminderSettingsActions
 import com.tabula.v3.ui.screens.ReminderSettingsScreen
@@ -2303,6 +2305,15 @@ fun TabulaApp(
         }
         StatisticsScreen(
             onBack = { currentScreen = AppScreen.SETTINGS },
+            // task: P1-1 大文件页接线 —— 这里必须显式传，签名上的默认值已删除，漏传编译不过。
+            // 口径与 TopLargeFilesScreen 同一个函数 [topLargeFiles]（排除视频、排除 0 字节、
+            // 按大小降序取前 20），数据源就是下面 topLargeFilesContent 传的同一份 mediaForAlbums
+            // （visibleImages 的不可变副本，已在 :583 remember 住），所以「合计」＝用户点进去看到的那些。
+            // 用 remember 钉住入参，重排只在图库变化时发生一次，不在每次重组里重排。
+            topLargeFilesBytes = remember(mediaForAlbums) {
+                topLargeFiles(mediaForAlbums).sumOf { it.size }
+            },
+            onOpenTopLargeFiles = { currentScreen = AppScreen.TOP_LARGE_FILES },
             // r360 / §0.4 #7：软删记账是「约可释放」唯一现成的数据源；
             // 重复组没有可释放字节，只在统计页给直达入口、不计入估算。
             recycleBinBytes = deletedImages.sumOf { it.size },
@@ -2311,8 +2322,6 @@ fun TabulaApp(
             quarantineCount = nasVm.quarantineCount,
             onOpenQuarantine = { currentScreen = AppScreen.QUARANTINE },
             duplicateReleasableBytes = duplicatePlanBytes,
-            // r610：Top 20 大文件的两个参数从统计页签名上删了（传进去也从未渲染，见 StatisticsScreen 注释），
-            // 最大文件入口仍在图库页 → 最大文件预览里，这里不再重复算一次排序。
             duplicatePlanCount = duplicatePlanCount,
             duplicateComputing = duplicateComputing,
             // r651（用户要求）：点统计页的相册行 → 直接进图库里的同名相册浏览器。

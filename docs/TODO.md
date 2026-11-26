@@ -6,9 +6,12 @@
 >
 > 维护规则：做完一条就把状态改成 ✅ 并注明轮次；**不要删行**（删了就没人知道做过）。
 > 新增缺陷先判断"是不是已有条目的另一面"，避免同一件事记三处。
+>
+> **多任务并行时先看 `docs/DISPATCH-2026-11-26.md`**：那里面有每条的「文件白名单 + 冲突矩阵」
+> （例：大文件页接线与 snooze 落盘都改 `MainActivity.kt`，必须串行；`TopBar.kt` 归无障碍那条独占）。
 
-**当前基线**：`git log -1` 为准；最近一次出货 **704 / 0.62.16**（r888）。
-i18n 基线 **130 文件 / 1809 处**；tests 1559 / 0 / 8；dex 19 个最高 207。
+**当前基线**：`git log -1` 为准；最近一次出货 **705 / 0.62.17**（r889）。
+i18n 基线 **130 文件 / 1809 处**；tests **1571 / 0 / 8**；dex 19 个最高 207。
 
 ---
 
@@ -41,13 +44,14 @@ i18n 基线 **130 文件 / 1809 处**；tests 1559 / 0 / 8；dex 19 个最高 20
 
 ## P1 · 该修，但要知道代价
 
-### ⬜ P1-1 大文件页（最大 20 张照片/视频）真机**完全进不去**
-`StatisticsScreen.kt:716` 调 `OpportunityRowsContent(...)` 时**既没传 `topLargeFilesBytes` 也没传 `onOpenTopLargeFiles`**，
-两个参数吃默认值 `0L` / `{}` ⇒ 行永不渲染；就算渲染了，"查看"也是空 lambda。
-`AppScreen.TOP_LARGE_FILES` 全仓只有路由、**没有导航调用点**。
-
-修法：调用点补两个实参（`topLargeFiles(images).sumOf { it.size }` 与 `onOpenTopLargeFiles`），
-**并把这两个参数删掉默认值** —— 漏传就编译不过，比加单测更快拦住下一次。
+### ✅ P1-1 大文件页（最大 20 张照片/视频）真机**完全进不去** —— r889 已修
+根因比原判断深一层：r610 认定"传进去也从未渲染"就删了参数，真相是链路**断在中间层 `StorageOpportunityCard`**
+（它没再往 `OpportunityRowsContent` 透传）⇒ 那一行在图库之外所有入口永不出现。
+现有 `StatisticsScreen` → `StorageOpportunityCard` → `OpportunityRowsContent` **整链显式透传、三层都不给默认值**
+（漏传编译不过）；`MainActivity` 实参 `remember(mediaForAlbums) { topLargeFiles(mediaForAlbums).sumOf { it.size } }`
+与大文件页同口径，`onOpenTopLargeFiles = { currentScreen = AppScreen.TOP_LARGE_FILES }` 补上了全仓**第一个**导航调用点。
+**验到哪步**：门禁全绿 + 模拟器装包成功（705）；**设备目视未验** —— 模拟器被另一项目（AVD `tdashcam_phone`）占用、
+adb 反复掉线。**下一轮第一件事**：装 705 进「设置 → 统计」，确认「最大 20 张照片 · 合计 X」出现、点「查看」能进大文件页。
 
 ### ⬜ P1-2 「稍后处理」的 snooze 只存内存，重启又弹
 r883 修的是"同一次进程内不再弹"，`MainActivity.kt:769` 用的是 `remember { mutableStateOf(emptySet<Uri>()) }`
@@ -55,23 +59,24 @@ r883 修的是"同一次进程内不再弹"，`MainActivity.kt:769` 用的是 `r
 
 修法：落 prefs（`Set<String>`，存 `uri.toString()`），加两条清理规则（源文件已不存在 / 超 7 天自动过期）。
 
-### ⬜ P1-3 i18n 资源本身没护栏
-193+ 条中英一一对应是**人工保证**的，没有任何测试守着。下一批 1800 条迁进来时，
-"少一条 / `%1$s` 写成 `%s`"只会在英文环境崩或显示 `%1$s` 字面量。
-**修法**：约 40 行单测，遍历 `res/values/strings*.xml` × `values-en`，断言键集合相等 + `%` 占位符多重集相等。
-顺带：`TopBar.kt:357/375/391/414` 四条 `contentDescription` 还是硬编码中文（英文环境 TalkBack 念中文），
-**建议把 contentDescription 也纳入 i18n 基线统计**（现在基线只扫 `Text("…")` 这类，看不见 screamer）。
+### 🟡 P1-3 i18n 资源护栏 —— **护栏已落地（r889）**，剩无障碍文案
+`app/src/test/java/com/tabula/v3/I18nResourceParityTest.kt`（新建，4 条用例）已守住：
+① `values/strings*.xml` × `values-en` **文件成对**；② 同名文件**键集合相等**（失败信息点名具体键）；
+③ 每键**`%` 占位符多重集相等**（`%1$s` 写成 `%s`、`%1$d` 丢了、位置调换都会红）；④ plurals / string-array 只比名字集合。
+纯 JVM（JDK DOM 直接读 XML，不依赖 Robolectric/Resources），res 目录找不到时 `assumeTrue` 跳过并打印试过的路径。
+**当前基线验证：绿**（1571 测试 / 0 失败）。
+**仍未做**：`TopBar.kt:357/375/391/414` 四条 `contentDescription` 还是硬编码中文（英文环境 TalkBack 念中文）；
+**建议把 contentDescription 也纳入 i18n 基线统计**（现在基线只扫 `Text("…")`，看不见 screamer）。
 
-### ⬜ P1-4 NAS 清单副标题：`if` 与 `+` 的优先级把时间吞了
-`CollectionPages.kt:278`（及 `:573` 同类）：
-
-```kotlin
-subtitle = folderTail(...) + " · " + LqSizeFormat.of(...) +
-    if (item.paths.size > 1) " · NAS N 处" else "" + " · " + formatStamp(...)
-```
-
-Kotlin 的 `else` 分支会**吃掉后面整串** ⇒ `paths.size > 1` 时时间戳丢失，`== 1` 时多一个空段。
-真机证据里同一屏 3 段/4 段混杂。改成 `buildString { … }` 逐段 append。
+### ✅ P1-4 NAS 清单副标题：`if` 与 `+` 的优先级把时间吞了 —— r889 已修
+`CollectionPages.kt`（清单两处调用点）原来直接拼
+`目录 + " · " + 大小 + if (多路径) " · NAS N 处" else "" + " · " + 时间`。
+**真根因（与旧描述不同，实测复核）**：`if/else` 被 `+` 更高优先级绑成一整段，
+`paths.size > 1` 时 `else "" + " · " + 时间` 整串被跳过 ⇒ **时间戳消失、改由处数顶位**；
+`== 1` 时 else 分支生效，暂时看不出问题。所以旧记录里"`== 1` 多一个空段"是**误判**。
+现抽出纯函数 `collectionSubtitle(folder, sizeText, pathCountText, stampText)`（`internal`，同文件）：
+逐段收集、空白段跳过、`joinToString(" · ")` 连接，运算符优先级不再参与。
+护栏 `app/src/test/java/com/liangqing/photos/ui/CollectionSubtitleTest.kt`（8 条用例，含"多路径时时间戳仍在"这条回归钉）。
 
 ### ⬜ P1-5 顶栏图标按钮触控 40dp，低于 48dp 下限
 `TopBar.kt:544` `Modifier.size(size).clickable(...)`，牌堆窄屏传 40dp。
@@ -113,10 +118,21 @@ Kotlin 的 `else` 分支会**吃掉后面整串** ⇒ `paths.size > 1` 时时间
 
 ---
 
+## 🤔 待拍板（agent 不许自己定，等用户一句话）
+
+| # | 问题 | 选项 / 代价 | 来源 |
+|---|---|---|---|
+| 1 | 顶栏图标按钮触控 40dp 低于 48dp 下限 | ① `minimumInteractiveComponentSize()` 撑到 48dp，但 `actionGap` 仅 6–10dp ⇒ 邻按钮点击区重叠；② 视觉缩到 44dp 留余量；③ 不动（现状可点，只是不达标准） | P1-5，r889 前已在档 |
+| 2 | 手机独有清单页多目录用 `joinToString(" · ")` 拼目录段，**空 `relativePath` 会拼出 `a ·  · b` 连续分隔符** | ① 拼之前 `filter { it.isNotBlank() }`（推荐，纯改动落点明确）；② 保持现状 | r889 Lane A 报告，仅此一页 |
+| 3 | 「最大 20 张照片」入口现在**只在统计页**（图库页那条 r610 说"仍在"，实际全仓无导航调用点） | ① 就统计页一个入口（现状，够用）；② 图库页再多一个；③ 顺便把 `TOP_LARGE_FILES` 纳入返回栈（现在返回直接回图库） | P1-1，r889 |
+
+---
+
 ## ✅ 已完成（别重复做）
 
 | 轮次 | 内容 |
 |---|---|
+| r889 | **P1-1 大文件入口接线**（真根因：`StorageOpportunityCard` 中间层没透传；三层删默认值 + 补全仓第一个导航调用点）；**P1-4 副标题优先级**（抽 `collectionSubtitle` 纯函数 + 8 条护栏）；**P1-3a i18n 资源护栏**（`I18nResourceParityTest` 4 条）。出货 705 / 0.62.17 |
 | r883 | 完成页回到图库接线 + 护栏；归档后确认框 snooze（内存版）；NAS 空态页码 `1/0` |
 | r888 | 深色 `ModeToggle` 未选中文字 `Gray(#808080)` → 72% 白（压在深灰玻璃上偏暗，与选中项差不够） |
 | r883 | 回收站顶栏 320dp 重叠（`LqTopBar` 文字列拿 weight）；设置页 2.0（徽章横排 + 行标题两行）；须知禁用按钮不再被裁；月标题逐档退字号 |

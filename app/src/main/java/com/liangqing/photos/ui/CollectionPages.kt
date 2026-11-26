@@ -277,11 +277,14 @@ fun NasOnlyCollectionScreen(
                 CollectionEntry(
                     id = item.identity.key,
                     title = name,
-                    subtitle = folderTail(item.paths.firstOrNull(), isFilePath = true) + " · " + LqSizeFormat.of(item.sizeBytes ?: 0L) +
-                        if (item.paths.size > 1) {
-                            " · " + context.getString(R.string.cp_nas_path_count, item.paths.size)
-                        } else "" +
-                        " · " + formatStamp(item.lastModifiedMillis),
+                    subtitle = collectionSubtitle(
+                        folder = folderTail(item.paths.firstOrNull(), isFilePath = true),
+                        sizeText = LqSizeFormat.of(item.sizeBytes ?: 0L),
+                        pathCountText = if (item.paths.size > 1) {
+                            context.getString(R.string.cp_nas_path_count, item.paths.size)
+                        } else null,
+                        stampText = formatStamp(item.lastModifiedMillis)
+                    ),
                     isVideo = isVideoName(name),
                     sizeBytes = item.sizeBytes,
                     timeMillis = item.lastModifiedMillis,
@@ -573,9 +576,11 @@ fun PhoneOnlyCollectionScreen(
                 CollectionEntry(
                     id = item.identity.key,
                     title = name,
-                    subtitle = item.relativePaths.joinToString(" · ") { folderTail(it) } +
-                        " · " + LqSizeFormat.of(com.liangqing.photos.sync.Identities.sizeBytesOf(item.identity) ?: 0L) +
-                        " · " + formatStamp(item.takenAtMillis),
+                    subtitle = collectionSubtitle(
+                        folder = item.relativePaths.joinToString(" · ") { folderTail(it) },
+                        sizeText = LqSizeFormat.of(com.liangqing.photos.sync.Identities.sizeBytesOf(item.identity) ?: 0L),
+                        stampText = formatStamp(item.takenAtMillis)
+                    ),
                     isVideo = item.mediaType == MediaType.VIDEO,
                     sizeBytes = size,
                     timeMillis = item.takenAtMillis,
@@ -1095,6 +1100,36 @@ private fun rememberNasRescan(vm: NasSyncViewModel): Pair<Boolean, () -> Unit> {
     }
     return refreshing to trigger
 }
+
+/**
+ * 清单行副标题拼装：`目录 · 大小[ · 处数] · 时间`。
+ * task: P1-4 副标题优先级
+ *
+ * 以前各页直接写
+ * `目录 + " · " + 大小 + if (多路径) " · N 处" else "" + " · " + 时间`，
+ * Kotlin 里 `else` 只绑到 `""`，后面的 `" · " + 时间` 整串被卷进 else 分支 ⇒
+ * 多路径时**时间戳整段消失**，单路径时反而多出一段空段（同屏 3 段/4 段混杂）。
+ * 这里改成逐段收集、空段跳过，运算符优先级不再参与拼装。
+ *
+ * 各段文案由调用方按原有来源格式化好传进来（[LqSizeFormat]、`formatStamp`、
+ * `R.string.cp_nas_path_count`），本函数只管连接，不碰 `Context` 也不碰资源。
+ *
+ * @param folder 目录尾；空串表示没有可显示的目录，该段整段省略（不留前导分隔符）
+ * @param sizeText 已格式化的大小文案
+ * @param pathCountText 已格式化的「NAS N 处」；null / 空白表示不显示这一段
+ * @param stampText 已格式化的时间戳；null / 空白表示不显示这一段
+ */
+internal fun collectionSubtitle(
+    folder: String,
+    sizeText: String,
+    pathCountText: String? = null,
+    stampText: String? = null
+): String = listOfNotNull(
+    folder.takeIf { it.isNotBlank() },
+    sizeText.takeIf { it.isNotBlank() },
+    pathCountText?.takeIf { it.isNotBlank() },
+    stampText?.takeIf { it.isNotBlank() }
+).joinToString(" · ")
 
 /** 时间未知就明说 —— 用空白或今天的日期顶替，会让"按新旧"这件事变得不可信。 */
 internal fun formatStamp(millis: Long?): String =
