@@ -31,7 +31,11 @@
 1. 门禁：`testDebugUnitTest` **1578 / 0 / 8**、`detekt` 0、`lintDebug` **0 Error / 171 Warning**、`assembleDebug` 成功。
    （首跑红 1 条 —— 就是上面的 locale 问题；这是**真红**，不是假红，所以改的是断言写法而不是重跑。）
 2. 中文逐字保真：四条 lane 各自用「HEAD 原文抽字面量 → 归一化插值 → 与资源值做多重集比对」，81 键全部命中，无一处标点/空格变化。
-3. **未验**：英文环境实际观感、320dp 与字号 2.0 下的这四页（本轮没有设备验证时段 —— 先跑门禁再出货，时间只够到这）。
+3. **备机实跑（Galaxy S10e / 320dp / 浅色，装 711 确认 `versionName=0.62.23-liangqing`）**：图库页目视逐条核对 ——
+   标题「图库」、分组「手机图集 · 2 个图集」、瓦片「11 张 / 4 张」、NAS 段「NAS 清单 · 上次扫描 05:27」、
+   NAS 行「NAS 独有 · 28497 项 · 已扫…」「NAS 重复 · 199 项」「隔离区 · 42 项」**全部与改前一致**（这是 `CategorizedAlbumsView` + `DeckGalleryGrid` 顶栏的实测）。
+   牌堆首页与「整理范围」页也正常。
+4. **未验**：装包前后**逐像素比对**（本轮没留 710 的同状态截图，只做了目视）、`AlbumTagManagementScreen` 与 `MonthDrilldownPicker` 两页没走到（时间到上限）、英文环境、字号 2.0。
 
 **账要记的**
 - lint Warning **155 → 171**，其中 `PluralsCandidate` **106 → 123**（新迁的英文 `%d photos` / `%d albums`）。不是 Error，门禁照绿；修法是英文侧改 `<plurals>` + 调用点换 `pluralStringResource`，属**结构改造**，待单独一轮。
