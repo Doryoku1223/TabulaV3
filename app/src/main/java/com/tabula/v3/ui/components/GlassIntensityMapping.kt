@@ -172,8 +172,11 @@ internal fun glassLegibilityAlpha(intensity: Float, isDarkTheme: Boolean): Float
         // 0.44..0.74 挡不住（r514 真机实拍叠读）。0.60..0.90 ⇒ 默认档约 0.75。
         glassMix(0.60f, 0.90f, intensity)
     } else {
-        // r881：0.52..0.82 → 0.28..0.52。默认档 0.67 → 0.40，透出背景由三成提到六成。
-        glassMix(0.28f, 0.52f, intensity)
+        // r881：0.52..0.82 → 0.28..0.52（默认 0.67 → 0.40），透出背景由三成提到六成。
+        // r886：再收到 0.34..0.58（默认 0.46）。真机在**大字号文件名列表**上实拍发现 0.40
+        // 挡不住背后的正文级大字（文件名糊完仍可辨形，与胶囊内文字打架）——文档小字可以，
+        // 大字号不行。0.46 仍透出约 54%（原来 33%），但字不再「穿透」。
+        glassMix(0.34f, 0.58f, intensity)
     }
 
 internal fun glassLegibilityColor(intensity: Float, isDarkTheme: Boolean): Color =

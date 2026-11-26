@@ -148,6 +148,17 @@ fun BackdropGlassSurface(
     /** r883：按下时 tint 的提亮倍率（0.30 = 比常态亮三成）。克制档，贴近 iOS 手感。 */
     pressTintBoost: Float = 0.30f,
     /**
+     * r886：**按压缩放**（0.03 = 按下时缩到 97%）。0f = 关闭。
+     *
+     * 为什么必须有：真机实测证明，白色玻璃压在浅色内容上时，提亮与聚光几乎看不出来
+     * （像素最大差 16/255）——「白上加白」是物理限制。iOS 在这种场合靠**位移/缩放**
+     * 传达按压，这是唯一在亮底上可靠的反馈通道。
+     *
+     * 用绘制期 `graphicsLayer` 变换，不改布局 ⇒ 不影响点击热区，也不打断
+     * `sampleOffsetPx`（它读的是布局坐标）。
+     */
+    pressScale: Float = 0.03f,
+    /**
      * r884：**边缘折射带宽**（dp），0 = 关闭。
      *
      * 这是 r697「色散专项」结案之后，折射的第一条**不碰 shader** 的路：
@@ -257,6 +268,15 @@ fun BackdropGlassSurface(
 
     Box(
         modifier = modifier
+            // r886：按压时整体微缩。绘制期变换，不动布局（热区与采样偏移都不受影响）。
+            // 放在最外层，让阴影/描边/内容一起缩 —— 读作「被按下去」，而不是某一层在动。
+            .graphicsLayer {
+                val scale = 1f - pressScale * pressProgress
+                if (scale != 1f) {
+                    scaleX = scale
+                    scaleY = scale
+                }
+            }
             .onGloballyPositioned {
                 origin = it.positionInRoot()
                 selfCoords = it

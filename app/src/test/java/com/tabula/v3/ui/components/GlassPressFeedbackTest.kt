@@ -44,6 +44,9 @@ class GlassPressFeedbackTest {
         val s = source("com/tabula/v3/ui/components/SwipeableViewerOverlay.kt")
         val off = Regex("pressGlowAlpha = 0f").findAll(s).count()
         assertEquals("查看器两处玻璃（页码条 + 提示胶囊）都必须关闭聚光", 2, off)
+        // r886：缩放在查看器里也要关 —— 那里触摸是切图/关闭，缩一下会被读成按钮反馈。
+        val scaleOff = Regex("pressScale = 0f").findAll(s).count()
+        assertEquals("查看器两处也必须关闭按压缩放", 2, scaleOff)
     }
 
     @Test
@@ -56,6 +59,19 @@ class GlassPressFeedbackTest {
             s.contains("animateDpAsState(")
         )
         assertTrue("位移与拉伸必须是两个独立动画", s.contains("label = \"toggle_offset\""))
+    }
+
+    @Test
+    fun `press scale is a draw-time transform so hit area stays intact`() {
+        val s = source("com/tabula/v3/ui/components/liquidglass/BackdropGlassSurface.kt")
+        assertTrue("r886：按压缩放必须是可关参数", s.contains("pressScale: Float = 0.03f"))
+        // 必须是 graphicsLayer 的绘制期变换，而不是把 size 改小 —— 后者会缩小热区，
+        // 手指按在边缘会点不到（44dp 图标缩到 42.7dp 就掉出触控标准）。
+        val layer = Regex("graphicsLayer \\{[\\s\\S]{0,220}scaleX = scale[\\s\\S]{0,80}scaleY = scale")
+        assertTrue("r886：按压缩放必须走 graphicsLayer 变换（不能改布局尺寸）",
+            layer.containsMatchIn(s))
+        assertTrue("r886：缩放量必须由 pressProgress 驱动（否则会常驻缩小）",
+            s.contains("1f - pressScale * pressProgress"))
     }
 
     private fun source(path: String): String {

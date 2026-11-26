@@ -837,6 +837,7 @@ fun SwipeableViewerOverlay(
                     tint = Color.Black.copy(alpha = 0.35f),
                     // r883：查看器是「看」的地方，触摸语义是切图/关闭，按压聚光会干扰
                     pressGlowAlpha = 0f,
+                    pressScale = 0f,
                     // r884：clear 语义（黑 35% 暗化）不做边缘折射 —— 黑底上看不出，白付一次 drawLayer
                     refractionBand = 0.dp,
                     borderColor = Color.Transparent,
@@ -1073,6 +1074,8 @@ internal fun ViewerActionPill(
             tint = Color.Black.copy(alpha = 0.35f),
             // r883：同页码条 —— 查看器内不做按压聚光（触摸是切图/关闭，不是按控件）
             pressGlowAlpha = 0f,
+            // r886：同上，不做按压缩放
+            pressScale = 0f,
             // r884：同上，clear 语义不做折射
             refractionBand = 0.dp,
             borderColor = Color.Transparent,

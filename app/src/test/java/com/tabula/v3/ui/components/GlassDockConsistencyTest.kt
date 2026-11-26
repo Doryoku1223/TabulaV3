@@ -109,8 +109,9 @@ class GlassDockConsistencyTest {
         // r881（用户拍板「先做通透度」）：浅色 0.52..0.82 → 0.28..0.52。
         // 原 0.67 让玻璃只透出三成背景，观感变成不透明白药丸；可读性改由
         // rememberGlassTextShadow（极性文字阴影）承担，见 GlassIntensityMapping.kt。
-        assertTrue("浅色默认档磨砂底应在 0.28~0.52（r881 降通透，默认 0.40）",
-            lightDefault in 0.28f..0.52f)
+        // r886：再收到 0.34..0.58（默认 0.46）—— 真机在大字号文件名上 0.40 挡不住穿透。
+        assertTrue("浅色默认档磨砂底应在 0.34~0.58（r886 默认 0.46）",
+            lightDefault in 0.34f..0.58f)
         assertTrue("深色默认档磨砂底 r515 提到 0.60~0.90", darkDefault in 0.60f..0.90f)
         assertTrue("r515：深色默认须 ≥0.72 才压得住背后高对比白字截图（r514 真机实拍叠读）",
             darkDefault >= 0.72f)
@@ -159,8 +160,8 @@ class GlassDockConsistencyTest {
             m.contains("glassMix(0.60f, 0.90f, intensity)"))
         // r881：浅色从 0.52..0.82 降到 0.28..0.52（用户拍板先做通透度），
         // 深色不动。断言的意图从「浅色不许改」变成「浅色只能是这个新口径」。
-        assertTrue("浅色磨砂底 r881 改为 0.28..0.52（默认 0.40）",
-            m.contains("glassMix(0.28f, 0.52f, intensity)"))
+        assertTrue("浅色磨砂底 r886 改为 0.34..0.58（默认 0.46）",
+            m.contains("glassMix(0.34f, 0.58f, intensity)"))
         assertFalse("不许退回 r515 的浅色 0.52..0.82",
             m.contains("glassMix(0.52f, 0.82f, intensity)"))
         assertTrue("磨砂底必须仍是所有玻璃控件共用的同一个函数（跨页一致性）",
