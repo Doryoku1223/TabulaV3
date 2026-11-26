@@ -10,6 +10,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -312,6 +315,25 @@ fun SwipeableViewerOverlay(
     // r202（提示条漏远端回调）与 r735/r736（换数据源漏接手势）都是这个分叉造成的。
     val canDeleteCurrent = onDelete != null
     val canClassifyCurrent = onClassify != null
+
+    // r870（P3-07）：当前**本机**图的 OCR 文字（截图/照片里有什么字）。远端条目没有本地索引
+    // ⇒ 不查、也不显示按钮。Room 查询走 IO，换页时按 key 重新查（key 变了才重跑）。
+    var ocrText by remember(currentImage?.key) { mutableStateOf<String?>(null) }
+    var showOcrSheet by remember { mutableStateOf(false) }
+    LaunchedEffect(currentImage?.key) {
+        val key = currentImage?.key
+        ocrText = if (key == null) {
+            null
+        } else {
+            runCatching {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    com.liangqing.photos.ocr.OcrIndexRepository.of(context).textOf(key)
+                }
+            }.getOrNull()
+        }
+        // 换到没有文字的那张时，把已经打开的浮层收掉，避免残留上一张的内容。
+        if (ocrText.isNullOrBlank()) showOcrSheet = false
+    }
 
     // 换页（含动作回调改了列表）时把飞出变换归位，避免下一页继承上一页的透明/偏移。
     LaunchedEffect(currentKey) {
@@ -793,6 +815,8 @@ fun SwipeableViewerOverlay(
         if (pagerOnVideo) {
             VideoViewerTopBar(
                 pageText = if (totalCount > 1) "${currentIndex + 1} / ${totalCount}" else "",
+                // r870：只有这张图真有 OCR 文字时才出现「文字」按钮（点了不会空响）。
+                onShowOcr = if (!ocrText.isNullOrBlank()) ({ showOcrSheet = true }) else null,
                 onDismiss = { exitViewer() },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -933,6 +957,68 @@ fun SwipeableViewerOverlay(
             modifier = Modifier.align(Alignment.BottomCenter)
         ) {
             MediaInfoSheet(info = info, onDismiss = { infoExpanded = false })
+        }
+
+        // r870（P3-07）：OCR 浮层。与信息面板同一条底部通道，但要能选中复制 —— 信息面板不需要。
+        androidx.compose.animation.AnimatedVisibility(
+            visible = showOcrSheet && !ocrText.isNullOrBlank(),
+            enter = androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn(),
+            exit = androidx.compose.animation.slideOutVertically { it } + androidx.compose.animation.fadeOut(),
+            modifier = Modifier.align(Alignment.BottomCenter)
+        ) {
+            OcrTextSheet(text = ocrText.orEmpty(), onDismiss = { showOcrSheet = false })
+        }
+    }
+}
+
+/**
+ * r870（P3-07）：查看器里的「图里的文字」浮层。
+ *
+ * 刻意用 `SelectionContainer`：这张图的文字最常见的用途是**复制其中的地址/号码/菜名**，
+ * 只读文本会逼用户截图再手打。高度封顶 320dp，正文自己滚动，不把照片挤没。
+ */
+@Composable
+private fun OcrTextSheet(text: String, onDismiss: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color(0xFF1C1C1E), RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "图里的文字",
+                color = Color.White,
+                style = MaterialTheme.typography.titleSmall
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            Text(
+                // 文案刻意不用「关闭」：顶栏那颗才是关闭查看器，这里只收起浮层
+                // （VideoControlsPlacementTest 也钉着「全文件只有一处『关闭』」）。
+                text = "收起",
+                color = Color(0xFF0A84FF),
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClick = onDismiss)
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
+            )
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        androidx.compose.foundation.text.selection.SelectionContainer {
+            Text(
+                text = text,
+                color = Color.White.copy(alpha = 0.92f),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 320.dp)
+                    .verticalScroll(rememberScrollState())
+            )
         }
     }
 }
@@ -1888,7 +1974,10 @@ private fun lerp(start: Float, end: Float, fraction: Float): Float {
 private fun VideoViewerTopBar(
     pageText: String,
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** r870：非空时在左侧显示「文字」按钮（当前图有 OCR 结果才传）。
+     *  放 modifier 之后是 ComposeParamOrder 的要求（无默认值 → modifier → 有默认值）。 */
+    onShowOcr: (() -> Unit)? = null
 ) {
     Box(
         modifier = modifier
@@ -1910,6 +1999,24 @@ private fun VideoViewerTopBar(
                     .background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(50))
                     .padding(horizontal = 10.dp, vertical = 3.dp)
             )
+        }
+        if (onShowOcr != null) {
+            androidx.compose.material3.TextButton(
+                onClick = onShowOcr,
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(start = 6.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp)
+            ) {
+                Text(
+                    text = "文字",
+                    color = Color.White,
+                    fontSize = LqFont.Caption,
+                    modifier = Modifier
+                        .background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(50))
+                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                )
+            }
         }
         androidx.compose.material3.TextButton(
             onClick = onDismiss,

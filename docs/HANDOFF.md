@@ -7,9 +7,9 @@
 
 ### 0. 一句话现状
 
-- **HEAD**（r869，以 `git log -1` 为准），版本 **683 / 0.61.95-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
-- **出货包** = `两清-r869-账本近七日趋势-0.61.95.apk`（133,728,460 B / md5 `23c53a65d72fe896f045223b61aaa70e`）；
-  dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=202`（余量 53，**不急**）。**只发 683**，更早全部作废。
+- **HEAD**（r870，以 `git log -1` 为准），版本 **684 / 0.61.96-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **出货包** = `两清-r870-查看器看图里文字-0.61.96.apk`（133,744,844 B / md5 `6ca04ea96fb82452662ebabffa231fbf`）；
+  dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=202`（余量 53，**不急**）。**只发 684**，更早全部作废。
 - **GATE** = `testDebugUnitTest` **1539 通过 / 0 失败 / 8 skipped**（⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量）
   + detekt 0 + lint **0 Error**。
 - **P1-02 大文件拆分已基本完成**：`SettingsScreen.kt` 3427 → **554**（六组行构造 → `SettingsRowEnv.kt`，
@@ -17,7 +17,7 @@
   剩 `SwipeableCardStackContent` 一块（约 1430 行）—— **必须真机滑一轮验手感（甩卡/回弹/下滑归类/上滑删除），不要盲切**。
 - **未验清单（当未完成看）**：① P0-03 NAS 牌堆横版比例（要真实 NAS 会话，用户在场）；
   ② r860 的回收站行 / 隔离提示条省略号（320dp 宫格里看不到文件名，只有源码护栏）；
-  ③ `SwipeableCardStackContent` 拆分后的手感；④ P1-04 相似照片算法（高风险，需样本集与准确率指标）。
+  ③ `SwipeableCardStackContent` 拆分后的手感；③b r870 查看器「文字」按钮与 OCR 浮层（模拟器掉线，**未目视**）；④ P1-04 相似照片算法（高风险，需样本集与准确率指标）。
 - ⚠️ **备用机会锁屏且有锁屏凭据**（`wm dismiss-keyguard` 无效、`locksettings set-disabled` 要口令）⇒ 真机目视随时可能整轮不可用。
   判据：`dumpsys trust` 的 `deviceLocked` + `dumpsys window` 的 `mDreamingLockscreen`；**`screencap` 0 字节不是充分证据**（熄屏也是 0）。
 - ⚠️ 下面 **§1–§3 是 r765 时代的历史快照**（那 5 点验单、r765 改动表），绝大多数已销账。**不要当现状读**；
@@ -1248,6 +1248,36 @@ dex **19 个 / 最高 202 PASS**。
 
 **门禁（683）**：tests **1539 / 0 / 8**（+6）+ detekt 0 + lint 0 Error + dex **19 个 / 最高 202 PASS**。
 **出货** = `两清-r869-账本近七日趋势-0.61.95.apk`（133,728,460 B / md5 `23c53a65d72fe896f045223b61aaa70e`）。**只发 683。**
+
+### r870（2026-11-26 14:0x）—— P3-07：查看器里看「图里的文字」（出货 684）
+
+**改动**（一处入口 + 一个浮层，全部在 `SwipeableViewerOverlay.kt` 内，零新参数）：
+- 查看器读取当前页的 OCR 文字（`OcrIndexRepository.textOf(image.key)`，IO 线程，按 key 变化重查）；
+- `VideoViewerTopBar` 左侧出现「文字」胶囊按钮 —— **只有这张图真有 OCR 结果时才出现**，点了不会空响；
+- 点开是底部浮层「图里的文字」，正文用 `SelectionContainer` 包住（最常见的用途是复制地址/号码/菜名），
+  高度封顶 320dp 自己滚动，不把照片挤没。
+
+**三个设计决定**
+1. **只对本机图生效**：远端 NAS 条目没有本地 OCR 索引，不查也不显示按钮（不猜、不空响）。
+2. **切页自动收起**：换到没有文字的那张时浮层关掉，避免残留上一张的内容。
+3. **不新增组件参数**：`SwipeableViewerOverlay` 已经有 15+ 参数，改成内部自查 state，
+   免得再动那串已经踩过 lint baseline 的签名。
+
+**踩坑**：detekt `ComposableParamOrder` —— 给 `VideoViewerTopBar` 加可选参数时放在 `modifier` 之前会红，
+必须 `无默认值参数 → modifier → 有默认值参数`。调用点用命名参数，所以调序零影响。
+
+**修了两条被顶栏改动触发的护栏**
+- `ButtonUnificationTest`：裸 `TextButton` 从 2 增到 3 ⇒ 在 ALLOWLIST 里补书面理由（三个都是 44dp 顶栏胶囊，
+  LqButton 的尺寸为页面级操作设计，套进顶栏会撑破 44dp）。
+- `VideoControlsPlacementTest`：它钉「整个文件只有一处『关闭』」⇒ 浮层那颗改成「收起」
+  （语义也更准：顶栏那颗才关查看器）。
+
+**⚠️ 未设备目视**：模拟器起进程后 `adb` 报 `device offline`（今天第三次），本轮**没有**在设备上看到
+「文字」按钮与浮层的样子。已验的只有：编译 + detekt + 全量单测 + lint。**按钮是否只在有 OCR 文字时出现、
+浮层在浅/深色下的观感，都还没有像素证据。** 下次有设备时第一件事验这条。
+
+**门禁（684）**：tests **1539 / 0 / 8** + detekt 0 + lint 0 Error + dex **19 个 / 最高 202 PASS**。
+**出货** = `两清-r870-查看器看图里文字-0.61.96.apk`（133,744,844 B / md5 `6ca04ea96fb82452662ebabffa231fbf`）。**只发 684。**
 
 ## 🗂 历史与明细
 
