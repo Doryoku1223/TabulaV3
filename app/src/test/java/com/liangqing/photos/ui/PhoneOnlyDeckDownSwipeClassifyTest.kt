@@ -65,15 +65,22 @@ class PhoneOnlyDeckDownSwipeClassifyTest {
     fun `classify removes the card and shows an undoable receipt`() {
         val deck = source("com/liangqing/photos/ui/NasDeckScreen.kt")
         assertTrue("归类后要把这张从本批摘掉", deck.contains("classifyArgs.onRemoveClassified?.invoke(image)"))
-        assertTrue("要有可撤销回执（与手机牌堆同一句文案）", deck.contains("message = \"已添加到「"))
+        // r877：回执文案迁资源、类型改成枚举 ⇒ 断言钉"资源键 + 可撤销类型"，比原来的文案匹配更强。
+        assertTrue("要有归类回执文案", deck.contains("R.string.deck_added_to_album"))
+        assertTrue(
+            "归类回执必须标成可撤销类型（撤销窗口靠它，不再靠文案前缀）",
+            deck.contains("receiptKind = NasReceiptKind.CLASSIFIED")
+        )
         assertTrue(
             "回执超时 = 确认归档（延迟提交语义，与手机牌堆 onDismiss 同款）",
             deck.contains("classifyArgs.onCommitQueue?.invoke()")
         )
         assertTrue("撤销 = 取消排队 + 卡片插回", deck.contains("classifyArgs.onUndoQueue?.invoke()"))
+        // r877：时长判定搬进 NasReceiptPolicy，"4s > 3s" 那条由 NasReceiptPolicyTest 直接钉住；
+        // 这里只要求本页**委托**给策略，别又写回字面量。
         assertTrue(
-            "归类回执的停留时间必须长于胶囊自身的 3 秒，否则先清 message 就吞掉「确认归档」",
-            deck.contains("\"classified\" -> 4_000L")
+            "归类回执的停留时间必须走策略（4s > 胶囊 3s，见 NasReceiptPolicyTest）",
+            deck.contains("NasReceiptPolicy.dwellMs(receiptKind)")
         )
     }
 

@@ -83,4 +83,17 @@
     <string name="deck_scope_no_screenable">Nothing to sort in this scope</string>
     <string name="deck_scope_label">Scope %1$s</string>
     <string name="deck_scope_label_multi">Scope %1$s and %2$d more</string>
+
+
+    <!-- r877（B1）：NAS 牌堆回执/对话框/空态 -->
+    <string name="common_undo">Undo</string>
+    <string name="nas_receipt_undone_classify">Undone — this photo was not added to an album.</string>
+    <string name="nas_receipt_undone_restore">Undone — the file is back in place.</string>
+    <string name="nas_receipt_undo_failed">Undo failed. You can put it back manually in Quarantine.</string>
+    <string name="nas_delete_title">Delete this copy permanently?</string>
+    <string name="nas_delete_message">Permanently delete "%1$s" from NAS Quarantine. This cannot be undone (it is not a restore).</string>
+    <string name="nas_delete_confirm">Delete permanently</string>
+    <string name="nas_remaining">%1$d left to sort</string>
+    <string name="nas_processing">Working…</string>
+    <string name="nas_empty_hint">Nothing to sort in the current scope or type.</string>
 </resources>

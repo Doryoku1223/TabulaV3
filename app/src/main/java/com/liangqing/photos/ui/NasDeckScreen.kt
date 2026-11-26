@@ -188,6 +188,8 @@ fun NasDeckScreen(
     classifyArgs: NasDeckClassifyArgs = NasDeckClassifyArgs()
 ) {
     val isDarkTheme = com.tabula.v3.ui.theme.LocalIsDarkTheme.current
+    // r877：本页原来不持有 context（回执文案是硬编码中文字面量）；迁资源后需要它取字符串。
+    val context = androidx.compose.ui.platform.LocalContext.current
     val textColor = LqColor.primaryText(isDarkTheme)
     val backgroundColor = LqColor.background(isDarkTheme)
     val secondary = LqColor.secondaryText()
@@ -233,25 +235,16 @@ fun NasDeckScreen(
 
     // 回执不跟着 current.key 重置：在查看器里上滑处置后卡片已经翻到下一张，回执还得留着让人看见。
     var message by remember { mutableStateOf<String?>(null) }
+    // r877：回执类型改为**显式状态**，不再靠文案前缀推断（多语言一改文案就静默失效）。
+    // 策略与时长的单测见 NasReceiptPolicyTest。
+    var receiptKind by remember { mutableStateOf(NasReceiptKind.NONE) }
     // r748（用户实锤「上滑删掉再撤销，完成页还算删除」）：记住最近一次成功隔离的 NAS 项与位置。
     // 撤销时用它把卡片插回牌堆；onRestoreNasItem 内部会同时回退 nasBatchReviewed。
     var lastNasDisposed by remember { mutableStateOf<Pair<com.liangqing.photos.deck.DeckMedia, Int>?>(null) }
-    // r698（Spec 审查）：回执判据抽成谓词——字符串匹配散落两处易随改文案静默失效。
-    fun receiptKind(text: String?): String = when {
-        text == null -> "none"
-        text.startsWith("已撤销") -> "undone"
-        // r776：归类回执（「已添加到「X」」）既要有撤销，也要在超时时提交归档 ——
-        // 字符串判据集中在这里，别散到调用点（与 r698 同一条规矩）。
-        text.startsWith("已添加到") -> "classified"
-        // r778：手机那一张上滑（r724 的延迟提交撤销）——它有「撤销」，但文案不含「移入隔离区」，
-        // 以前一直是 "other"。把判据补全，下面 undoText 才能按「真能撤销」来给。
-        text.startsWith("已移入回收站") -> "recycled"
-        text.contains("移入隔离区") -> "quarantined"
-        else -> "other"
-    }
+    // r698 → r877：判据从「文案前缀」升级成枚举（见 NasReceiptPolicy 顶部注释）。
     // r778（用户报障：底部多一行字不好看 ⇒ 那行已删）：顺手把回执的「撤销」也收准 ——
     // 只有真能撤销的三类才给按钮，纯提示（含下面「范围已放大」）一律不带撤销。
-    val receiptUndoable = receiptKind(message) in setOf("classified", "recycled", "quarantined")
+    val receiptUndoable = NasReceiptPolicy.undoable(receiptKind)
     // r690（用户拍板：NAS 进度上报通知）：整理中本批剩余数变化即上报（退出 App 时
     // onStop 用它决定是否显示进度通知，与手机牌堆同一条 FluidCloudService 链）。
     // detekt compose-rules：restarting effect 里引用 lambda 参数要走 rememberUpdatedState
@@ -265,17 +258,10 @@ fun NasDeckScreen(
     // 只按 message 做 key 的话新回执不会重新计时，第二条会被上一条的计时提前清掉。
     LaunchedEffect(message, receiptSeq) {
         if (message != null) {
-            // r690：隔离成功回执带「撤销」按钮，延长到 6 秒给够反应时间。
-            // r694（测试发现）：撤销后的「已撤销」回执只剩 2.5 秒（撤销清掉了窗口状态）——
-            // 单独给 3 秒，让「文件已放回原位」的确认能看清。
-            val dwell = when (receiptKind(message)) {
-                "quarantined" -> 6_000L
-                "undone" -> 3_000L
-                // r776：归类回执必须比 UndoSnackbar 自己的 3 秒**长**——它是靠 onDismiss（超时）
-                // 才提交归档的；这里先清掉 message 就等于把「确认归档」这一步吞了（只入队不复制）。
-                "classified" -> 4_000L
-                else -> 2_500L
-            }
+            // r877：时长口径（6s 隔离 / 4s 归类 / 3s 撤销 / 2.5s 其余）**只留在
+            // NasReceiptPolicy.dwellMs 一处**，并由 NasReceiptPolicyTest 钉住。
+            // 尤其「归类 4s 必须 > UndoSnackbar 的 3s」——短了就会先清 message、吞掉「确认归档」。
+            val dwell = NasReceiptPolicy.dwellMs(receiptKind)
             kotlinx.coroutines.delay(dwell)
             message = null
         }
@@ -285,7 +271,7 @@ fun NasDeckScreen(
     // （要等下一次归类时 MainActivity 的「先提交上一个」才补上）。用户会看到「归了、图集里没有」。
     // 这里盯住回执被顶掉的那一刻，先把归档落地。
     LaunchedEffect(message) {
-        if (pendingClassify && receiptKind(message) != "classified") {
+        if (pendingClassify && receiptKind != NasReceiptKind.CLASSIFIED) {
             classifyArgs.onCommitQueue?.invoke()
             pendingClassify = false
         }
@@ -405,7 +391,8 @@ fun NasDeckScreen(
                                 onRemoveLocal(item.image)
                                 // r724：撤销条桥接——DeckScreen 的撤销条状态在手机牌堆里，
                                 // NAS 屏看不到；这里用本页 Snackbar 承载「已移入回收站」撤销。
-                                message = "已移入回收站"
+                                message = context.getString(com.tabula.v3.R.string.deck_recycled_message)
+                                receiptKind = NasReceiptKind.RECYCLED
                             }
                             is DeckItem.Nas -> {
                                 // r665：隔离区条目上滑 = 彻底删除，先确认（不做乐观移除，取消时卡片回位）；
@@ -422,6 +409,8 @@ fun NasDeckScreen(
                                         val outcome = vm.disposeFromDeck(media)
                                         busy = false
                                         message = outcome.message
+                                        // 兜底：DeckDisposeOutcome 只带文本；VM 后续应直接带 kind（否则英文退化成 OTHER）。
+                                        receiptKind = NasReceiptPolicy.fromLegacyText(outcome.message)
                                         if (outcome.ok) {
                                             lastNasDisposed = media to restoreIndex
                                             onNasDispose(item)
@@ -467,7 +456,8 @@ fun NasDeckScreen(
                         classifyArgs.onRemoveClassified?.invoke(image)
                         lastClassified = image to at
                         pendingClassify = true
-                        message = "已添加到「${album.name}」"
+                        message = context.getString(com.tabula.v3.R.string.deck_added_to_album, album.name)
+                        receiptKind = NasReceiptKind.CLASSIFIED
                         receiptSeq += 1
                     },
                     // 「新建图集」走外层与手机牌堆同一个新建对话框（本页不再有假按钮）。
@@ -493,6 +483,8 @@ fun NasDeckScreen(
                                 val outcome = vm.restoreFromDeckQuarantine(media)
                                 busy = false
                                 message = outcome.message
+                                // 兜底：DeckDisposeOutcome 只带文本；VM 后续应直接带 kind（否则英文退化成 OTHER）。
+                                receiptKind = NasReceiptPolicy.fromLegacyText(outcome.message)
                                 if (outcome.ok) lastNasDisposed = media to restoreIndex
                                 else onRestoreNasItem(media, restoreIndex)
                             }
@@ -544,25 +536,26 @@ fun NasDeckScreen(
         visible = message != null && !busy,
         message = message.orEmpty(),
         // 纯提示（如「当前范围已整理完，已切到全部 NAS 清单」）不渲染撤销按钮。
-        undoText = if (receiptUndoable) "撤销" else "",
-        duration = if (receiptKind(message) == "quarantined") 6_000L else 3_000L,
+        undoText = if (receiptUndoable) context.getString(com.tabula.v3.R.string.common_undo) else "",
+        duration = if (receiptKind == NasReceiptKind.QUARANTINED) 6_000L else 3_000L,
         // r776：改用「每来一条新回执就自增」的令牌 —— 连续两张归类时 visible 一直是 true，
         // 旧的三秒计时不会重启（UndoSnackbar 的 undoToken 就是为这个语义留的）。
         undoToken = receiptSeq,
         onUndo = {
-            if (message?.startsWith("已移入回收站") == true) {
+            if (receiptKind == NasReceiptKind.RECYCLED) {
                 // r724：手机独有上滑的撤销——DeckScreen 侧取消延迟提交、卡片插回。
                 onLocalUndo?.invoke()
                 message = null
-            } else if (receiptKind(message) == "classified") {
+            } else if (receiptKind == NasReceiptKind.CLASSIFIED) {
                 // r776：归类撤销 = 取消排队（文件还没被复制，无需删任何东西）+ 卡片插回原位。
                 classifyArgs.onUndoQueue?.invoke()
                 lastClassified?.let { (image, at) -> classifyArgs.onRestoreClassified?.invoke(image, at) }
                 lastClassified = null
                 pendingClassify = false
                 receiptSeq += 1
-                message = "已撤销，这张没有归入图集。"
-            } else if (receiptKind(message) == "quarantined") {
+                message = context.getString(com.tabula.v3.R.string.nas_receipt_undone_classify)
+                receiptKind = NasReceiptKind.UNDONE
+            } else if (receiptKind == NasReceiptKind.QUARANTINED) {
                 busy = true
                 scope.launch {
                     val ok = vm.undoNasQuarantine()
@@ -573,21 +566,22 @@ fun NasDeckScreen(
                             onRestoreNasItem(media, restoreIndex)
                         }
                         lastNasDisposed = null
-                        message = "已撤销，文件已放回原位。"
+                        message = context.getString(com.tabula.v3.R.string.nas_receipt_undone_restore)
                     } else {
-                        message = "撤销失败，可在隔离区里手动放回。"
+                        message = context.getString(com.tabula.v3.R.string.nas_receipt_undo_failed)
                     }
                 }
             }
         },
         onDismiss = {
             // r776：归类回执超时 = 用户确认归档，与手机牌堆同一个语义（Snackbar 消失才真正复制）。
-            if (receiptKind(message) == "classified") {
+            if (receiptKind == NasReceiptKind.CLASSIFIED) {
                 classifyArgs.onCommitQueue?.invoke()
                 lastClassified = null
                 pendingClassify = false
             }
             message = null
+            receiptKind = NasReceiptKind.NONE
         },
         // r742：落点统一由 UndoSnackbarAnchor 定义。本页根 Box 与手机牌堆同构
         // （无 navigationBarsPadding，计数条由主 Column 的 navigationBarsPadding+92dp 抬到更高处），
@@ -597,10 +591,10 @@ fun NasDeckScreen(
     // r665：隔离区上滑的二次确认（唯一入口 LqConfirmDialog）。
     pendingQuarantineDelete?.let { target ->
         com.tabula.v3.ui.components.LqConfirmDialog(
-            title = "彻底删除这一份？",
-            text = "从 NAS 隔离区永久删除「${target.displayName}」，不可恢复（不是放回原位）。",
-            confirmText = "彻底删除",
-            cancelText = "取消",
+            title = context.getString(com.tabula.v3.R.string.nas_delete_title),
+            text = context.getString(com.tabula.v3.R.string.nas_delete_message, target.displayName),
+            confirmText = context.getString(com.tabula.v3.R.string.nas_delete_confirm),
+            cancelText = context.getString(com.tabula.v3.R.string.common_cancel),
             isDestructive = true,
             onConfirm = {
                 val media = target.media
@@ -613,6 +607,8 @@ fun NasDeckScreen(
                     val outcome = vm.disposeFromDeck(media)
                     busy = false
                     message = outcome.message
+                    // 兜底：DeckDisposeOutcome 只带文本；VM 后续应直接带 kind（否则英文退化成 OTHER）。
+                    receiptKind = NasReceiptPolicy.fromLegacyText(outcome.message)
                     if (outcome.ok) lastNasDisposed = media to restoreIndex
                     else onRestoreNasItem(media, restoreIndex)
                 }
@@ -729,6 +725,8 @@ fun NasDeckScreen(
                                 val outcome = vm.disposeFromDeck(media)
                                 busy = false
                                 message = outcome.message
+                                // 兜底：DeckDisposeOutcome 只带文本；VM 后续应直接带 kind（否则英文退化成 OTHER）。
+                                receiptKind = NasReceiptPolicy.fromLegacyText(outcome.message)
                                 if (outcome.ok) lastNasDisposed = media to restoreIndex
                                 else onRestoreNasItem(media, restoreIndex)
                             }
@@ -775,6 +773,8 @@ private fun NasDeckBottomArea(
     currentImage: com.tabula.v3.data.model.ImageFile?,
     onAddAlbum: (com.tabula.v3.data.model.ImageFile?) -> Unit
 ) {
+    // r877：子组件也需要 context 取资源字符串。
+    val context = androidx.compose.ui.platform.LocalContext.current
     Column(
         Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -811,14 +811,14 @@ private fun NasDeckBottomArea(
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text(
-                    "$remaining 张待整理",
+                    context.getString(com.tabula.v3.R.string.nas_remaining, remaining),
                     color = textColor.copy(alpha = 0.5f),
                     fontSize = LqFont.Caption,
                     fontWeight = FontWeight.Medium,
                     letterSpacing = 2.sp
                 )
                 if (busy) {
-                    Text("正在处理…", color = secondary, fontSize = LqFont.Caption)
+                    Text(context.getString(com.tabula.v3.R.string.nas_processing), color = secondary, fontSize = LqFont.Caption)
                 }
             }
         }
@@ -846,6 +846,8 @@ private fun NasDeckEmptyOrCompleteArea(
     onOpenQuarantine: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // r877：子组件也需要 context 取资源字符串。
+    val context = androidx.compose.ui.platform.LocalContext.current
     if (batchDone || batchReviewed > 0) {
         // r663：本批收尾 → 与手机牌堆同一个完成页（有下一批点「继续」，没有则回整理范围）。
         Box(modifier) {
@@ -870,7 +872,7 @@ private fun NasDeckEmptyOrCompleteArea(
     } else {
         Box(modifier, contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("当前整理范围/类型下没有要整理的 NAS 条目。", color = secondary, fontSize = LqFont.Body)
+                Text(context.getString(com.tabula.v3.R.string.nas_empty_hint), color = secondary, fontSize = LqFont.Body)
                 scopeHint?.let {
                     Text(
                         it,

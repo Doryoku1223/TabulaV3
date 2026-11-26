@@ -40,9 +40,9 @@ com/liangqing/photos/ui/CollectionScreen.kt 42
 com/liangqing/photos/ui/CollectionViewInfo.kt 2
 com/liangqing/photos/ui/MediaBrowser.kt 2
 com/liangqing/photos/ui/NasDeckCard.kt 8
-com/liangqing/photos/ui/NasDeckScreen.kt 18
 com/liangqing/photos/ui/NasDuplicateGroupsScreen.kt 75
 com/liangqing/photos/ui/NasHistoryScreen.kt 7
+com/liangqing/photos/ui/NasReceiptPolicy.kt 4
 com/liangqing/photos/ui/NasSyncScreen.kt 191
 com/liangqing/photos/ui/NasThumbnails.kt 2
 com/liangqing/photos/ui/QuarantineScreen.kt 27

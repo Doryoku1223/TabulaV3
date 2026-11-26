@@ -79,4 +79,17 @@
     <string name="deck_scope_no_screenable">这个范围里没有可整理的照片</string>
     <string name="deck_scope_label">范围 %1$s</string>
     <string name="deck_scope_label_multi">范围 %1$s 等 %2$d 段</string>
+
+
+    <!-- r877（B1）：NAS 牌堆回执/对话框/空态 -->
+    <string name="common_undo">撤销</string>
+    <string name="nas_receipt_undone_classify">已撤销，这张没有归入图集。</string>
+    <string name="nas_receipt_undone_restore">已撤销，文件已放回原位。</string>
+    <string name="nas_receipt_undo_failed">撤销失败，可在隔离区里手动放回。</string>
+    <string name="nas_delete_title">彻底删除这一份？</string>
+    <string name="nas_delete_message">从 NAS 隔离区永久删除「%1$s」，不可恢复（不是放回原位）。</string>
+    <string name="nas_delete_confirm">彻底删除</string>
+    <string name="nas_remaining">%1$d 张待整理</string>
+    <string name="nas_processing">正在处理…</string>
+    <string name="nas_empty_hint">当前整理范围/类型下没有要整理的 NAS 条目。</string>
 </resources>

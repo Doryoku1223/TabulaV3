@@ -7,10 +7,10 @@
 
 ### 0. 一句话现状
 
-- **HEAD**（r876，以 `git log -1` 为准），版本 **690 / 0.62.2-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **HEAD**（r877，以 `git log -1` 为准），版本 **691 / 0.62.3-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
 - **出货包** = `两清-r876-牌堆文案与无障碍进资源-0.62.2.apk`（133,806,144 B / md5 `6ccd2ffa8cfa988602f0ba19449ea66e`）；
   dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=202`（余量 53，**不急**）。**只发 690**，更早全部作废。
-- **GATE** = `testDebugUnitTest` **1542 通过 / 0 失败 / 8 skipped**（⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量）
+- **GATE** = `testDebugUnitTest` **1547 通过 / 0 失败 / 8 skipped**（⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量）
   + detekt 0 + lint **0 Error**。
 - **P1-02 大文件拆分已基本完成**：`SettingsScreen.kt` 3427 → **554**（六组行构造 → `SettingsRowEnv.kt`，
   三个选项底栏 → `ThemeModeSheet.kt`）；`CardStack.kt` 3560 → **1710**（`DeckCardView.kt` / `DrawModeParams.kt` 已分出）。
@@ -1426,6 +1426,38 @@ dump 到 `Appearance / Theme / Top Bar / Display / Liquid Glass / Home Widget / 
 
 **门禁（690）**：tests **1542 / 0 / 8** + detekt 0 + lint 0 Error + dex **19 个 / 最高 202 PASS**。
 **出货** = `两清-r876-牌堆文案与无障碍进资源-0.62.2.apk`（133,806,144 B / md5 `6ccd2ffa8cfa988602f0ba19449ea66e`）。**只发 690。**
+
+### r877（2026-11-26 18:0x）—— 拆掉「靠文案判逻辑」的定时炸弹（出货 691）
+
+**问题**：`NasDeckScreen.receiptKind()` 用 `text.startsWith("已撤销")` 之类推回执类型，再据此决定
+撤销窗口时长（6s / 4s / 3s）。文案一改（多语言或单纯改措辞），判定全落空、时长集体退化成 2.5s，
+**没有任何测试会红**。
+
+**改法（两步，先立测试再改代码）**
+1. **新增 `NasReceiptPolicy.kt`**：`NasReceiptKind` 枚举（NONE/UNDONE/CLASSIFIED/RECYCLED/QUARANTINED/OTHER）
+   + `dwellMs(kind)` + `undoable(kind)` + `fromLegacyText()` 兜底（只给文本时用）。
+2. **`NasReceiptPolicyTest`（5 条）** 先钉住三个历史数字：隔离 6s、归类 **4s（必须 > UndoSnackbar 的 3s，
+   否则超时提交归档那步被吞）**、撤销 3s；以及"英文文案走兜底只退化成 OTHER、不崩也不把时长算错"。
+3. `NasDeckScreen` 改成显式 `var receiptKind: NasReceiptKind` 状态，所有判定读枚举，文案只用于显示。
+
+**之后才迁文案**（这一步以前是不敢做的）：NAS 牌堆 13 条 —— 回执 3 条、`撤销`/`取消`、彻底删除对话框 3 条、
+`%1$d 张待整理`、`正在处理…`、空态提示。中英键对齐。
+
+**遗留（已记进代码注释）**：`DeckDisposeOutcome` 仍只带 `message: String`，所以那一处走 `fromLegacyText`
+兜底 —— 英文环境下会退化成 OTHER（丢撤销按钮，但不崩）。彻底解法是让 VM 直接返回 `NasReceiptKind`，
+属数据层改动，留到下次动 `NasSyncViewModel` 时一起做。
+
+**顺带**：`NasDeckScreen` 原来完全没有 `context`（文案都是字面量）；迁资源后主函数与两个子组件各补了一个
+`LocalContext.current`。
+
+**门禁（691）**：tests **1547 / 0 / 8**（+5 条回执策略）+ detekt 0 + lint 0 Error。
+i18n 基线降到 **135 文件 / 2060 处**（本轮 −14）。
+
+**⚠️ dex 从 202 涨到 207**（`NasDeckScreenKt`，仍是全仓最高，余量 48）。涨的原因是新增了
+`LocalContext` 引用、`receiptKind` 状态与十余处 `getString` 调用 —— 换取"逻辑不再靠文案"。
+仍 PASS，但要记着：这一屏是唯一在涨的，下次动它时先看这条。
+
+**出货** = `两清-r877-回执判据改枚举-0.62.3.apk`（133,811,060 B / md5 `e7641a89ae699ff5f90b8bd94b686e72`）。**只发 691。**
 
 ## 🗂 历史与明细
 
