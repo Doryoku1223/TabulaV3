@@ -41,6 +41,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tabula.v3.data.model.Album
@@ -320,6 +321,8 @@ private fun DropTargetChip(
                     fontSize = LqFont.Body,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
+                    // r860（普查 A-2）：chip 里是用户自定义图集名，固定槽宽下要省略号。
+                    overflow = TextOverflow.Ellipsis,
                     letterSpacing = 0.3.sp
                 )
                 if (alreadyIn) {
@@ -377,6 +380,8 @@ private fun DropTargetChip(
                 fontSize = LqFont.Body,
                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                 maxLines = 1,
+                // r860（普查 A-3）：与未选中态同族，选中前后省略行为必须一致。
+                overflow = TextOverflow.Ellipsis,
                 letterSpacing = 0.3.sp
             )
             // U6：该图已属此图集 → 打勾，防止重复归类

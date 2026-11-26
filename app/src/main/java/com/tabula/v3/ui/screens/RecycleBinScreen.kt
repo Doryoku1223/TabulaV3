@@ -112,6 +112,7 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -764,7 +765,9 @@ private fun RecycleListRow(
                 color = textColor,
                 fontSize = LqFont.Body,
                 fontWeight = FontWeight.Medium,
-                maxLines = 1
+                maxLines = 1,
+                // r860（普查 A-1）：回收站主行是文件名，320dp + 字体 2.0 下会被硬裁且没有省略号。
+                overflow = TextOverflow.Ellipsis
             )
             Text(
                 // r304（用户 2026-11-09 拍板）：补「删除时间」，字段组合向 NAS 清单的
@@ -776,7 +779,9 @@ private fun RecycleListRow(
                 ),
                 color = secondaryTextColor,
                 fontSize = LqFont.Caption,
-                maxLines = 1
+                maxLines = 1,
+                // r860：副行「大小 · 删除时间」同样会变长（MB/GB 位数），与主行一起省略。
+                overflow = TextOverflow.Ellipsis
             )
         }
         // r290 同一取舍：选中圈只在多选模式出现。
