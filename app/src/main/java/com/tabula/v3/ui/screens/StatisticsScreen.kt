@@ -71,6 +71,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -80,6 +81,7 @@ import androidx.compose.ui.unit.dp
 import com.tabula.v3.ui.components.JustifiedNoteText
 import com.tabula.v3.ui.components.glassCardSurface
 import androidx.compose.ui.unit.sp
+import com.tabula.v3.R
 import com.tabula.v3.data.model.AlbumStorageInfo
 import com.tabula.v3.data.model.ReleasableEstimate
 import com.tabula.v3.data.model.StorageScanResult
@@ -177,12 +179,24 @@ fun StatisticsScreen(
                         val out = context.contentResolver.openOutputStream(uri)
                             ?: error("openOutputStream 返回 null")
                         out.use { it.write(csv.toByteArray(Charsets.UTF_8)) }
-                        safLocationLabel(uri)
+                        // task: statistics-i18n —— 非 composable 回调，用 getString 取模板，不引入 Context 到辅助函数。
+                        safLocationLabel(
+                            uri = uri,
+                            internalStorageTemplate =
+                                context.getString(R.string.statistics_saf_internal_storage_path),
+                            sdCardTemplate = context.getString(R.string.statistics_saf_sd_card_path),
+                            fallbackLabel =
+                                context.getString(R.string.statistics_saf_fallback_location)
+                        )
                     }.getOrNull()
                 }
                 android.widget.Toast.makeText(
                     context,
-                    if (location != null) "已保存到 $location" else "保存失败：系统没给出可写入口",
+                    if (location != null) {
+                        context.getString(R.string.statistics_export_saved_to, location)
+                    } else {
+                        context.getString(R.string.statistics_export_failed)
+                    },
                     android.widget.Toast.LENGTH_LONG
                 ).show()
             }
@@ -280,7 +294,7 @@ fun StatisticsScreen(
         // ========== 顶部栏（r601：统一 LqTopBar —— 56dp / 左右 12dp / 标题居中） ==========
         // r678（用户）：设置入口叫「综合统计」，页内顶栏还写「存储统计」——两处名字统一。
         LqTopBar(
-            title = "综合统计",
+            title = stringResource(R.string.statistics_title),
             textColor = textColor,
             onBack = {
                 HapticFeedback.lightTap(context)
@@ -352,7 +366,7 @@ fun StatisticsScreen(
                                         fontWeight = FontWeight.SemiBold
                                     )
                                     Text(
-                                        text = "图片占用",
+                                        text = stringResource(R.string.statistics_image_usage_label),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = secondaryTextColor
                                     )
@@ -366,7 +380,7 @@ fun StatisticsScreen(
                                     )
                                     Spacer(modifier = Modifier.height(12.dp))
                                     Text(
-                                        text = "分析存储占用",
+                                        text = stringResource(R.string.statistics_empty_title),
                                         style = MaterialTheme.typography.titleMedium.copy(
                                             fontWeight = FontWeight.SemiBold
                                         ),
@@ -374,7 +388,7 @@ fun StatisticsScreen(
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
-                                        text = "了解照片如何占用空间",
+                                        text = stringResource(R.string.statistics_empty_hint),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = secondaryTextColor,
                                         textAlign = TextAlign.Center
@@ -409,7 +423,10 @@ fun StatisticsScreen(
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Spacer(modifier = Modifier.height(16.dp))
                                 Text(
-                                    text = "上次扫描 · ${formatTimestamp(scanResult.scanTimestamp)}",
+                                    text = stringResource(
+                                        R.string.statistics_last_scan,
+                                        formatTimestamp(scanResult.scanTimestamp)
+                                    ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = secondaryTextColor.copy(alpha = 0.6f)
                                 )
@@ -467,7 +484,9 @@ fun StatisticsScreen(
                     onExport = {
                         val stamp = java.time.LocalDate.now()
                             .format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE)
-                        exportLedgerLauncher.launch("两清-清理记录-$stamp.csv")
+                        exportLedgerLauncher.launch(
+                            context.getString(R.string.statistics_export_filename, stamp)
+                        )
                     },
                     exportEnabled = ledgerDays.isNotEmpty(),
                     trend = ledgerTrend
@@ -483,9 +502,12 @@ fun StatisticsScreen(
                     Column(modifier = Modifier.fillMaxWidth()) {
                         // r601：改用设置页同款 SectionHeader（13sp / 常规 / 0.55）。
                         SectionHeader(
-                            title = "相册占用详情",
+                            title = stringResource(R.string.statistics_album_section_title),
                             textColor = textColor,
-                            trailingText = "${scanResult.albumStorageList.size} 个相册"
+                            trailingText = stringResource(
+                                R.string.statistics_album_section_count,
+                                scanResult.albumStorageList.size
+                            )
                         )
                         Column(
                             modifier = Modifier
@@ -572,7 +594,7 @@ private fun ScanningIndicator(accentColor: Color) {
         )
         Spacer(modifier = Modifier.height(12.dp))
         Text(
-            text = "正在扫描…",
+            text = stringResource(R.string.statistics_scanning),
             style = MaterialTheme.typography.titleMedium,
             color = accentColor,
             fontWeight = FontWeight.Medium
@@ -607,9 +629,9 @@ private fun ScanButton(
     // 自定义禁用色）迁 LqButton Primary——44dp/14dp 圆角/强调色实心，旋转图标经 leading 保留。
     LqButton(
         text = when {
-            isScanning -> "扫描中..."
-            hasPreviousScan -> "重新扫描"
-            else -> "立即扫描"
+            isScanning -> stringResource(R.string.statistics_scan_button_scanning)
+            hasPreviousScan -> stringResource(R.string.statistics_scan_button_rescan)
+            else -> stringResource(R.string.statistics_scan_button_start)
         },
         onClick = { onClick() },
         enabled = !isScanning,
@@ -763,8 +785,7 @@ private fun StorageOpportunityCard(
         // r604（用户 2026-11-18）：底部口径注要两端对齐。`TextAlign.Justify` 对中文无效
         // （只拉伸词间空格，汉字之间没有空格），所以走 r308 的真·两端对齐组件。
         JustifiedNoteText(
-            text = "估算=回收站待清理+完全相同的重复副本（一键清理口径；相似组逐项确认不计入）。" +
-                "实际以清理页为准。整理量按待处置余量计（NAS 隔离区+回收站）；已归类进图集的照片不重复计数。",
+            text = stringResource(R.string.statistics_opportunity_note),
             color = secondaryTextColor,
             style = MaterialTheme.typography.bodySmall
         )
@@ -795,7 +816,7 @@ private fun StorageOpportunityHeader(
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "可释放空间",
+                    text = stringResource(R.string.statistics_opportunity_title),
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = textColor
                 )
@@ -808,7 +829,7 @@ private fun StorageOpportunityHeader(
                         .padding(horizontal = 8.dp, vertical = 2.dp)
                 ) {
                     Text(
-                        text = "估算",
+                        text = stringResource(R.string.statistics_opportunity_estimate_chip),
                         style = MaterialTheme.typography.labelSmall,
                         color = secondaryTextColor
                     )
@@ -823,7 +844,7 @@ private fun StorageOpportunityHeader(
             )
         }
         Text(
-            text = "回收站 + 完全相同的副本",
+            text = stringResource(R.string.statistics_opportunity_basis),
             style = MaterialTheme.typography.bodySmall,
             color = secondaryTextColor
         )
@@ -867,9 +888,18 @@ private fun CleanupLedgerCard(
         Spacer(modifier = Modifier.height(10.dp))
 
         Row(modifier = Modifier.fillMaxWidth()) {
-            LedgerCell("今天", summary.todayCount, textColor, secondaryTextColor, Modifier.weight(1f))
-            LedgerCell("本周", summary.weekCount, textColor, secondaryTextColor, Modifier.weight(1f))
-            LedgerCell("本月", summary.monthCount, textColor, secondaryTextColor, Modifier.weight(1f))
+            LedgerCell(
+                stringResource(R.string.statistics_ledger_today),
+                summary.todayCount, textColor, secondaryTextColor, Modifier.weight(1f)
+            )
+            LedgerCell(
+                stringResource(R.string.statistics_ledger_week),
+                summary.weekCount, textColor, secondaryTextColor, Modifier.weight(1f)
+            )
+            LedgerCell(
+                stringResource(R.string.statistics_ledger_month),
+                summary.monthCount, textColor, secondaryTextColor, Modifier.weight(1f)
+            )
         }
 
         // r869（P3-03）：近 7 天趋势。放在三格下面 —— 三格回答"多少"，这里回答"最近是怎样"。
@@ -881,7 +911,7 @@ private fun CleanupLedgerCard(
         Spacer(modifier = Modifier.height(8.dp))
         // r604：同上，两端对齐。
         JustifiedNoteText(
-            text = "累计含升级前的记录；今天/本周/本月按日统计、从本版开始记，不回溯。回收站还原或彻底删除都不会让它回退。",
+            text = stringResource(R.string.statistics_ledger_note),
             color = secondaryTextColor,
             style = MaterialTheme.typography.bodySmall
         )
@@ -894,7 +924,7 @@ private fun CleanupLedgerCard(
                 horizontalArrangement = Arrangement.End
             ) {
                 TrailingLink(
-                    text = "导出 CSV",
+                    text = stringResource(R.string.statistics_ledger_export_csv),
                     color = if (exportEnabled) accentColor else secondaryTextColor.copy(alpha = 0.5f),
                     onClick = export,
                     enabled = exportEnabled
@@ -924,12 +954,12 @@ private fun LedgerTrendRow(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = "近 ${points.size} 天",
+                text = stringResource(R.string.statistics_trend_range, points.size),
                 style = MaterialTheme.typography.labelMedium,
                 color = secondaryTextColor
             )
             Text(
-                text = "共 ${points.sumOf { it.count }} 张",
+                text = stringResource(R.string.statistics_trend_total, points.sumOf { it.count }),
                 style = MaterialTheme.typography.labelMedium,
                 color = textColor
             )
@@ -988,7 +1018,7 @@ private fun LedgerCell(
             color = secondaryTextColor
         )
         Text(
-            text = "$count 张",
+            text = stringResource(R.string.statistics_count_photos, count),
             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
             color = textColor
         )
@@ -1023,9 +1053,18 @@ private fun OpportunityRowsContent(
         OpportunityRow(
             icon = Icons.Outlined.Delete,
             iconTint = Color(0xFFFF9F0A),
-            title = "回收站待清理",
-            hint = "${LqSizeFormat.of(recycleBinBytes)} · 可直接释放",
-            trailing = { TrailingLink("去回收站", accentColor, onOpenRecycleBin) },
+            title = stringResource(R.string.statistics_row_recycle_bin),
+            hint = stringResource(
+                R.string.statistics_row_recycle_bin_hint,
+                LqSizeFormat.of(recycleBinBytes)
+            ),
+            trailing = {
+                TrailingLink(
+                    stringResource(R.string.statistics_row_action_recycle_bin),
+                    accentColor,
+                    onOpenRecycleBin
+                )
+            },
             textColor = textColor,
             secondaryTextColor = secondaryTextColor
         )
@@ -1037,9 +1076,15 @@ private fun OpportunityRowsContent(
             OpportunityRow(
                 icon = Icons.Outlined.Archive,
                 iconTint = LqColor.AccentBlue,
-                title = "NAS 隔离区",
-                hint = "$quarantineCount 项待你处置",
-                trailing = { TrailingLink("去隔离区", accentColor, onOpenQuarantine) },
+                title = stringResource(R.string.statistics_row_quarantine),
+                hint = stringResource(R.string.statistics_row_quarantine_hint, quarantineCount),
+                trailing = {
+                    TrailingLink(
+                        stringResource(R.string.statistics_row_action_quarantine),
+                        accentColor,
+                        onOpenQuarantine
+                    )
+                },
                 textColor = textColor,
                 secondaryTextColor = secondaryTextColor
             )
@@ -1049,15 +1094,23 @@ private fun OpportunityRowsContent(
         OpportunityRow(
             icon = Icons.Outlined.Collections,
             iconTint = Color(0xFF5E5CE6),
-            title = "重复照片",
+            title = stringResource(R.string.statistics_row_duplicates),
             hint = when {
-                duplicateComputing -> "正在估算可释放空间…"
-                duplicatePlanCount > 0 -> "一键可清 $duplicatePlanCount 张 · 约 ${
+                duplicateComputing -> stringResource(R.string.statistics_row_duplicates_computing)
+                duplicatePlanCount > 0 -> stringResource(
+                    R.string.statistics_row_duplicates_plan,
+                    duplicatePlanCount,
                     LqSizeFormat.of(duplicateReleasableBytes)
-                }（仅字节与分辨率完全相同的副本）"
-                else -> "未发现完全相同的副本 · 逐项确认后清理"
+                )
+                else -> stringResource(R.string.statistics_row_duplicates_none)
             },
-            trailing = { TrailingLink("去清理", accentColor, onOpenDuplicates) },
+            trailing = {
+                TrailingLink(
+                    stringResource(R.string.statistics_row_action_duplicates),
+                    accentColor,
+                    onOpenDuplicates
+                )
+            },
             textColor = textColor,
             secondaryTextColor = secondaryTextColor
         )
@@ -1066,8 +1119,8 @@ private fun OpportunityRowsContent(
         OpportunityRow(
             icon = Icons.Outlined.Movie,
             iconTint = Color(0xFF32ADE6),
-            title = "视频占用",
-            hint = "独立统计，不计入上方图片总量",
+            title = stringResource(R.string.statistics_row_video),
+            hint = stringResource(R.string.statistics_row_video_hint),
             trailing = {
                 Text(
                     LqSizeFormat.of(videoBytes),
@@ -1085,9 +1138,18 @@ private fun OpportunityRowsContent(
             OpportunityRow(
                 icon = Icons.Outlined.PhotoLibrary,
                 iconTint = Color(0xFF34C759),
-                title = "最大 20 张照片",
-                hint = "合计 ${LqSizeFormat.of(topLargeFilesBytes)} · 看看最占地方的是哪些",
-                trailing = { TrailingLink("查看", accentColor, onOpenTopLargeFiles) },
+                title = stringResource(R.string.statistics_row_large_files),
+                hint = stringResource(
+                    R.string.statistics_row_large_files_hint,
+                    LqSizeFormat.of(topLargeFilesBytes)
+                ),
+                trailing = {
+                    TrailingLink(
+                        stringResource(R.string.statistics_row_action_view),
+                        accentColor,
+                        onOpenTopLargeFiles
+                    )
+                },
                 textColor = textColor,
                 secondaryTextColor = secondaryTextColor
             )
@@ -1186,7 +1248,7 @@ private fun StorageOverviewCard(
     ) {
         StorageInfoItem(
             icon = Icons.Outlined.PhotoLibrary,
-            label = "图片总量",
+            label = stringResource(R.string.statistics_overview_image_total),
             value = LqSizeFormat.of(scanResult.totalImageStorage),
             change = scanResult.totalStorageChange,
             accentColor = accentColor,
@@ -1200,9 +1262,12 @@ private fun StorageOverviewCard(
         
         StorageInfoItem(
             icon = Icons.Outlined.Storage,
-            label = "设备存储",
+            label = stringResource(R.string.statistics_overview_device_storage),
             value = LqSizeFormat.of(scanResult.totalPhoneStorage),
-            subValue = "已用 ${LqSizeFormat.of(scanResult.usedPhoneStorage)}",
+            subValue = stringResource(
+                R.string.statistics_overview_used,
+                LqSizeFormat.of(scanResult.usedPhoneStorage)
+            ),
             accentColor = LqColor.AccentBlue,
             textColor = textColor,
             secondaryTextColor = secondaryTextColor,
@@ -1315,7 +1380,7 @@ private fun StorageInfoItem(
             } else {
                 // 占位，保持高度一致
                 Text(
-                    text = "相比上次",
+                    text = stringResource(R.string.statistics_overview_no_change),
                     style = MaterialTheme.typography.bodySmall,
                     color = secondaryTextColor.copy(alpha = 0.4f)
                 )
@@ -1425,7 +1490,7 @@ private fun AlbumStorageRow(
             
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "${album.imageCount} 张",
+                    text = stringResource(R.string.statistics_count_photos, album.imageCount),
                     style = MaterialTheme.typography.bodySmall,
                     color = secondaryTextColor
                 )
@@ -1499,16 +1564,22 @@ private fun AlbumStorageRow(
 
 /**
  * 格式化时间戳
+ *
+ * task: statistics-i18n —— 相对时间文案走资源，故本函数改为 @Composable（私有、仅一处调用）。
  */
+@Composable
 private fun formatTimestamp(timestamp: Long): String {
     val now = System.currentTimeMillis()
     val diff = now - timestamp
-    
+
     return when {
-        diff < 60 * 1000 -> "刚刚"
-        diff < 60 * 60 * 1000 -> "${diff / (60 * 1000)} 分钟前"
-        diff < 24 * 60 * 60 * 1000 -> "${diff / (60 * 60 * 1000)} 小时前"
-        diff < 7 * 24 * 60 * 60 * 1000 -> "${diff / (24 * 60 * 60 * 1000)} 天前"
+        diff < 60 * 1000 -> stringResource(R.string.statistics_time_just_now)
+        diff < 60 * 60 * 1000 ->
+            stringResource(R.string.statistics_time_minutes_ago, diff / (60 * 1000))
+        diff < 24 * 60 * 60 * 1000 ->
+            stringResource(R.string.statistics_time_hours_ago, diff / (60 * 60 * 1000))
+        diff < 7 * 24 * 60 * 60 * 1000 ->
+            stringResource(R.string.statistics_time_days_ago, diff / (24 * 60 * 60 * 1000))
         else -> {
             // 带年份：同一条"删掉的旧照"可能是几年前拍的，只写月日分不清是哪一年
             com.tabula.v3.ui.util.LqDateFormat.dateTime(timestamp)
@@ -1533,7 +1604,7 @@ private fun LedgerHeader(
     ) {
         Column {
             Text(
-                text = "累计整理",
+                text = stringResource(R.string.statistics_ledger_title),
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                 color = textColor
             )
@@ -1544,7 +1615,7 @@ private fun LedgerHeader(
                     color = accentColor
                 )
                 Text(
-                    text = " 张",
+                    text = stringResource(R.string.statistics_ledger_count_suffix),
                     style = MaterialTheme.typography.bodySmall,
                     color = secondaryTextColor,
                     modifier = Modifier.padding(bottom = 3.dp, start = 2.dp)
@@ -1552,7 +1623,7 @@ private fun LedgerHeader(
             }
         }
         Text(
-            text = "约 ${LqSizeFormat.of(stats.bytes)}",
+            text = stringResource(R.string.statistics_ledger_approx_size, LqSizeFormat.of(stats.bytes)),
             style = MaterialTheme.typography.bodySmall,
             color = secondaryTextColor
         )
@@ -1567,18 +1638,27 @@ private fun LedgerHeader(
  * 前面的卷号正是「内部存储 / SD 卡」之分，直接翻成人话。
  * 图片库这类 provider 只给 `msf:123`，翻不出目录 —— 退回文件名，保证回执永远有内容，
  * 也正好把系统自动改名的「… (1).csv」如实报给用户（否则他以为覆盖了）。
+ *
+ * task: statistics-i18n —— 三处可见文案由调用点在非 composable 回调里用 getString 取好再传入，
+ * 本函数不碰 Context。
  */
-private fun safLocationLabel(uri: android.net.Uri): String {
+private fun safLocationLabel(
+    uri: android.net.Uri,
+    internalStorageTemplate: String,
+    sdCardTemplate: String,
+    fallbackLabel: String
+): String {
     val docId = runCatching {
         android.provider.DocumentsContract.getDocumentId(uri)
     }.getOrNull().orEmpty()
     when {
         docId.startsWith("raw:") -> return docId.removePrefix("raw:")
-        docId.startsWith("primary:") -> return "内部存储/" + docId.removePrefix("primary:")
+        docId.startsWith("primary:") ->
+            return internalStorageTemplate.format(docId.removePrefix("primary:"))
         // SD 卡卷号固定是 "XXXX-XXXX:" 前缀（4-4 十六进制）。
         docId.length > 5 && docId[4] == '-' && docId.contains(':') ->
-            return "SD 卡/" + docId.substringAfter(':')
+            return sdCardTemplate.format(docId.substringAfter(':'))
     }
     val tail = uri.lastPathSegment?.substringAfter(':')?.substringAfterLast('/')
-    return if (!tail.isNullOrBlank()) tail else "文件选择器指定的位置"
+    return if (!tail.isNullOrBlank()) tail else fallbackLabel
 }

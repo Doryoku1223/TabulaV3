@@ -10,8 +10,9 @@
 > **多任务并行时先看 `docs/DISPATCH-2026-11-26.md`**：那里面有每条的「文件白名单 + 冲突矩阵」
 > （例：大文件页接线与 snooze 落盘都改 `MainActivity.kt`，必须串行；`TopBar.kt` 归无障碍那条独占）。
 
-**当前基线**：`git log -1` 为准；最近一次出货 **707 / 0.62.19**（r891）。
-i18n 基线 **130 文件 / 1781 处**；tests **1578 / 0 / 8**；dex 19 个最高 207。
+**当前基线**：`git log -1` 为准；最近一次出货 **708 / 0.62.20**（r892）。
+i18n 基线 **129 文件 / 1629 处**；tests **1578 / 0 / 8**；dex 19 个最高 207。
+release 变体 **已能构建**（r892 实测 57.8 MB / 单 dex 7.7 MB，**未真机冒烟、出货口径仍是 debug**）。
 
 ---
 
@@ -21,24 +22,26 @@ i18n 基线 **130 文件 / 1781 处**；tests **1578 / 0 / 8**；dex 19 个最�
 `onNavigateToAlbums` 从来没被 `MainActivity` 传过（默认 `{}`）。**r883 已修**，并加了护栏
 `DeckCompletionExitWiringTest`（钉"调用点传了 isAlbumMode = true"）。
 
-### ⬜ P0-2 出货了 90+ 轮，出的全是 **debug 包**
+### 🟡 P0-2 出货了 90+ 轮，出的全是 **debug 包** —— r892 已打通 release 构建（口径未换）
 | 项 | 现状 |
 |---|---|
-| APK | 134 MB，`application-debuggable` |
-| dex | 19 个 / 80.7 MB（`classes.dex` 单个 41 MB）—— 未跑 R8 |
-| release 变体 | `isMinifyEnabled = true` 写着，但**从来没构建过** |
-| 签名 | 无 `signingConfigs`，只能出 debug 签名 |
-| 出货脚本 | `tools/lq_ship.py:27` 写死 `apk/debug/app-debug.apk` |
+| APK | debug 137 MB，`application-debuggable`；**release 实测 57.8 MB、不可调试** |
+| dex | debug 19 个 / 80.7 MB；**release 单个 `classes.dex` 7.7 MB** |
+| release 变体 | `isMinifyEnabled = true` + `isShrinkResources = true`，r892 **首次构建成功**（6m08s，53 任务） |
+| 签名 | ✅ r892 复用 `~/.android/debug.keystore`（`signingConfig = signingConfigs.getByName("debug")`），`signingReport` 确认 release 与 debug 的 SHA1 一致 ⇒ 可原地覆盖安装 |
+| 出货脚本 | `tools/lq_ship.py:27` 仍写死 `apk/debug/app-debug.apk` —— **故意不动**，换口径要等真机冒烟 |
 
-**三步修法**
-1. `signingConfig = signingConfigs.getByName("debug")` —— **必须复用 `~/.android/debug.keystore`**，
-   签名不变才能原地覆盖安装。另建 keystore 会导致装不上、必须先卸载 ⇒ **prefs / Room 索引 / 回收站台账全丢**。
-2. 删 `app/proguard-rules.pro` 里 `-keep class androidx.compose.** { *; }` 与 `-keep class coil.** { *; }`
-   （两家都有官方 consumer rules），保留 ML Kit 与实际反射面，并补 `com.liangqing.photos.**` 模型（现在只有旧包路径）。
-3. `splits { abi { isEnable = true } }` 出 arm64 单包（x86_64 那 23.8 MB 只给模拟器用）。
+**r892 做了什么**
+1. ✅ `signingConfig` 复用 debug keystore（不新建 keystore，否则装不上、卸载即丢 prefs / Room 索引 / 回收站台账）。
+2. ✅ `proguard-rules.pro` 删掉 `-keep class androidx.compose.**`（把整个 Compose 运行时钉死）与 `-keep class coil.**`（2.7.0 自带 consumer rules），
+   ML Kit 整包保留（官方无 consumer rules、有 JNI 反射注册），补 `mlkit_vision_text.**` 一条。
+   **复核结论：全仓没有 Gson / Moshi / kotlinx.serialization，JSON 全是 org.json 手写解析 ⇒ 不存在 JSON 反射面**，
+   所以**没有**按旧计划加 `com.liangqing.photos.**` 宽 keep（那是凭空省不下体积的猜测）。
+3. ⬜ **`splits { abi }` 故意没做**：它对**所有变体**生效，debug 产物会从 `app-debug.apk` 改名成
+   `app-arm64-v8a-debug.apk` ⇒ `lq_ship.py` 立刻断，等于偷偷换了出货口径。要做先改脚本或只在 release 生效。
 
-**预期 134 MB → 55–65 MB**（估的，未实测）。**风险**：R8 咬反射（Room / Coil / ML Kit / 自制 WebDAV 解析），
-必须过冒烟 8 条；**没有真机全流程验证前不许换出货口径**。
+**下一步（下轮或用户拍板）**：release APK 装备机跑冒烟 8 条（拍牌/图集/回收站/NAS/搜索/统计/导出/主题），
+过了才谈换 `lq_ship.py` 的产物路径。**风险仍在**：R8 咬反射（Room / ML Kit / 自制 WebDAV 解析）只能靠真机冒烟证伪。
 
 ---
 
@@ -91,9 +94,14 @@ i18n 基线 **130 文件 / 1781 处**；tests **1578 / 0 / 8**；dex 19 个最�
 撑到 48dp 的办法是 `minimumInteractiveComponentSize()`，但 `actionGap` 只有 6–10dp，
 **撑开会互相吃邻居的点击区**。→ **需拍板**：接受重叠手势风险，还是宁可视觉缩一点留出触控余量。
 
-### ⬜ P1-6 跨页一致性还缺两处（与"浏览/详情/宫格/列表对齐"总规矩对不上）
-- **回顶**：`animateScrollToItem(0)` 只有相册内页与清单页有，**图库主页没有**（滚到 200 个图集只能手动甩）。
-- **空态两套**：`EmptyStateView` 有 7 个消费方，另有 11 处手写，字体/间距不一致。
+### 🟡 P1-6 跨页一致性还缺两处（与"浏览/详情/宫格/列表对齐"总规矩对不上）
+- ✅ **回顶（r892 已做）**：图库主页原缺「点顶部固定区回到最新」，r294 口径早已在相册内页与清单页生效。
+  `DeckGalleryGrid.kt` 的 `GalleryTopBar` 加必填 `onScrollToTop`（漏传编译不过），挂在本页标题那一层 `Box` 上
+  （`indication = null`，选择模式不加）。
+  **备机实测（320dp）**：滚动态 → 点顶栏空白区 → 与初始顶部态**逐像素一致**（`ImageChops` bbox `None`）；
+  对照组「滚动态 vs 顶部态」差异 bbox 非空 ⇒ 比对有效。搜索/设置两个图标仍各自打开对应页（没被新热区吞掉）。
+  深色主题顶栏正常。**未验**：宽屏（720dp）与字号 2.0 下的热区边界。
+- ⬜ **空态两套**：`EmptyStateView` 有 7 个消费方，另有 11 处手写，字体/间距不一致。
 
 ### ⬜ P1-7 六个文件仍 ≥2000 行
 `AlbumViewScreen 2937` / `DeckScreen 2795` / `NasSyncViewModel 2703` / `MainActivity 2602` /
@@ -102,8 +110,15 @@ i18n 基线 **130 文件 / 1781 处**；tests **1578 / 0 / 8**；dex 19 个最�
 网络会话、DB 写入、UI 状态全在一起，改错一处就是"整块功能不响应"。
 
 ### ⬜ P1-8 i18n 剩余（B3/B4）
-`AlbumViewScreen`/`PhotoSearchScreen`/`CollectionPages`/`AlbumCleanupScopePage` 已完成。剩下约 **1809 处 / 130 文件**，
-按页推进；**每开一个新文件前先 `grep -rn 'startsWith("已'` 查判据耦合**（见 `I18N-PLAN.md` §10）。
+**r892 一页一轮三页并行**，全仓 **1781 → 1629 处 / 130 → 129 文件**（三页直接归零，基线行被删）：
+- `TutorialScreen` 54 → 0（`strings_tutorial.xml` 54 键，中英成对）
+- `PersonalizationScreen` 41 → 0（`strings_personalization.xml` 39 键；有 2 条复用了已有 `settings_row_*` 通用标签）
+- `StatisticsScreen` 58 → 1（`strings_statistics.xml` 56 键；剩的 1 条是 `error("openOutputStream 返回 null")` 开发者消息，本就不该进资源；
+  **键前缀实际用了 `stats_`，与 `I18N-PLAN.md` §1 的「全称前缀」口径不一致**，是文档与实现的偏差，不改代码只记档）
+
+`AlbumViewScreen`/`PhotoSearchScreen`/`CollectionPages`/`AlbumCleanupScopePage`/`WidgetGuideBottomSheet` 已完成。
+剩下 **1629 处 / 129 文件**，最大三块是 `NasSyncScreen 191` / `SettingsRowEnv 155` / `NasDuplicateGroupsScreen 75`（这两页都是超大文件，建议单独一轮）。
+**每开一个新文件前先 `grep -rn 'startsWith("已'` 查判据耦合**（见 `I18N-PLAN.md` §10）。
 `CollectionScreen` 那 42 条里有 enum 构造参数里的文案（`label: String` → `@StringRes labelRes`），是结构改造不是机械替换。
 
 ---
@@ -123,6 +138,8 @@ i18n 基线 **130 文件 / 1781 处**；tests **1578 / 0 / 8**；dex 19 个最�
 | 静态护栏占比 28% | 264 个测试文件里 73 个读源码文本做 `contains`。r799/r857/r858 都栽过 ⇒ 新护栏优先钉"行为契约"（纯函数/状态机），文件级 `contains` 逐步换掉 |
 | 底部动作栏只有图标可点 | 图库多选底栏：「删除」点**图标行**（y≈2490）立即弹框；点**文字行**（y≈2580）**两次都没反应**。疑似标签不是热区 ⇒ 用户点"删除"两个字以为坏了。**待复验**（当轮设备 adb 掉线，取不到 bounds） |
 | 不可恢复链路只验到文案 | 已验：相册删除的"可还原"确认框、回收站多选 还原/彻底删除、彻底删除的"进系统最近删除 / 30 天 / 还需再删一次"文案。**未验**：点确认后 `is_trashed` 是否真的变 1（两次都只关了框）。补测法：`screencap` 造自己的测试图 → 删除 → 回收站彻底删除 → `content query … is_trashed` 复核，中途别插入别的 adb 会话（并行工具会把 server 拉走） |
+| lint warning 77 → 86（r892，全是新迁资源带出来的） | `strings_statistics.xml` 7 条 `PluralsCandidate`（英文 `%d photos` 该用 `<plurals>`）+ 2 条 `TypographyEllipsis`（`"..."` 应写 `…`）。**不是 Error**，门禁照绿。修 `Plurals` 是结构改造（英文单复数 + 调用点换 `pluralStringResource`），值得单独一轮；`...` 那两条**故意没改** —— 原文就是三点，改了等于顺手改文案 |
+| 个性化页示例日期未本地化 | `PersonalizationScreen` 里 `"Jan 2026"` / `"3/15"` 是卡片示例内容，英文环境没问题、中文环境反而显示英文月份。要在资源里做一套中文示例才知道该写"2026年1月"还是"26-01"，**属文案决策**，没动 |
 
 ---
 
@@ -140,6 +157,7 @@ i18n 基线 **130 文件 / 1781 处**；tests **1578 / 0 / 8**；dex 19 个最�
 
 | 轮次 | 内容 |
 |---|---|
+| r892 | **P0-2 release 构建打通**（signingConfig 复用 debug keystore + 删 Compose/Coil 宽 keep；134 MB → **57.8 MB**、19 dex → **单 dex 7.7 MB**，未冒烟、口径未换）；**P1-6 前半 图库主页回顶**（`GalleryTopBar.onScrollToTop`，备机逐像素证明零视觉变化 + 回顶生效）；**P1-8 三页 i18n**（Tutorial 54→0 / Personalization 41→0 / Statistics 58→1，全仓 1781→1629）。出货 708 / 0.62.20 |
 | r891 | **P2 底部胶囊压内容**（`contentPadding.bottom` 随字号增长，1.0 零变化；改前已在 320dp/2.0 复现）；**`WidgetGuideBottomSheet` i18n 迁移 38→14**（剩 14 条全是 `Log` 日志；新建 `strings_widget_guide.xml` 中英一对）。i18n 全仓 1805→1781。出货 707 / 0.62.19 |
 | r890 | **P1-2 snooze 落盘**（`SnoozeStore` + 7 天/alive 双规则 + `SnoozePruneTest` 6 条；未目视）；**P1-3b TopBar 四条 contentDescription 进资源**（新建 `strings_a11y.xml` 中英一对，中文值逐字不变；i18n 基线 `TopBar.kt` 6→2、全仓 1809→1805）。出货 706 / 0.62.18 |
 | r889 | **P1-1 大文件入口接线**（真根因：`StorageOpportunityCard` 中间层没透传；三层删默认值 + 补全仓第一个导航调用点）；**P1-4 副标题优先级**（抽 `collectionSubtitle` 纯函数 + 8 条护栏）；**P1-3a i18n 资源护栏**（`I18nResourceParityTest` 4 条）。出货 705 / 0.62.17 |

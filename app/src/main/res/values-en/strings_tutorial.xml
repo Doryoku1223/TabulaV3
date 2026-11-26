@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tutorial screen (TutorialScreen) -->
+<resources>
+    <!-- Screen chrome -->
+    <string name="tutorial_title">Tutorial</string>
+    <string name="tutorial_cta_start">Get Started</string>
+    <string name="tutorial_cta_next">Next</string>
+
+    <!-- Gestures -->
+    <string name="tutorial_gesture_title">Gestures</string>
+    <string name="tutorial_gesture_subtitle">Master these gestures to sort photos quickly</string>
+    <string name="tutorial_gesture_up_title">Swipe Up to Mark</string>
+    <string name="tutorial_gesture_up_desc">Moves the photo to the recycle bin, where you can restore it or delete it for good</string>
+    <string name="tutorial_gesture_down_title">Swipe Down to File</string>
+    <string name="tutorial_gesture_down_desc">Quickly file the photo into an album you choose</string>
+    <string name="tutorial_gesture_left_title">Swipe Left for Next</string>
+    <string name="tutorial_gesture_left_desc">Move on to the next photo and keep browsing</string>
+    <string name="tutorial_gesture_right_title">Swipe Right for Previous</string>
+    <string name="tutorial_gesture_right_desc">Go back to the previous photo</string>
+    <string name="tutorial_swipe_pages_hint">Swipe left or right to change pages</string>
+
+    <!-- Short labels inside the gesture demo -->
+    <string name="tutorial_indicator_mark">Mark</string>
+    <string name="tutorial_indicator_sort">File</string>
+    <string name="tutorial_indicator_next">Next</string>
+    <string name="tutorial_indicator_prev">Previous</string>
+
+    <!-- Albums -->
+    <string name="tutorial_album_title">Albums</string>
+    <string name="tutorial_album_subtitle">Create and manage your photo albums with ease</string>
+    <string name="tutorial_album_down_title">Swipe Down to File</string>
+    <string name="tutorial_album_down_desc">Swipe down on a photo on the main screen, then pick a target album to file it</string>
+    <string name="tutorial_album_create_title">Create an Album</string>
+    <string name="tutorial_album_create_desc">Choose “New Album” while filing to create one</string>
+    <string name="tutorial_album_edit_title">Edit an Album</string>
+    <string name="tutorial_album_edit_desc">Long-press an album to rename or delete it</string>
+    <string name="tutorial_album_view_title">Switch Views</string>
+    <string name="tutorial_album_view_desc">Tap the top-right corner to switch between card view and album view</string>
+
+    <!-- Album names inside the album grid demo -->
+    <string name="tutorial_album_name_featured">Featured</string>
+    <string name="tutorial_album_name_travel">Travel</string>
+    <string name="tutorial_album_name_party">Party</string>
+    <string name="tutorial_album_name_favorites">Favorites</string>
+
+    <!-- Recycle bin -->
+    <string name="tutorial_recycle_title">Recycle Bin</string>
+    <string name="tutorial_recycle_subtitle">Photos you swipe up to mark are kept here for now</string>
+    <string name="tutorial_recycle_enter_title">Open the Recycle Bin</string>
+    <string name="tutorial_recycle_enter_desc">Tap the recycle bin icon in the top-left corner</string>
+    <string name="tutorial_recycle_restore_title">Restore Photos</string>
+    <string name="tutorial_recycle_restore_desc">Select “Restore” and the photo returns to its original spot</string>
+    <string name="tutorial_recycle_delete_title">Delete Permanently</string>
+    <string name="tutorial_recycle_delete_desc">Once you choose “Delete Permanently”, the photo cannot be recovered</string>
+    <string name="tutorial_recycle_demo_hint">Swipe up to move a photo to the recycle bin</string>
+
+    <!-- Settings -->
+    <string name="tutorial_settings_title">Personalization</string>
+    <string name="tutorial_settings_subtitle">Make Tabula your own</string>
+    <string name="tutorial_settings_enter_title">Open Settings</string>
+    <string name="tutorial_settings_enter_desc">Tap the settings icon in the top-right corner</string>
+    <string name="tutorial_settings_display_title">Display Settings</string>
+    <string name="tutorial_settings_display_desc">Adjust card style, tag layout and other display preferences</string>
+    <string name="tutorial_settings_recommend_title">Recommendation Mode</string>
+    <string name="tutorial_settings_recommend_desc">Switch between Random Walk and Similar recommendations</string>
+    <string name="tutorial_settings_haptic_title">Haptics &amp; Sound</string>
+    <string name="tutorial_settings_haptic_desc">Adjust haptic feedback and sound effects</string>
+
+    <!-- Switches inside the settings demo -->
+    <string name="tutorial_settings_demo_haptic">Haptic Feedback</string>
+    <string name="tutorial_settings_demo_live_sound">Live Photo Sound</string>
+    <string name="tutorial_settings_demo_hdr">HDR Badge</string>
+</resources>

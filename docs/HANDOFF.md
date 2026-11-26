@@ -1,5 +1,49 @@
 # 两清（LiangQing）交接文档
 
+## r892（2026-11-27 01:0x）· 四路并行：release 构建打通 / 图库回顶 / 三页 i18n
+
+> 版本 **708 / 0.62.20-liangqing**，出货包 `两清-r892-三页i18n与图库回顶及release构建-0.62.20.apk`
+> （134,119,008 B / md5 `e0a949c94856eb310f0a78aad4161f28`，dex 最高 `NasDeckScreenKt=207` 红线 PASS）。
+> **出货口径仍是 debug**（`lq_ship.py` 一个字没动）。
+
+**改了什么**
+1. **P0-2 release 变体第一次真的构建成功**。① `signingConfig = signingConfigs.getByName("debug")`
+   —— 复用 `~/.android/debug.keystore`，`signingReport` 确认 release/debug 的 SHA1 完全一致（能原地覆盖安装）；
+   ② `proguard-rules.pro` 删掉 `-keep class androidx.compose.**` 与 `-keep class coil.**`（两家都自带 consumer rules），
+   ML Kit 整包保留、补 `mlkit_vision_text.**`。
+   **实测：137 MB / 19 dex / 80.7 MB → 57.8 MB / 单 dex 7.7 MB，`application-debuggable` 消失。**
+   ⚠️ **`splits { abi }` 故意没做**：它对所有变体生效，debug 产物会改名成 `app-arm64-v8a-debug.apk`，
+   `lq_ship.py` 会立刻断 ⇒ 等于偷偷换了出货口径。要做先改脚本。
+   ⚠️ **release 包没在真机跑过一条流程**，R8 咬反射只能靠冒烟证伪 —— 下轮第一件事。
+2. **P1-6 前半：图库主页「点顶部固定区回到最新」**（r294 口径，相册内页/清单页早就有）。
+   `DeckGalleryGrid.kt` 的 `GalleryTopBar` 加**必填** `onScrollToTop`（漏传编译不过），
+   挂在标题那一层 `Box` 上、`indication = null`，选择模式不加。
+   **备机实测（Galaxy S10e / 320dp）**：滚动态 → 点顶栏空白区 → 与初始顶部态 **`ImageChops` bbox `None`**（逐像素一致）；
+   对照组「滚动态 vs 顶部态」bbox 非空 ⇒ 比对本身有效。搜索/设置图标各自仍能打开对应页，深色主题顶栏正常。
+   **同一组截图还证明了另一件事**：707 与 708 的顶栏区域逐像素零差异 ⇒ 加 `Box` 这层重构没有动观感。
+3. **P1-8 三页 i18n 并行**（每页一个新文件、中英成对、中文值逐字不变）：
+   `TutorialScreen` 54→0（`strings_tutorial.xml`）、`PersonalizationScreen` 41→0（`strings_personalization.xml`，
+   2 条复用已有 `settings_row_*`）、`StatisticsScreen` 58→1（`strings_statistics.xml`，剩的是 `error(...)` 开发者消息）。
+   **全仓 1781 → 1629 处 / 130 → 129 文件**，`docs/i18n-baseline.txt` 已同步（三行归零、两行删除）。
+
+**门禁**：`testDebugUnitTest` **1578 / 0 / 8**；`detekt` 0；`lintDebug` **0 Error / 86 Warning**（r891 是 77，
+多出的 9 条全是新资源带出来的：`strings_statistics.xml` 7×`PluralsCandidate` + 2×`TypographyEllipsis`，已记 TODO P2）；
+`assembleDebug` 成功。
+
+**坑（记下来）**
+- `tools/lq_i18n_baseline.py --file` 的路径是**相对 `app/src/main/java` 且带 `com/` 前缀**（`com/tabula/v3/...`）。
+  写成 `tabula/v3/...` 不会报错、只会**什么都不改**（还打印 `baseline written`），很容易误判成"已更新"。
+- 计数归零的文件会**整行从基线里消失**，不是写成 0 —— `git diff` 里看到 `-` 行才是对的。
+- 备机 adb 端口每轮都变，`adb devices` 里已有的那条就是它（这轮 `192.168.6.73:36079`）；
+  熄屏时 `exec-out screencap` 只得到一张全黑 14 KB 图 —— 先 `input keyevent 224` 唤醒。
+- 顶栏热区实测要点：点搜索图标后**键盘会挡住整屏**，此时按一次返回只收键盘；连按两次返回才回图库页。
+  别把「同尺寸的两张截图」当成点击失败（这次就差点误判）。
+
+**验证到什么程度**：编译绿、门禁全绿、备机 320dp 实测（浅色 + 深色 + 主题恢复 `theme_mode=SYSTEM`）、
+退货前逐像素 A/B。**没验**：宽屏 720dp 与字号 2.0 下的顶栏热区；release APK 的任何一条真机流程。
+
+---
+
 ## r891（2026-11-27 00:1x）· 图库底部胶囊留白 + 组件指南页 i18n
 
 > 版本 **707 / 0.62.19-liangqing**，出货包 `两清-r891-图库底部胶囊留白与组件指南页i18n-0.62.19.apk`

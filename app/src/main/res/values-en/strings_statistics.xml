@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Statistics screen (StatisticsScreen) -->
+<resources>
+    <!-- Top bar / circular chart -->
+    <string name="statistics_title">Statistics</string>
+    <string name="statistics_image_usage_label">Used by photos</string>
+    <string name="statistics_empty_title">Analyze storage usage</string>
+    <string name="statistics_empty_hint">See how much space photos take up</string>
+    <string name="statistics_last_scan">Last scan · %1$s</string>
+
+    <!-- Scan button / scanning -->
+    <string name="statistics_scanning">Scanning…</string>
+    <string name="statistics_scan_button_scanning">Scanning...</string>
+    <string name="statistics_scan_button_rescan">Scan again</string>
+    <string name="statistics_scan_button_start">Start scan</string>
+
+    <!-- Export receipt / file name / SAF location -->
+    <string name="statistics_export_saved_to">Saved to %1$s</string>
+    <string name="statistics_export_failed">Save failed: the system gave no writable location</string>
+    <string name="statistics_export_filename">Tabula-cleanup-log-%1$s.csv</string>
+    <string name="statistics_saf_internal_storage_path">Internal storage/%1$s</string>
+    <string name="statistics_saf_sd_card_path">SD card/%1$s</string>
+    <string name="statistics_saf_fallback_location">Location chosen in the file picker</string>
+
+    <!-- Reclaimable space card -->
+    <string name="statistics_opportunity_title">Reclaimable space</string>
+    <string name="statistics_opportunity_estimate_chip">Est.</string>
+    <string name="statistics_opportunity_basis">Recycle bin + exact duplicates</string>
+    <string name="statistics_opportunity_note">Estimate = items pending cleanup in the recycle bin + exact duplicate copies (one-tap cleanup basis; similar groups confirmed one by one are not counted). The cleanup page is the source of truth. Cleanup amount counts only what is still pending (NAS quarantine + recycle bin); photos already sorted into albums are not counted twice.</string>
+
+    <!-- Four detail rows -->
+    <string name="statistics_row_recycle_bin">Recycle bin pending</string>
+    <string name="statistics_row_recycle_bin_hint">%1$s · free up right away</string>
+    <string name="statistics_row_action_recycle_bin">Open bin</string>
+    <string name="statistics_row_quarantine">NAS quarantine</string>
+    <string name="statistics_row_quarantine_hint">%1$d items to review</string>
+    <string name="statistics_row_action_quarantine">Open</string>
+    <string name="statistics_row_duplicates">Duplicate photos</string>
+    <string name="statistics_row_duplicates_computing">Estimating reclaimable space…</string>
+    <string name="statistics_row_duplicates_plan">One tap cleans %1$d photos · about %2$s (only copies with identical bytes and resolution)</string>
+    <string name="statistics_row_duplicates_none">No exact duplicates found · review and clean one by one</string>
+    <string name="statistics_row_action_duplicates">Clean up</string>
+    <string name="statistics_row_video">Video storage</string>
+    <string name="statistics_row_video_hint">Counted separately, not included in the photo total above</string>
+    <string name="statistics_row_large_files">Largest 20 photos</string>
+    <string name="statistics_row_large_files_hint">%1$s total · see which take the most space</string>
+    <string name="statistics_row_action_view">View</string>
+
+    <!-- Cleanup ledger card -->
+    <string name="statistics_ledger_title">Total cleaned</string>
+    <string name="statistics_ledger_count_suffix">" photos"</string>
+    <string name="statistics_ledger_approx_size">About %1$s</string>
+    <string name="statistics_ledger_today">Today</string>
+    <string name="statistics_ledger_week">This week</string>
+    <string name="statistics_ledger_month">This month</string>
+    <string name="statistics_ledger_note">The total includes records from before the upgrade. Today / this week / this month are counted by day starting with this version and are not backfilled. Restoring from the recycle bin or deleting permanently will not roll the total back.</string>
+    <string name="statistics_ledger_export_csv">Export CSV</string>
+
+    <!-- Last 7 days trend -->
+    <string name="statistics_trend_range">Last %1$d days</string>
+    <string name="statistics_trend_total">%1$d total</string>
+
+    <!-- Photo count (ledger cells / album row) -->
+    <string name="statistics_count_photos">%1$d photos</string>
+
+    <!-- Storage overview card -->
+    <string name="statistics_overview_image_total">Photo storage</string>
+    <string name="statistics_overview_device_storage">Device storage</string>
+    <string name="statistics_overview_used">%1$s used</string>
+    <string name="statistics_overview_no_change">vs. last scan</string>
+
+    <!-- Storage by album -->
+    <string name="statistics_album_section_title">Storage by album</string>
+    <string name="statistics_album_section_count">%1$d albums</string>
+
+    <!-- Relative time of last scan -->
+    <string name="statistics_time_just_now">Just now</string>
+    <string name="statistics_time_minutes_ago">%1$d min ago</string>
+    <string name="statistics_time_hours_ago">%1$d hr ago</string>
+    <string name="statistics_time_days_ago">%1$d days ago</string>
+</resources>

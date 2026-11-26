@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 综合统计页（StatisticsScreen）文案 -->
+<resources>
+    <!-- 顶部栏 / 圆环卡片 -->
+    <string name="statistics_title">综合统计</string>
+    <string name="statistics_image_usage_label">图片占用</string>
+    <string name="statistics_empty_title">分析存储占用</string>
+    <string name="statistics_empty_hint">了解照片如何占用空间</string>
+    <string name="statistics_last_scan">上次扫描 · %1$s</string>
+
+    <!-- 扫描按钮 / 扫描中 -->
+    <string name="statistics_scanning">正在扫描…</string>
+    <string name="statistics_scan_button_scanning">扫描中...</string>
+    <string name="statistics_scan_button_rescan">重新扫描</string>
+    <string name="statistics_scan_button_start">立即扫描</string>
+
+    <!-- 导出回执 / 导出文件名 / SAF 落点 -->
+    <string name="statistics_export_saved_to">已保存到 %1$s</string>
+    <string name="statistics_export_failed">保存失败：系统没给出可写入口</string>
+    <string name="statistics_export_filename">两清-清理记录-%1$s.csv</string>
+    <string name="statistics_saf_internal_storage_path">内部存储/%1$s</string>
+    <string name="statistics_saf_sd_card_path">SD 卡/%1$s</string>
+    <string name="statistics_saf_fallback_location">文件选择器指定的位置</string>
+
+    <!-- 可释放空间卡片 -->
+    <string name="statistics_opportunity_title">可释放空间</string>
+    <string name="statistics_opportunity_estimate_chip">估算</string>
+    <string name="statistics_opportunity_basis">回收站 + 完全相同的副本</string>
+    <string name="statistics_opportunity_note">估算=回收站待清理+完全相同的重复副本（一键清理口径；相似组逐项确认不计入）。实际以清理页为准。整理量按待处置余量计（NAS 隔离区+回收站）；已归类进图集的照片不重复计数。</string>
+
+    <!-- 四行明细 -->
+    <string name="statistics_row_recycle_bin">回收站待清理</string>
+    <string name="statistics_row_recycle_bin_hint">%1$s · 可直接释放</string>
+    <string name="statistics_row_action_recycle_bin">去回收站</string>
+    <string name="statistics_row_quarantine">NAS 隔离区</string>
+    <string name="statistics_row_quarantine_hint">%1$d 项待你处置</string>
+    <string name="statistics_row_action_quarantine">去隔离区</string>
+    <string name="statistics_row_duplicates">重复照片</string>
+    <string name="statistics_row_duplicates_computing">正在估算可释放空间…</string>
+    <string name="statistics_row_duplicates_plan">一键可清 %1$d 张 · 约 %2$s（仅字节与分辨率完全相同的副本）</string>
+    <string name="statistics_row_duplicates_none">未发现完全相同的副本 · 逐项确认后清理</string>
+    <string name="statistics_row_action_duplicates">去清理</string>
+    <string name="statistics_row_video">视频占用</string>
+    <string name="statistics_row_video_hint">独立统计，不计入上方图片总量</string>
+    <string name="statistics_row_large_files">最大 20 张照片</string>
+    <string name="statistics_row_large_files_hint">合计 %1$s · 看看最占地方的是哪些</string>
+    <string name="statistics_row_action_view">查看</string>
+
+    <!-- 累计整理卡片 -->
+    <string name="statistics_ledger_title">累计整理</string>
+    <string name="statistics_ledger_count_suffix">" 张"</string>
+    <string name="statistics_ledger_approx_size">约 %1$s</string>
+    <string name="statistics_ledger_today">今天</string>
+    <string name="statistics_ledger_week">本周</string>
+    <string name="statistics_ledger_month">本月</string>
+    <string name="statistics_ledger_note">累计含升级前的记录；今天/本周/本月按日统计、从本版开始记，不回溯。回收站还原或彻底删除都不会让它回退。</string>
+    <string name="statistics_ledger_export_csv">导出 CSV</string>
+
+    <!-- 近 7 天趋势 -->
+    <string name="statistics_trend_range">近 %1$d 天</string>
+    <string name="statistics_trend_total">共 %1$d 张</string>
+
+    <!-- 张数（账本三格 / 相册行共用） -->
+    <string name="statistics_count_photos">%1$d 张</string>
+
+    <!-- 存储概览卡片 -->
+    <string name="statistics_overview_image_total">图片总量</string>
+    <string name="statistics_overview_device_storage">设备存储</string>
+    <string name="statistics_overview_used">已用 %1$s</string>
+    <string name="statistics_overview_no_change">相比上次</string>
+
+    <!-- 相册占用详情 -->
+    <string name="statistics_album_section_title">相册占用详情</string>
+    <string name="statistics_album_section_count">%1$d 个相册</string>
+
+    <!-- 上次扫描的相对时间 -->
+    <string name="statistics_time_just_now">刚刚</string>
+    <string name="statistics_time_minutes_ago">%1$d 分钟前</string>
+    <string name="statistics_time_hours_ago">%1$d 小时前</string>
+    <string name="statistics_time_days_ago">%1$d 天前</string>
+</resources>

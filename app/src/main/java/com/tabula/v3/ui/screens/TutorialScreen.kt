@@ -61,10 +61,12 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tabula.v3.R
 import com.tabula.v3.ui.components.LocalLiquidGlassEnabled
 import com.tabula.v3.ui.components.LqButton
 import com.tabula.v3.ui.components.LqButtonTone
@@ -136,7 +138,7 @@ fun TutorialScreen(
     ) {
         // ========== 顶部标题栏（r601：统一 LqTopBar —— 56dp / 左右 12dp / 标题居中） ==========
         LqTopBar(
-            title = "使用教程",
+            title = stringResource(R.string.tutorial_title),
             textColor = textColor,
             onBack = {
                 HapticFeedback.lightTap(context)
@@ -229,7 +231,7 @@ fun TutorialScreen(
             Spacer(modifier = Modifier.weight(1f))
             // r650：与设置里其它按钮同一套（LqButton），高度与圆角不再单独定义。
             LqButton(
-                text = if (isLastPage) "开始使用" else "下一步",
+                text = if (isLastPage) stringResource(R.string.tutorial_cta_start) else stringResource(R.string.tutorial_cta_next),
                 onClick = {
                     HapticFeedback.lightTap(context)
                     if (isLastPage) {
@@ -276,7 +278,7 @@ private fun SwipeGestureTutorialPage(
         Spacer(modifier = Modifier.height(12.dp))
         
         Text(
-            text = "手势操作",
+            text = stringResource(R.string.tutorial_gesture_title),
             style = MaterialTheme.typography.headlineSmall.copy(
                 fontWeight = FontWeight.Bold
             ),
@@ -284,7 +286,7 @@ private fun SwipeGestureTutorialPage(
         )
         
         Text(
-            text = "掌握这些手势，快速整理照片",
+            text = stringResource(R.string.tutorial_gesture_subtitle),
             style = MaterialTheme.typography.bodyMedium,
             color = secondaryTextColor,
             modifier = Modifier.padding(top = 4.dp)
@@ -305,8 +307,8 @@ private fun SwipeGestureTutorialPage(
         GestureExplanationItem(
             icon = Icons.Rounded.KeyboardArrowUp,
             iconColor = Color(0xFFFF3B30), // Red
-            title = "上滑标记",
-            description = "将照片移入回收站，可随时恢复或永久删除",
+            title = stringResource(R.string.tutorial_gesture_up_title),
+            description = stringResource(R.string.tutorial_gesture_up_desc),
             cardColor = cardColor,
             textColor = textColor,
             secondaryTextColor = secondaryTextColor
@@ -317,8 +319,8 @@ private fun SwipeGestureTutorialPage(
         GestureExplanationItem(
             icon = Icons.Rounded.KeyboardArrowDown,
             iconColor = Color(0xFF34C759), // Green
-            title = "下滑整理",
-            description = "将照片快速归类到指定图集",
+            title = stringResource(R.string.tutorial_gesture_down_title),
+            description = stringResource(R.string.tutorial_gesture_down_desc),
             cardColor = cardColor,
             textColor = textColor,
             secondaryTextColor = secondaryTextColor
@@ -329,8 +331,8 @@ private fun SwipeGestureTutorialPage(
         GestureExplanationItem(
             icon = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
             iconColor = LqColor.AccentBlue, // Blue
-            title = "左滑下一张",
-            description = "切换到下一张照片继续浏览",
+            title = stringResource(R.string.tutorial_gesture_left_title),
+            description = stringResource(R.string.tutorial_gesture_left_desc),
             cardColor = cardColor,
             textColor = textColor,
             secondaryTextColor = secondaryTextColor
@@ -341,8 +343,8 @@ private fun SwipeGestureTutorialPage(
         GestureExplanationItem(
             icon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
             iconColor = LqColor.AccentBlue, // Blue
-            title = "右滑上一张",
-            description = "返回查看上一张照片",
+            title = stringResource(R.string.tutorial_gesture_right_title),
+            description = stringResource(R.string.tutorial_gesture_right_desc),
             cardColor = cardColor,
             textColor = textColor,
             secondaryTextColor = secondaryTextColor
@@ -379,7 +381,7 @@ private fun BottomSwipeHint(
             Spacer(modifier = Modifier.width(4.dp))
             
             Text(
-                text = "左右滑动切换页面",
+                text = stringResource(R.string.tutorial_swipe_pages_hint),
                 style = MaterialTheme.typography.labelSmall,
                 color = secondaryTextColor.copy(alpha = 0.4f)
             )
@@ -487,7 +489,7 @@ private fun SwipeGestureAnimationDemo(
         // 上方：标记
         GestureIndicator(
             icon = Icons.Rounded.KeyboardArrowUp,
-            label = "标记",
+            label = stringResource(R.string.tutorial_indicator_mark),
             color = Color(0xFFFF3B30),
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -498,7 +500,7 @@ private fun SwipeGestureAnimationDemo(
         // 下方：整理
         GestureIndicator(
             icon = Icons.Rounded.KeyboardArrowDown,
-            label = "整理",
+            label = stringResource(R.string.tutorial_indicator_sort),
             color = Color(0xFF34C759),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -509,7 +511,7 @@ private fun SwipeGestureAnimationDemo(
         // 左侧：下一张
         GestureIndicator(
             icon = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-            label = "下一张",
+            label = stringResource(R.string.tutorial_indicator_next),
             color = LqColor.AccentBlue,
             modifier = Modifier
                 .align(Alignment.CenterStart)
@@ -520,7 +522,7 @@ private fun SwipeGestureAnimationDemo(
         // 右侧：上一张
         GestureIndicator(
             icon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-            label = "上一张",
+            label = stringResource(R.string.tutorial_indicator_prev),
             color = LqColor.AccentBlue,
             modifier = Modifier
                 .align(Alignment.CenterEnd)
@@ -681,7 +683,7 @@ private fun AlbumManagementTutorialPage(
         Spacer(modifier = Modifier.height(12.dp))
         
         Text(
-            text = "图集管理",
+            text = stringResource(R.string.tutorial_album_title),
             style = MaterialTheme.typography.headlineSmall.copy(
                 fontWeight = FontWeight.Bold
             ),
@@ -689,7 +691,7 @@ private fun AlbumManagementTutorialPage(
         )
         
         Text(
-            text = "轻松创建和管理你的照片图集",
+            text = stringResource(R.string.tutorial_album_subtitle),
             style = MaterialTheme.typography.bodyMedium,
             color = secondaryTextColor,
             modifier = Modifier.padding(top = 4.dp)
@@ -707,8 +709,8 @@ private fun AlbumManagementTutorialPage(
         Spacer(modifier = Modifier.height(24.dp))
         
         TutorialFeatureItem(
-            title = "下滑归类",
-            description = "在主界面下滑照片，选择目标图集即可快速归类",
+            title = stringResource(R.string.tutorial_album_down_title),
+            description = stringResource(R.string.tutorial_album_down_desc),
             cardColor = cardColor,
             textColor = textColor,
             secondaryTextColor = secondaryTextColor
@@ -717,8 +719,8 @@ private fun AlbumManagementTutorialPage(
         Spacer(modifier = Modifier.height(12.dp))
         
         TutorialFeatureItem(
-            title = "创建图集",
-            description = "下滑归类时选择「新建图集」可创建新图集",
+            title = stringResource(R.string.tutorial_album_create_title),
+            description = stringResource(R.string.tutorial_album_create_desc),
             cardColor = cardColor,
             textColor = textColor,
             secondaryTextColor = secondaryTextColor
@@ -727,8 +729,8 @@ private fun AlbumManagementTutorialPage(
         Spacer(modifier = Modifier.height(12.dp))
         
         TutorialFeatureItem(
-            title = "编辑图集",
-            description = "长按图集可以编辑名称或删除",
+            title = stringResource(R.string.tutorial_album_edit_title),
+            description = stringResource(R.string.tutorial_album_edit_desc),
             cardColor = cardColor,
             textColor = textColor,
             secondaryTextColor = secondaryTextColor
@@ -737,8 +739,8 @@ private fun AlbumManagementTutorialPage(
         Spacer(modifier = Modifier.height(12.dp))
         
         TutorialFeatureItem(
-            title = "切换视图",
-            description = "点击右上角可在卡片模式和图集模式之间切换",
+            title = stringResource(R.string.tutorial_album_view_title),
+            description = stringResource(R.string.tutorial_album_view_desc),
             cardColor = cardColor,
             textColor = textColor,
             secondaryTextColor = secondaryTextColor
@@ -781,7 +783,12 @@ private fun AlbumGridDemo(
     )
     
     val emojis = listOf("📸", "🏖️", "🎉", "❤️")
-    val names = listOf("精选", "旅行", "聚会", "收藏")
+    val names = listOf(
+        stringResource(R.string.tutorial_album_name_featured),
+        stringResource(R.string.tutorial_album_name_travel),
+        stringResource(R.string.tutorial_album_name_party),
+        stringResource(R.string.tutorial_album_name_favorites)
+    )
     
     Box(
         modifier = Modifier
@@ -862,7 +869,7 @@ private fun RecycleBinTutorialPage(
         Spacer(modifier = Modifier.height(12.dp))
         
         Text(
-            text = "回收站",
+            text = stringResource(R.string.tutorial_recycle_title),
             style = MaterialTheme.typography.headlineSmall.copy(
                 fontWeight = FontWeight.Bold
             ),
@@ -870,7 +877,7 @@ private fun RecycleBinTutorialPage(
         )
         
         Text(
-            text = "上滑标记的照片会暂存在这里",
+            text = stringResource(R.string.tutorial_recycle_subtitle),
             style = MaterialTheme.typography.bodyMedium,
             color = secondaryTextColor,
             modifier = Modifier.padding(top = 4.dp)
@@ -887,8 +894,8 @@ private fun RecycleBinTutorialPage(
         Spacer(modifier = Modifier.height(24.dp))
         
         TutorialFeatureItem(
-            title = "进入回收站",
-            description = "点击左上角的回收站图标进入",
+            title = stringResource(R.string.tutorial_recycle_enter_title),
+            description = stringResource(R.string.tutorial_recycle_enter_desc),
             cardColor = cardColor,
             textColor = textColor,
             secondaryTextColor = secondaryTextColor
@@ -897,8 +904,8 @@ private fun RecycleBinTutorialPage(
         Spacer(modifier = Modifier.height(12.dp))
         
         TutorialFeatureItem(
-            title = "恢复照片",
-            description = "点击照片后选择「恢复」，照片会回到原来的位置",
+            title = stringResource(R.string.tutorial_recycle_restore_title),
+            description = stringResource(R.string.tutorial_recycle_restore_desc),
             cardColor = cardColor,
             textColor = textColor,
             secondaryTextColor = secondaryTextColor
@@ -907,8 +914,8 @@ private fun RecycleBinTutorialPage(
         Spacer(modifier = Modifier.height(12.dp))
         
         TutorialFeatureItem(
-            title = "永久删除",
-            description = "选择「永久删除」后，照片将无法恢复",
+            title = stringResource(R.string.tutorial_recycle_delete_title),
+            description = stringResource(R.string.tutorial_recycle_delete_desc),
             cardColor = cardColor,
             textColor = textColor,
             secondaryTextColor = secondaryTextColor
@@ -990,7 +997,7 @@ private fun RecycleBinDemo(
         }
         
         Text(
-            text = "上滑照片进入回收站",
+            text = stringResource(R.string.tutorial_recycle_demo_hint),
             style = MaterialTheme.typography.labelMedium,
             color = Color(0xFFFF9F0A),
             modifier = Modifier
@@ -1030,7 +1037,7 @@ private fun SettingsTutorialPage(
         Spacer(modifier = Modifier.height(12.dp))
         
         Text(
-            text = "个性化设置",
+            text = stringResource(R.string.tutorial_settings_title),
             style = MaterialTheme.typography.headlineSmall.copy(
                 fontWeight = FontWeight.Bold
             ),
@@ -1038,7 +1045,7 @@ private fun SettingsTutorialPage(
         )
         
         Text(
-            text = "打造属于你的 Tabula",
+            text = stringResource(R.string.tutorial_settings_subtitle),
             style = MaterialTheme.typography.bodyMedium,
             color = secondaryTextColor,
             modifier = Modifier.padding(top = 4.dp)
@@ -1056,8 +1063,8 @@ private fun SettingsTutorialPage(
         Spacer(modifier = Modifier.height(24.dp))
         
         TutorialFeatureItem(
-            title = "进入设置",
-            description = "点击右上角的设置图标进入设置页面",
+            title = stringResource(R.string.tutorial_settings_enter_title),
+            description = stringResource(R.string.tutorial_settings_enter_desc),
             cardColor = cardColor,
             textColor = textColor,
             secondaryTextColor = secondaryTextColor
@@ -1066,8 +1073,8 @@ private fun SettingsTutorialPage(
         Spacer(modifier = Modifier.height(12.dp))
         
         TutorialFeatureItem(
-            title = "显示设置",
-            description = "调整卡片样式、标签布局等显示偏好",
+            title = stringResource(R.string.tutorial_settings_display_title),
+            description = stringResource(R.string.tutorial_settings_display_desc),
             cardColor = cardColor,
             textColor = textColor,
             secondaryTextColor = secondaryTextColor
@@ -1076,8 +1083,8 @@ private fun SettingsTutorialPage(
         Spacer(modifier = Modifier.height(12.dp))
         
         TutorialFeatureItem(
-            title = "推荐模式",
-            description = "切换随机漫步或相似推荐算法",
+            title = stringResource(R.string.tutorial_settings_recommend_title),
+            description = stringResource(R.string.tutorial_settings_recommend_desc),
             cardColor = cardColor,
             textColor = textColor,
             secondaryTextColor = secondaryTextColor
@@ -1086,8 +1093,8 @@ private fun SettingsTutorialPage(
         Spacer(modifier = Modifier.height(12.dp))
         
         TutorialFeatureItem(
-            title = "振动与声音",
-            description = "调整触感反馈和声音效果",
+            title = stringResource(R.string.tutorial_settings_haptic_title),
+            description = stringResource(R.string.tutorial_settings_haptic_desc),
             cardColor = cardColor,
             textColor = textColor,
             secondaryTextColor = secondaryTextColor
@@ -1134,21 +1141,21 @@ private fun SettingsDemo(
         ) {
             // 模拟设置项
             SettingsDemoItem(
-                title = "触感反馈",
+                title = stringResource(R.string.tutorial_settings_demo_haptic),
                 isToggled = toggleProgress > 0.5f,
                 toggleColor = Color(0xFF34C759),
                 isDarkTheme = isDarkTheme
             )
             
             SettingsDemoItem(
-                title = "动态照片声音",
+                title = stringResource(R.string.tutorial_settings_demo_live_sound),
                 isToggled = true,
                 toggleColor = LqColor.AccentBlue,
                 isDarkTheme = isDarkTheme
             )
             
             SettingsDemoItem(
-                title = "HDR 标识",
+                title = stringResource(R.string.tutorial_settings_demo_hdr),
                 isToggled = toggleProgress > 0.5f,
                 toggleColor = accentColor,
                 isDarkTheme = isDarkTheme

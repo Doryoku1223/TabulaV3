@@ -31,8 +31,8 @@ android {
         applicationId = "com.liangqing.photos"
         minSdk = 31
         targetSdk = 36
-        versionCode = 707
-        versionName = "0.62.19-liangqing"
+        versionCode = 708
+        versionName = "0.62.20-liangqing"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -52,6 +52,11 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            // P0-2 步骤 1：**复用 debug 签名**（`~/.android/debug.keystore`）。
+            // 只有签名不变才能对已装的 debug 包**原地覆盖安装**；另建 keystore 会导致装不上、
+            // 必须先卸载 ⇒ prefs / Room 索引 / 回收站台账全丢。
+            // 注意：release 变体至今没在真机跑过冒烟，**出货口径仍是 debug**（tools/lq_ship.py 未改）。
+            signingConfig = signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

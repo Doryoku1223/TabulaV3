@@ -43,6 +43,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -76,6 +77,7 @@ import com.tabula.v3.ui.util.clampSelectionToVisible
 import com.tabula.v3.ui.util.selectAllOrClear
 import com.tabula.v3.ui.theme.LqColor
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.launch
 
 /**
  * 图集网格内容
@@ -157,6 +159,8 @@ internal fun AlbumsGridContent(
 
     // 内容层的滚动状态
     val listState = rememberLazyListState()
+    // task: gallery-scrolltop —— 顶栏回顶用（只 launch，不参与 remember 的 key）。
+    val scope = rememberCoroutineScope()
     var topBarHeight by remember { mutableStateOf(0.dp) }
     
     val density = LocalDensity.current
@@ -313,6 +317,8 @@ internal fun AlbumsGridContent(
             onSettingsClick = onSettingsClick,
             textColor = textColor,
             onTopBarHeightChange = { topBarHeight = it },
+            // task: gallery-scrolltop —— r294 口径：点顶部固定区回到最新（无可见控件、无涟漪）。
+            onScrollToTop = { scope.launch { listState.animateScrollToItem(0) } },
             modifier = Modifier.align(Alignment.TopCenter)
         )
     }
@@ -681,6 +687,8 @@ private fun GalleryTopBar(
     onSearchClick: () -> Unit,
     onSettingsClick: () -> Unit,
     textColor: Color,
+    // task: gallery-scrolltop —— 必填（无默认值），漏传调用点直接编译不过。
+    onScrollToTop: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -738,32 +746,43 @@ contentAlignment = Alignment.TopCenter
                 )
             } else {
                 // ========== 正常模式顶部栏 ==========
-                // 标题（与底部切换器的「图库」同名：一个页面只有一个名字）
-                Text(
-                    text = "图库",
-                    color = textColor,
-                    fontSize = LqFont.Display,
-                    fontWeight = FontWeight.Bold,
+                // task: gallery-scrolltop —— r294 口径：点顶部固定区回到最新（无可见控件、无涟漪）。
+                // 只包标题行这一层（选择模式不包）；按钮自身 onClick 先消费点击，互不吞噬。
+                Box(
                     modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .padding(start = PageInsets.CONTENT_HORIZONTAL)
-                        .offset(x = PageInsets.GALLERY_TITLE_OFFSET)
-                )
-                
-                // r573：按钮组抽顶层（寄存器降压）
-                GalleryTopActions(
-                    hasHiddenAlbums = hasHiddenAlbums,
-                    showHiddenAlbums = showHiddenAlbums,
-                    onToggleShowHidden = onToggleShowHidden,
-                    pendingCleanupCount = pendingCleanupCount,
-                    onCleanupSourceImages = onCleanupSourceImages,
-                    onSearchClick = onSearchClick,
-                    onSettingsClick = onSettingsClick,
-                    backdropLayer = backdropLayer,
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .padding(end = PageInsets.TOP_BAR_END_ACTION)
-                )
+                        .fillMaxWidth()
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null
+                        ) { onScrollToTop() }
+                ) {
+                    // 标题（与底部切换器的「图库」同名：一个页面只有一个名字）
+                    Text(
+                        text = "图库",
+                        color = textColor,
+                        fontSize = LqFont.Display,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .padding(start = PageInsets.CONTENT_HORIZONTAL)
+                            .offset(x = PageInsets.GALLERY_TITLE_OFFSET)
+                    )
+
+                    // r573：按钮组抽顶层（寄存器降压）
+                    GalleryTopActions(
+                        hasHiddenAlbums = hasHiddenAlbums,
+                        showHiddenAlbums = showHiddenAlbums,
+                        onToggleShowHidden = onToggleShowHidden,
+                        pendingCleanupCount = pendingCleanupCount,
+                        onCleanupSourceImages = onCleanupSourceImages,
+                        onSearchClick = onSearchClick,
+                        onSettingsClick = onSettingsClick,
+                        backdropLayer = backdropLayer,
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .padding(end = PageInsets.TOP_BAR_END_ACTION)
+                    )
+                }
             }
         }
     }

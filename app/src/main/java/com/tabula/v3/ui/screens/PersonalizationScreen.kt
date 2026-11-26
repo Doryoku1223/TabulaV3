@@ -57,10 +57,12 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tabula.v3.R
 import com.tabula.v3.data.preferences.AppPreferences
 import com.tabula.v3.data.preferences.CardStyleMode
 import com.tabula.v3.data.preferences.RecommendMode
@@ -152,7 +154,7 @@ fun PersonalizationScreen(
                     // r679（用户：「整个设置页面都排查一下」）：裸 TextButton 迁 LqButton Text 档
                     //（弱动作语义一致），引导页强调色 iOS18Blue 继续作 accent。
                     LqButton(
-                        text = "跳过",
+                        text = stringResource(R.string.personalization_skip),
                         onClick = {
                             HapticFeedback.lightTap(context)
                             saveAllSettings(preferences, topBarMode, cardStyleMode, swipeStyle,
@@ -257,7 +259,11 @@ fun PersonalizationScreen(
                 // r679（用户：「整个设置页面都排查一下」）：裸 Button（50dp 高）迁 LqButton
                 // Primary——44dp/14dp 圆角/强调色实心黑字，与全 App 主按钮一致。
                 LqButton(
-                    text = if (isLastPage) "开始使用" else "继续",
+                    text = if (isLastPage) {
+                        stringResource(R.string.personalization_start)
+                    } else {
+                        stringResource(R.string.personalization_continue)
+                    },
                     onClick = {
                         HapticFeedback.heavyTap(context)
                         if (isLastPage) {
@@ -317,7 +323,7 @@ private fun TopBarDisplayPage(
         
         // 标题
         Text(
-            text = "顶部显示方式",
+            text = stringResource(R.string.personalization_top_bar_title),
             fontSize = LqFont.Display,
             fontWeight = FontWeight.Bold,
             color = iOS18TextPrimary,
@@ -327,7 +333,7 @@ private fun TopBarDisplayPage(
         Spacer(modifier = Modifier.height(12.dp))
         
         Text(
-            text = "选择浏览照片时顶部显示的信息",
+            text = stringResource(R.string.personalization_top_bar_subtitle),
             fontSize = LqFont.Callout,
             color = iOS18TextSecondary,
             textAlign = TextAlign.Center
@@ -351,7 +357,7 @@ private fun TopBarDisplayPage(
                 preview = {
                     TopBarPreviewBox(displayText = "3/15")
                 },
-                label = "索引"
+                label = stringResource(R.string.personalization_top_bar_index)
             )
             
             // 日期模式
@@ -365,7 +371,7 @@ private fun TopBarDisplayPage(
                 preview = {
                     TopBarPreviewBox(displayText = "Jan 2026")
                 },
-                label = "日期"
+                label = stringResource(R.string.personalization_top_bar_date)
             )
         }
         
@@ -421,7 +427,7 @@ private fun CardStylePage(
         Spacer(modifier = Modifier.height(20.dp))
         
         Text(
-            text = "卡片样式",
+            text = stringResource(R.string.personalization_card_style_title),
             fontSize = LqFont.Display,
             fontWeight = FontWeight.Bold,
             color = iOS18TextPrimary,
@@ -431,7 +437,7 @@ private fun CardStylePage(
         Spacer(modifier = Modifier.height(12.dp))
         
         Text(
-            text = "选择照片卡片的显示方式",
+            text = stringResource(R.string.personalization_card_style_subtitle),
             fontSize = LqFont.Callout,
             color = iOS18TextSecondary,
             textAlign = TextAlign.Center
@@ -454,7 +460,7 @@ private fun CardStylePage(
                 preview = {
                     CardStylePreviewBox(isFixed = true)
                 },
-                label = "固定样式"
+                label = stringResource(R.string.personalization_card_style_fixed)
             )
             
             // 自适应样式
@@ -468,7 +474,7 @@ private fun CardStylePage(
                 preview = {
                     CardStylePreviewBox(isFixed = false)
                 },
-                label = "自适应"
+                label = stringResource(R.string.personalization_card_style_adaptive)
             )
         }
         
@@ -476,9 +482,9 @@ private fun CardStylePage(
         
         Text(
             text = if (selected == CardStyleMode.FIXED) 
-                "所有卡片统一 3:4 比例" 
+                stringResource(R.string.personalization_card_style_fixed_hint) 
             else 
-                "根据图片比例动态调整",
+                stringResource(R.string.personalization_card_style_adaptive_hint),
             fontSize = LqFont.Body,
             color = iOS18TextSecondary,
             textAlign = TextAlign.Center
@@ -553,7 +559,7 @@ private fun SwipeStylePage(
         Spacer(modifier = Modifier.height(20.dp))
         
         Text(
-            text = "切换样式",
+            text = stringResource(R.string.personalization_swipe_style_title),
             fontSize = LqFont.Display,
             fontWeight = FontWeight.Bold,
             color = iOS18TextPrimary,
@@ -563,7 +569,7 @@ private fun SwipeStylePage(
         Spacer(modifier = Modifier.height(12.dp))
         
         Text(
-            text = "选择左右滑动时卡片的切换方式",
+            text = stringResource(R.string.personalization_swipe_style_subtitle),
             fontSize = LqFont.Callout,
             color = iOS18TextSecondary,
             textAlign = TextAlign.Center
@@ -586,7 +592,7 @@ private fun SwipeStylePage(
                 preview = {
                     SwipeStylePreviewBox(isShuffle = true)
                 },
-                label = "流转模式"
+                label = stringResource(R.string.personalization_swipe_style_shuffle)
             )
             
             // 轻掠模式
@@ -600,7 +606,7 @@ private fun SwipeStylePage(
                 preview = {
                     SwipeStylePreviewBox(isShuffle = false)
                 },
-                label = "轻掠模式"
+                label = stringResource(R.string.personalization_swipe_style_draw)
             )
         }
         
@@ -608,9 +614,9 @@ private fun SwipeStylePage(
         
         Text(
             text = if (selected == SwipeStyle.SHUFFLE) 
-                "卡片循环切换，插入底部" 
+                stringResource(R.string.personalization_swipe_style_shuffle_hint) 
             else 
-                "右滑发牌飞出，左滑收牌飞回",
+                stringResource(R.string.personalization_swipe_style_draw_hint),
             fontSize = LqFont.Body,
             color = iOS18TextSecondary,
             textAlign = TextAlign.Center
@@ -713,7 +719,7 @@ private fun RecommendModePage(
         Spacer(modifier = Modifier.height(20.dp))
         
         Text(
-            text = "推荐模式",
+            text = stringResource(R.string.settings_row_recommend_mode),
             fontSize = LqFont.Display,
             fontWeight = FontWeight.Bold,
             color = iOS18TextPrimary,
@@ -723,7 +729,7 @@ private fun RecommendModePage(
         Spacer(modifier = Modifier.height(12.dp))
         
         Text(
-            text = "选择照片的推荐方式",
+            text = stringResource(R.string.personalization_recommend_subtitle),
             fontSize = LqFont.Callout,
             color = iOS18TextSecondary,
             textAlign = TextAlign.Center
@@ -741,8 +747,8 @@ private fun RecommendModePage(
         ) {
         iOS18OptionCard(
             icon = Icons.Outlined.Shuffle,
-            title = "随机漫步",
-            description = "真正随机抽取照片，已看过的照片短期内不会再次出现",
+            title = stringResource(R.string.personalization_recommend_random_walk),
+            description = stringResource(R.string.personalization_recommend_random_walk_desc),
             isSelected = selected == RecommendMode.RANDOM_WALK,
             onClick = {
                 HapticFeedback.lightTap(context)
@@ -754,8 +760,8 @@ private fun RecommendModePage(
         
         iOS18OptionCard(
             icon = Icons.Outlined.PhotoLibrary,
-            title = "相似推荐",
-            description = "优先推荐相似照片，帮助清理连拍和重复照片",
+            title = stringResource(R.string.personalization_recommend_similar),
+            description = stringResource(R.string.personalization_recommend_similar_desc),
             isSelected = selected == RecommendMode.SIMILAR,
             onClick = {
                 HapticFeedback.lightTap(context)
@@ -767,8 +773,8 @@ private fun RecommendModePage(
         
         iOS18OptionCard(
             icon = Icons.Outlined.Schedule,
-            title = "由新到旧",
-            description = "按照片时间从新往旧一批批过，适合定期清理新增照片",
+            title = stringResource(R.string.personalization_recommend_newest_first),
+            description = stringResource(R.string.personalization_recommend_newest_first_desc),
             isSelected = selected == RecommendMode.DATE_DESC,
             onClick = {
                 HapticFeedback.lightTap(context)
@@ -780,8 +786,8 @@ private fun RecommendModePage(
         
         iOS18OptionCard(
             icon = Icons.Outlined.History,
-            title = "由旧到新",
-            description = "按照片时间从旧往新过，先把最久没动的清完",
+            title = stringResource(R.string.personalization_recommend_oldest_first),
+            description = stringResource(R.string.personalization_recommend_oldest_first_desc),
             isSelected = selected == RecommendMode.DATE_ASC,
             onClick = {
                 HapticFeedback.lightTap(context)
@@ -793,8 +799,8 @@ private fun RecommendModePage(
         
         iOS18OptionCard(
             icon = Icons.AutoMirrored.Outlined.TrendingDown,
-            title = "由大到小",
-            description = "按文件占用从大往小过，腾空间时先处理最贵的几张",
+            title = stringResource(R.string.personalization_recommend_largest_first),
+            description = stringResource(R.string.personalization_recommend_largest_first_desc),
             isSelected = selected == RecommendMode.SIZE_DESC,
             onClick = {
                 HapticFeedback.lightTap(context)
@@ -806,8 +812,8 @@ private fun RecommendModePage(
         
         iOS18OptionCard(
             icon = Icons.AutoMirrored.Outlined.TrendingUp,
-            title = "由小到大",
-            description = "按文件占用从小到大过，先把零碎的清完",
+            title = stringResource(R.string.personalization_recommend_smallest_first),
+            description = stringResource(R.string.personalization_recommend_smallest_first_desc),
             isSelected = selected == RecommendMode.SIZE_ASC,
             onClick = {
                 HapticFeedback.lightTap(context)
@@ -906,7 +912,7 @@ private fun BadgesAndQuickActionPage(
         Spacer(modifier = Modifier.height(20.dp))
         
         Text(
-            text = "标识与快捷操作",
+            text = stringResource(R.string.personalization_badges_title),
             fontSize = LqFont.Display,
             fontWeight = FontWeight.Bold,
             color = iOS18TextPrimary,
@@ -916,7 +922,7 @@ private fun BadgesAndQuickActionPage(
         Spacer(modifier = Modifier.height(12.dp))
         
         Text(
-            text = "自定义显示偏好",
+            text = stringResource(R.string.personalization_badges_subtitle),
             fontSize = LqFont.Callout,
             color = iOS18TextSecondary,
             textAlign = TextAlign.Center
@@ -932,8 +938,8 @@ private fun BadgesAndQuickActionPage(
                 .background(iOS18SheetBackground)
         ) {
             iOS18ToggleItem(
-                title = "显示 HDR 标识",
-                description = "在 HDR 照片上显示标识",
+                title = stringResource(R.string.personalization_badges_hdr),
+                description = stringResource(R.string.personalization_badges_hdr_desc),
                 checked = showHdrBadges,
                 onCheckedChange = {
                     HapticFeedback.lightTap(context)
@@ -944,8 +950,8 @@ private fun BadgesAndQuickActionPage(
             iOS18Divider()
             
             iOS18ToggleItem(
-                title = "显示 Live 照片",
-                description = "在 Live 照片上显示标识",
+                title = stringResource(R.string.personalization_badges_live),
+                description = stringResource(R.string.personalization_badges_live_desc),
                 checked = showMotionBadges,
                 onCheckedChange = {
                     HapticFeedback.lightTap(context)
@@ -956,8 +962,8 @@ private fun BadgesAndQuickActionPage(
             iOS18Divider()
             
             iOS18ToggleItem(
-                title = "快捷操作按钮",
-                description = "显示悬浮按钮，点击快速切换照片",
+                title = stringResource(R.string.settings_row_quick_action),
+                description = stringResource(R.string.personalization_quick_action_desc),
                 checked = quickActionEnabled,
                 onCheckedChange = {
                     HapticFeedback.lightTap(context)

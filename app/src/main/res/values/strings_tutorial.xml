@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 使用教程页（TutorialScreen）文案 -->
+<resources>
+    <!-- 页面框架 -->
+    <string name="tutorial_title">使用教程</string>
+    <string name="tutorial_cta_start">开始使用</string>
+    <string name="tutorial_cta_next">下一步</string>
+
+    <!-- 手势操作 -->
+    <string name="tutorial_gesture_title">手势操作</string>
+    <string name="tutorial_gesture_subtitle">掌握这些手势，快速整理照片</string>
+    <string name="tutorial_gesture_up_title">上滑标记</string>
+    <string name="tutorial_gesture_up_desc">将照片移入回收站，可随时恢复或永久删除</string>
+    <string name="tutorial_gesture_down_title">下滑整理</string>
+    <string name="tutorial_gesture_down_desc">将照片快速归类到指定图集</string>
+    <string name="tutorial_gesture_left_title">左滑下一张</string>
+    <string name="tutorial_gesture_left_desc">切换到下一张照片继续浏览</string>
+    <string name="tutorial_gesture_right_title">右滑上一张</string>
+    <string name="tutorial_gesture_right_desc">返回查看上一张照片</string>
+    <string name="tutorial_swipe_pages_hint">左右滑动切换页面</string>
+
+    <!-- 手势动画示意图上的短标签 -->
+    <string name="tutorial_indicator_mark">标记</string>
+    <string name="tutorial_indicator_sort">整理</string>
+    <string name="tutorial_indicator_next">下一张</string>
+    <string name="tutorial_indicator_prev">上一张</string>
+
+    <!-- 图集管理 -->
+    <string name="tutorial_album_title">图集管理</string>
+    <string name="tutorial_album_subtitle">轻松创建和管理你的照片图集</string>
+    <string name="tutorial_album_down_title">下滑归类</string>
+    <string name="tutorial_album_down_desc">在主界面下滑照片，选择目标图集即可快速归类</string>
+    <string name="tutorial_album_create_title">创建图集</string>
+    <string name="tutorial_album_create_desc">下滑归类时选择「新建图集」可创建新图集</string>
+    <string name="tutorial_album_edit_title">编辑图集</string>
+    <string name="tutorial_album_edit_desc">长按图集可以编辑名称或删除</string>
+    <string name="tutorial_album_view_title">切换视图</string>
+    <string name="tutorial_album_view_desc">点击右上角可在卡片模式和图集模式之间切换</string>
+
+    <!-- 图集网格示意图上的图集名 -->
+    <string name="tutorial_album_name_featured">精选</string>
+    <string name="tutorial_album_name_travel">旅行</string>
+    <string name="tutorial_album_name_party">聚会</string>
+    <string name="tutorial_album_name_favorites">收藏</string>
+
+    <!-- 回收站 -->
+    <string name="tutorial_recycle_title">回收站</string>
+    <string name="tutorial_recycle_subtitle">上滑标记的照片会暂存在这里</string>
+    <string name="tutorial_recycle_enter_title">进入回收站</string>
+    <string name="tutorial_recycle_enter_desc">点击左上角的回收站图标进入</string>
+    <string name="tutorial_recycle_restore_title">恢复照片</string>
+    <string name="tutorial_recycle_restore_desc">点击照片后选择「恢复」，照片会回到原来的位置</string>
+    <string name="tutorial_recycle_delete_title">永久删除</string>
+    <string name="tutorial_recycle_delete_desc">选择「永久删除」后，照片将无法恢复</string>
+    <string name="tutorial_recycle_demo_hint">上滑照片进入回收站</string>
+
+    <!-- 个性化设置 -->
+    <string name="tutorial_settings_title">个性化设置</string>
+    <string name="tutorial_settings_subtitle">打造属于你的 Tabula</string>
+    <string name="tutorial_settings_enter_title">进入设置</string>
+    <string name="tutorial_settings_enter_desc">点击右上角的设置图标进入设置页面</string>
+    <string name="tutorial_settings_display_title">显示设置</string>
+    <string name="tutorial_settings_display_desc">调整卡片样式、标签布局等显示偏好</string>
+    <string name="tutorial_settings_recommend_title">推荐模式</string>
+    <string name="tutorial_settings_recommend_desc">切换随机漫步或相似推荐算法</string>
+    <string name="tutorial_settings_haptic_title">振动与声音</string>
+    <string name="tutorial_settings_haptic_desc">调整触感反馈和声音效果</string>
+
+    <!-- 设置页示意图里的开关项 -->
+    <string name="tutorial_settings_demo_haptic">触感反馈</string>
+    <string name="tutorial_settings_demo_live_sound">动态照片声音</string>
+    <string name="tutorial_settings_demo_hdr">HDR 标识</string>
+</resources>

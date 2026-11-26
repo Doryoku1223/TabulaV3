@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- English strings for the personalization flow (PersonalizationScreen). -->
+<resources>
+    <!-- Flow chrome: skip / continue / finish -->
+    <string name="personalization_skip">Skip</string>
+    <string name="personalization_continue">Continue</string>
+    <string name="personalization_start">Get Started</string>
+
+    <!-- Page 1: top bar display -->
+    <string name="personalization_top_bar_title">Top Bar Display</string>
+    <string name="personalization_top_bar_subtitle">Choose what shows at the top while you browse photos</string>
+    <string name="personalization_top_bar_index">Index</string>
+    <string name="personalization_top_bar_date">Date</string>
+
+    <!-- Page 2: card style -->
+    <string name="personalization_card_style_title">Card Style</string>
+    <string name="personalization_card_style_subtitle">Choose how photo cards are displayed</string>
+    <string name="personalization_card_style_fixed">Fixed</string>
+    <string name="personalization_card_style_adaptive">Adaptive</string>
+    <string name="personalization_card_style_fixed_hint">All cards use the same 3:4 ratio</string>
+    <string name="personalization_card_style_adaptive_hint">Adapts to the aspect ratio of each photo</string>
+
+    <!-- Page 3: swipe style -->
+    <string name="personalization_swipe_style_title">Swipe Style</string>
+    <string name="personalization_swipe_style_subtitle">Choose how cards change when you swipe left or right</string>
+    <string name="personalization_swipe_style_shuffle">Cycle</string>
+    <string name="personalization_swipe_style_draw">Deal</string>
+    <string name="personalization_swipe_style_shuffle_hint">Cards cycle around and drop back in at the bottom</string>
+    <string name="personalization_swipe_style_draw_hint">Swipe right to deal a card away, swipe left to pull it back</string>
+
+    <!-- Page 4: recommendation mode (title reuses settings_row_recommend_mode) -->
+    <string name="personalization_recommend_subtitle">Choose how photos are recommended</string>
+    <string name="personalization_recommend_random_walk">Random Walk</string>
+    <string name="personalization_recommend_random_walk_desc">Truly random picks; photos you have already seen will not come back soon</string>
+    <string name="personalization_recommend_similar">Similar</string>
+    <string name="personalization_recommend_similar_desc">Prioritizes similar photos to help clear bursts and duplicates</string>
+    <string name="personalization_recommend_newest_first">Newest First</string>
+    <string name="personalization_recommend_newest_first_desc">Goes through photos newest to oldest in batches, good for regular cleanups</string>
+    <string name="personalization_recommend_oldest_first">Oldest First</string>
+    <string name="personalization_recommend_oldest_first_desc">Goes through photos oldest to newest, clearing the ones untouched the longest</string>
+    <string name="personalization_recommend_largest_first">Largest First</string>
+    <string name="personalization_recommend_largest_first_desc">Goes from largest files down, so the heaviest go first when freeing space</string>
+    <string name="personalization_recommend_smallest_first">Smallest First</string>
+    <string name="personalization_recommend_smallest_first_desc">Goes from smallest files up, clearing the small ones first</string>
+
+    <!-- Page 5: badges and quick action (toggle title reuses settings_row_quick_action) -->
+    <string name="personalization_badges_title">Badges &amp; Quick Actions</string>
+    <string name="personalization_badges_subtitle">Customize what you see</string>
+    <string name="personalization_badges_hdr">Show HDR Badge</string>
+    <string name="personalization_badges_hdr_desc">Show a badge on HDR photos</string>
+    <string name="personalization_badges_live">Show Live Photos</string>
+    <string name="personalization_badges_live_desc">Show a badge on Live Photos</string>
+    <string name="personalization_quick_action_desc">Show a floating button to switch photos quickly</string>
+</resources>

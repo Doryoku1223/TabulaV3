@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 个性化设置流程（PersonalizationScreen）文案 -->
+<resources>
+    <!-- 流程外壳：跳过 / 继续 / 完成 -->
+    <string name="personalization_skip">跳过</string>
+    <string name="personalization_continue">继续</string>
+    <string name="personalization_start">开始使用</string>
+
+    <!-- 第1页：顶部显示方式 -->
+    <string name="personalization_top_bar_title">顶部显示方式</string>
+    <string name="personalization_top_bar_subtitle">选择浏览照片时顶部显示的信息</string>
+    <string name="personalization_top_bar_index">索引</string>
+    <string name="personalization_top_bar_date">日期</string>
+
+    <!-- 第2页：卡片样式 -->
+    <string name="personalization_card_style_title">卡片样式</string>
+    <string name="personalization_card_style_subtitle">选择照片卡片的显示方式</string>
+    <string name="personalization_card_style_fixed">固定样式</string>
+    <string name="personalization_card_style_adaptive">自适应</string>
+    <string name="personalization_card_style_fixed_hint">所有卡片统一 3:4 比例</string>
+    <string name="personalization_card_style_adaptive_hint">根据图片比例动态调整</string>
+
+    <!-- 第3页：切换样式 -->
+    <string name="personalization_swipe_style_title">切换样式</string>
+    <string name="personalization_swipe_style_subtitle">选择左右滑动时卡片的切换方式</string>
+    <string name="personalization_swipe_style_shuffle">流转模式</string>
+    <string name="personalization_swipe_style_draw">轻掠模式</string>
+    <string name="personalization_swipe_style_shuffle_hint">卡片循环切换，插入底部</string>
+    <string name="personalization_swipe_style_draw_hint">右滑发牌飞出，左滑收牌飞回</string>
+
+    <!-- 第4页：推荐模式（标题复用 settings_row_recommend_mode） -->
+    <string name="personalization_recommend_subtitle">选择照片的推荐方式</string>
+    <string name="personalization_recommend_random_walk">随机漫步</string>
+    <string name="personalization_recommend_random_walk_desc">真正随机抽取照片，已看过的照片短期内不会再次出现</string>
+    <string name="personalization_recommend_similar">相似推荐</string>
+    <string name="personalization_recommend_similar_desc">优先推荐相似照片，帮助清理连拍和重复照片</string>
+    <string name="personalization_recommend_newest_first">由新到旧</string>
+    <string name="personalization_recommend_newest_first_desc">按照片时间从新到旧一批批过，适合定期清理新增照片</string>
+    <string name="personalization_recommend_oldest_first">由旧到新</string>
+    <string name="personalization_recommend_oldest_first_desc">按照片时间从旧往新过，先把最久没动的清完</string>
+    <string name="personalization_recommend_largest_first">由大到小</string>
+    <string name="personalization_recommend_largest_first_desc">按文件占用从大往小过，腾空间时先处理最贵的几张</string>
+    <string name="personalization_recommend_smallest_first">由小到大</string>
+    <string name="personalization_recommend_smallest_first_desc">按文件占用从小到大过，先把零碎的清完</string>
+
+    <!-- 第5页：标识与快捷操作（快捷操作按钮标题复用 settings_row_quick_action） -->
+    <string name="personalization_badges_title">标识与快捷操作</string>
+    <string name="personalization_badges_subtitle">自定义显示偏好</string>
+    <string name="personalization_badges_hdr">显示 HDR 标识</string>
+    <string name="personalization_badges_hdr_desc">在 HDR 照片上显示标识</string>
+    <string name="personalization_badges_live">显示 Live 照片</string>
+    <string name="personalization_badges_live_desc">在 Live 照片上显示标识</string>
+    <string name="personalization_quick_action_desc">显示悬浮按钮，点击快速切换照片</string>
+</resources>
