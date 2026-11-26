@@ -104,8 +104,10 @@ fun ModeToggle(
     
     val textColor = LqColor.primaryText(isDarkTheme)
     // r640（用户报障⑩同族）：浅色玻璃下未选中项原用 Gray（两主题同值）——白 0.72 玻璃底上
-    // 对比度不足。浅色改 iOS secondary 灰（更深一档），深色保持 Gray（暗底上已可辨）。
-    val unselectedTextColor = if (isDarkTheme) Color.Gray else Color(0xFF6C6C70)
+    // 对比度不足。浅色改 iOS secondary 灰（更深一档）。
+    // r887：深色也从 Gray(#808080) 改成 72% 白 —— 真机上 Gray 压在深灰玻璃上偏暗，
+    // 与选中项的白差得不够明显；iOS 深色模式的未选中项本来就是白的不同透明度。
+    val unselectedTextColor = if (isDarkTheme) Color.White.copy(alpha = 0.72f) else Color(0xFF6C6C70)
 
     // r881：浅色磨砂底 0.67 → 0.40 后，可读性由文字自身的极性阴影接手
     //（深色字配白晕）。深色主题同样给白字配黑晕，两侧对称。
