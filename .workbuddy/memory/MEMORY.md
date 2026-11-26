@@ -26,7 +26,14 @@
 - 模拟器 NAS 真数据：`python tools/lq_mock_align.py prepare` → `node tools/mock-nas/disk_server.mjs .lq-mock-nas 8645`（lqtest/lqtest，`http://10.0.2.2:8645`）。
 - detekt：无 modifier 的 @Composable 要 `@Suppress("ModifierMissing","ComposeModifierMissing")`；多顶层声明时文件名须与其中之一同名；`mutableStateOf(0)` 会被 `MutableStateAutoboxing` 拦 ⇒ 用 `mutableIntStateOf`。
 - 回执胶囊 3 秒（r781 起撤销窗口 6s），测「点撤销」写同一条命令。常驻工具：`tools/lq_probe.py`/`lq_env.py`/`lq_ship.py`/`lq_u2.py`/`gate.sh`。
-- 备用机锁屏有凭据（r796/r798/r799/r800 四次）⇒ `wm dismiss-keyguard` 无效、`locksettings set-disabled` 需口令、锁屏上没有 PIN 键盘。**判据**=`dumpsys trust` 的 `deviceLocked=1` + `window policy` 的 `secure=true`，再看 `mAwake`。**`screencap` 0 字节不是证据**（熄屏也是 0；直写常得全黑图）。判「设备不可用」转代码/文档，别反复重试。
+- **设备验证默认用备机（Galaxy S10e / `SM_G970U` / `beyond0q`，无线调试），锁屏 PIN `1234`**（用户 2026-11-26 提供）：
+  `input keyevent 224` → 上滑 → `input text 1234` → `input keyevent 66`；判据 `dumpsys trust` 的 `deviceLocked=0`。
+  ⚠️ **adb server 会在两条命令之间被回收**，无线连接跟着断 ⇒ 每条命令自包含：
+  `adb start-server; adb connect <ip:port>; adb -s <ip:port> …`；IP/端口会变，用 `adb mdns services` 现取（认 `R58M21V1JTB`）。
+  备机密度覆盖 **540**（物理 480）= 320dp，**测完保持 540，别 `wm density reset`**。
+  **`screencap` 0 字节不是证据**（熄屏也是 0；直写常得全黑图）。
+- **模拟器 `emulator-5554` 的 AVD 叫 `tdashcam_phone`，归另一个项目用**（前台会被 `com.tdashcam.studio` 抢走、adb 反复 offline）
+  ⇒ 不要抢屏、不要重开、更别当成两清 App 的 bug；确认没人用才碰。
 - 主手机只做**只读/安装**。在线但前台是别的 App（可能人在用）⇒ 别抢屏；`lq_u2.py peek` 在 App 未运行时无数据，受控采样必须切前台。
 
 ## 响应式（r783–r800）

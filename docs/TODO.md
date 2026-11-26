@@ -50,8 +50,10 @@ i18n 基线 **130 文件 / 1809 处**；tests **1571 / 0 / 8**；dex 19 个最�
 现有 `StatisticsScreen` → `StorageOpportunityCard` → `OpportunityRowsContent` **整链显式透传、三层都不给默认值**
 （漏传编译不过）；`MainActivity` 实参 `remember(mediaForAlbums) { topLargeFiles(mediaForAlbums).sumOf { it.size } }`
 与大文件页同口径，`onOpenTopLargeFiles = { currentScreen = AppScreen.TOP_LARGE_FILES }` 补上了全仓**第一个**导航调用点。
-**验到哪步**：门禁全绿 + 模拟器装包成功（705）；**设备目视未验** —— 模拟器被另一项目（AVD `tdashcam_phone`）占用、
-adb 反复掉线。**下一轮第一件事**：装 705 进「设置 → 统计」，确认「最大 20 张照片 · 合计 X」出现、点「查看」能进大文件页。
+**验到哪步（2026-11-26 23:20 备机 Galaxy S10e 实测，已闭环）**：装 705 → 牌堆页右上「设置」→「数据与存储 › 综合统计」→「立即扫描」（图片 19.49 MB）
+→ 下滚，**「最大 20 张照片 / 合计 19.49 MB · 看看最占地方的是哪些 / 查看」这一行正常出现**；
+点「查看」**成功进入「最大 20 张照片」页**（照片/视频两个页签，按大小降序：6.27 MB / 3.64 MB / 2.46 MB…）。
+⇒ 行渲染与导航两个环节都通了。**未验**：`topLargeFilesBytes == 0`（空图库）时统计页是否真的与改动前逐像素一致。
 
 ### ⬜ P1-2 「稍后处理」的 snooze 只存内存，重启又弹
 r883 修的是"同一次进程内不再弹"，`MainActivity.kt:769` 用的是 `remember { mutableStateOf(emptySet<Uri>()) }`
