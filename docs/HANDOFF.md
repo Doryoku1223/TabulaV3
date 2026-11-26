@@ -7,13 +7,21 @@
 
 ### 0. 一句话现状
 
-- **HEAD**（r824，本轮 commit 见 `git log -1`），版本 **647 / 0.61.59-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
-- **出货包** = `两清-r824-删两个零引用死件-0.61.59.apk`（126,846,710 B / md5 `01a9350093f8c1cfe132ed451f732d8b`）；dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=204`。
-- **GATE** = `testDebugUnitTest` **1486 通过 / 0 失败 / 8 skipped** + detekt 0 + lint **0 Error（25W，filtered by baseline 360）**。
-- ⚠️ 根目录历史 APK 都是出货留档（`.gitignore`），**只发 647**。627 作废；v609/v610 亦作废。
-- ⚠️ **r796 起备用机会锁屏且有锁屏凭据**（`wm dismiss-keyguard` 无效、`locksettings set-disabled` 要口令）⇒ 真机目视随时可能整轮不可用。r796 的目视是用**模拟器** 720dp 补的，见 §0.60；**r798 已第二次锁机**，判据修正见 §0.62（`screencap` 0 字节不是锁屏的充分证据，要看 `mDreamingLockscreen` + `deviceLocked`）。
-- ⚠️ **v609 / v610 两个包作废**（v609 里牌堆卡片限宽的 modifier 顺序写反、等于没生效；v610 只差缓存熔断那一修）。
-- **用户报障状态**：①②③④ 从 r773/r774 起一直**未真机确认**；r776 重做 ③④ 根因 + ⑦联动对账；r777 还 dex 债；r778 三条新报障（删底部清理行/图标归一、再来一组空回调+全局兜底、联动改磁盘重扫）；**r779 按用户新实测定性了联动的真病根（数据层最终对、缺的是「立即」），改成单文件 Depth:0 当场合并** —— 见 §0.49。（这批是老账，当前版本 647。）
+- **HEAD**（r865，以 `git log -1` 为准），版本 **680 / 0.61.92-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **出货包** = `两清-r865-设置页三个底栏拆出-0.61.92.apk`（133,695,692 B / md5 `eb110e98f5a889dced52d3d1a9ad73d9`）；
+  dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=202`（余量 53，**不急**）。**只发 680**，更早全部作废。
+- **GATE** = `testDebugUnitTest` **1526 通过 / 0 失败 / 8 skipped**（⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量）
+  + detekt 0 + lint **0 Error**。
+- **P1-02 大文件拆分已基本完成**：`SettingsScreen.kt` 3427 → **554**（六组行构造 → `SettingsRowEnv.kt`，
+  三个选项底栏 → `ThemeModeSheet.kt`）；`CardStack.kt` 3560 → **1710**（`DeckCardView.kt` / `DrawModeParams.kt` 已分出）。
+  剩 `SwipeableCardStackContent` 一块（约 1430 行）—— **必须真机滑一轮验手感（甩卡/回弹/下滑归类/上滑删除），不要盲切**。
+- **未验清单（当未完成看）**：① P0-03 NAS 牌堆横版比例（要真实 NAS 会话，用户在场）；
+  ② r860 的回收站行 / 隔离提示条省略号（320dp 宫格里看不到文件名，只有源码护栏）；
+  ③ `SwipeableCardStackContent` 拆分后的手感；④ P1-04 相似照片算法（高风险，需样本集与准确率指标）。
+- ⚠️ **备用机会锁屏且有锁屏凭据**（`wm dismiss-keyguard` 无效、`locksettings set-disabled` 要口令）⇒ 真机目视随时可能整轮不可用。
+  判据：`dumpsys trust` 的 `deviceLocked` + `dumpsys window` 的 `mDreamingLockscreen`；**`screencap` 0 字节不是充分证据**（熄屏也是 0）。
+- ⚠️ 下面 **§1–§3 是 r765 时代的历史快照**（那 5 点验单、r765 改动表），绝大多数已销账。**不要当现状读**；
+  现状只看本节 + `docs/AUDIT-2026-11-25.md` 的 §3.5 队列。
 
 ### 1. 接手第一件事：请用户装 601，回归这些点
 
