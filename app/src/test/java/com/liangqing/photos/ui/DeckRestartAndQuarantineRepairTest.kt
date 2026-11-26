@@ -34,6 +34,13 @@ class DeckRestartAndQuarantineRepairTest {
         return f.readText()
     }
 
+    /** 资源目录（`src/main/res`）下的文件：与 [sourceRoot] 同源定位（java 目录的兄弟目录）。 */
+    private fun resource(path: String): String {
+        val f = File(sourceRoot().parentFile, "res/$path")
+        assertTrue("找不到资源文件 $path", f.isFile)
+        return f.readText()
+    }
+
     @Test
     fun `nas deck restart batch is actually wired`() {
         val deck = source("com/tabula/v3/ui/screens/DeckScreen.kt")
@@ -76,7 +83,18 @@ class DeckRestartAndQuarantineRepairTest {
         val grid = source("com/tabula/v3/ui/screens/DeckGalleryGrid.kt")
         val block = grid.substringAfter("// 清理原图按钮（有待清理的原图时显示）")
             .substringBefore("// r555")
-        assertTrue("清理原图按钮要在图库顶栏", block.contains("contentDescription = \"清理原图\""))
+        // task: i18n-deck-gallery —— 文案已迁进资源池，锚点从 Kotlin 字面量下沉到
+        // 资源键 + values/strings_deck_gallery.xml 的**值**：语义不变，仍是
+        // "这枚按钮的无障碍说明还是「清理原图」"。
+        assertTrue(
+            "清理原图按钮要在图库顶栏且走资源键",
+            block.contains("contentDescription = stringResource(R.string.deck_gallery_action_cleanup_source_images)")
+        )
+        assertTrue(
+            "资源值仍须是「清理原图」",
+            resource("values/strings_deck_gallery.xml")
+                .contains("name=\"deck_gallery_action_cleanup_source_images\">清理原图<")
+        )
         assertTrue("底色要走主题 token", block.contains("backgroundColor = buttonBgColor"))
         assertTrue("图标色要走主题 token", block.contains("iconColor = buttonIconColor"))
         assertFalse(

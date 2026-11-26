@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Gallery category albums view (CategorizedAlbumsView) -->
+<resources>
+    <!-- On-this-day banner -->
+    <string name="albums_view_memories_title">On This Day</string>
+    <string name="albums_view_memories_subtitle">%1$d photos taken on this day in past years</string>
+
+    <!-- Section headers -->
+    <string name="albums_view_app_section_title">App Albums</string>
+    <string name="albums_view_section_count">%1$d albums</string>
+    <string name="albums_view_phone_section_subtitle">%1$d albums</string>
+    <string name="albums_view_system_section_title">System Albums</string>
+    <string name="albums_view_nas_section_title">NAS Lists</string>
+    <string name="albums_view_nas_scan_pending">Not scanned yet</string>
+    <string name="albums_view_nas_refresh">Refresh NAS lists</string>
+
+    <!-- Empty states -->
+    <string name="albums_view_empty_albums">No albums yet\nTap the “+” button above to create your first album</string>
+    <string name="albums_view_empty_system_albums">No system albums</string>
+
+    <!-- Counts -->
+    <string name="albums_view_photo_count">%1$d photos</string>
+    <string name="albums_view_nas_row_count">%1$d items</string>
+    <string name="albums_view_nas_row_count_tripped">%1$d items · circuit-broken</string>
+    <string name="albums_view_nas_row_count_aligning">%1$d items · aligning</string>
+
+    <!-- New album / other albums -->
+    <string name="albums_view_create_album">New Album</string>
+    <string name="albums_view_other_albums_title">Other Albums</string>
+    <string name="albums_view_other_albums_subtitle">%1$d albums · %2$d photos</string>
+
+    <!-- Accessibility descriptions -->
+    <string name="albums_view_selected">Selected</string>
+</resources>

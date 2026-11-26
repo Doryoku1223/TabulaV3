@@ -72,6 +72,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -301,13 +302,13 @@ fun CategorizedAlbumsView(
                     )
                     Column(Modifier.weight(1f)) {
                         Text(
-                            text = "去年的今天",
+                            text = stringResource(R.string.albums_view_memories_title),
                             color = textColor,
                             fontSize = LqFont.Callout,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
-                            text = "这个日子在过往年份拍下的 $memoriesCount 张照片",
+                            text = stringResource(R.string.albums_view_memories_subtitle, memoriesCount),
                             color = secondaryTextColor,
                             fontSize = LqFont.Caption
                         )
@@ -337,8 +338,8 @@ fun CategorizedAlbumsView(
             if (!hideHeaders) {
                 item {
                     SectionHeader(
-                        title = "App 图集",
-                        subtitle = "${appAlbums.size} 个",
+                        title = stringResource(R.string.albums_view_app_section_title),
+                        subtitle = stringResource(R.string.albums_view_section_count, appAlbums.size),
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor
                     )
@@ -348,7 +349,7 @@ fun CategorizedAlbumsView(
                 item(key = "phone_section_header") {
                     SectionHeader(
                         title = phoneSectionTitle,
-                        subtitle = "${appAlbums.size} 个图集",
+                        subtitle = stringResource(R.string.albums_view_phone_section_subtitle, appAlbums.size),
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor
                     )
@@ -378,7 +379,7 @@ fun CategorizedAlbumsView(
                         }
                     } else {
                         EmptyAlbumHint(
-                            text = "还没有创建图集\n点击上方“+”按钮创建第一个图集吧",
+                            text = stringResource(R.string.albums_view_empty_albums),
                             textColor = secondaryTextColor
                         )
                     }
@@ -533,14 +534,14 @@ fun CategorizedAlbumsView(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "NAS 清单",
+                        text = stringResource(R.string.albums_view_nas_section_title),
                         color = textColor,
                         fontSize = LqFont.Title,
                         fontWeight = FontWeight.Bold
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = nasSyncNote ?: "尚未扫描",
+                            text = nasSyncNote ?: stringResource(R.string.albums_view_nas_scan_pending),
                             color = secondaryTextColor,
                             fontSize = LqFont.Body
                         )
@@ -553,7 +554,7 @@ fun CategorizedAlbumsView(
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Refresh,
-                                    contentDescription = "刷新 NAS 清单",
+                                    contentDescription = stringResource(R.string.albums_view_nas_refresh),
                                     tint = secondaryTextColor,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -615,8 +616,8 @@ fun CategorizedAlbumsView(
         if (systemBuckets != null) {
             item {
                 SectionHeader(
-                    title = "系统相册",
-                    subtitle = "${systemBuckets.size} 个",
+                    title = stringResource(R.string.albums_view_system_section_title),
+                    subtitle = stringResource(R.string.albums_view_section_count, systemBuckets.size),
                     textColor = textColor,
                     secondaryTextColor = secondaryTextColor
                 )
@@ -625,7 +626,7 @@ fun CategorizedAlbumsView(
             if (systemBuckets.isEmpty()) {
                 item {
                     EmptyAlbumHint(
-                        text = "暂无系统相册",
+                        text = stringResource(R.string.albums_view_empty_system_albums),
                         textColor = secondaryTextColor
                     )
                 }
@@ -737,7 +738,7 @@ internal fun SelectionIndicator(
         if (isSelected) {
             Icon(
                 imageVector = Icons.Rounded.CheckCircle,
-                contentDescription = "已选中",
+                contentDescription = stringResource(R.string.albums_view_selected),
                 tint = Color.White,
                 modifier = Modifier.size(18.dp)
             )
@@ -882,7 +883,7 @@ internal fun AppAlbumCard(
 
         // 数量
         Text(
-            text = "${album.imageCount} 张",
+            text = stringResource(R.string.albums_view_photo_count, album.imageCount),
             color = secondaryTextColor,
             fontSize = LqFont.Caption
         )
@@ -1030,7 +1031,7 @@ private fun AppAlbumGridCard(
 
         // 数量
         Text(
-            text = "${album.imageCount} 张",
+            text = stringResource(R.string.albums_view_photo_count, album.imageCount),
             color = secondaryTextColor,
             fontSize = LqFont.Caption
         )
@@ -1131,9 +1132,9 @@ internal fun NasGalleryTile(
         )
         Text(
             text = when {
-                !row.actionable -> "${row.count} 项 · 已熔断"
-                row.fromCache -> "${row.count} 项 · 对齐中"
-                else -> "${row.count} 项"
+                !row.actionable -> stringResource(R.string.albums_view_nas_row_count_tripped, row.count)
+                row.fromCache -> stringResource(R.string.albums_view_nas_row_count_aligning, row.count)
+                else -> stringResource(R.string.albums_view_nas_row_count, row.count)
             },
             color = secondaryTextColor,
             fontSize = LqFont.Caption,
@@ -1304,7 +1305,7 @@ internal fun SystemBucketRow(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = "${bucket.imageCount} 张",
+                text = stringResource(R.string.albums_view_photo_count, bucket.imageCount),
                 color = secondaryTextColor,
                 fontSize = LqFont.Caption
             )
@@ -1372,7 +1373,7 @@ private fun CreateAlbumCard(
 
         // 标题
         Text(
-            text = "新建图集",
+            text = stringResource(R.string.albums_view_create_album),
             color = textColor,
             fontSize = LqFont.Body,
             fontWeight = FontWeight.Medium,
@@ -1433,7 +1434,7 @@ internal fun CreateAlbumCardHorizontal(
 
         // 标题
         Text(
-            text = "新建图集",
+            text = stringResource(R.string.albums_view_create_album),
             color = textColor,
             fontSize = LqFont.Body,
             fontWeight = FontWeight.Medium,
@@ -1525,13 +1526,17 @@ internal fun OtherAlbumsCard(
 
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "其他相册",
+                text = stringResource(R.string.albums_view_other_albums_title),
                 color = textColor,
                 fontSize = LqFont.Body,
                 fontWeight = FontWeight.Medium
             )
             Text(
-                text = "${count} 个相册 · ${totalImages} 张照片",
+                text = stringResource(
+                    R.string.albums_view_other_albums_subtitle,
+                    count,
+                    totalImages
+                ),
                 color = secondaryTextColor,
                 fontSize = LqFont.Caption
             )

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Month Tab three-level drilldown picker (MonthDrilldownPicker) -->
+<resources>
+    <!-- Year layer: year row (count / size · videos) -->
+    <string name="month_picker_count">%1$d photos</string>
+    <string name="month_picker_year_note">About %1$s · %2$d videos</string>
+    <string name="month_picker_year_note_empty">0 videos</string>
+
+    <!-- Month layer: 4x3 cover grid -->
+    <string name="month_picker_month_label">Month %1$d</string>
+    <string name="month_picker_month_note">%1$d photos · about %2$s\n%3$d videos</string>
+
+    <!-- Day layer: heatmap calendar (single-letter weekday labels, 7 equal columns) -->
+    <string name="month_picker_dow_0">S</string>
+    <string name="month_picker_dow_1">M</string>
+    <string name="month_picker_dow_2">T</string>
+    <string name="month_picker_dow_3">W</string>
+    <string name="month_picker_dow_4">T</string>
+    <string name="month_picker_dow_5">F</string>
+    <string name="month_picker_dow_6">S</string>
+    <string name="month_picker_day_count">%1$d</string>
+    <string name="month_picker_day_hint">Tap a day to select or deselect · Long-press and drag to select a range (replaces the selected days of that month)</string>
+</resources>

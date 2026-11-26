@@ -10,8 +10,8 @@
 > **多任务并行时先看 `docs/DISPATCH-2026-11-26.md`**：那里面有每条的「文件白名单 + 冲突矩阵」
 > （例：大文件页接线与 snooze 落盘都改 `MainActivity.kt`，必须串行；`TopBar.kt` 归无障碍那条独占）。
 
-**当前基线**：`git log -1` 为准；最近一次出货 **710 / 0.62.22**（r894）。
-i18n 基线 **120 文件 / 1116 处**；tests **1578 / 0 / 8**；dex 19 个最高 **207**。
+**当前基线**：`git log -1` 为准；最近一次出货 **711 / 0.62.23**（r895）。
+i18n 基线 **116 文件 / 1027 处**；tests **1578 / 0 / 8**；dex 19 个最高 **207**。
 release 变体 **已能构建 + 已真机冒烟 8 条**（r893 备机全通，**出货口径仍是 debug**，换口径待拍板）。
 
 ---
@@ -119,6 +119,13 @@ NAS 独有（28497 项，缩略图正常加载）／搜索（占位符 + 「已�
 网络会话、DB 写入、UI 状态全在一起，改错一处就是"整块功能不响应"。
 
 ### 🟡 P1-8 i18n 剩余（B3/B4）
+**r895 一波四路并行，四页归零**，全仓 **1116 → 1027 处 / 120 → 116 文件**：
+- `AlbumTagManagementScreen` **29 → 0**（`strings_tag_mgmt.xml` 28 键）
+- `DeckGalleryGrid` **21 → 0**（`strings_deck_gallery.xml` 20 键；两处「取消」共键）
+- `MonthDrilldownPicker` **17 → 0**（`strings_month_picker.xml` 14 键；星期标签拆 7 个独立键，**不用 string-array** —— 数组在 `I18nResourceParityTest` 里只比名字不比内容，等于放弃护栏）
+- `CategorizedAlbumsView` **22 → 0**（`strings_albums_view.xml` 19 键）
+**r895 新增一条「迁移必带」的验证口径**：Robolectric 测试的 `@Config` 不带 locale ⇒ 默认 **en**，资源一迁，原来靠中文字面量锚定节点的测试就会「找不到节点」（本轮 `GalleryGridUnifiedTest` 的 `NAS 清单` 就是这样红的）。改法**不是**把断言改回字面量，而是 `ApplicationProvider.getApplicationContext().getString(R.string.x)` 取当前 locale 的值当锚点 —— 判据（几何对齐）不变、与语言解耦。
+
 **r894 一波五路（两批）七页归零**，全仓 **1337 → 1116 处 / 127 → 120 文件**：
 - 第一批（三路并行）：`AboutScreen` **45 → 0**（`strings_about.xml` 46 键）、`DuplicateListScreen` **42 → 2**（`strings_dup_list.xml` 37 键）、
   `OcrIndexScreen` **31 → 0** + `DisplaySettingsScreen` **28 → 0** + `ThemeModeSheet` **20 → 0**（`strings_ocr_index.xml` 21 键 / `strings_display_settings.xml` 44 键）
@@ -137,7 +144,12 @@ NAS 独有（28497 项，缩略图正常加载）／搜索（占位符 + 「已�
   **键前缀实际用了 `stats_`，与 `I18N-PLAN.md` §1 的「全称前缀」口径不一致**，是文档与实现的偏差，不改代码只记档）
 
 `AlbumViewScreen`/`PhotoSearchScreen`/`CollectionPages`/`AlbumCleanupScopePage`/`WidgetGuideBottomSheet` 已完成。
-剩下 **1116 处 / 120 文件**，最大几块是 `SettingsRowEnv 117` / `NasSyncViewModel 66` / `VisionQueryMap 61` / `MainActivity 46` / `CollectionScreen 42` / `CrashLog 40` / `MediaInfo 38` / `NasScanReport 38`。
+剩下 **1027 处 / 116 文件**，最大几块是 `SettingsRowEnv 117`（搜索别名，待拍板）/ `NasSyncViewModel 66` / `VisionQueryMap 61` / `MainActivity 46` / `CollectionScreen 42` / `CrashLog 40` / `MediaInfo 38` / `NasScanReport 38` / `CardPlaceResolver 34`。
+**r895 摸清了两类「看起来好迁、其实不是机械替换」的**（下轮别直接派）：
+- `NasIsolationFeedback`（22）：`object` 里全是 `const val`，没有 `Context`，迁资源要改成函数或 `@StringRes` + 调用点传参 ⇒ **结构改造**。
+- `MediaInfo`（38）/ `CardPlaceResolver`（34）：非 Composable 的数据/标签层，同理。
+- 能直接派的是 **Composable 页面/组件**（有 `stringResource` 可直接用）：`TagOrganizeScreen 14`、`OnboardingScreen 14`、`ReminderSettingsScreen 12`、`SettingsScreen 12`、`VibrationSoundScreen 11`。
+  已核过是**非 Composable** 的：`SystemTrashCheck 20`、`DeckMedia 17`、`GalleryGrouping 14`、`CardPlaceResolver 34`、`MediaInfo 38`、`NasScanReport 38`、`CrashLog 40`。
 **r893 暴露的「迁不动」三类**（下轮开工前先认领，别重复踩）：
 1. **搜索别名**（`SettingsRowEnv` 剩下的 117 处几乎全是）：`contains` 匹配用户输入的关键词，迁成资源后匹配目标变了 ⇒ 属**产品口径**，已进「待拍板」。
 2. **非 Composable 的文案**：`Toast`/`Snackbar`（有 `context` 可用 `context.getString`，可迁）、`suspend` 函数里的说明文字（要往上传 `Context`，属结构改造）—— `NasSyncScreen` 剩的 12 处是这两类。
@@ -187,6 +199,7 @@ NAS 独有（28497 项，缩略图正常加载）／搜索（占位符 + 「已�
 
 | 轮次 | 内容 |
 |---|---|
+| r895 | **P1-8 四路并行、四页 i18n 归零**（`AlbumTagManagementScreen` 29→0 / `DeckGalleryGrid` 21→0 / `MonthDrilldownPicker` 17→0 / `CategorizedAlbumsView` 22→0；全仓 **1116→1027 处 / 120→116 文件**，4 个中英成对资源文件 81 键、零死键）；连带修 3 处受影响的静态断言（两处改钉「资源键 + 资源值」，`GalleryGridUnifiedTest` 改用 `getString` 取当前 locale 值，**Robolectric 默认 en 是这轮的红源**）。出货 711 / 0.62.23 |
 | r894 | **P1-8 两批五路并行、七页 i18n 归零**（`AboutScreen` 45→0 / `DuplicateListScreen` 42→2 / `OcrIndexScreen` 31→0 / `DisplaySettingsScreen` 28→0 / `ThemeModeSheet` 20→0 / `SupportScreen` 19→0 / `PrivacyPolicyScreen` 18→0 / `DisclaimerScreen` 19→0；全仓 **1337→1116 处 / 127→120 文件**，6 个中英成对资源文件共 202 键、零死键）；**备机逐像素证实「关于」与「显示设置」两页零视觉变化**（`ImageChops` bbox `None`，裁掉状态栏）。出货 710 / 0.62.22 |
 | r893 | **P0-2 release 真机冒烟 8 条全通**（拍牌/图集/回收站/NAS/搜索/统计/导出/主题，备机 320dp；含 P1-1 大文件行+进页）；**P1-8 三页并行**（`NasSyncScreen` 191→12 / `SettingsRowEnv` 155→117 / `NasDuplicateGroupsScreen` 75→0，全仓 1629→1337 处 / 129→127 文件）；顺带把 3 个静态护栏的中文字面量断言换成资源键。出货 709 / 0.62.21 |
 | r892 | **P0-2 release 构建打通**（signingConfig 复用 debug keystore + 删 Compose/Coil 宽 keep；134 MB → **57.8 MB**、19 dex → **单 dex 7.7 MB**，未冒烟、口径未换）；**P1-6 前半 图库主页回顶**（`GalleryTopBar.onScrollToTop`，备机逐像素证明零视觉变化 + 回顶生效）；**P1-8 三页 i18n**（Tutorial 54→0 / Personalization 41→0 / Statistics 58→1，全仓 1781→1629）。出货 708 / 0.62.20 |

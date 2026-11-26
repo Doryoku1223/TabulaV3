@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Gallery grid (DeckGalleryGrid): top bar, selection bar, album bulk action sheet -->
+<resources>
+    <!-- Top bar -->
+    <string name="deck_gallery_title">Gallery</string>
+    <string name="deck_gallery_action_hide_hidden_albums">Hide hidden albums</string>
+    <string name="deck_gallery_action_show_hidden_albums">Show hidden albums</string>
+    <string name="deck_gallery_action_cleanup_source_images">Clean up originals</string>
+    <string name="deck_gallery_action_search_all_photos">Search all photos</string>
+    <string name="deck_gallery_action_settings">Settings</string>
+
+    <!-- Selection top bar -->
+    <string name="deck_gallery_selection_exit">Exit selection</string>
+    <string name="deck_gallery_selection_summary">%1$d albums · %2$d selected</string>
+    <string name="deck_gallery_selection_select_all">Select all</string>
+    <string name="deck_gallery_selection_actions">Actions</string>
+
+    <!-- Album bulk action sheet -->
+    <string name="deck_gallery_bulk_title">Bulk actions</string>
+    <string name="deck_gallery_bulk_selected_count">%1$d albums selected. Choose an action:</string>
+    <string name="deck_gallery_bulk_exclude">Exclude album</string>
+    <string name="deck_gallery_bulk_exclude_desc">Photos in excluded albums will not appear in recommendations</string>
+    <string name="deck_gallery_bulk_hide">Hide album</string>
+    <string name="deck_gallery_bulk_hide_desc">Hidden albums will not appear in the album list</string>
+    <string name="deck_gallery_bulk_unpin">Move back to Other albums</string>
+    <string name="deck_gallery_bulk_unpin_desc">Albums with fewer photos go back to Other albums and can be taken out anytime</string>
+
+    <!-- Shared buttons (reused on this screen) -->
+    <string name="deck_gallery_common_cancel">Cancel</string>
+    <string name="deck_gallery_common_confirm">OK</string>
+</resources>

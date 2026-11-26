@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Album tag management screen (AlbumTagManagementScreen) -->
+<resources>
+
+    <!-- Top bar -->
+    <string name="tag_mgmt_title">Tag management</string>
+
+    <!-- Tag order and visibility -->
+    <string name="tag_mgmt_section_order_title">Tag order and visibility</string>
+    <string name="tag_mgmt_section_order_desc">Long-press a row and drag up or down to change the order used when you swipe down to archive.\nBy default tags are sorted by photo count, highest first; albums with visibility turned off won\'t appear when archiving.</string>
+    <string name="tag_mgmt_empty_title">No albums yet</string>
+    <string name="tag_mgmt_empty_order_desc">Albums you create can be managed here</string>
+
+    <!-- Block from recommendations -->
+    <string name="tag_mgmt_section_exclude_title">Block from recommendations</string>
+    <string name="tag_mgmt_section_exclude_desc">Photos in blocked albums won\'t appear in recommendations.\nUse this for albums you have already sorted and don\'t want recommended again.</string>
+    <string name="tag_mgmt_empty_exclude_desc">Albums you create can be blocked here</string>
+
+    <!-- Keep drag order -->
+    <string name="tag_mgmt_section_lock_title">Keep drag order</string>
+    <string name="tag_mgmt_section_lock_desc">After you drag to reorder, your order is used for the set period; once it expires, tags return to photo-count order, highest first.</string>
+    <string name="tag_mgmt_lock_item_title">Keep drag order</string>
+    <string name="tag_mgmt_lock_item_desc">After you drag to reorder, the order stays for the set period</string>
+    <string name="tag_mgmt_lock_sheet_title">Keep drag order for</string>
+    <string name="tag_mgmt_lock_sheet_desc">After you drag to reorder, the order stays for the set period; once it expires, tags return to photo-count order, highest first</string>
+    <string name="tag_mgmt_days">%1$d days</string>
+
+    <!-- Reset -->
+    <string name="tag_mgmt_section_reset_title">Reset</string>
+    <string name="tag_mgmt_section_reset_desc">Clear the drag order and return to photo-count order, highest first.</string>
+    <string name="tag_mgmt_reset_action">Reset tag order</string>
+    <string name="tag_mgmt_reset_confirm_desc">This clears the drag order and usage records and returns to photo-count order, highest first.\nAlbum visibility and blocking settings are not affected.</string>
+    <string name="tag_mgmt_cancel">Cancel</string>
+    <string name="tag_mgmt_confirm_reset">Confirm reset</string>
+
+    <!-- Accessibility descriptions -->
+    <string name="tag_mgmt_collapse">Collapse</string>
+    <string name="tag_mgmt_expand">Expand</string>
+    <string name="tag_mgmt_drag_handle_desc">Long-press to drag and reorder</string>
+    <string name="tag_mgmt_hide">Hide</string>
+    <string name="tag_mgmt_show">Show</string>
+
+    <!-- Photo count -->
+    <string name="tag_mgmt_photo_count">%1$d photos</string>
+    <string name="tag_mgmt_excluded_photo_count">Blocked · %1$d photos</string>
+
+</resources>

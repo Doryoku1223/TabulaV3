@@ -71,7 +71,6 @@ com/tabula/v3/ui/components/AlbumDialogs.kt 10
 com/tabula/v3/ui/components/AlbumDropTarget.kt 3
 com/tabula/v3/ui/components/AlbumSelectionSheet.kt 7
 com/tabula/v3/ui/components/BatchCompletionScreen.kt 9
-com/tabula/v3/ui/components/CategorizedAlbumsView.kt 22
 com/tabula/v3/ui/components/FilterDockSheet.kt 12
 com/tabula/v3/ui/components/FixedTagBar.kt 3
 com/tabula/v3/ui/components/GlassBottomSheet.kt 1
@@ -83,7 +82,6 @@ com/tabula/v3/ui/components/LqTopBar.kt 1
 com/tabula/v3/ui/components/MediaInfo.kt 38
 com/tabula/v3/ui/components/MediaInfoSheet.kt 10
 com/tabula/v3/ui/components/ModeToggle.kt 2
-com/tabula/v3/ui/components/MonthDrilldownPicker.kt 17
 com/tabula/v3/ui/components/MonthTimelinePolicy.kt 2
 com/tabula/v3/ui/components/MotionPhotoPlayer.kt 1
 com/tabula/v3/ui/components/OnboardingDialog.kt 13
@@ -95,8 +93,6 @@ com/tabula/v3/ui/components/VideoPlaybackState.kt 1
 com/tabula/v3/ui/components/VideoTileFrame.kt 1
 com/tabula/v3/ui/components/ViewerSwipeHints.kt 6
 com/tabula/v3/ui/components/quickaction/QuickActionButton.kt 2
-com/tabula/v3/ui/screens/AlbumTagManagementScreen.kt 29
-com/tabula/v3/ui/screens/DeckGalleryGrid.kt 21
 com/tabula/v3/ui/screens/DeckScreenStates.kt 5
 com/tabula/v3/ui/screens/DeckTagModeArea.kt 8
 com/tabula/v3/ui/screens/DuplicateListScreen.kt 2

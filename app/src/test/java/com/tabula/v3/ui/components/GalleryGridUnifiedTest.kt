@@ -5,9 +5,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.liangqing.photos.deck.DeckListKind
 import com.liangqing.photos.deck.NasGalleryRow
+import com.tabula.v3.R
 import com.tabula.v3.data.model.Album
 import java.io.File
 import org.junit.Assert.assertEquals
@@ -81,6 +83,15 @@ class GalleryGridUnifiedTest {
     private fun bounds(text: String) =
         compose.onNodeWithText(text).fetchSemanticsNode().boundsInRoot
 
+    /**
+     * task: i18n-albums-view —— NAS 段头文案已迁进资源池，源码里不再有中文字面量。
+     * 本测试的 `@Config` 没有 locale 限定（Robolectric 默认 en）⇒ 直接写 `"NAS 清单"`
+     * 会找不到节点。这里按**同一个资源键**取当前 locale 下的值，判据仍是
+     * "NAS 段头左缘对齐图集瓦片左缘"，与语言无关。
+     */
+    private fun str(id: Int): String =
+        ApplicationProvider.getApplicationContext<android.content.Context>().getString(id)
+
     @Test
     fun `favorites sits in the last grid row beside the last album`() {
         render(albumCount = 9, withNas = false)
@@ -127,7 +138,7 @@ class GalleryGridUnifiedTest {
     fun `nas section header aligns with the album grid left edge`() {
         render(albumCount = 9, withNas = true)
         val col1 = bounds("alb8")
-        val header = bounds("NAS 清单")
+        val header = bounds(str(R.string.albums_view_nas_section_title))
         assertTrue(
             "NAS 段头左缘必须与图集瓦片左缘同一条线：col1.left=${col1.left} header.left=${header.left}",
             kotlin.math.abs(header.left - col1.left) <= 1f

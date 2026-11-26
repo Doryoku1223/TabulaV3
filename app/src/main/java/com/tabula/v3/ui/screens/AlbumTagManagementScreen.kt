@@ -72,11 +72,13 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import com.tabula.v3.R
 import com.tabula.v3.data.model.Album
 import com.tabula.v3.data.preferences.AppPreferences
 import com.tabula.v3.ui.components.LqButton
@@ -195,7 +197,7 @@ fun AlbumTagManagementScreen(
     ) {
         // ========== 顶部栏（r601：统一 LqTopBar —— 56dp / 左右 12dp / 标题居中） ==========
         LqTopBar(
-            title = "图集标签管理",
+            title = stringResource(R.string.tag_mgmt_title),
             textColor = textColor,
             onBack = {
                 HapticFeedback.lightTap(context)
@@ -228,8 +230,8 @@ fun AlbumTagManagementScreen(
             // =============================================
             item(key = "header_tag_order") {
                 CollapsibleTagSectionHeader(
-                    title = "标签排序与显示",
-                    description = "长按一行上下拖动即可调整顺序，影响下滑归档时的标签排列。\n默认按图集张数倒序；关闭可见性的图集不会在归档时显示。",
+                    title = stringResource(R.string.tag_mgmt_section_order_title),
+                    description = stringResource(R.string.tag_mgmt_section_order_desc),
                     textColor = textColor,
                     secondaryTextColor = secondaryTextColor,
                     isExpanded = isTagOrderExpanded,
@@ -247,8 +249,8 @@ fun AlbumTagManagementScreen(
                         TagEmptyCard(
                             cardColor = cardColor,
                             textColor = secondaryTextColor,
-                            message = "暂无图集",
-                            description = "创建图集后可在此管理标签"
+                            message = stringResource(R.string.tag_mgmt_empty_title),
+                            description = stringResource(R.string.tag_mgmt_empty_order_desc)
                         )
                     }
                 } else {
@@ -288,8 +290,8 @@ fun AlbumTagManagementScreen(
             // =============================================
             item(key = "header_exclude") {
                 CollapsibleTagSectionHeader(
-                    title = "推荐屏蔽",
-                    description = "已屏蔽的图集中的照片不会出现在推荐流中。\n适用于已整理好、不希望再次推荐的图集。",
+                    title = stringResource(R.string.tag_mgmt_section_exclude_title),
+                    description = stringResource(R.string.tag_mgmt_section_exclude_desc),
                     textColor = textColor,
                     secondaryTextColor = secondaryTextColor,
                     isExpanded = isExcludeExpanded,
@@ -307,8 +309,8 @@ fun AlbumTagManagementScreen(
                         TagEmptyCard(
                             cardColor = cardColor,
                             textColor = secondaryTextColor,
-                            message = "暂无图集",
-                            description = "创建图集后可在此管理屏蔽"
+                            message = stringResource(R.string.tag_mgmt_empty_title),
+                            description = stringResource(R.string.tag_mgmt_empty_exclude_desc)
                         )
                     }
                 } else {
@@ -364,8 +366,8 @@ fun AlbumTagManagementScreen(
             // =============================================
             item(key = "manual_lock_days_section") {
                 TagSectionHeader(
-                    title = "拖动排序保持",
-                    description = "拖动排序后，在有效期内始终按你排好的顺序显示；到期后恢复按图集张数倒序。",
+                    title = stringResource(R.string.tag_mgmt_section_lock_title),
+                    description = stringResource(R.string.tag_mgmt_section_lock_desc),
                     textColor = textColor,
                     secondaryTextColor = secondaryTextColor
                 )
@@ -399,8 +401,8 @@ fun AlbumTagManagementScreen(
             // =============================================
             item(key = "reset_section") {
                 TagSectionHeader(
-                    title = "重置",
-                    description = "清除拖动排序，恢复按图集张数倒序。",
+                    title = stringResource(R.string.tag_mgmt_section_reset_title),
+                    description = stringResource(R.string.tag_mgmt_section_reset_desc),
                     textColor = textColor,
                     secondaryTextColor = secondaryTextColor
                 )
@@ -423,7 +425,7 @@ fun AlbumTagManagementScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "重置标签排序",
+                        text = stringResource(R.string.tag_mgmt_reset_action),
                         color = accentRed,
                         fontSize = LqFont.Callout,
                         fontWeight = FontWeight.Medium
@@ -451,7 +453,7 @@ fun AlbumTagManagementScreen(
                     .navigationBarsPadding()
             ) {
                 Text(
-                    text = "拖动排序保持天数",
+                    text = stringResource(R.string.tag_mgmt_lock_sheet_title),
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontWeight = FontWeight.Bold
                     ),
@@ -459,7 +461,7 @@ fun AlbumTagManagementScreen(
                     modifier = Modifier.padding(bottom = 4.dp)
                 )
                 Text(
-                    text = "拖动排序后，顺序将在有效期内保持不变；到期后恢复按图集张数倒序",
+                    text = stringResource(R.string.tag_mgmt_lock_sheet_desc),
                     style = MaterialTheme.typography.bodySmall,
                     color = secondaryTextColor,
                     modifier = Modifier.padding(bottom = 16.dp)
@@ -488,7 +490,7 @@ fun AlbumTagManagementScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "$days 天",
+                            text = stringResource(R.string.tag_mgmt_days, days),
                             color = if (isSelected) accentBlue else textColor,
                             fontSize = LqFont.Callout,
                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
@@ -530,7 +532,7 @@ fun AlbumTagManagementScreen(
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = "重置标签排序",
+                    text = stringResource(R.string.tag_mgmt_reset_action),
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontWeight = FontWeight.Bold
                     ),
@@ -538,7 +540,7 @@ fun AlbumTagManagementScreen(
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "将清除拖动排序和使用记录，恢复按图集张数倒序。\n此操作不会影响图集的隐藏和屏蔽状态。",
+                    text = stringResource(R.string.tag_mgmt_reset_confirm_desc),
                     style = MaterialTheme.typography.bodyMedium,
                     color = secondaryTextColor,
                     modifier = Modifier.padding(horizontal = 16.dp),
@@ -551,14 +553,14 @@ fun AlbumTagManagementScreen(
                 ) {
                     // r650：按钮统一 LqButton（文字档 = 无底无边 + 强调色字）。
                     LqButton(
-                        text = "取消",
+                        text = stringResource(R.string.tag_mgmt_cancel),
                         onClick = { showResetConfirm = false },
                         tone = LqButtonTone.Text,
                         accentColor = accentBlue,
                         modifier = Modifier.weight(1f)
                     )
                     LqButton(
-                        text = "确认重置",
+                        text = stringResource(R.string.tag_mgmt_confirm_reset),
                         onClick = {
                             HapticFeedback.lightTap(context)
                             showResetConfirm = false
@@ -672,7 +674,11 @@ private fun CollapsibleTagSectionHeader(
         // 展开/折叠按钮
         Icon(
             imageVector = Icons.Outlined.KeyboardArrowDown,
-            contentDescription = if (isExpanded) "收起" else "展开",
+            contentDescription = if (isExpanded) {
+                stringResource(R.string.tag_mgmt_collapse)
+            } else {
+                stringResource(R.string.tag_mgmt_expand)
+            },
             tint = secondaryTextColor.copy(alpha = 0.6f),
             modifier = Modifier
                 .padding(top = 2.dp)
@@ -753,7 +759,7 @@ private fun TagOrderItem(
         ) {
             Icon(
                 imageVector = Icons.Outlined.DragHandle,
-                contentDescription = "长按拖动排序",
+                contentDescription = stringResource(R.string.tag_mgmt_drag_handle_desc),
                 tint = secondaryTextColor.copy(alpha = 0.55f),
                 modifier = Modifier.size(20.dp)
             )
@@ -815,7 +821,7 @@ private fun TagOrderItem(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = "${album.imageCount} 张",
+                text = stringResource(R.string.tag_mgmt_photo_count, album.imageCount),
                 style = MaterialTheme.typography.bodySmall.copy(fontSize = LqFont.Caption),
                 color = secondaryTextColor
             )
@@ -828,7 +834,11 @@ private fun TagOrderItem(
         ) {
             Icon(
                 imageVector = if (isVisible) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
-                contentDescription = if (isVisible) "隐藏" else "显示",
+                contentDescription = if (isVisible) {
+                    stringResource(R.string.tag_mgmt_hide)
+                } else {
+                    stringResource(R.string.tag_mgmt_show)
+                },
                 tint = visibilityIconColor,
                 modifier = Modifier.size(22.dp)
             )
@@ -904,7 +914,11 @@ private fun ExcludeAlbumItem(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = if (isExcluded) "已屏蔽 · ${album.imageCount} 张" else "${album.imageCount} 张",
+                text = if (isExcluded) {
+                    stringResource(R.string.tag_mgmt_excluded_photo_count, album.imageCount)
+                } else {
+                    stringResource(R.string.tag_mgmt_photo_count, album.imageCount)
+                },
                 style = MaterialTheme.typography.bodySmall.copy(fontSize = LqFont.Caption),
                 color = if (isExcluded) accentOrange else secondaryTextColor
             )
@@ -949,7 +963,7 @@ private fun ManualLockDaysItem(
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "拖动排序保持",
+                text = stringResource(R.string.tag_mgmt_lock_item_title),
                 style = MaterialTheme.typography.bodyMedium.copy(
                     fontWeight = FontWeight.Medium,
                     fontSize = LqFont.Body
@@ -957,13 +971,13 @@ private fun ManualLockDaysItem(
                 color = textColor
             )
             Text(
-                text = "拖动排序后，顺序在有效期内保持不变",
+                text = stringResource(R.string.tag_mgmt_lock_item_desc),
                 style = MaterialTheme.typography.bodySmall.copy(fontSize = LqFont.Micro),
                 color = secondaryTextColor
             )
         }
         Text(
-            text = "$lockDays 天",
+            text = stringResource(R.string.tag_mgmt_days, lockDays),
             color = secondaryTextColor,
             fontSize = LqFont.Body
         )

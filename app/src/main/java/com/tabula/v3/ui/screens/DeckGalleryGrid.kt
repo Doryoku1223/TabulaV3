@@ -54,7 +54,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.tabula.v3.R
 import com.tabula.v3.data.model.Album
 import com.tabula.v3.data.model.ImageFile
 import com.tabula.v3.data.preferences.RecommendMode
@@ -449,14 +451,14 @@ internal fun AlbumBulkActionSheet(
                 .navigationBarsPadding()
         ) {
             Text(
-                text = "批量操作",
+                text = stringResource(R.string.deck_gallery_bulk_title),
                 fontSize = LqFont.Title,
                 fontWeight = FontWeight.Bold,
                 color = textColor
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "已选 $selectedCount 个图集，选择要执行的操作：",
+                text = stringResource(R.string.deck_gallery_bulk_selected_count, selectedCount),
                 fontSize = LqFont.Caption,
                 color = secondaryTextColor
             )
@@ -474,14 +476,14 @@ internal fun AlbumBulkActionSheet(
                     onCheckedChange = { checkExclude = it }
                 )
                 Text(
-                    text = "屏蔽图集",
+                    text = stringResource(R.string.deck_gallery_bulk_exclude),
                     fontSize = LqFont.Callout,
                     color = textColor,
                     modifier = Modifier.padding(start = 4.dp)
                 )
             }
             Text(
-                text = "屏蔽后图集中的照片不会出现在推荐流中",
+                text = stringResource(R.string.deck_gallery_bulk_exclude_desc),
                 fontSize = LqFont.Caption,
                 color = secondaryTextColor,
                 modifier = Modifier.padding(start = 48.dp, bottom = 12.dp)
@@ -499,14 +501,14 @@ internal fun AlbumBulkActionSheet(
                     onCheckedChange = { checkHide = it }
                 )
                 Text(
-                    text = "隐藏图集",
+                    text = stringResource(R.string.deck_gallery_bulk_hide),
                     fontSize = LqFont.Callout,
                     color = textColor,
                     modifier = Modifier.padding(start = 4.dp)
                 )
             }
             Text(
-                text = "隐藏后图集不会在图集列表中显示",
+                text = stringResource(R.string.deck_gallery_bulk_hide_desc),
                 fontSize = LqFont.Caption,
                 color = secondaryTextColor,
                 modifier = Modifier.padding(start = 48.dp)
@@ -524,14 +526,14 @@ internal fun AlbumBulkActionSheet(
                     onCheckedChange = { checkUnpin = it }
                 )
                 Text(
-                    text = "放回其他图集",
+                    text = stringResource(R.string.deck_gallery_bulk_unpin),
                     fontSize = LqFont.Callout,
                     color = textColor,
                     modifier = Modifier.padding(start = 4.dp)
                 )
             }
             Text(
-                text = "照片较少的图集会回到「其他图集」，随时可以再取出",
+                text = stringResource(R.string.deck_gallery_bulk_unpin_desc),
                 fontSize = LqFont.Caption,
                 color = secondaryTextColor,
                 modifier = Modifier.padding(start = 48.dp)
@@ -546,13 +548,13 @@ internal fun AlbumBulkActionSheet(
                 // r691（弹层按钮对收编）：取消 = Secondary / 确定 = Primary（enabled 随构件 45%），
                 // 与 LqConfirmDialog 同款形态。
                 com.tabula.v3.ui.components.LqButton(
-                    text = "取消",
+                    text = stringResource(R.string.deck_gallery_common_cancel),
                     onClick = onDismiss,
                     tone = com.tabula.v3.ui.components.LqButtonTone.Secondary,
                     modifier = Modifier.weight(1f)
                 )
                 com.tabula.v3.ui.components.LqButton(
-                    text = "确定",
+                    text = stringResource(R.string.deck_gallery_common_confirm),
                     onClick = { onApply(checkExclude, checkHide, checkUnpin) },
                     enabled = checkExclude || checkHide || checkUnpin,
                     tone = com.tabula.v3.ui.components.LqButtonTone.Primary,
@@ -590,7 +592,10 @@ Row(
     if (hasHiddenAlbums) {
         ActionIconButton(
             icon = if (showHiddenAlbums) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
-            contentDescription = if (showHiddenAlbums) "隐藏已隐藏的图集" else "显示隐藏的图集",
+            contentDescription = stringResource(
+                if (showHiddenAlbums) R.string.deck_gallery_action_hide_hidden_albums
+                else R.string.deck_gallery_action_show_hidden_albums
+            ),
             onClick = {
                 com.tabula.v3.ui.util.HapticFeedback.lightTap(context)
                 onToggleShowHidden()
@@ -614,7 +619,7 @@ Row(
     if (pendingCleanupCount > 0) {
         ActionIconButton(
             icon = Icons.Outlined.CleaningServices,
-            contentDescription = "清理原图",
+            contentDescription = stringResource(R.string.deck_gallery_action_cleanup_source_images),
             onClick = {
                 com.tabula.v3.ui.util.HapticFeedback.lightTap(context)
                 onCleanupSourceImages()
@@ -634,7 +639,7 @@ Row(
     // 搜索是高频动作，比设置更值得先摸到。
     ActionIconButton(
         icon = Icons.Outlined.Search,
-        contentDescription = "搜索全部照片",
+        contentDescription = stringResource(R.string.deck_gallery_action_search_all_photos),
         onClick = {
             com.tabula.v3.ui.util.HapticFeedback.lightTap(context)
             onSearchClick()
@@ -648,7 +653,7 @@ Row(
     // 设置按钮
     ActionIconButton(
         icon = Icons.Outlined.Settings,
-        contentDescription = "设置",
+        contentDescription = stringResource(R.string.deck_gallery_action_settings),
         onClick = {
             com.tabula.v3.ui.util.HapticFeedback.lightTap(context)
             onSettingsClick()
@@ -758,7 +763,7 @@ contentAlignment = Alignment.TopCenter
                 ) {
                     // 标题（与底部切换器的「图库」同名：一个页面只有一个名字）
                     Text(
-                        text = "图库",
+                        text = stringResource(R.string.deck_gallery_title),
                         color = textColor,
                         fontSize = LqFont.Display,
                         fontWeight = FontWeight.Bold,
@@ -823,7 +828,7 @@ private fun GallerySelectionBar(
         ) {
             Icon(
                 imageVector = Icons.Outlined.Close,
-                contentDescription = "退出选择",
+                contentDescription = stringResource(R.string.deck_gallery_selection_exit),
                 tint = textColor,
                 modifier = Modifier
                     .size(24.dp)
@@ -833,7 +838,11 @@ private fun GallerySelectionBar(
 
         // 中间标题 - 使用 weight 避免重叠
         Text(
-            text = "共 $selectableCount 图集 · 已选 $selectedCount",
+            text = stringResource(
+                R.string.deck_gallery_selection_summary,
+                selectableCount,
+                selectedCount
+            ),
             color = textColor,
             fontSize = LqFont.Callout,
             fontWeight = FontWeight.Bold,
@@ -859,7 +868,10 @@ private fun GallerySelectionBar(
                 }
             ) {
                 Text(
-                    text = if (allSelected) "取消" else "全选",
+                    text = stringResource(
+                        if (allSelected) R.string.deck_gallery_common_cancel
+                        else R.string.deck_gallery_selection_select_all
+                    ),
                     color = LqColor.AccentBlue,
                     fontSize = LqFont.Body,
                     fontWeight = FontWeight.Medium
@@ -874,7 +886,7 @@ private fun GallerySelectionBar(
                 enabled = selectedCount > 0
             ) {
                 Text(
-                    text = "操作",
+                    text = stringResource(R.string.deck_gallery_selection_actions),
                     color = if (selectedCount > 0) LqColor.AccentBlue else LqColor.secondaryText(),
                     fontSize = LqFont.Body,
                     fontWeight = FontWeight.Medium

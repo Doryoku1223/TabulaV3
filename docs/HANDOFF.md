@@ -1,5 +1,43 @@
 # 两清（LiangQing）交接文档
 
+## r895（2026-11-27 04:59–05:4x）· 四路并行 i18n：四页归零，全仓 1116 → 1027
+
+> 版本 **711 / 0.62.23-liangqing**，出货包 `两清-r895-四页i18n-0.62.23.apk`
+> **出货口径仍是 debug**（`lq_ship.py` 一个字没动；release 换口径仍在「待拍板」第 4 条）。
+
+**改了什么（4 个源文件 + 8 个新资源文件）**
+
+| 页 | 迁移前 → 后 | 新资源文件（中英成对，键数） |
+|---|---|---|
+| `AlbumTagManagementScreen` | 29 → 0 | `strings_tag_mgmt.xml` 28 |
+| `DeckGalleryGrid` | 21 → 0 | `strings_deck_gallery.xml` 20 |
+| `MonthDrilldownPicker` | 17 → 0 | `strings_month_picker.xml` 14 |
+| `CategorizedAlbumsView` | 22 → 0 | `strings_albums_view.xml` 19 |
+
+全仓 **1116 → 1027 处 / 120 → 116 文件**；4 个新文件共 81 键，**零死键**（每键在源码里都有 `R.string.` 引用）。
+
+**三条判断（都不是机械替换，已记进 TODO P1-8）**
+1. **星期标签拆 7 个独立键**，没用 `string-array`：`I18nResourceParityTest` 对数组只比名字不比内容，用数组等于放弃逐条护栏；英文 `S M T W T F S` 与中文同为单字符 ⇒ 7 列等宽行宽度不变。
+2. **「取消」两个出处共用一个键**（`deck_gallery_common_cancel`）：值相同，不硬造两个键。将来若"面板取消/取消全选"要分英文措辞，拆键即可。
+3. **没迁的只有非中文符号**（`✕ ✓ • — 📅 › 🖼️`、单空格占位符）与 `Log.d` 日志 —— 本批四个文件里**没有**被判据耦合的中文串。
+
+**这轮唯一真红点（Robolectric 默认 locale 是 en）**
+`GalleryGridUnifiedTest` 用 `bounds("NAS 清单")` 锚定 NAS 段头；文案一进资源，Robolectric（`@Config` 不带 locale ⇒ en）解析成 `NAS Lists`，节点找不到。
+**改法不是把断言改回字面量**，而是 `ApplicationProvider.getApplicationContext().getString(R.string.albums_view_nas_section_title)` 取当前 locale 的值当锚点 —— 判据（段头左缘对齐瓦片左缘）不变、与语言解耦。
+另两处静态断言按 r893/r894 的既有口径改钉「资源键 + 资源值」：
+`DeckRestartAndQuarantineRepairTest`（清理原图的 `contentDescription`）、`BrowseStateMemoryTest`（勾选图标的「已选中」）。
+
+**怎么验的**
+1. 门禁：`testDebugUnitTest` **1578 / 0 / 8**、`detekt` 0、`lintDebug` **0 Error / 171 Warning**、`assembleDebug` 成功。
+   （首跑红 1 条 —— 就是上面的 locale 问题；这是**真红**，不是假红，所以改的是断言写法而不是重跑。）
+2. 中文逐字保真：四条 lane 各自用「HEAD 原文抽字面量 → 归一化插值 → 与资源值做多重集比对」，81 键全部命中，无一处标点/空格变化。
+3. **未验**：英文环境实际观感、320dp 与字号 2.0 下的这四页（本轮没有设备验证时段 —— 先跑门禁再出货，时间只够到这）。
+
+**账要记的**
+- lint Warning **155 → 171**，其中 `PluralsCandidate` **106 → 123**（新迁的英文 `%d photos` / `%d albums`）。不是 Error，门禁照绿；修法是英文侧改 `<plurals>` + 调用点换 `pluralStringResource`，属**结构改造**，待单独一轮。
+- 下一批能直接派的（已核过是 Composable）：`TagOrganizeScreen 14` / `OnboardingScreen 14` / `ReminderSettingsScreen 12` / `SettingsScreen 12` / `VibrationSoundScreen 11`。
+  已核过**不是** Composable、要结构改造的：`NasIsolationFeedback 22`（`const val` 无 Context）、`SystemTrashCheck 20`、`DeckMedia 17`、`GalleryGrouping 14`、`CardPlaceResolver 34`、`MediaInfo 38`、`NasScanReport 38`、`CrashLog 40`。
+
 ## r894（2026-11-27 03:25–04:1x）· 两批五路并行 i18n：七页归零，全仓 1337 → 1116
 
 > 版本 **710 / 0.62.22-liangqing**，出货包 `两清-r894-七页i18n-0.62.22.apk`

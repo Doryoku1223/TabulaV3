@@ -42,6 +42,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -51,6 +52,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import com.tabula.v3.R
 import com.tabula.v3.data.model.ImageFile
 import com.tabula.v3.data.model.TimePeriod
 import com.tabula.v3.ui.theme.LqFont
@@ -357,17 +359,25 @@ private fun PickerYearLayerContent(p: PickerYearLayerParams) {
         val yearHeadStyle = remember { TextStyle(fontSize = LqFont.Callout, fontWeight = FontWeight.Bold) }
         val yearCountStyle = remember { TextStyle(fontSize = LqFont.Caption, fontWeight = FontWeight.Medium) }
         val yearNoteStyle = remember { TextStyle(fontSize = LqFont.Micro) }
-        val textBlockWidth = remember(p.agg, p.years, density) {
+        val textBlockWidth = remember(p.agg, p.years, density, context) {
             val gapPx = with(density) { 6.dp.toPx() }
             val widest: Int = p.years.maxOfOrNull { y ->
                 val yAgg = p.agg[y]
                 val head: Int = measurer.measure(y.toString(), yearHeadStyle).size.width +
                     gapPx.toInt() +
-                    measurer.measure("${yAgg?.total ?: 0} 张", yearCountStyle).size.width
+                    // 与下方渲染同一条资源：量测与显示必须同一份文案（含英文），否则宽度对不上。
+                    measurer.measure(
+                        context.getString(R.string.month_picker_count, yAgg?.total ?: 0),
+                        yearCountStyle
+                    ).size.width
                 val note: Int = measurer.measure(
                     yAgg?.let {
-                        "约 ${com.tabula.v3.ui.util.LqSizeFormat.of(it.bytes)} · 含视频 ${it.videos}"
-                    } ?: "含视频 0",
+                        context.getString(
+                            R.string.month_picker_year_note,
+                            com.tabula.v3.ui.util.LqSizeFormat.of(it.bytes),
+                            it.videos
+                        )
+                    } ?: context.getString(R.string.month_picker_year_note_empty),
                     yearNoteStyle
                 ).size.width
                 if (head > note) head else note
@@ -422,7 +432,7 @@ private fun PickerYearLayerContent(p: PickerYearLayerParams) {
                         )
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            text = "${yAgg?.total ?: 0} 张",
+                            text = stringResource(R.string.month_picker_count, yAgg?.total ?: 0),
                             color = if (expanded) p.accentColor else p.textColor,
                             fontSize = LqFont.Caption,
                             fontWeight = FontWeight.Medium,
@@ -433,8 +443,12 @@ private fun PickerYearLayerContent(p: PickerYearLayerParams) {
                     Text(
                         // r562：年行加占用——挑「哪年吃存储」一眼可见（约 X 与回收站同一口径）。
                         text = yAgg?.let {
-                            "约 ${com.tabula.v3.ui.util.LqSizeFormat.of(it.bytes)} · 含视频 ${it.videos}"
-                        } ?: "含视频 0",
+                            stringResource(
+                                R.string.month_picker_year_note,
+                                com.tabula.v3.ui.util.LqSizeFormat.of(it.bytes),
+                                it.videos
+                            )
+                        } ?: stringResource(R.string.month_picker_year_note_empty),
                         color = p.secondaryTextColor,
                         fontSize = LqFont.Micro,
                         maxLines = 1,
@@ -491,6 +505,17 @@ private fun PickerYearLayerContent(p: PickerYearLayerParams) {
         }
     }
 }
+
+/** 日层单字星期标签的资源 id（日/一/二/三/四/五/六，7 列等宽）。 */
+private val DOW_LABEL_IDS = listOf(
+    R.string.month_picker_dow_0,
+    R.string.month_picker_dow_1,
+    R.string.month_picker_dow_2,
+    R.string.month_picker_dow_3,
+    R.string.month_picker_dow_4,
+    R.string.month_picker_dow_5,
+    R.string.month_picker_dow_6
+)
 
 /** r222：日层日历格。手势三态复用 r204 先例：点一下单日、长按拖选一段、普通滑动不消费。 */
 /** r615：11 个参数收容器（private，签名由 wrapper 保留，调用点不动；口径同 r612 YearMonthPanelParams）。 */
@@ -572,9 +597,9 @@ private fun CalendarDayGridContent(p: CalendarDayGridParams) {
 
     Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
         Row(Modifier.fillMaxWidth()) {
-            listOf("日", "一", "二", "三", "四", "五", "六").forEach { w ->
+            DOW_LABEL_IDS.forEach { w ->
                 Text(
-                    text = w, color = p.secondaryTextColor, fontSize = LqFont.Micro,
+                    text = stringResource(w), color = p.secondaryTextColor, fontSize = LqFont.Micro,
                     modifier = Modifier.weight(1f), textAlign = TextAlign.Center
                 )
             }
@@ -707,11 +732,11 @@ private fun CalendarDayGridContent(p: CalendarDayGridParams) {
                                 // 一格里只有日期数字，七格并排就是「有的有两行、有的只有一行」。
                                 val fontScale = LocalDensity.current.fontScale
                                 Text(
-                                    text = if (c == 0) "0 张"
+                                    text = if (c == 0) stringResource(R.string.month_picker_day_count, 0)
                                     else if (com.tabula.v3.ui.theme.FontScalePolicy.dropCountUnit(fontScale)) {
                                         c.toString()
                                     } else {
-                                        "$c 张"
+                                        stringResource(R.string.month_picker_day_count, c)
                                     },
                                     color = if (c == 0) p.secondaryTextColor.copy(alpha = 0.7f) else p.accentColor,
                                     fontSize = LqFont.Micro,
@@ -729,7 +754,7 @@ private fun CalendarDayGridContent(p: CalendarDayGridParams) {
             }
         }
         Text(
-            text = "点一天选/取消 · 长按拖选一段（覆盖该月已选日段）",
+            text = stringResource(R.string.month_picker_day_hint),
             color = p.secondaryTextColor,
             fontSize = LqFont.Micro,
             modifier = Modifier.padding(top = 5.dp)
@@ -863,7 +888,7 @@ private fun YearMonthPanelContent(p: YearMonthPanelParams) {
                                         )
                                     }
                                     Text(
-                                        text = "${m}月",
+                                        text = stringResource(R.string.month_picker_month_label, m),
                                         color = if (mAgg != null) Color.White else p.secondaryTextColor,
                                         fontSize = LqFont.Body,
                                         fontWeight = FontWeight.Bold,
@@ -896,7 +921,12 @@ private fun YearMonthPanelContent(p: YearMonthPanelParams) {
                                     Text(
                                         // r562：月格加占用；Micro 字号两行内放得下（与含视频同段）。
                                         text = if (mAgg == null) "—"
-                                        else "${mAgg.total} 张 · 约 ${com.tabula.v3.ui.util.LqSizeFormat.of(mAgg.bytes)}\n含视频 ${mAgg.videos}",
+                                        else stringResource(
+                                            R.string.month_picker_month_note,
+                                            mAgg.total,
+                                            com.tabula.v3.ui.util.LqSizeFormat.of(mAgg.bytes),
+                                            mAgg.videos
+                                        ),
                                         color = if (mAgg != null) Color.White else p.secondaryTextColor,
                                         fontSize = LqFont.Micro,
                                         lineHeight = LqFont.Micro * 1.3f,

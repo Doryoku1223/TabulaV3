@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 图库网格（DeckGalleryGrid）：顶栏、多选栏、图集批量操作面板文案 -->
+<resources>
+    <!-- 顶栏 -->
+    <string name="deck_gallery_title">图库</string>
+    <string name="deck_gallery_action_hide_hidden_albums">隐藏已隐藏的图集</string>
+    <string name="deck_gallery_action_show_hidden_albums">显示隐藏的图集</string>
+    <string name="deck_gallery_action_cleanup_source_images">清理原图</string>
+    <string name="deck_gallery_action_search_all_photos">搜索全部照片</string>
+    <string name="deck_gallery_action_settings">设置</string>
+
+    <!-- 多选态顶栏 -->
+    <string name="deck_gallery_selection_exit">退出选择</string>
+    <string name="deck_gallery_selection_summary">共 %1$d 图集 · 已选 %2$d</string>
+    <string name="deck_gallery_selection_select_all">全选</string>
+    <string name="deck_gallery_selection_actions">操作</string>
+
+    <!-- 图集批量操作面板 -->
+    <string name="deck_gallery_bulk_title">批量操作</string>
+    <string name="deck_gallery_bulk_selected_count">已选 %1$d 个图集，选择要执行的操作：</string>
+    <string name="deck_gallery_bulk_exclude">屏蔽图集</string>
+    <string name="deck_gallery_bulk_exclude_desc">屏蔽后图集中的照片不会出现在推荐流中</string>
+    <string name="deck_gallery_bulk_hide">隐藏图集</string>
+    <string name="deck_gallery_bulk_hide_desc">隐藏后图集不会在图集列表中显示</string>
+    <string name="deck_gallery_bulk_unpin">放回其他图集</string>
+    <string name="deck_gallery_bulk_unpin_desc">照片较少的图集会回到「其他图集」，随时可以再取出</string>
+
+    <!-- 通用按钮（本页内复用） -->
+    <string name="deck_gallery_common_cancel">取消</string>
+    <string name="deck_gallery_common_confirm">确定</string>
+</resources>

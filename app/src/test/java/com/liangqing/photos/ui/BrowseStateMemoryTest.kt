@@ -27,6 +27,13 @@ class BrowseStateMemoryTest {
     private fun albums() = source("com/tabula/v3/ui/components/CategorizedAlbumsView.kt")
     private fun browser() = source("com/liangqing/photos/ui/MediaBrowser.kt")
 
+    /** 资源目录（`src/main/res`）下的文件：与 [sourceRoot] 同源定位（java 目录的兄弟目录）。 */
+    private fun resource(path: String): String {
+        val f = File(sourceRoot().parentFile, "res/$path")
+        assertTrue("找不到资源文件 $path", f.isFile)
+        return f.readText()
+    }
+
     @Test
     fun `sort is remembered with the other three view states`() {
         val c = collection()
@@ -61,7 +68,18 @@ class BrowseStateMemoryTest {
     fun `accessibility placeholders stay fixed`() {
         val a = albums()
         assertFalse("勾选图标不许再是问号占位", a.contains("contentDescription = \"?????\""))
-        assertTrue("勾选图标要说「已选中」", a.contains("contentDescription = \"已选中\""))
+        // task: i18n-albums-view —— 文案已迁进资源池，锚点从 Kotlin 字面量下沉到
+        // 资源键 + values/strings_albums_view.xml 的**值**：语义不变，仍是
+        // "勾选图标的无障碍说明还是「已选中」"。
+        assertTrue(
+            "勾选图标要说「已选中」（走资源键）",
+            a.contains("contentDescription = stringResource(R.string.albums_view_selected)")
+        )
+        assertTrue(
+            "资源值仍须是「已选中」",
+            resource("values/strings_albums_view.xml")
+                .contains("name=\"albums_view_selected\">已选中<")
+        )
         val b = browser()
         assertTrue("视图切换按钮要声明 Role.Button", b.contains("role = Role.Button"))
     }

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 图集标签管理页（AlbumTagManagementScreen）文案 -->
+<resources>
+
+    <!-- 顶栏 -->
+    <string name="tag_mgmt_title">图集标签管理</string>
+
+    <!-- 标签排序与显示 -->
+    <string name="tag_mgmt_section_order_title">标签排序与显示</string>
+    <string name="tag_mgmt_section_order_desc">长按一行上下拖动即可调整顺序，影响下滑归档时的标签排列。\n默认按图集张数倒序；关闭可见性的图集不会在归档时显示。</string>
+    <string name="tag_mgmt_empty_title">暂无图集</string>
+    <string name="tag_mgmt_empty_order_desc">创建图集后可在此管理标签</string>
+
+    <!-- 推荐屏蔽 -->
+    <string name="tag_mgmt_section_exclude_title">推荐屏蔽</string>
+    <string name="tag_mgmt_section_exclude_desc">已屏蔽的图集中的照片不会出现在推荐流中。\n适用于已整理好、不希望再次推荐的图集。</string>
+    <string name="tag_mgmt_empty_exclude_desc">创建图集后可在此管理屏蔽</string>
+
+    <!-- 拖动排序保持 -->
+    <string name="tag_mgmt_section_lock_title">拖动排序保持</string>
+    <string name="tag_mgmt_section_lock_desc">拖动排序后，在有效期内始终按你排好的顺序显示；到期后恢复按图集张数倒序。</string>
+    <string name="tag_mgmt_lock_item_title">拖动排序保持</string>
+    <string name="tag_mgmt_lock_item_desc">拖动排序后，顺序在有效期内保持不变</string>
+    <string name="tag_mgmt_lock_sheet_title">拖动排序保持天数</string>
+    <string name="tag_mgmt_lock_sheet_desc">拖动排序后，顺序将在有效期内保持不变；到期后恢复按图集张数倒序</string>
+    <string name="tag_mgmt_days">%1$d 天</string>
+
+    <!-- 重置 -->
+    <string name="tag_mgmt_section_reset_title">重置</string>
+    <string name="tag_mgmt_section_reset_desc">清除拖动排序，恢复按图集张数倒序。</string>
+    <string name="tag_mgmt_reset_action">重置标签排序</string>
+    <string name="tag_mgmt_reset_confirm_desc">将清除拖动排序和使用记录，恢复按图集张数倒序。\n此操作不会影响图集的隐藏和屏蔽状态。</string>
+    <string name="tag_mgmt_cancel">取消</string>
+    <string name="tag_mgmt_confirm_reset">确认重置</string>
+
+    <!-- 无障碍描述 -->
+    <string name="tag_mgmt_collapse">收起</string>
+    <string name="tag_mgmt_expand">展开</string>
+    <string name="tag_mgmt_drag_handle_desc">长按拖动排序</string>
+    <string name="tag_mgmt_hide">隐藏</string>
+    <string name="tag_mgmt_show">显示</string>
+
+    <!-- 图集张数 -->
+    <string name="tag_mgmt_photo_count">%1$d 张</string>
+    <string name="tag_mgmt_excluded_photo_count">已屏蔽 · %1$d 张</string>
+
+</resources>

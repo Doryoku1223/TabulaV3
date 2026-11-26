@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 月份 Tab 三级下钻选择器（MonthDrilldownPicker）文案 -->
+<resources>
+    <!-- 年层：年份行（张数 / 占用 · 含视频） -->
+    <string name="month_picker_count">%1$d 张</string>
+    <string name="month_picker_year_note">约 %1$s · 含视频 %2$d</string>
+    <string name="month_picker_year_note_empty">含视频 0</string>
+
+    <!-- 月层：4×3 沉浸封面网格 -->
+    <string name="month_picker_month_label">%1$d月</string>
+    <string name="month_picker_month_note">%1$d 张 · 约 %2$s\n含视频 %3$d</string>
+
+    <!-- 日层：热力小格日历（单字星期标签，7 列等宽；英文同为单字符，宽度不变） -->
+    <string name="month_picker_dow_0">日</string>
+    <string name="month_picker_dow_1">一</string>
+    <string name="month_picker_dow_2">二</string>
+    <string name="month_picker_dow_3">三</string>
+    <string name="month_picker_dow_4">四</string>
+    <string name="month_picker_dow_5">五</string>
+    <string name="month_picker_dow_6">六</string>
+    <string name="month_picker_day_count">%1$d 张</string>
+    <string name="month_picker_day_hint">点一天选/取消 · 长按拖选一段（覆盖该月已选日段）</string>
+</resources>
