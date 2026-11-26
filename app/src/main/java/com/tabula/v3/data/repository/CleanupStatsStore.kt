@@ -60,6 +60,15 @@ class CleanupStatsStore(context: Context) {
             nowMillis = nowMillis
         )
 
+    /**
+     * P3-06（r868）：导出用的**按日账本原文**。
+     *
+     * 单独开一个读口而不是让 UI 直接碰 prefs：账本格式（`yyyyMMdd:count:bytes;…`）只属于
+     * [CleanupLedger]，界面不该知道分隔符长什么样。`parse` 已丢弃坏行，返回的列表可直接渲染。
+     */
+    fun days(): List<CleanupLedger.Day> =
+        CleanupLedger.parse(prefs.getString(KEY_DAILY, null))
+
     companion object {
         private const val PREFS_NAME = "cleanup_stats"
         private const val KEY_COUNT = "total_cleaned_count"

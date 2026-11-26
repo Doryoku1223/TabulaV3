@@ -138,6 +138,28 @@ fun StatisticsScreen(
     }
     val ledgerStats = cleanupStats.first
     val ledgerSummary = cleanupStats.second
+
+    // r868（P3-06）：导出用的按日账本原文 + SAF 保存器。
+    // 用 `CreateDocument("text/csv")` 让系统文件选择器接管保存位置，App 不申请存储权限。
+    val ledgerDays = remember {
+        com.tabula.v3.data.repository.CleanupStatsStore(context).days()
+    }
+    val exportLedgerLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri ->
+        // 用户取消时 uri 为 null —— 直接忽略，绝不 `!!`。
+        if (uri != null) {
+            val csv = com.tabula.v3.data.repository.CleanupLedgerCsv.render(ledgerDays)
+            // 写文件放 IO 线程：400 行虽然很快，但主线程碰 ContentResolver 是 lint 与习惯都不允许的。
+            scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openOutputStream(uri)?.use { out ->
+                        out.write(csv.toByteArray(Charsets.UTF_8))
+                    }
+                }
+            }
+        }
+    }
     
     // 存储统计管理器
     val storageStatsManager = remember { StorageStatsManager.getInstance(context) }
@@ -411,7 +433,13 @@ fun StatisticsScreen(
                     summary = ledgerSummary,
                     textColor = textColor,
                     secondaryTextColor = secondaryTextColor,
-                    accentColor = accentColor
+                    accentColor = accentColor,
+                    onExport = {
+                        val stamp = java.time.LocalDate.now()
+                            .format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE)
+                        exportLedgerLauncher.launch("两清-清理记录-$stamp.csv")
+                    },
+                    exportEnabled = ledgerDays.isNotEmpty()
                 )
             }
 
@@ -783,7 +811,10 @@ private fun CleanupLedgerCard(
     summary: com.tabula.v3.data.repository.CleanupLedger.Summary,
     textColor: Color,
     secondaryTextColor: Color,
-    accentColor: Color
+    accentColor: Color,
+    /** P3-06（r868）：导出按日账本为 CSV；null 时不渲染入口（用于无账本场景）。 */
+    onExport: (() -> Unit)? = null,
+    exportEnabled: Boolean = false
 ) {
     val isDarkTheme = LocalIsDarkTheme.current
     Column(
@@ -810,6 +841,22 @@ private fun CleanupLedgerCard(
             color = secondaryTextColor,
             style = MaterialTheme.typography.bodySmall
         )
+
+        // r868（P3-06）：导出按日账本。空账本置灰 —— 导出只有表头的文件没有意义，
+        // 而「按日记录从本版开始」这句已经在上面写过了，这里不重复加提示。
+        onExport?.let { export ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
+            ) {
+                TrailingLink(
+                    text = "导出 CSV",
+                    color = if (exportEnabled) accentColor else secondaryTextColor.copy(alpha = 0.5f),
+                    onClick = export,
+                    enabled = exportEnabled
+                )
+            }
+        }
     }
 }
 
@@ -946,14 +993,20 @@ private fun OpportunityRowsContent(
  * 左侧留 12dp 与标题列拉开距离，上下各 8dp 保证可点高度（行本身还有 8dp 竖向 padding）。
  */
 @Composable
-private fun TrailingLink(text: String, color: Color, onClick: () -> Unit) {
+private fun TrailingLink(
+    text: String,
+    color: Color,
+    onClick: () -> Unit,
+    // r868：默认可用，既有 5 个调用点不受影响；导出链接在空账本时置灰。
+    enabled: Boolean = true
+) {
     Text(
         text = text,
         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
         color = color,
         modifier = Modifier
             .clip(RoundedCornerShape(8.dp))
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(start = 12.dp, top = 8.dp, bottom = 8.dp)
     )
 }

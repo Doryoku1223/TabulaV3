@@ -7,10 +7,10 @@
 
 ### 0. 一句话现状
 
-- **HEAD**（r867，以 `git log -1` 为准），版本 **681 / 0.61.93-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
-- **出货包** = `两清-r867-源码锚点元护栏-0.61.93.apk`（133,695,692 B / md5 `c378387c9b1860cadee89b69acd40a60`）；
-  dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=202`（余量 53，**不急**）。**只发 681**，更早全部作废。
-- **GATE** = `testDebugUnitTest` **1527 通过 / 0 失败 / 8 skipped**（⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量）
+- **HEAD**（r868，以 `git log -1` 为准），版本 **682 / 0.61.94-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **出货包** = `两清-r868-整理记录导出CSV-0.61.94.apk`（133,712,076 B / md5 `34977c9e39270035e9d88e729778e251`）；
+  dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=202`（余量 53，**不急**）。**只发 682**，更早全部作废。
+- **GATE** = `testDebugUnitTest` **1533 通过 / 0 失败 / 8 skipped**（⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量）
   + detekt 0 + lint **0 Error**。
 - **P1-02 大文件拆分已基本完成**：`SettingsScreen.kt` 3427 → **554**（六组行构造 → `SettingsRowEnv.kt`，
   三个选项底栏 → `ThemeModeSheet.kt`）；`CardStack.kt` 3560 → **1710**（`DeckCardView.kt` / `DrawModeParams.kt` 已分出）。
@@ -1188,6 +1188,41 @@ r864 `BatchProgressReminderTest` / `SettingsSeenPhotosPlacementTest`）。根因
 **门禁（681）**：tests **1527 / 0 / 8**（`--rerun-tasks`，+1 条元护栏）+ detekt 0 + lint 0 Error +
 dex **19 个 / 最高 202 PASS**。
 **出货** = `两清-r867-源码锚点元护栏-0.61.93.apk`（133,695,692 B / md5 `c378387c9b1860cadee89b69acd40a60`）。**只发 681。**
+
+### r868（2026-11-26 12:4x）—— P3-06：整理记录导出 CSV（出货 682）
+
+**按夜间留下的 `docs/DESIGN-P3-06-清理记录导出.md` 实现**（设计已写好，代码零实现）。这是今晚唯一
+不需要真机配合的实质功能开发。
+
+**改了三个文件**
+1. **新增 `data/repository/CleanupLedgerCsv.kt`**（纯函数）：`render(days) -> String`。
+   - 带 UTF-8 **BOM**（没有它 Excel 会把中文表头读成乱码，这是导出功能最常见的投诉）；
+   - 行分隔 `\r\n`、末尾不带换行；
+   - 日期 `20261126` → `2026-11-26`（Excel 能直接识别为日期）；
+   - **不做字段转义**，并在注释里写明前提：当前四列全是数字与固定格式日期；将来加「备注」类自由文本
+     **必须**先补 RFC 4180 转义。
+2. `CleanupStatsStore.days()`：新增只读口，把账本格式（`yyyyMMdd:count:bytes;…`）留在数据层 —— 界面不该知道分隔符。
+3. `StatisticsScreen.kt`：账本卡底部加「导出 CSV」链接 + `ActivityResultContracts.CreateDocument("text/csv")`。
+   - 空账本时**置灰**（导出只有表头的文件没有意义）；
+   - uri 为 null（用户取消）直接忽略，**不 `!!`**；
+   - 写文件包 `Dispatchers.IO`。
+
+**单测 `CleanupLedgerCsvTest`（6 条）**：乱序输入按 dayKey 升序 / 表头含 BOM / 日期格式 / 空账本只有表头 /
+每行恰好 4 段（钉住"不转义"前提）/ 畸形键（`20261399`）原样输出且不抛。
+
+**模拟器实测（SM 未动，纯本地功能）**：统计页 → 账本卡「导出 CSV」→ 系统文件选择器（默认名
+`两清-清理记录-20261126.csv`）→ SAVE → `adb shell cat` 回读，内容逐字为：
+
+```
+<BOM>日期,张数,字节,可读大小
+2026-11-26,2,18584,18.58 KB
+```
+
+`xxd` 确认开头是 `efbb bf`（UTF-8 BOM）；`wc -l` = 1，符合「末尾不带换行」的设计。
+
+**门禁（682）**：tests **1533 / 0 / 8**（+6 条导出单测）+ detekt 0 + lint 0 Error +
+dex **19 个 / 最高 202 PASS**。
+**出货** = `两清-r868-整理记录导出CSV-0.61.94.apk`（133,712,076 B / md5 `34977c9e39270035e9d88e729778e251`）。**只发 682。**
 
 ## 🗂 历史与明细
 
