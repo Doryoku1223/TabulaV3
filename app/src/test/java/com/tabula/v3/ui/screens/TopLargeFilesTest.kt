@@ -54,4 +54,29 @@ class TopLargeFilesTest {
     fun `空库返回空`() {
         assertTrue(topLargeFiles(emptyList()).isEmpty())
     }
+
+    // ---- r871（P3-05）：视频一档 ----
+
+    @Test
+    fun `视频档只收视频_降序_上限`() {
+        val many = (1..30L).map { image(it, it * 1000, video = true) } +
+            listOf(image(100, 999_000))   // 一张巨大的照片，不许混进视频档
+        val got = topLargeVideos(many)
+        assertEquals(20, got.size)
+        assertTrue("视频档里不许出现照片", got.all { it.isVideo })
+        assertEquals("最大的视频应排第一", 30000L, got.first().size)
+    }
+
+    @Test
+    fun `照片档与视频档互补不重叠`() {
+        val all = listOf(
+            image(1, 500),
+            image(2, 900, video = true),
+            image(3, 0),
+            image(4, 0, video = true)
+        )
+        assertEquals(listOf(1L), topLargeFiles(all).map { it.id })
+        assertEquals(listOf(2L), topLargeVideos(all).map { it.id })
+        assertTrue(topLargeVideos(emptyList()).isEmpty())
+    }
 }

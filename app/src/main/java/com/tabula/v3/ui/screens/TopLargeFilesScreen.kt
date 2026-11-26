@@ -2,6 +2,9 @@ package com.tabula.v3.ui.screens
 
 import androidx.compose.foundation.background
 import com.tabula.v3.ui.util.LqSizeFormat
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,6 +19,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,7 +40,6 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.tabula.v3.data.model.ImageFile
-import com.tabula.v3.data.repository.StorageStatsManager
 import com.tabula.v3.ui.theme.LqColor
 import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
@@ -45,12 +49,27 @@ import com.tabula.v3.ui.components.LqTopBar
  * r598（对标 LibrePhotos storage hotspots）：**最大 20 张照片**浏览页。
  *
  * 纯浏览（无删除/无操作——删除走查重页或相册页的既有通路），数据=调用方传入的全量
- * 照片按 [topLargeFiles] 排序取前 20。视频不参与（与文字索引同一口径：视频不是
- * 「照片清理」的对象，且 SizeBucket 筛选历史上也只覆盖照片）。
+ * 照片按 [topLargeFiles] 排序取前 20。
+ *
+ * r871（P3-05）：新增**视频**一档。原先视频被排除的理由是"视频不是照片清理的对象"，
+ * 但用户的实际痛点是手机被视频吃满 —— 而视频恰恰是单文件最贵的。两档并存，各自排各自的。
  */
 internal fun topLargeFiles(images: List<ImageFile>, count: Int = 20): List<ImageFile> =
     images.asSequence()
         .filter { !it.isVideo }
+        .filter { it.size > 0 }
+        .sortedByDescending { it.size }
+        .take(count)
+        .toList()
+
+/**
+ * r871（P3-05）：最大的 N 个视频。与 [topLargeFiles] 同一口径（排除 0 字节、按大小降序、取前 N），
+ * 只是把 `isVideo` 的筛选反过来 —— 两个函数不合并成带参数的一个，是为了让各自的护栏
+ * 能独立钉住"视频不混进照片档"这件事（合并后参数传错就无声串档）。
+ */
+internal fun topLargeVideos(images: List<ImageFile>, count: Int = 20): List<ImageFile> =
+    images.asSequence()
+        .filter { it.isVideo }
         .filter { it.size > 0 }
         .sortedByDescending { it.size }
         .take(count)
@@ -68,8 +87,13 @@ fun TopLargeFilesScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val isDarkTheme = LocalIsDarkTheme.current
 
-    val top = remember(images) { topLargeFiles(images) }
+    // r871：照片 / 视频两档。默认照片（与旧行为一致，老用户进来看到的就是原来那张表）。
+    var showVideos by remember { mutableStateOf(false) }
+    val list = remember(images, showVideos) {
+        if (showVideos) topLargeVideos(images) else topLargeFiles(images)
+    }
 
     Column(
         modifier = modifier
@@ -79,13 +103,17 @@ fun TopLargeFilesScreen(
     ) {
         // r601：统一 LqTopBar（原 52dp + 左对齐，比其它页矮 4dp）
         LqTopBar(
-            title = "最大 20 张照片",
+            title = if (showVideos) "最大 20 个视频" else "最大 20 张照片",
             textColor = textColor,
             onBack = onNavigateBack
         )
 
         Text(
-            text = "按文件大小降序 · 不含视频。看一眼哪些照片最占地方，清理走查重页或相册页。",
+            text = if (showVideos) {
+                "按文件大小降序。视频通常单个体积最大，先看这一档最省事。"
+            } else {
+                "按文件大小降序。看一眼哪些照片最占地方，清理走查重页或相册页。"
+            },
             color = secondaryTextColor,
             fontSize = LqFont.Caption,
             modifier = Modifier.padding(
@@ -94,9 +122,37 @@ fun TopLargeFilesScreen(
             )
         )
 
-        if (top.isEmpty()) {
+        // r871：两档切换。用两枚文字胶囊而不是 TabRow —— 本页只有一组二元选择，
+        // Tab 的下划线与整宽分割在这张"清单页"上显得过重。
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    horizontal = 16.dp + com.tabula.v3.ui.components.LqResponsive.wideSideGutter(),
+                    vertical = 4.dp
+                ),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            for ((label, video) in listOf("照片" to false, "视频" to true)) {
+                KindChip(
+                    text = label,
+                    selected = showVideos == video,
+                    textColor = textColor,
+                    secondaryTextColor = secondaryTextColor,
+                    accentColor = accentColor,
+                    isDarkTheme = isDarkTheme,
+                    onClick = { showVideos = video }
+                )
+            }
+        }
+
+        if (list.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("没有照片", color = secondaryTextColor, fontSize = LqFont.Callout)
+                Text(
+                    text = if (showVideos) "没有视频" else "没有照片",
+                    color = secondaryTextColor,
+                    fontSize = LqFont.Callout
+                )
             }
             return@Column
         }
@@ -108,22 +164,42 @@ fun TopLargeFilesScreen(
                 vertical = 8.dp
             )
         ) {
-            items(top, key = { it.id }) { img ->
+            items(list, key = { it.id }) { img ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    AsyncImage(
-                        model = ImageRequest.Builder(context).data(img.uri).crossfade(true).build(),
-                        contentDescription = img.displayName,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(56.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(secondaryTextColor.copy(alpha = 0.12f))
-                    )
+                    if (img.isVideo) {
+                        // 视频不加载首帧：Coil 的视频解码在部分机型上要额外解码器，
+                        // 加载失败会留一个灰块，看起来像坏数据。这里用「胶片格 + 播放箭头」，
+                        // 读者一眼知道是视频，不需要看到某一帧。
+                        Box(
+                            modifier = Modifier
+                                .size(56.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(secondaryTextColor.copy(alpha = 0.12f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.PlayArrow,
+                                contentDescription = "视频",
+                                tint = secondaryTextColor,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                    } else {
+                        AsyncImage(
+                            model = ImageRequest.Builder(context).data(img.uri).crossfade(true).build(),
+                            contentDescription = img.displayName,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(56.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(secondaryTextColor.copy(alpha = 0.12f))
+                        )
+                    }
                     Spacer(Modifier.size(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
@@ -162,4 +238,36 @@ fun TopLargeFilesScreen(
             }
         }
     }
+}
+
+/**
+ * r871：二选一的文字胶囊（照片 / 视频）。
+ *
+ * 选中态用强调色描边 + 淡底，未选中只留文字 —— 与设置页的 `SettingsRowSpec` chip 同一视觉语言，
+ * 但这里不经过 `SettingsRowSpec`（那是搜索结果过滤用的，带搜索词，语义不同）。
+ */
+@Composable
+private fun KindChip(
+    text: String,
+    selected: Boolean,
+    textColor: Color,
+    secondaryTextColor: Color,
+    accentColor: Color,
+    isDarkTheme: Boolean,
+    onClick: () -> Unit
+) {
+    val bg = if (selected) accentColor.copy(alpha = if (isDarkTheme) 0.22f else 0.14f) else Color.Transparent
+    val border = if (selected) accentColor else secondaryTextColor.copy(alpha = 0.35f)
+    Text(
+        text = text,
+        color = if (selected) textColor else secondaryTextColor,
+        fontSize = LqFont.Caption,
+        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(bg)
+            .border(1.dp, border, RoundedCornerShape(50))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 6.dp)
+    )
 }
