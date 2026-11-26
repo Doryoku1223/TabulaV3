@@ -45,7 +45,6 @@ com/liangqing/photos/ui/NasHistoryScreen.kt 7
 com/liangqing/photos/ui/NasReceiptPolicy.kt 4
 com/liangqing/photos/ui/NasSyncScreen.kt 191
 com/liangqing/photos/ui/NasThumbnails.kt 2
-com/liangqing/photos/ui/QuarantineScreen.kt 27
 com/liangqing/photos/ui/ViewModeTogglePolicy.kt 4
 com/liangqing/photos/vision/VisionIndexer.kt 3
 com/liangqing/photos/vision/VisionQueryMap.kt 61

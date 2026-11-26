@@ -92,4 +92,32 @@
     <string name="nas_remaining">%1$d 张待整理</string>
     <string name="nas_processing">正在处理…</string>
     <string name="nas_empty_hint">当前整理范围/类型下没有要整理的 NAS 条目。</string>
+
+
+    <!-- r878（B2）：隔离区 -->
+    <string name="common_delete">删除</string>
+    <string name="common_restore">恢复</string>
+    <string name="common_video">视频</string>
+    <string name="common_photo">照片</string>
+    <string name="quarantine_title">NAS 隔离区</string>
+    <string name="quarantine_intro">被同步删除的照片会先搬到这里。还原 = 搬回原路径；删除 = 先标记待删，提交后永久删除且无法撤销。</string>
+    <string name="quarantine_loading">读取中…</string>
+    <string name="quarantine_no_nas">还没配好 NAS 地址、账号或共享路径。</string>
+    <string name="quarantine_failed">失败：%1$s</string>
+    <string name="quarantine_empty">隔离区是空的。</string>
+    <string name="quarantine_staged">%1$d 项待删除 · 提交后无法恢复</string>
+    <string name="quarantine_commit">提交</string>
+    <string name="quarantine_last_failed">上一次操作失败：</string>
+    <string name="quarantine_retry_failed">只重试失败项（%1$d）</string>
+    <string name="quarantine_partial">读取不完整：%1$s</string>
+    <string name="quarantine_staged_badge">待删</string>
+    <string name="quarantine_commit_title">永久删除 %1$d 项？</string>
+    <string name="quarantine_commit_message">提交后会从 NAS 隔离区逐条删除，删掉后无法恢复；手机上的照片不受影响。</string>
+    <string name="quarantine_commit_confirm">确认提交</string>
+    <string name="quarantine_phone_title">手机上也要恢复吗？</string>
+    <string name="quarantine_phone_message">已把 %1$d 项还原到 NAS。手机相册里如果还留着它们的回收站记录，可以一并恢复。</string>
+    <string name="quarantine_phone_go">去手机端恢复</string>
+    <string name="quarantine_phone_skip">不用了</string>
+    <string name="quarantine_thumb_video">视频缩略图</string>
+    <string name="quarantine_thumb_photo">照片缩略图</string>
 </resources>

@@ -186,8 +186,8 @@ fun QuarantineScreen(
     // 根容器：查看器覆盖层（SwipeableViewerOverlay）需要显式叠在整理页之上。
     Box(Modifier.fillMaxSize()) {
     CollectionScreen(
-        title = "NAS 隔离区",
-        subtitle = "被同步删除的照片会先搬到这里。还原 = 搬回原路径；删除 = 先标记待删，提交后永久删除且无法撤销。",
+        title = context.getString(com.tabula.v3.R.string.quarantine_title),
+        subtitle = context.getString(com.tabula.v3.R.string.quarantine_intro),
         entries = remember(items) {
             items.map { item ->
                 CollectionEntry(
@@ -207,10 +207,10 @@ fun QuarantineScreen(
             }.toImmutableList()
         },
         emptyText = when {
-            vm.state is QuarantineUiState.Loading -> "读取中…"
-            vm.state is QuarantineUiState.MissingConfiguration -> "还没配好 NAS 地址、账号或共享路径。"
-            vm.state is QuarantineUiState.Failed -> "失败：${(vm.state as QuarantineUiState.Failed).message}"
-            else -> "隔离区是空的。"
+            vm.state is QuarantineUiState.Loading -> context.getString(com.tabula.v3.R.string.quarantine_loading)
+            vm.state is QuarantineUiState.MissingConfiguration -> context.getString(com.tabula.v3.R.string.quarantine_no_nas)
+            vm.state is QuarantineUiState.Failed -> context.getString(com.tabula.v3.R.string.quarantine_failed, (vm.state as QuarantineUiState.Failed).message)
+            else -> context.getString(com.tabula.v3.R.string.quarantine_empty)
         },
         onBack = leave,
         // 下拉刷新 = 真的重新拉一遍隔离区清单（PROPFIND），不是重画旧列表。
@@ -233,7 +233,7 @@ fun QuarantineScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        "${vm.staged.size} 项待删除 · 提交后无法恢复",
+                        context.getString(com.tabula.v3.R.string.quarantine_staged, vm.staged.size),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onErrorContainer,
                         maxLines = 1,
@@ -242,10 +242,10 @@ fun QuarantineScreen(
                         modifier = Modifier.weight(1f)
                     )
                     TextButton(onClick = { vm.cancelStaged() }) {
-                        Text("撤销", color = MaterialTheme.colorScheme.onErrorContainer)
+                        Text(context.getString(com.tabula.v3.R.string.common_undo), color = MaterialTheme.colorScheme.onErrorContainer)
                     }
                     TextButton(onClick = { confirmSubmit = true }) {
-                        Text("提交", color = MaterialTheme.colorScheme.error)
+                        Text(context.getString(com.tabula.v3.R.string.quarantine_commit), color = MaterialTheme.colorScheme.error)
                     }
                 }
             }
@@ -262,7 +262,7 @@ fun QuarantineScreen(
             vm.lastRestoreFailure?.let { message ->
                 Column(Modifier.padding(horizontal = PageInsets.CONTENT_HORIZONTAL, vertical = 2.dp)) {
                     Text(
-                        "上一次操作失败：" + restoreFailureText(message),
+                        context.getString(com.tabula.v3.R.string.quarantine_last_failed) + restoreFailureText(message),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error
                     )
@@ -270,7 +270,7 @@ fun QuarantineScreen(
                     if (vm.lastFailedItems.isNotEmpty()) {
                         // r654（UI 自查）：OutlinedButton → LqButton（r650 规矩收尾；默认描边浅色玻璃隐形）。
                         com.tabula.v3.ui.components.LqButton(
-                            text = "只重试失败项（${vm.lastFailedItems.size}）",
+                            text = context.getString(com.tabula.v3.R.string.quarantine_retry_failed, vm.lastFailedItems.size),
                             onClick = {
                                 val failed = vm.lastFailedItems
                                 vm.restoreMany(failed)
@@ -284,7 +284,7 @@ fun QuarantineScreen(
             }
             listing?.incompleteBecause?.forEach { reason ->
                 Text(
-                    "读取不完整：$reason",
+                    context.getString(com.tabula.v3.R.string.quarantine_partial, reason),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.padding(horizontal = PageInsets.CONTENT_HORIZONTAL, vertical = 2.dp)
@@ -297,13 +297,13 @@ fun QuarantineScreen(
             // 这里只放动作项，与回收站 / 相册页一致，不再自带一层 BatchActionRow。
             BatchActionItem(
                 icon = Icons.Outlined.Restore,
-                label = "还原",
+                label = context.getString(com.tabula.v3.R.string.common_restore),
                 tint = com.tabula.v3.ui.theme.TabulaColors.SuccessGreen,
                 onClick = { if (picked.isNotEmpty() && !vm.working) vm.restoreMany(picked) }
             )
             BatchActionItem(
                 icon = Icons.Outlined.Delete,
-                label = "删除",
+                label = context.getString(com.tabula.v3.R.string.common_delete),
                 tint = com.tabula.v3.ui.theme.TabulaColors.DangerRed,
                 onClick = {
                     // r358：只标记待删，零网络请求；提交 / 离开页面才真删。
@@ -320,7 +320,7 @@ fun QuarantineScreen(
                     // r358：待删项仍留在宫格里，用红角标标出来；提交后才从清单摘除。
                     if (vm.isStaged(entry.id)) {
                         Text(
-                            "待删",
+                            context.getString(com.tabula.v3.R.string.quarantine_staged_badge),
                             color = Color.White,
                             fontSize = LqFont.Micro,
                             fontWeight = FontWeight.Bold,
@@ -419,10 +419,10 @@ fun QuarantineScreen(
 
     if (confirmSubmit) {
         com.tabula.v3.ui.components.LqConfirmDialog(
-            title = "永久删除 ${vm.staged.size} 项？",
-            text = "提交后会从 NAS 隔离区逐条删除，删掉后无法恢复；手机上的照片不受影响。",
-            confirmText = "确认提交",
-            cancelText = "取消",
+            title = context.getString(com.tabula.v3.R.string.quarantine_commit_title, vm.staged.size),
+            text = context.getString(com.tabula.v3.R.string.quarantine_commit_message),
+            confirmText = context.getString(com.tabula.v3.R.string.quarantine_commit_confirm),
+            cancelText = context.getString(com.tabula.v3.R.string.common_cancel),
             isDestructive = true,
             onConfirm = {
                 confirmSubmit = false
@@ -435,10 +435,10 @@ fun QuarantineScreen(
     if (vm.phoneRestorePrompt.isNotEmpty()) {
         val prompt = vm.phoneRestorePrompt
         com.tabula.v3.ui.components.LqConfirmDialog(
-            title = "手机上也要恢复吗？",
-            text = "已把 ${prompt.size} 项还原到 NAS。手机相册里如果还留着它们的回收站记录，可以一并恢复。",
-            confirmText = "去手机端恢复",
-            cancelText = "不用了",
+            title = context.getString(com.tabula.v3.R.string.quarantine_phone_title),
+            text = context.getString(com.tabula.v3.R.string.quarantine_phone_message, prompt.size),
+            confirmText = context.getString(com.tabula.v3.R.string.quarantine_phone_go),
+            cancelText = context.getString(com.tabula.v3.R.string.quarantine_phone_skip),
             onConfirm = {
                 vm.dismissPhoneRestorePrompt()
                 restoreScope.launch {
@@ -470,6 +470,8 @@ private fun QuarantineThumbnail(
     modifier: Modifier = Modifier,
     onLoaded: (Bitmap) -> Unit = {}
 ) {
+    // r878：缩略图组件也需要 context 取无障碍文案。
+    val context = androidx.compose.ui.platform.LocalContext.current
     val isVideo = isVideoName(item.displayName)
     val targetPx = with(LocalDensity.current) { THUMB_TARGET_DP.dp.toPx().toInt() }
     var frame by remember(item.path.value) { mutableStateOf<Bitmap?>(null) }
@@ -499,21 +501,21 @@ private fun QuarantineThumbnail(
         when {
             bitmap != null -> Image(
                 bitmap = bitmap.asImageBitmap(),
-                contentDescription = if (isVideo) "视频缩略图" else "照片缩略图",
+                contentDescription = if (isVideo) context.getString(com.tabula.v3.R.string.quarantine_thumb_video) else context.getString(com.tabula.v3.R.string.quarantine_thumb_photo),
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop
             )
 
             isVideo -> Icon(
                 Icons.Outlined.PlayCircleOutline,
-                contentDescription = "视频",
+                contentDescription = context.getString(com.tabula.v3.R.string.common_video),
                 tint = LqColor.secondaryText(),
                 modifier = Modifier.size(26.dp)
             )
 
             else -> Icon(
                 Icons.Outlined.Image,
-                contentDescription = "照片",
+                contentDescription = context.getString(com.tabula.v3.R.string.common_photo),
                 tint = LqColor.secondaryText(),
                 modifier = Modifier.size(26.dp)
             )

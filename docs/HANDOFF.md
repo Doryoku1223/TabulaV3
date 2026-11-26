@@ -7,7 +7,7 @@
 
 ### 0. 一句话现状
 
-- **HEAD**（r877，以 `git log -1` 为准），版本 **691 / 0.62.3-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **HEAD**（r878，以 `git log -1` 为准），版本 **692 / 0.62.4-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
 - **出货包** = `两清-r876-牌堆文案与无障碍进资源-0.62.2.apk`（133,806,144 B / md5 `6ccd2ffa8cfa988602f0ba19449ea66e`）；
   dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=202`（余量 53，**不急**）。**只发 690**，更早全部作废。
 - **GATE** = `testDebugUnitTest` **1547 通过 / 0 失败 / 8 skipped**（⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量）
@@ -1458,6 +1458,24 @@ i18n 基线降到 **135 文件 / 2060 处**（本轮 −14）。
 仍 PASS，但要记着：这一屏是唯一在涨的，下次动它时先看这条。
 
 **出货** = `两清-r877-回执判据改枚举-0.62.3.apk`（133,811,060 B / md5 `e7641a89ae699ff5f90b8bd94b686e72`）。**只发 691。**
+
+### r878（2026-11-26 18:2x）—— i18n B2 第一页：隔离区（出货 692）
+
+**B2 盘点**（按文件）：`CollectionPages` 70 / `AlbumCleanupScopePage` 58 / `AlbumViewScreen` 53 /
+`CollectionScreen` 42 / `RecycleBinScreen` 34 / `QuarantineScreen` 27 / `PhotoSearchScreen` 25，合计 **311**。
+一轮做不完，按页推进；本轮取最独立的**隔离区**。
+
+**改动**：`QuarantineScreen.kt` 的 27 条全部进资源（标题/说明/空态/待删计数/提交确认/手机端恢复提示/
+缩略图无障碍名），新增 `quarantine_*` 24 个键 + 复用 `common_delete` / `common_restore` / `common_undo` /
+`common_video` / `common_photo`。
+
+**踩坑**：给 `QuarantineThumbnail` 补 `context` 时插错了位置 —— 落进了 `onLoaded: (Bitmap) -> Unit = {`
+的默认 lambda 里，报「@Composable invocations can only happen from the context of a @Composable function」。
+教训：**往函数里插 `val` 前先确认插的是函数体，不是参数默认值**（`= {` 与 `) {` 长得很像）。
+
+**门禁（692）**：tests **1547 / 0 / 8** + detekt 0 + lint 0 Error + dex **19 个 / 最高 207 PASS**（余量 48）。
+i18n 基线 **134 文件 / 2033 处**（本轮 −27）。
+**出货** = `两清-r878-隔离区文案进资源-0.62.4.apk`（133,823,152 B / md5 `325bc3a2e6566cca34772879cb50d9bd`）。**只发 692。**
 
 ## 🗂 历史与明细
 

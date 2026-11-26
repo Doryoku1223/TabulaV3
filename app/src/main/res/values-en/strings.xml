@@ -96,4 +96,32 @@
     <string name="nas_remaining">%1$d left to sort</string>
     <string name="nas_processing">Working…</string>
     <string name="nas_empty_hint">Nothing to sort in the current scope or type.</string>
+
+
+    <!-- r878（B2）：隔离区 -->
+    <string name="common_delete">Delete</string>
+    <string name="common_restore">Restore</string>
+    <string name="common_video">Video</string>
+    <string name="common_photo">Photo</string>
+    <string name="quarantine_title">NAS Quarantine</string>
+    <string name="quarantine_intro">Photos deleted during sync are moved here first. Restore puts them back at the original path; Delete marks them, and submits permanently removes them with no undo.</string>
+    <string name="quarantine_loading">Loading…</string>
+    <string name="quarantine_no_nas">NAS address, account or share path is not configured yet.</string>
+    <string name="quarantine_failed">Failed: %1$s</string>
+    <string name="quarantine_empty">Quarantine is empty.</string>
+    <string name="quarantine_staged">%1$d marked for deletion · cannot be undone after submit</string>
+    <string name="quarantine_commit">Submit</string>
+    <string name="quarantine_last_failed">Last operation failed:</string>
+    <string name="quarantine_retry_failed">Retry failed items only (%1$d)</string>
+    <string name="quarantine_partial">Incomplete listing: %1$s</string>
+    <string name="quarantine_staged_badge">To delete</string>
+    <string name="quarantine_commit_title">Permanently delete %1$d items?</string>
+    <string name="quarantine_commit_message">They will be deleted from NAS Quarantine one by one. This cannot be undone; photos on your phone are not affected.</string>
+    <string name="quarantine_commit_confirm">Submit</string>
+    <string name="quarantine_phone_title">Restore on your phone too?</string>
+    <string name="quarantine_phone_message">%1$d items were restored to the NAS. If your phone gallery still has them in its recycle bin, you can restore them as well.</string>
+    <string name="quarantine_phone_go">Restore on phone</string>
+    <string name="quarantine_phone_skip">Not now</string>
+    <string name="quarantine_thumb_video">Video thumbnail</string>
+    <string name="quarantine_thumb_photo">Photo thumbnail</string>
 </resources>
