@@ -1595,7 +1595,10 @@ private fun DraggableAlbumsGridInternal(
     val itemWidth = remember { mutableFloatStateOf(0f) }
     val itemHeight = remember { mutableFloatStateOf(0f) }
     val itemSpacing = with(density) { 8.dp.toPx() }  // ??????
-    val columnsPerRow = 3
+    // r884（拍板）：320dp + 大字号（≥1.5）时 3 列降 2 列。3 列在 320dp 下每格仅 93dp，
+    // 30sp 字号只放得下 4 个字形 ⇒ 图集名全变「Cam…」「Scre…」，用户认不出。
+    // 2 列每格 144dp，「Camera」完整、「Screenshots」→「Screens…」可辨。其余情况仍是 3 列不变。
+    val columnsPerRow = if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f) 2 else 3
     
     // ========== ???????????? ==========
     // ????????????? Y ???????????
@@ -2075,7 +2078,10 @@ private fun SimpleAlbumsGridInternal(
     disableImageLoading: Boolean = false
 ) {
     val context = LocalContext.current
-    val columnsPerRow = 3
+    // r884（拍板）：320dp + 大字号（≥1.5）时 3 列降 2 列。3 列在 320dp 下每格仅 93dp，
+    // 30sp 字号只放得下 4 个字形 ⇒ 图集名全变「Cam…」「Scre…」，用户认不出。
+    // 2 列每格 144dp，「Camera」完整、「Screenshots」→「Screens…」可辨。其余情况仍是 3 列不变。
+    val columnsPerRow = if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f) 2 else 3
     
     // ????????????????????? + ?????
     val hasCreateButton = onCreateAlbumClick != null

@@ -92,8 +92,13 @@ class LqResponsiveTest {
         val albums = read("com/tabula/v3/ui/components/CategorizedAlbumsView.kt")
         assertTrue("图库图集网格是这里的 DraggableAlbumsGridInternal",
             albums.contains("private fun DraggableAlbumsGridInternal("))
-        assertTrue("图集网格列数是固定 3（不是令牌）：改它等于改用户可见列数",
-            albums.contains("val columnsPerRow = 3"))
+        // r884（用户拍板）：不再是固定 3 —— 320dp + 大字号（≥1.5）时降 2 列，否则仍 3 列。
+        // 两处栅格（DraggableAlbumsGridInternal 与 Simple 分支）必须同时遵守，
+        // 否则前 500ms 走 Simple 时会闪一下 3 列。
+        val columnRule = "fontScale >= 1.5f) 2 else 3"
+        assertEquals("列数规则要出现两次（Draggable + Simple）", 2,
+            Regex(Regex.escape(columnRule)).findAll(albums).count())
+        assertTrue("默认仍是 3 列（规则写成 2 else 3）", albums.contains(columnRule))
         assertTrue("NAS 瓦片区与图集共用同一栅格常量", albums.contains("const val COLUMNS = 3"))
         val albumView = read("com/tabula/v3/ui/screens/AlbumViewScreen.kt")
         assertTrue("相册内网格列数要按宽屏 +1", albumView.contains("LqResponsive.photoGridColumns(local.gridColumns)"))

@@ -1125,7 +1125,10 @@ private fun RecycleBinTopBar(
     // 宽度账（屏宽 − 24dp 顶栏内边距 − 44dp 返回 − 三件套）：320dp×1.0 时「清空」只要 60dp，
     // 文字列还剩 98dp（标题 60dp 放得下），所以只有「窄屏 + 大字号」这一组才把它收进 ⋮：
     // 320dp×2.0 时「清空」要 88dp，文字列只剩 70dp —— 标题会被压成「回…」，挪进菜单后是 158dp。
-    val clearInMenu = com.tabula.v3.ui.components.LqResponsive.isCompact() &&
+    // r884（拍板：清空**不移进 ⋮**，改缩成图标）。r591 定的是「清空必须常驻」，藏进二级菜单等于
+    // 逼用户去翻，危险操作反而更难找；腾空间的正确做法是「同一位置、更小的形态」：
+    // 320dp×2.0 下带字按钮要 88dp，图标只要 40dp —— 文字区从 70dp 回到 118dp，标题 3 字放得下。
+    val clearAsIcon = com.tabula.v3.ui.components.LqResponsive.isCompact() &&
         com.tabula.v3.ui.theme.FontScalePolicy.isCompact(
             androidx.compose.ui.platform.LocalDensity.current.fontScale
         )
@@ -1238,38 +1241,24 @@ private fun RecycleBinTopBar(
                         }
                     )
                 }
-                // r884（窄屏 + 大字号收纳，配合顶栏注释里的宽度账）：320dp×2.0 时文字区实得约 158dp
-                // （320 − 左右内边距 24 − 返回 44 − 宫格切换 34 − ⋮ 48 − LqTopBar 自带右边距 12），
-                // 再塞 88dp 的「清空」就只剩 70dp（标题 3 字要 120dp，会被压成「回…」）。
-                // 这里把「清空」收进本菜单：仍是一次点按可达、危险红语义不变，
-                // 批量路径（全选 + 彻底删除）也仍然在；常规字号/宽屏（≥400dp 或 字号默认）保持常驻按钮原样。
-                if (clearInMenu && itemCount > 0) {
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                text = context.getString(com.tabula.v3.R.string.recycle_empty_action),
-                                color = TabulaColors.DangerRed,
-                                fontWeight = FontWeight.Medium
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Outlined.DeleteForever,
-                                contentDescription = null,
-                                tint = TabulaColors.DangerRed,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        },
-                        onClick = {
-                            menuOpen = false
-                            onClearAll()
-                        }
-                    )
-                }
             }
         }
 
-        if (!clearInMenu && itemCount > 0) {
+        if (clearAsIcon && itemCount > 0) {
+            // 极端档（320dp + 大字号）：同一位置保留「清空」，但只占 40dp。
+            // 红色仍承载危险语义，contentDescription 给无障碍（图标没有文字可读）。
+            IconButton(
+                onClick = onClearAll,
+                modifier = Modifier.size(40.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.DeleteForever,
+                    contentDescription = context.getString(com.tabula.v3.R.string.recycle_empty_bin),
+                    tint = TabulaColors.DangerRed,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+        } else if (itemCount > 0) {
             // r401（液态玻璃续收，r400 队列①）：玻璃主题下「清空」从红色半透明实心块
             // 换成 GlassControls 同套的「白玻璃 + 细边」，危险语义由红字承载
             // （与确认框内 isDestructive 红字同一语言）；非玻璃主题维持旧红色淡底零改动。
