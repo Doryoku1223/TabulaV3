@@ -286,6 +286,8 @@ private fun DropTargetChip(
         )
         val tokens = com.tabula.v3.ui.components.glassDockTokens(intensity, isDarkTheme)
         val chipText = LqColor.primaryText(isDarkTheme)
+        // r881：浅色磨砂底降通透后，chip 文字靠极性阴影分离
+        val chipTextShadow = com.tabula.v3.ui.components.rememberGlassTextShadow(isDarkTheme)
         com.tabula.v3.ui.components.liquidglass.BackdropGlassSurface(
             layer = backdropLayer,
             modifier = Modifier
@@ -323,7 +325,8 @@ private fun DropTargetChip(
                     maxLines = 1,
                     // r860（普查 A-2）：chip 里是用户自定义图集名，固定槽宽下要省略号。
                     overflow = TextOverflow.Ellipsis,
-                    letterSpacing = 0.3.sp
+                    letterSpacing = 0.3.sp,
+                    style = androidx.compose.material3.LocalTextStyle.current.copy(shadow = chipTextShadow)
                 )
                 if (alreadyIn) {
                     Spacer(modifier = Modifier.width(4.dp))

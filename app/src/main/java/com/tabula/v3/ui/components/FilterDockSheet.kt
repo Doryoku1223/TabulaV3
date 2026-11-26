@@ -233,6 +233,8 @@ fun FilterDock(
     val highlightBrush = glassHighlightBrush(tokens, isDarkTheme)
     val borderBrush = glassBorderBrush(tokens)
     val dockText = LqColor.primaryText(isDarkTheme)
+    // r881：浅色磨砂底降通透后，真玻璃分支的「筛选」二字靠极性阴影分离
+    val glassTextShadow = rememberGlassTextShadow(isDarkTheme)
     val useRealBackdrop = backdropLayer != null &&
         LocalLiquidGlassEnabled.current &&
         com.tabula.v3.ui.components.liquidglass.LiquidGlassCapability.canBlur
@@ -282,7 +284,8 @@ fun FilterDock(
                     fontSize = LqFont.Body,
                     color = dockText,
                     // r487：与首页 ModeToggle 选中项字重同款。
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    style = androidx.compose.material3.LocalTextStyle.current.copy(shadow = glassTextShadow)
                 )
             }
         }

@@ -1,6 +1,7 @@
 package com.tabula.v3.ui.components
 
 import java.io.File
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -79,6 +80,32 @@ class GlassRefractionTest {
             s.contains("RenderEffect.createChainEffect(blurEffect, refractionEffect)") &&
                 s.contains(".graphicsLayer { renderEffect = composeEffect }")
         )
+    }
+
+    @Test
+    fun `geometric refraction stays inside the single blur node`() {
+        val s = source("com/tabula/v3/ui/components/liquidglass/BackdropGlassSurface.kt")
+        assertTrue(
+            "r884：几何折射需要环形路径构造器（外形状 − 内缩同形状）",
+            s.contains("private fun ringPathFor(")
+        )
+        assertTrue("r884：环带内要重画同一张层（clipPath + scale + drawLayer）",
+            s.contains("clipPath(ring)") && s.contains("scale("))
+        assertTrue("r884：带宽必须是可关参数（查看器要传 0.dp）",
+            s.contains("refractionBand: Dp = 8.dp"))
+        assertTrue("r884：内移量必须是可调参数",
+            s.contains("refractionInset: Dp = 2.5.dp"))
+        // 防回归的关键一条：整份文件里只能有 ONE 个挂 composeEffect 的 graphicsLayer。
+        // 为了折射再开一个 —— 那就是 r697 的「两节点嵌套」，blur 与 shader 会双双失效。
+        val blurNodes = Regex("\\.graphicsLayer \\{ renderEffect = composeEffect \\}").findAll(s).count()
+        assertEquals("r884：折射必须在已有的模糊节点内完成，不许新增第二个 renderEffect 节点", 1, blurNodes)
+    }
+
+    @Test
+    fun `viewer opt out of geometric refraction`() {
+        val s = source("com/tabula/v3/ui/components/SwipeableViewerOverlay.kt")
+        val off = Regex("refractionBand = 0\\.dp").findAll(s).count()
+        assertEquals("查看器两处 clear 玻璃都不做折射", 2, off)
     }
 
     @Test

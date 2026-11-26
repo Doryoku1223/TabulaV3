@@ -7,10 +7,10 @@
 
 ### 0. 一句话现状
 
-- **HEAD**（r884，以 `git log -1` 为准），版本 **699 / 0.62.11-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **HEAD**（r885，以 `git log -1` 为准），版本 **700 / 0.62.12-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
 - **出货包** = `两清-r876-牌堆文案与无障碍进资源-0.62.2.apk`（133,806,144 B / md5 `6ccd2ffa8cfa988602f0ba19449ea66e`）；
   dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=202`（余量 53，**不急**）。**只发 690**，更早全部作废。
-- **GATE** = `testDebugUnitTest` **1547 通过 / 0 失败 / 8 skipped**（⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量）
+- **GATE** = `testDebugUnitTest` **1558 通过 / 0 失败 / 8 skipped**（⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量）
   + detekt 0 + lint **0 Error**。
 - **P1-02 大文件拆分已基本完成**：`SettingsScreen.kt` 3427 → **554**（六组行构造 → `SettingsRowEnv.kt`，
   三个选项底栏 → `ThemeModeSheet.kt`）；`CardStack.kt` 3560 → **1710**（`DeckCardView.kt` / `DrawModeParams.kt` 已分出）。
@@ -1630,6 +1630,51 @@ r591 定过「清空必须常驻」—— 危险操作藏进二级菜单等于�
 **⚠️ 版本号被并行会话占用**：我原本排 698 / 0.63.0，但那一刻 `build.gradle.kts` 里已经是
 698 / 0.62.10（另一个会话改的），出货脚本按「文件名版本 ≠ 包内版本」直接拒了。退到 **699 / 0.62.11**。
 **并行撞号已经是本轮第三次**（r881→r882、695→696、698→699），凡是共享 `build.gradle.kts` 的并行都建议先查一次当前值再排号。
+
+### r885（2026-11-26 21:5x）—— 液态玻璃三批落地：通透 / 按压 / 折射（出货 700）
+
+**起点**：用户要「类似 iOS 27 的液态玻璃」。诊断出的三个**机制性**原因（不是参数没调好）：
+① 浅色磨砂底 0.67 ⇒ 只透出三成背景，读作不透明白药丸；② lensing 在 r697 被证明与 blur 不可共存而放弃；
+③ 高光是编译期常量（全仓无传感器/滚动驱动）。iOS 的「液态」只在运动中出现，纯静态调参永远不像。
+
+**第一批 · 通透度（真机 A/B 已验）**
+`glassLegibilityAlpha` 浅色 `0.52..0.82 → 0.28..0.52`（默认 0.67→0.40）。**深色不动**——r515 真机实拍过，
+深底降磨砂只会把「背后白字与控件文字叠读」放回来。可读性改由新令牌 `rememberGlassTextShadow`
+（极性阴影：深字配白晕、白字配黑晕，iOS vibrancy 的思路）承担，已接 ModeToggle / FilterDock /
+FixedTagBar / AlbumDropTarget 四处真玻璃文字。
+**验**：同机型同页截图，改前胶囊内一片均匀白雾，改后能读出背后 doc 的表格线、蓝色高亮与彩字（`.shots/r881_ab.png`）。
+
+**第二批 · 输入响应**
+- 按压聚光做进 `BackdropGlassSurface` 底层：`PointerEventPass.Initial` **只观察不消费** ⇒ clickable/滚动/手势
+  全不受影响，5 处玻璃零改动自动获得。`pressGlowAlpha=0.14`、`pressTintBoost=0.30`，按下 90ms 进、松开 260ms 散。
+  松手判定用「changes 里还有没有按下的指头」，**不要等 Release**——手势被上层抢走时收不到它，高光会永久卡亮。
+- 查看器两处（页码条 / 提示胶囊）显式 `pressGlowAlpha = 0f`：那里触摸语义是切图/关闭。
+- ModeToggle 拇指液滴：切换时沿运动方向 1.045 拉伸 + 低阻尼回弹。**独立 Animatable**，
+  不许改写 offsetX 主动画（那条带着 reduceMotion 的 snap 分支）。
+- 真机实测：按压生效但弱（像素最大差 16/255）——白色玻璃压白文档时「白上加白」是天生物理限制，
+  iOS 靠缩放+触觉补。要更强就加按压缩放（未做）。
+
+**第三批 · 几何环带折射（绕开 r697 的第二条路）**
+`refractionBand=8dp / refractionInset=2.5dp`。在**已有的那个**模糊节点里把录制层再画一遍
+（`clipPath(环形) { scale(分轴) }`），环带内看到「靠内 2.5dp」的内容 ⇒ 边缘错开、读作折弯。
+**零新增离屏层**——这是与 r697「两节点嵌套双双失效」的关键区别；护栏 `GlassRefractionTest` 钉死
+「整份文件只能有 1 个挂 composeEffect 的 graphicsLayer」。
+**参数定稿史**：初版 6/4（位移:带宽 ≈ 0.67）在深色 + 高对比文字背景上重影明显（标题被读出两层），
+改 8/2.5（≈ 0.31）后消失。**比值不许回到 0.5 以上**；查看器两处传 `refractionBand = 0.dp`。
+环形路径只支持 Rounded/Rectangle 两类 Outline（覆盖 Pill），Generic 返回 null 自动跳过折射。
+
+**门禁（700）**：tests **1558 / 0 / 8** + detekt 0 + lint 0 Error。`lint-results-debug.html` 因被并行进程占用
+写不进去导致任务红，但 XML 里 Error/Fatal = **0**，且改动 4 个文件零条目（无行号漂移翻旧账）。
+
+**仍然没做（下一手的起点）**
+- **动态高光**（滚动/触摸驱动）—— 「液态感」的最后一层，成本最低收益最高。
+- **自适应明暗只 1/5 处**（仅 ModeToggle 开 adaptiveTint）—— 铺开可顺带治「顶栏图标玻璃在浅色近白底上隐形」。
+- **按压缩放**（0.97）—— 白底上唯一能看见的按压反馈。
+- 色散：几何法能勉强给一点，但会加重重影，判定不做。
+- N7 无障碍只能部分移植：Android 没有「降低透明度」系统开关，「减弱动态」已有。
+
+**撞号**：本轮排号被并行会话连续占用（698→699→700），三次改号。**排号前必须 `grep versionCode` 现查。**
+
 
 ## 🗂 历史与明细
 

@@ -1,7 +1,13 @@
 package com.tabula.v3.ui.components
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 
 /**
  * r464：玻璃强度（iOS 27 N5 滑块 0..100）到各视觉通道的映射——从 ModeToggle 抽出，
@@ -150,20 +156,54 @@ internal fun glassBlurRadiusDp(intensity: Float): Float = glassMix(14f, 18f, int
  * r487 / N7：可读性磨砂底 alpha。玻璃压在高对比照片上时，仅靠 0.08 染色挡不住背后的
  * 文字轮廓 ⇒ 胶囊文字与内容「打架」。这层底垫在模糊内容之上、玻璃染色之下，
  * 深色用烟熏深色而非白雾（白雾在深底上会发灰且压不住）。
- * r487 真机/模拟器双轮实测：0.48 仍挡不住网格里的高对比占位图标与截图文字，
- * 会上调到默认档浅 0.67 / 深 0.59（两端 0.52..0.82 / 0.44..0.74）。
- * 玻璃感由「背后大色块的明暗走向 + 细亮边 + 上缘柔光」提供，不靠把文字直接压在照片上。
+ *
+ * ⚠️ r881 方向修正（用户拍板「先做通透度」）：r487 那一轮把浅色一路顶到 0.67，
+ * 是为了独自承担「文字不被背后内容盖住」。代价是**玻璃只透出约三分之一背景**，
+ * 观感从「液态玻璃」退化成「不透明的白药丸」——这正是 r880 之前用户反复说
+ * 「不像 iOS」的机制性原因。iOS 的分工不是这样：玻璃负责通透，可读性由
+ * **文字本身的 vibrancy**（字重 + 极性阴影，见 [rememberGlassTextShadow]）承担。
+ * 所以浅色改为 0.28..0.52（默认档 0.40，透出约六成背景），深色保持不动——
+ * 深色磨砂底是 #1C1C1E 深灰黑，本来就在吸光，降它换不来通透、只会把
+ * r514 实拍到的「背后白字截图与控件文字叠读」放回来。
  */
 internal fun glassLegibilityAlpha(intensity: Float, isDarkTheme: Boolean): Float =
     if (isDarkTheme) {
-        // r515 / D11（用户拍板）：r487 的 0.44..0.74 在深色清单页挡不住背后的高对比
-        // 白字截图（r514 真机实拍文字与「筛选」叠读）。0.60..0.90 ⇒ 默认档约 0.75，
-        // 仍随强度滑块联动；r487「深色必须比浅色克制」的假设随之作废，见护栏说明。
+        // r515 / D11（用户拍板，r881 复核保留）：深色清单页背后是高对比白字截图，
+        // 0.44..0.74 挡不住（r514 真机实拍叠读）。0.60..0.90 ⇒ 默认档约 0.75。
         glassMix(0.60f, 0.90f, intensity)
     } else {
-        glassMix(0.52f, 0.82f, intensity)
+        // r881：0.52..0.82 → 0.28..0.52。默认档 0.67 → 0.40，透出背景由三成提到六成。
+        glassMix(0.28f, 0.52f, intensity)
     }
 
 internal fun glassLegibilityColor(intensity: Float, isDarkTheme: Boolean): Color =
     (if (isDarkTheme) Color(0xFF1C1C1E) else Color.White)
         .copy(alpha = glassLegibilityAlpha(intensity, isDarkTheme))
+
+/** 文字阴影的模糊半径（dp）。3dp ≈ 3x 屏 9px，细到只在字缘起一圈分离，不糊字。 */
+private val glassTextShadowBlur = 3.dp
+
+/**
+ * r881：玻璃上文字的「极性阴影」—— 可读性从磨砂底转移到文字自身的最后一环。
+ *
+ * 为什么是**相反色**而不是统一黑影：
+ * - 浅色玻璃上文字是深色（#1C1C1E / #6C6C70）。压在深色照片上时，黑影只会让字更黑、
+ *   与背景一起糊掉；**白晕**才把深字从深背景里「托」出来。
+ * - 深色玻璃上文字是白色，对称地需要黑晕。
+ * 这就是 iOS vibrancy 的极性处理思路（浅底提亮、深底压暗），不是给所有字加一层黑投影。
+ *
+ * 前提：只用在**真玻璃面**里的文字。内容层卡片（[lqContentCardSurface]）不需要，
+ * 那里是实色底、字与底本来就有 4.5:1 以上的对比。
+ */
+@Composable
+internal fun rememberGlassTextShadow(isDarkTheme: Boolean): Shadow {
+    val density = LocalDensity.current
+    return remember(isDarkTheme, density) {
+        val blurPx = with(density) { glassTextShadowBlur.toPx() }
+        Shadow(
+            color = if (isDarkTheme) Color.Black.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.70f),
+            offset = Offset(0f, blurPx * 0.15f),
+            blurRadius = blurPx
+        )
+    }
+}

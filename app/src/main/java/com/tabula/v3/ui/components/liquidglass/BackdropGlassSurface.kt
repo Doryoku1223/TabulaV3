@@ -2,6 +2,9 @@ package com.tabula.v3.ui.components.liquidglass
 
 import android.graphics.RenderEffect
 import android.graphics.Shader
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -17,21 +20,34 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.translate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 
 /**
@@ -68,6 +84,9 @@ import androidx.compose.ui.unit.dp
 fun BackdropGlassSurface(
     /** 已录制好背景内容的层；其原点须与 [layerOrigin] 一致。 */
     layer: GraphicsLayer?,
+    // r883：modifier 必须排在"无默认值参数之后、其余有默认值参数之前"（ComposeParamOrder）。
+    // 这里原来排在 layerOrigin/layerCoordinates 之后，被 lint 判 Error（并行会话改这个文件时暴露）。
+    modifier: Modifier = Modifier,
     /** 录制层左上角在 root 坐标系里的位置（全屏层传 Offset.Zero）。 */
     layerOrigin: Offset = Offset.Zero,
     /**
@@ -80,7 +99,6 @@ fun BackdropGlassSurface(
      * 相对偏移由 `localPositionOf` 求得，公共祖先的平移被抵消，与动画无关。
      */
     layerCoordinates: LayoutCoordinates? = null,
-    modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(100.dp),
     /** r483：26dp → **14dp**。26dp 在三倍屏是 78px 高斯半径，≈ 半个胶囊高，
      *  背后内容被拌成均匀色块 ⇒ 读作毛玻璃而不是液态玻璃。14dp 仍属「玻璃」区间
@@ -116,9 +134,48 @@ fun BackdropGlassSurface(
      * 采样只在首绘做一次（全层 toBitmap 缩 32×32 求 luma，成本一次性），滚动不跟踪。
      */
     adaptiveTint: Boolean = false,
+    /**
+     * r883：按压聚光 —— 手指按下时，玻璃在**触点位置**亮起一片径向高光，同时整体提亮一档。
+     *
+     * 为什么这是核心而不是装饰：iOS 的玻璃对触摸有物理响应（触点处折射率变化，读作聚光），
+     * 没有它，玻璃做得再通透也只是一张贴图。本组件把这件事做进底层，
+     * 调用方不需要各自接线 —— 5 处玻璃面一次性获得同一种按压语言。
+     *
+     * 实现用 `PointerEventPass.Initial` **观察**事件而不消费，所以 clickable / 滚动
+     * / 手势全部照常工作。0f = 关闭（性能敏感处）。
+     */
+    pressGlowAlpha: Float = 0.14f,
+    /** r883：按下时 tint 的提亮倍率（0.30 = 比常态亮三成）。克制档，贴近 iOS 手感。 */
+    pressTintBoost: Float = 0.30f,
+    /**
+     * r884：**边缘折射带宽**（dp），0 = 关闭。
+     *
+     * 这是 r697「色散专项」结案之后，折射的第一条**不碰 shader** 的路：
+     * 在已有模糊节点的同一次 `drawWithContent` 里，把录制层再画一遍 ——
+     * 这一遍只缩到 (w-2·inset)/w，并且用「外形状 − 内缩形状」的环带裁掉中间。
+     * 于是环带里是「略微靠内」的内容，与外圈正常内容在边界处错开几 px，
+     * 肉眼读作边缘被折弯、玻璃有厚度。
+     *
+     * 为什么不会重蹈 r697 的覆辙：全程只有**一个** graphicsLayer、**一个** renderEffect，
+     * 两遍绘制都在同一个 blur 之下，不存在「shader 与 blur 互相抹平/双双失效」。
+     *
+     * 代价：每帧多一次 drawLayer（同一张已录好的层，只是缩放矩阵不同），
+     * 不新增离屏合成。胶囊尺寸下可忽略；全宽顶栏需真机看帧率。
+     *
+     * ⚠️ r884 真机定稿：初版 6dp/4dp（位移:带宽 ≈ 0.67）在**深色 + 高对比文字背景**上
+     * 重影明显（胶囊上沿的标题被读出两层）。改成 8dp/2.5dp（≈ 0.31）后是「更宽更缓的
+     * 压缩」，读作折弯而不是双影。**位移与带宽的比值不要回到 0.5 以上。**
+     */
+    refractionBand: Dp = 8.dp,
+    /**
+     * r884：**边缘内移量**（dp）—— 环带内容相对正常内容向中心收多少。
+     * 2–5dp 是「有厚度」区间；>6dp 会读成重影（见上条真机结论）。
+     */
+    refractionInset: Dp = 2.5.dp,
     content: @Composable BoxScope.() -> Unit = {}
 ) {
     val density = LocalDensity.current
+    val layoutDirectionForShape = LocalLayoutDirection.current
     val blurPx = with(density) { blurRadius.toPx() }
     val useRealBackdrop = layer != null && LiquidGlassCapability.canBlur
     // r483：折射要 AGSL（API 33+）；低于此版本或强度为 0 时只做模糊，绝不黑块/崩溃。
@@ -163,6 +220,23 @@ fun BackdropGlassSurface(
     // r484：自身 LayoutCoordinates —— 与录制节点求相对偏移用。
     var selfCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
 
+    // r883 按压态：坐标相对本玻璃容器，直接可用作高光圆心。
+    // 用「changes 里是否还有按下的指头」判定，而不是等 Release —— 手势被上层抢走时
+    // 收不到 Release，只等它会让高光卡在亮着。
+    var pressPos by remember { mutableStateOf(Offset.Unspecified) }
+    var isPressed by remember { mutableStateOf(false) }
+    val reduceMotionForPress = com.tabula.v3.ui.components.rememberReduceMotion()
+    val pressProgress by animateFloatAsState(
+        targetValue = if (isPressed) 1f else 0f,
+        animationSpec = if (reduceMotionForPress) {
+            snap()
+        } else {
+            // 按下快（90ms，手感即时）、松开慢（260ms，像光慢慢散开）
+            tween(if (isPressed) 90 else 260)
+        },
+        label = "glass_press_glow"
+    )
+
     /**
      * r484：玻璃原点在「录制层坐标系」里的位置（px）。
      *
@@ -181,10 +255,30 @@ fun BackdropGlassSurface(
         }
     }
 
-    Box(modifier = modifier.onGloballyPositioned {
-        origin = it.positionInRoot()
-        selfCoords = it
-    }) {
+    Box(
+        modifier = modifier
+            .onGloballyPositioned {
+                origin = it.positionInRoot()
+                selfCoords = it
+            }
+            // r883：Initial pass 只读不消费 —— 子元素的 clickable / 滚动 / 手势不受影响。
+            .then(
+                if (pressGlowAlpha > 0f) {
+                    Modifier.pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                val change = event.changes.firstOrNull() ?: continue
+                                if (change.pressed) pressPos = change.position
+                                isPressed = event.changes.any { it.pressed }
+                            }
+                        }
+                    }
+                } else {
+                    Modifier
+                }
+            )
+    ) {
 
         if (useRealBackdrop) {
             // ── 采样层：把整张 layer 按负偏移画进来，由 clip 切出自己这一块 ──
@@ -203,6 +297,16 @@ fun BackdropGlassSurface(
                 val refractionEffect = remember(wPx, hPx, strengthPx, useRefraction) {
                     if (useRefraction) refractionRenderEffect(wPx, hPx, strengthPx) else null
                 }
+                // r884 几何折射：环带路径 + 分轴缩放。
+                // 分轴是为了让水平/垂直的内移量都等于 insetPx —— 用等比缩放时，
+                // 宽胶囊（160×44dp）的水平内移会是垂直的 3 倍多，读作横向拖影。
+                val bandPx = with(density) { refractionBand.toPx() }
+                val insetPx = with(density) { refractionInset.toPx() }
+                val ringPath = remember(wPx, hPx, bandPx, shape, layoutDirectionForShape) {
+                    ringPathFor(shape, Size(wPx, hPx), bandPx, layoutDirectionForShape, density)
+                }
+                val zoomX = if (wPx > 0f) (1f - insetPx * 2f / wPx).coerceIn(0.5f, 1f) else 1f
+                val zoomY = if (hPx > 0f) (1f - insetPx * 2f / hPx).coerceIn(0.5f, 1f) else 1f
                 val blurEffect = remember(blurPx) {
                     runCatching {
                         RenderEffect.createBlurEffect(blurPx, blurPx, Shader.TileMode.CLAMP)
@@ -240,6 +344,24 @@ fun BackdropGlassSurface(
                             translate(-rel.x, -rel.y) {
                                 this@drawWithContent.drawLayer(layer!!)
                             }
+                            // ── r884 边缘折射 ──
+                            // 第二遍绘制：同一张层，压进环带、分轴缩小。
+                            // 环带里看到的是「靠内几个 dp」的内容，与外圈正常内容在边界处错开，
+                            // 肉眼读作玻璃边缘的折弯与厚度。两遍都在同一个 blur 之下。
+                            val ring = ringPath
+                            if (ring != null) {
+                                clipPath(ring) {
+                                    scale(
+                                        scaleX = zoomX,
+                                        scaleY = zoomY,
+                                        pivot = this@drawWithContent.center
+                                    ) {
+                                        translate(-rel.x, -rel.y) {
+                                            this@drawWithContent.drawLayer(layer!!)
+                                        }
+                                    }
+                                }
+                            }
                         }
                 )
             }
@@ -255,6 +377,14 @@ fun BackdropGlassSurface(
             luma < 0.3f -> tint.copy(red = 1f, green = 1f, blue = 1f)
             else -> tint
         }
+        // r883：按下时整块玻璃提亮一档 —— 与触点聚光叠加，读作「被手指压出了光」。
+        val pressedTint = if (pressProgress > 0.001f) {
+            effectiveTint.copy(
+                alpha = (effectiveTint.alpha * (1f + pressTintBoost * pressProgress)).coerceAtMost(1f)
+            )
+        } else {
+            effectiveTint
+        }
         Box(
             modifier = Modifier
                 .matchParentSize()
@@ -265,7 +395,7 @@ fun BackdropGlassSurface(
                     if (legibilityColor != Color.Unspecified) Modifier.background(legibilityColor)
                     else Modifier
                 )
-                .background(effectiveTint)
+                .background(pressedTint)
                 .then(
                     if (highlightBrush != null) Modifier.background(highlightBrush)
                     else Modifier
@@ -277,6 +407,65 @@ fun BackdropGlassSurface(
                 .border(width = borderWidth, color = borderColor, shape = shape)
         )
 
+        // ── r883 按压聚光：跟随触点的径向高光 ──
+        // 画在染色与描边**之上**、content 之下：光要盖在玻璃面上，但不能糊住文字。
+        // 半径取 minDimension × 0.95 —— 胶囊高度 44dp 时约 42dp，比一个指肚大一圈，
+        // 读作「一片被照亮」而不是一个亮点。
+        if (pressProgress > 0.001f && pressPos != Offset.Unspecified) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .clip(shape)
+                    .drawBehind {
+                        val radius = size.minDimension * 0.95f
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = pressGlowAlpha * pressProgress),
+                                    Color.Transparent
+                                ),
+                                center = pressPos,
+                                radius = radius
+                            ),
+                            radius = radius,
+                            center = pressPos
+                        )
+                    }
+            )
+        }
+
         content()
+    }
+}
+
+/**
+ * r884：环形路径 = 外形状 − 内缩同形状（EvenOdd 填充自动成环）。
+ *
+ * 只支持 Rounded / Rectangle 两类 Outline —— 它们覆盖了本项目全部实际形状
+ * （Pill=CircleShape 也走 Rounded）。Generic（任意 Path）返回 null，
+ * 调用方据此跳过折射，**降级而不是崩**。
+ *
+ * 内缩量固定为 [bandPx]，所以环带在四边等宽，不受宽高比影响。
+ */
+private fun ringPathFor(
+    shape: Shape,
+    size: Size,
+    bandPx: Float,
+    layoutDirection: LayoutDirection,
+    density: Density
+): Path? {
+    if (bandPx <= 0f) return null
+    val innerWidth = size.width - bandPx * 2f
+    val innerHeight = size.height - bandPx * 2f
+    if (innerWidth <= 0f || innerHeight <= 0f) return null
+    val outer = shape.createOutline(size, layoutDirection, density) as? Outline.Rounded ?: return null
+    val inner = shape.createOutline(Size(innerWidth, innerHeight), layoutDirection, density) as? Outline.Rounded
+        ?: return null
+    return Path().apply {
+        fillType = PathFillType.EvenOdd
+        addRoundRect(outer.roundRect)
+        // 内圈整体右移/下移 bandPx ⇒ 与外围同形状在四边等宽内缩。
+        // 注意 translate 与 drawscope 包里的同名扩展靠 receiver 类型区分（此处 receiver 是 RoundRect）。
+        addRoundRect(inner.roundRect.translate(Offset(bandPx, bandPx)))
     }
 }

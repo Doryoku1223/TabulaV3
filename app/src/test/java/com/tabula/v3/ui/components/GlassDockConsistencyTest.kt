@@ -68,7 +68,9 @@ class GlassDockConsistencyTest {
             surface().contains("legibilityColor: Color = Color.Unspecified"))
         val s = surface()
         val legibility = s.indexOf("Modifier.background(legibilityColor)")
-        val tint = s.indexOf(".background(effectiveTint)")
+        // r883：染色那一层从 `background(effectiveTint)` 改名为 `background(pressedTint)`
+        //（按下时要在同一处提亮，避免再叠一层）。顺序语义不变：磨砂底在前、染色在后。
+        val tint = s.indexOf(".background(pressedTint)")
         assertTrue("磨砂底必须先画、玻璃染色后画，否则读作一块白药丸",
             legibility >= 0 && tint > legibility)
         assertTrue("ModeToggle 未传磨砂底", toggle().contains("legibilityColor = glassLegibilityColor("))
@@ -104,8 +106,11 @@ class GlassDockConsistencyTest {
     fun `legibility alpha is bounded and r515 dark underlay blocks high contrast backdrops`() {
         val lightDefault = glassLegibilityAlpha(0.5f, false)
         val darkDefault = glassLegibilityAlpha(0.5f, true)
-        assertTrue("浅色默认档磨砂底应在 0.52~0.82（0.48 实测挡不住背后图标）",
-            lightDefault in 0.52f..0.82f)
+        // r881（用户拍板「先做通透度」）：浅色 0.52..0.82 → 0.28..0.52。
+        // 原 0.67 让玻璃只透出三成背景，观感变成不透明白药丸；可读性改由
+        // rememberGlassTextShadow（极性文字阴影）承担，见 GlassIntensityMapping.kt。
+        assertTrue("浅色默认档磨砂底应在 0.28~0.52（r881 降通透，默认 0.40）",
+            lightDefault in 0.28f..0.52f)
         assertTrue("深色默认档磨砂底 r515 提到 0.60~0.90", darkDefault in 0.60f..0.90f)
         assertTrue("r515：深色默认须 ≥0.72 才压得住背后高对比白字截图（r514 真机实拍叠读）",
             darkDefault >= 0.72f)
@@ -152,11 +157,15 @@ class GlassDockConsistencyTest {
         val m = mapping()
         assertTrue("深色磨砂底要提到 0.60..0.90（默认约 0.75）",
             m.contains("glassMix(0.60f, 0.90f, intensity)"))
-        assertTrue("浅色磨砂底不许跟着改（r515 只动深色）",
+        // r881：浅色从 0.52..0.82 降到 0.28..0.52（用户拍板先做通透度），
+        // 深色不动。断言的意图从「浅色不许改」变成「浅色只能是这个新口径」。
+        assertTrue("浅色磨砂底 r881 改为 0.28..0.52（默认 0.40）",
+            m.contains("glassMix(0.28f, 0.52f, intensity)"))
+        assertFalse("不许退回 r515 的浅色 0.52..0.82",
             m.contains("glassMix(0.52f, 0.82f, intensity)"))
-        assertFalse("不许退回 r487 的深色区间",
-            m.contains("glassMix(0.44f, 0.74f, intensity)"))
         assertTrue("磨砂底必须仍是所有玻璃控件共用的同一个函数（跨页一致性）",
             m.contains("internal fun glassLegibilityColor(intensity: Float, isDarkTheme: Boolean)"))
+        assertTrue("r881：可读性兜底必须走共享的极性文字阴影",
+            m.contains("internal fun rememberGlassTextShadow(isDarkTheme: Boolean): Shadow"))
     }
 }

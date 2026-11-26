@@ -204,6 +204,8 @@ private fun FixedTagChip(
             com.tabula.v3.ui.components.LocalLiquidGlassIntensity.current
         )
         val tokens = com.tabula.v3.ui.components.glassDockTokens(intensity, isDarkTheme)
+        // r881：浅色磨砂底降通透后，chip 上的字靠极性阴影分离（纯黑字配白晕）
+        val chipTextShadow = com.tabula.v3.ui.components.rememberGlassTextShadow(isDarkTheme)
         com.tabula.v3.ui.components.liquidglass.BackdropGlassSurface(
             layer = backdropLayer,
             modifier = Modifier
@@ -259,7 +261,8 @@ private fun FixedTagChip(
                     fontSize = LqFont.Caption,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
-                    letterSpacing = 0.3.sp
+                    letterSpacing = 0.3.sp,
+                    style = androidx.compose.material3.LocalTextStyle.current.copy(shadow = chipTextShadow)
                 )
                 if (alreadyIn) {
                     Spacer(modifier = Modifier.width(3.dp))

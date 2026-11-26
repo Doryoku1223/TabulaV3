@@ -1,10 +1,12 @@
 package com.tabula.v3.ui.components
 
 import com.tabula.v3.ui.theme.LqColor
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,12 +20,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -101,6 +107,10 @@ fun ModeToggle(
     // 对比度不足。浅色改 iOS secondary 灰（更深一档），深色保持 Gray（暗底上已可辨）。
     val unselectedTextColor = if (isDarkTheme) Color.Gray else Color(0xFF6C6C70)
 
+    // r881：浅色磨砂底 0.67 → 0.40 后，可读性由文字自身的极性阴影接手
+    //（深色字配白晕）。深色主题同样给白字配黑晕，两侧对称。
+    val glassTextShadow = rememberGlassTextShadow(isDarkTheme)
+
     // 滑块动画
     val segmentWidth = 80.dp
     // 字体排版
@@ -121,6 +131,22 @@ fun ModeToggle(
         },
         label = "toggle_offset"
     )
+
+    // r883 拇指液滴：切换瞬间沿运动方向轻微拉伸再回弹（iOS 分段控件的细节）。
+    // 独立的 Animatable，不改动上面已经验收过的 offsetX 动画 —— 零回归风险。
+    // 首帧跳过，否则每次进页面拇指都会自己拉一下。
+    val thumbStretch = remember { Animatable(1f) }
+    var thumbStretchPrimed by remember { mutableStateOf(false) }
+    LaunchedEffect(isAlbumMode) {
+        if (!thumbStretchPrimed) {
+            thumbStretchPrimed = true
+            return@LaunchedEffect
+        }
+        if (reduceMotion) return@LaunchedEffect
+        thumbStretch.snapTo(1f)
+        thumbStretch.animateTo(1.045f, tween(durationMillis = 90))
+        thumbStretch.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 420f))
+    }
 
     // r417：深色阴影加深（原 0.05 扁平设计已弃）
     val shadowElevation = if (isDarkTheme) 6.dp else 12.dp
@@ -144,6 +170,8 @@ fun ModeToggle(
             modifier = Modifier
                 .offset(x = offsetX)
                 .width(segmentWidth)
+                // r883：液滴拉伸。在绘制阶段读 value，只重绘不重组。
+                .graphicsLayer { scaleX = thumbStretch.value }
                 .then(
                     if (isDarkTheme) Modifier else Modifier.shadow(
                         elevation = 2.dp,
@@ -188,7 +216,8 @@ fun ModeToggle(
                     text = "卡片",
                     fontSize = fontSize,
                     fontWeight = if (!isAlbumMode) FontWeight.SemiBold else FontWeight.Medium,
-                    color = if (!isAlbumMode) textColor else unselectedTextColor
+                    color = if (!isAlbumMode) textColor else unselectedTextColor,
+                    style = androidx.compose.material3.LocalTextStyle.current.copy(shadow = glassTextShadow)
                 )
             }
 
@@ -213,7 +242,8 @@ fun ModeToggle(
                     text = "图库",
                     fontSize = fontSize,
                     fontWeight = if (isAlbumMode) FontWeight.SemiBold else FontWeight.Medium,
-                    color = if (isAlbumMode) textColor else unselectedTextColor
+                    color = if (isAlbumMode) textColor else unselectedTextColor,
+                    style = androidx.compose.material3.LocalTextStyle.current.copy(shadow = glassTextShadow)
                 )
             }
         }
