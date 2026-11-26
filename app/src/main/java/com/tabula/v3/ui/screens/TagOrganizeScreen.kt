@@ -14,7 +14,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.tabula.v3.R
 import com.tabula.v3.data.preferences.AppPreferences
 import com.tabula.v3.data.preferences.TagSelectionMode
 import com.tabula.v3.ui.components.LqResponsive
@@ -66,7 +68,7 @@ fun TagOrganizeScreen(
     ) {
         // r601：统一 LqTopBar —— 56dp / 左右 12dp / 标题居中
         LqTopBar(
-            title = "标签收纳",
+            title = stringResource(R.string.tag_org_title),
             textColor = textColor,
             onBack = {
                 HapticFeedback.lightTap(context)
@@ -82,11 +84,11 @@ fun TagOrganizeScreen(
         ) {
             Spacer(modifier = Modifier.height(12.dp))
 
-            SectionHeader("收纳方式", textColor)
+            SectionHeader(stringResource(R.string.tag_org_section_mode), textColor)
             SettingsGroup(cardColor) {
                 CardStyleOptionItem(
-                    title = "下滑自动选择",
-                    description = "下滑卡片时标签自动切换，松手归类",
+                    title = stringResource(R.string.tag_org_mode_swipe_title),
+                    description = stringResource(R.string.tag_org_mode_swipe_desc),
                     isSelected = tagSelectionMode == TagSelectionMode.SWIPE_AUTO,
                     textColor = textColor,
                     secondaryTextColor = secondaryTextColor,
@@ -99,8 +101,8 @@ fun TagOrganizeScreen(
                 Divider(isDarkTheme)
 
                 CardStyleOptionItem(
-                    title = "固定标签点击",
-                    description = "标签固定显示在底部，点击即可归类",
+                    title = stringResource(R.string.tag_org_mode_fixed_title),
+                    description = stringResource(R.string.tag_org_mode_fixed_desc),
                     isSelected = tagSelectionMode == TagSelectionMode.FIXED_TAP,
                     textColor = textColor,
                     secondaryTextColor = secondaryTextColor,
@@ -113,8 +115,8 @@ fun TagOrganizeScreen(
                 Divider(isDarkTheme)
 
                 CardStyleOptionItem(
-                    title = "弹层列表选择",
-                    description = "下滑弹出图集列表，适合大量图集",
+                    title = stringResource(R.string.tag_org_mode_popup_title),
+                    description = stringResource(R.string.tag_org_mode_popup_desc),
                     isSelected = tagSelectionMode == TagSelectionMode.LIST_POPUP,
                     textColor = textColor,
                     secondaryTextColor = secondaryTextColor,
@@ -130,11 +132,11 @@ fun TagOrganizeScreen(
             if (tagSelectionMode == TagSelectionMode.SWIPE_AUTO) {
                 Spacer(modifier = Modifier.height(SettingsSpacing.SectionGap))
 
-                SectionHeader("下滑手感", textColor)
+                SectionHeader(stringResource(R.string.tag_org_section_feel), textColor)
                 SettingsGroup(cardColor) {
                     TagSettingSliderItem(
-                        title = "切换速度",
-                        description = "数值越大，滑动时标签切换越灵敏",
+                        title = stringResource(R.string.tag_org_speed_title),
+                        description = stringResource(R.string.tag_org_speed_desc),
                         value = tagSwitchSpeed,
                         valueRange = 0.5f..2.0f,
                         steps = 5,
@@ -147,12 +149,12 @@ fun TagOrganizeScreen(
                     Divider(isDarkTheme)
 
                     TagSettingSliderItem(
-                        title = "每行标签数",
-                        description = "下滑归类时每行显示的标签数量",
+                        title = stringResource(R.string.tag_org_per_row_title),
+                        description = stringResource(R.string.tag_org_per_row_desc),
                         value = tagsPerRow.toFloat(),
                         valueRange = 4f..10f,
                         steps = 5,
-                        valueText = "${tagsPerRow}个",
+                        valueText = stringResource(R.string.tag_org_per_row_value, tagsPerRow),
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor,
                         onValueChange = { onTagsPerRowChange(it.roundToInt()) }

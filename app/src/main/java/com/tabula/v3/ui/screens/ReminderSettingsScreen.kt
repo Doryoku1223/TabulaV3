@@ -1,5 +1,6 @@
 package com.tabula.v3.ui.screens
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -32,8 +33,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.tabula.v3.R
 import com.tabula.v3.data.preferences.SourceImageDeletionStrategy
 import com.tabula.v3.ui.components.JustifiedNoteText
 import com.tabula.v3.ui.components.LqResponsive
@@ -70,7 +73,7 @@ fun ReminderSettingsScreen(
         // 顶部栏
         // r601：统一 LqTopBar —— 56dp / 左右 12dp / 标题居中
         LqTopBar(
-            title = "提醒设置",
+            title = stringResource(R.string.reminder_title),
             textColor = colors.text,
             onBack = {
                 HapticFeedback.lightTap(context)
@@ -145,38 +148,39 @@ fun ReminderSettingsScreen(
 
 /**
  * r607：提醒设置页每段的固定文案/图标（常量，不参与重组）。
+ * 文案存 @StringRes 资源 id（顶层常量取不到 Composable 的 stringResource），由 [ReminderToggleSection] 解析。
  */
 private class ReminderSectionSpec(
-    val header: String,
+    @StringRes val headerRes: Int,
     val icon: ImageVector,
     val iconTint: Color,
-    val switchTitle: String,
-    val note: String
+    @StringRes val switchTitleRes: Int,
+    @StringRes val noteRes: Int
 )
 
 private val REMINDER_DELETE_CONFIRM = ReminderSectionSpec(
-    header = "删除确认",
+    headerRes = R.string.reminder_delete_confirm_section,
     icon = Icons.Outlined.Delete,
     iconTint = Color(0xFFFF453A), // Red
-    switchTitle = "删除前确认",
-    note = "开启后，删除照片时会弹出确认对话框，防止误删"
+    switchTitleRes = R.string.reminder_delete_confirm_title,
+    noteRes = R.string.reminder_delete_confirm_note
 )
 
 private val REMINDER_ARCHIVE_NOTICE = ReminderSectionSpec(
-    header = "归档提醒",
+    headerRes = R.string.reminder_archive_section,
     icon = Icons.Outlined.Collections,
     iconTint = Color(0xFFFF9F0A), // Orange
-    switchTitle = "切换图库时提醒删除原图",
-    note = "归档照片到图集后，切换到图库界面时弹出提醒询问是否批量删除原图。关闭则需要手动处理。"
+    switchTitleRes = R.string.reminder_archive_switch_title,
+    noteRes = R.string.reminder_archive_note
 )
 
 // r362：每周重复提醒（§0.4 #10，克制版）
 private val REMINDER_WEEKLY = ReminderSectionSpec(
-    header = "每周重复提醒",
+    headerRes = R.string.reminder_weekly_section,
     icon = Icons.Outlined.NotificationsActive,
     iconTint = Color(0xFF64D2FF), // Light Blue
-    switchTitle = "每周重复照片提醒",
-    note = "默认关闭。开启后每周最多提醒一条，且只在检测到疑似重复照片时才发；没有重复绝不打扰。通知走系统的「重复照片识别」渠道，随时可以关。"
+    switchTitleRes = R.string.reminder_weekly_switch_title,
+    noteRes = R.string.reminder_weekly_note
 )
 
 /**
@@ -193,12 +197,12 @@ private fun ReminderToggleSection(
     colors: SettingsColors,
     onCheckedChange: (Boolean) -> Unit
 ) {
-    SectionHeader(spec.header, colors.text)
+    SectionHeader(stringResource(spec.headerRes), colors.text)
     SettingsGroup(colors.card) {
         SettingsSwitchItem(
             icon = spec.icon,
             iconTint = spec.iconTint,
-            title = spec.switchTitle,
+            title = stringResource(spec.switchTitleRes),
             textColor = colors.text,
             checked = checked,
             onCheckedChange = onCheckedChange
@@ -212,7 +216,7 @@ private fun ReminderToggleSection(
                 .padding(bottom = 12.dp)
         ) {
             JustifiedNoteText(
-                text = spec.note,
+                text = stringResource(spec.noteRes),
                 color = colors.secondaryText.copy(alpha = 0.7f),
                 style = MaterialTheme.typography.bodySmall
             )
@@ -242,13 +246,13 @@ private fun ReminderSafetyNote(colors: SettingsColors) {
             Spacer(modifier = Modifier.width(12.dp))
             Column {
                 Text(
-                    text = "安全提示",
+                    text = stringResource(R.string.reminder_safety_title),
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                     color = warn
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 JustifiedNoteText(
-                    text = "系统会确保照片已成功复制到图集后，才会提供删除原图的选项，避免照片丢失。",
+                    text = stringResource(R.string.reminder_safety_note),
                     color = colors.text.copy(alpha = 0.8f),
                     style = MaterialTheme.typography.bodySmall
                 )

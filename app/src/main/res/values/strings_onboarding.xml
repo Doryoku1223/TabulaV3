@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 全屏引导页（OnboardingScreen）文案 -->
+<resources>
+    <!-- 第一页：欢迎 -->
+    <string name="onboarding_welcome_title">欢迎使用 两清</string>
+    <string name="onboarding_welcome_subtitle">让整理相册变得简单又有趣</string>
+
+    <!-- 第二页：手势演示 -->
+    <string name="onboarding_gesture_title">简单手势，高效整理</string>
+    <string name="onboarding_gesture_mark">标记</string>
+    <string name="onboarding_gesture_sort">整理</string>
+    <string name="onboarding_gesture_next">下一张</string>
+    <string name="onboarding_gesture_prev">上一张</string>
+    <string name="onboarding_gesture_hint">滑动卡片即可快速整理照片</string>
+
+    <!-- 第三页：准备就绪 -->
+    <string name="onboarding_ready_title">准备好了吗？</string>
+    <string name="onboarding_ready_subtitle">跟两清一起整理相册吧！</string>
+    <string name="onboarding_cta_personalize">个性化设置</string>
+    <string name="onboarding_cta_skip">不了，直接使用</string>
+</resources>

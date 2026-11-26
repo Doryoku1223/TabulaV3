@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 设置主页（SettingsScreen.kt）自身的内联文案：顶栏标题、搜索框、搜索结果说明、重置确认、页脚隐私 -->
+<resources>
+    <!-- 顶栏标题 -->
+    <string name="settings_main_title">设置</string>
+
+    <!-- 逐行搜索（r596） -->
+    <string name="settings_main_search_placeholder">搜索设置</string>
+    <string name="settings_main_search_clear">清空搜索</string>
+    <string name="settings_main_search_result_filtered">已按逐行匹配筛选：只显示标题或别名命中的设置项。清空搜索框可看全部。</string>
+    <string name="settings_main_search_result_empty">没有找到匹配的设置项。换个更短的关键词试试，例如「主题」「NAS」「回收站」。</string>
+
+    <!-- 重置已看过的照片确认对话框（r454） -->
+    <string name="settings_main_reset_seen_title">重置已看过的照片</string>
+    <string name="settings_main_reset_seen_message">当前已标记 %1$d 张照片不再进入整理。重置后它们会重新回到整理池；不会删除或还原任何照片。</string>
+    <string name="settings_main_reset_seen_confirm">重置</string>
+
+    <!-- 通知权限（Android 13+ 开关联动申请被拒） -->
+    <string name="settings_main_toast_notification_denied">未授予通知权限，整理进度提醒无法显示</string>
+
+    <!-- 页脚隐私 -->
+    <string name="settings_main_privacy_local_note">所有数据均在本地处理</string>
+    <string name="settings_main_privacy_policy_link">《隐私政策》</string>
+</resources>

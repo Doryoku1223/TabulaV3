@@ -1,5 +1,40 @@
 # 两清（LiangQing）交接文档
 
+## r896（2026-11-27 06:32–06:55）· 五路并行 i18n：五页归零（1027 → 964），P2 底栏热区复验证伪
+
+> 版本 **712 / 0.62.24-liangqing**，出货包 `两清-r896-五页i18n-0.62.24.apk`
+> （134,457,216 B / md5 `5b257cb929d5e336e3be3efc3d2fc360`，dex 19 个最高 `NasDeckScreenKt=208`，红线 PASS）。
+> **出货口径仍是 debug**（`lq_ship.py` 一个字没动；release 换口径仍在「待拍板」第 4 条）。
+
+**改了什么（5 个源文件 + 10 个新资源文件）**
+
+| 页 | 迁移前 → 后 | 新资源文件（中英成对，键数） | 备注 |
+|---|---|---|---|
+| `TagOrganizeScreen` | 14 → 0 | `strings_tag_organize.xml` 14 | 纯替换 |
+| `OnboardingScreen` | 14 → 0 | `strings_onboarding.xml` 12 | 两处品牌名复用既有 `app_name`（**英文环境读 `Cull`**） |
+| `ReminderSettingsScreen` | 12 → 0 | `strings_reminder_settings.xml` 12 | `ReminderSpec` 字段 `String` → `@StringRes Int`，同文件内结构改造 |
+| `VibrationSoundScreen` | 11 → 0 | `strings_vibration_sound.xml` 11 | 纯替换 |
+| `SettingsScreen` | 12 → 0 | `strings_settings_main.xml` 11 | 「取消」复用公共池既有 `common_cancel`，**公共池未改** |
+
+全仓 **1027 → 964 处 / 116 → 111 文件**（`python tools/lq_i18n_baseline.py` 实测）。5 个新文件共 60 键，**零死键**（每键源码都有 `R.string.` 引用），中英键集合逐文件相等。
+
+**怎么验的**
+1. 编译：`compileDebugKotlin` 首跑即绿（1m12s），无返工。
+2. 门禁：`testDebugUnitTest` **1578 / 0 / 8**、`detekt` 0、`lintDebug` **0 Error / 173 Warning**、`assembleDebug` 成功（3m13s）。
+   本轮**没有**出现 r895 那种 Robolectric 默认 en 的红 —— 事先扫过 `app/src/test` 里这 43 条中文值，只命中文件路径字符串与注释，无字面量锚点。
+3. **中文逐字保真（脚本级）**：从 `git show HEAD:<file>` 抽字面量、归一化 `${x}` / `%1$d`，与资源值做多重集比对 —— 除「两处品牌名」「一处 `取消`」为**复用既有键**外，其余逐条相等。
+4. **备机实跑 + 逐像素（Galaxy S10e / 320dp / 浅色，装 712 确认 `versionName=0.62.24-liangqing`）**：
+   设置主页（滚到顶）、标签收纳、振动与声音、提醒设置 —— **四页 `ImageChops` bbox 全 `None`**（裁掉状态栏 y<120 与底部手势条 y>2235）；
+   **对照组**（振动与声音 vs 提醒设置）bbox 非空 ⇒ 比对灵敏度有效。
+5. **未验**：`OnboardingScreen`（首启才出现，备机上已过首启，没造首启态）、英文环境、字号 2.0、宽屏 720dp。
+
+**账要记的**
+- lint Warning **171 → 173**、`PluralsCandidate` **123 → 124**（新迁的英文 `%d ...`）。不是 Error，门禁照绿；修 `<plurals>` 仍是待单独一轮的结构改造。
+- **「能直接派的 Composable 页」到此清空**。下一批 i18n 必须做结构改造：非 Composable 的（`SettingsRowEnv 117` 搜索别名待拍板 / `NasSyncViewModel 66` / `VisionQueryMap 61` / `CrashLog 40` / `MediaInfo 38` / `NasScanReport 38` / `CardPlaceResolver 34` / `NasIsolationFeedback 22` / `SystemTrashCheck 20` / `DeckMedia 17`）、enum 构造参数文案（`CollectionScreen 42`）、`MainActivity 46`。**别再按「一页一 lane 机械替换」派。**
+
+**顺带闭环一条 P2（不是改代码，是纠错）**：`底部动作栏只有图标可点` —— 备机多选态实测，**先点「取消」回到无框状态**（截图核对），再**只点「删除」文字行**（y=2148，比 `uiautomator` 报的 clickable 下缘 2113 还低 35px）**正常弹出「删除图片」确认框**。
+`uiautomator` 把标签文本节点裁到容器边界（`[870,2103][940,2113]`）造成"标签在热区外"的假象 ⇒ **不是 App 缺陷，无需修复**，旧记录当轮 adb 掉线取不到 bounds，属误记。
+
 ## r895（2026-11-27 04:59–05:4x）· 四路并行 i18n：四页归零，全仓 1116 → 1027
 
 > 版本 **711 / 0.62.23-liangqing**，出货包 `两清-r895-四页i18n-0.62.23.apk`

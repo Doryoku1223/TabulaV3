@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tag organizing screen (TagOrganizeScreen) -->
+<resources>
+
+    <!-- Top bar -->
+    <string name="tag_org_title">Tag organizing</string>
+
+    <!-- Organize method -->
+    <string name="tag_org_section_mode">Organize method</string>
+    <string name="tag_org_mode_swipe_title">Auto-select by swiping</string>
+    <string name="tag_org_mode_swipe_desc">Tags switch automatically as you swipe cards down; release to organize</string>
+    <string name="tag_org_mode_fixed_title">Fixed tags, tap to select</string>
+    <string name="tag_org_mode_fixed_desc">Tags stay pinned at the bottom; tap one to organize</string>
+    <string name="tag_org_mode_popup_title">Pop-up album list</string>
+    <string name="tag_org_mode_popup_desc">Swipe down to open the album list; best for many albums</string>
+
+    <!-- Swipe feel -->
+    <string name="tag_org_section_feel">Swipe feel</string>
+    <string name="tag_org_speed_title">Switch speed</string>
+    <string name="tag_org_speed_desc">Higher values make tags switch more responsively while swiping</string>
+    <string name="tag_org_per_row_title">Tags per row</string>
+    <string name="tag_org_per_row_desc">How many tags are shown per row when swiping to organize</string>
+    <string name="tag_org_per_row_value">%1$d per row</string>
+
+</resources>

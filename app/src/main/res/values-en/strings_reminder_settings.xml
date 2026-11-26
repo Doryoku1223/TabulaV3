@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Reminder settings page (ReminderSettingsScreen.kt) strings -->
+<resources>
+    <!-- Page title -->
+    <string name="reminder_title">Reminder Settings</string>
+
+    <!-- Delete confirmation -->
+    <string name="reminder_delete_confirm_section">Delete Confirmation</string>
+    <string name="reminder_delete_confirm_title">Confirm Before Deleting</string>
+    <string name="reminder_delete_confirm_note">When on, a confirmation dialog appears before a photo is deleted, preventing accidental deletion</string>
+
+    <!-- Archive reminders -->
+    <string name="reminder_archive_section">Archive Reminders</string>
+    <string name="reminder_archive_switch_title">Remind to Delete Originals When Switching to Gallery</string>
+    <string name="reminder_archive_note">After photos are archived to an album, a prompt appears when you switch to the gallery asking whether to delete the originals in bulk. When off, you handle them manually.</string>
+
+    <!-- Weekly duplicate reminders -->
+    <string name="reminder_weekly_section">Weekly Duplicate Reminders</string>
+    <string name="reminder_weekly_switch_title">Weekly Duplicate Photo Reminder</string>
+    <string name="reminder_weekly_note">Off by default. When on, at most one reminder per week, sent only when suspected duplicate photos are detected; no duplicates means no interruption. Notifications use the system\'s \"Duplicate Photo Detection\" channel and can be turned off anytime.</string>
+
+    <!-- Safety note at the bottom -->
+    <string name="reminder_safety_title">Safety Notice</string>
+    <string name="reminder_safety_note">The system only offers the option to delete originals after the photos have been successfully copied to the album, so no photos are lost.</string>
+</resources>

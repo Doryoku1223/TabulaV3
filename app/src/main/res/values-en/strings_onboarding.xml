@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Onboarding screens (OnboardingScreen) -->
+<resources>
+    <!-- Page 1: Welcome -->
+    <string name="onboarding_welcome_title">Welcome to Cull</string>
+    <string name="onboarding_welcome_subtitle">Sorting your photos, made simple and fun</string>
+
+    <!-- Page 2: Gesture demo -->
+    <string name="onboarding_gesture_title">Simple gestures, effortless sorting</string>
+    <string name="onboarding_gesture_mark">Mark</string>
+    <string name="onboarding_gesture_sort">File</string>
+    <string name="onboarding_gesture_next">Next</string>
+    <string name="onboarding_gesture_prev">Previous</string>
+    <string name="onboarding_gesture_hint">Swipe the cards to sort your photos quickly</string>
+
+    <!-- Page 3: Ready -->
+    <string name="onboarding_ready_title">Ready to go?</string>
+    <string name="onboarding_ready_subtitle">Ready to sort your photos together with Cull?</string>
+    <string name="onboarding_cta_personalize">Personalize</string>
+    <string name="onboarding_cta_skip">Not now, just start</string>
+</resources>

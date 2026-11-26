@@ -133,7 +133,11 @@ fun SettingsScreen(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (!granted) {
-            Toast.makeText(context, "未授予通知权限，整理进度提醒无法显示", Toast.LENGTH_SHORT).show()
+            Toast.makeText(
+                context,
+                context.getString(R.string.settings_main_toast_notification_denied),
+                Toast.LENGTH_SHORT
+            ).show()
         }
     }
     var seenCountShown by remember(display.seenPhotosCount) { mutableIntStateOf(display.seenPhotosCount) }
@@ -253,7 +257,7 @@ fun SettingsScreen(
             // 与回收站 / 整理范围 / 相册页同一套：56dp 行高、返回箭头 + 左对齐标题。
             // r601：统一 LqTopBar —— 56dp / 左右 12dp / 标题居中
             LqTopBar(
-                title = "设置",
+                title = stringResource(R.string.settings_main_title),
                 textColor = textColor,
                 onBack = actions.onNavigateBack
             )
@@ -355,9 +359,9 @@ fun SettingsScreen(
                     dataRows.isNotEmpty() || aboutRows.isNotEmpty()
                 JustifiedNoteText(
                     text = if (anyMatch) {
-                        "已按逐行匹配筛选：只显示标题或别名命中的设置项。清空搜索框可看全部。"
+                        stringResource(R.string.settings_main_search_result_filtered)
                     } else {
-                        "没有找到匹配的设置项。换个更短的关键词试试，例如「主题」「NAS」「回收站」。"
+                        stringResource(R.string.settings_main_search_result_empty)
                     },
                     color = secondaryTextColor.copy(alpha = 0.7f),
                     style = MaterialTheme.typography.bodySmall,
@@ -368,10 +372,10 @@ fun SettingsScreen(
             // r454：重置走全 App 唯一的 LqConfirmDialog（不删照片，仅清空记录）。
             if (showResetSeenDialog) {
                 LqConfirmDialog(
-                    title = "重置已看过的照片",
-                    text = "当前已标记 $seenCountShown 张照片不再进入整理。重置后它们会重新回到整理池；不会删除或还原任何照片。",
-                    confirmText = "重置",
-                    cancelText = "取消",
+                    title = stringResource(R.string.settings_main_reset_seen_title),
+                    text = stringResource(R.string.settings_main_reset_seen_message, seenCountShown),
+                    confirmText = stringResource(R.string.settings_main_reset_seen_confirm),
+                    cancelText = stringResource(R.string.common_cancel),
                     onConfirm = {
                         seenCountShown = 0
                         actions.onResetSeenPhotos()
@@ -409,13 +413,13 @@ fun SettingsScreen(
                 }
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = "所有数据均在本地处理",
+                    text = stringResource(R.string.settings_main_privacy_local_note),
                     style = MaterialTheme.typography.labelSmall,
                     color = secondaryTextColor.copy(alpha = 0.5f)
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
-                    text = "《隐私政策》",
+                    text = stringResource(R.string.settings_main_privacy_policy_link),
                     style = MaterialTheme.typography.labelSmall,
                     color = accentColor,
                     modifier = Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
@@ -527,7 +531,7 @@ private fun SettingsSearchField(
             if (query.isEmpty()) {
                 // r596：占位文字不再打 0.7 —— 灰底上再压透明度就是「看不清楚」的另一半原因。
                 // secondaryText 本档（浅 #666666 / 深 #B0B0B0）在各自填充上的对比度都过 AA。
-                Text("搜索设置", color = secondaryTextColor, fontSize = LqFont.Body)
+                Text(stringResource(R.string.settings_main_search_placeholder), color = secondaryTextColor, fontSize = LqFont.Body)
             }
             BasicTextField(
                 value = query,
@@ -545,7 +549,7 @@ private fun SettingsSearchField(
             IconButton(onClick = { onQueryChange("") }, modifier = Modifier.size(30.dp)) {
                 Icon(
                     imageVector = Icons.Outlined.Close,
-                    contentDescription = "清空搜索",
+                    contentDescription = stringResource(R.string.settings_main_search_clear),
                     tint = secondaryTextColor,
                     modifier = Modifier.size(16.dp)
                 )

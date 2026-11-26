@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Haptics &amp; Sound page (VibrationSoundScreen.kt) strings -->
+<resources>
+    <!-- Page title -->
+    <string name="vibration_title">Haptics &amp; Sound</string>
+
+    <!-- Sound group -->
+    <string name="vibration_sound_section">Sound</string>
+    <string name="vibration_live_sound_title">Live Sound</string>
+    <string name="vibration_live_sound_desc">Play sound when a Live Photo is shown</string>
+    <string name="vibration_live_volume_title">Live Volume</string>
+
+    <!-- Haptics group -->
+    <string name="vibration_haptics_section">Haptics</string>
+    <string name="vibration_enable_title">Enable Haptics</string>
+    <string name="vibration_enable_desc">Haptic feedback makes interactions feel more responsive</string>
+    <string name="vibration_strength_title">Haptic Strength</string>
+    <string name="vibration_swipe_title">Swipe Haptics</string>
+    <string name="vibration_swipe_desc">Vibrate when swiping cards</string>
+</resources>

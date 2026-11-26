@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 提醒设置页（ReminderSettingsScreen.kt）文案 -->
+<resources>
+    <!-- 页面标题 -->
+    <string name="reminder_title">提醒设置</string>
+
+    <!-- 删除确认 -->
+    <string name="reminder_delete_confirm_section">删除确认</string>
+    <string name="reminder_delete_confirm_title">删除前确认</string>
+    <string name="reminder_delete_confirm_note">开启后，删除照片时会弹出确认对话框，防止误删</string>
+
+    <!-- 归档提醒 -->
+    <string name="reminder_archive_section">归档提醒</string>
+    <string name="reminder_archive_switch_title">切换图库时提醒删除原图</string>
+    <string name="reminder_archive_note">归档照片到图集后，切换到图库界面时弹出提醒询问是否批量删除原图。关闭则需要手动处理。</string>
+
+    <!-- 每周重复提醒 -->
+    <string name="reminder_weekly_section">每周重复提醒</string>
+    <string name="reminder_weekly_switch_title">每周重复照片提醒</string>
+    <string name="reminder_weekly_note">默认关闭。开启后每周最多提醒一条，且只在检测到疑似重复照片时才发；没有重复绝不打扰。通知走系统的「重复照片识别」渠道，随时可以关。</string>
+
+    <!-- 底部安全提示 -->
+    <string name="reminder_safety_title">安全提示</string>
+    <string name="reminder_safety_note">系统会确保照片已成功复制到图集后，才会提供删除原图的选项，避免照片丢失。</string>
+</resources>

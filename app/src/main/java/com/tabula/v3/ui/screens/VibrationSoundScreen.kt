@@ -21,7 +21,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.tabula.v3.R
 import com.tabula.v3.ui.components.LqResponsive
 import com.tabula.v3.ui.components.LqTopBar
 import com.tabula.v3.ui.components.settingsScreenBackground
@@ -66,7 +68,7 @@ fun VibrationSoundScreen(
         // 顶部栏
         // r601：统一 LqTopBar —— 56dp / 左右 12dp / 标题居中
         LqTopBar(
-            title = "振动与声音",
+            title = stringResource(R.string.vibration_title),
             textColor = textColor,
             onBack = {
                 HapticFeedback.lightTap(context)
@@ -85,7 +87,7 @@ fun VibrationSoundScreen(
             Spacer(modifier = Modifier.height(12.dp))
 
             // 声音区域
-            SectionHeader("声音", textColor)
+            SectionHeader(stringResource(R.string.vibration_sound_section), textColor)
             
             SettingsGroup(cardColor) {
                 Column(
@@ -96,8 +98,8 @@ fun VibrationSoundScreen(
                     BeautifulSwitchItem(
                         icon = Icons.Outlined.Movie,
                         iconTint = Color(0xFF30D158),
-                        title = "Live 声音",
-                        subtitle = "播放动态照片时发出声音",
+                        title = stringResource(R.string.vibration_live_sound_title),
+                        subtitle = stringResource(R.string.vibration_live_sound_desc),
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor,
                         checked = playMotionSound,
@@ -111,7 +113,7 @@ fun VibrationSoundScreen(
                     BeautifulSliderItem(
                         icon = Icons.AutoMirrored.Outlined.VolumeUp,
                         iconTint = Color(0xFF64D2FF),
-                        title = "Live 音量",
+                        title = stringResource(R.string.vibration_live_volume_title),
                         value = motionSoundVolume,
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor,
@@ -125,7 +127,7 @@ fun VibrationSoundScreen(
             Spacer(modifier = Modifier.height(SettingsSpacing.SectionGap))
 
             // 振动区域
-            SectionHeader("振动", textColor)
+            SectionHeader(stringResource(R.string.vibration_haptics_section), textColor)
             
             SettingsGroup(cardColor) {
                 Column(
@@ -136,8 +138,8 @@ fun VibrationSoundScreen(
                     BeautifulSwitchItem(
                         icon = Icons.Outlined.Vibration,
                         iconTint = Color(0xFFFF9F0A),
-                        title = "启用振动",
-                        subtitle = "触觉反馈让操作更有感觉",
+                        title = stringResource(R.string.vibration_enable_title),
+                        subtitle = stringResource(R.string.vibration_enable_desc),
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor,
                         checked = hapticEnabled,
@@ -150,7 +152,7 @@ fun VibrationSoundScreen(
                     BeautifulSliderItem(
                         icon = Icons.Outlined.Speed,
                         iconTint = Color(0xFFFF9F0A),
-                        title = "振动强度",
+                        title = stringResource(R.string.vibration_strength_title),
                         value = hapticStrength,
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor,
@@ -171,8 +173,8 @@ fun VibrationSoundScreen(
                     BeautifulSwitchItem(
                         icon = Icons.Outlined.SwipeRight,
                         iconTint = Color(0xFFFF6B35),
-                        title = "滑动卡片振动",
-                        subtitle = "滑动卡片时产生振动反馈",
+                        title = stringResource(R.string.vibration_swipe_title),
+                        subtitle = stringResource(R.string.vibration_swipe_desc),
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor,
                         checked = swipeHapticsEnabled,

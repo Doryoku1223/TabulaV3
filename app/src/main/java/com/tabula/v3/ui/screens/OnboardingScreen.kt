@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -165,7 +166,7 @@ private fun OnboardingWelcomePage() {
         // 应用标记
         Image(
             painter = painterResource(id = R.drawable.logo),
-            contentDescription = "两清",
+            contentDescription = stringResource(R.string.app_name),
             modifier = Modifier.size(160.dp),
             contentScale = ContentScale.Fit
         )
@@ -174,7 +175,7 @@ private fun OnboardingWelcomePage() {
         
         // 标题 - iOS 风格大标题
         Text(
-            text = "欢迎使用 两清",
+            text = stringResource(R.string.onboarding_welcome_title),
             fontSize = LqFont.Display,
             fontWeight = FontWeight.Bold,
             color = iOS18TextPrimary,
@@ -185,7 +186,7 @@ private fun OnboardingWelcomePage() {
         
         // 副标题
         Text(
-            text = "让整理相册变得简单又有趣",
+            text = stringResource(R.string.onboarding_welcome_subtitle),
             fontSize = LqFont.Callout,
             color = iOS18TextSecondary,
             textAlign = TextAlign.Center
@@ -250,7 +251,7 @@ private fun OnboardingGesturePage() {
     ) {
         // 标题
         Text(
-            text = "简单手势，高效整理",
+            text = stringResource(R.string.onboarding_gesture_title),
             fontSize = LqFont.Display,
             fontWeight = FontWeight.Bold,
             color = iOS18TextPrimary,
@@ -284,7 +285,7 @@ private fun OnboardingGesturePage() {
             // 上方：标记
             OnboardingGestureIndicator(
                 icon = Icons.Rounded.KeyboardArrowUp,
-                label = "标记",
+                label = stringResource(R.string.onboarding_gesture_mark),
                 color = Color(0xFFFF3B30),
                 modifier = Modifier
                     .align(Alignment.TopCenter)
@@ -294,7 +295,7 @@ private fun OnboardingGesturePage() {
             // 下方：整理
             OnboardingGestureIndicator(
                 icon = Icons.Rounded.KeyboardArrowDown,
-                label = "整理",
+                label = stringResource(R.string.onboarding_gesture_sort),
                 color = Color(0xFF34C759),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -304,7 +305,7 @@ private fun OnboardingGesturePage() {
             // 左侧：下一张
             OnboardingGestureIndicator(
                 icon = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-                label = "下一张",
+                label = stringResource(R.string.onboarding_gesture_next),
                 color = iOS18Blue,
                 modifier = Modifier
                     .align(Alignment.CenterStart)
@@ -315,7 +316,7 @@ private fun OnboardingGesturePage() {
             // 右侧：上一张
             OnboardingGestureIndicator(
                 icon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                label = "上一张",
+                label = stringResource(R.string.onboarding_gesture_prev),
                 color = iOS18Blue,
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
@@ -328,7 +329,7 @@ private fun OnboardingGesturePage() {
         
         // 提示文字
         Text(
-            text = "滑动卡片即可快速整理照片",
+            text = stringResource(R.string.onboarding_gesture_hint),
             fontSize = LqFont.Callout,
             color = iOS18TextSecondary,
             textAlign = TextAlign.Center
@@ -438,7 +439,7 @@ private fun OnboardingReadyPage(
         // 应用标记
         Image(
             painter = painterResource(id = R.drawable.logo),
-            contentDescription = "两清",
+            contentDescription = stringResource(R.string.app_name),
             modifier = Modifier.size(150.dp),
             contentScale = ContentScale.Fit
         )
@@ -447,7 +448,7 @@ private fun OnboardingReadyPage(
         
         // 标题
         Text(
-            text = "准备好了吗？",
+            text = stringResource(R.string.onboarding_ready_title),
             fontSize = LqFont.Display,
             fontWeight = FontWeight.Bold,
             color = iOS18TextPrimary,
@@ -458,7 +459,7 @@ private fun OnboardingReadyPage(
         
         // 副标题
         Text(
-            text = "跟两清一起整理相册吧！",
+            text = stringResource(R.string.onboarding_ready_subtitle),
             fontSize = LqFont.Callout,
             color = iOS18TextSecondary,
             textAlign = TextAlign.Center
@@ -477,7 +478,7 @@ private fun OnboardingReadyPage(
             // 个性化设置按钮（主按钮）- iOS 蓝色
             // r691：裸 Button → LqButton Primary。
             com.tabula.v3.ui.components.LqButton(
-                text = "个性化设置",
+                text = stringResource(R.string.onboarding_cta_personalize),
                 onClick = onPersonalize,
                 tone = com.tabula.v3.ui.components.LqButtonTone.Primary,
                 accentColor = iOS18Blue,
@@ -489,7 +490,7 @@ private fun OnboardingReadyPage(
             // 直接使用按钮（次要按钮）
             // r691：裸 TextButton → LqButton Text 档（弱动作语义一致）。
             com.tabula.v3.ui.components.LqButton(
-                text = "不了，直接使用",
+                text = stringResource(R.string.onboarding_cta_skip),
                 onClick = onSkip,
                 tone = com.tabula.v3.ui.components.LqButtonTone.Text,
                 accentColor = iOS18Blue,

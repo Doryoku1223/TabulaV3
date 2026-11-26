@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 振动与声音页（VibrationSoundScreen.kt）文案 -->
+<resources>
+    <!-- 页面标题 -->
+    <string name="vibration_title">振动与声音</string>
+
+    <!-- 声音分组 -->
+    <string name="vibration_sound_section">声音</string>
+    <string name="vibration_live_sound_title">Live 声音</string>
+    <string name="vibration_live_sound_desc">播放动态照片时发出声音</string>
+    <string name="vibration_live_volume_title">Live 音量</string>
+
+    <!-- 振动分组 -->
+    <string name="vibration_haptics_section">振动</string>
+    <string name="vibration_enable_title">启用振动</string>
+    <string name="vibration_enable_desc">触觉反馈让操作更有感觉</string>
+    <string name="vibration_strength_title">振动强度</string>
+    <string name="vibration_swipe_title">滑动卡片振动</string>
+    <string name="vibration_swipe_desc">滑动卡片时产生振动反馈</string>
+</resources>

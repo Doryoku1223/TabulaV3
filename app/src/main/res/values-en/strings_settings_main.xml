@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings main page (SettingsScreen.kt) inline strings: top bar title, search field, search results, reset confirm, footer privacy -->
+<resources>
+    <!-- Top bar title -->
+    <string name="settings_main_title">Settings</string>
+
+    <!-- Row-by-row search (r596) -->
+    <string name="settings_main_search_placeholder">Search settings</string>
+    <string name="settings_main_search_clear">Clear search</string>
+    <string name="settings_main_search_result_filtered">Filtered row by row: only settings whose title or alias matches are shown. Clear the search field to see everything.</string>
+    <string name="settings_main_search_result_empty">No matching settings found. Try a shorter keyword, such as “Theme”, “NAS” or “Recycle Bin”.</string>
+
+    <!-- Reset seen photos confirmation (r454) -->
+    <string name="settings_main_reset_seen_title">Reset Seen Photos</string>
+    <string name="settings_main_reset_seen_message">%1$d photos are currently marked as seen and no longer enter organizing. After resetting they return to the organizing pool; no photo is deleted or restored.</string>
+    <string name="settings_main_reset_seen_confirm">Reset</string>
+
+    <!-- Notification permission (on Android 13+ requested along with the switch) -->
+    <string name="settings_main_toast_notification_denied">Notification permission denied, so organize progress reminders cannot be shown</string>
+
+    <!-- Footer privacy -->
+    <string name="settings_main_privacy_local_note">All data is processed on this device</string>
+    <string name="settings_main_privacy_policy_link">Privacy Policy</string>
+</resources>

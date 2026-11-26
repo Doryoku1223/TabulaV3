@@ -10,8 +10,8 @@
 > **多任务并行时先看 `docs/DISPATCH-2026-11-26.md`**：那里面有每条的「文件白名单 + 冲突矩阵」
 > （例：大文件页接线与 snooze 落盘都改 `MainActivity.kt`，必须串行；`TopBar.kt` 归无障碍那条独占）。
 
-**当前基线**：`git log -1` 为准；最近一次出货 **711 / 0.62.23**（r895）。
-i18n 基线 **116 文件 / 1027 处**；tests **1578 / 0 / 8**；dex 19 个最高 **207**。
+**当前基线**：`git log -1` 为准；最近一次出货 **712 / 0.62.24**（r896）。
+i18n 基线 **111 文件 / 964 处**；tests **1578 / 0 / 8**；dex 19 个最高 **208**。
 release 变体 **已能构建 + 已真机冒烟 8 条**（r893 备机全通，**出货口径仍是 debug**，换口径待拍板）。
 
 ---
@@ -119,6 +119,15 @@ NAS 独有（28497 项，缩略图正常加载）／搜索（占位符 + 「已�
 网络会话、DB 写入、UI 状态全在一起，改错一处就是"整块功能不响应"。
 
 ### 🟡 P1-8 i18n 剩余（B3/B4）
+**r896 一波五路并行，五页归零**，全仓 **1027 → 964 处 / 116 → 111 文件**：
+- `TagOrganizeScreen` **14 → 0**（`strings_tag_organize.xml` 14 键）
+- `OnboardingScreen` **14 → 0**（`strings_onboarding.xml` 12 键；两处品牌名复用既有 `app_name`，**英文环境读 `Cull`**，与 P2「英文品牌名口径」同源）
+- `ReminderSettingsScreen` **12 → 0**（`strings_reminder_settings.xml` 12 键；把 `ReminderSpec` 的 `String` 字段改成 `@StringRes Int`，属同文件内结构改造）
+- `VibrationSoundScreen` **11 → 0**（`strings_vibration_sound.xml` 11 键）
+- `SettingsScreen` **12 → 0**（`strings_settings_main.xml` 11 键；「取消」复用公共池既有 `common_cancel`，**未改公共池**）
+**r896 的验证口径**：五页均做了「HEAD 字面量 × 资源值」多重集比对（归一化插值/占位符后逐条相等，品牌名与 `common_cancel` 两处为复用既有键，已逐条核对）；备机 320dp 上**四页逐像素零差异**（`ImageChops` bbox `None`，裁掉状态栏与手势条；对照组两页 bbox 非空 ⇒ 比对有效）。`OnboardingScreen` 只在首启出现，**未目视**。
+**⚠️ r896 后「能直接派的 Composable 页」已清空**：剩下的大块要么是非 Composable（`SettingsRowEnv 117` 搜索别名待拍板 / `NasSyncViewModel 66` / `VisionQueryMap 61` / `CrashLog 40` / `MediaInfo 38` / `NasScanReport 38` / `CardPlaceResolver 34` / `NasIsolationFeedback 22` / `SystemTrashCheck 20` / `DeckMedia 17`），要么是 enum 构造参数文案（`CollectionScreen 42`）或 `MainActivity 46` —— **下一批必须做结构改造，不能再按「一页一 lane 机械替换」派**。
+
 **r895 一波四路并行，四页归零**，全仓 **1116 → 1027 处 / 120 → 116 文件**：
 - `AlbumTagManagementScreen` **29 → 0**（`strings_tag_mgmt.xml` 28 键）
 - `DeckGalleryGrid` **21 → 0**（`strings_deck_gallery.xml` 20 键；两处「取消」共键）
@@ -144,7 +153,7 @@ NAS 独有（28497 项，缩略图正常加载）／搜索（占位符 + 「已�
   **键前缀实际用了 `stats_`，与 `I18N-PLAN.md` §1 的「全称前缀」口径不一致**，是文档与实现的偏差，不改代码只记档）
 
 `AlbumViewScreen`/`PhotoSearchScreen`/`CollectionPages`/`AlbumCleanupScopePage`/`WidgetGuideBottomSheet` 已完成。
-剩下 **1027 处 / 116 文件**，最大几块是 `SettingsRowEnv 117`（搜索别名，待拍板）/ `NasSyncViewModel 66` / `VisionQueryMap 61` / `MainActivity 46` / `CollectionScreen 42` / `CrashLog 40` / `MediaInfo 38` / `NasScanReport 38` / `CardPlaceResolver 34`。
+剩下 **964 处 / 111 文件**，最大几块是 `SettingsRowEnv 117`（搜索别名，待拍板）/ `NasSyncViewModel 66` / `VisionQueryMap 61` / `MainActivity 46` / `CollectionScreen 42` / `CrashLog 40` / `MediaInfo 38` / `NasScanReport 38` / `CardPlaceResolver 34`。
 **r895 摸清了两类「看起来好迁、其实不是机械替换」的**（下轮别直接派）：
 - `NasIsolationFeedback`（22）：`object` 里全是 `const val`，没有 `Context`，迁资源要改成函数或 `@StringRes` + 调用点传参 ⇒ **结构改造**。
 - `MediaInfo`（38）/ `CardPlaceResolver`（34）：非 Composable 的数据/标签层，同理。
@@ -173,7 +182,7 @@ NAS 独有（28497 项，缩略图正常加载）／搜索（占位符 + 「已�
 | 锁竖屏 | `screenOrientation="portrait"`，折叠屏/平板会难看 |
 | 无 instrumentation 测试 | `app/src/androidTest` 不存在 ⇒ 牌堆手势、删除端到端、NAS 鉴权**只能靠人眼**，这是"未验清单清不完"的根因 |
 | 静态护栏占比 28% | 264 个测试文件里 73 个读源码文本做 `contains`。r799/r857/r858 都栽过 ⇒ 新护栏优先钉"行为契约"（纯函数/状态机），文件级 `contains` 逐步换掉 |
-| 底部动作栏只有图标可点 | 图库多选底栏：「删除」点**图标行**（y≈2490）立即弹框；点**文字行**（y≈2580）**两次都没反应**。疑似标签不是热区 ⇒ 用户点"删除"两个字以为坏了。**待复验**（当轮设备 adb 掉线，取不到 bounds） |
+| ✅ 底部动作栏只有图标可点 —— **r896 复验：不成立，文字行可点** | 备机 Galaxy S10e / 320dp / 711，Camera 图集长按进多选（已选 1 项），底栏四动作 `复制到图集 / 移动到图集 / 分享 / 删除`。<br>① `uiautomator dump` 记的是 clickable 容器 `[783,1967][1026,2113]`、标签文本节点 `[870,2103][940,2113]`（**被裁到 2113**，看着像标签在热区外）；<br>② 但实测**先点「取消」确认框回到无框状态**（截图核对），再**只点文字行 (894,2148)** —— 距 clickable 下缘 **35px**、压在「删除」字上 —— **弹出「删除图片」确认框**。<br>⇒ 视觉框与真实热区不一致是 uiautomator 裁剪报告造成的误判，**不是 App 缺陷**。旧记录里"点两次都没反应"当轮 adb 掉线取不到 bounds，属误记。**无需修复** |
 | 不可恢复链路只验到文案 | 已验：相册删除的"可还原"确认框、回收站多选 还原/彻底删除、彻底删除的"进系统最近删除 / 30 天 / 还需再删一次"文案。**未验**：点确认后 `is_trashed` 是否真的变 1（两次都只关了框）。补测法：`screencap` 造自己的测试图 → 删除 → 回收站彻底删除 → `content query … is_trashed` 复核，中途别插入别的 adb 会话（并行工具会把 server 拉走） |
 | lint warning 77 → 86（r892，全是新迁资源带出来的） | `strings_statistics.xml` 7 条 `PluralsCandidate`（英文 `%d photos` 该用 `<plurals>`）+ 2 条 `TypographyEllipsis`（`"..."` 应写 `…`）。**不是 Error**，门禁照绿。修 `Plurals` 是结构改造（英文单复数 + 调用点换 `pluralStringResource`），值得单独一轮；`...` 那两条**故意没改** —— 原文就是三点，改了等于顺手改文案 |
 | 个性化页示例日期未本地化 | `PersonalizationScreen` 里 `"Jan 2026"` / `"3/15"` 是卡片示例内容，英文环境没问题、中文环境反而显示英文月份。要在资源里做一套中文示例才知道该写"2026年1月"还是"26-01"，**属文案决策**，没动 |
@@ -199,6 +208,7 @@ NAS 独有（28497 项，缩略图正常加载）／搜索（占位符 + 「已�
 
 | 轮次 | 内容 |
 |---|---|
+| r896 | **P1-8 五路并行、五页 i18n 归零**（`TagOrganizeScreen` 14→0 / `OnboardingScreen` 14→0 / `ReminderSettingsScreen` 12→0 / `VibrationSoundScreen` 11→0 / `SettingsScreen` 12→0；全仓 **1027→964 处 / 116→111 文件**，5 个中英成对资源文件 60 键、零死键）；**备机四页逐像素零差异**（bbox `None`，对照组非空）；**P2「底部动作栏只有图标可点」复验证伪**（只点文字行 35px 在 clickable 边界外仍正常弹「删除图片」）。出货 712 / 0.62.24 |
 | r895 | **P1-8 四路并行、四页 i18n 归零**（`AlbumTagManagementScreen` 29→0 / `DeckGalleryGrid` 21→0 / `MonthDrilldownPicker` 17→0 / `CategorizedAlbumsView` 22→0；全仓 **1116→1027 处 / 120→116 文件**，4 个中英成对资源文件 81 键、零死键）；连带修 3 处受影响的静态断言（两处改钉「资源键 + 资源值」，`GalleryGridUnifiedTest` 改用 `getString` 取当前 locale 值，**Robolectric 默认 en 是这轮的红源**）。出货 711 / 0.62.23 |
 | r894 | **P1-8 两批五路并行、七页 i18n 归零**（`AboutScreen` 45→0 / `DuplicateListScreen` 42→2 / `OcrIndexScreen` 31→0 / `DisplaySettingsScreen` 28→0 / `ThemeModeSheet` 20→0 / `SupportScreen` 19→0 / `PrivacyPolicyScreen` 18→0 / `DisclaimerScreen` 19→0；全仓 **1337→1116 处 / 127→120 文件**，6 个中英成对资源文件共 202 键、零死键）；**备机逐像素证实「关于」与「显示设置」两页零视觉变化**（`ImageChops` bbox `None`，裁掉状态栏）。出货 710 / 0.62.22 |
 | r893 | **P0-2 release 真机冒烟 8 条全通**（拍牌/图集/回收站/NAS/搜索/统计/导出/主题，备机 320dp；含 P1-1 大文件行+进页）；**P1-8 三页并行**（`NasSyncScreen` 191→12 / `SettingsRowEnv` 155→117 / `NasDuplicateGroupsScreen` 75→0，全仓 1629→1337 处 / 129→127 文件）；顺带把 3 个静态护栏的中文字面量断言换成资源键。出货 709 / 0.62.21 |
