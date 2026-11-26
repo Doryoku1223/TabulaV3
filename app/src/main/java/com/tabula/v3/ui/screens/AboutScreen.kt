@@ -57,6 +57,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -134,7 +135,9 @@ fun AboutScreen(
                             if (uri != null) {
                                 updateDialogState = UpdateDialogState.InstallReady(uri)
                             } else {
-                                updateDialogState = UpdateDialogState.Error("安装文件不可用，请重试下载")
+                                updateDialogState = UpdateDialogState.Error(
+                                    context.getString(R.string.about_update_error_install_unavailable)
+                                )
                             }
                             return
                         }
@@ -145,7 +148,9 @@ fun AboutScreen(
                         }
                     }
                 }
-                updateDialogState = UpdateDialogState.Error("下载状态未知，请稍后重试")
+                updateDialogState = UpdateDialogState.Error(
+                    context.getString(R.string.about_update_error_unknown_status)
+                )
                 prefs.edit().remove(KEY_PENDING_DOWNLOAD_ID).apply()
             }
         }
@@ -175,7 +180,7 @@ fun AboutScreen(
     fun startUpdateCheck() {
         isCheckingUpdate = false
         updateDialogState = UpdateDialogState.Error(
-            "本衍生版本不提供在线更新通道（上游发布的是原版 Tabula，装上会与本应用并存或冲突）。"
+            context.getString(R.string.about_update_error_derivative_no_channel)
         )
     }
 
@@ -233,7 +238,9 @@ fun AboutScreen(
                     if (status.uri != null) {
                         updateDialogState = UpdateDialogState.InstallReady(status.uri)
                     } else {
-                        updateDialogState = UpdateDialogState.Error("安装文件不可用，请重试下载")
+                        updateDialogState = UpdateDialogState.Error(
+                            context.getString(R.string.about_update_error_install_unavailable)
+                        )
                     }
                 }
                 is DownloadStatus.Failed -> {
@@ -259,7 +266,7 @@ fun AboutScreen(
         val fileName = "Tabula-${info.versionName.ifBlank { "latest" }}.apk"
         val request = DownloadManager.Request(Uri.parse(info.apkUrl))
             .setTitle("Tabula ${info.versionName}")
-            .setDescription("正在后台下载更新")
+            .setDescription(context.getString(R.string.about_update_download_desc))
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             .setAllowedOverMetered(true)
             .setAllowedOverRoaming(true)
@@ -269,13 +276,17 @@ fun AboutScreen(
             isDownloading = true
             prefs.edit().putLong(KEY_PENDING_DOWNLOAD_ID, pendingDownloadId ?: -1L).apply()
         } catch (_: Exception) {
-            updateDialogState = UpdateDialogState.Error("无法开始下载，请稍后重试")
+            updateDialogState = UpdateDialogState.Error(
+                context.getString(R.string.about_update_error_cannot_start)
+            )
         }
     }
 
     fun launchInstall(uri: Uri?) {
         if (uri == null) {
-            updateDialogState = UpdateDialogState.Error("安装文件不可用")
+            updateDialogState = UpdateDialogState.Error(
+                context.getString(R.string.about_update_error_install_file_unavailable)
+            )
             return
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -290,7 +301,9 @@ fun AboutScreen(
                 try {
                     context.startActivity(settingsIntent)
                 } catch (_: Exception) {
-                    updateDialogState = UpdateDialogState.Error("请在系统设置中允许应用安装更新")
+                    updateDialogState = UpdateDialogState.Error(
+                        context.getString(R.string.about_update_error_allow_install)
+                    )
                 }
                 return
             }
@@ -302,7 +315,9 @@ fun AboutScreen(
         try {
             context.startActivity(intent)
         } catch (_: Exception) {
-            updateDialogState = UpdateDialogState.Error("无法打开安装器，请手动安装")
+            updateDialogState = UpdateDialogState.Error(
+                context.getString(R.string.about_update_error_no_installer)
+            )
         }
     }
     
@@ -353,7 +368,7 @@ fun AboutScreen(
             // 顶部导航栏
             // ========== 顶部导航栏（r601：统一 LqTopBar —— 56dp / 左右 12dp / 标题居中） ==========
             LqTopBar(
-                title = "关于",
+                title = stringResource(R.string.about_title),
                 textColor = textColor,
                 onBack = {
                     HapticFeedback.lightTap(context)
@@ -375,7 +390,7 @@ fun AboutScreen(
                 // Logo
                 Image(
                     painter = painterResource(id = R.drawable.logo),
-                    contentDescription = "两清",
+                    contentDescription = stringResource(R.string.about_brand),
                     modifier = Modifier
                         .size(120.dp)
                         .clip(RoundedCornerShape(24.dp))
@@ -385,7 +400,7 @@ fun AboutScreen(
                 
                 // 应用名称
                 JustifiedNoteText(
-                    text = "两清",
+                    text = stringResource(R.string.about_brand),
                     style = MaterialTheme.typography.headlineLarge.copy(
                         fontWeight = FontWeight.Bold,
                         fontSize = LqFont.Display
@@ -395,13 +410,13 @@ fun AboutScreen(
                 
                 // 版本号
                 JustifiedNoteText(
-                    text = "版本 ${BuildConfig.VERSION_NAME}",
+                    text = stringResource(R.string.about_version, BuildConfig.VERSION_NAME),
                     style = MaterialTheme.typography.bodyLarge,
                     color = secondaryTextColor
                 )
 
                 Text(
-                    text = "手机与 NAS 两清",
+                    text = stringResource(R.string.about_tagline),
                     style = MaterialTheme.typography.bodySmall,
                     color = secondaryTextColor.copy(alpha = 0.8f)
                 )
@@ -418,7 +433,7 @@ fun AboutScreen(
                 ) {
                     Column(modifier = Modifier.padding(20.dp)) {
                         Text(
-                            text = "简介",
+                            text = stringResource(R.string.about_bio_title),
                             style = lqDocHeadingStyle(),
                             color = textColor
                         )
@@ -426,12 +441,7 @@ fun AboutScreen(
                         // r716（用户拍板）：衍生作品信息融合进简介正文一段话（整合措辞，不生硬拼接），
                         // 不再单列「衍生作品署名」小节。
                         JustifiedNoteText(
-                            text = "两清是一款手机与 NAS 双向删除同步的相册整理工具：" +
-                                "手机上删掉的照片，NAS 备份同步进隔离区；NAS 上删掉的，手机同步进回收站。" +
-                                "它基于开源项目 Tabula V3 衍生开发（原项目 github.com/Doryoku1223/TabulaV3，" +
-                                "原作者 Tabula V3 开发团队），沿用卡片式整理体验并针对双端同步重新打磨，" +
-                                "仅供个人/家庭使用，不作任何商业用途，上游 LICENSE 文件随本应用一并保留。" +
-                                "所有照片内容只留在本机与你自己的局域网，无广告、无遥测、不收集行为数据。",
+                            text = stringResource(R.string.about_bio_body),
                             color = secondaryTextColor,
                             style = androidx.compose.ui.text.TextStyle(
                                 fontSize = LqFont.Body,
@@ -450,18 +460,13 @@ fun AboutScreen(
                 ) {
                     Column(modifier = Modifier.padding(20.dp)) {
                         Text(
-                            text = "隐私与联网",
+                            text = stringResource(R.string.about_privacy_title),
                             style = lqDocHeadingStyle(),
                             color = textColor
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         JustifiedNoteText(
-                            text = "为实现 NAS 同步，本应用会联网，但范围严格受限：只传输文件名、大小、修改时间等" +
-                                "元数据，不上传任何照片或视频内容；只连接你自己局域网内的 NAS，不经任何第三方" +
-                                "服务器；无遥测、无广告、不收集行为数据；NAS 地址与账号密码只存本机。" +
-                                "删除动作默认双侧可撤销：手机进系统回收站、NAS 进 _liangqing_quarantine 隔离区。" +
-                                "例外：「显示设置」里打开「元数据里显示地点」时，照片的 GPS 坐标会交给系统定位" +
-                                "服务解析成地名，多数机型下这一步会连到厂商/地图服务器。默认关闭。",
+                            text = stringResource(R.string.about_privacy_body),
                             color = secondaryTextColor,
                             style = androidx.compose.ui.text.TextStyle(
                                 fontSize = LqFont.Body,
@@ -487,14 +492,13 @@ fun AboutScreen(
                     ) {
                         Column(modifier = Modifier.padding(20.dp)) {
                             Text(
-                                text = "诊断信息",
+                                text = stringResource(R.string.about_diag_title),
                                 style = lqDocHeadingStyle(),
                                 color = textColor
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             JustifiedNoteText(
-                                text = "包含版本、机型、NAS 连接配置（不含密码）与上次异常退出的堆栈，" +
-                                    "用于定位问题。复制后直接发给对方即可。",
+                                text = stringResource(R.string.about_diag_body),
                                 color = secondaryTextColor,
                                 style = androidx.compose.ui.text.TextStyle(
                                     fontSize = LqFont.Body,
@@ -503,30 +507,36 @@ fun AboutScreen(
                             )
                             Spacer(modifier = Modifier.height(12.dp))
                             LqButton(
-                                text = "复制诊断信息",
+                                text = stringResource(R.string.about_diag_copy),
                                 onClick = {
                                     val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                                     manager.setPrimaryClip(
                                         android.content.ClipData.newPlainText(
-                                            "两清诊断信息",
+                                            context.getString(R.string.about_diag_clip_label),
                                             com.liangqing.photos.app.CrashLog.diagnostics(context)
                                         )
                                     )
-                                    android.widget.Toast.makeText(context, "诊断信息已复制（不含密码）", android.widget.Toast.LENGTH_LONG).show()
+                                    android.widget.Toast.makeText(
+                                        context,
+                                        context.getString(R.string.about_diag_copied_toast),
+                                        android.widget.Toast.LENGTH_LONG
+                                    ).show()
                                 },
                                 tone = LqButtonTone.Secondary
                             )
 
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = "崩溃日志文件（App 打不开时用文件管理器直接拷这个）：\n" +
-                                    com.liangqing.photos.app.CrashLog.externalLogPath(context),
+                                text = stringResource(
+                                    R.string.about_crash_log_path,
+                                    com.liangqing.photos.app.CrashLog.externalLogPath(context)
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = secondaryTextColor
                             )
                             Spacer(modifier = Modifier.height(12.dp))
                             LqButton(
-                                text = "清除记录",
+                                text = stringResource(R.string.about_diag_clear),
                                 onClick = {
                                     com.liangqing.photos.app.CrashLog.clear(context)
                                     recordedCrash = null
@@ -549,7 +559,7 @@ fun AboutScreen(
                         modifier = Modifier.padding(20.dp)
                     ) {
                         Text(
-                            text = "联系作者",
+                            text = stringResource(R.string.about_contact_title),
                             style = lqDocHeadingStyle(),
                             color = textColor
                         )
@@ -574,14 +584,14 @@ fun AboutScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Email,
-                                contentDescription = "邮箱",
+                                contentDescription = stringResource(R.string.about_contact_email_cd),
                                 tint = textColor,
                                 modifier = Modifier.size(20.dp)
                             )
                             Spacer(modifier = Modifier.width(12.dp))
                             Column {
                                 Text(
-                                    text = "作者邮箱",
+                                    text = stringResource(R.string.about_contact_email_label),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = secondaryTextColor
                                 )
@@ -617,7 +627,7 @@ fun AboutScreen(
                             Spacer(modifier = Modifier.width(12.dp))
                             Column {
                                 Text(
-                                    text = "GitHub 仓库",
+                                    text = stringResource(R.string.about_contact_github_label),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = secondaryTextColor
                                 )
@@ -639,7 +649,7 @@ fun AboutScreen(
                                     val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                                     clipboard.setPrimaryClip(
                                         android.content.ClipData.newPlainText(
-                                            "QQ群号",
+                                            context.getString(R.string.about_contact_qq_clip_label),
                                             "1082340405"
                                         )
                                     )
@@ -649,14 +659,14 @@ fun AboutScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Info,
-                                contentDescription = "QQ群",
+                                contentDescription = stringResource(R.string.about_contact_qq_cd),
                                 tint = textColor,
                                 modifier = Modifier.size(20.dp)
                             )
                             Spacer(modifier = Modifier.width(12.dp))
                             Column {
                                 Text(
-                                    text = "QQ 交流群",
+                                    text = stringResource(R.string.about_contact_qq_label),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = secondaryTextColor
                                 )
@@ -672,7 +682,7 @@ fun AboutScreen(
 
                         // 底部提示文字
                         Text(
-                            text = "欢迎提交 issue 来帮助改进完善两清!",
+                            text = stringResource(R.string.about_contact_footer),
                             style = MaterialTheme.typography.bodySmall,
                             color = secondaryTextColor.copy(alpha = 0.8f),
                             fontStyle = FontStyle.Italic
@@ -685,7 +695,8 @@ fun AboutScreen(
 
                 // r650：主按钮统一 LqButton（44dp / 14dp 圆角；转圈态由构件负责）。
                 LqButton(
-                    text = if (isCheckingUpdate) "检查更新中…" else "检查更新",
+                    text = if (isCheckingUpdate) stringResource(R.string.about_check_update_running)
+                    else stringResource(R.string.about_check_update),
                     onClick = {
                         HapticFeedback.lightTap(context)
                         startUpdateCheck()
@@ -700,7 +711,7 @@ fun AboutScreen(
                 if (isDownloading) {
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = "\u6b63\u5728\u540e\u53f0\u4e0b\u8f7d\u66f4\u65b0\uff0c\u5b8c\u6210\u540e\u5c06\u63d0\u793a\u5b89\u88c5",
+                        text = stringResource(R.string.about_update_downloading_hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = secondaryTextColor,
                         textAlign = TextAlign.Center,
@@ -749,29 +760,33 @@ private fun UpdateDialog(
         else -> accentColor
     }
     val title = when (state) {
-        is UpdateDialogState.NewVersion -> "\u53d1\u73b0\u65b0\u7248\u672c"
-        is UpdateDialogState.UpToDate -> "\u5df2\u662f\u6700\u65b0\u7248\u672c"
-        is UpdateDialogState.Error -> "\u66f4\u65b0\u5f02\u5e38"
-        is UpdateDialogState.InstallReady -> "\u4e0b\u8f7d\u5b8c\u6210"
+        is UpdateDialogState.NewVersion -> stringResource(R.string.about_update_title_new)
+        is UpdateDialogState.UpToDate -> stringResource(R.string.about_update_title_latest)
+        is UpdateDialogState.Error -> stringResource(R.string.about_update_title_error)
+        is UpdateDialogState.InstallReady -> stringResource(R.string.about_update_title_downloaded)
     }
     val message = when (state) {
         is UpdateDialogState.NewVersion ->
-            "\u5f53\u524d\u7248\u672c ${BuildConfig.VERSION_NAME}\uff0c\u6700\u65b0\u7248\u672c ${state.info.versionName}\n\u662f\u5426\u7acb\u5373\u66f4\u65b0\uff1f"
+            stringResource(
+                R.string.about_update_msg_new,
+                BuildConfig.VERSION_NAME,
+                state.info.versionName
+            )
         is UpdateDialogState.UpToDate ->
-            "\u5f53\u524d\u5df2\u662f\u6700\u65b0\u7248\u672c\uff0c\u65e0\u9700\u66f4\u65b0\u3002"
+            stringResource(R.string.about_update_msg_latest)
         is UpdateDialogState.Error ->
             state.message
         is UpdateDialogState.InstallReady ->
-            "\u66f4\u65b0\u5df2\u4e0b\u8f7d\u5b8c\u6210\uff0c\u662f\u5426\u7acb\u5373\u5b89\u88c5\uff1f"
+            stringResource(R.string.about_update_msg_install)
     }
     val confirmText = when (state) {
-        is UpdateDialogState.NewVersion -> "\u66f4\u65b0"
-        is UpdateDialogState.InstallReady -> "\u5b89\u88c5"
-        else -> "\u77e5\u9053\u4e86"
+        is UpdateDialogState.NewVersion -> stringResource(R.string.about_update_action_update)
+        is UpdateDialogState.InstallReady -> stringResource(R.string.about_update_action_install)
+        else -> stringResource(R.string.about_update_action_ok)
     }
     val dismissText = when (state) {
-        is UpdateDialogState.NewVersion -> "\u53d6\u6d88"
-        is UpdateDialogState.InstallReady -> "\u7a0d\u540e"
+        is UpdateDialogState.NewVersion -> stringResource(R.string.about_update_action_cancel)
+        is UpdateDialogState.InstallReady -> stringResource(R.string.about_update_action_later)
         is UpdateDialogState.Error -> null
         is UpdateDialogState.UpToDate -> null
     }

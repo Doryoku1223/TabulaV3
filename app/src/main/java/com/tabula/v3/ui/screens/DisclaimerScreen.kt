@@ -43,6 +43,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -74,6 +75,7 @@ private val iOS18SheetBackground: Color
  */
 @Suppress("ComposeModifierMissing") // r529：页面级根/对称组件，调用方不传 modifier（导航直调），签名不动消报
 
+// task: i18n-disclaimer 文案迁入 res/values(-en)/strings_disclaimer.xml
 @Composable
 fun DisclaimerScreen(
     onAcknowledged: () -> Unit
@@ -131,7 +133,7 @@ fun DisclaimerScreen(
                 // 应用标记
                 Image(
                     painter = painterResource(id = R.drawable.logo),
-                    contentDescription = "两清",
+                    contentDescription = stringResource(R.string.app_name),
                     modifier = Modifier.size(72.dp),
                     contentScale = ContentScale.Fit
                 )
@@ -140,7 +142,7 @@ fun DisclaimerScreen(
 
                 // 标题 - iOS 风格大标题
                 Text(
-                    text = "使用前须知",
+                    text = stringResource(R.string.disclaimer_title),
                     fontSize = LqFont.Display,
                     fontWeight = FontWeight.Bold,
                     color = iOS18TextPrimary,
@@ -150,7 +152,7 @@ fun DisclaimerScreen(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Text(
-                    text = "请仔细阅读以下内容，了解两清的工作方式",
+                    text = stringResource(R.string.disclaimer_subtitle),
                     fontSize = LqFont.Body,
                     color = iOS18TextSecondary,
                     textAlign = TextAlign.Center,
@@ -175,11 +177,9 @@ fun DisclaimerScreen(
                 // ========== 第一条 ==========
                 DisclaimerCard(
                     number = "1",
-                    title = "HDR / 实况照片 格式兼容性",
-                    content = "由于各手机厂商和系统版本对 HDR、Live（实况）等特殊格式照片的处理策略不同，" +
-                            "建议您先尝试将少量 Live / HDR 格式的照片进行归档操作，然后前往系统相册检查能否正常显示。" +
-                            "确认无误后再批量使用，以避免造成误会和不好的体验。",
-                    footer = "💡 如您的机型或系统版本无法成功识别 HDR 或 Live 格式照片，建议联系作者反馈，我们会尽力适配。"
+                    title = stringResource(R.string.disclaimer_card1_title),
+                    content = stringResource(R.string.disclaimer_card1_body),
+                    footer = stringResource(R.string.disclaimer_card1_footer)
                 )
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -187,10 +187,8 @@ fun DisclaimerScreen(
                 // ========== 第二条 ==========
                 DisclaimerCard(
                     number = "2",
-                    title = "部分实况照片归档后无法在相册播放",
-                    content = "部分格式的实况照片在系统相册中本身就无法播放动态效果，归档到目标文件夹后也同样不能播放，" +
-                            "但在两清内可以正常播放。这是正常现象，因为各手机厂商的实况照片采用了私有协议，" +
-                            "系统相册不一定能解析所有格式。",
+                    title = stringResource(R.string.disclaimer_card2_title),
+                    content = stringResource(R.string.disclaimer_card2_body),
                     footer = null
                 )
 
@@ -199,10 +197,8 @@ fun DisclaimerScreen(
                 // ========== 第三条 ==========
                 DisclaimerCard(
                     number = "3",
-                    title = "原位置图片的归档策略",
-                    content = "每次您在图库中点击归档时，操作的都是原位置的图片。由于 Android 系统安全权限的限制，" +
-                            "两清采用的是先尝试「移动」，若移动失败则尝试「复制 + 删除原文件」的策略，" +
-                            "以保证操作的成功率，希望您能够理解。",
+                    title = stringResource(R.string.disclaimer_card3_title),
+                    content = stringResource(R.string.disclaimer_card3_body),
                     footer = null
                 )
 
@@ -221,7 +217,7 @@ fun DisclaimerScreen(
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = "请滑动到底部查看全部内容",
+                            text = stringResource(R.string.disclaimer_scroll_hint),
                             fontSize = LqFont.Caption,
                             color = iOS18TextSecondary
                         )
@@ -251,7 +247,7 @@ fun DisclaimerScreen(
                 ) {
                     // r691：裸 Button → LqButton Primary（iOS 蓝实心语义不变）。
                     com.tabula.v3.ui.components.LqButton(
-                        text = "我已知晓，开始使用",
+                        text = stringResource(R.string.disclaimer_accept),
                         onClick = {
                             HapticFeedback.heavyTap(context)
                             onAcknowledged()
@@ -267,7 +263,7 @@ fun DisclaimerScreen(
                 if (!canAccept) {
                     // r691：禁用态灰底 → LqButton Primary disabled（accent 45% 底+字 50%，同观感）。
                     com.tabula.v3.ui.components.LqButton(
-                        text = "请先阅读完以上内容",
+                        text = stringResource(R.string.disclaimer_accept_disabled),
                         onClick = { /* 不可点击 */ },
                         enabled = false,
                         tone = com.tabula.v3.ui.components.LqButtonTone.Primary,

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 使用前须知页（DisclaimerScreen）文案 -->
+<resources>
+
+    <!-- 头部 -->
+    <string name="disclaimer_title">使用前须知</string>
+    <string name="disclaimer_subtitle">请仔细阅读以下内容，了解两清的工作方式</string>
+
+    <!-- 第一条：HDR / 实况照片格式兼容性 -->
+    <string name="disclaimer_card1_title">HDR / 实况照片 格式兼容性</string>
+    <string name="disclaimer_card1_body">由于各手机厂商和系统版本对 HDR、Live（实况）等特殊格式照片的处理策略不同，建议您先尝试将少量 Live / HDR 格式的照片进行归档操作，然后前往系统相册检查能否正常显示。确认无误后再批量使用，以避免造成误会和不好的体验。</string>
+    <string name="disclaimer_card1_footer">💡 如您的机型或系统版本无法成功识别 HDR 或 Live 格式照片，建议联系作者反馈，我们会尽力适配。</string>
+
+    <!-- 第二条：部分实况照片归档后无法在相册播放 -->
+    <string name="disclaimer_card2_title">部分实况照片归档后无法在相册播放</string>
+    <string name="disclaimer_card2_body">部分格式的实况照片在系统相册中本身就无法播放动态效果，归档到目标文件夹后也同样不能播放，但在两清内可以正常播放。这是正常现象，因为各手机厂商的实况照片采用了私有协议，系统相册不一定能解析所有格式。</string>
+
+    <!-- 第三条：原位置图片的归档策略 -->
+    <string name="disclaimer_card3_title">原位置图片的归档策略</string>
+    <string name="disclaimer_card3_body">每次您在图库中点击归档时，操作的都是原位置的图片。由于 Android 系统安全权限的限制，两清采用的是先尝试「移动」，若移动失败则尝试「复制 + 删除原文件」的策略，以保证操作的成功率，希望您能够理解。</string>
+
+    <!-- 滚动提示与底部按钮 -->
+    <string name="disclaimer_scroll_hint">请滑动到底部查看全部内容</string>
+    <string name="disclaimer_accept">我已知晓，开始使用</string>
+    <string name="disclaimer_accept_disabled">请先阅读完以上内容</string>
+
+</resources>

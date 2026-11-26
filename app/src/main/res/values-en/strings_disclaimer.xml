@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Before-you-start screen (DisclaimerScreen) -->
+<resources>
+
+    <!-- Header -->
+    <string name="disclaimer_title">Before You Start</string>
+    <string name="disclaimer_subtitle">Please read the following carefully to understand how Cull works</string>
+
+    <!-- Card 1: HDR / Live Photo format compatibility -->
+    <string name="disclaimer_card1_title">HDR / Live Photo format compatibility</string>
+    <string name="disclaimer_card1_body">Because phone makers and system versions handle special formats such as HDR and Live photos differently, we recommend first archiving just a few Live / HDR photos, then checking in the system gallery whether they display correctly. Once you have confirmed that they do, archive the rest in bulk to avoid misunderstandings and a poor experience.</string>
+    <string name="disclaimer_card1_footer">💡 If your device model or system version cannot recognize HDR or Live photos, please contact the author and report it; we will do our best to add support.</string>
+
+    <!-- Card 2: some Live Photos cannot play in the gallery after archiving -->
+    <string name="disclaimer_card2_title">Some Live Photos won’t play in the gallery after archiving</string>
+    <string name="disclaimer_card2_body">Some Live Photos cannot play their motion effect in the system gallery to begin with, and they still won’t play after being archived to the target folder — but they do play correctly inside Cull. This is expected: phone makers use proprietary protocols for Live Photos, so the system gallery may not be able to parse every format.</string>
+
+    <!-- Card 3: archiving strategy for photos in their original location -->
+    <string name="disclaimer_card3_title">Archiving strategy for photos in their original location</string>
+    <string name="disclaimer_card3_body">Each time you tap archive in the gallery, the operation acts on the photo in its original location. Because of Android’s security permission restrictions, Cull first tries to “move” it; if that fails, it falls back to “copy + delete the original file” to maximize the success rate. We appreciate your understanding.</string>
+
+    <!-- Scroll hint and bottom buttons -->
+    <string name="disclaimer_scroll_hint">Scroll to the bottom to read everything</string>
+    <string name="disclaimer_accept">I understand — get started</string>
+    <string name="disclaimer_accept_disabled">Please read everything above first</string>
+
+</resources>

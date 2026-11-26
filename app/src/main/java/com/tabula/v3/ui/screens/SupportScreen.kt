@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -50,6 +51,7 @@ import com.tabula.v3.ui.components.lqDocHeadingStyle
  */
 @Suppress("ComposeModifierMissing") // r529：页面级根/对称组件，调用方不传 modifier（导航直调），签名不动消报
 
+// task: i18n-support 文案迁入 res/values(-en)/strings_support.xml
 @Composable
 fun SupportScreen(
     onNavigateBack: () -> Unit
@@ -91,7 +93,7 @@ fun SupportScreen(
             // 顶部导航栏
             // ========== 顶部导航栏（r601：统一 LqTopBar —— 56dp / 左右 12dp / 标题居中） ==========
             LqTopBar(
-                title = "支持开发者",
+                title = stringResource(R.string.support_title),
                 textColor = textColor,
                 onBack = {
                     HapticFeedback.lightTap(context)
@@ -132,7 +134,7 @@ fun SupportScreen(
                         Spacer(modifier = Modifier.height(12.dp))
                         
                         Text(
-                            text = "感谢您的支持！",
+                            text = stringResource(R.string.support_thanks_title),
                             style = lqDocHeadingStyle(),
                             color = textColor
                         )
@@ -140,7 +142,7 @@ fun SupportScreen(
                         Spacer(modifier = Modifier.height(8.dp))
                         
                         Text(
-                            text = "您的支持是我持续开发的动力，每一份鼓励都让 Tabula 变得更好。",
+                            text = stringResource(R.string.support_thanks_body),
                             style = lqDocBodyStyle(),
                             color = secondaryTextColor,
                             textAlign = TextAlign.Center,
@@ -162,7 +164,7 @@ fun SupportScreen(
                         modifier = Modifier.padding(20.dp)
                     ) {
                         Text(
-                            text = "💌 作者寄语",
+                            text = stringResource(R.string.support_letter_title),
                             style = lqDocHeadingStyle(),
                             color = textColor
                         )
@@ -170,7 +172,7 @@ fun SupportScreen(
                         Spacer(modifier = Modifier.height(16.dp))
                         
                         Text(
-                            text = "Tabula 的诞生源于一个简单的想法：在这个照片泛滥的时代，做一款纯粹、好用的相册整理工具，帮大家留住珍贵的回忆。",
+                            text = stringResource(R.string.support_letter_p1),
                             style = lqDocBodyStyle(),
                             color = secondaryTextColor,
                             lineHeight = 24.sp
@@ -179,7 +181,7 @@ fun SupportScreen(
                         Spacer(modifier = Modifier.height(12.dp))
                         
                         Text(
-                            text = "令我受宠若惊的是，Tabula 至今已获得了超过 30,000 次浏览，见证了 500 多位用户的下载安装，以及 600 多份点赞与收藏。每一份数据的增长，都让我真切感受到 Tabula 正在帮助到更多的人。",
+                            text = stringResource(R.string.support_letter_p2),
                             style = lqDocBodyStyle(),
                             color = secondaryTextColor,
                             lineHeight = 24.sp
@@ -188,7 +190,7 @@ fun SupportScreen(
                         Spacer(modifier = Modifier.height(12.dp))
                         
                         Text(
-                            text = "作为独立开发者，我承诺这款软件永远不会走向订阅制或买断制，它将始终免费开放给每一位热爱生活的朋友。",
+                            text = stringResource(R.string.support_letter_p3),
                             style = lqDocBodyStyle(),
                             color = secondaryTextColor,
                             lineHeight = 24.sp
@@ -197,7 +199,7 @@ fun SupportScreen(
                         Spacer(modifier = Modifier.height(12.dp))
                         
                         Text(
-                            text = "你们的每一次使用和反馈，都是我坚持打磨细节的动力。如果 Tabula 曾让你感到一丝便利，欢迎通过打赏支持我的后续开发，让这份美好持续迭代！",
+                            text = stringResource(R.string.support_letter_p4),
                             style = lqDocBodyStyle(),
                             color = secondaryTextColor,
                             lineHeight = 24.sp
@@ -220,7 +222,7 @@ fun SupportScreen(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = "☕ 如果觉得有帮助，欢迎打赏",
+                            text = stringResource(R.string.support_donate_title),
                             style = lqDocHeadingStyle(),
                             color = textColor
                         )
@@ -228,7 +230,7 @@ fun SupportScreen(
                         Spacer(modifier = Modifier.height(8.dp))
                         
                         Text(
-                            text = "扫描下方二维码支持开发",
+                            text = stringResource(R.string.support_donate_subtitle),
                             style = MaterialTheme.typography.bodySmall,
                             color = secondaryTextColor
                         )
@@ -254,7 +256,7 @@ fun SupportScreen(
                                     // 微信二维码图片
                                     Image(
                                         painter = painterResource(id = R.drawable.qr_wechat),
-                                        contentDescription = "微信支付",
+                                        contentDescription = stringResource(R.string.support_wechat_qr_desc),
                                         modifier = Modifier
                                             .size(110.dp)
                                             .clip(RoundedCornerShape(8.dp)),
@@ -263,7 +265,7 @@ fun SupportScreen(
                                 }
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
-                                    text = "微信",
+                                    text = stringResource(R.string.support_wechat_label),
                                     style = MaterialTheme.typography.bodySmall.copy(
                                         fontWeight = FontWeight.Medium
                                     ),
@@ -285,7 +287,7 @@ fun SupportScreen(
                                     // 支付宝二维码图片
                                     Image(
                                         painter = painterResource(id = R.drawable.qr_alipay),
-                                        contentDescription = "支付宝",
+                                        contentDescription = stringResource(R.string.support_alipay_qr_desc),
                                         modifier = Modifier
                                             .size(110.dp)
                                             .clip(RoundedCornerShape(8.dp)),
@@ -294,7 +296,7 @@ fun SupportScreen(
                                 }
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
-                                    text = "支付宝",
+                                    text = stringResource(R.string.support_alipay_label),
                                     style = MaterialTheme.typography.bodySmall.copy(
                                         fontWeight = FontWeight.Medium
                                     ),
@@ -306,7 +308,7 @@ fun SupportScreen(
                         Spacer(modifier = Modifier.height(16.dp))
                         
                         Text(
-                            text = "无论金额大小，都是对我的莫大鼓励 ❤️",
+                            text = stringResource(R.string.support_donate_footer),
                             style = MaterialTheme.typography.bodySmall,
                             color = secondaryTextColor,
                             textAlign = TextAlign.Center
@@ -327,7 +329,7 @@ fun SupportScreen(
                         modifier = Modifier.padding(20.dp)
                     ) {
                         Text(
-                            text = "🙏 感谢名单",
+                            text = stringResource(R.string.support_credits_title),
                             style = lqDocHeadingStyle(),
                             color = textColor
                         )
@@ -335,7 +337,7 @@ fun SupportScreen(
                         Spacer(modifier = Modifier.height(12.dp))
                         
                         Text(
-                            text = "感谢以下用户对 Tabula 的支持与贡献：",
+                            text = stringResource(R.string.support_credits_intro),
                             style = lqDocBodyStyle(),
                             color = secondaryTextColor,
                             lineHeight = 22.sp
@@ -344,7 +346,7 @@ fun SupportScreen(
                         Spacer(modifier = Modifier.height(12.dp))
                         
                         Text(
-                            text = "@Summer_233  @WIdei  @柴郡  @k  @辰小筱  @Orion  @**豪  @**藩",
+                            text = stringResource(R.string.support_credits_names),
                             style = MaterialTheme.typography.bodyMedium.copy(
                                 fontWeight = FontWeight.Medium
                             ),
@@ -355,7 +357,7 @@ fun SupportScreen(
                         Spacer(modifier = Modifier.height(12.dp))
                         
                         Text(
-                            text = "无论是提交建议还是长期支持 Tabula 的用户，都会被记录在此，以表感谢！",
+                            text = stringResource(R.string.support_credits_footer),
                             style = MaterialTheme.typography.bodySmall,
                             color = secondaryTextColor.copy(alpha = 0.8f),
                             lineHeight = 20.sp

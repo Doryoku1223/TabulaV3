@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 重复照片清理页（DuplicateListScreen）文案 -->
+<resources>
+
+    <!-- 顶栏 -->
+    <string name="dup_list_title">重复照片清理</string>
+    <string name="dup_list_pair_count">%1$d 对</string>
+    <string name="dup_list_detecting">正在比对全库…</string>
+
+    <!-- 双窗 / 缩放 / 手势 -->
+    <string name="dup_list_window_top">上窗</string>
+    <string name="dup_list_window_bottom">下窗</string>
+    <string name="dup_list_zoom_reset">%1$d× · 复位</string>
+    <string name="dup_list_fullscreen">全屏</string>
+    <string name="dup_list_hint_release">松手移入回收站 · %1$s</string>
+
+    <!-- 反馈行 / 底部胶囊 -->
+    <string name="dup_list_feedback_deleted">已把 %1$d 张移入回收站 · 可在底部撤销，或到回收站还原</string>
+    <string name="dup_list_feedback_keep_both">两张都保留</string>
+    <string name="dup_list_feedback_skipped">已跳过这组</string>
+    <string name="dup_list_feedback_reset">已重置，所有组重新出现在队列里</string>
+    <string name="dup_list_action_keep_both">两张都保留</string>
+    <string name="dup_list_action_skip_group">跳过这组</string>
+    <string name="dup_list_action_rescan">重新比对</string>
+    <string name="dup_list_handled_count">已处理 %1$d</string>
+    <string name="dup_list_similarity"> · 相似度 %1$d%%</string>
+
+    <!-- 空态 -->
+    <string name="dup_list_empty_title">没有需要对比的照片了</string>
+    <string name="dup_list_empty_desc">画面高度一致的照片才会成对出现；被压缩或转存过的副本，要等图像指纹算好后才能认出来。</string>
+    <string name="dup_list_empty_handled">已处理 %1$d 组 · 查看 / 恢复</string>
+    <string name="dup_list_cum_cleaned">累计清理 %1$d 张 · %2$s</string>
+    <string name="dup_list_recycle_current">回收站现存 %1$d 张 · 待释放 %2$s</string>
+
+    <!-- 指纹补算横幅 -->
+    <string name="dup_list_enable_notify">开启通知</string>
+    <string name="dup_list_hash_unreadable">这些文件无法识别指纹（可能是视频或已损坏），已自动排除在比对之外</string>
+    <string name="dup_list_action_recompute">重新补算</string>
+
+    <!-- 已处理记录页 -->
+    <string name="dup_list_handled_title">已处理记录</string>
+    <string name="dup_list_reset_all">全部重置</string>
+    <string name="dup_list_reset_confirm_text">清空全部已处理记录？之前保留和跳过的组会重新出现在清理队列里。</string>
+    <string name="dup_list_reset_confirm">重置</string>
+    <string name="dup_list_cancel">取消</string>
+    <string name="dup_list_handled_empty">没有已处理记录。</string>
+    <string name="dup_list_decision_skipped">已跳过</string>
+    <string name="dup_list_decision_kept_two">已保留两张</string>
+    <string name="dup_list_handled_time_group"> · %1$d 张</string>
+    <string name="dup_list_handled_gone">该组已随照片变化消失</string>
+    <string name="dup_list_action_reprocess">重新处理</string>
+    <string name="dup_list_action_clear_record">清除记录</string>
+
+</resources>

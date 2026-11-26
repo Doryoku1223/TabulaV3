@@ -1,5 +1,6 @@
 package com.tabula.v3.ui.screens
 
+import com.tabula.v3.R
 import com.tabula.v3.ui.theme.LqColor
 import androidx.compose.foundation.background
 import com.tabula.v3.ui.components.lqScreenBackground
@@ -17,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -32,6 +34,7 @@ import com.tabula.v3.ui.components.lqDocHeadingStyle
  */
 @Suppress("ComposeModifierMissing") // r529：页面级根/对称组件，调用方不传 modifier（导航直调），签名不动消报
 
+// task: i18n-support 文案迁入 res/values(-en)/strings_support.xml
 @Composable
 fun PrivacyPolicyScreen(
     onNavigateBack: () -> Unit
@@ -52,7 +55,7 @@ fun PrivacyPolicyScreen(
         // 顶部导航栏
         // r601：统一 LqTopBar（原来只有一枚孤立返回键，标题在正文里当大标题）
         LqTopBar(
-            title = "隐私政策",
+            title = stringResource(R.string.privacy_title),
             textColor = textColor,
             onBack = {
                 HapticFeedback.lightTap(context)
@@ -63,141 +66,97 @@ fun PrivacyPolicyScreen(
         // r602：统一文档版式（左右 20dp / 正文 15sp·行高 24sp / 小标题 17sp 半粗 / 底部安全区）
         LqDocPage(backgroundColor = Color.Transparent) {
             Text(
-                text = "最后更新日期：2026年2月",
+                text = stringResource(R.string.privacy_last_updated),
                 style = MaterialTheme.typography.bodySmall,
                 color = secondaryTextColor,
                 modifier = Modifier.padding(bottom = 24.dp)
             )
             
             // 概述
-            SectionTitle("概述", textColor)
+            SectionTitle(stringResource(R.string.privacy_section_overview), textColor)
             SectionContent(
-                """Tabula（以下简称"本应用"）是一款完全离线运行的相册管理应用。我们高度重视您的隐私保护，本隐私政策旨在向您说明本应用如何处理您的数据。
-
-简而言之：您的所有数据都仅存储在您的设备本地，我们不会收集、上传或分享您的任何个人信息。""",
+                stringResource(R.string.privacy_overview_body),
                 secondaryTextColor
             )
             
             Spacer(modifier = Modifier.height(20.dp))
             
             // 数据收集
-            SectionTitle("数据收集", textColor)
+            SectionTitle(stringResource(R.string.privacy_section_data_collection), textColor)
             SectionContent(
-                """本应用不收集任何个人数据。具体而言：
-
-• 不收集设备信息
-• 不收集使用统计
-• 不收集位置信息
-• 不收集任何形式的用户行为数据
-• 不使用任何第三方分析或追踪服务""",
+                stringResource(R.string.privacy_data_collection_body),
                 secondaryTextColor
             )
             
             Spacer(modifier = Modifier.height(20.dp))
             
             // 本地数据存储
-            SectionTitle("本地数据存储", textColor)
+            SectionTitle(stringResource(R.string.privacy_section_local_storage), textColor)
             SectionContent(
-                """本应用在您的设备上本地存储以下数据：
-
-• 应用设置和偏好（如主题、显示选项等）
-• 您创建的图集和标签信息
-• 图片的分类和整理记录
-• 回收站中的图片信息
-
-所有这些数据都仅存储在您的设备上，不会被传输到任何服务器。卸载应用将删除所有本地存储的应用数据。""",
+                stringResource(R.string.privacy_local_storage_body),
                 secondaryTextColor
             )
             
             Spacer(modifier = Modifier.height(20.dp))
             
             // 相册访问权限
-            SectionTitle("相册访问权限", textColor)
+            SectionTitle(stringResource(R.string.privacy_section_photo_access), textColor)
             SectionContent(
-                """本应用需要访问您设备上的照片和媒体文件，这是应用核心功能所必需的。该权限仅用于：
-
-• 读取和显示您的照片
-• 让您对照片进行分类和整理
-• 将照片移动到回收站或删除
-
-我们承诺：您的照片永远不会离开您的设备，不会被上传到任何服务器或云端存储。""",
+                stringResource(R.string.privacy_photo_access_body),
                 secondaryTextColor
             )
             
             Spacer(modifier = Modifier.height(20.dp))
             
             // 网络访问
-            SectionTitle("网络访问", textColor)
+            SectionTitle(stringResource(R.string.privacy_section_network), textColor)
             SectionContent(
-                """本应用的核心功能完全离线运行，不需要网络连接。唯一的网络访问场景是：
-
-• 当您主动点击"检查更新"时，应用会连接服务器检查是否有新版本可用
-
-除此之外，应用不会：
-• 自动连接任何服务器
-• 上传您的照片或任何个人数据
-• 在后台进行任何网络通信
-
-您的照片和使用数据永远不会通过网络传输。""",
+                stringResource(R.string.privacy_network_body),
                 secondaryTextColor
             )
             
             Spacer(modifier = Modifier.height(20.dp))
             
             // 第三方服务
-            SectionTitle("第三方服务", textColor)
+            SectionTitle(stringResource(R.string.privacy_section_third_party), textColor)
             SectionContent(
-                """本应用不集成任何第三方服务，包括但不限于：
-
-• 广告服务
-• 数据分析服务
-• 社交媒体集成
-• 云存储服务
-• 崩溃报告服务
-
-这意味着没有任何第三方可以通过本应用访问您的数据。""",
+                stringResource(R.string.privacy_third_party_body),
                 secondaryTextColor
             )
             
             Spacer(modifier = Modifier.height(20.dp))
             
             // 数据安全
-            SectionTitle("数据安全", textColor)
+            SectionTitle(stringResource(R.string.privacy_section_data_security), textColor)
             SectionContent(
-                """由于所有数据都存储在您的设备本地，数据的安全性取决于您设备的安全设置。我们建议您：
-
-• 设置设备锁屏密码或生物识别
-• 定期备份重要照片
-• 保持设备操作系统更新
-
-本应用不提供额外的加密功能，您的数据安全依赖于设备本身的安全机制。""",
+                stringResource(R.string.privacy_data_security_body),
                 secondaryTextColor
             )
             
             Spacer(modifier = Modifier.height(20.dp))
             
             // 儿童隐私
-            SectionTitle("儿童隐私", textColor)
+            SectionTitle(stringResource(R.string.privacy_section_children), textColor)
             SectionContent(
-                """本应用不针对13岁以下儿童，也不会有意收集儿童的个人信息。由于本应用不收集任何用户数据，因此不存在儿童隐私问题。""",
+                stringResource(R.string.privacy_children_body),
                 secondaryTextColor
             )
             
             Spacer(modifier = Modifier.height(20.dp))
             
             // 政策变更
-            SectionTitle("政策变更", textColor)
+            SectionTitle(stringResource(R.string.privacy_section_changes), textColor)
             SectionContent(
-                """如果我们对本隐私政策进行重大变更，我们将通过应用更新说明通知您。我们建议您定期查阅本政策以了解最新信息。""",
+                stringResource(R.string.privacy_changes_body),
                 secondaryTextColor
             )
             
             Spacer(modifier = Modifier.height(20.dp))
             
             // 联系我们
-            SectionTitle("联系我们", textColor)
+            SectionTitle(stringResource(R.string.privacy_section_contact), textColor)
             SectionContent(
-                """如果您对本隐私政策有任何疑问或建议，欢迎通过应用内的"支持与反馈"功能与我们联系。""",
+                stringResource(R.string.privacy_contact_body),
                 secondaryTextColor
             )
             
@@ -205,7 +164,7 @@ fun PrivacyPolicyScreen(
             
             // 底部声明
             Text(
-                text = "感谢您选择 Tabula。我们承诺始终尊重并保护您的隐私。",
+                text = stringResource(R.string.privacy_footer),
                 style = lqDocBodyStyle(),
                 color = secondaryTextColor.copy(alpha = 0.8f),
                 fontWeight = FontWeight.Medium,

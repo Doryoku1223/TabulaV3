@@ -63,12 +63,14 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.liangqing.photos.hash.HashBackfillScheduler
 import com.liangqing.photos.nas.NasNotifier
+import com.tabula.v3.R
 import com.tabula.v3.data.cache.HashBackfillPolicy
 import com.tabula.v3.data.cache.HashBackfillProgress
 import com.tabula.v3.data.cache.ImageHashCache
@@ -295,7 +297,7 @@ fun DuplicateListScreen(
         resetZoom()
         local.deletedThisSession += 1
         local.cumStats = statsStore.addCleaned(1, victim.size)
-        local.feedback = "已把 ${local.deletedThisSession} 张移入回收站 · 可在底部撤销，或到回收站还原"
+        local.feedback = context.getString(R.string.dup_list_feedback_deleted, local.deletedThisSession)
     }
 
     fun keepBoth() {
@@ -308,7 +310,7 @@ fun DuplicateListScreen(
         handledStore.add(DuplicateHandledStore.pairId(keep.key, candidateKey), DuplicateHandledStore.DECISION_KEEP)
         local.handledRecords = handledStore.load()
         resetZoom()
-        local.feedback = "两张都保留"
+        local.feedback = context.getString(R.string.dup_list_feedback_keep_both)
     }
 
     fun skipGroup() {
@@ -317,7 +319,7 @@ fun DuplicateListScreen(
         handledStore.add(groupId, DuplicateHandledStore.DECISION_SKIP)
         local.handledRecords = handledStore.load()
         resetZoom()
-        local.feedback = "已跳过这组"
+        local.feedback = context.getString(R.string.dup_list_feedback_skipped)
     }
 
     Box(Modifier.fillMaxSize().background(colors.pageBg)) {
@@ -328,7 +330,7 @@ fun DuplicateListScreen(
         ) {
             // r601：统一 LqTopBar（56dp / 左右 12dp / 标题居中；右侧「N 对」走 trailing 槽）
             LqTopBar(
-                title = "重复照片清理",
+                title = stringResource(R.string.dup_list_title),
                 textColor = colors.textColor,
                 onBack = onBack,
                 containerColor = colors.topBar,
@@ -336,7 +338,7 @@ fun DuplicateListScreen(
                 trailing = if (local.groups != null) {
                     {
                         Text(
-                            text = "${pairs.size} 对",
+                            text = stringResource(R.string.dup_list_pair_count, pairs.size),
                             color = colors.secondaryText,
                             fontSize = LqFont.Caption,
                             modifier = Modifier.padding(end = 4.dp)
@@ -362,7 +364,7 @@ fun DuplicateListScreen(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         CircularProgressIndicator(color = accentColor, modifier = Modifier.size(28.dp))
                         Text(
-                            text = "正在比对全库…",
+                            text = stringResource(R.string.dup_list_detecting),
                             color = colors.secondaryText,
                             fontSize = LqFont.Caption,
                             modifier = Modifier.padding(top = 10.dp)
@@ -394,7 +396,7 @@ fun DuplicateListScreen(
                     }
                     ZoomWindow(
                         image = keep,
-                        label = "上窗",
+                        label = stringResource(R.string.dup_list_window_top),
                         modifier = Modifier.weight(1f),
                         state = local.zoom,
                         colors = colors,
@@ -413,7 +415,7 @@ fun DuplicateListScreen(
                     )
                     ZoomWindow(
                         image = candidate,
-                        label = "下窗",
+                        label = stringResource(R.string.dup_list_window_bottom),
                         modifier = Modifier.weight(1f),
                         state = local.zoom,
                         colors = colors,
@@ -451,7 +453,7 @@ fun DuplicateListScreen(
                                 text = current?.let { q ->
                                     SimilarPairPolicy.timeGapLabel(q.second.dateModified, q.third.dateModified) +
                                         " · " + SimilarPairPolicy.pairKindLabel(q.second.size, q.third.size) +
-                                        (q.fourth?.let { " · 相似度 $it%" } ?: "")
+                                        (q.fourth?.let { stringResource(R.string.dup_list_similarity, it) } ?: "")
                                 } ?: "",
                                 color = colors.secondaryText,
                                 fontSize = LqFont.Caption,
@@ -464,7 +466,7 @@ fun DuplicateListScreen(
                         }
                         if (local.handledRecords.isNotEmpty()) {
                             Text(
-                                text = "已处理 ${local.handledRecords.size}",
+                                text = stringResource(R.string.dup_list_handled_count, local.handledRecords.size),
                                 color = accentColor,
                                 fontSize = LqFont.Caption,
                                 modifier = Modifier
@@ -488,16 +490,17 @@ fun DuplicateListScreen(
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        CapsuleAction("两张都保留", accentColor, colors.chipBg) { keepBoth() }
-                        CapsuleAction("跳过这组", colors.secondaryText, colors.chipBg) { skipGroup() }
-                        CapsuleAction("重新比对", accentColor, colors.chipBg) { local.scanTick++ }
+                        CapsuleAction(stringResource(R.string.dup_list_action_keep_both), accentColor, colors.chipBg) { keepBoth() }
+                        CapsuleAction(stringResource(R.string.dup_list_action_skip_group), colors.secondaryText, colors.chipBg) { skipGroup() }
+                        CapsuleAction(stringResource(R.string.dup_list_action_rescan), accentColor, colors.chipBg) { local.scanTick++ }
                     }
                 }
             }
         }
 
         // 只在上滑删除临界时浮出，常态零手势说明（图库查看器同款）。
-        if (local.hintName != null) {
+        val hintName = local.hintName
+        if (hintName != null) {
             Box(
                 Modifier
                     .align(Alignment.TopCenter)
@@ -507,7 +510,7 @@ fun DuplicateListScreen(
                     .padding(horizontal = 14.dp, vertical = 7.dp)
             ) {
                 Text(
-                    text = "松手移入回收站 · ${local.hintName}",
+                    text = stringResource(R.string.dup_list_hint_release, hintName),
                     color = Color.White,
                     fontSize = LqFont.Caption,
                     maxLines = 1,
@@ -567,7 +570,7 @@ fun DuplicateListScreen(
             onResetAll = {
                 handledStore.clear()
                 local.handledRecords = emptyList()
-                local.feedback = "已重置，所有组重新出现在队列里"
+                local.feedback = context.getString(R.string.dup_list_feedback_reset)
             }
         )
     }
@@ -747,7 +750,7 @@ private fun ZoomWindow(
         ) {
             if (PairZoomPolicy.isZoomed(state.scale)) {
                 Text(
-                    text = "${state.scale.toInt()}× · 复位",
+                    text = stringResource(R.string.dup_list_zoom_reset, state.scale.toInt()),
                     color = accentColor,
                     fontSize = LqFont.Micro,
                     modifier = Modifier
@@ -761,7 +764,7 @@ private fun ZoomWindow(
                 )
             }
             Text(
-                text = "全屏",
+                text = stringResource(R.string.dup_list_fullscreen),
                 color = accentColor,
                 fontSize = LqFont.Micro,
                 modifier = Modifier
@@ -868,7 +871,7 @@ private fun HandledRecordsDialog(
         ) {
             // r601：统一 LqTopBar（右侧「全部重置」走 trailing 槽，标题仍居中）
             LqTopBar(
-                title = "已处理记录",
+                title = stringResource(R.string.dup_list_handled_title),
                 textColor = colors.textColor,
                 onBack = onDismiss,
                 containerColor = colors.topBar,
@@ -876,7 +879,7 @@ private fun HandledRecordsDialog(
                 trailing = if (records.isNotEmpty()) {
                     {
                         Text(
-                            text = "全部重置",
+                            text = stringResource(R.string.dup_list_reset_all),
                             color = accentColor,
                             fontSize = LqFont.Caption,
                             modifier = Modifier
@@ -895,7 +898,7 @@ private fun HandledRecordsDialog(
             if (records.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
-                        text = "没有已处理记录。",
+                        text = stringResource(R.string.dup_list_handled_empty),
                         color = colors.secondaryText,
                         fontSize = LqFont.Caption
                     )
@@ -963,7 +966,8 @@ private fun HandledRecordsDialog(
                             ) {
                                 Text(
                                     text = if (entry.decision == DuplicateHandledStore.DECISION_SKIP)
-                                        "已跳过" else "已保留两张",
+                                        stringResource(R.string.dup_list_decision_skipped)
+                                    else stringResource(R.string.dup_list_decision_kept_two),
                                     color = if (resolvable) colors.infoText else colors.secondaryText,
                                     fontSize = LqFont.Caption,
                                     fontWeight = FontWeight.Medium
@@ -971,14 +975,15 @@ private fun HandledRecordsDialog(
                                 Text(
                                     text = if (resolvable)
                                         timeFmt(entry.atMillis) +
-                                            if (skipGroup != null) " · ${skipGroup.size} 张" else ""
-                                    else "该组已随照片变化消失",
+                                            if (skipGroup != null) stringResource(R.string.dup_list_handled_time_group, skipGroup.size) else ""
+                                    else stringResource(R.string.dup_list_handled_gone),
                                     color = colors.secondaryText,
                                     fontSize = LqFont.Micro
                                 )
                             }
                             Text(
-                                text = if (resolvable) "重新处理" else "清除记录",
+                                text = if (resolvable) stringResource(R.string.dup_list_action_reprocess)
+                                else stringResource(R.string.dup_list_action_clear_record),
                                 color = accentColor,
                                 fontSize = LqFont.Caption,
                                 modifier = Modifier
@@ -1002,10 +1007,10 @@ private fun HandledRecordsDialog(
         // 原来用的是本页私有配色 infoBg/infoText，与回收站、相册那几处「确认框」两套观感；
         // 用户本轮明确要求处理审计里的欠账，因此接受这里向全局弹窗观感看齐。
         com.tabula.v3.ui.components.LqConfirmDialog(
-            title = "全部重置",
-            text = "清空全部已处理记录？之前保留和跳过的组会重新出现在清理队列里。",
-            confirmText = "重置",
-            cancelText = "取消",
+            title = stringResource(R.string.dup_list_reset_all),
+            text = stringResource(R.string.dup_list_reset_confirm_text),
+            confirmText = stringResource(R.string.dup_list_reset_confirm),
+            cancelText = stringResource(R.string.dup_list_cancel),
             isDestructive = true,
             onConfirm = {
                 confirmReset = false
@@ -1039,10 +1044,9 @@ private fun EmptyState(
     // r755：观感统一到共享 EmptyStateView；「已处理 / 战果统计」走 extra 槽，信息一条不少。
     com.tabula.v3.ui.components.EmptyStateView(
         icon = androidx.compose.material.icons.Icons.Outlined.Delete,
-        title = "没有需要对比的照片了",
-        description = "画面高度一致的照片才会成对出现；被压缩或转存过的副本，" +
-            "要等图像指纹算好后才能认出来。",
-        actionText = "重新比对",
+        title = stringResource(R.string.dup_list_empty_title),
+        description = stringResource(R.string.dup_list_empty_desc),
+        actionText = stringResource(R.string.dup_list_action_rescan),
         onAction = onRescan,
         fullScreen = true,
         horizontalPadding = 32.dp,
@@ -1050,7 +1054,7 @@ private fun EmptyState(
             if (handledCount > 0) {
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    text = "已处理 ${handledCount} 组 · 查看 / 恢复",
+                    text = stringResource(R.string.dup_list_empty_handled, handledCount),
                     color = accentColor,
                     fontSize = LqFont.Caption,
                     modifier = Modifier.clickable(
@@ -1063,12 +1067,20 @@ private fun EmptyState(
             // r249：清理战果——累计（全 App 软删链路）与回收站现存待释放，两行如实。
             Spacer(Modifier.height(14.dp))
             Text(
-                text = "累计清理 ${cumCount} 张 · ${DuplicateInventory.formatBytes(cumBytes)}",
+                text = stringResource(
+                    R.string.dup_list_cum_cleaned,
+                    cumCount,
+                    DuplicateInventory.formatBytes(cumBytes)
+                ),
                 color = secondaryTextColor,
                 fontSize = LqFont.Caption
             )
             Text(
-                text = "回收站现存 ${recycleCount} 张 · 待释放 ${DuplicateInventory.formatBytes(recycleBytes)}",
+                text = stringResource(
+                    R.string.dup_list_recycle_current,
+                    recycleCount,
+                    DuplicateInventory.formatBytes(recycleBytes)
+                ),
                 color = secondaryTextColor,
                 fontSize = LqFont.Caption
             )
@@ -1107,7 +1119,7 @@ if (backfill.running && !HashBackfillPolicy.isComplete(backfill.done, backfill.t
             )
             if (!notifyGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 Text(
-                    text = "开启通知",
+                    text = stringResource(R.string.dup_list_enable_notify),
                     color = accentColor,
                     fontSize = LqFont.Caption,
                     modifier = Modifier
@@ -1171,7 +1183,7 @@ if (!backfill.running && outcome.isNotBlank()) {
             // 是有指纹的照片），且这类文件（真机实锤=MP4 伪装 jpg 的微信实况图）
             // 重算永远失败——固定注解说清这两件事，消除「点了重算还是 3 张」的困惑。
             Text(
-                text = "这些文件无法识别指纹（可能是视频或已损坏），已自动排除在比对之外",
+                text = stringResource(R.string.dup_list_hash_unreadable),
                 color = colors.secondaryText.copy(alpha = 0.7f),
                 fontSize = LqFont.Micro,
                 maxLines = 1,
@@ -1179,7 +1191,7 @@ if (!backfill.running && outcome.isNotBlank()) {
             )
         }
         Text(
-            text = "重新补算",
+            text = stringResource(R.string.dup_list_action_recompute),
             color = accentColor,
             fontSize = LqFont.Caption,
             modifier = Modifier

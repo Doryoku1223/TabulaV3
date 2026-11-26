@@ -25,6 +25,13 @@ class EmptyStateUnificationTest {
         return f.readText()
     }
 
+    /** 资源目录（`src/main/res`）下的文件，与 [sourceRoot] 同源定位：java 目录的兄弟目录。 */
+    private fun resource(path: String): String {
+        val f = File(sourceRoot().parentFile, "res/$path")
+        assertTrue("找不到资源文件 $path", f.isFile)
+        return f.readText()
+    }
+
     @Test
     fun `shared empty state exposes the slots needed by all three variants`() {
         val s = source("com/tabula/v3/ui/components/EmptyStateView.kt")
@@ -48,8 +55,15 @@ class EmptyStateUnificationTest {
         val dup = source("com/tabula/v3/ui/screens/DuplicateListScreen.kt")
         assertTrue("重复页空态必须用共享件", dup.contains("com.tabula.v3.ui.components.EmptyStateView("))
         assertTrue("重复页战果走 extra 槽", dup.contains("extra = {"))
-        assertTrue("累计清理仍要显示", dup.contains("累计清理"))
-        assertTrue("回收站待释放仍要显示", dup.contains("待释放"))
+        // task: i18n-dup-list —— 战果两行已迁进资源池，锚点从 Kotlin 字面量下沉到
+        // values/strings_dup_list.xml 的**值**：语义不变，仍是"这两行用户可见文案没丢"，
+        // 而不是断言源码里还留着中文字面量。
+        val dupStrings = resource("values/strings_dup_list.xml")
+        assertTrue("累计清理仍要显示", dupStrings.contains(">累计清理 "))
+        assertTrue(
+            "回收站待释放仍要显示",
+            dupStrings.contains(">回收站现存 ") && dupStrings.contains("待释放 ")
+        )
     }
 
     @Test

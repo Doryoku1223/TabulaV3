@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Display settings page (DisplaySettingsScreen.kt) and its option sheets (ThemeModeSheet.kt) strings -->
+<resources>
+    <!-- Page title -->
+    <string name="display_title">Display Settings</string>
+
+    <!-- Photos per batch -->
+    <string name="display_batch_section">Batch Size</string>
+    <string name="display_batch_size_title">Photos per Batch</string>
+    <string name="display_batch_size_value">%1$d photos</string>
+    <string name="display_batch_size_note">Number of photos loaded each time. More photos make browsing smoother, but loading may take longer.</string>
+
+    <!-- Card style -->
+    <string name="display_card_style_section">Card Style</string>
+    <string name="display_card_style_fixed_title">Fixed Style</string>
+    <string name="display_card_style_fixed_desc">All cards use a uniform 3:4 ratio</string>
+    <string name="display_card_style_adaptive_title">Adaptive Style</string>
+    <string name="display_card_style_adaptive_desc">Card size adapts to each photo\'s aspect ratio</string>
+
+    <!-- Swipe style -->
+    <string name="display_swipe_style_section">Swipe Style</string>
+    <string name="display_swipe_style_shuffle_title">Shuffle Mode</string>
+    <string name="display_swipe_style_shuffle_desc">Swipe left or right to cycle; cards are inserted at the bottom</string>
+    <string name="display_swipe_style_draw_title">Draw Mode</string>
+    <string name="display_swipe_style_draw_desc">Swipe right to deal a card away, swipe left to draw it back</string>
+
+    <!-- Badges -->
+    <string name="display_badge_section">Badges</string>
+    <string name="display_badge_hdr">Show HDR Badge</string>
+    <string name="display_badge_live">Show Live Photos</string>
+
+    <!-- Card metadata -->
+    <string name="display_meta_section">Card Metadata</string>
+    <string name="display_meta_show_title">Show Capture Time and Album</string>
+    <string name="display_meta_show_note">Two lines at the bottom of each card: capture time · location, and album · size. All data comes from the local media library and photo EXIF.</string>
+    <string name="display_meta_location_title">Show Location in Metadata</string>
+    <string name="display_meta_location_denied">Photo location permission not granted: Android zeroes out GPS in photos, so locations will never appear. Tap to grant.</string>
+    <string name="display_meta_location_note">Location is resolved by the system geocoding service from the GPS coordinates in the photo\'s EXIF. On most devices this requires network access, and results only reach city or district level. Off by default; when off, cards show only time, album, and size, with no network access at all.</string>
+
+    <!-- Theme picker sheet (ThemeModeSheet.kt) -->
+    <string name="display_theme_sheet_title">Choose Theme</string>
+    <string name="display_theme_system">Follow System</string>
+    <string name="display_theme_light">Light Mode</string>
+    <string name="display_theme_dark">Dark Mode</string>
+
+    <!-- Top bar display sheet (ThemeModeSheet.kt) -->
+    <string name="display_top_bar_sheet_title">Top Bar Display</string>
+    <string name="display_top_bar_index_example">Index (1/15)</string>
+    <string name="display_top_bar_date_example">Date (Jan 2026)</string>
+
+    <!-- Recommend mode sheet (ThemeModeSheet.kt) -->
+    <string name="display_recommend_sheet_title">Recommendation Mode</string>
+    <string name="display_recommend_random_walk_title">Random Walk</string>
+    <string name="display_recommend_random_walk_desc">Truly random picks; photos you have seen will not come back soon</string>
+    <string name="display_recommend_similar_title">Similar Photos</string>
+    <string name="display_recommend_similar_desc">Prioritizes similar photos to help clear bursts and duplicates</string>
+    <string name="display_recommend_date_desc_title">Newest First</string>
+    <string name="display_recommend_date_desc_desc">Goes by capture time from newest to oldest, good for regularly clearing newly added photos</string>
+    <string name="display_recommend_date_asc_title">Oldest First</string>
+    <string name="display_recommend_date_asc_desc">Goes by capture time from oldest to newest, clearing the ones untouched longest first</string>
+    <string name="display_recommend_size_desc_title">Largest First</string>
+    <string name="display_recommend_size_desc_desc">Goes by file size from largest to smallest, so you free up the biggest files first</string>
+    <string name="display_recommend_size_asc_title">Smallest First</string>
+    <string name="display_recommend_size_asc_desc">Goes by file size from smallest to largest, clearing the small ones first</string>
+</resources>

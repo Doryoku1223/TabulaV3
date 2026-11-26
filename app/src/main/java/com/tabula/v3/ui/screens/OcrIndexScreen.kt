@@ -35,11 +35,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.liangqing.photos.index.LocalIndexRunner
 import com.liangqing.photos.ocr.OcrIndexer
 import com.liangqing.photos.ocr.OcrIndexRepository
+import com.tabula.v3.R
 import com.tabula.v3.data.model.ImageFile
 import com.tabula.v3.ui.components.GlassCardDivider
 import com.tabula.v3.ui.components.InfoDetail
@@ -132,7 +134,7 @@ fun OcrIndexScreen(
         // 顶部栏
         // ========== 顶部栏（r601：统一 LqTopBar —— 56dp / 左右 12dp / 标题居中） ==========
         LqTopBar(
-            title = "本地索引",
+            title = stringResource(R.string.ocr_title),
             textColor = textColor,
             onBack = {
                 HapticFeedback.lightTap(context)
@@ -153,11 +155,11 @@ fun OcrIndexScreen(
 
             // r687（用户）：「索引进度」改「文字索引」——这一板块就是文字（OCR）索引的全家桶
             //（进度 / 开始建立 / 清空 / 说明），与下一个「场景识别」板块对称。
-            SectionHeader("文字索引", textColor)
+            SectionHeader(stringResource(R.string.ocr_text_section), textColor)
             SettingsGroup(cardColor) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = "已索引 $effectiveIndexed / $indexableTotal 张照片",
+                        text = stringResource(R.string.ocr_text_progress, effectiveIndexed, indexableTotal),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium,
                         color = textColor
@@ -174,9 +176,9 @@ fun OcrIndexScreen(
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = when {
-                            indexableTotal <= 0 -> "还没读到截图。相册加载完成后会显示总数。"
-                            remaining == 0 -> "已全部建立，共 $indexableTotal 张照片可搜。"
-                            else -> "还剩 $remaining 张（$percent% 已完成）"
+                            indexableTotal <= 0 -> stringResource(R.string.ocr_text_empty)
+                            remaining == 0 -> stringResource(R.string.ocr_text_all_done, indexableTotal)
+                            else -> stringResource(R.string.ocr_remaining_progress, remaining, percent)
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = secondaryTextColor
@@ -185,7 +187,7 @@ fun OcrIndexScreen(
                     if (running && batchTotal > 0) {
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
-                            text = "正在识别 $batchDone / $batchTotal…",
+                            text = stringResource(R.string.ocr_running_progress, batchDone, batchTotal),
                             style = MaterialTheme.typography.bodySmall,
                             color = accentColor
                         )
@@ -204,7 +206,7 @@ fun OcrIndexScreen(
                     // 两枚高矮与圆角都不一样。
                     if (running) {
                         LqButton(
-                            text = "停止（已完成的会保留）",
+                            text = stringResource(R.string.ocr_stop_keep_partial),
                             onClick = { LocalIndexRunner.stopManual() },
                             tone = LqButtonTone.Secondary,
                             fillWidth = true
@@ -212,9 +214,9 @@ fun OcrIndexScreen(
                     } else {
                         LqButton(
                             text = when {
-                                indexableTotal <= 0 -> "等相册加载完成"
-                                remaining == 0 -> "已完成"
-                                else -> "开始建立索引（$remaining 张）"
+                                indexableTotal <= 0 -> stringResource(R.string.ocr_wait_album_load)
+                                remaining == 0 -> stringResource(R.string.ocr_status_done)
+                                else -> stringResource(R.string.ocr_text_start, remaining)
                             },
                             onClick = {
                                 // r592：交给进程级执行器 —— 离开本页也会继续跑完。
@@ -241,7 +243,7 @@ fun OcrIndexScreen(
                     // accent——三档语义里 Text 是弹层弱动作，且红字游离在设置家族的蓝/金之外。
                     // 对齐关于页「清除记录」同款：Secondary（浅底描边 + 中性字）。
                     LqButton(
-                        text = "清空索引（重新建立）",
+                        text = stringResource(R.string.ocr_text_clear),
                         onClick = {
                             LocalIndexRunner.stopManual()
                             LocalIndexRunner.clearResult()
@@ -260,11 +262,7 @@ fun OcrIndexScreen(
                 // InfoDetail（场景识别板块同款「ⓘ 详情」，点击才展开）——页面从三板块
                 // 收敛为「文字索引 / 场景识别」两个对称板块。
                 InfoDetail(
-                    text = "识别手机里所有照片上的文字（不含视频），最近拍摄的优先建，" +
-                        "中途停下来也已经覆盖了最可能搜的内容。一张约 0.1–0.2 秒，" +
-                        "一万张约 15–30 分钟，建议插电时跑。识别在后台线程跑，可以边整理边建；" +
-                        "离开本页或点停止都会中断，已完成的部分保留，下次接着跑。" +
-                        "索引库可随时重建，不影响任何照片。",
+                    text = stringResource(R.string.ocr_text_info),
                     horizontalPadding = 16.dp
                 )
             }
@@ -294,7 +292,7 @@ fun OcrIndexScreen(
                 // r555：原是一句话折成三行，末行只剩「片。」孤字（真机截图实锤）。
                 // 拆成两句各自独占一行，观感才稳；居中说明不做两端对齐（会破坏居中）。
                 Text(
-                    text = "顶栏放大镜搜全部照片，相册内只搜当前相册。",
+                    text = stringResource(R.string.ocr_search_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = secondaryTextColor,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -365,11 +363,11 @@ private fun VisionSection(
     // r558：函数体包一层 Column —— 顶层到处发射（Header / 卡片 / 间距 / 说明）会被
     // compose-rules 判 MultipleEmitters（r549 同类：包 Column 后 bounds 不变）。
     Column(modifier = Modifier.fillMaxWidth()) {
-    SectionHeader("场景识别", textColor)
+    SectionHeader(stringResource(R.string.ocr_vision_section), textColor)
     SettingsGroup(cardColor) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
-                text = "已识别 $effectiveIndexed / $total 张照片",
+                text = stringResource(R.string.ocr_vision_progress, effectiveIndexed, total),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
                 color = textColor
@@ -386,9 +384,9 @@ private fun VisionSection(
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = when {
-                    total <= 0 -> "还没读到照片。相册加载完成后会显示总数。"
-                    remaining == 0 -> "已全部识别，可以按场景/物品搜索了。"
-                    else -> "还剩 $remaining 张（$percent% 已完成）"
+                    total <= 0 -> stringResource(R.string.ocr_vision_empty)
+                    remaining == 0 -> stringResource(R.string.ocr_vision_all_done)
+                    else -> stringResource(R.string.ocr_remaining_progress, remaining, percent)
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = secondaryTextColor
@@ -396,7 +394,7 @@ private fun VisionSection(
             if (running && batchTotal > 0) {
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
-                    text = "正在识别 $batchDone / $batchTotal…",
+                    text = stringResource(R.string.ocr_running_progress, batchDone, batchTotal),
                     style = MaterialTheme.typography.bodySmall,
                     color = accentColor
                 )
@@ -414,7 +412,7 @@ private fun VisionSection(
         Column(modifier = Modifier.padding(16.dp)) {
             if (running) {
                 LqButton(
-                    text = "停止（已完成的会保留）",
+                    text = stringResource(R.string.ocr_stop_keep_partial),
                     onClick = { LocalIndexRunner.stopManual() },
                     tone = LqButtonTone.Secondary,
                     fillWidth = true
@@ -422,9 +420,9 @@ private fun VisionSection(
             } else {
                 LqButton(
                     text = when {
-                        total <= 0 -> "等相册加载完成"
-                        remaining == 0 -> "已完成"
-                        else -> "开始识别（$remaining 张）"
+                        total <= 0 -> stringResource(R.string.ocr_wait_album_load)
+                        remaining == 0 -> stringResource(R.string.ocr_status_done)
+                        else -> stringResource(R.string.ocr_vision_start, remaining)
                     },
                     onClick = {
                         // r592：同上，交给进程级执行器。
@@ -451,7 +449,7 @@ private fun VisionSection(
 
         Column(modifier = Modifier.padding(16.dp)) {
             LqButton(
-                text = "清空识别记录（重新识别）",
+                text = stringResource(R.string.ocr_vision_clear),
                 onClick = {
                     LocalIndexRunner.stopManual()
                     scope.launch {
@@ -467,8 +465,7 @@ private fun VisionSection(
         // r680（用户）：场景识别长说明收进共享 InfoDetail（NAS 同步页同款「ⓘ 详情」，点击才展开），
         // 按钮下的横线一并取消——板块尾部不再有常驻长文。
         InfoDetail(
-            text = "认画面里的东西：河流、海、山、天空、猫狗、车、食物、建筑等 400 多类。" +
-                "中文搜索会自动对应到英文标签（模型只产出英文）；认不出的照片就是搜不到，不会瞎猜。",
+            text = stringResource(R.string.ocr_vision_info),
             horizontalPadding = 16.dp
         )
     }

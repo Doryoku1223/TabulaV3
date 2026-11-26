@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Duplicate cleanup screen (DuplicateListScreen) -->
+<resources>
+
+    <!-- Top bar -->
+    <string name="dup_list_title">Duplicate cleanup</string>
+    <string name="dup_list_pair_count">%1$d pairs</string>
+    <string name="dup_list_detecting">Comparing the whole library…</string>
+
+    <!-- Dual windows / zoom / gestures -->
+    <string name="dup_list_window_top">Top window</string>
+    <string name="dup_list_window_bottom">Bottom window</string>
+    <string name="dup_list_zoom_reset">%1$d× · Reset</string>
+    <string name="dup_list_fullscreen">Full screen</string>
+    <string name="dup_list_hint_release">Release to move to the recycle bin · %1$s</string>
+
+    <!-- Feedback line / bottom capsules -->
+    <string name="dup_list_feedback_deleted">Moved %1$d photos to the recycle bin · undo below, or restore from the recycle bin</string>
+    <string name="dup_list_feedback_keep_both">Both kept</string>
+    <string name="dup_list_feedback_skipped">Group skipped</string>
+    <string name="dup_list_feedback_reset">Reset. All groups are back in the queue</string>
+    <string name="dup_list_action_keep_both">Keep both</string>
+    <string name="dup_list_action_skip_group">Skip group</string>
+    <string name="dup_list_action_rescan">Compare again</string>
+    <string name="dup_list_handled_count">%1$d handled</string>
+    <string name="dup_list_similarity"> · %1$d%% similar</string>
+
+    <!-- Empty state -->
+    <string name="dup_list_empty_title">No more photos to compare</string>
+    <string name="dup_list_empty_desc">Only photos with highly similar content appear as pairs; copies that were compressed or re-saved can only be recognized after their fingerprints are computed.</string>
+    <string name="dup_list_empty_handled">%1$d groups handled · view / restore</string>
+    <string name="dup_list_cum_cleaned">%1$d photos cleaned in total · %2$s</string>
+    <string name="dup_list_recycle_current">%1$d in the recycle bin · %2$s reclaimable</string>
+
+    <!-- Fingerprint backfill banners -->
+    <string name="dup_list_enable_notify">Enable notifications</string>
+    <string name="dup_list_hash_unreadable">Fingerprints cannot be read for these files (they may be videos or corrupted), so they are excluded from comparison</string>
+    <string name="dup_list_action_recompute">Recompute</string>
+
+    <!-- Handled records -->
+    <string name="dup_list_handled_title">Handled records</string>
+    <string name="dup_list_reset_all">Reset all</string>
+    <string name="dup_list_reset_confirm_text">Clear all handled records? Groups you kept or skipped will reappear in the cleanup queue.</string>
+    <string name="dup_list_reset_confirm">Reset</string>
+    <string name="dup_list_cancel">Cancel</string>
+    <string name="dup_list_handled_empty">No handled records.</string>
+    <string name="dup_list_decision_skipped">Skipped</string>
+    <string name="dup_list_decision_kept_two">Both kept</string>
+    <string name="dup_list_handled_time_group"> · %1$d photos</string>
+    <string name="dup_list_handled_gone">This group is gone as the photos changed</string>
+    <string name="dup_list_action_reprocess">Reprocess</string>
+    <string name="dup_list_action_clear_record">Clear record</string>
+
+</resources>

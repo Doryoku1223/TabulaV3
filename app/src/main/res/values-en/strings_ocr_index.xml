@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Local index page (OcrIndexScreen.kt: text index / scene recognition) strings -->
+<resources>
+    <!-- Page title -->
+    <string name="ocr_title">Local Index</string>
+
+    <!-- Text index -->
+    <string name="ocr_text_section">Text Index</string>
+    <string name="ocr_text_progress">%1$d / %2$d photos indexed</string>
+    <string name="ocr_text_empty">No screenshots read yet. The total appears once your library finishes loading.</string>
+    <string name="ocr_text_all_done">All set. %1$d photos are searchable.</string>
+    <string name="ocr_remaining_progress">%1$d left (%2$d%% done)</string>
+    <string name="ocr_running_progress">Recognizing %1$d / %2$d…</string>
+    <string name="ocr_stop_keep_partial">Stop (completed work is kept)</string>
+    <string name="ocr_wait_album_load">Waiting for library to load</string>
+    <string name="ocr_status_done">Done</string>
+    <string name="ocr_text_start">Build Index (%1$d photos)</string>
+    <string name="ocr_text_clear">Clear Index (Rebuild)</string>
+    <string name="ocr_text_info">Recognizes text in all photos on your phone (videos excluded), starting with the most recent shots, so stopping halfway still covers what you are most likely to search. About 0.1–0.2 s per photo, roughly 15–30 minutes for 10,000 photos; run it while charging. Recognition runs on a background thread, so you can keep organizing while it works. Leaving this page or tapping Stop interrupts it; completed work is kept and resumes next time. The index can be rebuilt anytime and never affects your photos.</string>
+
+    <!-- Search hint at page bottom -->
+    <string name="ocr_search_hint">The search icon in the top bar searches all photos; inside an album it searches only that album.</string>
+
+    <!-- Scene recognition -->
+    <string name="ocr_vision_section">Scene Recognition</string>
+    <string name="ocr_vision_progress">%1$d / %2$d photos recognized</string>
+    <string name="ocr_vision_empty">No photos read yet. The total appears once your library finishes loading.</string>
+    <string name="ocr_vision_all_done">All recognized. You can now search by scene or object.</string>
+    <string name="ocr_vision_start">Start Recognizing (%1$d photos)</string>
+    <string name="ocr_vision_clear">Clear Recognition Records (Redo)</string>
+    <string name="ocr_vision_info">Recognizes what is in the picture: rivers, sea, mountains, sky, cats and dogs, cars, food, buildings, and 400+ other categories. Chinese searches map automatically to English labels (the model only outputs English). Photos it cannot recognize simply will not be found; it never guesses.</string>
+</resources>

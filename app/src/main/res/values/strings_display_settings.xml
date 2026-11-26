@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 显示设置页（DisplaySettingsScreen.kt）与同族选项弹层（ThemeModeSheet.kt）文案 -->
+<resources>
+    <!-- 页面标题 -->
+    <string name="display_title">显示设置</string>
+
+    <!-- 每组数量 -->
+    <string name="display_batch_section">每组数量</string>
+    <string name="display_batch_size_title">每组显示数量</string>
+    <string name="display_batch_size_value">%1$d 张</string>
+    <string name="display_batch_size_note">每次加载的照片数量，数量越多浏览越连贯，但加载时间可能更长</string>
+
+    <!-- 卡片样式 -->
+    <string name="display_card_style_section">卡片样式</string>
+    <string name="display_card_style_fixed_title">固定样式</string>
+    <string name="display_card_style_fixed_desc">所有卡片统一 3:4 比例</string>
+    <string name="display_card_style_adaptive_title">自适应样式</string>
+    <string name="display_card_style_adaptive_desc">根据图片比例动态调整卡片大小</string>
+
+    <!-- 切换样式 -->
+    <string name="display_swipe_style_section">切换样式</string>
+    <string name="display_swipe_style_shuffle_title">流转模式</string>
+    <string name="display_swipe_style_shuffle_desc">左右滑动循环切换，卡片插入底部</string>
+    <string name="display_swipe_style_draw_title">轻掠模式</string>
+    <string name="display_swipe_style_draw_desc">右滑发牌飞出，左滑收牌飞回</string>
+
+    <!-- 标识显示 -->
+    <string name="display_badge_section">标识显示</string>
+    <string name="display_badge_hdr">显示 HDR 标识</string>
+    <string name="display_badge_live">显示 Live 照片</string>
+
+    <!-- 卡片元数据 -->
+    <string name="display_meta_section">卡片元数据</string>
+    <string name="display_meta_show_title">显示拍摄时间与相册</string>
+    <string name="display_meta_show_note">卡片底部两行：拍摄时间 · 地点，以及所在相册 · 大小。数据全部来自本机媒体库与照片 EXIF。</string>
+    <string name="display_meta_location_title">元数据里显示地点</string>
+    <string name="display_meta_location_denied">未授予「照片位置」权限：Android 会把照片里的 GPS 抹成 0，地点永远不会显示。点此授权。</string>
+    <string name="display_meta_location_note">地点由照片 EXIF 的 GPS 坐标交给系统定位服务解析得到，多数机型下这一步会联网，且解析结果只到城市/区县。默认关闭；关闭时卡片只显示时间、相册与大小，全程不联网。</string>
+
+    <!-- 主题选择弹层（ThemeModeSheet.kt） -->
+    <string name="display_theme_sheet_title">选择主题</string>
+    <string name="display_theme_system">跟随系统</string>
+    <string name="display_theme_light">浅色模式</string>
+    <string name="display_theme_dark">深色模式</string>
+
+    <!-- 顶部显示模式弹层（ThemeModeSheet.kt） -->
+    <string name="display_top_bar_sheet_title">顶部显示模式</string>
+    <string name="display_top_bar_index_example">索引 (1/15)</string>
+    <string name="display_top_bar_date_example">日期 (Jan 2026)</string>
+
+    <!-- 推荐模式弹层（ThemeModeSheet.kt） -->
+    <string name="display_recommend_sheet_title">推荐模式</string>
+    <string name="display_recommend_random_walk_title">随机漫步</string>
+    <string name="display_recommend_random_walk_desc">真正随机抽取，已看过的照片短期内不会再次出现</string>
+    <string name="display_recommend_similar_title">相似推荐</string>
+    <string name="display_recommend_similar_desc">优先推荐相似照片，帮助清理连拍和重复照片</string>
+    <string name="display_recommend_date_desc_title">由新到旧</string>
+    <string name="display_recommend_date_desc_desc">按照片时间从新往旧一批批过，适合定期清理新增照片</string>
+    <string name="display_recommend_date_asc_title">由旧到新</string>
+    <string name="display_recommend_date_asc_desc">按照片时间从旧往新过，先把最久没动的清完</string>
+    <string name="display_recommend_size_desc_title">由大到小</string>
+    <string name="display_recommend_size_desc_desc">按文件占用从大往小过，腾空间时先处理最贵的几张</string>
+    <string name="display_recommend_size_asc_title">由小到大</string>
+    <string name="display_recommend_size_asc_desc">按文件占用从小到大过，先把零碎的清完</string>
+</resources>

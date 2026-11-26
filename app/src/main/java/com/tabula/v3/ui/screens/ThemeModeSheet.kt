@@ -2,6 +2,8 @@ package com.tabula.v3.ui.screens
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import com.tabula.v3.R
 import com.tabula.v3.data.preferences.RecommendMode
 import com.tabula.v3.data.preferences.ThemeMode
 import com.tabula.v3.data.preferences.TopBarDisplayMode
@@ -26,18 +28,18 @@ internal fun ThemeModeSheet(
     onDismiss: () -> Unit
 ) {
     CustomBottomSheet(
-        title = "选择主题",
+        title = stringResource(R.string.display_theme_sheet_title),
         onDismiss = onDismiss,
         containerColor = containerColor,
         textColor = textColor
     ) {
-        OptionItem("跟随系统", currentTheme == ThemeMode.SYSTEM, accentColor, textColor) {
+        OptionItem(stringResource(R.string.display_theme_system), currentTheme == ThemeMode.SYSTEM, accentColor, textColor) {
             onSelect(ThemeMode.SYSTEM)
         }
-        OptionItem("浅色模式", currentTheme == ThemeMode.LIGHT, accentColor, textColor) {
+        OptionItem(stringResource(R.string.display_theme_light), currentTheme == ThemeMode.LIGHT, accentColor, textColor) {
             onSelect(ThemeMode.LIGHT)
         }
-        OptionItem("深色模式", currentTheme == ThemeMode.DARK, accentColor, textColor) {
+        OptionItem(stringResource(R.string.display_theme_dark), currentTheme == ThemeMode.DARK, accentColor, textColor) {
             onSelect(ThemeMode.DARK)
         }
         // 液态玻璃已移至实验室
@@ -54,15 +56,15 @@ internal fun TopBarModeSheet(
     onDismiss: () -> Unit
 ) {
     CustomBottomSheet(
-        title = "顶部显示模式",
+        title = stringResource(R.string.display_top_bar_sheet_title),
         onDismiss = onDismiss,
         containerColor = containerColor,
         textColor = textColor
     ) {
-        OptionItem("索引 (1/15)", currentTopBarMode == TopBarDisplayMode.INDEX, accentColor, textColor) {
+        OptionItem(stringResource(R.string.display_top_bar_index_example), currentTopBarMode == TopBarDisplayMode.INDEX, accentColor, textColor) {
             onSelect(TopBarDisplayMode.INDEX)
         }
-        OptionItem("日期 (Jan 2026)", currentTopBarMode == TopBarDisplayMode.DATE, accentColor, textColor) {
+        OptionItem(stringResource(R.string.display_top_bar_date_example), currentTopBarMode == TopBarDisplayMode.DATE, accentColor, textColor) {
             onSelect(TopBarDisplayMode.DATE)
         }
     }
@@ -78,49 +80,49 @@ internal fun RecommendModeSheet(
     onDismiss: () -> Unit
 ) {
     CustomBottomSheet(
-        title = "推荐模式",
+        title = stringResource(R.string.display_recommend_sheet_title),
         onDismiss = onDismiss,
         containerColor = containerColor,
         textColor = textColor
     ) {
         OptionItem(
-            title = "随机漫步",
-            subtitle = "真正随机抽取，已看过的照片短期内不会再次出现",
+            title = stringResource(R.string.display_recommend_random_walk_title),
+            subtitle = stringResource(R.string.display_recommend_random_walk_desc),
             isSelected = currentRecommendMode == RecommendMode.RANDOM_WALK,
             accentColor = accentColor,
             textColor = textColor
         ) { onSelect(RecommendMode.RANDOM_WALK) }
         OptionItem(
-            title = "相似推荐",
-            subtitle = "优先推荐相似照片，帮助清理连拍和重复照片",
+            title = stringResource(R.string.display_recommend_similar_title),
+            subtitle = stringResource(R.string.display_recommend_similar_desc),
             isSelected = currentRecommendMode == RecommendMode.SIMILAR,
             accentColor = accentColor,
             textColor = textColor
         ) { onSelect(RecommendMode.SIMILAR) }
         OptionItem(
-            title = "由新到旧",
-            subtitle = "按照片时间从新往旧一批批过，适合定期清理新增照片",
+            title = stringResource(R.string.display_recommend_date_desc_title),
+            subtitle = stringResource(R.string.display_recommend_date_desc_desc),
             isSelected = currentRecommendMode == RecommendMode.DATE_DESC,
             accentColor = accentColor,
             textColor = textColor
         ) { onSelect(RecommendMode.DATE_DESC) }
         OptionItem(
-            title = "由旧到新",
-            subtitle = "按照片时间从旧往新过，先把最久没动的清完",
+            title = stringResource(R.string.display_recommend_date_asc_title),
+            subtitle = stringResource(R.string.display_recommend_date_asc_desc),
             isSelected = currentRecommendMode == RecommendMode.DATE_ASC,
             accentColor = accentColor,
             textColor = textColor
         ) { onSelect(RecommendMode.DATE_ASC) }
         OptionItem(
-            title = "由大到小",
-            subtitle = "按文件占用从大往小过，腾空间时先处理最贵的几张",
+            title = stringResource(R.string.display_recommend_size_desc_title),
+            subtitle = stringResource(R.string.display_recommend_size_desc_desc),
             isSelected = currentRecommendMode == RecommendMode.SIZE_DESC,
             accentColor = accentColor,
             textColor = textColor
         ) { onSelect(RecommendMode.SIZE_DESC) }
         OptionItem(
-            title = "由小到大",
-            subtitle = "按文件占用从小到大过，先把零碎的清完",
+            title = stringResource(R.string.display_recommend_size_asc_title),
+            subtitle = stringResource(R.string.display_recommend_size_asc_desc),
             isSelected = currentRecommendMode == RecommendMode.SIZE_ASC,
             accentColor = accentColor,
             textColor = textColor

@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- task: i18n-support 支持开发者页（SupportScreen）与隐私政策页（PrivacyPolicyScreen）文案 -->
+<resources>
+
+    <!-- ==================== 支持开发者页 SupportScreen ==================== -->
+
+    <!-- 顶栏 / 感谢语卡片 -->
+    <string name="support_title">支持开发者</string>
+    <string name="support_thanks_title">感谢您的支持！</string>
+    <string name="support_thanks_body">您的支持是我持续开发的动力，每一份鼓励都让 Tabula 变得更好。</string>
+
+    <!-- 作者寄语 -->
+    <string name="support_letter_title">💌 作者寄语</string>
+    <string name="support_letter_p1">Tabula 的诞生源于一个简单的想法：在这个照片泛滥的时代，做一款纯粹、好用的相册整理工具，帮大家留住珍贵的回忆。</string>
+    <string name="support_letter_p2">令我受宠若惊的是，Tabula 至今已获得了超过 30,000 次浏览，见证了 500 多位用户的下载安装，以及 600 多份点赞与收藏。每一份数据的增长，都让我真切感受到 Tabula 正在帮助到更多的人。</string>
+    <string name="support_letter_p3">作为独立开发者，我承诺这款软件永远不会走向订阅制或买断制，它将始终免费开放给每一位热爱生活的朋友。</string>
+    <string name="support_letter_p4">你们的每一次使用和反馈，都是我坚持打磨细节的动力。如果 Tabula 曾让你感到一丝便利，欢迎通过打赏支持我的后续开发，让这份美好持续迭代！</string>
+
+    <!-- 打赏二维码 -->
+    <string name="support_donate_title">☕ 如果觉得有帮助，欢迎打赏</string>
+    <string name="support_donate_subtitle">扫描下方二维码支持开发</string>
+    <string name="support_wechat_qr_desc">微信支付</string>
+    <string name="support_wechat_label">微信</string>
+    <string name="support_alipay_qr_desc">支付宝</string>
+    <string name="support_alipay_label">支付宝</string>
+    <string name="support_donate_footer">无论金额大小，都是对我的莫大鼓励 ❤️</string>
+
+    <!-- 感谢名单（整串加引号：保留用户名之间的双空格，避免 aapt 折叠空白） -->
+    <string name="support_credits_title">🙏 感谢名单</string>
+    <string name="support_credits_intro">感谢以下用户对 Tabula 的支持与贡献：</string>
+    <string name="support_credits_names">"@Summer_233  @WIdei  @柴郡  @k  @辰小筱  @Orion  @**豪  @**藩"</string>
+    <string name="support_credits_footer">无论是提交建议还是长期支持 Tabula 的用户，都会被记录在此，以表感谢！</string>
+
+    <!-- ==================== 隐私政策页 PrivacyPolicyScreen ==================== -->
+
+    <!-- 顶栏 / 更新日期 -->
+    <string name="privacy_title">隐私政策</string>
+    <string name="privacy_last_updated">最后更新日期：2026年2月</string>
+
+    <!-- 概述 -->
+    <string name="privacy_section_overview">概述</string>
+    <string name="privacy_overview_body">Tabula（以下简称\"本应用\"）是一款完全离线运行的相册管理应用。我们高度重视您的隐私保护，本隐私政策旨在向您说明本应用如何处理您的数据。\n\n简而言之：您的所有数据都仅存储在您的设备本地，我们不会收集、上传或分享您的任何个人信息。</string>
+
+    <!-- 数据收集 -->
+    <string name="privacy_section_data_collection">数据收集</string>
+    <string name="privacy_data_collection_body">本应用不收集任何个人数据。具体而言：\n\n• 不收集设备信息\n• 不收集使用统计\n• 不收集位置信息\n• 不收集任何形式的用户行为数据\n• 不使用任何第三方分析或追踪服务</string>
+
+    <!-- 本地数据存储 -->
+    <string name="privacy_section_local_storage">本地数据存储</string>
+    <string name="privacy_local_storage_body">本应用在您的设备上本地存储以下数据：\n\n• 应用设置和偏好（如主题、显示选项等）\n• 您创建的图集和标签信息\n• 图片的分类和整理记录\n• 回收站中的图片信息\n\n所有这些数据都仅存储在您的设备上，不会被传输到任何服务器。卸载应用将删除所有本地存储的应用数据。</string>
+
+    <!-- 相册访问权限 -->
+    <string name="privacy_section_photo_access">相册访问权限</string>
+    <string name="privacy_photo_access_body">本应用需要访问您设备上的照片和媒体文件，这是应用核心功能所必需的。该权限仅用于：\n\n• 读取和显示您的照片\n• 让您对照片进行分类和整理\n• 将照片移动到回收站或删除\n\n我们承诺：您的照片永远不会离开您的设备，不会被上传到任何服务器或云端存储。</string>
+
+    <!-- 网络访问 -->
+    <string name="privacy_section_network">网络访问</string>
+    <string name="privacy_network_body">本应用的核心功能完全离线运行，不需要网络连接。唯一的网络访问场景是：\n\n• 当您主动点击\"检查更新\"时，应用会连接服务器检查是否有新版本可用\n\n除此之外，应用不会：\n• 自动连接任何服务器\n• 上传您的照片或任何个人数据\n• 在后台进行任何网络通信\n\n您的照片和使用数据永远不会通过网络传输。</string>
+
+    <!-- 第三方服务 -->
+    <string name="privacy_section_third_party">第三方服务</string>
+    <string name="privacy_third_party_body">本应用不集成任何第三方服务，包括但不限于：\n\n• 广告服务\n• 数据分析服务\n• 社交媒体集成\n• 云存储服务\n• 崩溃报告服务\n\n这意味着没有任何第三方可以通过本应用访问您的数据。</string>
+
+    <!-- 数据安全 -->
+    <string name="privacy_section_data_security">数据安全</string>
+    <string name="privacy_data_security_body">由于所有数据都存储在您的设备本地，数据的安全性取决于您设备的安全设置。我们建议您：\n\n• 设置设备锁屏密码或生物识别\n• 定期备份重要照片\n• 保持设备操作系统更新\n\n本应用不提供额外的加密功能，您的数据安全依赖于设备本身的安全机制。</string>
+
+    <!-- 儿童隐私 -->
+    <string name="privacy_section_children">儿童隐私</string>
+    <string name="privacy_children_body">本应用不针对13岁以下儿童，也不会有意收集儿童的个人信息。由于本应用不收集任何用户数据，因此不存在儿童隐私问题。</string>
+
+    <!-- 政策变更 -->
+    <string name="privacy_section_changes">政策变更</string>
+    <string name="privacy_changes_body">如果我们对本隐私政策进行重大变更，我们将通过应用更新说明通知您。我们建议您定期查阅本政策以了解最新信息。</string>
+
+    <!-- 联系我们 -->
+    <string name="privacy_section_contact">联系我们</string>
+    <string name="privacy_contact_body">如果您对本隐私政策有任何疑问或建议，欢迎通过应用内的\"支持与反馈\"功能与我们联系。</string>
+
+    <!-- 底部声明 -->
+    <string name="privacy_footer">感谢您选择 Tabula。我们承诺始终尊重并保护您的隐私。</string>
+
+</resources>

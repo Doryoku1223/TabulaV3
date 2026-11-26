@@ -1,5 +1,52 @@
 # 两清（LiangQing）交接文档
 
+## r894（2026-11-27 03:25–04:1x）· 两批五路并行 i18n：七页归零，全仓 1337 → 1116
+
+> 版本 **710 / 0.62.22-liangqing**，出货包 `两清-r894-七页i18n-0.62.22.apk`
+> （134,372,768 B / md5 `e8ef6e1d2a2cd882151447cf4862088a`，dex 19 个最高 `NasDeckScreenKt=207` 红线 PASS）。
+> **出货口径仍是 debug**（`lq_ship.py` 一个字没动；release 换口径仍在「待拍板」第 4 条）。
+
+**改了什么（8 个文件，7 个归零）**
+
+| 页 | 迁移前 → 后 | 新资源文件（中英成对，键数） |
+|---|---|---|
+| `AboutScreen` | 45 → 0 | `strings_about.xml` 46 |
+| `DuplicateListScreen` | 42 → 2 | `strings_dup_list.xml` 37 |
+| `OcrIndexScreen` | 31 → 0 | `strings_ocr_index.xml` 21 |
+| `DisplaySettingsScreen` | 28 → 0 | `strings_display_settings.xml` 44（含 ThemeModeSheet 的 20 条） |
+| `ThemeModeSheet` | 20 → 0 | 同上 |
+| `SupportScreen` | 19 → 0 | `strings_support.xml` 42（与隐私页共用） |
+| `PrivacyPolicyScreen` | 18 → 0 | 同上 |
+| `DisclaimerScreen` | 19 → 0 | `strings_disclaimer.xml` 12 |
+
+全仓 **1337 → 1116 处 / 127 → 120 文件**；`docs/i18n-baseline.txt` 已逐文件同步（7 行删除 + 1 行改值）。
+`DuplicateListScreen` 剩的 2 处是同一行的 `"本机"`（`bucketDisplayName?.ifBlank { "本机" } ?: "本机"`，既当显示又当判据），故意没迁。
+
+**怎么验的**
+1. **文案逐字保真（脚本核，不靠眼）**：把 HEAD 源码里所有字面量按出现顺序拼接（先解码 `\uXXXX`），再断言每个中文资源值都是该拼接串的子串 ⇒ 202 键里 181 条无占位符值 + 21 条带占位符值**全部逐字命中**（含 7 段拼接长文与 8 段三引号原文）；占位符多重集中英逐键相等、键集相等。
+2. **零死键**：全仓 `R.string.<key>` 建集合，与 4+2 个新资源文件的声明集求差 ⇒ 空。
+3. **零视觉变化（备机 Galaxy S10e / 320dp / 浅色）**：「关于」与「显示设置」两页装包前后各截一张同状态 `screencap`，
+   `ImageChops.difference` 裁掉状态栏（0,90,1080,2280）后 **bbox `None`** ⇒ 逐像素一致。
+4. 门禁：`testDebugUnitTest` **1578 / 0 / 8**、`detekt` 0、`lintDebug` **0 Error**（155 Warning + 4 Information）、`assembleDebug` 成功。
+   出货包已装到备机，`versionName=0.62.22-liangqing` 确认。
+
+**坑（记下来，下轮别再踩）**
+- **`PrivacyPolicyScreen` 漏了 `import com.tabula.v3.R`**，门禁第一次红在 `Unresolved reference 'R'`（21 条）。
+  agent 写了 `R.string.*` 却没加 import —— 派活模板里应当明确要求"改完自己 grep import"。
+- **判"是否新增文案"不能直接 `grep 中文`**：源码里大量字符串是 `\uXXXX` 转义，grep 中文必然搜不到。
+  我因此误判 lane A 自造文案并发了纠正指令（它当场用 python 解码反驳，是对的）。正确姿势见 TODO 的 P2 行。
+- **静态护栏要顺手改锚点**：`EmptyStateUnificationTest` 原本断言 `DuplicateListScreen.kt` 源码含「累计清理」「待释放」，
+  迁走后必红 ⇒ 改成断言 `values/strings_dup_list.xml` 的**值**仍含这两串，语义不变（"这两行文案没丢"）。
+- lint `PluralsCandidate` 从 7 涨到 **106**（新迁英文串大量 `%d photos`），不是 Error，但要有人单独一轮改 `<plurals>`。
+- **校验脚本本身有两个坎**：① 源码里长段落用 `"""…"""` 三引号原串，只按单引号正则抓会漏 ⇒ 我一度误判 3 段隐私文案不一致，
+  补一条三引号分支后 8 段全 `OK`；② 资源里要保连续两个空格（致谢名单）必须给整串加外层引号，**aapt 会把外层引号剥掉**，
+  所以校验脚本要先 `t[1:-1]` 再比，否则会以为界面上多了一对引号。
+
+**没验**：英文环境实际观感（只做了中文环境逐像素比对）、宽屏 720dp 与字号 2.0 下这 8 个页面。
+**留给下一轮**：`SettingsRowEnv 117`（搜索别名，需拍板）/ `NasSyncViewModel 66` / `VisionQueryMap 61` / `MainActivity 46` / `CollectionScreen 42`（enum 构造参数，结构改造）。
+
+---
+
 ## r893（2026-11-27 02:0x–02:2x）· 三路并行 i18n + release 真机冒烟 8 条
 
 > 版本 **709 / 0.62.21-liangqing**，出货包 `两清-r893-三页i18n与release冒烟-0.62.21.apk`

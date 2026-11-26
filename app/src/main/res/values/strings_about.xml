@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 关于页（AboutScreen）文案 -->
+<resources>
+
+    <!-- 顶栏 / 品牌 / 版本 -->
+    <string name="about_title">关于</string>
+    <string name="about_brand">两清</string>
+    <string name="about_version">版本 %1$s</string>
+    <string name="about_tagline">手机与 NAS 两清</string>
+
+    <!-- 简介 -->
+    <string name="about_bio_title">简介</string>
+    <string name="about_bio_body">两清是一款手机与 NAS 双向删除同步的相册整理工具：手机上删掉的照片，NAS 备份同步进隔离区；NAS 上删掉的，手机同步进回收站。它基于开源项目 Tabula V3 衍生开发（原项目 github.com/Doryoku1223/TabulaV3，原作者 Tabula V3 开发团队），沿用卡片式整理体验并针对双端同步重新打磨，仅供个人/家庭使用，不作任何商业用途，上游 LICENSE 文件随本应用一并保留。所有照片内容只留在本机与你自己的局域网，无广告、无遥测、不收集行为数据。</string>
+
+    <!-- 隐私与联网 -->
+    <string name="about_privacy_title">隐私与联网</string>
+    <string name="about_privacy_body">为实现 NAS 同步，本应用会联网，但范围严格受限：只传输文件名、大小、修改时间等元数据，不上传任何照片或视频内容；只连接你自己局域网内的 NAS，不经任何第三方服务器；无遥测、无广告、不收集行为数据；NAS 地址与账号密码只存本机。删除动作默认双侧可撤销：手机进系统回收站、NAS 进 _liangqing_quarantine 隔离区。例外：「显示设置」里打开「元数据里显示地点」时，照片的 GPS 坐标会交给系统定位服务解析成地名，多数机型下这一步会连到厂商/地图服务器。默认关闭。</string>
+
+    <!-- 诊断信息 -->
+    <string name="about_diag_title">诊断信息</string>
+    <string name="about_diag_body">包含版本、机型、NAS 连接配置（不含密码）与上次异常退出的堆栈，用于定位问题。复制后直接发给对方即可。</string>
+    <string name="about_diag_copy">复制诊断信息</string>
+    <string name="about_diag_clip_label">两清诊断信息</string>
+    <string name="about_diag_copied_toast">诊断信息已复制（不含密码）</string>
+    <string name="about_crash_log_path">崩溃日志文件（App 打不开时用文件管理器直接拷这个）：\n%1$s</string>
+    <string name="about_diag_clear">清除记录</string>
+
+    <!-- 联系作者 -->
+    <string name="about_contact_title">联系作者</string>
+    <string name="about_contact_email_cd">邮箱</string>
+    <string name="about_contact_email_label">作者邮箱</string>
+    <string name="about_contact_github_label">GitHub 仓库</string>
+    <string name="about_contact_qq_cd">QQ群</string>
+    <string name="about_contact_qq_label">QQ 交流群</string>
+    <string name="about_contact_qq_clip_label">QQ群号</string>
+    <string name="about_contact_footer">欢迎提交 issue 来帮助改进完善两清!</string>
+
+    <!-- 检查更新（入口与错误提示） -->
+    <string name="about_check_update">检查更新</string>
+    <string name="about_check_update_running">检查更新中…</string>
+    <string name="about_update_downloading_hint">正在后台下载更新，完成后将提示安装</string>
+    <string name="about_update_download_desc">正在后台下载更新</string>
+    <string name="about_update_error_install_unavailable">安装文件不可用，请重试下载</string>
+    <string name="about_update_error_unknown_status">下载状态未知，请稍后重试</string>
+    <string name="about_update_error_derivative_no_channel">本衍生版本不提供在线更新通道（上游发布的是原版 Tabula，装上会与本应用并存或冲突）。</string>
+    <string name="about_update_error_cannot_start">无法开始下载，请稍后重试</string>
+    <string name="about_update_error_install_file_unavailable">安装文件不可用</string>
+    <string name="about_update_error_allow_install">请在系统设置中允许应用安装更新</string>
+    <string name="about_update_error_no_installer">无法打开安装器，请手动安装</string>
+
+    <!-- 更新对话框 -->
+    <string name="about_update_title_new">发现新版本</string>
+    <string name="about_update_title_latest">已是最新版本</string>
+    <string name="about_update_title_error">更新异常</string>
+    <string name="about_update_title_downloaded">下载完成</string>
+    <string name="about_update_msg_new">当前版本 %1$s，最新版本 %2$s\n是否立即更新？</string>
+    <string name="about_update_msg_latest">当前已是最新版本，无需更新。</string>
+    <string name="about_update_msg_install">更新已下载完成，是否立即安装？</string>
+    <string name="about_update_action_update">更新</string>
+    <string name="about_update_action_install">安装</string>
+    <string name="about_update_action_ok">知道了</string>
+    <string name="about_update_action_cancel">取消</string>
+    <string name="about_update_action_later">稍后</string>
+
+</resources>

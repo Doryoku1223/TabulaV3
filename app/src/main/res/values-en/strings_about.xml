@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- About screen (AboutScreen) -->
+<resources>
+
+    <!-- Top bar / brand / version -->
+    <string name="about_title">About</string>
+    <string name="about_brand">Cull</string>
+    <string name="about_version">Version %1$s</string>
+    <string name="about_tagline">Cull on phone and NAS</string>
+
+    <!-- Introduction -->
+    <string name="about_bio_title">About</string>
+    <string name="about_bio_body">Cull is a photo organizing tool that keeps deletions in sync both ways between your phone and your NAS: a photo deleted on the phone has its NAS backup moved to quarantine, and a photo deleted on the NAS is moved to the phone’s Recycle Bin. It is derived from the open-source project Tabula V3 (original project: github.com/Doryoku1223/TabulaV3, by the Tabula V3 development team), keeps the card-based organizing experience and reworks it for two-way sync. It is for personal/family use only and not for any commercial purpose; the upstream LICENSE file is kept alongside this app. All photo content stays on this device and on your own LAN — no ads, no telemetry, no behavioral data collection.</string>
+
+    <!-- Privacy and network access -->
+    <string name="about_privacy_title">Privacy &amp; network access</string>
+    <string name="about_privacy_body">To provide NAS sync, this app does use the network, but strictly within limits: it only transfers metadata such as file names, sizes and modification times, and never uploads any photo or video content; it only connects to the NAS on your own LAN and never goes through any third-party server; there is no telemetry, no ads and no behavioral data collection; the NAS address and credentials are stored only on this device. Deletions are undoable on both sides by default: the phone copy goes to the system Recycle Bin and the NAS copy goes to the _liangqing_quarantine area. Exception: when “Show location in metadata” is enabled in “Display Settings”, the photo’s GPS coordinates are handed to the system location service to resolve a place name, which on most devices connects to the vendor/map servers. Off by default.</string>
+
+    <!-- Diagnostics -->
+    <string name="about_diag_title">Diagnostics</string>
+    <string name="about_diag_body">Includes the version, device model, NAS connection configuration (without the password) and the stack trace of the last abnormal exit, to help locate the problem. After copying, just send it to the developer.</string>
+    <string name="about_diag_copy">Copy diagnostics</string>
+    <string name="about_diag_clip_label">Cull diagnostics</string>
+    <string name="about_diag_copied_toast">Diagnostics copied (password excluded)</string>
+    <string name="about_crash_log_path">Crash log file (if the app won’t open, copy this file directly with a file manager):\n%1$s</string>
+    <string name="about_diag_clear">Clear record</string>
+
+    <!-- Contact the author -->
+    <string name="about_contact_title">Contact the author</string>
+    <string name="about_contact_email_cd">Email</string>
+    <string name="about_contact_email_label">Author email</string>
+    <string name="about_contact_github_label">GitHub repository</string>
+    <string name="about_contact_qq_cd">QQ group</string>
+    <string name="about_contact_qq_label">QQ group chat</string>
+    <string name="about_contact_qq_clip_label">QQ group number</string>
+    <string name="about_contact_footer">Issues are welcome to help improve Cull!</string>
+
+    <!-- Update check (entry point and error messages) -->
+    <string name="about_check_update">Check for updates</string>
+    <string name="about_check_update_running">Checking for updates…</string>
+    <string name="about_update_downloading_hint">Downloading the update in the background; you will be prompted to install it when it finishes</string>
+    <string name="about_update_download_desc">Downloading update in the background</string>
+    <string name="about_update_error_install_unavailable">The installation file is unavailable; please try downloading again</string>
+    <string name="about_update_error_unknown_status">Download status unknown; please try again later</string>
+    <string name="about_update_error_derivative_no_channel">This derivative build does not provide an online update channel (the upstream release is the original Tabula; installing it would coexist with or conflict with this app).</string>
+    <string name="about_update_error_cannot_start">Unable to start the download; please try again later</string>
+    <string name="about_update_error_install_file_unavailable">The installation file is unavailable</string>
+    <string name="about_update_error_allow_install">Please allow the app to install updates in system settings</string>
+    <string name="about_update_error_no_installer">Unable to open the installer; please install manually</string>
+
+    <!-- Update dialog -->
+    <string name="about_update_title_new">New version available</string>
+    <string name="about_update_title_latest">You have the latest version</string>
+    <string name="about_update_title_error">Update error</string>
+    <string name="about_update_title_downloaded">Download complete</string>
+    <string name="about_update_msg_new">Current version %1$s, latest version %2$s\nUpdate now?</string>
+    <string name="about_update_msg_latest">You already have the latest version; no update is needed.</string>
+    <string name="about_update_msg_install">The update has been downloaded. Install it now?</string>
+    <string name="about_update_action_update">Update</string>
+    <string name="about_update_action_install">Install</string>
+    <string name="about_update_action_ok">Got it</string>
+    <string name="about_update_action_cancel">Cancel</string>
+    <string name="about_update_action_later">Later</string>
+
+</resources>

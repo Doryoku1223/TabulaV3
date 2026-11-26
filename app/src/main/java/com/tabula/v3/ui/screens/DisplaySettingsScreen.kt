@@ -31,10 +31,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.tabula.v3.R
 import com.tabula.v3.data.preferences.CardStyleMode
 import com.tabula.v3.data.preferences.SwipeStyle
 import com.tabula.v3.ui.components.JustifiedNoteText
@@ -113,7 +115,7 @@ fun DisplaySettingsScreen(
         // 顶部栏
         // r601：统一 LqTopBar —— 56dp / 左右 12dp / 标题居中
         LqTopBar(
-            title = "显示设置",
+            title = stringResource(R.string.display_title),
             textColor = textColor,
             onBack = {
                 HapticFeedback.lightTap(context)
@@ -132,13 +134,13 @@ fun DisplaySettingsScreen(
             Spacer(modifier = Modifier.height(12.dp))
 
             // ========== 每组数量 ==========
-            SectionHeader("每组数量", textColor)
+            SectionHeader(stringResource(R.string.display_batch_section), textColor)
             SettingsGroup(cardColor) {
                 SettingsItem(
                     icon = Icons.Outlined.Numbers,
                     iconTint = Color(0xFF30D158), // Green
-                    title = "每组显示数量",
-                    value = "$batchSize 张",
+                    title = stringResource(R.string.display_batch_size_title),
+                    value = stringResource(R.string.display_batch_size_value, batchSize),
                     textColor = textColor,
                     secondaryTextColor = secondaryTextColor,
                     onClick = {
@@ -155,7 +157,7 @@ fun DisplaySettingsScreen(
                         .padding(bottom = 12.dp)
                 ) {
                     JustifiedNoteText(
-                        text = "每次加载的照片数量，数量越多浏览越连贯，但加载时间可能更长",
+                        text = stringResource(R.string.display_batch_size_note),
                         color = secondaryTextColor.copy(alpha = 0.7f),
                         style = MaterialTheme.typography.bodySmall
                     )
@@ -165,11 +167,11 @@ fun DisplaySettingsScreen(
             Spacer(modifier = Modifier.height(24.dp))
 
             // ========== 卡片样式 ==========
-            SectionHeader("卡片样式", textColor)
+            SectionHeader(stringResource(R.string.display_card_style_section), textColor)
             SettingsGroup(cardColor) {
                 CardStyleOptionItem(
-                    title = "固定样式",
-                    description = "所有卡片统一 3:4 比例",
+                    title = stringResource(R.string.display_card_style_fixed_title),
+                    description = stringResource(R.string.display_card_style_fixed_desc),
                     isSelected = cardStyleMode == CardStyleMode.FIXED,
                     textColor = textColor,
                     secondaryTextColor = secondaryTextColor,
@@ -182,8 +184,8 @@ fun DisplaySettingsScreen(
                 Divider(isDarkTheme)
                 
                 CardStyleOptionItem(
-                    title = "自适应样式",
-                    description = "根据图片比例动态调整卡片大小",
+                    title = stringResource(R.string.display_card_style_adaptive_title),
+                    description = stringResource(R.string.display_card_style_adaptive_desc),
                     isSelected = cardStyleMode == CardStyleMode.ADAPTIVE,
                     textColor = textColor,
                     secondaryTextColor = secondaryTextColor,
@@ -197,11 +199,11 @@ fun DisplaySettingsScreen(
             Spacer(modifier = Modifier.height(24.dp))
 
             // ========== 切换样式 ==========
-            SectionHeader("切换样式", textColor)
+            SectionHeader(stringResource(R.string.display_swipe_style_section), textColor)
             SettingsGroup(cardColor) {
                 CardStyleOptionItem(
-                    title = "流转模式",
-                    description = "左右滑动循环切换，卡片插入底部",
+                    title = stringResource(R.string.display_swipe_style_shuffle_title),
+                    description = stringResource(R.string.display_swipe_style_shuffle_desc),
                     isSelected = swipeStyle == SwipeStyle.SHUFFLE,
                     textColor = textColor,
                     secondaryTextColor = secondaryTextColor,
@@ -214,8 +216,8 @@ fun DisplaySettingsScreen(
                 Divider(isDarkTheme)
                 
                 CardStyleOptionItem(
-                    title = "轻掠模式",
-                    description = "右滑发牌飞出，左滑收牌飞回",
+                    title = stringResource(R.string.display_swipe_style_draw_title),
+                    description = stringResource(R.string.display_swipe_style_draw_desc),
                     isSelected = swipeStyle == SwipeStyle.DRAW,
                     textColor = textColor,
                     secondaryTextColor = secondaryTextColor,
@@ -229,12 +231,12 @@ fun DisplaySettingsScreen(
             Spacer(modifier = Modifier.height(24.dp))
 
             // ========== 标识显示 ==========
-            SectionHeader("标识显示", textColor)
+            SectionHeader(stringResource(R.string.display_badge_section), textColor)
             SettingsGroup(cardColor) {
                 SettingsSwitchItem(
                     icon = Icons.Outlined.Image,
                     iconTint = LqColor.AccentBlue, // Blue
-                    title = "显示 HDR 标识",
+                    title = stringResource(R.string.display_badge_hdr),
                     textColor = textColor,
                     checked = showHdrBadges,
                     onCheckedChange = {
@@ -248,7 +250,7 @@ fun DisplaySettingsScreen(
                 SettingsSwitchItem(
                     icon = Icons.Outlined.Movie,
                     iconTint = Color(0xFF30D158), // Green
-                    title = "显示 Live 照片",
+                    title = stringResource(R.string.display_badge_live),
                     textColor = textColor,
                     checked = showMotionBadges,
                     onCheckedChange = {
@@ -261,12 +263,12 @@ fun DisplaySettingsScreen(
             Spacer(modifier = Modifier.height(24.dp))
 
             // ========== 卡片元数据 ==========
-            SectionHeader("卡片元数据", textColor)
+            SectionHeader(stringResource(R.string.display_meta_section), textColor)
             SettingsGroup(cardColor) {
                 SettingsSwitchItem(
                     icon = Icons.Outlined.Info,
                     iconTint = LqColor.secondaryText(), // Grey
-                    title = "显示拍摄时间与相册",
+                    title = stringResource(R.string.display_meta_show_title),
                     textColor = textColor,
                     checked = showCardMetadata,
                     onCheckedChange = {
@@ -276,7 +278,7 @@ fun DisplaySettingsScreen(
                 )
 
                 JustifiedNoteText(
-                    text = "卡片底部两行：拍摄时间 · 地点，以及所在相册 · 大小。数据全部来自本机媒体库与照片 EXIF。",
+                    text = stringResource(R.string.display_meta_show_note),
                     color = secondaryTextColor,
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(start = 64.dp, end = 16.dp, bottom = 14.dp)
@@ -287,7 +289,7 @@ fun DisplaySettingsScreen(
                 SettingsSwitchItem(
                     icon = Icons.Outlined.LocationOn,
                     iconTint = Color(0xFFFF9500), // Orange
-                    title = "元数据里显示地点",
+                    title = stringResource(R.string.display_meta_location_title),
                     textColor = textColor,
                     checked = showCardLocation,
                     onCheckedChange = {
@@ -302,7 +304,7 @@ fun DisplaySettingsScreen(
                 // 权限缺失必须显式说明并给出入口：否则用户只会看到"照片明明有位置，就是不显示"。
                 if (!locationPermissionGranted) {
                     JustifiedNoteText(
-                        text = "未授予「照片位置」权限：Android 会把照片里的 GPS 抹成 0，地点永远不会显示。点此授权。",
+                        text = stringResource(R.string.display_meta_location_denied),
                         color = Color(0xFFFF9500),
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier
@@ -315,9 +317,7 @@ fun DisplaySettingsScreen(
                 }
 
                 JustifiedNoteText(
-                    text = "地点由照片 EXIF 的 GPS 坐标交给系统定位服务解析得到，" +
-                        "多数机型下这一步会联网，且解析结果只到城市/区县。默认关闭；" +
-                        "关闭时卡片只显示时间、相册与大小，全程不联网。",
+                    text = stringResource(R.string.display_meta_location_note),
                     color = secondaryTextColor,
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(start = 64.dp, end = 16.dp, bottom = 14.dp)
@@ -341,13 +341,13 @@ fun DisplaySettingsScreen(
     // 每组数量选择底栏
     if (showBatchSizeSheet) {
         CustomBottomSheet(
-            title = "每组显示数量",
+            title = stringResource(R.string.display_batch_size_title),
             onDismiss = { showBatchSizeSheet = false },
             containerColor = cardColor,
             textColor = textColor
         ) {
             listOf(5, 10, 15, 20, 30).forEach { size ->
-                OptionItem("$size 张", batchSize == size, accentColor, textColor) {
+                OptionItem(stringResource(R.string.display_batch_size_value, size), batchSize == size, accentColor, textColor) {
                     onBatchSizeChange(size)
                     showBatchSizeSheet = false
                 }
