@@ -51,4 +51,11 @@
     <string name="shortcut_widget_long">Add home screen widget</string>
     <string name="shortcut_start_short">Start sorting</string>
     <string name="shortcut_start_long">Start sorting photos</string>
+
+
+    <!-- r875（B1）：牌堆可见文案 -->
+    <string name="deck_scope_done_switch_all_nas">This scope is done — switched to all NAS files</string>
+    <string name="deck_nas_unsupported_filter">Live Photos, screenshots, screen recordings and panoramas can only be detected on the phone. NAS cannot tell them apart reliably — pick another type or choose All.</string>
+    <string name="deck_added_to_album">Added to "%1$s"</string>
+    <string name="deck_multi_albums_selected">%1$d albums selected</string>
 </resources>

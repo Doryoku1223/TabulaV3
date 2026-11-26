@@ -530,7 +530,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                 if (nasItems.isNotEmpty()) {
                     android.widget.Toast.makeText(
                         context,
-                        "当前范围已整理完，已切到全部 NAS 清单",
+                        context.getString(com.tabula.v3.R.string.deck_scope_done_switch_all_nas),
                         android.widget.Toast.LENGTH_SHORT
                     ).show()
                 }
@@ -1358,7 +1358,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                     val nasScopeHint = if (
                         com.liangqing.photos.deck.NasDeckScope.unsupportedByNas(cleanupScope.filter)
                     ) {
-                        "「实况/截图/录屏/全景」需要在手机本地判断，NAS 侧无法可靠识别 —— 请换一个类型或选「全部」。"
+                        context.getString(com.tabula.v3.R.string.deck_nas_unsupported_filter)
                     } else null
                     com.liangqing.photos.ui.NasDeckScreen(
                         // r822：NAS 牌堆条目（可能上百条）—— remember 住再传，别每次重组复制。
@@ -1621,7 +1621,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                                 local.lastClassifyWasSwipe = false
                                 
                                 p.albumArgs.onAlbumSelect(image.id, image.uri.toString(), album.id)
-                                local.undoMessage = "已添加到「${album.name}」"
+                                local.undoMessage = context.getString(com.tabula.v3.R.string.deck_added_to_album, album.name)
                                 local.showUndoSnackbar = true
                                 local.undoSequence++
                                 // 自动进入下一张：先 ++，所以要标记的是刚归档的这张 image。
@@ -1658,7 +1658,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                             local.lastClassifyWasSwipe = true
                             
                             p.albumArgs.onAlbumSelect(image.id, image.uri.toString(), album.id)
-                            local.undoMessage = "已添加到「${album.name}」"
+                            local.undoMessage = context.getString(com.tabula.v3.R.string.deck_added_to_album, album.name)
                             local.showUndoSnackbar = true
                             local.undoSequence++
                             
@@ -2071,7 +2071,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                     local.lastClassifyWasSwipe = true
                     
                     p.albumArgs.onAlbumSelect(image.id, image.uri.toString(), album.id)
-                    local.undoMessage = "已添加到「${album.name}」"
+                    local.undoMessage = context.getString(com.tabula.v3.R.string.deck_added_to_album, album.name)
                     local.showUndoSnackbar = true
                     local.undoSequence++
                     
@@ -2127,7 +2127,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                     local.pendingClassifyImage = null
                     
                     // 显示成功提示
-                    local.undoMessage = "已添加到「$name」"
+                    local.undoMessage = context.getString(com.tabula.v3.R.string.deck_added_to_album, name)
                     local.showUndoSnackbar = true
                     local.undoSequence++
                     
@@ -2299,7 +2299,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
         }
         val merged = Album(
             id = "multi:" + picked.map { it.id }.sorted().joinToString(","),
-            name = "已选 ${picked.size} 个图集",
+            name = context.getString(com.tabula.v3.R.string.deck_multi_albums_selected, picked.size),
             imageCount = images.size
         )
         latestSelectedCleanupAlbumChange(merged)

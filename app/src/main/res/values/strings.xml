@@ -47,4 +47,11 @@
     <string name="settings_row_tutorial">使用教程</string>
     <string name="settings_row_onboarding">重新看引导</string>
     <string name="settings_row_support">支持开发者</string>
+
+
+    <!-- r875（B1）：牌堆可见文案 -->
+    <string name="deck_scope_done_switch_all_nas">当前范围已整理完，已切到全部 NAS 清单</string>
+    <string name="deck_nas_unsupported_filter">「实况/截图/录屏/全景」需要在手机本地判断，NAS 侧无法可靠识别 —— 请换一个类型或选「全部」。</string>
+    <string name="deck_added_to_album">已添加到「%1$s」</string>
+    <string name="deck_multi_albums_selected">已选 %1$d 个图集</string>
 </resources>

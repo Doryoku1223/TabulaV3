@@ -7,9 +7,9 @@
 
 ### 0. 一句话现状
 
-- **HEAD**（r874，以 `git log -1` 为准），版本 **688 / 0.62.0-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
-- **出货包** = `两清-r874-查看器补分享与收藏-0.62.0.apk`（133,794,900 B / md5 `0091c70208492362f16cbd7f4ac3adc4`）；
-  dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=202`（余量 53，**不急**）。**只发 688**，更早全部作废。
+- **HEAD**（r875，以 `git log -1` 为准），版本 **689 / 0.62.1-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **出货包** = `两清-r875-牌堆文案进资源-0.62.1.apk`（133,797,104 B / md5 `d7391657c2c5774a3b45268a311410ab`）；
+  dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=202`（余量 53，**不急**）。**只发 689**，更早全部作废。
 - **GATE** = `testDebugUnitTest` **1542 通过 / 0 失败 / 8 skipped**（⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量）
   + detekt 0 + lint **0 Error**。
 - **P1-02 大文件拆分已基本完成**：`SettingsScreen.kt` 3427 → **554**（六组行构造 → `SettingsRowEnv.kt`，
@@ -1371,6 +1371,29 @@ dump 到 `Appearance / Theme / Top Bar / Display / Liquid Glass / Home Widget / 
 **出货** = `两清-r874-查看器补分享与收藏-0.62.0.apk`（133,794,900 B / md5 `0091c70208492362f16cbd7f4ac3adc4`）。**只发 688。**
 
 **⚠️ 未设备目视**：分享胶囊与心形只在传了回调的页面出现，需要在真机上逐个页面确认（尤其重复清单两页对比的布局）。
+
+### r875（2026-11-26 16:3x）—— NAS 三处的结论 + i18n B1 开头（出货 689）
+
+**NAS 三处：结论是「都不加」，不是漏做。** 查了代码，加也无效：
+- **收藏**：收藏键是 MediaStore `_ID`，`RemoteViewerEntry` 没有；`favTarget` 的判定要求 `imageOrNull != null`
+  ⇒ 对远端项恒为 null，心形不会出现。
+- **分享**：`canShare` 要求 `item.imageOrNull != null || item.entryOrNull?.localUri != null`，而
+  `NasDuplicateGroupsScreen` 全文 **0 处 `localUri`**（NAS 重复组只持有远端路径）⇒ 分享胶囊不会出现。
+- 真要做，得先在数据层回答「这个 NAS 文件在手机上有没有副本」——那是另一件事，不是 UI 能补的。
+
+**i18n B1 开头（牌堆可见文案）**：新增 4 个键、替换 7 处
+- `deck_scope_done_switch_all_nas`（范围整理完的 Toast）
+- `deck_nas_unsupported_filter`（NAS 不支持实况/截图/录屏/全景的提示）
+- `deck_added_to_album`（`已添加到「%1$s」`，覆盖 3 处 + 1 处 `$name` 变体）
+- `deck_multi_albums_selected`（`已选 %1$d 个图集`）
+
+`values` 与 `values-en` 键数 **47 / 47，完全对齐**。
+
+**顺带修正一个判断**：一度以为"2696 处里大量是日志"，实测 `Log/println` 只占 34 处 —— 那些中文绝大多数
+真的是面向用户的（Toast / contentDescription / 提示）。B1–B5 的估量按原样算。
+
+**门禁（689）**：tests **1542 / 0 / 8** + detekt 0 + lint 0 Error + dex **19 个 / 最高 202 PASS**。
+**出货** = `两清-r875-牌堆文案进资源-0.62.1.apk`（133,797,104 B / md5 `d7391657c2c5774a3b45268a311410ab`）。**只发 689。**
 
 ## 🗂 历史与明细
 

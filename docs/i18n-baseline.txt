@@ -168,7 +168,7 @@ com/tabula/v3/ui/screens/AlbumTagManagementScreen.kt 29
 com/tabula/v3/ui/screens/AlbumViewScreen.kt 56
 com/tabula/v3/ui/screens/DeckAlbumOrdering.kt 2
 com/tabula/v3/ui/screens/DeckGalleryGrid.kt 26
-com/tabula/v3/ui/screens/DeckScreen.kt 37
+com/tabula/v3/ui/screens/DeckScreen.kt 30
 com/tabula/v3/ui/screens/DeckScreenStates.kt 5
 com/tabula/v3/ui/screens/DeckTagModeArea.kt 9
 com/tabula/v3/ui/screens/DisclaimerScreen.kt 20
