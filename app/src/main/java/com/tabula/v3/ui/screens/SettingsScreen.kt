@@ -173,6 +173,21 @@ fun SettingsScreen(
     var showTopBarModeSheet by remember { mutableStateOf(false) }
     var showRecommendModeSheet by remember { mutableStateOf(false) }
 
+    // r862（P1-02 第九块）：「外观与显示」「整理与手势」两组的行构造搬到 SettingsRowBuilders.kt，
+    // 这里把它们的共同输入打成一个包（见该文件的 SettingsRowEnv 注释）。
+    val rowEnv = SettingsRowEnv(
+        context = context,
+        textColor = textColor,
+        secondaryTextColor = secondaryTextColor,
+        display = display,
+        actions = actions,
+        currentTheme = currentTheme,
+        currentTopBarMode = currentTopBarMode,
+        onShowThemeSheet = { showThemeSheet = true },
+        onShowTopBarModeSheet = { showTopBarModeSheet = true },
+        onShowWidgetGuideSheet = { showWidgetGuideSheet = true }
+    )
+
     // r343：通知权限常驻入口（销 r243 遗留 —— 原来只有重复清单细条上一枚「开启通知」，算完就没了）。
     // 与下面显示设置页的 locationPermissionGranted 同一套：授权可能在系统设置里被改，回前台重查。
     val notificationEntryVisible = NotificationPermissionPolicy.entryVisible(Build.VERSION.SDK_INT)
@@ -266,168 +281,7 @@ fun SettingsScreen(
             // 原来两者贴着（0dp），「外观与显示」看起来像搜索框的附属标签。
             Spacer(modifier = Modifier.height(SettingsSpacing.SectionGap))
 
-            // ========== 1 外观与显示 ==========
-            val appearanceRows = buildList {
-                add(SettingsRowSpec("主题模式", listOf("主题", "深色", "浅色", "跟随系统", "外观", "夜间")) {
-                    SettingsItem(
-                        icon = Icons.Outlined.DarkMode,
-                        iconTint = Color(0xFF5E5CE6), // Indigo
-                        title = "主题模式",
-                        value = when (currentTheme) {
-                            ThemeMode.SYSTEM -> "跟随系统"
-                            ThemeMode.LIGHT -> "浅色"
-                            ThemeMode.DARK -> "深色"
-                            ThemeMode.LIQUID_GLASS -> "跟随系统" // 旧值降级，实际由「液态玻璃」开关控制
-                        },
-                        textColor = textColor,
-                        secondaryTextColor = secondaryTextColor,
-                        onClick = {
-                            HapticFeedback.lightTap(context)
-                            showThemeSheet = true
-                        }
-                    )
-                })
-                add(SettingsRowSpec("顶部显示", listOf("顶栏", "索引", "日期", "状态栏")) {
-                    SettingsItem(
-                        icon = Icons.Outlined.TextFormat,
-                        iconTint = Color(0xFFFF9F0A), // Orange
-                        title = "顶部显示",
-                        value = when (currentTopBarMode) {
-                            TopBarDisplayMode.INDEX -> "索引"
-                            TopBarDisplayMode.DATE -> "日期"
-                        },
-                        textColor = textColor,
-                        secondaryTextColor = secondaryTextColor,
-                        onClick = {
-                            HapticFeedback.lightTap(context)
-                            showTopBarModeSheet = true
-                        }
-                    )
-                })
-                add(SettingsRowSpec("显示设置", listOf("网格", "列数", "缩略图", "图片大小")) {
-                    SettingsItem(
-                        icon = Icons.Outlined.Tune,
-                        iconTint = LqColor.AccentBlue, // Blue
-                        title = "显示设置",
-                        value = "",
-                        textColor = textColor,
-                        secondaryTextColor = secondaryTextColor,
-                        onClick = {
-                            HapticFeedback.lightTap(context)
-                            actions.onNavigateToDisplaySettings()
-                        }
-                    )
-                })
-                // r595：从「实验室」迁入。液态玻璃确实是实验性的（Android 13+ AGSL），
-                // 所以行内打「实验」徽标、低版本置灰，而不是整页劝退。
-                // r596：强度滑杆是这一行的**附属内容**，必须跟着行一起筛走，不能留在原地。
-                add(SettingsRowSpec("液态玻璃", listOf("玻璃", "模糊", "强度", "透明", "实验")) {
-                    SettingsSwitchItem(
-                        icon = Icons.Outlined.Science,
-                        iconTint = Color(0xFF667EEA), // 靛蓝紫
-                        title = "液态玻璃",
-                        badge = "实验",
-                        textColor = textColor,
-                        checked = display.liquidGlassLabEnabled,
-                        onCheckedChange = { enabled ->
-                            HapticFeedback.lightTap(context)
-                            if (enabled && Build.VERSION.SDK_INT < 33) {
-                                Toast.makeText(context, "需要 Android 13 及以上", Toast.LENGTH_SHORT).show()
-                            } else {
-                                actions.onLiquidGlassLabEnabledChange(enabled)
-                            }
-                        },
-                        enabled = true
-                    )
-
-                    if (display.liquidGlassLabEnabled) {
-                        val glassIntensity = LocalLiquidGlassIntensity.current
-                        val onGlassIntensityChange = LocalGlassIntensityChange.current
-                        val intensityLabel = when {
-                            glassIntensity <= 20 -> "超清"
-                            glassIntensity >= 80 -> "完全着色"
-                            else -> "默认"
-                        }
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp)
-                                .padding(top = 2.dp, bottom = 12.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text("玻璃强度", style = MaterialTheme.typography.bodyMedium, color = textColor)
-                                Text(
-                                    "$intensityLabel · $glassIntensity",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = secondaryTextColor.copy(alpha = 0.7f)
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(6.dp))
-                            StyledSlider(
-                                value = glassIntensity,
-                                enabled = true,
-                                activeColor = Color(0xFF667EEA),
-                                inactiveColor = secondaryTextColor.copy(alpha = 0.25f),
-                                onValueChange = onGlassIntensityChange
-                            )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    "超清",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = secondaryTextColor.copy(alpha = 0.7f)
-                                )
-                                Text(
-                                    "完全着色",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = secondaryTextColor.copy(alpha = 0.7f)
-                                )
-                            }
-                        }
-                    }
-                })
-                // r595：从「实验室」迁入。小组件是桌面呈现，与主题/顶部显示同类。
-                add(SettingsRowSpec("桌面小组件", listOf("小组件", "桌面", "待整理", "widget")) {
-                    val appWidgetManager = AppWidgetManager.getInstance(context)
-                    val widgetComponent = ComponentName(context, TabulaWidgetProvider::class.java)
-                    val widgetIds = appWidgetManager.getAppWidgetIds(widgetComponent)
-                    val isWidgetAdded = widgetIds.isNotEmpty()
-                    SettingsItem(
-                        icon = Icons.Outlined.Widgets,
-                        iconTint = Color(0xFF30D158), // Green
-                        title = "桌面小组件",
-                        value = if (isWidgetAdded) "已添加 (${widgetIds.size})" else "去添加",
-                        textColor = textColor,
-                        secondaryTextColor = if (isWidgetAdded) Color(0xFF30D158) else secondaryTextColor,
-                        onClick = {
-                            HapticFeedback.lightTap(context)
-                            if (isWidgetAdded) {
-                                Toast.makeText(context, "小组件已添加到桌面", Toast.LENGTH_SHORT).show()
-                            } else {
-                                showWidgetGuideSheet = true
-                            }
-                        }
-                    )
-
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp)
-                            .padding(bottom = 12.dp)
-                    ) {
-                        JustifiedNoteText(
-                            text = "在桌面添加小组件，快速查看待整理照片数量。",
-                            color = secondaryTextColor.copy(alpha = 0.7f),
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                })
-            }.matching(query, "外观与显示", "显示")
+            val appearanceRows = buildAppearanceRows(rowEnv, query)
 
             if (appearanceRows.isNotEmpty()) {
                 SectionHeader("外观与显示", textColor)
@@ -435,103 +289,7 @@ fun SettingsScreen(
                 Spacer(modifier = Modifier.height(SettingsSpacing.SectionGap))
             }
 
-            // ========== 2 整理与手势 ==========
-            val gestureRows = buildList {
-                // r595：从「实验室」迁入。牌堆核心交互，不是实验功能。
-                add(SettingsRowSpec("标签收纳", listOf("标签", "下滑", "弹层", "牌堆", "收纳")) {
-                    SettingsItem(
-                        icon = Icons.Outlined.SwipeRight,
-                        iconTint = Color(0xFF5E5CE6), // Indigo
-                        title = "标签收纳",
-                        value = when (display.tagSelectionMode) {
-                            TagSelectionMode.SWIPE_AUTO -> "下滑自动"
-                            TagSelectionMode.FIXED_TAP -> "固定点击"
-                            TagSelectionMode.LIST_POPUP -> "弹层列表"
-                        },
-                        textColor = textColor,
-                        secondaryTextColor = secondaryTextColor,
-                        onClick = {
-                            HapticFeedback.lightTap(context)
-                            actions.onNavigateToTagOrganize()
-                        }
-                    )
-                })
-                add(SettingsRowSpec("快捷操作按钮", listOf("快捷", "按钮", "上一张", "下一张", "长按", "拖动")) {
-                    SettingsSwitchItem(
-                        icon = Icons.Outlined.TouchApp,
-                        iconTint = Color(0xFF30D158), // Green
-                        title = "快捷操作按钮",
-                        textColor = textColor,
-                        checked = display.quickActionEnabled,
-                        onCheckedChange = actions.onQuickActionEnabledChange
-                    )
-
-                    if (display.quickActionEnabled) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp)
-                                .padding(bottom = 12.dp)
-                        ) {
-                            JustifiedNoteText(
-                                text = "浏览照片时显示快捷按钮，左侧上一张、右侧下一张，长按可拖动调整位置。",
-                                color = secondaryTextColor.copy(alpha = 0.7f),
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                    }
-                })
-                // r596：只有快捷按钮开着时这一行才存在。原先靠手写 Divider 兜住，
-                // 现在由 SettingsRows 按可见行生成分隔线，筛走也不会留悬空线。
-                if (display.quickActionEnabled) {
-                    add(SettingsRowSpec("重置按钮位置", listOf("重置", "位置", "按钮", "拖动")) {
-                        SettingsItem(
-                            icon = Icons.Outlined.Refresh,
-                            iconTint = Color(0xFFFF9F0A), // Orange
-                            title = "重置按钮位置",
-                            value = "",
-                            textColor = textColor,
-                            secondaryTextColor = secondaryTextColor,
-                            onClick = {
-                                HapticFeedback.lightTap(context)
-                                actions.onResetButtonPosition()
-                                Toast.makeText(context, "按钮位置已重置", Toast.LENGTH_SHORT).show()
-                            }
-                        )
-                    })
-                }
-                add(SettingsRowSpec("振动与声音", listOf("振动", "声音", "静音", "触感", "音效")) {
-                    SettingsItem(
-                        icon = Icons.AutoMirrored.Outlined.VolumeUp,
-                        iconTint = Color(0xFF64D2FF), // Light Blue
-                        title = "振动与声音",
-                        value = "",
-                        textColor = textColor,
-                        secondaryTextColor = secondaryTextColor,
-                        onClick = {
-                            HapticFeedback.lightTap(context)
-                            actions.onNavigateToVibrationSound()
-                        }
-                    )
-                })
-                add(SettingsRowSpec("图集标签管理", listOf("图集", "标签", "隐藏", "排除", "相册")) {
-                    SettingsItem(
-                        icon = Icons.Outlined.VisibilityOff,
-                        iconTint = Color(0xFFFF9500), // Orange-yellow
-                        title = "图集标签管理",
-                        value = run {
-                            val total = display.hiddenAlbumCount + display.excludedAlbumCount
-                            if (total > 0) "$total 个图集" else ""
-                        },
-                        textColor = textColor,
-                        secondaryTextColor = secondaryTextColor,
-                        onClick = {
-                            HapticFeedback.lightTap(context)
-                            actions.onNavigateToHiddenAlbums()
-                        }
-                    )
-                })
-            }.matching(query, "整理与手势")
+            val gestureRows = buildGestureRows(rowEnv, query)
 
             if (gestureRows.isNotEmpty()) {
                 SectionHeader("整理与手势", textColor)

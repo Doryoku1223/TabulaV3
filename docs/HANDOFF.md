@@ -1046,6 +1046,36 @@ dex **19 个 / 最高 202 PASS**（`CollectionScreen` 179、`DeckScreen` 164）�
 `CardStack.kt` 的 `SwipeableCardStackContent`（约 1430 行）。后者按「手势/几何/动画」抽只读子树，
 不能按行号切（切完编译能过但手感变，没有测试抓得住）。
 
+### r862（2026-11-26 09:5x）—— P1-02 第九块：设置页「外观」「手势」两组拆出（出货 677）
+
+**改动**：`SettingsScreen.kt` 里「1 外观与显示」「2 整理与手势」两组的**行构造**（`buildList { add(SettingsRowSpec…) }`）
+搬到新文件 **`SettingsRowEnv.kt`**（349 行）。`SettingsScreen.kt` **1118 → 876 行**（本轮再 -242）。
+渲染块（`SectionHeader` / `SettingsGroup` / `SettingsRows`）留在主函数 —— 它要 `cardColor` / `isDarkTheme`。
+
+**关键设计（避免"搬 270 行 UI 却改出差异"）**：
+- 共同输入打成一个 `@Immutable SettingsRowEnv`（context / 两档文字色 / display / actions / 当前主题与顶栏模式 /
+  三个弹层开关）。平铺成十几个参数会同时踩 detekt 的 LongParameterList。
+- 函数体里先把 env 的字段绑回**同名局部量**（`val textColor = env.textColor` …）⇒ 搬出来的几百行 UI **一行都不用改**，
+  只把三处 `showXxxSheet = true`（写主函数 state）换成 env 回调。
+
+**三个坑**
+1. **detekt `MatchingDeclarationName`**：文件里只有一个类时必须与文件同名 ⇒ 原打算叫 `SettingsRowBuilders.kt`，
+   报错后改成 `SettingsRowEnv.kt`（类名即文件名）。
+2. **`Ios27GlassMaterialTest` 的 `mergedSource(...)` 列表要补新文件** —— 它把"设置族"六个文件拼起来断言强度滑块，
+   搬走后必须把 `SettingsRowEnv.kt` 加进拼接列表。
+3. ⚠️ **但 `LqResponsiveTest` 的「宽屏分类清单」不能加**：那个列表的语义是"属于补白类的页面文件，必须含
+   `wideSideGutter`"。`SettingsRowEnv.kt` 不是页面（文件名也不匹配 `*Screen.kt` 的枚举），加进去反而让
+   `every screen file is classified for wide screens` 红。**两个列表长得一样、语义完全不同** —— 一个是
+   "内容拼接"，一个是"分类归属"，搬移时容易一起补，补错就得再跑一轮 10 分钟门禁。
+
+**门禁（677）**：tests **1526 / 0 / 8**（`--rerun-tasks`）+ detekt 0 + lint 0 Error + dex **19 个 / 最高 202 PASS**。
+**出货** = `两清-r862-设置页外观手势两组拆出-0.61.89.apk`（133,679,308 B / md5 `57c018b3ed3bb0263132c32b14222e61`）。
+**只发 677。**
+
+**P1-02 还剩**：`SettingsScreen.kt` 876 行（`SettingsScreen` 本体约 700 行 + 「搜索与索引」「备份与提醒」
+「数据与存储」「关于与帮助」四组行构造仍在里面，照 r862 的 `SettingsRowEnv` 模式可继续搬）；
+`CardStack.kt` 的 `SwipeableCardStackContent`（约 1430 行，需按「手势/几何/动画」抽只读子树，不能按行号切）。
+
 ## 🗂 历史与明细
 
 - **`docs/AUDIT-2026-11-25.md`**：**全面审查 + 接手清单**（P0 未验 bug / P1 结构性能 / P2 交互无障碍 / P3 功能增强 / 外部开源借鉴表 / 已拍板不做）。**要开新活先看它。**
