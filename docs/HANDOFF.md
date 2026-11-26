@@ -7,10 +7,10 @@
 
 ### 0. 一句话现状
 
-- **HEAD**（r865，以 `git log -1` 为准），版本 **680 / 0.61.92-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
-- **出货包** = `两清-r865-设置页三个底栏拆出-0.61.92.apk`（133,695,692 B / md5 `eb110e98f5a889dced52d3d1a9ad73d9`）；
-  dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=202`（余量 53，**不急**）。**只发 680**，更早全部作废。
-- **GATE** = `testDebugUnitTest` **1526 通过 / 0 失败 / 8 skipped**（⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量）
+- **HEAD**（r867，以 `git log -1` 为准），版本 **681 / 0.61.93-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **出货包** = `两清-r867-源码锚点元护栏-0.61.93.apk`（133,695,692 B / md5 `c378387c9b1860cadee89b69acd40a60`）；
+  dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=202`（余量 53，**不急**）。**只发 681**，更早全部作废。
+- **GATE** = `testDebugUnitTest` **1527 通过 / 0 失败 / 8 skipped**（⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量）
   + detekt 0 + lint **0 Error**。
 - **P1-02 大文件拆分已基本完成**：`SettingsScreen.kt` 3427 → **554**（六组行构造 → `SettingsRowEnv.kt`，
   三个选项底栏 → `ThemeModeSheet.kt`）；`CardStack.kt` 3560 → **1710**（`DeckCardView.kt` / `DrawModeParams.kt` 已分出）。
@@ -1040,7 +1040,8 @@ dex **19 个 / 最高 202 PASS**（夜间重构后 dex 从 204 再降到 202）�
 1. 拆文件后清理 unused import，脚本把 `getValue` / `setValue` 删了 —— `by` 委托靠它们，编译才报错。
    **文本里搜不到 `getValue` 字样 ≠ 没用到**，凡有 `var x by` 就必须留这两个 import。
 2. `PhoneOnlyGridHdrTest` 用 `substringAfter("val browserItems = remember(shown, showMotionBadges)")`
-   定位代码段；那段搬走后锚点消失，`substringAfter` **静默返回空串** ⇒ 护栏假红。
+   定位代码段；那段搬走后锚点消失，`substringAfter` **静默返回原字符串**（r867 更正：不是空串）
+   ⇒ 断言退化成「整份文件比对」，该红的时候可能反而不红、不该红的时候变红。
    已改为读 `CollectionDerived.kt` 并断言「平铺与分组共用同一个 `toBrowserItem`」。
    同族还有 `NasIsolationFeedbackTest` 钉了 `onOpen(id, rect, shown.map { it.id })` 字面量，
    已改成接受 `derived.shown` 的正则。**教训：源码锚点式护栏在搬移类改动后必红，改前先 grep 测试。**
@@ -1162,6 +1163,31 @@ dex **19 个 / 最高 202 PASS**（`CollectionScreen` 179、`DeckScreen` 164）�
 **P1-02 状态**：设置页 3427 → 554（仅剩主体布局 + 两个确认/引导弹层 + 搜索框），六组行构造与三个选项底栏
 全部独立成文件。**可视为本页拆分完成**。剩 `CardStack.kt` 的 `SwipeableCardStackContent`（约 1430 行）
 与 P1-04（相似算法）两块大件。
+
+### r867（2026-11-26 12:0x）—— 元护栏：源码锚点不得失效 + 零引用符号普查（出货 681）
+
+**背景**：今天连着 4 次栽在「源码锚点式护栏」上（r861 `PhoneOnlyGridHdrTest`、r862 `Ios27GlassMaterialTest`、
+r864 `BatchProgressReminderTest` / `SettingsSeenPhotosPlacementTest`）。根因不是某条护栏写错，而是这类护栏**没有自检**。
+
+**认知更正（重要）**：`String.substringAfter(delimiter)` 找不到分隔符时返回的是**原字符串本身**（不是空串）。
+所以锚点消失后的失败模式是「断言退化成整份文件比对」—— **该红的可能反而不红（假绿）**。
+之前 HANDOFF r861 段写成"静默返回空串"，已一并订正。
+
+**新增 `SourceAnchorSanityTest`**（元护栏）：
+- 扫描 `app/src/test` 里所有 `substringAfter("<字面量>")`，要求该字面量仍存在于 `app/src/main/java`；
+  少了就红，逼着改代码的人同步护栏。
+- **带反空转断言**：扫到的锚点数必须 ≥ 8（当前 15 处里长约 10 处通过过滤）。否则说明正则/扫描失效，
+  元护栏自己先红 —— "永远绿的护栏"比没有护栏更危险。
+- 首次运行即绿 ⇒ 当前 15 处锚点都还在，暂无实际假绿。
+
+**零引用符号普查（只报告、未删）**：全仓「声明 1 次且全文只出现 1 次」的顶层函数共 13 个，已写进
+`docs/AUDIT-2026-11-25.md` §3.4。**结论是不要顺手删**：`AboutScreen.isNewerVersion` / `fetchLatestRelease`
+是更新链路（只是当前分支未拼接，删了版本检查会静默失效），其余是玻璃族公开构件与备用入口，属"预留 API"，
+要清理得整族一次拍板。
+
+**门禁（681）**：tests **1527 / 0 / 8**（`--rerun-tasks`，+1 条元护栏）+ detekt 0 + lint 0 Error +
+dex **19 个 / 最高 202 PASS**。
+**出货** = `两清-r867-源码锚点元护栏-0.61.93.apk`（133,695,692 B / md5 `c378387c9b1860cadee89b69acd40a60`）。**只发 681。**
 
 ## 🗂 历史与明细
 
