@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 桌面小组件引导弹窗（WidgetGuideBottomSheet）文案 -->
+<resources>
+    <string name="wg_title">添加桌面小组件</string>
+    <string name="wg_coloros_hint">检测到 ColorOS 系统，建议使用手动添加方式</string>
+
+    <!-- 自动添加入口 -->
+    <string name="wg_auto_add_title">自动添加</string>
+    <string name="wg_auto_add_subtitle">请求系统添加小组件到桌面</string>
+    <string name="wg_open_picker_title">打开小组件列表</string>
+    <string name="wg_open_picker_subtitle">跳转到系统小组件选择界面</string>
+
+    <!-- 手动步骤引导 -->
+    <string name="wg_fallback_intro">如果以上方式无效，请手动添加：</string>
+    <string name="wg_manual_intro">请按以下步骤手动添加：</string>
+
+    <!-- 手动步骤 - ColorOS 设备 -->
+    <string name="wg_step_coloros_1">1. 返回桌面</string>
+    <string name="wg_step_coloros_2">2. 双指捏合 或 长按空白区域</string>
+    <string name="wg_step_coloros_3">3. 点击底部「卡片」或「小组件」</string>
+    <string name="wg_step_coloros_4">4. 搜索或滚动找到「Tabula」</string>
+    <string name="wg_step_coloros_5">5. 长按小组件拖动到桌面</string>
+
+    <!-- 手动步骤 - 其它设备 -->
+    <string name="wg_step_generic_1">1. 返回桌面，长按空白区域</string>
+    <string name="wg_step_generic_2">2. 选择「小组件」或「添加工具」</string>
+    <string name="wg_step_generic_3">3. 找到「Tabula」并添加</string>
+
+    <string name="wg_done">知道了</string>
+
+    <!-- 添加过程中的 Toast 提示 -->
+    <string name="wg_toast_unsupported_version">您的系统版本不支持自动添加，请手动添加</string>
+    <string name="wg_toast_coloros">ColorOS 系统请使用「打开小组件列表」或手动添加</string>
+    <string name="wg_toast_confirm_dialog">请在弹出的对话框中确认添加</string>
+    <string name="wg_toast_pin_failed">添加请求失败，请尝试手动添加</string>
+    <string name="wg_toast_pin_error">添加失败: %1$s</string>
+    <string name="wg_toast_launcher_unsupported">您的桌面启动器不支持自动添加，请手动添加</string>
+    <string name="wg_toast_found_in_list">请在列表中找到「Tabula」小组件</string>
+    <string name="wg_toast_picker_failed">无法自动打开小组件列表\n请返回桌面 → 长按空白处 → 选择小组件 → 找到 Tabula</string>
+</resources>

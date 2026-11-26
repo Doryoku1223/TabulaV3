@@ -128,7 +128,7 @@ com/tabula/v3/ui/screens/TopLargeFilesScreen.kt 9
 com/tabula/v3/ui/screens/TrashConfirmCopy.kt 6
 com/tabula/v3/ui/screens/TutorialScreen.kt 54
 com/tabula/v3/ui/screens/VibrationSoundScreen.kt 11
-com/tabula/v3/ui/screens/WidgetGuideBottomSheet.kt 38
+com/tabula/v3/ui/screens/WidgetGuideBottomSheet.kt 14
 com/tabula/v3/ui/util/AlbumCountLabel.kt 6
 com/tabula/v3/ui/util/LqDateFormat.kt 2
 com/tabula/v3/widget/TabulaWidgetProvider.kt 15

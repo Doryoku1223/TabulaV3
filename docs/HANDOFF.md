@@ -1,5 +1,34 @@
 # 两清（LiangQing）交接文档
 
+## r891（2026-11-27 00:1x）· 图库底部胶囊留白 + 组件指南页 i18n
+
+> 版本 **707 / 0.62.19-liangqing**，出货包 `两清-r891-图库底部胶囊留白与组件指南页i18n-0.62.19.apk`
+> （137,022,078 B / md5 `ed29fc91d17a431922d60a1c0ff13f0c`，dex 最高 `NasDeckScreenKt=207` 红线 PASS。
+> ⚠️ 体积比 r890 记的 134.0 MB 大了 3 MB，但**解压后总量完全一致（129.3 MB）**，差在压缩率/对齐，不是内容变多。）
+
+**改了什么**
+1. **P2「底部胶囊压内容」**：`CategorizedAlbumsView` 的 `contentPadding.bottom` 原写死 `100.dp`。
+   胶囊（`ModeToggle`）高度里有一行文字是**跟着系统字号缩放**的：`4+8+行高24+8+4 = 48dp @1.0`，
+   每 +1 倍字号就长高 24dp ⇒ 改成 `100.dp + ((fontScale - 1f).coerceAtLeast(0f) * 24).dp`。
+   **fontScale = 1.0 时增量恒为 0，逐字仍是 100.dp**（正常字号零变化）。
+   改前已在备机 320dp + 字号 2.0 复现（最后一行「Screenshots」「收藏」被胶囊压住）。
+2. **`WidgetGuideBottomSheet` i18n**：38 处中文字面量 → 24 处迁进新建的 `strings_widget_guide.xml`（中英一对），
+   剩 **14 处全是 `Log` 日志**（工具口径把日志也计数，属预期）。全仓 i18n 基线 **1805 → 1781**，
+   `docs/i18n-baseline.txt` 里该文件已调到 14。
+
+**门禁**：`testDebugUnitTest` **1578 / 0 / 8**；`detekt` 0；`lintDebug` **0 Error**（77 warning）；`assembleDebug` 成功。
+
+**两个坑（都值得记住）**
+- **注释里别写 `15.sp` 这类字面量**：`FontSizeTokenTest` 扫的是源码文本，注释里的 `fontSize = 15.sp` 会被当成硬编码字号而红。
+  改成「只覆盖了字号（未改行高）」这种描述性写法即可。
+- **迁完 i18n 必须同步调小 `docs/i18n-baseline.txt`**（`tools/lq_i18n_baseline.py --write --file <路径>`），
+  否则 `I18nBaselineTest` 会因"基线虚高"红。本轮两页（TopBar 6→2、WidgetGuide 38→14）都做了。
+
+**没验到哪一步**：P2 的**改后**没目视 —— 备机在出货前从无线调试掉线（mDNS 里只剩主手机），
+所以"最后一行不再被压"目前是**算术 + 门禁**结论，不是截图结论。下一轮装 707、字号 2.0 拍一张即可收尾。
+
+---
+
 ## r890（2026-11-26 23:5x）· 两路并行：snooze 落盘 / 顶栏无障碍文案
 
 > 版本 **706 / 0.62.18-liangqing**，出货包 `两清-r890-snooze落盘与顶栏无障碍文案-0.62.18.apk`

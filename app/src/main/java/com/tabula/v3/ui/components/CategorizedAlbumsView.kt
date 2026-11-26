@@ -239,6 +239,20 @@ fun CategorizedAlbumsView(
         enableDragging = true
     }
 
+    // task: P2 底部胶囊压内容
+    // 底部「卡片 / 图库」胶囊（DeckScreen 里那枚 ModeToggle）会随系统字号自己长高，而这里的
+    // 底部内边距原先写死 100dp ⇒ 字号 2.0 时最后一行瓦片被胶囊压住。
+    // 胶囊高度构成（ModeToggle.kt：外层 Box padding 4dp ×2 + 每段 Box vertical 8dp ×2 + 一行文字）：
+    //   4 + 8 + 行高 24 + 8 + 4 = 48dp @ fontScale 1.0
+    // 其中「行高 24dp」来自 MaterialTheme.typography.bodyLarge 的行高——
+    // ModeToggle 的 Text 只覆盖了字号（未改行高），所以行高仍按 bodyLarge 走、跟着系统字号缩放。
+    // 真机 r513 量到胶囊 [360,2454][600,2598] = 144px = 48dp（@3x），与上式逐 dp 对得上。
+    // 这 48dp 里只有 24dp 那行文字随字号缩放，其余 24dp（4+8+8+4）是固定内边距 ⇒
+    // 每 +1.0 倍字号胶囊正好长高 24dp。内容底距按同量跟上，间隙才和 1.0 倍时一样：
+    // fontScale = 1.0 时增量为 0 ⇒ 仍是逐字的 100.dp（正常字号零变化）。
+    val fontScale = LocalDensity.current.fontScale
+    val galleryBottomInset = 100.dp + ((fontScale - 1f).coerceAtLeast(0f) * 24).dp
+
     // 图库主页也要能下拉刷新：整页重读（图集 + 系统相册 + NAS 清单一起）。
     // 顶栏是叠在这个框上的，指示器不往下让就会被标题栏压住 —— 用调用方量到的真实顶栏高。
     PullRefreshGrid(
@@ -259,7 +273,7 @@ fun CategorizedAlbumsView(
             dragSelectState,
             autoScrollBy = { delta -> listState.scrollBy(delta) }
         ),
-        contentPadding = PaddingValues(top = topPadding, bottom = 100.dp),
+        contentPadding = PaddingValues(top = topPadding, bottom = galleryBottomInset),
         userScrollEnabled = userScrollEnabled && !isDraggingAlbum  // ???????????
     ) {
         // r578：往年今天入口卡（图库顶）——N>0 才出现；点进虚拟相册（AlbumViewScreen，

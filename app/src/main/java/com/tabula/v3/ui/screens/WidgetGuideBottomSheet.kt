@@ -20,6 +20,7 @@ import android.content.Intent
 import android.os.Build
 import android.util.Log
 import android.widget.Toast
+import com.tabula.v3.R
 import com.tabula.v3.widget.TabulaWidgetProvider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -33,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.tabula.v3.ui.components.LocalLiquidGlassEnabled
@@ -77,7 +79,7 @@ internal fun WidgetGuideBottomSheet(
         ) {
             // 标题
             Text(
-                text = "添加桌面小组件",
+                text = stringResource(R.string.wg_title),
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontWeight = FontWeight.Bold
                 ),
@@ -88,7 +90,7 @@ internal fun WidgetGuideBottomSheet(
             // ColorOS 设备提示
             if (isColorOSDevice) {
                 Text(
-                    text = "检测到 ColorOS 系统，建议使用手动添加方式",
+                    text = stringResource(R.string.wg_coloros_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = Color(0xFFFF9F0A),
                     modifier = Modifier.padding(bottom = 16.dp)
@@ -100,8 +102,8 @@ internal fun WidgetGuideBottomSheet(
             // 非 ColorOS 设备显示自动添加按钮
             if (!isColorOSDevice) {
                 WidgetGuideButton(
-                    title = "自动添加",
-                    subtitle = "请求系统添加小组件到桌面",
+                    title = stringResource(R.string.wg_auto_add_title),
+                    subtitle = stringResource(R.string.wg_auto_add_subtitle),
                     accentColor = accentColor,
                     textColor = textColor,
                     onClick = {
@@ -114,8 +116,8 @@ internal fun WidgetGuideBottomSheet(
                 
                 // 打开小组件选择器
                 WidgetGuideButton(
-                    title = "打开小组件列表",
-                    subtitle = "跳转到系统小组件选择界面",
+                    title = stringResource(R.string.wg_open_picker_title),
+                    subtitle = stringResource(R.string.wg_open_picker_subtitle),
                     accentColor = Color(0xFF5E5CE6),
                     textColor = textColor,
                     onClick = {
@@ -127,7 +129,7 @@ internal fun WidgetGuideBottomSheet(
                 Spacer(modifier = Modifier.height(20.dp))
                 
                 Text(
-                    text = "如果以上方式无效，请手动添加：",
+                    text = stringResource(R.string.wg_fallback_intro),
                     style = MaterialTheme.typography.bodyMedium.copy(
                         fontWeight = FontWeight.Medium
                     ),
@@ -136,7 +138,7 @@ internal fun WidgetGuideBottomSheet(
                 )
             } else {
                 Text(
-                    text = "请按以下步骤手动添加：",
+                    text = stringResource(R.string.wg_manual_intro),
                     style = MaterialTheme.typography.bodyMedium.copy(
                         fontWeight = FontWeight.Medium
                     ),
@@ -148,17 +150,17 @@ internal fun WidgetGuideBottomSheet(
             // 步骤说明 - ColorOS 特定
             val steps = if (isColorOSDevice) {
                 listOf(
-                    "1. 返回桌面",
-                    "2. 双指捏合 或 长按空白区域",
-                    "3. 点击底部「卡片」或「小组件」",
-                    "4. 搜索或滚动找到「Tabula」",
-                    "5. 长按小组件拖动到桌面"
+                    stringResource(R.string.wg_step_coloros_1),
+                    stringResource(R.string.wg_step_coloros_2),
+                    stringResource(R.string.wg_step_coloros_3),
+                    stringResource(R.string.wg_step_coloros_4),
+                    stringResource(R.string.wg_step_coloros_5)
                 )
             } else {
                 listOf(
-                    "1. 返回桌面，长按空白区域",
-                    "2. 选择「小组件」或「添加工具」",
-                    "3. 找到「Tabula」并添加"
+                    stringResource(R.string.wg_step_generic_1),
+                    stringResource(R.string.wg_step_generic_2),
+                    stringResource(R.string.wg_step_generic_3)
                 )
             }
             
@@ -187,7 +189,7 @@ internal fun WidgetGuideBottomSheet(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "知道了",
+                    text = stringResource(R.string.wg_done),
                     style = MaterialTheme.typography.bodyMedium.copy(
                         fontWeight = FontWeight.Medium
                     ),
@@ -267,14 +269,14 @@ private fun tryRequestPinWidget(context: android.content.Context, onSuccess: () 
     
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
         Log.w(tag, "Android 版本低于 8.0，不支持 requestPinAppWidget")
-        Toast.makeText(context, "您的系统版本不支持自动添加，请手动添加", Toast.LENGTH_LONG).show()
+        Toast.makeText(context, context.getString(R.string.wg_toast_unsupported_version), Toast.LENGTH_LONG).show()
         return
     }
     
     // ColorOS 设备对 requestPinAppWidget 支持有问题，直接提示手动添加
     if (isColorOS()) {
         Log.w(tag, "检测到 ColorOS 设备，requestPinAppWidget 可能无效")
-        Toast.makeText(context, "ColorOS 系统请使用「打开小组件列表」或手动添加", Toast.LENGTH_LONG).show()
+        Toast.makeText(context, context.getString(R.string.wg_toast_coloros), Toast.LENGTH_LONG).show()
         return
     }
     
@@ -292,18 +294,18 @@ private fun tryRequestPinWidget(context: android.content.Context, onSuccess: () 
             Log.d(tag, "requestPinAppWidget 返回: $success")
             
             if (success) {
-                Toast.makeText(context, "请在弹出的对话框中确认添加", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, context.getString(R.string.wg_toast_confirm_dialog), Toast.LENGTH_LONG).show()
                 onSuccess()
             } else {
-                Toast.makeText(context, "添加请求失败，请尝试手动添加", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, context.getString(R.string.wg_toast_pin_failed), Toast.LENGTH_LONG).show()
             }
         } catch (e: Exception) {
             Log.e(tag, "requestPinAppWidget 异常: ${e.message}", e)
-            Toast.makeText(context, "添加失败: ${e.message}", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, context.getString(R.string.wg_toast_pin_error, "${e.message}"), Toast.LENGTH_LONG).show()
         }
     } else {
         Log.w(tag, "启动器不支持 requestPinAppWidget")
-        Toast.makeText(context, "您的桌面启动器不支持自动添加，请手动添加", Toast.LENGTH_LONG).show()
+        Toast.makeText(context, context.getString(R.string.wg_toast_launcher_unsupported), Toast.LENGTH_LONG).show()
     }
 }
 
@@ -408,7 +410,7 @@ private fun tryOpenWidgetPicker(context: android.content.Context, onSuccess: () 
             if (resolveInfo != null) {
                 Log.d(tag, "尝试启动: ${intent.component}")
                 context.startActivity(intent)
-                Toast.makeText(context, "请在列表中找到「Tabula」小组件", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, context.getString(R.string.wg_toast_found_in_list), Toast.LENGTH_LONG).show()
                 onSuccess()
                 return
             } else {
@@ -423,7 +425,7 @@ private fun tryOpenWidgetPicker(context: android.content.Context, onSuccess: () 
     Log.w(tag, "无法打开小组件选择器，所有 Intent 均失败")
     Toast.makeText(
         context, 
-        "无法自动打开小组件列表\n请返回桌面 → 长按空白处 → 选择小组件 → 找到 Tabula", 
+        context.getString(R.string.wg_toast_picker_failed), 
         Toast.LENGTH_LONG
     ).show()
 }
