@@ -2,6 +2,7 @@ package com.liangqing.photos.app
 
 // task: split-nassync-models
 
+import androidx.annotation.StringRes
 import com.liangqing.photos.nas.PathProbeReport
 import com.liangqing.photos.sync.BacklogReport
 
@@ -18,8 +19,15 @@ sealed interface ConnectionStatus {
     /** @param path 探测到的最深一层目录（一般是照片备份根） */
     data class Ok(val path: String) : ConnectionStatus
 
-    /** @param hint 根据失败层级给的一句话建议 */
-    data class Failed(val reason: String, val hint: String?) : ConnectionStatus
+    /**
+     * @param hint 调用方（ViewModel）已用 `ui()` 解析好的文案；纯策略函数填不了，走 [hintRes]。
+     * @param hintRes task: i18n-pure —— 纯函数拿不到 Context，改为给资源键，UI 优先解析它。
+     */
+    data class Failed(
+        val reason: String,
+        val hint: String?,
+        @StringRes val hintRes: Int? = null
+    ) : ConnectionStatus
 }
 
 /** 同步页「忙」的时候到底在忙什么：以前扫描/执行/重建/清理全显示「扫描中…」。 */

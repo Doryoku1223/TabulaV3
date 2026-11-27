@@ -36,4 +36,5 @@
     <string name="qvm_receipt_no_phone">Restored %1$d item(s) · these photos aren\'t in the phone gallery (only the NAS copy was restored)</string>
     <string name="qvm_delete_done">Permanently deleted %1$d item(s).</string>
     <string name="qvm_delete_done_partial">Deleted %1$d item(s), %2$d failed.</string>
+    <string name="trash_delete_incomplete">Deletion incomplete — %1$d item(s) are still in the recycle bin</string>
 </resources>

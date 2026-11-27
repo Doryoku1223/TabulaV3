@@ -2,6 +2,7 @@ package com.liangqing.photos.app
 
 import com.liangqing.photos.nas.NasPath
 import com.liangqing.photos.nas.PathProbeReport
+import com.tabula.v3.R
 
 /**
  * r275（R274-V）：扫描后刷新连接横幅。
@@ -27,10 +28,12 @@ object NasConnectionBannerPolicy {
         } else {
             ConnectionStatus.Failed(
                 reason = "${failure.path.value} · ${failure.outcome}",
-                hint = when {
-                    report.failedAtShareRoot ->
-                        "共享根就不通：多半是共享名写错，或手机没连上家里的 WiFi。"
-                    else -> "共享根能通，问题在更深的路径，检查「相册备份相对路径」。"
+                hint = null,
+                // task: i18n-pure —— 纯策略函数没有 Context，只给资源键，由 UI 层 stringResource 解析。
+                hintRes = if (report.failedAtShareRoot) {
+                    R.string.nasx_banner_hint_share_root
+                } else {
+                    R.string.nasx_banner_hint_deeper_path
                 }
             )
         }

@@ -36,4 +36,5 @@
     <string name="qvm_receipt_no_phone">已还原 %1$d 项 · 手机相册里没有这些照片（只还原了 NAS 上的）</string>
     <string name="qvm_delete_done">已永久删除 %1$d 项。</string>
     <string name="qvm_delete_done_partial">已删除 %1$d 项，%2$d 项失败。</string>
+    <string name="trash_delete_incomplete">删除未完成，%1$d 项仍留在回收站</string>
 </resources>

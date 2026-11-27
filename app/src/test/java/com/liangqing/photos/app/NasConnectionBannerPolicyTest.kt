@@ -3,7 +3,9 @@ package com.liangqing.photos.app
 import com.liangqing.photos.nas.NasPath
 import com.liangqing.photos.nas.PathProbeReport
 import com.liangqing.photos.nas.PathProbeStep
+import com.tabula.v3.R
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /**
@@ -39,7 +41,9 @@ class NasConnectionBannerPolicyTest {
         assertEquals(ConnectionStatus.Failed::class, status::class)
         val f = status as ConnectionStatus.Failed
         assertEquals("/share · 404", f.reason)
-        assertEquals("共享根就不通：多半是共享名写错，或手机没连上家里的 WiFi。", f.hint)
+        // task: i18n-pure —— 纯函数改成给资源键，文案由 UI 层解析；这里钉「选对了哪条提示」。
+        assertNull(f.hint)
+        assertEquals(R.string.nasx_banner_hint_share_root, f.hintRes)
     }
 
     @Test
@@ -47,7 +51,8 @@ class NasConnectionBannerPolicyTest {
         val failed = report(step("/share", "ok"), step("/share/相册备份", "500"))
         val f = NasConnectionBannerPolicy.fromProbe(failed, root) as ConnectionStatus.Failed
         assertEquals("/share/相册备份 · 500", f.reason)
-        assertEquals("共享根能通，问题在更深的路径，检查「相册备份相对路径」。", f.hint)
+        assertNull(f.hint)
+        assertEquals(R.string.nasx_banner_hint_deeper_path, f.hintRes)
     }
 
     @Test

@@ -1,10 +1,16 @@
 package com.liangqing.photos.trash
 
+import android.app.Application
+import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * r175：用户报「回收站删照片后屏幕下方那条黄色长条不实用，删掉」。
@@ -14,11 +20,20 @@ import org.junit.Test
  * **成功一律静默**（条目从列表消失本身就是反馈），**失败必须说清楚**（否则会以为删掉了）。
  * 诊断数据仍写 SystemTrashCheck.lastAttempt，供「诊断信息」导出，不显示给用户。
  */
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "zh")
 class TrashDeleteFeedbackTest {
+
+    private lateinit var app: Application
+
+    @Before
+    fun setUp() {
+        app = ApplicationProvider.getApplicationContext()
+    }
 
     @Test
     fun `删除成功不弹任何提示`() {
-        assertNull(TrashDeleteFeedback.toastMessageOrNull(success = true, pendingCount = 2))
+        assertNull(TrashDeleteFeedback.toastMessageOrNull(context = app, success = true, pendingCount = 2))
     }
 
     @Test
@@ -26,14 +41,14 @@ class TrashDeleteFeedbackTest {
         listOf(0, 1, 2, 15, 200).forEach { count ->
             assertNull(
                 "成功删 $count 项不该弹提示",
-                TrashDeleteFeedback.toastMessageOrNull(success = true, pendingCount = count)
+                TrashDeleteFeedback.toastMessageOrNull(context = app, success = true, pendingCount = count)
             )
         }
     }
 
     @Test
     fun `删除失败要说清楚仍留在回收站`() {
-        val message = TrashDeleteFeedback.toastMessageOrNull(success = false, pendingCount = 3)
+        val message = TrashDeleteFeedback.toastMessageOrNull(context = app, success = false, pendingCount = 3)
 
         assertNotNull(message)
         assertTrue(message!!.contains("删除未完成"))
@@ -42,8 +57,8 @@ class TrashDeleteFeedbackTest {
 
     @Test
     fun `失败提示的项数跟着实际待删数走`() {
-        val three = TrashDeleteFeedback.toastMessageOrNull(success = false, pendingCount = 3)
-        val seven = TrashDeleteFeedback.toastMessageOrNull(success = false, pendingCount = 7)
+        val three = TrashDeleteFeedback.toastMessageOrNull(context = app, success = false, pendingCount = 3)
+        val seven = TrashDeleteFeedback.toastMessageOrNull(context = app, success = false, pendingCount = 7)
 
         assertTrue(three!!.contains("3 项"))
         assertTrue(seven!!.contains("7 项"))
@@ -55,7 +70,7 @@ class TrashDeleteFeedbackTest {
     fun `失败原文案保持不变`() {
         assertEquals(
             "删除未完成，5 项仍留在回收站",
-            TrashDeleteFeedback.toastMessageOrNull(success = false, pendingCount = 5)
+            TrashDeleteFeedback.toastMessageOrNull(context = app, success = false, pendingCount = 5)
         )
     }
 }

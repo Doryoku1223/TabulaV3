@@ -299,6 +299,10 @@
     <string name="nasx_err_conn_missing_fields">Address, account, password and share name are not all filled in</string>
     <string name="nasx_err_conn_unreachable">Cannot reach the server: check the address and port (for example http://192.168.x.x:5005) and whether the phone is on the same network.</string>
 
+    <!-- Connection banner failure hints (task: i18n-pure) -->
+    <string name="nasx_banner_hint_share_root">The share root is unreachable: the share name is probably misspelled, or the phone is not on the home Wi-Fi.</string>
+    <string name="nasx_banner_hint_deeper_path">The share root is reachable, so the problem is deeper in the path. Check the "album backup relative path".</string>
+
     <!-- Stale-entry check receipts (NasStaleEntries.result) -->
     <string name="nse_result_pruned_partial">Cleared %1$d stale entries (NAS files untouched; only the local list was updated); %2$d folders could not be read this time and were skipped — check again later.</string>
     <string name="nse_result_pruned">Cleared %1$d stale entries (NAS files untouched; only the local list was updated).</string>

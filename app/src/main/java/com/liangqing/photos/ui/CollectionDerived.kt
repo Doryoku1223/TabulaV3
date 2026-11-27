@@ -1,6 +1,8 @@
 package com.liangqing.photos.ui
 
+import android.content.res.Resources
 import androidx.compose.runtime.Immutable
+import com.tabula.v3.R
 
 /**
  * r861（P1-01）：`CollectionScreen` 的派生数据一次性收口。
@@ -60,7 +62,9 @@ internal class CollectionDerived(
             searchText: String,
             groupPeriod: com.tabula.v3.ui.screens.GalleryGrouping.Period,
             showMotionBadges: Boolean,
-            now: Long
+            now: Long,
+            // task: i18n-pure —— 容器本身拿不到 Context，组头「N 项」按复数形态取，Resources 由调用方传入。
+            resources: Resources
         ): CollectionDerived {
             val shown = run {
                 val base = CollectionSorts.apply(CollectionFilters.apply(entries, filter, now), sort)
@@ -89,7 +93,7 @@ internal class CollectionDerived(
                         } else null
                     )
                     .flatMap { g ->
-                        listOf(headerItem(g.label, g.count)) +
+                        listOf(headerItem(g.label, g.count, resources)) +
                             g.items.map { entry ->
                                 browserItemsById[entry.id] ?: entry.toBrowserItem(showMotionBadges)
                             }
@@ -135,10 +139,10 @@ internal class CollectionDerived(
         }
 
         /** r322：分组标题项 —— 大标题左、张数右（与相册页组头同一层级）。 */
-        private fun headerItem(label: String, count: Int) = BrowserItem(
+        private fun headerItem(label: String, count: Int, resources: Resources) = BrowserItem(
             id = "header:$label",
             title = label,
-            subtitle = "$count 项",
+            subtitle = resources.getQuantityString(R.plurals.cs_item_count, count, count),
             isVideo = false,
             isHeader = true
         )

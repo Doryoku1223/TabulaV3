@@ -299,6 +299,10 @@
     <string name="nasx_err_conn_missing_fields">地址、账号、密码、共享名还没填全</string>
     <string name="nasx_err_conn_unreachable">连不上服务端：确认地址和端口（如 http://192.168.x.x:5005）以及手机是否在同一网络。</string>
 
+    <!-- 连接横幅失败提示（task: i18n-pure —— NasConnectionBannerPolicy 纯函数返回资源键） -->
+    <string name="nasx_banner_hint_share_root">共享根就不通：多半是共享名写错，或手机没连上家里的 WiFi。</string>
+    <string name="nasx_banner_hint_deeper_path">共享根能通，问题在更深的路径，检查「相册备份相对路径」。</string>
+
     <!-- 失效条目核对回执（NasStaleEntries.result） -->
     <string name="nse_result_pruned_partial">已清理 %1$d 项失效条目（NAS 文件没动，只更新本地清单）；%2$d 个目录这次没读到，已跳过，下次可再核对。</string>
     <string name="nse_result_pruned">已清理 %1$d 项失效条目（NAS 文件没动，只更新本地清单）。</string>

@@ -927,53 +927,6 @@ fun TabulaApp(
     }
 
     /**
-     * 执行删除操作
-     */
-    fun performDelete(image: ImageFile, onResult: (Boolean) -> Unit) {
-        scope.launch {
-            val result = fileOperationManager.deleteImage(image.uri)
-            when (result) {
-                is FileOperationManager.DeleteResult.Success -> {
-                    val success = result.deleted.isNotEmpty()
-                    Log.d("TabulaApp", "Deleted: ${image.displayName}, success=$success")
-                    recordCullIntent(listOf(image), result.deleted)
-                    // 相册页删除的照片也要进 App 内回收站——之前只有牌堆删除走这里，回收站因此空白
-                    if (success) {
-                        deletedImages = deletedImages + image.copy(deletedAt = System.currentTimeMillis())
-                        recycleBinManager.addToRecycleBin(image)
-                    }
-                    onResult(success)
-                }
-                is FileOperationManager.DeleteResult.NeedsPermission -> {
-                    onRequestDeletePermission(result.intentSender) { granted ->
-                        if (granted) {
-                            // 授权后验证实际删除结果
-                            scope.launch {
-                                val actuallyDeleted = fileOperationManager.verifyDeletion(result.pendingUris)
-                                val success = actuallyDeleted.isNotEmpty()
-                                Log.d("TabulaApp", "Delete permission granted for: ${image.displayName}, verified=$success")
-                                recordCullIntent(listOf(image), actuallyDeleted)
-                                if (success) {
-                                    deletedImages = deletedImages + image.copy(deletedAt = System.currentTimeMillis())
-                                    recycleBinManager.addToRecycleBin(image)
-                                }
-                                onResult(success)
-                            }
-                        } else {
-                            Log.w("TabulaApp", "Delete permission denied for: ${image.displayName}")
-                            onResult(false)
-                        }
-                    }
-                }
-                is FileOperationManager.DeleteResult.Error -> {
-                    Log.e("TabulaApp", "Delete error: ${result.message}")
-                    onResult(false)
-                }
-            }
-        }
-    }
-    
-    /**
      * Batch delete
      *
      * `recordToRecycleBin` 默认开：从相册页删要进 App 回收站。
@@ -1181,7 +1134,7 @@ fun TabulaApp(
                 // 反馈契约见 TrashDeleteFeedback：成功静默（r175 删掉底部那条自检长条），
                 // 失败必须说清楚，否则用户会以为删掉了、实际条目还在回收站。
                 com.liangqing.photos.trash.TrashDeleteFeedback
-                    .toastMessageOrNull(success = success, pendingCount = alive.size)
+                    .toastMessageOrNull(context = context, success = success, pendingCount = alive.size)
                     ?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
                 if (!success) return@performTrashDelete
                 val keys = alive.map { it.key }.toSet()
@@ -2705,11 +2658,4 @@ private fun PermissionRequestScreen(
     }
 }
 
-/** 回收站「彻底删除」的去向。 */
-enum class TrashDestination {
-    /** 直接删掉，不留后路。 */
-    DIRECT,
-
-    /** 进系统「最近删除」，30 天内还能从系统相册捞回。 */
-    SYSTEM
-}
+// task: main-split —— TrashDestination 已搬到同包 TrashDestination.kt（同包，无需 import）。

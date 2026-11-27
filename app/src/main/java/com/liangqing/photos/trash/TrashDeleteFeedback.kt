@@ -1,5 +1,8 @@
 package com.liangqing.photos.trash
 
+import android.content.Context
+import com.tabula.v3.R
+
 /**
  * 回收站「彻底删除」结束后要不要弹提示。
  *
@@ -15,6 +18,12 @@ package com.liangqing.photos.trash
  */
 object TrashDeleteFeedback {
 
-    fun toastMessageOrNull(success: Boolean, pendingCount: Int): String? =
-        if (success) null else "删除未完成，${pendingCount} 项仍留在回收站"
+    /**
+     * task: i18n-pure —— r916 起文案走资源（`trash_delete_incomplete`）。
+     *
+     * 动机不只是 i18n 计数：原来这句是硬编码中文，**英文环境下这条错误提示也是中文**，
+     * 而它是「删除失败」的唯一反馈 —— 英文用户会看到一句完全看不懂的话。
+     */
+    fun toastMessageOrNull(context: Context, success: Boolean, pendingCount: Int): String? =
+        if (success) null else context.getString(R.string.trash_delete_incomplete, pendingCount)
 }

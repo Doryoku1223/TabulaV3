@@ -1108,7 +1108,11 @@ private fun ConnectionStatusRow(vm: NasSyncViewModel, textColor: Color, secondar
     }
     val detail = when (status) {
         is ConnectionStatus.Ok -> stringResource(R.string.nas_sync_status_ok_detail, status.path)
-        is ConnectionStatus.Failed -> status.reason + (status.hint?.let { "\n$it" } ?: "")
+        // task: i18n-pure —— 纯策略函数只给 hintRes，这里解析；ViewModel 那一路仍走已解析好的 hint。
+        is ConnectionStatus.Failed -> {
+            val hint = status.hintRes?.let { stringResource(it) } ?: status.hint
+            status.reason + (hint?.let { "\n$it" } ?: "")
+        }
         ConnectionStatus.Checking -> null
         ConnectionStatus.Unknown -> stringResource(R.string.nas_sync_status_unknown_detail)
     }

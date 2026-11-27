@@ -574,6 +574,8 @@ fun CollectionScreen(
     }
 
     val now = remember(entries) { System.currentTimeMillis() }
+    // task: i18n-pure —— 组头「N 项」走复数资源；容器拿不到 Context，这里取一次 Resources 传进去。
+    val derivedResources = LocalContext.current.resources
     // r861（P1-01）：这一段原本是 11 个裸 val（每个都是一个 dex 寄存器），收进 @Immutable 容器。
     // 逻辑与缓存语义见 CollectionDerived.kt 的类注释；这里只保留「一个引用 + 一次 build」。
     val derived = remember(
@@ -586,7 +588,8 @@ fun CollectionScreen(
             searchText = local.searchText,
             groupPeriod = local.groupPeriod,
             showMotionBadges = showMotionBadges,
-            now = now
+            now = now,
+            resources = derivedResources
         )
     }
     // r351（跨页一致性）：r350 已把浏览页 AlbumViewScreen 的轨道闸门从「月份数 ≥ 3」改成
