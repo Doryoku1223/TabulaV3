@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Deck list kinds (DeckListKind): shared by cleanup scope and NAS row titles -->
+<resources>
+    <!-- task: deckmedia-trash-i18n -->
+    <string name="deck_kind_nas_only">NAS only</string>
+    <string name="deck_kind_phone_only">Phone only</string>
+    <string name="deck_kind_size_mismatch">Size differs</string>
+    <string name="deck_kind_nas_duplicate">NAS duplicates</string>
+    <string name="deck_kind_quarantine">Quarantine</string>
+</resources>

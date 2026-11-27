@@ -3,6 +3,7 @@ package com.liangqing.photos.app
 import android.content.Context
 import android.os.Build
 import android.util.Log
+import com.tabula.v3.R
 import com.tabula.v3.data.preferences.AppPreferences
 import com.tabula.v3.data.repository.CardPlaceResolver
 import java.io.File
@@ -58,8 +59,10 @@ object CrashLog {
         prefs.showCardLocation = false
         runCatching {
             file(appContext).appendText(
-                "\n\n$TAG_ALREADY_HANDLED\n[启动看门狗] 上次崩溃发生在「元数据里显示地点」的解析链路上，" +
-                    "已自动关闭以便恢复启动。可在 显示设置 → 卡片元数据 里重新打开。\n"
+                // task: mediainfo-sheet-crashlog —— 只有 TAG_ALREADY_HANDLED 是判据，
+                // 紧跟其后的说明文字是给人看的，可以随语言走资源。
+                "\n\n$TAG_ALREADY_HANDLED\n" +
+                    appContext.getString(R.string.crash_watchdog_location_disabled) + "\n"
             )
         }
         return true
@@ -87,15 +90,21 @@ object CrashLog {
     }.getOrNull()
 
     fun externalLogPath(context: Context): String =
-        externalLogFile(context)?.absolutePath ?: "(外部存储不可用)"
+        externalLogFile(context)?.absolutePath ?: context.getString(R.string.crash_external_storage_unavailable)
 
     private fun write(context: Context, thread: Thread, error: Throwable) {
         val stamp = com.tabula.v3.ui.util.LqDateFormat.full(System.currentTimeMillis())
         val text = buildString {
-            appendLine("时间：$stamp")
-            appendLine("版本：${versionLabel(context)}")
-            appendLine("机型：${Build.MANUFACTURER} ${Build.MODEL} / Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
-            appendLine("线程：${thread.name}")
+            // task: mediainfo-sheet-crashlog —— 这段会显示在「关于」页并被复制出去，字段名随语言。
+            appendLine(context.getString(R.string.crash_field_time, stamp))
+            appendLine(context.getString(R.string.crash_field_version, versionLabel(context)))
+            appendLine(
+                context.getString(
+                    R.string.crash_field_device,
+                    "${Build.MANUFACTURER} ${Build.MODEL} / Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})"
+                )
+            )
+            appendLine(context.getString(R.string.crash_field_thread, thread.name))
             appendLine()
             appendLine(renderChain(error))
         }
@@ -144,61 +153,137 @@ object CrashLog {
     fun diagnostics(context: Context): String {
         val prefs = NasPreferences(context)
         return buildString {
-            appendLine("=== 两清 诊断信息 ===")
-            appendLine("版本：${versionLabel(context)}")
-            appendLine("机型：${Build.MANUFACTURER} ${Build.MODEL} / Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
-            appendLine()
-            appendLine("WebDAV 地址：${prefs.endpoint}")
-            appendLine("账号：${prefs.username}")
-            appendLine("密码：${if (prefs.password.isEmpty()) "(未设置)" else "(已设置，出于安全不导出)"}")
-            appendLine("共享名：${prefs.shareName}")
-            appendLine("相册备份相对路径：${prefs.photosBackupRelativePath}")
-            appendLine("隔离区相对路径：${prefs.quarantineRelativePath}")
-            appendLine("解析出的备份根：${prefs.configuredPhotosRoot()?.value ?: "(无法解析)"}")
-            appendLine("解析出的隔离区根：${prefs.configuredQuarantineRoot()?.value ?: "(无法解析)"}")
-            appendLine()
-            appendLine("方向开关：手机删→${prefs.policy().phoneDelete}　NAS删→${prefs.policy().nasDelete}　大批量放行=${prefs.policy().allowBulkMirror}")
-            appendLine("地点显示开关：${if (com.tabula.v3.data.preferences.AppPreferences(context).showCardLocation) "开" else "关"}")
+            // task: mediainfo-sheet-crashlog —— 本函数产物会粘进聊天给人看，字段名随语言；
+            // 只有「看门狗已处理」判据留在代码里（见 TAG_ALREADY_HANDLED）。
+            appendLine(context.getString(R.string.crash_diag_title))
+            appendLine(context.getString(R.string.crash_field_version, versionLabel(context)))
             appendLine(
-                "照片位置权限：" + if (CardPlaceResolver.hasLocationPermission(context)) {
-                    "已授予"
-                } else {
-                    "未授予（系统会把 EXIF 里的 GPS 抹成 0）"
-                }
+                context.getString(
+                    R.string.crash_field_device,
+                    "${Build.MANUFACTURER} ${Build.MODEL} / Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})"
+                )
             )
-            appendLine("卡片地点解析：${CardPlaceResolver.lastFailure ?: "(无失败记录)"}")
-            appendLine("最近一次地点结论：${CardPlaceResolver.lastOutcome ?: "(尚未解析)"}")
-            appendLine("EXIF 解析停点：${com.tabula.v3.data.repository.ExifGps.lastStage.ifBlank { "(未运行)" }}")
-            appendLine("地点逐级明细：${CardPlaceResolver.lastDetail?.joinToString(" / ") ?: "(尚未解析)"}")
             appendLine()
+            appendLine(context.getString(R.string.crash_diag_webdav, prefs.endpoint))
+            appendLine(context.getString(R.string.crash_diag_account, prefs.username))
             appendLine(
-                "系统最近删除自检：" +
-                    (com.liangqing.photos.trash.SystemTrashCheck.lastOutcome?.summary() ?: "(未运行，去「回收站」页点「自检」)")
+                context.getString(
+                    R.string.crash_diag_password,
+                    if (prefs.password.isEmpty()) {
+                        context.getString(R.string.crash_diag_password_unset)
+                    } else {
+                        context.getString(R.string.crash_diag_password_hidden)
+                    }
+                )
+            )
+            appendLine(context.getString(R.string.crash_diag_share_name, prefs.shareName))
+            appendLine(context.getString(R.string.crash_diag_photos_backup_path, prefs.photosBackupRelativePath))
+            appendLine(context.getString(R.string.crash_diag_quarantine_path, prefs.quarantineRelativePath))
+            appendLine(
+                context.getString(
+                    R.string.crash_diag_photos_root,
+                    prefs.configuredPhotosRoot()?.value ?: context.getString(R.string.crash_diag_unresolved)
+                )
             )
             appendLine(
-                "上次彻底删除去向：" +
-                    (com.liangqing.photos.trash.SystemTrashCheck.lastAttempt?.summary() ?: "(本次会话还没做过彻底删除)")
+                context.getString(
+                    R.string.crash_diag_quarantine_root,
+                    prefs.configuredQuarantineRoot()?.value ?: context.getString(R.string.crash_diag_unresolved)
+                )
+            )
+            appendLine()
+            appendLine(
+                context.getString(
+                    R.string.crash_diag_policy,
+                    prefs.policy().phoneDelete,
+                    prefs.policy().nasDelete,
+                    // resource 里是 %3$s（原字符串模板直接内插 Boolean 会自动 toString）
+                    prefs.policy().allowBulkMirror.toString()
+                )
+            )
+            appendLine(
+                context.getString(
+                    R.string.crash_diag_location_toggle,
+                    if (com.tabula.v3.data.preferences.AppPreferences(context).showCardLocation) {
+                        context.getString(R.string.crash_diag_on)
+                    } else {
+                        context.getString(R.string.crash_diag_off)
+                    }
+                )
+            )
+            appendLine(
+                context.getString(
+                    R.string.crash_diag_media_location,
+                    if (CardPlaceResolver.hasLocationPermission(context)) {
+                        context.getString(R.string.crash_diag_permission_granted)
+                    } else {
+                        context.getString(R.string.crash_diag_permission_denied)
+                    }
+                )
+            )
+            appendLine(
+                context.getString(
+                    R.string.crash_diag_place_failure,
+                    CardPlaceResolver.lastFailure ?: context.getString(R.string.crash_diag_no_failure)
+                )
+            )
+            appendLine(
+                context.getString(
+                    R.string.crash_diag_last_outcome,
+                    CardPlaceResolver.lastOutcome ?: context.getString(R.string.crash_diag_not_parsed)
+                )
+            )
+            appendLine(
+                context.getString(
+                    R.string.crash_diag_exif_stage,
+                    com.tabula.v3.data.repository.ExifGps.lastStage
+                        .ifBlank { context.getString(R.string.crash_diag_not_run) }
+                )
+            )
+            appendLine(
+                context.getString(
+                    R.string.crash_diag_place_detail,
+                    CardPlaceResolver.lastDetail?.joinToString(" / ")
+                        ?: context.getString(R.string.crash_diag_not_parsed)
+                )
+            )
+            appendLine()
+            appendLine(
+                context.getString(
+                    R.string.crash_diag_trash_check,
+                    com.liangqing.photos.trash.SystemTrashCheck.lastOutcome?.summary()
+                        ?: context.getString(R.string.crash_diag_trash_check_not_run)
+                )
+            )
+            appendLine(
+                context.getString(
+                    R.string.crash_diag_last_delete,
+                    com.liangqing.photos.trash.SystemTrashCheck.lastAttempt?.summary()
+                        ?: context.getString(R.string.crash_diag_last_delete_none)
+                )
             )
             appendLine()
             // r264 / G18：指纹整库失败过去只能靠 adb 翻 prefs 才发现，这段让他粘一次诊断就能看见。
             val backfill = com.tabula.v3.data.cache.HashBackfillProgress(context).snapshot()
             appendLine(
-                "照片指纹（相似照片用）：" +
+                context.getString(
+                    R.string.crash_diag_hash_backfill,
                     com.tabula.v3.data.cache.HashBackfillPolicy.diagnosticsLine(
                         backfill.running,
                         backfill.computed,
                         backfill.failed,
                         backfill.reason
                     )
+                )
             )
             appendLine()
-            appendLine("=== 上次崩溃 ===")
-            appendLine(read(context) ?: "(无崩溃记录)")
+            appendLine(context.getString(R.string.crash_diag_last_crash_title))
+            appendLine(read(context) ?: context.getString(R.string.crash_diag_no_crash))
         }
     }
 
     private fun versionLabel(context: Context): String = runCatching {
         val info = context.packageManager.getPackageInfo(context.packageName, 0)
         "${info.versionName} (build ${info.longVersionCode})"
-    }.getOrElse { "未知" }
+    }.getOrElse { context.getString(R.string.crash_diag_unknown) }
 }

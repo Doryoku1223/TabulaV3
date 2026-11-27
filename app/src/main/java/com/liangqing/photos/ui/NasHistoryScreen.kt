@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.ViewModelProvider
 import android.app.Application
+import android.content.Context
 import com.liangqing.photos.cache.NasScanReportRow
 import com.liangqing.photos.nas.NasScanReport
 import com.liangqing.photos.app.NasSyncViewModel
@@ -141,6 +142,7 @@ private fun ReportCard(
     // r199 ⑧：目录名单单独一层展开，默认收起 —— 几百条路径不该在明细一打开就糊满屏。
     var dirsExpanded by remember { mutableStateOf(false) }
     val interaction = remember { MutableInteractionSource() }
+    val context = LocalContext.current
     SettingsGroup(cardColor) {
         Column(
             Modifier
@@ -152,19 +154,28 @@ private fun ReportCard(
         ) {
             Text(formatReportTime(row.atMillis), fontSize = LqFont.Caption, color = secondaryTextColor)
             Text(
-                NasScanReport.headline(row),
+                NasScanReport.headline(row).resolve(context),
                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                 color = if (row.outcome == NasScanReport.OUTCOME_OK) textColor else Color(0xFFFF9500)
             )
-            Text(NasScanReport.subline(row), fontSize = LqFont.Caption, color = secondaryTextColor)
+            Text(
+                NasScanReport.subline(row).joinToString("") { it.resolve(context) },
+                fontSize = LqFont.Caption,
+                color = secondaryTextColor
+            )
         }
         if (expanded) {
             Column(
                 Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
                 Arrangement.spacedBy(3.dp)
             ) {
-                NasScanReport.details(row).forEach { (label, value) ->
-                    ReportDetailRow(label, value, textColor, secondaryTextColor)
+                NasScanReport.details(row).forEach { (labelRes, value) ->
+                    ReportDetailRow(
+                        context.getString(labelRes),
+                        value.resolve(context),
+                        textColor,
+                        secondaryTextColor
+                    )
                 }
 
                 // r199 ⑧ 目录健康检查：点「展开」才逐条列出被跳过的目录与读不出来的项。
@@ -185,9 +196,9 @@ private fun ReportCard(
                     )
                 }
                 if (dirsExpanded) {
-                    NasScanReport.directoryDetails(row).forEach { (title, items) ->
+                    NasScanReport.directoryDetails(row).forEach { (titleParts, items) ->
                         Text(
-                            title,
+                            titleParts.joinToString("") { it.resolve(context) },
                             fontSize = LqFont.Caption,
                             fontWeight = FontWeight.Medium,
                             color = textColor
@@ -203,6 +214,23 @@ private fun ReportCard(
                 }
             }
         }
+    }
+}
+
+/**
+ * task: nas-scan-report-i18n —— 把「资源键 + 参数」落地成字符串；参数里嵌套的子句递归落地。
+ *
+ * `@Suppress("SpreadOperator")`：`Context.getString(int, vararg Object)` 是 Android 标准 API，
+ * 参数个数在运行时才知道（1–3 个不等），spread 是唯一写法 —— detekt 这条规则在此属误报。
+ */
+@Suppress("SpreadOperator")
+private fun NasScanReport.ReportText.resolve(context: Context): String = when (this) {
+    is NasScanReport.ReportText.Literal -> this.text
+    is NasScanReport.ReportText.Res -> {
+        val mapped = this.args.map {
+            if (it is NasScanReport.ReportText) it.resolve(context) else it
+        }
+        context.getString(this.resId, *mapped.toTypedArray())
     }
 }
 

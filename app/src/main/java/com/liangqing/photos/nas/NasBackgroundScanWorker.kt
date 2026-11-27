@@ -49,13 +49,15 @@ class NasBackgroundScanWorker(
             if (schedule.notifyEnabled) {
                 NasNotifier.notifyScanResult(
                     applicationContext,
-                    outcomeLabel = NasScanReport.outcomeLabel(
-                        NasScanReport.outcomeOf(
-                            proposal.plan.abort,
-                            proposal.backlog.block,
-                            proposal.scanProblems.size
-                        )
-                    ),
+                    // task: nas-scan-report-i18n —— 未知 outcome 回落到原始值，通知/日志里仍能看出是什么
+                    outcomeLabel = NasScanReport.outcomeOf(
+                        proposal.plan.abort,
+                        proposal.backlog.block,
+                        proposal.scanProblems.size
+                    ).let { outcome ->
+                        NasScanReport.outcomeLabelRes(outcome)
+                            ?.let { res -> applicationContext.getString(res) } ?: outcome
+                    },
                     nasTotal = proposal.backlog.nasTotal,
                     phoneTotal = proposal.backlog.phoneTotal,
                     aligned = proposal.backlog.alignedCount,

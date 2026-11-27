@@ -1,6 +1,7 @@
 package com.liangqing.photos.nas
 
 import com.liangqing.photos.cache.NasScanReportRow
+import com.tabula.v3.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -12,8 +13,15 @@ import org.junit.Test
  * 要钉住三件事：① 名单编解码往返不能丢顺序；② 超过上限要截断（不能把整库目录塞进一行 DB）；
  * ③ **Migration 3→4 之前的旧历史行两个新字段是空串**，展开时不能崩、也不能把「没存名单」
  * 误写成「一个目录都没跳过」。
+ *
+ * task: nas-scan-report-i18n —— 标题已迁进资源：断言「标题键 + 数量参数」与「有没有附加说明段」，
+ * 不再断言拼好的整句（纯 JVM 测试没有 Context）。
  */
 class NasScanReportDirectoryTest {
+
+    /** 断言"这段标题确实来自资源"的第一道关：Literal 会直接抛转换失败。 */
+    private fun NasScanReport.ReportText.res(): NasScanReport.ReportText.Res =
+        this as NasScanReport.ReportText.Res
 
     private fun row(
         prunedDirs: String = "",
@@ -58,11 +66,13 @@ class NasScanReportDirectoryTest {
         )
 
         assertEquals(2, groups.size)
-        assertTrue(groups[0].first.contains("跳过"))
-        assertTrue(groups[0].first.contains("2"))
+        // 第一段：「跳过的未变目录（%1$d 个）」，参数是记录的数量；无附加说明。
+        assertEquals(R.string.nsr_dirs_pruned_title, groups[0].first[0].res().resId)
+        assertEquals(listOf(2), groups[0].first[0].res().args)
+        assertEquals(1, groups[0].first.size)
         assertEquals(listOf("A", "B"), groups[0].second)
-        assertTrue(groups[1].first.contains("读不出来"))
-        assertTrue(groups[1].first.contains("1"))
+        assertEquals(R.string.nsr_problems_title, groups[1].first[0].res().resId)
+        assertEquals(listOf(1), groups[1].first[0].res().args)
         assertEquals(listOf("x"), groups[1].second)
     }
 
@@ -73,7 +83,10 @@ class NasScanReportDirectoryTest {
         )
 
         assertEquals(NasScanReport.MAX_LIST_ITEMS, groups[0].second.size)
-        assertTrue(groups[0].first.contains("只列出前 ${NasScanReport.MAX_LIST_ITEMS} 项"))
+        // 标题除本体外多一段「只列出前 %1$d 项」，参数是被截断后的条数。
+        assertEquals(2, groups[0].first.size)
+        assertEquals(R.string.nsr_caveat_truncated, groups[0].first[1].res().resId)
+        assertEquals(listOf(NasScanReport.MAX_LIST_ITEMS), groups[0].first[1].res().args)
     }
 
     @Test
@@ -82,8 +95,8 @@ class NasScanReportDirectoryTest {
             row(prunedDirs = "A\nB", problemItems = "x", dirsPruned = 2, problems = 1)
         )
 
-        assertFalse(groups[0].first.contains("只列出前"))
-        assertFalse(groups[1].first.contains("只列出前"))
+        assertFalse(groups[0].first.any { it.res().resId == R.string.nsr_caveat_truncated })
+        assertFalse(groups[1].first.any { it.res().resId == R.string.nsr_caveat_truncated })
     }
 
     @Test
@@ -93,8 +106,11 @@ class NasScanReportDirectoryTest {
         assertEquals(2, groups.size)
         assertTrue(groups[0].second.isEmpty())
         assertTrue(groups[1].second.isEmpty())
-        assertFalse("0 项是正常结果，不该说成资料不全", groups[0].first.contains("旧记录没有名单"))
-        assertFalse(groups[1].first.contains("旧记录没有名单"))
+        assertFalse(
+            "0 项是正常结果，不该说成资料不全",
+            groups[0].first.any { it.res().resId == R.string.nsr_caveat_no_list }
+        )
+        assertFalse(groups[1].first.any { it.res().resId == R.string.nsr_caveat_no_list })
     }
 
     @Test
@@ -105,7 +121,9 @@ class NasScanReportDirectoryTest {
         assertTrue(groups[0].second.isEmpty())
         assertTrue(groups[1].second.isEmpty())
         // 数字是旧行唯一的信息，标题仍要报出来；同时明确说名单没记。
-        assertTrue(groups[0].first.contains("12"))
+        assertEquals(R.string.nsr_dirs_pruned_title, groups[0].first[0].res().resId)
+        assertEquals(listOf(12), groups[0].first[0].res().args)
+        assertEquals(R.string.nsr_caveat_no_list, groups[0].first[1].res().resId)
         assertTrue(groups[0].second.isEmpty())
     }
 }

@@ -2,6 +2,7 @@ package com.liangqing.photos.nas
 
 import com.liangqing.photos.cache.NasScanReportRow
 import com.liangqing.photos.sync.AbortReason
+import com.tabula.v3.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -12,8 +13,15 @@ import org.junit.Test
  *
  * 钉的是"同一轮扫描不能有两种说法"：结论来自 `plan.abort`、`backlog.block`、`scanProblems` 三处，
  * 界面若各自解释就会出现"引擎判熔断、界面显示两端一致"。
+ *
+ * task: nas-scan-report-i18n —— 文案已迁进资源，这里改为断言「资源键 + 格式化参数」：
+ * 纯 JVM 测试没有 Context，拼不出整句；键与参数相同即等价于原来那句相同。
+ * [res] 顺带钉住"这段必须走资源、不能退化成原文"。
  */
 class NasScanReportTest {
+
+    private fun NasScanReport.ReportText.res(): NasScanReport.ReportText.Res =
+        this as NasScanReport.ReportText.Res
 
     private fun row(
         outcome: String = NasScanReport.OUTCOME_OK,
@@ -67,17 +75,25 @@ class NasScanReportTest {
 
     @Test
     fun `正常轮给总数，失败轮不给数字`() {
-        assertEquals("NAS 232 项 · 手机 2563 项 · 对齐 2000 项", NasScanReport.headline(row()))
-        assertEquals(
-            "扫描失败：HTTP 401",
-            NasScanReport.headline(row(outcome = NasScanReport.OUTCOME_FAILED, nasTotal = 0, note = "HTTP 401"))
-        )
+        val ok = NasScanReport.headline(row()).res()
+        assertEquals(R.string.nsr_headline_ok, ok.resId)
+        assertEquals(listOf(232, 2563, 2000), ok.args)
+
+        // 失败句的模板只有一个 %1$s（原因），参数里没有三个总数 —— 等价于原先"不给数字"。
+        val failed = NasScanReport.headline(
+            row(outcome = NasScanReport.OUTCOME_FAILED, nasTotal = 0, note = "HTTP 401")
+        ).res()
+        assertEquals(R.string.nsr_headline_failed_note, failed.resId)
+        assertEquals(listOf("HTTP 401"), failed.args)
     }
 
     @Test
     fun `熔断那句要说清匹配率，不能只说熔断`() {
         val breaker = row(outcome = NasScanReport.OUTCOME_BREAKER_SCALE, alignedCount = 0)
-        assertEquals("两侧从未对齐（匹配率 0%），这份结论不给动作", NasScanReport.headline(breaker))
+        val line = NasScanReport.headline(breaker).res()
+        assertEquals(R.string.nsr_headline_breaker_scale, line.resId)
+        // 模板里只有一个匹配率占位符，参数就是这个百分比。
+        assertEquals(listOf(0), line.args)
     }
 
     @Test
@@ -89,18 +105,42 @@ class NasScanReportTest {
     @Test
     fun `隔离区没数过就写未知，不能写 0 也不能写 -1`() {
         val unknown = row().copy(quarantined = -1)
-        assertEquals("未知", NasScanReport.details(unknown).first { it.first == "隔离区" }.second)
-        assertTrue(NasScanReport.subline(unknown).contains("隔离 未知"))
-        assertFalse(NasScanReport.subline(unknown).contains("-1"))
+
+        val quarantine = NasScanReport.details(unknown)
+            .first { it.first == R.string.nsr_detail_quarantine }.second.res()
+        assertEquals(R.string.nsr_count_unknown, quarantine.resId)
+        assertEquals(emptyList<Any>(), quarantine.args)
+
+        // 副句末尾那一段是「 · 隔离 %1$s」，参数嵌套一条计数："未知" 走 unknown 键，不走 N 项模板。
+        val quarantinePart = NasScanReport.subline(unknown)[1].res()
+        assertEquals(R.string.nsr_subline_quarantine, quarantinePart.resId)
+        val countText = quarantinePart.args.single() as NasScanReport.ReportText.Res
+        assertEquals(R.string.nsr_count_unknown, countText.resId)
+        assertEquals("未知不能退化成 0 项模板", emptyList<Any>(), countText.args)
     }
 
     @Test
     fun `明细里 0 也要照样列出来，原因只在有内容时出现`() {
         val details = NasScanReport.details(row(note = ""))
         val labels = details.map { it.first }
-        assertTrue("缺数据的那行不能省", labels.containsAll(listOf("NAS 上", "手机上", "两侧对齐", "读不出来")))
-        assertFalse("没有原因就别占一行", labels.contains("原因"))
-        assertEquals("0 项", details.first { it.first == "读不出来" }.second)
-        assertTrue(NasScanReport.details(row(note = "boom")).map { it.first }.contains("原因"))
+        assertTrue(
+            "缺数据的那行不能省",
+            labels.containsAll(
+                listOf(
+                    R.string.nsr_detail_nas_total,
+                    R.string.nsr_detail_phone_total,
+                    R.string.nsr_detail_aligned,
+                    R.string.nsr_detail_problems,
+                )
+            )
+        )
+        assertFalse("没有原因就别占一行", labels.contains(R.string.nsr_detail_note))
+        val problems = details.first { it.first == R.string.nsr_detail_problems }.second.res()
+        assertEquals(R.string.nsr_count_items, problems.resId)
+        assertEquals(listOf(0), problems.args)
+        assertTrue(
+            NasScanReport.details(row(note = "boom")).map { it.first }
+                .contains(R.string.nsr_detail_note)
+        )
     }
 }

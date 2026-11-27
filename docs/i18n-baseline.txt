@@ -2,7 +2,7 @@
 # 生成：python tools/lq_i18n_baseline.py --write
 # 迁完一个文件后：python tools/lq_i18n_baseline.py --write --file <相对路径>
 
-com/liangqing/photos/app/CrashLog.kt 40
+com/liangqing/photos/app/CrashLog.kt 4
 com/liangqing/photos/app/NasConnectionBannerPolicy.kt 2
 com/liangqing/photos/app/NasPreferences.kt 2
 com/liangqing/photos/app/NasSyncViewModel.kt 66
@@ -21,7 +21,6 @@ com/liangqing/photos/nas/MultiStatusParser.kt 1
 com/liangqing/photos/nas/NasConnectivityProbe.kt 2
 com/liangqing/photos/nas/NasNotificationText.kt 4
 com/liangqing/photos/nas/NasNotifier.kt 2
-com/liangqing/photos/nas/NasScanReport.kt 38
 com/liangqing/photos/nas/NasScanner.kt 2
 com/liangqing/photos/nas/NasSchedulePolicy.kt 2
 com/liangqing/photos/nas/QuarantineRepository.kt 2
@@ -79,7 +78,6 @@ com/tabula/v3/ui/components/InfoDetail.kt 2
 com/tabula/v3/ui/components/LivePhotoBadge.kt 1
 com/tabula/v3/ui/components/LqSelectionTopBar.kt 3
 com/tabula/v3/ui/components/LqTopBar.kt 1
-com/tabula/v3/ui/components/MediaInfoSheet.kt 10
 com/tabula/v3/ui/components/ModeToggle.kt 2
 com/tabula/v3/ui/components/MonthTimelinePolicy.kt 2
 com/tabula/v3/ui/components/MotionPhotoPlayer.kt 1

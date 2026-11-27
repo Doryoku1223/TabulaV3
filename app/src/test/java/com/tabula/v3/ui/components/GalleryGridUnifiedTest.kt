@@ -123,7 +123,7 @@ class GalleryGridUnifiedTest {
     fun `nas tiles align with the album grid left edge and width`() {
         render(albumCount = 9, withNas = true)
         val col1 = bounds("alb8")
-        val nas = bounds("NAS 独有")
+        val nas = bounds(str(com.tabula.v3.R.string.deck_kind_nas_only))
         assertTrue(
             "NAS 瓦片左缘必须等于图集第 1 列左缘：col1.left=${col1.left} nas.left=${nas.left}",
             kotlin.math.abs(nas.left - col1.left) <= 1f

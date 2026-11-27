@@ -134,7 +134,8 @@ fun MediaInfoPill(
         }
         if (!expanded) {
             Text(
-                text = "详情",
+                // task: mediainfo-sheet-crashlog
+                text = stringResource(R.string.mis_pill_detail),
                 color = Accent,
                 fontSize = LqFont.Caption,
                 fontWeight = FontWeight.Medium,
@@ -167,6 +168,8 @@ fun MediaInfoSheet(
     if (info == null) return
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
+    // task: mediainfo-sheet-crashlog —— 复制回调是非 composable 的 lambda，先在这一层取好文案。
+    val coordsCopiedText = stringResource(R.string.mis_toast_coords_copied)
     // r480：iOS sheet 语义——**抽屉任意处**下拖跟手，滚到顶（或本来就没滚）继续下拖、
     // 松手过阈值即关，否则回弹。之前抽屉是纯 Column 浮层只有右上 ✕ 能关，下滑不消失
     // （r480 用户报障修复）。手势挂在抽屉根部、**Initial pass 手写**：
@@ -264,7 +267,7 @@ fun MediaInfoSheet(
                 ) {
                     Icon(
                         Icons.Filled.Close,
-                        contentDescription = "收起",
+                        contentDescription = stringResource(R.string.mis_cd_collapse),
                         tint = Color.White.copy(alpha = 0.75f),
                         modifier = Modifier.size(15.dp)
                     )
@@ -306,7 +309,7 @@ fun MediaInfoSheet(
                                 if (row.copyable) {
                                     clipboard.setText(AnnotatedString(rowValue))
                                     android.widget.Toast
-                                        .makeText(context, "坐标已复制", android.widget.Toast.LENGTH_SHORT)
+                                        .makeText(context, coordsCopiedText, android.widget.Toast.LENGTH_SHORT)
                                         .show()
                                 }
                             }
@@ -344,7 +347,7 @@ private fun InfoRowView(row: InfoRow, value: String, onClick: () -> Unit) {
             Spacer(Modifier.width(6.dp))
             Icon(
                 Icons.Outlined.ContentCopy,
-                contentDescription = "复制",
+                contentDescription = stringResource(R.string.mis_cd_copy),
                 tint = Accent.copy(alpha = 0.75f),
                 modifier = Modifier.size(13.dp)
             )
@@ -399,6 +402,7 @@ fun VideoPlayerSurface(
      */
     onAspectRatio: (Float) -> Unit = {}
 ) {
+    val context = LocalContext.current
     // r846：解码、进度与控制状态统一收到 VideoPlaybackState（与牌堆卡片共用同一份引擎）。
     var controlsVisible by remember { mutableStateOf(true) }
     val playback = rememberVideoPlayback(
@@ -417,7 +421,8 @@ fun VideoPlayerSurface(
     LaunchedEffect(url) {
         delay(8_000)
         if (!playback.prepared && playback.errorText == null) {
-            playback.errorText = "文件可能是空的，或编码不受支持"
+            // task: mediainfo-sheet-crashlog —— LaunchedEffect 不是 composable 作用域，用 Context 取词。
+            playback.errorText = context.getString(R.string.mis_video_error_unreadable)
         }
     }
 
@@ -475,7 +480,7 @@ fun VideoPlayerSurface(
                 )
                 playback.errorText?.let {
                     Text(
-                        "视频打不开：$it",
+                        stringResource(R.string.mis_video_error_prefix, it),
                         color = Color(0xFFFF6B6B),
                         fontSize = LqFont.Caption,
                         modifier = Modifier.padding(16.dp)
@@ -510,7 +515,11 @@ fun VideoPlayerSurface(
                         ) {
                             Icon(
                                 if (playback.playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                                contentDescription = if (playback.playing) "暂停" else "播放",
+                                contentDescription = if (playback.playing) {
+                                    stringResource(R.string.mis_cd_pause)
+                                } else {
+                                    stringResource(R.string.mis_cd_play)
+                                },
                                 tint = Color.White,
                                 modifier = Modifier.size(19.dp)
                             )
@@ -547,12 +556,16 @@ fun VideoPlayerSurface(
                                 controlsVisible = true
                             }
                         ) {
+                            val speedContentDescription =
+                                stringResource(R.string.mis_cd_playback_speed, playback.speed)
                             Text(
                                 text = "${playback.speed}×",
                                 color = Color.White.copy(alpha = 0.85f),
                                 fontSize = LqFont.Micro,
                                 modifier = Modifier.semantics {
-                                    contentDescription = "播放速度 ${playback.speed} 倍，点击切换"
+                                    // task: mediainfo-sheet-crashlog —— semantics 块不是 composable，
+                                    // 文案在其外层（IconButtonBox 的 content 是 @Composable）取好。
+                                    contentDescription = speedContentDescription
                                 }
                             )
                         }
@@ -561,7 +574,7 @@ fun VideoPlayerSurface(
                             IconButtonBox(onClick = onRequestFullscreen) {
                                 Icon(
                                     Icons.Filled.Fullscreen,
-                                    contentDescription = "全屏",
+                                    contentDescription = stringResource(R.string.mis_cd_fullscreen),
                                     tint = Color.White.copy(alpha = 0.85f),
                                     modifier = Modifier.size(18.dp)
                                 )

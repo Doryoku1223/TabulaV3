@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 牌堆清单类型（DeckListKind）：图集清理范围、NAS 行标题共用 -->
+<resources>
+    <!-- task: deckmedia-trash-i18n -->
+    <string name="deck_kind_nas_only">NAS 独有</string>
+    <string name="deck_kind_phone_only">手机独有</string>
+    <string name="deck_kind_size_mismatch">大小不同</string>
+    <string name="deck_kind_nas_duplicate">NAS 重复</string>
+    <string name="deck_kind_quarantine">隔离区</string>
+</resources>

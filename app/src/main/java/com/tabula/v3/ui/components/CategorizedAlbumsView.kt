@@ -1123,7 +1123,7 @@ internal fun NasGalleryTile(
         }
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = row.kind.label,
+            text = stringResource(row.kind.labelRes),
             color = textColor,
             fontSize = LqFont.Body,
             fontWeight = FontWeight.Medium,

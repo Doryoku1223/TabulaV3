@@ -1,8 +1,10 @@
 package com.liangqing.photos.deck
 
+import androidx.annotation.StringRes
 import com.liangqing.photos.sync.BacklogReport
 import com.liangqing.photos.sync.Identity
 import com.liangqing.photos.sync.MediaType
+import com.tabula.v3.R
 
 /** 牌堆里这一张来自哪一侧 —— 决定上滑到底做什么。 */
 enum class DeckSource {
@@ -37,18 +39,24 @@ enum class DisposalAction {
  * 刻意不塞进 `ImageFile`：那是个「本机 MediaStore 行」的模型，硬塞远端条目会让
  * `uri`/`id`/`bucketDisplayName` 这些字段含义漂移，后面每一处用到它们的地方都要重新想一遍。
  */
-/** 牌堆里可以选的四类 NAS 清单。用户可只挑其中一类整理，而不是混在一起。 */
-enum class DeckListKind(val label: String) {
-    NAS_ONLY("NAS 独有"),
-    PHONE_ONLY("手机独有"),
-    SIZE_MISMATCH("大小不同"),
+/**
+ * 牌堆里可以选的四类 NAS 清单。用户可只挑其中一类整理，而不是混在一起。
+ *
+ * task: deckmedia-trash-i18n —— 加法式迁移。[labelRes] 已就位（中英资源见 `strings_deck.xml`），
+ * 但 `.label` 的消费点分散在 `AlbumCleanupScopePage.kt` 与 `CategorizedAlbumsView.kt`（均不在本轮白名单），
+ * 故 [label] 暂留、调用点未改，保证零外部中断；待放开这两个文件后再切到 [labelRes] 并删掉 [label]。
+ */
+enum class DeckListKind(val label: String, @StringRes val labelRes: Int) {
+    NAS_ONLY("NAS 独有", R.string.deck_kind_nas_only),
+    PHONE_ONLY("手机独有", R.string.deck_kind_phone_only),
+    SIZE_MISMATCH("大小不同", R.string.deck_kind_size_mismatch),
 
     /**
      * r642：「NAS 上的冗余副本」（同字节 ≥1MB 且 ≥2 份，每组留一份）。
      * 与前三类不同，它**不是同步差异**，也不进牌堆整理范围 —— 只是图库里的清理入口。
      */
-    NAS_DUPLICATE("NAS 重复"),
-    QUARANTINE("隔离区");
+    NAS_DUPLICATE("NAS 重复", R.string.deck_kind_nas_duplicate),
+    QUARANTINE("隔离区", R.string.deck_kind_quarantine);
 
     fun matches(source: DeckSource): Boolean = when (this) {
         NAS_ONLY -> source == DeckSource.NAS_ONLY

@@ -1,8 +1,10 @@
 package com.liangqing.photos.nas
 
+import androidx.annotation.StringRes
 import com.liangqing.photos.cache.NasScanReportRow
 import com.liangqing.photos.sync.AbortReason
 import com.liangqing.photos.sync.BacklogBlock
+import com.tabula.v3.R
 
 /**
  * 一轮扫描的历史报告：怎么定性与怎么显示。
@@ -20,8 +22,30 @@ object NasScanReport {
     const val OUTCOME_BREAKER_PHONE = "BREAKER_PHONE"
     const val OUTCOME_FAILED = "FAILED"
 
+    /**
+     * 一段待显示的文案：原文，或「资源键 + 格式化参数」。
+     *
+     * task: nas-scan-report-i18n —— 这里不拼最终字符串：本对象是纯函数、拿不到 Context，
+     * 而文案必须进资源（values-en）。所以只存"要显示什么"，解析留给
+     * `NasHistoryScreen`；纯 JVM 测试也就能直接断言键与参数。
+     */
+    sealed interface ReportText {
+        /** 路径、失败原因这类原样照抄、不翻译的内容。 */
+        data class Literal(val text: String) : ReportText
+
+        /** 需要按语言解析的文案。[args] 里可以再嵌套一段 [ReportText]（如副句里的计数）。 */
+        data class Res(@StringRes val resId: Int, val args: List<Any> = emptyList()) : ReportText
+
+        companion object {
+            fun of(text: String): ReportText = Literal(text)
+            fun res(@StringRes id: Int, vararg args: Any): ReportText = Res(id, args.toList())
+        }
+    }
+
     /** 隔离区计数在扫描那一刻可能还没数过（-1 = 还不知道）：历史里如实留"未知"，不能写成 0。 */
-    private fun count(value: Int): String = if (value < 0) "未知" else "$value 项"
+    private fun countText(value: Int): ReportText =
+        if (value < 0) ReportText.Res(R.string.nsr_count_unknown)
+        else ReportText.res(R.string.nsr_count_items, value)
 
     /**
      * 定性优先级：引擎熔断 > 积压熔断/手机侧空 > 扫描不完整 > 正常。
@@ -40,28 +64,40 @@ object NasScanReport {
         else -> OUTCOME_OK
     }
 
-    fun outcomeLabel(outcome: String): String = when (outcome) {
-        OUTCOME_OK -> "正常"
-        OUTCOME_BREAKER_SCALE -> "规模熔断"
-        OUTCOME_BREAKER_PHONE -> "手机侧熔断"
-        OUTCOME_SCAN_INCOMPLETE -> "扫描不完整"
-        OUTCOME_FAILED -> "扫描失败"
-        else -> outcome
+    /** 未知 outcome 返回 null，调用方自行回落到原始值（日志里还要能看出是什么 outcome）。 */
+    @StringRes
+    fun outcomeLabelRes(outcome: String): Int? = when (outcome) {
+        OUTCOME_OK -> R.string.nsr_outcome_ok
+        OUTCOME_BREAKER_SCALE -> R.string.nsr_outcome_breaker_scale
+        OUTCOME_BREAKER_PHONE -> R.string.nsr_outcome_breaker_phone
+        OUTCOME_SCAN_INCOMPLETE -> R.string.nsr_outcome_scan_incomplete
+        OUTCOME_FAILED -> R.string.nsr_outcome_failed
+        else -> null
     }
 
     /** 列表里那一行的主句。失败/熔断时总数可能是 0，不能写成"NAS 0 项"让人以为 NAS 空了。 */
-    fun headline(row: NasScanReportRow): String = when (row.outcome) {
-        OUTCOME_FAILED -> if (row.note.isBlank()) "扫描失败" else "扫描失败：${row.note}"
-        OUTCOME_BREAKER_SCALE -> "两侧从未对齐（匹配率 ${matchPercent(row)}%），这份结论不给动作"
-        OUTCOME_BREAKER_PHONE -> "手机侧读空或骤减（匹配率 ${matchPercent(row)}%），先修手机侧再重扫"
-        OUTCOME_SCAN_INCOMPLETE -> "扫描有 ${row.problems} 项读不出来，这份结论不完整"
-        else -> "NAS ${row.nasTotal} 项 · 手机 ${row.phoneTotal} 项 · 对齐 ${row.alignedCount} 项"
+    fun headline(row: NasScanReportRow): ReportText = when (row.outcome) {
+        OUTCOME_FAILED ->
+            if (row.note.isBlank()) ReportText.Res(R.string.nsr_outcome_failed)
+            else ReportText.res(R.string.nsr_headline_failed_note, row.note)
+        OUTCOME_BREAKER_SCALE ->
+            ReportText.res(R.string.nsr_headline_breaker_scale, matchPercent(row))
+        OUTCOME_BREAKER_PHONE ->
+            ReportText.res(R.string.nsr_headline_breaker_phone, matchPercent(row))
+        OUTCOME_SCAN_INCOMPLETE ->
+            ReportText.res(R.string.nsr_headline_incomplete, row.problems)
+        else ->
+            ReportText.res(
+                R.string.nsr_headline_ok,
+                row.nasTotal, row.phoneTotal, row.alignedCount
+            )
     }
 
-    /** 列表里那一行的副句：四类差异。 */
-    fun subline(row: NasScanReportRow): String =
-        "NAS 独有 ${row.nasOnly} · 手机独有 ${row.phoneOnly} · 大小不同 ${row.sizeMismatch}" +
-            " · 隔离 ${count(row.quarantined)}"
+    /** 列表里那一行的副句：四类差异。两段由渲染侧直接拼接（前段末尾不带标点）。 */
+    fun subline(row: NasScanReportRow): List<ReportText> = listOf(
+        ReportText.res(R.string.nsr_subline_head, row.nasOnly, row.phoneOnly, row.sizeMismatch),
+        ReportText.res(R.string.nsr_subline_quarantine, countText(row.quarantined)),
+    )
 
     /** 手机侧匹配率（0-100）。分母沿用引擎那条：分母是手机侧，NAS 比手机多是正常形态。 */
     fun matchPercent(row: NasScanReportRow): Int =
@@ -71,18 +107,31 @@ object NasScanReport {
      * 明细页的标签-值表。缺数据的那几行**照样给**（给 0 而不是省略），
      * 因为"这一轮没统计到"和"统计到是 0"在排查时是两回事。
      */
-    fun details(row: NasScanReportRow): List<Pair<String, String>> = buildList {
-        add("结论" to outcomeLabel(row.outcome))
-        add("NAS 上" to "${row.nasTotal} 项")
-        add("手机上" to "${row.phoneTotal} 项")
-        add("两侧对齐" to "${row.alignedCount} 项（匹配率 ${matchPercent(row)}%）")
-        add("NAS 独有" to "${row.nasOnly} 项")
-        add("手机独有" to "${row.phoneOnly} 项")
-        add("大小不同" to "${row.sizeMismatch} 项")
-        add("隔离区" to count(row.quarantined))
-        add("目录" to "扫 ${row.dirsVisited} 个 / 跳过 ${row.dirsPruned} 个未变")
-        add("读不出来" to "${row.problems} 项")
-        if (row.note.isNotBlank()) add("原因" to row.note)
+    fun details(row: NasScanReportRow): List<Pair<Int, ReportText>> = buildList {
+        add(
+            R.string.nsr_detail_outcome to
+                (outcomeLabelRes(row.outcome)?.let { ReportText.Res(it) }
+                    ?: ReportText.of(row.outcome))
+        )
+        add(R.string.nsr_detail_nas_total to ReportText.res(R.string.nsr_count_items, row.nasTotal))
+        add(R.string.nsr_detail_phone_total to ReportText.res(R.string.nsr_count_items, row.phoneTotal))
+        add(
+            R.string.nsr_detail_aligned to
+                ReportText.res(R.string.nsr_count_items_match, row.alignedCount, matchPercent(row))
+        )
+        add(R.string.nsr_detail_nas_only to ReportText.res(R.string.nsr_count_items, row.nasOnly))
+        add(R.string.nsr_detail_phone_only to ReportText.res(R.string.nsr_count_items, row.phoneOnly))
+        add(
+            R.string.nsr_detail_size_mismatch to
+                ReportText.res(R.string.nsr_count_items, row.sizeMismatch)
+        )
+        add(R.string.nsr_detail_quarantine to countText(row.quarantined))
+        add(
+            R.string.nsr_detail_dirs to
+                ReportText.res(R.string.nsr_detail_dirs_value, row.dirsVisited, row.dirsPruned)
+        )
+        add(R.string.nsr_detail_problems to ReportText.res(R.string.nsr_count_items, row.problems))
+        if (row.note.isNotBlank()) add(R.string.nsr_detail_note to ReportText.of(row.note))
     }
 
     // ===== r199 ⑧ 目录健康检查：历史明细里逐目录可展开核对 =====
@@ -99,18 +148,20 @@ object NasScanReport {
         if (raw.isBlank()) emptyList() else raw.split(LIST_SEP).filter { it.isNotBlank() }
 
     /**
-     * 明细页的「目录核对」两段。
+     * 明细页的「目录核对」两段。标题是若干段文本（本体 + 可能的"资料不全"说明）。
      *
      * Migration 3→4 之前的旧历史行两个新字段是空串 —— **没存名单 ≠ 一个目录都没跳过**，
      * 所以标题照旧报当时记下的数量，并在标题上注明「旧记录没有名单」，列表给空。
      */
-    fun directoryDetails(row: NasScanReportRow): List<Pair<String, List<String>>> {
+    fun directoryDetails(row: NasScanReportRow): List<Pair<List<ReportText>, List<String>>> {
         // 空名单有两种完全不同的含义：本轮本来就 0 项，或旧行（Migration 3→4 前）没存名单。
         // 只有「记了数量 > 0 却没名单」才是旧记录缺数据；否则别把正常的一轮说成"资料不全"。
         val prunedItems = decodeList(row.prunedDirs)
         val problemItems = decodeList(row.problemItems)
-        val prunedTitle = "跳过的未变目录（${row.dirsPruned} 个）" + listCaveat(prunedItems, row.dirsPruned)
-        val problemTitle = "读不出来的项（${row.problems} 项）" + listCaveat(problemItems, row.problems)
+        val prunedTitle = listOf(ReportText.res(R.string.nsr_dirs_pruned_title, row.dirsPruned)) +
+            listCaveat(prunedItems, row.dirsPruned)
+        val problemTitle = listOf(ReportText.res(R.string.nsr_problems_title, row.problems)) +
+            listCaveat(problemItems, row.problems)
         return listOf(prunedTitle to prunedItems, problemTitle to problemItems)
     }
 
@@ -119,9 +170,10 @@ object NasScanReport {
      * 记了数量却一条名单都没有 = 旧记录没存；存的数量少于当时的总数 = 被 [MAX_LIST_ITEMS] 截断。
      * 截断必须写在标题上，否则「（3156 个）」配 500 行列表会被读成"名单就这么全"。
      */
-    private fun listCaveat(items: List<String>, recorded: Int): String = when {
-        items.isEmpty() && recorded > 0 -> " · 旧记录没有名单"
-        items.isNotEmpty() && items.size < recorded -> " · 只列出前 ${items.size} 项"
-        else -> ""
+    private fun listCaveat(items: List<String>, recorded: Int): List<ReportText> = when {
+        items.isEmpty() && recorded > 0 -> listOf(ReportText.Res(R.string.nsr_caveat_no_list))
+        items.isNotEmpty() && items.size < recorded ->
+            listOf(ReportText.res(R.string.nsr_caveat_truncated, items.size))
+        else -> emptyList()
     }
 }

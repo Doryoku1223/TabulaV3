@@ -1767,7 +1767,7 @@ private fun NasKindListItem(
         // 中间：名称 + 数量
         Column(Modifier.weight(1f)) {
             Text(
-                text = kind.label,
+                text = stringResource(kind.labelRes),
                 color = textColor,
                 fontWeight = FontWeight.Medium,
                 fontSize = LqFont.Callout,

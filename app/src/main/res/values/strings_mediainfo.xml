@@ -82,4 +82,59 @@
     <string name="nsr_problems_title">读不出来的项（%1$d 项）</string>
     <string name="nsr_caveat_no_list">" · 旧记录没有名单"</string>
     <string name="nsr_caveat_truncated">" · 只列出前 %1$d 项"</string>
+
+    <!-- ===== MediaInfoSheet.kt：信息胶囊 / 详情抽屉 / 播放器控制栏。task: mediainfo-sheet-crashlog ===== -->
+    <string name="mis_pill_detail">详情</string>
+    <string name="mis_cd_collapse">收起</string>
+    <string name="mis_toast_coords_copied">坐标已复制</string>
+    <string name="mis_cd_copy">复制</string>
+    <string name="mis_video_error_unreadable">文件可能是空的，或编码不受支持</string>
+    <string name="mis_video_error_prefix">视频打不开：%1$s</string>
+    <string name="mis_cd_play">播放</string>
+    <string name="mis_cd_pause">暂停</string>
+    <string name="mis_cd_playback_speed">播放速度 %1$s 倍，点击切换</string>
+    <string name="mis_cd_fullscreen">全屏</string>
+
+    <!-- ===== CrashLog.kt：启动看门狗说明 / 崩溃记录字段 / 诊断导出。task: mediainfo-sheet-crashlog
+         注意：「[看门狗已处理]」判据标记**不在**这里，必须留在代码里做写入-读回匹配。 ===== -->
+    <string name="crash_watchdog_location_disabled">[启动看门狗] 上次崩溃发生在「元数据里显示地点」的解析链路上，已自动关闭以便恢复启动。可在 显示设置 → 卡片元数据 里重新打开。</string>
+    <string name="crash_external_storage_unavailable">(外部存储不可用)</string>
+    <string name="crash_field_time">时间：%1$s</string>
+    <string name="crash_field_version">版本：%1$s</string>
+    <string name="crash_field_device">机型：%1$s</string>
+    <string name="crash_field_thread">线程：%1$s</string>
+    <string name="crash_diag_title">=== 两清 诊断信息 ===</string>
+    <string name="crash_diag_webdav">WebDAV 地址：%1$s</string>
+    <string name="crash_diag_account">账号：%1$s</string>
+    <string name="crash_diag_password">密码：%1$s</string>
+    <string name="crash_diag_password_unset">(未设置)</string>
+    <string name="crash_diag_password_hidden">(已设置，出于安全不导出)</string>
+    <string name="crash_diag_share_name">共享名：%1$s</string>
+    <string name="crash_diag_photos_backup_path">相册备份相对路径：%1$s</string>
+    <string name="crash_diag_quarantine_path">隔离区相对路径：%1$s</string>
+    <string name="crash_diag_photos_root">解析出的备份根：%1$s</string>
+    <string name="crash_diag_quarantine_root">解析出的隔离区根：%1$s</string>
+    <string name="crash_diag_unresolved">(无法解析)</string>
+    <string name="crash_diag_policy">方向开关：手机删→%1$s　NAS删→%2$s　大批量放行=%3$s</string>
+    <string name="crash_diag_location_toggle">地点显示开关：%1$s</string>
+    <string name="crash_diag_on">开</string>
+    <string name="crash_diag_off">关</string>
+    <string name="crash_diag_media_location">照片位置权限：%1$s</string>
+    <string name="crash_diag_permission_granted">已授予</string>
+    <string name="crash_diag_permission_denied">未授予（系统会把 EXIF 里的 GPS 抹成 0）</string>
+    <string name="crash_diag_place_failure">卡片地点解析：%1$s</string>
+    <string name="crash_diag_no_failure">(无失败记录)</string>
+    <string name="crash_diag_last_outcome">最近一次地点结论：%1$s</string>
+    <string name="crash_diag_not_parsed">(尚未解析)</string>
+    <string name="crash_diag_exif_stage">EXIF 解析停点：%1$s</string>
+    <string name="crash_diag_not_run">(未运行)</string>
+    <string name="crash_diag_place_detail">地点逐级明细：%1$s</string>
+    <string name="crash_diag_trash_check">系统最近删除自检：%1$s</string>
+    <string name="crash_diag_trash_check_not_run">(未运行，去「回收站」页点「自检」)</string>
+    <string name="crash_diag_last_delete">上次彻底删除去向：%1$s</string>
+    <string name="crash_diag_last_delete_none">(本次会话还没做过彻底删除)</string>
+    <string name="crash_diag_hash_backfill">照片指纹（相似照片用）：%1$s</string>
+    <string name="crash_diag_last_crash_title">=== 上次崩溃 ===</string>
+    <string name="crash_diag_no_crash">(无崩溃记录)</string>
+    <string name="crash_diag_unknown">未知</string>
 </resources>

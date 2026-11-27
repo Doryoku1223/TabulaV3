@@ -82,4 +82,59 @@
     <string name="nsr_problems_title">Unreadable items (%1$d)</string>
     <string name="nsr_caveat_no_list">" · No list in the old record"</string>
     <string name="nsr_caveat_truncated">" · Only the first %1$d listed"</string>
+
+    <!-- ===== MediaInfoSheet.kt: info pill / details sheet / player controls. task: mediainfo-sheet-crashlog ===== -->
+    <string name="mis_pill_detail">Details</string>
+    <string name="mis_cd_collapse">Collapse</string>
+    <string name="mis_toast_coords_copied">Coordinates copied</string>
+    <string name="mis_cd_copy">Copy</string>
+    <string name="mis_video_error_unreadable">The file may be empty, or its codec is not supported</string>
+    <string name="mis_video_error_prefix">Cannot open video: %1$s</string>
+    <string name="mis_cd_play">Play</string>
+    <string name="mis_cd_pause">Pause</string>
+    <string name="mis_cd_playback_speed">Playback speed %1$s×, tap to switch</string>
+    <string name="mis_cd_fullscreen">Fullscreen</string>
+
+    <!-- ===== CrashLog.kt: startup watchdog note / crash record fields / diagnostics export. task: mediainfo-sheet-crashlog
+         Note: the “[看门狗已处理]” sentinel is intentionally NOT here — it must stay in code for write-then-read matching. ===== -->
+    <string name="crash_watchdog_location_disabled">[Startup watchdog] The last crash happened on the “show location in metadata” lookup path. It was turned off automatically so the app could start. You can turn it back on under Display settings → Card metadata.</string>
+    <string name="crash_external_storage_unavailable">(External storage unavailable)</string>
+    <string name="crash_field_time">Time: %1$s</string>
+    <string name="crash_field_version">Version: %1$s</string>
+    <string name="crash_field_device">Device: %1$s</string>
+    <string name="crash_field_thread">Thread: %1$s</string>
+    <string name="crash_diag_title">=== LiangQing diagnostics ===</string>
+    <string name="crash_diag_webdav">WebDAV address: %1$s</string>
+    <string name="crash_diag_account">Account: %1$s</string>
+    <string name="crash_diag_password">Password: %1$s</string>
+    <string name="crash_diag_password_unset">(not set)</string>
+    <string name="crash_diag_password_hidden">(set, not exported for security)</string>
+    <string name="crash_diag_share_name">Share name: %1$s</string>
+    <string name="crash_diag_photos_backup_path">Album backup relative path: %1$s</string>
+    <string name="crash_diag_quarantine_path">Quarantine relative path: %1$s</string>
+    <string name="crash_diag_photos_root">Resolved backup root: %1$s</string>
+    <string name="crash_diag_quarantine_root">Resolved quarantine root: %1$s</string>
+    <string name="crash_diag_unresolved">(unresolved)</string>
+    <string name="crash_diag_policy">Direction: phone delete → %1$s　NAS delete → %2$s　bulk mirror allowed = %3$s</string>
+    <string name="crash_diag_location_toggle">Location display switch: %1$s</string>
+    <string name="crash_diag_on">On</string>
+    <string name="crash_diag_off">Off</string>
+    <string name="crash_diag_media_location">Photo location permission: %1$s</string>
+    <string name="crash_diag_permission_granted">granted</string>
+    <string name="crash_diag_permission_denied">not granted (the system blanks EXIF GPS to 0)</string>
+    <string name="crash_diag_place_failure">Card place lookup: %1$s</string>
+    <string name="crash_diag_no_failure">(no failures recorded)</string>
+    <string name="crash_diag_last_outcome">Last place result: %1$s</string>
+    <string name="crash_diag_not_parsed">(not parsed yet)</string>
+    <string name="crash_diag_exif_stage">EXIF parsing stop point: %1$s</string>
+    <string name="crash_diag_not_run">(not run)</string>
+    <string name="crash_diag_place_detail">Place step-by-step detail: %1$s</string>
+    <string name="crash_diag_trash_check">System trash self-check: %1$s</string>
+    <string name="crash_diag_trash_check_not_run">(not run — go to the “Trash” page and tap “Self-check”)</string>
+    <string name="crash_diag_last_delete">Last permanent delete destination: %1$s</string>
+    <string name="crash_diag_last_delete_none">(no permanent delete in this session yet)</string>
+    <string name="crash_diag_hash_backfill">Photo fingerprints (for similar photos): %1$s</string>
+    <string name="crash_diag_last_crash_title">=== Last crash ===</string>
+    <string name="crash_diag_no_crash">(no crash record)</string>
+    <string name="crash_diag_unknown">Unknown</string>
 </resources>
