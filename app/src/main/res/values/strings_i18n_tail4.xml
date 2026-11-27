@@ -17,6 +17,13 @@
     <plurals name="acnt_filtered_item">
         <item quantity="other">筛出 %1$d / 共 %2$d 项</item>
     </plurals>
+    <!-- 组头右侧的「N 张 / N 项」：数量并进资源串，避免各语言自己决定数字与量词之间要不要空格。 -->
+    <plurals name="acnt_unit_photo">
+        <item quantity="other">%1$d 张</item>
+    </plurals>
+    <plurals name="acnt_unit_item">
+        <item quantity="other">%1$d 项</item>
+    </plurals>
 
     <!-- CleanupScopeFilter.labelRes：整理范围的时间预设（界面与统计页共用） -->
     <string name="scope_preset_all">全部</string>

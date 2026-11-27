@@ -1,5 +1,8 @@
 package com.liangqing.photos.sync
 
+import androidx.annotation.StringRes
+import com.tabula.v3.R
+
 sealed interface SyncAction {
 
     data class MirrorNasDeletionToPhone(val identity: Identity, val phoneUris: List<String>) : SyncAction
@@ -76,10 +79,15 @@ data class ReleaseCandidate(
     /** 该身份本轮还能读到的手机 URI；空 = 放行时只能得到 SkipUnresolved。 */
     val phoneUris: List<String>
 ) {
-    val reason: String
+    /**
+     * task: i18n-batch2 —— 改带资源键：本类是被引擎产出的纯数据，拿不到 Context，
+     * 最终字符串由界面（放行候选列表）解析。
+     */
+    @get:StringRes
+    val reasonRes: Int
         get() = when (direction) {
-            ReleaseDirection.NAS_DELETED_MIRROR_TO_PHONE -> "NAS 上已消失"
-            ReleaseDirection.PHONE_DELETED_QUARANTINE_ON_NAS -> "手机上已消失"
+            ReleaseDirection.NAS_DELETED_MIRROR_TO_PHONE -> R.string.nas_sync_release_reason_nas_gone
+            ReleaseDirection.PHONE_DELETED_QUARANTINE_ON_NAS -> R.string.nas_sync_release_reason_phone_gone
         }
 }
 

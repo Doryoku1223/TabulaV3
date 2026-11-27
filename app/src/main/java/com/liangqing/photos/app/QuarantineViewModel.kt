@@ -41,17 +41,21 @@ internal data class RestoreBatchSummary(
 /**
  * 把并发还原的结果按调用方给出的顺序汇总。**成功集合从结果精确反推**，
  * 不再用 `items.take(ok)` 之类的前缀猜测 —— 失败与成功交错时前缀猜测会把没搬回去的文件当成已还原。
+ *
+ * task: i18n-batch2 —— [noResultLabel] 由调用点按当前语言传入（本函数是纯函数、拿不到 Context）；
+ * 拼法是「文件名: 说明」，中英都能读通。
  */
 internal fun summarizeRestoreBatch(
     items: List<QuarantinedItem>,
-    results: Map<QuarantinedItem, NasOutcome>
+    results: Map<QuarantinedItem, NasOutcome>,
+    noResultLabel: String
 ): RestoreBatchSummary {
     val restored = items.filter { results[it] is NasOutcome.Success }
     val failures = items.mapNotNull { item ->
         when (val outcome = results[item]) {
             is NasOutcome.Failed -> "${item.displayName}: ${outcome.lastError}"
             // 并发结果丢条目是异常情况：宁可算失败让人重试，也不能静默当成成功。
-            null -> "${item.displayName}: 没有返回结果"
+            null -> "${item.displayName}: $noResultLabel"
             NasOutcome.Success -> null
         }
     }
@@ -214,7 +218,7 @@ class QuarantineViewModel(application: Application) : AndroidViewModel(applicati
                 val repository = QuarantineRepository(client, photosRoot, quarantineRoot)
                 // 限流 4 真的生效：以前声明了 Semaphore 却没 withPermit，几百个 MOVE 一起发。
                 val results = mapLimited(items, limit = 4) { item -> item to repository.restore(item) }.toMap()
-                summary = summarizeRestoreBatch(items, results)
+                summary = summarizeRestoreBatch(items, results, ui(R.string.qvm_no_result))
                 failedItems = items.filterNot { results[it] is NasOutcome.Success }
             }
             // 清单/提示等状态更新全部回到主线程做（withClient 内部在 IO）。

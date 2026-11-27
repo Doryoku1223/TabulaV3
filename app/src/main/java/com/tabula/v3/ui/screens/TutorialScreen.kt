@@ -76,6 +76,8 @@ import com.tabula.v3.ui.theme.TabulaColors
 import com.tabula.v3.ui.util.HapticFeedback
 import com.tabula.v3.ui.theme.LqColor
 import com.tabula.v3.ui.components.LqTopBar
+import com.tabula.v3.ui.components.LqResponsive
+import com.tabula.v3.ui.components.LqWidthClass
 import kotlinx.coroutines.launch
 
 /**
@@ -129,6 +131,14 @@ fun TutorialScreen(
     val scope = rememberCoroutineScope()
     val pageCount = 4
     val isLastPage = pagerState.currentPage >= pageCount - 1
+
+    // task: a11y-rest —— 底部「下一步/开始使用」是 Column 骨架的最后一行（不是浮层），
+    // 手机档底部内边距**恒 12dp**（与改造前逐像素一致，COMPACT/REGULAR 分支根本读不到 token）。
+    // 宽屏档（≥600dp）a11y 根节点少算一条状态栏：这颗按钮原本贴屏底 12dp，整块落到可见区外
+    // （实测 [0,0][0,0]，读屏与自动化都点不到），改用与底部 Dock 同一个令牌抬到「状态栏高 + 8dp」。
+    // 代价：HorizontalPager 可视高减少 Δ（页内均为 verticalScroll，正文可滚，不截断）。
+    val isWideLayout = LqResponsive.widthClass() == LqWidthClass.EXPANDED
+    val ctaBottomPadding = if (isWideLayout) LqResponsive.bottomDockBottomPadding() else 12.dp
     
     Column(
         modifier = Modifier
@@ -225,7 +235,7 @@ fun TutorialScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 12.dp),
+                .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = ctaBottomPadding),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Spacer(modifier = Modifier.weight(1f))

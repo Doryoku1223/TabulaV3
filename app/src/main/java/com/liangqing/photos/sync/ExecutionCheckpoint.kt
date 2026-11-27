@@ -1,5 +1,8 @@
 package com.liangqing.photos.sync
 
+import androidx.annotation.StringRes
+import com.tabula.v3.R
+
 /**
  * r200 ⑥ 执行层断点（只存身份键，不存计划）。
  *
@@ -32,7 +35,13 @@ object ExecutionCheckpointPolicy {
     fun remaining(checkpoint: ExecutionCheckpoint, allKeys: List<String>): List<String> =
         allKeys.filterNot { it in checkpoint.completedKeys }
 
+    /**
+     * task: i18n-batch2 —— 一段待显示文案 = 资源键 + 参数。
+     * 本对象是纯函数（JVM 可测、不碰 Context），最终字符串由界面（NAS 同步页）解析。
+     */
+    data class Label(@StringRes val resId: Int, val args: List<Int> = emptyList())
+
     /** 报真实兑现数，不把请求总数当成功数（r173 的教训）。 */
-    fun progressLabel(checkpoint: ExecutionCheckpoint): String =
-        "上次执行到 ${checkpoint.completedKeys.size}/${checkpoint.total}，点此继续"
+    fun progressLabel(checkpoint: ExecutionCheckpoint): Label =
+        Label(R.string.nas_sync_resume_progress, listOf(checkpoint.completedKeys.size, checkpoint.total))
 }

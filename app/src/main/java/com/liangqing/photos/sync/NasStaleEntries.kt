@@ -1,5 +1,8 @@
 package com.liangqing.photos.sync
 
+import androidx.annotation.StringRes
+import com.tabula.v3.R
+
 /**
  * r487：判定 NAS 独有清单里的「幽灵条目」——文件已被搬进隔离区或在 NAS 上删除，
  * 但目录快照仍记着它，于是清单继续列出这一项：缩略图 404 显示灰格、
@@ -56,15 +59,20 @@ object NasStaleEntries {
             .filter { it.isNotBlank() }
             .toHashSet()
 
+    /**
+     * task: i18n-batch2 —— 一段待显示文案 = 资源键 + 参数。
+     * 本对象是纯函数（JVM 可测、不碰 Context），最终字符串由调用点（NAS 动作层）解析。
+     */
+    data class Receipt(@StringRes val resId: Int, val args: List<Any> = emptyList())
+
     /** 一句话回执；把「没查到」和「查到了但都还在」分开说，别让用户猜。 */
-    fun result(removed: Int, unknownDirs: Int): String = when {
+    fun result(removed: Int, unknownDirs: Int): Receipt = when {
         removed > 0 && unknownDirs > 0 ->
-            "已清理 $removed 项失效条目（NAS 文件没动，只更新本地清单）；" +
-                "$unknownDirs 个目录这次没读到，已跳过，下次可再核对。"
+            Receipt(R.string.nse_result_pruned_partial, listOf(removed, unknownDirs))
         removed > 0 ->
-            "已清理 $removed 项失效条目（NAS 文件没动，只更新本地清单）。"
+            Receipt(R.string.nse_result_pruned, listOf(removed))
         unknownDirs > 0 ->
-            "核对完成：$unknownDirs 个目录这次没读到，为安全起见没有改动清单，可稍后重试。"
-        else -> "核对完成：清单里的项在 NAS 上都还在，没有需要清理的。"
+            Receipt(R.string.nse_result_unknown_dirs, listOf(unknownDirs))
+        else -> Receipt(R.string.nse_result_clean)
     }
 }

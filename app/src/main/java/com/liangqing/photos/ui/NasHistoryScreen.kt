@@ -44,6 +44,7 @@ import android.app.Application
 import android.content.Context
 import com.liangqing.photos.cache.NasScanReportRow
 import com.liangqing.photos.nas.NasScanReport
+import com.liangqing.photos.nas.resolve
 import com.liangqing.photos.app.NasSyncViewModel
 import com.tabula.v3.R
 import com.tabula.v3.ui.components.LocalLiquidGlassEnabled
@@ -221,22 +222,8 @@ private fun ReportCard(
     }
 }
 
-/**
- * task: nas-scan-report-i18n —— 把「资源键 + 参数」落地成字符串；参数里嵌套的子句递归落地。
- *
- * `@Suppress("SpreadOperator")`：`Context.getString(int, vararg Object)` 是 Android 标准 API，
- * 参数个数在运行时才知道（1–3 个不等），spread 是唯一写法 —— detekt 这条规则在此属误报。
- */
-@Suppress("SpreadOperator")
-private fun NasScanReport.ReportText.resolve(context: Context): String = when (this) {
-    is NasScanReport.ReportText.Literal -> this.text
-    is NasScanReport.ReportText.Res -> {
-        val mapped = this.args.map {
-            if (it is NasScanReport.ReportText) it.resolve(context) else it
-        }
-        context.getString(this.resId, *mapped.toTypedArray())
-    }
-}
+// task: nas-scan-report-i18n —— 解析实现已上提到 `NasScanReport.ReportText.resolve`（公共），
+// `SyncPreview.headline` 也用它；本文件直接调用，不再各写一份。
 
 @Composable
 private fun ReportDetailRow(label: String, value: String, textColor: Color, secondaryTextColor: Color) {

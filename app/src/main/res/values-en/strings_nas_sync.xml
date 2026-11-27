@@ -46,6 +46,7 @@
 
     <!-- Last run -->
     <string name="nas_sync_resume">Continue</string>
+    <string name="nas_sync_resume_progress">Last run reached %1$d of %2$d. Tap to continue.</string>
     <string name="nas_sync_resume_caption">Rescan and skip items already finished last time; you still confirm in the preview before anything runs, and files are never touched automatically.</string>
 
     <!-- Background periodic scan -->
@@ -125,6 +126,8 @@
     <string name="nas_sync_release_confirm">Release %1$d selected</string>
     <string name="nas_sync_cancel">Cancel</string>
     <string name="nas_sync_candidate_subtitle">%1$s · %2$d copies</string>
+    <string name="nas_sync_release_reason_nas_gone">Gone from the NAS</string>
+    <string name="nas_sync_release_reason_phone_gone">Gone from the phone</string>
     <string name="nas_sync_release_more_hidden">%1$d more items are not listed; this run releases only what you checked.</string>
 
     <!-- Connection status -->
@@ -295,4 +298,10 @@
     <!-- Connection self test -->
     <string name="nasx_err_conn_missing_fields">Address, account, password and share name are not all filled in</string>
     <string name="nasx_err_conn_unreachable">Cannot reach the server: check the address and port (for example http://192.168.x.x:5005) and whether the phone is on the same network.</string>
+
+    <!-- Stale-entry check receipts (NasStaleEntries.result) -->
+    <string name="nse_result_pruned_partial">Cleared %1$d stale entries (NAS files untouched; only the local list was updated); %2$d folders could not be read this time and were skipped — check again later.</string>
+    <string name="nse_result_pruned">Cleared %1$d stale entries (NAS files untouched; only the local list was updated).</string>
+    <string name="nse_result_unknown_dirs">Check finished: %1$d folders could not be read this time, so the list was left unchanged for safety. Try again later.</string>
+    <string name="nse_result_clean">Check finished: every item in the list is still on the NAS — nothing to clear.</string>
 </resources>

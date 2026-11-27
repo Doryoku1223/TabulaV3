@@ -18,6 +18,15 @@
         <item quantity="one">Showing %1$d of %2$d item</item>
         <item quantity="other">Showing %1$d of %2$d items</item>
     </plurals>
+    <!-- Group header "N photos / N items": the count lives inside the resource so spacing stays per-locale. -->
+    <plurals name="acnt_unit_photo">
+        <item quantity="one">%1$d photo</item>
+        <item quantity="other">%1$d photos</item>
+    </plurals>
+    <plurals name="acnt_unit_item">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
 
     <!-- CleanupScopeFilter.labelRes: time presets (shared by UI and statistics) -->
     <string name="scope_preset_all">All</string>

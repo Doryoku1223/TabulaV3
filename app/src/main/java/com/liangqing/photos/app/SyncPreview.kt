@@ -1,11 +1,13 @@
 package com.liangqing.photos.app
 
+import com.liangqing.photos.nas.NasScanReport
 import com.liangqing.photos.sync.AbortReason
 import com.liangqing.photos.sync.ConfirmationTier
 import com.liangqing.photos.sync.MediaType
 import com.liangqing.photos.sync.ObservedState
 import com.liangqing.photos.sync.SyncAction
 import com.liangqing.photos.sync.SyncPlan
+import com.tabula.v3.R
 
 /**
  * 预览闸门要展示的内容。做成纯函数，是为了让"用户在确认前看到什么"这件事可单测 ——
@@ -33,17 +35,24 @@ data class SyncPreview(
     val canExecute: Boolean
         get() = abort == null && !hasNothingToDo
 
-    val headline: String
+    /**
+     * task: i18n-batch2 —— 改返回「资源键 + 参数」：本类是被引擎/VM 产出的纯数据，
+     * 拿不到 Context，最终字符串由界面（同步预览卡）用
+     * [NasScanReport.ReportText.resolve] 解析。纯 JVM 测试仍能直接钉住选了哪条键。
+     */
+    val headline: NasScanReport.ReportText
         get() = when {
-            abort == AbortReason.INCOMPLETE_SCAN -> "扫描不完整，本轮不执行任何删除"
+            abort == AbortReason.INCOMPLETE_SCAN ->
+                NasScanReport.ReportText.Res(R.string.sp_headline_incomplete)
             abort == AbortReason.SCALE_CIRCUIT_BREAKER ->
-                "本轮消失量异常（疑似挂载丢失或媒体库重建），已拒绝执行。" +
-                    "确认是自己手动清理的话，用下方「只重建基线」承认这些消失 —— 它不删任何东西"
+                NasScanReport.ReportText.Res(R.string.sp_headline_scale_breaker)
             abort == AbortReason.PHONE_SCALE_CIRCUIT_BREAKER ->
-                "手机上读到的条目比上次少得太离谱（权限被收回、媒体库正在重建都会这样），" +
-                    "已拒绝把 NAS 上的副本当成「手机删了」去隔离。请确认相册权限仍开着，再重新扫描一次"
-            hasNothingToDo -> "两端一致，无需操作"
-            else -> "手机将扔 ${phoneEntriesToTrash} 项到回收站；NAS 将隔离 ${nasItemsToQuarantine} 项（${nasPathsToMove} 个副本）"
+                NasScanReport.ReportText.Res(R.string.sp_headline_phone_breaker)
+            hasNothingToDo -> NasScanReport.ReportText.Res(R.string.sp_headline_noop)
+            else -> NasScanReport.ReportText.Res(
+                R.string.sp_headline_actions,
+                listOf(phoneEntriesToTrash, nasItemsToQuarantine, nasPathsToMove)
+            )
         }
 }
 

@@ -77,15 +77,9 @@ object DuplicateInventory {
 
     fun freedBytes(plan: List<DupMember>): Long = plan.sumOf { it.sizeBytes }
 
-    /**
-     * 确认框正文（形态照 `RecycleClearSummary.lines`：先给总量，再给可核对的分项）。
-     * 单位一律"组 / 项 / 约可释放"，不许出现"张"与"项"混用。
-     */
-    fun summaryLines(groups: List<DupGroup>, plan: List<DupMember>): List<String> = listOf(
-        "共 ${groups.size} 组 · 要移入回收站 ${plan.size} 项",
-        "约可释放 ${formatBytes(freedBytes(plan))}",
-        "只清字节数与分辨率都相同的；连拍和角度相近的不会自动删"
-    )
+    // task: dead-remove —— `summaryLines(groups, plan)` 已删：全仓只有单测在调。
+    // 它写的是「一键清理」确认框的三行文案，而重复页实际是逐组滑动（页面自己拼回执），
+    // MainActivity 只用 exactDeletePlan 算个数量 —— 那条确认链路从未接线，文案没有归宿。
 
     // r743：全 App 只剩 LqSizeFormat 一份实现（1000 进制、最多两位小数）。
     fun formatBytes(bytes: Long): String = com.tabula.v3.ui.util.LqSizeFormat.of(bytes)

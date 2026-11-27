@@ -55,6 +55,30 @@ class NasDuplicateActionsTest {
 
     private var clientCalls = 0
 
+    /** task: dup-actions-fix —— 只实现隔离动作真正会碰的两条：建目录与 MOVE。 */
+    private class RecordingClient : com.liangqing.photos.nas.NasClient {
+        val movedFrom = mutableListOf<String>()
+
+        override suspend fun listDirectory(path: NasPath) =
+            com.liangqing.photos.nas.DirListing.NotFound
+
+        override suspend fun move(source: NasPath, destination: NasPath) =
+            com.liangqing.photos.nas.NasOutcome.Success.also { movedFrom += source.value }
+
+        override suspend fun delete(path: NasPath) = com.liangqing.photos.nas.NasOutcome.Success
+
+        override suspend fun createCollection(path: NasPath) =
+            com.liangqing.photos.nas.NasOutcome.Success
+
+        override suspend fun ensureCollection(path: NasPath) =
+            com.liangqing.photos.nas.NasOutcome.Success
+
+        override suspend fun capabilities(probePath: NasPath) =
+            com.liangqing.photos.nas.NasCapabilities(true, true, null)
+
+        override fun close() = Unit
+    }
+
     private fun strings(id: Int, args: Array<out Any>): String =
         if (args.isEmpty()) "res:$id" else "res:$id(" + args.joinToString(",") + ")"
 
@@ -63,7 +87,12 @@ class NasDuplicateActionsTest {
         snapshots: () -> DirSnapshots = { emptyMap() },
         enabled: Boolean = true,
         configured: Boolean = true,
-        root: NasPath? = NasPath.of("/photos")
+        root: NasPath? = NasPath.of("/photos"),
+        // 外层必须是 suspend：主文件的 runWithClient 是 suspend 函数类型，
+        // 少了它会「类型不匹配」，三处调用点全部报 "suspension functions can be called only within coroutine body"。
+        runWithClient: suspend (suspend (com.liangqing.photos.nas.NasClient) -> Unit) -> Unit =
+            { clientCalls += 1 },
+        invalidateSnapshots: suspend (Set<String>) -> Unit = {}
     ): NasDuplicateActions = NasDuplicateActions(
         scope = CoroutineScope(Dispatchers.Unconfined),
         verdicts = verdicts,
@@ -73,10 +102,10 @@ class NasDuplicateActionsTest {
         isConfigured = { configured },
         photosRoot = { root },
         configuredQuarantineRoot = { null },
-        runWithClient = { _ -> clientCalls += 1 },
+        runWithClient = runWithClient,
         currentState = { SyncUiState.Idle },
         onStateChanged = {},
-        invalidateSnapshots = {},
+        invalidateSnapshots = invalidateSnapshots,
         onQuarantineCountDelta = {},
         urlFor = { it },
         authHeader = { "" }
@@ -321,5 +350,125 @@ class NasDuplicateActionsTest {
         actions.loadNasDuplicates()
 
         assertFalse("文件换了、组消失了，旧结论不许堆积", verdicts.verdicts.containsKey("stale-signature"))
+    }
+
+    // ===== task: dup-actions-fix =====
+
+    /** 隔离的收尾里有一次 `withContext(IO)`，断言前必须等它落地（测试环境没有 coroutines-test）。 */
+    private fun awaitUntil(timeoutMs: Long = 5_000, condition: () -> Boolean) {
+        val deadline = System.nanoTime() + timeoutMs * 1_000_000L
+        while (!condition() && System.nanoTime() < deadline) Thread.sleep(5)
+    }
+
+    @Test
+    fun `a failed scan is retried instead of being recorded as already loaded`() {
+        val big = 2L * 1024 * 1024
+        var fail = true
+        val actions = newActions(snapshots = {
+            if (fail) {
+                error("snapshot read failed")
+            } else {
+                snapshotsOf(entry("/photos/a.jpg", big), entry("/photos/b.jpg", big))
+            }
+        })
+
+        actions.loadNasDuplicates()
+
+        assertTrue("读快照抛异常：清单应为空", actions.uiState.groups.isEmpty())
+        assertNull(
+            "没有清单就不许留时间戳（否则界面是「盘点于 X + 空清单」）",
+            actions.uiState.loadedAtMillis
+        )
+        assertFalse(actions.uiState.loading)
+
+        fail = false
+        // 不 force —— 失败过就必须还能自动重试；以前 loadedOnce 在 launch 之前置 true，
+        // 这一句会直接返回，本进程再也不自动盘点。
+        actions.loadNasDuplicates()
+
+        assertEquals("失败不该把「本进程已盘过」钉死", 1, actions.uiState.groups.size)
+        assertNotNull(actions.uiState.loadedAtMillis)
+    }
+
+    @Test
+    fun `a second quarantine arriving while the first one is finishing is rejected`() {
+        val big = 2L * 1024 * 1024
+        val client = RecordingClient()
+        var actions: NasDuplicateActions? = null
+        var nestedClientCalls = -1
+        val interleaved = java.util.concurrent.atomic.AtomicBoolean(false)
+        val a = newActions(
+            snapshots = { snapshotsOf(entry("/photos/a.jpg", big), entry("/photos/b.jpg", big)) },
+            runWithClient = { block ->
+                clientCalls += 1
+                block(client)
+            },
+            invalidateSnapshots = {
+                // 收尾窗口：搬运已结束、快照已作废，但重盘与回执还没写。
+                // 这里模拟用户/另一入口在这个窗口里又点了一次隔离。
+                if (interleaved.compareAndSet(false, true)) {
+                    actions!!.quarantineDuplicatePaths(listOf("/photos/b.jpg"))
+                    nestedClientCalls = clientCalls
+                }
+            }
+        )
+        actions = a
+        a.loadNasDuplicates()
+        a.quarantineDuplicatePaths(listOf("/photos/b.jpg"))
+
+        awaitUntil { nestedClientCalls >= 0 }
+
+        assertEquals(
+            "收尾期间第二次进来必须被挡住，否则两条动作的回执与重盘互相覆盖",
+            1,
+            nestedClientCalls
+        )
+    }
+
+    /**
+     * task: dup-actions-fix —— **现状定性用例，不是期望行为**。
+     *
+     * 组卡把保留集取消到空时（`NasDuplicateKeepPlan.victimsOf` 返回整组），UI 会把整组路径交给
+     * `quarantineDuplicatePaths`，于是每一份都进隔离区。想在本层按清单自检摘掉一份很便宜
+     * （读 `uiState.groups` 零 IO），但那会把「整组都不要」静默变成「留一份」、与界面文案冲突，
+     * 所以本轮**不加**校验。收口应该在调用方：保留集为空 → 走整组入口（带二次确认）。
+     * 这条用例存在，是为了让以后有人在本层加校验时先看到这个取舍。
+     */
+    @Test
+    fun `quarantine by paths currently moves every copy when handed a whole group`() {
+        val big = 2L * 1024 * 1024
+        val client = RecordingClient()
+        val actions = newActions(
+            snapshots = { snapshotsOf(entry("/photos/a.jpg", big), entry("/photos/b.jpg", big)) },
+            runWithClient = { block ->
+                clientCalls += 1
+                block(client)
+            }
+        )
+        actions.loadNasDuplicates()
+
+        actions.quarantineDuplicatePaths(listOf("/photos/a.jpg", "/photos/b.jpg"))
+
+        awaitUntil { actions.uiState.actionMessage != null }
+        assertEquals(listOf("/photos/a.jpg", "/photos/b.jpg"), client.movedFrom)
+    }
+
+    @Test
+    fun `quarantine by paths moves a normal single victim`() {
+        val big = 2L * 1024 * 1024
+        val client = RecordingClient()
+        val actions = newActions(
+            snapshots = { snapshotsOf(entry("/photos/a.jpg", big), entry("/photos/b.jpg", big)) },
+            runWithClient = { block ->
+                clientCalls += 1
+                block(client)
+            }
+        )
+        actions.loadNasDuplicates()
+
+        actions.quarantineDuplicatePaths(listOf("/photos/b.jpg"))
+
+        awaitUntil { actions.uiState.actionMessage != null }
+        assertEquals(listOf("/photos/b.jpg"), client.movedFrom)
     }
 }

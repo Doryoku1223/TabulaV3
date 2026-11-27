@@ -54,6 +54,9 @@
 
     <!-- 空态 / 熔断（三页共用） -->
     <string name="cp_blocked_short">本轮被熔断，这份清单先不给。</string>
+    <string name="cp_blocked_scan_incomplete">本轮扫描不完整，已熔断 —— 这份清单先不给，免得把「NAS 上没读到」当成「手机独有」。</string>
+    <string name="cp_blocked_phone_side_empty">手机侧一项都没读到，已熔断 —— 这份清单先不给。</string>
+    <string name="cp_blocked_match_rate_low">手机与 NAS 的匹配率过低，已熔断 —— 身份键对不上时这份清单会是假的，所以先不给。</string>
     <string name="cp_empty_cleaned">刚才那批已处理完。重新扫描一次可以确认现在的状态。</string>
     <string name="cp_empty_no_scan">还没有扫描结果。回到「NAS 同步」点一次「扫描并预览」，这里才有清单。</string>
 

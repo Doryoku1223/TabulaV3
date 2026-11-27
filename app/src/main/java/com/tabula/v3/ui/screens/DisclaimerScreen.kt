@@ -1,6 +1,8 @@
 package com.tabula.v3.ui.screens
 
 import com.tabula.v3.ui.components.JustifiedNoteText
+import com.tabula.v3.ui.components.LqResponsive
+import com.tabula.v3.ui.components.LqWidthClass
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
@@ -108,6 +110,14 @@ fun DisclaimerScreen(
             }
         }
     }
+
+    // task: a11y-rest —— 底部按钮区（注释里标着"固定在底部"那一段）是骨架最后一行，不是浮层；
+    // 手机档底部内边距**恒 16dp**（逐像素不变）；宽屏档（≥600dp）a11y 根节点少算一条状态栏，
+    // 贴底 16dp 的按钮整块落到可见区外（实测 [0,0][0,0]），抬到与已验收的底部 Dock 同一几何。
+    // 副作用（宽屏才有）：内容视口少了 Δ ⇒ 原本"一屏装得下"的档可能变成需要滚到底；
+    // `contentFits` 因此翻假时 maxScroll > 0 成立，滚到底仍会点亮按钮，不会退回 r800 那个死锁。
+    val isWideLayout = LqResponsive.widthClass() == LqWidthClass.EXPANDED
+    val ctaBottomPadding = if (isWideLayout) LqResponsive.bottomDockBottomPadding() else 16.dp
 
     // 全屏白色背景 - iOS 18 风格
     Box(
@@ -234,11 +244,12 @@ fun DisclaimerScreen(
             // 两个按钮都开 flexibleHeight（文案最多 2 行 + Ellipsis、高度随内容长），
             // 并给按钮本身上方留 12dp 呼吸位 —— 之前卡片正文直接顶在按钮上沿，读起来像「贴底」。
             // 底部仍由根 Box 的 navigationBarsPadding() 让出手势条（320dp 实测净空 ≈31dp）。
+            // task: a11y-rest —— 宽屏档 bottom 走 LqResponsive（手机档仍是 16dp，逐像素不变）。
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 40.dp)
-                    .padding(top = 12.dp, bottom = 16.dp),
+                    .padding(top = 12.dp, bottom = ctaBottomPadding),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 AnimatedVisibility(

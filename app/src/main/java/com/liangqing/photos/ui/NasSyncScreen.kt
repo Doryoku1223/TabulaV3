@@ -93,6 +93,7 @@ import com.liangqing.photos.app.NasSyncViewModel
 import com.liangqing.photos.app.SyncPreview
 import com.liangqing.photos.app.SyncUiState
 import com.liangqing.photos.nas.PathProbeReport
+import com.liangqing.photos.nas.resolve
 import com.liangqing.photos.sync.AbortReason
 import com.liangqing.photos.sync.BacklogBlock
 import com.liangqing.photos.sync.BacklogReport
@@ -370,7 +371,12 @@ fun NasSyncScreen(
                             SettingsItem(
                                 icon = Icons.Outlined.History,
                                 iconTint = Color(0xFFFF9500),
-                                title = com.liangqing.photos.sync.ExecutionCheckpointPolicy.progressLabel(vm.checkpoint),
+                                title = com.liangqing.photos.sync.ExecutionCheckpointPolicy.progressLabel(vm.checkpoint)
+                                    // 同 NasBacklogConvergenceActions：占位符数量不定，只能展开。
+                                    .let { label ->
+                                        @Suppress("SpreadOperator")
+                                        stringResource(label.resId, *label.args.toTypedArray())
+                                    },
                                 value = stringResource(R.string.nas_sync_resume),
                                 textColor = textColor,
                                 secondaryTextColor = secondaryTextColor,
@@ -1004,7 +1010,11 @@ private fun NasResultSection(
                         Column {
                             Text(key.substringBefore('@'), fontSize = LqFont.Caption, color = textColor)
                             Text(
-                                stringResource(R.string.nas_sync_candidate_subtitle, candidate.reason, candidate.nasPaths.size),
+                                stringResource(
+                                    R.string.nas_sync_candidate_subtitle,
+                                    stringResource(candidate.reasonRes),
+                                    candidate.nasPaths.size
+                                ),
                                 fontSize = LqFont.Micro,
                                 color = secondaryTextColor
                             )
@@ -1209,8 +1219,9 @@ private fun PreviewCard(
 ) {
     SettingsGroup(cardColor) {
         Column(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) {
+            val previewContext = LocalContext.current
             Text(
-                preview.headline,
+                preview.headline.resolve(previewContext),
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                 color = textColor
             )

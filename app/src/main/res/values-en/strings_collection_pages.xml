@@ -54,6 +54,9 @@
 
     <!-- Empty states / safety hold (shared by the three pages) -->
     <string name="cp_blocked_short">This round tripped a safety check, so this list is withheld.</string>
+    <string name="cp_blocked_scan_incomplete">This scan was incomplete, so a safety check tripped and the list is withheld — otherwise items the NAS could not read would look like items unique to this phone.</string>
+    <string name="cp_blocked_phone_side_empty">Nothing was read from this phone, so a safety check tripped and the list is withheld.</string>
+    <string name="cp_blocked_match_rate_low">The match rate between this phone and the NAS is too low, so a safety check tripped and the list is withheld — with identity keys unaligned the list would be wrong.</string>
     <string name="cp_empty_cleaned">The last batch is done. Scan again to confirm the current state.</string>
     <string name="cp_empty_no_scan">No scan results yet. Go back to \"NAS Sync\" and tap \"Scan and preview\" to get a list here.</string>
 

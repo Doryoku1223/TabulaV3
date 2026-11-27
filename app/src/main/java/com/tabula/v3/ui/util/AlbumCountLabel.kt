@@ -42,11 +42,16 @@ internal object AlbumCountLabel {
         else -> listOf(photosText(photos), videosText(videos))
     }
 
-    /** 量词：整批都是照片才说「张」，混进视频就说「项」。 */
-    // r522（detekt UnusedParameter）：photos 从未参与判定（只看 videos），删参。
-    // task: i18n-batch —— 仍返回中文：唯一调用点在 AlbumViewScreen（本轮另一路在改，禁改），
-    // 它要拼 "${cell.count} " + 量词，拿不到资源键。等那一侧解锁后再改 @PluralsRes。
-    fun unit(videos: Int): String = if (videos == 0) "张" else "项"
+    /**
+     * 量词：整批都是照片才说「张」，混进视频就说「项」。
+     *
+     * r522（detekt UnusedParameter）：photos 从未参与判定（只看 videos），删参。
+     * task: i18n-batch2 —— 数量并进资源串（`%1$d 张` / `%1$d photos`），调用点不再自己拼
+     * `"${count} " + 量词`：中英之间「数字与量词要不要空格」不同，拼在外面必然有一侧是错的。
+     */
+    fun unit(count: Int, videos: Int): CountText =
+        if (videos == 0) CountText(R.plurals.acnt_unit_photo, count, listOf(count))
+        else CountText(R.plurals.acnt_unit_item, count, listOf(count))
 
     // r532：photos 参数在 unit 改单参后成为连锁死参（量词只看 videos），删。
     // task: i18n-batch —— 「张 / 项」两条独立成 key，避免英文出现「4 photo」（量词跟的是总条数）。

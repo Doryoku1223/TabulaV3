@@ -12,6 +12,9 @@ import org.junit.Test
  */
 class RestoreBatchSummaryTest {
 
+    /** task: i18n-batch2 —— 真实文案在资源里（qvm_no_result），测试只关心「这句按语言传进来了」。 */
+    private val NO_RESULT = "NO_RESULT"
+
     private fun item(name: String) = QuarantinedItem(
         path = NasPath.of("/q/$name"),
         originalPath = NasPath.of("/photos/$name"),
@@ -25,7 +28,7 @@ class RestoreBatchSummaryTest {
     fun allSuccessRestoresEverythingInOrder() {
         val items = listOf(item("a.jpg"), item("b.jpg"), item("c.jpg"))
         val results = items.associateWith { NasOutcome.Success }
-        val summary = summarizeRestoreBatch(items, results)
+        val summary = summarizeRestoreBatch(items, results, NO_RESULT)
 
         assertEquals(listOf("a.jpg", "b.jpg", "c.jpg"), summary.restored.map { it.displayName })
         assertEquals(3, summary.okCount)
@@ -45,7 +48,7 @@ class RestoreBatchSummaryTest {
             b to NasOutcome.Success,
             c to NasOutcome.Success
         )
-        val summary = summarizeRestoreBatch(items, results)
+        val summary = summarizeRestoreBatch(items, results, NO_RESULT)
 
         // 旧实现 items.take(ok) 会把失败的 a.jpg 也塞进"已还原"——这正是要钉死的坑。
         assertEquals(listOf("b.jpg", "c.jpg"), summary.restored.map { it.displayName })
@@ -58,7 +61,7 @@ class RestoreBatchSummaryTest {
     fun allFailuresRestoresNothing() {
         val items = listOf(item("x.mp4"), item("y.mp4"))
         val results = items.associateWith { NasOutcome.Failed(attempts = 2, lastError = "502") }
-        val summary = summarizeRestoreBatch(items, results)
+        val summary = summarizeRestoreBatch(items, results, NO_RESULT)
 
         assertEquals(0, summary.okCount)
         assertEquals(2, summary.failedCount)
@@ -69,8 +72,9 @@ class RestoreBatchSummaryTest {
     fun missingResultIsTreatedAsFailureNotSuccess() {
         // 并发结果丢条目是异常情况：宁可算失败让人重试，也不能静默当成成功。
         val a = item("a.jpg")
-        val summary = summarizeRestoreBatch(listOf(a), emptyMap())
+        val summary = summarizeRestoreBatch(listOf(a), emptyMap(), NO_RESULT)
         assertEquals(0, summary.okCount)
         assertEquals(1, summary.failedCount)
+        assertEquals(listOf("a.jpg: $NO_RESULT"), summary.failures)
     }
 }

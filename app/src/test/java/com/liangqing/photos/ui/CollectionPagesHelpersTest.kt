@@ -2,9 +2,7 @@ package com.liangqing.photos.ui
 
 import com.liangqing.photos.sync.BacklogBlock
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -137,13 +135,19 @@ class CollectionPagesHelpersTest {
     /**
      * 熔断时清单是**被扣住的而不是空的**（Backlog 在 block 非空时强制给 emptyList）。
      * 文案必须点破这一点 —— 写"没有多余项"会让人以为已经对齐干净了，然后去做别的判断。
+     *
+     * task: i18n-batch2 —— 文案已进资源（cp_blocked_*）；这里钉「三种熔断各选哪条键、未熔断为 null」。
      */
     @Test fun `三种熔断各给一句说明，未熔断不给`() {
-        BacklogBlock.entries.forEach { block ->
-            val notice = blockedListNotice(block)
-            assertNotNull("熔断 $block 必须有说明文案", notice)
-            assertTrue("文案要点破「熔断」：$notice", notice!!.contains("熔断"))
+        val expected = mapOf(
+            BacklogBlock.SCAN_INCOMPLETE to com.tabula.v3.R.string.cp_blocked_scan_incomplete,
+            BacklogBlock.PHONE_SIDE_EMPTY to com.tabula.v3.R.string.cp_blocked_phone_side_empty,
+            BacklogBlock.MATCH_RATE_TOO_LOW to com.tabula.v3.R.string.cp_blocked_match_rate_low
+        )
+        assertEquals(BacklogBlock.entries.toSet(), expected.keys)
+        expected.forEach { (block, resId) ->
+            assertEquals("熔断 $block 必须有对应说明键", resId, blockedListNoticeRes(block))
         }
-        assertNull(blockedListNotice(null))
+        assertNull(blockedListNoticeRes(null))
     }
 }

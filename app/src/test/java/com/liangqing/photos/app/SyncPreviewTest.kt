@@ -34,7 +34,11 @@ class SyncPreviewTest {
         val preview = buildPreview(plan(emptyList(), AbortReason.INCOMPLETE_SCAN), observedOf(), listOf("/Camera"))
 
         assertFalse(preview.canExecute)
-        assertTrue(preview.headline, preview.headline.contains("扫描不完整"))
+        // task: i18n-batch2 —— 文案已进资源（sp_headline_*）；这里钉「选了哪条键」。
+        assertEquals(
+            com.tabula.v3.R.string.sp_headline_incomplete,
+            (preview.headline as com.liangqing.photos.nas.NasScanReport.ReportText.Res).resId
+        )
     }
 
     @Test
@@ -42,8 +46,11 @@ class SyncPreviewTest {
         val preview = buildPreview(plan(emptyList(), AbortReason.SCALE_CIRCUIT_BREAKER), observedOf(), emptyList())
 
         assertFalse(preview.canExecute)
-        assertTrue(preview.headline, preview.headline.contains("只重建基线"))
-        assertTrue("文案不能承诺没实现的东西", !preview.headline.contains("逐项过目"))
+        assertEquals(
+            "文案不能承诺没实现的东西（「只重建基线」是现有出口）",
+            com.tabula.v3.R.string.sp_headline_scale_breaker,
+            (preview.headline as com.liangqing.photos.nas.NasScanReport.ReportText.Res).resId
+        )
     }
 
     @Test
@@ -56,7 +63,10 @@ class SyncPreviewTest {
 
         assertFalse("只有登记动作时没有可删项，执行按钮必须不可用", preview.canExecute)
         assertEquals(1, preview.newlyIndexed)
-        assertTrue(preview.headline, preview.headline.contains("无需操作"))
+        assertEquals(
+            com.tabula.v3.R.string.sp_headline_noop,
+            (preview.headline as com.liangqing.photos.nas.NasScanReport.ReportText.Res).resId
+        )
     }
 
     @Test

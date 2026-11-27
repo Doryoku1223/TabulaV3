@@ -50,6 +50,9 @@ class ExecutionCheckpointPolicyTest {
 
     @Test
     fun `进度文案报真实兑现数 不报请求数`() {
-        assertEquals("上次执行到 3/8，点此继续", ExecutionCheckpointPolicy.progressLabel(cp(setOf("a", "b", "c"), total = 8)))
+        // task: i18n-batch2 —— 文案已进资源（nas_sync_resume_progress）；这里钉「用哪条键、传哪两个数」。
+        val label = ExecutionCheckpointPolicy.progressLabel(cp(setOf("a", "b", "c"), total = 8))
+        assertEquals(com.tabula.v3.R.string.nas_sync_resume_progress, label.resId)
+        assertEquals(listOf(3, 8), label.args)
     }
 }

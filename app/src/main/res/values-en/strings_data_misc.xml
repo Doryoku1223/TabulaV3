@@ -20,6 +20,7 @@
     <string name="qvm_phone_empty">These photos can\'t be found in the phone gallery (they may only exist on the NAS).</string>
     <string name="qvm_restore_done">Restored %1$d item(s).</string>
     <string name="qvm_restore_done_partial">Restored %1$d item(s), %2$d failed.</string>
+    <string name="qvm_no_result">no result returned</string>
     <string name="qvm_phone_not_found_append">%1$s These photos weren\'t found on the phone; only the NAS copy was restored.</string>
     <string name="qvm_receipt_deck_no_phone">Restored %1$d item(s) · the phone gallery doesn\'t have this one (only the NAS copy was restored)</string>
     <string name="qvm_receipt_no_phone">Restored %1$d item(s) · these photos aren\'t in the phone gallery (only the NAS copy was restored)</string>

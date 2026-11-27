@@ -1,5 +1,6 @@
 package com.liangqing.photos.nas
 
+import android.content.Context
 import androidx.annotation.StringRes
 import com.liangqing.photos.cache.NasScanReportRow
 import com.liangqing.photos.sync.AbortReason
@@ -175,5 +176,26 @@ object NasScanReport {
         items.isNotEmpty() && items.size < recorded ->
             listOf(ReportText.res(R.string.nsr_caveat_truncated, items.size))
         else -> emptyList()
+    }
+}
+
+/**
+ * 把「资源键 + 参数」落地成字符串；参数里嵌套的子句递归落地。
+ *
+ * task: i18n-batch2 —— 从 `NasHistoryScreen` 提上来的公共实现：`SyncPreview.headline` 也返回
+ * [NasScanReport.ReportText]，两份解析实现会各自演化出「嵌套参数怎么展开」的差异，所以只留这一份。
+ * 放在 object 外是必须的：member extension 出了 object 作用域就调不到。
+ *
+ * `@Suppress("SpreadOperator")`：`Context.getString(int, vararg Object)` 是 Android 标准 API，
+ * 参数个数在运行时才知道（1–3 个不等），spread 是唯一写法 —— detekt 这条规则在此属误报。
+ */
+@Suppress("SpreadOperator")
+fun NasScanReport.ReportText.resolve(context: Context): String = when (this) {
+    is NasScanReport.ReportText.Literal -> this.text
+    is NasScanReport.ReportText.Res -> {
+        val mapped = this.args.map {
+            if (it is NasScanReport.ReportText) it.resolve(context) else it
+        }
+        context.getString(this.resId, *mapped.toTypedArray())
     }
 }

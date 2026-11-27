@@ -48,6 +48,13 @@
     <string name="nss_block_phone_side_empty">手机侧一项都没读到（多半是没给照片权限）。此时整个 NAS 库都会看起来像\"手机删掉了\"，隔离等于把备份全搬走 —— 已强制拦下。</string>
     <string name="nss_block_match_rate_low">匹配率过低：手机上的照片在 NAS 上大面积找不到。增量备份下这不该发生，多半是备份工具改过文件名或备份没覆盖全库。先核对，别清。</string>
 
+    <!-- SyncPreview.headline：同步预览卡的结论句。task: i18n-batch2 -->
+    <string name="sp_headline_incomplete">扫描不完整，本轮不执行任何删除</string>
+    <string name="sp_headline_scale_breaker">本轮消失量异常（疑似挂载丢失或媒体库重建），已拒绝执行。确认是自己手动清理的话，用下方「只重建基线」承认这些消失 —— 它不删任何东西</string>
+    <string name="sp_headline_phone_breaker">手机上读到的条目比上次少得太离谱（权限被收回、媒体库正在重建都会这样），已拒绝把 NAS 上的副本当成「手机删了」去隔离。请确认相册权限仍开着，再重新扫描一次</string>
+    <string name="sp_headline_noop">两端一致，无需操作</string>
+    <string name="sp_headline_actions">手机将扔 %1$d 项到回收站；NAS 将隔离 %2$d 项（%3$d 个副本）</string>
+
     <!-- FluidCloudService：整理进度通知 -->
     <string name="fcs_channel_name">两清 · 整理进度</string>
     <string name="fcs_channel_desc">整理照片时显示本批剩余张数</string>

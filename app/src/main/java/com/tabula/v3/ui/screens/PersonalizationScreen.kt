@@ -41,6 +41,8 @@ import androidx.compose.material3.SwitchDefaults
 import com.tabula.v3.ui.components.lqGlassSwitchColors
 import com.tabula.v3.ui.components.LqButton
 import com.tabula.v3.ui.components.LqButtonTone
+import com.tabula.v3.ui.components.LqResponsive
+import com.tabula.v3.ui.components.LqWidthClass
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -133,6 +135,13 @@ fun PersonalizationScreen(
             }
     }
     
+    // task: a11y-rest —— 底部主按钮是骨架最后一行，手机档底部内边距**恒 16dp**（逐像素不变）；
+    // 宽屏档（≥600dp）a11y 根节点少算一条状态栏，贴底 16dp 的按钮整块落到可见区外（实测 [0,0][0,0]），
+    // 抬到与已验收的底部 Dock 同一几何（navigationBarsPadding + 状态栏高 + 8dp）。
+    // 代价：HorizontalPager 可视高减少 Δ（各页均可滚，不截断）。
+    val isWideLayout = LqResponsive.widthClass() == LqWidthClass.EXPANDED
+    val ctaBottomPadding = if (isWideLayout) LqResponsive.bottomDockBottomPadding() else 16.dp
+
     // 全屏白色背景
     Box(
         modifier = Modifier
@@ -253,7 +262,7 @@ fun PersonalizationScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 40.dp)
-                    .padding(bottom = 16.dp)
+                    .padding(bottom = ctaBottomPadding)
             ) {
                 val isLastPage = pagerState.currentPage == 4
 

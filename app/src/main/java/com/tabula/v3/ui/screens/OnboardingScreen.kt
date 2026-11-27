@@ -53,6 +53,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tabula.v3.R
+import com.tabula.v3.ui.components.LqResponsive
+import com.tabula.v3.ui.components.LqWidthClass
 import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.util.HapticFeedback
 import com.tabula.v3.ui.theme.LqColor
@@ -428,6 +430,12 @@ private fun OnboardingReadyPage(
     onPersonalize: () -> Unit,
     onSkip: () -> Unit
 ) {
+    // task: a11y-rest —— 两颗 CTA 是骨架最后一行，手机档底部内边距**恒 16dp**（逐像素不变）；
+    // 宽屏档（≥600dp）a11y 根节点少算一条状态栏，贴底 16dp 的按钮整块落到可见区外（实测 [0,0][0,0]），
+    // 抬到与已验收的底部 Dock 同一几何（navigationBarsPadding + 状态栏高 + 8dp）。
+    val isWideLayout = LqResponsive.widthClass() == LqWidthClass.EXPANDED
+    val ctaBottomPadding = if (isWideLayout) LqResponsive.bottomDockBottomPadding() else 16.dp
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -472,7 +480,7 @@ private fun OnboardingReadyPage(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
-                .padding(bottom = 16.dp),
+                .padding(bottom = ctaBottomPadding),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // 个性化设置按钮（主按钮）- iOS 蓝色

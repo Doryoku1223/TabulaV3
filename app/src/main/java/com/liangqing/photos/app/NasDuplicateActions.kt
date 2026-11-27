@@ -112,6 +112,9 @@ internal class NasDuplicateActions(
     /** 本进程内是否已经盘点过（默认只盘一次，避免每次进图库都读全树快照）。 */
     private var loadedOnce = false
 
+    // task: dup-actions-fix —— 复位点挪到动作真正收尾之后（见 quarantineDuplicateVictims），
+    // 那时协程可能已从别的调度器恢复，而点击检查在宿主线程：跨线程可见性靠 @Volatile。
+    @Volatile
     private var quarantineRunning = false
 
     private fun ui(@StringRes id: Int, vararg args: Any): String = strings(id, args)
@@ -187,6 +190,12 @@ internal class NasDuplicateActions(
      *
      * 清单里每一条都是**冗余副本**（每组被保留的那份不在列表里），所以按路径隔离
      * 也不会把一组的最后一份搬走 —— 与 [quarantineDuplicateGroup] 同一条红线。
+     *
+     * task: dup-actions-fix 核实结论：「这条靠 UI 保证」**并不严格成立**。组卡把保留集取消到空时
+     * （`NasDuplicateKeepPlan.victimsOf` 返回整组）本方法会收到整组路径，整组搬走，且没有二次确认。
+     * 想在本层按清单自检（读 `uiState.groups` 零 IO 即可，不动数据模型）技术上很便宜，但会把这种
+     * 「整组都不要」静默变成「留一份」，与界面文案「整组都不要」冲突 —— 所以**这里不硬加**：
+     * 正确的收口在调用方（保留集为空 → 走 [quarantineDuplicateWholeGroup] 那条带确认的整组入口）。
      */
     fun quarantineDuplicatePaths(paths: Collection<String>) {
         val victims = paths.filter { it.isNotBlank() }.distinct()
@@ -240,58 +249,66 @@ internal class NasDuplicateActions(
                 .format(java.time.LocalDate.now())
             val moved = mutableListOf<String>()
             val failures = mutableListOf<String>()
+            // task: dup-actions-fix —— 外层 try 一直包到「重盘 + 写回执」之后，
+            // 复位放进最外层 finally：以前在搬运结束的那个 finally 里就复位，
+            // 收尾窗口（作废快照 / 重盘 / 写回执还在跑）里第二次隔离能挤进来，
+            // 两条动作的 actionMessage 与重盘结果互相覆盖（数据不损坏，只是回执可能串）。
             try {
-                runWithClient { client ->
-                    withContext(Dispatchers.IO) {
-                        victims.forEachIndexed { idx, path ->
-                            uiState = uiState.copy(quarantineProgress = Pair(idx + 1, victims.size))
-                            val destination = NasDuplicatePolicy
-                                .quarantinePathFor(quarantineRoot, month, root, path)
-                            val ensure = client.ensureCollection(destination.parent())
-                            if (ensure is NasOutcome.Failed) {
-                                failures += ui(R.string.nasx_dup_fail_mkdir, path, ensure.lastError)
-                                return@forEachIndexed
-                            }
-                            when (val outcome = client.move(NasPath.of(path), destination)) {
-                                is NasOutcome.Success -> moved += path
-                                is NasOutcome.Failed ->
-                                    failures += ui(R.string.nasx_dup_fail_reason, path, outcome.lastError)
+                try {
+                    runWithClient { client ->
+                        withContext(Dispatchers.IO) {
+                            victims.forEachIndexed { idx, path ->
+                                uiState = uiState.copy(quarantineProgress = Pair(idx + 1, victims.size))
+                                val destination = NasDuplicatePolicy
+                                    .quarantinePathFor(quarantineRoot, month, root, path)
+                                val ensure = client.ensureCollection(destination.parent())
+                                if (ensure is NasOutcome.Failed) {
+                                    failures += ui(R.string.nasx_dup_fail_mkdir, path, ensure.lastError)
+                                    return@forEachIndexed
+                                }
+                                when (val outcome = client.move(NasPath.of(path), destination)) {
+                                    is NasOutcome.Success -> moved += path
+                                    is NasOutcome.Failed ->
+                                        failures += ui(R.string.nasx_dup_fail_reason, path, outcome.lastError)
+                                }
                             }
                         }
                     }
+                } finally {
+                    // withClient 会把异常吞成 Failed state；报告页不该被换成错误页。
+                    if (currentState() is SyncUiState.Failed && stateBefore !is SyncUiState.Failed) {
+                        onStateChanged(stateBefore)
+                    }
+                    // 进度条要随搬运结束收起（这一步不是「动作结束」）。
+                    uiState = uiState.copy(quarantineProgress = null)
                 }
+                if (moved.isNotEmpty()) {
+                    withContext(Dispatchers.IO) {
+                        invalidateSnapshots(moved.toSet())
+                    }
+                    // 隔离区多了 N 个文件：缓存计数与图库四瓦片立刻跟上（markSynced 同源）。
+                    QuarantineListCache.invalidate()
+                    onQuarantineCountDelta(moved.size)
+                    // 搬走的那批要从重复清单里消失 —— 这里必须重盘，不能走「每进程一次」的防抖。
+                    loadNasDuplicates(force = true)
+                }
+                uiState = uiState.copy(
+                    actionMessage = when {
+                        failures.isEmpty() && moved.isNotEmpty() ->
+                            ui(R.string.nasx_dup_moved_head, moved.size) + when {
+                                receiptNote != null -> ui(R.string.nasx_dup_note_wrap, receiptNote)
+                                keepHint != null -> ui(R.string.nasx_dup_note_keep, keepHint)
+                                else -> ui(R.string.nasx_dup_note_one_each)
+                            } + ui(R.string.nasx_dup_moved_tail)
+                        failures.isEmpty() -> ui(R.string.nasx_dup_nothing_moved)
+                        else -> ui(R.string.nasx_dup_partial_head, moved.size, failures.size) +
+                            failures.take(3).joinToString("\n") +
+                            if (failures.size > 3) ui(R.string.nasx_dup_partial_more, failures.size) else ""
+                    }
+                )
             } finally {
-                // withClient 会把异常吞成 Failed state；报告页不该被换成错误页。
-                if (currentState() is SyncUiState.Failed && stateBefore !is SyncUiState.Failed) {
-                    onStateChanged(stateBefore)
-                }
                 quarantineRunning = false
-                uiState = uiState.copy(quarantineProgress = null)
             }
-            if (moved.isNotEmpty()) {
-                withContext(Dispatchers.IO) {
-                    invalidateSnapshots(moved.toSet())
-                }
-                // 隔离区多了 N 个文件：缓存计数与图库四瓦片立刻跟上（markSynced 同源）。
-                QuarantineListCache.invalidate()
-                onQuarantineCountDelta(moved.size)
-                // 搬走的那批要从重复清单里消失 —— 这里必须重盘，不能走「每进程一次」的防抖。
-                loadNasDuplicates(force = true)
-            }
-            uiState = uiState.copy(
-                actionMessage = when {
-                    failures.isEmpty() && moved.isNotEmpty() ->
-                        ui(R.string.nasx_dup_moved_head, moved.size) + when {
-                            receiptNote != null -> ui(R.string.nasx_dup_note_wrap, receiptNote)
-                            keepHint != null -> ui(R.string.nasx_dup_note_keep, keepHint)
-                            else -> ui(R.string.nasx_dup_note_one_each)
-                        } + ui(R.string.nasx_dup_moved_tail)
-                    failures.isEmpty() -> ui(R.string.nasx_dup_nothing_moved)
-                    else -> ui(R.string.nasx_dup_partial_head, moved.size, failures.size) +
-                        failures.take(3).joinToString("\n") +
-                        if (failures.size > 3) ui(R.string.nasx_dup_partial_more, failures.size) else ""
-                }
-            )
         }
     }
 
@@ -304,7 +321,6 @@ internal class NasDuplicateActions(
         if (uiState.loading) return
         if (!force && loadedOnce) return
         if (!isEnabled() || !isConfigured()) return
-        loadedOnce = true
         scope.launch {
             uiState = uiState.copy(loading = true)
             try {
@@ -338,8 +354,14 @@ internal class NasDuplicateActions(
                 )
                 verdicts.retainOnly(signatures.map { it.second }.toSet())
                 uiState = uiState.copy(loadedAtMillis = System.currentTimeMillis())
+                // task: dup-actions-fix —— 「本进程已盘过」只在真正盘成功后才记。
+                // 以前写在 launch 之前：异常 / 取消后这一位永远为真，本进程再也不会自动盘点
+                // （只能等用户手动 force）。
+                loadedOnce = true
             } catch (_: Exception) {
-                uiState = uiState.copy(groups = emptyList())
+                // task: dup-actions-fix —— 清单与时间戳成对清：只清 groups 会留下
+                // 「盘点于 X + 空清单」的矛盾界面。
+                uiState = uiState.copy(groups = emptyList(), loadedAtMillis = null)
             } finally {
                 uiState = uiState.copy(loading = false)
             }

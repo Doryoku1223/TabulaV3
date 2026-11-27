@@ -1,8 +1,10 @@
 package com.liangqing.photos.ui
 
-// task: classification-collectionpages-i18n —— 本轮经核查：本文件 10 处中文字面量均不可迁（非遗漏）。
-// 「撤销」/「扫描与预览」/「失效条目核对」被测试源文本 pin；blockedListNotice / folderTail 为非 @Composable
-// 纯函数、无 Context；「已撤销，文件已放回原位。」按 docs/I18N-PLAN.md §10 判据约定保留。
+// task: classification-collectionpages-i18n —— 本文件剩余中文字面量经核查均不可迁（非遗漏）：
+// 「撤销」/「扫描与预览」/「失效条目核对」被测试源文本 pin（改文案要同步改护栏 pin）；
+// 「已撤销，文件已放回原位。」是 `NasReceiptPolicy.startsWith("已撤销")` 的判据来源（D 类）；
+// folderTail「根目录」是非 @Composable 纯函数、无 Context，且兼作分组标签。
+// task: i18n-batch2 —— 三句熔断长文案已迁 cp_blocked_*（blockedListNoticeRes 只给资源键）。
 
 import android.app.Activity
 import com.tabula.v3.ui.components.UndoSnackbarBottom
@@ -561,13 +563,13 @@ fun PhoneOnlyCollectionScreen(
     val viewerItems = remember(viewingOrder, byId, items) {
         if (viewingOrder.isEmpty()) items else viewingOrder.mapNotNull { byId[it] }
     }
-    val blockNotice = blockedListNotice(backlog?.block)
+    val blockNoticeRes = blockedListNoticeRes(backlog?.block)
 
     CollectionScreen(
         title = stringResource(R.string.cp_phone_only_title),
         // 熔断时副标题只给短结论，详细说明留给空态 —— 两处写同一句会显得啰嗦。
         subtitle = when {
-            blockNotice != null -> stringResource(R.string.cp_blocked_short)
+            blockNoticeRes != null -> stringResource(R.string.cp_blocked_short)
             items.isEmpty() -> stringResource(R.string.cp_phone_only_subtitle_empty)
             // r656（用户拍板文案候选 C）：105 字精到 47 字，代价是丢「只有你自己能分辨」的
             // 人话语气；删除链路说明压缩但两段事实（先进 App 回收站 / 清空才进系统）都保留。
@@ -611,7 +613,7 @@ fun PhoneOnlyCollectionScreen(
             }.toImmutableList()
         },
         emptyText = when {
-            blockNotice != null -> blockNotice
+            blockNoticeRes != null -> stringResource(blockNoticeRes)
             backlog != null -> stringResource(R.string.cp_phone_only_empty_none)
             // 对齐中（粘性结论显示在图库瓦片上，但本页只认已定的扫描结论）
             vm.state is SyncUiState.Scanning -> stringResource(R.string.cp_phone_only_empty_scanning)
@@ -925,11 +927,11 @@ fun SizeMismatchCollectionScreen(
         if (viewingOrder.isEmpty()) items else viewingOrder.mapNotNull { byId[it] }
     }
     val nasLive = rememberNasLiveResolver()
-    val blockNotice = blockedListNotice(backlog?.block)
+    val blockNoticeRes = blockedListNoticeRes(backlog?.block)
 
     CollectionScreen(
         title = stringResource(R.string.cp_size_mismatch_title),
-        subtitle = if (blockNotice != null) stringResource(R.string.cp_blocked_short) else
+        subtitle = if (blockNoticeRes != null) stringResource(R.string.cp_blocked_short) else
             stringResource(R.string.cp_size_mismatch_subtitle, items.size),
         entries = remember(items, featureLookup, nasLive, context) {
             items.map { item ->
@@ -959,7 +961,7 @@ fun SizeMismatchCollectionScreen(
             }.toImmutableList()
         },
         emptyText = when {
-            blockNotice != null -> blockNotice
+            blockNoticeRes != null -> stringResource(blockNoticeRes)
             backlog != null -> stringResource(R.string.cp_size_mismatch_empty_none)
             vm.state is SyncUiState.BacklogCleaned -> stringResource(R.string.cp_empty_cleaned)
             else -> stringResource(R.string.cp_empty_no_scan)
@@ -1295,14 +1297,14 @@ internal fun NasAutoMaintenanceNotice(vm: NasSyncViewModel, hasBacklog: Boolean)
  * 熔断生效时，「手机独有」「大小不同」两份清单是**被扣住的，不是空的**
  * （`Backlog` 在 block 非空时强制给 emptyList，防止残缺扫描把清单撑假）。
  * 页面必须说清这一点：写"没有多余项"会让人以为已经对齐干净了。
+ *
+ * task: i18n-batch2 —— 三种熔断各一句说明，改返回资源键：本函数是非 Composable 纯函数、
+ * 拿不到 Context；解析留给两个调用点（副标题只要短结论，空态显示这句长的）。
  */
-internal fun blockedListNotice(block: BacklogBlock?): String? = when (block) {
-    BacklogBlock.SCAN_INCOMPLETE ->
-        "本轮扫描不完整，已熔断 —— 这份清单先不给，免得把「NAS 上没读到」当成「手机独有」。"
-    BacklogBlock.PHONE_SIDE_EMPTY ->
-        "手机侧一项都没读到，已熔断 —— 这份清单先不给。"
-    BacklogBlock.MATCH_RATE_TOO_LOW ->
-        "手机与 NAS 的匹配率过低，已熔断 —— 身份键对不上时这份清单会是假的，所以先不给。"
+internal fun blockedListNoticeRes(block: BacklogBlock?): Int? = when (block) {
+    BacklogBlock.SCAN_INCOMPLETE -> R.string.cp_blocked_scan_incomplete
+    BacklogBlock.PHONE_SIDE_EMPTY -> R.string.cp_blocked_phone_side_empty
+    BacklogBlock.MATCH_RATE_TOO_LOW -> R.string.cp_blocked_match_rate_low
     null -> null
 }
 

@@ -20,6 +20,7 @@
     <string name="qvm_phone_empty">手机相册里找不到这些照片（它们可能只在 NAS 上）。</string>
     <string name="qvm_restore_done">已还原 %1$d 项。</string>
     <string name="qvm_restore_done_partial">已还原 %1$d 项，%2$d 项失败。</string>
+    <string name="qvm_no_result">没有返回结果</string>
     <string name="qvm_phone_not_found_append">%1$s 手机上没找到这些照片，只还原了 NAS 上的那份。</string>
     <string name="qvm_receipt_deck_no_phone">已还原 %1$d 项 · 手机相册里没有这一份（只还原了 NAS 上的）</string>
     <string name="qvm_receipt_no_phone">已还原 %1$d 项 · 手机相册里没有这些照片（只还原了 NAS 上的）</string>

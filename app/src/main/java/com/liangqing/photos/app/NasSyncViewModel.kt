@@ -14,7 +14,6 @@ import com.liangqing.photos.nas.NasConnectivityProbe
 import com.liangqing.photos.nas.PathProbeReport
 import com.liangqing.photos.nas.NasPath
 import com.liangqing.photos.nas.NasScanner
-import com.liangqing.photos.nas.DirListing
 import com.liangqing.photos.nas.WebDavConfig
 import com.liangqing.photos.nas.WebDavNasClient
 import com.liangqing.photos.phone.AndroidMediaRowSource
@@ -27,7 +26,6 @@ import com.liangqing.photos.sync.NasStaleEntries
 import com.liangqing.photos.sync.PhoneDeletion
 import com.liangqing.photos.sync.SyncExecutor
 import com.liangqing.photos.sync.SyncPolicy
-import com.liangqing.photos.sync.hidingIgnored
 import com.liangqing.photos.sync.hidingQuarantinedNas
 import com.liangqing.photos.sync.restoringQuarantined
 import com.liangqing.photos.sync.restoringQuarantinedNas
@@ -581,10 +579,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                 // 闸门保证本进程只试一次；手动入口（NAS 独有页「清理失效条目」）保持不变。
                 // r775（用户拍板）：不再按计费网络跳过 —— 核对是 metadata-only（列文件名，
                 // 不下载照片本体）、连的是自己的 NAS，流量可忽略。见 autoPruneAfterScan。
-                if (!autoPruneAttempted && cached.nasOnly.isNotEmpty()) {
-                    autoPruneAttempted = true
-                    pruneMissingNasEntries(silent = true)
-                }
+                convergence.attemptAutoPruneOnce(cached.nasOnly.isNotEmpty())
                 // 缓存只用于四个清单的展示；同步预览还没跑，给一个空预览。
                 val cachedPlanned = SyncUiState.Planned(
                     preview = SyncPreview(
@@ -963,29 +958,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
             // r491（P1-2 用户拍板 A）：缓存态被拒的隔离意图——本轮扫描成功收尾
             //（state=Planned、stickyBacklog 已更新）才核对续做；失败轮保留意图等下次。
             // 身份仍在 NAS 独有清单里才自动执行，不在的丢弃并留日志（多半已被别的入口处理过）。
-            val pending = pendingAutoIsolate
-            if (pending != null && state is SyncUiState.Planned) {
-                pendingAutoIsolate = null
-                autoIsolateQueued = 0
-                val present = stickyBacklog?.nasOnly?.mapTo(HashSet()) { it.identity.key }
-                    ?: emptySet()
-                val plan = com.liangqing.photos.sync.AutoIsolateResume.plan(pending, present)
-                // r594：跳过的项必须说出来。以前只写 logcat（dropped=N），界面看着就是
-                // 「点了隔离，结果数字没变」——用户没法判断是失败还是本来就没了。
-                resumeSkippedNote = if (plan.skipped.isEmpty()) null
-                else ui(R.string.nasx_resume_skipped, plan.skipped.size)
-                android.util.Log.i(
-                    "LqAutoResume",
-                    "resumed=${plan.run.size} skipped=${plan.skipped.size}"
-                )
-                if (plan.hasWork) {
-                    cleanBacklog(plan.run)
-                } else {
-                    lastActionOutcome = NasActionOutcome.Rejected(
-                        resumeSkippedNote ?: ui(R.string.nasx_resume_nothing_left)
-                    )
-                }
-            }
+            convergence.resumeAutoIsolateIfReady()
         }
     }
 
@@ -1132,8 +1105,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
             // 顺序要紧：先落 Failed 回执，再起扫描（scanAndPlanInternal 会把 state 置 Scanning，
             // 反过来会把扫描进度盖掉）。
             if (selectedNasIdentities.isNotEmpty()) {
-                pendingAutoIsolate = selectedNasIdentities
-                autoIsolateQueued = selectedNasIdentities.size
+                convergence.queueAutoIsolate(selectedNasIdentities)
                 updateState(failedState(ui(NasIsolationFeedback.NO_PROPOSAL)))
                 reject(ui(NasIsolationFeedback.NO_PROPOSAL_QUEUED))
                 scanAndPlanInternal(prune = true)
@@ -1274,11 +1246,10 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                         movedPaths = report.nasPathsMoved,
                         failures = report.nasFailures.size
                     ).format(getApplication<Application>().resources) +
-                        (resumeSkippedNote?.let { " $it" } ?: ""),
+                        // r594：跳过说明只属于这一次续做，取走即清掉，别串到下一次隔离。
+                        (convergence.takeResumeSkippedNote()?.let { " $it" } ?: ""),
                     keys = if (report.nasFailures.isEmpty()) processedKeys else emptySet()
                 )
-                // r594：跳过说明只属于这一次续做，回执发出去就该清掉，别串到下一次隔离。
-                resumeSkippedNote = null
                 // r594（用户拍板 B）：NAS 隔离也进「累计整理」账本 —— 此前只有手机侧软删计入，
                 // 隔离了上千项统计页却一字不提。张数取真正搬成功的身份数；
                 // 字节只在**零失败**时记（有失败就不知道哪几项搬走了，宁可少记也不虚报）。
@@ -1942,103 +1913,64 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
             }
         }
 
+    // ===== task: step2 —— 清单收敛（忽略名单 / 失效条目核对）=====
+    // 这一整块搬进 NasBacklogConvergenceActions：两者都只收敛本地清单、NAS 文件零改动
+    //（applyPruned 原位注释就写着「口径与 applyIgnored 同源」），因此归成一个类。
+    // 这里只留同名读写口，UI 调用点与 `vm.xxx` 的 Compose 读法一字未改。
+    // detekt SpreadOperator：与 dupActions 同理，`ui()` 是 vararg 而收敛类回传的是 Array。
+    @Suppress("SpreadOperator")
+    private val convergence = NasBacklogConvergenceActions(
+        scope = viewModelScope,
+        strings = { id, args -> ui(id, *args) },
+        carriers = object : BacklogCarriers {
+            override val current: BacklogReport? get() = currentBacklog
+            override val proposal: ProposedSync? get() = proposed
+            override val uiState: SyncUiState get() = state
+            override val sticky: BacklogReport? get() = stickyBacklog
+
+            override fun land(
+                next: BacklogReport?,
+                planned: SyncUiState.Planned?,
+                proposal: ProposedSync?
+            ) = updateBacklog(next, planned, proposal)
+
+            override fun setState(next: SyncUiState) = updateState(next)
+            override fun setSticky(next: BacklogReport?) {
+                stickyBacklog = next
+            }
+        },
+        policy = { policy },
+        plannedFor = { it.planned() },
+        configuredRoot = { activeRoot ?: preferences.configuredPhotosRoot() },
+        runWithClient = { block -> withClient(block) },
+        invalidateSnapshots = { paths -> invalidateSnapshots(paths) },
+        removeNasOnlyFromCache = { keys -> cache.removeNasOnly(keys) },
+        onOutcome = { outcome -> lastActionOutcome = outcome },
+        onCleanBacklog = { keys -> cleanBacklog(keys) },
+        ignored = object : IgnoredIdentityStore {
+            override fun load(): Set<String> = preferences.ignoredIdentities
+            override fun save(keys: Set<String>) {
+                preferences.ignoredIdentities = keys
+            }
+        }
+    )
+
+    /** r486：必须是 Compose state —— 以前是普通 getter，忽略后「已忽略 N 项」那行不会出现。 */
+    val ignoredCount: Int get() = convergence.uiState.ignoredCount
+
     /**
      * 把一批身份标为"忽略"：不再出现在任何清单里，也不再被算作差异。
      *
      * 只是记账，不动任何文件 —— 这是历史累积里唯一"零风险"的处置方式，
      * 所以放在最前面：用户常常先要的是"别再来烦我"，而不是删除。
      */
-    fun ignoreIdentities(identityKeys: Set<String>) {
-        if (identityKeys.isEmpty()) return
-        val merged = preferences.ignoredIdentities + identityKeys
-        preferences.ignoredIdentities = merged
-        applyIgnored(merged)
-    }
+    fun ignoreIdentities(identityKeys: Set<String>) = convergence.ignoreIdentities(identityKeys)
 
     /** 清空忽略名单：让所有差异重新出现。 */
-    fun clearIgnoredIdentities() {
-        preferences.ignoredIdentities = emptySet()
-        applyIgnored(emptySet())
-    }
+    fun clearIgnoredIdentities() = convergence.clearIgnoredIdentities()
 
-    /**
-     * r304：把忽略名单落到**两处**，不只是 `state`。
-     *
-     * `currentBacklog` 的第一优先级是 `proposed?.backlog`，以前这里只更新 `state`
-     * ⇒ 界面「已忽略 N 项」的计数涨了、清单数量却纹丝不动（设备实测 228 项不变）。
-     *
-     * - 有 `proposed`（本次会话刚扫过）：重新 analyze，proposed 与 state 一起换。
-     * - 只有缓存态（`restoreCachedBacklog` 造的 Planned，`proposed == null`）：没有 `observed`
-     *   可以重算，按同一口径过滤现有报告（[com.liangqing.photos.sync.hidingIgnored]）。
-     */
-    private fun applyIgnored(ignored: Set<String>) {
-        ignoredCount = ignored.size
-        val proposal = proposed
-        if (proposal != null) {
-            val refreshed = proposal.copy(
-                backlog = com.liangqing.photos.sync.BacklogPlanner.analyze(
-                    proposal.observed, policy, ignored
-                )
-            )
-            // task: nas-step0 —— 重算出的新清单落地：proposed 整份换、state 强制换新预览、
-            // stickyBacklog 跟着换（r481：忽略也是瓦片可见的变化）。
-            updateBacklog(
-                refreshed.backlog,
-                planned = refreshed.planned(),
-                proposal = refreshed
-            )
-            return
-        }
-        val current = state
-        when (current) {
-            is SyncUiState.Planned -> {
-                val filtered = current.backlog.hidingIgnored(ignored)
-                // task: nas-step0 —— 缓存态：state 与 stickyBacklog 一起换（proposed 本来为 null）。
-                // r486：以前这里写的是 `current.backlog`（**没过滤**的那份）——
-                // 图库四瓦片读 stickyBacklog，于是「忽略了 1 项」瓦片计数还是旧的。
-                updateBacklog(filtered, planned = current.copy(backlog = filtered))
-            }
-            // r486：点过隔离失败后 state 会是 Failed(previous=上一份 Planned)，而
-            // currentBacklog 优先读 previous —— 只改 stickyBacklog 不生效（模拟器实测：
-            // 忽略后本页 228 项纹丝不动，退回重进才变 227）。
-            is SyncUiState.Failed -> {
-                val prev = current.previous
-                if (prev != null) {
-                    val filtered = prev.backlog.hidingIgnored(ignored)
-                    updateState(current.copy(previous = prev.copy(backlog = filtered)))
-                    // 此时 state 是 Failed ⇒ updateBacklog 只补 stickyBacklog。
-                    updateBacklog(filtered)
-                } else {
-                    // task: nas-step0 C 类（有意保留）：只有 stickyBacklog 这一份载体（中间态）。
-                    stickyBacklog = stickyBacklog?.hidingIgnored(ignored)
-                }
-            }
-            // 缓存态但 state 已不是 Planned（Idle / BacklogCleaned）：清单由 stickyBacklog 支撑。
-            // task: nas-step0 C 类（有意保留）：同上，只补 stickyBacklog 这一份。
-            else -> stickyBacklog = stickyBacklog?.hidingIgnored(ignored)
-        }
-    }
-
-    /** r486：必须是 Compose state —— 以前是普通 getter，忽略后「已忽略 N 项」那行不会出现。 */
-    var ignoredCount: Int by mutableStateOf(preferences.ignoredIdentities.size)
-        private set
-
-    var pruneProgress: PruneProgress by mutableStateOf(PruneProgress())
-        private set
-
-    /**
-     * r491（P1-2 用户拍板 A）：缓存态点了隔离但被拒时记下的身份意图。
-     * 扫描成功收尾后核对——身份仍在 NAS 独有清单里就自动续做（[cleanBacklog]），
-     * 已经不在（被别的入口处理过）就丢弃并留日志。空 = 没有待续做的意图。
-     */
-    private var pendingAutoIsolate: Set<String>? = null
-
-    /**
-     * r614（用户报障③）：启动自动清理失效条目的进程级闸门。
-     * restoreCachedBacklog 在牌堆/同步页/图库多处都会被调，没有这个闸每翻一页就核对一遍 NAS。
-     * true = 本进程已试过一次（用户原话「每次启动APP自动清理」⇒ 每进程一次即可）。
-     */
-    private var autoPruneAttempted = false
+    /** r487：失效条目核对进度（按父目录 PROPFIND，不是逐文件请求）。 */
+    val pruneProgress: PruneProgress get() = convergence.uiState.pruneProgress
 
     /**
      * r594：缓存态已排队、正在补扫的隔离项数（0 = 没有排队）。
@@ -2046,162 +1978,26 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
      * 界面用它把「点了没反应」变成「点了已经在办」：清单页顶部提示改口为
      * 「已记下 N 项，补扫完成后自动隔离」。扫描收尾（成功续做 / 全部丢弃）即清零。
      */
-    var autoIsolateQueued: Int by mutableIntStateOf(0)
-        private set
+    val autoIsolateQueued: Int get() = convergence.uiState.autoIsolateQueued
 
     /**
-     * r594：自动续做时被跳过的项数说明，拼进这次隔离的 Done 回执里后即清空。
-     * 只有「缓存态点了隔离 → 补扫 → 部分项已不在」这条路径会写它。
-     */
-    private var resumeSkippedNote: String? = null
-
-    /**
-     * r775（用户报障「NAS 独有『失效条目核对』没有随扫描自动核对」）：扫描成功收尾后自动核对一次。
+     * r775：扫描收尾后自动核对一次失效条目（细节与安全红线见 [NasBacklogConvergenceActions]）。
      *
-     * 以前核对只挂在两条脆弱路径：r614 的「缓存恢复一次性」与 CollectionPages 的「进页自动补扫
-     * 成功」（要 Wi-Fi + 15 分钟节流才置 autoScanStarted）。普通下拉 / 冷启动扫描收尾都不触发
-     * ⇒ 用户感觉「核对没起作用」。这里在扫描收尾统一补一次，覆盖所有扫描入口。
-     *
-     * 安全：只读 PROPFIND、NAS 文件零改动（metadata-only，不下载照片本体）；不按计费网络跳过
-     * （r775 用户拍板：量很小，且连的是自己的 NAS）；[pruneMissingNasEntries] 自带
-     * `pruneProgress.running` 守卫，重复调用不会并跑。
+     * 调用点（scanAndPlanInternal 收尾）在文本上仍紧邻 `recordScanReport()` —— 那道护栏
+     * 钉的就是「扫描收尾必须核对」，不允许只留在缓存恢复 / 进页补扫两条脆弱路径上。
      */
-    private fun autoPruneAfterScan() {
-        if (state !is SyncUiState.Planned) return
-        val backlog = stickyBacklog ?: return
-        if (backlog.nasOnly.isEmpty() || pruneProgress.running) return
-        // r775（用户拍板）：核对是 metadata-only —— 按父目录 PROPFIND 只列文件名/大小/日期，
-        // 不下载照片本体；且连的是自己的 NAS（局域网内不走运营商流量）⇒ 不再按计费网络跳过。
-        pruneMissingNasEntries(silent = true)
-    }
+    private fun autoPruneAfterScan() = convergence.autoPruneAfterScan()
 
     /**
-     * r487：核对并清理「NAS 上已不存在」的幽灵条目。
+     * r487：核对并清理「NAS 上已不存在」的幽灵条目（**NAS 文件零改动**）。
      *
-     * 按**父目录**发一次 PROPFIND（Depth:1）拿真实文件名集合复核清单路径：1883 项只落在
-     * 百来个目录上，比逐文件请求快一个量级，也不会被单次网络抖动误判。目录探测失败一律
-     * 跳过（[NasStaleEntries] 的安全红线）。只删本地清单/快照/缓存行，**NAS 文件零改动**。
+     * 细节与安全红线见 [NasBacklogConvergenceActions]：按父目录 PROPFIND（Depth:1），
+     * 目录探测失败一律跳过，只删本地清单 / 快照 / 缓存行。
+     *
+     * @param silent r780：自动跑时不许发回执（会顶掉「已把 N 项移入隔离区…撤销」）。
      */
-    /**
-     * @param silent r780（真机实测）：自动跑（扫描收尾、进页）时**不许发回执** ——
-     *   原来它会把「已把 N 项移入隔离区…撤销」那条回执顶掉，用户点到的「撤销」对应的其实是
-     *   别的动作（甚至只是本地清单更新），于是「点了撤销没反应 / 两边都不见了」。
-     *   手动点「核对」时才发回执。
-     */
-    fun pruneMissingNasEntries(silent: Boolean = false) {
-        if (pruneProgress.running) return
-        val report = currentBacklog ?: run {
-            lastActionOutcome = NasActionOutcome.Rejected(ui(R.string.nasx_prune_need_backlog))
-            return
-        }
-        val items = report.nasOnly
-        if (items.isEmpty()) {
-            lastActionOutcome = NasActionOutcome.Rejected(ui(R.string.nasx_prune_nothing))
-            return
-        }
-        // r487：核对只需要「配置的备份根」，不需要本轮扫描结论。
-        // 冷启动缓存态下 activeRoot 仍是 null（只有 scanAndPlan 会赋值），
-        // 直接拿它会让按钮一按就回「连接没配好」——真机实测踩到。
-        val root = activeRoot ?: preferences.configuredPhotosRoot() ?: run {
-            lastActionOutcome = NasActionOutcome.Rejected(
-                ui(R.string.nasx_prune_not_configured)
-            )
-            return
-        }
-        val dirs = NasStaleEntries.directoriesOf(items)
-        if (dirs.isEmpty()) {
-            lastActionOutcome = NasActionOutcome.Rejected(ui(R.string.nasx_prune_no_paths))
-            return
-        }
-        val stateBefore = state
-        android.util.Log.i("LqPrune", "start items=${items.size} dirs=${dirs.size}")
-        pruneProgress = PruneProgress(running = true, done = 0, total = dirs.size)
-        viewModelScope.launch {
-            val listed = HashMap<String, Set<String>>()
-            val unknown = HashSet<String>()
-            var done = 0
-            withClient { client ->
-                withContext(Dispatchers.IO) {
-                    for (dir in dirs) {
-                        val listing = runCatching { client.listDirectory(NasPath.of(dir)) }.getOrNull()
-                        when (listing) {
-                            is DirListing.Found -> {
-                                val names = listing.entries
-                                    .map { NasStaleEntries.fileNameOf(it.path.value) }
-                                    .filter { it.isNotBlank() }
-                                    .toHashSet()
-                                // 空目录当"没读到"处理：宁可漏清，不把解析失败当成文件全没了。
-                                if (names.isEmpty()) unknown += dir else listed[dir] = names
-                            }
-                            else -> unknown += dir
-                        }
-                        done += 1
-                        withContext(Dispatchers.Main.immediate) {
-                            pruneProgress = PruneProgress(running = true, done = done, total = dirs.size)
-                        }
-                    }
-                }
-            }
-            // withClient 会把异常吞成 Failed；核对失败不该把当前清单换成错误页。
-            if (state is SyncUiState.Failed && stateBefore !is SyncUiState.Failed) {
-                updateState(stateBefore)
-            }
-            val keys = NasStaleEntries.keysToPrune(items, listed, unknown)
-            android.util.Log.i(
-                "LqPrune",
-                "done listed=${listed.size} unknown=${unknown.size} keys=${keys.size}"
-            )
-            if (keys.isNotEmpty()) {
-                applyPruned(keys)
-                withContext(Dispatchers.IO) {
-                    invalidateSnapshots(NasStaleEntries.pathsOf(items, keys))
-                    cache.removeNasOnly(keys)
-                }
-            }
-            pruneProgress = PruneProgress(running = false, done = dirs.size, total = dirs.size)
-            // r780：自动核对一律不发回执 —— 否则会顶掉「已把 N 项移入隔离区…撤销」，
-            // 用户点到的撤销对应的就是别的动作（真机实测踩到：回执变成「已清理 1 项失效条目」）。
-            if (!silent) {
-                lastActionOutcome = NasActionOutcome.Done(
-                    message = NasStaleEntries.result(keys.size, unknown.size),
-                    keys = keys
-                )
-            }
-        }
-    }
-
-    /** r487：清理结果落到 proposed / state / stickyBacklog 三处，口径与 applyIgnored 同源。 */
-    private fun applyPruned(keys: Set<String>) {
-        val proposal = proposed
-        if (proposal != null) {
-            val filtered = proposal.backlog.hidingQuarantinedNas(keys)
-            val refreshed = proposal.copy(backlog = filtered)
-            // task: nas-step0 —— 三处一次对齐（proposed 整份换、state 换新预览、粘性跟着换）。
-            updateBacklog(filtered, planned = refreshed.planned(), proposal = refreshed)
-            return
-        }
-        when (val current = state) {
-            is SyncUiState.Planned -> {
-                val filtered = current.backlog.hidingQuarantinedNas(keys)
-                // task: nas-step0 —— 缓存态：state 与 stickyBacklog 一起换。
-                updateBacklog(filtered, planned = current.copy(backlog = filtered))
-            }
-            is SyncUiState.Failed -> {
-                val prev = current.previous
-                if (prev != null) {
-                    val filtered = prev.backlog.hidingQuarantinedNas(keys)
-                    updateState(current.copy(previous = prev.copy(backlog = filtered)))
-                    // 此时 state 是 Failed ⇒ updateBacklog 只补 stickyBacklog。
-                    updateBacklog(filtered)
-                } else {
-                    // task: nas-step0 C 类（有意保留）：只有 stickyBacklog 这一份载体（中间态）。
-                    stickyBacklog = stickyBacklog?.hidingQuarantinedNas(keys)
-                }
-            }
-            // task: nas-step0 C 类（有意保留）：同上，只补 stickyBacklog 这一份。
-            else -> stickyBacklog = stickyBacklog?.hidingQuarantinedNas(keys)
-        }
-    }
+    fun pruneMissingNasEntries(silent: Boolean = false) =
+        convergence.pruneMissingNasEntries(silent)
 
     fun updatePolicy(mirrorOnPhoneDelete: Boolean, mirrorOnNasDelete: Boolean, allowBulk: Boolean) {
         preferences.setMirrorOnPhoneDelete(mirrorOnPhoneDelete)

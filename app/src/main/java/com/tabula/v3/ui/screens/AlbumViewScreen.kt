@@ -1365,7 +1365,7 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
                             // r328：结构收敛进 GroupHeaderRow，与四清单组头共用一份实现。
                             com.tabula.v3.ui.components.GroupHeaderRow(
                                 label = cell.label,
-                                countText = "${cell.count} " + AlbumCountLabel.unit(videoCount),
+                                countText = AlbumCountLabel.unit(cell.count, videoCount).resolve(),
                                 textColor = p.textColor,
                                 secondaryTextColor = p.secondaryTextColor
                             )

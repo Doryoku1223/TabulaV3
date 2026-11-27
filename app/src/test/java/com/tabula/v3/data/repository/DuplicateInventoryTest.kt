@@ -90,21 +90,11 @@ class DuplicateInventoryTest {
         assertEquals(plan.size, plan.map { it.key }.distinct().size)
     }
 
-    // ── 汇总与文案 ──
+    // ── 汇总 ──
 
     @Test
     fun freedBytesSumsPlan() {
         val plan = listOf(m("a", 1_500), m("b", 2_500))
         assertEquals(4_000L, DuplicateInventory.freedBytes(plan))
-    }
-
-    @Test
-    fun confirmTextStatesScopeAndLimit() {
-        val groups = listOf(g(m("a", 5_000), m("b", 5_000)))
-        val lines = DuplicateInventory.summaryLines(groups, DuplicateInventory.exactDeletePlan(groups))
-        assertEquals("共 1 组 · 要移入回收站 1 项", lines[0])
-        assertTrue(lines.joinToString(), lines[1].contains("KB"))
-        // 第三行必须把"只清完全相同"写在确认框里 —— 这键按下去删的是用户的照片。
-        assertTrue(lines[2].contains("字节数与分辨率"))
     }
 }

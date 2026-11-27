@@ -81,24 +81,30 @@ class NasStaleEntriesTest {
 
     @Test
     fun `result messages distinguish cleaned skipped and clean outcomes`() {
+        // task: i18n-batch2 —— 文案已进资源（nse_result_*）；这里钉「四种结局各用哪条键、传什么数」。
         val a = NasStaleEntries.result(3, 0)
         val b = NasStaleEntries.result(3, 2)
         val c = NasStaleEntries.result(0, 2)
         val d = NasStaleEntries.result(0, 0)
-        assertEquals(4, setOf(a, b, c, d).size)
-        assertTrue(a.contains("3 项"))
-        assertTrue(b.contains("2 个目录"))
-        assertTrue(c.contains("没有改动清单"))
-        assertTrue(d.contains("都还在"))
+        assertEquals(4, setOf(a.resId, b.resId, c.resId, d.resId).size)
+        assertEquals(com.tabula.v3.R.string.nse_result_pruned, a.resId)
+        assertEquals(listOf(3), a.args)
+        assertEquals(com.tabula.v3.R.string.nse_result_pruned_partial, b.resId)
+        assertEquals(listOf(3, 2), b.args)
+        assertEquals(com.tabula.v3.R.string.nse_result_unknown_dirs, c.resId)
+        assertEquals(com.tabula.v3.R.string.nse_result_clean, d.resId)
     }
 
     @Test
     fun `snapshot invalidation stays wired into successful isolation and prune`() {
         val vm = source("com/liangqing/photos/app/NasSyncViewModel.kt")
+        // task: step2 —— 失效条目核对整块搬进 NasBacklogConvergenceActions（清单收敛），
+        // 护栏锚点跟着换文件；隔离路径的 invalidateSnapshots(movedPaths) 仍留在 VM。
+        val convergence = source("com/liangqing/photos/app/NasBacklogConvergenceActions.kt")
         assertTrue("隔离成功后必须同步目录快照（r780 起走 invalidateSnapshots：祖先链一起失效）",
             vm.contains("invalidateSnapshots(movedPaths)"))
         assertTrue("清理动作必须调 NasStaleEntries.keysToPrune（不许绕过安全判据）",
-            vm.contains("NasStaleEntries.keysToPrune(items, listed, unknown)"))
+            convergence.contains("NasStaleEntries.keysToPrune(items, listed, unknown)"))
         assertTrue("清理后必须删缓存行，重启 App 不能又摆出来",
             vm.contains("cache.removeNasOnly(keys)"))
 

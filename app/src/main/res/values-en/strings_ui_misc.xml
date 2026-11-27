@@ -48,6 +48,13 @@
     <string name="nss_block_phone_side_empty">Nothing was read from this phone (most likely photo access was not granted). The whole NAS library will then look like it was \"deleted on the phone\", and quarantining would move all your backups away — this was blocked.</string>
     <string name="nss_block_match_rate_low">Match rate is too low: the photos on this phone are largely missing on the NAS. This should not happen with incremental backup, so the backup tool probably renamed files or did not cover the whole library. Verify first, do not clean.</string>
 
+    <!-- SyncPreview.headline: conclusion line on the sync preview card. task: i18n-batch2 -->
+    <string name="sp_headline_incomplete">The scan is incomplete, so nothing will be deleted this run</string>
+    <string name="sp_headline_scale_breaker">The number of missing items is abnormal this run (likely an unmounted share or a media library rebuild), so execution was refused. If you cleaned these up yourself, acknowledge them with &quot;Rebuild baseline only&quot; below — it deletes nothing</string>
+    <string name="sp_headline_phone_breaker">Far fewer items than last time were read from the phone (revoked photo access or a media library rebuild both do this), so mirroring it would quarantine NAS copies as if you had deleted them on the phone. Check that photo access is still granted, then scan again</string>
+    <string name="sp_headline_noop">Both sides match; nothing to do</string>
+    <string name="sp_headline_actions">%1$d items will go to the trash on the phone; %2$d items (%3$d copies) will be quarantined on the NAS</string>
+
     <!-- FluidCloudService: organizing progress notification -->
     <string name="fcs_channel_name">Cull · Organizing progress</string>
     <string name="fcs_channel_desc">Shows how many photos are left in this batch while organizing</string>
