@@ -22,7 +22,32 @@ release 变体 **已能构建 + 已真机冒烟 8 条**（r893 备机全通，**
 `onNavigateToAlbums` 从来没被 `MainActivity` 传过（默认 `{}`）。**r883 已修**，并加了护栏
 `DeckCompletionExitWiringTest`（钉"调用点传了 isAlbumMode = true"）。
 
-### 🟡 P0-2 release 端到端已过，**只剩通知与 OCR 推理两条没验**（r907，口径仍未换）
+### 🟡 P0-2 release 端到端 —— **通知已验通，只剩 OCR 推理**（r922 更新）
+
+> **r922 release 实测（0.62.48 / 37.4 MB，worktree 干净构建，S10e）**：
+> - ✅ **不可调试**：`dumpsys package` 无 `DEBUGGABLE` 标记
+> - ✅ **通知**：切后台后 `NotificationRecord id=1001 channel=tabula_fluid_cloud category=progress flags=0x2(ongoing) actions=1 vis=PUBLIC`，
+>   通知栏显示「还剩 5 张 / 点击继续整理」，**无播放控件、无进度条**；`icon=Icon(typ=RESOURCE id=0x7f0800c8)` ⇒ **图标没被 R8 咬掉**；回 App 后自动撤销（计数 0）
+> - ✅ **R8 无痕迹**：logcat 无 `ClassNotFoundException` / `NoSuchMethodError` / `Resources$NotFoundException`
+> - ⬜ **OCR 推理：未验证成功**（见下）
+
+#### OCR 未验成功 —— 如实记录，不算通过
+
+推了一张 `QUARANTINE / TEST 2026` 的测试图进 `/sdcard/DCIM/Camera/`，确认已进 MediaStore（`content query` 能查到 `lq_ocr_probe.png`，相册 Camera 从 10 张变 11 张），
+但：
+- 搜索页显示「当前已索引 41 张照片」，**搜 `QUARANTINE` 无结果**
+- 进程内 `/proc/<pid>/maps` 里 **mlkit 的 `.so` 计数为 0** ⇒ 推理链从未被加载
+- release 把 `Log.v/d/i` 剥掉了，**日志侧也看不到**（这就是 P0-2 记的可观测性缺口，本次实测撞上）
+
+**可能原因（未证实）**：索引是启动时对图片池做的快照，`indexPending` 有预算上限（`OcrIndexer.DEFAULT_BUDGET`），
+新推的图要等下一轮 `ensureBackgroundLoop` 才进队；也可能 `force-stop` 后后台循环没被重新拉起。
+
+**下次怎么验**（避免重复踩）：
+1. 用 **debug 包**先确认「推图 → 搜索能命中」这条链路本身通（debug 有日志）
+2. 再用 release 包重做，用 `adb shell cat /proc/$(pidof ...)/maps | grep -c mlkit` 判「推理是否真的加载」（**不依赖日志**，这是 release 下唯一可靠的判据）
+3. 或直接走设置页的「OCR 索引」页手动触发 `indexAll`
+
+**原记录（r907）**
 > **r907 新增**：包 57.8 → **36 MB**（砍 x86_64，见下）；WebDAV 写链路在 release 下**外部证实可用**。
 > 剩余两条都属「没走到」而非「走坏了」：① 通知可用设备上验「强制 run → 弹通知」；② 加新图触发一次 release 下的 OCR 推理。
 
