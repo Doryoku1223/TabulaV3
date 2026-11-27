@@ -306,7 +306,7 @@
 
 ### 0. 一句话现状
 
-- **HEAD**（以 `git log -1` 为准），版本 **728 / 0.62.40-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **HEAD**（以 `git log -1` 为准），版本 **729 / 0.62.41-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
 - **出货包** = `两清-r876-牌堆文案与无障碍进资源-0.62.2.apk`（133,806,144 B / md5 `6ccd2ffa8cfa988602f0ba19449ea66e`）；
   dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=202`（余量 53，**不急**）。**只发 690**，更早全部作废。
 - **GATE** = `testDebugUnitTest` **1558 通过 / 0 失败 / 8 skipped**（⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量）
@@ -2749,6 +2749,77 @@ if (state is SyncUiState.Scanning) { reject(SCANNING); return }
 （教程是一次性的，但用户按 bounds 点不到"下一步"是阻断性的）。
 
 **门禁**：tests **1613** / 0 / 8 + detekt 0 + lint 0 Error。出货 **728 / 0.62.40**。
+
+### r913（2026-11-27 19:3x）—— Step 2 + 首启 a11y + 删死代码（出货 729）
+
+## 一、首启 3 处 a11y：新手从安装到主界面，每步都有一道拦路
+
+| 页面 | CTA 底边 | 720dp 后果 |
+|---|---|---|
+| `OnboardingScreen` | `bottom 16dp` | 塌 |
+| `DisclaimerScreen` | `bottom 16dp` | 塌 |
+| `PersonalizationScreen` | `bottom 16dp` | 塌 |
+| `TutorialScreen`「下一步」 | 实测 `[0,0][0,0]` | 塌 |
+
+状态栏是 77dp，**16dp 全在带内**。读屏用户和按 bounds 点的自动化都点不到。
+
+**这是整条 a11y 排查里最要紧的一批**——前面修的 FilterDock、牌堆切换器都是"用了一阵才遇到"，
+这四处是**第一次打开 App 就遇到**，而且是**必经**。
+
+## 二、纠正了两个我之前说错的判断
+
+### 1. `BatchActionBar` 加 padding **不会**露出实心带
+
+我说过「它是全宽渐变遮罩，抬 61dp = 底下露一条 61dp 实心带，视觉伤害大」。
+
+**错在哪**：它的 `background` 画在 `padding` **之前** ⇒ 加底部内边距，渐变会跟着变高、一直铺到屏底。
+**我那句是把 padding 加在 Box 外面的效果。**
+
+⇒ 所以它是可以修的，只是要顺带看「白字压在亮照片上对比度掉多少」。
+
+### 2. `UndoSnackbar` 的 74dp 不是"差 3dp"
+
+我以为是「74 < 77，差 3dp 刚好在带缘」。
+
+**实际是两把尺子**：
+- `BottomInset = 74.dp` 是「离屏幕**物理底**」
+- 被裁带高 = **状态栏 + 导航栏**
+
+⇒ **三键导航手机（42+48=90dp）上，74dp 也在带内 ⇒ 手机档同样塌**，不是宽屏才有。
+
+**这是本轮发现里最危险的一条**：撤销是删错的唯一回退口，而它在三键导航手机上点不到。
+
+⚠️ **约束**：改它（方案 U2）必须和 `BatchActionBar` **同一次真机验证**——两者在同一块区域，单独抬一个会撞车。
+
+## 三、Step 2：NasSyncViewModel 再减 204 行
+
+| 轮次 | 行数 |
+|---|---|
+| 起点 | 2691 |
+| r912（Step 1） | 2405 |
+| r913（Step 2） | **2221** |
+
+新类 `NasBacklogConvergenceActions.kt`（428 行，积压收敛那一块）。
+
+**两轮共 -470 行（-17%）**，9 + 14 条新测试。
+
+## 四、删死代码
+
+- `DeckBulkGate.kt` **整个文件删除**（全仓零生产调用方，只有单测在调）
+- `DuplicateInventory.summaryLines()` 删除（同上）
+
+**i18n** 76 → 50。
+
+**门禁**：tests **1619** / 0 / 8 + detekt 0 + lint 0 Error。出货 **729 / 0.62.41**。
+
+## 五、待拍板的（按危险度）
+
+| 优先 | 项 | 为什么 |
+|---|---|---|
+| **1** | `UndoSnackbar` U2 | 三键导航手机上撤销点不到；须与 BatchActionBar 同轮验证 |
+| **2** | `BatchActionBar` A1 | 4 个页面的批量操作条，720dp 整块塌 |
+| **3** | `SwipeableViewer` + `OcrTextSheet` | 同一 overlay，建议一起改 |
+| **4** | `DuplicateListScreen` | 纯页面骨架，视觉改动最大，最后 |
 
 ## 🗂 历史与明细
 
