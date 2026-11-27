@@ -24,7 +24,23 @@ class TopBarLargeFontTest {
         val s = src("com/tabula/v3/ui/components/LqTopBar.kt")
         assertTrue("双行顶栏要用高度下限", s.contains(".heightIn(min = 56.dp)"))
         assertTrue("双行顶栏不能再写死高度", !s.contains(".height(56.dp)"))
-        assertTrue("副标题仍然在标题下面渲染", s.contains("if (subtitle != null) SubtitleText("))
+        // task: guardrail —— `if (subtitle != null) SubtitleText(` 在 LqTopBar.kt 出现 2 次
+        // （CENTER / START 两个分支）。原来只断言「出现过」，两个分支挂错位置、甚至只剩一个分支
+        // 都能绿。真正要保护的是「每个分支里副标题都排在标题之后」，所以按分支各切一段查顺序。
+        listOf(
+            "LqTopBarTitleAlignment.CENTER -> Column(",
+            "LqTopBarTitleAlignment.START -> Column("
+        ).forEach { branch ->
+            val at = s.indexOf(branch)
+            assertTrue("找不到 $branch 分支（护栏要跟着改）", at >= 0)
+            val w = s.substring(at, minOf(s.length, at + 700))
+            val title = w.indexOf("TitleText(title, textColor)")
+            val subtitle = w.indexOf("SubtitleText(subtitle, secondaryTextColor)")
+            assertTrue(
+                "$branch 必须仍是「先标题、后副标题」（当前 title=$title subtitle=$subtitle）",
+                title >= 0 && subtitle > title
+            )
+        }
     }
 
     @Test

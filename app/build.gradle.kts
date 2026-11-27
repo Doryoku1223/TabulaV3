@@ -31,8 +31,8 @@ android {
         applicationId = "com.liangqing.photos"
         minSdk = 31
         targetSdk = 36
-        versionCode = 723
-        versionName = "0.62.35-liangqing"
+        versionCode = 724
+        versionName = "0.62.36-liangqing"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -201,7 +201,18 @@ dependencies {
     // r588：ComposablePreviewScanner——扫测试源集 @Preview 生成截图回归参数（只进测试）
     testImplementation(libs.composable.preview.scanner)
     testImplementation(libs.androidx.ui.test.junit4)
+    // r543：ui-test-manifest 提供 ComponentActivity，供 createComposeRule 起宿主 Activity。
+    // 必须挂 debugImplementation（合并进 debug 变体），Robolectric 单测与设备端 androidTest 共用这一份。
     debugImplementation(libs.androidx.ui.test.manifest)
+
+    // task: androidtest —— 设备端（instrumentation）测试依赖。
+    // 之前只有 testInstrumentationRunner 声明、没有 androidTest 源集与依赖 ⇒ 牌堆手势、删除端到端、
+    // NAS 鉴权只能靠人眼验。compose ui-test 走同一个 Compose BOM，避免与 implementation 侧的
+    // compose 版本错位（版本不一致会在运行时抛 NoSuchMethodError，编译期看不出来）。
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.ui.test.junit4)
 
     // r545：Compose 专属 detekt 规则（Modifier/ContentEmitter/UnstableCollections 等）。
     // 只进静态检查，不进 APK。

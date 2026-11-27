@@ -60,9 +60,16 @@ class ContentCardMaterialTest {
             "缺少统一入口 fun Modifier.lqContentCardSurface( —— 设置卡与统计卡必须共用一份材质",
             s.contains("fun Modifier.lqContentCardSurface(")
         )
+        // task: guardrail —— `lqContentCardSurface(isDark, cornerRadius)` 在文件里出现 2 次
+        // （glassCardSurface 的委托 + GlassGroupCard 自身）。文件级 contains 分不清是谁在委托：
+        // 就算 glassCardSurface 退回自写一套材质，GlassGroupCard 那处仍能让断言保持绿。
+        // 改成只切 glassCardSurface 的函数体。
+        val start = s.indexOf("fun Modifier.glassCardSurface(")
+        assertTrue("找不到 glassCardSurface（护栏要跟着改）", start >= 0)
+        val delegate = s.substring(start, minOf(s.length, start + 200))
         assertTrue(
             "glassCardSurface 必须委托给 lqContentCardSurface，不许各写一份（会再次分裂成两套观感）",
-            s.contains("lqContentCardSurface(isDark, cornerRadius)")
+            delegate.contains("lqContentCardSurface(isDark, cornerRadius)")
         )
     }
 }

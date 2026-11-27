@@ -35,8 +35,14 @@ class GlassPressFeedbackTest {
             s.contains("consume()")
         )
         // 高光必须裁剪在玻璃形状内，否则会在圆角外溢出一片白光。
-        assertTrue("聚光层必须 clip(shape)",
-            s.contains("clip(shape)") && s.contains("drawCircle("))
+        // task: guardrail —— `clip(shape)` 在这个文件里出现 3 次（染色层 / 内容层 / 聚光层），
+        // `drawCircle(` 只有 1 次。原来拆成两句 contains 单独判断：即便聚光层没裁剪，
+        // 另外两处 clip 也能让它保持绿（保护错了对象）。改成只在聚光层自己的代码块里判断。
+        val glowStart = s.indexOf("if (pressProgress > 0.001f && pressPos != Offset.Unspecified)")
+        assertTrue("找不到按压聚光层（实现被搬走/改名？护栏要跟着改）", glowStart >= 0)
+        val glow = s.substring(glowStart, minOf(s.length, glowStart + 900))
+        assertTrue("聚光层必须 clip(shape)，否则圆角外会溢出一片白光", glow.contains("clip(shape)"))
+        assertTrue("聚光层必须 drawCircle 画径向高光", glow.contains("drawCircle("))
     }
 
     @Test

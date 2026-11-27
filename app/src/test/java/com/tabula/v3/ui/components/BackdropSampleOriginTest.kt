@@ -1,6 +1,7 @@
 package com.tabula.v3.ui.components
 
 import java.io.File
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -48,9 +49,13 @@ class BackdropSampleOriginTest {
                 "否则位置变了但没重组合时会沿用旧值",
             Regex("drawWithContent\\s*\\{[\\s\\S]{0,200}sampleOffsetPx\\(\\)").containsMatchIn(s)
         )
-        assertTrue(
-            "绘制必须用 translate 平移 layer，不能再回到 size(w,h)+offset 的组合期写法",
-            s.contains("translate(-rel.x, -rel.y)")
+        // task: guardrail —— 两遍绘制（正常层 + r884 折射环带）各有一处 translate。
+        // 文件级 contains 只要一处还在就绿：折射环带那遍退回「直接 drawLayer 不偏移」也发现不了。
+        // 改成钉住两处都在（缺任一遍都会红）。
+        assertEquals(
+            "两遍绘制（正常层 + 折射环带）都必须用 translate 平移 layer",
+            2,
+            Regex(Regex.escape("translate(-rel.x, -rel.y)")).findAll(s).count()
         )
         assertFalse(
             "旧写法 `.offset(x = -dx, y = -dy)` 已废弃：它把偏移固化在组合期，且依赖 size 被约束夹住",

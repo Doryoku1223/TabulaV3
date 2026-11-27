@@ -47,14 +47,24 @@ class EmptyStateUnificationTest {
 
     @Test
     fun `deck and duplicate pages delegate to the shared component`() {
+        // task: guardrail —— 原来是在整份文件里找 `header = {` / `extra = {`：
+        // 这两个片段随便出现在别的地方（甚至另一个组件）都能绿，槽位被摘掉却照样通过。
+        // 现在只切到 EmptyStateView 这一次调用的窗口内判断（槽位必须挂在这个调用上）。
         val deck = source("com/tabula/v3/ui/screens/DeckScreenStates.kt")
-        assertTrue("牌堆空态必须用共享件", deck.contains("com.tabula.v3.ui.components.EmptyStateView("))
-        assertTrue("牌堆的 Logo 走 header 槽", deck.contains("header = {"))
-        assertTrue("牌堆仍要有导航出口（历史教训：无权限时困死空屏）", deck.contains("actionText = actionLabel"))
+        val deckAt = deck.indexOf("com.tabula.v3.ui.components.EmptyStateView(")
+        assertTrue("牌堆空态必须用共享件（找不到 EmptyStateView 调用）", deckAt >= 0)
+        val deckCall = deck.substring(deckAt, minOf(deck.length, deckAt + 900))
+        assertTrue("牌堆的 Logo 走 header 槽（必须挂在这个调用上）", deckCall.contains("header = {"))
+        assertTrue(
+            "牌堆仍要有导航出口（历史教训：无权限时困死空屏）",
+            deckCall.contains("actionText = actionLabel")
+        )
 
         val dup = source("com/tabula/v3/ui/screens/DuplicateListScreen.kt")
-        assertTrue("重复页空态必须用共享件", dup.contains("com.tabula.v3.ui.components.EmptyStateView("))
-        assertTrue("重复页战果走 extra 槽", dup.contains("extra = {"))
+        val dupAt = dup.indexOf("com.tabula.v3.ui.components.EmptyStateView(")
+        assertTrue("重复页空态必须用共享件（找不到 EmptyStateView 调用）", dupAt >= 0)
+        val dupCall = dup.substring(dupAt, minOf(dup.length, dupAt + 1200))
+        assertTrue("重复页战果走 extra 槽（必须挂在这个调用上）", dupCall.contains("extra = {"))
         // task: i18n-dup-list —— 战果两行已迁进资源池，锚点从 Kotlin 字面量下沉到
         // values/strings_dup_list.xml 的**值**：语义不变，仍是"这两行用户可见文案没丢"，
         // 而不是断言源码里还留着中文字面量。

@@ -24,6 +24,10 @@ composablePreviewScanner = "0.10.0"
 # r544：截图文字搜索（中文 OCR，bundled 模型不依赖 GMS）
 mlkitTextChinese = "16.0.1"
 mlkitImageLabeling = "17.0.9"
+# task: androidtest —— 设备端 instrumentation 测试（牌堆手势 / 删除端到端 / NAS 鉴权此前只能靠人眼）。
+# runner 1.6.2 / ext-junit 1.2.1 与已有的 androidx-test-core:1.6.1 同代，不引入冲突。
+androidxTestRunner = "1.6.2"
+androidxTestExtJunit = "1.2.1"
 
 [libraries]
 androidx-exifinterface = { group = "androidx.exifinterface", name = "exifinterface", version.ref = "exifinterface" }
@@ -89,6 +93,9 @@ androidx-work-runtime-ktx = { group = "androidx.work", name = "work-runtime-ktx"
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
 androidx-test-core = { group = "androidx.test", name = "core", version = "1.6.1" }
+# task: androidtest —— 设备端测试运行器与 JUnit4 桥接（compose ui-test 走 BOM，不单独定版本）
+androidx-test-ext-junit = { group = "androidx.test.ext", name = "junit", version.ref = "androidxTestExtJunit" }
+androidx-test-runner = { group = "androidx.test", name = "runner", version.ref = "androidxTestRunner" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

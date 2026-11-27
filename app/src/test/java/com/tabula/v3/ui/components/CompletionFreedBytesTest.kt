@@ -38,7 +38,17 @@ class CompletionFreedBytesTest {
 
         val deck = source("com/tabula/v3/ui/screens/DeckScreen.kt")
         assertTrue("移出时要累加字节", deck.contains("local.markedBytes += image.size"))
-        assertTrue("开新批要清零（与 markedCount 同步）", deck.contains("local.markedCount = 0; local.markedBytes = 0L"))
+        // task: guardrail —— DeckScreen 里有 12 个「开新批」分支逐字重复
+        // `local.markedCount = 0; local.markedBytes = 0L`。原来只断言这行字符串**出现过一次**，
+        // 丢掉任意 11 个仍是绿的（永远不红的护栏）。改成对**所有**清零点做不变量检查：
+        // 每一处清了 markedCount 的地方都必须同时清 markedBytes，否则完成页会显示上一批的字节。
+        val resets = deck.lines().filter { it.contains("local.markedCount = 0") }
+        assertTrue("至少要有一处批次清零（当前 ${resets.size} 处）", resets.isNotEmpty())
+        val offenders = resets.filterNot { it.contains("local.markedBytes = 0L") }
+        assertTrue(
+            "这些行清了 markedCount 却没清 markedBytes（完成页会显示上一批的字节）：$offenders",
+            offenders.isEmpty()
+        )
         assertTrue("要传给完成页", deck.contains("markedBytes = local.markedBytes"))
     }
 

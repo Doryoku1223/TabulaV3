@@ -16,14 +16,28 @@ import org.junit.Test
  */
 class GlassContrastGuardrailTest {
 
-    private data class Pin(val file: String, val needle: String, val why: String)
+    /**
+     * task: guardrail —— [expectedCount] 用于「同一字面量必须在**多个分支**都成立」的钉子。
+     *
+     * 为什么需要：`uncheckedTrackColor = Color(0xFFE9E9EB)` 在 GlassControls.kt 的两个浅色分支
+     * （关玻璃 / 浅色液态玻璃）各写一次。原来的文件级 `contains` 只要有一处还在就绿 ——
+     * 把默认走的「浅色液态玻璃」分支改回白 55%，开关照旧白上白（r640 原报障），护栏却看不出来。
+     */
+    private data class Pin(
+        val file: String,
+        val needle: String,
+        val why: String,
+        val expectedCount: Int? = null
+    )
 
     private val pins = listOf(
         // r640（报障⑩）：浅色玻璃 Switch 关闭态——实色浅灰轨道 + 加深边框。
         Pin(
             "com/tabula/v3/ui/components/GlassControls.kt",
             "uncheckedTrackColor = Color(0xFFE9E9EB)",
-            "r640：浅色关闭态轨道必须实色浅灰（白 55% 轨道在白玻璃卡上白上白）"
+            "r640：浅色关闭态轨道必须实色浅灰（白 55% 轨道在白玻璃卡上白上白）",
+            // 关玻璃分支 + 浅色液态玻璃分支，两处都必须是 E9E9EB。
+            expectedCount = 2
         ),
         Pin(
             "com/tabula/v3/ui/components/GlassControls.kt",
@@ -90,8 +104,13 @@ class GlassContrastGuardrailTest {
         val problems = mutableListOf<String>()
         pins.forEach { pin ->
             val s = source(pin.file)
-            if (!s.contains(pin.needle)) {
-                problems.add("${pin.file}\n  缺：${pin.needle}\n  事故坐标：${pin.why}")
+            val actual = Regex(Regex.escape(pin.needle)).findAll(s).count()
+            val ok = pin.expectedCount?.let { actual == it } ?: (actual > 0)
+            if (!ok) {
+                val countNote = pin.expectedCount
+                    ?.let { "（期望 $it 处，实际 $actual 处）" }
+                    ?: ""
+                problems.add("${pin.file}\n  缺：${pin.needle}$countNote\n  事故坐标：${pin.why}")
             }
         }
         assertTrue(

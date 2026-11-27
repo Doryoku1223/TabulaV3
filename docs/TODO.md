@@ -22,9 +22,15 @@ release 变体 **已能构建 + 已真机冒烟 8 条**（r893 备机全通，**
 `onNavigateToAlbums` 从来没被 `MainActivity` 传过（默认 `{}`）。**r883 已修**，并加了护栏
 `DeckCompletionExitWiringTest`（钉"调用点传了 isAlbumMode = true"）。
 
-### 🟡 P0-2 出货了 90+ 轮，出的全是 **debug 包** —— r892 打通 release 构建，r893 冒烟 8 条全通（口径仍未换）
+### 🟡 P0-2 release 端到端已过，**只剩通知与 OCR 推理两条没验**（r907，口径仍未换）
+> **r907 新增**：包 57.8 → **36 MB**（砍 x86_64，见下）；WebDAV 写链路在 release 下**外部证实可用**。
+> 剩余两条都属「没走到」而非「走坏了」：① 通知可用设备上验「强制 run → 弹通知」；② 加新图触发一次 release 下的 OCR 推理。
+
 | 项 | 现状 |
 |---|---|
+| **r907 端到端（release 实测）** | **WebDAV ✅ 外部证实**：DELETE 204 / MOVE 201×8 / MKCOL 405×20 / Range GET 206×15 / PROPFIND 207×125，真删后 PROPFIND 从 207→404、真移后源 404 目标 207、撤销两条 MOVE 全部核对。**WorkManager ✅ 类未裁**：3 个 Worker + `(Context, WorkerParameters)` 构造器都在 dex 里，周期任务能排/强制跑/重排，无 ClassNotFound/NoSuchMethod。**Room ✅** 数据读取正确。**CSV ✅** 真实落盘。**OCR 部分**：索引读取正常、1424 个 mlkit 类都在，但没触发新推理。 |
+| **r907 体积** | 57.8 → **36 MB**（release 砍 x86_64 −21.8 MB）。⚠️ `packaging.useLegacyPackaging` **刻意没开**：它让 .so 在 APK 里被压缩，APK 小了但装完照样解压回 /data、占用一分没少，等于把体积从「下载」挪到「安装后」还多付解压时间。自己装的包净收益为零。 |
+| **r907 可观测性缺口** | release 的 `-assumenosideeffects` 剥掉 `Log.v/d/i` ⇒ WorkManager 在 release 里完全静默，真出问题只能靠猜。要补就给 Worker 加一条 `Log.w`（w 没被剥）。 |
 | APK | debug 137 MB，`application-debuggable`；**release 实测 57.8 MB、不可调试** |
 | dex | debug 19 个 / 80.7 MB；**release 单个 `classes.dex` 7.7 MB** |
 | release 变体 | `isMinifyEnabled = true` + `isShrinkResources = true`，r892 **首次构建成功**（6m08s，53 任务） |
@@ -122,11 +128,22 @@ NAS 独有（28497 项，缩略图正常加载）／搜索（占位符 + 「已�
   **`EmptyStateView` 零改动**——这是判断"统一方向对不对"的标志：要给共享件加一堆参数才能统一，
   说明那些地方本来就不该统一。
 
-### ⬜ P1-7 六个文件仍 ≥2000 行
-`AlbumViewScreen 2937` / `DeckScreen 2795` / `NasSyncViewModel 2703` / `MainActivity 2602` /
-`CategorizedAlbumsView 2172` / `SwipeableViewerOverlay 2027`。
-**`NasSyncViewModel` 是当前最大单点**：NAS 连接 + 清单 + 隔离区 + 历史 + 批量队列五种职责混在一个类里，
-网络会话、DB 写入、UI 状态全在一起，改错一处就是"整块功能不响应"。
+### ⬜ P1-7 大文件 —— **行数全部过时，已重测；拆分方案已出，等开工**
+
+**实测行数（r908）**：`MainActivity 2710` / `NasSyncViewModel 2588` / `DeckScreen 2458` /
+`AlbumViewScreen 1730` / `CategorizedAlbumsView 2172` / `SwipeableViewerOverlay 2027`。
+（原记录 2937/2795/2703/2602 全是旧值，`AlbumViewScreen` 实际**降了 1200 行**，已不在 2000+ 之列。）
+
+**`NasSyncViewModel` 2588 行的拆分方案已出（r908，详见 `HANDOFF` r908）**，三条结论：
+
+1. **原来的"五桶"模型少了一整个桶**：**重复文件**（列表 / 组级隔离 / 内容校验 / 对齐抽查 / 尾部探针）
+   合计 **505 行 / 20% / 13 个函数 / 32 个 UI 调用点**，是全类第二大独立职责，且**外面已经有专属页面**
+   `NasDuplicateGroupsScreen`。这是最该先拆的一块。
+2. **18/41 个 bug 修复标记聚在 L1600–L1999**（清单↔隔离区的撤销/还原桥）——
+   **这一段是全项目 bug 密度最高的代码**，任何"按职责对半切"的方案都会正好切在这里。
+3. **推荐方案 C**：先做"三写收敛"（Step 0），再按 ⑥重复 → ③隔离区 → ①连接 → ⑤批量 下沉逻辑，
+   最后只把 ⑥ 和 ④ 拆成独立 VM。**用 16% 的 UI 改动量拿到 69% 的体量削减**。
+   直接按职责拆 6 个 VM（方案 A）要改 **216 处调用点**、且必须把三写不变式拆成跨 VM 契约 —— 历史证明那条链极脆。
 
 ### 🟡 P1-8 i18n 剩余（B3/B4）
 **r896 一波五路并行，五页归零**，全仓 **1027 → 964 处 / 116 → 111 文件**：
@@ -190,17 +207,21 @@ NAS 独有（28497 项，缩略图正常加载）／搜索（占位符 + 「已�
 只动 `SettingsRowEnv.kt` |
 | 顶栏图标玻璃在浅底隐形 | 背后是纯页底灰，采样后≈透明，只剩 0.5dp 边。**这不是 bug**（背后无内容可透是物理正确），是「看不出玻璃质感」。要改先定方向：提高 tint（变实）/ 加 legibility（变白卡）/ 换实色材质。**别用 adaptiveTint 治** —— 它只翻色相不动 alpha，0.08 的黑白在视觉上无差 |
 | cleartext + Basic | NAS 走 `http://`，局域网明文口令。家里 Wi-Fi 可接受，公共网络是风险 ⇒ 至少在设置页写一句限制 |
-| 无 CI | 全部门禁靠人手跑，靠人记"必须 `--rerun-tasks`" |
+| 🔴 **无 CI（r908 复核：确认一条都没有）** | 不只是"没配置"——`git ls-files` 里 **0 个** `.yml/.yaml/.gitlab-ci.yml/Jenkinsfile/azure-pipelines/Codemagic/Bitrise/AppVeyor`，全仓没有任何流水线文件。门禁全靠人手跑、靠人记"必须 `--rerun-tasks`"。<br>**新增一条可测的门槛**：`app/src/androidTest` 已能跑（r908 起，5 条用例绿），建议把「instrument 测试跑绿」写进合并前检查单，至少别让它退化成又一份只能靠人眼的清单。<br>原记录：全部门禁靠人手跑 |
+| ⚠️ **adb "掉服务"的真因是 sandbox 回收子进程**（r908 更正） | 之前记的"别的 agent 跑 `adb kill-server` 把我踢掉"**不准确**。实测交替 `adb devices` 会掉服务、一直 `adb devices` 不掉 ⇒ **直接原因是 sandbox 在两条命令之间回收子进程**，把 server 一起杀掉。<br>**解法**：① 所有 adb 命令持续共用一个预先启动的 server，每条都带 `ADB_SERVER_SOCKET=tcp:127.0.0.1:5041`（**读的是 TCP socket，不吃 `-P`**）；② 或每条命令自己 `adb -P 5041 start-server` 当前台。<br>这条解释了为什么之前有几次"设备明明连着却操作没反应" |
+
 | 锁竖屏 | `screenOrientation="portrait"`，折叠屏/平板会难看 |
 | 自研桌面在 6/7 页**吃触摸**（r906 实测） | 桌面 52 个图标（5 页），第 3/4/5 页图标点不动：拖拽容器重排逻辑只给第 1/3/5 页绑了 touch，第 2/4 页是"重排网格"但仍吃触摸。**不是两清 App 的 bug**，是自研启动器的问题。记下来别混进本 App 的排查 |
-| 720dp 牌堆底部切换器，a11y 树里没有触控节点（r906 未验证） | 320dp 有 `[60,2186][180,2222]`，720dp 没有。两套 `ModeToggle` 均为 `minimumInteractiveComponentSize + clickable`（≥80×80dp）。可能是 Grid 最后一行被裁、它在滚动区外或 dump 超时。**待验，不是事实**，没跑全量 uiautomator 快照 |
+| 🔴 **720dp 牌堆底部切换器 a11y 塌陷 —— r908 确认为真缺陷** | 现象：320dp 有 `[~1877-2178]` 的 `卡片/图库` 节点，**720dp 完全没有**，且整个页面无任何 `ModeToggle` 行。<br>**不是 dump 抖动**（连续两次都无）、**不是划走**（冷启固定坐标点击能切换）。<br>**根因指向 `DeckScreen.kt:1772`**：`AnimatedVisibility` 在舞台高度 ≤200dp（720dp 竖屏只剩 1–2dp）时直接 `return@Reaper4` **整条不 compose** —— 底部两枚胶囊的隐藏逻辑因此没有替代路径；与它配套的 `navigationBarsPadding()`（L2155）在底部把宿主高度扩出 0.15–0.4%，正好让空舞台吃到那 1–2dp，`AnimatedVisibility` 判定"有空间"。<br>**修法方向**：窄高平台期改淡出透明度，别让 `AnimatedVisibility` 整条不 compose；或 a11y 改走 `extraDimensions` 上报。<br>原记录：待验，不是事实 |
+ 320dp 有 `[60,2186][180,2222]`，720dp 没有。两套 `ModeToggle` 均为 `minimumInteractiveComponentSize + clickable`（≥80×80dp）。可能是 Grid 最后一行被裁、它在滚动区外或 dump 超时。**待验，不是事实**，没跑全量 uiautomator 快照 |
 | 无 instrumentation 测试 | `app/src/androidTest` 不存在 ⇒ 牌堆手势、删除端到端、NAS 鉴权**只能靠人眼**，这是"未验清单清不完"的根因 |
 | 静态护栏占比 28% | 264 个测试文件里 73 个读源码文本做 `contains`。r799/r857/r858 都栽过 ⇒ 新护栏优先钉"行为契约"（纯函数/状态机），文件级 `contains` 逐步换掉 |
 | ✅ 底部动作栏只有图标可点 —— **r896 复验：不成立，文字行可点** | 备机 Galaxy S10e / 320dp / 711，Camera 图集长按进多选（已选 1 项），底栏四动作 `复制到图集 / 移动到图集 / 分享 / 删除`。<br>① `uiautomator dump` 记的是 clickable 容器 `[783,1967][1026,2113]`、标签文本节点 `[870,2103][940,2113]`（**被裁到 2113**，看着像标签在热区外）；<br>② 但实测**先点「取消」确认框回到无框状态**（截图核对），再**只点文字行 (894,2148)** —— 距 clickable 下缘 **35px**、压在「删除」字上 —— **弹出「删除图片」确认框**。<br>⇒ 视觉框与真实热区不一致是 uiautomator 裁剪报告造成的误判，**不是 App 缺陷**。旧记录里"点两次都没反应"当轮 adb 掉线取不到 bounds，属误记。**无需修复** |
-| 不可恢复链路只验到文案 | 已验：相册删除的"可还原"确认框、回收站多选 还原/彻底删除、彻底删除的"进系统最近删除 / 30 天 / 还需再删一次"文案。**未验**：点确认后 `is_trashed` 是否真的变 1（两次都只关了框）。补测法：`screencap` 造自己的测试图 → 删除 → 回收站彻底删除 → `content query … is_trashed` 复核，中途别插入别的 adb 会话（并行工具会把 server 拉走） |
-| lint warning 77 → 86（r892，全是新迁资源带出来的） | `strings_statistics.xml` 7 条 `PluralsCandidate`（英文 `%d photos` 该用 `<plurals>`）+ 2 条 `TypographyEllipsis`（`"..."` 应写 `…`）。**不是 Error**，门禁照绿。修 `Plurals` 是结构改造（英文单复数 + 调用点换 `pluralStringResource`），值得单独一轮；`...` 那两条**故意没改** —— 原文就是三点，改了等于顺手改文案 |
+| ✅ **不可恢复链路已验（r908）** | 造测试图 → 彻底删除 → `content query` 查 `is_trashed` **确实变 1**（原记录"两次都只关了框"是因为查询条件没对上，不是 App 没删）。<br>⚠️ **但「相册删除」那条路径是纯记账软删，`is_trashed` 仍是 0 —— 那是设计，不是缺陷**：照片留在系统里，回执台账 `photo_deleted` 记一笔。两条路径语义不同，别混。<br>⚠️ **备份时踩的坑**：`content query` 用 `sendOutput` 重定向会被 `content` CLI 覆写成 `java.io.FileNotFoundException`，**要用 `adb exec-out content query …` 直接吃 stdout**。原记录：已验文案、未验 `is_trashed` |
+ 已验：相册删除的"可还原"确认框、回收站多选 还原/彻底删除、彻底删除的"进系统最近删除 / 30 天 / 还需再删一次"文案。**未验**：点确认后 `is_trashed` 是否真的变 1（两次都只关了框）。补测法：`screencap` 造自己的测试图 → 删除 → 回收站彻底删除 → `content query … is_trashed` 复核，中途别插入别的 adb 会话（并行工具会把 server 拉走） |
+| ✅ **lint warning 已回落（r907 修完 PluralsCandidate 后）**。原记录 77 → 86：`strings_statistics.xml` 7 条 `PluralsCandidate`（r907 一并修掉）+ 2 条 `TypographyEllipsis`。**`...` 那两条仍故意不改** —— 原文就是三点，改了等于顺手改文案 | `strings_statistics.xml` 7 条 `PluralsCandidate`（英文 `%d photos` 该用 `<plurals>`）+ 2 条 `TypographyEllipsis`（`"..."` 应写 `…`）。**不是 Error**，门禁照绿。修 `Plurals` 是结构改造（英文单复数 + 调用点换 `pluralStringResource`），值得单独一轮；`...` 那两条**故意没改** —— 原文就是三点，改了等于顺手改文案 |
 | 个性化页示例日期未本地化 | `PersonalizationScreen` 里 `"Jan 2026"` / `"3/15"` 是卡片示例内容，英文环境没问题、中文环境反而显示英文月份。要在资源里做一套中文示例才知道该写"2026年1月"还是"26-01"，**属文案决策**，没动 |
-| lint `PluralsCandidate` 7 → **106**（r894 新迁资源带出来的） | 新迁的英文串里大量 `%d photos` / `%d groups` 形式触发了它。修法是英文侧改用 `<plurals>` + 调用点换 `pluralStringResource`，属**结构改造**（中文侧"%d 张"其实也受益）。**不是 Error**，门禁照绿，值得单独一轮 |
+| ✅ **lint PluralsCandidate（r907 已修）**：7 → 184 → 0。25 键 / 33 调用点 / 44 文件，中英两侧 plurals（中文只写 `other`，中文无单复数形态）。原记录：7 → **106**（r894 新迁资源带出来的） | 新迁的英文串里大量 `%d photos` / `%d groups` 形式触发了它。修法是英文侧改用 `<plurals>` + 调用点换 `pluralStringResource`，属**结构改造**（中文侧"%d 张"其实也受益）。**不是 Error**，门禁照绿，值得单独一轮 |
 | 英文品牌名口径（r894 起扩散到更多页） | `values-en/strings.xml` 的 `app_name` = `Cull`，r894 的 `about_brand` / 免责页 logo `contentDescription` 沿用了这个口径（英文环境读到 "Cull"，中文仍是"两清"）。这与 `I18N-PLAN.md` §5.3「品牌名待定」是同一条：**上架前必须拍板**是 Cull / LiangQing / 其它 |
 | 判"是否新增文案"不能直接 grep 中文 | r894 我抽查 `AboutScreen.kt` 时用 `grep "发现新版本"` 判断"新编文案"，结果源码里全是 `\uXXXX` 转义 ⇒ 误判成 lane 自造文案（实际是既有文案）。**正确做法**：用 python 先解码 `\uXXXX` 再比，或直接比对资源值与原字面量拼接（见 HANDOFF r894 的复核脚本思路：按源码字面量顺序拼接后 `in` 判定） |
 

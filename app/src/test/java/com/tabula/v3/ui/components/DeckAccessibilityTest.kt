@@ -24,14 +24,6 @@ class DeckAccessibilityTest {
     ).joinToString("\n")
 
 
-    /** r903：拆分后相册页代码分散在这 4 个文件，锚点跟着代码走。 */
-    private fun albumSource(): String = listOf(
-        source("com/tabula/v3/ui/screens/AlbumViewScreen.kt"),
-        source("com/tabula/v3/ui/screens/PhotoGridItem.kt"),
-        source("com/tabula/v3/ui/screens/AlbumTopBarArea.kt"),
-        source("com/tabula/v3/ui/screens/AlbumPickerDialog.kt"),
-    ).joinToString("\n")
-
     private val card = "com/tabula/v3/ui/components/CardStack.kt"
 
     @Test
@@ -58,13 +50,20 @@ class DeckAccessibilityTest {
     @Test
     fun `album grid tiles announce position`() {
         // r833：宫格瓦片原来只有图片，TalkBack 只能念「按钮」；补位置朗读，序号只数瓦片（组头不算）。
-        val v = albumSource()
+        // task: guardrail —— 原来把相册页 4 个文件拼成一个大字符串再 contains：探针写在瓦片里、
+        // 序号逻辑写在图集页里，拼接后「位置播报真的挂在瓦片上」就测不出来（任一文件出现字符串即绿）。
+        // 现在各回各的文件，并把「只数瓦片」绑到序号映射所在的那段代码。
+        val tile = source("com/tabula/v3/ui/screens/PhotoGridItem.kt")
         // 注意：源码是 CRLF，别用含 \n 的多行串做 contains（r833 这里踩过）。
-        assertTrue("瓦片要挂 semantics", v.contains(".semantics(mergeDescendants = true)"))
+        assertTrue("瓦片要挂 semantics", tile.contains(".semantics(mergeDescendants = true)"))
         // r881：瓦片位置播报迁进 strings.xml（gallery_tile_position）⇒ 改钉资源键。
-        assertTrue("要报位置", v.contains("R.string.gallery_tile_position"))
-        assertTrue("序号必须只数瓦片", v.contains("if (cell is GalleryCell.Tile)"))
-        assertTrue("序号映射要 remember", v.contains("val tileOrdinalByKey = remember(gridCells)"))
+        assertTrue("要报位置", tile.contains("R.string.gallery_tile_position"))
+
+        val view = source("com/tabula/v3/ui/screens/AlbumViewScreen.kt")
+        val ordinalAt = view.indexOf("val tileOrdinalByKey = remember(gridCells)")
+        assertTrue("找不到序号映射（护栏要跟着改）", ordinalAt >= 0)
+        val ordinal = view.substring(ordinalAt, minOf(view.length, ordinalAt + 600))
+        assertTrue("序号必须只数瓦片（组头不算）", ordinal.contains("if (cell is GalleryCell.Tile)"))
     }
 
     @Test

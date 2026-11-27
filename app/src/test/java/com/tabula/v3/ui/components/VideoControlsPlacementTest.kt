@@ -73,18 +73,25 @@ class VideoControlsPlacementTest {
             "必须有横版/竖版分支（宽 > 高 = 横版）",
             sheet.contains("val isLandscapeVideo = videoAspect > 1f")
         )
+        // task: guardrail —— 原来三条都是文件级 contains：`VIDEO_CONTROLS_RESERVE` 出现 4 次
+        // （常量、计算、扣高、卡槽），controlsBar 还有竖版分支。文件级判断无法区分「横版真的把栏
+        // 放在画面后面」还是「竖版浮层那处存在」。现在只切横版分支，并检查**先后顺序**。
+        val branchAt = sheet.indexOf("if (isLandscapeVideo) {")
+        assertTrue("找不到横版分支（护栏要跟着改）", branchAt >= 0)
+        val branchEnd = sheet.indexOf("} else {", branchAt)
+        assertTrue("横版分支缺少 else 边界（护栏要跟着改）", branchEnd > branchAt)
+        val landscape = sheet.substring(branchAt, branchEnd)
+
+        val picture = landscape.indexOf("{ videoCanvas() }")
+        val controls = landscape.indexOf("controlsBar(")
         assertTrue(
-            "横版的控制栏必须作为画面之后的兄弟节点渲染（不是叠在画面上的浮层）",
-            sheet.contains("controlsBar(Modifier.fillMaxWidth())")
+            "横版画面必须渲染在控制栏之前（当前 picture=$picture controls=$controls）",
+            picture >= 0 && controls > picture
         )
         assertTrue(
-            "横版要预留控制栏高度，否则画面与栏会一起挤出可用区",
-            sheet.contains("VIDEO_CONTROLS_RESERVE")
-        )
-        // r761（用户报障「进度条显示/隐藏会让视频一上一下」）：占位必须恒定。
-        assertTrue(
-            "控制栏必须装在固定高的卡槽里：直接当 Column 子项会让栏一淡出就重新居中，画面上下跳",
-            sheet.contains(".height(VIDEO_CONTROLS_RESERVE),")
+            "横版控制栏必须装在固定高的卡槽里，且不能贴底浮在画面上",
+            landscape.contains(".height(VIDEO_CONTROLS_RESERVE),") &&
+                !landscape.contains(".align(Alignment.BottomCenter)")
         )
     }
 

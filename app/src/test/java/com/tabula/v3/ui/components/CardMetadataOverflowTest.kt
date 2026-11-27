@@ -39,6 +39,33 @@ class CardMetadataOverflowTest {
         )
     }
 
+    /**
+     * task: guardrail —— 锚到**那一处 Text** 的窗口，只在窗口里找单行 + 省略号。
+     *
+     * 原来这里写的是 `s.contains("metadataLine1")`：`metadataLine1` 在 ImageCard.kt 里出现 4 次
+     * （解构声明、两处判空、Text 实参），只要变量名还在就绿 —— 那一行 Text 改成换行/去掉 overflow
+     * 都发现不了（「断言存在」不等于「断言行为」）。
+     *
+     * 窗口长度取到「下一个 Text 的锚点之前」：第一行 650、第二行 300（实测两处
+     * `text = metadataLineN,` → `overflow` 的距离分别是 581 / 248 字符），
+     * 不会串到相邻的 Text 上去。
+     */
+    private fun assertMetadataTextIsSingleLine(
+        src: String,
+        anchor: String,
+        windowSize: Int,
+        what: String
+    ) {
+        val at = src.indexOf(anchor)
+        assertTrue("找不到锚点 '$anchor'（元数据 Text 被改名/搬走了？护栏要跟着改）", at >= 0)
+        val window = src.substring(at, minOf(src.length, at + windowSize))
+        assertTrue("$what 仍要单行（maxLines = 1）", window.contains("maxLines = 1"))
+        assertTrue(
+            "$what 仍要省略号（overflow = TextOverflow.Ellipsis）",
+            window.contains("overflow = TextOverflow.Ellipsis")
+        )
+    }
+
     @Test
     fun `phone deck card metadata ellipsizes instead of clipping`() {
         val path = "com/tabula/v3/ui/components/ImageCard.kt"
@@ -49,8 +76,8 @@ class CardMetadataOverflowTest {
         assertEverySingleLineHasOverflow(path)
         // 两行元数据都走 bodyMedium / labelSmall，钉住它们仍是「单行 + 省略号」而不是改成换行。
         val s = source(path)
-        assertTrue("元数据第一行仍要单行", s.contains("metadataLine1"))
-        assertTrue("元数据第二行仍要单行", s.contains("metadataLine2"))
+        assertMetadataTextIsSingleLine(s, "text = metadataLine1,", 650, "元数据第一行")
+        assertMetadataTextIsSingleLine(s, "text = metadataLine2,", 300, "元数据第二行")
     }
 
     @Test

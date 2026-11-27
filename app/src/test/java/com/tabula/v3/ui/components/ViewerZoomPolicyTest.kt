@@ -61,6 +61,13 @@ class ViewerZoomPolicyTest {
         val viewer = File(sourceRoot(), "com/tabula/v3/ui/components/SwipeableViewerOverlay.kt").readText()
 
         assertTrue("两页双击都要走共享策略", viewer.contains("ViewerZoomPolicy.nextDoubleTapScale("))
+        // task: guardrail —— 本地页与远端页在同一文件里各调一次。文件级 contains 只要一处还在就绿，
+        // 另一页退回旧的「×3 写死」也不会红；改成钉住两处都在。
+        assertEquals(
+            "本地页与远端页都要走共享双击倍率",
+            2,
+            Regex(Regex.escape("ViewerZoomPolicy.nextDoubleTapScale(")).findAll(viewer).count()
+        )
         assertFalse(
             "双击里不许再读组合期快照 currentScale（放大后恒为 1f ⇒ 缩不回去）",
             viewer.contains("if (currentScale > 1.2f)")
@@ -77,8 +84,18 @@ class ViewerZoomPolicyTest {
     fun `both viewer pages delegate to the shared policy`() {
         val viewer = File(sourceRoot(), "com/tabula/v3/ui/components/SwipeableViewerOverlay.kt").readText()
 
-        assertTrue("两页都要调用共享钳制", viewer.contains("ViewerZoomPolicy.clampOffset"))
-        assertTrue("两页都要调用共享归位", viewer.contains("scope.animateToOriginal("))
+        // task: guardrail —— 这条测试的名字就是「both viewer pages」，但两页的代码在同一文件里，
+        // contains 只保证「至少一处调了」。一页退回本地实现仍会绿。改成钉住各自一处（共 2 处）。
+        assertEquals(
+            "两页都要调用共享钳制（本地 + 远端各一处）",
+            2,
+            Regex(Regex.escape("ViewerZoomPolicy.clampOffset")).findAll(viewer).count()
+        )
+        assertEquals(
+            "两页都要调用共享归位（本地 + 远端各一处）",
+            2,
+            Regex(Regex.escape("scope.animateToOriginal(")).findAll(viewer).count()
+        )
         assertFalse("不许再留本地页的钳制实现", viewer.contains("fun clampOffset(offset: Offset, scale: Float, size: Size): Offset {"))
         assertFalse("不许再留远端页的钳制实现", viewer.contains("fun clampRemote(offset: Offset, scale: Float, size: Size): Offset {"))
     }
