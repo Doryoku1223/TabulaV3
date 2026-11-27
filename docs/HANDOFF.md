@@ -306,7 +306,7 @@
 
 ### 0. 一句话现状
 
-- **HEAD**（以 `git log -1` 为准），版本 **716 / 0.62.28-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **HEAD**（以 `git log -1` 为准），版本 **717 / 0.62.29-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
 - **出货包** = `两清-r876-牌堆文案与无障碍进资源-0.62.2.apk`（133,806,144 B / md5 `6ccd2ffa8cfa988602f0ba19449ea66e`）；
   dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=202`（余量 53，**不急**）。**只发 690**，更早全部作废。
 - **GATE** = `testDebugUnitTest` **1558 通过 / 0 失败 / 8 skipped**（⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量）
@@ -2132,6 +2132,40 @@ FixedTagBar / AlbumDropTarget 四处真玻璃文字。
    改成钉资源键 `title = stringResource(R.string.nss_audit_title)`。
 
 **门禁**：tests 1579 / 0 / 8 + detekt 0 + lint 0 Error + dex **207**。出货 **716 / 0.62.28**。
+
+### r901（2026-11-27 09:5x）—— i18n 收尾四路（出货 717）
+
+**599 → 526 处 / 101 → 84 文件（−73，掉了 17 个文件）**。四路并行，零重叠。
+
+| 路线 | 交付 |
+|---|---|
+| 图集/牌堆 | `Period.label` 删除（6 条归零）+ `NasDeckCard`/`DeckTagModeArea`/`AlbumSelectionSheet`，`strings_grouping` 19 键 |
+| 数据层 | `BatchCompletionScreen`/`QuarantineViewModel`/`AlbumManager`，`strings_data_misc` 18 键 |
+| 长尾 UI | 14 个 1–2 条文件，`strings_ui_tail` 21 键（`SwipeableViewerOverlay` 只改 23 行文案，玻璃逻辑零改动） |
+| 诊断 | `CardPlaceResolver` **34 处一条没迁** |
+
+## 三条比代码更值钱的结论（这轮最重要的产出）
+
+**① 回执文案能不能迁，看调用点，不看文案本身**
+`NasReceipt(kind = RECYCLED, ...)` —— **显式传 kind** ⇒ 文案随便迁，判型不依赖文字。
+`NasReceiptPolicy.fromLegacyText(text)` —— **前缀兜底** ⇒ 一个字都别迁：一旦迁了，英文环境下
+`startsWith("已撤销")` 永远不匹配 ⇒ 静默退化成 `OTHER` ⇒ 4s/6s 撤销窗口掉到 2.5s，**且没有任何测试会报红**。
+这比"看文案是否以「已」开头"精确得多。`CollectionPages` 那 10 条之所以全不迁，就是它们最终喂给 `fromLegacyText`。
+
+**② `CardPlaceResolver` 34 条全不迁的理由**
+`lastOutcome` 早就**不上屏**了（r614 删掉整块），剩下 24 条全部经 `CrashLog` 的诊断导出给用户看。
+迁了就是中英混排（诊断段落里一半英文一半中文），比全中文更难看。
+
+**③ `VisionQueryMap` 61 条**：是「中文词 → 英文 AI 标签」映射（`"河" to listOf("river","stream")`），
+中文用户搜「河」、英文用户搜「river」都能命中，**两端都已工作**。迁进 `strings.xml` 反而会让它变成运行时读不到的数据。**明确不迁。**
+
+## 两个工具/规范教训
+1. **`lq_i18n_baseline.py` 的多行注释状态机有 bug**：遇到 `"""` 开头的 KDoc 又在里面用 `#` 补注释时状态会失步，
+   把后面的普通注释当成字符串内容（`CardPlaceResolver` 被多算了 5 条）。基线数字偏低时先怀疑这个，别急着改代码。
+2. **`ComposableParamOrder` 的 `modifier` 位置**：要求在**无默认值参数之后、有默认值参数之前**，不是"最后一个"。
+   `UndoSnackbar` 把 `undoText = stringResource(...)` 放在 `onUndo` 前面就直接被 lint 拦了。
+
+**门禁**：tests 1579 / 0 / 8 + detekt 0 + lint 0 Error。出货 **717 / 0.62.29**。
 
 ## 🗂 历史与明细
 
