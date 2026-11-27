@@ -306,7 +306,7 @@
 
 ### 0. 一句话现状
 
-- **HEAD**（以 `git log -1` 为准），版本 **727 / 0.62.39-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **HEAD**（以 `git log -1` 为准），版本 **728 / 0.62.40-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
 - **出货包** = `两清-r876-牌堆文案与无障碍进资源-0.62.2.apk`（133,806,144 B / md5 `6ccd2ffa8cfa988602f0ba19449ea66e`）；
   dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=202`（余量 53，**不急**）。**只发 690**，更早全部作废。
 - **GATE** = `testDebugUnitTest` **1558 通过 / 0 失败 / 8 skipped**（⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量）
@@ -2678,6 +2678,77 @@ if (state is SyncUiState.Scanning) { reject(SCANNING); return }
 
 **门禁**：tests **1599** / 0 / 8 + detekt 0 + lint 0 Error。出货 **727 / 0.62.39**。
 **设备实测**：720dp 牌堆 `卡片 [462,2081][499,2110]` / `图库 [582,2081][619,2110]` 正常。
+
+### r912（2026-11-27 18:1x）—— Step 1 抽类 + i18n 第二批 + 并发补丁（出货 728）
+
+## 一、Step 1：NasSyncViewModel 第一次真正减重
+
+**2691 → 2405 行（-286）**，新文件 `NasDuplicateActions.kt` 444 行。
+
+### 边界比原计划小得多
+
+方案里估的是「550 行」，实际**只有 363 行**连续属于「重复组处置」。
+
+差的 187 行在哪：那 550 行是按"从 A 函数到 B 函数"算的，中间夹着 **r647 的对齐抽查（96 行）**——
+那东西和重复组毫无关系。**硬塞进去就是造上帝对象。**
+
+这条要记：**按行号区间估算文件拆分规模，误差可能到 30%**，因为区间里总夹着无关函数。
+
+### 怎么做到"不传 this"
+
+- 状态收进 `@Immutable` 的 `DupState`，VM 侧留 10 个 getter **转调**（调用点不用改）
+- 需要读 VM 的几件事用**函数参数**传：`loadSnapshotDirs` / `isEnabled` / `isConfigured` / `photosRoot`
+- `DupVerdicts` 做了一层**适配器**，这样不用动 `DupVerdictStore.kt` 的入口
+
+**收益**：14 条新测试可以直接构造这个类，**不用真 VM、不用真 NAS**。
+
+### 唯一的理论行为差异
+
+11 个字段合成 1 个 `@Immutable` state ⇒ 任一字段变化会让"读过任一字段"的组合项失效
+⇒ `DeckScreen` 的 `remember(key = nasDuplicateGroups)` 会多一次很轻的重组。
+
+**这是 @Immutable 换 snapshot 细粒度的代价**，不是 bug。
+
+## 二、两个并发 bug：补丁来自"残留审计"，不是我发现的
+
+上一轮修 `state` 卡 `Scanning` 时顺带发现三处残留，这轮落下两处：
+
+| 优先级 | 问题 | 后果 |
+|---|---|---|
+| **P0** | `quarantineNasDirect` 没有"批量正在跑"的闸门 | 批量隔离中滑到「大小不同组」的卡片 ⇒ **并发发第二个 MOVE** ⇒ 覆盖 `lastNasQuarantineMoves` ⇒ **批量那批的撤销永久丢失**（MOVE 不可逆） |
+| **P1** | `cleanBacklog` 入口不清 `lastCleanFailures` | 用户按「重试」重跑的是**上一轮**的勾选，还会以为这次取消造成了 N 项失败 |
+
+### P0 的谓词：**不是** `state is Scanning`
+
+`cleanBacklog` 自己的闸门是 `state is Scanning`，但**不能照抄**——那会把「扫描期间在牌堆上滑」
+也一并禁掉，而用户从没报过扫描时不能滑。**那是行为变更，不是本 bug 的范围。**
+
+用 `phase == CLEANUP`，精确等于"批量隔离正在跑"。
+
+**这类"照抄隔壁的判据"是最容易引入行为回归的做法**——同一个状态类型，不同 phase 的语义完全不同。
+
+## 三、i18n 第二批：90 → 76
+
+迁了 8 个文件 49 处，+41 条新资源（中英成对）。
+
+**顺带查出两处死代码**（只报告，没删）：
+- `DuplicateInventory.summaryLines()` —— 全仓零生产调用方
+- `DeckBulkGate.evaluate()` —— 只有单测在调
+
+**死代码该删，不该迁。** 迁它等于给死代码续命。
+
+## 四、设备实测（720dp）
+
+| 验的 | 结果 |
+|---|---|
+| 2 处 FilterDock | **确认抬升生效**（bottom=2135，不是塌陷）✅ |
+| TutorialScreen 两个浮标 | **确认是误报**（都在 160/220dp 演示卡内，不是屏幕底缘）✅ |
+| 320dp 回归 | 牌堆切换器 / dock / Tutorial **三组数字与改前逐字一致** ✅ |
+
+**新发现**：教程页的「下一步」按钮也是 `[0,0][0,0]` —— 同样的 a11y 缺陷，**待拍板**
+（教程是一次性的，但用户按 bounds 点不到"下一步"是阻断性的）。
+
+**门禁**：tests **1613** / 0 / 8 + detekt 0 + lint 0 Error。出货 **728 / 0.62.40**。
 
 ## 🗂 历史与明细
 
