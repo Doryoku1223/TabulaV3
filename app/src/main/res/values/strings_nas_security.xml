@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- NAS 连接安全提示（NasSyncScreen 连接区，紧挨 WebDAV 地址输入框）。task: small-fixes -->
+<resources>
+    <!-- 只说清现状（明文）与可执行的选择（VPN / 自建网络），不承诺 App 不支持的 HTTPS。 -->
+    <string name="nas_security_cleartext_note">账号与口令在局域网内以明文传输；公用 Wi-Fi 下建议改用 VPN，或只在自建网络中使用。</string>
+</resources>

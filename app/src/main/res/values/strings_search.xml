@@ -14,7 +14,6 @@
     <string name="search_no_result_detail_no_index">文字索引还没建立，照片上的文字暂时搜不到；先建立索引再搜。</string>
 
     <string name="search_filter_empty_title">这份来源下没有结果</string>
-    <string name="search_filter_empty_detail">切到「全部」能看到 %1$d 张。</string>
 
     <string name="search_result_line_all">找到 %1$d 张 · 文字 %2$d · 场景 %3$d · %4$d 个相册</string>
     <string name="search_result_line_text">找到 %1$d 张 · 照片文字命中 %2$d 张 · %3$d 个相册</string>
@@ -27,7 +26,6 @@
 
     <string name="search_back">返回</string>
     <string name="search_clear">清空</string>
-    <string name="search_album_count">%1$d 张</string>
 
     <string name="search_source_all">全部</string>
     <string name="search_source_text">图片文字</string>

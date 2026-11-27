@@ -4,7 +4,6 @@
 
     <!-- 顶栏 -->
     <string name="dup_list_title">重复照片清理</string>
-    <string name="dup_list_pair_count">%1$d 对</string>
     <string name="dup_list_detecting">正在比对全库…</string>
 
     <!-- 双窗 / 缩放 / 手势 -->
@@ -46,7 +45,6 @@
     <string name="dup_list_handled_empty">没有已处理记录。</string>
     <string name="dup_list_decision_skipped">已跳过</string>
     <string name="dup_list_decision_kept_two">已保留两张</string>
-    <string name="dup_list_handled_time_group"> · %1$d 张</string>
     <string name="dup_list_handled_gone">该组已随照片变化消失</string>
     <string name="dup_list_action_reprocess">重新处理</string>
     <string name="dup_list_action_clear_record">清除记录</string>

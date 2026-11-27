@@ -23,7 +23,6 @@
     <string name="tag_mgmt_lock_item_desc">拖动排序后，顺序在有效期内保持不变</string>
     <string name="tag_mgmt_lock_sheet_title">拖动排序保持天数</string>
     <string name="tag_mgmt_lock_sheet_desc">拖动排序后，顺序将在有效期内保持不变；到期后恢复按图集张数倒序</string>
-    <string name="tag_mgmt_days">%1$d 天</string>
 
     <!-- 重置 -->
     <string name="tag_mgmt_section_reset_title">重置</string>
@@ -39,9 +38,5 @@
     <string name="tag_mgmt_drag_handle_desc">长按拖动排序</string>
     <string name="tag_mgmt_hide">隐藏</string>
     <string name="tag_mgmt_show">显示</string>
-
-    <!-- 图集张数 -->
-    <string name="tag_mgmt_photo_count">%1$d 张</string>
-    <string name="tag_mgmt_excluded_photo_count">已屏蔽 · %1$d 张</string>
 
 </resources>

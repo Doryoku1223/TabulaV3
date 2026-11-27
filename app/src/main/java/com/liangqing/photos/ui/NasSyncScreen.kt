@@ -1152,6 +1152,8 @@ private fun ConnectionFields(vm: NasSyncViewModel) {
 
     Column(Modifier.padding(16.dp), Arrangement.spacedBy(10.dp)) {
         OutlinedTextField(endpoint, { endpoint = it }, label = { Text(stringResource(R.string.nas_sync_field_endpoint)) }, singleLine = true, colors = fieldColors, modifier = Modifier.fillMaxWidth())
+        // task: small-fixes —— NAS 走 http:// 明文，紧挨地址框说清风险与可执行选择（不承诺 App 不支持的 HTTPS）。
+        Detail(stringResource(R.string.nas_security_cleartext_note), LqColor.secondaryText())
         OutlinedTextField(username, { username = it }, label = { Text(stringResource(R.string.nas_sync_field_username)) }, singleLine = true, colors = fieldColors, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(
             password, { password = it },

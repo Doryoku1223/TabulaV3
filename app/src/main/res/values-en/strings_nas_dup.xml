@@ -17,7 +17,6 @@
     <!-- Verification result / rule -->
     <string name="nas_dup_verify_running">Verifying in background %1$d / %2$d groups…</string>
     <string name="nas_dup_verify_done_differs">%1$d groups verified · %2$d differ in content</string>
-    <string name="nas_dup_verify_done">%1$d groups verified</string>
     <string name="nas_dup_verify_auto">Content will be verified automatically (first and last 256 KB)</string>
     <string name="nas_dup_scanned_at">Scanned at %1$s.</string>
     <string name="nas_dup_rule">Rule: group by file size (≥ 1 MB, ≥ 2 copies), then take the first 256 KB + last 256 KB of each copy and compute SHA-256. Verification starts automatically when this page opens; results are kept per file version, so unchanged files are not re-checked.%1$s</string>
@@ -29,7 +28,6 @@
 
     <!-- List / progress / footer -->
     <string name="nas_dup_quarantining">Moving to quarantine %1$d / %2$d …</string>
-    <string name="nas_dup_kept_count">%1$d groups kept (not in the list)</string>
     <string name="nas_dup_undo">Undo</string>
     <string name="nas_dup_footer_note">Quarantine = move redundant copies into the NAS quarantine area (they can be restored from there); no files are deleted. Permanent deletion has to be done by you in the NAS app or web page.</string>
 
@@ -63,7 +61,6 @@
     <!-- Group card -->
     <string name="nas_dup_group_index">Group %1$d</string>
     <string name="nas_dup_releasable">%1$s reclaimable</string>
-    <string name="nas_dup_group_members">%1$d copies · %2$s each</string>
     <string name="nas_dup_keep_hint">(tap the circle on the right of each row to adjust what is kept)</string>
     <string name="nas_dup_selected_yes">This group is selected</string>
     <string name="nas_dup_selected_no">Select this group</string>

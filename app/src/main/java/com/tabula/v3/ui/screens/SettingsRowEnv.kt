@@ -396,7 +396,8 @@ internal fun buildGestureRows(env: SettingsRowEnv, query: String): List<Settings
                         title = env.context.getString(R.string.settings_row_album_tags),
                         value = run {
                             val total = display.hiddenAlbumCount + display.excludedAlbumCount
-                            if (total > 0) context.getString(R.string.settings_env_album_tags_count, total) else ""
+                            // task: plurals
+                            if (total > 0) context.resources.getQuantityString(R.plurals.settings_env_album_tags_count, total, total) else ""
                         },
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor,
@@ -438,7 +439,7 @@ internal fun buildDataRows(env: SettingsRowEnv, query: String): List<SettingsRow
                         icon = Icons.Outlined.Image,
                         iconTint = LqColor.AccentBlue, // Blue
                         title = env.context.getString(R.string.settings_row_photo_library),
-                        value = context.getString(R.string.settings_env_photo_library_count, display.imageCount),
+                        value = context.resources.getQuantityString(R.plurals.settings_env_photo_library_count, display.imageCount, display.imageCount),
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor,
                         // r661（用户要求）：这两行原来只报个数、点了没反应。
@@ -455,7 +456,7 @@ internal fun buildDataRows(env: SettingsRowEnv, query: String): List<SettingsRow
                         icon = Icons.Outlined.Delete,
                         iconTint = Color(0xFFFF9F0A), // Orange
                         title = env.context.getString(R.string.settings_row_recycle_bin),
-                        value = context.getString(R.string.settings_env_recycle_bin_count, display.trashCount),
+                        value = context.resources.getQuantityString(R.plurals.settings_env_recycle_bin_count, display.trashCount, display.trashCount),
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor,
                         // r661（用户要求）：这两行原来只报个数、点了没反应。

@@ -20,6 +20,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -46,6 +48,7 @@ import com.tabula.v3.data.model.ImageFile
 import com.tabula.v3.ui.theme.LqColor
 import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
+import com.tabula.v3.ui.components.EmptyStateView
 import com.tabula.v3.ui.components.LqTopBar
 
 /**
@@ -153,11 +156,15 @@ fun TopLargeFilesScreen(
         }
 
         if (list.isEmpty()) {
+            // task: empty-state-unify —— 空列表占位统一到共享 EmptyStateView（图标圆底 + 粗体标题）。
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(
-                    text = if (showVideos) stringResource(R.string.tlf_empty_videos) else stringResource(R.string.tlf_empty_photos),
-                    color = secondaryTextColor,
-                    fontSize = LqFont.Callout
+                EmptyStateView(
+                    icon = if (showVideos) Icons.Outlined.Movie else Icons.Outlined.Image,
+                    title = if (showVideos) {
+                        stringResource(R.string.tlf_empty_videos)
+                    } else {
+                        stringResource(R.string.tlf_empty_photos)
+                    }
                 )
             }
             return@Column

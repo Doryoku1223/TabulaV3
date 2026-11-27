@@ -23,7 +23,6 @@
     <string name="tag_mgmt_lock_item_desc">After you drag to reorder, the order stays for the set period</string>
     <string name="tag_mgmt_lock_sheet_title">Keep drag order for</string>
     <string name="tag_mgmt_lock_sheet_desc">After you drag to reorder, the order stays for the set period; once it expires, tags return to photo-count order, highest first</string>
-    <string name="tag_mgmt_days">%1$d days</string>
 
     <!-- Reset -->
     <string name="tag_mgmt_section_reset_title">Reset</string>
@@ -39,9 +38,5 @@
     <string name="tag_mgmt_drag_handle_desc">Long-press to drag and reorder</string>
     <string name="tag_mgmt_hide">Hide</string>
     <string name="tag_mgmt_show">Show</string>
-
-    <!-- Photo count -->
-    <string name="tag_mgmt_photo_count">%1$d photos</string>
-    <string name="tag_mgmt_excluded_photo_count">Blocked · %1$d photos</string>
 
 </resources>

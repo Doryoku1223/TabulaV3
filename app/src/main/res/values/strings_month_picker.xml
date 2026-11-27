@@ -2,7 +2,6 @@
 <!-- 月份 Tab 三级下钻选择器（MonthDrilldownPicker）文案 -->
 <resources>
     <!-- 年层：年份行（张数 / 占用 · 含视频） -->
-    <string name="month_picker_count">%1$d 张</string>
     <string name="month_picker_year_note">约 %1$s · 含视频 %2$d</string>
     <string name="month_picker_year_note_empty">含视频 0</string>
 

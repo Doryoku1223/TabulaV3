@@ -6,7 +6,6 @@
     <!-- Top bar / selection -->
     <string name="cs_select_all">Select all</string>
     <string name="cs_deselect_all">Deselect all</string>
-    <string name="cs_item_count">%1$d items</string>
     <string name="cs_filtered_count">%1$d of %2$d items</string>
 
     <!-- Top bar icons (accessibility / search field) -->

@@ -14,7 +14,6 @@
     <string name="ocr_stop_keep_partial">Stop (completed work is kept)</string>
     <string name="ocr_wait_album_load">Waiting for library to load</string>
     <string name="ocr_status_done">Done</string>
-    <string name="ocr_text_start">Build Index (%1$d photos)</string>
     <string name="ocr_text_clear">Clear Index (Rebuild)</string>
     <string name="ocr_text_info">Recognizes text in all photos on your phone (videos excluded), starting with the most recent shots, so stopping halfway still covers what you are most likely to search. About 0.1–0.2 s per photo, roughly 15–30 minutes for 10,000 photos; run it while charging. Recognition runs on a background thread, so you can keep organizing while it works. Leaving this page or tapping Stop interrupts it; completed work is kept and resumes next time. The index can be rebuilt anytime and never affects your photos.</string>
 
@@ -26,7 +25,6 @@
     <string name="ocr_vision_progress">%1$d / %2$d photos recognized</string>
     <string name="ocr_vision_empty">No photos read yet. The total appears once your library finishes loading.</string>
     <string name="ocr_vision_all_done">All recognized. You can now search by scene or object.</string>
-    <string name="ocr_vision_start">Start Recognizing (%1$d photos)</string>
     <string name="ocr_vision_clear">Clear Recognition Records (Redo)</string>
     <string name="ocr_vision_info">Recognizes what is in the picture: rivers, sea, mountains, sky, cats and dogs, cars, food, buildings, and 400+ other categories. Chinese searches map automatically to English labels (the model only outputs English). Photos it cannot recognize simply will not be found; it never guesses.</string>
 </resources>

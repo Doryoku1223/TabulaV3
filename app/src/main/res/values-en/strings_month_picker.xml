@@ -2,7 +2,6 @@
 <!-- Month Tab three-level drilldown picker (MonthDrilldownPicker) -->
 <resources>
     <!-- Year layer: year row (count / size · videos) -->
-    <string name="month_picker_count">%1$d photos</string>
     <string name="month_picker_year_note">About %1$s · %2$d videos</string>
     <string name="month_picker_year_note_empty">0 videos</string>
 

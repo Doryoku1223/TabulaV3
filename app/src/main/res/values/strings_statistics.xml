@@ -60,9 +60,6 @@
     <string name="statistics_trend_range">近 %1$d 天</string>
     <string name="statistics_trend_total">共 %1$d 张</string>
 
-    <!-- 张数（账本三格 / 相册行共用） -->
-    <string name="statistics_count_photos">%1$d 张</string>
-
     <!-- 存储概览卡片 -->
     <string name="statistics_overview_image_total">图片总量</string>
     <string name="statistics_overview_device_storage">设备存储</string>
@@ -71,7 +68,6 @@
 
     <!-- 相册占用详情 -->
     <string name="statistics_album_section_title">相册占用详情</string>
-    <string name="statistics_album_section_count">%1$d 个相册</string>
 
     <!-- 上次扫描的相对时间 -->
     <string name="statistics_time_just_now">刚刚</string>

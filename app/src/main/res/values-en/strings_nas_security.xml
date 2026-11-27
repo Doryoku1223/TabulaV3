@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- NAS connection security note (NasSyncScreen, next to the WebDAV address field). task: small-fixes -->
+<resources>
+    <string name="nas_security_cleartext_note">Your account and password are sent unencrypted over the local network. On public Wi-Fi, use a VPN or connect only to a network you control.</string>
+</resources>

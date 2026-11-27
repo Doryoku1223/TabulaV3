@@ -42,6 +42,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -367,7 +368,8 @@ private fun PickerYearLayerContent(p: PickerYearLayerParams) {
                     gapPx.toInt() +
                     // 与下方渲染同一条资源：量测与显示必须同一份文案（含英文），否则宽度对不上。
                     measurer.measure(
-                        context.getString(R.string.month_picker_count, yAgg?.total ?: 0),
+                        // task: plurals
+                        context.resources.getQuantityString(R.plurals.month_picker_count, yAgg?.total ?: 0, yAgg?.total ?: 0),
                         yearCountStyle
                     ).size.width
                 val note: Int = measurer.measure(
@@ -432,7 +434,7 @@ private fun PickerYearLayerContent(p: PickerYearLayerParams) {
                         )
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            text = stringResource(R.string.month_picker_count, yAgg?.total ?: 0),
+                            text = pluralStringResource(R.plurals.month_picker_count, yAgg?.total ?: 0, yAgg?.total ?: 0),
                             color = if (expanded) p.accentColor else p.textColor,
                             fontSize = LqFont.Caption,
                             fontWeight = FontWeight.Medium,

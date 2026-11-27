@@ -14,7 +14,6 @@
     <string name="search_no_result_detail_no_index">The text index hasn\'t been built, so text in photos can\'t be searched yet. Build the index first.</string>
 
     <string name="search_filter_empty_title">No results in this source</string>
-    <string name="search_filter_empty_detail">Switch to “All” to see %1$d photos.</string>
 
     <string name="search_result_line_all">Found %1$d photos · Text %2$d · Scenes %3$d · %4$d albums</string>
     <string name="search_result_line_text">Found %1$d photos · %2$d text matches · %3$d albums</string>
@@ -27,7 +26,6 @@
 
     <string name="search_back">Back</string>
     <string name="search_clear">Clear</string>
-    <string name="search_album_count">%1$d photos</string>
 
     <string name="search_source_all">All</string>
     <string name="search_source_text">Photo text</string>

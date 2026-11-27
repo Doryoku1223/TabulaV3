@@ -33,13 +33,6 @@
     <string name="settings_env_quick_action_note">浏览照片时显示快捷按钮，左侧上一张、右侧下一张，长按可拖动调整位置。</string>
     <string name="settings_env_reset_button_toast">按钮位置已重置</string>
 
-    <!-- 手势：图集标签 -->
-    <string name="settings_env_album_tags_count">%1$d 个图集</string>
-
-    <!-- 数据与存储 -->
-    <string name="settings_env_photo_library_count">%1$d 张</string>
-    <string name="settings_env_recycle_bin_count">%1$d 项</string>
-
     <!-- 索引：本地索引行当前值 -->
     <string name="settings_env_index_not_built">未建立</string>
     <string name="settings_env_index_completed">文字 · 场景 已完成</string>

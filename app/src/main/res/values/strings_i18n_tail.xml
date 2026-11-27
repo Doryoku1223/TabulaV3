@@ -5,7 +5,6 @@
     <string name="oa_title">其他图集</string>
     <string name="oa_subtitle">%1$d 个图集 · %2$d 张照片</string>
     <string name="oa_hint">这些图集因照片较少被自动收纳。点击可查看，点击取出可固定到主图集列表。</string>
-    <string name="oa_photo_count">%1$d 张照片</string>
     <string name="oa_unpin">取出</string>
 
     <!-- NasHistoryScreen：空态说明 / 目录核对入口 / 名单为空 -->

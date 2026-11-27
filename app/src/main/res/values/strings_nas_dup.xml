@@ -17,7 +17,6 @@
     <!-- 校验结论 / 判定口径 -->
     <string name="nas_dup_verify_running">后台校验内容 %1$d / %2$d 组…</string>
     <string name="nas_dup_verify_done_differs">已校验 %1$d 组 · 内容不同 %2$d 组</string>
-    <string name="nas_dup_verify_done">已校验 %1$d 组</string>
     <string name="nas_dup_verify_auto">将自动校验内容（首尾各 256 KB）</string>
     <string name="nas_dup_scanned_at">盘点于 %1$s。</string>
     <string name="nas_dup_rule">判定口径：先按文件大小分组（≥ 1 MB、≥ 2 份），再对每份取头 256 KB + 尾 256 KB 算 SHA-256。进页自动校验；结论按文件版本记住，文件没变不重复跑。%1$s</string>
@@ -29,7 +28,6 @@
 
     <!-- 列表 / 进度 / 页脚 -->
     <string name="nas_dup_quarantining">正在移入隔离区 %1$d / %2$d …</string>
-    <string name="nas_dup_kept_count">已保留 %1$d 组（不在清单里）</string>
     <string name="nas_dup_undo">撤销</string>
     <string name="nas_dup_footer_note">隔离 = 把冗余副本搬进 NAS 隔离区（可在隔离区放回），不删除任何文件。彻底删除需你自己在 NAS 的 App / 网页里做。</string>
 
@@ -63,7 +61,6 @@
     <!-- 组卡 -->
     <string name="nas_dup_group_index">第 %1$d 组</string>
     <string name="nas_dup_releasable">可释放 %1$s</string>
-    <string name="nas_dup_group_members">%1$d 份 · 每份 %2$s</string>
     <string name="nas_dup_keep_hint">（点每行右侧圆圈调整保留）</string>
     <string name="nas_dup_selected_yes">已选中这一组</string>
     <string name="nas_dup_selected_no">选中这一组</string>

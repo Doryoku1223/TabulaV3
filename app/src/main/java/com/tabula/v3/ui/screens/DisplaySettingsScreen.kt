@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -140,7 +141,8 @@ fun DisplaySettingsScreen(
                     icon = Icons.Outlined.Numbers,
                     iconTint = Color(0xFF30D158), // Green
                     title = stringResource(R.string.display_batch_size_title),
-                    value = stringResource(R.string.display_batch_size_value, batchSize),
+                    // task: plurals
+                    value = pluralStringResource(R.plurals.display_batch_size_value, batchSize, batchSize),
                     textColor = textColor,
                     secondaryTextColor = secondaryTextColor,
                     onClick = {
@@ -347,7 +349,7 @@ fun DisplaySettingsScreen(
             textColor = textColor
         ) {
             listOf(5, 10, 15, 20, 30).forEach { size ->
-                OptionItem(stringResource(R.string.display_batch_size_value, size), batchSize == size, accentColor, textColor) {
+                OptionItem(pluralStringResource(R.plurals.display_batch_size_value, size, size), batchSize == size, accentColor, textColor) {
                     onBatchSizeChange(size)
                     showBatchSizeSheet = false
                 }

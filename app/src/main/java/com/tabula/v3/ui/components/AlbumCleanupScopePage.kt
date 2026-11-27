@@ -412,38 +412,34 @@ fun AlbumCleanupScopePage(
                 CleanupMode.ALBUM -> {
                     // 图集列表
                     if (displayAlbums.isEmpty()) {
-                        // 空状态
+                        // task: empty-state-unify —— 图集空态统一到 EmptyStateView（标题/描述字号与间距）。
+                        // 图标是有语义的「完成」勾（48dp、无灰圆底），走 header 槽原样保留：
+                        // 套上通用空态圆底会被读成「这里没东西」，而这句可能是「所有图集都整理完了」。
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(48.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Icon(
-                                    imageVector = Icons.Outlined.CheckCircle,
-                                    contentDescription = null,
-                                    tint = secondaryTextColor,
-                                    modifier = Modifier.size(48.dp)
-                                )
-                                Spacer(modifier = Modifier.height(16.dp))
+                            EmptyStateView(
+                                icon = Icons.Outlined.CheckCircle,
                                 // 带范围时绝不能说"所有图集已整理完毕" —— 那是"这个范围里没有"，
                                 // 说成"整理完了"会让人以为已经清过，直接跳过这批。
-                                Text(
-                                    text = if (scope.isDefault) stringResource(R.string.scope_album_all_done)
-                                    else stringResource(R.string.scope_album_none_in_scope),
-                                    color = secondaryTextColor,
-                                    fontSize = LqFont.Callout
-                                )
-                                if (!scope.isDefault) {
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    Text(
-                                        text = stringResource(R.string.scope_album_none_hint),
-                                        color = secondaryTextColor,
-                                        fontSize = LqFont.Caption
+                                title = if (scope.isDefault) stringResource(R.string.scope_album_all_done)
+                                else stringResource(R.string.scope_album_none_in_scope),
+                                description = if (!scope.isDefault) {
+                                    stringResource(R.string.scope_album_none_hint)
+                                } else null,
+                                descriptionCentered = true,
+                                header = {
+                                    Icon(
+                                        imageVector = Icons.Outlined.CheckCircle,
+                                        contentDescription = null,
+                                        tint = secondaryTextColor,
+                                        modifier = Modifier.size(48.dp)
                                     )
                                 }
-                            }
+                            )
                         }
                     } else {
                         LazyColumn(

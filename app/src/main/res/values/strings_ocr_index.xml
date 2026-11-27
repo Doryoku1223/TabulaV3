@@ -14,7 +14,6 @@
     <string name="ocr_stop_keep_partial">停止（已完成的会保留）</string>
     <string name="ocr_wait_album_load">等相册加载完成</string>
     <string name="ocr_status_done">已完成</string>
-    <string name="ocr_text_start">开始建立索引（%1$d 张）</string>
     <string name="ocr_text_clear">清空索引（重新建立）</string>
     <string name="ocr_text_info">识别手机里所有照片上的文字（不含视频），最近拍摄的优先建，中途停下来也已经覆盖了最可能搜的内容。一张约 0.1–0.2 秒，一万张约 15–30 分钟，建议插电时跑。识别在后台线程跑，可以边整理边建；离开本页或点停止都会中断，已完成的部分保留，下次接着跑。索引库可随时重建，不影响任何照片。</string>
 
@@ -26,7 +25,6 @@
     <string name="ocr_vision_progress">已识别 %1$d / %2$d 张照片</string>
     <string name="ocr_vision_empty">还没读到照片。相册加载完成后会显示总数。</string>
     <string name="ocr_vision_all_done">已全部识别，可以按场景/物品搜索了。</string>
-    <string name="ocr_vision_start">开始识别（%1$d 张）</string>
     <string name="ocr_vision_clear">清空识别记录（重新识别）</string>
     <string name="ocr_vision_info">认画面里的东西：河流、海、山、天空、猫狗、车、食物、建筑等 400 多类。中文搜索会自动对应到英文标签（模型只产出英文）；认不出的照片就是搜不到，不会瞎猜。</string>
 </resources>

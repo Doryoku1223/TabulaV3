@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- task: plurals —— 计数文案的英文单复数形态（中文侧只有 other，见 values/strings_plurals.xml） -->
+<resources>
+
+    <!-- 标签管理 -->
+    <plurals name="tag_mgmt_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <plurals name="tag_mgmt_photo_count">
+        <item quantity="one">%1$d photo</item>
+        <item quantity="other">%1$d photos</item>
+    </plurals>
+    <plurals name="tag_mgmt_excluded_photo_count">
+        <item quantity="one">Blocked · %1$d photo</item>
+        <item quantity="other">Blocked · %1$d photos</item>
+    </plurals>
+
+    <!-- 合集页壳 -->
+    <plurals name="cs_item_count">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
+
+    <!-- 重复照片列表 -->
+    <plurals name="dup_list_pair_count">
+        <item quantity="one">%1$d pair</item>
+        <item quantity="other">%1$d pairs</item>
+    </plurals>
+    <plurals name="dup_list_handled_time_group">
+        <item quantity="one"> · %1$d photo</item>
+        <item quantity="other"> · %1$d photos</item>
+    </plurals>
+
+    <!-- 图库 -->
+    <plurals name="gallery_album_count">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
+
+    <!-- 设置 · 环境 -->
+    <plurals name="settings_env_album_tags_count">
+        <item quantity="one">%1$d album</item>
+        <item quantity="other">%1$d albums</item>
+    </plurals>
+    <plurals name="settings_env_photo_library_count">
+        <item quantity="one">%1$d photo</item>
+        <item quantity="other">%1$d photos</item>
+    </plurals>
+    <plurals name="settings_env_recycle_bin_count">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
+
+    <!-- 显示设置 -->
+    <plurals name="display_batch_size_value">
+        <item quantity="one">%1$d photo</item>
+        <item quantity="other">%1$d photos</item>
+    </plurals>
+
+    <!-- 月份选择器 -->
+    <plurals name="month_picker_count">
+        <item quantity="one">%1$d photo</item>
+        <item quantity="other">%1$d photos</item>
+    </plurals>
+
+    <!-- 其它图集 -->
+    <plurals name="oa_photo_count">
+        <item quantity="one">%1$d photo</item>
+        <item quantity="other">%1$d photos</item>
+    </plurals>
+
+    <!-- 搜索 -->
+    <plurals name="search_album_count">
+        <item quantity="one">%1$d photo</item>
+        <item quantity="other">%1$d photos</item>
+    </plurals>
+    <plurals name="search_filter_empty_detail">
+        <item quantity="one">Switch to “All” to see %1$d photo.</item>
+        <item quantity="other">Switch to “All” to see %1$d photos.</item>
+    </plurals>
+
+    <!-- 统计 -->
+    <plurals name="statistics_album_section_count">
+        <item quantity="one">%1$d album</item>
+        <item quantity="other">%1$d albums</item>
+    </plurals>
+    <plurals name="statistics_count_photos">
+        <item quantity="one">%1$d photo</item>
+        <item quantity="other">%1$d photos</item>
+    </plurals>
+
+    <!-- 整理模式 -->
+    <plurals name="deck_tag_remaining_group">
+        <item quantity="one">This group has %1$d photo left</item>
+        <item quantity="other">This group has %1$d photos left</item>
+    </plurals>
+
+    <!-- 顶栏计数 -->
+    <plurals name="tb_cleanup_photos">
+        <item quantity="one">%1$d photo · %2$d left</item>
+        <item quantity="other">%1$d photos · %2$d left</item>
+    </plurals>
+    <plurals name="tb_cleanup_groups">
+        <item quantity="one">%1$d group · %2$d left</item>
+        <item quantity="other">%1$d groups · %2$d left</item>
+    </plurals>
+
+    <!-- NAS 重复组 -->
+    <plurals name="nas_dup_group_members">
+        <item quantity="one">%1$d copy · %2$s each</item>
+        <item quantity="other">%1$d copies · %2$s each</item>
+    </plurals>
+    <plurals name="nas_dup_verify_done">
+        <item quantity="one">%1$d group verified</item>
+        <item quantity="other">%1$d groups verified</item>
+    </plurals>
+    <plurals name="nas_dup_kept_count">
+        <item quantity="one">%1$d group kept (not in the list)</item>
+        <item quantity="other">%1$d groups kept (not in the list)</item>
+    </plurals>
+
+    <!-- OCR 索引 -->
+    <plurals name="ocr_text_start">
+        <item quantity="one">Build Index (%1$d photo)</item>
+        <item quantity="other">Build Index (%1$d photos)</item>
+    </plurals>
+    <plurals name="ocr_vision_start">
+        <item quantity="one">Start Recognizing (%1$d photo)</item>
+        <item quantity="other">Start Recognizing (%1$d photos)</item>
+    </plurals>
+</resources>

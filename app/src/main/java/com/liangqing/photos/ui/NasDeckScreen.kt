@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import kotlinx.collections.immutable.ImmutableList
@@ -42,6 +44,7 @@ import com.liangqing.photos.deck.DeckItem
 import com.liangqing.photos.deck.DeckMedia
 import com.liangqing.photos.deck.DeckMetaText
 import com.tabula.v3.data.preferences.SwipeStyle
+import com.tabula.v3.ui.components.EmptyStateView
 import com.tabula.v3.ui.components.FileFacts
 import com.tabula.v3.ui.components.RemoteViewerEntry
 import com.tabula.v3.ui.components.SourceRect
@@ -356,7 +359,6 @@ fun NasDeckScreen(
                 batchTotal = batchTotal,
                 hasMoreBatches = hasMoreBatches,
                 scopeHint = scopeHint,
-                secondary = secondary,
                 onBatchCompletionChange = onBatchCompletionChange,
                 onContinueBatch = onContinueBatch,
                 onRestartBatch = onRestartBatch,
@@ -840,7 +842,6 @@ private fun NasDeckEmptyOrCompleteArea(
     batchTotal: Int,
     hasMoreBatches: Boolean,
     scopeHint: String?,
-    secondary: androidx.compose.ui.graphics.Color,
     onBatchCompletionChange: (Boolean) -> Unit,
     onContinueBatch: () -> Unit,
     onRestartBatch: () -> Unit,
@@ -871,18 +872,16 @@ private fun NasDeckEmptyOrCompleteArea(
             )
         }
     } else {
+        // task: empty-state-unify —— NAS 牌堆空态统一到共享 EmptyStateView：
+        // 主文案当标题、范围提示当描述，字号/间距与手机牌堆、清单页同一口径。
         Box(modifier, contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(context.getString(com.tabula.v3.R.string.nas_empty_hint), color = secondary, fontSize = LqFont.Body)
-                scopeHint?.let {
-                    Text(
-                        it,
-                        color = secondary,
-                        fontSize = LqFont.Caption,
-                        modifier = Modifier.padding(top = 8.dp, start = 24.dp, end = 24.dp)
-                    )
-                }
-            }
+            EmptyStateView(
+                icon = Icons.Outlined.PhotoLibrary,
+                title = context.getString(com.tabula.v3.R.string.nas_empty_hint),
+                description = scopeHint,
+                descriptionCentered = true,
+                modifier = Modifier.padding(horizontal = 24.dp)
+            )
         }
     }
 }

@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -242,10 +243,12 @@ private fun TopBarContent(
                 val statsText = when (cleanup.albumCleanupDisplayMode) {
                     // task: ui-tail-i18n
                     AlbumCleanupDisplayMode.GROUPS ->
-                        stringResource(R.string.tb_cleanup_groups, totalBatchGroups, remainingBatchGroups)
+                        // task: plurals
+                        pluralStringResource(R.plurals.tb_cleanup_groups, totalBatchGroups, totalBatchGroups, remainingBatchGroups)
                     AlbumCleanupDisplayMode.PHOTOS ->
-                        stringResource(
-                            R.string.tb_cleanup_photos,
+                        pluralStringResource(
+                            R.plurals.tb_cleanup_photos,
+                            cleanup.albumCleanupTotalImages,
                             cleanup.albumCleanupTotalImages,
                             displayRemainingImages
                         )

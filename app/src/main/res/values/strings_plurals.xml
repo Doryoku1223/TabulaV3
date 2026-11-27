@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- task: plurals —— 中文没有单复数，只写 other；英文单复数形态见 values-en/strings_plurals.xml -->
+<resources>
+
+    <!-- 标签管理 -->
+    <plurals name="tag_mgmt_days">
+        <item quantity="other">%1$d 天</item>
+    </plurals>
+    <plurals name="tag_mgmt_photo_count">
+        <item quantity="other">%1$d 张</item>
+    </plurals>
+    <plurals name="tag_mgmt_excluded_photo_count">
+        <item quantity="other">已屏蔽 · %1$d 张</item>
+    </plurals>
+
+    <!-- 合集页壳 -->
+    <plurals name="cs_item_count">
+        <item quantity="other">%1$d 项</item>
+    </plurals>
+
+    <!-- 重复照片列表 -->
+    <plurals name="dup_list_pair_count">
+        <item quantity="other">%1$d 对</item>
+    </plurals>
+    <plurals name="dup_list_handled_time_group">
+        <item quantity="other"> · %1$d 张</item>
+    </plurals>
+
+    <!-- 图库 -->
+    <plurals name="gallery_album_count">
+        <item quantity="other">%1$d 张</item>
+    </plurals>
+
+    <!-- 设置 · 环境 -->
+    <plurals name="settings_env_album_tags_count">
+        <item quantity="other">%1$d 个图集</item>
+    </plurals>
+    <plurals name="settings_env_photo_library_count">
+        <item quantity="other">%1$d 张</item>
+    </plurals>
+    <plurals name="settings_env_recycle_bin_count">
+        <item quantity="other">%1$d 项</item>
+    </plurals>
+
+    <!-- 显示设置 -->
+    <plurals name="display_batch_size_value">
+        <item quantity="other">%1$d 张</item>
+    </plurals>
+
+    <!-- 月份选择器 -->
+    <plurals name="month_picker_count">
+        <item quantity="other">%1$d 张</item>
+    </plurals>
+
+    <!-- 其它图集 -->
+    <plurals name="oa_photo_count">
+        <item quantity="other">%1$d 张照片</item>
+    </plurals>
+
+    <!-- 搜索 -->
+    <plurals name="search_album_count">
+        <item quantity="other">%1$d 张</item>
+    </plurals>
+    <plurals name="search_filter_empty_detail">
+        <item quantity="other">切到「全部」能看到 %1$d 张。</item>
+    </plurals>
+
+    <!-- 统计 -->
+    <plurals name="statistics_album_section_count">
+        <item quantity="other">%1$d 个相册</item>
+    </plurals>
+    <plurals name="statistics_count_photos">
+        <item quantity="other">%1$d 张</item>
+    </plurals>
+
+    <!-- 整理模式 -->
+    <plurals name="deck_tag_remaining_group">
+        <item quantity="other">这一组还剩 %1$d 张照片</item>
+    </plurals>
+
+    <!-- 顶栏计数 -->
+    <plurals name="tb_cleanup_photos">
+        <item quantity="other">共 %1$d 张 · 剩余 %2$d 张</item>
+    </plurals>
+    <plurals name="tb_cleanup_groups">
+        <item quantity="other">共 %1$d 组 · 剩余 %2$d 组</item>
+    </plurals>
+
+    <!-- NAS 重复组 -->
+    <plurals name="nas_dup_group_members">
+        <item quantity="other">%1$d 份 · 每份 %2$s</item>
+    </plurals>
+    <plurals name="nas_dup_verify_done">
+        <item quantity="other">已校验 %1$d 组</item>
+    </plurals>
+    <plurals name="nas_dup_kept_count">
+        <item quantity="other">已保留 %1$d 组（不在清单里）</item>
+    </plurals>
+
+    <!-- OCR 索引 -->
+    <plurals name="ocr_text_start">
+        <item quantity="other">开始建立索引（%1$d 张）</item>
+    </plurals>
+    <plurals name="ocr_vision_start">
+        <item quantity="other">开始识别（%1$d 张）</item>
+    </plurals>
+</resources>

@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -241,7 +242,8 @@ internal fun AlbumPickerDialog(
                                     Text(
                                         // 「张」而不是「张照片」：这里只有总数、没有照片/视频的拆分，
                                         // 而总数现在含视频 —— 与图库瓦片同一写法。
-                                        text = stringResource(R.string.gallery_album_count, album.imageCount),
+                                        // task: plurals
+                                        text = pluralStringResource(R.plurals.gallery_album_count, album.imageCount, album.imageCount),
                                         color = secondaryTextColor,
                                         fontSize = LqFont.Caption
                                     )

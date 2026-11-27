@@ -7,7 +7,6 @@
     <!-- 每组数量 -->
     <string name="display_batch_section">每组数量</string>
     <string name="display_batch_size_title">每组显示数量</string>
-    <string name="display_batch_size_value">%1$d 张</string>
     <string name="display_batch_size_note">每次加载的照片数量，数量越多浏览越连贯，但加载时间可能更长</string>
 
     <!-- 卡片样式 -->

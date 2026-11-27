@@ -35,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -216,7 +217,8 @@ fun OcrIndexScreen(
                             text = when {
                                 indexableTotal <= 0 -> stringResource(R.string.ocr_wait_album_load)
                                 remaining == 0 -> stringResource(R.string.ocr_status_done)
-                                else -> stringResource(R.string.ocr_text_start, remaining)
+                                // task: plurals
+                                else -> pluralStringResource(R.plurals.ocr_text_start, remaining, remaining)
                             },
                             onClick = {
                                 // r592：交给进程级执行器 —— 离开本页也会继续跑完。
@@ -422,7 +424,7 @@ private fun VisionSection(
                     text = when {
                         total <= 0 -> stringResource(R.string.ocr_wait_album_load)
                         remaining == 0 -> stringResource(R.string.ocr_status_done)
-                        else -> stringResource(R.string.ocr_vision_start, remaining)
+                        else -> pluralStringResource(R.plurals.ocr_vision_start, remaining, remaining)
                     },
                     onClick = {
                         // r592：同上，交给进程级执行器。

@@ -7,7 +7,6 @@
     <!-- 顶栏 / 选择态 -->
     <string name="cs_select_all">全选</string>
     <string name="cs_deselect_all">取消全选</string>
-    <string name="cs_item_count">%1$d 项</string>
     <string name="cs_filtered_count">筛出 %1$d / 共 %2$d 项</string>
 
     <!-- 顶栏图标（无障碍 / 搜索框） -->

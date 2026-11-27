@@ -68,6 +68,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -644,7 +645,8 @@ fun CollectionScreen(
             onBack = onBack,
             title = title,
             countLine = topInfo ?: if (derived.shown.size == entries.size) {
-                stringResource(R.string.cs_item_count, entries.size)
+                // task: plurals
+                pluralStringResource(R.plurals.cs_item_count, entries.size, entries.size)
             } else {
                 stringResource(R.string.cs_filtered_count, derived.shown.size, entries.size)
             },
@@ -797,7 +799,7 @@ fun CollectionScreen(
                                 local.scrubLines = listOfNotNull(
                                     key?.let { CollectionViewInfo.monthLabel(it) },
                                     key?.let { m ->
-                                        railContext.getString(R.string.cs_item_count, derived.monthCounts[m] ?: 0)
+                                        railContext.resources.getQuantityString(R.plurals.cs_item_count, derived.monthCounts[m] ?: 0, derived.monthCounts[m] ?: 0)
                                     }
                                 )
                                 local.scrollInfoVisible = true

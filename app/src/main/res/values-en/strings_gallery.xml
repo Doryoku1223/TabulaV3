@@ -34,7 +34,6 @@
     <string name="gallery_action_cancel">Cancel</string>
     <string name="gallery_classify_picker_title">Add to album</string>
     <string name="gallery_picker_empty">No other albums available</string>
-    <string name="gallery_album_count">%1$d items</string>
 
     <!-- Confirm dialogs -->
     <string name="gallery_delete_dialog_title">Delete photos</string>

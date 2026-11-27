@@ -63,6 +63,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -354,7 +355,8 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                                     checked,
                                     differsCount
                                 )
-                                checked > 0 -> stringResource(R.string.nas_dup_verify_done, checked)
+                                // task: plurals
+                                checked > 0 -> pluralStringResource(R.plurals.nas_dup_verify_done, checked, checked)
                                 else -> stringResource(R.string.nas_dup_verify_auto)
                             },
                             color = if (differsCount > 0 && !verify.running) Color(0xFFFF9500) else secondaryTextColor,
@@ -496,7 +498,7 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                             if (vm.dupKeptCount > 0) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(
-                                        stringResource(R.string.nas_dup_kept_count, vm.dupKeptCount),
+                                        pluralStringResource(R.plurals.nas_dup_kept_count, vm.dupKeptCount, vm.dupKeptCount),
                                         color = secondaryTextColor,
                                         fontSize = LqFont.Micro
                                     )
@@ -844,8 +846,9 @@ private fun DuplicateGroupCard(
             )
         }
         Text(
-            stringResource(
-                R.string.nas_dup_group_members,
+            pluralStringResource(
+                R.plurals.nas_dup_group_members,
+                members.size,
                 members.size,
                 LqSizeFormat.of(group.sizeBytes)
             ),

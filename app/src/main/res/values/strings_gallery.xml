@@ -34,7 +34,6 @@
     <string name="gallery_action_cancel">取消</string>
     <string name="gallery_classify_picker_title">归类到图集</string>
     <string name="gallery_picker_empty">没有其他图集可选择</string>
-    <string name="gallery_album_count">%1$d 张</string>
 
     <!-- 确认弹窗 -->
     <string name="gallery_delete_dialog_title">删除图片</string>

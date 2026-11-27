@@ -60,9 +60,6 @@
     <string name="statistics_trend_range">Last %1$d days</string>
     <string name="statistics_trend_total">%1$d total</string>
 
-    <!-- Photo count (ledger cells / album row) -->
-    <string name="statistics_count_photos">%1$d photos</string>
-
     <!-- Storage overview card -->
     <string name="statistics_overview_image_total">Photo storage</string>
     <string name="statistics_overview_device_storage">Device storage</string>
@@ -71,7 +68,6 @@
 
     <!-- Storage by album -->
     <string name="statistics_album_section_title">Storage by album</string>
-    <string name="statistics_album_section_count">%1$d albums</string>
 
     <!-- Relative time of last scan -->
     <string name="statistics_time_just_now">Just now</string>

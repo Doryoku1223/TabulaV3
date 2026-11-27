@@ -1,10 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- task: ui-tail-i18n —— 长尾组件里只剩 1–3 条中文的文案。键序与 values-en/strings_ui_tail.xml 一致。 -->
 <resources>
-    <!-- TopBar：图集清理模式进度（组 / 张） -->
-    <string name="tb_cleanup_groups">共 %1$d 组 · 剩余 %2$d 组</string>
-    <string name="tb_cleanup_photos">共 %1$d 张 · 剩余 %2$d 张</string>
-
     <!-- ModeToggle：卡片 / 图库分段 -->
     <string name="mt_card">卡片</string>
     <string name="mt_album">图库</string>

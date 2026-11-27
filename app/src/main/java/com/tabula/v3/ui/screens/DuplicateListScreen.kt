@@ -63,6 +63,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -338,7 +339,8 @@ fun DuplicateListScreen(
                 trailing = if (local.groups != null) {
                     {
                         Text(
-                            text = stringResource(R.string.dup_list_pair_count, pairs.size),
+                            // task: plurals
+                            text = pluralStringResource(R.plurals.dup_list_pair_count, pairs.size, pairs.size),
                             color = colors.secondaryText,
                             fontSize = LqFont.Caption,
                             modifier = Modifier.padding(end = 4.dp)
@@ -986,7 +988,7 @@ private fun HandledRecordsDialog(
                                 Text(
                                     text = if (resolvable)
                                         timeFmt(entry.atMillis) +
-                                            if (skipGroup != null) stringResource(R.string.dup_list_handled_time_group, skipGroup.size) else ""
+                                            if (skipGroup != null) pluralStringResource(R.plurals.dup_list_handled_time_group, skipGroup.size, skipGroup.size) else ""
                                     else stringResource(R.string.dup_list_handled_gone),
                                     color = colors.secondaryText,
                                     fontSize = LqFont.Micro

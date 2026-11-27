@@ -31,6 +31,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material3.Icon
@@ -61,6 +63,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -373,7 +376,7 @@ fun CategorizedAlbumsView(
                     } else {
                         EmptyAlbumHint(
                             text = stringResource(R.string.albums_view_empty_albums),
-                            textColor = secondaryTextColor
+                            icon = Icons.Outlined.PhotoLibrary
                         )
                     }
                 }
@@ -620,7 +623,7 @@ fun CategorizedAlbumsView(
                 item {
                     EmptyAlbumHint(
                         text = stringResource(R.string.albums_view_empty_system_albums),
-                        textColor = secondaryTextColor
+                        icon = Icons.Outlined.Folder
                     )
                 }
             } else {
@@ -694,21 +697,22 @@ private fun SectionHeader(
 @Composable
 private fun EmptyAlbumHint(
     text: String,
-    textColor: Color
+    icon: ImageVector
 ) {
-    Box(
+    // task: empty-state-unify —— 列表内空占位统一到 EmptyStateView（图标圆底 + 粗体标题）。
+    // 原文案里本来就有 \n（中英都是两行：结论 + 操作指引），按既有换行拆成 title/description，
+    // 文字一个不改，只是让第二行按描述样式排；没有换行的（如「暂无系统相册」）整句当标题。
+    val title = text.substringBefore('\n').trim()
+    val description = text.substringAfter('\n', "").trim().ifEmpty { null }
+    EmptyStateView(
+        icon = icon,
+        title = title,
+        description = description,
+        descriptionCentered = true,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 24.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = text,
-            color = textColor,
-            fontSize = LqFont.Body,
-            textAlign = TextAlign.Center
-        )
-    }
+            .padding(horizontal = 20.dp, vertical = 24.dp)
+    )
 }
 
 /**

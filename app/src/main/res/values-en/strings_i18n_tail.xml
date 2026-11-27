@@ -5,7 +5,6 @@
     <string name="oa_title">Other albums</string>
     <string name="oa_subtitle">%1$d albums · %2$d photos</string>
     <string name="oa_hint">These albums were tucked away because they hold few photos. Tap one to open it, or tap Unpin to keep it in the main album list.</string>
-    <string name="oa_photo_count">%1$d photos</string>
     <string name="oa_unpin">Unpin</string>
 
     <!-- NasHistoryScreen -->

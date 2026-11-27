@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import com.tabula.v3.ui.components.EmptyStateView
 import com.tabula.v3.ui.components.lqScreenBackground
 import com.tabula.v3.ui.components.lqGlassSwitchColors
 import androidx.compose.foundation.clickable
@@ -72,6 +73,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -490,7 +492,8 @@ fun AlbumTagManagementScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = stringResource(R.string.tag_mgmt_days, days),
+                            // task: plurals
+                            text = pluralStringResource(R.plurals.tag_mgmt_days, days, days),
                             color = if (isSelected) accentBlue else textColor,
                             fontSize = LqFont.Callout,
                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
@@ -698,33 +701,27 @@ private fun TagEmptyCard(
     message: String,
     description: String
 ) {
-    Column(
+    // task: empty-state-unify —— 标题/描述字号与间距统一到 EmptyStateView；
+    // 40dp 拖动图标有意义（提示可长按排序），走 header 槽原样保留，不套 100dp 灰圆底。
+    EmptyStateView(
+        icon = Icons.Outlined.DragHandle,
+        title = message,
+        description = description,
+        descriptionCentered = true,
+        header = {
+            Icon(
+                imageVector = Icons.Outlined.DragHandle,
+                contentDescription = null,
+                tint = textColor.copy(alpha = 0.3f),
+                modifier = Modifier.size(40.dp)
+            )
+        },
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(cardColor)
-            .padding(vertical = 28.dp, horizontal = 20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Icon(
-            imageVector = Icons.Outlined.DragHandle,
-            contentDescription = null,
-            tint = textColor.copy(alpha = 0.3f),
-            modifier = Modifier.size(40.dp)
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = message,
-            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-            color = textColor.copy(alpha = 0.6f)
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = description,
-            style = MaterialTheme.typography.bodySmall,
-            color = textColor.copy(alpha = 0.4f)
-        )
-    }
+            .padding(vertical = 28.dp, horizontal = 20.dp)
+    )
 }
 
 /**
@@ -821,7 +818,7 @@ private fun TagOrderItem(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = stringResource(R.string.tag_mgmt_photo_count, album.imageCount),
+                text = pluralStringResource(R.plurals.tag_mgmt_photo_count, album.imageCount, album.imageCount),
                 style = MaterialTheme.typography.bodySmall.copy(fontSize = LqFont.Caption),
                 color = secondaryTextColor
             )
@@ -915,9 +912,9 @@ private fun ExcludeAlbumItem(
             )
             Text(
                 text = if (isExcluded) {
-                    stringResource(R.string.tag_mgmt_excluded_photo_count, album.imageCount)
+                    pluralStringResource(R.plurals.tag_mgmt_excluded_photo_count, album.imageCount, album.imageCount)
                 } else {
-                    stringResource(R.string.tag_mgmt_photo_count, album.imageCount)
+                    pluralStringResource(R.plurals.tag_mgmt_photo_count, album.imageCount, album.imageCount)
                 },
                 style = MaterialTheme.typography.bodySmall.copy(fontSize = LqFont.Caption),
                 color = if (isExcluded) accentOrange else secondaryTextColor
@@ -977,7 +974,7 @@ private fun ManualLockDaysItem(
             )
         }
         Text(
-            text = stringResource(R.string.tag_mgmt_days, lockDays),
+            text = pluralStringResource(R.plurals.tag_mgmt_days, lockDays, lockDays),
             color = secondaryTextColor,
             fontSize = LqFont.Body
         )

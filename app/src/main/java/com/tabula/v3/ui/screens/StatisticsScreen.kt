@@ -71,6 +71,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -504,8 +505,10 @@ fun StatisticsScreen(
                         SectionHeader(
                             title = stringResource(R.string.statistics_album_section_title),
                             textColor = textColor,
-                            trailingText = stringResource(
-                                R.string.statistics_album_section_count,
+                            // task: plurals
+                            trailingText = pluralStringResource(
+                                R.plurals.statistics_album_section_count,
+                                scanResult.albumStorageList.size,
                                 scanResult.albumStorageList.size
                             )
                         )
@@ -1018,7 +1021,7 @@ private fun LedgerCell(
             color = secondaryTextColor
         )
         Text(
-            text = stringResource(R.string.statistics_count_photos, count),
+            text = pluralStringResource(R.plurals.statistics_count_photos, count.toInt(), count),
             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
             color = textColor
         )
@@ -1490,7 +1493,7 @@ private fun AlbumStorageRow(
             
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = stringResource(R.string.statistics_count_photos, album.imageCount),
+                    text = pluralStringResource(R.plurals.statistics_count_photos, album.imageCount, album.imageCount),
                     style = MaterialTheme.typography.bodySmall,
                     color = secondaryTextColor
                 )

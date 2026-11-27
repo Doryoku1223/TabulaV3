@@ -33,13 +33,6 @@
     <string name="settings_env_quick_action_note">Show quick buttons while browsing photos: previous on the left, next on the right. Long press to drag and reposition.</string>
     <string name="settings_env_reset_button_toast">Button position reset</string>
 
-    <!-- Gestures: album tags -->
-    <string name="settings_env_album_tags_count">%1$d albums</string>
-
-    <!-- Data and storage -->
-    <string name="settings_env_photo_library_count">%1$d photos</string>
-    <string name="settings_env_recycle_bin_count">%1$d items</string>
-
     <!-- Index: local index row value -->
     <string name="settings_env_index_not_built">Not Built</string>
     <string name="settings_env_index_completed">Text · Scene Complete</string>

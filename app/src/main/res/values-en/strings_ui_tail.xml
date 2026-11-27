@@ -1,10 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- task: ui-tail-i18n —— 英文，键序与 values/strings_ui_tail.xml 一致。 -->
 <resources>
-    <!-- TopBar：图集清理模式进度（组 / 张） -->
-    <string name="tb_cleanup_groups">%1$d groups · %2$d left</string>
-    <string name="tb_cleanup_photos">%1$d photos · %2$d left</string>
-
     <!-- ModeToggle：卡片 / 图库分段 -->
     <string name="mt_card">Cards</string>
     <string name="mt_album">Albums</string>

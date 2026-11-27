@@ -4,7 +4,6 @@
 
     <!-- Top bar -->
     <string name="dup_list_title">Duplicate cleanup</string>
-    <string name="dup_list_pair_count">%1$d pairs</string>
     <string name="dup_list_detecting">Comparing the whole library…</string>
 
     <!-- Dual windows / zoom / gestures -->
@@ -46,7 +45,6 @@
     <string name="dup_list_handled_empty">No handled records.</string>
     <string name="dup_list_decision_skipped">Skipped</string>
     <string name="dup_list_decision_kept_two">Both kept</string>
-    <string name="dup_list_handled_time_group"> · %1$d photos</string>
     <string name="dup_list_handled_gone">This group is gone as the photos changed</string>
     <string name="dup_list_action_reprocess">Reprocess</string>
     <string name="dup_list_action_clear_record">Clear record</string>

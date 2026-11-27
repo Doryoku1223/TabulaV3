@@ -7,7 +7,6 @@
     <!-- Photos per batch -->
     <string name="display_batch_section">Batch Size</string>
     <string name="display_batch_size_title">Photos per Batch</string>
-    <string name="display_batch_size_value">%1$d photos</string>
     <string name="display_batch_size_note">Number of photos loaded each time. More photos make browsing smoother, but loading may take longer.</string>
 
     <!-- Card style -->

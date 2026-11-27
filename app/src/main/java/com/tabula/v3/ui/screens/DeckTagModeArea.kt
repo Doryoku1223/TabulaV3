@@ -27,6 +27,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -98,7 +99,8 @@ internal fun DeckTagModeArea(
                     // 卡片下方统一显示当前批次剩余张数
                     // 图集清理模式的组数信息已在左上角TopBar显示
                     val statusText = if (isAlbumCleanupMode) {
-                        stringResource(R.string.deck_tag_remaining_group, remaining)
+                        // task: plurals
+                        pluralStringResource(R.plurals.deck_tag_remaining_group, remaining, remaining)
                     } else {
                         stringResource(R.string.deck_tag_remaining_pending, remaining)
                     }
@@ -209,7 +211,7 @@ internal fun DeckTagModeArea(
             ) {
                 // 剩余提示 + 下滑归类提示
                 val statusText = if (isAlbumCleanupMode) {
-                    stringResource(R.string.deck_tag_remaining_group, remaining)
+                    pluralStringResource(R.plurals.deck_tag_remaining_group, remaining, remaining)
                 } else {
                     stringResource(R.string.deck_tag_remaining_pending, remaining)
                 }
@@ -267,7 +269,7 @@ private fun DeckFixedTapArea(
         ) {
             // 卡片下方统一显示当前批次剩余张数
             val statusText = if (isAlbumCleanupMode) {
-                stringResource(R.string.deck_tag_remaining_group, remaining)
+                pluralStringResource(R.plurals.deck_tag_remaining_group, remaining, remaining)
             } else {
                 stringResource(R.string.deck_tag_remaining_pending, remaining)
             }

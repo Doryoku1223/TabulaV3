@@ -60,6 +60,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -284,7 +285,8 @@ fun PhotoSearchScreen(
 
                 filteredResults.isEmpty() -> HintBlock(
                     title = stringResource(R.string.search_filter_empty_title),
-                    detail = stringResource(R.string.search_filter_empty_detail, results.size),
+                    // task: plurals
+                    detail = pluralStringResource(R.plurals.search_filter_empty_detail, results.size, results.size),
                     secondaryTextColor = secondaryTextColor
                 )
 
@@ -583,7 +585,7 @@ private fun AlbumGroupHeader(
         )
         Spacer(modifier = Modifier.width(8.dp))
         Text(
-            text = stringResource(R.string.search_album_count, count),
+            text = pluralStringResource(R.plurals.search_album_count, count, count),
             style = MaterialTheme.typography.bodySmall,
             color = secondaryTextColor.copy(alpha = 0.7f)
         )
