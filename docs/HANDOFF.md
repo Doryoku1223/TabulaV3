@@ -306,7 +306,7 @@
 
 ### 0. 一句话现状
 
-- **HEAD**（以 `git log -1` 为准），版本 **719 / 0.62.31-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **HEAD**（以 `git log -1` 为准），版本 **720 / 0.62.32-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
 - **出货包** = `两清-r876-牌堆文案与无障碍进资源-0.62.2.apk`（133,806,144 B / md5 `6ccd2ffa8cfa988602f0ba19449ea66e`）；
   dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=202`（余量 53，**不急**）。**只发 690**，更早全部作废。
 - **GATE** = `testDebugUnitTest` **1558 通过 / 0 失败 / 8 skipped**（⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量）
@@ -2233,6 +2233,62 @@ FixedTagBar / AlbumDropTarget 四处真玻璃文字。
 - **`CollectionScreen` 只有 1217 行**（不是之前以为的 2135），不属于大文件范畴。
 
 **门禁**：tests 1579 / 0 / 8 + detekt 0 + lint 0 Error。出货 **719 / 0.62.31**。
+
+### r904（2026-11-27 12:4x）—— 四路并行：3 处拆分 + i18n 第三批（出货 720）
+
+**i18n 457 → 403 处 / 72 → 58 文件**；三个文件继续瘦身：
+
+| 文件 | 行数 | 外迁到 |
+|---|---|---|
+| `AlbumViewScreen.kt` | 1802 → **1730** | `AlbumContentLeaves.kt`（158 行，三块纯叶子）|
+| `NasSyncScreen.kt` | 1810 → **1566** | `FolderPicker.kt`（289 行）|
+| `AlbumCleanupScopePage.kt` | 1810 → **1410** | `CleanupScopeSection.kt`（431 行）|
+
+dex `AlbumViewScreenKt` 168 → **161**。
+
+## `AlbumContentViewBody` 的结构地图（本轮最值钱的产出，999 行）
+
+**物理不可拆的 119 行**（这是拆分的硬边界，别再试）：
+- **832–950 滚动脊柱**：`LaunchedEffect(visibleMonthIndex)` 与 `snapshotFlow(gridState.layoutInfo)` **分居两端**，
+  拆开等于把一个状态机劈成两个 —— 月份滚动与网格位置就永远对不上。这是整块的核心，必须留在函数里。
+- **grid 与 list 两个 branch**：`gridCells`/`listCells` 两套渲染分居，拆走一个另一个立刻变死代码。
+- 全文件只有**一个 `by` 委托网格**，拆成两份就不再共享同一条滚动链。
+
+**可拆的 10 个候选**（已按风险排序，本轮先做前 3 个共 94 行）：
+| 优先级 | 块 | 行数 | 风险 |
+|---|---|---|---|
+| 1 | `AlbumPlaceIndexNote` | 24 | 低（纯叶子）|
+| 2 | `AlbumFilteredEmptyState` | 13 | 低 |
+| 3 | `AlbumBatchActionBar` | 57 | 低 |
+| 4–6 | 搜索行 / 分组芯片行 / 顶部时间轴 | 各 30–60 | 中（读 local 多个字段）|
+| 7–10 | 侧栏 / 选择模式工具条 / 下拉菜单 / 加载态 | 各 40–90 | 中高（含状态写回）|
+
+**如果要继续拆**：从第 4 个开始必须**先做像素比对**（同状态截图 + `ImageChops.difference` 返 `None`），
+因为第 4 个之后都碰到 `local` 的读写，纯编译通过不能证明行为没变。
+
+## 两条新踩的坑
+
+**① Robolectric 默认 en-US** —— i18n 迁移后，凡是"返回 String 且依赖 Context"的函数，
+测试里的中文断言全部会红（`expected:<414 B · 照片>` vs `was:<414 B · Photo>`）。三种修法：
+- 期望值从**同一资源**构造：`context.getString(R.string.rrl_photo)`（推荐，`RecycleRowLabelTest` 用这个）
+- 测中文措辞的测试加 `@Config(qualifiers = "zh-rCN")`（`TrashConfirmCopyTest` 用这个）
+- 措辞类护栏改读 XML 原文（`ScopeScanCopyTest` 先例）
+
+**② `@Suppress` 的生效范围比想象中窄**
+- 函数级 `@Suppress("SpreadOperator")` **管不到 lambda 内的表达式**（`DuplicateListScreen` 的 `text = ...let { }` 就踩了）
+  ⇒ 要么加在**表达式**上（`@Suppress(...)
+val gapText = ...`），要么整个函数重写
+- 多个分开的 `@Suppress` 会报 "This annotation is not repeatable" ⇒ 必须合成一个 `@Suppress("A", "B")`
+- **`@Suppress` 对 Android Lint 无效**（只对 detekt 有效）⇒ `ComposableParamOrder` 这类 lint 规则必须真修
+
+## 拆分方法论（这轮验证）
+- **纯叶子优先级最高**：零锚点改动、零状态写回、`align` 交给调用点传 modifier
+- **`internal` 不触发 `ModifierMissing`**：反编译确认 `checkModifiersForVisibility` 默认 `only_public`，
+  所以 `private → internal` 不用补 Suppress（这个证据比"照着加"可靠）
+- **护栏跟着代码走**：`source("老文件")` 改成读**新文件**，不是把 N 个文件都塞进去
+  （塞进去会从"必须有"变成"全都必须有"，必红）
+
+**门禁**：tests 1581 / 0 / 8 + detekt 0 + lint 0 Error。出货 **720 / 0.62.32**。
 
 ## 🗂 历史与明细
 
