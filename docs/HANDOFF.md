@@ -306,7 +306,7 @@
 
 ### 0. 一句话现状
 
-- **HEAD**（以 `git log -1` 为准），版本 **715 / 0.62.27-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **HEAD**（以 `git log -1` 为准），版本 **716 / 0.62.28-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
 - **出货包** = `两清-r876-牌堆文案与无障碍进资源-0.62.2.apk`（133,806,144 B / md5 `6ccd2ffa8cfa988602f0ba19449ea66e`）；
   dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=202`（余量 53，**不急**）。**只发 690**，更早全部作废。
 - **GATE** = `testDebugUnitTest` **1558 通过 / 0 失败 / 8 skipped**（⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量）
@@ -2100,6 +2100,38 @@ FixedTagBar / AlbumDropTarget 四处真玻璃文字。
    agent 一律走加法式。**下次派活直接把消费点文件放进白名单**，省一轮返工。
 
 **门禁**：tests 1579 / 0 / 8 + detekt 0 + lint 0 Error + dex **207**。出货 **715 / 0.62.27**。
+
+### r900（2026-11-27 09:0x）—— 四路 i18n + 空路径修复（出货 716）
+
+**661 → 599 处 / 106 → 101 文件（−62）**。
+
+| 文件 | 迁移 | 资源 |
+|---|---|---|
+| `FilterDockSheet` / `AlbumDialogs` / `TopLargeFilesScreen` | 12+10+9 → 0 | `strings_ui_misc` 28 键 |
+| `MediaClassification`（`labelOf`→`labelResOf`） | 11 → 0 | `mc_` 9 键 |
+| `NasSyncScreen` / `FluidCloudService` | 12+11 → 0 | `nss_` 11 + `fcs_` 7 |
+| `WidgetGuideBottomSheet` | 14 → **0 迁** | 全部是 `Log.*`，不迁 |
+
+**用户拍板的三条 + 落实**
+1. **出货维持 debug**（不切 release）—— 理由：R8 最可能造成"静默失败"（WebDAV 移动返回成功但没动），只有真实使用能暴露。
+2. **顶栏触控 40dp 不动** —— `actionGap` 只有 6–10dp，撑 48dp 会让邻按钮点击区重叠。
+3. **空 relativePath 修了** —— `CollectionPages.kt:584` 加 `filter { it.isNotBlank() }`，修掉 `a · · b` 连续分隔符。
+
+**用户待定的第四条（搜索别名 117 处）** —— 查证后的结论（值得记住）：
+`SettingsRowSpec.title` 是 `context.getString(R.string.settings_row_theme)`，**界面早已 i18n**；
+117 条全在 `keys: List<String>`（同义词表）。搜索是 `title.contains(q) || keys.any { it.contains(q) }`。
+⇒ 英文环境下**不是界面看不懂，而是同义词搜不到**（搜 "Appearance" 能命中，搜 "Dark" 不行）。
+真要补，正解是给英文环境补 20–30 个高频同义词，**不需全迁**。
+
+**`strings_ui_misc.xml` 被三路并发写**：三路都用「读 → 在 `</resources>` 前追加」，合并后复核
+`fd_ 8 / ad_ 11 / tlf_ 9 / nss_ 11 / fcs_ 7 / wg_ 0` 全部在位，无覆盖。**并发写同一 XML 只允许追加，禁止整文件重写。**
+
+**两个编译坑**
+1. `@StringRes` 写在**返回类型**上非法（`): @StringRes Int?`），必须移到函数声明前。
+2. `SettingsRowValueLayoutTest` 用源码锚点 `s.contains("title = \"对齐抽查\"")` 钉死中文，迁移后必红 ⇒
+   改成钉资源键 `title = stringResource(R.string.nss_audit_title)`。
+
+**门禁**：tests 1579 / 0 / 8 + detekt 0 + lint 0 Error + dex **207**。出货 **716 / 0.62.28**。
 
 ## 🗂 历史与明细
 
