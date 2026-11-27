@@ -62,6 +62,7 @@ import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -741,7 +742,7 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                 }
             ),
             onDismiss = { viewing = null },
-            swipeHints = ViewerSwipeHints.NasQuarantine,
+            swipeHints = ViewerSwipeHints.nasQuarantine(LocalContext.current),
             // 只有「同一份的确信度足够」的组才允许上滑隔离；内容不同的组不挂动作。
             onDelete = if (view.canQuarantine) {
                 { viewerItem -> viewerItem.entryOrNull?.let { vm.quarantineDuplicatePaths(listOf(it.key)) } }

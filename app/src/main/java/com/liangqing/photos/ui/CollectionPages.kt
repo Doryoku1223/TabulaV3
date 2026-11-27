@@ -413,7 +413,7 @@ fun NasOnlyCollectionScreen(
             // 隔离：与批量条「隔离」同一个 vm.cleanBacklog(setOf(key))，会触发重扫；
             // 忽略：与批量条「忽略」同一个 vm.ignoreIdentities，NAS 同步页可一键恢复；
             // 熔断时 onDeleteEntry 传 null ⇒ 上滑不出提示条，与批量条的 canCleanUp 门控一致。
-            swipeHints = ViewerSwipeHints.NasQuarantine,
+            swipeHints = ViewerSwipeHints.nasQuarantine(LocalContext.current),
             // r486：上滑**永远接**，闸门交给 vm。以前熔断时传 null ⇒ 手势整段不注册，
             // 用户上滑毫无反应也没有任何解释（「手势没法操作」的观感来源之一）。
             // 摘项只由回执驱动（见页面顶部 LaunchedEffect），失败时照片会回原位。
@@ -1030,7 +1030,7 @@ fun SizeMismatchCollectionScreen(
             onDismiss = { viewing = null },
             // r304（用户拍板）：上滑把 NAS 上的旧版本移入隔离区（手机那份不动），下滑忽略整组。
             // 键是「nasKey|phoneKey」复合键：摘除和身份比对必须两边一致，否则会留下半组。
-            swipeHints = ViewerSwipeHints.NasQuarantine,
+            swipeHints = ViewerSwipeHints.nasQuarantine(LocalContext.current),
             // r486：同 NAS 独有页 —— 上滑永远接，闸门交给 vm 并回一句话；摘项只由回执驱动。
             onDelete = { viewerItem ->
                 viewerItem.entryOrNull?.let { entry ->

@@ -208,9 +208,10 @@ fun SwipeableViewerOverlay(
     onToggleFavorite: ((ViewerItem) -> Unit)? = null,
     /**
      * r304：上下滑提示条的文案 / 配色 / 图标。默认沿用本机页老观感（移入回收站 / 归类到图集）；
-     * 远端三页传 [ViewerSwipeHints.NasQuarantine] 或 [ViewerSwipeHints.Quarantine]。
+     * 远端三页传 [ViewerSwipeHints.nasQuarantine] 或 [ViewerSwipeHints.quarantine]。
+     * task: i18n-cleanup —— 文案已进资源，默认值在 Composable 里用 LocalContext 解析。
      */
-    swipeHints: ViewerSwipeHints = ViewerSwipeHints.Local,
+    swipeHints: ViewerSwipeHints = ViewerSwipeHints.local(LocalContext.current),
     /** r733（用户拍板「手机牌堆换共用查看器」）：翻页回调——每次 pager 换页时以新页索引回调，
      *  牌堆用它同步 currentIndex 并记 seen（ViewerOverlay 的 onPageChange 语义）。 */
     onPageChange: ((Int) -> Unit)? = null,

@@ -8,7 +8,6 @@ com/liangqing/photos/app/NasPreferences.kt 2
 com/liangqing/photos/app/NasSyncViewModel.kt 4
 com/liangqing/photos/app/QuarantineViewModel.kt 1
 com/liangqing/photos/app/SyncPreview.kt 7
-com/liangqing/photos/app/SyncProgressText.kt 5
 com/liangqing/photos/deck/DeckBulkGate.kt 2
 com/liangqing/photos/index/LocalIndexRunner.kt 3
 com/liangqing/photos/nas/MultiStatusParser.kt 1
@@ -48,7 +47,6 @@ com/tabula/v3/di/PreloadingManager.kt 2
 com/tabula/v3/permission/NotificationPermissionPolicy.kt 2
 com/tabula/v3/ui/components/MonthTimelinePolicy.kt 2
 com/tabula/v3/ui/components/MotionPhotoPlayer.kt 1
-com/tabula/v3/ui/components/ViewerSwipeHints.kt 6
 com/tabula/v3/ui/screens/GalleryGrouping.kt 8
 com/tabula/v3/ui/screens/NasSyncNote.kt 2
 com/tabula/v3/ui/screens/PhotoSearchRanking.kt 1

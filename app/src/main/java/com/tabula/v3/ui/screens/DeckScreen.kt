@@ -79,7 +79,7 @@ import com.tabula.v3.ui.components.AlbumSelectionSheet
 import com.tabula.v3.data.repository.AlbumCleanupEngine
 import com.tabula.v3.data.repository.AlbumCleanupInfo
 import com.tabula.v3.data.repository.AlbumCleanupBatch
-import com.liangqing.photos.app.progressText
+import com.liangqing.photos.app.progressTextRes
 import kotlinx.collections.immutable.toImmutableList
 import com.tabula.v3.di.CoilSetup
 import kotlinx.coroutines.Job
@@ -655,11 +655,9 @@ private fun DeckScreenContent(p: DeckScreenParams) {
     // （格式化规则已抽成纯函数 nasSyncNote，r134，带单测。）
     // r167 拆开下拉刷新后，NAS 是后台扫的 —— 扫描期间明确写「扫描中…」，
     // 免得用户以为刷新圈收了就没在做事；四行数字仍走粘性结论，扫完自己回填。
-    val nasSyncNoteText = when {
-        nasViewModel.state is com.liangqing.photos.app.SyncUiState.Scanning ->
-            nasViewModel.state.progressText()
-        else -> nasViewModel.cacheSavedAtMillis?.let { nasSyncNote(it) }
-    }
+    // task: i18n-cleanup —— 忙态文案改成资源键，在这一层解析。
+    val nasSyncNoteText = nasViewModel.state.progressTextRes()?.let { context.getString(it) }
+        ?: nasViewModel.cacheSavedAtMillis?.let { nasSyncNote(it) }
     
     // 当前分析任务（用于取消快速切换时的旧任务）
 

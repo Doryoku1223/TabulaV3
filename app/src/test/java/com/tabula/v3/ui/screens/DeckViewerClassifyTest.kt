@@ -28,6 +28,14 @@ class DeckViewerClassifyTest {
         return f.readText()
     }
 
+    /** task: i18n-cleanup —— 文案已进资源，锚点要连资源一起看。 */
+    private fun resourceText(path: String): String {
+        val f = listOf(File("src/main/res/$path"), File("app/src/main/res/$path"))
+            .firstOrNull { it.isFile }
+            ?: throw AssertionError("找不到资源文件 $path")
+        return f.readText()
+    }
+
     /** 只看大图那一段（从 viewerState 展开到撤销条之前），避免误伤卡片与其它 onKeep 调用。 */
     private fun viewerBlock(): String {
         val deck = source("com/tabula/v3/ui/screens/DeckScreen.kt")
@@ -63,7 +71,12 @@ class DeckViewerClassifyTest {
         val hints = source("com/tabula/v3/ui/components/ViewerSwipeHints.kt")
         assertTrue(
             "本机页下滑提示要写「归类」，与大图实际动作一致",
-            hints.contains("downText = \"松手选择图集归类\"")
+            hints.contains("downText = context.getString(R.string.vsh_local_down)")
+        )
+        assertTrue(
+            "「归类」两个字必须落在中文资源里",
+            resourceText("values/strings_i18n_tail3.xml")
+                .contains("<string name=\"vsh_local_down\">松手选择图集归类</string>")
         )
     }
 }

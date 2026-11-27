@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- task: i18n-cleanup —— English for values/strings_i18n_tail3.xml. Keep key order identical. -->
+<resources>
+    <!-- ViewerSwipeHints: viewer up/down swipe hints -->
+    <string name="vsh_local_up">Release to move to Trash</string>
+    <string name="vsh_local_down">Release to pick an album</string>
+    <string name="vsh_nas_up">Release to move to Quarantine</string>
+    <string name="vsh_nas_down">Release to ignore this item</string>
+    <string name="vsh_quarantine_up">Release to mark for deletion</string>
+    <string name="vsh_quarantine_down">Release to restore</string>
+
+    <!-- SyncProgressText: per-phase busy text -->
+    <string name="sync_prog_scan">Scanning…</string>
+    <string name="sync_prog_execute">Running this sync…</string>
+    <string name="sync_prog_rebase">Rebuilding baseline (nothing deleted)…</string>
+    <string name="sync_prog_cleanup">Clearing the backlog…</string>
+    <string name="sync_prog_release">Releasing items one by one…</string>
+</resources>

@@ -3,7 +3,7 @@ package com.liangqing.photos.ui
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import com.liangqing.photos.app.progressText
+import com.liangqing.photos.app.progressTextRes
 import com.liangqing.photos.sync.SyncPolicy
 import android.Manifest
 import android.app.Activity
@@ -770,7 +770,7 @@ private fun NasStatusCard(
         }
         val toastCtx = androidx.compose.ui.platform.LocalContext.current
         PrimaryActionButton(
-            text = if (state is SyncUiState.Scanning) state.progressText() else stringResource(R.string.nas_sync_scan_preview),
+            text = state.progressTextRes()?.let { stringResource(it) } ?: stringResource(R.string.nas_sync_scan_preview),
             dark = isDarkTheme,
             enabled = state !is SyncUiState.Scanning,
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),

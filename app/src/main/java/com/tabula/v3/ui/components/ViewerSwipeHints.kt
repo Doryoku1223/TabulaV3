@@ -1,5 +1,6 @@
 package com.tabula.v3.ui.components
 
+import android.content.Context
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.Delete
@@ -8,6 +9,7 @@ import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.tabula.v3.R
 import com.tabula.v3.ui.theme.LqColor
 import com.tabula.v3.ui.theme.TabulaColors
 
@@ -35,32 +37,34 @@ data class ViewerSwipeHints(
     val downIcon: ImageVector
 ) {
     companion object {
+        // task: i18n-cleanup —— 文案进 strings_i18n_tail3.xml。纯数据类拿不到 Context，
+        // 由调用方（Composable，已有 LocalContext）就地解析；颜色/图标仍固定在这里。
         /** 本机页（相册 / 回收站 / 手机独有）：与 r179 起的老观感逐像素一致。 */
-        val Local = ViewerSwipeHints(
-            upText = "松手移入回收站",
+        fun local(context: Context) = ViewerSwipeHints(
+            upText = context.getString(R.string.vsh_local_up),
             upTint = Color(0xFF34C759),
             upIcon = Icons.Filled.Delete,
-            downText = "松手选择图集归类",
+            downText = context.getString(R.string.vsh_local_down),
             downTint = LqColor.AccentBlue,
             downIcon = Icons.Filled.Create
         )
 
         /** NAS 独有 / 大小不同：上滑隔离、下滑忽略。 */
-        val NasQuarantine = ViewerSwipeHints(
-            upText = "松手移入隔离区",
+        fun nasQuarantine(context: Context) = ViewerSwipeHints(
+            upText = context.getString(R.string.vsh_nas_up),
             upTint = TabulaColors.EyeGold,
             upIcon = Icons.Outlined.Inventory2,
-            downText = "松手忽略这一项",
+            downText = context.getString(R.string.vsh_nas_down),
             downTint = Color(0xFF8E8E93),
             downIcon = Icons.Outlined.Block
         )
 
         /** 隔离区：上滑标记待删（提交后才真删、不可逆）、下滑还原。 */
-        val Quarantine = ViewerSwipeHints(
-            upText = "松手标记待删",
+        fun quarantine(context: Context) = ViewerSwipeHints(
+            upText = context.getString(R.string.vsh_quarantine_up),
             upTint = TabulaColors.DangerRed,
             upIcon = Icons.Filled.Delete,
-            downText = "松手下滑还原",
+            downText = context.getString(R.string.vsh_quarantine_down),
             downTint = LqColor.AccentBlue,
             downIcon = Icons.Outlined.Restore
         )

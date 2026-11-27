@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- task: i18n-cleanup —— 长尾文件第三批（查看器滑动提示 / 同步忙态文案）。键序与 values-en/strings_i18n_tail3.xml 一致。 -->
+<resources>
+    <!-- ViewerSwipeHints：查看器上/下滑提示条 -->
+    <string name="vsh_local_up">松手移入回收站</string>
+    <string name="vsh_local_down">松手选择图集归类</string>
+    <string name="vsh_nas_up">松手移入隔离区</string>
+    <string name="vsh_nas_down">松手忽略这一项</string>
+    <string name="vsh_quarantine_up">松手标记待删</string>
+    <string name="vsh_quarantine_down">松手下滑还原</string>
+
+    <!-- SyncProgressText：同步忙态按阶段分开 -->
+    <string name="sync_prog_scan">扫描中…</string>
+    <string name="sync_prog_execute">正在执行本轮同步…</string>
+    <string name="sync_prog_rebase">正在重建基线（不删任何东西）…</string>
+    <string name="sync_prog_cleanup">正在清理历史积压…</string>
+    <string name="sync_prog_release">正在执行逐项放行…</string>
+</resources>

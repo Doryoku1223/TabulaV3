@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -703,7 +704,7 @@ fun NasDeckScreen(
                     favoriteIds = next
                 }
             },
-            swipeHints = ViewerSwipeHints.NasQuarantine,
+            swipeHints = ViewerSwipeHints.nasQuarantine(LocalContext.current),
             onDelete = { viewerItem ->
                 val target = items.firstOrNull { it.key == viewerItem.key }
                 if (target != null && !busy) {
