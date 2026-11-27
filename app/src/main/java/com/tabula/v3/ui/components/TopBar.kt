@@ -240,8 +240,15 @@ private fun TopBarContent(
                 val totalBatchGroups = (cleanup.albumCleanupTotalImages + batchGroupSize - 1) / batchGroupSize
                 val remainingBatchGroups = (displayRemainingImages + batchGroupSize - 1) / batchGroupSize
                 val statsText = when (cleanup.albumCleanupDisplayMode) {
-                    AlbumCleanupDisplayMode.GROUPS -> "共 $totalBatchGroups 组 · 剩余 $remainingBatchGroups 组"
-                    AlbumCleanupDisplayMode.PHOTOS -> "共 ${cleanup.albumCleanupTotalImages} 张 · 剩余 $displayRemainingImages 张"
+                    // task: ui-tail-i18n
+                    AlbumCleanupDisplayMode.GROUPS ->
+                        stringResource(R.string.tb_cleanup_groups, totalBatchGroups, remainingBatchGroups)
+                    AlbumCleanupDisplayMode.PHOTOS ->
+                        stringResource(
+                            R.string.tb_cleanup_photos,
+                            cleanup.albumCleanupTotalImages,
+                            displayRemainingImages
+                        )
                 }
                 Text(
                     text = statsText,

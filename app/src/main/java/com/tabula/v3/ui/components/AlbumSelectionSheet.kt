@@ -42,6 +42,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -127,7 +128,7 @@ fun AlbumSelectionSheet(
         ) {
             // 标题
             Text(
-                text = "选择相册",
+                text = stringResource(R.string.album_select_title),
                 color = textColor,
                 fontSize = LqFont.Title,
                 fontWeight = FontWeight.SemiBold,
@@ -227,7 +228,7 @@ private fun CreateNewAlbumRow(
         ) {
             Icon(
                 imageVector = Icons.Rounded.Add,
-                contentDescription = "新建",
+                contentDescription = stringResource(R.string.album_select_create_desc),
                 tint = iconColor,
                 modifier = Modifier.size(28.dp)
             )
@@ -240,13 +241,13 @@ private fun CreateNewAlbumRow(
             modifier = Modifier.weight(1f)
         ) {
             Text(
-                text = "新建图集",
+                text = stringResource(R.string.album_select_create_title),
                 color = textColor,
                 fontSize = LqFont.Callout,
                 fontWeight = FontWeight.Medium
             )
             Text(
-                text = "创建新的图集来归类照片",
+                text = stringResource(R.string.album_select_create_subtitle),
                 color = secondaryTextColor,
                 fontSize = LqFont.Caption
             )
@@ -287,7 +288,7 @@ private fun AlbumSelectionRow(
         val trimmed = path.trimEnd('/')
         val parentPath = trimmed.substringBeforeLast('/', "")
         if (parentPath.isNotEmpty()) "$parentPath/" else path
-    } ?: "App 图集"
+    } ?: stringResource(R.string.album_select_app_album)
     
     Row(
         modifier = Modifier
@@ -327,7 +328,7 @@ private fun AlbumSelectionRow(
                         .data(R.drawable.logo)
                         .crossfade(80)
                         .build(),
-                    contentDescription = "空图集封面",
+                    contentDescription = stringResource(R.string.album_select_empty_cover),
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
@@ -371,7 +372,7 @@ private fun AlbumSelectionRow(
             Spacer(modifier = Modifier.width(6.dp))
             Icon(
                 imageVector = Icons.Default.Check,
-                contentDescription = "已在该图集",
+                contentDescription = stringResource(R.string.album_select_already_in),
                 tint = LqColor.AccentBlue,
                 modifier = Modifier.size(16.dp)
             )

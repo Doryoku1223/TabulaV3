@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- task: ui-tail-i18n —— 英文，键序与 values/strings_ui_tail.xml 一致。 -->
+<resources>
+    <!-- TopBar：图集清理模式进度（组 / 张） -->
+    <string name="tb_cleanup_groups">%1$d groups · %2$d left</string>
+    <string name="tb_cleanup_photos">%1$d photos · %2$d left</string>
+
+    <!-- ModeToggle：卡片 / 图库分段 -->
+    <string name="mt_card">Cards</string>
+    <string name="mt_album">Albums</string>
+
+    <!-- ImageCard：视频播放开关的无障碍名 -->
+    <string name="ic_pause">Pause</string>
+    <string name="ic_play">Play</string>
+
+    <!-- InfoDetail：详情折叠入口 -->
+    <string name="id_expand">ⓘ Details</string>
+    <string name="id_collapse">ⓘ Hide details</string>
+
+    <!-- QuickActionButton：上一张 / 下一张 -->
+    <string name="qa_prev">Previous</string>
+    <string name="qa_next">Next</string>
+
+    <!-- 选中态（设置行 / 玻璃底部弹层共用） -->
+    <string name="ui_selected">Selected</string>
+
+    <!-- AlbumCoverThumb：取不到封面时的占位图说明 -->
+    <string name="act_empty_album_cover">Empty album cover</string>
+
+    <!-- SwipeableViewerOverlay：底部动作胶囊 / OCR 浮层 / 远端页加载态 -->
+    <string name="svo_unfavorite">Remove from favorites</string>
+    <string name="svo_favorite">Add to favorites</string>
+    <string name="svo_share">Share</string>
+    <string name="svo_ocr_title">Text in image</string>
+    <string name="svo_collapse">Collapse</string>
+    <string name="svo_loading">Loading…</string>
+    <string name="svo_load_failed">Failed to load, tap to retry</string>
+
+    <!-- LivePhotoBadge：实况准备中 -->
+    <string name="lpb_preparing">Preparing</string>
+
+    <!-- VideoPlaybackState：播放器建不起来时的兜底错误文案 -->
+    <string name="vps_player_create_failed">Unable to create player</string>
+</resources>

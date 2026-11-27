@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- task: ui-tail-i18n —— 长尾组件里只剩 1–3 条中文的文案。键序与 values-en/strings_ui_tail.xml 一致。 -->
+<resources>
+    <!-- TopBar：图集清理模式进度（组 / 张） -->
+    <string name="tb_cleanup_groups">共 %1$d 组 · 剩余 %2$d 组</string>
+    <string name="tb_cleanup_photos">共 %1$d 张 · 剩余 %2$d 张</string>
+
+    <!-- ModeToggle：卡片 / 图库分段 -->
+    <string name="mt_card">卡片</string>
+    <string name="mt_album">图库</string>
+
+    <!-- ImageCard：视频播放开关的无障碍名 -->
+    <string name="ic_pause">暂停</string>
+    <string name="ic_play">播放</string>
+
+    <!-- InfoDetail：详情折叠入口 -->
+    <string name="id_expand">ⓘ 详情</string>
+    <string name="id_collapse">ⓘ 收起详情</string>
+
+    <!-- QuickActionButton：上一张 / 下一张 -->
+    <string name="qa_prev">上一张</string>
+    <string name="qa_next">下一张</string>
+
+    <!-- 选中态（设置行 / 玻璃底部弹层共用） -->
+    <string name="ui_selected">已选择</string>
+
+    <!-- AlbumCoverThumb：取不到封面时的占位图说明 -->
+    <string name="act_empty_album_cover">空图集封面</string>
+
+    <!-- SwipeableViewerOverlay：底部动作胶囊 / OCR 浮层 / 远端页加载态 -->
+    <string name="svo_unfavorite">取消收藏</string>
+    <string name="svo_favorite">收藏</string>
+    <string name="svo_share">分享</string>
+    <string name="svo_ocr_title">图里的文字</string>
+    <string name="svo_collapse">收起</string>
+    <string name="svo_loading">正在加载…</string>
+    <string name="svo_load_failed">加载失败，点此重试</string>
+
+    <!-- LivePhotoBadge：实况准备中 -->
+    <string name="lpb_preparing">准备中</string>
+
+    <!-- VideoPlaybackState：播放器建不起来时的兜底错误文案 -->
+    <string name="vps_player_create_failed">无法创建播放器</string>
+</resources>

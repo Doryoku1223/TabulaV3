@@ -20,7 +20,9 @@ class CompletionFreedBytesTest {
         val s = source("com/tabula/v3/ui/components/BatchCompletionScreen.kt")
         assertTrue("要有 markedBytes 参数", s.contains("markedBytes: Long = 0L"))
         assertTrue("为 0 不显示", s.contains("if (markedBytes > 0L)"))
-        assertTrue("文案只陈述事实", s.contains("已移入回收站 "))
+        // r901：文案已迁进资源（batch_done_recycled_bytes），断言改为钉资源键 ——
+        // 语义不变（显示文案必须是「已移入回收站 N」这条事实陈述，不能写成「已释放」）。
+        assertTrue("文案只陈述事实", s.contains("R.string.batch_done_recycled_bytes"))
         // 只查**显示文案**里没有「已释放」（注释里写了这个词是允许的，那是在解释口径）。
         assertTrue(
             "显示文案不许写「已释放」",

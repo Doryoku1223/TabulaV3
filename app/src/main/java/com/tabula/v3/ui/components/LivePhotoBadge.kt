@@ -15,9 +15,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tabula.v3.R
 import com.tabula.v3.ui.theme.LqFont
 
 /**
@@ -94,7 +96,8 @@ fun LivePhotoPill(
         }
         Spacer(Modifier.width(5.dp))
         androidx.compose.material3.Text(
-            text = if (preparing) "准备中" else "LIVE",
+            // task: ui-tail-i18n
+            text = if (preparing) stringResource(R.string.lpb_preparing) else "LIVE",
             color = tint,
             fontSize = LqFont.Micro,
             fontWeight = FontWeight.Bold,

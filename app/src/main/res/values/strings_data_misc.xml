@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AlbumManager / BatchCompletionScreen / QuarantineViewModel 文案。
+     task: albummanager-batch-quarantine-i18n -->
+<resources>
+    <!-- AlbumManager.createAlbum：error() 的 message 会被调用方直接拼进 Toast -->
+    <string name="album_err_create_folder">无法创建图集文件夹，请检查存储权限</string>
+
+    <!-- BatchCompletionScreen：完成总结页 -->
+    <string name="batch_done_content_desc">整理完成</string>
+    <string name="batch_done_title">干得漂亮! 🎉</string>
+    <string name="batch_done_section">本次整理</string>
+    <string name="batch_done_photos_unit">张照片</string>
+    <string name="batch_done_deleted_unit">张删除</string>
+    <string name="batch_done_recycled_bytes">已移入回收站 %1$s</string>
+    <string name="batch_done_analyzing">正在分析相似照片…</string>
+    <string name="batch_done_again">再来一组</string>
+    <string name="batch_done_view_marked">查看标记</string>
+
+    <!-- QuarantineViewModel：还原/删除的回执与提示 -->
+    <string name="qvm_phone_empty">手机相册里找不到这些照片（它们可能只在 NAS 上）。</string>
+    <string name="qvm_restore_done">已还原 %1$d 项。</string>
+    <string name="qvm_restore_done_partial">已还原 %1$d 项，%2$d 项失败。</string>
+    <string name="qvm_phone_not_found_append">%1$s 手机上没找到这些照片，只还原了 NAS 上的那份。</string>
+    <string name="qvm_receipt_deck_no_phone">已还原 %1$d 项 · 手机相册里没有这一份（只还原了 NAS 上的）</string>
+    <string name="qvm_receipt_no_phone">已还原 %1$d 项 · 手机相册里没有这些照片（只还原了 NAS 上的）</string>
+    <string name="qvm_delete_done">已永久删除 %1$d 项。</string>
+    <string name="qvm_delete_done_partial">已删除 %1$d 项，%2$d 项失败。</string>
+</resources>

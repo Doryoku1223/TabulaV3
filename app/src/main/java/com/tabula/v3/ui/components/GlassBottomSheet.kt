@@ -26,8 +26,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.tabula.v3.R
 
 /**
  * 玻璃风格 BottomSheet 配置
@@ -228,7 +230,7 @@ fun GlassOptionItem(
         if (isSelected) {
             Icon(
                 imageVector = Icons.Outlined.Check,
-                contentDescription = "已选择",
+                contentDescription = stringResource(R.string.ui_selected),
                 tint = accentColor,
                 modifier = if (subtitle != null) Modifier.padding(top = 2.dp) else Modifier
             )

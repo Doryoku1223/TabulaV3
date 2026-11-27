@@ -3,6 +3,7 @@ package com.tabula.v3.data.repository
 import android.content.Context
 import android.net.Uri
 import android.util.Log
+import com.tabula.v3.R
 import com.tabula.v3.data.model.Album
 import com.tabula.v3.data.model.AlbumMapping
 import com.tabula.v3.data.model.SyncMode
@@ -222,7 +223,9 @@ class AlbumManager(private val context: Context) {
         if (relativePath == null) {
             // 系统文件夹创建失败，不保存元数据，避免数据不一致
             Log.e(TAG, "Failed to create system bucket for $name, aborting album creation")
-            error("无法创建图集文件夹，请检查存储权限") // r532：detekt UseCheckOrError，error() 等价
+            // task: albummanager-batch-quarantine-i18n —— 本类已持有 context，异常 message 会被
+            // 调用方（MainActivity）直接拼进 Toast，所以走资源而不是留中文字面量。
+            error(context.getString(R.string.album_err_create_folder)) // r532：detekt UseCheckOrError，error() 等价
         }
 
         // 2. 保存元数据（颜色、排序）- 只有系统文件夹创建成功才保存

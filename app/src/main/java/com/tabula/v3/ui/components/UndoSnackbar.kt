@@ -1,5 +1,6 @@
 package com.tabula.v3.ui.components
 
+import com.tabula.v3.R
 import com.tabula.v3.ui.theme.LqColor
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
@@ -35,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -66,12 +68,12 @@ import kotlinx.coroutines.delay
 fun UndoSnackbar(
     visible: Boolean,
     message: String,
-    undoText: String = "撤销",
-    duration: Long = 3000L,
-    undoToken: Int = 0,
     onUndo: () -> Unit,
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    undoText: String = stringResource(R.string.common_undo),
+    duration: Long = 3000L,
+    undoToken: Int = 0
 ) {
     val isDarkTheme = LocalIsDarkTheme.current
 
@@ -208,7 +210,7 @@ fun BoxScope.UndoSnackbarBottom(
     message: String,
     onUndo: () -> Unit,
     onDismiss: () -> Unit,
-    undoText: String = "撤销",
+    undoText: String = stringResource(R.string.common_undo),
     duration: Long = 3000L,
     undoToken: Int = 0
 ) {

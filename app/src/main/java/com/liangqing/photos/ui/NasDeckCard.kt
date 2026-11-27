@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -41,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.liangqing.photos.deck.DeckMedia
 import com.liangqing.photos.deck.DeckSource
+import com.tabula.v3.R
 import com.tabula.v3.ui.theme.LqFont
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -146,7 +148,7 @@ fun NasDeckCard(
                 )
                 if (loading) {
                     Text(
-                        "加载中…",
+                        stringResource(R.string.nas_deck_loading),
                         color = LqColor.secondaryText(),
                         fontSize = LqFont.Micro,
                         modifier = Modifier.padding(top = 44.dp)
@@ -155,7 +157,7 @@ fun NasDeckCard(
                     // r666（用户：「牌堆里有黑色不显示的照片」）：加载失败要说清楚是「无法预览」，
                     // 不能只剩一块近黑底 —— 0 字节文件 / 远端抽帧失败都属于这一类。
                     Text(
-                        "无法预览",
+                        stringResource(R.string.nas_deck_preview_unavailable),
                         color = LqColor.secondaryText(),
                         fontSize = LqFont.Micro,
                         modifier = Modifier.padding(top = 44.dp)
@@ -184,7 +186,11 @@ fun NasDeckCard(
             // 角标里带上"上滑做什么"：本机卡片页底部没有手势提示行，NAS 页也不该多一行；
             // 但这里上滑按来源分派（隔离区是**放回**，不是再删一次），不写出来就看不出动的是哪一侧。
             Text(
-                text = sourceLabel(item.source) + " · 上滑" + com.liangqing.photos.deck.DeckDisposal.shortLabelFor(item.source),
+                text = stringResource(
+                    R.string.nas_deck_source_badge,
+                    stringResource(sourceLabelRes(item.source)),
+                    com.liangqing.photos.deck.DeckDisposal.shortLabelFor(item.source)
+                ),
                 color = Color(0xFFFFD54F),
                 fontSize = LqFont.Micro,
                 fontWeight = FontWeight.Medium
@@ -235,10 +241,11 @@ private suspend fun loadLocalCardThumbnail(
     return com.tabula.v3.ui.util.VideoPoster.load(context, uri)
 }
 
-private fun sourceLabel(source: DeckSource): String = when (source) {
-    DeckSource.NAS_ONLY -> "NAS 独有"
-    DeckSource.PHONE_ONLY -> "手机独有"
-    DeckSource.SIZE_MISMATCH -> "大小不同"
-    DeckSource.QUARANTINE -> "隔离区"
-    DeckSource.LOCAL -> "本机"
+// task: grouping-deck-i18n —— 来源角标文案走资源（中英见 strings_grouping.xml）。
+private fun sourceLabelRes(source: DeckSource): Int = when (source) {
+    DeckSource.NAS_ONLY -> R.string.nas_deck_source_nas_only
+    DeckSource.PHONE_ONLY -> R.string.nas_deck_source_phone_only
+    DeckSource.SIZE_MISMATCH -> R.string.nas_deck_source_size_mismatch
+    DeckSource.QUARANTINE -> R.string.nas_deck_source_quarantine
+    DeckSource.LOCAL -> R.string.nas_deck_source_local
 }

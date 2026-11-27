@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- task: grouping-deck-i18n —— 牌堆卡片（NasDeckCard）、标签模式区域（DeckTagModeArea）、
+     选册弹层（AlbumSelectionSheet）文案。键序与 values-en/strings_grouping.xml 一致。 -->
+<resources>
+    <!-- NasDeckCard：来源角标 -->
+    <string name="nas_deck_source_nas_only">NAS 独有</string>
+    <string name="nas_deck_source_phone_only">手机独有</string>
+    <string name="nas_deck_source_size_mismatch">大小不同</string>
+    <string name="nas_deck_source_quarantine">隔离区</string>
+    <string name="nas_deck_source_local">本机</string>
+    <!-- 角标整体：%1$s = 来源，%2$s = 上滑动作短文案（DeckDisposal.shortLabelFor） -->
+    <string name="nas_deck_source_badge">%1$s · 上滑%2$s</string>
+
+    <!-- NasDeckCard：缩略图加载态 -->
+    <string name="nas_deck_loading">加载中…</string>
+    <string name="nas_deck_preview_unavailable">无法预览</string>
+
+    <!-- DeckTagModeArea：剩余提示与手势提示 -->
+    <string name="deck_tag_remaining_group">这一组还剩 %1$d 张照片</string>
+    <string name="deck_tag_remaining_pending">%1$d 张待整理</string>
+    <string name="deck_tag_videos_loading">视频后台装载中…</string>
+    <string name="deck_tag_swipe_down_pick">↓ 下滑选择图集</string>
+
+    <!-- AlbumSelectionSheet：标题、新建行、路径兜底、无障碍描述 -->
+    <string name="album_select_title">选择相册</string>
+    <string name="album_select_create_desc">新建</string>
+    <string name="album_select_create_title">新建图集</string>
+    <string name="album_select_create_subtitle">创建新的图集来归类照片</string>
+    <string name="album_select_app_album">App 图集</string>
+    <string name="album_select_empty_cover">空图集封面</string>
+    <string name="album_select_already_in">已在该图集</string>
+</resources>

@@ -23,7 +23,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.tabula.v3.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -63,7 +65,7 @@ fun VideoTileFrame(uri: Uri, displayName: String) {
         }
         Icon(
             imageVector = Icons.Filled.PlayArrow,
-            contentDescription = "视频",
+            contentDescription = stringResource(R.string.common_video),
             tint = androidx.compose.ui.graphics.Color.White,
             modifier = Modifier
                 .align(Alignment.Center)

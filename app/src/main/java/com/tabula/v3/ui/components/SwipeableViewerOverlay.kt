@@ -86,6 +86,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import kotlin.math.roundToInt
 import androidx.compose.ui.unit.dp
@@ -95,6 +96,7 @@ import coil.compose.AsyncImagePainter
 import coil.request.CachePolicy
 import coil.request.ImageRequest
 import coil.size.Precision
+import com.tabula.v3.R
 import com.tabula.v3.data.model.ImageFile
 import com.tabula.v3.data.repository.MediaInfoReader
 import com.tabula.v3.di.CoilSetup
@@ -933,7 +935,12 @@ fun SwipeableViewerOverlay(
                             ViewerActionPill(
                                 icon = if (fav) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
                                 backdropLayer = if (pagerOnVideo) null else viewerLayer,
-                                contentDescription = if (fav) "取消收藏" else "收藏",
+                                contentDescription = if (fav) {
+                                    // task: ui-tail-i18n
+                                    stringResource(R.string.svo_unfavorite)
+                                } else {
+                                    stringResource(R.string.svo_favorite)
+                                },
                                 onClick = { onToggleFavorite?.invoke(favTarget) }
                             )
                         }
@@ -941,7 +948,7 @@ fun SwipeableViewerOverlay(
                             ViewerActionPill(
                                 icon = Icons.Outlined.Share,
                                 backdropLayer = if (pagerOnVideo) null else viewerLayer,
-                                contentDescription = "分享",
+                                contentDescription = stringResource(R.string.svo_share),
                                 onClick = { shareTarget?.let { onShare?.invoke(it) } }
                             )
                         }
@@ -996,7 +1003,7 @@ private fun OcrTextSheet(text: String, onDismiss: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "图里的文字",
+                text = stringResource(R.string.svo_ocr_title),
                 color = Color.White,
                 style = MaterialTheme.typography.titleSmall
             )
@@ -1004,7 +1011,7 @@ private fun OcrTextSheet(text: String, onDismiss: () -> Unit) {
             Text(
                 // 文案刻意不用「关闭」：顶栏那颗才是关闭查看器，这里只收起浮层
                 // （VideoControlsPlacementTest 也钉着「全文件只有一处『关闭』」）。
-                text = "收起",
+                text = stringResource(R.string.svo_collapse),
                 color = Color(0xFF0A84FF),
                 style = MaterialTheme.typography.labelLarge,
                 modifier = Modifier
@@ -1957,12 +1964,16 @@ private fun RemoteViewerPage(
                             modifier = Modifier.fillMaxSize()
                         )
                         loading -> Text(
-                            "正在加载…",
+                            text = stringResource(R.string.svo_loading),
                             color = Color.White.copy(alpha = 0.6f),
                             fontSize = LqFont.Caption
                         )
                         failed -> androidx.compose.material3.TextButton(onClick = { attempt += 1 }) {
-                            Text("加载失败，点此重试", color = Color(0xFFFF6B6B), fontSize = LqFont.Caption)
+                            Text(
+                                stringResource(R.string.svo_load_failed),
+                                color = Color(0xFFFF6B6B),
+                                fontSize = LqFont.Caption
+                            )
                         }
                     }
                 }

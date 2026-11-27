@@ -1,5 +1,6 @@
 package com.tabula.v3.ui.components
 
+import com.tabula.v3.R
 import com.tabula.v3.ui.theme.LqColor
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -31,6 +32,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -215,7 +217,8 @@ fun ModeToggle(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "卡片",
+                    // task: ui-tail-i18n
+                    text = stringResource(R.string.mt_card),
                     fontSize = fontSize,
                     fontWeight = if (!isAlbumMode) FontWeight.SemiBold else FontWeight.Medium,
                     color = if (!isAlbumMode) textColor else unselectedTextColor,
@@ -241,7 +244,7 @@ fun ModeToggle(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "图库",
+                    text = stringResource(R.string.mt_album),
                     fontSize = fontSize,
                     fontWeight = if (isAlbumMode) FontWeight.SemiBold else FontWeight.Medium,
                     color = if (isAlbumMode) textColor else unselectedTextColor,

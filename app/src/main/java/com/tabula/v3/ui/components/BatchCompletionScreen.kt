@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -211,7 +212,7 @@ fun BatchCompletionScreen(
                 )
                 Image(
                     painter = painterResource(id = R.drawable.logo),
-                    contentDescription = "整理完成",
+                    contentDescription = stringResource(R.string.batch_done_content_desc),
                     modifier = Modifier
                         .size(140.dp)
                         .padding(bottom = 16.dp)
@@ -223,7 +224,7 @@ fun BatchCompletionScreen(
 
                 // 完成文字
                 Text(
-                    text = "干得漂亮! 🎉",
+                    text = stringResource(R.string.batch_done_title),
                     style = MaterialTheme.typography.headlineLarge.copy(
                         fontWeight = FontWeight.Bold,
                         fontSize = LqFont.Display
@@ -246,7 +247,7 @@ fun BatchCompletionScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = "本次整理",
+                            text = stringResource(R.string.batch_done_section),
                             style = MaterialTheme.typography.bodyLarge,
                             color = secondaryTextColor
                         )
@@ -262,7 +263,7 @@ fun BatchCompletionScreen(
                                 icon = Icons.Default.Check,
                                 iconColor = TabulaColors.SuccessGreen,
                                 value = totalReviewed,
-                                label = "张照片",
+                                label = stringResource(R.string.batch_done_photos_unit),
                                 textColor = textColor,
                                 secondaryTextColor = secondaryTextColor
                             )
@@ -280,7 +281,7 @@ fun BatchCompletionScreen(
                                 icon = Icons.Default.Delete,
                                 iconColor = TabulaColors.DangerRed,
                                 value = totalMarked,
-                                label = "张删除",
+                                label = stringResource(R.string.batch_done_deleted_unit),
                                 textColor = textColor,
                                 secondaryTextColor = secondaryTextColor
                             )
@@ -290,7 +291,10 @@ fun BatchCompletionScreen(
                     // r839（P2-04）：本轮移出多少空间。只说「移入回收站」—— 真正释放要等用户清空回收站。
                     if (markedBytes > 0L) {
                         Text(
-                            text = "已移入回收站 ${com.tabula.v3.ui.util.LqSizeFormat.of(markedBytes)}",
+                            text = stringResource(
+                                R.string.batch_done_recycled_bytes,
+                                com.tabula.v3.ui.util.LqSizeFormat.of(markedBytes)
+                            ),
                             color = secondaryTextColor,
                             fontSize = LqFont.Caption,
                             modifier = Modifier.padding(top = 10.dp)
@@ -304,7 +308,11 @@ fun BatchCompletionScreen(
                 // r691：裸 Button → LqButton Primary（accent 语义不变；禁用态随构件 45%）。
                 com.tabula.v3.ui.components.LqButton(
                     // r698（Spec 审查找回）：loading 动态文案「正在分析相似照片…」随 r693 迁移丢失——恢复。
-                    text = if (isLoading) "正在分析相似照片…" else "再来一组",
+                    text = if (isLoading) {
+                        stringResource(R.string.batch_done_analyzing)
+                    } else {
+                        stringResource(R.string.batch_done_again)
+                    },
                     onClick = {
                         if (!isLoading) {
                             HapticFeedback.mediumTap(context)
@@ -323,7 +331,7 @@ fun BatchCompletionScreen(
                 // 查看标记按钮
                 // r691：裸 Button → LqButton Secondary + leading 图标（图标随字色，r682 构件层）。
                 com.tabula.v3.ui.components.LqButton(
-                    text = "查看标记",
+                    text = stringResource(R.string.batch_done_view_marked),
                     onClick = {
                         HapticFeedback.mediumTap(context)
                         onViewMarked()

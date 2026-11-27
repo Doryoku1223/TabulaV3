@@ -33,8 +33,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.tabula.v3.R
 import com.tabula.v3.ui.components.FrostedGlass
 import com.tabula.v3.ui.theme.TabulaColors
 import com.tabula.v3.ui.util.HapticFeedback
@@ -198,7 +200,7 @@ fun QuickActionButton(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-                        contentDescription = "上一张",
+                        contentDescription = stringResource(R.string.qa_prev),
                         tint = if (hasPrevious) {
                             if (isLeftPressed) TabulaColors.EyeGold else Color.DarkGray
                         } else {
@@ -232,7 +234,7 @@ fun QuickActionButton(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                        contentDescription = "下一张",
+                        contentDescription = stringResource(R.string.qa_next),
                         tint = if (hasNext) {
                             if (isRightPressed) TabulaColors.EyeGold else Color.DarkGray
                         } else {

@@ -16,6 +16,7 @@ import com.liangqing.photos.nas.QuarantinedItem
 import com.liangqing.photos.nas.WebDavConfig
 import com.liangqing.photos.nas.WebDavNasClient
 import com.liangqing.photos.nas.mapLimited
+import com.tabula.v3.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -60,6 +61,10 @@ internal fun summarizeRestoreBatch(
 class QuarantineViewModel(application: Application) : AndroidViewModel(application) {
 
     private val preferences = NasPreferences(application)
+
+    /** task: albummanager-batch-quarantine-i18n —— 取一条资源文案（与 NasSyncViewModel 同款）。 */
+    private fun ui(@androidx.annotation.StringRes id: Int, vararg args: Any): String =
+        getApplication<Application>().getString(id, *args)
 
     var state: QuarantineUiState by mutableStateOf(QuarantineUiState.Loading)
         private set
@@ -123,7 +128,7 @@ class QuarantineViewModel(application: Application) : AndroidViewModel(applicati
 
     /** r763：手机上确实没有这份文件时的反馈（不弹空系统框）。 */
     fun noticePhoneRestoreEmpty() {
-        lastActionMessage = "手机相册里找不到这些照片（它们可能只在 NAS 上）。"
+        lastActionMessage = ui(R.string.qvm_phone_empty)
     }
 
     fun takeRestoredForSync(): List<QuarantinedItem> {
@@ -167,7 +172,7 @@ class QuarantineViewModel(application: Application) : AndroidViewModel(applicati
             // r776（用户拍板「有就弹，没就给回执」）：手机侧连回收站记录都没有时，
             // 弹「去手机端恢复」只会打开一个空列表（r763 的报障）。但**静默**更糟 ——
             // 用户以为「什么都没发生」。给一行明确回执：只还原了 NAS 那一份。
-            restoreReceipt = "已还原 ${items.size} 项 · 手机相册里没有这一份（只还原了 NAS 上的）"
+            restoreReceipt = ui(R.string.qvm_receipt_deck_no_phone, items.size)
         }
     }
 
@@ -221,9 +226,9 @@ class QuarantineViewModel(application: Application) : AndroidViewModel(applicati
             lastFailedItems = failedItems
             working = false
             lastActionMessage = if (summary.failedCount == 0) {
-                "已还原 ${summary.okCount} 项。"
+                ui(R.string.qvm_restore_done, summary.okCount)
             } else {
-                "已还原 ${summary.okCount} 项，${summary.failedCount} 项失败。"
+                ui(R.string.qvm_restore_done_partial, summary.okCount, summary.failedCount)
             }
             // 还原成功才问手机端；失败的没搬回去，问了也没有意义。
             restoredForSync = summary.restored
@@ -243,11 +248,11 @@ class QuarantineViewModel(application: Application) : AndroidViewModel(applicati
                     phoneRestorePrompt = summary.restored
                 } else {
                     lastActionMessage =
-                        "${lastActionMessage.orEmpty()} 手机上没找到这些照片，只还原了 NAS 上的那份。"
+                        ui(R.string.qvm_phone_not_found_append, lastActionMessage.orEmpty())
                     // r776：同一句话也进回执胶囊 —— 查看器开着时 notice 槽被它盖住，
                     // 用户唯一能看到的反馈就是这枚胶囊。
                     restoreReceipt =
-                        "已还原 ${summary.okCount} 项 · 手机相册里没有这些照片（只还原了 NAS 上的）"
+                        ui(R.string.qvm_receipt_no_phone, summary.okCount)
                 }
             }
         }
@@ -309,7 +314,11 @@ class QuarantineViewModel(application: Application) : AndroidViewModel(applicati
             }
             QuarantineListCache.invalidate()
             working = false
-            lastActionMessage = if (failed == 0) "已永久删除 $ok 项。" else "已删除 $ok 项，$failed 项失败。"
+            lastActionMessage = if (failed == 0) {
+                ui(R.string.qvm_delete_done, ok)
+            } else {
+                ui(R.string.qvm_delete_done_partial, ok, failed)
+            }
         }
     }
 

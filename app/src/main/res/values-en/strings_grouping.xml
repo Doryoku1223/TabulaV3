@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- task: grouping-deck-i18n —— 英文，键序与 values/strings_grouping.xml 一致。 -->
+<resources>
+    <!-- NasDeckCard: source badge -->
+    <string name="nas_deck_source_nas_only">NAS only</string>
+    <string name="nas_deck_source_phone_only">Phone only</string>
+    <string name="nas_deck_source_size_mismatch">Size differs</string>
+    <string name="nas_deck_source_quarantine">Quarantine</string>
+    <string name="nas_deck_source_local">This device</string>
+    <!-- %1$s = source, %2$s = short swipe-up action (DeckDisposal.shortLabelFor) -->
+    <string name="nas_deck_source_badge">%1$s · Swipe up %2$s</string>
+
+    <!-- NasDeckCard: thumbnail loading state -->
+    <string name="nas_deck_loading">Loading…</string>
+    <string name="nas_deck_preview_unavailable">Preview unavailable</string>
+
+    <!-- DeckTagModeArea: remaining count and gesture hint -->
+    <string name="deck_tag_remaining_group">This group has %1$d photos left</string>
+    <string name="deck_tag_remaining_pending">%1$d left to sort</string>
+    <string name="deck_tag_videos_loading">Loading videos…</string>
+    <string name="deck_tag_swipe_down_pick">↓ Swipe down to pick a collection</string>
+
+    <!-- AlbumSelectionSheet: title, create row, path fallback, accessibility -->
+    <string name="album_select_title">Choose Album</string>
+    <string name="album_select_create_desc">New</string>
+    <string name="album_select_create_title">New Album</string>
+    <string name="album_select_create_subtitle">Create a new album to organize your photos</string>
+    <string name="album_select_app_album">App Albums</string>
+    <string name="album_select_empty_cover">Empty album cover</string>
+    <string name="album_select_already_in">Already in this album</string>
+</resources>

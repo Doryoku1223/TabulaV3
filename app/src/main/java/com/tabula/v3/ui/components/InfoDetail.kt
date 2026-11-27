@@ -21,9 +21,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tabula.v3.R
 import com.tabula.v3.ui.theme.LqColor
 import com.tabula.v3.ui.theme.LqFont
 
@@ -120,7 +122,8 @@ fun InfoDetailBody(
 private fun InfoDetailTriggerLabel(expanded: Boolean) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-            if (expanded) "ⓘ 收起详情" else "ⓘ 详情",
+            // task: ui-tail-i18n
+            if (expanded) stringResource(R.string.id_collapse) else stringResource(R.string.id_expand),
             color = LqColor.AccentBlue,
             fontSize = LqFont.Caption
         )

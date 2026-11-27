@@ -27,9 +27,11 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tabula.v3.R
 import com.tabula.v3.ui.components.AlbumDropTarget
 import com.tabula.v3.ui.components.FixedTagBar
 import com.tabula.v3.data.model.Album
@@ -96,9 +98,9 @@ internal fun DeckTagModeArea(
                     // 卡片下方统一显示当前批次剩余张数
                     // 图集清理模式的组数信息已在左上角TopBar显示
                     val statusText = if (isAlbumCleanupMode) {
-                        "这一组还剩 $remaining 张照片"
+                        stringResource(R.string.deck_tag_remaining_group, remaining)
                     } else {
-                        "${remaining} 张待整理"
+                        stringResource(R.string.deck_tag_remaining_pending, remaining)
                     }
                     Text(
                         text = statusText,
@@ -112,7 +114,7 @@ internal fun DeckTagModeArea(
                     // 视频在照片之后后台装载：给一句轻提示，让"怎么视频还没出现"有答案。
                     if (videosLoading) {
                         Text(
-                            text = "视频后台装载中…",
+                            text = stringResource(R.string.deck_tag_videos_loading),
                             style = MaterialTheme.typography.labelMedium,
                             color = textColor.copy(alpha = 0.4f),
                             fontSize = LqFont.Micro
@@ -207,9 +209,9 @@ internal fun DeckTagModeArea(
             ) {
                 // 剩余提示 + 下滑归类提示
                 val statusText = if (isAlbumCleanupMode) {
-                    "这一组还剩 $remaining 张照片"
+                    stringResource(R.string.deck_tag_remaining_group, remaining)
                 } else {
-                    "${remaining} 张待整理"
+                    stringResource(R.string.deck_tag_remaining_pending, remaining)
                 }
                 Text(
                     text = statusText,
@@ -222,7 +224,7 @@ internal fun DeckTagModeArea(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "↓ 下滑选择图集",
+                    text = stringResource(R.string.deck_tag_swipe_down_pick),
                     style = MaterialTheme.typography.labelSmall,
                     color = textColor.copy(alpha = 0.35f),
                     fontSize = LqFont.Micro
@@ -265,9 +267,9 @@ private fun DeckFixedTapArea(
         ) {
             // 卡片下方统一显示当前批次剩余张数
             val statusText = if (isAlbumCleanupMode) {
-                "这一组还剩 $remaining 张照片"
+                stringResource(R.string.deck_tag_remaining_group, remaining)
             } else {
-                "${remaining} 张待整理"
+                stringResource(R.string.deck_tag_remaining_pending, remaining)
             }
             Text(
                 text = statusText,

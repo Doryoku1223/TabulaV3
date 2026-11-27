@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AlbumManager / BatchCompletionScreen / QuarantineViewModel strings.
+     task: albummanager-batch-quarantine-i18n -->
+<resources>
+    <!-- AlbumManager.createAlbum: the error() message is concatenated into a Toast by the caller -->
+    <string name="album_err_create_folder">Couldn\'t create the album folder. Check storage permission</string>
+
+    <!-- BatchCompletionScreen: batch summary page -->
+    <string name="batch_done_content_desc">Organizing done</string>
+    <string name="batch_done_title">Nice work! 🎉</string>
+    <string name="batch_done_section">This session</string>
+    <string name="batch_done_photos_unit">photos</string>
+    <string name="batch_done_deleted_unit">deleted</string>
+    <string name="batch_done_recycled_bytes">Moved to Recycle Bin %1$s</string>
+    <string name="batch_done_analyzing">Analyzing similar photos…</string>
+    <string name="batch_done_again">Another round</string>
+    <string name="batch_done_view_marked">View marked</string>
+
+    <!-- QuarantineViewModel: restore/delete receipts and notices -->
+    <string name="qvm_phone_empty">These photos can\'t be found in the phone gallery (they may only exist on the NAS).</string>
+    <string name="qvm_restore_done">Restored %1$d item(s).</string>
+    <string name="qvm_restore_done_partial">Restored %1$d item(s), %2$d failed.</string>
+    <string name="qvm_phone_not_found_append">%1$s These photos weren\'t found on the phone; only the NAS copy was restored.</string>
+    <string name="qvm_receipt_deck_no_phone">Restored %1$d item(s) · the phone gallery doesn\'t have this one (only the NAS copy was restored)</string>
+    <string name="qvm_receipt_no_phone">Restored %1$d item(s) · these photos aren\'t in the phone gallery (only the NAS copy was restored)</string>
+    <string name="qvm_delete_done">Permanently deleted %1$d item(s).</string>
+    <string name="qvm_delete_done_partial">Deleted %1$d item(s), %2$d failed.</string>
+</resources>

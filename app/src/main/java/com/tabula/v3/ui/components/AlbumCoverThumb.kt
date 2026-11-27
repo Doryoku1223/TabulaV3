@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
@@ -78,7 +79,7 @@ fun AlbumCoverThumb(
                     .data(R.drawable.logo)
                     .crossfade(true)
                     .build(),
-                contentDescription = "空图集封面",
+                contentDescription = stringResource(R.string.act_empty_album_cover),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )

@@ -22,6 +22,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import com.tabula.v3.R
 import kotlinx.coroutines.delay
 
 /**
@@ -160,7 +161,7 @@ internal fun rememberVideoPlayback(
         // 建播放器可能抛（URL 畸形 / 无可用解码器）。旧版 setVideoURI 外面套了 runCatching，
         // 这里同样兜住：宁可显示"打不开"，也不该让整页崩掉。
         val player = runCatching { buildVideoPlayer(context, url, authHeader) }.getOrElse { error ->
-            val text = error.message ?: "无法创建播放器"
+            val text = error.message ?: context.getString(R.string.vps_player_create_failed)
             state.errorText = text
             latestOnError(text)
             return@DisposableEffect onDispose {}

@@ -51,11 +51,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.tabula.v3.R
 import com.tabula.v3.ui.components.GlassBottomSheet
 import com.tabula.v3.ui.components.GlassDivider
 import com.tabula.v3.ui.components.lqGlassChipColor
@@ -1219,7 +1221,7 @@ internal fun CardStyleOptionItem(
         if (isSelected) {
             Icon(
                 imageVector = Icons.Outlined.Check,
-                contentDescription = "已选择",
+                contentDescription = stringResource(R.string.ui_selected),
                 tint = LqColor.AccentBlue,
                 modifier = Modifier.size(22.dp)
             )
