@@ -306,7 +306,7 @@
 
 ### 0. 一句话现状
 
-- **HEAD**（以 `git log -1` 为准），版本 **717 / 0.62.29-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **HEAD**（以 `git log -1` 为准），版本 **718 / 0.62.30-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
 - **出货包** = `两清-r876-牌堆文案与无障碍进资源-0.62.2.apk`（133,806,144 B / md5 `6ccd2ffa8cfa988602f0ba19449ea66e`）；
   dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=202`（余量 53，**不急**）。**只发 690**，更早全部作废。
 - **GATE** = `testDebugUnitTest` **1558 通过 / 0 失败 / 8 skipped**（⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量）
@@ -2166,6 +2166,33 @@ FixedTagBar / AlbumDropTarget 四处真玻璃文字。
    `UndoSnackbar` 把 `undoText = stringResource(...)` 放在 `onUndo` 前面就直接被 lint 拦了。
 
 **门禁**：tests 1579 / 0 / 8 + detekt 0 + lint 0 Error。出货 **717 / 0.62.29**。
+
+### r902（2026-11-27 10:0x）—— 大文件拆分首刀 + i18n 收尾（出货 718）
+
+**i18n 526 → 494 处 / 84 → 82 文件**；**P1-7 两个大文件各挨了一刀**：
+
+| 文件 | 行数变化 | 搬出到 |
+|---|---|---|
+| `NasSyncViewModel.kt` | 2723 → **2661**（−62） | `NasSyncModels.kt`（72 行：4 个 sealed/enum 数据模型） |
+| `AlbumViewScreen.kt` | 2937 → **2809**（−128） | `AlbumPipelineCache.kt`（137 行：`AlbumPipelineCache` + `buildAlbumPipeline`） |
+
+**dex 也跟着降了**：`AlbumViewScreenKt` 170 → 168。这说明拆分不只是"文件好看"，真的减少了一个方法的寄存器压力。
+
+**i18n 收尾**
+- `DeckDisposal` 的 12 条（`labelFor`/`keepLabelFor`/`shortLabelFor`）全部改成 `*ResFor` 返回 `@StringRes Int`，
+  `DeckListKind.label` 顺势删掉（r898 接的线，这轮才敢删）。
+- `NasIsolationFeedback` 的 15 条：`blockedByScan` 11 段 → 4 键、`result` 3 段 → 3 键，
+  用 `FeedbackText(@StringRes resId, args)` 范式（同 `NasScanReport.ReportText`），由调用点传 `Resources` 落地。
+
+**判据链核实（值得记）**：`NasIsolationFeedback.result()` 的产物流向 `lastActionOutcome` → 只进 `UndoSnackbar` 的 `message`
+渲染，**不进** `DeckDisposeOutcome.message` 那条 `fromLegacyText` 链路 ⇒ 可以迁。
+如果当初它进了 `fromLegacyText`，迁了就是"4s/6s 撤销窗口静默掉到 2.5s 且无测试报红"。
+
+**detekt 文件名规则又踩一次（第三次）**：`AlbumPipeline.kt` 里只有一个类 `AlbumPipelineCache` ⇒
+`MatchingDeclarationName` 要求文件名等于类名，必须叫 `AlbumPipelineCache.kt`。
+判据：**文件里只剩一个类/对象时，文件名跟类名走，不是跟"最显眼的那个函数"走。**
+
+**门禁**：tests 1579 / 0 / 8 + detekt 0 + lint 0 Error。出货 **718 / 0.62.30**。
 
 ## 🗂 历史与明细
 
