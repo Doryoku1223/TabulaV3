@@ -145,7 +145,32 @@ NAS 独有（28497 项，缩略图正常加载）／搜索（占位符 + 「已�
    最后只把 ⑥ 和 ④ 拆成独立 VM。**用 16% 的 UI 改动量拿到 69% 的体量削减**。
    直接按职责拆 6 个 VM（方案 A）要改 **216 处调用点**、且必须把三写不变式拆成跨 VM 契约 —— 历史证明那条链极脆。
 
-### 🟡 P1-8 i18n 剩余（B3/B4）
+### 🟡 P1-8 i18n —— ⚠️ **"392 处"是错的口径，真债只有 89 处**（r909 盘点）
+
+**重新盘点的结论（r909）**：392 处按性质分五类，**其中 303 处（77%）根本不该进 resources**。
+
+| 类 | 处数 | 是什么 | 处理 |
+|---|---|---|---|
+| **D 不该迁** | **198** | `contains`/`startsWith` 匹配的判据、NAS 服务端路径 | **保持原样**，迁了静默出错 |
+| **E 开发者消息** | **105** | `error()` / `require()` / `Log.w` | 本就不该进资源 |
+| **A/B 可迁** | **89** | 真 UI 文案（Composable 或 Toast） | 才是真正的债 |
+
+**所以**：把「392」当待迁量会让每一轮都在为 303 处不存在的债做计划。**建议在审计脚本里加 `docs/i18n-locked.txt` 白名单**，
+输出「可迁余量 = 392 − 303 = **89**」。
+
+**D 类里三个定时炸弹**（迁了必出 bug，别碰）：
+- `SystemTrashCheck`：`"照片"/"视频"` 同时是**显示文案和分支判据**
+- `NasReceiptPolicy`：`startsWith("已撤销")` 决定**回执类型**
+- `NasPreferences`：是 **NAS 服务端路径**，不是文案
+
+**当前分布**：`SettingsRowEnv 117`（搜索别名，待拍板）/ `VisionQueryMap 61` / `CardPlaceResolver 34` /
+`SystemTrashCheck 20` / `WidgetGuideBottomSheet 14`
+
+**文档滞后**：TODO 这段还停在 r896 的 964 处，HANDOFF 停在 r903 的 403 处，**实际 392**。
+
+---
+
+### 🟡 P1-8 i18n 剩余（历史记录，处数已过时）
 **r896 一波五路并行，五页归零**，全仓 **1027 → 964 处 / 116 → 111 文件**：
 - `TagOrganizeScreen` **14 → 0**（`strings_tag_organize.xml` 14 键）
 - `OnboardingScreen` **14 → 0**（`strings_onboarding.xml` 12 键；两处品牌名复用既有 `app_name`，**英文环境读 `Cull`**，与 P2「英文品牌名口径」同源）
@@ -196,6 +221,15 @@ NAS 独有（28497 项，缩略图正常加载）／搜索（占位符 + 「已�
 
 ---
 
+## ✅ r909 修掉的（留档）
+
+| 项 | 内容 |
+|---|---|
+| **小组件指引是死路** | 指引文案让用户「搜索或滚动找到『Tabula』」，但小组件在 manifest 里 `android:label="@string/widget_name"` = **「两清 待整理」/「Cull — To Sort」** ⇒ **中英文用户按指引都搜不到**。已把 8 条文案改成 `%1$s` + 调用点传 `R.string.widget_name`，以后改名也不会再漂。 |
+| **品牌名混用比想象的严重** | 不只是 `Cull` vs `两清`——实际是**三个名字并存**：`Cull 22 处 / Tabula 16 处 / LiangQing 2 处`，中文侧还有 **13 处 Tabula**。用户搜索、应用商店、桌面图标三个地方读到的可能都不一样。**上架前必须收敛**。 |
+
+---
+
 ## 🔴 待修（r909 Step 0 发现，已确认是真 bug）
 
 | # | 问题 | 证据 | 严重度 |
@@ -218,7 +252,7 @@ NAS 独有（28497 项，缩略图正常加载）／搜索（占位符 + 「已�
 **且第二行是左对齐不是居中**（原记录描述不准）。修法：标题 `weight(1f, fill=false)` + 两处 `maxLines=1`，
 只动 `SettingsRowEnv.kt` |
 | 顶栏图标玻璃在浅底隐形 | 背后是纯页底灰，采样后≈透明，只剩 0.5dp 边。**这不是 bug**（背后无内容可透是物理正确），是「看不出玻璃质感」。要改先定方向：提高 tint（变实）/ 加 legibility（变白卡）/ 换实色材质。**别用 adaptiveTint 治** —— 它只翻色相不动 alpha，0.08 的黑白在视觉上无差 |
-| cleartext + Basic | NAS 走 `http://`，局域网明文口令。家里 Wi-Fi 可接受，公共网络是风险 ⇒ 至少在设置页写一句限制 |
+| ✅ **cleartext 提示已做（r905 上线，r909 复核确认）** | 设置页已有「仅建议在家庭网络使用」类提示。原记录：NAS 走 `http://`，明文口令 ⇒ 至少在设置页写一句限制 |
 | 🔴 **无 CI（r908 复核：确认一条都没有）** | 不只是"没配置"——`git ls-files` 里 **0 个** `.yml/.yaml/.gitlab-ci.yml/Jenkinsfile/azure-pipelines/Codemagic/Bitrise/AppVeyor`，全仓没有任何流水线文件。门禁全靠人手跑、靠人记"必须 `--rerun-tasks`"。<br>**新增一条可测的门槛**：`app/src/androidTest` 已能跑（r908 起，5 条用例绿），建议把「instrument 测试跑绿」写进合并前检查单，至少别让它退化成又一份只能靠人眼的清单。<br>原记录：全部门禁靠人手跑 |
 | ⚠️ **adb "掉服务"的真因是 sandbox 回收子进程**（r908 更正） | 之前记的"别的 agent 跑 `adb kill-server` 把我踢掉"**不准确**。实测交替 `adb devices` 会掉服务、一直 `adb devices` 不掉 ⇒ **直接原因是 sandbox 在两条命令之间回收子进程**，把 server 一起杀掉。<br>**解法**：① 所有 adb 命令持续共用一个预先启动的 server，每条都带 `ADB_SERVER_SOCKET=tcp:127.0.0.1:5041`（**读的是 TCP socket，不吃 `-P`**）；② 或每条命令自己 `adb -P 5041 start-server` 当前台。<br>这条解释了为什么之前有几次"设备明明连着却操作没反应" |
 

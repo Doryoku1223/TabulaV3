@@ -18,13 +18,13 @@
     <string name="wg_step_coloros_1">1. Go to the home screen</string>
     <string name="wg_step_coloros_2">2. Pinch with two fingers, or touch and hold an empty area</string>
     <string name="wg_step_coloros_3">3. Tap Cards or Widgets at the bottom</string>
-    <string name="wg_step_coloros_4">4. Search for or scroll to Tabula</string>
+    <string name="wg_step_coloros_4">4. Search for or scroll to %1$s</string>
     <string name="wg_step_coloros_5">5. Touch and hold the widget, then drag it onto the home screen</string>
 
     <!-- Manual steps - other devices -->
     <string name="wg_step_generic_1">1. Go to the home screen and touch and hold an empty area</string>
     <string name="wg_step_generic_2">2. Choose Widgets or Add tools</string>
-    <string name="wg_step_generic_3">3. Find Tabula and add it</string>
+    <string name="wg_step_generic_3">3. Find %1$s and add it</string>
 
     <string name="wg_done">Got it</string>
 
@@ -35,6 +35,6 @@
     <string name="wg_toast_pin_failed">The add request failed. Please try adding it manually.</string>
     <string name="wg_toast_pin_error">Add failed: %1$s</string>
     <string name="wg_toast_launcher_unsupported">Your home screen launcher does not support automatic setup. Please add the widget manually.</string>
-    <string name="wg_toast_found_in_list">Find the Tabula widget in the list.</string>
-    <string name="wg_toast_picker_failed">Could not open the widget list.\nGo to the home screen → touch and hold an empty area → choose Widgets → find Tabula</string>
+    <string name="wg_toast_found_in_list">Find the %1$s widget in the list.</string>
+    <string name="wg_toast_picker_failed">Could not open the widget list.\nGo to the home screen → touch and hold an empty area → choose Widgets → find %1$s</string>
 </resources>

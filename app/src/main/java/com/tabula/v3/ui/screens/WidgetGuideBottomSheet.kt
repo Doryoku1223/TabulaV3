@@ -153,14 +153,14 @@ internal fun WidgetGuideBottomSheet(
                     stringResource(R.string.wg_step_coloros_1),
                     stringResource(R.string.wg_step_coloros_2),
                     stringResource(R.string.wg_step_coloros_3),
-                    stringResource(R.string.wg_step_coloros_4),
+                    stringResource(R.string.wg_step_coloros_4, stringResource(R.string.widget_name)),
                     stringResource(R.string.wg_step_coloros_5)
                 )
             } else {
                 listOf(
                     stringResource(R.string.wg_step_generic_1),
                     stringResource(R.string.wg_step_generic_2),
-                    stringResource(R.string.wg_step_generic_3)
+                    stringResource(R.string.wg_step_generic_3, stringResource(R.string.widget_name))
                 )
             }
             
@@ -410,7 +410,7 @@ private fun tryOpenWidgetPicker(context: android.content.Context, onSuccess: () 
             if (resolveInfo != null) {
                 Log.d(tag, "尝试启动: ${intent.component}")
                 context.startActivity(intent)
-                Toast.makeText(context, context.getString(R.string.wg_toast_found_in_list), Toast.LENGTH_LONG).show()
+                Toast.makeText(context, context.getString(R.string.wg_toast_found_in_list, context.getString(R.string.widget_name)), Toast.LENGTH_LONG).show()
                 onSuccess()
                 return
             } else {
@@ -425,7 +425,7 @@ private fun tryOpenWidgetPicker(context: android.content.Context, onSuccess: () 
     Log.w(tag, "无法打开小组件选择器，所有 Intent 均失败")
     Toast.makeText(
         context, 
-        context.getString(R.string.wg_toast_picker_failed), 
+        context.getString(R.string.wg_toast_picker_failed, context.getString(R.string.widget_name)), 
         Toast.LENGTH_LONG
     ).show()
 }

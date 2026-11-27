@@ -1612,12 +1612,16 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
      */
     private suspend fun applyPartialClean(proposal: ProposedSync, keys: Set<String>) {
         rememberForUndo(keys)
-        // task: nas-step0 C 类（有意保留）：取消路径只摘 proposed，state 仍是本轮结果页，
-        // stickyBacklog 由 cleanBacklog 收尾的 markSynced 统一同步（与正常完成路径同口径）。
+        // task: nas-step0 C 类（有意保留）：取消路径只摘 proposed / stickyBacklog 两份载体，
+        // state 仍是本轮结果页，不套 updateBacklog。
         val current = proposed
         if (current != null) {
             proposed = current.copy(backlog = current.backlog.hidingQuarantinedNas(keys))
         }
+        // task: sync-bugfix —— 取消路径不会走到 cleanBacklog 收尾的 markSynced()（异常直接 rethrow），
+        // 所以 stickyBacklog 必须在这里一起摘：否则清单页（读 proposed）对了，图库四瓦片
+        // （读 stickyBacklog）的计数还停在取消前。
+        stickyBacklog = stickyBacklog?.hidingQuarantinedNas(keys)
         val movedPaths = NasStaleEntries.pathsOf(proposal.backlog.nasOnly, keys)
         invalidateSnapshots(movedPaths)
         cache.removeNasOnly(keys)
@@ -1690,9 +1694,18 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                                 com.tabula.v3.data.repository.CleanupStatsStore(getApplication())
                                     .addCleaned(count = 1, bytes = item.sizeBytes ?: 0L)
                             }
-                            // task: nas-step0 C 类（有意保留）：缓存态直搬时 proposed 可能为 null
-                            // 或仍是「不可清理」的旧提案（不能碰），所以只对齐 stickyBacklog 与
-                            // 已经是 Planned 的那份 state —— 不套 updateBacklog。
+                            // task: nas-step0 C 类（有意保留）：缓存态直搬时 proposed 可能为 null，
+                            // 或仍是「不可清理」的旧提案 —— 不套 updateBacklog（state / proposed
+                            // 的落点各不相同）。但**三份载体都要摘这一项**：
+                            // task: sync-bugfix —— proposed 以前漏了。currentBacklog 首读
+                            // proposed?.backlog，漏掉这份就会出现「已搬进隔离区、NAS 独有里还在」
+                            // 的幽灵条目（点进去必然找不到，重启后又消失）。
+                            val proposalNow = proposed
+                            if (proposalNow != null) {
+                                proposed = proposalNow.copy(
+                                    backlog = proposalNow.backlog.hidingQuarantinedNas(keys)
+                                )
+                            }
                             stickyBacklog = stickyBacklog?.hidingQuarantinedNas(keys)
                             (state as? SyncUiState.Planned)?.let { planned ->
                                 updateState(planned.copy(backlog = planned.backlog.hidingQuarantinedNas(keys)))
