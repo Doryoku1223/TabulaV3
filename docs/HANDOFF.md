@@ -306,7 +306,7 @@
 
 ### 0. 一句话现状
 
-- **HEAD**（以 `git log -1` 为准），版本 **722 / 0.62.34-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **HEAD**（以 `git log -1` 为准），版本 **723 / 0.62.35-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
 - **出货包** = `两清-r876-牌堆文案与无障碍进资源-0.62.2.apk`（133,806,144 B / md5 `6ccd2ffa8cfa988602f0ba19449ea66e`）；
   dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=202`（余量 53，**不急**）。**只发 690**，更早全部作废。
 - **GATE** = `testDebugUnitTest` **1558 通过 / 0 失败 / 8 skipped**（⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量）
@@ -2375,6 +2375,59 @@ val gapText = ...`），要么整个函数重写
    前者可能要大改布局，后者只要让邻居让出 2px。
 
 **门禁**：tests 1581 / 0 / 8 + detekt 0 + lint 0 Error。出货 **722 / 0.62.34**。
+
+### r907（2026-11-27 13:5x）—— release 包瘦身到 36 MB + 出货脚本双轨（出货 723）
+
+## 体积：57.8 → **36 MB**（−21.8）
+
+**大头根本不在 R8，在 native lib —— 占 APK 的 73%。**拆开看：
+
+| 组成 | 大小 | 说明 |
+|---|---|---|
+| `lib/x86_64/*` | 23.77 MB | **对真机完全无用**，纯粹是给模拟器留的 |
+| `lib/arm64-v8a/*` | 20 MB | 真正会被加载的 |
+| 其余（dex/res/assets） | ~14 MB | R8 已经压过 |
+
+**改动**：ABI 拆分到 `buildType` —— `release` 只要 `arm64-v8a`，`debug` 留双 ABI（模拟器要用）。
+已核实**没有 `reflect()` / JNI 按 ABI 选分支的代码**，两套 `.so` 字节相同。
+
+## 一个坑：`packaging.useLegacyPackaging` 是伪优化
+
+我一开始按"省 17 MB"打开了它，`assembleDebug` 从 137 → 52 MB，看着很香。
+**但它是把体积从"下载时"挪到"安装后"**：
+- `false`（默认）：`.so` 在 APK 里**存储不压缩**，装完直接 `mmap`，不占额外空间
+- `true`：`.so` 被压缩，APK 小了，**装完照样解压到 `/data`，占用的存储一分没少**，还多付一次解压时间
+
+**本项目的包只有自己装（不是分发）**，所以这笔账净收益为零甚至为负。**已撤销**，
+只保留 ABI 拆分（那 21.8 MB 是真省出来的）。
+
+**判据**：看到"APK 变小"先问一句——**它是真少了，还是挪到别处去了？**
+
+## R8 反射面：全绿，不需要补 keep
+
+复核了四类最常被咬的：
+| 类型 | 实例 | 结果 |
+|---|---|---|
+| `Worker` 子类 | JobScheduler / NAS 同步 / OCR 索引（3 个） | ✅ Manifest 里 `bare 类名`直接引着，不会删 |
+| Room `_Impl` | `DeckDao_Impl` / `NfcDao_Impl` / `OcrDao_Impl`（5 个） | ✅ 类名被直接引用保留，内部方法/RoomDatabase_Impl 在 GLOBAL 逃逸分析集 |
+| ML Kit `Registrar` | `ComponentRegistrar`（5 个） | ✅ 各种 `new-instance` 直接引用 |
+| startup `Initializer` | 4 个（含 `androidx.startup`） | ✅ `new-instance` 直接引用 |
+
+**全仓无 Gson / Moshi / kotlinx.serialization / TypeReference** ⇒ JSON 侧不存在反射面。
+
+**方法论**：判断"某类会不会被 R8 删"不能只看 `proguard-rules.pro` 里有没有 keep，
+要看它在 **dex 里被谁引用**——`dexdump` 搜 `Class descriptor` + `extends X` / `implements X`，
+有直接引用就活。Manifest 里写 bare 类名的（如 `com.tabula.v3.AppInitProvider`）会被 R8 当根，
+但**它不是通过字符串反射实例化的**，所以安全。
+
+## 出货脚本：`--release` 双轨
+
+`lq_ship.py` 加 `--release`（默认仍 debug，**不偷偷换口径**）。
+
+⚠️ **release 下要跳过"关注类 registers"审计**：R8 会把类名改成短名，`dexdump` 查不到原名，
+返回一串 `-` —— 看起来像"这些类都没了"，**静默失效比崩更危险**。已显式跳过并打印说明。
+
+**门禁**：tests 1581 / 0 / 8 + detekt 0 + lint 0 Error。出货 **723 / 0.62.35**（仍是 debug，口径未切）。
 
 ## 🗂 历史与明细
 
