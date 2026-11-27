@@ -306,7 +306,7 @@
 
 ### 0. 一句话现状
 
-- **HEAD**（以 `git log -1` 为准），版本 **720 / 0.62.32-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **HEAD**（以 `git log -1` 为准），版本 **721 / 0.62.33-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
 - **出货包** = `两清-r876-牌堆文案与无障碍进资源-0.62.2.apk`（133,806,144 B / md5 `6ccd2ffa8cfa988602f0ba19449ea66e`）；
   dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=202`（余量 53，**不急**）。**只发 690**，更早全部作废。
 - **GATE** = `testDebugUnitTest` **1558 通过 / 0 失败 / 8 skipped**（⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量）
@@ -2289,6 +2289,52 @@ val gapText = ...`），要么整个函数重写
   （塞进去会从"必须有"变成"全都必须有"，必红）
 
 **门禁**：tests 1581 / 0 / 8 + detekt 0 + lint 0 Error。出货 **720 / 0.62.32**。
+
+### r905（2026-11-27 12:4x）—— 空态统一 + 英文单复数 + NAS 明文提示（出货 721）
+
+这轮换性质：**不拆文件，做用户能感知的东西**。
+
+## P1-6 空态统一：14 处候选 → 实改 5 处
+
+| 改的 | 位置 | 说明 |
+|---|---|---|
+| 大空态 | `NasDeckScreen.kt:765` | 组件级空态，与 EmptyStateView 视觉一致 |
+| 子视图空态 | `TopLargeFilesScreen.kt:158` | |
+| 标签空态 | `AlbumTagManagementScreen.kt:869` | |
+| `EmptyAlbumHint` | `CategorizedAlbumsView.kt:695` | 两个调用点（374/621），布局搬出后该文件约 −80 行 |
+| 图集空 | `AlbumCleanupScopePage.kt:414` | 与 `LqEmptyState` 同款 |
+
+**没改的 9 处，各有理由**（别再回头改）：
+- `AlbumCleanupScopePage:519`（月份空单行）/ `:584`（区间空内联提示）—— 单行和内联提示套 100dp 圆底是**反向恶化**
+- `LqEmptyState` 特征文案（已经贴合）
+- 其余带特殊插画/按钮组合的，造型与 EmptyStateView 差太远
+
+**`EmptyStateView` 全程零改动** —— 5 处全部套现有参数就够。**这是判断"统一方向对不对"的标志**：如果需要给共享件加一堆可选参数才能统一，说明那些地方本来就不该统一。
+
+## 英文单复数（P2 `PluralsCandidate` 184 → 0）
+
+25 键 / 33 调用点 / 44 文件。中英两侧都建 plurals：
+- 英文：`one` / `other` 两条（`1 photo` / `2 photos`）
+- **中文只有 `other` 一条** —— 中文没有单复数形态，加 `one` 是错的
+
+顺手修 `StatisticsScreen:1024`：`pluralStringResource(id, quantity, ...)` 的 quantity 要 `Int`，传了 `Long` 编译不过 ⇒ `count.toInt()`。
+
+## NAS 明文提示（P2 `cleartext + Basic`）
+
+`NasSyncScreen` 的 `ConnectionFields()` 地址框之后加一行：
+> 账号与口令在局域网内以明文传输；公用 Wi-Fi 下建议改用 VPN，或只在自建网络中使用。
+
+**为什么不写"请使用 HTTPS"**：App 可能不支持，写了就是承诺不存在的能力（r799 踩过同一个坑）。
+
+## 一条过期记录的教训
+
+`docs/TODO.md` 待拍板 #2「`joinToString(" · ")` 空路径拼出 `a ·  · b`」——**r900 就修好了，但没标掉**。
+这轮有人按图索骥去查，白跑一趟。
+
+**规矩**：修完的东西必须立刻从"待办/待拍板"里划掉或标 ✅。**过期的待办比没有待办更害人**，
+下一个人会照着它把已经不存在的问题再排查一遍。
+
+**门禁**：tests 1581 / 0 / 8 + detekt 0 + lint 0 Error。出货 **721 / 0.62.33**。
 
 ## 🗂 历史与明细
 
