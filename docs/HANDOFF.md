@@ -306,7 +306,7 @@
 
 ### 0. 一句话现状
 
-- **HEAD**（以 `git log -1` 为准），版本 **714 / 0.62.26-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **HEAD**（以 `git log -1` 为准），版本 **715 / 0.62.27-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
 - **出货包** = `两清-r876-牌堆文案与无障碍进资源-0.62.2.apk`（133,806,144 B / md5 `6ccd2ffa8cfa988602f0ba19449ea66e`）；
   dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=202`（余量 53，**不急**）。**只发 690**，更早全部作废。
 - **GATE** = `testDebugUnitTest` **1558 通过 / 0 失败 / 8 skipped**（⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量）
@@ -2073,6 +2073,33 @@ FixedTagBar / AlbumDropTarget 四处真玻璃文字。
 - lint 抓出一个真类型错：`crash_diag_policy` 的 `%3$s` 收到 `Boolean`（原字符串模板内插会自动 toString）。
 
 **门禁**：tests **1579 / 0 / 8**（+20）+ detekt 0 + lint 0 Error + dex **208**。出货 **714 / 0.62.26**。
+
+### r899（2026-11-27 08:2x）—— NAS 同步链路 + 枚举收口（出货 715）
+
+**单轮 i18n 降幅最大的一次：775 → 661 处 / 108 → 106 文件（−114）**。三路并行，文件零重叠。
+
+| 文件 | 迁移 | 资源 |
+|---|---|---|
+| `NasSyncViewModel.kt` + `NasIsolationFeedback.kt` | 66→4 / 22→15 | `strings_nas_sync.xml` 153 键 |
+| `CollectionScreen.kt`（4 个 enum） | 19 → **2** | 删掉 `label` 字面量 |
+| `GalleryGrouping` / `OnboardingDialog` / `TabulaWidgetProvider` | 14→6 / 13→0 / 15→0 | `strings_misc.xml` |
+
+**「已撤销」那条查证结果（重要）**：`"已撤销全部保留。"` **可以迁** —— 它只进 `Text(message)`，
+不走 `NasReceiptPolicy.fromLegacyText`。真正的雷是 `"已把 NAS 那份移入隔离区，可在列表里撤销。"`（3 处），
+它以 `已把` 开头、**不匹配**现有三条判据，但属于同一族回执 ⇒ 保留中文、等判据统一时一起处理。
+
+**`NasSyncViewModel` 怎么拿到资源的**：它是 `AndroidViewModel(application)`，直接用 `application.getString(...)`，
+**没有新增构造参数** —— 所以创建点一处没改。这是选它的前提：如果是普通 `ViewModel`，这活就得改 MainActivity。
+
+**两个工程教训**
+1. **`strings_nas_sync.xml` 242 行的注释用 `*/` 收尾**（Kotlin 写法），XML 里必须是 `-->`。
+   后果是整段被吞进未闭合注释，`aapt` 报的是 **250 行**（`<!-- 嵌套注释`）而**不是** 242 行 ⇒ 报错行号和真凶差 8 行。
+   以后 XML 报 "invalid token"，先用 `python -c "ET.parse(...)"` 找**第一个**失败点，别信 aapt 的行号。
+2. **`Period.label` 又是加法式留了死键**，我接线了 4 处消费点（`AlbumViewScreen` 2 + `CollectionScreen` 2）。
+   这已经是**第三次**（`DeckListKind`、`DeckMedia`、`Period`）—— 凡是 enum 的消费点散落在白名单外，
+   agent 一律走加法式。**下次派活直接把消费点文件放进白名单**，省一轮返工。
+
+**门禁**：tests 1579 / 0 / 8 + detekt 0 + lint 0 Error + dex **207**。出货 **715 / 0.62.27**。
 
 ## 🗂 历史与明细
 
