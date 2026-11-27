@@ -62,6 +62,7 @@ import com.tabula.v3.ui.components.LocalLiquidGlassIntensity
 import com.tabula.v3.ui.components.LocalGlassIntensityChange
 import com.tabula.v3.ui.util.HapticFeedback
 import com.tabula.v3.ui.theme.LqColor
+import androidx.compose.ui.text.style.TextOverflow
 
 /**
  * r862（P1-02 第九块）：设置页「外观与显示」「整理与手势」两组的行构造搬出 [SettingsScreen]。
@@ -213,15 +214,21 @@ internal fun buildAppearanceRows(env: SettingsRowEnv, query: String): List<Setti
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
+                                // r906：320dp + 字号 2.0 实测值那侧差 2px 就换行（值单行需 514px、
+                                // 文字框 512px）。标题让出内禀宽度即可，值保持单行不再折到下一行。
                                 Text(
                                     context.getString(R.string.settings_env_glass_intensity_title),
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = textColor
+                                    color = textColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
                                 )
                                 Text(
                                     "$intensityLabel · $glassIntensity",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = secondaryTextColor.copy(alpha = 0.7f)
+                                    color = secondaryTextColor.copy(alpha = 0.7f),
+                                    maxLines = 1
                                 )
                             }
                             Spacer(modifier = Modifier.height(6.dp))
