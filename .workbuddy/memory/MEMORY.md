@@ -76,6 +76,11 @@
 - 液态玻璃：模糊 14→18dp（26 糊成色块）；白只在边缘（上缘 ≤0.16、亮边 ≤0.55、拇指白 0.62+0.6dp）；lensing AGSL 外 30% 带 UV 内移 7dp+API33 门禁；blur 与 refraction **必须 `createChainEffect` 串一条**挂同一 graphicsLayer；两枚底部胶囊共享 `GlassDockTokens`；采样禁 `positionInRoot()`（被 `PredictiveBackContainer` 污染），用 `layerCoordinates.localPositionOf`；浅色玻璃陷阱：白系半透明会隐形，查「关闭态/未选中态/描边」。清单见 `docs/GLASS-EDGE-CHECKLIST.md`（G-05 已实测判不改）。
 - **文案不许承诺 App 没有的能力**：不许写「先跑一次备份」（r799 修的就是它），要写「用 NAS 厂商的 App 或电脑传上去（本 App 只做整理，不能上传）」；`SCAN_INCOMPLETE` 的「重新扫描一次后可用」是对的，别一起改。
 
+## 索引与「没生效」类排查（r924）
+- **OCR/场景索引的池子不会自动跟着相册变**：`allImages` 只在「权限变化 / 显式刷新 / resume 且为空」重载。`LocalIndexRunner` 现已自带 `refreshPoolIfDirty`（观察者置脏 → 每轮开跑前 `getAllImages()` 换池），**但它不解决图库列表本身**（见 TODO P1-9）。
+- **`/proc/<pid>/maps | grep -c mlkit` 不能判「OCR 没跑」**：`OcrIndexer` 在 `finally` 里 `recognizer.close()`，跑完就卸载。可靠判据：native `Loading mlkit-google-ocr-models` 日志 / `LqIndex` 池刷新日志 / 重启后搜索命中。另外 `pending.isEmpty()` 时它在 `getClient(...)` **之前**就 return，所以「maps=0」往往只是没活干。
+- **新增中文字面量（连 `Log.w` 也算）会撞 `I18nBaselineTest`**：开发者日志用 ASCII；确需中文就显式写进 `docs/i18n-locked.txt`。日志要用 `Log.w`（release 只剥 v/d/i）。
+
 ## 排查方法论
 - 「数据不更新」先 logcat 证明数据层；「点了没反应」先查 onClick 第二道判门再查 vm 静默 return。
 - 牌堆**方向语义**：向左滑 = 下一张；向右滑 = 上一张（第一张时 `hasPrev=false` 静默回弹，`dragEnd shuffle` 日志 `locked=HORIZONTAL dx=+N` 而 idx 不变）。用 `input swipe` 批量验手势前先确认方向，否则会把「设计如此」记成「漏飞」。

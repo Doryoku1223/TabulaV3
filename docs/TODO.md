@@ -24,7 +24,29 @@ release 变体 **已能构建 + 已真机冒烟**（r893 八条 / r922 通知链
 `onNavigateToAlbums` 从来没被 `MainActivity` 传过（默认 `{}`）。**r883 已修**，并加了护栏
 `DeckCompletionExitWiringTest`（钉"调用点传了 isAlbumMode = true"）。
 
-### 🟡 P0-2 release 端到端 —— **通知已验通，只剩 OCR 推理**（r922 更新）
+### ✅ P0-2 release 端到端 —— **r924 全通**（通知 r922 / OCR r924）
+
+> **r924 release 实测（0.62.48 + 索引池修复，S10e / Android 12 / 37.4 MB）—— OCR 通过**：
+> - ✅ **推理真的跑了**：前台推一张 `RELEASE PROBE 924`，logcat native 侧出现
+>   `Loading mlkit-google-ocr-models/gocr/...model.tflite`（多个模型依次加载），无 `LqOcr` 失败告警
+> - ✅ **文字已入库**：索引数 41 → 42 → 43；**重启后**在搜索页搜 `RELEASE` → 「找到 1 张 · 照片文字命中 1 张」，
+>   结果缩略图就是那张探针图
+> - ✅ **池子会跟着相册变化刷新**（r924 的修复，release 里能看见）：`W LqIndex : media changed, index pool refreshed: 41 photos / 42 photos`
+>
+> #### ⚠️ 更正 r922 记的判据：`/proc/<pid>/maps | grep -c mlkit` **不可靠**
+>
+> r922 用这条判「没加载」，实际会得到假阴性：`OcrIndexer` 在 `finally` 里 `recognizer.close()`，
+> **一轮跑完 ML Kit 就会卸载**，采样晚几秒永远是 0。可靠的判据是这三条（按易用度排）：
+> 1. `adb logcat | grep "Loading mlkit-google-ocr-models"` —— 推理一开始就会打（native，release 也在）
+> 2. `adb logcat | grep LqIndex` —— 池子刷新（`Log.w` + ASCII，既不被 R8 剥、也不会撞 i18n 基线）
+> 3. 重启 App 后在搜索页搜探针文字 —— 端到端最直观（不重启时搜不到是**下面那条**的锅，不是 OCR）
+>
+> #### 🔴 顺带暴露一条独立缺陷（不是 OCR，已单列 P1-9）
+>
+> 推图后**不重启**直接搜，搜不到；重启后立刻能搜到。原因：`allImages` 只在「权限变化 / 显式刷新 /
+> resume 时列表为空」三条路上重载，**相册新增照片不会让它重载**。索引池 r924 已能自刷新，
+> 但搜索排序用的是 UI 这份 `allImages` ⇒ 新图不在列表里，命中也被丢掉。
+> 同一根因也意味着「App 开着时拍的照片，回图库要重启才出现」。见 **P1-9**。
 
 > **r922 release 实测（0.62.48 / 37.4 MB，worktree 干净构建，S10e）**：
 > - ✅ **不可调试**：`dumpsys package` 无 `DEBUGGABLE` 标记
@@ -321,6 +343,25 @@ r912–r914 三轮抽走 **730 行**（-27%），r916 为把「三写」收成�
 sticky 由 `markSynced()` 从 proposed 同步），**不是第三条漏网**。
 
 ---
+
+### 🟡 P1-9 图库列表不随媒体库变化刷新（r924 发现，未修）
+
+**现象**：App 运行中/后台时新增的照片，**回图库看不到**，要杀进程重开（或显式刷新）才出现；
+搜索也搜不到（索引有了，但搜索排序用的 `images` 是旧列表）。
+
+**根因（已定位）**：`MainActivity` 的 `allImages` 只在三条路上重载 —— ①权限变化 ②显式刷新（`resumeReloadTick++`）
+③**ON_RESUME 且 `allImages.isEmpty()`**。MediaStore 的 `ContentObserver` 全仓只有 `LocalIndexRunner` 注册过一个，
+它只负责唤醒索引循环（r924 后还会换索引池），**从不通知 UI 重载**。
+
+**建议修法（未拍板）**：ON_RESUME 时用一条轻查询对比「媒体代数」——
+`SELECT MAX(_id) FROM images`（毫秒级），与上次记录不同就 `resumeReloadTick++`。
+比注册 ContentObserver 便宜、也不会在用户整理中途因为别处写图而重排牌堆。
+若要做前台实时刷新，再叠一个 2s 防抖的 observer。
+
+**不修的代价**：用户拍完照回 App 找不到照片，会以为丢图；搜索新图永远搜不到（直到重开）。
+
+**为什么没顺手改**：它会动 `MainActivity` 的整体加载时机（牌堆/图集刷新都挂在 `resumeReloadTick` 上），
+需要单独拍板「回到前台就整表重载」这个代价能不能接受。
 
 ## P2 · 记下来，别现在动
 

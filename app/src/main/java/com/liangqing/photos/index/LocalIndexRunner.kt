@@ -175,6 +175,29 @@ object LocalIndexRunner {
     /** 一轮后台补的结果（两类分开，判追平必须分开判）。 */
     data class RoundResult(val ocr: Int, val vision: Int)
 
+    /**
+     * r924：相册变了就重取一份池子。
+     *
+     * 用 `getAllImages()`（只查图片表）而不是 Activity 的 `loadAllData()`：
+     * 两个索引器都只处理 `!isVideo`，视频本来就不进队；轻查询约 0.3–0.7 s（2.7 万张），
+     * 只在观察者报脏时跑一次，不占常驻成本。
+     *
+     * 失败不清脏标志（下次 media 变化 / 下次启动再试）—— 静默失败比"以为刷新过"安全。
+     */
+    private suspend fun refreshPoolIfDirty(app: Context) {
+        if (!mediaDirty) return
+        val fresh = runCatching {
+            com.tabula.v3.data.repository.LocalImageRepository(app).getAllImages()
+        }.getOrNull() ?: return
+        mediaDirty = false
+        if (fresh.isEmpty()) return
+        pool = fresh
+        // 用 Log.w：release 的 -assumenosideeffects 会剥掉 v/d/i，P0-2 的可观测性缺口就在这里，
+        // 这条是 release 里唯一能证明"池子刷新过"的证据。
+        // 开发日志用 ASCII：新增中文字面量会撞 I18nBaselineTest（开发者消息本就不该进资源）。
+        android.util.Log.w("LqIndex", "media changed, index pool refreshed: ${fresh.size} photos")
+    }
+
     // ── 后台续跑循环（r592：从 MainActivity 的 LaunchedEffect 搬进来）──
     //
     // 为什么必须搬：那段循环原来写在 `TabulaApp` 的 `LaunchedEffect(Unit)` 里，绑的是
@@ -186,6 +209,20 @@ object LocalIndexRunner {
     /** 最新一份图库（由 Activity 在 allImages 变化时推过来）。 */
     @Volatile
     private var pool: List<ImageFile> = emptyList()
+
+    /**
+     * r924（P0-2 的 OCR 复验撞出来的）：MediaStore 变了，[pool] 却可能还是旧的。
+     *
+     * 病根：`allImages` 只在「权限变化 / 显式刷新 / resume 时列表为空」这三条路上重载，
+     * **相册里新增一张照片不会让它重载** ⇒ Activity 推给这里的 pool 也不含新图。
+     * 循环里的 ContentObserver 只负责唤醒，不换池子 ⇒ 新图永远等不到索引
+     * （r922 release 实测的「推图后搜索无命中、mlkit .so 计数 0」就是这条：
+     * 没有待索引项时 `OcrIndexer` 在 `getClient(...)` 之前就 return 了，推理链压根不会加载）。
+     *
+     * 现在观察者只置这个标志，循环在开跑前自己用轻查询拉一份新池子（不依赖 Activity）。
+     */
+    @Volatile
+    private var mediaDirty = true
 
     /** Activity 每次 allImages 变化调一次；循环下一轮就吃到新池子。 */
     fun updatePool(images: List<ImageFile>) {
@@ -209,7 +246,9 @@ object LocalIndexRunner {
                 android.os.Handler(android.os.Looper.getMainLooper())
             ) {
                 override fun onChange(selfChange: Boolean, uri: android.net.Uri?) {
-                    // 批量导入时 onChange 会连发几十次，这里只投一个信号，合并交给消费侧
+                    // 批量导入时 onChange 会连发几十次，这里只投一个信号，合并交给消费侧；
+                    // 同时置脏 —— 下一轮开跑前会重取一份池子，否则新照片永远进不了索引队列。
+                    mediaDirty = true
                     wake.tryEmit(Unit)
                 }
             }
@@ -221,8 +260,10 @@ object LocalIndexRunner {
                 )
             }
             try {
-                // 首帧池子还空：等装载完成再进（轮询比重启循环便宜）
+                // 首帧池子还空：先自己拉一份（不依赖 Activity 那份 allImages），拉不到再等。
                 while (pool.isEmpty() && isActive) {
+                    refreshPoolIfDirty(app)
+                    if (pool.isNotEmpty()) break
                     kotlinx.coroutines.delay(1_000)
                 }
                 while (isActive) {
@@ -231,6 +272,8 @@ object LocalIndexRunner {
                         kotlinx.coroutines.withTimeoutOrNull(600_000) { wake.first() }
                     }
                     if (!isActive) break
+                    // r924：相册有变化就先换池子，再跑这一轮（否则新图在这一轮里根本不存在）。
+                    refreshPoolIfDirty(app)
                     val round = runBackgroundRound(app, pool, pruneMissing = true)
                     val ocrCaughtUp = round.ocr < OcrIndexer.DEFAULT_BUDGET
                     val visionCaughtUp = round.vision < VisionIndexer.DEFAULT_BUDGET

@@ -1,17 +1,17 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r922 快照 · 2026-11-28 06:4x）
+## 🚨 换手第一屏（r924 快照 · 2026-11-28 07:2x）
 
 > **文首 = 当前状态 + 唯一未完成队列 + 主线结论**。最近记账（r912–r922）在 `## r896` 之前；
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
 
 ### 0. 一句话现状
 
-- **HEAD** 以 `git log -1` 为准（r922 之后；`6b03ed90` 是纯文档提交），版本 **736 / 0.62.48-liangqing**
-  （`app/build.gradle.kts:34`），**未 push**（用户没让推）。
-- **出货包**：`两清-r922-查看器拆分-牌堆地图-0.62.48.apk`（134,883,244 B，debug）。
+- **HEAD** 以 `git log -1` 为准（r924），版本 **737 / 0.62.49-liangqing**（`app/build.gradle.kts:34`），
+  **未 push**（用户没让推）。
+- **出货包**：`两清-r924-索引池自刷新-P0全通-0.62.49.apk`（134,883,248 B，debug，S10e 已装）。
   出货口径**仍是 debug**（`lq_ship.py:27` 未改，release 换口径在 `docs/TODO.md`「待拍板」第 4 条）。
-- **GATE** = `testDebugUnitTest` **1644 / 0 失败 / 8 skipped**（r922 全量记录；2026-11-28 06:4x 复核见 `## r923`）
+- **GATE** = `testDebugUnitTest` **1647 / 0 失败 / 8 skipped**（r924 全量；详见 `## r924`）
   + detekt **0** + lint **0 Error** + `assembleDebug` 成功。
   ⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量。
 - **P1-02 大文件拆分**：`SettingsScreen.kt` 3427 → **560**（`SettingsRowEnv.kt` / `ThemeModeSheet.kt`）；
@@ -21,11 +21,14 @@
   （r922 把 `cleanBacklog` 全家下沉到 `NasCleanBacklogActions.kt`）；`DeckScreen` **2463 → 2432**
   （r922 抽 3 个纯函数到 `DeckScreenCalc.kt`）；`MainActivity` **2661** —— **已定案「拆不动」**：
   `TabulaApp` 一个 `@Composable` 占 79%，26 个 content lambda 里没有「中等大小 + 低耦合」的块。
+- ✅ **P0-2 release 端到端已全通（r924）**：通知 r922 验通、**OCR r924 验通**（release 下 native 加载 mlkit 模型，
+  重启后搜探针文字命中）；r922 记的「maps 里 mlkit=0」是假阴性，判据已更正。详见 `## r924`。
+- 🟡 **新发现 P1-9（未修）**：`allImages` 不随媒体库变化重载 ⇒ 新拍的照片回图库/搜索要重启才出现；
+  索引池 r924 已能自刷新，但 UI 列表没有。见 `docs/TODO.md` P1-9。
 - **未完成队列 = `docs/TODO.md`（唯一入口，P0/P1/P2 + 已完成 + 已否决）**；证据与过程在 `docs/archive/`。
 - **仍未验**：① 隔离区「提交」永久删除（不可恢复，按约定不做）；② 大小不同页**有数据**的情况（当前 0 项熔断）；
-  ③ 相似照片算法**准确率**（只验了「相似推荐」能出卡）；④ **release 下的 OCR 推理**（通知链 r922 已验通，
-  OCR 未验成功，三步验法见 `docs/TODO.md` P0-2）；
-  ⑤ **ColorOS/realme/一加 的胶囊**（r916 拆掉 `mediaPlayback` 前台类型后，最坏退化成普通媒体卡；S10e 是三星，测不出来）。
+  ③ 相似照片算法**准确率**（只验了「相似推荐」能出卡）；④ **ColorOS/realme/一加 的胶囊**
+  （r916 拆掉 `mediaPlayback` 前台类型后，最坏退化成普通媒体卡；S10e 是三星，测不出来）。
 - ✅ **r915/r916 三处「改完没看过」已于 r918 真机验完**：通知能弹能点能撤、720dp 视频页控制条距动作行 89dp、
   撤销胶囊距批量条 7dp。详见 `## r918`。
 - ⚠️ **备用机会锁屏且有锁屏凭据**（`wm dismiss-keyguard` 无效、`locksettings set-disabled` 要口令）⇒ 真机目视随时可能整轮不可用。
@@ -418,6 +421,50 @@ sticky 由 `markSynced()` 从 proposed 同步），**不是第三条漏网**。
 
 > 结论：**「改成全 app 扫描」不是万能解**。钉单文件会随搬家误报，但改成全 app 搜索又会变松。
 > 正确的粒度是**函数体**（`funBodyOf`），前提是签名稳定。
+
+## r924（2026-11-28 06:4x–07:2x）—— P0-2 收口：OCR 在 release 下验通 + 索引池自刷新（出货 737）
+
+### 一、r922 的「OCR 未验成功」是误判，根因在索引池
+
+证据链（静态可复现）：
+1. `MainActivity.allImages` 只在「权限变化 / 显式刷新 / ON_RESUME 且列表为空」三条路上重载
+   ⇒ **运行中新增的照片不会进池**；
+2. `LocalIndexRunner` 里那个 MediaStore `ContentObserver` 只负责 `wake.tryEmit`，**不换池子**；
+3. `OcrIndexer.run` 在 `pending.isEmpty()` 时**在 `TextRecognition.getClient(...)` 之前**就 return
+   ⇒ 没有待索引项时推理链压根不加载。
+
+所以 r922 release 实测里的「`/proc/<pid>/maps` 里 mlkit 计数 0」是**没有待索引项的正常表现**，不是 R8 咬掉了。
+
+### 二、修复（`LocalIndexRunner`，唯一改动文件）
+
+- 观察者 `onChange` 置 `mediaDirty = true` 再 `wake`；
+- 循环**首帧等待**与**每轮开跑前**都调 `refreshPoolIfDirty(app)`：用 `getAllImages()`（只查图片表，毫秒~0.7s）
+  换一份新池子，不再依赖 Activity 推；
+- 取数失败不清脏（下次再试）；日志用 `Log.w` + **ASCII**
+  （release 的 `-assumenosideeffects` 会剥 v/d/i；新增中文字面量还会撞 `I18nBaselineTest`）。
+
+### 三、真机验证（Galaxy S10e / Android 12）
+
+| 场景 | 结果 |
+|---|---|
+| **debug / App 前台推图、不重启** | `W LqIndex : media changed, index pool refreshed: 41 photos`；OCR 入库（DB 42 行，文本 `SECOND PROBE 924`） |
+| **release / 前台推 `RELEASE PROBE 924`** | 池 41→42；native 侧 `Loading mlkit-google-ocr-models/gocr/...model.tflite`（多个模型） |
+| **release / 重启后搜索** | 搜 `RELEASE` → 「找到 1 张 · 照片文字命中 1 张」，缩略图就是探针图 |
+
+结论：**release 的 OCR 推理与索引都正常**；r922 的失败是池子问题，不是 R8。
+
+### 四、顺带暴露 P1-9（未修，已单列）
+
+「不重启直接搜新图」仍然搜不到 —— 索引有了，但搜索排序用的 `allImages` 还是旧列表。
+同一根因 ⇒「App 开着时拍的照片，回图库要重启才出现」。修法建议见 `docs/TODO.md` P1-9
+（ON_RESUME 用 `MAX(_id)` 轻查询对比后重载），本轮**没有**动 `MainActivity` 的加载时机。
+
+### 五、判据更正（写进 TODO P0-2）
+
+`/proc/<pid>/maps | grep -c mlkit` **不可靠**：`recognizer.close()` 在 `finally`，一轮跑完 ML Kit 就卸载。
+可靠判据：① native 的 `Loading mlkit-google-ocr-models` 日志 ② `LqIndex` 池刷新日志 ③ 重启后搜索命中。
+
+门禁 **1647 / 0 / 8** + detekt 0 + lint 0E；出货 `两清-r924-索引池自刷新-P0全通-0.62.49.apk`（737，S10e 已装）。
 
 ## r923（2026-11-28 06:3x）—— 会话断档后接手复核：文档对齐 + 全量门禁重跑（无代码改动）
 
