@@ -10,9 +10,11 @@
 > **多任务并行时先看 `docs/DISPATCH-2026-11-26.md`**：那里面有每条的「文件白名单 + 冲突矩阵」
 > （例：大文件页接线与 snooze 落盘都改 `MainActivity.kt`，必须串行；`TopBar.kt` 归无障碍那条独占）。
 
-**当前基线**：`git log -1` 为准；最近一次出货 **712 / 0.62.24**（r896）。
-i18n 基线 **111 文件 / 964 处**；tests **1578 / 0 / 8**；dex 19 个最高 **208**。
-release 变体 **已能构建 + 已真机冒烟 8 条**（r893 备机全通，**出货口径仍是 debug**，换口径待拍板）。
+**当前基线（r922 复核 · 2026-11-28 06:4x）**：`git log -1` 为准（`6b03ed90` 之后仅文档）；
+最近一次出货 **736 / 0.62.48**（`两清-r922-查看器拆分-牌堆地图-0.62.48.apk`，134,883,244 B）。
+i18n **`migratable=0`**（r921 归零；不该迁的锁在 `docs/i18n-locked.txt`）；tests **1644 / 0 / 8**；
+dex 19 个最高 **208**（自研关注类最高 167，以 `tools/lq_ship.py` 输出为准）。
+release 变体 **已能构建 + 已真机冒烟**（r893 八条 / r922 通知链），**出货口径仍是 debug**，换口径在「待拍板」第 4 条。
 
 ---
 
@@ -155,9 +157,12 @@ NAS 独有（28497 项，缩略图正常加载）／搜索（占位符 + 「已�
 
 ### ⬜ P1-7 大文件 —— **行数已于 r916 重测；拆分方案已出，Step 1–3 已落三刀**
 
-**实测行数（r919 重测）**：`MainActivity 2661` / `NasSyncViewModel 2004` / `DeckScreen 2463` /
+**实测行数（r922 重测）**：`MainActivity 2661` / `NasSyncViewModel 1819` / `DeckScreen 2432` /
 `AlbumViewScreen 1749` / `CategorizedAlbumsView 1741`（在 `ui/components/`，不在 `ui/screens/`）/
-`SwipeableViewerOverlay 2073`。
+`SwipeableViewerOverlay 908`（r922 拆成 `SwipeableImagePage 572` / `RemoteViewerPage 330` /
+`ViewerViewChrome 303` / `ViewerContentLoaders`，见 `## r922`）。
+**下一刀最大的块是 `CardStack.kt` 的 `SwipeableCardStackContent` ≈1441 行** —— 必须真机滑一轮，
+按 `docs/DECK-GESTURE-ZONES.md` 的五段锚点逐条核，不要盲切。
 
 **`NasSyncViewModel` 2588 → 2004（-584）**。注意这不是单调下降：
 r912–r914 三轮抽走 **730 行**（-27%），r916 为把「三写」收成唯一写口又**加回 43 行**

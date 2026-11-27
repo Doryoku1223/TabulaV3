@@ -1,30 +1,30 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r919 快照 · 2026-11-27 22:4x）
+## 🚨 换手第一屏（r922 快照 · 2026-11-28 06:4x）
 
-> **文首 = 当前状态 + 唯一未完成队列 + 主线结论**。最近记账（r912–r918）在 `## r896` 之前；
+> **文首 = 当前状态 + 唯一未完成队列 + 主线结论**。最近记账（r912–r922）在 `## r896` 之前；
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
 
 ### 0. 一句话现状
 
-- **HEAD** 以 `git log -1` 为准（r918 之后），版本 **733 / 0.62.45-liangqing**（`app/build.gradle.kts:34`），
-  **未 push**（用户没让推）。
-- **出货包**：`两清-r917-通知单测-死代码-i18n25-0.62.45.apk`（134,862,332 B）。
-  出货口径**仍是 debug**（`lq_ship.py:27` 未改，release 换口径在「待拍板」第 1 条）。
-- **GATE** = `testDebugUnitTest` **1640 / 0 失败 / 8 skipped**（按 `app/build/test-results/testDebugUnitTest/*.xml` 汇总）
+- **HEAD** 以 `git log -1` 为准（r922 之后；`6b03ed90` 是纯文档提交），版本 **736 / 0.62.48-liangqing**
+  （`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **出货包**：`两清-r922-查看器拆分-牌堆地图-0.62.48.apk`（134,883,244 B，debug）。
+  出货口径**仍是 debug**（`lq_ship.py:27` 未改，release 换口径在 `docs/TODO.md`「待拍板」第 4 条）。
+- **GATE** = `testDebugUnitTest` **1644 / 0 失败 / 8 skipped**（r922 全量记录；2026-11-28 06:4x 复核见 `## r923`）
   + detekt **0** + lint **0 Error** + `assembleDebug` 成功。
   ⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量。
-- **P1-02 大文件拆分已基本完成**：`SettingsScreen.kt` 3427 → **560**（→ `SettingsRowEnv.kt` / `ThemeModeSheet.kt`）；
-  `CardStack.kt` 3560 → **1713**（→ `DeckCardView.kt` / `DrawModeParams.kt`）。
-  剩 `SwipeableCardStackContent` **1441 行** —— **必须真机滑一轮验手感，不要盲切**。
-- **P1-7 拆分现状（`docs/TODO.md` P1-7 是唯一明细）**：`NasSyncViewModel` **2588 → 2004**
-  （r912–r914 抽走 730 行，r916 为「三写收口」加回 43 行）；
-  `MainActivity` **2661**（r917 删掉从初始提交起零引用的 `performDelete` 43 行）；
-  **`MainActivity` 已定案「拆不动」** —— `TabulaApp` 一个 `@Composable` 占 79%（2134 行），
-  26 个 content lambda 里低耦合的全是 3–7 行导航行、高行数的耦合 19–58，**不存在「中等大小 + 低耦合」的块**。
+- **P1-02 大文件拆分**：`SettingsScreen.kt` 3427 → **560**（`SettingsRowEnv.kt` / `ThemeModeSheet.kt`）；
+  `CardStack.kt` 3560 → **1713**；`SwipeableViewerOverlay` r922 从 **2073 → 908**（拆 4 个文件）。
+  剩 `SwipeableCardStackContent` **≈1441 行** —— **必须真机滑一轮验手感（按 `docs/DECK-GESTURE-ZONES.md` 五段锚点），不要盲切**。
+- **P1-7 拆分现状（`docs/TODO.md` P1-7 是唯一明细）**：`NasSyncViewModel` **2588 → 1819**
+  （r922 把 `cleanBacklog` 全家下沉到 `NasCleanBacklogActions.kt`）；`DeckScreen` **2463 → 2432**
+  （r922 抽 3 个纯函数到 `DeckScreenCalc.kt`）；`MainActivity` **2661** —— **已定案「拆不动」**：
+  `TabulaApp` 一个 `@Composable` 占 79%，26 个 content lambda 里没有「中等大小 + 低耦合」的块。
 - **未完成队列 = `docs/TODO.md`（唯一入口，P0/P1/P2 + 已完成 + 已否决）**；证据与过程在 `docs/archive/`。
 - **仍未验**：① 隔离区「提交」永久删除（不可恢复，按约定不做）；② 大小不同页**有数据**的情况（当前 0 项熔断）；
-  ③ 相似照片算法**准确率**（只验了「相似推荐」能出卡）；④ **release 下的通知与 OCR 推理**（要装 release 包）；
+  ③ 相似照片算法**准确率**（只验了「相似推荐」能出卡）；④ **release 下的 OCR 推理**（通知链 r922 已验通，
+  OCR 未验成功，三步验法见 `docs/TODO.md` P0-2）；
   ⑤ **ColorOS/realme/一加 的胶囊**（r916 拆掉 `mediaPlayback` 前台类型后，最坏退化成普通媒体卡；S10e 是三星，测不出来）。
 - ✅ **r915/r916 三处「改完没看过」已于 r918 真机验完**：通知能弹能点能撤、720dp 视频页控制条距动作行 89dp、
   撤销胶囊距批量条 7dp。详见 `## r918`。
@@ -418,6 +418,63 @@ sticky 由 `markSynced()` 从 proposed 同步），**不是第三条漏网**。
 
 > 结论：**「改成全 app 扫描」不是万能解**。钉单文件会随搬家误报，但改成全 app 搜索又会变松。
 > 正确的粒度是**函数体**（`funBodyOf`），前提是签名稳定。
+
+## r923（2026-11-28 06:3x）—— 会话断档后接手复核：文档对齐 + 全量门禁重跑（无代码改动）
+
+**背景**：上一手在「文档写完、还没开下一轮」处断线（HEAD `6b03ed90` 是纯文档提交）。
+工作区没有半成品（无 stash、无未提交 kt）。本轮只做两件事：**把文档拉回真实状态**、**重新证明工作区可构建**。
+
+### 一、对齐的两处漂移（会直接误导下一手）
+
+| 位置 | 漂移前的值 | 实际（已改） |
+|---|---|---|
+| `TODO.md` 顶部「当前基线」 | 712 / 0.62.24（r896）；i18n 964 处；tests 1578 | **736 / 0.62.48**（r922）；i18n **`migratable=0`**；tests **1644** |
+| `HANDOFF.md` 文首 | r919 快照（22:4x），没有 r922 | **r922 快照**，补 `## r922` 段（拆分四刀 / 手势测绘 / 死代码 / MediaInfoSheet） |
+| `TODO.md` P1-7 行数 | `NasSyncViewModel 2004`、`SwipeableViewerOverlay 2073` | **1819**、**908**（另注 `SwipeableCardStackContent ≈1441` 是下一刀） |
+
+> 这正是 r916 记过的教训：**照过期 TODO 派活会派到已经修好的东西上**。以后接手先核这三处。
+
+### 二、全量门禁复核（`--rerun-tasks`，41 个任务全部执行）
+
+`testDebugUnitTest` **1644 通过 / 0 失败 / 8 skipped**（273 个结果文件）+ `:app:detekt` **0**
++ `lintDebug` **0 Error**。与 r922 记录一致 ⇒ 断线没有留下未收尾的编译/测试状态。
+（编译期仍有 4 条 warning：`NasCleanCancelStateTest` 两处多余 `!!`、两处 `ExifInterface.getLatLong` 过时 API，均为测试代码，不影响门禁。）
+
+### 三、下一步（队列不变，见 `docs/TODO.md`）
+
+1. **P0-2 只剩 release 下的 OCR 推理**未验（通知链已验通）；三步验法写在 TODO 里。
+2. **P1-7 下一刀是 `CardStack.kt` 的 `SwipeableCardStackContent`（≈1441 行）** —— 动它必须真机滑一轮，
+   按 `docs/DECK-GESTURE-ZONES.md` 五段锚点核；机器门禁测不出手感。
+3. 待拍板 4 条（release 出货口径 / 搜索别名本地化 / 最大 20 张入口 / 其它两条已销项）等用户一句话。
+
+## r922（2026-11-28 00:1x）—— 查看器拆分 + 牌堆手势测绘 + 死代码普查（出货 736）
+
+**一、`SwipeableViewerOverlay` 四刀（纯搬移，函数体逐字未改）**：2073 → **908**（-56%）。
+拆出 `ViewerContentLoaders.kt`（两个 `LaunchedEffect` 里的 MediaStore / 远端文件头解析 + OCR 读取）、
+`SwipeableImagePage.kt`（572）、`RemoteViewerPage.kt`（330）、`ViewerViewChrome.kt`（303，
+`OcrTextSheet` / `ViewerActionPill` / `SwipeHintLayers` / `VideoViewerTopBar`）。
+清 45 条失效 import；detekt baseline 只删 4 条失效项。盯住的一条：`SwipeHintLayers` 的 `progress`
+仍是 `() -> Float` 且仍在 `graphicsLayer` 里相位读（r763 防重组，别改成 state）。
+8 条源码护栏改成**跨文件求和** —— 只改「扫哪个文件」，不改「断言什么」。
+
+**二、`DeckScreen` 2463 → 2432 + 手势区测绘**：抽 3 个纯函数到 `DeckScreenCalc.kt`
+（`nasBacklogToDeckItems` / `restoreCleanupScope` / `albumsContainingBucket`）。
+关键发现写进 `docs/DECK-GESTURE-ZONES.md`：**`DeckScreen.kt` 里 `pointerInput`/`detectDragGestures` 出现次数为 0**，
+拖拽本体在 `CardStack.kt` 的 `SwipeableCardStackContent`（≈1441 行）。改 CardStack ⇒ 验手感；
+改 DeckScreen ⇒ 验结果（index 动没动、撤销回不回得来），两者坏掉的表现完全不同。
+
+**三、`NasSyncViewModel` 2004 → 1819**：`cleanBacklog` 全家下沉到 `NasCleanBacklogActions.kt`（398 行，
+两个窄口接口 `CleanBacklogHost` / `Bookkeeping`）；原「按函数体切片」的源码护栏改成行为测试（搬移即失效的坑）。
+
+**四、`MediaInfoSheet` 宽屏抬升**：不是「没吃导航栏 inset」（r480 起就有），真病根是 720dp 上底行距屏底
+`nav+20 ≈ 44dp` < a11y 裁带 77.3dp（与 r914 同一机理）。照抄 OcrTextSheet 的写法
+（`background` → `navigationBarsPadding` → `padding(bottom = 宽屏 token)`），补 `MediaInfoSheetWideLiftTest` 4 条。
+
+**五、死代码普查（`docs/DEADCODE-AUDIT-r922.md`）**：private/internal 层基本干净（A 档仅 1 行，决定不删：
+那行 KDoc 是 7dp 的唯一解释）；大头在 public 层 —— **54 个零引用公共 API / 575 行**
+（`SystemAlbumSyncManager` 9 / `ImageHashCache` 5 / `AlbumManager` 8）。B 档 37 个设计令牌判定不动。
+
+门禁 **1644 / 0 / 8** + detekt **0** + lint **0 Error**。
 
 ## r921（2026-11-27 23:0x–00:1x）—— **i18n 真债归零**（89 → 0）
 
