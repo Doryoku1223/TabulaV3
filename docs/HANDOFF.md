@@ -8,7 +8,7 @@
 ### 0. 一句话现状
 
 - **HEAD** = `3f23fee6`（`r915: 视频控制条跟着动作区让位（零增量）`，2026-11-27 21:15），
-  版本 **732 / 0.62.44-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+  版本 **733 / 0.62.45-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
 - **出货包**（`ls -t *.apk | head -3`）：
   `两清-r915-视频控制条让位-0.62.43.apk`（134,860,904 B）/ `两清-r914-撤销条批量条-查看器底栏-0.62.42.apk` /
   `两清-r913-Step2-首启a11y-死代码-0.62.41.apk`。出货口径仍是 debug（`lq_ship.py` 未改，
@@ -416,6 +416,67 @@ sticky 由 `markSynced()` 从 proposed 同步），**不是第三条漏网**。
 
 > 结论：**「改成全 app 扫描」不是万能解**。钉单文件会随搬家误报，但改成全 app 搜索又会变松。
 > 正确的粒度是**函数体**（`funBodyOf`），前提是签名稳定。
+
+## r917（2026-11-27 22:1x）—— 通知补单测 + 删死代码 + i18n 降到 25（出货 733）
+
+### 一、`MainActivity` 的「拆不动」有了数据
+
+结构地图：**只有 5 个顶层声明**，其中 `TabulaApp` 一个 `@Composable` 占 **2134 行（79%）**。
+
+按「外层状态耦合数」统计 26 个 content lambda：
+
+| content | 行数 | 耦合 |
+|---|---|---|
+| `deckContent` | 332 | **58** |
+| `albumViewContent` | 124 | 19 |
+| `settingsContent` | 119 | 28 |
+| `statisticsContent` | 84 | 8 |
+| `quarantineContent` | 6 | 2 |
+
+**低耦合的全是 3–7 行的纯导航行，高行数的耦合 19–58 ⇒ 不存在「中等大小 + 低耦合」的块。**
+这才是这个文件拆不动的真原因（不是没时间），以后别再无脑派「按行数对半切」。
+
+### 二、真减行的一块是死代码
+
+`performDelete`（43 行）**从初始提交起就零引用**：无调用点、无 `::` 引用、文档未提。
+
+删除前核过它用到的每个符号：`recordCullIntent` 另有 6 处、`verifyDeletion` 2 处、
+`deletedImages` 8 处、`deleteImage` 在 `FileOperationManager:156` 内部仍被调 ⇒ **无孤儿**。
+
+`MainActivity` 2715 → **2661**。
+
+> ⚠️ 这轮唯一的「真减行」是删死代码。**别再靠删注释压行数** —— 行数不是目标，
+> `TabulaApp` 难拆是因为 60+ 个 `remember` 状态交叉引用。
+
+### 三、`FluidCloudService` 补了 10 条行为测试
+
+r916 之前它是全仓唯一「行为级重写且零测试」的模块（只有源码字符串护栏）。
+现覆盖：渠道幂等 / `notify(1001)` / `cancel` / pending 写入与归零 / `remaining=0` 不发 /
+开关关着不发 / 无权限不发 / 重复 `show` 只刷新不叠加 / 通用通道形态 / 零死锁扫描。
+
+### 四、一条「永远红」的断言（写测试的典型坑）
+
+初版写 `assertFalse(extras.containsKey(Notification.EXTRA_PROGRESS))` —— **恒失败**。
+
+**平台 `Builder` 默认就往 extras 写 `EXTRA_PROGRESS=0` 和 `EXTRA_PROGRESS_MAX=0`**，
+而 `NotificationManager` 只在 **`progressMax > 0`** 时才画进度条。
+
+⇒ **测「没有某个 UI 元素」，要看决定渲染的那个字段，不是 extras 里有没有这个 key。**
+正确写法：`assertTrue(extras.getInt(EXTRA_PROGRESS_MAX, 0) <= 0)`。
+
+### 五、i18n 29 → 25
+
+| 文件 | 做法 | 关键点 |
+|---|---|---|
+| `CollectionDerived` | 只给 `build()` 加 `resources` 形参 | **9 个字段仍是 String** ⇒ `@Immutable` 契约与 `remember` 键不变；复用既有 `cs_item_count` plurals，零新增 key |
+| `NasConnectionBannerPolicy` | 改 `@StringRes` + 带默认值的形参 | ViewModel 调用点一处不用改 |
+| `TrashDeleteFeedback` | `context.getString(...)` | **不只是 i18n**：原来英文环境下这条「删除失败」提示也是中文，而它是失败的唯一反馈 |
+
+### 六、两条待拍板（没修）
+
+1. **`pendingBatchRemaining` 是只写不读的死状态** —— r916 去掉 Service 之后彻底没有读者，
+   只剩 `show`/`hide` 两个写点。建议删（连同 pref key），但要连刚加的 3 条断言一起调整。
+2. **`show(ctx, 0)` 早返时不清零 `pending`**，与 `hide()` 的语义不一致。因该字段无读者，暂无可见影响。
 
 ## r896（2026-11-27 06:32–06:55）· 五路并行 i18n：五页归零（1027 → 964），P2 底栏热区复验证伪
 
