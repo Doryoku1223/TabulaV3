@@ -1,5 +1,6 @@
 package com.liangqing.photos.deck
 
+import com.tabula.v3.R
 import com.tabula.v3.data.repository.NasDuplicatePolicy
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -48,10 +49,22 @@ class NasDuplicateKeepPlanTest {
 
     @Test
     fun `action label reflects kept and moved counts`() {
+        // task: i18n-tail-3：文案进资源 ⇒ 断言资源键 + 参数，配额关系（保留几份 / 移走几份）原样钉住。
         val g = group("/a/1.jpg", "/a/2.jpg", "/a/3.jpg")
-        assertEquals("保留 1 份，其余 2 份移隔离", NasDuplicateKeepPlan.actionLabel(g, setOf("/a/1.jpg")))
-        assertEquals("保留 2 份，其余 1 份移隔离", NasDuplicateKeepPlan.actionLabel(g, setOf("/a/1.jpg", "/a/2.jpg")))
-        assertEquals("全部保留", NasDuplicateKeepPlan.actionLabel(g, g.members.map { it.path }.toSet()))
-        assertEquals("整组都不要", NasDuplicateKeepPlan.actionLabel(g, emptySet()))
+        val one = NasDuplicateKeepPlan.actionLabel(g, setOf("/a/1.jpg"))
+        assertEquals(R.string.ndkp_keep_some, one.resId)
+        assertEquals(listOf<Any>(1, 2), one.args)
+
+        val two = NasDuplicateKeepPlan.actionLabel(g, setOf("/a/1.jpg", "/a/2.jpg"))
+        assertEquals(listOf<Any>(2, 1), two.args)
+
+        assertEquals(
+            R.string.ndkp_all_kept,
+            NasDuplicateKeepPlan.actionLabel(g, g.members.map { it.path }.toSet()).resId
+        )
+        assertEquals(
+            R.string.ndkp_none_kept,
+            NasDuplicateKeepPlan.actionLabel(g, emptySet()).resId
+        )
     }
 }

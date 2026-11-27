@@ -33,6 +33,12 @@ class ImmutableCollectionParamsTest {
         source("com/tabula/v3/ui/screens/AlbumPickerDialog.kt"),
     ).joinToString("\n")
 
+    /** 拆分后 NAS 备份范围弹层搬到 FolderPicker.kt，锚点跟着代码走。 */
+    private fun nasSource(): String = listOf(
+        source("com/liangqing/photos/ui/NasSyncScreen.kt"),
+        source("com/liangqing/photos/ui/FolderPicker.kt"),
+    ).joinToString("\n")
+
     @Test
     fun `leaf signatures take immutable collections`() {
         val badges = source("com/tabula/v3/ui/components/MediaBadges.kt")
@@ -41,7 +47,7 @@ class ImmutableCollectionParamsTest {
             badges.contains("kotlinx.collections.immutable.ImmutableList<String>")
         )
 
-        val nas = source("com/liangqing/photos/ui/NasSyncScreen.kt")
+        val nas = nasSource()
         assertTrue(
             "FolderPickerDialog.folders 要用 ImmutableList",
             nas.contains("ImmutableList<PhoneFolder>")

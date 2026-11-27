@@ -71,7 +71,9 @@ class GlassContrastGuardrailTest {
             "r825：模式分段器容器必须 fillStrong（fillOnCard 与浅色页面底同色 ⇒ 关玻璃时框隐形）"
         ),
         Pin(
-            "com/tabula/v3/ui/components/AlbumCleanupScopePage.kt",
+            // task: split-cleanup-scope ——「筛选」折叠条与其内 chip 已整段拆到同包 CleanupScopeSection.kt。
+            // Pin 仍是「一条钉子钉一个文件里的一处字面量」，指到新文件才和拆之前一样严格（拼接会放宽成「任一处有即可」）。
+            "com/tabula/v3/ui/components/CleanupScopeSection.kt",
             "val chipBackground = LqColor.fillStrong(isDarkTheme)",
             "r825：「筛选」折叠条与其内 chip 必须 fillStrong（同上）"
         ),

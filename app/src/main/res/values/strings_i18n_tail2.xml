@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- task: i18n-tail-3 —— 长尾文件第二批（纯函数/策略类文案）。键序与 values-en/strings_i18n_tail2.xml 一致。 -->
+<resources>
+    <!-- ShareIntents：系统分享选择器标题 / 没有可接收的应用 -->
+    <string name="share_chooser_title">分享到</string>
+    <string name="share_no_receiver">没有应用能接收这个分享</string>
+
+    <!-- ViewModeTogglePolicy：宫格/列表切换的提示与无障碍描述 -->
+    <string name="vmt_switch_grid">已切到宫格</string>
+    <string name="vmt_switch_list">已切到列表</string>
+    <string name="vmt_desc_grid">当前宫格，点按切换到列表</string>
+    <string name="vmt_desc_list">当前列表，点按切换到宫格</string>
+
+    <!-- NasThumbnails：缩略图占位的类型描述 -->
+    <string name="nthumb_video">视频</string>
+    <string name="nthumb_photo">照片</string>
+
+    <!-- RestoreFailureText：放回失败的原因与下一步 -->
+    <string name="restore_fail_412">原位置已经有同名文件，为不覆盖它，这次没有搬回去（WebDAV 返回 412）。请先到备份目录处理同名文件，再用下面的「只重试失败项」。</string>
+    <string name="restore_fail_409">目标目录不存在且没能自动新建（409）。确认备份根还在，再只重试失败项。</string>
+    <string name="restore_fail_403">账号没有写入权限（403）。到「同步设置」核对账号与共享路径。</string>
+    <string name="restore_fail_404">这个文件已不在隔离区（404），可能刚被别处移走；重扫一次隔离区即可。</string>
+
+    <!-- NasNotificationText / NasNotifier：后台扫描完成通知 -->
+    <string name="nas_notif_channel_name">NAS 后台扫描</string>
+    <string name="nas_notif_channel_desc">后台周期扫描完成、发现大批差异时提醒</string>
+    <string name="nas_notif_scan_title">NAS 后台扫描完成</string>
+    <string name="nas_notif_scan_body">%1$s · NAS %2$d 项 / 手机 %3$d 项 / 对齐 %4$d 项\nNAS 独有 %5$d · 手机独有 %6$d · 大小不同 %7$d</string>
+    <string name="nas_notif_big_diff_title">发现 %1$d 项差异待核对</string>
+    <string name="nas_notif_big_diff_body">这一轮共 %1$d 项差异。打开两清 → NAS 同步页看清单；没有你的确认不会动任何文件。</string>
+
+    <!-- HashBackfillPolicy：指纹后台补算的进度条与结果行 -->
+    <string name="hbp_progress">后台补算指纹 %1$s / %2$s · 不影响使用</string>
+    <string name="hbp_outcome_all_failed">指纹全库算失败 · 原因见诊断信息</string>
+    <string name="hbp_outcome_partial">指纹有 %1$s 张没算出来</string>
+    <string name="hbp_diag_running">后台补算进行中（全库计数还没写回）</string>
+    <string name="hbp_diag_not_counted">还没有统计（进一次「重复照片清理」页就有了）</string>
+    <string name="hbp_diag_counts">全库已算 %1$s · 未算出 %2$s</string>
+    <string name="hbp_diag_counts_reason">全库已算 %1$s · 未算出 %2$s · 原因：%3$s</string>
+
+    <!-- RecycleRowLabel：回收站列表行副标题 -->
+    <string name="rrl_photo">照片</string>
+    <string name="rrl_video">视频</string>
+    <string name="rrl_no_time">%1$s · %2$s</string>
+    <string name="rrl_with_time">%1$s · %2$s · %3$s</string>
+
+    <!-- TrashConfirmCopy：回收站彻底删除 / 清空的确认文案 -->
+    <string name="tcc_destination">照片会进系统相册的「最近删除」，30 天内还能找回。</string>
+    <string name="tcc_free_space">要真正释放空间，之后还要在系统相册的「最近删除」里再删一次。</string>
+    <string name="tcc_single_head">要允许两清把这张照片移入系统相册的「最近删除」吗？</string>
+    <string name="tcc_batch_title">移入系统最近删除（%1$d 项）</string>
+    <string name="tcc_batch_head">把选中的这 %1$d 项移入系统相册的「最近删除」？</string>
+    <string name="tcc_clear_head">把回收站里这 %1$d 项移入系统相册的「最近删除」？</string>
+
+    <!-- RecycleClearSummary：清空弹窗的分相册明细（相册名本身是数据，不翻译） -->
+    <string name="rcs_line">%1$s · %2$d 项</string>
+    <string name="rcs_rest">另有 %1$d 个相册 · %2$d 项</string>
+
+    <!-- NasDuplicateKeepPlan：「NAS 重复」卡片的动作行 -->
+    <string name="ndkp_none_kept">整组都不要</string>
+    <string name="ndkp_all_kept">全部保留</string>
+    <string name="ndkp_keep_some">保留 %1$d 份，其余 %2$d 份移隔离</string>
+
+    <!-- NasDuplicateSort / NasDuplicateTypeFilter：「NAS 重复」页筛选胶囊的分段名 -->
+    <string name="nds_wasted">可释放空间</string>
+    <string name="nds_size">单份最大</string>
+    <string name="nds_members">份数最多</string>
+    <string name="ndt_all">全部</string>
+    <string name="ndt_image">图片</string>
+    <string name="ndt_video">视频</string>
+
+    <!-- SimilarPairPolicy：当前对的拍摄间隔与字节级类型标签 -->
+    <string name="spp_gap_seconds">间隔 %1$s 秒 · 连拍级别</string>
+    <string name="spp_gap_within_minute">间隔 1 分钟内 · 同场景重拍</string>
+    <string name="spp_gap_minutes">间隔 %1$d 分钟 · 同场景重拍</string>
+    <string name="spp_gap_hours">间隔 %1$d 小时</string>
+    <string name="spp_gap_days">间隔 %1$d 天</string>
+    <string name="spp_pair_exact">完全相同的副本</string>
+    <string name="spp_pair_similar">视觉相似</string>
+</resources>

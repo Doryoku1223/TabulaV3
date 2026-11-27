@@ -15,7 +15,12 @@ class ScopeModeToggleLargeFontTest {
 
     private val page = "com/tabula/v3/ui/components/AlbumCleanupScopePage.kt"
 
-    private fun source() = File("src/main/java/$page").readText()
+    // task: split-cleanup-scope —— 筛选胶囊（ScopeChip）已拆到同包 CleanupScopeSection.kt，
+    // 大字号降级的钉法不变，只是要连那个文件一起读。
+    private val scopeSection = "com/tabula/v3/ui/components/CleanupScopeSection.kt"
+
+    private fun source() = File("src/main/java/$page").readText() +
+        File("src/main/java/$scopeSection").readText()
 
     @Test
     fun `large font falls back to icons only`() {

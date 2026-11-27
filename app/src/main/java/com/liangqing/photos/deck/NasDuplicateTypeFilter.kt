@@ -1,5 +1,7 @@
 package com.liangqing.photos.deck
 
+import androidx.annotation.StringRes
+import com.tabula.v3.R
 import com.tabula.v3.data.repository.NasDuplicatePolicy
 
 /**
@@ -10,10 +12,10 @@ import com.tabula.v3.data.repository.NasDuplicatePolicy
  * （留一份、其余可释放的前提是 ≥2 份），整组隐藏 —— 否则会留下一张只有一行、
  * 按了也没东西可清的卡。
  */
-enum class NasDuplicateTypeFilter(val label: String) {
-    ALL("全部"),
-    IMAGE("图片"),
-    VIDEO("视频");
+enum class NasDuplicateTypeFilter(@StringRes val labelRes: Int) {
+    ALL(R.string.ndt_all),
+    IMAGE(R.string.ndt_image),
+    VIDEO(R.string.ndt_video);
 
     /** 这一份是否符合当前筛选。 */
     fun accepts(displayName: String): Boolean = when (this) {

@@ -1,5 +1,8 @@
 package com.tabula.v3.data.repository
 
+import androidx.annotation.StringRes
+import com.tabula.v3.R
+
 /**
  * r240：相似照片的「连边 / 配对」纯规则层；r242：放开跨分辨率识别。
  *
@@ -15,6 +18,12 @@ package com.tabula.v3.data.repository
  * 「字节数 + 分辨率全等」的真副本。否则去掉门槛会退回元数据硬连、连拍又滚成几千组。
  */
 object SimilarPairPolicy {
+
+    /**
+     * task: i18n-tail-3：一段待显示标签 = 资源键 + 参数。
+     * 本对象是纯函数（无 Context、JVM 可测），字符串由调用点解析。
+     */
+    data class Label(@StringRes val resId: Int, val args: List<Any> = emptyList())
 
     /** 图像指纹汉明距离上限：只认画面高度一致，连拍/挪一步重拍的不再连边。 */
     const val MAX_HASH_DISTANCE = 6
@@ -56,16 +65,17 @@ object SimilarPairPolicy {
      * 阈值与 metaScore 的「连拍级别」25 分档（≤5s）同一口径，不造第二套；
      * 10 分钟档与 SimilarGroupDetector.TIME_WINDOW_MS 同值（检测器已引用本对象，不反向依赖）。
      */
-    fun timeGapLabel(keepMillis: Long, candidateMillis: Long): String {
+    fun timeGapLabel(keepMillis: Long, candidateMillis: Long): Label {
         val diff = kotlin.math.abs(keepMillis - candidateMillis)
         return when {
-            diff <= 5_000L -> "间隔 ${diff / 1000.0} 秒 · 连拍级别"
+            diff <= 5_000L -> Label(R.string.spp_gap_seconds, listOf(diff / 1000.0))
             diff <= 10 * 60 * 1000L -> {
                 val minutes = diff / 60_000L
-                if (minutes < 1) "间隔 1 分钟内 · 同场景重拍" else "间隔 $minutes 分钟 · 同场景重拍"
+                if (minutes < 1) Label(R.string.spp_gap_within_minute)
+                else Label(R.string.spp_gap_minutes, listOf(minutes))
             }
-            diff <= 3_600_000L * 24 -> "间隔 ${diff / 3_600_000L} 小时"
-            else -> "间隔 ${diff / (3_600_000L * 24)} 天"
+            diff <= 3_600_000L * 24 -> Label(R.string.spp_gap_hours, listOf(diff / 3_600_000L))
+            else -> Label(R.string.spp_gap_days, listOf(diff / (3_600_000L * 24)))
         }
     }
 
@@ -74,8 +84,9 @@ object SimilarPairPolicy {
      * 与 keep 字节相等即为「完全相同的副本」（一键清理口径的同源信号），放心删；
      * 否则只是视觉相似（哈希连边），多看一眼。
      */
-    fun pairKindLabel(keepBytes: Long, candidateBytes: Long): String =
-        if (keepBytes == candidateBytes) "完全相同的副本" else "视觉相似"
+    fun pairKindLabel(keepBytes: Long, candidateBytes: Long): Label =
+        if (keepBytes == candidateBytes) Label(R.string.spp_pair_exact)
+        else Label(R.string.spp_pair_similar)
 
     /**
      * 把一组拆成「两张一对」：以建议保留那张为基准，其余每张各配一对。

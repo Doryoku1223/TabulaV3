@@ -631,7 +631,7 @@ fun RecycleBinScreen(
         // 按下context.getString(com.tabula.v3.R.string.recycle_empty_action)前先说清这堆东西来自哪些相册（回收站是混装抽屉，不分相册就看不出丢了什么）。
         // 明细最多三行，超出的折叠成"另有 N 个相册"，项数守恒由 RecycleClearSummaryTest 守着。
         // r301：文案与另两个入口同源（`TrashConfirmCopy`）——去向 + 分相册明细 + 释放空间提示。
-        val body = remember(deletedImages) { TrashConfirmCopy.clearBody(deletedImages) }
+        val body = remember(deletedImages, context) { TrashConfirmCopy.clearBody(context, deletedImages) }
         LqConfirmDialog(
             title = context.getString(com.tabula.v3.R.string.recycle_empty_bin),
             // 文案必须跟真实去向一致：现在这些照片是**移入系统相册的「最近删除」**（30 天内可捞回），
@@ -652,7 +652,7 @@ fun RecycleBinScreen(
     if (imageToDelete != null) {
         LqConfirmDialog(
             title = context.getString(com.tabula.v3.R.string.recycle_move_to_system),
-            text = TrashConfirmCopy.singleBody(),
+            text = TrashConfirmCopy.singleBody(context),
             confirmText = context.getString(com.tabula.v3.R.string.common_delete),
             cancelText = context.getString(com.tabula.v3.R.string.common_cancel),
             isDestructive = true,
@@ -672,8 +672,8 @@ fun RecycleBinScreen(
     // 3. 批量彻底删除确认（r301：三个入口统一在页面层确认一次，再去系统框）
     pendingBatchDelete?.let { targets ->
         LqConfirmDialog(
-            title = TrashConfirmCopy.batchTitle(targets.size),
-            text = TrashConfirmCopy.batchBody(targets.size),
+            title = TrashConfirmCopy.batchTitle(context, targets.size),
+            text = TrashConfirmCopy.batchBody(context, targets.size),
             confirmText = context.getString(com.tabula.v3.R.string.common_delete),
             cancelText = context.getString(com.tabula.v3.R.string.common_cancel),
             isDestructive = true,
@@ -768,6 +768,7 @@ private fun RecycleListRow(
                 // r304（用户 2026-11-09 拍板）：补「删除时间」，字段组合向 NAS 清单的
                 // 「… · 大小 · 时间」靠。老账本迁移补的假时间戳（index+1）由纯函数挡掉。
                 RecycleRowLabel.subtitle(
+                    context = context,
                     sizeText = android.text.format.Formatter.formatFileSize(context, image.size),
                     isVideo = image.isVideo,
                     deletedAtMillis = image.deletedAt

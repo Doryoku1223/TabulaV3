@@ -22,7 +22,10 @@ class ScopeScanCopyTest {
 
     @Test
     fun `scan summary names what was matched`() {
-        val page = source("com/tabula/v3/ui/components/AlbumCleanupScopePage.kt")
+        // task: split-cleanup-scope —— 扫描概况/两颗扫描按钮已随「范围区段」拆到同包 CleanupScopeSection.kt，
+        // 钉的仍是同一批字面量：页面 + 区段文件一起读，断言与数量都不放宽。
+        val page = source("com/tabula/v3/ui/components/AlbumCleanupScopePage.kt") +
+            source("com/tabula/v3/ui/components/CleanupScopeSection.kt")
         assertFalse(
             "不许再用扫描器内部词「命中」直接显示（用户看不懂命中的是什么）",
             page.contains("项，命中 ")

@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.liangqing.photos.app.NasSyncViewModel
 import com.tabula.v3.ui.theme.LqColor
@@ -83,8 +84,17 @@ internal fun RemoteNasThumbnail(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )
-            isVideo -> Icon(Icons.Outlined.PlayCircleOutline, contentDescription = "视频", tint = LqColor.secondaryText())
-            else -> Icon(Icons.Outlined.Image, contentDescription = "照片", tint = LqColor.secondaryText())
+            // task: i18n-tail-3：占位的类型描述进资源。
+            isVideo -> Icon(
+                Icons.Outlined.PlayCircleOutline,
+                contentDescription = stringResource(com.tabula.v3.R.string.nthumb_video),
+                tint = LqColor.secondaryText()
+            )
+            else -> Icon(
+                Icons.Outlined.Image,
+                contentDescription = stringResource(com.tabula.v3.R.string.nthumb_photo),
+                tint = LqColor.secondaryText()
+            )
         }
     }
 }

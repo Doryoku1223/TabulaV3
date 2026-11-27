@@ -390,6 +390,7 @@ fun DuplicateListScreen(
 
                     // ===== 上下双窗：固定各半高，共享同一份变换 =====
                     // r247：1× 水平滑切上/下一组（翻看，不处理当前组）。
+                    @Suppress("SpreadOperator") // stringResource(id, vararg) 只能展开数组
                     fun switchGroup(dir: Int) {
                         local.cursorIndex = (local.cursorIndex + dir).coerceIn(0, pairs.lastIndex)
                         resetZoom()
@@ -451,8 +452,16 @@ fun DuplicateListScreen(
                             // r576：当前对的拍摄间隔——连拍级别随便删，隔天的多看一眼。
                             Text(
                                 text = current?.let { q ->
-                                    SimilarPairPolicy.timeGapLabel(q.second.dateModified, q.third.dateModified) +
-                                        " · " + SimilarPairPolicy.pairKindLabel(q.second.size, q.third.size) +
+                                    // task: i18n-tail-3：纯函数给资源键 + 参数，这里解析。
+                                    val gap = SimilarPairPolicy.timeGapLabel(
+                                        q.second.dateModified,
+                                        q.third.dateModified
+                                    )
+                                    val kind = SimilarPairPolicy.pairKindLabel(q.second.size, q.third.size)
+                                    @Suppress("SpreadOperator") // vararg API 只能展开
+                                    val gapText = stringResource(gap.resId, *gap.args.toTypedArray())
+                                    gapText +
+                                        " · " + stringResource(kind.resId) +
                                         (q.fourth?.let { stringResource(R.string.dup_list_similarity, it) } ?: "")
                                 } ?: "",
                                 color = colors.secondaryText,
@@ -1092,6 +1101,7 @@ private fun EmptyState(
 
 // r573c：指纹补算横幅（r243）+ 结果行（r264/r497）——从 DuplicateListScreen 抽顶层（寄存器降压）。
 @Composable
+@Suppress("SpreadOperator") // stringResource(id, vararg) 只能展开数组
 private fun HashBackfillBanners(
     backfill: HashBackfillProgress.Snapshot,
     notifyGranted: Boolean,
@@ -1112,8 +1122,10 @@ if (backfill.running && !HashBackfillPolicy.isComplete(backfill.done, backfill.t
             .padding(horizontal = 12.dp, vertical = 6.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            // task: i18n-tail-3：纯函数只给资源键 + 参数，这里解析。
+            val progressLabel = HashBackfillPolicy.progressText(backfill.done, backfill.total)
             Text(
-                text = HashBackfillPolicy.progressText(backfill.done, backfill.total),
+                text = stringResource(progressLabel.resId, *progressLabel.args.toTypedArray()),
                 color = colors.secondaryText,
                 fontSize = LqFont.Caption,
                 maxLines = 1,
@@ -1165,7 +1177,7 @@ val outcome = HashBackfillPolicy.outcomeText(
     backfill.computed,
     backfill.failed
 )
-if (!backfill.running && outcome.isNotBlank()) {
+if (!backfill.running && outcome != null) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -1175,7 +1187,7 @@ if (!backfill.running && outcome.isNotBlank()) {
     ) {
         Column(Modifier.weight(1f)) {
             Text(
-                text = outcome,
+                text = stringResource(outcome.resId, *outcome.args.toTypedArray()),
                 color = colors.secondaryText,
                 fontSize = LqFont.Caption,
                 maxLines = 1,

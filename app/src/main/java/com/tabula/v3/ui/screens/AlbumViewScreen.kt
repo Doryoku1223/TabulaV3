@@ -4,8 +4,6 @@ import com.tabula.v3.ui.components.imageOrNull
 import com.tabula.v3.ui.components.asViewerItem
 import com.tabula.v3.ui.util.LqSizeFormat
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import com.tabula.v3.ui.components.lqScreenBackground
 import androidx.compose.runtime.derivedStateOf
@@ -14,7 +12,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.tabula.v3.ui.components.FilterDock
 import com.tabula.v3.ui.components.LqConfirmDialog
-import com.tabula.v3.ui.components.BatchActionItem
 import com.tabula.v3.ui.components.FilterSectionSpec
 import com.tabula.v3.ui.components.yearFilterSection
 import com.tabula.v3.ui.components.MonthTimelinePolicy
@@ -47,14 +44,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.FilterAlt
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.DriveFileMove
-import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Text
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
@@ -1177,17 +1166,7 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
 
             if (sortedImages.isEmpty()) {
                 // 这个筛选下没有内容：给出清除筛选的出口，别让人对着空网格以为照片丢了。
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    com.tabula.v3.ui.components.EmptyStateView(
-                        icon = Icons.Outlined.FilterAlt,
-                        title = stringResource(R.string.gallery_empty_filtered_title),
-                        actionText = stringResource(R.string.gallery_empty_filtered_action),
-                        onAction = { local.filter = CollectionFilter() }
-                    )
-                }
+                AlbumFilteredEmptyState(onClearFilter = { local.filter = CollectionFilter() })
             } else if (local.viewMode == MediaViewMode.LIST) {
                 // 列表模式：与四清单页的列表同一观感（56dp 缩略图 + 名称 + 大小/日期 + 勾选）。
                 // r414：包一层 Box —— 底部筛选 Dock 是列表的悬浮层（与宫格分支同款同条件）。
@@ -1475,27 +1454,12 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
 
             // r590：地点解析进度 / 缺权限说明（只在 PLACE 档显示，解析完自动消失）。
             if (local.groupPeriod == GalleryGrouping.Period.PLACE && placeEnabled) {
-                val note = when {
-                    !com.tabula.v3.data.repository.CardPlaceResolver.hasLocationPermission(context) ->
-                        stringResource(R.string.gallery_place_permission_missing)
-                    local.placeIndexProgress != null -> {
-                        val (done, total) = local.placeIndexProgress!!
-                        stringResource(R.string.gallery_place_parsing, done, total)
-                    }
-                    else -> null
-                }
-                note?.let {
-                    Text(
-                        text = it,
-                        fontSize = LqFont.Caption,
-                        color = p.secondaryTextColor,
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(top = 8.dp)
-                            .background(LqColor.background(p.isDarkTheme), RoundedCornerShape(50))
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
-                    )
-                }
+                AlbumPlaceIndexNote(
+                    progress = local.placeIndexProgress,
+                    textColor = p.secondaryTextColor,
+                    isDarkTheme = p.isDarkTheme,
+                    modifier = Modifier.align(Alignment.TopCenter)
+                )
             }
 
             // r278（方案五）：底部筛选 Dock——多选模式让位给批量操作栏。
@@ -1523,62 +1487,26 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
         }
 
         // 多选模式底部操作栏
-        androidx.compose.animation.AnimatedVisibility(
+        AlbumBatchActionBar(
             visible = local.isSelectionMode && local.selectedImageIds.isNotEmpty(),
-            enter = androidx.compose.animation.slideInVertically(
-                initialOffsetY = { it },
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                    stiffness = Spring.StiffnessMedium
-                )
-            ),
-            exit = androidx.compose.animation.slideOutVertically(
-                targetOffsetY = { it },
-                animationSpec = tween(200)
-            ),
+            canCopyToAlbum = p.onCopyToAlbum != null,
+            canMoveToAlbum = p.onMoveToAlbum != null,
+            canDeleteImages = p.onDeleteImages != null,
+            onCopy = {
+                local.isCopyMode = true
+                local.showAlbumPicker = true
+            },
+            onMove = {
+                local.isCopyMode = false
+                local.showAlbumPicker = true
+            },
+            onShare = {
+                share(sortedImages.filter { it.key in local.selectedImageIds }
+                    .map { ShareIntents.targetOf(it) })
+            },
+            onDelete = { local.showDeleteImagesConfirm = true },
             modifier = Modifier.align(Alignment.BottomCenter)
-        ) {
-            com.tabula.v3.ui.components.BatchActionBar {
-                if (p.onCopyToAlbum != null) {
-                    BatchActionItem(
-                        icon = Icons.Outlined.ContentCopy,
-                        label = stringResource(R.string.gallery_action_copy_to_album),
-                        tint = Color(0xFF30D158),
-                        onClick = {
-                            local.isCopyMode = true
-                            local.showAlbumPicker = true
-                        }
-                    )
-                }
-                if (p.onMoveToAlbum != null) {
-                    BatchActionItem(
-                        icon = Icons.AutoMirrored.Outlined.DriveFileMove,
-                        label = stringResource(R.string.gallery_action_move_to_album),
-                        tint = LqColor.AccentBlue,
-                        onClick = {
-                            local.isCopyMode = false
-                            local.showAlbumPicker = true
-                        }
-                    )
-                }
-                // r231：多选批量分享。删除放最后，与本页既有动作顺序一致。
-                BatchActionItem(
-                    icon = Icons.Outlined.Share,
-                    label = stringResource(R.string.gallery_action_share),
-                    tint = LqColor.AccentBlue,
-                    onClick = { share(sortedImages.filter { it.key in local.selectedImageIds }
-                        .map { ShareIntents.targetOf(it) }) }
-                )
-                if (p.onDeleteImages != null) {
-                    BatchActionItem(
-                        icon = Icons.Outlined.Delete,
-                        label = stringResource(R.string.gallery_action_delete),
-                        tint = Color(0xFFFF3B30),
-                        onClick = { local.showDeleteImagesConfirm = true }
-                    )
-                }
-            }
-        }
+        )
         
         // 删除图片确认弹窗
         // r400：改用全 App 统一的 `LqConfirmDialog` —— 此前这里是 Material `AlertDialog`

@@ -1,5 +1,7 @@
 package com.liangqing.photos.deck
 
+import androidx.annotation.StringRes
+import com.tabula.v3.R
 import com.tabula.v3.data.repository.NasDuplicatePolicy
 
 /**
@@ -7,16 +9,18 @@ import com.tabula.v3.data.repository.NasDuplicatePolicy
  *
  * 与相册浏览页的筛选 Dock 同构（维度分段、点选即生效），只是维度按这一页的数据决定：
  * 这里没有拍摄时间可比（快照条目只带路径 / 名称 / 字节数），所以给的是「先看哪一组」的口径。
+ *
+ * task: i18n-tail-3：分段名进资源；枚举常量本身仍是逻辑键，翻译只影响显示。
  */
-enum class NasDuplicateSort(val label: String) {
+enum class NasDuplicateSort(@StringRes val labelRes: Int) {
     /** 默认：可释放空间降序（(n-1) × 单份大小），最该处理的排前面。 */
-    WASTED("可释放空间"),
+    WASTED(R.string.nds_wasted),
 
     /** 单份越大越靠前：一组 60 份小图可能不如一组 2 份大视频值得先清。 */
-    SIZE("单份最大"),
+    SIZE(R.string.nds_size),
 
     /** 组内份数越多越靠前。 */
-    MEMBERS("份数最多");
+    MEMBERS(R.string.nds_members);
 
     fun apply(groups: List<NasDuplicatePolicy.Group>): List<NasDuplicatePolicy.Group> = when (this) {
         WASTED -> groups.sortedByDescending { it.wastedBytes }

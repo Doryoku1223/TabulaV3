@@ -1,7 +1,10 @@
 package com.tabula.v3.ui.components
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.test.core.app.ApplicationProvider
+import com.tabula.v3.R
 import com.tabula.v3.data.model.ImageFile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -114,11 +117,16 @@ class ShareIntentsTest {
 
     @Test
     fun chooserWrapsTheSendIntentWithOurTitle() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
         val send = ShareIntents.single(ShareTarget(Uri.parse("content://media/external/images/media/7")))
-        val chooser = ShareIntents.chooser(send)
+        val chooser = ShareIntents.chooser(context, send)
 
         assertEquals(Intent.ACTION_CHOOSER, chooser.action)
-        assertEquals("分享到", chooser.extras?.getCharSequence(Intent.EXTRA_TITLE))
+        // task: i18n-tail-3：标题改断言「取自本 App 的资源键」，不再钉中文字面量。
+        assertEquals(
+            context.getString(R.string.share_chooser_title),
+            chooser.extras?.getCharSequence(Intent.EXTRA_TITLE)
+        )
         @Suppress("DEPRECATION")
         assertEquals(send.action, chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)?.action)
     }

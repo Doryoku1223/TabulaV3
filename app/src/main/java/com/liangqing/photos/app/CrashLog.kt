@@ -150,6 +150,7 @@ object CrashLog {
      * 密码**绝不进剪贴板**：这段文字会被粘贴到聊天里给别人看。共享名与路径保留，
      * 因为它们本身就是排查必需、且不含凭证。
      */
+    @Suppress("SpreadOperator") // getString(id, vararg) 只能展开数组，不是代码缺陷
     fun diagnostics(context: Context): String {
         val prefs = NasPreferences(context)
         return buildString {
@@ -265,15 +266,17 @@ object CrashLog {
             appendLine()
             // r264 / G18：指纹整库失败过去只能靠 adb 翻 prefs 才发现，这段让他粘一次诊断就能看见。
             val backfill = com.tabula.v3.data.cache.HashBackfillProgress(context).snapshot()
+            // task: i18n-tail-3：策略只给资源键 + 参数，这里解析成一行诊断原文。
+            val backfillLine = com.tabula.v3.data.cache.HashBackfillPolicy.diagnosticsLine(
+                backfill.running,
+                backfill.computed,
+                backfill.failed,
+                backfill.reason
+            )
             appendLine(
                 context.getString(
                     R.string.crash_diag_hash_backfill,
-                    com.tabula.v3.data.cache.HashBackfillPolicy.diagnosticsLine(
-                        backfill.running,
-                        backfill.computed,
-                        backfill.failed,
-                        backfill.reason
-                    )
+                    context.getString(backfillLine.resId, *backfillLine.args.toTypedArray())
                 )
             )
             appendLine()

@@ -62,6 +62,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -71,6 +72,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tabula.v3.R
 import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.util.DragSelectPathState
 import kotlinx.coroutines.delay
@@ -458,7 +460,7 @@ fun MediaBrowser(
                                 if (isSelected) {
                                     Icon(
                                         imageVector = Icons.Rounded.CheckCircle,
-                                        contentDescription = "已选中",
+                                        contentDescription = stringResource(R.string.albums_view_selected),
                                         tint = Color.White,
                                         modifier = Modifier.size(24.dp)
                                     )
@@ -638,7 +640,7 @@ internal fun SelectionBadge(selected: Boolean, modifier: Modifier = Modifier) {
         contentAlignment = Alignment.Center
     ) {
         if (selected) {
-            Icon(Icons.Filled.Check, contentDescription = "已选中", tint = Color.White, modifier = Modifier.size(14.dp))
+            Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.albums_view_selected), tint = Color.White, modifier = Modifier.size(14.dp))
         }
     }
 }
@@ -671,6 +673,8 @@ fun ViewModeToggle(
     onChange: (MediaViewMode) -> Unit
 ) {
     val context = LocalContext.current
+    // task: i18n-tail-3：semantics 的 lambda 不是 @Composable，描述先在这里取好。
+    val toggleDescription = stringResource(ViewModeTogglePolicy.contentDescriptionRes(current))
     Box(
         Modifier
             .size(34.dp)
@@ -680,10 +684,14 @@ fun ViewModeToggle(
             ) {
                 val next = ViewModeTogglePolicy.next(current)
                 onChange(next)
-                Toast.makeText(context, ViewModeTogglePolicy.switchMessage(next), Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    context,
+                    context.getString(ViewModeTogglePolicy.switchMessageRes(next)),
+                    Toast.LENGTH_SHORT
+                ).show()
             }
             .semantics {
-                contentDescription = ViewModeTogglePolicy.contentDescription(current)
+                contentDescription = toggleDescription
                 role = Role.Button
             },
         contentAlignment = Alignment.Center

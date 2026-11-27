@@ -388,7 +388,7 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                             // r650：有数据但被筛选筛空时说清楚原因，别让人以为扫描没扫到。
                             groups.isNotEmpty() -> stringResource(
                                 R.string.nas_dup_empty_filtered,
-                                typeFilter.label,
+                                stringResource(typeFilter.labelRes),
                                 groups.size
                             )
                             else -> stringResource(R.string.nas_dup_empty_no_snapshot)
@@ -598,15 +598,17 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                     sections = listOf(
                         com.tabula.v3.ui.components.FilterSectionSpec(
                             label = stringResource(R.string.nas_dup_filter_type),
-                            optionLabels = com.liangqing.photos.deck.NasDuplicateTypeFilter.values().map { it.label },
-                            selectedLabel = typeFilter.label
+                            optionLabels = com.liangqing.photos.deck.NasDuplicateTypeFilter.values()
+                                .map { stringResource(it.labelRes) },
+                            selectedLabel = stringResource(typeFilter.labelRes)
                         ) { index ->
                             typeFilter = com.liangqing.photos.deck.NasDuplicateTypeFilter.values()[index]
                         },
                         com.tabula.v3.ui.components.FilterSectionSpec(
                             label = stringResource(R.string.nas_dup_filter_sort),
-                            optionLabels = com.liangqing.photos.deck.NasDuplicateSort.values().map { it.label },
-                            selectedLabel = sortMode.label
+                            optionLabels = com.liangqing.photos.deck.NasDuplicateSort.values()
+                                .map { stringResource(it.labelRes) },
+                            selectedLabel = stringResource(sortMode.labelRes)
                         ) { index ->
                             sortMode = com.liangqing.photos.deck.NasDuplicateSort.values()[index]
                         }
@@ -747,6 +749,7 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
 }
 
 @Composable
+@Suppress("SpreadOperator") // getString(id, vararg) 只能展开数组，不是代码缺陷
 private fun DuplicateGroupCard(
     group: NasDuplicatePolicy.Group,
     // r818（性能审计 §五）：三个集合参数改不可变，父层重组可跳过。
@@ -872,7 +875,9 @@ private fun DuplicateGroupCard(
         val victims = com.liangqing.photos.deck.NasDuplicateKeepPlan.victimsOf(group, keptPaths)
         val movingColor = if (verdict == NasContentCheck.Verdict.DIFFERS) Color(0xFFFF9500) else LqColor.AccentBlue
         Text(
-            com.liangqing.photos.deck.NasDuplicateKeepPlan.actionLabel(group, keptPaths) +
+            com.liangqing.photos.deck.NasDuplicateKeepPlan.actionLabel(group, keptPaths).let {
+                stringResource(it.resId, *it.args.toTypedArray())
+            } +
                 stringResource(R.string.nas_dup_keep_hint),
             color = secondaryTextColor,
             fontSize = LqFont.Micro,

@@ -55,7 +55,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.liangqing.photos.app.QuarantineUiState
 import com.liangqing.photos.app.QuarantineViewModel
-import com.liangqing.photos.app.restoreFailureText
+import com.liangqing.photos.app.restoreFailureRes
 import com.liangqing.photos.nas.QuarantinedItem
 import com.tabula.v3.ui.components.RemoteViewerEntry
 import com.tabula.v3.ui.components.BatchActionItem
@@ -269,8 +269,10 @@ fun QuarantineScreen(
             }
             vm.lastRestoreFailure?.let { message ->
                 Column(Modifier.padding(horizontal = PageInsets.CONTENT_HORIZONTAL, vertical = 2.dp)) {
+                    // task: i18n-tail-3：认得出的错误取资源，认不出的原样透出服务器原文。
+                    val failureText = restoreFailureRes(message)?.let { context.getString(it) } ?: message
                     Text(
-                        context.getString(com.tabula.v3.R.string.quarantine_last_failed) + restoreFailureText(message),
+                        context.getString(com.tabula.v3.R.string.quarantine_last_failed) + failureText,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error
                     )

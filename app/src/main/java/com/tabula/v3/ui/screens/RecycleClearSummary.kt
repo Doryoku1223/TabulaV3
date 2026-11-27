@@ -1,5 +1,7 @@
 package com.tabula.v3.ui.screens
 
+import android.content.Context
+import com.tabula.v3.R
 import com.tabula.v3.data.model.ImageFile
 
 /**
@@ -49,12 +51,17 @@ object RecycleClearSummary {
         )
     }
 
-    /** 弹窗正文里的若干行，例如 `["相机 · 3 项", "另有 2 个相册 · 5 项"]`。 */
-    fun lines(images: List<ImageFile>, maxLines: Int = MAX_LINES): List<String> {
+    /**
+     * 弹窗正文里的若干行，例如 `["相机 · 3 项", "另有 2 个相册 · 5 项"]`。
+     *
+     * task: i18n-tail-3：行文案进资源；分组与折叠仍是纯逻辑（[summarize] 不碰 Context），
+     * 只有拼字符串这一步需要 Context。相册名本身（含 [RecycleGrouping] 的「未分类」）是数据，不翻译。
+     */
+    fun lines(context: Context, images: List<ImageFile>, maxLines: Int = MAX_LINES): List<String> {
         val summary = summarize(images, maxLines)
-        val lines = summary.shown.map { "${it.album} · ${it.count} 项" }
+        val lines = summary.shown.map { context.getString(R.string.rcs_line, it.album, it.count) }
         return if (summary.restAlbums > 0) {
-            lines + "另有 ${summary.restAlbums} 个相册 · ${summary.restCount} 项"
+            lines + context.getString(R.string.rcs_rest, summary.restAlbums, summary.restCount)
         } else {
             lines
         }

@@ -1,5 +1,6 @@
 package com.tabula.v3.data.repository
 
+import com.tabula.v3.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -114,5 +115,39 @@ class SimilarPairPolicyTest {
             listOf(member("later", time = 2_000L), member("earlier", time = 1_000L))
         )
         assertEquals(listOf("earlier" to "later"), pairs)
+    }
+
+    // ---- 标签：task: i18n-tail-3 起返回「资源键 + 参数」，档位划分必须原样保留 ----
+
+    @Test
+    fun `间隔标签按档位给资源键`() {
+        val base = 10_000_000L
+        assertEquals(
+            R.string.spp_gap_seconds,
+            SimilarPairPolicy.timeGapLabel(base, base + 1_500).resId
+        )
+        assertEquals(listOf<Any>(1.5), SimilarPairPolicy.timeGapLabel(base, base + 1_500).args)
+        assertEquals(
+            R.string.spp_gap_within_minute,
+            SimilarPairPolicy.timeGapLabel(base, base + 20_000).resId
+        )
+        assertEquals(
+            R.string.spp_gap_minutes,
+            SimilarPairPolicy.timeGapLabel(base, base + 5 * 60_000).resId
+        )
+        assertEquals(
+            R.string.spp_gap_hours,
+            SimilarPairPolicy.timeGapLabel(base, base + 3 * 3_600_000L).resId
+        )
+        assertEquals(
+            R.string.spp_gap_days,
+            SimilarPairPolicy.timeGapLabel(base, base + 2 * 24 * 3_600_000L).resId
+        )
+    }
+
+    @Test
+    fun `字节相同是完全相同的副本 否则只是视觉相似`() {
+        assertEquals(R.string.spp_pair_exact, SimilarPairPolicy.pairKindLabel(1_000L, 1_000L).resId)
+        assertEquals(R.string.spp_pair_similar, SimilarPairPolicy.pairKindLabel(1_000L, 1_001L).resId)
     }
 }

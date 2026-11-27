@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- task: i18n-tail-3 —— English, key order matches values/strings_i18n_tail2.xml. -->
+<resources>
+    <!-- ShareIntents -->
+    <string name="share_chooser_title">Share to</string>
+    <string name="share_no_receiver">No app can receive this share</string>
+
+    <!-- ViewModeTogglePolicy -->
+    <string name="vmt_switch_grid">Switched to grid</string>
+    <string name="vmt_switch_list">Switched to list</string>
+    <string name="vmt_desc_grid">Grid view, tap to switch to list</string>
+    <string name="vmt_desc_list">List view, tap to switch to grid</string>
+
+    <!-- NasThumbnails -->
+    <string name="nthumb_video">Video</string>
+    <string name="nthumb_photo">Photo</string>
+
+    <!-- RestoreFailureText -->
+    <string name="restore_fail_412">A file with the same name already exists at the original location. To avoid overwriting it, nothing was moved back (WebDAV returned 412). Handle the existing file in the backup folder, then use Retry failed items below.</string>
+    <string name="restore_fail_409">The destination folder does not exist and could not be created (409). Check that the backup root is still there, then retry only the failed items.</string>
+    <string name="restore_fail_403">This account has no write permission (403). Check the account and shared path in Sync settings.</string>
+    <string name="restore_fail_404">This file is no longer in Quarantine (404); it may have just been moved elsewhere. Rescan Quarantine.</string>
+
+    <!-- NasNotificationText / NasNotifier -->
+    <string name="nas_notif_channel_name">NAS background scan</string>
+    <string name="nas_notif_channel_desc">Reminds you when a scheduled background scan finds a large difference</string>
+    <string name="nas_notif_scan_title">NAS background scan finished</string>
+    <string name="nas_notif_scan_body">%1$s · NAS %2$d items / Phone %3$d items / Aligned %4$d items\nNAS only %5$d · Phone only %6$d · Size mismatch %7$d</string>
+    <string name="nas_notif_big_diff_title">%1$d differences to review</string>
+    <string name="nas_notif_big_diff_body">%1$d differences this round. Open Cull → NAS sync to see the list; nothing is touched without your confirmation.</string>
+
+    <!-- HashBackfillPolicy -->
+    <string name="hbp_progress">Backfilling fingerprints %1$s / %2$s · you can keep using the app</string>
+    <string name="hbp_outcome_all_failed">Fingerprints failed for the whole library · see diagnostics</string>
+    <string name="hbp_outcome_partial">%1$s photos could not be fingerprinted</string>
+    <string name="hbp_diag_running">Backfill running (library-wide counts not written back yet)</string>
+    <string name="hbp_diag_not_counted">Not counted yet (open Duplicate cleanup once to populate this)</string>
+    <string name="hbp_diag_counts">Computed %1$s · Failed %2$s</string>
+    <string name="hbp_diag_counts_reason">Computed %1$s · Failed %2$s · Reason: %3$s</string>
+
+    <!-- RecycleRowLabel -->
+    <string name="rrl_photo">Photo</string>
+    <string name="rrl_video">Video</string>
+    <string name="rrl_no_time">%1$s · %2$s</string>
+    <string name="rrl_with_time">%1$s · %2$s · %3$s</string>
+
+    <!-- TrashConfirmCopy -->
+    <string name="tcc_destination">The photos go to Recently Deleted in the system gallery and can be recovered for 30 days.</string>
+    <string name="tcc_free_space">Space is only freed after you delete them again from Recently Deleted in the system gallery.</string>
+    <string name="tcc_single_head">Allow Cull to move this photo to Recently Deleted in the system gallery?</string>
+    <string name="tcc_batch_title">Move to system Recently Deleted (%1$d items)</string>
+    <string name="tcc_batch_head">Move the selected %1$d items to Recently Deleted in the system gallery?</string>
+    <string name="tcc_clear_head">Move all %1$d items in the recycle bin to Recently Deleted in the system gallery?</string>
+
+    <!-- RecycleClearSummary -->
+    <string name="rcs_line">%1$s · %2$d items</string>
+    <string name="rcs_rest">%1$d more albums · %2$d items</string>
+
+    <!-- NasDuplicateKeepPlan -->
+    <string name="ndkp_none_kept">Move the whole group</string>
+    <string name="ndkp_all_kept">Keep all</string>
+    <string name="ndkp_keep_some">Keep %1$d, move %2$d to Quarantine</string>
+
+    <!-- NasDuplicateSort / NasDuplicateTypeFilter -->
+    <string name="nds_wasted">Space to free</string>
+    <string name="nds_size">Largest single</string>
+    <string name="nds_members">Most copies</string>
+    <string name="ndt_all">All</string>
+    <string name="ndt_image">Images</string>
+    <string name="ndt_video">Videos</string>
+
+    <!-- SimilarPairPolicy -->
+    <string name="spp_gap_seconds">%1$s s apart · burst-level</string>
+    <string name="spp_gap_within_minute">Within a minute apart · reshot of the same scene</string>
+    <string name="spp_gap_minutes">%1$d min apart · reshot of the same scene</string>
+    <string name="spp_gap_hours">%1$d h apart</string>
+    <string name="spp_gap_days">%1$d d apart</string>
+    <string name="spp_pair_exact">Exact duplicate</string>
+    <string name="spp_pair_similar">Visually similar</string>
+</resources>

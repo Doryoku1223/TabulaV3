@@ -9,6 +9,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import com.tabula.v3.R
 
 /**
  * r200 ⑤：后台扫描完成通知。
@@ -18,9 +19,13 @@ import androidx.core.content.ContextCompat
  */
 object NasNotifier {
 
-    private const val CHANNEL_NAME = "NAS 后台扫描"
     private const val ID_SCAN_RESULT = 2001
     private const val ID_LARGE_DIFF = 2002
+
+    // task: i18n-tail-3：纯文案对象只给资源键 + 参数，这里统一解析。
+    @Suppress("SpreadOperator") // getString(id, vararg) 只能展开数组，不是代码缺陷
+    private fun Context.notificationText(text: NasNotificationText.Text): String =
+        getString(text.resId, *text.args.toTypedArray())
 
     fun canNotify(context: Context): Boolean =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -44,14 +49,16 @@ object NasNotifier {
         if (!canNotify(context)) return
         ensureChannel(context)
         val manager = NotificationManagerCompat.from(context)
-        val body = NasNotificationText.scanBody(
-            nasTotal, phoneTotal, aligned, nasOnly, phoneOnly, sizeMismatch, outcomeLabel
+        val body = context.notificationText(
+            NasNotificationText.scanBody(
+                nasTotal, phoneTotal, aligned, nasOnly, phoneOnly, sizeMismatch, outcomeLabel
+            )
         )
         manager.notify(
             ID_SCAN_RESULT,
             NotificationCompat.Builder(context, NasNotificationText.CHANNEL_ID)
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
-                .setContentTitle(NasNotificationText.SCAN_TITLE)
+                .setContentTitle(context.getString(NasNotificationText.scanTitleRes))
                 .setContentText(body.replace('\n', ' '))
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body))
                 .setContentIntent(com.tabula.v3.notify.NotificationLauncher.openApp(context))
@@ -61,15 +68,17 @@ object NasNotifier {
 
         val diff = NasNotificationText.diffCount(nasOnly, phoneOnly, sizeMismatch)
         if (NasNotificationText.shouldNotifyLargeDiff(diff)) {
+            val diffBody = context.notificationText(NasNotificationText.largeDiffBody(diff))
             manager.notify(
                 ID_LARGE_DIFF,
                 NotificationCompat.Builder(context, NasNotificationText.CHANNEL_ID)
                     .setSmallIcon(android.R.drawable.ic_dialog_info)
-                    .setContentTitle(NasNotificationText.largeDiffTitle(diff))
-                    .setContentText(NasNotificationText.largeDiffBody(diff))
+                    .setContentTitle(
+                        context.notificationText(NasNotificationText.largeDiffTitle(diff))
+                    )
+                    .setContentText(diffBody)
                     .setStyle(
-                        NotificationCompat.BigTextStyle()
-                            .bigText(NasNotificationText.largeDiffBody(diff))
+                        NotificationCompat.BigTextStyle().bigText(diffBody)
                     )
                     .setContentIntent(com.tabula.v3.notify.NotificationLauncher.openApp(context))
                     .setAutoCancel(true)
@@ -85,9 +94,9 @@ object NasNotifier {
         manager.createNotificationChannel(
             NotificationChannel(
                 NasNotificationText.CHANNEL_ID,
-                CHANNEL_NAME,
+                context.getString(R.string.nas_notif_channel_name),
                 NotificationManager.IMPORTANCE_DEFAULT
-            ).apply { description = "后台周期扫描完成、发现大批差异时提醒" }
+            ).apply { description = context.getString(R.string.nas_notif_channel_desc) }
         )
     }
 }

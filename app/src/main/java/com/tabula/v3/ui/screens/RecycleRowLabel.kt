@@ -1,5 +1,7 @@
 package com.tabula.v3.ui.screens
 
+import android.content.Context
+import com.tabula.v3.R
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
@@ -10,6 +12,8 @@ import java.util.Locale
  * 现状是「大小 · 类型」，而 NAS 四清单是「路径尾 · 大小 · 时间」，字段组合差一档。
  * 补成「大小 · 类型 · 删除时间」后更接近清单页，也能直接看出「还剩几天过期」。
  * ⚠️ 同页宫格瓦片没有任何文字，列表比宫格多一项信息是**既有事实**（不是本轮引入的分歧）。
+ *
+ * task: i18n-tail-3：类型名与分隔模板进资源；时间戳仍是固定 Locale.US 的数字格式。
  */
 internal object RecycleRowLabel {
 
@@ -23,14 +27,16 @@ internal object RecycleRowLabel {
     private const val TRUSTED_AFTER_MILLIS = 946_656_000_000L
 
     fun subtitle(
+        context: Context,
         sizeText: String,
         isVideo: Boolean,
         deletedAtMillis: Long,
         zone: ZoneId = ZoneId.systemDefault()
     ): String {
-        val kind = if (isVideo) "视频" else "照片"
-        val base = "$sizeText · $kind"
-        if (deletedAtMillis < TRUSTED_AFTER_MILLIS) return base
+        val kind = context.getString(if (isVideo) R.string.rrl_video else R.string.rrl_photo)
+        if (deletedAtMillis < TRUSTED_AFTER_MILLIS) {
+            return context.getString(R.string.rrl_no_time, sizeText, kind)
+        }
         val stamp = Instant.ofEpochMilli(deletedAtMillis).atZone(zone)
         // 固定 Locale.US：月/日/时/分都是数字，用系统 Locale 在某些区域会换成别的数字形状。
         val text = String.format(
@@ -41,6 +47,6 @@ internal object RecycleRowLabel {
             stamp.hour,
             stamp.minute
         )
-        return "$base · $text"
+        return context.getString(R.string.rrl_with_time, sizeText, kind, text)
     }
 }

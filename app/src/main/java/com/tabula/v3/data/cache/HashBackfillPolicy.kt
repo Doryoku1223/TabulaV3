@@ -1,5 +1,7 @@
 package com.tabula.v3.data.cache
 
+import androidx.annotation.StringRes
+import com.tabula.v3.R
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -13,6 +15,12 @@ import java.util.Locale
  * 这里只做「算哪些 / 进度 / 文案 / 要不要排队」的判定，不碰 Context、不碰 WorkManager。
  */
 object HashBackfillPolicy {
+
+    /**
+     * task: i18n-tail-3：一段待显示文案 = 资源键 + 参数。
+     * 本对象是纯函数（JVM 可测、不碰 Context），字符串由调用点解析。
+     */
+    data class Text(@StringRes val resId: Int, val args: List<Any> = emptyList())
 
     /** 每批写回缓存的张数；与 r242 单轮预算一致，真机实测约 25 秒。 */
     const val BATCH_SIZE = 1500
@@ -38,8 +46,8 @@ object HashBackfillPolicy {
         NumberFormat.getIntegerInstance(Locale.CHINA).format(n.coerceAtLeast(0))
 
     /** 顶部细条文案，算完自动隐藏，不在页面里写「很快」这种没依据的话。 */
-    fun progressText(done: Int, total: Int): String =
-        "后台补算指纹 ${fmt(done)} / ${fmt(total)} · 不影响使用"
+    fun progressText(done: Int, total: Int): Text =
+        Text(R.string.hbp_progress, listOf(fmt(done), fmt(total)))
 
     /** 没有待算项、或已有任务在跑，就不再排队，避免重复解码。 */
     fun shouldEnqueue(pending: Int, running: Boolean): Boolean = pending > 0 && !running
@@ -74,19 +82,21 @@ object HashBackfillPolicy {
      * 同一句字在不同 ROM 的默认字体下宽度不同，**用像素反推字符数这件事本身不成立**。
      * 所以这行只留"有没有问题、剩几张"，完整原因走「关于 → 复制诊断信息」（那里不限长度）。
      */
-    fun outcomeText(computed: Int, failed: Int): String = when {
-        failed <= 0 -> ""
-        computed <= 0 -> "指纹全库算失败 · 原因见诊断信息"
-        else -> "指纹有 ${fmt(failed)} 张没算出来"
+    fun outcomeText(computed: Int, failed: Int): Text? = when {
+        failed <= 0 -> null
+        computed <= 0 -> Text(R.string.hbp_outcome_all_failed)
+        else -> Text(R.string.hbp_outcome_partial, listOf(fmt(failed)))
     }
 
     /** 诊断文本里那一行：让「粘贴 App 内诊断」就能看出指纹到底算没算、剩几条没算出来。 */
-    fun diagnosticsLine(running: Boolean, computed: Int, failed: Int, reason: String): String =
-        if (running) "后台补算进行中（全库计数还没写回）"
+    fun diagnosticsLine(running: Boolean, computed: Int, failed: Int, reason: String): Text =
+        if (running) Text(R.string.hbp_diag_running)
         else when {
-            computed == 0 && failed == 0 && reason.isBlank() ->
-                "还没有统计（进一次「重复照片清理」页就有了）"
-            else -> "全库已算 ${fmt(computed)} · 未算出 ${fmt(failed)}" +
-                if (reason.isBlank()) "" else " · 原因：$reason"
+            computed == 0 && failed == 0 && reason.isBlank() -> Text(R.string.hbp_diag_not_counted)
+            reason.isBlank() -> Text(R.string.hbp_diag_counts, listOf(fmt(computed), fmt(failed)))
+            else -> Text(
+                R.string.hbp_diag_counts_reason,
+                listOf(fmt(computed), fmt(failed), reason)
+            )
         }
 }

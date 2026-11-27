@@ -7,6 +7,7 @@ import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import com.tabula.v3.R
 import com.tabula.v3.data.model.ImageFile
 
 /**
@@ -85,8 +86,10 @@ object ShareIntents {
         }
     }
 
+    // task: i18n-tail-3 —— 标题进资源；纯函数拿不到 Context，标题由调用方（本文件 launchShare）给。
     /** 选择器标题。 */
-    fun chooser(send: Intent): Intent = Intent.createChooser(send, "分享到")
+    fun chooser(context: Context, send: Intent): Intent =
+        Intent.createChooser(send, context.getString(R.string.share_chooser_title))
 
     private fun base(action: String) = Intent(action).apply {
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -117,9 +120,13 @@ fun rememberShareLauncher(): (List<ShareTarget>) -> Int {
 
 /** 单独拆出来：没有应用能响应 SEND 时系统抛 ActivityNotFound，这里给一条提示而不是静默失败。 */
 fun launchShare(context: Context, send: Intent): Boolean = try {
-    context.startActivity(ShareIntents.chooser(send))
+    context.startActivity(ShareIntents.chooser(context, send))
     true
 } catch (e: android.content.ActivityNotFoundException) {
-    android.widget.Toast.makeText(context, "没有应用能接收这个分享", android.widget.Toast.LENGTH_SHORT).show()
+    android.widget.Toast.makeText(
+        context,
+        context.getString(R.string.share_no_receiver),
+        android.widget.Toast.LENGTH_SHORT
+    ).show()
     false
 }

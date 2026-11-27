@@ -40,8 +40,10 @@ class ButtonUnificationTest {
             // r793（用户拍板「迁到 LqButton」）：SecondaryActionButton 原是全 App 最后一个
             // 绕过 LqButton 的按钮；描边色改由 LqButton 的 `borderColorOverride` 传入，观感不变。
             "OutlinedButton" to 0,
-            "TextButton" to 1        // 熔断详情里的行内动作（r758：「逐项放行」框改 LqConfirmDialog，两个 TextButton 已迁）
+            // 拆分后「备份范围」弹层搬进同包 FolderPicker.kt，那 1 处 TextButton 归到新文件（总数不变）。
+            "TextButton" to 0
         ),
+        "FolderPicker.kt" to mapOf("TextButton" to 1),  // 「备份范围」弹层右上「确定」的行内文字动作（紧凑形态，r758 口径豁免 LqButton）
         // —— 裸 TextButton 豁免类（r691 盘点）：行内文字动作 / 选择态顶栏 / 撤销条 / AlertDialog 槽位——
         // 这些是紧凑形态（44dp LqButton 会破坏布局），语义上属「文字链接」而非三档按钮。
         "CollectionPages.kt" to mapOf("TextButton" to 2),          // 错误条行内 重试/取消

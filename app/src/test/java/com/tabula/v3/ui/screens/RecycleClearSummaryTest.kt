@@ -1,12 +1,15 @@
 package com.tabula.v3.ui.screens
 
+import android.content.Context
 import android.net.Uri
+import androidx.test.core.app.ApplicationProvider
 import com.tabula.v3.data.model.ImageFile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import com.tabula.v3.R
 
 /**
  * 清空弹窗的分相册明细。最要紧的是**守恒**：明细里各项加起来必须等于回收站总项数，
@@ -14,6 +17,9 @@ import org.robolectric.RobolectricTestRunner
  */
 @RunWith(RobolectricTestRunner::class)
 class RecycleClearSummaryTest {
+
+    // task: i18n-tail-3：行文案进资源，「分项 / 折叠行」的措辞由资源解析后照样逐条钉住。
+    private val context = ApplicationProvider.getApplicationContext<Context>()
 
     private fun image(name: String, album: String?, deletedAt: Long = 1L) = ImageFile(
         id = name.hashCode().toLong(),
@@ -56,7 +62,7 @@ class RecycleClearSummaryTest {
 
         assertEquals(3, summary.shown.size)
         assertEquals(0, summary.restAlbums)
-        assertEquals(3, RecycleClearSummary.lines(images, maxLines = 3).size)
+        assertEquals(3, RecycleClearSummary.lines(context, images, maxLines = 3).size)
     }
 
     @Test
@@ -80,30 +86,31 @@ class RecycleClearSummaryTest {
     fun `行数不超过上限`() {
         val images = (1..10).map { image("p$it", "album-$it") }
 
-        val lines = RecycleClearSummary.lines(images, maxLines = 3)
+        val lines = RecycleClearSummary.lines(context, images, maxLines = 3)
 
         assertEquals(3, lines.size)
-        assertTrue(lines.last().startsWith("另有 8 个相册"))
+        // i18n：rcs_rest =「另有 %1$d 个相册 · %2$d 项」，前缀从同一资源取
+        assertTrue(lines.last().startsWith(context.getString(R.string.rcs_rest, 8, 0).substringBefore(" ·")))
     }
 
     @Test
     fun `空列表没有明细行`() {
-        assertEquals(emptyList<String>(), RecycleClearSummary.lines(emptyList()))
+        assertEquals(emptyList<String>(), RecycleClearSummary.lines(context, emptyList()))
         assertEquals(0, RecycleClearSummary.summarize(emptyList()).shown.size)
     }
 
     @Test
     fun `拿不到相册名的归进未分类`() {
-        val lines = RecycleClearSummary.lines(listOf(image("a", null), image("b", "  ")))
+        val lines = RecycleClearSummary.lines(context, listOf(image("a", null), image("b", "  ")))
 
-        assertEquals(listOf("未分类 · 2 项"), lines)
+        assertEquals(listOf(context.getString(R.string.rcs_line, RecycleGrouping.UNGROUPED, 2)), lines)
     }
 
     @Test
     fun `同一相册的多张合并成一行`() {
         val images = listOf(image("a", "Camera"), image("b", "Camera"), image("c", "Camera"))
 
-        assertEquals(listOf("Camera · 3 项"), RecycleClearSummary.lines(images))
+        assertEquals(listOf(context.getString(R.string.rcs_line, "Camera", 3)), RecycleClearSummary.lines(context, images))
     }
 
     @Test

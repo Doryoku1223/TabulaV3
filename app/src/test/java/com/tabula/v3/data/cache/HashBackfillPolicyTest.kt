@@ -1,11 +1,13 @@
 package com.tabula.v3.data.cache
 
+import com.tabula.v3.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** r243：后台补算编排的红测试。 */
+/** r243：后台补算编排的红测试。task: i18n-tail-3：文案断言改成「资源键 + 参数」。 */
 class HashBackfillPolicyTest {
 
     @Test
@@ -61,10 +63,9 @@ class HashBackfillPolicyTest {
 
     @Test
     fun `进度文案带千分位且明说不影响使用`() {
-        assertEquals(
-            "后台补算指纹 3,000 / 20,592 · 不影响使用",
-            HashBackfillPolicy.progressText(3000, 20592)
-        )
+        val text = HashBackfillPolicy.progressText(3000, 20592)
+        assertEquals(R.string.hbp_progress, text.resId)
+        assertEquals(listOf<Any>("3,000", "20,592"), text.args)
     }
 
     @Test
@@ -96,15 +97,17 @@ class HashBackfillPolicyTest {
 
     @Test
     fun `全算成时不占版面`() {
-        assertEquals("", HashBackfillPolicy.outcomeText(28451, 0))
-        assertEquals("", HashBackfillPolicy.outcomeText(0, 0))
+        // null = 整行不出现（原来是空串，靠 isNotBlank 判）。
+        assertNull(HashBackfillPolicy.outcomeText(28451, 0))
+        assertNull(HashBackfillPolicy.outcomeText(0, 0))
     }
 
     @Test
     fun `整库失败与部分失败是两句话`() {
-        assertEquals("指纹全库算失败 · 原因见诊断信息", HashBackfillPolicy.outcomeText(0, 20592))
-        assertEquals("指纹有 3 张没算出来", HashBackfillPolicy.outcomeText(28451, 3))
-        assertEquals("指纹有 20,592 张没算出来", HashBackfillPolicy.outcomeText(10, 20592))
+        assertEquals(R.string.hbp_outcome_all_failed, HashBackfillPolicy.outcomeText(0, 20592)?.resId)
+        assertEquals(R.string.hbp_outcome_partial, HashBackfillPolicy.outcomeText(28451, 3)?.resId)
+        assertEquals(listOf<Any>("3"), HashBackfillPolicy.outcomeText(28451, 3)?.args)
+        assertEquals(listOf<Any>("20,592"), HashBackfillPolicy.outcomeText(10, 20592)?.args)
     }
 
     @Test
@@ -112,45 +115,43 @@ class HashBackfillPolicyTest {
         // 真机那一格 942px 比模拟器 854px 还宽，却仍把 `Cannot open input stream` 截成 `…input strea`：
         // 不同 ROM 默认字体宽度不同，用像素反推字符数本身就不成立。
         // ⇒ 文案与原因解耦，原因只在 diagnosticsLine 出现（那一行不限长度）。
-        val line = HashBackfillPolicy.outcomeText(28352, 3)
-        assertEquals("指纹有 3 张没算出来", line)
-        assertFalse(line.contains("Cannot"))
-        assertTrue(
-            HashBackfillPolicy.diagnosticsLine(false, 28352, 3, "Cannot open input stream")
-                .contains("Cannot open input stream")
-        )
+        val line = HashBackfillPolicy.outcomeText(28352, 3)!!
+        assertEquals(R.string.hbp_outcome_partial, line.resId)
+        // 禁令保留：结果行的任何参数里都不许出现失败原因原文。
+        assertFalse(line.args.any { it.toString().contains("Cannot") })
+        val diag = HashBackfillPolicy.diagnosticsLine(false, 28352, 3, "Cannot open input stream")
+        assertTrue(diag.args.any { it.toString().contains("Cannot open input stream") })
     }
 
     @Test
     fun `诊断行区分没统计_在跑_有失败`() {
         assertEquals(
-            "还没有统计（进一次「重复照片清理」页就有了）",
-            HashBackfillPolicy.diagnosticsLine(false, 0, 0, "")
+            R.string.hbp_diag_not_counted,
+            HashBackfillPolicy.diagnosticsLine(false, 0, 0, "").resId
         )
         assertEquals(
-            "后台补算进行中（全库计数还没写回）",
-            HashBackfillPolicy.diagnosticsLine(true, 0, 0, "")
+            R.string.hbp_diag_running,
+            HashBackfillPolicy.diagnosticsLine(true, 0, 0, "").resId
         )
         assertEquals(
-            "全库已算 28,451 · 未算出 0",
-            HashBackfillPolicy.diagnosticsLine(false, 28451, 0, "")
+            listOf<Any>("28,451", "0"),
+            HashBackfillPolicy.diagnosticsLine(false, 28451, 0, "").args
         )
-        assertEquals(
-            "全库已算 0 · 未算出 51,307 · 原因：Decode failed",
-            HashBackfillPolicy.diagnosticsLine(false, 0, 51307, "Decode failed")
-        )
+        val withReason = HashBackfillPolicy.diagnosticsLine(false, 0, 51307, "Decode failed")
+        assertEquals(R.string.hbp_diag_counts_reason, withReason.resId)
+        assertEquals(listOf<Any>("0", "51,307", "Decode failed"), withReason.args)
     }
 
     @Test
     fun `全库口径：早就算完的设备也能报出被钉死的那几条`() {
         // 真机实测（236/0.53.88）：28454 条记录里 28451 成功、3 条失败，且没有"新一轮补算"。
         // r264 的"上一轮"口径在这种情况下什么都不说；r265 起按全库报，这 3 条必须露出来。
-        assertEquals("指纹有 3 张没算出来", HashBackfillPolicy.outcomeText(28451, 3))
+        assertEquals(R.string.hbp_outcome_partial, HashBackfillPolicy.outcomeText(28451, 3)?.resId)
         assertEquals(
-            "全库已算 28,451 · 未算出 3",
-            HashBackfillPolicy.diagnosticsLine(false, 28451, 3, "")
+            listOf<Any>("28,451", "3"),
+            HashBackfillPolicy.diagnosticsLine(false, 28451, 3, "").args
         )
         // 全库一条都没算出来时，仍然要说"全库失败"而不是"有 N 张没算出来"
-        assertEquals("指纹全库算失败 · 原因见诊断信息", HashBackfillPolicy.outcomeText(0, 28454))
+        assertEquals(R.string.hbp_outcome_all_failed, HashBackfillPolicy.outcomeText(0, 28454)?.resId)
     }
 }

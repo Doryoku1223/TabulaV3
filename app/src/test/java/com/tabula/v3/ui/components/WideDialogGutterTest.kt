@@ -35,10 +35,6 @@ class WideDialogGutterTest {
         return if (end < 0) src.substring(start) else src.substring(start, end)
     }
 
-    /** 同一个符号在仓库里至少出现两次 = 有定义也有调用（防 r799 那种「钉了零引用死件」）。 */
-    private fun usageCount(path: String, symbol: String): Int =
-        Regex(Regex.escape(symbol)).findAll(read(path)).count()
-
     /**
      * 整页式弹窗（`Dialog` + `usePlatformDefaultWidth = false` + `fillMaxSize`）自己就是"一页"，
      * 必须像页面一样补白；它们的 top bar 仍贴边（所以补白只加在内容上，不加在整页 Column 上）。
@@ -47,7 +43,8 @@ class WideDialogGutterTest {
     fun `full page dialogs add the wide gutter inside their own body`() {
         val dialogs = mapOf(
             // NAS 同步 → 备份范围：文件夹勾选列表
-            ("com/liangqing/photos/ui/NasSyncScreen.kt" to "private fun FolderPickerDialog(") to "FolderPickerDialog",
+            // 拆分后 FolderPickerDialog 与 FolderRow 一族搬进同包 FolderPicker.kt，锚点跟着代码走。
+            ("com/liangqing/photos/ui/FolderPicker.kt" to "internal fun FolderPickerDialog(") to "FolderPickerDialog",
             // 重复对比 → 已处理记录
             ("com/tabula/v3/ui/screens/DuplicateListScreen.kt" to "private fun HandledRecordsDialog(") to "HandledRecordsDialog",
         )
@@ -60,7 +57,7 @@ class WideDialogGutterTest {
             )
             assertTrue(
                 "$name 只有定义、没有调用点（护栏钉在死代码上了）",
-                usageCount(path, "$name(") >= 2
+                countInRepo("$name(") >= 2
             )
         }
     }
